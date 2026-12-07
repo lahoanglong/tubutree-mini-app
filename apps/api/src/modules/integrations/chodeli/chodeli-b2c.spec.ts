@@ -1,4 +1,4 @@
-import { b2cCopyProblems, buildB2cMessages, curateB2c, fallbackB2cCopy, parseB2cCopy, type B2cSource } from './chodeli-b2c';
+import { b2cCopyProblems, buildB2cMessages, curateB2c, fallbackB2cCopy, parseB2cCopy, selectB2cSources, type B2cSource } from './chodeli-b2c';
 
 const SRC: B2cSource = {
   externalId: 'ca-chua',
@@ -31,6 +31,27 @@ describe('b2cCopyProblems', () => {
     expect(b2cCopyProblems({ ...ok, description: 'Giá rẻ nhất chợ.' })).toContain('PRICE_IN_COPY');
     expect(b2cCopyProblems({ ...ok, description: 'Giúp giảm cân và detox.' })).toContain('HEALTH_CLAIM');
     expect(b2cCopyProblems({ ...ok, title: 'a'.repeat(71) })).toContain('TITLE_TOO_LONG');
+  });
+  it('claim sức khỏe, nguồn gốc, chứng nhận và % bị loại theo bộ chặn dùng chung (claimsIn strict)', () => {
+    for (const d of ['Giúp phòng ung thư.', 'Tốt cho người tiểu đường.', 'Rau hữu cơ cho cả nhà.', 'Rau organic sạch.', 'An toàn 100% cho bé.', 'Giúp giảm cân và detox.']) {
+      expect(b2cCopyProblems({ ...ok, description: d })).toContain('HEALTH_CLAIM');
+    }
+  });
+  it('"giá trị dinh dưỡng" không bị tính là giá tiền', () => {
+    expect(b2cCopyProblems({ ...ok, description: 'Giá trị dinh dưỡng quen thuộc trong bữa cơm.' })).not.toContain('PRICE_IN_COPY');
+  });
+  it('giá viết bằng chữ "đồng" hoặc "triệu" bị loại', () => {
+    expect(b2cCopyProblems({ ...ok, description: 'Chỉ 19.000 đồng một ký.' })).toContain('PRICE_IN_COPY');
+    expect(b2cCopyProblems({ ...ok, description: 'Chỉ 19000 đồng.' })).toContain('PRICE_IN_COPY');
+    expect(b2cCopyProblems({ ...ok, description: 'Khoảng 1,2 triệu một thùng.' })).toContain('PRICE_IN_COPY');
+  });
+});
+
+describe('buildB2cMessages cắt moTaNguon', () => {
+  it('moTaNguon dài hơn 500 ký tự bị cắt còn 500', () => {
+    const m = buildB2cMessages({ ...SRC, publicSummary: 'a'.repeat(900) }, [{ grams: 500, label: '500g', price: 9_500 }]);
+    const data = JSON.parse(m.user.slice(m.user.indexOf('{'))) as { moTaNguon: string };
+    expect([...data.moTaNguon].length).toBe(500);
   });
 });
 
@@ -75,5 +96,25 @@ describe('curateB2c', () => {
   it('thiếu ảnh hoặc ảnh http: gắn cờ ảnh', async () => {
     expect((await curateB2c({ ...SRC, imageUrls: [null] }, { complete: async () => GOOD })).flags).toContain('IMAGE_MISSING');
     expect((await curateB2c({ ...SRC, imageUrls: ['http://x.vn/a.jpg'] }, { complete: async () => GOOD })).flags).toContain('IMAGE_NOT_USABLE');
+  });
+});
+
+describe('selectB2cSources', () => {
+  const item = (id: string, over: Record<string, unknown> = {}) => ({ id, name: `Rau ${id} thùng 10kg`, unit: 'thùng', price: 150_000, category: 'Rau củ', imageUrl: null, ...over });
+  const feed = (items: unknown[], code = 'HCM') => ({ branch: { code }, source: 'DAILY', items });
+
+  it('bỏ món catalogType khác STANDARD, Mua hộ (cuid), giá hỏng, dòng sai dạng', () => {
+    const r = selectB2cSources(feed([item('a'), item('b', { catalogType: 'MUA_HO' }), item('c', { price: 12.5 }), { nope: 1 }, item('d', { catalogType: 'STANDARD' })]), 'HCM', 200);
+    expect(r.sources.map((x) => x.externalId)).toEqual(['a', 'd']);
+    expect(r.skipped).toBe(3);
+  });
+  it('--limit cắt số món (mỗi món một lượt gọi AI), mặc định 200', () => {
+    const many = Array.from({ length: 250 }, (_, i) => item(`m${i}`));
+    expect(selectB2cSources(feed(many), 'HCM').sources).toHaveLength(200);
+    expect(selectB2cSources(feed(many), 'HCM', 5).sources).toHaveLength(5);
+    expect(selectB2cSources(feed(many), 'HCM', 5).truncated).toBe(true);
+  });
+  it('thực đơn của chi nhánh khác thì ném lỗi', () => {
+    expect(() => selectB2cSources(feed([item('a')], 'HN'), 'HCM', 200)).toThrow(/HN.*HCM/);
   });
 });

@@ -2,16 +2,14 @@
  * Bản nháp B2C cho thực đơn Chợ Deli (khu Thực phẩm "Giao bởi Chợ Deli"). CHỈ ĐỌC: đọc thực đơn Chợ Deli (GET), đổi từng món sỉ sang gói lẻ + giá lẻ
  * + tên/mô tả/mẹo bảo quản (Claude khi có ANTHROPIC_API_KEY, không thì chữ có sẵn) + soát ảnh; in tóm tắt và ghi JSON để người duyệt. Không ghi DB, không gọi PROD.
  *
- *   pnpm --filter @tubutree/api chodeli:b2c -- --branch=HCM [--out=/tmp/chodeli-b2c.json] [--r2-host=img.tubutree.com] [--no-ai]
+ *   pnpm --filter @tubutree/api chodeli:b2c -- --branch=HCM [--out=/tmp/chodeli-b2c.json] [--r2-host=img.tubutree.com] [--no-ai] [--limit=200]
  *
  * Cần CHODELI_BASE_URL. Thoát 0 xong, 1 lỗi, 2 thiếu tham số. Món `NO_PACKS` (không đọc được khối lượng sỉ) đứng ngoài khu cho tới khi người xem.
  */
 import { writeFileSync } from 'node:fs';
 import { AnthropicClient } from '../../ai-advisor/anthropic.client';
 import { ChodeliMenuClient } from './chodeli-client';
-import { chodeliFeedSchema, chodeliItemSchema } from './chodeli-feed.schema';
-import { CHODELI_SKU_PREFIX, isMuaHoSku, toVnd } from './chodeli-plan';
-import { curateB2c, type B2cDraft, type B2cSource } from './chodeli-b2c';
+import { B2C_DEFAULT_LIMIT, curateB2c, selectB2cSources, type B2cDraft } from './chodeli-b2c';
 
 const argOf = (name: string): string | undefined => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 
@@ -27,16 +25,15 @@ async function main(): Promise<number> {
   const anthropic = new AnthropicClient(env);
   const useAi = !process.argv.includes('--no-ai') && anthropic.isConfigured();
 
-  const feed = chodeliFeedSchema.parse(await new ChodeliMenuClient(process.env.CHODELI_BASE_URL).fetchMenu(branch));
-  const sources: B2cSource[] = [];
-  for (const raw of feed.items) {
-    const item = chodeliItemSchema.safeParse(raw);
-    if (!item.success) continue;
-    const sku = `${CHODELI_SKU_PREFIX}${item.data.id}`;
-    const price = toVnd(item.data.price);
-    if (isMuaHoSku(sku) || !price.ok) continue;
-    sources.push({ externalId: item.data.id, sku, b2bName: item.data.name, unit: item.data.unit, b2bPrice: price.vnd, category: item.data.category, publicSummary: item.data.publicSummary, imageUrls: [item.data.imageUrl ?? null] });
+  const feed = await new ChodeliMenuClient(process.env.CHODELI_BASE_URL).fetchMenu(branch);
+  const limit = Number(argOf('limit') ?? B2C_DEFAULT_LIMIT);
+  if (!Number.isInteger(limit) || limit < 1) {
+    console.error('--limit phải là số nguyên từ 1 trở lên.');
+    return 2;
   }
+  const { sources, skipped, truncated } = selectB2cSources(feed, branch, limit);
+  if (truncated) console.error(`CHÚ Ý: chỉ làm ${limit} món đầu (--limit); còn món chưa làm. Mỗi món là một lượt gọi AI.`);
+  if (skipped > 0) console.log(`Bỏ ${skipped} dòng không đồng bộ được (sai dạng, giá hỏng, Mua hộ, catalogType khác STANDARD).`);
 
   const drafts: B2cDraft[] = [];
   for (const src of sources) {

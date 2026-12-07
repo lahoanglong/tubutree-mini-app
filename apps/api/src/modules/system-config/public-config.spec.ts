@@ -552,8 +552,16 @@ describe('buildPublicConfig — foodZone (khu thực phẩm B2C, Giao bởi Ch�
     expect(await withZones({ 'zones.enabled': true, 'zones.food_enabled': true, 'catalog.zone_storefronts': { gifts: 'sf_gifts' } })).not.toHaveProperty('foodZone');
   });
 
+  it('nhãn chỉ khi gian hàng của khu food chính là food.chodeli_storefront_id: chưa đặt, khác mã, hoặc khu food có thêm gian hàng khác thì không có foodZone', async () => {
+    const on = { ...ZONES, 'zones.food_enabled': true };
+    expect(await withZones(on)).not.toHaveProperty('foodZone');
+    expect(await withZones({ ...on, 'food.chodeli_storefront_id': '' })).not.toHaveProperty('foodZone');
+    expect(await withZones({ ...on, 'food.chodeli_storefront_id': 'sf_other' })).not.toHaveProperty('foodZone');
+    expect(await withZones({ ...on, 'catalog.zone_storefronts': { food: ['sf_food', 'sf_merchant2'] }, 'food.chodeli_storefront_id': 'sf_food' })).not.toHaveProperty('foodZone');
+  });
+
   it('cả hai cờ bật và khu food mở được: trả đối tác CHODELI và nhãn đúng chữ', async () => {
-    const cfg = await withZones({ ...ZONES, 'zones.food_enabled': true });
+    const cfg = await withZones({ ...ZONES, 'zones.food_enabled': true, 'food.chodeli_storefront_id': 'sf_food' });
     expect(cfg.foodZone).toEqual({ partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' });
     expect(cfg.zoneCards).toEqual([{ key: 'food', slug: 'an-ngon' }]);
   });

@@ -160,11 +160,24 @@ describe('StorefrontViewPage — khu thực phẩm "Giao bởi Chợ Deli" (cờ
     const { container } = renderPage('an-ngon');
     await waitFor(() => expect(container.querySelector('[data-fresh-market-hero]')).not.toBeNull());
     expect(container.querySelector('[data-zone-theme="fresh-market"]')).not.toBeNull();
-    expect(screen.getByText('Bếp nhà tươi sạch')).toBeTruthy();
+    expect(screen.getByText('Thực phẩm Chợ Deli')).toBeTruthy();
     const cards = container.querySelectorAll('[data-zone-market] li');
     expect(cards.length).toBe(2);
     for (const li of Array.from(cards)) expect(li.querySelector('.tubu-fm-card-badge')?.textContent).toBe('Giao bởi Chợ Deli');
     expect(container.querySelector('[data-zone-cutoff]')).not.toBeNull();
+  });
+
+  it('nhãn chỉ trên món của Chợ Deli: món thương hiệu khác trong cùng khu không mang nhãn', async () => {
+    mocks.getPublicConfig.mockResolvedValue(FOOD);
+    mocks.getPublicStorefront.mockImplementation(async (slug: string) => {
+      const sf = storefront(slug);
+      sf.collections[0]!.items.push({ product: { ...P('p3', 'Mật ong Linh', 90000), brand: 'Mật ong Linh' } });
+      return sf;
+    });
+    const { container } = renderPage('an-ngon');
+    await waitFor(() => expect(container.querySelectorAll('[data-zone-market] li').length).toBe(3));
+    const badges = Array.from(container.querySelectorAll('[data-zone-market] li')).map((li) => li.querySelector('.tubu-fm-card-badge') !== null);
+    expect(badges).toEqual([true, true, false]);
   });
 
   it('cờ tắt (API không trả foodZone): khu giữ lưới chợ thường, không giao diện chợ tươi, không nhãn', async () => {

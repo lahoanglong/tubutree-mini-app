@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { FOOD_PARTNER_BADGE, FULFILLMENT_PARTNER_CHODELI } from '@tubutree/shared-types';
+import { CHODELI_STOREFRONT_ID_KEY } from '../integrations/chodeli/chodeli-flags';
 
 /**
  * Zone storefronts (TB-82): partner storefronts that sell a separate "zone" (food, gifts) and must not appear in the shared catalog
@@ -110,5 +111,11 @@ export type FoodZoneConfig = { partner: typeof FULFILLMENT_PARTNER_CHODELI; badg
 export async function foodZoneOf(config: { get<T>(key: string, fallback?: T): Promise<T> }, cards: readonly ZoneCard[]): Promise<FoodZoneConfig | null> {
   if (!cards.some((c) => c.key === 'food')) return null;
   if ((await config.get<unknown>(ZONE_FOOD_ENABLED_KEY, false)) !== true) return null;
+  // Nhãn "Giao bởi Chợ Deli" chỉ đúng khi khu food là đúng một gian hàng và đó là gian hàng nhận hàng Chợ Deli: khu food khai báo tới 20 gian hàng,
+  // hàng của gian hàng khác trong khu không do Chợ Deli giao.
+  const chodeliStorefront = await config.get<unknown>(CHODELI_STOREFRONT_ID_KEY, '');
+  const stored = await config.get<unknown>(ZONE_STOREFRONTS_KEY, {});
+  const foodIds = stored && typeof stored === 'object' && !Array.isArray(stored) ? (idsOf((stored as Record<string, unknown>).food) ?? []) : [];
+  if (typeof chodeliStorefront !== 'string' || chodeliStorefront === '' || foodIds.length !== 1 || foodIds[0] !== chodeliStorefront) return null;
   return { partner: FULFILLMENT_PARTNER_CHODELI, badge: FOOD_PARTNER_BADGE };
 }

@@ -1,4 +1,7 @@
-import { DEFAULT_RETAIL_RULES, imageHygiene, retailPacks, stripB2bWords, type ImageHygieneOptions, type ImageHygieneResult, type RetailPack, type RetailRules } from '@tubutree/shared-types';
+import { claimsIn, DEFAULT_RETAIL_RULES, imageHygiene, retailPacks, stripB2bWords, type ImageHygieneOptions, type ImageHygieneResult, type RetailPack, type RetailRules } from '@tubutree/shared-types';
+
+import { chodeliFeedSchema, chodeliItemSchema } from './chodeli-feed.schema';
+import { CHODELI_SKU_PREFIX, isMuaHoSku, toVnd } from './chodeli-plan';
 
 /**
  * Lớp đổi hàng sỉ Chợ Deli (thùng 10kg) sang món lẻ cho khách gia đình: gói lẻ + giá lẻ (luật thuần), tên/mô tả/mẹo bảo quản (Claude, có kiểm),
@@ -40,13 +43,16 @@ export type B2cCompleter = (system: string, user: string) => Promise<string>;
 export const B2C_TITLE_MAX = 70;
 export const B2C_DESCRIPTION_MAX = 400;
 export const B2C_TIP_MAX = 160;
+/** Mô tả nguồn đưa vào lời nhắc: cắt để một ô dài không làm phình chi phí hay chở cả đoạn lạ vào model. */
+export const B2C_SUMMARY_MAX = 500;
+export const B2C_DEFAULT_LIMIT = 200;
 
 // \b của JS chỉ hiểu chữ ASCII nên không dùng với tiếng Việt: biên từ dựng bằng lookaround theo chữ/số Unicode.
 const L = String.raw`(?<![\p{L}\p{N}])`;
 const R = String.raw`(?![\p{L}\p{N}])`;
 const B2B_WORDS = new RegExp(`${L}(?:thùng|thung|sỉ|si|bao|carton|pallet|lô)${R}`, 'iu');
-const MONEY = new RegExp(`\\d[\\d.,]*\\s?(?:đ|₫|vnd|vnđ|k|nghìn|ngàn)${R}|${L}giá${R}`, 'iu');
-const HEALTH_CLAIM = /(chữa|trị|điều trị|ngừa ung thư|giảm cân|detox|tăng cường miễn dịch|thần dược|kháng sinh)/iu;
+// "giá trị" (giá trị dinh dưỡng) là hai từ và không phải giá tiền.
+const MONEY = new RegExp(`\\d[\\d.,]*\\s?(?:đồng|₫|đ|vnđ|vnd|triệu|nghìn|ngàn|k)${R}|${L}giá${R}(?!\\s+trị${R})`, 'iu');
 const FENCE = /```(?:json)?\s*([\s\S]*?)```/iu;
 
 export const B2C_SYSTEM = [
@@ -64,7 +70,7 @@ export function buildB2cMessages(src: B2cSource, packs: readonly RetailPack[]): 
     tenSi: src.b2bName,
     donViSi: src.unit,
     nhom: src.category,
-    moTaNguon: src.publicSummary ?? '',
+    moTaNguon: [...(src.publicSummary ?? '')].slice(0, B2C_SUMMARY_MAX).join(''),
     goiLe: packs.map((p) => p.label),
   };
   return { system: B2C_SYSTEM, user: `Dữ liệu món (JSON):\n${JSON.stringify(data)}` };
@@ -96,7 +102,8 @@ export function b2cCopyProblems(copy: B2cCopy): string[] {
   const all = `${copy.title} ${copy.description} ${copy.storageTip}`;
   if (B2B_WORDS.test(all)) out.push('B2B_WORD');
   if (MONEY.test(all)) out.push('PRICE_IN_COPY');
-  if (HEALTH_CLAIM.test(all)) out.push('HEALTH_CLAIM');
+  // Cùng bộ chặn với chữ bán hàng của Tubu (y tế, chứng nhận/nguồn gốc, %): không giữ một bản regex riêng yếu hơn.
+  if (claimsIn(all, 'strict').length > 0) out.push('HEALTH_CLAIM');
   return out;
 }
 
@@ -118,7 +125,7 @@ export interface CurateOptions {
 
 /** Một món sỉ → bản nháp lẻ. Không ném lỗi vì AI: AI hỏng thì dùng chữ có sẵn và gắn cờ, giá và gói không phụ thuộc AI. */
 export async function curateB2c(src: B2cSource, opts: CurateOptions = {}): Promise<B2cDraft> {
-  const packs = retailPacks(src.b2bName, src.b2bPrice, opts.rules ?? DEFAULT_RETAIL_RULES);
+  const packs = retailPacks(src.b2bName, src.b2bPrice, src.unit, opts.rules ?? DEFAULT_RETAIL_RULES);
   const image = imageHygiene(src.imageUrls.map((url) => ({ url })), opts.image);
   const flags: B2cFlag[] = [];
   if (packs.length === 0) flags.push('NO_PACKS');
@@ -146,4 +153,40 @@ export async function curateB2c(src: B2cSource, opts: CurateOptions = {}): Promi
     }
   }
   return { externalId: src.externalId, sku: src.sku, copy, copySource, packs, image, flags };
+}
+
+export interface SelectedB2cSources {
+  sources: B2cSource[];
+  /** Dòng không đồng bộ được (sai dạng, giá hỏng, Mua hộ, catalogType khác STANDARD). */
+  skipped: number;
+  /** Có món bị bỏ vì quá `limit`. */
+  truncated: boolean;
+}
+
+/**
+ * Thực đơn Chợ Deli → danh sách món đưa vào bản nháp B2C, cùng luật loại với bộ đồng bộ: catalogType khác STANDARD và Mua hộ (id dạng cuid) bị bỏ,
+ * giá hỏng bị bỏ; thực đơn của chi nhánh khác thì ném lỗi. `limit` chặn số món vì mỗi món là một lượt gọi AI.
+ */
+export function selectB2cSources(rawFeed: unknown, branch: string, limit: number = B2C_DEFAULT_LIMIT): SelectedB2cSources {
+  const feed = chodeliFeedSchema.parse(rawFeed);
+  if (feed.branch.code !== branch) throw new Error(`thực đơn của chi nhánh ${feed.branch.code}, cần ${branch}`);
+  const sources: B2cSource[] = [];
+  let skipped = 0;
+  let truncated = false;
+  for (const raw of feed.items) {
+    const catalogType = (raw as { catalogType?: unknown } | null)?.catalogType;
+    const item = chodeliItemSchema.safeParse(raw);
+    const sku = item.success ? `${CHODELI_SKU_PREFIX}${item.data.id}` : '';
+    const price = item.success ? toVnd(item.data.price) : null;
+    if (!item.success || !price?.ok || isMuaHoSku(sku) || (catalogType !== undefined && catalogType !== 'STANDARD')) {
+      skipped += 1;
+      continue;
+    }
+    if (sources.length >= limit) {
+      truncated = true;
+      continue;
+    }
+    sources.push({ externalId: item.data.id, sku, b2bName: item.data.name, unit: item.data.unit, b2bPrice: price.vnd, category: item.data.category, publicSummary: item.data.publicSummary, imageUrls: [item.data.imageUrl ?? null] });
+  }
+  return { sources, skipped, truncated };
 }

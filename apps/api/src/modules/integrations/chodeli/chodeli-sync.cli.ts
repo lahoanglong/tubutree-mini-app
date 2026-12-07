@@ -6,10 +6,11 @@
  *
  * Needs CHODELI_BASE_URL (Chodeli is only read, GET). Target storefront = system_configs food.chodeli_storefront_id.
  * Exit codes: 0 done, 3 done but not clean: feed rows rejected (bad price/data, duplicate id, sku owned by other, not a plain product) or the switch-off was withheld (their products keep the old price or stay on sale), 2 refused (flag off, storefront not set/invalid, bad arguments), 1 any other failure.
- * Running --apply against PROD needs the owner's say-so: the DB host is printed first.
+ * Running --apply against PROD needs the owner's say-so: the DB host is printed first, and a host that is not local also needs --confirm-host=<that host>.
  */
 import { PrismaClient } from '@prisma/client';
 import { ChodeliClientError, ChodeliMenuClient } from './chodeli-client';
+import { applyHostGuard } from './chodeli-cli-guards';
 import { ChodeliSyncError, ChodeliSyncService, type ChodeliConfigReader } from './chodeli-sync.service';
 
 function target(): string {
@@ -42,6 +43,13 @@ async function main(): Promise<number> {
   if (!branchCode) {
     console.error('Thiếu --branch=<mã chi nhánh> (hoặc CHODELI_BRANCH_CODE).');
     return 2;
+  }
+  if (apply) {
+    const verdict = applyHostGuard(process.env.DATABASE_URL, argOf('confirm-host'));
+    if (!verdict.ok) {
+      console.error(`Từ chối --apply: ${verdict.reason}`);
+      return 2;
+    }
   }
   const prisma = new PrismaClient();
   try {

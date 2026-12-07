@@ -6,6 +6,10 @@
 export const FULFILLMENT_PARTNER_CHODELI = 'CHODELI';
 export const CHODELI_SKU_PREFIX = 'CDL-';
 export const FOOD_PARTNER_BADGE = 'Giao bởi Chợ Deli';
+export const CHODELI_BRAND = 'Chodeli';
+
+/** Sản phẩm của Chợ Deli: thương hiệu Chodeli hoặc SKU CDL-. Nhãn "Giao bởi Chợ Deli" chỉ đi với sản phẩm này, không đi với mọi hàng trong khu. */
+export const isChodeliProduct = (p: { brand?: string | null; sku?: string | null }): boolean => (typeof p.brand === 'string' && p.brand.trim().toLowerCase() === CHODELI_BRAND.toLowerCase()) || isChodeliSku(p.sku);
 
 export const isChodeliSku = (sku: string | null | undefined): boolean => typeof sku === 'string' && sku.startsWith(CHODELI_SKU_PREFIX) && sku.length > CHODELI_SKU_PREFIX.length;
 
@@ -43,12 +47,24 @@ export interface RetailRules {
 
 export const DEFAULT_RETAIL_RULES: RetailRules = { packsG: [500, 1000], markupPct: 0.25, roundTo: 500, minPackVnd: 1001 };
 
-const PACK_RE = /(\d+(?:[.,]\d+)?)\s?(kg|g|gr)\b/iu;
+// \b của JS chỉ hiểu chữ ASCII ("2 gói" sẽ đọc thành 2g): biên từ dựng bằng lookaround theo chữ/số Unicode.
+const WEIGHT_SRC = String.raw`(?<![\p{L}\p{N}])(\d+(?:[.,]\d+)?)\s?(kg|gr|g)(?![\p{L}\p{N}])`;
+const PACK_RE = new RegExp(WEIGHT_SRC, 'iu');
+const MULTIPLIER_RE = /(?<![\p{L}\p{N}])x\s?\d|\d\s?x(?![\p{L}\p{N}])|\d+\s?(?:túi|tui|gói|goi|bịch|bich|hộp|hop|chai|lon)(?![\p{L}\p{N}])/iu;
 
-/** Khối lượng tổng của gói sỉ theo gam, đọc từ tên ("Cà chua thùng 10kg" → 10000); không đọc được hoặc ≤ 0 → null (không đoán). */
+/** Đơn vị bán là một thùng/bao/túi trọn gói (giá của cả gói): chỉ khi đó khối lượng trong tên mới là khối lượng giá đang phủ. Đơn vị "kg" nghĩa là giá theo ký, không đổi được. */
+const WHOLE_PACK_UNIT_RE = /^(?:thùng|thung|carton|bao|túi|tui|bịch|bich)$/iu;
+export const isWholePackUnit = (unit: string | null | undefined): boolean => typeof unit === 'string' && WHOLE_PACK_UNIT_RE.test(unit.trim());
+
+/**
+ * Khối lượng tổng của gói sỉ theo gam, đọc từ tên ("Cà chua thùng 10kg" → 10000). Không đoán: tên có từ hai khối lượng trở lên
+ * ("1kg - thùng 20kg"), có số lượng nhân ("2kg x 5 túi", "5 túi 2kg"), không đọc được hoặc ≤ 0 → null.
+ */
 export function b2bPackGrams(name: string): number | null {
-  const m = PACK_RE.exec(name);
-  if (!m) return null;
+  if (MULTIPLIER_RE.test(name)) return null;
+  const all = [...name.matchAll(new RegExp(WEIGHT_SRC, 'giu'))];
+  if (all.length !== 1) return null;
+  const m = all[0]!;
   const n = Number(m[1]!.replace(',', '.'));
   if (!Number.isFinite(n) || n <= 0) return null;
   const grams = m[2]!.toLowerCase() === 'kg' ? n * 1000 : n;
@@ -64,17 +80,21 @@ export interface RetailPack {
 const packLabel = (g: number): string => (g >= 1000 && g % 1000 === 0 ? `${g / 1000}kg` : `${g}g`);
 
 /**
- * Các gói lẻ từ một món sỉ: giá gói = giá sỉ theo gam × số gam × (1 + lãi), làm tròn lên. Chỉ nhận số nguyên đồng; gói to hơn cả gói sỉ bị bỏ.
- * Gói sỉ không đọc được khối lượng, giá sai, hay không còn gói nào hợp lệ thì trả mảng rỗng (món đứng ngoài khu, chờ người xem).
+ * Các gói lẻ từ một món sỉ: giá gói = giá sỉ theo gam × số gam × (1 + lãi), làm tròn lên bằng số nguyên (không dùng số thực: 80.500,00000000001 từng bị
+ * làm tròn thành 81.000). Chỉ nhận số nguyên đồng; gói to hơn cả gói sỉ bị bỏ. `unit` là đơn vị bán của món sỉ: chỉ thùng/bao/túi (giá cả gói) mới đổi,
+ * "kg" hay thiếu thì trả mảng rỗng. Tên không đọc được một khối lượng rõ ràng, giá sai, hay không còn gói nào hợp lệ cũng trả mảng rỗng (món đứng ngoài khu, chờ người xem).
  */
-export function retailPacks(b2bName: string, b2bPriceVnd: number, rules: RetailRules = DEFAULT_RETAIL_RULES): RetailPack[] {
+export function retailPacks(b2bName: string, b2bPriceVnd: number, unit: string | null | undefined, rules: RetailRules = DEFAULT_RETAIL_RULES): RetailPack[] {
   const total = b2bPackGrams(b2bName);
-  if (total === null || !Number.isInteger(b2bPriceVnd) || b2bPriceVnd <= 0) return [];
+  if (total === null || !isWholePackUnit(unit) || !Number.isInteger(b2bPriceVnd) || b2bPriceVnd <= 0) return [];
+  const bp = Math.round(rules.markupPct * 10_000);
+  if (!Number.isInteger(rules.roundTo) || rules.roundTo <= 0 || bp < 0) return [];
   const out: RetailPack[] = [];
   for (const g of rules.packsG) {
     if (!Number.isInteger(g) || g <= 0 || g > total) continue;
-    const raw = (b2bPriceVnd / total) * g * (1 + rules.markupPct);
-    const price = Math.ceil(raw / rules.roundTo) * rules.roundTo;
+    const num = BigInt(b2bPriceVnd) * BigInt(g) * BigInt(10_000 + bp);
+    const den = BigInt(10_000) * BigInt(total) * BigInt(rules.roundTo);
+    const price = Number((num + den - BigInt(1)) / den) * rules.roundTo;
     if (price < rules.minPackVnd) continue;
     out.push({ grams: g, label: packLabel(g), price });
   }
