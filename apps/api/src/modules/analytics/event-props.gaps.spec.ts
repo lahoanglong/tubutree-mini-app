@@ -133,10 +133,13 @@ describe('looksLikePii — ngưỡng', () => {
     for (const s of ['x0912345678', '0912345678x']) expect(looksLikePii(s)).toBe(false);
   });
 
-  // Lỗi thật (ghi pool P-T-TG-ANALYTICS-PII): hai dấu ngăn liền nhau làm đứt dãy số nên SĐT viết kiểu này lọt qua bộ chặn.
-  // it.failing: hành vi MONG MUỐN; khi mã được sửa, ca này đỏ và phải đổi thành it thường.
-  it.failing('(mong muốn) SĐT có hai dấu ngăn liền nhau — "(091) 234-5678", "091 - 234 - 5678", "091) 234 5678" — cũng bị coi là PII', () => {
-    for (const s of ['(091) 234-5678', '091 - 234 - 5678', '091) 234 5678']) expect(looksLikePii(s)).toBe(true);
+  // P-T4-PII-DIGITRUN: hai dấu ngăn liền nhau từng làm đứt dãy số nên SĐT viết kiểu này lọt qua bộ chặn.
+  it('SĐT có hai dấu ngăn liền nhau — "(091) 234-5678", "091 - 234 - 5678", "091) 234 5678" — cũng bị coi là PII', () => {
+    for (const s of ['(091) 234-5678', '091 - 234 - 5678', '091) 234 5678', '+84 (912) 345 - 678']) expect(looksLikePii(s)).toBe(true);
+  });
+
+  it('không dương tính giả khi nới dấu ngăn: ngày giờ, mã đơn, uuid, dãy số không bắt đầu 0/84, nhóm ngăn dài quá 3 ký tự', () => {
+    for (const s of ['2026-12-07 20:30', '07-12-2026', 'TB-2026-1207-0001', '3f2b0a91-0123-4567-8901-a23456789012', '123 - 456 - 789 - 012', '1.2.3.4.5.6.7.8.9', '091 ---- 234 ---- 5678']) expect(looksLikePii(s)).toBe(false);
   });
 
   it('email phải có "@" kèm tên miền có đuôi chữ; "@" đơn lẻ hay thiếu đuôi thì không', () => {
