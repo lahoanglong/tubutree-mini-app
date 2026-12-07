@@ -502,6 +502,17 @@ describe('tự áp mã thành viên khi THÊM hàng: tổng giỏ = giá đã hi
     expect(h.state()).toEqual({ code: 'GIAM12', source: null });
   });
 
+  it('clearAutoCoupon chỉ trả về trống mã AUTO đúng như đã đọc: mã khách chọn hoặc mã khác thì không đụng', async () => {
+    const h = build(base);
+    h.setState('LOW', null);
+    expect(await h.cart.clearAutoCoupon(USER, { code: 'LOW' })).toBe(false);
+    expect(h.state()).toEqual({ code: 'LOW', source: null });
+    h.setState('LOW', 'AUTO');
+    expect(await h.cart.clearAutoCoupon(USER, { code: 'HIGH' })).toBe(false);
+    expect(await h.cart.clearAutoCoupon(USER, { code: 'LOW' })).toBe(true);
+    expect(h.state()).toEqual({ code: null, source: null });
+  });
+
   it('LOW: đặt một phần giỏ (removeItems) mở lại việc tự áp; mã đang có không bị đổi', async () => {
     const h = build(base);
     h.setState(null, 'OFF');
