@@ -38,6 +38,24 @@ describe('resolveZaloLocation', () => {
     }
   });
 
+  it('P-T2-707: toạ độ null hoặc chuỗi rỗng/khoảng trắng (khách không cấp quyền vị trí) → null, KHÔNG phải (0, 0)', async () => {
+    for (const data of [
+      { data: { latitude: null, longitude: null } },
+      { data: { latitude: '', longitude: '' } },
+      { data: { latitude: '  ', longitude: '106.7' } },
+      { data: { latitude: '10.5', longitude: null } },
+      { data: { latitude: true, longitude: false } },
+    ]) {
+      get.mockResolvedValue({ data });
+      expect(await resolveZaloLocation('sec', 'tok', 'acc')).toBeNull();
+    }
+  });
+
+  it('P-T2-707: số 0 thật (xích đạo, kinh tuyến gốc), dạng số hay chuỗi "0", vẫn là toạ độ hợp lệ', async () => {
+    get.mockResolvedValue({ data: { data: { latitude: 0, longitude: '0' } } });
+    expect(await resolveZaloLocation('sec', 'tok', 'acc')).toEqual({ lat: 0, lng: 0 });
+  });
+
   it('lỗi mạng: null, không ném', async () => {
     get.mockRejectedValue(new Error('ETIMEDOUT'));
     await expect(resolveZaloLocation('sec', 'tok', 'acc')).resolves.toBeNull();
