@@ -925,7 +925,7 @@ export default function ProductDetailPage() {
   }
 
   return (
-    <Page className="page page-bleed" style={{ background: 'var(--color-bg-canvas)', paddingBottom: 96 }}>
+    <Page className="page page-bleed" style={{ background: 'var(--color-bg-canvas)', paddingBottom: 'calc(var(--sticky-bar-h, 96px) + 8px)' }}>
 
       <StorefrontContextBar />
       {/* Cuộn qua ảnh và tên: thanh đầu mang tên sản phẩm rút gọn, không để dải 56px trống. Giỏ đã có ở thanh mua dính đáy. */}
