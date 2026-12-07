@@ -6,6 +6,7 @@ import { fetchProductsBySlugs, type ProductCard } from '@tubutree/app-core/api/c
 import { productTokenSlugs } from '@tubutree/app-core/content/article-product-tokens';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { ArticleBody } from '@/components/articles/article-body';
+import { ArticleCommentCount } from '@/components/articles/article-comment-count';
 import { ArticleComments } from '@/components/articles/article-comments';
 import { ArticleCard } from '@/components/articles/article-card';
 import { ArticleFaq } from '@/components/articles/article-faq';
@@ -109,6 +110,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
       <article>
         <PageHeader title={a.title} subtitle={dateLine(a)} parentHref={a.topic ? topicPath(a.topic.slug) : GUIDE_PATH} dense />
         <Byline a={a} />
+        <ArticleCommentCount slug={a.slug} />
         {cover && (
           <ArticleImage
             src={cover}

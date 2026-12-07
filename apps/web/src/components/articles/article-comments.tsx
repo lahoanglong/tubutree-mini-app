@@ -8,8 +8,10 @@ import {
   COMMENT_MAX_LENGTH,
   COMMENT_REPORT_REASONS,
   commentLengthState,
+  deleteComment,
   fetchComments,
   fetchMyLikes,
+  knownBadges,
   postComment,
   reportComment,
   setCommentLike,
@@ -131,18 +133,39 @@ interface RowProps {
   isReply?: boolean;
   liked: boolean;
   count: number;
+  own: ReadonlySet<string>;
   onLike: (id: string, on: boolean) => void;
   onPosted: (status: 'PUBLISHED' | 'PENDING') => void;
+  onDeleted: () => void;
   likeOf: (c: PublicComment) => { liked: boolean; count: number };
 }
 
-function CommentRow({ c, slug, authed, isReply, liked, count, onLike, onPosted, likeOf }: RowProps) {
-  const [mode, setMode] = useState<'reply' | 'report' | null>(null);
+function CommentRow({ c, slug, authed, isReply, liked, count, own, onLike, onPosted, onDeleted, likeOf }: RowProps) {
+  const [mode, setMode] = useState<'reply' | 'report' | 'delete' | null>(null);
+  const [delBusy, setDelBusy] = useState(false);
+  const [delError, setDelError] = useState<string | null>(null);
+  const confirmDelete = async () => {
+    if (delBusy) return;
+    setDelBusy(true);
+    setDelError(null);
+    try {
+      await deleteComment(coreHttp, c.id);
+      setMode(null);
+      onDeleted();
+    } catch (e) {
+      setDelError(actionErrorText(e));
+    } finally {
+      setDelBusy(false);
+    }
+  };
   return (
     <div data-testid={isReply ? 'comment-reply' : 'comment'} className="flex flex-col gap-1">
       <div className="flex flex-wrap items-baseline gap-x-2">
         <span className="text-sm font-semibold text-stone-900">{c.author}</span>
         <time dateTime={c.createdAt} style={meta}>{formatDate(c.createdAt)}</time>
+        {knownBadges(c.badges).map((b) => (
+          <span key={b} data-badge={b} className="rounded-control bg-forest-50 px-1.5 text-xs font-semibold text-forest-700">{b === 'team' ? C.badgeTeam : C.badgePurchased}</span>
+        ))}
         {c.isPinned && <span className="rounded-control bg-stone-100 px-1.5 text-xs font-semibold text-stone-700">{C.pinned}</span>}
       </div>
       <p className="m-0 whitespace-pre-wrap break-words text-sm text-stone-800" style={{ overflowWrap: 'anywhere' }}>{c.body}</p>
@@ -157,16 +180,29 @@ function CommentRow({ c, slug, authed, isReply, liked, count, onLike, onPosted, 
         {authed && (
           <button type="button" className={link} onClick={() => setMode(mode === 'report' ? null : 'report')}>{C.report}</button>
         )}
+        {authed && own.has(c.id) && (
+          <button type="button" className={link} onClick={() => setMode(mode === 'delete' ? null : 'delete')}>{C.delete}</button>
+        )}
       </div>
       {mode === 'reply' && (
         <Composer slug={slug} parentId={c.id} onCancel={() => setMode(null)} onDone={(s) => { setMode(null); onPosted(s); }} />
       )}
       {mode === 'report' && <ReportForm id={c.id} onClose={() => setMode(null)} />}
+      {mode === 'delete' && (
+        <div className="flex flex-col gap-2">
+          <p className="m-0 text-sm text-stone-800">{C.deleteConfirm}</p>
+          {delError && <p role="alert" className={`m-0 ${ui.error}`}>{delError}</p>}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={ui.btnPrimary} disabled={delBusy} aria-busy={delBusy} onClick={confirmDelete}>{C.deleteYes}</button>
+            <button type="button" className={ui.btnSecondary} onClick={() => setMode(null)}>{C.cancel}</button>
+          </div>
+        </div>
+      )}
       {c.replies.length > 0 && (
         <div className="mt-2 flex flex-col gap-3 border-l-2 border-stone-200 pl-3">
           {c.replies.map((r) => {
             const l = likeOf(r);
-            return <CommentRow key={r.id} c={r} slug={slug} authed={authed} isReply liked={l.liked} count={l.count} onLike={onLike} onPosted={onPosted} likeOf={likeOf} />;
+            return <CommentRow key={r.id} c={r} slug={slug} authed={authed} isReply liked={l.liked} count={l.count} own={own} onLike={onLike} onPosted={onPosted} onDeleted={onDeleted} likeOf={likeOf} />;
           })}
         </div>
       )}
@@ -210,6 +246,7 @@ export function ArticleComments({ slug }: { slug: string }) {
   const seen = new Set<string>();
   const items = listQ.data.pages.flatMap((p) => p?.items ?? []).filter((c) => (seen.has(c.id) ? false : (seen.add(c.id), true)));
   const mineSet = new Set(mineQ.data?.liked ?? []);
+  const ownSet = new Set(mineQ.data?.own ?? []);
   const likeOf = (c: PublicComment) => likes[c.id] ?? { liked: mineSet.has(c.id), count: c.likeCount };
 
   const refresh = () => {
@@ -218,6 +255,11 @@ export function ArticleComments({ slug }: { slug: string }) {
   };
   const onPosted = (status: 'PUBLISHED' | 'PENDING') => {
     setNotice({ kind: 'ok', text: status === 'PENDING' ? C.pending : C.posted });
+    refresh();
+  };
+  const onDeleted = () => {
+    setNotice({ kind: 'ok', text: C.deleted });
+    void qc.invalidateQueries({ queryKey: ['article-comments-mine', slug] });
     refresh();
   };
   const onLike = async (id: string, on: boolean) => {
@@ -231,7 +273,7 @@ export function ArticleComments({ slug }: { slug: string }) {
   };
 
   return (
-    <section aria-label={C.title} className="mt-10" data-testid="article-comments">
+    <section id="binh-luan" aria-label={C.title} className="mt-10" data-testid="article-comments">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className={`m-0 ${ui.blockTitle}`}>
           {C.title}
@@ -265,7 +307,7 @@ export function ArticleComments({ slug }: { slug: string }) {
         <div className="mt-4 flex flex-col gap-5">
           {items.map((c) => {
             const l = likeOf(c);
-            return <CommentRow key={c.id} c={c} slug={slug} authed={authed} liked={l.liked} count={l.count} onLike={onLike} onPosted={onPosted} likeOf={likeOf} />;
+            return <CommentRow key={c.id} c={c} slug={slug} authed={authed} liked={l.liked} count={l.count} own={ownSet} onLike={onLike} onPosted={onPosted} onDeleted={onDeleted} likeOf={likeOf} />;
           })}
         </div>
       )}

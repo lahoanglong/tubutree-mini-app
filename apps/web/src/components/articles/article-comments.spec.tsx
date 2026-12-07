@@ -10,6 +10,7 @@ const m = vi.hoisted(() => ({
   postComment: vi.fn(),
   setCommentLike: vi.fn(),
   reportComment: vi.fn(),
+  deleteComment: vi.fn(),
   phase: { value: 'authenticated' as string },
 }));
 
@@ -20,21 +21,23 @@ vi.mock('@/lib/article-comments', async (orig) => ({
   postComment: m.postComment,
   setCommentLike: m.setCommentLike,
   reportComment: m.reportComment,
+  deleteComment: m.deleteComment,
 }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => m.phase.value }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: {} }));
 
-const comment = (over: Record<string, unknown> = {}) => ({ id: 'c1', author: 'Nguyễn T.', body: 'Bài hay quá', createdAt: '2026-12-05T03:00:00.000Z', likeCount: 2, isPinned: false, replies: [], ...over });
+const comment = (over: Record<string, unknown> = {}) => ({ id: 'c1', author: 'Nguyễn T.', body: 'Bài hay quá', createdAt: '2026-12-05T03:00:00.000Z', likeCount: 2, isPinned: false, badges: [], replies: [], ...over });
 const page = (items: unknown[], extra: Record<string, unknown> = {}) => ({ total: items.length, topTotal: items.length, page: 1, limit: 20, items, ...extra });
 
 let r: Rendered;
 beforeEach(() => {
   m.phase.value = 'authenticated';
   m.fetchComments.mockReset().mockResolvedValue(page([comment()]));
-  m.fetchMyLikes.mockReset().mockResolvedValue({ liked: [] });
+  m.fetchMyLikes.mockReset().mockResolvedValue({ liked: [], own: [] });
   m.postComment.mockReset().mockResolvedValue({ id: 'n1', status: 'PUBLISHED' });
   m.setCommentLike.mockReset().mockResolvedValue({ liked: true, count: 3 });
   m.reportComment.mockReset().mockResolvedValue({ ok: true });
+  m.deleteComment.mockReset().mockResolvedValue({ ok: true });
 });
 afterEach(() => r?.unmount());
 
@@ -233,6 +236,71 @@ describe('ArticleComments', () => {
     await mount();
     expect(m.fetchMyLikes).toHaveBeenCalledTimes(1);
     expect(m.fetchComments.mock.invocationCallOrder[0]).toBeLessThan(m.fetchMyLikes.mock.invocationCallOrder[0]!);
+  });
+
+  it('huy hiệu: "Tubu Tree" cho đội ngũ, "Đã mua hàng" khi máy chủ gửi; không có huy hiệu thì không chip', async () => {
+    m.fetchComments.mockResolvedValue(
+      page([comment({ id: 'a', author: 'Lan N.', badges: ['team', 'purchased'] }), comment({ id: 'b', author: 'Hoa L.', badges: [] })]),
+    );
+    await mount();
+    const rows = Array.from(r.container.querySelectorAll('[data-testid="comment"]'));
+    expect(rows[0]!.textContent).toContain(C.badgeTeam);
+    expect(rows[0]!.textContent).toContain(C.badgePurchased);
+    expect(rows[1]!.textContent).not.toContain(C.badgeTeam);
+    expect(rows[1]!.textContent).not.toContain(C.badgePurchased);
+  });
+
+  it('phần tử huy hiệu lạ từ máy chủ bị bỏ qua (chỉ team và purchased)', async () => {
+    m.fetchComments.mockResolvedValue(page([comment({ badges: ['admin', 'vip'] })]));
+    await mount();
+    expect(r.container.textContent).not.toContain('admin');
+    expect(r.container.textContent).not.toContain('vip');
+  });
+
+  it('nút Xoá chỉ ở bình luận của chính mình (own từ /mine); hỏi lại rồi gọi DELETE, làm mới danh sách và báo đã xoá', async () => {
+    m.fetchComments.mockResolvedValue(page([comment({ id: 'mine1' }), comment({ id: 'other' })]));
+    m.fetchMyLikes.mockResolvedValue({ liked: [], own: ['mine1'] });
+    await mount();
+    const deletes = Array.from(r.container.querySelectorAll('button')).filter((b) => b.textContent === C.delete);
+    expect(deletes).toHaveLength(1);
+    expect(deletes[0]!.closest('[data-testid="comment"]')!.textContent).toContain('Bài hay quá');
+    await click(deletes[0]!);
+    expect(m.deleteComment).not.toHaveBeenCalled();
+    expect(r.container.textContent).toContain(C.deleteConfirm);
+    const calls = m.fetchComments.mock.calls.length;
+    await click(byText(r.container, 'button', C.deleteYes)!);
+    await flush();
+    expect(m.deleteComment).toHaveBeenCalledWith(expect.anything(), 'mine1');
+    expect(m.fetchComments.mock.calls.length).toBeGreaterThan(calls);
+    expect(r.container.textContent).toContain(C.deleted);
+  });
+
+  it('xoá: Huỷ ở bước hỏi lại thì không gọi DELETE; khách chưa đăng nhập không có nút Xoá', async () => {
+    m.fetchMyLikes.mockResolvedValue({ liked: [], own: ['c1'] });
+    await mount();
+    await click(Array.from(r.container.querySelectorAll('button')).find((b) => b.textContent === C.delete)!);
+    await click(byText(r.container, 'button', C.cancel)!);
+    expect(m.deleteComment).not.toHaveBeenCalled();
+    r.unmount();
+    m.phase.value = 'guest';
+    await mount();
+    expect(Array.from(r.container.querySelectorAll('button')).some((b) => b.textContent === C.delete)).toBe(false);
+  });
+
+  it('xoá lỗi: hiện lời báo, giữ bình luận', async () => {
+    m.fetchMyLikes.mockResolvedValue({ liked: [], own: ['c1'] });
+    m.deleteComment.mockRejectedValue(new Error('x'));
+    await mount();
+    await click(Array.from(r.container.querySelectorAll('button')).find((b) => b.textContent === C.delete)!);
+    await click(byText(r.container, 'button', C.deleteYes)!);
+    await flush();
+    expect(r.container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(r.container.textContent).toContain('Bài hay quá');
+  });
+
+  it('có neo #binh-luan để dòng "N bình luận" ở đầu bài nhảy tới', async () => {
+    await mount();
+    expect(r.container.querySelector('section#binh-luan')).not.toBeNull();
   });
 
   it('ô chọn lý do báo có dòng đầu "Chọn lý do"', async () => {
