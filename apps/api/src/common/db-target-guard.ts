@@ -26,6 +26,11 @@ export interface DbTarget {
   local: boolean;
 }
 
+declare const GATE_BRAND: unique symbol;
+/** Đích đã qua `guardDbTarget`: kiểu này và WeakSet riêng của module là hai lớp chặn việc dùng đích chưa qua cổng. */
+export type GuardedDbTarget = DbTarget & { readonly [GATE_BRAND]: true };
+const PASSED_GATE = new WeakSet<object>();
+
 export interface DbGateOptions {
   apply?: boolean;
   allowRemote?: boolean;
@@ -112,6 +117,7 @@ export function parseDbTarget(raw: string | undefined): DbTarget {
   } catch {
     return fail('user mã hoá hỏng');
   }
+  if (/[@:/?#%\s\u0000-\u001f\u007f]/u.test(user)) return fail('user có ký tự @ : / ? # % hoặc khoảng trắng sau khi giải mã (nhãn --confirm-db sẽ gây hiểu lầm)');
   if (!db || db.includes('/')) return fail('tên DB không hợp lệ');
   const schema = values.has('schema') ? values.get('schema')! : null;
   if (values.has('schema') && !schema) return fail('schema rỗng');
@@ -125,7 +131,7 @@ export function parseDbTarget(raw: string | undefined): DbTarget {
  * Cổng đầy đủ: URL phải đọc được; DB không phải máy này cần allowRemote (cả dry-run); MỌI apply (cả local, vì cổng local có thể là đường hầm tới PROD)
  * cần confirmDb đúng bằng nhãn. Trả đích đã kiểm, dùng `guardedPrismaOptions` để mở DB đúng URL đó.
  */
-export function guardDbTarget(raw: string | undefined, opts: DbGateOptions = {}): DbTarget {
+export function guardDbTarget(raw: string | undefined, opts: DbGateOptions = {}): GuardedDbTarget {
   const t = parseDbTarget(raw);
   if (!t.local && !opts.allowRemote) {
     throw new DbTargetError(`DB đích ${t.label} không phải máy này: từ chối. --allow-remote chỉ dành cho coordinator khi chủ đã duyệt.`);
@@ -133,11 +139,16 @@ export function guardDbTarget(raw: string | undefined, opts: DbGateOptions = {})
   if (opts.apply && opts.confirmDb !== t.label) {
     throw new DbTargetError(`--apply cần --confirm-db=${t.label} (đúng DB đích, kể cả DB local).`);
   }
-  return t;
+  const guarded = Object.freeze({ ...t }) as GuardedDbTarget;
+  PASSED_GATE.add(guarded);
+  return guarded;
 }
 
-/** Tuỳ chọn cho `new PrismaClient(...)`: đúng URL đã kiểm, không để Prisma tự đọc .env. */
-export function guardedPrismaOptions(t: DbTarget): { datasources: { db: { url: string } } } {
+/** Tuỳ chọn cho `new PrismaClient(...)`: đúng URL đã kiểm, không để Prisma tự đọc .env. Chỉ nhận đích do `guardDbTarget` trả (kiểm cả lúc chạy). */
+export function guardedPrismaOptions(t: GuardedDbTarget): { datasources: { db: { url: string } } } {
+  if (typeof t !== 'object' || t === null || !PASSED_GATE.has(t)) {
+    throw new DbTargetError('guardedPrismaOptions chỉ nhận đích do guardDbTarget trả (không nhận parseDbTarget, object tự dựng hay bản sao).');
+  }
   return { datasources: { db: { url: t.url } } };
 }
 
