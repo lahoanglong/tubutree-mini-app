@@ -38,6 +38,8 @@ import { WasteNotifierService } from '../core/waste-notifier.service';
 import { WasteShipLockService } from '../core/waste-ship-lock.service';
 import { WASTE_RECEIVED_CREDIT_KEY, WASTE_REQUEST_POINTS_MAX } from '../waste.constants';
 import { lockWasteCustomer, lockWasteStaffCap } from '../waste-locks';
+import { BULK_TEXT } from './waste-bulk-action';
+import { hasOpenParcelForRequest } from './waste-open-parcel';
 import { loadAdminRequestDetail } from './waste-admin-detail.mapper';
 import { validateConfirmLines, validateCreditLines, type WasteCreditLine, type WasteCreditRate } from './waste-confirm-lines';
 import { evaluateMatch, matchReasonText, type WasteMatchOutcome } from './waste-match';
@@ -442,7 +444,7 @@ export class WasteConfirmService {
       await tx.$queryRaw`SELECT "id" FROM "waste_requests" WHERE "id" = ${requestId} FOR UPDATE`;
       const req = await tx.wasteRequest.findUnique({
         where: { id: requestId },
-        select: { id: true, code: true, userId: true, method: true, status: true, orderId: true, pointId: true },
+        select: { id: true, code: true, userId: true, method: true, status: true, orderId: true, pointId: true, trackingNorm: true },
       });
       if (!req) throw new NotFoundException(NOT_FOUND);
 
@@ -453,6 +455,8 @@ export class WasteConfirmService {
             ? 'LOST_AT_WAREHOUSE'
             : null;
       if (!closeReason) throw new ConflictException('Yêu cầu này không đóng vì thất lạc được');
+      // Cùng rào với đóng hàng loạt: còn kiện «hàng không rõ chủ» mở của yêu cầu này thì kiện đang ở kho, báo khách "thất lạc" là sai.
+      if (await hasOpenParcelForRequest(tx, req)) throw new ConflictException(BULK_TEXT.OPEN_UNMATCHED_PARCEL);
 
       const res = await tx.wasteRequest.updateMany({
         where: { id: requestId, status: req.status, method: req.method, ...(req.method === 'PICKUP' ? { orderId: req.orderId } : {}) },
