@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
 import { FLOWER_BADGE_TEXT, FLOWER_DELIVERY_WINDOW } from '@tubutree/app-core/flower-zone';
 import { FlowerPartnerBadge } from '@/components/flower/flower-partner-badge';
-import { formatVnd } from '@/lib/shop-client';
+import { formatVnd } from '@/lib/format-vnd';
 import './flower-zone.css';
 
 /** Cành lá nét mảnh trang trí; không mang thông tin nên ẩn khỏi trình đọc màn hình. */

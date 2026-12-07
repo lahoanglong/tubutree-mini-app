@@ -21,7 +21,7 @@
 .fz-title { font-family: var(--fz-serif); font-weight: 400; font-size: clamp(2.5rem, 9vw, 4.75rem); line-height: 1.02; letter-spacing: -0.01em; margin: 0; max-width: 11ch; }
 .fz-title em { font-style: italic; color: var(--fz-rose); }
 .fz-lede { max-width: 28rem; margin: 1.25rem 0 0; font-size: 0.9375rem; line-height: 1.65; color: var(--fz-mute); }
-.fz-sprig { position: absolute; right: -1rem; top: 1rem; width: 9rem; height: auto; color: var(--fz-botanical); opacity: 0.35; pointer-events: none; }
+.fz-sprig { position: absolute; right: -1rem; top: 1rem; width: 7rem; height: auto; color: var(--fz-botanical); opacity: 0.18; pointer-events: none; }
 @media (min-width: 768px) { .fz-sprig { right: 4rem; width: 16rem; opacity: 0.45; } .fz-hero { padding: 5rem 0 4rem; } }
 
 .fz-badge { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 1.5rem; padding: 0.4rem 0.8rem; border: 1px solid var(--fz-botanical); border-radius: 999px; font-size: 0.75rem; letter-spacing: 0.04em; color: var(--fz-botanical); background: var(--fz-cream); }
