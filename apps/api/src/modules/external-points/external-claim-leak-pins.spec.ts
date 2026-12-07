@@ -86,4 +86,20 @@ describe('(c) yêu cầu xoá tài khoản: phản hồi cho khách không mang 
     expect(Object.keys(res).sort()).toEqual(['alreadyRequested', 'createdAt', 'message']);
     expect(JSON.stringify(res)).not.toMatch(/NỘI BỘ|0900000000/);
   });
+
+  it('yêu cầu MỚI (findFirst null) → phản hồi cũng chỉ có alreadyRequested, createdAt, câu cố định; không mang lý do/ghi chú/SĐT của dòng vừa tạo', async () => {
+    const request = { id: 'req1', createdAt: new Date('2026-12-07T00:00:00Z'), status: 'PENDING', adminNote: INTERNAL, reason: INTERNAL };
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ walletBalance: 0 }]),
+      user: { findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'u1', fullName: 'NỘI BỘ', phone: '0900000000', walletBalance: 0 }) },
+      accountDeletionRequest: { findFirst: jest.fn().mockResolvedValue(null), update: jest.fn(), create: jest.fn().mockResolvedValue(request) },
+    };
+    const prisma = { $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)), ...tx };
+    const svc = new UsersService(prisma as never, { notify: jest.fn() } as never);
+    const res = await svc.requestAccountDeletion('u1', 'lý do khách');
+    expect(tx.accountDeletionRequest.create).toHaveBeenCalledTimes(1);
+    expect(Object.keys(res).sort()).toEqual(['alreadyRequested', 'createdAt', 'message']);
+    expect(res.alreadyRequested).toBe(false);
+    expect(JSON.stringify(res)).not.toMatch(/NỘI BỘ|0900000000/);
+  });
 });
