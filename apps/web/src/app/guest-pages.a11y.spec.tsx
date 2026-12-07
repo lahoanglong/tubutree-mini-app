@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   search: new URLSearchParams(),
   replace: vi.fn(),
 }));
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => mocks.auth }));
+vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => null, useAuth: () => mocks.auth }));
 vi.mock('next/navigation', () => ({
   usePathname: () => '/',
   useRouter: () => ({ push: vi.fn(), replace: mocks.replace }),

@@ -96,6 +96,7 @@ export interface CouponQuickApply {
  */
 export function CouponBox({
   currentCode,
+  currentSource,
   subtotal,
   shippingFee = null,
   notice = null,
@@ -120,6 +121,8 @@ export function CouponBox({
   /** Khách bấm Đóng ở lời báo gỡ mã; không truyền thì lời báo là chữ thuần, không có nút. */
   onDismissRemoved?: () => void;
   currentCode: string | null;
+  /** Nguồn của mã đang có (`CartSummary.couponSource`): mã 'AUTO' được thay khi tìm được mã tiết kiệm lớn hơn hẳn. */
+  currentSource?: string | null;
   subtotal: number;
   /** Phí vận chuyển đã tính của đơn (thanh toán); chưa biết thì null và thẻ freeship không nói được số tiền. */
   shippingFee?: number | null;
@@ -161,6 +164,8 @@ export function CouponBox({
   const qc = useQueryClient();
   const quickErrorId = useId();
   const quick = currentCode ? null : quickApply;
+  // Mã đang có là mã TỰ ÁP (giá thành viên): thanh toán được thay bằng mã tiết kiệm lớn hơn hẳn (tính cả tiền giao), như khi giỏ chưa có mã.
+  const replaceableAuto = autoApply && !!currentCode && currentSource === 'AUTO';
   // Điện thoại: danh sách mã nằm trong bảng trượt (đúng VoucherSheet của Mini), không bung tại chỗ làm thanh/khối chứa cao thêm.
   const phone = useMediaQuery(MD_DOWN);
   const inSheet = sheet || phone;
@@ -206,7 +211,7 @@ export function CouponBox({
     queryKey: ['coupon-previews', settledSig],
     queryFn: () => getCouponPreviews((JSON.parse(settledSig!) as [CouponPreviewParams, string])[0]),
     // Ví không có mã nào thì không có gì để tính: khỏi gọi máy chủ mỗi lần đổi giỏ.
-    enabled: !!settledSig && (!currentCode || open) && (couponsQ.data?.length ?? 0) > 0,
+    enabled: !!settledSig && (!currentCode || open || replaceableAuto) && (couponsQ.data?.length ?? 0) > 0,
     retry: false,
   });
   // Số chỉ đúng cho đúng giỏ đã hỏi: giỏ vừa đổi (chưa hỏi lại) hoặc đang tải lại thì quay về phép đoán phía máy, không hiện số cũ.
@@ -221,6 +226,8 @@ export function CouponBox({
   const memory = useMemo(() => autoCouponMemory(browserSession(), memoryUserId), [memoryUserId]);
   const [autoCode, setAutoCode] = useState<string | null>(() => memory.applied());
   const autoSettled = useRef(memory.off());
+  // Thay mã TỰ ÁP của giá thành viên bằng mã tốt hơn hẳn: đúng một lần mỗi lần dựng hộp mã (không đổi qua đổi lại).
+  const replaceSettled = useRef(false);
   // Khách về sau lần dựng đầu hoặc đổi tài khoản: đọc lại trí nhớ của khách đó.
   useEffect(() => {
     autoSettled.current = memory.off();
@@ -314,7 +321,7 @@ export function CouponBox({
   });
   const autoApplyMut = useMutation({
     mutationKey: COUPON_MUTATION_KEY,
-    mutationFn: (c: string) => applyCoupon(c),
+    mutationFn: (c: string) => applyCoupon(c, true),
     onMutate: () => cartWrite.begin(),
     onSuccess: (cart, appliedCode, cmd) => {
       memory.markApplied(appliedCode);
@@ -344,11 +351,22 @@ export function CouponBox({
   const applyingCustom = apply.isPending && apply.variables?.trim().toUpperCase() === code.trim().toUpperCase();
   const autoMutate = autoApplyMut.mutate;
   useEffect(() => {
-    if (!autoApply || !memoryUserId || autoSettled.current || currentCode || !previewTrusted || couponMutating > 0) return;
-    autoSettled.current = true;
+    if (!autoApply || !memoryUserId || (currentCode && !replaceableAuto) || !previewTrusted || couponMutating > 0) return;
+    if (replaceableAuto ? replaceSettled.current : autoSettled.current) return;
     const best = pickBestCoupon(previewsQ.data, couponsQ.data);
+    if (replaceableAuto) {
+      // Chỉ thay khi mã khác tiết kiệm LỚN HƠN HẲN mã tự áp hiện tại (không đổi qua đổi lại vì hoà).
+      const saving = (code: string) => {
+        const p = previewsQ.data?.find((x) => x.code.toUpperCase() === code.toUpperCase());
+        return p ? Math.max(0, p.discount || 0) + Math.max(0, p.freeshipSaving ?? 0) : 0;
+      };
+      replaceSettled.current = true;
+      if (best && best.toUpperCase() !== currentCode!.toUpperCase() && saving(best) > saving(currentCode!)) autoMutate(best);
+      return;
+    }
+    autoSettled.current = true;
     if (best) autoMutate(best);
-  }, [autoApply, memoryUserId, memory, currentCode, previewTrusted, previewsQ.data, couponsQ.data, autoMutate, couponMutating]);
+  }, [autoApply, memoryUserId, memory, currentCode, replaceableAuto, previewTrusted, previewsQ.data, couponsQ.data, autoMutate, couponMutating]);
   const isAuto = !!autoCode && currentCode?.toUpperCase() === autoCode;
   const panelAria = inSheet ? ({ 'aria-haspopup': 'dialog' } as const) : ({ 'aria-expanded': open, 'aria-controls': 'coupon-panel' } as const);
 

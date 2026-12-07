@@ -3,6 +3,7 @@
 // Nguồn: apps/miniapp/src/components/ui/product-card.tsx
 import { useContext, type ReactNode } from 'react';
 import { pickCardFlash, productCardView, type CardVariant } from '@tubutree/app-core/commerce/product-card-view';
+import { fillTileCopy } from '@tubutree/app-core/commerce/tile-copy';
 import { WishlistHeart } from '@/components/catalog/wishlist-heart';
 import type { FlashItem } from '@/lib/flash-price';
 import { productHref } from '@/lib/product-href';
@@ -13,6 +14,7 @@ import { useFlashNow } from '@/lib/flash-now';
 import { useFlashExpiry } from '@/lib/use-flash-expiry';
 import { useFreeShipThreshold } from '@/lib/use-free-ship-threshold';
 import { useHydrated } from '@/lib/use-hydrated';
+import { MEMBER_PRICE_LABEL_TEXT, useMemberPrice } from '@/lib/member-prices';
 import { trackCardClick } from '@/components/analytics/funnel';
 import { ProductCardQuickAddContext, QuickAddButton } from './product-card-quick-add';
 import { ProductTile } from './product-tile';
@@ -114,6 +116,18 @@ export function ProductCard({
     launchDate: knownLaunch ? launchDate : null,
   });
 
+  // Giá thành viên chỉ phủ lên khi thẻ đang nói về đúng phân loại máy chủ đã tính, cùng giá lẻ, không Giờ vàng; lệch một điều kiện thì giữ nguyên giá thẻ.
+  const member = useMemberPrice(hidePrice ? undefined : product.id);
+  const memberApplies =
+    member !== null &&
+    !view.isFlash &&
+    !hidePrice &&
+    view.stock !== 'out' &&
+    MEMBER_LABEL_VARIANTS.has(variant) &&
+    member.variationId === (product.pinnedVariationId ?? product.repVariationId) &&
+    member.retailPrice === view.price;
+  const shownView = memberApplies ? withMemberPrice(view, member) : view;
+
   const overlay =
     imageOverlay ??
     (quickAdd && !onAdd && QUICK_ADD_VARIANTS.has(variant) && view.stock !== 'out' ? (
@@ -122,7 +136,7 @@ export function ProductCard({
 
   return (
     <ProductTile
-      view={view}
+      view={shownView}
       variant={variant}
       href={productHref(product.slug, view.isFlash ? flash?.variationId : undefined, product.pinnedVariationId)}
       note={note}
@@ -137,6 +151,29 @@ export function ProductCard({
       wishlist={showWishlist && HEART_VARIANTS.has(variant) ? <WishlistHeart productId={product.id} productName={product.name} floating /> : undefined}
     />
   );
+}
+
+/** Chỉ biến thể có khe nhãn đầu tên (grid, rail-md) mới đủ chỗ nói rõ "Giá sau voucher · mã": biến thể khác giữ giá lẻ, không hiện giá cần mã mà thiếu điều kiện. */
+/** Độ dài tối đa chữ trên nhãn thẻ (ô 2 cột ở 375px còn ~170px): dài hơn thì bỏ phần mã. */
+const MEMBER_CHIP_MAX = 24;
+const MEMBER_LABEL_VARIANTS: ReadonlySet<CardVariant> = new Set(['grid', 'rail-md']);
+
+const vnd = (n: number) => `${new Intl.NumberFormat('vi-VN').format(n)}đ`;
+
+/** Thẻ đúng khung cũ (cùng khe giá + giá gạch, không thêm hàng); nhãn cấu hình nằm trong chữ đọc. Nhãn "-x%" của giá sale bị bỏ vì số % ấy không còn nói về giá đang hiện. */
+function withMemberPrice(view: ReturnType<typeof productCardView>, m: NonNullable<ReturnType<typeof useMemberPrice>>): ReturnType<typeof productCardView> {
+  const spokenPrice = `${MEMBER_PRICE_LABEL_TEXT[m.label]} ${vnd(m.price)}${fillTileCopy('price.compareSpoken', { price: vnd(m.retailPrice) })}`;
+  return {
+    ...view,
+    price: m.price,
+    compareAt: m.retailPrice,
+    isDeal: true,
+    imageBadge: view.imageBadge?.kind === 'discount' ? null : view.imageBadge,
+    // Nhãn đầu tên (khe sẵn có, không thêm hàng): nói thẳng đây là giá sau voucher kèm mã. Thay nhãn cũ, nên "Miễn phí giao hàng" tính trên giá lẻ không đứng cạnh giá thấp hơn.
+    // Mã quá dài không vừa khe nhãn ở lưới 2 cột (nhãn bị cắt thì mất luôn điều kiện): chỉ ghi nhãn, mã nằm trong chữ đọc và ở trang sản phẩm/giỏ.
+    label: { kind: 'freeship', text: `${MEMBER_PRICE_LABEL_TEXT[m.label]} · ${m.voucher.code}`.length <= MEMBER_CHIP_MAX ? `${MEMBER_PRICE_LABEL_TEXT[m.label]} · ${m.voucher.code}` : MEMBER_PRICE_LABEL_TEXT[m.label], spoken: `${MEMBER_PRICE_LABEL_TEXT[m.label]}, mã ${m.voucher.code}` },
+    spoken: { ...view.spoken, price: spokenPrice },
+  };
 }
 
 export default ProductCard;

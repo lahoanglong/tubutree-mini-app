@@ -1047,11 +1047,11 @@ describe('CouponBox — tự áp mã giảm nhiều nhất ở thanh toán', () 
     { code: 'BIG', eligible: false, reason: 'Cần đơn tối thiểu', discount: 999000 },
   ];
   /** Giỏ sống trong bộ nhớ đệm như ở trang thanh toán: áp/gỡ mã ghi vào đó và CouponBox đọc lại `currentCode`. */
-  function Harness({ initial = null, autoApply = true, uid = 'u1' }: { initial?: string | null; autoApply?: boolean; uid?: string }) {
+  function Harness({ initial = null, autoApply = true, uid = 'u1', source = null }: { initial?: string | null; autoApply?: boolean; uid?: string; source?: string | null }) {
     const q = useQuery({ queryKey: cartKey(), queryFn: () => null, enabled: false, initialData: { couponCode: initial } as { couponCode: string | null } });
-    return <CouponBox currentCode={q.data?.couponCode ?? null} subtotal={300000} preview={{ addressId: 'a1' }} autoApply={autoApply} memoryUserId={uid} />;
+    return <CouponBox currentCode={q.data?.couponCode ?? null} currentSource={source} subtotal={300000} preview={{ addressId: 'a1' }} autoApply={autoApply} memoryUserId={uid} />;
   }
-  const mountHarness = async (props: { initial?: string | null; autoApply?: boolean; uid?: string } = {}) => {
+  const mountHarness = async (props: { initial?: string | null; autoApply?: boolean; uid?: string; source?: string | null } = {}) => {
     const r = render(<Harness {...props} />);
     mounted.push(r);
     await flush(10);
@@ -1064,6 +1064,41 @@ describe('CouponBox — tự áp mã giảm nhiều nhất ở thanh toán', () 
     sessionStorage.clear();
     state.coupons = [c('GIAM30'), c('FS', { type: 'FREESHIP', value: 15000, maxDiscount: null }), c('BIG', { minOrder: 900000 })];
     state.previews.mockResolvedValue(PREVIEWS);
+  });
+
+  describe('mã đang có là mã TỰ ÁP của giá thành viên (couponSource AUTO)', () => {
+    const withLow = (low: number, fs: number) =>
+      state.previews.mockResolvedValue([
+        { code: 'LOW', eligible: true, discount: low },
+        { code: 'FS', eligible: true, discount: 0, freeshipSaving: fs },
+      ]);
+    beforeEach(() => {
+      state.coupons = [c('LOW'), c('FS', { type: 'FREESHIP', value: 15000, maxDiscount: null })];
+    });
+
+    it('có mã khác tiết kiệm LỚN HƠN HẲN (mã freeship 25.000đ so với 5.000đ): thay mã tự áp', async () => {
+      withLow(5000, 25000);
+      await mountHarness({ initial: 'LOW', source: 'AUTO' });
+      expect(state.applied).toEqual(['FS']);
+    });
+
+    it('hoà hoặc kém hơn: giữ nguyên, không đổi qua đổi lại', async () => {
+      withLow(25000, 25000);
+      await mountHarness({ initial: 'LOW', source: 'AUTO' });
+      expect(state.applied).toEqual([]);
+    });
+
+    it('mã khách tự chọn (nguồn null) không bao giờ bị thay, dù mã khác tốt hơn', async () => {
+      withLow(5000, 25000);
+      await mountHarness({ initial: 'LOW', source: null });
+      expect(state.applied).toEqual([]);
+    });
+
+    it('khách đã gỡ mã tự áp (OFF) hoặc luồng không tự áp: không áp gì', async () => {
+      withLow(5000, 25000);
+      await mountHarness({ initial: null, source: 'OFF', autoApply: false });
+      expect(state.applied).toEqual([]);
+    });
   });
 
   it('giỏ chưa có mã → áp mã tiết kiệm nhiều nhất, hiện "Đã tự áp" và nút Gỡ', async () => {

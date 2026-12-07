@@ -13,7 +13,7 @@ vi.mock('next/link', () => ({
   ),
 }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => 'guest' }));
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: null, retrySession: vi.fn() }) }));
+vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => null, useAuth: () => ({ user: null, retrySession: vi.fn() }) }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
 
 import { ArticleBody } from './article-body';

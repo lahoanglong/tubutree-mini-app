@@ -1253,6 +1253,7 @@ export default function CheckoutPage() {
                 disabled={place.isPending}
                 // Luồng có itemIds ("Mua ngay", chọn món) không tự áp, kể cả khi giỏ chỉ có đúng món đó: máy chủ giữ mã lại trên giỏ sau khi đặt.
                 autoApply={!itemIds && (!!addressId || addrQ.data?.length === 0)}
+                currentSource={cart.couponSource}
                 memoryUserId={userId}
                 preview={checkoutItems.length > 0 ? { ...(addressId ? { addressId } : {}), storefrontSlug: ctvSlug, itemIds } : undefined}
                 previewKey={couponPreviewKey(checkoutItems)}

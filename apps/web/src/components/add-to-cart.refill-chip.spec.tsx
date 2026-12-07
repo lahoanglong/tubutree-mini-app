@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
   getCart: vi.fn(),
   refillAdd: vi.fn(),
 }));
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => mocks.auth }));
+vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => null, useAuth: () => mocks.auth }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, replace: vi.fn(), refresh: vi.fn() }) }));
 vi.mock('@/lib/shop-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/shop-client')>()),
@@ -72,7 +72,7 @@ const mount = (opts: { pair?: RefillOfferDTO | null; variations?: typeof BOTTLES
   const r = render(
     <PdpSelectionProvider initialId={variations[0]!.id}>
       <OutsidePick />
-      <PdpPrice product={{ slug: 'nuoc-rua-chen', basePrice: 68_000, variations }} />
+      <PdpPrice product={{ id: 'p-nrc', slug: 'nuoc-rua-chen', basePrice: 68_000, variations }} />
       <AddToCart slug="nuoc-rua-chen" productId="p-bottle" productName="Nước rửa chén Fuwa3e" variations={variations} refillPair={pair} />
     </PdpSelectionProvider>,
   );

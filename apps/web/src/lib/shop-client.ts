@@ -77,6 +77,8 @@ export interface QuoteShipment {
 export interface CartSummary {
   items: CartLine[];
   couponCode: string | null;
+  /** Nguồn của mã: null/thiếu = khách tự chọn, 'AUTO' = tự áp (thanh toán được thay bằng mã tốt hơn hẳn), 'OFF' = khách đã gỡ mã tự áp. API cũ chưa trả. */
+  couponSource?: string | null;
   /** Mã đang giữ nhưng chưa áp cho giỏ hiện tại — câu giải thích từ server. */
   couponNotice?: string | null;
   /** Số tiền hàng còn thiếu để mã đang giữ đạt đơn tối thiểu (máy chủ tính trên phần hàng nó xét); không có khi mã chưa áp vì lý do khác. API cũ chưa trả. */
@@ -330,9 +332,16 @@ export interface CouponPreviewParams {
 }
 export const getCouponPreviews = (params: CouponPreviewParams) =>
   apiFetch<{ coupons: CouponPreview[] }>('/checkout/coupon-previews', { method: 'POST', body: params }).then((r) => r.coupons);
-export const applyCoupon = (code: string) =>
-  apiFetch<CartSummary>(cartPath('/cart/coupon'), { method: 'POST', body: { code } });
-export const removeCoupon = () => apiFetch<CartSummary>(cartPath('/cart/coupon'), { method: 'DELETE' });
+/** Báo kho giá thành viên (lib/member-prices) rằng ví mã/giá có thể đã đổi; không import kho để module này vẫn dùng được ở phía máy chủ. */
+const MEMBER_PRICES_STALE = 'tubu:member-prices-stale';
+const memberPricesStale = <T>(value: T): T => {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(MEMBER_PRICES_STALE));
+  return value;
+};
+/** `auto`: mã do máy khách tự chọn giúp khách (thanh toán tự áp mã tốt nhất): máy chủ lưu nguồn AUTO để lần sau thay được bằng mã tốt hơn. Khách tự nhập thì không gửi. */
+export const applyCoupon = (code: string, auto = false) =>
+  apiFetch<CartSummary>(cartPath('/cart/coupon'), { method: 'POST', body: auto ? { code, auto: true } : { code } }).then(memberPricesStale);
+export const removeCoupon = () => apiFetch<CartSummary>(cartPath('/cart/coupon'), { method: 'DELETE' }).then(memberPricesStale);
 /** Chọn quà tặng dùng thử 0đ (`null` = "Không nhận quà"); `itemIds` = giỏ đang chọn một phần, để quà trả về khớp phần khách đang đặt. */
 export const setCartGift = (variationId: string | null, itemIds?: string[]) => {
   const base = cartPath('/cart/gift');
@@ -460,7 +469,7 @@ export const placeOrder = (
     method: 'POST',
     body,
     headers: { 'Idempotency-Key': idempotencyKey },
-  });
+  }).then(memberPricesStale);
 
 // Orders
 export interface OrderListFilter {

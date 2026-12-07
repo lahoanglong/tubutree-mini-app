@@ -9,7 +9,7 @@ import { newTestClient } from '@/test-utils/render-hook';
 const net = vi.hoisted(() => ({ apiFetch: vi.fn() }));
 vi.mock('@/lib/client-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/client-api')>()), apiFetch: net.apiFetch }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => 'authenticated', useAuthRestoring: () => false }));
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'u1', fullName: 'Lan', pointsBalance: 0 } }) }));
+vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => null, useAuth: () => ({ user: { id: 'u1', fullName: 'Lan', pointsBalance: 0 } }) }));
 vi.mock('@/lib/use-flash-sales', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/use-flash-sales')>()), useActiveFlashSales: () => [] }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/lib/route-map', () => ({ isWebRouteReady: () => true }));

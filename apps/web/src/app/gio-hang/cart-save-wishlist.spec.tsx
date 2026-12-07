@@ -11,7 +11,7 @@ const state = vi.hoisted(() => ({
   save: vi.fn<(add: unknown, line: unknown) => Promise<boolean>>(),
   status: 'authenticated' as string,
 }));
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'u' }, status: state.status, initialized: true }) }));
+vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => null, useAuth: () => ({ user: { id: 'u' }, status: state.status, initialized: true }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => '/gio-hang' }));
 vi.mock('@tubutree/app-core/commerce/cart-save', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tubutree/app-core/commerce/cart-save')>()),

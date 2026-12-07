@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
     handleCallback: vi.fn(),
   },
 }));
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => mocks.auth }));
+vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => null, useAuth: () => mocks.auth }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => mocks.pathname,
