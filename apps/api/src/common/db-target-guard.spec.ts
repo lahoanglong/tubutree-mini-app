@@ -20,6 +20,14 @@ describe('parseDbTarget: nhãn và URL nguyên văn', () => {
     const t = parseDbTarget('postgresql://u:p@[::1]:5433/d');
     expect(t).toMatchObject({ host: '::1', port: '5433', local: true });
   });
+  it.each([
+    'postgresql://u@localhost:5432/tubu?schema=%zz',
+    'postgresql://u@localhost:5432/tubu?schema=a+b',
+    'postgresql://u@localhost:5432/tubu?schema=a%20b',
+    'postgresql://u@localhost:5432/tu%62u',
+    'postgresql://u@localhost:5432/tu+bu',
+    'postgresql://u@localhost/tubu?host=/tmp+x',
+  ])('nhãn phải khớp byte với Prisma: từ chối "%" và "+" trong DB/schema/host: %s', (u) => bad(u));
   it('user mã hoá % được giải mã trong nhãn', () => {
     expect(parseDbTarget('postgresql://tu%40bu:p@localhost/d').user).toBe('tu@bu');
   });
@@ -169,7 +177,10 @@ describe('dbFingerprint', () => {
     };
     for (const t of ['a"; x;--', 'Articles', 'a b', '', '1a']) await expect(dbFingerprint(db as never, t)).rejects.toThrow(DbTargetError);
   });
-  it('máy chủ không trả dòng: lỗi', async () => {
-    await expect(dbFingerprint({ $queryRawUnsafe: async <T,>() => [] as unknown as T }, 'articles')).rejects.toThrow(DbTargetError);
+  it('máy chủ không trả dòng: lỗi thường (đã chạm DB), mã thoát 1 chứ không phải 2', async () => {
+    const err = await dbFingerprint({ $queryRawUnsafe: async <T,>() => [] as unknown as T }, 'articles').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(DbTargetError);
+    expect(exitCodeFor(err)).toBe(1);
   });
 });
