@@ -1,11 +1,12 @@
 import { formatVnNumber } from '../number-format';
 import { baseSlug, isBlankHtmlText } from './catalog-text';
-import { PRICE_ANOMALY_MAX_VND, isSanePrice, variationPriceAnomalies, type CatalogAuditProductDto } from '@tubutree/shared-types';
+import { PRICE_ANOMALY_MAX_VND, claimsIn, isSanePrice, variationPriceAnomalies, type CatalogAuditProductDto } from '@tubutree/shared-types';
 
 /**
  * Kiểm tra chất lượng catalog (Admin): module thuần, không gọi mạng. Nhận danh sách sản phẩm đã đọc, trả số đếm và các dòng lỗi để ops sửa ngay trên Pancake.
  *
- * Bảy loại lỗi, xếp từ nặng đến nhẹ theo mức khách thấy:
+ * Chín loại lỗi, xếp từ nặng đến nhẹ theo mức khách thấy:
+ * - `name_health_claim`: tên sản phẩm ghi công dụng chữa bệnh (rủi ro quảng cáo). `name_typo`: lỗi chính tả đã gặp trên PROD. Cả hai chỉ báo để sửa trong Pancake, không tự đổi tên.
  * - `known_media_mismatch`: ảnh đang gắn lệch với tên SKU. Danh sách ở `KNOWN_MEDIA_MISMATCHES` do người xem ảnh bao bì lập tay (không suy ra tự động), mỗi mục ghi
  *   địa chỉ ảnh Pancake đang sai. Ops đổi ảnh thì địa chỉ đổi và cảnh báo tự hết; không cần sửa mã.
  * - `missing_thumbnail`: PROD chưa có ảnh đại diện.
@@ -16,26 +17,32 @@ import { PRICE_ANOMALY_MAX_VND, isSanePrice, variationPriceAnomalies, type Catal
  *   Chỉ xét khi đã đọc được mô tả (`description !== undefined`): chưa đọc được thì không báo, tránh báo oan.
  */
 export type CatalogIssueKind =
+  | 'name_health_claim'
   | 'known_media_mismatch'
   | 'missing_thumbnail'
   | 'invalid_retail_price'
   | 'invalid_discount'
   | 'placeholder_stock'
   | 'unnamed_variation'
+  | 'name_typo'
   | 'empty_native_description';
 
 /** Thứ tự từ nặng đến nhẹ; dùng để sắp dòng và liệt kê số đếm. */
 export const CATALOG_ISSUE_KINDS: readonly CatalogIssueKind[] = [
+  'name_health_claim',
   'known_media_mismatch',
   'missing_thumbnail',
   'invalid_retail_price',
   'invalid_discount',
   'placeholder_stock',
   'unnamed_variation',
+  'name_typo',
   'empty_native_description',
 ];
 
 export const CATALOG_ISSUE_LABELS: Record<CatalogIssueKind, string> = {
+  name_health_claim: 'Tên ghi công dụng chữa bệnh',
+  name_typo: 'Tên sai chính tả',
   known_media_mismatch: 'Ảnh lệch tên',
   missing_thumbnail: 'Thiếu ảnh',
   invalid_retail_price: 'Giá 0đ hoặc quá thấp',
@@ -236,8 +243,22 @@ function copyStatusOf(p: AuditProduct, opts: CatalogAuditOptions): CopyStatus {
   return opts.hasFallbackCopy?.(p.slug) ? 'fallback' : 'none';
 }
 
+/** Biên từ theo chữ cái Unicode (`\b` của JS chỉ biết ASCII) để "hủy" không bị tính là "Hủ". */
+const NAME_TYPOS: readonly { wrong: RegExp; right: string }[] = [
+  { wrong: /sửa rửa/i, right: 'Sữa rửa' },
+  { wrong: /xuát/i, right: 'Xuất' },
+  { wrong: /(?:^|[^\p{L}])hủ(?![\p{L}])/iu, right: 'Hũ' },
+  { wrong: /hộp g x/i, right: 'số gam còn thiếu sau "Hộp"' },
+];
+
 function issuesOf(p: AuditProduct, opts: CatalogAuditOptions): CatalogIssue[] {
   const out: CatalogIssue[] = [];
+  const name = p.name.normalize('NFC');
+  if (claimsIn(name).includes('medical')) {
+    out.push({ kind: 'name_health_claim', detail: 'Tên có chữ nói công dụng chữa bệnh. Đổi tên trong Pancake (loại hàng, mùi hoặc vị, dung tích); muốn giữ thì cần hồ sơ công bố.' });
+  }
+  const typos = NAME_TYPOS.filter((t) => t.wrong.test(name));
+  if (typos.length > 0) out.push({ kind: 'name_typo', detail: `Tên sai chính tả, cần ghi ${typos.map((t) => t.right).join(', ')}. Sửa trong Pancake.` });
   const thumb = p.thumbnail ? bareUrl(p.thumbnail) : '';
   const known = MISMATCH_BY_SLUG.get(baseSlug(p.slug));
   if (known && thumb !== '' && thumb === bareUrl(known.badThumbnail)) {
@@ -262,6 +283,8 @@ const severity = (r: CatalogIssueRow): number => Math.min(...r.issues.map((i) =>
 
 export function auditCatalogProducts(products: readonly AuditProduct[], opts: CatalogAuditOptions = {}): CatalogAuditResult {
   const byKind: Record<CatalogIssueKind, number> = {
+    name_health_claim: 0,
+    name_typo: 0,
     known_media_mismatch: 0,
     missing_thumbnail: 0,
     invalid_retail_price: 0,
@@ -303,7 +326,7 @@ export function auditCatalogProducts(products: readonly AuditProduct[], opts: Ca
   };
 }
 
-/** Kiểm trực tiếp dữ liệu máy chủ trả cho web (`GET /admin/catalog-quality/audit`): mô tả là chuỗi gốc của DB, có biến thể nên xét đủ bảy loại lỗi. */
+/** Kiểm trực tiếp dữ liệu máy chủ trả cho web (`GET /admin/catalog-quality/audit`): mô tả là chuỗi gốc của DB, có biến thể nên xét đủ mọi loại lỗi. */
 export function auditProductDtos(products: readonly CatalogAuditProductDto[], opts: CatalogAuditOptions = {}): CatalogAuditResult {
   return auditCatalogProducts(
     products.map((p) => ({

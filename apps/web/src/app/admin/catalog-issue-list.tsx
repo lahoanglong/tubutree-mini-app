@@ -5,6 +5,8 @@ import { ToneBadge } from '@/components/admin/ui';
 import type { Tone } from '@/lib/recycling';
 
 export const ISSUE_TONE: Record<CatalogIssueKind, Tone> = {
+  name_health_claim: 'danger',
+  name_typo: 'warning',
   known_media_mismatch: 'danger',
   missing_thumbnail: 'warning',
   invalid_retail_price: 'danger',

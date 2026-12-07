@@ -97,7 +97,7 @@ describe('CatalogQualityTab', () => {
     expect(body.parentElement!.hidden).toBe(false);
   });
 
-  it('bấm kiểm tra: MỘT lời gọi admin thay cho đọc từng sản phẩm, hiện số đếm, 7 chip loại lỗi + chip Thiếu thành phần và badge tình trạng mô tả', async () => {
+  it('bấm kiểm tra: MỘT lời gọi admin thay cho đọc từng sản phẩm, hiện số đếm, 9 chip loại lỗi + chip Thiếu thành phần và badge tình trạng mô tả', async () => {
     const m = mockFetch(routes());
     vi.stubGlobal('fetch', m.fn);
     const r = mount(<CatalogQualityTab />);
@@ -109,12 +109,14 @@ describe('CatalogQualityTab', () => {
     const group = r.container.querySelector('[role="group"][aria-label="Lọc theo loại lỗi"]')!;
     expect(Array.from(group.querySelectorAll('button')).map((b) => b.textContent)).toEqual([
       'Tất cả (5)',
+      'Tên ghi công dụng chữa bệnh (0)',
       'Ảnh lệch tên (1)',
       'Thiếu ảnh (1)',
       'Giá 0đ hoặc quá thấp (1)',
       'Giảm giá sai (0)',
       'Tồn kho giả (1)',
       'Biến thể chưa đặt tên (1)',
+      'Tên sai chính tả (0)',
       'Trống mô tả (2)',
       'Thiếu thành phần (0)',
     ]);

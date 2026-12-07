@@ -21,23 +21,23 @@ import { findProductCopyFallback } from './product-copy-fallback';
 const bare = (u: string) => u.split(/[?#]/)[0];
 const asProducts = (over: (r: (typeof ALL)[number]) => Partial<AuditProduct> = () => ({})): AuditProduct[] =>
   ALL.map((r) => ({ slug: r.slug, name: r.name, thumbnail: r.thumbnail, inStock: r.inStock, ...over(r) }));
-const ZERO_KINDS = { known_media_mismatch: 0, missing_thumbnail: 0, invalid_retail_price: 0, invalid_discount: 0, placeholder_stock: 0, unnamed_variation: 0, empty_native_description: 0 };
+const ZERO_KINDS = { name_health_claim: 0, name_typo: 0, known_media_mismatch: 0, missing_thumbnail: 0, invalid_retail_price: 0, invalid_discount: 0, placeholder_stock: 0, unnamed_variation: 0, empty_native_description: 0 };
 const kindsOf = (result: ReturnType<typeof auditCatalogProducts>, slug: string) => result.rows.find((r) => r.slug === slug)?.issues.map((i) => i.kind) ?? [];
 
 describe('auditCatalogProducts trên ảnh chụp catalog PROD 12/11/2026 (111 SKU)', () => {
   it('chưa đọc mô tả: đếm đúng 25 thiếu ảnh (13 còn hàng) và 4 ảnh lệch tên, không báo trống mô tả', () => {
     const r = auditCatalogProducts(asProducts());
     expect(r.summary.total).toBe(111);
-    expect(r.summary.byKind).toEqual({ ...ZERO_KINDS, known_media_mismatch: 4, missing_thumbnail: 25 });
+    expect(r.summary.byKind).toEqual({ ...ZERO_KINDS, name_health_claim: 8, name_typo: 5, known_media_mismatch: 4, missing_thumbnail: 25 });
     expect(r.summary.copy).toEqual({ native: 0, fallback: 0, none: 0, unknown: 111 });
-    expect(r.summary.flagged).toBe(29);
+    expect(r.summary.flagged).toBe(40);
     expect(r.summary.flaggedInStock).toBe(13 + 4);
-    expect(r.rows).toHaveLength(29);
+    expect(r.rows).toHaveLength(40);
   });
 
   it('mô tả gốc trống ở mọi dòng: 111 dòng dính trống mô tả, ảnh lệch và thiếu ảnh vẫn giữ nguyên số', () => {
     const r = auditCatalogProducts(asProducts(() => ({ description: '<p>&nbsp;</p>' })));
-    expect(r.summary.byKind).toEqual({ ...ZERO_KINDS, known_media_mismatch: 4, missing_thumbnail: 25, empty_native_description: 111 });
+    expect(r.summary.byKind).toEqual({ ...ZERO_KINDS, name_health_claim: 8, name_typo: 5, known_media_mismatch: 4, missing_thumbnail: 25, empty_native_description: 111 });
     expect(r.summary.flagged).toBe(111);
   });
 
@@ -158,12 +158,14 @@ describe('auditCatalogProducts: sắp xếp và số đếm', () => {
 
   it('mọi loại lỗi có nhãn tiếng Việt và nằm trong thứ tự nặng đến nhẹ', () => {
     expect(CATALOG_ISSUE_KINDS).toEqual([
+      'name_health_claim',
       'known_media_mismatch',
       'missing_thumbnail',
       'invalid_retail_price',
       'invalid_discount',
       'placeholder_stock',
       'unnamed_variation',
+      'name_typo',
       'empty_native_description',
     ]);
     for (const k of CATALOG_ISSUE_KINDS) expect(CATALOG_ISSUE_LABELS[k].length).toBeGreaterThan(3);
@@ -496,4 +498,26 @@ describe('SKU thiếu thành phần theo thương hiệu', () => {
     expect(brandIngredientsChecklist([])).toBe('');
     expect(brandIngredientsChecklist([{ key: 'x', name: 'X', products: [] }])).toBe('');
   });
+});
+
+describe('tên sản phẩm: công dụng chữa bệnh và sai chính tả', () => {
+  const run = (name: string) => kindsOf(auditCatalogProducts([{ slug: 's', name, thumbnail: 'https://x/a.png' }]), 's');
+
+  it.each([
+    'Nước Đông Trùng Hạ Thảo HECTOR Lite 70ml x 10 Chai - điều hòa đường huyết',
+    'Nước Đông Trùng Hạ Thảo HECTOR Collagen Plus Đẹp Da Chống Lão Hóa 70ml',
+    'Nước Đông Trùng Hạ Thảo HECTOR Sâm Tăng Cường Sức Khỏe 70ml',
+    'Nước Uống Hector Thảo Mộc – Bồi Bổ Cơ Thể, Tăng Sức Đề Kháng',
+    'Nước HECTOR Lite Thanh Lọc Cơ Thể 70ml',
+    'Dầu Gội Thảo Dược Sâm Visante Trị Gàu 500ml',
+  ])('báo công dụng chữa bệnh: %s', (name) => expect(run(name)).toEqual(['name_health_claim']));
+
+  it.each([
+    'Sửa rửa mặt tạo bọt PƠ LANG 150ml',
+    'Sữa Rửa Mặt VISANTE Chiết Xuát Sâm 150ml',
+    'Đường hoa dừa Sokfarm - Hủ thủy tinh 150g',
+    'Cà Phê Sầu Riêng DURICA Hộp g x 10 Gói',
+  ])('báo sai chính tả: %s', (name) => expect(run(name)).toEqual(['name_typo']));
+
+  it.each(['Nước rửa chén Fuwa3e 500ml', 'Sữa rửa mặt Pơ Lang 150ml', 'Nước tẩy hủy mùi Fuwa3e 500ml', 'Cà phê Hộp 20g x 10 Gói'])('không báo oan: %s', (name) => expect(run(name)).toEqual([]));
 });
