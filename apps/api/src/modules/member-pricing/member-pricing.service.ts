@@ -209,7 +209,8 @@ export class MemberPricingService {
       if (it) items.push(it);
     }
     const cart = await this.prisma.cart.findUnique({ where: { userId }, select: { couponCode: true, couponSource: true } });
-    const autoApply = autoApplyAllowed({ code: cart?.couponCode ?? null, source: cart?.couponSource ?? null });
+    // Chỉ hứa khi ô mã TRỐNG (và khách chưa gỡ): ô đang giữ mã AUTO thì móc có thể giữ, đổi hoặc trả về trống tuỳ mã nào tiết kiệm nhất, không hứa được.
+    const autoApply = (cart?.couponCode ?? null) === null && autoApplyAllowed({ code: null, source: cart?.couponSource ?? null });
     return { eligible: true, label: label === 'MEMBER' ? 'MEMBER' : 'AFTER_VOUCHER', autoApply, items };
   }
 }

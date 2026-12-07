@@ -75,6 +75,20 @@ function build(sc: Scenario) {
   const full = (c: Row) => ({ ...c, title: c.code, isActive: true, startAt: PAST, endAt: FUTURE, scope: 'PUBLIC', scopeMeta: null, newCustomerOnly: false });
   let cartCoupon: string | null = null;
   let couponSource: string | null = null;
+  type SrcCond = string | null | { not: string };
+  interface CartWhere {
+    couponCode?: string | null;
+    couponSource?: SrcCond;
+    NOT?: { couponSource?: SrcCond };
+    OR?: { couponSource?: SrcCond }[];
+  }
+  const wheres: CartWhere[] = [];
+  const srcMatches = (c: SrcCond): boolean => (c === null ? couponSource === null : typeof c === 'string' ? couponSource === c : couponSource !== null && couponSource !== c.not);
+  const matchWhere = (w: CartWhere): boolean =>
+    (w.couponCode === undefined || w.couponCode === cartCoupon) &&
+    (w.couponSource === undefined || srcMatches(w.couponSource)) &&
+    (w.NOT?.couponSource === undefined || (couponSource !== null && !srcMatches(w.NOT.couponSource))) &&
+    (w.OR === undefined || w.OR.some((o) => o.couponSource === undefined || srcMatches(o.couponSource)));
   const lines: { id: string; variationId: string; quantity: number; productId?: string }[] = [{ id: 'ci1', variationId: 'v1', quantity: 1 }];
   const ids = Array.from({ length: sc.n ?? 1 }, (_, i) => `p${i + 1}`);
   const userFacts = { tierId: null, phone: '0900000001', phoneVerifiedAt: null, zaloId: 'z1' };
@@ -100,10 +114,10 @@ function build(sc: Scenario) {
     couponClaim: { findMany: jest.fn().mockResolvedValue([]) },
     cart: {
       findUnique: jest.fn(async () => ({ id: 'c1', couponCode: cartCoupon, couponSource, user: { ...userFacts, _count: { orders: 1 } } })),
-      updateMany: jest.fn(async ({ where, data }: { where: { couponCode?: string | null; couponSource?: string | null; NOT?: { couponSource?: string | null } }; data: { couponCode?: string | null; couponSource?: string | null } }) => {
-        if (where.couponCode !== undefined && where.couponCode !== cartCoupon) return { count: 0 };
-        if (where.couponSource !== undefined && where.couponSource !== couponSource) return { count: 0 };
-        if (where.NOT?.couponSource !== undefined && where.NOT.couponSource === couponSource) return { count: 0 };
+      // Prisma giả theo NGỮ NGHĨA SQL (NULL không bằng, không khác, không NOT-bằng bất cứ giá trị nào): `{ not: 'OFF' }` và `NOT: { ... }` KHÔNG khớp dòng có couponSource NULL.
+      updateMany: jest.fn(async ({ where, data }: { where: CartWhere; data: { couponCode?: string | null; couponSource?: string | null } }) => {
+        wheres.push(where);
+        if (!matchWhere(where)) return { count: 0 };
         if (data.couponCode !== undefined) cartCoupon = data.couponCode;
         if (data.couponSource !== undefined) couponSource = data.couponSource;
         return { count: 1 };
@@ -184,6 +198,7 @@ function build(sc: Scenario) {
     cart,
     auto,
     checkout,
+    wheres,
     lines,
     prisma,
     state: () => ({ code: cartCoupon, source: couponSource }),
@@ -423,7 +438,7 @@ describe('tự áp mã thành viên khi THÊM hàng: tổng giỏ = giá đã hi
     const flag = async () => (await h.member.prices(USER, ['p1'])).autoApply;
     expect(await flag()).toBe(true);
     h.setState('X', 'AUTO');
-    expect(await flag()).toBe(true);
+    expect(await flag()).toBe(false);
     h.setState('X', null);
     expect(await flag()).toBe(false);
     h.setState(null, 'OFF');
@@ -448,6 +463,43 @@ describe('tự áp mã thành viên khi THÊM hàng: tổng giỏ = giá đã hi
     h.setState('LOW', null);
     await h.cart.removeCoupon(USER);
     expect(h.state()).toEqual({ code: null, source: null });
+  });
+
+  it('HIGH (Opus r3): bấm "Bỏ mã" khi nguồn NULL (giỏ cũ, mã khách tự chọn, mã Mini) PHẢI bỏ được mã (SQL: NOT/not không khớp NULL)', async () => {
+    const h = build(base);
+    h.setState('LOW', null);
+    await h.cart.removeCoupon(USER);
+    expect(h.state()).toEqual({ code: null, source: null });
+  });
+
+  it('HIGH (Opus r3): mọi mã khách tự chọn/Mini (nguồn NULL) gỡ được ngay cả khi chưa từng có giá thành viên', async () => {
+    const h = build({ ...base, flag: false });
+    h.setState('HIGH', null);
+    await h.cart.removeCoupon(USER);
+    expect(h.state().code).toBeNull();
+  });
+
+  it('điều kiện ghi của removeCoupon viết theo SQL: nguồn NULL được liệt kê rõ (OR couponSource null / not OFF), không dùng NOT', async () => {
+    const h = build(base);
+    h.setState('LOW', null);
+    await h.cart.removeCoupon(USER);
+    const where = h.wheres.find((w) => w.OR !== undefined);
+    expect(where?.OR).toEqual([{ couponSource: null }, { couponSource: { not: 'OFF' } }]);
+    expect(h.wheres.some((w) => w.NOT !== undefined)).toBe(false);
+  });
+
+  it('MED (Opus r3): mã tốt nhất là mã freeship (không phải mã thành viên) mà ô đang giữ mã AUTO cũ: trả ô về trống để thanh toán tự chọn', async () => {
+    const h = build({ ...base, coupons: [row('GIAM12', 'AMOUNT', 12_000), row('FS25', 'FREESHIP', 0)], shipFee: 25_000 });
+    h.setState('GIAM12', 'AUTO');
+    await h.auto.apply(USER, undefined);
+    expect(h.state()).toEqual({ code: null, source: null });
+  });
+
+  it('MED (Opus r3): ô giữ mã KHÁCH chọn thì không bao giờ bị trả về trống, dù mã khác tốt hơn', async () => {
+    const h = build({ ...base, coupons: [row('GIAM12', 'AMOUNT', 12_000), row('FS25', 'FREESHIP', 0)], shipFee: 25_000 });
+    h.setState('GIAM12', null);
+    await h.auto.apply(USER, undefined);
+    expect(h.state()).toEqual({ code: 'GIAM12', source: null });
   });
 
   it('LOW: đặt một phần giỏ (removeItems) mở lại việc tự áp; mã đang có không bị đổi', async () => {
