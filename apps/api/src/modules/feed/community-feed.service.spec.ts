@@ -2930,6 +2930,38 @@ describe('CommunityFeedService — tín hiệu ngược của kiểm duyệt', (
     });
   });
 
+  it('lý do kiểm duyệt dài và có SĐT (P-T4-442): từ chối và gỡ bài đều gửi tác giả bản cắt 200 ký tự, che SĐT, ghi cảnh báo', async () => {
+    const long = `Vi phạm nội quy, liên hệ 0911222333 để hỏi. ${'Lặp lại nội dung dài. '.repeat(40)}`;
+    for (const mode of ['reject', 'hide'] as const) {
+      const prisma = makePrisma();
+      (prisma.feedPost.findUnique as jest.Mock).mockResolvedValue({ id: 'p1', userId: 'author', status: mode === 'reject' ? 'PENDING' : 'PUBLISHED', title: 'Bán hàng', body: 'nội dung' });
+      (prisma.feedPost.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+      (prisma.communityProfile.findUnique as jest.Mock).mockResolvedValue({ reputation: 5 });
+      const notify = { notify: jest.fn().mockResolvedValue(undefined) };
+      const svc = makeSvc(prisma, undefined, notify);
+      const warn = jest.spyOn((svc as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation(() => undefined);
+      if (mode === 'reject') await svc.rejectPost('p1', long);
+      else await svc.hidePost('p1', long);
+      const sent = notify.notify.mock.calls[0]![2].reason as string;
+      expect(sent.length).toBeLessThanOrEqual(200);
+      expect(sent.endsWith('…')).toBe(true);
+      expect(sent).not.toContain('0911222333');
+      expect(sent.startsWith('Vi phạm nội quy, liên hệ ')).toBe(true);
+      expect(warn.mock.calls.some((c) => String(c[0]).includes('cắt còn 200'))).toBe(true);
+    }
+  });
+
+  it('lý do ngắn (P-T4-442): giữ nguyên, không cảnh báo, không dấu …', async () => {
+    const prisma = makePrisma();
+    (prisma.feedPost.findUnique as jest.Mock).mockResolvedValue({ id: 'p1', userId: 'author', status: 'PENDING', title: 'Bán hàng', body: 'nội dung' });
+    const notify = { notify: jest.fn().mockResolvedValue(undefined) };
+    const svc = makeSvc(prisma, undefined, notify);
+    const warn = jest.spyOn((svc as unknown as { logger: { warn: (m: string) => void } }).logger, 'warn').mockImplementation(() => undefined);
+    await svc.rejectPost('p1', 'Có link ngoài không được phép');
+    expect(notify.notify.mock.calls[0]![2].reason).toBe('Có link ngoài không được phép');
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('từ chối không nêu lý do → dùng lý do mặc định về nội quy; bài không tiêu đề lấy đầu nội dung', async () => {
     const prisma = makePrisma();
     (prisma.feedPost.findUnique as jest.Mock).mockResolvedValue({
