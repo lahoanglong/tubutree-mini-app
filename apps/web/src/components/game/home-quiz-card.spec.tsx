@@ -619,6 +619,21 @@ describe('HomeQuizCard: thêm vào giỏ (đã đăng nhập)', () => {
     expect(Array.from(dialog()!.querySelectorAll('a')).some((a) => a.textContent === 'Xem giỏ hàng')).toBe(false);
   });
 
+  it('lỗi thêm giỏ trong sheet là role="alert" (ngắt đọc); báo hết hàng cũng vậy; thêm được thì chỉ status', async () => {
+    const base = net.apiFetch.getMockImplementation()!;
+    net.apiFetch.mockImplementationOnce(async (path: string, opts?: { method?: string }) => base(path, opts));
+    h.soldOut = new Set(['refill']);
+    await reachResult();
+    click(addButtons()[0]!);
+    await flush(5);
+    expect(dialog()!.querySelector('[role="alert"]')?.textContent).toContain(QUICK_ADD_SOLD_OUT);
+    h.soldOut = new Set();
+    click(addButtons()[0]!);
+    await flush(8);
+    expect(dialogText()).toContain('Đã thêm vào giỏ');
+    expect(dialog()!.querySelector('[role="alert"]')).toBeNull();
+  });
+
   it('bấm đúp một nút thêm giỏ chỉ POST một lần', async () => {
     await reachResult();
     const add = addButtons()[0]!;
