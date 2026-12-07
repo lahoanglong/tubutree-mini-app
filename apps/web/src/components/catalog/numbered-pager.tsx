@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { pageItems } from '@/lib/catalog-filter';
 import { ui } from '@/lib/guest-ui';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 const NUMBER =
   'inline-flex min-h-11 min-w-11 items-center justify-center rounded-control px-3 text-sm font-medium text-stone-800 transition hover:bg-forest-50';
@@ -30,17 +30,17 @@ export function NumberedPager({
 }) {
   if (startPage <= 1 && !hasNext) return null;
   return (
-    <nav aria-label={fillCopy('browse.pageLabel')} className="flex flex-col items-center gap-3 text-sm focus-within:pt-3 md:pt-3">
+    <nav aria-label={fillWebCopy('browse.pageLabel')} className="flex flex-col items-center gap-3 text-sm focus-within:pt-3 md:pt-3">
       <div className="sr-only flex flex-wrap items-center justify-center gap-3 focus-within:not-sr-only md:not-sr-only lg:hidden">
         {startPage > 1 && (
           <Link href={hrefFor(startPage - 1)} rel="prev" className={`${ui.btnText} gap-1`}>
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            {fillCopy('browse.prevPage')}
+            {fillWebCopy('browse.prevPage')}
           </Link>
         )}
         {hasNext && (
           <Link href={hrefFor(lastPage + 1)} rel="next" className={`${ui.btnText} gap-1`}>
-            {fillCopy('browse.nextPage')}
+            {fillWebCopy('browse.nextPage')}
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         )}
@@ -55,7 +55,7 @@ export function NumberedPager({
             <li key={item}>
               <Link
                 href={hrefFor(item)}
-                aria-label={fillCopy('browse.pageN', { n: item })}
+                aria-label={fillWebCopy('browse.pageN', { n: item })}
                 aria-current={item === lastPage ? 'page' : undefined}
                 className={`${NUMBER} ${item === lastPage ? 'bg-forest-600 font-semibold text-stone-0 hover:bg-forest-600' : ''}`}
               >

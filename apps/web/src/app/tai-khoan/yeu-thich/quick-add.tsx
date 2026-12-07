@@ -8,7 +8,6 @@ import { ShoppingCart } from 'lucide-react';
 import { addToCart, getCart, type AddToCartSource } from '@tubutree/app-core/api/cart';
 import { fetchProduct, type ProductCard, type VariationDetail } from '@tubutree/app-core/api/catalog';
 import { QUICK_ADD_SOLD_OUT, quickAddPlan } from '@tubutree/app-core/quick-add';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { productQuery } from '@tubutree/app-core/queries/catalog';
 import { wishlistQuery } from '@tubutree/app-core/queries/wishlist';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -26,6 +25,7 @@ import { settleWithin } from '@/lib/settle-within';
 import { useActiveFlashSales } from '@/lib/use-flash-sales';
 import { useFlashAllowance } from '@/lib/use-flash-allowance';
 import { useAutoDismiss } from '@/lib/use-auto-dismiss';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 const VariationSheet = dynamic(() => import('@/components/variation-sheet').then((m) => m.VariationSheet), { ssr: false });
 
@@ -113,7 +113,7 @@ export function useQuickAdd(
       guestLogin?.login(product, variations);
       return;
     }
-    show({ ok: false, text: res.reason === 'full' ? fillCopy('guestCart.full', { n: GUEST_CART_MAX_LINES }) : fillCopy('guestCart.atMax') });
+    show({ ok: false, text: res.reason === 'full' ? fillWebCopy('guestCart.full', { n: GUEST_CART_MAX_LINES }) : fillWebCopy('guestCart.atMax') });
   };
 
   const reloadStale = (slug: string | undefined) =>

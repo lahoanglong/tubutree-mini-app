@@ -119,8 +119,6 @@ export const SHOP_COPY: Record<string, string> = {
   'poster.alt': 'Ảnh có mã QR: {title}',
   'poster.making': 'Đang tạo ảnh có mã QR',
   'poster.hold': 'Nhấn giữ ảnh để lưu hoặc gửi',
-  'poster.save': 'Lưu ảnh',
-  'poster.send': 'Gửi ảnh',
   'poster.cardHeading': 'Ảnh giới thiệu sản phẩm',
   'order.sentence.payWait': 'Đơn đang chờ bạn thanh toán.',
   'order.sentence.payManual': 'Tubu đang xử lý đơn này, liên hệ Tubu nếu cần hỗ trợ.',
@@ -164,7 +162,6 @@ export const SHOP_COPY: Record<string, string> = {
   'order.shipping.title': 'Vận chuyển',
   'order.shipping.carrier': 'Đơn vị vận chuyển',
   'order.shipping.copy': 'Chép mã',
-  'order.shipping.track': 'Tra cứu hành trình',
   'order.shipping.eventsMore': 'Xem thêm {n} mốc vận chuyển',
   'order.shipping.eventsLess': 'Thu gọn mốc vận chuyển',
   'order.shipping.copyAria': 'Sao chép mã vận đơn {code}',
@@ -191,12 +188,8 @@ export const SHOP_COPY: Record<string, string> = {
 
   // Cẩm nang (web /cam-nang, Mini /guides): bài viết sức khoẻ, dọn nhà, chọn quà, sống xanh do admin soạn.
   'guide.title': 'Cẩm nang',
-  'guide.intro': 'Mẹo dọn nhà, chọn quà và sống xanh mỗi ngày, kèm món dùng được ngay ở Tubu Tree.',
   'guide.published': 'Đăng {date}',
   'guide.updated': 'Cập nhật {date}',
-  'guide.reviewed': 'Đã duyệt {date}',
-  'guide.shopTitle': 'Mua chính hãng tại Tubu Tree',
-  'guide.relatedTitle': 'Bài khác trong Cẩm nang',
   'guide.empty': 'Cẩm nang chưa có bài nào',
   'guide.emptyBody': 'Bài mới sẽ lên sớm. Bạn xem sản phẩm trước nhé.',
   'guide.notFound': 'Không tìm thấy bài viết này',
@@ -217,9 +210,7 @@ export const SHOP_COPY: Record<string, string> = {
 
   // Video mẹo (web /cam-nang/video, Mini /clips): video ngắn gắn sản phẩm, đăng ở admin /admin/cam-nang tab Video.
   'clip.title': 'Video mẹo',
-  'clip.intro': 'Video ngắn về mẹo dọn nhà, chăm bé và sống xanh, kèm món dùng được ngay ở Tubu Tree.',
   'clip.openAria': 'Xem video: {title}',
-  'clip.playAria': 'Phát video: {title}',
   'clip.toggleAria': 'Phát hoặc dừng video',
   'clip.mute': 'Tắt tiếng',
   'clip.unmute': 'Bật tiếng',
@@ -230,11 +221,6 @@ export const SHOP_COPY: Record<string, string> = {
   'clip.empty': 'Chưa có video nào',
   'clip.emptyBody': 'Video mới sẽ lên sớm. Bạn xem sản phẩm trước nhé.',
   'clip.failed': 'Video này chưa phát được',
-  'clip.notFound': 'Không tìm thấy video này',
-  'clip.notFoundBody': 'Video có thể đã được gỡ. Xem các video khác nhé.',
-  'clip.backList': 'Về Video mẹo',
-  'clip.productsTitle': 'Món trong video',
-  'clip.seeAll': 'Xem video',
 
   // Mã giảm giá
   'coupon.title': 'Mã giảm giá',
@@ -328,12 +314,10 @@ export const SHOP_COPY: Record<string, string> = {
   // Khối Hỏi đáp (cờ catalog.qa_enabled): câu hỏi cộng đồng gắn món, đã có trả lời.
   'pdp.qa.title': 'Hỏi đáp',
   'pdp.qa.expert': 'Chuyên gia Tubu',
-  'pdp.qa.ask': 'Đặt câu hỏi',
   'pdp.qa.answers': '{n} câu trả lời',
   // PDP và giỏ (P8)
   'pdp.offers': 'Ưu đãi',
   'pdp.shipping': 'Vận chuyển',
-  'pdp.variation': 'Phân loại',
   // Quyết nhanh ở trang chi tiết (tubu-w4-02): ngày nhận và phần còn thiếu để miễn phí giao (cờ shipping.pdp_eta_enabled); giá theo đơn vị ở shop-copy-boot.ts.
   // Câu còn thiếu phải vừa MỘT dòng của khối Vận chuyển ở 360px (khối chỉ được cao thêm 24px, đã dành cho dòng ngày nhận), nên ngắn hơn câu tĩnh cũ.
   'pdp.eta': 'Nhận dự kiến {range}',
@@ -371,7 +355,6 @@ export const SHOP_COPY: Record<string, string> = {
   'story2.brand': 'Về thương hiệu',
   'story2.process': 'Quy trình',
   'story2.usage': 'Cách dùng',
-  'story2.source': 'Xem nguồn',
   'pdp.details': 'Chi tiết sản phẩm',
   'pdp.descriptionRow': 'Mô tả chi tiết',
   'pdp.ingredientsCount': '{n} thành phần',
@@ -395,7 +378,6 @@ export const SHOP_COPY: Record<string, string> = {
   // Video sản phẩm trong thư viện ảnh PDP (PdpVideoSlide): nút phát trên ô poster, nhãn đọc, nút ở dải ảnh nhỏ (web), câu khi không phát được.
   'pdp.videoPlay': 'Phát video',
   'pdp.videoPlayAria': 'Phát video của {name}',
-  'pdp.videoThumb': 'Xem video',
   // Nhãn trên ảnh đầu của thư viện khi sản phẩm có video (tubu-w68-03): chạm thì dải cuộn tới ô video đầu tiên.
   'pdp.videoJump': 'Video',
   'pdp.videoFailed': 'Không phát được video này.',
@@ -445,18 +427,7 @@ export const SHOP_COPY: Record<string, string> = {
   'cart.dropSoldOutCta': 'Bỏ món hết hàng và thanh toán',
   'cart.dropSoldOutNote': '{names} đã hết hàng, được giữ lại trong giỏ.',
   // Giỏ khách trên web (cờ web.guest_cart_enabled): một nút chính, không mã giảm giá, không điểm (cần tài khoản).
-  'guestCart.loginCta': 'Đăng nhập để đặt hàng',
-  'guestCart.full': 'Giỏ chưa đăng nhập giữ tối đa {n} món. Đăng nhập để thêm tiếp.',
-  'guestCart.atMax': 'Giỏ đã có đủ số hàng còn lại của phân loại này.',
-  'guestCart.gone': 'Sản phẩm đã ngừng bán',
-  'guestCart.loadFailed': 'Chưa tải được giá của món này.',
-  'guestCart.retry': 'Thử lại',
-  'guestCart.removeAria': 'Xoá {name} khỏi giỏ hàng',
   // Trang giỏ sau khi đăng nhập: món chọn lúc chưa đăng nhập đã chuyển vào giỏ tài khoản, chỉ báo khi có món không chuyển đủ.
-  'guestCart.mergeFailed': '{n} món chọn lúc chưa đăng nhập không thêm được vì hết hàng hoặc ngừng bán.',
-  'guestCart.mergeReduced': '{n} món chọn lúc chưa đăng nhập đã giảm theo số hàng còn.',
-  'guestCart.mergeKept': '{n} món chọn lúc chưa đăng nhập chưa vào giỏ. Mở lại giỏ để thử lại.',
-  'guestCart.itemFallback': 'Sản phẩm trong giỏ',
   // Thanh toán (K2): Mini App và web cùng một nguồn chữ
   'checkout.addressNeeded': 'Chọn địa chỉ giao hàng để đặt hàng.',
   'checkout.quoteFailed': 'Chưa tính được tổng tiền. Bấm Thử lại ở phần tóm tắt nhé.',
@@ -466,7 +437,6 @@ export const SHOP_COPY: Record<string, string> = {
   // Chưa có địa chỉ mà đã ước tính được phí kiện Tubu (cùng hàm tính phí của báo giá).
   'checkout.shipEstimateValue': '{fee} (ước tính)',
   'checkout.calculating': 'Đang tính…',
-  'checkout.priceChangedHint': 'Giá ưu đãi đã thay đổi. Bạn cập nhật giá mới rồi đặt tiếp nhé.',
   'checkout.priceChangedBody': 'Vài món Giờ vàng hết suất hoặc hết giờ nên đổi giá. Cập nhật rồi đặt nhé.',
   'checkout.priceAccept': 'Cập nhật giá mới',
   'checkout.priceViewCart': 'Xem lại giỏ hàng',
@@ -486,10 +456,6 @@ export const SHOP_COPY: Record<string, string> = {
   'checkout.retryNote': 'Chưa rõ đơn đã ghi nhận chưa. Bấm Thử lại, Tubu sẽ không tạo đơn trùng.',
   'checkout.fixLinesHint': 'Sửa sản phẩm đang báo lỗi để đặt tiếp.',
   'checkout.taxCodeInvalid': 'Mã số thuế gồm 10 số (chi nhánh thêm -3 số) hoặc 12 số.',
-  'checkout.moreLines': 'Xem thêm {n} sản phẩm',
-  'checkout.fewerLines': 'Thu gọn',
-  'checkout.placeWith': 'Đặt hàng · {price}',
-  'checkout.changeCode': 'Đổi mã',
   'checkout.pointsNone': 'Tích điểm từ đơn đầu tiên nhé',
   // Dòng chú thích trong ô Điểm Xanh màn thanh toán (W43): phần điểm từ đơn sàn trong số đang đề nghị, n đã nhóm nghìn.
   'checkout.pointsOrderOnly': 'Gồm {n} điểm từ đơn sàn, giảm ngay',
@@ -565,7 +531,6 @@ export const SHOP_COPY: Record<string, string> = {
   'order.zaloFriend.body': 'Nhận Bill & theo dõi đơn {code} miễn phí qua Zalo Tubu Tree',
   'order.zaloFriend.cta': 'Mở Zalo Tubu Tree',
   // Chỉ web từ md trở lên: mã QR cạnh nút, khách quét bằng Zalo trên điện thoại.
-  'order.zaloFriend.qr': 'Hoặc quét mã bằng Zalo trên điện thoại',
   'order.zaloFriend.blocked': 'Chưa mở được Zalo. Tìm số {phone} trên Zalo để kết bạn.',
   'order.zaloFriend.copy': 'Chép số',
   'order.zaloFriend.copied': 'Đã chép số',
@@ -646,13 +611,6 @@ export const SHOP_COPY: Record<string, string> = {
   'zone.priceSpoken': '{name}, {price} mỗi {unit}',
   'browse.brandSpoken': '{name}, xem thương hiệu',
   'browse.chipsLabel': 'Danh mục con',
-  'browse.pageLabel': 'Phân trang',
-  'browse.pageN': 'Trang {n}',
-  'browse.prevPage': 'Trang trước',
-  'browse.nextPage': 'Trang sau',
-  'browse.crumbHome': 'Trang chủ',
-  'browse.allTitle': 'Tất cả sản phẩm',
-  'browse.resultsFor': 'Kết quả cho "{q}"',
   // Tìm kiếm (wave tubu-w2-05): kết quả gần đúng, kết quả rỗng có lối đi tiếp, cụm tìm phổ biến, gỡ mọi bộ lọc.
   'search.showingFor': 'Đang hiện kết quả cho "{q}"',
   'search.didYouMean': 'Ý bạn là "{q}"?',
@@ -680,10 +638,6 @@ export const SHOP_COPY: Record<string, string> = {
   'shop.loadMore': 'Xem thêm',
   'shop.emptyProducts': 'Shop chưa có sản phẩm nào để hiện',
   'shop.categoryCount': '{n} món',
-  'shop.pagerLabel': 'Phân trang',
-  'shop.pagePrev': 'Trang trước',
-  'shop.pageNext': 'Trang sau',
-  'shop.pageN': 'Trang {n}',
   'shop.noteMore': 'Xem thêm',
   'shop.noteLess': 'Thu gọn',
   'shop.readStory': 'Đọc câu chuyện',
@@ -745,9 +699,6 @@ export const SHOP_COPY: Record<string, string> = {
   'invite.shareTitle': 'Tubu Tree: trồng cây, nhận quà',
   'invite.shareText': 'Sống xanh cùng mình nhé, vào Tubu Tree bằng link này: {url}',
   // Trang đích của link mời và tiến độ mời (cờ referral.share_card_enabled). Không nêu tên, ảnh hay số của người mời.
-  'invite.landing.title': 'Mời bạn sống xanh cùng Tubu Tree',
-  'invite.landing.body': 'Một người bạn đã mời bạn ghé Tubu Tree.',
-  'invite.landing.cta': 'Bắt đầu mua sắm',
   'invite.progress': '{a} bạn nhận mã · {b} bạn mua đơn đầu · {c} bạn đủ điều kiện, bạn nhận {points} Điểm Xanh',
   'invite.progressNoPoints': '{a} bạn nhận mã · {b} bạn mua đơn đầu',
   // Hộp Xanh ở giỏ và thanh toán (chữ chỉ có ở web nằm ở GREEN_BOX_WEB_COPY của commerce/green-box.ts). Bậc và % đọc từ máy chủ, không gõ cứng.
@@ -860,10 +811,6 @@ export const SHOP_COPY: Record<string, string> = {
   'wishlist.saved.drop': 'Giảm {pct}% từ khi bạn lưu',
   'wishlist.restock.bell': 'Báo khi {name} có hàng',
   // Cộng đồng: khung hướng dẫn ở cột phụ bên phải trang web từ lg (`app/cong-dong/feed-shell.tsx`); điện thoại và Mini App không có cột này.
-  'community.guideTitle': 'Cách dùng cộng đồng',
-  'community.guideAsk': 'Hỏi rõ vấn đề, kèm ảnh nếu có, để mọi người dễ giúp.',
-  'community.guideTag': 'Bấm vào hashtag trong bài để xem các bài cùng chủ đề.',
-  'community.guideUnanswered': 'Chọn “Chưa trả lời” để tìm câu hỏi đang cần người giúp.',
   // Chẩn đoán tổ ấm (W164): thẻ ở Trang chủ, sheet ba câu, kết quả. Câu hỏi ghép khoá `homeQuiz.<id>.title` và `homeQuiz.<id>.<đáp án>` (xem `arcade/home-quiz.ts`).
   'homeQuiz.card.title': 'Chẩn đoán tổ ấm',
   'homeQuiz.card.sub': '30 giây, gợi ý bộ sản phẩm hợp nhà bạn',
@@ -898,7 +845,6 @@ export const SHOP_COPY: Record<string, string> = {
   'restock.subscribed': 'Đã đăng ký báo hàng · Huỷ',
   'restock.subscribedToast': 'Khi có hàng, Tubu sẽ báo bạn ở mục Thông báo.',
   'restock.cancelledToast': 'Đã huỷ báo hàng về.',
-  'restock.offline': 'Mất kết nối nên chưa đăng ký được. Bạn kiểm tra mạng rồi bấm lại nhé.',
   // Ô hết hàng của kệ "Mua lại món quen" ở Trang chủ: nút ở chỗ "+ Thêm" (ô rộng 128px), bấm lại để huỷ. Câu đọc mở đầu bằng đúng chữ trên nút
   // để khách điều khiển bằng giọng gọi được nút (WCAG 2.5.3).
   'quickReorder.notify': 'Báo khi có',
@@ -918,7 +864,6 @@ export const SHOP_COPY: Record<string, string> = {
   'groupBuy.shareCta': 'Chia sẻ',
   'groupBuy.shareCtaLabel': 'Chia sẻ nhóm mua chung {name}',
   // Web: trình duyệt không có hộp chia sẻ (Firefox/Chrome máy tính) thì link mời được chép, báo bằng thông báo nổi cạnh đáy màn hình.
-  'groupBuy.linkCopied': 'Đã sao chép link mời mua chung',
   // Dải "Mở nhóm mua chung" ở trang sản phẩm: tiêu đề chỉ nói việc, lợi ích nằm ở dòng phụ (groupBuyPitch) để hai dòng không lặp ý.
   'groupBuy.openRow': 'Mở nhóm mua chung',
   'groupBuy.opening': 'Đang mở nhóm…',

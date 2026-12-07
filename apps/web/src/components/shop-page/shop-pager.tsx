@@ -2,7 +2,7 @@
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { pageWindow } from '@tubutree/app-core/commerce/shop-page';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 export interface ShopPagerProps {
   page: number;
@@ -24,7 +24,7 @@ export function ShopPager({ page, pages, onChange, label }: ShopPagerProps) {
     return (
       <button
         type="button"
-        aria-label={fillCopy(dir === -1 ? 'shop.pagePrev' : 'shop.pageNext')}
+        aria-label={fillWebCopy(dir === -1 ? 'shop.pagePrev' : 'shop.pageNext')}
         aria-disabled={off || undefined}
         onClick={() => !off && go(page + dir)}
         className={`${CELL} text-stone-700 hover:bg-stone-100 ${off ? 'cursor-default opacity-40 hover:bg-transparent' : ''}`}
@@ -34,17 +34,17 @@ export function ShopPager({ page, pages, onChange, label }: ShopPagerProps) {
     );
   };
   return (
-    <nav aria-label={label ?? fillCopy('shop.pagerLabel')} className="mt-6 flex flex-wrap items-center justify-center gap-1">
+    <nav aria-label={label ?? fillWebCopy('shop.pagerLabel')} className="mt-6 flex flex-wrap items-center justify-center gap-1">
       {arrow(-1)}
       {pageWindow(page, pages).map((n, i) =>
         n === '…' ? (
           <span key={`gap-${i}`} aria-hidden="true" className={`${CELL} text-stone-500`}>…</span>
         ) : n === page ? (
-          <button key={n} type="button" disabled aria-current="page" aria-label={fillCopy('shop.pageN', { n })} className={`${CELL} bg-forest-700 text-stone-0`}>
+          <button key={n} type="button" disabled aria-current="page" aria-label={fillWebCopy('shop.pageN', { n })} className={`${CELL} bg-forest-700 text-stone-0`}>
             {n}
           </button>
         ) : (
-          <button key={n} type="button" aria-label={fillCopy('shop.pageN', { n })} onClick={() => go(n)} className={`${CELL} text-stone-800 hover:bg-stone-100`}>
+          <button key={n} type="button" aria-label={fillWebCopy('shop.pageN', { n })} onClick={() => go(n)} className={`${CELL} text-stone-800 hover:bg-stone-100`}>
             {n}
           </button>
         ),

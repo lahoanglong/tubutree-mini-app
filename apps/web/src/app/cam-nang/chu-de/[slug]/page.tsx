@@ -10,6 +10,7 @@ import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { ArticleList } from '../../article-list';
 import { loadOrEmpty } from '../../server-fetch';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 // Bài mới đăng hay vừa gỡ hiện ra sau tối đa 5 phút (cùng hạn cache công khai của API).
 export const revalidate = 300;
@@ -48,7 +49,7 @@ export default async function GuideTopicPage({ params }: { params: Promise<{ slu
   return (
     <main className={`${PAGE_WIDE} pb-10 md:pt-6`}>
       <JsonLd data={topicJsonLd(topic, first.data)} />
-      <ListingBreadcrumb trail={[{ label: fillCopy('browse.crumbHome'), href: '/' }, { label: fillCopy('guide.title'), href: GUIDE_PATH }, { label: topic.name }]} />
+      <ListingBreadcrumb trail={[{ label: fillWebCopy('browse.crumbHome'), href: '/' }, { label: fillCopy('guide.title'), href: GUIDE_PATH }, { label: topic.name }]} />
       <PageHeader title={topic.name} parentHref={GUIDE_PATH} backLabel={fillCopy('guide.backList')} />
       <div className="mt-4 flex flex-col gap-4">
         {topic.intro && (

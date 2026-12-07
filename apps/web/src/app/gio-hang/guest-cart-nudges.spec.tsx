@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { REFILL_LANDING_PATH } from '@tubutree/app-core/refill/refill-landing';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
 
@@ -42,6 +41,7 @@ vi.mock('@/components/reorder/subscription-suggestion', () => ({
 import { GUEST_CART_MAX_LINES } from '@/lib/guest-cart/store';
 import { GuestFreeshipAddonsView } from './guest-freeship-addons-view';
 import { CartNudges } from './cart-nudges';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 const GOAL = { kind: 'freeship', stage: 'far', shortfall: 60_000, headline: 'Mua thêm 60.000đ để được Miễn phí giao hàng' } as never;
 const ITEM = (slug: string, price: number) => ({ slug, name: `Món ${slug}`, thumbnail: null, price, compareAt: null, variationId: `v-${slug}`, inStock: true });
@@ -89,10 +89,10 @@ describe('GuestFreeshipAddonsView: dải mua thêm của giỏ khách', () => {
     openRail(c);
     state.addResult = { ok: false, reason: 'full' };
     click(firstAdd(c));
-    expect(c.querySelector('[role="alert"]')?.textContent).toBe(fillCopy('guestCart.full', { n: GUEST_CART_MAX_LINES }));
+    expect(c.querySelector('[role="alert"]')?.textContent).toBe(fillWebCopy('guestCart.full', { n: GUEST_CART_MAX_LINES }));
     state.addResult = { ok: false, reason: 'max' };
     click(firstAdd(c));
-    expect(c.querySelector('[role="alert"]')?.textContent).toBe(fillCopy('guestCart.atMax'));
+    expect(c.querySelector('[role="alert"]')?.textContent).toBe(fillWebCopy('guestCart.atMax'));
     state.addResult = { ok: true };
     click(firstAdd(c));
     expect(c.querySelector('[role="alert"]')).toBeNull();

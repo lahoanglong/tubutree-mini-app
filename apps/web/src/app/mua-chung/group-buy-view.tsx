@@ -46,6 +46,7 @@ import { useWelcomeOffer } from '@/lib/use-welcome-offer';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { Countdown, ProductThumb } from '@/components/mini';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 type Note = { text: string; error: boolean } | null;
 
@@ -203,7 +204,7 @@ export function GroupBuyView({ invitedId }: { invitedId?: string }) {
         text: content.text,
         path: withReferral(`/mua-chung/${encodeURIComponent(g.id)}`, user?.referralCode),
       });
-      if (result === 'copied') notifyShare(fillCopy('groupBuy.linkCopied'), 'success');
+      if (result === 'copied') notifyShare(fillWebCopy('groupBuy.linkCopied'), 'success');
       // Lời lỗi là chỉ dẫn phải làm theo: giữ ở dòng cố định trên trang, không để thông báo nổi tự tắt sau vài giây.
       else if (result === 'failed') setNote({ text: SHARE_COPY_FAILED, error: true });
     } finally {

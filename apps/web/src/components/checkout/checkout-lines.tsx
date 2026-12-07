@@ -10,6 +10,7 @@ import { formatVnd, type CartLine } from '@/lib/shop-client';
 import { fulfillerLabel } from '@/lib/shipments';
 import { ui } from '@/lib/guest-ui';
 import { variationLabel } from '@/lib/variation-label';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 /**
  * Khối dòng hàng và dòng tiền của trang thanh toán (điện thoại: "Sản phẩm (n)" như Mini App; từ md: danh sách chữ trong khung "Đơn hàng").
@@ -72,7 +73,7 @@ export function DesktopLines({ items, shipments, fix }: { items: CheckoutLineVie
           onClick={() => setExpanded((v) => !v)}
           className="flex min-h-11 w-full items-center justify-between gap-2 text-left font-semibold text-[color:var(--color-text-brand)]"
         >
-          <span>{expanded ? fillCopy('checkout.fewerLines') : fillCopy('checkout.moreLines', { n: hiddenCount })}</span>
+          <span>{expanded ? fillWebCopy('checkout.fewerLines') : fillWebCopy('checkout.moreLines', { n: hiddenCount })}</span>
           {!expanded && <span className="tabular-nums text-[color:var(--color-text-primary)]">{formatVnd(hiddenTotal)}</span>}
         </button>
       )}

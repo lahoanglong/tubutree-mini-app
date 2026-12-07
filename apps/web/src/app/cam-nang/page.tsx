@@ -12,6 +12,7 @@ import { PAGE_WIDE } from '@/lib/page-frame';
 import { staticPageJsonLd, staticPageMetadata } from '@/lib/page-seo';
 import { ArticleList } from './article-list';
 import { loadOrEmpty } from './server-fetch';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 // Bài mới đăng hay vừa gỡ hiện ra sau tối đa 5 phút (cùng hạn cache công khai của API).
 export const revalidate = 300;
@@ -37,7 +38,7 @@ export default async function GuideListPage() {
   const [first, topics] = await Promise.all([firstPage(), loadOrEmpty(() => fetchArticleTopics(createServerHttp({ revalidate })), [])]);
   return (
     <main className={`${PAGE_WIDE} pb-10 md:pt-6`}>
-      <PageHeader title={fillCopy('guide.title')} subtitle={fillCopy('guide.intro')} backHref="/" backLabel={fillCopy('campaign.backHome')} />
+      <PageHeader title={fillCopy('guide.title')} subtitle={fillWebCopy('guide.intro')} backHref="/" backLabel={fillCopy('campaign.backHome')} />
       <div className="mt-4 flex flex-col gap-6">
         <TopicTiles topics={topicList(topics)} />
         {first.data.length > 0 ? (

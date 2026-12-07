@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { click, render } from '@/test-utils/dom';
 
 const mocks = vi.hoisted(() => ({ cfg: null as unknown, fail: false, track: vi.fn() }));
@@ -34,6 +33,7 @@ vi.mock('@/lib/analytics', () => ({ trackWebEvent: mocks.track }));
 
 import InviteLandingPage, { generateMetadata } from './page';
 import { InviteLandingCta } from './invite-landing-cta';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 const ON = { referralShareCardEnabled: true, newCustomer: { welcomeVoucher: { amount: 30000, minOrder: 199000 } } };
 
@@ -98,7 +98,7 @@ describe('trang đích link mời /moi/[code]', () => {
     expect(meta.robots).toEqual({ index: false, follow: false });
     expect(meta.alternates).toBeNull();
     expect(meta.openGraph).not.toHaveProperty('url');
-    expect(meta.title).toEqual({ absolute: fillCopy('invite.landing.title') });
+    expect(meta.title).toEqual({ absolute: fillWebCopy('invite.landing.title') });
   });
 
   it('ảnh xem trước là tệp PNG tĩnh 1200x630 cạnh trang (thẻ chung, không mã, không tên), chữ thay thế đúng tiêu đề', () => {
@@ -106,7 +106,7 @@ describe('trang đích link mời /moi/[code]', () => {
     expect(png.subarray(1, 4).toString()).toBe('PNG');
     expect(png.readUInt32BE(16)).toBe(1200);
     expect(png.readUInt32BE(20)).toBe(630);
-    expect(readFileSync(join(__dirname, 'opengraph-image.alt.txt'), 'utf8')).toBe(fillCopy('invite.landing.title'));
+    expect(readFileSync(join(__dirname, 'opengraph-image.alt.txt'), 'utf8')).toBe(fillWebCopy('invite.landing.title'));
   });
 
   it('nút: báo invite_landing_viewed khi mở và invite_landing_cta khi bấm, không mang mã mời', () => {

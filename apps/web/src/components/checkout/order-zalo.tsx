@@ -24,6 +24,7 @@ import { actionErrorText } from '@/lib/error-text';
 import { ui } from '@/lib/guest-ui';
 import { CheckMark, miniCheckbox, miniCheckboxWrap } from '@/components/order-mobile/mobile-ui';
 import { QrCode } from '@/components/ui/qr-code';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 export const ORDER_ZALO_KEY = ['order-zalo'];
 
@@ -157,7 +158,7 @@ export function OrderZaloFriend({ code, from }: { code: string; from: OrderZaloF
       </a>
       <div className="hidden items-center gap-3 md:flex" data-testid="order-zalo-friend-qr" data-qr-value={url}>
         {desktop && <QrCode value={url} size={112} alt="QR Zalo Tubu Tree" />}
-        <p className="text-caption text-[color:var(--color-text-secondary)]">{fillCopy('order.zaloFriend.qr')}</p>
+        <p className="text-caption text-[color:var(--color-text-secondary)]">{fillWebCopy('order.zaloFriend.qr')}</p>
       </div>
     </div>
   );
