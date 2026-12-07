@@ -10,7 +10,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { PrismaClient } from '@prisma/client';
-import { assertLocalDatabase, diffPriceSheet, parseSheetCsv, priceFixSql } from '../src/modules/catalog/price-sheet-diff';
+import { DatabaseGateError, assertLocalDatabase, diffPriceSheet, parseSheetCsv, priceFixSql } from '../src/modules/catalog/price-sheet-diff';
 
 const arg = (name: string): string | undefined => {
   const i = process.argv.indexOf(name);
@@ -23,7 +23,7 @@ async function main() {
   if (!sheetPath) throw new Error('Thiếu --sheet <file.csv>');
   assertLocalDatabase(process.env.DATABASE_URL, process.argv.includes('--allow-remote'));
   const sheet = parseSheetCsv(readFileSync(sheetPath, 'utf8'));
-  const prisma = new PrismaClient();
+  const prisma = new PrismaClient({ datasources: { db: { url: process.env.DATABASE_URL! } } });
   try {
     const db = await prisma.variation.findMany({ select: { sku: true, retailPrice: true, salePrice: true } });
     const diff = diffPriceSheet(sheet.rows, db);
@@ -53,5 +53,5 @@ async function main() {
 
 main().catch((e) => {
   console.error(e instanceof Error ? e.message : e);
-  process.exit(1);
+  process.exit(e instanceof DatabaseGateError ? 2 : 1);
 });

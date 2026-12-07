@@ -145,15 +145,38 @@ export function priceFixSql(mismatched: readonly PriceMismatch[]): { statements:
   return { statements, skipped };
 }
 
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
 
-/** Từ chối mọi DATABASE_URL không trỏ về máy này, trừ khi cờ cho phép máy từ xa được bật rõ ràng. */
+/**
+ * URL trỏ về máy này? `?host=` và `?hostaddr=` đổi nơi kết nối thật (libpq/Prisma) nên có chúng là từ xa, trừ `host=` bắt đầu bằng "/"
+ * (đường dẫn socket Unix) mà phần host của URL cũng là máy này.
+ */
+export function isLocalDatabaseUrl(url: string | undefined): boolean {
+  if (!url) return false;
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+    if (u.searchParams.has('hostaddr')) return false;
+    const override = u.searchParams.get('host');
+    if (override !== null) return override.startsWith('/') && (host === '' || LOCAL_HOSTS.has(host));
+    return LOCAL_HOSTS.has(host);
+  } catch {
+    return false;
+  }
+}
+
+/** Lỗi chốt chặn DB: script thoát mã 2, không mở DB. */
+export class DatabaseGateError extends Error {}
+
+/** Từ chối thiếu/hỏng DATABASE_URL (kể cả khi có cờ), và mọi URL không trỏ về máy này, trừ khi cờ cho phép máy từ xa được bật rõ ràng. */
 export function assertLocalDatabase(url: string | undefined, allowRemote: boolean): void {
   let host: string;
   try {
     host = new URL(url ?? '').hostname.toLowerCase();
   } catch {
-    throw new Error('Không đọc được DATABASE_URL: từ chối chạy.');
+    throw new DatabaseGateError('Không đọc được DATABASE_URL: từ chối chạy.');
   }
-  if (!LOCAL_HOSTS.has(host) && !allowRemote) throw new Error(`DATABASE_URL trỏ tới máy "${host}", không phải localhost: từ chối chạy (cần --allow-remote và lệnh của chủ).`);
+  if (!isLocalDatabaseUrl(url) && !allowRemote) {
+    throw new DatabaseGateError(`DATABASE_URL trỏ tới máy "${host}" hoặc có ?host=/?hostaddr=, không phải localhost: từ chối chạy (cần --allow-remote và lệnh của chủ).`);
+  }
 }

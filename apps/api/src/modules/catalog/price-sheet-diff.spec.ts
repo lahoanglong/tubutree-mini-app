@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { assertLocalDatabase, diffPriceSheet, parseSheetCsv, parseVnd, priceFixSql } from './price-sheet-diff';
+import { DatabaseGateError, assertLocalDatabase, diffPriceSheet, isLocalDatabaseUrl, parseSheetCsv, parseVnd, priceFixSql } from './price-sheet-diff';
 
 describe('parseVnd', () => {
   it.each([
@@ -101,6 +101,19 @@ describe('assertLocalDatabase', () => {
     expect(() => assertLocalDatabase(undefined, false)).toThrow(/từ chối/);
     expect(() => assertLocalDatabase('khong-phai-url', true)).toThrow(/từ chối/);
   });
+  it.each([
+    'postgresql://u:p@localhost:5432/db?host=prod-db.internal',
+    'postgresql://u:p@localhost:5432/db?hostaddr=10.1.2.3',
+    'postgresql://u:p@127.0.0.1/db?schema=public&host=db.example.com',
+    'postgresql://u:p@localhost/db?host=/var/run/postgresql&hostaddr=10.0.0.1',
+    'postgresql://u:p@db.example.com/db?host=/tmp',
+  ])('?host=/?hostaddr= là từ xa: %s', (u) => {
+    expect(isLocalDatabaseUrl(u)).toBe(false);
+    expect(() => assertLocalDatabase(u, false)).toThrow(DatabaseGateError);
+  });
+  it('?host= là đường dẫn socket trên máy này vẫn là local', () => {
+    expect(isLocalDatabaseUrl('postgresql://u:p@localhost/db?host=/var/run/postgresql')).toBe(true);
+  });
   it('--allow-remote cho phép máy từ xa', () => {
     expect(() => assertLocalDatabase('postgresql://u:p@db.example.com/db', true)).not.toThrow();
   });
@@ -111,6 +124,10 @@ describe('script price-sheet-diff.ts chỉ đọc', () => {
   it('không có lệnh ghi hay SQL thô', () => {
     expect(src).not.toMatch(/\.(create|createMany|update|updateMany|upsert|delete|deleteMany)\s*\(/);
     expect(src).not.toMatch(/\$(execute|query)Raw/);
+  });
+  it('Prisma nhận đúng URL đã kiểm; lỗi chốt chặn thoát mã 2', () => {
+    expect(src).toMatch(/new PrismaClient\(\{ datasources: \{ db: \{ url: process\.env\.DATABASE_URL! \} \} \}\)/);
+    expect(src).toMatch(/e instanceof DatabaseGateError \? 2 : 1/);
   });
   it('kiểm localhost trước khi mở DB', () => {
     expect(src.indexOf('assertLocalDatabase(')).toBeGreaterThan(-1);
