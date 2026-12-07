@@ -50,7 +50,8 @@ export function PriceTag({ value, compareAt, flash, size = 'md', tone = 'default
     <span
       style={{
         display: 'inline-flex',
-        ...(stack ? { flexDirection: 'column', alignItems: 'flex-start', gap: 0 } : { alignItems: 'baseline', gap: 6, minWidth: 0 }),
+        // Hàng ngang: giá gạch không vừa thì xuống dòng thứ hai và dòng đó bị cắt nguyên cả khối (chiều cao tối đa bằng dòng giá), nên khách thấy giá đủ số hoặc không thấy giá gạch, không bao giờ thấy "1.285.…".
+        ...(stack ? { flexDirection: 'column', alignItems: 'flex-start', gap: 0 } : { alignItems: 'baseline', gap: 6, minWidth: 0, flexWrap: 'wrap', overflow: 'hidden', maxHeight: `var(--type-${variant}-lh)` }),
         ...style,
       }}
       {...rest}
@@ -69,8 +70,8 @@ export function PriceTag({ value, compareAt, flash, size = 'md', tone = 'default
               // Web bật số thay thế của Inter (cv02-04) cho cả trang; giá gạch có số tabular như giá thật thì rộng bằng nhau ở Mini và web.
               fontVariantNumeric: 'tabular-nums',
               whiteSpace: 'nowrap',
-              // Hàng ngang: số lớn thì giá gạch cắt bớt thay vì đẩy giá thật xuống dòng; dòng 16 để căn baseline không làm hàng giá cao quá 20.
-              ...(stack ? { fontSize: 'var(--type-label-size)', lineHeight: '16px' } : { fontSize: 'var(--type-caption-size)', lineHeight: '16px', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }),
+              // Dòng 16 để căn baseline không làm hàng giá cao quá dòng giá; không cắt chữ giữa số (xem chú thích ở vỏ).
+              ...(stack ? { fontSize: 'var(--type-label-size)', lineHeight: '16px' } : { fontSize: 'var(--type-caption-size)', lineHeight: '16px' }),
             }}
           >
             {formatVnd(compareAt)}
