@@ -44,15 +44,21 @@ describe('PriceTag: giá gạch trên một triệu không bao giờ bị cắt 
 describe('PriceTag: giá gạch theo đăng nhập (UX-01)', () => {
   it('chưa đăng nhập: chỉ giá đang bán, không giá gạch và không chữ đọc "giá gốc"', () => {
     strike.show = false;
-    const c = mount(<PriceTag value={990_000} compareAt={1_285_000} size="tile" />).container;
+    const c = mount(<PriceTag value={990_000} compareAt={1_285_000} size="tile" standing />).container;
     expect(struck(c)).toBeUndefined();
     expect(c.textContent).toContain('990.000đ');
     expect(c.textContent).not.toContain('1.285.000');
     strike.show = true;
   });
+  it('chưa đăng nhập, giá tham chiếu không phải giá bán thường trực (combo, gói mua kèm, phí ship): vẫn gạch', () => {
+    strike.show = false;
+    const c = mount(<PriceTag value={990_000} compareAt={1_285_000} size="tile" />).container;
+    expect(struck(c).textContent).toBe('1.285.000đ');
+    strike.show = true;
+  });
   it('chưa đăng nhập nhưng đang Giờ vàng: giữ giá gạch (đợt có thời hạn)', () => {
     strike.show = false;
-    const c = mount(<PriceTag value={990_000} compareAt={1_285_000} flash={{ price: 800_000 }} size="tile" />).container;
+    const c = mount(<PriceTag value={990_000} compareAt={1_285_000} flash={{ price: 800_000 }} size="tile" standing />).container;
     expect(struck(c).textContent).toBe('1.285.000đ');
     strike.show = true;
   });

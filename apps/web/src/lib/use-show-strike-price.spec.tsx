@@ -1,29 +1,23 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-
-const auth = vi.hoisted(() => ({ value: null as unknown }));
-vi.mock('./auth-context', () => ({ useOptionalAuth: () => auth.value }));
+import { AuthContext } from './auth-context-ref';
 import { useShowStrikePrice } from './use-show-strike-price';
 
-const probe = () => {
-  function P() {
-    return <>{String(useShowStrikePrice())}</>;
-  }
-  return renderToStaticMarkup(<P />);
-};
+function Probe() {
+  return <>{String(useShowStrikePrice())}</>;
+}
+const probe = (value: unknown) =>
+  value === undefined ? renderToStaticMarkup(<Probe />) : renderToStaticMarkup(<AuthContext.Provider value={value as never}><Probe /></AuthContext.Provider>);
 
 describe('useShowStrikePrice', () => {
   it('không có AuthProvider: giữ nguyên (hiện)', () => {
-    auth.value = null;
-    expect(probe()).toBe('true');
+    expect(probe(undefined)).toBe('true');
   });
   it('có AuthProvider, chưa đăng nhập: ẩn', () => {
-    auth.value = { user: null, status: 'idle' };
-    expect(probe()).toBe('false');
+    expect(probe({ user: null, status: 'idle' })).toBe('false');
   });
   it('đã đăng nhập: hiện', () => {
-    auth.value = { user: { id: 'u1' }, status: 'authenticated' };
-    expect(probe()).toBe('true');
+    expect(probe({ user: { id: 'u1' }, status: 'authenticated' })).toBe('true');
   });
 });

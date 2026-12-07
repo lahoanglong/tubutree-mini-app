@@ -136,7 +136,7 @@ export function VariationSheet({
         <div style={{ minWidth: 0, flex: 1 }}>
           {view && (
             <span data-testid="variation-sheet-price">
-              <PriceTag value={view.price} compareAt={view.compareAt} size="lg" tone={view.isFlash ? 'deal' : 'default'} />
+              <PriceTag value={view.price} compareAt={view.compareAt} standing={!view.isFlash} size="lg" tone={view.isFlash ? 'deal' : 'default'} />
             </span>
           )}
           {view?.isFlash && (

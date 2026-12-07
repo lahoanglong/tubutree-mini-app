@@ -154,7 +154,7 @@ describe('/thanh-toan chưa đăng nhập, cờ bật', () => {
     expect(field(r, 'Số điện thoại').inputMode).toBe('tel');
     expect(field(r, 'Số nhà, tên đường').autocomplete).toBe('street-address');
     expect(r.container.querySelector('[data-testid="guest-login-link"]')?.textContent).toBe(
-      'Đã có tài khoản? Đăng nhập Zalo để dùng mã, Điểm Xanh và quà đơn đầu 30.000đ',
+      'Đã có tài khoản? Đăng nhập Zalo để nhận ưu đãi thành viên',
     );
     const buttons = placeButtons(r);
     expect(buttons).toHaveLength(2);
@@ -168,7 +168,7 @@ describe('/thanh-toan chưa đăng nhập, cờ bật', () => {
     const r = await mount();
     expect(r.container.querySelector('[data-testid="guest-checkout"]')).not.toBeNull();
     expect(r.container.querySelector('[data-testid="guest-login-link"]')).toBeNull();
-    expect(r.container.textContent).not.toContain('quà đơn đầu');
+    expect(r.container.textContent).not.toContain('ưu đãi thành viên');
   });
 
   it('cấu hình không có quà đơn đầu: ẩn dòng mời đăng nhập', async () => {
@@ -404,11 +404,11 @@ describe('/thanh-toan chưa đăng nhập: không giữ khung chờ khi máy ch�
     expect(r.container.querySelector('[data-testid="guest-checkout"]')).toBeNull();
   });
 
-  it('máy chủ đọc cờ bật, /config/public treo: form đặt không đăng nhập ngay, dòng mời ghi đúng quà đơn đầu', async () => {
+  it('máy chủ đọc cờ bật, /config/public treo: form đặt không đăng nhập ngay, dòng mời không nêu số tiền', async () => {
     m.configPending = true;
     const r = await mountWith({ webGuestCheckoutEnabled: true, loginZaloFirst: true, newCustomer: { welcomeVoucher: { amount: 30_000 } } });
     expect(r.container.querySelector('[data-testid="guest-checkout"]')).not.toBeNull();
-    expect(r.container.querySelector('[data-testid="guest-login-link"]')?.textContent).toContain('30.000đ');
+    expect(r.container.querySelector('[data-testid="guest-login-link"]')?.textContent).not.toContain('30.000');
     expect(r.container.textContent).not.toContain('Đăng nhập để thanh toán đơn hàng.');
   });
 

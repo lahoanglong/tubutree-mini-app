@@ -310,7 +310,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
           {welcomeAmount !== null && (
             <p className={`${LOOSE_LINE} pt-3 md:pt-0`}>
               <Link href={LOGIN_RETURN} data-testid="guest-login-link" className="flex min-h-11 items-center font-semibold text-[color:var(--color-text-brand)] underline">
-                {guestCopy('loginLine', { amount: formatVnd(welcomeAmount) })}
+                {guestCopy('loginLine')}
               </Link>
             </p>
           )}

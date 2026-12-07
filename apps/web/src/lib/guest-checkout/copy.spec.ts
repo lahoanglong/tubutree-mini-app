@@ -27,8 +27,7 @@ describe('chữ đặt hàng không đăng nhập (web)', () => {
     }
   });
 
-  it('thiếu biến thì báo lỗi kèm tên khoá, không lộ {amount} ra trang', () => {
-    expect(() => guestCopy('loginLine')).toThrow('guestCheckout.loginLine');
-    expect(guestCopy('loginLine', { amount: '30.000đ' })).toBe('Đã có tài khoản? Đăng nhập Zalo để dùng mã, Điểm Xanh và quà đơn đầu 30.000đ');
+  it('lời mời đăng nhập không nêu số tiền hay mã (UX-03)', () => {
+    expect(guestCopy('loginLine')).toBe('Đã có tài khoản? Đăng nhập Zalo để nhận ưu đãi thành viên');
   });
 });
