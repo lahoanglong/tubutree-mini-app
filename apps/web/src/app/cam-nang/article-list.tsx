@@ -1,12 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { Button } from '@/components/mini';
 import { ErrorState } from '@/components/ui/error-state';
 import { ARTICLE_GRID, ArticleCard } from '@/components/articles/article-card';
 import { coreHttp } from '@/lib/core-http';
+import { fetchCommentCounts } from '@/lib/article-comments';
 import { loadErrorText } from '@/lib/error-text';
 import { fetchArticlePage, GUIDE_PAGE_SIZE, hasMoreArticles, mergeArticlePages, type ArticlePage } from '@/lib/articles';
 
@@ -28,12 +29,21 @@ export function ArticleList({ initial, topic }: { initial: ArticlePage; topic?: 
   const data = results.map((r) => r.data);
   const items = mergeArticlePages(data);
   const last = results[results.length - 1];
+  const slugs = items.map((a) => a.slug);
+  // Số bình luận là phần phụ: cờ tắt (API 404) hay lỗi thì thẻ không hiện số, không báo lỗi.
+  const countsQ = useQuery({
+    queryKey: ['article-comments-counts', slugs],
+    queryFn: () => fetchCommentCounts(coreHttp, slugs).catch((): Record<string, number> => ({})),
+    enabled: slugs.length > 0,
+    staleTime: STALE_MS,
+    retry: false,
+  });
   return (
     <>
       <ul role="list" className={ARTICLE_GRID} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {items.map((a, i) => (
           <li key={a.slug}>
-            <ArticleCard article={a} priority={i < 2} />
+            <ArticleCard article={a} priority={i < 2} commentCount={countsQ.data?.[a.slug] ?? 0} />
           </li>
         ))}
       </ul>

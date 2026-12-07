@@ -354,4 +354,11 @@ describe('/cam-nang/[slug] — 5 bài Tết: JSON-LD, canonical và link combo T
     expect(ldNodes(box).filter((n) => n['@graph'])).toHaveLength(1);
     expect((await generateMetadata({ params: Promise.resolve({ slug: 'meo-giat-do' }) })).alternates).toEqual({ canonical: '/cam-nang/meo-giat-do' });
   });
+
+  it('bình luận chỉ vẽ ở trình duyệt: HTML máy chủ không chứa khối bình luận (spam không vào chỉ mục, cờ tắt không để lại khung trống)', async () => {
+    const box = await html();
+    expect(box.querySelector('[data-testid="article-comments"]')).toBeNull();
+    expect(box.textContent).not.toContain('Bình luận');
+    expect(mocks.get.mock.calls.some(([p]) => String(p).includes('/comments'))).toBe(false);
+  });
 });

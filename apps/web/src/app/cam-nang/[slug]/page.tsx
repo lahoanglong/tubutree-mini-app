@@ -6,6 +6,7 @@ import { fetchProductsBySlugs, type ProductCard } from '@tubutree/app-core/api/c
 import { productTokenSlugs } from '@tubutree/app-core/content/article-product-tokens';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { ArticleBody } from '@/components/articles/article-body';
+import { ArticleComments } from '@/components/articles/article-comments';
 import { ArticleCard } from '@/components/articles/article-card';
 import { ArticleFaq } from '@/components/articles/article-faq';
 import { ArticleImage } from '@/components/articles/article-image';
@@ -130,6 +131,8 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
           {fillCopy('guide.disclaimer')}
         </p>
       </article>
+
+      <ArticleComments slug={a.slug} />
 
       <section aria-label={shopTitle} className="mt-8" data-testid="article-products">
         {a.products.length > 0 ? (
