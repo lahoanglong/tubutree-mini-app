@@ -100,7 +100,7 @@ describe('parseDbTarget: hostaddr và host=', () => {
 });
 
 describe('guardDbTarget: máy từ xa, host giả, dạng số', () => {
-  const gate = (u: string, o = {}) => guardDbTarget(u, o);
+  const gate = (u: string, o: { apply?: boolean; allowRemote?: boolean; confirmDb?: string } = {}) => guardDbTarget(u, { apply: false, ...o });
   it.each([
     'postgresql://u:p@db.example.com:5432/d',
     'postgresql://u:p@10.0.0.5/d',
@@ -148,21 +148,40 @@ describe('guardDbTarget: máy từ xa, host giả, dạng số', () => {
   });
 });
 
+describe('guardDbTarget: opts.apply là bắt buộc', () => {
+  it.each([
+    ['không có tuỳ chọn', undefined],
+    ['null', null],
+    ['object rỗng', {}],
+    ['chỉ allowRemote', { allowRemote: true }],
+    ['apply là chuỗi', { apply: 'true' }],
+    ['apply là số', { apply: 1 }],
+    ['apply undefined', { apply: undefined }],
+  ])('%s: DbTargetError, không đoán là chỉ đọc', (_n, o) => {
+    expect(() => guardDbTarget(LOCAL, o as never)).toThrow(DbTargetError);
+    expect(() => guardDbTarget(LOCAL, o as never)).toThrow(/apply/);
+  });
+  it('apply: false và apply: true đều là câu trả lời rõ ràng', () => {
+    expect(() => guardDbTarget(LOCAL, { apply: false })).not.toThrow();
+    expect(() => guardDbTarget(LOCAL, { apply: true })).toThrow(/--confirm-db/);
+  });
+});
+
 describe('guardedPrismaOptions / exitCodeFor', () => {
   it('đưa nguyên URL đã kiểm cho datasource "db"', () => {
-    expect(guardedPrismaOptions(guardDbTarget(LOCAL))).toEqual({ datasources: { db: { url: LOCAL } } });
+    expect(guardedPrismaOptions(guardDbTarget(LOCAL, { apply: false }))).toEqual({ datasources: { db: { url: LOCAL } } });
   });
   it('chỉ nhận đích do guardDbTarget tạo: parseDbTarget một mình, object giả, bản sao đều bị từ chối', () => {
     const forged = { url: 'postgresql://u:p@prod-host:5432/tubu' };
     expect(() => guardedPrismaOptions(parseDbTarget(LOCAL) as never)).toThrow(DbTargetError);
     expect(() => guardedPrismaOptions(forged as never)).toThrow(DbTargetError);
-    expect(() => guardedPrismaOptions({ ...guardDbTarget(LOCAL) } as never)).toThrow(DbTargetError);
+    expect(() => guardedPrismaOptions({ ...guardDbTarget(LOCAL, { apply: false }) } as never)).toThrow(DbTargetError);
     expect(() => guardedPrismaOptions(undefined as never)).toThrow(DbTargetError);
     expect(() => guardedPrismaOptions(null as never)).toThrow(DbTargetError);
-    expect(() => guardedPrismaOptions(Object.create(guardDbTarget(LOCAL)) as never)).toThrow(DbTargetError);
+    expect(() => guardedPrismaOptions(Object.create(guardDbTarget(LOCAL, { apply: false })) as never)).toThrow(DbTargetError);
   });
   it('đích từ xa đã qua guardDbTarget với allowRemote vẫn dùng được (chỉ nhãn hiệu của cổng được kiểm)', () => {
-    const t = guardDbTarget('postgresql://u:p@db.example:5432/tubu', { allowRemote: true });
+    const t = guardDbTarget('postgresql://u:p@db.example:5432/tubu', { apply: false, allowRemote: true });
     expect(guardedPrismaOptions(t).datasources.db.url).toBe('postgresql://u:p@db.example:5432/tubu');
   });
   it('lỗi cổng thoát mã 2, lỗi khác mã 1', () => {

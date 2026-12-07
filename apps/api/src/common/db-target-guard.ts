@@ -32,7 +32,8 @@ export type GuardedDbTarget = DbTarget & { readonly [GATE_BRAND]: true };
 const PASSED_GATE = new WeakSet<object>();
 
 export interface DbGateOptions {
-  apply?: boolean;
+  /** BẮT BUỘC nói rõ: true = script sẽ GHI (đòi --confirm-db kể cả DB local, vì cổng local có thể là đường hầm tới PROD), false = chỉ đọc/dry-run. Không có mặc định để không ai quên. */
+  apply: boolean;
   allowRemote?: boolean;
   confirmDb?: string | undefined;
 }
@@ -131,7 +132,11 @@ export function parseDbTarget(raw: string | undefined): DbTarget {
  * Cổng đầy đủ: URL phải đọc được; DB không phải máy này cần allowRemote (cả dry-run); MỌI apply (cả local, vì cổng local có thể là đường hầm tới PROD)
  * cần confirmDb đúng bằng nhãn. Trả đích đã kiểm, dùng `guardedPrismaOptions` để mở DB đúng URL đó.
  */
-export function guardDbTarget(raw: string | undefined, opts: DbGateOptions = {}): GuardedDbTarget {
+export function guardDbTarget(raw: string | undefined, opts: DbGateOptions): GuardedDbTarget {
+  // Kiểm cả lúc chạy (script .js, ép kiểu): thiếu `apply` là lỗi cổng, không đoán là "chỉ đọc".
+  if (typeof opts !== 'object' || opts === null || typeof opts.apply !== 'boolean') {
+    throw new DbTargetError('guardDbTarget cần tuỳ chọn { apply: true | false }: nói rõ script có ghi DB hay không.');
+  }
   const t = parseDbTarget(raw);
   if (!t.local && !opts.allowRemote) {
     throw new DbTargetError(`DB đích ${t.label} không phải máy này: từ chối. --allow-remote chỉ dành cho coordinator khi chủ đã duyệt.`);
