@@ -402,4 +402,17 @@ describe('/cam-nang/[slug] — 5 bài Tết: JSON-LD, canonical và link combo T
     expect(b).not.toBeNull();
     expect(b!.compareDocumentPosition(box.querySelector('[data-testid="article-body"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  it('nguồn tham khảo cuối bài: link ra ngoài mở tab mới, rel có nofollow và noopener; link lạ (javascript:) không thành link', async () => {
+    mocks.get.mockImplementation(async (path: string) => {
+      if (path === '/articles/qua-tet-cho-bo-me')
+        return { ...ARTICLE, sources: [{ label: 'CDC', url: 'https://www.cdc.gov/clean-hands/about/index.html' }, { label: 'Bẫy', url: 'javascript:alert(1)' }] };
+      throw new mocks.FakeNotFound(path);
+    });
+    const box = await html();
+    const links = [...box.querySelectorAll('[data-testid="article-sources"] a')] as HTMLAnchorElement[];
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['https://www.cdc.gov/clean-hands/about/index.html']);
+    expect(links[0]!.getAttribute('target')).toBe('_blank');
+    expect(links[0]!.getAttribute('rel')!.split(' ')).toEqual(expect.arrayContaining(['nofollow', 'noopener']));
+  });
 });
