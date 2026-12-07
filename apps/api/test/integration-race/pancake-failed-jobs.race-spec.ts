@@ -431,6 +431,8 @@ const url = process.env.TEST_REDIS_URL;
     await until(async () => (await prisma.order.findUniqueOrThrow({ where: { id: x.id } })).pancakeOrderId === pk);
     expect(callsOfX()).toBe(1);
     // Nhắc "kiểm tra kho rồi Đẩy lại" mở đầu bằng ATTENTION_PUSH_FAILED nên lần đẩy thành công tự gỡ nó.
+    // Gỡ nhắc là lần ghi SAU lần ghi pancakeOrderId (CI 07/12: đọc ngay sau khi có pancakeOrderId còn thấy nhắc cũ), nên chờ tới khi gỡ.
+    await until(async () => (await prisma.order.findUniqueOrThrow({ where: { id: x.id } })).pancakeAttention === null);
     expect((await prisma.order.findUniqueOrThrow({ where: { id: x.id } })).pancakeAttention).toBeNull();
   });
 

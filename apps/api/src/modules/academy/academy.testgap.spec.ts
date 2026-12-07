@@ -161,7 +161,7 @@ function makeFakePrisma(state: { db: Db }) {
     },
     userLessonProgress: {
       deleteMany: async ({ where }: Args) => {
-        const ids = (where.lessonId as { in?: string[] } | string).hasOwnProperty('in') ? ((where.lessonId as { in: string[] }).in) : [where.lessonId as string];
+        const ids = Object.prototype.hasOwnProperty.call(where.lessonId, 'in') ? ((where.lessonId as { in: string[] }).in) : [where.lessonId as string];
         const before = state.db.progress.length;
         state.db.progress = state.db.progress.filter((r) => !ids.includes(r.lessonId as string));
         return { count: before - state.db.progress.length };
