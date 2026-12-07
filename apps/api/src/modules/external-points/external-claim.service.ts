@@ -38,6 +38,7 @@ import { normalizeTrackingCode } from './external-order.mapper';
 import { UNMATCHED_RETRY_DAYS_FOR_ATTENTION } from './external-points-attention';
 import { maskClaimCode } from './external-points-rate';
 import { orderPhoneMatch, orderPhoneVisibleDigits, RECIPIENT_LAST_DIGITS, recipientLast4MatchesOrder, recipientLast4VerifiedDigits } from './order-phone-match';
+import { safeErrorText } from '../../common/prisma-log-safe';
 
 export const REVIEW_NOTICE_FLAG = 'notify.review_notice_enabled';
 const DAY_MS = 864e5;
@@ -827,7 +828,7 @@ export class ExternalClaimService {
     try {
       await this.notifications.notify(userId, 'EXTERNAL_POINTS_PENDING', { points: formatPoints(c.points), code: c.maskedCode }, { dedupeKey: claimNoticeKey('ext-pending', c.claimId, c.cycleAt), card: { expectedDate: c.expectedCreditAt } });
     } catch (err) {
-      this.logger.warn(`Gửi EXTERNAL_POINTS_PENDING lỗi claim=${c.claimId}: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Gửi EXTERNAL_POINTS_PENDING lỗi claim=${c.claimId}: ${safeErrorText(err)}`);
     }
   }
 
@@ -840,7 +841,7 @@ export class ExternalClaimService {
       if ((await this.config.get<unknown>(REVIEW_NOTICE_FLAG, false)) !== true) return;
       await this.notifications.notify(userId, 'EXTERNAL_POINTS_REVIEW', { code: c.maskedCode }, { dedupeKey: claimNoticeKey('ext-review', c.claimId, c.cycleAt) });
     } catch (err) {
-      this.logger.warn(`Gửi EXTERNAL_POINTS_REVIEW lỗi claim=${c.claimId}: ${err instanceof Error ? err.message : err}`);
+      this.logger.warn(`Gửi EXTERNAL_POINTS_REVIEW lỗi claim=${c.claimId}: ${safeErrorText(err)}`);
     }
   }
 
@@ -865,7 +866,7 @@ export class ExternalClaimService {
         if (res === 'MATCHED') matched++;
         if (res === 'MATCHED' || res === 'RESOLVED') resolved++;
       } catch (err) {
-        this.logger.error(`rematch attempt=${id} lỗi: ${err instanceof Error ? err.message : err}`);
+        this.logger.error(`rematch attempt=${id} lỗi: ${safeErrorText(err)}`);
       }
     }
     return { matched, resolved };
@@ -910,7 +911,7 @@ export class ExternalClaimService {
       const detail = REJECT_HTTP[out.persisted.code].message.replace(/\.$/, '');
       await this.notifications
         .notify(out.userId, 'EXTERNAL_POINTS_CLAIM_NOT_FOUND', { code: maskClaimCode(out.code), detail }, { dedupeKey: `ext-nf:${attemptId}` })
-        .catch((e: unknown) => this.logger.warn(`Gửi CLAIM_NOT_FOUND lỗi attempt=${attemptId}: ${e instanceof Error ? e.message : e}`));
+        .catch((e: unknown) => this.logger.warn(`Gửi CLAIM_NOT_FOUND lỗi attempt=${attemptId}: ${safeErrorText(e)}`));
       return 'RESOLVED';
     }
     return 'NONE';

@@ -5,6 +5,7 @@ import { SystemConfigService } from '../../system-config/system-config.service';
 import { isMssConfigured, readMssEnv } from './mss-config';
 import { MSS_ORDER_MIRROR_KEY } from './mss-flag-keys';
 import { registerOrderMirrorTouch, unregisterOrderMirrorTouch } from './mss-order-mirror.touch';
+import { safeErrorText } from '../../../common/prisma-log-safe';
 
 /**
  * Số `sequence` đầu tiên của một dòng mới = số giây từ 2026-01-01. MSS chỉ nhận số lớn hơn số đã có (tối đa 2 tỉ): dòng bị xoá rồi tạo lại
@@ -59,7 +60,7 @@ export class MssOrderMirrorRecorder implements OnModuleInit, OnApplicationShutdo
           "updatedAt" = (now() AT TIME ZONE 'UTC')`;
       return 'recorded';
     } catch (err) {
-      this.logger.warn(`Không ghi được dòng phản chiếu đơn MSS (order=${orderId}), job đối soát sẽ bù: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Không ghi được dòng phản chiếu đơn MSS (order=${orderId}), job đối soát sẽ bù: ${safeErrorText(err)}`);
       return 'error';
     }
   }

@@ -43,7 +43,6 @@
  "modules/external-points/external-claim-release.ts": 3,
  "modules/external-points/external-claim-status.ts": 3,
  "modules/external-points/external-claim.cron.ts": 2,
- "modules/external-points/external-claim.service.ts": 3,
  "modules/external-points/external-claims-admin.service.ts": 4,
  "modules/external-points/external-orders-admin.service.ts": 1,
  "modules/feed/community-reward.service.ts": 1,

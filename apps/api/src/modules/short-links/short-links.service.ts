@@ -5,6 +5,7 @@ import { NOTIFY_SHORTLINKS_ENABLED_KEY } from '../integrations/mss/mss-flag-keys
 import { generateShortCode, normalizeShortCode } from './short-link.codec';
 import { validateShortLinkTarget } from './short-link-target';
 import { MissLimiter } from './short-link-miss-limiter';
+import { safeErrorText } from '../../common/prisma-log-safe';
 
 export const SHORT_LINK_DEFAULT_TTL_DAYS = 30;
 export const SHORT_LINK_MAX_TTL_DAYS = 90;
@@ -74,7 +75,7 @@ export class ShortLinksService {
     }
     this.prisma.shortLink
       .update({ where: { id: row.id }, data: { clickCount: { increment: 1 }, lastClickAt: new Date(now) } })
-      .catch((e: unknown) => this.logger.warn(`đếm lượt mở short link ${row.id} lỗi: ${e instanceof Error ? e.message : String(e)}`));
+      .catch((e: unknown) => this.logger.warn(`đếm lượt mở short link ${row.id} lỗi: ${safeErrorText(e)}`));
     return { status: 'ok', url: check.url };
   }
 

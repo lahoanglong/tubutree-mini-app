@@ -7,6 +7,7 @@ import { SystemConfigService } from '../system-config/system-config.service';
 import { AdminService } from './admin.service';
 import { MssAdminCommandName, type ParsedMssAdminCommand } from './mss-admin-command.parse';
 import { OrderStaffNoteService } from './order-staff-note.service';
+import { safeErrorText } from '../../common/prisma-log-safe';
 
 export const MSS_ADMIN_COMMAND_AUDIT_ACTION = 'MSS_ADMIN_COMMAND';
 /** Một lệnh đang chạy lâu hơn mức này coi như tiến trình cũ đã chết: lần gửi lại được nhận tiếp. */
@@ -86,7 +87,7 @@ export class MssAdminCommandsService {
         try {
           await this.finish(rowId, 200, landed.reply);
         } catch (fe) {
-          this.logger.error(`Không lưu được kết quả lệnh MSS ${cmd.idempotencyKey}: ${fe instanceof Error ? fe.message : String(fe)}`);
+          this.logger.error(`Không lưu được kết quả lệnh MSS ${cmd.idempotencyKey}: ${safeErrorText(fe)}`);
         }
         return landed.reply;
       }
@@ -97,7 +98,7 @@ export class MssAdminCommandsService {
     try {
       await this.finish(rowId, 200, reply);
     } catch (e) {
-      this.logger.error(`Không lưu được kết quả lệnh MSS ${cmd.idempotencyKey}: ${e instanceof Error ? e.message : String(e)}`);
+      this.logger.error(`Không lưu được kết quả lệnh MSS ${cmd.idempotencyKey}: ${safeErrorText(e)}`);
     }
     return reply;
   }
@@ -123,7 +124,7 @@ export class MssAdminCommandsService {
       if (!h) return null;
       return { orderId: order.id, reply: { ok: true, command: cmd.command, order_code: cmd.orderCode, changed: true, replayed: false, status: order.status } };
     } catch (e) {
-      this.logger.error(`Không kiểm được dấu vết lệnh MSS ${cmd.idempotencyKey}: ${e instanceof Error ? e.message : String(e)}`);
+      this.logger.error(`Không kiểm được dấu vết lệnh MSS ${cmd.idempotencyKey}: ${safeErrorText(e)}`);
       return null;
     }
   }
@@ -258,7 +259,7 @@ export class MssAdminCommandsService {
         },
       });
     } catch (e) {
-      this.logger.error(`Không ghi được audit lệnh MSS ${cmd.command} đơn ${cmd.orderCode}: ${e instanceof Error ? e.message : String(e)}`);
+      this.logger.error(`Không ghi được audit lệnh MSS ${cmd.command} đơn ${cmd.orderCode}: ${safeErrorText(e)}`);
     }
   }
 
@@ -273,7 +274,7 @@ export class MssAdminCommandsService {
     try {
       await this.prisma.mssAdminCommand.deleteMany({ where: { id, state: 'PENDING' } });
     } catch (e) {
-      this.logger.error(`Không nhả được khoá lệnh MSS ${key}: ${e instanceof Error ? e.message : String(e)}`);
+      this.logger.error(`Không nhả được khoá lệnh MSS ${key}: ${safeErrorText(e)}`);
     }
   }
 }

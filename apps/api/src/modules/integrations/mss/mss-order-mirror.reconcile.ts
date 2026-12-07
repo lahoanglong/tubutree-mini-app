@@ -8,6 +8,7 @@ import { SystemConfigService } from '../../system-config/system-config.service';
 import { isMssConfigured, readMssEnv } from './mss-config';
 import { MSS_ORDER_MIRROR_KEY } from './mss-flag-keys';
 import { MssOrderMirrorRecorder } from './mss-order-mirror.recorder';
+import { safeErrorText } from '../../../common/prisma-log-safe';
 
 /** Số đơn touch bù tối đa mỗi lượt. */
 export const MIRROR_RECONCILE_CAP = 100;
@@ -64,7 +65,7 @@ export class MssOrderMirrorReconciler {
       }
       if (run.value.touched > 0) this.logger.log(`mss_order_mirror_reconcile ${JSON.stringify(run.value)}`);
     } catch (err) {
-      this.logger.error(`Đối soát phản chiếu đơn MSS lỗi: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.error(`Đối soát phản chiếu đơn MSS lỗi: ${safeErrorText(err)}`);
     } finally {
       this.running = false;
     }

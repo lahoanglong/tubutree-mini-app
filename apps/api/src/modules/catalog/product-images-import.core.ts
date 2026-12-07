@@ -6,6 +6,7 @@ import type { PrismaClient } from '@prisma/client';
 import { storedThumbnailFor } from '../../common/public-image';
 import { MAX_SOURCE_BYTES } from './image-resize';
 import { PRODUCT_IMAGES_LIMIT, encodeWpImage } from './wp-image-sync.core';
+import { safeErrorText } from '../../common/prisma-log-safe';
 
 /**
  * Nạp ảnh sản phẩm từ thư mục trên máy: `<thư mục>/<SKU>/<1..n>.(jpg|jpeg|png|webp)`. Lõi không import Nest để `scripts/import-product-images.ts`
@@ -161,7 +162,7 @@ export async function buildPlan(store: ImportStore, folders: readonly SkuFolder[
       try {
         encoded.push((await encodeWpImage(readFileSync(img.file))).dataUrl);
       } catch (err) {
-        problems.push(`${img.n}: ${err instanceof Error ? err.message : String(err)}`);
+        problems.push(`${img.n}: ${safeErrorText(err)}`);
       }
     }
     if (encoded.length === 0) { rows.push({ ...named, skipped: 'ALL_FILES_BAD', problems }); continue; }
@@ -257,7 +258,7 @@ export async function applyPlan(store: ImportStore, rows: readonly PlanRow[], op
       const written = await store.product.updateMany({ where, data });
       results.push(written.count === 1 ? { sku: r.sku, status: 'APPLIED' } : { sku: r.sku, status: 'FAILED', reason: 'PRODUCT_CHANGED' });
     } catch (err) {
-      results.push({ sku: r.sku, status: 'FAILED', reason: err instanceof Error ? err.message : String(err) });
+      results.push({ sku: r.sku, status: 'FAILED', reason: safeErrorText(err) });
     }
   }
   return results;
@@ -340,7 +341,7 @@ export async function restoreFromBackup(store: ImportStore, file: string, opts: 
       });
       results.push(written.count === 1 ? { ...base, status: 'RESTORED' } : { ...base, status: 'FAILED', reason: 'PRODUCT_CHANGED' });
     } catch (err) {
-      results.push({ ...base, status: 'FAILED', reason: err instanceof Error ? err.message : String(err) });
+      results.push({ ...base, status: 'FAILED', reason: safeErrorText(err) });
     }
   }
   return results;

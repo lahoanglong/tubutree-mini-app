@@ -9,6 +9,7 @@ import { buildMirrorBody, MssMirrorBodyError } from './mss-order-mirror-body';
 import { MssClient, MssRequestError } from './mss.client';
 import { MSS_CLAIM_STALE_MS, nextRetryAt } from './mss-order-event-types';
 import { MSS_ORDER_MIRROR_KEY } from './mss-flag-keys';
+import { safeErrorText } from '../../../common/prisma-log-safe';
 
 export const MSS_MIRROR_SEND_BATCH = 20;
 /** MSS bảo chờ hoặc cầu dao ngắt: các dòng còn lại của lượt trả về hàng chờ, không gửi tiếp. */
@@ -70,7 +71,7 @@ export class MssOrderMirrorSender {
       }
       if (Object.values(run.value).some((n) => n > 0)) this.logger.log(`mss_order_mirror_run ${JSON.stringify(run.value)}`);
     } catch (err) {
-      this.logger.error(`Gửi phản chiếu đơn MSS lỗi: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.error(`Gửi phản chiếu đơn MSS lỗi: ${safeErrorText(err)}`);
     } finally {
       this.running = false;
     }
@@ -114,7 +115,7 @@ export class MssOrderMirrorSender {
     try {
       return await this.deliver(row, now);
     } catch (err) {
-      this.logger.error(`Phản chiếu đơn ${row.orderCode} lỗi ngoài dự kiến: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.error(`Phản chiếu đơn ${row.orderCode} lỗi ngoài dự kiến: ${safeErrorText(err)}`);
       const attempts = row.attempts + 1;
       const at = nextRetryAt(attempts, now.getTime());
       try {
@@ -165,7 +166,7 @@ export class MssOrderMirrorSender {
       bodyHash = built.hash;
     } catch (err) {
       if (err instanceof MssMirrorBodyError) {
-        this.logger.error(`Thân phản chiếu MSS không hợp lệ (order=${row.orderCode}): ${err.message}`);
+        this.logger.error(`Thân phản chiếu MSS không hợp lệ (order=${row.orderCode}): ${safeErrorText(err)}`);
         return this.settle(row, { status: 'DEAD', error: 'body_invalid', orderUpdatedAt: order.updatedAt });
       }
       throw err;

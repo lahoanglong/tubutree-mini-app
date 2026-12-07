@@ -37,6 +37,7 @@ import {
 import { fulfillerOf, merchantStoreUnavailableReason, storeUnavailableOnAddMessage } from '../checkout/checkout-split';
 import { isPartnerStore } from '../merchant/partner-store';
 import { publicImage } from '../../common/public-image';
+import { safeErrorText } from '../../common/prisma-log-safe';
 
 const ADD_ITEM_INCLUDE = {
   product: {
@@ -837,7 +838,7 @@ export class CartService {
     try {
       await this.afterAdd(userId, storefrontSlug);
     } catch (err) {
-      new Logger(CartService.name).warn(`Việc sau khi thêm giỏ lỗi: ${err instanceof Error ? err.message : String(err)}`);
+      new Logger(CartService.name).warn(`Việc sau khi thêm giỏ lỗi: ${safeErrorText(err)}`);
     }
   }
 
