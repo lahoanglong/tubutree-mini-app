@@ -22,6 +22,10 @@ export const FLOWER_DELIVERY_SLOTS = ['08:00-10:00', '10:00-12:00', '12:00-15:00
 /** Giờ giao sớm nhất và muộn nhất trong ngày (đầu và cuối của các khung trên). */
 export const FLOWER_DELIVERY_WINDOW = { from: '08:00', to: '20:00' } as const;
 export type FlowerDeliverySlot = (typeof FLOWER_DELIVERY_SLOTS)[number];
+/** Thời gian chuẩn bị tối thiểu (phút) trước giờ BẮT ĐẦU khung giao khi giao ngay trong ngày hôm nay. Con số tạm: chốt với La Vie Est Belle trước khi bật cờ. */
+export const FLOWER_LEAD_MINUTES = 120;
+/** Đặt trước tối đa bao nhiêu ngày tính từ hôm nay (giờ Việt Nam). */
+export const FLOWER_MAX_DAYS_AHEAD = 30;
 
 export interface FlowerOrderInput {
   cardMessage?: string | null;
@@ -57,16 +61,36 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0009\u000B-\u001F\u007F]/;
 
+// Ký tự đảo chiều chữ và độ rộng 0: không hiện ra nhưng đổi cách màn admin/MSS vẽ tên, nên bỏ khỏi giá trị lưu.
+const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
+
 const vnToday = (now: Date) => new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
+const addDays = (ymd: string, n: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const vnMinutesOfDay = (now: Date) => {
+  const t = new Date(now.getTime() + 7 * 3_600_000);
+  return t.getUTCHours() * 60 + t.getUTCMinutes();
+};
+
+/**
+ * Khung giờ còn giao được vào `date` không. Ngày khác hôm nay: luôn còn. Hôm nay: giờ bắt đầu của khung phải cách bây giờ ít nhất FLOWER_LEAD_MINUTES
+ * (giờ Việt Nam). Máy chủ và giao diện dùng chung hàm này để giao diện tắt đúng những khung máy chủ sẽ từ chối.
+ */
+export function flowerSlotAvailable(date: string, slot: string, now: Date = new Date()): boolean {
+  if (date !== vnToday(now)) return true;
+  const m = /^(\d{2}):(\d{2})-/.exec(slot);
+  if (!m) return false;
+  return Number(m[1]) * 60 + Number(m[2]) >= vnMinutesOfDay(now) + FLOWER_LEAD_MINUTES;
+}
 
 export function validateFlowerOrder(input: FlowerOrderInput, now: Date = new Date()): FlowerOrderResult {
   const errors: Partial<Record<FlowerOrderField, string>> = {};
-  const card = (input.cardMessage ?? '').replace(/\r\n/g, '\n').trim();
+  const card = (input.cardMessage ?? '').replace(INVISIBLE, '').replace(/\r\n/g, '\n').trim();
   if ([...card].length > CARD_MESSAGE_MAX) errors.cardMessage = `Lời chúc tối đa ${CARD_MESSAGE_MAX} ký tự.`;
   else if (CONTROL.test(card)) errors.cardMessage = 'Lời chúc có ký tự không hợp lệ.';
 
-  const name = (input.recipientName ?? '').trim().replace(/\s+/g, ' ');
+  const name = (input.recipientName ?? '').replace(INVISIBLE, '').trim().replace(/\s+/g, ' ');
   if ([...name].length < RECIPIENT_NAME_MIN) errors.recipientName = 'Nhập tên người nhận hoa.';
+  else if (CONTROL.test(name)) errors.recipientName = 'Tên người nhận có ký tự không hợp lệ.';
   else if ([...name].length > RECIPIENT_NAME_MAX) errors.recipientName = `Tên người nhận tối đa ${RECIPIENT_NAME_MAX} ký tự.`;
 
   const phone = normalizeVnPhoneInput(input.recipientPhone ?? '');
@@ -79,6 +103,8 @@ export function validateFlowerOrder(input: FlowerOrderInput, now: Date = new Dat
   const date = input.deliveryDate ?? '';
   if (!DATE.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`)) || new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) errors.deliveryDate = 'Chọn ngày giao hoa.';
   else if (date < vnToday(now)) errors.deliveryDate = 'Ngày giao không được ở quá khứ.';
+  else if (date > addDays(vnToday(now), FLOWER_MAX_DAYS_AHEAD)) errors.deliveryDate = `Chỉ nhận đặt hoa trước tối đa ${FLOWER_MAX_DAYS_AHEAD} ngày.`;
+  else if (!errors.deliverySlot && !flowerSlotAvailable(date, slot, now)) errors.deliverySlot = 'Khung giờ này đã qua hoặc không đủ thời gian chuẩn bị. Chọn khung muộn hơn hoặc ngày khác.';
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {

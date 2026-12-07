@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARD_MESSAGE_MAX, FLOWER_BADGE_TEXT, FLOWER_DELIVERY_SLOTS, FLOWER_FULFILLMENT_PARTNER, buildFlowerFulfillmentPayload, isFlowerOrder, validateFlowerOrder } from './flower-zone';
+import { CARD_MESSAGE_MAX, FLOWER_BADGE_TEXT, FLOWER_DELIVERY_SLOTS, FLOWER_FULFILLMENT_PARTNER, FLOWER_LEAD_MINUTES, FLOWER_MAX_DAYS_AHEAD, buildFlowerFulfillmentPayload, flowerSlotAvailable, isFlowerOrder, validateFlowerOrder } from './flower-zone';
 
 const NOW = new Date('2026-12-07T14:00:00Z'); // 21:00 ngày 07/12 giờ Việt Nam
 const GOOD = { cardMessage: ' Chúc mừng sinh nhật mẹ! ', recipientName: '  Nguyễn  Thị Lan ', recipientPhone: '+84912345678', deliverySlot: '10:00-12:00', deliveryDate: '2026-12-08', photoBeforeDelivery: true };
@@ -35,9 +35,41 @@ describe('flower-zone', () => {
     expect(r).toEqual({ ok: false, errors: { recipientName: expect.any(String), recipientPhone: expect.any(String), deliverySlot: expect.any(String), deliveryDate: expect.any(String) } });
   });
 
-  it('ngày giao: hôm nay (giờ Việt Nam) được, hôm qua không', () => {
-    expect(validateFlowerOrder({ ...GOOD, deliveryDate: '2026-12-07' }, NOW).ok).toBe(true);
+  it('ngày giao: hôm qua không; hôm nay chỉ khi còn khung giờ chưa qua (xem các ca khung giờ bên dưới)', () => {
     expect(validateFlowerOrder({ ...GOOD, deliveryDate: '2026-12-06' }, NOW)).toMatchObject({ ok: false, errors: { deliveryDate: expect.any(String) } });
+    expect(validateFlowerOrder({ ...GOOD, deliveryDate: '2026-12-07' }, NOW)).toMatchObject({ ok: false, errors: { deliverySlot: expect.any(String) } });
+  });
+
+  it('hôm nay: khung giờ đã qua hoặc chưa đủ thời gian chuẩn bị bị từ chối, khung còn đủ thời gian được', () => {
+    const MORNING = new Date('2026-12-07T04:00:00Z'); // 11:00 giờ Việt Nam; thời gian chuẩn bị 120 phút => khung bắt đầu từ 13:00
+    expect(FLOWER_LEAD_MINUTES).toBe(120);
+    const today = { ...GOOD, deliveryDate: '2026-12-07' };
+    expect(validateFlowerOrder({ ...today, deliverySlot: '08:00-10:00' }, MORNING)).toMatchObject({ ok: false, errors: { deliverySlot: expect.any(String) } });
+    expect(validateFlowerOrder({ ...today, deliverySlot: '12:00-15:00' }, MORNING)).toMatchObject({ ok: false, errors: { deliverySlot: expect.any(String) } });
+    expect(validateFlowerOrder({ ...today, deliverySlot: '15:00-18:00' }, MORNING).ok).toBe(true);
+    // Ngày mai thì mọi khung đều được dù bây giờ đã 21:00.
+    expect(validateFlowerOrder({ ...GOOD, deliveryDate: '2026-12-08', deliverySlot: '08:00-10:00' }, NOW).ok).toBe(true);
+  });
+
+  it('flowerSlotAvailable: cùng luật cho giao diện (tắt khung đã qua), ngày khác hôm nay luôn còn', () => {
+    const MORNING = new Date('2026-12-07T04:00:00Z');
+    expect(flowerSlotAvailable('2026-12-07', '12:00-15:00', MORNING)).toBe(false);
+    expect(flowerSlotAvailable('2026-12-07', '15:00-18:00', MORNING)).toBe(true);
+    expect(flowerSlotAvailable('2026-12-08', '08:00-10:00', MORNING)).toBe(true);
+  });
+
+  it('ngày giao tối đa hôm nay + 30 ngày (giờ Việt Nam)', () => {
+    expect(FLOWER_MAX_DAYS_AHEAD).toBe(30);
+    expect(validateFlowerOrder({ ...GOOD, deliveryDate: '2027-01-06' }, NOW).ok).toBe(true);
+    expect(validateFlowerOrder({ ...GOOD, deliveryDate: '2027-01-07' }, NOW)).toMatchObject({ ok: false, errors: { deliveryDate: expect.any(String) } });
+    expect(validateFlowerOrder({ ...GOOD, deliveryDate: '9999-12-31' }, NOW)).toMatchObject({ ok: false, errors: { deliveryDate: expect.any(String) } });
+  });
+
+  it('tên người nhận và lời chúc: ký tự điều khiển bị từ chối, ký tự đảo chiều/độ rộng 0 bị bỏ khỏi giá trị lưu', () => {
+    expect(validateFlowerOrder({ ...GOOD, recipientName: 'Lan\u0007An' }, NOW)).toMatchObject({ ok: false, errors: { recipientName: expect.any(String) } });
+    const r = validateFlowerOrder({ ...GOOD, recipientName: 'Lan\u202EnaL\u200B An', cardMessage: 'Chúc\u202E mừng\u2066\uFEFF' }, NOW);
+    expect(r.ok && r.value.recipientName).toBe('LannaL An');
+    expect(r.ok && r.value.cardMessage).toBe('Chúc mừng');
   });
 
   it('mọi khung giờ khai báo đều qua kiểm', () => {
