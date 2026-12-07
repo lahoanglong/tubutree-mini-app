@@ -60,6 +60,8 @@ interface Scenario {
   /** Số sản phẩm cùng giá (p1..pn) trong danh mục để hỏi giá. */
   n?: number;
   flag?: boolean;
+  /** Khách chưa có đơn nào: không đủ điều kiện giá thành viên. */
+  newCustomer?: boolean;
   /** Tiền giao được miễn khi dùng mã FREESHIP (phí giao của giỏ nhỏ dưới ngưỡng). */
   shipFee?: number;
   /** Giá thấp hơn giá giỏ thu là KHÔNG được; bằng nhau là yêu cầu khi true. */
@@ -77,7 +79,7 @@ function build(sc: Scenario) {
   let couponSource: string | null = null;
   type SrcCond = string | null | { not: string };
   interface CartWhere {
-    couponCode?: string | null;
+    couponCode?: string | null | { not: null };
     couponSource?: SrcCond;
     NOT?: { couponSource?: SrcCond };
     OR?: { couponSource?: SrcCond }[];
@@ -85,7 +87,7 @@ function build(sc: Scenario) {
   const wheres: CartWhere[] = [];
   const srcMatches = (c: SrcCond): boolean => (c === null ? couponSource === null : typeof c === 'string' ? couponSource === c : couponSource !== null && couponSource !== c.not);
   const matchWhere = (w: CartWhere): boolean =>
-    (w.couponCode === undefined || w.couponCode === cartCoupon) &&
+    (w.couponCode === undefined || (w.couponCode !== null && typeof w.couponCode === 'object' ? cartCoupon !== null : w.couponCode === cartCoupon)) &&
     (w.couponSource === undefined || srcMatches(w.couponSource)) &&
     (w.NOT?.couponSource === undefined || (couponSource !== null && !srcMatches(w.NOT.couponSource))) &&
     (w.OR === undefined || w.OR.some((o) => o.couponSource === undefined || srcMatches(o.couponSource)));
@@ -94,7 +96,7 @@ function build(sc: Scenario) {
   const userFacts = { tierId: null, phone: '0900000001', phoneVerifiedAt: null, zaloId: 'z1' };
   const prisma = {
     user: { findUnique: jest.fn().mockResolvedValue({ id: USER, ...userFacts, role: 'CUSTOMER', isBlocked: false, mergedIntoId: null }) },
-    order: { findFirst: jest.fn().mockResolvedValue({ id: 'o1' }) },
+    order: { findFirst: jest.fn().mockResolvedValue(sc.newCustomer ? null : { id: 'o1' }) },
     posPointCredit: { findFirst: jest.fn().mockResolvedValue(null) },
     product: { findMany: jest.fn().mockResolvedValue(ids.map((id) => ({ id, basePrice: sc.price, salePrice: null, storefrontId: null }))) },
     variation: { findMany: jest.fn().mockResolvedValue(ids.map((id, i) => ({ id: `v${i + 1}`, sku: `A${i}`, productId: id, retailPrice: sc.price, salePrice: null, stock: 20 }))) },
@@ -511,6 +513,36 @@ describe('tự áp mã thành viên khi THÊM hàng: tổng giỏ = giá đã hi
     expect(await h.cart.clearAutoCoupon(USER, { code: 'HIGH' })).toBe(false);
     expect(await h.cart.clearAutoCoupon(USER, { code: 'LOW' })).toBe(true);
     expect(h.state()).toEqual({ code: null, source: null });
+  });
+
+  it('MED (Opus r4): xoá dòng có giá thành viên khỏi giỏ: mã AUTO cũ không còn mã thành viên nào để dựa vào => trả ô về trống (không để chặn tự chọn ở thanh toán)', async () => {
+    const h = build(base);
+    h.setState('HIGH', 'AUTO');
+    h.lines.splice(0, 1, { id: 'ci9', variationId: 'v9', quantity: 1, productId: 'p9' });
+    await h.auto.apply(USER, undefined);
+    expect(h.state()).toEqual({ code: null, source: null });
+  });
+
+  it('MED (Opus r4): khách không còn đủ điều kiện (chưa có đơn): mã AUTO cũ cũng được trả về trống', async () => {
+    const h = build({ ...base, newCustomer: true });
+    h.setState('HIGH', 'AUTO');
+    await h.auto.apply(USER, undefined);
+    expect(h.state()).toEqual({ code: null, source: null });
+  });
+
+  it('MED (Opus r4): mã khách chọn (nguồn NULL) không bị đụng khi dòng thành viên bị xoá', async () => {
+    const h = build(base);
+    h.setState('HIGH', null);
+    h.lines.splice(0, 1, { id: 'ci9', variationId: 'v9', quantity: 1, productId: 'p9' });
+    await h.auto.apply(USER, undefined);
+    expect(h.state()).toEqual({ code: 'HIGH', source: null });
+  });
+
+  it('LOW (Opus r4): trạng thái (mã X, OFF) từ API cũ khi triển khai/rollback: "Bỏ mã" vẫn bỏ được mã, giữ OFF', async () => {
+    const h = build(base);
+    h.setState('LOW', 'OFF');
+    await h.cart.removeCoupon(USER);
+    expect(h.state()).toEqual({ code: null, source: 'OFF' });
   });
 
   it('LOW: đặt một phần giỏ (removeItems) mở lại việc tự áp; mã đang có không bị đổi', async () => {

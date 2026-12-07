@@ -869,6 +869,8 @@ export class CartService {
     // SQL: `NOT (couponSource = 'OFF')` và `{ not: 'OFF' }` đều KHÔNG khớp dòng có couponSource NULL (giỏ cũ, mã khách chọn, mã Mini), nên NULL phải được liệt kê rõ.
     await this.prisma.cart.updateMany({ where: { userId, couponSource: 'AUTO' }, data: { couponCode: null, couponSource: 'OFF' } });
     await this.prisma.cart.updateMany({ where: { userId, OR: [{ couponSource: null }, { couponSource: { not: 'OFF' } }] }, data: { couponCode: null, couponSource: null } });
+    // Còn mã mà nguồn là 'OFF' (trạng thái do API cũ để lại khi triển khai/quay lui): vẫn phải bỏ được mã, giữ nguyên 'OFF'.
+    await this.prisma.cart.updateMany({ where: { userId, couponCode: { not: null } }, data: { couponCode: null } });
     return this.getCart(userId, storefrontSlug);
   }
 
