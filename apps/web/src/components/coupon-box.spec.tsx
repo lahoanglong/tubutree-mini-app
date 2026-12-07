@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byText, click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
@@ -48,7 +47,7 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
   },
 }));
 
-import { MutationObserver, QueryClient, useQuery } from '@tanstack/react-query';
+import { MutationObserver, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { cartKey } from '@/lib/cart-key';
 import { ApiError, NetworkError } from '@/lib/client-api';
 import { useCartWrite } from '@/lib/use-cart-write';
