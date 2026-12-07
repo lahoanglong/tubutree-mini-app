@@ -65,9 +65,7 @@ export default async function TetPage() {
         </div>
       )}
       {tet.coupon && (
-        <div className="mt-4">
-          <TetCouponBanner coupon={tet.coupon} />
-        </div>
+        <TetCouponBanner coupon={tet.coupon} />
       )}
       <div className="mt-6">
         <GiftCombosView initial={initial} initialFetchedAt={fetchedAt} bare />
