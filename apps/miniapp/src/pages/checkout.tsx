@@ -777,7 +777,7 @@ export default function CheckoutPage() {
         />
         <Box p={4}>
           <Button fullWidth variant="secondary" onPress={() => navigate('/orders', { replace: true })}>
-            Đơn của tôi
+            Đơn hàng
           </Button>
         </Box>
       </Shell>
@@ -1552,17 +1552,17 @@ export default function CheckoutPage() {
         <Box p={4} data-testid="place-notice" role="alert" style={{ background: 'var(--color-bg-surface)' }}>
           {placeNotice === 'unknown' && retryingPlace ? (
             <Text variant="body-sm" as="div" style={{ lineHeight: 18 / 14 }}>
-              Đơn có thể đã được ghi nhận. Bấm Thử lại để gửi lại đúng đơn này: hệ thống nhận ra yêu cầu trùng nên không tạo thêm đơn. Hoặc xem Đơn của tôi.
+              Đơn có thể đã được ghi nhận. Bấm Thử lại để gửi lại đúng đơn này: hệ thống nhận ra yêu cầu trùng nên không tạo thêm đơn. Hoặc xem mục Đơn hàng.
             </Text>
           ) : placeNotice === 'unknown' ? (
             <Text variant="body-sm" as="div" style={{ lineHeight: 18 / 14 }}>{PREVIOUS_MAYBE_PLACED}</Text>
           ) : (
             <Text variant="body-sm" as="div" style={{ lineHeight: 18 / 14 }}>
-              Nếu đơn trước chưa có trong Đơn của tôi, bấm Đặt hàng lần nữa để đặt đơn mới với lựa chọn hiện tại.
+              Nếu đơn trước chưa có trong mục Đơn hàng, bấm Đặt hàng lần nữa để đặt đơn mới với lựa chọn hiện tại.
             </Text>
           )}
           <Button size="md" variant="secondary" style={{ marginTop: 8 }} onPress={() => navigate('/orders')}>
-            Đơn của tôi
+            Đơn hàng
           </Button>
         </Box>
       )}

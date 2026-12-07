@@ -103,7 +103,7 @@ test.describe('tubu-w18-03 web: màn Đặt hàng thành công gọn ở 375×81
     expect(track.y + track.height, `Theo dõi đơn phải nằm trong màn đầu (đáy ${fold}px)`).toBeLessThanOrEqual(fold);
 
     // Dữ kiện của đơn còn đủ: tổng, nhắc tiền mặt COD, điểm, Giao dự kiến.
-    await expect(view.getByText('Tổng thanh toán')).toBeVisible();
+    await expect(view.getByText('Tổng cộng')).toBeVisible();
     await expect(view.getByText('Chuẩn bị tiền mặt khi nhận hàng')).toBeVisible();
     await expect(view.getByText('+120 điểm, về khi đơn giao xong')).toBeVisible();
     await expect(view.getByText('Giao dự kiến')).toBeVisible();

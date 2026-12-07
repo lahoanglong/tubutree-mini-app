@@ -34,7 +34,7 @@ const t = {
   copyCodeLabel: (codes: string) => `Sao chép mã đơn ${codes}`,
   copied: 'Đã sao chép mã đơn',
   copyFailed: (code: string) => `Không sao chép được. Mã đơn: ${code}`,
-  total: 'Tổng thanh toán',
+  total: 'Tổng cộng',
   pointsLabel: 'Điểm Xanh sẽ nhận',
   pointsValueWhen: (n: number) => `+${formatCount(n)} điểm, về khi đơn giao xong`,
   etaLabel: 'Giao dự kiến',
@@ -465,7 +465,7 @@ function DesktopSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarne
           {t.trackOrder}
         </Link>
         <Link href="/tai-khoan/don-hang" className={ui.btnSecondary}>
-          Đơn của tôi
+          Đơn hàng
         </Link>
         <Link href={continueHref} replace className={ui.btnSecondary}>
           {t.keepShopping}

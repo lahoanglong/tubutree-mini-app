@@ -490,7 +490,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'guestCart.mergeKept': 80,
   'guestCart.itemFallback': 24,
   'cart.subtotalNet': 20,
-  'cart.shipEstimate': 20,
+  'cart.shipEstimate': 26,
   'cart.shipEstimateFree': 10,
   'cart.shipEstimateRange': 24,
   'cart.totalEstimate': 14,

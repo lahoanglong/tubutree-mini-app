@@ -6,7 +6,7 @@ import { mockPilotProduct, PILOT_SLUG } from './support/pilot-mocks';
 import { shippingEstimate } from './support/shipping-estimate-mocks';
 
 /**
- * Mini App 360px, gói "phí giao sớm": giỏ có dòng "Phí giao (ước tính)" và "Tổng tạm tính" trong chân dính (không thêm khối, không thêm nút),
+ * Mini App 360px, gói "phí giao sớm": giỏ có dòng "Phí vận chuyển (ước tính)" và "Tổng tạm tính" trong chân dính (không thêm khối, không thêm nút),
  * và khách chưa có địa chỉ đi từ trang sản phẩm tới Đặt hàng trong ≤ 8 chạm (màn của Zalo không tính). Việc không mở tấm xin số (ở Đặt hàng và
  * khi form tự mở) kiểm ở test đơn vị checkout.spec / address-section.spec: ngoài Zalo không có tấm đó để nhìn thấy.
  * API mock toàn bộ.
@@ -51,7 +51,7 @@ test.describe('Giỏ: phí giao ước tính dưới Tạm tính', () => {
 
     // tubu-w47-01: dòng phí ước tính nằm trong chi tiết tính tiền gập, chạm khối tổng thì hiện.
     await openBreakdown(page);
-    await expect(bar(page).getByText('Phí giao (ước tính)')).toBeVisible();
+    await expect(bar(page).getByText('Phí vận chuyển (ước tính)')).toBeVisible();
     await expect(bar(page).getByText('19.000đ', { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   });

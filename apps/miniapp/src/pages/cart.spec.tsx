@@ -1018,11 +1018,11 @@ describe('CartPage: phí giao ước tính và tổng tạm tính dưới Tạm 
     mocks.shipEstimate.mockImplementation(() => ({ estimate: undefined, stale: false }));
   });
 
-  it('dưới ngưỡng: một dòng "Phí giao (ước tính)" và tổng tạm tính cộng phí; không thêm nút', async () => {
+  it('dưới ngưỡng: một dòng "Phí vận chuyển (ước tính)" và tổng tạm tính cộng phí; không thêm nút', async () => {
     mocks.shipEstimate.mockImplementation(() => ({ estimate: est(), stale: false }));
     mocks.getCart.mockResolvedValue(summary({}));
     renderPage();
-    expect(await screen.findByText('Phí giao (ước tính)')).toBeInTheDocument();
+    expect(await screen.findByText('Phí vận chuyển (ước tính)')).toBeInTheDocument();
     expect(screen.getByText('19.000đ')).toBeInTheDocument();
     expect(screen.getByText('Tổng tạm tính')).toBeInTheDocument();
     expect(screen.getByTestId('cart-total-value')).toHaveTextContent('69.000đ');
@@ -1041,7 +1041,7 @@ describe('CartPage: phí giao ước tính và tổng tạm tính dưới Tạm 
     mocks.getCart.mockResolvedValue(summary({}));
     renderPage();
     expect(await within(await screen.findByTestId('cart-total-toggle')).findByText('Tạm tính')).toBeInTheDocument();
-    expect(screen.queryByText('Phí giao (ước tính)')).toBeNull();
+    expect(screen.queryByText('Phí vận chuyển (ước tính)')).toBeNull();
   });
 
   it('có hàng gian hàng tự giao: không hỏi ước tính (phí từng gian hàng chỉ biết ở Thanh toán)', async () => {

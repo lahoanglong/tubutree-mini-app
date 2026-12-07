@@ -41,7 +41,7 @@ describe('cartShippingView', () => {
 
   it('dưới ngưỡng: phí có số, tổng tạm tính cộng phí', () => {
     expect(cartShippingView(est(), { goodsNet: 100_000, freeshipReached: false })).toEqual({
-      feeLabel: 'Phí giao (ước tính)',
+      feeLabel: 'Phí vận chuyển (ước tính)',
       feeText: '19.000đ',
       free: false,
       totalLabel: 'Tổng tạm tính',
