@@ -525,6 +525,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/articles/:param/comments', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/articles/:param/comments/mine', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/articles/comments/counts', reply(404, { statusCode: 404, message: 'Not Found' }));
+      api.fallback('DELETE', '/articles/comments/:param', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/admin/article-comments', { page: 1, items: [] });
       // Dải chủ đề của Cẩm nang (web /cam-nang, Mini /guides) tự ẩn khi rỗng: mặc định chưa có chủ đề nào.
       api.fallback('GET', '/articles/topics', []);

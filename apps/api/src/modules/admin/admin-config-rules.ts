@@ -316,6 +316,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'reviews.helpful_enabled': assertBoolean,
   'articles.comments_enabled': assertBoolean,
   'articles.comments_premoderate': assertBoolean,
+  'articles.comments_purchase_badge': assertBoolean,
   'reviews.image_shrink_enabled': assertBoolean,
   'reviews.shop_reply_enabled': assertBoolean,
   'reviews.upload_signed_enabled': assertBoolean,

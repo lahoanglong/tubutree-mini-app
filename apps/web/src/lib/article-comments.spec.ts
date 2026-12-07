@@ -10,6 +10,7 @@ import {
   commentCountLabel,
   commentLengthState,
   fetchCommentCounts,
+  deleteComment,
   fetchComments,
   postComment,
   reportComment,
@@ -106,5 +107,13 @@ describe('khớp hằng số của API', () => {
     const text = readFileSync(join(__dirname, '../../../api/src/modules/articles/article-comment-text.ts'), 'utf8');
     expect(Number(/COMMENT_MIN = (\d+)/.exec(text)![1])).toBe(COMMENT_MIN_LENGTH);
     expect(Number(/COMMENT_MAX = (\d+)/.exec(text)![1])).toBe(COMMENT_MAX_LENGTH);
+  });
+});
+
+describe('deleteComment (tác giả tự xoá)', () => {
+  it('DELETE /articles/comments/:id, id được mã hoá', async () => {
+    const del = vi.fn().mockResolvedValue({ ok: true });
+    await deleteComment(http({ delete: del }), 'c/1');
+    expect(del).toHaveBeenCalledWith('/articles/comments/c%2F1');
   });
 });

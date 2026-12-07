@@ -10,6 +10,8 @@ import { prepareCommentBody } from './article-comment-text';
 import {
   ARTICLE_COMMENTS_ENABLED_KEY,
   ARTICLE_COMMENTS_PREMODERATE_KEY,
+  ARTICLE_COMMENTS_PURCHASE_BADGE_KEY,
+  COMMENT_PURCHASE_ORDER_STATUSES,
   BANNED_KEYWORDS_KEY,
   COMMENT_ADMIN_ACTIONS,
   COMMENT_ADMIN_PAGE,
@@ -43,8 +45,12 @@ export interface PublicComment {
   createdAt: string;
   likeCount: number;
   isPinned: boolean;
+  /** Chỉ hai giá trị cố định, do máy chủ tính: 'team' (nhân viên/quản trị) và 'purchased' (có đơn đã giao, khi cờ bật). */
+  badges: CommentBadge[];
   replies: PublicComment[];
 }
+
+type CommentBadge = 'team' | 'purchased';
 
 interface LockedComment {
   id: string;
@@ -63,19 +69,24 @@ interface CommentRow {
   createdAt: Date;
   likeCount: number;
   isPinned: boolean;
-  user: { fullName: string | null };
+  userId: string;
+  user: { fullName: string | null; role?: string };
   replies?: CommentRow[];
 }
 
-const toPublic = (r: CommentRow): PublicComment => ({
+const toPublic = (r: CommentRow, buyers: ReadonlySet<string>): PublicComment => {
+  const anonymized = r.user.fullName === ANONYMIZED_NAME;
+  return {
   id: r.id,
-  author: publicDisplayName(r.user.fullName === ANONYMIZED_NAME ? null : r.user.fullName),
+  author: publicDisplayName(anonymized ? null : r.user.fullName),
   body: r.body,
   createdAt: r.createdAt.toISOString(),
   likeCount: r.likeCount,
   isPinned: r.isPinned,
-  replies: (r.replies ?? []).map(toPublic),
-});
+  badges: anonymized ? [] : [...(r.user.role === 'STAFF' || r.user.role === 'ADMIN' ? (['team'] as const) : []), ...(buyers.has(r.userId) ? (['purchased'] as const) : [])],
+  replies: (r.replies ?? []).map((x) => toPublic(x, buyers)),
+  };
+};
 
 const clamp = (n: unknown, min: number, max: number, fallback: number): number => {
   const v = typeof n === 'number' && Number.isFinite(n) ? Math.trunc(n) : fallback;
@@ -127,19 +138,30 @@ export class ArticleCommentsService {
         skip: (page - 1) * limit,
         take: limit,
         include: {
-          user: { select: { fullName: true } },
+          user: { select: { fullName: true, role: true } },
           replies: {
             where: { status: 'PUBLISHED' },
             orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
             take: COMMENT_REPLIES_MAX,
-            include: { user: { select: { fullName: true } } },
+            include: { user: { select: { fullName: true, role: true } } },
           },
         },
       }),
       this.prisma.articleComment.count({ where: { articleId: article.id, ...visible() } }),
       this.prisma.articleComment.count({ where: topWhere }),
     ]);
-    return { total, topTotal, page, limit, items: (rows as unknown as CommentRow[]).map(toPublic) };
+    const typed = rows as unknown as CommentRow[];
+    const buyers = await this.buyersAmong(typed.flatMap((r) => [r.userId, ...(r.replies ?? []).map((x) => x.userId)]));
+    return { total, topTotal, page, limit, items: typed.map((r) => toPublic(r, buyers)) };
+  }
+
+  /** Khách có ít nhất một đơn đã giao, trong MỘT truy vấn cho cả trang. Cờ tắt hoặc trang rỗng: không đụng bảng đơn. */
+  private async buyersAmong(userIds: readonly string[]): Promise<Set<string>> {
+    const ids = [...new Set(userIds)];
+    if (ids.length === 0 || (await this.config.get<boolean>(ARTICLE_COMMENTS_PURCHASE_BADGE_KEY, false)) !== true) return new Set();
+    // Chỉ đơn của chính người bình luận: đơn CTV lên hộ khách (placedForCustomer) mang userId của CTV nên không được tính.
+    const rows = await this.prisma.order.groupBy({ by: ['userId'], where: { userId: { in: ids }, placedForCustomer: false, status: { in: [...COMMENT_PURCHASE_ORDER_STATUSES] } }, orderBy: { userId: 'asc' } });
+    return new Set(rows.map((r) => r.userId));
   }
 
   /** Số bình luận đang hiện của từng bài đã đăng (gốc + trả lời); một truy vấn gộp cho cả trang danh sách. Slug lạ hoặc chưa đăng bị bỏ. */
@@ -267,11 +289,31 @@ export class ArticleCommentsService {
     });
   }
 
-  /** Những bình luận của bài mà khách đã thích. Riêng cho từng khách nên KHÔNG nằm trong danh sách công khai dùng chung. */
-  async mine(userId: string, slug: string): Promise<{ liked: string[] }> {
+  /**
+   * Tác giả tự xoá bình luận của mình (mềm: REMOVED, bỏ ghim). Hạn mức bình luận đếm theo createdAt nên xoá không hoàn lại lượt. Trả lời của nó ẩn theo
+   * vì list chỉ lấy trả lời của gốc đang hiện.
+   */
+  async removeOwn(userId: string, commentId: string): Promise<{ ok: true }> {
     await this.assertEnabled();
-    const rows = await this.prisma.articleCommentLike.findMany({ where: { userId, comment: { article: { slug } } }, select: { commentId: true }, take: 500 });
-    return { liked: rows.map((r) => r.commentId) };
+    return this.prisma.$transaction(async (tx) => {
+      // Không dùng assertCanWrite/lockVisible: người bị khoá vẫn rút lại được bình luận của mình, và bình luận CHỜ DUYỆT cũng rút được.
+      await this.lockActor(tx, userId);
+      const rows = await tx.$queryRaw<{ userId: string; status: string }[]>`SELECT "userId", status::text AS status FROM article_comments WHERE id = ${commentId} FOR UPDATE`;
+      const c = rows[0];
+      if (!c || c.userId !== userId || (c.status !== 'PUBLISHED' && c.status !== 'PENDING')) throw new NotFoundException('Không tìm thấy bình luận.');
+      await tx.articleComment.update({ where: { id: commentId }, data: { status: 'REMOVED', isPinned: false, moderatedById: userId, moderatedAt: new Date() } });
+      return { ok: true as const };
+    });
+  }
+
+  /** Những bình luận của bài mà khách đã thích, và bình luận đang hiện của chính khách (web hiện nút Xoá). Riêng cho từng khách nên KHÔNG nằm trong danh sách công khai dùng chung. */
+  async mine(userId: string, slug: string): Promise<{ liked: string[]; own: string[] }> {
+    await this.assertEnabled();
+    const [rows, own] = await Promise.all([
+      this.prisma.articleCommentLike.findMany({ where: { userId, comment: { article: { slug } } }, select: { commentId: true }, take: 500 }),
+      this.prisma.articleComment.findMany({ where: { userId, article: { slug }, status: 'PUBLISHED' }, select: { id: true }, take: 500 }),
+    ]);
+    return { liked: rows.map((r) => r.commentId), own: own.map((r) => r.id) };
   }
 
   // ----- Quản trị (không phụ thuộc cờ) -----
