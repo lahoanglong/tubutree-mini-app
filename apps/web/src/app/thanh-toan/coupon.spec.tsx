@@ -308,7 +308,7 @@ describe('/thanh-toan — Mã giảm giá (C-025)', () => {
     click(container.querySelector<HTMLButtonElement>('button[aria-label="Bỏ mã giảm giá WELCOME30"]'));
     await flush(10);
     expect(state.removed).toBe(1);
-    expect(container.textContent).toContain('Không tính được phí ship/tổng tiền');
+    expect(container.textContent).toContain('Không tính được phí vận chuyển và tổng tiền');
     expect(container.textContent).not.toContain('240.000đ');
     expect(btn(container, 'Đặt hàng')!.disabled).toBe(true);
     // Thử lại thành công thì mở khoá và hiện đúng số tiền server sẽ thu.

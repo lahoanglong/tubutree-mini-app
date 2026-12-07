@@ -89,7 +89,7 @@ describe('/thanh-toan — Thử lại khoá chạm đúp (W91B)', () => {
       await qc.invalidateQueries({ queryKey: ['quote'] });
     });
     await flush(3);
-    expect(r.container.textContent).toContain('Không tính được phí ship/tổng tiền');
+    expect(r.container.textContent).toContain('Không tính được phí vận chuyển và tổng tiền');
     const callsBefore = m.quote.mock.calls.length;
     let release!: () => void;
     m.quote.mockImplementationOnce(() => new Promise((resolve) => (release = () => resolve(QUOTE))));
@@ -105,7 +105,7 @@ describe('/thanh-toan — Thử lại khoá chạm đúp (W91B)', () => {
     expect(m.quote).toHaveBeenCalledTimes(callsBefore + 1);
     await act(async () => release());
     await flush(6);
-    expect(r.container.textContent).not.toContain('Không tính được phí ship/tổng tiền');
+    expect(r.container.textContent).not.toContain('Không tính được phí vận chuyển và tổng tiền');
   });
 
   it('báo giá lại lỗi sau lần Thử lại: hết bận thì chạm lại được và gửi lần hỏi mới', async () => {
@@ -124,7 +124,7 @@ describe('/thanh-toan — Thử lại khoá chạm đúp (W91B)', () => {
     expect(retryButton(r).getAttribute('aria-busy')).toBe('true');
     await act(async () => fail());
     await flush(6);
-    expect(r.container.textContent).toContain('Không tính được phí ship/tổng tiền');
+    expect(r.container.textContent).toContain('Không tính được phí vận chuyển và tổng tiền');
     expect(retryButton(r).getAttribute('aria-busy')).toBeNull();
     m.quote.mockImplementationOnce(never);
     act(() => retryButton(r).click());

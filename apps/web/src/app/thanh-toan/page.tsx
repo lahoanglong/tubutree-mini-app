@@ -1065,7 +1065,7 @@ export default function CheckoutPage() {
           <section data-mini-block="note" data-ds="checkout-note" className={`${MINI_BAND} max-md:order-7`}>
             <h2 className={`${ui.sectionTitle} ${mini.sectionLabel}`}>Ghi chú cho Tubu</h2>
             <label className="mt-2 block">
-              <span className="text-field-label text-[color:var(--color-text-secondary)] max-md:sr-only">Lời nhắn cho người giao hàng (không bắt buộc)</span>
+              <span className="text-field-label text-[color:var(--color-text-secondary)] max-md:sr-only">Lời nhắn cho Tubu và người giao hàng (không bắt buộc)</span>
               <textarea
                 value={note}
                 onChange={chosen((e: React.ChangeEvent<HTMLTextAreaElement>) => setNote(e.target.value))}
@@ -1303,7 +1303,7 @@ export default function CheckoutPage() {
                 ? `${loadErrorText(quoteQ.error)} Hãy bấm Sửa ở địa chỉ đó để chọn lại tỉnh/phường, hoặc thêm địa chỉ mới.`
                 : pickup.applied && quoteQ.error instanceof ApiError && quoteQ.error.status === 400
                   ? loadErrorText(quoteQ.error)
-                  : 'Không tính được phí ship/tổng tiền.'}{' '}
+                  : 'Không tính được phí vận chuyển và tổng tiền.'}{' '}
               <InlineRetry onRetry={() => quoteQ.refetch()} />
             </p>
           )}

@@ -69,10 +69,10 @@ describe('/thanh-toan — số đều ở khung Đơn hàng từ lg (W52B)', () 
     expect(total!.classList.contains('tabular-nums')).toBe(true);
   });
 
-  it('dòng Phí giao của từng kiện dùng tabular-nums, kể cả chữ "Miễn phí"', async () => {
+  it('dòng Phí vận chuyển của từng kiện dùng tabular-nums, kể cả chữ "Miễn phí"', async () => {
     const c = await mount();
     const region = c.querySelector('[aria-label="Sản phẩm trong đơn"]')!;
-    const fees = [...region.querySelectorAll('span')].filter((s) => s.textContent === 'Phí giao').map((s) => s.nextElementSibling as HTMLElement);
+    const fees = [...region.querySelectorAll('span')].filter((s) => s.textContent === 'Phí vận chuyển').map((s) => s.nextElementSibling as HTMLElement);
     expect(fees.map((f) => f.textContent)).toEqual(['Miễn phí', expect.stringMatching(/25\.000/)]);
     for (const f of fees) expect(f.classList.contains('tabular-nums')).toBe(true);
   });

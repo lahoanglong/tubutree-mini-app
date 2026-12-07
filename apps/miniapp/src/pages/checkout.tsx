@@ -1018,7 +1018,7 @@ export default function CheckoutPage() {
           </Box>
           {grp.shipment && (
             <KeyValueRow
-              label="Phí giao"
+              label={viCheckout.shippingFee}
               value={
                 (grp.shipment.shippingFeeWaived ?? 0) > 0 && quote.data?.shippingFeeWaivedReason === 'RECYCLE_PICKUP' ? (
                   <WaivedShippingValue originalFee={grp.shipment.shippingFee + (grp.shipment.shippingFeeWaived ?? 0)} note={fillCopy('checkout.shipWaived')} />
