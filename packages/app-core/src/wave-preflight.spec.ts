@@ -502,8 +502,8 @@ describe('repo thật', () => {
       ['notification-templates-count', []],
       ['admin-staff-matrix', []],
     ]);
-    // Trần theo thang "không quét lại cả repo theo từng tệp": ~1 giây ở máy dev, 5,1 giây trên runner CI chậm đang chạy song song (07/12): 15 giây vẫn bắt hồi quy cỡ lớn.
-    expect(performance.now() - started).toBeLessThan(15_000);
+    // 5 giây ở máy dev; runner CI dùng chung chậm hơn (đo 5,08 giây ngày 07/12) nên nới 15 giây khi có biến CI.
+    expect(performance.now() - started).toBeLessThan(process.env.CI ? 15_000 : 5000);
   });
 
   it('CLI: luật không có thì thoát 2 và liệt kê luật có', async () => {
