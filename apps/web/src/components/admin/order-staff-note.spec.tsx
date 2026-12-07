@@ -78,6 +78,19 @@ describe('OrderStaffNotePanel — ghi chú nội bộ cho kho (w51-01)', () => {
     expect(root.querySelector('[role=status]')!.textContent).toContain('Đã lưu ghi chú cho kho.');
   });
 
+  it('ô soạn có nút "Bỏ thay đổi" (không "Huỷ", khỏi lẫn với huỷ đơn); bấm thì đóng ô và không gửi gì', async () => {
+    stub();
+    const root = mount(order({}), true);
+    click(byText(root, 'button', 'Thêm ghi chú'));
+    const buttons = [...root.querySelectorAll('button')].map((b) => b.textContent?.trim());
+    expect(buttons).toContain('Bỏ thay đổi');
+    expect(buttons).not.toContain('Huỷ');
+    click(byText(root, 'button', 'Bỏ thay đổi'));
+    await flush();
+    expect(root.querySelector('textarea[name="staffNote"]')).toBeNull();
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+  });
+
   it('danh sách đơn tải lại giữa lúc soạn (mang bản của đồng nghiệp): vẫn gửi mốc lúc bấm Sửa để máy chủ trả 409', async () => {
     stub();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });

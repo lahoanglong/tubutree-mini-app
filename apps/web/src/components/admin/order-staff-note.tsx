@@ -101,7 +101,7 @@ export function OrderStaffNotePanel({ order, canEdit }: { order: AdminOrder; can
               {save.isPending ? 'Đang lưu…' : 'Lưu'}
             </button>
             <button type="button" className={BTN_XS_SECONDARY} onClick={() => setDraft(null)} disabled={save.isPending}>
-              Huỷ
+              Bỏ thay đổi
             </button>
             <span className="ml-auto tabular-nums text-stone-600">
               {draft.length}/{STAFF_NOTE_MAX}

@@ -1483,15 +1483,21 @@ function DashboardTab({
   );
 }
 
+/** Danh sách đơn trống: nói rõ vì sao và làm gì tiếp (tìm theo chữ thì kèm gợi ý cách gõ, đang lọc thì bảo bỏ bớt bộ lọc). */
+const ordersEmptyText = (search: string, filtered: boolean): string => {
+  if (search) return `Không có đơn nào khớp "${search}". ${searchEmptyHint(search, { phoneMasked: false }) ?? ''}`.trim();
+  return filtered ? 'Không có đơn nào ở bộ lọc này. Bỏ bớt bộ lọc hoặc chọn "Tất cả" để xem thêm.' : 'Chưa có đơn nào.';
+};
+
 const ORDER_STATUS_CHIPS: { k: string; label: string }[] = [
   { k: '', label: 'Tất cả' },
   { k: 'PENDING_PAYMENT', label: 'Chờ thanh toán' },
   { k: 'CONFIRMED', label: 'Đã xác nhận' },
   { k: 'PACKED', label: 'Đã đóng gói' },
-  { k: 'SHIPPING', label: 'Đang giao' },
-  { k: 'DELIVERED', label: 'Đã giao' },
+  { k: 'SHIPPING', label: 'Đang vận chuyển' },
+  { k: 'DELIVERED', label: 'Đã giao hàng' },
   { k: 'CANCELLED', label: 'Đã huỷ' },
-  { k: 'RETURNED', label: 'Đã trả' },
+  { k: 'RETURNED', label: 'Đã trả hàng' },
 ];
 
 const RECYCLING_FILTERS: { k: RecyclingFilter | ''; label: string }[] = [
@@ -2120,7 +2126,7 @@ function OrdersTab({
         // Điện thoại: mỗi đơn một thẻ (mã, tiền, trạng thái, khách, ngày) như "Đơn hàng mới nhất" ở Tổng quan; bảng 3 cột cuộn ngang cắt mất cột Tổng tiền.
         <ul ref={cardsTopRef} aria-label="Danh sách đơn hàng" data-orders-cards className="scroll-mt-24 divide-y divide-stone-100 rounded-card border border-stone-200 bg-stone-0 shadow-card">
           {q.data.data.length === 0 ? (
-            <li className="py-8 text-center text-sm text-stone-500">Không tìm thấy đơn hàng nào phù hợp.</li>
+            <li className="py-8 text-center text-sm text-stone-500">{ordersEmptyText(search, Boolean(status) || activeFilterCount > 0)}</li>
           ) : (
             q.data.data.map((o) => (
               <li key={o.id || o.code} className="flex items-start">
@@ -2175,7 +2181,7 @@ function OrdersTab({
               {q.data.data.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-sm text-stone-500">
-                    Không tìm thấy đơn hàng nào phù hợp.
+                    {ordersEmptyText(search, Boolean(status) || activeFilterCount > 0)}
                   </td>
                 </tr>
               ) : (

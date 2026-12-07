@@ -132,7 +132,7 @@ function SourcesTable() {
           <table className="w-full min-w-[34rem] text-left text-xs">
             <thead className="text-stone-500">
               <tr>
-                <th className="py-1 pr-3 font-medium">Khoá nguồn (order_sources | account | marketplace_id)</th>
+                <th className="py-1 pr-3 font-medium">Nguồn đơn (kênh, tài khoản, mã sàn)</th>
                 <th className="py-1 pr-3 font-medium">Số đơn</th>
                 <th className="py-1 pr-3 font-medium">Đang xếp loại</th>
                 <th className="py-1 font-medium">Thấy lần cuối</th>
@@ -179,12 +179,12 @@ function OrderRow({ order: o, isAdmin }: { order: ExternalOrder; isAdmin: boolea
         <DlRow label="Tiền hàng">{o.goodsValue === null ? 'chưa tính được' : formatVnd(o.goodsValue)}</DlRow>
         <DlRow label="Giao lúc">{o.deliveredAt ? formatDateTime(o.deliveredAt) : '—'}</DlRow>
         <DlRow label="Pancake cập nhật">{o.pancakeUpdatedAt ? formatDateTime(o.pancakeUpdatedAt) : '—'}</DlRow>
-        <DlRow label="Khoá nguồn" className="break-all sm:col-span-2"><span className="font-mono">{o.sourceKey}</span></DlRow>
+        <DlRow label="Nguồn đơn" className="break-all sm:col-span-2"><span className="font-mono">{o.sourceKey}</span></DlRow>
       </dl>
       {isAdmin && (
         <div className="mt-2">
           <button type="button" onClick={() => setShowRaw((v) => !v)} className={BTN_XS_SECONDARY}>
-            {showRaw ? 'Ẩn payload Pancake' : 'Xem payload Pancake'}
+            {showRaw ? 'Ẩn dữ liệu gốc Pancake' : 'Xem dữ liệu gốc Pancake'}
           </button>
           {showRaw && detail.isLoading && <p className="mt-1 text-xs text-stone-500">Đang tải…</p>}
           {showRaw && detail.isError && (

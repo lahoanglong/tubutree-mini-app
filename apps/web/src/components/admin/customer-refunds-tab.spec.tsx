@@ -568,6 +568,7 @@ describe('CustomerRefundsTab — Đã chuyển khoản', () => {
     await flush();
     let d = await openDialog(container);
     typeInto(field(d, 'bankRef'), 'FT999');
+    expect(cancel(d).textContent?.trim()).toBe('Đóng');
     click(cancel(d));
     await flush(1);
     expect(confirmDialog()).toBeNull();
