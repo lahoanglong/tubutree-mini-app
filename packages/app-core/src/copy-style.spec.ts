@@ -87,12 +87,12 @@ describe('kiểu chữ hiện ra ở web, Mini App, gói dùng chung', () => {
     expect(forbid.test(stripComments(readFileSync(join(ROOT, file), 'utf8')))).toBe(false);
   });
 
-  it('bảy chuỗi nhóm A đúng chữ chốt (hai chuỗi có ngân sách ký tự dùng từ ngắn: "món", "sàn bán hàng")', () => {
+  it('bảy chuỗi nhóm A đúng chữ đã duyệt (không sửa thêm chữ nào khác)', () => {
     const read = (f: string) => stripComments(readFileSync(join(ROOT, f), 'utf8'));
-    expect(read('packages/app-core/src/order-review-cta.ts')).toContain('`Đánh giá (${n} món)`');
-    expect(read('packages/app-core/src/order-review-cta.ts')).toContain('`Đánh giá (${n} món) của đơn ${o.code}`');
-    expect(read('packages/app-core/src/shop-copy.ts')).toContain("'review.filterMarketplace': 'Từ sàn bán hàng'");
-    expect(read('packages/app-core/src/shop-copy.ts')).toContain("'review.sourceGeneric': 'Đã mua trên sàn bán hàng'");
+    expect(read('packages/app-core/src/order-review-cta.ts')).toContain('`Đánh giá (${n} sản phẩm)`');
+    expect(read('packages/app-core/src/order-review-cta.ts')).toContain('`Đánh giá (${n} sản phẩm) của đơn ${o.code}`');
+    expect(read('packages/app-core/src/shop-copy.ts')).toContain("'review.filterMarketplace': 'Từ sàn thương mại điện tử'");
+    expect(read('packages/app-core/src/shop-copy.ts')).toContain("'review.sourceGeneric': 'Đã mua trên sàn thương mại điện tử'");
     expect(read('packages/app-core/src/marketplace-claim-copy.ts')).toContain("|| 'sàn thương mại điện tử'");
     expect(read('packages/app-core/src/wallet-rules.ts')).toContain("PIT_REFUND: 'Hoàn thuế thu nhập cá nhân giữ dư'");
     expect(read('apps/miniapp/src/pages/affiliate.tsx')).toContain('đã khấu trừ thuế thu nhập cá nhân ${formatVnd(p.taxWithheld)}');

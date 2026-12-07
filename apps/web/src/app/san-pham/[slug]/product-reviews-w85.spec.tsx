@@ -72,7 +72,7 @@ describe('ProductReviews (W85: ảnh từ khách đã mua, chip Từ sàn TMĐT,
     expect(r.container.querySelector('[data-testid="review-source-badge"]')?.textContent).toBe('Đã mua trên sàn · Tubu Tree Official');
     expect(r.container.querySelector('[data-testid="review-variant-label"]')?.textContent).toBe('Phân loại: Chai 500ml');
 
-    const chipBtn = Array.from(r.container.querySelectorAll('button')).find((b) => b.textContent?.includes('Từ sàn bán hàng'))!;
+    const chipBtn = Array.from(r.container.querySelectorAll('button')).find((b) => b.textContent?.includes('Từ sàn thương mại điện tử'))!;
     expect(chipBtn).toBeTruthy();
     await act(async () => {
       chipBtn.click();
