@@ -80,6 +80,8 @@ describe('applyLabel', () => {
   it('đang gõ/đếm → "Xem kết quả"; có số → "Xem n sản phẩm"; lỗi hoặc API cũ → "Áp dụng"', () => {
     expect(applyLabel({ settled: false, isError: false })).toBe('Xem kết quả');
     expect(applyLabel({ settled: true, data: catalogPage(1234), isError: false })).toBe('Xem 1.234 sản phẩm');
+    // B1: không bao giờ mời bấm "Xem 0 sản phẩm"; nút vẫn bấm được để tới trang rỗng có lối thoát.
+    expect(applyLabel({ settled: true, data: catalogPage(0), isError: false })).toBe('Không có sản phẩm khớp');
     expect(applyLabel({ settled: true, isError: true })).toBe('Áp dụng');
     expect(applyLabel({ settled: true, data: catalogPage(9, true), isError: false })).toBe('Áp dụng');
   });

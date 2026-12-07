@@ -25,6 +25,8 @@ export const browseText = {
   retry: 'Thử lại',
   noResultHeading: (q: string) => `Không tìm thấy "${q}"`,
   noResultBody: 'Thử từ khoá khác hoặc bỏ bớt bộ lọc',
+  /** Chỉ có từ khoá, chưa bật bộ lọc nào: không nhắc bộ lọc. */
+  noResultSearchOnly: 'Thử từ khoá khác',
   noResultFiltered: 'Chưa có sản phẩm khớp bộ lọc',
   clearAll: 'Xoá tìm kiếm & bộ lọc',
   loadMoreFailed: 'Không tải thêm được sản phẩm',
@@ -62,6 +64,8 @@ export const browseText = {
     reset: 'Xoá bộ lọc',
     apply: (n: number) => `Xem ${formatNumber(n)} sản phẩm`,
     applyLoading: 'Xem kết quả',
+    /** Bộ lọc đang chọn cho 0 sản phẩm: nhãn nói thật, nút vẫn bấm được để tới trang rỗng có lối thoát. */
+    applyEmpty: 'Không có sản phẩm khớp',
     applyFallback: 'Áp dụng',
   },
   suggest: {
@@ -71,7 +75,7 @@ export const browseText = {
     categories: 'Danh mục',
     products: 'Sản phẩm',
     searchFor: (q: string) => `Tìm “${q}”`,
-    none: 'Chưa có gợi ý. Chạm dòng “Tìm” ở trên để xem kết quả.',
+    none: 'Chưa có gợi ý. Chọn dòng “Tìm” ở trên để xem kết quả.',
     failed: 'Không tải được gợi ý',
   },
 } as const;

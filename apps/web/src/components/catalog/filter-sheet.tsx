@@ -23,7 +23,7 @@ export const FILTER_COUNT_DEBOUNCE_MS = 250;
 /** Nhãn nút áp dụng: không bao giờ vô hiệu nút. Chưa có số đếm đáng tin (đang hỏi, lỗi, API cũ bỏ qua bộ lọc) thì không ghi số. */
 export function applyLabel(p: { settled: boolean; data?: CatalogPage; isError: boolean }): string {
   if (!p.settled) return browseText.filter.applyLoading;
-  if (p.data && !p.data.filtersIgnored) return browseText.filter.apply(p.data.meta.total);
+  if (p.data && !p.data.filtersIgnored) return p.data.meta.total === 0 ? browseText.filter.applyEmpty : browseText.filter.apply(p.data.meta.total);
   if (p.isError || p.data?.filtersIgnored) return browseText.filter.applyFallback;
   return browseText.filter.applyLoading;
 }

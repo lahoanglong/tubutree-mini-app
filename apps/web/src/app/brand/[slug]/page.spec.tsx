@@ -365,7 +365,9 @@ describe('trang thương hiệu — trạng thái rỗng (D5-05)', () => {
     mocks.brand = { ...BRAND, products: [], productCount: 0 };
     const box = await html();
     expect(box.textContent).toContain('Shop chưa có sản phẩm nào để hiện');
-    expect(Array.from(box.querySelectorAll('button')).some((b) => b.textContent === 'Xem sản phẩm trên Tubu Tree')).toBe(true);
+    const cta = Array.from(box.querySelectorAll('button')).find((b) => b.textContent === 'Xem sản phẩm khác');
+    expect(cta, 'nút nói đúng đích: danh sách sản phẩm, không phải Trang chủ').toBeDefined();
+    expect(Array.from(box.querySelectorAll('button')).some((b) => b.textContent === 'Xem sản phẩm trên Tubu Tree')).toBe(false);
     expect(Array.from(box.querySelectorAll('h2')).map((h) => h.textContent)).not.toContain('Sản phẩm nổi bật');
   });
 

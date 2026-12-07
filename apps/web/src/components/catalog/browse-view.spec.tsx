@@ -1128,6 +1128,20 @@ describe('BrowseView — tải thêm, rỗng, lỗi', () => {
     const { container } = mount();
     await flush();
     expect(container.textContent).toContain('Không tìm thấy "xyz"');
+    // B2: chỉ có từ khoá, không có bộ lọc: không nhắc "bỏ bớt bộ lọc", nút nói đúng việc nó làm.
+    expect(container.textContent).toContain('Thử từ khoá khác');
+    expect(container.textContent).not.toContain('bộ lọc');
+    expect(buttonByName(container, 'Xoá tìm kiếm & bộ lọc')).toBeNull();
+    click(Array.from(container.querySelectorAll('button')).filter((b) => b.textContent === 'Xoá từ khoá' && !b.getAttribute('aria-label'))[0]!);
+    expect(nav.replaces.at(-1)).toBe('/san-pham?all=1');
+  });
+
+  it('tìm không ra mà đang bật bộ lọc: vẫn nhắc bỏ bớt bộ lọc và "Xoá tìm kiếm & bộ lọc"', async () => {
+    nav.search = 'q=xyz&inStock=1';
+    routes['/products'] = () => pageOf([], 0);
+    const { container } = mount();
+    await flush();
+    expect(container.textContent).toContain('bỏ bớt bộ lọc');
     expect(buttonByName(container, 'Xoá tìm kiếm & bộ lọc')).not.toBeNull();
   });
 
