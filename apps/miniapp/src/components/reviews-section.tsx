@@ -512,7 +512,7 @@ export function ReviewsSection({
                     <Stars value={r.rating} size={11} spoken="score" />
                   </div>
                   <Text variant="caption" tone="tertiary">
-                    {formatDate(r.createdAt)}
+                    {formatDate(r.externalReviewedAt ?? r.createdAt)}
                   </Text>
                 </div>
                 {r.variantLabel && (

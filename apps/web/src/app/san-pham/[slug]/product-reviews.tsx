@@ -329,7 +329,7 @@ export function ProductReviews({ slug }: { slug: string }) {
             </div>
             <Stars value={r.rating} small spoken="score" />
           </div>
-          <span className="flex-none text-xs text-stone-600">{formatDate(r.createdAt)}</span>
+          <span className="flex-none text-xs text-stone-600">{formatDate(r.externalReviewedAt ?? r.createdAt)}</span>
         </div>
         {r.variantLabel && (
           <p data-testid="review-variant-label" className="tubu-review-variant">
