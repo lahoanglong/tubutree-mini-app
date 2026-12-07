@@ -4,7 +4,7 @@ import type { Prisma } from '@prisma/client';
 import { publicDisplayName } from '../../common/mask-name';
 import { isRealUser } from '../../common/real-user';
 import { PrismaService } from '../../prisma/prisma.service';
-import { parseBannedKeywords } from '../feed/content-filter';
+import { DEFAULT_BANNED_KEYWORDS, parseBannedKeywords } from '../feed/content-filter';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { prepareCommentBody } from './article-comment-text';
 import {
@@ -159,7 +159,7 @@ export class ArticleCommentsService {
     await this.assertEnabled();
     await this.assertCanWrite(this.prisma, userId);
     const article = await this.publishedArticle(slug);
-    const keywords = parseBannedKeywords(await this.config.get<unknown>(BANNED_KEYWORDS_KEY, undefined));
+    const keywords = parseBannedKeywords(await this.config.get<unknown>(BANNED_KEYWORDS_KEY, DEFAULT_BANNED_KEYWORDS));
     const premoderate = (await this.config.get<boolean>(ARTICLE_COMMENTS_PREMODERATE_KEY, false)) === true;
     const { body, hold } = prepareCommentBody(dto.body, keywords);
     return this.prisma.$transaction(async (tx) => {

@@ -2,6 +2,7 @@ import { createElement, Fragment, type CSSProperties, type ReactNode } from 'rea
 import { parseArticleHtml, type ArticleNode, type ArticleTag } from '@tubutree/shared-types';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { splitProductTokens } from '@tubutree/app-core/content/article-product-tokens';
+import { headingIndex } from '@/lib/article-reader';
 import { ArticleImage } from './article-image';
 import { ArticleProductSlot } from './article-product-slot';
 
@@ -37,11 +38,16 @@ const STYLE: Partial<Record<ArticleTag, CSSProperties>> = {
 /** Link ra ngoài tubutree.com mở tab mới; link trong site (đường dẫn gốc, #) giữ tab để giỏ và phiên khách không đứt. */
 const isExternal = (href: string): boolean => /^https?:\/\//i.test(href);
 
-function renderNodes(nodes: readonly ArticleNode[], keyPrefix: string): ReactNode[] {
+function renderNodes(nodes: readonly ArticleNode[], keyPrefix: string, idOf: ReadonlyMap<ArticleNode, string>): ReactNode[] {
   return nodes.map((n, i) => {
     const key = `${keyPrefix}${i}`;
     if (n.type === 'text') return n.text;
     const props: Record<string, unknown> = { key, style: STYLE[n.tag] };
+    const headingId = idOf.get(n);
+    if (headingId) {
+      props.id = headingId;
+      props.style = { ...STYLE[n.tag], scrollMarginTop: '5rem' };
+    }
     if (n.tag === 'a') {
       if (n.attrs.href) props.href = n.attrs.href;
       if (n.attrs.href && isExternal(n.attrs.href)) {
@@ -61,7 +67,7 @@ function renderNodes(nodes: readonly ArticleNode[], keyPrefix: string): ReactNod
     }
     if (n.tag === 'img') return createElement(ArticleImage, props);
     if (n.tag === 'br' || n.tag === 'hr') return createElement(n.tag, props);
-    const children = renderNodes(n.children, `${key}.`);
+    const children = renderNodes(n.children, `${key}.`, idOf);
     // Bảng rộng cuộn ngang trong khung riêng, không đẩy cả trang ngang ở 375px.
     if (n.tag === 'table') {
       return (
@@ -82,10 +88,12 @@ function renderNodes(nodes: readonly ArticleNode[], keyPrefix: string): ReactNod
  */
 export function ArticleBody({ html, products }: { html: string; products?: ReadonlyMap<string, ProductCardData> }) {
   let slot = 0;
+  const nodes = parseArticleHtml(html);
+  const { idOf } = headingIndex(nodes);
   return (
     <div data-testid="article-body">
-      {splitProductTokens(parseArticleHtml(html)).map((block, i) => {
-        if (block.kind === 'nodes') return <Fragment key={i}>{renderNodes(block.nodes, `n${i}.`)}</Fragment>;
+      {splitProductTokens(nodes).map((block, i) => {
+        if (block.kind === 'nodes') return <Fragment key={i}>{renderNodes(block.nodes, `n${i}.`, idOf)}</Fragment>;
         const product = products?.get(block.slug);
         return product ? <ArticleProductSlot key={i} product={product} position={++slot} /> : null;
       })}

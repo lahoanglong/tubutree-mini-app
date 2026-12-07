@@ -24,6 +24,7 @@
     "reconcile:wallet": "tsx scripts/reconcile-wallet.ts",
     "wp-image:sync": "tsx scripts/wp-image-sync.ts",
     "blog:import-articles": "tsx scripts/import-blog-articles.ts",
+    "articles:import-health": "tsx scripts/import-health-articles.ts",
     "price:audit": "tsx scripts/audit-price-hygiene.ts",
     "reviews:audit-match": "tsx scripts/audit-review-product-match.ts",
     "campaign:1212-tet": "tsx scripts/setup-campaign-1212-tet.ts",

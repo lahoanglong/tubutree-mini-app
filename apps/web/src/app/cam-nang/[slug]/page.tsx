@@ -6,6 +6,8 @@ import { fetchProductsBySlugs, type ProductCard } from '@tubutree/app-core/api/c
 import { productTokenSlugs } from '@tubutree/app-core/content/article-product-tokens';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { ArticleBody } from '@/components/articles/article-body';
+import { ArticleShare } from '@/components/articles/article-share';
+import { ArticleToc } from '@/components/articles/article-toc';
 import { ArticleComments } from '@/components/articles/article-comments';
 import { ArticleCard } from '@/components/articles/article-card';
 import { ArticleFaq } from '@/components/articles/article-faq';
@@ -18,11 +20,13 @@ import { ProductGrid, SectionHeader } from '@/components/mini';
 import { JsonLd } from '@/components/seo/json-ld';
 import { PageHeader } from '@/components/ui/page-header';
 import { loadTetComboLinks } from '@/lib/article-tet-combos';
-import { articleCover, articleCrumbs, articleJsonLd, articleMetadata, fetchArticle, GUIDE_PATH, topicPath, type ArticleDetail } from '@/lib/articles';
+import { articleHeadings, articleReadingMinutes } from '@/lib/article-reader';
+import { READER_COPY } from '@/lib/article-reader-copy';
+import { articleCover, articleCrumbs, articleJsonLd, articleMetadata, articlePath, fetchArticle, GUIDE_PATH, topicPath, type ArticleDetail } from '@/lib/articles';
 import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 import { formatDate } from '@/lib/format-date';
 import { PAGE_NARROW } from '@/lib/page-frame';
-import { GRID_BRAND } from '@/lib/product-grid';
+import { GRID_LINE } from '@/lib/product-grid';
 
 // Admin gỡ bài (về nháp) hay sửa bài không làm mới được trang này: hạn 5 phút, cùng cache công khai của API.
 export const revalidate = 300;
@@ -100,15 +104,17 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
   const [slotProducts, tetCombos] = await Promise.all([loadSlotProducts(a), loadTetComboLinks(createServerHttp({ revalidate }), a.slug)]);
   const cover = articleCover(a);
   const shopTitle = fillCopy('guide.shopTitle');
-  const relatedTitle = fillCopy('guide.relatedTitle');
+  // "Bài liên quan" chỉ khi mọi bài trong danh sách cùng chủ đề với bài này; thiếu bài cùng chủ đề (API bù bằng bài mới nhất) thì gọi là "Bài khác".
+  const relatedTitle = a.topic && a.related.length > 0 && a.related.every((r) => r.topic?.slug === a.topic?.slug) ? READER_COPY.relatedTitle : READER_COPY.moreTitle;
   return (
     <main className={`${PAGE_NARROW} pb-10 md:pt-6`}>
       <JsonLd data={articleJsonLd(a)} />
       <ListingBreadcrumb trail={articleCrumbs(a).map((c, i, all) => ({ label: c.name, ...(i < all.length - 1 ? { href: c.href } : {}) }))} />
       <ArticleViewTracker slug={a.slug} />
       <article>
-        <PageHeader title={a.title} subtitle={dateLine(a)} parentHref={a.topic ? topicPath(a.topic.slug) : GUIDE_PATH} dense />
+        <PageHeader title={a.title} subtitle={`${dateLine(a)} · ${READER_COPY.minutes(articleReadingMinutes(a.bodyHtml))}`} parentHref={a.topic ? topicPath(a.topic.slug) : GUIDE_PATH} dense />
         <Byline a={a} />
+        <ArticleShare title={a.title} path={articlePath(a.slug)} />
         {cover && (
           <ArticleImage
             src={cover}
@@ -120,6 +126,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
             style={{ display: 'block', width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 'var(--radius-media)', background: 'var(--color-bg-media)' }}
           />
         )}
+        <ArticleToc headings={articleHeadings(a.bodyHtml)} />
         <ArticleBody html={a.bodyHtml} products={slotProducts} />
         <ArticleFaq items={a.faq ?? []} />
         <ArticleSources items={a.sources ?? []} />
@@ -138,7 +145,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
         {a.products.length > 0 ? (
           <>
             <SectionHeader title={shopTitle} as="h2" action={{ label: fillCopy('guide.seeProducts'), to: '/san-pham' }} />
-            <ProductGrid items={a.products} variant="grid" className={GRID_BRAND} shelf="guide.products" />
+            <ProductGrid items={a.products} variant="line" className={GRID_LINE} shelf="guide.products" />
           </>
         ) : (
           <Link href="/san-pham" className="inline-flex min-h-11 items-center font-semibold underline" style={{ color: 'var(--color-text-link)' }}>

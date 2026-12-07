@@ -61,7 +61,7 @@ export default function GuideAdminPage() {
       <p className="mt-1 text-sm text-stone-600">
         Bài viết mẹo, hướng dẫn, gợi ý quà ở tubutree.com/cam-nang. Bài nháp khách không thấy.{' '}
         {isAdmin
-          ? 'Bài đăng vào sitemap và hiện trên web sau tối đa 10 phút (gỡ bài cũng vậy). Câu nêu công dụng y tế, chứng nhận, con số hay lời hứa bị chặn khi đăng, cùng luật với mô tả sản phẩm. Tab Video: tải tệp mp4, gắn sản phẩm, đăng hoặc hẹn giờ. Tab Hiệu quả: lượt xem, bấm sản phẩm, thêm giỏ và doanh thu theo từng bài, video.'
+          ? 'Bài đăng vào sitemap và hiện trên web sau tối đa 10 phút (gỡ bài cũng vậy). Câu nêu công dụng y tế, chứng nhận, con số hay lời hứa bị chặn khi đăng, cùng luật với mô tả sản phẩm. Tab Bình luận: duyệt, ẩn, xoá, ghim bình luận của khách (mục Chờ duyệt có bình luận chờ duyệt, dính từ cấm hoặc link lạ). Tab Video: tải tệp mp4, gắn sản phẩm, đăng hoặc hẹn giờ. Tab Hiệu quả: lượt xem, bấm sản phẩm, thêm giỏ và doanh thu theo từng bài, video.'
           : 'Soạn xong bấm "Gửi duyệt", quản trị viên sẽ đọc và đăng.'}
       </p>
       {/* Bình luận: API cho ADMIN và MARKETING như quản bài; Video và Hiệu quả chỉ ADMIN. */}

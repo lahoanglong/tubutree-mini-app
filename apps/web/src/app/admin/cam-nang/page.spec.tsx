@@ -86,4 +86,9 @@ describe('/admin/cam-nang: tab Bình luận', () => {
     await flush();
     expect(c.querySelector('[data-testid="comments-card"]')).not.toBeNull();
   });
+
+  it('lời giới thiệu đầu trang nhắc cả tab Bình luận (chủ biết chỗ duyệt bình luận)', async () => {
+    const { c } = await mount();
+    expect(c.textContent).toContain('Tab Bình luận: duyệt, ẩn, xoá, ghim bình luận của khách');
+  });
 });

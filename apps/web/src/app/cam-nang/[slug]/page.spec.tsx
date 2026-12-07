@@ -361,4 +361,68 @@ describe('/cam-nang/[slug] — 5 bài Tết: JSON-LD, canonical và link combo T
     expect(box.textContent).not.toContain('Bình luận');
     expect(mocks.get.mock.calls.some(([p]) => String(p).includes('/comments'))).toBe(false);
   });
+
+  it('dòng ngày có thời gian đọc ước tính (bài ngắn thì 1 phút)', async () => {
+    const box = await html();
+    expect(box.textContent).toContain('Đăng 30/11/2026 · Cập nhật 02/12/2026 · 1 phút đọc');
+  });
+
+  it('mục lục chỉ có khi bài có từ 3 đề mục h2; link #id khớp id đề mục trong thân bài', async () => {
+    expect((await html()).querySelector('[data-testid="article-toc"]')).toBeNull();
+    mocks.get.mockImplementation(async (path: string) => {
+      if (path === '/articles/qua-tet-cho-bo-me') return { ...ARTICLE, bodyHtml: '<p>a</p><h2>Một</h2><p>x</p><h2>Hai</h2><p>y</p><h2>Ba</h2><p>z</p>' };
+      throw new mocks.FakeNotFound(path);
+    });
+    const box = await html();
+    const toc = box.querySelector('[data-testid="article-toc"]')!;
+    const hrefs = [...toc.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+    expect(hrefs).toEqual(['#mot', '#hai', '#ba']);
+    expect([...box.querySelectorAll('[data-testid="article-body"] h2')].map((h) => `#${h.id}`)).toEqual(hrefs);
+  });
+
+  it('tiêu đề khối cuối: "Bài liên quan" khi mọi bài cùng chủ đề với bài này, ngược lại "Bài khác"; tối đa 3 thẻ', async () => {
+    const same = { ...ARTICLE.related[0]!, topic: { slug: 'me-va-be', name: 'Mẹ & bé' } };
+    const other = { ...ARTICLE.related[0]!, slug: 'bai-khac', topic: { slug: 'khac', name: 'Khác' } };
+    const serveRelated = (related: unknown[]) =>
+      mocks.get.mockImplementation(async (path: string) => {
+        if (path === '/articles/qua-tet-cho-bo-me') return { ...ARTICLE, topic: { slug: 'me-va-be', name: 'Mẹ & bé' }, related };
+        throw new mocks.FakeNotFound(path);
+      });
+    serveRelated([same]);
+    expect((await html()).querySelector('[data-testid="article-related"] h2')!.textContent).toContain('Bài liên quan');
+    serveRelated([same, other]);
+    const box = await html();
+    expect(box.querySelector('[data-testid="article-related"] h2')!.textContent).toContain('Bài khác');
+    expect(box.querySelector('[data-testid="article-related"] h2')!.textContent).not.toContain('liên quan');
+    expect(box.querySelectorAll('[data-testid="article-related"] [data-testid="article-card"]').length).toBeLessThanOrEqual(3);
+  });
+
+  it('khối sản phẩm gắn kèm dạng dòng gọn (1 cột điện thoại, ảnh nhỏ), vẫn đủ sản phẩm gắn kèm và không thêm chữ quảng cáo', async () => {
+    const box = await html();
+    const grid = box.querySelector('[data-testid="article-products"] [data-testid="catalog-grid"]')!;
+    expect(grid.className).toContain('grid-cols-1');
+    expect(grid.className).not.toContain('grid-cols-2 ');
+    expect(grid.querySelectorAll(':scope > li')).toHaveLength(2);
+    expect(box.querySelector('[data-testid="article-products"]')!.textContent).toContain('Mua chính hãng tại Tubu Tree');
+  });
+
+  it('có nút Chia sẻ ở đầu bài, trước thân bài (nút có sẵn trong HTML máy chủ)', async () => {
+    const box = await html();
+    const b = box.querySelector('[data-testid="article-share"]');
+    expect(b).not.toBeNull();
+    expect(b!.compareDocumentPosition(box.querySelector('[data-testid="article-body"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('nguồn tham khảo cuối bài: link ra ngoài mở tab mới, rel có nofollow và noopener; link lạ (javascript:) không thành link', async () => {
+    mocks.get.mockImplementation(async (path: string) => {
+      if (path === '/articles/qua-tet-cho-bo-me')
+        return { ...ARTICLE, sources: [{ label: 'CDC', url: 'https://www.cdc.gov/clean-hands/about/index.html' }, { label: 'Bẫy', url: 'javascript:alert(1)' }] };
+      throw new mocks.FakeNotFound(path);
+    });
+    const box = await html();
+    const links = [...box.querySelectorAll('[data-testid="article-sources"] a')] as HTMLAnchorElement[];
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['https://www.cdc.gov/clean-hands/about/index.html']);
+    expect(links[0]!.getAttribute('target')).toBe('_blank');
+    expect(links[0]!.getAttribute('rel')!.split(' ')).toEqual(expect.arrayContaining(['nofollow', 'noopener']));
+  });
 });

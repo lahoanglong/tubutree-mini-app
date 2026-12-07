@@ -5,6 +5,8 @@
 export const GRID_PRODUCTS = 'grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-5 xl:grid-cols-6';
 export const GRID_PRODUCTS_WITH_FILTER = 'grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5 lg:grid-cols-4 xl:grid-cols-5';
 /** Bốn món bán chạy của một thương hiệu ở Trang chủ: hai hàng 2 cột tới dưới lg (máy tính bảng 768 cũng 2 cột như mọi lưới), một hàng 4 cột từ lg. */
+/** Dòng gọn (ảnh nhỏ bên trái, tên và giá bên phải): 1 cột điện thoại, 2 cột từ md. Dùng cho khối sản phẩm gắn kèm cuối bài Cẩm nang. */
+export const GRID_LINE = 'grid grid-cols-1 gap-3 md:grid-cols-2';
 export const GRID_BRAND = 'grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4';
 
 /**

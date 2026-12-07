@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -19,6 +19,7 @@ import {
   type PublicComment,
 } from '@/lib/article-comments';
 import { COMMENTS_COPY as C, REPORT_REASON_LABEL } from '@/lib/article-comments-copy';
+import { READER_COPY } from '@/lib/article-reader-copy';
 import { articlePath } from '@/lib/articles';
 import { coreHttp } from '@/lib/core-http';
 import { actionErrorText } from '@/lib/error-text';
@@ -187,6 +188,7 @@ export function ArticleComments({ slug }: { slug: string }) {
   const [notice, setNotice] = useState<Notice>(null);
   const [likes, setLikes] = useState<Record<string, { liked: boolean; count: number }>>({});
   const [likeError, setLikeError] = useState<string | null>(null);
+  const formRef = useRef<HTMLDivElement>(null);
 
   const listQ = useInfiniteQuery({
     queryKey: ['article-comments', slug, sort],
@@ -246,7 +248,20 @@ export function ArticleComments({ slug }: { slug: string }) {
         </div>
       </div>
 
-      <div className="mt-3">
+      {(authed || phase === 'guest') && (
+        <button
+          type="button"
+          className={`mt-3 ${ui.btnSecondary}`}
+          onClick={() => {
+            formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            formRef.current?.querySelector<HTMLTextAreaElement>('textarea')?.focus({ preventScroll: true });
+          }}
+        >
+          {READER_COPY.writeComment}
+        </button>
+      )}
+
+      <div id="article-comment-form" ref={formRef} className="mt-3">
         {authed ? (
           <Composer slug={slug} onDone={onPosted} />
         ) : phase === 'guest' ? (

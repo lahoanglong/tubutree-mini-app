@@ -123,7 +123,7 @@ describe('ArticlesService công khai', () => {
     expect(catalog.cardsByIds).toHaveBeenCalledWith(['p1', 'p2', 'p3', 'p4']);
     expect(a.products).toEqual([{ id: 'p1' }]);
     expect(a.bodyHtml).toBe('<p>Gói quà gọn.</p>');
-    expect(prisma.article.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: 'PUBLISHED', id: { not: 'a1' } }, take: 3 }));
+    expect(prisma.article.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: 'PUBLISHED', id: { not: 'a1' }, topicId: 'topic-me-va-be' }, take: 3 }));
     expect(a).toMatchObject({
       topic: { slug: 'me-va-be', name: 'Mẹ & bé' },
       faq: [{ q: 'Chọn quà gì?', a: 'Chọn món gọn.' }],
@@ -135,6 +135,48 @@ describe('ArticlesService công khai', () => {
     });
     expect(a).not.toHaveProperty('warnAck');
     expect(a).not.toHaveProperty('reviewedById');
+  });
+
+  describe('bài liên quan: cùng chủ đề trước, đủ 3 bài', () => {
+    const rel = (slug: string, id: string) => row({ slug, id, status: 'PUBLISHED', publishedAt: NOW });
+    const published = () => row({ status: 'PUBLISHED', publishedAt: NOW, productIds: [] });
+
+    it('đủ 3 bài cùng chủ đề: chỉ một truy vấn, không kéo bài chủ đề khác', async () => {
+      const { prisma, svc } = setup();
+      prisma.article.findFirst.mockResolvedValue(published());
+      prisma.article.findMany.mockResolvedValueOnce([rel('s1', 'r1'), rel('s2', 'r2'), rel('s3', 'r3')]);
+      const a = await svc.getPublished('qua-tet-cho-bo-me');
+      expect(prisma.article.findMany).toHaveBeenCalledTimes(1);
+      expect(a.related.map((r) => r.slug)).toEqual(['s1', 's2', 's3']);
+      expect(a.related[0]).not.toHaveProperty('id');
+    });
+
+    it('thiếu bài cùng chủ đề: bù bằng bài mới nhất khác, không trùng bài đã có và không lấy chính bài này; bài cùng chủ đề đứng trước', async () => {
+      const { prisma, svc } = setup();
+      prisma.article.findFirst.mockResolvedValue(published());
+      prisma.article.findMany.mockResolvedValueOnce([rel('same', 'r1')]).mockResolvedValueOnce([rel('o1', 'r2'), rel('o2', 'r3')]);
+      const a = await svc.getPublished('qua-tet-cho-bo-me');
+      expect(prisma.article.findMany).toHaveBeenCalledTimes(2);
+      expect(prisma.article.findMany).toHaveBeenNthCalledWith(2, expect.objectContaining({ where: { status: 'PUBLISHED', id: { notIn: ['a1', 'r1'] } }, take: 2 }));
+      expect(a.related.map((r) => r.slug)).toEqual(['same', 'o1', 'o2']);
+    });
+
+    it('bài không có chủ đề: một truy vấn như cũ (mới nhất, trừ chính nó)', async () => {
+      const { prisma, svc } = setup();
+      prisma.article.findFirst.mockResolvedValue(row({ status: 'PUBLISHED', publishedAt: NOW, topicId: null, topic: null }));
+      prisma.article.findMany.mockResolvedValueOnce([rel('o1', 'r2')]);
+      await svc.getPublished('qua-tet-cho-bo-me');
+      expect(prisma.article.findMany).toHaveBeenCalledTimes(1);
+      expect(prisma.article.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: 'PUBLISHED', id: { not: 'a1' } }, take: 3 }));
+    });
+
+    it('bản nháp không bao giờ lọt vào bài liên quan: mọi truy vấn đều lọc PUBLISHED', async () => {
+      const { prisma, svc } = setup();
+      prisma.article.findFirst.mockResolvedValue(published());
+      prisma.article.findMany.mockResolvedValue([]);
+      await svc.getPublished('qua-tet-cho-bo-me');
+      for (const [arg] of prisma.article.findMany.mock.calls) expect((arg as { where: { status: string } }).where.status).toBe('PUBLISHED');
+    });
   });
 
   it('faq và nguồn hỏng trong DB không làm trang lỗi: bỏ phần tử sai kiểu', async () => {
