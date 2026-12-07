@@ -504,6 +504,61 @@ describe('tự áp mã thành viên khi THÊM hàng: tổng giỏ = giá đã hi
     expect(h.state()).toEqual({ code: 'GIAM12', source: null });
   });
 
+  // Opus r5: nguồn 'AUTO' còn là của thanh toán web tự chọn mã (WELCOME/FREESHIP...). Móc thành viên ghi nguồn riêng 'MEMBER_AUTO' và chỉ xoá đúng nguồn đó.
+  it('MED (Opus r5): mã web tự chọn (nguồn AUTO) + khách không còn đủ điều kiện, đổi số lượng: mã GIỮ NGUYÊN', async () => {
+    const h = build({ ...base, newCustomer: true });
+    h.setState('WELCOME', 'AUTO');
+    await h.auto.apply(USER, undefined);
+    expect(h.state()).toEqual({ code: 'WELCOME', source: 'AUTO' });
+  });
+
+  it('MED (Opus r5): mã web tự chọn (nguồn AUTO) + dòng thành viên bị xoá khỏi giỏ: mã GIỮ NGUYÊN', async () => {
+    const h = build(base);
+    h.setState('WELCOME', 'AUTO');
+    h.lines.splice(0, 1, { id: 'ci9', variationId: 'v9', quantity: 1, productId: 'p9' });
+    await h.auto.apply(USER, undefined);
+    expect(h.state()).toEqual({ code: 'WELCOME', source: 'AUTO' });
+  });
+
+  it('MED (Opus r5): mã tốt nhất là mã freeship mà ô giữ mã web tự chọn (AUTO): GIỮ NGUYÊN, không trả ô về trống', async () => {
+    const h = build({ ...base, coupons: [row('GIAM12', 'AMOUNT', 12_000), row('FS25', 'FREESHIP', 0)], shipFee: 25_000 });
+    h.setState('GIAM12', 'AUTO');
+    await h.auto.apply(USER, undefined);
+    expect(h.state()).toEqual({ code: 'GIAM12', source: 'AUTO' });
+  });
+
+  it('MED (Opus r5): mã do móc thành viên ghi (MEMBER_AUTO) thì vẫn được trả về trống khi khách hết đủ điều kiện', async () => {
+    const h = build({ ...base, newCustomer: true });
+    h.setState('HIGH', 'MEMBER_AUTO');
+    await h.auto.apply(USER, undefined);
+    expect(h.state()).toEqual({ code: null, source: null });
+  });
+
+  it('MED (Opus r5): móc thành viên ghi nguồn MEMBER_AUTO (không dùng AUTO của thanh toán web)', async () => {
+    const h = build(base);
+    await h.auto.apply(USER, undefined);
+    expect(h.state().source).toBe('MEMBER_AUTO');
+  });
+
+  it('MED (Opus r5): "Bỏ mã" với mã do móc thành viên ghi (MEMBER_AUTO) => OFF như AUTO, không tự áp lại', async () => {
+    const h = build(base);
+    h.setState('HIGH', 'MEMBER_AUTO');
+    await h.cart.removeCoupon(USER);
+    expect(h.state()).toEqual({ code: null, source: 'OFF' });
+    await h.auto.apply(USER, undefined);
+    expect(h.state()).toEqual({ code: null, source: 'OFF' });
+  });
+
+  it('MED (Opus r5): clearAutoCoupon chỉ xoá nguồn MEMBER_AUTO; mã web tự chọn (AUTO) và mã khách chọn không đụng', async () => {
+    const h = build(base);
+    h.setState('LOW', 'AUTO');
+    expect(await h.cart.clearAutoCoupon(USER, { code: 'LOW' })).toBe(false);
+    expect(h.state()).toEqual({ code: 'LOW', source: 'AUTO' });
+    h.setState('LOW', 'MEMBER_AUTO');
+    expect(await h.cart.clearAutoCoupon(USER, { code: 'LOW' })).toBe(true);
+    expect(h.state()).toEqual({ code: null, source: null });
+  });
+
   it('clearAutoCoupon chỉ trả về trống mã AUTO đúng như đã đọc: mã khách chọn hoặc mã khác thì không đụng', async () => {
     const h = build(base);
     h.setState('LOW', null);
