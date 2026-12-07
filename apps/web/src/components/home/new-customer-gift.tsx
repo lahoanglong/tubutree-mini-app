@@ -97,8 +97,10 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
 
   const voucher = authed ? (offerQ.data?.welcomeVoucher ?? null) : null;
   // Khách chưa đăng nhập chưa có mã riêng: nói mệnh giá mã chào mừng từ cấu hình công khai (thiếu thì không hứa số), kèm nút đăng nhập để nhận.
-  // Chỉ Zalo (và SĐT, chỉ hiện cùng Zalo) cấp mã khi đăng nhập; Email và Google tạo tài khoản chưa có SĐT nên không nhận mã (isRealUser): không có Zalo web thì không hứa.
-  const promised = authed || zaloLoginConfigured === false ? null : (cfgQ.data!.newCustomer?.welcomeVoucher ?? null);
+  // Chỉ Zalo (và SĐT, chỉ hiện cùng Zalo) cấp mã khi đăng nhập; Email và Google tạo tài khoản chưa có SĐT nên không nhận mã (isRealUser).
+  // Cờ máy chủ loginZaloFirst là tín hiệu Zalo web dùng được (tắt có chủ ý khi chưa duyệt); biến build zaloLoginConfigured chỉ chặn thêm.
+  const zaloUsable = cfgQ.data!.loginZaloFirst === true && zaloLoginConfigured !== false;
+  const promised = authed || !zaloUsable ? null : (cfgQ.data!.newCustomer?.welcomeVoucher ?? null);
   const benefits = directBenefits(cfgQ.data!);
   const minOrderShort = (min: number | null | undefined) => (min ? homeText.newGift.voucherMinOrder(formatVnd(min)).toLowerCase() : null);
   const headline = voucher
