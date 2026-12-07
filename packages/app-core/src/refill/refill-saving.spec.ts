@@ -44,6 +44,17 @@ describe('pdpRefillOffer (thẻ so túi/can Refill ở trang chi tiết chai, m�
     expect(pdpRefillOffer(bottle, offer({ name: 'Refill Nước rửa chén Fuwa3e 3L', sizeLabel: '3L', price: 250_000 }))?.pack).toBe('can');
     expect(pdpRefillOffer(bottle, offer({ name: 'Refill Nước rửa chén Fuwa3e 3000ml', sizeLabel: '3000ml', price: 250_000 }))?.pack).toBe('can');
   });
+  it('tên món nói rõ "Túi" thì giữ túi dù từ 3 lít; "Can" thắng; chỉ khi tên không nói mới theo dung tích', () => {
+    const bag = pdpRefillOffer(bottle, offer({ name: 'Túi Refill nước rửa chén 10L', sizeLabel: '10L' }));
+    expect(bag?.pack).toBe('túi');
+    expect(bag?.title).toBe('Chọn túi Refill 10L tiết kiệm 470.000đ (~34%)');
+    expect(bag?.plainTitle).toBe('Chọn túi Refill 10L');
+    expect(pdpRefillOffer(bottle, offer({ name: 'Refill nước rửa chén túi 5L', sizeLabel: '5L', price: 400_000 }))?.pack).toBe('túi');
+    expect(pdpRefillOffer(bottle, offer({ name: 'Can Refill túi lọc 10L', sizeLabel: '10L' }))?.pack).toBe('can');
+    expect(pdpRefillOffer(bottle, offer({ name: 'Refill Nước rửa chén Fuwa3e 10L', sizeLabel: '10L' }))?.pack).toBe('can');
+    // "túi" nằm trong từ khác ("Túi" đứng riêng mới tính): không phải túi.
+    expect(pdpRefillOffer(bottle, offer({ name: 'Refill Nước rửa chén Tuilen 10L', sizeLabel: '10L' }))?.pack).toBe('can');
+  });
   it('gói dưới 3 lít vẫn là túi; không đọc được dung tích thì theo chữ "can" trong tên', () => {
     expect(pdpRefillOffer(bottle, offer({ name: 'Refill Nước rửa chén Fuwa3e 2L', sizeLabel: '2L', price: 150_000 }))?.pack).toBe('túi');
     expect(pdpRefillOffer(bottle, offer({ name: 'Refill Nước rửa chén Fuwa3e 500ml', sizeLabel: '500ml', price: 40_000 }))?.pack).toBe('túi');
