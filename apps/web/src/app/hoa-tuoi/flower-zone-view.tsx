@@ -4,6 +4,8 @@ import { FLOWER_BADGE_TEXT, FLOWER_DELIVERY_WINDOW } from '@tubutree/app-core/fl
 import { FlowerPartnerBadge } from '@/components/flower/flower-partner-badge';
 import { formatVnd } from '@/lib/format-vnd';
 import { FlowerOrderFields } from '@/components/flower/flower-order-fields';
+import { ZoneSwitcher } from '@/components/zones/zone-switcher';
+import type { ZoneTab } from '@tubutree/app-core/zone-switcher';
 
 /** Cành lá nét mảnh trang trí; không mang thông tin nên ẩn khỏi trình đọc màn hình. */
 function Sprig() {
@@ -22,10 +24,11 @@ function Sprig() {
   );
 }
 
-export function FlowerZoneView({ products }: { products: ProductCard[] }) {
+export function FlowerZoneView({ products, zoneTabs = [] }: { products: ProductCard[]; zoneTabs?: readonly ZoneTab[] }) {
   return (
     <div className="fz-root" data-testid="flower-zone">
       <div className="fz-wrap">
+        <ZoneSwitcher tabs={zoneTabs} current="flower" tone="floral" />
         <header className="fz-hero">
           <Sprig />
           <p className="fz-kicker">Hoa &amp; Quà tặng</p>

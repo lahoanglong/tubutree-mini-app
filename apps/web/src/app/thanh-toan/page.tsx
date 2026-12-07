@@ -133,6 +133,8 @@ const payOptionClass = (selected: boolean) =>
 const NOTE_FIELD = ui.field.replace('rounded-control', 'rounded-[0.5rem] md:rounded-control');
 // Mỗi phần của trang thanh toán ở điện thoại là dải trắng phẳng tràn ngang cách nhau 8px (Box p=4 mt=2 của Mini App).
 const MINI_BAND = `p-4 ${ui.card} ${mini.band} max-md:mt-2`;
+// Khối hoa và ghi chú đứng cùng vị trí (7): hoa nằm trước ghi chú trong DOM nên giữ đúng thứ tự.
+const ORDER_NOTE = 'max-md:order-7';
 
 type PlaceBody = Parameters<typeof placeOrder>[0];
 /** Bộ nhớ theo tab (sessionStorage) cho lựa chọn giữ qua một lần sang giỏ: chặn (Safari riêng tư) thì null, quay lại chọn lại. */
@@ -1076,14 +1078,14 @@ export default function CheckoutPage() {
           </section>
 
           {hasFlowerLines && (
-            <section data-flower-fields data-mini-block="flower" className={`${MINI_BAND} max-md:order-7`}>
+            <section data-flower-fields data-mini-block="flower" className={`${MINI_BAND} ${ORDER_NOTE}`}>
               <div className="fz-root fz-embedded">
                 <FlowerOrderFields mode="checkout" initial={flowerInput} onInput={setFlowerInput} showErrors={flowerTried} disabled={place.isPending} />
               </div>
             </section>
           )}
 
-          <section data-mini-block="note" data-ds="checkout-note" className={`${MINI_BAND} max-md:order-7`}>
+          <section data-mini-block="note" data-ds="checkout-note" className={`${MINI_BAND} ${ORDER_NOTE}`}>
             <h2 className={`${ui.sectionTitle} ${mini.sectionLabel}`}>Ghi chú cho Tubu</h2>
             <label className="mt-2 block">
               <span className="text-field-label text-[color:var(--color-text-secondary)] max-md:sr-only">Lời nhắn cho người giao hàng (không bắt buộc)</span>

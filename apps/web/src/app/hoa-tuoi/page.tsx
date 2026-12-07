@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { fetchProducts } from '@tubutree/app-core/api/catalog';
 import { getPublicConfig } from '@tubutree/app-core/api/config';
+import { zoneTabsOf } from '@tubutree/app-core/zone-switcher';
 import { FLOWER_BADGE_TEXT, FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
 import { createServerHttp } from '@/lib/core-http-server';
 import { staticPageMetadata } from '@/lib/page-seo';
@@ -23,5 +24,5 @@ export default async function FlowerZonePage() {
   const config = await getPublicConfig(http).catch(() => undefined);
   if (config?.flowerZoneEnabled !== true) notFound();
   const page = await fetchProducts(http, { storefront: FLOWER_STOREFRONT_SLUG, limit: 24 }).catch(() => undefined);
-  return <FlowerZoneView products={page?.data ?? []} />;
+  return <FlowerZoneView products={page?.data ?? []} zoneTabs={zoneTabsOf(config)} />;
 }

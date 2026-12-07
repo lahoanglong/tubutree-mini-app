@@ -69,6 +69,20 @@ describe('StorefrontViewPage — gian hàng khu kiểu chợ (TB-84)', () => {
     expect(container.querySelector('[role="tablist"]')).toBeNull();
   });
 
+  it('thanh chuyển khu: Homecare + Thực phẩm, khu đang xem có aria-current, một dòng gợi ý; không có Hoa (Mini App chưa đặt hoa được)', async () => {
+    mocks.getPublicConfig.mockResolvedValue({ zoneCards: [{ key: 'food', slug: 'an-ngon' }], flowerZoneEnabled: true });
+    const { container } = renderPage('an-ngon');
+    await waitFor(() => expect(container.querySelector('[data-zone-switcher]')).not.toBeNull());
+    const tabs = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-zone-switcher] nav button'));
+    expect(tabs.map((b) => b.textContent)).toEqual(['Homecare', 'Thực phẩm']);
+    expect(tabs[1]!.getAttribute('aria-current')).toBe('page');
+    expect(container.querySelectorAll('[data-zone-cross-sell]')).toHaveLength(1);
+    fireEvent.click(tabs[0]!);
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/browse');
+    fireEvent.click(container.querySelector('[data-zone-cross-sell]')!);
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/browse');
+  });
+
   it('bấm thẻ mở trang sản phẩm', async () => {
     mocks.getPublicConfig.mockResolvedValue({ zoneCards: [{ key: 'food', slug: 'an-ngon' }] });
     renderPage('an-ngon');
