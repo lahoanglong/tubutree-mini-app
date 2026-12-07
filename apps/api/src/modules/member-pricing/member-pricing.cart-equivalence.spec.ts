@@ -6,6 +6,7 @@ import type { LoyaltyService } from '../loyalty/loyalty.service';
 import type { ComboService } from '../storefront/combo.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 import type { PrismaService } from '../../prisma/prisma.service';
+import { MemberAutoCouponService } from './member-auto-coupon.service';
 import { MEMBER_PRICE_FLAG, MemberPricingService, type WalletCoupon } from './member-pricing.service';
 
 /**
@@ -55,9 +56,12 @@ interface Scenario {
   defaultTiers?: boolean;
   /** Số sản phẩm cùng giá (p1..pn) trong danh mục để hỏi giá. */
   n?: number;
+  flag?: boolean;
   /** Giá thấp hơn giá giỏ thu là KHÔNG được; bằng nhau là yêu cầu khi true. */
   exact: boolean;
   expectItem: boolean;
+  /** Mã nhập tay vẫn giảm được dù không hiện giá thành viên (mã quá nửa giá). */
+  manualStillDiscounts?: boolean;
 }
 
 function build(sc: Scenario) {
@@ -65,6 +69,8 @@ function build(sc: Scenario) {
   const byCode = new Map(sc.coupons.map((c) => [c.code, c]));
   const full = (c: Row) => ({ ...c, title: c.code, isActive: true, startAt: PAST, endAt: FUTURE, scope: 'PUBLIC', scopeMeta: null, newCustomerOnly: false });
   let cartCoupon: string | null = null;
+  let couponSource: string | null = null;
+  const lines: { id: string; variationId: string; quantity: number; productId?: string }[] = [{ id: 'ci1', variationId: 'v1', quantity: 1 }];
   const ids = Array.from({ length: sc.n ?? 1 }, (_, i) => `p${i + 1}`);
   const userFacts = { tierId: null, phone: '0900000001', phoneVerifiedAt: null, zaloId: 'z1' };
   const prisma = {
@@ -88,21 +94,31 @@ function build(sc: Scenario) {
     },
     couponClaim: { findMany: jest.fn().mockResolvedValue([]) },
     cart: {
-      findUnique: jest.fn(async () => ({ id: 'c1', couponCode: cartCoupon, user: { ...userFacts, _count: { orders: 1 } } })),
-      // Giỏ gỡ mã bị từ chối khỏi dòng giỏ rồi tính lại không mã.
-      updateMany: jest.fn(async () => {
-        cartCoupon = null;
+      findUnique: jest.fn(async () => ({ id: 'c1', couponCode: cartCoupon, couponSource, user: { ...userFacts, _count: { orders: 1 } } })),
+      updateMany: jest.fn(async ({ where, data }: { where: { couponCode?: string | null; couponSource?: string | null }; data: { couponCode?: string | null; couponSource?: string | null } }) => {
+        if (where.couponCode !== undefined && where.couponCode !== cartCoupon) return { count: 0 };
+        if (where.couponSource !== undefined && where.couponSource !== couponSource) return { count: 0 };
+        if (data.couponCode !== undefined) cartCoupon = data.couponCode;
+        if (data.couponSource !== undefined) couponSource = data.couponSource;
         return { count: 1 };
+      }),
+      upsert: jest.fn(async ({ update }: { update: { couponCode?: string | null; couponSource?: string | null } }) => {
+        if (update.couponCode !== undefined) cartCoupon = update.couponCode;
+        if (update.couponSource !== undefined) couponSource = update.couponSource;
+        return { id: 'c1' };
+      }),
+      update: jest.fn(async ({ data }: { data: { couponCode?: string | null; couponSource?: string | null } }) => {
+        if (data.couponCode !== undefined) cartCoupon = data.couponCode;
+        if (data.couponSource !== undefined) couponSource = data.couponSource;
+        return { id: 'c1' };
       }),
     },
     cartItem: {
-      findMany: jest.fn().mockResolvedValue([
-        {
-          id: 'ci1',
-          variationId: 'v1',
-          quantity: 1,
+      findMany: jest.fn(async () =>
+        lines.map(({ productId, ...l }) => ({
+          ...l,
           variation: {
-            productId: 'p1',
+            productId: productId ?? l.variationId.replace('v', 'p'),
             name: '500ml',
             isActive: true,
             pancakeId: 'pk-1',
@@ -112,14 +128,15 @@ function build(sc: Scenario) {
             weight: 500,
             product: { isActive: true, approvalStatus: 'APPROVED', name: 'Nước rửa chén', slug: 'nuoc-rua-chen', thumbnail: null, fulfilment: 'TUBU', storefrontId: null, quantityTiers: sc.defaultTiers ? null : [], storefront: null },
           },
-        },
-      ]),
+        })),
+      ),
+      deleteMany: jest.fn(async () => ({ count: 1 })),
     },
     membershipTier: { findUnique: jest.fn().mockResolvedValue(null) },
   } as unknown as PrismaService;
   const config = {
     get: jest.fn(async (k: string, fb: unknown) => {
-      if (k === MEMBER_PRICE_FLAG) return true;
+      if (k === MEMBER_PRICE_FLAG) return sc.flag ?? true;
       if (k === 'loyalty.max_redeem_pct' && sc.redeemPct !== undefined) return sc.redeemPct;
       return fb;
     }),
@@ -137,10 +154,21 @@ function build(sc: Scenario) {
       (n, model) => n + Object.values(model).reduce((m, fn) => m + (fn.mock?.calls.length ?? 0), 0),
       0,
     );
+  const auto = new MemberAutoCouponService(member, cart, config);
+  auto.onModuleInit();
   return {
     member,
     ids,
     queries,
+    cart,
+    auto,
+    lines,
+    prisma,
+    state: () => ({ code: cartCoupon, source: couponSource }),
+    setState: (code: string | null, source: string | null) => {
+      cartCoupon = code;
+      couponSource = source;
+    },
     /** Tổng tiền hàng của giỏ khi khách nhập tay `code` (null = không nhập mã). */
     async cartTotal(code: string | null) {
       cartCoupon = code;
@@ -166,7 +194,7 @@ const SCENARIOS: Scenario[] = [
   { name: 'hết lượt dùng của khách (perUserLimit)', price: 100_000, coupons: [row('ONCE', 'PERCENT', 10, { perUserLimit: 1 })], usedMine: { ONCE: 1 }, exact: true, expectItem: false },
   { name: 'còn lượt của khách', price: 100_000, coupons: [row('TWICE', 'PERCENT', 10, { perUserLimit: 2 })], usedMine: { TWICE: 1 }, exact: true, expectItem: true },
   { name: 'PERCENT 50% trần maxDiscount 8.000đ', price: 100_000, coupons: [row('CAP8', 'PERCENT', 50, { maxDiscount: 8_000 })], exact: true, expectItem: true },
-  { name: 'admin nâng trần gộp 100%, mã 60%: hiện 50% (trần pháp lý), giỏ thu ít hơn hoặc bằng', price: 100_000, redeemPct: 1, coupons: [row('P60', 'PERCENT', 60)], exact: false, expectItem: true },
+  { name: 'admin nâng trần gộp 100%, mã 60%: quá nửa giá nên KHÔNG hiện giá (không hiện số khác số giỏ thu)', price: 100_000, redeemPct: 1, coupons: [row('P60', 'PERCENT', 60)], exact: true, expectItem: false, manualStillDiscounts: true },
 ];
 
 describe('giá thành viên == tổng giỏ khi nhập tay cùng mã (CartService + CouponsService thật)', () => {
@@ -178,7 +206,7 @@ describe('giá thành viên == tổng giỏ khi nhập tay cùng mã (CartServic
       expect(item).toBeUndefined();
       // Không hiện giá thấp hơn thì giỏ cũng không được thu thấp hơn giá bán lẻ/giá Giờ vàng đang hiện.
       const baseline = sc.flashPrice ?? sc.price;
-      for (const c of sc.coupons) expect((await cartTotal(c.code)).total).toBe(baseline);
+      if (!sc.manualStillDiscounts) for (const c of sc.coupons) expect((await cartTotal(c.code)).total).toBe(baseline);
       return;
     }
     expect(item).toBeDefined();
@@ -190,7 +218,7 @@ describe('giá thành viên == tổng giỏ khi nhập tay cùng mã (CartServic
     expect(item!.price).toBeGreaterThan(0);
   });
 
-  it('không nhập mã: giỏ thu đúng giá bán lẻ (giá thành viên không tự trừ)', async () => {
+  it('chỉ đọc giỏ (không thêm hàng): giỏ thu đúng giá bán lẻ', async () => {
     const { cartTotal } = build(SCENARIOS[0]!);
     expect((await cartTotal(null)).total).toBe(100_000);
   });
@@ -213,5 +241,113 @@ describe('số truy vấn không nhân theo số sản phẩm (Opus vòng 2)', (
     expect(res.items).toHaveLength(40);
     expect(many.queries()).toBe(one.queries());
     expect(many.queries()).toBeLessThan(15);
+  });
+});
+
+describe('tự áp mã thành viên khi THÊM hàng: tổng giỏ = giá đã hiện', () => {
+  const total = async (h: ReturnType<typeof build>) => {
+    const c = await h.cart.getCart(USER, null);
+    return { total: c.subtotal - c.comboDiscount - c.discount, code: c.couponCode };
+  };
+  const base: Scenario = { name: 'x', price: 100_000, coupons: [row('LOW', 'PERCENT', 5), row('HIGH', 'PERCENT', 15)], exact: true, expectItem: true };
+
+  it.each(SCENARIOS.filter((s) => s.expectItem).map((s) => [s.name, s] as const))('thêm một món (nút ＋): tổng = giá thẻ — %s', async (_n, sc) => {
+    const h = build(sc);
+    const shown = (await h.member.prices(USER, ['p1'])).items[0]!;
+    await h.auto.apply(USER, undefined);
+    expect(h.state()).toEqual({ code: shown.voucher.code, source: 'AUTO' });
+    expect((await total(h)).total).toBe(shown.price);
+  });
+
+  it('đường thật addItem → móc sau khi thêm: giỏ trả về đã có mã và đúng tổng', async () => {
+    const h = build(base);
+    const anyCart = h.cart as unknown as { ensureCart: () => Promise<string>; assertSellable: (v: unknown) => unknown; assertStock: () => void; touchCart: () => Promise<void> };
+    anyCart.ensureCart = async () => 'c1';
+    anyCart.assertSellable = (v) => v;
+    anyCart.assertStock = () => undefined;
+    anyCart.touchCart = async () => undefined;
+    Object.assign(h.prisma as unknown as Record<string, unknown>, { $transaction: async (fn: (tx: unknown) => Promise<void>) => fn({ cartItem: { upsert: jest.fn() } }) });
+    Object.assign((h.prisma as unknown as { variation: Record<string, unknown> }).variation, { findUnique: jest.fn().mockResolvedValue({ id: 'v1' }) });
+    Object.assign((h.prisma as unknown as { cartItem: Record<string, unknown> }).cartItem, { findUnique: jest.fn().mockResolvedValue(null) });
+    const res = await h.cart.addItem(USER, { variationId: 'v1', quantity: 1 } as never);
+    expect(res.couponCode).toBe('HIGH');
+    expect(res.subtotal - res.discount).toBe(85_000);
+  });
+
+  it('không ghi đè mã khách tự chọn', async () => {
+    const h = build(base);
+    h.setState('LOW', null);
+    await h.auto.apply(USER, undefined);
+    expect(h.state()).toEqual({ code: 'LOW', source: null });
+  });
+
+  it('khách gỡ mã thì tôn trọng: thêm tiếp cũng không áp lại', async () => {
+    const h = build(base);
+    await h.auto.apply(USER, undefined);
+    await h.cart.removeCoupon(USER);
+    expect(h.state()).toEqual({ code: null, source: 'OFF' });
+    await h.auto.apply(USER, undefined);
+    expect(h.state()).toEqual({ code: null, source: 'OFF' });
+  });
+
+  it('khách nhập tay sau khi tự áp: mã của khách (nguồn null), không bị đổi nữa', async () => {
+    const h = build(base);
+    await h.auto.apply(USER, undefined);
+    await h.cart.applyCoupon(USER, 'LOW');
+    expect(h.state()).toEqual({ code: 'LOW', source: null });
+    await h.auto.apply(USER, undefined);
+    expect(h.state()).toEqual({ code: 'LOW', source: null });
+  });
+
+  it('đặt đơn xong (clearOrdered) trả trạng thái về đầu: đơn sau lại tự áp', async () => {
+    const h = build(base);
+    h.setState(null, 'OFF');
+    await h.cart.clearOrdered(USER, ['ci1']);
+    expect(h.state()).toEqual({ code: null, source: null });
+  });
+
+  it('cờ TẮT: không đọc ví, không ghi giỏ', async () => {
+    const h = build({ ...base, flag: false });
+    await h.auto.apply(USER, undefined);
+    expect(h.state()).toEqual({ code: null, source: null });
+    expect(h.queries()).toBe(0);
+  });
+
+  it('hàng đang Giờ vàng, hoặc mã không áp được: không áp gì', async () => {
+    const flash = build({ ...base, flashPrice: 70_000 });
+    await flash.auto.apply(USER, undefined);
+    expect(flash.state().code).toBeNull();
+    const none = build({ ...base, coupons: [row('MIN', 'PERCENT', 10, { minOrder: 900_000 })] });
+    await none.auto.apply(USER, undefined);
+    expect(none.state().code).toBeNull();
+  });
+
+  it('phân loại trong giỏ khác phân loại thẻ đã hiện giá: không áp', async () => {
+    const h = build(base);
+    h.lines.splice(0, 1, { id: 'ci9', variationId: 'v9', quantity: 1 });
+    await h.auto.apply(USER, undefined);
+    expect(h.state().code).toBeNull();
+  });
+
+  it('cùng sản phẩm nhưng khách thêm phân loại KHÁC phân loại thẻ đã hiện giá: không áp (không ai thấy giá đó)', async () => {
+    const h = build(base);
+    h.lines.splice(0, 1, { id: 'ci7', variationId: 'v7', quantity: 1, productId: 'p1' });
+    await h.auto.apply(USER, undefined);
+    expect(h.state().code).toBeNull();
+  });
+
+  it('ô mã đổi giữa lúc đọc và lúc ghi (tab khác vừa chọn mã): không ghi đè', async () => {
+    const h = build(base);
+    h.setState('LOW', null);
+    await h.cart.setAutoCoupon(USER, 'HIGH', { code: null, source: null });
+    expect(h.state()).toEqual({ code: 'LOW', source: null });
+  });
+
+  it('lỗi của việc tự áp không làm hỏng việc thêm giỏ', async () => {
+    const h = build(base);
+    h.cart.setAfterAddHook(async () => {
+      throw new Error('boom');
+    });
+    await expect((h.cart as unknown as { runAfterAdd: (u: string) => Promise<void> }).runAfterAdd(USER)).resolves.toBeUndefined();
   });
 });

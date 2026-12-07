@@ -55,7 +55,8 @@ describe('pickBestVoucher: chọn mã cho số giảm lớn nhất, xác định
 
   it('trần giảm (maxDiscount) và giảm tiền mặt không vượt giá', () => {
     expect(pickBestVoucher('p1', 100_000, [coupon({ value: 50, maxDiscount: 8_000 })])?.price).toBe(92_000);
-    expect(pickBestVoucher('p1', 5_000, [coupon({ type: 'AMOUNT', value: 20_000 })])?.price).toBe(2_500);
+    expect(pickBestVoucher('p1', 5_000, [coupon({ type: 'AMOUNT', value: 20_000 })])).toBeNull();
+    expect(pickBestVoucher('p1', 5_000, [coupon({ type: 'AMOUNT', value: 2_500 })])?.price).toBe(2_500);
   });
 
   it('không mã nào giảm > 0: không có giá thành viên', () => {
@@ -307,14 +308,14 @@ describe('MemberPricingService.prices: giá hiện không bao giờ thấp hơn 
     expect(one(await svc.prices('u1', ['p1']))?.voucher.perOrder).toBe(false);
   });
 
-  it('admin nâng trần gộp lên 100%: vẫn kẹp ≤ 50% giá, không bao giờ 0đ', async () => {
+  it('admin nâng trần gộp lên 100%, mã quá nửa giá: bỏ mã (không hiện số khác số giỏ thu), không bao giờ 0đ', async () => {
     const { svc } = setup({
       orders: true,
       redeemPct: 1,
-      wallet: [coupon({ type: 'AMOUNT', value: 50_000 })],
+      wallet: [coupon({ code: 'HUGE', type: 'AMOUNT', value: 50_000 }), coupon({ code: 'OK', type: 'AMOUNT', value: 15_000 })],
       products: [{ id: 'p1', basePrice: 40_000, salePrice: null, storefrontId: null }],
     });
-    expect(one(await svc.prices('u1', ['p1']))).toMatchObject({ price: 20_000, voucher: { discount: 20_000 } });
+    expect(one(await svc.prices('u1', ['p1']))).toMatchObject({ price: 25_000, voucher: { code: 'OK', discount: 15_000 } });
   });
 
   it('trần gộp đặt 0%: không có giá thành viên', async () => {
@@ -373,26 +374,23 @@ describe('MemberPricingService.prices: perOrder, nửa giá niêm yết, nạp D
     expect((await zero.svc.prices('u1', ['p1'])).items[0]?.voucher.perOrder).toBe(false);
   });
 
-  it('kẹp 50% tính trên giá niêm yết gạch ngang: niêm yết 200.000đ, bán 120.000đ, voucher 20% hiện 100.000đ', async () => {
+  it('nửa giá tính trên giá niêm yết gạch ngang: mã làm giá xuống dưới nửa niêm yết bị bỏ', async () => {
     const { svc } = setup({
       orders: true,
       redeemPct: 0.5,
-      wallet: [coupon({ value: 20 })],
+      wallet: [coupon({ code: 'P20', value: 20 }), coupon({ code: 'P10', value: 10 })],
       products: [{ id: 'p1', basePrice: 200_000, salePrice: 120_000, storefrontId: null }],
     });
     const it = (await svc.prices('u1', ['p1'])).items[0];
-    expect(it).toMatchObject({ retailPrice: 120_000, price: 100_000, voucher: { discount: 20_000 } });
+    expect(it).toMatchObject({ retailPrice: 120_000, price: 108_000, voucher: { code: 'P10', discount: 12_000 } });
     expect(it!.price).toBeGreaterThanOrEqual(Math.ceil(200_000 / 2));
   });
 
-  it('niêm yết lẻ: giá hiện >= ceil(niêm yết / 2), làm tròn về phía không rò', async () => {
-    const { svc } = setup({
-      orders: true,
-      redeemPct: 1,
-      wallet: [coupon({ type: 'AMOUNT', value: 50_000 })],
-      products: [{ id: 'p1', basePrice: 200_001, salePrice: 120_000, storefrontId: null }],
-    });
-    expect((await svc.prices('u1', ['p1'])).items[0]?.price).toBe(100_001);
+  it('niêm yết lẻ: giảm đúng tới ceil(niêm yết / 2) thì nhận, hơn 1đ thì bỏ', async () => {
+    const at = (value: number) =>
+      setup({ orders: true, redeemPct: 1, wallet: [coupon({ type: 'AMOUNT', value })], products: [{ id: 'p1', basePrice: 200_001, salePrice: 120_000, storefrontId: null }] });
+    expect((await at(19_999).svc.prices('u1', ['p1'])).items[0]?.price).toBe(100_001);
+    expect((await at(20_000).svc.prices('u1', ['p1'])).items).toEqual([]);
   });
 
   it('giá bán đã bằng nửa niêm yết: không còn chỗ giảm, không có giá thành viên', async () => {

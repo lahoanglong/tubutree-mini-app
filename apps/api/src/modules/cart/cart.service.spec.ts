@@ -913,7 +913,7 @@ describe('CartService guard tồn kho', () => {
     expect(validateAndCompute).toHaveBeenCalledWith('SAVE', 'u1', 100000, [{ productId: 'p2', total: 100000 }]);
     expect(validateAndCompute).not.toHaveBeenCalledWith('SAVE', 'u1', 180000, expect.anything());
     // Lưu mã đã chuẩn hoá (ADMINOPS-7) — giỏ/đơn luôn mang đúng Coupon.code.
-    expect(prisma.cart.upsert).toHaveBeenCalledWith({ where: { userId: 'u1' }, update: { couponCode: 'SAVE' }, create: { userId: 'u1', couponCode: 'SAVE' } });
+    expect(prisma.cart.upsert).toHaveBeenCalledWith({ where: { userId: 'u1' }, update: { couponCode: 'SAVE', couponSource: null }, create: { userId: 'u1', couponCode: 'SAVE' } });
   });
 
   describe('D2-03: gõ mã thẻ hộp hàng (mã CLAIM) ở giỏ', () => {
@@ -946,7 +946,7 @@ describe('CartService guard tồn kho', () => {
       );
       expect(claimHiddenForCart).toHaveBeenCalledWith('u1', 'SHOPEE-AB12');
       expect(order.slice(0, 2)).toEqual(['claim', 'validate']);
-      expect(prisma.cart.upsert).toHaveBeenCalledWith({ where: { userId: 'u1' }, update: { couponCode: 'SHOPEE-AB12' }, create: { userId: 'u1', couponCode: 'SHOPEE-AB12' } });
+      expect(prisma.cart.upsert).toHaveBeenCalledWith({ where: { userId: 'u1' }, update: { couponCode: 'SHOPEE-AB12', couponSource: null }, create: { userId: 'u1', couponCode: 'SHOPEE-AB12' } });
     });
 
     it('nhận mã bị từ chối (thẻ đã có người nhận, khách cũ...) → báo đúng lý do, không lưu mã vào giỏ', async () => {
@@ -1407,7 +1407,7 @@ describe('CartService.clearOrdered (dọn giỏ sau khi đặt cả giỏ)', () 
     };
     await new CartService({} as PrismaService, coupons, config, flash, analytics, combo).clearOrdered('u1', ['i1', 'i2'], tx as never);
     expect(tx.cartItem.deleteMany).toHaveBeenCalledWith({ where: { cartId: 'c1', id: { in: ['i1', 'i2'] } } });
-    expect(tx.cart.update).toHaveBeenCalledWith({ where: { id: 'c1' }, data: { couponCode: null } });
+    expect(tx.cart.update).toHaveBeenCalledWith({ where: { id: 'c1' }, data: { couponCode: null, couponSource: null } });
   });
 });
 

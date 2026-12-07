@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional, Logger } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { CART_WAITING_ENABLED_KEY, cartLineStock, strikePrice, type QuantityTier } from '@tubutree/shared-types';
 import { applyQuantityTiers, effectiveQuantityTiers, loadDefaultQuantityTiers } from '../pricing/quantity-tiers';
@@ -529,6 +529,7 @@ export class CartService {
         },
       });
     });
+    await this.runAfterAdd(userId, storefrontSlug);
     return this.getCart(userId, storefrontSlug);
   }
 
@@ -608,6 +609,7 @@ export class CartService {
         })),
       );
     });
+    await this.runAfterAdd(userId);
     return outcomes;
   }
 
@@ -673,6 +675,7 @@ export class CartService {
           })),
         );
       });
+      await this.runAfterAdd(userId, storefrontSlug);
     }
     return this.getCart(userId, storefrontSlug);
   }
@@ -760,7 +763,7 @@ export class CartService {
       // Combo chỉ áp khi giỏ đủ bộ sản phẩm của nó: mua một phần giỏ ("Mua ngay", bỏ chọn món) phần hàng tính mã có thể CAO hơn cả giỏ.
       // Mã chỉ hụt đơn tối thiểu vì combo (trước combo vẫn đạt) thì giữ lại, giỏ báo giảm 0đ kèm lời báo như mã đang giữ.
       if (err instanceof CouponMinOrderError && hasCombo && (await this.meetsMinOrderBeforeCombo(normalized, userId, cart.items))) {
-        await this.prisma.cart.upsert({ where: { userId }, update: { couponCode: normalized }, create: { userId, couponCode: normalized } });
+        await this.prisma.cart.upsert({ where: { userId }, update: { couponCode: normalized, couponSource: null }, create: { userId, couponCode: normalized } });
         return this.priceCart(userId, slug);
       }
       if (err instanceof CouponMinOrderError && (await this.meetsMinOrderWithFlash(normalized, userId, cart, hasCombo))) {
@@ -776,7 +779,7 @@ export class CartService {
       }
       throw err;
     }
-    await this.prisma.cart.upsert({ where: { userId }, update: { couponCode: normalized }, create: { userId, couponCode: normalized } });
+    await this.prisma.cart.upsert({ where: { userId }, update: { couponCode: normalized, couponSource: null }, create: { userId, couponCode: normalized } });
     return this.priceCart(userId, slug);
   }
 
@@ -813,11 +816,60 @@ export class CartService {
     }
   }
 
+  /** Việc chạy sau khi khách THÊM hàng; module khác đăng ký, giỏ không biết nó làm gì. */
+  private afterAdd: ((userId: string, storefrontSlug?: string) => Promise<void>) | null = null;
+
+  setAfterAddHook(hook: (userId: string, storefrontSlug?: string) => Promise<void>): void {
+    this.afterAdd = hook;
+  }
+
+  /** Lỗi của việc phụ không được làm hỏng việc thêm giỏ: hàng đã ghi xong, chỉ ghi log. */
+  private async runAfterAdd(userId: string, storefrontSlug?: string): Promise<void> {
+    if (!this.afterAdd) return;
+    try {
+      await this.afterAdd(userId, storefrontSlug);
+    } catch (err) {
+      new Logger(CartService.name).warn(`Việc sau khi thêm giỏ lỗi: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  /** Ô mã và các dòng giỏ, đủ để quyết có tự áp mã hay không. */
+  async autoCouponState(userId: string): Promise<{ code: string | null; source: string | null; lines: { productId: string; variationId: string }[] }> {
+    const [cart, items] = await Promise.all([
+      this.prisma.cart.findUnique({ where: { userId }, select: { couponCode: true, couponSource: true } }),
+      this.prisma.cartItem.findMany({ where: { cart: { userId } }, select: { variationId: true, variation: { select: { productId: true } } } }),
+    ]);
+    return { code: cart?.couponCode ?? null, source: cart?.couponSource ?? null, lines: items.map((i) => ({ productId: i.variation.productId, variationId: i.variationId })) };
+  }
+
+  /** Số tiền từng mã thật sự giảm trên giỏ hiện tại, cùng phần hàng tính mã và cùng trần như `priceCart`. Mã bị từ chối không có trong kết quả. */
+  async couponDiscounts(userId: string, codes: readonly string[], storefrontSlug?: string): Promise<Map<string, number>> {
+    const slug = await this.attributedSlug(userId, storefrontSlug);
+    const cart = await this.priceCart(userId, slug);
+    const cap = combinedRedeemCap(cart.subtotal, await loadRedeemPct(this.config));
+    const out = new Map<string, number>();
+    for (const code of codes) {
+      const { goodsAfterCombo, couponLines } = await this.couponBaseAfterCombo(cart.items, userId, slug, { code });
+      try {
+        const r = await this.coupons.validateAndCompute(code, userId, goodsAfterCombo, couponLines);
+        out.set(code, Math.min(r.discount, goodsAfterCombo, cap));
+      } catch (err) {
+        if (!(err instanceof BadRequestException)) throw err;
+      }
+    }
+    return out;
+  }
+
+  /** Ghi mã tự áp CHỈ khi ô mã vẫn y như lúc đã đọc: khách vừa chọn hoặc gỡ mã ở tab khác thì thôi. */
+  async setAutoCoupon(userId: string, code: string, previous: { code: string | null; source: string | null }): Promise<void> {
+    await this.prisma.cart.updateMany({ where: { userId, couponCode: previous.code, couponSource: previous.source }, data: { couponCode: code, couponSource: 'AUTO' } });
+  }
+
   async removeCoupon(userId: string, storefrontSlug?: string) {
     // updateMany (không phải update) — user chưa từng thao tác giỏ hàng thì chưa có row Cart,
     // `update({ where: { userId } })` sẽ ném P2025 (record not found) và trả 500 cho một thao
     // tác lẽ ra vô hại (không có coupon nào để gỡ). updateMany no-op an toàn khi 0 dòng khớp.
-    await this.prisma.cart.updateMany({ where: { userId }, data: { couponCode: null } });
+    await this.prisma.cart.updateMany({ where: { userId }, data: { couponCode: null, couponSource: 'OFF' } });
     return this.getCart(userId, storefrontSlug);
   }
 
@@ -829,7 +881,7 @@ export class CartService {
     const cart = await db.cart.findUnique({ where: { userId } });
     if (!cart) return;
     await db.cartItem.deleteMany({ where: { cartId: cart.id, id: { in: itemIds } } });
-    await db.cart.update({ where: { id: cart.id }, data: { couponCode: null } });
+    await db.cart.update({ where: { id: cart.id }, data: { couponCode: null, couponSource: null } });
   }
 }
 
