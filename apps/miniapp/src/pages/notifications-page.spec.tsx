@@ -258,6 +258,28 @@ describe('Trang Thông báo: chi tiết thông báo', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /Đơn TT001 đã được xác nhận/ })).toBeNull());
   });
 
+  it('xoá một tin thất bại: chi tiết giữ mở, lời báo hiện trong chi tiết, tin còn trong danh sách; lời báo không theo sang tin khác', async () => {
+    mocks.deleteNotification.mockRejectedValueOnce(new Error('Máy chủ bận'));
+    renderPage();
+    const dialog = await openRow('Đơn TT001 đã được xác nhận');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xoá thông báo này' }));
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('alert')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: /Đơn TT001 đã được xác nhận/, hidden: true })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Quay lại/ }));
+    const other = await openRow('Bạn nhận thêm 50 điểm Xanh');
+    expect(within(other).queryByRole('alert')).toBeNull();
+  });
+
+  it('"Xoá tin đã đọc" thất bại: tin còn nguyên và có lời báo ngay dưới hàng lọc nhóm', async () => {
+    mocks.clearReadNotifications.mockRejectedValueOnce(new Error('Máy chủ bận'));
+    renderPage();
+    await screen.findByRole('button', { name: /Đơn TT001/ });
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá tin đã đọc' }));
+    await waitFor(() => expect(document.querySelector('[data-notification-groups] + [role="alert"]')).not.toBeNull());
+    expect(screen.getByRole('button', { name: /50 điểm Xanh/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Xoá tin đã đọc' })).toBeInTheDocument();
+  });
+
   it('chạm tin đã đọc: không gọi đánh dấu đã đọc', async () => {
     renderPage();
     await openRow('Bạn nhận thêm 50 điểm Xanh');
