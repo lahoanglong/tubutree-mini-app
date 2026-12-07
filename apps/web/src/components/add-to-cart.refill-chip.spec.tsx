@@ -45,7 +45,7 @@ const BOTTLES = [
 const PAIR: RefillOfferDTO = {
   productId: 'p-refill',
   slug: 'refill-nuoc-rua-chen-fuwa3e-10l',
-  name: 'Refill Nước rửa chén Fuwa3e 10L',
+  name: 'Túi Refill Nước rửa chén Fuwa3e 10L',
   thumbnail: null,
   variationId: 'v-refill',
   price: 890_000,

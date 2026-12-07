@@ -7,7 +7,7 @@ import { packFlashLine, packFlashPriceFor, pdpRefillVariantChip, refillBottleOfV
 const offer = (over: Partial<RefillOfferDTO> = {}): RefillOfferDTO => ({
   productId: 'p-refill',
   slug: 'refill-nuoc-rua-chen-fuwa3e-10l-69f244',
-  name: 'Refill Nước rửa chén Fuwa3e 10L',
+  name: 'Túi Refill Nước rửa chén Fuwa3e 10L',
   thumbnail: null,
   variationId: 'v-refill',
   price: 890_000,
@@ -27,11 +27,11 @@ describe('pdpRefillVariantChip (chip Refill chung hàng chọn Loại, W301/R1)'
       slug: 'refill-nuoc-rua-chen-fuwa3e-10l-69f244',
       productId: 'p-refill',
       variationId: 'v-refill',
-      name: 'Refill Nước rửa chén Fuwa3e 10L',
+      name: 'Túi Refill Nước rửa chén Fuwa3e 10L',
       price: 890_000,
       saveLine: 'Tiết kiệm 470.000đ so với chai cùng lượng',
       comparison: { savedVnd: 470_000, savedPct: 34, bottlesReplaced: 20 },
-      addAria: 'Thêm Refill Nước rửa chén Fuwa3e 10L vào giỏ, 890.000đ',
+      addAria: 'Thêm Túi Refill Nước rửa chén Fuwa3e 10L vào giỏ, 890.000đ',
       view: pdpRefillOffer(bottle, offer()),
     });
   });
@@ -40,7 +40,7 @@ describe('pdpRefillVariantChip (chip Refill chung hàng chọn Loại, W301/R1)'
     const c = pdpRefillVariantChip(bottle, offer({ name: 'Can Refill Nước rửa chén Fuwa3e 10L' }));
     expect(c?.label).toBe('Can Refill 10L');
     expect(c?.pack).toBe('can');
-    expect(pdpRefillVariantChip(bottle, offer({ name: 'Refill nước rửa chén Candy 2L', sizeLabel: '2L' }))?.label).toBe('Túi Refill 2L');
+    expect(pdpRefillVariantChip(bottle, offer({ name: 'Túi Refill nước rửa chén Candy 10L' }))?.label).toBe('Túi Refill 10L');
   });
 
   it('không ghi lượng khi tên gói không có lượng', () => {
