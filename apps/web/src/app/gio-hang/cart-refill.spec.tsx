@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   order: [] as string[],
   afterAdd: null as unknown,
   afterRemove: null as unknown,
+  addFails: false,
   pairs: vi.fn<(ids: readonly string[]) => Promise<unknown>>(),
   track: vi.fn(),
 }));
@@ -41,6 +42,7 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
     throw new Error('chưa mock');
   },
   addToCart: async (v: string, q: number) => {
+    if (state.addFails) throw new Error('mất mạng');
     state.order.push(`add:${v}x${q}`);
     state.cart = state.afterAdd;
     return state.afterAdd;
@@ -83,6 +85,7 @@ beforeEach(() => {
   sessionStorage.clear();
   state.on = true;
   state.order = [];
+  state.addFails = false;
   state.cart = cartOf([BOTTLE]);
   state.pairs.mockReset();
   state.pairs.mockResolvedValue({ 'p-bottle': OFFER });
@@ -131,6 +134,23 @@ describe('/gio-hang: đổi dòng chai sang gói Refill (catalog.refill_first_en
     await flush(8);
     expect(state.order).toEqual(['add:v-bottlex2', 'remove:ci-refill']);
     expect(state.track).toHaveBeenCalledWith('refill_swap_undone', { surface: 'cart' });
+  });
+
+  it('đổi Refill lỗi: lời báo là toast cố định ngoài vùng role=status, có nút Đóng', async () => {
+    state.addFails = true;
+    const { container } = await mount();
+    click(link(container));
+    await flush();
+    click(buttonByText('Đổi sang Refill'));
+    await flush(8);
+    const toast = container.querySelector('[data-testid="cart-undo-error"]');
+    expect(toast).not.toBeNull();
+    expect(toast!.getAttribute('role')).toBe('alert');
+    expect(container.querySelector('[data-testid="undo-region"]')!.contains(toast)).toBe(false);
+    expect(toast!.className).toContain('fixed');
+    click(toast!.querySelector('button'));
+    await flush(2);
+    expect(container.querySelector('[data-testid="cart-undo-error"]')).toBeNull();
   });
 
   it('gói refill hết hàng: không mời đổi', async () => {

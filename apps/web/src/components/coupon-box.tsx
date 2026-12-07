@@ -185,7 +185,12 @@ export function CouponBox({
   const [applyWarning, setApplyWarning] = useState<string | null>(null);
   // Lời báo tự tắt nhưng dừng đồng hồ khi trỏ/focus đang ở trên nó (WCAG 2.2.1); `warnSeq` đếm lại khi cùng một chữ được báo lần nữa.
   const [warnSeq, setWarnSeq] = useState(0);
-  const warnHold = useAutoDismiss(!!applyWarning, APPLY_WARNING_MS, () => setApplyWarning(null), warnSeq);
+  // Mã đã nằm trong giỏ mà vẫn giảm 0: lời báo "chưa được áp dụng" ở lại (không thì 5 giây sau chip mã hiện như đã áp mà không có số tiền). Mã bắt đầu giảm (vd đổi địa chỉ làm phí ship > 0) thì lời báo bị xoá.
+  const heldZero = !!currentCode && appliedDiscount === 0;
+  const warnHold = useAutoDismiss(!!applyWarning && !heldZero, APPLY_WARNING_MS, () => setApplyWarning(null), warnSeq);
+  useEffect(() => {
+    if (appliedDiscount > 0) setApplyWarning(null);
+  }, [appliedDiscount]);
   const showApplyWarning = (text: string | null) => {
     setApplyWarning(text);
     setWarnSeq((n) => n + 1);

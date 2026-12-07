@@ -229,7 +229,7 @@ describe('/gio-hang — thanh dính đáy', () => {
     expect(btn.disabled).toBe(false);
     expect(btn.className).toContain('flex-[1_0_100%]');
     const hint = bar(c)!.querySelector<HTMLElement>('[role="status"]')!;
-    expect(hint.textContent).toBe('"Xà phòng" đã hết hàng, được giữ lại trong giỏ.');
+    expect(hint.textContent).toBe('1 sản phẩm đã hết hàng, được giữ lại trong giỏ.');
     expect(btn.getAttribute('aria-describedby')).toBe(hint.id);
     click(btn);
     await flush(3);

@@ -47,7 +47,7 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
   },
 }));
 
-import { MutationObserver, QueryClient, useQuery } from '@tanstack/react-query';
+import { MutationObserver, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { cartKey } from '@/lib/cart-key';
 import { ApiError, NetworkError } from '@/lib/client-api';
 import { useCartWrite } from '@/lib/use-cart-write';
@@ -992,6 +992,39 @@ describe('CouponBox — báo mã chưa áp dụng theo lý do máy chủ', () =>
       await flush(6);
       expect(r.container.querySelector('[data-testid="coupon-removed-notice"] button')).toBeNull();
     });
+  });
+
+  it('giỏ đã giữ mã mà mã giảm 0: lời báo ở lại sau 5 giây, mất khi mã bắt đầu giảm', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      state.coupons = [c('FS', { type: 'FREESHIP', value: 15000, maxDiscount: null })];
+      state.previews.mockResolvedValue([{ code: 'FS', eligible: false, reason: REASON, discount: 0 }]);
+      state.applyCart = { couponCode: 'FS', freeship: true };
+      const props = { subtotal: 300000, shippingFee: 0, preview: { addressId: 'a1' } } as const;
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+      const r = render(<CouponBox currentCode={null} {...props} />, client);
+      mounted.push(r);
+      await flush(8);
+      const box = r.container;
+      click(box.querySelector<HTMLButtonElement>('button[aria-controls="coupon-panel"]')!);
+      typeInto(box.querySelector('input[name="coupon-code"]'), 'fs');
+      click(byText(box, 'button', 'Áp dụng'));
+      await flush(6);
+      // Giỏ trả mã về cho trang: currentCode có giá trị, đồng hồ dừng.
+      act(() => r.root.render(<QueryClientProvider client={client}><CouponBox currentCode="FS" {...props} /></QueryClientProvider>));
+      await flush(4);
+      expect(warn(box)).not.toBeNull();
+      await vi.advanceTimersByTimeAsync(20_000);
+      await flush(2);
+      expect(warn(box)).not.toBeNull();
+      expect(warn(box)!.textContent).toBe(`Mã chưa được áp dụng cho đơn này: ${REASON}`);
+      // Đổi địa chỉ làm phí ship > 0: mã bắt đầu giảm thì lời báo bị xoá.
+      act(() => r.root.render(<QueryClientProvider client={client}><CouponBox currentCode="FS" appliedDiscount={15000} {...props} shippingFee={15000} /></QueryClientProvider>));
+      await flush(4);
+      expect(warn(box)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('lời báo tự tắt sau 5 giây', async () => {

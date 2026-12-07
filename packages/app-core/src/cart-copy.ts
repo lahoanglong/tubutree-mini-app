@@ -12,6 +12,10 @@ export function cartOutOfStockBlocked(names: string[]): string {
   return `${names.map((n) => `"${n}"`).join(', ')} đã hết hàng. Bỏ chọn hoặc xoá ${names.length > 1 ? 'các sản phẩm' : 'sản phẩm'} này để thanh toán.`;
 }
 
+export function cartSoldOutCount(n: number, kept: boolean): string {
+  return kept ? `${n} sản phẩm đã hết hàng, được giữ lại trong giỏ.` : `${n} sản phẩm đã hết hàng. Bỏ chọn hoặc xoá để thanh toán.`;
+}
+
 export const CART_EMPTY = {
   heading: 'Giỏ hàng đang trống',
   body: 'Khám phá sản phẩm Tubu chọn riêng cho bạn',
