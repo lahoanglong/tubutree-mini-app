@@ -57,6 +57,7 @@ import { RecentlyViewedRail } from './recently-viewed-rail';
 import { SuggestedRail } from './suggested-rail';
 import { loadErrorText } from '@/lib/error-text';
 import { announcePdpNavigation } from '@/components/skeletons/pdp-nav-event';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 // Sheet lọc và danh sách gợi ý chỉ hiện sau khi khách chạm: tách khỏi JS tải lần đầu của /san-pham. Hai chunk được nạp ngay khi mã trang chạy trên trình
 // duyệt (trước cả hydrate), để chạm "Lọc" hay ô tìm (vào từ ô tìm của Trang chủ, `?focus=search`) lần đầu không phải chờ thêm một lượt mạng.
@@ -358,11 +359,11 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
   const h1Text = hubState
     ? browseText.title
     : state.q
-      ? fillCopy('browse.resultsFor', { q: state.q })
-      : (listTitle ?? (state.category || state.segment ? browseText.title : fillCopy('browse.allTitle')));
+      ? fillWebCopy('browse.resultsFor', { q: state.q })
+      : (listTitle ?? (state.category || state.segment ? browseText.title : fillWebCopy('browse.allTitle')));
   const nodes = state.category && !state.q ? categoryTrail(categoriesQ.data, state.category) : [];
   const trail: BreadcrumbItem[] = [
-    { label: fillCopy('browse.crumbHome'), href: '/' },
+    { label: fillWebCopy('browse.crumbHome'), href: '/' },
     { label: browseText.title, href: hubState ? undefined : BROWSE_PATH },
     ...(hubState
       ? []

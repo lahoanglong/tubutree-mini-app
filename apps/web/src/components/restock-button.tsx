@@ -19,6 +19,7 @@ import { loginHref } from '@/lib/return-to';
 import { actionErrorText } from '@/lib/error-text';
 import { clearPendingRestock, rememberPendingRestock, takePendingRestock } from '@/lib/pending-restock';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 interface ToggleVars {
   variationId: string;
@@ -121,7 +122,7 @@ export function useRestock({
   const press = () => {
     if (view.kind === 'off' || phase === 'loading') return;
     if (phase === 'unavailable') {
-      onNotice(fillCopy('restock.offline'), false);
+      onNotice(fillWebCopy('restock.offline'), false);
       return;
     }
     if (phase === 'guest') {

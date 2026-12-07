@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import type { RefillSwapSurface } from '@tubutree/shared-types';
 import type { PdpRefillOfferView } from '@tubutree/app-core/refill/refill-saving';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { useQuickAdd } from '@/app/tai-khoan/yeu-thich/quick-add';
 import { trackWebEvent } from '@/lib/analytics';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -14,6 +13,7 @@ import { playCartFeedback } from '@/lib/cart-feedback';
 import { useGuestCartFlag } from '@/lib/guest-cart/flag';
 import { addGuestLine, GUEST_CART_MAX_LINES } from '@/lib/guest-cart/store';
 import { loginHref, rememberPendingAdd } from '@/lib/return-to';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 /** Giỏ khách ghi đồng bộ (không có lệnh mạng để khoá): hai chạm trong khoảng này là chạm đúp, không phải thêm hai gói. */
 const GUEST_TAP_GAP_MS = 600;
@@ -64,7 +64,7 @@ export function useRefillOfferAdd(surface: RefillSwapSurface, staleKey: readonly
         return;
       }
       if (res.reason !== 'storage') {
-        quick.notify({ ok: false, text: res.reason === 'full' ? fillCopy('guestCart.full', { n: GUEST_CART_MAX_LINES }) : fillCopy('guestCart.atMax') });
+        quick.notify({ ok: false, text: res.reason === 'full' ? fillWebCopy('guestCart.full', { n: GUEST_CART_MAX_LINES }) : fillWebCopy('guestCart.atMax') });
         return;
       }
     }

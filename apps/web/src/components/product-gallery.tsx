@@ -15,6 +15,7 @@ import { usePdpSelection } from '@/components/pdp-selection';
 import { coreHttp } from '@/lib/core-http';
 import { cappedSrcSet, useSizedImage } from '@/lib/image-src';
 import { FROM_MD_MEDIA as WIDE_MEDIA, PDP_MAIN_IMAGE_SIZES, PHONE_MEDIA } from '@/lib/image-sizes';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 /** Bề rộng ảnh chính lớn nhất (CSS px): máy tính bảng dọc, 767px tràn mép. */
 const MAIN_IMAGE_WIDTH = 600;
@@ -221,7 +222,7 @@ export default function ProductGallery({
               <button
                 type="button"
                 onClick={() => go(i)}
-                aria-label={m.kind === 'image' ? `Xem ảnh ${i + 1}` : fillCopy('pdp.videoThumb')}
+                aria-label={m.kind === 'image' ? `Xem ảnh ${i + 1}` : fillWebCopy('pdp.videoThumb')}
                 aria-pressed={i === active}
                 className={`relative flex h-14 min-h-11 w-14 min-w-11 items-center justify-center overflow-hidden rounded-control border-2 bg-stone-0 ${
                   i === active ? 'border-forest-600' : 'border-stone-200'

@@ -4,6 +4,7 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { ogBase, OG_IMAGE, withBrand } from './og';
 import { breadcrumbJsonLd } from './product-seo';
 import { SITE_URL } from './site';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 /** Mục "Video mẹo" của Cẩm nang (chỉ web; Mini App là màn lướt `/clips`). API ở `apps/api/src/modules/clips`. */
 export const VIDEO_PATH = '/cam-nang/video';
@@ -34,7 +35,7 @@ const titleOf = (c: Pick<ClipCard, 'title' | 'caption'>): string => clipLabel(c)
  */
 export function clipMetadata(c: ClipCard): Metadata {
   const title = titleOf(c);
-  const description = c.caption.trim() || fillCopy('clip.intro');
+  const description = c.caption.trim() || fillWebCopy('clip.intro');
   if (!c.indexable) return { title, description, robots: { index: false, follow: true } };
   const path = clipPath(c.id);
   return {
@@ -47,7 +48,7 @@ export function clipMetadata(c: ClipCard): Metadata {
 
 /** Vệt breadcrumb: Trang chủ › Cẩm nang › Video mẹo › tên video. */
 export const clipCrumbs = (c: Pick<ClipCard, 'id' | 'title' | 'caption'>) => [
-  { name: fillCopy('browse.crumbHome'), href: '/' },
+  { name: fillWebCopy('browse.crumbHome'), href: '/' },
   { name: fillCopy('guide.title'), href: '/cam-nang' },
   { name: fillCopy('clip.title'), href: VIDEO_PATH },
   { name: titleOf(c), href: clipPath(c.id) },

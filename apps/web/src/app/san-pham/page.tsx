@@ -4,7 +4,6 @@ import { fetchBrands, fetchCatalog, fetchCategories } from '@tubutree/app-core/a
 import { fetchBestSellers } from '@tubutree/app-core/api/browse';
 import { canonicalBrandName } from '@tubutree/app-core/brand-origins';
 import { categoryTrail } from '@tubutree/app-core/browse/category-tree';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { shelf } from '@tubutree/app-core/merch/shelves';
 import { fetchRefillLanding } from '@tubutree/app-core/refill/refill-landing';
 import BrowseView, { type BrowseInitial } from '@/components/catalog/browse-view';
@@ -18,6 +17,7 @@ import { jsonLdScript, type SeoClaimOptions } from '@/lib/product-seo';
 import { browseCollectionJsonLd, withBrowseSocial } from '@/lib/seo/browse-structured-data';
 import { BROWSE_PATH, PAGE_LIMIT, appendForeignParams, isBrowseHub, isBrowseRoot, parseSearchState, serializeSearchState, toCatalogQuery, type SearchState } from '@/lib/search-state';
 import { PAGE_WIDE } from '@/lib/page-frame';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 export const revalidate = 300;
 
@@ -136,7 +136,7 @@ function redirectToLastPage(state: SearchState, total: number, params: URLSearch
  */
 function breadcrumbOf(meta: Metadata | null, params: URLSearchParams, stateBrands: string[], categories: CategoryTree | undefined) {
   if (!meta?.alternates?.canonical) return null;
-  const home = fillCopy('browse.crumbHome');
+  const home = fillWebCopy('browse.crumbHome');
   const categoryId = params.get('category');
   if (categoryId) {
     const trail = categoryTrail(categories, categoryId);

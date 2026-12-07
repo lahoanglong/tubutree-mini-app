@@ -16,6 +16,7 @@ import { loginHref } from './return-to';
 import { serverRejectedState } from './server-rejected-state';
 import { settleWithin } from './settle-within';
 import { addAllToCart } from './shop-combo';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 export interface BundleAdd {
   /** Khoá riêng của lần thêm (id combo hay 'addons'): `busyId` và `result.id` trả lại để chỉ đúng nút/khối đó đổi. */
@@ -116,7 +117,7 @@ export function useBundleAdd(staleKeys: readonly (readonly unknown[])[]) {
           return;
         }
         if (res.reason !== 'storage') {
-          setResult({ id: v.id, ok: false, text: res.reason === 'full' ? fillCopy('guestCart.full', { n: GUEST_CART_MAX_LINES }) : fillCopy('guestCart.atMax') });
+          setResult({ id: v.id, ok: false, text: res.reason === 'full' ? fillWebCopy('guestCart.full', { n: GUEST_CART_MAX_LINES }) : fillWebCopy('guestCart.atMax') });
           return;
         }
       }

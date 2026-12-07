@@ -49,6 +49,7 @@ import { GUEST_CART_KEY } from '@/lib/guest-cart/store';
 import { GUEST_MERGE_NOTE_KEY } from '@/lib/guest-cart/after-login';
 import { GUEST_REORDER_NOTE_KEY } from '@/lib/guest-cart/reorder';
 import { GUEST_MERGE_CLAIM_KEY, resetGuestMergeForTest } from '@/lib/guest-cart/merge';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 const PRODUCT = {
   id: 'p1',
@@ -274,8 +275,8 @@ describe('/gio-hang — đã đăng nhập, lời báo gộp giỏ khách', () =
     const c = await mount(clientWith(true), (el) => !!el.querySelector('[data-testid="guest-merge-note"]'));
     const note = c.querySelector('[data-testid="guest-merge-note"]')!;
     expect(note.getAttribute('role')).toBe('status');
-    expect(note.textContent).toContain(fillCopy('guestCart.mergeFailed', { n: 1 }));
-    expect(note.textContent).toContain(fillCopy('guestCart.mergeReduced', { n: 2 }));
+    expect(note.textContent).toContain(fillWebCopy('guestCart.mergeFailed', { n: 1 }));
+    expect(note.textContent).toContain(fillWebCopy('guestCart.mergeReduced', { n: 2 }));
     expect(sessionStorage.getItem(GUEST_MERGE_NOTE_KEY)).toBeNull();
     expect(c.querySelector('[data-testid="cart-line"]')).not.toBeNull();
   });
@@ -298,7 +299,7 @@ describe('/gio-hang — đã đăng nhập, lời báo gộp giỏ khách', () =
     expect(localStorage.getItem(GUEST_CART_KEY)).toBeNull();
     expect(sessionStorage.getItem(GUEST_MERGE_CLAIM_KEY)).toBeNull();
     const note = c.querySelector('[data-testid="guest-merge-note"]')!;
-    expect(note.textContent).toContain(fillCopy('guestCart.mergeFailed', { n: 1 }));
+    expect(note.textContent).toContain(fillWebCopy('guestCart.mergeFailed', { n: 1 }));
     expect(sessionStorage.getItem(GUEST_MERGE_NOTE_KEY)).toBeNull();
   });
 
@@ -307,7 +308,7 @@ describe('/gio-hang — đã đăng nhập, lời báo gộp giỏ khách', () =
     state.getProductStock.mockResolvedValue({ v8: 10 });
     state.addToCart.mockRejectedValue(Object.assign(new Error('Bảo trì'), { status: 503 }));
     const c = await mount(clientWith(true), (el) => !!el.querySelector('[data-testid="guest-merge-note"]'));
-    expect(c.querySelector('[data-testid="guest-merge-note"]')!.textContent).toContain(fillCopy('guestCart.mergeKept', { n: 1 }));
+    expect(c.querySelector('[data-testid="guest-merge-note"]')!.textContent).toContain(fillWebCopy('guestCart.mergeKept', { n: 1 }));
     expect(JSON.parse(localStorage.getItem(GUEST_CART_KEY)!).map((l: { variationId: string }) => l.variationId)).toEqual(['v8']);
   });
 
@@ -381,7 +382,7 @@ describe('GuestCartView — dòng giỏ khách (khuôn Mini)', () => {
     expect(soldOut!.textContent).toContain(CART_OUT_OF_STOCK);
     expect(soldOut!.querySelector('button[aria-label^="Tăng số lượng"], button[aria-label^="Giảm số lượng"]')).toBeNull();
     expect(soldOut!.querySelector('button[aria-label="Xoá Xà phòng thảo mộc khỏi giỏ hàng"]')).not.toBeNull();
-    expect(gone!.textContent).toContain(fillCopy('guestCart.gone'));
+    expect(gone!.textContent).toContain(fillWebCopy('guestCart.gone'));
     expect(gone!.querySelector('button[aria-label^="Tăng số lượng"]')).toBeNull();
     expect(gone!.querySelectorAll('button')).toHaveLength(1);
     expect(c.querySelector('[data-testid="cart-total-value"]')!.textContent).toBe(formatVnd(150_000));
@@ -405,10 +406,10 @@ describe('GuestCartView — tiêu đề dòng khi chưa có tên sản phẩm', 
     for (let i = 0; i < 100 && !settled(); i++) await flush(1);
 
     const title = (slug: string) => c.querySelector(`a[href="/san-pham/${slug}"]:not([aria-hidden])`)!.textContent;
-    expect(title('loi')).toBe(fillCopy('guestCart.itemFallback'));
+    expect(title('loi')).toBe(fillWebCopy('guestCart.itemFallback'));
     expect(title('loi')).toBe('Sản phẩm trong giỏ');
-    expect(c.querySelector('[data-state="error"]')!.textContent).toContain(fillCopy('guestCart.loadFailed'));
-    expect(c.querySelector('[data-state="error"]')!.textContent).toContain(fillCopy('guestCart.retry'));
+    expect(c.querySelector('[data-state="error"]')!.textContent).toContain(fillWebCopy('guestCart.loadFailed'));
+    expect(c.querySelector('[data-state="error"]')!.textContent).toContain(fillWebCopy('guestCart.retry'));
     expect(title('da-go')).toBe('Sản phẩm đã ngừng bán');
   });
 });

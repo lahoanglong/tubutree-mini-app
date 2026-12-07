@@ -8,6 +8,7 @@ import type { TrackEvent } from '@tubutree/app-core/commerce/order-tracking';
 import { Text } from '@/components/mini/text';
 import { OrderTrackingPill } from './order-tracking-pill';
 import { TrackEventsList } from './track-events-list';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 export interface OrderShippingProps {
   partner?: string | null;
@@ -66,7 +67,7 @@ export function OrderShipping({ partner, code, status, events = [], trackingHref
           data-testid="order-tracking-link"
           className="inline-flex min-h-11 items-center gap-1.5 self-start text-sm font-semibold text-[color:var(--color-text-brand)] underline"
         >
-          {fillCopy('order.shipping.track')}
+          {fillWebCopy('order.shipping.track')}
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
         </a>
       )}

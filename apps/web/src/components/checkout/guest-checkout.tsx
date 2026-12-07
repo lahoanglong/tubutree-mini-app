@@ -41,6 +41,7 @@ import { guestPlaceOrder, guestQuote, type GuestAddressInput, type GuestLineInpu
 import { guestCopy } from '@/lib/guest-checkout/copy';
 import { clearGuestDraft, readGuestDraft, saveGuestDraft } from '@/lib/guest-checkout/draft';
 import { guestBankHref, guestTrackHref, newTrackingKey, rememberGuestOrder, savedGuestOrderKey } from '@/lib/guest-checkout/keys';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 const NAME_MAX = 120;
 const STREET_MAX = 255;
@@ -239,7 +240,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
         .filter((r) => r.state === 'ok')
         .map((r) => ({
           id: r.variationId,
-          productName: r.productName ?? fillCopy('guestCart.itemFallback'),
+          productName: r.productName ?? fillWebCopy('guestCart.itemFallback'),
           variationName: r.variationName ?? '',
           quantity: r.quantity,
           unitPrice: r.unitPrice ?? 0,
@@ -271,7 +272,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       ? guestCopy('quoteFailed')
       : null;
   const busy = place.isPending || place.isSuccess;
-  const placeLabel = busy ? guestCopy('placing') : quote && quoteFresh ? fillCopy('checkout.placeWith', { price: formatVnd(quote.total) }) : guestCopy('place');
+  const placeLabel = busy ? guestCopy('placing') : quote && quoteFresh ? fillWebCopy('checkout.placeWith', { price: formatVnd(quote.total) }) : guestCopy('place');
   const placeDisabled = busy || (formValid && (!quoteFresh || !!blocked[payment]));
 
   // Giỏ khách trống (đặt xong rồi Back, hoặc vào thẳng link): như khách đã đăng nhập (page.tsx cartEmpty), báo giỏ trống thay vì dựng biểu mẫu 0đ có nút Đặt hàng.
@@ -465,7 +466,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
             <p className={`mt-2 ${ui.error}`}>
               {quoteQ.error instanceof ApiError && quoteQ.error.status === 400 ? actionErrorText(quoteQ.error) : guestCopy('quoteFailed')}{' '}
               <button type="button" onClick={() => void quoteQ.refetch()} className="font-semibold underline">
-                {fillCopy('guestCart.retry')}
+                {fillWebCopy('guestCart.retry')}
               </button>
             </p>
           )}

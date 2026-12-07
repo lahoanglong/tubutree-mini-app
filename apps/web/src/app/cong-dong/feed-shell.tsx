@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { PageHeader } from '@/components/ui/page-header';
 import { ui } from '@/lib/guest-ui';
 import { PAGE_NARROW_UNTIL_LG } from '@/lib/page-frame';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 export const FEED_TITLE = 'Cộng đồng Vườn Tubu';
 /** Ngắn để nằm một dòng ở 360–375px cả khi tiêu đề chừa chỗ cho nút lùi nổi và nút "Đăng" bên phải. */
@@ -18,14 +18,14 @@ function FeedAside() {
   return (
     <aside
       data-testid="feed-aside"
-      aria-label={fillCopy('community.guideTitle')}
+      aria-label={fillWebCopy('community.guideTitle')}
       className="hidden lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:col-span-4 lg:mt-3 lg:block"
     >
       <div className={`${ui.card} p-4`}>
-        <h2 className="font-display text-base font-semibold text-stone-900">{fillCopy('community.guideTitle')}</h2>
+        <h2 className="font-display text-base font-semibold text-stone-900">{fillWebCopy('community.guideTitle')}</h2>
         <ul className="mt-2 list-disc space-y-2 pl-5 text-sm text-stone-700">
           {GUIDE_KEYS.map((key) => (
-            <li key={key}>{fillCopy(key)}</li>
+            <li key={key}>{fillWebCopy(key)}</li>
           ))}
         </ul>
       </div>

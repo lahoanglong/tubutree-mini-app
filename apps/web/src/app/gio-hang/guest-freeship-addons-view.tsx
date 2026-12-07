@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { FreeshipAddonRail, type FreeshipAddonItem } from '@/components/mini';
 import { GUEST_CART_MAX_LINES, addGuestLine } from '@/lib/guest-cart/store';
 import { FreeshipAddonsPending, freeshipAddonsToggleLabel } from './freeship-addons';
 import { pickFreeshipAddonItems } from './freeship-addons-pick';
 import type { FreeshipAddonsViewProps } from './freeship-addons-view';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 /**
  * Dải mua thêm của giỏ khách chưa đăng nhập (chunk tải sau): cùng nguồn món (`GET /upsell/freeship` công khai, hay kệ Bán chạy nhất) và cùng luật chọn
@@ -29,7 +29,7 @@ export function GuestFreeshipAddonsView({ goal, lines, exclude, onShownChange, s
 
   const add = (item: FreeshipAddonItem) => {
     const res = addGuestLine({ variationId: item.variationId, slug: item.slug, quantity: 1 });
-    setError(res.ok ? null : res.reason === 'full' ? fillCopy('guestCart.full', { n: GUEST_CART_MAX_LINES }) : fillCopy('guestCart.atMax'));
+    setError(res.ok ? null : res.reason === 'full' ? fillWebCopy('guestCart.full', { n: GUEST_CART_MAX_LINES }) : fillWebCopy('guestCart.atMax'));
   };
 
   if (railGone && !error) return source.pending ? <FreeshipAddonsPending title={freeshipAddonsToggleLabel(goal)} /> : null;

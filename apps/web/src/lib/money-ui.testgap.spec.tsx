@@ -62,6 +62,7 @@ vi.mock('@/lib/guest-checkout/api', () => ({
 
 import { GuestCheckout } from '@/components/checkout/guest-checkout';
 import { TetCouponBanner } from '@/app/tet/tet-coupon-banner';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 beforeAll(async () => {
   await import('@/components/checkout/guest-checkout');
@@ -158,7 +159,7 @@ describe('A. thanh toán không đăng nhập: số tiền hiện đúng số m�
     expect(rowValue(r, 'Phí vận chuyển')).toBe('25.000đ');
     const buttons = placeButtons(r);
     expect(buttons).toHaveLength(2);
-    for (const b of buttons) expect(b.textContent).toBe(fillCopy('checkout.placeWith', { price: '245.000đ' }));
+    for (const b of buttons) expect(b.textContent).toBe(fillWebCopy('checkout.placeWith', { price: '245.000đ' }));
     expect(r.container.textContent).not.toMatch(/NaN|undefined|null|--|,\d/);
   });
 
@@ -224,7 +225,7 @@ describe('A. thanh toán không đăng nhập: số tiền hiện đúng số m�
     expect(placeError(r)!.textContent).toContain(fillCopy('checkout.priceUpdated', { price: '275.000đ' }));
     expect(placeError(r)!.textContent).not.toContain('265.000đ');
     expect(totalEl(r).textContent).toBe('275.000đ');
-    expect(placeButtons(r)[0]!.textContent).toBe(fillCopy('checkout.placeWith', { price: '275.000đ' }));
+    expect(placeButtons(r)[0]!.textContent).toBe(fillWebCopy('checkout.placeWith', { price: '275.000đ' }));
     expect(placeButtons(r)[0]!.disabled).toBe(false);
   });
 });
@@ -296,7 +297,7 @@ describe('B. thanh toán không đăng nhập: nút Đặt hàng không gửi ha
     expect(placeError(r)!.textContent).toContain('Máy chủ đang bận');
     for (const b of placeButtons(r)) {
       expect(b.disabled).toBe(false);
-      expect(b.textContent).toBe(fillCopy('checkout.placeWith', { price: '240.000đ' }));
+      expect(b.textContent).toBe(fillWebCopy('checkout.placeWith', { price: '240.000đ' }));
     }
     expect(field(r, 'Số nhà, tên đường').disabled).toBe(false);
     expect(m.replace).not.toHaveBeenCalled();

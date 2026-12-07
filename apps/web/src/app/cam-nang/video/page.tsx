@@ -9,6 +9,7 @@ import { ApiUnavailableError } from '@/lib/api';
 import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { staticPageJsonLd, staticPageMetadata } from '@/lib/page-seo';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 // Video mới đăng hay vừa gỡ đổi trên trang này sau tối đa ~10 phút: cache công khai của API (CDN 5 phút) cộng ISR của trang (5 phút).
 export const revalidate = 300;
@@ -35,7 +36,7 @@ export default async function ClipListPage() {
   const first = await firstPage();
   return (
     <main className={`${PAGE_WIDE} pb-10 md:pt-6`}>
-      <PageHeader title={fillCopy('clip.title')} subtitle={fillCopy('clip.intro')} backHref="/cam-nang" backLabel={fillCopy('guide.backList')} />
+      <PageHeader title={fillCopy('clip.title')} subtitle={fillWebCopy('clip.intro')} backHref="/cam-nang" backLabel={fillCopy('guide.backList')} />
       <div className="mt-4">
         {first.items.length > 0 ? (
           <ClipList initial={first} />

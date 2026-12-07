@@ -3,11 +3,11 @@ import { notFound } from 'next/navigation';
 import { getPublicConfig } from '@tubutree/app-core/api/config';
 import { inviteFriendGiftLine, inviteLandingOn, inviteLandingTarget, isInviteCode } from '@tubutree/app-core/commerce/invite-card';
 import { welcomeOfferOf } from '@tubutree/app-core/commerce/share-offer';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { createServerHttp } from '@/lib/core-http-server';
 import { ui } from '@/lib/guest-ui';
 import { PAGE_NARROW } from '@/lib/page-frame';
 import { InviteLandingCta } from './invite-landing-cta';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 type Props = { params: Promise<{ code: string }> };
 
@@ -27,8 +27,8 @@ const loadConfig = () => getPublicConfig(createServerHttp({ revalidate: CONFIG_R
  * (kể cả sai khuôn) cũng ra cùng một trang, nên trang không lộ mã nào tồn tại. Không lập chỉ mục.
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const title = fillCopy('invite.landing.title');
-  const description = fillCopy('invite.landing.body');
+  const title = fillWebCopy('invite.landing.title');
+  const description = fillWebCopy('invite.landing.body');
   // Ảnh xem trước là tệp tĩnh `opengraph-image.png` cạnh trang (thẻ chung, không mã, không tên); không khai og:url để link chia sẻ giữ nguyên.
   return {
     title: { absolute: title },
@@ -46,8 +46,8 @@ export default async function InviteLandingPage({ params }: Props) {
   return (
     <main className={`${PAGE_NARROW} py-6 md:py-10`}>
       <section data-testid="invite-landing" className={`flex flex-col items-center gap-3 p-6 text-center ${ui.card}`}>
-        <h1 className={ui.pageTitle}>{fillCopy('invite.landing.title')}</h1>
-        <p className="text-sm text-[color:var(--color-text-secondary)]">{fillCopy('invite.landing.body')}</p>
+        <h1 className={ui.pageTitle}>{fillWebCopy('invite.landing.title')}</h1>
+        <p className="text-sm text-[color:var(--color-text-secondary)]">{fillWebCopy('invite.landing.body')}</p>
         {gift && <p className="text-sm font-semibold text-[color:var(--color-text-brand)]">{gift}</p>}
         <InviteLandingCta href={inviteLandingTarget(code)} />
       </section>
