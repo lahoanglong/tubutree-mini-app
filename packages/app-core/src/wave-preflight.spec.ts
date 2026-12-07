@@ -502,7 +502,8 @@ describe('repo thật', () => {
       ['notification-templates-count', []],
       ['admin-staff-matrix', []],
     ]);
-    expect(performance.now() - started).toBeLessThan(5000);
+    // Trần theo thang "không quét lại cả repo theo từng tệp": ~1 giây ở máy dev, 5,1 giây trên runner CI chậm đang chạy song song (07/12): 15 giây vẫn bắt hồi quy cỡ lớn.
+    expect(performance.now() - started).toBeLessThan(15_000);
   });
 
   it('CLI: luật không có thì thoát 2 và liệt kê luật có', async () => {
