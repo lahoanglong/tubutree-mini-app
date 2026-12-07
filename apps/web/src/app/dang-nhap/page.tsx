@@ -52,6 +52,7 @@ function LoginInner() {
   const googleOn = cfg?.googleLoginConfigured === true;
   const zaloOn = zaloLoginConfigured !== false && !zaloPending;
   // Cờ loginZaloFirst chỉ có tác dụng khi Zalo sẵn sàng; Zalo chưa duyệt (zalo_unavailable=1) hay chưa cấu hình thì giữ Email là nút chính như cũ.
+  const welcome = cfg?.newCustomer?.welcomeVoucher;
   const zaloFirst = cfg?.loginZaloFirst === true && zaloOn;
   // Form SĐT chỉ khi máy chủ báo đã sẵn sàng gửi mã VÀ cờ Zalo-first bật: tắt một trong hai thì DOM y như thứ tự Zalo-first không có SĐT.
   const phoneOn = zaloFirst && cfg?.phoneLoginConfigured === true;
@@ -63,10 +64,9 @@ function LoginInner() {
     enabled: unavailable,
   });
   const support = supportQ.data ?? DEFAULT_SUPPORT;
-  const welcome = cfg?.newCustomer?.welcomeVoucher;
-  // Mã chào mừng chỉ cấp cho tài khoản Zalo (hoặc có SĐT); tài khoản Email mới không nhận (isRealUser), nên lời hứa phải nêu điều kiện.
+  // Mã chào mừng chỉ cấp cho tài khoản Zalo (hoặc có SĐT); tài khoản Email mới không nhận (isRealUser). Zalo chỉ là cách đăng nhập được mời khi cờ máy chủ loginZaloFirst bật (tắt có chủ ý khi Zalo web chưa duyệt), nên chỉ lúc đó mới hứa mã.
   const benefit =
-    welcome && welcome.amount > 0 && !zaloPending
+    welcome && welcome.amount > 0 && zaloFirst
       ? `${homeText.newGift.title} khi đăng nhập Zalo: ${homeText.newGift.voucherAmount(formatVnd(welcome.amount))}${welcome.minOrder > 0 ? `, ${homeText.newGift.voucherMinOrder(formatVnd(welcome.minOrder)).toLowerCase()}` : ''}.`
       : null;
   const miniAppUrl = miniAppLink(returnTo);

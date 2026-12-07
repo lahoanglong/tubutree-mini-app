@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
 
 // Chép ý nghĩa new-customer-gift.spec của Mini App (D2-07b): khối "Quà khách mới".
-const mocks = vi.hoisted(() => ({ get: vi.fn(), phase: 'authenticated', restoring: false }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), phase: 'authenticated', restoring: false, zaloConfigured: true }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get } }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => mocks.phase, useAuthRestoring: () => mocks.restoring }));
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
+vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'u1' }, zaloLoginConfigured: mocks.zaloConfigured }) }));
 
 import { HOME_GIFT_HEIGHT } from '@tubutree/app-core/home-layout';
 import { HomeRestoreHintContext } from '@/lib/home-restore-context';
@@ -17,6 +17,7 @@ import { NewCustomerGift } from './new-customer-gift';
 
 // Số cố ý KHÁC mọi mặc định trong mã: nếu khối còn viết cứng 30.000đ/199.000đ/10.000đ/12% thì test đỏ.
 const CONFIG = {
+  loginZaloFirst: true,
   freeshipThreshold: 350_000,
   subscribeDiscountPct: 0.17,
   affiliateWalletMultiplier: 1,
@@ -53,6 +54,7 @@ const open = async (c: HTMLElement) => {
 beforeEach(() => {
   mocks.phase = 'authenticated';
   mocks.restoring = false;
+  mocks.zaloConfigured = true;
   config = CONFIG;
   offer = OFFER;
   mocks.get.mockReset().mockImplementation((path: string) => {
@@ -336,9 +338,30 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
     expect(link.getAttribute('aria-label')).toBe('Nhận quà bằng Zalo');
     const text = (await open(c)).textContent!;
     expect(text).toContain('Mã giảm giá chào mừng 25.000đ');
-    expect(text).toContain('Đăng nhập để nhận mã và giữ điểm');
+    expect(text).toContain('Đăng nhập Zalo để nhận mã và giữ điểm');
     expect(text).toContain('Đặt định kỳ giảm 17% mỗi đơn');
     expect(paths()).not.toContain('/me/new-customer-offer');
+  });
+
+  it('chưa đăng nhập mà cờ máy chủ loginZaloFirst tắt (PROD: Zalo web chưa duyệt): không hứa mã, không nút "Nhận quà", dù biến build báo có Zalo', async () => {
+    mocks.phase = 'guest';
+    const { loginZaloFirst: _f, ...off } = CONFIG;
+    config = off;
+    const c = await mount();
+    const text = c.textContent!;
+    expect(text).not.toContain('Mã giảm giá chào mừng');
+    expect(Array.from(c.querySelectorAll('a')).find((a) => a.textContent === 'Nhận quà')).toBeUndefined();
+    expect(Array.from(c.querySelectorAll('a')).find((a) => a.getAttribute('href') === '/dang-nhap')).toBeUndefined();
+  });
+
+  it('chưa đăng nhập mà web không có đăng nhập Zalo (Email/Google không nhận mã): không hứa mã, không nút "Nhận quà"', async () => {
+    mocks.phase = 'guest';
+    mocks.zaloConfigured = false;
+    const c = await mount();
+    const text = c.textContent!;
+    expect(text).not.toContain('Mã giảm giá chào mừng');
+    expect(text).not.toContain('Đăng nhập Zalo để nhận mã');
+    expect(Array.from(c.querySelectorAll('a')).find((a) => a.textContent === 'Nhận quà')).toBeUndefined();
   });
 
   it('chưa đăng nhập và cấu hình chưa có mã chào mừng: không hứa số, nút vẫn mở trang mua sắm', async () => {

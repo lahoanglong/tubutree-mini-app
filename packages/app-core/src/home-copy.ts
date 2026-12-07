@@ -67,7 +67,7 @@ export const homeCopy = {
     ctaShort: 'Nhận quà',
     ctaHint: 'Liên kết Zalo để nhận mã và giữ điểm. Zalo sẽ hỏi bạn có cho dùng số điện thoại không, bạn có thể từ chối.',
     /** Bản web: khách chưa đăng nhập nhận mã sau khi đăng nhập. */
-    webCtaHint: 'Đăng nhập để nhận mã và giữ điểm',
+    webCtaHint: 'Đăng nhập Zalo để nhận mã và giữ điểm',
     failed: 'Chưa liên kết được Zalo. Bạn thử lại sau nhé.',
     /** Khách bấm "Từ chối" ở hộp xin số điện thoại của Zalo: không phải lỗi, nói rõ vì sao chưa nhận được mã và khi nào hỏi lại. */
     declined: 'Tubu chưa có số điện thoại nên chưa gửi được mã. Khi cần, bạn bấm "Nhận quà" để Zalo hỏi lại nhé.',
