@@ -261,52 +261,6 @@ export function parseHealthArticle(raw: string, file: string): ParsedHealthArtic
   return { file, ...article, warnings: articleWarnings(text, article.sources) };
 }
 
-/**
- * `postgresql://user:pw@localhost:5432/db` và dạng 127.0.0.1, ::1 là máy này; mọi host khác (kể cả không đọc được URL) là từ xa. Chuỗi truy vấn `host=` hoặc
- * `hostaddr=` đổi nơi kết nối thật (libpq/Prisma), nên có chúng là từ xa, trừ `host=` bắt đầu bằng "/" (đường dẫn socket Unix trên máy này).
- */
-export function isLocalDatabaseUrl(url: string | undefined): boolean {
-  if (!url) return false;
-  try {
-    const u = new URL(url);
-    const host = u.hostname.replace(/^\[|\]$/g, '').toLowerCase();
-    if (u.searchParams.has('hostaddr')) return false;
-    const override = u.searchParams.get('host');
-    if (override !== null) return override.startsWith('/') && (host === '' || host === 'localhost' || host === '127.0.0.1' || host === '::1');
-    return host === 'localhost' || host === '127.0.0.1' || host === '::1';
-  } catch {
-    return false;
-  }
-}
-
-/** `user@host:port/db` của DB đích thật (có tính `?host=`); không bao giờ chứa mật khẩu. null nếu URL thiếu hoặc hỏng. */
-export function databaseLabel(url: string | undefined): string | null {
-  if (!url) return null;
-  try {
-    const u = new URL(url);
-    const host = (u.searchParams.get('host') ?? u.hostname).replace(/^\[|\]$/g, '');
-    const db = decodeURIComponent(u.pathname.replace(/^\//, ''));
-    if (!host || !db) return null;
-    return `${decodeURIComponent(u.username) || '-'}@${host}:${u.port || '5432'}/${db}`;
-  } catch {
-    return null;
-  }
-}
-
-export type DbGate = { ok: true; label: string } | { ok: false; message: string };
-
-/**
- * Chốt chặn DB của script: thiếu/hỏng DATABASE_URL thì dừng (kể cả dry-run); host từ xa cần --allow-remote; MỌI --apply (cả local, vì cổng local có thể là
- * đường hầm tới PROD) cần --confirm-db đúng bằng nhãn `user@host:port/db` in ra.
- */
-export function checkDbGate(i: { url: string | undefined; apply: boolean; allowRemote: boolean; confirmDb: string | undefined }): DbGate {
-  const label = databaseLabel(i.url);
-  if (!label) return { ok: false, message: 'DATABASE_URL thiếu hoặc không đọc được (cần user, host và tên DB): từ chối, dù dry-run hay apply.' };
-  if (!isLocalDatabaseUrl(i.url) && !i.allowRemote) return { ok: false, message: `DB đích ${label} không phải máy này (localhost/127.0.0.1/::1, không ?host=): từ chối. --allow-remote chỉ dành cho coordinator khi chủ đã duyệt.` };
-  if (i.apply && i.confirmDb !== label) return { ok: false, message: `--apply cần --confirm-db=${label} (đúng DB đích, kể cả DB local).` };
-  return { ok: true, label };
-}
-
 export interface ProductInfo {
   isActive: boolean;
   approvalStatus: string;

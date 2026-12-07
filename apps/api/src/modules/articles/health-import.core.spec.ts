@@ -3,13 +3,10 @@ import { join } from 'node:path';
 import {
   HealthImportError,
   articleWarnings,
-  checkDbGate,
-  databaseLabel,
   describeImport,
   foldForMarker,
   frontMatterProblems,
   guardHealthArticle,
-  isLocalDatabaseUrl,
   markdownToArticleHtml,
   parseHealthArticle,
   parseProductIds,
@@ -233,16 +230,6 @@ describe('guard: chặn nhập', () => {
   });
 });
 
-describe('isLocalDatabaseUrl', () => {
-  it('localhost, 127.0.0.1, ::1 là máy này', () => {
-    for (const u of ['postgresql://u:p@localhost:5432/d', 'postgresql://u:p@127.0.0.1:5433/d', 'postgresql://u:p@[::1]:5432/d', 'postgres://LOCALHOST/d']) expect([u, isLocalDatabaseUrl(u)]).toEqual([u, true]);
-  });
-  it('host khác, thiếu hoặc không đọc được: từ xa; host giả có chữ localhost không lọt', () => {
-    for (const u of ['postgresql://u:p@db.example.com:5432/d', 'postgresql://u:p@10.0.0.5/d', 'postgresql://u:p@localhost.evil.com/d', 'postgresql://u:p@evil.com/localhost', '', undefined, 'không phải url'])
-      expect([String(u), isLocalDatabaseUrl(u)]).toEqual([String(u), false]);
-  });
-});
-
 describe('planHealthImport (idempotent, không đụng bài đã đăng)', () => {
   const a: ParsedHealthArticle = parseHealthArticle(file(), 'a.md');
   const same = (over: Partial<ExistingArticle> = {}): ExistingArticle => ({
@@ -278,58 +265,6 @@ describe('planHealthImport (idempotent, không đụng bài đã đăng)', () =>
     expect(planHealthImport(a, same({ status: 'IN_REVIEW', title: 'khác' }), false)).toMatchObject({ kind: 'skip' });
     expect(planHealthImport(a, same({ updatedById: 'u1', title: 'khác' }), false)).toMatchObject({ kind: 'skip' });
     expect(planHealthImport(a, same({ updatedById: 'u1', title: 'khác' }), true)).toEqual({ kind: 'update' });
-  });
-});
-
-describe('isLocalDatabaseUrl: ?host= và ?hostaddr= đổi nơi kết nối thật', () => {
-  it.each([
-    'postgresql://u:p@localhost:5432/d?host=prod-db.internal',
-    'postgresql://u:p@localhost:5432/d?hostaddr=10.1.2.3',
-    'postgresql://u:p@127.0.0.1:5432/d?schema=public&host=db.example.com',
-    'postgresql://u:p@localhost/d?host=/var/run/postgresql&hostaddr=10.0.0.1',
-    'postgresql://u:p@localhost/d?host=localhost.evil.com',
-    'postgresql://u:p@db.example.com/d?host=/tmp',
-  ])('từ xa: %s', (u) => expect(isLocalDatabaseUrl(u)).toBe(false));
-  it.each(['postgresql://u:p@localhost/d?host=/var/run/postgresql', 'postgresql://u:p@localhost/d?host=/tmp', 'postgresql://u:p@localhost:5432/d?schema=public&sslmode=disable'])('máy này: %s', (u) => {
-    expect(isLocalDatabaseUrl(u)).toBe(true);
-  });
-});
-
-describe('databaseLabel / checkDbGate', () => {
-  const LOCAL = 'postgresql://tubu:secretpw@localhost:5432/tubudb';
-  it('nhãn user@host:port/db, không có mật khẩu; ?host= hiện host thật; cổng mặc định 5432', () => {
-    expect(databaseLabel(LOCAL)).toBe('tubu@localhost:5432/tubudb');
-    expect(databaseLabel('postgresql://tubu:secretpw@localhost/tubudb?host=prod-db.internal')).toBe('tubu@prod-db.internal:5432/tubudb');
-    expect(databaseLabel(LOCAL)).not.toContain('secretpw');
-  });
-  it.each([undefined, '', 'không phải url', 'postgresql://u:p@localhost:5432'])('thiếu/hỏng URL %j: label null', (u) => expect(databaseLabel(u)).toBeNull());
-  it('thiếu/hỏng DATABASE_URL: từ chối cả dry-run lẫn khi có --allow-remote và --confirm-db khớp chuỗi cũ', () => {
-    for (const url of [undefined, '', 'rác']) {
-      for (const apply of [false, true]) {
-        const g = checkDbGate({ url, apply, allowRemote: true, confirmDb: '(không đọc được DATABASE_URL)' });
-        expect(g.ok).toBe(false);
-      }
-    }
-  });
-  it('dry-run local: qua mà không cần --confirm-db', () => {
-    expect(checkDbGate({ url: LOCAL, apply: false, allowRemote: false, confirmDb: undefined })).toEqual({ ok: true, label: 'tubu@localhost:5432/tubudb' });
-  });
-  it('MỌI --apply cần --confirm-db đúng nhãn, kể cả DB local', () => {
-    expect(checkDbGate({ url: LOCAL, apply: true, allowRemote: false, confirmDb: undefined })).toMatchObject({ ok: false, message: expect.stringContaining('--confirm-db=tubu@localhost:5432/tubudb') });
-    expect(checkDbGate({ url: LOCAL, apply: true, allowRemote: false, confirmDb: 'localhost:5432/tubudb' }).ok).toBe(false);
-    expect(checkDbGate({ url: LOCAL, apply: true, allowRemote: false, confirmDb: 'tubu@localhost:5432/tubudb' }).ok).toBe(true);
-  });
-  it('DB từ xa: cần --allow-remote (cả dry-run); apply cần thêm --confirm-db', () => {
-    const remote = 'postgresql://tubu:pw@db.example.com:5432/prod';
-    expect(checkDbGate({ url: remote, apply: false, allowRemote: false, confirmDb: undefined }).ok).toBe(false);
-    expect(checkDbGate({ url: remote, apply: false, allowRemote: true, confirmDb: undefined }).ok).toBe(true);
-    expect(checkDbGate({ url: remote, apply: true, allowRemote: true, confirmDb: undefined }).ok).toBe(false);
-    expect(checkDbGate({ url: remote, apply: true, allowRemote: true, confirmDb: 'tubu@db.example.com:5432/prod' }).ok).toBe(true);
-  });
-  it('URL local giả có ?host=: coi là từ xa, nhãn lộ host thật', () => {
-    const sneaky = 'postgresql://tubu:pw@localhost:5432/prod?host=prod-db.internal';
-    const g = checkDbGate({ url: sneaky, apply: false, allowRemote: false, confirmDb: undefined });
-    expect(g).toMatchObject({ ok: false, message: expect.stringContaining('prod-db.internal') });
   });
 });
 
@@ -411,10 +346,20 @@ describe('script import-health-articles.ts: ghi có điều kiện, dùng đúng
     expect(src).not.toMatch(/article\.update\(/);
     expect(src).toMatch(/bị sửa đồng thời/);
   });
-  it('PrismaClient nhận datasources từ chính URL đã kiểm, sau checkDbGate', () => {
-    expect(src).toMatch(/new PrismaClient\(\{ datasources: \{ db: \{ url: url! \} \} \}\)/);
-    expect(src.indexOf('checkDbGate(')).toBeGreaterThan(-1);
-    expect(src.indexOf('checkDbGate(')).toBeLessThan(src.indexOf('new PrismaClient'));
+  it('dùng cổng chung: guardDbTarget trước, PrismaClient nhận guardedPrismaOptions, không bản kiểm riêng', () => {
+    expect(src).toMatch(/from '\.\.\/src\/common\/db-target-guard'/);
+    expect(src).toMatch(/new PrismaClient\(guardedPrismaOptions\(target\)\)/);
+    expect(src.indexOf('guardDbTarget(')).toBeGreaterThan(-1);
+    expect(src.indexOf('guardDbTarget(')).toBeLessThan(src.indexOf('new PrismaClient'));
+    expect(src).not.toMatch(/isLocalDatabaseUrl|databaseLabel|checkDbGate|process\.env\.DATABASE_URL!/);
+  });
+  it('dry-run in dấu vân tay máy chủ; lỗi cổng thoát mã 2', () => {
+    expect(src).toMatch(/dbFingerprint\(prisma, 'articles'\)/);
+    expect(src).toMatch(/exitCodeFor\(err\)/);
+  });
+  it('dừng giữa chừng in "DỪNG, chưa ghi gì" thay vì chân trang thành công', () => {
+    expect(src).toMatch(/if \(stopped\) console\.log\('DỪNG, chưa ghi gì\.'\)/);
+    expect(src).toMatch(/stopped = true;\s*return 2;/);
   });
   it('chỉ ghi DB trong khối apply; tổng kết in trong finally (kể cả khi lỗi giữa chừng)', () => {
     expect(src.indexOf('prisma.article.create(')).toBeGreaterThan(src.indexOf('if (apply) {'));

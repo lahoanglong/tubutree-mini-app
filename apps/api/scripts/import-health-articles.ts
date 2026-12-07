@@ -21,10 +21,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PrismaClient, type ArticleStatus } from '@prisma/client';
+import { DbTargetError, dbFingerprint, exitCodeFor, formatFingerprint, guardDbTarget, guardedPrismaOptions } from '../src/common/db-target-guard';
 import {
   HealthImportError,
-  checkDbGate,
-  databaseLabel,
   describeImport,
   parseHealthArticle,
   planHealthImport,
@@ -51,15 +50,10 @@ async function main(): Promise<number> {
     console.error('Thiếu --dir=<thư mục chứa các tệp .md>.');
     return 2;
   }
-  const url = process.env.DATABASE_URL;
-  const gate = checkDbGate({ url, apply, allowRemote: flag('allow-remote'), confirmDb: arg('confirm-db') });
   console.log(`\n=== NHẬP BÀI CẨM NANG SỨC KHOẺ ${apply ? '(APPLY — sẽ ghi DB)' : '(DRY-RUN — chỉ xem)'} ===`);
-  console.log(`DB đích: ${databaseLabel(url) ?? '(chưa xác định)'}`);
+  const target = guardDbTarget(process.env.DATABASE_URL, { apply, allowRemote: flag('allow-remote'), confirmDb: arg('confirm-db') });
+  console.log(`DB đích: ${target.label}`);
   console.log(`Thư mục: ${dir} (mẫu ${pattern})\n`);
-  if (!gate.ok) {
-    console.error(gate.message);
-    return 2;
-  }
 
   const re = patternRe(pattern);
   const files = readdirSync(dir)
@@ -91,9 +85,12 @@ async function main(): Promise<number> {
     return 2;
   }
 
-  const prisma = new PrismaClient({ datasources: { db: { url: url! } } });
+  const prisma = new PrismaClient(guardedPrismaOptions(target));
+  let stopped = false;
   const counts = { create: 0, update: 0, unchanged: 0, skip: 0, written: 0, raced: 0, failed: 0 };
   try {
+    console.log(formatFingerprint(await dbFingerprint(prisma, 'articles'), 'articles'));
+    console.log('');
     const existing = new Map(
       (
         await prisma.article.findMany({
@@ -129,6 +126,7 @@ async function main(): Promise<number> {
       for (const p of productIssues) console.log(`  - ${p}`);
       if (apply && !allowMissingProducts) {
         console.error('\nDỪNG: --apply từ chối khi sản phẩm gắn thiếu hoặc không hoạt động/đã duyệt. Sửa tệp, hoặc thêm --allow-missing-products để bỏ các id lỗi.');
+        stopped = true;
         return 2;
       }
     }
@@ -174,8 +172,9 @@ async function main(): Promise<number> {
     return counts.failed > 0 ? 1 : 0;
   } finally {
     console.log(`\nTổng: tạo ${counts.create}, cập nhật ${counts.update}, không đổi ${counts.unchanged}, bỏ qua ${counts.skip}.`);
-    if (apply) console.log(`Đã ghi ${counts.written}, bỏ qua do đồng thời ${counts.raced}, lỗi ${counts.failed}.`);
-    console.log(apply ? 'Mọi bài ở trạng thái NHÁP: khách chưa thấy. Đăng ở /admin/cam-nang sau khi chủ duyệt.' : 'DRY-RUN: chưa ghi gì. Thêm --apply --confirm-db=<DB đích> để ghi.');
+    if (apply && !stopped) console.log(`Đã ghi ${counts.written}, bỏ qua do đồng thời ${counts.raced}, lỗi ${counts.failed}.`);
+    if (stopped) console.log('DỪNG, chưa ghi gì.');
+    else console.log(apply ? 'Mọi bài ở trạng thái NHÁP: khách chưa thấy. Đăng ở /admin/cam-nang sau khi chủ duyệt.' : 'DRY-RUN: chưa ghi gì. Thêm --apply --confirm-db=<DB đích> để ghi.');
     await prisma.$disconnect();
   }
 }
@@ -185,6 +184,7 @@ main()
     process.exitCode = code;
   })
   .catch((err) => {
-    console.error(err);
-    process.exitCode = 1;
+    if (err instanceof DbTargetError) console.error(err.message);
+    else console.error(err);
+    process.exitCode = exitCodeFor(err);
   });
