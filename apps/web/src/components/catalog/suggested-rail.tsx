@@ -3,8 +3,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchProducts } from '@tubutree/app-core/api/catalog';
 import { suggestedRailQuery } from '@tubutree/app-core/queries/catalog';
-import { Heading, ProductGrid } from '@/components/mini';
+import { ProductGrid, SectionHeader } from '@/components/mini';
 import { coreHttp } from '@/lib/core-http';
+import { PAGE_WIDE } from '@/lib/page-frame';
 
 /**
  * Kệ "Có thể bạn thích" dưới màn rỗng hoặc không tìm thấy (giỏ trống, sản phẩm không còn; bản web của `suggested-rail.tsx`). Là phần phụ: đang tải, lỗi hay hết hàng thì không vẽ gì,
@@ -21,11 +22,10 @@ export function SuggestedRail({ flush = false, title = 'Có thể bạn thích',
   const items = (q.data?.data ?? []).filter((p) => p.inStock !== false);
   if (items.length === 0) return null;
   // `flush`: đặt trong khung đã có đệm ngang (cột kết quả của trang Danh mục); không thêm đệm và bề rộng tối đa lần nữa kẻo lùi vào hai lần.
+  // Còn lại dùng khung PAGE_WIDE và SectionHeader như Trang chủ (L12-22): ở 1280px dải bắt đầu thẳng hàng với phần còn lại của trang, không phải một khung max-w-5xl riêng.
   return (
-    <section aria-label={title} className={flush ? 'pt-6' : 'px-4 pt-4 max-md:pb-4 md:mx-auto md:max-w-5xl'}>
-      <Heading variant="title-sm" as="h2" style={{ marginBottom: 8 }}>
-        {title}
-      </Heading>
+    <section aria-label={title} className={flush ? 'pt-6' : `${PAGE_WIDE} pt-4 max-md:pb-4`}>
+      <SectionHeader title={title} />
       <ProductGrid items={items} variant="grid" shelf="suggested" priorityCount={priorityCount} />
     </section>
   );
