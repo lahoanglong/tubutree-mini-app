@@ -307,11 +307,14 @@ export class ArticleCommentsService {
     });
   }
 
-  /** Những bình luận của bài mà khách đã thích. Riêng cho từng khách nên KHÔNG nằm trong danh sách công khai dùng chung. */
-  async mine(userId: string, slug: string): Promise<{ liked: string[] }> {
+  /** Những bình luận của bài mà khách đã thích, và bình luận đang hiện của chính khách (web hiện nút Xoá). Riêng cho từng khách nên KHÔNG nằm trong danh sách công khai dùng chung. */
+  async mine(userId: string, slug: string): Promise<{ liked: string[]; own: string[] }> {
     await this.assertEnabled();
-    const rows = await this.prisma.articleCommentLike.findMany({ where: { userId, comment: { article: { slug } } }, select: { commentId: true }, take: 500 });
-    return { liked: rows.map((r) => r.commentId) };
+    const [rows, own] = await Promise.all([
+      this.prisma.articleCommentLike.findMany({ where: { userId, comment: { article: { slug } } }, select: { commentId: true }, take: 500 }),
+      this.prisma.articleComment.findMany({ where: { userId, article: { slug }, status: 'PUBLISHED' }, select: { id: true }, take: 500 }),
+    ]);
+    return { liked: rows.map((r) => r.commentId), own: own.map((r) => r.id) };
   }
 
   // ----- Quản trị (không phụ thuộc cờ) -----

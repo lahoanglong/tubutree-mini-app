@@ -385,7 +385,10 @@ describe('mine', () => {
   it('những bình luận của bài mà khách đã thích; chỉ của chính khách', async () => {
     const t = setup();
     t.prisma.articleCommentLike.findMany.mockResolvedValueOnce([{ commentId: 'c1' }, { commentId: 'c2' }]);
-    expect(await t.svc.mine('u1', 'bai-hay')).toEqual({ liked: ['c1', 'c2'] });
+    t.prisma.articleComment.findMany.mockResolvedValueOnce([{ id: 'm1' }]);
+    expect(await t.svc.mine('u1', 'bai-hay')).toEqual({ liked: ['c1', 'c2'], own: ['m1'] });
+    // own: chỉ bình luận ĐANG HIỆN của chính khách trong bài này (để web hiện nút Xoá), không lộ của người khác.
+    expect(t.prisma.articleComment.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'u1', article: { slug: 'bai-hay' }, status: 'PUBLISHED' } }));
     expect(t.prisma.articleCommentLike.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'u1', comment: { article: { slug: 'bai-hay' } } } }));
   });
 });
