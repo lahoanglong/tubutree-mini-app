@@ -905,9 +905,10 @@ describe('GamePage — Chặng Mùa (Season Pass) khi bật cờ SEASON_PASS_ENA
     await screen.findByText(viGame.seasonPass.title);
     expect(screen.getByRole('button', { name: viGame.seasonPass.claim })).toBeEnabled();
     const locked = screen.getAllByRole('button', { name: viGame.seasonPass.locked });
-    // premium bậc 0 (chưa đủ điều kiện) + free và premium bậc 1 (chưa mở)
-    expect(locked).toHaveLength(3);
+    // free và premium bậc 1 (chưa mở); premium bậc 0 đã mở nhưng thiếu gói định kỳ nên nói "Cần gói"
+    expect(locked).toHaveLength(2);
     for (const b of locked) expect(b).toBeDisabled();
+    expect(screen.getByRole('button', { name: viGame.seasonPass.needPlanAria })).toBeDisabled();
   });
 
   it('nhận nhánh miễn phí: gọi claimSeasonPass(tier, "free") một lần, báo + haptic, làm mới mùa/hồ sơ/Điểm Xanh', async () => {

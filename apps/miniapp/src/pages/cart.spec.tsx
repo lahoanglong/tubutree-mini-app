@@ -209,7 +209,7 @@ describe('CartPage — vùng chạm >= 44px (C-021)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Xoá Xà bông thảo mộc' }));
     const undo = await screen.findByRole('button', { name: 'Hoàn tác' });
     const bar = undo.closest('.tubu-rise') as HTMLElement;
-    expect(bar.getAttribute('style')).toContain('bottom: calc(var(--sticky-bar-h, 224px) + 12px)');
+    expect(bar.getAttribute('style')).toContain('bottom: calc(var(--sticky-bar-h, 224px) + var(--space-inline-md))');
     expect(bar.getAttribute('style')).not.toContain('236');
   });
 
