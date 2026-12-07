@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PRICE_ANOMALY_MAX_VND, WISHLIST_SAVED_PRICE_ENABLED_KEY } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
@@ -12,6 +12,7 @@ import { publicProductThumb } from '../../common/public-image';
 
 // Chặn tăng trưởng vô hạn: giới hạn hợp lý cho 1 wishlist (không ai cần thích quá số này).
 const MAX_WISHLIST_ITEMS = 500;
+const WISHLIST_FULL_MESSAGE = `Danh sách Yêu thích đã đủ ${MAX_WISHLIST_ITEMS} sản phẩm. Bỏ bớt rồi thêm lại nhé.`;
 
 /** Wishlist / Yêu thích (Build Spec §6.14.10). Lưu cặp user↔product. */
 @Injectable()
@@ -74,6 +75,7 @@ export class WishlistService {
     const rows = await this.prisma.wishlist.findMany({
       where: { userId },
       select: { productId: true },
+      orderBy: { createdAt: 'desc' },
       take: MAX_WISHLIST_ITEMS,
     });
     if (rows.length === 0) return [];
@@ -93,6 +95,12 @@ export class WishlistService {
     // SP đối tác chưa duyệt/bị từ chối vẫn isActive: chỉ SP công khai mới thích được (cùng điều kiện với catalog).
     // Mini App ẩn nhóm hạn chế: SP đó coi như không có, khớp PDP.
     if (!product || !isPublicProduct(product) || !isChannelVisible(product)) throw new NotFoundException('Không tìm thấy sản phẩm.');
+    // Trần mềm: đã đủ thì chỉ SP đã có trong danh sách mới "thêm" được (idempotent); không thì list/ids (lấy 500 mới nhất) sẽ im lặng bỏ dòng cũ nhất.
+    if ((await this.prisma.wishlist.count({ where: { userId } })) >= MAX_WISHLIST_ITEMS) {
+      const existing = await this.prisma.wishlist.findUnique({ where: { userId_productId: { userId, productId } }, select: { id: true } });
+      if (existing) return { ok: true };
+      throw new ConflictException({ statusCode: 409, error: 'Conflict', code: 'WISHLIST_FULL', message: WISHLIST_FULL_MESSAGE });
+    }
     // Mốc do máy chủ tính (không nhận từ client): giá đang bán của phân loại đại diện của thẻ (cùng luật với thẻ), không tính Giờ vàng.
     // Dòng đã có thì update rỗng giữ mốc cũ.
     const rep = representativeVariation(product.variations ?? []);
