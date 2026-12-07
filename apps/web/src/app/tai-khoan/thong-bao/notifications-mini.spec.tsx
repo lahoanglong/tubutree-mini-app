@@ -186,6 +186,33 @@ describe('hộp thông báo: nhóm, xoá tin đã đọc, xoá một tin (tubu-w
     expect(container.querySelector('[data-notification-groups] + [role="alert"]')?.textContent ?? '').not.toBe('');
   });
 
+  it('"Xoá tin đã đọc" hết hạn mà máy chủ đã xoá xong: không còn tin đã đọc thì lời báo lỗi biến mất cùng nút', async () => {
+    const { ApiError } = await import('@/lib/client-api');
+    let listCalls = 0;
+    mocks.get.mockImplementation((path: string) => (path === '/me/notifications' ? Promise.resolve(listCalls++ === 0 ? [ORDER_UNREAD, POINTS_READ] : [ORDER_UNREAD]) : Promise.resolve([ORDER_UNREAD, POINTS_READ])));
+    mocks.post.mockRejectedValueOnce(new ApiError('Máy chủ bận', 503, 'X'));
+    const { container } = await mount();
+    click(byText(container, 'button', 'Xoá tin đã đọc') as HTMLElement);
+    await flush(8);
+    expect(byText(container, 'button', 'Xoá tin đã đọc')).toBeNull();
+    expect(container.querySelector('[data-notification-groups] + [role="alert"]')).toBeNull();
+  });
+
+  it('xoá tin thất bại, đóng chi tiết rồi mở lại đúng tin đó: lời báo cũ không hiện lại', async () => {
+    const { ApiError } = await import('@/lib/client-api');
+    mocks.del.mockRejectedValueOnce(new ApiError('Máy chủ bận', 503, 'X'));
+    const { container } = await mount();
+    const d = await openRow(container, 'Đơn TT001');
+    click(byText(d, 'button', 'Xoá thông báo này') as HTMLElement);
+    await flush(6);
+    expect(dialog()!.querySelector('[role="alert"]')).not.toBeNull();
+    click(byText(dialog()!, 'button', 'Đóng') ?? (dialog()!.querySelector('[aria-label*="Đóng"]') as HTMLElement));
+    await flush(4);
+    expect(dialog()).toBeNull();
+    const again = await openRow(container, 'Đơn TT001');
+    expect(again.querySelector('[role="alert"]')).toBeNull();
+  });
+
   it('thẻ "Giỏ hàng đang chờ bạn" (W152): API trả thẻ thì nằm sau thanh lọc nhóm và trên danh sách, tên thẻ là h2, nêu số món/tên và nút tới giỏ; cờ tắt hoặc API cũ thì không có thẻ', async () => {
     const CARD = { itemCount: 3, names: ['Dầu gội', 'Nước rửa chén'], since: '2026-12-03T03:00:00.000Z' };
     mocks.get.mockImplementation((path: string) => (path === '/cart/waiting' ? Promise.resolve({ card: CARD }) : Promise.resolve([ORDER_UNREAD, POINTS_READ])));

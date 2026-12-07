@@ -280,6 +280,28 @@ describe('Trang Thông báo: chi tiết thông báo', () => {
     expect(screen.getByRole('button', { name: 'Xoá tin đã đọc' })).toBeInTheDocument();
   });
 
+  it('"Xoá tin đã đọc" hết hạn mà máy chủ đã xoá xong: không còn tin đã đọc thì lời báo lỗi biến mất cùng nút', async () => {
+    mocks.getNotifications.mockResolvedValueOnce([ORDER_UNREAD, POINTS_READ]).mockResolvedValue([ORDER_UNREAD]);
+    mocks.clearReadNotifications.mockRejectedValueOnce(new Error('Máy chủ bận'));
+    renderPage();
+    await screen.findByRole('button', { name: /Đơn TT001/ });
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá tin đã đọc' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Xoá tin đã đọc' })).toBeNull());
+    expect(document.querySelector('[data-notification-groups] + [role="alert"]')).toBeNull();
+  });
+
+  it('xoá tin thất bại, đóng chi tiết rồi mở lại đúng tin đó: lời báo cũ không hiện lại', async () => {
+    mocks.deleteNotification.mockRejectedValueOnce(new Error('Máy chủ bận'));
+    renderPage();
+    const dialog = await openRow('Đơn TT001 đã được xác nhận');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Xoá thông báo này' }));
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('alert')).toBeInTheDocument());
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Quay lại/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const again = await openRow('Đơn TT001 đã được xác nhận');
+    expect(within(again).queryByRole('alert')).toBeNull();
+  });
+
   it('chạm tin đã đọc: không gọi đánh dấu đã đọc', async () => {
     renderPage();
     await openRow('Bạn nhận thêm 50 điểm Xanh');

@@ -39,6 +39,23 @@ describe('SeasonPass — bậc khoá', () => {
   });
 });
 
+describe('SeasonPass (web): cột Cao cấp khi chưa có gói định kỳ', () => {
+  it('bậc đã mở: nút nói "Cần gói" (tên đầy đủ nêu gói định kỳ), bậc chưa mở vẫn "Chưa mở"; có gói thì là "Nhận"', () => {
+    mounted = render(<SeasonPass pass={{ ...PASS, premiumEligible: false } as SeasonPassState} claimPending={false} claimVariables={undefined} onClaim={vi.fn()} />);
+    const buttons = Array.from(mounted.container.querySelectorAll('button'));
+    const need = buttons.filter((b) => b.getAttribute('aria-label') === 'Cần gói định kỳ để nhận phần thưởng Cao cấp');
+    expect(need).toHaveLength(1);
+    expect(need[0]!.textContent).toBe('Cần gói');
+    expect(need[0]!.disabled).toBe(true);
+    expect(buttons.filter((b) => b.textContent === 'Chưa mở')).toHaveLength(2);
+    mounted.unmount();
+    mounted = render(<SeasonPass pass={PASS} claimPending={false} claimVariables={undefined} onClaim={vi.fn()} />);
+    const after = Array.from(mounted.container.querySelectorAll('button'));
+    expect(after.some((b) => b.textContent === 'Cần gói')).toBe(false);
+    expect(after.filter((b) => b.textContent === 'Nhận')).toHaveLength(2);
+  });
+});
+
 describe('SeasonPass (web): khách vãng lai không được hứa Điểm Xanh', () => {
   const OPEN_PASS = {
     seasonTitle: 'Mùa xuân',

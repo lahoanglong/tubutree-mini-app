@@ -206,7 +206,8 @@ export function HomeQuizSheet({ onClose, claimed, onClaimed }: HomeQuizSheetProp
 
           <div role="status" className="flex flex-col gap-2">
             {quick.notice && (
-              <div className="flex flex-wrap items-center gap-x-3">
+              // Vùng status luôn có mặt; lỗi là phần tử alert nằm trong đó (như thông báo nổi của quick-add) để trình đọc màn hình ngắt và đọc ngay.
+              <div role={quick.notice.ok ? undefined : 'alert'} className="flex flex-wrap items-center gap-x-3">
                 <Text variant="body-sm" tone={quick.notice.ok ? 'success' : 'danger'} as="p">
                   {quick.notice.text}
                 </Text>

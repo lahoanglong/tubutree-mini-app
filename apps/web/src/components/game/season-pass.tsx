@@ -64,6 +64,8 @@ export function SeasonPass({
         {tiers.map((t: SeasonPassTier) => {
           const busy = (track: Track) => claimPending && claimVariables?.tier === t.tier && claimVariables?.track === track;
           const premiumLocked = !t.unlocked || !pass.premiumEligible;
+          // Bậc đã mở mà thiếu gói định kỳ: nói đúng lý do ở nút (dòng gợi ý nằm đầu thẻ, xa các hàng bậc), cùng độ dài chữ "Chưa mở" nên không đổi bố cục.
+          const needPlan = t.unlocked && !pass.premiumEligible;
           return (
             // Bậc khoá khác bậc mở bằng nền trắng + viền nét đứt, không làm mờ: chữ phải giữ ≥ 4,5:1.
             <div
@@ -109,6 +111,7 @@ export function SeasonPass({
                     <button
                       type="button"
                       disabled={premiumLocked}
+                      aria-label={needPlan ? 'Cần gói định kỳ để nhận phần thưởng Cao cấp' : undefined}
                       aria-busy={busy('premium') || undefined}
                       aria-disabled={busy('premium') || undefined}
                       onClick={() => {
@@ -118,7 +121,7 @@ export function SeasonPass({
                       className={`${miniBtnSecondary} mt-1 w-full gap-1`}
                     >
                       {premiumLocked && <Lock className="h-4 w-4" aria-hidden="true" />}
-                      {premiumLocked ? 'Chưa mở' : 'Nhận'}
+                      {needPlan ? 'Cần gói' : premiumLocked ? 'Chưa mở' : 'Nhận'}
                     </button>
                   )}
                 </div>
