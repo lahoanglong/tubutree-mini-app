@@ -136,6 +136,17 @@ describe('danh sách đơn — ô tìm kiếm', () => {
     expect(c.textContent).not.toContain('Bạn chưa có đơn hàng nào');
   });
 
+  it('chưa có đơn nào (tab Tất cả, không tìm): có lối "Bắt đầu mua" sang /san-pham; khi có tìm kiếm không khớp thì không có lối này', async () => {
+    const c = await mount();
+    expect(c.textContent).toContain('Bạn chưa có đơn hàng nào.');
+    const cta = c.querySelector<HTMLAnchorElement>('a[href="/san-pham"]');
+    expect(cta?.textContent).toBe('Bắt đầu mua');
+    typeInto(c.querySelector('input[type="search"]'), 'zzz');
+    click(byText(c, 'button', 'Tìm'));
+    await flush(6);
+    expect(c.querySelector('a[href="/san-pham"]')).toBeNull();
+  });
+
   it('ô tìm có nhãn, nút đủ vùng chạm', async () => {
     const c = await mount();
     expect(unnamedControls(c)).toEqual([]);

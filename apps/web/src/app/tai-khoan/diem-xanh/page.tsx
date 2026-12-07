@@ -45,6 +45,7 @@ import { QrCode } from '@/components/ui/qr-code';
 import { miniBtnSecondary, miniCard, miniSectionTitle, miniSurface } from '@/components/loyalty/mini-surface';
 import { LedgerShell, SignedAmount } from '../ledger-shell';
 import { loadErrorText } from '@/lib/error-text';
+import { memberCardErrorText } from '@/lib/member-card-error';
 import { tierGraceLine, tierRank } from '@tubutree/app-core/loyalty-tier-copy';
 import { tierPerkLabel } from '@tubutree/app-core/number-format';
 import { tierPerksOf } from '@tubutree/app-core/tier-progress';
@@ -454,7 +455,7 @@ function MemberCardSheet({
             <Skeleton width={180} height={180} />
           </div>
         ) : error || !card ? (
-          <InlineError message={`Chưa tải được mã thành viên: ${error ?? ''}`} onRetry={onRetry} />
+          <InlineError message={memberCardErrorText(error)} onRetry={onRetry} />
         ) : (
           <>
             {/* Khung quét ở quầy: nền trắng cố định và lề trắng rộng quanh mã (vùng yên tĩnh), máy quét POS bắt mã nhanh hơn trên nền xám. */}

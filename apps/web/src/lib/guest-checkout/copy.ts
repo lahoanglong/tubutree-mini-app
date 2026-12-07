@@ -36,7 +36,7 @@ export const GUEST_CHECKOUT_COPY = {
   placedNote: 'Lưu đường dẫn trang này để xem đơn khi chưa đăng nhập.',
   notFound: 'Không tìm thấy đơn hàng. Đường dẫn có thể đã hết hạn hoặc chép thiếu.',
   expires: 'Đường dẫn dùng được tới {date}.',
-  receiver: 'Người nhận',
+  receiver: 'Số điện thoại',
   area: 'Giao tới',
   eta: 'Dự kiến giao',
   carrier: 'Hãng vận chuyển',

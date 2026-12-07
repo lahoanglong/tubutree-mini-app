@@ -98,7 +98,7 @@ const PAYMENT_METHOD_NAME: Record<string, string> = {
   COD: 'Khi nhận hàng (COD)',
   ZALOPAY: 'ZaloPay',
   VNPAY: 'VNPay',
-  XU: 'Điểm Xanh (xu cũ)',
+  XU: 'Điểm Xanh',
   BANK_TRANSFER: 'Chuyển khoản',
   WALLET: 'Ví Tubu',
 };
@@ -472,7 +472,7 @@ export default function OrderDetailPage() {
             <span>Tổng cộng</span>
             <span className="tabular-nums">{formatVnd(o.total)}</span>
           </div>
-          <Row label="Thanh toán" value={PAYMENT_METHOD_NAME[o.paymentMethod] ?? o.paymentMethod} />
+          <Row label="Thanh toán" value={PAYMENT_METHOD_NAME[o.paymentMethod] ?? 'Phương thức khác'} />
           {o.codSwitchable && !codSwitched && (
             <CodSwitchAction total={o.total} switchToCod={() => switchOrderToCod(o.code)} onSettled={onCodSettled} className="pt-1" />
           )}
