@@ -90,6 +90,14 @@ describe('/dang-nhap — returnTo', () => {
     expect(mocks.auth.startZaloLogin).toHaveBeenCalled();
   });
 
+  it('không còn chữ "Quay lại trang chủ" ở cuối trang (đã có nút Quay lại ở đầu trang); chỉ khi Zalo chưa dùng được mới còn lối "Tiếp tục xem sản phẩm"', async () => {
+    mocks.search = new URLSearchParams({});
+    const { container } = mount(<LoginPage />);
+    await flush();
+    expect(container.textContent).not.toContain('Quay lại trang chủ');
+    expect(byText(container, 'a', 'Tiếp tục xem sản phẩm')).toBeNull();
+  });
+
   it('returnTo ngoài site bị bỏ (chống open redirect) và xoá giá trị cũ còn sót', async () => {
     sessionStorage.setItem('tubu_return_to', '/gio-hang');
     mocks.search = new URLSearchParams({ returnTo: 'https://evil.com' });
