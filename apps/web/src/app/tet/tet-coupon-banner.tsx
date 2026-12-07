@@ -14,8 +14,13 @@ export function TetCouponBanner({ coupon }: { coupon: CampaignCouponDTO }) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   // Trang dựng sẵn có thể cũ hơn hạn mã: sau khi gắn, mã quá hạn thì ẩn cả khối (không để nút sao chép mã đã chết).
   const [expired, setExpired] = useState(false);
+  // Trang đang mở khi mã hết hạn (mốc trong 24 giờ tới): hẹn đúng mốc để khối tự ẩn, không để nút sao chép mã chết.
   useEffect(() => {
-    setExpired(Date.parse(coupon.endAt) <= serverNow());
+    const left = Date.parse(coupon.endAt) - serverNow();
+    setExpired(left <= 0);
+    if (!(left > 0 && left < 86_400_000)) return;
+    const id = window.setTimeout(() => setExpired(true), left);
+    return () => window.clearTimeout(id);
   }, [coupon.endAt]);
   useEffect(() => {
     if (state !== 'copied') return;
@@ -32,7 +37,7 @@ export function TetCouponBanner({ coupon }: { coupon: CampaignCouponDTO }) {
   };
   if (expired) return null;
   return (
-    <section data-testid="tet-coupon" aria-label={TET_COPY.couponLead} className="rounded-card border border-forest-200 bg-forest-50 p-4">
+    <section data-testid="tet-coupon" aria-label={TET_COPY.couponLead} className="mt-4 rounded-card border border-forest-200 bg-forest-50 p-4">
       <p className="text-sm text-stone-700">{TET_COPY.couponLead}</p>
       <p className="mt-1 text-lg font-semibold text-forest-800">
         <span className="tabular-nums tracking-wide">{coupon.code}</span> · {couponLabel(coupon)}

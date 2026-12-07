@@ -592,6 +592,15 @@ describe('Trang Giờ vàng: trạng thái tải, rỗng, lỗi', () => {
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   });
 
+  it('khung rỗng mà không còn khung nào sau nó: nút đổi chữ "Xem sản phẩm khác" (không hứa khung kế), bấm sang Danh mục', async () => {
+    serve({ slots: { serverNow: '', slots: [S12] }, items: { s12: itemsOf(S12, []) } });
+    renderPage();
+    expect(await screen.findByText('Chưa có sản phẩm trong khung giờ này')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Xem khung giờ tiếp theo' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem sản phẩm khác' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/browse');
+  });
+
   it('khung chờ cao đúng phần đầu thật: dải tab 56px + dải đồng hồ 44px liền nhau (không khe), rồi mới tới danh sách', async () => {
     mocks.http.mockImplementation(() => new Promise(() => {}));
     renderPage();

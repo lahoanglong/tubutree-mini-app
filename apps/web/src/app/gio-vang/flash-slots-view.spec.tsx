@@ -532,6 +532,15 @@ describe('Trang Giờ vàng (web): trạng thái tải, rỗng, lỗi', () => {
     expect(named(c, 'Nhắc tôi Sản phẩm c')).not.toBeNull();
   });
 
+  it('khung rỗng mà không còn khung nào sau nó: nút đổi chữ "Xem sản phẩm khác" (không hứa khung kế), bấm sang /san-pham', async () => {
+    state.slots = { slots: [S12] };
+    state.items = { s12: itemsOf(S12, []) };
+    const c = await mount();
+    expect(named(c, 'Xem khung giờ tiếp theo')).toBeNull();
+    click(named(c, 'Xem sản phẩm khác'));
+    expect(state.push).toHaveBeenCalledWith('/san-pham');
+  });
+
   it('khung không còn món nào bán được thì báo rỗng, không để vùng trắng', async () => {
     state.items = { s12: itemsOf(S12, []) };
     const c = await mount();

@@ -37,4 +37,25 @@ describe('TetCouponBanner', () => {
     expect(host.querySelector('[data-testid="tet-coupon"]')).toBeNull();
     expect(host.querySelector('button')).toBeNull();
   });
+
+  it('trang đang mở khi mã hết hạn: tới đúng mốc endAt (giờ máy chủ) thì khối tự ẩn, không để nút sao chép mã chết', () => {
+    vi.setSystemTime(Date.parse('2026-12-12T16:55:00Z'));
+    mount();
+    expect(host.querySelector('[data-testid="tet-coupon"]')).not.toBeNull();
+    act(() => void vi.advanceTimersByTime(4 * 60_000));
+    expect(host.querySelector('[data-testid="tet-coupon"]')).not.toBeNull();
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(host.querySelector('[data-testid="tet-coupon"]')).toBeNull();
+    expect(host.querySelector('button')).toBeNull();
+  });
+
+  it('khoảng cách phía trên nằm ở chính khối banner (mt-4): banner ẩn thì không để lại khoảng trống', () => {
+    vi.setSystemTime(Date.parse('2026-12-12T10:00:00Z'));
+    mount();
+    expect(host.querySelector('[data-testid="tet-coupon"]')!.className).toContain('mt-4');
+    vi.setSystemTime(Date.parse('2026-12-13T02:00:00Z'));
+    host.innerHTML = '';
+    mount();
+    expect(host.innerHTML).toBe('');
+  });
 });

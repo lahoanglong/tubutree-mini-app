@@ -254,6 +254,8 @@ export default function FlashSlotsView() {
     void qc.invalidateQueries({ queryKey: ['flash-sales', 'slots'] });
   };
 
+  // Không còn khung nào sau khung đang xem thì nút không hứa "khung giờ tiếp theo" mà nói thẳng là xem sản phẩm khác.
+  const hasNextSlot = !!activeSlot && slotAfterEnd(slots ?? [], activeSlot.id, now) !== null;
   const goNextSlot = () => {
     if (!activeSlot) return;
     const next = slotAfterEnd(slots ?? [], activeSlot.id, now);
@@ -308,8 +310,8 @@ export default function FlashSlotsView() {
     let list: ReactNode;
     if (itemsQ.isPending) list = <ListSkeleton />;
     else if (itemsQ.isError && !itemsQ.data) list = <ErrorState variant="inline" message={loadErrorText(itemsQ.error)} onRetry={() => itemsQ.refetch()} />;
-    else if (serverEnded) list = <EmptyState variant="inline" art="sprout" heading={fillCopy('flash.endedTitle')} ctaLabel={fillCopy('flash.endedCta')} onCta={goNextSlot} />;
-    else if (rows.length === 0) list = <EmptyState variant="inline" art="box" heading={fillCopy('flash.slotEmpty')} ctaLabel={fillCopy('flash.endedCta')} onCta={goNextSlot} />;
+    else if (serverEnded) list = <EmptyState variant="inline" art="sprout" heading={fillCopy('flash.endedTitle')} ctaLabel={fillCopy(hasNextSlot ? 'flash.endedCta' : 'flash.emptyCta')} onCta={goNextSlot} />;
+    else if (rows.length === 0) list = <EmptyState variant="inline" art="box" heading={fillCopy('flash.slotEmpty')} ctaLabel={fillCopy(hasNextSlot ? 'flash.endedCta' : 'flash.emptyCta')} onCta={goNextSlot} />;
     else
       list = (
         <ul data-testid="flash-items" className={LIST_GRID} style={{ listStyle: 'none', margin: 0, ...LIST_PADDING }}>
