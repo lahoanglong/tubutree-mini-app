@@ -20,6 +20,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { loadTetComboLinks } from '@/lib/article-tet-combos';
 import { articleCover, articleCrumbs, articleJsonLd, articleMetadata, fetchArticle, GUIDE_PATH, topicPath, type ArticleDetail } from '@/lib/articles';
 import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
+import { articleShopProducts } from '@tubutree/app-core/api/articles';
 import { formatDate } from '@/lib/format-date';
 import { PAGE_NARROW } from '@/lib/page-frame';
 import { GRID_BRAND } from '@/lib/product-grid';
@@ -100,6 +101,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
   const [slotProducts, tetCombos] = await Promise.all([loadSlotProducts(a), loadTetComboLinks(createServerHttp({ revalidate }), a.slug)]);
   const cover = articleCover(a);
   const shopTitle = fillCopy('guide.shopTitle');
+  const shopProducts = articleShopProducts(a.products, productTokenSlugs(parseArticleHtml(a.bodyHtml)));
   const relatedTitle = fillCopy('guide.relatedTitle');
   return (
     <main className={`${PAGE_NARROW} pb-10 md:pt-6`}>
@@ -135,10 +137,10 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
       <ArticleComments slug={a.slug} />
 
       <section aria-label={shopTitle} className="mt-8" data-testid="article-products">
-        {a.products.length > 0 ? (
+        {shopProducts.length > 0 ? (
           <>
             <SectionHeader title={shopTitle} as="h2" action={{ label: fillCopy('guide.seeProducts'), to: '/san-pham' }} />
-            <ProductGrid items={a.products} variant="grid" className={GRID_BRAND} shelf="guide.products" />
+            <ProductGrid items={shopProducts} variant="grid" className={GRID_BRAND} shelf="guide.products" />
           </>
         ) : (
           <Link href="/san-pham" className="inline-flex min-h-11 items-center font-semibold underline" style={{ color: 'var(--color-text-link)' }}>

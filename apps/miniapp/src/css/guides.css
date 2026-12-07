@@ -347,3 +347,9 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+.tubu-guide-shop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack-md);
+}

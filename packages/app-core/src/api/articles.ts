@@ -101,3 +101,9 @@ export const mergeArticlePages = (pages: readonly (ArticlePage | undefined)[]): 
   for (const p of pages) for (const a of p?.data ?? []) if (!seen.has(a.slug)) (seen.add(a.slug), out.push(a));
   return out;
 };
+
+/** Sản phẩm gắn kèm bài cho khối "Mua chính hãng": bỏ món hết hàng (giá lấy nguyên từ thẻ của API, không tính lại). Món đã có thẻ `{{product:…}}` giữa bài (`inlineSlugs`) không lặp lại ở khối này. */
+export function articleShopProducts<T extends { inStock: boolean; slug: string }>(products: readonly T[] | undefined, inlineSlugs: readonly string[] = []): T[] {
+  const shown = new Set(inlineSlugs);
+  return (products ?? []).filter((p) => p.inStock && !shown.has(p.slug));
+}

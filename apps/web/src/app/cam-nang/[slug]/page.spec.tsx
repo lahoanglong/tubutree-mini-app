@@ -127,6 +127,22 @@ describe('/cam-nang/[slug] — trang bài (server)', () => {
     await expect(GuideArticlePage({ params })).rejects.toThrow('503');
   });
 
+  it('khối "Mua chính hãng" bỏ món hết hàng; còn món thì hiện đúng giá của thẻ; hết cả thì quay về link "Mua chính hãng tại Tubu Tree"', async () => {
+    mocks.get.mockResolvedValueOnce({ ...ARTICLE, products: [card(1), { ...card(2), inStock: false }] });
+    const box = await html();
+    const items = box.querySelectorAll('[data-testid="article-products"] [data-testid="catalog-grid"] > li');
+    expect(items).toHaveLength(1);
+    expect(items[0]!.textContent).toContain('Sữa hạt 1');
+    expect(items[0]!.textContent).toContain('10.000');
+    mocks.get.mockResolvedValueOnce({ ...ARTICLE, bodyHtml: '<p>x</p><p>{{product:sp-1}}</p>', products: [card(1), card(2)] });
+    const dedup = await html();
+    expect([...dedup.querySelectorAll('[data-testid="article-products"] [data-testid="catalog-grid"] > li')].map((l) => l.textContent)).toEqual([expect.stringContaining('Sữa hạt 2')]);
+    mocks.get.mockResolvedValueOnce({ ...ARTICLE, products: [{ ...card(1), inStock: false }] });
+    const allOut = await html();
+    expect(allOut.querySelector('[data-testid="article-products"] [data-testid="catalog-grid"]')).toBeNull();
+    expect(allOut.querySelector('[data-testid="article-products"] a')!.getAttribute('href')).toBe('/san-pham');
+  });
+
   it('bài chưa sửa sau khi đăng không lặp "Cập nhật"; không có sản phẩm gắn kèm thì vẫn có link "Mua chính hãng tại Tubu Tree"', async () => {
     mocks.get.mockResolvedValueOnce({ ...ARTICLE, updatedAt: ARTICLE.publishedAt, products: [], related: [], coverImage: null });
     const box = await html();
