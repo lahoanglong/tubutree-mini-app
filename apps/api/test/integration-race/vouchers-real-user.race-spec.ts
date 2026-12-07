@@ -166,4 +166,23 @@ describe('VouchersService real-user + batching (real Postgres)', () => {
     expect(birthday).toEqual([1, 1, 1, 0, 0]);
     expect(milestone).toEqual([1, 1, 1, 0, 0]);
   });
+
+  it('(h) sinh nhật + cột mốc: 3 user cùng ngày sinh và mức chi (thường, isBlocked, đã gộp vào user thường) → [1, 0, 0]', async () => {
+    const { month, day } = vnDateParts();
+    const dob = new Date(Date.UTC(1991, month - 1, day, 12));
+    const normal = await createUser(prisma, { zaloId: `${Date.now()}${randCode(8)}`, dob });
+    const blocked = await createUser(prisma, { zaloId: `${Date.now()}${randCode(8)}`, dob, isBlocked: true });
+    const merged = await createUser(prisma, { zaloId: `${Date.now()}${randCode(8)}`, dob, mergedIntoId: normal.id });
+    for (const u of [normal, blocked, merged]) {
+      await createOrder(prisma, { userId: u.id, status: 'DELIVERED', total: 6_000_000, subtotal: 6_000_000, createdAt: new Date(), deliveredAt: new Date(Date.now() - 8 * 864e5) });
+    }
+
+    await vouchers.birthdayVouchers();
+    await vouchers.milestoneVouchers();
+
+    const birthday = await Promise.all([normal, blocked, merged].map((u) => couponsOf(u.id, 'BIRTHDAY').then((c) => c.length)));
+    const milestone = await Promise.all([normal, blocked, merged].map((u) => couponsOf(u.id, 'MILESTONE5000000').then((c) => c.length)));
+    expect(birthday).toEqual([1, 0, 0]);
+    expect(milestone).toEqual([1, 0, 0]);
+  });
 });

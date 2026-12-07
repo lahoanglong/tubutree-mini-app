@@ -878,6 +878,15 @@ function queryDates(prisma: PrismaService): Date[][] {
  * 800 người mới chỉ leo lên top-200 khi lứa cũ rời cửa sổ 24h — mà cả nhóm rời gần như cùng lúc.
  * Hàng trăm khách mới không bao giờ nhận voucher, không lỗi nào được ghi.
  */
+describe('P-T-WELCOME-BLOCKED: cron welcome không cấp cho tài khoản bị khoá', () => {
+  it('truy vấn quét user lọc isBlocked: false cùng role CUSTOMER và chưa gộp', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const prisma = { user: { findMany }, coupon: { findUnique: jest.fn(), create: jest.fn() }, notificationLog: { create: jest.fn() } } as unknown as PrismaService;
+    await new VouchersService(prisma, makeConfig(), mockNotifier()).welcomeVouchers();
+    expect(findMany.mock.calls[0][0].where).toMatchObject({ isBlocked: false, role: 'CUSTOMER', mergedIntoId: null });
+  });
+});
+
 describe('VouchersService.welcomeVouchers — quét hết cửa sổ 24h', () => {
   it('1000 user mới → quét qua nhiều trang bằng cursor, không dừng ở 200', async () => {
     const ids = Array.from({ length: 1000 }, (_, i) => ({ id: `u${String(i).padStart(4, '0')}` }));
@@ -1051,6 +1060,16 @@ describe('VouchersService.grantWelcomeNow', () => {
     await svc.grantWelcomeNow('u1', { becameRealNow: true });
 
     for (const [call] of findFirst.mock.calls) expect(call.where).toMatchObject({ mergedIntoId: null });
+  });
+
+  it('P-T-WELCOME-BLOCKED: tài khoản bị khoá (isBlocked) không được cấp: cả đường ngay lẫn khi becameRealNow', async () => {
+    const { svc, findFirst } = setup(true);
+
+    await svc.grantWelcomeNow('u1');
+    await svc.grantWelcomeNow('u1', { becameRealNow: true });
+
+    expect(findFirst.mock.calls).toHaveLength(2);
+    for (const [call] of findFirst.mock.calls) expect(call.where).toMatchObject({ isBlocked: false });
   });
 
   // Khách vãng lai dùng app quá 24h rồi mới đăng nhập Zalo: createdAt là của dòng vãng lai nên cửa sổ 24h loại họ sai.
