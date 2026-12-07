@@ -42,12 +42,19 @@ describe('Phản chiếu đơn sang MSS: touch và bộ gửi song song (real Po
   }
 
   // Bộ gửi và bộ đối soát quét CẢ bảng, trần 100 dòng/đơn mỗi lượt: trong lô race chạy nối tiếp trên một DB, dòng hàng chờ và đơn do spec khác để lại
-  // (CI 07/12, lô 2/3) chiếm lượt quét nên đơn của spec này không được chạm (số lần gọi 0, dòng thiếu). Spec chạy nối tiếp nên dữ liệu spec khác đã xong việc:
-  // xoá dòng hàng chờ của chúng và đẩy đơn của chúng ra ngoài cửa sổ quét 14 ngày TRƯỚC MỌI CA.
+  // (CI 07/12, lô 2/3) chiếm lượt quét nên đơn của spec này không được chạm. Trước mọi ca, gắn cho đơn của spec khác một dòng SKIPPED "đã đồng bộ tới năm 2999":
+  // bộ gửi không nhận SKIPPED, bộ đối soát không thấy là thiếu hay đã đổi. KHÔNG sửa bảng orders (spec khác trong lô còn đọc, ví dụ cron Pancake chọn theo createdAt).
   beforeEach(async () => {
-    await prisma.$executeRaw`DELETE FROM "mss_order_mirror_outbox" WHERE "orderId" NOT IN (SELECT "id" FROM "orders" WHERE "userId" = ANY(${userIds}::text[]))`;
-    await prisma.$executeRaw`UPDATE "orders" SET "createdAt" = "createdAt" - interval '60 days' WHERE "userId" <> ALL(${userIds}::text[]) AND "createdAt" > now() - interval '14 days'`;
+    await prisma.$executeRaw`
+      INSERT INTO "mss_order_mirror_outbox" ("id", "orderId", "orderCode", "sequence", "status", "attempts", "nextAttemptAt", "sentSequence", "syncedOrderUpdatedAt", "createdAt", "updatedAt")
+      SELECT 'it-iso-' || o."id", o."id", o."code", 1, 'SKIPPED', 0, now(), 0, '2999-01-01'::timestamp, now(), now() FROM "orders" o WHERE o."userId" <> ALL(${userIds}::text[])
+      ON CONFLICT ("orderId") DO UPDATE SET "status" = 'SKIPPED', "lastError" = NULL, "syncedOrderUpdatedAt" = '2999-01-01'::timestamp`;
   });
+  afterAll(async () => {
+    await prisma.$executeRaw`DELETE FROM "mss_order_mirror_outbox" WHERE "id" LIKE 'it-iso-%'`;
+  });
+  // `nextAttemptAt` là timestamp(3) lấy từ giờ DB: làm tròn có thể muộn hơn `new Date()` một mili giây nên dòng vừa touch chưa tới hạn (CI: 0 lần gọi).
+  const soon = () => new Date(Date.now() + 1_000);
 
   beforeAll(async () => {
     process.env.MSS_BASE_URL = 'https://mss.example.test';
@@ -137,7 +144,7 @@ describe('Phản chiếu đơn sang MSS: touch và bộ gửi song song (real Po
     const [r0] = await row(order.id);
     await prisma.mssOrderMirrorOutbox.update({ where: { id: r0!.id }, data: { status: 'SENDING', claimedAt: new Date(Date.now() - 10 * 60_000) } });
     const request = jest.fn().mockResolvedValue({ data: { applied: true } });
-    await senderWith(request).runOnce(new Date());
+    await senderWith(request).runOnce(soon());
     const [r1] = await row(order.id);
     expect(request).toHaveBeenCalled();
     expect(r1!.status).toBe('SENT');
@@ -170,7 +177,7 @@ describe('Phản chiếu đơn sang MSS: touch và bộ gửi song song (real Po
       await prisma.orderItem.create({ data: { orderId: order.id, variationId: `it-var-${randCode(6)}`, productName: 'Rau IT', variationName: '1kg', unitPrice: 100_000, quantity: 1, total: 100_000 } });
       await recorder.touch(order.id);
       const request = ok();
-      await senderWith(request).runOnce(new Date());
+      await senderWith(request).runOnce(soon());
       const sentForOrder = request.mock.calls.filter((c) => String(c[1]).includes(order.code));
       expect(sentForOrder).toHaveLength(0);
       expect((await row(order.id))[0]).toMatchObject({ status: 'SKIPPED', lastError: 'no_phone' });
@@ -182,7 +189,7 @@ describe('Phản chiếu đơn sang MSS: touch và bộ gửi song song (real Po
       const request = ok();
       const sender = senderWith(request);
       const callsFor = () => request.mock.calls.filter((c) => String(c[1]).includes(order.code)).length;
-      await sender.runOnce(new Date());
+      await sender.runOnce(soon());
       expect(callsFor()).toBe(1);
       const [first] = await row(order.id);
       expect(first).toMatchObject({ status: 'SENT' });
@@ -190,7 +197,7 @@ describe('Phản chiếu đơn sang MSS: touch và bộ gửi song song (real Po
 
       await prisma.order.update({ where: { id: order.id }, data: { pancakeAttention: 'cần xử lý' } });
       await recorder.touch(order.id);
-      await sender.runOnce(new Date());
+      await sender.runOnce(soon());
       expect(callsFor()).toBe(1);
       const [second] = await row(order.id);
       expect(second).toMatchObject({ status: 'SENT', sentSequence: first!.sentSequence, syncedBodyHash: first!.syncedBodyHash });
@@ -198,7 +205,7 @@ describe('Phản chiếu đơn sang MSS: touch và bộ gửi song song (real Po
 
       await prisma.order.update({ where: { id: order.id }, data: { status: 'SHIPPING' } });
       await recorder.touch(order.id);
-      await sender.runOnce(new Date());
+      await sender.runOnce(soon());
       expect(callsFor()).toBe(2);
       const [third] = await row(order.id);
       expect(third!.syncedBodyHash).not.toBe(first!.syncedBodyHash);
