@@ -158,6 +158,27 @@ describe('OrderDetailPage — giải thích vì sao không còn nút huỷ (R6-B
   });
 });
 
+describe('OrderDetailPage — phương thức thanh toán lạ không lộ mã cho khách (L12 SR-ORDERS)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.fetchMyReturns.mockResolvedValue([]);
+  });
+
+  it('mã phương thức chưa có nhãn (vd MOMO): hiện "Phương thức khác", không in mã tiếng Anh', async () => {
+    mocks.fetchOrder.mockResolvedValue({ ...ORDER, paymentMethod: 'MOMO' });
+    renderPage();
+    expect(await screen.findByText('Phương thức khác')).toBeInTheDocument();
+    expect(screen.queryByText('MOMO')).toBeNull();
+  });
+
+  it('phương thức đã biết vẫn hiện đúng nhãn (COD)', async () => {
+    mocks.fetchOrder.mockResolvedValue({ ...ORDER, paymentMethod: 'COD' });
+    renderPage();
+    expect(await screen.findByText('Khi nhận hàng (COD)')).toBeInTheDocument();
+    expect(screen.queryByText('Phương thức khác')).toBeNull();
+  });
+});
+
 describe('OrderDetailPage — đơn không có (R6-BUYER-6)', () => {
   beforeEach(() => {
     vi.clearAllMocks();

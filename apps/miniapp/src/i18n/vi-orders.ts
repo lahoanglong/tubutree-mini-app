@@ -50,6 +50,9 @@ export const viOrderStatus = {
   CANCELLED: 'Đã huỷ',
 } as Record<string, string>;
 
+/** Mã phương thức mới chưa có nhãn: khách không đọc mã tiếng Anh (cùng chữ với web: `UNKNOWN_PAYMENT_METHOD_LABEL`). */
+export const viPaymentMethodUnknown = 'Phương thức khác';
+
 export const viPaymentMethod = {
   COD: 'Khi nhận hàng (COD)',
   ZALOPAY: 'ZaloPay',
