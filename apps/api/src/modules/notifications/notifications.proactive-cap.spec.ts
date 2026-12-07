@@ -80,7 +80,7 @@ describe('trần tin chủ động: đếm cả bộ đếm của tài khoản �
     const t = setup({ templateCode: 'CART_ABANDONED', capOn: true, mergedSources: ['src1'] });
     await t.svc.notify('u1', 'CART_ABANDONED', { product: 'X' });
     const sumCall = t.queryRaw.mock.calls.find((c) => (c[0] as TemplateStringsArray).join('?').includes('SUM("count")'))!;
-    const flat = sumCall.slice(1).flatMap((v) => (v && typeof v === 'object' && 'values' in (v as object) ? (v as { values: unknown[] }).values : [v]));
+    const flat = sumCall.slice(1).flatMap((v: unknown) => (v && typeof v === 'object' && 'values' in (v as object) ? (v as { values: unknown[] }).values : [v]));
     expect(flat).toEqual(expect.arrayContaining(['u1', 'src1']));
     const insert = t.queryRaw.mock.calls.find((c) => (c[0] as TemplateStringsArray).join('?').includes('INSERT INTO "notification_proactive_counters"'))!;
     expect(insert.slice(1)[0]).toBe('u1');
@@ -90,7 +90,7 @@ describe('trần tin chủ động: đếm cả bộ đếm của tài khoản �
     const t = setup({ templateCode: 'CART_ABANDONED', capOn: true });
     await t.svc.notify('u1', 'CART_ABANDONED', { product: 'X' });
     const sumCall = t.queryRaw.mock.calls.find((c) => (c[0] as TemplateStringsArray).join('?').includes('SUM("count")'))!;
-    const flat = sumCall.slice(1).flatMap((v) => (v && typeof v === 'object' && 'values' in (v as object) ? (v as { values: unknown[] }).values : [v]));
+    const flat = sumCall.slice(1).flatMap((v: unknown) => (v && typeof v === 'object' && 'values' in (v as object) ? (v as { values: unknown[] }).values : [v]));
     expect(flat).toContain('u1');
     expect(flat).not.toContain('src1');
   });

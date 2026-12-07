@@ -57,14 +57,14 @@ describe('NotificationsService.notifyWithRetry: tin phụ sau thao tác đã xon
     const { svc, notify, add } = setup();
     notify.mockRejectedValue(new Error('db down'));
     await svc.notifyWithRetry('u1', 'RETURN_REJECTED', { order_code: 'T1', reason: 'gọi 0900000000 nhé' }, { dedupeKey: KEY });
-    const job = add.mock.calls[0]![1] as InAppRetryJobData;
+    const job = add!.mock.calls[0]![1] as InAppRetryJobData;
     expect(job.data.reason).not.toContain('0900000000');
     expect(job.data.reason).toContain('000');
     expect(job.data.order_code).toBe('T1');
 
-    add.mockClear();
+    add!.mockClear();
     await svc.notifyWithRetry('admin1', 'OPS_PANCAKE_ALERT', { reason: 'khách 0900000000' }, { dedupeKey: 'ops:1' });
-    expect((add.mock.calls[0]![1] as InAppRetryJobData).data.reason).toBe('khách 0900000000');
+    expect((add!.mock.calls[0]![1] as InAppRetryJobData).data.reason).toBe('khách 0900000000');
   });
 
   it('xếp hàng cũng lỗi (Redis) → LOST: ghi error kèm ngữ cảnh và báo Sentry, vẫn không ném', async () => {
@@ -173,7 +173,7 @@ describe('C-T-ZALOPAY-NOTIFY-RETRY-2: job thử lại của tin gắn đơn đ�
     await svc.notifyWithRetry('u1', 'ORDER_CONFIRMED', { order_code: 'T1' }, { dedupeKey: 'ORDER_CONFIRMED:o1', orderId: 'o1' }, 'order=T1');
     expect(add).toHaveBeenLastCalledWith(INAPP_RETRY_JOB, expect.objectContaining({ orderId: 'o1' }), INAPP_RETRY_JOB_OPTIONS);
     await svc.notifyWithRetry('u1', 'INVOICE_ISSUED', { order_code: 'T1' }, { dedupeKey: KEY });
-    expect(add.mock.calls[1][1]).not.toHaveProperty('orderId');
+    expect(add!.mock.calls[1][1]).not.toHaveProperty('orderId');
   });
 
   const JOB: InAppRetryJobData = { userId: 'u1', templateCode: 'ORDER_CONFIRMED', data: { order_code: 'T1' }, dedupeKey: 'ORDER_CONFIRMED:o1', orderId: 'o1' };
