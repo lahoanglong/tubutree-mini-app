@@ -1388,7 +1388,6 @@ model Order {
   @@index([recipientSearch(ops: raw("gin_trgm_ops"))], type: Gin, map: "orders_recipientSearch_trgm_idx")
   // Cron cứu hộ Gomdon (gomdon-reconcile.service.ts) quét đơn thu gom theo gomdonStatus.
   @@index([hasRecyclingPickup, gomdonStatus])
-  // "orders_paymentTxnId_idx" ("paymentTxnId") WHERE paymentTxnId IS NOT NULL cho callback ZaloPay (zalopay.service.ts) chỉ có trong SQL (20261207100100_tubu_p304_orders_payment_txn_index).
   // Hàng đợi "Cần xử lý Pancake" của admin: WHERE pancakeAttentionAt IS NOT NULL ORDER BY pancakeAttentionAt.
   @@index([pancakeAttentionAt])
   // Hộp việc "Pancake báo đã thanh toán chờ đối chiếu" và bộ lọc paymentUnlinked của admin.
@@ -1916,8 +1915,6 @@ model Commission {
   // Khoá idempotency tạo hoa hồng (createCommissionForOrder: INSERT ... ON CONFLICT DO NOTHING).
   @@unique([orderId, affiliateUserId])
   @@index([affiliateUserId, status])
-  // listCommissions: WHERE affiliateUserId ORDER BY createdAt DESC, id DESC (20261207100000_tubu_p304_commissions_affiliate_created_index).
-  @@index([affiliateUserId, createdAt(sort: Desc), id(sort: Desc)])
   // lockCommissionsForOrder/reverseCommissionsForOrder (affiliate.service.ts) updateMany theo
   // orderId trên mỗi chuyển trạng thái đơn — không có index riêng cho orderId trước đây.
   @@index([orderId])
