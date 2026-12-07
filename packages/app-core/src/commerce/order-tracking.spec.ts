@@ -310,6 +310,16 @@ describe('điều kiện từng nút', () => {
     expect(canPayOrder({ ...base, paymentDeadline: null }, NOW)).toBe(true);
   });
 
+  it('canPayOrder: đơn ZALOPAY chỉ có nút Thanh toán khi Mini App đang mở thanh toán qua Zalo', () => {
+    const z = order({ status: 'PENDING_PAYMENT', paymentMethod: 'ZALOPAY', paymentDeadline: iso(HOUR) });
+    expect(canPayOrder(z, NOW)).toBe(false);
+    expect(canPayOrder(z, NOW, true)).toBe(true);
+    expect(canPayOrder({ ...z, paymentDeadline: iso(-1) }, NOW, true)).toBe(false);
+    expect(canPayOrder({ ...z, paymentMethod: 'COD' }, NOW, true)).toBe(false);
+    expect(orderActionPlan(z, { now: NOW, zaloCheckout: true }).primary).toBe('pay');
+    expect(orderActionPlan(z, { now: NOW }).primary).not.toBe('pay');
+  });
+
   it('canCancelOrder: API trả cờ thì theo cờ, chỉ ở các trạng thái trước bàn giao', () => {
     expect(canCancelOrder(order({ status: 'CONFIRMED', canCancel: true }))).toBe(true);
     expect(canCancelOrder(order({ status: 'CONFIRMED', canCancel: false }))).toBe(false);

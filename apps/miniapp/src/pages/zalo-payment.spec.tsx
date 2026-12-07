@@ -71,10 +71,11 @@ describe('ZaloPaymentPage', () => {
     expect(mocks.navigate).toHaveBeenCalledWith('/order/TUBU1', { replace: true });
   });
 
-  it('thất bại: nói chưa bị trừ tiền, giữ đơn, có nút Thanh toán lại chạy lại SDK', async () => {
+  it('thất bại: không khẳng định chưa bị trừ tiền, giữ đơn, có nút Thanh toán lại chạy lại SDK', async () => {
     mocks.pay.mockResolvedValueOnce({ status: 'FAILED', message: 'Số dư không đủ' }).mockResolvedValueOnce({ status: 'PAID' });
     await mount();
-    expect(q('zalo-pay-failed')?.textContent).toContain('chưa bị trừ tiền');
+    expect(q('zalo-pay-failed')?.textContent).toContain('Zalo chưa xác nhận thanh toán');
+    expect(q('zalo-pay-failed')?.textContent).not.toContain('chưa bị trừ tiền');
     expect(q('zalo-pay-message')?.textContent).toBe('Số dư không đủ');
     await press('Thanh toán lại');
     expect(mocks.pay).toHaveBeenCalledTimes(2);

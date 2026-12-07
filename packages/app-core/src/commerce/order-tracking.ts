@@ -55,6 +55,8 @@ export interface TrackCtx {
   returnDays?: number;
   /** Chữ đếm ngược tới hạn thanh toán ("2 giờ 05 phút"), do hook đếm ngược của app tính (giờ máy chủ). */
   deadlineLeft?: string;
+  /** Mini App đang mở thanh toán qua Zalo: đơn ZALOPAY chờ tiền cũng có nút Thanh toán (mặc định chỉ đơn chuyển khoản). */
+  zaloCheckout?: boolean;
   /** Đơn đã có yêu cầu đổi/trả đang chờ duyệt. */
   pendingReturn?: boolean;
   /** Còn dòng nào chưa trả hết số lượng. Chưa biết (chưa tải) thì để trống: coi như còn. */
@@ -89,8 +91,9 @@ function recyclingPickedUp(status: string | null | undefined): boolean {
 const deadlineMs = (o: TrackOrder): number => (o.paymentDeadline ? Date.parse(o.paymentDeadline) : Number.NaN);
 
 /** Đơn chuyển khoản còn chờ tiền, Tubu chưa nhận xử lý tay và chưa quá hạn. Không có hạn (hoặc hạn không đọc được) thì còn trả được. */
-export function canPayOrder(o: TrackOrder, now: number = Date.now()): boolean {
-  if (o.status !== 'PENDING_PAYMENT' || o.paymentMethod !== 'BANK_TRANSFER' || o.manualHandling) return false;
+export function canPayOrder(o: TrackOrder, now: number = Date.now(), zaloCheckout = false): boolean {
+  const payable = o.paymentMethod === 'BANK_TRANSFER' || (zaloCheckout && o.paymentMethod === 'ZALOPAY');
+  if (o.status !== 'PENDING_PAYMENT' || !payable || o.manualHandling) return false;
   const deadline = deadlineMs(o);
   return Number.isNaN(deadline) || deadline > now;
 }
@@ -398,7 +401,7 @@ export function orderActionPlan(o: TrackOrder, ctx: TrackCtx = {}): OrderActionP
 
   switch (stage) {
     case 'PAY_WAIT':
-      primary = canPayOrder(o, now) ? 'pay' : 'contact';
+      primary = canPayOrder(o, now, ctx.zaloCheckout) ? 'pay' : 'contact';
       if (cancel) more.push('cancel');
       if (primary !== 'contact') more.push('contact');
       break;
