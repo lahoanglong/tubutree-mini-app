@@ -138,7 +138,8 @@ export default defineConfig(({ command, mode }) => {
       host: '0.0.0.0',
       proxy: {
         '/api': {
-          target: process.env.VITE_API_TARGET || 'https://api.tubutree.com',
+          // Mặc định là API chạy local; muốn gọi API thật phải đặt VITE_API_TARGET rõ ràng (dev chạy nhầm sẽ ghi vào PROD).
+          target: process.env.VITE_API_TARGET || 'http://localhost:3001',
           changeOrigin: true,
           secure: false,
         },
