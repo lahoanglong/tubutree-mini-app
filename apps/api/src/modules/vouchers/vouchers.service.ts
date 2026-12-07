@@ -337,7 +337,7 @@ export class VouchersService {
           WHERE u.dob IS NOT NULL
             AND EXTRACT(MONTH FROM u.dob) = ${mm}
             AND EXTRACT(DAY FROM u.dob) = ${dd}
-            AND u.role::text = 'CUSTOMER'
+            AND u.role::text NOT IN ('STAFF', 'ADMIN')
             AND ${REAL_USER_SQL}
             AND u.id > ${cursor}
           ORDER BY u.id
@@ -380,7 +380,7 @@ export class VouchersService {
           SELECT o."userId"
           FROM orders o
           JOIN users u ON u.id = o."userId"
-          WHERE u.role::text = 'CUSTOMER' AND ${REAL_USER_SQL} AND o."userId" > ${cursor}
+          WHERE u.role::text NOT IN ('STAFF', 'ADMIN') AND ${REAL_USER_SQL} AND o."userId" > ${cursor}
           GROUP BY o."userId"
           HAVING MAX(o."createdAt") < ${cutoff}
           ORDER BY o."userId"
@@ -472,7 +472,7 @@ export class VouchersService {
                   AND (open_rr.status::text = 'REQUESTED'
                     OR (open_rr.status::text = 'APPROVED' AND open_rr."receivedAt" IS NULL)))
               AND o."userId" > ${cursor}
-              AND u.role::text = 'CUSTOMER'
+              AND u.role::text NOT IN ('STAFF', 'ADMIN')
               AND ${REAL_USER_SQL}
             GROUP BY o."userId"
             HAVING GREATEST(SUM(o."total") - COALESCE(SUM(rr."refunded"), 0), 0) >= ${lowestSpend}

@@ -6,8 +6,8 @@ import { VouchersService } from './vouchers.service';
 jest.mock('../../common/cron-leader/run-exclusive');
 
 /**
- * P-T2-703: voucher sinh nhật, win-back, cột mốc chỉ cho khách (CUSTOMER), như voucher chào mừng và đơn hai.
- * REAL_USER_SQL chỉ lọc zaloId/SĐT nên ADMIN/STAFF có zaloId lọt vào.
+ * P-T2-703 / C-T-VOUCHER-STAFF-2: voucher sinh nhật, win-back, cột mốc không cấp cho nhân viên (STAFF, ADMIN); CTV (AFFILIATE) và đại lý (DEALER)
+ * vẫn là khách mua hàng nên vẫn được cấp. REAL_USER_SQL chỉ lọc zaloId/SĐT nên ADMIN/STAFF có zaloId lọt vào.
  */
 const config = { get: async <T>(_k: string, fb?: T) => fb as T } as unknown as SystemConfigService;
 
@@ -25,9 +25,9 @@ function setup() {
 }
 
 const sqlText = (call: unknown[]) => (call[0] as readonly string[]).join('?');
-const ROLE_FILTER = "u.role::text = 'CUSTOMER'";
+const ROLE_FILTER = "u.role::text NOT IN ('STAFF', 'ADMIN')";
 
-describe('P-T2-703 voucher tự động chỉ cho khách (không ADMIN/STAFF)', () => {
+describe('P-T2-703 voucher tự động không cấp cho nhân viên (STAFF, ADMIN), CTV và đại lý vẫn được cấp', () => {
   it('birthdayVouchers: truy vấn người nhận lọc role CUSTOMER', async () => {
     const { svc, queryRaw } = setup();
     await svc.birthdayVouchers();
@@ -50,5 +50,13 @@ describe('P-T2-703 voucher tự động chỉ cho khách (không ADMIN/STAFF)', 
     const mains = queryRaw.mock.calls.filter((c) => sqlText(c).includes("o.status::text = 'DELIVERED'"));
     expect(mains.length).toBeGreaterThan(0);
     for (const m of mains) expect(sqlText(m)).toContain(ROLE_FILTER);
+  });
+
+  it('không dùng điều kiện role = CUSTOMER (sẽ loại cả CTV và đại lý đang mua hàng)', async () => {
+    const { svc, queryRaw } = setup();
+    await svc.birthdayVouchers();
+    await svc.winbackVouchers();
+    await svc.milestoneVouchers();
+    for (const c of queryRaw.mock.calls) expect(sqlText(c)).not.toContain("u.role::text = 'CUSTOMER'");
   });
 });
