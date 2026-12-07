@@ -61,6 +61,7 @@ function Composer({ slug, parentId, onDone, onCancel }: { slug: string; parentId
         placeholder={parentId ? C.replyPlaceholder : C.placeholder}
         value={text}
         rows={parentId ? 2 : 3}
+        maxLength={2000}
         onChange={(e) => setText(e.target.value)}
         className={`${ui.field} min-h-20 py-2`}
       />

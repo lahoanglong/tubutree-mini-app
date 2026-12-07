@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
+import { byText, click, flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
 import GuideAdminPage from './page';
 
 const auth = vi.hoisted(() => ({ value: { user: { role: 'ADMIN' } as { role: string } | null, status: 'authenticated', initialized: true } }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => auth.value }));
 vi.mock('@/components/admin/articles-card', () => ({ ArticlesCard: ({ role }: { role: string }) => <div data-testid="articles-card" data-role={role} /> }));
+
+vi.mock('@/components/admin/article-comments-card', () => ({ ArticleCommentsCard: () => <div data-testid="comments-card" /> }));
 
 let mounted: Rendered | null = null;
 afterEach(() => {
@@ -62,5 +64,26 @@ describe('/admin/cam-nang: ai vào được', () => {
     r = await mount();
     expect(r.c.querySelector('[data-testid="articles-card"]')).toBeNull();
     expect(r.c.textContent).toContain('Chỉ quản trị viên');
+  });
+});
+
+describe('/admin/cam-nang: tab Bình luận', () => {
+  it('quản trị viên có tab "Bình luận"; bấm thì thấy thẻ duyệt bình luận, không còn thẻ bài', async () => {
+    const { c } = await mount();
+    expect(c.querySelector('[data-testid="comments-card"]')).toBeNull();
+    click(byText(c, 'button', 'Bình luận'));
+    await flush();
+    expect(c.querySelector('[data-testid="comments-card"]')).not.toBeNull();
+    expect(c.querySelector('[data-testid="articles-card"]')).toBeNull();
+  });
+
+  it('nhân viên Marketing duyệt được bình luận (API cho MARKETING) nhưng không thấy tab Video và Hiệu quả', async () => {
+    auth.value = { user: { role: 'STAFF' }, status: 'authenticated', initialized: true };
+    const { c } = await mount(['MARKETING']);
+    expect(byText(c, 'button', 'Video')).toBeNull();
+    expect(byText(c, 'button', 'Hiệu quả')).toBeNull();
+    click(byText(c, 'button', 'Bình luận'));
+    await flush();
+    expect(c.querySelector('[data-testid="comments-card"]')).not.toBeNull();
   });
 });
