@@ -3,6 +3,7 @@ import type { ProductCard } from '@tubutree/app-core/api/catalog';
 import { FLOWER_BADGE_TEXT, FLOWER_DELIVERY_WINDOW } from '@tubutree/app-core/flower-zone';
 import { FlowerPartnerBadge } from '@/components/flower/flower-partner-badge';
 import { formatVnd } from '@/lib/format-vnd';
+import { FlowerOrderFields } from './flower-order-fields';
 import './flower-zone.css';
 
 /** Cành lá nét mảnh trang trí; không mang thông tin nên ẩn khỏi trình đọc màn hình. */
@@ -52,6 +53,10 @@ export function FlowerZoneView({ products }: { products: ProductCard[] }) {
             Tuỳ chọn: tiệm gửi ảnh bó hoa thực tế để bạn duyệt.
           </li>
         </ul>
+
+        <section className="fz-compose" aria-label="Soạn thiệp và hẹn giờ giao">
+          <FlowerOrderFields />
+        </section>
 
         <div className="fz-section-head">
           <h2>Bộ sưu tập</h2>

@@ -1,0 +1,46 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it } from 'vitest';
+import { act } from 'react';
+import { click, flush, render } from '@/test-utils/dom';
+import { FLOWER_DRAFT_KEY, FlowerOrderFields } from './flower-order-fields';
+
+const setValue = (el: Element, v: string) => {
+  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, v);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+};
+const tomorrow = () => new Date(Date.now() + 7 * 3_600_000 + 86_400_000).toISOString().slice(0, 10);
+
+beforeEach(() => window.sessionStorage.clear());
+
+describe('FlowerOrderFields', () => {
+  it('bỏ trống: báo lỗi từng ô, không lưu nháp', async () => {
+    const { container } = render(<FlowerOrderFields />);
+    await act(async () => { click(container.querySelector('button[type="submit"]')!); });
+    await flush();
+    expect(container.querySelectorAll('[role="alert"]').length).toBe(4);
+    expect(window.sessionStorage.getItem(FLOWER_DRAFT_KEY)).toBeNull();
+  });
+
+  it('đủ ô: lưu nháp đã chuẩn hoá, lời chúc tuỳ chọn, hiện câu đã lưu', async () => {
+    const { container } = render(<FlowerOrderFields />);
+    await act(async () => {
+      setValue(container.querySelector('textarea')!, 'Chúc mừng!');
+      setValue(container.querySelector('input[autocomplete="off"]:not([type])')!, ' Lan  Nguyễn ');
+      setValue(container.querySelector('input[type="tel"]')!, '+84912345678');
+      setValue(container.querySelector('input[type="date"]')!, tomorrow());
+      click(container.querySelector('input[type="radio"][value="10:00-12:00"]')!);
+      click(container.querySelector('input[type="checkbox"]')!);
+    });
+    await act(async () => { click(container.querySelector('button[type="submit"]')!); });
+    await flush();
+    expect(container.querySelector('[role="status"]')?.textContent).toContain('Đã lưu');
+    expect(JSON.parse(window.sessionStorage.getItem(FLOWER_DRAFT_KEY)!)).toMatchObject({ cardMessage: 'Chúc mừng!', recipientName: 'Lan Nguyễn', recipientPhone: '0912345678', deliverySlot: '10:00-12:00', photoBeforeDelivery: true });
+  });
+
+  it('đếm ký tự lời chúc', async () => {
+    const { container } = render(<FlowerOrderFields />);
+    await act(async () => { setValue(container.querySelector('textarea')!, 'abc'); });
+    expect(container.textContent).toContain('3/200');
+  });
+});

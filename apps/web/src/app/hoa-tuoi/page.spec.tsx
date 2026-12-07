@@ -16,7 +16,7 @@ beforeEach(() => {
   mocks.notFound.mockClear();
 });
 
-describe('/hoa-qua-tang', () => {
+describe('/hoa-tuoi', () => {
   it('cờ tắt, thiếu hoặc không đọc được cấu hình: 404', async () => {
     for (const cfg of [{}, { flowerZoneEnabled: false }, new Error('down')]) {
       mocks.get.mockImplementation(async (path: string) => {

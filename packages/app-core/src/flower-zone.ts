@@ -9,7 +9,7 @@ export const FLOWER_ZONE_FLAG = 'zones.flower_enabled';
 export const FLOWER_FULFILLMENT_PARTNER = 'LAVIEESTBELLE';
 export const FLOWER_BADGE_TEXT = 'Giao bởi La Vie Est Belle - Flower & Gift';
 export const FLOWER_STOREFRONT_SLUG = 'la-vie-est-belle';
-export const FLOWER_ZONE_PATH = '/hoa-qua-tang';
+export const FLOWER_ZONE_PATH = '/hoa-tuoi';
 
 export const CARD_MESSAGE_MAX = 200;
 export const RECIPIENT_NAME_MIN = 2;
