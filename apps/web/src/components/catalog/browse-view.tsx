@@ -605,7 +605,7 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
               ) : products.isError && list.length === 0 ? (
                 <ErrorState message={errorMessage(products.error)} onRetry={() => products.refetch()} retryLabel={browseText.retry} />
               ) : list.length === 0 ? (
-                <EmptyResults q={state.q} root={root} onClear={() => updateList(CLEAR_SEARCH_PATCH)} />
+                <EmptyResults q={state.q} root={root} filtered={chips.length > 0} onClear={() => updateList(CLEAR_SEARCH_PATCH)} />
               ) : (
                 <>
                   <div ref={gridRef}>
@@ -679,13 +679,15 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
   );
 }
 
-function EmptyResults({ q, root, onClear }: { q: string; root: boolean; onClear: () => void }) {
+function EmptyResults({ q, root, filtered, onClear }: { q: string; root: boolean; filtered: boolean; onClear: () => void }) {
+  // Chỉ có từ khoá (không bộ lọc nào): không nhắc "bỏ bớt bộ lọc", nút nói đúng việc nó làm.
+  const searchOnly = !root && !!q && !filtered;
   return (
     <EmptyState
       art={q ? 'search' : 'leaf'}
       heading={q ? browseText.noResultHeading(softBreakLongWords(q)) : root ? browseText.emptyHeading : browseText.noResultFiltered}
-      body={root ? browseText.emptyBody : browseText.noResultBody}
-      ctaLabel={root ? undefined : browseText.clearAll}
+      body={root ? browseText.emptyBody : searchOnly ? browseText.noResultSearchOnly : browseText.noResultBody}
+      ctaLabel={root ? undefined : searchOnly ? browseText.clearSearch : browseText.clearAll}
       onCta={root ? undefined : onClear}
     />
   );

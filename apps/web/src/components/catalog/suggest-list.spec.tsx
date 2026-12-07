@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({ flash: [] as unknown[] }));
 vi.mock('@/lib/use-flash-sales', () => ({ useActiveFlashSales: () => mocks.flash }));
 
 import { SuggestList } from './suggest-list';
+import { browseText } from '@/lib/browse-text';
 
 const P: ProductSuggestion = { slug: 'hat-dieu', name: 'Hạt điều rang', thumbnail: null, basePrice: 180_000, salePrice: 159_000 };
 
@@ -117,5 +118,12 @@ describe('SuggestList: Tìm phổ biến', () => {
 
   it('không lịch sử, không cụm phổ biến, ô trống: không vẽ gì', () => {
     expect(mountEmpty([], []).innerHTML).toBe('');
+  });
+});
+
+describe('SuggestList: chữ khi chưa có gợi ý', () => {
+  it('web có cả chuột và bàn phím: "Chọn dòng", không "Chạm dòng"', () => {
+    expect(browseText.suggest.none).toContain('Chọn dòng “Tìm”');
+    expect(browseText.suggest.none).not.toContain('Chạm');
   });
 });

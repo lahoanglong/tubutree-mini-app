@@ -204,7 +204,7 @@ export function BrandBody({ brand: b, mapOriginId, originFallback = null, refill
                   {refillEntry && <RefillLandingLink entry={refillEntry} testId="brand-refill-landing" className="mt-3" />}
 
                   {featured.length === 0 && productCount === 0 && (
-                    <EmptyState art="basket" heading={fillCopy('shop.emptyProducts')} ctaLabel="Xem sản phẩm trên Tubu Tree" onCta={() => router.push('/')} />
+                    <EmptyState art="basket" heading={fillCopy('shop.emptyProducts')} ctaLabel="Xem sản phẩm khác" onCta={() => router.push('/san-pham')} />
                   )}
 
                   <BrandReviews slug={b.slug} brandName={b.name} />
