@@ -104,12 +104,38 @@ describe('lỗi khoá ngoại và danh sách', () => {
   });
 });
 
-describe('đường đọc công khai không đổi', () => {
-  it('reviews.service.ts và controller công khai không nhắc tới bảng mới', async () => {
-    const { readFileSync } = await import('node:fs');
-    for (const f of ['reviews.service.ts', 'reviews.controller.ts']) {
-      const src = readFileSync(`${__dirname}/${f}`, 'utf8');
-      expect(`${f}: ${/imageAssessments|reviewImageAssessment|review_image_assessments/i.test(src)}`).toBe(`${f}: false`);
+describe('đường đọc công khai không đổi (hành vi thật, không grep)', () => {
+  const T = new Date('2026-12-01T00:00:00.000Z');
+  const row = (id: string, over: Record<string, unknown> = {}) => ({
+    id, rating: 5, comment: 'tốt', videoUrl: null, createdAt: T, ecoTags: [], imageVersions: ['k1'], source: 'APP', sourceShopName: null, variantLabel: null, externalReviewedAt: null,
+    externalAuthorName: null, helpfulCount: 0, shopReplyText: null, shopReplyAt: null, isVerified: false, user: { fullName: 'Nguyen Van A' }, ...over,
+  });
+  /** Dòng "rò rỉ" cố ý: dù lớp dữ liệu có trả thêm các trường đánh giá AI, bản công khai không được mang chúng ra. */
+  const leaky = (id: string) => row(id, { imageAssessments: [{ imageKey: 'k1', aiVerdict: 'NEEDS_REVIEW', aiReason: 'Ảnh mờ', aiModel: 'claude-x', decision: 'REJECTED' }], aiVerdict: 'NEEDS_REVIEW', aiReason: 'Ảnh mờ', decision: 'REJECTED' });
+
+  async function listPublic(flagOn: boolean) {
+    const { ReviewsService } = await import('./reviews.service');
+    const findMany = jest.fn().mockResolvedValue([leaky('r1'), leaky('r2')]);
+    // Bảng đánh giá AI bị cấm đụng tới ở đường công khai: truy cập là ném.
+    const forbidden = new Proxy({}, { get: () => () => { throw new Error('đường công khai không được đọc review_image_assessments'); } });
+    const prisma = {
+      product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1' }) },
+      review: { findMany, groupBy: jest.fn().mockResolvedValue([{ rating: 5, source: 'APP', _count: { _all: 2 } }]), count: jest.fn().mockResolvedValue(2) },
+      reviewImageAssessment: forbidden,
+    } as unknown as PrismaService;
+    const config = { get: jest.fn(async (k: string, fb?: unknown) => (k === REVIEW_AI_IMAGE_SUGGEST_ENABLED_KEY ? flagOn : fb)) } as unknown as SystemConfigService;
+    const svc = new ReviewsService(prisma, { record: jest.fn(), recordBestEffort: jest.fn() } as never, {} as never, config);
+    return { result: await svc.listByProduct('tinh-dau'), findMany };
+  }
+
+  it.each([[false], [true]])('cờ AI gợi ý = %s: kết quả công khai không có trường đánh giá AI, không đọc bảng mới, select không kéo quan hệ mới', async (flagOn) => {
+    const { result, findMany } = await listPublic(flagOn);
+    const json = JSON.stringify(result);
+    expect(json).not.toMatch(/aiVerdict|aiReason|aiModel|decision|imageAssessments|assessed|NEEDS_REVIEW|claude-x|Ảnh mờ/);
+    for (const it of result.items) expect(Object.keys(it).filter((k) => /assess|^ai[A-Z]|decision/i.test(k))).toEqual([]);
+    for (const call of findMany.mock.calls) {
+      const select = (call[0] as { select?: Record<string, unknown> }).select ?? {};
+      expect(Object.keys(select).filter((k) => /assess|^ai[A-Z]|decision/i.test(k))).toEqual([]);
     }
   });
 });
