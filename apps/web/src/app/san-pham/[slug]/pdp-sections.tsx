@@ -61,7 +61,7 @@ export function PdpIngredients({ ingredients }: { ingredients: ProductDetail['in
                 <span className="text-sm font-semibold text-[var(--color-text-primary)]">{ing.name}</span>
                 {ing.percentage && <span className="rounded-full bg-[var(--color-bg-subtle)] px-1.5 py-px text-xs text-[var(--color-text-brand)]">{ing.percentage}</span>}
               </div>
-              {ing.benefit && <p className="text-sm text-[var(--color-text-secondary)]">{ing.benefit}</p>}
+              {ing.benefit && !ing.fromFallback && <p className="text-sm text-[var(--color-text-secondary)]">{ing.benefit}</p>}
             </div>
           </li>
         ))}
