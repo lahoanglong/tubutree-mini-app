@@ -179,3 +179,63 @@ describe('vòng 2 (Opus): tên miền trần không bắt nhầm tiếng Việt 
     }
   });
 });
+
+describe('vòng 3 (Opus): tên miền trần đuôi trùng chữ Việt', () => {
+  it('có đường dẫn hoặc www.: LUÔN giữ, bất kể hoa thường', () => {
+    for (const t of ['vao t.Me/lua-group', 'vao T.ME/abc', 'www.Shop.Co nhe', 'vao evil.Co/x', 'ghe Evil.In/x', 'vao t.me/xyz', 'vao WWW.ab.CO di']) {
+      expect([t, prep(t).hold]).toEqual([t, 'link']);
+    }
+  });
+
+  it('đuôi VIẾT HOA TOÀN BỘ (không phải Title-case) vẫn giữ: EVILSHOP.CO', () => {
+    expect(prep('vao EVILSHOP.CO').hold).toBe('link');
+  });
+
+  it('chỉ đuôi Title-case, không đường dẫn, không www: bỏ qua ("shop.Me minh thich")', () => {
+    expect(prep('Cam on shop.Me minh thich lam').hold).toBeNull();
+    expect(prep('tuoi xong.To lam roi').hold).toBeNull();
+  });
+});
+
+describe('vòng 3 (Opus): từ cấm nhiều chữ bị tách bằng ký tự trắng nhìn thấy được', () => {
+  it('braille/Hangul filler giữa hai chữ và dấu cách đôi vẫn bị bắt', () => {
+    for (const t of ['can vay⠀nong gap', 'can vayㅤnong gap', 'can vayﾠnong gap', 'can vay  nong gap', 'can vay ⠀ nong gap']) {
+      expect([t, prep(t, ['vay nong']).hold]).toEqual([t, 'banned']);
+    }
+    expect(prep('choi cá⠀độ di', ['cá độ']).hold).toBe('banned');
+  });
+
+  it('chữ lưu vẫn bỏ hẳn ký tự trắng (không đổi thành dấu cách) để che SĐT', () => {
+    expect(prep('mua 2⠀cay').body).toBe('mua 2cay');
+  });
+});
+
+describe('vòng 3 (Opus nit): emoji không bị phá', () => {
+  it('trái tim VS16, gia đình ZWJ giữ nguyên; keycap số thành số trần', () => {
+    expect(prep('Đẹp quá ❤️ cảm ơn').body).toBe('Đẹp quá ❤️ cảm ơn');
+    expect(prep('nhà mình 👨‍👩‍👧 nhé').body).toBe('nhà mình 👨‍👩‍👧 nhé');
+    expect(prep('top 1️⃣ luôn').body).toBe('top 1 luôn');
+  });
+
+  it('SĐT viết bằng keycap hoặc xen VS16/ZWJ sau chữ số vẫn bị che', () => {
+    for (const ch of ['️', '‍', '️‍']) {
+      const out = prep(`goi ${'0912000111'.split('').join(ch)} nhe`);
+      expect([ch, out.body.replace(/\D/g, '')]).toEqual([ch, '111']);
+    }
+  });
+
+  it('ZWJ không đi giữa hai emoji (dùng để giấu) bị bỏ', () => {
+    expect(prep('a‍b ok').body).toBe('ab ok');
+  });
+});
+
+describe('vòng 3 (Opus nit): số giả dạng', () => {
+  it('chữ số vòng tròn đen ⓿❶–❾ được đưa về chữ số nên SĐT bị che', () => {
+    const out = prep('goi ⓿❾❶❷⓿⓿⓿❶❶❶ nhe');
+    expect(out.body.replace(/\D/g, '')).toBe('111');
+  });
+  it('U+1D159 giữa các chữ số bị bỏ', () => {
+    const out = prep(`goi ${'0912000111'.split('').join('\u{1D159}')} nhe`);
+    expect(out.body.replace(/\D/g, '')).toBe('111');
+  });
+});

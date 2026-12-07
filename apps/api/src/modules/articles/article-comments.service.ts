@@ -328,8 +328,9 @@ export class ArticleCommentsService {
     return this.prisma.$transaction(async (tx) => {
       // Khoá dòng trước khi đọc: một báo cáo vừa ghi xong không lọt qua deleteMany mà reportCount vẫn về 0.
       await tx.$queryRaw`SELECT id FROM article_comments WHERE id = ${id} FOR UPDATE`;
-      const c = await tx.articleComment.findUnique({ where: { id }, select: { id: true, articleId: true, parentId: true, status: true, isPinned: true } });
+      const c = await tx.articleComment.findUnique({ where: { id }, select: { id: true, articleId: true, parentId: true, status: true, isPinned: true, heldReason: true, reportCount: true } });
       if (!c) throw new NotFoundException('Không tìm thấy bình luận.');
+      let clearedReports: Record<string, number> | undefined;
       const stamp = { moderatedById: adminId, moderatedAt: new Date() };
       let data: Prisma.ArticleCommentUpdateInput;
       switch (action) {
@@ -340,6 +341,10 @@ export class ArticleCommentsService {
         case 'show':
           if (c.status === 'REMOVED') throw new ConflictException('Bình luận đã xoá, không hiện lại được.');
           // Quản trị đã xem xong: báo cáo cũ không được cộng dồn với báo cáo sau (nếu không, một báo cáo nữa là bị ẩn lại ngay).
+          // Giữ lại thống kê lý do (không giữ id người báo) trong sổ kiểm toán trước khi xoá báo cáo.
+          const reports = await tx.articleCommentReport.findMany({ where: { commentId: id }, select: { reason: true } });
+          clearedReports = {};
+          for (const r of reports) clearedReports[r.reason] = (clearedReports[r.reason] ?? 0) + 1;
           await tx.articleCommentReport.deleteMany({ where: { commentId: id } });
           data = { status: 'PUBLISHED', heldReason: null, reportCount: 0 };
           break;
@@ -359,7 +364,18 @@ export class ArticleCommentsService {
         default:
           data = { isPinned: false };
       }
-      return tx.articleComment.update({ where: { id }, data: { ...data, ...stamp }, select: { id: true, status: true, isPinned: true } });
+      const updated = await tx.articleComment.update({ where: { id }, data: { ...data, ...stamp }, select: { id: true, status: true, isPinned: true } });
+      // Sổ kiểm toán lâu dài (cột moderatedById/At chỉ giữ lần sau cùng): ai làm gì, từ trạng thái nào. Cùng giao dịch nên thao tác lỗi không để lại dòng.
+      await tx.adminAuditLog.create({
+        data: {
+          actorId: adminId,
+          action: `article_comment.${action}`,
+          targetType: 'ARTICLE_COMMENT',
+          targetIds: [id],
+          payload: { articleId: c.articleId, before: { status: c.status, heldReason: c.heldReason ?? null, reportCount: c.reportCount ?? 0, isPinned: c.isPinned }, ...(clearedReports ? { clearedReports } : {}) },
+        },
+      });
+      return updated;
     });
   }
 }

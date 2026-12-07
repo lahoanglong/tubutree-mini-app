@@ -28,6 +28,7 @@ function setup(over: { flags?: Record<string, unknown>; user?: Record<string, un
       update: jest.fn(async ({ data }: { data: Record<string, unknown> }) => row(data)),
     },
     articleCommentLike: { findUnique: jest.fn(async () => null), create: jest.fn(async () => ({})), delete: jest.fn(async () => ({})), count: jest.fn(async () => 0), findMany: jest.fn(async () => []) },
+    adminAuditLog: { create: jest.fn(async () => ({ id: 'au1' })) },
     articleCommentReport: { findUnique: jest.fn(async () => null), create: jest.fn(async () => ({})), count: jest.fn(async () => 1), findMany: jest.fn(async () => []), deleteMany: jest.fn(async () => ({ count: 0 })) },
     $queryRaw: jest.fn(async () => [{ id: 'c1', userId: 'u2', status: 'PUBLISHED', likeCount: 0, isPinned: false, role: 'CUSTOMER', parentStatus: null, articleStatus: 'PUBLISHED' }]),
     $executeRaw: jest.fn(async () => 1),
@@ -589,5 +590,37 @@ describe('vòng 2 (Opus nit): thứ tự khoá', () => {
       expect(userLock).toBeGreaterThanOrEqual(0);
       expect(t.prisma.$executeRaw.mock.invocationCallOrder[userLock]).toBeLessThan(t.prisma.$queryRaw.mock.invocationCallOrder[0]!);
     }
+  });
+});
+
+describe('vòng 3 (Opus): sổ kiểm toán duyệt bình luận', () => {
+  const cur = { id: 'c1', articleId: 'art1', parentId: null, status: 'PENDING', isPinned: false, heldReason: 'banned', reportCount: 3 };
+  it('mỗi thao tác ghi một dòng adminAuditLog cùng giao dịch: người làm, hành động, trạng thái cũ, lý do giữ, số báo', async () => {
+    const t = setup();
+    t.prisma.articleComment.findUnique.mockResolvedValue(cur);
+    await t.svc.moderate('staff1', 'c1', 'hide');
+    expect(t.prisma.adminAuditLog.create).toHaveBeenCalledTimes(1);
+    const data = (t.prisma.adminAuditLog.create.mock.calls[0]![0] as { data: Record<string, unknown> }).data;
+    expect(data).toMatchObject({ actorId: 'staff1', action: 'article_comment.hide', targetType: 'ARTICLE_COMMENT', targetIds: ['c1'] });
+    expect(data.payload).toMatchObject({ articleId: 'art1', before: { status: 'PENDING', heldReason: 'banned', reportCount: 3, isPinned: false } });
+  });
+
+  it('"hiện" lưu lý do và số người báo của các báo cáo bị xoá (không lưu id người báo)', async () => {
+    const t = setup();
+    t.prisma.articleComment.findUnique.mockResolvedValue(cur);
+    t.prisma.articleCommentReport.findMany.mockResolvedValueOnce([{ reason: 'spam' }, { reason: 'spam' }, { reason: 'tho_tuc' }]);
+    await t.svc.moderate('staff1', 'c1', 'show');
+    const payload = (t.prisma.adminAuditLog.create.mock.calls[0]![0] as { data: { payload: Record<string, unknown> } }).data.payload;
+    expect(payload.clearedReports).toEqual({ spam: 2, tho_tuc: 1 });
+    expect(JSON.stringify(payload)).not.toMatch(/userId/);
+    expect(t.prisma.articleCommentReport.findMany.mock.invocationCallOrder[0]).toBeLessThan(t.prisma.articleCommentReport.deleteMany.mock.invocationCallOrder[0]!);
+  });
+
+  it('hành động lỗi (409 ghim quá 3) không ghi sổ', async () => {
+    const t = setup();
+    t.prisma.articleComment.findUnique.mockResolvedValue({ ...cur, status: 'PUBLISHED' });
+    t.prisma.articleComment.count.mockResolvedValueOnce(3);
+    await expect(t.svc.moderate('a', 'c1', 'pin')).rejects.toBeDefined();
+    expect(t.prisma.adminAuditLog.create).not.toHaveBeenCalled();
   });
 });

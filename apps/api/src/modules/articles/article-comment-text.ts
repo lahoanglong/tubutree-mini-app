@@ -12,7 +12,18 @@ const HTML_TAG = /<\/?[a-z!][^>]*>/gi;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const EMAIL_MASK = '[email đã ẩn]';
 /** Ký tự vô hình: nhóm Cf, mọi ký tự "bỏ qua khi hiển thị" (CGJ, chọn dạng, phụ âm đệm Hangul, soft hyphen, zero-width) và danh sách BLANKS của mask-name (có ô braille trống U+2800, không thuộc nhóm nào ở trên). Bỏ hẳn (không đổi thành dấu cách) để từ cấm bị chèn ký tự vẫn khớp. */
-const INVISIBLE_CHARS = new RegExp(`[\\p{Cf}\\p{Default_Ignorable_Code_Point}${BLANKS.join('')}]`, 'gu');
+const BLANK_CHARS = `${BLANKS.join('')}\u{1D159}`;
+/** Bỏ mọi ký tự vô hình TRỪ U+FE0F (chọn dạng emoji) và U+200D (nối emoji): hai ký tự đó xử lý riêng để không phá emoji (❤️, 👨‍👩‍👧). */
+const INVISIBLE_CHARS = new RegExp(`(?![\\uFE0F\\u200D])[\\p{Cf}\\p{Default_Ignorable_Code_Point}${BLANK_CHARS}]`, 'gu');
+/** VS16 chỉ giữ khi đứng ngay sau emoji dạng hình (chữ số và # * không phải emoji dạng hình, nên "1️⃣" và số điện thoại xen VS16 vẫn bị bỏ). */
+const STRAY_VS16 = /(?<!\p{Extended_Pictographic})\uFE0F/gu;
+/** ZWJ chỉ giữ khi nối hai emoji hình (đứng sau emoji, có thể kèm VS16, và đứng trước emoji). */
+const STRAY_ZWJ = /\u200D(?!\p{Extended_Pictographic})|(?<!\p{Extended_Pictographic}\uFE0F?)\u200D/gu;
+/** Ký tự trắng NHÌN THẤY được (khác ký tự vô hình): trông như dấu cách nên chỉ dùng để dò từ cấm nhiều chữ, không dùng cho chữ lưu. */
+const VISIBLE_BLANKS = new RegExp(`[${BLANK_CHARS}]`, 'gu');
+/** Chữ số vòng tròn đen ⓿ ❶–❾ không được NFKC đổi về số. */
+const NEGATIVE_CIRCLED: Record<string, string> = { '\u24FF': '0', '\u2776': '1', '\u2777': '2', '\u2778': '3', '\u2779': '4', '\u277A': '5', '\u277B': '6', '\u277C': '7', '\u277D': '8', '\u277E': '9' };
+const NEGATIVE_CIRCLED_RE = /[\u24FF\u2776-\u277E]/g;
 /** Dấu kết hợp đứng sau chữ số (tiếng Việt chỉ gắn dấu sau chữ cái): bỏ để không chen vào giữa dãy số điện thoại. */
 const MARKS_AFTER_DIGIT = /(\p{Nd})\p{M}+/gu;
 const COMMON_TLDS = 'com|net|org|vn|me|ly|xyz|info|io|co|app|top|club|site|online|shop|link|cc|tk|gl|be|biz|store|live|us|asia|pw|ws|in|ru|cn|tv|fun|vip|icu|click|gg|to|id|sh';
@@ -30,11 +41,15 @@ function hasForeignBareDomain(text: string): boolean {
     const parts = host.split('.');
     const tld = parts[parts.length - 1]!;
     if (COLLIDING_TLDS.has(tld)) {
-      const label = parts[parts.length - 2]!;
       const hasPath = text[m.index! + m[0].length] === '/';
-      const afterDot = original.slice(original.lastIndexOf('.') + 1)[0]!;
-      const upper = afterDot !== afterDot.toLowerCase();
-      if (upper || !(hasPath || host.startsWith('www.') || label.length >= 4)) continue;
+      // Có đường dẫn hay www.: luôn giữ (t.Me/..., T.ME/..., evil.Co/x không được lọt vì viết hoa).
+      if (!hasPath && !host.startsWith('www.')) {
+        const label = parts[parts.length - 2]!;
+        const rawTld = original.slice(original.lastIndexOf('.') + 1);
+        // Chỉ đuôi Title-case ("shop.Me", "xong.To") mới là chữ Việt không dấu đầu câu; ".CO", ".ME" viết hoa hết vẫn giữ.
+        const titleCase = rawTld.length >= 2 && rawTld[0] !== rawTld[0]!.toLowerCase() && rawTld.slice(1) === rawTld.slice(1).toLowerCase();
+        if (label.length < 4 || titleCase) continue;
+      }
     }
     return true;
   }
@@ -59,13 +74,19 @@ function stripHtml(text: string): string {
  */
 export function prepareCommentBody(raw: unknown, bannedKeywords: readonly string[] = DEFAULT_BANNED_KEYWORDS): { body: string; hold: CommentHold } {
   // NFKC và bỏ ký tự định dạng (zero-width, bidi, fullwidth) TRƯỚC mọi bước: mọi kiểm tra và chữ lưu cùng nhìn một chuỗi.
-  const normalized = typeof raw === 'string' ? raw.normalize('NFKC').replace(INVISIBLE_CHARS, '').replace(MARKS_AFTER_DIGIT, '$1') : '';
-  const text = stripHtml(normalized).replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  const normalized = typeof raw === 'string' ? raw.normalize('NFKC').replace(NEGATIVE_CIRCLED_RE, (c) => NEGATIVE_CIRCLED[c]!) : '';
+  const stripped = (t: string) => t.replace(INVISIBLE_CHARS, '').replace(STRAY_VS16, '').replace(STRAY_ZWJ, '').replace(MARKS_AFTER_DIGIT, '$1');
+  // Chữ lưu: bỏ HẲN ký tự vô hình (đổi thành dấu cách sẽ tách từ và lọt bộ lọc từ cấm một chữ).
+  const cleaned = stripped(normalized);
+  const text = stripHtml(cleaned).replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   if (text.length < COMMENT_MIN) throw new BadRequestException(`Bình luận cần ít nhất ${COMMENT_MIN} ký tự.`);
   const tooLong = () => new BadRequestException(`Bình luận tối đa ${COMMENT_MAX.toLocaleString('vi-VN')} ký tự.`);
   if (text.length > COMMENT_MAX) throw tooLong();
   // Từ cấm xét trên chữ đã bỏ link (để lý do đúng), link ngoài whitelist xét riêng bằng danh sách từ cấm rỗng; từ cấm đứng trước.
-  const wordHit = containsBannedContent(text.replace(/https?:\/\/\S+/gi, ' '), bannedKeywords);
+  // Từ cấm nhiều chữ có thể bị tách bằng ký tự trắng nhìn thấy được (⠀, ㅤ) hay dấu cách đôi: dò cả bản đã bỏ hẳn lẫn bản đổi ký tự trắng thành dấu cách, gộp khoảng trắng.
+  const forWords = (t: string) => t.replace(/https?:\/\/\S+/gi, ' ').replace(/\s+/g, ' ');
+  const spaced = stripHtml(stripped(normalized.replace(VISIBLE_BLANKS, ' ')));
+  const wordHit = containsBannedContent(forWords(text), bannedKeywords) || containsBannedContent(forWords(spaced), bannedKeywords);
   const linkHit = containsBannedContent(text, []) || hasForeignBareDomain(text.replace(EMAIL, ' '));
   const hold: CommentHold = wordHit ? 'banned' : linkHit ? 'link' : null;
   const body = maskPhoneLikeRuns(maskVnPhonesInText(text)).replace(EMAIL, EMAIL_MASK);
