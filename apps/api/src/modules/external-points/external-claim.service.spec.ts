@@ -200,10 +200,39 @@ describe('ExternalClaimService.submit', () => {
     expect(await none.svc.submit('u1', 'SPXVN0123456789')).toMatchObject({ status: 'REVIEW' });
     expect(none.notifications.notify).not.toHaveBeenCalled();
   });
+  it('TB-55: REVIEW + cờ notify.review_notice_enabled bật: đúng một tin EXTERNAL_POINTS_REVIEW, khoá theo claim; cờ tắt thì không tin', async () => {
+    const on = build({ config: { ...flagOn, 'notify.review_notice_enabled': true }, order: order({ phone: null, phoneMask: null }) });
+    expect(await on.svc.submit('u1', 'SPXVN0123456789')).toMatchObject({ status: 'REVIEW' });
+    expect(on.notifications.notify).toHaveBeenCalledTimes(1);
+    expect(on.notifications.notify).toHaveBeenCalledWith('u1', 'EXTERNAL_POINTS_REVIEW', { code: 'SPX*********789' }, { dedupeKey: expect.stringMatching(/^ext-review:.+/) });
+    const off = build({ config: flagOn, order: order({ phone: null, phoneMask: null }) });
+    await off.svc.submit('u1', 'SPXVN0123456789');
+    expect(off.notifications.notify).not.toHaveBeenCalled();
+    const asFalse = build({ config: { ...flagOn, 'notify.review_notice_enabled': 'true' }, order: order({ phone: null, phoneMask: null }) });
+    await asFalse.svc.submit('u1', 'SPXVN0123456789');
+    expect(asFalse.notifications.notify).not.toHaveBeenCalled();
+  });
+  it('TB-55: gửi tin REVIEW lỗi không làm hỏng lượt gửi mã; đơn PENDING vẫn chỉ gửi tin PENDING', async () => {
+    const bad = build({ config: { ...flagOn, 'notify.review_notice_enabled': true }, order: order({ phone: null, phoneMask: null }) });
+    bad.notifications.notify.mockRejectedValue(new Error('queue down'));
+    expect(await bad.svc.submit('u1', 'SPXVN0123456789')).toMatchObject({ status: 'REVIEW' });
+    expect(bad.notifications.notify).toHaveBeenCalledTimes(1);
+    const cfgDown = build({ config: { ...flagOn, 'notify.review_notice_enabled': true }, order: order({ phone: null, phoneMask: null }) });
+    const realGet = (cfgDown.svc as unknown as { config: { get: jest.Mock } }).config.get;
+    (cfgDown.svc as unknown as { config: { get: jest.Mock } }).config.get = jest.fn(async (k: string, d: unknown) => {
+      if (k === 'notify.review_notice_enabled') throw new Error('db');
+      return realGet(k, d);
+    });
+    expect(await cfgDown.svc.submit('u1', 'SPXVN0123456789')).toMatchObject({ status: 'REVIEW' });
+    expect(cfgDown.notifications.notify).not.toHaveBeenCalled();
+    const pend = build({ config: { ...flagOn, 'notify.review_notice_enabled': true }, order: order() });
+    await pend.svc.submit('u1', 'SPXVN0123456789');
+    expect(pend.notifications.notify.mock.calls.map((c: unknown[]) => c[1])).toEqual(['EXTERNAL_POINTS_PENDING']);
+  });
   it('thành công: gửi EXTERNAL_POINTS_PENDING với dedupeKey theo claim', async () => {
     const { svc, notifications } = build({ config: flagOn, order: order() });
     await svc.submit('u1', 'SPXVN0123456789');
-    expect(notifications.notify).toHaveBeenCalledWith('u1', 'EXTERNAL_POINTS_PENDING', { points: '10.000', code: 'SPX*********789' }, { dedupeKey: 'ext-pending:c1' });
+    expect(notifications.notify).toHaveBeenCalledWith('u1', 'EXTERNAL_POINTS_PENDING', { points: '10.000', code: 'SPX*********789' }, { dedupeKey: 'ext-pending:c1', card: { expectedDate: null } });
   });
   it('mã đã có claim (createMany trả rỗng): 409 ALREADY_CLAIMED và ghi attempt', async () => {
     const { svc, tx, attemptCreate } = build({ config: flagOn, order: order() });
@@ -662,7 +691,7 @@ describe('W59: nhập lại 4 số cuối từ dòng lịch sử (retryPhone)', 
     expect(tx.externalClaimEvent.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ claimId: 'c9', action: 'PHONE_CONFIRMED', fromState: 'REVIEW', toState: 'PENDING', userIdAfter: 'u1', note: PHONE_CONFIRMED_NOTE }),
     });
-    expect(notifications.notify).toHaveBeenCalledWith('u1', 'EXTERNAL_POINTS_PENDING', expect.anything(), { dedupeKey: 'ext-pending:c9' });
+    expect(notifications.notify).toHaveBeenCalledWith('u1', 'EXTERNAL_POINTS_PENDING', expect.anything(), { dedupeKey: 'ext-pending:c9', card: { expectedDate: null } });
   });
   it('(c) sai 4 số: claim giữ nguyên, ghi một lần sai cho đơn (khoá 3 lần), 403 PHONE_CONFIRM_WRONG kèm lượt còn lại', async () => {
     const { svc, tx, attemptCreate } = setup(reviewClaim());

@@ -41,6 +41,15 @@ export function refillReminderOptedOut(u: {
 }
 
 /**
+ * Cổng đồng ý (TB-07, cờ notify.promo_require_confirmed_enabled): khách còn bật nhận khuyến mãi nhưng chưa có mốc đồng ý `notifyPromoAt` thì KHÔNG nhắc.
+ * Khác `refillReminderOptedOut`: đây không phải từ chối, nên đơn KHÔNG được ghi OPTED_OUT (ghi là đơn không bao giờ được xét lại, khách đồng ý sau
+ * hoặc tắt cờ cũng mất nhắc); bỏ qua im lặng, đơn tự rời cửa sổ nhắc khi hết hạn.
+ */
+export function refillReminderConsentMissing(u: { notifyPromo: boolean; notifyPromoAt?: Date | string | null }, requireConfirmed: boolean): boolean {
+  return requireConfirmed && u.notifyPromo === true && u.notifyPromoAt == null;
+}
+
+/**
  * Ghi vào refill_reminders (đơn đó không bao giờ được xét lại): SENT, REORDERED, OPTED_OUT, NUDGED, và NO_PAIR khi khách đã trả hết chai.
  * CAPPED và NO_PAIR vì bảng cặp không ghi, lượt sau xét lại.
  */

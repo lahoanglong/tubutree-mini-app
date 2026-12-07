@@ -192,6 +192,27 @@ describe('Trang Thông báo: chi tiết thông báo', () => {
     expect(within(dialog).getByText('Đơn đã xác nhận')).toBeInTheDocument();
   });
 
+  it('tin có payload.card: dòng vẽ thẻ (tiêu đề + con số lớn), không lặp câu chữ', async () => {
+    mocks.getNotifications.mockResolvedValue([
+      { id: 'n7', templateCode: 'EXTERNAL_POINTS_PENDING', payload: { body: 'Bạn có 300 điểm đang chờ cộng', data: {}, card: { kind: 'points', state: 'pending', title: 'Điểm Xanh đang chờ cộng', points: '300', expectedDate: '2026-12-09' } }, status: 'SENT', sentAt: SENT_AT },
+    ]);
+    renderPage();
+    const card = await screen.findByTestId('notification-card');
+    expect(within(card).getByText('300 điểm')).toBeInTheDocument();
+    expect(within(card).getByText('Dự kiến cộng ngày 09/12/2026')).toBeInTheDocument();
+    expect(screen.getByText('Điểm Xanh đang chờ cộng')).toBeInTheDocument();
+    expect(screen.queryByText('Bạn có 300 điểm đang chờ cộng')).toBeNull();
+  });
+
+  it('card hỏng (sai khuôn): dòng vẽ câu chữ như cũ', async () => {
+    mocks.getNotifications.mockResolvedValue([
+      { id: 'n8', templateCode: 'EXTERNAL_POINTS_PENDING', payload: { body: 'Bạn có 300 điểm đang chờ cộng', data: {}, card: { kind: 'points', state: 'pending', title: 'T', points: '<b>' } }, status: 'SENT', sentAt: SENT_AT },
+    ]);
+    renderPage();
+    expect(await screen.findByText('Bạn có 300 điểm đang chờ cộng')).toBeInTheDocument();
+    expect(screen.queryByTestId('notification-card')).toBeNull();
+  });
+
   it('chạm tin "Tubu Tree trả lời bạn": đánh dấu đã đọc và vào thẳng màn chat, không mở chi tiết', async () => {
     mocks.getNotifications.mockResolvedValue([
       { id: 'n3', templateCode: 'SUPPORT_CHAT_REPLY', payload: { body: 'Tubu Tree đã trả lời bạn: Dạ shop kiểm tra ạ', data: { route: '/chat' } }, status: 'SENT', sentAt: SENT_AT },

@@ -81,13 +81,25 @@ export interface MssCartConsent {
  * MSS báo khách từ chối (`mss_opt_out`) hay tài khoản bị khoá thì không gửi. SĐT tài khoản đã xác minh là `account_verified`, chưa xác
  * minh mà đọc được là `checkout_contact`.
  */
-export function cartConsentOf(user: MssCartConsentUser, now: Date): MssCartConsent | MssCartConsentSkip {
+export function cartConsentOf(user: MssCartConsentUser, now: Date, requireConfirmed = false): MssCartConsent | MssCartConsentSkip {
   if (user.isBlocked) return 'blocked';
   if (user.notifyOrderZaloSource === 'mss_opt_out') return 'opted_out';
   if (user.notifyOrderZalo !== true || user.notifyPromo !== true) return 'no_consent';
+  // Cổng đồng ý TB-07 (cờ notify.promo_require_confirmed_enabled): nhắc giỏ là tin tiếp thị ngoài app, cần cả mốc đồng ý khuyến mãi.
+  if (requireConfirmed && user.notifyPromoAt == null) return 'no_consent';
   const buyer = buyerPhoneOf({ user: { phone: user.phone, phoneVerifiedAt: user.phoneVerifiedAt } });
   if (!buyer) return 'no_phone';
   return { phone: buyer.phone, phoneSource: buyer.source, at: user.notifyPromoAt ?? user.notifyOrderZaloAt ?? now };
+}
+
+/**
+ * Mốc dùng cho `consent.at` của nhắc giỏ: `promo` (đúng mốc đồng ý khuyến mãi), hoặc mốc THAY THẾ khi khách cũ chưa có `notifyPromoAt`:
+ * `order_zalo` (mốc đồng ý tin đơn Zalo, là đồng ý KHÁC) hay `now` (lúc ghi). Hai mốc thay thế bị log cảnh báo ở nơi ghi (TB-17); cờ
+ * notify.promo_require_confirmed_enabled bật thì không bao giờ tới đây vì cartConsentOf đã chặn.
+ */
+export function cartConsentAtSource(user: Pick<MssCartConsentUser, 'notifyPromoAt' | 'notifyOrderZaloAt'>): 'promo' | 'order_zalo' | 'now' {
+  if (user.notifyPromoAt) return 'promo';
+  return user.notifyOrderZaloAt ? 'order_zalo' : 'now';
 }
 
 /**

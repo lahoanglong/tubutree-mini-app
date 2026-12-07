@@ -629,14 +629,14 @@ export class ExternalClaimsAdminService {
         where: { id: attemptId, resolvedAt: null },
         data: { result: 'MATCHED', resolvedAt: now, resolvedById: actor.id, externalOrderId: order.id, note: reason ? `Nhân viên gắn đơn: ${reason}` : 'Nhân viên gắn đơn' },
       });
-      return { claimId, state: decision.state, userId: attempt.userId, points: decision.points, channel: order.channel, trackingCode: order.trackingCode, releaseAt };
+      return { claimId, state: decision.state, userId: attempt.userId, points: decision.points, channel: order.channel, trackingCode: order.trackingCode, submittedCode: attempt.code, releaseAt };
     });
     await this.claims.notifyPending(out.userId, {
       claimId: out.claimId,
       state: out.state,
       points: out.points,
       channel: out.channel,
-      maskedCode: maskClaimCode(out.trackingCode),
+      maskedCode: maskClaimCode(out.trackingCode || out.submittedCode),
       expectedCreditAt: out.releaseAt,
     });
     return { claimId: out.claimId, state: out.state };

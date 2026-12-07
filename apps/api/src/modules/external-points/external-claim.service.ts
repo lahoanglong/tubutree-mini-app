@@ -38,6 +38,7 @@ import { UNMATCHED_RETRY_DAYS_FOR_ATTENTION } from './external-points-attention'
 import { maskClaimCode } from './external-points-rate';
 import { orderPhoneMatch, orderPhoneVisibleDigits, RECIPIENT_LAST_DIGITS, recipientLast4MatchesOrder, recipientLast4VerifiedDigits } from './order-phone-match';
 
+export const REVIEW_NOTICE_FLAG = 'notify.review_notice_enabled';
 const DAY_MS = 864e5;
 export const UNMATCHED_RETRY_DAYS = UNMATCHED_RETRY_DAYS_FOR_ATTENTION;
 const REMATCH_BATCH = 50;
@@ -816,11 +817,25 @@ export class ExternalClaimService {
   }
 
   async notifyPending(userId: string, c: CreatedClaim): Promise<void> {
+    if (c.state === 'REVIEW') return this.notifyReview(userId, c);
     if (c.state !== 'PENDING') return;
     try {
-      await this.notifications.notify(userId, 'EXTERNAL_POINTS_PENDING', { points: formatPoints(c.points), code: c.maskedCode }, { dedupeKey: `ext-pending:${c.claimId}` });
+      await this.notifications.notify(userId, 'EXTERNAL_POINTS_PENDING', { points: formatPoints(c.points), code: c.maskedCode }, { dedupeKey: `ext-pending:${c.claimId}`, card: { expectedDate: c.expectedCreditAt } });
     } catch (err) {
       this.logger.warn(`Gửi EXTERNAL_POINTS_PENDING lỗi claim=${c.claimId}: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+
+  /**
+   * TB-55: mã quét chuyển sang chờ nhân viên kiểm tra. Cờ notify.review_notice_enabled (mặc định TẮT, đọc lỗi = tắt) bật thì khách nhận một tin
+   * xác nhận đã nhận mã; khoá ext-review:<claim> nên gửi lại hay nhập lại 4 số cuối vẫn chỉ một tin. Lỗi gửi không làm hỏng lượt gửi mã.
+   */
+  private async notifyReview(userId: string, c: CreatedClaim): Promise<void> {
+    try {
+      if ((await this.config.get<unknown>(REVIEW_NOTICE_FLAG, false)) !== true) return;
+      await this.notifications.notify(userId, 'EXTERNAL_POINTS_REVIEW', { code: c.maskedCode }, { dedupeKey: `ext-review:${c.claimId}` });
+    } catch (err) {
+      this.logger.warn(`Gửi EXTERNAL_POINTS_REVIEW lỗi claim=${c.claimId}: ${err instanceof Error ? err.message : err}`);
     }
   }
 

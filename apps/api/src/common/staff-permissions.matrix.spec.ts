@@ -219,6 +219,7 @@ const EXPECTED: Record<string, Access> = {
   'GET /admin/notification-templates': [MARKETING],
   'GET /admin/notification-templates/preview': [MARKETING],
   'PATCH /admin/notification-templates/:code': [MARKETING],
+  'GET /admin/notifications/promo-consent-gap': [], // TB-07: chỉ ADMIN, số đếm chỉ đọc
   'GET /admin/ops/access': STAFF,
   'POST /admin/ops/alert-email/test': ADMIN_ONLY,
   'GET /admin/ops/health': ADMIN_ONLY,
