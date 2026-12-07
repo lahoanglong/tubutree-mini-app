@@ -29,12 +29,9 @@ const mount = (lines: readonly GuestLineInput[], enabled = true) => {
   mounted = render(<Probe lines={lines} enabled={enabled} />, qc);
 };
 const rerender = (lines: readonly GuestLineInput[], enabled = true) => {
-  act(() => mounted!.root.render(<Wrap lines={lines} enabled={enabled} />));
+  act(() => mounted!.root.render(<QueryClientProvider client={qc}><Probe lines={lines} enabled={enabled} /></QueryClientProvider>));
 };
 import { QueryClientProvider } from '@tanstack/react-query';
-function Wrap({ lines, enabled }: { lines: readonly GuestLineInput[]; enabled: boolean }) {
-  return <QueryClientProvider client={qc}><Probe lines={lines} enabled={enabled} /></QueryClientProvider>;
-}
 const sleep = (ms: number) => act(async () => { await new Promise<void>((r) => setTimeout(r, ms)); });
 /** Chờ điều kiện đúng (hẹn giờ thật: react-query dùng setTimeout nội bộ nên không dùng hẹn giờ giả). */
 const until = async (cond: () => boolean, max = 4000) => {

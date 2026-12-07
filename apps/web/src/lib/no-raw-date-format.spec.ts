@@ -41,6 +41,8 @@ const DATE_API_EXCEPTIONS: Record<string, string> = {
 const NUMBER_TO_LOCALE_STRING: Record<string, { count: number; why: string }> = {
   'app/tai-khoan/page.tsx': { count: 1, why: 'points.total (tổng Điểm Xanh ở ô thống kê đầu trang)' },
   'app/tai-khoan/orders-section.tsx': { count: 2, why: 'số đơn đang hiển thị / tổng số đơn' },
+  'components/articles/article-comments.tsx': { count: 2, why: 'số bình luận ở tiêu đề khối và thẻ bài (count, first.total)' },
+  'lib/article-comments.ts': { count: 1, why: 'commentCountLabel: số bình luận trên thẻ bài' },
   'components/game/format.ts': { count: 1, why: 'formatNumber: số giọt nước, điểm và cây của Vườn Xanh' },
   'components/recycle/waste-point-picker.tsx': { count: 1, why: 'distanceKm: khoảng cách tới điểm thu gom (km)' },
   'components/admin/engagement-tab.tsx': { count: 2, why: 'REWARD_POINTS_MAX: cận trên của ô điểm thưởng nhiệm vụ (sửa và thêm mới)' },
