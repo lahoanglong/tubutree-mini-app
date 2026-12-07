@@ -284,11 +284,11 @@ export class WasteReceiveService {
     parcelRequestId?: string,
   ): Promise<WasteReceiveResultDTO> {
     return this.prisma.$transaction(async (tx): Promise<WasteReceiveResultDTO> => {
-      // Kiện sắp ghi làm đóng thất lạc hàng loạt từ chối yêu cầu đã quét, yêu cầu chủ mã TR- (parcelRequestId) và yêu cầu còn chờ cùng mã vận đơn.
-      // Khoá cả nhóm theo id (cùng thứ tự với createUnmatched) để lượt đóng hàng loạt đang giữ một trong các dòng đó xếp hàng, không đọc trượt kiện này.
+      // Kiện sắp ghi làm đóng thất lạc từ chối yêu cầu đã quét, yêu cầu chủ mã TR- (parcelRequestId) và yêu cầu cùng mã vận đơn còn đóng được (kể cả đã nhận).
+      // Khoá cả nhóm theo id (cùng thứ tự với createUnmatched) để lượt đóng thất lạc đang giữ một trong các dòng đó xếp hàng, không đọc trượt kiện này.
       const relatedId = parcelRequestId ?? null;
       const trackingNorm = req.trackingNorm ?? null;
-      await tx.$queryRaw`SELECT "id" FROM "waste_requests" WHERE "id" = ${req.id} OR "id" = ${relatedId} OR ("trackingNorm" = ${trackingNorm} AND "status" IN ('OPEN', 'IN_TRANSIT')) ORDER BY "id" FOR UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM "waste_requests" WHERE "id" = ${req.id} OR "id" = ${relatedId} OR ("trackingNorm" = ${trackingNorm} AND "status" IN ('OPEN', 'IN_TRANSIT', 'RECEIVED')) ORDER BY "id" FOR UPDATE`;
       const prev = await tx.wasteEvent.findFirst({
         where: {
           requestId: req.id,
@@ -339,10 +339,10 @@ export class WasteReceiveService {
     const staff = await this.access.assertWarehouseActor(caller);
     const trackingNorm = body.trackingCode ? normalizeTracking(body.trackingCode) : null;
     return this.prisma.$transaction(async (tx) => {
-      // Khoá các yêu cầu còn chờ cùng mã vận đơn (theo id, một thứ tự) trước khi ghi kiện: đóng thất lạc hàng loạt khoá đúng dòng đó rồi mới tìm
-      // kiện đang mở, nên hai bên xếp hàng và không bên nào đọc trượt bên kia.
+      // Khoá các yêu cầu cùng mã vận đơn còn đóng thất lạc được, kể cả đã nhận (theo id, một thứ tự) trước khi ghi kiện: đóng thất lạc khoá đúng dòng đó
+      // rồi mới tìm kiện đang mở, nên hai bên xếp hàng và không bên nào đọc trượt bên kia.
       if (trackingNorm) {
-        await tx.$queryRaw`SELECT "id" FROM "waste_requests" WHERE "trackingNorm" = ${trackingNorm} AND "status" IN ('OPEN', 'IN_TRANSIT') ORDER BY "id" FOR UPDATE`;
+        await tx.$queryRaw`SELECT "id" FROM "waste_requests" WHERE "trackingNorm" = ${trackingNorm} AND "status" IN ('OPEN', 'IN_TRANSIT', 'RECEIVED') ORDER BY "id" FOR UPDATE`;
       }
       const row = await tx.wasteUnmatchedParcel.create({
         data: {

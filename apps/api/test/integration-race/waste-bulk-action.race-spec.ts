@@ -26,6 +26,7 @@ let moduleRef: TestingModule;
 let prisma: PrismaService;
 let bulk: WasteBulkActionService;
 let receive: WasteReceiveService;
+let confirm: WasteConfirmService;
 let savedConfig: SystemConfig[];
 let item: Awaited<ReturnType<typeof createWasteItem>>;
 let wh: Awaited<ReturnType<typeof createWarehouse>>;
@@ -68,6 +69,13 @@ async function mailIn(userId: string, daysAgo = 1) {
   });
 }
 
+/** Kiện gửi kho đã nhận (RECEIVED) có mã vận đơn riêng: đóng thất lạc còn mở được cho yêu cầu này (LOST_AT_WAREHOUSE). */
+async function mailInReceived(userId: string) {
+  const r = await createWasteRequest(prisma, { userId, method: 'MAIL_IN', status: 'RECEIVED', pointId: wh.id, lines: [{ itemId: item.id, declaredQty: 10 }] });
+  const tr = `SPX${tag()}`;
+  return prisma.wasteRequest.update({ where: { id: r.id }, data: { carrier: 'GHN', trackingCode: tr, trackingNorm: tr, receivedAt: new Date() } });
+}
+
 const events = (requestId: string, kind: 'PARCEL_RECEIVED' | 'REQUEST_CLOSED_LOST' | 'UNMATCHED_RESOLVED') => prisma.wasteEvent.count({ where: { requestId, kind } });
 
 beforeAll(async () => {
@@ -95,6 +103,7 @@ beforeAll(async () => {
   prisma = moduleRef.get(PrismaService);
   bulk = moduleRef.get(WasteBulkActionService);
   receive = moduleRef.get(WasteReceiveService);
+  confirm = moduleRef.get(WasteConfirmService);
   await warmPool(prisma);
   savedConfig = await prisma.systemConfig.findMany({ where: { key: { in: CONFIG_KEYS } } });
   await setConfig(prisma, 'waste.enabled', true);
@@ -105,8 +114,8 @@ beforeAll(async () => {
   wh = await createWarehouse(prisma);
   item = await createWasteItem(prisma, { unitsPerPoint: 1, pointsPerGroup: 1000 });
   reg.itemIds.push(item.id);
-  staffA = await newUser({ role: 'STAFF' });
-  staffB = await newUser({ role: 'STAFF' });
+  staffA = await newUser({ role: 'STAFF', staffPermissions: ['KHO'] });
+  staffB = await newUser({ role: 'STAFF', staffPermissions: ['KHO'] });
   admin = await newUser({ role: 'ADMIN' });
   cust = await newUser();
 });
@@ -391,5 +400,101 @@ describe('Unmatched parcel suggestions (real Postgres)', () => {
     const matched = (await prisma.wasteUnmatchedParcel.findUniqueOrThrow({ where: { id: parcel.id } })).status === 'RESOLVED';
     const bulkUpdated = s.fulfilled.some((f) => 'results' in (f.value as object) && (f.value as { results: { outcome: string }[] }).results[0]!.outcome === 'UPDATED');
     expect(Number(matched) + Number(bulkUpdated)).toBe(1);
+  });
+});
+
+describe('closeLost RECEIVED × hand-entered parcel with the same tracking code (real Postgres)', () => {
+  const lostReason = { reason: 'Kho kiểm không thấy kiện' };
+
+  /** Giữ khoá dòng yêu cầu như closeLost đang giữ, chạy `act`, nhìn xem nó có chờ không, rồi nhả khoá. */
+  async function whileRowLocked<T>(requestId: string, act: () => Promise<T>, countParcels: () => Promise<number>) {
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let onLocked!: () => void;
+    const locked = new Promise<void>((r) => (onLocked = r));
+    const holder = prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "waste_requests" WHERE "id" = ${requestId} FOR UPDATE`;
+        onLocked();
+        await held;
+      },
+      { timeout: 30_000 },
+    );
+    await locked;
+    let settled = false;
+    const acting = act().finally(() => (settled = true));
+    await new Promise((r) => setTimeout(r, 1500));
+    const whileLocked = { settled, parcels: await countParcels() };
+    release();
+    await holder;
+    return { whileLocked, result: await acting };
+  }
+
+  it('hand entry waits while the RECEIVED request row is locked, then closeLost sees the parcel and refuses', async () => {
+    const r = await mailInReceived(cust.id);
+    const { whileLocked, result } = await whileRowLocked(
+      r.id,
+      () => receive.createUnmatched(staffA.id, { description: 'kiện nhập tay từ nhãn', trackingCode: r.trackingCode! }),
+      () => prisma.wasteUnmatchedParcel.count({ where: { trackingNorm: r.trackingNorm } }),
+    );
+    expect(whileLocked).toEqual({ settled: false, parcels: 0 });
+    await expect(prisma.wasteUnmatchedParcel.findUniqueOrThrow({ where: { id: result.id } })).resolves.toMatchObject({ status: 'OPEN', trackingNorm: r.trackingNorm });
+    await expect(confirm.closeLost(admin.id, r.id, lostReason)).rejects.toMatchObject({ status: 409, message: BULK_TEXT.OPEN_UNMATCHED_PARCEL });
+    await expect(prisma.wasteRequest.findUniqueOrThrow({ where: { id: r.id } })).resolves.toMatchObject({ status: 'RECEIVED', closeReason: null });
+    await expect(events(r.id, 'REQUEST_CLOSED_LOST')).resolves.toBe(0);
+  });
+
+  it('a scan parcel recorded for a request sharing the tracking code waits while the RECEIVED request row is locked', async () => {
+    const received = await mailInReceived(cust.id);
+    const other = await newUser();
+    const scanned = await mailIn(other.id);
+    await prisma.wasteRequest.update({ where: { id: scanned.id }, data: { trackingCode: received.trackingCode, trackingNorm: received.trackingNorm } });
+    const { whileLocked, result } = await whileRowLocked(
+      received.id,
+      () => receive.receive(staffA.id, scanned.id, { match: { phoneMatchConfirmed: false } }),
+      () => prisma.wasteUnmatchedParcel.count({ where: { relatedRequestId: scanned.id } }),
+    );
+    expect(whileLocked).toEqual({ settled: false, parcels: 0 });
+    expect(result).toMatchObject({ outcome: 'UNMATCHED' });
+    await expect(prisma.wasteUnmatchedParcel.count({ where: { relatedRequestId: scanned.id, status: 'OPEN' } })).resolves.toBe(1);
+  });
+
+  it('closeLost started while a hand entry is still uncommitted waits for it and refuses: never LOST_AT_WAREHOUSE beside that open parcel', async () => {
+    const r = await mailInReceived(cust.id);
+    const lockWaiters = async () => {
+      const [row] = await prisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+      return row!.n;
+    };
+    const untilWaiters = async (n: number) => {
+      for (let i = 0; i < 100 && (await lockWaiters()) < n; i++) await new Promise((done) => setTimeout(done, 20));
+      expect(await lockWaiters()).toBeGreaterThanOrEqual(n);
+    };
+    let release!: () => void;
+    const held = new Promise<void>((done) => (release = done));
+    let onLocked!: () => void;
+    const locked = new Promise<void>((done) => (onLocked = done));
+    // Chặn ghi waste_events: lượt nhập tay dừng sau khi đã khoá dòng và chèn kiện nhưng chưa commit.
+    const gate = prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`LOCK TABLE "waste_events" IN EXCLUSIVE MODE`;
+        onLocked();
+        await held;
+      },
+      { timeout: 30_000 },
+    );
+    await locked;
+    const entry = receive.createUnmatched(staffA.id, { description: 'kiện đang nhập tay', trackingCode: r.trackingCode! });
+    await untilWaiters(1);
+    const close = confirm.closeLost(admin.id, r.id, lostReason);
+    const settled = Promise.allSettled([entry, close]);
+    await untilWaiters(2);
+    release();
+    await gate;
+    const [entered, closed] = await settled;
+    expect(entered.status).toBe('fulfilled');
+    expect(closed).toMatchObject({ status: 'rejected', reason: { status: 409, message: BULK_TEXT.OPEN_UNMATCHED_PARCEL } });
+    await expect(prisma.wasteRequest.findUniqueOrThrow({ where: { id: r.id } })).resolves.toMatchObject({ status: 'RECEIVED', closeReason: null });
+    await expect(prisma.wasteUnmatchedParcel.count({ where: { trackingNorm: r.trackingNorm, status: 'OPEN' } })).resolves.toBe(1);
+    await expect(events(r.id, 'REQUEST_CLOSED_LOST')).resolves.toBe(0);
   });
 });
