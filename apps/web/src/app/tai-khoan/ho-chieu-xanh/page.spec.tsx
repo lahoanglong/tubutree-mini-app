@@ -176,8 +176,11 @@ describe('/tai-khoan/ho-chieu-xanh', () => {
     click(c.querySelector('[data-testid="eco-passport-how"]'));
     await flush(4);
     const text = document.body.textContent ?? '';
-    expect(text).toContain('Nhựa giảm: số gam ghi ở sự thật đã duyệt');
+    expect(text).toContain('Nhựa giảm: số gam nhà bán đã kê và Tubu đã duyệt cho từng món');
     expect(text).toContain('Hộ chiếu không đổi được điểm hay quà.');
+    // "sự thật" là chữ dịch từ tên nội bộ (fact), khách đọc không hiểu.
+    expect(text).not.toContain('sự thật');
+    expect(text).toContain('Nguồn số liệu của từng món nằm ở trang sản phẩm.');
     expect(text).not.toContain('Cây: cây bạn đã cam kết');
   });
 });
