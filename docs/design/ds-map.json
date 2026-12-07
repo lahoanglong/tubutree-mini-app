@@ -249,6 +249,10 @@
       "miniapp": "apps/miniapp/src/components/ui/price-tag.tsx",
       "web": "apps/web/src/components/mini/price-tag.tsx",
       "props": "PriceTagProps",
+      "propsDiff": {
+        "webOnly": ["standing"],
+        "reason": "UX-pack: web ẩn giá gạch khi chênh giá bán thường trực (standing) với khách chưa đăng nhập; Mini giữ chính sách gạch cũ và gói Mini đã sát trần nên chưa thêm prop."
+      },
       "screens": [
         "/",
         "/bank-payment/:code",
