@@ -894,7 +894,7 @@ export class LoyaltyService {
   }
 
   /** Coupon khả dụng cho user: PUBLIC + đúng hạng + mã CLAIM đã nhận, còn hạn, chưa hết lượt cá nhân, chưa hết tổng lượt của mã. */
-  async getAvailableCoupons(userId: string, known: { user?: User; hasPriorOrder?: boolean } = {}) {
+  async getAvailableCoupons(userId: string, known: { user?: User; hasPriorOrder?: boolean; includeExhausted?: boolean } = {}) {
     const user = known.user ?? (await this.prisma.user.findUniqueOrThrow({ where: { id: userId } }));
     const now = new Date();
     // Lọc scope + hạn NGAY trong SQL: trước đây nạp mọi coupon còn hạn của mọi khách (hàng chục
@@ -934,7 +934,7 @@ export class LoyaltyService {
     // Mã chỉ khách mới bị từ chối khi khách đã có đơn chưa huỷ: ẩn luôn khỏi ví.
     const claimIds = coupons.filter((c) => c.scope === 'CLAIM').map((c) => c.id);
     // Mã đặt trần tổng lượt: đếm lượt dùng của MỌI khách trên couponRedemption, đúng nguồn CouponsService.previewMany.
-    const limitedIds = coupons.filter((c) => c.usageLimit != null).map((c) => c.id);
+    const limitedIds = known.includeExhausted ? [] : coupons.filter((c) => c.usageLimit != null).map((c) => c.id);
     const [claims, priorOrder, grouped, groupedAll] = await Promise.all([
       claimIds.length
         ? this.prisma.couponClaim.findMany({ where: { userId, couponId: { in: claimIds } }, select: { couponId: true } })
@@ -978,7 +978,7 @@ export class LoyaltyService {
       if (c.perUserLimit > 0 && used >= c.perUserLimit) continue;
       // Cùng luật với coupons.service (assertUsageLimit): chỉ null là không trần; usageLimit 0 = hết lượt ngay, validate/previewMany từ chối nên ẩn khỏi ví.
       const cap = c.usageLimit;
-      if (cap != null && (totalUsedMap.get(c.id) ?? 0) >= cap) continue;
+      if (!known.includeExhausted && cap != null && (totalUsedMap.get(c.id) ?? 0) >= cap) continue;
       result.push({
         code: c.code,
         type: c.type,

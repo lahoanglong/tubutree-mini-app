@@ -1327,7 +1327,8 @@ export class CheckoutService {
     if (dto.addressId) await this.deliveryAddress(userId, dto.addressId);
     const base = await this.couponBase(cart.items, storefront?.slug, userId);
 
-    const held = await this.loyalty.getAvailableCoupons(userId);
+    // Chọn mã ở thanh toán vẫn liệt kê cả mã đã hết tổng lượt (kèm lý do) để khách thấy vì sao không dùng được; ví /me/coupons thì ẩn.
+    const held = await this.loyalty.getAvailableCoupons(userId, { includeExhausted: true });
     const results = await this.coupons.previewMany(
       held.map((c) => c.code),
       userId,

@@ -183,6 +183,12 @@ describe('LoyaltyService.getAvailableCoupons: tổng lượt dùng của mã (us
     expect(groupBy).toHaveBeenCalledWith({ by: ['couponId'], where: { couponId: { in: ['FULL'] } }, _count: { _all: true } });
   });
 
+  it('includeExhausted (chọn mã ở thanh toán): vẫn liệt kê mã đã hết tổng lượt (kể cả usageLimit 0) và không đếm tổng thêm, để previewMany ghi lý do', async () => {
+    const { svc, groupBy } = setup([limited('FULL', 2), limited('ZERO', 0), limited('NULL', null)], { FULL: 2, ZERO: 99 });
+    expect((await svc.getAvailableCoupons('me', { includeExhausted: true })).map((c) => c.code).sort()).toEqual(['FULL', 'NULL', 'ZERO']);
+    expect(groupBy).toHaveBeenCalledTimes(1);
+  });
+
   it('không mã nào có trần → không đếm tổng thêm lần nào (chỉ lượt đếm theo khách)', async () => {
     const { svc, groupBy } = setup([limited('NULL', null), coupon('PLAIN', 'PUBLIC', null)], {});
     await svc.getAvailableCoupons('me');

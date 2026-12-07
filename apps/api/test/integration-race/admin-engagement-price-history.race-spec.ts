@@ -66,7 +66,7 @@ describe('Admin — lịch sử giá đại lý, nhiệm vụ & quà đổi đi�
     const listed = (await engagement.listMissions()).find((m) => m.id === mission.id)!;
     expect(listed.claimedCount).toBe(2);
 
-    const updated = await engagement.updateMission(mission.id, { rewardPoints: 25, title: 'Nhiệm vụ IT' });
+    const updated = await engagement.updateMission('it-admin', mission.id, { rewardPoints: 25, title: 'Nhiệm vụ IT' });
     expect(updated).toMatchObject({ rewardPoints: 25, title: 'Nhiệm vụ IT', goal: 1 });
   });
 });
