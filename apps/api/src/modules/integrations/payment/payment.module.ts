@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ZalopayService } from './zalopay.service';
 import { BankTransferService } from './bank-transfer.service';
+import { ZaloCheckoutService } from './zalo-checkout.service';
 import { PaymentController } from './payment.controller';
 import { ZalopayReconcileCron } from './zalopay-reconcile.cron';
 import { PancakeSyncHooksModule } from '../pancake/pancake-sync-hooks.module';
@@ -8,7 +9,7 @@ import { PancakeSyncHooksModule } from '../pancake/pancake-sync-hooks.module';
 @Module({
   imports: [PancakeSyncHooksModule],
   controllers: [PaymentController],
-  providers: [ZalopayService, BankTransferService, ZalopayReconcileCron],
-  exports: [ZalopayService, BankTransferService],
+  providers: [ZalopayService, BankTransferService, ZaloCheckoutService, ZalopayReconcileCron],
+  exports: [ZalopayService, BankTransferService, ZaloCheckoutService],
 })
 export class PaymentModule {}

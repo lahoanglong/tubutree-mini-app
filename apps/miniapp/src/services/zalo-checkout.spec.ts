@@ -1,0 +1,99 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  createOrder: vi.fn(),
+  checkTransaction: vi.fn(),
+  handlers: new Map<string, () => void>(),
+  session: vi.fn(),
+  sync: vi.fn(),
+}));
+
+vi.mock('zmp-sdk/apis', () => ({
+  CheckoutSDK: { createOrder: mocks.createOrder, checkTransaction: mocks.checkTransaction },
+  EventName: { PaymentDone: 'action.payment.done' },
+  events: {
+    on: (name: string, fn: () => void) => mocks.handlers.set(name, fn),
+    off: (name: string) => mocks.handlers.delete(name),
+  },
+}));
+vi.mock('./payment-api', () => ({ createZaloCheckoutSession: mocks.session, syncZaloCheckout: mocks.sync }));
+
+import { ZALO_NOT_CHOSEN, payWithZaloCheckout, syncUntilSettled } from './zalo-checkout';
+
+const SESSION = { amount: 250000, desc: 'd', item: [{ id: 'T1' }], extradata: '{"t":"zc"}', mac: 'm' };
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  mocks.createOrder.mockReset().mockResolvedValue({ orderId: 'ZMP-1', messageToken: 't' });
+  mocks.checkTransaction.mockReset().mockResolvedValue({ resultCode: 1 });
+  mocks.session.mockReset().mockResolvedValue(SESSION);
+  mocks.sync.mockReset();
+  mocks.handlers.clear();
+});
+
+/** SDK đóng: phát PaymentDone sau khi createOrder đã trả mã đơn. */
+const closeSdk = async () => {
+  await vi.advanceTimersByTimeAsync(0);
+  mocks.handlers.get('action.payment.done')?.();
+};
+
+describe('payWithZaloCheckout', () => {
+  it('gửi đúng tham số máy chủ đã ký, rồi đồng bộ kết quả THÀNH CÔNG sau PaymentDone', async () => {
+    mocks.sync.mockResolvedValue({ status: 'PAID' });
+    const seen: string[] = [];
+    const p = payWithZaloCheckout('T1', (id) => seen.push(id));
+    await closeSdk();
+    expect(await p).toEqual({ status: 'PAID' });
+    expect(mocks.createOrder).toHaveBeenCalledWith({ amount: 250000, desc: 'd', item: [{ id: 'T1' }], extradata: '{"t":"zc"}', mac: 'm' });
+    expect(mocks.sync).toHaveBeenCalledWith('T1', 'ZMP-1');
+    expect(seen).toEqual(['ZMP-1']);
+    expect(mocks.handlers.size).toBe(0);
+  });
+
+  it('kết quả THẤT BẠI của máy chủ được trả về nguyên văn, không tự coi là đã trả', async () => {
+    mocks.sync.mockResolvedValue({ status: 'FAILED', message: 'Số dư không đủ' });
+    const p = payWithZaloCheckout('T1', () => undefined);
+    await closeSdk();
+    expect(await p).toEqual({ status: 'FAILED', message: 'Số dư không đủ' });
+  });
+
+  it('khách thoát SDK chưa chọn cách thanh toán (resultCode -2): thất bại có lời nhắn, không gọi đồng bộ', async () => {
+    mocks.checkTransaction.mockResolvedValue({ resultCode: -2 });
+    const p = payWithZaloCheckout('T1', () => undefined);
+    await closeSdk();
+    expect(await p).toEqual({ status: 'FAILED', message: ZALO_NOT_CHOSEN });
+    expect(mocks.sync).not.toHaveBeenCalled();
+  });
+
+  it('checkTransaction lỗi vẫn đồng bộ với máy chủ (máy chủ mới là nguồn kết quả)', async () => {
+    mocks.checkTransaction.mockRejectedValue(new Error('sdk'));
+    mocks.sync.mockResolvedValue({ status: 'PAID' });
+    const p = payWithZaloCheckout('T1', () => undefined);
+    await closeSdk();
+    expect((await p).status).toBe('PAID');
+  });
+
+  it('createOrder lỗi: ném lỗi và gỡ lắng nghe sự kiện', async () => {
+    mocks.createOrder.mockRejectedValue(new Error('cancel'));
+    await expect(payWithZaloCheckout('T1', () => undefined)).rejects.toThrow('cancel');
+    expect(mocks.handlers.size).toBe(0);
+  });
+});
+
+describe('syncUntilSettled', () => {
+  it('đang xử lý thì hỏi lại tối đa 3 lần rồi trả PENDING', async () => {
+    mocks.sync.mockResolvedValue({ status: 'PENDING' });
+    const p = syncUntilSettled('T1', 'ZMP-1');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await p).toEqual({ status: 'PENDING' });
+    expect(mocks.sync).toHaveBeenCalledTimes(3);
+  });
+
+  it('có kết quả cuối ở lần hỏi sau thì dừng', async () => {
+    mocks.sync.mockResolvedValueOnce({ status: 'PENDING' }).mockResolvedValueOnce({ status: 'FAILED', message: 'x' });
+    const p = syncUntilSettled('T1', 'ZMP-1');
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(await p).toEqual({ status: 'FAILED', message: 'x' });
+    expect(mocks.sync).toHaveBeenCalledTimes(2);
+  });
+});

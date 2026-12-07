@@ -167,6 +167,8 @@ export const envSchema = z.object({
   ZALOPAY_APP_ID: z.string().default(''),
   ZALOPAY_KEY1: z.string().default(''),
   ZALOPAY_KEY2: z.string().default(''),
+  // Private Key của Checkout SDK Zalo (Mini App Console > Checkout SDK): ký mac createOrder, kiểm mac/overallMac callback, ký get-status. Rỗng = cổng tắt (503).
+  ZALO_CHECKOUT_PRIVATE_KEY: z.string().default(''),
   ZALOPAY_ENDPOINT: z.string().default('https://sb-openapi.zalopay.vn/v2'),
   // Mặc định của ZALOPAY_ENDPOINT là sandbox nên quên đặt khi lên thật sẽ nhận "thanh toán" giả. Production đã cấu hình
   // ZaloPay mà vẫn trỏ sandbox thì không boot, trừ khi cố ý chạy thử (đặt 1).

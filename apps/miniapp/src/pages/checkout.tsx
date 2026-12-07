@@ -31,7 +31,7 @@ import { OrderConsent } from '../components/checkout/order-consent';
 import { PointsToggleRow, type PointsToggleNote } from '../components/checkout/points-toggle-row';
 import { VoucherSheet } from '../components/checkout/voucher-sheet';
 import { TransferPreview, warmBankPayment } from '../components/checkout/transfer-preview';
-import { getBankQr } from '../services/payment-api';
+import { getBankQr, getZaloCheckoutConfig } from '../services/payment-api';
 import { COUPON_CHANGE_KEY, useCheckoutCoupon } from '../components/checkout/use-coupon-hint';
 import { normalizeTaxCode } from '@tubutree/app-core/commerce/tax-code';
 import { PICKUP_ATTACH_409_RE } from '@tubutree/app-core/waste-copy';
@@ -147,6 +147,9 @@ export default function CheckoutPage() {
   const [giftWrap, setGiftWrap] = useState(false);
   const [giftMessage, setGiftMessage] = useState('');
   const publicConfig = usePublicConfig();
+  // "Thanh toán qua Zalo" chỉ hiện khi máy chủ đã có khoá Checkout SDK; lỗi hay chưa biết thì ẩn (không mời khách chọn cách có thể kẹt).
+  const zaloCfg = useQuery({ queryKey: ['zalo-checkout-config'], queryFn: getZaloCheckoutConfig, staleTime: 5 * 60_000, retry: false, enabled: authed });
+  const zaloPayEnabled = zaloCfg.data?.enabled === true;
   // Cờ `checkout.gift_wrap_enabled`: tắt hoặc API cũ thì không có ô và không gửi giftWrap (máy chủ từ chối giftWrap khi cờ tắt).
   const giftWrapOpen = publicConfig.isLoaded && publicConfig.giftWrapEnabled === true;
   const trustStrip = checkoutTrustStrip({ enabled: publicConfig.isLoaded ? publicConfig.checkoutTrustStrip : undefined, returnWindowDays: publicConfig.isLoaded ? publicConfig.returnWindowDays : undefined, hotline: publicConfig.isLoaded ? publicConfig.support?.hotline : undefined });
@@ -463,9 +466,9 @@ export default function CheckoutPage() {
   // và số dư Ví mới nhất. Lựa chọn không còn dùng được thì đổi sang cách khác dùng được, hết cách thì bỏ chọn để khoá nút đặt.
   useEffect(() => {
     if (!quote.data) return;
-    const next = pickPaymentMethod(payment, quote.data, walletBalanceLive);
+    const next = pickPaymentMethod(payment, quote.data, walletBalanceLive, zaloPayEnabled ? ['ZALOPAY'] : []);
     if (next !== payment) setPayment(next);
-  }, [payment, quote.data, walletBalanceLive]);
+  }, [payment, quote.data, walletBalanceLive, zaloPayEnabled]);
 
   // Phễu thanh toán: `last` là bước xa nhất đã tới (như web), quay lại sửa địa chỉ sau khi đã bấm đặt vẫn tính là bỏ dở ở bước đặt.
   // `rank` là vị trí của bước trong CHECKOUT_STEPS (0 address_saved … 3 place_order_click), truyền thẳng số để gói Mini App không mang thêm mảng.
@@ -593,6 +596,11 @@ export default function CheckoutPage() {
         markTransferOrderPlaced(o.code, Date.now());
         void queryClient.prefetchQuery({ queryKey: ['bank-qr', o.code], queryFn: () => getBankQr(o.code) });
         navigate(`/bank-payment/${o.code}`, { replace: true });
+        return;
+      }
+      // Thanh toán qua Zalo: sang màn mở Checkout SDK, kết quả thành công/thất bại do máy chủ ghi nhận.
+      if ((o.paymentMethod ?? sentMethod.current) === 'ZALOPAY') {
+        navigate(`/zalo-payment/${o.code}`, { replace: true });
         return;
       }
       setPlaced(o);
@@ -846,6 +854,7 @@ export default function CheckoutPage() {
     // ZALOPAY tạm ẨN: chưa nối cổng thanh toán thật → nếu hiện, bấm đặt sẽ ra "thành công"
     // mà KHÔNG thu tiền (như COD) → đơn treo/sai đối soát. Mở lại khi tích hợp Payment API Zalo.
     { value: 'BANK_TRANSFER', label: viCheckout.paymentBank },
+    ...(zaloPayEnabled ? [{ value: 'ZALOPAY', label: viCheckout.paymentZalo }] : []),
     { value: 'WALLET', label: viCheckout.paymentWallet(formatVnd(walletBalance)) },
   ]
     // Ví chỉ trả được cả đơn: số dư 0đ thì khách không làm gì được với dòng này. Ví âm vẫn hiện (khoá, kèm lý do) để khách biết vì sao không dùng được.

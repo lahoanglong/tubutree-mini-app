@@ -65,6 +65,12 @@ describe('chọn phương thức thanh toán theo báo giá (R4-CHECKOUT-2)', ()
     expect(paymentUnavailableReason('WALLET', { total: 70_000 }, 70_000)).toBeNull();
   });
 
+  it('Thanh toán qua Zalo chỉ được giữ khi máy chủ đã mở cách đó và báo giá không khoá nó', () => {
+    expect(pickPaymentMethod('ZALOPAY', { total: 70_000 }, 0, ['ZALOPAY'])).toBe('ZALOPAY');
+    expect(pickPaymentMethod('ZALOPAY', { total: 70_000 }, 0)).toBe('COD');
+    expect(pickPaymentMethod('ZALOPAY', { total: 70_000, blockedPaymentMethods: { ZALOPAY: SPLIT } }, 0, ['ZALOPAY'])).toBe('COD');
+  });
+
   it('lựa chọn của khách còn dùng được thì giữ nguyên', () => {
     expect(pickPaymentMethod('BANK_TRANSFER', { total: 70_000 }, 0)).toBe('BANK_TRANSFER');
     expect(pickPaymentMethod('WALLET', { total: 70_000, blockedPaymentMethods: { BANK_TRANSFER: SPLIT } }, 70_000)).toBe('WALLET');
