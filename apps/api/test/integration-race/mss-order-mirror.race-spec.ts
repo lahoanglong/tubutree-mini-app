@@ -41,6 +41,14 @@ describe('Phản chiếu đơn sang MSS: touch và bộ gửi song song (real Po
     return sender;
   }
 
+  // Bộ gửi và bộ đối soát quét CẢ bảng, trần 100 dòng/đơn mỗi lượt: trong lô race chạy nối tiếp trên một DB, dòng hàng chờ và đơn do spec khác để lại
+  // (CI 07/12, lô 2/3) chiếm lượt quét nên đơn của spec này không được chạm (số lần gọi 0, dòng thiếu). Spec chạy nối tiếp nên dữ liệu spec khác đã xong việc:
+  // xoá dòng hàng chờ của chúng và đẩy đơn của chúng ra ngoài cửa sổ quét 14 ngày TRƯỚC MỌI CA.
+  beforeEach(async () => {
+    await prisma.$executeRaw`DELETE FROM "mss_order_mirror_outbox" WHERE "orderId" NOT IN (SELECT "id" FROM "orders" WHERE "userId" = ANY(${userIds}::text[]))`;
+    await prisma.$executeRaw`UPDATE "orders" SET "createdAt" = "createdAt" - interval '60 days' WHERE "userId" <> ALL(${userIds}::text[]) AND "createdAt" > now() - interval '14 days'`;
+  });
+
   beforeAll(async () => {
     process.env.MSS_BASE_URL = 'https://mss.example.test';
     process.env.MSS_KEY_ID = 'tubu-it';
@@ -199,13 +207,6 @@ describe('Phản chiếu đơn sang MSS: touch và bộ gửi song song (real Po
   });
 
   describe('job đối soát (W343d)', () => {
-    // Bộ đối soát quét CẢ bảng: trong lô race chạy nối tiếp trên một DB, đơn và dòng hàng chờ do spec khác để lại (CI 07/12: lô 2/3) chiếm hết trần 100 đơn/lượt
-    // (đơn cũ xếp trước) nên đơn của spec này không được chạm. Đẩy dữ liệu của spec khác ra ngoài cửa sổ quét trước mỗi ca (spec chạy nối tiếp, chúng đã xong việc).
-    beforeEach(async () => {
-      await prisma.$executeRaw`DELETE FROM "mss_order_mirror_outbox" WHERE "orderId" NOT IN (SELECT "id" FROM "orders" WHERE "userId" = ANY(${userIds}::text[]))`;
-      await prisma.$executeRaw`UPDATE "orders" SET "createdAt" = "createdAt" - interval '60 days' WHERE "userId" <> ALL(${userIds}::text[]) AND "createdAt" > now() - interval '14 days'`;
-    });
-
     const reconciler = () => {
       const r = new MssOrderMirrorReconciler(prisma, config, recorder);
       const logger = (r as unknown as { logger: { warn: () => void } }).logger;
