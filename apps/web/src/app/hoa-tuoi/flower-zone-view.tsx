@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
-import { FLOWER_BADGE_TEXT, FLOWER_DELIVERY_WINDOW } from '@tubutree/app-core/flower-zone';
+import { FLOWER_BADGE_TEXT, FLOWER_DELIVERY_WINDOW, FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
 import { FlowerPartnerBadge } from '@/components/flower/flower-partner-badge';
 import { formatVnd } from '@/lib/format-vnd';
 import { FlowerOrderFields } from '@/components/flower/flower-order-fields';
 import { ZoneSwitcher } from '@/components/zones/zone-switcher';
 import type { ZoneTab } from '@tubutree/app-core/zone-switcher';
+import { FlowerFilterBar } from '@/components/flower/flower-filter-bar';
+import { flowerFilterLabel, isFiltered, type FlowerFilter } from '@tubutree/app-core/zone-filters';
 
 /** Cành lá nét mảnh trang trí; không mang thông tin nên ẩn khỏi trình đọc màn hình. */
 function Sprig() {
@@ -24,7 +26,10 @@ function Sprig() {
   );
 }
 
-export function FlowerZoneView({ products, zoneTabs = [] }: { products: ProductCard[]; zoneTabs?: readonly ZoneTab[] }) {
+const NO_FILTER: FlowerFilter = { occasion: null, band: null };
+
+export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER }: { products: ProductCard[]; zoneTabs?: readonly ZoneTab[]; filter?: FlowerFilter }) {
+  const filtered = isFiltered(filter);
   return (
     <div className="fz-root" data-testid="flower-zone">
       <div className="fz-wrap">
@@ -61,12 +66,13 @@ export function FlowerZoneView({ products, zoneTabs = [] }: { products: ProductC
         </section>
 
         <div className="fz-section-head">
-          <h2>Bộ sưu tập</h2>
+          <h2>{filtered ? flowerFilterLabel(filter) : 'Bộ sưu tập'}</h2>
           <span>{products.length > 0 ? `${products.length} thiết kế` : ''}</span>
         </div>
+        <FlowerFilterBar base={FLOWER_ZONE_PATH} filter={filter} />
 
         {products.length === 0 ? (
-          <p className="fz-empty">Bộ sưu tập đang được cập nhật. Bạn quay lại sau ít phút nhé.</p>
+          <p className="fz-empty">{filtered ? 'Chưa có mẫu hợp với lựa chọn này. Bạn thử bỏ bớt một bộ lọc nhé.' : 'Bộ sưu tập đang được cập nhật. Bạn quay lại sau ít phút nhé.'}</p>
         ) : (
           <ul className="fz-grid">
             {products.map((p) => (

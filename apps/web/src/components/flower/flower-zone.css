@@ -90,3 +90,15 @@
 .fz-form-embedded { max-width: none; padding: 1rem; background: var(--fz-blush, #f1d9d2); }
 .fz-lock { display: contents; border: 0; padding: 0; margin: 0; }
 .fz-root.fz-embedded { min-height: 0; background: transparent; }
+
+/* Bộ lọc dịp tặng + tầm giá: hàng chip cuộn ngang trên điện thoại, chip cao >= 44px. */
+.fz-filters { padding: 1.25rem 0 0; display: grid; gap: 0.5rem; }
+.fz-filters nav { display: flex; align-items: center; gap: 0.75rem; }
+.fz-filters-label { flex: none; min-width: 4.5rem; font-size: 0.6875rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--fz-mute); }
+.fz-filters ul { display: flex; gap: 0.375rem; margin: 0; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
+.fz-filters ul::-webkit-scrollbar { display: none; }
+.fz-chip { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--fz-hair); border-radius: 999px; font-size: 0.8125rem; white-space: nowrap; color: var(--fz-ink); text-decoration: none; background: transparent; }
+.fz-chip[aria-current='true'] { background: var(--fz-botanical); border-color: var(--fz-botanical); color: var(--fz-ivory); }
+.fz-chip:focus-visible, .fz-filters-clear a:focus-visible { outline: 2px solid var(--fz-rose); outline-offset: 2px; }
+.fz-filters-clear { margin: 0; font-size: 0.8125rem; }
+.fz-filters-clear a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--fz-rose); text-decoration: underline; text-underline-offset: 3px; }
