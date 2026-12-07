@@ -10,6 +10,7 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { PrismaClient } from '@prisma/client';
+import { DbTargetError, dbFingerprint, exitCodeFor, formatFingerprint, guardDbTarget, guardedPrismaOptions } from '../src/common/db-target-guard';
 import { AnthropicClient } from '../src/modules/ai-advisor/anthropic.client';
 import { CLASSIFIER_DAILY_CAP, ReviewImageClassifierService } from '../src/modules/ai-advisor/review-image-classifier.service';
 import { fileDailyCounter } from '../src/modules/reviews/review-image-suggest.ledger';
@@ -32,10 +33,14 @@ async function main() {
     console.error('Chạy khô vẫn gọi model và tốn tiền, trong khi cờ reviews.ai_image_suggest_enabled mặc định TẮT. Thêm --force sau khi chủ đồng ý.');
     process.exit(2);
   }
-  const prisma = new PrismaClient();
+  // Cổng DB chung: chỉ DB local trừ khi có --allow-remote (coordinator, chủ đã duyệt); script CHỈ ĐỌC nên apply: false. Prisma mở đúng URL đã kiểm, không tự đọc .env.
+  const target = guardDbTarget(process.env.DATABASE_URL, { apply: false, allowRemote: process.argv.includes('--allow-remote') });
+  const prisma = new PrismaClient(guardedPrismaOptions(target));
   const classifier = new ReviewImageClassifierService(new AnthropicClient({ get: (k: string) => process.env[k] } as never));
   classifier.dailyCounter = fileDailyCounter(LEDGER, CLASSIFIER_DAILY_CAP);
   try {
+    console.log(`DB đích: ${target.label}`);
+    console.log(formatFingerprint(await dbFingerprint(prisma, 'reviews'), 'reviews'));
     const limit = limitArg();
     const rows = await prisma.review.findMany({
       where: { source: { not: 'APP' }, isVisible: true, NOT: { images: { isEmpty: true } } },
@@ -62,6 +67,7 @@ async function main() {
 }
 
 main().catch((e: unknown) => {
-  console.error('Lỗi:', e instanceof Error ? e.name : 'unknown');
-  process.exit(1);
+  // Lỗi của cổng DB nói rõ lý do (không chứa bí mật); lỗi khác chỉ in tên để không lộ dữ liệu.
+  console.error(e instanceof DbTargetError ? e.message : `Lỗi: ${e instanceof Error ? e.name : 'unknown'}`);
+  process.exit(exitCodeFor(e));
 });
