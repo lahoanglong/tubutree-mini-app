@@ -109,12 +109,19 @@ export const NAME_GROUP_WORDS = 3;
 const words = (s: string): string[] => foldVietnamese(s ?? '').split(/[^a-z0-9]+/).filter(Boolean);
 
 /**
+ * Chữ chỉ BAO BÌ đứng đầu tên (không phải loại hàng): "Refill Nước rửa chén" và "Refill Nước rửa tay" đều mở đầu "refill nuoc rua", nên nếu tính chữ này vào nhóm thì nước rửa tay
+ * bị so giá/100ml với nước rửa chén. Bỏ mọi chữ bao bì ở ĐẦU tên trước khi lấy NAME_GROUP_WORDS từ (không bỏ chữ nằm giữa tên).
+ */
+export const PACKAGING_LEAD_WORDS: ReadonlySet<string> = new Set(['refill', 'combo', 'tui', 'can']);
+
+/**
  * Nhóm tên để biết hai món có cùng loại hàng: tối đa NAME_GROUP_WORDS từ đầu (không dấu, chữ thường), dừng ở từ đầu tiên là tên nhãn
  * (mọi cách ghi của nhãn, kể cả viết liền) hoặc có chữ số. "Nước rửa chén Fuwa3e 3.8L" → "nuoc rua chen". Tên mở đầu bằng nhãn cho
  * chuỗi rỗng: không đủ dữ kiện để biết là loại hàng gì.
  */
 export function nameGroup(name: string, brand: string): string {
   const w = words(name);
+  while (w.length > 0 && PACKAGING_LEAD_WORDS.has(w[0]!)) w.shift();
   const brandSeqs = catalogBrandSpellings(brand ?? '')
     .map(words)
     .filter((seq) => seq.length > 0);

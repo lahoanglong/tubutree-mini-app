@@ -120,6 +120,42 @@ describe('nameGroup', () => {
     expect(nameGroup('Ecocare nước giặt', 'Ecocare')).toBe('');
   });
 
+  // UX-14 (đợt 12/12): "Refill Nước rửa chén" và "Refill Nước rửa tay" cùng thành nhóm "refill nuoc rua", nên bảng so sánh đặt giá/100ml của nước rửa tay cạnh nước rửa chén.
+  describe('UX-14: chữ bao bì đứng đầu (refill/combo/túi/can) không tạo nhóm', () => {
+    it('"Refill Nước rửa chén" KHÁC nhóm "Refill Nước rửa tay" (gel, bọt)', () => {
+      const chen = nameGroup('Refill Nước rửa chén Fuwa3e 10L', 'Fuwa3e');
+      const tayGel = nameGroup('Refill Nước rửa tay Gel Fuwa3e 5L', 'Fuwa3e');
+      const tayBot = nameGroup('Refill Nước rửa tay Bọt Fuwa3e 5L', 'Fuwa3e');
+      expect(chen).toBe('nuoc rua chen');
+      expect(tayGel).toBe('nuoc rua tay');
+      expect(tayBot).toBe('nuoc rua tay');
+      expect(chen).not.toBe(tayGel);
+    });
+
+    it('chai và túi refill cùng loại hàng vẫn cùng nhóm (so giá/100ml refill với chai là mục đích của bảng)', () => {
+      expect(nameGroup('Nước rửa chén Fuwa3e 500ml', 'Fuwa3e')).toBe(nameGroup('Refill Nước rửa chén Fuwa3e 10L', 'Fuwa3e'));
+    });
+
+    it.each([
+      ['Combo Nước rửa chén + nước rửa tay', 'nuoc rua chen'],
+      ['Túi Refill Nước giặt 2L', 'nuoc giat'],
+      ['Can Nước lau sàn 5L', 'nuoc lau san'],
+      ['Refill Combo Túi Nước rửa tay', 'nuoc rua tay'],
+      ['REFILL  nước giặt', 'nuoc giat'],
+    ])('"%s" → "%s" (bỏ mọi chữ bao bì đứng đầu)', (name, group) => {
+      expect(nameGroup(name, 'Fuwa3e')).toBe(group);
+    });
+
+    it('chỉ bỏ chữ bao bì ĐỨNG ĐẦU: nằm giữa tên thì giữ ("Nước giặt refill" giữ "nuoc giat refill")', () => {
+      expect(nameGroup('Nước giặt refill 2L', 'Fuwa3e')).toBe('nuoc giat refill');
+    });
+
+    it('tên chỉ có chữ bao bì → nhóm rỗng (không đủ dữ kiện để so)', () => {
+      expect(nameGroup('Refill 10L', 'Fuwa3e')).toBe('');
+      expect(nameGroup('Combo', 'Fuwa3e')).toBe('');
+    });
+  });
+
   it('nhãn viết liền trong tên vẫn dừng nhóm', () => {
     expect(nameGroup('Nước giặt Polang 2L', 'PƠ LANG')).toBe('nuoc giat');
   });
