@@ -51,6 +51,8 @@ export interface MemberVoucher {
 
 export interface MemberPriceItem {
   productId: string;
+  /** Phân loại mà `price` và `retailPrice` thuộc về (phân loại đại diện của thẻ). Giao diện chỉ được phủ giá khi phân loại đang hiện trùng id này. */
+  variationId: string | null;
   /** Giá thành viên = giá bán lẻ − mức giảm của `voucher`. Luôn thấp hơn `retailPrice`. */
   price: number;
   /** Giá bán lẻ đúng bảng giá (salePrice ?? giá thường của phân loại đại diện), không đổi. */
@@ -95,7 +97,7 @@ export function pickBestVoucher(
       best === null ||
       discount > best.discount ||
       (discount === best.discount && (c.endAt.getTime() < best.endAt.getTime() || (c.endAt.getTime() === best.endAt.getTime() && c.code < best.code)));
-    if (better) best = { code: c.code, title: c.title, endAt: c.endAt, discount, perOrder: c.type === 'AMOUNT' || couponAmount({ ...c, maxDiscount: null }, retailPrice).discount > raw };
+    if (better) best = { code: c.code, title: c.title, endAt: c.endAt, discount, perOrder: c.type === 'AMOUNT' || (c.maxDiscount != null && c.maxDiscount > 0) };
   }
   return best ? { price: Math.max(0, retailPrice - best.discount), voucher: best } : null;
 }
@@ -160,11 +162,13 @@ export class MemberPricingService {
     );
     const walletCoupons = wallet as unknown as WalletCoupon[];
     // Nạp DB của mã MỘT lần cho cả ví; mỗi sản phẩm chỉ đánh giá thuần trên đó (số truy vấn không nhân theo số sản phẩm).
+    const byId = new Map(products.map((p) => [p.id, p]));
+    // Chỉ mã có thể giảm giá cho ít nhất một sản phẩm trong lượt hỏi mới vào trần xem trước (COUPON_PREVIEW_LIMIT): ví nhiều mã không làm rơi mã gắn sản phẩm.
+    const pricing = walletCoupons.filter((c) => c.type !== 'FREESHIP' && (c.products === null || c.products.some((p) => byId.has(p.id))));
     const facts = await this.coupons.loadPreviewFacts(
-      walletCoupons.map((c) => c.code),
+      pricing.map((c) => c.code),
       userId,
     );
-    const byId = new Map(products.map((p) => [p.id, p]));
 
     const priceOne = (id: string): MemberPriceItem | null => {
       const product = byId.get(id);
@@ -183,7 +187,7 @@ export class MemberPricingService {
         return r !== undefined && !(r instanceof BadRequestException);
       });
       const best = pickBestVoucher(id, retailPrice, usable, combinedRedeemCap(retailPrice, redeemPct), card.basePrice);
-      return best ? { productId: id, price: best.price, retailPrice, voucher: best.voucher } : null;
+      return best ? { productId: id, variationId: card.repVariationId ?? null, price: best.price, retailPrice, voucher: best.voucher } : null;
     };
 
     const items: MemberPriceItem[] = [];

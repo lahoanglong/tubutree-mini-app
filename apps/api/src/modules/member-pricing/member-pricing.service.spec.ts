@@ -350,11 +350,15 @@ describe('MemberPricingService.prices: nhãn cấu hình được', () => {
 });
 
 describe('MemberPricingService.prices: perOrder, nửa giá niêm yết, nạp DB một lần (Opus vòng 2)', () => {
-  it('PERCENT bị chặn bởi maxDiscount cũng là perOrder; không bị chặn thì không', async () => {
+  it('PERCENT có maxDiscount (dù chưa chặn ở 1 đơn vị) là perOrder; không có maxDiscount thì không', async () => {
     const capped = setup({ orders: true, wallet: [coupon({ value: 50, maxDiscount: 8_000 })], redeemPct: 0.5 });
     expect((await capped.svc.prices('u1', ['p1'])).items[0]).toMatchObject({ price: 92_000, voucher: { discount: 8_000, perOrder: true } });
     const loose = setup({ orders: true, wallet: [coupon({ value: 10, maxDiscount: 50_000 })] });
-    expect((await loose.svc.prices('u1', ['p1'])).items[0]?.voucher.perOrder).toBe(false);
+    expect((await loose.svc.prices('u1', ['p1'])).items[0]?.voucher.perOrder).toBe(true);
+    const none = setup({ orders: true, wallet: [coupon({ value: 10, maxDiscount: null })] });
+    expect((await none.svc.prices('u1', ['p1'])).items[0]?.voucher.perOrder).toBe(false);
+    const zero = setup({ orders: true, wallet: [coupon({ value: 10, maxDiscount: 0 })] });
+    expect((await zero.svc.prices('u1', ['p1'])).items[0]?.voucher.perOrder).toBe(false);
   });
 
   it('kẹp 50% tính trên giá niêm yết gạch ngang: niêm yết 200.000đ, bán 120.000đ, voucher 20% hiện 100.000đ', async () => {
@@ -391,5 +395,58 @@ describe('MemberPricingService.prices: perOrder, nửa giá niêm yết, nạp D
     expect(r.items).toHaveLength(40);
     expect(coupons.loadPreviewFacts).toHaveBeenCalledTimes(1);
     expect(coupons.evaluatePreview).toHaveBeenCalledTimes(40);
+  });
+});
+
+describe('MemberPricingService.prices: hợp đồng phân loại + lọc mã trước khi nạp (Opus vòng 3)', () => {
+  it('mỗi dòng mang variationId của phân loại đại diện và retailPrice của chính phân loại đó', async () => {
+    const { svc } = setup({
+      orders: true,
+      products: [{ id: 'p1', basePrice: 100_000, salePrice: null, storefrontId: null }],
+      variations: [
+        { id: 'vA', sku: 'A', productId: 'p1', retailPrice: 100_000, salePrice: null, stock: 5 },
+        { id: 'vB', sku: 'B', productId: 'p1', retailPrice: 300_000, salePrice: null, stock: 5 },
+      ],
+    });
+    const it = (await svc.prices('u1', ['p1'])).items[0];
+    expect(it).toMatchObject({ productId: 'p1', variationId: 'vA', retailPrice: 100_000, price: 90_000 });
+  });
+
+  it('sản phẩm không có phân loại công khai: variationId = null (không bịa id)', async () => {
+    const it = (await setup({ orders: true }).svc.prices('u1', ['p1'])).items[0];
+    expect(it?.variationId).toBeNull();
+  });
+
+  it('chỉ mã có thể giảm giá cho sản phẩm trong lượt hỏi mới vào loadPreviewFacts (bỏ FREESHIP, mã gắn sản phẩm khác)', async () => {
+    const wallet = [
+      coupon({ code: 'OPEN' }),
+      coupon({ code: 'SHIP', type: 'FREESHIP', value: 0 }),
+      coupon({ code: 'FOR-P1', products: [{ id: 'p1', name: 'x' }] }),
+      coupon({ code: 'FOR-OTHER', products: [{ id: 'zz', name: 'y' }] }),
+    ];
+    const { svc, coupons } = setup({ orders: true, wallet });
+    await svc.prices('u1', ['p1']);
+    expect(coupons.loadPreviewFacts).toHaveBeenCalledTimes(1);
+    expect(coupons.loadPreviewFacts.mock.calls[0]![0]).toEqual(['OPEN', 'FOR-P1']);
+  });
+
+  it('ví hơn 50 mã: mã gắn sản phẩm mới nhất vẫn được đưa vào nạp, không bị 49 mã vô dụng chen', async () => {
+    const junk = Array.from({ length: 55 }, (_, i) => coupon({ code: `J${i}`, type: i % 2 ? 'FREESHIP' : 'PERCENT', value: i % 2 ? 0 : 5, products: i % 2 ? null : [{ id: 'zz', name: 'y' }] }));
+    const wallet = [...junk, coupon({ code: 'GROUP-P1', value: 20, products: [{ id: 'p1', name: 'x' }] })];
+    const { svc, coupons } = setup({ orders: true, wallet });
+    const r = await svc.prices('u1', ['p1']);
+    expect(coupons.loadPreviewFacts.mock.calls[0]![0]).toEqual(['GROUP-P1']);
+    expect(r.items[0]).toMatchObject({ voucher: { code: 'GROUP-P1' } });
+  });
+
+  it('mã bị cắt khỏi trần xem trước (kết quả undefined) hoặc hết lượt toàn cục: không ra giá', async () => {
+    const wallet = [coupon({ code: 'CUT', value: 20 }), coupon({ code: 'GONE', value: 15 })];
+    const { svc, coupons } = setup({ orders: true, wallet, rejected: ['GONE'] });
+    coupons.evaluatePreview.mockImplementation(((facts: { codes: string[] }) => {
+      const m = new Map<string, unknown>();
+      for (const code of facts.codes) if (code === 'GONE') m.set(code, new BadRequestException('hết lượt'));
+      return m;
+    }) as never);
+    await expect(svc.prices('u1', ['p1'])).resolves.toMatchObject({ eligible: true, items: [] });
   });
 });
