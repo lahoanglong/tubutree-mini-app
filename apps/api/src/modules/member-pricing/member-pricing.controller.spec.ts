@@ -91,10 +91,18 @@ describe('POST /me/member-prices', () => {
     ['phần tử không phải chuỗi', { productIds: [1] }],
     ['phần tử chuỗi rỗng', { productIds: [''] }],
     ['trường lạ', { productIds: ['p1'], userId: 'someone-else' }],
+    ['mã quá dài (65 ký tự)', { productIds: ['a'.repeat(65)] }],
+    ['mã có ký tự lạ', { productIds: ['p 1'] }],
+    ['mã có dấu gạch chéo', { productIds: ['../p1'] }],
   ])('thân sai (%s): 400, service không bị gọi', async (_n, body) => {
     const r = await post(body, bearer());
     expect(r.status).toBe(400);
     expect(prices).not.toHaveBeenCalled();
+  });
+
+  it('mã đúng 64 ký tự vẫn qua', async () => {
+    prices.mockResolvedValue({ eligible: false, items: [] });
+    expect((await post({ productIds: ['a'.repeat(64)] }, bearer())).status).toBe(200);
   });
 
   it('đúng 40 món vẫn qua', async () => {

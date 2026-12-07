@@ -1,6 +1,6 @@
 import { Body, Controller, Header, HttpCode, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsString, MinLength } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { MEMBER_PRICE_MAX_PRODUCTS, MemberPricingService } from './member-pricing.service';
 
@@ -11,6 +11,8 @@ export class MemberPricesDto {
   @ArrayUnique()
   @IsString({ each: true })
   @MinLength(1, { each: true })
+  @MaxLength(64, { each: true })
+  @Matches(/^[A-Za-z0-9_-]+$/, { each: true })
   productIds!: string[];
 }
 

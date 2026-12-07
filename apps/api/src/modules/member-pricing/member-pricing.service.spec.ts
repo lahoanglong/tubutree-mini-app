@@ -2,7 +2,11 @@ import { NotFoundException } from '@nestjs/common';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 import type { LoyaltyService } from '../loyalty/loyalty.service';
-import { MEMBER_PRICE_FLAG, MemberPricingService, pickBestVoucher, type WalletCoupon } from './member-pricing.service';
+import type { FlashSaleService } from '../flash-sale/flash-sale.service';
+import { BadRequestException } from '@nestjs/common';
+import { couponAmount } from '../coupons/coupons.service';
+import type { CouponsService } from '../coupons/coupons.service';
+import { MEMBER_PRICE_FLAG, MEMBER_PRICE_LABEL_KEY, MemberPricingService, pickBestVoucher, type WalletCoupon } from './member-pricing.service';
 
 const NOW = new Date('2026-12-07T03:00:00.000Z');
 const END = (d: number) => new Date(NOW.getTime() + d * 86_400_000);
@@ -22,7 +26,7 @@ const coupon = (extra: Partial<WalletCoupon> = {}): WalletCoupon => ({
 describe('pickBestVoucher: chọn mã cho số giảm lớn nhất, xác định', () => {
   it('mã giảm nhiều hơn thắng; kết quả = giá lẻ − giảm', () => {
     const r = pickBestVoucher('p1', 100_000, [coupon({ code: 'A', value: 5 }), coupon({ code: 'B', value: 15 }), coupon({ code: 'C', type: 'AMOUNT', value: 12_000 })]);
-    expect(r).toEqual({ price: 85_000, voucher: { code: 'B', title: 'Thành viên 10%', endAt: END(10), discount: 15_000 } });
+    expect(r).toEqual({ price: 85_000, voucher: { code: 'B', title: 'Thành viên 10%', endAt: END(10), discount: 15_000, perOrder: false } });
   });
 
   it('hoà số giảm: mã hết hạn sớm hơn thắng; hoà tiếp: code tăng dần', () => {
@@ -51,7 +55,7 @@ describe('pickBestVoucher: chọn mã cho số giảm lớn nhất, xác định
 
   it('trần giảm (maxDiscount) và giảm tiền mặt không vượt giá', () => {
     expect(pickBestVoucher('p1', 100_000, [coupon({ value: 50, maxDiscount: 8_000 })])?.price).toBe(92_000);
-    expect(pickBestVoucher('p1', 5_000, [coupon({ type: 'AMOUNT', value: 20_000 })])?.price).toBe(0);
+    expect(pickBestVoucher('p1', 5_000, [coupon({ type: 'AMOUNT', value: 20_000 })])?.price).toBe(2_500);
   });
 
   it('không mã nào giảm > 0: không có giá thành viên', () => {
@@ -68,7 +72,21 @@ describe('pickBestVoucher: chọn mã cho số giảm lớn nhất, xác định
   });
 });
 
-function setup(over: { flag?: boolean; user?: Record<string, unknown> | null; orders?: boolean; pos?: boolean; wallet?: WalletCoupon[]; products?: Record<string, unknown>[]; variations?: Record<string, unknown>[] } = {}) {
+type SetupOver = {
+  rejected?: string[];
+  flash?: Map<string, unknown>;
+  redeemPct?: number;
+  label?: string;
+  flag?: boolean;
+  user?: Record<string, unknown> | null;
+  orders?: boolean;
+  pos?: boolean;
+  wallet?: WalletCoupon[];
+  products?: Record<string, unknown>[];
+  variations?: Record<string, unknown>[];
+};
+
+function setup(over: SetupOver = {}) {
   const prisma = {
     user: { findUnique: jest.fn().mockResolvedValue(over.user === undefined ? { id: 'u1', phone: '0900000001', zaloId: 'z1', phoneVerifiedAt: null, isBlocked: false, mergedIntoId: null, tierId: null } : over.user) },
     order: { findFirst: jest.fn().mockResolvedValue(over.orders ? { id: 'o1' } : null) },
@@ -83,10 +101,36 @@ function setup(over: { flag?: boolean; user?: Record<string, unknown> | null; or
     },
     variation: { findMany: jest.fn().mockResolvedValue(over.variations ?? []) },
   };
-  const config = { get: jest.fn(async (k: string, fb: unknown) => (k === MEMBER_PRICE_FLAG ? (over.flag ?? true) : fb)) };
-  const loyalty = { getAvailableCoupons: jest.fn().mockResolvedValue(over.wallet ?? [coupon()]) };
-  const svc = new MemberPricingService(prisma as unknown as PrismaService, config as unknown as SystemConfigService, loyalty as unknown as LoyaltyService);
-  return { svc, prisma, config, loyalty };
+  const config = {
+    get: jest.fn(async (k: string, fb: unknown) => {
+      if (k === MEMBER_PRICE_FLAG) return over.flag ?? true;
+      if (k === 'loyalty.max_redeem_pct' && over.redeemPct !== undefined) return over.redeemPct;
+      if (k === MEMBER_PRICE_LABEL_KEY && over.label !== undefined) return over.label;
+      return fb;
+    }),
+  };
+  const wallet = over.wallet ?? [coupon()];
+  const loyalty = { getAvailableCoupons: jest.fn().mockResolvedValue(wallet) };
+  // previewMany giả trung thực: mã bị từ chối (hết lượt toàn cục...) trả BadRequestException, còn lại trả đúng công thức của mã.
+  const coupons = {
+    previewMany: jest.fn(async (codes: string[], _u: string, subtotal: number) => {
+      const out = new Map<string, unknown>();
+      for (const code of codes) {
+        const c = wallet.find((w) => w.code === code)!;
+        out.set(code, over.rejected?.includes(code) ? new BadRequestException('Mã giảm giá đã hết lượt sử dụng.') : { code, ...couponAmount(c, subtotal), productIds: null });
+      }
+      return out;
+    }),
+  };
+  const flashSale = { resolveEffective: jest.fn(async (_ids: string[], ..._rest: unknown[]) => over.flash ?? new Map()) };
+  const svc = new MemberPricingService(
+    prisma as unknown as PrismaService,
+    config as unknown as SystemConfigService,
+    loyalty as unknown as LoyaltyService,
+    coupons as unknown as CouponsService,
+    flashSale as unknown as FlashSaleService,
+  );
+  return { svc, prisma, config, loyalty, coupons, flashSale };
 }
 
 beforeEach(() => {
@@ -137,7 +181,7 @@ describe('MemberPricingService.prices: khách cũ', () => {
     expect(r.items.map((i) => i.productId)).toEqual(['p2', 'p1']);
     expect(r.items[0]).toMatchObject({ productId: 'p2', retailPrice: 180_000, price: 162_000, voucher: { code: 'MEM10', discount: 18_000 } });
     expect(r.items[1]).toMatchObject({ productId: 'p1', retailPrice: 100_000, price: 90_000 });
-    expect(prisma.order.findFirst.mock.calls[0]?.[0]).toMatchObject({ where: { userId: 'u1', status: { not: 'CANCELLED' } } });
+    expect(prisma.order.findFirst.mock.calls[0]?.[0]).toMatchObject({ where: { userId: 'u1', status: { not: 'CANCELLED' }, OR: [{ paymentStatus: 'PAID' }, { status: 'DELIVERED' }] } });
   });
 
   it('khách có hoá đơn mua tại quầy (không có đơn app) cũng là khách cũ', async () => {
@@ -165,12 +209,12 @@ describe('MemberPricingService.prices: khách cũ', () => {
 
   it('sản phẩm không có mã giảm được: không có dòng, nhưng eligible vẫn true', async () => {
     const { svc } = setup({ orders: true, wallet: [coupon({ products: [{ id: 'p9', name: 'X' }] })] });
-    await expect(svc.prices('u1', ['p1'])).resolves.toEqual({ eligible: true, items: [] });
+    await expect(svc.prices('u1', ['p1'])).resolves.toEqual({ eligible: true, label: 'AFTER_VOUCHER', items: [] });
   });
 
   it('ví rỗng: eligible=true, không có dòng', async () => {
     const { svc } = setup({ orders: true, wallet: [] });
-    await expect(svc.prices('u1', ['p1'])).resolves.toEqual({ eligible: true, items: [] });
+    await expect(svc.prices('u1', ['p1'])).resolves.toEqual({ eligible: true, label: 'AFTER_VOUCHER', items: [] });
   });
 
   it('id lặp chỉ tính một lần; id không tồn tại bị bỏ qua', async () => {
@@ -198,16 +242,16 @@ describe('MemberPricingService.prices: khách cũ', () => {
   });
 });
 
-describe('MemberPricingService: nhớ "khách cũ" 10 phút (chỉ kết quả dương)', () => {
-  it('lần hai trong 10 phút không hỏi đơn nữa; sau 10 phút hỏi lại', async () => {
+describe('MemberPricingService: nhớ "khách cũ" 60 giây (chỉ kết quả dương)', () => {
+  it('lần hai trong 60 giây không hỏi đơn nữa; sau 60 giây hỏi lại', async () => {
     const { svc, prisma } = setup({ orders: true });
     await svc.prices('u1', ['p1']);
     await svc.prices('u1', ['p1']);
     expect(prisma.order.findFirst).toHaveBeenCalledTimes(1);
-    jest.setSystemTime(new Date(NOW.getTime() + 10 * 60_000 - 1));
+    jest.setSystemTime(new Date(NOW.getTime() + 60_000 - 1));
     await svc.prices('u1', ['p1']);
     expect(prisma.order.findFirst).toHaveBeenCalledTimes(1);
-    jest.setSystemTime(new Date(NOW.getTime() + 10 * 60_000));
+    jest.setSystemTime(new Date(NOW.getTime() + 60_000));
     await svc.prices('u1', ['p1']);
     expect(prisma.order.findFirst).toHaveBeenCalledTimes(2);
   });
@@ -225,5 +269,80 @@ describe('MemberPricingService: nhớ "khách cũ" 10 phút (chỉ kết quả d
     prisma.user.findUnique.mockResolvedValue({ id: 'u2', phone: '0900000002', zaloId: 'z2', phoneVerifiedAt: null, isBlocked: false, mergedIntoId: null, tierId: null });
     prisma.order.findFirst.mockResolvedValue(null);
     await expect(svc.prices('u2', ['p1'])).resolves.toMatchObject({ eligible: false });
+  });
+});
+
+describe('MemberPricingService.prices: giá hiện không bao giờ thấp hơn giá giỏ thu (Opus 10:15)', () => {
+  const one = (r: Awaited<ReturnType<MemberPricingService['prices']>>) => r.items[0];
+
+  it('kẹp theo trần gộp loyalty.max_redeem_pct (mặc định 20%): PERCENT 30% trên 100.000đ hiện 80.000đ', async () => {
+    const { svc } = setup({ orders: true, wallet: [coupon({ value: 30 })] });
+    expect(one(await svc.prices('u1', ['p1']))).toMatchObject({ price: 80_000, voucher: { discount: 20_000 } });
+  });
+
+  it('AMOUNT 50.000đ trên 120.000đ hiện 96.000đ (trần 20%), đánh dấu perOrder', async () => {
+    const { svc } = setup({
+      orders: true,
+      wallet: [coupon({ type: 'AMOUNT', value: 50_000 })],
+      products: [{ id: 'p1', basePrice: 120_000, salePrice: null, storefrontId: null }],
+    });
+    expect(one(await svc.prices('u1', ['p1']))).toMatchObject({ price: 96_000, voucher: { discount: 24_000, perOrder: true } });
+  });
+
+  it('mã PERCENT không phải perOrder', async () => {
+    const { svc } = setup({ orders: true });
+    expect(one(await svc.prices('u1', ['p1']))?.voucher.perOrder).toBe(false);
+  });
+
+  it('admin nâng trần gộp lên 100%: vẫn kẹp ≤ 50% giá, không bao giờ 0đ', async () => {
+    const { svc } = setup({
+      orders: true,
+      redeemPct: 1,
+      wallet: [coupon({ type: 'AMOUNT', value: 50_000 })],
+      products: [{ id: 'p1', basePrice: 40_000, salePrice: null, storefrontId: null }],
+    });
+    expect(one(await svc.prices('u1', ['p1']))).toMatchObject({ price: 20_000, voucher: { discount: 20_000 } });
+  });
+
+  it('trần gộp đặt 0%: không có giá thành viên', async () => {
+    const { svc } = setup({ orders: true, redeemPct: 0 });
+    await expect(svc.prices('u1', ['p1'])).resolves.toMatchObject({ eligible: true, items: [] });
+  });
+
+  it('mã hết lượt toàn cục (previewMany từ chối) bị bỏ, mã kế tiếp được dùng', async () => {
+    const { svc, coupons } = setup({ orders: true, wallet: [coupon({ code: 'BIG', value: 20 }), coupon({ code: 'SMALL', value: 5 })], rejected: ['BIG'] });
+    const r = await svc.prices('u1', ['p1']);
+    expect(one(r)).toMatchObject({ price: 95_000, voucher: { code: 'SMALL' } });
+    expect(coupons.previewMany).toHaveBeenCalledWith(['BIG', 'SMALL'], 'u1', 100_000, [{ productId: 'p1', total: 100_000 }]);
+  });
+
+  it('mọi mã đều bị từ chối: không có giá', async () => {
+    const { svc } = setup({ orders: true, rejected: ['MEM10'] });
+    await expect(svc.prices('u1', ['p1'])).resolves.toMatchObject({ eligible: true, items: [] });
+  });
+
+  it('món đang Giờ vàng không có giá thành viên; món khác vẫn có', async () => {
+    const { svc, flashSale } = setup({
+      orders: true,
+      flash: new Map([['v1', { flashPrice: 70_000 }]]),
+      variations: [
+        { id: 'v1', sku: 'A', productId: 'p1', retailPrice: 100_000, salePrice: null, stock: 5 },
+        { id: 'v2', sku: 'B', productId: 'p2', retailPrice: 200_000, salePrice: 180_000, stock: 5 },
+      ],
+    });
+    const r = await svc.prices('u1', ['p1', 'p2']);
+    expect(r.items.map((i) => i.productId)).toEqual(['p2']);
+    expect(flashSale.resolveEffective.mock.calls[0]?.[0]).toEqual(['v1', 'v2']);
+  });
+});
+
+describe('MemberPricingService.prices: nhãn cấu hình được', () => {
+  it('mặc định "Giá sau voucher" (AFTER_VOUCHER)', async () => {
+    const { svc } = setup({ orders: true });
+    expect((await svc.prices('u1', ['p1'])).label).toBe('AFTER_VOUCHER');
+  });
+  it('MEMBER khi admin chọn; giá trị lạ về mặc định', async () => {
+    expect((await setup({ orders: true, label: 'MEMBER' }).svc.prices('u1', ['p1'])).label).toBe('MEMBER');
+    expect((await setup({ orders: true, label: 'x' }).svc.prices('u1', ['p1'])).label).toBe('AFTER_VOUCHER');
   });
 });
