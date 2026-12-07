@@ -253,9 +253,13 @@ export default function NotificationsPage() {
     qc.setQueryData<InfiniteData<NotificationDTO[], NotificationCursor | undefined>>(notificationsInfiniteQuery(coreHttp).queryKey, (old) =>
       old && { ...old, pages: old.pages.map((p) => p.filter((n) => !drop(n))) },
     );
+  // Lời lỗi của lệnh xoá: xoá một tin thì nằm trong chi tiết (còn mở), "Xoá tin đã đọc" thì nằm dưới hàng lọc nhóm, cạnh nút. State riêng vì `isError` chỉ bật sau `onSettled`.
+  const [deleteError, setDeleteError] = useState<{ id: string; message: string } | null>(null);
+  const [clearReadError, setClearReadError] = useState<string | null>(null);
   const deleteMut = useLockedMutation(
     {
       mutationFn: (id: string) => deleteNotification(id),
+      onMutate: () => setDeleteError(null),
       onSuccess: (_res, id) => {
         removeFromCache((n) => n.id === id);
         refetchIfListBusy();
@@ -264,18 +268,25 @@ export default function NotificationsPage() {
           else setSelectedNotif(null);
         }
       },
-      onError: refreshAfterRejection,
+      onError: (err, id) => {
+        setDeleteError({ id, message: getErrorMessage(err) });
+        return refreshAfterRejection(err);
+      },
       onSettled: (_res, err) => settleRead(err),
     },
     (id) => id,
   );
   const clearReadMut = useLockedMutation({
     mutationFn: () => clearReadNotifications(),
+    onMutate: () => setClearReadError(null),
     onSuccess: () => {
       removeFromCache((n) => n.status === 'READ');
       refetchIfListBusy();
     },
-    onError: refreshAfterRejection,
+    onError: (err) => {
+      setClearReadError(getErrorMessage(err));
+      return refreshAfterRejection(err);
+    },
     onSettled: (_res, err) => settleRead(err),
   });
   const unreadCount = summaryUnread ?? list?.filter((n) => n.status !== 'READ').length ?? 0;
@@ -414,6 +425,13 @@ export default function NotificationsPage() {
                 </DsButton>
               )}
             </div>
+            {clearReadError && (
+              <div role="alert">
+                <Text variant="body-sm" tone="danger">
+                  {clearReadError}
+                </Text>
+              </div>
+            )}
             {shown.length === 0 && (
               <div role="status" data-notification-group-empty>
                 <Text variant="body-sm" tone="secondary" as="div" style={{ textAlign: 'center', padding: 'var(--space-stack-lg) var(--space-gutter)' }}>
@@ -609,6 +627,13 @@ export default function NotificationsPage() {
                       >
                         {action.label}
                       </DsButton>
+                    )}
+                    {deleteError?.id === selectedNotif.id && (
+                      <div role="alert" style={{ textAlign: 'center' }}>
+                        <Text variant="body-sm" tone="danger">
+                          {deleteError.message}
+                        </Text>
+                      </div>
                     )}
                     <DsButton
                       variant="ghost"
