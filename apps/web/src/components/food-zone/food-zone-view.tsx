@@ -1,4 +1,5 @@
 import type { FoodZonePage } from '@tubutree/app-core/food-zone';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { isChodeliProduct } from '@tubutree/app-core/food-zone';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
@@ -44,7 +45,7 @@ export function FoodZoneView({ zone, products, now }: { zone: FoodZonePage; prod
           </p>
         )}
         {products.length === 0 ? (
-          <p className="py-10 text-center text-sm text-[var(--fm-leaf)]">Món mới đang về, bạn quay lại sau nhé.</p>
+          <p className="py-10 text-center text-sm text-[var(--fm-leaf)]">{fillWebCopy('foodZone.empty')}</p>
         ) : (
           <ul data-zone-market="" role="list" className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-4">
             {products.map((p, i) => (

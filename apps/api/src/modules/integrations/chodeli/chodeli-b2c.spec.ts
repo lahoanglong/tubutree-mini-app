@@ -37,6 +37,11 @@ describe('b2cCopyProblems', () => {
       expect(b2cCopyProblems({ ...ok, description: d })).toContain('HEALTH_CLAIM');
     }
   });
+  it('từng cụm claim thực phẩm đứng riêng (không kèm detox) đều bị loại: giảm cân, tăng cường miễn dịch, thần dược, kháng sinh, không thuốc trừ sâu, không chất bảo quản', () => {
+    for (const d of ['Hỗ trợ giảm cân hiệu quả.', 'Giúp tăng cường miễn dịch.', 'Thần dược cho gia đình.', 'Không dùng kháng sinh.', 'Rau sạch không thuốc trừ sâu.', 'Không có chất bảo quản.', 'Không dùng chất bảo quản.']) {
+      expect([d, b2cCopyProblems({ ...ok, description: d })]).toEqual([d, expect.arrayContaining(['HEALTH_CLAIM'])]);
+    }
+  });
   it('"giá trị dinh dưỡng" không bị tính là giá tiền', () => {
     expect(b2cCopyProblems({ ...ok, description: 'Giá trị dinh dưỡng quen thuộc trong bữa cơm.' })).not.toContain('PRICE_IN_COPY');
   });

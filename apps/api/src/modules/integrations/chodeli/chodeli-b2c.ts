@@ -53,6 +53,8 @@ const R = String.raw`(?![\p{L}\p{N}])`;
 const B2B_WORDS = new RegExp(`${L}(?:thùng|thung|sỉ|si|bao|carton|pallet|lô)${R}`, 'iu');
 // "giá trị" (giá trị dinh dưỡng) là hai từ và không phải giá tiền.
 const MONEY = new RegExp(`\\d[\\d.,]*\\s?(?:đồng|₫|đ|vnđ|vnd|triệu|nghìn|ngàn|k)${R}|${L}giá${R}(?!\\s+trị${R})`, 'iu');
+// Cụm claim thực phẩm mà bộ chặn dùng chung (claimsIn) chưa có: kiểm cục bộ để không lọt khi đứng riêng.
+const FOOD_CLAIMS = new RegExp(`${L}(?:giảm cân|tăng cường miễn dịch|thần dược|kháng sinh)${R}|không (?:dùng |có |chứa )?(?:thuốc trừ sâu|chất bảo quản)`, 'iu');
 const FENCE = /```(?:json)?\s*([\s\S]*?)```/iu;
 
 export const B2C_SYSTEM = [
@@ -103,7 +105,7 @@ export function b2cCopyProblems(copy: B2cCopy): string[] {
   if (B2B_WORDS.test(all)) out.push('B2B_WORD');
   if (MONEY.test(all)) out.push('PRICE_IN_COPY');
   // Cùng bộ chặn với chữ bán hàng của Tubu (y tế, chứng nhận/nguồn gốc, %): không giữ một bản regex riêng yếu hơn.
-  if (claimsIn(all, 'strict').length > 0) out.push('HEALTH_CLAIM');
+  if (claimsIn(all, 'strict').length > 0 || FOOD_CLAIMS.test(all)) out.push('HEALTH_CLAIM');
   return out;
 }
 

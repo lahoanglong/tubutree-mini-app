@@ -1,17 +1,15 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { FoodZoneView } from '@/components/food-zone/food-zone-view';
 import { getFoodZonePage, getStorefront, type StorefrontItem } from '@/lib/api';
 
 export const revalidate = 300;
 
-const TITLE = 'Thực phẩm tươi, giao bởi Chợ Deli';
-const DESCRIPTION = 'Rau củ, thịt cá chọn lọc, đóng gói gọn cho bữa cơm gia đình. Đặt và thanh toán trên Tubu Tree, Chợ Deli giao hàng.';
-
 /** Trang chỉ có khi cờ zones.food_enabled bật: cờ tắt thì không title, không index (trang 404). */
 export async function generateMetadata(): Promise<Metadata> {
   if (!(await getFoodZonePage())) return { robots: { index: false, follow: false } };
-  return { title: TITLE, description: DESCRIPTION, alternates: { canonical: '/thuc-pham' } };
+  return { title: fillWebCopy('foodZone.metaTitle'), description: fillWebCopy('foodZone.metaDescription'), alternates: { canonical: '/thuc-pham' } };
 }
 
 type Product = StorefrontItem['product'];

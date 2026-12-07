@@ -7,6 +7,7 @@ vi.mock('@/lib/api', () => ({ getFoodZonePage: mocks.getFoodZonePage, getStorefr
 vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
 vi.mock('@/components/mini/product-card', () => ({ PRIORITY_CARDS: 4, ProductCard: ({ note }: { note?: string }) => <b data-partner-badge="">{note}</b> }));
 
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import FoodZonePage, { generateMetadata } from './page';
 
 const ZONE = { slug: 'an-ngon', badge: 'Giao bởi Chợ Deli', cutoff: null };
@@ -35,5 +36,9 @@ describe('/thuc-pham', () => {
     expect(container.querySelectorAll('[data-zone-market] li')).toHaveLength(2);
     expect(container.querySelectorAll('[data-partner-badge]')).toHaveLength(3);
     expect((await generateMetadata()).alternates).toEqual({ canonical: '/thuc-pham' });
+    const meta = await generateMetadata();
+    expect(meta.title).toBe(fillWebCopy('foodZone.metaTitle'));
+    expect(meta.description).toBe(fillWebCopy('foodZone.metaDescription'));
+    expect(`${String(meta.title)} ${String(meta.description)}`).not.toMatch(/tươi|chọn lọc|đóng gói/iu);
   });
 });
