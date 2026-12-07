@@ -8,8 +8,8 @@ import type { CardVariant } from './product-card-view';
 export const TILE_METRICS = {
   inset: 8,
   brand: 16,
-  /** Hàng nhãn riêng phía trên tên (Tubu chọn, Mới, Miễn phí giao hàng): web đưa nhãn ra khỏi khối tên để tên giữ đủ hai dòng. */
-  label: 16,
+  /** Hàng nhãn riêng phía trên tên (Tubu chọn, Mới, Miễn phí giao hàng): web đưa nhãn ra khỏi khối tên để tên giữ đủ hai dòng. Cao 22px: viên nhãn `Badge size sm` cao 20px (`--badge-h-sm`) cộng lề trên 1px; thấp hơn thì hàng cắt đáy viên nhãn. */
+  label: 22,
   /** Tên 2 dòng body-sm. */
   name: 44,
   /** Tên 2 dòng caption (thẻ hẹp rail-sm). */

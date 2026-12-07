@@ -381,7 +381,7 @@ describe('ProductTile: liên kết, nút phụ, ô trang trí', () => {
     expect(described(tile(sale, 'grid'))).toContain(sale.imageBadge!.spoken);
   });
 
-  it('thẻ dọc có nhãn: nhãn đứng một hàng riêng 16px trên tên, tên giữ đủ hai dòng không kèm nhãn, thân thẻ cao thêm 16px', () => {
+  it('thẻ dọc có nhãn: nhãn đứng một hàng riêng trên tên cao đủ viên nhãn (22px ≥ 20px + lề 1px, không cắt đáy), tên giữ đủ hai dòng không kèm nhãn, thân thẻ cao thêm đúng bằng hàng nhãn', () => {
     for (const variant of ['grid', 'rail-md'] as const) {
       const v = viewOf({ isFeatured: true }, variant);
       const c = tile(v, variant);
@@ -389,6 +389,9 @@ describe('ProductTile: liên kết, nút phụ, ô trang trí', () => {
       expect(row, variant).not.toBeNull();
       expect(row.textContent!.trim()).toBe(v.label!.text);
       expect(row.style.height).toBe(`${TILE_METRICS.label}px`);
+      expect(TILE_METRICS.label).toBeGreaterThanOrEqual(21);
+      const pill = row.querySelector('span') as HTMLElement;
+      expect(pill.style.margin).toBe('1px 0px 0px');
       const nameSpan = link(c).lastElementChild as HTMLElement;
       expect(nameSpan.textContent).toBe('Serum Bã Trầu');
       expect(nameSpan.style.webkitLineClamp).toBe('2');
