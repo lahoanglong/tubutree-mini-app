@@ -379,4 +379,11 @@ describe('/cam-nang/[slug] — 5 bài Tết: JSON-LD, canonical và link combo T
     expect(hrefs).toEqual(['#mot', '#hai', '#ba']);
     expect([...box.querySelectorAll('[data-testid="article-body"] h2')].map((h) => `#${h.id}`)).toEqual(hrefs);
   });
+
+  it('khối "Bài liên quan" có tiêu đề h2 đúng chữ và tối đa 3 thẻ bài', async () => {
+    const box = await html();
+    const sec = box.querySelector('[data-testid="article-related"]')!;
+    expect(sec.querySelector('h2')!.textContent).toContain('Bài liên quan');
+    expect(sec.querySelectorAll('[data-testid="article-card"]').length).toBeLessThanOrEqual(3);
+  });
 });

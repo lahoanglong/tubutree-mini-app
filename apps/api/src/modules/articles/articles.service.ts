@@ -71,6 +71,8 @@ const LIST_SELECT = {
 } satisfies Prisma.ArticleSelect;
 
 type ListRow = Prisma.ArticleGetPayload<{ select: typeof LIST_SELECT }>;
+/** Như LIST_SELECT kèm id (để bù "bài liên quan" không trùng); id không ra ngoài API vì toListItem chỉ chép các trường công khai. */
+const RELATED_SELECT = { ...LIST_SELECT, id: true } satisfies Prisma.ArticleSelect;
 
 const toListItem = (a: ListRow): ArticleListItem => ({
   slug: a.slug,
@@ -249,19 +251,27 @@ export class ArticlesService {
     return rows.map((r) => ({ slug: r.slug, updatedAt: r.contentUpdatedAt.toISOString() }));
   }
 
+  /**
+   * "Bài liên quan" cuối bài: tối đa 3 bài ĐÃ ĐĂNG, bài cùng chủ đề đứng trước (mới nhất trước); thiếu thì bù bằng bài mới nhất khác (không trùng, không phải chính bài này).
+   * Bài không có chủ đề thì chỉ lấy mới nhất như trước.
+   */
+  private async relatedArticles(articleId: string, topicId: string | null) {
+    const order = [{ publishedAt: 'desc' as const }, { id: 'desc' as const }];
+    const sameTopic = topicId
+      ? await this.prisma.article.findMany({ where: { status: 'PUBLISHED', id: { not: articleId }, topicId }, orderBy: order, take: RELATED_ARTICLES, select: RELATED_SELECT })
+      : [];
+    if (sameTopic.length >= RELATED_ARTICLES) return sameTopic;
+    const exclude = [articleId, ...sameTopic.map((r) => r.id)];
+    const idFilter = sameTopic.length === 0 ? { not: articleId } : { notIn: exclude };
+    const fill = await this.prisma.article.findMany({ where: { status: 'PUBLISHED', id: idFilter }, orderBy: order, take: RELATED_ARTICLES - sameTopic.length, select: RELATED_SELECT });
+    return [...sameTopic, ...fill];
+  }
+
   /** Bài đã đăng + thẻ sản phẩm gắn kèm (sản phẩm ngừng bán tự rơi) + vài bài mới nhất khác. Không có hoặc chưa đăng: 404. */
   async getPublished(slug: string) {
     const a = await this.prisma.article.findFirst({ where: { slug, status: 'PUBLISHED' }, include: { topic: { select: { slug: true, name: true, isActive: true } } } });
     if (!a || a.status !== 'PUBLISHED') throw new NotFoundException('Không tìm thấy bài viết');
-    const [products, related] = await Promise.all([
-      this.catalog.cardsByIds(a.productIds.slice(0, ARTICLE_PRODUCTS_MAX)),
-      this.prisma.article.findMany({
-        where: { status: 'PUBLISHED', id: { not: a.id } },
-        orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
-        take: RELATED_ARTICLES,
-        select: LIST_SELECT,
-      }),
-    ]);
+    const [products, related] = await Promise.all([this.catalog.cardsByIds(a.productIds.slice(0, ARTICLE_PRODUCTS_MAX)), this.relatedArticles(a.id, a.topicId)]);
     return {
       ...toListItem(a),
       bodyHtml: a.bodyHtml,

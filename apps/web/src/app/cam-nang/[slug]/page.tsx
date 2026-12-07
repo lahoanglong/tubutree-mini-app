@@ -103,7 +103,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
   const [slotProducts, tetCombos] = await Promise.all([loadSlotProducts(a), loadTetComboLinks(createServerHttp({ revalidate }), a.slug)]);
   const cover = articleCover(a);
   const shopTitle = fillCopy('guide.shopTitle');
-  const relatedTitle = fillCopy('guide.relatedTitle');
+  const relatedTitle = READER_COPY.relatedTitle;
   return (
     <main className={`${PAGE_NARROW} pb-10 md:pt-6`}>
       <JsonLd data={articleJsonLd(a)} />
