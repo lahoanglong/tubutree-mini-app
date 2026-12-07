@@ -666,6 +666,7 @@ const NO_ROLES_ALLOWLIST: Record<string, string> = {
     'MSS gọi vào, không có phiên người dùng: @MssSignedRoute gắn MssInboundGuard (mss-inbound.guard.ts), bắt buộc chữ ký HMAC trên thân thô trong ±300 giây, thiếu MSS_INBOUND_SECRET thì từ chối 401; cùng handler với /integrations/mss/catalog-sync',
   'POST /webhooks/gomdon/:token': WEBHOOK_SECRET,
   'POST /webhooks/zalopay': WEBHOOK_SECRET,
+  'POST /webhooks/zalo-checkout': WEBHOOK_SECRET,
   'POST /webhooks/accesstrade': WEBHOOK_SECRET,
   'POST /webhooks/cashback/:provider': WEBHOOK_SECRET,
 };

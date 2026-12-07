@@ -105,6 +105,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // Hai cột NULL mới trên bảng outbox mới ở trên; image cũ không đọc.
   '20261207160100_tubu_w343d_mss_mirror_synced_order_updated_at',
   '20261207160200_tubu_w343e_mss_mirror_synced_body_hash',
+  // Checkout SDK Zalo: năm cột NULL mới trên payment_attempts + chỉ mục UNIQUE trên cột mới (khoá ghi ngắn trên bảng nhỏ); image cũ không đọc, không ghi các cột này.
+  '20261207210000_tubu_zalo_checkout_attempt',
   // Lệnh quản trị từ MSS: bảng mss_admin_command mới rỗng + chỉ mục + CHECK trên bảng mới + một dòng cờ mss.admin_commands_enabled (tắt); không động bảng đang chạy; image cũ không đọc, không ghi.
   '20261207150000_tubu_w328_mss_admin_commands',
   // Chỉ thêm một dòng cấu hình mss.admin_command_actors = [] (rỗng = từ chối mọi lệnh), ON CONFLICT DO NOTHING; không đổi schema.
