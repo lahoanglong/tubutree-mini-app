@@ -6,6 +6,7 @@ import { SystemConfigService } from '../../src/modules/system-config/system-conf
 import { NotificationsService } from '../../src/modules/notifications/notifications.service';
 import { VouchersService } from '../../src/modules/vouchers/vouchers.service';
 import { ReviewInviteService } from '../../src/modules/lifecycle/review-invite.service';
+import { orderLineReviews } from '../../src/modules/reviews/review-eligibility';
 import { createOrder, createUser, randCode, warmPool } from './helpers';
 
 /**
@@ -179,6 +180,114 @@ describe('C-017 đơn thứ 2 + mời đánh giá (real Postgres)', () => {
       expect(calls[0]![2]).toMatchObject({ order_code: order.code, product: 'Sữa tắm IT', product_slug: v2.product.slug });
       const marks = await prisma.order.findMany({ where: { id: { in: [order.id, allReviewed.id] } }, select: { reviewInvitedAt: true } });
       expect(marks.every((m) => m.reviewInvitedAt !== null)).toBe(true);
+    });
+
+    describe('dòng đã có yêu cầu trả được duyệt (cùng luật orderLineReviews của thẻ nhắc trong app)', () => {
+      type V = Awaited<ReturnType<typeof createVariation>>;
+      const line = (orderId: string, v: V, quantity = 1) =>
+        prisma.orderItem.create({
+          data: {
+            orderId,
+            variationId: v.id,
+            productName: v.product.name,
+            productSlug: v.product.slug,
+            variationName: v.name,
+            unitPrice: 100_000,
+            quantity,
+            total: 100_000 * quantity,
+          },
+        });
+      const requestReturn = async (orderId: string, userId: string, orderItemId: string, quantity: number, status: 'REQUESTED' | 'APPROVED' | 'REJECTED') => {
+        const rr = await prisma.returnRequest.create({ data: { orderId, userId, reason: 'IT', status } });
+        await prisma.returnRequestItem.create({ data: { returnRequestId: rr.id, orderItemId, quantity } });
+      };
+      const dueOrder = (userId: string) => createOrder(prisma, { userId, status: 'DELIVERED', createdAt: ago(6), deliveredAt: ago(3) });
+
+      it('(f) đơn A (x2, trả 1 cái đã duyệt) và B: tin chỉ nêu B, mở đúng trang B; thẻ nhắc trong app cũng chỉ còn B', async () => {
+        const u = await phoneUser();
+        const [a, b] = [await createVariation('Dầu gội trả IT'), await createVariation('Sữa tắm giữ IT')];
+        const order = await dueOrder(u.id);
+        const lineA = await line(order.id, a, 2);
+        const lineB = await line(order.id, b);
+        await requestReturn(order.id, u.id, lineA.id, 1, 'APPROVED');
+
+        await new ReviewInviteService(prisma, config, notifications).sendReviewInvites();
+
+        const calls = notifiedWith('REVIEW_REQUEST', u.id);
+        console.log('[f] calls=%j', calls.map((c: unknown[]) => c[2]));
+        expect(calls).toHaveLength(1);
+        expect(calls[0]![2]).toEqual({ order_code: order.code, order_id: order.id, product: b.product.name, product_slug: b.product.slug });
+        const lineReview = await orderLineReviews(prisma, { ...order, items: [lineA, lineB] });
+        expect([lineReview(lineA.id).reviewable, lineReview(lineB.id).reviewable]).toEqual([false, true]);
+      });
+
+      it('(g) đơn chỉ có A, trả một phần đã duyệt: không gửi tin, đơn được đánh dấu để lượt sau không xét lại', async () => {
+        const u = await phoneUser();
+        const a = await createVariation('Nước giặt trả IT');
+        const order = await dueOrder(u.id);
+        const lineA = await line(order.id, a, 2);
+        await requestReturn(order.id, u.id, lineA.id, 1, 'APPROVED');
+
+        const svc = new ReviewInviteService(prisma, config, notifications);
+        await svc.sendReviewInvites();
+        const marked = await prisma.order.findUnique({ where: { id: order.id }, select: { reviewInvitedAt: true } });
+        const firstMark = marked?.reviewInvitedAt;
+        await svc.sendReviewInvites();
+        const again = await prisma.order.findUnique({ where: { id: order.id }, select: { reviewInvitedAt: true } });
+
+        console.log('[g] calls=%d mark=%j', notifiedWith('REVIEW_REQUEST', u.id).length, firstMark);
+        expect(notifiedWith('REVIEW_REQUEST', u.id)).toHaveLength(0);
+        expect(firstMark).toBeInstanceOf(Date);
+        expect(again?.reviewInvitedAt?.getTime()).toBe(firstMark!.getTime());
+      });
+
+      it('(h) yêu cầu trả CHƯA duyệt hoặc bị từ chối: vẫn mời đánh giá đúng món đó', async () => {
+        const waiting = await phoneUser();
+        const rejected = await phoneUser();
+        const [a, b] = [await createVariation('Kem đánh răng chờ IT'), await createVariation('Bột giặt bị từ chối IT')];
+        const o1 = await dueOrder(waiting.id);
+        const o2 = await dueOrder(rejected.id);
+        await requestReturn(o1.id, waiting.id, (await line(o1.id, a)).id, 1, 'REQUESTED');
+        await requestReturn(o2.id, rejected.id, (await line(o2.id, b)).id, 1, 'REJECTED');
+
+        await new ReviewInviteService(prisma, config, notifications).sendReviewInvites();
+
+        const [c1, c2] = [notifiedWith('REVIEW_REQUEST', waiting.id), notifiedWith('REVIEW_REQUEST', rejected.id)];
+        console.log('[h] waiting=%j rejected=%j', c1.map((c: unknown[]) => c[2]), c2.map((c: unknown[]) => c[2]));
+        expect(c1).toHaveLength(1);
+        expect(c1[0]![2]).toMatchObject({ product: a.product.name, product_slug: a.product.slug });
+        expect(c2).toHaveLength(1);
+        expect(c2[0]![2]).toMatchObject({ product: b.product.name, product_slug: b.product.slug });
+      });
+
+      it('(i) hai biến thể cùng một sản phẩm, trả một: biến thể còn lại vẫn mời (luật theo dòng, như thẻ nhắc trong app)', async () => {
+        const u = await phoneUser();
+        const v1 = await createVariation('Dầu xả hai vị IT');
+        const v2 = await prisma.variation.create({
+          data: {
+            pancakeId: `it-v2-${randCode(8)}`,
+            productId: v1.productId,
+            sku: `IT2-${randCode(8)}`,
+            name: 'Vị khác',
+            attributes: {},
+            retailPrice: 100_000,
+            affiliateRate: 10,
+            stock: 50,
+          },
+          include: { product: true },
+        });
+        const order = await dueOrder(u.id);
+        const l1 = await line(order.id, v1);
+        await line(order.id, v2);
+        await requestReturn(order.id, u.id, l1.id, 1, 'APPROVED');
+
+        await new ReviewInviteService(prisma, config, notifications).sendReviewInvites();
+
+        const calls = notifiedWith('REVIEW_REQUEST', u.id);
+        console.log('[i] calls=%j', calls.map((c: unknown[]) => c[2]));
+        expect(calls).toHaveLength(1);
+        expect(calls[0]![2]).toMatchObject({ product: v2.product.name, product_slug: v2.product.slug });
+      });
     });
 
     it('(e) chưa tới giờ, quá cũ, đơn đại lý, đơn lên hộ: không gửi; gửi lỗi thì trả cờ và lượt sau gửi lại', async () => {
