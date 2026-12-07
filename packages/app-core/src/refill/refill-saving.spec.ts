@@ -27,19 +27,47 @@ describe('pdpRefillOffer (thẻ so túi/can Refill ở trang chi tiết chai, m�
       variationId: 'v-refill',
       name: 'Refill Nước rửa chén Fuwa3e 10L',
       price: 890_000,
-      title: 'Chọn túi Refill 10L tiết kiệm 470.000đ (~34%)',
+      title: 'Chọn can Refill 10L tiết kiệm 470.000đ (~34%)',
       meta: 'Thay thế 20 chai nhựa · 890.000đ',
       addAria: 'Thêm Refill Nước rửa chén Fuwa3e 10L vào giỏ, 890.000đ',
       comparison: { savedVnd: 470_000, savedPct: 34, bottlesReplaced: 20 },
-      pack: 'túi',
-      plainTitle: 'Chọn túi Refill 10L',
+      pack: 'can',
+      plainTitle: 'Chọn can Refill 10L',
     });
   });
 
+  it('gói từ 3 lít trở lên là can dù tên không có chữ "can" ("Refill Nước rửa chén Fuwa3e 10L")', () => {
+    const o = pdpRefillOffer(bottle, offer({ name: 'Refill Nước rửa chén Fuwa3e 10L', sizeLabel: '10L' }));
+    expect(o?.pack).toBe('can');
+    expect(o?.title).toBe('Chọn can Refill 10L tiết kiệm 470.000đ (~34%)');
+    expect(o?.plainTitle).toBe('Chọn can Refill 10L');
+    expect(pdpRefillOffer(bottle, offer({ name: 'Refill Nước rửa chén Fuwa3e 3L', sizeLabel: '3L', price: 250_000 }))?.pack).toBe('can');
+    expect(pdpRefillOffer(bottle, offer({ name: 'Refill Nước rửa chén Fuwa3e 3000ml', sizeLabel: '3000ml', price: 250_000 }))?.pack).toBe('can');
+  });
+  it('tên món nói rõ "Túi" thì giữ túi dù từ 3 lít; "Can" thắng; chỉ khi tên không nói mới theo dung tích', () => {
+    const bag = pdpRefillOffer(bottle, offer({ name: 'Túi Refill nước rửa chén 10L', sizeLabel: '10L' }));
+    expect(bag?.pack).toBe('túi');
+    expect(bag?.title).toBe('Chọn túi Refill 10L tiết kiệm 470.000đ (~34%)');
+    expect(bag?.plainTitle).toBe('Chọn túi Refill 10L');
+    expect(pdpRefillOffer(bottle, offer({ name: 'Refill nước rửa chén túi 5L', sizeLabel: '5L', price: 400_000 }))?.pack).toBe('túi');
+    expect(pdpRefillOffer(bottle, offer({ name: 'Can Refill túi lọc 10L', sizeLabel: '10L' }))?.pack).toBe('can');
+    expect(pdpRefillOffer(bottle, offer({ name: 'Refill Nước rửa chén Fuwa3e 10L', sizeLabel: '10L' }))?.pack).toBe('can');
+    // "túi" nằm trong từ khác ("Túi" đứng riêng mới tính): không phải túi.
+    expect(pdpRefillOffer(bottle, offer({ name: 'Refill Nước rửa chén Tuilen 10L', sizeLabel: '10L' }))?.pack).toBe('can');
+  });
+  it('gói dưới 3 lít vẫn là túi; không đọc được dung tích thì theo chữ "can" trong tên', () => {
+    expect(pdpRefillOffer(bottle, offer({ name: 'Refill Nước rửa chén Fuwa3e 2L', sizeLabel: '2L', price: 150_000 }))?.pack).toBe('túi');
+    expect(pdpRefillOffer(bottle, offer({ name: 'Refill Nước rửa chén Fuwa3e 500ml', sizeLabel: '500ml', price: 40_000 }))?.pack).toBe('túi');
+    expect(pdpRefillOffer(bottle, offer({ name: 'Refill Nước rửa chén Fuwa3e', sizeLabel: null }))?.pack).toBe('túi');
+    expect(pdpRefillOffer(bottle, offer({ name: 'Can Refill Nước rửa chén Fuwa3e', sizeLabel: null }))?.pack).toBe('can');
+  });
+  it('gói nặng tính theo gam (không phải thể tích) không tự thành can', () => {
+    expect(pdpRefillOffer({ name: 'Bột giặt 500g', price: 40_000 }, offer({ name: 'Refill Bột giặt 5kg', sizeLabel: '5kg', price: 300_000 }))?.pack).toBe('túi');
+  });
   it('gói tên "Can": nói can, không nói túi', () => {
     expect(pdpRefillOffer(bottle, offer({ name: 'Can Refill Nước rửa chén Fuwa3e 10L' }))?.title).toBe('Chọn can Refill 10L tiết kiệm 470.000đ (~34%)');
     expect(pdpRefillOffer(bottle, offer({ name: 'Can Refill Nước rửa chén Fuwa3e 10L' }))?.pack).toBe('can');
-    expect(pdpRefillOffer(bottle, offer({ name: 'Refill nước rửa chén Candy 10L' }))?.title).toMatch(/^Chọn túi Refill/);
+    expect(pdpRefillOffer(bottle, offer({ name: 'Refill nước rửa chén Candy 2L', sizeLabel: '2L', price: 150_000 }))?.title).toMatch(/^Chọn túi Refill/);
   });
 
   it('gói Refill nhỏ hơn một chai: chỉ mời chọn và giá gói, không so tiết kiệm với nửa chai', () => {
@@ -49,16 +77,16 @@ describe('pdpRefillOffer (thẻ so túi/can Refill ở trang chi tiết chai, m�
 
   it('gói Refill đang Giờ vàng: thẻ giữ giá thường, giá Giờ vàng nằm ở atFlash (chỉ dùng khi dòng giỏ còn trong suất)', () => {
     const o = pdpRefillOffer(bottle, offer(), { packFlashPrice: 690_000 });
-    expect(o).toEqual(expect.objectContaining({ title: 'Chọn túi Refill 10L tiết kiệm 470.000đ (~34%)', meta: 'Thay thế 20 chai nhựa · 890.000đ', price: 890_000 }));
-    expect(o?.atFlash).toEqual({ price: 690_000, title: 'Chọn túi Refill 10L', meta: '690.000đ', comparison: null, addAria: 'Thêm Refill Nước rửa chén Fuwa3e 10L vào giỏ, 690.000đ' });
+    expect(o).toEqual(expect.objectContaining({ title: 'Chọn can Refill 10L tiết kiệm 470.000đ (~34%)', meta: 'Thay thế 20 chai nhựa · 890.000đ', price: 890_000 }));
+    expect(o?.atFlash).toEqual({ price: 690_000, title: 'Chọn can Refill 10L', meta: '690.000đ', comparison: null, addAria: 'Thêm Refill Nước rửa chén Fuwa3e 10L vào giỏ, 690.000đ' });
     for (const bad of [0, -1, Number.NaN, null, undefined]) expect(pdpRefillOffer(bottle, offer(), { packFlashPrice: bad })?.atFlash).toBeUndefined();
   });
 
   it('refillCardView: có giá Giờ vàng còn vừa suất → thẻ ghi đúng giá đó (kể cả khác giá lúc dựng trang); null → giữ giá thường', () => {
     const o = pdpRefillOffer(bottle, offer(), { packFlashPrice: 690_000 })!;
-    expect(refillCardView(o, 690_000)).toEqual(expect.objectContaining({ price: 690_000, meta: '690.000đ', title: 'Chọn túi Refill 10L', comparison: null }));
+    expect(refillCardView(o, 690_000)).toEqual(expect.objectContaining({ price: 690_000, meta: '690.000đ', title: 'Chọn can Refill 10L', comparison: null }));
     const cheaper = refillCardView(o, 650_000);
-    expect(cheaper).toEqual(expect.objectContaining({ price: 650_000, meta: '650.000đ', title: 'Chọn túi Refill 10L' }));
+    expect(cheaper).toEqual(expect.objectContaining({ price: 650_000, meta: '650.000đ', title: 'Chọn can Refill 10L' }));
     expect(cheaper.addAria).toBe('Thêm Refill Nước rửa chén Fuwa3e 10L vào giỏ, 650.000đ');
     expect(refillCardView(o, null)).toBe(o);
     const plain = pdpRefillOffer(bottle, offer())!;
@@ -87,14 +115,14 @@ describe('pdpRefillOffer (thẻ so túi/can Refill ở trang chi tiết chai, m�
     expect(refillFlashLine(v, [], 1)).toEqual({ price: null, over: null });
     const o = pdpRefillOffer(bottle, offer(), { packFlashPrice: 690_000 })!;
     const card = refillCardView(o, null, one.over);
-    expect(card).toEqual(expect.objectContaining({ price: 1_090_000, meta: '1.090.000đ', title: 'Chọn túi Refill 10L', comparison: null, note: one.over!.note }));
+    expect(card).toEqual(expect.objectContaining({ price: 1_090_000, meta: '1.090.000đ', title: 'Chọn can Refill 10L', comparison: null, note: one.over!.note }));
     expect(card.addAria).toBe('Thêm Refill Nước rửa chén Fuwa3e 10L vào giỏ, 1.090.000đ');
     expect(refillCardView(pdpRefillOffer(bottle, offer())!, null, one.over).meta).toBe('1.090.000đ');
   });
 
   it('refillCardView over: thẻ dựng tay không có plainTitle vẫn bỏ số tiết kiệm; giỏ có suất nhưng danh sách có giới hạn cho ra over như nhau', () => {
     const o = { ...pdpRefillOffer(bottle, offer())!, plainTitle: undefined };
-    expect(refillCardView(o, null, { total: 1_090_000, note: 'n' }).title).toBe('Chọn túi Refill 10L');
+    expect(refillCardView(o, null, { total: 1_090_000, note: 'n' }).title).toBe('Chọn can Refill 10L');
     const v = { variationId: 'v-refill', price: 890_000 };
     const list = [{ productSlug: 's', variationId: 'v-refill', flashPrice: 690_000, retailPrice: 890_000, perUserLimit: 3 }];
     expect(refillFlashLine(v, list, 3).over?.total).toBe(890_000 * 4 - 690_000 * 3);
@@ -115,7 +143,7 @@ describe('pdpRefillOffer (thẻ so túi/can Refill ở trang chi tiết chai, m�
 
   it('chai đang Giờ vàng: vẫn mời chọn Refill nhưng không nêu số tiết kiệm hay số chai (giá khách thấy thấp hơn giá dùng để tính)', () => {
     const o = pdpRefillOffer(bottle, offer(), { flash: true });
-    expect(o).toEqual(expect.objectContaining({ title: 'Chọn túi Refill 10L', meta: '890.000đ', comparison: null }));
+    expect(o).toEqual(expect.objectContaining({ title: 'Chọn can Refill 10L', meta: '890.000đ', comparison: null }));
   });
 
   it('không có cặp hay gói Refill hết hàng: không có thẻ', () => {
@@ -130,7 +158,7 @@ describe('pdpRefillOffer (thẻ so túi/can Refill ở trang chi tiết chai, m�
       pdpRefillOffer({ name: 'Nước rửa chén Fuwa3e 500ml', price: 30_000 }, offer()),
       pdpRefillOffer({ name: 'Bột giặt 500g', price: 68_000 }, offer()),
     ]) {
-      expect(o).toEqual(expect.objectContaining({ title: 'Chọn túi Refill 10L', meta: '890.000đ', comparison: null }));
+      expect(o).toEqual(expect.objectContaining({ title: 'Chọn can Refill 10L', meta: '890.000đ', comparison: null }));
     }
     expect(pdpRefillOffer(bottle, offer({ sizeLabel: null, name: 'Refill Nước rửa chén Fuwa3e' }))).toEqual(
       expect.objectContaining({ title: 'Chọn túi Refill', comparison: null }),

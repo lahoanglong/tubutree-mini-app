@@ -84,6 +84,10 @@ export interface PdpRefillOfferView {
 }
 
 const CAN = /(^|[^\p{L}])can(?![\p{L}])/iu;
+/** Tên nói rõ "túi" thì giữ túi (túi trong hộp 3L trở lên có thật): chỉ khi tên không nói gì mới gọi theo dung tích. */
+const BAG = /(^|[^\p{L}])túi(?![\p{L}])/iu;
+/** Gói từ 3 lít (3.000ml) trở lên là can, kể cả khi tên SKU chỉ ghi "Refill … 10L" không có chữ "can". */
+const CAN_MIN_ML = 3000;
 
 /**
  * Thẻ gói Refill cho trang chi tiết một chai đã ghép cặp (THUẦN), cho mọi khách: chỉ khi có cặp và gói còn hàng. Số tiết kiệm, phần trăm và
@@ -97,10 +101,10 @@ export function pdpRefillOffer(
   opts: { flash?: boolean; packFlashPrice?: number | null } = {},
 ): PdpRefillOfferView | null {
   if (!offer || !offer.inStock) return null;
-  const pack = CAN.test(offer.name) ? 'can' : 'túi';
+  const r = parseNetAmount(offer.sizeLabel ?? '', offer.name);
+  const pack = CAN.test(offer.name) ? 'can' : BAG.test(offer.name) ? 'túi' : r?.unit === 'ml' && r.qty >= CAN_MIN_ML ? 'can' : 'túi';
   const size = offer.sizeLabel ? ` ${offer.sizeLabel}` : '';
   const b = parseNetAmount(bottle.name, '');
-  const r = parseNetAmount(offer.sizeLabel ?? '', offer.name);
   const packFlash = typeof opts.packFlashPrice === 'number' && Number.isFinite(opts.packFlashPrice) && opts.packFlashPrice > 0 ? opts.packFlashPrice : null;
   const comparison = !opts.flash && b && r && b.unit === r.unit ? computeRefillValueComparison(bottle.price, b.qty, offer.price, r.qty) : null;
   const price = vnd(offer.price);
