@@ -72,7 +72,8 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
   const phase = useAuthPhase();
   const restoring = useAuthRestoring();
   const authed = phase === 'authenticated';
-  const userId = useAuth().user?.id;
+  const { user, zaloLoginConfigured } = useAuth();
+  const userId = user?.id;
   // Khách có phiên chỉ biết là khách mới sau khi phiên và ưu đãi đã về, lúc đó HTML đầu đã vẽ dải ngữ cảnh 64px: ở md–lg dải nằm trên mọi khối
   // (từ lg nó đứng cột bên cạnh khối giới thiệu), nên mở chi tiết hay giữ khung chờ cao hơn 64px ở khổ đó đẩy cả trang xuống. Vậy chỉ khách vãng lai mở sẵn từ md.
   // Chốt theo lần dựng đầu: HTML vãng lai mà sau hydrate mới thấy cờ phiên (cookie mất, localStorage còn) vẫn giữ đúng chiều cao đã vẽ.
@@ -96,7 +97,8 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
 
   const voucher = authed ? (offerQ.data?.welcomeVoucher ?? null) : null;
   // Khách chưa đăng nhập chưa có mã riêng: nói mệnh giá mã chào mừng từ cấu hình công khai (thiếu thì không hứa số), kèm nút đăng nhập để nhận.
-  const promised = authed ? null : (cfgQ.data!.newCustomer?.welcomeVoucher ?? null);
+  // Chỉ Zalo (và SĐT, chỉ hiện cùng Zalo) cấp mã khi đăng nhập; Email và Google tạo tài khoản chưa có SĐT nên không nhận mã (isRealUser): không có Zalo web thì không hứa.
+  const promised = authed || zaloLoginConfigured === false ? null : (cfgQ.data!.newCustomer?.welcomeVoucher ?? null);
   const benefits = directBenefits(cfgQ.data!);
   const minOrderShort = (min: number | null | undefined) => (min ? homeText.newGift.voucherMinOrder(formatVnd(min)).toLowerCase() : null);
   const headline = voucher

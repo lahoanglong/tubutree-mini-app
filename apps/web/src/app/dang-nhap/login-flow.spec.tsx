@@ -172,6 +172,24 @@ describe('/dang-nhap — mặt tiền trang', () => {
     expect(container.querySelectorAll('h1')).toHaveLength(1);
   });
 
+  it('có lời hứa mã chào mừng: Zalo (cách duy nhất nhận mã) là nút chính đứng đầu, Email thu gọn thành liên kết', async () => {
+    mocks.config.mockResolvedValue({ newCustomer: { welcomeVoucher: { amount: 70000, minOrder: 199000 } } });
+    const { container } = mount(<LoginPage />);
+    await flush();
+    const buttons = Array.from(container.querySelectorAll('button'));
+    expect(buttons[0]!.textContent).toBe('Đăng nhập với Zalo');
+    expect(container.querySelector('input[type="email"]')).toBeNull();
+    expect(buttons.some((b) => b.textContent === 'Dùng email')).toBe(true);
+  });
+
+  it('web không có đăng nhập Zalo: không hứa mã chào mừng (Email/Google không nhận mã)', async () => {
+    mocks.auth.zaloLoginConfigured = false;
+    mocks.config.mockResolvedValue({ newCustomer: { welcomeVoucher: { amount: 70000, minOrder: 199000 } } });
+    const { container } = mount(<LoginPage />);
+    await flush();
+    expect(container.querySelector('[data-testid="login-benefit"]')).toBeNull();
+  });
+
   it('nói lợi ích khi cấu hình công khai có mã chào mừng, con số lấy từ cấu hình', async () => {
     mocks.config.mockResolvedValue({ newCustomer: { welcomeVoucher: { amount: 70000, minOrder: 199000 } } });
     const { container } = mount(<LoginPage />);
@@ -407,7 +425,7 @@ describe('/dang-nhap — Mở trên Zalo', () => {
     await flush();
     const a = openLink(container)!;
     expect(a.getAttribute('href')).toBe('https://zalo.me/s/2070857098114207963/');
-    expect(a.className).toContain('min-h-11');
+    expect(a.className).toContain('tubu-hit-44');
   });
 
   it('khách tới từ trang sản phẩm: mở đúng sản phẩm đó trong Mini App', async () => {
