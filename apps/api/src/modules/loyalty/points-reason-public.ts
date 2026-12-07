@@ -14,19 +14,19 @@ export function publicPointsReason<T extends string | null | undefined>(reason: 
   return (merged + (sep < 0 ? core : core.slice(0, sep))) as T;
 }
 
-/** refType mà refId là hồ sơ của chính khách (đơn, đánh giá, phiếu trả, yêu cầu thu gom). Loại khác (REFERRAL, USER, GOODWILL, loại mới...) có thể trỏ tới người khác nên không xuất. */
-export const EXPORT_REF_ID_TYPES: readonly string[] = ['ORDER', 'ORDER_CANCEL', 'REVIEW', 'RETURN_REQUEST', 'WASTE_REQUEST'];
+/** refType mà refId là hồ sơ của chính khách (đơn, đánh giá, phiếu trả, yêu cầu thu gom, đổi rác tái chế). Loại khác (REFERRAL, USER, GOODWILL, loại mới...) có thể trỏ tới người khác nên không xuất. */
+export const EXPORT_REF_ID_TYPES: readonly string[] = ['ORDER', 'ORDER_CANCEL', 'REVIEW', 'RETURN_REQUEST', 'WASTE_REQUEST', 'RECYCLE', 'RECYCLE_REVERSED'];
 
 export function publicPointsRefId(refType: string | null, refId: string | null): string | null {
   return refType !== null && refId !== null && EXPORT_REF_ID_TYPES.includes(refType) ? refId : null;
 }
 
 /**
- * Dòng sổ cho khách: reason cắt về mã; refId của dòng REFERRAL* (`<đơn>:<id người được mời>`) bỏ, client không đọc cột này.
+ * Dòng sổ cho khách: reason cắt về mã; refId chỉ giữ với loại trong danh sách trắng (REFERRAL*, USER, GOODWILL, loại mới... có thể trỏ tới người khác), client không đọc cột này.
  * Dòng không chọn cột refId (select của lịch sử điểm không có) thì không thêm khoá refId; reason thiếu thì giữ nguyên.
  */
 export function publicPointsRow<T extends { reason?: string | null; refType: string | null; refId?: string | null }>(row: T): T {
   const out: T = { ...row, reason: publicPointsReason(row.reason) };
-  if ('refId' in row) out.refId = row.refType?.startsWith('REFERRAL') ? null : row.refId;
+  if ('refId' in row) out.refId = publicPointsRefId(row.refType, row.refId ?? null);
   return out;
 }

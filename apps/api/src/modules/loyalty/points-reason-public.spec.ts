@@ -48,3 +48,28 @@ describe('C-T-REFERRAL-REASON-ID-2: publicPointsReason / publicPointsRow chịu 
     expect(publicPointsRow({ reason: 'ORDER_DELIVERED:T1', refType: 'ORDER', refId: 'o1' }).refId).toBe('o1');
   });
 });
+
+describe('C-T-REFERRAL-REASON-ID-3: publicPointsRow dùng chung danh sách trắng refType', () => {
+  it('loại lạ, USER, GOODWILL, CUSTOMER_REFUND, loại mới: bỏ refId (không còn danh sách đen REFERRAL)', () => {
+    for (const refType of ['USER', 'GOODWILL', 'CUSTOMER_REFUND', 'LOAI_MOI', 'REFERRAL', 'REFERRAL_DEBT']) {
+      expect([refType, publicPointsRow({ reason: 'X:1', refType, refId: 'nguoi-khac' }).refId]).toEqual([refType, null]);
+    }
+  });
+
+  it('refType null hoặc refId null: refId là null, khoá vẫn có', () => {
+    const a = publicPointsRow({ reason: 'X', refType: null, refId: 'abc' });
+    expect(a.refId).toBeNull();
+    const b = publicPointsRow({ reason: 'X', refType: 'ORDER', refId: null });
+    expect(b.refId).toBeNull();
+    expect('refId' in b).toBe(true);
+  });
+
+  it('mọi loại trong danh sách trắng giữ refId, gồm RECYCLE và RECYCLE_REVERSED', () => {
+    expect(EXPORT_REF_ID_TYPES).toEqual(expect.arrayContaining(['RECYCLE', 'RECYCLE_REVERSED']));
+    for (const refType of EXPORT_REF_ID_TYPES) expect([refType, publicPointsRow({ reason: 'X', refType, refId: 'r1' }).refId]).toEqual([refType, 'r1']);
+  });
+
+  it('dòng thiếu khoá refId vẫn không thêm khoá', () => {
+    expect('refId' in publicPointsRow({ reason: 'X', refType: 'ORDER' })).toBe(false);
+  });
+});
