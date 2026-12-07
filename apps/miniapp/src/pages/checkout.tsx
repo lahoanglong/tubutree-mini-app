@@ -886,7 +886,7 @@ export default function CheckoutPage() {
   const previewRecalcNote = !wholeCart && (!!cart.data?.couponCode || (cart.data?.comboDiscount ?? 0) > 0 || (cart.data?.tierDiscount ?? 0) > 0);
 
   return (
-    <Page style={{ background: 'var(--color-bg-canvas)', paddingBottom: 'calc(var(--sticky-bar-h, calc(96px + var(--safe-bottom))) + 8px)' }}>
+    <Page style={{ background: 'var(--color-bg-canvas)', paddingBottom: 'calc(var(--sticky-bar-h, calc(96px + var(--safe-bottom))) + var(--space-stack-sm))' }}>
       <PageHeader title="Thanh toán" />
 
       {shownCartIssue && (

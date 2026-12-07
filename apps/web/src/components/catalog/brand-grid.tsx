@@ -12,9 +12,10 @@ import { browseHref, EMPTY_SEARCH_STATE } from '@/lib/search-state';
 const AVATAR = 48;
 
 /** Chip tên cho thương hiệu chưa có logo: chiếm cả ô, cao tối thiểu 44px, tên dài xuống tối đa hai dòng như nhãn dưới logo. */
+const CHIP_MIN_HEIGHT = 44;
 const CHIP_STYLE = {
-  width: '100%', minHeight: 44, boxSizing: 'border-box', padding: '6px 8px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-  textAlign: 'center', borderRadius: 16, background: 'var(--color-bg-subtle)', color: 'var(--color-text-primary)',
+  width: '100%', minHeight: CHIP_MIN_HEIGHT, boxSizing: 'border-box', padding: 'var(--space-stack-xs) var(--space-stack-sm)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+  textAlign: 'center', borderRadius: 'var(--radius-card)', background: 'var(--color-bg-subtle)', color: 'var(--color-text-primary)',
 } as const;
 
 /** `logoUrl` do API bổ sung sau; API hiện tại chưa trả thì ô lùi về chip ghi tên thương hiệu (không dùng vòng tròn chữ cái: trông như nội dung giữ chỗ). */

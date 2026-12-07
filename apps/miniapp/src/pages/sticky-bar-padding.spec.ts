@@ -9,19 +9,19 @@ import { describe, expect, it } from 'vitest';
 const read = (file: string) => readFileSync(resolve(__dirname, file), 'utf8');
 
 describe('đáy trang theo --sticky-bar-h', () => {
-  it('trang sản phẩm: đệm đáy là chiều cao thanh cộng 8px (chưa đo thì 96px), không còn 96 cứng', () => {
+  it('trang sản phẩm: đệm đáy là chiều cao thanh cộng một bậc khoảng cách 8px (chưa đo thì 96px), không còn 96 cứng', () => {
     const src = read('product-detail.tsx');
-    expect(src).toContain("paddingBottom: 'calc(var(--sticky-bar-h, 96px) + 8px)'");
+    expect(src).toContain("paddingBottom: 'calc(var(--sticky-bar-h, 96px) + var(--space-stack-sm))'");
     expect(src).not.toMatch(/page page-bleed[^\n]*paddingBottom: 96\b/);
   });
 
   it('trang thanh toán: đệm đáy là chiều cao thanh cộng 8px (chưa đo thì 96px + vùng an toàn)', () => {
-    expect(read('checkout.tsx')).toContain("paddingBottom: 'calc(var(--sticky-bar-h, calc(96px + var(--safe-bottom))) + 8px)'");
+    expect(read('checkout.tsx')).toContain("paddingBottom: 'calc(var(--sticky-bar-h, calc(96px + var(--safe-bottom))) + var(--space-stack-sm))'");
   });
 
   it('giỏ: thanh Hoàn tác đứng trên chân giỏ theo --sticky-bar-h (giỏ trống vẫn 80)', () => {
     const src = read('cart.tsx');
-    expect(src).toContain("bottom: empty ? 80 : 'calc(var(--sticky-bar-h, 224px) + 12px)'");
+    expect(src).toContain("bottom: empty ? 80 : 'calc(var(--sticky-bar-h, 224px) + var(--space-inline-md))'");
     expect(src).not.toMatch(/bottom: empty \? 80 : 236/);
   });
 });

@@ -296,7 +296,7 @@ export function ProductTile({
         >
           {label && labelRow && (
             <span data-ds-part="label" style={{ display: 'block', height: TILE_METRICS.label, whiteSpace: 'nowrap', overflow: 'hidden', ...FIXED_LINE(TILE_METRICS.label) }}>
-              <Badge tone={BADGE_TONE[label.kind]} size="sm" style={{ display: 'inline-block', verticalAlign: 'top', margin: '1px 0 0 0', lineHeight: '16px' }}>
+              <Badge tone={BADGE_TONE[label.kind]} size="sm" style={{ display: 'inline-block', verticalAlign: 'top', margin: '1px 0 0 0', lineHeight: '1rem' }}>
                 {label.text}
               </Badge>
               {/* Dấu cách thật sau nhãn: chữ nhìn thấy "Tubu chọn Tên" phải khớp tên truy cập (WCAG 2.5.3), khoảng trắng ẩn thì axe không tính. */}

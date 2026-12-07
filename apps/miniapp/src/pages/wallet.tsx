@@ -296,7 +296,7 @@ function WalletHistory({ q }: { q: UseInfiniteQueryResult<InfiniteData<WalletTxn
             </Button>
           )}
           {q.isError && (
-            <div role="alert" style={{ textAlign: 'center', marginTop: 8 }}>
+            <div role="alert" style={{ textAlign: 'center', marginTop: 'var(--space-stack-sm)' }}>
               <Text variant="body-sm" tone="danger">
                 {loadMoreFailed('lịch sử')}
               </Text>
