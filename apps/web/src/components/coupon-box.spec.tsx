@@ -973,7 +973,7 @@ describe('CouponBox — báo mã chưa áp dụng theo lý do máy chủ', () =>
     });
   });
 
-  it('giỏ đã giữ mã mà mã chưa giảm (discount 0): lời báo ở lại sau 5 giây, tới khi gỡ mã', async () => {
+  it('giỏ đã giữ mã mà mã giảm 0: lời báo ở lại sau 5 giây, mất khi mã bắt đầu giảm', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       state.coupons = [c('FS', { type: 'FREESHIP', value: 15000, maxDiscount: null })];
@@ -997,6 +997,10 @@ describe('CouponBox — báo mã chưa áp dụng theo lý do máy chủ', () =>
       await flush(2);
       expect(warn(box)).not.toBeNull();
       expect(warn(box)!.textContent).toBe(`Mã chưa được áp dụng cho đơn này: ${REASON}`);
+      // Đổi địa chỉ làm phí ship > 0: mã bắt đầu giảm thì lời báo bị xoá.
+      act(() => r.root.render(<QueryClientProvider client={client}><CouponBox currentCode="FS" appliedDiscount={15000} {...props} shippingFee={15000} /></QueryClientProvider>));
+      await flush(4);
+      expect(warn(box)).toBeNull();
     } finally {
       vi.useRealTimers();
     }

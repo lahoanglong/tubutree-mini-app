@@ -576,7 +576,7 @@ export default function CartPage() {
             ? cartOutOfStockBlocked(outOfStockSelected.map((it) => it.productName))
             : CART_OVER_STOCK_BLOCKED
           : null;
-  // Thanh dính dưới lg chỉ nêu số món hết hàng: tên đầy đủ thêm 4-6 dòng trên điện thoại, tên nằm ở khung tóm tắt.
+  // Thanh dính (dưới lg) chỉ nêu số món hết hàng: tên đầy đủ thêm 4-6 dòng trên điện thoại. Tên vẫn ở nhãn "Sản phẩm đã hết hàng" của từng dòng giỏ và, từ md, ở khung tóm tắt.
   const barHint = recovery
     ? cartSoldOutCount(recovery.soldOutIds.length, true)
     : stockBlocked && outOfStockSelected.length > 0
@@ -1118,19 +1118,6 @@ export default function CartPage() {
             </span>
           </div>
         )}
-        {!undoBar && undoError && (
-          <div
-            data-surface="inverse"
-            data-testid="cart-undo-error"
-            role="alert"
-            className={`${TOAST_BAR} justify-between py-2 ${showBar ? 'bottom-[calc(var(--sticky-bar-h,8rem)+0.5rem)] lg:bottom-6' : 'bottom-6'}`}
-          >
-            <span>{undoError}</span>
-            <button type="button" onClick={() => setUndoError(null)} className={`${TOAST_ACTION} shrink-0`}>
-              Đóng
-            </button>
-          </div>
-        )}
         {!undoBar && !undoError && saveNote && (
           <div
             data-surface="inverse"
@@ -1142,6 +1129,19 @@ export default function CartPage() {
           </div>
         )}
       </div>
+      {!undoBar && undoError && (
+        <div
+          data-surface="inverse"
+          data-testid="cart-undo-error"
+          role="alert"
+          className={`${TOAST_BAR} justify-between py-2 ${showBar ? 'bottom-[calc(var(--sticky-bar-h,8rem)+0.5rem)] lg:bottom-6' : 'bottom-6'}`}
+        >
+          <span>{undoError}</span>
+          <button type="button" onClick={() => setUndoError(null)} className={`${TOAST_ACTION} shrink-0`}>
+            Đóng
+          </button>
+        </div>
+      )}
       {showBar && (
         <StickyActionBar label="Thanh toán" hideFrom="lg">
           <div className="md:mx-auto md:max-w-2xl">

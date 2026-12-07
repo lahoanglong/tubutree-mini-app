@@ -131,15 +131,17 @@ describe('/gio-hang: đổi dòng chai sang gói Refill (catalog.refill_first_en
     expect(state.track).toHaveBeenCalledWith('refill_swap_undone', { surface: 'cart' });
   });
 
-  it('đổi Refill lỗi: lời báo nằm trong vùng thanh dính (cố định), có nút Đóng', async () => {
+  it('đổi Refill lỗi: lời báo là toast cố định ngoài vùng role=status, có nút Đóng', async () => {
     state.addFails = true;
     const { container } = await mount();
     click(link(container));
     await flush();
     click(buttonByText('Đổi sang Refill'));
     await flush(8);
-    const toast = container.querySelector('[data-testid="undo-region"] [data-testid="cart-undo-error"]');
+    const toast = container.querySelector('[data-testid="cart-undo-error"]');
     expect(toast).not.toBeNull();
+    expect(toast!.getAttribute('role')).toBe('alert');
+    expect(container.querySelector('[data-testid="undo-region"]')!.contains(toast)).toBe(false);
     expect(toast!.className).toContain('fixed');
     click(toast!.querySelector('button'));
     await flush(2);
