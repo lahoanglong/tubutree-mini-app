@@ -316,6 +316,8 @@ const EXPECTED: Record<string, Access> = {
   'GET /admin/search-synonyms': ADMIN_ONLY,
   'GET /admin/search-synonyms/zero-results': ADMIN_ONLY,
   'POST /admin/search-synonyms': ADMIN_ONLY,
+  'POST /admin/short-links': ADMIN_ONLY,
+  'POST /admin/short-links/:id/revoke': ADMIN_ONLY,
   'PATCH /admin/search-synonyms/:id': ADMIN_ONLY,
   'DELETE /admin/search-synonyms/:id': ADMIN_ONLY,
   'GET /admin/eco-facts': ADMIN_ONLY,
