@@ -7,6 +7,9 @@ import { NOT_NULL_CONSTRAINT } from './decorators/optional-not-null.decorator';
  * message[0] của lỗi 400 nên không để câu tiếng Anh của class-validator lọt ra.
  */
 export const FIELD_LABELS: Record<string, string> = {
+  targetUrl: 'Đường dẫn đích',
+  ttlDays: 'Số ngày hiệu lực',
+  purpose: 'Mục đích',
   bylineName: 'Tên người viết',
   expertName: 'Tên chuyên gia',
   expertTitle: 'Chức danh chuyên gia',

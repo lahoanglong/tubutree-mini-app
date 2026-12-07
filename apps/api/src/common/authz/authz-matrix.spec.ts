@@ -84,6 +84,7 @@ const PUBLIC_ROUTES = [
   'GET /reviews/:id/images/:index',
   'GET /search/popular',
   'GET /search/suggest',
+  'GET /short-links/resolve/:code',
   'GET /storefront/by-host',
   'GET /storefront/image/:id/:kind',
   'GET /storefront/public-list',
@@ -118,6 +119,9 @@ const PUBLIC_ROUTES = [
   'POST /game/matcher/result',
   'POST /game/mini/:game/start',
   'POST /game/mini/:game/submit',
+  'POST /integrations/mss/admin-command/order.confirm_payment',
+  'POST /integrations/mss/admin-command/order.staff_note',
+  'POST /integrations/mss/admin-command/order.status',
   'POST /integrations/mss/catalog-changed',
   'POST /integrations/mss/internal/mss/catalog-sync',
   'POST /integrations/mss/order-event-results',
@@ -134,7 +138,13 @@ const PUBLIC_ROUTES = [
 ];
 
 /** Route tên admin/nội bộ nhưng cố ý @Public vì dùng chữ ký/secret riêng (không phải người dùng). */
-const INTERNAL_PUBLIC_ALLOWED = new Set(['POST /integrations/mss/internal/mss/catalog-sync', 'POST /internal/zalo-bridge/events']);
+const INTERNAL_PUBLIC_ALLOWED = new Set([
+  'POST /integrations/mss/internal/mss/catalog-sync',
+  'POST /internal/zalo-bridge/events',
+  'POST /integrations/mss/admin-command/order.confirm_payment',
+  'POST /integrations/mss/admin-command/order.staff_note',
+  'POST /integrations/mss/admin-command/order.status',
+]);
 
 const key = (r: RouteRow) => `${r.httpMethod} ${r.path}`;
 const ADMINISH = /(^|\/)(admin|ops|internal|staff|cron)(\/|$)/;
@@ -165,7 +175,7 @@ describe('ma trận quyền API', () => {
     expect(rows.filter((r) => r.allowStaff.length > 0 && r.roles.length === 0).map(key)).toEqual([]);
   });
 
-  it('route admin/ops/nội bộ phải có @Roles; ngoại lệ duy nhất là hai route máy chủ-máy chủ có secret riêng', () => {
+  it('route admin/ops/nội bộ phải có @Roles; ngoại lệ duy nhất là các route máy chủ-máy chủ có secret/chữ ký riêng (cầu nối, catalog-sync, lệnh MSS HMAC)', () => {
     const bad = rows.filter((r) => (ADMINISH.test(r.path) || /admin|ops|staff|internal/i.test(r.controller)) && r.access !== 'ROLES' && !INTERNAL_PUBLIC_ALLOWED.has(key(r)));
     expect(bad.map(key)).toEqual([]);
   });
