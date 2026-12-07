@@ -25,7 +25,7 @@ export interface RefillCartResult {
 }
 
 /** Thanh Hoàn tác sau khi đổi sang gói Refill. */
-export const REFILL_UNDO_MS = 6_000;
+export const REFILL_UNDO_MS = 10_000;
 
 /** Liên kết "Đã có chai? Đổi sang Refill …" dưới một dòng chai trong giỏ. */
 export interface RefillSwapView {

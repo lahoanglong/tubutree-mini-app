@@ -94,7 +94,7 @@ describe('useRemovedCoupon (web)', () => {
     show({ couponCode: null, couponRemoved: REMOVED, subtotal: 250_000 });
     expect(text()).toBe('Đã gỡ mã MIN300 vì giỏ chưa đủ đơn tối thiểu. Mua thêm 50.000đ để dùng lại.');
     show({ couponCode: null, couponRemoved: REMOVED, subtotal: 310_000 });
-    expect(text()).toBe('Giỏ đã đủ đơn tối thiểu của mã MIN300. Bấm Chọn mã để dùng lại.');
+    expect(text()).toBe('Giỏ đã đủ đơn tối thiểu của mã MIN300. Chọn lại mã ở ô Mã giảm giá để dùng.');
   });
 
   it('giỏ trống: lời báo mất', () => {

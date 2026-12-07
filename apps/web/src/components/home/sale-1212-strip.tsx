@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { comboView } from '@tubutree/app-core/commerce/bundle-combo';
 import { homeCombosQuery } from '@tubutree/app-core/queries/bundle';
@@ -21,6 +21,12 @@ export function Sale1212Strip({ view }: { view: Sale1212View }) {
   const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
   const coupon = view.coupon;
   const title = sale1212Title(Date.now(), view.endsAtMs);
+  // Nút về lại "Sao chép mã" sau một lúc để chạm lần hai vẫn có phản hồi.
+  useEffect(() => {
+    if (copy !== 'copied') return;
+    const id = window.setTimeout(() => setCopy('idle'), 2500);
+    return () => window.clearTimeout(id);
+  }, [copy]);
   const doCopy = async () => {
     if (!coupon) return;
     try {
