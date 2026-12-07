@@ -138,7 +138,7 @@ describe('panel con và ngăn kéo — lỗi tải có nút "Thử lại" (D7-19
     );
     const { container } = mount(<ExternalOrdersTab isAdmin />);
     await flush();
-    click(byText(container, 'button', 'Xem payload Pancake'));
+    click(byText(container, 'button', 'Xem dữ liệu gốc Pancake'));
     await flush();
     await expectRetryHeals(container, api, () => expect(container.querySelector('[data-raw-payload]')).not.toBeNull());
   });
