@@ -385,5 +385,6 @@ async function main() {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  main().then((code) => process.exit(code));
+  // Thoát ngay khi pipe còn đầy làm mất đuôi đầu ra (dòng tổng kết) trên Linux: đợi stdout xả xong rồi mới thoát.
+  main().then((code) => process.stdout.write('', () => process.exit(code)));
 }
