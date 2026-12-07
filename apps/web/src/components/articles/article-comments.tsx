@@ -136,7 +136,7 @@ interface RowProps {
   own: ReadonlySet<string>;
   onLike: (id: string, on: boolean) => void;
   onPosted: (status: 'PUBLISHED' | 'PENDING') => void;
-  onDeleted: () => void;
+  onDeleted: (id: string) => void;
   likeOf: (c: PublicComment) => { liked: boolean; count: number };
 }
 
@@ -151,7 +151,7 @@ function CommentRow({ c, slug, authed, isReply, liked, count, own, onLike, onPos
     try {
       await deleteComment(coreHttp, c.id);
       setMode(null);
-      onDeleted();
+      onDeleted(c.id);
     } catch (e) {
       setDelError(actionErrorText(e));
     } finally {
@@ -223,6 +223,7 @@ export function ArticleComments({ slug }: { slug: string }) {
   const [notice, setNotice] = useState<Notice>(null);
   const [likes, setLikes] = useState<Record<string, { liked: boolean; count: number }>>({});
   const [likeError, setLikeError] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
 
   const listQ = useInfiniteQuery({
     queryKey: ['article-comments', slug, sort],
@@ -244,7 +245,10 @@ export function ArticleComments({ slug }: { slug: string }) {
   if (!first) return null;
 
   const seen = new Set<string>();
-  const items = listQ.data.pages.flatMap((p) => p?.items ?? []).filter((c) => (seen.has(c.id) ? false : (seen.add(c.id), true)));
+  const items = listQ.data.pages
+    .flatMap((p) => p?.items ?? [])
+    .filter((c) => (seen.has(c.id) || removed.has(c.id) ? false : (seen.add(c.id), true)))
+    .map((c) => ({ ...c, replies: c.replies.filter((x) => !removed.has(x.id)) }));
   const mineSet = new Set(mineQ.data?.liked ?? []);
   const ownSet = new Set(mineQ.data?.own ?? []);
   const likeOf = (c: PublicComment) => likes[c.id] ?? { liked: mineSet.has(c.id), count: c.likeCount };
@@ -257,7 +261,9 @@ export function ArticleComments({ slug }: { slug: string }) {
     setNotice({ kind: 'ok', text: status === 'PENDING' ? C.pending : C.posted });
     refresh();
   };
-  const onDeleted = () => {
+  const onDeleted = (id: string) => {
+    setRemoved((s) => new Set(s).add(id));
+    qc.setQueriesData<Record<string, number>>({ queryKey: ['article-comments-counts'] }, (old) => (old && typeof old[slug] === 'number' ? { ...old, [slug]: Math.max(0, old[slug] - 1) } : old));
     setNotice({ kind: 'ok', text: C.deleted });
     void qc.invalidateQueries({ queryKey: ['article-comments-mine', slug] });
     refresh();

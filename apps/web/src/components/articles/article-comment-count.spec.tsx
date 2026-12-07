@@ -8,10 +8,20 @@ vi.mock('@/lib/article-comments', async (orig) => ({ ...(await orig<typeof impor
 vi.mock('@/lib/core-http', () => ({ coreHttp: {} }));
 
 let r: Rendered;
+let section: HTMLElement | null = null;
+const addSection = () => {
+  section = document.createElement('section');
+  section.id = 'binh-luan';
+  document.body.appendChild(section);
+};
 beforeEach(() => {
   m.fetchCommentCounts.mockReset();
+  addSection();
 });
-afterEach(() => r?.unmount());
+afterEach(() => {
+  r?.unmount();
+  section?.remove();
+});
 const mount = async () => {
   r = render(<ArticleCommentCount slug="meo-giat-do" />);
   await flush();
@@ -25,6 +35,16 @@ describe('ArticleCommentCount (dòng "N bình luận" ở đầu bài)', () => {
     expect(a.textContent).toBe('1.234 bình luận');
     expect(a.getAttribute('href')).toBe('#binh-luan');
     expect(m.fetchCommentCounts).toHaveBeenCalledWith(expect.anything(), ['meo-giat-do']);
+  });
+
+  it('khối bình luận chưa tải (chưa có #binh-luan): không vẽ link, có rồi thì hiện', async () => {
+    section?.remove();
+    m.fetchCommentCounts.mockResolvedValue({ 'meo-giat-do': 5 });
+    await mount();
+    expect(r.container.innerHTML).toBe('');
+    addSection();
+    await flush();
+    expect(r.container.querySelector('a')?.getAttribute('href')).toBe('#binh-luan');
   });
 
   it.each([

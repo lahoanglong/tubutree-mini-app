@@ -275,6 +275,18 @@ describe('ArticleComments', () => {
     expect(r.container.textContent).toContain(C.deleted);
   });
 
+  it('xoá xong: danh sách lấy lại từ cache vẫn chứa id đã xoá thì dòng vẫn ẩn và nút Xoá mất', async () => {
+    m.fetchComments.mockResolvedValue(page([comment({ id: 'mine1', body: 'Sẽ xoá' }), comment({ id: 'other', body: 'Giữ lại' })]));
+    m.fetchMyLikes.mockResolvedValue({ liked: [], own: ['mine1'] });
+    await mount();
+    await click(Array.from(r.container.querySelectorAll('button')).find((b) => b.textContent === C.delete)!);
+    await click(byText(r.container, 'button', C.deleteYes)!);
+    await flush();
+    expect(r.container.textContent).not.toContain('Sẽ xoá');
+    expect(r.container.textContent).toContain('Giữ lại');
+    expect(Array.from(r.container.querySelectorAll('button')).some((b) => b.textContent === C.delete)).toBe(false);
+  });
+
   it('xoá: Huỷ ở bước hỏi lại thì không gọi DELETE; khách chưa đăng nhập không có nút Xoá', async () => {
     m.fetchMyLikes.mockResolvedValue({ liked: [], own: ['c1'] });
     await mount();

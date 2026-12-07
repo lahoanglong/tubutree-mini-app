@@ -709,10 +709,10 @@ describe('removeOwn — tác giả tự xoá', () => {
     expect(arg.data).toMatchObject({ status: 'REMOVED', isPinned: false, moderatedById: 'u1' });
   });
 
-  it('người khác: 403, không ghi gì', async () => {
+  it('người khác: 404 như không có bình luận (không lộ id), không ghi gì', async () => {
     const t = setup();
     t.prisma.$queryRaw.mockResolvedValueOnce(lockedRow({ userId: 'u9' }));
-    await expect(t.svc.removeOwn('u1', 'c1')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(t.svc.removeOwn('u1', 'c1')).rejects.toBeInstanceOf(NotFoundException);
     expect(t.prisma.articleComment.update).not.toHaveBeenCalled();
   });
 

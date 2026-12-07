@@ -300,8 +300,7 @@ export class ArticleCommentsService {
       await this.lockActor(tx, userId);
       const rows = await tx.$queryRaw<{ userId: string; status: string }[]>`SELECT "userId", status::text AS status FROM article_comments WHERE id = ${commentId} FOR UPDATE`;
       const c = rows[0];
-      if (!c || (c.status !== 'PUBLISHED' && c.status !== 'PENDING')) throw new NotFoundException('Không tìm thấy bình luận.');
-      if (c.userId !== userId) throw new ForbiddenException('Chỉ xoá được bình luận của chính bạn.');
+      if (!c || c.userId !== userId || (c.status !== 'PUBLISHED' && c.status !== 'PENDING')) throw new NotFoundException('Không tìm thấy bình luận.');
       await tx.articleComment.update({ where: { id: commentId }, data: { status: 'REMOVED', isPinned: false, moderatedById: userId, moderatedAt: new Date() } });
       return { ok: true as const };
     });
