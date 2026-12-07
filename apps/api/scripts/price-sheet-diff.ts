@@ -33,7 +33,7 @@ const WHY: Record<Exclude<FixKind, 'sql'>, string> = {
 async function main() {
   const sheetPath = arg('--sheet');
   if (!sheetPath) throw new Error('Thiếu --sheet <file.csv>');
-  const target = guardDbTarget(process.env.DATABASE_URL, { allowRemote: process.argv.includes('--allow-remote') });
+  const target = guardDbTarget(process.env.DATABASE_URL, { apply: false, allowRemote: process.argv.includes('--allow-remote') });
   const sheet = parseSheetCsv(readFileSync(sheetPath, 'utf8'));
   const prisma = new PrismaClient(guardedPrismaOptions(target));
   try {
