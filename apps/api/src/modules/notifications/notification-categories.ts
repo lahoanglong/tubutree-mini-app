@@ -6,7 +6,7 @@
  * cũ, đối tượng dựng tay) thì theo `notifyGarden` như công tắc gộp trước đây.
  * Mã mới chưa liệt kê rơi vào TRANSACTIONAL, nên tin tiếp thị mới PHẢI được thêm vào đây.
  * Cố ý KHÔNG xếp PROMO: FLASH_STARTING (khách tự bấm "Nhắc tôi", cron đã đánh dấu notifiedAt trước khi
- * gửi nên chặn ở đây là mất nhắc vĩnh viễn) và MILESTONE_VOUCHER (thưởng khách tự kiếm qua giới thiệu,
+ * gửi nên chặn ở đây là mất nhắc vĩnh viễn) và MILESTONE_VOUCHER (voucher mốc chi tiêu do cron cấp, không phải thưởng giới thiệu,
  * mã vẫn được phát nên khách phải được báo).
  */
 export type NotificationCategory = 'PROMO' | 'GARDEN' | 'TRANSACTIONAL';

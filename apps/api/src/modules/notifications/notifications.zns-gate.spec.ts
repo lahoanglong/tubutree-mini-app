@@ -1,4 +1,5 @@
 import { NotificationsService } from './notifications.service';
+import { MARKETING_TEMPLATE_CODES } from './notification-templates-admin.service';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { ZnsClient } from '../integrations/zns/zns.client';
 import type { AnalyticsEventsService } from '../analytics/analytics-events.service';
@@ -140,8 +141,8 @@ describe('NotificationsService: trần tin ZNS khuyến mãi/hậu mãi mỗi kh
     expect(count).not.toHaveBeenCalled();
   });
 
-  it.each(['MILESTONE_VOUCHER', 'COMMUNITY_POST_APPROVED', 'COMMUNITY_POST_REJECTED', 'COMMUNITY_POST_HIDDEN'])(
-    'P-T2-704: %s là tin giao dịch (nằm trong danh sách mẫu Marketing sửa được) nên KHÔNG bị trần tháng: vẫn có ZNS dù đã đủ 2 tin khuyến mãi',
+  it.each(['COMMUNITY_POST_APPROVED', 'COMMUNITY_POST_REJECTED', 'COMMUNITY_POST_HIDDEN'])(
+    'P-T2-704: %s là tin giao dịch (kiểm duyệt bài của chính khách, nằm trong danh sách mẫu Marketing sửa được) nên KHÔNG bị trần tháng: vẫn có ZNS dù đã đủ 2 tin khuyến mãi',
     async (code) => {
       const { svc, add, channels, count } = setup({ templateCode: code, promoCountThisMonth: 2 });
       await svc.notify('u1', code, {});
@@ -151,12 +152,21 @@ describe('NotificationsService: trần tin ZNS khuyến mãi/hậu mãi mỗi kh
     },
   );
 
-  it('P-T2-704: tin ZNS giao dịch không tính vào trần tháng của tin khuyến mãi (danh sách mẫu đếm bỏ mẫu giao dịch)', async () => {
+  it('C-T-PROMO-CAP-2: MILESTONE_VOUCHER ("Tặng voucher tri ân") là tin hậu mãi, GIỮ trong trần 2 tin/khách/tháng: đủ 2 tin thì bỏ ZNS, vẫn có INAPP', async () => {
+    const { svc, add, channels } = setup({ templateCode: 'MILESTONE_VOUCHER', promoCountThisMonth: 2 });
+    await svc.notify('u1', 'MILESTONE_VOUCHER', {});
+    expect(channels()).toEqual(['INAPP']);
+    expect(add).not.toHaveBeenCalled();
+  });
+
+  it('C-T-PROMO-CAP-2: danh sách mẫu chịu trần (đếm) = mẫu Marketing sửa được trừ đúng COMMUNITY_POST_APPROVED / REJECTED / HIDDEN, khai tường minh', async () => {
     const { svc, count } = setup({ templateCode: 'REORDER_REMINDER' });
     await svc.notify('u1', 'REORDER_REMINDER', {});
-    const codes = count.mock.calls[0][0].where.templateCode.in as string[];
-    for (const t of ['MILESTONE_VOUCHER', 'COMMUNITY_POST_APPROVED', 'COMMUNITY_POST_REJECTED', 'COMMUNITY_POST_HIDDEN']) expect(codes).not.toContain(t);
-    expect(codes).toEqual(expect.arrayContaining(['WINBACK_VOUCHER', 'REORDER_REMINDER']));
+    const codes = [...(count.mock.calls[0][0].where.templateCode.in as string[])].sort();
+    const expected = [...MARKETING_TEMPLATE_CODES].filter((c) => !['COMMUNITY_POST_APPROVED', 'COMMUNITY_POST_REJECTED', 'COMMUNITY_POST_HIDDEN'].includes(c)).sort();
+    expect(codes).toEqual(expected);
+    expect(codes).toContain('MILESTONE_VOUCHER');
+    for (const t of ['COMMUNITY_POST_APPROVED', 'COMMUNITY_POST_REJECTED', 'COMMUNITY_POST_HIDDEN']) expect(codes).not.toContain(t);
   });
 
   it('trần đọc từ SystemConfig: đặt 1 thì tin thứ 2 đã bị bỏ', async () => {
