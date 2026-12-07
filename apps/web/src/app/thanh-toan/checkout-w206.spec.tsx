@@ -158,7 +158,7 @@ describe('/thanh-toan — đổi địa chỉ qua tấm chọn (w2-06)', () => {
     click(sheetRadios(dlg).find((x) => x.textContent?.includes('Bình'))!);
     await flush(6);
     expect(row(r).textContent).toContain('Bình');
-    expect(r.container.textContent).toContain('Không tính được phí ship/tổng tiền.');
+    expect(r.container.textContent).toContain('Không tính được phí vận chuyển và tổng tiền.');
     expect([...r.container.querySelectorAll('button')].some((b) => b.textContent === 'Thử lại')).toBe(true);
     expect(totalSpan(r).textContent).not.toBe('130.000đ');
     expect(placeButton(r).disabled).toBe(true);

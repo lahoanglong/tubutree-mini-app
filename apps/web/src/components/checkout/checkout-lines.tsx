@@ -55,7 +55,7 @@ export function DesktopLines({ items, shipments, fix }: { items: CheckoutLineVie
                   <LineRow key={it.id} item={it} fix={fix} />
                 ))}
               <div className="flex justify-between gap-2 text-caption text-[color:var(--color-text-secondary)]">
-                <span>Phí giao</span>
+                <span>Phí vận chuyển</span>
                 {(sh.shippingFeeWaived ?? 0) > 0 ? (
                   <WaivedShippingValue originalFee={sh.shippingFee + (sh.shippingFeeWaived ?? 0)} note={fillCopy('checkout.shipWaived')} />
                 ) : (
@@ -181,7 +181,7 @@ export function MobileItems({
             </div>
             {g.shipment && (
               <div className="mt-1.5 flex justify-between text-sm">
-                <span className="text-[color:var(--color-text-secondary)]">Phí giao</span>
+                <span className="text-[color:var(--color-text-secondary)]">Phí vận chuyển</span>
                 {(g.shipment.shippingFeeWaived ?? 0) > 0 ? (
                   <WaivedShippingValue originalFee={g.shipment.shippingFee + (g.shipment.shippingFeeWaived ?? 0)} note={fillCopy('checkout.shipWaived')} />
                 ) : (

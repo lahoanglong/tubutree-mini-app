@@ -1396,9 +1396,9 @@ describe('CheckoutPage — tách đơn theo nơi giao (D4)', () => {
     const tubu = await screen.findByRole('region', { name: 'Tubu Tree giao' });
     const shop = screen.getByRole('region', { name: 'Mật ong Linh giao' });
     expect(tubu.textContent).toContain('Xà bông thảo mộc');
-    expect(tubu.textContent).toMatch(/Phí giao\s*20\.000đ/);
+    expect(tubu.textContent).toMatch(/Phí vận chuyển\s*20\.000đ/);
     expect(shop.textContent).toContain('Mật ong rừng');
-    expect(shop.textContent).toMatch(/Phí giao\s*25\.000đ/);
+    expect(shop.textContent).toMatch(/Phí vận chuyển\s*25\.000đ/);
     expect(screen.getByText(/sẽ thành 2 đơn riêng/)).toBeInTheDocument();
   });
 
