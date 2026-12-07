@@ -365,6 +365,20 @@ export class ZalopayService {
     await this.prisma.paymentAttempt.updateMany({ where: { id: attemptId, resolvedAt: null }, data: { resolvedAt: new Date() } });
   }
 
+  /** Cho Checkout SDK: đánh dấu đơn "Cần xử lý" kèm lý do và báo admin (trùng lý do thì không báo lại). */
+  async flagNeedsReview(orderId: string, reason: string, subject: string): Promise<void> {
+    const order = await this.prisma.order.findUnique({ where: { id: orderId }, select: { id: true, code: true } });
+    if (!order) return;
+    await flagRefundAttention({ prisma: this.prisma, notifications: this.notifications, logger: this.logger }, order, reason, `${subject} đơn ${order.code}`);
+  }
+
+  /** Cho Checkout SDK: một giao dịch thứ hai cho đơn đã nhận tiền → khoản hoàn trả dư (idempotent theo refKey). */
+  async recordOverpayment(orderId: string, amount: number, refKey: string): Promise<void> {
+    const order = await this.prisma.order.findUnique({ where: { id: orderId } });
+    if (!order) return;
+    await recordOverpaymentRefund({ prisma: this.prisma, notifications: this.notifications, logger: this.logger }, order, { amount, source: 'ZALOPAY', refKey });
+  }
+
   private async flagAmountMismatch(
     order: Pick<Order, 'id' | 'code'>,
     appTransId: string,

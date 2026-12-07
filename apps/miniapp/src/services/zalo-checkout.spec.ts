@@ -6,17 +6,18 @@ const mocks = vi.hoisted(() => ({
   handlers: new Map<string, () => void>(),
   session: vi.fn(),
   sync: vi.fn(),
+  bind: vi.fn(),
 }));
 
 vi.mock('zmp-sdk/apis', () => ({
   CheckoutSDK: { createOrder: mocks.createOrder, checkTransaction: mocks.checkTransaction },
-  EventName: { PaymentDone: 'action.payment.done' },
+  EventName: { PaymentDone: 'action.payment.done', OpenApp: 'OpenApp' },
   events: {
     on: (name: string, fn: () => void) => mocks.handlers.set(name, fn),
     off: (name: string) => mocks.handlers.delete(name),
   },
 }));
-vi.mock('./payment-api', () => ({ createZaloCheckoutSession: mocks.session, syncZaloCheckout: mocks.sync }));
+vi.mock('./payment-api', () => ({ createZaloCheckoutSession: mocks.session, syncZaloCheckout: mocks.sync, bindZaloCheckout: mocks.bind }));
 
 import { ZALO_NOT_CHOSEN, payWithZaloCheckout, syncUntilSettled } from './zalo-checkout';
 
@@ -28,6 +29,7 @@ beforeEach(() => {
   mocks.checkTransaction.mockReset().mockResolvedValue({ resultCode: 1 });
   mocks.session.mockReset().mockResolvedValue(SESSION);
   mocks.sync.mockReset();
+  mocks.bind.mockReset().mockResolvedValue({ bound: true });
   mocks.handlers.clear();
 });
 
@@ -57,12 +59,49 @@ describe('payWithZaloCheckout', () => {
     expect(await p).toEqual({ status: 'FAILED', message: 'Số dư không đủ' });
   });
 
-  it('khách thoát SDK chưa chọn cách thanh toán (resultCode -2): thất bại có lời nhắn, không gọi đồng bộ', async () => {
+  it('SDK báo -2 nhưng máy chủ thấy đã PAID (trả xong rồi quay lại): kết quả của máy chủ thắng', async () => {
     mocks.checkTransaction.mockResolvedValue({ resultCode: -2 });
+    mocks.sync.mockResolvedValue({ status: 'PAID' });
     const p = payWithZaloCheckout('T1', () => undefined);
     await closeSdk();
+    expect(await p).toEqual({ status: 'PAID' });
+    expect(mocks.sync).toHaveBeenCalledWith('T1', 'ZMP-1');
+  });
+
+  it('khách thoát SDK chưa chọn cách thanh toán (-2) và máy chủ không thấy giao dịch: thất bại có lời nhắn', async () => {
+    mocks.checkTransaction.mockResolvedValue({ resultCode: -2 });
+    mocks.sync.mockResolvedValue({ status: 'PENDING' });
+    const p = payWithZaloCheckout('T1', () => undefined);
+    await closeSdk();
+    await vi.advanceTimersByTimeAsync(10_000);
     expect(await p).toEqual({ status: 'FAILED', message: ZALO_NOT_CHOSEN });
+  });
+
+  it('gắn mã đơn Zalo lên máy chủ ngay sau createOrder (trước khi SDK đóng); bind lỗi không chặn luồng', async () => {
+    mocks.bind.mockRejectedValue(new Error('net'));
+    mocks.sync.mockResolvedValue({ status: 'PAID' });
+    const p = payWithZaloCheckout('T1', () => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.bind).toHaveBeenCalledWith('T1', 'ZMP-1');
     expect(mocks.sync).not.toHaveBeenCalled();
+    mocks.handlers.get('action.payment.done')?.();
+    expect(await p).toEqual({ status: 'PAID' });
+  });
+
+  it('chỉ có sự kiện OpenApp (không PaymentDone) vẫn đồng bộ', async () => {
+    mocks.sync.mockResolvedValue({ status: 'PAID' });
+    const p = payWithZaloCheckout('T1', () => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    mocks.handlers.get('OpenApp')?.();
+    expect(await p).toEqual({ status: 'PAID' });
+    expect(mocks.handlers.size).toBe(0);
+  });
+
+  it('không có sự kiện nào: hẹn giờ 2 phút rồi tự đồng bộ, không treo', async () => {
+    mocks.sync.mockResolvedValue({ status: 'PAID' });
+    const p = payWithZaloCheckout('T1', () => undefined);
+    await vi.advanceTimersByTimeAsync(121_000);
+    expect(await p).toEqual({ status: 'PAID' });
   });
 
   it('checkTransaction lỗi vẫn đồng bộ với máy chủ (máy chủ mới là nguồn kết quả)', async () => {
