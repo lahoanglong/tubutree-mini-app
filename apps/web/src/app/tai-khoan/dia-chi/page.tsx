@@ -15,6 +15,7 @@ import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/log
 import { mini } from '@/components/order-mobile/mobile-ui';
 import { PageHeader } from '@/components/ui/page-header';
 import { PAGE_NARROW } from '@/lib/page-frame';
+import { ErrorState } from '@/components/ui/error-state';
 import { actionErrorText } from '@/lib/error-text';
 import { serverRejectedState } from '@/lib/server-rejected-state';
 import { settleWithin } from '@/lib/settle-within';
@@ -55,12 +56,12 @@ export default function AddressBookPage() {
   const addrQ = useQuery({ queryKey: ['addresses'], queryFn: getAddresses, enabled: phase === 'authenticated' });
   const retrying = useRef(false);
   const retryLoad = () => {
-    if (retrying.current) return;
+    if (retrying.current) return undefined;
     retrying.current = true;
     const release = () => {
       retrying.current = false;
     };
-    void addrQ.refetch().then(release, (err: unknown) => {
+    return addrQ.refetch().then(release, (err: unknown) => {
       release();
       throw err;
     });
@@ -161,20 +162,7 @@ export default function AddressBookPage() {
   return (
     <Shell>
       {addrQ.isLoading && <p className="py-10 text-center text-stone-600">Đang tải địa chỉ…</p>}
-      {addrQ.isError && (
-        <p role="alert" className={`py-6 text-center ${ui.error}`}>
-          Không tải được sổ địa chỉ.{' '}
-          <button
-            type="button"
-            onClick={retryLoad}
-            aria-busy={addrQ.isFetching || undefined}
-            aria-disabled={addrQ.isFetching || undefined}
-            className={ui.btnText}
-          >
-            Thử lại
-          </button>
-        </p>
-      )}
+      {addrQ.isError && <ErrorState message="Không tải được sổ địa chỉ." onRetry={retryLoad} />}
       {removedNotice && (
         <p role="status" className="mb-3 text-sm font-medium text-success-fg">
           Đã xoá địa chỉ.
