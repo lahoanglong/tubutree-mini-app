@@ -25,7 +25,7 @@ import { articleCover, articleCrumbs, articleJsonLd, articleMetadata, fetchArtic
 import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 import { formatDate } from '@/lib/format-date';
 import { PAGE_NARROW } from '@/lib/page-frame';
-import { GRID_BRAND } from '@/lib/product-grid';
+import { GRID_LINE } from '@/lib/product-grid';
 
 // Admin gỡ bài (về nháp) hay sửa bài không làm mới được trang này: hạn 5 phút, cùng cache công khai của API.
 export const revalidate = 300;
@@ -142,7 +142,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
         {a.products.length > 0 ? (
           <>
             <SectionHeader title={shopTitle} as="h2" action={{ label: fillCopy('guide.seeProducts'), to: '/san-pham' }} />
-            <ProductGrid items={a.products} variant="grid" className={GRID_BRAND} shelf="guide.products" />
+            <ProductGrid items={a.products} variant="line" className={GRID_LINE} shelf="guide.products" />
           </>
         ) : (
           <Link href="/san-pham" className="inline-flex min-h-11 items-center font-semibold underline" style={{ color: 'var(--color-text-link)' }}>
