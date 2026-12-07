@@ -77,6 +77,15 @@ describe('payWithZaloCheckout', () => {
     expect(await p).toEqual({ status: 'FAILED', message: ZALO_NOT_CHOSEN });
   });
 
+  it('SDK báo -2 nhưng máy chủ đang giữ một khoản Zalo báo đã trả (held): giữ "đang xử lý", không mời trả lại', async () => {
+    mocks.checkTransaction.mockResolvedValue({ resultCode: -2 });
+    mocks.sync.mockResolvedValue({ status: 'PENDING', held: true });
+    const p = payWithZaloCheckout('T1', () => undefined);
+    await closeSdk();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await p).toEqual({ status: 'PENDING', held: true });
+  });
+
   it('gắn mã đơn Zalo lên máy chủ ngay sau createOrder (trước khi SDK đóng); bind lỗi không chặn luồng', async () => {
     mocks.bind.mockRejectedValue(new Error('net'));
     mocks.sync.mockResolvedValue({ status: 'PAID' });

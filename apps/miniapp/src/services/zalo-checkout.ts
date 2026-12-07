@@ -57,7 +57,7 @@ export async function payWithZaloCheckout(orderCode: string, onGatewayOrder: (ga
     // Luôn hỏi máy chủ, kể cả khi SDK báo -2 (thoát): người trả xong rồi quay lại có thể bị báo -2 sai.
     const tx = await CheckoutSDK.checkTransaction({ data: { orderId: created.orderId } }).catch(() => null);
     const settled = await syncUntilSettled(orderCode, created.orderId);
-    if (settled.status === 'PENDING' && tx?.resultCode === USER_EXITED) return { status: 'FAILED', message: ZALO_NOT_CHOSEN };
+    if (settled.status === 'PENDING' && !settled.held && tx?.resultCode === USER_EXITED) return { status: 'FAILED', message: ZALO_NOT_CHOSEN };
     return settled;
   } finally {
     clearTimeout(fallback);

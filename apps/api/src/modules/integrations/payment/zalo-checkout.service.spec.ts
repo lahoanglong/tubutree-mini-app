@@ -287,7 +287,7 @@ describe('cách trả không thu tiền KHÔNG được đánh PAID (HIGH 1)', (
     expect((await svc.handleCallback(callbackBody({ method }))).returnCode).toBe(1);
     expect(flagNeedsReview).toHaveBeenCalledTimes(1);
     axiosGet.mockResolvedValueOnce(wire({ method }));
-    expect(await svc.syncFromClient('u1', 'TUBU1', 'ZMP-1')).toEqual({ status: 'PENDING' });
+    expect(await svc.syncFromClient('u1', 'TUBU1', 'ZMP-1')).toEqual({ status: 'PENDING', held: true });
     expect(applyGatewayPayment).not.toHaveBeenCalled();
     expect(attempts[0]!.failedAt).toBeNull();
     expect(attempts[0]!.gatewayMethod).toBe(method);
@@ -453,7 +453,7 @@ describe('thiếu cách trả ở get-status thì chờ callback (R3 MED)', () =
     const { svc, applyGatewayPayment, flagNeedsReview, attempts } = setup();
     await svc.bindFromClient('u1', 'TUBU1', 'ZMP-1');
     axiosGet.mockResolvedValueOnce(wire({ method: undefined }));
-    expect(await svc.syncFromClient('u1', 'TUBU1', 'ZMP-1')).toEqual({ status: 'PENDING' });
+    expect(await svc.syncFromClient('u1', 'TUBU1', 'ZMP-1')).toEqual({ status: 'PENDING', held: true });
     expect(attempts[0]!.failedAt).toBeNull();
     await svc.handleCallback(callbackBody());
     expect(applyGatewayPayment).toHaveBeenCalledTimes(1);
@@ -461,12 +461,13 @@ describe('thiếu cách trả ở get-status thì chờ callback (R3 MED)', () =
     expect(attempts[0]!.gatewayMethod).toBe('ZALOPAY');
   });
 
-  it('callback đã xác thực lưu cách trả dù mã đơn đã bind trước; get-status thiếu method sau đó dùng được', async () => {
-    const { svc, attempts } = setup({ attempt: { gatewayOrderId: 'ZMP-1' } });
+  it('callback THẤT BẠI bằng ZALOPAY rồi get-status thành công thiếu method → PENDING, không ghi tiền', async () => {
+    const { svc, attempts, applyGatewayPayment } = setup({ attempt: { gatewayOrderId: 'ZMP-1' } });
     await svc.handleCallback(callbackBody({ resultCode: -1 }));
     expect(attempts[0]!.gatewayMethod).toBe('ZALOPAY');
     axiosGet.mockResolvedValueOnce(wire({ method: undefined }));
-    expect(await svc.reconcileAttempt('zc_TUBU1_aaaaaa', 'ZMP-1')).toBe('PAID');
+    expect(await svc.reconcileAttempt('zc_TUBU1_aaaaaa', 'ZMP-1')).toBe('PENDING');
+    expect(applyGatewayPayment).not.toHaveBeenCalled();
   });
 
   it('cách trả đã lưu của mã đơn Zalo KHÁC không được dùng cho mã đơn này', async () => {
@@ -483,10 +484,11 @@ describe('hình get-status lạ → PENDING, không cờ (R3 MED)', () => {
     ['chuỗi', 'oops'],
     ['tên trường khác', { resultCode: 1, extradata: extra() }],
     ['thành công nhưng thiếu số tiền', { returnCode: 1, method: 'ZALOPAY', extradata: extra() }],
+    ['returnCode ở vỏ ngoài, trạng thái thật nằm trong data dưới tên khác', { returnCode: 1, data: { resultCode: -1, method: 'ZALOPAY', amount: 250000, extradata: extra() } }],
   ])('%s', async (_n, data) => {
     const { svc, applyGatewayPayment, flagNeedsReview, attempts } = setup();
     axiosGet.mockResolvedValueOnce({ data });
-    expect(await svc.syncFromClient('u1', 'TUBU1', 'ZMP-1')).toEqual({ status: 'PENDING' });
+    expect((await svc.syncFromClient('u1', 'TUBU1', 'ZMP-1')).status).toBe('PENDING');
     expect(applyGatewayPayment).not.toHaveBeenCalled();
     expect(flagNeedsReview).not.toHaveBeenCalled();
     expect(attempts[0]!.failedAt).toBeNull();
@@ -514,7 +516,40 @@ describe('phiên mới chỉ bị chặn khi Zalo nói rõ đang xử lý (R3 ME
   it.each([
     ['isProcessing', { returnCode: 0, isProcessing: true }],
     ['đã chọn cách trả, code 0', { returnCode: 0, method: 'ZALOPAY' }],
+    ['chuyển khoản đang giữ chờ đối soát', { returnCode: 1, method: 'BANK', amount: 250000 }],
+    ['Zalo báo thành công nhưng thiếu cách trả', { returnCode: 1, amount: 250000 }],
+    ['thành công bằng cách trả lạ', { returnCode: 1, method: 'WALLET_X', amount: 250000 }],
   ])('%s → chặn', async (_n, res) => {
     await expect(run(res)).rejects.toThrow(/đang được xử lý/);
+  });
+});
+
+describe('R4', () => {
+  it('Zalo báo COD (đã từ chối) thì khách vẫn mở được phiên mới để chọn cách khác', async () => {
+    const h = setup({ attempt: { gatewayOrderId: 'ZMP-1' } });
+    h.prisma.paymentAttempt.findMany.mockResolvedValueOnce([{ id: 'a1', appTransId: 'zc_TUBU1_aaaaaa', gatewayOrderId: 'ZMP-1' }]);
+    axiosGet.mockResolvedValueOnce(wire({ method: 'COD' }));
+    await expect(h.svc.createSession('u1', 'TUBU1')).resolves.toMatchObject({ amount: 250000 });
+  });
+
+  it('get-status cách trả lạ (WALLET_X) → PENDING, không ghi thất bại, không cờ', async () => {
+    const { svc, applyGatewayPayment, flagNeedsReview, attempts } = setup();
+    axiosGet.mockResolvedValueOnce(wire({ method: 'WALLET_X' }));
+    expect(await svc.syncFromClient('u1', 'TUBU1', 'ZMP-1')).toEqual({ status: 'PENDING', held: true });
+    expect(attempts[0]!.failedAt).toBeNull();
+    expect(flagNeedsReview).not.toHaveBeenCalled();
+    expect(applyGatewayPayment).not.toHaveBeenCalled();
+  });
+
+  it('khoá mã đơn đã trả bị lỗi (lần thử khác giữ mã) → đánh dấu cần xem, không im lặng', async () => {
+    const { svc, prisma, flagNeedsReview, recordOverpayment } = setup({ attempt: { gatewayOrderId: 'ZMP-A' } });
+    const real = prisma.paymentAttempt.updateMany.getMockImplementation()!;
+    prisma.paymentAttempt.updateMany.mockImplementation(async (arg) => {
+      if (arg.data.gatewayOrderId === 'ZMP-1') throw new Error('P2002');
+      return real(arg);
+    });
+    await svc.handleCallback(callbackBody());
+    expect(flagNeedsReview).toHaveBeenCalledTimes(1);
+    expect(recordOverpayment).not.toHaveBeenCalled();
   });
 });

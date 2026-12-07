@@ -133,7 +133,8 @@ export class ZaloCheckoutService {
         const res = await this.getStatus(a.gatewayOrderId!);
         const status = await this.applyStatus(a.appTransId, res, 'query', a.gatewayOrderId!);
         // Mini App bind mã đơn ngay cả khi khách bỏ dở, nên chỉ chặn khi Zalo nói rõ đang xử lý; trả hai lần đã có đường hoàn dư.
-        const explicit = res.isProcessing === true || (res.returnCode === 0 && !!res.method);
+        // returnCode 1 mà vẫn PENDING là tiền Zalo báo đã trả nhưng máy chủ đang giữ (chuyển khoản, thiếu/lạ cách trả): mở phiên mới sẽ trả hai lần.
+        const explicit = res.returnCode === 1 || res.isProcessing === true || (res.returnCode === 0 && !!res.method);
         if (status === 'PENDING' && explicit && this.appTransIdOf(res.extradata) === a.appTransId) processing = true;
       } catch (err) {
         this.logger.warn(`Không tra được lệnh Checkout SDK cũ ${a.appTransId}: ${safeErrorText(err)}`);
@@ -198,7 +199,7 @@ export class ZaloCheckoutService {
   }
 
   /** Mini App vừa đóng SDK (thành công, thất bại hay thoát): hỏi Zalo kết quả thật rồi ghi nhận. */
-  async syncFromClient(userId: string, orderCode: string, gatewayOrderId: string): Promise<{ status: ZaloCheckoutStatus; message?: string }> {
+  async syncFromClient(userId: string, orderCode: string, gatewayOrderId: string): Promise<{ status: ZaloCheckoutStatus; message?: string; held?: true }> {
     if (!this.configured) throw new ServiceUnavailableException('Thanh toán qua Zalo chưa được cấu hình.');
     const order = await this.prisma.order.findUnique({ where: { code: orderCode } });
     if (!order || order.userId !== userId) throw new NotFoundException('Không tìm thấy đơn hàng.');
@@ -221,6 +222,8 @@ export class ZaloCheckoutService {
     const attempt = await this.prisma.paymentAttempt.findUnique({ where: { appTransId } });
     if (!attempt || attempt.orderId !== order.id) throw new NotFoundException('Không tìm thấy giao dịch.');
     const status = await this.applyStatus(appTransId, res, 'query', gatewayOrderId);
+    // `held`: Mini App không được coi đây là "chưa chọn cách thanh toán".
+    if (status === 'PENDING' && res.returnCode === 1) return { status, held: true };
     if (status !== 'FAILED') return { status };
     // Lý do đã lưu (kể cả "cách trả không thu tiền") ưu tiên hơn lời của Zalo, vì máy chủ mới là bên quyết định.
     const stored = await this.prisma.paymentAttempt.findUnique({ where: { appTransId }, select: { failMessage: true } });
@@ -261,6 +264,11 @@ export class ZaloCheckoutService {
     return base === 'BANK' ? 'REVIEW' : 'NO';
   }
 
+  private knownNonMoney(method: string): boolean {
+    const m = method.trim().toUpperCase();
+    return m === 'COD' || m === `COD${SANDBOX_SUFFIX}` || (this.production && m.endsWith(SANDBOX_SUFFIX));
+  }
+
   /** Một đơn Zalo chỉ trả được một lần: chỉ là lần trả khác khi có mã đơn Zalo mới và khác mã đã gắn. */
   private samePayment(attempt: Pick<PaymentAttemptRow, 'gatewayOrderId'>, gatewayOrderId?: string): boolean {
     return !gatewayOrderId || !attempt.gatewayOrderId || attempt.gatewayOrderId === gatewayOrderId;
@@ -293,10 +301,12 @@ export class ZaloCheckoutService {
   }
 
   private async settlePaid(attempt: PaymentAttemptRow, res: ZaloStatusResponse, source: 'callback' | 'query', gatewayOrderId?: string): Promise<ZaloCheckoutStatus> {
-    // Cách trả đã lưu chỉ thuộc về đúng mã đơn Zalo đã gắn.
-    const method = res.method ?? (attempt.gatewayOrderId === gatewayOrderId ? attempt.gatewayMethod ?? undefined : undefined);
+    // Không mượn cách trả đã lưu: nó có thể đến từ một lần thất bại, còn lần thành công đã đổi sang cách không thu tiền.
+    const method = res.method;
     if (source === 'query' && (!method || !Number.isInteger(res.amount))) return 'PENDING';
     const verdict = this.moneyVerdict(method);
+    // get-status có thể đặt tên cách trả khác callback: chỉ từ chối cách chắc chắn không thu tiền, còn lại chờ callback.
+    if (verdict === 'NO' && source === 'query' && !this.knownNonMoney(method!)) return 'PENDING';
     if (verdict === 'NO') return this.rejectMethod(attempt, method, source);
     if (verdict === 'REVIEW') return this.holdForReview(attempt, method!, gatewayOrderId, source);
     if (attempt.succeededAt) {
@@ -324,6 +334,13 @@ export class ZaloCheckoutService {
       // Mã đơn đã trả đang bị lần thử khác giữ: bỏ mã cũ đang gắn, kẻo callback gửi lại của chính lần trả này bị coi là lần thứ hai.
       this.logger.warn(`Không khoá được mã đơn Zalo đã trả của lần thử ${attempt.appTransId}: ${safeErrorText(err)}`);
       await this.prisma.paymentAttempt.updateMany({ where: { id: attempt.id }, data: { gatewayOrderId: null } });
+      await this.zalopay
+        .flagNeedsReview(
+          attempt.orderId,
+          `Zalo Checkout: lệnh ${attempt.appTransId} đã nhận tiền nhưng mã đơn Zalo ${gatewayOrderId ?? '?'} đang gắn ở lần thử khác — đối soát với Zalo xem khách có trả hai lần không.`,
+          'trùng mã đơn Zalo ở Checkout Zalo',
+        )
+        .catch((e) => this.logger.warn(`Không đánh dấu cần xem cho lần thử ${attempt.appTransId}: ${safeErrorText(e)}`));
     }
     return 'PAID';
   }
@@ -431,7 +448,8 @@ export class ZaloCheckoutService {
     const body = (data && typeof data === 'object' && !Array.isArray(data) ? data : {}) as Record<string, unknown>;
     if (typeof body.error === 'number' && body.error !== 0) throw new Error(`get-status trả lỗi ${body.error}: ${String(body.msg ?? '').slice(0, 100)}`);
     const inner = body.data && typeof body.data === 'object' && !Array.isArray(body.data) ? (body.data as Record<string, unknown>) : {};
-    const out = { ...body, ...inner } as ZaloStatusResponse;
+    // Có lớp `data` thì chỉ đọc trong đó: `returnCode` ở vỏ ngoài có thể chỉ nghĩa là "truy vấn được".
+    const out = { ...(body.data && typeof body.data === 'object' && !Array.isArray(body.data) ? inner : body) } as ZaloStatusResponse;
     if (typeof out.amount === 'string' && /^\d+$/.test(out.amount)) out.amount = Number(out.amount);
     out.transId = realTransId(out.transId);
     if (typeof out.method !== 'string' || !out.method) out.method = undefined;
