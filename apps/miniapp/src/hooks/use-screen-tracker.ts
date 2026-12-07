@@ -25,6 +25,7 @@ export const MINI_DYNAMIC_ROUTES = [
   '/recycle/r/:id',
   '/recycle/r/:id/edit',
   '/s/:slug',
+  '/zalo-payment/:code',
 ];
 
 /**

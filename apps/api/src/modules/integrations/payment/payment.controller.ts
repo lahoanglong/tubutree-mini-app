@@ -24,6 +24,12 @@ export class PaymentController {
     @Optional() private readonly zaloCheckout?: ZaloCheckoutService,
   ) {}
 
+  /** Mini chỉ hiện "Thanh toán qua Zalo" khi máy chủ đã có Private Key của Checkout SDK; chưa có thì ẩn lựa chọn, khách không đặt đơn rồi kẹt chờ trả tiền. */
+  @Get('payments/zalo-checkout/config')
+  checkoutConfig() {
+    return { enabled: this.zaloCheckout?.configured ?? false };
+  }
+
   /** Checkout SDK Zalo: máy chủ chọn số tiền và ký mac cho CheckoutSDK.createOrder. */
   @Post('payments/zalo-checkout/session')
   checkoutSession(@CurrentUser('sub') userId: string, @Body() dto: CreatePaymentDto) {

@@ -60,9 +60,10 @@ export function paymentUnavailableReason(method: string, quote: PaymentQuote, wa
  * Cách thanh toán sau mỗi lần báo giá: giữ lựa chọn của khách khi còn dùng được, không thì COD hoặc chuyển khoản nếu dùng được.
  * '' = chưa chọn: nút đặt hàng khoá và `paymentMissingNote` nói khách cần làm gì.
  */
-export function pickPaymentMethod(current: string, quote: PaymentQuote, walletBalance: number): string {
+export function pickPaymentMethod(current: string, quote: PaymentQuote, walletBalance: number, extra: readonly string[] = []): string {
   const usable = (m: string) => paymentUnavailableReason(m, quote, walletBalance) === null;
-  if ((CHECKOUT_PAYMENT_METHODS as readonly string[]).includes(current) && usable(current)) return current;
+  // `extra`: cách đang mở theo cấu hình máy chủ (Thanh toán qua Zalo); không có trong danh sách thì lựa chọn cũ bị bỏ như cách lạ.
+  if (((CHECKOUT_PAYMENT_METHODS as readonly string[]).includes(current) || extra.includes(current)) && usable(current)) return current;
   return AUTO_PICK_METHODS.find(usable) ?? '';
 }
 
