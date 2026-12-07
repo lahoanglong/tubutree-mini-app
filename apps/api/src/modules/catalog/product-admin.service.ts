@@ -5,8 +5,9 @@ import { storedThumbnailFor } from '../../common/public-image';
 import { CATEGORY_MSG, CATEGORY_TREE_LOCK } from './category-tree';
 import { VARIATION_ORDER_BY } from './variation-order';
 import { Prisma } from '@prisma/client';
-import { parseQuantityTiers, parseStoryConfig, quantityTiersProblem, youtubeVideoId, youtubeWatchUrl } from '@tubutree/shared-types';
+import { parseQuantityTiers, parseStoryConfig, quantityTiersProblem, STORY_V2_FLAG, youtubeVideoId, youtubeWatchUrl } from '@tubutree/shared-types';
 import { ImageResizeService } from './image-resize.service';
+import { SystemConfigService } from '../system-config/system-config.service';
 
 export const PRODUCT_IMAGES_MAX = 8;
 /** Trần cứng của DTO: đồng bộ Pancake gộp ảnh của cả các phân loại nên một sản phẩm có thể có hơn 8 ảnh; admin vẫn lưu lại được (xem `update`) nhưng không thêm tới mức vô hạn. */
@@ -95,7 +96,23 @@ export class ProductAdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly imageResize: ImageResizeService,
+    private readonly config: SystemConfigService,
   ) {}
+
+  /**
+   * Cảnh số liệu của khung v2 chỉ được trỏ tới dòng số liệu xanh CỦA CHÍNH sản phẩm này (id lạ hoặc của sản phẩm khác: 400). Lưu nháp (`enabled` false)
+   * chấp nhận dòng còn nháp để admin soạn trước; bật hiển thị chỉ khi mọi dòng tham chiếu đã duyệt và có nguồn https.
+   */
+  private async assertStoryFactsUsable(productId: string, story: { enabled: boolean; scenes: { kind: string; facts?: { ecoFactId?: string }[] }[] }): Promise<void> {
+    const ids = [...new Set(story.scenes.flatMap((sc) => (sc.kind === 'facts_infographic' ? (sc.facts ?? []).flatMap((f) => (f.ecoFactId ? [f.ecoFactId] : [])) : [])))];
+    if (ids.length === 0) return;
+    const rows = await this.prisma.productEcoFact.findMany({ where: { id: { in: ids } }, select: { id: true, productId: true, status: true, sourceUrl: true } });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    if (ids.some((i) => byId.get(i)?.productId !== productId)) throw new BadRequestException('Cấu hình câu chuyện sản phẩm không hợp lệ: có số liệu xanh không thuộc sản phẩm này.');
+    if (story.enabled && ids.some((i) => byId.get(i)!.status !== 'APPROVED' || !/^https:\/\//i.test(byId.get(i)!.sourceUrl))) {
+      throw new BadRequestException('Chưa bật được câu chuyện: mọi số liệu xanh trong đó phải đã duyệt và có nguồn https.');
+    }
+  }
 
   async get(id: string) {
     const p = await this.prisma.product.findUnique({ where: { id }, select: SELECT });
@@ -157,8 +174,11 @@ export class ProductAdminService {
     if (patch.storyConfig !== undefined) {
       if (patch.storyConfig === null) data.storyConfig = Prisma.DbNull;
       else {
-        const parsed = parseStoryConfig(patch.storyConfig);
+        const isV2 = typeof patch.storyConfig === 'object' && (patch.storyConfig as { version?: unknown }).version === 2;
+        const allowV2 = isV2 && (await this.config.get<unknown>(STORY_V2_FLAG, false)) === true;
+        const parsed = allowV2 ? parseStoryConfig(patch.storyConfig, { allowV2: true }) : parseStoryConfig(patch.storyConfig);
         if (!parsed.ok) throw new BadRequestException(`Cấu hình câu chuyện sản phẩm không hợp lệ: ${parsed.error}.`);
+        if ('version' in parsed.value && parsed.value.version === 2) await this.assertStoryFactsUsable(id, parsed.value);
         data.storyConfig = parsed.value as unknown as Prisma.InputJsonValue;
       }
     }

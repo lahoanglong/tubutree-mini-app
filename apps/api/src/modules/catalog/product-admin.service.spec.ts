@@ -30,7 +30,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-function setup(current: ReturnType<typeof row> | null = row(), alive: string[] | 'all' = 'all', sellableVariations = 1, parents: { name: string }[] = []) {
+function setup(current: ReturnType<typeof row> | null = row(), alive: string[] | 'all' = 'all', sellableVariations = 1, parents: { name: string }[] = [], v2 = false, ecoRows: { id: string; productId: string; status: string; sourceUrl: string }[] = []) {
   const update = jest.fn().mockImplementation(({ data }) => Promise.resolve({ ...current, ...data }));
   const updateMany = jest.fn().mockResolvedValue({ count: 1 });
   const prisma = {
@@ -41,12 +41,14 @@ function setup(current: ReturnType<typeof row> | null = row(), alive: string[] |
       ),
     },
     variation: { count: jest.fn().mockResolvedValue(sellableVariations) },
+    productEcoFact: { findMany: jest.fn().mockImplementation(({ where }: { where: { id: { in: string[] } } }) => Promise.resolve(ecoRows.filter((r) => where.id.in.includes(r.id)))) },
     $executeRaw: jest.fn().mockResolvedValue(1),
     $transaction: jest.fn(),
   };
   prisma.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(prisma));
   const imageResize = { invalidateRegistry: jest.fn() };
-  return { svc: new ProductAdminService(prisma as never, imageResize as never), update, updateMany, prisma, imageResize };
+  const config = { get: jest.fn().mockResolvedValue(v2) };
+  return { svc: new ProductAdminService(prisma as never, imageResize as never, config as never), config, update, updateMany, prisma, imageResize };
 }
 
 describe('ProductAdminService — sửa sản phẩm', () => {
@@ -325,6 +327,48 @@ describe('ProductAdminService — câu chuyện sản phẩm (storyConfig)', () 
     await svc.update('a1', 'p1', { storyConfig: null });
     expect(update.mock.calls[0][0].data.storyConfig).toBeDefined();
     expect(update.mock.calls[0][0].data.storyConfig).not.toEqual(story);
+  });
+
+  describe('khung v2 (cờ product_story.v2_enabled)', () => {
+    const v2 = (over: Record<string, unknown> = {}) => ({ version: 2, enabled: false, scenes: [{ kind: 'facts_infographic', display: 'number', facts: [{ ecoFactId: 'f1' }] }], ...over });
+    const ok = { id: 'f1', productId: 'p1', status: 'APPROVED', sourceUrl: 'https://tubutree.com/phieu-can' };
+
+    it('cờ tắt: từ chối v2 bằng 400, không ghi', async () => {
+      const { svc, update } = setup(row(), 'all', 1, [], false, [ok]);
+      await expect(svc.update('a1', 'p1', { storyConfig: v2() })).rejects.toBeInstanceOf(BadRequestException);
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it('cờ bật: lưu v2 nháp (enabled=false) kể cả khi số liệu còn nháp', async () => {
+      const { svc, update } = setup(row(), 'all', 1, [], true, [{ ...ok, status: 'DRAFT', sourceUrl: '' }]);
+      await svc.update('a1', 'p1', { storyConfig: v2() });
+      expect(update.mock.calls[0][0].data.storyConfig).toMatchObject({ version: 2, enabled: false });
+    });
+
+    it('cờ bật: ecoFactId của sản phẩm khác hoặc không có thì 400', async () => {
+      const other = setup(row(), 'all', 1, [], true, [{ ...ok, productId: 'p2' }]);
+      await expect(other.svc.update('a1', 'p1', { storyConfig: v2() })).rejects.toThrow(/không thuộc sản phẩm/);
+      const none = setup(row(), 'all', 1, [], true, []);
+      await expect(none.svc.update('a1', 'p1', { storyConfig: v2() })).rejects.toThrow(/không thuộc sản phẩm/);
+      expect(other.update).not.toHaveBeenCalled();
+    });
+
+    it('bật hiển thị (enabled=true) chỉ khi mọi số liệu tham chiếu đã duyệt và có nguồn https', async () => {
+      const draft = setup(row(), 'all', 1, [], true, [{ ...ok, status: 'DRAFT' }]);
+      await expect(draft.svc.update('a1', 'p1', { storyConfig: v2({ enabled: true }) })).rejects.toThrow(/đã duyệt/);
+      const nosrc = setup(row(), 'all', 1, [], true, [{ ...ok, sourceUrl: '' }]);
+      await expect(nosrc.svc.update('a1', 'p1', { storyConfig: v2({ enabled: true }) })).rejects.toThrow(/đã duyệt/);
+      const good = setup(row(), 'all', 1, [], true, [ok]);
+      await good.svc.update('a1', 'p1', { storyConfig: v2({ enabled: true }) });
+      expect(good.update.mock.calls[0][0].data.storyConfig).toMatchObject({ version: 2, enabled: true });
+    });
+
+    it('v1 không hỏi cờ và không tra số liệu xanh', async () => {
+      const { svc, config, prisma } = setup();
+      await svc.update('a1', 'p1', { storyConfig: story });
+      expect(config.get).not.toHaveBeenCalled();
+      expect(prisma.productEcoFact.findMany).not.toHaveBeenCalled();
+    });
   });
 
   it('từ chối storyConfig sai bằng 400 và không ghi', async () => {

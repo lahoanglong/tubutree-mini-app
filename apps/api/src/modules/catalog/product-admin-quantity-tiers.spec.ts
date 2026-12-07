@@ -42,7 +42,7 @@ describe('ProductAdminService.updateQuantityTiers (W85)', () => {
       },
     };
     const imageResize = { invalidateRegistry: jest.fn() } as unknown as ImageResizeService;
-    return { svc: new ProductAdminService(prisma as unknown as PrismaService, imageResize), prisma };
+    return { svc: new ProductAdminService(prisma as unknown as PrismaService, imageResize, { get: jest.fn() } as never), prisma };
   };
 
   it('lưu bậc hợp lệ, cho phép [] (tắt riêng) và null (quay về mặc định)', async () => {
