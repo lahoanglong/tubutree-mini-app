@@ -1,7 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { safeErrorText } from '../../common/prisma-log-safe';
 import { maskVnPhonesInText } from '../../common/mask-pii';
-import { canonicalUserId } from '../external-points/external-claim-audit';
 import { mergedFamilies } from '../../common/merged-family';
 import { assertBankRefUnusedByOrder } from '../../common/bank-ref';
 import { formatPoints } from '../../common/format-points';

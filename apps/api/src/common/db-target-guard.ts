@@ -64,6 +64,7 @@ const fail = (why: string): never => {
 /** Đọc DATABASE_URL. Ném DbTargetError khi thiếu, hỏng hoặc mơ hồ; không bao giờ đoán. */
 export function parseDbTarget(raw: string | undefined): DbTarget {
   if (!raw) return fail('thiếu');
+  // eslint-disable-next-line no-control-regex -- cố ý: từ chối ký tự điều khiển trong URL
   if (/[\s\u0000-\u001f\u007f]/u.test(raw)) return fail('có khoảng trắng hoặc ký tự điều khiển (bộ phân tích bỏ chúng đi, Prisma thì không)');
   let u: URL;
   try {
@@ -117,6 +118,7 @@ export function parseDbTarget(raw: string | undefined): DbTarget {
   } catch {
     return fail('user mã hoá hỏng');
   }
+  // eslint-disable-next-line no-control-regex -- cố ý: từ chối ký tự điều khiển trong URL
   if (/[@:/?#%\s\u0000-\u001f\u007f]/u.test(user)) return fail('user có ký tự @ : / ? # % hoặc khoảng trắng sau khi giải mã (nhãn --confirm-db sẽ gây hiểu lầm)');
   if (!db || db.includes('/')) return fail('tên DB không hợp lệ');
   const schema = values.has('schema') ? values.get('schema')! : null;

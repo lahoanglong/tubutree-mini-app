@@ -21,7 +21,11 @@ function build(initial: Row[] = []) {
     findMany: jest.fn(async ({ where }: { where: { category: string } }) => [...rows.values()].filter((r) => r.category === where.category)),
     createMany: jest.fn(async ({ data }: { data: Row[] }) => {
       let count = 0;
-      for (const d of data) if (!rows.has(d.key)) (rows.set(d.key, { key: d.key, value: d.value, category: d.category }), count++);
+      for (const d of data) {
+        if (rows.has(d.key)) continue;
+        rows.set(d.key, { key: d.key, value: d.value, category: d.category });
+        count++;
+      }
       return { count };
     }),
     upsert: jest.fn(async ({ where, update, create }: { where: { key: string }; update: { value: unknown }; create: Row }) => {

@@ -22,7 +22,7 @@ describe('SendMessageDto: độ dài và ký tự', () => {
   });
 
   it('body cắt khoảng trắng và ký tự vô hình hai đầu rồi mới đo 1.000: khoảng trắng thừa không làm tin dài bị từ chối', () => {
-    const dto = plainToInstance(SendMessageDto, { clientMsgId: 'abcdefgh-1', body: `  ​${'a'.repeat(1000)}  ` });
+    const dto = plainToInstance(SendMessageDto, { clientMsgId: 'abcdefgh-1', body: `  \u200b${'a'.repeat(1000)}\u00a0 ` });
     expect(validateSync(dto)).toHaveLength(0);
     expect(dto.body).toBe('a'.repeat(1000));
     bad(SendMessageDto, { clientMsgId: 'abcdefgh-1', body: ` ${'a'.repeat(1001)} ` });

@@ -67,7 +67,7 @@ export function parseVnd(raw: string | null | undefined): number | null {
 
 /** Tách CSV đúng chuẩn: ô trong dấu nháy kép có thể chứa dấu phân cách, xuống dòng, CR; `""` là một dấu nháy. Trả mỗi bản ghi kèm dòng bắt đầu (từ 1). */
 export function parseCsvRecords(text: string): { cells: string[]; line: number }[] {
-  const src = text.replace(/^﻿/, '');
+  const src = text.replace(/^\uFEFF/, '');
   let q = false;
   const counts: Record<string, number> = { ',': 0, ';': 0, '\t': 0 };
   for (let end = 0; end < src.length; end++) {
@@ -136,7 +136,7 @@ export const normalizeHeader = (h: string): string =>
     .replace(/\p{M}/gu, '')
     .replace(/đ/giu, 'd')
     .toLowerCase()
-    .replace(/[\s​-‍﻿]+/gu, ' ')
+    .replace(/[\s\u200B-\u200D\uFEFF]+/gu, ' ')
     .trim();
 
 const SKU_HEADERS = new Set(['sku', 'ma', 'ma sp', 'ma san pham']);
@@ -237,6 +237,7 @@ export function priceFixSql(mismatched: readonly PriceMismatch[]): { statements:
 }
 
 /** Chữ lấy từ CSV để in ra báo cáo: bỏ ký tự điều khiển/xuống dòng/CR, cắt ngắn, bọc JSON. Không bao giờ đặt vào khối SQL. */
+// eslint-disable-next-line no-control-regex -- cố ý: loại ký tự điều khiển khỏi chữ đưa vào báo cáo
 const UNSAFE_TEXT = new RegExp('[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]', 'g');
 
 export function safeText(s: string): string {
