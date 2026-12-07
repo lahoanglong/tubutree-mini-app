@@ -28,6 +28,7 @@ export const ALLOW = [
   { file: /^apps\/api\/src\/common\/cors\.ts$/, why: 'CORS còn nhận origin app.* (đang là host phục vụ khi chưa bật 301)' },
   { file: /^apps\/web\/src\/lib\/tenant-subdomain\.ts$/, why: 'nhận diện host app.* (isLegacyAppHost)' },
   { file: /^apps\/web\/src\/middleware\.ts$/, why: 'noindex/301 cho host app.*' },
+  { file: /^scripts\/ops\/blog-product-links-report\.mjs$/, line: /SITE_HOSTS = new Set/, why: 'báo cáo link cũ trong bài blog: link app.tubutree.com trong bài vẫn là host nội bộ cần nhận ra' },
   { file: /^scripts\/zalo-review\/check-submission\.mjs$/, line: /['"]app\.tubutree\.com['"]|host === 'app\.tubutree\.com'/, why: 'ALLOWED_HOSTS của bộ kiểm hồ sơ Zalo: host cũ vẫn là host hợp lệ' },
   { file: /(?:^|\/)\.env[^/]*\.example$/, line: /^\s*CORS_ORIGINS\s*=/, why: 'CORS_ORIGINS mẫu liệt kê cả hai origin' },
   { file: /^apps\/api\/src\/config\/go-live\/(?:go-live\.fixtures|env-checks)\.ts$/, line: /app\.tubutree\.com/, why: 'dữ liệu mẫu CORS/ví dụ cookie của go-live:check' },

@@ -20,9 +20,9 @@ describe('isAuthorized: ca biên', () => {
     expect(isAuthorized('', SECRET)).toBe(false);
     expect(isAuthorized(undefined, SECRET)).toBe(false);
   });
-  it('secret rỗng: chỉ "Bearer x" bị từ chối; "Bearer " (rỗng) HIỆN LỌT (ghi hiện trạng: lớp chặn thật là loadEnv không cho khởi động với secret < 32 ký tự)', () => {
+  it('secret rỗng: "Bearer x" và "Bearer " (token rỗng) đều bị từ chối (e6066ec03: cùng luật safeEqualStrings của API; loadEnv còn chặn thêm lúc khởi động)', () => {
     expect(isAuthorized('Bearer x', '')).toBe(false);
-    expect(isAuthorized('Bearer ', '')).toBe(true);
+    expect(isAuthorized('Bearer ', '')).toBe(false);
   });
 
   it('loadEnv từ chối secret rỗng hoặc ngắn hơn 32 ký tự nên hàm trên không bao giờ thấy secret rỗng ở chạy thật', () => {

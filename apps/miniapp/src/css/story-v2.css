@@ -18,8 +18,8 @@
 .tubu-story2-title {
   margin: 0;
   color: var(--color-text-primary);
-  font-size: var(--type-body-size);
-  line-height: var(--type-body-lh);
+  font-size: var(--type-body-md-size);
+  line-height: var(--type-body-md-lh);
   font-weight: 700;
 }
 .tubu-story2-list {
@@ -41,8 +41,8 @@ ol.tubu-story2-list { counter-reset: story2-step; }
 .tubu-story2-big {
   margin: 0;
   color: var(--color-text-brand);
-  font-size: var(--type-body-size);
-  line-height: var(--type-body-lh);
+  font-size: var(--type-body-md-size);
+  line-height: var(--type-body-md-lh);
   font-weight: 700;
   overflow-wrap: anywhere;
 }
