@@ -22,8 +22,8 @@ const bottle = { name: 'Nước rửa chén Fuwa3e 500ml', price: 68_000 };
 describe('pdpRefillVariantChip (chip Refill chung hàng chọn Loại, W301/R1)', () => {
   it('có cặp và gói còn hàng: nhãn, gói, phân loại để mua, giá gói, dòng tiết kiệm', () => {
     expect(pdpRefillVariantChip(bottle, offer())).toEqual({
-      label: 'Can Refill 10L',
-      pack: 'can',
+      label: 'Túi Refill 10L',
+      pack: 'túi',
       slug: 'refill-nuoc-rua-chen-fuwa3e-10l-69f244',
       productId: 'p-refill',
       variationId: 'v-refill',
