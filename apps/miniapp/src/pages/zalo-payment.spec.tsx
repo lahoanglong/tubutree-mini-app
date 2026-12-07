@@ -123,4 +123,13 @@ describe('ZaloPaymentPage — máy chủ từ chối vì lần trước đang x�
     expect(q('zalo-pay-error')).toBeNull();
     expect(host.textContent).not.toContain('Thanh toán lại');
   });
+
+  it('"Kiểm tra lại" sau lỗi đang xử lý chỉ tải lại đơn, không mở SDK lần nữa', async () => {
+    mocks.pay.mockRejectedValue(Object.assign(new Error('400'), { isHttpError: true, response: { status: 400, data: { message: 'Lần thanh toán trước của đơn đang được xử lý, chờ nhé.' } } }));
+    await mount();
+    await press('Kiểm tra lại');
+    expect(mocks.pay).toHaveBeenCalledTimes(1);
+    expect(mocks.recheck).not.toHaveBeenCalled();
+    expect(mocks.navigate).toHaveBeenCalledWith('/order/TUBU1', { replace: true });
+  });
 });

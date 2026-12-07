@@ -30,6 +30,7 @@ const realTransId = (v: unknown): string | undefined => {
 };
 export const METHOD_NOT_COLLECTED_MESSAGE = 'Cách thanh toán này chưa thu tiền ngay nên đơn chưa được ghi nhận thanh toán. Bạn chọn lại cách khác nhé.';
 export const RECONCILE_WINDOW_HOURS = 48;
+const FLAG_AFTER_MS = 15 * 60_000;
 
 export type ZaloCheckoutStatus = 'PAID' | 'FAILED' | 'PENDING';
 
@@ -258,11 +259,13 @@ export class ZaloCheckoutService {
   }
 
   private async flagUnreadableSuccess(appTransId: string, res: ZaloStatusResponse): Promise<void> {
+    // Chỉ khi settlePaid đã tới đường có cờ riêng (BANK hoặc tiền thu thật, đủ cách trả và số tiền) mới khỏi báo lại.
+    const readable = !!res.method && Number.isInteger(res.amount);
     const verdict = this.moneyVerdict(res.method);
-    // BANK đã được holdForReview báo; số tiền đọc được và cách trả thu tiền thì applyGatewayPayment đã tự đánh dấu.
-    if (verdict === 'REVIEW' || (verdict === 'YES' && Number.isInteger(res.amount))) return;
+    if (readable && (verdict === 'REVIEW' || verdict === 'YES')) return;
     const attempt = await this.prisma.paymentAttempt.findUnique({ where: { appTransId } });
-    if (!attempt) return;
+    // Lệnh còn mới thì callback ký có thể đang tới: chờ cron lượt sau.
+    if (!attempt || Date.now() - attempt.createdAt.getTime() < FLAG_AFTER_MS) return;
     await this.zalopay
       .flagNeedsReview(attempt.orderId, `Zalo báo lệnh ${appTransId} thành công nhưng thiếu/lạ cách trả hoặc số tiền: đối soát tay.`, 'kết quả Checkout Zalo không đọc đủ')
       .catch((err) => this.logger.warn(`Không đánh dấu cần xem cho lần thử ${appTransId}: ${safeErrorText(err)}`));

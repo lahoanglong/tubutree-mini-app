@@ -67,8 +67,11 @@ export default function ZaloPaymentPage() {
     }
   }, [code, settle]);
 
+  const toOrderRef = useRef(() => {});
   const recheck = useCallback(async () => {
     const id = gatewayOrderId.current;
+    // Chưa có mã đơn Zalo vì máy chủ đang giữ lần trước: không mở SDK mới, chỉ xem lại đơn.
+    if (!id && message?.includes(STILL_PROCESSING)) return toOrderRef.current();
     if (!id) return pay();
     setPhase('paying');
     try {
@@ -78,7 +81,7 @@ export default function ZaloPaymentPage() {
       setPhase('pending');
       setMessage(getErrorMessage(e));
     }
-  }, [code, pay, settle]);
+  }, [code, message, pay, settle]);
 
   useEffect(() => {
     if (started.current || !code) return;
@@ -99,6 +102,7 @@ export default function ZaloPaymentPage() {
             ? { icon: warn, text: ERROR_TEXT, testid: 'zalo-pay-error' }
             : { icon: wait, text: 'Đang mở thanh toán qua Zalo…', testid: 'zalo-pay-paying' };
   const toOrder = () => navigate(`/order/${code}`, { replace: true });
+  toOrderRef.current = toOrder;
 
   return (
     <Page>

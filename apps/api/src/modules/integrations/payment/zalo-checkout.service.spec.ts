@@ -26,6 +26,7 @@ interface Attempt {
   failMessage: string | null;
   resolvedAt: Date | null;
   provider: string;
+  createdAt: Date;
 }
 
 const ORDER = { id: 'o1', code: 'TUBU1', userId: 'u1', paymentStatus: 'UNPAID', paymentMethod: 'ZALOPAY', status: 'PENDING_PAYMENT', total: 250000 };
@@ -35,7 +36,7 @@ function setup(opts: { configured?: boolean; production?: boolean; attempt?: Par
   if (opts.attempt !== null) {
     attempts.push({
       id: 'a1', orderId: 'o1', appTransId: 'zc_TUBU1_aaaaaa', amount: 250000, gatewayOrderId: null, gatewayTransId: null, gatewayMethod: null,
-      succeededAt: null, failedAt: null, failMessage: null, resolvedAt: null, provider: 'ZALO_CHECKOUT', ...opts.attempt,
+      succeededAt: null, failedAt: null, failMessage: null, resolvedAt: null, provider: 'ZALO_CHECKOUT', createdAt: new Date(Date.now() - 3_600_000), ...opts.attempt,
     });
   }
   const prisma = {
@@ -566,6 +567,21 @@ describe('R5: tiền Zalo báo đã trả mà máy chủ không đọc đủ →
     expect(applyGatewayPayment).not.toHaveBeenCalled();
     expect(flagNeedsReview).toHaveBeenCalledTimes(1);
     expect(flagNeedsReview.mock.calls[0]![1]).toContain('đối soát tay');
+  });
+
+  it('BANK thiếu số tiền: không rơi vào đường BANK đã báo, vẫn đánh dấu 1 lần', async () => {
+    const { svc, applyGatewayPayment, flagNeedsReview } = setup({ attempt: { gatewayOrderId: 'ZMP-1' } });
+    axiosGet.mockResolvedValueOnce(wire({ method: 'BANK', amount: undefined }));
+    expect(await svc.reconcileAttempt('zc_TUBU1_aaaaaa', 'ZMP-1')).toBe('PENDING');
+    expect(applyGatewayPayment).not.toHaveBeenCalled();
+    expect(flagNeedsReview).toHaveBeenCalledTimes(1);
+  });
+
+  it('lệnh mới dưới 15 phút: chưa đánh dấu (callback còn đang tới)', async () => {
+    const { svc, flagNeedsReview } = setup({ attempt: { gatewayOrderId: 'ZMP-1', createdAt: new Date(Date.now() - 5 * 60_000) } });
+    axiosGet.mockResolvedValueOnce(wire({ method: 'WALLET_X' }));
+    await svc.reconcileAttempt('zc_TUBU1_aaaaaa', 'ZMP-1');
+    expect(flagNeedsReview).not.toHaveBeenCalled();
   });
 
   it('đồng bộ từ Mini App (callback còn đang tới) không đánh dấu; BANK không đánh dấu hai lần; extradata lệch không đánh dấu', async () => {
