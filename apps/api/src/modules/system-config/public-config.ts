@@ -268,7 +268,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(STORY_V2_FLAG, false),
     // Đọc lỗi thì để undefined (không nói "tắt"): client giữ cách cũ là xin chữ ký, tránh kẹt "false" trong cache CDN/react-query khi máy chủ đang bắt buộc chữ ký.
     config.get<unknown>(REVIEW_UPLOAD_SIGNED_ENABLED_KEY, false).catch(() => undefined),
-    config.get<unknown>(CHECKOUT_TRUST_STRIP_KEY, false),
+    config.get<unknown>(CHECKOUT_TRUST_STRIP_KEY, false).catch(() => false),
   ]);
   const zaloGate = orderZaloGate?.();
   return {
