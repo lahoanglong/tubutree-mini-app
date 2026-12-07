@@ -64,34 +64,37 @@ describe('NoelMetricsService (real Postgres)', () => {
     expect(out.economy.current.miniUsers).toBe(0);
   });
 
-  it('nhận quà, lịch 12 ngày, món trang trí, tuyết, chia sẻ, game, thưởng (20/12/2026, 7 ngày)', async () => {
+  it('nhận quà, lịch 12 ngày, món trang trí, tuyết, chia sẻ, game, thưởng (20/12/2033, 7 ngày)', async () => {
+    // Mô phỏng spec khác ghi game theo giờ thật (dữ liệu 07–13/12/2026 của spec khác không được lọt vào cửa sổ 2033 của ca này; ca dùng năm xa ngày thật).
+    const noise = await mkUser();
+    await prisma.gameDailyLedger.create({ data: { userId: noise.id, dayKey: '2026-12-08', waterFromGames: 7, pointsFromGames: 0, rewardedRounds: 1 } });
     const [a, b, f, g] = [await mkUser(), await mkUser(), await mkUser(), await mkUser()];
     // A: 14..17/12 chuỗi 1..4; B: 14/12 và 20/12; F: đủ 7 ngày 14..20/12 chuỗi 1..7; G: chỉ 13/12 (ngoài cửa sổ).
-    for (const [i, d] of ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17'].entries()) await checkIn(a.id, d, i + 1);
-    await checkIn(b.id, '2026-12-14', 1);
-    await checkIn(b.id, '2026-12-20', 1);
-    for (let i = 0; i < 7; i++) await checkIn(f.id, `2026-12-${14 + i}`, i + 1);
-    await checkIn(g.id, '2026-12-13', 9);
+    for (const [i, d] of ['2033-12-14', '2033-12-15', '2033-12-16', '2033-12-17'].entries()) await checkIn(a.id, d, i + 1);
+    await checkIn(b.id, '2033-12-14', 1);
+    await checkIn(b.id, '2033-12-20', 1);
+    for (let i = 0; i < 7; i++) await checkIn(f.id, `2033-12-${14 + i}`, i + 1);
+    await checkIn(g.id, '2033-12-13', 9);
 
     // Thao tác Noel (đều ở trong cửa sổ).
-    await ev('noel_action', '2026-12-16T02:00:00Z', a.id, { action: 'ornament_unlock', slot: 'baubles' });
-    await ev('noel_action', '2026-12-16T02:30:00Z', b.id, { action: 'ornament_unlock', slot: 'baubles' });
-    await ev('noel_action', '2026-12-16T03:00:00Z', a.id, { action: 'ornament_on', slot: 'baubles' });
-    await ev('noel_action', '2026-12-16T04:00:00Z', a.id, { action: 'ornament_on', slot: 'baubles' });
-    await ev('noel_action', '2026-12-16T05:00:00Z', b.id, { action: 'ornament_on', slot: 'baubles' });
-    await ev('noel_action', '2026-12-16T06:00:00Z', a.id, { action: 'ornament_off', slot: 'baubles' });
-    await ev('noel_action', '2026-12-17T03:00:00Z', f.id, { action: 'ornament_on', slot: 'wreath' });
-    await ev('noel_action', '2026-12-17T03:00:00Z', a.id, { action: 'snow_off' });
-    await ev('noel_action', '2026-12-17T03:01:00Z', b.id, { action: 'snow_on' });
-    await ev('noel_action', '2026-12-17T03:02:00Z', b.id, { action: 'snow_on' });
-    await ev('noel_action', '2026-12-17T03:03:00Z', f.id, { action: 'snow_on' });
-    await ev('noel_action', '2026-12-18T03:00:00Z', a.id, { action: 'share_tap' });
-    await ev('noel_action', '2026-12-18T03:00:00Z', null, { action: 'share_tap' }, { anonymousId: `${TAG}-anon`, platform: 'web' });
-    await ev('noel_action', '2026-12-18T03:05:00Z', null, { action: 'share_tap' }, { anonymousId: `${TAG}-anon`, platform: 'web' });
+    await ev('noel_action', '2033-12-16T02:00:00Z', a.id, { action: 'ornament_unlock', slot: 'baubles' });
+    await ev('noel_action', '2033-12-16T02:30:00Z', b.id, { action: 'ornament_unlock', slot: 'baubles' });
+    await ev('noel_action', '2033-12-16T03:00:00Z', a.id, { action: 'ornament_on', slot: 'baubles' });
+    await ev('noel_action', '2033-12-16T04:00:00Z', a.id, { action: 'ornament_on', slot: 'baubles' });
+    await ev('noel_action', '2033-12-16T05:00:00Z', b.id, { action: 'ornament_on', slot: 'baubles' });
+    await ev('noel_action', '2033-12-16T06:00:00Z', a.id, { action: 'ornament_off', slot: 'baubles' });
+    await ev('noel_action', '2033-12-17T03:00:00Z', f.id, { action: 'ornament_on', slot: 'wreath' });
+    await ev('noel_action', '2033-12-17T03:00:00Z', a.id, { action: 'snow_off' });
+    await ev('noel_action', '2033-12-17T03:01:00Z', b.id, { action: 'snow_on' });
+    await ev('noel_action', '2033-12-17T03:02:00Z', b.id, { action: 'snow_on' });
+    await ev('noel_action', '2033-12-17T03:03:00Z', f.id, { action: 'snow_on' });
+    await ev('noel_action', '2033-12-18T03:00:00Z', a.id, { action: 'share_tap' });
+    await ev('noel_action', '2033-12-18T03:00:00Z', null, { action: 'share_tap' }, { anonymousId: `${TAG}-anon`, platform: 'web' });
+    await ev('noel_action', '2033-12-18T03:05:00Z', null, { action: 'share_tap' }, { anonymousId: `${TAG}-anon`, platform: 'web' });
 
     // Arcade (sự kiện máy chủ arcade_run).
-    await ev('arcade_run', '2026-12-18T03:00:00Z', a.id, { gameId: 'dew_catcher', score: 400, rewarded: true, water: 5, points: 1 }, { platform: 'system' });
-    await ev('arcade_run', '2026-12-18T04:00:00Z', b.id, { gameId: 'dew_catcher', score: 200, rewarded: false, water: 0, points: 0 }, { platform: 'system' });
+    await ev('arcade_run', '2033-12-18T03:00:00Z', a.id, { gameId: 'dew_catcher', score: 400, rewarded: true, water: 5, points: 1 }, { platform: 'system' });
+    await ev('arcade_run', '2033-12-18T04:00:00Z', b.id, { gameId: 'dew_catcher', score: 200, rewarded: false, water: 0, points: 0 }, { platform: 'system' });
 
     // Game mini (eco_merge): 2 ván trong cửa sổ, 1 ván ngay trước 00:00 VN của ngày đầu (23:59:59.999 ngày 13/12) bị loại.
     const round = (userId: string, submittedAt: string, correct: number, total: number, waterAwarded: number, pointsAwarded: number) =>
@@ -110,44 +113,44 @@ describe('NoelMetricsService (real Postgres)', () => {
           pointsAwarded,
         },
       });
-    await round(a.id, '2026-12-18T05:00:00.000Z', 4, 8, 5, 1);
-    await round(b.id, '2026-12-19T05:00:00.000Z', 6, 8, 0, 0);
-    await round(g.id, '2026-12-13T16:59:59.999Z', 8, 8, 99, 99);
+    await round(a.id, '2033-12-18T05:00:00.000Z', 4, 8, 5, 1);
+    await round(b.id, '2033-12-19T05:00:00.000Z', 6, 8, 0, 0);
+    await round(g.id, '2033-12-13T16:59:59.999Z', 8, 8, 99, 99);
 
     // Thưởng: sổ mini, ngân sách toàn hệ thống, lượt arcade có thưởng; khoảng hiện tại 14..20/12 và trước đó 07..13/12.
-    await prisma.gameDailyLedger.create({ data: { userId: a.id, dayKey: '2026-12-15', waterFromGames: 40, pointsFromGames: 100, rewardedRounds: 3 } });
-    await prisma.gameDailyLedger.create({ data: { userId: b.id, dayKey: '2026-12-16', waterFromGames: 20, pointsFromGames: 30, rewardedRounds: 1 } });
-    await prisma.gameDailyLedger.create({ data: { userId: f.id, dayKey: '2026-12-10', waterFromGames: 10, pointsFromGames: 10, rewardedRounds: 1 } });
-    globalDays.push('2026-12-15', '2026-12-10');
-    await prisma.gameGlobalDaily.createMany({ data: [{ dayKey: '2026-12-15', pointsMinted: 5000 }, { dayKey: '2026-12-10', pointsMinted: 700 }] });
+    await prisma.gameDailyLedger.create({ data: { userId: a.id, dayKey: '2033-12-15', waterFromGames: 40, pointsFromGames: 100, rewardedRounds: 3 } });
+    await prisma.gameDailyLedger.create({ data: { userId: b.id, dayKey: '2033-12-16', waterFromGames: 20, pointsFromGames: 30, rewardedRounds: 1 } });
+    await prisma.gameDailyLedger.create({ data: { userId: f.id, dayKey: '2033-12-10', waterFromGames: 10, pointsFromGames: 10, rewardedRounds: 1 } });
+    globalDays.push('2033-12-15', '2033-12-10');
+    await prisma.gameGlobalDaily.createMany({ data: [{ dayKey: '2033-12-15', pointsMinted: 5000 }, { dayKey: '2033-12-10', pointsMinted: 700 }] });
     const water = (userId: string, createdAt: string, delta: number, refId: string) =>
       prisma.gameWaterEvent.create({ data: { userId, reason: 'ARCADE_DEW_CATCHER', refId: `${TAG}:${refId}`, delta, createdAt: new Date(createdAt) } });
-    await water(a.id, '2026-12-18T03:00:00Z', 5, 'a');
-    await water(b.id, '2026-12-19T03:00:00Z', 5, 'b');
-    await water(a.id, '2026-12-13T16:59:59.999Z', 5, 'prev'); // 23:59:59 VN ngày 13/12: thuộc khoảng trước
-    await water(a.id, '2026-12-20T17:00:00.000Z', 5, 'next'); // 00:00 VN ngày 21/12: ngoài cả hai khoảng
+    await water(a.id, '2033-12-18T03:00:00Z', 5, 'a');
+    await water(b.id, '2033-12-19T03:00:00Z', 5, 'b');
+    await water(a.id, '2033-12-13T16:59:59.999Z', 5, 'prev'); // 23:59:59 VN ngày 13/12: thuộc khoảng trước
+    await water(a.id, '2033-12-20T17:00:00.000Z', 5, 'next'); // 00:00 VN ngày 21/12: ngoài cả hai khoảng
 
-    const out = await svc().getSnapshot(7, new Date('2026-12-20T03:00:00Z'));
+    const out = await svc().getSnapshot(7, new Date('2033-12-20T03:00:00Z'));
 
     // Nhận quà: A 4 + B 2 + F 7 = 13 lượt; khách trong cửa sổ A, B, F (G ở ngoài); chuỗi ≥3: A, F; chuỗi ≥7: F.
     expect(out.claims.users).toBe(3);
     expect(out.claims.claims).toBe(13);
     expect(Object.fromEntries(out.claims.perDay.map((d) => [d.dayKey, d.count]))).toEqual({
-      '2026-12-14': 3,
-      '2026-12-15': 2,
-      '2026-12-16': 2,
-      '2026-12-17': 2,
-      '2026-12-18': 1,
-      '2026-12-19': 1,
-      '2026-12-20': 2,
+      '2033-12-14': 3,
+      '2033-12-15': 2,
+      '2033-12-16': 2,
+      '2033-12-17': 2,
+      '2033-12-18': 1,
+      '2033-12-19': 1,
+      '2033-12-20': 2,
     });
     expect(out.claims.reachedStreak3).toBe(2);
     expect(out.claims.reachedStreak7).toBe(1);
 
     // Lịch: 7 ô đã tới ngày; F mở đủ 7 ô, A và B mở ít hơn.
     expect(out.advent.daysElapsed).toBe(7);
-    expect(out.advent.opensByDay[0]).toMatchObject({ day: 1, dayKey: '2026-12-14', users: 3 });
-    expect(out.advent.opensByDay[6]).toMatchObject({ day: 7, dayKey: '2026-12-20', users: 2 });
+    expect(out.advent.opensByDay[0]).toMatchObject({ day: 1, dayKey: '2033-12-14', users: 3 });
+    expect(out.advent.opensByDay[6]).toMatchObject({ day: 7, dayKey: '2033-12-20', users: 2 });
     expect(out.advent.opensByDay[7]).toMatchObject({ day: 8, users: 0 });
     expect(out.advent.openedAny).toBe(3);
     expect(out.advent.completed).toBe(1);
@@ -170,8 +173,8 @@ describe('NoelMetricsService (real Postgres)', () => {
     expect(merge).toMatchObject({ kind: 'mini', plays: 2, users: 2, avgScore: 5, avgOutOf: 8, rewardedPlays: 1, water: 5, points: 1 });
 
     expect(out.economy.current).toMatchObject({
-      fromDayKey: '2026-12-14',
-      toDayKey: '2026-12-20',
+      fromDayKey: '2033-12-14',
+      toDayKey: '2033-12-20',
       miniUsers: 2,
       miniRewardedRounds: 4,
       miniWater: 60,
@@ -183,8 +186,8 @@ describe('NoelMetricsService (real Postgres)', () => {
       arcadeWater: 10,
     });
     expect(out.economy.previous).toMatchObject({
-      fromDayKey: '2026-12-07',
-      toDayKey: '2026-12-13',
+      fromDayKey: '2033-12-07',
+      toDayKey: '2033-12-13',
       miniUsers: 1,
       miniWater: 10,
       maxGlobalPointsInDay: 700,
