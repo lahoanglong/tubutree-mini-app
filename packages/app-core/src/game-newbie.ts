@@ -5,6 +5,12 @@
 import { formatVnNumber as n } from './number-format';
 
 /** Lượng nước của một lần tưới lô phụ; nút chính "Tưới hết" gửi toàn bộ số giọt đang có. */
+/** dd/MM/yyyy theo giờ Việt Nam, đủ hai chữ số (toLocaleDateString không đệm số 0: "7/1/2027" lệch với các màn khác ghi "07/01/2027"). */
+function vnDate(iso: string): string {
+  const d = new Date(new Date(iso).getTime() + 7 * 3_600_000);
+  return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+}
+
 export const WATER_STEP = 20;
 
 /**
@@ -135,7 +141,7 @@ export const gameNewbieCopy = {
     useCoupon: 'Dùng mã giảm giá ngay',
     /** Dòng điều kiện dưới mã: giảm bao nhiêu, đơn tối thiểu, hạn dùng (ngày giờ VN). */
     couponTerms: (t: { value: number; minOrder: number; expiresAt: string }) =>
-      `Giảm ${n(t.value)}đ cho đơn từ ${n(t.minOrder)}đ · dùng đến ${new Date(t.expiresAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`,
+      `Giảm ${n(t.value)}đ cho đơn từ ${n(t.minOrder)}đ · dùng đến ${vnDate(t.expiresAt)}`,
     later: 'Để sau',
     points: (v: number) => `+${n(v)} Điểm Xanh`,
     pointsCaption: 'Quà cây mầm, dùng khi mua hàng',

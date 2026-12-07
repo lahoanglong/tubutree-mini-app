@@ -165,7 +165,7 @@ describe('quà nhận tại kho (B-60)', () => {
   });
 
   it('hướng dẫn sau khi đổi và dòng nhắc trong Quà của tôi nói quà tự thêm 0đ vào đơn kế tiếp, mã QG- dùng khi ghé kho', () => {
-    expect(WAREHOUSE_PICKUP_DONE).toBe('Quà đã lưu vào Ví quà — sẽ tự động thêm (0đ) vào đơn mua hàng kế tiếp của bạn (hoặc đọc mã QG-… khi ghé kho Tubu)');
+    expect(WAREHOUSE_PICKUP_DONE).toBe('Quà đã lưu ở Quà của tôi, sẽ tự động thêm (0đ) vào đơn mua hàng kế tiếp của bạn, hoặc đọc mã ở trên khi ghé kho Tubu');
     expect(GIFT_ATTACH_HINT).toContain('Tự động thêm (0đ) vào đơn mua hàng kế tiếp');
     for (const t of [WAREHOUSE_ONLY_LABEL, WAREHOUSE_PICKUP_DONE, GIFT_ATTACH_HINT, warehouseConfirmText(null)]) expect(t).not.toMatch(/chỉ nhận tại kho|không giao tận nhà/i);
   });

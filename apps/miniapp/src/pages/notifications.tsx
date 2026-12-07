@@ -570,7 +570,7 @@ export default function NotificationsPage() {
                           {m.title}
                         </Text>
                         <Text variant="caption" tone="tertiary" as="div" style={{ marginTop: 2 }}>
-                          {formatDateTime(selectedNotif.sentAt)} ({relativeTime(selectedNotif.sentAt)})
+                          {formatDateTime(selectedNotif.sentAt)}{relativeTime(selectedNotif.sentAt) === formatDate(selectedNotif.sentAt) ? '' : ` (${relativeTime(selectedNotif.sentAt)})`}
                         </Text>
                       </div>
                     </div>

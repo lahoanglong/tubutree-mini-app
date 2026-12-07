@@ -159,7 +159,7 @@ export function warehouseConfirmText(point: PickupPoint | null | undefined): str
   return `Quà này sẽ tự động thêm (0đ) vào đơn mua hàng kế tiếp của bạn, hoặc bạn nhận ${where}. Bạn vẫn muốn đổi?`;
 }
 
-export const WAREHOUSE_PICKUP_DONE = 'Quà đã lưu vào Ví quà — sẽ tự động thêm (0đ) vào đơn mua hàng kế tiếp của bạn (hoặc đọc mã QG-… khi ghé kho Tubu)';
+export const WAREHOUSE_PICKUP_DONE = 'Quà đã lưu ở Quà của tôi, sẽ tự động thêm (0đ) vào đơn mua hàng kế tiếp của bạn, hoặc đọc mã ở trên khi ghé kho Tubu';
 
 /** Dòng nhắc dưới mã QG- của quà đang chờ nhận trong Quà của tôi. */
 export const GIFT_ATTACH_HINT = 'Tự động thêm (0đ) vào đơn mua hàng kế tiếp của bạn, hoặc đọc mã này khi ghé kho Tubu';

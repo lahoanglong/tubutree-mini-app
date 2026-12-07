@@ -272,7 +272,7 @@ describe('/rewards Kho quà (§4.8)', () => {
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Xác nhận đổi' }));
     expect(await screen.findByText('QG-8K2M9P4T')).toBeInTheDocument();
     expect(screen.getByText('Hạn nhận 17/12/2026')).toBeInTheDocument();
-    expect(screen.getByText('Quà đã lưu vào Ví quà — sẽ tự động thêm (0đ) vào đơn mua hàng kế tiếp của bạn (hoặc đọc mã QG-… khi ghé kho Tubu)')).toBeInTheDocument();
+    expect(screen.getByText('Quà đã lưu ở Quà của tôi, sẽ tự động thêm (0đ) vào đơn mua hàng kế tiếp của bạn, hoặc đọc mã ở trên khi ghé kho Tubu')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/hoặc điểm nhận/);
   });
   it('làm mới danh mục sau khi đổi lỗi → vẫn hiện mã QG- (điểm đã trừ), không thay cả trang bằng ErrorState', async () => {

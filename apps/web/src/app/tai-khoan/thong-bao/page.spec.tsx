@@ -81,6 +81,19 @@ afterEach(() => {
   mounted = [];
 });
 
+describe('/tai-khoan/thong-bao: ngày giờ của tin', () => {
+  it('tin dưới 7 ngày: ngày giờ kèm "(… trước)"; tin cũ hơn 7 ngày: chỉ ngày giờ, không lặp ngày trong ngoặc', async () => {
+    const old = { ...ORDER_UNREAD, id: 'n9', payload: { body: 'Tin cũ đã lâu', data: {} }, sentAt: new Date(Date.now() - 30 * 86_400_000).toISOString() };
+    mocks.get.mockResolvedValue([ORDER_UNREAD, old]);
+    const c = await mount();
+    const recent = (await openRow(c.container, 'Đơn TT001 đã được xác nhận')).textContent ?? '';
+    expect(recent).toMatch(/\d{2}:\d{2} \d{2}\/\d{2}\/\d{4} \(\d+ phút trước\)/);
+    const older = (await openRow(c.container, 'Tin cũ đã lâu')).textContent ?? '';
+    expect(older).toMatch(/\d{2}:\d{2} \d{2}\/\d{2}\/\d{4}/);
+    expect(older).not.toMatch(/(\d{2}\/\d{2}\/\d{4}) \(\1\)/);
+  });
+});
+
 describe('/tai-khoan/thong-bao: khung trang', () => {
   it('đúng một h1 "Thông báo" ở mọi trạng thái: đang tải, có tin, trống, lỗi', async () => {
     mocks.get.mockReturnValue(new Promise(() => undefined));
