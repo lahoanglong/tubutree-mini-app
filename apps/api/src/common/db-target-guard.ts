@@ -95,7 +95,7 @@ export function parseDbTarget(raw: string | undefined): DbTarget {
   let socket = false;
   const hostParam = values.get('host');
   if (hostParam !== undefined) {
-    if (!hostParam.startsWith('/') || /[%,]/.test(hostParam)) return fail('host= không phải đúng một đường dẫn socket Unix (bắt đầu "/", không mã hoá, không dấu phẩy)');
+    if (!hostParam.startsWith('/') || /[%+,]/.test(hostParam)) return fail('host= không phải đúng một đường dẫn socket Unix (bắt đầu "/", không mã hoá, không dấu phẩy)');
     if (!LOCAL_HOSTS.has(host)) return fail('host= (socket) đi kèm host của URL không phải máy này');
     host = hostParam;
     socket = true;
@@ -104,17 +104,18 @@ export function parseDbTarget(raw: string | undefined): DbTarget {
 
   const segments = u.pathname.split('/').slice(1);
   if (segments.length !== 1 || segments[0] === '') return fail('đường dẫn phải đúng một đoạn: /<tên DB>');
-  let db: string;
+  if (/[%+]/.test(segments[0]!)) return fail('tên DB có "%" hoặc "+" (Prisma và bộ phân tích này giải mã khác nhau, nhãn sẽ lệch)');
+  const db = segments[0]!;
   let user: string;
   try {
-    db = decodeURIComponent(segments[0]!);
     user = decodeURIComponent(u.username);
   } catch {
-    return fail('tên DB hoặc user mã hoá hỏng');
+    return fail('user mã hoá hỏng');
   }
   if (!db || db.includes('/')) return fail('tên DB không hợp lệ');
-  const schema = values.has('schema') ? decodeURIComponent(values.get('schema')!) : null;
+  const schema = values.has('schema') ? values.get('schema')! : null;
   if (values.has('schema') && !schema) return fail('schema rỗng');
+  if (schema && /[%+]/.test(schema)) return fail('schema có "%" hoặc "+" (Prisma giải mã "+" thành khoảng trắng, nhãn sẽ lệch)');
   const port = u.port || '5432';
   const label = `${user || '-'}@${host}:${port}/${db}${schema ? `?schema=${schema}` : ''}`;
   return { url: raw, label, host, port, db, user: user || '-', schema, socket, local: socket || LOCAL_HOSTS.has(host) };
@@ -164,7 +165,7 @@ export async function dbFingerprint(db: { $queryRawUnsafe: <T = unknown>(query: 
     `SELECT current_database() AS db, inet_server_addr()::text AS addr, inet_server_port() AS port, (SELECT count(*) FROM "${table}")::int AS n`,
   );
   const r = rows[0];
-  if (!r) throw new DbTargetError('không lấy được dấu vân tay máy chủ');
+  if (!r) throw new Error('không lấy được dấu vân tay máy chủ (đã truy vấn DB, không phải lỗi cổng)');
   return { database: r.db, serverAddr: r.addr, serverPort: r.port, rows: Number(r.n) };
 }
 
