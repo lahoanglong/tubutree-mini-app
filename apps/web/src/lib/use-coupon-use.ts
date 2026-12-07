@@ -19,6 +19,16 @@ export interface CouponNotice {
   code: string;
   text: string;
   error: boolean;
+  /** Lần "Dùng ngay" thất bại mà trang chọn ở lại (`stayOnFailure`): màn vẽ nút "Tới giỏ hàng" kèm câu báo. */
+  cartLink?: boolean;
+}
+
+export interface CouponUseOptions {
+  /**
+   * Dùng ngay thất bại (không đọc được giỏ, máy chủ từ chối mã, mã chưa áp được): KHÔNG hẹn giờ sang giỏ. Câu báo ở lại trên trang kèm `cartLink`, khách
+   * đọc xong tự bấm "Tới giỏ hàng". Mặc định tắt: các màn khác giữ câu báo một lúc rồi sang giỏ như cũ.
+   */
+  stayOnFailure?: boolean;
 }
 
 /** Thời gian giữ câu báo trên màn trước khi sang giỏ: đủ đọc một câu ngắn. */
@@ -30,7 +40,8 @@ const NOTICE_HOLD_MS = 1800;
  * giỏ có hàng thì chọn sẵn mã ở giỏ rồi tới giỏ, chưa có hàng thì tới sản phẩm. Có điều cần báo (mã chưa áp được, đã đổi mã
  * cũ, lỗi) thì giữ câu báo trên màn một lúc rồi mới sang giỏ.
  */
-export function useCouponUse() {
+export function useCouponUse(opts: CouponUseOptions = {}) {
+  const stayOnFailure = opts.stayOnFailure === true;
   const router = useRouter();
   const qc = useQueryClient();
   const cartWrite = useCartWrite();
@@ -69,6 +80,8 @@ export function useCouponUse() {
     busy.current = true;
     setUsingCode(code);
     clearHold();
+    // Câu lỗi của lần trước đang ở lại trên trang: lần mới bắt đầu thì bỏ nó, kẻo khách đọc lỗi cũ trong lúc mã mới đang áp.
+    if (stayOnFailure) setNotice(null);
     try {
       await run(code, onBeforeNavigate, epoch.current);
     } finally {
@@ -87,12 +100,18 @@ export function useCouponUse() {
         goToCart(onBeforeNavigate);
       }, NOTICE_HOLD_MS);
     };
+    // Thất bại: ở lại trang với nút "Tới giỏ hàng" (stayOnFailure) hoặc giữ câu báo rồi sang giỏ (mặc định).
+    const fail = (n: CouponNotice) => {
+      if (!stayOnFailure) return hold(n);
+      if (stale()) return;
+      setNotice({ ...n, cartLink: true });
+    };
     let before;
     try {
       before = await qc.fetchQuery({ queryKey: cartKey(), queryFn: getCart, staleTime: 15_000 });
     } catch (e) {
       // Không đọc được giỏ: không đoán là trống, đưa khách tới giỏ để thấy tình trạng thật.
-      hold({ code, text: couponUseCopy.notApplied(errMessage(e)), error: true });
+      fail({ code, text: couponUseCopy.notApplied(errMessage(e)), error: true });
       return;
     }
     if (stale()) return;
@@ -108,14 +127,18 @@ export function useCouponUse() {
       if (stale()) return;
       const outcome = couponUseOutcome(before.couponCode, code, cart);
       if (outcome.kind === 'ok') goToCart(onBeforeNavigate);
-      else hold({ code, text: outcome.text, error: outcome.kind === 'notApplied' });
+      else if (outcome.kind === 'notApplied') fail({ code, text: outcome.text, error: true });
+      else hold({ code, text: outcome.text, error: false });
     } catch (e) {
-      hold({ code, text: couponUseCopy.notApplied(errMessage(e)), error: true });
+      fail({ code, text: couponUseCopy.notApplied(errMessage(e)), error: true });
       // Máy chủ từ chối vì màn đã cũ (mã hết lượt, bị tắt, giỏ vừa đổi): câu báo đã hiện, giữ khoá tới khi giỏ, ví mã, số xem trước và báo giá mới về (xem `holdForCouponReload`);
       // nhả sớm thì chạm lần hai áp lại đúng mã vừa bị từ chối trên ví cũ. Mất mạng, 401 và 5xx: nhả ngay.
       if (serverRejectedState(e)) await holdForCouponReload(qc, cartWrite.reload());
     }
   };
 
-  return { copy, use, notice, cancel, usingCode };
+  /** Tới giỏ bằng tay (nút "Tới giỏ hàng" của câu báo lỗi). */
+  const toCart = () => goToCart();
+
+  return { copy, use, notice, cancel, usingCode, toCart };
 }

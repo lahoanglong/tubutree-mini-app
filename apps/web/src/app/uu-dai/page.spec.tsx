@@ -29,6 +29,9 @@ const state = vi.hoisted(() => ({
   history: [] as Record<string, unknown>[],
   flash: [] as Record<string, unknown>[],
   use: vi.fn(),
+  toCart: vi.fn(),
+  useOpts: vi.fn(),
+  useNotice: null as { code: string; text: string; error: boolean; cartLink?: boolean } | null,
   usingCode: null as string | null,
   getHold: new Map<string, Promise<unknown>>(),
   postHold: null as Promise<unknown> | null,
@@ -38,7 +41,12 @@ vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => state.phase }));
 vi.mock('@/lib/auth-context', () => ({
   useAuth: () => ({ user: state.phase === 'authenticated' ? { id: 'u1', pointsBalance: 120, pointsConvertedBalance: 0 } : null, retrySession: vi.fn() }),
 }));
-vi.mock('@/lib/use-coupon-use', () => ({ useCouponUse: () => ({ copy: vi.fn(), use: state.use, notice: null, cancel: vi.fn(), usingCode: state.usingCode }) }));
+vi.mock('@/lib/use-coupon-use', () => ({
+  useCouponUse: (opts?: unknown) => {
+    state.useOpts(opts);
+    return { copy: vi.fn(), use: state.use, notice: state.useNotice, cancel: vi.fn(), usingCode: state.usingCode, toCart: state.toCart };
+  },
+}));
 // useSearchParams theo dõi `state.search` qua một kho nhỏ để router.replace giả đổi được URL và trang vẽ lại như trong Next.
 vi.mock('next/navigation', async () => {
   const { useSyncExternalStore } = await import('react');
@@ -162,6 +170,9 @@ beforeEach(() => {
   state.history = [];
   state.flash = [];
   state.use.mockReset();
+  state.toCart.mockReset();
+  state.useOpts.mockReset();
+  state.useNotice = null;
   state.usingCode = null;
   state.getHold = new Map();
   state.postHold = null;
@@ -480,6 +491,23 @@ describe('/uu-dai — tab Mã của tôi', () => {
     const c = await mount('tab=wallet');
     click(byText(region(c, 'Mã của tôi')!, 'button', 'Dùng ngay'));
     expect(state.use).toHaveBeenCalledWith('WELCOME20');
+  });
+
+  it('CP-2: "Dùng ngay" lỗi ở Mã của tôi → chế độ ở lại, câu lỗi role=alert kèm nút "Tới giỏ hàng" (toCart), không tự sang giỏ', async () => {
+    state.useNotice = { code: 'WELCOME20', text: 'Chưa chọn sẵn được mã: Đơn tối thiểu 150.000đ', error: true, cartLink: true };
+    const c = await mount('tab=wallet');
+    expect(state.useOpts).toHaveBeenCalledWith({ stayOnFailure: true });
+    const mine = region(c, 'Mã của tôi')!;
+    expect(mine.querySelector('[role="alert"]')!.textContent).toContain('Chưa chọn sẵn được mã: Đơn tối thiểu 150.000đ');
+    click(byText(mine, 'button', 'Tới giỏ hàng'));
+    expect(state.toCart).toHaveBeenCalledTimes(1);
+    expect(state.push).not.toHaveBeenCalled();
+  });
+
+  it('CP-2: câu báo không cartLink (Đã đổi sang mã…) không có nút Tới giỏ hàng', async () => {
+    state.useNotice = { code: 'WELCOME20', text: 'Đã đổi sang mã WELCOME20', error: false };
+    const c = await mount('tab=wallet');
+    expect(byText(region(c, 'Mã của tôi')!, 'button', 'Tới giỏ hàng')).toBeFalsy();
   });
 
   it('ví rỗng: câu hướng dẫn và nút "Nhận thêm mã" chuyển sang tab Săn mã', async () => {
