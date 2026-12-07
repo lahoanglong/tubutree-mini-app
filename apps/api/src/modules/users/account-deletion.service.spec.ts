@@ -578,7 +578,7 @@ describe('AccountDeletionService.anonymize — bình luận bài Cẩm nang (Opu
   const mk = () => {
     const order: string[] = [];
     const tx: any = {
-      user: { update: jest.fn(), updateMany: noop }, referralTouch: { updateMany: noop }, address: { updateMany: noop }, order: { updateMany: noop }, orderStaffNote: { deleteMany: noop },
+      user: { update: jest.fn(), updateMany: noop }, referralTouch: { updateMany: noop }, address: { updateMany: noop }, order: { updateMany: noop }, orderStaffNote: { deleteMany: noop }, mssOrderMirrorOutbox: { updateMany: noop },
       refreshToken: { updateMany: noop }, mssCartEvent: { findMany: jest.fn().mockResolvedValue([]), createMany: noop, deleteMany: noop }, dealerApplication: { updateMany: noop }, storefront: { updateMany: noop },
       $executeRaw: jest.fn().mockImplementation(() => { order.push('raw'); return Promise.resolve(0); }),
       supportConversation: { findUnique: jest.fn().mockResolvedValue(null), delete: jest.fn() }, supportRetiredCode: { upsert: jest.fn() }, supportMessage: { deleteMany: jest.fn() }, supportForward: { deleteMany: jest.fn() },

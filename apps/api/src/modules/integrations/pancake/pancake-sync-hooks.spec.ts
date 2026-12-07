@@ -361,7 +361,6 @@ describe('PancakeSyncHooks.afterCodSwitch', () => {
   });
 });
 
-<<<<<<< HEAD
 describe('PancakeSyncHooks: đọc đơn lỗi không làm mất lệnh im lặng (P-T-409)', () => {
   const failLookup = (t: ReturnType<typeof setup>) => {
     const log = {
@@ -403,7 +402,9 @@ describe('PancakeSyncHooks: đọc đơn lỗi không làm mất lệnh im lặn
     await t.hooks.afterCodSwitch('o1');
     expect(error).not.toHaveBeenCalled();
     expect(t.queue.added.map((j) => j.name)).toEqual(['cod-switch']);
-=======
+  });
+});
+
 describe('PancakeSyncHooks.afterLocalCancel: bản sao MSS (pancake_order_id ghi sau lần touch của setStatus)', () => {
   const touch = jest.fn().mockResolvedValue('recorded');
   beforeEach(() => {
@@ -428,6 +429,5 @@ describe('PancakeSyncHooks.afterLocalCancel: bản sao MSS (pancake_order_id ghi
     const t = setup({ status: 'CANCELLED' });
     await t.hooks.afterLocalCancel('o1', { kind: 'CONFIRMED', cancelStatus: 'CANCELLED' } as never);
     expect(touch).not.toHaveBeenCalled();
->>>>>>> 147c25b17 (feat(tubu-w343d): job đối soát outbox phản chiếu MSS (đơn đổi lúc cờ tắt / mất touch), re-touch sau afterLocalCancel, tên khách ghép đúng SĐT người nhận)
   });
 });
