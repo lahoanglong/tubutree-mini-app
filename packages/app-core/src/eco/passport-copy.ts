@@ -34,7 +34,7 @@ export const PASSPORT_COPY = {
   stampDone: 'đã đạt',
   stampTodo: 'chưa đạt',
   howOpen: 'Cách tính',
-  'how.plastic': 'Nhựa giảm: số gam nhà bán đã kê và Tubu đã duyệt cho từng món, nhân số món trong đơn đã giao, trừ món đã trả hoặc đang chờ trả.',
+  'how.plastic': 'Nhựa giảm: số gam Tubu đã duyệt cho từng món, nhân số món trong đơn đã giao, trừ món đã trả hoặc đang chờ trả.',
   'how.refill': 'Can refill: số món dạng can refill trong đơn đã giao, trừ món đã trả.',
   'how.waste': 'Đổi rác: các lần đổi đã hoàn tất; khối lượng là số nhân viên nhận nhân gam mỗi món, món chưa có gam chỉ đếm số lượng.',
   'how.trees': 'Cây: cây bạn đã cam kết ở Vườn Xanh; đã trồng là cây đối tác trồng cây đã xác nhận.',
