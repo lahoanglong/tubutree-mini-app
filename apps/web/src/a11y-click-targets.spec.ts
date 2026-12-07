@@ -57,3 +57,45 @@ describe('vùng bấm không phải <button> có role + bàn phím (D8-8)', () =
     expect(weak(file)).toEqual([]);
   });
 });
+
+describe('UX-10: link giữa câu ở /dang-nhap không làm câu vỡ dòng', () => {
+  const src = fs.readFileSync(path.join(here, 'app/dang-nhap/page.tsx'), 'utf8');
+  const sf = ts.createSourceFile('page.tsx', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const sentenceClass = /SENTENCE_LINK\s*=\s*'([^']*)'/.exec(src)?.[1] ?? '';
+
+  /** Mọi <a>/<Link> nằm TRONG một <p> (link giữa câu) và lớp của nó. */
+  function linksInParagraphs(): { tag: string; cls: string; text: string }[] {
+    const out: { tag: string; cls: string; text: string }[] = [];
+    const walk = (n: ts.Node, inP: boolean) => {
+      const isP = ts.isJsxElement(n) && n.openingElement.tagName.getText(sf) === 'p';
+      if (ts.isJsxElement(n) && inP && ['a', 'Link'].includes(n.openingElement.tagName.getText(sf))) {
+        const cls = n.openingElement.attributes.properties.filter(ts.isJsxAttribute).find((a) => a.name.getText(sf) === 'className')?.initializer?.getText(sf) ?? '';
+        out.push({ tag: n.openingElement.tagName.getText(sf), cls, text: n.children.map((c) => c.getText(sf)).join('').trim() });
+      }
+      ts.forEachChild(n, (c) => walk(c, inP || isP));
+    };
+    walk(sf, false);
+    return out;
+  }
+
+  it('lớp link giữa câu: inline thường + tubu-hit-44, KHÔNG inline-flex / min-h-11 (làm "Chính sách bảo mật." rớt xuống dòng riêng)', () => {
+    expect(sentenceClass).toContain('tubu-hit-44');
+    expect(sentenceClass).not.toMatch(/inline-flex|min-h-|\bflex\b|block/);
+  });
+
+  it('mọi link trong câu (Mở trên Zalo, Điều khoản, Chính sách bảo mật) dùng SENTENCE_LINK; INLINE_LINK chỉ còn cho nút đứng riêng', () => {
+    const links = linksInParagraphs();
+    expect(links.map((l) => l.text)).toEqual(expect.arrayContaining(['Mở trên Zalo', 'Điều khoản', 'Chính sách bảo mật']));
+    for (const l of links) expect([l.text, l.cls]).toEqual([l.text, '{SENTENCE_LINK}']);
+    const uses: string[] = [];
+    const visit = (n: ts.Node) => {
+      const opening = ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n) ? n : null;
+      const cls = opening?.attributes.properties.filter(ts.isJsxAttribute).find((x) => x.name.getText(sf) === 'className')?.initializer?.getText(sf) ?? '';
+      if (opening && /\bINLINE_LINK\b/.test(cls)) uses.push(opening.tagName.getText(sf));
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+    expect(uses.length).toBeGreaterThan(0);
+    expect(uses.every((t) => t === 'button')).toBe(true);
+  });
+});
