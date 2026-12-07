@@ -164,20 +164,27 @@ function GuestOverview({ items }: { items: readonly WasteItemDTO[] | undefined }
   );
 }
 
-/** Điện thoại: thanh dính đáy như Mini App; từ md trở lên là thẻ nằm cuối trang. */
+/** Điện thoại: lý do cần SĐT nằm đầu trang (không chiếm thanh dính che nội dung); từ md trở lên nằm trong thẻ cuối trang cùng nút. */
+function GuestWhyNote() {
+  return <p className="text-sm text-stone-700 md:hidden">{wasteGuestCopy.whyPhone}</p>;
+}
+
+/** Điện thoại: thanh dính đáy chỉ còn nút (như Mini App); từ md trở lên là thẻ nằm cuối trang. */
 function GuestLogin() {
-  const body = (
-    <div className="flex items-center gap-3 max-md:flex-col max-md:items-stretch max-md:gap-2">
-      <p className="min-w-0 flex-1 text-sm text-stone-700">{wasteGuestCopy.whyPhone}</p>
-      <Link href={loginHref('/doi-rac')} className={`${ui.btnPrimary} flex-none max-md:w-full`}>
-        {wasteGuestCopy.loginButton}
-      </Link>
-    </div>
+  const button = (
+    <Link href={loginHref('/doi-rac')} className={`${ui.btnPrimary} flex-none max-md:w-full`}>
+      {wasteGuestCopy.loginButton}
+    </Link>
   );
   return (
     <>
-      <div className={`hidden p-4 md:block ${skin.card}`}>{body}</div>
-      <StickyActionBar label="Đăng nhập để đổi rác">{body}</StickyActionBar>
+      <div className={`hidden p-4 md:block ${skin.card}`}>
+        <div className="flex items-center gap-3">
+          <p className="min-w-0 flex-1 text-sm text-stone-700">{wasteGuestCopy.whyPhone}</p>
+          {button}
+        </div>
+      </div>
+      <StickyActionBar label="Đăng nhập để đổi rác">{button}</StickyActionBar>
     </>
   );
 }
@@ -265,6 +272,7 @@ export function RecycleHome() {
     const guestItems = catalogueQ.data?.filter((i) => i.status !== 'HIDDEN').sort((a, b) => a.sortOrder - b.sortOrder);
     return (
       <Shell>
+        <GuestWhyNote />
         <GuestOverview items={catalogueQ.isError ? [] : guestItems} />
         <GuestLogin />
       </Shell>
@@ -316,6 +324,7 @@ export function RecycleHome() {
     return (
       <Shell>
         {deskRow && <div className={skin.card}>{deskRow}</div>}
+        <GuestWhyNote />
         <GuestOverview items={catalogueQ.isError ? [] : guestItems} />
         <GuestLogin />
       </Shell>
