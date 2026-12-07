@@ -90,6 +90,10 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261204130000_tubu_w424_waste_received_over_declared',
   // Chỉ mở rộng danh sách giá trị của CHECK nguồn đồng ý nhận tin (không đổi dữ liệu, không thêm cột): image cũ ghi footer_signup/post_order vốn bị CHECK cũ từ chối, CHECK mới nhận hết.
   '20261205000100_tubu_w302_notify_consent_source',
+  // Đợt r14: bảng mới `game_action_keys` (khoá chống gửi trùng cho game spin / streak-freeze), rỗng lúc tạo, không FK, không đụng bảng cũ, kèm hai chỉ mục trên bảng mới; image cũ không đọc, không ghi.
+  '20261207090000_tubu_game_action_keys',
+  // Chỉ thêm dữ liệu cấu hình: một mẫu thông báo và cờ notify.review_notice_enabled (tắt), INSERT ... ON CONFLICT DO NOTHING; không đổi schema, image cũ không đọc.
+  '20261207130000_tubu_w361_external_points_review_notice',
 ];
 
 /**
