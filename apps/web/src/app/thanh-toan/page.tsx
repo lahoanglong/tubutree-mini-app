@@ -63,7 +63,7 @@ import {
   pickPaymentMethod,
 } from '@/lib/checkout-rules';
 import { clearCheckoutSelection, recallCheckoutSelection, reconcileSelection } from '@/lib/checkout-selection';
-import { bankPaymentHref } from '@/lib/order-view';
+import { bankPaymentHref } from '@/lib/order-links';
 import { ui, uiBar } from '@/lib/guest-ui';
 import { invalidateBalances } from '@/lib/balances';
 import { ApiError, NetworkError } from '@/lib/client-api';

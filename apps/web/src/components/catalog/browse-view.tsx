@@ -18,7 +18,6 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { browseText } from '@/lib/browse-text';
 import { categoryEntries, segmentLabel, type CategoryEntry } from '@/lib/browse-categories';
 import { coreHttp } from '@/lib/core-http';
-import { EmptyState } from '@/components/mini/empty-state';
 import { Chip } from '@/components/mini/chip';
 import { trackWebEvent } from '@/lib/analytics';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -62,6 +61,8 @@ import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 // Sheet lọc và danh sách gợi ý chỉ hiện sau khi khách chạm: tách khỏi JS tải lần đầu của /san-pham. Hai chunk được nạp ngay khi mã trang chạy trên trình
 // duyệt (trước cả hydrate), để chạm "Lọc" hay ô tìm (vào từ ô tìm của Trang chủ, `?focus=search`) lần đầu không phải chờ thêm một lượt mạng.
 // Lượt nạp sớm lỗi (mạng chập chờn) không báo lỗi riêng: lượt nạp của chính thành phần sẽ ném và khung lỗi tự tải lại trang một lần (`useChunkRecovery`).
+// Màn "không có kết quả" chỉ vẽ khi danh sách rỗng: chunk riêng, không tính vào JS tải lần đầu của danh mục.
+const EmptyState = dynamic(() => import('@/components/mini/empty-state').then((m) => m.EmptyState));
 const FilterSheet = dynamic(() => import('./filter-sheet').then((m) => m.FilterSheet), { ssr: false });
 const SuggestList = dynamic(() => import('./suggest-list').then((m) => m.SuggestList), { ssr: false });
 if (typeof window !== 'undefined') {

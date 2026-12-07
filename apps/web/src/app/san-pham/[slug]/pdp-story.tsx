@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useCallback, useMemo } from 'react';
 import type { ProductDetail as CoreProductDetail } from '@tubutree/app-core/api/catalog';
 import { storyProductWithoutLead } from '@tubutree/app-core/commerce/pdp-info';
@@ -7,11 +8,13 @@ import { hasOwnStory, resolveStoryConfig } from '@tubutree/app-core/commerce/pro
 import { ecoFactLines } from '@tubutree/app-core/eco/fact-lines';
 import { pdpShownEcoKinds } from '@tubutree/app-core/commerce/pdp-highlights';
 import { resolveStoryV2 } from '@tubutree/app-core/commerce/story-v2';
-import { ProductStoryShowcase } from '@/components/mini/product-story-showcase';
-import { StoryScenesV2 } from '@/components/mini/story-scenes-v2';
 import { usePdpSelection } from '@/components/pdp-selection';
 import type { ProductDetail } from '@/lib/api';
 import { pdpBand } from './pdp-sections';
+
+// Dải câu chuyện nằm dưới trang và chỉ có ở món có câu chuyện riêng: hai khối nặng này tải ở chunk riêng (vẫn dựng ở máy chủ, nên HTML và SEO giữ nguyên) để không tính vào JS tải lần đầu của trang chi tiết.
+const ProductStoryShowcase = dynamic(() => import('@/components/mini/product-story-showcase').then((m) => m.ProductStoryShowcase));
+const StoryScenesV2 = dynamic(() => import('@/components/mini/story-scenes-v2').then((m) => m.StoryScenesV2));
 
 /**
  * Dải câu chuyện sản phẩm trên trang chi tiết: MỘT bản ở phần dưới trang (sau Thành phần), mọi khổ. Chỉ vẽ khi sản phẩm có câu chuyện riêng đang bật
