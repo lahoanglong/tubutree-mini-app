@@ -74,7 +74,7 @@ export class CartController {
   @Post('coupon')
   @Throttle({ default: { ttl: 60_000, limit: 10 } })
   async applyCoupon(@CurrentUser('sub') userId: string, @Body() dto: ApplyCouponDto, @Query() q: CartQueryDto) {
-    return this.present(userId, this.cart.applyCoupon(userId, dto.code, q.storefrontSlug));
+    return this.present(userId, this.cart.applyCoupon(userId, dto.code, q.storefrontSlug, dto.auto === true));
   }
 
   /** Chọn quà tặng dùng thử 0đ (hoặc `variationId: null` = không nhận quà); trả lại giỏ như mọi thao tác giỏ khác. */

@@ -1314,11 +1314,12 @@ export class CheckoutService {
    * (đọc gộp cho cả ví) và cùng phí giao. Không có `addressId` (trang giỏ, chưa có phí giao) thì không tính phần freeship.
    * Chỉ đọc: không áp mã vào giỏ, không ghi lượt dùng, không khoá.
    */
-  async couponPreviews(userId: string, dto: CouponPreviewDto): Promise<CouponPreviewsResponse> {
+  async couponPreviews(userId: string, dto: CouponPreviewDto, opts: { assumeShipping?: boolean } = {}): Promise<CouponPreviewsResponse> {
     const { storefront } = await this.resolveAttribution(userId, { storefrontSlug: dto.storefrontSlug });
     const cart = await this.checkoutLines(userId, dto.itemIds);
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
-    const withShipping = !!dto.addressId;
+    // `assumeShipping`: tự áp mã thành viên cần biết mã freeship tiết kiệm bao nhiêu khi CHƯA có địa chỉ (phí giao không phụ thuộc địa chỉ, xem shipmentTerms): cùng số với thanh toán.
+    const withShipping = !!dto.addressId || !!opts.assumeShipping;
     if (dto.addressId) await this.deliveryAddress(userId, dto.addressId);
     const base = await this.couponBase(cart.items, storefront?.slug, userId);
 

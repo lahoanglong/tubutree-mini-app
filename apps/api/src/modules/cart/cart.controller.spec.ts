@@ -56,7 +56,7 @@ describe('CartController — không lộ ID chủ gian hàng (R2-MERCHANT-14)', 
     expect(svc.addItem).toHaveBeenCalledWith('u1', { variationId: 'v1', quantity: 1 }, 'shop-a');
     expect(svc.updateItem).toHaveBeenCalledWith('u1', 'i1', 2, 'shop-a');
     expect(svc.removeItem).toHaveBeenCalledWith('u1', 'i1', 'shop-a');
-    expect(svc.applyCoupon).toHaveBeenCalledWith('u1', 'X', 'shop-a');
+    expect(svc.applyCoupon).toHaveBeenCalledWith('u1', 'X', 'shop-a', false);
     expect(svc.removeCoupon).toHaveBeenCalledWith('u1', 'shop-a');
   });
 

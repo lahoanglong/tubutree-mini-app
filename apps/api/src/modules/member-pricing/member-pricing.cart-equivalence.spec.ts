@@ -6,6 +6,9 @@ import type { LoyaltyService } from '../loyalty/loyalty.service';
 import type { ComboService } from '../storefront/combo.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 import type { PrismaService } from '../../prisma/prisma.service';
+import { BadRequestException } from '@nestjs/common';
+import type { CheckoutService } from '../checkout/checkout.service';
+import { combinedRedeemCap } from '../pricing/redeem-cap';
 import { MemberAutoCouponService } from './member-auto-coupon.service';
 import { MEMBER_PRICE_FLAG, MemberPricingService, type WalletCoupon } from './member-pricing.service';
 
@@ -21,7 +24,7 @@ const FUTURE = new Date('2027-12-31T00:00:00.000Z');
 interface Row {
   id: string;
   code: string;
-  type: 'PERCENT' | 'AMOUNT';
+  type: 'PERCENT' | 'AMOUNT' | 'FREESHIP';
   value: number;
   minOrder: number | null;
   maxDiscount: number | null;
@@ -57,6 +60,8 @@ interface Scenario {
   /** Số sản phẩm cùng giá (p1..pn) trong danh mục để hỏi giá. */
   n?: number;
   flag?: boolean;
+  /** Tiền giao được miễn khi dùng mã FREESHIP (phí giao của giỏ nhỏ dưới ngưỡng). */
+  shipFee?: number;
   /** Giá thấp hơn giá giỏ thu là KHÔNG được; bằng nhau là yêu cầu khi true. */
   exact: boolean;
   expectItem: boolean;
@@ -95,9 +100,10 @@ function build(sc: Scenario) {
     couponClaim: { findMany: jest.fn().mockResolvedValue([]) },
     cart: {
       findUnique: jest.fn(async () => ({ id: 'c1', couponCode: cartCoupon, couponSource, user: { ...userFacts, _count: { orders: 1 } } })),
-      updateMany: jest.fn(async ({ where, data }: { where: { couponCode?: string | null; couponSource?: string | null }; data: { couponCode?: string | null; couponSource?: string | null } }) => {
+      updateMany: jest.fn(async ({ where, data }: { where: { couponCode?: string | null; couponSource?: string | null; NOT?: { couponSource?: string | null } }; data: { couponCode?: string | null; couponSource?: string | null } }) => {
         if (where.couponCode !== undefined && where.couponCode !== cartCoupon) return { count: 0 };
         if (where.couponSource !== undefined && where.couponSource !== couponSource) return { count: 0 };
+        if (where.NOT?.couponSource !== undefined && where.NOT.couponSource === couponSource) return { count: 0 };
         if (data.couponCode !== undefined) cartCoupon = data.couponCode;
         if (data.couponSource !== undefined) couponSource = data.couponSource;
         return { count: 1 };
@@ -154,7 +160,22 @@ function build(sc: Scenario) {
       (n, model) => n + Object.values(model).reduce((m, fn) => m + (fn.mock?.calls.length ?? 0), 0),
       0,
     );
-  const auto = new MemberAutoCouponService(member, cart, config);
+  // Xem trước mã của thanh toán (CheckoutService.couponPreviews) dựng từ CouponsService THẬT + phí giao cố định của kịch bản; logic thật của hàm đó có spec riêng.
+  const checkout = {
+    couponPreviews: jest.fn(async () => {
+      const held = sc.coupons.map((c) => c.code);
+      const results = await coupons.previewMany(held, USER, sc.price, [{ productId: 'p1', total: sc.price }]);
+      const cap = combinedRedeemCap(sc.price, sc.redeemPct ?? 0.2);
+      return {
+        coupons: [...results].map(([code, r]) =>
+          r instanceof BadRequestException
+            ? { code, eligible: false, discount: 0 }
+            : { code, eligible: true, discount: Math.min(r.discount, cap), ...(r.freeship ? { freeshipSaving: sc.shipFee ?? 0 } : {}) },
+        ),
+      };
+    }),
+  } as unknown as CheckoutService;
+  const auto = new MemberAutoCouponService(member, cart, checkout, config);
   auto.onModuleInit();
   return {
     member,
@@ -162,6 +183,7 @@ function build(sc: Scenario) {
     queries,
     cart,
     auto,
+    checkout,
     lines,
     prisma,
     state: () => ({ code: cartCoupon, source: couponSource }),
@@ -341,6 +363,111 @@ describe('tự áp mã thành viên khi THÊM hàng: tổng giỏ = giá đã hi
     h.setState('LOW', null);
     await h.cart.setAutoCoupon(USER, 'HIGH', { code: null, source: null });
     expect(h.state()).toEqual({ code: 'LOW', source: null });
+  });
+
+  it('HIGH: ví GIAM12 + mã FREESHIP tiết kiệm 25.000đ (giỏ 120.000đ dưới ngưỡng, phí giao 25.000đ): KHÔNG tự áp GIAM12 (khách trả 120.000đ như khi cờ tắt)', async () => {
+    const h = build({ ...base, coupons: [row('GIAM12', 'AMOUNT', 12_000), row('FS25', 'FREESHIP', 0)], shipFee: 25_000 });
+    await h.auto.apply(USER, undefined);
+    expect(h.state().code).toBeNull();
+  });
+
+  it('mã freeship chỉ tiết kiệm 5.000đ, GIAM12 giảm 12.000đ: tự áp GIAM12 (tổng tiết kiệm lớn hơn)', async () => {
+    const h = build({ ...base, coupons: [row('GIAM12', 'AMOUNT', 12_000), row('FS5', 'FREESHIP', 0)], shipFee: 5_000 });
+    await h.auto.apply(USER, undefined);
+    expect(h.state()).toEqual({ code: 'GIAM12', source: 'AUTO' });
+  });
+
+  it('mã freeship tiết kiệm đúng bằng GIAM12 (hoà): tự áp GIAM12, khách trả như nhau', async () => {
+    const h = build({ ...base, coupons: [row('GIAM12', 'AMOUNT', 12_000), row('AFS', 'FREESHIP', 0)], shipFee: 12_000 });
+    await h.auto.apply(USER, undefined);
+    expect(h.state().code).toBe('GIAM12');
+  });
+
+  it('MED: mã AUTO cũ đã hết hạn (không còn trong ví): thêm hàng vẫn ghi được mã tốt nhất, không để giỏ trống mã', async () => {
+    const h = build(base);
+    h.setState('OLD10', 'AUTO');
+    await h.auto.apply(USER, undefined);
+    expect(h.state()).toEqual({ code: 'HIGH', source: 'AUTO' });
+  });
+
+  it('MED: giỏ đổi ô mã GIỮA lúc tính và lúc ghi (mã AUTO bị gỡ): đọc lại trước khi ghi nên vẫn ghi đúng', async () => {
+    const h = build(base);
+    h.setState('OLD10', 'AUTO');
+    h.checkout.couponPreviews = jest.fn(async () => {
+      h.setState(null, 'AUTO');
+      return { coupons: [{ code: 'HIGH', eligible: true, discount: 15_000 }, { code: 'LOW', eligible: true, discount: 5_000 }] };
+    }) as never;
+    const spy = jest.spyOn(h.cart, 'setAutoCoupon');
+    await h.auto.apply(USER, undefined);
+    expect(h.state()).toEqual({ code: 'HIGH', source: 'AUTO' });
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('LOW: ghi hụt vì lần thêm đồng thời: tính lại đúng một lần rồi ghi', async () => {
+    const h = build(base);
+    const spy = jest.spyOn(h.cart, 'setAutoCoupon').mockResolvedValueOnce(false);
+    await h.auto.apply(USER, undefined);
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(h.state()).toEqual({ code: 'HIGH', source: 'AUTO' });
+  });
+
+  it('LOW: ghi hụt hai lần liên tiếp thì thôi, không lặp vô hạn', async () => {
+    const h = build(base);
+    const spy = jest.spyOn(h.cart, 'setAutoCoupon').mockResolvedValue(false);
+    await h.auto.apply(USER, undefined);
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it('MED: /me/member-prices báo autoApply theo trạng thái ô mã của giỏ (chỉ hứa "tự áp" khi true)', async () => {
+    const h = build(base);
+    const flag = async () => (await h.member.prices(USER, ['p1'])).autoApply;
+    expect(await flag()).toBe(true);
+    h.setState('X', 'AUTO');
+    expect(await flag()).toBe(true);
+    h.setState('X', null);
+    expect(await flag()).toBe(false);
+    h.setState(null, 'OFF');
+    expect(await flag()).toBe(false);
+  });
+
+  it('thanh toán tự áp mã (client gửi auto): lưu nguồn AUTO để lần sau thay được; khách tự nhập: nguồn NULL', async () => {
+    const h = build(base);
+    await h.cart.applyCoupon(USER, 'LOW', undefined, true);
+    expect(h.state()).toEqual({ code: 'LOW', source: 'AUTO' });
+    await h.cart.applyCoupon(USER, 'HIGH');
+    expect(h.state()).toEqual({ code: 'HIGH', source: null });
+  });
+
+  it('gỡ mã: mã tự áp => OFF; mã khách chọn => NULL; OFF giữ nguyên', async () => {
+    const h = build(base);
+    h.setState('HIGH', 'AUTO');
+    await h.cart.removeCoupon(USER);
+    expect(h.state()).toEqual({ code: null, source: 'OFF' });
+    await h.cart.removeCoupon(USER);
+    expect(h.state()).toEqual({ code: null, source: 'OFF' });
+    h.setState('LOW', null);
+    await h.cart.removeCoupon(USER);
+    expect(h.state()).toEqual({ code: null, source: null });
+  });
+
+  it('LOW: đặt một phần giỏ (removeItems) mở lại việc tự áp; mã đang có không bị đổi', async () => {
+    const h = build(base);
+    h.setState(null, 'OFF');
+    await h.cart.removeItems(USER, ['ci1']);
+    expect(h.state()).toEqual({ code: null, source: null });
+    h.setState('LOW', null);
+    await h.cart.removeItems(USER, ['ci1']);
+    expect(h.state()).toEqual({ code: 'LOW', source: null });
+  });
+
+  it('LOW: xoá dòng / đổi số lượng chạy lại móc tự áp', async () => {
+    const h = build(base);
+    const hook = jest.fn(async () => undefined);
+    h.cart.setAfterAddHook(hook);
+    const anyCart = h.cart as unknown as { ensureCart: () => Promise<string> };
+    anyCart.ensureCart = async () => 'c1';
+    await h.cart.removeItem(USER, 'ci1');
+    expect(hook).toHaveBeenCalledTimes(1);
   });
 
   it('lỗi của việc tự áp không làm hỏng việc thêm giỏ', async () => {

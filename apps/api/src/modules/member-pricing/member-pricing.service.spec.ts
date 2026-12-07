@@ -92,6 +92,7 @@ function setup(over: SetupOver = {}) {
     user: { findUnique: jest.fn().mockResolvedValue(over.user === undefined ? { id: 'u1', phone: '0900000001', zaloId: 'z1', phoneVerifiedAt: null, isBlocked: false, mergedIntoId: null, tierId: null } : over.user) },
     order: { findFirst: jest.fn().mockResolvedValue(over.orders ? { id: 'o1' } : null) },
     posPointCredit: { findFirst: jest.fn().mockResolvedValue(over.pos ? { id: 'c1' } : null) },
+    cart: { findUnique: jest.fn().mockResolvedValue(null) },
     product: {
       findMany: jest.fn().mockResolvedValue(
         over.products ?? [
@@ -223,12 +224,12 @@ describe('MemberPricingService.prices: khách cũ', () => {
 
   it('sản phẩm không có mã giảm được: không có dòng, nhưng eligible vẫn true', async () => {
     const { svc } = setup({ orders: true, wallet: [coupon({ products: [{ id: 'p9', name: 'X' }] })] });
-    await expect(svc.prices('u1', ['p1'])).resolves.toEqual({ eligible: true, label: 'AFTER_VOUCHER', items: [] });
+    await expect(svc.prices('u1', ['p1'])).resolves.toEqual({ eligible: true, label: 'AFTER_VOUCHER', autoApply: true, items: [] });
   });
 
   it('ví rỗng: eligible=true, không có dòng', async () => {
     const { svc } = setup({ orders: true, wallet: [] });
-    await expect(svc.prices('u1', ['p1'])).resolves.toEqual({ eligible: true, label: 'AFTER_VOUCHER', items: [] });
+    await expect(svc.prices('u1', ['p1'])).resolves.toEqual({ eligible: true, label: 'AFTER_VOUCHER', autoApply: true, items: [] });
   });
 
   it('id lặp chỉ tính một lần; id không tồn tại bị bỏ qua', async () => {

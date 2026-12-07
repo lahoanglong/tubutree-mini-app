@@ -404,6 +404,8 @@ export class CartService {
     return {
       items: lines,
       couponCode,
+      // Nguồn của mã (NULL = khách chọn, 'AUTO' = tự áp, 'OFF' = khách đã gỡ mã tự áp): thanh toán chỉ được thay mã AUTO.
+      couponSource: (cart as { couponSource?: string | null }).couponSource ?? null,
       couponNotice,
       ...(couponShortfall !== undefined ? { couponShortfall } : {}),
       couponRemoved,
@@ -697,12 +699,15 @@ export class CartService {
       // Chỉ tăng số lượng mới tính là "đổi giỏ": xoá hay giảm món là dọn giỏ, không mở lại vòng nhắc giỏ bỏ quên (tin trong app không có trần tần suất).
       if (quantity > item.quantity) await this.touchCart(this.prisma, cartId);
     }
+    // Đổi số lượng/xoá dòng cũng có thể làm mã tự áp không còn là mã tốt nhất (hoặc không còn dùng được): móc tự tính lại, chỉ chạm mã AUTO hoặc ô mã trống.
+    await this.runAfterAdd(userId, storefrontSlug);
     return this.getCart(userId, storefrontSlug);
   }
 
   async removeItem(userId: string, itemId: string, storefrontSlug?: string) {
     const cartId = await this.ensureCart(userId);
     await this.prisma.cartItem.deleteMany({ where: { id: itemId, cartId } });
+    await this.runAfterAdd(userId, storefrontSlug);
     return this.getCart(userId, storefrontSlug);
   }
 
@@ -729,6 +734,8 @@ export class CartService {
     const cart = await db.cart.findUnique({ where: { userId } });
     if (!cart) return;
     await db.cartItem.deleteMany({ where: { cartId: cart.id, id: { in: itemIds } } });
+    // Đặt xong MỘT PHẦN giỏ cũng mở lại việc tự áp mã cho các lần thêm sau (OFF chỉ thuộc về lần giỏ trước).
+    if (cart.couponSource === 'OFF') await db.cart.update({ where: { id: cart.id }, data: { couponSource: null } });
   }
 
   /**
@@ -747,7 +754,7 @@ export class CartService {
     });
   }
 
-  async applyCoupon(userId: string, code: string, storefrontSlug?: string) {
+  async applyCoupon(userId: string, code: string, storefrontSlug?: string, auto = false) {
     const slug = await this.attributedSlug(userId, storefrontSlug);
     const cart = await this.priceCart(userId, undefined);
     // Validate trên base KHÔNG flash và TRỪ combo (khớp getCart và checkout) — tránh apply rồi bị strip ngay, hoặc báo "đã áp
@@ -763,7 +770,7 @@ export class CartService {
       // Combo chỉ áp khi giỏ đủ bộ sản phẩm của nó: mua một phần giỏ ("Mua ngay", bỏ chọn món) phần hàng tính mã có thể CAO hơn cả giỏ.
       // Mã chỉ hụt đơn tối thiểu vì combo (trước combo vẫn đạt) thì giữ lại, giỏ báo giảm 0đ kèm lời báo như mã đang giữ.
       if (err instanceof CouponMinOrderError && hasCombo && (await this.meetsMinOrderBeforeCombo(normalized, userId, cart.items))) {
-        await this.prisma.cart.upsert({ where: { userId }, update: { couponCode: normalized, couponSource: null }, create: { userId, couponCode: normalized } });
+        await this.prisma.cart.upsert({ where: { userId }, update: { couponCode: normalized, couponSource: auto ? 'AUTO' : null }, create: { userId, couponCode: normalized, couponSource: auto ? 'AUTO' : null } });
         return this.priceCart(userId, slug);
       }
       if (err instanceof CouponMinOrderError && (await this.meetsMinOrderWithFlash(normalized, userId, cart, hasCombo))) {
@@ -779,7 +786,7 @@ export class CartService {
       }
       throw err;
     }
-    await this.prisma.cart.upsert({ where: { userId }, update: { couponCode: normalized, couponSource: null }, create: { userId, couponCode: normalized } });
+    await this.prisma.cart.upsert({ where: { userId }, update: { couponCode: normalized, couponSource: auto ? 'AUTO' : null }, create: { userId, couponCode: normalized, couponSource: auto ? 'AUTO' : null } });
     return this.priceCart(userId, slug);
   }
 
@@ -842,34 +849,19 @@ export class CartService {
     return { code: cart?.couponCode ?? null, source: cart?.couponSource ?? null, lines: items.map((i) => ({ productId: i.variation.productId, variationId: i.variationId })) };
   }
 
-  /** Số tiền từng mã thật sự giảm trên giỏ hiện tại, cùng phần hàng tính mã và cùng trần như `priceCart`. Mã bị từ chối không có trong kết quả. */
-  async couponDiscounts(userId: string, codes: readonly string[], storefrontSlug?: string): Promise<Map<string, number>> {
-    const slug = await this.attributedSlug(userId, storefrontSlug);
-    const cart = await this.priceCart(userId, slug);
-    const cap = combinedRedeemCap(cart.subtotal, await loadRedeemPct(this.config));
-    const out = new Map<string, number>();
-    for (const code of codes) {
-      const { goodsAfterCombo, couponLines } = await this.couponBaseAfterCombo(cart.items, userId, slug, { code });
-      try {
-        const r = await this.coupons.validateAndCompute(code, userId, goodsAfterCombo, couponLines);
-        out.set(code, Math.min(r.discount, goodsAfterCombo, cap));
-      } catch (err) {
-        if (!(err instanceof BadRequestException)) throw err;
-      }
-    }
-    return out;
-  }
-
   /** Ghi mã tự áp CHỈ khi ô mã vẫn y như lúc đã đọc: khách vừa chọn hoặc gỡ mã ở tab khác thì thôi. */
-  async setAutoCoupon(userId: string, code: string, previous: { code: string | null; source: string | null }): Promise<void> {
-    await this.prisma.cart.updateMany({ where: { userId, couponCode: previous.code, couponSource: previous.source }, data: { couponCode: code, couponSource: 'AUTO' } });
+  async setAutoCoupon(userId: string, code: string, previous: { code: string | null; source: string | null }): Promise<boolean> {
+    const r = await this.prisma.cart.updateMany({ where: { userId, couponCode: previous.code, couponSource: previous.source }, data: { couponCode: code, couponSource: 'AUTO' } });
+    return r.count > 0;
   }
 
   async removeCoupon(userId: string, storefrontSlug?: string) {
     // updateMany (không phải update) — user chưa từng thao tác giỏ hàng thì chưa có row Cart,
     // `update({ where: { userId } })` sẽ ném P2025 (record not found) và trả 500 cho một thao
     // tác lẽ ra vô hại (không có coupon nào để gỡ). updateMany no-op an toàn khi 0 dòng khớp.
-    await this.prisma.cart.updateMany({ where: { userId }, data: { couponCode: null, couponSource: 'OFF' } });
+    // Gỡ mã TỰ ÁP = khách không muốn nó: ghi 'OFF' để không áp lại. Gỡ mã khách tự chọn thì nguồn về NULL. Không bao giờ có 'OFF' khi chưa từng có mã tự áp (cờ giá thành viên tắt).
+    await this.prisma.cart.updateMany({ where: { userId, couponSource: 'AUTO' }, data: { couponCode: null, couponSource: 'OFF' } });
+    await this.prisma.cart.updateMany({ where: { userId, NOT: { couponSource: 'OFF' } }, data: { couponCode: null, couponSource: null } });
     return this.getCart(userId, storefrontSlug);
   }
 
