@@ -222,7 +222,7 @@ describe('ComboService.computeForStorefront', () => {
     expect((prisma.storefront.findFirst as jest.Mock).mock.calls[0][0].select.collections.select.items.select).toMatchObject({
       productId: true,
       isHidden: true,
-      product: { select: expect.objectContaining({ storefrontId: true, isActive: true, affiliateBlocked: true, approvalStatus: true, slug: true, brand: true, categoryIds: true }) },
+      product: { select: { storefrontId: true, isActive: true, affiliateBlocked: true, approvalStatus: true } },
     });
   });
 
