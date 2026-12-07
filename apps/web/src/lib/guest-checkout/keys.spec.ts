@@ -74,10 +74,17 @@ describe('cờ và số tiền quà đơn đầu từ /config/public', () => {
     expect(guestCheckoutOn(undefined)).toBe(false);
   });
 
-  it('quà đơn đầu: số dương mới hiện', () => {
-    expect(welcomeAmountOf({ newCustomer: { welcomeVoucher: { amount: 30_000 } } })).toBe(30_000);
-    expect(welcomeAmountOf({ newCustomer: { welcomeVoucher: null } })).toBeNull();
-    expect(welcomeAmountOf({ newCustomer: { welcomeVoucher: { amount: 0 } } })).toBeNull();
-    expect(welcomeAmountOf({})).toBeNull();
+  it('quà đơn đầu: số dương mới hiện, và chỉ khi cờ loginZaloFirst bật (Zalo là cách đăng nhập được mời)', () => {
+    expect(welcomeAmountOf({ loginZaloFirst: true, newCustomer: { welcomeVoucher: { amount: 30_000 } } })).toBe(30_000);
+    expect(welcomeAmountOf({ loginZaloFirst: true, newCustomer: { welcomeVoucher: null } })).toBeNull();
+    expect(welcomeAmountOf({ loginZaloFirst: true, newCustomer: { welcomeVoucher: { amount: 0 } } })).toBeNull();
+    expect(welcomeAmountOf({ loginZaloFirst: true })).toBeNull();
+  });
+
+  it('cờ loginZaloFirst tắt, thiếu hay sai kiểu: không có quà đơn đầu dù cấu hình có mã chào mừng', () => {
+    const welcome = { newCustomer: { welcomeVoucher: { amount: 30_000 } } };
+    expect(welcomeAmountOf({ ...welcome, loginZaloFirst: false })).toBeNull();
+    expect(welcomeAmountOf({ ...welcome, loginZaloFirst: 'true' })).toBeNull();
+    expect(welcomeAmountOf(welcome)).toBeNull();
   });
 });
