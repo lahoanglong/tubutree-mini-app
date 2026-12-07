@@ -8,6 +8,8 @@ export const SALE_1212_COPY = {
   title: '12.12 Siêu ưu đãi',
   /** Sau hết ngày 12/12 (giờ VN) khối còn hiện vì mã và combo kéo dài tới Tết: tiêu đề không được nói "12.12 Siêu ưu đãi" nữa. */
   titleExtended: 'Ưu đãi 12.12 kéo dài đến Tết',
+  /** Hạn bị kéo qua 12/12 nhưng chưa tới Tết: ghi đúng ngày hết hạn (dd/mm, giờ Việt Nam). */
+  titleUntil: (date: string) => `Ưu đãi 12.12 kéo dài đến hết ngày ${date}`,
   countdownLead: 'Kết thúc sau',
   couponLead: 'Mã giảm giá đang dùng được',
   couponMinOrder: (amount: string) => `Cho đơn từ ${amount}`,
@@ -21,9 +23,26 @@ export const SALE_1212_COPY = {
 /** Hết ngày 12/12/2026 giờ Việt Nam (23:59:59.999, tức 16:59:59.999 UTC = 2026-12-12T16:59:59.999Z). */
 export const SALE_1212_DAY_END_MS = 1797094799999;
 
-/** Tiêu đề khối theo mốc: tới hết 12/12 là "12.12 Siêu ưu đãi", sau đó là bản kéo dài tới Tết. `nowMs` hỏng thì giữ bản gốc. */
-export function sale1212Title(nowMs: number): string {
-  return nowMs > SALE_1212_DAY_END_MS ? SALE_1212_COPY.titleExtended : SALE_1212_COPY.title;
+/** 00:00 mùng 1 Tết Đinh Mùi (06/02/2027) giờ Việt Nam = 2027-02-05T17:00:00Z. Hạn từ mốc này trở đi mới được ghi "đến Tết". */
+export const SALE_1212_TET_START_MS = Date.parse('2027-02-05T17:00:00.000Z');
+
+const VN_OFFSET_MS = 7 * 3_600_000;
+
+/** dd/mm theo giờ Việt Nam của một mốc thời gian. */
+function vnDayMonth(ms: number): string {
+  const d = new Date(ms + VN_OFFSET_MS);
+  return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+/**
+ * Tiêu đề khối theo mốc và theo hạn thật `endsAtMs`: tới hết 12/12 giữ "12.12 Siêu ưu đãi"; sau 12/12 ghi "kéo dài đến hết ngày dd/mm" theo hạn;
+ * chỉ ghi "đến Tết" khi hạn từ mùng 1 Tết trở đi. `nowMs` hỏng, hoặc qua 12/12 mà không có hạn đọc được, thì giữ bản gốc (không hứa gì thêm).
+ */
+export function sale1212Title(nowMs: number, endsAtMs?: number): string {
+  if (!(nowMs > SALE_1212_DAY_END_MS)) return SALE_1212_COPY.title;
+  if (endsAtMs === undefined || !Number.isFinite(endsAtMs)) return SALE_1212_COPY.title;
+  if (endsAtMs >= SALE_1212_TET_START_MS) return SALE_1212_COPY.titleExtended;
+  return SALE_1212_COPY.titleUntil(vnDayMonth(endsAtMs));
 }
 
 export interface Remaining {

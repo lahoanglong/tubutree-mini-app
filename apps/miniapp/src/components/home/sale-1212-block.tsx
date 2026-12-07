@@ -43,7 +43,7 @@ export function Sale1212Block({ combosShownAbove, shell }: { combosShownAbove: b
   const view = sale1212View(q.data, now);
   if (!view) return null;
   const coupon = view.coupon;
-  const title = sale1212Title(Date.now());
+  const title = sale1212Title(Date.now(), view.endsAtMs);
   const doCopy = async () => {
     if (!coupon) return;
     setCopy((await copyText(coupon.code)) ? 'copied' : 'failed');
