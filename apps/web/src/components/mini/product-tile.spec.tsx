@@ -197,10 +197,13 @@ describe('ProductTile: nhãn, hết hàng, hạng', () => {
     expect(part(c, 'media')!.classList.contains('tubu-tile-media')).toBe(true);
   });
 
-  it('nhãn đầu tên vẽ cùng dòng với tên, tên vẫn cắt 2 dòng', () => {
+  it('nhãn đầu tên đứng hàng riêng phía trên (không ăn dòng của tên), tên vẫn cắt 2 dòng', () => {
     const c = tile(viewOf({ isFeatured: true }), 'grid');
     expect(link(c).textContent).toContain('Tubu chọn');
-    expect((link(c).firstElementChild as HTMLElement).style.webkitLineClamp).toBe('2');
+    expect(part(c, 'label')!.textContent).toContain('Tubu chọn');
+    const name = link(c).lastElementChild as HTMLElement;
+    expect(name.textContent).toBe('Serum Bã Trầu');
+    expect(name.style.webkitLineClamp).toBe('2');
   });
 
   it('hết hàng: chữ "Tạm hết hàng", không nhãn, vẫn là liên kết vào chi tiết, mô tả đọc có tình trạng và giá', () => {
@@ -376,6 +379,25 @@ describe('ProductTile: liên kết, nút phụ, ô trang trí', () => {
     const sale = viewOf({ basePrice: 52_000, salePrice: 39_000 }, 'grid');
     expect(sale.imageBadge).not.toBeNull();
     expect(described(tile(sale, 'grid'))).toContain(sale.imageBadge!.spoken);
+  });
+
+  it('thẻ dọc có nhãn: nhãn đứng một hàng riêng 16px trên tên, tên giữ đủ hai dòng không kèm nhãn, thân thẻ cao thêm 16px', () => {
+    for (const variant of ['grid', 'rail-md'] as const) {
+      const v = viewOf({ isFeatured: true }, variant);
+      const c = tile(v, variant);
+      const row = part(c, 'label')!;
+      expect(row, variant).not.toBeNull();
+      expect(row.textContent!.trim()).toBe(v.label!.text);
+      expect(row.style.height).toBe(`${TILE_METRICS.label}px`);
+      const nameSpan = link(c).lastElementChild as HTMLElement;
+      expect(nameSpan.textContent).toBe('Serum Bã Trầu');
+      expect(nameSpan.style.webkitLineClamp).toBe('2');
+      expect(link(c).getAttribute('aria-label')).toBe(`${v.label!.text} Serum Bã Trầu`);
+      expect(fixedHeightOf(c, variant)).toBe(`${tileBodyHeight(variant, { brand: true, label: true })}px`);
+      const plain = tile(viewOf({}, variant), variant);
+      expect(part(plain, 'label')).toBeNull();
+      expect(fixedHeightOf(plain, variant)).toBe(`${tileBodyHeight(variant, { brand: true })}px`);
+    }
   });
 
   it('tên truy cập của liên kết bắt đầu bằng chữ nhìn thấy (WCAG 2.5.3): có nhãn đầu tên thì "nhãn tên", không thì chỉ tên', () => {

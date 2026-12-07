@@ -6,6 +6,12 @@ describe('tileBodyHeight', () => {
     expect(tileBodyHeight('grid', { brand: true })).toBe(118);
     expect(tileBodyHeight('grid', { brand: false })).toBe(102);
   });
+  it('hàng nhãn riêng (label) thêm đúng 16px ở grid và rail-md; mặc định không thêm nên Mini giữ số đo cũ', () => {
+    expect(tileBodyHeight('grid', { brand: true, label: true })).toBe(118 + TILE_METRICS.label);
+    expect(tileBodyHeight('rail-md', { brand: true, label: true })).toBe(134 + TILE_METRICS.label);
+    expect(tileBodyHeight('grid', { brand: true, label: false })).toBe(tileBodyHeight('grid', { brand: true }));
+    expect(TILE_METRICS.label).toBe(16);
+  });
   it('rail-md như grid có nhãn hiệu, thêm dòng giá gạch xếp chồng', () => {
     expect(tileBodyHeight('rail-md', { brand: true })).toBe(134);
   });
