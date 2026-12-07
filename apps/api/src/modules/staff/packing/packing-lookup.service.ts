@@ -5,9 +5,7 @@ import { normalizeTrackingCode } from '../../external-points/external-order.mapp
 
 import { PACKING_PHOTOS_ENABLED_KEY } from '../../system-config/packing-photos';
 
-export type PackingLookupResult =
-  | { result: 'UNMATCHED' }
-  | {
+export type MatchedPackingLookup = {
       result: 'MATCHED';
       kind: 'ORDER' | 'EXTERNAL_ORDER';
       code: string;
@@ -16,8 +14,8 @@ export type PackingLookupResult =
       itemCount: number | null;
       pancakeOrderId: string | null;
     };
+export type PackingLookupResult = { result: 'UNMATCHED' } | MatchedPackingLookup;
 
-const UNMATCHED: PackingLookupResult = { result: 'UNMATCHED' };
 const MAX_CODE_LENGTH = 64;
 
 /**
@@ -37,8 +35,15 @@ export class PackingLookupService {
 
   async lookup(rawCode: string): Promise<PackingLookupResult> {
     if (!(await this.enabled())) throw new NotFoundException();
+    return (await this.resolve(rawCode))?.match ?? { result: 'UNMATCHED' };
+  }
+
+  /**
+   * Tìm đơn theo mã quét, KHÔNG kiểm cờ (nơi gọi tự kiểm). Trả thêm `id` nội bộ (Order.id hoặc ExternalOrder.id) cho ảnh đóng gói; `id` không bao giờ ra khỏi API.
+   */
+  async resolve(rawCode: string): Promise<{ id: string; match: MatchedPackingLookup } | null> {
     const raw = rawCode.trim();
-    if (!raw || raw.length > MAX_CODE_LENGTH) return UNMATCHED;
+    if (!raw || raw.length > MAX_CODE_LENGTH) return null;
     const normalized = normalizeTrackingCode(raw);
     const orderCodes = [...new Set([raw, raw.toUpperCase(), ...(normalized ? [normalized] : [])])];
 
@@ -46,19 +51,19 @@ export class PackingLookupService {
       where: { code: { in: orderCodes } },
       select: ORDER_SELECT,
     });
-    if (byCode) return fromOrder(byCode);
+    if (byCode) return { id: byCode.id, match: fromOrder(byCode) };
     const byPancake = await this.prisma.order.findFirst({
       where: { pancakeOrderId: { in: orderCodes } },
       select: ORDER_SELECT,
     });
-    if (byPancake) return fromOrder(byPancake);
+    if (byPancake) return { id: byPancake.id, match: fromOrder(byPancake) };
 
     // Đơn web có mã vận đơn của hãng ghi ở shippingCode (không có dòng ExternalOrder): nhãn hãng dán trên đơn web cũng tra ra đơn web.
     const byShipping = await this.prisma.order.findFirst({
       where: { shippingCode: { in: orderCodes } },
       select: ORDER_SELECT,
     });
-    if (byShipping) return fromOrder(byShipping);
+    if (byShipping) return { id: byShipping.id, match: fromOrder(byShipping) };
 
     const externalKeys = normalized ? [...new Set([normalized, raw])] : [raw];
     const external = await this.prisma.externalOrder.findFirst({
@@ -72,22 +77,26 @@ export class PackingLookupService {
       },
       // Cùng thứ tự với external-claim.service (đơn sàn thắng khi một mã khớp nhiều dòng).
       orderBy: [{ source: 'asc' }, { firstSeenAt: 'desc' }],
-      select: { pancakeOrderId: true, source: true, channel: true, status: true, trackingCode: true, marketplaceOrderSn: true, lastPayload: true },
+      select: { id: true, pancakeOrderId: true, source: true, channel: true, status: true, trackingCode: true, marketplaceOrderSn: true, lastPayload: true },
     });
-    if (!external) return UNMATCHED;
+    if (!external) return null;
     return {
-      result: 'MATCHED',
-      kind: 'EXTERNAL_ORDER',
-      code: external.trackingCode ?? external.marketplaceOrderSn ?? external.pancakeOrderId,
-      channel: external.channel ?? external.source,
-      status: external.status,
-      itemCount: payloadItemCount(external.lastPayload),
-      pancakeOrderId: external.pancakeOrderId,
+      id: external.id,
+      match: {
+        result: 'MATCHED',
+        kind: 'EXTERNAL_ORDER',
+        code: external.trackingCode ?? external.marketplaceOrderSn ?? external.pancakeOrderId,
+        channel: external.channel ?? external.source,
+        status: external.status,
+        itemCount: payloadItemCount(external.lastPayload),
+        pancakeOrderId: external.pancakeOrderId,
+      },
     };
   }
 }
 
 const ORDER_SELECT = {
+  id: true,
   code: true,
   status: true,
   source: true,
@@ -95,7 +104,7 @@ const ORDER_SELECT = {
   _count: { select: { items: true } },
 } as const;
 
-function fromOrder(o: { code: string; status: string; source: string | null; pancakeOrderId: string | null; _count: { items: number } }): PackingLookupResult {
+function fromOrder(o: { id?: string; code: string; status: string; source: string | null; pancakeOrderId: string | null; _count: { items: number } }): MatchedPackingLookup {
   return {
     result: 'MATCHED',
     kind: 'ORDER',

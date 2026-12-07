@@ -73,6 +73,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Nhân viên chấm công như trước, không cần đồng ý. Các lần đồng ý đã ghi được giữ nguyên.',
   },
   {
+    key: 'retention.packing_photos_purge_enabled',
+    label: 'Xoá ảnh đóng gói quá hạn',
+    description: 'Mỗi đêm xoá ảnh đóng gói đã xác nhận quá số ngày lưu (khoá retention.packing_photos_days, mặc định 90) và ảnh tải lên dở quá 7 ngày: cả tệp trên kho lẫn dòng ảnh. Tắt thì hệ thống chỉ đếm số ảnh sẽ xoá.',
+    fallback: false,
+    onWarning: 'Từ đêm nay ảnh đóng gói cũ hơn số ngày đã đặt bị xoá khỏi kho. Không khôi phục được. Chỉ bật khi chủ đã chốt số ngày lưu.',
+    offWarning: 'Ngừng xoá. Hệ thống chỉ đếm số ảnh sẽ xoá. Ảnh đã xoá không khôi phục.',
+  },
+  {
     key: 'loyalty.goodwill_oa_enabled',
     label: 'Báo khách qua Zalo OA khi tặng thiện chí',
     description: 'Khi bạn tặng Điểm Xanh hoặc tiền Ví thiện chí, khách nhận thêm tin Zalo OA nếu đã nhắn OA trong 48 giờ qua. Tin trong app luôn gửi.',

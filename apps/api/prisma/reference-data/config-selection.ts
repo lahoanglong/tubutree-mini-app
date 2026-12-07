@@ -192,6 +192,7 @@ const GOODWILL_NOTICE = 'src/modules/loyalty/goodwill-notice.service.ts';
 const PACKING_LOOKUP = 'src/modules/staff/packing/packing-lookup.service.ts';
 const WEB_CHECKIN = 'src/modules/staff/attendance/attendance.service.ts';
 const LOCATION_CONSENT = 'src/modules/staff/consent/staff-consent.service.ts';
+const PACKING_CLEANUP = 'src/modules/staff/packing/packing-photo-cleanup.service.ts';
 const GAME_ARCADE_CONFIG = 'src/modules/game/game-arcade.constants.ts';
 
 export const EXTRA_CONFIGS: readonly ExtraConfig[] = [
@@ -203,6 +204,9 @@ export const EXTRA_CONFIGS: readonly ExtraConfig[] = [
   { key: 'attendance.web_checkin_enabled', value: false, category: 'attendance', description: 'Bật thì thẻ Chấm công trên web hiện nút Vào ca/Ra ca (dùng vị trí trình duyệt) khi máy chủ đang kiểm IP văn phòng. Không nới điều kiện IP: ngoài Wi-Fi công ty vẫn bị từ chối. Tắt: web chỉ xem trạng thái, chấm công trong Mini App.', fallbackSource: { file: WEB_CHECKIN, text: 'config.get<unknown>(ATTENDANCE_WEB_CHECKIN_KEY, false)' } },
   // Đồng ý định vị trước khi chấm công (tubu-w316, TB-24): mặc định TẮT; chữ đồng ý chờ chủ duyệt.
   { key: 'attendance.location_consent_required', value: false, category: 'attendance', description: 'Bật thì nhân viên phải bấm đồng ý cho lấy vị trí (một lần, trong Mini App) mới chấm công được. Tắt: chấm công như trước. Chỉ bật khi chủ đã duyệt chữ đồng ý và nhân viên đã có bản Mini App mới.', fallbackSource: { file: LOCATION_CONSENT, text: 'config.get<unknown>(ATTENDANCE_LOCATION_CONSENT_KEY, false)' } },
+  // Hạn lưu ảnh đóng gói (tubu-w345c): số ngày đề xuất 90 chờ chủ chốt; cờ dọn TẮT, mặc định chỉ đếm.
+  { key: 'retention.packing_photos_days', value: 90, category: 'retention', description: 'Giữ ảnh đóng gói đã xác nhận bao nhiêu ngày (sàn 30). Quá hạn thì xoá tệp ảnh trên kho và dòng ảnh. Chỉ có tác dụng khi bật retention.packing_photos_purge_enabled.', fallbackSource: { file: PACKING_CLEANUP, text: 'config.get<unknown>(PACKING_PHOTOS_DAYS_KEY, DEFAULT_DAYS)' } },
+  { key: 'retention.packing_photos_purge_enabled', value: false, category: 'retention', description: 'Bật thì mỗi đêm 04:50 xoá ảnh đóng gói quá hạn lưu và ảnh tải lên dở quá 7 ngày (tệp trên kho và dòng ảnh). Tắt (mặc định): chỉ đếm, không xoá gì. Xoá xong không khôi phục được.', fallbackSource: { file: PACKING_CLEANUP, text: 'config.get<unknown>(PACKING_PHOTOS_PURGE_KEY, false)' } },
   // Công tắc tắt khẩn cấp nhắc giỏ bỏ dở (tubu-w109-01): mặc định BẬT, đúng hành vi cũ; chủ tắt ở tab Cấu hình khi cần.
   { key: 'remarketing.cart_abandon_enabled', value: true, category: 'remarketing', description: 'Bật nhắc giỏ hàng bỏ dở (công tắc tắt khẩn cấp). Tắt thì cron nhắc giỏ không gửi gì; báo cáo bỏ giỏ vẫn đọc được.', fallbackSource: { file: REMARKETING, text: 'config.get<unknown>(CART_ABANDON_ENABLED_KEY, true)' } },
   { key: 'coupon.abuse_guard_mode', value: 'report', category: 'coupon', description: 'Chống một người dùng mã "mỗi khách N lần" bằng nhiều tài khoản cùng số điện thoại hoặc địa chỉ giao. "off": tắt. "report" (mặc định): ghi nhận và hiện ở thẻ báo cáo của tab Mã giảm giá, KHÔNG chặn. "block": từ chối đặt đơn kèm lời nhắn bỏ mã (khách vẫn đặt được khi bỏ mã). Bật "block" sau khi xem báo cáo vài ngày để chắc không chặn nhầm người cùng nhà.', fallbackSource: { file: COUPON_ABUSE, text: "export const COUPON_ABUSE_DEFAULT_MODE: CouponAbuseMode = 'report';" } },

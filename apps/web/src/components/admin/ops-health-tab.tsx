@@ -243,6 +243,7 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'content-events.prune': 'Dọn sự kiện xem bài và video Cẩm nang quá 180 ngày',
   'game-action-keys.prune': 'Dọn khoá chống gửi trùng của game (quay thưởng, vé giữ lửa) quá 30 ngày',
   'coupons.cleanup-personal-expired': 'Dọn mã giảm giá cá nhân đã hết hạn lâu và chưa dùng',
+  'PackingPhotoCleanupService.tick': 'Dọn ảnh đóng gói quá hạn lưu và ảnh tải lên dở (cờ retention.packing_photos_purge_enabled; tắt thì chỉ đếm)',
   'data-retention.cleanup': 'Dọn nhật ký và dữ liệu cũ quá thời hạn lưu',
   'DealerBackorderService.reconcile': 'Lấp hàng cho đơn đại lý đặt chờ khi có tồn kho',
   'DealerCron.payoutQuarterly': 'Trả thưởng đại lý cho quý vừa kết thúc (ngày 10 đầu quý)',

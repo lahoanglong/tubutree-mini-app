@@ -94,6 +94,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261207090000_tubu_game_action_keys',
   // Đồng ý định vị của nhân viên (TB-24): enum + bảng staff_consents mới rỗng + chỉ mục duy nhất + FK CASCADE về users (khoá ngắn trên users vì bảng mới rỗng, lock_timeout 5 giây); image cũ không đọc, không ghi; cờ attendance.location_consent_required tắt mặc định.
   '20261207120000_tubu_w316_staff_consents',
+  // Ảnh đóng gói (TB-88): 2 enum + bảng packing_photos mới rỗng + 2 chỉ mục, không khoá ngoại, lock_timeout 5 giây; image cũ không đọc, không ghi; cờ packing.photos_enabled tắt mặc định.
+  '20261207110000_tubu_w345_packing_photos',
 ];
 
 /**

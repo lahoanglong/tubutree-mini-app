@@ -1,8 +1,8 @@
 import { CONFIG_CROSS_INVALIDATE_KEY, CONFIG_INVALIDATE_ALL, ConfigInvalidationBus } from './config-invalidation-bus';
 import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
-import { PACKING_PHOTOS_ENABLED_KEY } from './packing-photos';
 import { ATTENDANCE_LOCATION_CONSENT_KEY } from './attendance-location-consent';
 import { ATTENDANCE_WEB_CHECKIN_KEY } from './attendance-web-checkin';
+import { PACKING_PHOTOS_DAYS_KEY, PACKING_PHOTOS_ENABLED_KEY, PACKING_PHOTOS_PURGE_KEY } from './packing-photos';
 import { Prisma } from '@prisma/client';
 import { isDeepStrictEqual } from 'node:util';
 import { hasAtMost4Decimals, STORY_V2_FLAG } from '@tubutree/shared-types';
@@ -313,6 +313,7 @@ export class SystemConfigService {
     'attendance.out_of_range_max_count': { min: 1, max: 100, note: 'số nhịp ngoài vùng liên tiếp trước khi tự checkout', integer: true },
     'attendance.out_of_range_max_min': { min: 1, max: 1440, note: 'số phút ngoài vùng trước khi tự checkout', integer: true },
     // data-retention vẫn kẹp xuống sàn minDays (RETENTION_POLICY) khi đọc: ghi dưới sàn là "đã lưu" mà hệ thống giữ lâu hơn.
+    [PACKING_PHOTOS_DAYS_KEY]: { min: 30, max: 3650, note: 'số ngày giữ ảnh đóng gói đã xác nhận (tối thiểu 30)', integer: true },
     'retention.analytics_events_days': { min: 90, max: 3650, note: 'số ngày giữ sự kiện phân tích (tối thiểu 90)', integer: true },
     'retention.notification_logs_days': { min: 30, max: 3650, note: 'số ngày giữ nhật ký thông báo (tối thiểu 30)', integer: true },
     'retention.webhook_events_days': { min: 14, max: 3650, note: 'số ngày giữ webhook (tối thiểu 14)', integer: true },
@@ -362,6 +363,7 @@ export class SystemConfigService {
     [PACKING_PHOTOS_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     [ATTENDANCE_LOCATION_CONSENT_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     [ATTENDANCE_WEB_CHECKIN_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+    [PACKING_PHOTOS_PURGE_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'remarketing.cart_abandon_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     [GIFT_TRIAL_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'flashsale.green_hour_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),

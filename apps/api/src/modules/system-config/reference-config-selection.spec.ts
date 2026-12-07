@@ -234,6 +234,8 @@ const APPROVED_LOADED_KEYS = [
     'retention.analytics_events_days',
     'retention.cashback_clicks_days',
     'retention.notification_logs_days',
+    'retention.packing_photos_days',
+    'retention.packing_photos_purge_enabled',
     'retention.refresh_sessions_days',
     'retention.support_chat_days',
     'retention.webhook_events_days',
