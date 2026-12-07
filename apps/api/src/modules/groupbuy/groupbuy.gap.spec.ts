@@ -154,6 +154,14 @@ describe('GroupBuyService.join: mốc hết hạn', () => {
     await expect(new GroupBuyService(prisma as unknown as PrismaService, makeConfig()).join('u1', 'gb1')).resolves.toMatchObject({ joined: true, currentSize: 2, status: 'OPEN' });
   });
 
+  it('tăng chỗ bằng updateMany có guard: còn OPEN, currentSize < targetSize (không phải <=), expiresAt > bây giờ (không phải >=)', async () => {
+    const prisma = makePrisma();
+    prisma.groupBuy.findUnique.mockResolvedValue(group({ currentSize: 2, targetSize: 3 }));
+    await new GroupBuyService(prisma as unknown as PrismaService, makeConfig()).join('u1', 'gb1');
+    const inc = prisma.groupBuy.updateMany.mock.calls.map((c) => c[0]).find((a: { data: unknown }) => JSON.stringify(a.data).includes('increment'));
+    expect(inc).toEqual({ where: { id: 'gb1', status: 'OPEN', currentSize: { lt: 3 }, expiresAt: { gt: NOW } }, data: { currentSize: { increment: 1 } } });
+  });
+
   it('nhóm không OPEN bị từ chối "đã đóng" trước cả kiểm hạn', async () => {
     const prisma = makePrisma();
     prisma.groupBuy.findUnique.mockResolvedValue(group({ status: 'FAILED', expiresAt: new Date(NOW.getTime() - HOUR) }));
@@ -348,6 +356,7 @@ describe('GroupBuyService.listOpen: giới hạn và cửa sổ thời gian', ()
     await new GroupBuyService(prisma as unknown as PrismaService, makeConfig()).listOpen();
     expect(prisma.groupBuy.findMany.mock.calls[0][0]).toMatchObject({ orderBy: { createdAt: 'desc' }, take: 30 });
     expect(prisma.groupBuy.findMany.mock.calls[0][0].where.expiresAt).toEqual({ gt: NOW });
+    expect(prisma.groupBuy.findMany.mock.calls[0][0].where.status).toBe('OPEN');
   });
 
   it('khách đã đăng nhập: thêm nhóm SUCCESS của mình, tối đa 10, hạn từ 0h VN của 30 ngày trước, chỉ sản phẩm đang bán', async () => {
