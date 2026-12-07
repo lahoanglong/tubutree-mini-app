@@ -44,6 +44,13 @@ export const MSS_CATALOG_SOURCE_KEY = 'mss.catalog_source';
  */
 export const MSS_PAYMENT_RESCUE_CANCEL_KEY = 'mss.payment_rescue_cancel_enabled';
 
+/**
+ * Phản chiếu đơn Tubu sang MSS (`PUT /orders/{mã}/mirror`, TB-48). Không nằm trong MSS_FLAG_KEYS: chưa có tên năng lực ở `GET /health` của
+ * MSS để chặn; MSS tự trả 503 khi ORDERS_MIRROR_ENABLED của nó tắt, dòng gửi lùi lại theo lịch thử. Mặc định TẮT: tắt thì không ghi dòng
+ * mới và sender không gửi gì.
+ */
+export const MSS_ORDER_MIRROR_KEY = 'mss.order_mirror_enabled';
+
 /** Luật ghi của khoá số MSS, trải vào SystemConfigService.RANGES (cùng cách WASTE_RANGES): admin không lưu được giá trị ngoài khoảng. */
 export const MSS_CONFIG_RANGES: Record<string, { min: number; max: number; note: string; integer?: true }> = {
   [MSS_ORDER_EVENTS_ROLLOUT_PCT_KEY]: { min: 0, max: 100, note: 'phần trăm đơn được phát sự kiện tin Zalo (0 = không đơn nào)', integer: true },

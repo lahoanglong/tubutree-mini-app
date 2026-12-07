@@ -147,6 +147,7 @@ import { forBuyer } from '../orders/buyer-order-fields';
 import { totalChangedError, totalChangedMessage } from './total-changed';
 import { WALLET_SHORT_MESSAGE, walletNegativeMessage } from './wallet-notice';
 import { MssOrderEventRecorder } from '../integrations/mss/mss-order-event.recorder';
+import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
 import { GUEST_COD_OVER_MAX, guestCodOverMaxMessage } from './guest/guest-checkout.config';
 import { notifyRecipientZaloOf } from './notify-recipient';
 
@@ -1040,6 +1041,8 @@ export class CheckoutService {
       }
       throw err;
     }
+
+    for (const o of orders) await touchOrderMirror(o.id);
 
     // Đẩy Pancake + thông báo (ngoài transaction chính). Coupon redeem và dọn giỏ đã chạy trong tx ở trên.
     for (const [i, order] of orders.entries()) {

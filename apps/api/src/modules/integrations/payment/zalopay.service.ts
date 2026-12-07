@@ -28,6 +28,7 @@ import { formatVnd } from '../../orders/refund-destination';
 import { notifyAdmins } from '../../../common/notify-admins';
 import { MssOrderEventRecorder } from '../mss/mss-order-event.recorder';
 import type { Order } from '@prisma/client';
+import { touchOrderMirror } from '../mss/mss-order-mirror.touch';
 
 interface ZalopayCreateResponse {
   return_code?: number;
@@ -313,6 +314,7 @@ export class ZalopayService {
       if (r.count > 0) await this.mssOrderEvents?.onPaid(tx, order.id);
       return r;
     });
+    if (flip.count > 0) await touchOrderMirror(order.id);
     // Đã commit PAID (trong cửa sổ 48h, đơn ZALOPAY): lỗi đóng lần thử không được chặn tin xác nhận và các bước sau. Ném ra thì ZaloPay gọi lại, lượt sau thấy lần thử đã ghi nhận
     // (flip.count 0) và bỏ qua hết, khách mất tin. Lần thử chưa đóng thì cron đối soát đóng nốt.
     await this.resolveAttempt(attempt?.id).catch((err) =>

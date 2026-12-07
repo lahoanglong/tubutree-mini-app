@@ -17,6 +17,7 @@ import {
   codSwitchRefusalMessage,
   type CodSwitchRefusal,
 } from './cod-switch';
+import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
 
 export type CodSwitchResult = CodSwitchResultDTO;
 
@@ -100,6 +101,7 @@ export class OrderCodSwitchService {
     }
     const order = outcome.order;
     this.logger.log(`Đơn ${order.code}: khách đổi chuyển khoản → COD (${order.total}đ).`);
+    await touchOrderMirror(order.id);
     await this.afterSwitch(order);
     return { code: order.code, status: order.status, paymentMethod: order.paymentMethod, paymentStatus: order.paymentStatus, total: order.total };
   }

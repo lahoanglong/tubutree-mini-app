@@ -79,6 +79,7 @@ import {
   flagPancakeAttention,
   writePancakeAttention,
 } from './pancake-attention';
+import { touchOrderMirror } from '../mss/mss-order-mirror.touch';
 
 export { PANCAKE_TAG_GOMDON, PANCAKE_TAG_RECYCLING } from './pancake-order-body';
 
@@ -1195,6 +1196,7 @@ export class PancakeOrderService {
         }
         pancakeId = foundId;
         await this.prisma.order.updateMany({ where: { id: order.id, pancakeOrderId: null }, data: { pancakeOrderId: pancakeId } });
+        await touchOrderMirror(order.id);
       }
       const outcome = await cancelPancakeOrder(this.client, pancakeId);
       if (outcome.kind === 'HANDED_OVER') {
@@ -1293,6 +1295,8 @@ export class PancakeOrderService {
       await this.flagDuplicateCreate(order, pancakeOrderId);
       return;
     }
+    // Đơn vừa có pancakeOrderId: bản sao MSS (gửi trước đó với pancake_order_id null) cần số mới.
+    await touchOrderMirror(order.id);
     await clearPancakeAttention(this.prisma, order.id, ATTENTION_PUSH_FAILED);
     await removeFailedPancakePush(this.pushQueue, order.id);
     // Một lần đẩy thành công (đơn nào cũng được) nghĩa là khoá API đã đúng lại: cả nhóm CONFIG quay lại lô thử lại của cron, đánh dấu

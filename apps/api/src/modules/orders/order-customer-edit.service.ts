@@ -22,6 +22,7 @@ import {
   type OrderEditInput,
   type OrderEditRefusal,
 } from './order-customer-edit';
+import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
 
 function refused(reason: OrderEditRefusal, province?: string): ConflictException | BadRequestException {
   const body = { code: ORDER_EDIT_REFUSED, reason, message: orderEditRefusalMessage(reason, province) };
@@ -131,6 +132,7 @@ export class OrderCustomerEditService {
     }
     if (outcome.kind === 'WRITTEN') {
       this.logger.log(`order_customer_edit order=${order.code} fields=${outcome.changed.join('|')}`);
+      await touchOrderMirror(outcome.order.id);
       await this.afterEdit(outcome.order);
     }
     return this.result(outcome.order, ORDER_EDIT_MAX - outcome.editsUsed);

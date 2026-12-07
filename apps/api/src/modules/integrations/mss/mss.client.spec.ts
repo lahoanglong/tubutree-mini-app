@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Logger } from '@nestjs/common';
 import { readMssEnv, type MssEnv } from './mss-config';
+import { computeMssSignatureV2 } from './mss-signer';
 import { MSS_CIRCUIT_KEY, MSS_CIRCUIT_OPEN_MS, MSS_CIRCUIT_THRESHOLD, MssCircuitBreaker, type MssSharedStore } from './mss-circuit';
 import { MssClient, MssRequestError, parseHealthDoc, type MssFetch } from './mss.client';
 import { verifyMssSignature } from './mss-signer';
@@ -92,6 +93,36 @@ describe('MssClient', () => {
     const nowSec = Math.floor(now / 1000);
     expect(h['X-Tubu-Timestamp']).toBe(String(nowSec));
     expect(verifyMssSignature({ timestamp: h['X-Tubu-Timestamp'], signature: h['X-Tubu-Signature'], rawBody: ORDER_EVENT, secrets: [OUT_SECRET], nowSec })).toEqual({ ok: true, usedPreviousSecret: false });
+  });
+
+  it('bound: ký v2 (buộc phương thức + đường dẫn đầy đủ + Idempotency-Key), không phải v1', async () => {
+    const f = jest.fn<ReturnType<MssFetch>, Parameters<MssFetch>>().mockResolvedValue(json(200, { ok: true, applied: true }));
+    await make(f).request('PUT', '/orders/TUBU2026111912345/mirror', { body: '{"a":1}', bound: true });
+    const h = f.mock.calls[0]![1].headers as Record<string, string>;
+    const ts = Math.floor(now / 1000);
+    expect(h['X-Tubu-Signature']).toBe(computeMssSignatureV2(OUT_SECRET, ts, { method: 'PUT', path: '/api/ext/tubu/v1/orders/TUBU2026111912345/mirror' }, '{"a":1}'));
+    expect(h['X-Tubu-Signature']).toMatch(/^v2=/);
+  });
+
+  it('bound: base URL có đường dẫn con thì ký đúng đường dẫn thật đã gửi', async () => {
+    const f = jest.fn<ReturnType<MssFetch>, Parameters<MssFetch>>().mockResolvedValue(json(200, { ok: true, applied: true }));
+    await make(f, env({ MSS_BASE_URL: 'https://mss.example.test/mss' })).request('PUT', '/orders/TUBU1/mirror', { body: '{"a":1}', bound: true });
+    expect(f.mock.calls[0]![0]).toBe('https://mss.example.test/mss/api/ext/tubu/v1/orders/TUBU1/mirror');
+    const h = f.mock.calls[0]![1].headers as Record<string, string>;
+    expect(h['X-Tubu-Signature']).toBe(computeMssSignatureV2(OUT_SECRET, Math.floor(now / 1000), { method: 'PUT', path: '/mss/api/ext/tubu/v1/orders/TUBU1/mirror' }, '{"a":1}'));
+  });
+
+  it('không bound: vẫn v1 như trước', async () => {
+    const f = jest.fn<ReturnType<MssFetch>, Parameters<MssFetch>>().mockResolvedValue(json(202, { event_id: 'x', status: 'queued', duplicate: false }));
+    await make(f).request('POST', '/order-events', { body: '{}' });
+    expect((f.mock.calls[0]![1].headers as Record<string, string>)['X-Tubu-Signature']).toMatch(/^v1=/);
+  });
+
+  it('noCircuit: MSS trả 503 mãi cũng không ngắt cầu dao dùng chung (luồng phụ)', async () => {
+    const f = jest.fn<ReturnType<MssFetch>, Parameters<MssFetch>>().mockImplementation(async () => json(503, { error: 'disabled' }));
+    const c = make(f);
+    for (let i = 0; i < MSS_CIRCUIT_THRESHOLD + 3; i++) await expect(c.request('PUT', '/orders/X/mirror', { body: '{}', noCircuit: true })).rejects.toMatchObject({ kind: 'unavailable' });
+    expect(c.circuit.snapshot()).toMatchObject({ state: 'closed', consecutiveFailures: 0 });
   });
 
   it('GET không thân: ký "<ts>.", không Content-Type, không body', async () => {

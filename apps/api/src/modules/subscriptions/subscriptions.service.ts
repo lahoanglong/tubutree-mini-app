@@ -34,6 +34,7 @@ import { TrackCron } from '../../common/cron-run/track-cron';
 import { publicImage } from '../../common/public-image';
 import { intervalCandidates, SMART_INTERVAL_ENABLED_KEY, SMART_INTERVAL_LOOKBACK_DAYS, SMART_INTERVAL_MAX } from './smart-interval';
 import { SUBSCRIPTION_ORDER_NOTE } from './subscription-note';
+import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
 
 /** Phương thức trả cho gói định kỳ (Q-13). Cổng ZaloPay/VNPAY cần khách thao tác mỗi kỳ nên không nhận. */
 export const SUBSCRIPTION_PAYMENT_METHODS = ['COD', 'WALLET', 'BANK_TRANSFER'] as const;
@@ -1142,6 +1143,7 @@ export class SubscriptionsService {
    * hỏng chu kỳ cron — cron reconcile của Pancake quét lại đơn chưa có pancakeOrderId.
    */
   async afterOrderPlaced({ order, userId }: PlacedCycleOrder): Promise<void> {
+    await touchOrderMirror(order.id);
     await this.pancakeOrder
       .enqueuePush(order.id)
       .catch((err) =>

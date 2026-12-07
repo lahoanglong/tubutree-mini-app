@@ -279,6 +279,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Hàng của gian hàng khu hiện lại trong danh sách chung như mọi sản phẩm công khai khác.',
   },
   {
+    key: 'mss.order_mirror_enabled',
+    label: 'Phản chiếu đơn Tubu sang MSS',
+    description: 'Mỗi đơn đặt, đổi trạng thái hoặc nhận tiền được gửi một bản sao chỉ-xem sang MSS (mã đơn, trạng thái, số tiền, món, SĐT và tên người mua, địa chỉ giao; không gửi ghi chú của khách) để nhân viên xem cạnh các đơn khác. Cần MSS đã bật phản chiếu.',
+    fallback: false,
+    onWarning: 'Dữ liệu cá nhân của người mua (SĐT, tên, địa chỉ giao) bắt đầu được gửi sang MSS cho từng đơn mới và đơn đổi trạng thái. Chỉ bật khi chủ đã trả lời câu pháp nhân kiểm soát dữ liệu (NĐ 13) và MSS đã bật phản chiếu.',
+    offWarning: 'Tubu ngừng ghi và gửi bản sao đơn sang MSS. Các bản sao MSS đã có được giữ nguyên.',
+  },
+  {
     key: 'orders.timeline_v2_enabled',
     label: 'Một dòng thời gian ở chi tiết đơn',
     description: 'Chi tiết đơn (Mini App và web) gộp thanh tiến trình và khối hành trình thành một: 4 bước kèm giờ, ngày giao dự kiến, mốc hãng vận chuyển gập dưới "Đang giao hàng", dòng "Đã báo qua Zalo" khi tin hành trình đã tới khách.',

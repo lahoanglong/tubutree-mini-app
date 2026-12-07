@@ -57,6 +57,41 @@ export function signMssRequest({ keyId, secret, rawBody, timestamp = Math.floor(
   };
 }
 
+/**
+ * Chữ ký BUỘC đường dẫn (v2, hợp đồng commerce Phụ lục FIX-03): `v2=<hex HMAC-SHA256(secret, "v2.<ts>.<METHOD>.<Idempotency-Key>.<path+query>.<rawBody>")>`.
+ * Route ghi theo đơn (vd `PUT /orders/{mã}/mirror`) đòi v2: v1 chỉ phủ timestamp + thân nên một chữ ký v1 bắt được dùng lại được cho đơn khác.
+ * `path` là đường dẫn đầy đủ như gửi đi (gồm `/api/ext/tubu/v1`), query viết lại theo URLSearchParams như phía MSS.
+ */
+export function signedPathOf(pathAndQuery: string): string {
+  const at = pathAndQuery.indexOf('?');
+  if (at < 0) return pathAndQuery;
+  const query = new URLSearchParams(pathAndQuery.slice(at + 1)).toString();
+  return query ? `${pathAndQuery.slice(0, at)}?${query}` : pathAndQuery.slice(0, at);
+}
+
+export function computeMssSignatureV2(secret: string, timestamp: number | string, target: { method: string; path: string; idempotencyKey?: string | null }, rawBody: RawBody): string {
+  const key = target.idempotencyKey?.trim() ?? '';
+  const mac = createHmac('sha256', secret)
+    .update(`v2.${timestamp}.${target.method.toUpperCase()}.${key}.${signedPathOf(target.path)}.`, 'utf8')
+    .update(bodyBytes(rawBody))
+    .digest('hex');
+  return `v2=${mac}`;
+}
+
+export interface MssSignV2Input extends MssSignInput {
+  method: string;
+  path: string;
+  idempotencyKey?: string | null;
+}
+
+export function signMssRequestV2({ keyId, secret, rawBody, method, path, idempotencyKey, timestamp = Math.floor(Date.now() / 1000) }: MssSignV2Input): Record<string, string> {
+  return {
+    [TUBU_KEY_ID_HEADER]: keyId,
+    [TUBU_TIMESTAMP_HEADER]: String(timestamp),
+    [TUBU_SIGNATURE_HEADER]: computeMssSignatureV2(secret, timestamp, { method, path, idempotencyKey }, rawBody),
+  };
+}
+
 export type MssVerifyFailure = 'missing_header' | 'malformed' | 'bad_signature' | 'stale_timestamp' | 'not_configured';
 export type MssVerifyResult = { ok: true; usedPreviousSecret: boolean } | { ok: false; reason: MssVerifyFailure };
 

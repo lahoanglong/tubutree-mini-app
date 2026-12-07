@@ -1262,6 +1262,8 @@ model Order {
   /// đồng ý nhận tin Zalo. Bộ ghi sự kiện xét lại lúc từng sự kiện (cờ `mss.order_recipient_enabled`, năng lực MSS, số nhận khác số người mua).
   notifyRecipientZalo     Boolean               @default(false)
   mssOrderEvents          MssOrderEventOutbox[]
+  /// Dòng phản chiếu đơn sang MSS (TB-48), tối đa một dòng mỗi đơn.
+  mssMirror               MssOrderMirrorOutbox?
   paidAt                  DateTime? // lúc paymentStatus chuyển PAID — set tại nơi lật trạng thái
   subscriptionId          String? // gắn khi đơn tạo từ subscriptions.service (cron chạy kỳ)
   endCustomerKey          String? // SĐT người nhận dạng nội địa 0xxxxxxxxx (lưu rõ, KHÔNG hash) — CHỈ set khi placedForCustomer = true
@@ -1409,6 +1411,33 @@ model Order {
   // Màn "Cẩm nang › Hiệu quả" cộng đơn và doanh thu theo nội dung.
   @@index([contentSourceType, contentSourceId])
   @@map("orders")
+}
+
+/// Phản chiếu đơn Tubu sang MSS để nhân viên xem cạnh đơn khác (TB-48, `PUT /orders/{code}/mirror`). Mỗi đơn đúng một dòng: dòng chỉ ghi
+/// "đơn này đã đổi tới `sequence` N", thân gửi dựng lại từ đơn lúc gửi (không lưu SĐT/địa chỉ thêm một bản). Ghi SAU commit, ngoài transaction
+/// đặt đơn/đổi trạng thái. Riêng với MssOrderEventOutbox (tin Zalo): hai luồng khác hợp đồng, khác nhịp thử lại.
+model MssOrderMirrorOutbox {
+  id            String    @id @default(cuid())
+  orderId       String    @unique
+  order         Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderCode     String
+  /// Tăng một mỗi lần đơn đổi; MSS chỉ nhận số lớn hơn số đã có. Giữ số riêng của luồng này (không dùng Order.mssEventSeq của tin Zalo).
+  sequence      Int       @default(1)
+  /// PENDING | SENDING | SENT | DEAD | SKIPPED
+  status        String    @default("PENDING")
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  claimedAt     DateTime?
+  sentSequence  Int       @default(0)
+  sentAt        DateTime?
+  lastHttpStatus Int?
+  /// Mã lỗi ngắn (không chứa thân, SĐT hay địa chỉ).
+  lastError     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@map("mss_order_mirror_outbox")
 }
 
 /// Outbox sự kiện đơn gửi MSS (hợp đồng tubu-mss-order-events v1.2). Dòng ghi trong cùng transaction đổi trạng thái đơn; worker

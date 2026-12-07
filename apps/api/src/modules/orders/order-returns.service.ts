@@ -46,6 +46,7 @@ import {
   replaceAttentionReasonsByPrefix,
 } from '../integrations/pancake/pancake-attention';
 import { PANCAKE_PARTIAL_RETURN_PREFIX } from '../integrations/pancake/pancake-status.map';
+import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
 
 /** Bộ lọc admin "Chờ nhận hàng về": đã duyệt, chưa bấm "Đã nhận hàng về". */
 export const RETURNS_TO_RECEIVE = 'TO_RECEIVE';
@@ -543,6 +544,7 @@ export class OrderReturnsService {
     });
 
     const { order, shares, money } = outcome;
+    await touchOrderMirror(order.id);
     await sendReferralNotices({ prisma: this.prisma, notifications: this.notifications, logger: this.logger }, outcome.referralNotices);
     // Trả cả đơn thì reverseCommissionsForOrder (dưới) tự báo CTV; trả một phần cắt hoa hồng ở trong commit nên báo ở đây.
     for (const cut of outcome.commissionCutBy) {

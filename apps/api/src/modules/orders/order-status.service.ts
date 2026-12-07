@@ -72,6 +72,7 @@ import { WastePickupHooks } from '../waste-exchange/pickup/waste-pickup-hooks.se
 import { GameOrderWaterService } from '../game/game-order-water.service';
 import { markReversalEffectsDone } from './reversal-effects';
 import { MssOrderEventRecorder } from '../integrations/mss/mss-order-event.recorder';
+import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
 import { usesExpiringPoints } from './points-used-split';
 
 /** Mã lỗi (body.code) khi người bấm huỷ mà kho Pancake chưa trả lời — client có thể gợi ý thử lại. */
@@ -482,6 +483,7 @@ export class OrderStatusService {
       }
       return current;
     }
+    await touchOrderMirror(order.id);
     if (targetStatus === 'CANCELLED') {
       await this.wastePickupHooks?.onOrderCancelled(order.id).catch((err: unknown) => this.logger.error(`Hook thu kèm rác (huỷ) lỗi cho đơn ${order.code}: ${safeErrorText(err)}`));
     }
@@ -880,6 +882,8 @@ export class OrderStatusService {
         return { waybill };
       });
       if (!won) continue;
+      // Ngay sau commit tiền: các bước dưới (xoá cảnh báo, Gomdon, Pancake) có thể ném, không được làm mất lần báo MSS.
+      await touchOrderMirror(order.id);
 
       await clearPancakeAttention(this.prisma, order.id, ATTENTION_UNDERPAID);
       if (revertCodSwitch) {
@@ -1096,6 +1100,7 @@ export class OrderStatusService {
         },
         data: { pancakeCancelStatus: decision.cancelStatus, ...(decision.pancakeOrderId ? { pancakeOrderId: decision.pancakeOrderId } : {}) },
       });
+      await touchOrderMirror(orderId);
       await flagPancakeAttention(
         this.prisma,
         this.opsAlerts(),

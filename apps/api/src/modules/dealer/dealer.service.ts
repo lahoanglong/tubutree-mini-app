@@ -62,6 +62,7 @@ import {
   vnPreviousMonthBounds,
   type LastMonthReorderBlock,
 } from './dealer-last-month-reorder';
+import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
 
 const PAYMENT_STATUS_LABEL_VI: Record<string, string> = {
   UNPAID: 'Chưa thanh toán',
@@ -476,6 +477,8 @@ export class DealerService {
       }
       throw err;
     }
+    // Đơn đại lý có thể không bao giờ được đẩy Pancake (còn hàng đặt trước, Pancake chưa cấu hình): báo MSS ngay khi tạo.
+    await touchOrderMirror(order.id);
     // Đơn còn thiếu hàng (backorder) KHÔNG được đẩy Pancake ngay — kho vật lý chưa có đủ số
     // lượng để soạn/xuất, đẩy sớm chỉ tạo đơn ảo bên Pancake. DealerBackorderService sẽ tự đẩy
     // khi lấp đủ (xem reconcile()).
@@ -1791,6 +1794,7 @@ export class DealerService {
         },
       });
     });
+    await touchOrderMirror(order.id);
     this.logger.warn(
       `Admin ${adminId} xác nhận thanh toán đơn đại lý ${order.code} (${vnd(order.total)}): UNPAID → PAID, ${order.status} → ${toStatus}` +
         (bankRef ? `, mã GD ${bankRef}` : ''),
