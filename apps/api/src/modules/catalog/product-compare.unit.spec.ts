@@ -146,6 +146,23 @@ describe('nameGroup', () => {
       expect(nameGroup(name, 'Fuwa3e')).toBe(group);
     });
 
+    // Opus L12-08 LOW: foldVietnamese đưa "Cân/Cần/Căn" về "can": chỉ từ "Can" đúng (không dấu) mới là chữ bao bì.
+    it.each([
+      ['Cân điện tử nhà bếp', 'can dien tu'],
+      ['Cần câu cá', 'can cau ca'],
+      ['Căn hộ nghỉ dưỡng', 'can ho nghi'],
+      ['CÂN sức khoẻ', 'can suc khoe'],
+    ])('"%s" KHÔNG bị cắt chữ đầu (không phải "Can" bao bì) → "%s"', (name, group) => {
+      expect(nameGroup(name, 'Fuwa3e')).toBe(group);
+    });
+
+    it('"Can"/"CAN" không dấu và "Túi"/"TÚI"/"Tui" vẫn là chữ bao bì', () => {
+      expect(nameGroup('Can nhựa Nước lau sàn 5L', 'Fuwa3e')).toBe('nhua nuoc lau');
+      expect(nameGroup('CAN Nước lau sàn 5L', 'Fuwa3e')).toBe('nuoc lau san');
+      expect(nameGroup('TÚI Nước giặt 2L', 'Fuwa3e')).toBe('nuoc giat');
+      expect(nameGroup('Tui Nước giặt 2L', 'Fuwa3e')).toBe('nuoc giat');
+    });
+
     it('chỉ bỏ chữ bao bì ĐỨNG ĐẦU: nằm giữa tên thì giữ ("Nước giặt refill" giữ "nuoc giat refill")', () => {
       expect(nameGroup('Nước giặt refill 2L', 'Fuwa3e')).toBe('nuoc giat refill');
     });

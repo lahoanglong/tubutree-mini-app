@@ -114,6 +114,16 @@ const words = (s: string): string[] => foldVietnamese(s ?? '').split(/[^a-z0-9]+
  */
 export const PACKAGING_LEAD_WORDS: ReadonlySet<string> = new Set(['refill', 'combo', 'tui', 'can']);
 
+/** Chữ bao bì đúng từ: "refill"/"combo" bất kể dấu; "túi"/"tui"; "can" CHỈ khi không dấu (Cân/Cần/Căn là chữ khác). */
+function isPackagingWord(token: string): boolean {
+  const folded = foldVietnamese(token);
+  if (!PACKAGING_LEAD_WORDS.has(folded)) return false;
+  const lower = token.normalize('NFC').toLowerCase();
+  if (folded === 'can') return lower === 'can';
+  if (folded === 'tui') return lower === 'tui' || lower === 'túi';
+  return true;
+}
+
 /**
  * Nhóm tên để biết hai món có cùng loại hàng: tối đa NAME_GROUP_WORDS từ đầu (không dấu, chữ thường), dừng ở từ đầu tiên là tên nhãn
  * (mọi cách ghi của nhãn, kể cả viết liền) hoặc có chữ số. "Nước rửa chén Fuwa3e 3.8L" → "nuoc rua chen". Tên mở đầu bằng nhãn cho
@@ -121,7 +131,11 @@ export const PACKAGING_LEAD_WORDS: ReadonlySet<string> = new Set(['refill', 'com
  */
 export function nameGroup(name: string, brand: string): string {
   const w = words(name);
-  while (w.length > 0 && PACKAGING_LEAD_WORDS.has(w[0]!)) w.shift();
+  // Dò trên chữ GỐC (có dấu): "Cân/Cần/Căn" gấp về "can" khi bỏ dấu nhưng không phải chữ bao bì "Can".
+  const lead = (name ?? '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  let drop = 0;
+  while (drop < lead.length && drop < w.length && isPackagingWord(lead[drop]!)) drop++;
+  w.splice(0, drop);
   const brandSeqs = catalogBrandSpellings(brand ?? '')
     .map(words)
     .filter((seq) => seq.length > 0);
