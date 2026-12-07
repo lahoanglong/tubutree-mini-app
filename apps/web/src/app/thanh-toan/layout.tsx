@@ -13,12 +13,12 @@ export const metadata: Metadata = { title: { default: 'Thanh toán', template: '
  */
 const CONFIG_REVALIDATE_S = 60;
 
-/** Chỉ đưa xuống trình duyệt đúng hai trường trang cần, không phải cả cấu hình công khai. */
+/** Chỉ đưa xuống trình duyệt đúng các trường trang cần (cờ đặt không đăng nhập, cờ Zalo, quà đơn đầu), không phải cả cấu hình công khai. */
 async function serverGuestConfig(): Promise<GuestCheckoutConfig | undefined> {
   const config = await readPublicConfigOnServer(CONFIG_REVALIDATE_S);
   if (!config) return undefined;
   const amount = welcomeAmountOf(config);
-  return { webGuestCheckoutEnabled: guestCheckoutOn(config), newCustomer: { welcomeVoucher: amount === null ? null : { amount } } };
+  return { webGuestCheckoutEnabled: guestCheckoutOn(config), loginZaloFirst: (config as GuestCheckoutConfig).loginZaloFirst === true, newCustomer: { welcomeVoucher: amount === null ? null : { amount } } };
 }
 
 export default async function CheckoutLayout({ children }: { children: React.ReactNode }) {

@@ -120,7 +120,7 @@ const placeButtons = (r: Rendered) => Array.from(r.container.ownerDocument.query
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
-  m.config = { webGuestCheckoutEnabled: true, newCustomer: { welcomeVoucher: { amount: 30_000, minOrder: 0 } } };
+  m.config = { webGuestCheckoutEnabled: true, loginZaloFirst: true, newCustomer: { welcomeVoucher: { amount: 30_000, minOrder: 0 } } };
   m.quote.mockReset().mockResolvedValue(QUOTE);
   m.place.mockReset();
   m.replace.mockReset();
@@ -161,6 +161,14 @@ describe('/thanh-toan chưa đăng nhập, cờ bật', () => {
     expect(buttons.filter((b) => b.closest('.hidden.lg\\:block'))).toHaveLength(1);
     expect(buttons.filter((b) => !b.closest('.hidden.lg\\:block'))).toHaveLength(1);
     expect(r.container.textContent).not.toContain('Đăng nhập để thanh toán đơn hàng.');
+  });
+
+  it('cờ loginZaloFirst tắt (Zalo web chưa duyệt): ẩn dòng "Đăng nhập Zalo để dùng mã… quà đơn đầu" dù cấu hình có mã chào mừng', async () => {
+    m.config = { webGuestCheckoutEnabled: true, loginZaloFirst: false, newCustomer: { welcomeVoucher: { amount: 30_000, minOrder: 0 } } };
+    const r = await mount();
+    expect(r.container.querySelector('[data-testid="guest-checkout"]')).not.toBeNull();
+    expect(r.container.querySelector('[data-testid="guest-login-link"]')).toBeNull();
+    expect(r.container.textContent).not.toContain('quà đơn đầu');
   });
 
   it('cấu hình không có quà đơn đầu: ẩn dòng mời đăng nhập', async () => {
@@ -398,7 +406,7 @@ describe('/thanh-toan chưa đăng nhập: không giữ khung chờ khi máy ch�
 
   it('máy chủ đọc cờ bật, /config/public treo: form đặt không đăng nhập ngay, dòng mời ghi đúng quà đơn đầu', async () => {
     m.configPending = true;
-    const r = await mountWith({ webGuestCheckoutEnabled: true, newCustomer: { welcomeVoucher: { amount: 30_000 } } });
+    const r = await mountWith({ webGuestCheckoutEnabled: true, loginZaloFirst: true, newCustomer: { welcomeVoucher: { amount: 30_000 } } });
     expect(r.container.querySelector('[data-testid="guest-checkout"]')).not.toBeNull();
     expect(r.container.querySelector('[data-testid="guest-login-link"]')?.textContent).toContain('30.000đ');
     expect(r.container.textContent).not.toContain('Đăng nhập để thanh toán đơn hàng.');

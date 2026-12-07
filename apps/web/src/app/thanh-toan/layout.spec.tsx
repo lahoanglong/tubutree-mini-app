@@ -34,16 +34,22 @@ describe('/thanh-toan layout: cờ đặt không đăng nhập đọc sẵn ở 
     mocks.get.mockResolvedValue({
       freeshipThreshold: 199_000,
       webGuestCheckoutEnabled: true,
+      loginZaloFirst: true,
       newCustomer: { welcomeVoucher: { amount: 30_000, minOrder: 0 }, other: 1 },
     });
-    expect(await seen()).toEqual({ webGuestCheckoutEnabled: true, newCustomer: { welcomeVoucher: { amount: 30_000 } } });
+    expect(await seen()).toEqual({ webGuestCheckoutEnabled: true, loginZaloFirst: true, newCustomer: { welcomeVoucher: { amount: 30_000 } } });
     expect(mocks.get).toHaveBeenCalledWith('/config/public');
     expect(mocks.revalidate).toEqual([60]);
   });
 
+  it('cờ loginZaloFirst tắt hoặc thiếu: không đưa quà đơn đầu xuống (dòng mời "Đăng nhập Zalo" ẩn), dù cấu hình có mã chào mừng', async () => {
+    mocks.get.mockResolvedValue({ webGuestCheckoutEnabled: true, newCustomer: { welcomeVoucher: { amount: 30_000, minOrder: 0 } } });
+    expect(await seen()).toEqual({ webGuestCheckoutEnabled: true, loginZaloFirst: false, newCustomer: { welcomeVoucher: null } });
+  });
+
   it('cờ không phải đúng boolean true (API cũ, chuỗi "true"): tắt; không có quà đơn đầu thì null', async () => {
     mocks.get.mockResolvedValue({ webGuestCheckoutEnabled: 'true' });
-    expect(await seen()).toEqual({ webGuestCheckoutEnabled: false, newCustomer: { welcomeVoucher: null } });
+    expect(await seen()).toEqual({ webGuestCheckoutEnabled: false, loginZaloFirst: false, newCustomer: { welcomeVoucher: null } });
   });
 
   it('không đọc được cấu hình: undefined, trang chờ bản của trình duyệt như trước', async () => {

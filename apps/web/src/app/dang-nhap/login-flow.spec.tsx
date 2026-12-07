@@ -213,8 +213,8 @@ describe('/dang-nhap — mặt tiền trang', () => {
   });
 
   it.each([
-    ['cấu hình không có phần khách mới', {}],
-    ['mã chào mừng bằng 0', { newCustomer: { welcomeVoucher: { amount: 0, minOrder: 0 } } }],
+    ['cấu hình không có phần khách mới', { loginZaloFirst: true }],
+    ['mã chào mừng bằng 0', { loginZaloFirst: true, newCustomer: { welcomeVoucher: { amount: 0, minOrder: 0 } } }],
   ])('không hiện dòng lợi ích khi %s', async (_name, cfg) => {
     mocks.config.mockResolvedValue(cfg);
     const { container } = mount(<LoginPage />);
