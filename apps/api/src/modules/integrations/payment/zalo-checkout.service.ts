@@ -211,7 +211,11 @@ export class ZaloCheckoutService {
     const attempt = await this.prisma.paymentAttempt.findUnique({ where: { appTransId } });
     if (!attempt || attempt.orderId !== order.id) throw new NotFoundException('Không tìm thấy giao dịch.');
     const status = await this.applyStatus(appTransId, res, 'query', gatewayOrderId);
-    return { status, ...(status === 'FAILED' && res.returnMessage ? { message: res.returnMessage.slice(0, MAX_MESSAGE) } : {}) };
+    if (status !== 'FAILED') return { status };
+    // Lý do đã lưu (kể cả "cách trả không thu tiền") ưu tiên hơn lời của Zalo, vì máy chủ mới là bên quyết định.
+    const stored = await this.prisma.paymentAttempt.findUnique({ where: { appTransId }, select: { failMessage: true } });
+    const message = stored?.failMessage ?? res.returnMessage;
+    return { status, ...(message ? { message: message.slice(0, MAX_MESSAGE) } : {}) };
   }
 
   /**
