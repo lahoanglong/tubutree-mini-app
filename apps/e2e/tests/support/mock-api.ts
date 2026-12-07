@@ -17,7 +17,7 @@ import type { CartSummary, PublicConfig } from '../../../miniapp/src/services/sh
  *   - `route.continue()` cho method không mock cũng gửi thẳng request ra API thật.
  *
  * Ở đây MỌI request có pathname bắt đầu bằng `/api/` (bất kể host: :3001, proxy /api của Vite
- * :3113 → api.tubutree.com, …) đi qua MỘT bộ định tuyến:
+ * :3113 → API local, …) đi qua MỘT bộ định tuyến:
  *   - Khớp mock (method + path kiểu NestJS `/orders/:code`, KHÔNG gồm tiền tố /api) → trả mock.
  *   - Không khớp → trả 404 `E2E_UNMOCKED` (không phải 401: 401 kích hoạt refresh + xoá phiên) và
  *     ghi lại. Cuối test, fixture FAIL nếu có lời gọi chưa mock mà spec không khai báo
