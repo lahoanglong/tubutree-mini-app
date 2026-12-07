@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
 import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
 import { smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
@@ -55,6 +55,13 @@ async function openSheet() {
   await flush(12);
   expect(group('Tặng ai?')).not.toBeNull();
 }
+
+// Tấm AI và kiểu Noel là chunk dynamic(): lần đầu Vite phải dịch module theo yêu cầu, mất bao lâu tuỳ máy tải, trong khi ca chờ một số lượt `flush` cố định
+// (nguyên nhân chập chờn ~70 ms: `group('Tặng ai?')` còn null). Nạp sẵn một lần (như trình duyệt đã có chunk) để ca không phụ thuộc thời gian dịch module.
+beforeAll(async () => {
+  await import('@/components/gift/gift-ai-sheet');
+  await import('@/components/home/season/christmas-styles');
+});
 
 beforeEach(() => {
   mocks.get.mockReset().mockImplementation(async (path: string) => {

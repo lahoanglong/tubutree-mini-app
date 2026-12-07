@@ -17,6 +17,21 @@ function fakePrisma(stored: Record<string, number> = {}) {
   return { prisma: { $executeRaw: executeRaw, opsHealthState: { findUnique } }, sql, executeRaw };
 }
 
+/**
+ * Chờ phản hồi 'finish' PHÍA MÁY CHỦ (đăng ký sau middleware cần đo nên listener của nó đã chạy trước), thay cho setTimeout/setImmediate đoán giờ.
+ * Máy chủ thử buộc 127.0.0.1: `listen(0)` trần buộc `::` nên một tiến trình khác giữ cùng cổng ở 127.0.0.1 làm `fetch` nói chuyện nhầm máy chủ
+ * (trả 404 lạ, middleware không thấy gì): chập chờn ~1% trên máy nhiều tiến trình.
+ */
+function trackFinish(app: express.Express): () => Promise<void> {
+  let last: Promise<void> = Promise.resolve();
+  app.use((_req, res, next) => {
+    last = new Promise<void>((r) => res.once('finish', () => r()));
+    next();
+  });
+  return () => last;
+}
+const LOOPBACK = '127.0.0.1';
+
 describe('ServerErrorCounterService', () => {
   afterEach(() => jest.restoreAllMocks());
 
@@ -85,13 +100,14 @@ describe('ServerErrorCountMiddleware — bộ đếm cửa sổ theo route (W238
     (mw as unknown as { window: ServerErrorWindow }).window = window;
     const app = express();
     app.use((req, res, next) => mw.use(req, res, next));
+    const finished = trackFinish(app);
     app.get('/api/orders/:code', (_req, res) => void res.status(status).send('x'));
     app.post('/api/checkout', (_req, res) => void res.status(status).send('x'));
-    const server = app.listen(0);
+    const server = app.listen(0, LOOPBACK);
     await new Promise((r) => server.once('listening', r));
     const { port } = server.address() as AddressInfo;
     await fetch(`http://127.0.0.1:${port}${url}`, { method: url.includes('checkout') ? 'POST' : 'GET' }).then((r) => r.text());
-    await new Promise((r) => setTimeout(r, 30));
+    await finished();
     await new Promise<void>((r) => server.close(() => r()));
   }
 
@@ -119,13 +135,14 @@ describe('ServerErrorCountMiddleware — bộ đếm cửa sổ theo route (W238
     (mw as unknown as { window: unknown }).window = { record: () => { throw new Error('boom'); } };
     const app = express();
     app.use((req, res, next) => mw.use(req, res, next));
+    const finished = trackFinish(app);
     app.get('/api/x', (_req, res) => void res.status(500).send('ok'));
-    const server = app.listen(0);
+    const server = app.listen(0, LOOPBACK);
     await new Promise((r) => server.once('listening', r));
     const { port } = server.address() as AddressInfo;
     const res = await fetch(`http://127.0.0.1:${port}/api/x`);
     expect(res.status).toBe(500);
-    await new Promise((r) => setTimeout(r, 30));
+    await finished();
     await new Promise<void>((r) => server.close(() => r()));
     expect(record).toHaveBeenCalledTimes(1);
   });
@@ -136,14 +153,15 @@ describe('ServerErrorCountMiddleware', () => {
     const record = jest.fn();
     const app = express();
     app.use((req, res, next) => new ServerErrorCountMiddleware({ record } as never).use(req, res, next));
+    const finished = trackFinish(app);
     app.get(/.*/, (_req, res) => {
       res.status(status).send('ok');
     });
-    const server = app.listen(0);
+    const server = app.listen(0, LOOPBACK);
     await new Promise((r) => server.once('listening', r));
     const { port } = server.address() as AddressInfo;
     await fetch(`http://127.0.0.1:${port}${path}`).then((r) => r.text());
-    await new Promise((r) => setImmediate(r));
+    await finished();
     await new Promise<void>((r) => server.close(() => r()));
     return record;
   }
