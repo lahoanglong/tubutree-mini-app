@@ -6,13 +6,13 @@ import { TEMPLATE_VARIABLES } from './notification-variables';
 
 /** TB-55: mẫu EXTERNAL_POINTS_REVIEW: chữ gửi khách không hứa số ngày hay số điểm; migration chỉ THÊM. */
 const API = join(__dirname, '..', '..', '..');
-const MIGRATION = join(API, 'prisma', 'migrations', '20261205130000_tubu_w361_external_points_review_notice', 'migration.sql');
+const MIGRATION = join(API, 'prisma', 'migrations', '20261207130000_tubu_w361_external_points_review_notice', 'migration.sql');
 const seed = readFileSync(join(API, 'prisma', 'seed.ts'), 'utf8');
 
 function seedBody(): string {
   const m = /code: 'EXTERNAL_POINTS_REVIEW', channel: 'INAPP', bodyTemplate: '((?:[^'\\]|\\.)*)'/.exec(seed);
   if (!m) throw new Error('seed thiếu EXTERNAL_POINTS_REVIEW');
-  return m[1];
+  return m[1]!;
 }
 
 describe('EXTERNAL_POINTS_REVIEW', () => {
