@@ -33,6 +33,7 @@ import { ConsignmentExcludedList, SettlementTable, formatPct } from '@/component
 import { useNarrowScreen } from './side-drawer';
 import { useConfirm } from './confirm-dialog';
 import { mergeQueuePages, nextPageParam, setStorefrontPartner } from '@/lib/admin-client';
+import { VND_AMOUNT_ERROR, vndInvalid, vndNum } from '@/lib/vnd-amount';
 
 const SLA_LABEL = { CONFIRM_OVERDUE: 'Quá hạn xác nhận', SHIP_OVERDUE: 'Quá hạn gửi hàng', DELIVER_OVERDUE: 'Quá hạn giao' } as const;
 
@@ -473,7 +474,7 @@ function StoreTermsForm({
       updateAdminMerchantStoreTerms(s.storefrontId, {
         commissionPct: pctInputToFraction(commission),
         consignmentFeePct: pctInputToFraction(feePct) ?? 0,
-        consignmentFeeFixed: Number(feeFixed.trim() || 0),
+        consignmentFeeFixed: feeFixed.trim() === '' ? 0 : vndNum(feeFixed),
       }),
     onSuccess: onSaved,
     onError,
@@ -527,21 +528,19 @@ function StoreTermsForm({
           <label htmlFor={id('fee-fixed')} className="block text-stone-700">Phí Tubu giao hộ mỗi đơn (đ)</label>
           <input
             id={id('fee-fixed')}
-            type="number"
+            type="text"
             inputMode="numeric"
-            min={0}
-            max={1_000_000}
-            step={100}
             required
             value={feeFixed}
             onChange={(e) => setFeeFixed(e.target.value)}
             className={`mt-1 block w-36 ${FIELD_XS}`}
           />
         </div>
-        <button type="submit" aria-busy={mut.isPending || undefined} aria-disabled={mut.isPending || undefined} className={`${BTN_XS_PRIMARY} ${BUSY_CLASS}`}>
+        <button type="submit" disabled={vndInvalid(feeFixed)} aria-busy={mut.isPending || undefined} aria-disabled={mut.isPending || undefined} className={`${BTN_XS_PRIMARY} ${BUSY_CLASS}`}>
           Lưu phí
         </button>
       </div>
+      {vndInvalid(feeFixed) && <p role="alert" className="text-xs text-danger-fg">{VND_AMOUNT_ERROR}</p>}
       <p className="text-stone-500">
         Phí sàn để trống là theo mức mặc định. Phí Tubu giao hộ trừ thêm trên mỗi món giao hộ (theo số tiền khách thực trả cho
         món), phí cố định chia cho các món giao hộ của gian hàng trong cùng đơn. Mức mới chỉ áp cho đơn đặt từ lúc lưu; đơn đã

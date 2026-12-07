@@ -110,7 +110,7 @@ describe('Công nợ: báo đã chuyển khoản mà làm mới không về', ()
   it('còn khoá ở 3,5 giây (nhập số khác rồi chạm cũng không gửi), nhả sau 4 giây và gửi lại được', async () => {
     useHangTimers();
     const c = await mount(<CreditTab />);
-    const amount = c.querySelector<HTMLInputElement>('input[type="number"]')!;
+    const amount = c.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!;
     const pay = byText(c, 'button', 'Báo đã chuyển khoản') as HTMLButtonElement;
     typeInto(amount, '100000');
     h.hang.add('/dealer/credit-ledger');

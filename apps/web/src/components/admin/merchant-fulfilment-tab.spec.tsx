@@ -231,12 +231,26 @@ describe('MerchantFulfilmentTab (admin, D4)', () => {
     expect(JSON.parse(String(patch.init!.body))).toEqual({ commissionPct: 0.12, consignmentFeePct: 0.025, consignmentFeeFixed: 3400 });
 
     click(byText(row, 'button', 'Sửa phí'));
+    const dotted = r.container.querySelector('form')!;
+    typeInto(inputByLabel(dotted, 'Phí Tubu giao hộ mỗi đơn (đ)'), '3.400');
+    click(byText(dotted, 'button', 'Lưu phí'));
+    await flush();
+    const dottedCall = api.calls.filter((c) => c.url.includes('/stores/sf1/terms')).at(-1)!;
+    expect(JSON.parse(String(dottedCall.init!.body)).consignmentFeeFixed).toBe(3400);
+
+    click(byText(row, 'button', 'Sửa phí'));
     const again = r.container.querySelector('form')!;
     typeInto(inputByLabel(again, 'Phí sàn riêng (%)'), '');
     click(byText(again, 'button', 'Lưu phí'));
     await flush();
     const last = api.calls.filter((c) => c.url.includes('/stores/sf1/terms')).at(-1)!;
     expect(JSON.parse(String(last.init!.body)).commissionPct).toBeNull();
+
+    click(byText(row, 'button', 'Sửa phí'));
+    const bad = r.container.querySelector('form')!;
+    typeInto(inputByLabel(bad, 'Phí Tubu giao hộ mỗi đơn (đ)'), '3.4');
+    expect((byText(bad, 'button', 'Lưu phí') as HTMLButtonElement).disabled).toBe(true);
+    expect(bad.textContent).toContain('Nhập số tiền hợp lệ');
   });
 
   it('pctInputToFraction / storeFeesText', () => {

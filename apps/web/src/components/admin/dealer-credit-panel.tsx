@@ -1,5 +1,6 @@
 'use client';
 
+import { parseVndAmount } from '@/lib/vnd-amount';
 import { useId, useRef, useState } from 'react';
 import { Landmark, ChevronDown, ChevronUp } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -29,16 +30,6 @@ const newIdempotencyKey = () =>
 type SentSet = { key: string; amount: number; paymentDiscount?: number; bankRef: string; reportId: string | null; sentAt: number };
 // Quá hạn này thì coi lần gửi trước đã xong hoặc hỏng hẳn: dùng lại khoá sẽ trả bản ghi cũ và nuốt khoản thật mới cùng số tiền.
 const SENT_TTL_MS = 15 * 60 * 1000;
-
-const VND_PLAIN = /^\d+$/;
-const VND_GROUPED = /^\d{1,3}(\.\d{3})+$/;
-// Chỉ nhận số nguyên thuần ("500000") hoặc nhóm 3 chữ số kiểu Việt ("500.000"); mọi chuỗi khác ("1.5", "500,5", chữ) trả null để không bao giờ đọc lệch số tiền.
-function parseVndAmount(raw: string): number | null {
-  const s = raw.trim();
-  if (!VND_PLAIN.test(s) && !VND_GROUPED.test(s)) return null;
-  const n = Number(s.replace(/\./g, ''));
-  return Number.isSafeInteger(n) ? n : null;
-}
 
 /** Chuỗi gõ dở nhóm nghìn: dấu chấm cuối kèm 0–2 chữ số ('80.', '80.0', '80.00'). */
 const TYPING_THOUSANDS = /^\d{1,3}(\.\d{3})*\.\d{0,2}$/;

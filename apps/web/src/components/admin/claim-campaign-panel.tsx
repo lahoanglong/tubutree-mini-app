@@ -20,6 +20,7 @@ import { useConfirm } from './confirm-dialog';
 import { VnDateInput } from './vn-date-input';
 import { BTN_PRIMARY, BTN_XS_SECONDARY, FIELD_CLASS, Field, Notice, TOUCH_H, ToneBadge, chipClass, LoadError } from './ui';
 import { actionErrorText } from '@/lib/admin-error-text';
+import { VND_AMOUNT_ERROR, vndInvalid, vndNum, vndNumOpt } from '@/lib/vnd-amount';
 
 const BATCH_MAX = 2000;
 type CouponType = 'PERCENT' | 'AMOUNT' | 'FREESHIP';
@@ -95,7 +96,7 @@ export function ClaimCampaignPanel({ onOpenConfig }: { onOpenConfig?: () => void
   const [startPending, setStartPending] = useState(false);
   const [endPending, setEndPending] = useState(false);
   const datePending = startPending || endPending;
-  const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
+  const num = vndNumOpt;
 
   const configQ = useQuery({ queryKey: ['admin-coupon-claim-url-base'], queryFn: getCouponClaimUrlBase });
   const base = configQ.data?.claimUrlBase?.trim() ?? '';
@@ -110,7 +111,7 @@ export function ClaimCampaignPanel({ onOpenConfig }: { onOpenConfig?: () => void
 
   const money = () => ({
     type: f.type,
-    value: f.type === 'FREESHIP' ? 0 : Number(f.value),
+    value: f.type === 'FREESHIP' ? 0 : vndNum(f.value),
     minOrder: num(f.minOrder),
     maxDiscount: num(f.maxDiscount),
     startAt: localDayIso(f.startAt, false, Date.now()),
@@ -183,11 +184,12 @@ export function ClaimCampaignPanel({ onOpenConfig }: { onOpenConfig?: () => void
   };
 
   const endAlreadyPast = isCouponEndPast(f.endAt);
-  const valueMissing = f.type !== 'FREESHIP' && !(Number(f.value) > 0);
+  const valueMissing = f.type !== 'FREESHIP' && !(vndNum(f.value) > 0);
   const quantity = Number(f.quantity);
-  const batchReady = /^[A-Z0-9]{2,16}$/.test(f.prefix) && Number.isInteger(quantity) && quantity >= 1 && quantity <= BATCH_MAX && !valueMissing && cardOk && !datePending && !endAlreadyPast;
+  const moneyBad = (f.type !== 'FREESHIP' && vndInvalid(f.value)) || vndInvalid(f.minOrder) || vndInvalid(f.maxDiscount);
+  const batchReady = /^[A-Z0-9]{2,16}$/.test(f.prefix) && Number.isInteger(quantity) && quantity >= 1 && quantity <= BATCH_MAX && !valueMissing && !moneyBad && cardOk && !datePending && !endAlreadyPast;
   const claimLimit = Number(f.claimLimit);
-  const sharedReady = /^[A-Z0-9_-]{3,40}$/.test(f.code) && Number.isInteger(claimLimit) && claimLimit >= 1 && !valueMissing && cardOk && !datePending && !endAlreadyPast;
+  const sharedReady = /^[A-Z0-9_-]{3,40}$/.test(f.code) && Number.isInteger(claimLimit) && claimLimit >= 1 && !valueMissing && !moneyBad && cardOk && !datePending && !endAlreadyPast;
   const field = `${FIELD_CLASS} ${TOUCH_H} w-full`;
 
   return (
@@ -300,15 +302,15 @@ export function ClaimCampaignPanel({ onOpenConfig }: { onOpenConfig?: () => void
         </Field>
         {f.type !== 'FREESHIP' && (
           <Field label={f.type === 'PERCENT' ? 'Mức giảm (%)' : 'Mức giảm (đ)'}>
-            <input type="number" aria-label="Mức giảm" value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} className={field} />
+            <input type="text" inputMode="numeric" aria-label="Mức giảm" value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} className={field} />
           </Field>
         )}
         <Field label="Đơn tối thiểu (đ)" hint="Bỏ trống = không yêu cầu.">
-          <input type="number" aria-label="Đơn tối thiểu" value={f.minOrder} onChange={(e) => setF({ ...f, minOrder: e.target.value })} className={field} />
+          <input type="text" inputMode="numeric" aria-label="Đơn tối thiểu" value={f.minOrder} onChange={(e) => setF({ ...f, minOrder: e.target.value })} className={field} />
         </Field>
         {f.type === 'PERCENT' && (
           <Field label="Giảm tối đa (đ)" hint="Bắt buộc với mã từ 50%.">
-            <input type="number" aria-label="Giảm tối đa" value={f.maxDiscount} onChange={(e) => setF({ ...f, maxDiscount: e.target.value })} className={field} />
+            <input type="text" inputMode="numeric" aria-label="Giảm tối đa" value={f.maxDiscount} onChange={(e) => setF({ ...f, maxDiscount: e.target.value })} className={field} />
           </Field>
         )}
         <Field label="Bắt đầu từ ngày" hint="Bỏ trống = từ hôm nay.">
@@ -351,6 +353,7 @@ export function ClaimCampaignPanel({ onOpenConfig }: { onOpenConfig?: () => void
       </label>
 
       {endAlreadyPast && <p role="alert" className="text-xs text-danger-fg">{COUPON_END_PAST_MESSAGE}</p>}
+      {moneyBad && <p role="alert" className="text-xs text-danger-fg">{VND_AMOUNT_ERROR}</p>}
       {mode === 'batch' ? (
         <button type="button" className={`${BTN_PRIMARY} w-full`} disabled={!batchReady || createBatch.isPending} onClick={() => createBatch.mutate()}>
           {createBatch.isPending ? 'Đang tạo lô...' : 'Tạo lô và tải CSV'}

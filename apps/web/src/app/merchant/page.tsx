@@ -66,6 +66,7 @@ import { actionErrorText, loadErrorText } from '@/lib/error-text';
 import { settleWithin } from '@/lib/settle-within';
 import { reloadWhenStale } from '@/lib/stale-write-rejection';
 import { variationParen } from './variation-paren';
+import { VND_AMOUNT_ERROR, vndInvalid, vndNum } from '@/lib/vnd-amount';
 
 const POPULAR_BANKS = [
   { bin: '970436', name: 'Vietcombank (VCB)' },
@@ -881,7 +882,7 @@ function PayoutAccountTab({ store, onUpdated }: { store: MerchantStore; onUpdate
   );
 }
 
-const parseMoney = (v: string): number | null => (v.trim() === '' ? null : Number(v));
+const parseMoney = (v: string): number | null => (v.trim() === '' ? null : vndNum(v));
 
 // ── Giao hàng & liên hệ (chỉ gian hàng tự giao) ──
 function ShippingTab({ store, onUpdated }: { store: MerchantStore; onUpdated: () => void }) {
@@ -906,6 +907,10 @@ function ShippingTab({ store, onUpdated }: { store: MerchantStore; onUpdated: ()
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setMsg(null);
+    if (vndInvalid(shippingFee) || vndInvalid(freeShipFrom)) {
+      setMsg({ ok: false, text: VND_AMOUNT_ERROR });
+      return;
+    }
     mut.mutate({
       shippingFee: parseMoney(shippingFee),
       freeShipFrom: parseMoney(freeShipFrom),
@@ -932,10 +937,8 @@ function ShippingTab({ store, onUpdated }: { store: MerchantStore; onUpdated: ()
           <label htmlFor="merchant-shipping-fee" className="block text-xs font-medium text-stone-700">Phí giao mỗi đơn (đồng)</label>
           <input
             id="merchant-shipping-fee"
-            type="number"
+            type="text"
             inputMode="numeric"
-            min={0}
-            max={500000}
             value={shippingFee}
             onChange={(e) => setShippingFee(e.target.value)}
             placeholder="Để trống: phí mặc định của Tubu Tree"
@@ -946,9 +949,8 @@ function ShippingTab({ store, onUpdated }: { store: MerchantStore; onUpdated: ()
           <label htmlFor="merchant-free-ship-from" className="block text-xs font-medium text-stone-700">Miễn phí giao cho đơn từ (đồng)</label>
           <input
             id="merchant-free-ship-from"
-            type="number"
+            type="text"
             inputMode="numeric"
-            min={0}
             value={freeShipFrom}
             onChange={(e) => setFreeShipFrom(e.target.value)}
             placeholder="Để trống: không miễn phí"
