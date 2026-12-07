@@ -15,7 +15,7 @@ vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn(), forward: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
 }));
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'u' }, status: 'authenticated', initialized: true }) }));
+vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => null, useAuth: () => ({ user: { id: 'u' }, status: 'authenticated', initialized: true }) }));
 vi.mock('@/lib/use-public-config', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/use-public-config')>();
   return { ...real, usePublicConfig: () => ({ ...real.PUBLIC_CONFIG_FALLBACK, refillFirstEnabled: state.on, isLoaded: true, isPending: false }) };

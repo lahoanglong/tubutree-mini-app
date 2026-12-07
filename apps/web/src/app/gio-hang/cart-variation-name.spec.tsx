@@ -5,7 +5,7 @@ import { flush, render, type Rendered } from '@/test-utils/dom';
 // Phân loại không đặt tên (86/154 phân loại trên PROD): dòng giỏ không dựng dòng phân loại trống, danh sách "đã ngừng bán" không treo dấu " · ".
 
 const state = vi.hoisted(() => ({ cart: null as unknown }));
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'u' }, status: 'authenticated', initialized: true }) }));
+vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => null, useAuth: () => ({ user: { id: 'u' }, status: 'authenticated', initialized: true }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => '/gio-hang' }));
 vi.mock('@/lib/shop-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/shop-client')>()),

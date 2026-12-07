@@ -75,6 +75,7 @@ import { useGuestCartFlag } from '@/lib/guest-cart/flag';
 import { runGuestMerge, takeGuestMergeNote, type GuestMergeNote } from '@/lib/guest-cart/after-login';
 import { takeGuestReorderNote, type GuestReorderNote } from '@/lib/guest-cart/reorder';
 import { GuestReorderNoteBox } from '@/components/orders/guest-reorder-note';
+import { MemberPriceCartNote } from '@/components/member-price-note';
 import { readGuestCart } from '@/lib/guest-cart/store';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
 
@@ -674,6 +675,7 @@ export default function CartPage() {
             <div className="basis-full text-caption tabular-nums text-stone-600 max-md:order-4 max-md:mt-0.5 md:hidden">Thành tiền {formatVnd(it.total)}</div>
           )}
           {it.flashLimitNotice && <p className="mt-1 basis-full text-caption font-medium text-warning-fg max-md:order-2">{it.flashLimitNotice}</p>}
+          <MemberPriceCartNote line={it} appliedCode={cart?.couponCode} className="mt-1 basis-full text-caption text-[var(--color-text-secondary)] max-md:order-2" />
           {soldOut && (
             <p className="mt-1 flex basis-full items-center gap-1 text-caption text-warning-fg max-md:order-2">
               <AlertTriangle size={13} aria-hidden className="shrink-0" />
