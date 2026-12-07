@@ -20,6 +20,8 @@ export const viGame = {
     claim: 'Nhận',
     claimed: 'Đã nhận',
     locked: 'Chưa mở',
+    needPlan: 'Cần gói',
+    needPlanAria: 'Cần gói định kỳ để nhận phần thưởng Cao cấp',
     premiumHint: 'Cần có gói định kỳ đã giao ít nhất một đơn để mở phần thưởng Cao cấp.',
     reward: (r: { type: 'SEEDS' | 'POINTS'; amount: number }) =>
       r.type === 'SEEDS' ? formatDrops(r.amount) : formatPoints(r.amount),

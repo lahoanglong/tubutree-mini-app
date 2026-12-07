@@ -69,6 +69,8 @@ export function SeasonPass({
           const busy = (track: 'free' | 'premium') =>
             claimPending && claimVariables?.tier === t.tier && claimVariables?.track === track;
           const premiumLocked = !t.unlocked || !pass.premiumEligible;
+          // Bậc đã mở mà thiếu gói định kỳ: nói đúng lý do ở nút (dòng gợi ý nằm đầu thẻ, xa các hàng bậc), cùng độ dài chữ "Chưa mở" nên không đổi bố cục.
+          const needPlan = t.unlocked && !pass.premiumEligible;
           return (
             <div
               key={t.tier}
@@ -134,10 +136,11 @@ export function SeasonPass({
                       disabled={premiumLocked || busy('premium')}
                       loading={busy('premium')}
                       icon={premiumLocked ? Lock : undefined}
+                      aria-label={needPlan ? viGame.seasonPass.needPlanAria : undefined}
                       onPress={() => onClaim(t.tier, 'premium')}
                       style={{ marginTop: 4 }}
                     >
-                      {premiumLocked ? viGame.seasonPass.locked : viGame.seasonPass.claim}
+                      {needPlan ? viGame.seasonPass.needPlan : premiumLocked ? viGame.seasonPass.locked : viGame.seasonPass.claim}
                     </Button>
                   )}
                 </div>

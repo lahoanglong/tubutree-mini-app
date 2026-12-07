@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { SeasonPassState } from '../../services/game-api';
 import { viGame } from '../../i18n/vi-game';
@@ -38,6 +38,16 @@ describe('SeasonPass — icon nét thay emoji (D7-6)', () => {
     const locked = screen.getAllByRole('button', { name: viGame.seasonPass.locked });
     expect(locked.length).toBeGreaterThan(0);
     for (const b of locked) expect(b.querySelector('svg')).not.toBeNull();
+  });
+
+  it('chưa có gói định kỳ: nút Cao cấp của bậc ĐÃ mở nói thiếu gói (không "Chưa mở"); bậc chưa mở vẫn "Chưa mở"', () => {
+    renderPass();
+    const need = screen.getAllByRole('button', { name: viGame.seasonPass.needPlanAria });
+    expect(need).toHaveLength(1);
+    expect(need[0]!.textContent).toBe(viGame.seasonPass.needPlan);
+    expect(need[0]!.querySelector('svg')).not.toBeNull();
+    const premiumOfTier1 = screen.getByText(viGame.seasonPass.tier(2)).closest('div[style*="padding: 12px"]') as HTMLElement;
+    expect(within(premiumOfTier1).getAllByRole('button', { name: viGame.seasonPass.locked })).toHaveLength(2);
   });
 
   it('gợi ý Premium có icon khoá, chữ không kèm emoji', () => {
