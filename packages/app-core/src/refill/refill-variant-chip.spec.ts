@@ -22,8 +22,8 @@ const bottle = { name: 'Nước rửa chén Fuwa3e 500ml', price: 68_000 };
 describe('pdpRefillVariantChip (chip Refill chung hàng chọn Loại, W301/R1)', () => {
   it('có cặp và gói còn hàng: nhãn, gói, phân loại để mua, giá gói, dòng tiết kiệm', () => {
     expect(pdpRefillVariantChip(bottle, offer())).toEqual({
-      label: 'Túi Refill 10L',
-      pack: 'túi',
+      label: 'Can Refill 10L',
+      pack: 'can',
       slug: 'refill-nuoc-rua-chen-fuwa3e-10l-69f244',
       productId: 'p-refill',
       variationId: 'v-refill',
@@ -40,7 +40,7 @@ describe('pdpRefillVariantChip (chip Refill chung hàng chọn Loại, W301/R1)'
     const c = pdpRefillVariantChip(bottle, offer({ name: 'Can Refill Nước rửa chén Fuwa3e 10L' }));
     expect(c?.label).toBe('Can Refill 10L');
     expect(c?.pack).toBe('can');
-    expect(pdpRefillVariantChip(bottle, offer({ name: 'Refill nước rửa chén Candy 10L' }))?.label).toBe('Túi Refill 10L');
+    expect(pdpRefillVariantChip(bottle, offer({ name: 'Refill nước rửa chén Candy 2L', sizeLabel: '2L' }))?.label).toBe('Túi Refill 2L');
   });
 
   it('không ghi lượng khi tên gói không có lượng', () => {
