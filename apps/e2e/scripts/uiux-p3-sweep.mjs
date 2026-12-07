@@ -21,6 +21,10 @@ const SCREENS = [
   ['thong-bao', '/tai-khoan/thong-bao'],
   ['gio-hang', '/gio-hang'],
   ['thanh-toan', '/thanh-toan'],
+  ['pdp-dai', '/san-pham/pdp-dai'],
+  ['pdp-ngan', '/san-pham/pdp-ngan'],
+  ['gioi-thieu', '/gioi-thieu'],
+  ['dang-nhap', '/dang-nhap'],
 ];
 
 function measure() {
@@ -50,7 +54,7 @@ for (const [name, route] of SCREENS) {
   if (ONLY && !ONLY.has(name)) continue;
   const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: 'vi-VN' });
   const page = await ctx.newPage();
-  await page.addInitScript(() => { try { localStorage.setItem('tubu_web_session', '1'); } catch {} });
+  if (!process.env.GUEST) await page.addInitScript(() => { try { localStorage.setItem('tubu_web_session', '1'); } catch {} });
   const bad = [];
   page.on('response', (r) => { if (r.status() >= 400 && r.url().includes(':3999')) bad.push(`${r.status()} ${new URL(r.url()).pathname}`); });
   const rec = { name, route };

@@ -394,6 +394,18 @@ describe('/gioi-thieu: chính sách', () => {
       ['Chính sách và hình thức thanh toán', '/chinh-sach/thanh-toan'],
     ]);
   });
+
+  it('điện thoại: khối chính sách trong trang ẩn (chân trang gọn ngay dưới đã có đủ lối chính sách), từ md vẫn hiện', async () => {
+    const { container } = await mount();
+    const section = Array.from(container.querySelectorAll('section')).find((s) => s.querySelector('h2')?.textContent === 'Điều khoản & Chính sách')!;
+    expect(section.className).toMatch(/\bhidden\b/);
+    expect(section.className).toContain('md:block');
+    // Các khối còn lại KHÔNG bị ẩn ở điện thoại.
+    for (const title of ['Câu hỏi thường gặp']) {
+      const other = Array.from(container.querySelectorAll('section')).find((s) => s.querySelector('h2')?.textContent === title)!;
+      expect(other.className).not.toMatch(/\bhidden\b/);
+    }
+  });
 });
 
 describe('/gioi-thieu: tài khoản', () => {
