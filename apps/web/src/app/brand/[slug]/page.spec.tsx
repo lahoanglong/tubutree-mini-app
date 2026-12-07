@@ -24,7 +24,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => 'guest' }));
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ retrySession: vi.fn() }) }));
+vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => null, useAuth: () => ({ retrySession: vi.fn() }) }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
 vi.mock('@/lib/shop-client', () => ({ getActiveFlashSales: async () => [], getCart: async () => ({ itemCount: 0 }) }));
 vi.mock('next/link', () => ({

@@ -16,7 +16,7 @@ import { loginHref, takePendingAdd } from '@/lib/return-to';
 const net = vi.hoisted(() => ({ apiFetch: vi.fn(), push: vi.fn(), phase: 'authenticated' as 'authenticated' | 'guest' | 'loading' | 'unavailable' }));
 vi.mock('@/lib/client-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/client-api')>()), apiFetch: net.apiFetch }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => net.phase, useAuthRestoring: () => false }));
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'u1' }, status: net.phase, initialized: true }) }));
+vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => null, useAuth: () => ({ user: { id: 'u1' }, status: net.phase, initialized: true }) }));
 vi.mock('@/lib/use-flash-sales', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/use-flash-sales')>()), useActiveFlashSales: () => [] }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: net.push }), usePathname: () => '/vuon-xanh' }));
 vi.mock('@/components/variation-sheet', () => ({

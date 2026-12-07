@@ -6,8 +6,9 @@ import { useRunningFlash } from '@/lib/use-flash-sales';
 import { useFlashListExpiry } from '@/lib/use-flash-expiry';
 import { formatVnd } from '@/lib/api';
 import { Badge } from '@/components/mini/badge';
+import { MEMBER_PRICE_LABEL_TEXT, useMemberPrice, type MemberPriceView } from '@/lib/member-prices';
 
-type PricedProduct = { slug: string; basePrice: number; salePrice?: number | null; repVariationId?: string; pinnedVariationId?: string };
+type PricedProduct = { id: string; slug: string; basePrice: number; salePrice?: number | null; repVariationId?: string; pinnedVariationId?: string };
 
 type PdpVariation = { id: string; retailPrice: number; salePrice?: number | null };
 
@@ -19,6 +20,7 @@ type PdpVariation = { id: string; retailPrice: number; salePrice?: number | null
 export function PdpPrice({ product }: { product: PricedProduct & { variations: PdpVariation[] } }) {
   const { flash, now } = useRunningFlash();
   useFlashListExpiry(flash);
+  const memberView = useMemberPrice(product.id);
   const selection = usePdpSelection();
   const selectedId = selection?.selectedId;
   const selected = product.variations.find((v) => v.id === selectedId);
@@ -37,7 +39,9 @@ export function PdpPrice({ product }: { product: PricedProduct & { variations: P
     );
   }
   const pricing = variationPricing(selected, flash);
-  return <PriceRow pricing={pricing} flash={pricing.isFlash} />;
+  // Giá thành viên chỉ phủ khi máy chủ tính đúng phân loại đang chọn, trên đúng giá lẻ đang hiện, không Giờ vàng; lệch thì giữ giá thường.
+  const member = !pricing.isFlash && memberView && memberView.variationId === selected.id && memberView.retailPrice === pricing.price ? memberView : null;
+  return <PriceRow pricing={pricing} flash={pricing.isFlash} member={member} />;
 }
 
 /**
@@ -45,7 +49,8 @@ export function PdpPrice({ product }: { product: PricedProduct & { variations: P
  * nằm ở cột ảnh, xa nút mua, nên cột thông tin cũng nêu giá deal; điện thoại và md không lặp vì giá đã ở thanh dưới ảnh. Testid riêng để
  * `pdp-price` vẫn nghĩa là "giá lớn thường".
  */
-function PriceRow({ pricing, flash }: { pricing: VariationPricing; flash: boolean }) {
+function PriceRow({ pricing, flash, member = null }: { pricing: VariationPricing; flash: boolean; member?: MemberPriceView | null }) {
+  if (member) return <MemberPriceRow member={member} />;
   const deal = flash || pricing.hasSale;
   return (
     <div data-testid={flash ? 'pdp-flash-price' : undefined} className={`mt-2 flex-wrap items-baseline gap-x-2 gap-y-1 ${flash ? 'hidden lg:flex' : 'flex'}`}>
@@ -61,6 +66,30 @@ function PriceRow({ pricing, flash }: { pricing: VariationPricing; flash: boolea
           </Badge>
         </span>
       )}
+    </div>
+  );
+}
+
+/**
+ * Giá thành viên ở trang chi tiết: giá máy chủ tính sau voucher (không tự cộng trừ ở máy khách), giá lẻ gạch nhỏ, một dòng nhãn cấu hình + mã.
+ * Tiền chỉ trừ ở ô mã của giỏ, nên dòng chữ nói rõ phải dùng mã ấy và điều kiện "1 sản phẩm, 1 mã mỗi đơn".
+ */
+function MemberPriceRow({ member }: { member: MemberPriceView }) {
+  const label = MEMBER_PRICE_LABEL_TEXT[member.label];
+  return (
+    <div data-testid="pdp-member-price">
+      <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <span className="sr-only">{label}</span>
+        <span data-testid="pdp-price" className="text-2xl font-bold tabular-nums text-[color:var(--color-text-price-deal)]">
+          {formatVnd(member.price)}
+        </span>
+        <span data-testid="pdp-member-retail" className="text-sm tabular-nums text-[var(--color-text-secondary)] line-through">
+          {formatVnd(member.retailPrice)}
+        </span>
+      </div>
+      <p data-testid="pdp-member-note" className="mt-1 text-sm text-[var(--color-text-secondary)]">
+        {label} · dùng mã {member.voucher.code} ở giỏ hàng (1 sản phẩm, 1 mã mỗi đơn)
+      </p>
     </div>
   );
 }

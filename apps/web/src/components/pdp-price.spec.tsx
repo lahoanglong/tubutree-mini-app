@@ -5,7 +5,7 @@ import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
 // R6-BUYER-2: giá lớn đầu trang phải theo phân loại đang chọn, cùng số với nút "Thêm vào giỏ".
 
 const mocks = vi.hoisted(() => ({ getProductStock: vi.fn(), getActiveFlashSales: vi.fn() }));
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ status: 'idle', initialized: true, user: null }) }));
+vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => null, useAuth: () => ({ status: 'idle', initialized: true, user: null }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock('@/lib/shop-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/shop-client')>()),
@@ -22,7 +22,7 @@ const VARIATIONS = [
   { id: 'v1', name: '50ml', retailPrice: 460000, salePrice: null, stock: 5 },
   { id: 'v2', name: '30ml', retailPrice: 320000, salePrice: 289000, stock: 9 },
 ];
-const PRODUCT = { slug: 'serum', basePrice: 320000, salePrice: 289000, variations: VARIATIONS };
+const PRODUCT = { id: 'p-serum', slug: 'serum', basePrice: 320000, salePrice: 289000, variations: VARIATIONS };
 
 let mounted: Rendered[] = [];
 const mount = (ui: React.ReactElement) => {

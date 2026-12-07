@@ -6,7 +6,7 @@ import { headingProblems } from '@/test-utils/a11y';
 const mocks = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: mocks.replace, push: vi.fn() }), usePathname: () => '/s/xyz' }));
 
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: null, status: 'guest', initialized: true }) }));
+vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => null, useAuth: () => ({ user: null, status: 'guest', initialized: true }) }));
 
 import StorefrontNotFound from './not-found';
 

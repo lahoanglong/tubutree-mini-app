@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({ get: vi.fn(), copyText: vi.fn(async (_t: strin
 vi.mock('@/lib/analytics', async (orig) => ({ ...(await orig<Record<string, unknown>>()), trackWebEvent: mocks.track }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get, post: vi.fn(), delete: vi.fn() } }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => 'guest' }));
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: null, retrySession: vi.fn() }) }));
+vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => null, useAuth: () => ({ user: null, retrySession: vi.fn() }) }));
 vi.mock('@/lib/copy-text', () => ({ copyText: mocks.copyText }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, replace: vi.fn() }), usePathname: () => '/chien-dich/giua-thu' }));
 vi.mock('next/link', () => ({
