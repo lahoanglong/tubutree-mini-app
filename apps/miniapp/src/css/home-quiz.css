@@ -1,9 +1,5 @@
 /* Chẩn đoán tổ ấm (W164): thẻ mời ở Trang chủ và Vườn Xanh, sheet ba câu và bộ gợi ý. Số đo đặt ở đây và đi qua token. */
 
-/* Trang chủ: mỗi khối tự đặt đệm ngang (Vườn Xanh có sẵn đệm của cột nên thẻ không tự thêm). */
-.tubu-hqz-gutter {
-  padding: 0 var(--space-inset-page);
-}
 .tubu-hqz-card {
   display: flex;
   flex-direction: column;

@@ -2,7 +2,7 @@
  * chỉ định nghĩa PIPELINE — Tailwind vẫn cần 3 directive này ở đâu đó để thực sự sinh CSS
  * (base reset + component/utility layer). Đặt ở đây (file cuối cùng nạp, theo đúng thứ tự
  * import mới trong app.tsx) để khớp pattern apps/web/src/app/globals.css đã dùng, và để các
- * override bên dưới (`body{}`, `.tubu-card`...) thắng theo thứ tự nguồn — không cần !important. */
+ * override bên dưới (`body{}`...) thắng theo thứ tự nguồn — không cần !important. */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -110,44 +110,6 @@ body.with-back-btn .page.page-bleed {
   padding-top: var(--safe-top);
 }
 
-/* ── Type scale (M2) — class tiện ích cho heading/label theo đúng font + cỡ chữ ── */
-.t-display {
-  font-family: var(--font-display);
-  font-weight: 600;
-  letter-spacing: -0.5px;
-}
-.t-display-lg {
-  font-family: var(--font-display);
-  font-size: 32px;
-  font-weight: 600;
-  letter-spacing: -0.5px;
-}
-.t-h1 {
-  font-family: var(--font-display);
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.3px;
-}
-.t-h2 {
-  font-family: var(--font-ui);
-  font-size: 20px;
-  font-weight: 600;
-}
-.t-h3 {
-  font-family: var(--font-ui);
-  font-size: 18px;
-  font-weight: 600;
-}
-.t-label {
-  font-family: var(--font-ui);
-  font-size: 12px;
-  font-weight: 500;
-}
-/* Body dài (mô tả sản phẩm, điều khoản) dùng Inter cho dễ đọc. */
-.t-body {
-  font-family: var(--font-body);
-}
-
 /* ── Vòng focus (WCAG 2.4.7, 1.4.11): ZaUI đặt `.zaui-btn:focus{outline:0}` và chỉ đổi nền khi :focus-visible (độ khác nền 1,1–1,3:1),
    nên nút DS không có vòng nhìn thấy. Ô nhập loại trừ: `.tubu-input` đã đổi viền sang màu focus, thêm vòng nữa thành hai vòng khi chạm. Quy tắc chung phủ cả tim, chip và nút tự vẽ; thẻ sản phẩm có luật riêng ở `.tubu-tile-link` bên dưới. ── */
 :focus-visible:not(input, textarea, select) {
@@ -229,17 +191,6 @@ html[data-sticky-bar] [data-bottom-nav] {
 }
 .tubu-tab-pop {
   animation: tubu-tab-pop 220ms var(--p-ease-spring) both;
-}
-
-/* ── Card tiêu chuẩn & Claymorphism — UI/UX Pro Max ── */
-.tubu-card {
-  background: var(--color-bg-surface);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-  transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out);
-}
-.tubu-card:active {
-  transform: scale(0.99);
 }
 
 /* ── Vùng chạm tối thiểu (>=44x44pt) cho a11y & mobile ergonomics ── */
@@ -477,20 +428,6 @@ html[data-sticky-bar] [data-bottom-nav] {
   animation: tubu-rise var(--dur-slow) var(--ease-out) both;
 }
 
-/* ── Pulse nhẹ cho bước timeline hiện tại ── */
-@keyframes tubu-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 var(--color-pulse-ring);
-  }
-  50% {
-    box-shadow: 0 0 0 6px var(--color-pulse-ring-end);
-  }
-}
-.tubu-pulse {
-  animation: tubu-pulse 1.8s ease-in-out infinite;
-}
-
 /* ── Huy hiệu giỏ nảy một nhịp mỗi lần thêm vào giỏ (chỉ biến đổi, không đổi bố cục nên không gây CLS) ── */
 @keyframes cart-badge-bump {
   0%,
@@ -521,22 +458,6 @@ html[data-sticky-bar] [data-bottom-nav] {
 .ptr-spin {
   animation: ptr-spin 700ms linear infinite;
   display: inline-block;
-}
-
-/* Cây Vườn Xanh đung đưa nhẹ (Garden) */
-@keyframes tubu-sway {
-  0%,
-  100% {
-    transform: rotate(-3deg);
-  }
-  50% {
-    transform: rotate(3deg);
-  }
-}
-.tubu-sway {
-  display: inline-block;
-  transform-origin: 50% 90%;
-  animation: tubu-sway 3.5s ease-in-out infinite;
 }
 
 /* Phản hồi nhận/tưới nước và thu hoạch (Vườn Xanh) */

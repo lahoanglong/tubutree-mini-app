@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
  *
  * Bộ so khớp giữ đồng bộ với scripts/uiux/static-scan.mjs (LEGACY, HEX, RGB) để guard và số đo
  * static-scan không lệch nhau. --shadow-card, --font-body, --safe-*, --dur-*, --ease-out vẫn được định
- * nghĩa ở đầu css/tokens.css (còn dùng bởi .tubu-card/.t-body và component) nên không bị cấm.
+ * nghĩa ở đầu css/tokens.css (còn dùng bởi component) nên không bị cấm.
  */
 const SRC_ROOT = fileURLToPath(new URL('./', import.meta.url));
 
