@@ -3,7 +3,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { recordUserAdminEvent } from '../../common/user-admin-events';
 import { DATA_EXPORT_ENABLED_KEY } from './data-export-config';
-import { GOODWILL_REF_TYPE } from '../loyalty/goodwill-credit.service';
+import { publicPointsReason, publicPointsRefId } from '../loyalty/points-reason-public';
 
 export { DATA_EXPORT_ENABLED_KEY };
 
@@ -109,9 +109,8 @@ export class DataExportService {
         const cut = <T>(rows: T[], name: DataExportList) => ({ rows: rows.slice(0, cap[name]), truncated: rows.length > cap[name] });
         const o = cut(orders, 'orders');
         const r = cut(reviews, 'reviews');
-        // Quà thiện chí lưu `<id admin>:<khoá>` ở refId: id của nhân viên không thuộc dữ liệu cá nhân của khách.
         const p = cut(
-          pointsTransactions.map((t) => (t.refType === GOODWILL_REF_TYPE ? { ...t, refId: null } : t)),
+          pointsTransactions.map((t) => ({ ...t, reason: publicPointsReason(t.reason), refId: publicPointsRefId(t.refType, t.refId) })),
           'pointsTransactions',
         );
         const w = cut(walletTransactions, 'walletTransactions');

@@ -35,7 +35,7 @@ function fake(opts: { events?: Row[]; rows?: Record<string, Row[]>; failOn?: str
       { userId: 'b', createdAt: at(2), code: 'B-1', items: [{ productName: 'cây B' }] },
     ],
     review: [{ userId: 'a', createdAt: at(4), comment: 'của A' }, { userId: 'b', createdAt: at(4), comment: 'của B' }],
-    pointsTransaction: [{ userId: 'a', createdAt: at(5), delta: 10 }, { userId: 'b', createdAt: at(5), delta: 99 }],
+    pointsTransaction: [{ userId: 'a', createdAt: at(5), delta: 10, reason: 'CHECKIN:DAY_1' }, { userId: 'b', createdAt: at(5), delta: 99, reason: 'CHECKIN:DAY_1' }],
     walletTransaction: [{ userId: 'a', createdAt: at(6), delta: 1000 }, { userId: 'b', createdAt: at(6), delta: 9999 }],
     ...opts.rows,
   };
@@ -89,8 +89,8 @@ describe('DataExportService', () => {
     const f = fake({
       rows: {
         pointsTransaction: [
-          { userId: 'a', createdAt: at(4), delta: 50, refType: 'GOODWILL', refId: 'admin-77:key-1' },
-          { userId: 'a', createdAt: at(5), delta: 10, refType: 'ORDER', refId: 'order-9' },
+          { userId: 'a', createdAt: at(4), delta: 50, reason: 'GOODWILL_POINTS', refType: 'GOODWILL', refId: 'admin-77:key-1' },
+          { userId: 'a', createdAt: at(5), delta: 10, reason: 'ORDER_DELIVERED:TUBU1', refType: 'ORDER', refId: 'order-9' },
         ],
       },
     });
@@ -118,6 +118,26 @@ describe('DataExportService', () => {
     const f = fake();
     await svc(f).export('a', NOW);
     expect(f.tx.pointsTransaction.findMany.mock.calls[0]![0].where).toEqual({ userId: 'a', NOT: { delta: 0, reason: { startsWith: 'ORDER_REVERSED:' } } });
+  });
+
+  it('lịch sử điểm: reason REFERRAL_* chỉ còn mã (không lộ id người được mời), refId chỉ giữ ở loại trong danh sách trắng', async () => {
+    const f = fake({
+      rows: {
+        pointsTransaction: [
+          { userId: 'a', createdAt: at(7), delta: 5, reason: 'REFERRAL_ORDER2:cmfriend99', refType: 'REFERRAL', refId: 'cmfriend99' },
+          { userId: 'a', createdAt: at(8), delta: 7, reason: 'ORDER_DELIVERED:TUBU1', refType: 'ORDER', refId: 'ord1' },
+          { userId: 'a', createdAt: at(9), delta: 3, reason: 'LOAI_MOI:x', refType: 'LOAI_MOI', refId: 'other-user' },
+        ],
+      },
+    });
+    const out = await svc(f).export('a', NOW);
+    expect(out.pointsTransactions.map((r) => [r.reason, r.refType, r.refId])).toEqual([
+      ['REFERRAL_ORDER2', 'REFERRAL', null],
+      ['ORDER_DELIVERED:TUBU1', 'ORDER', 'ord1'],
+      ['LOAI_MOI:x', 'LOAI_MOI', null],
+    ]);
+    expect(JSON.stringify(out)).not.toContain('cmfriend99');
+    expect(JSON.stringify(out)).not.toContain('other-user');
   });
 
   it('khách B nhận của B; mọi truy vấn lọc đúng userId của token', async () => {
