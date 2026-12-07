@@ -343,6 +343,8 @@ describe('AdminService.listReviews — duyệt đánh giá', () => {
     expect(args.orderBy).toEqual([{ createdAt: 'desc' }, { id: 'desc' }]);
     expect(args.skip).toBe(0);
     expect(args.take).toBe(20);
+    // Màn admin cần mốc "đã qua hàng chờ" để hộp "Hiện lại" nói đúng là Duyệt.
+    expect(args.select).toMatchObject({ photoQueuedAt: true, approvedAt: true, awaitingApproval: true });
     expect(count).toHaveBeenCalledWith({ where: args.where });
     expect(out.meta).toEqual({ page: 1, limit: 20, total: 1 });
     expect(out.data[0]).toMatchObject({ id: 'r1', comment: 'Spam link', user: { fullName: 'Lan' }, product: { name: 'Nước rửa chén' } });

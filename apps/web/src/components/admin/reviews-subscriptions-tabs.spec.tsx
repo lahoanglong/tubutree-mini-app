@@ -261,11 +261,61 @@ describe('ReviewsTab — duyệt đánh giá ảnh (Góc Sống Xanh)', () => {
     await flush();
     click(byText(container, 'button', 'Ẩn đánh giá'));
     await flush();
-    expect(confirmDialog()?.textContent).toContain('không được cộng Điểm Xanh');
+    const hideText = confirmDialog()?.textContent ?? '';
+    expect(hideText).toContain('Khách chưa được cộng Điểm Xanh lúc này');
+    expect(hideText).not.toContain('không được cộng Điểm Xanh');
+    expect(hideText).not.toContain('Lưu ý');
+    expect(hideText).not.toContain('Hiện lại = Duyệt');
     answerConfirm(true);
     await flush();
     expect(JSON.parse(String(calls.find((c) => c.url.includes('/reviews/r9/visibility'))!.init?.body))).toEqual({ isVisible: false });
     expect(calls.some((c) => c.url.includes('/approve'))).toBe(false);
+  });
+
+  describe('Ẩn đánh giá chờ duyệt: câu lưu ý Hiện lại = Duyệt theo ảnh/video còn lại của dòng', () => {
+    const IMAGE_NOTE = 'Hiện lại = Duyệt: lên Trang chủ, cộng Điểm Xanh nếu đủ điều kiện';
+    const VIDEO_NOTE = 'Hiện lại = Duyệt: hiện công khai, cộng Điểm Xanh nếu đủ điều kiện';
+    const hideDialogText = async (row: Record<string, unknown>) => {
+      const calls = stub(() => ({ body: page([row]) }));
+      const m = mount(<ReviewsTab />);
+      await flush();
+      click(byText(m.container, 'button', 'Ẩn đánh giá'));
+      await flush();
+      const text = confirmDialog()?.textContent ?? '';
+      answerConfirm(false);
+      await flush();
+      expect(calls.some((c) => c.url.includes('/visibility'))).toBe(false);
+      m.unmount();
+      mounted = mounted.filter((x) => x !== m);
+      return text;
+    };
+
+    it('có ảnh: "Lưu ý — " rồi câu lên Trang chủ; không còn tiền tố "Lưu ý: "', async () => {
+      const text = await hideDialogText({ ...PENDING, images: ['https://cdn.example.com/p.jpg'] });
+      expect(text).toContain(`Lưu ý — ${IMAGE_NOTE}`);
+      expect(text).not.toContain('Lưu ý: ');
+      expect(text).toContain('Khách chưa được cộng Điểm Xanh lúc này');
+    });
+
+    it('chỉ có video: câu hiện công khai, không nói lên Trang chủ', async () => {
+      const text = await hideDialogText({ ...PENDING, videoUrl: 'https://cdn.example.com/v.mp4' });
+      expect(text).toContain(`Lưu ý — ${VIDEO_NOTE}`);
+      expect(text).not.toContain('lên Trang chủ');
+      expect(text).not.toContain('Lưu ý: ');
+    });
+
+    it('vừa ảnh vừa video: theo ảnh (lên Trang chủ)', async () => {
+      const text = await hideDialogText({ ...PENDING, images: ['https://cdn.example.com/p.jpg'], videoUrl: 'https://cdn.example.com/v.mp4' });
+      expect(text).toContain(`Lưu ý — ${IMAGE_NOTE}`);
+      expect(text).not.toContain(VIDEO_NOTE);
+    });
+
+    it('không còn ảnh hay video: không thêm câu lưu ý (Hiện lại lúc này không đi qua Duyệt)', async () => {
+      const text = await hideDialogText(PENDING);
+      expect(text).toContain('Khách chưa được cộng Điểm Xanh lúc này');
+      expect(text).not.toContain('Lưu ý');
+      expect(text).not.toContain('Hiện lại = Duyệt');
+    });
   });
 
   it('đánh giá ảnh cũ đang hiện, chưa duyệt: có "Đưa lên Trang chủ"; đã duyệt hay không ảnh thì không', async () => {
@@ -303,6 +353,109 @@ describe('ReviewsTab — duyệt đánh giá ảnh (Góc Sống Xanh)', () => {
     answerConfirm(true);
     await flush();
     expect(JSON.parse(String(calls.find((c) => c.url.includes('/visibility'))!.init?.body))).toEqual({ isVisible: true, mediaKey: 'k1' });
+  });
+
+  describe('"Hiện lại" đánh giá ảnh đã qua hàng chờ mà chưa duyệt', () => {
+    const REAPPROVE = 'Hiện lại = Duyệt: lên Trang chủ, cộng Điểm Xanh nếu đủ điều kiện';
+    const REAPPROVE_VIDEO = 'Hiện lại = Duyệt: hiện công khai, cộng Điểm Xanh nếu đủ điều kiện';
+    const QUEUED = {
+      ...REVIEW,
+      id: 'r7',
+      images: ['https://cdn.example.com/c.jpg'],
+      videoUrl: null,
+      isVisible: false,
+      awaitingApproval: false,
+      approvedAt: null,
+      photoQueuedAt: '2026-11-18T02:00:00.000Z',
+      mediaKey: 'k7',
+    };
+    const reshowText = async (row: Record<string, unknown>) => {
+      const calls = stub(() => ({ body: page([row]) }));
+      const m = mount(<ReviewsTab />);
+      await flush();
+      click(byText(m.container, 'button', 'Hiện lại'));
+      await flush();
+      const text = confirmDialog()?.textContent ?? '';
+      answerConfirm(false);
+      await flush();
+      expect(calls.some((c) => c.url.includes('/visibility'))).toBe(false);
+      m.unmount();
+      mounted = mounted.filter((x) => x !== m);
+      return text;
+    };
+
+    it('dòng đã qua hàng chờ (photoQueuedAt) mà chưa duyệt: hộp xác nhận ghi rõ Hiện lại = Duyệt', async () => {
+      expect(await reshowText(QUEUED)).toContain(REAPPROVE);
+    });
+
+    it('đánh giá chỉ có video (không ảnh): vẫn là Hiện lại = Duyệt nhưng nói hiện công khai, không nói lên Trang chủ', async () => {
+      const text = await reshowText({ ...QUEUED, images: [], videoUrl: 'https://cdn.example.com/v.mp4' });
+      expect(text).toContain(REAPPROVE_VIDEO);
+      expect(text).not.toContain('lên Trang chủ');
+      expect(text).not.toContain(REAPPROVE);
+    });
+
+    it('đánh giá có ảnh: nói lên Trang chủ, không dùng câu của video', async () => {
+      const text = await reshowText(QUEUED);
+      expect(text).toContain(REAPPROVE);
+      expect(text).not.toContain(REAPPROVE_VIDEO);
+    });
+
+    it('dòng thường (đã duyệt, chưa vào hàng chờ, hay không còn ảnh/video) giữ câu cũ, không nói là Duyệt', async () => {
+      const plain = [
+        { ...QUEUED, approvedAt: '2026-11-18T03:00:00.000Z' },
+        { ...QUEUED, photoQueuedAt: null },
+        { ...QUEUED, images: [], videoUrl: null },
+      ];
+      for (const row of plain) {
+        const text = await reshowText(row);
+        expect(text).toContain('Đánh giá sẽ hiện công khai và tính vào điểm sao của sản phẩm.');
+        expect(text).not.toContain('Hiện lại = Duyệt');
+      }
+    });
+
+    it('hiện lại xong: máy chủ trả kết quả duyệt → hiện câu approveResultText (số điểm đã cộng), rồi tải lại', async () => {
+      const calls = stub((url) =>
+        url.includes('/visibility')
+          ? { body: { ok: true, isVisible: true, alreadyApproved: false, rewardPoints: 100, rewardSkipped: null } }
+          : { body: page([QUEUED]) },
+      );
+      const { container } = mount(<ReviewsTab />);
+      await flush();
+      click(byText(container, 'button', 'Hiện lại'));
+      await flush();
+      answerConfirm(true);
+      await flush();
+      expect(JSON.parse(String(calls.find((c) => c.url.includes('/reviews/r7/visibility'))!.init?.body))).toEqual({ isVisible: true, mediaKey: 'k7' });
+      expect(container.querySelector('[role="status"]')?.textContent).toContain('Đã duyệt đánh giá của Nguyễn An, cộng +100 Điểm Xanh.');
+      expect(calls.filter((c) => c.url.includes('/admin/reviews')).length).toBeGreaterThanOrEqual(2);
+    });
+
+    it('hiện lại xong mà không đủ điều kiện thưởng: nói rõ lý do; kết quả thường (không có rewardPoints) thì không có câu báo', async () => {
+      stub((url) =>
+        url.includes('/visibility')
+          ? { body: { ok: true, isVisible: true, alreadyApproved: false, rewardPoints: 0, rewardSkipped: 'DAILY_CAP' } }
+          : { body: page([QUEUED]) },
+      );
+      const { container } = mount(<ReviewsTab />);
+      await flush();
+      click(byText(container, 'button', 'Hiện lại'));
+      await flush();
+      answerConfirm(true);
+      await flush();
+      expect(container.querySelector('[role="status"]')?.textContent).toContain('đủ số đánh giá được cộng điểm trong ngày');
+
+      mounted.forEach((m) => m.unmount());
+      mounted = [];
+      stub((url) => (url.includes('/visibility') ? { body: { ok: true, isVisible: true } } : { body: page([{ ...QUEUED, photoQueuedAt: null }]) }));
+      const plain = mount(<ReviewsTab />);
+      await flush();
+      click(byText(plain.container, 'button', 'Hiện lại'));
+      await flush();
+      answerConfirm(true);
+      await flush();
+      expect(plain.container.querySelector('[role="status"]')).toBeNull();
+    });
   });
 
   it('đánh giá đã thưởng lúc duyệt: huy hiệu số điểm', async () => {

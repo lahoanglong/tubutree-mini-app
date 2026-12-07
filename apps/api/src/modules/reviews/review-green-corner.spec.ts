@@ -323,12 +323,135 @@ describe('ReviewsService.approve', () => {
     prisma.review.findUnique
       .mockResolvedValueOnce({ id: 'r1', productId: 'p1', awaitingApproval: true })
       .mockResolvedValueOnce({ userId: 'u1', productId: 'p1', orderId: 'o1' });
-    await expect(svc(prisma).setVisibility('r1', true, KEY)).resolves.toEqual({ ok: true, isVisible: true });
+    await expect(svc(prisma).setVisibility('r1', true, KEY)).resolves.toEqual({ ok: true, isVisible: true, alreadyApproved: false, rewardPoints: 100, rewardSkipped: null });
     expect(prisma.pointsTransaction.create).toHaveBeenCalledTimes(1);
     const blind = makePrisma();
     blind.review.findUnique.mockResolvedValue({ id: 'r1', productId: 'p1', awaitingApproval: true });
     await expect(svc(blind).setVisibility('r1', true)).rejects.toBeInstanceOf(ConflictException);
     expect(blind.review.update).not.toHaveBeenCalled();
+  });
+
+  describe('"Hiện lại" đánh giá ảnh đã qua hàng chờ mà chưa duyệt (admin ẩn ngay trong hàng chờ)', () => {
+    const QUEUED_AT = new Date('2026-11-18T02:00:00Z');
+    const hiddenInQueue = (over: Record<string, unknown> = {}) => ({
+      id: 'r1',
+      userId: 'u1',
+      productId: 'p1',
+      orderId: 'o1',
+      awaitingApproval: false,
+      isVisible: false,
+      approvedAt: null,
+      photoQueuedAt: QUEUED_AT,
+      imageVersions: ['0123456789'],
+      videoUrl: null,
+      ...over,
+    });
+    const reshow = (head: Record<string, unknown>, ...locked: Record<string, unknown>[]) => {
+      const prisma = makePrisma();
+      prisma.review.findUnique.mockResolvedValue(head);
+      prisma.$queryRaw.mockReset().mockResolvedValue([{ status: 'DELIVERED' }]);
+      locked.forEach((row) => prisma.$queryRaw.mockResolvedValueOnce([{ status: 'DELIVERED' }]).mockResolvedValueOnce([row]));
+      return prisma;
+    };
+    const lockedRow = (over: Record<string, unknown> = {}) => ({
+      userId: 'u1',
+      productId: 'p1',
+      isVisible: false,
+      awaitingApproval: false,
+      approvedAt: null,
+      photoQueuedAt: QUEUED_AT,
+      pointsEarned: 0,
+      imageVersions: ['0123456789'],
+      videoUrl: null,
+      createdAt: QUEUED_AT,
+      ...over,
+    });
+
+    it('(a) chưa có approvedAt → đi qua approve: ghi approvedAt, thưởng đúng một dòng sổ REVIEW_PHOTO', async () => {
+      const prisma = reshow(hiddenInQueue(), lockedRow());
+      await expect(svc(prisma).setVisibility('r1', true, KEY)).resolves.toEqual({ ok: true, isVisible: true, alreadyApproved: false, rewardPoints: 100, rewardSkipped: null });
+      expect(prisma.review.update).toHaveBeenCalledWith({
+        where: { id: 'r1' },
+        data: { isVisible: true, awaitingApproval: false, approvedAt: expect.any(Date), pointsEarned: { increment: 100 }, photoRewardPoints: 100 },
+      });
+      expect(prisma.pointsTransaction.create).toHaveBeenCalledTimes(1);
+      expect(prisma.pointsTransaction.create).toHaveBeenCalledWith({
+        data: { userId: 'u1', delta: 100, reason: 'REVIEW_PHOTO:li1', refType: 'REVIEW', refId: 'r1', expiresAt: EXPIRES },
+      });
+      expect(prisma.user.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('(a) duyệt qua hiện lại mà không đủ điều kiện thưởng → trả nguyên lý do approve (rewardSkipped), vẫn hiện, không ghi sổ', async () => {
+      const capped = reshow(hiddenInQueue(), lockedRow());
+      capped.review.count.mockResolvedValue(3);
+      await expect(svc(capped).setVisibility('r1', true, KEY)).resolves.toEqual({
+        ok: true,
+        isVisible: true,
+        alreadyApproved: false,
+        rewardPoints: 0,
+        rewardSkipped: 'DAILY_CAP',
+      });
+      expect(capped.review.update).toHaveBeenCalledWith({ where: { id: 'r1' }, data: { isVisible: true, awaitingApproval: false, approvedAt: expect.any(Date) } });
+      expect(capped.pointsTransaction.create).not.toHaveBeenCalled();
+      const zero = reshow(hiddenInQueue(), lockedRow());
+      await expect(svc(zero, configOf({ 'reviews.green_corner_enabled': true, 'reviews.photo_reward_points': 0 })).setVisibility('r1', true, KEY)).resolves.toMatchObject({
+        rewardPoints: 0,
+        rewardSkipped: 'ZERO',
+      });
+    });
+
+    it('(a) không có dấu ảnh → 409, không hiện, không thưởng; dấu ảnh lệch → 409', async () => {
+      const blind = reshow(hiddenInQueue());
+      await expect(svc(blind).setVisibility('r1', true)).rejects.toBeInstanceOf(ConflictException);
+      expect(blind.review.update).not.toHaveBeenCalled();
+      expect(blind.pointsTransaction.create).not.toHaveBeenCalled();
+      const changed = reshow(hiddenInQueue(), lockedRow({ imageVersions: ['abcdef0123'] }));
+      await expect(svc(changed).setVisibility('r1', true, KEY)).rejects.toBeInstanceOf(ConflictException);
+      expect(changed.review.update).not.toHaveBeenCalled();
+      expect(changed.pointsTransaction.create).not.toHaveBeenCalled();
+    });
+
+    it('(b) đã có approvedAt → chỉ đặt isVisible, không thưởng thêm', async () => {
+      const prisma = reshow(hiddenInQueue({ approvedAt: new Date('2026-11-18T03:00:00Z'), pointsEarned: 100 }));
+      prisma.$queryRaw.mockResolvedValue([{ imageVersions: ['0123456789'], videoUrl: null }]);
+      await expect(svc(prisma).setVisibility('r1', true, KEY)).resolves.toEqual({ ok: true, isVisible: true });
+      expect(prisma.review.update).toHaveBeenCalledWith({ where: { id: 'r1' }, data: { isVisible: true } });
+      expect(prisma.pointsTransaction.create).not.toHaveBeenCalled();
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('(c) chưa từng qua hàng chờ, hoặc đã qua hàng chờ mà không còn ảnh/video → như cũ, không cần dấu ảnh, không thưởng', async () => {
+      for (const over of [{ photoQueuedAt: null }, { imageVersions: [], videoUrl: null }]) {
+        const prisma = reshow(hiddenInQueue(over));
+        await expect(svc(prisma).setVisibility('r1', true)).resolves.toEqual({ ok: true, isVisible: true });
+        expect(prisma.review.update).toHaveBeenCalledWith({ where: { id: 'r1' }, data: { isVisible: true } });
+        expect(prisma.pointsTransaction.create).not.toHaveBeenCalled();
+      }
+    });
+
+    it('(d) ẩn không đổi: isVisible=false + rút khỏi hàng chờ, không đụng approvedAt, không thưởng', async () => {
+      const prisma = reshow(hiddenInQueue({ isVisible: true }));
+      await expect(svc(prisma).setVisibility('r1', false)).resolves.toEqual({ ok: true, isVisible: false });
+      expect(prisma.review.update).toHaveBeenCalledWith({ where: { id: 'r1' }, data: { isVisible: false, awaitingApproval: false } });
+      expect(prisma.pointsTransaction.create).not.toHaveBeenCalled();
+    });
+
+    it('(e) hai lần hiện lại cùng đọc dòng cũ (approvedAt null): lần sau thấy đã duyệt, tổng thưởng đúng một lần', async () => {
+      const prisma = reshow(hiddenInQueue(), lockedRow(), lockedRow({ isVisible: true, approvedAt: new Date(), pointsEarned: 100, photoRewardPoints: 100 }));
+      await expect(svc(prisma).setVisibility('r1', true, KEY)).resolves.toMatchObject({ alreadyApproved: false, rewardPoints: 100 });
+      await expect(svc(prisma).setVisibility('r1', true, KEY)).resolves.toEqual({ ok: true, isVisible: true, alreadyApproved: true, rewardPoints: 0, rewardSkipped: null });
+      expect(prisma.pointsTransaction.create).toHaveBeenCalledTimes(1);
+      expect(prisma.user.update).toHaveBeenCalledTimes(1);
+      expect(prisma.review.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('(f) đã duyệt, ẩn rồi hiện lại nhiều lần → chỉ đặt isVisible mỗi lần, không thưởng đôi', async () => {
+      const prisma = reshow(hiddenInQueue({ approvedAt: new Date('2026-11-18T03:00:00Z'), pointsEarned: 100 }));
+      prisma.$queryRaw.mockResolvedValue([{ imageVersions: ['0123456789'], videoUrl: null }]);
+      for (let i = 0; i < 3; i++) await svc(prisma).setVisibility('r1', true, KEY);
+      expect(prisma.review.update).toHaveBeenCalledTimes(3);
+      expect(prisma.pointsTransaction.create).not.toHaveBeenCalled();
+    });
   });
 
   it('"Hiện lại" đánh giá đã ẩn kèm dấu ảnh: khớp thì hiện, khách đổi ảnh trong lúc bị ẩn thì 409', async () => {

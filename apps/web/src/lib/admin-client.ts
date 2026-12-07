@@ -1999,6 +1999,8 @@ export interface AdminReview {
   ecoTags?: string[];
   awaitingApproval?: boolean;
   approvedAt?: string | null;
+  /** Mốc đánh giá ảnh/video đi qua hàng chờ (không xoá khi ẩn): có mốc này mà chưa `approvedAt` thì Hiện lại là Duyệt. Thiếu khi API cũ. */
+  photoQueuedAt?: string | null;
   photoRewardPoints?: number;
   /** Dấu ảnh/video của dòng (máy chủ dựng): gửi lại nguyên văn khi Duyệt hay Hiện lại để ảnh khách vừa đổi không được duyệt mù. */
   mediaKey?: string;
@@ -2094,8 +2096,10 @@ export interface BulkShopReplyResult {
 /** Trả lời MỘT câu cho tối đa 20 đánh giá chưa có câu trả lời (cờ reviews.shop_reply_bulk_enabled + reviews.shop_reply_enabled; tắt thì 404). Chỉ ADMIN. */
 export const bulkShopReply = (ids: string[], text: string) => apiFetch<BulkShopReplyResult>('/reviews/shop-reply/bulk', { method: 'POST', body: { ids, text } });
 export const deleteShopReply = (id: string) => apiFetch<{ removed: boolean }>(`/reviews/${encodeURIComponent(id)}/shop-reply`, { method: 'DELETE' });
+/** Hiện lại đánh giá chờ duyệt / chưa duyệt đi qua duyệt nên trả nguyên kết quả duyệt; các lần ẩn/hiện khác chỉ trả `{ ok, isVisible }`. */
+export type SetReviewVisibilityResult = { ok: boolean; isVisible: boolean } | ApproveReviewResult;
 export const setReviewVisibility = (id: string, isVisible: boolean, mediaKey?: string) =>
-  apiFetch<{ ok: boolean; isVisible: boolean }>(`/reviews/${id}/visibility`, {
+  apiFetch<SetReviewVisibilityResult>(`/reviews/${id}/visibility`, {
     method: 'POST',
     body: isVisible && mediaKey !== undefined ? { isVisible, mediaKey } : { isVisible },
   });
