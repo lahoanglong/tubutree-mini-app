@@ -1,3 +1,4 @@
+/* global document, getComputedStyle, localStorage, window */
 // Quét 375px các màn ĐÃ ĐĂNG NHẬP trên web chạy cục bộ + API giả (uiux-fake-api.mjs). KHÔNG chạy trên PROD.
 // node apps/e2e/scripts/uiux-p3-sweep.mjs <label> [baseUrl] [outDir] [màn,màn...]
 import { chromium } from '@playwright/test';
@@ -54,7 +55,7 @@ for (const [name, route] of SCREENS) {
   if (ONLY && !ONLY.has(name)) continue;
   const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: 'vi-VN' });
   const page = await ctx.newPage();
-  if (!process.env.GUEST) await page.addInitScript(() => { try { localStorage.setItem('tubu_web_session', '1'); } catch {} });
+  if (!process.env.GUEST) await page.addInitScript(() => { try { localStorage.setItem('tubu_web_session', '1'); } catch { /* bỏ qua */ } });
   const bad = [];
   page.on('response', (r) => { if (r.status() >= 400 && r.url().includes(':3999')) bad.push(`${r.status()} ${new URL(r.url()).pathname}`); });
   const rec = { name, route };

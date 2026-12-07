@@ -1,3 +1,4 @@
+/* global document, localStorage, window */
 // Chụp 375px các màn P0/P1 trên web chạy cục bộ (API giả). Chạy: node apps/e2e/scripts/uiux-p1-shots.mjs <before|after> [baseUrl] [outDir]
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';

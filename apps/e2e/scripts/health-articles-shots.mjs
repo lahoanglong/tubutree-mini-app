@@ -1,3 +1,4 @@
+/* global document */
 // Chụp 375px: trang danh sách Cẩm nang và các trang chi tiết bài sức khoẻ (headless), để chủ xem trước khi duyệt.
 // TOC_OPEN=1 mở mục lục trước khi chụp (điện thoại mặc định thu gọn). Dùng: WEB=http://localhost:3112 OUT=/tmp/waves/tubu/articles-shots node scripts/health-articles-shots.mjs [slug ...]
 import { chromium } from '@playwright/test';

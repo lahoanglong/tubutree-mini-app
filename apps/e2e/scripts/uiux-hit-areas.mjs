@@ -1,3 +1,4 @@
+/* global document, innerHeight, innerWidth */
 // Vùng chạm THẬT của điều khiển ở 375px (chỉ đọc): hộp bao quanh 44×44 tâm ở giữa điều khiển, lấy lưới 7×7 điểm,
 // `elementFromPoint` phải trả về chính điều khiển (hoặc con của nó). Hộp phần tử nhỏ nhưng `::after` phủ rộng vẫn đạt.
 // node apps/e2e/scripts/uiux-hit-areas.mjs [baseUrl]

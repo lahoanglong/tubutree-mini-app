@@ -1,3 +1,4 @@
+/* global fetch */
 // Luồng chủ dùng: nhập 9 bài NHÁP → /admin/cam-nang xem trước, sửa, Đăng, Gỡ → bình luận chờ duyệt → duyệt/ẩn/xoá/ghim → quyền ADMIN vs MARKETING vs CSKH.
 // Cần hạ tầng local tạm (xem /tmp/t4-infra-up2.sh) và /tmp/t4-admin-tokens.json. KHÔNG dùng với PROD.
 import { chromium, asRole, guestContext, COVER, shot, WEB, API, tokens, note } from './admin-publish-shots.mjs';
@@ -6,7 +7,7 @@ const results = [];
 const check = (name, ok, extra = '') => { results.push({ name, ok }); note(`${ok ? 'OK ' : 'LỖI'} ${name}${extra ? ' | ' + extra : ''}`); };
 const api = async (role, method, path, body) => {
   const res = await fetch(`${API}/api${path}`, { method, headers: { authorization: `Bearer ${tokens[role].token}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-  let json = null; try { json = await res.json(); } catch {}
+  let json = null; try { json = await res.json(); } catch { /* bỏ qua */ }
   return { status: res.status, json };
 };
 const pub = async (slug) => (await fetch(`${API}/api/articles/${slug}`)).status;

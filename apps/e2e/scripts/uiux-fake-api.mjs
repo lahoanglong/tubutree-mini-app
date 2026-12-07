@@ -24,7 +24,6 @@ http.createServer((req,res)=>{
   if(u.startsWith('/api/orders')&&req.method==='GET')return send(200,{data:mode==='empty'?[]:[order('TB20261201001','DELIVERED',[many[0],many[1]]),order('TB20261203002','SHIPPING',[many[2]]),order('TB20261205003','PENDING_PAYMENT',[many[3]])],meta:{page:1,limit:20,total:mode==='empty'?0:3}});
   if(u==='/api/me/summary')return send(200,{orders:{pending_payment:mode==='empty'?0:1,processing:0,shipping:mode==='empty'?0:1,delivered:mode==='empty'?0:1,closed:0,active:mode==='empty'?0:2},unreadNotifications:mode==='empty'?0:3,activeSubscriptions:0});
   const cartNow=cartOf(mode==='one'?[many[0]]:mode==='empty'||mode==='error'?[]:many);
-  const body=()=>new Promise((r)=>{let d='';req.on('data',(c)=>d+=c);req.on('end',()=>{try{r(JSON.parse(d||'{}'))}catch{r({})}})});
   const ADDR={id:'a1',recipient:'Nguyễn Văn Lan',phone:'0900000001',province:'TP. Hồ Chí Minh',district:'',ward:'Phường Bến Nghé',street:'12 Nguyễn Huệ, Tòa nhà Bitexco Financial Tower, tầng 25, phòng 2501',provinceCode:'79',districtCode:'',wardCode:'26734',isDefault:true};
   if(u==='/api/me/addresses'&&req.method==='GET')return send(200,mode==='empty'||mode==='noaddr'?[]:[ADDR,{...ADDR,id:'a2',isDefault:false,recipient:'Trần Thị Bích Ngọc',street:'45/6 Lê Văn Sỹ',ward:'Phường 14'}]);
   if(u==='/api/me')return send(200,{fullName:'Nguyễn Văn Lan',phone:'0900000001',pointsBalance:1250,pointsConvertedBalance:0,walletBalance:50000});

@@ -1,3 +1,4 @@
+/* global document, fetch, localStorage */
 // Kiểm luồng chủ dùng để duyệt/đăng bài Cẩm nang và duyệt bình luận, chụp từng bước ở desktop và 375px (headless).
 // Cần: web + API + Postgres local tạm đang chạy, /tmp/t4-admin-tokens.json (token giả ký bằng JWT secret local). KHÔNG dùng với PROD.
 // Dùng: WEB=http://localhost:3112 API=http://localhost:3101 OUT=/tmp/waves/tubu/admin-publish-shots node scripts/admin-publish-shots.mjs
@@ -34,7 +35,7 @@ export async function guestContext(browser) {
 export async function asRole(browser, role) {
   const ctx = await browser.newContext({ viewport: SIZES.desktop, locale: 'vi-VN', deviceScaleFactor: 1 });
   await routeCover(ctx);
-  await ctx.addInitScript(() => { try { localStorage.setItem('tubu_web_session', '1'); } catch {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('tubu_web_session', '1'); } catch { /* bỏ qua */ } });
   const cors = { 'access-control-allow-origin': WEB, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST,GET,OPTIONS' };
   await ctx.route('**/api/auth/refresh', async (route) => {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
