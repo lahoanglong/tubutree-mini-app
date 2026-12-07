@@ -456,6 +456,19 @@ describe('/doi-rac thẻ trạng thái và thứ tự ưu tiên (§4.1)', () => 
     expect(c.textContent!.indexOf('Tubu nhận những món này')).toBeLessThan(c.textContent!.indexOf('Đăng nhập để đổi rác'));
   });
 
+  it('khách chưa đăng nhập, điện thoại: lý do cần SĐT nằm đầu trang, thanh dính đáy chỉ còn nút (không che nội dung)', async () => {
+    state.phase = 'guest';
+    const c = await mount();
+    const note = [...c.querySelectorAll('p')].find((p) => p.textContent!.includes('Cần số điện thoại để cộng Điểm Xanh') && p.className.includes('md:hidden'));
+    expect(note).toBeDefined();
+    expect(note!.className).toContain('md:hidden');
+    expect(c.textContent!.indexOf('Cần số điện thoại để cộng Điểm Xanh')).toBeLessThan(c.textContent!.indexOf('Đổi bao bì lấy Điểm Xanh'));
+    const bar = c.querySelector('[data-sticky-bar], [aria-label="Đăng nhập để đổi rác"]');
+    expect(bar).not.toBeNull();
+    expect(bar!.textContent).toContain('Đăng nhập để đổi rác');
+    expect(bar!.textContent).not.toContain('Cần số điện thoại');
+  });
+
   it('khách chưa đăng nhập: danh mục rỗng thì không hiện tiêu đề món với danh sách trống', async () => {
     state.phase = 'guest';
     state.catalogue = [];
