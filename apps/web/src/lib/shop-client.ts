@@ -253,6 +253,9 @@ export interface PublicConfig {
   /** Cờ `shipping.pdp_eta_enabled` và lịch kho: bật thì ngày giao dự kiến ở thanh toán tính theo lịch kho (cùng nghĩa với app-core). */
   pdpEtaEnabled?: boolean;
   deliverySchedule?: DeliverySchedule;
+  /** Cờ `checkout.trust_strip_enabled`: dải cam kết ở thanh toán (cùng nghĩa với app-core). Thiếu khi API cũ → tắt. */
+  checkoutTrustStrip?: boolean;
+  support?: { hotline: string | null };
 }
 export const getPublicConfig = () => apiFetch<PublicConfig>('/config/public', { auth: false });
 

@@ -533,3 +533,11 @@ describe('buildPublicConfig — reviewUploadSigned (client bỏ gọi ký khi t�
     expect(cfg.chat).toBeDefined();
   });
 });
+
+describe('buildPublicConfig — checkoutTrustStrip (tubu-w384, checkout.trust_strip_enabled)', () => {
+  it('chưa có dòng: false; chỉ boolean true thật mới bật', async () => {
+    expect((await build({})).checkoutTrustStrip).toBe(false);
+    expect((await build({ 'checkout.trust_strip_enabled': true })).checkoutTrustStrip).toBe(true);
+    for (const bad of ['true', 1, 'on', null]) expect((await build({ 'checkout.trust_strip_enabled': bad })).checkoutTrustStrip).toBe(false);
+  });
+});

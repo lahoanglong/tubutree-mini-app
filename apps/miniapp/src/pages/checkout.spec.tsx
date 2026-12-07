@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   updateCartItem: vi.fn(),
   removeCartItem: vi.fn(),
   recordReferralTouch: vi.fn(),
+  callPhone: vi.fn(),
   ensurePhone: vi.fn(),
   ensurePhoneOrThrow: vi.fn(),
   shipEstimate: vi.fn((_base: number | null): { estimate: unknown; stale: boolean } => ({ estimate: undefined, stale: false })),
@@ -106,6 +107,7 @@ vi.mock('../components/checkout/voucher-sheet', () => ({
 }));
 vi.mock('../services/payment-api', () => ({ getBankQr: (...a: unknown[]) => mocks.getBankQr(...a) }));
 vi.mock('../components/checkout/order-success', () => ({ OrderSuccess: () => <div data-testid="order-success" /> }));
+vi.mock('../services/zmp-bridge', async (orig) => ({ ...(await orig<Record<string, unknown>>()), callPhone: mocks.callPhone }));
 vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 vi.mock('../services/geo-api', () => ({
   getProvinces: vi.fn().mockResolvedValue([{ code: '84_VN79', name: 'TP. Hồ Chí Minh' }]),
@@ -4645,5 +4647,58 @@ describe('CheckoutPage — đặt đơn xong làm mới thẻ "Giỏ hàng đang
     renderPage();
     await placeOrderClick();
     await waitFor(() => expect(keysOf()).toContain('cart-waiting'));
+  });
+});
+
+describe('CheckoutPage — dải cam kết (TB-38)', () => {
+  const html = (c: HTMLElement) => c.innerHTML.replace(/:r[0-9a-z]+:|_r_[0-9a-z]+_/g, 'id');
+  const cfg = mocks.publicConfig as Record<string, unknown>;
+  const EXTRA = { returnWindowDays: 7, support: { hotline: '0984 606 774' } };
+  const settle = async () => {
+    const view = renderPage();
+    const place = await screen.findByText(/Đặt hàng · /);
+    await waitFor(() => expect(place.closest('button')).not.toBeDisabled());
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    return view;
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+    localStorage.clear();
+    mocks.getCouponPreviews.mockResolvedValue([]);
+    mocks.getAddresses.mockResolvedValue([ADDRESS]);
+    mocks.getCart.mockResolvedValue(CART);
+    mocks.checkoutQuote.mockResolvedValue(QUOTE);
+    mocks.getWallet.mockResolvedValue({ walletBalance: 0 });
+    mocks.getLoyalty.mockResolvedValue({ pointsBalance: 0 });
+  });
+  afterEach(() => {
+    delete cfg.checkoutTrustStrip;
+    delete cfg.returnWindowDays;
+    delete cfg.support;
+  });
+
+  it('cờ tắt (kể cả đã có số ngày và hotline): DOM y hệt API cũ không có các trường đó', async () => {
+    const first = await settle();
+    const old = html(first.container);
+    first.unmount();
+    localStorage.clear();
+    sessionStorage.clear();
+    Object.assign(cfg, EXTRA, { checkoutTrustStrip: false });
+    const off = await settle();
+    expect(off.container.querySelector('[data-ds="checkout-trust-strip"], [data-ds="checkout-vat-note"]')).toBeNull();
+    expect(html(off.container)).toBe(old);
+  });
+
+  it('cờ bật: hotline là nút gọi, bấm hai lần liền chỉ gọi qua cầu nối Zalo một lần', async () => {
+    Object.assign(cfg, EXTRA, { checkoutTrustStrip: true });
+    mocks.callPhone.mockReturnValue(new Promise(() => {}));
+    await settle();
+    const link = screen.getByRole('button', { name: /Hotline 0984 606 774/ });
+    fireEvent.click(link);
+    fireEvent.click(link);
+    expect(mocks.callPhone).toHaveBeenCalledTimes(1);
+    expect(mocks.callPhone).toHaveBeenCalledWith('0984606774');
   });
 });

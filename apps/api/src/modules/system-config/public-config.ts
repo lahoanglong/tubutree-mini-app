@@ -28,6 +28,7 @@ import { MSS_ORDER_CONSENT_PRECHECKED_KEY, TUBU_ZALO_PHONE_DEFAULT, TUBU_ZALO_PH
 import { REFERRAL_VIRAL_ENABLED_KEY } from '../referral/viral-config';
 import { MOBILE_MINIAPP_REDIRECT_KEY } from './mobile-miniapp-redirect';
 import { LOGIN_ZALO_FIRST_KEY } from './login-zalo-first';
+import { CHECKOUT_TRUST_STRIP_KEY } from './checkout-trust-strip';
 import { ZALO_LINK_PUBLIC_KEY } from './zalo-link-public';
 import { emailLoginConfigured, googleLoginConfigured, phoneLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
 import { STORY_V2_FLAG } from '@tubutree/shared-types';
@@ -185,6 +186,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     seoHideGenuineClaim,
     storyV2,
     reviewUploadSignedFlag,
+    checkoutTrustStrip,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -266,6 +268,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(STORY_V2_FLAG, false),
     // Đọc lỗi thì để undefined (không nói "tắt"): client giữ cách cũ là xin chữ ký, tránh kẹt "false" trong cache CDN/react-query khi máy chủ đang bắt buộc chữ ký.
     config.get<unknown>(REVIEW_UPLOAD_SIGNED_ENABLED_KEY, false).catch(() => undefined),
+    config.get<unknown>(CHECKOUT_TRUST_STRIP_KEY, false),
   ]);
   const zaloGate = orderZaloGate?.();
   return {
@@ -413,6 +416,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Cờ tải có chữ ký VÀ đủ khoá Cloudinary (đúng điều kiện API ký trả enabled:true). `false` thì client bỏ hẳn lệnh xin chữ ký (không tốn lượt 20/giờ, không phụ thuộc API
     // lúc tải); API cũ không trả thì client giữ cách cũ (xin chữ ký).
     reviewUploadSigned: reviewUploadSignedFlag === undefined ? undefined : reviewUploadSignedFlag === true && readReviewUploadConfig() !== null,
+    // Dải cam kết ở trang thanh toán (tubu-w384): chỉ boolean true mới bật; tắt thì trang thanh toán không thêm gì.
+    checkoutTrustStrip: checkoutTrustStrip === true,
   };
 }
 
