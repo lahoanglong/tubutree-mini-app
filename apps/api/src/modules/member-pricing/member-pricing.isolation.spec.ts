@@ -23,12 +23,17 @@ describe('giá thành viên chỉ đi qua route riêng', () => {
     expect(offenders).toEqual(['app.module.ts']);
   });
 
-  it('khoá cờ không bị đọc ngoài module riêng và luật admin', () => {
+  // Ngoài module chỉ được nhắc khoá ở chỗ KHAI luật ghi và danh sách duyệt nạp mặc định (không đọc giá trị cờ): hai luật ghi và spec seed-reference.
+  it('khoá cờ không bị đọc ngoài module riêng, luật ghi và danh sách duyệt', () => {
     const readers = walk(SRC)
       .filter((f) => !f.startsWith(OWN + sep))
       .filter((f) => readFileSync(f, 'utf8').includes('pricing.member_price_enabled'))
       .map((f) => relative(SRC, f))
       .sort();
-    expect(readers).toEqual(['modules/admin/admin-config-rules.ts']);
+    expect(readers).toEqual([
+      'modules/admin/admin-config-rules.ts',
+      'modules/system-config/reference-config-selection.spec.ts',
+      'modules/system-config/system-config.service.ts',
+    ]);
   });
 });
