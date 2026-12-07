@@ -20,8 +20,26 @@ describe('parseDbTarget: nhãn và URL nguyên văn', () => {
     const t = parseDbTarget('postgresql://u:p@[::1]:5433/d');
     expect(t).toMatchObject({ host: '::1', port: '5433', local: true });
   });
+  it.each([
+    'postgresql://u@localhost:5432/tubu?schema=%zz',
+    'postgresql://u@localhost:5432/tubu?schema=a+b',
+    'postgresql://u@localhost:5432/tubu?schema=a%20b',
+    'postgresql://u@localhost:5432/tu%62u',
+    'postgresql://u@localhost:5432/tu+bu',
+    'postgresql://u@localhost/tubu?host=/tmp+x',
+  ])('nhãn phải khớp byte với Prisma: từ chối "%" và "+" trong DB/schema/host: %s', (u) => bad(u));
+  it.each([
+    'postgresql://u%40localhost@prod.example/tubu',
+    'postgresql://u%3Ax@localhost/tubu',
+    'postgresql://u%2Fx@localhost/tubu',
+    'postgresql://u%3Fx@localhost/tubu',
+    'postgresql://u%23x@localhost/tubu',
+    'postgresql://u%25x@localhost/tubu',
+    'postgresql://u%20x@localhost/tubu',
+    'postgresql://u%09x@localhost/tubu',
+  ])('user giải mã có @ : / ? # %% hoặc khoảng trắng bị từ chối (nhãn không được gây hiểu lầm): %s', (u) => bad(u));
   it('user mã hoá % được giải mã trong nhãn', () => {
-    expect(parseDbTarget('postgresql://tu%40bu:p@localhost/d').user).toBe('tu@bu');
+    expect(parseDbTarget('postgresql://tu%2Bbu:p@localhost/d').user).toBe('tu+bu');
   });
 });
 
@@ -101,10 +119,9 @@ describe('guardDbTarget: máy từ xa, host giả, dạng số', () => {
     expect(() => gate(u)).toThrow(/không phải máy này/);
     expect(() => gate(u, { allowRemote: true })).not.toThrow();
   });
-  it('user@localhost:5432@prod: host thật là prod', () => {
-    const t = parseDbTarget('postgresql://u@localhost:5432@prod-db.internal/d');
-    expect(t.host).toBe('prod-db.internal');
-    expect(t.local).toBe(false);
+  it('user@localhost:5432@prod: host thật là prod, và user có @ nên bị từ chối ngay (không hiện nhãn gây hiểu lầm)', () => {
+    bad('postgresql://u@localhost:5432@prod-db.internal/d');
+    expect(parseDbTarget('postgresql://u:p@prod-db.internal/d').local).toBe(false);
   });
   it.each(['postgresql://u:p@localhost/d', 'postgres://LOCALHOST/d', 'postgresql://u:p@127.0.0.1:5433/d', 'postgresql://u:p@[::1]/d'])('local: %s', (u) => {
     expect(() => gate(u)).not.toThrow();
@@ -133,7 +150,20 @@ describe('guardDbTarget: máy từ xa, host giả, dạng số', () => {
 
 describe('guardedPrismaOptions / exitCodeFor', () => {
   it('đưa nguyên URL đã kiểm cho datasource "db"', () => {
-    expect(guardedPrismaOptions(parseDbTarget(LOCAL))).toEqual({ datasources: { db: { url: LOCAL } } });
+    expect(guardedPrismaOptions(guardDbTarget(LOCAL))).toEqual({ datasources: { db: { url: LOCAL } } });
+  });
+  it('chỉ nhận đích do guardDbTarget tạo: parseDbTarget một mình, object giả, bản sao đều bị từ chối', () => {
+    const forged = { url: 'postgresql://u:p@prod-host:5432/tubu' };
+    expect(() => guardedPrismaOptions(parseDbTarget(LOCAL) as never)).toThrow(DbTargetError);
+    expect(() => guardedPrismaOptions(forged as never)).toThrow(DbTargetError);
+    expect(() => guardedPrismaOptions({ ...guardDbTarget(LOCAL) } as never)).toThrow(DbTargetError);
+    expect(() => guardedPrismaOptions(undefined as never)).toThrow(DbTargetError);
+    expect(() => guardedPrismaOptions(null as never)).toThrow(DbTargetError);
+    expect(() => guardedPrismaOptions(Object.create(guardDbTarget(LOCAL)) as never)).toThrow(DbTargetError);
+  });
+  it('đích từ xa đã qua guardDbTarget với allowRemote vẫn dùng được (chỉ nhãn hiệu của cổng được kiểm)', () => {
+    const t = guardDbTarget('postgresql://u:p@db.example:5432/tubu', { allowRemote: true });
+    expect(guardedPrismaOptions(t).datasources.db.url).toBe('postgresql://u:p@db.example:5432/tubu');
   });
   it('lỗi cổng thoát mã 2, lỗi khác mã 1', () => {
     expect(exitCodeFor(new DbTargetError('x'))).toBe(2);
@@ -169,7 +199,10 @@ describe('dbFingerprint', () => {
     };
     for (const t of ['a"; x;--', 'Articles', 'a b', '', '1a']) await expect(dbFingerprint(db as never, t)).rejects.toThrow(DbTargetError);
   });
-  it('máy chủ không trả dòng: lỗi', async () => {
-    await expect(dbFingerprint({ $queryRawUnsafe: async <T,>() => [] as unknown as T }, 'articles')).rejects.toThrow(DbTargetError);
+  it('máy chủ không trả dòng: lỗi thường (đã chạm DB), mã thoát 1 chứ không phải 2', async () => {
+    const err = await dbFingerprint({ $queryRawUnsafe: async <T,>() => [] as unknown as T }, 'articles').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(DbTargetError);
+    expect(exitCodeFor(err)).toBe(1);
   });
 });

@@ -26,6 +26,11 @@ export interface DbTarget {
   local: boolean;
 }
 
+declare const GATE_BRAND: unique symbol;
+/** Đích đã qua `guardDbTarget`: kiểu này và WeakSet riêng của module là hai lớp chặn việc dùng đích chưa qua cổng. */
+export type GuardedDbTarget = DbTarget & { readonly [GATE_BRAND]: true };
+const PASSED_GATE = new WeakSet<object>();
+
 export interface DbGateOptions {
   apply?: boolean;
   allowRemote?: boolean;
@@ -95,7 +100,7 @@ export function parseDbTarget(raw: string | undefined): DbTarget {
   let socket = false;
   const hostParam = values.get('host');
   if (hostParam !== undefined) {
-    if (!hostParam.startsWith('/') || /[%,]/.test(hostParam)) return fail('host= không phải đúng một đường dẫn socket Unix (bắt đầu "/", không mã hoá, không dấu phẩy)');
+    if (!hostParam.startsWith('/') || /[%+,]/.test(hostParam)) return fail('host= không phải đúng một đường dẫn socket Unix (bắt đầu "/", không mã hoá, không dấu phẩy)');
     if (!LOCAL_HOSTS.has(host)) return fail('host= (socket) đi kèm host của URL không phải máy này');
     host = hostParam;
     socket = true;
@@ -104,17 +109,19 @@ export function parseDbTarget(raw: string | undefined): DbTarget {
 
   const segments = u.pathname.split('/').slice(1);
   if (segments.length !== 1 || segments[0] === '') return fail('đường dẫn phải đúng một đoạn: /<tên DB>');
-  let db: string;
+  if (/[%+]/.test(segments[0]!)) return fail('tên DB có "%" hoặc "+" (Prisma và bộ phân tích này giải mã khác nhau, nhãn sẽ lệch)');
+  const db = segments[0]!;
   let user: string;
   try {
-    db = decodeURIComponent(segments[0]!);
     user = decodeURIComponent(u.username);
   } catch {
-    return fail('tên DB hoặc user mã hoá hỏng');
+    return fail('user mã hoá hỏng');
   }
+  if (/[@:/?#%\s\u0000-\u001f\u007f]/u.test(user)) return fail('user có ký tự @ : / ? # % hoặc khoảng trắng sau khi giải mã (nhãn --confirm-db sẽ gây hiểu lầm)');
   if (!db || db.includes('/')) return fail('tên DB không hợp lệ');
-  const schema = values.has('schema') ? decodeURIComponent(values.get('schema')!) : null;
+  const schema = values.has('schema') ? values.get('schema')! : null;
   if (values.has('schema') && !schema) return fail('schema rỗng');
+  if (schema && /[%+]/.test(schema)) return fail('schema có "%" hoặc "+" (Prisma giải mã "+" thành khoảng trắng, nhãn sẽ lệch)');
   const port = u.port || '5432';
   const label = `${user || '-'}@${host}:${port}/${db}${schema ? `?schema=${schema}` : ''}`;
   return { url: raw, label, host, port, db, user: user || '-', schema, socket, local: socket || LOCAL_HOSTS.has(host) };
@@ -124,7 +131,7 @@ export function parseDbTarget(raw: string | undefined): DbTarget {
  * Cổng đầy đủ: URL phải đọc được; DB không phải máy này cần allowRemote (cả dry-run); MỌI apply (cả local, vì cổng local có thể là đường hầm tới PROD)
  * cần confirmDb đúng bằng nhãn. Trả đích đã kiểm, dùng `guardedPrismaOptions` để mở DB đúng URL đó.
  */
-export function guardDbTarget(raw: string | undefined, opts: DbGateOptions = {}): DbTarget {
+export function guardDbTarget(raw: string | undefined, opts: DbGateOptions = {}): GuardedDbTarget {
   const t = parseDbTarget(raw);
   if (!t.local && !opts.allowRemote) {
     throw new DbTargetError(`DB đích ${t.label} không phải máy này: từ chối. --allow-remote chỉ dành cho coordinator khi chủ đã duyệt.`);
@@ -132,11 +139,16 @@ export function guardDbTarget(raw: string | undefined, opts: DbGateOptions = {})
   if (opts.apply && opts.confirmDb !== t.label) {
     throw new DbTargetError(`--apply cần --confirm-db=${t.label} (đúng DB đích, kể cả DB local).`);
   }
-  return t;
+  const guarded = Object.freeze({ ...t }) as GuardedDbTarget;
+  PASSED_GATE.add(guarded);
+  return guarded;
 }
 
-/** Tuỳ chọn cho `new PrismaClient(...)`: đúng URL đã kiểm, không để Prisma tự đọc .env. */
-export function guardedPrismaOptions(t: DbTarget): { datasources: { db: { url: string } } } {
+/** Tuỳ chọn cho `new PrismaClient(...)`: đúng URL đã kiểm, không để Prisma tự đọc .env. Chỉ nhận đích do `guardDbTarget` trả (kiểm cả lúc chạy). */
+export function guardedPrismaOptions(t: GuardedDbTarget): { datasources: { db: { url: string } } } {
+  if (typeof t !== 'object' || t === null || !PASSED_GATE.has(t)) {
+    throw new DbTargetError('guardedPrismaOptions chỉ nhận đích do guardDbTarget trả (không nhận parseDbTarget, object tự dựng hay bản sao).');
+  }
   return { datasources: { db: { url: t.url } } };
 }
 
@@ -164,7 +176,7 @@ export async function dbFingerprint(db: { $queryRawUnsafe: <T = unknown>(query: 
     `SELECT current_database() AS db, inet_server_addr()::text AS addr, inet_server_port() AS port, (SELECT count(*) FROM "${table}")::int AS n`,
   );
   const r = rows[0];
-  if (!r) throw new DbTargetError('không lấy được dấu vân tay máy chủ');
+  if (!r) throw new Error('không lấy được dấu vân tay máy chủ (đã truy vấn DB, không phải lỗi cổng)');
   return { database: r.db, serverAddr: r.addr, serverPort: r.port, rows: Number(r.n) };
 }
 
