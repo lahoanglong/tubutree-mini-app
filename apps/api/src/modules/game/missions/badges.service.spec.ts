@@ -16,6 +16,21 @@ describe('BADGE_RULES null userId', () => {
   });
 });
 
+describe('PHOTO_REVIEW: cùng điều kiện đánh giá ảnh với nhiệm vụ REVIEW_3', () => {
+  const sql = () => BADGE_RULES.PHOTO_REVIEW(Prisma.empty).sql;
+
+  it('đánh giá ảnh đang chờ duyệt / bị ẩn khỏi hàng chờ không tính: photoQueuedAt null hoặc đã approvedAt', () => {
+    expect(sql()).toMatch(/photoQueuedAt" IS NULL OR v\."approvedAt" IS NOT NULL/);
+    expect(sql()).toContain('v."isVisible" = true');
+  });
+
+  it('sản phẩm đã có dòng trả được duyệt trên đơn của đánh giá thì không tính', () => {
+    expect(sql()).toContain('NOT EXISTS');
+    expect(sql()).toContain('return_request_items');
+    expect(sql()).toContain("rr.status = 'APPROVED'");
+  });
+});
+
 describe('grantBadgeSql: chốt chặn null chung cho cả 8 huy hiệu', () => {
   it.each(BADGE_IDS)('%s: lớp ngoài lọc userId null, kể cả khi rule bên trong sót', (badge) => {
     const sql = grantBadgeSql(badge, null, new Date('2026-12-03T00:00:00Z')).sql;

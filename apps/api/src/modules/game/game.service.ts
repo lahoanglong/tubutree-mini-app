@@ -42,6 +42,7 @@ import { maskName } from '../../common/mask-name';
 import { formatPoints } from '../../common/format-points';
 import { missionKindOf } from '../../common/mission-kinds';
 import { parseTreeBuyKey, treeCertificateCodeFor } from './tree-purchase-key';
+import { COUNTABLE_PHOTO_REVIEW_WHERE } from './missions/countable-photo-review';
 import { returnedProductsByOrder, REVIEWABLE_ORDER, returnWindowClosed } from '../reviews/review-eligibility';
 import { isSerializationFailure } from '../../common/lock-busy';
 import { withMarketplaceNote } from '../loyalty/marketplace-points-note';
@@ -754,10 +755,8 @@ export class GameService {
       this.returnWindowDays(),
       this.prisma.order.findMany({ where: { userId, ...REVIEWABLE_ORDER }, select: { id: true, deliveredAt: true, updatedAt: true } }),
       this.prisma.review.findMany({
-        // Đánh giá ảnh đã qua hàng chờ Góc Sống Xanh chỉ tính khi đã được duyệt: đang chờ, hay bị admin ẩn khỏi hàng chờ (ảnh không phù hợp),
-        // không ăn thưởng nhiệm vụ. Đánh giá chưa từng qua hàng chờ (cờ tắt, đánh giá cũ) tính như trước.
-        // Đánh giá admin đã ẩn (kể cả đã duyệt rồi mới ẩn) không tính, cùng cách huy hiệu PHOTO_REVIEW lọc `isVisible`.
-        where: { userId, isVisible: true, NOT: { images: { isEmpty: true } }, OR: [{ photoQueuedAt: null }, { approvedAt: { not: null } }] },
+        // Điều kiện đếm dùng chung với huy hiệu PHOTO_REVIEW (countable-photo-review.ts): có ảnh, đang hiện, đã duyệt nếu từng qua hàng chờ.
+        where: { userId, ...COUNTABLE_PHOTO_REVIEW_WHERE },
         select: { productId: true, orderId: true, createdAt: true },
       }),
       referral.rows ? readReferralSuccessRows(this.prisma, userId) : Promise.resolve([]),
