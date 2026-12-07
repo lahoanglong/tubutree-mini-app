@@ -8,6 +8,8 @@ import { join } from 'node:path';
  */
 const MODULES = join(__dirname, '..', 'modules');
 const FILES = [
+  'integrations/payment/zalo-checkout.service.ts',
+  'integrations/payment/zalo-checkout-reconcile.cron.ts',
   'orders/order-status.service.ts',
   'orders/refund-queue.ts',
   'orders/order-returns.service.ts',

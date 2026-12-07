@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CRON_TZ } from '../../../common/cron-tz';
 import { markCronSkipped, TrackCron } from '../../../common/cron-run/track-cron';
@@ -37,7 +38,7 @@ export class ZaloCheckoutReconcileCron {
         this.logger.log(`Đối soát Checkout Zalo: hỏi ${res.scanned} lệnh — đã trả ${res.paid}, thất bại ${res.failed}, chưa trả ${res.pending}, lỗi ${res.errors}.`);
       }
     } catch (err) {
-      this.logger.error(`Cron đối soát Checkout Zalo lỗi: ${err instanceof Error ? err.stack ?? err.message : err}`);
+      this.logger.error(`Cron đối soát Checkout Zalo lỗi: ${safeErrorText(err)}`);
     }
   }
 
@@ -79,7 +80,7 @@ export class ZaloCheckoutReconcileCron {
           else result.pending += 1;
         } catch (err) {
           result.errors += 1;
-          this.logger.warn(`Không tra được Checkout Zalo ${a.appTransId}: ${err instanceof Error ? err.message : err}`);
+          this.logger.warn(`Không tra được Checkout Zalo ${a.appTransId}: ${safeErrorText(err)}`);
         }
         await this.prisma.paymentAttempt.update({ where: { id: a.id }, data: { lastQueriedAt: now } });
       }

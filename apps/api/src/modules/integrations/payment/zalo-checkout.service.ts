@@ -9,7 +9,8 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
+import { safeEqualStrings } from '../../../common/safe-equal';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { safeErrorText } from '../../../common/prisma-log-safe';
 import type { Env } from '../../../config/env.validation';
@@ -88,9 +89,7 @@ export class ZaloCheckoutService {
   }
 
   private safeEqual(a: string, b: string): boolean {
-    const ab = Buffer.from(a, 'utf8');
-    const bb = Buffer.from(b, 'utf8');
-    return ab.length === bb.length && timingSafeEqual(ab, bb);
+    return safeEqualStrings(a, b);
   }
 
   /** Chuỗi ký của createOrder: khoá sắp tăng dần, giá trị object thì JSON.stringify (đúng công thức của Zalo). */
