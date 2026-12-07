@@ -176,7 +176,9 @@ describe('/tai-khoan/cai-dat: thông báo lưu trên server', () => {
   it('tải tuỳ chọn lỗi: báo lỗi, công tắc vẫn khoá, "Thử lại" tải lại', async () => {
     failPrefsOnce();
     const { container } = await mount();
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Chưa tải được cài đặt thông báo. Thử lại sau nhé.');
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Chưa tải được cài đặt thông báo.');
+    // Nút "Thử lại" nằm ngay dưới: câu báo lỗi không nhắc "thử lại" lần hai (Mini dùng snackbar không có nút nên giữ câu dài).
+    expect(container.querySelector('[role="alert"]')?.textContent).not.toContain('Thử lại sau nhé');
     expect(promo(container).getAttribute('aria-disabled')).toBe('true');
     click(byText(container, 'button', 'Thử lại'));
     await flush(6);
