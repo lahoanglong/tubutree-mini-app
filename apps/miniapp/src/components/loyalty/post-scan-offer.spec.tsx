@@ -130,6 +130,6 @@ describe('PostScanOffer (Mini App)', () => {
     const { container } = renderCard(null);
     await waitFor(() => expect(mocks.coreGet).toHaveBeenCalled());
     await act(async () => undefined);
-    expect(container.innerHTML).toBe('');
+    await waitFor(() => expect(container.innerHTML).toBe(''));
   });
 });
