@@ -57,11 +57,17 @@ export class MemberAutoCouponService implements OnModuleInit {
     const { coupons } = await this.checkout.couponPreviews(userId, { storefrontSlug }, { assumeShipping: true });
     const endsAt = new Map([...vouchers].map(([code, v]) => [code, v.endAt.getTime()]));
     const best = bestBySaving(coupons, endsAt);
-    if (!best || !vouchers.has(best.toUpperCase())) return;
+    if (!best) return;
 
     // Việc tính ở trên có thể đã làm giỏ đổi (mã AUTO hết hạn bị giỏ gỡ, tab khác vừa chọn mã): đọc lại rồi mới ghi, ghi có điều kiện theo đúng trạng thái vừa đọc.
     const fresh = await this.cart.autoCouponState(userId);
     if (!autoApplyAllowed(fresh) || fresh.code?.toUpperCase() === best.toUpperCase()) return;
+    // Mã tốt nhất (vd mã freeship) không phải mã đã hiện giá: mã AUTO cũ đang giữ ô sẽ chặn việc tự chọn ở thanh toán (Mini bỏ qua khi ô đã có mã), nên trả ô về trống.
+    // Chỉ mã AUTO; mã khách chọn không bao giờ bị đụng.
+    if (!vouchers.has(best.toUpperCase())) {
+      if (fresh.source === 'AUTO' && fresh.code) await this.cart.clearAutoCoupon(userId, fresh);
+      return;
+    }
     const wrote = await this.cart.setAutoCoupon(userId, best, fresh);
     // Hai lần thêm đồng thời: lần ghi trước làm điều kiện của lần sau hụt, nên tính lại đúng một lần trên giỏ đầy đủ.
     if (!wrote && attempt === 0) await this.apply(userId, storefrontSlug, 1);

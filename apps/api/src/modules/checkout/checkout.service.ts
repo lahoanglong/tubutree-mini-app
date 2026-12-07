@@ -1342,7 +1342,8 @@ export class CheckoutService {
       }
     }
     // Báo giá ném lỗi này cho cả lần đặt; xem trước cũng vậy để không hứa số tiền của một lần đặt không đặt được.
-    if (withShipping) assertNoUnavailableLine(cart.items);
+    // Chỉ khi có địa chỉ (xem trước của trang thanh toán): đường tự áp (assumeShipping, chưa có địa chỉ) không được ném vì giỏ có dòng hết hàng, nếu không sẽ không bao giờ tự áp.
+    if (dto.addressId) assertNoUnavailableLine(cart.items);
     let freeshipSaved = 0;
     let alreadyFreeReason: string | null = null;
     // Phí giao không phụ thuộc địa chỉ nên trang giỏ cũng biết được phí giao đã bằng 0 từ trước (đơn đầu, đạt ngưỡng, hạng): mã freeship không giúp thêm gì.

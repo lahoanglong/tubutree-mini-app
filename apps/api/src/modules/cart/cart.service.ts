@@ -850,6 +850,12 @@ export class CartService {
   }
 
   /** Ghi mã tự áp CHỈ khi ô mã vẫn y như lúc đã đọc: khách vừa chọn hoặc gỡ mã ở tab khác thì thôi. */
+  /** Trả ô mã về trống CHỈ khi nó vẫn đang là đúng mã AUTO đã đọc (mã khách chọn, mã khác vừa ghi: không đụng). */
+  async clearAutoCoupon(userId: string, previous: { code: string | null }): Promise<boolean> {
+    const r = await this.prisma.cart.updateMany({ where: { userId, couponCode: previous.code, couponSource: 'AUTO' }, data: { couponCode: null, couponSource: null } });
+    return r.count > 0;
+  }
+
   async setAutoCoupon(userId: string, code: string, previous: { code: string | null; source: string | null }): Promise<boolean> {
     const r = await this.prisma.cart.updateMany({ where: { userId, couponCode: previous.code, couponSource: previous.source }, data: { couponCode: code, couponSource: 'AUTO' } });
     return r.count > 0;
@@ -859,9 +865,10 @@ export class CartService {
     // updateMany (không phải update) — user chưa từng thao tác giỏ hàng thì chưa có row Cart,
     // `update({ where: { userId } })` sẽ ném P2025 (record not found) và trả 500 cho một thao
     // tác lẽ ra vô hại (không có coupon nào để gỡ). updateMany no-op an toàn khi 0 dòng khớp.
-    // Gỡ mã TỰ ÁP = khách không muốn nó: ghi 'OFF' để không áp lại. Gỡ mã khách tự chọn thì nguồn về NULL. Không bao giờ có 'OFF' khi chưa từng có mã tự áp (cờ giá thành viên tắt).
+    // Gỡ mã TỰ ÁP = khách không muốn nó: ghi 'OFF' để không áp lại. Gỡ mã khách tự chọn thì nguồn về NULL. 'OFF' chỉ xuất hiện sau khi khách gỡ một mã đã được TỰ ÁP (máy chủ hoặc thanh toán web tự áp, kể cả khi cờ giá thành viên tắt); 'OFF' được mở lại sau lần đặt đơn kế tiếp.
+    // SQL: `NOT (couponSource = 'OFF')` và `{ not: 'OFF' }` đều KHÔNG khớp dòng có couponSource NULL (giỏ cũ, mã khách chọn, mã Mini), nên NULL phải được liệt kê rõ.
     await this.prisma.cart.updateMany({ where: { userId, couponSource: 'AUTO' }, data: { couponCode: null, couponSource: 'OFF' } });
-    await this.prisma.cart.updateMany({ where: { userId, NOT: { couponSource: 'OFF' } }, data: { couponCode: null, couponSource: null } });
+    await this.prisma.cart.updateMany({ where: { userId, OR: [{ couponSource: null }, { couponSource: { not: 'OFF' } }] }, data: { couponCode: null, couponSource: null } });
     return this.getCart(userId, storefrontSlug);
   }
 
