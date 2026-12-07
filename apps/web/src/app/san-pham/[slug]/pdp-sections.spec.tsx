@@ -71,6 +71,18 @@ describe('PdpIngredients', () => {
     expect(mount(<PdpIngredients ingredients={[]} />).container.innerHTML).toBe('');
   });
 
+  it('dòng lấy từ chữ dự phòng (fromFallback) không vẽ ghi chú nội bộ "Theo chữ in trên bao bì"; dòng của chủ hàng vẫn vẽ công dụng', () => {
+    const mixed = [
+      { name: 'Enzyme lên men từ vỏ dứa', benefit: 'Theo chữ in trên bao bì', fromFallback: true as const },
+      { name: 'Bồ kết', benefit: 'Sạch dịu' },
+    ];
+    const { container } = mount(<PdpIngredients ingredients={mixed} />);
+    expect(container.textContent).toContain('Enzyme lên men từ vỏ dứa');
+    expect(container.textContent).not.toContain('Theo chữ in trên bao bì');
+    expect(container.textContent).toContain('Sạch dịu');
+    expect(container.querySelectorAll('[data-testid="pdp-ingredient"]')).toHaveLength(2);
+  });
+
   it('nhãn INCI đủ 20 tên (trần lưu mới của admin): một nút gập duy nhất, cả 20 tên vẫn nằm trong HTML', () => {
     const inci = Array.from({ length: 20 }, (_, i) => ({ name: `INCI ${i + 1}` }));
     const { container } = mount(<PdpIngredients ingredients={inci} />);

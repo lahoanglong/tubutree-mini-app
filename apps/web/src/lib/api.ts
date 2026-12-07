@@ -124,7 +124,7 @@ export interface ProductDetail {
   /** Số đã bán; API cũ chưa trả. */
   sold?: number;
   /** Thành phần (niềm tin cho khách ngại hoá chất); null/thiếu thì không hiện mục. */
-  ingredients?: { name: string; percentage?: string; benefit?: string }[] | null;
+  ingredients?: { name: string; percentage?: string; benefit?: string; fromFallback?: true }[] | null;
   /** Id danh mục của sản phẩm (đã theo danh mục MSS khi bản bổ sung ghi đè); thiếu khi API cũ. Khối "Cùng danh mục" và vệt danh mục JSON-LD đọc trường này. */
   categoryIds?: string[];
   fulfilment?: 'TUBU' | 'MERCHANT';
