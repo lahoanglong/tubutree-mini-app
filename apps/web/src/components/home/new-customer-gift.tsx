@@ -34,7 +34,10 @@ interface Benefit {
 export function directBenefits(cfg: PublicConfig): Benefit[] {
   const out: Benefit[] = [];
   const first = cfg.newCustomer?.firstOrderFreeShip;
-  if (first?.enabled) {
+  // Đơn đầu chỉ là ưu đãi RIÊNG khi ngưỡng đơn đầu thấp hơn ngưỡng chung (hoặc không có ngưỡng). Ngưỡng đơn đầu >= ngưỡng chung thì mọi đơn từ mức đó đều được miễn phí giao:
+  // nói "cho đơn đầu tiên" sẽ khiến khách tưởng chỉ đơn đầu mới được, nên dùng câu chung.
+  const firstIsExtra = first?.enabled && (first.minSubtotal <= 0 || first.minSubtotal < cfg.freeshipThreshold);
+  if (first?.enabled && firstIsExtra) {
     out.push({
       icon: Truck,
       text: first.minSubtotal > 0 ? homeText.newGift.freeShipFirstFrom(formatVnd(first.minSubtotal)) : homeText.newGift.freeShipFirst,
@@ -142,9 +145,12 @@ export function NewCustomerGift({ initialConfig, fallback }: { initialConfig?: P
               </div>
             )}
             {/* Dòng lợi ích cao 16px cố định: nút gập 44 + 16 = 60 nằm gọn trong 64, câu dài cắt "…" chứ không xuống dòng làm dải cao thêm. */}
-            <Text variant="caption" tone="secondary" as="div" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: '16px' }}>
-              {headline}
-            </Text>
+            {/* Từ khổ chi tiết luôn mở sẵn thì mã và điều kiện đã nằm ở khối chi tiết ngay bên dưới: ẩn dòng tóm tắt để không nói một ưu đãi hai lần (UX-12). Điện thoại giữ nguyên. */}
+            <div data-testid="new-customer-gift-headline" className={openFromMd ? 'md:hidden' : 'lg:hidden'}>
+              <Text variant="caption" tone="secondary" as="div" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: '16px' }}>
+                {headline}
+              </Text>
+            </div>
           </div>
           {promised && promised.amount > 0 ? (
             <Link href="/dang-nhap" aria-label={homeCopy.guestGift.cta} className="zaui-btn zaui-btn-primary tubu-btn" style={CTA_STYLE}>

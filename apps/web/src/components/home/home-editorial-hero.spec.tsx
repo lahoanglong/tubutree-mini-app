@@ -24,6 +24,15 @@ describe('HomeEditorialHero — khối giới thiệu mặc định của Trang 
     expect(section.getAttribute('aria-label')).toBe(homeCopy.hero.label);
   });
 
+  it('UX-26: từ lg hero cao bằng hàng lưới (lg:h-full), không để khoảng trống dưới hero khi cột phải dài hơn; tỉ lệ banner vẫn giữ cho md', () => {
+    mounted = render(<HomeEditorialHero />);
+    const section = mounted.container.querySelector<HTMLElement>('section[data-testid="home-editorial-hero"]')!;
+    expect(section.className.split(' ')).toEqual(expect.arrayContaining(['md:block', 'lg:h-full']));
+    // Opus L12 MED: height:100% + width:auto + aspect-ratio làm bề rộng suy ra từ chiều cao (hero rộng/hẹp sai). Bề rộng phải xác định: w-full.
+    expect(section.className.split(' ')).toContain('w-full');
+    expect(section.style.aspectRatio).toBe('var(--banner-ratio)');
+  });
+
   it('một h2 tiêu đề, một câu mô tả và hai lối thật: danh mục sản phẩm và Hành trình nguyên liệu', () => {
     mounted = render(<HomeEditorialHero />);
     const c = mounted.container;

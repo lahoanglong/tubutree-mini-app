@@ -32,7 +32,7 @@ export function HomeEditorialHero() {
     <section
       aria-label={c.label}
       data-testid="home-editorial-hero"
-      className="relative hidden md:block"
+      className="relative hidden w-full md:block lg:h-full"
       style={{ aspectRatio: 'var(--banner-ratio)' }}
     >
       <div aria-hidden className="absolute inset-0 overflow-hidden" style={{ background: 'var(--color-bg-cover)', borderRadius: 'var(--radius-media)' }}>
