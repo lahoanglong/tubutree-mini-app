@@ -71,7 +71,7 @@ describe('OrderSuccess khổ điện thoại', () => {
     expect(m.textContent).toContain('Đơn hàng của bạn đã được ghi nhận');
     expect(m.textContent).toContain('Mã đơn hàng');
     expect(m.textContent).toContain('TB-9');
-    expect(m.textContent).toContain('Tổng thanh toán');
+    expect(m.textContent).toContain('Tổng cộng');
     expect(m.textContent).toContain('130.000');
     click(byText(m, 'button', 'Theo dõi đơn'));
     expect(replace).toHaveBeenLastCalledWith('/tai-khoan/don-hang/TB-9');
@@ -227,7 +227,7 @@ describe('OrderSuccess khổ điện thoại gọn ở 375×812 (w18-03)', () =>
     const steps = m.querySelector('section[aria-label="Tiếp theo"]')!;
     const extras = m.querySelector('section[aria-label="Thêm cho đơn này"]')!;
     expect(after(h1, code) && after(code, track) && after(track, keep) && after(keep, steps) && after(steps, extras)).toBe(true);
-    for (const text of ['Tổng thanh toán', 'Chuẩn bị tiền mặt khi nhận hàng', '+20 điểm, về khi đơn giao xong', '02/10 – 04/10']) {
+    for (const text of ['Tổng cộng', 'Chuẩn bị tiền mặt khi nhận hàng', '+20 điểm, về khi đơn giao xong', '02/10 – 04/10']) {
       expect(after(leaf(m, text)!, track), text).toBe(true);
     }
     const subscribe = Array.from(m.querySelectorAll('button')).filter((b) => b.textContent?.includes('Đặt định kỳ'));
@@ -278,7 +278,7 @@ describe('OrderSuccess từ md giữ màn máy tính, thêm các dòng thông ti
     expect(d.querySelector('h2')?.textContent).toBe('Cảm ơn bạn đã chọn Tubu');
     expect(d.textContent).toContain('Đơn hàng của bạn đã được ghi nhận');
     expect(d.textContent).toContain('Mã đơn hàng');
-    expect(d.textContent).toContain('Tổng thanh toán');
+    expect(d.textContent).toContain('Tổng cộng');
     expect(d.querySelector('a[href="/tai-khoan/don-hang/TB-9"]')?.textContent).toBe('Theo dõi đơn');
     expect(d.textContent).toContain('Chuẩn bị tiền mặt khi nhận hàng');
     expect(d.textContent).toContain('+20 điểm');

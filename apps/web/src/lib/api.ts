@@ -160,8 +160,8 @@ export function pdpFulfillerText(p: Pick<ProductDetail, 'fulfilment' | 'fulfille
   const who = f ? `Do ${f.name} giao` : 'Gian hàng đối tác tự giao';
   const fee =
     f?.shippingFee != null
-      ? `phí giao ${formatVnd(f.shippingFee)}${f.freeShipFrom != null ? ` (miễn phí từ ${formatVnd(f.freeShipFrom)})` : ''}`
-      : 'phí giao riêng';
+      ? `phí vận chuyển ${formatVnd(f.shippingFee)}${f.freeShipFrom != null ? ` (miễn phí từ ${formatVnd(f.freeShipFrom)})` : ''}`
+      : 'phí vận chuyển riêng';
   return `${who}, đi kiện riêng · ${fee} · thanh toán COD hoặc Ví Tubu, không nhận chuyển khoản`;
 }
 /** Khách phải biết từ trang sản phẩm: hàng của gian hàng đối tác chỉ bán giá lẻ và không dùng Điểm Xanh (D4). null = hàng Tubu. */

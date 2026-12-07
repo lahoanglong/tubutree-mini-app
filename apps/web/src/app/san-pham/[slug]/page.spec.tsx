@@ -773,7 +773,7 @@ describe('/san-pham/[slug] — ai giao hàng (R2-MERCHANT-7, R2-BUYERWEB-10)', (
     const c = await mount();
     const line = c.querySelector('[data-testid="pdp-fulfiller"]')!;
     expect(line.textContent).toContain('Do Gốm Minh An giao');
-    expect(line.textContent).toContain('phí giao 30.000');
+    expect(line.textContent).toContain('phí vận chuyển 30.000');
     expect(line.textContent).toContain('miễn phí từ 500.000');
     expect(line.textContent).toContain('COD hoặc Ví Tubu');
     expect(line.textContent).toContain('không nhận chuyển khoản');
@@ -784,7 +784,7 @@ describe('/san-pham/[slug] — ai giao hàng (R2-MERCHANT-7, R2-BUYERWEB-10)', (
     const c = await mount();
     const line = c.querySelector('[data-testid="pdp-fulfiller"]')!;
     expect(line.textContent).toContain('Gian hàng đối tác tự giao');
-    expect(line.textContent).toContain('phí giao riêng');
+    expect(line.textContent).toContain('phí vận chuyển riêng');
   });
 
   it('hàng Tubu giao: ghi Tubu Tree giao, không có giới hạn thanh toán', async () => {

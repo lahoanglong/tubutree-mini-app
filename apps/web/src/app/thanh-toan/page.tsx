@@ -759,7 +759,7 @@ export default function CheckoutPage() {
               {place.isPending ? 'Đang kiểm tra…' : 'Kiểm tra lại'}
             </button>
             <Link href="/tai-khoan/don-hang" className={ui.btnSecondary}>
-              Đơn của tôi
+              Đơn hàng
             </Link>
           </div>
         </div>
@@ -1356,7 +1356,7 @@ export default function CheckoutPage() {
                 <p className="mt-1 text-[color:var(--color-text-secondary)]">
                   {PREVIOUS_MAYBE_PLACED} Mở{' '}
                   <Link href="/tai-khoan/don-hang" className="font-semibold text-[color:var(--color-text-brand)] underline">
-                    Đơn của tôi
+                    Đơn hàng
                   </Link>
                   .
                 </p>
@@ -1365,7 +1365,7 @@ export default function CheckoutPage() {
                 <p className="mt-1 text-[color:var(--color-text-secondary)]">
                   Đơn có thể đã được ghi nhận. Bấm Thử lại để gửi lại đúng đơn này: hệ thống nhận ra yêu cầu trùng nên không tạo thêm đơn. Hoặc xem{' '}
                   <Link href="/tai-khoan/don-hang" className="font-semibold text-[color:var(--color-text-brand)] underline">
-                    Đơn của tôi
+                    Đơn hàng
                   </Link>
                   .
                 </p>
@@ -1374,7 +1374,7 @@ export default function CheckoutPage() {
                 <p className="mt-1 text-[color:var(--color-text-secondary)]">
                   Nếu đơn trước chưa có trong{' '}
                   <Link href="/tai-khoan/don-hang" className="font-semibold text-[color:var(--color-text-brand)] underline">
-                    Đơn của tôi
+                    Đơn hàng
                   </Link>
                   , bấm Đặt hàng lần nữa để đặt đơn mới với lựa chọn hiện tại.
                 </p>

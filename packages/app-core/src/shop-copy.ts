@@ -433,7 +433,7 @@ export const SHOP_COPY: Record<string, string> = {
   'cart.subtotal': 'Tạm tính',
   'cart.subtotalNet': 'Tạm tính (đã giảm)',
   // Phí giao ước tính ngay ở giỏ (GET /checkout/shipping-estimate), dưới Tạm tính; giá trị "Miễn phí" ngắn để không lặp câu của thanh Miễn phí giao hàng.
-  'cart.shipEstimate': 'Phí giao (ước tính)',
+  'cart.shipEstimate': 'Phí vận chuyển (ước tính)',
   'cart.shipEstimateFree': 'Miễn phí',
   'cart.shipEstimateRange': '{min}–{max}',
   'cart.totalEstimate': 'Tổng tạm tính',

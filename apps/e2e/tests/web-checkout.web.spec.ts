@@ -191,7 +191,7 @@ test.describe('Web khách: thanh toán', () => {
     await expect(page.getByTestId('order-success-desktop')).toBeVisible({ visible: desktop });
     await expect(page.getByTestId('order-success-mobile')).toBeVisible({ visible: !desktop });
     // Đi bằng điều hướng phía client (không goto) để kiểm số dư mới mà không tải lại trang. Trang Tài khoản tự lấy lại /me khi mở nên ca này không bắt riêng việc thiếu invalidateBalances.
-    if (desktop) await page.getByRole('link', { name: 'Đơn của tôi' }).click();
+    if (desktop) await page.getByTestId('order-success-desktop').getByRole('link', { name: 'Đơn hàng', exact: true }).click();
     else await page.getByRole('button', { name: 'Theo dõi đơn' }).click();
     await expect(page).toHaveURL(/\/tai-khoan\/don-hang/);
     // Chi tiết đơn ở điện thoại không có thanh tab (như Mini App); nút lùi về trang cha bằng router.replace vì trang mở thẳng nên chưa có lịch sử trong web.

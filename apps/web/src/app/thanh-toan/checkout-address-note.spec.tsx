@@ -146,7 +146,7 @@ describe('/thanh-toan — ghi chú đơn hàng (BUYERWEB-20)', () => {
 });
 
 describe('/thanh-toan — mất mạng lúc đặt đơn (BUYERWEB-12)', () => {
-  it('báo lỗi mạng, giải thích có thể đã ghi nhận + không tạo đơn trùng, dẫn tới Đơn của tôi; bấm lại dùng cùng khoá chống trùng', async () => {
+  it('báo lỗi mạng, giải thích có thể đã ghi nhận + không tạo đơn trùng, dẫn tới Đơn hàng; bấm lại dùng cùng khoá chống trùng', async () => {
     mocks.placeImpl = () => Promise.reject(new NetworkError(false));
     const c = await mount();
     click(btn(c, 'Đặt hàng')!);

@@ -159,7 +159,7 @@ const PDP_TITLE = 'Chi tiết sản phẩm';
 /** Phí giao của gian hàng tự giao, như lúc thanh toán tính cho kiện của gian hàng. */
 function merchantShippingLine(fee: number, freeShipFrom: number | null): string {
   if (fee <= 0) return 'Gian hàng miễn phí giao hàng';
-  const base = `Phí giao ${formatVnd(fee)}`;
+  const base = `Phí vận chuyển ${formatVnd(fee)}`;
   return freeShipFrom != null ? `${base}, miễn phí cho đơn của gian hàng từ ${formatVnd(freeShipFrom)}` : base;
 }
 

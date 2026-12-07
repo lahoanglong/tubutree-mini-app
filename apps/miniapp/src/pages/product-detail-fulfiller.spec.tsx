@@ -75,7 +75,7 @@ describe('ProductDetailPage — ai giao hàng (D4, R2-BUYERMINI-1)', () => {
     );
     renderPdp();
     expect(await screen.findByText('Xà phòng Cô Lan tự giao')).toBeInTheDocument();
-    expect(screen.getByText('Phí giao 22.000đ, miễn phí cho đơn của gian hàng từ 300.000đ')).toBeInTheDocument();
+    expect(screen.getByText('Phí vận chuyển 22.000đ, miễn phí cho đơn của gian hàng từ 300.000đ')).toBeInTheDocument();
     expect(screen.queryByText(/Miễn phí giao hàng cho đơn từ 200\.000đ/)).toBeNull();
   });
 
@@ -118,7 +118,7 @@ describe('ProductDetailPage — ai giao hàng (D4, R2-BUYERMINI-1)', () => {
       product({ fulfiller: { kind: 'MERCHANT', name: 'Shop A', shippingFee: 30_000, freeShipFrom: null } }),
     );
     renderPdp();
-    expect(await screen.findByText('Phí giao 30.000đ')).toBeInTheDocument();
+    expect(await screen.findByText('Phí vận chuyển 30.000đ')).toBeInTheDocument();
     expect(screen.getByText('Hàng gian hàng tự giao chỉ bán theo giá lẻ, không dùng Điểm Xanh, chưa đặt định kỳ hay mua chung được.')).toBeInTheDocument();
     expect(screen.queryByText('Tubu Tree giao hàng')).toBeNull();
     expect(screen.queryByText(/Đặt định kỳ/)).toBeNull();

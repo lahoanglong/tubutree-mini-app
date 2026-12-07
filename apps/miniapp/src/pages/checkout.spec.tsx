@@ -2232,17 +2232,17 @@ describe('CheckoutPage — đóng băng yêu cầu sau lần đặt chưa rõ k�
     expect(mocks.openSnackbar).not.toHaveBeenCalledWith({ text: PREVIOUS, type: 'error' });
   });
 
-  it('lỗi mạng: khối báo cố định nói đơn có thể đã được ghi nhận và có lối sang Đơn của tôi', async () => {
+  it('lỗi mạng: khối báo cố định nói đơn có thể đã được ghi nhận và có lối sang Đơn hàng', async () => {
     mocks.placeOrder.mockRejectedValueOnce(networkError());
     mount();
     await click(1);
     const notice = await screen.findByTestId('place-notice');
     expect(notice).toHaveTextContent('Đơn có thể đã được ghi nhận. Bấm Thử lại để gửi lại đúng đơn này');
-    fireEvent.click(within(notice).getByRole('button', { name: 'Đơn của tôi' }));
+    fireEvent.click(within(notice).getByRole('button', { name: 'Đơn hàng' }));
     expect(mocks.navigate).toHaveBeenCalledWith('/orders');
   });
 
-  it('chặn PREVIOUS: khối báo cố định nói bấm lần nữa sẽ đặt đơn mới, có lối sang Đơn của tôi', async () => {
+  it('chặn PREVIOUS: khối báo cố định nói bấm lần nữa sẽ đặt đơn mới, có lối sang Đơn hàng', async () => {
     mocks.placeOrder.mockRejectedValueOnce(networkError());
     mount();
     await click(1);
@@ -2250,7 +2250,7 @@ describe('CheckoutPage — đóng băng yêu cầu sau lần đặt chưa rõ k�
     fireEvent.click(await screen.findByText(/(Đặt hàng|Thử lại) · /));
     const notice = await screen.findByTestId('place-notice');
     await waitFor(() => expect(notice).toHaveTextContent('bấm Đặt hàng lần nữa để đặt đơn mới với lựa chọn hiện tại'));
-    expect(within(notice).getByRole('button', { name: 'Đơn của tôi' })).toBeInTheDocument();
+    expect(within(notice).getByRole('button', { name: 'Đơn hàng' })).toBeInTheDocument();
   });
 
   it('đặt thành công sau lần chưa rõ kết quả: hết đóng băng, màn thành công hiện', async () => {

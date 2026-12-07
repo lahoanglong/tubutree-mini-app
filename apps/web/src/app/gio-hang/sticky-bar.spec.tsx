@@ -306,19 +306,19 @@ describe('/gio-hang — phí giao ước tính dưới Tạm tính', () => {
     state.ship = est();
     const c = await mount();
     expect(state.shipBase).toBe(300000);
-    expect(bar(c)!.textContent).toContain('Phí giao (ước tính)19.000đ');
+    expect(bar(c)!.textContent).toContain('Phí vận chuyển (ước tính)19.000đ');
     expect(bar(c)!.textContent).toContain('Tổng tạm tính319.000đ');
     expect(bar(c)!.querySelectorAll('button, a')).toHaveLength(before);
     const rows = c.querySelector<HTMLElement>('[data-testid="cart-summary-rows"]')!;
     expect(rows.textContent).toContain('Tạm tính300.000đ');
-    expect(c.querySelector('[data-testid="cart-ship-estimate"]')!.textContent).toBe('Phí giao (ước tính)19.000đ');
+    expect(c.querySelector('[data-testid="cart-ship-estimate"]')!.textContent).toBe('Phí vận chuyển (ước tính)19.000đ');
   });
 
   it('đã đạt Miễn phí giao hàng: dòng phí "Miễn phí", tổng bằng tiền hàng', async () => {
     state.cart = cartOf([line({})], { freeship: true, freeshipThreshold: 200000 });
     state.ship = est({ fee: 0, feeMin: 0, feeMax: 0, missingForFreeship: 0 });
     const c = await mount();
-    expect(bar(c)!.textContent).toContain('Phí giao (ước tính)Miễn phí');
+    expect(bar(c)!.textContent).toContain('Phí vận chuyển (ước tính)Miễn phí');
     expect(bar(c)!.textContent).toContain('Tổng tạm tính300.000đ');
   });
 
@@ -326,11 +326,11 @@ describe('/gio-hang — phí giao ước tính dưới Tạm tính', () => {
     state.shipPending = true;
     const c = await mount();
     const rowsOf = (el: HTMLElement) => el.querySelectorAll('.md\\:hidden > div').length;
-    expect(bar(c)!.textContent).toContain('Phí giao (ước tính)Đang tính…');
+    expect(bar(c)!.textContent).toContain('Phí vận chuyển (ước tính)Đang tính…');
     expect(bar(c)!.textContent).toContain('Tạm tính300.000đ');
     expect(bar(c)!.textContent).not.toContain('Tổng tạm tính');
     expect(c.querySelector('[data-testid="cart-ship-estimate"]')).toBeNull();
-    expect(c.querySelector('[data-testid="cart-ship-estimate-pending"]')!.textContent).toBe('Phí giao (ước tính)Đang tính…');
+    expect(c.querySelector('[data-testid="cart-ship-estimate-pending"]')!.textContent).toBe('Phí vận chuyển (ước tính)Đang tính…');
     const pendingRows = rowsOf(bar(c)!);
     state.shipPending = false;
     state.ship = est();
@@ -345,7 +345,7 @@ describe('/gio-hang — phí giao ước tính dưới Tạm tính', () => {
     const c = await mount();
     expect(state.shipBase).toBeNull();
     expect(bar(c)!.textContent).toContain('Tạm tính');
-    expect(bar(c)!.textContent).not.toContain('Phí giao (ước tính)');
+    expect(bar(c)!.textContent).not.toContain('Phí vận chuyển (ước tính)');
   });
 });
 

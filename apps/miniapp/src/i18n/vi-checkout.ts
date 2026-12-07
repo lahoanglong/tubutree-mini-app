@@ -41,7 +41,7 @@ export const viSuccess = {
   copyCodeLabel: (codes: string) => `Sao chép mã đơn ${codes}`,
   copied: 'Đã sao chép mã đơn',
   copyFailed: (code: string) => `Không sao chép được. Mã đơn: ${code}`,
-  total: 'Tổng thanh toán',
+  total: 'Tổng cộng',
   pointsLabel: 'Điểm Xanh sẽ nhận',
   pointsValueWhen: (n: number) => `+${formatNumber(n)} điểm, về khi đơn giao xong`,
   etaLabel: 'Giao dự kiến',

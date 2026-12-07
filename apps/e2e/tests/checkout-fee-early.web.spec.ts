@@ -8,7 +8,7 @@ import { singleVariationProduct } from './support/pdp-product';
 import { shippingEstimate } from './support/shipping-estimate-mocks';
 
 /**
- * Web, gói "phí giao sớm": giỏ có dòng "Phí giao (ước tính)" và "Tổng tạm tính" (390: trong chân dính; 1440: trong khung tóm tắt), và khách chưa có
+ * Web, gói "phí giao sớm": giỏ có dòng "Phí vận chuyển (ước tính)" và "Tổng tạm tính" (390: trong chân dính; 1440: trong khung tóm tắt), và khách chưa có
  * địa chỉ đi từ trang sản phẩm tới Đặt hàng trong ≤ 10 chạm. Mọi lời gọi /api/** từ trình duyệt đi qua mock; phần server của Next (trang sản phẩm)
  * gọi API thật nên ca đếm chạm lấy một sản phẩm có sẵn trong DB e2e.
  */
@@ -49,7 +49,7 @@ test.describe('Giỏ web: phí giao ước tính dưới Tạm tính', () => {
     const cart = await openCart(page, api, { width: 390, height: 844 });
     const bar = page.getByTestId('sticky-bar');
     await expect(bar).toBeVisible();
-    await expect(bar).toContainText('Phí giao (ước tính)19.000đ');
+    await expect(bar).toContainText('Phí vận chuyển (ước tính)19.000đ');
     await expect(bar).toContainText(`Tổng tạm tính${vnd(cart.subtotal + 19_000)}`);
     await expect(bar.getByRole('link', { name: /^Thanh toán/ })).toHaveCount(1);
     const h = Math.round((await bar.boundingBox())!.height);
@@ -57,10 +57,10 @@ test.describe('Giỏ web: phí giao ước tính dưới Tạm tính', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 
-  test('1440: khung tóm tắt có Tạm tính, Phí giao (ước tính) và Tổng tạm tính', async ({ page, api }) => {
+  test('1440: khung tóm tắt có Tạm tính, Phí vận chuyển (ước tính) và Tổng tạm tính', async ({ page, api }) => {
     const cart = await openCart(page, api, { width: 1440, height: 900 });
     const summary = page.getByTestId('cart-summary');
-    await expect(summary.getByTestId('cart-ship-estimate')).toHaveText('Phí giao (ước tính)19.000đ');
+    await expect(summary.getByTestId('cart-ship-estimate')).toHaveText('Phí vận chuyển (ước tính)19.000đ');
     await expect(summary).toContainText(`Tạm tính${vnd(cart.subtotal)}`);
     await expect(summary).toContainText(`Tổng tạm tính${vnd(cart.subtotal + 19_000)}`);
   });
@@ -68,7 +68,7 @@ test.describe('Giỏ web: phí giao ước tính dưới Tạm tính', () => {
   test('390, đã đạt miễn phí giao: dòng phí ghi "Miễn phí", tổng bằng tiền hàng', async ({ page, api }) => {
     const cart = await openCart(page, api, { width: 390, height: 844 }, true);
     const bar = page.getByTestId('sticky-bar');
-    await expect(bar).toContainText('Phí giao (ước tính)Miễn phí');
+    await expect(bar).toContainText('Phí vận chuyển (ước tính)Miễn phí');
     await expect(bar).toContainText(`Tổng tạm tính${vnd(cart.subtotal)}`);
   });
 });
