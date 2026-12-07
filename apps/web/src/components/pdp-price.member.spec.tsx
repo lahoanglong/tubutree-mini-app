@@ -67,8 +67,13 @@ describe('PdpPrice: giá thành viên', () => {
     expect(q(c, 'pdp-price')!.textContent).toBe('260.000đ');
     expect(q(c, 'pdp-member-retail')!.textContent).toBe('289.000đ');
     expect(c.querySelectorAll('.line-through').length).toBe(1);
-    expect(q(c, 'pdp-member-note')!.textContent).toBe('Giá sau voucher · dùng mã GIAM29 ở giỏ hàng (1 sản phẩm, 1 mã mỗi đơn)');
+    expect(q(c, 'pdp-member-note')!.textContent).toBe('Giá sau voucher · mã GIAM29 tự áp khi thêm vào giỏ (mỗi đơn dùng 1 mã)');
     expect(q(c, 'pdp-sale-badge')).toBeNull();
+  });
+
+  it('mã perOrder: điều kiện nói "1 sản phẩm, 1 mã mỗi đơn"; mã phần trăm thì không nói "1 sản phẩm"', async () => {
+    mocks.member = { ...MEMBER, voucher: { ...MEMBER.voucher, perOrder: true } };
+    expect(q(await mount(), 'pdp-member-note')!.textContent).toContain('(1 sản phẩm, 1 mã mỗi đơn)');
   });
 
   it('nhãn MEMBER của cấu hình đổi chữ', async () => {

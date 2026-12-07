@@ -75,7 +75,8 @@ import { useGuestCartFlag } from '@/lib/guest-cart/flag';
 import { runGuestMerge, takeGuestMergeNote, type GuestMergeNote } from '@/lib/guest-cart/after-login';
 import { takeGuestReorderNote, type GuestReorderNote } from '@/lib/guest-cart/reorder';
 import { GuestReorderNoteBox } from '@/components/orders/guest-reorder-note';
-import { MemberPriceCartNote } from '@/components/member-price-note';
+import { MemberPriceCartNote, couponReallyApplied, memberNoteApplies } from '@/components/member-price-note';
+import { useMemberPrices } from '@/lib/member-prices';
 import { readGuestCart } from '@/lib/guest-cart/store';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
 
@@ -235,6 +236,8 @@ export default function CartPage() {
     !!subsetSig && settledSubsetSig === subsetSig && selectionQ.isSuccess && !selectionQ.isFetching ? selectionQ.data : null;
   // Lỗi của đúng phần đang chọn (như Mini App): số giảm của phần đó không hiện, nên báo tại chỗ kèm Thử lại.
   const selectionPriceFailed = !!subsetSig && settledSubsetSig === subsetSig && selectionQ.isError;
+  // Giá thành viên của các dòng giỏ (một lượt hỏi gộp); chỉ để ghi chú chữ, mọi số tiền của giỏ vẫn là của máy chủ.
+  const memberViews = useMemberPrices((cartQ.data?.items ?? []).map((it) => it.productId));
   // Cùng gian hàng thanh toán gửi (combo) để số giảm của từng mã đúng số thanh toán sẽ trừ.
   const [ctvSlug] = useState(() => ctvSlugFor(getStorefrontContext()));
   const toggleSelect = (id: string) =>
@@ -596,6 +599,19 @@ export default function CartPage() {
       ? { text: 'Đã bỏ khỏi giỏ', onUndo: undoRemove, hold: undoHold, onSave: canSaveRemovedLine(removedLine, phase === 'authenticated') ? saveRemoved : null }
       : null;
 
+  // Ghi chú giá thành viên theo dòng: chỉ dòng được phân bổ (mã giảm một lần cho cả đơn thì dòng đủ điều kiện đầu tiên); "đã tính" chỉ khi mã THẬT SỰ đang giảm.
+  const memberNotes = new Map<string, { view: NonNullable<ReturnType<typeof memberViews.get>>; applied: boolean }>();
+  {
+    const reallyApplied = couponReallyApplied({ code: cart?.couponCode, discount: shownDiscount, couponNotice: shown?.couponNotice, couponShortfall: shown?.couponShortfall });
+    let seen = 0;
+    for (const it of cart?.items ?? []) {
+      const view = it.productId ? memberViews.get(it.productId) : undefined;
+      if (!view || !memberNoteApplies(view, it, seen)) continue;
+      seen++;
+      memberNotes.set(it.id, { view, applied: reallyApplied && cart?.couponCode?.toUpperCase() === view.voucher.code.toUpperCase() });
+    }
+  }
+
   // Một dòng giỏ; dòng của bộ combo và dòng lẻ vẽ cùng một hàm.
   const renderLine = (it: CartLine) => {
     // Hết hàng / vượt tồn: `+` chỉ làm khách mất dòng (quantity kẹp về 0 → API xoá) mà không báo gì.
@@ -675,7 +691,7 @@ export default function CartPage() {
             <div className="basis-full text-caption tabular-nums text-stone-600 max-md:order-4 max-md:mt-0.5 md:hidden">Thành tiền {formatVnd(it.total)}</div>
           )}
           {it.flashLimitNotice && <p className="mt-1 basis-full text-caption font-medium text-warning-fg max-md:order-2">{it.flashLimitNotice}</p>}
-          <MemberPriceCartNote line={it} appliedCode={cart?.couponCode} className="mt-1 basis-full text-caption text-[var(--color-text-secondary)] max-md:order-2" />
+          {memberNotes.get(it.id) && <MemberPriceCartNote view={memberNotes.get(it.id)!.view} applied={memberNotes.get(it.id)!.applied} className="mt-1 basis-full text-caption text-[var(--color-text-secondary)] max-md:order-2" />}
           {soldOut && (
             <p className="mt-1 flex basis-full items-center gap-1 text-caption text-warning-fg max-md:order-2">
               <AlertTriangle size={13} aria-hidden className="shrink-0" />

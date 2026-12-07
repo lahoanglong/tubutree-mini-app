@@ -5,14 +5,17 @@ import { render, type Rendered } from '@/test-utils/dom';
 import type { FlashItem } from '@/lib/flash-price';
 import { resetFlashSales } from '@/lib/use-flash-sales';
 
-const state = vi.hoisted(() => ({ member: null as null | Record<string, unknown> }));
+const state = vi.hoisted(() => ({ member: null as null | Record<string, unknown>, askedFor: [] as (string | undefined)[] }));
 vi.mock('@/lib/shop-client', () => ({ getActiveFlashSales: async () => [] }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => 'guest' }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: async () => ({}), post: async () => ({}), delete: async () => ({}) } }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => undefined }) }));
 vi.mock('@/lib/member-prices', async (orig) => ({
   ...(await orig<typeof import('@/lib/member-prices')>()),
-  useMemberPrice: () => state.member,
+  useMemberPrice: (id: string | undefined) => {
+    state.askedFor.push(id);
+    return state.member;
+  },
 }));
 
 import { ProductCard } from './product-card';
@@ -31,7 +34,7 @@ let mounted: Rendered[] = [];
 const card = (props: Record<string, unknown> = {}, product: Record<string, unknown> = {}) => {
   const r = render(
     <QueryClientProvider client={new QueryClient()}>
-      <ProductCard product={{ ...PRODUCT, ...product } as never} variant="grid" {...props} />
+      <ProductCard product={{ ...PRODUCT, ...product } as never} {...({ variant: 'grid', ...props } as { variant: 'grid' })} />
     </QueryClientProvider>,
   );
   mounted.push(r);
@@ -44,6 +47,7 @@ const description = (r: Rendered) => r.container.querySelector('[data-ds="produc
 beforeEach(() => {
   resetFlashSales();
   state.member = null;
+  state.askedFor = [];
 });
 afterEach(() => {
   mounted.forEach((m) => m.unmount());
@@ -68,6 +72,46 @@ describe('ProductCard: giá thành viên', () => {
     expect(strikes(r)).toBeGreaterThan(0);
     expect(text.indexOf('108.000đ')).toBeLessThan(text.indexOf('120.000đ'));
     expect(description(r)).toContain('Giá sau voucher 108.000đ, giá gốc 120.000đ');
+  });
+
+  it('nhãn NHÌN THẤY được trên thẻ (không chỉ chữ đọc): "Giá sau voucher · GIAM12" ở khe nhãn đầu tên', () => {
+    state.member = MEMBER;
+    const r = card();
+    const link = r.container.querySelector('a[aria-label]')!;
+    expect(link.textContent).toContain('Giá sau voucher · GIAM12');
+    expect(r.container.textContent).toContain('Giá sau voucher · GIAM12');
+  });
+
+  it('nhãn thay nhãn cũ: "Miễn phí giao hàng" tính trên giá lẻ không đứng cạnh giá thấp hơn', () => {
+    state.member = MEMBER;
+    const r = card({}, { isFeatured: true });
+    expect(r.container.textContent).not.toMatch(/Nổi bật/);
+    expect(r.container.textContent).toContain('Giá sau voucher · GIAM12');
+  });
+
+  it.each(['rail-sm', 'rank', 'line', 'flash'] as const)('biến thể %s không có khe nhãn: KHÔNG phủ giá (không hiện giá cần mã mà thiếu điều kiện)', (variant) => {
+    state.member = MEMBER;
+    const r = card({ variant });
+    expect(priceText(r)).toContain('120.000đ');
+    expect(priceText(r)).not.toContain('108.000');
+    expect(strikes(r)).toBe(0);
+  });
+
+  it('rail-md có khe nhãn nên được phủ', () => {
+    state.member = MEMBER;
+    expect(priceText(card({ variant: 'rail-md' }))).toContain('108.000đ');
+  });
+
+  it('hết hàng: không phủ giá thành viên, không gạch giá', () => {
+    state.member = MEMBER;
+    const r = card({}, { inStock: false });
+    expect(priceText(r)).toContain('120.000đ');
+    expect(strikes(r)).toBe(0);
+  });
+
+  it('hidePrice: không hỏi API giá cho thẻ này (hook nhận undefined)', () => {
+    card({ hidePrice: true });
+    expect(state.askedFor).toEqual([undefined]);
   });
 
   it('nhãn MEMBER của cấu hình đổi chữ đọc thành "Giá thành viên"', () => {

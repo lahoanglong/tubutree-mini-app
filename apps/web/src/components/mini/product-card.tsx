@@ -117,11 +117,13 @@ export function ProductCard({
   });
 
   // Giá thành viên chỉ phủ lên khi thẻ đang nói về đúng phân loại máy chủ đã tính, cùng giá lẻ, không Giờ vàng; lệch một điều kiện thì giữ nguyên giá thẻ.
-  const member = useMemberPrice(product.id);
+  const member = useMemberPrice(hidePrice ? undefined : product.id);
   const memberApplies =
     member !== null &&
     !view.isFlash &&
     !hidePrice &&
+    view.stock !== 'out' &&
+    MEMBER_LABEL_VARIANTS.has(variant) &&
     member.variationId === (product.pinnedVariationId ?? product.repVariationId) &&
     member.retailPrice === view.price;
   const shownView = memberApplies ? withMemberPrice(view, member) : view;
@@ -151,6 +153,9 @@ export function ProductCard({
   );
 }
 
+/** Chỉ biến thể có khe nhãn đầu tên (grid, rail-md) mới đủ chỗ nói rõ "Giá sau voucher · mã": biến thể khác giữ giá lẻ, không hiện giá cần mã mà thiếu điều kiện. */
+const MEMBER_LABEL_VARIANTS: ReadonlySet<CardVariant> = new Set(['grid', 'rail-md']);
+
 const vnd = (n: number) => `${new Intl.NumberFormat('vi-VN').format(n)}đ`;
 
 /** Thẻ đúng khung cũ (cùng khe giá + giá gạch, không thêm hàng); nhãn cấu hình nằm trong chữ đọc. Nhãn "-x%" của giá sale bị bỏ vì số % ấy không còn nói về giá đang hiện. */
@@ -162,6 +167,8 @@ function withMemberPrice(view: ReturnType<typeof productCardView>, m: NonNullabl
     compareAt: m.retailPrice,
     isDeal: true,
     imageBadge: view.imageBadge?.kind === 'discount' ? null : view.imageBadge,
+    // Nhãn đầu tên (khe sẵn có, không thêm hàng): nói thẳng đây là giá sau voucher kèm mã. Thay nhãn cũ, nên "Miễn phí giao hàng" tính trên giá lẻ không đứng cạnh giá thấp hơn.
+    label: { kind: 'freeship', text: `${MEMBER_PRICE_LABEL_TEXT[m.label]} · ${m.voucher.code}`, spoken: `${MEMBER_PRICE_LABEL_TEXT[m.label]}, mã ${m.voucher.code}` },
     spoken: { ...view.spoken, price: spokenPrice },
   };
 }

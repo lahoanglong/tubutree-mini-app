@@ -6,7 +6,7 @@ import { useRunningFlash } from '@/lib/use-flash-sales';
 import { useFlashListExpiry } from '@/lib/use-flash-expiry';
 import { formatVnd } from '@/lib/api';
 import { Badge } from '@/components/mini/badge';
-import { MEMBER_PRICE_LABEL_TEXT, useMemberPrice, type MemberPriceView } from '@/lib/member-prices';
+import { MEMBER_PRICE_LABEL_TEXT, memberConditionText, useMemberPrice, type MemberPriceView } from '@/lib/member-prices';
 
 type PricedProduct = { id: string; slug: string; basePrice: number; salePrice?: number | null; repVariationId?: string; pinnedVariationId?: string };
 
@@ -88,7 +88,7 @@ function MemberPriceRow({ member }: { member: MemberPriceView }) {
         </span>
       </div>
       <p data-testid="pdp-member-note" className="mt-1 text-sm text-[var(--color-text-secondary)]">
-        {label} · dùng mã {member.voucher.code} ở giỏ hàng (1 sản phẩm, 1 mã mỗi đơn)
+        {label} · mã {member.voucher.code} tự áp khi thêm vào giỏ ({memberConditionText(member.voucher)})
       </p>
     </div>
   );

@@ -28,9 +28,9 @@ vi.mock('@/lib/client-api', () => ({
 }));
 vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => mock.auth }));
 
-import { MEMBER_PRICE_LABEL_TEXT, MEMBER_PRICES_MAX, resetMemberPrices, useMemberPrice } from './member-prices';
+import { MEMBER_PRICE_LABEL_TEXT, MEMBER_PRICES_MAX, MEMBER_PRICES_STALE_EVENT, invalidateMemberPrices, memberConditionText, resetMemberPrices, useMemberPrice, useMemberPrices } from './member-prices';
 
-const voucher = { code: 'GIAM10', title: null, endAt: '2026-12-31T00:00:00.000Z', discount: 10000, perOrder: false };
+const voucher = { code: 'GIAM10', title: null, endAt: '2099-12-31T00:00:00.000Z', discount: 10000, perOrder: false };
 const item = (productId: string, over: Record<string, unknown> = {}) => ({ productId, variationId: `v-${productId}`, price: 90000, retailPrice: 100000, voucher, ...over });
 const ok = (items: ReturnType<typeof item>[], label = 'AFTER_VOUCHER') => ({ eligible: true, label, items });
 
@@ -273,5 +273,172 @@ describe('useMemberPrice: đổi người dùng, đăng xuất, máy chủ', () 
     const html = renderToString(<Probe id="p1" />);
     expect(html).toContain('none');
     expect(html).not.toContain('90000');
+  });
+});
+
+function MapProbe({ ids }: { ids: string[] }) {
+  const m = useMemberPrices(ids);
+  return <span data-testid="map">{[...m.entries()].map(([k, v]) => `${k}:${v.price}`).join(',') || 'none'}</span>;
+}
+
+describe('useMemberPrice: Opus vòng 1 (cache, id, lỗi)', () => {
+  it('voucher đã quá endAt thì không hiện giá dù mục còn mới', async () => {
+    mock.impl = async (ids) => ok(ids.map((id) => item(id, { voucher: { ...voucher, endAt: new Date(Date.now() + 5_000).toISOString() } })));
+    const r = mount(<Probe id="p1" />);
+    await wait();
+    expect(text(r, 'p1')).toContain('90000');
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 10_000);
+    r.unmount();
+    mounted = [];
+    const r2 = mount(<Probe id="p1" />);
+    await wait();
+    expect(text(r2, 'p1')).toBe('none');
+  });
+
+  it('mục cũ hơn FRESH_MS được hỏi lại ngay cả khi thành phần vẫn mở (không cần mount mới)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'Date', 'clearTimeout', 'clearInterval'] });
+    try {
+      const r = render(<Probe id="p1" />);
+      mounted.push(r);
+      await act(async () => void (await vi.advanceTimersByTimeAsync(100)));
+      expect(mock.calls).toHaveLength(1);
+      await act(async () => void (await vi.advanceTimersByTimeAsync(6 * 60_000)));
+      expect(mock.calls.length).toBeGreaterThanOrEqual(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('sự kiện giỏ áp/gỡ mã hoặc đặt đơn: xoá kho và hỏi lại ngay', async () => {
+    const r = mount(<Probe id="p1" />);
+    await wait();
+    expect(mock.calls).toHaveLength(1);
+    mock.impl = async () => ({ eligible: true, label: 'AFTER_VOUCHER', items: [] });
+    await act(async () => void window.dispatchEvent(new Event(MEMBER_PRICES_STALE_EVENT)));
+    await wait();
+    expect(mock.calls).toHaveLength(2);
+    expect(text(r, 'p1')).toBe('none');
+  });
+
+  it('invalidateMemberPrices xoá giá cũ ngay trước khi hỏi lại (không giữ giá của mã đã dùng)', async () => {
+    const r = mount(<Probe id="p1" />);
+    await wait();
+    expect(text(r, 'p1')).toContain('90000');
+    mock.impl = () => new Promise(() => undefined);
+    await act(async () => invalidateMemberPrices());
+    expect(text(r, 'p1')).toBe('none');
+  });
+
+  it('id không hợp lệ (khung chờ dùng slug dài/ký tự lạ) không bao giờ gửi', async () => {
+    mount(
+      <>
+        <Probe id="p1" />
+        <Probe id={'x'.repeat(65)} />
+        <Probe id="có dấu cách" />
+      </>,
+    );
+    await wait();
+    expect(mock.calls.flatMap((c) => c.body.productIds)).toEqual(['p1']);
+  });
+
+  it('productId undefined (thẻ ẩn giá): không gọi API', async () => {
+    function U() {
+      useMemberPrice(undefined);
+      return null;
+    }
+    mount(<U />);
+    await wait();
+    expect(mock.calls).toHaveLength(0);
+  });
+
+  it('400 cả lượt: hỏi lại từng id, chỉ id xấu bị đánh dấu, id tốt vẫn có giá', async () => {
+    mock.impl = async (ids) => {
+      if (ids.length > 1 || ids[0] === 'bad') throw new mock.ApiError('Bad Request', 400);
+      return ok(ids.map((id) => item(id)));
+    };
+    const r = mount(
+      <>
+        <Probe id="good1" />
+        <Probe id="bad" />
+        <Probe id="good2" />
+      </>,
+    );
+    await wait(200);
+    expect(text(r, 'good1')).toContain('90000');
+    expect(text(r, 'good2')).toContain('90000');
+    expect(text(r, 'bad')).toBe('none');
+  });
+
+  it('nhiều lượt: 404 ở lượt đầu thì các lượt sau KHÔNG gửi', async () => {
+    mock.impl = async () => {
+      throw new mock.ApiError('Not Found', 404);
+    };
+    const ids = Array.from({ length: 95 }, (_, i) => `p${i}`);
+    mount(
+      <>
+        {ids.map((id) => (
+          <Probe key={id} id={id} />
+        ))}
+      </>,
+    );
+    await wait(150);
+    expect(mock.calls).toHaveLength(1);
+  });
+
+  it('eligible:false ở lượt đầu: các lượt sau không gửi', async () => {
+    mock.impl = async () => ({ eligible: false, items: [] });
+    const ids = Array.from({ length: 95 }, (_, i) => `p${i}`);
+    mount(
+      <>
+        {ids.map((id) => (
+          <Probe key={id} id={id} />
+        ))}
+      </>,
+    );
+    await wait(150);
+    expect(mock.calls).toHaveLength(1);
+  });
+
+  it('đổi người dùng giữa chừng: lượt cũ kết thúc không xoá id đang bay của người mới (không gửi trùng)', async () => {
+    let releaseOld!: (v: unknown) => void;
+    mock.impl = () => new Promise((r) => (releaseOld = r));
+    const a = mount(<Probe id="p1" />);
+    await wait();
+    expect(mock.calls).toHaveLength(1);
+    mock.auth = { status: 'authenticated', user: { id: 'u2' } };
+    mock.impl = () => new Promise(() => undefined);
+    a.unmount();
+    mounted = [];
+    mount(<Probe id="p1" />);
+    await wait();
+    expect(mock.calls).toHaveLength(2);
+    await act(async () => releaseOld(ok([item('p1')])));
+    await wait();
+    mount(<Probe id="p1" />);
+    await wait();
+    expect(mock.calls).toHaveLength(2);
+  });
+});
+
+describe('useMemberPrices (giỏ)', () => {
+  it('một lượt hỏi gộp cho nhiều sản phẩm, trả bản đồ giá còn hạn', async () => {
+    const r = mount(<MapProbe ids={['p1', 'p2']} />);
+    await wait();
+    expect(mock.calls).toHaveLength(1);
+    expect(r.container.textContent).toBe('p1:90000,p2:90000');
+  });
+  it('chưa đăng nhập: không gọi, bản đồ rỗng', async () => {
+    mock.auth = null;
+    const r = mount(<MapProbe ids={['p1']} />);
+    await wait();
+    expect(mock.calls).toHaveLength(0);
+    expect(r.container.textContent).toBe('none');
+  });
+});
+
+describe('memberConditionText', () => {
+  it('mã perOrder nói "1 sản phẩm, 1 mã mỗi đơn", mã phần trăm không nói "1 sản phẩm"', () => {
+    expect(memberConditionText({ perOrder: true })).toBe('1 sản phẩm, 1 mã mỗi đơn');
+    expect(memberConditionText({ perOrder: false })).toBe('mỗi đơn dùng 1 mã');
   });
 });

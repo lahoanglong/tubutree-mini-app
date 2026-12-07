@@ -330,9 +330,15 @@ export interface CouponPreviewParams {
 }
 export const getCouponPreviews = (params: CouponPreviewParams) =>
   apiFetch<{ coupons: CouponPreview[] }>('/checkout/coupon-previews', { method: 'POST', body: params }).then((r) => r.coupons);
+/** Báo kho giá thành viên (lib/member-prices) rằng ví mã/giá có thể đã đổi; không import kho để module này vẫn dùng được ở phía máy chủ. */
+const MEMBER_PRICES_STALE = 'tubu:member-prices-stale';
+const memberPricesStale = <T>(value: T): T => {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(MEMBER_PRICES_STALE));
+  return value;
+};
 export const applyCoupon = (code: string) =>
-  apiFetch<CartSummary>(cartPath('/cart/coupon'), { method: 'POST', body: { code } });
-export const removeCoupon = () => apiFetch<CartSummary>(cartPath('/cart/coupon'), { method: 'DELETE' });
+  apiFetch<CartSummary>(cartPath('/cart/coupon'), { method: 'POST', body: { code } }).then(memberPricesStale);
+export const removeCoupon = () => apiFetch<CartSummary>(cartPath('/cart/coupon'), { method: 'DELETE' }).then(memberPricesStale);
 /** Chọn quà tặng dùng thử 0đ (`null` = "Không nhận quà"); `itemIds` = giỏ đang chọn một phần, để quà trả về khớp phần khách đang đặt. */
 export const setCartGift = (variationId: string | null, itemIds?: string[]) => {
   const base = cartPath('/cart/gift');
@@ -460,7 +466,7 @@ export const placeOrder = (
     method: 'POST',
     body,
     headers: { 'Idempotency-Key': idempotencyKey },
-  });
+  }).then(memberPricesStale);
 
 // Orders
 export interface OrderListFilter {
