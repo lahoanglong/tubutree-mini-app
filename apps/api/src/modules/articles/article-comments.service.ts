@@ -10,6 +10,8 @@ import { prepareCommentBody } from './article-comment-text';
 import {
   ARTICLE_COMMENTS_ENABLED_KEY,
   ARTICLE_COMMENTS_PREMODERATE_KEY,
+  ARTICLE_COMMENTS_PURCHASE_BADGE_KEY,
+  COMMENT_PURCHASE_ORDER_STATUSES,
   BANNED_KEYWORDS_KEY,
   COMMENT_ADMIN_ACTIONS,
   COMMENT_ADMIN_PAGE,
@@ -43,8 +45,12 @@ export interface PublicComment {
   createdAt: string;
   likeCount: number;
   isPinned: boolean;
+  /** Chỉ hai giá trị cố định, do máy chủ tính: 'team' (nhân viên/quản trị) và 'purchased' (có đơn đã giao, khi cờ bật). */
+  badges: CommentBadge[];
   replies: PublicComment[];
 }
+
+type CommentBadge = 'team' | 'purchased';
 
 interface LockedComment {
   id: string;
@@ -63,18 +69,20 @@ interface CommentRow {
   createdAt: Date;
   likeCount: number;
   isPinned: boolean;
-  user: { fullName: string | null };
+  userId: string;
+  user: { fullName: string | null; role?: string };
   replies?: CommentRow[];
 }
 
-const toPublic = (r: CommentRow): PublicComment => ({
+const toPublic = (r: CommentRow, buyers: ReadonlySet<string>): PublicComment => ({
   id: r.id,
   author: publicDisplayName(r.user.fullName === ANONYMIZED_NAME ? null : r.user.fullName),
   body: r.body,
   createdAt: r.createdAt.toISOString(),
   likeCount: r.likeCount,
   isPinned: r.isPinned,
-  replies: (r.replies ?? []).map(toPublic),
+  badges: [...(r.user.role === 'STAFF' || r.user.role === 'ADMIN' ? (['team'] as const) : []), ...(buyers.has(r.userId) ? (['purchased'] as const) : [])],
+  replies: (r.replies ?? []).map((x) => toPublic(x, buyers)),
 });
 
 const clamp = (n: unknown, min: number, max: number, fallback: number): number => {
@@ -127,19 +135,29 @@ export class ArticleCommentsService {
         skip: (page - 1) * limit,
         take: limit,
         include: {
-          user: { select: { fullName: true } },
+          user: { select: { fullName: true, role: true } },
           replies: {
             where: { status: 'PUBLISHED' },
             orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
             take: COMMENT_REPLIES_MAX,
-            include: { user: { select: { fullName: true } } },
+            include: { user: { select: { fullName: true, role: true } } },
           },
         },
       }),
       this.prisma.articleComment.count({ where: { articleId: article.id, ...visible() } }),
       this.prisma.articleComment.count({ where: topWhere }),
     ]);
-    return { total, topTotal, page, limit, items: (rows as unknown as CommentRow[]).map(toPublic) };
+    const typed = rows as unknown as CommentRow[];
+    const buyers = await this.buyersAmong(typed.flatMap((r) => [r.userId, ...(r.replies ?? []).map((x) => x.userId)]));
+    return { total, topTotal, page, limit, items: typed.map((r) => toPublic(r, buyers)) };
+  }
+
+  /** Khách có ít nhất một đơn đã giao, trong MỘT truy vấn cho cả trang. Cờ tắt hoặc trang rỗng: không đụng bảng đơn. */
+  private async buyersAmong(userIds: readonly string[]): Promise<Set<string>> {
+    const ids = [...new Set(userIds)];
+    if (ids.length === 0 || (await this.config.get<boolean>(ARTICLE_COMMENTS_PURCHASE_BADGE_KEY, false)) !== true) return new Set();
+    const rows = await this.prisma.order.findMany({ where: { userId: { in: ids }, status: { in: [...COMMENT_PURCHASE_ORDER_STATUSES] } }, distinct: ['userId'], select: { userId: true } });
+    return new Set(rows.map((r) => r.userId));
   }
 
   /** Số bình luận đang hiện của từng bài đã đăng (gốc + trả lời); một truy vấn gộp cho cả trang danh sách. Slug lạ hoặc chưa đăng bị bỏ. */
@@ -263,6 +281,22 @@ export class ArticleCommentsService {
               ? { reportCount: reporters, heldReason: 'reports' }
               : { reportCount: reporters, status: 'PENDING', heldReason: 'reports' },
       });
+      return { ok: true as const };
+    });
+  }
+
+  /**
+   * Tác giả tự xoá bình luận của mình (mềm: REMOVED, bỏ ghim). Hạn mức bình luận đếm theo createdAt nên xoá không hoàn lại lượt. Trả lời của nó ẩn theo
+   * vì list chỉ lấy trả lời của gốc đang hiện.
+   */
+  async removeOwn(userId: string, commentId: string): Promise<{ ok: true }> {
+    await this.assertEnabled();
+    return this.prisma.$transaction(async (tx) => {
+      await this.assertCanWrite(tx, userId);
+      await this.lockActor(tx, userId);
+      const c = await this.lockVisible(tx, commentId);
+      if (c.userId !== userId) throw new ForbiddenException('Chỉ xoá được bình luận của chính bạn.');
+      await tx.articleComment.update({ where: { id: commentId }, data: { status: 'REMOVED', isPinned: false, moderatedById: userId, moderatedAt: new Date() } });
       return { ok: true as const };
     });
   }

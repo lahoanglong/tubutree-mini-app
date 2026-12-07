@@ -2,6 +2,10 @@
 export const ARTICLE_COMMENTS_ENABLED_KEY = 'articles.comments_enabled';
 /** Duyệt trước (mặc định TẮT = hiện ngay): bật thì MỌI bình luận mới vào chờ duyệt. Chữ dính từ cấm/link ngoài và bình luận bị đủ báo luôn vào chờ duyệt dù cờ này tắt. */
 export const ARTICLE_COMMENTS_PREMODERATE_KEY = 'articles.comments_premoderate';
+/** Huy hiệu "Đã mua hàng" cạnh tên (mặc định TẮT: tiết lộ khách đã mua nên chủ duyệt chữ trước khi bật). Chỉ bật khi giá trị đúng boolean true. */
+export const ARTICLE_COMMENTS_PURCHASE_BADGE_KEY = 'articles.comments_purchase_badge';
+/** Đơn đã giao (enum OrderStatus không có PARTIAL_RETURN; trả hàng là RETURNED nên không tính). */
+export const COMMENT_PURCHASE_ORDER_STATUSES = ['DELIVERED'] as const;
 /** Khoá danh sách từ cấm dùng chung với cộng đồng (admin sửa ở trang Cấu hình). */
 export const BANNED_KEYWORDS_KEY = 'community.banned_keywords';
 
