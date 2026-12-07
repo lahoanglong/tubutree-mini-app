@@ -23,6 +23,7 @@ afterEach(() => {
   mounted = [];
   vi.unstubAllGlobals();
   window.history.replaceState(null, '', '/');
+  window.sessionStorage.clear();
 });
 
 const ORDER = {
@@ -156,17 +157,62 @@ describe('ExternalOrdersTab (Đơn ngoài app)', () => {
 
 describe('ExternalOrdersTab: bộ lọc nằm trên URL', () => {
   it('F5 giữ ô tìm, nguồn và trạng thái; giá trị lạ trên link bị bỏ', async () => {
-    window.history.replaceState(null, '', '/admin?tab=externalOrders&q=SPXVN01&source=MARKETPLACE&status=BOGUS');
+    window.history.replaceState(null, '', '/admin?tab=externalOrders&q=SPXVN0123456789&source=MARKETPLACE&status=BOGUS');
     const api = stub();
     const { container } = mount(<ExternalOrdersTab isAdmin />);
     await flush();
-    expect(container.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('SPXVN01');
+    expect(container.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('SPXVN0123456789');
     const url = api.calls.find((c) => c.url.includes('/admin/external-orders?'))!.url;
-    expect(url).toContain('q=SPXVN01');
+    expect(url).toContain('q=SPXVN0123456789');
     expect(url).toContain('source=MARKETPLACE');
     expect(url).not.toContain('BOGUS');
     selectValue(container.querySelector<HTMLSelectElement>('select[aria-label="Lọc theo trạng thái"]')!, 'DELIVERED');
     await flush();
-    expect(window.location.search).toBe('?tab=externalOrders&q=SPXVN01&source=MARKETPLACE&status=DELIVERED');
+    expect(window.location.search).toBe('?tab=externalOrders&q=SPXVN0123456789&source=MARKETPLACE&status=DELIVERED');
+  });
+
+  it.each([['tên', 'Nguyễn Thị Hoa'], ['SĐT một phần', '09123456'], ['SĐT có ngoặc', '(+84) 912 345 678'], ['email', 'hoa@gmail.com'], ['SĐT kèm chữ', 'SĐT 0912345678']])(
+    'ô tìm là %s: không lên URL, giữ trong tab trình duyệt, F5 vẫn còn',
+    async (_label, typedText) => {
+      window.history.replaceState(null, '', '/admin?tab=externalOrders');
+      window.sessionStorage.clear();
+      stub();
+      const first = mount(<ExternalOrdersTab isAdmin />);
+      await flush();
+      typeInto(first.container.querySelector<HTMLInputElement>('input[type="search"]')!, typedText);
+      await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
+      await flush();
+      expect(window.location.search).toBe('?tab=externalOrders');
+      first.unmount();
+      mounted = mounted.filter((m) => m !== first);
+      const again = mount(<ExternalOrdersTab isAdmin />);
+      await flush();
+      expect(again.container.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe(typedText);
+    },
+  );
+
+  it('gõ dở số điện thoại qua debounce: tiền tố 7-8 số cũng không lên URL', async () => {
+    window.history.replaceState(null, '', '/admin?tab=externalOrders');
+    stub();
+    const { container } = mount(<ExternalOrdersTab isAdmin />);
+    await flush();
+    const input = container.querySelector<HTMLInputElement>('input[type="search"]')!;
+    for (const part of ['0912345', '09123456', '091234567', '0912345678']) {
+      typeInto(input, part);
+      await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
+      await flush();
+      expect(window.location.search).toBe('?tab=externalOrders');
+    }
+  });
+
+  it('mã vận đơn (chữ + số, không khoảng trắng) lên URL được', async () => {
+    window.history.replaceState(null, '', '/admin?tab=externalOrders');
+    stub();
+    const { container } = mount(<ExternalOrdersTab isAdmin />);
+    await flush();
+    typeInto(container.querySelector<HTMLInputElement>('input[type="search"]')!, 'SPXVN0123456789');
+    await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
+    await flush();
+    expect(window.location.search).toBe('?tab=externalOrders&q=SPXVN0123456789');
   });
 });

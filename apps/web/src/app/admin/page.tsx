@@ -5,7 +5,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Banknote, Check, ChevronDown, ChevronUp, Download, Recycle, Store, TreePine, Trophy } from 'lucide-react';
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { readUrlChoice, readUrlSearch, urlSearchValue, useUrlParams } from '@/lib/admin-url-filters';
+import { readSearchFor, readUrlChoice, rememberSearch, urlSearchValue, useSearchPersistence, useUrlParams } from '@/lib/admin-url-filters';
 import { useAuth } from '@/lib/auth-context';
 import { formatVnd } from '@/lib/shop-client';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
@@ -578,6 +578,14 @@ type OrdersUrlExtras = { status: string; invoice: InvoiceFilter | ''; queue: Ord
 const NO_ORDERS_URL_EXTRAS: OrdersUrlExtras = { status: '', invoice: '', queue: '', paymentUnlinked: '', guest: '', q: '', from: '', to: '' };
 const URL_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+function readStoredOrdersSearch(): string {
+  try {
+    return window.sessionStorage.getItem('tubu-admin-search:orders') ?? '';
+  } catch {
+    return '';
+  }
+}
+
 function readUrlState(): { tab: Tab | null; recycling: RecyclingFilter | ''; pancake: PancakeFilter | ''; orders: OrdersUrlExtras } {
   if (typeof window === 'undefined') return { tab: null, recycling: '', pancake: '', orders: NO_ORDERS_URL_EXTRAS };
   const sp = new URLSearchParams(window.location.search);
@@ -589,7 +597,7 @@ function readUrlState(): { tab: Tab | null; recycling: RecyclingFilter | ''; pan
   const q = sp.get('queue');
   const pu = sp.get('paymentUnlinked');
   const g = sp.get('guest');
-  const qText = (sp.get('q') ?? '').trim().slice(0, 100);
+  const qText = ((sp.get('q') ?? '').trim() || readStoredOrdersSearch()).slice(0, 100);
   const fromDay = sp.get('from') ?? '';
   const toDay = sp.get('to') ?? '';
   return {
@@ -620,7 +628,7 @@ function writeUrlState(tab: Tab, recycling: RecyclingFilter | '', pancake: Panca
   if (tab === 'orders' && orders.queue) sp.set('queue', orders.queue);
   if (tab === 'orders' && orders.paymentUnlinked) sp.set('paymentUnlinked', orders.paymentUnlinked);
   if (tab === 'orders' && orders.guest) sp.set('guest', orders.guest);
-  if (tab === 'orders' && orders.q) sp.set('q', orders.q);
+  if (tab === 'orders' && urlSearchValue(orders.q)) sp.set('q', urlSearchValue(orders.q));
   if (tab === 'orders' && orders.from) sp.set('from', orders.from);
   if (tab === 'orders' && orders.to) sp.set('to', orders.to);
   const qs = sp.toString();
@@ -958,6 +966,7 @@ export default function AdminPage() {
             <ReturnsTab
               key={`${returnsSeed?.n ?? 0}-${returnsDefault}`}
               initialFilter={returnsSeed?.filter ?? returnsDefault}
+              defaultFilter={returnsDefault}
               canReview={canReviewReturns}
               canReceive={canReceiveReturns}
             />
@@ -1660,6 +1669,7 @@ function OrdersTab({
   const expandedOrder = q.data?.data.find((o) => (o.id || o.code) === expandedId) ?? null;
   // F5 và link gửi đồng nghiệp giữ trạng thái, hoá đơn và hàng đợi chuyển khoản (thu gom/Pancake do trang cha ghi).
   useEffect(() => {
+    rememberSearch('orders', search);
     writeUrlState('orders', recycling, pancake, { status, invoice, queue: extra.queue ?? '', paymentUnlinked: extra.paymentUnlinked ?? '', guest: extra.guest ?? '', q: search, from, to });
   }, [recycling, pancake, status, invoice, extra.queue, extra.paymentUnlinked, extra.guest, search, from, to]);
   const inboxQ = useOpsInbox({ enabled: inboxEnabled });
@@ -2525,19 +2535,23 @@ function ReturnsTab({
   canReview = true,
   canReceive = true,
   initialFilter = 'REQUESTED',
+  defaultFilter = 'REQUESTED',
 }: {
   canReview?: boolean;
   canReceive?: boolean;
   initialFilter?: ReturnsFilter;
+  /** Bộ lọc tab dùng khi không có hạt giống từ hộp thư việc; khác `initialFilter` khi mở từ thẻ như "Chờ nhận hàng về". */
+  defaultFilter?: ReturnsFilter;
 }) {
   // Mục "Tất cả trạng thái" có giá trị rỗng, trên URL ghi là `all` để phân biệt với "chưa chọn".
   const [filter, setFilter] = useState<ReturnsFilter>(() => {
     const fromUrl = readUrlChoice('status', [...Object.keys(RETURNS_FILTER_LABELS).filter(Boolean), 'all'], '');
     return fromUrl === 'all' ? '' : fromUrl ? (fromUrl as ReturnsFilter) : initialFilter;
   });
-  const [searchInput, setSearchInput] = useState(readUrlSearch);
+  const [searchInput, setSearchInput] = useState(() => readSearchFor('returns'));
   const search = useDebounced(searchInput.trim(), 300);
-  useUrlParams({ status: filter === initialFilter ? '' : filter || 'all', q: urlSearchValue(search) });
+  useSearchPersistence('returns', search);
+  useUrlParams({ status: filter === defaultFilter ? '' : filter || 'all', q: urlSearchValue(search) });
   // Lời lỗi của Từ chối / "Đã nhận hàng về" nằm ở đây, ngoài từng hàng: tab lọc mặc định "Chờ duyệt", yêu cầu bị admin khác xử lý trước thì tải lại làm hàng rời bộ lọc và lời lỗi vẫn còn.
   const [actionError, setActionError] = useState<string | null>(null);
   // Trước đây 1 trang (mặc định 20 của BE) và vứt meta → quá 20 yêu cầu thì các yêu cầu CŨ NHẤT (sát hạn

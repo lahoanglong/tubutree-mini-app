@@ -1,7 +1,37 @@
 import { useEffect } from 'react';
+import { ANY_TUBU_ORDER_CODE_RE } from '@tubutree/shared-types';
 
-// Ô tìm nhận cả SĐT khách: số lên URL sẽ nằm lại trong log máy chủ và link gửi đi, nên không ghi.
-const LOOKS_LIKE_PHONE = /^\+?(?:[\s.-]*\d){9,11}$/;
+// Ô tìm nhận tên, SĐT (cả một phần) và email của khách. URL đi tới máy chủ khi F5, nằm trong link gửi đi và lịch sử trình duyệt,
+// nên chỉ mã không phải dữ liệu cá nhân mới được ghi lên URL. Chuỗi khác chỉ nằm trong sessionStorage của tab trình duyệt.
+const PANCAKE_NUMBER = /^#\d{1,6}$/;
+const TRACKING_CODE = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9]{8,40}$/;
+
+export function isUrlSafeSearch(q: string): boolean {
+  const s = q.trim();
+  if (!s) return false;
+  return ANY_TUBU_ORDER_CODE_RE.test(s.toUpperCase()) || PANCAKE_NUMBER.test(s) || TRACKING_CODE.test(s);
+}
+
+export const MAX_URL_PAGE = 1000;
+
+const storageKey = (tab: string) => `tubu-admin-search:${tab}`;
+
+function readStored(tab: string): string {
+  try {
+    return window.sessionStorage.getItem(storageKey(tab)) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function writeStored(tab: string, q: string) {
+  try {
+    if (q) window.sessionStorage.setItem(storageKey(tab), q);
+    else window.sessionStorage.removeItem(storageKey(tab));
+  } catch {
+    // Trình duyệt chặn sessionStorage: ô tìm chỉ mất khi F5.
+  }
+}
 
 export function readUrlParam(key: string): string | null {
   if (typeof window === 'undefined') return null;
@@ -13,9 +43,24 @@ export function readUrlChoice<T extends string>(key: string, allowed: readonly T
   return raw !== null && (allowed as readonly string[]).includes(raw) ? (raw as T) : fallback;
 }
 
-export const readUrlSearch = (): string => (readUrlParam('q') ?? '').slice(0, 100);
+export function readUrlPage(): number {
+  const n = Number.parseInt(readUrlParam('page') ?? '', 10);
+  return Number.isFinite(n) && n >= 1 ? Math.min(n, MAX_URL_PAGE) : 1;
+}
 
-export const urlSearchValue = (search: string): string => (LOOKS_LIKE_PHONE.test(search) ? '' : search);
+/** Ô tìm khi mở lại tab: mã trên URL (link gửi đồng nghiệp) trước, rồi chuỗi đã giữ trong tab trình duyệt này. */
+export function readSearchFor(tab: string): string {
+  if (typeof window === 'undefined') return '';
+  const fromUrl = (readUrlParam('q') ?? '').trim().slice(0, 100);
+  return fromUrl || readStored(tab).slice(0, 100);
+}
+
+/** Giá trị `q` được phép ghi lên URL ('' nếu không phải mã). Gọi kèm `rememberSearch` để chuỗi còn lại không mất khi F5. */
+export const urlSearchValue = (search: string): string => (isUrlSafeSearch(search) ? search.trim() : '');
+
+export function rememberSearch(tab: string, search: string) {
+  writeStored(tab, search.trim());
+}
 
 /** Ghi các tham số của riêng một tab, giữ nguyên `?tab=`. Chuỗi rỗng = bỏ khỏi URL (đang ở mặc định). */
 export function useUrlParams(params: Record<string, string>) {
@@ -30,4 +75,11 @@ export function useUrlParams(params: Record<string, string>) {
     const next = qs ? `?${qs}` : '';
     if (next !== window.location.search) window.history.replaceState(null, '', `${window.location.pathname}${next}`);
   }, [entries]);
+}
+
+/** Ô tìm của một tab: mã lên URL, còn lại giữ trong sessionStorage. Dùng thay cho ghi `q` trực tiếp. */
+export function useSearchPersistence(tab: string, search: string) {
+  useEffect(() => {
+    rememberSearch(tab, search);
+  }, [tab, search]);
 }

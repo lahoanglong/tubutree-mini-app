@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { readUrlChoice, readUrlSearch, urlSearchValue, useUrlParams } from '@/lib/admin-url-filters';
+import { readSearchFor, readUrlChoice, urlSearchValue, useSearchPersistence, useUrlParams } from '@/lib/admin-url-filters';
 import {
   getExternalOrder,
   listExternalOrders,
@@ -52,10 +52,11 @@ const kindLabel = (kind: ExternalOrderSource | 'APP', channel: string | null) =>
  * Bảng "Nguồn đã thấy" cho chủ shop biết khoá nguồn nào đang rơi vào "Chưa biết" để điền `pancake.order_source_map` ở tab Cấu hình.
  */
 export function ExternalOrdersTab({ isAdmin }: { isAdmin: boolean }) {
-  const [typed, setTyped] = useState(readUrlSearch);
+  const [typed, setTyped] = useState(() => readSearchFor('externalOrders'));
   const [source, setSource] = useState(() => readUrlChoice<ExternalOrderSource | ''>('source', Object.keys(SOURCE_LABEL) as ExternalOrderSource[], ''));
   const [status, setStatus] = useState(() => readUrlChoice<ExternalOrderStatus | ''>('status', Object.keys(STATUS_LABEL) as ExternalOrderStatus[], ''));
   const q = useDebounced(typed.trim(), 300);
+  useSearchPersistence('externalOrders', q);
   useUrlParams({ q: urlSearchValue(q), source, status });
   const orders = useInfiniteQuery({
     queryKey: ['admin-external-orders', q, source, status],

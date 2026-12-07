@@ -484,6 +484,7 @@ beforeEach(() => {
   mocks.downloadUsers.mockReset();
   mocks.userDetail.mockReset();
   window.history.replaceState(null, '', '/admin');
+  window.sessionStorage.clear();
   // Mặc định menu chỉ mở nhóm đầu; các spec dưới đây cần thấy mọi mục nên mở sẵn mọi nhóm (gập/mở được thử ở admin-nav.spec).
   window.localStorage.setItem(
     'tubu_admin_nav_open',
@@ -1181,14 +1182,14 @@ describe('admin/page — tab Đổi / Trả', () => {
   const badge = (root: HTMLElement, text: string) => [...root.querySelectorAll('span')].find((x) => x.textContent?.trim() === text)!;
 
   it('F5 giữ trạng thái và ô tìm của tab Đổi / Trả; đổi bộ lọc thì link đổi theo', async () => {
-    window.history.replaceState(null, '', '/admin?tab=returns&status=all&q=TT-2026');
+    window.history.replaceState(null, '', '/admin?tab=returns&status=all&q=TB7K4M');
     const { container } = await mount();
     const select = container.querySelector<HTMLSelectElement>('select[aria-label="Lọc yêu cầu đổi/trả theo trạng thái"]')!;
     expect(select.value).toBe('');
-    expect(container.querySelector<HTMLInputElement>('input[aria-label="Tìm yêu cầu đổi/trả theo mã đơn hoặc SĐT khách"]')!.value).toBe('TT-2026');
+    expect(container.querySelector<HTMLInputElement>('input[aria-label="Tìm yêu cầu đổi/trả theo mã đơn hoặc SĐT khách"]')!.value).toBe('TB7K4M');
     selectValue(select, 'REJECTED');
     await flush();
-    expect(window.location.search).toBe('?tab=returns&status=REJECTED&q=TT-2026');
+    expect(window.location.search).toBe('?tab=returns&status=REJECTED&q=TB7K4M');
   });
 
   it('huy hiệu trạng thái yêu cầu theo token: chờ = cảnh báo, đã duyệt = thành công, từ chối = nguy hiểm', async () => {
@@ -3724,6 +3725,18 @@ describe('admin/page — thẻ "Hàng trả chờ nhận về kho" mở đúng d
     expect(mocks.returnsArgs.at(-1)).toEqual(['TO_RECEIVE', 1, undefined, 'asc', undefined]);
   });
 
+  it('mở từ thẻ "chờ nhận về" rồi F5: link mang status=TO_RECEIVE nên mở lại đúng bộ lọc đó', async () => {
+    const first = await mount();
+    click(first.container.querySelector('[data-inbox="returnsToReceive"]')!);
+    await flush();
+    expect(window.location.search).toBe('?tab=returns&status=TO_RECEIVE');
+    first.unmount();
+    mounted = mounted.filter((m) => m !== first);
+    const again = await mount();
+    await flush();
+    expect(returnsFilter(again.container).value).toBe('TO_RECEIVE');
+  });
+
   it('thẻ "chờ duyệt" vẫn mở danh sách REQUESTED', async () => {
     const { container } = await mount();
     click(container.querySelector('[data-inbox="returnsPending"]')!);
@@ -4958,7 +4971,7 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(link.textContent).toBe('TT0');
     click(link);
     await flush();
-    expect(window.location.search).toBe('?tab=orders&q=TT0');
+    expect(window.location.search).toBe('?tab=orders');
     expect(mocks.listOrders.mock.lastCall![2]).toBe('TT0');
   });
 
@@ -5294,20 +5307,39 @@ describe('admin/page — đơn hàng: bộ lọc theo link, hồ sơ khách, xá
   });
 
   it('F5 và link giữ ô tìm và khoảng ngày: ?q=&from=&to= mở đúng bộ lọc, link theo kịp, ngày sai định dạng bị bỏ', async () => {
-    window.history.replaceState(null, '', '/admin?tab=orders&q=TB1234&from=2026-12-12&to=2026-12-13');
+    window.history.replaceState(null, '', '/admin?tab=orders&q=TB7K4M&from=2026-12-12&to=2026-12-13');
     await mount();
-    expect(lastArgs()[2]).toBe('TB1234');
+    expect(lastArgs()[2]).toBe('TB7K4M');
     expect(lastArgs()[7]).toBe('2026-12-12');
     expect(lastArgs()[8]).toBe('2026-12-13');
-    expect(window.location.search).toBe('?tab=orders&q=TB1234&from=2026-12-12&to=2026-12-13');
+    expect(window.location.search).toBe('?tab=orders&q=TB7K4M&from=2026-12-12&to=2026-12-13');
 
     document.body.innerHTML = '';
+    window.sessionStorage.clear();
     window.history.replaceState(null, '', '/admin?tab=orders&from=hom-nay&to=12/12');
     await mount();
     expect(lastArgs()[7]).toBeUndefined();
     expect(lastArgs()[8]).toBeUndefined();
     expect(window.location.search).toBe('?tab=orders');
   });
+
+  it.each([['tên khách', 'Nguyễn Thị Hoa'], ['SĐT đầy đủ', '0912345678'], ['SĐT có ngoặc', '(+84) 912 345 678'], ['SĐT một phần', '09123456']])(
+    'ô tìm đơn là %s: không lên URL nhưng F5 vẫn mở đúng chuỗi đã gõ',
+    async (_label, typedText) => {
+      window.history.replaceState(null, '', '/admin?tab=orders');
+      const first = await mount();
+      const box = first.container.querySelector<HTMLInputElement>('input[aria-label^="Tìm đơn theo mã đơn"]')!;
+      typeInto(box, typedText);
+      act(() => box.closest('form')!.requestSubmit());
+      await flush();
+      expect(lastArgs()[2]).toBe(typedText);
+      expect(window.location.search).toBe('?tab=orders');
+      first.unmount();
+      mounted = mounted.filter((m) => m !== first);
+      await mount();
+      expect(lastArgs()[2]).toBe(typedText);
+    },
+  );
 
   it('hàng đợi chuyển khoản vào bằng link: ô KPI "Chờ chuyển khoản" bật kèm số quá hạn, chip đại lý có số từ hộp việc, bấm đổi hàng đợi và tắt được, link theo kịp', async () => {
     window.history.replaceState(null, '', '/admin?tab=orders&status=PENDING_PAYMENT&queue=bank_transfer_to_confirm');

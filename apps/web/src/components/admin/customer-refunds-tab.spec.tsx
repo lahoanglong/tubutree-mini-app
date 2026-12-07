@@ -19,6 +19,7 @@ afterEach(() => {
   mounted = [];
   vi.unstubAllGlobals();
   window.history.replaceState(null, '', '/');
+  window.sessionStorage.clear();
   vi.restoreAllMocks();
 });
 
@@ -1847,28 +1848,83 @@ describe('CustomerRefundsTab — khoản đơn trả hàng bị giữ lại ch�
 });
 
 describe('CustomerRefundsTab: bộ lọc và trang nằm trên URL', () => {
-  it('F5 giữ trạng thái, loại, ô tìm và trang', async () => {
-    window.history.replaceState(null, '', '/admin?tab=customerRefunds&status=PROCESSING&q=TT-2026&page=2');
+  const searchBox = (c: HTMLElement) => c.querySelector<HTMLInputElement>('input[type="search"]')!;
+  const settle = async () => {
+    await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
+    await flush();
+  };
+
+  it('F5 giữ trạng thái, ô tìm (mã đơn) và trang', async () => {
+    window.history.replaceState(null, '', '/admin?tab=customerRefunds&status=PROCESSING&q=TBK7M4&page=2');
     const api = mockFetch(LIST([refund()], 45));
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = mount(<CustomerRefundsTab />);
     await flush();
     expect(api.calls[0]!.url).toContain('status=PROCESSING');
     expect(api.calls[0]!.url).toContain('page=2');
-    expect(api.calls[0]!.url).toContain('q=TT-2026');
-    expect(container.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('TT-2026');
-    expect(window.location.search).toBe('?tab=customerRefunds&status=PROCESSING&q=TT-2026&page=2');
+    expect(api.calls[0]!.url).toContain('q=TBK7M4');
+    expect(searchBox(container).value).toBe('TBK7M4');
+    expect(window.location.search).toBe('?tab=customerRefunds&status=PROCESSING&q=TBK7M4&page=2');
   });
 
-  it('gõ số điện thoại vào ô tìm: số không được ghi lên URL', async () => {
+  it('page quá sâu trên link bị kẹp về 1000', async () => {
+    window.history.replaceState(null, '', '/admin?tab=customerRefunds&page=99999');
+    const api = mockFetch(LIST([refund()]));
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    mount(<CustomerRefundsTab />);
+    await flush();
+    expect(api.calls[0]!.url).toContain('page=1000');
+  });
+
+  it.each([
+    ['tên', 'Nguyễn Thị Hoa'],
+    ['SĐT một phần', '345678'],
+    ['SĐT có ngoặc', '(+84) 912 345 678'],
+    ['SĐT đầy đủ', '0912 345 678'],
+    ['email', 'hoa@gmail.com'],
+  ])('ô tìm là %s: không lên URL, F5 vẫn còn trong tab trình duyệt', async (_label, typedText) => {
+    window.history.replaceState(null, '', '/admin?tab=customerRefunds');
+    const api = mockFetch(LIST([refund()]));
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const first = mount(<CustomerRefundsTab />);
+    await flush();
+    typeInto(searchBox(first.container), typedText);
+    await settle();
+    expect(window.location.search).toBe('?tab=customerRefunds');
+    first.unmount();
+    mounted = mounted.filter((m) => m !== first);
+    const again = mount(<CustomerRefundsTab />);
+    await flush();
+    expect(searchBox(again.container).value).toBe(typedText);
+  });
+
+  it('gõ dở số điện thoại qua debounce: tiền tố 7-8 số cũng không lên URL', async () => {
     window.history.replaceState(null, '', '/admin?tab=customerRefunds');
     const api = mockFetch(LIST([refund()]));
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = mount(<CustomerRefundsTab />);
     await flush();
-    typeInto(container.querySelector<HTMLInputElement>('input[type="search"]')!, '0912 345 678');
-    await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
+    for (const part of ['0912345', '09123456', '091234567', '0912345678']) {
+      typeInto(searchBox(container), part);
+      await settle();
+      expect(window.location.search).toBe('?tab=customerRefunds');
+    }
+  });
+
+  it('xoá ô tìm thì chuỗi đã giữ cũng bị xoá', async () => {
+    window.history.replaceState(null, '', '/admin?tab=customerRefunds');
+    const api = mockFetch(LIST([refund()]));
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const first = mount(<CustomerRefundsTab />);
     await flush();
-    expect(window.location.search).toBe('?tab=customerRefunds');
+    typeInto(searchBox(first.container), 'Hoa');
+    await settle();
+    typeInto(searchBox(first.container), '');
+    await settle();
+    first.unmount();
+    mounted = mounted.filter((m) => m !== first);
+    const again = mount(<CustomerRefundsTab />);
+    await flush();
+    expect(searchBox(again.container).value).toBe('');
   });
 });

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { readUrlChoice, readUrlParam, readUrlSearch, urlSearchValue, useUrlParams } from '@/lib/admin-url-filters';
+import { readSearchFor, readUrlChoice, readUrlPage, urlSearchValue, useSearchPersistence, useUrlParams } from '@/lib/admin-url-filters';
 import {
   dismissCustomerRefund,
   listCustomerRefunds,
@@ -131,9 +131,10 @@ function codAmountError(n: number | null, max: number): string | null {
 export function CustomerRefundsTab({ meId, isAdmin = true, phoneMasked = !isAdmin }: { meId?: string; isAdmin?: boolean; phoneMasked?: boolean } = {}) {
   const [filter, setFilter] = useState(() => readUrlChoice<AdminCustomerRefundFilter>('status', CUSTOMER_REFUND_FILTERS.map((f) => f.status), 'OPEN'));
   const [kind, setKind] = useState(() => readUrlChoice<AdminCustomerRefundKind | ''>('kind', CUSTOMER_REFUND_KINDS.map((k) => k.kind), ''));
-  const [page, setPage] = useState(() => Math.max(1, Number.parseInt(readUrlParam('page') ?? '', 10) || 1));
-  const [searchInput, setSearchInput] = useState(readUrlSearch);
+  const [page, setPage] = useState(readUrlPage);
+  const [searchInput, setSearchInput] = useState(() => readSearchFor('customerRefunds'));
   const search = useDebounced(searchInput.trim(), 300);
+  useSearchPersistence('customerRefunds', search);
   useUrlParams({ status: filter === 'OPEN' ? '' : filter, kind, q: urlSearchValue(search), page: page > 1 ? String(page) : '' });
   const [target, setTarget] = useState<{ refund: AdminCustomerRefund; mode: RefundAction } | null>(null);
   const [flash, setFlash] = useState<{ tone: 'success' | 'warning'; text: string } | null>(null);

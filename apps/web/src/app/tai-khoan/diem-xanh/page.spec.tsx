@@ -553,7 +553,7 @@ describe('/tai-khoan/diem-xanh — thẻ thành viên số', () => {
     expect(byText(document.body, 'button', 'Đã sao chép')).not.toBeNull();
   });
 
-  it('W40A: nút "Chép" co khi nhấn (tubu-press như nút chép của Mini App)', async () => {
+  it('W40A: nút "Sao chép" co khi nhấn (tubu-press như nút chép của Mini App)', async () => {
     await open();
     expect(byText(document.body, 'button', 'Sao chép')!.className).toContain('tubu-press');
   });
