@@ -46,8 +46,10 @@ function setup(opts: { templateCode: string; flag?: boolean; user?: Record<strin
     notificationTemplate: { findUnique: jest.fn().mockResolvedValue({ code: opts.templateCode, channel: 'ZNS', bodyTemplate: 'x', zaloTemplateId: 'zt-1' }) },
     user: {
       findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000000', isBlocked: false, notifyPromo: true, notifyPromoAt: null, notifyGarden: true, notifySocial: true, ...opts.user }),
+      findMany: jest.fn().mockResolvedValue([]),
       count: jest.fn(),
     },
+    accountDeletionRequest: { findFirst: jest.fn().mockResolvedValue(null) },
     notificationLog: { create, count: jest.fn().mockResolvedValue(0), findFirst: jest.fn().mockResolvedValue(null), update: jest.fn() },
     $executeRaw: jest.fn().mockResolvedValue(1),
   } as Record<string, unknown>;
@@ -178,11 +180,11 @@ describe('GET admin/notifications/promo-consent-gap', () => {
     expect(r.notifyPromoWithoutConfirmation).toBeLessThan(r.rawRows); // đã loại guest/gộp/khoá
     expect(r.withPhone).toBeLessThanOrEqual(r.notifyPromoWithoutConfirmation);
     // Mọi truy vấn "thực" phải mang đủ điều kiện thật: đăng nhập thật, chưa khoá, chưa gộp (kiểm trên tham số gọi, không phụ thuộc bộ lọc mô phỏng).
-    const realCall = JSON.stringify(count.mock.calls[0][0]);
+    const realCall = JSON.stringify(count.mock.calls[0]![0]);
     expect(realCall).toContain('"isBlocked":false');
     expect(realCall).toContain('"mergedIntoId":null');
     expect(realCall).toContain('guest_');
-    expect(JSON.stringify(count.mock.calls[1][0])).toContain('"phone":{"not":null}');
+    expect(JSON.stringify(count.mock.calls[1]![0])).toContain('"phone":{"not":null}');
   });
 });
 
