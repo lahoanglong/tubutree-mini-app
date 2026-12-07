@@ -28,6 +28,8 @@ describe('HomeEditorialHero — khối giới thiệu mặc định của Trang 
     mounted = render(<HomeEditorialHero />);
     const section = mounted.container.querySelector<HTMLElement>('section[data-testid="home-editorial-hero"]')!;
     expect(section.className.split(' ')).toEqual(expect.arrayContaining(['md:block', 'lg:h-full']));
+    // Opus L12 MED: height:100% + width:auto + aspect-ratio làm bề rộng suy ra từ chiều cao (hero rộng/hẹp sai). Bề rộng phải xác định: w-full.
+    expect(section.className.split(' ')).toContain('w-full');
     expect(section.style.aspectRatio).toBe('var(--banner-ratio)');
   });
 
