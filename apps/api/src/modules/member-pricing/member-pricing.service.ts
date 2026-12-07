@@ -86,15 +86,16 @@ export function pickBestVoucher(
   rawByCode?: ReadonlyMap<string, number>,
 ): { price: number; voucher: MemberVoucher } | null {
   const list = Math.max(listPrice, retailPrice);
-  const limit = Math.min(redeemCap, Math.floor(retailPrice * MEMBER_PRICE_MAX_DISCOUNT_PCT), retailPrice - Math.ceil(list * (1 - MEMBER_PRICE_MAX_DISCOUNT_PCT)));
+  const halfLimit = Math.min(Math.floor(retailPrice * MEMBER_PRICE_MAX_DISCOUNT_PCT), retailPrice - Math.ceil(list * (1 - MEMBER_PRICE_MAX_DISCOUNT_PCT)));
   let best: MemberVoucher | null = null;
   for (const c of wallet) {
     if (c.type === 'FREESHIP') continue;
     if (c.products !== null && !c.products.some((p) => p.id === productId)) continue;
     if (c.minOrder && retailPrice < c.minOrder) continue;
     const raw = rawByCode?.get(c.code) ?? couponAmount(c, retailPrice).discount;
-    const discount = Math.min(raw, limit);
-    if (discount <= 0) continue;
+    const discount = Math.min(raw, redeemCap);
+    // Quá nửa giá thì BỎ mã chứ không kẹp: giỏ không kẹp mức này, hiện số đã kẹp là hiện giá khác giá giỏ thu.
+    if (discount <= 0 || discount > halfLimit) continue;
     const better =
       best === null ||
       discount > best.discount ||
