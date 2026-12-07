@@ -104,7 +104,8 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
   const [slotProducts, tetCombos] = await Promise.all([loadSlotProducts(a), loadTetComboLinks(createServerHttp({ revalidate }), a.slug)]);
   const cover = articleCover(a);
   const shopTitle = fillCopy('guide.shopTitle');
-  const relatedTitle = READER_COPY.relatedTitle;
+  // "Bài liên quan" chỉ khi mọi bài trong danh sách cùng chủ đề với bài này; thiếu bài cùng chủ đề (API bù bằng bài mới nhất) thì gọi là "Bài khác".
+  const relatedTitle = a.topic && a.related.length > 0 && a.related.every((r) => r.topic?.slug === a.topic?.slug) ? READER_COPY.relatedTitle : READER_COPY.moreTitle;
   return (
     <main className={`${PAGE_NARROW} pb-10 md:pt-6`}>
       <JsonLd data={articleJsonLd(a)} />

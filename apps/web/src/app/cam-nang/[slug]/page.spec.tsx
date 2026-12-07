@@ -380,11 +380,21 @@ describe('/cam-nang/[slug] — 5 bài Tết: JSON-LD, canonical và link combo T
     expect([...box.querySelectorAll('[data-testid="article-body"] h2')].map((h) => `#${h.id}`)).toEqual(hrefs);
   });
 
-  it('khối "Bài liên quan" có tiêu đề h2 đúng chữ và tối đa 3 thẻ bài', async () => {
+  it('tiêu đề khối cuối: "Bài liên quan" khi mọi bài cùng chủ đề với bài này, ngược lại "Bài khác"; tối đa 3 thẻ', async () => {
+    const same = { ...ARTICLE.related[0]!, topic: { slug: 'me-va-be', name: 'Mẹ & bé' } };
+    const other = { ...ARTICLE.related[0]!, slug: 'bai-khac', topic: { slug: 'khac', name: 'Khác' } };
+    const serveRelated = (related: unknown[]) =>
+      mocks.get.mockImplementation(async (path: string) => {
+        if (path === '/articles/qua-tet-cho-bo-me') return { ...ARTICLE, topic: { slug: 'me-va-be', name: 'Mẹ & bé' }, related };
+        throw new mocks.FakeNotFound(path);
+      });
+    serveRelated([same]);
+    expect((await html()).querySelector('[data-testid="article-related"] h2')!.textContent).toContain('Bài liên quan');
+    serveRelated([same, other]);
     const box = await html();
-    const sec = box.querySelector('[data-testid="article-related"]')!;
-    expect(sec.querySelector('h2')!.textContent).toContain('Bài liên quan');
-    expect(sec.querySelectorAll('[data-testid="article-card"]').length).toBeLessThanOrEqual(3);
+    expect(box.querySelector('[data-testid="article-related"] h2')!.textContent).toContain('Bài khác');
+    expect(box.querySelector('[data-testid="article-related"] h2')!.textContent).not.toContain('liên quan');
+    expect(box.querySelectorAll('[data-testid="article-related"] [data-testid="article-card"]').length).toBeLessThanOrEqual(3);
   });
 
   it('khối sản phẩm gắn kèm dạng dòng gọn (1 cột điện thoại, ảnh nhỏ), vẫn đủ sản phẩm gắn kèm và không thêm chữ quảng cáo', async () => {

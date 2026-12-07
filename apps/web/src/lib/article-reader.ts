@@ -4,8 +4,8 @@ import { articlePlainText, articleSlugFromTitle, parseArticleHtml, type ArticleN
  * Tiện ích đọc bài Cẩm nang ở web: thời gian đọc ước tính, mục lục. Chỉ là ước tính thô để khách biết bài dài ngắn, không phải số đo.
  */
 
-/** Tốc độ đọc giả định (từ mỗi phút) cho tiếng Việt; chỉ để ước tính "N phút đọc". */
-export const READING_WORDS_PER_MINUTE = 200;
+/** Tốc độ đọc giả định cho tiếng Việt; chỉ để ước tính "N phút đọc". Đếm theo âm tiết (tách bằng khoảng trắng; mỗi tiếng tiếng Việt là một âm tiết) nên lấy 250 âm tiết mỗi phút, không phải 200 từ. */
+export const READING_WORDS_PER_MINUTE = 250;
 
 /** Số phút đọc ước tính của thân bài HTML (đếm từ trong chữ khách thấy, làm tròn lên, tối thiểu 1). */
 export function articleReadingMinutes(bodyHtml: string): number {
