@@ -94,6 +94,17 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261205000100_tubu_w302_notify_consent_source',
   // Đợt r14: bảng mới `game_action_keys` (khoá chống gửi trùng cho game spin / streak-freeze), rỗng lúc tạo, không FK, không đụng bảng cũ, kèm hai chỉ mục trên bảng mới; image cũ không đọc, không ghi.
   '20261207090000_tubu_game_action_keys',
+  // Giá thành viên: một cột TEXT NULL mới `carts.couponSource`, image cũ không đọc, không ghi (ADD COLUMN không mặc định, khoá ngắn, lock_timeout 5s).
+  '20261207130000_tubu_member_price_coupon_source',
+  // Tin kiểm tra mã quét: một mẫu tin và một cờ tắt (INSERT ON CONFLICT DO NOTHING); image cũ không đọc hai khoá này.
+  '20261207130000_tubu_w361_external_points_review_notice',
+  // Bảng mới `short_links` (rỗng lúc tạo, không FK vào bảng cũ); image cũ không đọc, không ghi.
+  '20261207131000_tubu_w340_short_links',
+  // Bảng mới `mss_order_mirror_outbox` (FK ON DELETE CASCADE tới orders chỉ khoá ngắn vì bảng rỗng) và một cờ tắt; image cũ không ghi dòng nào vào đó.
+  '20261207160000_tubu_w343_mss_order_mirror_outbox',
+  // Hai cột NULL mới trên bảng outbox mới ở trên; image cũ không đọc.
+  '20261207160100_tubu_w343d_mss_mirror_synced_order_updated_at',
+  '20261207160200_tubu_w343e_mss_mirror_synced_body_hash',
 ];
 
 /**
