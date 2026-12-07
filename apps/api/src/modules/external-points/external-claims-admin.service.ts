@@ -34,7 +34,7 @@ import { loadChatConfig, loadStaffMap } from './external-chat.config';
 import { MIN_NOTE_CHARS, noteContentLength, stripInvisible } from './external-claim-note';
 import { isSameAsPancakeCreator, phoneVerifiedFresh, STALE_APPROVE_MARK } from './external-chat.rules';
 import { canonicalUserId, claimIntroducers, recordClaimEvent } from './external-claim-audit';
-import { lockOrderThenClaim, reverseCreditedClaim } from './external-claim-status';
+import { lockOrderThenClaim, reverseCreditedClaim, VOID_NOTICE_DETAIL } from './external-claim-status';
 import { evaluateClaimRules, settlePoints } from './external-claim.rules';
 import { ExternalClaimFunnelCache, loadExternalClaimFunnel } from './external-claims-funnel';
 import { advisoryUserLock, type CreatedClaim, ExternalClaimService, LOCK_COUNTED_RESULTS, rejectionOf, USER_SELECT } from './external-claim.service';
@@ -496,7 +496,7 @@ export class ExternalClaimsAdminService {
     });
     if (c.userId) {
       await this.notifications
-        .notify(c.userId, 'EXTERNAL_POINTS_VOIDED', { code: claimCodeLabel(c.externalOrder.trackingCode, c.kind), detail: `điểm chờ không được cộng (${reason})` }, { dedupeKey: `ext-void:${id}` })
+        .notify(c.userId, 'EXTERNAL_POINTS_VOIDED', { code: claimCodeLabel(c.externalOrder.trackingCode, c.kind), detail: VOID_NOTICE_DETAIL }, { dedupeKey: `ext-void:${id}` })
         .catch((e: unknown) => this.logger.warn(`Gửi EXTERNAL_POINTS_VOIDED lỗi claim=${id}: ${e instanceof Error ? e.message : e}`));
     }
     return { id, state: 'VOIDED' };
