@@ -15,6 +15,8 @@ import { reviewReminderQuery } from '@tubutree/app-core/review-reminder';
 import { CART_WAITING_COPY, cartWaitingQuery } from '@tubutree/app-core/cart-waiting';
 import { notificationAction, notificationMeta, relativeTime } from '@/components/account/notification-view';
 import { ReviewReminderCardView } from '@/components/account/review-reminder-card';
+import { NotificationCardView } from '@/components/account/notification-card-view';
+import { notificationCardView } from '@tubutree/app-core/notification-card';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
 import { ErrorState } from '@/components/ui/error-state';
@@ -335,6 +337,7 @@ export default function NotificationsPage() {
         {shown.map((n) => {
           const m = notificationMeta(n.templateCode);
           const unread = n.status !== 'READ';
+          const card = notificationCardView(n.payload.card);
           return (
             <li key={n.id}>
               <button
@@ -349,10 +352,14 @@ export default function NotificationsPage() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
-                    <span className="text-sm font-semibold text-stone-900">{m.title}</span>
+                    <span className="text-sm font-semibold text-stone-900">{card ? card.title : m.title}</span>
                     {unread && <span role="img" aria-label="chưa đọc" className="h-2 w-2 rounded-full bg-forest-600" />}
                   </span>
-                  {n.payload.body && <span className="mt-0.5 block text-sm text-stone-700 max-md:text-[color:var(--color-text-secondary)]">{n.payload.body}</span>}
+                  {card ? (
+                    <NotificationCardView card={card} />
+                  ) : (
+                    n.payload.body && <span className="mt-0.5 block text-sm text-stone-700 max-md:text-[color:var(--color-text-secondary)]">{n.payload.body}</span>
+                  )}
                   <span className="mt-1 block text-xs text-stone-600">{relativeTime(n.sentAt)}</span>
                 </span>
               </button>

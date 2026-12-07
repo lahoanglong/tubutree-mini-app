@@ -185,6 +185,32 @@ describe('/tai-khoan/thong-bao: chi tiết', () => {
     expect(d.textContent).toContain('Đơn TT001 đã được xác nhận');
   });
 
+  it('tin có payload.card: dòng vẽ thẻ (tiêu đề + con số lớn), không lặp câu chữ; không phát sinh request ngoài danh sách', async () => {
+    mocks.get.mockResolvedValue([
+      { id: 'n7', templateCode: 'EXTERNAL_POINTS_PENDING', payload: { body: 'Bạn có 300 điểm đang chờ cộng', data: {}, card: { kind: 'points', state: 'pending', title: 'Điểm Xanh đang chờ cộng', points: '300', expectedDate: '2026-12-09' } }, status: 'SENT', sentAt: SENT_AT },
+      POINTS_READ,
+    ]);
+    const { container } = await mount();
+    const card = container.querySelector('[data-testid="notification-card"]');
+    expect(card?.textContent).toContain('300 điểm');
+    expect(card?.textContent).toContain('Dự kiến cộng ngày 09/12/2026');
+    expect(container.textContent).toContain('Điểm Xanh đang chờ cộng');
+    expect(container.textContent).not.toContain('Bạn có 300 điểm đang chờ cộng');
+    expect(container.querySelectorAll('[data-testid="notification-card"]')).toHaveLength(1);
+    expect(container.textContent).toContain('Bạn nhận thêm 50 điểm Xanh');
+    expect(container.querySelector('li img')).toBeNull();
+    expect(mocks.get.mock.calls.every(([p]) => typeof p === 'string' && !/image|cloudinary/i.test(p))).toBe(true);
+  });
+
+  it('card hỏng (sai khuôn): dòng vẽ câu chữ như cũ', async () => {
+    mocks.get.mockResolvedValue([
+      { id: 'n8', templateCode: 'EXTERNAL_POINTS_PENDING', payload: { body: 'Bạn có 300 điểm đang chờ cộng', data: {}, card: { kind: 'points', state: 'pending', title: 'T', points: '<b>' } }, status: 'SENT', sentAt: SENT_AT },
+    ]);
+    const { container } = await mount();
+    expect(container.querySelector('[data-testid="notification-card"]')).toBeNull();
+    expect(container.textContent).toContain('Bạn có 300 điểm đang chờ cộng');
+  });
+
   it('chạm tin "Tubu Tree trả lời bạn": đánh dấu đã đọc và vào thẳng trang chat web, không mở chi tiết', async () => {
     mocks.get.mockResolvedValue([
       { id: 'n5', templateCode: 'SUPPORT_CHAT_REPLY', payload: { body: 'Tubu Tree đã trả lời bạn: Dạ shop kiểm tra ạ', data: { route: '/chat' } }, status: 'SENT', sentAt: SENT_AT },

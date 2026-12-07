@@ -23,6 +23,7 @@ import { DEFAULT_QUANTITY_TIERS_KEY } from '../pricing/quantity-tiers';
 import { POPULAR_FALLBACK_MAX, SEARCH_POPULAR_FLAG, SEARCH_POPULAR_TERMS_KEY, isPopularCandidate } from '../catalog/search-popular.service';
 import { SEARCH_FUZZY_FLAG } from '../catalog/search-fuzzy';
 import { REFILL_REMINDER_ENABLED_KEY, REFILL_REMINDER_ZNS_KEY } from '../notifications/refill-reminder.rules';
+import { PROMO_REQUIRE_CONFIRMED_KEY } from '../notifications/notification-categories';
 import { REPURCHASE_DUE_CARD_ENABLED_KEY } from '../orders/repurchase-due.rules';
 import { MOBILE_MINIAPP_REDIRECT_KEY } from '../system-config/mobile-miniapp-redirect';
 import { LOGIN_ZALO_FIRST_KEY } from '../system-config/login-zalo-first';
@@ -359,6 +360,8 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [MINI_NUMERIC_SETTINGS.globalBudget.key]: (k, v) => assertIntInRange(k, v, MINI_NUMERIC_SETTINGS.globalBudget.min, MINI_NUMERIC_SETTINGS.globalBudget.max, 'Điểm Xanh/ngày'),
   [MINI_NUMERIC_SETTINGS.minAccountAgeHours.key]: (k, v) => assertIntInRange(k, v, MINI_NUMERIC_SETTINGS.minAccountAgeHours.min, MINI_NUMERIC_SETTINGS.minAccountAgeHours.max, 'giờ'),
   'notify.proactive_cap_enabled': assertBoolean,
+  'notify.cards_enabled': assertBoolean,
+  'notify.review_notice_enabled': assertBoolean,
   'notify.proactive_per_day': (k, v) => assertIntInRange(k, v, 1, 10, 'tin'),
   'notify.proactive_per_week': (k, v) => assertIntInRange(k, v, 1, 50, 'tin'),
   'notify.order_email_fallback_enabled': assertBoolean,
@@ -386,6 +389,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [REFILL_REMINDER_ENABLED_KEY]: assertBoolean,
   [REPURCHASE_DUE_CARD_ENABLED_KEY]: assertBoolean,
   [REFILL_REMINDER_ZNS_KEY]: assertBoolean,
+  [PROMO_REQUIRE_CONFIRMED_KEY]: assertBoolean,
   [DEFAULT_QUANTITY_TIERS_KEY]: (k, v) => {
     const err = quantityTiersProblem(v);
     if (err) throw fail(k, err);

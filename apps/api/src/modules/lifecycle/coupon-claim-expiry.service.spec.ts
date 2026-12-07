@@ -22,17 +22,23 @@ const row = (n: number, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-function setup(o: { flag?: boolean; pages?: ReturnType<typeof row>[][]; notify?: jest.Mock; lease?: boolean } = {}) {
+function setup(o: { requireConfirmed?: boolean; flag?: boolean; pages?: ReturnType<typeof row>[][]; notify?: jest.Mock; lease?: boolean } = {}) {
   (runExclusive as jest.Mock).mockImplementation(holdsLease(o.lease ?? true));
   const pages = [...(o.pages ?? [[]])];
   const queryRaw = jest.fn(async (..._args: unknown[]) => pages.shift() ?? []);
   const prisma = { $queryRaw: queryRaw } as unknown as PrismaService;
-  const config = { get: jest.fn(async (_k: string, fb?: unknown) => (o.flag === undefined ? fb : o.flag)) };
+  const config = { get: jest.fn(async (k: string, fb?: unknown) => (k === 'notify.promo_require_confirmed_enabled' ? (o.requireConfirmed ?? fb) : o.flag === undefined ? fb : o.flag)) };
   const notify = o.notify ?? jest.fn().mockResolvedValue(undefined);
   const svc = new CouponClaimExpiryService(prisma, config as unknown as SystemConfigService, { notify } as unknown as NotificationsService);
   return { svc, queryRaw, notify, config };
 }
 const sqlOf = (queryRaw: jest.Mock, call = 0) => (queryRaw.mock.calls[call]![0] as readonly string[]).join('?');
+/** SQL đầy đủ gồm cả đoạn lồng (Prisma.sql) truyền vào làm giá trị, để kiểm điều kiện cổng đồng ý. */
+const isSqlFragment = (v: unknown): v is { strings: readonly string[]; values: unknown[] } => typeof v === 'object' && v !== null && 'strings' in v && 'values' in v;
+const flatSql = (queryRaw: jest.Mock, call = 0): string => {
+  const [strings, ...values] = queryRaw.mock.calls[call]! as [readonly string[], ...unknown[]];
+  return strings.reduce((acc, part, i) => acc + part + (i < values.length ? (isSqlFragment(values[i]) ? (values[i] as { strings: readonly string[] }).strings.join('?') : '?') : ''), '');
+};
 
 describe('CouponClaimExpiryService: nhắc mã đã lưu sắp hết hạn (chỉ trong app)', () => {
   it('cờ tắt hoặc chưa đặt: không đọc DB, không gửi gì, báo DISABLED', async () => {
@@ -152,5 +158,38 @@ describe('CouponClaimExpiryService: nhắc mã đã lưu sắp hết hạn (ch�
     const { svc, queryRaw } = setup({ flag: true });
     queryRaw.mockRejectedValueOnce(new Error('mất kết nối'));
     await expect(svc.sendClaimExpiryNotices()).resolves.toEqual({ skipped: 'ERROR' });
+  });
+});
+
+describe('CouponClaimExpiryService: cổng đồng ý TB-17 (cờ notify.promo_require_confirmed_enabled)', () => {
+  it('cờ TẮT (mặc định): truy vấn không có điều kiện mốc đồng ý, y hệt trước', async () => {
+    const { svc, queryRaw } = setup({ flag: true });
+    await svc.processPages(NOW);
+    const sql = flatSql(queryRaw);
+    expect(sql).toContain('u."notifyPromo" = true');
+    expect(sql).not.toContain('notifyPromoAt');
+  });
+
+  it('cờ BẬT: loại khách chưa có mốc (u."notifyPromoAt" IS NOT NULL nằm trong điều kiện khách), các điều kiện cũ vẫn còn', async () => {
+    const { svc, queryRaw } = setup({ flag: true, requireConfirmed: true });
+    await svc.processPages(NOW);
+    const sql = flatSql(queryRaw);
+    expect(sql).toMatch(/u\."notifyPromo" = true\s+AND u\."notifyPromoAt" IS NOT NULL\)/);
+    expect(sql).toContain('u."mergedIntoId" IS NULL');
+    expect(sql).toContain("c.scope::text = 'CLAIM'");
+  });
+
+  it('cờ BẬT: gói tham số vẫn là now và now + 48 giờ (đoạn thêm không có tham số)', async () => {
+    const off = setup({ flag: true });
+    await off.svc.processPages(NOW);
+    const on = setup({ flag: true, requireConfirmed: true });
+    await on.svc.processPages(NOW);
+    const params = (q: jest.Mock) => (q.mock.calls[0]!.slice(1) as unknown[]).filter((v) => !isSqlFragment(v));
+    expect(params(on.queryRaw)).toEqual(params(off.queryRaw));
+    // Đoạn thêm (và đoạn rỗng khi cờ tắt) không mang tham số nào: chèn tham số vào đó sẽ làm lệch số tham số của truy vấn.
+    const nested = (q: jest.Mock) => (q.mock.calls[0]!.slice(1) as unknown[]).filter(isSqlFragment).filter((f) => (f as { strings: readonly string[] }).strings.join('').includes('notifyPromoAt'));
+    expect(nested(on.queryRaw)).toHaveLength(1);
+    expect((nested(on.queryRaw)[0] as { values: unknown[] }).values).toEqual([]);
+    expect(nested(off.queryRaw)).toHaveLength(0);
   });
 });

@@ -59,6 +59,7 @@ export const TEMPLATE_VARIABLES: Readonly<Record<string, readonly string[]>> = {
   REFERRAL_MILESTONE_PAID: ['count', 'points'],
   REFERRAL_REWARD_REVOKED: ['friend', 'cause', 'detail', 'points', 'debt'],
   EXTERNAL_POINTS_PENDING: ['points', 'code'],
+  EXTERNAL_POINTS_REVIEW: ['code'],
   EXTERNAL_POINTS_CREDITED: ['points', 'code'],
   EXTERNAL_POINTS_VOIDED: ['code', 'detail'],
   EXTERNAL_POINTS_CLAIM_NOT_FOUND: ['code', 'detail'],

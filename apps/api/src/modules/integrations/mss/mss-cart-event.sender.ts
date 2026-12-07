@@ -1,4 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { SystemConfigService } from '../../system-config/system-config.service';
+import { loadPromoRequireConfirmed } from '../../notifications/notification-categories';
 import { Cron } from '@nestjs/schedule';
 import { CRON_TZ } from '../../../common/cron-tz';
 import { runExclusive } from '../../../common/cron-leader/run-exclusive';
@@ -69,6 +71,7 @@ export class MssCartEventSender {
     private readonly prisma: PrismaService,
     private readonly client: MssClient,
     private readonly health: MssHealthService,
+    @Optional() private readonly config?: SystemConfigService,
   ) {}
 
   @Cron('*/5 * * * *', { timeZone: CRON_TZ })
@@ -143,6 +146,7 @@ export class MssCartEventSender {
    */
   async detectRecoveries(now: Date): Promise<number> {
     const since = new Date(now.getTime() - MSS_CART_RECOVERY_WINDOW_MS);
+    const requireConfirmed = await loadPromoRequireConfirmed(this.config);
     const due = await this.prisma.$queryRaw<CartRecoveredRowInput[]>`
       SELECT e."userId", e."cartRef", e."cartId", e."cartUpdatedAt"
         FROM "mss_cart_events" e
@@ -159,7 +163,8 @@ export class MssCartEventSender {
              SELECT 1 FROM "users" u
               WHERE u."id" = e."userId"
                 AND (u."isBlocked" OR u."phone" IS NULL OR u."notifyOrderZaloSource" = 'mss_opt_out'
-                     OR u."notifyOrderZalo" IS NOT TRUE OR u."notifyPromo" IS NOT TRUE)
+                     OR u."notifyOrderZalo" IS NOT TRUE OR u."notifyPromo" IS NOT TRUE
+                     OR (${requireConfirmed}::boolean AND u."notifyPromoAt" IS NULL))
            )
            OR EXISTS (SELECT 1 FROM "account_deletion_requests" d WHERE d."userId" = e."userId" AND d."status" = 'PENDING')
          )
@@ -238,7 +243,7 @@ export class MssCartEventSender {
         notifyOrderZaloSource: true,
       },
     });
-    const consent = user ? cartConsentOf(user, new Date()) : 'no_consent';
+    const consent = user ? cartConsentOf(user, new Date(), await loadPromoRequireConfirmed(this.config)) : 'no_consent';
     if (typeof consent === 'string') return 'consent_changed';
     if (bodyPhone(row.body) !== consent.phone) return 'consent_changed';
     if (await hasPendingDeletionRequest(this.prisma, row.userId)) return 'deletion_pending';

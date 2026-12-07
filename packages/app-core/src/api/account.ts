@@ -1,5 +1,6 @@
 import type { AuthUser } from '@tubutree/shared-types';
 import type { HttpClient } from '../http';
+import type { NotificationCard } from '../notification-card';
 import type { AddressDTO } from './checkout';
 
 export interface MeProfile {
@@ -46,7 +47,7 @@ export const requestAccountDeletion = (http: HttpClient, reason?: string, wallet
 export interface NotificationDTO {
   id: string;
   templateCode: string;
-  payload: { body?: string; data?: Record<string, string> };
+  payload: { body?: string; data?: Record<string, string>; card?: NotificationCard };
   status: 'SENT' | 'FAILED' | 'READ';
   sentAt: string;
 }

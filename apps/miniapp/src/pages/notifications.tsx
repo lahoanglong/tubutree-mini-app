@@ -25,6 +25,8 @@ import {
 import { nextNotificationCursor, notificationsInfiniteQuery } from '@tubutree/app-core/queries/account';
 import { reviewReminderQuery } from '@tubutree/app-core/review-reminder';
 import { ReviewReminderCardView } from '../components/notifications/review-reminder-card';
+import { NotificationCardView } from '../components/notifications/notification-card-view';
+import { notificationCardView } from '@tubutree/app-core/notification-card';
 import { CART_WAITING_COPY, cartWaitingQuery } from '@tubutree/app-core/cart-waiting';
 import { coreHttp } from '../services/core-http';
 import type { NotificationCursor } from '@tubutree/app-core/api/account';
@@ -423,6 +425,7 @@ export default function NotificationsPage() {
             {shown.map((n) => {
               const m = notificationMeta(n.templateCode);
               const unread = n.status !== 'READ';
+              const card = notificationCardView(n.payload.card);
               return (
                 <div
                   key={n.id}
@@ -447,7 +450,7 @@ export default function NotificationsPage() {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <Text variant="body-sm" style={{ fontWeight: 600 }}>
-                        {m.title}
+                        {card ? card.title : m.title}
                       </Text>
                       {unread && (
                         <span
@@ -457,10 +460,14 @@ export default function NotificationsPage() {
                         />
                       )}
                     </div>
-                    {n.payload.body && (
-                      <Text variant="body-sm" tone="secondary" as="div" style={{ marginTop: 2 }}>
-                        {n.payload.body}
-                      </Text>
+                    {card ? (
+                      <NotificationCardView card={card} />
+                    ) : (
+                      n.payload.body && (
+                        <Text variant="body-sm" tone="secondary" as="div" style={{ marginTop: 2 }}>
+                          {n.payload.body}
+                        </Text>
+                      )
                     )}
                     <Text variant="caption" tone="tertiary" as="div" style={{ marginTop: 4 }}>
                       {relativeTime(n.sentAt)}

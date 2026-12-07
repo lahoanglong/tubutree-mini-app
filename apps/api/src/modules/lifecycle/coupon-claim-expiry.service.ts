@@ -1,8 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { loadPromoRequireConfirmed } from '../notifications/notification-categories';
 import { CRON_TZ } from '../../common/cron-tz';
 import { SIGNED_IN_ACTIVE_USER_SQL } from '../../common/real-user';
 import { formatVnDate } from '../../common/vn-time';
@@ -32,7 +34,8 @@ interface DueClaim {
  * `coupon_redemptions` của cặp này), gửi một tin `VOUCHER_EXPIRING` trong app. Khử trùng bằng `dedupeKey` của thông báo (`coupon-claim-expiring:<mã>` cho
  * từng khách): mỗi cặp một tin duy nhất, cron chạy lại sau lỗi thì nhắc nốt chỗ còn thiếu mà không nhắc lần hai. `inAppOnly`: không bao giờ gửi ZNS kể
  * cả khi mẫu gắn mã ZNS. Khách đã tắt nhóm tin khuyến mãi thì `notify` tự bỏ qua. Chỉ tài khoản đã đăng nhập thật (không phải khách guest).
- * Cờ tắt thì không đọc gì và không gửi gì.
+ * Cờ tắt thì không đọc gì và không gửi gì. Cờ `notify.promo_require_confirmed_enabled` (TB-07/TB-17) bật thì còn loại khách chưa có mốc đồng ý khuyến mãi (`notifyPromoAt`),
+ * kể cả khỏi tin trong app này: đây là tin trong app DUY NHẤT bị cổng đồng ý chặn (quyết định sản phẩm đang chờ chủ).
  */
 @Injectable()
 export class CouponClaimExpiryService {
@@ -82,6 +85,9 @@ export class CouponClaimExpiryService {
     let due = 0;
     let sent = 0;
     let cursor = '';
+    // TB-17: cờ notify.promo_require_confirmed_enabled bật thì chỉ nhắc khách đã có mốc đồng ý khuyến mãi; tắt thì đoạn này rỗng (truy vấn y hệt cũ).
+    const requireConfirmed = await loadPromoRequireConfirmed(this.config);
+    const consentSql = requireConfirmed ? Prisma.sql`AND u."notifyPromoAt" IS NOT NULL` : Prisma.empty;
     for (let page = 0; page < CouponClaimExpiryService.MAX_PAGES; page++) {
       const rows = await this.prisma.$queryRaw<DueClaim[]>`
         SELECT cc.id, cc."couponId", cc."userId", c.code, c."endAt"
@@ -98,7 +104,8 @@ export class CouponClaimExpiryService {
           -- Chỉ tài khoản đã đăng nhập thật (có chuông trong app); tài khoản guest_ không thấy tin.
           -- Đã gộp vào tài khoản khác hoặc đã tắt tin khuyến mãi (VOUCHER_EXPIRING thuộc nhóm PROMO): notify() bỏ qua nên không bao giờ có tin, mà dòng cũng không bao giờ "đã nhắc",
           -- nên chúng chiếm mãi chỗ trong 2.000 dòng/lượt và dồn khách còn lại ra ngoài.
-          AND EXISTS (SELECT 1 FROM users u WHERE u.id = cc."userId" AND ${SIGNED_IN_ACTIVE_USER_SQL} AND u."mergedIntoId" IS NULL AND u."notifyPromo" = true)
+          -- Điều kiện mốc đồng ý (cờ notify.promo_require_confirmed_enabled bật) là ngoại lệ: notify() KHÔNG chặn tin trong app theo mốc, nên ở đây bộ lọc chính là cổng.
+          AND EXISTS (SELECT 1 FROM users u WHERE u.id = cc."userId" AND ${SIGNED_IN_ACTIVE_USER_SQL} AND u."mergedIntoId" IS NULL AND u."notifyPromo" = true ${consentSql})
           -- Cặp đã được nhắc (dedupeKey của tin trong app) thì bỏ khỏi truy vấn, nếu không mỗi lượt cron đọc lại đúng 2.000 dòng đầu và dòng thứ 2.001 trở đi không bao giờ tới lượt.
           -- Hai NOT EXISTS riêng, không gộp bằng OR: OR giữa cột và truy vấn con khiến Postgres không dùng được index của notification_logs.
           AND NOT EXISTS (

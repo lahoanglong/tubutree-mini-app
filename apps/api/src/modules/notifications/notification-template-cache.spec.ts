@@ -88,7 +88,7 @@ describe('NotificationsService.notify: bộ nhớ đệm mẫu theo mã', () => 
     await svc.notify('u1', 'ORDER_CONFIRMED', {});
     expect(userFindUnique).toHaveBeenCalledWith({
       where: { id: 'u1' },
-      select: { phone: true, isBlocked: true, notifyPromo: true, notifyGarden: true, notifySocial: true },
+      select: { phone: true, isBlocked: true, notifyPromo: true, notifyPromoAt: true, notifyGarden: true, notifySocial: true },
     });
   });
 });

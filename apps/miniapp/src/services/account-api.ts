@@ -1,4 +1,5 @@
 import type { GiftRedemptionDTO, RedeemRewardResultDTO, RewardCatalogDTO, RewardItemDTO } from '@tubutree/shared-types';
+import type { NotificationCard } from '@tubutree/app-core/notification-card';
 import { api } from './api';
 import { takeMeBlock } from './home-feed';
 import type { AddressDTO } from './shop-api';
@@ -298,7 +299,7 @@ export const getWalletTransactions = (page: number, limit = 20, cursor?: string)
 export interface NotificationDTO {
   id: string;
   templateCode: string;
-  payload: { body?: string; data?: Record<string, string> };
+  payload: { body?: string; data?: Record<string, string>; card?: NotificationCard };
   status: 'SENT' | 'FAILED' | 'READ';
   sentAt: string;
 }
