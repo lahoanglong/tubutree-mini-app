@@ -249,13 +249,21 @@ export function OrdersSection() {
           )}
         </>
       ) : (
-        <p className={`mt-3 p-6 text-center text-sm text-stone-600 ${ui.card}`}>
-          {query
-            ? `${orderCopy.searchNoMatch(query, tab !== 'all')}.`
-            : tab === 'all'
-              ? 'Bạn chưa có đơn hàng nào.'
-              : 'Không có đơn hàng nào ở trạng thái này.'}
-        </p>
+        <div className={`mt-3 p-6 text-center text-sm text-stone-600 ${ui.card}`}>
+          <p>
+            {query
+              ? `${orderCopy.searchNoMatch(query, tab !== 'all')}.`
+              : tab === 'all'
+                ? 'Bạn chưa có đơn hàng nào.'
+                : 'Không có đơn hàng nào ở trạng thái này.'}
+          </p>
+          {/* Chưa có đơn nào: đưa khách đi tiếp (cùng lối "Bắt đầu mua" của trang Đơn hàng), không để khối trống cụt. */}
+          {!query && tab === 'all' && (
+            <Link href="/san-pham" className={`${ui.btnPrimary} mt-3 inline-flex`}>
+              Bắt đầu mua
+            </Link>
+          )}
+        </div>
       )}
 
       {sheetUsed && <ReorderSheet target={reorderTarget} navigateToCart onClose={() => setReorderTarget(null)} />}
