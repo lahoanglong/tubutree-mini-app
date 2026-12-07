@@ -140,6 +140,25 @@ describe('NotificationsService: trần tin ZNS khuyến mãi/hậu mãi mỗi kh
     expect(count).not.toHaveBeenCalled();
   });
 
+  it.each(['MILESTONE_VOUCHER', 'COMMUNITY_POST_APPROVED', 'COMMUNITY_POST_REJECTED', 'COMMUNITY_POST_HIDDEN'])(
+    'P-T2-704: %s là tin giao dịch (nằm trong danh sách mẫu Marketing sửa được) nên KHÔNG bị trần tháng: vẫn có ZNS dù đã đủ 2 tin khuyến mãi',
+    async (code) => {
+      const { svc, add, channels, count } = setup({ templateCode: code, promoCountThisMonth: 2 });
+      await svc.notify('u1', code, {});
+      expect(channels()).toEqual(['INAPP', 'ZNS']);
+      expect(add).toHaveBeenCalledTimes(1);
+      expect(count).not.toHaveBeenCalled();
+    },
+  );
+
+  it('P-T2-704: tin ZNS giao dịch không tính vào trần tháng của tin khuyến mãi (danh sách mẫu đếm bỏ mẫu giao dịch)', async () => {
+    const { svc, count } = setup({ templateCode: 'REORDER_REMINDER' });
+    await svc.notify('u1', 'REORDER_REMINDER', {});
+    const codes = count.mock.calls[0][0].where.templateCode.in as string[];
+    for (const t of ['MILESTONE_VOUCHER', 'COMMUNITY_POST_APPROVED', 'COMMUNITY_POST_REJECTED', 'COMMUNITY_POST_HIDDEN']) expect(codes).not.toContain(t);
+    expect(codes).toEqual(expect.arrayContaining(['WINBACK_VOUCHER', 'REORDER_REMINDER']));
+  });
+
   it('trần đọc từ SystemConfig: đặt 1 thì tin thứ 2 đã bị bỏ', async () => {
     const { svc, channels } = setup({
       templateCode: 'WINBACK_VOUCHER',
