@@ -10,6 +10,8 @@ import { parseVnContactPhone, parseVnPhoneInput } from '@tubutree/app-core/phone
 import { maskOrderZaloPhone } from '@tubutree/app-core/order-zalo';
 import { clearContentTouch, contentSourceField } from '@tubutree/app-core/content/content-touch';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { CART_EMPTY } from '@tubutree/app-core/cart-copy';
+import { EmptyState } from '@/components/mini/empty-state';
 import { comboOnlyDiscount } from '@tubutree/app-core/commerce/green-box';
 import { quantityTierDiscountOf } from '@tubutree/app-core/commerce/quantity-tier';
 import { paymentMethodCue } from '@tubutree/app-core/commerce/checkout-display';
@@ -271,6 +273,11 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   const busy = place.isPending || place.isSuccess;
   const placeLabel = busy ? guestCopy('placing') : quote && quoteFresh ? fillCopy('checkout.placeWith', { price: formatVnd(quote.total) }) : guestCopy('place');
   const placeDisabled = busy || (formValid && (!quoteFresh || !!blocked[payment]));
+
+  // Giỏ khách trống (đặt xong rồi Back, hoặc vào thẳng link): như khách đã đăng nhập (page.tsx cartEmpty), báo giỏ trống thay vì dựng biểu mẫu 0đ có nút Đặt hàng.
+  if (lines.length === 0) {
+    return <EmptyState art="basket" heading={CART_EMPTY.heading} body={CART_EMPTY.body} ctaLabel={CART_EMPTY.cta} onCta={() => router.replace('/san-pham')} />;
+  }
 
   if (lines.length > 0 && view.settled && buyable.length === 0) {
     return (
