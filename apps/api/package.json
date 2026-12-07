@@ -29,7 +29,8 @@
     "campaign:1212-tet": "tsx scripts/setup-campaign-1212-tet.ts",
     "campaign:1212-titles": "tsx scripts/set-coupon-titles-1212.ts",
     "clips:import": "tsx scripts/import-shorts.ts",
-    "go-live:check": "tsx scripts/go-live-check.ts"
+    "go-live:check": "tsx scripts/go-live-check.ts",
+    "chodeli:sync": "tsx src/modules/integrations/chodeli/chodeli-sync.cli.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

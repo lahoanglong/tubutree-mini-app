@@ -12,6 +12,11 @@ export const CHODELI_MAX_VND = 100_000_000;
 const DEFAULT_MAX_PRICE_RATIO = 5;
 const DEFAULT_DEACTIVATE_FLOOR = 3;
 const DEFAULT_DEACTIVATE_RATIO = 0.3;
+/** A price that moves by more than this fraction of the old one is held for a person to look at, not written. */
+const DEFAULT_PRICE_HOLD_PCT = 0.3;
+/** Mua hộ (buy-on-behalf) items are never mixed with produce: a feed id starting with MH is left out of the sync entirely. */
+export const CHODELI_MUA_HO_ID = /^MH/i;
+export const isMuaHoSku = (sku: string): boolean => CHODELI_MUA_HO_ID.test(sku.slice(CHODELI_SKU_PREFIX.length));
 
 export type ToVndResult =
   | { ok: true; vnd: number }
@@ -108,7 +113,9 @@ export type ChodeliRejectReason =
   | 'PRICE_NOT_POSITIVE'
   | 'PRICE_BELOW_MIN'
   | 'PRICE_TOO_LARGE'
-  | 'PRICE_JUMP';
+  | 'PRICE_JUMP'
+  | 'PRICE_JUMP_HELD'
+  | 'UNIT_CHANGE_HELD';
 
 export interface ChodeliReject {
   externalId: string | null;
@@ -124,6 +131,10 @@ export interface ChodeliPlan {
   update: ChodeliUpdate[];
   deactivate: ChodeliDeactivate[];
   reject: ChodeliReject[];
+  /** Approved products whose feed name differs: the name is NOT overwritten (a merchant-reviewed name), reported so a person can decide. */
+  nameChangePending: { productId: string; sku: string }[];
+  /** Feed rows left out on purpose (Mua hộ, ids starting with MH): never created, updated or switched off. */
+  excluded: { externalId: string; sku: string; reason: 'MUA_HO' | 'CATALOG_TYPE' }[];
   /** Products that are off and still in the feed, with no sync hold on them: someone turned them off, so they stay off. */
   heldInactive: { productId: string; sku: string }[];
   /** Set when deactivation was withheld as a whole; create/update/reject still run. */
@@ -141,6 +152,8 @@ export interface ChodeliPlanOptions {
   deactivateRatio?: number;
   /** A new price above old*ratio or below old/ratio is rejected as a probable unit flip. */
   maxPriceRatio?: number;
+  /** A price change above this fraction of the old price (default 0.3, either direction) holds the SKU: nothing is written for it. */
+  priceHoldPct?: number;
 }
 
 const skuOf = (id: string) => `${CHODELI_SKU_PREFIX}${id}`;
@@ -163,6 +176,7 @@ export function planChodeliSync(feedInput: unknown, existing: readonly ChodeliEx
     const cdl = p.variations.filter((v) => isCdl(v.sku));
     if (cdl.length === 0 || p.storefrontId !== opts.storefrontId) continue;
     const only = cdl[0];
+    if (cdl.every((v) => isMuaHoSku(v.sku))) continue; // an existing Mua hộ row is not ours to touch or switch off
     if (p.variations.length === 1 && only && p.fulfilment === 'MERCHANT') owned.set(only.sku, { product: p, variation: only });
     else for (const v of cdl) unusable.set(v.sku, p.fulfilment === 'MERCHANT' ? 'NOT_PLAIN_PRODUCT' : 'NOT_MERCHANT_PRODUCT');
   }
@@ -179,12 +193,22 @@ export function planChodeliSync(feedInput: unknown, existing: readonly ChodeliEx
     else unidentified += 1;
   }
 
-  const plan: ChodeliPlan = { create: [], update: [], deactivate: [], reject: [], heldInactive: [], haltedReason: null };
+  const plan: ChodeliPlan = { create: [], update: [], deactivate: [], reject: [], nameChangePending: [], excluded: [], heldInactive: [], haltedReason: null };
   const present = new Set<string>(); // SKUs still in the feed, valid or not: a bad row never deactivates its product
 
   for (const raw of feed.items) {
     const id = idOf(raw);
     if (id) present.add(skuOf(id));
+    if (id && CHODELI_MUA_HO_ID.test(id)) {
+      plan.excluded.push({ externalId: id, sku: skuOf(id), reason: 'MUA_HO' });
+      continue;
+    }
+    // Chodeli marks Mua hộ by catalogType (its product ids are cuids, not MH-prefixed). Once the feed carries it, anything that is not STANDARD is left out.
+    const catalogType = (raw as { catalogType?: unknown } | null)?.catalogType;
+    if (id && catalogType !== undefined && catalogType !== 'STANDARD') {
+      plan.excluded.push({ externalId: id, sku: skuOf(id), reason: 'CATALOG_TYPE' });
+      continue;
+    }
     const parsed = chodeliItemSchema.safeParse(raw);
     if (!id || !parsed.success) {
       const fields = parsed.success ? '' : [...new Set(parsed.error.issues.map((i) => i.path.join('.') || '(row)'))].join(',');
@@ -236,13 +260,28 @@ export function planChodeliSync(feedInput: unknown, existing: readonly ChodeliEx
       plan.heldInactive.push({ productId: product.id, sku });
       continue;
     }
-    const old = variation.retailPrice;
+    // What the buyer pays today: a sale price (on the variation or the product) beats retail, and this update clears it.
+    const old = variation.salePrice ?? product.salePrice ?? variation.retailPrice;
     if (old > 0 && (price.vnd > old * maxRatio || price.vnd * maxRatio < old)) {
       plan.reject.push({ externalId: id, reason: 'PRICE_JUMP', detail: sku });
       continue;
     }
+    const holdPct = opts.priceHoldPct ?? DEFAULT_PRICE_HOLD_PCT;
+    // An old price of 0 (a hand-edited row) cannot be judged: hold it like a jump.
+    if (old <= 0 || Math.abs(price.vnd - old) > old * holdPct) {
+      plan.reject.push({ externalId: id, reason: 'PRICE_JUMP_HELD', detail: `${sku} ${old}->${price.vnd}` });
+      continue;
+    }
+    // An approved product is public: a new unit with the old name and a price for the other unit would mislead buyers, so the whole SKU waits.
+    if (product.approvalStatus === 'APPROVED' && variation.name !== varName) {
+      plan.reject.push({ externalId: id, reason: 'UNIT_CHANGE_HELD', detail: sku });
+      continue;
+    }
     const changes: ChodeliUpdate['changes'] = {};
-    if (product.name !== item.name) changes.name = item.name;
+    if (product.name !== item.name) {
+      if (product.approvalStatus === 'APPROVED') plan.nameChangePending.push({ productId: product.id, sku });
+      else changes.name = item.name;
+    }
     if (product.basePrice !== price.vnd || variation.retailPrice !== price.vnd) changes.price = price.vnd;
     if (variation.name !== varName) changes.variationName = varName;
     if (product.salePrice !== null || variation.salePrice !== null) changes.clearSalePrice = true;

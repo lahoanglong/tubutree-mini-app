@@ -456,6 +456,9 @@ export const SYSTEM_CONFIGS: ConfigSeed[] = [
   { key: 'zones.enabled', value: false, category: 'zones', description: 'Bật các khu hàng riêng (thực phẩm, quà tặng): gian hàng khai báo ở "catalog.zone_storefronts" bị ẩn khỏi danh sách chung, tìm kiếm, bán chạy và kệ trang chủ, chỉ hiện khi khách lọc đúng gian hàng đó. Tắt, hoặc để trống danh sách gian hàng, thì danh mục y như trước.', createOnly: true },
   { key: 'zones.cutoff_time', value: '', category: 'zones', description: 'Giờ chốt đơn hiển thị ở trang gian hàng khu (HH:MM giờ Việt Nam), ví dụ "10:00". Chỉ là chữ nhắc khách, không chặn đặt hàng. Để trống thì không có dải giờ chốt. Chỉ có tác dụng khi "zones.enabled" bật.', createOnly: true },
   { key: 'catalog.zone_storefronts', value: {}, category: 'zones', description: 'Gian hàng của từng khu, dạng {"food": "<mã gian hàng>", "gifts": "<mã gian hàng>"}. Chỉ có tác dụng khi "zones.enabled" bật. Để trống thì không ẩn gì.', createOnly: true },
+  { key: 'food.sync.enabled', value: false, category: 'food', description: 'Cho phép đồng bộ thực đơn Chodeli vào gian hàng đối tác (lệnh chodeli:sync --apply): tạo sản phẩm mới ở trạng thái chờ duyệt, cập nhật giá và tên, tắt món đã rời thực đơn. Tắt thì --apply bị từ chối; chạy thử (không --apply) không ghi gì và không cần bật.', createOnly: true },
+  { key: 'food.chodeli_storefront_id', value: '', category: 'food', description: 'Mã gian hàng đối tác (loại MERCHANT) nhận sản phẩm Chodeli. Để trống thì đồng bộ dừng với lỗi rõ.', createOnly: true },
+  { key: 'food.chodeli.default_stock', value: 0, category: 'food', description: 'Tồn ban đầu của mỗi sản phẩm Chodeli mới (thực đơn Chodeli không có tồn). 0 = chưa bán được tới khi chủ đặt mức trần.', createOnly: true },
   { key: 'mss.catalog_source', value: 'pancake', category: 'mss', description: 'Nguồn SKU, giá, tồn kho: pancake (hiện tại) hoặc mss.', createOnly: true },
 ];
 assertWasteConfigSeedRows(SYSTEM_CONFIGS);

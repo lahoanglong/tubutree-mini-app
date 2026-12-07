@@ -279,6 +279,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Hàng của gian hàng khu hiện lại trong danh sách chung như mọi sản phẩm công khai khác.',
   },
   {
+    key: 'food.sync.enabled',
+    label: 'Đồng bộ thực đơn Chodeli',
+    description: 'Cho phép lệnh chodeli:sync --apply ghi thực đơn Chodeli vào gian hàng đối tác: sản phẩm mới ở trạng thái chờ duyệt (khách chưa thấy), cập nhật giá và tên, tắt món rời thực đơn. Lệnh chạy thử không ghi gì và không cần cờ này.',
+    fallback: false,
+    onWarning: 'Lệnh đồng bộ được ghi vào gian hàng có mã ở "food.chodeli_storefront_id". Sản phẩm mới vẫn chờ duyệt; giá và tên của sản phẩm Chodeli đã có sẽ đổi theo thực đơn, và món rời thực đơn bị tắt.',
+    offWarning: 'Lệnh đồng bộ không ghi được nữa. Sản phẩm đã tạo được giữ nguyên.',
+  },
+  {
     key: 'orders.timeline_v2_enabled',
     label: 'Một dòng thời gian ở chi tiết đơn',
     description: 'Chi tiết đơn (Mini App và web) gộp thanh tiến trình và khối hành trình thành một: 4 bước kèm giờ, ngày giao dự kiến, mốc hãng vận chuyển gập dưới "Đang giao hàng", dòng "Đã báo qua Zalo" khi tin hành trình đã tới khách.',
