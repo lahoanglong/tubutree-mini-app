@@ -8,7 +8,7 @@ export const couponMinOrderCopy = {
   held: (code: string, short: string) => `Mua thêm ${short} để áp mã ${code}.`,
   removed: (code: string, short: string) => `Đã gỡ mã ${code} vì giỏ chưa đủ đơn tối thiểu. Mua thêm ${short} để dùng lại.`,
   /** Sau khi mã bị gỡ, khách đã mua thêm đủ mức: mời chọn lại mã. */
-  removedEnough: (code: string) => `Giỏ đã đủ đơn tối thiểu của mã ${code}. Bấm Chọn mã để dùng lại.`,
+  removedEnough: (code: string) => `Giỏ đã đủ đơn tối thiểu của mã ${code}. Chọn lại mã ở ô Mã giảm giá để dùng.`,
   /** Mã bị gỡ vì lý do khác đơn tối thiểu (hết hạn, bị tắt, hết lượt): nói lý do của máy chủ. */
   removedOther: (code: string, reason: string) => `Đã gỡ mã ${code}: ${reason}`,
   dismiss: 'Đóng',

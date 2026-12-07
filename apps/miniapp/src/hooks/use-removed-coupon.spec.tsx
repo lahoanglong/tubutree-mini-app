@@ -53,7 +53,7 @@ describe('useRemovedCoupon (Mini App)', () => {
     rerender({ cart: { couponCode: null, couponRemoved: REMOVED, subtotal: 250_000 } });
     expect(result.current.notice?.text).toBe('Đã gỡ mã MIN300 vì giỏ chưa đủ đơn tối thiểu. Mua thêm 50.000đ để dùng lại.');
     rerender({ cart: { couponCode: null, couponRemoved: REMOVED, subtotal: 310_000 } });
-    expect(result.current.notice?.text).toBe('Giỏ đã đủ đơn tối thiểu của mã MIN300. Bấm Chọn mã để dùng lại.');
+    expect(result.current.notice?.text).toBe('Giỏ đã đủ đơn tối thiểu của mã MIN300. Chọn lại mã ở ô Mã giảm giá để dùng.');
   });
 
   it('giỏ trống: lời báo mất', () => {

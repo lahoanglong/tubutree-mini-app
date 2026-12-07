@@ -218,7 +218,7 @@ function NewCustomerGiftSkeleton({ openFromMd }: { openFromMd: boolean }) {
 
 function voucherAmountText(v: NonNullable<NewCustomerOffer['welcomeVoucher']>): string {
   if (v.type === 'PERCENT') return `${v.value}%`;
-  if (v.type === 'FREESHIP') return 'freeship';
+  if (v.type === 'FREESHIP') return 'miễn phí giao hàng';
   return formatVnd(v.value);
 }
 

@@ -143,8 +143,8 @@ describe('removedCouponNotice: lời báo mã đã bị gỡ', () => {
   });
 
   it('giỏ đã đủ trở lại: mời chọn lại mã, không còn nói mua thêm', () => {
-    expect(removedCouponNotice(mem, 300_000, fmt)?.text).toBe('Giỏ đã đủ đơn tối thiểu của mã MIN300. Bấm Chọn mã để dùng lại.');
-    expect(removedCouponNotice(mem, 340_000, fmt)?.text).toBe('Giỏ đã đủ đơn tối thiểu của mã MIN300. Bấm Chọn mã để dùng lại.');
+    expect(removedCouponNotice(mem, 300_000, fmt)?.text).toBe('Giỏ đã đủ đơn tối thiểu của mã MIN300. Chọn lại mã ở ô Mã giảm giá để dùng.');
+    expect(removedCouponNotice(mem, 340_000, fmt)?.text).toBe('Giỏ đã đủ đơn tối thiểu của mã MIN300. Chọn lại mã ở ô Mã giảm giá để dùng.');
   });
 
   it('khách mua thêm hàng Giờ vàng: phần hàng tính mã không đổi nên số thiếu không giảm (không báo đã đủ khi máy chủ vẫn từ chối)', () => {

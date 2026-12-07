@@ -800,7 +800,7 @@ export default function CartPage() {
           className="mb-3 rounded-card border border-warning-fg bg-warning-bg px-4 py-3 text-sm text-warning-fg"
         >
           <p className="font-semibold">{cart.unavailableItems!.length} sản phẩm đã ngừng bán</p>
-          <p className="mt-0.5">Không thể đặt các sản phẩm này nên đã được tách khỏi giỏ của bạn.</p>
+          <p className="mt-0.5">Các sản phẩm này không đặt được và không tính vào tiền hàng. Bạn có thể xoá khỏi giỏ.</p>
           <ul className="mt-2 space-y-1">
             {cart.unavailableItems!.map((it) => (
               <li key={it.id} className="flex items-center justify-between gap-2">
