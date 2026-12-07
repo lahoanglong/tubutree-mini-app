@@ -111,6 +111,24 @@ enum SessionCloseReason {
   ADMIN // admin chỉnh tay
 }
 
+enum StaffConsentKind {
+  LOCATION
+}
+
+/// Nhân viên đã đồng ý cho Tubu Tree xử lý vị trí khi chấm công (TB-24). Mỗi phiên bản chữ một dòng; không ghi đè, không xoá khi đổi chữ.
+model StaffConsent {
+  id          String           @id @default(cuid())
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind        StaffConsentKind
+  textVersion String
+  acceptedAt  DateTime         @default(now())
+  source      String
+
+  @@unique([userId, kind, textVersion])
+  @@map("staff_consents")
+}
+
 /// Phiên chấm công trong 1 ca. 1 ca có nhiều phiên (nghỉ giữa ca → checkout rồi checkin lại).
 model AttendanceSession {
   id              String              @id @default(cuid())
@@ -342,6 +360,7 @@ model User {
   feedPosts               FeedPost[]
   feedReactions           FeedReaction[]
   reviewHelpfulVotes      ReviewHelpful[]
+  staffConsents           StaffConsent[]
   feedComments            FeedComment[]
   articleComments         ArticleComment[]
   articleCommentLikes     ArticleCommentLike[]

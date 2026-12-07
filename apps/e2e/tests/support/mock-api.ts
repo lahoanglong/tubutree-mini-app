@@ -395,6 +395,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/admin/payroll/capabilities', { restricted: false, isSuperAdmin: true });
       // Đầu và chân trang web đọc cờ Đổi rác ở MỌI trang; spec nào cần cờ bật thì tự mock /config/public.
       api.fallback('GET', '/config/public', {});
+      // Mini App chấm công đọc trạng thái đồng ý vị trí khi mở màn; mặc định nhân viên chưa đồng ý. Spec của màn tự mock khi cần.
+      api.fallback('GET', '/staff/consent/location', { accepted: false, acceptedAt: null, textVersion: 'e2e', text: '' });
       // Tab "Xếp hạng" của trang CTV (w76-02) chỉ đọc khi mở tab hoặc ?tab=rank; mặc định tháng chưa có CTV nào có đơn giao. Spec của tab tự mock bảng có dòng.
       api.fallback('GET', '/affiliate/leaderboard', {
         period: 'current',

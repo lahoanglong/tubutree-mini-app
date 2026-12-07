@@ -10,6 +10,9 @@ import { PayrollJob } from './payroll/payroll.job';
 import { AdminStaffController } from './admin-staff.controller';
 import { AdminShiftsController } from './admin-shifts.controller';
 import { StaffController } from './staff.controller';
+import { StaffConsentController } from './consent/staff-consent.controller';
+import { StaffConsentService } from './consent/staff-consent.service';
+import { LocationConsentGuard } from './consent/location-consent.guard';
 import { AttendanceController } from './attendance/attendance.controller';
 import { AdminAttendanceController } from './attendance/admin-attendance.controller';
 import { PayrollController } from './payroll/payroll.controller';
@@ -26,12 +29,13 @@ import { PackingLookupService } from './packing/packing-lookup.service';
     AdminShiftsController,
     StaffController,
     AttendanceController,
+    StaffConsentController,
     AdminAttendanceController,
     PayrollController,
     AdminPayrollController, AdminPayrollCapabilitiesController,
     PackingLookupController,
   ],
-  providers: [RbacService, ShiftsService, AttendanceService, AttendanceJob, PayrollService, PayrollJob, PackingLookupService],
+  providers: [RbacService, ShiftsService, AttendanceService, AttendanceJob, PayrollService, PayrollJob, PackingLookupService, StaffConsentService, LocationConsentGuard],
   exports: [RbacService, ShiftsService, AttendanceService, PayrollService],
 })
 export class StaffModule {}

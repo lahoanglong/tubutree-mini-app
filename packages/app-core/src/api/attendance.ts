@@ -14,6 +14,8 @@ export interface OpenSession {
 export interface AttendanceStatus {
   shifts: Shift[];
   openSession: OpenSession | null;
+  /** Máy chủ cho web hiện Vào ca/Ra ca (cờ bật VÀ đang kiểm IP văn phòng). Thiếu = false. */
+  webCheckin?: boolean;
 }
 
 export interface LocationPayload {
@@ -50,3 +52,16 @@ export const getHistory = (http: HttpClient, fromISO: string, toISO: string) =>
 // ── Admin sửa/thêm phiên ──
 export const adminEditSession = (http: HttpClient, id: string, patch: { checkinAt?: string; checkoutAt?: string }) =>
   http.post<{ updated: boolean }>(`/admin/attendance/session/${id}/edit`, patch);
+
+/** Đồng ý cho phép lấy vị trí khi chấm công (TB-24). `required` false = cờ tắt, không hỏi gì. */
+export interface LocationConsentStatus {
+  required: boolean;
+  accepted: boolean;
+  acceptedAt: string | null;
+  textVersion: string;
+  text: string;
+}
+
+export const getLocationConsent = (http: HttpClient) => http.get<LocationConsentStatus>('/staff/consent/location');
+export const acceptLocationConsent = (http: HttpClient, textVersion: string) =>
+  http.post<LocationConsentStatus>('/staff/consent/location', { textVersion, source: 'web' });

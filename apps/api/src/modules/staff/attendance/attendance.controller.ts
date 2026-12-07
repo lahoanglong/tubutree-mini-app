@@ -3,6 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
 import { Roles } from '../../../common/decorators/roles.decorator';
+import { RequireLocationConsent } from '../consent/location-consent.guard';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import type { Env } from '../../../config/env.validation';
 import { DateRangeQuery } from '../dto/staff-query.dto';
@@ -29,6 +30,7 @@ export class AttendanceController {
     return this.attendance.status(staffId);
   }
 
+  @RequireLocationConsent()
   @Post('checkin')
   async checkin(
     @CurrentUser('sub') staffId: string,
@@ -60,6 +62,7 @@ export class AttendanceController {
     return this.attendance.history(staffId, f, t);
   }
 
+  // Cố ý KHÔNG đòi đồng ý ở heartbeat: chặn ở đây chỉ tắt kiểm vùng của ca đang mở. Ca mở trước khi bật cờ chạy tới hết ca.
   @Post('heartbeat')
   async heartbeat(
     @CurrentUser('sub') staffId: string,

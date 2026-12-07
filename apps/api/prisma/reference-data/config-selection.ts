@@ -190,6 +190,8 @@ const EARN_RATES = 'src/modules/loyalty/earn-rates.ts';
 const EXTERNAL_CHAT_CONFIG = 'src/modules/external-points/external-chat.config.ts';
 const GOODWILL_NOTICE = 'src/modules/loyalty/goodwill-notice.service.ts';
 const PACKING_LOOKUP = 'src/modules/staff/packing/packing-lookup.service.ts';
+const WEB_CHECKIN = 'src/modules/staff/attendance/attendance.service.ts';
+const LOCATION_CONSENT = 'src/modules/staff/consent/staff-consent.service.ts';
 const GAME_ARCADE_CONFIG = 'src/modules/game/game-arcade.constants.ts';
 
 export const EXTRA_CONFIGS: readonly ExtraConfig[] = [
@@ -197,6 +199,10 @@ export const EXTRA_CONFIGS: readonly ExtraConfig[] = [
   { key: 'admin.mss_orders_url', value: '', category: 'admin', description: 'Đường dẫn https mở màn đơn ở MSS cho dòng báo "Đơn hàng chuyển dần sang MSS" ở tab Đơn của quản trị (nút Mở MSS). Để trống hoặc không phải https thì dòng báo không hiện. Chỉ có tác dụng khi cờ admin.orders_moved_banner_enabled bật.', fallbackSource: { file: 'src/modules/system-config/public-config.ts', text: "config.get<unknown>(ADMIN_MSS_ORDERS_URL_KEY, '')" } },
   // Tra mã đơn ở bàn đóng gói (tubu-w317, TB-25): mặc định TẮT; tắt thì route trả 404.
   { key: 'packing.photos_enabled', value: false, category: 'packing', description: 'Bật cho nhân viên kho quét mã ở bàn đóng gói để tra đơn (chỉ đọc: loại đơn, mã, kênh, trạng thái, số dòng hàng; không SĐT, địa chỉ). Tắt thì route trả 404.', fallbackSource: { file: PACKING_LOOKUP, text: 'config.get<unknown>(PACKING_PHOTOS_ENABLED_KEY, false)' } },
+  // Chấm công trên web khi ở Wi-Fi kho (tubu-w358, TB-87): mặc định TẮT; không nới điều kiện IP.
+  { key: 'attendance.web_checkin_enabled', value: false, category: 'attendance', description: 'Bật thì thẻ Chấm công trên web hiện nút Vào ca/Ra ca (dùng vị trí trình duyệt) khi máy chủ đang kiểm IP văn phòng. Không nới điều kiện IP: ngoài Wi-Fi công ty vẫn bị từ chối. Tắt: web chỉ xem trạng thái, chấm công trong Mini App.', fallbackSource: { file: WEB_CHECKIN, text: 'config.get<unknown>(ATTENDANCE_WEB_CHECKIN_KEY, false)' } },
+  // Đồng ý định vị trước khi chấm công (tubu-w316, TB-24): mặc định TẮT; chữ đồng ý chờ chủ duyệt.
+  { key: 'attendance.location_consent_required', value: false, category: 'attendance', description: 'Bật thì nhân viên phải bấm đồng ý cho lấy vị trí (một lần, trong Mini App) mới chấm công được. Tắt: chấm công như trước. Chỉ bật khi chủ đã duyệt chữ đồng ý và nhân viên đã có bản Mini App mới.', fallbackSource: { file: LOCATION_CONSENT, text: 'config.get<unknown>(ATTENDANCE_LOCATION_CONSENT_KEY, false)' } },
   // Công tắc tắt khẩn cấp nhắc giỏ bỏ dở (tubu-w109-01): mặc định BẬT, đúng hành vi cũ; chủ tắt ở tab Cấu hình khi cần.
   { key: 'remarketing.cart_abandon_enabled', value: true, category: 'remarketing', description: 'Bật nhắc giỏ hàng bỏ dở (công tắc tắt khẩn cấp). Tắt thì cron nhắc giỏ không gửi gì; báo cáo bỏ giỏ vẫn đọc được.', fallbackSource: { file: REMARKETING, text: 'config.get<unknown>(CART_ABANDON_ENABLED_KEY, true)' } },
   { key: 'coupon.abuse_guard_mode', value: 'report', category: 'coupon', description: 'Chống một người dùng mã "mỗi khách N lần" bằng nhiều tài khoản cùng số điện thoại hoặc địa chỉ giao. "off": tắt. "report" (mặc định): ghi nhận và hiện ở thẻ báo cáo của tab Mã giảm giá, KHÔNG chặn. "block": từ chối đặt đơn kèm lời nhắn bỏ mã (khách vẫn đặt được khi bỏ mã). Bật "block" sau khi xem báo cáo vài ngày để chắc không chặn nhầm người cùng nhà.', fallbackSource: { file: COUPON_ABUSE, text: "export const COUPON_ABUSE_DEFAULT_MODE: CouponAbuseMode = 'report';" } },

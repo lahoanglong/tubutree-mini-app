@@ -474,6 +474,8 @@ const EXPECTED: Record<string, Access> = {
   'POST /staff/attendance/heartbeat': STAFF,
   'GET /staff/attendance/history': STAFF,
   'GET /staff/attendance/status': STAFF,
+  'GET /staff/consent/location': STAFF,
+  'POST /staff/consent/location': STAFF,
   'PUT /staff/bank': STAFF,
   'GET /staff/payroll': STAFF,
   'GET /staff/shift-templates': STAFF,

@@ -128,3 +128,18 @@ export const heartbeat = (payload: LocationPayload) =>
       noteRawCoordsRefusal(payload, e);
       throw e;
     });
+
+/** Đồng ý cho phép lấy vị trí khi chấm công (TB-24). `required` false = cờ tắt, không hỏi gì. */
+export interface LocationConsentStatus {
+  required: boolean;
+  accepted: boolean;
+  acceptedAt: string | null;
+  textVersion: string;
+  text: string;
+}
+
+export const getLocationConsent = () =>
+  api.get<LocationConsentStatus>('/staff/consent/location').then((r) => r.data);
+
+export const acceptLocationConsent = (textVersion: string) =>
+  api.post<LocationConsentStatus>('/staff/consent/location', { textVersion, source: 'miniapp' }).then((r) => r.data);

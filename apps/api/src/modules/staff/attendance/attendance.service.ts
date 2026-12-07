@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { ATTENDANCE_WEB_CHECKIN_KEY } from '../../system-config/attendance-web-checkin';
 import { SystemConfigService } from '../../system-config/system-config.service';
 import { isIpEnforced, verifyPresence, type AttnConfig, type VerifyReason } from './verify';
 import { vnDateKey } from '../../../common/vn-time';
@@ -97,7 +98,16 @@ export class AttendanceService {
         orderBy: { checkinAt: 'desc' },
       }),
     ]);
-    return { shifts, openSession };
+    return { shifts, openSession, webCheckin: await this.webCheckinAvailable() };
+  }
+
+  /**
+   * Web được hiện Vào ca/Ra ca khi cờ `attendance.web_checkin_enabled` đúng `true` VÀ máy chủ đang nhận toạ độ thô (kiểm IP văn phòng bật, có IP).
+   * Cờ không đổi điều kiện nào của checkin/heartbeat: IP và bán kính vẫn kiểm y như Mini App, ngoài Wi-Fi kho vẫn bị từ chối.
+   */
+  async webCheckinAvailable(): Promise<boolean> {
+    if ((await this.config.get<unknown>(ATTENDANCE_WEB_CHECKIN_KEY, false)) !== true) return false;
+    return this.rawCoordsAllowed();
   }
 
   /** `db`: controller chạy check-in trong khoá tháng lương (PayrollService.writeInMonth) nên truyền tx vào đây. */

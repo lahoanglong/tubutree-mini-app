@@ -1,6 +1,8 @@
 import { CONFIG_CROSS_INVALIDATE_KEY, CONFIG_INVALIDATE_ALL, ConfigInvalidationBus } from './config-invalidation-bus';
 import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PACKING_PHOTOS_ENABLED_KEY } from './packing-photos';
+import { ATTENDANCE_LOCATION_CONSENT_KEY } from './attendance-location-consent';
+import { ATTENDANCE_WEB_CHECKIN_KEY } from './attendance-web-checkin';
 import { Prisma } from '@prisma/client';
 import { isDeepStrictEqual } from 'node:util';
 import { hasAtMost4Decimals, STORY_V2_FLAG } from '@tubutree/shared-types';
@@ -358,6 +360,8 @@ export class SystemConfigService {
     // Cờ Góc Sống Xanh: bật thì bảng thưởng đánh giá lúc gửi ngừng, nên chuỗi "false" (truthy ở chỗ đọc lỏng) không được lưu.
     'reviews.green_corner_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     [PACKING_PHOTOS_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+    [ATTENDANCE_LOCATION_CONSENT_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+    [ATTENDANCE_WEB_CHECKIN_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'remarketing.cart_abandon_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     [GIFT_TRIAL_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'flashsale.green_hour_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),

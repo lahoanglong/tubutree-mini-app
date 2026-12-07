@@ -57,6 +57,22 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Tra mã ở bàn đóng gói ngừng. Không dữ liệu nào bị đổi.',
   },
   {
+    key: 'attendance.web_checkin_enabled',
+    label: 'Chấm công trên web (khi ở Wi-Fi kho)',
+    description: 'Thẻ Chấm công trên web hiện nút Vào ca/Ra ca dùng vị trí trình duyệt, kèm kiểm vị trí định kỳ. Chỉ hiện khi hệ thống đang kiểm IP văn phòng (kiểm IP bật và đã có IP Wi-Fi kho). Không nới điều kiện nào: ngoài Wi-Fi kho hoặc ngoài bán kính vẫn bị từ chối như trong Mini App.',
+    fallback: false,
+    onWarning: 'Nhân viên chấm công được ngay trên web khi ở Wi-Fi kho. Nếu cờ đồng ý định vị đang bật, họ phải bấm đồng ý trên web trước. Kiểm tra IP Wi-Fi kho đã nhập đúng ở Cấu hình chấm công.',
+    offWarning: 'Web chỉ còn xem trạng thái chấm công, vào/ra ca trong Mini App như cũ. Ca đang mở trên web vẫn tính, ra ca trong Mini App.',
+  },
+  {
+    key: 'attendance.location_consent_required',
+    label: 'Nhân viên đồng ý cho lấy vị trí trước khi chấm công',
+    description: 'Nhân viên đọc và bấm đồng ý một lần trong Mini App trước khi chấm công. Chưa đồng ý thì không vào ca được. Chữ đồng ý đang chờ chủ duyệt.',
+    fallback: false,
+    onWarning: 'Từ lần chấm công kế tiếp, mọi nhân viên phải bấm "Tôi đồng ý" trong Mini App mới vào ca được. Chỉ bật khi chủ đã duyệt chữ đồng ý và nhân viên đã dùng bản Mini App có hộp đồng ý, nếu không họ không chấm công được.',
+    offWarning: 'Nhân viên chấm công như trước, không cần đồng ý. Các lần đồng ý đã ghi được giữ nguyên.',
+  },
+  {
     key: 'loyalty.goodwill_oa_enabled',
     label: 'Báo khách qua Zalo OA khi tặng thiện chí',
     description: 'Khi bạn tặng Điểm Xanh hoặc tiền Ví thiện chí, khách nhận thêm tin Zalo OA nếu đã nhắn OA trong 48 giờ qua. Tin trong app luôn gửi.',
