@@ -521,6 +521,11 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Cẩm nang (chỉ web): mặc định chưa có bài nào như PROD trước khi chuyển bài; bài lạ 404 như bài nháp.
       api.fallback('GET', '/articles', { data: [], meta: { page: 1, limit: 12, total: 0 } });
       api.fallback('GET', '/articles/:slug', reply(404, { statusCode: 404, message: 'Không tìm thấy bài viết' }));
+      // Bình luận bài Cẩm nang: cờ articles.comments_enabled TẮT trên PROD, route khách trả 404; danh sách admin rỗng.
+      api.fallback('GET', '/articles/:param/comments', reply(404, { statusCode: 404, message: 'Not Found' }));
+      api.fallback('GET', '/articles/:param/comments/mine', reply(404, { statusCode: 404, message: 'Not Found' }));
+      api.fallback('GET', '/articles/comments/counts', reply(404, { statusCode: 404, message: 'Not Found' }));
+      api.fallback('GET', '/admin/article-comments', { page: 1, items: [] });
       // Dải chủ đề của Cẩm nang (web /cam-nang, Mini /guides) tự ẩn khi rỗng: mặc định chưa có chủ đề nào.
       api.fallback('GET', '/articles/topics', []);
       // Chủ đề lạ 404 như chủ đề đã tắt.

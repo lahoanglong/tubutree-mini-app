@@ -235,9 +235,11 @@ function LoginInner() {
         </>
       )}
 
-      <Link href="/" className={`${ui.backLink} mt-1 text-stone-600 hover:text-stone-900`}>
-        {unavailable ? 'Tiếp tục xem sản phẩm' : 'Quay lại trang chủ'}
-      </Link>
+      {unavailable && (
+        <Link href="/" className={`${ui.backLink} mt-1 text-stone-600 hover:text-stone-900`}>
+          Tiếp tục xem sản phẩm
+        </Link>
+      )}
     </main>
   );
 }

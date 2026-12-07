@@ -30,6 +30,8 @@ const WRITE_ON_GLOBAL_ONLY: string[] = [];
 const GET_ON_GLOBAL_ONLY = [
   'GET /articles',
   'GET /articles/:slug',
+  'GET /articles/:slug/comments',
+  'GET /articles/comments/counts',
   'GET /articles/for-product/:productSlug',
   'GET /articles/public-slugs',
   'GET /articles/topics',
