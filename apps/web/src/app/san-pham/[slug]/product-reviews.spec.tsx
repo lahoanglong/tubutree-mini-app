@@ -423,8 +423,8 @@ describe('ProductReviews (web) — danh sách công khai', () => {
     });
   });
 
-  it('lọc 2 sao và 1 sao: chỉ còn đúng đánh giá mức đó, mức không có đánh giá ra trạng thái rỗng', async () => {
-    mocks.list = { ...LIST, count: 4, items: [review('s5', 5), review('s2', 2), review('s2b', 2), review('s1', 1)] };
+  it('lọc 2 sao và 1 sao: chỉ còn đúng đánh giá mức đó; mức không có đánh giá (số 0) không có chip', async () => {
+    mocks.list = { ...LIST, count: 4, distribution: { '5': 1, '2': 2, '1': 1 }, items: [review('s5', 5), review('s2', 2), review('s2b', 2), review('s1', 1)] };
     const c = await mount();
     await pick(c, '2 sao');
     expect(c.querySelectorAll('li.border-t')).toHaveLength(2);
@@ -432,21 +432,27 @@ describe('ProductReviews (web) — danh sách công khai', () => {
     await pick(c, '1 sao');
     expect(c.querySelectorAll('li.border-t')).toHaveLength(1);
     expect(c.textContent).toContain('Nhận xét s1');
-    await pick(c, '4 sao');
-    expect(c.querySelectorAll('li.border-t')).toHaveLength(0);
+    expect(button(c, '4 sao')).toBeFalsy();
+    expect(button(c, '3 sao')).toBeFalsy();
   });
 
-  it('hàng chip lọc như Mini App: Tất cả (chọn sẵn), 5/4/3/2/1 sao, Có ảnh; chọn chip thì chỉ còn đánh giá khớp', async () => {
+  it('hàng chip lọc như Mini App: Tất cả (chọn sẵn), các mức sao có đánh giá (mức số 0 ẩn), Có ảnh; chọn chip thì chỉ còn đánh giá khớp', async () => {
     const c = await mount();
     const chips = () => Array.from(c.querySelectorAll<HTMLButtonElement>('button[aria-pressed]'));
-    expect(chips().map((b) => b.textContent)).toEqual(['Tất cả(3)', '5 sao(2)', '4 sao(0)', '3 sao(1)', '2 sao(0)', '1 sao(0)', 'Có ảnh']);
+    expect(chips().map((b) => b.textContent)).toEqual(['Tất cả(3)', '5 sao(2)', '3 sao(1)', 'Có ảnh']);
     expect(chips()[0]!.getAttribute('aria-pressed')).toBe('true');
     await pick(c, '5 sao');
     expect(c.querySelectorAll('li.border-t')).toHaveLength(2);
     expect(button(c, '5 sao')!.getAttribute('aria-pressed')).toBe('true');
     await pick(c, 'Có ảnh');
     expect(c.querySelectorAll('li.border-t')).toHaveLength(1);
-    await pick(c, '4 sao');
+    expect(button(c, '4 sao')).toBeFalsy();
+  });
+
+  it('chip "Có ảnh" luôn hiện; chọn khi không có đánh giá ảnh nào: trạng thái rỗng', async () => {
+    mocks.list = { ...LIST, count: 1, distribution: { '5': 1 }, items: [review('a', 5)] };
+    const c = await mount();
+    await pick(c, 'Có ảnh');
     expect(c.querySelectorAll('li.border-t')).toHaveLength(0);
     // Như Mini App: trạng thái rỗng dùng EmptyState inline (hình kính lúp), không phải một dòng chữ nhỏ.
     for (let n = 0; n < 40 && !c.textContent!.includes('Không có đánh giá khớp bộ lọc.'); n++) await flush();
@@ -505,7 +511,7 @@ describe('ProductReviews (web) — danh sách công khai', () => {
     mocks.list = { ...LIST, count: 123, distribution: { '5': 120, '1': 3 }, videoCount: 2, items: Array.from({ length: 100 }, (_, i) => review(`n${i}`, 5)) };
     const c = await mount();
     const chips = Array.from(c.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')).map((b) => b.textContent);
-    expect(chips).toEqual(['Tất cả(123)', '5 sao(120)', '4 sao(0)', '3 sao(0)', '2 sao(0)', '1 sao(3)', 'Có ảnh', 'Có video(2)']);
+    expect(chips).toEqual(['Tất cả(123)', '5 sao(120)', '1 sao(3)', 'Có ảnh', 'Có video(2)']);
   });
 
   it('API cũ chưa trả videoCount: chip "Có video" đếm trên các đánh giá đã tải thay vì biến mất; bấm thì hỏi máy chủ bộ lọc video', async () => {
@@ -521,9 +527,9 @@ describe('ProductReviews (web) — danh sách công khai', () => {
   it('gửi máy chủ đúng chip: "Tất cả" không kèm bộ lọc, chip sao kèm số sao, "Có ảnh" kèm photo', async () => {
     const c = await mount();
     expect(mocks.listCalls).toEqual(['all']);
-    await pick(c, '1 sao');
+    await pick(c, '3 sao');
     await pick(c, 'Có ảnh');
-    expect(mocks.listCalls).toEqual(['all', 1, 'photo']);
+    expect(mocks.listCalls).toEqual(['all', 3, 'photo']);
   });
 
   // Lỗi gốc: danh sách đầy đủ chỉ có 100 đánh giá mới nhất. Sản phẩm 120 đánh giá 5 sao mới + 3 đánh giá 1 sao cũ thì lọc 1 sao

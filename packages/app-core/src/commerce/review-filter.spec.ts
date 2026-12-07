@@ -21,14 +21,23 @@ import { fillCopy } from '../shop-copy';
 const r = (id: string, rating: number, over: Partial<{ images: string[]; videoUrl: string | null }> = {}) => ({ id, rating, images: [] as string[], videoUrl: null as string | null, ...over });
 
 describe('reviewFilterChips', () => {
-  it('không có video thì bảy chip: Tất cả, đủ năm mức sao từ 5 xuống 1, Có ảnh', () => {
+  it('chưa có dữ liệu thì bảy chip: Tất cả, đủ năm mức sao từ 5 xuống 1, Có ảnh; đã biết số 0 thì chip sao ẩn', () => {
     const labels = ['Tất cả', '5 sao', '4 sao', '3 sao', '2 sao', '1 sao', 'Có ảnh'];
-    expect(reviewFilterChips({ videoCount: 0 }).map((c) => c.label)).toEqual(labels);
     expect(reviewFilterChips(undefined).map((c) => c.label)).toEqual(labels);
+    expect(reviewFilterChips({ videoCount: 0 }).map((c) => c.label)).toEqual(['Tất cả', 'Có ảnh']);
+  });
+
+  it('chip sao có số 0 bị ẩn, trừ chip đang chọn; chưa biết số thì không ẩn', () => {
+    const summary = { count: 4, distribution: { '5': 3, '1': 1 }, videoCount: 0 };
+    expect(reviewFilterChips(summary).map((c) => c.label)).toEqual(['Tất cả', '5 sao', '1 sao', 'Có ảnh']);
+    expect(reviewFilterChips(summary, 3).map((c) => c.label)).toEqual(['Tất cả', '5 sao', '3 sao', '1 sao', 'Có ảnh']);
+    expect(reviewFilterChips(summary, 3).find((c) => c.key === 3)?.count).toBe(0);
+    expect(reviewFilterChips(undefined).filter((c) => typeof c.key === 'number')).toHaveLength(5);
+    expect(reviewFilterChips({ videoCount: 0 }).filter((c) => typeof c.key === 'number')).toHaveLength(0);
   });
 
   it('khoá lọc của chip sao là chính số sao, 2 và 1 sao không bị bỏ sót', () => {
-    expect(reviewFilterChips({ videoCount: 0 }).filter((c) => typeof c.key === 'number').map((c) => c.key)).toEqual([5, 4, 3, 2, 1]);
+    expect(reviewFilterChips(undefined).filter((c) => typeof c.key === 'number').map((c) => c.key)).toEqual([5, 4, 3, 2, 1]);
   });
 
   it('có video thì thêm chip "Có video" kèm số lượng ở cuối', () => {
@@ -56,9 +65,6 @@ describe('reviewFilterChips', () => {
     expect(chips.map((c) => [c.key, c.count])).toEqual([
       ['all', 123],
       [5, 120],
-      [4, 0],
-      [3, 0],
-      [2, 0],
       [1, 3],
       ['photo', undefined],
       ['video', 2],
@@ -78,8 +84,6 @@ describe('reviewFilterChips', () => {
       ['all', 4],
       [5, 2],
       [4, 1],
-      [3, 0],
-      [2, 0],
       [1, 1],
       ['photo', undefined],
       ['video', 1],

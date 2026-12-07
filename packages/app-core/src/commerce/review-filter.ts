@@ -39,7 +39,8 @@ export interface ReviewFilterChip {
  * Chip "Có video" chỉ có khi sản phẩm thật sự có video; các chip còn lại luôn hiện để hàng chip không đổi theo dữ liệu.
  * Đang chọn "Có video" mà số video về 0 (đánh giá video cuối cùng bị ẩn) thì chip ở lại, ghi (0): chip biến mất khi đang chọn để lại danh sách trống
  * "không có đánh giá khớp" mà không chip nào đang sáng.
- * Đủ năm mức sao, kể cả 2 và 1 sao: biểu đồ phân bố đã vẽ cả năm mức, khách phải lọc riêng được đánh giá thấp để kiểm chứng (ẩn đi là mất tin cậy).
+ * Chip sao có số 0 bị ẩn (bấm vào chỉ ra danh sách rỗng), trừ chip đang chọn: ẩn chip đang sáng để lại danh sách trống mà không chip nào sáng.
+ * Chưa biết số (đang tải, hoặc không có dữ liệu) thì chip sao vẫn hiện đủ năm mức.
  * Số trên chip Tất cả, 5..1 sao, Có video là số của máy chủ trên mọi đánh giá đang hiện (`count`, `distribution`, `videoCount`, không theo chip đang chọn);
  * API cũ thiếu trường nào thì đếm trên các đánh giá đã tải. Có ảnh chỉ ghi số khi máy chủ trả `photoCount`: đếm trên 100 dòng mới nhất thì sai với sản phẩm
  * nhiều đánh giá, nên API cũ thì chip không có số.
@@ -50,11 +51,13 @@ export function reviewFilterChips(summary: ReviewCountSource | undefined, select
   const dist = summary?.distribution;
   const chips: ReviewFilterChip[] = [
     { key: 'all', label: 'Tất cả', count: tally(summary?.count, () => true) },
-    ...[5, 4, 3, 2, 1].map((star) => ({
-      key: star,
-      label: `${star} sao`,
-      count: tally(dist ? (dist[String(star)] ?? 0) : undefined, (r) => r.rating === star),
-    })),
+    ...[5, 4, 3, 2, 1]
+      .map((star) => ({
+        key: star,
+        label: `${star} sao`,
+        count: tally(dist ? (dist[String(star)] ?? 0) : undefined, (r) => r.rating === star),
+      }))
+      .filter((chip) => chip.count !== 0 || chip.key === selected),
     { key: 'photo', label: 'Có ảnh', ...(summary?.photoCount !== undefined ? { count: summary.photoCount } : {}) },
   ];
   const videos = tally(summary?.videoCount, (r) => Boolean(r.videoUrl)) ?? 0;

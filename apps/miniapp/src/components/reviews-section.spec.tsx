@@ -269,7 +269,7 @@ describe('ReviewsSection (C-076 di cư DS v2: giữ nguyên hành vi)', () => {
       return { ...summary, items };
     });
 
-  it('chip lọc hỏi máy chủ đúng tham số: "5 sao", "Có ảnh", "Có video", mức không có đánh giá ra trạng thái rỗng, "Tất cả" trả lại đủ', async () => {
+  it('chip lọc hỏi máy chủ đúng tham số: "5 sao", "Có ảnh", "Có video", mức số 0 không có chip, "Tất cả" trả lại đủ', async () => {
     serve(DATA);
     renderSection();
     await screen.findByText('Nhận xét a');
@@ -285,8 +285,7 @@ describe('ReviewsSection (C-076 di cư DS v2: giữ nguyên hành vi)', () => {
     expect(await screen.findByText('Nhận xét b')).toBeInTheDocument();
     expect(screen.queryByText('Nhận xét c')).toBeNull();
     expect(mocks.fetchReviews).toHaveBeenLastCalledWith('nuoc-rua-chen', 'video');
-    fireEvent.click(screen.getByRole('button', { name: /^4 sao\(/ }));
-    expect(await screen.findByText('Không có đánh giá khớp bộ lọc.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^4 sao\(/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Tất cả\(/ }));
     expect(screen.getAllByText(/^Nhận xét /)).toHaveLength(3);
     expect(screen.getByRole('heading', { level: 2, name: 'Đánh giá (3)' })).toBeInTheDocument();
@@ -300,7 +299,7 @@ describe('ReviewsSection (C-076 di cư DS v2: giữ nguyên hành vi)', () => {
     await screen.findByText('Nhận xét n0');
     expect(screen.getByRole('button', { name: /^Tất cả\(123\)$/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^5 sao\(120\)$/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^4 sao\(0\)$/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^4 sao\(/ })).toBeNull();
     expect(screen.getByRole('button', { name: /^1 sao\(3\)$/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Có video\(2\)$/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Có ảnh' })).toBeInTheDocument();
