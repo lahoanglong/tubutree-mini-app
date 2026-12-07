@@ -53,7 +53,7 @@ describe('order-view — nhãn và đường dẫn đơn hàng (C-025)', () => {
     expect(paymentMethodLabel('COD')).toBe('Thanh toán khi nhận hàng (COD)');
     expect(paymentMethodLabel('BANK_TRANSFER')).toBe('Chuyển khoản ngân hàng');
     expect(paymentMethodLabel('WALLET')).toBe('Ví Tubu');
-    expect(paymentMethodLabel('XU')).toBe('Điểm Xanh (xu cũ)');
+    expect(paymentMethodLabel('XU')).toBe('Điểm Xanh');
     expect(paymentMethodLabel('LẠ')).toBe('LẠ');
     expect(paymentStatusLabel('UNPAID')).toBe('Chưa thanh toán');
     expect(paymentStatusLabel('PAID')).toBe('Đã thanh toán');
@@ -363,5 +363,20 @@ describe('isHandedToCarrier — hàng đã rời kho', () => {
     expect(isHandedToCarrier({ status: 'PACKED', shippingCode: 'GHN1' })).toBe(true);
     expect(isHandedToCarrier({ status: 'PACKED', shippingCode: 'G1', gomdonOrderId: 'G1' })).toBe(false);
     expect(isHandedToCarrier({ status: 'CONFIRMED' })).toBe(false);
+  });
+});
+
+describe('nhãn thanh toán cho KHÁCH: không lộ mã lạ, không nói "xu cũ"', () => {
+  it('phương thức lạ (mã mới chưa có nhãn) thành "Phương thức khác" cho khách; nhân viên (paymentMethodLabel) vẫn thấy mã thật', async () => {
+    const { customerPaymentMethodLabel, paymentMethodLabel } = await import('./order-view');
+    expect(customerPaymentMethodLabel('MOMO')).toBe('Phương thức khác');
+    expect(customerPaymentMethodLabel('')).toBe('Phương thức khác');
+    expect(customerPaymentMethodLabel('COD')).toBe('Thanh toán khi nhận hàng (COD)');
+    expect(paymentMethodLabel('MOMO')).toBe('MOMO');
+  });
+  it('thanh toán bằng điểm cũ (XU) ghi "Điểm Xanh", không lộ tên hệ thống cũ', async () => {
+    const { customerPaymentMethodLabel } = await import('./order-view');
+    expect(customerPaymentMethodLabel('XU')).toBe('Điểm Xanh');
+    expect(customerPaymentMethodLabel('XU')).not.toMatch(/xu/i);
   });
 });

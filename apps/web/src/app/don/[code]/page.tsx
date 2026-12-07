@@ -24,7 +24,7 @@ import { actionErrorText } from '@/lib/error-text';
 import { formatDate } from '@/lib/format-date';
 import { formatVnd } from '@/lib/format-vnd';
 import { ui } from '@/lib/guest-ui';
-import { orderDetailHref, orderStatusLabel, paymentMethodLabel } from '@/lib/order-view';
+import { customerPaymentMethodLabel, orderDetailHref, orderStatusLabel } from '@/lib/order-view';
 import { loginHref } from '@/lib/return-to';
 import { guestReorder, guestSwitchToCod, guestTrackOrder } from '@/lib/guest-checkout/api';
 import { guestCopy } from '@/lib/guest-checkout/copy';
@@ -184,7 +184,7 @@ export default function GuestOrderPage() {
             <Row label="Tạm tính" value={formatVnd(o.subtotal)} />
             {o.discount > 0 && <Row label="Giảm giá" value={`-${formatVnd(o.discount)}`} green />}
             <Row label="Phí vận chuyển" value={o.shippingFee === 0 ? 'Miễn phí' : formatVnd(o.shippingFee)} valueGreen={o.shippingFee === 0} />
-            <Row label="Thanh toán" value={paymentMethodLabel(o.paymentMethod)} />
+            <Row label="Thanh toán" value={customerPaymentMethodLabel(o.paymentMethod)} />
           </div>
           <div className="mt-3 flex justify-between border-t border-[var(--color-border-subtle)] pt-3 font-bold text-[color:var(--color-text-primary)]">
             <span>Tổng cộng</span>

@@ -121,9 +121,13 @@ const METHOD_LABEL: Record<string, string> = {
   ZALOPAY: 'ZaloPay',
   VNPAY: 'VNPay',
   WALLET: 'Ví Tubu',
-  XU: 'Điểm Xanh (xu cũ)',
+  XU: 'Điểm Xanh',
 };
+/** Mã lạ giữ nguyên (nhân viên vận hành cần thấy mã thật, vd ở bảng đơn thử của admin). */
 export const paymentMethodLabel = (method: string): string => METHOD_LABEL[method] ?? method;
+/** Dành cho KHÁCH: phương thức lạ (mã mới chưa có nhãn) không in mã tiếng Anh ra, nói chung chung. */
+export const UNKNOWN_PAYMENT_METHOD_LABEL = 'Phương thức khác';
+export const customerPaymentMethodLabel = (method: string): string => METHOD_LABEL[method] ?? UNKNOWN_PAYMENT_METHOD_LABEL;
 
 const PAYMENT_STATUS_LABEL: Record<string, string> = {
   UNPAID: 'Chưa thanh toán',
