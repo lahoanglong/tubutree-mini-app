@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const SQL = readFileSync(join(__dirname, '../../../prisma/migrations/20261205030000_tubu_w355_review_image_assessments/migration.sql'), 'utf8');
+const SQL = readFileSync(join(__dirname, '../../../prisma/migrations/20261207150000_tubu_w355_review_image_assessments/migration.sql'), 'utf8');
 const statements = SQL.replace(/--[^\n]*/g, '').split(';').map((s) => s.trim()).filter(Boolean);
 
-describe('migration 20261205030000_tubu_w355_review_image_assessments: chỉ thêm', () => {
+describe('migration 20261207150000_tubu_w355_review_image_assessments: chỉ thêm', () => {
   it('chỉ có CREATE TYPE, CREATE TABLE, CREATE INDEX và một ALTER TABLE ADD CONSTRAINT FK trên bảng mới', () => {
     for (const s of statements) {
       expect(/^(SET LOCAL lock_timeout = '5s'|CREATE TYPE|CREATE TABLE|CREATE (UNIQUE )?INDEX|ALTER TABLE "review_image_assessments" ADD CONSTRAINT)/.test(`${s}`)).toBe(true);
