@@ -50,8 +50,8 @@ export function PriceTag({ value, compareAt, flash, size = 'md', tone = 'default
     <span
       style={{
         display: 'inline-flex',
-        // Hàng ngang: giá gạch không vừa thì xuống dòng thứ hai và dòng đó bị cắt nguyên cả khối (chiều cao tối đa bằng dòng giá), nên khách thấy giá đủ số hoặc không thấy giá gạch, không bao giờ thấy "1.285.…".
-        ...(stack ? { flexDirection: 'column', alignItems: 'flex-start', gap: 0 } : { alignItems: 'baseline', gap: 6, minWidth: 0, flexWrap: 'wrap', overflow: 'hidden', maxHeight: `var(--type-${variant}-lh)` }),
+        // Hàng ngang: giá gạch không vừa thì xuống dòng thứ hai và dòng đó bị cắt nguyên cả khối (chiều cao tối đa bằng dòng giá = cỡ chữ × hệ số dòng: `--type-*-lh` là số không đơn vị nên không đứng một mình làm chiều cao), nên khách thấy giá đủ số hoặc không thấy giá gạch, không bao giờ thấy "1.285.…".
+        ...(stack ? { flexDirection: 'column', alignItems: 'flex-start', gap: 0 } : { alignItems: 'baseline', gap: 6, minWidth: 0, flexWrap: 'wrap', overflow: 'hidden', maxHeight: `calc(var(--type-${variant}-size) * var(--type-${variant}-lh))` }),
         ...style,
       }}
       {...rest}

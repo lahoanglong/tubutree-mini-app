@@ -20,7 +20,9 @@ describe('PriceTag: giá gạch trên một triệu không bao giờ bị cắt 
     const c = mount(<PriceTag value={990_000} compareAt={1_285_000} size="tile" />).container;
     expect(root(c).style.flexWrap).toBe('wrap');
     expect(root(c).style.overflow).toBe('hidden');
-    expect(root(c).style.maxHeight).toBe('var(--type-price-tile-lh)');
+    // --type-*-lh là hệ số không đơn vị (vd 1.25): `max-height: var(--type-price-tile-lh)` hợp lệ về cú pháp nhưng vô hiệu lúc tính, nên phải nhân với cỡ chữ.
+    expect(root(c).style.maxHeight).toBe('calc(var(--type-price-tile-size) * var(--type-price-tile-lh))');
+    expect(root(c).style.maxHeight).not.toBe('var(--type-price-tile-lh)');
   });
 
   it.each([1_285_000, 1_120_000, 1_080_000, 1_020_000])('%s: giá gạch giữ trọn số trong DOM', (compareAt) => {
