@@ -67,7 +67,16 @@ describe('storyProductWithoutLead', () => {
   const p = { images: ['a.jpg', 'b.jpg'], thumbnail: 'a.jpg', name: 'x' };
   it('không ảnh tách nền: bỏ ảnh đầu của thư viện', () => {
     expect(storyProductWithoutLead(p, { cutoutUrl: undefined })).toEqual({ images: ['b.jpg'], thumbnail: 'b.jpg', name: 'x' });
-    expect(storyProductWithoutLead({ images: ['a.jpg'], thumbnail: 'a.jpg' }, null)).toEqual({ images: [], thumbnail: null });
+  });
+  it('một ảnh, không ảnh tách nền: giữ nguyên ảnh thật, không để khối rơi về ô giữ chỗ', () => {
+    const one = { images: ['a.jpg'], thumbnail: 'a.jpg' };
+    expect(storyProductWithoutLead(one, null)).toBe(one);
+    expect(storyProductWithoutLead(one, { cutoutUrl: undefined })).toBe(one);
+    expect(storyProductWithoutLead(one, null).images).toEqual(['a.jpg']);
+  });
+  it('không ảnh nào: giữ nguyên (không dựng thêm ảnh)', () => {
+    const none = { images: [] as string[], thumbnail: null };
+    expect(storyProductWithoutLead(none, null)).toBe(none);
   });
   it('có ảnh tách nền: giữ nguyên', () => {
     expect(storyProductWithoutLead(p, { cutoutUrl: 'cut.png' })).toBe(p);
