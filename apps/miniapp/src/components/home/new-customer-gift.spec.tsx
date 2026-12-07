@@ -88,20 +88,22 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
     expect(region).not.toHaveTextContent('Đặt định kỳ giảm 17% mỗi đơn');
   });
 
-  it('thu gọn là MỘT hàng cao đúng HOME_GIFT_HEIGHT (64): biểu tượng, tiêu đề, câu lợi ích cắt "…" một dòng và nút cùng hàng; không dòng thứ ba', async () => {
+  it('thu gọn là một hàng cao ít nhất HOME_GIFT_HEIGHT (64): câu lợi ích xuống dòng chứ không cắt "…", đơn tối thiểu của mã luôn đọc được ở máy hẹp', async () => {
     renderGift();
     const region = await section();
     const headline = Array.from(region.querySelectorAll<HTMLElement>('div')).find((d) => d.textContent === 'Mã 25.000đ · cho đơn từ 150.000đ')!;
     const cta = Array.from(region.querySelectorAll('button')).find((b) => b.textContent?.includes('Chọn sản phẩm'))!;
     expect(HOME_GIFT_HEIGHT).toBe(64);
-    expect(headline).toHaveStyle({ whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' });
+    expect(headline.style.whiteSpace).toBe('');
+    expect(headline.style.textOverflow).toBe('');
+    expect(headline.style.overflow).toBe('');
     expect(headline.style.getPropertyValue('-webkit-line-clamp')).toBe('');
-    // Nút nằm cùng hàng với chữ: cha chung là hàng cao cố định 64, không phải khối chữ.
+    // Nút nằm cùng hàng với chữ: cha chung là hàng, không phải khối chữ. Hàng được cao thêm khi chữ cần hơn hai dòng.
     const row = cta.parentElement as HTMLElement;
     expect(row.contains(headline)).toBe(true);
-    expect(row.style.height).toBe(`${HOME_GIFT_HEIGHT}px`);
+    expect(row.style.height).toBe('');
+    expect(row.style.minHeight).toBe(`${HOME_GIFT_HEIGHT}px`);
     expect(row.style.boxSizing).toBe('border-box');
-    expect(region.querySelector('[style*="min-height: 64"]')).toBeNull();
   });
 
   it('nút bật mở chi tiết vẫn có vùng chạm cao 44 và thu gọn không đổi chiều cao hàng', async () => {
@@ -111,8 +113,16 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
     expect(toggle.style.minHeight).toBe('44px');
     const row = toggle.parentElement as HTMLElement;
     await userEvent.click(toggle);
-    expect(row.style.height).toBe(`${HOME_GIFT_HEIGHT}px`);
+    expect(row.style.minHeight).toBe(`${HOME_GIFT_HEIGHT}px`);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('máy hẹp: cột chữ giữ tối thiểu 144px, không đủ chỗ thì nút rớt xuống hàng dưới thay vì bóp tiêu đề và điều kiện', async () => {
+    renderGift();
+    const region = await section();
+    const toggle = within(region).getByRole('button', { name: /Xem quyền lợi/ });
+    expect(toggle.style.flex).toBe('1 1 144px');
+    expect((toggle.parentElement as HTMLElement).style.flexWrap).toBe('wrap');
   });
 
   it('khách chưa có đơn + có voucher: hiện voucher (mức, đơn tối thiểu, hạn) và các lợi ích mua trực tiếp, kể cả Đặt định kỳ vì Mini App đã bật định kỳ; số đọc từ cấu hình', async () => {
