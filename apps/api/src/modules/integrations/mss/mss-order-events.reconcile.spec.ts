@@ -253,15 +253,33 @@ describe('MssOrderEventReconcileService.emailRescueOnce: email xác nhận đơn
     const { svc, queryRaw } = setup({ email: {} });
     await svc.emailRescueOnce(NOW);
     const call = queryRaw.mock.calls[0] as unknown as [TemplateStringsArray, ...unknown[]];
-    const text = call[0].join('?');
+    const text = call[0].join('?').replace(/\s+/g, ' ');
     const values = call.slice(1).flatMap(flat);
 
     expect(text).toContain(`o."recipientRole" = 'buyer'`);
     expect(text).toContain('ORDER BY o."fallbackAt" ASC');
-    expect(text).toMatch(/NOT EXISTS \(\s*SELECT 1 FROM "mss_order_event_outbox" s/);
+    expect(text).toContain('NOT EXISTS ( SELECT 1 FROM "mss_order_event_outbox" s');
     expect(text).toContain(`s."recipientRole" = 'buyer'`);
-    expect(text).toMatch(/e\."channel" = 'EMAIL'/);
-    expect(text).toMatch(/o\."status" = 'RESULT_FAILED'/);
+    expect(text).toContain(`e."channel" = 'EMAIL'`);
+    // các nhánh chọn: tin Zalo MSS không tới khách (bỏ qua không phải do bị thay, hỏng, chết, hết hạn/mất), rồi đường lui ZNS lỗi hẳn hoặc chỉ trong app đã chốt
+    for (const fragment of [
+      `o."status" = 'RESULT_FAILED'`,
+      `o."status" = 'RESULT_SKIPPED' AND (o."resultReason" IS NULL OR o."resultReason" NOT IN (?))`,
+      `o."status" = 'DEAD' AND o."resultReason" IS DISTINCT FROM 'event_id_reused'`,
+      `o."status" = 'EXPIRED' AND (o."resultReason" = 'mss_lost'`,
+      `o."fallbackAt" >= (?::timestamptz AT TIME ZONE 'UTC')`,
+      `o."expiresAt" >= (?::timestamptz AT TIME ZONE 'UTC')`,
+      `o."fallbackAt" <= (?::timestamptz AT TIME ZONE 'UTC')`,
+      `o."fallbackChannel" = 'ZNS'`,
+      `o."fallbackChannel" = 'IN_APP_ONLY'`,
+      `z."channel" = 'ZNS' AND z."status" = 'FAILED'`,
+      `z."status" IN ('PENDING', 'RETRYING', 'SENT')`,
+      `z."payload" ->> 'dedupeKey' = 'mss:' || o."eventId"`,
+      `'mss:' || o."eventId" || ':failed:'`,
+      `e."payload" ->> 'dedupeKey' = 'order-email:' || ord."code"`,
+    ]) {
+      expect(text).toContain(fragment);
+    }
 
     // loại sự kiện có email
     expect(values).toEqual(expect.arrayContaining(['order.created', 'order.payment_confirmed']));
@@ -278,7 +296,10 @@ describe('MssOrderEventReconcileService.emailRescueOnce: email xác nhận đơn
     expect(values).toEqual(expect.arrayContaining(['superseded', 'out_of_order', 'duplicate_type']));
     // khoá chống gửi đôi email theo mẫu thật
     expect(values).toContain(ORDER_CONFIRM_EMAIL_TEMPLATE);
-    // mốc giờ UTC tường minh: cửa sổ 24 giờ, hạn sống còn 15 phút, IN_APP chốt đủ 2 phút
+    // mốc giờ UTC tường minh: cửa sổ 24 giờ, hạn sống còn 15 phút, IN_APP chốt đủ 2 phút (giá trị cố định, không chỉ theo hằng của chính mã)
+    expect(MSS_EMAIL_AFTER_ZNS_WINDOW_MS).toBe(24 * 3_600_000);
+    expect(MSS_FALLBACK_ZNS_GRACE_MS).toBe(15 * 60_000);
+    expect(MSS_EMAIL_IN_APP_RESCUE_AFTER_MS).toBe(2 * 60_000);
     expect(values).toContain(new Date(NOW - MSS_EMAIL_AFTER_ZNS_WINDOW_MS).toISOString());
     expect(values).toContain(new Date(NOW - MSS_FALLBACK_ZNS_GRACE_MS).toISOString());
     expect(values).toContain(new Date(NOW - MSS_EMAIL_IN_APP_RESCUE_AFTER_MS).toISOString());
