@@ -88,7 +88,8 @@ export default function MiniBasketCart({
       <Button fullWidth size="lg" variant="secondary" loading={pending || phase === 'loading'} disabled={soldOut} onPress={added ? () => router.push(CART_PATH) : add}>
         {added ? gameCopy('basket.viewCart') : head.add}
       </Button>
-      <div role="status" aria-live="polite" data-testid={`${head.testid}-status`}>
+      {/* Lỗi là phần tử mới (key đổi) để trình đọc màn hình ngắt và đọc ngay; thành công và vùng trống giữ status lịch sự. */}
+      <div key={error ? 'error' : 'info'} role={error ? 'alert' : 'status'} aria-live={error ? undefined : 'polite'} data-testid={`${head.testid}-status`}>
         {lines.map((l) => (
           <Text key={l} variant="body-sm" tone={error ? 'danger' : 'secondary'} as="p">
             {l}

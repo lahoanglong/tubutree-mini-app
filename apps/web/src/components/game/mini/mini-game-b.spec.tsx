@@ -56,6 +56,21 @@ afterEach(() => {
 });
 
 describe('MiniBasketCart (web)', () => {
+  it('lỗi mạng khi thêm giỏ: vùng báo là role="alert" (ngắt đọc), bấm lại được; lời thành công vẫn là role="status"', async () => {
+    mocks.get.mockRejectedValueOnce(new Error('offline'));
+    mounted = render(<MiniBasketCart products={SET} />);
+    expect(q('mini-basket-status')?.getAttribute('role')).toBe('status');
+    click(buttonByText(gameCopy('basket.add')));
+    await waitFor(() => expect(q('mini-basket-status')?.textContent).toContain(gameCopy('basket.error')));
+    expect(q('mini-basket-status')?.getAttribute('role')).toBe('alert');
+    expect(buttonByText(gameCopy('basket.add'))).not.toBeNull();
+    mocks.get.mockResolvedValue({ data: [catalog('nuoc-rua-chen'), catalog('giam-gao'), catalog('khan-lau')], total: 3 });
+    mocks.post.mockResolvedValue({ ok: true });
+    click(buttonByText(gameCopy('basket.add')));
+    await waitFor(() => expect(q('mini-basket-status')?.textContent).toContain(gameCopy('basket.added', { n: 3 })));
+    expect(q('mini-basket-status')?.getAttribute('role')).toBe('status');
+  });
+
   it('một món hết hàng: một lệnh thêm giỏ cho hai món còn hàng, báo tên món hết, nút thành "Xem giỏ hàng", không gọi API game', async () => {
     mocks.get.mockResolvedValue({ data: [catalog('nuoc-rua-chen'), catalog('giam-gao', false), catalog('khan-lau')], total: 3 });
     mocks.post.mockResolvedValue({ ok: true });

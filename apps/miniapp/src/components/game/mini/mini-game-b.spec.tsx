@@ -232,6 +232,15 @@ describe('MiniBasketCart (Mini App)', () => {
     await waitFor(() => expect(screen.getByTestId('mini-basket-status')).toHaveTextContent(gameCopy('basket.error')));
     expect(screen.getByRole('button', { name: gameCopy('basket.add') })).not.toBeDisabled();
   });
+
+  it('lỗi mạng khi thêm giỏ: vùng báo là role="alert", không phải status', async () => {
+    mocks.get.mockRejectedValue(new Error('offline'));
+    render(wrap(<MiniBasketCart products={SET} game="basket" />));
+    expect(screen.getByTestId('mini-basket-status')).toHaveAttribute('role', 'status');
+    fireEvent.click(screen.getByRole('button', { name: gameCopy('basket.add') }));
+    await waitFor(() => expect(screen.getByTestId('mini-basket-status')).toHaveTextContent(gameCopy('basket.error')));
+    expect(screen.getByTestId('mini-basket-status')).toHaveAttribute('role', 'alert');
+  });
 });
 
 describe('LearnedProducts (Mini App)', () => {
