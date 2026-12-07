@@ -893,7 +893,10 @@ export class LoyaltyService {
     };
   }
 
-  /** Coupon khả dụng cho user: PUBLIC + đúng hạng + mã CLAIM đã nhận, còn hạn, chưa hết lượt cá nhân, chưa hết tổng lượt của mã. */
+  /**
+   * Coupon khả dụng cho user: PUBLIC + đúng hạng + mã CLAIM đã nhận, còn hạn, chưa hết lượt cá nhân, chưa hết tổng lượt của mã.
+   * `includeExhausted`: không lọc tổng lượt (chỉ dùng cho couponPreviews; previewMany/validateAndCompute/redeemInTx vẫn chặn).
+   */
   async getAvailableCoupons(userId: string, known: { user?: User; hasPriorOrder?: boolean; includeExhausted?: boolean } = {}) {
     const user = known.user ?? (await this.prisma.user.findUniqueOrThrow({ where: { id: userId } }));
     const now = new Date();

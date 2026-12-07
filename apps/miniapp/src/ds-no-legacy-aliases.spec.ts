@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
  * --radius-sm/md/lg/xl/full, --shadow-xs/sm/md/lg, --dealer-*, --clay-200/800) và không có hex/rgb thô.
  *
  * Bộ so khớp giữ đồng bộ với scripts/uiux/static-scan.mjs (LEGACY, HEX, RGB) để guard và số đo
- * static-scan không lệch nhau. --shadow-card, --font-body, --safe-*, --dur-*, --ease-out vẫn được định
+ * static-scan không lệch nhau. --safe-*, --dur-base/slow/press/release/story, --ease-out vẫn được định
  * nghĩa ở đầu css/tokens.css (còn dùng bởi component) nên không bị cấm.
  */
 const SRC_ROOT = fileURLToPath(new URL('./', import.meta.url));

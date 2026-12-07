@@ -1774,6 +1774,7 @@ describe('CheckoutService — trần giảm gộp voucher + Điểm Xanh ≤ 20%
       ]),
     );
     const res = await svc.couponPreviews('u1', {} as never);
+    expect((loyalty as unknown as { getAvailableCoupons: jest.Mock }).getAvailableCoupons).toHaveBeenCalledWith('u1', { includeExhausted: true });
     expect(res.coupons).toEqual([
       { code: 'GIAM50K', eligible: true, discount: 20_000, cappedFrom: 50_000 },
       { code: 'GIAM10K', eligible: true, discount: 10_000 },

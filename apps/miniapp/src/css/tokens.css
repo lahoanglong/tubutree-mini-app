@@ -9,7 +9,7 @@
 
 /* Biến tiện ích riêng của miniapp (safe-area, nhịp chuyển động, font đọc dài, bóng thẻ) cho .tubu-*,
  * .page và component. KHÔNG khai báo lại họ tên v1 (--neutral-*, --primary-*, --radius-md...):
- * ds-no-legacy-aliases.spec.ts chặn. Màu thô còn lại (shimmer, pulse, chấm ảnh) gom ở khối dưới. */
+ * ds-no-legacy-aliases.spec.ts chặn. Màu thô còn lại (shimmer, chấm ảnh) gom ở khối dưới. */
 /* Phông dự phòng chỉnh cỡ theo Inter (số đo công bố của Inter so với Arial), cùng số với apps/web/src/app/globals.css: trong lúc Inter chưa tải
  * xong trên WebView Zalo, chữ chiếm gần đúng bề rộng và chiều cao cuối cùng nên lúc đổi phông trang ít xê dịch. design-tokens khai ngăn xếp
  * `'Inter', system-ui` không có chỗ cho nó, nên khai lại `--font-ui` ở đây (file này nạp sau design-tokens). font-inter-fallback-sync.spec.ts giữ hai bản khớp. */
@@ -37,12 +37,9 @@
   --font-display: 'Fraunces', 'Fraunces Fallback', 'Georgia', serif;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --shadow-card: var(--elevation-1);
-  --dur-fast: var(--p-dur-tap);
   --dur-base: var(--p-dur-enter);
   --dur-slow: var(--p-dur-emphasize);
   --ease-out: var(--p-ease-out);
-  --font-body: var(--font-ui);
   --dur-press: var(--p-dur-press);
   --dur-release: var(--p-dur-release);
   --ease-spring: var(--p-ease-spring);
@@ -54,8 +51,6 @@
    * mục đích), nên định nghĩa tại đây để code chỉ tham chiếu tên, không rải rgba() thô. */
   --color-skeleton-shimmer: rgba(255, 255, 255, 0.65);
   --color-media-dot-idle: rgba(255, 255, 255, 0.85);
-  --color-pulse-ring: rgba(224, 140, 28, 0.35);
-  --color-pulse-ring-end: rgba(224, 140, 28, 0);
   /* Nền chuyển sắc của ảnh đại diện (components/ui/avatar.tsx), giữ đúng màu mặc định của Avatar zmp-ui mà component đó thay. */
   --color-avatar-gradient-from: #34b764;
   --color-avatar-gradient-to: #99e5b5;
