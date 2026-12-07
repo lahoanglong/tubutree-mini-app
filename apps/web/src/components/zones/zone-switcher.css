@@ -1,0 +1,18 @@
+/* Thanh chuyển khu. 'neutral' dùng màu của web chung; 'floral' mượn biến --fz-* nên chỉ dùng trong .fz-root. Tab cao ≥ 44px. */
+.zs { padding: 0.75rem 1rem 0; }
+@media (min-width: 768px) { .zs { padding-left: 0; padding-right: 0; } }
+.zs-tabs { display: flex; gap: 0.25rem; overflow-x: auto; scrollbar-width: none; }
+.zs-tabs::-webkit-scrollbar { display: none; }
+.zs-tab { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 1rem; border-radius: 999px; font-size: 0.875rem; white-space: nowrap; text-decoration: none; }
+.zs-next { margin: 0.25rem 0 0; font-size: 0.8125rem; }
+.zs-next a { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: underline; text-underline-offset: 3px; }
+
+.zs-neutral .zs-tab { color: #44403c; border: 1px solid #e7e5e4; background: #fff; }
+.zs-neutral .zs-tab[aria-current='page'] { background: #1c1917; border-color: #1c1917; color: #fff; }
+.zs-neutral .zs-next a { color: #57534e; }
+
+.zs-floral { padding-top: 1.25rem; padding-left: 0; padding-right: 0; }
+.zs-floral .zs-tab { font-family: var(--fz-serif); color: var(--fz-mute); border: 1px solid var(--fz-hair); background: transparent; }
+.zs-floral .zs-tab[aria-current='page'] { color: var(--fz-ivory); background: var(--fz-botanical); border-color: var(--fz-botanical); }
+.zs-floral .zs-next a { color: var(--fz-rose); font-family: var(--fz-serif); font-style: italic; }
+.zs-tab:focus-visible, .zs-next a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

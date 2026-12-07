@@ -48,6 +48,21 @@ describe('/hoa-tuoi', () => {
   });
 });
 
+describe('FlowerZoneView: thanh chuyển khu', () => {
+  it('không truyền tab (cờ khu tắt hoặc chỉ khu hoa): không có thanh chuyển khu', () => {
+    const { container } = render(<FlowerZoneView products={[]} />);
+    expect(container.querySelector('[data-testid="zone-switcher"]')).toBeNull();
+  });
+  it('có tab: thanh nằm trong .fz-root (dùng màu của khu hoa), Hoa là trang hiện tại', () => {
+    const tabs = [{ key: 'main' as const, label: 'Homecare' }, { key: 'flower' as const, label: 'Hoa' }];
+    const { container } = render(<FlowerZoneView products={[]} zoneTabs={tabs} />);
+    const sw = container.querySelector('[data-testid="zone-switcher"]');
+    expect(container.querySelector('[data-testid="flower-zone"]')?.contains(sw)).toBe(true);
+    expect(sw?.getAttribute('data-zone-current')).toBe('flower');
+    expect(sw?.classList.contains('zs-floral')).toBe(true);
+  });
+});
+
 describe('FlowerZoneView', () => {
   it('có nhãn đối tác đúng chữ, một h1, thẻ sản phẩm dẫn tới trang sản phẩm', () => {
     const { container } = render(<FlowerZoneView products={[PRODUCT]} />);
