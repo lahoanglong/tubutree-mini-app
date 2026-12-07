@@ -1742,6 +1742,7 @@ describe('ProductReviews (web) — sắp xếp đánh giá (W162)', () => {
     }
     expect(mocks.sortCalls.map((x) => [x.cursor, x.sort])).toContainEqual(['cur-s99', 'rating_desc']);
     expect(mocks.sortCalls.every((x) => x.sort === 'rating_desc')).toBe(true);
-  });
+    // Dựng 100 đánh giá rồi lặp "Xem thêm" tới 25 lần: quá 5 giây mặc định trên runner CI chậm (07/12, 1/1131 tệp đỏ vì quá giờ). Chỉ nới giờ, không đổi ca.
+  }, 30_000);
 });
 
