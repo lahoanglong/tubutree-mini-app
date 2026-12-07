@@ -279,6 +279,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Hàng của gian hàng khu hiện lại trong danh sách chung như mọi sản phẩm công khai khác.',
   },
   {
+    key: 'zones.food_enabled',
+    label: 'Khu thực phẩm: giao diện chợ tươi + "Giao bởi Chợ Deli"',
+    description: 'Khu thực phẩm có giao diện chợ tươi riêng, nhãn "Giao bởi Chợ Deli" trên thẻ món và dải khung giờ giao. Chỉ có tác dụng khi "Khu hàng riêng" cũng bật và khu thực phẩm có gian hàng mở được.',
+    fallback: false,
+    onWarning: 'Trang gian hàng của khu thực phẩm đổi sang giao diện chợ tươi và hiện nhãn "Giao bởi Chợ Deli". Giá, giỏ hàng và đơn hàng không đổi.',
+    offWarning: 'Khu thực phẩm về lưới chợ thường, không còn nhãn "Giao bởi Chợ Deli".',
+  },
+  {
     key: 'food.sync.enabled',
     label: 'Đồng bộ thực đơn Chodeli',
     description: 'Cho phép lệnh chodeli:sync --apply ghi thực đơn Chodeli vào gian hàng đối tác: sản phẩm mới ở trạng thái chờ duyệt (khách chưa thấy), cập nhật giá và tên, tắt món rời thực đơn. Lệnh chạy thử không ghi gì và không cần cờ này.',

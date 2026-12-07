@@ -146,3 +146,40 @@ describe('StorefrontViewPage — gian hàng khu kiểu chợ (TB-84)', () => {
     }
   });
 });
+
+describe('StorefrontViewPage — khu thực phẩm "Giao bởi Chợ Deli" (cờ zones.food_enabled)', () => {
+  const FOOD = { zoneCards: [{ key: 'food', slug: 'an-ngon' }], foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' }, zoneCutoff: '10:00' };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.fetchFlash.mockResolvedValue([]);
+    mocks.getPublicStorefront.mockImplementation(async (slug: string) => storefront(slug));
+  });
+
+  it('cờ bật: giao diện chợ tươi, đầu trang có nhãn đối tác và MỌI thẻ món mang nhãn "Giao bởi Chợ Deli"', async () => {
+    mocks.getPublicConfig.mockResolvedValue(FOOD);
+    const { container } = renderPage('an-ngon');
+    await waitFor(() => expect(container.querySelector('[data-fresh-market-hero]')).not.toBeNull());
+    expect(container.querySelector('[data-zone-theme="fresh-market"]')).not.toBeNull();
+    expect(screen.getByText('Bếp nhà tươi sạch')).toBeTruthy();
+    const cards = container.querySelectorAll('[data-zone-market] li');
+    expect(cards.length).toBe(2);
+    for (const li of Array.from(cards)) expect(li.querySelector('.tubu-fm-card-badge')?.textContent).toBe('Giao bởi Chợ Deli');
+    expect(container.querySelector('[data-zone-cutoff]')).not.toBeNull();
+  });
+
+  it('cờ tắt (API không trả foodZone): khu giữ lưới chợ thường, không giao diện chợ tươi, không nhãn', async () => {
+    mocks.getPublicConfig.mockResolvedValue({ zoneCards: FOOD.zoneCards, zoneCutoff: '10:00' });
+    const { container } = renderPage('an-ngon');
+    await waitFor(() => expect(container.querySelector('[data-zone-market]')).not.toBeNull());
+    expect(container.querySelector('[data-zone-theme]')).toBeNull();
+    expect(container.querySelector('[data-fresh-market-hero]')).toBeNull();
+    expect(container.querySelector('.tubu-fm-card-badge')).toBeNull();
+  });
+
+  it('khu quà tặng (không phải food) dù có foodZone: không đổi giao diện', async () => {
+    mocks.getPublicConfig.mockResolvedValue({ ...FOOD, zoneCards: [{ key: 'gifts', slug: 'an-ngon' }] });
+    const { container } = renderPage('an-ngon');
+    await waitFor(() => expect(container.querySelector('[data-zone-market]')).not.toBeNull());
+    expect(container.querySelector('[data-zone-theme]')).toBeNull();
+  });
+});

@@ -533,3 +533,28 @@ describe('buildPublicConfig — reviewUploadSigned (client bỏ gọi ký khi t�
     expect(cfg.chat).toBeDefined();
   });
 });
+
+describe('buildPublicConfig — foodZone (khu thực phẩm B2C, Giao bởi Chợ Deli)', () => {
+  const ZONES = { 'zones.enabled': true, 'catalog.zone_storefronts': { food: 'sf_food' } };
+  const slugs = async (ids: string[]) => new Map(ids.filter((id) => id === 'sf_food').map((id) => [id, 'an-ngon'] as [string, string]));
+  const withZones = (stored: Record<string, unknown>) =>
+    buildPublicConfig({ get: jest.fn(async (key: string, fallback?: unknown) => (key in stored ? stored[key] : fallback)) } as never, undefined, undefined, slugs);
+
+  it('mặc định tắt: không có khoá foodZone dù khu hàng đã bật', async () => {
+    expect(await withZones(ZONES)).not.toHaveProperty('foodZone');
+    expect(await withZones({ ...ZONES, 'zones.food_enabled': 'true' })).not.toHaveProperty('foodZone');
+    expect(await withZones({ ...ZONES, 'zones.food_enabled': false })).not.toHaveProperty('foodZone');
+  });
+
+  it('cờ food bật nhưng khu hàng tắt hoặc khu food không có gian hàng mở được: không có foodZone', async () => {
+    expect(await withZones({ 'zones.food_enabled': true })).not.toHaveProperty('foodZone');
+    expect(await withZones({ ...ZONES, 'zones.enabled': false, 'zones.food_enabled': true })).not.toHaveProperty('foodZone');
+    expect(await withZones({ 'zones.enabled': true, 'zones.food_enabled': true, 'catalog.zone_storefronts': { gifts: 'sf_gifts' } })).not.toHaveProperty('foodZone');
+  });
+
+  it('cả hai cờ bật và khu food mở được: trả đối tác CHODELI và nhãn đúng chữ', async () => {
+    const cfg = await withZones({ ...ZONES, 'zones.food_enabled': true });
+    expect(cfg.foodZone).toEqual({ partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' });
+    expect(cfg.zoneCards).toEqual([{ key: 'food', slug: 'an-ngon' }]);
+  });
+});

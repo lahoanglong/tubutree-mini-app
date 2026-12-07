@@ -32,6 +32,7 @@ import { useTabParam } from '../hooks/use-tab-param';
 import { ShopCategoriesTab } from '../components/shop-page/shop-categories-tab';
 import { ShopProductsTab } from '../components/shop-page/shop-products-tab';
 import { StorefrontTrustChips } from '../components/shop-page/storefront-trust-chips';
+import { FreshMarketHero } from '../components/shop-page/fresh-market-hero';
 import { ZoneCutoffStrip, ZoneMarketGrid } from '../components/shop-page/zone-market-grid';
 import { usePublicConfig } from '../hooks/use-public-config';
 
@@ -92,9 +93,11 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
   const [scopeId, setScopeId] = useState<string | null>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const myReferralCode = useAuthStore((s) => s.user?.referralCode);
-  const { returnWindowDays, zoneCards, zoneCutoff, isSettled: configSettled } = usePublicConfig();
+  const { returnWindowDays, zoneCards, zoneCutoff, foodZone, isSettled: configSettled } = usePublicConfig();
   // Gian hàng khu = slug nằm trong `zoneCards` của cấu hình công khai (cờ tắt thì API không trả, nên mọi gian hàng giữ giao diện cũ).
   const isZone = Boolean(zoneCards?.some((c) => c.slug === sf.slug));
+  // Khu thực phẩm có cờ giao diện chợ tươi (zones.food_enabled): API chỉ trả `foodZone` khi cờ bật, cờ tắt thì khu giữ lưới chợ thường.
+  const foodBadge = foodZone && zoneCards?.some((c) => c.slug === sf.slug && c.key === 'food') ? foodZone.badge : null;
   const [waitedOut, setWaitedOut] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setWaitedOut(true), CONFIG_WAIT_MAX_MS);
@@ -177,9 +180,10 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
           <Skeleton style={{ aspectRatio: '3 / 2', minHeight: '12rem', borderRadius: 'var(--radius-control)' }} />
         </Box>
       ) : isZone ? (
-        <div data-zone-body="" style={{ paddingTop: 'var(--space-inset-card)' }}>
+        <div data-zone-body="" data-zone-theme={foodBadge ? 'fresh-market' : undefined} style={{ paddingTop: foodBadge ? undefined : 'var(--space-inset-card)' }}>
+          {foodBadge && <FreshMarketHero badge={foodBadge} />}
           <ZoneCutoffStrip cutoff={zoneCutoff} />
-          <ZoneMarketGrid products={scopedProducts} />
+          <ZoneMarketGrid products={scopedProducts} badge={foodBadge} />
         </div>
       ) : (
         <>

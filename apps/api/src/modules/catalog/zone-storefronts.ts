@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { FOOD_PARTNER_BADGE, FULFILLMENT_PARTNER_CHODELI } from '@tubutree/shared-types';
 
 /**
  * Zone storefronts (TB-82): partner storefronts that sell a separate "zone" (food, gifts) and must not appear in the shared catalog
@@ -12,6 +13,8 @@ export const ZONES_ENABLED_KEY = 'zones.enabled';
 export const ZONE_STOREFRONTS_KEY = 'catalog.zone_storefronts';
 export const ZONE_NAMES = ['food', 'gifts'] as const;
 export const ZONE_CUTOFF_KEY = 'zones.cutoff_time';
+/** Giao diện Fresh-Market + nhãn "Giao bởi Chợ Deli" của khu thực phẩm: tắt mặc định, chỉ có tác dụng khi `zones.enabled` cũng bật. */
+export const ZONE_FOOD_ENABLED_KEY = 'zones.food_enabled';
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -35,6 +38,7 @@ export function zoneStorefrontIds(value: unknown): string[] {
 /** Write rule: an object with only `food` / `gifts`, each a storefront id (or a short list of ids) or empty. */
 export const ZONE_JSON_RULES: Record<string, (value: unknown) => string | null> = {
   [ZONES_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+  [ZONE_FOOD_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
   [ZONE_STOREFRONTS_KEY]: (value) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return 'phải là đối tượng {"food": "<mã gian hàng>", "gifts": "<mã gian hàng>"}';
     for (const [k, v] of Object.entries(value)) {
@@ -95,4 +99,16 @@ export async function zoneCutoffOf(config: { get<T>(key: string, fallback?: T): 
   if ((await config.get<unknown>(ZONES_ENABLED_KEY, false)) !== true) return null;
   const v = await config.get<unknown>(ZONE_CUTOFF_KEY, '');
   return typeof v === 'string' && HHMM.test(v) ? v : null;
+}
+
+export type FoodZoneConfig = { partner: typeof FULFILLMENT_PARTNER_CHODELI; badge: string };
+
+/**
+ * Cấu hình công khai của khu thực phẩm B2C: có khi `zones.enabled` VÀ `zones.food_enabled` đều là boolean true VÀ khu `food` đang có thẻ mở được
+ * (`cards` là kết quả của zoneCardsOf). Thiếu một trong ba thì null và phản hồi công khai không có khoá `foodZone`.
+ */
+export async function foodZoneOf(config: { get<T>(key: string, fallback?: T): Promise<T> }, cards: readonly ZoneCard[]): Promise<FoodZoneConfig | null> {
+  if (!cards.some((c) => c.key === 'food')) return null;
+  if ((await config.get<unknown>(ZONE_FOOD_ENABLED_KEY, false)) !== true) return null;
+  return { partner: FULFILLMENT_PARTNER_CHODELI, badge: FOOD_PARTNER_BADGE };
 }

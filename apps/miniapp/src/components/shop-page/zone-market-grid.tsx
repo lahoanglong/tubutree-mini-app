@@ -24,11 +24,11 @@ export function ZoneCutoffStrip({ cutoff }: { cutoff: string | null | undefined 
 }
 
 /** Lưới 2 cột kiểu chợ cho gian hàng khu: ảnh vuông 1:1 hiện trọn, giá kèm đơn vị (khi tên có). */
-export function ZoneMarketGrid({ products }: { products: readonly ProductCard[] }) {
+export function ZoneMarketGrid({ products, badge }: { products: readonly ProductCard[]; badge?: string | null }) {
   return (
     <ul data-zone-market="" style={GRID}>
       {products.map((p) => (
-        <ZoneMarketCard key={p.id} product={p} />
+        <ZoneMarketCard key={p.id} product={p} badge={badge} />
       ))}
     </ul>
   );

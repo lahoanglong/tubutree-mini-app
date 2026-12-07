@@ -1,0 +1,92 @@
+/* Khu Thực phẩm B2C (Giao bởi Chợ Deli): giao diện chợ tươi riêng, khác Homecare (xanh lá nền trắng) và khu hoa.
+   Bảng màu ấm kiểu chợ: nền kem, chữ xanh rêu đậm (tương phản trên kem ≥ 7:1), nhấn cam cà rốt cho nhãn. Chỉ áp trong [data-zone-theme="fresh-market"]. */
+
+[data-zone-theme='fresh-market'] {
+  --fm-cream: #fbf5e6;
+  --fm-leaf: #2f4a1f;
+  --fm-leaf-soft: #e4ecd2;
+  --fm-carrot: #c4501b;
+  --fm-carrot-soft: #fde6d6;
+  background: var(--fm-cream);
+  padding-bottom: 16px;
+}
+
+.tubu-fm-hero {
+  margin: 0 0 12px;
+  padding: 20px 16px 16px;
+  color: var(--fm-leaf);
+  background:
+    radial-gradient(circle at 12% 120%, var(--fm-carrot-soft) 0 38%, transparent 39%),
+    radial-gradient(circle at 92% -20%, var(--fm-leaf-soft) 0 42%, transparent 43%),
+    var(--fm-cream);
+  border-bottom: 2px dashed var(--fm-leaf-soft);
+}
+
+.tubu-fm-title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.tubu-fm-sub {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--fm-leaf);
+}
+
+.tubu-fm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tubu-fm-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--fm-leaf-soft);
+  color: var(--fm-leaf);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+
+.tubu-fm-partner {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--fm-carrot);
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+}
+
+/* Nhãn đối tác trên thẻ món: nằm dưới giá, không đè lên ảnh. */
+.tubu-fm-card-badge {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--fm-carrot-soft);
+  color: var(--fm-carrot);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 700;
+}
+
+[data-zone-theme='fresh-market'] [data-market-image] {
+  background: #fff;
+  border: 1px solid var(--fm-leaf-soft);
+}
+
+[data-zone-theme='fresh-market'] [data-zone-cutoff] {
+  background: var(--fm-leaf-soft);
+  color: var(--fm-leaf);
+}

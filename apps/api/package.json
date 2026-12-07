@@ -30,7 +30,8 @@
     "campaign:1212-titles": "tsx scripts/set-coupon-titles-1212.ts",
     "clips:import": "tsx scripts/import-shorts.ts",
     "go-live:check": "tsx scripts/go-live-check.ts",
-    "chodeli:sync": "tsx src/modules/integrations/chodeli/chodeli-sync.cli.ts"
+    "chodeli:sync": "tsx src/modules/integrations/chodeli/chodeli-sync.cli.ts",
+    "chodeli:b2c": "tsx src/modules/integrations/chodeli/chodeli-b2c.cli.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
