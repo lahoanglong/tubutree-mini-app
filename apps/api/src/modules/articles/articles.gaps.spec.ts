@@ -79,7 +79,7 @@ describe('ArticlesController (công khai)', () => {
     const topics = { listPublic: jest.fn(), getPublic: jest.fn() };
     const ctl = new ArticlesController(articles as never, topics as never);
     ctl.list({ page: 2, limit: 5, topic: 'me-va-be' } as never);
-    expect(articles.listPublished).toHaveBeenCalledWith(2, 5, 'me-va-be');
+    expect(articles.listPublished).toHaveBeenCalledWith(2, 5, 'me-va-be', undefined);
     ctl.forProduct('dau-goi');
     expect(articles.relatedForProduct).toHaveBeenCalledWith('dau-goi');
     expect(articles.getPublished).not.toHaveBeenCalled();

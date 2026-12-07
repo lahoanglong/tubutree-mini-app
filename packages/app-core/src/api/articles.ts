@@ -62,11 +62,13 @@ export interface ArticlePageQuery {
   page: number;
   limit?: number;
   topic?: string;
+  /** Từ khoá tìm bài (không phân biệt dấu, hoa/thường); rỗng thì không gửi. */
+  q?: string;
 }
 
 // Công khai và cache được: `anonymous` để khách đã đăng nhập không bị preflight CORS/refresh token vì dữ liệu không theo người.
-export const fetchArticlePage = (http: HttpClient, { page, limit = ARTICLE_PAGE_SIZE, topic }: ArticlePageQuery): Promise<ArticlePage> =>
-  http.get<ArticlePage>('/articles', { query: { page: String(page), limit: String(limit), ...(topic ? { topic } : {}) }, anonymous: true });
+export const fetchArticlePage = (http: HttpClient, { page, limit = ARTICLE_PAGE_SIZE, topic, q }: ArticlePageQuery): Promise<ArticlePage> =>
+  http.get<ArticlePage>('/articles', { query: { page: String(page), limit: String(limit), ...(topic ? { topic } : {}), ...(q?.trim() ? { q: q.trim() } : {}) }, anonymous: true });
 
 export const fetchArticle = (http: HttpClient, slug: string): Promise<ArticleDetail> =>
   http.get<ArticleDetail>(`/articles/${encodeURIComponent(slug)}`, { anonymous: true });

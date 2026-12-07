@@ -10,7 +10,7 @@ import { fetchArticlePage, fetchArticleTopics, GUIDE_PAGE_SIZE, GUIDE_SEO, type 
 import { createServerHttp } from '@/lib/core-http-server';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { staticPageJsonLd, staticPageMetadata } from '@/lib/page-seo';
-import { ArticleList } from './article-list';
+import { ArticleSearch } from './article-search';
 import { loadOrEmpty } from './server-fetch';
 
 // Bài mới đăng hay vừa gỡ hiện ra sau tối đa 5 phút (cùng hạn cache công khai của API).
@@ -44,7 +44,7 @@ export default async function GuideListPage() {
           <section aria-labelledby="guide-latest-title">
             <SectionHeader id="guide-latest-title" title={fillCopy('guide.latestTitle')} as="h2" />
             <div className="mt-2">
-              <ArticleList initial={first} />
+              <ArticleSearch initial={first} />
             </div>
           </section>
         ) : (

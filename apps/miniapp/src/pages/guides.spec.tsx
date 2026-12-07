@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -124,5 +124,46 @@ describe('Cẩm nang (Mini): danh sách', () => {
     await waitFor(() => expect(screen.getAllByTestId('guide-card')).toHaveLength(3));
     expect(mocks.get).toHaveBeenCalledWith('/articles', expect.objectContaining({ query: expect.objectContaining({ page: '2', limit: '12' }) }));
     expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
+  });
+});
+
+describe('Cẩm nang (Mini): tìm kiếm', () => {
+  beforeEach(() => vi.clearAllMocks());
+  const type = async (value: string) => {
+    fireEvent.change(await screen.findByRole('searchbox', { name: 'Tìm trong Cẩm nang' }), { target: { value } });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 350));
+    });
+  };
+  const queries = () => mocks.get.mock.calls.filter((c) => c[0] === '/articles').map((c) => c[1]?.query as Record<string, string>);
+
+  it('gõ chữ: chờ 300ms rồi gọi /articles kèm q (đã bỏ khoảng trắng thừa), ẩn lưới chủ đề, hiện kết quả', async () => {
+    mocks.get.mockImplementation(async (path: string, opts?: { query?: { q?: string; page?: string } }) => {
+      if (path === '/articles/topics') return TOPICS;
+      return opts?.query?.q ? page([7], 1, 1) : page([1, 2, 3], 1, 3);
+    });
+    renderPage();
+    expect(await screen.findAllByTestId('guide-card')).toHaveLength(3);
+    expect(queries().every((q) => q.q === undefined)).toBe(true);
+    await type('  rua rau ');
+    await waitFor(() => expect(screen.getAllByTestId('guide-card')).toHaveLength(1));
+    expect(queries().some((q) => q.q === 'rua rau')).toBe(true);
+    expect(screen.queryByRole('region', { name: 'Chủ đề' })).toBeNull();
+  });
+
+  it('không có bài khớp: câu rỗng nêu từ khoá + gợi ý bài mới nhất; "Xoá tìm kiếm" quay về danh sách và chủ đề', async () => {
+    mocks.get.mockImplementation(async (path: string, opts?: { query?: { q?: string } }) => {
+      if (path === '/articles/topics') return TOPICS;
+      return opts?.query?.q ? page([], 1, 0) : page([1, 2, 3], 1, 3);
+    });
+    renderPage();
+    await screen.findAllByTestId('guide-card');
+    await type('xyz');
+    const empty = await screen.findByTestId('guide-search-empty');
+    expect(empty).toHaveTextContent('Chưa có bài nào khớp “xyz”');
+    expect(within(empty).getAllByTestId('guide-card')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá tìm kiếm' }));
+    await waitFor(() => expect(screen.queryByTestId('guide-search-empty')).toBeNull());
+    expect(await screen.findByRole('region', { name: 'Chủ đề' })).toBeInTheDocument();
   });
 });

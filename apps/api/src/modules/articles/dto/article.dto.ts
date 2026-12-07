@@ -104,4 +104,6 @@ export class ArticleSeoDraftDto {
 
 export class ArticleListQuery extends PaginationQuery {
   @IsOptional() @Trim() @IsString() @MaxLength(80) topic?: string;
+  /** Từ khoá tìm trong tiêu đề, mô tả, từ khoá chính và tên chủ đề; không phân biệt dấu và hoa/thường. */
+  @IsOptional() @Trim() @IsString() @MaxLength(80) q?: string;
 }

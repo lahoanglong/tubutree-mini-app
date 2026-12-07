@@ -20,7 +20,7 @@ export class ArticlesController {
   @PublicCache('STATIC')
   @Get()
   list(@Query() q: ArticleListQuery) {
-    return this.articles.listPublished(q.page, q.limit, q.topic);
+    return this.articles.listPublished(q.page, q.limit, q.topic, q.q);
   }
 
   /** Slug + ngày sửa nội dung của mọi bài đã đăng, cho sitemap. */

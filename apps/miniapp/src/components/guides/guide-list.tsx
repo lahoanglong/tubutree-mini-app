@@ -16,12 +16,12 @@ const STALE_MS = 5 * 60_000;
 const SKELETON_ROWS = 3;
 
 /** Danh sách bài của Cẩm nang (cả kho hoặc một chủ đề): "Xem thêm" tải từng trang 12 bài, bài trùng giữa hai trang được bỏ. */
-export function GuideList({ topic, empty }: { topic?: string; empty: ReactNode }) {
+export function GuideList({ topic, empty, q }: { topic?: string; empty: ReactNode; q?: string }) {
   const navigate = useNavigate();
   const [pages, setPages] = useState(1);
   const results = useQueries({
     queries: Array.from({ length: pages }, (_, i) => ({
-      ...articlePageQuery(coreHttp, { page: i + 1, limit: ARTICLE_PAGE_SIZE, ...(topic ? { topic } : {}) }),
+      ...articlePageQuery(coreHttp, { page: i + 1, limit: ARTICLE_PAGE_SIZE, ...(topic ? { topic } : {}), ...(q ? { q } : {}) }),
       staleTime: STALE_MS,
     })),
   });
