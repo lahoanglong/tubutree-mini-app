@@ -181,6 +181,16 @@ export default function NotificationsPage() {
     onSettled: (_res, err) => settleRead(err !== null),
   });
   const unreadCount = summaryUnread ?? list?.filter((n) => n.status !== 'READ').length ?? 0;
+  // Lệnh hết giờ mà máy chủ đã xoá xong: lần tải lại bỏ hết tin đã đọc, nút biến mất mà lời báo còn lại, không còn gì để thử lại.
+  const hasRead = list?.some((n) => n.status === 'READ') ?? false;
+  useEffect(() => {
+    if (!hasRead) setClearReadError(null);
+  }, [hasRead]);
+  // Đóng chi tiết hay chọn tin khác thì bỏ lời báo xoá cũ: mở lại đúng tin đó không được hiện lại lỗi của lần trước.
+  const selectedId = selected?.id ?? null;
+  useEffect(() => {
+    setDeleteError(null);
+  }, [selectedId]);
   // Hết tin chưa đọc thì lỗi cũ hết ý nghĩa: bỏ hẳn, nếu không khi có tin mới khối "Thử lại" của lần trước sống lại.
   useEffect(() => {
     if (unreadCount === 0) setReadAllError(null);

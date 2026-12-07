@@ -290,6 +290,16 @@ export default function NotificationsPage() {
     onSettled: (_res, err) => settleRead(err),
   });
   const unreadCount = summaryUnread ?? list?.filter((n) => n.status !== 'READ').length ?? 0;
+  // Lệnh hết giờ mà máy chủ đã xoá xong: lần tải lại bỏ hết tin đã đọc, nút biến mất mà lời báo còn lại, không còn gì để thử lại.
+  const hasRead = list?.some((n) => n.status === 'READ') ?? false;
+  useEffect(() => {
+    if (!hasRead) setClearReadError(null);
+  }, [hasRead]);
+  // Đóng chi tiết hay chọn tin khác thì bỏ lời báo xoá cũ: mở lại đúng tin đó không được hiện lại lỗi của lần trước.
+  const selectedId = selectedNotif?.id ?? null;
+  useEffect(() => {
+    setDeleteError(null);
+  }, [selectedId]);
 
   // Sync với popstate (nút back cứng / vuốt back của Zalo) để đóng detail overlay khi back
   useEffect(() => {
