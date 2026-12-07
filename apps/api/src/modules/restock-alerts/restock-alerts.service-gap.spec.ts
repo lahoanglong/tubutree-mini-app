@@ -151,9 +151,9 @@ describe('RestockAlertsDispatcher.dispatchRun (gửi, trả về chờ, đặt t
     };
     const claimLimits: number[] = [];
     tx.$queryRaw.mockImplementation(async (_s: TemplateStringsArray, ...a: unknown[]) => {
-      // tham số UPDATE: [notifiedAt, roundId, variationId, round.startedAt, limit, variationId]
-      claimLimits.push(Number(a[4]));
-      return claimed[String(a[2])] ?? [];
+      // tham số CTE claim: [variationId, round.startedAt, limit, notifiedAt, roundId, variationId]
+      claimLimits.push(Number(a[2]));
+      return claimed[String(a[0])] ?? [];
     });
     const updateMany = jest.fn(async () => {
       if (o.updateManyErr) throw o.updateManyErr;
