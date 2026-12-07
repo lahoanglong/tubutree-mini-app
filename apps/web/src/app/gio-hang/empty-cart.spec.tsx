@@ -90,6 +90,22 @@ describe('/gio-hang — giỏ trống như Mini App', () => {
     expect(req.searchParams.get('sort')).toBe('best_seller');
   });
 
+  it('uiux-p0: khối "Đã xem gần đây" của giỏ trống nằm trong khung lề ngang px-4 (kệ lùi lề âm; thiếu lề thì tiêu đề dính mép trái và trang rộng hơn màn hình)', async () => {
+    localStorage.setItem('tubu_recently_viewed', JSON.stringify([{ slug: 'sp-a', name: 'Sản phẩm a', thumbnail: null, price: 1, viewedAt: 1 }]));
+    try {
+      const c = await mount();
+      const recent = c.querySelector('section[aria-label="Đã xem gần đây"]')!;
+      expect(recent).not.toBeNull();
+      const padded = recent.parentElement!;
+      expect(padded.className).toContain('px-4');
+      // kệ gợi ý bên dưới cũng có lề ngang px-4: hai khối cùng thẳng một mép
+      const suggested = c.querySelector('section[aria-label="Có thể bạn thích"]')!;
+      expect(suggested.className).toContain('px-4');
+    } finally {
+      localStorage.removeItem('tubu_recently_viewed');
+    }
+  });
+
   it('tubu-w105: máy có lịch sử xem thì giỏ trống nhắc "Đã xem gần đây" trước kệ gợi ý; chưa xem gì thì không có khối', async () => {
     const none = await mount();
     expect(none.querySelector('section[aria-label="Đã xem gần đây"]')).toBeNull();

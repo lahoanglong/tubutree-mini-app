@@ -29,7 +29,10 @@ export default function EmptyCart() {
         <MatcherEntryLink from="empty_cart" />
       </div>
       {/* Kiểu sàn: giỏ trống thì nhắc lại món khách vừa xem (chỉ có khi máy có lịch sử xem), trước kệ gợi ý chung. */}
-      <RecentlyViewedRail />
+      {/* Khung px-4: kệ lùi lề âm 1rem (tubu-bleed-rail) nên cần lề của trang; thiếu thì tiêu đề dính mép trái và trang rộng hơn màn hình 16px. */}
+      <div className="px-4">
+        <RecentlyViewedRail />
+      </div>
       <SuggestedRail priorityCount={2} />
     </div>
   );
