@@ -156,7 +156,7 @@ describe('ProductDetailPage — sắp xếp thông tin trang sản phẩm (tubu-
   it('đủ dữ liệu: mọi khối có mặt, mỗi khối một lần, đúng thứ tự PDP_BLOCK_ORDER', async () => {
     mocks.refillFirst = true;
     mocks.fetchRefillPair.mockResolvedValue({
-      p1: { productId: 'p-refill', slug: 'refill-xa-phong', name: 'Refill Xà phòng sả chanh 5L', thumbnail: null, variationId: 'v-refill', price: 390_000, compareAt: null, sizeLabel: '5L', inStock: true, tubu: true },
+      p1: { productId: 'p-refill', slug: 'refill-xa-phong', name: 'Túi Refill Xà phòng sả chanh 5L', thumbnail: null, variationId: 'v-refill', price: 390_000, compareAt: null, sizeLabel: '5L', inStock: true, tubu: true },
     });
     mocks.fetchProduct.mockResolvedValue(product({ description: '<p>Nước <strong>rửa</strong> chén</p><p>Bảo quản: nơi khô ráo, thoáng mát.</p>' }));
     renderPdp();
@@ -282,7 +282,7 @@ describe('ProductDetailPage — sắp xếp thông tin trang sản phẩm (tubu-
     };
     const BOTTLE = { name: 'Nước rửa chén Fuwa3e 500ml', basePrice: 68_000 };
     const REFILL = {
-      productId: 'p-refill', slug: 'refill-nuoc-rua-chen-fuwa3e-10l-69f244', name: 'Refill Nước rửa chén Fuwa3e 10L', thumbnail: null,
+      productId: 'p-refill', slug: 'refill-nuoc-rua-chen-fuwa3e-10l-69f244', name: 'Túi Refill Nước rửa chén Fuwa3e 10L', thumbnail: null,
       variationId: 'v-refill', price: 890_000, compareAt: null, sizeLabel: '10L', inStock: true, tubu: true,
     };
 
@@ -304,7 +304,7 @@ describe('ProductDetailPage — sắp xếp thông tin trang sản phẩm (tubu-
       fireEvent.click(within(card).getByTestId('pdp-refill-open'));
       expect(mocks.navigate).toHaveBeenCalledWith('/product/refill-nuoc-rua-chen-fuwa3e-10l-69f244');
       expect(mocks.addToCart).not.toHaveBeenCalled();
-      fireEvent.click(within(card).getByRole('button', { name: 'Thêm Refill Nước rửa chén Fuwa3e 10L vào giỏ, 890.000đ' }));
+      fireEvent.click(within(card).getByRole('button', { name: 'Thêm Túi Refill Nước rửa chén Fuwa3e 10L vào giỏ, 890.000đ' }));
       await waitFor(() => expect(mocks.addToCart).toHaveBeenCalledWith('v-refill', 1));
       expect(mocks.addToCart).toHaveBeenCalledTimes(1);
     });

@@ -116,7 +116,7 @@ function renderPdp() {
 }
 
 const REFILL = {
-  productId: 'p-refill', slug: 'refill-xa-phong-10l', name: 'Refill Xà phòng sả chanh 10L', thumbnail: null,
+  productId: 'p-refill', slug: 'refill-xa-phong-10l', name: 'Túi Refill Xà phòng sả chanh 10L', thumbnail: null,
   variationId: 'v-refill', price: 550_000, compareAt: null, sizeLabel: '10L', inStock: true, tubu: true,
 };
 // 1L 75.000đ: 10 chai = 750.000đ, gói 550.000đ → tiết kiệm 200.000đ. Can 5L 300.000đ: 2 can = 600.000đ → tiết kiệm 50.000đ.
@@ -290,7 +290,7 @@ describe('Mini App — chip Refill: sau rà Opus (W353)', () => {
     await screen.findByRole('heading', { level: 1, name: 'Xà phòng sả chanh' });
     fireEvent.click(await waitFor(() => refillChip()));
     const add = screen.getByTestId('pdp-refill-add');
-    expect(add.getAttribute('aria-label')).toBe('Thêm vào giỏ · 550.000đ, Refill Xà phòng sả chanh 10L');
+    expect(add.getAttribute('aria-label')).toBe('Thêm vào giỏ · 550.000đ, Túi Refill Xà phòng sả chanh 10L');
     expect(add.getAttribute('aria-label')!.startsWith(add.textContent!.trim())).toBe(true);
   });
 
