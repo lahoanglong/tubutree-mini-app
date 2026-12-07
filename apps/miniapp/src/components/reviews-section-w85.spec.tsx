@@ -89,7 +89,7 @@ describe('ReviewsSection (W85: ảnh từ khách đã mua, chip Từ sàn TMĐT,
     await waitFor(() => expect(screen.getByRole('dialog')).toBeTruthy());
 
     // Bấm chip "Từ sàn TMĐT" gọi fetchReviews(slug, 'marketplace')
-    fireEvent.click(screen.getByRole('button', { name: /Từ sàn thương mại điện tử/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Từ sàn TMĐT/ }));
     await waitFor(() => expect(mocks.fetchReviews).toHaveBeenCalledWith('nuoc-rua-chen', 'marketplace'));
   });
 });

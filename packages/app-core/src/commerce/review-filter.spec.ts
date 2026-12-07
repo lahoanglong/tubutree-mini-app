@@ -278,7 +278,7 @@ describe('phân trang: trang đầu + các trang tải thêm', () => {
     expect(reviewFilterQuery('marketplace')).toBe('?source=MARKETPLACE');
     expect(reviewFilterQuery('marketplace', 'c1')).toBe('?source=MARKETPLACE&cursor=c1');
     const chips = reviewFilterChips({ count: 5, sourceCounts: { all: 5, withPhoto: 2, marketplace: 3, app: 2 } });
-    expect(chips.find((c) => c.key === 'marketplace')).toEqual({ key: 'marketplace', label: 'Từ sàn thương mại điện tử', count: 3 });
+    expect(chips.find((c) => c.key === 'marketplace')).toEqual({ key: 'marketplace', label: 'Từ sàn TMĐT', count: 3 });
     const filtered = filterReviews(
       [
         { ...r('a', 5), source: 'APP' },
@@ -290,7 +290,7 @@ describe('phân trang: trang đầu + các trang tải thêm', () => {
     expect(filtered.map((x) => x.id)).toEqual(['b', 'c']);
     expect(reviewSourceBadge({ source: 'APP', sourceShopName: null })).toBeNull();
     expect(reviewSourceBadge({ source: 'SHOPEE', sourceShopName: 'Tubu Tree Official' })).toBe('Đã mua trên sàn · Tubu Tree Official');
-    expect(reviewSourceBadge({ source: 'TIKTOK', sourceShopName: null })).toBe('Đã mua trên sàn thương mại điện tử');
+    expect(reviewSourceBadge({ source: 'TIKTOK', sourceShopName: null })).toBe('Đã mua trên sàn TMĐT');
   });
 });
 
