@@ -569,3 +569,25 @@ describe('tên hiển thị người đã xoá tài khoản (Opus MED 5)', () =>
     expect(out.items[0]!.replies[0]!.author).toBe('Bạn Tubu');
   });
 });
+
+describe('vòng 2 (Opus nit): thứ tự khoá', () => {
+  it('moderate khoá dòng bình luận (FOR UPDATE) trước khi đọc và xoá báo cáo', async () => {
+    const t = setup();
+    t.prisma.articleComment.findUnique.mockResolvedValue({ id: 'c1', articleId: 'art1', parentId: null, status: 'PENDING', isPinned: false });
+    await t.svc.moderate('admin1', 'c1', 'show');
+    const lockSql = (t.prisma.$queryRaw.mock.calls[0]![0] as readonly string[]).join('?');
+    expect(lockSql).toMatch(/FROM article_comments WHERE id = \? FOR UPDATE/);
+    expect(t.prisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(t.prisma.articleComment.findUnique.mock.invocationCallOrder[0]!);
+    expect(t.prisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(t.prisma.articleCommentReport.deleteMany.mock.invocationCallOrder[0]!);
+  });
+
+  it('thích và báo cáo khoá dòng người thao tác (FOR KEY SHARE) TRƯỚC khoá bình luận: cùng thứ tự với xoá tài khoản, không deadlock', async () => {
+    for (const run of [(t: ReturnType<typeof setup>) => t.svc.setLike('u1', 'c1', true), (t: ReturnType<typeof setup>) => t.svc.report('u1', 'c1', 'spam')]) {
+      const t = setup();
+      await run(t);
+      const userLock = t.prisma.$executeRaw.mock.calls.findIndex((c: unknown[]) => (c[0] as readonly string[]).join('?').includes('FROM users WHERE id = ? FOR KEY SHARE'));
+      expect(userLock).toBeGreaterThanOrEqual(0);
+      expect(t.prisma.$executeRaw.mock.invocationCallOrder[userLock]).toBeLessThan(t.prisma.$queryRaw.mock.invocationCallOrder[0]!);
+    }
+  });
+});

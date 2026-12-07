@@ -188,6 +188,14 @@ export class ArticleCommentsService {
   }
 
   /**
+   * Khoá dòng người thao tác (FOR KEY SHARE) TRƯỚC khoá bình luận: xoá tài khoản giữ khoá users rồi mới sửa bình luận của họ; nếu lượt thích/báo giữ bình luận
+   * rồi mới chờ users (khoá khoá ngoại) thì hai bên chờ nhau (40P01). Cùng thứ tự users → bình luận thì chỉ xếp hàng.
+   */
+  private async lockActor(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    await tx.$executeRaw`SELECT 1 FROM users WHERE id = ${userId} FOR KEY SHARE`;
+  }
+
+  /**
    * Khoá dòng bình luận (FOR UPDATE) và chỉ nhận bình luận đang hiện THẬT: chính nó, gốc của nó (nếu là trả lời) và bài đều phải đang đăng.
    * Trả thêm ghim và vai trò tác giả để quyết định có tự ẩn khi bị báo không.
    */
@@ -210,6 +218,7 @@ export class ArticleCommentsService {
     await this.assertEnabled();
     return this.prisma.$transaction(async (tx) => {
       await this.assertCanWrite(tx, userId);
+      await this.lockActor(tx, userId);
       const c = await this.lockVisible(tx, commentId);
       if (c.userId === userId) throw new ForbiddenException('Bạn không thích bình luận của chính mình được.');
       const existing = await tx.articleCommentLike.findUnique({ where: { commentId_userId: { commentId, userId } }, select: { id: true } });
@@ -236,6 +245,7 @@ export class ArticleCommentsService {
     if (typeof reason !== 'string' || !(COMMENT_REPORT_REASONS as readonly string[]).includes(reason)) throw new BadRequestException('Chọn lý do báo vi phạm.');
     return this.prisma.$transaction(async (tx) => {
       await this.assertCanWrite(tx, userId);
+      await this.lockActor(tx, userId);
       const c = await this.lockVisible(tx, commentId);
       if (c.userId === userId) throw new ForbiddenException('Bạn không báo bình luận của chính mình được.');
       const existing = await tx.articleCommentReport.findUnique({ where: { commentId_userId: { commentId, userId } }, select: { id: true } });
@@ -316,6 +326,8 @@ export class ArticleCommentsService {
   async moderate(adminId: string, id: string, action: CommentAdminAction) {
     if (!(COMMENT_ADMIN_ACTIONS as readonly string[]).includes(action)) throw new BadRequestException('Thao tác không hợp lệ.');
     return this.prisma.$transaction(async (tx) => {
+      // Khoá dòng trước khi đọc: một báo cáo vừa ghi xong không lọt qua deleteMany mà reportCount vẫn về 0.
+      await tx.$queryRaw`SELECT id FROM article_comments WHERE id = ${id} FOR UPDATE`;
       const c = await tx.articleComment.findUnique({ where: { id }, select: { id: true, articleId: true, parentId: true, status: true, isPinned: true } });
       if (!c) throw new NotFoundException('Không tìm thấy bình luận.');
       const stamp = { moderatedById: adminId, moderatedAt: new Date() };

@@ -209,13 +209,42 @@ describe('ArticleComments', () => {
     expect(r.container.textContent).toContain(C.empty);
   });
 
-  it('lỗi tải: báo lỗi và có nút Thử lại', async () => {
+  it('lỗi ở lần tải ĐẦU (cờ tắt + 5xx/mất mạng): không vẽ gì, không lộ khối bình luận, không gọi /mine', async () => {
     m.fetchComments.mockRejectedValue(new Error('boom'));
     await mount();
-    expect(r.container.textContent).toContain(C.loadError);
-    m.fetchComments.mockResolvedValue(page([comment()]));
-    click(byText(r.container, 'button', C.retry));
+    expect(r.container.innerHTML).toBe('');
+    expect(m.fetchMyLikes).not.toHaveBeenCalled();
+  });
+
+  it('đã tải được một lần rồi mà tải trang sau lỗi: giữ danh sách, báo lỗi và có nút Thử lại', async () => {
+    m.fetchComments.mockImplementation(async (_h: unknown, _s: string, q: { page?: number }) => {
+      if (q.page === 2) throw new Error('boom');
+      return page([comment()], { topTotal: 2, total: 2 });
+    });
+    await mount();
+    click(byText(r.container, 'button', C.loadMore));
     await flush();
     expect(r.container.textContent).toContain('Bài hay quá');
+    expect(r.container.textContent).toContain(C.loadError);
+    expect(byText(r.container, 'button', C.retry)).not.toBeNull();
+  });
+
+  it('/mine chỉ gọi sau khi danh sách đã về (cờ bật), và chỉ khi đã đăng nhập', async () => {
+    await mount();
+    expect(m.fetchMyLikes).toHaveBeenCalledTimes(1);
+    expect(m.fetchComments.mock.invocationCallOrder[0]).toBeLessThan(m.fetchMyLikes.mock.invocationCallOrder[0]!);
+  });
+
+  it('ô chọn lý do báo có dòng đầu "Chọn lý do"', async () => {
+    await mount();
+    click(byText(r.container, 'button', C.report));
+    await flush();
+    expect((r.container.querySelector('select[data-report="c1"] option') as HTMLOptionElement).textContent).toBe(C.reportPick);
+  });
+
+  it('dòng nhắc dưới ô viết chỉ hứa che số điện thoại và email, không hứa che địa chỉ', async () => {
+    await mount();
+    expect(C.rule).toBe('Không đăng số điện thoại, địa chỉ hay email. Hệ thống tự che số điện thoại và email.');
+    expect(r.container.textContent).toContain(C.rule);
   });
 });

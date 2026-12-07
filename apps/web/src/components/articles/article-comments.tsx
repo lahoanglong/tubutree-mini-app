@@ -21,7 +21,7 @@ import {
 import { COMMENTS_COPY as C, REPORT_REASON_LABEL } from '@/lib/article-comments-copy';
 import { articlePath } from '@/lib/articles';
 import { coreHttp } from '@/lib/core-http';
-import { actionErrorText, loadErrorText } from '@/lib/error-text';
+import { actionErrorText } from '@/lib/error-text';
 import { formatDate } from '@/lib/format-date';
 import { ui } from '@/lib/guest-ui';
 import { loginHref } from '@/lib/return-to';
@@ -110,7 +110,7 @@ function ReportForm({ id, onClose }: { id: string; onClose: () => void }) {
     <div className="flex flex-col gap-2">
       <label className="text-sm font-medium text-stone-800" htmlFor={`report-${id}`}>{C.reportTitle}</label>
       <select id={`report-${id}`} data-report={id} className={ui.field} value={reason} onChange={(e) => setReason(e.target.value as CommentReportReason | '')}>
-        <option value="" />
+        <option value="">{C.reportPick}</option>
         {COMMENT_REPORT_REASONS.map((x) => (
           <option key={x} value={x}>{REPORT_REASON_LABEL[x]}</option>
         ))}
@@ -200,18 +200,10 @@ export function ArticleComments({ slug }: { slug: string }) {
     staleTime: STALE_MS,
     retry: false,
   });
-  const mineQ = useQuery({ queryKey: ['article-comments-mine', slug], queryFn: () => fetchMyLikes(coreHttp, slug), enabled: authed, staleTime: STALE_MS, retry: false });
+  const mineQ = useQuery({ queryKey: ['article-comments-mine', slug], queryFn: () => fetchMyLikes(coreHttp, slug), enabled: authed && !!listQ.data?.pages[0], staleTime: STALE_MS, retry: false });
 
-  if (listQ.isPending) return null;
-  if (listQ.isError)
-    return (
-      <section aria-label={C.title} className="mt-10" data-testid="article-comments">
-        <h2 className={ui.blockTitle}>{C.title}</h2>
-        <p className={`mt-2 ${ui.error}`}>{C.loadError}</p>
-        <p className="m-0" style={meta}>{loadErrorText(listQ.error)}</p>
-        <button type="button" className={ui.btnText} onClick={() => listQ.refetch()}>{C.retry}</button>
-      </section>
-    );
+  // Chưa có dữ liệu (đang tải, hoặc lỗi ở lần đầu): không vẽ gì. Cờ tắt mà API lỗi 5xx/mất mạng không được làm lộ khối; chỉ khi đã tải được một lần mới biết tính năng đang bật.
+  if (!listQ.data) return null;
   const first = listQ.data.pages[0];
   if (!first) return null;
 
@@ -277,7 +269,13 @@ export function ArticleComments({ slug }: { slug: string }) {
           })}
         </div>
       )}
-      {listQ.hasNextPage && (
+      {listQ.isError && (
+        <div className="mt-3">
+          <p className={`m-0 ${ui.error}`}>{C.loadError}</p>
+          <button type="button" className={ui.btnText} onClick={() => (listQ.hasNextPage ? listQ.fetchNextPage() : listQ.refetch())}>{C.retry}</button>
+        </div>
+      )}
+      {listQ.hasNextPage && !listQ.isError && (
         <button type="button" className={`mt-4 ${ui.btnSecondary}`} disabled={listQ.isFetchingNextPage} onClick={() => listQ.fetchNextPage()}>
           {C.loadMore}
         </button>

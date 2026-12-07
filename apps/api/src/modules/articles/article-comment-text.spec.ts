@@ -139,3 +139,43 @@ describe('tên miền trần ngoài whitelist (Opus LOW)', () => {
     }
   });
 });
+
+describe('vòng 2 (Opus): ký tự vô hình KHÔNG thuộc Cf không được che SĐT', () => {
+  const INVISIBLE: [string, string][] = [
+    ['CGJ U+034F', '͏'],
+    ['VS16 U+FE0F', '️'],
+    ['Hangul filler U+3164', 'ㅤ'],
+    ['Hangul filler U+FFA0', 'ﾠ'],
+    ['braille trống U+2800', '⠀'],
+    ['Khmer U+17B4', '឴'],
+    ['Mongolian VS U+180B', '᠋'],
+    ['dấu nặng sau số U+0323', '̣'],
+    ['dấu kết hợp U+0301 sau số', '́'],
+  ];
+  it.each(INVISIBLE)('SĐT xen %s: bị che, chỉ còn 3 số cuối', (_n, ch) => {
+    const out = prep(`goi ${'0912000111'.split('').join(ch)} nhe`);
+    expect([_n, out.body.replace(/\D/g, '')]).toEqual([_n, '111']);
+  });
+
+  it('từ cấm xen ký tự vô hình vẫn bị bắt (bỏ chứ không đổi thành khoảng trắng)', () => {
+    for (const ch of ['͏', '️', 'ㅤ', '⠀']) expect([ch, prep(`ca${ch}si${ch}no`, ['casino']).hold]).toEqual([ch, 'banned']);
+  });
+
+  it('dấu kết hợp của tiếng Việt sau CHỮ vẫn giữ nguyên (chỉ bỏ dấu đứng sau chữ số)', () => {
+    expect(prep('Cảm ơn bài viết rất hữu ích ạ').body).toBe('Cảm ơn bài viết rất hữu ích ạ');
+    expect(prep('Giá 2 chai rẻ ạ').body).toBe('Giá 2 chai rẻ ạ');
+  });
+});
+
+describe('vòng 2 (Opus): tên miền trần không bắt nhầm tiếng Việt không dấu', () => {
+  it('không giữ: "Cam on shop.Me ...", "qua.co the", "xong.To lam", "ver 1.2.in"', () => {
+    for (const t of ['Cam on shop.Me minh thich lam', 'cay dep qua.co the tuoi 2 lan', 'tuoi xong.To lam roi', 'ver 1.2.in', 'ok.Be nhe']) {
+      expect([t, prep(t).hold]).toEqual([t, null]);
+    }
+  });
+  it('vẫn giữ: đuôi trùng chữ Việt khi có "/", "www." hoặc nhãn dài; đuôi thường vẫn giữ kể cả viết hoa', () => {
+    for (const t of ['xem shop.me/abc', 'vao www.hang.co di', 'vao www.ab.co di', 'ghe shop-xau.me di', 'xem EVIL.COM', 'vao Hang-gia.Vn']) {
+      expect([t, prep(t).hold]).toEqual([t, 'link']);
+    }
+  });
+});
