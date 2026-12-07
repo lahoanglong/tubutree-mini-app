@@ -83,8 +83,9 @@ export class ShortLinksService {
     if (!check.ok) throw new BadRequestException(check.reason);
     const ttlDays = Math.min(Math.max(Math.floor(input.ttlDays ?? SHORT_LINK_DEFAULT_TTL_DAYS), 1), SHORT_LINK_MAX_TTL_DAYS);
     const purpose = (input.purpose ?? 'generic').trim().slice(0, 40) || 'generic';
-    // Đích có query (có thể mang token) hoặc mục đích riêng thì BẮT BUỘC mã dài, bất kể người tạo chọn gì.
-    const keyed = input.keyed === true || purpose !== 'generic' || new URL(check.url).search !== '';
+    // Đích có query hoặc fragment (link đơn khách mang khoá ở #k=) hay mục đích riêng thì BẮT BUỘC mã dài, bất kể người tạo chọn gì.
+    const target = new URL(check.url);
+    const keyed = input.keyed === true || purpose !== 'generic' || target.search !== '' || target.hash !== '';
     const expiresAt = new Date(Date.now() + ttlDays * DAY_MS);
     for (let i = 0; i < MAX_CODE_RETRIES; i++) {
       const code = generateShortCode(keyed);

@@ -97,6 +97,12 @@ describe('ShortLinksService.create / revoke', () => {
     expect((await t.svc.create({ targetUrl: 'https://tubutree.com/a', purpose: 'order' })).code).toHaveLength(12);
     expect(t.create.mock.calls[0]![0].data.hasKey).toBe(true);
   });
+  it('đích có fragment (khoá link đơn khách /don/<mã>#k=...) → ép mã 12 và hasKey, như đích có query', async () => {
+    const t = setup();
+    const r = await t.svc.create({ targetUrl: 'https://tubutree.com/don/ABC#k=secretkey' });
+    expect(r.code).toHaveLength(12);
+    expect(t.create.mock.calls[0]![0].data.hasKey).toBe(true);
+  });
   it('trùng mã (P2002) thì thử mã khác', async () => {
     const t = setup();
     t.create.mockRejectedValueOnce(Object.assign(new Error('dup'), { code: 'P2002' }));
