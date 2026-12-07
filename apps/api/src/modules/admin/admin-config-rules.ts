@@ -328,6 +328,11 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'seo.hide_genuine_claim': assertBoolean,
   // Chưa có dòng seed: API mặc định bật (ẩn) khi khoá chưa có; công tắc ở tab Cấu hình tạo dòng ở lần lưu đầu.
   'miniapp.hide_restricted_products': assertBoolean,
+  // Chưa có dòng seed: mặc định TẮT khi khoá chưa có; công tắc ở tab Cấu hình tạo dòng ở lần lưu đầu.
+  'pricing.member_price_enabled': assertBoolean,
+  'pricing.member_price_label': (key, v) => {
+    if (v !== 'AFTER_VOUCHER' && v !== 'MEMBER') throw fail(key, 'phải là "AFTER_VOUCHER" (Giá sau voucher) hoặc "MEMBER" (Giá thành viên).');
+  },
   'perf.rum_enabled': assertBoolean,
   'perf.rum_sample_pct': (k, v) => assertIntInRange(k, v, 0, 100, '%'),
   'orders.timeline_v2_enabled': assertBoolean,

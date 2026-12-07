@@ -1322,11 +1322,12 @@ export class CheckoutService {
    * (đọc gộp cho cả ví) và cùng phí giao. Không có `addressId` (trang giỏ, chưa có phí giao) thì không tính phần freeship.
    * Chỉ đọc: không áp mã vào giỏ, không ghi lượt dùng, không khoá.
    */
-  async couponPreviews(userId: string, dto: CouponPreviewDto): Promise<CouponPreviewsResponse> {
+  async couponPreviews(userId: string, dto: CouponPreviewDto, opts: { assumeShipping?: boolean } = {}): Promise<CouponPreviewsResponse> {
     const { storefront } = await this.resolveAttribution(userId, { storefrontSlug: dto.storefrontSlug });
     const cart = await this.checkoutLines(userId, dto.itemIds);
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
-    const withShipping = !!dto.addressId;
+    // `assumeShipping`: tự áp mã thành viên cần biết mã freeship tiết kiệm bao nhiêu khi CHƯA có địa chỉ (phí giao không phụ thuộc địa chỉ, xem shipmentTerms): cùng số với thanh toán.
+    const withShipping = !!dto.addressId || !!opts.assumeShipping;
     if (dto.addressId) await this.deliveryAddress(userId, dto.addressId);
     const base = await this.couponBase(cart.items, storefront?.slug, userId);
 
@@ -1350,7 +1351,8 @@ export class CheckoutService {
       }
     }
     // Báo giá ném lỗi này cho cả lần đặt; xem trước cũng vậy để không hứa số tiền của một lần đặt không đặt được.
-    if (withShipping) assertNoUnavailableLine(cart.items);
+    // Chỉ khi có địa chỉ (xem trước của trang thanh toán): đường tự áp (assumeShipping, chưa có địa chỉ) không được ném vì giỏ có dòng hết hàng, nếu không sẽ không bao giờ tự áp.
+    if (dto.addressId) assertNoUnavailableLine(cart.items);
     let freeshipSaved = 0;
     let alreadyFreeReason: string | null = null;
     // Phí giao không phụ thuộc địa chỉ nên trang giỏ cũng biết được phí giao đã bằng 0 từ trước (đơn đầu, đạt ngưỡng, hạng): mã freeship không giúp thêm gì.

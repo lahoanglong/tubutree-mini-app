@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
 import { Trim } from '../../../common/decorators/trim.decorator';
 
 /** Trần số lượng một món trong một lần thêm (DTO) và sau khi batch gộp các dòng trùng variationId. */
@@ -41,6 +41,8 @@ export class GiftTrialChoiceDto {
 
 export class ApplyCouponDto {
   @Trim() @IsString() @MaxLength(64) code!: string;
+  /** Mã do máy khách tự chọn giúp khách (thanh toán tự áp mã tốt nhất): lưu nguồn AUTO để lần sau được thay bằng mã tốt hơn; khách tự nhập thì không gửi. */
+  @IsOptional() @IsBoolean() auto?: boolean;
 }
 
 /** `?itemIds=a,b` hoặc lặp tham số (`itemIds=a&itemIds=b,c`): tách dấu phẩy ở từng phần tử, bỏ rỗng và trùng. Giá trị lạ để validator từ chối. */
