@@ -15,7 +15,7 @@ type Phase = 'paying' | 'paid' | 'failed' | 'pending' | 'error';
 
 const PAGE_TITLE = 'Thanh toán qua Zalo';
 const PAID_TEXT = 'Thanh toán thành công. Tubu Tree đã nhận tiền và đang chuẩn bị đơn của bạn.';
-const FAILED_TEXT = 'Thanh toán chưa thành công, bạn chưa bị trừ tiền. Đơn vẫn được giữ, bạn thử thanh toán lại nhé.';
+const FAILED_TEXT = 'Zalo chưa xác nhận thanh toán. Đơn vẫn được giữ. Nếu bạn đã bị trừ tiền, Tubu sẽ tự ghi nhận hoặc hoàn lại.';
 const PENDING_TEXT = 'Zalo đang xử lý giao dịch. Bạn chờ một lát rồi bấm Kiểm tra lại nhé, đừng thanh toán lần nữa.';
 const ERROR_TEXT = 'Chưa mở được thanh toán qua Zalo. Bạn thử lại nhé.';
 

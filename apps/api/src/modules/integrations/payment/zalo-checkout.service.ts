@@ -21,6 +21,13 @@ const MAX_MESSAGE = 200;
 /** Cách trả thật sự thu tiền ngay. COD và mọi cách lạ KHÔNG được đánh PAID; *_SANDBOX chỉ khi không chạy production. */
 const MONEY_METHODS = new Set(['ZALOPAY', 'MOMO', 'VNPAY']);
 const SANDBOX_SUFFIX = '_SANDBOX';
+
+/** Chỉ mã giao dịch thật: Zalo bỏ trống, `null` hay chữ "null" đều coi là không có. */
+const realTransId = (v: unknown): string | undefined => {
+  if (v === null || v === undefined) return undefined;
+  const t = String(v).trim();
+  return t && t !== 'null' && t !== 'undefined' ? t : undefined;
+};
 export const METHOD_NOT_COLLECTED_MESSAGE = 'Cách thanh toán này chưa thu tiền ngay nên đơn chưa được ghi nhận thanh toán. Bạn chọn lại cách khác nhé.';
 export const RECONCILE_WINDOW_HOURS = 48;
 
@@ -44,7 +51,7 @@ interface ZaloStatusResponse {
   extradata?: string;
 }
 
-type MoneyVerdict = 'YES' | 'NEEDS_QUERY' | 'NO';
+type MoneyVerdict = 'YES' | 'REVIEW' | 'NO';
 type PaymentAttemptRow = NonNullable<Awaited<ReturnType<PrismaService['paymentAttempt']['findUnique']>>>;
 
 /**
@@ -125,7 +132,9 @@ export class ZaloCheckoutService {
       try {
         const res = await this.getStatus(a.gatewayOrderId!);
         const status = await this.applyStatus(a.appTransId, res, 'query', a.gatewayOrderId!);
-        if (status === 'PENDING') processing = true;
+        // Mini App bind mã đơn ngay cả khi khách bỏ dở, nên chỉ chặn khi Zalo nói rõ đang xử lý; trả hai lần đã có đường hoàn dư.
+        const explicit = res.isProcessing === true || (res.returnCode === 0 && !!res.method);
+        if (status === 'PENDING' && explicit && this.appTransIdOf(res.extradata) === a.appTransId) processing = true;
       } catch (err) {
         this.logger.warn(`Không tra được lệnh Checkout SDK cũ ${a.appTransId}: ${safeErrorText(err)}`);
       }
@@ -178,7 +187,7 @@ export class ZaloCheckoutService {
         returnCode: resultOk ? 1 : -1,
         returnMessage: typeof d.message === 'string' ? d.message : undefined,
         extradata: typeof d.extradata === 'string' ? d.extradata : undefined,
-        transId: d.transId === undefined ? undefined : String(d.transId),
+        transId: realTransId(d.transId),
         method: typeof d.method === 'string' ? d.method : undefined,
         amount: typeof d.amount === 'number' ? d.amount : Number(d.amount),
       },
@@ -207,7 +216,8 @@ export class ZaloCheckoutService {
       throw new BadGatewayException('Chưa kiểm tra được kết quả thanh toán, bạn xem lại đơn sau ít phút nhé.');
     }
     const appTransId = this.appTransIdOf(res.extradata);
-    if (!appTransId) throw new NotFoundException('Không tìm thấy giao dịch.');
+    // Phản hồi không đọc được: chưa kết luận gì, callback/cron sẽ ghi sau.
+    if (!appTransId) return { status: 'PENDING' };
     const attempt = await this.prisma.paymentAttempt.findUnique({ where: { appTransId } });
     if (!attempt || attempt.orderId !== order.id) throw new NotFoundException('Không tìm thấy giao dịch.');
     const status = await this.applyStatus(appTransId, res, 'query', gatewayOrderId);
@@ -241,22 +251,19 @@ export class ZaloCheckoutService {
     return this.applyStatus(appTransId, res, 'query', gatewayOrderId);
   }
 
-  /** Cách trả có thu tiền thật không. BANK chỉ tính khi chính máy chủ hỏi get-status (callback BANK chờ lượt hỏi đó, vài giây sau do Mini App đồng bộ). */
-  private moneyVerdict(method: string | undefined, source: 'callback' | 'query'): MoneyVerdict {
+  /** Cách trả có thu tiền thật không. BANK chưa được xác nhận là "thành công = tiền đã về" nên chỉ đưa người đối soát xem, từ cả callback lẫn get-status. */
+  private moneyVerdict(method: string | undefined): MoneyVerdict {
     const m = (method ?? '').trim().toUpperCase();
     const sandbox = m.endsWith(SANDBOX_SUFFIX);
     const base = sandbox ? m.slice(0, -SANDBOX_SUFFIX.length) : m;
     if (sandbox && this.production) return 'NO';
     if (MONEY_METHODS.has(base)) return 'YES';
-    if (base === 'BANK') return source === 'query' ? 'YES' : 'NEEDS_QUERY';
-    return 'NO';
+    return base === 'BANK' ? 'REVIEW' : 'NO';
   }
 
-  /** Cùng một giao dịch Zalo? Ưu tiên mã giao dịch, rồi mã đơn Zalo; thiếu cả hai thì coi là cùng (không tự tạo khoản hoàn khi không đủ dữ kiện). */
-  private samePayment(attempt: Pick<PaymentAttemptRow, 'gatewayOrderId' | 'gatewayTransId'>, gatewayOrderId?: string, transId?: string): boolean {
-    if (attempt.gatewayTransId && transId) return attempt.gatewayTransId === transId;
-    if (attempt.gatewayOrderId && gatewayOrderId) return attempt.gatewayOrderId === gatewayOrderId;
-    return true;
+  /** Một đơn Zalo chỉ trả được một lần: chỉ là lần trả khác khi có mã đơn Zalo mới và khác mã đã gắn. */
+  private samePayment(attempt: Pick<PaymentAttemptRow, 'gatewayOrderId'>, gatewayOrderId?: string): boolean {
+    return !gatewayOrderId || !attempt.gatewayOrderId || attempt.gatewayOrderId === gatewayOrderId;
   }
 
   /**
@@ -274,7 +281,8 @@ export class ZaloCheckoutService {
       this.logger.error(`Checkout SDK ${source}: extradata của giao dịch Zalo không thuộc lần thử ${appTransId} — bỏ qua.`);
       return 'PENDING';
     }
-    if (gatewayOrderId) await this.bindGateway(attempt.id, gatewayOrderId, res.method);
+    if (gatewayOrderId) await this.bindGateway(attempt.id, gatewayOrderId);
+    if (source === 'callback' && gatewayOrderId && res.method) await this.storeMethod(attempt, res.method, gatewayOrderId);
     if (res.returnCode === 1) return this.settlePaid(attempt, res, source, gatewayOrderId);
     if (res.returnCode === -1 || res.returnCode === 2) {
       await this.recordFailure(appTransId, res.returnMessage);
@@ -285,16 +293,14 @@ export class ZaloCheckoutService {
   }
 
   private async settlePaid(attempt: PaymentAttemptRow, res: ZaloStatusResponse, source: 'callback' | 'query', gatewayOrderId?: string): Promise<ZaloCheckoutStatus> {
-    const method = res.method ?? attempt.gatewayMethod ?? undefined;
-    const verdict = this.moneyVerdict(method, source);
+    // Cách trả đã lưu chỉ thuộc về đúng mã đơn Zalo đã gắn.
+    const method = res.method ?? (attempt.gatewayOrderId === gatewayOrderId ? attempt.gatewayMethod ?? undefined : undefined);
+    if (source === 'query' && (!method || !Number.isInteger(res.amount))) return 'PENDING';
+    const verdict = this.moneyVerdict(method);
     if (verdict === 'NO') return this.rejectMethod(attempt, method, source);
-    if (verdict === 'NEEDS_QUERY') {
-      this.logger.log(`Checkout SDK ${source}: lần thử ${attempt.appTransId} trả bằng ${method}, chờ máy chủ hỏi get-status xác nhận tiền.`);
-      return 'PENDING';
-    }
+    if (verdict === 'REVIEW') return this.holdForReview(attempt, method!, gatewayOrderId, source);
     if (attempt.succeededAt) {
-      if (this.samePayment(attempt, gatewayOrderId, res.transId)) return 'PAID';
-      await this.secondPayment(attempt, res.amount, gatewayOrderId ?? res.transId);
+      if (!this.samePayment(attempt, gatewayOrderId)) await this.secondPayment(attempt, res.amount, gatewayOrderId);
       return 'PAID';
     }
     await this.zalopay.applyGatewayPayment(attempt.appTransId, res.amount, source);
@@ -304,18 +310,44 @@ export class ZaloCheckoutService {
       const order = await this.prisma.order.findUnique({ where: { id: attempt.orderId }, select: { paymentStatus: true } });
       return order?.paymentStatus === 'PAID' ? 'PAID' : 'PENDING';
     }
-    // Lần thử vừa được ghi thành công: khoá mã giao dịch đã trả (người ghi đầu thắng) để lần trả thứ hai cùng phiên ký nhận ra được.
+    // Lần thử vừa được ghi thành công: khoá mã đơn Zalo đã trả (người ghi đầu thắng) để lần trả thứ hai cùng phiên ký nhận ra được.
     try {
-      await this.prisma.paymentAttempt.updateMany({
+      const locked = await this.prisma.paymentAttempt.updateMany({
         where: { id: attempt.id, succeededAt: { not: null }, gatewayTransId: null },
-        data: { ...(gatewayOrderId ? { gatewayOrderId } : {}), gatewayTransId: res.transId ?? gatewayOrderId ?? 'unknown', gatewayMethod: method ?? null },
+        data: { ...(gatewayOrderId ? { gatewayOrderId } : {}), ...(res.transId ? { gatewayTransId: res.transId } : {}), gatewayMethod: method ?? null },
       });
+      if (locked.count === 0) {
+        const winner = await this.prisma.paymentAttempt.findUnique({ where: { id: attempt.id } });
+        if (winner && !this.samePayment(winner, gatewayOrderId)) await this.secondPayment(winner, res.amount, gatewayOrderId);
+      }
     } catch (err) {
-      this.logger.warn(`Không khoá được mã giao dịch đã trả của lần thử ${attempt.appTransId}: ${safeErrorText(err)}`);
+      // Mã đơn đã trả đang bị lần thử khác giữ: bỏ mã cũ đang gắn, kẻo callback gửi lại của chính lần trả này bị coi là lần thứ hai.
+      this.logger.warn(`Không khoá được mã đơn Zalo đã trả của lần thử ${attempt.appTransId}: ${safeErrorText(err)}`);
+      await this.prisma.paymentAttempt.updateMany({ where: { id: attempt.id }, data: { gatewayOrderId: null } });
     }
-    const final = await this.prisma.paymentAttempt.findUnique({ where: { id: attempt.id } });
-    if (final && !this.samePayment(final, gatewayOrderId, res.transId)) await this.secondPayment(final, res.amount, gatewayOrderId ?? res.transId);
     return 'PAID';
+  }
+
+  /** Không đổi PAID và không ghi thất bại (khách có thể đã chuyển tiền thật, đừng mời trả lại): báo người đối soát. */
+  private async holdForReview(attempt: PaymentAttemptRow, method: string, gatewayOrderId: string | undefined, source: 'callback' | 'query'): Promise<ZaloCheckoutStatus> {
+    this.logger.warn(`Checkout SDK ${source}: lần thử ${attempt.appTransId} trả bằng ${method.slice(0, 40)}, chờ đối soát tay.`);
+    if (gatewayOrderId) await this.storeMethod(attempt, method, gatewayOrderId);
+    await this.zalopay
+      .flagNeedsReview(
+        attempt.orderId,
+        `Zalo Checkout báo lệnh ${attempt.appTransId} thành công bằng chuyển khoản ngân hàng — chưa tự ghi nhận thanh toán. Kiểm tra sao kê rồi xác nhận đơn bằng tay.`,
+        'chuyển khoản qua Checkout Zalo',
+      )
+      .catch((err) => this.logger.warn(`Không đánh dấu cần xem cho lần thử ${attempt.appTransId}: ${safeErrorText(err)}`));
+    return 'PENDING';
+  }
+
+  private async storeMethod(attempt: PaymentAttemptRow, method: string, gatewayOrderId: string): Promise<void> {
+    try {
+      await this.prisma.paymentAttempt.updateMany({ where: { id: attempt.id, gatewayMethod: null, gatewayOrderId }, data: { gatewayMethod: method.slice(0, 40) } });
+    } catch (err) {
+      this.logger.warn(`Không ghi được cách trả của lần thử ${attempt.appTransId}: ${safeErrorText(err)}`);
+    }
   }
 
   /** COD, *_SANDBOX ở production hoặc cách lạ báo "thành công": KHÔNG đánh PAID. Ghi cách trả, báo người đối soát, ghi thất bại cho lần thử. */
@@ -352,11 +384,11 @@ export class ZaloCheckoutService {
     );
   }
 
-  private async bindGateway(attemptId: string, gatewayOrderId: string, method?: string): Promise<boolean> {
+  private async bindGateway(attemptId: string, gatewayOrderId: string): Promise<boolean> {
     try {
       const r = await this.prisma.paymentAttempt.updateMany({
-        where: { id: attemptId, gatewayOrderId: null },
-        data: { gatewayOrderId, ...(method ? { gatewayMethod: method.slice(0, 40) } : {}) },
+        where: { id: attemptId, gatewayOrderId: null, succeededAt: null },
+        data: { gatewayOrderId },
       });
       return r.count > 0;
     } catch (err) {
@@ -401,7 +433,8 @@ export class ZaloCheckoutService {
     const inner = body.data && typeof body.data === 'object' && !Array.isArray(body.data) ? (body.data as Record<string, unknown>) : {};
     const out = { ...body, ...inner } as ZaloStatusResponse;
     if (typeof out.amount === 'string' && /^\d+$/.test(out.amount)) out.amount = Number(out.amount);
-    if (out.transId !== undefined) out.transId = String(out.transId);
+    out.transId = realTransId(out.transId);
+    if (typeof out.method !== 'string' || !out.method) out.method = undefined;
     return out;
   }
 }

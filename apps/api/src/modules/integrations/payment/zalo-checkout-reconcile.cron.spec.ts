@@ -24,7 +24,7 @@ describe('ZaloCheckoutReconcileCron', () => {
     const { cron, findMany } = setup();
     await cron.reconcile(NOW);
     const arg = findMany.mock.calls[0]![0];
-    expect(arg.where).toMatchObject({ provider: 'ZALO_CHECKOUT', succeededAt: null, gatewayOrderId: { not: null } });
+    expect(arg.where).toMatchObject({ provider: 'ZALO_CHECKOUT', succeededAt: null, resolvedAt: null, gatewayOrderId: { not: null } });
     expect(arg.where.createdAt.gte).toEqual(new Date(NOW.getTime() - 48 * 3_600_000));
     expect(arg.where.createdAt.lte).toEqual(new Date(NOW.getTime() - 3 * 60_000));
     expect(arg.take).toBe(50);

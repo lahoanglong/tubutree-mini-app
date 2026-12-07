@@ -57,6 +57,8 @@ export class ZaloCheckoutReconcileCron {
         where: {
           provider: 'ZALO_CHECKOUT',
           succeededAt: null,
+          // Đơn đã huỷ/lệch tiền: applyGatewayPayment đã đóng lệnh, hỏi tiếp chỉ thêm tải.
+          resolvedAt: null,
           gatewayOrderId: { not: null },
           createdAt: { gte: new Date(now.getTime() - RECONCILE_WINDOW_HOURS * 3_600_000), lte: ago(ZaloCheckoutReconcileCron.MIN_AGE_MINUTES) },
           OR: [
