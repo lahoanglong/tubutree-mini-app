@@ -122,4 +122,15 @@ d('review_image_assessments trên Postgres thật', () => {
     await db.review.delete({ where: { id: reviewId } });
     expect(await db.reviewImageAssessment.count({ where: { reviewId } })).toBe(0);
   });
+
+  it('xoá một đánh giá chỉ xoá dòng của nó: dòng của đánh giá khác (kể cả cùng imageKey) còn nguyên, quyết định của người còn', async () => {
+    const keep = await makeReview([KEY]);
+    const drop = await makeReview([KEY]);
+    await svc.decide('a', keep, KEY, 'APPROVED');
+    await svc.decide('b', drop, KEY, 'REJECTED');
+    await db.review.delete({ where: { id: drop } });
+    expect(await db.reviewImageAssessment.count({ where: { reviewId: drop } })).toBe(0);
+    expect(await db.reviewImageAssessment.count({ where: { reviewId: keep } })).toBe(1);
+    expect(await rowOf(keep)).toMatchObject({ decision: 'APPROVED', decidedBy: 'a' });
+  });
 });
