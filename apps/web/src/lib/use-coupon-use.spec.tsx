@@ -92,3 +92,127 @@ describe('useCouponUse (web): khoá "Dùng ngay"', () => {
     expect(mocks.getCart).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('useCouponUse (web): CP-2, lỗi "Dùng ngay" không đẩy khách sang giỏ khi trang đã chọn ở lại', () => {
+  const HOLD = 2200;
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  it('máy chủ từ chối mã: câu báo ở lại với cartLink, KHÔNG tự sang giỏ sau thời gian giữ cũ', async () => {
+    mocks.getCart.mockResolvedValue({ itemCount: 2, couponCode: null });
+    mocks.applyCoupon.mockRejectedValueOnce(new Error('Mã đã hết lượt'));
+    const h = renderHook(() => useCouponUse({ stayOnFailure: true }));
+    unmount = h.unmount;
+    await act(async () => {
+      await h.result.current.use('FS1212');
+    });
+    expect(h.result.current.notice).toMatchObject({ code: 'FS1212', error: true, cartLink: true });
+    expect(h.result.current.notice?.text).toContain('Chưa chọn sẵn được mã');
+    await act(async () => {
+      await wait(HOLD);
+    });
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it('máy chủ giữ mã nhưng chưa tính giảm (notApplied): ở lại, có cartLink, không sang giỏ', async () => {
+    mocks.getCart.mockResolvedValue({ itemCount: 2, couponCode: null });
+    mocks.applyCoupon.mockResolvedValueOnce({ couponCode: 'MIN300', discount: 0, couponNotice: 'Đơn tối thiểu 300.000đ' });
+    const h = renderHook(() => useCouponUse({ stayOnFailure: true }));
+    unmount = h.unmount;
+    await act(async () => {
+      await h.result.current.use('MIN300');
+    });
+    expect(h.result.current.notice).toMatchObject({ error: true, cartLink: true, text: 'Chưa chọn sẵn được mã: Đơn tối thiểu 300.000đ' });
+    await act(async () => {
+      await wait(HOLD);
+    });
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it('không đọc được giỏ: ở lại, có cartLink, không sang giỏ', async () => {
+    mocks.getCart.mockRejectedValueOnce(new Error('mất mạng'));
+    const h = renderHook(() => useCouponUse({ stayOnFailure: true }));
+    unmount = h.unmount;
+    await act(async () => {
+      await h.result.current.use('NHAN10');
+    });
+    expect(h.result.current.notice).toMatchObject({ error: true, cartLink: true });
+    await act(async () => {
+      await wait(HOLD);
+    });
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it('"Đã đổi sang mã" không phải lỗi: vẫn giữ câu báo rồi sang giỏ như cũ, không cartLink', async () => {
+    mocks.getCart.mockResolvedValue({ itemCount: 2, couponCode: 'TUBU10' });
+    mocks.applyCoupon.mockResolvedValueOnce({ couponCode: 'FS1212', discount: 10000 });
+    const h = renderHook(() => useCouponUse({ stayOnFailure: true }));
+    unmount = h.unmount;
+    await act(async () => {
+      await h.result.current.use('FS1212');
+    });
+    expect(h.result.current.notice).toMatchObject({ error: false, text: 'Đã đổi sang mã FS1212' });
+    expect(h.result.current.notice?.cartLink).toBeUndefined();
+    await act(async () => {
+      await wait(HOLD);
+    });
+    expect(mocks.push).toHaveBeenCalledWith('/gio-hang');
+  });
+
+  it('thành công: tới giỏ ngay như cũ', async () => {
+    mocks.getCart.mockResolvedValue({ itemCount: 2, couponCode: null });
+    mocks.applyCoupon.mockResolvedValueOnce({ couponCode: 'FS1212', discount: 10000 });
+    const h = renderHook(() => useCouponUse({ stayOnFailure: true }));
+    unmount = h.unmount;
+    await act(async () => {
+      await h.result.current.use('FS1212');
+    });
+    expect(mocks.push).toHaveBeenCalledWith('/gio-hang');
+    expect(h.result.current.notice).toBeNull();
+  });
+
+  it('mặc định (không truyền tuỳ chọn) GIỮ hành vi cũ cho các màn khác: báo lỗi rồi vẫn sang giỏ sau khi giữ, không cartLink', async () => {
+    mocks.getCart.mockResolvedValue({ itemCount: 2, couponCode: null });
+    mocks.applyCoupon.mockRejectedValueOnce(new Error('Mã đã hết lượt'));
+    const h = renderHook(() => useCouponUse());
+    unmount = h.unmount;
+    await act(async () => {
+      await h.result.current.use('FS1212');
+    });
+    expect(h.result.current.notice?.error).toBe(true);
+    expect(h.result.current.notice?.cartLink).toBeUndefined();
+    expect(mocks.push).not.toHaveBeenCalled();
+    await act(async () => {
+      await wait(HOLD);
+    });
+    expect(mocks.push).toHaveBeenCalledWith('/gio-hang');
+  });
+
+  it('toCart sang giỏ; lần "Dùng ngay" kế tiếp xoá câu lỗi cũ trước khi chạy', async () => {
+    mocks.getCart.mockResolvedValue({ itemCount: 2, couponCode: null });
+    mocks.applyCoupon.mockRejectedValueOnce(new Error('Mã đã hết lượt'));
+    const h = renderHook(() => useCouponUse({ stayOnFailure: true }));
+    unmount = h.unmount;
+    await act(async () => {
+      await h.result.current.use('FS1212');
+    });
+    expect(h.result.current.notice?.error).toBe(true);
+    const second = gate<{ couponCode: string; discount: number }>();
+    mocks.applyCoupon.mockReturnValueOnce(second.promise);
+    let running!: Promise<void>;
+    act(() => {
+      running = h.result.current.use('NHAN10');
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(h.result.current.notice).toBeNull();
+    await act(async () => {
+      second.resolve({ couponCode: 'NHAN10', discount: 5000 });
+      await running;
+    });
+    mocks.push.mockClear();
+    act(() => h.result.current.toCart());
+    expect(mocks.push).toHaveBeenCalledWith('/gio-hang');
+  });
+});
+

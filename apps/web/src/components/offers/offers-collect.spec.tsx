@@ -5,13 +5,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
 
 // Bản web của components/offers/offers-collect.spec.tsx (Mini App): 3 mã đầu, "Tất cả n mã" mở tại chỗ, chip lọc, lỗi tại chỗ, giữ chỗ theo gợi ý.
-type Notice = { code: string; text: string; error: boolean } | null;
+type Notice = { code: string; text: string; error: boolean; cartLink?: boolean } | null;
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   push: vi.fn(),
   claim: vi.fn(),
   claimReturnTo: vi.fn(),
   use: vi.fn(),
+  toCart: vi.fn(),
+  useOpts: vi.fn(),
   state: {
     pendingCode: null as string | null,
     usingCode: null as string | null,
@@ -29,7 +31,12 @@ vi.mock('@/lib/use-claim-coupon', () => ({
     return { claim: mocks.claim, pendingCode: mocks.state.pendingCode, notice: mocks.state.notice };
   },
 }));
-vi.mock('@/lib/use-coupon-use', () => ({ useCouponUse: () => ({ use: mocks.use, notice: mocks.state.useNotice, usingCode: mocks.state.usingCode }) }));
+vi.mock('@/lib/use-coupon-use', () => ({
+  useCouponUse: (opts?: unknown) => {
+    mocks.useOpts(opts);
+    return { use: mocks.use, notice: mocks.state.useNotice, usingCode: mocks.state.usingCode, toCart: mocks.toCart };
+  },
+}));
 
 import { COLLECT_HINT_KEY } from '@tubutree/app-core/home-layout';
 import { ApiError } from '@/lib/client-api';
@@ -70,6 +77,8 @@ beforeEach(() => {
   mocks.claim.mockReset();
   mocks.claimReturnTo.mockReset();
   mocks.use.mockReset();
+  mocks.toCart.mockReset();
+  mocks.useOpts.mockReset();
   mocks.state.pendingCode = null;
   mocks.state.usingCode = null;
   mocks.state.notice = null;
@@ -429,5 +438,53 @@ describe('OffersCollect (web) — kho mã mở tại chỗ (thay trang /ma-giam-
     collectable = [coupon('A')];
     await mount();
     expect(window.HTMLElement.prototype.scrollIntoView).not.toHaveBeenCalled();
+  });
+});
+
+describe('OffersCollect (web): CP-2, "Dùng ngay" lỗi ở lại trang với nút "Tới giỏ hàng"', () => {
+  const section = (c: ParentNode) => c.querySelector<HTMLElement>('section[aria-labelledby]')!;
+  it('dùng useCouponUse ở chế độ ở lại khi lỗi', async () => {
+    mocks.state.phase = 'authenticated';
+    collectable = [coupon('S1')];
+    mine = { claimed: ['S1'], newCustomerOnly: [] };
+    await mount(['S1'], false, true);
+    expect(mocks.useOpts).toHaveBeenCalledWith({ stayOnFailure: true });
+  });
+
+  it('câu lỗi có cartLink: role=alert dưới tiêu đề khối kèm nút "Tới giỏ hàng" gọi toCart; không tự sang giỏ', async () => {
+    mocks.state.phase = 'authenticated';
+    collectable = [coupon('S1')];
+    mine = { claimed: ['S1'], newCustomerOnly: [] };
+    mocks.state.useNotice = { code: 'S1', text: 'Chưa chọn sẵn được mã: hết lượt', error: true, cartLink: true };
+    const c = await mount(['S1'], false, true);
+    const region = section(c);
+    expect(region.querySelector('[role="alert"]')!.textContent).toContain('Chưa chọn sẵn được mã: hết lượt');
+    click(buttons(region, 'Tới giỏ hàng')[0]!);
+    expect(mocks.toCart).toHaveBeenCalledTimes(1);
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it('câu báo của việc nhận mã (không cartLink) không có nút Tới giỏ hàng', async () => {
+    mocks.state.phase = 'authenticated';
+    collectable = [coupon('S1')];
+    mine = { claimed: [], newCustomerOnly: [] };
+    mocks.state.notice = { code: 'S1', text: 'Đã lưu mã', error: false };
+    const c = await mount([], false, true);
+    expect(buttons(section(c), 'Tới giỏ hàng')).toHaveLength(0);
+  });
+
+  it('lỗi "Dùng ngay" rồi bấm "Lưu mã" mã khác: dòng hiện kết quả của lần bấm sau, không bị câu lỗi cũ che', async () => {
+    mocks.state.phase = 'authenticated';
+    collectable = [coupon('SAVED'), coupon('NEW')];
+    mine = { claimed: ['SAVED'], newCustomerOnly: [] };
+    const c = await mount(['SAVED'], false, true);
+    const region = section(c);
+    click(buttons(region, 'Dùng ngay')[0]!);
+    mocks.state.useNotice = { code: 'SAVED', text: 'Chưa chọn sẵn được mã: hết lượt', error: true, cartLink: true };
+    mocks.state.notice = { code: 'NEW', text: 'Đã lưu vào Mã của tôi', error: false };
+    click(buttons(region, 'Lưu mã')[0]!);
+    await flush(4);
+    expect(region.textContent).toContain('Đã lưu vào Mã của tôi');
+    expect(region.textContent).not.toContain('Chưa chọn sẵn được mã');
   });
 });

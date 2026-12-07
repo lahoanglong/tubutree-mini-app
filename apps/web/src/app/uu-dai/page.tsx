@@ -28,6 +28,7 @@ import { useMarkExpiringSeen } from '@/lib/use-offers-dot';
 import { useRecycleOpenRequests } from '@/lib/use-recycle-open-requests';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { useCouponUse } from '@/lib/use-coupon-use';
+import { CouponNoticeLine } from '@/components/offers/coupon-notice-line';
 import { isWebRootPath } from '@/lib/web-nav';
 import { CampaignBanner } from '@/components/campaign/campaign-banner';
 import { readStoredHomeKind } from '@/components/home/use-home-customer-kind';
@@ -66,7 +67,7 @@ function OffersContent() {
   const authed = phase === 'authenticated';
   const { user } = useAuth();
   const cfg = usePublicConfig();
-  const { use: applyCoupon, notice: couponNotice, usingCode } = useCouponUse();
+  const { use: applyCoupon, notice: couponNotice, usingCode, toCart } = useCouponUse({ stayOnFailure: true });
   const loyaltyQ = useQuery({ ...loyaltyQuery(coreHttp), enabled: authed });
   const couponsQ = useQuery({ ...couponsQuery(coreHttp), enabled: authed });
   const tab = parseOffersTab(params?.get('tab'), params?.get('section'));
@@ -156,11 +157,7 @@ function OffersContent() {
           <h2 id="offers-mine-title" className="sr-only">
             {fillCopy('coupon.tabMine')}
           </h2>
-          {couponNotice && (
-            <p role={couponNotice.error ? 'alert' : 'status'} className={`text-caption ${couponNotice.error ? 'text-danger-fg' : 'text-[color:var(--color-text-secondary)]'}`}>
-              {couponNotice.text}
-            </p>
-          )}
+          <CouponNoticeLine notice={couponNotice} onCart={toCart} />
           {couponsQ.isLoading ? (
             <Skeleton height={88} radius="var(--radius-card)" />
           ) : couponsQ.isError && !couponsQ.data ? (
