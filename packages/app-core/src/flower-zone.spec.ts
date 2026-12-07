@@ -71,3 +71,26 @@ describe('FLOWER_DELIVERY_WINDOW', () => {
     expect(FLOWER_DELIVERY_SLOTS[FLOWER_DELIVERY_SLOTS.length - 1]!.endsWith(FLOWER_DELIVERY_WINDOW.to)).toBe(true);
   });
 });
+
+import { composeFlowerNote, isFlowerProductSlug, parseStoredFlower, storedFlowerOf } from './flower-zone';
+describe('đơn hoa: ghi chú và dữ liệu lưu', () => {
+  const v = (() => { const r = validateFlowerOrder({ ...GOOD, cardMessage: 'Dòng 1\nDòng 2' }, NOW); if (!r.ok) throw new Error('x'); return r.value; })();
+  it('composeFlowerNote gồm ngày, khung giờ, người nhận, thiệp, ảnh', () => {
+    expect(composeFlowerNote(v)).toBe('[HOA] Giao 2026-12-08 khung 10:00–12:00; người nhận Nguyễn Thị Lan 0912345678; thiệp: «Dòng 1 / Dòng 2»; gửi ảnh hoa trước khi giao');
+    expect(composeFlowerNote({ ...v, cardMessage: null, photoBeforeDelivery: false })).toContain('không thiệp');
+  });
+  it('lưu rồi đọc lại đúng; thiếu hoặc sai đối tác/khuôn thì null', () => {
+    const stored = storedFlowerOf(v);
+    expect(stored).not.toHaveProperty('orderCode');
+    expect(parseStoredFlower({ province: 'x', flower: stored })).toEqual(stored);
+    expect(parseStoredFlower({})).toBeNull();
+    expect(parseStoredFlower(null)).toBeNull();
+    expect(parseStoredFlower({ flower: { ...stored, fulfillmentPartner: 'OTHER' } })).toBeNull();
+    expect(parseStoredFlower({ flower: { ...stored, delivery: { date: '2026-12-08', slot: '01:00-02:00' } } })).toBeNull();
+    expect(parseStoredFlower({ flower: { ...stored, recipient: { name: 'A', phone: '123' } } })).toBeNull();
+  });
+  it('isFlowerProductSlug theo tiền tố lveb-', () => {
+    expect(isFlowerProductSlug('lveb-rose')).toBe(true);
+    expect(isFlowerProductSlug('rose')).toBe(false);
+  });
+});

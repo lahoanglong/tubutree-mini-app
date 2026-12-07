@@ -85,3 +85,8 @@
 .fz-submit { min-height: 3rem; padding: 0 1.5rem; font: inherit; font-size: 0.8125rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--fz-ivory); background: var(--fz-botanical); border: 0; cursor: pointer; justify-self: start; }
 .fz-submit:focus-visible { outline: 2px solid var(--fz-rose); outline-offset: 3px; }
 .fz-saved { margin: 0; font-size: 0.875rem; color: var(--fz-botanical); }
+
+/* Nhúng trong thanh toán: không nền hồng riêng của trang khu hoa, chỉ bộ biến màu và biểu mẫu. */
+.fz-form-embedded { max-width: none; padding: 1rem; background: var(--fz-blush, #f1d9d2); }
+.fz-lock { display: contents; border: 0; padding: 0; margin: 0; }
+.fz-root.fz-embedded { min-height: 0; background: transparent; }

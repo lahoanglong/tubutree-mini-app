@@ -174,6 +174,15 @@ export interface PlaceOrderBody {
   note?: string;
   /** Gói quà + thiệp (cờ `checkout.gift_wrap_enabled`): `message` trống = gói quà không thiệp. Vắng = không gói quà. */
   giftWrap?: { message?: string };
+  /** Đơn có hoa La Vie Est Belle: lời chúc in thiệp, người nhận, ngày và khung giờ giao (máy chủ kiểm lại, cờ `zones.flower_enabled`). */
+  flower?: {
+    cardMessage?: string | null;
+    recipientName?: string | null;
+    recipientPhone?: string | null;
+    deliverySlot?: string | null;
+    deliveryDate?: string | null;
+    photoBeforeDelivery?: boolean | null;
+  };
   invoiceRequest?: InvoiceRequest;
   referralCode?: string;
   /** `?l=` của link CTV khách mở: máy chủ chỉ lưu khi link thuộc đúng người giới thiệu của đơn. */

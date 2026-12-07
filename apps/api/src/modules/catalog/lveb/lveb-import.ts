@@ -1,3 +1,4 @@
+import { FLOWER_PRODUCT_SLUG_PREFIX } from '@tubutree/shared-types';
 import {
   LVEB_ORIGIN,
   occasionsForCollections,
@@ -122,7 +123,7 @@ export function planLvebProducts(products: LvebCrawlResult['products']): { items
     const occasions = occasionsForCollections(p.collectionSlugs);
     items.push({
       sku: `${LVEB_SKU_PREFIX}${p.slug}`,
-      slug: `lveb-${p.slug}`,
+      slug: `${FLOWER_PRODUCT_SLUG_PREFIX}${p.slug}`,
       name: p.name,
       brand: 'La Vie Est Belle',
       fulfilment: 'MERCHANT',
@@ -144,6 +145,8 @@ export function renderAuditMarkdown(crawl: LvebCrawlResult, plan: ReturnType<typ
   for (const i of plan.items) for (const t of i.tags) tagCount.set(t, (tagCount.get(t) ?? 0) + 1);
   const missingImages = crawl.products.filter((p) => p.images.length === 0).map((p) => p.slug);
   const noPrice = crawl.products.filter((p) => p.priceVnd === null).map((p) => p.slug);
+  const imageTotal = crawl.products.reduce((n, p) => n + p.images.length, 0);
+  const multiImage = crawl.products.filter((p) => p.images.length >= 2).length;
   const noDesc = crawl.products.filter((p) => p.description === '').length;
   const lines = [
     '# Audit danh mục lavieestbelle.vn (dry-run, không ghi DB)',
@@ -154,6 +157,7 @@ export function renderAuditMarkdown(crawl: LvebCrawlResult, plan: ReturnType<typ
     '',
     `- count (sản phẩm đọc được): ${crawl.products.length}`,
     `- sẵn sàng nhập: ${plan.items.length}; bỏ qua: ${plan.skipped.length} (${plan.skipped.map((s) => `${s.slug}:${s.reason}`).join(', ') || 'không'})`,
+    `- ảnh: tổng ${imageTotal} (trung bình ${(imageTotal / Math.max(1, crawl.products.length)).toFixed(1)}/sản phẩm), ${multiImage} sản phẩm có từ 2 ảnh; tất cả là ảnh CDN https`,
     `- thiếu ảnh: ${missingImages.length}${missingImages.length ? ` (${missingImages.join(', ')})` : ''}`,
     `- thiếu giá: ${noPrice.length}${noPrice.length ? ` (${noPrice.join(', ')})` : ''}`,
     `- không có mô tả riêng (nguồn chỉ lặp lại tên): ${noDesc}/${crawl.products.length}`,

@@ -44,3 +44,31 @@ describe('FlowerOrderFields', () => {
     expect(container.textContent).toContain('3/200');
   });
 });
+
+import { vi } from 'vitest';
+import { readFlowerDraft } from './flower-order-fields';
+
+describe('FlowerOrderFields — chế độ thanh toán', () => {
+  it('không có nút lưu; báo giá trị lên cha mỗi lần đổi ô; lỗi chỉ hiện khi cha bật showErrors', async () => {
+    const onInput = vi.fn();
+    const { container } = render(<FlowerOrderFields mode="checkout" onInput={onInput} />);
+    expect(container.querySelector('button[type="submit"]')).toBeNull();
+    expect(container.querySelectorAll('[role="alert"]').length).toBe(0);
+    await act(async () => { setValue(container.querySelector('input[type="tel"]')!, '0912345678'); });
+    expect(onInput).toHaveBeenLastCalledWith(expect.objectContaining({ recipientPhone: '0912345678' }));
+    await act(async () => { click(container.querySelector('input[type="radio"][value="15:00-18:00"]')!); });
+    expect(onInput).toHaveBeenLastCalledWith(expect.objectContaining({ recipientPhone: '0912345678', deliverySlot: '15:00-18:00' }));
+    const shown = render(<FlowerOrderFields mode="checkout" onInput={onInput} showErrors />);
+    expect(shown.container.querySelectorAll('[role="alert"]').length).toBeGreaterThan(0);
+  });
+
+  it('điền sẵn từ nháp; readFlowerDraft đọc nháp đã lưu, hỏng thì rỗng', () => {
+    window.sessionStorage.setItem(FLOWER_DRAFT_KEY, JSON.stringify({ recipientName: 'Lan', deliverySlot: '10:00-12:00', photoBeforeDelivery: true }));
+    expect(readFlowerDraft()).toMatchObject({ recipientName: 'Lan', deliverySlot: '10:00-12:00', photoBeforeDelivery: true });
+    window.sessionStorage.setItem(FLOWER_DRAFT_KEY, '{not json');
+    expect(readFlowerDraft()).toEqual({});
+    const { container } = render(<FlowerOrderFields mode="checkout" initial={{ recipientName: 'Hoa', deliverySlot: '08:00-10:00' }} />);
+    expect((container.querySelector('input[autocomplete="off"]:not([type])') as HTMLInputElement).value).toBe('Hoa');
+    expect((container.querySelector('input[type="radio"][value="08:00-10:00"]') as HTMLInputElement).checked).toBe(true);
+  });
+});

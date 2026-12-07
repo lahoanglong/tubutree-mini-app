@@ -3,8 +3,7 @@ import type { ProductCard } from '@tubutree/app-core/api/catalog';
 import { FLOWER_BADGE_TEXT, FLOWER_DELIVERY_WINDOW } from '@tubutree/app-core/flower-zone';
 import { FlowerPartnerBadge } from '@/components/flower/flower-partner-badge';
 import { formatVnd } from '@/lib/format-vnd';
-import { FlowerOrderFields } from './flower-order-fields';
-import './flower-zone.css';
+import { FlowerOrderFields } from '@/components/flower/flower-order-fields';
 
 /** Cành lá nét mảnh trang trí; không mang thông tin nên ẩn khỏi trình đọc màn hình. */
 function Sprig() {

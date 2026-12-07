@@ -2,7 +2,7 @@ import { FLOWER_BADGE_TEXT } from '@tubutree/app-core/flower-zone';
 
 /**
  * Nhãn đối tác giao hoa: "Giao bởi La Vie Est Belle - Flower & Gift". Dùng ở trang khu hoa, thẻ sản phẩm, tóm tắt thanh toán, chi tiết đơn.
- * Máy chủ render, không có JS ở trình duyệt. Kiểu dáng `.fz-badge` nằm ở app/hoa-tuoi/flower-zone.css.
+ * Máy chủ render, không có JS ở trình duyệt. Kiểu dáng `.fz-badge` nằm ở components/flower/flower-zone.css.
  */
 export function FlowerPartnerBadge({ className = '' }: { className?: string }) {
   return (
