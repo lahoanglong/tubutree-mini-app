@@ -170,7 +170,7 @@ export default function OffersPage() {
           <h2 id="offers-mine-title" style={SR_ONLY}>{fillCopy('coupon.tabMine')}</h2>
           {couponsQ.isLoading ? (
             <Skeleton height={88} radius="var(--radius-card)" />
-          ) : couponsQ.isError ? (
+          ) : couponsQ.isError && !couponsQ.data ? (
             <ErrorState variant="inline" title={COUPONS_LOAD_ERROR_TITLE} message={getLoadErrorMessage(couponsQ.error)} onRetry={() => couponsQ.refetch()} />
           ) : rows.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-inset-card)' }}>

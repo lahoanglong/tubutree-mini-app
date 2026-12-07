@@ -227,6 +227,15 @@ describe('WalletPage — hiển thị (hành vi giữ nguyên khi chuyển DS v2
     expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
   });
 
+  it('"Xem thêm" lỗi: các dòng đã tải ở lại và có lời báo, không thay cả danh sách bằng thẻ lỗi', async () => {
+    stubLoaded();
+    mocks.getWalletTransactions.mockImplementation((page: number) => (page === 1 ? Promise.resolve(TXN_PAGE_1) : Promise.reject(new Error('mất mạng'))));
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem thêm' }));
+    expect(await screen.findByText('Không tải thêm được lịch sử. Bạn thử lại nhé.')).toBeInTheDocument();
+    expect(screen.getAllByText('Số dư 1.200.000đ')).toHaveLength(1);
+  });
+
   it('sao kê phân trang theo con trỏ: trang 2 gửi nextCursor của trang 1, dòng mới chen đầu không làm lặp dòng', async () => {
     stubLoaded();
     const t2 = TXN_PAGE_1.data[1]!;

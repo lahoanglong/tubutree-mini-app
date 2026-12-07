@@ -32,7 +32,7 @@ import { itemReorderTarget, type ReorderTarget } from '@/components/reorder/reor
 import { useAuthPhase } from '@/lib/auth-phase';
 import { usePressLock } from '@/lib/use-press-lock';
 import { coreHttp } from '@/lib/core-http';
-import { formatDateTime } from '@/lib/format-date';
+import { formatDate, formatDateTime } from '@/lib/format-date';
 import { ui } from '@/lib/guest-ui';
 import { PAGE_NARROW } from '@/lib/page-frame';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
@@ -423,7 +423,7 @@ function Detail({ n, busy, deleting, error, onDelete, onNavigate, onReorder }: {
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-stone-900">{m.title}</p>
           <p className="mt-0.5 text-xs text-stone-600">
-            {formatDateTime(n.sentAt)} ({relativeTime(n.sentAt)})
+            {formatDateTime(n.sentAt)}{relativeTime(n.sentAt) === formatDate(n.sentAt) ? '' : ` (${relativeTime(n.sentAt)})`}
           </p>
         </div>
       </div>

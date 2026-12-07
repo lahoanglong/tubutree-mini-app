@@ -118,3 +118,14 @@ describe('missionTarget', () => {
     expect(missionTarget('toString')).toBeNull();
   });
 });
+
+describe('harvest.couponTerms: hạn dùng ghi dd/MM/yyyy giờ Việt Nam, đủ hai chữ số', () => {
+  const terms = (expiresAt: string) => gameNewbieCopy.harvest.couponTerms({ value: 20000, minOrder: 199000, expiresAt });
+  it('ngày một chữ số có số 0 đứng trước, như ví mã và vòng quay', () => {
+    expect(terms('2027-01-07T03:00:00.000Z')).toMatch(/dùng đến 07\/01\/2027$/);
+  });
+  it('tính theo giờ Việt Nam: 17:00 UTC đã sang ngày hôm sau', () => {
+    expect(terms('2026-12-31T17:00:00.000Z')).toMatch(/dùng đến 01\/01\/2027$/);
+    expect(terms('2026-12-31T16:59:59.000Z')).toMatch(/dùng đến 31\/12\/2026$/);
+  });
+});

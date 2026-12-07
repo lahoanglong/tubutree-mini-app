@@ -364,7 +364,7 @@ describe('/kho-qua — xác nhận và đổi quà', () => {
     const d = dialog()!;
     expect(d.querySelector('p')?.textContent).toBe('QG-8K2M9P4T');
     expect(d.textContent).toContain('Hạn nhận 17/12/2026');
-    expect(d.textContent).toContain('Quà đã lưu vào Ví quà — sẽ tự động thêm (0đ) vào đơn mua hàng kế tiếp của bạn (hoặc đọc mã QG-… khi ghé kho Tubu)');
+    expect(d.textContent).toContain('Quà đã lưu ở Quà của tôi, sẽ tự động thêm (0đ) vào đơn mua hàng kế tiếp của bạn, hoặc đọc mã ở trên khi ghé kho Tubu');
     expect(d.querySelector('a[href="/kho-qua/cua-toi"]')?.textContent).toContain('Quà của tôi');
     expect(postsOf('/me/loyalty/rewards/gift-seed/redeem')).toHaveLength(1);
   });

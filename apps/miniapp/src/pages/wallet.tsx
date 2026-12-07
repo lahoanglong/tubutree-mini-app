@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Page } from 'zmp-ui';
 import { useInfiniteQuery, useQuery, type UseInfiniteQueryResult, type InfiniteData } from '@tanstack/react-query';
 import { walletCopy } from '@tubutree/app-core/account-copy';
+import { loadMoreFailed } from '@tubutree/app-core/client-copy';
 import { CheckCircle2, ChevronRight, Clock, History, Leaf, ShoppingBag, Wallet, type LucideIcon } from 'lucide-react';
 import { getWallet, getWalletTransactions, getLoyalty, type WalletTxnPage } from '../services/account-api';
 import { getLoadErrorMessage } from '../services/api';
@@ -254,7 +255,7 @@ function WalletHistory({ q }: { q: UseInfiniteQueryResult<InfiniteData<WalletTxn
           <Skeleton height={44} />
           <Skeleton height={44} />
         </div>
-      ) : q.isError ? (
+      ) : q.isError && rows.length === 0 ? (
         <ErrorState message={getLoadErrorMessage(q.error)} onRetry={() => q.refetch()} />
       ) : rows.length === 0 ? (
         <Text variant="caption" tone="tertiary" as="div" style={{ marginTop: 4 }}>
@@ -293,6 +294,13 @@ function WalletHistory({ q }: { q: UseInfiniteQueryResult<InfiniteData<WalletTxn
             >
               Xem thêm
             </Button>
+          )}
+          {q.isError && (
+            <div role="alert" style={{ textAlign: 'center', marginTop: 8 }}>
+              <Text variant="body-sm" tone="danger">
+                {loadMoreFailed('lịch sử')}
+              </Text>
+            </div>
           )}
         </>
       )}
