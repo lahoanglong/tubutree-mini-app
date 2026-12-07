@@ -25,7 +25,7 @@ function looksLikeContact(name: string): boolean {
 
 const BRACKETED = /[([{][^)\]}]*[)\]}]/gu;
 // Ký tự thuộc nhóm chữ (Lo) hay dấu kết hợp (Mn) nhưng hiển thị trắng: phụ âm đệm Hangul, ô braille trống, nối ký tự (U+034F), nguyên âm ngầm Khmer, chọn dạng Mông Cổ; coi như khoảng trắng.
-const BLANKS = ['\u115F', '\u1160', '\u3164', '\uFFA0', '\u2800', '\u034F', '\u17B4', '\u17B5', '\u180B', '\u180C', '\u180D'];
+export const BLANKS = ['\u115F', '\u1160', '\u3164', '\uFFA0', '\u2800', '\u034F', '\u17B4', '\u17B5', '\u180B', '\u180C', '\u180D'];
 const NON_LETTERS = new RegExp(`[^\\p{L}\\p{M}]+|(?:${BLANKS.join('|')})+`, 'u');
 
 /**

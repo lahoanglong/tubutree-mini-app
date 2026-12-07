@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { commentCountLabel } from '@/lib/article-comments';
 import { articleCover, articlePath, type ArticleSummary } from '@/lib/articles';
 import { formatDate } from '@/lib/format-date';
 import { ArticleImage } from './article-image';
@@ -10,7 +11,7 @@ const CLAMP = (lines: number) => ({ display: '-webkit-box', WebkitLineClamp: lin
  * Thẻ một bài Cẩm nang: ảnh 16:9, tiêu đề (2 dòng), mô tả ngắn (2 dòng, ẩn ở bản gọn), ngày đăng. Cả thẻ là một link.
  * `compact`: thẻ "Bài khác" cuối trang bài (ảnh nhỏ bên trái, không mô tả) để khối cuối không dài.
  */
-export function ArticleCard({ article: a, compact = false, priority = false }: { article: ArticleSummary; compact?: boolean; priority?: boolean }) {
+export function ArticleCard({ article: a, compact = false, priority = false, commentCount = 0 }: { article: ArticleSummary; compact?: boolean; priority?: boolean; commentCount?: number }) {
   const cover = articleCover(a);
   const date = fillCopy('guide.published', { date: formatDate(a.publishedAt) });
   const image = cover ? (
@@ -43,6 +44,7 @@ export function ArticleCard({ article: a, compact = false, priority = false }: {
         )}
         <p style={{ margin: 0, fontSize: 'var(--type-caption-size)', lineHeight: 'var(--type-caption-lh)', color: 'var(--color-text-tertiary)' }}>
           <time dateTime={a.publishedAt}>{date}</time>
+          {commentCount > 0 && <span data-testid="article-card-comments">{` · ${commentCountLabel(commentCount)}`}</span>}
         </p>
       </div>
     </Link>

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth-context';
 import { getOpsAccess } from '@/lib/admin-client';
+import { ArticleCommentsCard } from '@/components/admin/article-comments-card';
 import { ArticlesCard } from '@/components/admin/articles-card';
 import { ClipsCard } from '@/components/admin/clips-card';
 import { ContentStatsCard } from '@/components/admin/content-stats-card';
@@ -13,6 +14,7 @@ import BackLink from '@/components/back-link';
 
 const TABS = [
   { id: 'articles', label: 'Bài viết' },
+  { id: 'comments', label: 'Bình luận' },
   { id: 'clips', label: 'Video' },
   { id: 'stats', label: 'Hiệu quả' },
 ] as const;
@@ -62,17 +64,24 @@ export default function GuideAdminPage() {
           ? 'Bài đăng vào sitemap và hiện trên web sau tối đa 10 phút (gỡ bài cũng vậy). Câu nêu công dụng y tế, chứng nhận, con số hay lời hứa bị chặn khi đăng, cùng luật với mô tả sản phẩm. Tab Video: tải tệp mp4, gắn sản phẩm, đăng hoặc hẹn giờ. Tab Hiệu quả: lượt xem, bấm sản phẩm, thêm giỏ và doanh thu theo từng bài, video.'
           : 'Soạn xong bấm "Gửi duyệt", quản trị viên sẽ đọc và đăng.'}
       </p>
-      {isAdmin && (
-        <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Chọn mục">
-          {TABS.map((t) => (
+      {/* Bình luận: API cho ADMIN và MARKETING như quản bài; Video và Hiệu quả chỉ ADMIN. */}
+      <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Chọn mục">
+          {TABS.filter((t) => isAdmin || t.id === 'articles' || t.id === 'comments').map((t) => (
             <button key={t.id} type="button" aria-pressed={tab === t.id} className={chipClass(tab === t.id)} onClick={() => setTab(t.id)}>
               {t.label}
             </button>
           ))}
-        </div>
-      )}
+      </div>
       <div className="mt-3">
-        {!isAdmin || tab === 'articles' ? <ArticlesCard role={isAdmin ? 'ADMIN' : 'STAFF'} /> : tab === 'clips' ? <ClipsCard /> : <ContentStatsCard />}
+        {tab === 'comments' ? (
+          <ArticleCommentsCard />
+        ) : !isAdmin || tab === 'articles' ? (
+          <ArticlesCard role={isAdmin ? 'ADMIN' : 'STAFF'} />
+        ) : tab === 'clips' ? (
+          <ClipsCard />
+        ) : (
+          <ContentStatsCard />
+        )}
       </div>
     </main>
   );

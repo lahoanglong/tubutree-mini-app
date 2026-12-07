@@ -37,6 +37,7 @@ function fake(opts: { events?: Row[]; rows?: Record<string, Row[]>; failOn?: str
     review: [{ userId: 'a', createdAt: at(4), comment: 'của A' }, { userId: 'b', createdAt: at(4), comment: 'của B' }],
     pointsTransaction: [{ userId: 'a', createdAt: at(5), delta: 10, reason: 'CHECKIN:DAY_1' }, { userId: 'b', createdAt: at(5), delta: 99, reason: 'CHECKIN:DAY_1' }],
     walletTransaction: [{ userId: 'a', createdAt: at(6), delta: 1000 }, { userId: 'b', createdAt: at(6), delta: 9999 }],
+    articleComment: [{ userId: 'a', createdAt: at(7), body: 'bình luận của A' }, { userId: 'b', createdAt: at(7), body: 'bình luận của B' }],
     ...opts.rows,
   };
   const selects: Record<string, unknown[]> = {};
@@ -65,6 +66,7 @@ function fake(opts: { events?: Row[]; rows?: Record<string, Row[]>; failOn?: str
     review: { findMany: list('review') },
     pointsTransaction: { findMany: list('pointsTransaction') },
     walletTransaction: { findMany: list('walletTransaction') },
+    articleComment: { findMany: list('articleComment') },
   };
   const prisma = { userAdminEvent: tx.userAdminEvent, $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => {
     const before = events.length;
@@ -226,7 +228,26 @@ describe('DataExportService', () => {
     const out = await svc(fake({ rows: { order: many } })).export('a', NOW);
     expect(out.orders).toHaveLength(cap);
     expect(out.orders[0]?.code).toBe('O-0');
-    expect(out.truncated).toEqual({ orders: true, reviews: false, pointsTransactions: false, walletTransactions: false });
+    expect(out.truncated).toEqual({ orders: true, reviews: false, pointsTransactions: false, walletTransactions: false, articleComments: false });
+  });
+
+  it('bình luận bài Cẩm nang của CHÍNH khách có trong dữ liệu xuất; của người khác thì không; không kèm lý do giữ hay số người báo (nội bộ)', async () => {
+    const f = fake();
+    const out = await svc(f).export('a', NOW);
+    expect(JSON.stringify(out.articleComments)).toContain('bình luận của A');
+    expect(JSON.stringify(out)).not.toContain('bình luận của B');
+    const select = f.selects.articleComment![0] as Record<string, unknown>;
+    expect(Object.keys(select)).not.toContain('heldReason');
+    expect(Object.keys(select)).not.toContain('reportCount');
+    expect(Object.keys(select)).not.toContain('moderatedById');
+  });
+
+  it('bình luận dài hơn trần: cắt và đánh dấu truncated.articleComments', async () => {
+    const cap = DATA_EXPORT_LIST_CAP.articleComments;
+    const many = Array.from({ length: cap + 3 }, (_, i) => ({ userId: 'a', createdAt: new Date(NOW.getTime() - i * 1000), body: `b${i}` }));
+    const out = await svc(fake({ rows: { articleComment: many } })).export('a', NOW);
+    expect(out.articleComments).toHaveLength(cap);
+    expect(out.truncated.articleComments).toBe(true);
   });
 
   it('khách không tồn tại: 404 và không ghi mốc', async () => {

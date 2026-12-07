@@ -1,0 +1,250 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { byText, click, flush, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
+import { COMMENTS_COPY as C } from '@/lib/article-comments-copy';
+import { ArticleComments } from './article-comments';
+
+const m = vi.hoisted(() => ({
+  fetchComments: vi.fn(),
+  fetchMyLikes: vi.fn(),
+  postComment: vi.fn(),
+  setCommentLike: vi.fn(),
+  reportComment: vi.fn(),
+  phase: { value: 'authenticated' as string },
+}));
+
+vi.mock('@/lib/article-comments', async (orig) => ({
+  ...(await orig<typeof import('@/lib/article-comments')>()),
+  fetchComments: m.fetchComments,
+  fetchMyLikes: m.fetchMyLikes,
+  postComment: m.postComment,
+  setCommentLike: m.setCommentLike,
+  reportComment: m.reportComment,
+}));
+vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => m.phase.value }));
+vi.mock('@/lib/core-http', () => ({ coreHttp: {} }));
+
+const comment = (over: Record<string, unknown> = {}) => ({ id: 'c1', author: 'Nguyễn T.', body: 'Bài hay quá', createdAt: '2026-12-05T03:00:00.000Z', likeCount: 2, isPinned: false, replies: [], ...over });
+const page = (items: unknown[], extra: Record<string, unknown> = {}) => ({ total: items.length, topTotal: items.length, page: 1, limit: 20, items, ...extra });
+
+let r: Rendered;
+beforeEach(() => {
+  m.phase.value = 'authenticated';
+  m.fetchComments.mockReset().mockResolvedValue(page([comment()]));
+  m.fetchMyLikes.mockReset().mockResolvedValue({ liked: [] });
+  m.postComment.mockReset().mockResolvedValue({ id: 'n1', status: 'PUBLISHED' });
+  m.setCommentLike.mockReset().mockResolvedValue({ liked: true, count: 3 });
+  m.reportComment.mockReset().mockResolvedValue({ ok: true });
+});
+afterEach(() => r?.unmount());
+
+async function mount() {
+  r = render(<ArticleComments slug="meo-giat-do" />);
+  await flush();
+}
+const textarea = () => r.container.querySelector('textarea[data-comment-composer="root"]') as HTMLTextAreaElement | null;
+
+describe('ArticleComments', () => {
+  it('cờ tắt (API 404 → null): không vẽ gì cả', async () => {
+    m.fetchComments.mockResolvedValue(null);
+    await mount();
+    expect(r.container.innerHTML).toBe('');
+  });
+
+  it('hiện bình luận bằng chữ thuần: thẻ HTML trong thân KHÔNG thành phần tử', async () => {
+    m.fetchComments.mockResolvedValue(page([comment({ body: 'Xem <b>đậm</b> <img src=x onerror=alert(1)>' })]));
+    await mount();
+    expect(r.container.querySelector('b, img')).toBeNull();
+    expect(r.container.textContent).toContain('<b>đậm</b>');
+  });
+
+  it('tiêu đề kèm số bình luận, tên rút gọn, nhãn ghim, trả lời lồng một cấp', async () => {
+    m.fetchComments.mockResolvedValue(
+      page([comment({ isPinned: true, replies: [comment({ id: 'r1', author: 'Trần B.', body: 'Cảm ơn bạn' })] })], { total: 2 }),
+    );
+    await mount();
+    expect(r.container.querySelector('h2')!.textContent).toContain('Bình luận');
+    expect(r.container.querySelector('h2')!.textContent).toContain('2');
+    expect(r.container.textContent).toContain('Nguyễn T.');
+    expect(r.container.textContent).toContain(C.pinned);
+    const reply = r.container.querySelector('[data-testid="comment-reply"]');
+    expect(reply!.textContent).toContain('Cảm ơn bạn');
+    expect(reply!.textContent).not.toContain(C.reply);
+  });
+
+  it('khách chưa đăng nhập: có link đăng nhập quay lại đúng trang, không có ô viết, không có nút thích ghi', async () => {
+    m.phase.value = 'guest';
+    await mount();
+    const a = byText(r.container, 'a', C.loginLink) as HTMLAnchorElement;
+    expect(decodeURIComponent(a.getAttribute('href')!)).toMatch(/^\/dang-nhap\?returnTo=\//);
+    expect(textarea()).toBeNull();
+    expect(m.fetchMyLikes).not.toHaveBeenCalled();
+    expect(byText(r.container, 'button', C.reply)).toBeNull();
+    expect(byText(r.container, 'button', C.report)).toBeNull();
+  });
+
+  it('đang kiểm tra phiên: không hiện ô viết lẫn lời mời đăng nhập', async () => {
+    m.phase.value = 'loading';
+    await mount();
+    expect(textarea()).toBeNull();
+    expect(byText(r.container, 'a', C.loginLink)).toBeNull();
+  });
+
+  it('gửi: nút khoá khi dưới 2 ký tự, gửi chữ đã cắt khoảng trắng, hiện lời "đã đăng" và làm mới danh sách', async () => {
+    await mount();
+    const send = () => byText(r.container, 'button', C.submit) as HTMLButtonElement;
+    typeInto(textarea(), ' a ');
+    await flush();
+    expect(send().disabled).toBe(true);
+    typeInto(textarea(), '  Cảm ơn bài viết  ');
+    await flush();
+    expect(send().disabled).toBe(false);
+    const before = m.fetchComments.mock.calls.length;
+    click(send());
+    await flush();
+    expect(m.postComment).toHaveBeenCalledTimes(1);
+    expect(m.postComment.mock.calls[0]![2]).toEqual({ body: 'Cảm ơn bài viết' });
+    expect(r.container.textContent).toContain(C.posted);
+    expect(m.fetchComments.mock.calls.length).toBeGreaterThan(before);
+    expect(textarea()!.value).toBe('');
+  });
+
+  it('chờ duyệt (PENDING): hiện lời chờ duyệt, không hiện lời "đã đăng"', async () => {
+    m.postComment.mockResolvedValue({ id: 'n1', status: 'PENDING' });
+    await mount();
+    typeInto(textarea(), 'Bình luận có link');
+    await flush();
+    click(byText(r.container, 'button', C.submit));
+    await flush();
+    expect(r.container.textContent).toContain(C.pending);
+    expect(r.container.textContent).not.toContain(C.posted);
+  });
+
+  it('lỗi từ máy chủ: giữ chữ đã gõ và hiện lời báo', async () => {
+    const { ApiError } = await import('@/lib/client-api');
+    m.postComment.mockRejectedValue(new ApiError('Bạn bình luận nhanh quá, đợi một chút nhé.', 429, 'X'));
+    await mount();
+    typeInto(textarea(), 'Nội dung giữ lại');
+    await flush();
+    click(byText(r.container, 'button', C.submit));
+    await flush();
+    expect(r.container.querySelector('[role="alert"]')!.textContent).toContain('nhanh quá');
+    expect(textarea()!.value).toBe('Nội dung giữ lại');
+  });
+
+  it('trả lời: mở ô dưới đúng bình luận và gửi kèm parentId', async () => {
+    await mount();
+    click(byText(r.container, 'button', C.reply));
+    await flush();
+    const box = r.container.querySelector('textarea[data-comment-composer="c1"]') as HTMLTextAreaElement;
+    typeInto(box, 'Mình cũng thấy vậy');
+    await flush();
+    click(byText(r.container, 'button', C.replySubmit));
+    await flush();
+    expect(m.postComment.mock.calls[0]![2]).toEqual({ body: 'Mình cũng thấy vậy', parentId: 'c1' });
+  });
+
+  it('thích: gọi PUT, đã thích rồi thì bỏ thích', async () => {
+    await mount();
+    click(r.container.querySelector('button[data-like="c1"]'));
+    await flush();
+    expect(m.setCommentLike).toHaveBeenCalledWith(expect.anything(), 'c1', true);
+    expect((r.container.querySelector('button[data-like="c1"]') as HTMLElement).getAttribute('aria-pressed')).toBe('true');
+    expect(r.container.querySelector('button[data-like="c1"]')!.textContent).toContain('3');
+    m.setCommentLike.mockResolvedValue({ liked: false, count: 2 });
+    click(r.container.querySelector('button[data-like="c1"]'));
+    await flush();
+    expect(m.setCommentLike).toHaveBeenLastCalledWith(expect.anything(), 'c1', false);
+  });
+
+  it('bình luận đã thích từ trước hiện đã bấm', async () => {
+    m.fetchMyLikes.mockResolvedValue({ liked: ['c1'] });
+    await mount();
+    expect((r.container.querySelector('button[data-like="c1"]') as HTMLElement).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('đổi sắp xếp sang Nổi bật: tải lại với sort=top', async () => {
+    await mount();
+    click(byText(r.container, 'button', C.sortTop));
+    await flush();
+    expect(m.fetchComments.mock.calls.some((c) => c[2]?.sort === 'top')).toBe(true);
+    expect(byText(r.container, 'button', C.sortTop)!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('báo vi phạm: chọn lý do rồi gửi, hiện lời cảm ơn', async () => {
+    await mount();
+    click(byText(r.container, 'button', C.report));
+    await flush();
+    const sel = r.container.querySelector('select[data-report="c1"]') as HTMLSelectElement;
+    selectValue(sel, 'lua_dao');
+    await flush();
+    click(byText(r.container, 'button', C.reportSend));
+    await flush();
+    expect(m.reportComment).toHaveBeenCalledWith(expect.anything(), 'c1', 'lua_dao');
+    expect(r.container.textContent).toContain(C.reportDone);
+  });
+
+  it('chưa chọn lý do thì chưa gửi được báo cáo', async () => {
+    await mount();
+    click(byText(r.container, 'button', C.report));
+    await flush();
+    expect((byText(r.container, 'button', C.reportSend) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('còn bình luận gốc chưa tải: có "Xem thêm", bấm thì tải trang 2 và nối vào', async () => {
+    m.fetchComments.mockImplementation(async (_h: unknown, _s: string, q: { page?: number }) =>
+      q.page === 2 ? page([comment({ id: 'c2', body: 'Trang hai' })], { page: 2, topTotal: 2, total: 2 }) : page([comment()], { topTotal: 2, total: 2 }),
+    );
+    await mount();
+    click(byText(r.container, 'button', C.loadMore));
+    await flush();
+    expect(r.container.textContent).toContain('Trang hai');
+    expect(r.container.textContent).toContain('Bài hay quá');
+    expect(byText(r.container, 'button', C.loadMore)).toBeNull();
+  });
+
+  it('chưa có bình luận: lời mời bình luận đầu tiên', async () => {
+    m.fetchComments.mockResolvedValue(page([]));
+    await mount();
+    expect(r.container.textContent).toContain(C.empty);
+  });
+
+  it('lỗi ở lần tải ĐẦU (cờ tắt + 5xx/mất mạng): không vẽ gì, không lộ khối bình luận, không gọi /mine', async () => {
+    m.fetchComments.mockRejectedValue(new Error('boom'));
+    await mount();
+    expect(r.container.innerHTML).toBe('');
+    expect(m.fetchMyLikes).not.toHaveBeenCalled();
+  });
+
+  it('đã tải được một lần rồi mà tải trang sau lỗi: giữ danh sách, báo lỗi và có nút Thử lại', async () => {
+    m.fetchComments.mockImplementation(async (_h: unknown, _s: string, q: { page?: number }) => {
+      if (q.page === 2) throw new Error('boom');
+      return page([comment()], { topTotal: 2, total: 2 });
+    });
+    await mount();
+    click(byText(r.container, 'button', C.loadMore));
+    await flush();
+    expect(r.container.textContent).toContain('Bài hay quá');
+    expect(r.container.textContent).toContain(C.loadError);
+    expect(byText(r.container, 'button', C.retry)).not.toBeNull();
+  });
+
+  it('/mine chỉ gọi sau khi danh sách đã về (cờ bật), và chỉ khi đã đăng nhập', async () => {
+    await mount();
+    expect(m.fetchMyLikes).toHaveBeenCalledTimes(1);
+    expect(m.fetchComments.mock.invocationCallOrder[0]).toBeLessThan(m.fetchMyLikes.mock.invocationCallOrder[0]!);
+  });
+
+  it('ô chọn lý do báo có dòng đầu "Chọn lý do"', async () => {
+    await mount();
+    click(byText(r.container, 'button', C.report));
+    await flush();
+    expect((r.container.querySelector('select[data-report="c1"] option') as HTMLOptionElement).textContent).toBe(C.reportPick);
+  });
+
+  it('dòng nhắc dưới ô viết chỉ hứa che số điện thoại và email, không hứa che địa chỉ', async () => {
+    await mount();
+    expect(C.rule).toBe('Không đăng số điện thoại, địa chỉ hay email. Hệ thống tự che số điện thoại và email.');
+    expect(r.container.textContent).toContain(C.rule);
+  });
+});

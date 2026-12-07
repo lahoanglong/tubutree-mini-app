@@ -1,5 +1,5 @@
 /** Domain được PHÉP chèn link ngoài trong bài/bình luận: khác domain này đều bị coi là link lạ. */
-const LINK_WHITELIST_DOMAINS = ['tubutree.com', 'zalo.me', 'zaloapp.com'];
+export const LINK_WHITELIST_DOMAINS = ['tubutree.com', 'zalo.me', 'zaloapp.com'];
 
 /**
  * Từ/cụm từ cấm mặc định: spam/lừa đảo/cờ bạc/vay nóng phổ biến. Admin đổi được qua SystemConfig

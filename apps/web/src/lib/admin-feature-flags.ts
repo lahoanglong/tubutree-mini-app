@@ -592,6 +592,23 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Cron vẫn chạy nhưng không đọc và không gửi gì. Tin đã gửi giữ nguyên trong hộp thông báo của khách.',
   },
   {
+    key: 'articles.comments_enabled',
+    label: 'Bình luận bài Cẩm nang',
+    description:
+      'Khách đã đăng nhập bình luận dưới bài Cẩm nang: trả lời một cấp, thích, báo vi phạm, xếp Mới nhất/Nổi bật. Số điện thoại và email trong bình luận tự bị che; từ cấm và link đưa vào hàng chờ duyệt. Quản trị ẩn/xoá/ghim ở trang quản trị. Tắt thì API bình luận trả 404 và bài không hiện khối bình luận.',
+    fallback: false,
+    onWarning: 'Khách đăng nhập có thể bình luận công khai dưới bài Cẩm nang. Chủ nên chốt trước: bình luận hiện ngay hay duyệt trước (cờ bên dưới).',
+    offWarning: 'Bình luận ẩn khỏi khách và API trả 404. Bình luận đã có giữ nguyên trong dữ liệu.',
+  },
+  {
+    key: 'articles.comments_premoderate',
+    label: 'Duyệt trước bình luận bài Cẩm nang',
+    description: 'Bật thì mọi bình luận mới ở trạng thái chờ duyệt, chỉ hiện sau khi quản trị bấm hiện. Tắt thì hiện ngay (trừ bình luận dính từ cấm hoặc link vẫn chờ duyệt). Chỉ có tác dụng khi cờ bình luận bài Cẩm nang bật.',
+    fallback: false,
+    onWarning: 'Từ giờ bình luận mới phải chờ quản trị duyệt mới hiện.',
+    offWarning: 'Bình luận mới hiện ngay, trừ khi dính từ cấm, link hoặc bị báo vi phạm nhiều.',
+  },
+  {
     key: 'notify.proactive_cap_enabled',
     label: 'Trần tin nhắc chủ động mỗi khách',
     description: 'Tin nhắc qua Zalo (ZNS) như nhắc giỏ, mua lại, điểm sắp hết hạn, nhắc chuỗi, hàng về, khuyến mãi: tối đa 1 tin mỗi ngày và 4 tin mỗi tuần cho mỗi khách. Tin đơn hàng, thanh toán, đổi trả, đổi rác không bao giờ bị chặn. Tin trong app vẫn đủ.',
