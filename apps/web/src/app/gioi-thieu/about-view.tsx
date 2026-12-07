@@ -58,7 +58,8 @@ export function AboutView({ initialFaqs, initialConfig, initialSupport }: { init
           <FaqSection initialFaqs={initialFaqs} initialConfig={initialConfig} />
         </div>
         <SupportSection initialSupport={initialSupport} />
-        <Section title="Điều khoản & Chính sách">
+        {/* Điện thoại: chân trang gọn ngay dưới đã có đủ lối chính sách và thông tin công ty; lặp ở đây là hai danh sách giống nhau liền nhau. */}
+        <Section title="Điều khoản & Chính sách" className="hidden md:block">
           {POLICY_LINKS.map((p, i) => (
             <Link
               key={p.slug}
@@ -76,9 +77,9 @@ export function AboutView({ initialFaqs, initialConfig, initialSupport }: { init
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, children, className = '' }: { title: string; children: ReactNode; className?: string }) {
   return (
-    <section className={`${ui.card} p-4 ${mini.card}`}>
+    <section className={`${ui.card} p-4 ${mini.card} ${className}`.trim()}>
       <h2 className={`mb-2 font-display text-base font-semibold text-stone-900 max-md:font-ui max-md:text-[15px] max-md:font-bold`}>{title}</h2>
       {children}
     </section>
