@@ -54,6 +54,8 @@ export function OffersCollect({ wallet, openAll = false }: { wallet: OffersWalle
   const scrolled = useRef(false);
   const [expanded, setExpanded] = useState(openAll);
   const [filter, setFilter] = useState<VoucherFilter>('all');
+  // Hai hook giữ hai câu báo riêng; dòng dưới tiêu đề hiện câu của thao tác bấm gần nhất để lỗi "Dùng ngay" cũ không che kết quả "Lưu mã" sau đó.
+  const [lastAction, setLastAction] = useState<'claim' | 'use'>('claim');
   const { claim, pendingCode, notice: claimNotice } = useClaimCoupon(expanded ? `${BASE}?${OFFERS_CODES_PARAM}=${OFFERS_CODES_ALL}` : BASE);
   const { use: applyCoupon, notice: useNotice, usingCode, toCart } = useCouponUse({ stayOnFailure: true });
   const q = useQuery(collectableCouponsQuery(coreHttp));
@@ -137,11 +139,14 @@ export function OffersCollect({ wallet, openAll = false }: { wallet: OffersWalle
     // Nút vừa bấm nằm trong khối trạng thái rỗng sắp biến mất: trả focus về chip Tất cả.
     focusSelectedChip();
   };
-  const notice = useNotice ?? claimNotice;
+  const notice = lastAction === 'use' ? (useNotice ?? claimNotice) : (claimNotice ?? useNotice);
   const noticeLine = notice && <CouponNoticeLine notice={notice} onCart={toCart} className="mb-2" />;
   const saveButton = (row: VoucherRow) => ({
     label: fillCopy('coupon.save'),
-    onClick: () => void claim(row.view.code),
+    onClick: () => {
+      setLastAction('claim');
+      void claim(row.view.code);
+    },
     busy: pendingCode === row.view.code,
     disabled: Boolean(pendingCode) && pendingCode !== row.view.code,
   });
@@ -169,7 +174,10 @@ export function OffersCollect({ wallet, openAll = false }: { wallet: OffersWalle
     if (row.view.state === 'saved') {
       return {
         label: fillCopy('coupon.use'),
-        onClick: () => void applyCoupon(row.view.code),
+        onClick: () => {
+          setLastAction('use');
+          void applyCoupon(row.view.code);
+        },
         busy: usingCode === row.view.code,
         disabled: Boolean(usingCode) && usingCode !== row.view.code,
       };

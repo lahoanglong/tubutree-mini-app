@@ -472,5 +472,19 @@ describe('OffersCollect (web): CP-2, "Dùng ngay" lỗi ở lại trang với n�
     const c = await mount([], false, true);
     expect(buttons(section(c), 'Tới giỏ hàng')).toHaveLength(0);
   });
-});
 
+  it('lỗi "Dùng ngay" rồi bấm "Lưu mã" mã khác: dòng hiện kết quả của lần bấm sau, không bị câu lỗi cũ che', async () => {
+    mocks.state.phase = 'authenticated';
+    collectable = [coupon('SAVED'), coupon('NEW')];
+    mine = { claimed: ['SAVED'], newCustomerOnly: [] };
+    const c = await mount(['SAVED'], false, true);
+    const region = section(c);
+    click(buttons(region, 'Dùng ngay')[0]!);
+    mocks.state.useNotice = { code: 'SAVED', text: 'Chưa chọn sẵn được mã: hết lượt', error: true, cartLink: true };
+    mocks.state.notice = { code: 'NEW', text: 'Đã lưu vào Mã của tôi', error: false };
+    click(buttons(region, 'Lưu mã')[0]!);
+    await flush(4);
+    expect(region.textContent).toContain('Đã lưu vào Mã của tôi');
+    expect(region.textContent).not.toContain('Chưa chọn sẵn được mã');
+  });
+});
