@@ -171,7 +171,8 @@ describe('looksLikePii — ngưỡng', () => {
 
   // Opus LOW (DIGITRUN-3): trần số nhóm {0,11} làm SĐT nằm sau hơn 11 nhóm ngắn không được xét. Bỏ trần nhóm; cửa sổ vẫn dừng ở 12 chữ số nên chi phí bị chặn.
   it('SĐT đứng sau dãy dài nhiều nhóm ngắn (hơn 12 nhóm) vẫn bị bắt', () => {
-    for (const s of ['1-2-3-4-5-6-7-8-9-10-091-234-5678', '1 2 3 4 5 6 7 8 9 10 11 12 13 14 0912345678', '0912345678-1-2-3-4-5-6-7-8-9-10-11-12-13']) {
+    const long = `${Array.from({ length: 40 }, (_, i) => String(i % 10)).join('-')}-091-234-5678`;
+    for (const s of ['1-2-3-4-5-6-7-8-9-10-091-234-5678', '1 2 3 4 5 6 7 8 9 10 11 12 13 14 0912345678', '0912345678-1-2-3-4-5-6-7-8-9-10-11-12-13', long]) {
       expect([s, looksLikePii(s)]).toEqual([s, true]);
     }
   });
