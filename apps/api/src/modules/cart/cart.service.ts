@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException, Optional, Logger } from '@nestjs/common';
+import { COUPON_SOURCE_MEMBER_AUTO } from './coupon-source';
 import type { Prisma } from '@prisma/client';
 import { CART_WAITING_ENABLED_KEY, cartLineStock, strikePrice, type QuantityTier } from '@tubutree/shared-types';
 import { applyQuantityTiers, effectiveQuantityTiers, loadDefaultQuantityTiers } from '../pricing/quantity-tiers';
@@ -404,7 +405,7 @@ export class CartService {
     return {
       items: lines,
       couponCode,
-      // Nguồn của mã (NULL = khách chọn, 'AUTO' = tự áp, 'OFF' = khách đã gỡ mã tự áp): thanh toán chỉ được thay mã AUTO.
+      // Nguồn của mã (NULL = khách chọn, 'AUTO' = thanh toán web tự chọn, 'MEMBER_AUTO' = móc giá thành viên tự áp, 'OFF' = khách đã gỡ mã tự áp): thanh toán chỉ được thay mã AUTO.
       couponSource: (cart as { couponSource?: string | null }).couponSource ?? null,
       couponNotice,
       ...(couponShortfall !== undefined ? { couponShortfall } : {}),
@@ -850,14 +851,14 @@ export class CartService {
   }
 
   /** Ghi mã tự áp CHỈ khi ô mã vẫn y như lúc đã đọc: khách vừa chọn hoặc gỡ mã ở tab khác thì thôi. */
-  /** Trả ô mã về trống CHỈ khi nó vẫn đang là đúng mã AUTO đã đọc (mã khách chọn, mã khác vừa ghi: không đụng). */
+  /** Trả ô mã về trống CHỈ khi nó vẫn đang là đúng mã do móc thành viên ghi (MEMBER_AUTO) như đã đọc. Mã web tự chọn (AUTO), mã khách chọn, mã khác vừa ghi: không đụng. */
   async clearAutoCoupon(userId: string, previous: { code: string | null }): Promise<boolean> {
-    const r = await this.prisma.cart.updateMany({ where: { userId, couponCode: previous.code, couponSource: 'AUTO' }, data: { couponCode: null, couponSource: null } });
+    const r = await this.prisma.cart.updateMany({ where: { userId, couponCode: previous.code, couponSource: COUPON_SOURCE_MEMBER_AUTO }, data: { couponCode: null, couponSource: null } });
     return r.count > 0;
   }
 
   async setAutoCoupon(userId: string, code: string, previous: { code: string | null; source: string | null }): Promise<boolean> {
-    const r = await this.prisma.cart.updateMany({ where: { userId, couponCode: previous.code, couponSource: previous.source }, data: { couponCode: code, couponSource: 'AUTO' } });
+    const r = await this.prisma.cart.updateMany({ where: { userId, couponCode: previous.code, couponSource: previous.source }, data: { couponCode: code, couponSource: COUPON_SOURCE_MEMBER_AUTO } });
     return r.count > 0;
   }
 
@@ -868,6 +869,8 @@ export class CartService {
     // Gỡ mã TỰ ÁP = khách không muốn nó: ghi 'OFF' để không áp lại. Gỡ mã khách tự chọn thì nguồn về NULL. 'OFF' chỉ xuất hiện sau khi khách gỡ một mã đã được TỰ ÁP (máy chủ hoặc thanh toán web tự áp, kể cả khi cờ giá thành viên tắt); 'OFF' được mở lại sau lần đặt đơn kế tiếp.
     // SQL: `NOT (couponSource = 'OFF')` và `{ not: 'OFF' }` đều KHÔNG khớp dòng có couponSource NULL (giỏ cũ, mã khách chọn, mã Mini), nên NULL phải được liệt kê rõ.
     await this.prisma.cart.updateMany({ where: { userId, couponSource: 'AUTO' }, data: { couponCode: null, couponSource: 'OFF' } });
+    // Mã do móc giá thành viên tự áp cũng là mã tự áp: gỡ thì ghi OFF để không áp lại.
+    await this.prisma.cart.updateMany({ where: { userId, couponSource: COUPON_SOURCE_MEMBER_AUTO }, data: { couponCode: null, couponSource: 'OFF' } });
     await this.prisma.cart.updateMany({ where: { userId, OR: [{ couponSource: null }, { couponSource: { not: 'OFF' } }] }, data: { couponCode: null, couponSource: null } });
     // Còn mã mà nguồn là 'OFF' (trạng thái do API cũ để lại khi triển khai/quay lui): vẫn phải bỏ được mã, giữ nguyên 'OFF'.
     await this.prisma.cart.updateMany({ where: { userId, couponCode: { not: null } }, data: { couponCode: null } });

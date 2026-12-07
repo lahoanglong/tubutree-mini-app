@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { COUPON_SOURCE_MEMBER_AUTO } from '../cart/coupon-source';
 import type { Prisma } from '@prisma/client';
 import { isRealUser } from '../../common/real-user';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -69,8 +70,8 @@ export interface MemberPricesResponse {
   items: MemberPriceItem[];
 }
 
-/** Mã tự áp được phép ghi khi ô mã trống hoặc đang là mã AUTO; không bao giờ đè mã khách tự chọn, không áp lại khi khách đã gỡ ('OFF'). */
-export const autoApplyAllowed = (s: { code: string | null; source: string | null }): boolean => s.source !== 'OFF' && (s.code === null || s.source === 'AUTO');
+/** Mã tự áp được phép ghi khi ô mã trống hoặc đang là mã tự áp (AUTO của thanh toán web, MEMBER_AUTO của móc này); không bao giờ đè mã khách tự chọn, không áp lại khi khách đã gỡ ('OFF'). */
+export const autoApplyAllowed = (s: { code: string | null; source: string | null }): boolean => s.source !== 'OFF' && (s.code === null || s.source === 'AUTO' || s.source === COUPON_SOURCE_MEMBER_AUTO);
 
 const NOT_ELIGIBLE: MemberPricesResponse = { eligible: false, items: [] };
 

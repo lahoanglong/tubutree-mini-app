@@ -294,7 +294,7 @@ describe('tự áp mã thành viên khi THÊM hàng: tổng giỏ = giá đã hi
     const h = build(sc);
     const shown = (await h.member.prices(USER, ['p1'])).items[0]!;
     await h.auto.apply(USER, undefined);
-    expect(h.state()).toEqual({ code: shown.voucher.code, source: 'AUTO' });
+    expect(h.state()).toEqual({ code: shown.voucher.code, source: 'MEMBER_AUTO' });
     expect((await total(h)).total).toBe(shown.price);
   });
 
@@ -391,7 +391,7 @@ describe('tự áp mã thành viên khi THÊM hàng: tổng giỏ = giá đã hi
   it('mã freeship chỉ tiết kiệm 5.000đ, GIAM12 giảm 12.000đ: tự áp GIAM12 (tổng tiết kiệm lớn hơn)', async () => {
     const h = build({ ...base, coupons: [row('GIAM12', 'AMOUNT', 12_000), row('FS5', 'FREESHIP', 0)], shipFee: 5_000 });
     await h.auto.apply(USER, undefined);
-    expect(h.state()).toEqual({ code: 'GIAM12', source: 'AUTO' });
+    expect(h.state()).toEqual({ code: 'GIAM12', source: 'MEMBER_AUTO' });
   });
 
   it('mã freeship tiết kiệm đúng bằng GIAM12 (hoà): tự áp GIAM12, khách trả như nhau', async () => {
@@ -402,21 +402,21 @@ describe('tự áp mã thành viên khi THÊM hàng: tổng giỏ = giá đã hi
 
   it('MED: mã AUTO cũ đã hết hạn (không còn trong ví): thêm hàng vẫn ghi được mã tốt nhất, không để giỏ trống mã', async () => {
     const h = build(base);
-    h.setState('OLD10', 'AUTO');
+    h.setState('OLD10', 'MEMBER_AUTO');
     await h.auto.apply(USER, undefined);
-    expect(h.state()).toEqual({ code: 'HIGH', source: 'AUTO' });
+    expect(h.state()).toEqual({ code: 'HIGH', source: 'MEMBER_AUTO' });
   });
 
   it('MED: giỏ đổi ô mã GIỮA lúc tính và lúc ghi (mã AUTO bị gỡ): đọc lại trước khi ghi nên vẫn ghi đúng', async () => {
     const h = build(base);
-    h.setState('OLD10', 'AUTO');
+    h.setState('OLD10', 'MEMBER_AUTO');
     h.checkout.couponPreviews = jest.fn(async () => {
-      h.setState(null, 'AUTO');
+      h.setState(null, 'MEMBER_AUTO');
       return { coupons: [{ code: 'HIGH', eligible: true, discount: 15_000 }, { code: 'LOW', eligible: true, discount: 5_000 }] };
     }) as never;
     const spy = jest.spyOn(h.cart, 'setAutoCoupon');
     await h.auto.apply(USER, undefined);
-    expect(h.state()).toEqual({ code: 'HIGH', source: 'AUTO' });
+    expect(h.state()).toEqual({ code: 'HIGH', source: 'MEMBER_AUTO' });
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
@@ -425,7 +425,7 @@ describe('tự áp mã thành viên khi THÊM hàng: tổng giỏ = giá đã hi
     const spy = jest.spyOn(h.cart, 'setAutoCoupon').mockResolvedValueOnce(false);
     await h.auto.apply(USER, undefined);
     expect(spy).toHaveBeenCalledTimes(2);
-    expect(h.state()).toEqual({ code: 'HIGH', source: 'AUTO' });
+    expect(h.state()).toEqual({ code: 'HIGH', source: 'MEMBER_AUTO' });
   });
 
   it('LOW: ghi hụt hai lần liên tiếp thì thôi, không lặp vô hạn', async () => {
@@ -439,7 +439,7 @@ describe('tự áp mã thành viên khi THÊM hàng: tổng giỏ = giá đã hi
     const h = build(base);
     const flag = async () => (await h.member.prices(USER, ['p1'])).autoApply;
     expect(await flag()).toBe(true);
-    h.setState('X', 'AUTO');
+    h.setState('X', 'MEMBER_AUTO');
     expect(await flag()).toBe(false);
     h.setState('X', null);
     expect(await flag()).toBe(false);
@@ -492,7 +492,7 @@ describe('tự áp mã thành viên khi THÊM hàng: tổng giỏ = giá đã hi
 
   it('MED (Opus r3): mã tốt nhất là mã freeship (không phải mã thành viên) mà ô đang giữ mã AUTO cũ: trả ô về trống để thanh toán tự chọn', async () => {
     const h = build({ ...base, coupons: [row('GIAM12', 'AMOUNT', 12_000), row('FS25', 'FREESHIP', 0)], shipFee: 25_000 });
-    h.setState('GIAM12', 'AUTO');
+    h.setState('GIAM12', 'MEMBER_AUTO');
     await h.auto.apply(USER, undefined);
     expect(h.state()).toEqual({ code: null, source: null });
   });
@@ -559,12 +559,12 @@ describe('tự áp mã thành viên khi THÊM hàng: tổng giỏ = giá đã hi
     expect(h.state()).toEqual({ code: null, source: null });
   });
 
-  it('clearAutoCoupon chỉ trả về trống mã AUTO đúng như đã đọc: mã khách chọn hoặc mã khác thì không đụng', async () => {
+  it('clearAutoCoupon chỉ trả về trống mã MEMBER_AUTO đúng như đã đọc: mã khách chọn hoặc mã khác thì không đụng', async () => {
     const h = build(base);
     h.setState('LOW', null);
     expect(await h.cart.clearAutoCoupon(USER, { code: 'LOW' })).toBe(false);
     expect(h.state()).toEqual({ code: 'LOW', source: null });
-    h.setState('LOW', 'AUTO');
+    h.setState('LOW', 'MEMBER_AUTO');
     expect(await h.cart.clearAutoCoupon(USER, { code: 'HIGH' })).toBe(false);
     expect(await h.cart.clearAutoCoupon(USER, { code: 'LOW' })).toBe(true);
     expect(h.state()).toEqual({ code: null, source: null });
@@ -572,7 +572,7 @@ describe('tự áp mã thành viên khi THÊM hàng: tổng giỏ = giá đã hi
 
   it('MED (Opus r4): xoá dòng có giá thành viên khỏi giỏ: mã AUTO cũ không còn mã thành viên nào để dựa vào => trả ô về trống (không để chặn tự chọn ở thanh toán)', async () => {
     const h = build(base);
-    h.setState('HIGH', 'AUTO');
+    h.setState('HIGH', 'MEMBER_AUTO');
     h.lines.splice(0, 1, { id: 'ci9', variationId: 'v9', quantity: 1, productId: 'p9' });
     await h.auto.apply(USER, undefined);
     expect(h.state()).toEqual({ code: null, source: null });
@@ -580,7 +580,7 @@ describe('tự áp mã thành viên khi THÊM hàng: tổng giỏ = giá đã hi
 
   it('MED (Opus r4): khách không còn đủ điều kiện (chưa có đơn): mã AUTO cũ cũng được trả về trống', async () => {
     const h = build({ ...base, newCustomer: true });
-    h.setState('HIGH', 'AUTO');
+    h.setState('HIGH', 'MEMBER_AUTO');
     await h.auto.apply(USER, undefined);
     expect(h.state()).toEqual({ code: null, source: null });
   });

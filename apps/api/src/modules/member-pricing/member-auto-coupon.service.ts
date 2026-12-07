@@ -1,5 +1,6 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { CartService } from '../cart/cart.service';
+import { COUPON_SOURCE_MEMBER_AUTO } from '../cart/coupon-source';
 import { CheckoutService } from '../checkout/checkout.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { MEMBER_PRICE_FLAG, MemberPricingService, autoApplyAllowed, type MemberVoucher } from './member-pricing.service';
@@ -29,8 +30,8 @@ export function bestBySaving(rows: readonly PreviewRow[], endsAt: ReadonlyMap<st
  * thanh toán, gồm mã freeship) chính là một mã đã hiện giá trên thẻ của hàng trong giỏ: ví có mã freeship hay mã khác tiết kiệm hơn thì KHÔNG áp, để thanh toán tự chọn như khi cờ tắt.
  * Tiền vẫn chỉ trừ ở ô mã của giỏ; ở đây chỉ điền ô đó.
  *
- * RUNBOOK tắt cờ `pricing.member_price_enabled`: móc ngừng chạy nên các mã đang ở nguồn AUTO trong giỏ ĐANG CÓ vẫn giữ nguyên (khách vẫn thấy và gỡ được bằng "Bỏ mã"; thanh toán web vẫn thay
- * được mã AUTO bằng mã tốt hơn). Cần dọn ngay thì chạy một lần: UPDATE carts SET "couponCode" = NULL, "couponSource" = NULL WHERE "couponSource" = 'AUTO' (lệnh ghi PROD: chỉ theo lệnh chủ).
+ * RUNBOOK tắt cờ `pricing.member_price_enabled`: móc ngừng chạy nên các mã đang ở nguồn MEMBER_AUTO trong giỏ ĐANG CÓ vẫn giữ nguyên (khách vẫn thấy và gỡ được bằng "Bỏ mã"; thanh toán web vẫn thay
+ * được mã AUTO và MEMBER_AUTO bằng mã tốt hơn). Cần dọn ngay thì chạy một lần: UPDATE carts SET "couponCode" = NULL, "couponSource" = NULL WHERE "couponSource" = 'MEMBER_AUTO' (lệnh ghi PROD: chỉ theo lệnh chủ).
  */
 @Injectable()
 export class MemberAutoCouponService implements OnModuleInit {
@@ -50,10 +51,10 @@ export class MemberAutoCouponService implements OnModuleInit {
     const before = await this.cart.autoCouponState(userId);
     if (!autoApplyAllowed(before)) return;
 
-    // Mã AUTO cũ không còn chỗ dựa (khách hết đủ điều kiện, hoặc dòng có giá thành viên đã bị xoá): trả ô về trống, nếu không mã cũ chặn việc tự chọn ở thanh toán
-    // (Mini bỏ qua khi ô đã có mã) và khách trả nhiều hơn. Chỉ mã AUTO, ghi có điều kiện theo mã vừa đọc; mã khách chọn không bao giờ bị đụng.
+    // Mã do chính móc này ghi (nguồn MEMBER_AUTO) không còn chỗ dựa (khách hết đủ điều kiện, hoặc dòng có giá thành viên đã bị xoá): trả ô về trống, nếu không mã cũ chặn việc tự chọn ở thanh toán
+    // (Mini bỏ qua khi ô đã có mã) và khách trả nhiều hơn. Chỉ nguồn MEMBER_AUTO, ghi có điều kiện theo mã vừa đọc; mã khách chọn và mã thanh toán web tự chọn (AUTO) không bao giờ bị đụng.
     const dropStale = async () => {
-      if (before.source === 'AUTO' && before.code) await this.cart.clearAutoCoupon(userId, before);
+      if (before.source === COUPON_SOURCE_MEMBER_AUTO && before.code) await this.cart.clearAutoCoupon(userId, before);
     };
     const shown = await this.members.prices(userId, before.lines.map((l) => l.productId));
     if (!shown.eligible) return dropStale();
@@ -71,9 +72,9 @@ export class MemberAutoCouponService implements OnModuleInit {
     const fresh = await this.cart.autoCouponState(userId);
     if (!autoApplyAllowed(fresh) || fresh.code?.toUpperCase() === best.toUpperCase()) return;
     // Mã tốt nhất (vd mã freeship) không phải mã đã hiện giá: mã AUTO cũ đang giữ ô sẽ chặn việc tự chọn ở thanh toán (Mini bỏ qua khi ô đã có mã), nên trả ô về trống.
-    // Chỉ mã AUTO; mã khách chọn không bao giờ bị đụng.
+    // Chỉ nguồn MEMBER_AUTO; mã khách chọn và mã web tự chọn (AUTO) không bao giờ bị đụng.
     if (!vouchers.has(best.toUpperCase())) {
-      if (fresh.source === 'AUTO' && fresh.code) await this.cart.clearAutoCoupon(userId, fresh);
+      if (fresh.source === COUPON_SOURCE_MEMBER_AUTO && fresh.code) await this.cart.clearAutoCoupon(userId, fresh);
       return;
     }
     const wrote = await this.cart.setAutoCoupon(userId, best, fresh);

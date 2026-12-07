@@ -1111,7 +1111,7 @@ model Cart {
   user              User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   items             CartItem[]
   couponCode        String?
-  /// Nguồn của ô mã: NULL = khách tự chọn hoặc chưa có; 'AUTO' = máy chủ tự áp mã thành viên; 'OFF' = khách đã gỡ mã, không tự áp lại tới đơn sau.
+  /// Nguồn của ô mã: NULL = khách tự chọn hoặc chưa có; 'AUTO' = thanh toán web tự chọn mã; 'MEMBER_AUTO' = móc giá thành viên của máy chủ tự áp; 'OFF' = khách đã gỡ mã, không tự áp lại tới đơn sau.
   couponSource      String?
   /// Quà tặng dùng thử 0đ khách chọn (gift-tiers/gift-trial.ts): NULL = chưa chọn, máy chủ lấy quà đầu tiên đã mở; 'NONE' = không nhận
   /// quà; còn lại là id biến thể quà. Không khoá ngoại: quà bị gỡ khỏi cấu hình thì giỏ tự rơi về quà khác.
