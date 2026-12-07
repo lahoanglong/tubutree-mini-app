@@ -80,6 +80,10 @@ describe('RefillLandingView (tubu-w17-01)', () => {
     const rows = c.querySelectorAll('[data-testid="refill-landing-row"]');
     expect(rows).toHaveLength(2);
     expect(rows[0]!.querySelector('[data-testid="refill-landing-bottle"]')!.textContent).toBe('Thay cho Nước rửa chén a 500ml');
+    // Dòng "Thay cho …" cho xuống tối đa hai dòng thay vì cắt cụt một dòng (khách phải đọc được chai nào).
+    const cap = rows[0]!.querySelector('[data-testid="refill-landing-bottle"]')!;
+    expect(cap.className).toContain('line-clamp-2');
+    expect(cap.className).not.toContain('truncate');
     expect(rows[0]!.querySelector('[data-testid="pdp-refill-open"]')!.getAttribute('href')).toBe('/san-pham/refill-a');
     expect(c.querySelector('#refill-landing-list-title')!.textContent).toBe('Danh sách gói Refill, 2 gói');
     expect(unnamedControls(c)).toEqual([]);

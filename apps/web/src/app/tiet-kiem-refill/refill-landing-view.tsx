@@ -65,7 +65,7 @@ export default function RefillLandingView({ initial, initialFetchedAt, compact =
               {rows.map((row, i) => (
                 <li key={row.key} data-refill-row={i} data-testid="refill-landing-row" style={{ minWidth: 0 }}>
                   {!compact && (
-                    <Text variant="caption" tone="secondary" as="p" className="truncate" data-testid="refill-landing-bottle">
+                    <Text variant="caption" tone="secondary" as="p" className="line-clamp-2 break-words" data-testid="refill-landing-bottle">
                       {refillLandingBottleCaption(row)}
                     </Text>
                   )}
