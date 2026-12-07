@@ -6,6 +6,7 @@ import { useRunningFlash } from '@/lib/use-flash-sales';
 import { useFlashListExpiry } from '@/lib/use-flash-expiry';
 import { formatVnd } from '@/lib/api';
 import { Badge } from '@/components/mini/badge';
+import { useShowStrikePrice } from '@/lib/use-show-strike-price';
 import { MEMBER_PRICE_LABEL_TEXT, memberConditionText, useMemberPrice, type MemberPriceView } from '@/lib/member-prices';
 
 type PricedProduct = { id: string; slug: string; basePrice: number; salePrice?: number | null; repVariationId?: string; pinnedVariationId?: string };
@@ -51,15 +52,18 @@ export function PdpPrice({ product }: { product: PricedProduct & { variations: P
  */
 function PriceRow({ pricing, flash, member = null }: { pricing: VariationPricing; flash: boolean; member?: MemberPriceView | null }) {
   if (member) return <MemberPriceRow member={member} />;
-  const deal = flash || pricing.hasSale;
+  const strikeAllowed = useShowStrikePrice();
+  // Chưa đăng nhập: chỉ giá đang bán, không giá gốc gạch và nhãn %, trừ Giờ vàng (UX-01).
+  const showSale = pricing.hasSale && (flash || strikeAllowed);
+  const deal = flash || showSale;
   return (
     <div data-testid={flash ? 'pdp-flash-price' : undefined} className={`mt-2 flex-wrap items-baseline gap-x-2 gap-y-1 ${flash ? 'hidden lg:flex' : 'flex'}`}>
       {/* Giá đang giảm màu giá deal (cam đậm, không đỏ) như PriceTag tone="deal" của Mini App; giá thường giữ chữ đen. */}
       <span data-testid={flash ? 'pdp-flash-price-value' : 'pdp-price'} className={`text-2xl font-bold tabular-nums ${deal ? 'text-[color:var(--color-text-price-deal)]' : 'text-stone-900'}`}>
         {formatVnd(pricing.price)}
       </span>
-      {pricing.hasSale && <span className="text-sm tabular-nums text-stone-500 line-through">{formatVnd(pricing.originalPrice)}</span>}
-      {pricing.hasSale && pricing.salePct > 0 && (
+      {showSale && <span className="text-sm tabular-nums text-stone-500 line-through">{formatVnd(pricing.originalPrice)}</span>}
+      {showSale && pricing.salePct > 0 && (
         <span data-testid="pdp-sale-badge">
           <Badge tone="promo" size="sm">
             -{pricing.salePct}%

@@ -4,6 +4,7 @@
 import type { CSSProperties } from 'react';
 import { TILE_COPY } from '@tubutree/app-core/commerce/tile-copy';
 import { formatVndShort } from '@/lib/browse-text';
+import { useShowStrikePrice } from '@/lib/use-show-strike-price';
 
 const POINTS_FORMAT = new Intl.NumberFormat('vi-VN');
 // Giá thiếu hiện "—", không phải "0đ" (0đ nghĩa là miễn phí); khớp formatVnd của Mini App.
@@ -41,7 +42,9 @@ export interface PriceTagProps {
 export function PriceTag({ value, compareAt, flash, size = 'md', tone = 'default', layout = 'inline', style, ...rest }: PriceTagProps) {
   const displayValue = flash ? flash.price : value;
   const shown = toAmount(displayValue);
-  const showCompare = typeof compareAt === 'number' && shown !== null && compareAt > shown;
+  const strikeAllowed = useShowStrikePrice();
+  // Giá gạch của giá bán thường trực chỉ cho người đã đăng nhập; Giờ vàng (đợt có thời hạn) luôn gạch.
+  const showCompare = typeof compareAt === 'number' && shown !== null && compareAt > shown && (Boolean(flash) || strikeAllowed);
   const variant = SIZE_VARIANT[size];
   const deal = Boolean(flash) || tone === 'deal';
   const color = tone === 'inverse' ? 'var(--color-text-inverse)' : deal ? 'var(--color-text-price-deal)' : 'var(--color-text-price)';

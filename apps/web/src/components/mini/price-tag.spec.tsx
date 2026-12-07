@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+const strike = vi.hoisted(() => ({ show: true }));
+vi.mock('@/lib/use-show-strike-price', () => ({ useShowStrikePrice: () => strike.show }));
 import { mount } from './harness';
 import { PriceTag } from './price-tag';
 
@@ -35,5 +38,22 @@ describe('PriceTag: giá gạch trên một triệu không bao giờ bị cắt 
     expect(root(c).style.flexDirection).toBe('column');
     expect(root(c).style.maxHeight).toBe('');
     expect(struck(c).textContent).toBe('1.285.000đ');
+  });
+});
+
+describe('PriceTag: giá gạch theo đăng nhập (UX-01)', () => {
+  it('chưa đăng nhập: chỉ giá đang bán, không giá gạch và không chữ đọc "giá gốc"', () => {
+    strike.show = false;
+    const c = mount(<PriceTag value={990_000} compareAt={1_285_000} size="tile" />).container;
+    expect(struck(c)).toBeUndefined();
+    expect(c.textContent).toContain('990.000đ');
+    expect(c.textContent).not.toContain('1.285.000');
+    strike.show = true;
+  });
+  it('chưa đăng nhập nhưng đang Giờ vàng: giữ giá gạch (đợt có thời hạn)', () => {
+    strike.show = false;
+    const c = mount(<PriceTag value={990_000} compareAt={1_285_000} flash={{ price: 800_000 }} size="tile" />).container;
+    expect(struck(c).textContent).toBe('1.285.000đ');
+    strike.show = true;
   });
 });

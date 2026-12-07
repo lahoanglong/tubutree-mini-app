@@ -14,6 +14,7 @@ import { PriceTag } from './price-tag';
 import { ProductImage } from './product-image';
 import { STRETCHED_LINK_CLASS } from './stretched-link';
 import { Text } from './text';
+import { useShowStrikePrice } from '@/lib/use-show-strike-price';
 
 /** Chiều cao tối thiểu ô tên (2 dòng body-sm) — khung chờ dựng từ cùng số đo trong app-core. */
 export const TILE_NAME_MIN_HEIGHT = TILE_METRICS.name;
@@ -133,7 +134,9 @@ export function ProductTile({
   const bodyMin = tileBodyHeight(variant, { brand: hasBrand, note: hasNote, footer: footerHeight, label: labelRow });
   const nameLine = caption ? 20 : 22;
 
-  const imageBadge = view.imageBadge;
+  const strikeAllowed = useShowStrikePrice();
+  // Chưa đăng nhập: bỏ nhãn "-x%" của giá bán thường trực (UX-01); nhãn Giờ vàng giữ.
+  const imageBadge = view.imageBadge?.kind === 'discount' && !strikeAllowed ? null : view.imageBadge;
 
   const price = hidePrice ? null : (
     <PriceTag
