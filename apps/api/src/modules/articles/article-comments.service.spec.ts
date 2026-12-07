@@ -33,7 +33,14 @@ function setup(over: { flags?: Record<string, unknown>; user?: Record<string, un
     $executeRaw: jest.fn(async () => 1),
     $transaction: jest.fn(async (fn: (t: unknown) => unknown): Promise<unknown> => fn(prisma)),
   };
-  const config = { get: jest.fn(async (k: string, fb: unknown) => (k in flags ? flags[k] : fb)) };
+  // Như SystemConfigService thật: khoá chưa có và KHÔNG có giá trị dự phòng thì ném NotFound (lỗi này từng làm bình luận 404 khi chưa đặt community.banned_keywords).
+  const config = {
+    get: jest.fn(async (k: string, fb?: unknown) => {
+      if (k in flags) return flags[k];
+      if (fb === undefined) throw new NotFoundException(`SystemConfig "${k}" chưa được cấu hình.`);
+      return fb;
+    }),
+  };
   const svc = new ArticleCommentsService(prisma as never, config as never);
   return { svc, prisma, config };
 }
@@ -145,6 +152,19 @@ describe('counts — số bình luận trên thẻ bài', () => {
     const u = setup();
     await u.svc.counts(['a', 'a', 'b']);
     expect((u.prisma.article.findMany.mock.calls[0]![0] as { where: { slug: { in: string[] } } }).where.slug.in).toEqual(['a', 'b']);
+  });
+});
+
+describe('create — khoá community.banned_keywords chưa đặt (DB mới)', () => {
+  it('vẫn tạo được bình luận (dùng danh sách từ cấm mặc định), không 404', async () => {
+    const t = setup();
+    await expect(t.svc.create('u1', 'bai-hay', { body: 'Bài viết hữu ích, cảm ơn.' })).resolves.toBeDefined();
+    expect(t.prisma.articleComment.create).toHaveBeenCalled();
+  });
+  it('từ cấm MẶC ĐỊNH vẫn có tác dụng khi khoá chưa đặt (vào chờ duyệt)', async () => {
+    const t = setup();
+    await t.svc.create('u1', 'bai-hay', { body: 'Cho vay nóng lãi thấp liên hệ ngay' });
+    expect(createData(t.prisma)).toMatchObject({ status: 'PENDING', heldReason: 'banned' });
   });
 });
 
