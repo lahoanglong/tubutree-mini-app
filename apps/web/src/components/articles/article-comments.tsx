@@ -22,6 +22,7 @@ import { COMMENTS_COPY as C, REPORT_REASON_LABEL } from '@/lib/article-comments-
 import { READER_COPY } from '@/lib/article-reader-copy';
 import { articlePath } from '@/lib/articles';
 import { coreHttp } from '@/lib/core-http';
+import { useArticleCommentsEnabled } from '@/lib/use-public-config';
 import { actionErrorText } from '@/lib/error-text';
 import { formatDate } from '@/lib/format-date';
 import { ui } from '@/lib/guest-ui';
@@ -184,6 +185,7 @@ export function ArticleComments({ slug }: { slug: string }) {
   const phase = useAuthPhase();
   const authed = phase === 'authenticated';
   const qc = useQueryClient();
+  const commentsOn = useArticleCommentsEnabled();
   const [sort, setSort] = useState<CommentSort>('new');
   const [notice, setNotice] = useState<Notice>(null);
   const [likes, setLikes] = useState<Record<string, { liked: boolean; count: number }>>({});
@@ -193,6 +195,7 @@ export function ArticleComments({ slug }: { slug: string }) {
   const listQ = useInfiniteQuery({
     queryKey: ['article-comments', slug, sort],
     queryFn: ({ pageParam }) => fetchComments(coreHttp, slug, { sort, page: pageParam }),
+    enabled: commentsOn,
     initialPageParam: 1,
     getNextPageParam: (last: CommentPage | null, all) => {
       if (!last) return undefined;

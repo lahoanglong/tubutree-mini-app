@@ -37,6 +37,15 @@ export function usePublicConfig(initial?: PublicConfig, opts?: { enabled?: boole
   return { ...resolvePublicConfig(q.data), isLoaded: q.data != null, isPending: q.isPending };
 }
 
+/**
+ * Bình luận bài Cẩm nang đang bật (`articles.comments_enabled`, qua cấu hình công khai). Đóng khi chưa biết hay API cũ không trả khoá: không gọi API bình luận,
+ * nên cờ tắt không còn sinh request 404 (và dòng đỏ trong console) trên mọi trang danh sách và trang bài.
+ */
+export function useArticleCommentsEnabled(): boolean {
+  const cfg = usePublicConfig();
+  return cfg.isLoaded && cfg.articleCommentsEnabled === true;
+}
+
 /** Đóng khi chưa biết: lối vào AI chỉ hiện sau khi server xác nhận bật. */
 export function useAiAdvisorEnabled(): boolean {
   const cfg = usePublicConfig();

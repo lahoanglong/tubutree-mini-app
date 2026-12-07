@@ -122,6 +122,14 @@ describe('evaluateDb', () => {
       for (const name of IMAGE_COMPATIBLE_MIGRATIONS) expect(dirs.has(name)).toBe(true);
     });
 
+    it('mọi migration sau mốc W302 (đợt deploy r14) đều khai trong IMAGE_COMPATIBLE_MIGRATIONS hoặc HEAVY_MIGRATIONS: thiếu thì db.pending_scope chặn deploy', () => {
+      const lastDeclared = '20261205000100_tubu_w302_notify_consent_source';
+      const dirs = readdirSync(join(__dirname, '../../../prisma/migrations')).filter((n) => /^\d/.test(n) && n > lastDeclared);
+      const declared = new Set<string>([...IMAGE_COMPATIBLE_MIGRATIONS, ...HEAVY_MIGRATIONS.map((h) => h.name)]);
+      expect(dirs.filter((n) => !declared.has(n))).toEqual([]);
+      expect(dirs).toContain('20261207090000_tubu_game_action_keys');
+    });
+
     it('ước tính nhân theo số migration nặng trên orders', () => {
       expect(estimateOrdersLockSeconds(300_000, 1)).toBe(14);
       expect(estimateOrdersLockSeconds(300_000, 4)).toBe(56);

@@ -533,3 +533,13 @@ describe('buildPublicConfig — reviewUploadSigned (client bỏ gọi ký khi t�
     expect(cfg.chat).toBeDefined();
   });
 });
+
+describe('buildPublicConfig — articleCommentsEnabled (L12-20, articles.comments_enabled)', () => {
+  it('chưa có dòng hoặc không phải boolean true: KHÔNG có khoá (cấu hình công khai không đổi một byte); true thật: articleCommentsEnabled true', async () => {
+    expect('articleCommentsEnabled' in (await build({}))).toBe(false);
+    expect('articleCommentsEnabled' in (await build({ 'articles.comments_enabled': false }))).toBe(false);
+    expect('articleCommentsEnabled' in (await build({ 'articles.comments_enabled': 'true' }))).toBe(false);
+    expect('articleCommentsEnabled' in (await build({ 'articles.comments_enabled': 1 }))).toBe(false);
+    expect((await build({ 'articles.comments_enabled': true })).articleCommentsEnabled).toBe(true);
+  });
+});
