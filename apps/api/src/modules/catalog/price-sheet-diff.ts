@@ -1,6 +1,9 @@
+import { PRICE_ANOMALY_MAX_VND } from '@tubutree/shared-types';
+
 /**
  * So giá bán lẻ trong DB với bảng giá của chủ (CSV), chỉ tính toán thuần: không đọc/ghi DB, không in gì ra ngoài.
  * Chỉ đọc hai cột: SKU và giá bán lẻ. Mọi cột khác của bảng (kể cả cột giá riêng, tên khách) bị bỏ qua, không bao giờ đi vào kết quả.
+ * Khối SQL sinh ra chỉ chứa giá trị lấy từ DB (id, sku) và số nguyên đã kiểm; không chữ nào từ CSV lọt vào đó.
  */
 
 export interface SheetRow {
@@ -12,22 +15,29 @@ export interface SheetParse {
   rows: SheetRow[];
   /** Số dòng (đánh số từ 1, tính cả dòng tiêu đề) bị bỏ vì thiếu SKU hoặc giá không đọc được. Không kèm nội dung dòng. */
   rejectedLines: number[];
-  /** SKU xuất hiện nhiều lần trong bảng với giá khác nhau: không đối chiếu được, chủ phải chốt. */
+  /** SKU xuất hiện nhiều lần với giá khác nhau: KHÔNG nằm trong `rows`, chủ phải chốt. */
   conflictingSkus: string[];
 }
 
 export interface DbPriceRow {
+  id: string;
   sku: string;
   retailPrice: number;
   salePrice: number | null;
+  pancakeId: string | null;
+  fulfilment: string;
 }
 
+/** Vì sao một dòng lệch không được đưa vào SQL (`sql` = được đưa). Thứ tự ưu tiên = thứ tự khai báo. */
+export type FixKind = 'sql' | 'unsafe_key' | 'bad_price' | 'pancake' | 'not_tubu' | 'sale_break' | 'big_change';
+
 export interface PriceMismatch {
+  id: string;
   sku: string;
   sheetPrice: number;
   dbPrice: number;
-  /** Giá đang bán sẽ bằng hoặc cao hơn giá gốc mới: sửa giá gốc xong phải xem lại giá bán. */
-  salePriceWouldBreak: boolean;
+  dbSalePrice: number | null;
+  kind: FixKind;
 }
 
 export interface PriceSheetDiff {
@@ -39,9 +49,12 @@ export interface PriceSheetDiff {
   notInSheet: number;
 }
 
-const SKU_HEADER = /^(sku|ma|mã|mã sp|ma sp|mã sản phẩm|ma san pham)$/i;
-const PRICE_HEADER = /^(price|retail|retail_price|retailprice|gia|giá|gia ban le|giá bán lẻ|gia le|giá lẻ)$/i;
+export const INT32_MAX = 2_147_483_647;
+/** Đổi giá quá ngần này lần (lên hoặc xuống) thì phải người xác nhận, không sinh SQL. */
+export const MAX_PRICE_CHANGE_RATIO = 3;
+
 const SAFE_SKU = /^[A-Za-z0-9._-]{1,64}$/;
+const SAFE_ID = /^[A-Za-z0-9_-]{8,40}$/;
 
 /** "1.250.000đ", "1,250,000", "1250000", "1 250 000 ₫" → số nguyên VND; còn lại null. */
 export function parseVnd(raw: string | null | undefined): number | null {
@@ -52,58 +65,133 @@ export function parseVnd(raw: string | null | undefined): number | null {
   return null;
 }
 
-function splitLine(line: string, delim: string): string[] {
-  const out: string[] = [];
+/** Tách CSV đúng chuẩn: ô trong dấu nháy kép có thể chứa dấu phân cách, xuống dòng, CR; `""` là một dấu nháy. Trả mỗi bản ghi kèm dòng bắt đầu (từ 1). */
+export function parseCsvRecords(text: string): { cells: string[]; line: number }[] {
+  const src = text.replace(/^﻿/, '');
+  let q = false;
+  const counts: Record<string, number> = { ',': 0, ';': 0, '\t': 0 };
+  for (let end = 0; end < src.length; end++) {
+    const ch = src[end]!;
+    if (ch === '"') q = !q;
+    else if (!q && (ch === '\n' || ch === '\r')) break;
+    else if (!q && ch in counts) counts[ch]!++;
+  }
+  const delim = [',', ';', '\t'].reduce((best, d) => (counts[d]! > counts[best]! ? d : best), ',');
+
+  const records: { cells: string[]; line: number }[] = [];
+  let cells: string[] = [];
   let cur = '';
   let quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i]!;
+  let line = 1;
+  let startLine = 1;
+  let touched = false;
+  const endCell = () => {
+    cells.push(cur);
+    cur = '';
+  };
+  const endRecord = () => {
+    endCell();
+    if (touched || cells.some((c) => c.trim() !== '')) records.push({ cells, line: startLine });
+    cells = [];
+    touched = false;
+  };
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i]!;
     if (quoted) {
-      if (ch === '"' && line[i + 1] === '"') {
+      if (ch === '"' && src[i + 1] === '"') {
         cur += '"';
         i++;
       } else if (ch === '"') quoted = false;
-      else cur += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === delim) {
-      out.push(cur);
-      cur = '';
-    } else cur += ch;
+      else {
+        if (ch === '\n') line++;
+        cur += ch;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      quoted = true;
+      touched = true;
+    } else if (ch === delim) {
+      endCell();
+      touched = true;
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && src[i + 1] === '\n') i++;
+      endRecord();
+      line++;
+      startLine = line;
+    } else {
+      cur += ch;
+      touched = true;
+    }
   }
-  out.push(cur);
-  return out.map((c) => c.trim());
+  if (cur !== '' || cells.length > 0 || touched) endRecord();
+  return records;
 }
 
+/** NFC, bỏ dấu, chữ thường, gộp khoảng trắng: "Giá  Bán Lẻ" và "gia ban le" là một. */
+export const normalizeHeader = (h: string): string =>
+  h
+    .normalize('NFC')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/đ/giu, 'd')
+    .toLowerCase()
+    .replace(/[\s​-‍﻿]+/gu, ' ')
+    .trim();
+
+const SKU_HEADERS = new Set(['sku', 'ma', 'ma sp', 'ma san pham']);
+/** Cột giá xếp hạng: hạng 0 nói rõ "bán lẻ" thắng hạng 1 chung chung; hai cột cùng hạng cao nhất là mơ hồ nên từ chối. */
+const PRICE_HEADER_RANKS: ReadonlyArray<ReadonlySet<string>> = [
+  new Set(['gia ban le', 'gia le', 'retail', 'retail price', 'retail_price', 'retailprice']),
+  new Set(['price', 'gia', 'gia ban']),
+];
+
 export function parseSheetCsv(text: string): SheetParse {
-  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
-  const head = lines[0] ?? '';
-  const delim = [';', '\t', ','].reduce((best, d) => (head.split(d).length > head.split(best).length ? d : best), ',');
-  const cols = splitLine(head, delim);
-  const skuAt = cols.findIndex((c) => SKU_HEADER.test(c));
-  const priceAt = cols.findIndex((c) => PRICE_HEADER.test(c));
-  if (skuAt < 0 || priceAt < 0) throw new Error('Bảng giá cần cột SKU và cột giá bán lẻ (tiêu đề: sku, price hoặc "giá bán lẻ")');
-  const seen = new Map<string, number>();
-  const conflicts = new Set<string>();
-  const rows: SheetRow[] = [];
-  const rejectedLines: number[] = [];
-  for (let i = 1; i < lines.length; i++) {
-    if (!lines[i]!.trim()) continue;
-    const cells = splitLine(lines[i]!, delim);
-    const sku = (cells[skuAt] ?? '').trim();
-    const price = parseVnd(cells[priceAt]);
-    if (!sku || price === null) {
-      rejectedLines.push(i + 1);
-      continue;
-    }
-    const prev = seen.get(sku);
-    if (prev !== undefined) {
-      if (prev !== price) conflicts.add(sku);
-      continue;
-    }
-    seen.set(sku, price);
-    rows.push({ sku, retailPrice: price });
+  const records = parseCsvRecords(text);
+  const head = records[0];
+  if (!head) throw new Error('Bảng giá rỗng');
+  const names = head.cells.map(normalizeHeader);
+  const skuCols = names.flatMap((n, i) => (SKU_HEADERS.has(n) ? [i] : []));
+  if (skuCols.length !== 1) throw new Error(skuCols.length === 0 ? 'Bảng giá thiếu cột SKU' : 'Bảng giá có nhiều cột SKU: không biết cột nào đúng');
+  let priceAt = -1;
+  for (const rank of PRICE_HEADER_RANKS) {
+    const cols = names.flatMap((n, i) => (rank.has(n) ? [i] : []));
+    if (cols.length === 0) continue;
+    if (cols.length > 1) throw new Error('Bảng giá có nhiều cột giá cùng hạng: không biết cột nào là giá bán lẻ');
+    priceAt = cols[0]!;
+    break;
   }
+  if (priceAt < 0) throw new Error('Bảng giá thiếu cột giá bán lẻ (tiêu đề: "giá bán lẻ", "retail" hoặc "price")');
+  const skuAt = skuCols[0]!;
+
+  const first = new Map<string, number>();
+  const conflicts = new Set<string>();
+  const rejectedLines: number[] = [];
+  for (const rec of records.slice(1)) {
+    const sku = (rec.cells[skuAt] ?? '').trim();
+    const price = parseVnd(rec.cells[priceAt]);
+    if (!sku || price === null) {
+      rejectedLines.push(rec.line);
+      continue;
+    }
+    const prev = first.get(sku);
+    if (prev === undefined) first.set(sku, price);
+    else if (prev !== price) conflicts.add(sku);
+  }
+  const rows = [...first].filter(([sku]) => !conflicts.has(sku)).map(([sku, retailPrice]) => ({ sku, retailPrice }));
   return { rows, rejectedLines, conflictingSkus: [...conflicts] };
+}
+
+/** Quyết định dòng lệch có được đưa vào SQL không. Mọi lý do chặn đều để người xem xét, không có lý do nào bị lờ đi. */
+export function classifyMismatch(m: Omit<PriceMismatch, 'kind'>, pancakeId: string | null, fulfilment: string): FixKind {
+  if (!SAFE_SKU.test(m.sku) || !SAFE_ID.test(m.id)) return 'unsafe_key';
+  if (!Number.isSafeInteger(m.sheetPrice) || m.sheetPrice <= PRICE_ANOMALY_MAX_VND || m.sheetPrice > INT32_MAX) return 'bad_price';
+  if (pancakeId !== null) return 'pancake';
+  if (fulfilment !== 'TUBU') return 'not_tubu';
+  if (m.dbSalePrice !== null && m.dbSalePrice >= m.sheetPrice) return 'sale_break';
+  const ratio = m.sheetPrice / m.dbPrice;
+  if (!(m.dbPrice > 0) || ratio > MAX_PRICE_CHANGE_RATIO || ratio < 1 / MAX_PRICE_CHANGE_RATIO) return 'big_change';
+  return 'sql';
 }
 
 export function diffPriceSheet(sheet: readonly SheetRow[], db: readonly DbPriceRow[]): PriceSheetDiff {
@@ -117,66 +205,40 @@ export function diffPriceSheet(sheet: readonly SheetRow[], db: readonly DbPriceR
     const row = bySku.get(s.sku);
     if (!row) missingInDb.push(s.sku);
     else if (row.retailPrice === s.retailPrice) matched++;
-    else
-      mismatched.push({
-        sku: s.sku,
-        sheetPrice: s.retailPrice,
-        dbPrice: row.retailPrice,
-        salePriceWouldBreak: row.salePrice !== null && row.salePrice >= s.retailPrice,
-      });
+    else {
+      const base = { id: row.id, sku: row.sku, sheetPrice: s.retailPrice, dbPrice: row.retailPrice, dbSalePrice: row.salePrice };
+      mismatched.push({ ...base, kind: classifyMismatch(base, row.pancakeId, row.fulfilment) });
+    }
   }
   return { compared: sheet.length, matched, mismatched, missingInDb, notInSheet: db.filter((r) => !inSheet.has(r.sku)).length };
 }
 
 /**
- * Câu lệnh sửa giá gốc, chỉ để IN RA (script không bao giờ chạy chúng). Mỗi câu khoá thêm giá cũ trong WHERE: nếu giá đã đổi giữa lúc
- * dry-run và lúc chạy thì câu đó không sửa dòng nào. SKU lạ (ký tự ngoài chữ, số, . _ -) bị bỏ để không lọt vào câu lệnh.
+ * Khối SQL cho các dòng `kind === 'sql'`, chỉ để IN RA (script không bao giờ chạy). Mỗi dòng là một khối DO riêng khoá id + sku + giá cũ + giá bán cũ + chưa gắn Pancake và
+ * báo lỗi nếu số dòng sửa khác 1; `\set ON_ERROR_STOP on` làm lỗi đầu tiên huỷ cả giao dịch. Chỉ dùng id/sku lấy từ DB (đã kiểm ký tự) và số nguyên: không chữ nào từ CSV.
  */
-export function priceFixSql(mismatched: readonly PriceMismatch[]): { statements: string[]; skipped: string[] } {
+export function priceFixSql(mismatched: readonly PriceMismatch[]): { statements: string[]; block: string } {
   const statements: string[] = [];
-  const skipped: string[] = [];
   for (const m of mismatched) {
-    if (!SAFE_SKU.test(m.sku) || !Number.isInteger(m.sheetPrice) || m.sheetPrice <= 0 || !Number.isInteger(m.dbPrice)) {
-      skipped.push(m.sku);
-      continue;
-    }
-    statements.push(`UPDATE "variations" SET "retailPrice" = ${m.sheetPrice} WHERE "sku" = '${m.sku}' AND "retailPrice" = ${m.dbPrice};`);
+    if (m.kind !== 'sql') continue;
+    const sale = m.dbSalePrice === null ? 'NULL' : String(m.dbSalePrice);
+    statements.push(
+      [
+        'DO $$ DECLARE n int; BEGIN',
+        `  UPDATE "variations" SET "retailPrice" = ${m.sheetPrice} WHERE "id" = '${m.id}' AND "sku" = '${m.sku}' AND "retailPrice" = ${m.dbPrice} AND "salePrice" IS NOT DISTINCT FROM ${sale} AND "pancakeId" IS NULL;`,
+        '  GET DIAGNOSTICS n = ROW_COUNT;',
+        `  IF n <> 1 THEN RAISE EXCEPTION 'dong % cap nhat % dong (can dung 1)', ${statements.length + 1}, n; END IF;`,
+        'END $$;',
+      ].join('\n'),
+    );
   }
-  return { statements, skipped };
+  const block = statements.length === 0 ? '' : ['\\set ON_ERROR_STOP on', 'BEGIN;', ...statements, 'COMMIT;'].join('\n');
+  return { statements, block };
 }
 
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
+/** Chữ lấy từ CSV để in ra báo cáo: bỏ ký tự điều khiển/xuống dòng/CR, cắt ngắn, bọc JSON. Không bao giờ đặt vào khối SQL. */
+const UNSAFE_TEXT = new RegExp('[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]', 'g');
 
-/**
- * URL trỏ về máy này? `?host=` và `?hostaddr=` đổi nơi kết nối thật (libpq/Prisma) nên có chúng là từ xa, trừ `host=` bắt đầu bằng "/"
- * (đường dẫn socket Unix) mà phần host của URL cũng là máy này.
- */
-export function isLocalDatabaseUrl(url: string | undefined): boolean {
-  if (!url) return false;
-  try {
-    const u = new URL(url);
-    const host = u.hostname.replace(/^\[|\]$/g, '').toLowerCase();
-    if (u.searchParams.has('hostaddr')) return false;
-    const override = u.searchParams.get('host');
-    if (override !== null) return override.startsWith('/') && (host === '' || LOCAL_HOSTS.has(host));
-    return LOCAL_HOSTS.has(host);
-  } catch {
-    return false;
-  }
-}
-
-/** Lỗi chốt chặn DB: script thoát mã 2, không mở DB. */
-export class DatabaseGateError extends Error {}
-
-/** Từ chối thiếu/hỏng DATABASE_URL (kể cả khi có cờ), và mọi URL không trỏ về máy này, trừ khi cờ cho phép máy từ xa được bật rõ ràng. */
-export function assertLocalDatabase(url: string | undefined, allowRemote: boolean): void {
-  let host: string;
-  try {
-    host = new URL(url ?? '').hostname.toLowerCase();
-  } catch {
-    throw new DatabaseGateError('Không đọc được DATABASE_URL: từ chối chạy.');
-  }
-  if (!isLocalDatabaseUrl(url) && !allowRemote) {
-    throw new DatabaseGateError(`DATABASE_URL trỏ tới máy "${host}" hoặc có ?host=/?hostaddr=, không phải localhost: từ chối chạy (cần --allow-remote và lệnh của chủ).`);
-  }
+export function safeText(s: string): string {
+  return JSON.stringify(s.replace(UNSAFE_TEXT, ' ').slice(0, 80));
 }
