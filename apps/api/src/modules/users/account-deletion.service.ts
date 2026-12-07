@@ -517,6 +517,8 @@ export class AccountDeletionService {
     await tx.order.updateMany({ where: { userId }, data: { note: null, recyclingNote: null } });
     // Ghi chú nội bộ CSKH trên đơn của khách có thể chép SĐT, địa chỉ hay lời khách: xoá cùng lúc với ghi chú của khách.
     await tx.orderStaffNote.deleteMany({ where: { order: { userId } } });
+    // Băm của bản sao MSS được dựng từ SĐT/tên/địa chỉ vừa xoá: bỏ để không còn dấu vết suy ra từ chúng (cột và đơn giữ nguyên, bản sao ở MSS không đổi).
+    await tx.mssOrderMirrorOutbox.updateMany({ where: { order: { userId } }, data: { syncedBodyHash: null } });
     await tx.$executeRaw`
       UPDATE "orders" SET "invoiceRequest" = "invoiceRequest" - 'email'
       WHERE "userId" = ${userId} AND jsonb_typeof("invoiceRequest") = 'object'`;

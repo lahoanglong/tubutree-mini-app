@@ -18,8 +18,8 @@ export type MirrorTouchOutcome = 'recorded' | 'flag_off' | 'not_configured' | 'e
 
 /**
  * Ghi "đơn này vừa đổi" cho luồng phản chiếu sang MSS (TB-48). Gọi SAU khi transaction đặt đơn / đổi trạng thái / nhận tiền đã commit,
- * không bao giờ từ trong transaction và không bao giờ ném: lỗi DB ở đây chỉ làm bản sao MSS chậm một nhịp, đơn khách không bị ảnh
- * hưởng. Cờ `mss.order_mirror_enabled` tắt (hoặc thiếu biến MSS) thì không ghi dòng nào.
+ * không bao giờ từ trong transaction và không bao giờ ném: lỗi DB ở đây không ảnh hưởng đơn khách, nhưng lần đổi đó không vào hàng chờ; `MssOrderMirrorReconciler`
+ * quét định kỳ đơn có `updatedAt` mới hơn bản đã gửi và touch bù (cả đơn đổi lúc cờ tắt). Cờ `mss.order_mirror_enabled` tắt (hoặc thiếu biến MSS) thì không ghi dòng nào.
  *
  * Một dòng mỗi đơn (unique orderId): lần đổi sau tăng `sequence` của cùng dòng bằng một câu upsert nguyên tử. Dòng đang SENDING giữ
  * SENDING (sender sẽ thấy `sequence` đã nhích và gửi lại bản mới nhất), dòng DEAD/SKIPPED/SENT được kéo về PENDING.
@@ -59,7 +59,7 @@ export class MssOrderMirrorRecorder implements OnModuleInit, OnApplicationShutdo
           "updatedAt" = (now() AT TIME ZONE 'UTC')`;
       return 'recorded';
     } catch (err) {
-      this.logger.warn(`Không ghi được dòng phản chiếu đơn MSS (order=${orderId}): ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Không ghi được dòng phản chiếu đơn MSS (order=${orderId}), job đối soát sẽ bù: ${err instanceof Error ? err.message : String(err)}`);
       return 'error';
     }
   }

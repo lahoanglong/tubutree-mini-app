@@ -44,7 +44,6 @@ function writersOfMirroredColumns(): Map<string, number[]> {
 /** Chỗ ghi cột được phản chiếu mà KHÔNG gọi touchOrderMirror, kèm lý do. Thêm chỗ ghi mới thì phải móc touch hoặc thêm vào đây và giải thích. */
 const EXEMPT: Record<string, string> = {
   'integrations/gomdon/gomdon-order.service.ts': 'khoá `status` nằm trong shippingHistory (lịch sử vận đơn), không phải trạng thái đơn',
-  'integrations/pancake/pancake-sync-hooks.ts': 'ghi pancakeOrderId tra được lúc HUỶ đơn; đơn đang bị huỷ qua setStatus nên đã được touch ở đó',
   'orders/order-reversal.service.ts': 'PAID→REFUNDED chạy trong transaction của setStatus / duyệt trả / khách huỷ; cả ba touch sau commit',
   'orders/customer-refunds.service.ts': 'GAP đã biết: settleHeldReturn lật PAID→REFUNDED trong transaction kế toán, chưa có touch; bản sao MSS cũ tới lần đổi sau',
 };
@@ -97,6 +96,7 @@ describe('phản chiếu đơn sang MSS: mọi chỗ ghi đơn đều có touch,
       'orders/order-returns.service.ts',
       'orders/order-customer-edit.service.ts',
       'integrations/pancake/pancake-order.service.ts',
+      'integrations/pancake/pancake-sync-hooks.ts',
       'affiliate/affiliate.service.ts',
       'subscriptions/subscriptions.service.ts',
     ]) {

@@ -282,6 +282,8 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'MssHealthService.poll': 'Dò sức khoẻ MSS (chỉ khi có cờ MSS bật)',
   'MssOrderEventReconcileService.sweep': 'Gửi bù tin đơn MSS bị sót và chạy đường lui ZNS',
   'MssOrderEventReconcileService.reconcile': 'Hỏi MSS kết quả tin đơn đã nhận quá 15 phút',
+  'MssOrderMirrorSender.tick': 'Gửi bản sao đơn Tubu sang MSS (cờ mss.order_mirror_enabled, mỗi phút)',
+  'MssOrderMirrorReconciler.tick': 'Quét bù bản sao đơn MSS: đơn đổi lúc cờ tắt hoặc mất lần ghi (cờ mss.order_mirror_enabled, 5 phút)',
   'MssCartEventSender.tick': 'Gửi giỏ bỏ quên sang MSS nhắc qua Zalo (cờ mss.cart_abandoned_zalo_enabled), dọn dòng quá 30 ngày',
   'MssCatalogCron.incremental': 'Kéo nội dung MSS theo mốc, 30 phút (chỉ khi cờ bật)',
   'MssCatalogCron.full': 'Kéo toàn bộ nội dung MSS lúc 02:40 (chỉ khi cờ bật)',

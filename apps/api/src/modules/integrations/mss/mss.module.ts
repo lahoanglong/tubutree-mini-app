@@ -16,6 +16,7 @@ import { MssCartEventRecorder } from './mss-cart-event.recorder';
 import { MssCartEventSender } from './mss-cart-event.sender';
 import { MssOrderMirrorRecorder } from './mss-order-mirror.recorder';
 import { MssOrderMirrorSender } from './mss-order-mirror.sender';
+import { MssOrderMirrorReconciler } from './mss-order-mirror.reconcile';
 import { MssOrderEventDispatcher } from './mss-order-event.dispatch';
 import { MssOrderEventFallback } from './mss-order-event.fallback';
 import { MssOrderEventRecorder } from './mss-order-event.recorder';
@@ -62,6 +63,7 @@ import { MSS_ZNS_HOLD, MssZnsHoldService } from './mss-zns-hold';
     MssCartEventSender,
     MssOrderMirrorRecorder,
     MssOrderMirrorSender,
+    MssOrderMirrorReconciler,
   ],
   exports: [MssFlagsService, MssClient, MssHealthService, MssInboundGuard, CommerceBackendResolver, MssOrderEventRecorder, MSS_ZNS_HOLD, MssCartEventRecorder, MssOrderMirrorRecorder],
 })
