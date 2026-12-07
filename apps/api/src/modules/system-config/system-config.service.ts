@@ -357,6 +357,9 @@ export class SystemConfigService {
     'shipping.first_order_free_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     // Cờ Góc Sống Xanh: bật thì bảng thưởng đánh giá lúc gửi ngừng, nên chuỗi "false" (truthy ở chỗ đọc lỏng) không được lưu.
     'reviews.green_corner_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+    // Giá thành viên: chuỗi "false" là truthy ở chỗ đọc lỏng, nên cờ chỉ nhận đúng boolean; nhãn chỉ nhận hai giá trị mã hiểu.
+    'pricing.member_price_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+    'pricing.member_price_label': (value) => (value === 'AFTER_VOUCHER' || value === 'MEMBER' ? null : 'phải là "AFTER_VOUCHER" hoặc "MEMBER"'),
     [PACKING_PHOTOS_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'reviews.ai_image_suggest_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'remarketing.cart_abandon_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),

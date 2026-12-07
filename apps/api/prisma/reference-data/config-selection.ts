@@ -48,6 +48,7 @@ export const REFERENCE_CONFIG_PREFIXES: readonly string[] = [
   'chat',
   'staff',
   'packing',
+  'pricing',
 ];
 
 /**
@@ -191,8 +192,12 @@ const EXTERNAL_CHAT_CONFIG = 'src/modules/external-points/external-chat.config.t
 const GOODWILL_NOTICE = 'src/modules/loyalty/goodwill-notice.service.ts';
 const PACKING_LOOKUP = 'src/modules/staff/packing/packing-lookup.service.ts';
 const GAME_ARCADE_CONFIG = 'src/modules/game/game-arcade.constants.ts';
+const MEMBER_PRICING = 'src/modules/member-pricing/member-pricing.service.ts';
 
 export const EXTRA_CONFIGS: readonly ExtraConfig[] = [
+  // Giá thành viên: mặc định TẮT (khách nào cũng chỉ thấy giá bán lẻ); bật chỉ khi chủ chốt định nghĩa khách cũ và mức giá.
+  { key: 'pricing.member_price_enabled', value: false, category: 'pricing', description: 'Bật "Giá thành viên": khách đã đăng nhập thấy giá sau voucher ở sản phẩm và giỏ. Tắt (mặc định) thì mọi khách chỉ thấy giá bán lẻ và route giá thành viên trả 404.', fallbackSource: { file: MEMBER_PRICING, text: 'config.get<boolean>(MEMBER_PRICE_FLAG, false)' } },
+  { key: 'pricing.member_price_label', value: 'AFTER_VOUCHER', category: 'pricing', description: 'Nhãn cạnh giá: "AFTER_VOUCHER" = Giá sau voucher (mặc định, không nói chỉ thành viên), "MEMBER" = Giá thành viên.', fallbackSource: { file: MEMBER_PRICING, text: "config.get<unknown>(MEMBER_PRICE_LABEL_KEY, 'AFTER_VOUCHER')" } },
   // Biển báo "Đơn hàng chuyển dần sang MSS" ở tab Đơn admin (W323): trống mặc định để chủ thấy khoá ở tab Cấu hình và tự nhập đường dẫn https; cờ bật/tắt ở thẻ Bật/tắt tính năng.
   { key: 'admin.mss_orders_url', value: '', category: 'admin', description: 'Đường dẫn https mở màn đơn ở MSS cho dòng báo "Đơn hàng chuyển dần sang MSS" ở tab Đơn của quản trị (nút Mở MSS). Để trống hoặc không phải https thì dòng báo không hiện. Chỉ có tác dụng khi cờ admin.orders_moved_banner_enabled bật.', fallbackSource: { file: 'src/modules/system-config/public-config.ts', text: "config.get<unknown>(ADMIN_MSS_ORDERS_URL_KEY, '')" } },
   // Tra mã đơn ở bàn đóng gói (tubu-w317, TB-25): mặc định TẮT; tắt thì route trả 404.

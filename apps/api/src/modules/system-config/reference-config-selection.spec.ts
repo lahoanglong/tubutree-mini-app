@@ -220,6 +220,8 @@ const APPROVED_LOADED_KEYS = [
     'pancake.staff_map',
     'pancake.staff_note_enabled',
     'pancake.total_mismatch_check',
+    'pricing.member_price_enabled',
+    'pricing.member_price_label',
     'referral.min_order_amount',
     'referral.referrer_reward_points',
     'referral.window_days',
