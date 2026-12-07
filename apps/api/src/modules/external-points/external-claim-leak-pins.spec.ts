@@ -58,13 +58,13 @@ describe('(b) loyalty: cột đọc cho xét hạng chỉ là số/mã, không c
 
   it('chatSpending12m chỉ chọn creditedGoodsValue', async () => {
     const { svc, findClaims } = make();
-    await svc.chatSpending12m('u1', new Date());
+    await svc.chatSpending12m!('u1', new Date());
     expect(findClaims.mock.calls[0]![0].select).toEqual({ creditedGoodsValue: true });
   });
 
   it('partialReturnsByOrder chỉ chọn số tiền/điểm và mã đơn, KHÔNG adminNote/reason', async () => {
     const { svc, findReturns } = make();
-    await svc.partialReturnsByOrder('u1', new Date());
+    await svc.partialReturnsByOrder!('u1', new Date());
     const select = findReturns.mock.calls[0]![0].select as Record<string, boolean>;
     expect(Object.keys(select).sort()).toEqual(['orderId', 'pointsReversed', 'refundAmount', 'shippingRefund']);
     expect(select).not.toHaveProperty('adminNote');
