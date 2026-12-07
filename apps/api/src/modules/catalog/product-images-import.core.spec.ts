@@ -1,10 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { storedThumbnailFor } from '../../common/public-image';
 import { DbTargetError, exitCodeFor, guardDbTarget, guardedPrismaOptions } from '../../common/db-target-guard';
-import { applyPlan, buildPlan, parseImportArgs, planTable, scanImageDir, type ImportStore } from './product-images-import.core';
+import { applyPlan, buildPlan, openBackup, parseImportArgs, planTable, restoreFromBackup, runImport, scanImageDir, scanImageDirReport, type ImportStore } from './product-images-import.core';
 import { encodeWpImage, PRODUCT_IMAGES_LIMIT } from './wp-image-sync.core';
 
 const png = (r: number, g: number, b: number, w = 40, h = 30) => sharp({ create: { width: w, height: h, channels: 3, background: { r, g, b } } }).png().toBuffer();
@@ -43,8 +43,8 @@ const variation = (sku: string, p: FakeProduct, over: Partial<FakeVariation> = {
 
 describe('parseImportArgs', () => {
   it('thư mục theo vị trí hoặc --dir=, cờ apply/replace/confirm-db', () => {
-    expect(parseImportArgs(['/x'])).toEqual({ dir: '/x', apply: false, replace: false, confirmDb: null });
-    expect(parseImportArgs(['--dir=/y', '--apply', '--replace', '--confirm-db=u@h:5432/db'])).toEqual({ dir: '/y', apply: true, replace: true, confirmDb: 'u@h:5432/db' });
+    expect(parseImportArgs(['/x'])).toMatchObject({ dir: '/x', apply: false, replace: false, confirmDb: null });
+    expect(parseImportArgs(['--dir=/y', '--apply', '--replace', '--confirm-db=u@h:5432/db'])).toMatchObject({ dir: '/y', apply: true, replace: true, confirmDb: 'u@h:5432/db' });
   });
 });
 
@@ -133,7 +133,7 @@ describe('buildPlan + applyPlan: thêm / thay / trần / trùng', () => {
     expect(rows[0]!.finalImages[0]).toBe(old);
     expect((await applyPlan(store, rows))[0]).toEqual({ sku: 'S1', status: 'APPLIED' });
     expect(writes).toHaveLength(1);
-    expect(writes[0]!.where).toEqual({ id: 'p1', storefrontId: null });
+    expect(writes[0]!.where).toEqual({ id: 'p1', storefrontId: null, images: { equals: [old] } });
     expect(Object.keys(writes[0]!.data)).toEqual(['images']);
     expect((writes[0]!.data.images as string[]).length).toBe(3);
   });
@@ -212,5 +212,197 @@ describe('buildPlan + applyPlan: thêm / thay / trần / trùng', () => {
     const { store, raw } = fakeStore([variation('S1', product('p1'))]);
     await buildPlan(store, scanImageDir(root), { replace: true });
     expect(raw.product.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+/** Kho giả CÓ trạng thái: updateMany đánh giá `where` (id, storefrontId, images.equals, thumbnail) như Postgres, nên chặn ghi đè được thử thật. */
+function statefulStore(vars: FakeVariation[]) {
+  const calls: string[] = [];
+  const writes: Array<{ where: Record<string, unknown>; data: Record<string, unknown> }> = [];
+  const byId = new Map(vars.map((v) => [v.product.id, v.product]));
+  const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+  const store = {
+    variation: {
+      findUnique: jest.fn(async ({ where }: { where: { sku: string } }) => {
+        calls.push(`find:${where.sku}`);
+        const v = vars.find((x) => x.sku === where.sku);
+        return v ? { ...v, product: { ...v.product, images: [...v.product.images] } } : null;
+      }),
+    },
+    product: {
+      findUnique: jest.fn(async ({ where }: { where: { id: string } }) => {
+        const pr = byId.get(where.id);
+        return pr ? { id: pr.id, images: [...pr.images], thumbnail: pr.thumbnail } : null;
+      }),
+      updateMany: jest.fn(async (args: { where: { id: string; storefrontId: null; images?: { equals: string[] }; thumbnail?: string | null }; data: { images?: string[]; thumbnail?: string | null } }) => {
+        const pr = byId.get(args.where.id);
+        const ok = pr && pr.storefrontId === args.where.storefrontId
+          && (args.where.images === undefined || same(pr.images, args.where.images.equals))
+          && (!('thumbnail' in args.where) || pr.thumbnail === args.where.thumbnail);
+        if (!ok) return { count: 0 };
+        calls.push(`write:${pr.id}`);
+        writes.push(args);
+        if (args.data.images) pr.images = [...args.data.images];
+        if ('thumbnail' in args.data) pr.thumbnail = args.data.thumbnail ?? null;
+        return { count: 1 };
+      }),
+    },
+  };
+  return { store: store as unknown as ImportStore, calls, writes, byId };
+}
+
+describe('ảnh đại diện: không ghi đè khi thiếu --replace', () => {
+  it('sản phẩm chưa có ảnh nhưng đã có thumbnail (nguồn khác): thumbnail GIỮ NGUYÊN, dry-run nói rõ', async () => {
+    put('S1', '1.png', await png(0, 200, 0));
+    const { store, writes } = statefulStore([variation('S1', product('p1', { images: [], thumbnail: 'https://nguon-khac/anh.jpg' }))]);
+    const [row] = await buildPlan(store, scanImageDir(root), { replace: false });
+    expect(row).toMatchObject({ added: 1, thumbnailChanges: false, thumbnailKept: true });
+    expect(planTable([row!])).toContain('đại diện: giữ');
+    await applyPlan(store, [row!]);
+    expect(Object.keys(writes[0]!.data)).toEqual(['images']);
+  });
+
+  it('có --replace thì đổi thumbnail, bảng nói "đại diện: đổi"; chưa có thumbnail thì cũng đặt theo ảnh đầu', async () => {
+    put('S1', '1.png', await png(0, 200, 0));
+    put('S2', '1.png', await png(0, 0, 200));
+    const { store } = statefulStore([variation('S1', product('p1', { images: ['a'], thumbnail: 't' })), variation('S2', product('p2', { images: [], thumbnail: null }))]);
+    const rows = await buildPlan(store, scanImageDir(root), { replace: true });
+    expect(rows[0]).toMatchObject({ thumbnailChanges: true, thumbnailKept: false });
+    expect(planTable(rows)).toContain('đại diện: đổi');
+    const [noReplace] = await buildPlan(store, scanImageDir(root).slice(1), { replace: false });
+    expect(noReplace).toMatchObject({ thumbnailChanges: true });
+  });
+});
+
+describe('khoá chống ghi đè: ảnh phải chưa đổi kể từ lúc lập kế hoạch', () => {
+  it('updateMany mang images.equals = ảnh cũ lúc lập kế hoạch (và thumbnail cũ khi cũng ghi thumbnail)', async () => {
+    put('S1', '1.png', await png(0, 200, 0));
+    const { store, writes } = statefulStore([variation('S1', product('p1', { images: [], thumbnail: null }))]);
+    const rows = await buildPlan(store, scanImageDir(root), { replace: false });
+    await applyPlan(store, rows);
+    expect(writes[0]!.where).toEqual({ id: 'p1', storefrontId: null, images: { equals: [] }, thumbnail: null });
+  });
+
+  it('admin sửa ảnh giữa lúc lập kế hoạch và lúc ghi → PRODUCT_CHANGED, ảnh của admin còn nguyên', async () => {
+    put('S1', '1.png', await png(0, 200, 0));
+    const p = product('p1', { images: ['cũ'], thumbnail: 'cũ' });
+    const { store, byId } = statefulStore([variation('S1', p)]);
+    const rows = await buildPlan(store, scanImageDir(root), { replace: true });
+    byId.get('p1')!.images = ['admin-vừa-sửa'];
+    expect((await applyPlan(store, rows))[0]).toMatchObject({ status: 'FAILED', reason: 'PRODUCT_CHANGED' });
+    expect(byId.get('p1')!.images).toEqual(['admin-vừa-sửa']);
+  });
+});
+
+describe('đường lùi: sao lưu ảnh cũ trước khi ghi, khôi phục bằng tệp', () => {
+  it('tệp sao lưu có đủ productId, sku, ảnh cũ, thumbnail cũ, dấu ảnh mới và được ghi TRƯỚC updateMany', async () => {
+    put('S1', '1.png', await png(0, 200, 0));
+    const p = product('p1', { images: ['cũ1', 'cũ2'], thumbnail: 'tcũ' });
+    const { store, byId } = statefulStore([variation('S1', p)]);
+    const file = join(root, '..', `bak-${Date.now()}.jsonl`);
+    const backup = openBackup(file);
+    const rows = await buildPlan(store, scanImageDir(root), { replace: true });
+    const order: string[] = [];
+    const orig = (store as unknown as { product: { updateMany: jest.Mock } }).product.updateMany;
+    orig.mockImplementationOnce(async () => { order.push(existsSync(file) && readFileSync(file, 'utf8').includes('"p1"') ? 'backup-first' : 'no-backup'); return { count: 1 }; });
+    await applyPlan(store, rows, { backup });
+    expect(order).toEqual(['backup-first']);
+    const line = JSON.parse(readFileSync(file, 'utf8').trim().split('\n')[0]!);
+    expect(line).toMatchObject({ productId: 'p1', sku: 'S1', images: ['cũ1', 'cũ2'], thumbnail: 'tcũ' });
+    expect(typeof line.afterSha).toBe('string');
+    rmSync(file);
+    expect(byId.get('p1')).toBeDefined();
+  });
+
+  it('openBackup không ghi đè tệp có sẵn', () => {
+    const file = join(root, 'có-sẵn.jsonl');
+    writeFileSync(file, 'x');
+    expect(() => openBackup(file)).toThrow(/đã có/);
+    expect(readFileSync(file, 'utf8')).toBe('x');
+  });
+
+  it('khôi phục: trả lại ảnh + thumbnail cũ; dry-run không ghi; ảnh đã bị sửa sau lần nạp thì BỎ QUA trừ khi --force', async () => {
+    put('S1', '1.png', await png(0, 200, 0));
+    put('S2', '1.png', await png(0, 0, 200));
+    const { store, byId } = statefulStore([variation('S1', product('p1', { images: ['cũ1'], thumbnail: 'tcũ' })), variation('S2', product('p2', { images: ['cũ2'], thumbnail: 'tcũ2' }))]);
+    const file = join(root, '..', `bak2-${Date.now()}.jsonl`);
+    const backup = openBackup(file);
+    await applyPlan(store, await buildPlan(store, scanImageDir(root), { replace: true }), { backup });
+    expect(byId.get('p1')!.images).not.toEqual(['cũ1']);
+    byId.get('p2')!.images = ['admin-sửa-sau'];
+
+    const dry = await restoreFromBackup(store, file, { apply: false, force: false });
+    expect(dry.map((r) => r.status)).toEqual(['WOULD_RESTORE', 'CHANGED_SINCE']);
+    expect(byId.get('p1')!.images).not.toEqual(['cũ1']);
+
+    const done = await restoreFromBackup(store, file, { apply: true, force: false });
+    expect(done.map((r) => r.status)).toEqual(['RESTORED', 'CHANGED_SINCE']);
+    expect(byId.get('p1')).toMatchObject({ images: ['cũ1'], thumbnail: 'tcũ' });
+    expect(byId.get('p2')!.images).toEqual(['admin-sửa-sau']);
+
+    const again = await restoreFromBackup(store, file, { apply: true, force: false });
+    expect(again[0]).toMatchObject({ status: 'ALREADY_ORIGINAL' });
+    const forced = await restoreFromBackup(store, file, { apply: true, force: true });
+    expect(forced[1]).toMatchObject({ status: 'RESTORED' });
+    expect(byId.get('p2')).toMatchObject({ images: ['cũ2'], thumbnail: 'tcũ2' });
+    rmSync(file);
+  });
+});
+
+describe('báo tệp bị bỏ qua', () => {
+  it('tệp lẻ và thư mục liên kết ở gốc được liệt kê; hai tệp cùng số vẫn sắp ổn định và có cảnh báo', async () => {
+    put('S1', '1.jpg', await jpg(1, 2, 3));
+    put('S1', '01.png', await png(1, 2, 3));
+    writeFileSync(join(root, 'ghi-chu.txt'), 'x');
+    mkdirSync(join(root, '_real'));
+    symlinkSync(join(root, '_real'), join(root, 'S-LINK'));
+    const report = scanImageDirReport(root);
+    expect(report.ignoredTop.sort()).toEqual(['S-LINK', 'ghi-chu.txt']);
+    const s1 = report.folders.find((f) => f.sku === 'S1')!;
+    expect(s1.images.map((i) => i.file.split('/').pop())).toEqual(['01.png', '1.jpg']);
+    expect(s1.duplicateNumbers).toEqual([1]);
+    const { store } = statefulStore([variation('S1', product('p1'))]);
+    const [row] = await buildPlan(store, [s1], { replace: false });
+    expect(row!.problems.some((x) => /cùng số 1/.test(x))).toBe(true);
+  });
+});
+
+describe('xử lý theo lô: ghi lô trước rồi mới đọc lô sau, không giữ ảnh cả lượt', () => {
+  it('lô 2 SKU: ghi S1,S2 trước khi tra S3; dùng chung bộ nhớ "đã thấy sản phẩm" giữa các lô', async () => {
+    for (const k of ['S1', 'S2', 'S3', 'S4']) put(k, '1.png', await png(k.charCodeAt(1) * 3, 10, 10));
+    const shared = product('pX');
+    const { store, calls } = statefulStore([
+      variation('S1', product('p1')), variation('S2', shared), variation('S3', product('p3')), variation('S4', shared),
+    ]);
+    const lines: string[] = [];
+    const out = await runImport(store, scanImageDir(root), { replace: false, apply: true, batchSize: 2, backup: openBackup(join(root, '..', `bak3-${Date.now()}.jsonl`)), log: (l) => lines.push(l) });
+    expect(calls.indexOf('write:pX')).toBeLessThan(calls.indexOf('find:S3'));
+    expect(out.results.map((r) => `${r.sku}:${r.status}`)).toEqual(['S1:APPLIED', 'S2:APPLIED', 'S3:APPLIED', 'S4:SKIPPED']);
+    expect(out.skipped.find((x) => x.sku === 'S4')).toMatchObject({ reason: 'DUPLICATE_PRODUCT' });
+    expect(lines.filter((l) => l.startsWith('SKU | ')).length).toBe(2);
+  });
+
+  it('dry-run chạy theo lô cũng không gọi updateMany và không cần tệp sao lưu', async () => {
+    put('S1', '1.png', await png(1, 2, 3));
+    const { store } = statefulStore([variation('S1', product('p1'))]);
+    const out = await runImport(store, scanImageDir(root), { replace: false, apply: false, batchSize: 1, backup: null, log: () => undefined });
+    expect(out.results).toEqual([]);
+    expect((store as unknown as { product: { updateMany: jest.Mock } }).product.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('--apply mà không có tệp sao lưu: từ chối trước khi ghi', async () => {
+    put('S1', '1.png', await png(1, 2, 3));
+    const { store } = statefulStore([variation('S1', product('p1'))]);
+    await expect(runImport(store, scanImageDir(root), { replace: false, apply: true, batchSize: 5, backup: null, log: () => undefined })).rejects.toThrow(/sao lưu/);
+    expect((store as unknown as { product: { updateMany: jest.Mock } }).product.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('parseImportArgs: cờ mới', () => {
+  it('--backup=, --restore=, --batch=, --force', () => {
+    expect(parseImportArgs(['/x', '--backup=/b.jsonl', '--batch=7'])).toMatchObject({ dir: '/x', backup: '/b.jsonl', batch: 7, restore: null, force: false });
+    expect(parseImportArgs(['--restore=/b.jsonl', '--apply', '--force'])).toMatchObject({ restore: '/b.jsonl', force: true, apply: true, dir: null });
+    expect(parseImportArgs(['/x']).batch).toBe(20);
+    expect(parseImportArgs(['/x', '--batch=0']).batch).toBe(20);
   });
 });
