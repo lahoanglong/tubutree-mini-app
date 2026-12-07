@@ -234,6 +234,25 @@ describe('useCartVoucherHint (web): khoá đồng bộ chống chạm đúp', ()
     await flush(8);
   });
 
+  it('CP-1: áp lỗi mà xem trước tải lại nói mã không dùng được nữa: nút biến mất nhưng lời báo vẫn ở lại; mất khi giỏ có mã và không sống lại khi mã bị gỡ', async () => {
+    state.coupons = [coupon('GIAM45')];
+    state.previews
+      .mockResolvedValueOnce([usable('GIAM45', 45000)])
+      .mockResolvedValue([{ code: 'GIAM45', eligible: false, discount: 0, reason: 'Mã chưa tới giờ dùng.' }]);
+    state.apply.mockRejectedValue(new Error('Mã chưa tới giờ dùng.'));
+    const { probe, go, rerender } = await mount();
+    expect(probe().dataset.apply).toBe('GIAM45');
+    click(go());
+    await flush(8);
+    expect(state.previews).toHaveBeenCalledTimes(2);
+    expect(probe().dataset.apply).toBe('');
+    expect(probe().dataset.error).toBe('Mã chưa tới giờ dùng.');
+    await rerender({ ...BASE, currentCode: 'KHAC30' });
+    expect(probe().dataset.error).toBe('');
+    await rerender(BASE);
+    expect(probe().dataset.error).toBe('');
+  });
+
   it('lệnh bị từ chối thì nhả khoá: lời báo lỗi hiện và chạm lại gọi được lần hai', async () => {
     state.apply.mockRejectedValueOnce(new Error('Mã đã hết lượt dùng.')).mockResolvedValue(cartOf('GIAM45'));
     const { probe, go } = await mount();

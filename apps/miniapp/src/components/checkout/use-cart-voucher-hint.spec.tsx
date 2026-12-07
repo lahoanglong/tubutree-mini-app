@@ -116,6 +116,22 @@ describe('useCartVoucherHint (Mini)', () => {
     expect(result.current.error).toBeNull();
   });
 
+  it('CP-1: áp lỗi mà xem trước tải lại nói mã không dùng được nữa: nút biến mất nhưng lời báo ở lại; mất khi giỏ có mã và không sống lại khi mã bị gỡ', async () => {
+    h.previews.mockReturnValue({ wallet: [coupon('GIAM45')], previews: [usable('GIAM45', 45_000)] });
+    h.apply.mockRejectedValue(new Error('Mã chưa tới giờ dùng.'));
+    const { result, rerender } = setup();
+    act(() => result.current.apply('GIAM45'));
+    await waitFor(() => expect(result.current.error).toBe('Mã chưa tới giờ dùng.'));
+    h.previews.mockReturnValue({ wallet: [coupon('GIAM45')], previews: [{ code: 'GIAM45', eligible: false, discount: 0, reason: 'Mã chưa tới giờ dùng.' }] });
+    rerender(OPTS);
+    expect(result.current.hint?.apply ?? null).toBeNull();
+    expect(result.current.error).toBe('Mã chưa tới giờ dùng.');
+    rerender({ ...OPTS, currentCode: 'KHAC30' });
+    expect(result.current.error).toBeNull();
+    rerender(OPTS);
+    expect(result.current.error).toBeNull();
+  });
+
   it('đang áp: applying=true và cú chạm thứ hai không gọi máy chủ lần nữa', async () => {
     h.previews.mockReturnValue({ wallet: [coupon('GIAM45')], previews: [usable('GIAM45', 45_000)] });
     let release: (v: unknown) => void = () => {};

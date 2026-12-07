@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { CouponPreviewRequest } from '@tubutree/shared-types';
 import { cartVoucherHint, type CartVoucherHint } from '@tubutree/app-core/commerce/cart-voucher-hint';
@@ -21,7 +21,7 @@ export interface CartVoucherHintState {
   usable: CouponHint | null;
   apply: (code: string) => void;
   applying: boolean;
-  /** Lời báo áp không được, chỉ khi còn đang mời đúng mã đó. */
+  /** Lời báo áp không được: khi còn mời mã khác thì ẩn (lỗi của mã cũ); khi không còn mời mã nào (nút "Áp dụng" đã biến mất sau khi xem trước tải lại) vẫn giữ để khách biết vì sao. */
   error: string | null;
 }
 
@@ -41,6 +41,10 @@ export function useCartVoucherHint(opts: {
   const queryClient = useQueryClient();
   const { notify } = useNotify();
   const [failed, setFailed] = useState<{ code: string; text: string } | null>(null);
+  // Giỏ đã có mã (áp thành công, hoặc mã nào đó vào giỏ): lời báo lỗi cũ không còn nghĩa và không được sống lại khi mã bị gỡ sau này.
+  useEffect(() => {
+    if (currentCode) setFailed(null);
+  }, [currentCode]);
   const data = useCouponPreviews(!currentCode, opts.previewParams, opts.previewKey);
 
   const hint = data
@@ -85,6 +89,6 @@ export function useCartVoucherHint(opts: {
     usable: data ? couponHint(data.previews) : null,
     apply: (code) => mut.mutate(code),
     applying: mut.isPending,
-    error: failed && offered && failed.code === offered.trim().toUpperCase() ? failed.text : null,
+    error: failed && !currentCode && (!offered || failed.code === offered.trim().toUpperCase()) ? failed.text : null,
   };
 }

@@ -814,6 +814,27 @@ describe('CouponBox — nút "Áp dụng" ở cuối hàng mã (quickApply, W166
     expect(clean.container.querySelector('[data-testid="cart-voucher-error"]')).toBeNull();
   });
 
+  it('CP-1: không còn nút "Áp dụng" (mã đã không dùng được) mà vẫn có lời báo lỗi role=alert; giỏ đã có mã thì không hiện', async () => {
+    const r = render(<CouponBox sheet currentCode={null} subtotal={300000} applyError="Mã chưa tới giờ dùng." />);
+    mounted.push(r);
+    await flush(4);
+    expect(cta(r.container)).toBeNull();
+    const alert = r.container.querySelector<HTMLElement>('[data-testid="cart-voucher-error"]')!;
+    expect(alert.getAttribute('role')).toBe('alert');
+    expect(alert.textContent).toBe('Mã chưa tới giờ dùng.');
+    r.unmount();
+    mounted = mounted.filter((m) => m !== r);
+    const has = render(<CouponBox sheet currentCode="WELCOME30" appliedDiscount={30000} subtotal={300000} applyError="Mã chưa tới giờ dùng." />);
+    mounted.push(has);
+    await flush(4);
+    expect(has.container.querySelector('[data-testid="cart-voucher-error"]')).toBeNull();
+    const withQuick = render(<CouponBox sheet currentCode={null} subtotal={300000} quickApply={quickOf({ error: 'Mã đã hết lượt dùng.' })} applyError="Mã chưa tới giờ dùng." />);
+    mounted.push(withQuick);
+    await flush(4);
+    expect(withQuick.container.querySelectorAll('[data-testid="cart-voucher-error"]')).toHaveLength(1);
+    expect(withQuick.container.querySelector('[data-testid="cart-voucher-error"]')!.textContent).toBe('Mã đã hết lượt dùng.');
+  });
+
   it('giỏ đã có mã: bỏ qua quickApply, hàng ghi mã và "Thay đổi"', async () => {
     const r = render(<CouponBox sheet currentCode="WELCOME30" appliedDiscount={30000} subtotal={300000} quickApply={quickOf()} />);
     mounted.push(r);

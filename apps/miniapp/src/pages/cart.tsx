@@ -1283,7 +1283,7 @@ function CouponRow({
           </Button>
         )}
       </Box>
-      {quick && v.error && (
+      {v.error && (
         <div id={errorId} role="alert" data-testid="cart-voucher-error">
           <Text as="div" variant="caption" tone="danger" style={{ lineHeight: 18 / 13 }}>
             {v.error}

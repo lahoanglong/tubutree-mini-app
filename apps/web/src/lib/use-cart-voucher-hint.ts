@@ -20,7 +20,10 @@ export interface CartVoucherHintState {
   hint: CartVoucherHint | null;
   apply: (code: string) => void;
   applying: boolean;
-  /** Lời báo áp không được, chỉ khi còn đang mời đúng mã đó. */
+  /**
+   * Lời báo áp không được. Ở lại khi xem trước tải lại (đang tải, hoặc kết quả mới nói mã không dùng được nên không còn nút "Áp dụng") cho tới lần áp kế tiếp
+   * hoặc khi giỏ có mã; chỉ ẩn khi dải đang mời một mã KHÁC mã vừa lỗi.
+   */
   error: string | null;
   /** Câu "Đã áp dụng mã …" sau khi áp xong, tự tắt: dòng gợi ý biến mất nên cần chỗ báo cho trình đọc màn hình. */
   appliedNote: string | null;
@@ -46,6 +49,10 @@ export function useCartVoucherHint(opts: {
   const cartWrite = useCartWrite();
   const [failed, setFailed] = useState<{ code: string; text: string } | null>(null);
   const [appliedNote, setAppliedNote] = useState<string | null>(null);
+  // Giỏ đã có mã (áp thành công, hoặc mã nào đó vào giỏ): lời báo lỗi cũ không còn nghĩa, và không được sống lại khi mã bị gỡ sau này.
+  useEffect(() => {
+    if (currentCode) setFailed(null);
+  }, [currentCode]);
   useEffect(() => {
     if (!appliedNote) return;
     const t = setTimeout(() => setAppliedNote(null), NOTE_MS);
@@ -112,7 +119,7 @@ export function useCartVoucherHint(opts: {
     hint: hint && (hint.apply || hint.unlock) ? hint : null,
     apply: (code) => mut.mutate(code),
     applying: mut.isPending,
-    error: failed && offered && failed.code === offered.trim().toUpperCase() ? failed.text : null,
+    error: failed && !currentCode && (!offered || failed.code === offered.trim().toUpperCase()) ? failed.text : null,
     appliedNote,
   };
 }

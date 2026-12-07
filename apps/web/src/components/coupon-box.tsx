@@ -113,9 +113,12 @@ export function CouponBox({
   removedNotice = null,
   onDismissRemoved,
   quickApply = null,
+  applyError = null,
 }: {
   /** Giỏ: có mã đủ điều kiện chưa áp thì cuối hàng là nút "Áp dụng" thay cho "Chọn mã ›" (bấm chữ của hàng vẫn mở danh sách). Đã có mã thì bỏ qua. */
   quickApply?: CouponQuickApply | null;
+  /** Lời báo áp mã thất bại khi KHÔNG còn nút "Áp dụng" (xem trước tải lại rồi, mã không dùng được nữa): vẫn phải cho khách biết vì sao. Có nút thì lời báo nằm ở `quickApply.error`. Đã có mã thì bỏ qua. */
+  applyError?: string | null;
   /** Lời báo máy chủ vừa gỡ mã khỏi giỏ (đơn tối thiểu, hết hạn, bị tắt). Chỉ hiện khi giỏ chưa có mã; trang giữ trí nhớ và quyết định lúc nào bỏ. */
   removedNotice?: { code: string; text: string } | null;
   /** Khách bấm Đóng ở lời báo gỡ mã; không truyền thì lời báo là chữ thuần, không có nút. */
@@ -653,6 +656,11 @@ export function CouponBox({
       {quick?.error && (
         <p id={quickErrorId} role="alert" data-testid="cart-voucher-error" className="mt-2 text-caption text-danger-fg">
           {quick.error}
+        </p>
+      )}
+      {!quick && !currentCode && applyError && (
+        <p role="alert" data-testid="cart-voucher-error" className="mt-2 text-caption text-danger-fg">
+          {applyError}
         </p>
       )}
       {inSheet ? (

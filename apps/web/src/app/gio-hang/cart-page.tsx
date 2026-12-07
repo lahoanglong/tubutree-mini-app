@@ -1255,6 +1255,7 @@ function CartCouponBox(props: ComponentProps<typeof CouponBox>) {
       <CouponBox
         {...props}
         quickApply={offer ? { ariaLabel: offer.ariaLabel, applying: v.applying, error: v.error, onApply: () => v.apply(offer.code) } : null}
+        applyError={offer ? null : v.error}
       />
       <div aria-live="polite">
         {v.appliedNote && (
