@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { b2bPackGrams, FOOD_PARTNER_BADGE, fulfillmentPartnerOfSkus, imageHygiene, isChodeliSku, retailPacks, stripB2bWords } from './food-zone';
+import { foodZonePageOf, b2bPackGrams, FOOD_PARTNER_BADGE, fulfillmentPartnerOfSkus, imageHygiene, isChodeliSku, retailPacks, stripB2bWords } from './food-zone';
 
 describe('đối tác giao', () => {
   it('nhãn đúng chữ PO chốt', () => expect(FOOD_PARTNER_BADGE).toBe('Giao bởi Chợ Deli'));
@@ -60,5 +60,21 @@ describe('vệ sinh ảnh', () => {
     const r = imageHygiene([{ url: 'https://chodeli.vn/a.jpg', width: 1000, height: 1000 }], { r2Hosts: ['tubutree.com'] });
     expect(r.ok).toBe(false);
     expect(r.issues).toEqual([{ url: 'https://chodeli.vn/a.jpg', issue: 'NOT_R2' }]);
+  });
+});
+
+describe('foodZonePageOf', () => {
+  const ON = { foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' }, zoneCards: [{ key: 'gifts', slug: 'qua' }, { key: 'food', slug: 'an-ngon' }], zoneCutoff: '10:00' };
+  it('đủ foodZone + thẻ food: trả slug, nhãn, giờ chốt', () => expect(foodZonePageOf(ON)).toEqual({ slug: 'an-ngon', badge: 'Giao bởi Chợ Deli', cutoff: '10:00' }));
+  it('thiếu foodZone (cờ tắt), thiếu thẻ food, hoặc sai dạng: null', () => {
+    expect(foodZonePageOf({ ...ON, foodZone: undefined })).toBeNull();
+    expect(foodZonePageOf({ ...ON, foodZone: { partner: 'KHAC', badge: 'x' } })).toBeNull();
+    expect(foodZonePageOf({ ...ON, zoneCards: [{ key: 'gifts', slug: 'qua' }] })).toBeNull();
+    expect(foodZonePageOf({ ...ON, zoneCards: [{ key: 'food', slug: '' }] })).toBeNull();
+    for (const v of [null, undefined, 'x', 3, []]) expect(foodZonePageOf(v)).toBeNull();
+  });
+  it('giờ chốt sai dạng thì bỏ; nhãn rỗng thì dùng nhãn chuẩn', () => {
+    expect(foodZonePageOf({ ...ON, zoneCutoff: '25:00' })?.cutoff).toBeNull();
+    expect(foodZonePageOf({ ...ON, foodZone: { partner: 'CHODELI', badge: ' ' } })?.badge).toBe('Giao bởi Chợ Deli');
   });
 });

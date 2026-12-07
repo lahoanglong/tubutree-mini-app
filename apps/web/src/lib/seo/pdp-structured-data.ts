@@ -1,6 +1,5 @@
 import { canonicalBrandName } from '@tubutree/app-core/brand-origins';
 import type { ProductQuestions } from '@tubutree/app-core/api/product-questions';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
 import type { ProductDetail } from '../api';
 import { runningFlash, variationPricing, type FlashItem } from '../flash-price';
 import { browseText } from '../browse-text';
@@ -9,6 +8,7 @@ import { faqPageJsonLd } from '../page-seo';
 import { shownProductQuestions } from '../pdp-qa';
 import { breadcrumbJsonLd, productJsonLd, type ApprovedSeo, type Crumb, type ProductPolicySeo } from '../product-seo';
 import { productFaqItems } from './product-faq';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 export { vnDateOf } from '../product-seo';
 
@@ -17,7 +17,7 @@ export { vnDateOf } from '../product-seo';
  * `/san-pham?brand=` và sitemap), dùng tên nhãn hiện hành (chính tả cũ như "Sokfram" không hiển thị). Nhãn trống thì bỏ mục đó.
  */
 export function pdpCrumbs(p: Pick<ProductDetail, 'brand' | 'name' | 'slug'>): Crumb[] {
-  const crumbs: Crumb[] = [{ name: fillCopy('browse.crumbHome'), href: '/' }];
+  const crumbs: Crumb[] = [{ name: fillWebCopy('browse.crumbHome'), href: '/' }];
   const brand = p.brand?.trim() ? canonicalBrandName(p.brand.trim()) : '';
   if (brand) crumbs.push({ name: brand, href: browseCanonicalPath({ brand }) });
   crumbs.push({ name: p.name, href: `/san-pham/${encodeURIComponent(p.slug)}` });
@@ -31,7 +31,7 @@ export function pdpCrumbs(p: Pick<ProductDetail, 'brand' | 'name' | 'slug'>): Cr
 export function pdpCategoryCrumbs(p: Pick<ProductDetail, 'name' | 'slug'>, trail: readonly { id: string; name: string }[] | undefined): Crumb[] {
   if (!trail || trail.length === 0) return [];
   return [
-    ...browseBreadcrumb({ home: fillCopy('browse.crumbHome'), browse: browseText.title, category: [...trail] }),
+    ...browseBreadcrumb({ home: fillWebCopy('browse.crumbHome'), browse: browseText.title, category: [...trail] }),
     { name: p.name, href: `/san-pham/${encodeURIComponent(p.slug)}` },
   ];
 }

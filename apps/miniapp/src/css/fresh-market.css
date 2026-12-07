@@ -15,10 +15,7 @@
   margin: 0 0 12px;
   padding: 20px 16px 16px;
   color: var(--fm-leaf);
-  background:
-    radial-gradient(circle at 12% 120%, var(--fm-carrot-soft) 0 38%, transparent 39%),
-    radial-gradient(circle at 92% -20%, var(--fm-leaf-soft) 0 42%, transparent 43%),
-    var(--fm-cream);
+  background: radial-gradient(circle at 92% -20%, var(--fm-leaf-soft) 0 42%, transparent 43%);
   border-bottom: 2px dashed var(--fm-leaf-soft);
 }
 
@@ -34,7 +31,6 @@
   margin: 4px 0 0;
   font-size: 14px;
   line-height: 20px;
-  color: var(--fm-leaf);
 }
 
 .tubu-fm-chips {
@@ -88,5 +84,4 @@
 
 [data-zone-theme='fresh-market'] [data-zone-cutoff] {
   background: var(--fm-leaf-soft);
-  color: var(--fm-leaf);
 }

@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import { fetchBrands, fetchCategories } from '@tubutree/app-core/api/catalog';
 import { fetchBestSellers } from '@tubutree/app-core/api/browse';
 import { shelf } from '@tubutree/app-core/merch/shelves';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
 import BrowseView from '@/components/catalog/browse-view';
 import { browseText } from '@/lib/browse-text';
 import { createServerHttp } from '@/lib/core-http-server';
@@ -11,6 +10,7 @@ import { browseBreadcrumb, browseMetadata } from '@/lib/home-seo';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { jsonLdScript } from '@/lib/product-seo';
 import { browseCollectionJsonLd, withBrowseSocial } from '@/lib/seo/browse-structured-data';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 // useSearchParams trong BrowseView trả rỗng lúc dựng nhờ force-static; trình duyệt đọc lại URL thật (utm, focus) sau hydrate.
 export const dynamic = 'force-static';
@@ -37,7 +37,7 @@ export default async function BrowseHubPage() {
   if (failed) await createServerHttp({ revalidate: BUILD_GAP_REVALIDATE_S }).get('/config/public').catch(() => undefined);
   const [bestSellers, brands, categories] = parts;
   // Cùng khối JSON-LD với nhánh hub của app/san-pham/page.tsx: ItemList là kệ Bán chạy có trong HTML này.
-  const crumbs = browseBreadcrumb({ home: fillCopy('browse.crumbHome'), browse: browseText.title });
+  const crumbs = browseBreadcrumb({ home: fillWebCopy('browse.crumbHome'), browse: browseText.title });
   const collection = browseCollectionJsonLd(HUB_META, crumbs, valueOf(bestSellers)?.data ?? []);
   return (
     <main className={`${PAGE_WIDE} md:py-8`}>

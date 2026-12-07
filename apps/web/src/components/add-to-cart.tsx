@@ -19,7 +19,6 @@ import { phoneBand, phoneBandPad, phoneCaption, phoneSecondary } from '@/lib/pho
 import { CountBadge } from '@/components/mini/badge';
 import { useFlashListExpiry } from '@/lib/use-flash-expiry';
 import { defaultVariationFor, pickDefaultVariation, variationPricing } from '@/lib/flash-price';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { needsVariationPicker, shouldOpenVariationPicker } from '@tubutree/app-core/variation-picker';
 import { inCartQuantity, lineNote, variationLinePreview } from '@tubutree/app-core/commerce/flash-line';
 import { fillTileCopy } from '@tubutree/app-core/commerce/tile-copy';
@@ -52,6 +51,7 @@ import { usePublicConfig } from '@/lib/use-public-config';
 import type { RefillOfferDTO } from '@tubutree/app-core/refill/refill-api';
 import { packFlashLine, pdpRefillVariantChip, refillBottleOfVariation } from '@tubutree/app-core/refill/refill-variant-chip';
 import { RefillChipBuy } from '@/components/refill/refill-chip-buy';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 // Bảng chỉ dùng ở khổ điện thoại khi khách bấm mua: tách khỏi First Load của trang sản phẩm.
 const VariationSheet = dynamic(() => import('./variation-sheet').then((m) => m.VariationSheet), { ssr: false });
@@ -440,7 +440,7 @@ export default function AddToCart({
       return true;
     }
     setSuccess(res.ok);
-    setMsg(res.ok ? 'Đã thêm vào giỏ!' : res.reason === 'full' ? fillCopy('guestCart.full', { n: GUEST_CART_LINE_CAP }) : fillCopy('guestCart.atMax'));
+    setMsg(res.ok ? 'Đã thêm vào giỏ!' : res.reason === 'full' ? fillWebCopy('guestCart.full', { n: GUEST_CART_LINE_CAP }) : fillWebCopy('guestCart.atMax'));
     if (res.ok) playCartFeedback(addSource.current?.isConnected ? addSource.current : firstMeasurable('[data-testid="pdp-add-to-cart"]'));
     window.setTimeout(() => {
       cartWrite.current = false;
@@ -567,7 +567,7 @@ export default function AddToCart({
           className={`tubu-pdp-order-5 ${phoneBandPad} max-md:pb-3`}
         >
           <div id="variation-label" className="text-sm font-semibold text-stone-900 max-md:sr-only">
-            {fillCopy('pdp.variation')}
+            {fillWebCopy('pdp.variation')}
           </div>
           <div className="mt-2 flex flex-wrap gap-2 max-md:mt-0">
             {variations.map((v) => (

@@ -5,11 +5,12 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { Badge } from '@/components/mini/badge';
 import { askProductHref, shownProductQuestions } from '@/lib/pdp-qa';
 import { pdpBand, pdpSectionTitle } from './pdp-ui';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 const qaCopy = () => ({
   title: fillCopy('pdp.qa.title'),
   expert: fillCopy('pdp.qa.expert'),
-  ask: fillCopy('pdp.qa.ask'),
+  ask: fillWebCopy('pdp.qa.ask'),
   answers: (n: number) => fillCopy('pdp.qa.answers', { n }),
 });
 

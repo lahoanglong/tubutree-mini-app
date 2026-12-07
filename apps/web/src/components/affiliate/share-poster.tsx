@@ -11,6 +11,7 @@ import { Text } from '@/components/mini/text';
 import { ui } from '@/lib/guest-ui';
 import type * as Renderer from '@/lib/share-poster-png';
 import type { RenderedPoster } from '@/lib/share-poster-png';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 type Note = { text: string; error: boolean } | null;
 
@@ -126,7 +127,7 @@ export function SharePoster({ input, lock, onNote }: SharePosterProps) {
         }}
       >
         <Download className="h-4 w-4" aria-hidden="true" />
-        {fillCopy(canShare ? 'poster.send' : 'poster.save')}
+        {fillWebCopy(canShare ? 'poster.send' : 'poster.save')}
       </a>
     </figure>
   );

@@ -32,6 +32,7 @@ import { serverRejectedState } from '@/lib/server-rejected-state';
 import { useAutoDismiss } from '@/lib/use-auto-dismiss';
 import { useSheetSeq } from '@/lib/use-sheet-seq';
 import { useCartWrite, type CartCommand } from '@/lib/use-cart-write';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 // Lời "ví chưa có mã" chỉ hiện trong bảng chọn mã khi ví trống. EmptyState đã nằm trong chunk not-found mà Giỏ và Thanh toán đều tải, nạp tĩnh
 // ở đây là thêm một bản nữa vào JS tải đầu của hai trang đó. `ssr: false` + `loading` để dynamic() tự bọc Suspense: không có nó, lúc chờ chunk cả
@@ -540,7 +541,7 @@ export function CouponBox({
                 {...panelAria}
                 className="inline-flex min-h-11 items-center gap-0.5 px-2 text-caption font-medium text-[color:var(--color-text-brand)]"
               >
-                {fillCopy('checkout.changeCode')}
+                {fillWebCopy('checkout.changeCode')}
                 <ChevronRight className={`h-4 w-4 transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden="true" />
               </button>
               <button

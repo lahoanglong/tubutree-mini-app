@@ -40,6 +40,7 @@ import { useGuestCartQuote } from '@/lib/guest-cart/use-guest-cart-quote';
 import { useHydrated } from '@/lib/use-hydrated';
 import { guestCartView, type GuestCartRow } from '@/lib/guest-cart/view';
 import { FreeshipAddons } from './freeship-addons';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 const LOGIN_TO_ORDER = loginHref('/gio-hang');
 
@@ -87,7 +88,7 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
   const freeshipBase = view.hasMerchant ? view.tubuSubtotal : view.subtotal;
   const showFreeship = view.settled && threshold !== null && (!view.hasMerchant || freeshipBase > 0);
   const subtotalLabel = fillCopy('cart.subtotal');
-  const cta = guestCheckout ? guestCopy('cartCta') : fillCopy('guestCart.loginCta');
+  const cta = guestCheckout ? guestCopy('cartCta') : fillWebCopy('guestCart.loginCta');
   const freeship = threshold !== null ? freeshipProgress({ base: freeshipBase, threshold }) : null;
   const freeshipReached = freeship?.reached ?? false;
   // Dải 2 món mua thêm như giỏ tài khoản, chỉ mốc Miễn phí giao hàng: giỏ khách chưa có khối quà dùng thử nên đạt mốc là hết dải.
@@ -208,7 +209,7 @@ function SummaryOff({ testId, label, amount }: { testId: string; label: string; 
 // như giỏ tài khoản. Nút xoá ở chỗ `action`; cảnh báo, Thử lại và bộ chọn số lượng ở `footer`, nổi trên lớp phủ của liên kết tên.
 function GuestLine({ row, retry }: { row: GuestCartRow; retry: { status: string; refetch?: () => void } | undefined }) {
   // Chưa tải được sản phẩm thì chưa biết tên: gọi trung tính, không gọi là ngừng bán kẻo khách xoá món vẫn đang bán.
-  const name = row.productName ?? fillCopy(row.state === 'gone' ? 'guestCart.gone' : 'guestCart.itemFallback');
+  const name = row.productName ?? fillWebCopy(row.state === 'gone' ? 'guestCart.gone' : 'guestCart.itemFallback');
   const buyable = row.state === 'ok';
   const stockNote = buyable ? cartStockNote(row.quantity, row.stock) : null;
   const lineVariation = row.variationName ? variationLabel(row.variationName) : null;
@@ -217,11 +218,11 @@ function GuestLine({ row, retry }: { row: GuestCartRow; retry: { status: string;
     row.state === 'soldOut'
       ? CART_OUT_OF_STOCK
       : row.state === 'gone'
-        ? fillCopy('guestCart.gone')
+        ? fillWebCopy('guestCart.gone')
         : row.state === 'blocked'
           ? row.blockedText
           : row.state === 'error'
-            ? fillCopy('guestCart.loadFailed')
+            ? fillWebCopy('guestCart.loadFailed')
             : null;
   // Thẻ dòng chỉ cần các trường này; trạng thái hết hàng nói bằng dòng cảnh báo (rõ hơn lớp phủ chữ trên ảnh 64px) nên `stock` luôn 'in'.
   const view: ProductCardView = {
@@ -261,7 +262,7 @@ function GuestLine({ row, retry }: { row: GuestCartRow; retry: { status: string;
       {row.state === 'error' && retry?.refetch && (
         <div className="relative z-[1] self-start">
           <button type="button" onClick={retry.refetch} className="inline-flex min-h-11 items-center text-sm font-semibold text-[color:var(--color-action-secondary-fg)] underline">
-            {fillCopy('guestCart.retry')}
+            {fillWebCopy('guestCart.retry')}
           </button>
         </div>
       )}
@@ -283,7 +284,7 @@ function GuestLine({ row, retry }: { row: GuestCartRow; retry: { status: string;
         hidePrice={row.unitPrice === null}
         dimMedia={!buyable}
         footer={footer}
-        action={<IconButton icon={Trash2} size="sm" label={fillCopy('guestCart.removeAria', { name })} onPress={() => removeGuestLine(row.variationId)} />}
+        action={<IconButton icon={Trash2} size="sm" label={fillWebCopy('guestCart.removeAria', { name })} onPress={() => removeGuestLine(row.variationId)} />}
       />
     </div>
   );

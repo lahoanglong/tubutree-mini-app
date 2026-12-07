@@ -11,6 +11,7 @@ import { clipJsonLd, clipMetadata, fetchClip, VIDEO_PATH, type ClipCard } from '
 import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 import { formatDate } from '@/lib/format-date';
 import { PAGE_NARROW } from '@/lib/page-frame';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 // Gỡ video hay sửa chữ không làm mới được trang này ngay: tối đa ~10 phút (cache công khai của API 5 phút cộng ISR 5 phút).
 export const revalidate = 300;
@@ -33,7 +34,7 @@ async function loadClip(id: string): Promise<ClipCard | null> {
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const c = await loadClip(id);
-  if (!c) return { title: fillCopy('clip.notFound'), robots: { index: false, follow: true } };
+  if (!c) return { title: fillWebCopy('clip.notFound'), robots: { index: false, follow: true } };
   return clipMetadata(c);
 }
 
@@ -47,9 +48,9 @@ export default async function ClipPage({ params }: { params: Promise<{ id: strin
     <main className={`${PAGE_NARROW} pb-10 md:pt-6`}>
       {c.indexable && <JsonLd data={clipJsonLd(c)} />}
       <article>
-        <PageHeader title={title} subtitle={fillCopy('guide.published', { date: formatDate(c.publishedAt) })} backHref={VIDEO_PATH} backLabel={fillCopy('clip.backList')} dense />
+        <PageHeader title={title} subtitle={fillCopy('guide.published', { date: formatDate(c.publishedAt) })} backHref={VIDEO_PATH} backLabel={fillWebCopy('clip.backList')} dense />
         <div className="mt-3">
-          <ClipVideo clip={c} label={fillCopy('clip.playAria', { title })} />
+          <ClipVideo clip={c} label={fillWebCopy('clip.playAria', { title })} />
         </div>
         {c.caption.trim() && (
           <p className="mx-auto mt-3 max-w-sm" style={{ fontSize: 'var(--type-body-md-size)', lineHeight: 'var(--type-body-md-lh)', color: 'var(--color-text-primary)' }}>
@@ -59,8 +60,8 @@ export default async function ClipPage({ params }: { params: Promise<{ id: strin
       </article>
 
       {products.length > 0 && (
-        <section aria-label={fillCopy('clip.productsTitle')} className="mt-8" data-testid="clip-products">
-          <SectionHeader title={fillCopy('clip.productsTitle')} as="h2" action={{ label: fillCopy('clip.seeAll'), to: VIDEO_PATH }} />
+        <section aria-label={fillWebCopy('clip.productsTitle')} className="mt-8" data-testid="clip-products">
+          <SectionHeader title={fillWebCopy('clip.productsTitle')} as="h2" action={{ label: fillWebCopy('clip.seeAll'), to: VIDEO_PATH }} />
           <HomeQuickAddProvider>
             <ClipProducts clipId={c.id} items={products} />
           </HomeQuickAddProvider>

@@ -77,6 +77,7 @@ import { takeGuestReorderNote, type GuestReorderNote } from '@/lib/guest-cart/re
 import { GuestReorderNoteBox } from '@/components/orders/guest-reorder-note';
 import { readGuestCart } from '@/lib/guest-cart/store';
 import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 // Sau khi xoá một dòng, khách có chừng này để hoàn tác (thêm lại đúng phân loại và số lượng).
 // 10 giây: người dùng bàn phím/đọc màn hình cần đủ thời gian tới nút "Hoàn tác" (WCAG 2.2.1); đồng hồ còn dừng khi trỏ/focus đang ở trên thanh.
@@ -789,9 +790,9 @@ export default function CartPage() {
     <Shell>
       {mergeNote && (
         <div role="status" data-testid="guest-merge-note" className="mb-3 space-y-0.5 rounded-card border border-warning-fg bg-warning-bg px-4 py-3 text-sm text-warning-fg">
-          {mergeNote.failedLines > 0 && <p>{fillCopy('guestCart.mergeFailed', { n: mergeNote.failedLines })}</p>}
-          {mergeNote.reduced > 0 && <p>{fillCopy('guestCart.mergeReduced', { n: mergeNote.reduced })}</p>}
-          {mergeNote.kept > 0 && <p>{fillCopy('guestCart.mergeKept', { n: mergeNote.kept })}</p>}
+          {mergeNote.failedLines > 0 && <p>{fillWebCopy('guestCart.mergeFailed', { n: mergeNote.failedLines })}</p>}
+          {mergeNote.reduced > 0 && <p>{fillWebCopy('guestCart.mergeReduced', { n: mergeNote.reduced })}</p>}
+          {mergeNote.kept > 0 && <p>{fillWebCopy('guestCart.mergeKept', { n: mergeNote.kept })}</p>}
         </div>
       )}
       {cart && (cart.unavailableItems?.length ?? 0) > 0 && (
