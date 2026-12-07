@@ -6,7 +6,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { AllowStaff } from '../../common/staff-permissions';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AdminCouponBatchService, BATCH_PREFIX_RE, COUPON_BATCH_MAX, LINK_TOKEN_RE } from './admin-coupon-batch.service';
-import { COUPON_AMOUNT_MAX, MaxIfAmount, MaxIfPercent } from './admin.controller';
+import { COUPON_AMOUNT_MAX, MaxIfAmount, MaxIfPercent, PG_INT_MAX } from './admin.controller';
 import { trimInvisible } from '../../common/text-trim';
 
 const upperTrim = ({ value }: { value: unknown }) => (typeof value === 'string' ? trimInvisible(value).toUpperCase() : value);
@@ -28,8 +28,8 @@ export class CreateCouponBatchDto {
   quantity!: number;
   @IsIn(['PERCENT', 'AMOUNT', 'FREESHIP']) type!: 'PERCENT' | 'AMOUNT' | 'FREESHIP';
   @IsInt() @Min(0) @MaxIfPercent(100) @MaxIfAmount(COUPON_AMOUNT_MAX) value!: number;
-  @IsOptional() @IsInt() @Min(0, { message: 'Đơn tối thiểu không được âm.' }) minOrder?: number;
-  @IsOptional() @IsInt() @Min(0, { message: 'Giảm tối đa không được âm.' }) maxDiscount?: number;
+  @IsOptional() @IsInt() @Min(0, { message: 'Đơn tối thiểu không được âm.' }) @Max(PG_INT_MAX) minOrder?: number;
+  @IsOptional() @IsInt() @Min(0, { message: 'Giảm tối đa không được âm.' }) @Max(PG_INT_MAX) maxDiscount?: number;
   @IsDateString() startAt!: string;
   @IsDateString() endAt!: string;
   @IsOptional() @IsBoolean() newCustomerOnly?: boolean;

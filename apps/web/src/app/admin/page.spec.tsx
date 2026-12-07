@@ -1685,6 +1685,7 @@ describe('admin/page — tab Voucher', () => {
     const { container } = await openCoupons();
     const create = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Tạo mã giảm giá')!;
     typeInto(container.querySelector('input[placeholder^="Mã"]'), 'GIAM50K');
+    selectValue(container.querySelector('select[aria-label="Loại mã giảm giá"]') as HTMLSelectElement, 'AMOUNT');
     typeInto(container.querySelector('input[placeholder="Giá trị"]'), '50.000');
     typeInto(container.querySelector('input[placeholder="Đơn tối thiểu (đ)"]'), '59.000');
     typeInto(container.querySelector('input[placeholder="Giảm tối đa (đ)"]'), '1.000.000');
@@ -1705,6 +1706,30 @@ describe('admin/page — tab Voucher', () => {
     expect(mocks.createCoupon).not.toHaveBeenCalled();
     expect(create.disabled).toBe(true);
     expect(container.textContent).toContain('Nhập số tiền hợp lệ');
+  });
+
+  it('C-T-MONEY-INPUT-2: % giảm ngoài 1..100 hoặc không nguyên khoá nút kèm câu riêng; Giá trị trống khoá, Freeship không cần giá trị', async () => {
+    const { container } = await openCoupons();
+    const create = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Tạo mã giảm giá')!;
+    typeInto(container.querySelector('input[placeholder^="Mã"]'), 'GIAM30');
+    const value = container.querySelector('input[placeholder="Giá trị"]');
+    for (const bad of ['150', '0', '12.5']) {
+      typeInto(value, bad);
+      expect(create.disabled, bad).toBe(true);
+      expect(container.textContent, bad).toContain('Nhập % nguyên từ 1 đến 100.');
+    }
+    typeInto(value, '');
+    expect(create.disabled).toBe(true);
+    expect(container.textContent).not.toContain('Nhập % nguyên từ 1 đến 100.');
+    typeInto(value, '30');
+    expect(create.disabled).toBe(false);
+    selectValue(container.querySelector('select[aria-label="Loại mã giảm giá"]') as HTMLSelectElement, 'FREESHIP');
+    typeInto(value, '');
+    expect(create.disabled).toBe(false);
+    mocks.createCoupon.mockResolvedValueOnce({});
+    act(() => create.click());
+    await flush();
+    expect(mocks.createCoupon).toHaveBeenCalledWith(expect.objectContaining({ type: 'FREESHIP', value: 0 }));
   });
 
   it('Tạo voucher khoá tới khi có mã, gửi đúng dữ liệu; thành công báo success, lỗi báo danger', async () => {
@@ -2039,6 +2064,18 @@ describe('admin/page — tab Nhãn hàng', () => {
       threshold: 50_000_000,
       period: 'QUARTER',
     });
+  });
+
+  it('C-T-MONEY-INPUT-2: mốc doanh số trống khoá nút Thêm', async () => {
+    mocks.rewards = [];
+    const { container } = await openBrands();
+    const heading = [...container.querySelectorAll('div')].find((d) => d.textContent === 'Chương trình đại lý (thưởng doanh số)')!;
+    const section = heading.parentElement!;
+    typeInto(section.querySelector('input[placeholder^="Tiêu đề"]'), 'Quà quý');
+    typeInto(section.querySelector('input[placeholder="Mốc doanh số"]'), '');
+    expect(btn(section, 'Thêm').disabled).toBe(true);
+    typeInto(section.querySelector('input[placeholder="Mốc doanh số"]'), '1.000.000');
+    expect(btn(section, 'Thêm').disabled).toBe(false);
   });
 
   it('P-T1-513: mốc doanh số gõ "30.000.000" gửi 30000000', async () => {
