@@ -108,6 +108,9 @@ describe('/tai-khoan/dia-chi — Sổ địa chỉ (BUYERWEB-14)', () => {
     mocks.listError = true;
     const c = await mount();
     expect(c.querySelector('[role="alert"]')?.textContent).toContain('Không tải được sổ địa chỉ');
+    // Cùng màn lỗi với Đơn hàng/Thông báo (biểu tượng + tiêu đề + nút Thử lại), không phải một dòng chữ đỏ trơ trên trang trống.
+    expect(c.querySelector('[role="alert"]')?.textContent).toContain('Chưa tải được trang này');
+    expect(c.querySelector('[data-testid="error-message"]')?.textContent).toBe('Không tải được sổ địa chỉ.');
     expect(btn(c, 'Thử lại')).toBeDefined();
   });
 

@@ -28,7 +28,7 @@ import { PAGE_NARROW } from '@/lib/page-frame';
 import { usePressLock } from '@/lib/use-press-lock';
 import { useRovingGroup } from '@/lib/use-roving-group';
 
-const LOAD_FAILED = 'Chưa tải được cài đặt thông báo. Thử lại sau nhé.';
+const LOAD_FAILED = 'Chưa tải được cài đặt thông báo.';
 const SAVE_FAILED = 'Chưa lưu được cài đặt. Kiểm tra mạng rồi thử lại.';
 
 const FONT_OPTIONS: { scale: FontScale; label: string; glyph: string }[] = [
