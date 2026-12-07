@@ -81,7 +81,7 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
 
   it('thu gọn đúng HOME_GIFT_HEIGHT: icon, tiêu đề, câu lợi ích MỘT dòng cắt "…" và nút hành động cùng một hàng cao cố định 64px (không xuống dòng làm dải cao thêm)', async () => {
     const r = region(await mount())!;
-    const headline = Array.from(r.querySelectorAll<HTMLElement>('div')).find((d) => d.textContent === 'Mã 25.000đ · cho đơn từ 150.000đ')!;
+    const headline = Array.from(r.querySelectorAll<HTMLElement>('div')).find((d) => d.textContent === 'Mã 25.000đ · cho đơn từ 150.000đ' && d.style.whiteSpace === 'nowrap')!;
     const cta = Array.from(r.querySelectorAll('a')).find((a) => a.textContent?.includes('Chọn sản phẩm') || a.textContent?.includes('Nhận'))!;
     expect(headline.style.whiteSpace).toBe('nowrap');
     expect(headline.style.textOverflow).toBe('ellipsis');
@@ -242,6 +242,35 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
     config = { ...CONFIG, newCustomer: { ...CONFIG.newCustomer, firstOrderFreeShip: { enabled: true, minSubtotal: 99_000 } } };
     text = (await open(await mount())).textContent!;
     expect(text).toContain('Miễn phí giao hàng cho đơn đầu tiên từ 99.000đ');
+  });
+
+  // UX-12 (đợt 12/12): ở 1280px ô nói "Mã 25.000đ · cho đơn từ 150.000đ" hai lần (dòng tóm tắt rồi khối chi tiết ngay dưới).
+  it('UX-12: dòng tóm tắt (mã + điều kiện) ẩn từ khổ chi tiết luôn mở, điện thoại giữ; khách vãng lai md:hidden, khách có phiên lg:hidden', async () => {
+    mocks.phase = 'guest';
+    let root = region(await mount())!;
+    const headline = root.querySelector<HTMLElement>('[data-testid="new-customer-gift-headline"]')!;
+    expect(headline.className).toBe('md:hidden');
+    expect(headline.textContent).toContain('25.000đ');
+    mounted!.unmount();
+    mocks.phase = 'authenticated';
+    root = region(await mount())!;
+    expect(root.querySelector<HTMLElement>('[data-testid="new-customer-gift-headline"]')!.className).toBe('lg:hidden');
+  });
+
+  it('UX-12: freeship đơn đầu có ngưỡng >= ngưỡng chung (199.000đ so với 199.000đ): dùng câu chung, KHÔNG nói "cho đơn đầu tiên"', async () => {
+    for (const minSubtotal of [350_000, 400_000]) {
+      config = { ...CONFIG, newCustomer: { ...CONFIG.newCustomer, firstOrderFreeShip: { enabled: true, minSubtotal } } };
+      const text = (await open(await mount())).textContent!;
+      expect(text).toContain('Miễn phí giao hàng cho đơn từ 350.000đ');
+      expect(text).not.toContain('đơn đầu tiên');
+      mounted!.unmount();
+    }
+  });
+
+  it('UX-12: freeship đơn đầu có ngưỡng THẤP hơn ngưỡng chung vẫn là ưu đãi riêng của đơn đầu', async () => {
+    config = { ...CONFIG, newCustomer: { ...CONFIG.newCustomer, firstOrderFreeShip: { enabled: true, minSubtotal: 349_999 } } };
+    const text = (await open(await mount())).textContent!;
+    expect(text).toContain('Miễn phí giao hàng cho đơn đầu tiên từ 349.999đ');
   });
 
   it('voucher không có đơn tối thiểu → không in "Cho đơn từ 0đ"', async () => {
