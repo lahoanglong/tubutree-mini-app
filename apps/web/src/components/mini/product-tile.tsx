@@ -14,6 +14,8 @@ import { PriceTag } from './price-tag';
 import { ProductImage } from './product-image';
 import { STRETCHED_LINK_CLASS } from './stretched-link';
 import { Text } from './text';
+import { useShowStrikePrice } from '@/lib/use-show-strike-price';
+import { formatVnd } from '@/lib/api';
 
 /** Chiều cao tối thiểu ô tên (2 dòng body-sm) — khung chờ dựng từ cùng số đo trong app-core. */
 export const TILE_NAME_MIN_HEIGHT = TILE_METRICS.name;
@@ -122,8 +124,12 @@ export function ProductTile({
   const hasMetaRow = variant === 'grid' || variant === 'rail-md' || variant === 'rank';
   const rankSpoken = view.rank !== null && variant === 'rank' ? (rankPlain ? fillTileCopy('rank.plain') : fillTileCopy('rank.spoken', { n: view.rank })) : null;
   // Nhãn đầu tên đã nằm trong tên truy cập của liên kết (aria-label), không đọc lại ở mô tả; chỉ nhãn trên ảnh (giảm %, Giờ vàng) cần ở đây.
-  const imageBadgeSpoken = view.imageBadge?.spoken ?? null;
-  const description = [rankSpoken, view.spoken.stock, imageBadgeSpoken, view.spoken.meta ?? null, hidePrice ? null : view.spoken.price, noteSpoken ?? null]
+  // Chưa đăng nhập: mô tả đọc cũng không nêu giảm % hay giá gốc (cùng HTML máy chủ với phần nhìn thấy).
+  const strikeAllowed = useShowStrikePrice();
+  const hideStanding = !strikeAllowed && !view.isFlash;
+  const imageBadgeSpoken = view.imageBadge?.kind === 'discount' && hideStanding ? null : (view.imageBadge?.spoken ?? null);
+  const spokenPrice = hideStanding && view.compareAt !== null ? fillTileCopy('price.spoken', { price: formatVnd(view.price) }) : view.spoken.price;
+  const description = [rankSpoken, view.spoken.stock, imageBadgeSpoken, view.spoken.meta ?? null, hidePrice ? null : spokenPrice, noteSpoken ?? null]
     .filter((x): x is string => Boolean(x))
     .join(', ');
   const label = view.label;
@@ -133,14 +139,16 @@ export function ProductTile({
   const bodyMin = tileBodyHeight(variant, { brand: hasBrand, note: hasNote, footer: footerHeight, label: labelRow });
   const nameLine = caption ? 20 : 22;
 
-  const imageBadge = view.imageBadge;
+  // Chưa đăng nhập: bỏ nhãn "-x%" của giá bán thường trực (UX-01); nhãn Giờ vàng giữ.
+  const imageBadge = view.imageBadge?.kind === 'discount' && !strikeAllowed ? null : view.imageBadge;
 
   const price = hidePrice ? null : (
     <PriceTag
       value={view.price}
       compareAt={view.compareAt}
+      standing={!view.isFlash}
       size={isLine ? 'sm' : 'tile'}
-      tone={view.isDeal ? 'deal' : 'default'}
+      tone={view.isFlash || (view.isDeal && strikeAllowed) ? 'deal' : 'default'}
       layout={STACKED.has(variant) ? 'stack' : 'inline'}
     />
   );

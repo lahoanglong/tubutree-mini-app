@@ -8,6 +8,8 @@ import { productCardView, type CardVariant, type ProductCardView } from '@tubutr
 import { META_SHORT_MAX_CHARS, tileBodyHeight, TILE_METRICS } from '@tubutree/app-core/commerce/tile-metrics';
 import { click } from '@/test-utils/dom';
 import { mount } from './harness';
+const strike = vi.hoisted(() => ({ show: true }));
+vi.mock('@/lib/use-show-strike-price', () => ({ useShowStrikePrice: () => strike.show }));
 import { ProductTile, TILE_NAME_MIN_HEIGHT } from './product-tile';
 
 const NOW = Date.parse('2026-11-01T05:00:00Z');
@@ -464,5 +466,19 @@ describe('ProductTile: cấu trúc truy cập', () => {
       (c.querySelector('[aria-label="tim"]') as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     });
     expect(onOpen).not.toHaveBeenCalled();
+  });
+});
+
+describe('ProductTile: khách chưa đăng nhập không nghe thấy giá gạch hay % giảm (UX-01)', () => {
+  it('mô tả đọc chỉ nêu giá bán; giá không tô màu deal khi không có gì để so', () => {
+    strike.show = false;
+    const view = viewOf({ basePrice: 100_000, salePrice: 87_000 });
+    expect(view.compareAt).not.toBeNull();
+    const c = tile(view, 'grid');
+    const spoken = described(c)!;
+    expect(spoken).not.toMatch(/giảm|gốc|100\.000/);
+    expect(spoken).toContain('87.000');
+    strike.show = true;
+    expect(described(tile(view, 'grid'))).toMatch(/giảm|gốc/);
   });
 });

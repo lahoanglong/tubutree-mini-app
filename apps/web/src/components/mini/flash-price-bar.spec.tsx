@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, type Rendered } from '@/test-utils/dom';
 import { FlashPriceBar } from './flash-price-bar';
 
+vi.mock('@/lib/use-show-strike-price', () => ({ useShowStrikePrice: () => false }));
+
 const iso = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString();
 const base = { price: 84_000, compareAt: 120_000, pct: 30, soldPct: 40 };
 let r: Rendered | null = null;
@@ -16,6 +18,15 @@ afterEach(() => {
   r?.unmount();
   r = null;
   vi.useRealTimers();
+});
+
+describe('FlashPriceBar (web): khách chưa đăng nhập', () => {
+  it('Giờ vàng (đợt có thời hạn) vẫn gạch giá cũ và -x%', () => {
+    r = render(<FlashPriceBar {...base} endAt={iso(3_600_000)} />);
+    const text = r.container.textContent ?? '';
+    expect(text).toContain('120.000đ');
+    expect(text).toContain('-30%');
+  });
 });
 
 describe('FlashPriceBar (web)', () => {

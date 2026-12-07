@@ -1,6 +1,7 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
+import { AuthContext } from './auth-context-ref';
 import { useQueryClient } from '@tanstack/react-query';
 import { dropForeignHomeHints } from '@tubutree/app-core/home-layout';
 import {
@@ -50,7 +51,7 @@ interface LoginResponse {
   user: WebUser;
 }
 
-interface AuthState {
+export interface AuthState {
   user: WebUser | null;
   status: 'idle' | 'loading' | 'authenticated';
   /**
@@ -95,7 +96,6 @@ interface AuthState {
   updateProfile: (patch: Partial<Pick<WebUser, 'fullName' | 'avatarUrl'>>) => void;
 }
 
-const AuthContext = createContext<AuthState | null>(null);
 
 const ZALO_APP_ID = process.env.NEXT_PUBLIC_ZALO_APP_ID ?? '';
 const PKCE_KEY = 'tubu_pkce_verifier';

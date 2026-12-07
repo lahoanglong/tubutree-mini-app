@@ -88,6 +88,7 @@ export function QuickReorderStrip({ items, busyKey = null, busyAll = false, onAd
                       <PriceTag
                         value={item.price}
                         compareAt={item.compareAt}
+                        standing
                         size="sm"
                         layout="stack"
                         tone={item.compareAt && item.compareAt > item.price ? 'deal' : 'default'}

@@ -128,7 +128,7 @@ function CompactRebuyCard({
             </Text>
           )}
           <span style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
-            <PriceTag value={pricing.price} compareAt={pricing.compareAt ?? undefined} size="sm" />
+            <PriceTag value={pricing.price} compareAt={pricing.compareAt ?? undefined} standing size="sm" />
             {item.timesBought > 1 && <Badge tone="brand" size="sm">{reorderText.timesBought(item.timesBought)}</Badge>}
           </span>
         </span>
@@ -205,7 +205,7 @@ function RebuyLine({
                 </Text>
               )}
               <span style={{ display: 'block', marginTop: 2 }}>
-                <PriceTag value={pricing.price} compareAt={pricing.compareAt ?? undefined} size="sm" />
+                <PriceTag value={pricing.price} compareAt={pricing.compareAt ?? undefined} standing size="sm" />
               </span>
             </span>
           </button>
