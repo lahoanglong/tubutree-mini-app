@@ -154,6 +154,8 @@ export function ProductCard({
 }
 
 /** Chỉ biến thể có khe nhãn đầu tên (grid, rail-md) mới đủ chỗ nói rõ "Giá sau voucher · mã": biến thể khác giữ giá lẻ, không hiện giá cần mã mà thiếu điều kiện. */
+/** Độ dài tối đa chữ trên nhãn thẻ (ô 2 cột ở 375px còn ~170px): dài hơn thì bỏ phần mã. */
+const MEMBER_CHIP_MAX = 24;
 const MEMBER_LABEL_VARIANTS: ReadonlySet<CardVariant> = new Set(['grid', 'rail-md']);
 
 const vnd = (n: number) => `${new Intl.NumberFormat('vi-VN').format(n)}đ`;
@@ -168,7 +170,8 @@ function withMemberPrice(view: ReturnType<typeof productCardView>, m: NonNullabl
     isDeal: true,
     imageBadge: view.imageBadge?.kind === 'discount' ? null : view.imageBadge,
     // Nhãn đầu tên (khe sẵn có, không thêm hàng): nói thẳng đây là giá sau voucher kèm mã. Thay nhãn cũ, nên "Miễn phí giao hàng" tính trên giá lẻ không đứng cạnh giá thấp hơn.
-    label: { kind: 'freeship', text: `${MEMBER_PRICE_LABEL_TEXT[m.label]} · ${m.voucher.code}`, spoken: `${MEMBER_PRICE_LABEL_TEXT[m.label]}, mã ${m.voucher.code}` },
+    // Mã quá dài không vừa khe nhãn ở lưới 2 cột (nhãn bị cắt thì mất luôn điều kiện): chỉ ghi nhãn, mã nằm trong chữ đọc và ở trang sản phẩm/giỏ.
+    label: { kind: 'freeship', text: `${MEMBER_PRICE_LABEL_TEXT[m.label]} · ${m.voucher.code}`.length <= MEMBER_CHIP_MAX ? `${MEMBER_PRICE_LABEL_TEXT[m.label]} · ${m.voucher.code}` : MEMBER_PRICE_LABEL_TEXT[m.label], spoken: `${MEMBER_PRICE_LABEL_TEXT[m.label]}, mã ${m.voucher.code}` },
     spoken: { ...view.spoken, price: spokenPrice },
   };
 }

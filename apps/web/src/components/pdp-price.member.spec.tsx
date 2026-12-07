@@ -23,7 +23,7 @@ const VARIATIONS = [
   { id: 'v2', name: '30ml', retailPrice: 320000, salePrice: 289000, stock: 9 },
 ];
 const PRODUCT = { id: 'p-serum', slug: 'serum', basePrice: 320000, salePrice: 289000, variations: VARIATIONS };
-const MEMBER = { productId: 'p-serum', variationId: 'v2', price: 260000, retailPrice: 289000, voucher: { code: 'GIAM29' }, label: 'AFTER_VOUCHER' };
+const MEMBER = { productId: 'p-serum', variationId: 'v2', price: 260000, retailPrice: 289000, voucher: { code: 'GIAM29' }, label: 'AFTER_VOUCHER', autoApply: true };
 
 let mounted: Rendered[] = [];
 const mount = async (selected: string | null = 'v2') => {
@@ -69,6 +69,13 @@ describe('PdpPrice: giá thành viên', () => {
     expect(c.querySelectorAll('.line-through').length).toBe(1);
     expect(q(c, 'pdp-member-note')!.textContent).toBe('Giá sau voucher · mã GIAM29 tự áp khi thêm vào giỏ (mỗi đơn dùng 1 mã)');
     expect(q(c, 'pdp-sale-badge')).toBeNull();
+  });
+
+  it('máy chủ báo giỏ KHÔNG tự áp (đã có mã khác / khách đã gỡ): không hứa "tự áp", nói dùng mã ở giỏ', async () => {
+    mocks.member = { ...MEMBER, autoApply: false };
+    const note = q(await mount(), 'pdp-member-note')!.textContent!;
+    expect(note).toBe('Giá sau voucher · dùng mã GIAM29 ở giỏ hàng (mỗi đơn dùng 1 mã)');
+    expect(note).not.toContain('tự áp');
   });
 
   it('mã perOrder: điều kiện nói "1 sản phẩm, 1 mã mỗi đơn"; mã phần trăm thì không nói "1 sản phẩm"', async () => {

@@ -603,12 +603,18 @@ export default function CartPage() {
   const memberNotes = new Map<string, { view: NonNullable<ReturnType<typeof memberViews.get>>; applied: boolean }>();
   {
     const reallyApplied = couponReallyApplied({ code: cart?.couponCode, discount: shownDiscount, couponNotice: shown?.couponNotice, couponShortfall: shown?.couponShortfall });
-    let seen = 0;
+    const seen = new Map<string, number>();
     for (const it of cart?.items ?? []) {
       const view = it.productId ? memberViews.get(it.productId) : undefined;
-      if (!view || !memberNoteApplies(view, it, seen)) continue;
-      seen++;
-      memberNotes.set(it.id, { view, applied: reallyApplied && cart?.couponCode?.toUpperCase() === view.voucher.code.toUpperCase() });
+      if (!view) continue;
+      const code = view.voucher.code.toUpperCase();
+      const n = seen.get(code) ?? 0;
+      if (!memberNoteApplies(view, it, n)) continue;
+      const isApplied = reallyApplied && cart?.couponCode?.toUpperCase() === code;
+      // Đã có mã đang giảm: chỉ dòng có ĐÚNG mã đó được ghi (dòng có mã khác không bị mời đổi sang mã kém hơn).
+      if (reallyApplied && !isApplied) continue;
+      seen.set(code, n + 1);
+      memberNotes.set(it.id, { view, applied: isApplied });
     }
   }
 

@@ -17,12 +17,15 @@ export interface CartCouponState {
   couponShortfall?: number | null;
 }
 
-/** Mã đang giảm thật: có mã, giảm > 0, không có lời báo "chưa áp" và không thiếu đơn tối thiểu. */
-export const couponReallyApplied = (c: CartCouponState): boolean => !!c.code && c.discount > 0 && !c.couponNotice && (c.couponShortfall === undefined || c.couponShortfall === null);
+/**
+ * Mã đang giảm thật: có mã, giảm > 0 và không thiếu đơn tối thiểu. Lời báo `couponNotice` KHÔNG xét khi giảm > 0: máy chủ cũng gắn lời báo "Giờ vàng không tính mã"
+ * cho mã đang giảm bình thường trên các dòng còn lại; lời báo "chưa áp" luôn đi kèm giảm 0.
+ */
+export const couponReallyApplied = (c: CartCouponState): boolean => !!c.code && c.discount > 0 && (c.couponShortfall === undefined || c.couponShortfall === null);
 
-/** Dòng nào được ghi "đã tính": mã giảm một lần cho cả đơn (perOrder) chỉ ghi ở dòng đủ điều kiện đầu tiên; mã phần trăm ghi ở mọi dòng đủ điều kiện. */
-export function memberNoteApplies(view: MemberPriceView, line: CartLineLike, eligibleBefore: number): boolean {
-  return !line.isFlash && view.variationId === line.variationId && view.retailPrice === line.unitPrice && (!view.voucher.perOrder || eligibleBefore === 0);
+/** Dòng có đúng phân loại, đúng giá lẻ máy chủ dùng để tính và không Giờ vàng: đủ điều kiện được ghi chú. */
+export function memberNoteApplies(view: MemberPriceView, line: CartLineLike, sameCodeBefore: number): boolean {
+  return !line.isFlash && view.variationId === line.variationId && view.retailPrice === line.unitPrice && (!view.voucher.perOrder || sameCodeBefore === 0);
 }
 
 /**

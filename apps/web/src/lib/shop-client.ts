@@ -77,6 +77,8 @@ export interface QuoteShipment {
 export interface CartSummary {
   items: CartLine[];
   couponCode: string | null;
+  /** Nguồn của mã: null/thiếu = khách tự chọn, 'AUTO' = tự áp (thanh toán được thay bằng mã tốt hơn hẳn), 'OFF' = khách đã gỡ mã tự áp. API cũ chưa trả. */
+  couponSource?: string | null;
   /** Mã đang giữ nhưng chưa áp cho giỏ hiện tại — câu giải thích từ server. */
   couponNotice?: string | null;
   /** Số tiền hàng còn thiếu để mã đang giữ đạt đơn tối thiểu (máy chủ tính trên phần hàng nó xét); không có khi mã chưa áp vì lý do khác. API cũ chưa trả. */
@@ -336,8 +338,9 @@ const memberPricesStale = <T>(value: T): T => {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(MEMBER_PRICES_STALE));
   return value;
 };
-export const applyCoupon = (code: string) =>
-  apiFetch<CartSummary>(cartPath('/cart/coupon'), { method: 'POST', body: { code } }).then(memberPricesStale);
+/** `auto`: mã do máy khách tự chọn giúp khách (thanh toán tự áp mã tốt nhất): máy chủ lưu nguồn AUTO để lần sau thay được bằng mã tốt hơn. Khách tự nhập thì không gửi. */
+export const applyCoupon = (code: string, auto = false) =>
+  apiFetch<CartSummary>(cartPath('/cart/coupon'), { method: 'POST', body: auto ? { code, auto: true } : { code } }).then(memberPricesStale);
 export const removeCoupon = () => apiFetch<CartSummary>(cartPath('/cart/coupon'), { method: 'DELETE' }).then(memberPricesStale);
 /** Chọn quà tặng dùng thử 0đ (`null` = "Không nhận quà"); `itemIds` = giỏ đang chọn một phần, để quà trả về khớp phần khách đang đặt. */
 export const setCartGift = (variationId: string | null, itemIds?: string[]) => {

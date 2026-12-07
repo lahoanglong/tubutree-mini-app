@@ -32,7 +32,7 @@ import { MEMBER_PRICE_LABEL_TEXT, MEMBER_PRICES_MAX, MEMBER_PRICES_STALE_EVENT, 
 
 const voucher = { code: 'GIAM10', title: null, endAt: '2099-12-31T00:00:00.000Z', discount: 10000, perOrder: false };
 const item = (productId: string, over: Record<string, unknown> = {}) => ({ productId, variationId: `v-${productId}`, price: 90000, retailPrice: 100000, voucher, ...over });
-const ok = (items: ReturnType<typeof item>[], label = 'AFTER_VOUCHER') => ({ eligible: true, label, items });
+const ok = (items: ReturnType<typeof item>[], label = 'AFTER_VOUCHER', autoApply = true) => ({ eligible: true, label, autoApply, items });
 
 function Probe({ id }: { id: string }) {
   const m = useMemberPrice(id);
@@ -440,5 +440,41 @@ describe('memberConditionText', () => {
   it('mã perOrder nói "1 sản phẩm, 1 mã mỗi đơn", mã phần trăm không nói "1 sản phẩm"', () => {
     expect(memberConditionText({ perOrder: true })).toBe('1 sản phẩm, 1 mã mỗi đơn');
     expect(memberConditionText({ perOrder: false })).toBe('mỗi đơn dùng 1 mã');
+  });
+});
+
+function AutoProbe({ id }: { id: string }) {
+  const m = useMemberPrice(id);
+  return <span data-testid="auto">{m ? String(m.autoApply) : 'none'}</span>;
+}
+
+describe('Opus vòng 2: autoApply và phản hồi cũ', () => {
+  it('autoApply do máy chủ báo được giữ trên giá; thiếu trường thì coi là false (không hứa)', async () => {
+    mock.impl = async (ids) => ok(ids.map((id) => item(id)), 'AFTER_VOUCHER', false);
+    const r = mount(<AutoProbe id="p1" />);
+    await wait();
+    expect(r.container.textContent).toBe('false');
+    resetMemberPrices();
+    mounted.forEach((m) => m.unmount());
+    mounted = [];
+    mock.impl = async (ids) => ({ eligible: true, items: ids.map((id) => item(id)) });
+    const r2 = mount(<AutoProbe id="p2" />);
+    await wait();
+    expect(r2.container.textContent).toBe('false');
+  });
+
+  it('phản hồi của lượt hỏi đã bay TRƯỚC khi xoá kho (đặt đơn) bị bỏ: không ghi lại giá của mã đã dùng như giá mới', async () => {
+    let releaseOld!: (v: unknown) => void;
+    mock.impl = () => new Promise((r) => (releaseOld = r));
+    const r = mount(<Probe id="p1" />);
+    await wait();
+    expect(mock.calls).toHaveLength(1);
+    mock.impl = async () => ok([]);
+    await act(async () => void window.dispatchEvent(new Event(MEMBER_PRICES_STALE_EVENT)));
+    await wait();
+    expect(mock.calls).toHaveLength(2);
+    await act(async () => releaseOld(ok([item('p1')])));
+    await wait();
+    expect(text(r, 'p1')).toBe('none');
   });
 });

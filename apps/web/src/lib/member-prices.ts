@@ -28,6 +28,8 @@ interface ApiItem {
 interface ApiResponse {
   eligible: boolean;
   label?: MemberPriceLabel;
+  /** Máy chủ cho biết giỏ HIỆN TẠI có được tự áp mã khi thêm hàng không; chỉ khi true giao diện mới hứa "tự áp". */
+  autoApply?: boolean;
   items: ApiItem[];
 }
 
@@ -39,6 +41,8 @@ export interface MemberPriceView {
   retailPrice: number;
   voucher: ApiItem['voucher'];
   label: MemberPriceLabel;
+  /** Giỏ hiện tại sẽ tự áp mã này khi khách thêm hàng (ô mã trống hoặc đang là mã tự áp, chưa gỡ). Sai thì giá chỉ có khi khách dùng mã ở giỏ. */
+  autoApply: boolean;
 }
 
 /** Chữ nhãn theo cấu hình của máy chủ: mặc định "Giá sau voucher" (không nói "chỉ thành viên"), chủ chốt chữ khác thì máy chủ trả `MEMBER`. */
@@ -71,6 +75,8 @@ let inflight = new Set<string>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let refreshTimer: ReturnType<typeof setInterval> | null = null;
 let version = 0;
+/** Tăng mỗi lần xoá kho (đổi người, hết hiệu lực): phản hồi của lượt hỏi đã bay từ trước bị bỏ, không ghi lại giá cũ như giá mới. */
+let generation = 0;
 const listeners = new Set<() => void>();
 
 const emit = () => {
@@ -79,6 +85,7 @@ const emit = () => {
 };
 
 function reset(next: string | null): void {
+  generation++;
   owner = next;
   entries = new Map();
   offUntil = 0;
@@ -102,7 +109,7 @@ function store(chunk: string[], res: ApiResponse, now: number): void {
   for (const id of chunk) {
     const it = byId.get(id);
     const valid = it && it.price > 0 && it.price < it.retailPrice;
-    entries.set(id, { view: valid ? { productId: id, variationId: it.variationId, price: it.price, retailPrice: it.retailPrice, voucher: it.voucher, label } : null, at: now });
+    entries.set(id, { view: valid ? { productId: id, variationId: it.variationId, price: it.price, retailPrice: it.retailPrice, voucher: it.voucher, label, autoApply: res.autoApply === true } : null, at: now });
   }
 }
 
@@ -113,6 +120,7 @@ async function flush(forUser: string): Promise<void> {
   timer = null;
   // Mỗi lượt giữ tập inflight của CHÍNH mình: người dùng đổi giữa chừng thì không xoá nhầm id của người mới.
   const mine = inflight;
+  const gen = generation;
   const ids = [...pending];
   pending = new Set();
   const ask = async (chunk: string[]): Promise<void> => {
@@ -120,14 +128,14 @@ async function flush(forUser: string): Promise<void> {
     const now = Date.now();
     try {
       const res = await apiFetch<ApiResponse>('/me/member-prices', { method: 'POST', body: { productIds: chunk } });
-      if (owner !== forUser) return;
+      if (owner !== forUser || gen !== generation) return;
       store(chunk, res, now);
     } catch (e) {
-      if (owner !== forUser) return;
+      if (owner !== forUser || gen !== generation) return;
       if (e instanceof ApiError && e.status === 400 && chunk.length > 1) {
         // Một id xấu làm hỏng cả lượt: hỏi từng id để chỉ id xấu bị đánh dấu.
         for (const id of chunk) {
-          if (owner !== forUser || Date.now() < offUntil) break;
+          if (owner !== forUser || gen !== generation || Date.now() < offUntil) break;
           await ask([id]);
         }
         return;
@@ -137,11 +145,11 @@ async function flush(forUser: string): Promise<void> {
     } finally {
       chunk.forEach((id) => mine.delete(id));
     }
-    if (owner === forUser) emit();
+    if (owner === forUser && gen === generation) emit();
   };
   for (let i = 0; i < ids.length; i += MEMBER_PRICES_MAX) {
     // Cờ tắt / chưa đủ điều kiện / không có quyền đã biết ở lượt trước: các lượt còn lại không gửi nữa.
-    if (Date.now() < offUntil || owner !== forUser) break;
+    if (Date.now() < offUntil || owner !== forUser || gen !== generation) break;
     await ask(ids.slice(i, i + MEMBER_PRICES_MAX));
   }
 }
@@ -162,11 +170,16 @@ function request(userId: string, productId: string): void {
 export function invalidateMemberPrices(): void {
   if (owner === null) return;
   const user = owner;
-  const ids = [...entries.keys()];
+  const ids = [...entries.keys(), ...inflight, ...pending];
+  generation++;
   entries = new Map();
+  inflight = new Set();
+  pending = new Set();
+  if (timer) clearTimeout(timer);
+  timer = null;
   offUntil = 0;
   emit();
-  ids.forEach((id) => request(user, id));
+  new Set(ids).forEach((id) => request(user, id));
 }
 
 /** Mục cũ hơn FRESH_MS được hỏi lại ngay cả khi thành phần vẫn đang mở (trước đây chỉ hỏi lại khi mount mới). */

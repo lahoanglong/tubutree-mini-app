@@ -24,7 +24,7 @@ const PRODUCT = {
   id: 'p1', slug: 'nuoc-rua-chen', brand: 'Fuwa3e', name: 'Nước rửa chén sinh học 1L', thumbnail: null,
   basePrice: 120000, salePrice: null, repVariationId: 'v1', isFeatured: false, inStock: true,
 };
-const MEMBER = { productId: 'p1', variationId: 'v1', price: 108000, retailPrice: 120000, voucher: { code: 'GIAM12' }, label: 'AFTER_VOUCHER' };
+const MEMBER = { productId: 'p1', variationId: 'v1', price: 108000, retailPrice: 120000, voucher: { code: 'GIAM12' }, label: 'AFTER_VOUCHER', autoApply: true };
 const FLASH: FlashItem = {
   itemId: 'f1', variationId: 'v1', productSlug: 'nuoc-rua-chen', flashPrice: 79000, retailPrice: 120000,
   salePrice: null, soldCount: 3, quota: 20, endAt: '2099-10-14T16:00:00.000Z',
@@ -80,6 +80,14 @@ describe('ProductCard: giá thành viên', () => {
     const link = r.container.querySelector('a[aria-label]')!;
     expect(link.textContent).toContain('Giá sau voucher · GIAM12');
     expect(r.container.textContent).toContain('Giá sau voucher · GIAM12');
+  });
+
+  it('mã quá dài không vừa khe nhãn: chỉ ghi nhãn (không để nhãn bị cắt mất mã), mã có ở trang sản phẩm và giỏ', () => {
+    state.member = { ...MEMBER, voucher: { code: 'TUBUTHANHVIEN50K' } };
+    const r = card();
+    expect(r.container.textContent).not.toContain('TUBUTHANHVIEN50K');
+    expect(r.container.textContent).toContain('Giá sau voucher');
+    expect(description(r)).toContain('Giá sau voucher 108.000đ');
   });
 
   it('nhãn thay nhãn cũ: "Miễn phí giao hàng" tính trên giá lẻ không đứng cạnh giá thấp hơn', () => {

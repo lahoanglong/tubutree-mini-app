@@ -11,6 +11,7 @@ const VIEW: MemberPriceView = {
   retailPrice: 120000,
   voucher: { code: 'GIAM12', title: null, endAt: '2099-01-01T00:00:00.000Z', discount: 12000, perOrder: false },
   label: 'AFTER_VOUCHER',
+  autoApply: true,
 };
 const LINE = { variationId: 'v1', unitPrice: 120000 };
 
@@ -54,9 +55,12 @@ describe('couponReallyApplied: chỉ nói "đã tính" khi mã THẬT SỰ đang
     expect(couponReallyApplied(ok)).toBe(true);
     expect(couponReallyApplied({ ...ok, couponNotice: null, couponShortfall: null })).toBe(true);
   });
+  it('mã đang giảm kèm lời báo "Giờ vàng không tính mã" vẫn là đã áp (lời báo chỉ nói về dòng Giờ vàng)', () => {
+    expect(couponReallyApplied({ ...ok, couponNotice: 'Dòng Giờ vàng không tính mã giảm giá.' })).toBe(true);
+  });
   it.each([
     ['mã còn trong giỏ nhưng giảm 0đ', { ...ok, discount: 0 }],
-    ['có lời báo chưa áp (couponNotice)', { ...ok, couponNotice: 'Mã chưa áp vì …' }],
+    ['giảm 0đ kèm lời báo chưa áp', { code: 'GIAM12', discount: 0, couponNotice: 'Mã chưa áp vì …' }],
     ['thiếu đơn tối thiểu (shortfall)', { ...ok, couponShortfall: 50000 }],
     ['shortfall = 0 vẫn là có mục thiếu', { ...ok, couponShortfall: 0 }],
     ['không có mã', { code: null, discount: 12000 }],
