@@ -31,12 +31,30 @@ describe('sale1212View', () => {
   });
 });
 
-describe('sale1212Title: tiêu đề theo mốc hết 12/12 giờ VN', () => {
-  it('tới hết 12/12 là bản gốc; từ 00:00 13/12 là bản kéo dài tới Tết; mốc hỏng giữ bản gốc', () => {
-    expect(sale1212Title(Date.parse('2026-12-12T16:59:59.999Z'))).toBe(SALE_1212_COPY.title);
-    expect(sale1212Title(Date.parse('2026-12-12T17:00:00.000Z'))).toBe(SALE_1212_COPY.titleExtended);
-    expect(sale1212Title(Number.NaN)).toBe(SALE_1212_COPY.title);
+describe('sale1212Title: tiêu đề theo mốc hết 12/12 giờ VN và theo hạn thật', () => {
+  const after = Date.parse('2026-12-13T03:00:00.000Z');
+  const ends = (iso: string) => Date.parse(iso);
+  it('hạn 12/12: tới hết 12/12 giữ bản gốc, sau đó (hạn vẫn 12/12) không hứa gì thêm', () => {
+    const end = ends('2026-12-12T16:59:59.000Z');
+    expect(sale1212Title(Date.parse('2026-12-12T16:59:59.999Z'), end)).toBe(SALE_1212_COPY.title);
+    expect(sale1212Title(after, end)).toBe('Ưu đãi 12.12 kéo dài đến hết ngày 12/12');
+  });
+  it('hạn kéo tới 14/12: tiêu đề ghi hết ngày 14/12, không ghi Tết', () => {
+    const end = ends('2026-12-14T16:59:59.000Z');
+    expect(sale1212Title(after, end)).toBe('Ưu đãi 12.12 kéo dài đến hết ngày 14/12');
+    expect(sale1212Title(after, end)).not.toMatch(/Tết/);
+    expect(sale1212Title(Date.parse('2026-12-12T10:00:00.000Z'), end)).toBe(SALE_1212_COPY.title);
+  });
+  it('hạn từ mùng 1 Tết trở đi: bản "đến Tết"; trước mốc đó một giây vẫn ghi ngày', () => {
+    expect(sale1212Title(after, ends('2027-02-05T17:00:00.000Z'))).toBe(SALE_1212_COPY.titleExtended);
+    expect(sale1212Title(after, ends('2027-03-01T00:00:00.000Z'))).toBe(SALE_1212_COPY.titleExtended);
+    expect(sale1212Title(after, ends('2027-02-05T16:59:59.000Z'))).toBe('Ưu đãi 12.12 kéo dài đến hết ngày 05/02');
     expect(SALE_1212_COPY.titleExtended).toBe('Ưu đãi 12.12 kéo dài đến Tết');
+  });
+  it('mốc hiện tại hỏng, hoặc qua 12/12 mà thiếu hạn: giữ bản gốc', () => {
+    expect(sale1212Title(Number.NaN, ends('2026-12-14T16:59:59.000Z'))).toBe(SALE_1212_COPY.title);
+    expect(sale1212Title(after)).toBe(SALE_1212_COPY.title);
+    expect(sale1212Title(after, Number.NaN)).toBe(SALE_1212_COPY.title);
   });
 });
 

@@ -20,7 +20,7 @@ import { ui } from '@/lib/guest-ui';
 export function Sale1212Strip({ view }: { view: Sale1212View }) {
   const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
   const coupon = view.coupon;
-  const title = sale1212Title(Date.now());
+  const title = sale1212Title(Date.now(), view.endsAtMs);
   const doCopy = async () => {
     if (!coupon) return;
     try {
