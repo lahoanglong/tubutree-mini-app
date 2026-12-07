@@ -36,7 +36,7 @@ export class FaqService {
   /** Admin: toàn bộ entry (gồm cả đang tắt). */
   listAll() {
     return this.prisma.faqEntry.findMany({
-      orderBy: [{ isActive: 'desc' }, { sortOrder: 'asc' }],
+      orderBy: [{ isActive: 'desc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }],
     });
   }
 

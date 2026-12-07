@@ -280,7 +280,17 @@ describe('FAQ qua HTTP: ẩn/hiện, thứ tự, quyền sửa (guard, pipe, fil
 
     // Lỗi thật (ghi pool P-T1-701): listAll chỉ sắp [isActive desc, sortOrder asc], không có createdAt như listActive; FAQ mới mặc
     // định sortOrder 0 nên danh sách quản trị có nhiều mục trùng khoá và thứ tự giữa các mục đó không được đảm bảo giữa các lần tải.
-    it.todo('/admin/faqs: các mục trùng isActive và sortOrder xếp theo giờ tạo tăng dần như /faqs (hiện listAll thiếu tiêu chí phụ createdAt)');
+    it('/admin/faqs: các mục trùng isActive và sortOrder xếp theo giờ tạo tăng dần như /faqs (P-T1-701)', async () => {
+      // Kho giả xếp [C,E,H2,A,D,H1,B]: thiếu tiêu chí phụ createdAt thì nhóm sortOrder 0 ra theo thứ tự chèn [C,A,B].
+      expect(await adminIds()).toEqual(['A', 'B', 'C', 'D', 'E', 'H1', 'H2']);
+      expect(await adminIds()).toEqual(await adminIds());
+    });
+
+    it('/admin/faqs: mục mới sortOrder 0 đứng sau các mục cũ cùng nhóm, mục ẩn vẫn nằm sau mục bật', async () => {
+      const created = await call(ADMIN, 'POST', '/admin/faqs', { question: 'Câu mới cùng nhóm 0', answer: 'Ok.', sortOrder: 0 });
+      expect((await adminIds()).slice(0, 4)).toEqual(['A', 'B', 'C', created.body.id]);
+      expect((await adminIds()).slice(-2)).toEqual(['H1', 'H2']);
+    });
   });
 
   describe('quyền sửa: RolesGuard thật trên 4 route quản trị', () => {
