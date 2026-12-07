@@ -199,7 +199,7 @@ export const CLIENT_EVENT_RULES: Record<ClientEventName, EventRule> = {
  * Dãy 9 tới 12 chữ số đứng riêng (có thể ngăn bằng 1–3 ký tự dấu cách, chấm, gạch, ngoặc: "(091) 234-5678", "091 - 234 - 5678"), không dính chữ hay số hai đầu: chuỗi số trong id/uuid
  * dính chữ nên không khớp. Sau khi bỏ dấu ngăn, bắt đầu bằng 0 hoặc 84 là dạng số điện thoại Việt Nam.
  */
-const DIGIT_RUN = /(?<![\p{L}\p{N}])\+?\d{1,12}(?:[ .()-]{1,3}\d{1,12}){0,11}(?![\p{L}\p{N}])/gu;
+const DIGIT_RUN = /(?<![\p{L}\p{N}])\+?\d+(?:[ .()-]{1,3}\d+)*(?![\p{L}\p{N}])/gu;
 const VN_PHONE_DIGITS = /^(?:84|0)\d{9,10}$/;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
 

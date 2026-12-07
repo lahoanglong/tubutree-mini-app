@@ -104,6 +104,17 @@ describe('q tìm kiếm: chặn dãy số kể cả khi ngăn bằng ký tự ng
   });
 });
 
+describe('q tìm kiếm: đánh đổi CÓ CHỦ Ý (Opus LOW)', () => {
+  // Mã sản phẩm/giá có 6+ chữ số liền ("A123456", "100.000") bị coi là dãy số có thể là định danh và bỏ cả sự kiện: chấp nhận để không phải đoán
+  // số nào là SĐT trong chữ tự do. Khách tìm theo mã dài hay giá sẽ không có dòng trong bảng tìm kiếm.
+  it('q "A123456" và "100.000" ra bad_value ở search_performed và search_result_clicked', () => {
+    for (const q of ['A123456', '100.000']) {
+      expect([q, v('search_performed', { q, resultsCount: 1 })]).toEqual([q, 'bad_value']);
+      expect([q, v('search_result_clicked', { q, position: 1, source: 'x', slug: 's' })]).toEqual([q, 'bad_value']);
+    }
+  });
+});
+
 describe('thứ tự phán quyết và giá trị rỗng', () => {
   it('props thiếu hẳn (undefined) tương đương {}: sự kiện không có khoá bắt buộc qua, có khoá bắt buộc thì missing_key', () => {
     expect(checkEventProps('app_opened', undefined)).toBe('ok');
@@ -154,6 +165,13 @@ describe('looksLikePii — ngưỡng', () => {
   // Opus NO_GO (HIGH): số ngắn đứng cạnh SĐT làm cả dãy thành 11-12 chữ số sai dạng nên SĐT nằm trong lọt qua. Kiểm theo cửa sổ nhóm số.
   it('SĐT đứng cạnh số ngắn (1–2 chữ số, ngăn 1–3 ký tự) vẫn bị bắt, cả hai phía', () => {
     for (const s of ['0912345678 - 12', '12 - 0912345678', '(1) 0912345678', '0912345678 (12)', '0912345678 12', '1 0912345678', '5 - 0912345678', 'Q.1 - 0912345678', '09123456789 - 1']) {
+      expect([s, looksLikePii(s)]).toEqual([s, true]);
+    }
+  });
+
+  // Opus LOW (DIGITRUN-3): trần số nhóm {0,11} làm SĐT nằm sau hơn 11 nhóm ngắn không được xét. Bỏ trần nhóm; cửa sổ vẫn dừng ở 12 chữ số nên chi phí bị chặn.
+  it('SĐT đứng sau dãy dài nhiều nhóm ngắn (hơn 12 nhóm) vẫn bị bắt', () => {
+    for (const s of ['1-2-3-4-5-6-7-8-9-10-091-234-5678', '1 2 3 4 5 6 7 8 9 10 11 12 13 14 0912345678', '0912345678-1-2-3-4-5-6-7-8-9-10-11-12-13']) {
       expect([s, looksLikePii(s)]).toEqual([s, true]);
     }
   });
