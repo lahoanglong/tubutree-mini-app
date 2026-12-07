@@ -2,6 +2,8 @@ import { NotFoundException } from '@nestjs/common';
 import { WishlistService } from './wishlist.service';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
+import { runInClientChannel } from '../../common/client-channel';
+import { MINIAPP_RESTRICTED_PRODUCT_WHERE } from '../catalog/miniapp-restricted';
 
 const cfg = (on = false) => ({ get: jest.fn().mockResolvedValue(on) }) as unknown as SystemConfigService;
 
@@ -284,5 +286,71 @@ describe('WishlistService.list — savedPrice (W166)', () => {
   it('cờ bật nhưng dòng cũ chưa có mốc: savedPrice null', async () => {
     const r = await mk(true, { priceAtSave: null, variationIdAtSave: null }).list('user1');
     expect(r[0]).toMatchObject({ savedPrice: null });
+  });
+});
+
+describe('WishlistService: kênh Mini App ẩn nhóm hạn chế (khớp catalog/PDP)', () => {
+  const MINI = { miniapp: true, hideRestricted: true };
+  const WEB = { miniapp: false, hideRestricted: false };
+  const RESTRICTED_SLUG = 'dau-bo-tuoi-po-lang-30ml-10ml-40349e';
+
+  it('list và ids trên Mini: điều kiện sản phẩm bọc NOT nhóm hạn chế; trên web giữ nguyên', async () => {
+    const productFindMany = jest.fn().mockResolvedValue([]);
+    const prisma = {
+      wishlist: { findMany: jest.fn().mockResolvedValue([{ productId: 'p1' }]) },
+      product: { findMany: productFindMany },
+    } as unknown as PrismaService;
+    const svc = new WishlistService(prisma, cfg());
+    await runInClientChannel(MINI, async () => {
+      await svc.list('user1');
+      await svc.ids('user1');
+    });
+    expect(productFindMany).toHaveBeenCalledTimes(2);
+    for (const call of productFindMany.mock.calls) {
+      expect(call[0].where.AND).toEqual([
+        expect.objectContaining({ id: { in: ['p1'] }, isActive: true, approvalStatus: 'APPROVED' }),
+        { NOT: MINIAPP_RESTRICTED_PRODUCT_WHERE },
+      ]);
+    }
+    productFindMany.mockClear();
+    await runInClientChannel(WEB, async () => {
+      await svc.list('user1');
+      await svc.ids('user1');
+    });
+    for (const call of productFindMany.mock.calls) expect(call[0].where.AND).toBeUndefined();
+  });
+
+  it('add trên Mini: SP nhóm hạn chế (theo slug, thương hiệu, danh mục MSS) → NotFound, không tạo dòng', async () => {
+    const rows = [
+      { slug: RESTRICTED_SLUG },
+      { brand: 'hector' },
+      { mssEnrichment: { categoryIds: ['cat-my-pham-placeholder'] }, slug: 'x', brand: 'Visante' },
+    ];
+    for (const facts of rows.slice(0, 2)) {
+      const upsert = jest.fn();
+      const prisma = {
+        product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', isActive: true, approvalStatus: 'APPROVED', variations: [], ...facts }) },
+        wishlist: { upsert },
+      } as unknown as PrismaService;
+      await expect(runInClientChannel(MINI, () => new WishlistService(prisma, cfg()).add('user1', 'p1'))).rejects.toBeInstanceOf(NotFoundException);
+      expect(upsert).not.toHaveBeenCalled();
+    }
+  });
+
+  it('add trên web: cùng SP nhóm hạn chế vẫn thêm được', async () => {
+    const upsert = jest.fn().mockResolvedValue({});
+    const prisma = {
+      product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1', slug: RESTRICTED_SLUG, isActive: true, approvalStatus: 'APPROVED', variations: [] }) },
+      wishlist: { upsert },
+    } as unknown as PrismaService;
+    await runInClientChannel(WEB, () => new WishlistService(prisma, cfg()).add('user1', 'p1'));
+    expect(upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('add: truy vấn sản phẩm chọn đủ trường để xét nhóm hạn chế', async () => {
+    const findUnique = jest.fn().mockResolvedValue({ id: 'p1', isActive: true, approvalStatus: 'APPROVED', variations: [] });
+    const prisma = { product: { findUnique }, wishlist: { upsert: jest.fn().mockResolvedValue({}) } } as unknown as PrismaService;
+    await runInClientChannel(MINI, () => new WishlistService(prisma, cfg()).add('user1', 'p1'));
+    expect(findUnique.mock.calls[0][0].select).toMatchObject({ slug: true, brand: true, categoryIds: true, mssEnrichment: { select: { categoryIds: true } } });
   });
 });
