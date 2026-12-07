@@ -201,9 +201,17 @@ describe('Phản chiếu đơn sang MSS: touch và bộ gửi song song (real Po
   describe('job đối soát (W343d)', () => {
     // Bộ đối soát quét CẢ bảng: trong lô race chạy nối tiếp trên một DB, đơn và dòng hàng chờ do spec khác để lại (CI 07/12: lô 2/3) chiếm hết trần 100 đơn/lượt
     // (đơn cũ xếp trước) nên đơn của spec này không được chạm. Đẩy dữ liệu của spec khác ra ngoài cửa sổ quét trước mỗi ca (spec chạy nối tiếp, chúng đã xong việc).
+    // Dời xong phải trả lại sau mỗi ca: đơn lùi 60 ngày thành "quá hạn tự đẩy" của Pancake (markOverdue, lô 50, cũ trước) và chiếm lô của merchant-no-pancake chạy sau.
+    let shifted: string[] = [];
     beforeEach(async () => {
       await prisma.$executeRaw`DELETE FROM "mss_order_mirror_outbox" WHERE "orderId" NOT IN (SELECT "id" FROM "orders" WHERE "userId" = ANY(${userIds}::text[]))`;
-      await prisma.$executeRaw`UPDATE "orders" SET "createdAt" = "createdAt" - interval '60 days' WHERE "userId" <> ALL(${userIds}::text[]) AND "createdAt" > now() - interval '14 days'`;
+      const moved = await prisma.$queryRaw<{ id: string }[]>`UPDATE "orders" SET "createdAt" = "createdAt" - interval '60 days' WHERE "userId" <> ALL(${userIds}::text[]) AND "createdAt" > now() - interval '14 days' RETURNING "id"`;
+      shifted = moved.map((r) => r.id);
+    });
+    afterEach(async () => {
+      if (shifted.length === 0) return;
+      await prisma.$executeRaw`UPDATE "orders" SET "createdAt" = "createdAt" + interval '60 days' WHERE "id" = ANY(${shifted}::text[])`;
+      shifted = [];
     });
 
     const reconciler = () => {
