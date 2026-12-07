@@ -27,6 +27,7 @@ import { REFILL_FIRST_ENABLED_KEY, REFILL_VARIANT_UI_ENABLED_KEY } from '../cata
 import { MSS_ORDER_CONSENT_PRECHECKED_KEY, TUBU_ZALO_PHONE_DEFAULT, TUBU_ZALO_PHONE_KEY, orderZaloGateOpen, tubuZaloPhoneOf, type OrderZaloGate } from './order-zalo-config';
 import { REFERRAL_VIRAL_ENABLED_KEY } from '../referral/viral-config';
 import { MOBILE_MINIAPP_REDIRECT_KEY } from './mobile-miniapp-redirect';
+import { ARTICLE_COMMENTS_ENABLED_KEY } from '../articles/article-comments.constants';
 import { LOGIN_ZALO_FIRST_KEY } from './login-zalo-first';
 import { ZALO_LINK_PUBLIC_KEY } from './zalo-link-public';
 import { emailLoginConfigured, googleLoginConfigured, phoneLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
@@ -185,6 +186,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     seoHideGenuineClaim,
     storyV2,
     reviewUploadSignedFlag,
+    articleCommentsFlag,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -266,6 +268,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(STORY_V2_FLAG, false),
     // Đọc lỗi thì để undefined (không nói "tắt"): client giữ cách cũ là xin chữ ký, tránh kẹt "false" trong cache CDN/react-query khi máy chủ đang bắt buộc chữ ký.
     config.get<unknown>(REVIEW_UPLOAD_SIGNED_ENABLED_KEY, false).catch(() => undefined),
+    // Bình luận bài Cẩm nang (L12-20): đọc lỗi thì coi là tắt; web chỉ gọi API bình luận khi cờ này bật nên cờ tắt không sinh request 404 trên mọi trang bài.
+    config.get<unknown>(ARTICLE_COMMENTS_ENABLED_KEY, false).catch(() => false),
   ]);
   const zaloGate = orderZaloGate?.();
   return {
@@ -410,6 +414,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     seoHideGenuineClaim: seoHideGenuineClaim === true,
     // Câu chuyện sản phẩm v2 (TB-73): chỉ thêm khoá khi bật, nên cờ tắt thì cấu hình công khai không đổi một byte. Thiếu khoá = tắt.
     ...(storyV2 === true ? { storyV2Enabled: true as const } : {}),
+    // Chỉ thêm khoá khi bật (như storyV2): cờ tắt thì cấu hình công khai không đổi một byte, web thiếu khoá = không gọi API bình luận.
+    ...(articleCommentsFlag === true ? { articleCommentsEnabled: true as const } : {}),
     // Cờ tải có chữ ký VÀ đủ khoá Cloudinary (đúng điều kiện API ký trả enabled:true). `false` thì client bỏ hẳn lệnh xin chữ ký (không tốn lượt 20/giờ, không phụ thuộc API
     // lúc tải); API cũ không trả thì client giữ cách cũ (xin chữ ký).
     reviewUploadSigned: reviewUploadSignedFlag === undefined ? undefined : reviewUploadSignedFlag === true && readReviewUploadConfig() !== null,

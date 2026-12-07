@@ -35,3 +35,15 @@ describe('usePublicConfig', () => {
     expect(src).toMatch(/staleTime: 5 \* 60_000/);
   });
 });
+
+describe('useArticleCommentsEnabled (L12-20)', () => {
+  it('đóng khi chưa biết: dự phòng không có khoá bình luận; server trả true thì khoá đi qua nguyên vẹn', () => {
+    expect(resolvePublicConfig(undefined).articleCommentsEnabled).toBeUndefined();
+    expect(resolvePublicConfig({ ...PUBLIC_CONFIG_FALLBACK, articleCommentsEnabled: true }).articleCommentsEnabled).toBe(true);
+    expect(resolvePublicConfig({ ...PUBLIC_CONFIG_FALLBACK }).articleCommentsEnabled).toBeUndefined();
+  });
+  it('hook chỉ mở khi cấu hình đã tải VÀ khoá là true thật', () => {
+    const src = readFileSync(new URL('./use-public-config.ts', import.meta.url), 'utf8');
+    expect(src).toMatch(/useArticleCommentsEnabled\(\): boolean \{[\s\S]*?cfg\.isLoaded && cfg\.articleCommentsEnabled === true/);
+  });
+});

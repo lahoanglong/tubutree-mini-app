@@ -93,6 +93,8 @@ export interface PublicConfig {
   giftWrapEnabled?: boolean;
   /** Cờ `seo.hide_genuine_claim`: bật thì thẻ meta (tiêu đề, mô tả) của web không có chữ "chính hãng". Thiếu khi API cũ → như tắt. */
   seoHideGenuineClaim?: boolean;
+  /** Bình luận bài Cẩm nang đang bật (`articles.comments_enabled`); chỉ có khoá khi bật. Thiếu = tắt: web không gọi API bình luận (tắt thì API trả 404). */
+  articleCommentsEnabled?: boolean;
   /** Cờ `perf.rum_enabled` và `perf.rum_sample_pct`: đo tốc độ trên máy khách. Thiếu khi API cũ → không đo. */
   perfRum?: { enabled: boolean; samplePct: number };
   /** Cờ `checkout.return_packaging_nudge_enabled`: thẻ đổi rác kèm đơn điền sẵn bao bì của đơn đã giao. Thiếu khi API cũ → thẻ như trước. */

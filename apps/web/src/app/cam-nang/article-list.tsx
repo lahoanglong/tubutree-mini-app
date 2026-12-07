@@ -9,6 +9,7 @@ import { ARTICLE_GRID, ArticleCard } from '@/components/articles/article-card';
 import { coreHttp } from '@/lib/core-http';
 import { fetchCommentCounts } from '@/lib/article-comments';
 import { loadErrorText } from '@/lib/error-text';
+import { useArticleCommentsEnabled } from '@/lib/use-public-config';
 import { fetchArticlePage, GUIDE_PAGE_SIZE, hasMoreArticles, mergeArticlePages, type ArticlePage } from '@/lib/articles';
 
 const STALE_MS = 5 * 60_000;
@@ -30,11 +31,12 @@ export function ArticleList({ initial, topic }: { initial: ArticlePage; topic?: 
   const items = mergeArticlePages(data);
   const last = results[results.length - 1];
   const slugs = items.map((a) => a.slug);
-  // Số bình luận là phần phụ: cờ tắt (API 404) hay lỗi thì thẻ không hiện số, không báo lỗi.
+  const commentsOn = useArticleCommentsEnabled();
+  // Số bình luận là phần phụ: cờ tắt (cấu hình công khai không có khoá, không gọi API) hay lỗi thì thẻ không hiện số, không báo lỗi.
   const countsQ = useQuery({
     queryKey: ['article-comments-counts', slugs],
     queryFn: () => fetchCommentCounts(coreHttp, slugs).catch((): Record<string, number> => ({})),
-    enabled: slugs.length > 0,
+    enabled: commentsOn && slugs.length > 0,
     staleTime: STALE_MS,
     retry: false,
   });

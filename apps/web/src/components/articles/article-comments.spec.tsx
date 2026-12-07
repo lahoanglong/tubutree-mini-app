@@ -12,6 +12,7 @@ const m = vi.hoisted(() => ({
   setCommentLike: vi.fn(),
   reportComment: vi.fn(),
   phase: { value: 'authenticated' as string },
+  on: { value: true },
 }));
 
 vi.mock('@/lib/article-comments', async (orig) => ({
@@ -24,6 +25,7 @@ vi.mock('@/lib/article-comments', async (orig) => ({
 }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => m.phase.value }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: {} }));
+vi.mock('@/lib/use-public-config', async (orig) => ({ ...(await orig<typeof import('@/lib/use-public-config')>()), useArticleCommentsEnabled: () => m.on.value }));
 
 const comment = (over: Record<string, unknown> = {}) => ({ id: 'c1', author: 'Nguyễn T.', body: 'Bài hay quá', createdAt: '2026-12-05T03:00:00.000Z', likeCount: 2, isPinned: false, replies: [], ...over });
 const page = (items: unknown[], extra: Record<string, unknown> = {}) => ({ total: items.length, topTotal: items.length, page: 1, limit: 20, items, ...extra });
@@ -31,6 +33,7 @@ const page = (items: unknown[], extra: Record<string, unknown> = {}) => ({ total
 let r: Rendered;
 beforeEach(() => {
   m.phase.value = 'authenticated';
+  m.on.value = true;
   m.fetchComments.mockReset().mockResolvedValue(page([comment()]));
   m.fetchMyLikes.mockReset().mockResolvedValue({ liked: [] });
   m.postComment.mockReset().mockResolvedValue({ id: 'n1', status: 'PUBLISHED' });
@@ -46,6 +49,14 @@ async function mount() {
 const textarea = () => r.container.querySelector('textarea[data-comment-composer="root"]') as HTMLTextAreaElement | null;
 
 describe('ArticleComments', () => {
+  it('L12-20: cấu hình công khai chưa bật cờ bình luận: KHÔNG gọi API (không sinh request 404) và không vẽ gì', async () => {
+    m.on.value = false;
+    await mount();
+    expect(m.fetchComments).not.toHaveBeenCalled();
+    expect(m.fetchMyLikes).not.toHaveBeenCalled();
+    expect(r.container.innerHTML).toBe('');
+  });
+
   it('cờ tắt (API 404 → null): không vẽ gì cả', async () => {
     m.fetchComments.mockResolvedValue(null);
     await mount();
