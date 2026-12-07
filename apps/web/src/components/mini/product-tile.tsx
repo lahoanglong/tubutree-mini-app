@@ -126,12 +126,14 @@ export function ProductTile({
   const description = [rankSpoken, view.spoken.stock, imageBadgeSpoken, view.spoken.meta ?? null, hidePrice ? null : view.spoken.price, noteSpoken ?? null]
     .filter((x): x is string => Boolean(x))
     .join(', ');
+  const label = view.label;
+  // Thẻ dọc có nhãn: nhãn đứng một hàng riêng trên tên (cao TILE_METRICS.label) để tên giữ đủ hai dòng; thẻ `line` cao cố định 80px nên nhãn ở lại trong dòng tên.
+  const labelRow = !!label && !isLine;
   const hasNote = note !== undefined;
-  const bodyMin = tileBodyHeight(variant, { brand: hasBrand, note: hasNote, footer: footerHeight });
+  const bodyMin = tileBodyHeight(variant, { brand: hasBrand, note: hasNote, footer: footerHeight, label: labelRow });
   const nameLine = caption ? 20 : 22;
 
   const imageBadge = view.imageBadge;
-  const label = view.label;
 
   const price = hidePrice ? null : (
     <PriceTag
@@ -292,6 +294,15 @@ export function ProductTile({
           onClick={onOpen}
           style={LINK_RESET}
         >
+          {label && labelRow && (
+            <span data-ds-part="label" style={{ display: 'block', height: TILE_METRICS.label, whiteSpace: 'nowrap', overflow: 'hidden', ...FIXED_LINE(TILE_METRICS.label) }}>
+              <Badge tone={BADGE_TONE[label.kind]} size="sm" style={{ display: 'inline-block', verticalAlign: 'top', margin: '1px 0 0 0', lineHeight: '16px' }}>
+                {label.text}
+              </Badge>
+              {/* Dấu cách thật sau nhãn: chữ nhìn thấy "Tubu chọn Tên" phải khớp tên truy cập (WCAG 2.5.3), khoảng trắng ẩn thì axe không tính. */}
+              {' '}
+            </span>
+          )}
           <Text
             variant={caption ? 'caption' : 'body-sm'}
             as="span"
@@ -306,7 +317,7 @@ export function ProductTile({
               ...(isLine ? { fontWeight: 600 } : null),
             }}
           >
-            {label && (
+            {label && !labelRow && (
               <>
                 <Badge tone={BADGE_TONE[label.kind]} size="sm" style={{ display: 'inline-block', verticalAlign: 'top', margin: '1px 0 0 0', lineHeight: '16px' }}>
                   {label.text}

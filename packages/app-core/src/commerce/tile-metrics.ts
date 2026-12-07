@@ -8,6 +8,8 @@ import type { CardVariant } from './product-card-view';
 export const TILE_METRICS = {
   inset: 8,
   brand: 16,
+  /** Hàng nhãn riêng phía trên tên (Tubu chọn, Mới, Miễn phí giao hàng): web đưa nhãn ra khỏi khối tên để tên giữ đủ hai dòng. Cao 22px: viên nhãn `Badge size sm` cao 20px (`--badge-h-sm`) cộng lề trên 1px; thấp hơn thì hàng cắt đáy viên nhãn. */
+  label: 22,
   /** Tên 2 dòng body-sm. */
   name: 44,
   /** Tên 2 dòng caption (thẻ hẹp rail-sm). */
@@ -36,6 +38,8 @@ export const META_SHORT_MAX_CHARS = 21;
 export interface TileBodyOptions {
   /** Có dòng nhãn hiệu không; mặc định có ở grid và rail-md, không ở biến thể khác. */
   brand?: boolean;
+  /** Có hàng nhãn riêng trên tên (chỉ web, thẻ có nhãn); mặc định không, nên Mini và khung chờ giữ số đo cũ. */
+  label?: boolean;
   /** Có dòng ghi chú một dòng dưới giá. */
   note?: boolean;
   /** Chiều cao phần `footer` (thanh % đã bán, nút nhắc) nằm trong thẻ. */
@@ -48,7 +52,7 @@ const M = TILE_METRICS;
 export function tileBodyHeight(variant: CardVariant, o: TileBodyOptions = {}): number {
   if (variant === 'line') return M.line;
   const brand = o.brand ?? (variant === 'grid' || variant === 'rail-md');
-  const extra = (o.note ? M.note : 0) + (o.footer ?? 0);
+  const extra = (o.note ? M.note : 0) + (o.footer ?? 0) + (o.label ? M.label : 0);
   switch (variant) {
     case 'grid':
       return M.inset + (brand ? M.brand : 0) + M.name + M.gap + M.price + M.metaGap + M.meta + M.inset + extra;
