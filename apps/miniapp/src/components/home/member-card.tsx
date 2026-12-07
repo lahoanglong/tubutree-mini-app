@@ -94,7 +94,7 @@ export function MemberCard() {
 
   return (
     <section aria-label={homeCopy.member.cardLabel} style={{ padding: SECTION_PAD }}>
-      <div style={CARD_STYLE}>
+      <div style={loyaltyFailed ? { ...CARD_STYLE, height: undefined, minHeight: HOME_HERO_HEIGHT, paddingBlock: 4, flexWrap: 'wrap' } : CARD_STYLE}>
         <button
           type="button"
           aria-label={memberCardAriaLabel(card, homeCopy.member.openLabel, greeting, loyaltyFailed ? homeCopy.member.tierFailed : undefined)}
@@ -103,7 +103,7 @@ export function MemberCard() {
             haptic('light');
             goSmart('/offers');
           }}
-          style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 4, padding: 0, border: 'none', background: 'transparent', color: 'inherit', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', minHeight: 44 }}
+          style={{ flex: loyaltyFailed ? '1 1 136px' : 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 4, padding: 0, border: 'none', background: 'transparent', color: 'inherit', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', minHeight: 44 }}
         >
           <div style={{ flex: 1, minWidth: 0 }}>
             <Text variant="body-sm" tone="brand" as="div" style={{ fontWeight: 600, display: 'flex', alignItems: 'center', minWidth: 0, whiteSpace: 'nowrap' }}>
@@ -120,7 +120,7 @@ export function MemberCard() {
             {/* Khoảng trắng giữa hai dòng khối: chữ nhìn thấy "Mầm Xanh 0 điểm" khớp tên truy cập (WCAG 2.5.3). */}
             {' '}
             {loyaltyFailed ? (
-              <Text variant="caption" tone="secondary" as="div" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <Text variant="caption" tone="secondary" as="div">
                 {homeCopy.member.tierFailed}
               </Text>
             ) : (

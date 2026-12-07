@@ -73,7 +73,8 @@ export interface NewCustomerGiftProps {
 /**
  * Khối "Quà khách mới" ở Trang chủ (D2-07b): voucher chào mừng của khách (nếu có) và các lợi ích mua trực tiếp. Chỉ khách chưa có
  * đơn theo định nghĩa đơn đầu của API (GET /me/new-customer-offer); khách chưa đăng nhập thì chỉ thấy phần lợi ích.
- * Thu gọn là MỘT dòng cao đúng `HOME_GIFT_HEIGHT` (biểu tượng, tiêu đề, câu lợi ích cắt "…", nút); phần chi tiết chỉ mở khi khách chạm.
+ * Thu gọn là một hàng cao ít nhất `HOME_GIFT_HEIGHT` (biểu tượng, tiêu đề, câu lợi ích, nút); phần chi tiết chỉ mở khi khách chạm.
+ * Câu lợi ích xuống dòng, không cắt "…": nó mang điều kiện đơn tối thiểu của quà đang hứa.
  * Đang tải: khung chờ cùng chiều cao. Lỗi tải hay thiếu cấu hình không được hiện số suy đoán: vẽ `fallback` (không có thì không vẽ gì).
  */
 export function NewCustomerGift({ fallback }: NewCustomerGiftProps) {
@@ -142,7 +143,7 @@ export function NewCustomerGift({ fallback }: NewCustomerGiftProps) {
   return (
     <section aria-label={vi.home.newGift.title} style={{ padding: SECTION_PAD }}>
       <Card variant="flat" padding={0}>
-        <div style={{ height: HOME_GIFT_HEIGHT, boxSizing: 'border-box', padding: '0 var(--space-inline-md) 0 var(--space-inline-lg)', display: 'flex', alignItems: 'center', gap: 'var(--space-inline-sm)' }}>
+        <div style={{ minHeight: HOME_GIFT_HEIGHT, boxSizing: 'border-box', padding: '4px var(--space-inline-md) 4px var(--space-inline-lg)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-inline-sm)' }}>
           <button
             type="button"
             aria-expanded={expanded}
@@ -152,7 +153,7 @@ export function NewCustomerGift({ fallback }: NewCustomerGiftProps) {
               haptic('light');
               setExpanded((v) => !v);
             }}
-            style={{ flex: 1, minWidth: 0, minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, padding: 0, border: 'none', background: 'transparent', color: 'inherit', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}
+            style={{ flex: '1 1 144px', minWidth: 0, minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, padding: 0, border: 'none', background: 'transparent', color: 'inherit', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}
           >
             <Icon icon={Gift} tone="brand" style={{ flex: '0 0 auto' }} />
             <span style={{ flex: 1, minWidth: 0 }}>
@@ -162,7 +163,7 @@ export function NewCustomerGift({ fallback }: NewCustomerGiftProps) {
                 </Text>
                 <Icon icon={expanded ? ChevronUp : ChevronDown} size="sm" tone="muted" style={{ flex: '0 0 auto' }} />
               </span>
-              <Text variant="caption" tone="secondary" as="div" style={ONE_LINE}>
+              <Text variant="caption" tone="secondary" as="div">
                 {headline}
               </Text>
             </span>
