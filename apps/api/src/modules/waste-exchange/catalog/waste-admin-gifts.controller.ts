@@ -38,6 +38,11 @@ import { WasteAdminGiftsService } from './waste-admin-gifts.service';
 import { WasteGiftRedemptionsService } from './waste-gift-redemptions.service';
 import { Trim } from '../../../common/decorators/trim.decorator';
 
+/** Mã trong sổ (cuid 25 ký tự): trần rộng hơn để không chặn nhầm, đủ nhỏ để body 10MB của /api/admin không chứa được rác. */
+const WASTE_ID_MAX = 64;
+/** Cột Int của Postgres: số lớn hơn thì Prisma ném lỗi tràn (500). */
+const INT4_MAX = 2_147_483_647;
+
 export class GiftFulfilByIdDto {
   @IsString()
   @Length(4, 40)
@@ -79,11 +84,13 @@ export class WasteVoucherSpecDto implements WasteVoucherSpec {
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(INT4_MAX)
   minOrder!: number | null;
 
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(INT4_MAX)
   maxDiscount!: number | null;
 
   @IsInt()
@@ -227,6 +234,7 @@ export class WasteReorderDto implements WasteReorderRequest {
   @ArrayMinSize(1)
   @ArrayMaxSize(500)
   @IsString({ each: true })
+  @MaxLength(WASTE_ID_MAX, { each: true })
   ids!: string[];
 }
 

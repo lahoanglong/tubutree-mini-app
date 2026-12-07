@@ -12,6 +12,7 @@ import { CashbackProviderRegistry } from './providers/cashback-provider.registry
 import type { NormalizedCashbackEvent } from './providers/cashback-provider.interface';
 import { CRON_TZ } from '../../common/cron-tz';
 import { maskPhoneKeepLast3 } from '../../common/mask-pii';
+import { clampTake } from '../../common/pagination';
 import { TrackCron } from '../../common/cron-run/track-cron';
 import { isRealUser } from '../../common/real-user';
 import { notifyAdmins } from '../../common/notify-admins';
@@ -218,7 +219,7 @@ export class CashbackService {
     const rows = await this.prisma.cashbackTransaction.findMany({
       where: status ? { status: status as CashbackStatus } : {},
       orderBy: { confirmedAt: { sort: 'desc', nulls: 'first' } },
-      take: Math.min(Math.max(take, 1), 200),
+      take: clampTake(take, 100, 200),
       select: {
         id: true,
         userId: true,
