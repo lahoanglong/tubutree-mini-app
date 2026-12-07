@@ -395,4 +395,11 @@ describe('/cam-nang/[slug] — 5 bài Tết: JSON-LD, canonical và link combo T
     expect(grid.querySelectorAll(':scope > li')).toHaveLength(2);
     expect(box.querySelector('[data-testid="article-products"]')!.textContent).toContain('Mua chính hãng tại Tubu Tree');
   });
+
+  it('có nút Chia sẻ ở đầu bài, trước thân bài (nút có sẵn trong HTML máy chủ)', async () => {
+    const box = await html();
+    const b = box.querySelector('[data-testid="article-share"]');
+    expect(b).not.toBeNull();
+    expect(b!.compareDocumentPosition(box.querySelector('[data-testid="article-body"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });

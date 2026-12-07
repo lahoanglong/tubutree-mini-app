@@ -6,6 +6,7 @@ import { fetchProductsBySlugs, type ProductCard } from '@tubutree/app-core/api/c
 import { productTokenSlugs } from '@tubutree/app-core/content/article-product-tokens';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { ArticleBody } from '@/components/articles/article-body';
+import { ArticleShare } from '@/components/articles/article-share';
 import { ArticleToc } from '@/components/articles/article-toc';
 import { ArticleComments } from '@/components/articles/article-comments';
 import { ArticleCard } from '@/components/articles/article-card';
@@ -21,7 +22,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { loadTetComboLinks } from '@/lib/article-tet-combos';
 import { articleHeadings, articleReadingMinutes } from '@/lib/article-reader';
 import { READER_COPY } from '@/lib/article-reader-copy';
-import { articleCover, articleCrumbs, articleJsonLd, articleMetadata, fetchArticle, GUIDE_PATH, topicPath, type ArticleDetail } from '@/lib/articles';
+import { articleCover, articleCrumbs, articleJsonLd, articleMetadata, articlePath, fetchArticle, GUIDE_PATH, topicPath, type ArticleDetail } from '@/lib/articles';
 import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 import { formatDate } from '@/lib/format-date';
 import { PAGE_NARROW } from '@/lib/page-frame';
@@ -112,6 +113,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
       <article>
         <PageHeader title={a.title} subtitle={`${dateLine(a)} · ${READER_COPY.minutes(articleReadingMinutes(a.bodyHtml))}`} parentHref={a.topic ? topicPath(a.topic.slug) : GUIDE_PATH} dense />
         <Byline a={a} />
+        <ArticleShare title={a.title} path={articlePath(a.slug)} />
         {cover && (
           <ArticleImage
             src={cover}
