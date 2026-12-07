@@ -27,6 +27,8 @@ import { EmailLoginForm } from './email-login-form';
 /** Link giữa câu chữ nhỏ: hộp chạm 44px là hộp thật của link (dòng chứa link cao theo), không phải đệm inline tràn sang dòng và đoạn kề,
  * vì phần tràn đó bị dòng sau và nút phía trên giành mất khi chạm. Đệm dọc 13px của link inline chỉ ra ~41px với chữ 12px. */
 const INLINE_LINK = 'inline-flex min-h-11 items-center font-medium text-forest-700 underline underline-offset-2';
+/** Link GIỮA CÂU: chữ chạy liền với câu (inline thường, không inline-flex/min-h làm câu vỡ dòng); vùng bấm 44px lấy từ pseudo-element của `tubu-hit-44`. */
+const SENTENCE_LINK = 'tubu-hit-44 font-medium text-forest-700 underline underline-offset-2';
 
 type Redirecting = 'zalo' | 'google' | null;
 
@@ -215,18 +217,18 @@ function LoginInner() {
             {!zaloPending && (
               <p className="text-xs text-stone-600">
                 Đã dùng Tubu Tree trên Zalo?{' '}
-                <a href={miniAppUrl} className={INLINE_LINK}>
+                <a href={miniAppUrl} className={SENTENCE_LINK}>
                   Mở trên Zalo
                 </a>
               </p>
             )}
             <p className="text-xs text-stone-600">
               Bằng việc đăng nhập, bạn đồng ý với{' '}
-              <Link href="/chinh-sach/dieu-khoan" className={INLINE_LINK}>
+              <Link href="/chinh-sach/dieu-khoan" className={SENTENCE_LINK}>
                 Điều khoản
               </Link>{' '}
               và{' '}
-              <Link href="/chinh-sach/bao-mat" className={INLINE_LINK}>
+              <Link href="/chinh-sach/bao-mat" className={SENTENCE_LINK}>
                 Chính sách bảo mật
               </Link>
               .
