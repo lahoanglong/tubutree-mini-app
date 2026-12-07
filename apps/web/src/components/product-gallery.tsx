@@ -123,7 +123,8 @@ export default function ProductGallery({
   };
   const onScroll = () => {
     const el = trackRef.current;
-    if (el && el.clientWidth > 0) setActive(Math.min(count - 1, Math.round(el.scrollLeft / el.clientWidth)));
+    // iOS kéo nảy quá mép làm scrollLeft âm hoặc quá cuối: kẹp lại để bộ đếm không hiện 0/N hay N+1/N.
+    if (el && el.clientWidth > 0) setActive(Math.max(0, Math.min(count - 1, Math.round(el.scrollLeft / el.clientWidth))));
   };
   const markBroken = (i: number) => setBroken((s) => new Set(s).add(i));
 

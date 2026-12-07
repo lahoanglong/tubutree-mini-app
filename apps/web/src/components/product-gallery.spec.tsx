@@ -228,3 +228,21 @@ describe('ProductGallery: video cẩm nang gắn với món', () => {
     expect(container.querySelectorAll('[aria-roledescription="slide"]')).toHaveLength(2);
   });
 });
+
+describe('ProductGallery: vuốt quá mép', () => {
+  const IMAGES = ['https://img.test/a.jpg', 'https://img.test/b.jpg', 'https://img.test/c.jpg'];
+
+  function scrollTo(track: HTMLElement, left: number) {
+    Object.defineProperty(track, 'clientWidth', { configurable: true, value: 375 });
+    Object.defineProperty(track, 'scrollLeft', { configurable: true, writable: true, value: left });
+    act(() => {
+      track.dispatchEvent(new Event('scroll', { bubbles: true }));
+    });
+  }
+
+  it('iOS kéo nảy quá mép đầu (scrollLeft âm): bộ đếm vẫn là 1/3, không phải 0/3', () => {
+    const { container } = mount(<ProductGallery images={IMAGES} name="Tiêu đen" />);
+    scrollTo(container.querySelector('[aria-roledescription="carousel"] > div') as HTMLElement, -300);
+    expect(container.querySelector('p[aria-live="polite"]')!.textContent).toBe('1/3');
+  });
+});

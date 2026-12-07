@@ -1682,8 +1682,9 @@ export function Gallery({ images, videos, clips, alt, focusSrc, chodeliFood = fa
   const onScroll = () => {
     track.onScroll();
     const el = track.ref.current;
-    if (!el) return;
-    setIndex(Math.round(el.scrollLeft / el.clientWidth));
+    // Vùng cuộn đang ẩn thì clientWidth = 0 (chia ra NaN); iOS kéo nảy quá mép làm scrollLeft âm hoặc quá cuối.
+    if (!el || el.clientWidth === 0) return;
+    setIndex(Math.max(0, Math.min(media.length - 1, Math.round(el.scrollLeft / el.clientWidth))));
   };
 
   return (
@@ -1705,7 +1706,7 @@ export function Gallery({ images, videos, clips, alt, focusSrc, chodeliFood = fa
           m.kind === 'video' ? (
             <PdpVideoSlide key={`video:${m.src}`} src={m.src} poster={m.poster} name={alt} active={i === index} />
           ) : (
-            <GallerySlide key={m.src} src={m.src} alt={`${alt} — ảnh ${i + 1}`} eager={i === 0} />
+            <GallerySlide key={m.src} src={m.src} alt={media.length > 1 ? `${alt} — ảnh ${i + 1}` : alt} eager={i === 0} />
           ),
         )}
       </div>
