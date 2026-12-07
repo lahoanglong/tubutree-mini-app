@@ -7,47 +7,15 @@
  * Trần: lô (mặc định 10, tối đa 100) và trần ngày (200 lượt, đếm bằng tệp ~/.tubutree/review-image-suggest-ledger.json).
  * Chỉ ảnh CDN sàn của đánh giá nguồn sàn; ảnh APP, data: và host lạ bị bỏ. In không kèm URL ảnh.
  */
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { PrismaClient } from '@prisma/client';
 import { AnthropicClient } from '../src/modules/ai-advisor/anthropic.client';
-import { CLASSIFIER_DAILY_CAP, ReviewImageClassifierService, type DailyCounter } from '../src/modules/ai-advisor/review-image-classifier.service';
+import { CLASSIFIER_DAILY_CAP, ReviewImageClassifierService } from '../src/modules/ai-advisor/review-image-classifier.service';
+import { fileDailyCounter } from '../src/modules/reviews/review-image-suggest.ledger';
 import { runReviewImageSuggest, type SuggestCandidateReview } from '../src/modules/reviews/review-image-suggest.runner';
 
 const LEDGER = join(homedir(), '.tubutree', 'review-image-suggest-ledger.json');
-
-function fileCounter(): DailyCounter {
-  return {
-    tryTake: () => {
-      const today = new Date().toISOString().slice(0, 10);
-      let state = { day: today, used: 0 };
-      let raw: string | null = null;
-      try {
-        raw = readFileSync(LEDGER, 'utf8');
-      } catch (e) {
-        // Chỉ "chưa có tệp" mới tính là bắt đầu từ 0; lỗi đọc khác thì dừng để không mở lại trần ngày.
-        if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw new Error('ledger_unreadable');
-      }
-      if (raw !== null) {
-        let parsed: { day?: string; used?: number };
-        try {
-          parsed = JSON.parse(raw) as { day?: string; used?: number };
-        } catch {
-          throw new Error('ledger_corrupt');
-        }
-        if (parsed.day === today && typeof parsed.used === 'number') state = { day: today, used: parsed.used };
-      }
-      if (state.used >= CLASSIFIER_DAILY_CAP) return false;
-      state.used += 1;
-      mkdirSync(dirname(LEDGER), { recursive: true });
-      const tmp = `${LEDGER}.${process.pid}.tmp`;
-      writeFileSync(tmp, JSON.stringify(state));
-      renameSync(tmp, LEDGER);
-      return true;
-    },
-  };
-}
 
 function limitArg(): number {
   const i = process.argv.indexOf('--limit');
@@ -66,7 +34,7 @@ async function main() {
   }
   const prisma = new PrismaClient();
   const classifier = new ReviewImageClassifierService(new AnthropicClient({ get: (k: string) => process.env[k] } as never));
-  classifier.dailyCounter = fileCounter();
+  classifier.dailyCounter = fileDailyCounter(LEDGER, CLASSIFIER_DAILY_CAP);
   try {
     const limit = limitArg();
     const rows = await prisma.review.findMany({
