@@ -32,7 +32,7 @@ import {
 } from '../services/zmp-bridge';
 import { vi } from '../i18n/vi';
 import { viCheckout } from '../i18n/vi-checkout';
-import { viOrderStatus, viOrders, viPaymentMethod } from '../i18n/vi-orders';
+import { viOrderStatus, viOrders, viPaymentMethod, viPaymentMethodUnknown } from '../i18n/vi-orders';
 import { haptic } from '../utils/haptic';
 import { copyText } from '../utils/clipboard';
 import { useLockedMutation } from '../components/game/use-locked-mutation';
@@ -592,7 +592,7 @@ export default function OrderDetailPage() {
           tone={o.shippingFee === 0 ? 'success' : 'primary'}
         />
         <KeyValueRow label={viCheckout.total} value={formatVnd(o.total)} emphasis />
-        <KeyValueRow label={viOrders.paymentLabel} value={viPaymentMethod[o.paymentMethod] ?? o.paymentMethod} />
+        <KeyValueRow label={viOrders.paymentLabel} value={viPaymentMethod[o.paymentMethod] ?? viPaymentMethodUnknown} />
         {o.codSwitchable && (
           <Box mt={2} data-testid="cod-switch">
             <CodSwitchAction code={o.code} total={o.total} />
