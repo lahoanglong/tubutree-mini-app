@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { serverNow } from '@tubutree/app-core/server-clock';
 import type { CampaignCouponDTO } from '@tubutree/app-core/api/campaign';
 import { couponLabel } from '@tubutree/app-core/commerce/voucher';
 import { formatDate } from '@/lib/format-date';
@@ -11,6 +12,16 @@ import { ui } from '@/lib/guest-ui';
 /** Banner mã giảm giá của trang Tết: mức giảm và điều kiện lấy từ chính mã (không ghi tay), nút sao chép có báo kết quả. */
 export function TetCouponBanner({ coupon }: { coupon: CampaignCouponDTO }) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  // Trang dựng sẵn có thể cũ hơn hạn mã: sau khi gắn, mã quá hạn thì ẩn cả khối (không để nút sao chép mã đã chết).
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    setExpired(Date.parse(coupon.endAt) <= serverNow());
+  }, [coupon.endAt]);
+  useEffect(() => {
+    if (state !== 'copied') return;
+    const id = window.setTimeout(() => setState('idle'), 2500);
+    return () => window.clearTimeout(id);
+  }, [state]);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(coupon.code);
@@ -19,6 +30,7 @@ export function TetCouponBanner({ coupon }: { coupon: CampaignCouponDTO }) {
       setState('failed');
     }
   };
+  if (expired) return null;
   return (
     <section data-testid="tet-coupon" aria-label={TET_COPY.couponLead} className="rounded-card border border-forest-200 bg-forest-50 p-4">
       <p className="text-sm text-stone-700">{TET_COPY.couponLead}</p>

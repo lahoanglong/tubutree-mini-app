@@ -73,5 +73,6 @@ export function sale1212View(data: Sale1212 | null | undefined, nowMs: number): 
   if (!data || data.enabled !== true || !data.endsAt) return null;
   const endsAtMs = Date.parse(data.endsAt);
   if (!remainingUntil(endsAtMs, nowMs)) return null;
-  return { endsAtMs, coupon: data.coupon };
+  const coupon = data.coupon && Date.parse(data.coupon.endAt) <= nowMs ? null : data.coupon;
+  return { endsAtMs, coupon };
 }

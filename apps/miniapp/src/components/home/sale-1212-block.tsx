@@ -4,6 +4,7 @@ import { comboView } from '@tubutree/app-core/commerce/bundle-combo';
 import { couponLabel } from '@tubutree/app-core/commerce/voucher';
 import { sale1212Query } from '@tubutree/app-core/queries/campaign';
 import { bundleKeys } from '@tubutree/app-core/queries/bundle';
+import { serverNow } from '@tubutree/app-core/server-clock';
 import { SALE_1212_COPY, sale1212Title, sale1212View } from '@tubutree/app-core/sale-1212-view';
 import { coreHttp } from '../../services/core-http';
 import { getHomeCombos } from '../../services/bundle-api';
@@ -34,16 +35,21 @@ function FeaturedCombos({ skip }: { skip: boolean }) {
  */
 export function Sale1212Block({ combosShownAbove, shell }: { combosShownAbove: boolean; shell?: CSSProperties }) {
   const q = useQuery({ ...sale1212Query(coreHttp), staleTime: 60_000, retry: false });
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => serverNow());
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 30_000);
+    const id = window.setInterval(() => setNow(serverNow()), 30_000);
     return () => window.clearInterval(id);
   }, []);
   const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
+  useEffect(() => {
+    if (copy !== 'copied') return;
+    const id = window.setTimeout(() => setCopy('idle'), 2500);
+    return () => window.clearTimeout(id);
+  }, [copy]);
   const view = sale1212View(q.data, now);
   if (!view) return null;
   const coupon = view.coupon;
-  const title = sale1212Title(Date.now(), view.endsAtMs);
+  const title = sale1212Title(serverNow(), view.endsAtMs);
   const doCopy = async () => {
     if (!coupon) return;
     setCopy((await copyText(coupon.code)) ? 'copied' : 'failed');

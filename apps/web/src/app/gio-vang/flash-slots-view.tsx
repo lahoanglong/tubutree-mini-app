@@ -309,7 +309,7 @@ export default function FlashSlotsView() {
     if (itemsQ.isPending) list = <ListSkeleton />;
     else if (itemsQ.isError && !itemsQ.data) list = <ErrorState variant="inline" message={loadErrorText(itemsQ.error)} onRetry={() => itemsQ.refetch()} />;
     else if (serverEnded) list = <EmptyState variant="inline" art="sprout" heading={fillCopy('flash.endedTitle')} ctaLabel={fillCopy('flash.endedCta')} onCta={goNextSlot} />;
-    else if (rows.length === 0) list = <EmptyState variant="inline" art="box" heading={fillCopy('flash.slotEmpty')} />;
+    else if (rows.length === 0) list = <EmptyState variant="inline" art="box" heading={fillCopy('flash.slotEmpty')} ctaLabel={fillCopy('flash.endedCta')} onCta={goNextSlot} />;
     else
       list = (
         <ul data-testid="flash-items" className={LIST_GRID} style={{ listStyle: 'none', margin: 0, ...LIST_PADDING }}>

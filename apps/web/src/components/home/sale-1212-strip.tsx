@@ -8,6 +8,7 @@ import { coreHttp } from '@/lib/core-http';
 import { Countdown } from '@/components/mini/countdown';
 import { HomeCombos } from './home-combos';
 import { couponLabel } from '@tubutree/app-core/commerce/voucher';
+import { serverNow } from '@tubutree/app-core/server-clock';
 import { SALE_1212_COPY, sale1212Title, type Sale1212View } from '@tubutree/app-core/sale-1212-view';
 import { formatDate } from '@/lib/format-date';
 import { formatVnd } from '@/lib/format-vnd';
@@ -20,7 +21,7 @@ import { ui } from '@/lib/guest-ui';
 export function Sale1212Strip({ view }: { view: Sale1212View }) {
   const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
   const coupon = view.coupon;
-  const title = sale1212Title(Date.now(), view.endsAtMs);
+  const title = sale1212Title(serverNow(), view.endsAtMs);
   // Nút về lại "Sao chép mã" sau một lúc để chạm lần hai vẫn có phản hồi.
   useEffect(() => {
     if (copy !== 'copied') return;

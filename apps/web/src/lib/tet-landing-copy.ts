@@ -20,5 +20,5 @@ export const TET_COPY = {
   couponValidUntil: (date: string) => `Dùng đến hết ngày ${date}`,
   couponCopy: 'Sao chép mã',
   couponCopied: 'Đã sao chép',
-  couponCopyFail: 'Không sao chép được, hãy chép tay',
+  couponCopyFail: 'Không sao chép được. Bạn chọn mã rồi chép thủ công nhé.',
 } as const;

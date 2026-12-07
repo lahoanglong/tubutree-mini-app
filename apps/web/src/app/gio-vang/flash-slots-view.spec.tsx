@@ -536,6 +536,7 @@ describe('Trang Giờ vàng (web): trạng thái tải, rỗng, lỗi', () => {
     state.items = { s12: itemsOf(S12, []) };
     const c = await mount();
     expect(c.textContent).toContain('Chưa có sản phẩm trong khung giờ này');
+    expect(named(c, 'Xem khung giờ tiếp theo')).not.toBeNull();
   });
 });
 
