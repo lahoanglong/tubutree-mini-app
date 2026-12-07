@@ -259,6 +259,7 @@ export class CartService {
         flashMap.get(it.variationId),
       );
       const quantityTiers = effectiveQuantityTiers(it.variation.product, defaultQuantityTiers);
+      const fulfiller = fulfillerOf(it.variation);
       return {
         id: it.id,
         variationId: it.variationId,
@@ -282,11 +283,11 @@ export class CartService {
         soldPct: flash ? (flash.quota > 0 ? Math.round((flash.soldCount / flash.quota) * 100) : 0) : null,
         flashLimitNotice,
         // Nơi giao (docs/2026-10-14-merchant-fulfilment-design.md mục 3): giỏ chia nhóm theo đây, checkout tách đơn theo đây.
-        fulfiller: fulfillerOf(it.variation),
+        fulfiller,
         // Hàng của gian hàng đối tác: checkout không cho trả bằng Điểm Xanh (partner-goods.ts).
         partnerOwned: isPartnerOwnedVariation(it.variation),
         // Dòng hoa theo GIAN HÀNG thật (cùng luật checkout `resolveFlowerShipment`), để web hiện ô giao hoa đúng dòng; không đoán theo slug sản phẩm.
-        ...(it.variation.product.storefront?.slug === FLOWER_STOREFRONT_SLUG ? { flowerLine: true as const } : {}),
+        ...(fulfiller.kind === 'MERCHANT' && it.variation.product.storefront?.slug === FLOWER_STOREFRONT_SLUG ? { flowerLine: true as const } : {}),
         ...(quantityTiers.length > 0 ? { quantityTiers } : {}),
       };
     });

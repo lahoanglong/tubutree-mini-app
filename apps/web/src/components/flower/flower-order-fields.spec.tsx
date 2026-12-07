@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { click, flush, render } from '@/test-utils/dom';
 import { FLOWER_DRAFT_KEY, FlowerOrderFields } from './flower-order-fields';
@@ -12,6 +12,7 @@ const setValue = (el: Element, v: string) => {
 const tomorrow = () => new Date(Date.now() + 7 * 3_600_000 + 86_400_000).toISOString().slice(0, 10);
 
 beforeEach(() => window.sessionStorage.clear());
+afterEach(() => vi.useRealTimers());
 
 describe('FlowerOrderFields', () => {
   it('bỏ trống: báo lỗi từng ô, không lưu nháp', async () => {
@@ -85,15 +86,14 @@ describe('FlowerOrderFields — chế độ thanh toán', () => {
   });
 
   it('chọn hôm nay: khung giờ đã qua hoặc chưa đủ thời gian chuẩn bị bị khoá (cùng luật máy chủ)', async () => {
+    // 11:00 giờ Việt Nam cố định: không phụ thuộc giờ chạy test; khung bắt đầu từ 13:00 trở đi mới còn mở (chuẩn bị 120 phút).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-07T04:00:00Z'));
     const { container } = render(<FlowerOrderFields />);
-    const today = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
+    const today = '2026-12-07';
     await act(async () => { setValue(container.querySelector('input[type="date"]')!, today); });
     const radios = [...container.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
-    const nowVn = new Date(Date.now() + 7 * 3_600_000);
-    const minutes = nowVn.getUTCHours() * 60 + nowVn.getUTCMinutes();
-    for (const r of radios) {
-      const start = Number(r.value.slice(0, 2)) * 60 + Number(r.value.slice(3, 5));
-      expect(r.disabled).toBe(start < minutes + 120);
-    }
+    const byValue = Object.fromEntries(radios.map((r) => [r.value, r.disabled]));
+    expect(byValue).toEqual({ '08:00-10:00': true, '10:00-12:00': true, '12:00-15:00': true, '15:00-18:00': false, '18:00-20:00': false });
   });
 });

@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { FLOWER_PRODUCT_SLUG_PREFIX } from '@tubutree/shared-types';
 import {
   LVEB_ORIGIN,
@@ -47,7 +48,7 @@ export async function crawlLveb(fetchText: FetchText, onProgress?: (msg: string)
       try {
         res = await get(url);
       } catch (e) {
-        failures.push({ url, reason: (e as Error).message });
+        failures.push({ url, reason: safeErrorText(e) });
         break;
       }
       if (res.status !== 200) {
@@ -78,7 +79,7 @@ export async function crawlLveb(fetchText: FetchText, onProgress?: (msg: string)
       if (!p) failures.push({ url, reason: 'không có dữ liệu Product' });
       else products.push({ ...p, collectionSlugs: colls });
     } catch (e) {
-      failures.push({ url, reason: (e as Error).message });
+      failures.push({ url, reason: safeErrorText(e) });
     }
   }
   return { collections, products, failures };

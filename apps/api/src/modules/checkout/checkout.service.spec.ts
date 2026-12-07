@@ -1863,6 +1863,32 @@ describe('CheckoutService — SP ngừng bán (C-007, Q-14)', () => {
     });
   });
 
+  describe('giỏ rỗng sau lần đặt trước: gửi lại (có flower hoặc giftWrap) trả đơn vừa đặt, không 400 sai', () => {
+    const giftOn = { get: jest.fn(async (k: string, fb?: unknown) => (k === 'checkout.gift_wrap_enabled' ? true : fb)) };
+    const recentOrder = async (extra: Record<string, unknown>) => {
+      const b = build({ cartData: { ...CART, items: [], subtotal: 0 }, systemConfig: giftOn });
+      const { id: _id, userId: _u, ...snapshot } = ADDRESS;
+      (b.prisma.order as unknown as { findFirst: jest.Mock }).findFirst = jest.fn().mockResolvedValue({
+        id: 'o-prev', code: 'TUBU1', checkoutGroup: null, paymentMethod: 'COD', total: 100, shippingAddress: snapshot, hasRecyclingPickup: false,
+      });
+      (b.prisma.order.findUniqueOrThrow as jest.Mock).mockResolvedValue({ id: 'o-prev', items: [] });
+      const res = await b.svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', ...extra } as never, 'idem-key-empty-1');
+      return { res, orderCreate: b.orderCreate };
+    };
+
+    it('giftWrap=true: trả đơn vừa đặt (trước đây 400 "Gói quà chưa dùng được")', async () => {
+      const { res, orderCreate } = await recentOrder({ giftWrap: { message: 'Chúc Tết' } });
+      expect(res.id).toBe('o-prev');
+      expect(orderCreate).not.toHaveBeenCalled();
+    });
+
+    it('có phần flower: không 400 "thông tin giao hoa chỉ dùng cho đơn hoa", trả đơn vừa đặt', async () => {
+      const { res, orderCreate } = await recentOrder({ flower: { recipientName: 'Lan', recipientPhone: '0912345678', deliverySlot: '10:00-12:00', deliveryDate: '2026-12-08' } });
+      expect(res.id).toBe('o-prev');
+      expect(orderCreate).not.toHaveBeenCalled();
+    });
+  });
+
   it('SP bị gỡ sau khi tính giá: kiểm lại trong tx thấy thiếu → rollback trước khi giữ kho/tạo đơn', async () => {
     const { svc, prisma, orderCreate, executeRaw } = build();
     (prisma.variation.findMany as jest.Mock).mockResolvedValueOnce([]);

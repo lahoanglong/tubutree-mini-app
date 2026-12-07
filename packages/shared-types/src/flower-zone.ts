@@ -63,6 +63,8 @@ const CONTROL = /[\u0000-\u0009\u000B-\u001F\u007F]/;
 
 // Ký tự đảo chiều chữ và độ rộng 0: không hiện ra nhưng đổi cách màn admin/MSS vẽ tên, nên bỏ khỏi giá trị lưu.
 const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
+// Lời chúc giữ ZWJ (U+200D): bỏ nó thì emoji ghép (gia đình, cặp đôi) in thành nhiều emoji rời. Tên người nhận vẫn bỏ ZWJ.
+const INVISIBLE_CARD = /[\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
 
 const vnToday = (now: Date) => new Date(now.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
 const addDays = (ymd: string, n: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -88,7 +90,7 @@ export function flowerSlotAvailable(date: string, slot: string, now: Date = new 
  */
 export function normalizeFlowerInput(input: FlowerOrderInput | null | undefined): FlowerOrderValue | null {
   if (!input) return null;
-  const card = (input.cardMessage ?? '').replace(INVISIBLE, '').replace(/\r\n/g, '\n').trim();
+  const card = (input.cardMessage ?? '').replace(INVISIBLE_CARD, '').replace(/\r\n/g, '\n').trim();
   const name = (input.recipientName ?? '').replace(INVISIBLE, '').trim().replace(/\s+/g, ' ');
   const phone = normalizeVnPhoneInput(input.recipientPhone ?? '');
   const slot = input.deliverySlot ?? '';
@@ -106,7 +108,7 @@ export function normalizeFlowerInput(input: FlowerOrderInput | null | undefined)
 
 export function validateFlowerOrder(input: FlowerOrderInput, now: Date = new Date()): FlowerOrderResult {
   const errors: Partial<Record<FlowerOrderField, string>> = {};
-  const card = (input.cardMessage ?? '').replace(INVISIBLE, '').replace(/\r\n/g, '\n').trim();
+  const card = (input.cardMessage ?? '').replace(INVISIBLE_CARD, '').replace(/\r\n/g, '\n').trim();
   if ([...card].length > CARD_MESSAGE_MAX) errors.cardMessage = `Lời chúc tối đa ${CARD_MESSAGE_MAX} ký tự.`;
   else if (CONTROL.test(card)) errors.cardMessage = 'Lời chúc có ký tự không hợp lệ.';
 
@@ -175,7 +177,7 @@ export function composeFlowerNote(v: FlowerOrderValue): string {
   const parts = [
     `[HOA] Giao ${v.deliveryDate} khung ${v.deliverySlot.replace('-', '–')}`,
     `người nhận ${v.recipientName} ${v.recipientPhone}`,
-    v.cardMessage ? `thiệp: «${v.cardMessage.replace(/\n/g, ' / ')}»` : 'không thiệp',
+    v.cardMessage ? `thiệp: «${v.cardMessage.replace(/[«»]/g, '"').replace(/\n/g, ' / ')}»` : 'không thiệp',
     v.photoBeforeDelivery ? 'gửi ảnh hoa trước khi giao' : null,
   ];
   return parts.filter(Boolean).join('; ');

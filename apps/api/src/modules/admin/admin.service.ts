@@ -107,7 +107,7 @@ import { loadCampaignOps } from './campaign-ops';
 import { loadCampaignWatch } from './campaign-watch';
 import { loadCommandCenter } from './command-center';
 import { activeRemovals, matchOf, reviewIdsWithRemovals, suspectReviewIds, type ReviewMatchFilter } from './review-image-moderation';
-import { maskPhone, maskPhoneKeepLast3, maskVnPhonesInText } from '../../common/mask-pii';
+import { hideFlowerCardInNote, maskPhone, maskPhoneKeepLast3, maskVnPhonesInText } from '../../common/mask-pii';
 import { staffNoteViews } from './order-staff-note.service';
 import { flashAddBlock } from '../flash-sale/flash-sale-messages';
 import { flashHiddenReason, readFlashBounds } from '../flash-sale/flash-hidden';
@@ -192,9 +192,6 @@ function pancakeCodeChanged(current: string | null) {
  * Nút "Đã nhận tiền" (confirmOrderPayment) có tác dụng: đơn lẻ chuyển khoản còn UNPAID và chưa huỷ/trả.
  * Đơn đại lý đi panel riêng (DealerPaymentPanel / confirmDealerOrderPayment).
  */
-/** Dòng ghi chú đơn hoa (`composeFlowerNote`) kèm lời chúc in thiệp: người xem bị giới hạn không đọc lời chúc riêng tư. */
-const FLOWER_NOTE_CARD = /thiệp: «[^»]*»/g;
-
 /** `shippingAddress.flower` của đơn hoa: che SĐT người nhận và ẩn lời chúc (tin nhắn riêng), giữ tên, ngày và khung giờ giao để xử lý đơn. */
 function maskFlowerOf(flower: unknown): { flower?: Record<string, unknown> } {
   if (!flower || typeof flower !== 'object' || Array.isArray(flower)) return {};
@@ -228,7 +225,7 @@ export function maskOrderPhones<
     ...o,
     ...(o.user ? { user: { ...o.user, phone: o.user.phone ? maskPhoneKeepLast3(o.user.phone) : o.user.phone } } : {}),
     ...(addr ? { shippingAddress: { ...addr, ...(typeof addr.phone === 'string' ? { phone: maskPhoneKeepLast3(addr.phone) } : {}), ...maskFlowerOf(addr.flower) } } : {}),
-    ...(o.note ? { note: maskVnPhonesInText(o.note).replace(FLOWER_NOTE_CARD, 'thiệp: «đã ẩn»') } : {}),
+    ...(o.note ? { note: hideFlowerCardInNote(maskVnPhonesInText(o.note)) } : {}),
     ...(o.endCustomerKey ? { endCustomerKey: maskPhoneKeepLast3(o.endCustomerKey) } : {}),
     ...(o.guestPhone ? { guestPhone: maskPhoneKeepLast3(o.guestPhone) } : {}),
     ...(o.cancellation?.note ? { cancellation: { ...o.cancellation, note: maskVnPhonesInText(o.cancellation.note) } } : {}),
