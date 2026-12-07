@@ -185,4 +185,17 @@ describe('VouchersService real-user + batching (real Postgres)', () => {
     expect(birthday).toEqual([1, 0, 0]);
     expect(milestone).toEqual([1, 0, 0]);
   });
+
+  it('(i) welcome: user isBlocked trong 24h không nhận ở đường ngay (cả becameRealNow) lẫn cron; user thường nhận 1 mã', async () => {
+    const normal = await zaloUser();
+    const blocked = await createUser(prisma, { zaloId: `${Date.now()}${randCode(8)}`, isBlocked: true });
+
+    expect(await vouchers.grantWelcomeNow(blocked.id)).toBe(false);
+    expect(await vouchers.grantWelcomeNow(blocked.id, { becameRealNow: true })).toBe(false);
+    await vouchers.welcomeVouchers();
+    await vouchers.welcomeVouchers();
+
+    const counts = await Promise.all([normal, blocked].map((u) => couponsOf(u.id, 'WELCOME').then((c) => c.length)));
+    expect(counts).toEqual([1, 0]);
+  });
 });

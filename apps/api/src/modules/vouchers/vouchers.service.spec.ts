@@ -872,12 +872,6 @@ function queryDates(prisma: PrismaService): Date[][] {
   );
 }
 
-/**
- * `grant()` trả false ngay với user đã cấp (code coupon tất định theo userId), nên một lô 200 cố
- * định phần lớn là người đã cấp từ lượt trước. Chiến dịch kéo 1.000 đăng ký trong một giờ khiến
- * 800 người mới chỉ leo lên top-200 khi lứa cũ rời cửa sổ 24h — mà cả nhóm rời gần như cùng lúc.
- * Hàng trăm khách mới không bao giờ nhận voucher, không lỗi nào được ghi.
- */
 describe('P-T-WELCOME-BLOCKED: cron welcome không cấp cho tài khoản bị khoá', () => {
   it('truy vấn quét user lọc isBlocked: false cùng role CUSTOMER và chưa gộp', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
@@ -887,6 +881,12 @@ describe('P-T-WELCOME-BLOCKED: cron welcome không cấp cho tài khoản bị k
   });
 });
 
+/**
+ * `grant()` trả false ngay với user đã cấp (code coupon tất định theo userId), nên một lô 200 cố
+ * định phần lớn là người đã cấp từ lượt trước. Chiến dịch kéo 1.000 đăng ký trong một giờ khiến
+ * 800 người mới chỉ leo lên top-200 khi lứa cũ rời cửa sổ 24h — mà cả nhóm rời gần như cùng lúc.
+ * Hàng trăm khách mới không bao giờ nhận voucher, không lỗi nào được ghi.
+ */
 describe('VouchersService.welcomeVouchers — quét hết cửa sổ 24h', () => {
   it('1000 user mới → quét qua nhiều trang bằng cursor, không dừng ở 200', async () => {
     const ids = Array.from({ length: 1000 }, (_, i) => ({ id: `u${String(i).padStart(4, '0')}` }));
