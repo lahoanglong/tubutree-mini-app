@@ -434,7 +434,7 @@ function MemberCardSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title="Thẻ Thành Viên Tubu"
+      title="Thẻ thành viên Tubu"
       footer={
         <button type="button" onClick={onClose} className={`${miniBtnSecondary} w-full`}>
           Đóng
@@ -468,7 +468,7 @@ function MemberCardSheet({
               <span className="font-mono text-lg font-bold tracking-widest text-stone-900">{card.memberCode}</span>
               <button type="button" onClick={() => void copy()} className={`${ui.btnText} tubu-press gap-1 text-forest-700 no-underline`}>
                 <Copy className="h-4 w-4" aria-hidden="true" />
-                {copied ? 'Đã chép' : 'Chép'}
+                {copied ? 'Đã sao chép' : 'Sao chép'}
               </button>
             </div>
             <div role="status" className="text-caption">

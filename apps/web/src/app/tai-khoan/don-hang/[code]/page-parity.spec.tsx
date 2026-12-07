@@ -173,7 +173,7 @@ describe('chi tiết đơn web — mốc thời gian và Điểm Xanh', () => {
 
   it('đã trả hàng: số điểm thực thu của API thắng; chưa có thì cộng phần thu hồi của các phiếu đã duyệt, ghi "tối đa"', async () => {
     mocks.order = { ...ORDER, status: 'DELIVERED', pointsEarned: 50, pointsReturnReversed: 20 };
-    expect(text((await mount()).container)).toContain('Đã cộng +50, đã thu lại 20 điểm do trả hàng');
+    expect(text((await mount()).container)).toContain('Đã cộng +50 Điểm Xanh, đã thu lại 20 điểm do trả hàng');
     mounted.forEach((m) => m.unmount());
     mounted = [];
     mocks.order = { ...ORDER, status: 'DELIVERED', pointsEarned: 50 };
@@ -182,7 +182,7 @@ describe('chi tiết đơn web — mốc thời gian và Điểm Xanh', () => {
       { id: 'r2', orderId: 'o1', status: 'REJECTED', pointsReversed: 99, reason: 'x', createdAt: '2026-10-04T00:00:00Z' },
       { id: 'r3', orderId: 'khac', status: 'APPROVED', pointsReversed: 99, reason: 'x', createdAt: '2026-10-04T00:00:00Z' },
     ];
-    expect(text((await mount()).container)).toContain('Đã cộng +50, đã thu lại tối đa 10 do trả hàng');
+    expect(text((await mount()).container)).toContain('Đã cộng +50 Điểm Xanh, đã thu lại tối đa 10 điểm do trả hàng');
   });
 
   it('đơn cũ chỉ có tổng giảm giá: nói số điểm đã dùng nằm trong dòng giảm giá', async () => {

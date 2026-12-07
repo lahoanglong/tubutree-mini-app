@@ -528,7 +528,7 @@ describe('/tai-khoan/diem-xanh — thẻ thành viên số', () => {
   it('mở thẻ: QR mã hoá đúng memberCode, mã gõ tay được, tổng hai lô và lời nhắc theo cờ backend', async () => {
     await open();
     const dialog = document.querySelector('[role="dialog"]')!;
-    expect(dialog.textContent).toContain('Thẻ Thành Viên Tubu');
+    expect(dialog.textContent).toContain('Thẻ thành viên Tubu');
     expect(dialog.textContent).toContain('TUBUAN123');
     expect(dialog.textContent).toContain('Hạng Mầm Xanh · 1.800 Điểm Xanh');
     expect(dialog.textContent).toContain('Đưa mã QR này cho thu ngân');
@@ -542,26 +542,26 @@ describe('/tai-khoan/diem-xanh — thẻ thành viên số', () => {
     expect(document.querySelector('[role="dialog"]')!.textContent).toContain('chỉ tích khi mua online');
   });
 
-  it('chép mã thành công: báo "Đã sao chép", nút đổi thành "Đã chép"', async () => {
+  it('chép mã thành công: báo "Đã sao chép", nút đổi thành "Đã sao chép"', async () => {
     const writeText = vi.fn(async () => undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     await open();
-    click(byText(document.body, 'button', 'Chép'));
+    click(byText(document.body, 'button', 'Sao chép'));
     await flush();
     expect(writeText).toHaveBeenCalledWith('TUBUAN123');
     expect(document.querySelector('[role="dialog"] [role="status"]')?.textContent).toContain('Đã sao chép mã thành viên');
-    expect(byText(document.body, 'button', 'Đã chép')).not.toBeNull();
+    expect(byText(document.body, 'button', 'Đã sao chép')).not.toBeNull();
   });
 
   it('W40A: nút "Chép" co khi nhấn (tubu-press như nút chép của Mini App)', async () => {
     await open();
-    expect(byText(document.body, 'button', 'Chép')!.className).toContain('tubu-press');
+    expect(byText(document.body, 'button', 'Sao chép')!.className).toContain('tubu-press');
   });
 
   it('chép không được: báo lỗi, không báo "Đã sao chép"', async () => {
     vi.stubGlobal('navigator', { clipboard: { writeText: async () => Promise.reject(new Error('denied')) } });
     await open();
-    click(byText(document.body, 'button', 'Chép'));
+    click(byText(document.body, 'button', 'Sao chép'));
     await flush();
     const dialog = document.querySelector('[role="dialog"]')!;
     expect(dialog.textContent).toContain('Không sao chép được — hãy đọc mã cho nhân viên.');
