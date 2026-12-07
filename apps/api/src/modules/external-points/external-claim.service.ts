@@ -368,9 +368,10 @@ export class ExternalClaimService {
         id: r.id,
         kind: r.kind,
         channel: o.channel,
-        maskedCode: maskClaimCode(o.trackingCode),
+        maskedCode: maskClaimCode(o.trackingCode || r.claimedCode),
         state: r.state,
-        points: r.state === 'REVIEW' && r.points === 0 ? null : r.points,
+        // REVIEW chưa có quyết định: không trả điểm (khách không được hứa số điểm trước khi nhân viên duyệt).
+        points: r.state === 'REVIEW' ? null : r.points,
         expectedCreditAt: open && o.status === 'DELIVERED' && o.deliveredAt ? new Date(o.deliveredAt.getTime() + cfg.pendingDays * DAY_MS).toISOString() : null,
         creditedAt: r.creditedAt?.toISOString() ?? null,
         holdUntil: r.holdUntil?.toISOString() ?? null,

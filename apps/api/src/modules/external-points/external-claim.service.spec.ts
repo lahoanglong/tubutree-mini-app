@@ -1,3 +1,4 @@
+import { maskClaimCode } from './external-points-rate';
 import { HttpException } from '@nestjs/common';
 import { PHONE_CONFIRM_RESULTS, PHONE_CONFIRM_WEAK_REVIEW_REASON, PHONE_CONFIRMED_NOTE, PHONE_MISMATCH_REVIEW_REASON } from './external-claim.rules';
 import { ExternalClaimService, LOCK_COUNTED_RESULTS } from './external-claim.service';
@@ -859,6 +860,37 @@ describe('W361d: listMine xếp ổn định khi nhiều claim cùng createdAt',
     await svc.listMine('u1', 1, 10, 'SCAN', new Date('2026-11-28T10:00:00Z'));
     const first = (tx.externalPointsClaim.findMany as jest.Mock).mock.calls.find((c) => c[0]?.where?.userId === 'u1');
     expect(first![0].orderBy).toEqual([{ createdAt: 'desc' }, { id: 'desc' }]);
+  });
+});
+
+describe('W361b-r14: listMine với claim REVIEW và claim quét không có mã vận đơn', () => {
+  it('REVIEW không trả số điểm dù points > 0; mã che lấy claimedCode khi đơn chưa có mã vận đơn', async () => {
+    const { svc, tx } = build({ config: flagOn });
+    const now = new Date('2026-11-28T10:00:00Z');
+    const row = (id: string, over: Record<string, unknown>) => ({
+      id,
+      kind: 'SCAN',
+      state: 'REVIEW',
+      points: 3_000,
+      claimedCode: 'SPXVN0123456789',
+      decidedById: null,
+      reviewReason: 'Giá trị đơn vượt ngưỡng tự duyệt',
+      creditedAt: null,
+      holdUntil: null,
+      createdAt: now,
+      externalOrder: { channel: 'shopee', trackingCode: null, status: 'OPEN', deliveredAt: null, phone: null, phoneMask: null },
+      ...over,
+    });
+    (tx.externalPointsClaim.findMany as jest.Mock).mockImplementation(async (args: { where: { userId?: string } }) =>
+      args.where.userId ? [row('c1', {}), row('c2', { state: 'PENDING', reviewReason: null })] : [],
+    );
+    (tx.externalClaimAttempt.findMany as jest.Mock).mockResolvedValue([]);
+    const res = await svc.listMine('u1', 1, 10, 'SCAN', now);
+    const [review, pending] = res.data;
+    expect(review!.points).toBeNull();
+    expect(pending!.points).toBe(3_000);
+    expect(review!.maskedCode).not.toBe('');
+    expect(review!.maskedCode).toBe(maskClaimCode('SPXVN0123456789'));
   });
 });
 
