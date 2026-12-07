@@ -36,9 +36,10 @@ function pendingDetail(c: Record<string, unknown>): string | null {
   const days = str(c.days, DAYS);
   const date = str(c.date, DATE);
   const expected = str(c.expectedDate, ISO_DATE)?.match(ISO_DATE);
-  if (days && date) return `Còn ${days} ngày, hết hạn ${date}`;
-  if (days) return `Còn ${days} ngày`;
-  if (date) return `Hết hạn ${date}`;
+  // `days` là cửa sổ nhắc (không phải số ngày còn lại) và `date` là mốc hết hạn SỚM NHẤT của một lô điểm, không phải của toàn bộ điểm.
+  if (days && date) return `Trong ${days} ngày tới, sớm nhất hết hạn ${date}`;
+  if (days) return `Trong ${days} ngày tới`;
+  if (date) return `Sớm nhất hết hạn ${date}`;
   if (expected) return `Dự kiến cộng ngày ${expected[3]}/${expected[2]}/${expected[1]}`;
   return null;
 }

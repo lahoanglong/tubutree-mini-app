@@ -19,7 +19,7 @@ describe('NotificationCardView (web)', () => {
   it('vẽ con số lớn và chi tiết, không ảnh, không link', () => {
     const c = mount({ kind: 'points', state: 'expiring', title: 'T', points: '50', days: '7', date: '12/12/2026' });
     expect(c.textContent).toContain('50 điểm');
-    expect(c.textContent).toContain('Còn 7 ngày, hết hạn 12/12/2026');
+    expect(c.textContent).toContain('Trong 7 ngày tới, sớm nhất hết hạn 12/12/2026');
     expect(c.querySelector('img, a, button')).toBeNull();
     expect(c.querySelector('[data-testid="notification-card"]')?.getAttribute('data-card-kind')).toBe('points');
   });

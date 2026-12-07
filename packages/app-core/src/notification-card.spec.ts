@@ -31,9 +31,9 @@ describe('notificationCardView', () => {
   });
 
   it('thẻ điểm sắp hết hạn: số ngày và ngày hết hạn', () => {
-    expect(notificationCardView({ kind: 'points', state: 'expiring', title: 'T', points: '50', days: '7', date: '12/12/2026' })?.detail).toBe('Còn 7 ngày, hết hạn 12/12/2026');
-    expect(notificationCardView({ kind: 'points', state: 'expiring', title: 'T', points: '50', days: '7' })?.detail).toBe('Còn 7 ngày');
-    expect(notificationCardView({ kind: 'points', state: 'expiring', title: 'T', points: '50', date: '12/12/2026' })?.detail).toBe('Hết hạn 12/12/2026');
+    expect(notificationCardView({ kind: 'points', state: 'expiring', title: 'T', points: '50', days: '7', date: '12/12/2026' })?.detail).toBe('Trong 7 ngày tới, sớm nhất hết hạn 12/12/2026');
+    expect(notificationCardView({ kind: 'points', state: 'expiring', title: 'T', points: '50', days: '7' })?.detail).toBe('Trong 7 ngày tới');
+    expect(notificationCardView({ kind: 'points', state: 'expiring', title: 'T', points: '50', date: '12/12/2026' })?.detail).toBe('Sớm nhất hết hạn 12/12/2026');
   });
 
   it('thẻ đơn: mã đơn là con số lớn', () => {
