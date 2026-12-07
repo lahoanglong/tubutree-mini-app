@@ -51,8 +51,8 @@ const kindLabel = (kind: ExternalOrderSource | 'APP', channel: string | null) =>
  * Đơn Pancake không đặt trong app (đơn sàn Shopee/Lazada/TikTok, đơn chat/điện thoại), chỉ xem. Chưa cộng điểm cho đơn nào.
  * Bảng "Nguồn đã thấy" cho chủ shop biết khoá nguồn nào đang rơi vào "Chưa biết" để điền `pancake.order_source_map` ở tab Cấu hình.
  */
-export function ExternalOrdersTab({ isAdmin }: { isAdmin: boolean }) {
-  const [typed, setTyped] = useState(() => readSearchFor('externalOrders'));
+export function ExternalOrdersTab({ isAdmin, ownerId }: { isAdmin: boolean; ownerId?: string }) {
+  const [typed, setTyped] = useState(() => readSearchFor('externalOrders', ownerId));
   const [source, setSource] = useState(() => readUrlChoice<ExternalOrderSource | ''>('source', Object.keys(SOURCE_LABEL) as ExternalOrderSource[], ''));
   const [status, setStatus] = useState(() => readUrlChoice<ExternalOrderStatus | ''>('status', Object.keys(STATUS_LABEL) as ExternalOrderStatus[], ''));
   const q = useDebounced(typed.trim(), 300);

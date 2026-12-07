@@ -103,6 +103,41 @@ describe('AuthProvider — khôi phục phiên (BUYERWEB-2)', () => {
     expect(localStorage.getItem('tubu_recent_searches_owner')).toBeNull();
   });
 
+  it('khôi phục ra tài khoản khác chủ chuỗi tìm của Quản trị: chuỗi của người trước bị xoá, chủ thành tài khoản mới', async () => {
+    setSessionMarker();
+    sessionStorage.clear();
+    sessionStorage.setItem('tubu-admin-search:orders', '0912345678');
+    sessionStorage.setItem('tubu-admin-search:returns', 'Nguyễn Thị Hoa');
+    sessionStorage.setItem('tubu-admin-search-owner', 'u0');
+    mocks.restoreSession.mockResolvedValueOnce({ kind: 'ok', data: { accessToken: 'at', user: USER } });
+    await mount();
+    expect(sessionStorage.getItem('tubu-admin-search:orders')).toBeNull();
+    expect(sessionStorage.getItem('tubu-admin-search:returns')).toBeNull();
+    expect(sessionStorage.getItem('tubu-admin-search-owner')).toBe('u1');
+  });
+
+  it('khôi phục ra đúng tài khoản chủ chuỗi tìm (F5): giữ chuỗi', async () => {
+    setSessionMarker();
+    sessionStorage.clear();
+    sessionStorage.setItem('tubu-admin-search:orders', 'TB7K4M');
+    sessionStorage.setItem('tubu-admin-search-owner', 'u1');
+    mocks.restoreSession.mockResolvedValueOnce({ kind: 'ok', data: { accessToken: 'at', user: USER } });
+    await mount();
+    expect(sessionStorage.getItem('tubu-admin-search:orders')).toBe('TB7K4M');
+  });
+
+  it('phiên hết hạn (401, không còn tài khoản): chuỗi tìm của Quản trị bị xoá', async () => {
+    setSessionMarker();
+    sessionStorage.clear();
+    sessionStorage.setItem('tubu-admin-search:orders', '0912345678');
+    sessionStorage.setItem('tubu-admin-search-owner', 'u1');
+    mocks.restoreSession.mockResolvedValueOnce({ kind: 'dead' });
+    await mount();
+    expect(text()).toBe('init|idle|-');
+    expect(sessionStorage.getItem('tubu-admin-search:orders')).toBeNull();
+    expect(sessionStorage.getItem('tubu-admin-search-owner')).toBeNull();
+  });
+
   it('mất kết nối lúc khôi phục (lỗi tạm): KHÔNG xoá lịch sử tìm', async () => {
     setSessionMarker();
     localStorage.setItem('tubu_recent_searches', JSON.stringify(['nước rửa']));

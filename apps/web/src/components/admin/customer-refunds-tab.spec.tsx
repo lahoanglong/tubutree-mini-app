@@ -6,6 +6,7 @@ import { CustomerRefundsPendingBadge, CustomerRefundsTab } from './customer-refu
 import { byText, click, confirmDialog, flush, mockFetch, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
 import type { AdminCustomerRefund } from '@/lib/admin-client';
 import { ApiError } from '@/lib/client-api';
+import { scopeAdminSearchesToUser } from '@/lib/admin-url-filters';
 import { markPaidFailure } from '@/lib/customer-refunds-admin';
 
 let mounted: Rendered[] = [];
@@ -1886,14 +1887,15 @@ describe('CustomerRefundsTab: bộ lọc và trang nằm trên URL', () => {
     window.history.replaceState(null, '', '/admin?tab=customerRefunds');
     const api = mockFetch(LIST([refund()]));
     vi.stubGlobal('fetch', vi.fn(api.fn));
-    const first = mount(<CustomerRefundsTab />);
+    scopeAdminSearchesToUser('u-admin');
+    const first = mount(<CustomerRefundsTab meId="u-admin" />);
     await flush();
     typeInto(searchBox(first.container), typedText);
     await settle();
     expect(window.location.search).toBe('?tab=customerRefunds');
     first.unmount();
     mounted = mounted.filter((m) => m !== first);
-    const again = mount(<CustomerRefundsTab />);
+    const again = mount(<CustomerRefundsTab meId="u-admin" />);
     await flush();
     expect(searchBox(again.container).value).toBe(typedText);
   });

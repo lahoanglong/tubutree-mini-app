@@ -5,7 +5,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Banknote, Check, ChevronDown, ChevronUp, Download, Recycle, Store, TreePine, Trophy } from 'lucide-react';
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { readSearchFor, readStoredSearch, readUrlChoice, rememberSearch, urlSearchValue, useSearchPersistence, useUrlParams } from '@/lib/admin-url-filters';
+import { readSearchFor, readStoredSearch, readUrlChoice, readUrlParam, rememberSearch, urlSearchValue, useSearchPersistence, useUrlParams } from '@/lib/admin-url-filters';
 import { useAuth } from '@/lib/auth-context';
 import { formatVnd } from '@/lib/shop-client';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
@@ -578,7 +578,7 @@ type OrdersUrlExtras = { status: string; invoice: InvoiceFilter | ''; queue: Ord
 const NO_ORDERS_URL_EXTRAS: OrdersUrlExtras = { status: '', invoice: '', queue: '', paymentUnlinked: '', guest: '', q: '', from: '', to: '' };
 const URL_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-function readUrlState(): { tab: Tab | null; recycling: RecyclingFilter | ''; pancake: PancakeFilter | ''; orders: OrdersUrlExtras } {
+function readUrlState(userId?: string): { tab: Tab | null; recycling: RecyclingFilter | ''; pancake: PancakeFilter | ''; orders: OrdersUrlExtras } {
   if (typeof window === 'undefined') return { tab: null, recycling: '', pancake: '', orders: NO_ORDERS_URL_EXTRAS };
   const sp = new URLSearchParams(window.location.search);
   const t = sp.get('tab');
@@ -589,7 +589,7 @@ function readUrlState(): { tab: Tab | null; recycling: RecyclingFilter | ''; pan
   const q = sp.get('queue');
   const pu = sp.get('paymentUnlinked');
   const g = sp.get('guest');
-  const qText = ((sp.get('q') ?? '').trim() || readStoredSearch('orders')).slice(0, 100);
+  const qText = ((sp.get('q') ?? '').trim() || readStoredSearch('orders', userId)).slice(0, 100);
   const fromDay = sp.get('from') ?? '';
   const toDay = sp.get('to') ?? '';
   return {
@@ -685,6 +685,19 @@ export default function AdminPage() {
       });
     }
   }, []);
+
+  // Chuỗi tìm đơn đã giữ trong tab chỉ đọc khi đã biết tài khoản và kho giữ đúng của tài khoản đó: lúc mount phiên chưa khôi phục xong,
+  // đọc sớm có thể đưa chuỗi của người dùng trước (đổi người trên tab nhân đôi) vào ô tìm và vào API.
+  const storedOrdersSeeded = useRef(false);
+  const userId = user?.id;
+  useEffect(() => {
+    if (storedOrdersSeeded.current || status !== 'authenticated' || !userId) return;
+    storedOrdersSeeded.current = true;
+    if (readUrlState().tab !== 'orders') return;
+    const stored = readStoredSearch('orders', userId).slice(0, 100);
+    if (!stored || (readUrlParam('q') ?? '').trim()) return;
+    setOrderSeed((prev) => ({ ...prev, search: prev?.search || stored, n: (prev?.n ?? 0) + 1 }));
+  }, [status, userId]);
 
   // Link mang tab bị cấm (vd KE_TOAN mở ?tab=users) vẫn hiện tab đầu được phép; sửa URL để link gửi tiếp và F5 không mang tab sai.
   // Chỉ chạm khi URL đang đúng là tab bị cấm và state đã nhận nó, để không ghi đè URL trước lượt khôi phục ở trên.
@@ -925,7 +938,7 @@ export default function AdminPage() {
           {active === 'commissionRates' && <CommissionRatesTab />}
           {active === 'productCategories' && <ProductCategoriesTab key={productsSeed?.n ?? 0} initialMissingImage={productsSeed?.view === 'missingImage'} initialUncategorized={productsSeed?.view === 'uncategorized'} canPairRefill={allowed.has('refillPairs')} />}
           {active === 'engagement' && <EngagementTab />}
-          {active === 'externalOrders' && <ExternalOrdersTab isAdmin={isAdmin} />}
+          {active === 'externalOrders' && <ExternalOrdersTab isAdmin={isAdmin} ownerId={user?.id} />}
           {active === 'externalClaims' && <ExternalClaimsTab key={externalSeed?.n ?? 0} seed={externalSeed} isAdmin={isAdmin} meId={user?.id} canAct={isAdmin || (accessQ.data?.staffPermissions ?? []).includes('CSKH')} />}
           {active === 'supportChat' && <SupportChatTab isAdmin={isAdmin} onOpenOrder={openOrderByCode} onOpenUserOrders={openUserOrders} />}
           {active === 'community' && <CommunityModerationTab key={communitySeed?.n ?? 0} initialView={communitySeed?.view} isAdmin={isAdmin} />}
@@ -956,6 +969,7 @@ export default function AdminPage() {
           )}
           {active === 'returns' && (
             <ReturnsTab
+              ownerId={user?.id}
               key={`${returnsSeed?.n ?? 0}-${returnsDefault}`}
               initialFilter={returnsSeed?.filter ?? returnsDefault}
               defaultFilter={returnsDefault}
@@ -2524,11 +2538,14 @@ const RETURNS_FILTER_LABELS: Record<ReturnsFilter, string> = {
 };
 
 function ReturnsTab({
+  ownerId,
   canReview = true,
   canReceive = true,
   initialFilter = 'REQUESTED',
   defaultFilter = 'REQUESTED',
 }: {
+  /** Tài khoản đang xem: chỉ chuỗi tìm đã giữ cho đúng tài khoản này mới được khôi phục. */
+  ownerId?: string;
   canReview?: boolean;
   canReceive?: boolean;
   initialFilter?: ReturnsFilter;
@@ -2540,7 +2557,7 @@ function ReturnsTab({
     const fromUrl = readUrlChoice('status', [...Object.keys(RETURNS_FILTER_LABELS).filter(Boolean), 'all'], '');
     return fromUrl === 'all' ? '' : fromUrl ? (fromUrl as ReturnsFilter) : initialFilter;
   });
-  const [searchInput, setSearchInput] = useState(() => readSearchFor('returns'));
+  const [searchInput, setSearchInput] = useState(() => readSearchFor('returns', ownerId));
   const search = useDebounced(searchInput.trim(), 300);
   useSearchPersistence('returns', search);
   useUrlParams({ status: filter === defaultFilter ? '' : filter || 'all', q: urlSearchValue(search) });

@@ -7,6 +7,7 @@ import { createQueryClient } from '@/lib/query-client';
 import AdminPage from './page';
 import { vnTodayKey } from '@/lib/admin-reports';
 import { isoToVnLocal } from '@/lib/admin-campaign-form';
+import { scopeAdminSearchesToUser } from '@/lib/admin-url-filters';
 import { answerConfirm, click, flush, mockFetch, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
 import { headingProblems, scrollRegionProblems, unlabeledFields, unnamedControls } from '@/test-utils/a11y';
 import { ADMIN_CONFIG_ROWS } from '@/test-utils/fixtures/admin-config-rows';
@@ -63,7 +64,7 @@ beforeAll(async () => {
 type FlashSaleMock = { id: string; title: string; startAt: string; endAt: string; isActive: boolean; items: unknown[] };
 
 const mocks = vi.hoisted(() => ({
-  auth: { user: { role: 'ADMIN' } as { role: string } | null, status: 'authenticated', initialized: true },
+  auth: { user: { id: 'u-admin', role: 'ADMIN' } as { id?: string; role: string } | null, status: 'authenticated', initialized: true },
   recycling: 0,
   pancake: 0,
   listOrders: vi.fn(),
@@ -421,7 +422,7 @@ const mount = async () => {
 };
 
 beforeEach(() => {
-  mocks.auth = { user: { role: 'ADMIN' }, status: 'authenticated', initialized: true };
+  mocks.auth = { user: { id: 'u-admin', role: 'ADMIN' }, status: 'authenticated', initialized: true };
   mocks.getPosCreditEnabled.mockReset().mockResolvedValue(true);
   mocks.recycling = 0;
   mocks.pancake = 0;
@@ -485,6 +486,8 @@ beforeEach(() => {
   mocks.userDetail.mockReset();
   window.history.replaceState(null, '', '/admin');
   window.sessionStorage.clear();
+  // Như AuthProvider sau khi khôi phục phiên: kho tìm đã giữ thuộc về tài khoản đang xem.
+  scopeAdminSearchesToUser('u-admin');
   // Mặc định menu chỉ mở nhóm đầu; các spec dưới đây cần thấy mọi mục nên mở sẵn mọi nhóm (gập/mở được thử ở admin-nav.spec).
   window.localStorage.setItem(
     'tubu_admin_nav_open',
@@ -1007,6 +1010,17 @@ describe('admin/page — hàng đợi "Cần xử lý Pancake"', () => {
     await flush();
     expect(window.location.search).toBe('?tab=orders');
     expect(mocks.listOrders).toHaveBeenLastCalledWith(1, undefined, undefined, undefined, 20, undefined, undefined, undefined, undefined, {});
+  });
+
+  it('F5 sang tài khoản B: chuỗi tìm của A không hiện ở ô và không gọi API', async () => {
+    window.sessionStorage.setItem('tubu-admin-search:orders', 'Nguyễn Thị Hoa');
+    window.sessionStorage.setItem('tubu-admin-search-owner', 'u-a');
+    mocks.auth = { user: { id: 'u-b', role: 'ADMIN' }, status: 'authenticated', initialized: true };
+    window.history.replaceState(null, '', '/admin?tab=orders');
+    const { container } = await mount();
+    const box = container.querySelector<HTMLInputElement>('input[type="search"]');
+    expect(box?.value ?? '').toBe('');
+    expect(JSON.stringify(mocks.listOrders.mock.calls)).not.toContain('Hoa');
   });
 
   it('đơn bị gắn cờ: huy hiệu ở dòng, chi tiết hiện lý do; "Đã xử lý" qua hộp xác nhận rồi gửi ghi chú', async () => {
@@ -4255,7 +4269,7 @@ describe('admin/page — Cộng đồng và hoá đơn VAT trên "Việc cần x
     cskh.unmount();
     mounted = [];
 
-    mocks.auth = { user: { role: 'ADMIN' }, status: 'authenticated', initialized: true };
+    mocks.auth = { user: { id: 'u-admin', role: 'ADMIN' }, status: 'authenticated', initialized: true };
     window.history.replaceState(null, '', '/admin?tab=community');
     const admin = await mount();
     click(published(admin.container));

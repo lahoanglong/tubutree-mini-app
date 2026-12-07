@@ -7,12 +7,16 @@ const PANCAKE_NUMBER = /^#\d{1,6}$/;
 const TRACKING_CODE = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9]{8,40}$/;
 // Dải số có hình SĐT di động VN (0/84 + đầu 3,5,7,8,9 + 8 số). Một SĐT gõ dính chữ ("sdt0912345678", "0912345678a") lọt TRACKING_CODE; mã vận đơn
 // có dải số kiểu này chỉ bị giữ trong tab thay vì lên URL (mất link gửi đồng nghiệp, không mất dữ liệu).
-const PHONE_SHAPED = /(?:^|[^0-9])(?:84|0)?[35789]\d{8}(?:[^0-9]|$)/;
+const PHONE_SHAPED = /(?:^|[^0-9])(?:(?:00)?(?:84)?0?[35789]\d{8}|0?2\d{9})(?:[^0-9]|$)/;
+// Mã bưu kiện chuẩn UPU S10 (VNPost/EMS: 2 chữ, 9 số, 2 chữ quốc gia): 9 số có thể trùng hình SĐT nhưng không phải SĐT.
+const UPU_S10 = /^[A-Z]{2}\d{9}[A-Z]{2}$/;
 
 export function isUrlSafeSearch(q: string): boolean {
   const s = q.trim();
   if (!s) return false;
-  return ANY_TUBU_ORDER_CODE_RE.test(s.toUpperCase()) || PANCAKE_NUMBER.test(s) || (TRACKING_CODE.test(s) && !PHONE_SHAPED.test(s));
+  if (UPU_S10.test(s.toUpperCase())) return true;
+  if (PHONE_SHAPED.test(s)) return false;
+  return ANY_TUBU_ORDER_CODE_RE.test(s.toUpperCase()) || PANCAKE_NUMBER.test(s) || TRACKING_CODE.test(s);
 }
 
 export const MAX_URL_PAGE = 1000;
@@ -51,13 +55,15 @@ export function scopeAdminSearchesToUser(userId: string | undefined) {
   }
 }
 
-/** Chuỗi tìm đã giữ của một tab ('' nếu không có). */
-export function readStoredSearch(tab: string): string {
-  return readStored(tab);
+/** Chuỗi tìm đã giữ của một tab cho đúng tài khoản `userId` ('' khi chưa biết tài khoản hoặc chủ đã lưu là người khác). */
+export function readStoredSearch(tab: string, userId: string | undefined): string {
+  return readStored(tab, userId);
 }
 
-function readStored(tab: string): string {
+function readStored(tab: string, userId: string | undefined): string {
+  if (!userId) return '';
   try {
+    if (window.sessionStorage.getItem(SEARCH_OWNER_KEY) !== userId) return '';
     return window.sessionStorage.getItem(storageKey(tab)) ?? '';
   } catch {
     return '';
@@ -89,10 +95,10 @@ export function readUrlPage(): number {
 }
 
 /** Ô tìm khi mở lại tab: mã trên URL (link gửi đồng nghiệp) trước, rồi chuỗi đã giữ trong tab trình duyệt này. */
-export function readSearchFor(tab: string): string {
+export function readSearchFor(tab: string, userId: string | undefined): string {
   if (typeof window === 'undefined') return '';
   const fromUrl = (readUrlParam('q') ?? '').trim().slice(0, 100);
-  return fromUrl || readStored(tab).slice(0, 100);
+  return fromUrl || readStored(tab, userId).slice(0, 100);
 }
 
 /** Giá trị `q` được phép ghi lên URL ('' nếu không phải mã). Gọi kèm `rememberSearch` để chuỗi còn lại không mất khi F5. */

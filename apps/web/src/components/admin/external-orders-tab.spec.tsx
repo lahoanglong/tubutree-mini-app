@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { scopeAdminSearchesToUser } from '@/lib/admin-url-filters';
 import { act } from 'react';
 import { ExternalOrdersTab } from './external-orders-tab';
 import { click, flush, mockFetch, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
@@ -177,7 +178,8 @@ describe('ExternalOrdersTab: bộ lọc nằm trên URL', () => {
       window.history.replaceState(null, '', '/admin?tab=externalOrders');
       window.sessionStorage.clear();
       stub();
-      const first = mount(<ExternalOrdersTab isAdmin />);
+      scopeAdminSearchesToUser('u-admin');
+      const first = mount(<ExternalOrdersTab isAdmin ownerId="u-admin" />);
       await flush();
       typeInto(first.container.querySelector<HTMLInputElement>('input[type="search"]')!, typedText);
       await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
@@ -185,7 +187,7 @@ describe('ExternalOrdersTab: bộ lọc nằm trên URL', () => {
       expect(window.location.search).toBe('?tab=externalOrders');
       first.unmount();
       mounted = mounted.filter((m) => m !== first);
-      const again = mount(<ExternalOrdersTab isAdmin />);
+      const again = mount(<ExternalOrdersTab isAdmin ownerId="u-admin" />);
       await flush();
       expect(again.container.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe(typedText);
     },

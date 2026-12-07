@@ -136,6 +136,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const restore = useCallback(async () => {
     const out = await restoreSession();
     if (out.kind === 'ok') {
+      // Đồng bộ, TRƯỚC setUser: tab Quản trị dựng cùng lượt render với tài khoản mới và đọc chuỗi tìm đã giữ; chuỗi của người khác phải đã sạch.
+      scopeAdminSearchesToUser((out.data as LoginResponse).user.id);
       setUser((out.data as LoginResponse).user);
       setStatus('authenticated');
       setSessionUnavailable(false);
@@ -250,6 +252,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (readGuestCart().length > 0) {
         await import('./guest-cart/after-login').then((m) => m.mergeGuestCartAfterLogin(qc)).catch(() => undefined);
       }
+      scopeAdminSearchesToUser(res.user.id);
       setUser(res.user);
       setStatus('authenticated');
       setSessionUnavailable(false);
@@ -293,6 +296,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     setAccessToken(res.accessToken);
     setSessionMarker();
+    scopeAdminSearchesToUser(res.user.id);
     setUser(res.user);
     // Hồ sơ, voucher chào mừng, Điểm Xanh, nhiệm vụ tuần đều đổi theo tài khoản vừa thành user thật.
     void qc.invalidateQueries();
