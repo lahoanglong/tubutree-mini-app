@@ -385,5 +385,8 @@ async function main() {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  main().then((code) => process.exit(code));
+  // Đặt exitCode thay vì process.exit(): stdout là pipe (test spawnSync, CI) thì exit ngay có thể cắt cụt dòng tổng kết cuối.
+  main().then((code) => {
+    process.exitCode = code;
+  });
 }
