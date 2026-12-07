@@ -1,5 +1,5 @@
 // Chụp 375px: trang danh sách Cẩm nang và các trang chi tiết bài sức khoẻ (headless), để chủ xem trước khi duyệt.
-// Dùng: WEB=http://localhost:3112 OUT=/tmp/waves/tubu/articles-shots node scripts/health-articles-shots.mjs [slug ...]
+// TOC_OPEN=1 mở mục lục trước khi chụp (điện thoại mặc định thu gọn). Dùng: WEB=http://localhost:3112 OUT=/tmp/waves/tubu/articles-shots node scripts/health-articles-shots.mjs [slug ...]
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
@@ -16,6 +16,7 @@ for (const t of targets) {
   const page = await ctx.newPage();
   const res = await page.goto(`${WEB}${t.path}`, { waitUntil: 'networkidle', timeout: 120_000 });
   await page.waitForTimeout(800);
+  if (process.env.TOC_OPEN === '1') await page.locator('[data-testid="article-toc"] button[aria-expanded]').first().click({ timeout: 3000 }).catch(() => {});
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const h1 = await page.locator('h1').first().innerText().catch(() => '(không có h1)');
   const file = `${OUT}/${t.name}.png`;
