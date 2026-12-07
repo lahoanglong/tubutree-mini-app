@@ -134,12 +134,16 @@ interface RowProps {
   liked: boolean;
   count: number;
   onLike: (id: string, on: boolean) => void;
-  onPosted: (status: 'PUBLISHED' | 'PENDING') => void;
+  onPosted: (status: 'PUBLISHED' | 'PENDING', inline?: boolean) => void;
+  /** Lỗi của lần Thích vừa rồi, chỉ truyền cho đúng bình luận bị lỗi: đầu khối có thể đã ngoài tầm nhìn. */
+  likeError: { id: string; text: string } | null;
   likeOf: (c: PublicComment) => { liked: boolean; count: number };
 }
 
-function CommentRow({ c, slug, authed, isReply, liked, count, onLike, onPosted, likeOf }: RowProps) {
+function CommentRow({ c, slug, authed, isReply, liked, count, onLike, onPosted, likeError, likeOf }: RowProps) {
   const [mode, setMode] = useState<'reply' | 'report' | null>(null);
+  // Lời xác nhận của câu trả lời nằm ở đây, không ở đầu khối: ô trả lời đóng ngay nên khách phải thấy kết quả tại chỗ.
+  const [sent, setSent] = useState<string | null>(null);
   return (
     <div data-testid={isReply ? 'comment-reply' : 'comment'} className="flex flex-col gap-1">
       <div className="flex flex-wrap items-baseline gap-x-2">
@@ -154,21 +158,23 @@ function CommentRow({ c, slug, authed, isReply, liked, count, onLike, onPosted, 
           {count > 0 ? ` · ${count.toLocaleString('vi-VN')}` : ''}
         </button>
         {authed && !isReply && (
-          <button type="button" className={link} onClick={() => setMode(mode === 'reply' ? null : 'reply')}>{C.reply}</button>
+          <button type="button" className={link} onClick={() => { setSent(null); setMode(mode === 'reply' ? null : 'reply'); }}>{C.reply}</button>
         )}
         {authed && (
           <button type="button" className={link} onClick={() => setMode(mode === 'report' ? null : 'report')}>{C.report}</button>
         )}
       </div>
+      {likeError?.id === c.id && <p role="alert" className={`m-0 ${ui.error}`}>{likeError.text}</p>}
+      {sent && <p role="status" className="m-0 text-sm text-stone-700">{sent}</p>}
       {mode === 'reply' && (
-        <Composer slug={slug} parentId={c.id} onCancel={() => setMode(null)} onDone={(s) => { setMode(null); onPosted(s); }} />
+        <Composer slug={slug} parentId={c.id} onCancel={() => setMode(null)} onDone={(st) => { setMode(null); setSent(st === 'PENDING' ? C.pending : C.posted); onPosted(st, true); }} />
       )}
       {mode === 'report' && <ReportForm id={c.id} onClose={() => setMode(null)} />}
       {c.replies.length > 0 && (
         <div className="mt-2 flex flex-col gap-3 border-l-2 border-stone-200 pl-3">
           {c.replies.map((r) => {
             const l = likeOf(r);
-            return <CommentRow key={r.id} c={r} slug={slug} authed={authed} isReply liked={l.liked} count={l.count} onLike={onLike} onPosted={onPosted} likeOf={likeOf} />;
+            return <CommentRow key={r.id} c={r} slug={slug} authed={authed} isReply liked={l.liked} count={l.count} onLike={onLike} onPosted={onPosted} likeError={likeError} likeOf={likeOf} />;
           })}
         </div>
       )}
@@ -189,7 +195,7 @@ export function ArticleComments({ slug }: { slug: string }) {
   const [sort, setSort] = useState<CommentSort>('new');
   const [notice, setNotice] = useState<Notice>(null);
   const [likes, setLikes] = useState<Record<string, { liked: boolean; count: number }>>({});
-  const [likeError, setLikeError] = useState<string | null>(null);
+  const [likeError, setLikeError] = useState<{ id: string; text: string } | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
 
   const listQ = useInfiniteQuery({
@@ -221,8 +227,8 @@ export function ArticleComments({ slug }: { slug: string }) {
     void qc.invalidateQueries({ queryKey: ['article-comments', slug] });
     void qc.invalidateQueries({ queryKey: ['article-comments-counts'] });
   };
-  const onPosted = (status: 'PUBLISHED' | 'PENDING') => {
-    setNotice({ kind: 'ok', text: status === 'PENDING' ? C.pending : C.posted });
+  const onPosted = (status: 'PUBLISHED' | 'PENDING', inline = false) => {
+    setNotice(inline ? null : { kind: 'ok', text: status === 'PENDING' ? C.pending : C.posted });
     refresh();
   };
   const onLike = async (id: string, on: boolean) => {
@@ -231,7 +237,7 @@ export function ArticleComments({ slug }: { slug: string }) {
       const r = await setCommentLike(coreHttp, id, on);
       setLikes((m) => ({ ...m, [id]: { liked: r.liked, count: r.count } }));
     } catch (e) {
-      setLikeError(actionErrorText(e));
+      setLikeError({ id, text: actionErrorText(e) });
     }
   };
 
@@ -275,7 +281,6 @@ export function ArticleComments({ slug }: { slug: string }) {
         ) : null}
       </div>
       {notice && <p role="status" className="mt-2 text-sm text-stone-700">{notice.text}</p>}
-      {likeError && <p role="alert" className={`mt-2 ${ui.error}`}>{likeError}</p>}
 
       {items.length === 0 ? (
         <p className="mt-4 text-sm text-stone-600">{C.empty}</p>
@@ -283,7 +288,7 @@ export function ArticleComments({ slug }: { slug: string }) {
         <div className="mt-4 flex flex-col gap-5">
           {items.map((c) => {
             const l = likeOf(c);
-            return <CommentRow key={c.id} c={c} slug={slug} authed={authed} liked={l.liked} count={l.count} onLike={onLike} onPosted={onPosted} likeOf={likeOf} />;
+            return <CommentRow key={c.id} c={c} slug={slug} authed={authed} liked={l.liked} count={l.count} onLike={onLike} onPosted={onPosted} likeError={likeError} likeOf={likeOf} />;
           })}
         </div>
       )}

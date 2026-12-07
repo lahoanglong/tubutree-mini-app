@@ -146,6 +146,46 @@ describe('hộp thông báo: nhóm, xoá tin đã đọc, xoá một tin (tubu-w
     expect(byText(container, 'button', 'Đơn TT001')).toBeNull();
   });
 
+  it('xoá một tin thất bại: chi tiết giữ mở, hiện lời báo trong chi tiết và tin còn trong danh sách; thử lại được', async () => {
+    const { ApiError } = await import('@/lib/client-api');
+    mocks.del.mockRejectedValueOnce(new ApiError('Máy chủ bận', 503, 'X'));
+    const { container } = await mount();
+    const d = await openRow(container, 'Đơn TT001');
+    click(byText(d, 'button', 'Xoá thông báo này') as HTMLElement);
+    await flush(6);
+    expect(dialog()).not.toBeNull();
+    expect(dialog()!.querySelector('[role="alert"]')?.textContent ?? '').not.toBe('');
+    expect(byText(container, 'button', 'Đơn TT001')).not.toBeNull();
+    click(byText(dialog()!, 'button', 'Xoá thông báo này') as HTMLElement);
+    await flush(6);
+    expect(mocks.del).toHaveBeenCalledTimes(2);
+    expect(dialog()).toBeNull();
+  });
+
+  it('xoá tin thất bại rồi mở tin khác: lời báo cũ không theo sang chi tiết mới', async () => {
+    const { ApiError } = await import('@/lib/client-api');
+    mocks.del.mockRejectedValueOnce(new ApiError('Máy chủ bận', 503, 'X'));
+    const { container } = await mount();
+    const d = await openRow(container, 'Đơn TT001');
+    click(byText(d, 'button', 'Xoá thông báo này') as HTMLElement);
+    await flush(6);
+    click(byText(dialog()!, 'button', 'Đóng') ?? (dialog()!.querySelector('[aria-label*="Đóng"]') as HTMLElement));
+    await flush(4);
+    const d2 = await openRow(container, '50 điểm Xanh');
+    expect(d2.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('"Xoá tin đã đọc" thất bại: tin còn nguyên, nút còn và có lời báo ngay cạnh', async () => {
+    const { ApiError } = await import('@/lib/client-api');
+    mocks.post.mockImplementation((path: string) => (path === '/me/notifications/clear-read' ? Promise.reject(new ApiError('Máy chủ bận', 503, 'X')) : Promise.resolve({})));
+    const { container } = await mount();
+    click(byText(container, 'button', 'Xoá tin đã đọc') as HTMLElement);
+    await flush(6);
+    expect(byText(container, 'button', '50 điểm Xanh')).not.toBeNull();
+    expect(byText(container, 'button', 'Xoá tin đã đọc')).not.toBeNull();
+    expect(container.querySelector('[data-notification-groups] + [role="alert"]')?.textContent ?? '').not.toBe('');
+  });
+
   it('thẻ "Giỏ hàng đang chờ bạn" (W152): API trả thẻ thì nằm sau thanh lọc nhóm và trên danh sách, tên thẻ là h2, nêu số món/tên và nút tới giỏ; cờ tắt hoặc API cũ thì không có thẻ', async () => {
     const CARD = { itemCount: 3, names: ['Dầu gội', 'Nước rửa chén'], since: '2026-12-03T03:00:00.000Z' };
     mocks.get.mockImplementation((path: string) => (path === '/cart/waiting' ? Promise.resolve({ card: CARD }) : Promise.resolve([ORDER_UNREAD, POINTS_READ])));

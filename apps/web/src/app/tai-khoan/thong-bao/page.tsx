@@ -152,9 +152,15 @@ export default function NotificationsPage() {
     qc.setQueryData<InfiniteData<NotificationDTO[], NotificationCursor | undefined>>(notificationsInfiniteQuery(coreHttp).queryKey, (old) =>
       old && { ...old, pages: old.pages.map((p) => p.filter((n) => !drop(n))) },
     );
+  // Lời lỗi của lệnh xoá nằm ở state riêng (như readAllError): `isError` chỉ bật sau `onSettled` (tới 4 giây) mà lời báo phải hiện ngay.
+  // Xoá một tin thì chi tiết còn mở nên lời báo nằm trong chi tiết; "Xoá tin đã đọc" thì nằm cạnh nút, không ở đầu trang.
+  const [deleteError, setDeleteError] = useState<{ id: string; message: string } | null>(null);
+  const [clearReadError, setClearReadError] = useState<string | null>(null);
   const deleteMut = useLockedMutation(
     {
       mutationFn: (id: string) => deleteNotification(coreHttp, id),
+      onMutate: () => setDeleteError(null),
+      onError: (err, id) => setDeleteError({ id, message: actionErrorText(err) }),
       onSuccess: (_res, id) => {
         removeFromCache((n) => n.id === id);
         setSelected((cur) => (cur?.id === id ? null : cur));
@@ -166,6 +172,8 @@ export default function NotificationsPage() {
   );
   const clearReadMut = useLockedMutation({
     mutationFn: () => clearReadNotifications(coreHttp),
+    onMutate: () => setClearReadError(null),
+    onError: (err) => setClearReadError(actionErrorText(err)),
     onSuccess: () => {
       removeFromCache((n) => n.status === 'READ');
       refetchIfListBusy();
@@ -327,6 +335,11 @@ export default function NotificationsPage() {
           </button>
         )}
       </div>
+      {clearReadError && (
+        <p role="alert" className={`mt-2 ${ui.error}`}>
+          {clearReadError}
+        </p>
+      )}
       {shown.length === 0 && (
         <p role="status" className="mt-4 rounded-card border border-stone-200 bg-stone-0 px-3 py-6 text-center text-sm text-stone-600" data-notification-group-empty>
           Chưa có thông báo nào trong nhóm này{notifQ.hasNextPage ? ' trong các tin đã tải. Bấm «Xem thêm» để tìm tin cũ hơn' : ''}.
@@ -386,6 +399,7 @@ export default function NotificationsPage() {
             n={selected}
             busy={reminderBusy}
             deleting={deleteMut.isPending}
+            error={deleteError?.id === selected.id ? deleteError.message : null}
             onDelete={() => deleteMut.mutate(selected.id)}
             onNavigate={() => setSelected(null)}
             onReorder={(to) => void openReorderReminder(selected, to)}
@@ -397,7 +411,7 @@ export default function NotificationsPage() {
   );
 }
 
-function Detail({ n, busy, deleting, onDelete, onNavigate, onReorder }: { n: NotificationDTO; busy: boolean; deleting: boolean; onDelete: () => void; onNavigate: () => void; onReorder: (fallbackTo: string) => void }) {
+function Detail({ n, busy, deleting, error, onDelete, onNavigate, onReorder }: { n: NotificationDTO; busy: boolean; deleting: boolean; error: string | null; onDelete: () => void; onNavigate: () => void; onReorder: (fallbackTo: string) => void }) {
   const m = notificationMeta(n.templateCode);
   const action = notificationAction(n.templateCode, n.payload.data);
   return (
@@ -425,6 +439,11 @@ function Detail({ n, busy, deleting, onDelete, onNavigate, onReorder }: { n: Not
         <Link href={action.to} onClick={onNavigate} className={`${ui.btnPrimary} w-full`}>
           {action.label}
         </Link>
+      )}
+      {error && (
+        <p role="alert" className={`text-center ${ui.error}`}>
+          {error}
+        </p>
       )}
       <button type="button" aria-busy={deleting || undefined} aria-disabled={deleting || undefined} onClick={onDelete} className={`${ui.btnText} self-center text-danger-fg`}>
         Xoá thông báo này

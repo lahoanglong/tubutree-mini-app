@@ -169,6 +169,49 @@ describe('ArticleComments', () => {
     expect(m.setCommentLike).toHaveBeenLastCalledWith(expect.anything(), 'c1', false);
   });
 
+  it('thích lỗi: lời báo nằm ngay trong bình luận bị lỗi, không ở đầu khối (danh sách dài thì đầu khối ngoài tầm nhìn)', async () => {
+    const { ApiError } = await import('@/lib/client-api');
+    m.fetchComments.mockResolvedValue(page([comment(), comment({ id: 'c2', body: 'Bình luận hai' })]));
+    m.setCommentLike.mockRejectedValue(new ApiError('Bạn thao tác nhanh quá, đợi một chút nhé.', 429, 'X'));
+    await mount();
+    click(r.container.querySelector('button[data-like="c2"]'));
+    await flush();
+    const rows = r.container.querySelectorAll('[data-testid="comment"]');
+    expect(rows[1]!.querySelector('[role="alert"]')!.textContent).toContain('nhanh quá');
+    expect(rows[0]!.querySelector('[role="alert"]')).toBeNull();
+    expect(r.container.querySelectorAll('[role="alert"]')).toHaveLength(1);
+  });
+
+  it('thích lỗi rồi thích bình luận khác thành công: lời báo cũ biến mất', async () => {
+    const { ApiError } = await import('@/lib/client-api');
+    m.fetchComments.mockResolvedValue(page([comment(), comment({ id: 'c2' })]));
+    m.setCommentLike.mockRejectedValueOnce(new ApiError('Bạn thao tác nhanh quá.', 429, 'X'));
+    await mount();
+    click(r.container.querySelector('button[data-like="c2"]'));
+    await flush();
+    expect(r.container.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    click(r.container.querySelector('button[data-like="c1"]'));
+    await flush();
+    expect(r.container.querySelectorAll('[role="alert"]')).toHaveLength(0);
+  });
+
+  it('trả lời gửi được: ô đóng và lời xác nhận hiện ngay trong bình luận được trả lời (chờ duyệt thì nói chờ duyệt)', async () => {
+    m.fetchComments.mockResolvedValue(page([comment(), comment({ id: 'c2', body: 'Bình luận hai' })]));
+    m.postComment.mockResolvedValue({ id: 'n1', status: 'PENDING' });
+    await mount();
+    click(r.container.querySelectorAll('[data-testid="comment"]')[1]!.querySelectorAll('button')[1] ?? null);
+    await flush();
+    typeInto(r.container.querySelector('textarea[data-comment-composer="c2"]'), 'Mình đồng ý');
+    await flush();
+    click(byText(r.container, 'button', C.replySubmit));
+    await flush();
+    expect(r.container.querySelector('textarea[data-comment-composer="c2"]')).toBeNull();
+    const rows = r.container.querySelectorAll('[data-testid="comment"]');
+    expect(rows[1]!.querySelector('[role="status"]')!.textContent).toContain(C.pending);
+    expect(rows[0]!.querySelector('[role="status"]')).toBeNull();
+    expect(r.container.querySelectorAll('[role="status"]')).toHaveLength(1);
+  });
+
   it('bình luận đã thích từ trước hiện đã bấm', async () => {
     m.fetchMyLikes.mockResolvedValue({ liked: ['c1'] });
     await mount();
