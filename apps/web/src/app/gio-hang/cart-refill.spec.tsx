@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
 
 const state = vi.hoisted(() => ({
@@ -73,6 +73,11 @@ const mount = async () => {
 };
 const link = (c: HTMLElement) => c.querySelector<HTMLButtonElement>('[data-testid="refill-swap-link"]');
 const buttonByText = (text: string) => Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.trim() === text) ?? null;
+
+// The sheet is a lazy chunk: a cold import under load outlasts flush(), so the first dialog test failed at random.
+beforeAll(async () => {
+  await import('@/components/ui/confirm-sheet');
+});
 
 beforeEach(() => {
   sessionStorage.clear();
