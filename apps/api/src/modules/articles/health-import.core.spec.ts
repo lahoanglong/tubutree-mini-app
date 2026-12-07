@@ -6,6 +6,7 @@ import {
   checkDbGate,
   databaseLabel,
   describeImport,
+  foldForMarker,
   frontMatterProblems,
   guardHealthArticle,
   isLocalDatabaseUrl,
@@ -155,6 +156,37 @@ describe('guard: chặn nhập', () => {
     expect(guardHealthArticle({ ...ok, bodyHtml: '<p>CẦN DUYỆT</p>' }, 'sạch').join()).toMatch(/CẦN DUYỆT/);
     expect(guardHealthArticle({ ...ok, sources: [{ label: 'CẦN DUYỆT', url: 'https://a.test' }] }, 'sạch').join()).toMatch(/CẦN DUYỆT/);
     expect(guardHealthArticle(ok, 'thân CẦN DUYỆT').join()).toMatch(/CẦN DUYỆT/);
+  });
+  it.each([
+    ['CẦN CHỦ DUYỆT', 'CẦN CHỦ DUYỆT'],
+    ['[CẦN CHỦ DUYỆT]', '[CẦN CHỦ DUYỆT]'],
+    ['NFD', 'CẦN DUYỆT'.normalize('NFD')],
+    ['NBSP', 'CẦN\u00A0DUYỆT'],
+    ['hai dấu cách', 'CẦN  DUYỆT'],
+    ['tab/xuống dòng', 'CẦN\tCHỦ\nDUYỆT'],
+    ['zero-width', 'CẦN\u200B DUYỆT'],
+    ['BOM trong chữ', 'C\uFEFFẦN DUYỆT'],
+    ['không dấu', 'CAN DUYET'],
+    ['không dấu, có CHU', 'can chu duyet'],
+    ['CHỜ DUYỆT', 'chờ duyệt'],
+    ['CHO DUYET', 'CHO DUYET'],
+  ])('dấu chờ duyệt biến thể %s bị chặn ở tiêu đề, mô tả, thân bài và nhãn nguồn', (_n, marker) => {
+    const { file: _f, warnings: _w, ...ok } = parseHealthArticle(file(), 'a.md');
+    expect(guardHealthArticle({ ...ok, title: `T ${marker}` }, 'sạch').join()).toMatch(/chờ duyệt/);
+    expect(guardHealthArticle({ ...ok, description: `D ${marker}` }, 'sạch').join()).toMatch(/chờ duyệt/);
+    expect(guardHealthArticle({ ...ok, bodyHtml: `<p>${marker}</p>` }, 'sạch').join()).toMatch(/chờ duyệt/);
+    expect(guardHealthArticle({ ...ok, sources: [{ label: marker, url: 'https://a.test' }] }, 'sạch').join()).toMatch(/chờ duyệt/);
+    expect(guardHealthArticle(ok, `thân ${marker}`).join()).toMatch(/chờ duyệt/);
+  });
+  it('chữ thường gặp không bị chặn nhầm (cần, duyệt riêng lẻ, "Chủ duyệt" không có CẦN)', () => {
+    const { file: _f, warnings: _w, ...ok } = parseHealthArticle(file(), 'a.md');
+    for (const t of ['Cần rửa tay trước khi ăn', 'Bài được duyệt kỹ', 'Căn bếp sạch, nên duyệt lại thói quen', 'chờ đợi 20 giây']) {
+      expect(guardHealthArticle({ ...ok, title: t }, 'sạch')).toEqual([]);
+    }
+  });
+  it('foldForMarker: NFC, bỏ rộng bằng không, gộp khoảng trắng', () => {
+    expect(foldForMarker('A\u200B  \u00A0B')).toBe('A B');
+    expect(foldForMarker('Ầ'.normalize('NFD'))).toBe('Ầ');
   });
   it('giá trị phần đầu kiểu khối YAML hoặc bọc ngoặc kép bị chặn', () => {
     for (const v of ['|', '>', '|-', '>-', '>+', '"Tiêu đề"', "'Tiêu đề'"]) {

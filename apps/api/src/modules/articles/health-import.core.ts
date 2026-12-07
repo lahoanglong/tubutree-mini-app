@@ -185,13 +185,18 @@ export function parseSources(sourcesText: string): HealthSource[] {
   return all.filter((s, i) => all.findIndex((t) => t.url === s.url) === i);
 }
 
+/** NFC, bỏ ký tự rộng bằng không, gộp mọi khoảng trắng (cả NBSP) thành một dấu cách: để dấu "chờ chủ duyệt" viết biến thể nào cũng bị bắt. */
+export const foldForMarker = (t: string): string => t.normalize('NFC').replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/gu, '').replace(/\s+/gu, ' ');
+/** "CẦN DUYỆT", "CẦN CHỦ DUYỆT", "CHỜ DUYỆT" (có hay không dấu), trên chữ đã `foldForMarker`. */
+export const REVIEW_MARKER = /C[ẦA]N(\s+CH[ỦU])?\s+DUY[ỆE]T|CH[ỜO]\s+DUY[ỆE]T/iu;
+
 const plainOf = (html: string): string => html.replace(/<[^>]+>/g, ' ');
 
 /** Mọi lý do chặn của một bài đã tách (rỗng = nhập được). Không đụng tới phần đầu nội bộ. */
 export function guardHealthArticle(a: Omit<ParsedHealthArticle, 'file' | 'warnings'>, rawBody: string): string[] {
   const problems: string[] = [];
   const reviewMarkerIn = [a.title, a.description, rawBody, a.bodyHtml, ...a.sources.map((s) => s.label)];
-  if (reviewMarkerIn.some((t) => /CẦN DUYỆT/iu.test(t))) problems.push('còn "CẦN DUYỆT" (tiêu đề, mô tả, thân bài hoặc nhãn nguồn)');
+  if (reviewMarkerIn.some((t) => REVIEW_MARKER.test(foldForMarker(t)))) problems.push('còn dấu chờ duyệt ("CẦN DUYỆT", "CẦN CHỦ DUYỆT", "CHỜ DUYỆT") ở tiêu đề, mô tả, thân bài hoặc nhãn nguồn');
   const publicText = [a.title, a.description, plainOf(a.bodyHtml), ...a.sources.map((s) => s.label)].join('\n');
   const hit = HEALTH_FORBIDDEN_WORDS.exec(publicText);
   if (hit) problems.push(`có chữ cấm "${hit[0]}"`);
