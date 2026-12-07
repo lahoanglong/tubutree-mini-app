@@ -390,6 +390,8 @@ export interface PublicConfig {
   sale1212Enabled?: boolean;
   /** Cờ `reviews.image_shrink_enabled`: nén tiếp ảnh đánh giá dự phòng tới dưới trần API. Thiếu khi API cũ → như tắt. */
   reviewImageShrinkEnabled?: boolean;
+  /** Cờ `checkout.trust_strip_enabled`: dải cam kết ở thanh toán (cùng nghĩa với app-core). Thiếu khi API cũ → tắt. */
+  checkoutTrustStrip?: boolean;
 }
 export const getPublicConfig = async () =>
   (await takePublicBlock('publicConfig')) ?? api.get<PublicConfig>('/config/public').then((r) => r.data);
