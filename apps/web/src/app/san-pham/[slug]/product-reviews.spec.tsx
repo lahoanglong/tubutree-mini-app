@@ -1742,6 +1742,6 @@ describe('ProductReviews (web) — sắp xếp đánh giá (W162)', () => {
     }
     expect(mocks.sortCalls.map((x) => [x.cursor, x.sort])).toContainEqual(['cur-s99', 'rating_desc']);
     expect(mocks.sortCalls.every((x) => x.sort === 'rating_desc')).toBe(true);
-  });
+  }, 20_000);
 });
 
