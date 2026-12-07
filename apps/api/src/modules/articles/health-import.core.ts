@@ -26,6 +26,8 @@ export interface ParsedHealthArticle {
   bodyHtml: string;
   sources: HealthSource[];
   productIds: string[];
+  /** Cú pháp markdown/nguồn mà bộ chuyển không hỗ trợ (hiện thành chữ thô trên trang). Không chặn nhập, chỉ báo. */
+  warnings: string[];
 }
 
 /** Một tệp không nhập được: nêu lý do cho người chạy sửa tệp. */
@@ -183,12 +185,18 @@ export function parseSources(sourcesText: string): HealthSource[] {
   return all.filter((s, i) => all.findIndex((t) => t.url === s.url) === i);
 }
 
+/** NFC, bỏ ký tự rộng bằng không, gộp mọi khoảng trắng (cả NBSP) thành một dấu cách: để dấu "chờ chủ duyệt" viết biến thể nào cũng bị bắt. */
+export const foldForMarker = (t: string): string => t.normalize('NFC').replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/gu, '').replace(/\s+/gu, ' ');
+/** "CẦN DUYỆT", "CẦN CHỦ DUYỆT", "CHỜ DUYỆT" (có hay không dấu), trên chữ đã `foldForMarker`. */
+export const REVIEW_MARKER = /C[ẦA]N(\s+CH[ỦU])?\s+DUY[ỆE]T|CH[ỜO]\s+DUY[ỆE]T/iu;
+
 const plainOf = (html: string): string => html.replace(/<[^>]+>/g, ' ');
 
 /** Mọi lý do chặn của một bài đã tách (rỗng = nhập được). Không đụng tới phần đầu nội bộ. */
-export function guardHealthArticle(a: Omit<ParsedHealthArticle, 'file'>, rawBody: string): string[] {
+export function guardHealthArticle(a: Omit<ParsedHealthArticle, 'file' | 'warnings'>, rawBody: string): string[] {
   const problems: string[] = [];
-  if (/CẦN DUYỆT/iu.test(rawBody) || /CẦN DUYỆT/iu.test(a.bodyHtml)) problems.push('thân bài còn "CẦN DUYỆT"');
+  const reviewMarkerIn = [a.title, a.description, rawBody, a.bodyHtml, ...a.sources.map((s) => s.label)];
+  if (reviewMarkerIn.some((t) => REVIEW_MARKER.test(foldForMarker(t)))) problems.push('còn dấu chờ duyệt ("CẦN DUYỆT", "CẦN CHỦ DUYỆT", "CHỜ DUYỆT") ở tiêu đề, mô tả, thân bài hoặc nhãn nguồn');
   const publicText = [a.title, a.description, plainOf(a.bodyHtml), ...a.sources.map((s) => s.label)].join('\n');
   const hit = HEALTH_FORBIDDEN_WORDS.exec(publicText);
   if (hit) problems.push(`có chữ cấm "${hit[0]}"`);
@@ -206,6 +214,36 @@ export function guardHealthArticle(a: Omit<ParsedHealthArticle, 'file'>, rawBody
   return problems;
 }
 
+const BLOCK_SCALAR = /^[|>][+-]?$/;
+
+/** Phần đầu không phải YAML thật: giá trị khối ("|", ">", "|-", ">-") hay bọc ngoặc kép sẽ bị lưu nguyên dạng, nên chặn. */
+export function frontMatterProblems(fm: Pick<FrontMatter, 'scalars'>): string[] {
+  const problems: string[] = [];
+  for (const key of ['tieu_de', 'mo_ta', 'slug_de_xuat']) {
+    const v = (fm.scalars.get(key) ?? '').trim();
+    if (BLOCK_SCALAR.test(v)) problems.push(`${key}: giá trị khối YAML ("${v}") không được hỗ trợ, viết trên một dòng`);
+    else if (v.length >= 2 && /^(["']).*\1$/su.test(v)) problems.push(`${key}: bỏ dấu ngoặc bao quanh giá trị (sẽ bị lưu cả ngoặc)`);
+  }
+  return problems;
+}
+
+/** Cú pháp ngoài tập h2/h3/p/ul/ol/strong hiện thành chữ thô trên trang; link nguồn http:// hoặc có ngoặc lệch bị cắt. */
+export function articleWarnings(body: string, sources: readonly HealthSource[]): string[] {
+  const w: string[] = [];
+  if (/!\[[^\]]*\]\(/.test(body)) w.push('ảnh markdown ![](...) không được hỗ trợ, hiện thành chữ thô');
+  if (/(?<!!)\[[^\]]+\]\([^)]*\)/.test(body)) w.push('link markdown [chữ](url) không được hỗ trợ, hiện thành chữ thô');
+  if (/^\s*>\s/m.test(body)) w.push('trích dẫn ">" không được hỗ trợ, hiện thành chữ thô');
+  if (/^#{4,}\s/m.test(body)) w.push('đề mục từ cấp 4 (####) không được hỗ trợ, hiện thành chữ thô');
+  if (/<\/?[a-z][^>]*>/i.test(body)) w.push('HTML thô trong thân bài bị thoát thành chữ');
+  if (/^\s*\|.*\|\s*$/m.test(body)) w.push('bảng markdown không được hỗ trợ, hiện thành chữ thô');
+  if (/^```/m.test(body)) w.push('khối code không được hỗ trợ, hiện thành chữ thô');
+  for (const s of sources) {
+    if (s.url.startsWith('http://')) w.push(`nguồn dùng http (không mã hoá): ${s.url}`);
+    if ((s.url.match(/\(/g) ?? []).length !== (s.url.match(/\)/g) ?? []).length) w.push(`link nguồn có ngoặc lệch, có thể bị cắt: ${s.url}`);
+  }
+  return w;
+}
+
 /** Đọc một tệp markdown thành bài; ném HealthImportError nếu không nhập được. */
 export function parseHealthArticle(raw: string, file: string): ParsedHealthArticle {
   const fm = splitFrontMatter(raw, file);
@@ -218,24 +256,31 @@ export function parseHealthArticle(raw: string, file: string): ParsedHealthArtic
     sources: parseSources(sourcesText),
     productIds: parseProductIds(fm),
   };
-  const problems = guardHealthArticle(article, fm.body);
+  const problems = [...frontMatterProblems(fm), ...guardHealthArticle(article, fm.body)];
   if (problems.length > 0) throw new HealthImportError(file, problems);
-  return { file, ...article };
+  return { file, ...article, warnings: articleWarnings(text, article.sources) };
 }
 
-/** `postgresql://user:pw@localhost:5432/db` và dạng 127.0.0.1, ::1 là máy này; mọi host khác (kể cả không đọc được URL) là từ xa. */
-export function isLocalDatabaseUrl(url: string | undefined): boolean {
-  if (!url) return false;
-  try {
-    const host = new URL(url).hostname.replace(/^\[|\]$/g, '').toLowerCase();
-    return host === 'localhost' || host === '127.0.0.1' || host === '::1';
-  } catch {
-    return false;
+export interface ProductInfo {
+  isActive: boolean;
+  approvalStatus: string;
+}
+
+/** Sản phẩm gắn phải có trong DB, đang hoạt động và đã duyệt (cùng điều kiện khách thấy). Trả từng lý do theo id. */
+export function productProblems(ids: readonly string[], found: ReadonlyMap<string, ProductInfo>): string[] {
+  const problems: string[] = [];
+  for (const id of ids) {
+    const p = found.get(id);
+    if (!p) problems.push(`${id}: không có trong DB`);
+    else if (!p.isActive) problems.push(`${id}: sản phẩm đã tắt (isActive=false)`);
+    else if (p.approvalStatus !== 'APPROVED') problems.push(`${id}: chưa được duyệt (${p.approvalStatus})`);
   }
+  return problems;
 }
 
 export interface ExistingArticle {
   status: string;
+  updatedAt: Date;
   updatedById: string | null;
   title: string;
   description: string;
@@ -251,19 +296,45 @@ const sameSources = (a: unknown, b: readonly HealthSource[]): boolean =>
   Array.isArray(a) && a.length === b.length && a.every((x, i) => (x as HealthSource | null)?.label === b[i]!.label && (x as HealthSource | null)?.url === b[i]!.url);
 
 /**
- * Việc cần làm với từng bài. Chạy lại cho kết quả giống nhau (idempotent): bài giống hệt thì "unchanged". Bài ĐANG ĐĂNG không bao giờ bị script này đụng tới; bài chờ duyệt
- * hoặc bài admin đã sửa tay chỉ bị ghi đè khi có --overwrite.
+ * Việc cần làm với từng bài. Chạy lại cho kết quả giống nhau (idempotent): bài giống hệt thì "unchanged". Bài ĐANG ĐĂNG không bao giờ bị script này đụng tới.
+ * Bản ghi cùng slug mà nội dung khác không thể chứng minh do script này tạo (bảng không có dấu nguồn gốc), nên mặc định BỎ QUA; chỉ --overwrite mới ghi đè.
+ * Nhờ vậy lần đầu trên DB sạch ra đúng "tạo mới" cho mọi bài, và mọi "cập nhật" là quyết định có chủ ý.
  */
 export function planHealthImport(a: ParsedHealthArticle, existing: ExistingArticle | undefined, overwrite: boolean): HealthAction {
   if (!existing) return { kind: 'create' };
   if (existing.status === 'PUBLISHED') return { kind: 'skip', reason: 'bài đang đăng, script không ghi đè' };
-  if (existing.status === 'IN_REVIEW' && !overwrite) return { kind: 'skip', reason: 'bài đang chờ duyệt' };
-  if (existing.updatedById && !overwrite) return { kind: 'skip', reason: 'admin đã sửa bài này trên Web Admin' };
   const same =
     existing.title === a.title &&
     existing.description === a.description &&
     existing.bodyHtml === a.bodyHtml &&
     JSON.stringify(existing.productIds) === JSON.stringify(a.productIds) &&
     sameSources(existing.sources, a.sources);
-  return same ? { kind: 'unchanged' } : { kind: 'update' };
+  if (same) return { kind: 'unchanged' };
+  if (!overwrite) return { kind: 'skip', reason: `đã có bản ghi cùng slug (${existing.status}) với nội dung khác, không rõ do script này tạo: thêm --overwrite nếu chắc chắn` };
+  return { kind: 'update' };
+}
+
+const shorten = (s: string, n = 160): string => {
+  const one = s.replace(/\s+/g, ' ').trim();
+  return one.length <= n ? one : `${one.slice(0, n - 1)}…`;
+};
+const srcLine = (list: unknown): string =>
+  Array.isArray(list) ? list.map((x) => `${(x as HealthSource | null)?.label ?? '?'} -> ${(x as HealthSource | null)?.url ?? '?'}`).join(' ; ') : '(không có)';
+
+/** Dòng in cho dry-run: bài mới in đủ mô tả, nguồn (nhãn -> link), id sản phẩm; bài cập nhật in từng trường đổi, cũ -> mới. */
+export function describeImport(a: ParsedHealthArticle, existing: ExistingArticle | undefined): string[] {
+  if (!existing) {
+    return [
+      `mô tả: ${a.description}`,
+      `nguồn (${a.sources.length}): ${srcLine(a.sources) || '(không có)'}`,
+      `id sản phẩm gắn: ${a.productIds.length ? a.productIds.join(', ') : '(không)'}`,
+    ];
+  }
+  const lines: string[] = [];
+  if (existing.title !== a.title) lines.push(`tiêu đề: "${shorten(existing.title)}" -> "${shorten(a.title)}"`);
+  if (existing.description !== a.description) lines.push(`mô tả: "${shorten(existing.description)}" -> "${shorten(a.description)}"`);
+  if (existing.bodyHtml !== a.bodyHtml) lines.push(`thân bài: ${existing.bodyHtml.length} -> ${a.bodyHtml.length} ký tự; cũ "${shorten(existing.bodyHtml, 100)}" -> mới "${shorten(a.bodyHtml, 100)}"`);
+  if (JSON.stringify(existing.productIds) !== JSON.stringify(a.productIds)) lines.push(`id sản phẩm: [${existing.productIds.join(', ')}] -> [${a.productIds.join(', ')}]`);
+  if (!sameSources(existing.sources, a.sources)) lines.push(`nguồn: ${srcLine(existing.sources)} -> ${srcLine(a.sources)}`);
+  return lines;
 }
