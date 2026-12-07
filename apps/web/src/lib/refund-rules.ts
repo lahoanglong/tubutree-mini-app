@@ -266,7 +266,7 @@ export function returnStatusLabel(
   placedForCustomer = false,
 ): string {
   if (r.status === 'REJECTED') return `Đổi/trả bị từ chối${r.adminNote ? `: ${r.adminNote}` : ''}`;
-  if (r.status !== 'APPROVED') return 'Yêu cầu đổi/trả đang xử lý (trong 24h)';
+  if (r.status !== 'APPROVED') return 'Yêu cầu đổi/trả đang xử lý (trong 24 giờ)';
   // Đơn CTV lên hộ: tiền hoàn đi về khách của CTV, không vào ví của người đang xem.
   if (placedForCustomer) {
     const total = (r.refundAmount ?? 0) + (r.shippingRefund ?? 0);

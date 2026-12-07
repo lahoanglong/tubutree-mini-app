@@ -97,6 +97,13 @@ describe('/tai-khoan/dia-chi — Sổ địa chỉ (BUYERWEB-14)', () => {
     }
   });
 
+  it('địa chỉ theo địa giới cũ: câu giải thích bằng chữ thường dân, nói rõ chưa giao được và việc cần làm', async () => {
+    mocks.list = [{ ...A1, provinceCode: '79', wardCode: '00' }];
+    const c = await mount();
+    expect(c.textContent).toContain('Địa chỉ theo địa giới cũ nên chưa giao được. Bấm Sửa để chọn lại tỉnh/phường.');
+    expect(c.textContent).not.toContain('2025');
+  });
+
   it('chưa có địa chỉ nào: nói rõ và vẫn có nút thêm', async () => {
     mocks.list = [];
     const c = await mount();
