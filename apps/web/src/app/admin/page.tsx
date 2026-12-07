@@ -573,8 +573,9 @@ function firstAllowedTab(allowed: ReadonlySet<Tab>): Tab {
  * F5 không mất chỗ đang xem. Đọc window.location sau khi mount (không dùng useSearchParams — trang
  * client thuần, tránh bắt buộc Suspense boundary khi build).
  */
-type OrdersUrlExtras = { status: string; invoice: InvoiceFilter | ''; queue: OrderQueue | ''; paymentUnlinked: PaymentUnlinkedFilter | ''; guest: OrderGuestFilter | '' };
-const NO_ORDERS_URL_EXTRAS: OrdersUrlExtras = { status: '', invoice: '', queue: '', paymentUnlinked: '', guest: '' };
+type OrdersUrlExtras = { status: string; invoice: InvoiceFilter | ''; queue: OrderQueue | ''; paymentUnlinked: PaymentUnlinkedFilter | ''; guest: OrderGuestFilter | ''; q: string; from: string; to: string };
+const NO_ORDERS_URL_EXTRAS: OrdersUrlExtras = { status: '', invoice: '', queue: '', paymentUnlinked: '', guest: '', q: '', from: '', to: '' };
+const URL_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 function readUrlState(): { tab: Tab | null; recycling: RecyclingFilter | ''; pancake: PancakeFilter | ''; orders: OrdersUrlExtras } {
   if (typeof window === 'undefined') return { tab: null, recycling: '', pancake: '', orders: NO_ORDERS_URL_EXTRAS };
@@ -587,6 +588,9 @@ function readUrlState(): { tab: Tab | null; recycling: RecyclingFilter | ''; pan
   const q = sp.get('queue');
   const pu = sp.get('paymentUnlinked');
   const g = sp.get('guest');
+  const qText = (sp.get('q') ?? '').trim().slice(0, 100);
+  const fromDay = sp.get('from') ?? '';
+  const toDay = sp.get('to') ?? '';
   return {
     tab: t && TAB_KEYS.has(t as Tab) ? (t as Tab) : null,
     recycling: r === 'attention' || r === 'all' ? r : '',
@@ -597,6 +601,9 @@ function readUrlState(): { tab: Tab | null; recycling: RecyclingFilter | ''; pan
       queue: q && (ORDER_QUEUE_VALUES as readonly string[]).includes(q) ? (q as OrderQueue) : '',
       paymentUnlinked: pu === 'open' || pu === 'closed' ? pu : '',
       guest: g === 'web' ? g : '',
+      q: qText,
+      from: URL_DAY.test(fromDay) ? fromDay : '',
+      to: URL_DAY.test(toDay) ? toDay : '',
     },
   };
 }
@@ -612,6 +619,9 @@ function writeUrlState(tab: Tab, recycling: RecyclingFilter | '', pancake: Panca
   if (tab === 'orders' && orders.queue) sp.set('queue', orders.queue);
   if (tab === 'orders' && orders.paymentUnlinked) sp.set('paymentUnlinked', orders.paymentUnlinked);
   if (tab === 'orders' && orders.guest) sp.set('guest', orders.guest);
+  if (tab === 'orders' && orders.q) sp.set('q', orders.q);
+  if (tab === 'orders' && orders.from) sp.set('from', orders.from);
+  if (tab === 'orders' && orders.to) sp.set('to', orders.to);
   const qs = sp.toString();
   window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
 }
@@ -656,7 +666,7 @@ export default function AdminPage() {
     if (u.recycling) setOrdersRecycling(u.recycling);
     if (u.pancake) setOrdersPancake(u.pancake);
     // Link/F5 mang trạng thái, hoá đơn hoặc hàng đợi chuyển khoản: gieo cho tab Đơn hàng mở đúng bộ lọc đó.
-    if (u.tab === 'orders' && (u.orders.status || u.orders.invoice || u.orders.queue || u.orders.paymentUnlinked || u.orders.guest)) {
+    if (u.tab === 'orders' && (u.orders.status || u.orders.invoice || u.orders.queue || u.orders.paymentUnlinked || u.orders.guest || u.orders.q || u.orders.from || u.orders.to)) {
       const queueExtra: OrderListExtra | undefined = u.orders.queue
         ? { queue: u.orders.queue, order: queueSort(u.orders.queue) }
         : u.orders.paymentUnlinked
@@ -664,11 +674,13 @@ export default function AdminPage() {
           : undefined;
       const extra = u.orders.guest ? { ...queueExtra, guest: u.orders.guest } : queueExtra;
       setOrderSeed({
-        search: '',
+        search: u.orders.q,
         n: 1,
         status: u.orders.status || undefined,
         invoice: u.orders.invoice || undefined,
         extra,
+        from: u.orders.from || undefined,
+        to: u.orders.to || undefined,
       });
     }
   }, []);
@@ -1483,15 +1495,21 @@ function DashboardTab({
   );
 }
 
+/** Danh sách đơn trống: nói rõ vì sao và làm gì tiếp (tìm theo chữ thì kèm gợi ý cách gõ, đang lọc thì bảo bỏ bớt bộ lọc). */
+const ordersEmptyText = (search: string, filtered: boolean): string => {
+  if (search) return `Không có đơn nào khớp "${search}". ${searchEmptyHint(search, { phoneMasked: false }) ?? ''}`.trim();
+  return filtered ? 'Không có đơn nào ở bộ lọc này. Bỏ bớt bộ lọc hoặc chọn "Tất cả" để xem thêm.' : 'Chưa có đơn nào.';
+};
+
 const ORDER_STATUS_CHIPS: { k: string; label: string }[] = [
   { k: '', label: 'Tất cả' },
   { k: 'PENDING_PAYMENT', label: 'Chờ thanh toán' },
   { k: 'CONFIRMED', label: 'Đã xác nhận' },
   { k: 'PACKED', label: 'Đã đóng gói' },
-  { k: 'SHIPPING', label: 'Đang giao' },
-  { k: 'DELIVERED', label: 'Đã giao' },
+  { k: 'SHIPPING', label: 'Đang vận chuyển' },
+  { k: 'DELIVERED', label: 'Đã giao hàng' },
   { k: 'CANCELLED', label: 'Đã huỷ' },
-  { k: 'RETURNED', label: 'Đã trả' },
+  { k: 'RETURNED', label: 'Đã trả hàng' },
 ];
 
 const RECYCLING_FILTERS: { k: RecyclingFilter | ''; label: string }[] = [
@@ -1641,8 +1659,8 @@ function OrdersTab({
   const expandedOrder = q.data?.data.find((o) => (o.id || o.code) === expandedId) ?? null;
   // F5 và link gửi đồng nghiệp giữ trạng thái, hoá đơn và hàng đợi chuyển khoản (thu gom/Pancake do trang cha ghi).
   useEffect(() => {
-    writeUrlState('orders', recycling, pancake, { status, invoice, queue: extra.queue ?? '', paymentUnlinked: extra.paymentUnlinked ?? '', guest: extra.guest ?? '' });
-  }, [recycling, pancake, status, invoice, extra.queue, extra.paymentUnlinked, extra.guest]);
+    writeUrlState('orders', recycling, pancake, { status, invoice, queue: extra.queue ?? '', paymentUnlinked: extra.paymentUnlinked ?? '', guest: extra.guest ?? '', q: search, from, to });
+  }, [recycling, pancake, status, invoice, extra.queue, extra.paymentUnlinked, extra.guest, search, from, to]);
   const inboxQ = useOpsInbox({ enabled: inboxEnabled });
   const inboxCount = (k: InboxKey) => inboxQ.data?.items.find((i) => i.key === k)?.count;
   const attentionQ = useQuery({ queryKey: ['admin-recycling-count'], queryFn: countRecyclingAttention });
@@ -2120,7 +2138,7 @@ function OrdersTab({
         // Điện thoại: mỗi đơn một thẻ (mã, tiền, trạng thái, khách, ngày) như "Đơn hàng mới nhất" ở Tổng quan; bảng 3 cột cuộn ngang cắt mất cột Tổng tiền.
         <ul ref={cardsTopRef} aria-label="Danh sách đơn hàng" data-orders-cards className="scroll-mt-24 divide-y divide-stone-100 rounded-card border border-stone-200 bg-stone-0 shadow-card">
           {q.data.data.length === 0 ? (
-            <li className="py-8 text-center text-sm text-stone-500">Không tìm thấy đơn hàng nào phù hợp.</li>
+            <li className="py-8 text-center text-sm text-stone-500">{ordersEmptyText(search, Boolean(status) || activeFilterCount > 0)}</li>
           ) : (
             q.data.data.map((o) => (
               <li key={o.id || o.code} className="flex items-start">
@@ -2175,7 +2193,7 @@ function OrdersTab({
               {q.data.data.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-sm text-stone-500">
-                    Không tìm thấy đơn hàng nào phù hợp.
+                    {ordersEmptyText(search, Boolean(status) || activeFilterCount > 0)}
                   </td>
                 </tr>
               ) : (

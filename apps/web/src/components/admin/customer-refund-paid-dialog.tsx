@@ -347,7 +347,7 @@ export function CustomerRefundPaidDialog({
             onClick={onClose}
             className="min-h-[44px] rounded-control border border-stone-450 bg-stone-0 px-4 text-sm font-medium text-stone-800 hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Huỷ
+            Đóng
           </button>
           <button
             ref={acceptRef}

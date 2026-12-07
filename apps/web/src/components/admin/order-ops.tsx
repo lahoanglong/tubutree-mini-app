@@ -11,12 +11,12 @@ const ACTOR_LABELS: Record<string, string> = {
   ADMIN: 'Quản trị huỷ',
   CUSTOMER: 'Khách huỷ',
   MERCHANT: 'Gian hàng huỷ',
-  PANCAKE: 'Pancake báo huỷ',
+  PANCAKE: 'Sàn báo huỷ',
   SYSTEM: 'Hệ thống huỷ',
 };
 
 /** Nhãn ô tự huỷ theo hạn đang cấu hình (mặc định 24 giờ), để nhãn không nói sai khi đổi TTL. */
-export const overdueCancelledLabel = (ttlHours?: number) => `Tự huỷ quá hạn CK ${ttlHours ?? 24}h`;
+export const overdueCancelledLabel = (ttlHours?: number) => `Tự huỷ quá hạn chuyển khoản ${ttlHours ?? 24}h`;
 
 const num = (n: number | undefined) => (n === undefined ? '—' : n.toLocaleString('vi-VN'));
 
@@ -96,8 +96,8 @@ export function orderReminderText(o: Pick<AdminOrder, 'paymentRemindersSent' | '
   const n = o.paymentRemindersSent ?? null;
   const at = o.paymentLastRemindedAt ? formatDateTime(o.paymentLastRemindedAt) : null;
   if (n === null && at === null) return null;
-  if (n === 0) return 'MSS chưa gửi tin nhắc CK';
-  const head = n === null ? 'MSS đã nhắc CK' : `MSS đã nhắc CK ${n} lần`;
+  if (n === 0) return 'Chưa gửi tin nhắc chuyển khoản';
+  const head = n === null ? 'Đã nhắc chuyển khoản' : `Đã nhắc chuyển khoản ${n} lần`;
   return at ? `${head} · gần nhất ${at}` : head;
 }
 

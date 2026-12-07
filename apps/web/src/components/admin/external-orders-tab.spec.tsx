@@ -125,14 +125,14 @@ describe('ExternalOrdersTab (Đơn ngoài app)', () => {
     stub();
     const admin = mount(<ExternalOrdersTab isAdmin />);
     await flush();
-    const btn = [...admin.container.querySelectorAll('button')].find((b) => b.textContent === 'Xem payload Pancake')!;
+    const btn = [...admin.container.querySelectorAll('button')].find((b) => b.textContent === 'Xem dữ liệu gốc Pancake')!;
     click(btn);
     await flush();
     expect(admin.container.querySelector('[data-raw-payload]')!.textContent).toContain('"id": 910001');
 
     const staff = mount(<ExternalOrdersTab isAdmin={false} />);
     await flush();
-    expect([...staff.container.querySelectorAll('button')].some((b) => b.textContent?.includes('payload'))).toBe(false);
+    expect([...staff.container.querySelectorAll('button')].some((b) => b.textContent?.includes('dữ liệu gốc'))).toBe(false);
   });
 
   it('còn trang sau thì có nút Tải thêm', async () => {

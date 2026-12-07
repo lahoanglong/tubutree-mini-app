@@ -4134,7 +4134,7 @@ describe('admin/page — Cộng đồng và hoá đơn VAT trên "Việc cần x
     const admin = await mount();
     expect(navItems(admin.container)).toContain('Đơn ngoài app');
     expect(admin.container.querySelector('h2')!.textContent).toBe('Đơn ngoài app');
-    expect([...admin.container.querySelectorAll('button')].some((b) => b.textContent === 'Xem payload Pancake')).toBe(true);
+    expect([...admin.container.querySelectorAll('button')].some((b) => b.textContent === 'Xem dữ liệu gốc Pancake')).toBe(true);
     admin.unmount();
     mounted = [];
 
@@ -4144,7 +4144,7 @@ describe('admin/page — Cộng đồng và hoá đơn VAT trên "Việc cần x
     const cskh = await mount();
     expect(navItems(cskh.container)).toContain('Đơn ngoài app');
     expect(cskh.container.querySelector('h2')!.textContent).toBe('Đơn ngoài app');
-    expect([...cskh.container.querySelectorAll('button')].some((b) => b.textContent === 'Xem payload Pancake')).toBe(false);
+    expect([...cskh.container.querySelectorAll('button')].some((b) => b.textContent === 'Xem dữ liệu gốc Pancake')).toBe(false);
     cskh.unmount();
     mounted = [];
 
@@ -4777,7 +4777,7 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     const stat = (label: string) => container.querySelector<HTMLButtonElement>(`[role="group"][aria-label="${label}"] button`)!;
     click(stat('Đơn hôm nay'));
     await flush();
-    expect(window.location.search).toBe('?tab=orders');
+    expect(window.location.search).toBe(`?tab=orders&from=${today}&to=${today}`);
     expect(mocks.listOrders).toHaveBeenLastCalledWith(1, undefined, undefined, undefined, 20, undefined, undefined, today, today, {});
     expect(container.querySelector<HTMLInputElement>('input[aria-label="Từ ngày"]')!.value).toBe(`${today.slice(8)}/${today.slice(5, 7)}/${today.slice(0, 4)}`);
     click([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button')].find((b) => navLabel(b) === 'Hôm nay')!);
@@ -4947,7 +4947,7 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(link.textContent).toBe('TT0');
     click(link);
     await flush();
-    expect(window.location.search).toBe('?tab=orders');
+    expect(window.location.search).toBe('?tab=orders&q=TT0');
     expect(mocks.listOrders.mock.lastCall![2]).toBe('TT0');
   });
 
@@ -5168,7 +5168,7 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
       const status = container.querySelector('[role="group"][aria-label="Lọc đơn theo trạng thái"]')!;
       // R-70: số theo trạng thái lấy từ GET /admin/orders/status-counts cùng bộ lọc (trừ trạng thái).
       expect([...status.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
-        'Tất cả (11)', 'Chờ thanh toán (4)', 'Đã xác nhận (0)', 'Đã đóng gói (0)', 'Đang giao (0)', 'Đã giao (7)', 'Đã huỷ (0)', 'Đã trả (0)',
+        'Tất cả (11)', 'Chờ thanh toán (4)', 'Đã xác nhận (0)', 'Đã đóng gói (0)', 'Đang vận chuyển (0)', 'Đã giao hàng (7)', 'Đã huỷ (0)', 'Đã trả hàng (0)',
       ]);
       expect(mocks.statusCountsCalls.at(-1)![0]).toEqual(expect.objectContaining({ pancake: 'attention' }));
       expect(mocks.statusCountsCalls.at(-1)![0]).not.toHaveProperty('status');
@@ -5282,6 +5282,22 @@ describe('admin/page — đơn hàng: bộ lọc theo link, hồ sơ khách, xá
     expect(window.location.search).toBe('?tab=orders');
   });
 
+  it('F5 và link giữ ô tìm và khoảng ngày: ?q=&from=&to= mở đúng bộ lọc, link theo kịp, ngày sai định dạng bị bỏ', async () => {
+    window.history.replaceState(null, '', '/admin?tab=orders&q=TB1234&from=2026-12-12&to=2026-12-13');
+    await mount();
+    expect(lastArgs()[2]).toBe('TB1234');
+    expect(lastArgs()[7]).toBe('2026-12-12');
+    expect(lastArgs()[8]).toBe('2026-12-13');
+    expect(window.location.search).toBe('?tab=orders&q=TB1234&from=2026-12-12&to=2026-12-13');
+
+    document.body.innerHTML = '';
+    window.history.replaceState(null, '', '/admin?tab=orders&from=hom-nay&to=12/12');
+    await mount();
+    expect(lastArgs()[7]).toBeUndefined();
+    expect(lastArgs()[8]).toBeUndefined();
+    expect(window.location.search).toBe('?tab=orders');
+  });
+
   it('hàng đợi chuyển khoản vào bằng link: ô KPI "Chờ chuyển khoản" bật kèm số quá hạn, chip đại lý có số từ hộp việc, bấm đổi hàng đợi và tắt được, link theo kịp', async () => {
     window.history.replaceState(null, '', '/admin?tab=orders&status=PENDING_PAYMENT&queue=bank_transfer_to_confirm');
     const { container } = await mount();
@@ -5323,7 +5339,7 @@ describe('admin/page — đơn hàng: bộ lọc theo link, hồ sơ khách, xá
     const strip = container.querySelector('[data-order-ops]')!;
     expect(strip.getAttribute('aria-label')).toBe('Lọc nhanh vận hành đơn');
     expect(tile(container, 'guest').textContent).toBe('Khách vãng lai (Web)52 chưa gộp Zalo');
-    expect(tile(container, 'overdueCancelled').textContent).toBe('Tự huỷ quá hạn CK 24h4');
+    expect(tile(container, 'overdueCancelled').textContent).toBe('Tự huỷ quá hạn chuyển khoản 24h4');
     expect(tile(container, 'guest').querySelector('.tabular-nums')).not.toBeNull();
     expect(mocks.opsCountsCalls.at(-1)![0]).toEqual(expect.objectContaining({ invoice: 'pending', status: 'CONFIRMED' }));
 
@@ -5331,7 +5347,7 @@ describe('admin/page — đơn hàng: bộ lọc theo link, hồ sơ khách, xá
     mocks.opsCountsMode = 'fail';
     const again = await mount();
     expect(tile(again.container, 'guest').textContent).toBe('Khách vãng lai (Web)—');
-    expect(tile(again.container, 'overdueCancelled').textContent).toBe('Tự huỷ quá hạn CK 24h—');
+    expect(tile(again.container, 'overdueCancelled').textContent).toBe('Tự huỷ quá hạn chuyển khoản 24h—');
   });
 
   it('w7-03: ô "Tự huỷ quá hạn CK" lọc đơn CK hệ thống tự huỷ (Đã huỷ, mới nhất trước), F5 giữ; bấm lại trả về trạng thái trước', async () => {
@@ -5431,12 +5447,12 @@ describe('admin/page — đơn hàng: bộ lọc theo link, hồ sơ khách, xá
       const rowOf = (code: string) => [...container.querySelectorAll(narrow ? '[data-orders-cards] li' : 'tbody tr')].find((r) => r.textContent?.includes(code))!;
       const lines = (code: string) => [...rowOf(code).querySelectorAll('[data-payment-reminders]')].map((e) => e.textContent);
       // Bảng có bản sao md:hidden trong ô mã đơn (jsdom không ẩn theo CSS): mỗi bản một dòng, cùng nội dung.
-      expect(new Set(lines('TBR1'))).toEqual(new Set(['MSS đã nhắc CK 2 lần · gần nhất 20:02 19/11/2026']));
+      expect(new Set(lines('TBR1'))).toEqual(new Set(['Đã nhắc chuyển khoản 2 lần · gần nhất 20:02 19/11/2026']));
       expect(rowOf('TBR1').textContent).toContain('Quá hạn CK từ 08:00 01/01');
-      expect(new Set(lines('TBR2'))).toEqual(new Set(['MSS đã nhắc CK 2 lần · gần nhất 20:02 19/11/2026']));
+      expect(new Set(lines('TBR2'))).toEqual(new Set(['Đã nhắc chuyển khoản 2 lần · gần nhất 20:02 19/11/2026']));
       expect(lines('TBR3')).toEqual([]);
       expect(lines('TBR4')).toEqual([]);
-      expect(new Set(lines('TBR5'))).toEqual(new Set(['MSS chưa gửi tin nhắc CK']));
+      expect(new Set(lines('TBR5'))).toEqual(new Set(['Chưa gửi tin nhắc chuyển khoản']));
     }
   });
 
