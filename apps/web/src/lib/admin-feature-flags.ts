@@ -485,6 +485,8 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     fallback: false,
     onWarning: 'Tiêu đề và mô tả meta không còn chữ "chính hãng". Có thể giảm lượt tìm theo cụm "<tên> chính hãng"; đổi có hiệu lực trên web trong khoảng 1 giờ.',
     offWarning: 'Thẻ meta về lại có chữ "chính hãng" cho hàng Tubu Tree tự bán và thương hiệu đã xác minh (trong khoảng 1 giờ).',
+  },
+  {
     key: 'checkout.trust_strip_enabled',
     label: 'Dải cam kết ở thanh toán',
     description: 'Thanh toán (Mini App và web) có một dòng nhỏ gần phần tổng tiền: đổi trả trong N ngày (lấy từ số ngày đổi trả đang cấu hình), đồng kiểm khi nhận hàng (chỉ ngoại quan và số lượng), hotline. Không đổi tổng tiền hay cách tính.',

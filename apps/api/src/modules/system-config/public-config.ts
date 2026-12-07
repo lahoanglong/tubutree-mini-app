@@ -272,7 +272,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(REVIEW_UPLOAD_SIGNED_ENABLED_KEY, false).catch(() => undefined),
     // Bình luận bài Cẩm nang (L12-20): đọc lỗi thì coi là tắt; web chỉ gọi API bình luận khi cờ này bật nên cờ tắt không sinh request 404 trên mọi trang bài.
     config.get<unknown>(ARTICLE_COMMENTS_ENABLED_KEY, false).catch(() => false),
-    config.get<unknown>(CHECKOUT_TRUST_STRIP_KEY, false),
+    config.get<unknown>(CHECKOUT_TRUST_STRIP_KEY, false).catch(() => false),
   ]);
   const zaloGate = orderZaloGate?.();
   return {
