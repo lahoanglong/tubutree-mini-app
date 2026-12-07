@@ -11,7 +11,7 @@ import { loadDefaultRate, maxResolvedRate } from '../affiliate/commission-rate';
 import { normalizeSubdomain, assertIdentifierAvailable, recordReleasedIdentifiers } from './identifier-validation';
 import { findByIdentifierPriority } from './resolve-storefront';
 import { isPartnerOwnedProduct, partnerGoodsError } from '../cart/partner-goods';
-import { MIN_COMBO_PRODUCTS, isLiveStorefrontItem } from './combo.service';
+import { MIN_COMBO_PRODUCTS } from './combo.service';
 import { isPartnerStore } from '../merchant/partner-store';
 import { decodeServedImage } from '../../common/served-image';
 import { cardPrices, pinnedCardPrices } from '../catalog/variation-order';
@@ -385,7 +385,16 @@ export class StorefrontService {
           }
         : {}),
       collections: sf.collections.map((c) => {
-        const items = c.items.filter((i) => isLiveStorefrontItem(i, c.kind));
+        const items = c.items.filter(
+          (i) =>
+            !i.isHidden &&
+            i.product.isActive &&
+            !i.product.affiliateBlocked &&
+            (!i.product.approvalStatus || i.product.approvalStatus === 'APPROVED') &&
+            isChannelVisible(i.product) &&
+            // Hàng của gian hàng đối tác không được giảm combo (combo.service.ts) nên không hiện như một phần của combo.
+            !(c.kind === 'COMBO' && isPartnerOwnedProduct(i.product)),
+        );
         // Combo còn dưới MIN_COMBO_PRODUCTS sản phẩm khác nhau thì checkout không giảm (allocateComboDiscounts): không trả mức
         // giảm để trang gian hàng không hứa "Combo −X%".
         const comboLive = c.kind !== 'COMBO' || new Set(items.map((i) => i.product.id)).size >= MIN_COMBO_PRODUCTS;

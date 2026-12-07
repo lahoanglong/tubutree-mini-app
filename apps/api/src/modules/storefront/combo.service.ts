@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { isPartnerOwnedProduct } from '../cart/partner-goods';
-import { RESTRICTION_FACTS_SELECT, channelMssFactsSelect, isChannelVisible, type RestrictionFacts } from '../catalog/miniapp-restricted';
 import { loadPublicVisibility } from './public-visibility';
 import { publicStorefrontWhere } from './storefront-visibility';
 import { loadLiveBundles, readBundleMaxPct, staffBundlePredicate } from '../bundles/bundle-read';
@@ -16,26 +15,6 @@ import {
   type OwnedDiscount,
 } from '../bundles/bundle-rules';
 import { loadStaffCouponCaps } from '../admin/coupon-input-rules';
-
-type StorefrontItemFacts = {
-  isHidden: boolean;
-  product: RestrictionFacts & { isActive: boolean; affiliateBlocked: boolean; approvalStatus: string | null; storefrontId: string | null };
-};
-
-/**
- * Món của bộ sưu tập gian hàng còn "sống" với khách: cùng một luật cho trang gian hàng (hiện/ẩn "Combo −X%") và giỏ (tính giảm),
- * để trang không hứa giảm mà giỏ không giảm (hay ngược lại). Hàng của gian hàng đối tác chỉ bán giá lẻ nên không nằm trong combo.
- */
-export function isLiveStorefrontItem(i: StorefrontItemFacts, kind: string): boolean {
-  return (
-    !i.isHidden &&
-    i.product.isActive &&
-    !i.product.affiliateBlocked &&
-    (!i.product.approvalStatus || i.product.approvalStatus === 'APPROVED') &&
-    isChannelVisible(i.product) &&
-    !(kind === 'COMBO' && isPartnerOwnedProduct(i.product))
-  );
-}
 
 export interface ComboLine {
   variationId: string;
@@ -249,15 +228,7 @@ export class ComboService {
             id: true,
             title: true,
             comboDiscountPct: true,
-            items: {
-              select: {
-                productId: true,
-                isHidden: true,
-                product: {
-                  select: { isActive: true, affiliateBlocked: true, approvalStatus: true, storefrontId: true, ...RESTRICTION_FACTS_SELECT, mssEnrichment: channelMssFactsSelect() },
-                },
-              },
-            },
+            items: { select: { productId: true, isHidden: true, product: { select: { storefrontId: true } } } },
           },
         },
       },
@@ -274,8 +245,9 @@ export class ComboService {
         id: `collection:${c.id}`,
         title: c.title,
         pct: Math.min(c.comboDiscountPct ?? 0, maxPct),
-        // Món ẩn/ngừng bán/chưa duyệt/hàng đối tác không tính vào điều kiện combo (cùng luật trang gian hàng).
-        productIds: c.items.filter((i) => isLiveStorefrontItem(i, 'COMBO')).map((i) => i.productId),
+        // SP ẩn không tính vào điều kiện combo (CTV ẩn tạm → vẫn render được combo phần còn lại). Hàng của gian hàng đối tác
+        // cũng vậy: chỉ bán giá lẻ, không được giảm combo (partner-goods.ts).
+        productIds: c.items.filter((i) => !i.isHidden && !isPartnerOwnedProduct(i.product)).map((i) => i.productId),
       }))
       .filter((c) => c.productIds.length > 0);
     const sources = new Map<string, ComboSource>(
