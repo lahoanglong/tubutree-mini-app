@@ -203,6 +203,16 @@ describe('CartPage — vùng chạm >= 44px (C-021)', () => {
     expect(mocks.navigate).toHaveBeenCalledWith('/product/xb');
   });
 
+  it('thanh "Hoàn tác" nằm trên chân giỏ theo chiều cao thật (--sticky-bar-h) chứ không đặt cứng 236px', async () => {
+    mocks.removeCartItem.mockResolvedValue(summary({}));
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Xoá Xà bông thảo mộc' }));
+    const undo = await screen.findByRole('button', { name: 'Hoàn tác' });
+    const bar = undo.closest('.tubu-rise') as HTMLElement;
+    expect(bar.getAttribute('style')).toContain('bottom: calc(var(--sticky-bar-h, 224px) + 12px)');
+    expect(bar.getAttribute('style')).not.toContain('236');
+  });
+
   it('nút "Hoàn tác" sau khi xoá có vùng chạm 44px', async () => {
     mocks.removeCartItem.mockResolvedValue(summary({ items: [], subtotal: 0, itemCount: 0 }));
     renderPage();

@@ -785,7 +785,7 @@ export default function CartPage() {
           className="tubu-rise"
           style={{
             position: 'fixed',
-            bottom: empty ? 80 : 236,
+            bottom: empty ? 80 : 'calc(var(--sticky-bar-h, 224px) + 12px)',
             left: 12,
             right: 12,
             background: 'var(--color-bg-inverse)',

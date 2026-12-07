@@ -261,10 +261,10 @@ describe('CheckoutPage — mã giới thiệu CTV (C-020)', () => {
     }
   });
 
-  it('đáy trang chừa chỗ cho thanh Đặt hàng cộng vùng an toàn (không để dòng đồng ý nằm dưới thanh)', async () => {
+  it('đáy trang chừa đúng chiều cao thật của thanh Đặt hàng (--sticky-bar-h, đã gồm vùng an toàn) cộng 8px; chưa đo thì 96px + vùng an toàn như cũ', async () => {
     renderPage();
     await screen.findByTestId('sticky-bar');
-    expect(JSON.parse(screen.getByTestId('page').dataset.pageStyle ?? '{}').paddingBottom).toBe('calc(96px + var(--safe-bottom))');
+    expect(JSON.parse(screen.getByTestId('page').dataset.pageStyle ?? '{}').paddingBottom).toBe('calc(var(--sticky-bar-h, calc(96px + var(--safe-bottom))) + 8px)');
   });
 
   it('sản phẩm chưa có ảnh: dòng hàng hiện khung placeholder như giỏ hàng, không dựng img với src rỗng (BUYERMINI-13)', async () => {
