@@ -5,6 +5,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Banknote, Check, ChevronDown, ChevronUp, Download, Recycle, Store, TreePine, Trophy } from 'lucide-react';
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { readUrlChoice, readUrlSearch, urlSearchValue, useUrlParams } from '@/lib/admin-url-filters';
 import { useAuth } from '@/lib/auth-context';
 import { formatVnd } from '@/lib/shop-client';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
@@ -2529,9 +2530,14 @@ function ReturnsTab({
   canReceive?: boolean;
   initialFilter?: ReturnsFilter;
 }) {
-  const [filter, setFilter] = useState<ReturnsFilter>(initialFilter);
-  const [searchInput, setSearchInput] = useState('');
+  // Mục "Tất cả trạng thái" có giá trị rỗng, trên URL ghi là `all` để phân biệt với "chưa chọn".
+  const [filter, setFilter] = useState<ReturnsFilter>(() => {
+    const fromUrl = readUrlChoice('status', [...Object.keys(RETURNS_FILTER_LABELS).filter(Boolean), 'all'], '');
+    return fromUrl === 'all' ? '' : fromUrl ? (fromUrl as ReturnsFilter) : initialFilter;
+  });
+  const [searchInput, setSearchInput] = useState(readUrlSearch);
   const search = useDebounced(searchInput.trim(), 300);
+  useUrlParams({ status: filter === initialFilter ? '' : filter || 'all', q: urlSearchValue(search) });
   // Lời lỗi của Từ chối / "Đã nhận hàng về" nằm ở đây, ngoài từng hàng: tab lọc mặc định "Chờ duyệt", yêu cầu bị admin khác xử lý trước thì tải lại làm hàng rời bộ lọc và lời lỗi vẫn còn.
   const [actionError, setActionError] = useState<string | null>(null);
   // Trước đây 1 trang (mặc định 20 của BE) và vứt meta → quá 20 yêu cầu thì các yêu cầu CŨ NHẤT (sát hạn

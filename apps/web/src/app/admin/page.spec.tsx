@@ -1180,6 +1180,17 @@ describe('admin/page — tab Đổi / Trả', () => {
   };
   const badge = (root: HTMLElement, text: string) => [...root.querySelectorAll('span')].find((x) => x.textContent?.trim() === text)!;
 
+  it('F5 giữ trạng thái và ô tìm của tab Đổi / Trả; đổi bộ lọc thì link đổi theo', async () => {
+    window.history.replaceState(null, '', '/admin?tab=returns&status=all&q=TT-2026');
+    const { container } = await mount();
+    const select = container.querySelector<HTMLSelectElement>('select[aria-label="Lọc yêu cầu đổi/trả theo trạng thái"]')!;
+    expect(select.value).toBe('');
+    expect(container.querySelector<HTMLInputElement>('input[aria-label="Tìm yêu cầu đổi/trả theo mã đơn hoặc SĐT khách"]')!.value).toBe('TT-2026');
+    selectValue(select, 'REJECTED');
+    await flush();
+    expect(window.location.search).toBe('?tab=returns&status=REJECTED&q=TT-2026');
+  });
+
   it('huy hiệu trạng thái yêu cầu theo token: chờ = cảnh báo, đã duyệt = thành công, từ chối = nguy hiểm', async () => {
     const { container } = await openReturns();
     expect(badge(container, 'Chờ duyệt').className).toContain('bg-warning-bg');

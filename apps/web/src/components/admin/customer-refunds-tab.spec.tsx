@@ -18,6 +18,7 @@ afterEach(() => {
   mounted.forEach((m) => m.unmount());
   mounted = [];
   vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
   vi.restoreAllMocks();
 });
 
@@ -1842,5 +1843,32 @@ describe('CustomerRefundsTab — khoản đơn trả hàng bị giữ lại ch�
     const card = container.querySelector('[data-refund-id="r1"]') as HTMLElement;
     expect(card.querySelector('[data-refund-status="DISMISSED"]')?.textContent).toBe('Không hoàn (đã hoàn tay)');
     expect(card.textContent).toContain('Trả hàng, có thể đã hoàn tay');
+  });
+});
+
+describe('CustomerRefundsTab: bộ lọc và trang nằm trên URL', () => {
+  it('F5 giữ trạng thái, loại, ô tìm và trang', async () => {
+    window.history.replaceState(null, '', '/admin?tab=customerRefunds&status=PROCESSING&q=TT-2026&page=2');
+    const api = mockFetch(LIST([refund()], 45));
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const { container } = mount(<CustomerRefundsTab />);
+    await flush();
+    expect(api.calls[0]!.url).toContain('status=PROCESSING');
+    expect(api.calls[0]!.url).toContain('page=2');
+    expect(api.calls[0]!.url).toContain('q=TT-2026');
+    expect(container.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('TT-2026');
+    expect(window.location.search).toBe('?tab=customerRefunds&status=PROCESSING&q=TT-2026&page=2');
+  });
+
+  it('gõ số điện thoại vào ô tìm: số không được ghi lên URL', async () => {
+    window.history.replaceState(null, '', '/admin?tab=customerRefunds');
+    const api = mockFetch(LIST([refund()]));
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const { container } = mount(<CustomerRefundsTab />);
+    await flush();
+    typeInto(container.querySelector<HTMLInputElement>('input[type="search"]')!, '0912 345 678');
+    await act(async () => { await new Promise((r) => setTimeout(r, 350)); });
+    await flush();
+    expect(window.location.search).toBe('?tab=customerRefunds');
   });
 });

@@ -22,6 +22,7 @@ afterEach(() => {
   mounted.forEach((m) => m.unmount());
   mounted = [];
   vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
 });
 
 const ORDER = {
@@ -150,5 +151,22 @@ describe('ExternalOrdersTab (Đơn ngoài app)', () => {
     expect(container.querySelector('[data-external-order] dl')).not.toBeNull();
     expect(dlProblems(container)).toEqual([]);
     expect(container.querySelector('[data-external-order] dl')!.textContent).toContain('Tiền hàng: 320.000');
+  });
+});
+
+describe('ExternalOrdersTab: bộ lọc nằm trên URL', () => {
+  it('F5 giữ ô tìm, nguồn và trạng thái; giá trị lạ trên link bị bỏ', async () => {
+    window.history.replaceState(null, '', '/admin?tab=externalOrders&q=SPXVN01&source=MARKETPLACE&status=BOGUS');
+    const api = stub();
+    const { container } = mount(<ExternalOrdersTab isAdmin />);
+    await flush();
+    expect(container.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('SPXVN01');
+    const url = api.calls.find((c) => c.url.includes('/admin/external-orders?'))!.url;
+    expect(url).toContain('q=SPXVN01');
+    expect(url).toContain('source=MARKETPLACE');
+    expect(url).not.toContain('BOGUS');
+    selectValue(container.querySelector<HTMLSelectElement>('select[aria-label="Lọc theo trạng thái"]')!, 'DELIVERED');
+    await flush();
+    expect(window.location.search).toBe('?tab=externalOrders&q=SPXVN01&source=MARKETPLACE&status=DELIVERED');
   });
 });
