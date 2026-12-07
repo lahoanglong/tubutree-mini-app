@@ -111,11 +111,12 @@ function setup(over: SetupOver = {}) {
   };
   const wallet = over.wallet ?? [coupon()];
   const loyalty = { getAvailableCoupons: jest.fn().mockResolvedValue(wallet) };
-  // previewMany giả trung thực: mã bị từ chối (hết lượt toàn cục...) trả BadRequestException, còn lại trả đúng công thức của mã.
+  // Bước nạp + bước đánh giá giả trung thực: mã bị từ chối (hết lượt toàn cục...) trả BadRequestException, còn lại đúng công thức của mã.
   const coupons = {
-    previewMany: jest.fn(async (codes: string[], _u: string, subtotal: number) => {
+    loadPreviewFacts: jest.fn(async (codes: string[]) => ({ codes })),
+    evaluatePreview: jest.fn((facts: { codes: string[] }, _u: string, subtotal: number) => {
       const out = new Map<string, unknown>();
-      for (const code of codes) {
+      for (const code of facts.codes) {
         const c = wallet.find((w) => w.code === code)!;
         out.set(code, over.rejected?.includes(code) ? new BadRequestException('Mã giảm giá đã hết lượt sử dụng.') : { code, ...couponAmount(c, subtotal), productIds: null });
       }
@@ -313,7 +314,8 @@ describe('MemberPricingService.prices: giá hiện không bao giờ thấp hơn 
     const { svc, coupons } = setup({ orders: true, wallet: [coupon({ code: 'BIG', value: 20 }), coupon({ code: 'SMALL', value: 5 })], rejected: ['BIG'] });
     const r = await svc.prices('u1', ['p1']);
     expect(one(r)).toMatchObject({ price: 95_000, voucher: { code: 'SMALL' } });
-    expect(coupons.previewMany).toHaveBeenCalledWith(['BIG', 'SMALL'], 'u1', 100_000, [{ productId: 'p1', total: 100_000 }]);
+    expect(coupons.loadPreviewFacts).toHaveBeenCalledWith(['BIG', 'SMALL'], 'u1');
+    expect(coupons.evaluatePreview).toHaveBeenCalledWith({ codes: ['BIG', 'SMALL'] }, 'u1', 100_000, [{ productId: 'p1', total: 100_000 }]);
   });
 
   it('mọi mã đều bị từ chối: không có giá', async () => {
@@ -344,5 +346,50 @@ describe('MemberPricingService.prices: nhãn cấu hình được', () => {
   it('MEMBER khi admin chọn; giá trị lạ về mặc định', async () => {
     expect((await setup({ orders: true, label: 'MEMBER' }).svc.prices('u1', ['p1'])).label).toBe('MEMBER');
     expect((await setup({ orders: true, label: 'x' }).svc.prices('u1', ['p1'])).label).toBe('AFTER_VOUCHER');
+  });
+});
+
+describe('MemberPricingService.prices: perOrder, nửa giá niêm yết, nạp DB một lần (Opus vòng 2)', () => {
+  it('PERCENT bị chặn bởi maxDiscount cũng là perOrder; không bị chặn thì không', async () => {
+    const capped = setup({ orders: true, wallet: [coupon({ value: 50, maxDiscount: 8_000 })], redeemPct: 0.5 });
+    expect((await capped.svc.prices('u1', ['p1'])).items[0]).toMatchObject({ price: 92_000, voucher: { discount: 8_000, perOrder: true } });
+    const loose = setup({ orders: true, wallet: [coupon({ value: 10, maxDiscount: 50_000 })] });
+    expect((await loose.svc.prices('u1', ['p1'])).items[0]?.voucher.perOrder).toBe(false);
+  });
+
+  it('kẹp 50% tính trên giá niêm yết gạch ngang: niêm yết 200.000đ, bán 120.000đ, voucher 20% hiện 100.000đ', async () => {
+    const { svc } = setup({
+      orders: true,
+      redeemPct: 0.5,
+      wallet: [coupon({ value: 20 })],
+      products: [{ id: 'p1', basePrice: 200_000, salePrice: 120_000, storefrontId: null }],
+    });
+    const it = (await svc.prices('u1', ['p1'])).items[0];
+    expect(it).toMatchObject({ retailPrice: 120_000, price: 100_000, voucher: { discount: 20_000 } });
+    expect(it!.price).toBeGreaterThanOrEqual(Math.ceil(200_000 / 2));
+  });
+
+  it('niêm yết lẻ: giá hiện >= ceil(niêm yết / 2), làm tròn về phía không rò', async () => {
+    const { svc } = setup({
+      orders: true,
+      redeemPct: 1,
+      wallet: [coupon({ type: 'AMOUNT', value: 50_000 })],
+      products: [{ id: 'p1', basePrice: 200_001, salePrice: 120_000, storefrontId: null }],
+    });
+    expect((await svc.prices('u1', ['p1'])).items[0]?.price).toBe(100_001);
+  });
+
+  it('giá bán đã bằng nửa niêm yết: không còn chỗ giảm, không có giá thành viên', async () => {
+    const { svc } = setup({ orders: true, products: [{ id: 'p1', basePrice: 200_000, salePrice: 100_000, storefrontId: null }] });
+    await expect(svc.prices('u1', ['p1'])).resolves.toMatchObject({ eligible: true, items: [] });
+  });
+
+  it('40 sản phẩm: nạp dữ kiện mã đúng một lần, đánh giá từng sản phẩm', async () => {
+    const ids = Array.from({ length: 40 }, (_, i) => `q${i}`);
+    const { svc, coupons } = setup({ orders: true, products: ids.map((id) => ({ id, basePrice: 100_000, salePrice: null, storefrontId: null })) });
+    const r = await svc.prices('u1', ids);
+    expect(r.items).toHaveLength(40);
+    expect(coupons.loadPreviewFacts).toHaveBeenCalledTimes(1);
+    expect(coupons.evaluatePreview).toHaveBeenCalledTimes(40);
   });
 });

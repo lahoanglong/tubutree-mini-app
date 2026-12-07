@@ -26,7 +26,6 @@ export const MEMBER_PRICE_MAX_DISCOUNT_PCT = 0.5;
  * và không cần module đơn hàng gọi sang module này (module cách ly, xem member-pricing.isolation.spec).
  */
 const EXISTING_CUSTOMER_TTL_MS = 60_000;
-const PRICE_CHUNK = 8;
 const EXISTING_CUSTOMER_CACHE_MAX = 5_000;
 
 /** Một mã trong ví khách (hình dạng `LoyaltyService.getAvailableCoupons` trả). */
@@ -79,20 +78,24 @@ export function pickBestVoucher(
   wallet: readonly WalletCoupon[],
   /** Trần giảm gộp voucher + Điểm Xanh của giỏ (`combinedRedeemCap`): giá hiện không được thấp hơn giá giỏ thu. */
   redeemCap = Number.POSITIVE_INFINITY,
+  /** Giá niêm yết gạch ngang cạnh giá bán (basePrice): giá hiện không thấp hơn một nửa giá này. */
+  listPrice = retailPrice,
 ): { price: number; voucher: MemberVoucher } | null {
-  const limit = Math.min(redeemCap, Math.floor(retailPrice * MEMBER_PRICE_MAX_DISCOUNT_PCT));
+  const list = Math.max(listPrice, retailPrice);
+  const limit = Math.min(redeemCap, Math.floor(retailPrice * MEMBER_PRICE_MAX_DISCOUNT_PCT), retailPrice - Math.ceil(list * (1 - MEMBER_PRICE_MAX_DISCOUNT_PCT)));
   let best: MemberVoucher | null = null;
   for (const c of wallet) {
     if (c.type === 'FREESHIP') continue;
     if (c.products !== null && !c.products.some((p) => p.id === productId)) continue;
     if (c.minOrder && retailPrice < c.minOrder) continue;
-    const discount = Math.min(couponAmount(c, retailPrice).discount, limit);
+    const raw = couponAmount(c, retailPrice).discount;
+    const discount = Math.min(raw, limit);
     if (discount <= 0) continue;
     const better =
       best === null ||
       discount > best.discount ||
       (discount === best.discount && (c.endAt.getTime() < best.endAt.getTime() || (c.endAt.getTime() === best.endAt.getTime() && c.code < best.code)));
-    if (better) best = { code: c.code, title: c.title, endAt: c.endAt, discount, perOrder: c.type === 'AMOUNT' };
+    if (better) best = { code: c.code, title: c.title, endAt: c.endAt, discount, perOrder: c.type === 'AMOUNT' || couponAmount({ ...c, maxDiscount: null }, retailPrice).discount > raw };
   }
   return best ? { price: Math.max(0, retailPrice - best.discount), voucher: best } : null;
 }
@@ -156,9 +159,14 @@ export class MemberPricingService {
       userId,
     );
     const walletCoupons = wallet as unknown as WalletCoupon[];
+    // Nạp DB của mã MỘT lần cho cả ví; mỗi sản phẩm chỉ đánh giá thuần trên đó (số truy vấn không nhân theo số sản phẩm).
+    const facts = await this.coupons.loadPreviewFacts(
+      walletCoupons.map((c) => c.code),
+      userId,
+    );
     const byId = new Map(products.map((p) => [p.id, p]));
 
-    const priceOne = async (id: string): Promise<MemberPriceItem | null> => {
+    const priceOne = (id: string): MemberPriceItem | null => {
       const product = byId.get(id);
       if (!product) return null;
       const own = variations.filter((v) => v.productId === id);
@@ -169,24 +177,19 @@ export class MemberPricingService {
       const candidates = walletCoupons.filter((c) => c.type !== 'FREESHIP' && (c.products === null || c.products.some((p) => p.id === id)) && !(c.minOrder && retailPrice < c.minOrder));
       if (candidates.length === 0) return null;
       // Cùng đường kiểm với giỏ: hết lượt toàn cục, hạn, phạm vi, đơn tối thiểu. Mã bị từ chối thì không có giá.
-      const checked = await this.coupons.previewMany(
-        candidates.map((c) => c.code),
-        userId,
-        retailPrice,
-        [{ productId: id, total: retailPrice }],
-      );
+      const checked = this.coupons.evaluatePreview(facts, userId, retailPrice, [{ productId: id, total: retailPrice }]);
       const usable = candidates.filter((c) => {
         const r = checked.get(c.code);
         return r !== undefined && !(r instanceof BadRequestException);
       });
-      const best = pickBestVoucher(id, retailPrice, usable, combinedRedeemCap(retailPrice, redeemPct));
+      const best = pickBestVoucher(id, retailPrice, usable, combinedRedeemCap(retailPrice, redeemPct), card.basePrice);
       return best ? { productId: id, price: best.price, retailPrice, voucher: best.voucher } : null;
     };
 
     const items: MemberPriceItem[] = [];
-    for (let i = 0; i < ids.length; i += PRICE_CHUNK) {
-      const got = await Promise.all(ids.slice(i, i + PRICE_CHUNK).map(priceOne));
-      for (const it of got) if (it) items.push(it);
+    for (const id of ids) {
+      const it = priceOne(id);
+      if (it) items.push(it);
     }
     return { eligible: true, label: label === 'MEMBER' ? 'MEMBER' : 'AFTER_VOUCHER', items };
   }

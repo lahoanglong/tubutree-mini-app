@@ -16,6 +16,17 @@ export interface CouponResult {
   productIds: string[] | null;
 }
 
+/** Dữ kiện DB để đánh giá nhiều mã trên nhiều phần hàng (xem `loadPreviewFacts`). */
+export interface PreviewFacts {
+  wanted: string[];
+  byCode: Map<string, Coupon>;
+  user: { tierId: string | null; phone: string | null; phoneVerifiedAt: Date | null; zaloId: string | null; role: string } | null;
+  usedByUser: Map<string, number>;
+  totalUsed: Map<string, number>;
+  claimedCouponIds: Set<string>;
+  priorOrder: boolean;
+}
+
 /** Một dòng hàng (đã loại flash) dùng để xét mã gắn sản phẩm (`Coupon.applyTo.productIds`). */
 export interface CouponLine {
   productId: string;
@@ -226,15 +237,17 @@ export class CouponsService {
    * COUPON_PREVIEW_LIMIT mã (xem capPreviewCodes), kết quả theo đúng thứ tự `codes` (thứ tự ví khách thấy); mã ngoài trần
    * không có trong kết quả.
    */
-  async previewMany(
-    codes: string[],
-    userId: string,
-    subtotal: number,
-    lines?: CouponLine[],
-  ): Promise<Map<string, CouponResult | BadRequestException>> {
-    const out = new Map<string, CouponResult | BadRequestException>();
+  async previewMany(codes: string[], userId: string, subtotal: number, lines?: CouponLine[]): Promise<Map<string, CouponResult | BadRequestException>> {
+    return this.evaluatePreview(await this.loadPreviewFacts(codes, userId), userId, subtotal, lines);
+  }
+
+  /**
+   * Bước nạp DB của `previewMany`, làm MỘT lần cho cả ví (mã, người dùng, lượt đã dùng, mã đã nhận, đơn trước). Giá thành viên của nhiều sản phẩm
+   * nạp một lần rồi gọi `evaluatePreview` cho từng sản phẩm: số truy vấn không nhân theo số sản phẩm.
+   */
+  async loadPreviewFacts(codes: string[], userId: string): Promise<PreviewFacts> {
     const wanted = await this.capPreviewCodes([...new Set(codes.map(normalizeCouponCode))], userId);
-    if (wanted.length === 0) return out;
+    if (wanted.length === 0) return { wanted, byCode: new Map(), user: null, usedByUser: new Map(), totalUsed: new Map(), claimedCouponIds: new Set(), priorOrder: false };
     const rows = await this.prisma.coupon.findMany({ where: { code: { in: wanted } } });
     const byCode = new Map(rows.map((c) => [c.code, c]));
     const ids = rows.map((c) => c.id);
@@ -253,22 +266,34 @@ export class CouponsService {
         : [],
       rows.some((c) => c.newCustomerOnly) ? hasPriorOrder(this.prisma, userId) : false,
     ]);
-    const usedByUser = new Map(mine.map((g) => [g.couponId, g._count._all]));
-    const totalUsed = new Map(all.map((g) => [g.couponId, g._count._all]));
-    const claimedCouponIds = new Set(claims.map((c) => c.couponId));
+    return {
+      wanted,
+      byCode,
+      user,
+      usedByUser: new Map(mine.map((g) => [g.couponId, g._count._all])),
+      totalUsed: new Map(all.map((g) => [g.couponId, g._count._all])),
+      claimedCouponIds: new Set(claims.map((c) => c.couponId)),
+      priorOrder,
+    };
+  }
+
+  /** Bước đánh giá thuần của `previewMany` (không đọc DB): cùng chuỗi kiểm với `validateAndCompute` trên một (subtotal, lines). */
+  evaluatePreview(facts: PreviewFacts, userId: string, subtotal: number, lines?: CouponLine[]): Map<string, CouponResult | BadRequestException> {
+    const out = new Map<string, CouponResult | BadRequestException>();
+    const { user } = facts;
     const now = new Date();
-    for (const code of wanted) {
-      const coupon = byCode.get(code) ?? null;
+    for (const code of facts.wanted) {
+      const coupon = facts.byCode.get(code) ?? null;
       try {
         assertCouponLive(coupon);
         if (isOwnStaffCoupon(coupon, { id: userId, role: user?.role })) throw new BadRequestException(OWN_COUPON_MSG);
-        if (!isCouponEligible(coupon, { id: userId, role: user?.role, tierId: user?.tierId, claimedCouponIds })) throw scopeOwnershipError(coupon);
+        if (!isCouponEligible(coupon, { id: userId, role: user?.role, tierId: user?.tierId, claimedCouponIds: facts.claimedCouponIds })) throw scopeOwnershipError(coupon);
         if (requiresRealUser(coupon) && !isRealUser(user)) throw new BadRequestException(REAL_USER_REQUIRED_MSG);
-        if (coupon.newCustomerOnly && priorOrder) throw new BadRequestException(NEW_CUSTOMER_ONLY_MSG);
+        if (coupon.newCustomerOnly && facts.priorOrder) throw new BadRequestException(NEW_CUSTOMER_ONLY_MSG);
         assertCouponWindow(coupon, now);
         const scoped = couponScopedSubtotal(coupon, subtotal, lines);
-        assertPerUserLimit(coupon, usedByUser.get(coupon.id) ?? 0);
-        assertUsageLimit(coupon, totalUsed.get(coupon.id) ?? 0);
+        assertPerUserLimit(coupon, facts.usedByUser.get(coupon.id) ?? 0);
+        assertUsageLimit(coupon, facts.totalUsed.get(coupon.id) ?? 0);
         out.set(coupon.code, { code: coupon.code, ...couponAmount(coupon, scoped.subtotal), productIds: scoped.productIds });
       } catch (err) {
         if (!(err instanceof BadRequestException)) throw err;

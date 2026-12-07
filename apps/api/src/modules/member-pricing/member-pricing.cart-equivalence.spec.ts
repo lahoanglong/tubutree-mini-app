@@ -25,6 +25,7 @@ interface Row {
   minOrder: number | null;
   maxDiscount: number | null;
   usageLimit: number | null;
+  perUserLimit: number;
   applyTo: unknown;
 }
 const row = (code: string, type: Row['type'], value: number, extra: Partial<Row> = {}): Row => ({
@@ -35,6 +36,7 @@ const row = (code: string, type: Row['type'], value: number, extra: Partial<Row>
   minOrder: null,
   maxDiscount: null,
   usageLimit: null,
+  perUserLimit: 0,
   applyTo: null,
   ...extra,
 });
@@ -47,6 +49,12 @@ interface Scenario {
   flashPrice?: number;
   /** Số lượt toàn cục đã dùng, theo mã. */
   used?: Record<string, number>;
+  /** Số lượt khách này đã dùng, theo mã. */
+  usedMine?: Record<string, number>;
+  /** product.quantityTiers = null: giỏ rơi về bậc "Mua nhiều giảm sâu" mặc định. */
+  defaultTiers?: boolean;
+  /** Số sản phẩm cùng giá (p1..pn) trong danh mục để hỏi giá. */
+  n?: number;
   /** Giá thấp hơn giá giỏ thu là KHÔNG được; bằng nhau là yêu cầu khi true. */
   exact: boolean;
   expectItem: boolean;
@@ -55,26 +63,27 @@ interface Scenario {
 function build(sc: Scenario) {
   const flashMap = new Map(sc.flashPrice ? [['v1', { itemId: 'fi1', flashPrice: sc.flashPrice, quota: 10, soldCount: 0, maxPerUser: 5, remainingForUser: 5, endAt: new Date(Date.now() + 3600_000) }]] : []);
   const byCode = new Map(sc.coupons.map((c) => [c.code, c]));
-  const full = (c: Row) => ({ ...c, title: c.code, isActive: true, startAt: PAST, endAt: FUTURE, perUserLimit: 0, scope: 'PUBLIC', scopeMeta: null, newCustomerOnly: false });
+  const full = (c: Row) => ({ ...c, title: c.code, isActive: true, startAt: PAST, endAt: FUTURE, scope: 'PUBLIC', scopeMeta: null, newCustomerOnly: false });
   let cartCoupon: string | null = null;
+  const ids = Array.from({ length: sc.n ?? 1 }, (_, i) => `p${i + 1}`);
   const userFacts = { tierId: null, phone: '0900000001', phoneVerifiedAt: null, zaloId: 'z1' };
   const prisma = {
     user: { findUnique: jest.fn().mockResolvedValue({ id: USER, ...userFacts, role: 'CUSTOMER', isBlocked: false, mergedIntoId: null }) },
     order: { findFirst: jest.fn().mockResolvedValue({ id: 'o1' }) },
     posPointCredit: { findFirst: jest.fn().mockResolvedValue(null) },
-    product: { findMany: jest.fn().mockResolvedValue([{ id: 'p1', basePrice: sc.price, salePrice: null, storefrontId: null }]) },
-    variation: { findMany: jest.fn().mockResolvedValue([{ id: 'v1', sku: 'A', productId: 'p1', retailPrice: sc.price, salePrice: null, stock: 20 }]) },
+    product: { findMany: jest.fn().mockResolvedValue(ids.map((id) => ({ id, basePrice: sc.price, salePrice: null, storefrontId: null }))) },
+    variation: { findMany: jest.fn().mockResolvedValue(ids.map((id, i) => ({ id: `v${i + 1}`, sku: `A${i}`, productId: id, retailPrice: sc.price, salePrice: null, stock: 20 }))) },
     coupon: {
       findUnique: jest.fn(async ({ where }: { where: { code: string } }) => {
         const c = byCode.get(where.code);
-        return c ? { ...full(c), _count: { redemptions: 0 } } : null;
+        return c ? { ...full(c), _count: { redemptions: sc.usedMine?.[c.code] ?? 0 } } : null;
       }),
       findMany: jest.fn(async ({ where }: { where: { code: { in: string[] } } }) => where.code.in.map((k) => byCode.get(k)).filter((c): c is Row => !!c).map(full)),
     },
     couponRedemption: {
       count: jest.fn(async ({ where }: { where: { couponId: string } }) => sc.used?.[where.couponId.replace('id-', '')] ?? 0),
       groupBy: jest.fn(async ({ where }: { where: { couponId: { in: string[] }; userId?: string } }) =>
-        where.userId ? [] : where.couponId.in.map((id) => ({ couponId: id, _count: { _all: sc.used?.[id.replace('id-', '')] ?? 0 } })),
+        where.userId ? where.couponId.in.map((id) => ({ couponId: id, _count: { _all: sc.usedMine?.[id.replace('id-', '')] ?? 0 } })) : where.couponId.in.map((id) => ({ couponId: id, _count: { _all: sc.used?.[id.replace('id-', '')] ?? 0 } })),
       ),
     },
     couponClaim: { findMany: jest.fn().mockResolvedValue([]) },
@@ -101,7 +110,7 @@ function build(sc: Scenario) {
             salePrice: null,
             stock: 20,
             weight: 500,
-            product: { isActive: true, approvalStatus: 'APPROVED', name: 'Nước rửa chén', slug: 'nuoc-rua-chen', thumbnail: null, fulfilment: 'TUBU', storefrontId: null, quantityTiers: [], storefront: null },
+            product: { isActive: true, approvalStatus: 'APPROVED', name: 'Nước rửa chén', slug: 'nuoc-rua-chen', thumbnail: null, fulfilment: 'TUBU', storefrontId: null, quantityTiers: sc.defaultTiers ? null : [], storefront: null },
           },
         },
       ]),
@@ -123,8 +132,15 @@ function build(sc: Scenario) {
   const analytics = { record: jest.fn(), recordMany: jest.fn() } as unknown as AnalyticsEventsService;
   const combo = { computeWithGroups: jest.fn().mockResolvedValue({ total: 0, perLine: {}, groups: [] }) } as unknown as ComboService;
   const cart = new CartService(prisma, coupons, config, flashSale, analytics, combo);
+  const queries = () =>
+    Object.values(prisma as unknown as Record<string, Record<string, { mock?: { calls: unknown[] } }>>).reduce(
+      (n, model) => n + Object.values(model).reduce((m, fn) => m + (fn.mock?.calls.length ?? 0), 0),
+      0,
+    );
   return {
     member,
+    ids,
+    queries,
     /** Tổng tiền hàng của giỏ khi khách nhập tay `code` (null = không nhập mã). */
     async cartTotal(code: string | null) {
       cartCoupon = code;
@@ -146,6 +162,10 @@ const SCENARIOS: Scenario[] = [
   { name: 'mã còn lượt toàn cục: có giá và giỏ khớp', price: 100_000, coupons: [row('LEFT', 'PERCENT', 10, { usageLimit: 100 })], used: { LEFT: 99 }, exact: true, expectItem: true },
   { name: 'đơn tối thiểu cao hơn giá', price: 100_000, coupons: [row('MIN', 'PERCENT', 10, { minOrder: 150_000 })], exact: true, expectItem: false },
   { name: 'mã gắn sản phẩm khác', price: 100_000, coupons: [row('OTHER', 'PERCENT', 10, { applyTo: { productIds: ['p9'] } })], exact: true, expectItem: false },
+  { name: 'product.quantityTiers=null: bậc Mua nhiều mặc định tải vào nhưng 1 đơn vị không dính', price: 100_000, defaultTiers: true, coupons: [row('P10', 'PERCENT', 10)], exact: true, expectItem: true },
+  { name: 'hết lượt dùng của khách (perUserLimit)', price: 100_000, coupons: [row('ONCE', 'PERCENT', 10, { perUserLimit: 1 })], usedMine: { ONCE: 1 }, exact: true, expectItem: false },
+  { name: 'còn lượt của khách', price: 100_000, coupons: [row('TWICE', 'PERCENT', 10, { perUserLimit: 2 })], usedMine: { TWICE: 1 }, exact: true, expectItem: true },
+  { name: 'PERCENT 50% trần maxDiscount 8.000đ', price: 100_000, coupons: [row('CAP8', 'PERCENT', 50, { maxDiscount: 8_000 })], exact: true, expectItem: true },
   { name: 'admin nâng trần gộp 100%, mã 60%: hiện 50% (trần pháp lý), giỏ thu ít hơn hoặc bằng', price: 100_000, redeemPct: 1, coupons: [row('P60', 'PERCENT', 60)], exact: false, expectItem: true },
 ];
 
@@ -173,5 +193,25 @@ describe('giá thành viên == tổng giỏ khi nhập tay cùng mã (CartServic
   it('không nhập mã: giỏ thu đúng giá bán lẻ (giá thành viên không tự trừ)', async () => {
     const { cartTotal } = build(SCENARIOS[0]!);
     expect((await cartTotal(null)).total).toBe(100_000);
+  });
+});
+
+describe('số truy vấn không nhân theo số sản phẩm (Opus vòng 2)', () => {
+  const coupons = [
+    row('A', 'PERCENT', 5),
+    row('B', 'PERCENT', 8, { usageLimit: 100 }),
+    row('C', 'AMOUNT', 5_000),
+    row('D', 'PERCENT', 12, { usageLimit: 50 }),
+    row('E', 'PERCENT', 15, { perUserLimit: 3 }),
+    row('F', 'PERCENT', 20),
+  ];
+  it('40 sản phẩm × 6 mã dùng đúng số truy vấn như 1 sản phẩm', async () => {
+    const one = build({ name: 'x', price: 100_000, coupons, exact: true, expectItem: true, n: 1 });
+    await one.member.prices(USER, one.ids);
+    const many = build({ name: 'x', price: 100_000, coupons, exact: true, expectItem: true, n: 40 });
+    const res = await many.member.prices(USER, many.ids);
+    expect(res.items).toHaveLength(40);
+    expect(many.queries()).toBe(one.queries());
+    expect(many.queries()).toBeLessThan(15);
   });
 });
