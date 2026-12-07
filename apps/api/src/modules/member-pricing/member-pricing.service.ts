@@ -52,7 +52,7 @@ export interface MemberVoucher {
 export interface MemberPriceItem {
   productId: string;
   /** Phân loại mà `price` và `retailPrice` thuộc về (phân loại đại diện của thẻ). Giao diện chỉ được phủ giá khi phân loại đang hiện trùng id này. */
-  variationId: string | null;
+  variationId: string;
   /** Giá thành viên = giá bán lẻ − mức giảm của `voucher`. Luôn thấp hơn `retailPrice`. */
   price: number;
   /** Giá bán lẻ đúng bảng giá (salePrice ?? giá thường của phân loại đại diện), không đổi. */
@@ -82,6 +82,8 @@ export function pickBestVoucher(
   redeemCap = Number.POSITIVE_INFINITY,
   /** Giá niêm yết gạch ngang cạnh giá bán (basePrice): giá hiện không thấp hơn một nửa giá này. */
   listPrice = retailPrice,
+  /** Số giảm gốc theo mã do bước kiểm xem trước của giỏ trả (`CouponResult.discount`); thiếu thì tính lại từ bản mã trong ví. */
+  rawByCode?: ReadonlyMap<string, number>,
 ): { price: number; voucher: MemberVoucher } | null {
   const list = Math.max(listPrice, retailPrice);
   const limit = Math.min(redeemCap, Math.floor(retailPrice * MEMBER_PRICE_MAX_DISCOUNT_PCT), retailPrice - Math.ceil(list * (1 - MEMBER_PRICE_MAX_DISCOUNT_PCT)));
@@ -90,7 +92,7 @@ export function pickBestVoucher(
     if (c.type === 'FREESHIP') continue;
     if (c.products !== null && !c.products.some((p) => p.id === productId)) continue;
     if (c.minOrder && retailPrice < c.minOrder) continue;
-    const raw = couponAmount(c, retailPrice).discount;
+    const raw = rawByCode?.get(c.code) ?? couponAmount(c, retailPrice).discount;
     const discount = Math.min(raw, limit);
     if (discount <= 0) continue;
     const better =
@@ -176,18 +178,23 @@ export class MemberPricingService {
       const own = variations.filter((v) => v.productId === id);
       // Giờ vàng là giá cuối, không cộng mã (giỏ loại dòng flash khỏi phần tính mã): không hiện giá thành viên cho món đang flash.
       if (own.some((v) => flash.has(v.id))) return null;
+      // Không có phân loại công khai thì giỏ không thêm được món này (giỏ thêm theo variationId): không hiện giá.
       const card = cardPrices(product, own);
+      if (!card.repVariationId) return null;
       const retailPrice = card.salePrice ?? card.basePrice;
       const candidates = walletCoupons.filter((c) => c.type !== 'FREESHIP' && (c.products === null || c.products.some((p) => p.id === id)) && !(c.minOrder && retailPrice < c.minOrder));
       if (candidates.length === 0) return null;
       // Cùng đường kiểm với giỏ: hết lượt toàn cục, hạn, phạm vi, đơn tối thiểu. Mã bị từ chối thì không có giá.
       const checked = this.coupons.evaluatePreview(facts, userId, retailPrice, [{ productId: id, total: retailPrice }]);
+      const rawByCode = new Map<string, number>();
       const usable = candidates.filter((c) => {
         const r = checked.get(c.code);
-        return r !== undefined && !(r instanceof BadRequestException);
+        if (r === undefined || r instanceof BadRequestException) return false;
+        rawByCode.set(c.code, r.discount);
+        return true;
       });
-      const best = pickBestVoucher(id, retailPrice, usable, combinedRedeemCap(retailPrice, redeemPct), card.basePrice);
-      return best ? { productId: id, variationId: card.repVariationId ?? null, price: best.price, retailPrice, voucher: best.voucher } : null;
+      const best = pickBestVoucher(id, retailPrice, usable, combinedRedeemCap(retailPrice, redeemPct), card.basePrice, rawByCode);
+      return best ? { productId: id, variationId: card.repVariationId, price: best.price, retailPrice, voucher: best.voucher } : null;
     };
 
     const items: MemberPriceItem[] = [];

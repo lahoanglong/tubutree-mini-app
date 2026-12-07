@@ -99,7 +99,19 @@ function setup(over: SetupOver = {}) {
         ],
       ),
     },
-    variation: { findMany: jest.fn().mockResolvedValue(over.variations ?? []) },
+    variation: {
+      findMany: jest.fn().mockResolvedValue(
+        over.variations ??
+          ((over.products ?? [{ id: 'p1', basePrice: 100_000, salePrice: null }, { id: 'p2', basePrice: 200_000, salePrice: 180_000 }]) as { id: string; basePrice: number; salePrice: number | null }[]).map((p) => ({
+            id: `v-${p.id}`,
+            sku: `S-${p.id}`,
+            productId: p.id,
+            retailPrice: p.basePrice,
+            salePrice: p.salePrice,
+            stock: 5,
+          })),
+      ),
+    },
   };
   const config = {
     get: jest.fn(async (k: string, fb: unknown) => {
@@ -399,22 +411,33 @@ describe('MemberPricingService.prices: perOrder, nửa giá niêm yết, nạp D
 });
 
 describe('MemberPricingService.prices: hợp đồng phân loại + lọc mã trước khi nạp (Opus vòng 3)', () => {
-  it('mỗi dòng mang variationId của phân loại đại diện và retailPrice của chính phân loại đó', async () => {
+  it('variationId là phân loại ĐẠI DIỆN (rẻ nhất còn hàng), không phải phần tử đầu mảng; retailPrice là giá của chính nó', async () => {
     const { svc } = setup({
       orders: true,
-      products: [{ id: 'p1', basePrice: 100_000, salePrice: null, storefrontId: null }],
+      products: [{ id: 'p1', basePrice: 300_000, salePrice: null, storefrontId: null }],
       variations: [
-        { id: 'vA', sku: 'A', productId: 'p1', retailPrice: 100_000, salePrice: null, stock: 5 },
-        { id: 'vB', sku: 'B', productId: 'p1', retailPrice: 300_000, salePrice: null, stock: 5 },
+        { id: 'vBig', sku: 'B', productId: 'p1', retailPrice: 300_000, salePrice: null, stock: 5 },
+        { id: 'vOut', sku: 'O', productId: 'p1', retailPrice: 50_000, salePrice: null, stock: 0 },
+        { id: 'vRep', sku: 'A', productId: 'p1', retailPrice: 100_000, salePrice: null, stock: 5 },
       ],
     });
     const it = (await svc.prices('u1', ['p1'])).items[0];
-    expect(it).toMatchObject({ productId: 'p1', variationId: 'vA', retailPrice: 100_000, price: 90_000 });
+    expect(it).toMatchObject({ productId: 'p1', variationId: 'vRep', retailPrice: 100_000, price: 90_000 });
   });
 
-  it('sản phẩm không có phân loại công khai: variationId = null (không bịa id)', async () => {
-    const it = (await setup({ orders: true }).svc.prices('u1', ['p1'])).items[0];
-    expect(it?.variationId).toBeNull();
+  it('sản phẩm không có phân loại công khai: không có giá thành viên (giỏ không thêm được món đó)', async () => {
+    await expect(setup({ orders: true, variations: [] }).svc.prices('u1', ['p1'])).resolves.toMatchObject({ eligible: true, items: [] });
+  });
+
+  it('số giảm gốc lấy từ kết quả kiểm xem trước (CouponResult.discount), không tính lại từ bản mã trong ví', async () => {
+    const { svc, coupons } = setup({
+      orders: true,
+      wallet: [coupon({ value: 10 })],
+      products: [{ id: 'p1', basePrice: 100_000, salePrice: null, storefrontId: null }],
+      variations: [{ id: 'v1', sku: 'A', productId: 'p1', retailPrice: 100_000, salePrice: null, stock: 5 }],
+    });
+    coupons.evaluatePreview.mockImplementation(((_f: unknown, _u: string, _s: number) => new Map([['MEM10', { code: 'MEM10', discount: 4_000, productIds: null }]])) as never);
+    expect((await svc.prices('u1', ['p1'])).items[0]).toMatchObject({ price: 96_000, voucher: { discount: 4_000 } });
   });
 
   it('chỉ mã có thể giảm giá cho sản phẩm trong lượt hỏi mới vào loadPreviewFacts (bỏ FREESHIP, mã gắn sản phẩm khác)', async () => {
