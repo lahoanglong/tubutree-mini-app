@@ -15,8 +15,9 @@ type Phase = 'paying' | 'paid' | 'failed' | 'pending' | 'error';
 
 const PAGE_TITLE = 'Thanh toán qua Zalo';
 const PAID_TEXT = 'Thanh toán thành công. Tubu Tree đã nhận tiền và đang chuẩn bị đơn của bạn.';
-const FAILED_TEXT = 'Thanh toán chưa thành công, bạn chưa bị trừ tiền. Đơn vẫn được giữ, bạn thử thanh toán lại nhé.';
+const FAILED_TEXT = 'Zalo chưa xác nhận thanh toán. Đơn vẫn được giữ. Nếu bạn đã bị trừ tiền, Tubu sẽ tự ghi nhận hoặc hoàn lại.';
 const PENDING_TEXT = 'Zalo đang xử lý giao dịch. Bạn chờ một lát rồi bấm Kiểm tra lại nhé, đừng thanh toán lần nữa.';
+const STILL_PROCESSING = 'đang được xử lý';
 const ERROR_TEXT = 'Chưa mở được thanh toán qua Zalo. Bạn thử lại nhé.';
 
 /**
@@ -59,13 +60,18 @@ export default function ZaloPaymentPage() {
       settle(res.status, res.message);
     } catch (e) {
       // SDK đã mở rồi đóng mà không có kết quả (hoặc lỗi mạng): có mã đơn Zalo thì để khách kiểm tra lại, chưa có thì cho thử lại từ đầu.
-      setPhase(gatewayOrderId.current ? 'pending' : 'error');
-      setMessage(getErrorMessage(e));
+      // Máy chủ từ chối mở phiên mới vì lần trước đang xử lý: đó là "chờ", không phải lỗi để bấm trả lại.
+      const msg = getErrorMessage(e);
+      setPhase(gatewayOrderId.current || msg.includes(STILL_PROCESSING) ? 'pending' : 'error');
+      setMessage(msg);
     }
   }, [code, settle]);
 
+  const toOrderRef = useRef(() => {});
   const recheck = useCallback(async () => {
     const id = gatewayOrderId.current;
+    // Chưa có mã đơn Zalo vì máy chủ đang giữ lần trước: không mở SDK mới, chỉ xem lại đơn.
+    if (!id && message?.includes(STILL_PROCESSING)) return toOrderRef.current();
     if (!id) return pay();
     setPhase('paying');
     try {
@@ -75,7 +81,7 @@ export default function ZaloPaymentPage() {
       setPhase('pending');
       setMessage(getErrorMessage(e));
     }
-  }, [code, pay, settle]);
+  }, [code, message, pay, settle]);
 
   useEffect(() => {
     if (started.current || !code) return;
@@ -96,6 +102,7 @@ export default function ZaloPaymentPage() {
             ? { icon: warn, text: ERROR_TEXT, testid: 'zalo-pay-error' }
             : { icon: wait, text: 'Đang mở thanh toán qua Zalo…', testid: 'zalo-pay-paying' };
   const toOrder = () => navigate(`/order/${code}`, { replace: true });
+  toOrderRef.current = toOrder;
 
   return (
     <Page>
