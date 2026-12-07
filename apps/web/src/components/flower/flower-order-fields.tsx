@@ -4,6 +4,8 @@ import { useId, useState, type FormEvent } from 'react';
 import {
   CARD_MESSAGE_MAX,
   FLOWER_DELIVERY_SLOTS,
+  FLOWER_MAX_DAYS_AHEAD,
+  flowerSlotAvailable,
   validateFlowerOrder,
   type FlowerOrderField,
   type FlowerOrderInput,
@@ -14,6 +16,7 @@ import './flower-zone.css';
 export const FLOWER_DRAFT_KEY = 'tubu.flower.draft';
 
 const vnTodayIso = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
+const vnMaxIso = () => new Date(Date.now() + 7 * 3_600_000 + FLOWER_MAX_DAYS_AHEAD * 86_400_000).toISOString().slice(0, 10);
 
 /** Nháp đã lưu ở trang khu hoa (hoặc lần nhập trước), để thanh toán điền sẵn. Hỏng hoặc không có thì rỗng. */
 export function readFlowerDraft(): FlowerOrderInput {
@@ -109,7 +112,7 @@ export function FlowerOrderFields({ mode = 'draft', initial, onInput, showErrors
 
       <div className="fz-field">
         <label htmlFor={`${id}-date`}>Ngày giao</label>
-        <input id={`${id}-date`} type="date" min={vnTodayIso()} value={date} onChange={(e) => { setDate(e.target.value); setSaved(false); report({ deliveryDate: e.target.value }); }} {...bad('deliveryDate')} />
+        <input id={`${id}-date`} type="date" min={vnTodayIso()} max={vnMaxIso()} value={date} onChange={(e) => { setDate(e.target.value); setSaved(false); report({ deliveryDate: e.target.value }); }} {...bad('deliveryDate')} />
         {err('deliveryDate')}
       </div>
 
@@ -118,7 +121,7 @@ export function FlowerOrderFields({ mode = 'draft', initial, onInput, showErrors
         <div className="fz-slot-list">
           {FLOWER_DELIVERY_SLOTS.map((s) => (
             <label key={s} className={`fz-slot ${slot === s ? 'is-on' : ''}`}>
-              <input type="radio" name={`${id}-slot`} value={s} checked={slot === s} onChange={() => { setSlot(s); setSaved(false); report({ deliverySlot: s }); }} />
+              <input type="radio" name={`${id}-slot`} value={s} checked={slot === s} disabled={!flowerSlotAvailable(date, s)} onChange={() => { setSlot(s); setSaved(false); report({ deliverySlot: s }); }} />
               {s.replace('-', ' – ')}
             </label>
           ))}

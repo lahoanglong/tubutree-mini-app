@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { CART_WAITING_ENABLED_KEY, cartLineStock, strikePrice, type QuantityTier } from '@tubutree/shared-types';
+import { CART_WAITING_ENABLED_KEY, FLOWER_STOREFRONT_SLUG, cartLineStock, strikePrice, type QuantityTier } from '@tubutree/shared-types';
 import { applyQuantityTiers, effectiveQuantityTiers, loadDefaultQuantityTiers } from '../pricing/quantity-tiers';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CouponMinOrderError, CouponsService, normalizeCouponCode, type CouponUserFacts } from '../coupons/coupons.service';
@@ -80,6 +80,7 @@ const CART_ITEM_SELECT = {
           quantityTiers: true,
           storefront: {
             select: {
+              slug: true,
               title: true,
               ownerUserId: true,
               type: true,
@@ -284,6 +285,8 @@ export class CartService {
         fulfiller: fulfillerOf(it.variation),
         // Hàng của gian hàng đối tác: checkout không cho trả bằng Điểm Xanh (partner-goods.ts).
         partnerOwned: isPartnerOwnedVariation(it.variation),
+        // Dòng hoa theo GIAN HÀNG thật (cùng luật checkout `resolveFlowerShipment`), để web hiện ô giao hoa đúng dòng; không đoán theo slug sản phẩm.
+        ...(it.variation.product.storefront?.slug === FLOWER_STOREFRONT_SLUG ? { flowerLine: true as const } : {}),
         ...(quantityTiers.length > 0 ? { quantityTiers } : {}),
       };
     });

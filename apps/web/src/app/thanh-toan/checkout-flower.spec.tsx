@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { byText, click, flush, render, type Rendered } from '@/test-utils/dom';
 import { smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
 
-// Đơn hoa La Vie Est Belle (cờ zones.flower_enabled): giỏ có món lveb-* thì hiện ô thiệp + người nhận + khung giờ giao và gửi `flower` cùng đơn.
+// Đơn hoa La Vie Est Belle (cờ zones.flower_enabled): giỏ có dòng hoa (`flowerLine` của máy chủ, theo gian hàng) thì hiện ô thiệp + người nhận + khung giờ giao và gửi `flower` cùng đơn.
 
 const mocks = vi.hoisted(() => ({
   config: {} as Record<string, unknown>,
@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   placed: null as unknown,
   events: [] as Array<[string, unknown]>,
   slug: 'dau-goi',
+  flowerLine: false,
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'u' }, status: 'authenticated', initialized: true }) }));
@@ -38,7 +39,7 @@ vi.mock('@/lib/core-http', async (importOriginal) => {
 vi.mock('@/lib/shop-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/shop-client')>()),
   getCart: async () => ({
-    items: [{ id: 'i1', variationId: 'v1', productName: 'Dầu gội', variationName: '500ml', slug: mocks.slug, thumbnail: null, unitPrice: 300000, quantity: 1, stock: 5, total: 300000 }],
+    items: [{ id: 'i1', variationId: 'v1', productName: 'Dầu gội', variationName: '500ml', slug: mocks.slug, ...(mocks.flowerLine ? { flowerLine: true } : {}), thumbnail: null, unitPrice: 300000, quantity: 1, stock: 5, total: 300000 }],
     couponCode: null, subtotal: 300000, discount: 0, freeship: false, freeshipThreshold: 500000, itemCount: 1,
   }),
   getMyCoupons: async () => [],
@@ -91,6 +92,7 @@ const place = async (c: HTMLElement) => {
 beforeEach(() => {
   mocks.config = { freeshipThreshold: 500000, shippingEta: null };
   mocks.slug = 'dau-goi';
+  mocks.flowerLine = false;
   window.sessionStorage.clear();
   mocks.bodies = [];
   mocks.events = [];
@@ -118,6 +120,13 @@ const fill = async (c: HTMLElement) => {
 };
 
 describe('/thanh-toan — đơn hoa', () => {
+  it('slug bắt đầu bằng lveb- nhưng máy chủ không đánh dấu dòng hoa: không hiện ô hoa (không đoán theo slug)', async () => {
+    mocks.slug = 'lveb-khong-phai-hoa';
+    mocks.config = { ...mocks.config, flowerZoneEnabled: true };
+    const c = await mount();
+    expect(c.querySelector('[data-flower-fields]')).toBeNull();
+  });
+
   it('giỏ thường (dù cờ hoa bật): không có ô hoa, thân đơn không có flower', async () => {
     mocks.config = { ...mocks.config, flowerZoneEnabled: true };
     const c = await mount();
@@ -126,13 +135,15 @@ describe('/thanh-toan — đơn hoa', () => {
   });
 
   it('giỏ có hoa nhưng cờ tắt: không hiện ô (máy chủ sẽ từ chối kiện hoa khi cờ tắt)', async () => {
-    mocks.slug = 'lveb-rose';
+    mocks.slug = 'hoa-hong';
+    mocks.flowerLine = true;
     const c = await mount();
     expect(c.querySelector('[data-flower-fields]')).toBeNull();
   });
 
   it('giỏ có hoa, cờ bật, chưa điền: bấm đặt không gửi đơn, hiện lỗi từng ô', async () => {
-    mocks.slug = 'lveb-rose';
+    mocks.slug = 'hoa-hong';
+    mocks.flowerLine = true;
     mocks.config = { ...mocks.config, flowerZoneEnabled: true };
     const c = await mount();
     expect(c.querySelector('[data-flower-fields]')).not.toBeNull();
@@ -143,7 +154,8 @@ describe('/thanh-toan — đơn hoa', () => {
   });
 
   it('điền đủ: thân đơn mang flower (lời chúc, người nhận, ngày, khung giờ, ảnh trước khi giao)', async () => {
-    mocks.slug = 'lveb-rose';
+    mocks.slug = 'hoa-hong';
+    mocks.flowerLine = true;
     mocks.config = { ...mocks.config, flowerZoneEnabled: true };
     const c = await mount();
     await fill(c);
@@ -156,7 +168,8 @@ describe('/thanh-toan — đơn hoa', () => {
   });
 
   it('điền sẵn từ nháp của trang khu hoa', async () => {
-    mocks.slug = 'lveb-rose';
+    mocks.slug = 'hoa-hong';
+    mocks.flowerLine = true;
     mocks.config = { ...mocks.config, flowerZoneEnabled: true };
     window.sessionStorage.setItem('tubu.flower.draft', JSON.stringify({ recipientName: 'Hoa', deliverySlot: '08:00-10:00' }));
     const c = await mount();

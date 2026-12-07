@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { FLOWER_ZONE_FLAG, validateFlowerOrder, type FlowerOrderInput, type FlowerOrderValue } from '@tubutree/shared-types';
+import { FLOWER_ZONE_FLAG, normalizeFlowerInput, parseStoredFlower, storedFlowerOf, validateFlowerOrder, type FlowerOrderInput, type FlowerOrderValue } from '@tubutree/shared-types';
 
 /** Kiện hàng tối thiểu để tìm kiện hoa (cùng dạng `CheckoutShipment.fulfiller`). */
 export interface FlowerShipmentLike {
@@ -40,4 +40,24 @@ export async function resolveFlowerShipment(
   const r = validateFlowerOrder(input, deps.now);
   if (!r.ok) throw new BadRequestException(Object.values(r.errors)[0] ?? FLOWER_FIELDS_MISSING);
   return { index, value: r.value };
+}
+
+/**
+ * Lần gửi lại có cùng phần hoa với đơn đã đặt không (so `shippingAddress.flower` đã lưu với `dto.flower` đã chuẩn hoá, KHÔNG xét cửa sổ giao: khung giờ có thể
+ * đã qua lúc gửi lại). Đơn không mang `flower` thì không có gì để so (đơn chính không phải kiện hoa): true.
+ */
+export function flowerMatchesPlaced(placedShippingAddress: unknown, input: FlowerOrderInput | null | undefined): boolean {
+  const placed = placedShippingAddress && typeof placedShippingAddress === 'object' ? (placedShippingAddress as Record<string, unknown>) : null;
+  if (!placed || !('flower' in placed)) return true;
+  const stored = parseStoredFlower(placed);
+  const sent = normalizeFlowerInput(input);
+  if (!stored || !sent) return false;
+  return JSON.stringify(stored) === JSON.stringify(storedFlowerOf(sent));
+}
+
+/** Bỏ khoá `flower` khỏi địa chỉ đã lưu để so với ảnh chụp địa chỉ của sổ địa chỉ (ảnh chụp không có khoá này). */
+export function withoutFlower(shippingAddress: unknown): unknown {
+  if (!shippingAddress || typeof shippingAddress !== 'object' || Array.isArray(shippingAddress)) return shippingAddress;
+  const { flower: _flower, ...rest } = shippingAddress as Record<string, unknown>;
+  return rest;
 }

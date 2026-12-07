@@ -19,6 +19,7 @@ export {
   FLOWER_MAX_DAYS_AHEAD,
   flowerSlotAvailable,
   validateFlowerOrder,
+  normalizeFlowerInput,
   buildFlowerFulfillmentPayload,
   isFlowerOrder,
   composeFlowerNote,

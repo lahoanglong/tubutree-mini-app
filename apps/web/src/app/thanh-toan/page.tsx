@@ -103,8 +103,8 @@ import { BackAwareLink } from '@/components/back-aware-link';
 import { pushOrBack } from '@/lib/nav-depth';
 import { CheckMark, miniCheckbox, miniCheckboxGutter, miniCheckboxWrap, miniRadio, miniRadioGutter, mini } from '@/components/order-mobile/mobile-ui';
 import { GIFT_WRAP_COPY, giftWrapBody } from '@tubutree/app-core/gift-wrap-copy';
-import { isFlowerProductSlug, validateFlowerOrder, type FlowerOrderInput } from '@tubutree/app-core/flower-zone';
-import { FlowerOrderFields, readFlowerDraft } from '@/components/flower/flower-order-fields';
+import { validateFlowerOrder, type FlowerOrderInput } from '@tubutree/app-core/flower-zone';
+import { FLOWER_DRAFT_KEY, FlowerOrderFields, readFlowerDraft } from '@/components/flower/flower-order-fields';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/mini/empty-state';
 import { CART_EMPTY } from '@tubutree/app-core/cart-copy';
@@ -419,7 +419,7 @@ export default function CheckoutPage() {
   // Hết hàng/vượt tồn: báo ngay dưới đúng dòng kèm cách sửa nhanh và chặn đặt (khách đi thẳng vào /thanh-toan hay lưu đường dẫn
   // không phải chờ tới lúc bấm đặt mới biết). Chỉ xét các dòng đang thanh toán.
   const lineProblems = checkoutLineProblems(checkoutItems, { keepLastLine: !!itemIds });
-  const hasFlowerLines = flowerOpen && checkoutItems.some((it) => isFlowerProductSlug(it.slug));
+  const hasFlowerLines = flowerOpen && checkoutItems.some((it) => it.flowerLine === true);
   const hasLineProblem = Object.keys(lineProblems).length > 0;
 
   const attempt = useRef<{ body: PlaceBody; key: string; rev: number } | null>(null);
@@ -493,6 +493,12 @@ export default function CheckoutPage() {
     },
     onSuccess: (order) => {
       funnel.ordered();
+      // Nháp hoa (tên, SĐT người nhận, lời chúc) lưu ở sessionStorage: đặt xong thì xoá, không để lại thông tin người thật trên máy.
+      try {
+        window.sessionStorage.removeItem(FLOWER_DRAFT_KEY);
+      } catch {
+        /* trình duyệt chặn: không có gì để xoá */
+      }
       clearContentTouch();
       orderKeys.current.reset();
       unknownAttempt.current = null;
@@ -1078,7 +1084,7 @@ export default function CheckoutPage() {
           {hasFlowerLines && (
             <section data-flower-fields data-mini-block="flower" className={`${MINI_BAND} max-md:order-7`}>
               <div className="fz-root fz-embedded">
-                <FlowerOrderFields mode="checkout" initial={flowerInput} onInput={setFlowerInput} showErrors={flowerTried} disabled={place.isPending} />
+                <FlowerOrderFields mode="checkout" initial={flowerInput} onInput={chosen(setFlowerInput)} showErrors={flowerTried} disabled={place.isPending} />
               </div>
             </section>
           )}

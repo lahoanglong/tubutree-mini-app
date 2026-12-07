@@ -82,6 +82,28 @@ export function flowerSlotAvailable(date: string, slot: string, now: Date = new 
   return Number(m[1]) * 60 + Number(m[2]) >= vnMinutesOfDay(now) + FLOWER_LEAD_MINUTES;
 }
 
+/**
+ * Chuẩn hoá các ô của đơn hoa (tên, số, lời chúc, ngày, khung giờ) KHÔNG xét cửa sổ giao (hôm nay/khung đã qua/tối đa 30 ngày). Dùng để so lần gửi lại với
+ * đơn đã đặt: khung giờ có thể đã qua lúc khách gửi lại cùng khoá, đơn vẫn là của họ. Sai khuôn thì null.
+ */
+export function normalizeFlowerInput(input: FlowerOrderInput | null | undefined): FlowerOrderValue | null {
+  if (!input) return null;
+  const card = (input.cardMessage ?? '').replace(INVISIBLE, '').replace(/\r\n/g, '\n').trim();
+  const name = (input.recipientName ?? '').replace(INVISIBLE, '').trim().replace(/\s+/g, ' ');
+  const phone = normalizeVnPhoneInput(input.recipientPhone ?? '');
+  const slot = input.deliverySlot ?? '';
+  const date = input.deliveryDate ?? '';
+  if (!VN_MOBILE.test(phone) || !DATE.test(date) || !(FLOWER_DELIVERY_SLOTS as readonly string[]).includes(slot) || name === '') return null;
+  return {
+    cardMessage: card === '' ? null : card,
+    recipientName: name,
+    recipientPhone: phone,
+    deliverySlot: slot as FlowerDeliverySlot,
+    deliveryDate: date,
+    photoBeforeDelivery: input.photoBeforeDelivery === true,
+  };
+}
+
 export function validateFlowerOrder(input: FlowerOrderInput, now: Date = new Date()): FlowerOrderResult {
   const errors: Partial<Record<FlowerOrderField, string>> = {};
   const card = (input.cardMessage ?? '').replace(INVISIBLE, '').replace(/\r\n/g, '\n').trim();

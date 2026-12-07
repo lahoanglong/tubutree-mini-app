@@ -9,7 +9,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { parseIdempotencyKey } from './idempotency-key';
-import { resolveFlowerShipment } from './flower-checkout';
+import { flowerMatchesPlaced, resolveFlowerShipment, withoutFlower } from './flower-checkout';
 import { Prisma } from '@prisma/client';
 import {
   GIFT_WRAP_ENABLED_KEY,
@@ -602,6 +602,11 @@ export class CheckoutService {
       !!guest,
       guest ? guest.ipHash : buyerIpHash,
     );
+    if (cart.items.length === 0) {
+      const recent = await this.recentlyPlacedOrder(userId, dto);
+      if (recent) return recent;
+      throw new BadRequestException('Chưa chọn sản phẩm để thanh toán.');
+    }
     if (dto.giftWrap && !computed.shipments.some((s) => s.fulfiller.kind === 'TUBU')) {
       throw new BadRequestException('Gói quà chưa dùng được cho món của đối tác. Bạn bỏ gói quà để đặt đơn nhé.');
     }
@@ -610,11 +615,6 @@ export class CheckoutService {
       config: this.config,
       flowerStorefrontId: async () => (await this.prisma.storefront.findFirst({ where: { slug: FLOWER_STOREFRONT_SLUG }, select: { id: true } }))?.id ?? null,
     });
-    if (cart.items.length === 0) {
-      const recent = await this.recentlyPlacedOrder(userId, dto);
-      if (recent) return recent;
-      throw new BadRequestException('Chưa chọn sản phẩm để thanh toán.');
-    }
 
     // Mã "mỗi khách N lần" mà một người mở nhiều tài khoản cùng SĐT/địa chỉ (tubu-w125): chế độ report ghi báo cáo, block từ chối kèm lời nhắn bỏ mã.
     // Khách vãng lai không dùng được mã giảm giá nên không qua bước này.
@@ -1198,7 +1198,10 @@ export class CheckoutService {
     if (!(await this.isSamePickup(existing, dto))) return false;
     const address = await this.prisma.address.findUnique({ where: { id: dto.addressId } });
     if (!address) return false;
-    if (stableStringify(this.addressSnapshot(address)) === stableStringify(existing.shippingAddress)) return true;
+    // Kiện hoa lưu thêm khoá `flower` trong shippingAddress: so địa chỉ không kèm nó, rồi so riêng phần hoa với `dto.flower` (người nhận/ngày/khung khác là yêu cầu khác).
+    if (!flowerMatchesPlaced(existing.shippingAddress, dto.flower)) return false;
+    const placedAddress = withoutFlower(existing.shippingAddress);
+    if (stableStringify(this.addressSnapshot(address)) === stableStringify(placedAddress)) return true;
     const placedProvince = (existing.shippingAddress as { provinceCode?: unknown } | null)?.provinceCode;
     if (address.userId !== existing.userId || placedProvince !== address.provinceCode) return false;
     const edited = await this.prisma.orderStatusHistory.findFirst({ where: orderEditHistoryWhere(existing.id), select: { id: true } });

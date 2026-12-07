@@ -71,4 +71,29 @@ describe('FlowerOrderFields — chế độ thanh toán', () => {
     expect((container.querySelector('input[autocomplete="off"]:not([type])') as HTMLInputElement).value).toBe('Hoa');
     expect((container.querySelector('input[type="radio"][value="08:00-10:00"]') as HTMLInputElement).checked).toBe(true);
   });
+
+  it('ô ngày giao có giới hạn hôm nay..+30 ngày; ngày mai thì mọi khung giờ chọn được', async () => {
+    const { container } = render(<FlowerOrderFields />);
+    const date = container.querySelector('input[type="date"]') as HTMLInputElement;
+    const vn = (n: number) => new Date(Date.now() + 7 * 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
+    expect(date.min).toBe(vn(0));
+    expect(date.max).toBe(vn(30));
+    await act(async () => { setValue(date, tomorrow()); });
+    const radios = [...container.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+    expect(radios.length).toBeGreaterThan(0);
+    expect(radios.every((r) => !r.disabled)).toBe(true);
+  });
+
+  it('chọn hôm nay: khung giờ đã qua hoặc chưa đủ thời gian chuẩn bị bị khoá (cùng luật máy chủ)', async () => {
+    const { container } = render(<FlowerOrderFields />);
+    const today = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
+    await act(async () => { setValue(container.querySelector('input[type="date"]')!, today); });
+    const radios = [...container.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+    const nowVn = new Date(Date.now() + 7 * 3_600_000);
+    const minutes = nowVn.getUTCHours() * 60 + nowVn.getUTCMinutes();
+    for (const r of radios) {
+      const start = Number(r.value.slice(0, 2)) * 60 + Number(r.value.slice(3, 5));
+      expect(r.disabled).toBe(start < minutes + 120);
+    }
+  });
 });
