@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { storedThumbnailFor } from '../../common/public-image';
-import { DbGuardError, EXIT_USAGE, assertApplyAllowed, resolveDbTarget } from '../../common/db-target-guard';
+import { DbTargetError, exitCodeFor, guardDbTarget, guardedPrismaOptions } from '../../common/db-target-guard';
 import { applyPlan, buildPlan, parseImportArgs, planTable, scanImageDir, type ImportStore } from './product-images-import.core';
 import { encodeWpImage, PRODUCT_IMAGES_LIMIT } from './wp-image-sync.core';
 
@@ -48,42 +48,16 @@ describe('parseImportArgs', () => {
   });
 });
 
-describe('chốt DB đích', () => {
-  it('thiếu hoặc hỏng DATABASE_URL: lỗi mã 2', () => {
-    for (const bad of [undefined, '', 'không phải url']) {
-      const err = (() => { try { resolveDbTarget(bad); } catch (e) { return e; } })();
-      expect(err).toBeInstanceOf(DbGuardError);
-      expect((err as DbGuardError).exitCode).toBe(EXIT_USAGE);
-    }
-  });
-
-  it('từ chối ?host= (không phải socket) và ?hostaddr= (đè máy chủ thật)', () => {
-    expect(() => resolveDbTarget('postgresql://u:p@localhost:5432/tubu?host=10.0.0.5')).toThrow(/host không phải đường dẫn socket/);
-    expect(() => resolveDbTarget('postgresql://u:p@localhost:5432/tubu?hostaddr=10.0.0.5')).toThrow(/hostaddr/);
-  });
-
-  it('từ chối khoá query lặp (không biết giá trị nào được dùng)', () => {
-    expect(() => resolveDbTarget('postgresql://u:p@db.local/tubu?schema=a&schema=b')).toThrow(/lặp khoá "schema"/);
-  });
-
-  it('host là đường dẫn socket được nhận, nhãn dùng socket (giá trị Prisma thật sự dùng)', () => {
-    expect(resolveDbTarget('postgresql://u:p@localhost/tubu?host=/var/run/postgresql').label).toBe('u@/var/run/postgresql:5432/tubu');
-  });
-
-  it('nhãn user@host:port/db, cổng mặc định 5432, KHÔNG có mật khẩu', () => {
-    const t = resolveDbTarget('postgresql://tubu:bi-mat@db.local:6543/tubutree');
-    expect(t.label).toBe('tubu@db.local:6543/tubutree');
-    expect(t.label).not.toContain('bi-mat');
-    expect(resolveDbTarget('postgresql://tubu@db.local/tubutree').label).toBe('tubu@db.local:5432/tubutree');
-    expect(t.url).toBe('postgresql://tubu:bi-mat@db.local:6543/tubutree');
-  });
-
-  it('--apply cần --confirm-db đúng nhãn; dry-run không cần', () => {
-    const t = resolveDbTarget('postgresql://tubu:p@db.local/tubutree');
-    expect(() => assertApplyAllowed({ apply: false, confirmDb: null }, t)).not.toThrow();
-    expect(() => assertApplyAllowed({ apply: true, confirmDb: null }, t)).toThrow(/--confirm-db=tubu@db.local:5432\/tubutree/);
-    expect(() => assertApplyAllowed({ apply: true, confirmDb: 'tubu@db.local:5432/khac' }, t)).toThrow(DbGuardError);
-    expect(() => assertApplyAllowed({ apply: true, confirmDb: 'tubu@db.local:5432/tubutree' }, t)).not.toThrow();
+describe('script dùng cổng DB chung (chi tiết cổng ở db-target-guard.spec.ts)', () => {
+  it('--apply cần --confirm-db đúng nhãn của cổng, thoát mã 2; dry-run qua; Prisma nhận đúng URL đã kiểm', () => {
+    const url = 'postgresql://tubu:p@localhost:5432/tubutree';
+    const bad = (() => { try { guardDbTarget(url, { apply: true, confirmDb: undefined }); } catch (e) { return e; } })();
+    expect(bad).toBeInstanceOf(DbTargetError);
+    expect(exitCodeFor(bad)).toBe(2);
+    expect(String((bad as Error).message)).toContain('--confirm-db=tubu@localhost:5432/tubutree');
+    const t = guardDbTarget(url, { apply: true, confirmDb: 'tubu@localhost:5432/tubutree' });
+    expect(guardedPrismaOptions(t)).toEqual({ datasources: { db: { url } } });
+    expect(() => guardDbTarget(url, { apply: false })).not.toThrow();
   });
 });
 

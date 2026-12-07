@@ -13,32 +13,32 @@
  */
 import { PrismaClient } from '@prisma/client';
 import { resolve } from 'node:path';
-import { DbGuardError, EXIT_USAGE, assertApplyAllowed, resolveDbTarget } from '../src/common/db-target-guard';
+import { DbTargetError, dbFingerprint, exitCodeFor, formatFingerprint, guardDbTarget, guardedPrismaOptions } from '../src/common/db-target-guard';
 import { applyPlan, buildPlan, parseImportArgs, planTable, scanImageDir } from '../src/modules/catalog/product-images-import.core';
 
 async function main(): Promise<void> {
   const args = parseImportArgs(process.argv.slice(2));
   if (!args.dir) {
     console.error('Thiếu thư mục ảnh. Dùng: images:import -- <thư mục> [--apply --confirm-db=<user@host:port/db>] [--replace]');
-    process.exitCode = EXIT_USAGE;
+    process.exitCode = 2;
     return;
   }
   let target;
   try {
-    target = resolveDbTarget(process.env.DATABASE_URL);
-    assertApplyAllowed(args, target);
+    target = guardDbTarget(process.env.DATABASE_URL, { apply: args.apply, confirmDb: args.confirmDb ?? undefined });
   } catch (err) {
-    if (!(err instanceof DbGuardError)) throw err;
+    if (!(err instanceof DbTargetError)) throw err;
     console.error(err.message);
-    process.exitCode = err.exitCode;
+    process.exitCode = exitCodeFor(err);
     return;
   }
   console.log(`\n=== NẠP ẢNH SẢN PHẨM ${args.apply ? '(APPLY — sẽ ghi DB)' : '(DRY-RUN — chỉ xem)'}${args.replace ? ' — THAY ảnh cũ' : ''} ===`);
   console.log(`Thư mục: ${resolve(args.dir)}`);
-  console.log(`DB đích: ${target.label}\n`);
+  console.log(`DB đích: ${target.label}`);
 
-  const prisma = new PrismaClient({ datasources: { db: { url: target.url } } });
+  const prisma = new PrismaClient(guardedPrismaOptions(target));
   try {
+    console.log(`${formatFingerprint(await dbFingerprint(prisma, 'products'), 'products')}\n`);
     const rows = await buildPlan(prisma, scanImageDir(resolve(args.dir)), { replace: args.replace });
     console.log(planTable(rows));
     for (const r of rows) for (const p of r.problems) console.log(`  ! ${r.sku}: ${p}`);
