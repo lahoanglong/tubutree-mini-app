@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import * as ts from 'typescript';
 
 /**
  * CỔNG: mọi file đích quét (thư mục scripts, các file .cli.ts trong src, các file ts ngay trong prisma của apps/api) mở kết nối Prisma phải import `db-target-guard`. Hai danh sách LEGACY là các file có từ trước cổng,
@@ -55,51 +56,98 @@ export interface ScriptFile {
   text: string;
 }
 
-function stripComments(text: string): string {
-  return text.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:\\'"`])\/\/[^\n]*/g, '$1');
-}
-
-const escapeRe = (n: string) => n.replace(/[$]/g, '\\$&');
-
-/** Tên cục bộ của PrismaClient / PrismaService: gốc + mọi bí danh qua `import { X as Y }` hoặc `const { X: Y } = require(...)`. */
-function clientNames(code: string, exported: string, modulePath: RegExp): string[] {
-  const names = new Set([exported]);
-  const specifiers = [
-    ...[...code.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/g)].map((m) => [m[1]!, m[2]!, ' as '] as const),
-    ...[...code.matchAll(/\{([^}]*)\}\s*=\s*require\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => [m[1]!, m[2]!, ':'] as const),
-  ];
-  for (const [list, from, sep] of specifiers) {
-    if (!modulePath.test(from)) continue;
-    for (const part of list.split(',')) {
-      const [orig, alias] = part.split(sep === ' as ' ? /\s+as\s+/ : ':').map((x) => x.trim());
-      if (orig === exported && alias) names.add(alias);
-    }
-  }
-  return [...names];
-}
+const CLIENT_PROPS = new Set(['PrismaClient', 'PrismaService']);
+const NEST_STARTERS = new Set(['create', 'createApplicationContext', 'createMicroservice']);
+const GUARD_MODULE = /\/db-target-guard$/;
 
 interface PrismaUse {
   opens: boolean;
   guarded: boolean;
 }
 
-/** `opens`: file mở kết nối Prisma theo cách nào đó. `guarded`: import cổng thật + MỌI `new PrismaClient(` nhận `guardedPrismaOptions(` và không có đường mở nào đọc env. */
-export function analyzePrismaUse(raw: string): PrismaUse {
-  const code = stripComments(raw);
-  const clients = clientNames(code, 'PrismaClient', /^@prisma\/client$/);
-  const services = clientNames(code, 'PrismaService', /prisma\.service$/);
-  const newOf = (names: string[]) => new RegExp(`new\\s*\\(?\\s*(?:[\\w$]+\\.)*(?:${names.map(escapeRe).join('|')})\\b\\s*\\)?\\s*\\(`, 'g');
-  const clientNews = [...code.matchAll(newOf(clients))];
-  const serviceNews = [...code.matchAll(newOf(services))];
-  const inlineRequire = /require\(\s*['"]@prisma\/client['"]\s*\)\s*\.\s*PrismaClient/.test(code);
-  const extendsPrisma = new RegExp(`extends\\s+(?:[\\w$]+\\.)*(?:${[...clients, ...services].map(escapeRe).join('|')})\\b`).test(code);
-  const appContext = /createApplicationContext\s*\(/.test(code);
+const calleeName = (e: ts.Expression): string | null => (ts.isIdentifier(e) ? e.text : ts.isPropertyAccessExpression(e) ? e.name.text : null);
+const literalArg = (c: ts.CallExpression): string | null => (c.arguments[0] && ts.isStringLiteralLike(c.arguments[0]) ? c.arguments[0].text : null);
+const isRequireOrImport = (c: ts.CallExpression) => (ts.isIdentifier(c.expression) && c.expression.text === 'require') || c.expression.kind === ts.SyntaxKind.ImportKeyword;
 
-  const opens = clientNews.length > 0 || serviceNews.length > 0 || inlineRequire || extendsPrisma || appContext;
-  const hasImport = /(?:from\s*|require\(\s*|import\(\s*)['"][^'"]*\/db-target-guard['"]/.test(code);
-  const everyClientGuarded = clientNews.every((m) => /^\s*guardedPrismaOptions\s*\(/.test(code.slice(m.index! + m[0].length)));
-  const guarded = hasImport && everyClientGuarded && serviceNews.length === 0 && !inlineRequire && !extendsPrisma && !appContext;
-  return { opens, guarded };
+/**
+ * `opens`: file mở kết nối Prisma theo cách nào đó (đọc cây cú pháp TypeScript, nên chuỗi/comment không đánh lừa được: 'image/*', ' // ', chữ trong comment đều vô hại).
+ * `guarded`: có import thật `db-target-guard` + lời gọi thật `guardDbTarget(` + MỌI chỗ dùng PrismaClient ở vị trí giá trị đều là `new X(guardedPrismaOptions(...))`;
+ * gán lại, Reflect.construct, extends, PrismaService, NestFactory.create, createApplicationContext, dynamic import... đều tính là mở không qua cổng.
+ */
+export function analyzePrismaUse(raw: string, fileName = 'file.ts'): PrismaUse {
+  const sf = ts.createSourceFile(fileName, raw, ts.ScriptTarget.Latest, true, /\.(m?js|cjs)$/.test(fileName) ? ts.ScriptKind.JS : ts.ScriptKind.TS);
+  const names = new Set(CLIENT_PROPS);
+  const services = new Set(['PrismaService']);
+  let hasGuardImport = false;
+  let hasGuardCall = false;
+  let opens = false;
+  let unguardedUse = false;
+
+  const addAlias = (orig: string, local: string) => {
+    if (!CLIENT_PROPS.has(orig)) return;
+    names.add(local);
+    if (orig === 'PrismaService') services.add(local);
+  };
+  // Lượt 1: bí danh và dấu hiệu của cổng.
+  const collect = (n: ts.Node): void => {
+    if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier)) {
+      const clause = n.importClause;
+      if (GUARD_MODULE.test(n.moduleSpecifier.text) && !clause?.isTypeOnly) hasGuardImport = true;
+      if (clause && !clause.isTypeOnly && clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
+        for (const el of clause.namedBindings.elements) if (!el.isTypeOnly) addAlias((el.propertyName ?? el.name).text, el.name.text);
+      }
+    }
+    if (ts.isBindingElement(n) && ts.isIdentifier(n.name)) {
+      const orig = n.propertyName && ts.isIdentifier(n.propertyName) ? n.propertyName.text : n.name.text;
+      if (n.propertyName && CLIENT_PROPS.has(orig)) opens = true;
+      addAlias(orig, n.name.text);
+    }
+    if (ts.isCallExpression(n)) {
+      if (isRequireOrImport(n) && GUARD_MODULE.test(literalArg(n) ?? '')) hasGuardImport = true;
+      if (calleeName(n.expression) === 'guardDbTarget') hasGuardCall = true;
+    }
+    ts.forEachChild(n, collect);
+  };
+  collect(sf);
+
+  const guardedNew = (parent: ts.Node, node: ts.Node, serviceName: boolean): boolean =>
+    !serviceName &&
+    ts.isNewExpression(parent) &&
+    parent.expression === node &&
+    !!parent.arguments?.[0] &&
+    ts.isCallExpression(parent.arguments[0]) &&
+    calleeName(parent.arguments[0].expression) === 'guardedPrismaOptions';
+  const valueUse = (parent: ts.Node, node: ts.Node, serviceName: boolean) => {
+    opens = true;
+    if (!guardedNew(parent, node, serviceName)) unguardedUse = true;
+  };
+  const inTypePosition = (n: ts.Identifier): boolean => {
+    const p = n.parent;
+    if (ts.isExpressionWithTypeArguments(p)) return !(ts.isHeritageClause(p.parent) && p.parent.token === ts.SyntaxKind.ExtendsKeyword && ts.isClassLike(p.parent.parent));
+    return ts.isTypeNode(p) || ts.isQualifiedName(p) || ts.isTypeQueryNode(p);
+  };
+  // Lượt 2: mọi chỗ dùng giá trị.
+  const visit = (n: ts.Node): void => {
+    if (ts.isPropertyAccessExpression(n) && CLIENT_PROPS.has(n.name.text)) valueUse(n.parent, n, n.name.text === 'PrismaService');
+    else if (ts.isElementAccessExpression(n) && ts.isStringLiteralLike(n.argumentExpression) && CLIENT_PROPS.has(n.argumentExpression.text)) valueUse(n.parent, n, n.argumentExpression.text === 'PrismaService');
+    else if (ts.isPropertyAccessExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'NestFactory' && NEST_STARTERS.has(n.name.text)) {
+      opens = true;
+      unguardedUse = true;
+    } else if (ts.isIdentifier(n) && n.text === 'createApplicationContext' && ts.isCallExpression(n.parent) && n.parent.expression === n) {
+      opens = true;
+      unguardedUse = true;
+    } else if (ts.isIdentifier(n) && names.has(n.text)) {
+      const p = n.parent;
+      const declaration =
+        ts.isImportSpecifier(p) || ts.isImportClause(p) || ts.isNamespaceImport(p) || ts.isExportSpecifier(p) || ts.isBindingElement(p) || ts.isVariableDeclaration(p) && p.name === n ||
+        (ts.isPropertyAccessExpression(p) && p.name === n) || ts.isPropertyAssignment(p) && p.name === n;
+      if (!declaration && !inTypePosition(n)) valueUse(p, n, services.has(n.text));
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+
+  return { opens, guarded: opens ? hasGuardImport && hasGuardCall && !unguardedUse : true };
 }
 
 const ALL_LEGACY: ReadonlySet<string> = new Set([...LEGACY_UNGUARDED, ...LEGACY_UNGUARDED_APP]);
@@ -107,7 +155,7 @@ const ALL_LEGACY: ReadonlySet<string> = new Set([...LEGACY_UNGUARDED, ...LEGACY_
 export function findUnguardedPrismaScripts(files: readonly ScriptFile[], legacy: ReadonlySet<string> = ALL_LEGACY): string[] {
   return files
     .filter((f) => {
-      const u = analyzePrismaUse(f.text);
+      const u = analyzePrismaUse(f.text, f.path);
       return u.opens && !u.guarded && !legacy.has(f.path);
     })
     .map((f) => f.path);
@@ -130,7 +178,8 @@ const files: ScriptFile[] = [
   .filter((f) => isScanTarget(f.path))
   .map((f) => ({ path: f.path, text: readFileSync(f.full, 'utf8') }));
 
-const IMPORT_GUARD = "import { guardDbTarget, guardedPrismaOptions } from '../src/common/db-target-guard';\n";
+const IMPORT_GUARD = "import { guardDbTarget, guardedPrismaOptions } from '../src/common/db-target-guard';\nconst t = guardDbTarget(process.env.DATABASE_URL);\n";
+const IMPORT_GUARD_NO_CALL = "import { guardDbTarget, guardedPrismaOptions } from '../src/common/db-target-guard';\n";
 const fakeFile = (text: string): ScriptFile => ({ path: 'scripts/fake-new-script.ts', text });
 const flagged = (text: string) => findUnguardedPrismaScripts([fakeFile(text)]);
 
@@ -159,6 +208,19 @@ describe('cổng db-target-guard cho scripts/', () => {
       ['import guard nhưng client không dùng guardedPrismaOptions', IMPORT_GUARD + "import { PrismaClient } from '@prisma/client';\nconst p = new PrismaClient();"],
       ['hai client, một cái qua cổng', IMPORT_GUARD + "import { PrismaClient } from '@prisma/client';\nconst a = new PrismaClient(guardedPrismaOptions(t));\nconst b = new PrismaClient();"],
       ['client thứ hai có tham số khác', IMPORT_GUARD + "import { PrismaClient } from '@prisma/client';\nconst a = new PrismaClient(guardedPrismaOptions(t));\nconst b = new PrismaClient({ log: [] });"],
+      ['chuỗi "image/*" làm hỏng bộ bỏ comment cũ', "import { PrismaClient } from '@prisma/client';\nconst accept = 'image/*';\nconst p = new PrismaClient();\n/** helper */\nfunction f() {}"],
+      ['chuỗi có // cùng dòng', "import { PrismaClient } from '@prisma/client';\nconst u = ' // '; const p = new PrismaClient();"],
+      ['gán lại const C = PrismaClient', "import { PrismaClient } from '@prisma/client';\nconst C = PrismaClient;\nconst p = new C();"],
+      ['bí danh qua dynamic import', "const { PrismaClient: C } = await import('@prisma/client');\nconst p = new C();"],
+      ['new (await import()).PrismaClient', "const p = new (await import('@prisma/client')).PrismaClient();"],
+      ['default import rồi destructure', "import pc from '@prisma/client';\nconst { PrismaClient: C } = pc;\nconst p = new C();"],
+      ['Reflect.construct', "import { PrismaClient } from '@prisma/client';\nconst p = Reflect.construct(PrismaClient, []);"],
+      ['NestFactory.create', "import { NestFactory } from '@nestjs/core';\nconst app = await NestFactory.create(AppModule);"],
+      ['chỉ parseDbTarget, không guardDbTarget', "import { parseDbTarget, guardedPrismaOptions } from '../src/common/db-target-guard';\nimport { PrismaClient } from '@prisma/client';\nconst p = new PrismaClient(guardedPrismaOptions(parseDbTarget(process.env.DATABASE_URL)));"],
+      ['object giả đưa vào guardedPrismaOptions', IMPORT_GUARD_NO_CALL + "import { PrismaClient } from '@prisma/client';\nconst p = new PrismaClient(guardedPrismaOptions({ url: process.env.DATABASE_URL } as any));"],
+      ['import guard mà không gọi guardDbTarget', IMPORT_GUARD_NO_CALL + "import { PrismaClient } from '@prisma/client';\nconst p = new PrismaClient(guardedPrismaOptions(target));"],
+      ['đã có cổng nhưng bí danh qua destructure không dùng guardedPrismaOptions', IMPORT_GUARD + "import pc from '@prisma/client';\nconst { PrismaClient: C } = pc;\nconst p = new C();"],
+      ['đã có cổng nhưng tham số là hàm khác', IMPORT_GUARD + "import { PrismaClient } from '@prisma/client';\nconst p = new PrismaClient(otherOptions(t));"],
       ['bí danh qua cổng nhưng PrismaService thêm', IMPORT_GUARD + "import { PrismaClient } from '@prisma/client';\nimport { PrismaService } from '../src/prisma/prisma.service';\nconst a = new PrismaClient(guardedPrismaOptions(t));\nconst b = new PrismaService();"],
     ];
     for (const [name, text] of cases) expect([name, flagged(text)]).toEqual([name, ['scripts/fake-new-script.ts']]);
@@ -169,9 +231,12 @@ describe('cổng db-target-guard cho scripts/', () => {
       ['qua cổng', IMPORT_GUARD + "import { PrismaClient } from '@prisma/client';\nconst p = new PrismaClient(guardedPrismaOptions(target));"],
       ['qua cổng, bí danh', IMPORT_GUARD + "import { PrismaClient as Db } from '@prisma/client';\nconst p = new Db(guardedPrismaOptions(target));"],
       ['qua cổng, xuống dòng', IMPORT_GUARD + "import { PrismaClient } from '@prisma/client';\nconst p = new PrismaClient(\n  guardedPrismaOptions(target),\n);"],
-      ['qua cổng, require', "const { guardDbTarget, guardedPrismaOptions } = require('../src/common/db-target-guard');\nconst { PrismaClient } = require('@prisma/client');\nconst p = new PrismaClient(guardedPrismaOptions(t));"],
+      ['qua cổng, require', "const { guardDbTarget, guardedPrismaOptions } = require('../src/common/db-target-guard');\nconst t = guardDbTarget(process.env.DATABASE_URL);\nconst { PrismaClient } = require('@prisma/client');\nconst p = new PrismaClient(guardedPrismaOptions(t));"],
       ['không mở DB', "import { parseVnd } from '../src/modules/catalog/price-sheet-diff';\nconsole.log(parseVnd('1'));"],
       ['chỉ nhắc trong comment', "// không dùng new PrismaClient( ở đây\n/* new PrismaService() */\nconsole.log('x');"],
+      ['namespace Prisma chỉ dùng cho kiểu/hằng, không phải client', "import { Prisma } from '@prisma/client';\nconst d = new Prisma.Decimal(1);"],
+      ['PrismaClient chỉ ở vị trí kiểu', "import { PrismaClient } from '@prisma/client';\nexport function f(p: PrismaClient): void { void p; }"],
+      ['chuỗi image/* nhưng đã qua cổng', IMPORT_GUARD + "import { PrismaClient } from '@prisma/client';\nconst accept = 'image/*';\nconst p = new PrismaClient(guardedPrismaOptions(t));\n/** helper */"],
       ['chỉ import kiểu', "import type { PrismaClient } from '@prisma/client';\nexport type Db = PrismaClient;"],
     ];
     for (const [name, text] of ok) expect([name, flagged(text)]).toEqual([name, []]);
