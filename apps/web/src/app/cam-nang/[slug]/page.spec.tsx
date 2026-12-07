@@ -361,4 +361,9 @@ describe('/cam-nang/[slug] — 5 bài Tết: JSON-LD, canonical và link combo T
     expect(box.textContent).not.toContain('Bình luận');
     expect(mocks.get.mock.calls.some(([p]) => String(p).includes('/comments'))).toBe(false);
   });
+
+  it('dòng ngày có thời gian đọc ước tính (bài ngắn thì 1 phút)', async () => {
+    const box = await html();
+    expect(box.textContent).toContain('Đăng 30/11/2026 · Cập nhật 02/12/2026 · 1 phút đọc');
+  });
 });

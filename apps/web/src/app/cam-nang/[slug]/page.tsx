@@ -18,6 +18,8 @@ import { ProductGrid, SectionHeader } from '@/components/mini';
 import { JsonLd } from '@/components/seo/json-ld';
 import { PageHeader } from '@/components/ui/page-header';
 import { loadTetComboLinks } from '@/lib/article-tet-combos';
+import { articleReadingMinutes } from '@/lib/article-reader';
+import { READER_COPY } from '@/lib/article-reader-copy';
 import { articleCover, articleCrumbs, articleJsonLd, articleMetadata, fetchArticle, GUIDE_PATH, topicPath, type ArticleDetail } from '@/lib/articles';
 import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 import { formatDate } from '@/lib/format-date';
@@ -107,7 +109,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
       <ListingBreadcrumb trail={articleCrumbs(a).map((c, i, all) => ({ label: c.name, ...(i < all.length - 1 ? { href: c.href } : {}) }))} />
       <ArticleViewTracker slug={a.slug} />
       <article>
-        <PageHeader title={a.title} subtitle={dateLine(a)} parentHref={a.topic ? topicPath(a.topic.slug) : GUIDE_PATH} dense />
+        <PageHeader title={a.title} subtitle={`${dateLine(a)} · ${READER_COPY.minutes(articleReadingMinutes(a.bodyHtml))}`} parentHref={a.topic ? topicPath(a.topic.slug) : GUIDE_PATH} dense />
         <Byline a={a} />
         {cover && (
           <ArticleImage
