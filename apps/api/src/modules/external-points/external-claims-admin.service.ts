@@ -1,3 +1,4 @@
+import { claimNoticeKey } from './claim-notice-key';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, type ExternalClaimState } from '@prisma/client';
 import type {
@@ -266,7 +267,7 @@ export class ExternalClaimsAdminService {
       }
     }
     const [rows, total] = await Promise.all([
-      this.prisma.externalPointsClaim.findMany({ where, select: CLAIM_ROW_SELECT, orderBy: { createdAt: 'desc' }, ...skipTake(q.page, q.limit) }),
+      this.prisma.externalPointsClaim.findMany({ where, select: CLAIM_ROW_SELECT, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], ...skipTake(q.page, q.limit) }),
       this.prisma.externalPointsClaim.count({ where }),
     ]);
     const [users, signals] = await Promise.all([this.usersById(rows.map((r) => r.userId)), this.scanSignals(rows)]);
@@ -465,11 +466,11 @@ export class ExternalClaimsAdminService {
       const res = await tx.externalPointsClaim.updateMany({ where: { id, state: 'REVIEW' }, data: { state: 'PENDING', points, releaseAt, decidedById: actorId, reviewReason: null, creditedGoodsValue: o.goodsValue, ...(c.kind === 'PHONE' ? { multiplier } : {}) } });
       if (res.count !== 1) throw new ConflictException('Claim vừa được xử lý bởi người khác.');
       await recordClaimEvent(tx, { claimId: id, action: 'APPROVE', actorId, orderStatus: o.status, fromState: 'REVIEW', toState: 'PENDING', userIdBefore: c.userId, userIdAfter: c.userId, note: [points < fullPoints ? `Chốt theo trần tháng: ${points} thay vì ${fullPoints} điểm` : `${points} điểm`, staleNote, opts.eventNote].filter(Boolean).join(' | ') });
-      return { userId: c.userId, points, channel: o.channel, trackingCode: o.trackingCode, releaseAt, kind: c.kind };
+      return { userId: c.userId, points, channel: o.channel, trackingCode: o.trackingCode, releaseAt, kind: c.kind, cycleAt: c.createdAt };
     });
     // Đơn chat không có chuyện báo "điểm chờ" ở bước duyệt: khách chỉ được báo khi điểm đã cộng (hoặc lúc liên kết SĐT).
     if (out.userId && out.kind === 'SCAN') {
-      await this.claims.notifyPending(out.userId, { claimId: id, state: 'PENDING', points: out.points, channel: out.channel, maskedCode: maskClaimCode(out.trackingCode), expectedCreditAt: out.releaseAt } satisfies CreatedClaim);
+      await this.claims.notifyPending(out.userId, { claimId: id, state: 'PENDING', points: out.points, channel: out.channel, maskedCode: maskClaimCode(out.trackingCode), expectedCreditAt: out.releaseAt, cycleAt: out.cycleAt } satisfies CreatedClaim);
     }
     return { id, state: 'PENDING' };
   }
@@ -496,7 +497,7 @@ export class ExternalClaimsAdminService {
     });
     if (c.userId) {
       await this.notifications
-        .notify(c.userId, 'EXTERNAL_POINTS_VOIDED', { code: claimCodeLabel(c.externalOrder.trackingCode, c.kind), detail: VOID_NOTICE_DETAIL }, { dedupeKey: `ext-void:${id}` })
+        .notify(c.userId, 'EXTERNAL_POINTS_VOIDED', { code: claimCodeLabel(c.externalOrder.trackingCode, c.kind), detail: VOID_NOTICE_DETAIL }, { dedupeKey: claimNoticeKey('ext-void', id, c.createdAt) })
         .catch((e: unknown) => this.logger.warn(`Gửi EXTERNAL_POINTS_VOIDED lỗi claim=${id}: ${e instanceof Error ? e.message : e}`));
     }
     return { id, state: 'VOIDED' };
@@ -519,7 +520,7 @@ export class ExternalClaimsAdminService {
           c.userId,
           'EXTERNAL_POINTS_VOIDED',
           { code: claimCodeLabel(c.externalOrder.trackingCode, c.kind), detail: res.reversedPoints > 0 ? `${formatPoints(res.reversedPoints)} Điểm Xanh đã cộng được thu hồi` : 'điểm đã cộng không còn gì để thu hồi' },
-          { dedupeKey: `ext-reverse:${id}` },
+          { dedupeKey: claimNoticeKey('ext-reverse', id, c.createdAt) },
         )
         .catch((e: unknown) => this.logger.warn(`Gửi EXTERNAL_POINTS_VOIDED lỗi claim=${id}: ${e instanceof Error ? e.message : e}`));
     }
@@ -610,7 +611,7 @@ export class ExternalClaimsAdminService {
         const r = await tx.externalPointsClaim.updateMany({ where: { id: g.existingClaimId, state: 'VOIDED', claimedCode: null }, data: { ...data, createdAt: now, creditedAt: null, pointsTxId: null } });
         if (r.count === 1) claimId = g.existingClaimId;
       } else {
-        const rows = await tx.externalPointsClaim.createManyAndReturn({ data: [{ ...data, externalOrderId: order.id }], skipDuplicates: true, select: { id: true } });
+        const rows = await tx.externalPointsClaim.createManyAndReturn({ data: [{ ...data, externalOrderId: order.id, createdAt: now }], skipDuplicates: true, select: { id: true } });
         claimId = rows[0]?.id ?? null;
       }
       if (!claimId) throw new ConflictException('Mã này đã được tích cho đơn khác.');
@@ -629,7 +630,7 @@ export class ExternalClaimsAdminService {
         where: { id: attemptId, resolvedAt: null },
         data: { result: 'MATCHED', resolvedAt: now, resolvedById: actor.id, externalOrderId: order.id, note: reason ? `Nhân viên gắn đơn: ${reason}` : 'Nhân viên gắn đơn' },
       });
-      return { claimId, state: decision.state, userId: attempt.userId, points: decision.points, channel: order.channel, trackingCode: order.trackingCode, submittedCode: attempt.code, releaseAt };
+      return { claimId, state: decision.state, userId: attempt.userId, points: decision.points, channel: order.channel, trackingCode: order.trackingCode, submittedCode: attempt.code, releaseAt, cycleAt: now };
     });
     await this.claims.notifyPending(out.userId, {
       claimId: out.claimId,
@@ -637,6 +638,7 @@ export class ExternalClaimsAdminService {
       points: out.points,
       channel: out.channel,
       maskedCode: maskClaimCode(out.trackingCode || out.submittedCode),
+      cycleAt: out.cycleAt,
       expectedCreditAt: out.releaseAt,
     });
     return { claimId: out.claimId, state: out.state };

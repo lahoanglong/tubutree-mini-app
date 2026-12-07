@@ -1,3 +1,4 @@
+import { claimNoticeKey } from './claim-notice-key';
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import type { ExternalOrderStatus, Prisma } from '@prisma/client';
 import type {
@@ -138,6 +139,8 @@ export interface CreatedClaim {
   channel: string | null;
   maskedCode: string;
   expectedCreditAt: Date | null;
+  /** Đầu chu kỳ của claim (`createdAt`, đặt lại khi mở lại claim đã huỷ): khoá chống trùng tin theo chu kỳ. */
+  cycleAt: Date;
   /** W46: claim tạo nhờ khách nhập đúng 4 số cuối SĐT người nhận. */
   phoneConfirmed?: true;
 }
@@ -329,7 +332,7 @@ export class ExternalClaimService {
       claimId: o.claimId,
       channel: o.channel,
       maskedCode: o.maskedCode,
-      points: o.points > 0 ? o.points : null,
+      points: !review && o.points > 0 ? o.points : null,
       expectedCreditAt: o.expectedCreditAt?.toISOString() ?? null,
       message,
     };
@@ -343,7 +346,7 @@ export class ExternalClaimService {
     const [rows, total, attempts, needsPhone] = await Promise.all([
       this.prisma.externalPointsClaim.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         ...skipTake(page, limit),
         include: { externalOrder: { select: { channel: true, trackingCode: true, status: true, deliveredAt: true, phone: true, phoneMask: true } } },
       }),
@@ -365,9 +368,10 @@ export class ExternalClaimService {
         id: r.id,
         kind: r.kind,
         channel: o.channel,
-        maskedCode: maskClaimCode(o.trackingCode),
+        maskedCode: maskClaimCode(o.trackingCode || r.claimedCode),
         state: r.state,
-        points: r.state === 'REVIEW' && r.points === 0 ? null : r.points,
+        // REVIEW chưa có quyết định: không trả điểm (khách không được hứa số điểm trước khi nhân viên duyệt).
+        points: r.state === 'REVIEW' ? null : r.points,
         expectedCreditAt: open && o.status === 'DELIVERED' && o.deliveredAt ? new Date(o.deliveredAt.getTime() + cfg.pendingDays * DAY_MS).toISOString() : null,
         creditedAt: r.creditedAt?.toISOString() ?? null,
         holdUntil: r.holdUntil?.toISOString() ?? null,
@@ -445,8 +449,8 @@ export class ExternalClaimService {
       async (tx): Promise<{ kind: 'REJECT'; code: ExternalClaimRejectCode; confirm?: ExternalClaimPhoneConfirmInfo } | { kind: 'GONE' } | { kind: 'DONE'; created: CreatedClaim }> => {
         await advisoryUserLock(tx, userId);
         if (!(await lockOrderThenClaim(tx, claimId))) return { kind: 'GONE' };
-        const [claim] = await tx.$queryRaw<{ id: string; userId: string | null; kind: string; state: string; reviewReason: string | null; decidedById: string | null; points: number; externalOrderId: string; releaseAt: Date | null; claimedCode: string | null }[]>`
-          SELECT "id", "userId", "kind"::text AS "kind", "state"::text AS "state", "reviewReason", "decidedById", "points", "externalOrderId", "releaseAt", "claimedCode"
+        const [claim] = await tx.$queryRaw<{ id: string; userId: string | null; kind: string; state: string; reviewReason: string | null; decidedById: string | null; points: number; externalOrderId: string; releaseAt: Date | null; claimedCode: string | null; createdAt: Date }[]>`
+          SELECT "id", "userId", "kind"::text AS "kind", "state"::text AS "state", "reviewReason", "decidedById", "points", "externalOrderId", "releaseAt", "claimedCode", "createdAt"
             FROM "external_points_claims" WHERE "id" = ${claimId} FOR UPDATE`;
         if (!claim || claim.userId !== userId || claim.kind !== 'SCAN' || claim.state !== 'REVIEW' || claim.decidedById !== null || claim.points <= 0) return { kind: 'GONE' };
         if (!phoneRetryableReason(claim.reviewReason)) return { kind: 'GONE' };
@@ -506,7 +510,7 @@ export class ExternalClaimService {
         await recordExtClaimEvent(tx, { name: 'ext_claim_submitted', userId, at: now, props: { via: 'history', result: weak ? 'REVIEW' : 'CLAIMED', channel: order.channel, points: claim.points, phoneConfirmed: true } });
         return {
           kind: 'DONE',
-          created: { claimId: claim.id, state, points: claim.points, channel: order.channel, maskedCode: maskClaimCode(code), expectedCreditAt: claim.releaseAt, phoneConfirmed: true },
+          created: { claimId: claim.id, state, points: claim.points, channel: order.channel, maskedCode: maskClaimCode(code), expectedCreditAt: claim.releaseAt, cycleAt: claim.createdAt, phoneConfirmed: true },
         };
       },
       { timeout: 15_000, maxWait: 10_000 },
@@ -760,7 +764,7 @@ export class ExternalClaimService {
       });
       if (res.count === 1) claimId = a.existingClaimId;
     } else {
-      const rows = await tx.externalPointsClaim.createManyAndReturn({ data: [{ ...data, externalOrderId: order.id }], skipDuplicates: true, select: { id: true } });
+      const rows = await tx.externalPointsClaim.createManyAndReturn({ data: [{ ...data, externalOrderId: order.id, createdAt: now }], skipDuplicates: true, select: { id: true } });
       claimId = rows[0]?.id ?? null;
     }
     if (!claimId) {
@@ -796,6 +800,7 @@ export class ExternalClaimService {
         channel: order.channel,
         maskedCode: maskClaimCode(code),
         expectedCreditAt: releaseAt,
+        cycleAt: now,
         ...(phoneConfirmed ? { phoneConfirmed: true as const } : {}),
       },
     };
@@ -808,10 +813,10 @@ export class ExternalClaimService {
       claimId: c.claimId,
       channel: c.channel,
       maskedCode: c.maskedCode,
-      points: c.points > 0 ? c.points : null,
+      points: !review && c.points > 0 ? c.points : null,
       expectedCreditAt: c.expectedCreditAt?.toISOString() ?? null,
       message: review
-        ? 'Đơn của bạn đang được nhân viên Tubu Tree kiểm tra. Điểm sẽ được cộng sau khi duyệt và đơn giao xong.'
+        ? `Tubu Tree đã nhận mã ${c.maskedCode}. Đơn này cần nhân viên kiểm tra trước khi tích điểm, bạn không cần làm gì thêm. Khi có kết quả, Tubu Tree sẽ báo bạn trong ứng dụng 🌿`
         : `Đã ghi nhận ${formatPoints(c.points)} Điểm Xanh chờ cộng. Điểm được cộng sau khi đơn giao thành công ${cfg.pendingDays} ngày.`,
     };
   }
@@ -820,7 +825,7 @@ export class ExternalClaimService {
     if (c.state === 'REVIEW') return this.notifyReview(userId, c);
     if (c.state !== 'PENDING') return;
     try {
-      await this.notifications.notify(userId, 'EXTERNAL_POINTS_PENDING', { points: formatPoints(c.points), code: c.maskedCode }, { dedupeKey: `ext-pending:${c.claimId}`, card: { expectedDate: c.expectedCreditAt } });
+      await this.notifications.notify(userId, 'EXTERNAL_POINTS_PENDING', { points: formatPoints(c.points), code: c.maskedCode }, { dedupeKey: claimNoticeKey('ext-pending', c.claimId, c.cycleAt), card: { expectedDate: c.expectedCreditAt } });
     } catch (err) {
       this.logger.warn(`Gửi EXTERNAL_POINTS_PENDING lỗi claim=${c.claimId}: ${err instanceof Error ? err.message : err}`);
     }
@@ -828,12 +833,12 @@ export class ExternalClaimService {
 
   /**
    * TB-55: mã quét chuyển sang chờ nhân viên kiểm tra. Cờ notify.review_notice_enabled (mặc định TẮT, đọc lỗi = tắt) bật thì khách nhận một tin
-   * xác nhận đã nhận mã; khoá ext-review:<claim> nên gửi lại hay nhập lại 4 số cuối vẫn chỉ một tin. Lỗi gửi không làm hỏng lượt gửi mã.
+   * xác nhận đã nhận mã; khoá ext-review:<claim>:<chu kỳ> nên gửi lại hay nhập lại 4 số cuối vẫn chỉ một tin. Lỗi gửi không làm hỏng lượt gửi mã.
    */
   private async notifyReview(userId: string, c: CreatedClaim): Promise<void> {
     try {
       if ((await this.config.get<unknown>(REVIEW_NOTICE_FLAG, false)) !== true) return;
-      await this.notifications.notify(userId, 'EXTERNAL_POINTS_REVIEW', { code: c.maskedCode }, { dedupeKey: `ext-review:${c.claimId}` });
+      await this.notifications.notify(userId, 'EXTERNAL_POINTS_REVIEW', { code: c.maskedCode }, { dedupeKey: claimNoticeKey('ext-review', c.claimId, c.cycleAt) });
     } catch (err) {
       this.logger.warn(`Gửi EXTERNAL_POINTS_REVIEW lỗi claim=${c.claimId}: ${err instanceof Error ? err.message : err}`);
     }

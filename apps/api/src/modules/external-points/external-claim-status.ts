@@ -1,3 +1,4 @@
+import { claimNoticeKey } from './claim-notice-key';
 import type { ExternalClaimState, ExternalOrderStatus } from '@prisma/client';
 import { Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -214,7 +215,7 @@ export async function applyStatusToClaim(
             });
             if (res.count !== 1) return { retry: true, notice: null };
             await recordClaimEvent(tx, { claimId: claim.id, action: 'AUTO_VOID', fromState: claim.state, toState: 'VOIDED', userIdBefore: claim.userId, userIdAfter: claim.userId, note: AUTO_VOID_REASON });
-            return { retry: false, notice: { ...base, detail: VOID_NOTICE_DETAIL, dedupeKey: `ext-void:${claim.id}` } };
+            return { retry: false, notice: { ...base, detail: VOID_NOTICE_DETAIL, dedupeKey: claimNoticeKey('ext-void', claim.id, claim.createdAt) } };
           }
           case 'REVERSE': {
             const res = await reverseCreditedClaimTx(tx, claim.id, { reason: AUTO_REVERSE_REASON, actorId: null });
@@ -224,7 +225,7 @@ export async function applyStatusToClaim(
               notice: {
                 ...base,
                 detail: res.reversedPoints > 0 ? `${formatPoints(res.reversedPoints)} Điểm Xanh đã cộng được thu hồi` : 'điểm đã cộng không còn gì để thu hồi',
-                dedupeKey: `ext-reverse:${claim.id}`,
+                dedupeKey: claimNoticeKey('ext-reverse', claim.id, claim.createdAt),
               },
             };
           }
