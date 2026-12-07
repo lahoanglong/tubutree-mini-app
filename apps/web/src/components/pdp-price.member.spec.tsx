@@ -67,7 +67,7 @@ describe('PdpPrice: giá thành viên', () => {
     expect(q(c, 'pdp-price')!.textContent).toBe('260.000đ');
     expect(q(c, 'pdp-member-retail')!.textContent).toBe('289.000đ');
     expect(c.querySelectorAll('.line-through').length).toBe(1);
-    expect(q(c, 'pdp-member-note')!.textContent).toBe('Giá sau voucher · mã GIAM29 tự áp khi thêm vào giỏ (mỗi đơn dùng 1 mã)');
+    expect(q(c, 'pdp-member-note')!.textContent).toBe('Giá sau voucher · mã GIAM29 tự áp khi thêm vào giỏ nếu là mã tiết kiệm nhất của bạn (mỗi đơn dùng 1 mã)');
     expect(q(c, 'pdp-sale-badge')).toBeNull();
   });
 

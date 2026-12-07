@@ -88,7 +88,7 @@ function MemberPriceRow({ member }: { member: MemberPriceView }) {
         </span>
       </div>
       <p data-testid="pdp-member-note" className="mt-1 text-sm text-[var(--color-text-secondary)]">
-        {member.autoApply ? `${label} · mã ${member.voucher.code} tự áp khi thêm vào giỏ (${memberConditionText(member.voucher)})` : `${label} · dùng mã ${member.voucher.code} ở giỏ hàng (${memberConditionText(member.voucher)})`}
+        {member.autoApply ? `${label} · mã ${member.voucher.code} tự áp khi thêm vào giỏ nếu là mã tiết kiệm nhất của bạn (${memberConditionText(member.voucher)})` : `${label} · dùng mã ${member.voucher.code} ở giỏ hàng (${memberConditionText(member.voucher)})`}
       </p>
     </div>
   );
