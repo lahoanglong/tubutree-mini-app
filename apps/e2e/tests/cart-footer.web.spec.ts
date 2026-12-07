@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { soldOutRecovery } from '../../../packages/app-core/src/cart/sold-out-recovery';
+import { cartSoldOutCount } from '../../../packages/app-core/src/cart-copy';
 import { expect, test, type MockApi } from './support/mock-api';
 import { footerCart, mockCouponHint, type FooterCartOptions } from './support/cart-footer-mocks';
 
@@ -90,7 +91,7 @@ test.describe('Web khách: chân dính giỏ ở 375px', () => {
     // Phần còn lại mua được nên chân dính hiện nút một chạm "Bỏ món hết hàng và thanh toán" kèm lời báo, không khoá nút (w26-01).
     const recovery = soldOutRecovery(footerCart({ lines: 8, reached: true, outOfStock: true }).items)!;
     await expect(bar(page).getByRole('button', { name: recovery.cta })).toBeEnabled();
-    await expect(bar(page).getByText(recovery.note)).toBeVisible();
+    await expect(bar(page).getByText(cartSoldOutCount(recovery.soldOutIds.length, true))).toBeVisible();
 
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 10_000 }).toBeGreaterThan(300);

@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { AlertTriangle, ChevronDown, Truck, Zap, Trash2, Minus, Plus } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient, useMutationState } from '@tanstack/react-query';
 import { cartSaving, lineCompareAt } from '@tubutree/app-core/commerce/pdp-view';
-import { CART_OUT_OF_STOCK, CART_OVER_STOCK_BLOCKED, cartOutOfStockBlocked } from '@tubutree/app-core/cart-copy';
+import { CART_OUT_OF_STOCK, CART_OVER_STOCK_BLOCKED, cartOutOfStockBlocked, cartSoldOutCount } from '@tubutree/app-core/cart-copy';
 import { cartTotalLabel } from '@tubutree/app-core/commerce/cart-total';
 import { cartShippingView } from '@tubutree/app-core/api/shipping-estimate';
 import { useShippingEstimate } from '@/components/checkout/use-shipping-estimate';
@@ -576,6 +576,12 @@ export default function CartPage() {
             ? cartOutOfStockBlocked(outOfStockSelected.map((it) => it.productName))
             : CART_OVER_STOCK_BLOCKED
           : null;
+  // Thanh dính dưới lg chỉ nêu số món hết hàng: tên đầy đủ thêm 4-6 dòng trên điện thoại, tên nằm ở khung tóm tắt.
+  const barHint = recovery
+    ? cartSoldOutCount(recovery.soldOutIds.length, true)
+    : stockBlocked && outOfStockSelected.length > 0
+      ? cartSoldOutCount(outOfStockSelected.length, false)
+      : payHint;
   const showBar = !cartQ.isLoading && !!cart && cart.items.length > 0;
   // Liên kết "Đã có chai? Đổi sang Refill …" theo đúng mốc màn đang hiện (phần đang chọn): đổi làm tụt mốc thì hỏi lại trước.
   const refillViews = refillSwapOffers({
@@ -1132,13 +1138,13 @@ export default function CartPage() {
         <StickyActionBar label="Thanh toán" hideFrom="lg">
           <div className="md:mx-auto md:max-w-2xl">
             {/* Dưới md khung tóm tắt bị ẩn hẳn (cả với trình đọc màn hình): lời báo ở đây là bản duy nhất khách thấy/nghe được. */}
-            {payHint && (
+            {barHint && (
               <p
                 id="cart-pay-hint"
                 role="status"
                 className={`mb-1 text-caption ${stockBlocked ? 'text-warning-fg' : 'text-stone-600'}`}
               >
-                {payHint}
+                {barHint}
               </p>
             )}
             {/* Chân dính gọn (w47-01), như Mini App: chi tiết tính tiền gập ngay trên hàng mã, hàng mã, rồi [Tổng · Tiết kiệm ▾ | Thanh toán]. Chạm khối tổng
