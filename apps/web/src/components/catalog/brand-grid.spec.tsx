@@ -60,14 +60,18 @@ describe('BrandGrid', () => {
     expect(n[11]).toBe('Nhãn 08, xem thương hiệu');
   });
 
-  it('có logoUrl: ảnh trang trí (alt rỗng); không có: chữ cái đầu của tên', () => {
+  it('có logoUrl: ảnh trang trí (alt rỗng); không có: chip ghi tên thương hiệu, không còn vòng tròn chữ cái', () => {
     const list = [{ brand: 'Tubu', count: 9, logoUrl: 'https://img.test/tubu.png' }, ...brands(3).map((b) => ({ ...b, logoUrl: null }))];
     const { c } = mount(list);
     const imgs = c.querySelectorAll('img');
     expect(imgs).toHaveLength(1);
     expect(imgs[0]!.getAttribute('alt')).toBe('');
     expect(imgs[0]!.getAttribute('src')).toBe('https://img.test/tubu.png');
-    expect(c.querySelectorAll('[data-testid="initials-avatar"]')).toHaveLength(3);
+    expect(c.querySelectorAll('[data-testid="initials-avatar"]')).toHaveLength(0);
+    const chips = [...c.querySelectorAll('[data-testid="brand-chip"]')];
+    expect(chips).toHaveLength(3);
+    expect(chips.map((chip) => chip.textContent)).toEqual(['Nhãn 02', 'Nhãn 01', 'Nhãn 00']);
+    expect(c.querySelector('a[aria-label^="Tubu"] [data-testid="brand-chip"]')).toBeNull();
   });
 
   it('ô cao tối thiểu 44px; tên dài xuống tối đa hai dòng (không cắt cụt như "Le Platea…")', () => {

@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import type { BrandCount } from '@tubutree/app-core/api/catalog';
 import { hubBrands } from '@tubutree/app-core/browse/hub';
-import { avatarInitial, avatarTone } from '@tubutree/app-core/initials-avatar';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { hasBrandChoice } from '@tubutree/app-core/merch/brand-showcase';
 import { fallBackToOriginal, sizedImage } from '@/lib/image-src';
@@ -12,7 +11,13 @@ import { browseHref, EMPTY_SEARCH_STATE } from '@/lib/search-state';
 
 const AVATAR = 48;
 
-/** `logoUrl` do API bổ sung sau; API hiện tại chưa trả thì ô lùi về chữ cái đầu. */
+/** Chip tên cho thương hiệu chưa có logo: chiếm cả ô, cao tối thiểu 44px, tên dài xuống tối đa hai dòng như nhãn dưới logo. */
+const CHIP_STYLE = {
+  width: '100%', minHeight: 44, boxSizing: 'border-box', padding: '6px 8px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+  textAlign: 'center', borderRadius: 16, background: 'var(--color-bg-subtle)', color: 'var(--color-text-primary)',
+} as const;
+
+/** `logoUrl` do API bổ sung sau; API hiện tại chưa trả thì ô lùi về chip ghi tên thương hiệu (không dùng vòng tròn chữ cái: trông như nội dung giữ chỗ). */
 export type HubBrand = BrandCount & { logoUrl?: string | null };
 
 export interface BrandGridProps {
@@ -20,20 +25,11 @@ export interface BrandGridProps {
   onSelect: (brand: string) => void;
 }
 
-function InitialsAvatar({ name }: { name: string }) {
-  const tone = avatarTone(name);
+function BrandLabel({ name }: { name: string }) {
   return (
-    <div
-      data-testid="initials-avatar"
-      data-initial={avatarInitial(name)}
-      className="tubu-initial"
-      aria-hidden="true"
-      style={{
-        width: AVATAR, height: AVATAR, flex: '0 0 auto', borderRadius: '50%', background: tone.background, color: tone.color,
-        display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: Math.round(AVATAR * 0.44), lineHeight: 1,
-        fontFamily: 'var(--font-ui)', userSelect: 'none',
-      }}
-    />
+    <Text variant="caption" data-brand-label="" style={{ fontWeight: 600, maxWidth: '100%', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere', textAlign: 'center' }}>
+      {name}
+    </Text>
   );
 }
 
@@ -78,12 +74,8 @@ export function BrandGrid({ brands, onSelect }: BrandGridProps) {
                 loading="lazy"
                 style={{ width: AVATAR, height: AVATAR, flex: '0 0 auto', borderRadius: '50%', objectFit: 'cover', background: 'var(--color-bg-media)' }}
               />
-            ) : (
-              <InitialsAvatar name={b.brand} />
-            )}
-            <Text variant="caption" data-brand-label="" style={{ fontWeight: 600, maxWidth: '100%', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere', textAlign: 'center' }}>
-              {b.brand}
-            </Text>
+            ) : null}
+            {b.logoUrl ? <BrandLabel name={b.brand} /> : <span data-testid="brand-chip" style={CHIP_STYLE}><BrandLabel name={b.brand} /></span>}
           </Link>
         ))}
       </div>
