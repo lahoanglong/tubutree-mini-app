@@ -319,6 +319,8 @@ describe('seed-reference trên DB trống sau migrate deploy (real Postgres)', (
         'storefront.require_approval',
         'storefront.subdomain_enabled',
         'pancake.total_mismatch_check',
+        'pricing.member_price_enabled',
+        'pricing.member_price_label',
         'pancake.category_map',
         'pancake.external_capture_enabled',
         'pancake.external_lookup_enabled',
