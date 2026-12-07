@@ -78,7 +78,7 @@ describe('crawlLveb + planLvebProducts', () => {
     expect(a).toEqual(b);
     expect(a.items).toHaveLength(1);
     expect(a.items[0]).toMatchObject({ sku: 'LVEB-rose', slug: 'lveb-rose', basePrice: 1000000, fulfilment: 'MERCHANT', fulfillmentPartner: 'LAVIEESTBELLE', description: 'Rose' });
-    expect(a.items[0]!.tags).toEqual(expect.arrayContaining(['Hoa tươi', 'Bó hoa', 'Sinh nhật']));
+    expect(a.items[0]!.tags).toEqual(expect.arrayContaining(['Hoa tươi', 'Bó hoa', 'Sinh nhật', 'dip-sinh-nhat']));
     expect(a.skipped).toEqual([{ slug: 'noimg', reason: 'no_image' }]);
   });
 

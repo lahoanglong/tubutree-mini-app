@@ -13,6 +13,26 @@ export const FLOWER_ZONE_PATH = '/hoa-tuoi';
 export const FLOWER_PRODUCT_SLUG_PREFIX = 'lveb-';
 export const isFlowerProductSlug = (slug: string): boolean => slug.startsWith(FLOWER_PRODUCT_SLUG_PREFIX);
 
+/**
+ * Dịp tặng của khu hoa. `tag` là thẻ sản phẩm (chữ thường, có tiền tố `dip-` để không trùng tên sản phẩm): bộ lọc gọi `/products?q=<tag>` và tìm
+ * theo thẻ khớp nguyên văn (catalog `textMatchSql`). Importer gắn đúng các thẻ này; đổi tại đây là đổi cả hai phía.
+ */
+export const FLOWER_OCCASIONS = [
+  { key: 'sinh-nhat', label: 'Sinh nhật', tag: 'dip-sinh-nhat' },
+  { key: 'khai-truong', label: 'Khai trương', tag: 'dip-khai-truong' },
+  { key: 'tet', label: 'Tết', tag: 'dip-tet' },
+  { key: 'chia-buon', label: 'Chia buồn', tag: 'dip-chia-buon' },
+] as const;
+export type FlowerOccasionKey = (typeof FLOWER_OCCASIONS)[number]['key'];
+
+/** Dịp theo tên hiển thị của importer (`OCCASION_BY_COLLECTION`) và theo tên sản phẩm (nguồn không có bộ sưu tập Tết). */
+export function flowerOccasionTags(displayOccasions: readonly string[], productName: string): string[] {
+  const keys = new Set<string>();
+  for (const o of FLOWER_OCCASIONS) if (displayOccasions.includes(o.label)) keys.add(o.tag);
+  if (/(^|[^\p{L}])t[eế]t([^\p{L}]|$)/iu.test(productName)) keys.add('dip-tet');
+  return [...keys];
+}
+
 export const CARD_MESSAGE_MAX = 200;
 export const RECIPIENT_NAME_MIN = 2;
 export const RECIPIENT_NAME_MAX = 60;
