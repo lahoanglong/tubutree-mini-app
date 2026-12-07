@@ -5,20 +5,20 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { countdownClock } from '@tubutree/app-core/commerce/countdown';
-import { checkInQuery } from '@tubutree/app-core/queries/loyalty';
+import { checkInQuery, collectableCouponsQuery } from '@tubutree/app-core/queries/loyalty';
 import { adventTileClock, adventView, msUntilNextVnDay, vnDayKeyOf, type AdventView } from '@tubutree/app-core/seasonal/advent';
 import { BURST_FLAKES, GIFT_ART, GIFT_VIEWBOX, TREE_ART, TREE_VIEWBOX, XMAS_ICONS } from '@tubutree/app-core/seasonal/christmas-art';
 import { christmasCopy as c } from '@tubutree/app-core/seasonal/christmas-copy';
 import { adventLeadLine, christmasHeroView, giftPreview, heroSeasonRow, readSnowOff, settleOpening, SHAKE_MS, shouldClaim, type GiftPhase, writeSnowOff } from '@tubutree/app-core/seasonal/christmas-hero';
 import { giftOpenProps } from '@tubutree/app-core/seasonal/gift-track';
 import { snowActionProps } from '@tubutree/app-core/seasonal/xmas-track';
-import { liveRoute } from '@tubutree/app-core/merch/route-fallback';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { trackWebEvent } from '@/lib/analytics';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
+import { saleCodesDue, saleCodesReady, seasonRowTarget } from '@/lib/christmas-sale-row';
 import { browserStorage } from '@/lib/recently-viewed';
 import { loginHref } from '@/lib/return-to';
 import { useCheckIn } from '@/lib/use-check-in';
@@ -69,6 +69,11 @@ export function ChristmasHomeHero({ snowOn, onToggleSnow }: { snowOn: boolean; o
   const claimedToday = authed && status?.checkedInToday === true;
   const now = useNow(authed && (claimedToday || phase === 'opened'));
   const advent = adventView({ nowMs: now, checkInDays: authed ? status?.checkInDays : null, claimedToday });
+  // Hàng 12/12 chỉ tới Mã giảm giá khi giờ máy chủ ≥ 10/12 00:00 VN và kho Nhận mã công khai có mã. Mỗi lượt xem Trang chủ trong 10–12/12 gọi một GET /coupons/collectable
+  // (route công khai có cache CDN 30 giây, truy vấn chỉ bật trong khung đó; khối Nhận mã ở trang Ưu đãi dùng chung khoá nên nếu đã tải thì lấy từ cache). Lỗi tải thì
+  // không giữ lời hứa theo dữ liệu cũ. Chỉ web: Mini giữ hàng cũ (gói đầu không đổi byte).
+  const collectableQ = useQuery({ ...collectableCouponsQuery(coreHttp), enabled: saleCodesDue(now) });
+  const codesReady = saleCodesReady(now, collectableQ.isError ? undefined : collectableQ.data);
   const seasonRow = heroSeasonRow(now);
   // Dòng "Mùa sắm 12/12 · còn N ngày" đã đếm ngày ở hàng dưới: dòng phụ của thẻ không đếm lần thứ hai.
   const lead = seasonRow.kind === 'advent' ? adventLeadLine({ phase: advent.phase, daysUntilStart: advent.daysUntilStart, firstLabel: advent.tiles[0]!.dateLabel }) : null;
@@ -185,15 +190,15 @@ export function ChristmasHomeHero({ snowOn, onToggleSnow }: { snowOn: boolean; o
           </button>
         )}
       </div>
-      {seasonRow.kind === 'advent' ? <AdventGreenStrip view={advent} clock={adventTileClock(advent.msToNextUnlock)} /> : <SeasonRowLink row={seasonRow} />}
+      {seasonRow.kind === 'advent' ? <AdventGreenStrip view={advent} clock={adventTileClock(advent.msToNextUnlock)} /> : <SeasonRowLink row={seasonRow} codesReady={codesReady} />}
       {burst > 0 && <SnowBurst key={burst} />}
     </section>
   );
 }
 
 /** Hàng dưới của thẻ trước 13/12 ("Mùa sắm 12/12", tới Mã giảm giá) và sau 25/12 ("Quà Tết xanh", tới Bộ quà tặng): cả hàng là một liên kết 44px. */
-function SeasonRowLink({ row }: { row: Exclude<ReturnType<typeof heroSeasonRow>, { kind: 'advent' }> }) {
-  const href = liveRoute(row.kind === 'sale' ? '/vouchers' : '/gift-combos', 'web');
+function SeasonRowLink({ row, codesReady }: { row: Exclude<ReturnType<typeof heroSeasonRow>, { kind: 'advent' }>; codesReady: boolean }) {
+  const { href, cta } = seasonRowTarget(row, codesReady);
   return (
     <Link
       href={href}
@@ -203,7 +208,7 @@ function SeasonRowLink({ row }: { row: Exclude<ReturnType<typeof heroSeasonRow>,
     >
       <span className="tubu-xmas-season-row-line">{row.line}</span>
       <span className="tubu-xmas-season-row-cta">
-        {row.cta}
+        {cta}
         <XmasIcon d={XMAS_ICONS.chevron} />
       </span>
     </Link>

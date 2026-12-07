@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   now: 0,
   track: vi.fn(),
+  collectable: [] as unknown[],
+  collectableFail: false,
 }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => mocks.phase }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: {} }));
@@ -22,6 +24,18 @@ vi.mock('@/lib/use-check-in', () => ({
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock('@/lib/analytics', () => ({ trackWebEvent: mocks.track }));
+vi.mock('@tubutree/app-core/queries/loyalty', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  collectableCouponsQuery: () => ({
+    queryKey: ['coupons', 'collectable'],
+    queryFn: async () => {
+      if (mocks.collectableFail) throw new Error('500');
+      return mocks.collectable;
+    },
+    staleTime: 0,
+    retry: false,
+  }),
+}));
 vi.mock('@tubutree/app-core/server-clock', () => ({ serverNow: () => mocks.now }));
 
 import { SHAKE_MS } from '@tubutree/app-core/seasonal/christmas-hero';
@@ -50,6 +64,8 @@ beforeEach(() => {
   mocks.checkIn.mockReset();
   mocks.track.mockReset();
   mocks.push.mockReset();
+  mocks.collectable = [];
+  mocks.collectableFail = false;
   mocks.now = vn('2026-12-16T10:00:00');
   localStorage.clear();
   setMatchMedia(false);
@@ -103,13 +119,13 @@ describe('ChristmasHomeHero web (cùng luồng với Mini App)', () => {
     expect(status.querySelector('.sr-only')!.textContent).toBe('Mất kết nối, thử lại sau');
   });
 
-  it('tới 12/12: hàng dưới "Mùa sắm 12/12 · còn N ngày" là liên kết tới Mã giảm giá; 13/12 là lịch quà; sau 25/12 "Quà Tết xanh" tới Bộ quà tặng', () => {
+  it('tới 12/12: hàng dưới "Mùa sắm 12/12 · còn N ngày" là liên kết tới Sản phẩm (chưa có mã); 13/12 là lịch quà; sau 25/12 "Quà Tết xanh" tới Bộ quà tặng', () => {
     mocks.now = vn('2026-11-30T18:00:00');
     let c = mount(<ChristmasHomeHero snowOn={false} />);
     let row = c.querySelector<HTMLAnchorElement>('[data-testid="christmas-season-row"]')!;
     expect(row.dataset.kind).toBe('sale');
     expect(row.textContent).toContain('Mùa sắm 12/12 · còn 12 ngày');
-    expect(row.getAttribute('href')).toBe(liveRoute('/vouchers', 'web'));
+    expect(row.getAttribute('href')).toBe(liveRoute('/browse', 'web'));
     expect(c.querySelector('[data-testid="advent-strip"]')).toBeNull();
     mounted?.unmount();
     mocks.now = vn('2026-12-13T08:00:00');
@@ -123,6 +139,67 @@ describe('ChristmasHomeHero web (cùng luồng với Mini App)', () => {
     row = c.querySelector<HTMLAnchorElement>('[data-testid="christmas-season-row"]')!;
     expect(row.dataset.kind).toBe('tet');
     expect(row.getAttribute('href')).toBe(liveRoute('/gift-combos', 'web'));
+  });
+
+  describe('hàng "Mùa sắm 12/12" chỉ tới Mã giảm giá khi giờ máy chủ ≥ 10/12 00:00 VN và kho Nhận mã có mã', () => {
+    const FREE = { code: 'TUBU1212', title: null, type: 'AMOUNT', value: 30_000, minOrder: null, maxDiscount: null, startAt: '2026-12-01T00:00:00.000Z', endAt: '2026-12-12T17:00:00.000Z', newCustomerOnly: false, claimedCount: 0, usageLimit: null };
+    const rowAfterLoad = async (iso: string) => {
+      mocks.now = vn(iso);
+      const c = mount(<ChristmasHomeHero snowOn={false} />);
+      await act(async () => {});
+      await act(async () => {
+        vi.advanceTimersByTime(50);
+      });
+      await act(async () => {});
+      return c.querySelector<HTMLAnchorElement>('[data-testid="christmas-season-row"]')!;
+    };
+    it('09/12 23:59 dù kho đã có mã: chưa tới giờ nên trỏ Sản phẩm, chữ "Xem sản phẩm"', async () => {
+      mocks.collectable = [FREE];
+      const row = await rowAfterLoad('2026-12-09T23:59:00');
+      expect(row.getAttribute('href')).toBe(liveRoute('/browse', 'web'));
+      expect(row.textContent).toContain('Xem sản phẩm');
+      expect(row.textContent).not.toContain('Xem mã giảm giá');
+    });
+    it('10/12 08:00 mà kho trống: vẫn trỏ Sản phẩm', async () => {
+      const row = await rowAfterLoad('2026-12-10T08:00:00');
+      expect(row.getAttribute('href')).toBe(liveRoute('/browse', 'web'));
+    });
+    it('10/12 có mã nhưng truy vấn chưa trả: hàng ghi "Xem sản phẩm" (không hứa mã khi chưa biết)', async () => {
+      mocks.collectable = [FREE];
+      mocks.now = vn('2026-12-10T08:00:00');
+      const c = mount(<ChristmasHomeHero snowOn={false} />);
+      const row = c.querySelector<HTMLAnchorElement>('[data-testid="christmas-season-row"]')!;
+      expect(row.getAttribute('href')).toBe(liveRoute('/browse', 'web'));
+      expect(row.textContent).toContain('Xem sản phẩm');
+    });
+    it('10/12 mà tải kho mã lỗi: hàng ghi "Xem sản phẩm"', async () => {
+      mocks.collectableFail = true;
+      const row = await rowAfterLoad('2026-12-10T08:00:00');
+      expect(row.getAttribute('href')).toBe(liveRoute('/browse', 'web'));
+      expect(row.textContent).toContain('Xem sản phẩm');
+    });
+    it('đã thấy mã (Mã giảm giá) rồi tải lại kho bị lỗi: không giữ lời hứa theo dữ liệu cũ, hàng về "Xem sản phẩm"', async () => {
+      mocks.collectable = [FREE];
+      const row = await rowAfterLoad('2026-12-10T08:00:00');
+      expect(row.textContent).toContain('Xem mã giảm giá');
+      mocks.collectableFail = true;
+      await act(async () => {
+        window.dispatchEvent(new Event('visibilitychange'));
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(50);
+      });
+      await act(async () => {});
+      const after = document.querySelector<HTMLAnchorElement>('[data-testid="christmas-season-row"]')!;
+      expect(after.textContent).toContain('Xem sản phẩm');
+      expect(after.getAttribute('href')).toBe(liveRoute('/browse', 'web'));
+    });
+    it('10/12 08:00 và kho có mã: trỏ Mã giảm giá, chữ "Xem mã giảm giá"', async () => {
+      mocks.collectable = [FREE];
+      const row = await rowAfterLoad('2026-12-10T08:00:00');
+      expect(row.getAttribute('href')).toBe(liveRoute('/vouchers', 'web'));
+      expect(row.textContent).toContain('Xem mã giảm giá');
+    });
   });
 
   it('bấm "Mở quà" lúc 23:59:55 mà máy chủ trả lời sau 00:00 giờ VN: thẻ ngày mới về đầu, không kẹt "đã mở" (đồng hồ thẻ đọc lại giờ khi sang opened)', () => {
