@@ -8,7 +8,7 @@
  */
 
 export class DbTargetError extends Error {
-  readonly name = 'DbTargetError';
+  override readonly name = 'DbTargetError';
 }
 
 export interface DbTarget {
