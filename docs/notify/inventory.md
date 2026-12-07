@@ -47,6 +47,7 @@ Cột: **Kênh** = kênh mặc định của mẫu (INAPP luôn được lưu; Z
 | `EXTERNAL_POINTS_CLAIM_NOT_FOUND` | INAPP | TRANSACTIONAL | TRANSACTIONAL | code, detail | - |
 | `EXTERNAL_POINTS_CREDITED` | INAPP | TRANSACTIONAL | TRANSACTIONAL | points, code | có |
 | `EXTERNAL_POINTS_PENDING` | INAPP | TRANSACTIONAL | TRANSACTIONAL | points, code | có |
+| `EXTERNAL_POINTS_REVIEW` | INAPP | TRANSACTIONAL | TRANSACTIONAL | code | - |
 | `EXTERNAL_POINTS_VOIDED` | INAPP | TRANSACTIONAL | TRANSACTIONAL | code, detail | - |
 | `FLASH_STARTING` | INAPP | TRANSACTIONAL | PROACTIVE/restock | product | - |
 | `GAME_CHECKIN_REMINDER` | INAPP | GARDEN | PROACTIVE/streak | streak, freezes | - |
@@ -151,4 +152,4 @@ Cột: **Kênh** = kênh mặc định của mẫu (INAPP luôn được lưu; Z
 | `WINBACK_VOUCHER` | INAPP | PROMO | PROACTIVE/promo | code, value, min_order_note, expires | - |
 | `XU_CONVERTED` | INAPP | TRANSACTIONAL | TRANSACTIONAL | xu, points | có (chưa có nơi gửi) |
 
-Tổng: 144 mẫu; 20 có thẻ (3 trong số đó chưa có nơi gọi notify(): XU_CONVERTED chỉ qua migration, RETURN_APPROVED_POINTS và RETURN_APPROVED_WALLET_POINTS chưa có nơi gửi).
+Tổng: 145 mẫu; 20 có thẻ.

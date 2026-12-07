@@ -12,7 +12,7 @@ const INTERNAL = 'NỘI BỘ 0900000000';
 describe('(a) tin EXTERNAL_POINTS_VOIDED khi admin huỷ claim chưa cộng', () => {
   function setup() {
     const claim = {
-      id: 'c1', userId: 'u1', state: 'PENDING', kind: 'SCAN', externalOrder: { trackingCode: 'TRK-123456' },
+      id: 'c1', userId: 'u1', state: 'PENDING', kind: 'SCAN', createdAt: new Date('2026-11-28T10:00:00Z'), externalOrder: { trackingCode: 'TRK-123456' },
     };
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),

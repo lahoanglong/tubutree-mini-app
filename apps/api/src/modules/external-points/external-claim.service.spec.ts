@@ -1,3 +1,4 @@
+import { maskClaimCode } from './external-points-rate';
 import { HttpException } from '@nestjs/common';
 import { PHONE_CONFIRM_RESULTS, PHONE_CONFIRM_WEAK_REVIEW_REASON, PHONE_CONFIRMED_NOTE, PHONE_MISMATCH_REVIEW_REASON } from './external-claim.rules';
 import { ExternalClaimService, LOCK_COUNTED_RESULTS } from './external-claim.service';
@@ -200,11 +201,18 @@ describe('ExternalClaimService.submit', () => {
     expect(await none.svc.submit('u1', 'SPXVN0123456789')).toMatchObject({ status: 'REVIEW' });
     expect(none.notifications.notify).not.toHaveBeenCalled();
   });
+  it('W361b: câu trên màn khi REVIEW cùng chữ với tin REVIEW: nêu mã, không hứa điểm sẽ được cộng, không số ngày', async () => {
+    const { svc } = build({ config: flagOn, order: order({ phone: null, phoneMask: null }) });
+    const res = await svc.submit('u1', 'SPXVN0123456789');
+    expect(res).toMatchObject({ status: 'REVIEW' });
+    expect(res.message).toBe('Tubu Tree đã nhận mã SPX*********789. Đơn này cần nhân viên kiểm tra trước khi tích điểm, bạn không cần làm gì thêm. Khi có kết quả, Tubu Tree sẽ báo bạn trong ứng dụng 🌿');
+    expect(res.message).not.toMatch(/sẽ được cộng|\d+ ngày|giờ/);
+  });
   it('TB-55: REVIEW + cờ notify.review_notice_enabled bật: đúng một tin EXTERNAL_POINTS_REVIEW, khoá theo claim; cờ tắt thì không tin', async () => {
     const on = build({ config: { ...flagOn, 'notify.review_notice_enabled': true }, order: order({ phone: null, phoneMask: null }) });
     expect(await on.svc.submit('u1', 'SPXVN0123456789')).toMatchObject({ status: 'REVIEW' });
     expect(on.notifications.notify).toHaveBeenCalledTimes(1);
-    expect(on.notifications.notify).toHaveBeenCalledWith('u1', 'EXTERNAL_POINTS_REVIEW', { code: 'SPX*********789' }, { dedupeKey: expect.stringMatching(/^ext-review:.+/) });
+    expect(on.notifications.notify).toHaveBeenCalledWith('u1', 'EXTERNAL_POINTS_REVIEW', { code: 'SPX*********789' }, { dedupeKey: expect.stringMatching(/^ext-review:.+:\d+$/) });
     const off = build({ config: flagOn, order: order({ phone: null, phoneMask: null }) });
     await off.svc.submit('u1', 'SPXVN0123456789');
     expect(off.notifications.notify).not.toHaveBeenCalled();
@@ -232,7 +240,7 @@ describe('ExternalClaimService.submit', () => {
   it('thành công: gửi EXTERNAL_POINTS_PENDING với dedupeKey theo claim', async () => {
     const { svc, notifications } = build({ config: flagOn, order: order() });
     await svc.submit('u1', 'SPXVN0123456789');
-    expect(notifications.notify).toHaveBeenCalledWith('u1', 'EXTERNAL_POINTS_PENDING', { points: '10.000', code: 'SPX*********789' }, { dedupeKey: 'ext-pending:c1', card: { expectedDate: null } });
+    expect(notifications.notify).toHaveBeenCalledWith('u1', 'EXTERNAL_POINTS_PENDING', { points: '10.000', code: 'SPX*********789' }, { dedupeKey: expect.stringMatching(/^ext-pending:c1:\d+$/), card: { expectedDate: null } });
   });
   it('mã đã có claim (createMany trả rỗng): 409 ALREADY_CLAIMED và ghi attempt', async () => {
     const { svc, tx, attemptCreate } = build({ config: flagOn, order: order() });
@@ -275,6 +283,13 @@ describe('ExternalClaimService.submit', () => {
     expect(attemptCreate).not.toHaveBeenCalled();
     expect(tx.externalPointsClaim.createManyAndReturn).not.toHaveBeenCalled();
   });
+  it('W361d: REVIEW không trả số điểm (máy khách không hiện "X Điểm Xanh đang chờ cộng" cho đơn có thể bị từ chối), cả lần gửi đầu lẫn gửi lại mã của chính mình', async () => {
+    const first = build({ config: flagOn, order: order({ phone: null, phoneMask: null }) });
+    expect(await first.svc.submit('u1', 'SPXVN0123456789')).toMatchObject({ status: 'REVIEW', points: null });
+    const again = build({ config: flagOn, order: order() });
+    again.tx.externalPointsClaim.findUnique.mockResolvedValue({ id: 'c7', state: 'REVIEW', claimedCode: 'SPXVN0123456789', decidedById: null, userId: 'u1' });
+    expect(await again.svc.submit('u1', 'SPXVN0123456789')).toMatchObject({ status: 'REVIEW', claimId: 'c7', points: null });
+  });
   it('C2: claim của người khác vẫn là ALREADY_CLAIMED', async () => {
     const { svc, tx } = build({ config: flagOn, order: order() });
     tx.externalPointsClaim.findUnique.mockResolvedValue({ id: 'c7', state: 'PENDING', claimedCode: 'X', decidedById: null, userId: 'u2' });
@@ -299,6 +314,30 @@ describe('ExternalClaimService.submit', () => {
 describe('ExternalClaimService.rematchOne', () => {
   const rematch = (svc: ExternalClaimService) => (svc as unknown as { rematchOne: (id: string, cfg: unknown, now: Date) => Promise<string> }).rematchOne('a1', { ...cfgOn }, NOW);
   const cfgOn = { enabled: true, earnPct: 1, dailyAttempts: 10, dailyMax: 3, monthlyPointsCap: 200_000, maxAgeDays: 60, reviewAboveVnd: 2_000_000, pendingDays: 14, externalSince: null };
+  it('W361b: claim huỷ rồi mở lại: tin của chu kỳ mới (chờ cộng hoặc REVIEW) có khoá theo chu kỳ, khác chu kỳ đầu (không bị nuốt)', async () => {
+    const T1 = new Date(NOW.getTime() + 1000);
+    const T2 = new Date(NOW.getTime() + 3 * 36e5);
+    const timers = { doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'queueMicrotask', 'clearTimeout', 'clearInterval', 'clearImmediate'] as never };
+    const keys: string[] = [];
+    try {
+      jest.useFakeTimers({ now: T1, ...timers });
+      const first = build({ config: flagOn, order: order() });
+      await first.svc.submit('u1', 'SPXVN0123456789');
+      expect(first.tx.externalPointsClaim.createManyAndReturn).toHaveBeenCalledWith(expect.objectContaining({ data: [expect.objectContaining({ createdAt: T1 })] }));
+      keys.push(((first.notifications.notify.mock.calls as unknown[][])[0]![3] as { dedupeKey: string }).dedupeKey);
+
+      jest.setSystemTime(T2);
+      const again = build({ config: { ...flagOn, 'notify.review_notice_enabled': true }, order: order() });
+      again.tx.externalPointsClaim.findUnique.mockResolvedValue({ id: 'c1', state: 'VOIDED', claimedCode: null, decidedById: 'adm', userId: 'u1' });
+      await again.svc.submit('u1', 'SPXVN0123456789');
+      expect(again.tx.externalPointsClaim.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ createdAt: T2 }) }));
+      keys.push(((again.notifications.notify.mock.calls as unknown[][])[0]![3] as { dedupeKey: string }).dedupeKey);
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(keys).toEqual([`ext-pending:c1:${T1.getTime()}`, `ext-review:c1:${T2.getTime()}`]);
+    expect(keys[0]).not.toBe(keys[1]);
+  });
   it('C3: gặp ALREADY_CLAIMED với claim của chính khách: đóng lần thử, KHÔNG báo "chưa tìm thấy"', async () => {
     const { svc, tx, notifications } = build({ config: flagOn, order: order() });
     tx.externalClaimAttempt.findUnique.mockResolvedValue({ id: 'a1', userId: 'u1', code: 'SPXVN0123456789', result: 'UNMATCHED', externalOrderId: null, resolvedAt: null });
@@ -448,7 +487,7 @@ describe('ExternalClaimService.submit: xác nhận 4 số cuối SĐT người n
   it('3. Shopee 0*26 + 8326 (chỉ so được 2 số cuối): REVIEW (W66), sổ claim và lần thử ghi đã xác nhận, lượt REQUIRED cũ thôi tính khoá, không báo chờ cộng', async () => {
     const b = build({ config: flagOn, order: order({ phoneMask: '0*26', phoneLast3: null }) });
     const res = await b.svc.submit('u1', 'SPXVN0123456789', 'scan', '8326');
-    expect(res).toMatchObject({ status: 'REVIEW', points: 10_000 });
+    expect(res).toMatchObject({ status: 'REVIEW', points: null });
     expect(created(b.tx)).toMatchObject({ state: 'REVIEW', reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON });
     expect(events(b.tx)[0]).toMatchObject({ action: 'CLAIM_CREATED', toState: 'REVIEW', note: `${PHONE_CONFIRMED_NOTE}; ${PHONE_CONFIRM_WEAK_REVIEW_REASON}` });
     expect(b.attemptCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ result: 'MATCHED', note: PHONE_CONFIRMED_NOTE }) });
@@ -647,6 +686,7 @@ describe('W59: quét đơn không tạo claim REVIEW rác khi SĐT nhận hàng 
 });
 
 describe('W59: nhập lại 4 số cuối từ dòng lịch sử (retryPhone)', () => {
+  const CLAIM_CREATED_AT = new Date('2026-12-03T05:00:00.000Z');
   const reviewClaim = (over: Record<string, unknown> = {}) => ({
     id: 'c9',
     userId: 'u1',
@@ -658,6 +698,7 @@ describe('W59: nhập lại 4 số cuối từ dòng lịch sử (retryPhone)', 
     externalOrderId: 'x1',
     releaseAt: null,
     claimedCode: 'SPXVN0123456789',
+    createdAt: CLAIM_CREATED_AT,
     ...over,
   });
   const setup = (claim: Record<string, unknown> | null, opts: { order?: Record<string, unknown> } = {}) => {
@@ -691,7 +732,7 @@ describe('W59: nhập lại 4 số cuối từ dòng lịch sử (retryPhone)', 
     expect(tx.externalClaimEvent.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ claimId: 'c9', action: 'PHONE_CONFIRMED', fromState: 'REVIEW', toState: 'PENDING', userIdAfter: 'u1', note: PHONE_CONFIRMED_NOTE }),
     });
-    expect(notifications.notify).toHaveBeenCalledWith('u1', 'EXTERNAL_POINTS_PENDING', expect.anything(), { dedupeKey: 'ext-pending:c9', card: { expectedDate: null } });
+    expect(notifications.notify).toHaveBeenCalledWith('u1', 'EXTERNAL_POINTS_PENDING', expect.anything(), { dedupeKey: `ext-pending:c9:${CLAIM_CREATED_AT.getTime()}`, card: { expectedDate: null } });
   });
   it('(c) sai 4 số: claim giữ nguyên, ghi một lần sai cho đơn (khoá 3 lần), 403 PHONE_CONFIRM_WRONG kèm lượt còn lại', async () => {
     const { svc, tx, attemptCreate } = setup(reviewClaim());
@@ -708,7 +749,7 @@ describe('W59: nhập lại 4 số cuối từ dòng lịch sử (retryPhone)', 
   it('(c) W66 đơn chỉ so được 2 số cuối (098*****11) + đúng 4 số: claim ở LẠI REVIEW với lý do mới, ghi sổ REVIEW→REVIEW, không báo chờ cộng', async () => {
     const { svc, tx, notifications } = setup(reviewClaim());
     const res = await svc.retryPhone('u1', { claimId: 'c9' }, '5511');
-    expect(res).toMatchObject({ status: 'REVIEW', claimId: 'c9', points: 3_000 });
+    expect(res).toMatchObject({ status: 'REVIEW', claimId: 'c9', points: null });
     expect(tx.externalPointsClaim.updateMany).toHaveBeenCalledWith({
       where: { id: 'c9', userId: 'u1', state: 'REVIEW', decidedById: null },
       data: { reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON },
@@ -808,6 +849,48 @@ describe('W59: nhập lại 4 số cuối từ dòng lịch sử (retryPhone)', 
   it('(c) attemptId lạ, của người khác hoặc quá 7 ngày: 409 PHONE_RETRY_GONE', async () => {
     const { svc } = build({ config: flagOn });
     expect(await codeOf(svc.retryPhone('u1', { attemptId: 'zz' }, '5511'))).toBe('PHONE_RETRY_GONE');
+  });
+});
+
+describe('W361d: listMine xếp ổn định khi nhiều claim cùng createdAt', () => {
+  it('createdAt giảm rồi id giảm', async () => {
+    const { svc, tx } = build({ config: flagOn });
+    (tx.externalPointsClaim.findMany as jest.Mock).mockResolvedValue([]);
+    (tx.externalClaimAttempt.findMany as jest.Mock).mockResolvedValue([]);
+    await svc.listMine('u1', 1, 10, 'SCAN', new Date('2026-11-28T10:00:00Z'));
+    const first = (tx.externalPointsClaim.findMany as jest.Mock).mock.calls.find((c) => c[0]?.where?.userId === 'u1');
+    expect(first![0].orderBy).toEqual([{ createdAt: 'desc' }, { id: 'desc' }]);
+  });
+});
+
+describe('W361b-r14: listMine với claim REVIEW và claim quét không có mã vận đơn', () => {
+  it('REVIEW không trả số điểm dù points > 0; mã che lấy claimedCode khi đơn chưa có mã vận đơn', async () => {
+    const { svc, tx } = build({ config: flagOn });
+    const now = new Date('2026-11-28T10:00:00Z');
+    const row = (id: string, over: Record<string, unknown>) => ({
+      id,
+      kind: 'SCAN',
+      state: 'REVIEW',
+      points: 3_000,
+      claimedCode: 'SPXVN0123456789',
+      decidedById: null,
+      reviewReason: 'Giá trị đơn vượt ngưỡng tự duyệt',
+      creditedAt: null,
+      holdUntil: null,
+      createdAt: now,
+      externalOrder: { channel: 'shopee', trackingCode: null, status: 'OPEN', deliveredAt: null, phone: null, phoneMask: null },
+      ...over,
+    });
+    (tx.externalPointsClaim.findMany as jest.Mock).mockImplementation(async (args: { where: { userId?: string } }) =>
+      args.where.userId ? [row('c1', {}), row('c2', { state: 'PENDING', reviewReason: null })] : [],
+    );
+    (tx.externalClaimAttempt.findMany as jest.Mock).mockResolvedValue([]);
+    const res = await svc.listMine('u1', 1, 10, 'SCAN', now);
+    const [review, pending] = res.data;
+    expect(review!.points).toBeNull();
+    expect(pending!.points).toBe(3_000);
+    expect(review!.maskedCode).not.toBe('');
+    expect(review!.maskedCode).toBe(maskClaimCode('SPXVN0123456789'));
   });
 });
 
