@@ -205,6 +205,8 @@ class SetConfigDto {
 }
 // Export để test DTO validation trực tiếp (xem admin.controller.spec.ts).
 export const COUPON_AMOUNT_MAX = 5_000_000;
+/** Cột Int của Postgres: số lớn hơn lọt qua @IsInt thì ghi DB lỗi 500 thay vì 400. */
+export const PG_INT_MAX = 2_147_483_647;
 const COUPON_CODE_RE = /^[A-Z0-9_-]{3,40}$/;
 const COUPON_CODE_MSG = 'Mã chỉ gồm chữ in hoa không dấu, số, gạch ngang hoặc gạch dưới (3–40 ký tự, không khoảng trắng).';
 
@@ -239,8 +241,8 @@ export class CreateCouponDto {
   code!: string;
   @IsIn(['PERCENT', 'AMOUNT', 'FREESHIP']) type!: 'PERCENT' | 'AMOUNT' | 'FREESHIP';
   @IsInt() @Min(0) @MaxIfPercent(100) @MaxIfAmount(COUPON_AMOUNT_MAX) value!: number;
-  @IsOptional() @IsInt() @Min(0, { message: 'Đơn tối thiểu không được âm.' }) minOrder?: number;
-  @IsOptional() @IsInt() @Min(0, { message: 'Giảm tối đa không được âm.' }) maxDiscount?: number;
+  @IsOptional() @IsInt() @Min(0, { message: 'Đơn tối thiểu không được âm.' }) @Max(PG_INT_MAX) minOrder?: number;
+  @IsOptional() @IsInt() @Min(0, { message: 'Giảm tối đa không được âm.' }) @Max(PG_INT_MAX) maxDiscount?: number;
   // Bug 2: trước đây chỉ @IsString() — ngày sai định dạng lọt qua validation, new Date() ra
   // Invalid Date, Prisma serialize RangeError khi ghi startAt/endAt → lọt qua
   // PrismaExceptionFilter (chỉ bắt PrismaClientKnownRequestError) → 500 trần cho admin.

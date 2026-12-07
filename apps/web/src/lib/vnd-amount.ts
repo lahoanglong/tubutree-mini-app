@@ -22,3 +22,21 @@ export const vndNum = (raw: string): number => parseVndAmount(raw) ?? Number.NaN
 
 /** Ô tiền không bắt buộc: rỗng → undefined, còn lại như vndNum. */
 export const vndNumOpt = (raw: string): number | undefined => (raw.trim() === '' ? undefined : vndNum(raw));
+
+export const PERCENT_ERROR = 'Nhập % nguyên từ 1 đến 100.';
+
+/** Ô phần trăm: số nguyên 1..100 (máy chủ @IsInt, @MaxIfPercent(100)). Trống cũng tính là chưa hợp lệ. */
+export function percentInvalid(raw: string): boolean {
+  const s = raw.trim();
+  return !/^\d{1,3}$/.test(s) || Number(s) < 1 || Number(s) > 100;
+}
+
+/**
+ * "Giá trị" của mã giảm giá theo loại: Freeship không cần; ô trống khoá nút nhưng chưa báo lỗi; PERCENT phải nguyên 1..100, AMOUNT là số tiền kiểu Việt.
+ */
+export function couponValueProblem(type: string, raw: string): { blocked: boolean; message: string | null } {
+  if (type === 'FREESHIP') return { blocked: false, message: null };
+  if (raw.trim() === '') return { blocked: true, message: null };
+  if (type === 'PERCENT') return percentInvalid(raw) ? { blocked: true, message: PERCENT_ERROR } : { blocked: false, message: null };
+  return vndInvalid(raw) ? { blocked: true, message: VND_AMOUNT_ERROR } : { blocked: false, message: null };
+}

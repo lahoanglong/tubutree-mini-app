@@ -8,6 +8,7 @@ import { Trim } from '../../common/decorators/trim.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '@tubutree/shared-types';
 import type { CouponActor } from '../admin/coupon-input-rules';
+import { PG_INT_MAX } from '../admin/admin.controller';
 import { FLASH_ADMIN_CURSOR_RE, FlashSaleService } from './flash-sale.service';
 import { OptionalNotNull } from '../../common/decorators/optional-not-null.decorator';
 import { IsZonedDateString } from '../../common/decorators/zoned-date-string.decorator';
@@ -31,7 +32,7 @@ export class UpdateSaleDto {
 }
 export class AddItemDto {
   @IsString() @MaxLength(64) variationId!: string;
-  @IsInt() @Min(1) flashPrice!: number;
+  @IsInt() @Min(1) @Max(PG_INT_MAX) flashPrice!: number;
   @IsInt() @Min(1) quota!: number;
   @IsOptional() @IsInt() @Min(1) perUserLimit?: number;
   @IsOptional() @IsInt() @Min(-1000) @Max(1000) sortOrder?: number;

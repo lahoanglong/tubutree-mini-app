@@ -202,7 +202,7 @@ import { OrderCancellationLine, OrderGuestBadge, OrderOpsStrip, OrderPaymentDead
 import { actionErrorText, loadErrorText } from '@/lib/admin-error-text';
 import { hasVisibleText, isPhoneInput, stripInvisible } from '@/lib/admin-visible-text';
 import { STAFF_USER_MAX_PAGE, staffUserSearchProblem } from '@/lib/staff-user-search';
-import { VND_AMOUNT_ERROR, vndInvalid, vndNum, vndNumOpt } from '@/lib/vnd-amount';
+import { VND_AMOUNT_ERROR, couponValueProblem, vndInvalid, vndNum, vndNumOpt } from '@/lib/vnd-amount';
 
 type Tab =
   | 'inbox'
@@ -3092,7 +3092,8 @@ function CouponsTab({ onOpenConfig }: { onOpenConfig?: () => void } = {}) {
   const [msg, setMsg] = useState<string | null>(null);
   const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
   const money = vndNumOpt;
-  const moneyBad = vndInvalid(f.value) || vndInvalid(f.minOrder) || vndInvalid(f.maxDiscount);
+  const valueProblem = couponValueProblem(f.type, f.value);
+  const moneyBad = vndInvalid(f.minOrder) || vndInvalid(f.maxDiscount);
   const [startPending, setStartPending] = useState(false);
   const [endPending, setEndPending] = useState(false);
   const endBeforeStart = !!f.endAt && !!f.startAt && f.endAt < f.startAt;
@@ -3104,7 +3105,7 @@ function CouponsTab({ onOpenConfig }: { onOpenConfig?: () => void } = {}) {
       createCoupon({
         code: f.code,
         type: f.type as 'PERCENT' | 'AMOUNT' | 'FREESHIP',
-        value: vndNum(f.value),
+        value: f.type === 'FREESHIP' ? 0 : vndNum(f.value),
         // BE coi các trường này thiếu = KHÔNG GIỚI HẠN: một mã PERCENT 30 không trần giảm và
         // không giới hạn lượt dùng nghĩa là đơn 10 triệu được giảm 3 triệu, lặp lại bao nhiêu
         // lần cũng được. Form cũ không thu bốn trường này nên mọi voucher tạo từ web đều vậy.
@@ -3189,6 +3190,7 @@ function CouponsTab({ onOpenConfig }: { onOpenConfig?: () => void } = {}) {
           </Field>
         </div>
       </div>
+      {valueProblem.message && <p role="alert" className="text-xs text-danger-fg">{valueProblem.message}</p>}
       {moneyBad && <p role="alert" className="text-xs text-danger-fg">{VND_AMOUNT_ERROR}</p>}
       <div className="flex gap-2">
         <div className="min-w-0 flex-1">
@@ -3219,7 +3221,7 @@ function CouponsTab({ onOpenConfig }: { onOpenConfig?: () => void } = {}) {
       </div>
       <button
         onClick={() => create.mutate()}
-        disabled={(!hasVisibleText(f.code) || moneyBad || startPending || endPending || endBeforeStart || endAlreadyPast) && !create.isPending}
+        disabled={(!hasVisibleText(f.code) || moneyBad || valueProblem.blocked || startPending || endPending || endBeforeStart || endAlreadyPast) && !create.isPending}
         aria-busy={create.isPending || undefined}
         aria-disabled={create.isPending || undefined}
         className={`${BTN_PRIMARY} ${BUSY_CLASS} w-full`}
@@ -3706,7 +3708,7 @@ function DealerRewardsSection() {
         <Field label="Mốc doanh số (đ)">
           <input type="text" inputMode="numeric" placeholder="Mốc doanh số" value={f.threshold} onChange={(e) => setF({ ...f, threshold: e.target.value })} className={`${field} w-36`} />
         </Field>
-        <button onClick={() => create.mutate()} disabled={!f.title.trim() || vndInvalid(f.threshold)} className={BTN_PRIMARY}>Thêm</button>
+        <button onClick={() => create.mutate()} disabled={!f.title.trim() || f.threshold.trim() === '' || vndInvalid(f.threshold)} className={BTN_PRIMARY}>Thêm</button>
         {vndInvalid(f.threshold) && <p role="alert" className="text-xs text-danger-fg">{VND_AMOUNT_ERROR}</p>}
       </div>
       {create.isError && <p className="mt-1 text-xs text-danger-fg">{actionErrorText(create.error)}</p>}

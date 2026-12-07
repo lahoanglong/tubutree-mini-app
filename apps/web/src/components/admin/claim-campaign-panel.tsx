@@ -20,7 +20,7 @@ import { useConfirm } from './confirm-dialog';
 import { VnDateInput } from './vn-date-input';
 import { BTN_PRIMARY, BTN_XS_SECONDARY, FIELD_CLASS, Field, Notice, TOUCH_H, ToneBadge, chipClass, LoadError } from './ui';
 import { actionErrorText } from '@/lib/admin-error-text';
-import { VND_AMOUNT_ERROR, vndInvalid, vndNum, vndNumOpt } from '@/lib/vnd-amount';
+import { VND_AMOUNT_ERROR, couponValueProblem, vndInvalid, vndNum, vndNumOpt } from '@/lib/vnd-amount';
 
 const BATCH_MAX = 2000;
 type CouponType = 'PERCENT' | 'AMOUNT' | 'FREESHIP';
@@ -113,7 +113,7 @@ export function ClaimCampaignPanel({ onOpenConfig }: { onOpenConfig?: () => void
     type: f.type,
     value: f.type === 'FREESHIP' ? 0 : vndNum(f.value),
     minOrder: num(f.minOrder),
-    maxDiscount: num(f.maxDiscount),
+    maxDiscount: f.type === 'PERCENT' ? num(f.maxDiscount) : undefined,
     startAt: localDayIso(f.startAt, false, Date.now()),
     endAt: localDayIso(f.endAt, true, Date.now() + CLAIM_CARD_DEFAULT_DAYS * 864e5),
     newCustomerOnly: f.newCustomerOnly,
@@ -184,9 +184,10 @@ export function ClaimCampaignPanel({ onOpenConfig }: { onOpenConfig?: () => void
   };
 
   const endAlreadyPast = isCouponEndPast(f.endAt);
-  const valueMissing = f.type !== 'FREESHIP' && !(vndNum(f.value) > 0);
   const quantity = Number(f.quantity);
-  const moneyBad = (f.type !== 'FREESHIP' && vndInvalid(f.value)) || vndInvalid(f.minOrder) || vndInvalid(f.maxDiscount);
+  const valueProblem = couponValueProblem(f.type, f.value);
+  const valueMissing = valueProblem.blocked || (f.type !== 'FREESHIP' && !(vndNum(f.value) > 0));
+  const moneyBad = vndInvalid(f.minOrder) || (f.type === 'PERCENT' && vndInvalid(f.maxDiscount));
   const batchReady = /^[A-Z0-9]{2,16}$/.test(f.prefix) && Number.isInteger(quantity) && quantity >= 1 && quantity <= BATCH_MAX && !valueMissing && !moneyBad && cardOk && !datePending && !endAlreadyPast;
   const claimLimit = Number(f.claimLimit);
   const sharedReady = /^[A-Z0-9_-]{3,40}$/.test(f.code) && Number.isInteger(claimLimit) && claimLimit >= 1 && !valueMissing && !moneyBad && cardOk && !datePending && !endAlreadyPast;
@@ -353,6 +354,7 @@ export function ClaimCampaignPanel({ onOpenConfig }: { onOpenConfig?: () => void
       </label>
 
       {endAlreadyPast && <p role="alert" className="text-xs text-danger-fg">{COUPON_END_PAST_MESSAGE}</p>}
+      {valueProblem.message && <p role="alert" className="text-xs text-danger-fg">{valueProblem.message}</p>}
       {moneyBad && <p role="alert" className="text-xs text-danger-fg">{VND_AMOUNT_ERROR}</p>}
       {mode === 'batch' ? (
         <button type="button" className={`${BTN_PRIMARY} w-full`} disabled={!batchReady || createBatch.isPending} onClick={() => createBatch.mutate()}>

@@ -115,6 +115,52 @@ describe('ClaimCampaignPanel — đợt thẻ hộp hàng sàn (D2-03)', () => {
     expect(r.container.textContent).toContain('Nhập số tiền hợp lệ');
   });
 
+  describe('C-T-MONEY-INPUT-2', () => {
+    const open = async () => {
+      const created = { prefix: 'SHOPEE11', created: 1, claimUrlBase: BASE, codes: [{ code: 'SHOPEE11-AAAA2222', url: `${BASE}/?claim=SHOPEE11-AAAA2222`, claimed: false, used: false, isActive: true }] };
+      const { r, api } = mount({
+        '/admin/coupon-batches/claim-url-base': configRoute(BASE),
+        '/admin/coupon-batches': (init) => (init?.method === 'POST' ? { body: created } : { body: [] }),
+      });
+      await flush();
+      typeInto(input(r, 'Tiền tố lô'), 'shopee 11');
+      typeInto(input(r, 'Số thẻ'), '1');
+      const submit = () => byText(r.container, 'button', 'Tạo lô và tải CSV') as HTMLButtonElement;
+      return { r, api, submit };
+    };
+    const pickType = (r: { container: HTMLElement }, v: string) => selectValue(r.container.querySelector<HTMLSelectElement>('select[aria-label="Loại ưu đãi"]')!, v);
+
+    it('% giảm: chỉ nhận số nguyên 1..100, ngoài khoảng khoá nút kèm câu riêng', async () => {
+      const { r, submit } = await open();
+      pickType(r, 'PERCENT');
+      for (const bad of ['0', '150', '12.5', '1.000']) {
+        typeInto(input(r, 'Mức giảm'), bad);
+        expect(submit().disabled, bad).toBe(true);
+        expect(r.container.textContent, bad).toContain('Nhập % nguyên từ 1 đến 100.');
+      }
+      typeInto(input(r, 'Mức giảm'), '30');
+      typeInto(input(r, 'Giảm tối đa'), '50.000');
+      expect(submit().disabled).toBe(false);
+      expect(r.container.textContent).not.toContain('Nhập % nguyên từ 1 đến 100.');
+    });
+
+    it('giảm tiền: gửi không kèm maxDiscount dù trước đó gõ rồi đổi loại; ô giảm tối đa sai không khoá nút', async () => {
+      const { r, api, submit } = await open();
+      pickType(r, 'PERCENT');
+      typeInto(input(r, 'Mức giảm'), '30');
+      typeInto(input(r, 'Giảm tối đa'), '5.5');
+      expect(submit().disabled).toBe(true);
+      pickType(r, 'AMOUNT');
+      typeInto(input(r, 'Mức giảm'), '30.000');
+      expect(submit().disabled).toBe(false);
+      click(submit());
+      await flush();
+      const post = api.calls.find((c) => c.init?.method === 'POST');
+      expect(bodyOf(post)).toMatchObject({ type: 'AMOUNT', value: 30000 });
+      expect(bodyOf(post)).not.toHaveProperty('maxDiscount');
+    });
+  });
+
   // U5-B05: luật đã chốt thẻ hộp hàng sàn có hạn 60 ngày; thẻ còn nằm trong kho trước khi tới tay khách nên 30 ngày dễ hết sớm.
   it('U5-B05: để trống "Hết hạn ngày" thì hạn thẻ là 60 ngày kể từ hôm nay, và gợi ý ghi 60 ngày', async () => {
     const { r, api } = mount({

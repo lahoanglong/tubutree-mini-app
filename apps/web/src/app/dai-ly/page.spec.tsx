@@ -712,6 +712,20 @@ describe('/dai-ly — đơn hàng, công nợ, báo cáo', () => {
     expect(document.body.textContent).toContain('chờ xác nhận đã nhận được tiền');
   });
 
+  it('P-T1-513: công nợ gõ "1.000.000" gửi 1000000; gõ "1.5" khoá nút và hiện câu "số nguyên đồng"', async () => {
+    setup({ '/dealer/credit-ledger': { balance: 3_000_000, entries: [] } });
+    m.post['/dealer/credit-payment'] = () => ({ ok: true });
+    await open('Công nợ');
+    typeInto(amountInput(), '1.5');
+    expect(button('Báo đã chuyển khoản').disabled).toBe(true);
+    expect(document.body.textContent).toContain('Số tiền phải là số nguyên đồng.');
+    typeInto(amountInput(), '1.000.000');
+    expect(button('Báo đã chuyển khoản').disabled).toBe(false);
+    click(button('Báo đã chuyển khoản'));
+    await flush();
+    expect(posts('/dealer/credit-payment')[0]?.body).toEqual({ amount: 1_000_000, note: 'Báo đã chuyển khoản' });
+  });
+
   it('Báo đã chuyển khoản: bấm lại sau lỗi giữ key, sau thành công đổi key', async () => {
     setup({ '/dealer/credit-ledger': { balance: 3_000_000, entries: [] } });
     let n = 0;
