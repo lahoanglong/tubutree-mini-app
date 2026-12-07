@@ -1,3 +1,5 @@
+SET LOCAL lock_timeout = '5s';
+-- Khoá ngoại tới "orders" giữ SHARE ROW EXCLUSIVE trên bảng đơn; lock_timeout để migration hỏng sớm (chạy lại được) thay vì xếp hàng làm treo checkout.
 -- TB-48 (W343): outbox phản chiếu đơn Tubu sang MSS. Chỉ CREATE + một hàng cờ (mặc định TẮT).
 -- CreateTable
 CREATE TABLE "mss_order_mirror_outbox" (
