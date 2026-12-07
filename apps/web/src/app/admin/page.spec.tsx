@@ -1192,6 +1192,25 @@ describe('admin/page — tab Đổi / Trả', () => {
     expect(window.location.search).toBe('?tab=returns&status=REJECTED&q=TB7K4M');
   });
 
+  it.each([['tên khách', 'Nguyễn Thị Hoa'], ['SĐT một phần', '09123456'], ['SĐT có ngoặc', '(+84) 912 345 678'], ['SĐT dính chữ', 'sdt0912345678']])(
+    'ô tìm Đổi / Trả là %s: không lên URL, nhưng mở lại tab vẫn còn trong ô',
+    async (_label, typedText) => {
+      const first = await openReturns();
+      const box = first.container.querySelector<HTMLInputElement>('input[aria-label="Tìm yêu cầu đổi/trả theo mã đơn hoặc SĐT khách"]')!;
+      typeInto(box, typedText);
+      // Ô tìm đợi 300 ms (debounce) rồi mới lưu và gọi API.
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 400));
+      });
+      await flush();
+      expect(window.location.search).toBe('?tab=returns');
+      first.unmount();
+      mounted = mounted.filter((m) => m !== first);
+      const second = await mount();
+      expect(second.container.querySelector<HTMLInputElement>('input[aria-label="Tìm yêu cầu đổi/trả theo mã đơn hoặc SĐT khách"]')!.value).toBe(typedText);
+    },
+  );
+
   it('huy hiệu trạng thái yêu cầu theo token: chờ = cảnh báo, đã duyệt = thành công, từ chối = nguy hiểm', async () => {
     const { container } = await openReturns();
     expect(badge(container, 'Chờ duyệt').className).toContain('bg-warning-bg');

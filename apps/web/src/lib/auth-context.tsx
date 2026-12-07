@@ -19,6 +19,7 @@ import { clearRecentCustomers } from '@/components/affiliate/recent-customers';
 import { clearWizardStorage } from './recycle-wizard';
 import { clearCtvTouched } from './storefront-context';
 import { readFirstTouchCookie } from './entry-source';
+import { clearAdminSearches, scopeAdminSearchesToUser } from './admin-url-filters';
 import { forgetRecentSearchesOfSignedOutUser, scopeRecentSearchesToUser } from './recent-searches';
 import { browserStorage } from './recently-viewed';
 import { readGuestCart } from './guest-cart/store';
@@ -152,9 +153,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (userId && dropForeignHomeHints(browserStorage(), userId)) writeWebCookie(HOME_HINT_COOKIE, null);
     // Phiên hết hạn rồi tài khoản khác đăng nhập không đi qua logout(): lịch sử tìm của người trước cũng phải sạch.
-    if (userId) scopeRecentSearchesToUser(userId);
+    if (userId) {
+      scopeRecentSearchesToUser(userId);
+      scopeAdminSearchesToUser(userId);
+    }
     // Phiên hết hạn (không còn tài khoản, không phải lỗi mạng) thì khách vãng lai kế tiếp không được thấy lịch sử của người trước.
-    else if (initialized && status === 'idle' && !sessionUnavailable) forgetRecentSearchesOfSignedOutUser();
+    else if (initialized && status === 'idle' && !sessionUnavailable) {
+      forgetRecentSearchesOfSignedOutUser();
+      clearAdminSearches();
+    }
   }, [userId, initialized, status, sessionUnavailable]);
 
   const retrySession = useCallback(async () => {
@@ -328,6 +335,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     clearWizardStorage();
     clearCtvTouched();
     forgetRecentSearchesOfSignedOutUser();
+    clearAdminSearches();
   }, [qc]);
 
   const updateProfile = useCallback((patch: Partial<Pick<WebUser, 'fullName' | 'avatarUrl'>>) => {

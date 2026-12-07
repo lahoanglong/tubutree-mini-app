@@ -192,6 +192,9 @@ describe('AuthProvider — khôi phục phiên (BUYERWEB-2)', () => {
     markCtvTouched('u1', 'AN123');
     localStorage.setItem('tubu_recent_searches', JSON.stringify(['nước rửa chén']));
     localStorage.setItem('tubu_recent_searches_owner', 'u1');
+    sessionStorage.setItem('tubu-admin-search:orders', '0912345678');
+    sessionStorage.setItem('tubu-admin-search:returns', 'Nguyễn Thị Hoa');
+    sessionStorage.setItem('tubu-admin-search-owner', 'u1');
     function LogoutProbe() {
       const { logout } = useAuth();
       return (
@@ -224,6 +227,9 @@ describe('AuthProvider — khôi phục phiên (BUYERWEB-2)', () => {
     expect(wasCtvTouched('u1', 'AN123')).toBe(false);
     expect(localStorage.getItem('tubu_recent_searches')).toBeNull();
     expect(localStorage.getItem('tubu_recent_searches_owner')).toBeNull();
+    expect(sessionStorage.getItem('tubu-admin-search:orders')).toBeNull();
+    expect(sessionStorage.getItem('tubu-admin-search:returns')).toBeNull();
+    expect(sessionStorage.getItem('tubu-admin-search-owner')).toBeNull();
     vi.unstubAllGlobals();
   });
 });

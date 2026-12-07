@@ -5,7 +5,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Banknote, Check, ChevronDown, ChevronUp, Download, Recycle, Store, TreePine, Trophy } from 'lucide-react';
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { readSearchFor, readUrlChoice, rememberSearch, urlSearchValue, useSearchPersistence, useUrlParams } from '@/lib/admin-url-filters';
+import { readSearchFor, readStoredSearch, readUrlChoice, rememberSearch, urlSearchValue, useSearchPersistence, useUrlParams } from '@/lib/admin-url-filters';
 import { useAuth } from '@/lib/auth-context';
 import { formatVnd } from '@/lib/shop-client';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
@@ -578,14 +578,6 @@ type OrdersUrlExtras = { status: string; invoice: InvoiceFilter | ''; queue: Ord
 const NO_ORDERS_URL_EXTRAS: OrdersUrlExtras = { status: '', invoice: '', queue: '', paymentUnlinked: '', guest: '', q: '', from: '', to: '' };
 const URL_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-function readStoredOrdersSearch(): string {
-  try {
-    return window.sessionStorage.getItem('tubu-admin-search:orders') ?? '';
-  } catch {
-    return '';
-  }
-}
-
 function readUrlState(): { tab: Tab | null; recycling: RecyclingFilter | ''; pancake: PancakeFilter | ''; orders: OrdersUrlExtras } {
   if (typeof window === 'undefined') return { tab: null, recycling: '', pancake: '', orders: NO_ORDERS_URL_EXTRAS };
   const sp = new URLSearchParams(window.location.search);
@@ -597,7 +589,7 @@ function readUrlState(): { tab: Tab | null; recycling: RecyclingFilter | ''; pan
   const q = sp.get('queue');
   const pu = sp.get('paymentUnlinked');
   const g = sp.get('guest');
-  const qText = ((sp.get('q') ?? '').trim() || readStoredOrdersSearch()).slice(0, 100);
+  const qText = ((sp.get('q') ?? '').trim() || readStoredSearch('orders')).slice(0, 100);
   const fromDay = sp.get('from') ?? '';
   const toDay = sp.get('to') ?? '';
   return {

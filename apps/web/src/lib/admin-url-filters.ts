@@ -5,16 +5,56 @@ import { ANY_TUBU_ORDER_CODE_RE } from '@tubutree/shared-types';
 // nên chỉ mã không phải dữ liệu cá nhân mới được ghi lên URL. Chuỗi khác chỉ nằm trong sessionStorage của tab trình duyệt.
 const PANCAKE_NUMBER = /^#\d{1,6}$/;
 const TRACKING_CODE = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9]{8,40}$/;
+// Dải số có hình SĐT di động VN (0/84 + đầu 3,5,7,8,9 + 8 số). Một SĐT gõ dính chữ ("sdt0912345678", "0912345678a") lọt TRACKING_CODE; mã vận đơn
+// có dải số kiểu này chỉ bị giữ trong tab thay vì lên URL (mất link gửi đồng nghiệp, không mất dữ liệu).
+const PHONE_SHAPED = /(?:^|[^0-9])(?:84|0)?[35789]\d{8}(?:[^0-9]|$)/;
 
 export function isUrlSafeSearch(q: string): boolean {
   const s = q.trim();
   if (!s) return false;
-  return ANY_TUBU_ORDER_CODE_RE.test(s.toUpperCase()) || PANCAKE_NUMBER.test(s) || TRACKING_CODE.test(s);
+  return ANY_TUBU_ORDER_CODE_RE.test(s.toUpperCase()) || PANCAKE_NUMBER.test(s) || (TRACKING_CODE.test(s) && !PHONE_SHAPED.test(s));
 }
 
 export const MAX_URL_PAGE = 1000;
 
-const storageKey = (tab: string) => `tubu-admin-search:${tab}`;
+const SEARCH_PREFIX = 'tubu-admin-search:';
+// Chủ của các chuỗi đã giữ (id tài khoản). Khoá này KHÔNG bắt đầu bằng SEARCH_PREFIX nên không bị quét chung với chuỗi tìm.
+const SEARCH_OWNER_KEY = 'tubu-admin-search-owner';
+const storageKey = (tab: string) => `${SEARCH_PREFIX}${tab}`;
+
+function removeStoredSearches(storage: Storage) {
+  for (const key of Object.keys(storage)) if (key.startsWith(SEARCH_PREFIX)) storage.removeItem(key);
+}
+
+/** Đăng xuất: xoá mọi chuỗi tìm đã giữ trong tab (tên, SĐT khách) và chủ của chúng, để người dùng kế tiếp trên máy dùng chung không thấy. */
+export function clearAdminSearches() {
+  try {
+    removeStoredSearches(window.sessionStorage);
+    window.sessionStorage.removeItem(SEARCH_OWNER_KEY);
+  } catch {
+    // Trình duyệt chặn sessionStorage: không có gì để xoá.
+  }
+}
+
+/**
+ * Tài khoản khác với chủ của các chuỗi đã giữ (phiên hết hạn rồi người khác đăng nhập cùng tab, không qua đăng xuất): xoá chuỗi của người trước.
+ * Cùng tài khoản (F5 khôi phục phiên) thì giữ để ô tìm còn nguyên. Chuỗi chưa có chủ (từ bản cũ) coi là của người khác.
+ */
+export function scopeAdminSearchesToUser(userId: string | undefined) {
+  if (!userId) return;
+  try {
+    if (window.sessionStorage.getItem(SEARCH_OWNER_KEY) === userId) return;
+    removeStoredSearches(window.sessionStorage);
+    window.sessionStorage.setItem(SEARCH_OWNER_KEY, userId);
+  } catch {
+    // Trình duyệt chặn sessionStorage.
+  }
+}
+
+/** Chuỗi tìm đã giữ của một tab ('' nếu không có). */
+export function readStoredSearch(tab: string): string {
+  return readStored(tab);
+}
 
 function readStored(tab: string): string {
   try {
