@@ -3,6 +3,7 @@
 // Nguồn: apps/miniapp/src/components/ui/product-card.tsx
 import { useContext, type ReactNode } from 'react';
 import { pickCardFlash, productCardView, type CardVariant } from '@tubutree/app-core/commerce/product-card-view';
+import { fillTileCopy } from '@tubutree/app-core/commerce/tile-copy';
 import { WishlistHeart } from '@/components/catalog/wishlist-heart';
 import type { FlashItem } from '@/lib/flash-price';
 import { productHref } from '@/lib/product-href';
@@ -13,6 +14,7 @@ import { useFlashNow } from '@/lib/flash-now';
 import { useFlashExpiry } from '@/lib/use-flash-expiry';
 import { useFreeShipThreshold } from '@/lib/use-free-ship-threshold';
 import { useHydrated } from '@/lib/use-hydrated';
+import { MEMBER_PRICE_LABEL_TEXT, useMemberPrice } from '@/lib/member-prices';
 import { trackCardClick } from '@/components/analytics/funnel';
 import { ProductCardQuickAddContext, QuickAddButton } from './product-card-quick-add';
 import { ProductTile } from './product-tile';
@@ -114,6 +116,16 @@ export function ProductCard({
     launchDate: knownLaunch ? launchDate : null,
   });
 
+  // Giá thành viên chỉ phủ lên khi thẻ đang nói về đúng phân loại máy chủ đã tính, cùng giá lẻ, không Giờ vàng; lệch một điều kiện thì giữ nguyên giá thẻ.
+  const member = useMemberPrice(product.id);
+  const memberApplies =
+    member !== null &&
+    !view.isFlash &&
+    !hidePrice &&
+    member.variationId === (product.pinnedVariationId ?? product.repVariationId) &&
+    member.retailPrice === view.price;
+  const shownView = memberApplies ? withMemberPrice(view, member) : view;
+
   const overlay =
     imageOverlay ??
     (quickAdd && !onAdd && QUICK_ADD_VARIANTS.has(variant) && view.stock !== 'out' ? (
@@ -122,7 +134,7 @@ export function ProductCard({
 
   return (
     <ProductTile
-      view={view}
+      view={shownView}
       variant={variant}
       href={productHref(product.slug, view.isFlash ? flash?.variationId : undefined, product.pinnedVariationId)}
       note={note}
@@ -137,6 +149,21 @@ export function ProductCard({
       wishlist={showWishlist && HEART_VARIANTS.has(variant) ? <WishlistHeart productId={product.id} productName={product.name} floating /> : undefined}
     />
   );
+}
+
+const vnd = (n: number) => `${new Intl.NumberFormat('vi-VN').format(n)}đ`;
+
+/** Thẻ đúng khung cũ (cùng khe giá + giá gạch, không thêm hàng); nhãn cấu hình nằm trong chữ đọc. Nhãn "-x%" của giá sale bị bỏ vì số % ấy không còn nói về giá đang hiện. */
+function withMemberPrice(view: ReturnType<typeof productCardView>, m: NonNullable<ReturnType<typeof useMemberPrice>>): ReturnType<typeof productCardView> {
+  const spokenPrice = `${MEMBER_PRICE_LABEL_TEXT[m.label]} ${vnd(m.price)}${fillTileCopy('price.compareSpoken', { price: vnd(m.retailPrice) })}`;
+  return {
+    ...view,
+    price: m.price,
+    compareAt: m.retailPrice,
+    isDeal: true,
+    imageBadge: view.imageBadge?.kind === 'discount' ? null : view.imageBadge,
+    spoken: { ...view.spoken, price: spokenPrice },
+  };
 }
 
 export default ProductCard;
