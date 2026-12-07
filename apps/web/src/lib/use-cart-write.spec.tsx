@@ -320,7 +320,7 @@ describe('useCartWrite + useRemovedCoupon: lời báo mã bị gỡ nằm trong 
     state.serverCart = cartWith(300_000);
     await mountNotice(cartWith(300_000, { couponCode: 'GIAM30' }));
     await dropResponseOfA(cartWith(220_000, { couponRemoved: removed }));
-    expect(text()).toBe('Giỏ đã đủ đơn tối thiểu của mã GIAM30. Bấm Chọn mã để dùng lại.');
+    expect(text()).toBe('Giỏ đã đủ đơn tối thiểu của mã GIAM30. Chọn lại mã ở ô Mã giảm giá để dùng.');
   });
 
   it('lý do không phải đơn tối thiểu (không có số thiếu): giữ nguyên câu lý do của máy chủ', async () => {

@@ -463,7 +463,7 @@ describe('Vườn Xanh: Chặng Mùa theo SEASON_PASS_ENABLED', () => {
     const buttons = Array.from(p.querySelectorAll<HTMLButtonElement>('button'));
     expect(buttons.map((b) => [b.textContent, b.disabled])).toEqual([
       ['Nhận', false],
-      ['Chưa mở', true],
+      ['Cần gói', true],
       ['Chưa mở', true],
       ['Chưa mở', true],
     ]);

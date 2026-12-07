@@ -127,10 +127,14 @@ describe('ProductCard: giá thành viên', () => {
     expect(description(card())).toContain('Giá thành viên 108.000đ');
   });
 
-  it('khung giá giữ chỗ như cũ: cùng số khe trước và sau khi có giá thành viên', () => {
-    const before = card().container.querySelectorAll('[data-ds-part]').length;
+  it('khung giá giữ chỗ như cũ: giá thành viên chỉ thêm hàng nhãn đầu tên, các khe khác giữ nguyên', () => {
+    const parts = () => Array.from(card().container.querySelectorAll('[data-ds-part]'), (el) => el.getAttribute('data-ds-part'));
+    const before = parts();
     state.member = MEMBER;
-    expect(card().container.querySelectorAll('[data-ds-part]').length).toBe(before);
+    const after = parts();
+    expect(before).not.toContain('label');
+    expect(after.filter((p) => p === 'label')).toHaveLength(1);
+    expect(after.filter((p) => p !== 'label')).toEqual(before);
   });
 
   it.each([
