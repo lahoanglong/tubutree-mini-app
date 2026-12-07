@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 
 /**
- * CỔNG: mọi script dưới apps/api/scripts có `new PrismaClient(` phải import `db-target-guard`. Danh sách LEGACY là các script có từ trước cổng, chưa chuyển;
- * nó chỉ được thu nhỏ (script đã chuyển thì xoá khỏi danh sách, spec này bắt nếu để sót), không bao giờ thêm tên mới.
+ * CỔNG: mọi file đích quét (thư mục scripts, các file .cli.ts trong src, các file ts ngay trong prisma của apps/api) mở kết nối Prisma phải import `db-target-guard`. Hai danh sách LEGACY là các file có từ trước cổng,
+ * chưa chuyển; chúng chỉ được thu nhỏ (file đã chuyển thì xoá khỏi danh sách, spec này bắt nếu để sót) và kích thước bị ghim, không bao giờ thêm tên mới.
  */
 const LEGACY_UNGUARDED = new Set([
   'scripts/audit-price-hygiene.ts',
@@ -32,6 +32,23 @@ const LEGACY_UNGUARDED = new Set([
 ]);
 
 const LEGACY_MAX = 23;
+
+/** File CLI trong src/ và file prisma/ có từ trước khi cổng quét tới đó (còn 7: chưa chuyển, mỗi file cần xử lý riêng vì seed chạy qua `prisma db seed` và CLI chạy trong container chỉ có dist/). */
+const LEGACY_UNGUARDED_APP = new Set([
+  'prisma/check-partial-indexes.ts',
+  'prisma/cleanup-demo-data.ts',
+  'prisma/seed-game-mini.ts',
+  'prisma/seed-reference.ts',
+  'prisma/seed.ts',
+  'src/modules/catalog/catalog-copy-enrichment.cli.ts',
+  'src/modules/catalog/seo-backfill.cli.ts',
+]);
+const LEGACY_APP_MAX = 7;
+
+/** File mà cổng quét: script vận hành, file .cli.ts trong src, và file ts ngay trong prisma (seed, kiểm tra). KHÔNG gồm spec, service, hay prisma/migrations. */
+export function isScanTarget(path: string): boolean {
+  return /^scripts\/.+\.(ts|mts|js|mjs|cjs)$/.test(path) || /^src\/.+\.cli\.(ts|mts|js|mjs|cjs)$/.test(path) || /^prisma\/[^/]+\.(ts|mts|js|mjs|cjs)$/.test(path);
+}
 
 export interface ScriptFile {
   path: string;
@@ -85,7 +102,9 @@ export function analyzePrismaUse(raw: string): PrismaUse {
   return { opens, guarded };
 }
 
-export function findUnguardedPrismaScripts(files: readonly ScriptFile[], legacy: ReadonlySet<string> = LEGACY_UNGUARDED): string[] {
+const ALL_LEGACY: ReadonlySet<string> = new Set([...LEGACY_UNGUARDED, ...LEGACY_UNGUARDED_APP]);
+
+export function findUnguardedPrismaScripts(files: readonly ScriptFile[], legacy: ReadonlySet<string> = ALL_LEGACY): string[] {
   return files
     .filter((f) => {
       const u = analyzePrismaUse(f.text);
@@ -102,7 +121,14 @@ function walk(dir: string): string[] {
 }
 
 const API_ROOT = join(__dirname, '../..');
-const files: ScriptFile[] = walk(join(API_ROOT, 'scripts')).map((p) => ({ path: relative(API_ROOT, p), text: readFileSync(p, 'utf8') }));
+const files: ScriptFile[] = [
+  ...walk(join(API_ROOT, 'scripts')),
+  ...walk(join(API_ROOT, 'src')),
+  ...readdirSync(join(API_ROOT, 'prisma')).map((n) => join(API_ROOT, 'prisma', n)).filter((p) => statSync(p).isFile()),
+]
+  .map((p) => ({ path: relative(API_ROOT, p).split(sep).join('/'), full: p }))
+  .filter((f) => isScanTarget(f.path))
+  .map((f) => ({ path: f.path, text: readFileSync(f.full, 'utf8') }));
 
 const IMPORT_GUARD = "import { guardDbTarget, guardedPrismaOptions } from '../src/common/db-target-guard';\n";
 const fakeFile = (text: string): ScriptFile => ({ path: 'scripts/fake-new-script.ts', text });
@@ -151,10 +177,29 @@ describe('cổng db-target-guard cho scripts/', () => {
     for (const [name, text] of ok) expect([name, flagged(text)]).toEqual([name, []]);
   });
 
-  it('script thuộc danh sách legacy được miễn, nhưng danh sách không có tên thừa và không phình thêm', () => {
+  it('cổng quét tới src/**/*.cli.ts và prisma/*.ts, không quét spec/service/migrations', () => {
+    const yes = ['scripts/a.ts', 'scripts/w285/two-process.ts', 'scripts/x.mjs', 'src/modules/catalog/seo-backfill.cli.ts', 'src/a/b/c.cli.ts', 'prisma/seed.ts', 'prisma/new-seed.ts'];
+    const no = ['src/modules/catalog/catalog.service.ts', 'src/common/db-target-guard.spec.ts', 'src/db.cli.spec.ts', 'src/main.ts', 'prisma/migrations/20260101/x.ts', 'prisma/schema.prisma', 'test/a.ts', 'src/x.cli.json'];
+    for (const p of yes) expect([p, isScanTarget(p)]).toEqual([p, true]);
+    for (const p of no) expect([p, isScanTarget(p)]).toEqual([p, false]);
+    expect(files.some((f) => f.path.endsWith('.cli.ts'))).toBe(true);
+    expect(files.some((f) => f.path === 'prisma/seed.ts')).toBe(true);
+    expect(files.some((f) => /\.spec\.ts$/.test(f.path))).toBe(false);
+  });
+
+  it('cổng bắn trên file CLI/prisma mới: mở Prisma không qua cổng thì bị bắt', () => {
+    for (const path of ['src/modules/x/new-fix.cli.ts', 'prisma/new-seed.ts']) {
+      expect(isScanTarget(path)).toBe(true);
+      expect(findUnguardedPrismaScripts([{ path, text: "import { PrismaClient } from '@prisma/client';\nconst p = new PrismaClient();" }])).toEqual([path]);
+      expect(findUnguardedPrismaScripts([{ path, text: "import { PrismaClient } from '@prisma/client';\nimport { guardDbTarget, guardedPrismaOptions } from '../../common/db-target-guard';\nconst p = new PrismaClient(guardedPrismaOptions(guardDbTarget(process.env.DATABASE_URL)));" }])).toEqual([]);
+    }
+  });
+
+  it('file thuộc danh sách legacy được miễn, nhưng danh sách không có tên thừa và không phình thêm', () => {
     expect(LEGACY_UNGUARDED.size).toBeLessThanOrEqual(LEGACY_MAX);
+    expect(LEGACY_UNGUARDED_APP.size).toBeLessThanOrEqual(LEGACY_APP_MAX);
     const present = new Set(files.map((f) => f.path));
-    for (const l of LEGACY_UNGUARDED) {
+    for (const l of ALL_LEGACY) {
       expect([l, present.has(l)]).toEqual([l, true]);
       const f = files.find((x) => x.path === l)!;
       expect([l, findUnguardedPrismaScripts([f], new Set())]).toEqual([l, [l]]);
