@@ -4777,7 +4777,7 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     const stat = (label: string) => container.querySelector<HTMLButtonElement>(`[role="group"][aria-label="${label}"] button`)!;
     click(stat('Đơn hôm nay'));
     await flush();
-    expect(window.location.search).toBe('?tab=orders');
+    expect(window.location.search).toBe(`?tab=orders&from=${today}&to=${today}`);
     expect(mocks.listOrders).toHaveBeenLastCalledWith(1, undefined, undefined, undefined, 20, undefined, undefined, today, today, {});
     expect(container.querySelector<HTMLInputElement>('input[aria-label="Từ ngày"]')!.value).toBe(`${today.slice(8)}/${today.slice(5, 7)}/${today.slice(0, 4)}`);
     click([...container.querySelectorAll('nav[aria-label="Mục quản trị"] button')].find((b) => navLabel(b) === 'Hôm nay')!);
@@ -4947,7 +4947,7 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(link.textContent).toBe('TT0');
     click(link);
     await flush();
-    expect(window.location.search).toBe('?tab=orders');
+    expect(window.location.search).toBe('?tab=orders&q=TT0');
     expect(mocks.listOrders.mock.lastCall![2]).toBe('TT0');
   });
 
@@ -5279,6 +5279,22 @@ describe('admin/page — đơn hàng: bộ lọc theo link, hồ sơ khách, xá
     await mount();
     expect(lastArgs()[1]).toBeUndefined();
     expect(lastArgs()[5]).toBeUndefined();
+    expect(window.location.search).toBe('?tab=orders');
+  });
+
+  it('F5 và link giữ ô tìm và khoảng ngày: ?q=&from=&to= mở đúng bộ lọc, link theo kịp, ngày sai định dạng bị bỏ', async () => {
+    window.history.replaceState(null, '', '/admin?tab=orders&q=TB1234&from=2026-12-12&to=2026-12-13');
+    await mount();
+    expect(lastArgs()[2]).toBe('TB1234');
+    expect(lastArgs()[7]).toBe('2026-12-12');
+    expect(lastArgs()[8]).toBe('2026-12-13');
+    expect(window.location.search).toBe('?tab=orders&q=TB1234&from=2026-12-12&to=2026-12-13');
+
+    document.body.innerHTML = '';
+    window.history.replaceState(null, '', '/admin?tab=orders&from=hom-nay&to=12/12');
+    await mount();
+    expect(lastArgs()[7]).toBeUndefined();
+    expect(lastArgs()[8]).toBeUndefined();
     expect(window.location.search).toBe('?tab=orders');
   });
 
