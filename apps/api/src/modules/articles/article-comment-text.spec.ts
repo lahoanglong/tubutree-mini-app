@@ -1,0 +1,90 @@
+import { BadRequestException } from '@nestjs/common';
+import { COMMENT_MAX, COMMENT_MIN, prepareCommentBody } from './article-comment-text';
+
+/** Xử lý chữ bình luận bài Cẩm nang: bỏ HTML, che SĐT/email TRƯỚC khi lưu, quyết định giữ lại chờ duyệt. Số điện thoại trong test là số bịa. */
+const prep = (raw: unknown, kw?: readonly string[]) => prepareCommentBody(raw, kw);
+
+describe('độ dài và kiểu', () => {
+  it('hằng số 2..1000', () => {
+    expect([COMMENT_MIN, COMMENT_MAX]).toEqual([2, 1000]);
+  });
+
+  it('không phải chuỗi, rỗng, toàn khoảng trắng, 1 ký tự: 400', () => {
+    for (const raw of [undefined, null, 5, {}, '', '   ', '\n\t', 'a', ' a ']) {
+      expect(() => prep(raw)).toThrow(BadRequestException);
+    }
+  });
+
+  it('đúng 2 và đúng 1000 ký tự qua; 1001 bị 400', () => {
+    expect(prep('ab').body).toBe('ab');
+    expect(prep('x'.repeat(1000)).body).toHaveLength(1000);
+    expect(() => prep('x'.repeat(1001))).toThrow(BadRequestException);
+  });
+
+  it('chỉ chữ trong thẻ HTML thì sau khi gỡ thẻ là rỗng: 400', () => {
+    expect(() => prep('<b></b><script></script>')).toThrow(BadRequestException);
+  });
+});
+
+describe('làm sạch', () => {
+  it('gỡ thẻ HTML (cả thẻ lồng), giữ chữ; gộp khoảng trắng đầu cuối và dòng trống thừa; CRLF về LF', () => {
+    expect(prep('<b>Bài hay</b> quá').body).toBe('Bài hay quá');
+    expect(prep('<<b>script>alert(1)</script>ok bài').body).not.toMatch(/<\/?script/i);
+    expect(prep('  dòng 1 \r\n\r\n\r\n\r\ndòng 2  ').body).toBe('dòng 1\n\ndòng 2');
+  });
+
+  it('bình luận bình thường tiếng Việt giữ nguyên và không bị giữ lại', () => {
+    const out = prep('Cảm ơn bài viết, mình đã thử nước rửa chén này và thấy rất ổn ạ!');
+    expect(out).toEqual({ body: 'Cảm ơn bài viết, mình đã thử nước rửa chén này và thấy rất ổn ạ!', hold: null });
+  });
+});
+
+describe('che SĐT và email trước khi lưu', () => {
+  it('SĐT các kiểu viết bị che (chữ số thô không còn trong kết quả), phần chữ còn lại giữ nguyên', () => {
+    for (const raw of ['gọi mình 0912345678 nhé', 'zalo 091 234 5678 nha', 'sdt: 091.234.5678', 'liên hệ +84 912 345 678', 'mình là lan0912345678', 'số 0912 345 678 đó', 'số (091) 234-5678 đó']) {
+      const { body } = prep(raw);
+      expect([raw, body.replace(/\D/g, '').includes('912345678')]).toEqual([raw, false]);
+    }
+    expect(prep('gọi mình 0912345678 nhé').body.startsWith('gọi mình ')).toBe(true);
+    expect(prep('gọi mình 0912345678 nhé').body.endsWith(' nhé')).toBe(true);
+  });
+
+  it('email bị che; chữ có "@" không phải email giữ nguyên', () => {
+    const { body } = prep('mail cho mình: lan.nguyen+tubu@gmail.com nhé');
+    expect(body).not.toContain('lan.nguyen');
+    expect(body).not.toContain('gmail');
+    expect(prep('giá 2@3 cái nhé').body).toBe('giá 2@3 cái nhé');
+  });
+
+  it('số tiền và năm không bị che nhầm: "giá 125.000đ", "năm 2026", "mua 3 chai"', () => {
+    expect(prep('giá 125.000đ, mua từ năm 2026, lấy 3 chai').body).toBe('giá 125.000đ, mua từ năm 2026, lấy 3 chai');
+  });
+});
+
+describe('giữ lại chờ duyệt (không từ chối)', () => {
+  it('từ cấm mặc định → hold "banned", chữ vẫn được lưu (đã che)', () => {
+    const out = prep('Mình cho vay nong lãi thấp, ai cần liên hệ');
+    expect(out.hold).toBe('banned');
+    expect(out.body).toContain('vay nong');
+  });
+
+  it('từ cấm cấu hình riêng thay cho mặc định; mảng rỗng tắt lọc từ nhưng vẫn lọc link ngoài', () => {
+    expect(prep('khuyến mãi khủng', ['khuyến mãi khủng']).hold).toBe('banned');
+    expect(prep('mình cho vay nong', []).hold).toBeNull();
+    expect(prep('xem tại https://spam.example/xx', []).hold).toBe('link');
+  });
+
+  it('link ngoài whitelist → hold "link"; link tubutree.com hoặc zalo.me thì không', () => {
+    expect(prep('xem https://spam.example/abc nhé').hold).toBe('link');
+    expect(prep('xem https://tubutree.com/cam-nang/a nhé').hold).toBeNull();
+    expect(prep('nhóm https://zalo.me/g/abc nhé').hold).toBeNull();
+  });
+
+  it('từ cấm thắng link khi có cả hai (lý do "banned")', () => {
+    expect(prep('casino tại https://spam.example').hold).toBe('banned');
+  });
+
+  it('từ cấm đứng trong SĐT đã che hay chữ tương tự không gây giữ nhầm: "unisex" không dính "sex"', () => {
+    expect(prep('áo unisex đẹp quá').hold).toBeNull();
+  });
+});
