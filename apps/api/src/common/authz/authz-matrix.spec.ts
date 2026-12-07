@@ -11,6 +11,8 @@ import { collectRoutes, type RouteRow } from './authz-matrix.testkit';
 const PUBLIC_ROUTES = [
   'GET /articles',
   'GET /articles/:slug',
+  'GET /articles/:slug/comments',
+  'GET /articles/comments/counts',
   'GET /articles/for-product/:productSlug',
   'GET /articles/public-slugs',
   'GET /articles/topics',

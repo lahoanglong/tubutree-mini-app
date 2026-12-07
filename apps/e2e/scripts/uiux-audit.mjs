@@ -1,3 +1,4 @@
+/* global window, document, location, getComputedStyle */
 // Soát UI/UX web LIVE (chỉ đọc): chụp ảnh và đo từng màn ở 375px và 1280px. Không đăng nhập, không đặt đơn.
 // Chạy: node apps/e2e/scripts/uiux-audit.mjs [baseUrl] [outDir]
 import { chromium } from '@playwright/test';

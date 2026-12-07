@@ -278,7 +278,7 @@ describe('DataExportService — đường chưa phủ (P-T-TG-DATAEXPORT)', () =
     expect(out.walletTransactions).toHaveLength(cap.walletTransactions);
     expect(out.reviews).toHaveLength(cap.reviews);
     expect(out.reviews[0]).toMatchObject({ comment: 'R-0' });
-    expect(out.truncated).toEqual({ orders: false, reviews: true, pointsTransactions: true, walletTransactions: true });
+    expect(out.truncated).toEqual({ orders: false, reviews: true, pointsTransactions: true, walletTransactions: true, articleComments: false });
   });
 
   it('đúng bằng trần thì chưa cắt (take = trần + 1 để biết có dư)', async () => {
