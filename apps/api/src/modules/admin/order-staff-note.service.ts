@@ -102,7 +102,13 @@ export class OrderStaffNoteService {
       const current = await tx.orderStaffNote.findUnique({ where: { orderId: order.id }, select: { note: true, updatedAt: true, updatedById: true } });
       const seen = current?.updatedAt.toISOString() ?? null;
       if (seen !== baseUpdatedAt) {
-        throw new ConflictException('Ghi chú nội bộ của đơn này vừa được người khác sửa. Tải lại để xem bản mới rồi sửa tiếp.');
+        // Mốc và chữ hiện tại đi kèm để bên gọi không có màn hình (MSS) tải lại được rồi gửi tiếp; web chỉ đọc `message` như trước.
+        throw new ConflictException({
+          statusCode: 409,
+          error: 'Conflict',
+          message: 'Ghi chú nội bộ của đơn này vừa được người khác sửa. Tải lại để xem bản mới rồi sửa tiếp.',
+          current: { updatedAt: seen, note: current?.note ?? null },
+        });
       }
       const before = current?.note ?? null;
       const after = note || null;

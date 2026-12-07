@@ -47,6 +47,22 @@ export const MSS_CATALOG_SOURCE_KEY = 'mss.catalog_source';
  * Không nằm trong MSS_FLAG_KEYS: không cần năng lực nào ở `GET /health` của MSS, MSS chỉ gửi khối này khi chính nó đã bật.
  */
 export const MSS_PAYMENT_RESCUE_CANCEL_KEY = 'mss.payment_rescue_cancel_enabled';
+/**
+ * Nhận lệnh quản trị từ MSS (`POST /api/integrations/mss/admin-command/<lệnh>`, hợp đồng orders-console v1). Không nằm trong
+ * MSS_FLAG_KEYS: chiều MSS gọi vào Tubu, không cần năng lực nào ở `GET /health` của MSS. Mặc định TẮT; tắt thì mọi lệnh bị từ chối 403.
+ */
+export const MSS_ADMIN_COMMANDS_KEY = 'mss.admin_commands_enabled';
+/**
+ * Lệnh TIỀN `order.confirm_payment` cần CẢ `mss.admin_commands_enabled` và cờ này. Mặc định TẮT; tắt thì lệnh bị từ chối 403
+ * `payment_commands_disabled`, trạng thái và ghi chú vẫn chạy theo cờ chung.
+ */
+export const MSS_ADMIN_PAYMENT_COMMANDS_KEY = 'mss.admin_commands_payment_enabled';
+/**
+ * Danh sách id tài khoản Tubu mà MSS được hành động thay (`actor.tubu_user_id`), mảng chuỗi. Rỗng (mặc định) = từ chối mọi lệnh: lộ
+ * khoá ký của MSS cũng không ký được lệnh dưới một tài khoản quản trị tuỳ ý.
+ */
+export const MSS_ADMIN_COMMAND_ACTORS_KEY = 'mss.admin_command_actors';
+export const MSS_ADMIN_COMMAND_ACTORS_MAX = 50;
 
 /**
  * Phản chiếu đơn Tubu sang MSS (`PUT /orders/{mã}/mirror`, TB-48). Không nằm trong MSS_FLAG_KEYS: chưa có tên năng lực ở `GET /health` của
@@ -75,6 +91,12 @@ export const MSS_JSON_RULES: Record<string, (value: unknown) => string | null> =
   [MSS_PAYMENT_RESCUE_CANCEL_KEY]: booleanOnly,
   [NOTIFY_SHORT_ORDER_LINKS_KEY]: booleanOnly,
   [NOTIFY_SHORTLINKS_ENABLED_KEY]: booleanOnly,
+  [MSS_ADMIN_COMMANDS_KEY]: booleanOnly,
+  [MSS_ADMIN_PAYMENT_COMMANDS_KEY]: booleanOnly,
+  [MSS_ADMIN_COMMAND_ACTORS_KEY]: (value) =>
+    Array.isArray(value) && value.length <= MSS_ADMIN_COMMAND_ACTORS_MAX && value.every((v) => typeof v === 'string' && v.trim() !== '' && v.length <= 64)
+      ? null
+      : `phải là mảng tối đa ${MSS_ADMIN_COMMAND_ACTORS_MAX} id tài khoản (chuỗi không rỗng)`,
   [MSS_CATALOG_SOURCE_KEY]: (value) =>
     (MSS_CATALOG_SOURCES as readonly unknown[]).includes(value) ? null : `phải là một trong: ${MSS_CATALOG_SOURCES.join(', ')}`,
 };

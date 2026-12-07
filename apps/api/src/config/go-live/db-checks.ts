@@ -105,6 +105,14 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // Hai cột NULL mới trên bảng outbox mới ở trên; image cũ không đọc.
   '20261207160100_tubu_w343d_mss_mirror_synced_order_updated_at',
   '20261207160200_tubu_w343e_mss_mirror_synced_body_hash',
+  // Lệnh quản trị từ MSS: bảng mss_admin_command mới rỗng + chỉ mục + CHECK trên bảng mới + một dòng cờ mss.admin_commands_enabled (tắt); không động bảng đang chạy; image cũ không đọc, không ghi.
+  '20261207150000_tubu_w328_mss_admin_commands',
+  // Chỉ thêm một dòng cấu hình mss.admin_command_actors = [] (rỗng = từ chối mọi lệnh), ON CONFLICT DO NOTHING; không đổi schema.
+  '20261207150100_tubu_w328_mss_admin_actors',
+  // Chỉ thêm một dòng cờ mss.admin_commands_payment_enabled (tắt) vào system_configs, ON CONFLICT DO NOTHING; không đổi schema.
+  '20261207150200_tubu_w337_mss_payment_command_flag',
+  // Chỉ UPDATE MỘT dòng system_configs (mô tả của khoá mss.admin_commands_enabled): không đổi schema, bảng nhỏ, image cũ không đọc mô tả.
+  '20261207150300_tubu_w337_mss_admin_commands_description',
 ];
 
 /**

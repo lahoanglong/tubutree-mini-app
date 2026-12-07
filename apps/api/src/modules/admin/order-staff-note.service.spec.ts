@@ -60,6 +60,19 @@ describe('OrderStaffNoteService — ghi chú nội bộ cho kho (w51-01)', () =>
     expect(tx.adminAuditLog.create).not.toHaveBeenCalled();
   });
 
+  it('409 kèm mốc và chữ hiện tại để bên gọi (MSS) tải lại rồi gửi tiếp', async () => {
+    const { svc } = setup({ current: { note: 'Bản của Tubu', updatedAt: T1, updatedById: 'a2' } });
+    const e = await svc.save('cskh1', 'TB1', 'Bản của MSS', null).catch((x) => x);
+    expect(e).toBeInstanceOf(ConflictException);
+    expect(e.getResponse()).toMatchObject({ message: expect.stringContaining('Tải lại'), current: { updatedAt: T1.toISOString(), note: 'Bản của Tubu' } });
+  });
+
+  it('409 khi chưa từng có ghi chú mà người gửi mốc cũ: current.updatedAt null', async () => {
+    const { svc } = setup({ current: null });
+    const e = await svc.save('cskh1', 'TB1', 'x', T0.toISOString()).catch((x) => x);
+    expect(e.getResponse()).toMatchObject({ current: { updatedAt: null, note: null } });
+  });
+
   it('chữ rỗng xoá ghi chú và ghi audit after = null', async () => {
     const { svc, tx } = setup({ current: { note: 'Cũ', updatedAt: T0, updatedById: 'a2' } });
     const r = await svc.save('cskh1', 'o1', '', T0.toISOString());

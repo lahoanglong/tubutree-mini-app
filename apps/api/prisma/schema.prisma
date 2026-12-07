@@ -5189,8 +5189,33 @@ model MerchShelfPin {
   @@map("merch_shelf_pins")
 }
 
+/// Lệnh quản trị từ MSS (hợp đồng orders-console v1, mục 8): một dòng cho mỗi `idempotency_key`. Chiếm khoá (PENDING) trước khi chạy lệnh
+/// để hai yêu cầu đồng thời chỉ một thắng; xong thì ghi kết quả (DONE) để lặp cùng khoá trả đúng kết quả cũ mà không chạy lại. Riêng,
+/// không dùng chung MssOrderEventOutbox (mục đích khác). Chưa có cron dọn: giữ để đối chiếu, dọn là việc của wave sau.
+model MssAdminCommand {
+  id              String   @id @default(cuid())
+  idempotencyKey  String   @unique
+  /// order.status | order.staff_note
+  command         String
+  orderCode       String
+  /// SHA-256 của thân đã chuẩn hoá (khoá xếp thứ tự), BỎ `issued_at`: MSS ký lại với giờ mới mỗi lần thử.
+  bodySha256      String
+  /// PENDING (đã chiếm khoá, đang chạy) | DONE (có kết quả).
+  state           String   @default("PENDING")
+  httpStatus      Int?
+  resultJson      Json?
+  actorMssUserId  String
+  actorTubuUserId String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([orderCode, createdAt])
+  @@map("mss_admin_command")
+}
+
 /// Sổ thao tác quản trị đụng nhiều bản ghi một lần (vd dọn đơn thử sau Giờ G ở /admin/gio-g): ai làm, việc gì, trên mã nào, kết quả từng mã.
 /// Chỉ thêm, không sửa, không xoá. `targetIds` là mã đơn (không phải id) để tra ngược "đơn này đã được dọn chưa" bằng chỉ mục GIN.
+
 model AdminAuditLog {
   id         String   @id @default(cuid())
   actorId    String
