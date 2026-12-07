@@ -14,7 +14,6 @@ const row = (over: Record<string, unknown> = {}) => ({
 
 function setup(over: { flags?: Record<string, unknown>; user?: Record<string, unknown> | null; article?: unknown } = {}) {
   const flags: Record<string, unknown> = { 'articles.comments_enabled': true, 'articles.comments_premoderate': false, ...over.flags };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const prisma: any = {
     user: { findUnique: jest.fn(async () => (over.user === undefined ? REAL : over.user)) },
     article: { findFirst: jest.fn(async () => (over.article === undefined ? ART : over.article)), findMany: jest.fn(async () => [ART]) },

@@ -239,3 +239,10 @@ describe('vòng 3 (Opus nit): số giả dạng', () => {
     expect(out.body.replace(/\D/g, '')).toBe('111');
   });
 });
+
+describe('vòng 4 (Opus): nhãn có chữ số không được hưởng miễn Title-case', () => {
+  it('Lua88.Co, nha-cai88.Me, 88win.To bị giữ; chữ Việt thuần Title-case vẫn qua', () => {
+    for (const t of ['vao Lua88.Co di', 'ghe nha-cai88.Me nhe', 'vao 88win.To', 'vao Lua88.Co']) expect([t, prep(t).hold]).toEqual([t, 'link']);
+    for (const t of ['Cam on shop.Me minh thich lam', 'tuoi xong.To lam roi', 'Cam on Shop.Me ban']) expect([t, prep(t).hold]).toEqual([t, null]);
+  });
+});

@@ -338,7 +338,7 @@ export class ArticleCommentsService {
           // Ẩn bỏ luôn ghim: hiện lại sau này không làm số ghim vượt trần.
           data = { status: 'HIDDEN', isPinned: false };
           break;
-        case 'show':
+        case 'show': {
           if (c.status === 'REMOVED') throw new ConflictException('Bình luận đã xoá, không hiện lại được.');
           // Quản trị đã xem xong: báo cáo cũ không được cộng dồn với báo cáo sau (nếu không, một báo cáo nữa là bị ẩn lại ngay).
           // Giữ lại thống kê lý do (không giữ id người báo) trong sổ kiểm toán trước khi xoá báo cáo.
@@ -348,6 +348,7 @@ export class ArticleCommentsService {
           await tx.articleCommentReport.deleteMany({ where: { commentId: id } });
           data = { status: 'PUBLISHED', heldReason: null, reportCount: 0 };
           break;
+        }
         case 'remove':
           data = { status: 'REMOVED', isPinned: false };
           break;

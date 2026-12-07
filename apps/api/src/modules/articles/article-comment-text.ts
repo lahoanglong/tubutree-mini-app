@@ -48,7 +48,9 @@ function hasForeignBareDomain(text: string): boolean {
         const rawTld = original.slice(original.lastIndexOf('.') + 1);
         // Chỉ đuôi Title-case ("shop.Me", "xong.To") mới là chữ Việt không dấu đầu câu; ".CO", ".ME" viết hoa hết vẫn giữ.
         const titleCase = rawTld.length >= 2 && rawTld[0] !== rawTld[0]!.toLowerCase() && rawTld.slice(1) === rawTld.slice(1).toLowerCase();
-        if (label.length < 4 || titleCase) continue;
+        // Nhãn có chữ số ('Lua88.Co') không phải chữ Việt: không được hưởng miễn Title-case.
+        const lettersOnly = /^[a-z]+$/.test(label);
+        if (label.length < 4 || (titleCase && lettersOnly)) continue;
       }
     }
     return true;
