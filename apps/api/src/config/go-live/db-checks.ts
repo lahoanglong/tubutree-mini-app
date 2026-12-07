@@ -90,6 +90,16 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261204130000_tubu_w424_waste_received_over_declared',
   // Chỉ mở rộng danh sách giá trị của CHECK nguồn đồng ý nhận tin (không đổi dữ liệu, không thêm cột): image cũ ghi footer_signup/post_order vốn bị CHECK cũ từ chối, CHECK mới nhận hết.
   '20261205000100_tubu_w302_notify_consent_source',
+  // Đợt r14: bảng mới `game_action_keys` (khoá chống gửi trùng cho game spin / streak-freeze), rỗng lúc tạo, không FK, không đụng bảng cũ, kèm hai chỉ mục trên bảng mới; image cũ không đọc, không ghi.
+  '20261207090000_tubu_game_action_keys',
+  // Lệnh quản trị từ MSS: bảng mss_admin_command mới rỗng + chỉ mục + CHECK trên bảng mới + một dòng cờ mss.admin_commands_enabled (tắt); không động bảng đang chạy; image cũ không đọc, không ghi.
+  '20261207150000_tubu_w328_mss_admin_commands',
+  // Chỉ thêm một dòng cấu hình mss.admin_command_actors = [] (rỗng = từ chối mọi lệnh), ON CONFLICT DO NOTHING; không đổi schema.
+  '20261207150100_tubu_w328_mss_admin_actors',
+  // Chỉ thêm một dòng cờ mss.admin_commands_payment_enabled (tắt) vào system_configs, ON CONFLICT DO NOTHING; không đổi schema.
+  '20261207150200_tubu_w337_mss_payment_command_flag',
+  // Chỉ UPDATE MỘT dòng system_configs (mô tả của khoá mss.admin_commands_enabled): không đổi schema, bảng nhỏ, image cũ không đọc mô tả.
+  '20261207150300_tubu_w337_mss_admin_commands_description',
 ];
 
 /**
