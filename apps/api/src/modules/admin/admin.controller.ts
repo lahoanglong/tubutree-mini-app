@@ -457,6 +457,8 @@ export class ListReviewsQuery extends PaginationQuery {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(5) rating?: number;
   /** Đánh giá sàn có ảnh nghi gắn sai sản phẩm (suy từ chữ, không nhìn ảnh): suspect = multi + sibling. */
   @IsOptional() @IsIn(['suspect', 'multi', 'sibling']) match?: 'suspect' | 'multi' | 'sibling';
+  /** Nhãn AI của ảnh (cờ reviews.ai_image_suggest_enabled; tắt thì bỏ qua). Dùng cùng `match` thì gộp, không trùng dòng. */
+  @IsOptional() @IsIn(['unsuitable', 'needs_review', 'any']) ai?: 'unsuitable' | 'needs_review' | 'any';
   /** `1` = chỉ đánh giá còn ảnh đã gỡ chưa khôi phục. */
   @IsOptional() @IsIn(['1']) removed?: '1';
   /** `none` = đánh giá trong app đang hiện mà shop chưa trả lời (hàng chờ trả lời). */
@@ -628,7 +630,7 @@ export class AdminController {
   /** Đánh giá cho admin duyệt (kể cả đã ẩn); ẩn/hiện qua POST /reviews/:id/visibility. */
   @Get('reviews')
   reviews(@Query() q: ListReviewsQuery) {
-    return this.admin.listReviews(q.page, q.limit, q.visibility, q.rating, q.match, q.removed === '1', q.reply === 'none');
+    return this.admin.listReviews(q.page, q.limit, q.visibility, q.rating, q.match, q.removed === '1', q.reply === 'none', q.ai);
   }
 
   /** Ảnh base64 của đánh giá (kể cả đã ẩn): danh sách trả đường dẫn này thay vì nhúng nguyên văn. */

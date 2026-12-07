@@ -646,7 +646,7 @@ describe('AdminController — route + DTO của các endpoint tra cứu', () => 
     await ctl.dealerTiers();
     expect(admin.listDealerTiers).toHaveBeenCalled();
     await ctl.reviews(Object.assign(new ListReviewsQuery(), { page: 2, limit: 10, visibility: 'hidden', rating: 1 }));
-    expect(admin.listReviews).toHaveBeenCalledWith(2, 10, 'hidden', 1, undefined, false, false);
+    expect(admin.listReviews).toHaveBeenCalledWith(2, 10, 'hidden', 1, undefined, false, false, undefined);
     await ctl.subscriptions(Object.assign(new ListSubscriptionsQuery(), { page: 1, limit: 20, status: 'PAUSED' }));
     expect(admin.listSubscriptions).toHaveBeenCalledWith(1, 20, 'PAUSED', undefined);
     await ctl.subscriptions(Object.assign(new ListSubscriptionsQuery(), { page: 3, limit: 10, status: 'PAUSED', pausedReason: 'insufficient_wallet' }));

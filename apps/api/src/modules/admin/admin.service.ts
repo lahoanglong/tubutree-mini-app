@@ -106,6 +106,7 @@ import { startOfVnDay } from '../../common/vn-time';
 import { loadCampaignOps } from './campaign-ops';
 import { loadCampaignWatch } from './campaign-watch';
 import { loadCommandCenter } from './command-center';
+import { ReviewImageAssessmentService } from '../reviews/review-image-assessment.service';
 import { activeRemovals, matchOf, reviewIdsWithRemovals, suspectReviewIds, type ReviewMatchFilter } from './review-image-moderation';
 import { maskPhone, maskPhoneKeepLast3, maskVnPhonesInText } from '../../common/mask-pii';
 import { staffNoteViews } from './order-staff-note.service';
@@ -334,6 +335,7 @@ export class AdminService {
     private readonly gomdonClient: GomdonClient,
     private readonly fulfilment?: MerchantFulfilmentService,
     private readonly imageResize?: ImageResizeService,
+    private readonly imageAssessments?: ReviewImageAssessmentService,
   ) {}
 
   /**
@@ -660,10 +662,14 @@ export class AdminService {
    * Danh sách đánh giá cho admin duyệt (kể cả đã ẩn). Ẩn/hiện dùng POST /reviews/:id/visibility sẵn có — nó tính
    * lại điểm sao của sản phẩm, nên không viết lại ở đây.
    */
-  async listReviews(page: number, limit: number, visibility?: 'visible' | 'hidden' | 'pending', rating?: number, match?: ReviewMatchFilter, removedOnly = false, unansweredOnly = false) {
+  async listReviews(page: number, limit: number, visibility?: 'visible' | 'hidden' | 'pending', rating?: number, match?: ReviewMatchFilter, removedOnly = false, unansweredOnly = false, ai?: 'unsuitable' | 'needs_review' | 'any') {
     // Lọc theo mức nghi ngờ ảnh (phân loại bằng chữ) và theo "còn ảnh đã gỡ chưa khôi phục" đi bằng danh sách id, giao nhau khi dùng cả hai.
     let idFilter: string[] | null = null;
+    // Nhãn AI (cờ reviews.ai_image_suggest_enabled): bật thì gộp vào cùng hàng chờ, một dòng một đánh giá dù vừa nghi bằng chữ vừa có nhãn. Tắt: bỏ qua hoàn toàn.
+    const aiOn = this.imageAssessments ? await this.imageAssessments.isEnabled() : false;
+    const aiIds = aiOn && ai ? await this.imageAssessments!.reviewIdsByLabel(ai) : null;
     if (match) idFilter = await suspectReviewIds(this.prisma, match);
+    if (aiIds) idFilter = idFilter ? [...new Set([...idFilter, ...aiIds])] : aiIds;
     if (removedOnly) {
       const ids = await reviewIdsWithRemovals(this.prisma);
       idFilter = idFilter ? idFilter.filter((id) => ids.includes(id)) : ids;
@@ -715,6 +721,7 @@ export class AdminService {
       this.prisma.review.count({ where }),
     ]);
     const removals = await activeRemovals(this.prisma, items.map((r) => r.id));
+    const aiLabels = aiOn ? await this.imageAssessments!.labelsForReviews(items.map((r) => ({ id: r.id, imageVersions: r.imageVersions }))) : null;
     // Ảnh base64 nặng tới ~700 nghìn ký tự/ảnh nên không nhúng trong JSON: trả đường dẫn để trình duyệt tải từng ảnh.
     const data = items.map(({ imageVersions, user, product, ...r }) => ({
       ...r,
@@ -723,6 +730,7 @@ export class AdminService {
       imageKeys: imageVersions,
       match: matchOf({ source: r.source, variantLabel: r.variantLabel, product }),
       removedImages: removals.get(r.id) ?? [],
+      ...(aiLabels ? { aiImages: aiLabels.get(r.id) ?? [] } : {}),
       // Đánh giá nhập từ sàn không có khách: màn duyệt đọc `user.fullName`/`user.phone` nên trả người viết phía sàn ở cùng chỗ (id rỗng).
       user: user ?? { id: '', fullName: `${r.externalAuthorName?.trim() || 'Khách hàng'} (${r.sourceShopName ?? r.source})`, phone: null },
       mediaKey: reviewMediaKey(imageVersions, r.videoUrl),
