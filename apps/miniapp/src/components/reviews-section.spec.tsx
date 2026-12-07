@@ -1965,7 +1965,8 @@ describe('ReviewsSection — sắp xếp đánh giá (W162)', () => {
   });
 
   it('trang sau của thứ tự theo sao mang đúng con trỏ và sort', async () => {
-    const page1 = { ...DATA, count: 123, items: Array.from({ length: 100 }, (_, i) => review(`s${i}`, 5)), nextCursor: 'cur-s99' };
+    // Nút "Xem thêm" chỉ phụ thuộc nextCursor, không phụ thuộc số thẻ: 3 thẻ đủ để kiểm con trỏ và sort (dựng 100 thẻ làm ca quá 5 giây trên runner CI chậm).
+    const page1 = { ...DATA, count: 123, items: Array.from({ length: 3 }, (_, i) => review(`s${i}`, 5)), nextCursor: 'cur-s99' };
     const page2 = { ...DATA, count: 123, items: [review('t0', 3)], nextCursor: null };
     mocks.fetchReviews.mockImplementation((_slug: string, _f: unknown, cursor?: string | null, sort?: string) =>
       Promise.resolve(sort === 'rating_desc' ? (cursor === 'cur-s99' ? page2 : page1) : { ...DATA, count: 123, items: DATA.items, nextCursor: 'c0' }),
