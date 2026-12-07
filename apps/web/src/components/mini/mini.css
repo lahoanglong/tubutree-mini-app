@@ -2207,9 +2207,10 @@ body:has([data-back-bar]):has([data-page-bleed]) {
 }
 .tubu-buy-mode-tag {
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* Xuống dòng thay vì cắt: ở 375px "Tiết kiệm ~34%" không vừa một dòng và mất số. */
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
   color: var(--color-text-price-deal);
   font-size: var(--type-label-size);
   line-height: var(--type-label-lh);

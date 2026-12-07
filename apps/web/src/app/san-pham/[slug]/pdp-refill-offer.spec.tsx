@@ -77,14 +77,14 @@ describe('PdpRefillOfferBlock: giá Giờ vàng của gói (tubu-w386e)', () => 
   it('gói đang Giờ vàng, giỏ chưa có gói: thẻ ghi giá Giờ vàng 690.000đ', async () => {
     mocks.flash = [PACK_FLASH];
     const c = await mount({ view: FLASH_VIEW });
-    expect(metaOf(c)).toBe('Chọn túi Refill 10L690.000đ');
+    expect(metaOf(c)).toBe('Chọn can Refill 10L690.000đ');
     expect(c.querySelector('[data-testid="pdp-refill-add"]')!.getAttribute('aria-label')).toContain('690.000đ');
   });
 
   it('admin đổi giá Giờ vàng sau khi trang được dựng (690.000đ → 650.000đ): thẻ ghi giá của danh sách hiện tại, khớp giỏ', async () => {
     mocks.flash = [{ ...PACK_FLASH, flashPrice: 650_000 }];
     const c = await mount({ view: FLASH_VIEW });
-    expect(metaOf(c)).toBe('Chọn túi Refill 10L650.000đ');
+    expect(metaOf(c)).toBe('Chọn can Refill 10L650.000đ');
     expect(c.querySelector('[data-testid="pdp-refill-add"]')!.getAttribute('aria-label')).toContain('650.000đ');
   });
 
@@ -171,7 +171,7 @@ describe('PdpRefillOfferBlock (tubu-w13-01)', () => {
     expect(c.querySelectorAll('[data-testid="pdp-refill"]')).toHaveLength(1);
     const open = c.querySelector<HTMLAnchorElement>('[data-testid="pdp-refill-open"]')!;
     expect(open.getAttribute('href')).toBe('/san-pham/refill-nuoc-rua-chen-10l');
-    expect(open.textContent).toBe('Chọn túi Refill 10L tiết kiệm 470.000đ (~34%)Thay thế 20 chai nhựa · 890.000đ');
+    expect(open.textContent).toBe('Chọn can Refill 10L tiết kiệm 470.000đ (~34%)Thay thế 20 chai nhựa · 890.000đ');
     const add = c.querySelector<HTMLButtonElement>('[data-testid="pdp-refill-add"]')!;
     expect(add.textContent).toBe('+ Thêm');
     expect(add.getAttribute('aria-label')).toContain('Túi Refill nước rửa chén 10L');
