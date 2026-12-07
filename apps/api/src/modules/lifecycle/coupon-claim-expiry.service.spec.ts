@@ -57,6 +57,11 @@ describe('CouponClaimExpiryService: nhắc mã đã lưu sắp hết hạn (ch�
     expect(sql).toContain('c."usageLimit" IS NULL OR c."usedCount" < c."usageLimit"');
     expect(sql).toContain('NOT EXISTS (SELECT 1 FROM coupon_redemptions r WHERE r."couponId" = cc."couponId" AND r."userId" = cc."userId")');
     expect(sql).toContain('EXISTS (SELECT 1 FROM users u WHERE u.id = cc."userId" AND');
+    // Đã nhắc ở tài khoản nguồn đã gộp (log nằm lại ở nguồn) cũng tính là đã nhắc.
+    // Hai NOT EXISTS riêng (không OR): OR giữa cột và truy vấn con khiến Postgres không dùng được index của notification_logs.
+    expect(sql.replace(/\s+/g, ' ')).toContain('FROM users m JOIN notification_logs n ON n."userId" = m.id WHERE m."mergedIntoId" = cc."userId"');
+    expect(sql.match(/NOT EXISTS \(\s*SELECT 1 FROM notification_logs n/g)).toHaveLength(1);
+    expect(sql).not.toContain('OR n."userId" IN');
     // Giá trị truyền vào: now và now + 48 giờ.
     const values = queryRaw.mock.calls[0]!.slice(1) as unknown[];
     const soon = new Date(NOW.getTime() + COUPON_CLAIM_EXPIRY_WINDOW_HOURS * 36e5);
