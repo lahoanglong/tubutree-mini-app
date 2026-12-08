@@ -301,7 +301,6 @@ export class ArticlesService {
     const [attached, related] = await Promise.all([attachedIds.length > 0 ? this.catalog.cardsByIds(attachedIds) : Promise.resolve([]), this.relatedArticles(a.id, a.topicId)]);
     // Bài chưa gắn sản phẩm nào (biên tập chưa chọn) mà có từ khoá chính thì gợi ý theo từ khoá: khách đọc về một nhu cầu thấy ngay món đúng nhu cầu đó.
     const suggested = attachedIds.length === 0 ? await this.suggestProducts(a.focusKeyword) : [];
-    const products = attachedIds.length === 0 ? suggested : attached;
     return {
       ...toListItem(a),
       bodyHtml: a.bodyHtml,
@@ -311,8 +310,10 @@ export class ArticlesService {
       expertName: a.expertName,
       expertTitle: a.expertTitle,
       reviewedAt: a.reviewedAt ? a.reviewedAt.toISOString() : null,
-      products,
-      productsSuggested: attachedIds.length === 0 && suggested.length > 0,
+      // `products` chỉ là món biên tập gắn: Mini App đã phát hành đọc đúng trường này dưới tiêu đề "Mua chính hãng", nên gợi ý theo từ khoá nằm ở trường riêng
+      // (app cũ bỏ qua).
+      products: attached,
+      suggestedProducts: suggested,
       related: related.map(toListItem),
     };
   }
@@ -322,7 +323,8 @@ export class ArticlesService {
     const q = (focusKeyword ?? '').trim();
     if (q === '') return [];
     try {
-      const page = await this.catalog.list({ q, page: 1, limit: ARTICLE_SUGGEST_MAX } as Parameters<CatalogService['list']>[0]);
+      // Chỉ món còn hàng: web lọc món hết hàng sau đó, nên 3 món đầu hết hàng sẽ làm bài mất gợi ý dù món thứ 4 còn.
+      const page = await this.catalog.list({ q, page: 1, limit: ARTICLE_SUGGEST_MAX, inStock: true } as Parameters<CatalogService['list']>[0]);
       return (page.data as unknown[]).slice(0, ARTICLE_SUGGEST_MAX) as Awaited<ReturnType<CatalogService['cardsByIds']>>;
     } catch {
       return [];

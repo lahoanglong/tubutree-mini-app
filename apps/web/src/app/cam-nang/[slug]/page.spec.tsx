@@ -128,7 +128,7 @@ describe('/cam-nang/[slug] — trang bài (server)', () => {
   });
 
   it('sản phẩm do hệ thống gợi ý theo từ khoá (bài chưa gắn món): tiêu đề nói rõ là gợi ý cho chủ đề; biên tập gắn tay thì giữ "Mua chính hãng"', async () => {
-    mocks.get.mockResolvedValueOnce({ ...ARTICLE, products: [card(1)], productsSuggested: true });
+    mocks.get.mockResolvedValueOnce({ ...ARTICLE, products: [], suggestedProducts: [card(1)] });
     const sug = await html();
     const head = sug.querySelector('[data-testid="article-products"] h2')!;
     expect(head.textContent).toContain('Gợi ý cho chủ đề này');
