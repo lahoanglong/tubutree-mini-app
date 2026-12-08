@@ -1,3 +1,5 @@
+import { FLOWER_BADGE_TEXT } from '@tubutree/app-core/flower-zone';
+import { FOOD_PARTNER_BADGE } from '@tubutree/shared-types';
 import type { LineFulfiller } from './shop-client';
 
 export interface FulfillerGroup<T> {
@@ -32,9 +34,19 @@ export function showFulfillerHeaders(groups: FulfillerGroup<unknown>[]): boolean
   return groups.length > 1 || groups.some((g) => g.fulfiller.kind !== 'TUBU');
 }
 
+const plainName = (name: string): string => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
+
+/** Nhãn đối tác của hai khu hàng tươi: chữ cố định như trang khu và thẻ món ("Giao bởi Chợ Deli", "Giao bởi La Vie Est Belle - Flower & Gift"); gian hàng khác null. */
+export function zonePartnerBadge(name: string): string | null {
+  const n = plainName(name);
+  if (n === 'cho deli' || n === 'chodeli') return FOOD_PARTNER_BADGE;
+  if (n === 'la vie est belle' || n.startsWith('la vie est belle ')) return FLOWER_BADGE_TEXT;
+  return null;
+}
+
 export function fulfillerLabel(f: LineFulfiller): string {
   if (f.kind === 'TUBU') return 'Tubu Tree giao';
-  if (f.kind === 'MERCHANT') return `${f.name} giao`;
+  if (f.kind === 'MERCHANT') return zonePartnerBadge(f.name) ?? `${f.name} giao`;
   if (f.reason === 'STORE_PAUSED' && f.name) return `${f.name} đang tạm nghỉ, chưa nhận đơn`;
   if (f.reason === 'STORE_CLOSED' && f.name) return `${f.name} đã ngừng bán`;
   return 'Không giao được';

@@ -613,6 +613,10 @@ export const SHOP_COPY: Record<string, string> = {
   'zone.cutoffOpen': 'Đặt trước {time} để nhận trong ngày',
   'zone.cutoffClosed': 'Đã quá giờ chốt {time}: đơn nhận ngày mai',
   'zone.priceSpoken': '{name}, {price} mỗi {unit}',
+  'zone.freshTitle': 'Thực phẩm Chợ Deli',
+  'zone.freshSub': 'Rau củ, thịt cá cho bữa cơm nhà',
+  'zone.freshChip1': 'Hàng từ Chợ Deli',
+  'zone.freshChip2': 'Giá theo từng món',
   'browse.brandSpoken': '{name}, xem thương hiệu',
   'browse.chipsLabel': 'Danh mục con',
   // Tìm kiếm (wave tubu-w2-05): kết quả gần đúng, kết quả rỗng có lối đi tiếp, cụm tìm phổ biến, gỡ mọi bộ lọc.

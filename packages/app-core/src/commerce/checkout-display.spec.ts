@@ -19,6 +19,7 @@ import {
   transferPreviewView,
 } from './checkout-display';
 import { fillCopy } from '../shop-copy';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 const fmt = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
 

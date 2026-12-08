@@ -333,6 +333,8 @@ export interface PublicConfig {
   aiAdvisorEnabled?: boolean;
   zoneCards?: { key: 'food' | 'gifts'; slug: string }[];
   zoneCutoff?: string;
+  /** Khu thực phẩm B2C (cờ zones.food_enabled): đối tác giao + nhãn. Thiếu → khu giữ giao diện chợ thường. */
+  foodZone?: { partner: 'CHODELI'; badge: string };
   /** Cờ xem trước công khai bảng tin cộng đồng (community.public_preview). Thiếu khi API cũ → phải đăng nhập mới thấy. */
   communityPublicPreview?: boolean;
   /** Chiết khấu đại lý tối đa (phân số) và số giờ hẹn duyệt hồ sơ; null khi cấu hình hỏng, thiếu khi API cũ → UI bỏ con số. */

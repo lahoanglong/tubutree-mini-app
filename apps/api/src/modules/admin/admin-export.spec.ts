@@ -103,6 +103,25 @@ describe('orderCsvChunks — người xuất không phải quản trị viên (D
     expect(adminCsv).toContain(note);
   });
 
+  it('đơn hoa: CSV của vai trò không phải ADMIN ẩn lời chúc riêng tư trong cột ghi chú; quản trị viên thấy đủ', async () => {
+    const note = '[HOA] Giao 2026-12-08 khung 10:00–12:00; người nhận Lan 0987654321; thiệp: «Gửi mẹ » yêu mẹ nhiều»; gửi ảnh hoa trước khi giao';
+    const [o] = fakeOrders(1);
+    const staffCsv = await collect(orderCsvChunks(cursorPrisma([{ ...o!, note }], 'order').prisma, {}, { maskPhones: true }));
+    expect(staffCsv).toContain('thiệp: «đã ẩn»; gửi ảnh hoa trước khi giao');
+    expect(staffCsv).not.toContain('yêu mẹ nhiều');
+    const adminCsv = await collect(orderCsvChunks(cursorPrisma([{ ...o!, note }], 'order').prisma, {}));
+    expect(adminCsv).toContain('yêu mẹ nhiều');
+  });
+
+  it('đơn hoa không gửi ảnh trước khi giao + ghi chú khách: CSV ẩn thiệp nhưng giữ ghi chú khách ở dòng sau', async () => {
+    const note = '[HOA] Giao 2026-12-08; người nhận Lan; thiệp: «Chúc mẹ»\nGiao giờ hành chính';
+    const [o] = fakeOrders(1);
+    const staffCsv = await collect(orderCsvChunks(cursorPrisma([{ ...o!, note }], 'order').prisma, {}, { maskPhones: true }));
+    expect(staffCsv).toContain('thiệp: «đã ẩn»');
+    expect(staffCsv).toContain('Giao giờ hành chính');
+    expect(staffCsv).not.toContain('Chúc mẹ');
+  });
+
   it('quản trị viên (mặc định) vẫn thấy đủ SĐT', async () => {
     const csv = await collect(orderCsvChunks(withReferrer(), {}));
     expect(csv).toContain('0911111111');

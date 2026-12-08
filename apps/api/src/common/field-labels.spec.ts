@@ -22,7 +22,7 @@ const EXEMPT: Record<string, string> = {
   ...exempt("sự kiện đo lường và ngữ cảnh do ứng dụng điền", ['appVersion', 'campaign', 'consentVersion', 'contentType', 'context', 'entrySource', 'eventName', 'events', 'history', 'match', 'payload', 'productUrl', 'props', 'scopeMeta', 'termsVersion', 'textVersion']),
   ...exempt("đơn khách vãng lai trên web: khoá theo dõi do trình duyệt sinh, thời gian điền và ô bẫy ẩn chống máy đặt đơn, người dùng không gõ", ['fillMs', 'trackingKey', 'website']),
   ...exempt("mã chọn từ danh sách có sẵn (tỉnh, quận, phường), enum và bộ lọc do ứng dụng dựng, không có ô gõ tự do", ['action', 'addSource', 'brand', 'communeCode', 'districtCode', 'flash', 'forSegment', 'payment', 'paymentUnlinked', 'periodKey', 'provinceCode', 'purchasedLimit', 'suggestion', 'targetStatus', 'targetType', 'wardCode']),
-  ...exempt(FLAG_REASON, ['optIn']),
+  ...exempt(FLAG_REASON, ['optIn', 'photoBeforeDelivery']),
   ...exempt(FLAG_REASON, ['auto', 'keyed']),
   ...exempt('bộ lọc do ứng dụng dựng từ nút bấm (ai: chỉ ca đánh giá có gợi ý AI), không có ô gõ', ['ai']),
 };

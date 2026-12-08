@@ -111,6 +111,8 @@ const nextConfig = {
       // Link xem đơn rút gọn trong tin Zalo/email của đơn tài khoản (cờ API `notify.short_order_links`): /d/<mã> -> trang đơn của tôi (cần đăng nhập đúng chủ đơn, như link dài).
       // Chỉ mã có ký tự an toàn; mã lạ không khớp nên đi tiếp và ra 404. 307 (không vĩnh viễn) để đổi đích sau này không mắc kẹt trong cache của khách.
       { source: '/d/:code([A-Za-z0-9_-]{1,40})', destination: '/tai-khoan/don-hang/:code', permanent: false },
+      // Khu Hoa & Quà tặng: địa chỉ ngắn /hoa về trang thật /hoa-tuoi (cờ zones.flower_enabled tắt thì trang đó 404). 307 để đổi đích sau này không mắc kẹt trong cache.
+      { source: '/hoa', destination: '/hoa-tuoi', permanent: false },
     ];
   },
   // API đã có `helmet()` (apps/api/src/main.ts) nhưng web (trang khách hàng/admin thấy

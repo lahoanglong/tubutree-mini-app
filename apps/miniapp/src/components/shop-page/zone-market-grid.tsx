@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
+import { isChodeliProduct } from '@tubutree/app-core/food-zone';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { cutoffState } from '@tubutree/app-core/zone-market';
 import { ZoneMarketCard } from '../ui/zone-market-card';
@@ -23,12 +24,13 @@ export function ZoneCutoffStrip({ cutoff }: { cutoff: string | null | undefined 
   );
 }
 
-/** Lưới 2 cột kiểu chợ cho gian hàng khu: ảnh vuông 1:1 hiện trọn, giá kèm đơn vị (khi tên có). */
-export function ZoneMarketGrid({ products }: { products: readonly ProductCard[] }) {
+/** Lưới 2 cột kiểu chợ cho gian hàng khu; nhãn đối tác chỉ trên món của Chợ Deli (thương hiệu Chodeli hoặc SKU CDL-), không phải mọi món trong khu.
+ *  ảnh vuông 1:1 hiện trọn, giá kèm đơn vị (khi tên có). */
+export function ZoneMarketGrid({ products, badge }: { products: readonly ProductCard[]; badge?: string | null }) {
   return (
     <ul data-zone-market="" style={GRID}>
       {products.map((p) => (
-        <ZoneMarketCard key={p.id} product={p} />
+        <ZoneMarketCard key={p.id} product={p} badge={isChodeliProduct(p) ? badge : null} />
       ))}
     </ul>
   );

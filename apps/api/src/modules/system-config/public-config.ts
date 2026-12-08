@@ -1,4 +1,4 @@
-import { zoneCardsOf, zoneCutoffOf, type ZoneSlugLoader } from '../catalog/zone-storefronts';
+import { foodZoneOf, zoneCardsOf, zoneCutoffOf, type ZoneSlugLoader } from '../catalog/zone-storefronts';
 import type { SystemConfigService } from './system-config.service';
 import { WAREHOUSE_SCHEDULE_KEY, toShippingEta, toWarehouseSchedule } from './shipping-eta';
 import { DEFAULT_PIT_WITHHOLD_PCT, DEFAULT_PIT_WITHHOLD_THRESHOLD } from '../affiliate/affiliate.service';
@@ -33,6 +33,7 @@ import { CHECKOUT_TRUST_STRIP_KEY } from './checkout-trust-strip';
 import { ZALO_LINK_PUBLIC_KEY } from './zalo-link-public';
 import { emailLoginConfigured, googleLoginConfigured, phoneLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
 import { STORY_V2_FLAG } from '@tubutree/shared-types';
+import { ZONE_FLOWER_ENABLED_KEY } from '../catalog/zone-storefronts';
 import { SALE_1212_ENABLED_KEY } from '../campaigns/sale-1212';
 
 import { ADMIN_MSS_ORDERS_URL_KEY, ADMIN_ORDERS_MOVED_BANNER_KEY, httpsUrlOrNull } from './admin-orders-banner';
@@ -116,6 +117,7 @@ function tierTables(rows: TierRow[]) {
 export async function buildPublicConfig(config: SystemConfigService, loadTiers: TierLoader = async () => [], orderZaloGate?: () => OrderZaloGate | null | undefined, loadZoneSlugs: ZoneSlugLoader = async () => new Map()) {
   const zoneCards = await zoneCardsOf(config, loadZoneSlugs);
   const zoneCutoff = zoneCards.length > 0 ? await zoneCutoffOf(config) : null;
+  const foodZone = await foodZoneOf(config, zoneCards);
   const [
     freeshipThreshold,
     subscribeDiscountPct,
@@ -189,6 +191,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     navUnifiedBack,
     seoHideGenuineClaim,
     storyV2,
+    flowerZone,
     reviewUploadSignedFlag,
     articleCommentsFlag,
     checkoutTrustStrip,
@@ -272,6 +275,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(WEB_NAV_UNIFIED_BACK_KEY, false),
     config.get<unknown>(SEO_HIDE_GENUINE_CLAIM_KEY, false),
     config.get<unknown>(STORY_V2_FLAG, false),
+    // Khu Hoa & Quà tặng: đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
+    config.get<unknown>(ZONE_FLOWER_ENABLED_KEY, false).catch(() => false),
     // Đọc lỗi thì để undefined (không nói "tắt"): client giữ cách cũ là xin chữ ký, tránh kẹt "false" trong cache CDN/react-query khi máy chủ đang bắt buộc chữ ký.
     config.get<unknown>(REVIEW_UPLOAD_SIGNED_ENABLED_KEY, false).catch(() => undefined),
     // Bình luận bài Cẩm nang (L12-20): đọc lỗi thì coi là tắt; web chỉ gọi API bình luận khi cờ này bật nên cờ tắt không sinh request 404 trên mọi trang bài.
@@ -326,6 +331,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Thẻ lối vào khu hàng (TB-83): chỉ có khi `zones.enabled` bật và khu có gian hàng mở được. Cờ tắt thì KHÔNG có khoá này, phản hồi y như trước.
     ...(zoneCards.length > 0 ? { zoneCards } : {}),
   ...(zoneCutoff ? { zoneCutoff } : {}),
+    ...(foodZone ? { foodZone } : {}),
     // Miniapp chỉ gọi /feed/public-preview khi cờ này true (API vẫn tự kiểm cờ và trả 404 khi tắt).
     communityPublicPreview: communityPublicPreview === true,
     // Góc Sống Xanh: app đổi lời mời thưởng ở form đánh giá, giới hạn 3 ảnh, hiện chọn thẻ cảm nhận và dải Trang chủ. Tắt (hoặc API cũ không
@@ -424,6 +430,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     ...(storyV2 === true ? { storyV2Enabled: true as const } : {}),
     // Chỉ thêm khoá khi bật (như storyV2): cờ tắt thì cấu hình công khai không đổi một byte, web thiếu khoá = không gọi API bình luận.
     ...(articleCommentsFlag === true ? { articleCommentsEnabled: true as const } : {}),
+    // Khu Hoa & Quà tặng (zones.flower_enabled): chỉ thêm khoá khi bật, nên cờ tắt thì cấu hình công khai không đổi một byte.
+    ...(flowerZone === true ? { flowerZoneEnabled: true as const } : {}),
     // Cờ tải có chữ ký VÀ đủ khoá Cloudinary (đúng điều kiện API ký trả enabled:true). `false` thì client bỏ hẳn lệnh xin chữ ký (không tốn lượt 20/giờ, không phụ thuộc API
     // lúc tải); API cũ không trả thì client giữ cách cũ (xin chữ ký).
     reviewUploadSigned: reviewUploadSignedFlag === undefined ? undefined : reviewUploadSignedFlag === true && readReviewUploadConfig() !== null,

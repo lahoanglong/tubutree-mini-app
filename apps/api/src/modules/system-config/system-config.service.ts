@@ -24,6 +24,7 @@ import { CHECKOUT_TRUST_STRIP_KEY } from './checkout-trust-strip';
 import { MSS_CONFIG_RANGES, MSS_JSON_RULES } from '../integrations/mss/mss-flag-keys';
 import { ADMIN_ORDERS_BANNER_JSON_RULES } from './admin-orders-banner';
 import { ZONE_JSON_RULES } from '../catalog/zone-storefronts';
+import { CHODELI_CONFIG_RANGES, CHODELI_JSON_RULES } from '../integrations/chodeli/chodeli-flags';
 import { TET_LANDING_RULES } from '../campaigns/tet-landing';
 import { DATA_EXPORT_RULES } from '../data-export/data-export-config';
 import { COUPON_ABUSE_RULES } from '../coupons/coupon-abuse';
@@ -321,6 +322,7 @@ export class SystemConfigService {
     [CHAT_RETENTION_KEY]: { min: 90, max: 3650, note: 'số ngày giữ tin chat CSKH (tối thiểu 90)', integer: true },
     ...WASTE_RANGES,
     ...MSS_CONFIG_RANGES,
+    ...CHODELI_CONFIG_RANGES,
   };
 
   /** Khoá mà null có nghĩa ("chưa đặt" — ETA giao hàng null = ẩn dòng "Giao dự kiến"): admin được đặt lại null. */
@@ -529,6 +531,7 @@ export class SystemConfigService {
     ...MSS_JSON_RULES,
     ...ADMIN_ORDERS_BANNER_JSON_RULES,
     ...ZONE_JSON_RULES,
+    ...CHODELI_JSON_RULES,
     ...TET_LANDING_RULES,
     ...COUPON_ABUSE_RULES,
     ...SALE_1212_RULES,

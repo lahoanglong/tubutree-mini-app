@@ -161,7 +161,7 @@ describe('planChodeliSync', () => {
   it('deactivates what left the feed and never deletes', () => {
     const p = plan(feed(item('keep')), [existingOf('keep'), existingOf('gone')]);
     expect(p.deactivate).toEqual([{ productId: 'p_gone', sku: 'CDL-gone', reason: 'MISSING_FROM_FEED', hold: 'MISSING_FROM_FEED' }]);
-    expect(Object.keys(p).sort()).toEqual(['create', 'deactivate', 'haltedReason', 'heldInactive', 'reject', 'update']);
+    expect(Object.keys(p).sort()).toEqual(['create', 'deactivate', 'excluded', 'haltedReason', 'heldInactive', 'nameChangePending', 'reject', 'update']);
     expect(JSON.stringify(p)).not.toMatch(/delete|remove/i);
   });
 
@@ -211,12 +211,12 @@ describe('planChodeliSync', () => {
 
   it('an empty feed with nothing existing is just empty', () => {
     const p = plan(feed(), []);
-    expect(p).toEqual({ create: [], update: [], deactivate: [], reject: [], heldInactive: [], haltedReason: null });
+    expect(p).toEqual({ create: [], update: [], deactivate: [], reject: [], nameChangePending: [], excluded: [], heldInactive: [], haltedReason: null });
   });
 
   it('applying a plan then planning again gives an empty plan', () => {
     const f = feed(item('a'), item('b', { name: 'Rau b mới' }), item('bad', { price: 12499.5 }), item('c'));
-    const before = [existingOf('b', { name: 'Rau cũ', basePrice: 9000, variations: [{ id: 'v_b', sku: 'CDL-b', name: '1 kg', retailPrice: 9000, salePrice: null, isActive: true }] }), existingOf('gone')];
+    const before = [existingOf('b', { name: 'Rau cũ', basePrice: 10000, variations: [{ id: 'v_b', sku: 'CDL-b', name: '1 kg', retailPrice: 10000, salePrice: null, isActive: true }] }), existingOf('gone')];
     const first = plan(f, before);
     expect(first.create.map((c) => c.externalId)).toEqual(['a', 'c']);
     expect(first.update.map((u) => u.sku)).toEqual(['CDL-b']);
@@ -308,7 +308,8 @@ describe('planChodeliSync', () => {
       const ex = [existingOf('a')];
       expect(plan(feed(item('a', { price: 2000 })), ex).reject[0]?.reason).toBe('PRICE_JUMP');
       expect(plan(feed(item('a', { price: 90000 })), ex).reject[0]?.reason).toBe('PRICE_JUMP');
-      expect(plan(feed(item('a', { price: 60000 })), ex).update).toHaveLength(1);
+      expect(plan(feed(item('a', { price: 60000 })), ex).reject[0]?.reason).toBe('PRICE_JUMP_HELD');
+      expect(plan(feed(item('a', { price: 15000 })), ex).update).toHaveLength(1);
     });
 
     it('a sku taken in another storefront is rejected even when `existing` holds only this storefront', () => {
@@ -329,4 +330,114 @@ describe('planChodeliSync', () => {
       expect(plan(feed(item('a', { name: 'Rau muống'.normalize('NFD') })), [existingOf('a', { name: 'Rau muống' })]).update).toEqual([]);
     });
   });
+describe('W352c: approved names, 30% price hold, Mua hộ', () => {
+  const approved = (id: string, over: Partial<ChodeliExistingProduct> = {}) => existingOf(id, { approvalStatus: 'APPROVED', ...over });
+
+  it('an approved product keeps its name: no name change is planned, NAME_CHANGE_PENDING lists the sku', () => {
+    const p = plan(feed(item('a', { name: 'Tên mới của Chodeli' })), [approved('a')]);
+    expect(p.update).toEqual([]);
+    expect(p.nameChangePending).toEqual([{ productId: 'p_a', sku: 'CDL-a' }]);
+  });
+
+  it('the name still follows the feed while a product is not approved yet; price still follows in the same update', () => {
+    for (const status of ['PENDING_REVIEW', 'REJECTED'] as const) {
+      const p = plan(feed(item('a', { name: 'Tên mới', price: 13000 })), [existingOf('a', { approvalStatus: status })]);
+      expect(p.update[0]?.changes).toMatchObject({ name: 'Tên mới', price: 13000 });
+      expect(p.nameChangePending).toEqual([]);
+    }
+    const ap = plan(feed(item('a', { name: 'Tên mới', price: 13000 })), [approved('a')]);
+    expect(ap.update[0]?.changes).toEqual({ price: 13000 });
+    expect(ap.nameChangePending).toHaveLength(1);
+  });
+
+  it('a price change of exactly 30% goes through; above 30% either way is held (PRICE_JUMP_HELD) and nothing else is written for that sku', () => {
+    expect(plan(feed(item('a', { price: 15600 })), [approved('a')]).update).toHaveLength(1);
+    expect(plan(feed(item('a', { price: 8400 })), [approved('a')]).update).toHaveLength(1);
+    for (const price of [15601, 8399]) {
+      const p = plan(feed(item('a', { price, name: 'Tên khác' })), [approved('a')]);
+      expect(p.update).toEqual([]);
+      expect(p.nameChangePending).toEqual([]);
+      expect(p.deactivate).toEqual([]);
+      expect(p.reject).toEqual([{ externalId: 'a', reason: 'PRICE_JUMP_HELD', detail: `CDL-a 12000->${price}` }]);
+    }
+  });
+
+  it('a held price on a switched-off product keeps it off (no reactivate)', () => {
+    const off = approved('a', { isActive: false, chodeliHold: 'MISSING_FROM_FEED', variations: [{ id: 'v_a', sku: 'CDL-a', name: '1 kg', retailPrice: 12000, salePrice: null, isActive: false }] });
+    const p = plan(feed(item('a', { price: 20000 })), [off]);
+    expect(p.update).toEqual([]);
+    expect(p.reject[0]?.reason).toBe('PRICE_JUMP_HELD');
+  });
+
+  it('the hold percentage is an option', () => {
+    expect(plan(feed(item('a', { price: 15000 })), [approved('a')], { priceHoldPct: 0.1 }).reject[0]?.reason).toBe('PRICE_JUMP_HELD');
+  });
+
+  it('Mua hộ (id starting MH, any case) is never created, updated, rejected or counted: it is listed as excluded', () => {
+    const p = plan(feed(item('MH001'), item('mh-002', { price: 999 }), item('a')), []);
+    expect(p.create.map((c) => c.externalId)).toEqual(['a']);
+    expect(p.excluded).toEqual([
+      { externalId: 'MH001', sku: 'CDL-MH001', reason: 'MUA_HO' },
+      { externalId: 'mh-002', sku: 'CDL-mh-002', reason: 'MUA_HO' },
+    ]);
+    expect(p.reject).toEqual([]);
+  });
+
+  it('a Mua hộ id is excluded even with a bad price or a duplicate row; produce ids that merely contain MH are not', () => {
+    const p = plan(feed(item('MH9', { price: 12499.5 }), item('MH9'), item('rauMH'), item('XMH1')), []);
+    expect(p.excluded.map((e) => e.externalId)).toEqual(['MH9', 'MH9']);
+    expect(p.create.map((c) => c.externalId)).toEqual(['rauMH', 'XMH1']);
+    expect(p.reject).toEqual([]);
+  });
+
+  it('an existing CDL-MH product is left alone: not updated, and not switched off when it is missing from the feed', () => {
+    const mh = approved('MH5', { name: 'Hàng mua hộ' });
+    const p = plan(feed(item('a')), [mh, approved('a')]);
+    expect(p.deactivate).toEqual([]);
+    expect(p.update).toEqual([]);
+    const q = plan(feed(item('MH5', { price: 99999, name: 'Khác' }), item('a')), [mh, approved('a')]);
+    expect(q.update).toEqual([]);
+    expect(q.excluded).toHaveLength(1);
+  });
+
+  it('Mua hộ rows do not count toward the deactivation ratio', () => {
+    const ex = [approved('MH1'), approved('MH2'), approved('MH3'), approved('MH4'), approved('a'), approved('b')];
+    const p = plan(feed(item('a'), item('b')), ex);
+    expect(p.haltedReason).toBeNull();
+    expect(p.deactivate).toEqual([]);
+  });
+});
+describe('W352c round 3: sale price, old price 0, unit change, catalogType, exit-3 inputs', () => {
+  const approved = (id: string, over: Partial<ChodeliExistingProduct> = {}) => existingOf(id, { approvalStatus: 'APPROVED', ...over });
+  const onSale = (id: string) => approved(id, { salePrice: 6000, variations: [{ id: `v_${id}`, sku: `CDL-${id}`, name: '1 kg', retailPrice: 12000, salePrice: 6000, isActive: true }] });
+
+  it('the 30% hold compares with what the buyer pays today (sale price), not retail', () => {
+    const p = plan(feed(item('a', { price: 15000 })), [onSale('a')]);
+    expect(p.update).toEqual([]);
+    expect(p.reject).toEqual([{ externalId: 'a', reason: 'PRICE_JUMP_HELD', detail: 'CDL-a 6000->15000' }]);
+    expect(plan(feed(item('a', { price: 12000 })), [onSale('a')]).reject[0]?.reason).toBe('PRICE_JUMP_HELD');
+    expect(plan(feed(item('a', { price: 7000 })), [onSale('a')]).update).toHaveLength(1);
+  });
+
+  it('an old price of 0 is held, never written unchecked', () => {
+    const zero = approved('a', { basePrice: 0, variations: [{ id: 'v_a', sku: 'CDL-a', name: '1 kg', retailPrice: 0, salePrice: null, isActive: true }] });
+    const p = plan(feed(item('a', { price: 12000 })), [zero]);
+    expect(p.update).toEqual([]);
+    expect(p.reject[0]?.reason).toBe('PRICE_JUMP_HELD');
+  });
+
+  it('an approved product whose unit changes is held whole (UNIT_CHANGE_HELD): no new price under the old name; unapproved ones still follow', () => {
+    const p = plan(feed(item('a', { unit: 'bó', name: 'Tên khác', price: 13000 })), [approved('a')]);
+    expect(p.update).toEqual([]);
+    expect(p.nameChangePending).toEqual([]);
+    expect(p.reject).toEqual([{ externalId: 'a', reason: 'UNIT_CHANGE_HELD', detail: 'CDL-a' }]);
+    expect(plan(feed(item('a', { unit: 'bó', price: 13000 })), [existingOf('a')]).update[0]?.changes).toMatchObject({ variationName: '1 bó', price: 13000 });
+  });
+
+  it('a feed item whose catalogType is not STANDARD is excluded (Chodeli marks Mua hộ that way, ids are cuids); STANDARD and absent pass', () => {
+    const p = plan(feed(item('cmhabc123', { catalogType: 'MUA_HO' }), item('cstd1', { catalogType: 'STANDARD' }), item('cnone1')), []);
+    expect(p.excluded).toEqual([{ externalId: 'cmhabc123', sku: 'CDL-cmhabc123', reason: 'CATALOG_TYPE' }]);
+    expect(p.create.map((c) => c.externalId)).toEqual(['cstd1', 'cnone1']);
+  });
+});
 });

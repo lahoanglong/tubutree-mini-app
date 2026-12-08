@@ -49,3 +49,5 @@ export * from './product-facets';
 export * from './wishlist-saved-price';
 export * from './money-rate';
 export * from './money-rate-checked';
+export * from './food-zone';
+export * from './flower-zone';

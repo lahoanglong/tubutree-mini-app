@@ -8,7 +8,7 @@ import { ProductImage } from './product-image';
 import { Text } from './text';
 
 /** Thẻ sản phẩm kiểu chợ của gian hàng khu (TB-84): ảnh vuông 1:1 hiện trọn, tên tối đa 2 dòng, giá kèm đơn vị khi tên có. Nằm trong ui/ vì thẻ sản phẩm chỉ dựng ở đây. */
-export function ZoneMarketCard({ product }: { product: ProductCard }) {
+export function ZoneMarketCard({ product, badge }: { product: ProductCard; badge?: string | null }) {
   const navigate = useNavigate();
   const price = product.salePrice != null && product.salePrice > 0 && product.salePrice < product.basePrice ? product.salePrice : product.basePrice;
   const unit = unitOfName(product.name);
@@ -34,6 +34,7 @@ export function ZoneMarketCard({ product }: { product: ProductCard }) {
           <Text variant="price-md" as="span">{priceText}</Text>
           {unit && <Text variant="caption" tone="tertiary" as="span">/ {unit}</Text>}
         </div>
+        {badge && <span className="tubu-fm-card-badge" data-partner-badge="">{badge}</span>}
       </button>
     </li>
   );

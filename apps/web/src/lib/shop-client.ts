@@ -26,6 +26,8 @@ import type { FlashItem } from './flash-price';
 import { cartStorefrontSlug } from './cart-key';
 
 export interface CartLine {
+  /** Dòng của gian hàng hoa La Vie Est Belle (máy chủ đánh dấu theo gian hàng). */
+  flowerLine?: boolean;
   id: string;
   /** Sản phẩm của dòng: mã gắn riêng cho sản phẩm khác thì bảng chọn mã báo "Chỉ áp cho …" ngay cả khi chưa có xem trước. API cũ chưa trả. */
   productId?: string;
@@ -241,6 +243,8 @@ export interface OrderDTO {
 export interface PublicConfig {
   /** Cờ `checkout.gift_wrap_enabled`: ô "Gói quà + thiệp lời chúc" ở thanh toán (miễn phí). Thiếu khi API cũ → không có ô. */
   giftWrapEnabled?: boolean;
+  /** Khu Hoa & Quà tặng (`zones.flower_enabled`): chỉ có khoá khi bật. */
+  flowerZoneEnabled?: boolean;
   freeshipThreshold?: number;
   /** Số ngày được đổi/trả kể từ khi nhận hàng; API cũ chưa trả thì dùng 7 như Mini App. */
   returnWindowDays?: number;

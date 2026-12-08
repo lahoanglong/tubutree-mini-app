@@ -60,6 +60,9 @@ export const WEB_ONLY_COPY: Record<string, string> = {
   'invite.landing.cta': 'Bắt đầu mua sắm',
   'restock.offline': 'Mất kết nối nên chưa đăng ký được. Bạn kiểm tra mạng rồi bấm lại nhé.',
   'groupBuy.linkCopied': 'Đã sao chép link mời mua chung',
+  'foodZone.metaTitle': 'Thực phẩm Chợ Deli',
+  'foodZone.metaDescription': 'Rau củ, thịt cá cho bữa cơm nhà. Đặt và thanh toán trên Tubu Tree, Chợ Deli giao hàng.',
+  'foodZone.empty': 'Món mới đang về, bạn quay lại sau nhé.',
 };
 
 export function fillWebCopy(key: string, vars: Record<string, string | number> = {}): string {
@@ -124,4 +127,7 @@ export const WEB_ONLY_COPY_MAX: Record<string, number | null> = {
   'invite.landing.cta': 18,
   'restock.offline': null,
   'groupBuy.linkCopied': 32,
+  'foodZone.metaTitle': 20,
+  'foodZone.metaDescription': null,
+  'foodZone.empty': 40,
 };

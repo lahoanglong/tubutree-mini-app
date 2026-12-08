@@ -179,3 +179,13 @@ export function maskKnownPhoneInText(text: string, phone: string | null | undefi
   return text.normalize('NFKC').replace(re, keepLast3Digits);
 }
 
+
+/**
+ * Ẩn lời chúc riêng tư trong dòng ghi chú đơn hoa (`composeFlowerNote`: `thiệp: «…»`). Chỉ trong MỘT dòng (không vượt qua xuống dòng): lời chúc đã bị
+ * `composeFlowerNote` đổi \n thành " / " nên luôn nằm trên dòng đầu, còn ghi chú của khách nằm ở dòng sau và phải được giữ nguyên. Lazy tới dấu » đứng trước
+ * `;` hoặc cuối dòng, nên lời chúc có dấu » (đơn cũ, trước khi `composeFlowerNote` đổi » thành ") cũng không lộ phần sau.
+ * Dùng chung cho danh sách đơn và CSV xuất của vai trò bị giới hạn.
+ */
+export function hideFlowerCardInNote(note: string): string {
+  return note.replace(/thiệp: «[^\n]*?»(?=;|$)/gm, 'thiệp: «đã ẩn»');
+}
