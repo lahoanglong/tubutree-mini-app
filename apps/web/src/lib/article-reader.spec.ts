@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { articleHeadings, articleReadingMinutes, READING_WORDS_PER_MINUTE } from './article-reader';
+import { articleHeadings, articleReadingMinutes, articleWordCount, READING_WORDS_PER_MINUTE } from './article-reader';
 
 const words = (n: number) => Array.from({ length: n }, (_, i) => `từ${i}`).join(' ');
 
@@ -35,5 +35,17 @@ describe('articleHeadings', () => {
   });
   it('chữ trong thẻ con của h2 vẫn được đọc (strong)', () => {
     expect(articleHeadings('<h2>Mục <strong>đậm</strong></h2>')[0]).toEqual({ id: 'muc-dam', text: 'Mục đậm' });
+  });
+});
+
+describe('articleWordCount', () => {
+  it('đếm chữ khách thấy, không đếm thẻ HTML hay thẻ nguy hiểm; rỗng là 0', () => {
+    expect(articleWordCount('')).toBe(0);
+    expect(articleWordCount('<h2>Hai từ</h2><p>một hai ba</p><script>x y z w</script>')).toBe(5);
+  });
+  it('khớp số phút đọc: cùng một cách đếm', () => {
+    const n = READING_WORDS_PER_MINUTE * 2 + 1;
+    expect(articleWordCount(`<p>${words(n)}</p>`)).toBe(n);
+    expect(articleReadingMinutes(`<p>${words(n)}</p>`)).toBe(3);
   });
 });

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { ARTICLE_PAGE_SIZE, articleCoverUrl, type ArticleDetail, type ArticleSummary, type ArticleTopicSummary } from '@tubutree/app-core/api/articles';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { ogBase, OG_IMAGE, withBrand } from './og';
+import { articleReadingMinutes, articleWordCount } from './article-reader';
 import { breadcrumbJsonLd } from './product-seo';
 import { SITE_URL } from './site';
 
@@ -91,7 +92,7 @@ export const articleCrumbs = (a: Pick<ArticleSummary, 'slug' | 'title' | 'topic'
  * Tubu Tree (cùng `@id` Organization với trang chủ nếu có, kèm tên để đọc được riêng); tác giả là chuyên gia khi bài ghi tên họ ở phần người viết,
  * không thì cũng là tổ chức ("Biên tập Tubu Tree").
  */
-export function articleJsonLd(a: ArticleSummary & Pick<Partial<ArticleDetail>, 'expertName' | 'expertTitle'>): Record<string, unknown> {
+export function articleJsonLd(a: ArticleSummary & Pick<Partial<ArticleDetail>, 'expertName' | 'expertTitle' | 'bodyHtml'>): Record<string, unknown> {
   const url = `${SITE_URL}${articlePath(a.slug)}`;
   const cover = coverOf(a);
   const org = { '@type': 'Organization', '@id': `${SITE_URL}/#organization`, name: 'Tubu Tree', url: `${SITE_URL}/` };
@@ -110,6 +111,8 @@ export function articleJsonLd(a: ArticleSummary & Pick<Partial<ArticleDetail>, '
         datePublished: a.publishedAt,
         dateModified: a.updatedAt,
         inLanguage: 'vi',
+        ...(a.topic ? { articleSection: a.topic.name } : {}),
+        ...(a.bodyHtml ? { wordCount: articleWordCount(a.bodyHtml), timeRequired: `PT${articleReadingMinutes(a.bodyHtml)}M` } : {}),
         author,
         publisher: org,
         isPartOf: { '@id': `${SITE_URL}/#website` },
