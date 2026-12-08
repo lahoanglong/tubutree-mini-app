@@ -111,7 +111,7 @@ jobs:
     #    E2E_WEB_PROD=1: web chạy bằng `next build` + `next start`. `next dev` dịch trang lúc gọi lần đầu (có webpack-hmr), lệnh RSC còn treo
     #    khi `toHaveURL` hết 5 giây nên 10–15 ca web chập chờn mỗi lượt CI.
     - name: Run Playwright tests
-      run: pnpm --filter @tubutree/e2e test ${{ matrix.args }}
+      run: pnpm --filter @tubutree/e2e exec playwright test ${{ matrix.args }}
       env:
         E2E_SPLIT: ${{ matrix.split }}
         # Spec axe web (a11y-shop.web.spec.ts) seed gian hàng và thương hiệu mẫu vào DB CI: cần DATABASE_URL trong env của Playwright (apps/api/.env chỉ là dự phòng).
