@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import type { Prisma } from '@prisma/client';
 import { FLOWER_BADGE_TEXT, FLOWER_STOREFRONT_SLUG, parseStoredFlower } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
+import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { ZONE_STOREFRONTS_KEY, ZONES_ENABLED_KEY, zoneStorefrontIds } from '../catalog/zone-storefronts';
 import {
@@ -184,6 +185,7 @@ export class FlowerPartnerAdminService {
     if (['DELIVERED', 'CANCELLED', 'RETURNED'].includes(order.status)) throw new ConflictException('Đơn đã kết thúc, không đính ảnh được nữa.');
     const addr = { ...(order.shippingAddress as Record<string, unknown>), flowerPhoto: { url, at: new Date().toISOString(), by: adminId } };
     await this.prisma.order.update({ where: { id: order.id }, data: { shippingAddress: addr as Prisma.InputJsonValue } });
+    await touchOrderMirror(order.id);
     return { orderCode, photoUrl: url };
   }
 

@@ -2,7 +2,7 @@ import { storedFlowerOf, validateFlowerOrder } from '@tubutree/shared-types';
 import { mssFlowerFulfillment } from './mss-flower-fulfillment';
 
 const value = (() => {
-  const r = validateFlowerOrder({ cardMessage: 'Chúc mừng sinh nhật', recipientName: 'Lan', recipientPhone: '+84912345678', deliverySlot: '15:00-18:00', deliveryDate: '2099-01-02', photoBeforeDelivery: true });
+  const r = validateFlowerOrder({ cardMessage: 'Chúc mừng sinh nhật', recipientName: 'Lan', recipientPhone: '+84912345678', deliverySlot: '15:00-18:00', deliveryDate: '2099-01-02', photoBeforeDelivery: true }, new Date('2099-01-01T00:00:00Z'));
   if (!r.ok) throw new Error('fixture');
   return r.value;
 })();

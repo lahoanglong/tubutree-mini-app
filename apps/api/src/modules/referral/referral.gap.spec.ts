@@ -110,7 +110,7 @@ describe('readViralRules', () => {
     readViralRules({ get: async <T>(k: string, d?: T) => (k in v ? v[k] : d) as T });
 
   it('không cấu hình gì: tắt, dùng số mặc định', async () => {
-    expect(await rules({})).toEqual({ enabled: false, points: REFERRAL_FIRST_ORDER_POINTS_DEFAULT, minOrder: REFERRAL_FIRST_ORDER_MIN_DEFAULT, monthlyCap: REFERRAL_MONTHLY_CAP_DEFAULT });
+    expect(await rules({})).toEqual({ enabled: false, points: REFERRAL_FIRST_ORDER_POINTS_DEFAULT, minOrder: REFERRAL_FIRST_ORDER_MIN_DEFAULT, monthlyCap: REFERRAL_MONTHLY_CAP_DEFAULT, voucherCode: null });
   });
 
   it('chỉ boolean true thật mới bật ("true", 1 thì không)', async () => {
@@ -119,7 +119,7 @@ describe('readViralRules', () => {
   });
 
   it('số hợp lệ được giữ, kể cả 0 và đúng biên trên', async () => {
-    expect(await rules({ 'growth.referral_viral_enabled': true, 'growth.referral_first_order_points': 0, 'growth.referral_first_order_min': 0, 'growth.referral_monthly_cap': 0 })).toEqual({ enabled: true, points: 0, minOrder: 0, monthlyCap: 0 });
+    expect(await rules({ 'growth.referral_viral_enabled': true, 'growth.referral_first_order_points': 0, 'growth.referral_first_order_min': 0, 'growth.referral_monthly_cap': 0 })).toEqual({ enabled: true, points: 0, minOrder: 0, monthlyCap: 0, voucherCode: null });
     expect(await rules({ 'growth.referral_first_order_points': 10_000, 'growth.referral_first_order_min': 100_000_000, 'growth.referral_monthly_cap': 1_000 })).toMatchObject({ points: 10_000, minOrder: 100_000_000, monthlyCap: 1_000 });
   });
 

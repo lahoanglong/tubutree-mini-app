@@ -8,6 +8,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { AnthropicClient } from '../../ai-advisor/anthropic.client';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { ChodeliMenuClient } from './chodeli-client';
 import { B2C_DEFAULT_LIMIT, curateB2c, selectB2cSources, type B2cDraft } from './chodeli-b2c';
 
@@ -49,7 +50,7 @@ async function main(): Promise<number> {
 main().then(
   (code) => process.exit(code),
   (err) => {
-    console.error(`Lỗi: ${err instanceof Error ? err.message : String(err)}`);
+    console.error(`Lỗi: ${safeErrorText(err)}`);
     process.exit(1);
   },
 );

@@ -8,7 +8,7 @@ export const REFERRAL_FIRST_ORDER_MIN_KEY = 'growth.referral_first_order_min';
 export const REFERRAL_MONTHLY_CAP_KEY = 'growth.referral_monthly_cap';
 /**
  * Mã voucher (mã CLAIM do admin tạo) bỏ thêm vào ví của CẢ HAI bên cùng lúc thưởng đơn đầu: voucher trong ví là thứ làm "Giá sau voucher" hiện cho
- * khách đã đăng nhập (member-pricing); khách chưa đăng nhập không có ví nên không thấy giảm giá. Rỗng/thiếu = tắt, không đổi hành vi cũ.
+ * khách đã đăng nhập (giá thành viên); khách chưa đăng nhập không có ví nên không thấy giảm giá. Rỗng/thiếu = tắt, không đổi hành vi cũ.
  */
 export const REFERRAL_VOUCHER_CODE_KEY = 'growth.referral_voucher_code';
 /** Cùng khuôn mã của `brands.follow_voucher_codes` (admin-config-rules). */

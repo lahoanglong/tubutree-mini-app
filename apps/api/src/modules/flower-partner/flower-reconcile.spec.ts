@@ -2,7 +2,7 @@ import { storedFlowerOf, validateFlowerOrder } from '@tubutree/shared-types';
 import { buildFlowerReconciliation, csvCell, flowerReconciliationCsv, type FlowerReconcileOrder } from './flower-reconcile';
 
 const flower = (photo: boolean, card: string | null = 'Chúc mừng') => {
-  const r = validateFlowerOrder({ cardMessage: card, recipientName: 'Lan', recipientPhone: '0912345678', deliverySlot: '10:00-12:00', deliveryDate: '2099-01-02', photoBeforeDelivery: photo });
+  const r = validateFlowerOrder({ cardMessage: card, recipientName: 'Lan', recipientPhone: '0912345678', deliverySlot: '10:00-12:00', deliveryDate: '2099-01-02', photoBeforeDelivery: photo }, new Date('2099-01-01T00:00:00Z'));
   if (!r.ok) throw new Error('fx');
   return storedFlowerOf(r.value);
 };

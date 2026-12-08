@@ -6,11 +6,12 @@
  *
  * Needs CHODELI_BASE_URL (Chodeli is only read, GET). Target storefront = system_configs food.chodeli_storefront_id.
  * Exit codes: 0 done, 3 done but not clean: feed rows rejected (bad price/data, duplicate id, sku owned by other, not a plain product) or the switch-off was withheld (their products keep the old price or stay on sale), 2 refused (flag off, storefront not set/invalid, bad arguments), 1 any other failure.
- * Running --apply against PROD needs the owner's say-so: the DB host is printed first, and a host that is not local also needs --confirm-host=<that host>.
+ * Running against a DB that is not this machine needs --allow-remote (coordinator only, owner approved); every --apply needs --confirm-db=<host:port/db> equal to the target label.
  */
 import { PrismaClient } from '@prisma/client';
-import { ChodeliClientError, ChodeliMenuClient } from './chodeli-client';
-import { applyHostGuard } from './chodeli-cli-guards';
+import { ChodeliMenuClient } from './chodeli-client';
+import { DbTargetError, guardDbTarget, guardedPrismaOptions } from '../../common/db-target-guard';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { ChodeliSyncError, ChodeliSyncService, type ChodeliConfigReader } from './chodeli-sync.service';
 
 function target(): string {
@@ -44,14 +45,17 @@ async function main(): Promise<number> {
     console.error('Thiếu --branch=<mã chi nhánh> (hoặc CHODELI_BRANCH_CODE).');
     return 2;
   }
-  if (apply) {
-    const verdict = applyHostGuard(process.env.DATABASE_URL, argOf('confirm-host'));
-    if (!verdict.ok) {
-      console.error(`Từ chối --apply: ${verdict.reason}`);
+  let dbTarget;
+  try {
+    dbTarget = guardDbTarget(process.env.DATABASE_URL, { apply, allowRemote: process.argv.includes('--allow-remote'), confirmDb: argOf('confirm-db') });
+  } catch (err) {
+    if (err instanceof DbTargetError) {
+      console.error(`Từ chối: ${safeErrorText(err)}`);
       return 2;
     }
+    throw err;
   }
-  const prisma = new PrismaClient();
+  const prisma = new PrismaClient(guardedPrismaOptions(dbTarget));
   try {
     console.log(`DB: ${target()} | chi nhánh: ${branchCode} | chế độ: ${apply ? 'APPLY (ghi thật)' : 'dry-run (không ghi)'}`);
     const service = new ChodeliSyncService(prisma, reader(prisma), new ChodeliMenuClient(process.env.CHODELI_BASE_URL));
@@ -77,10 +81,10 @@ async function main(): Promise<number> {
     return 0;
   } catch (err) {
     if (err instanceof ChodeliSyncError && err.code !== 'write_conflict') {
-      console.error(`Từ chối: ${err.message}`);
+      console.error(`Từ chối: ${safeErrorText(err)}`);
       return 2;
     }
-    console.error(`Lỗi: ${err instanceof ChodeliSyncError || err instanceof ChodeliClientError ? err.message : err instanceof Error ? err.message : String(err)}`);
+    console.error(`Lỗi: ${safeErrorText(err)}`);
     return 1;
   } finally {
     await prisma.$disconnect();

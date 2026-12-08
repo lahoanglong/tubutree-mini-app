@@ -85,7 +85,7 @@ describe('FlowerPartnerAdminService.apply', () => {
 
 describe('attachPreDeliveryPhoto', () => {
   const flowerAddr = (photo: boolean) => {
-    const r = validateFlowerOrder({ cardMessage: null, recipientName: 'Lan', recipientPhone: '0912345678', deliverySlot: '10:00-12:00', deliveryDate: '2099-01-02', photoBeforeDelivery: photo });
+    const r = validateFlowerOrder({ cardMessage: null, recipientName: 'Lan', recipientPhone: '0912345678', deliverySlot: '10:00-12:00', deliveryDate: '2099-01-02', photoBeforeDelivery: photo }, new Date('2099-01-01T00:00:00Z'));
     if (!r.ok) throw new Error('fx');
     return { flower: storedFlowerOf(r.value) };
   };
