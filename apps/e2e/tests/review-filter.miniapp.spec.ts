@@ -82,12 +82,14 @@ test.describe('Zalo Mini App E2E - lọc đánh giá theo sao ở máy chủ', (
     expect(queries.filter((q) => q.includes('media=video'))).toEqual([]);
   });
 
-  test('chip "3 sao" máy chủ trả rỗng: báo "Không có đánh giá khớp bộ lọc."', async ({ page }) => {
+  test('mức sao số 0 không có chip; chip sao mà máy chủ trả rỗng: báo "Không có đánh giá khớp bộ lọc."', async ({ page }) => {
     await page.goto(`/product/${PILOT_SLUG}`);
     const reviews = page.getByRole('region', { name: 'Đánh giá sản phẩm' });
     await reviews.scrollIntoViewIfNeeded();
     await expect(reviews.getByText('Nhận xét moi0')).toBeVisible({ timeout: 15_000 });
-    await reviews.getByRole('button', { name: /^3 sao ?\(0\)$/ }).click();
+    await expect(reviews.getByRole('button', { name: /^3 sao/ })).toHaveCount(0);
+    // API giả trả rỗng cho `rating=5` (chỉ có 3 đánh giá 1 sao cũ): chip "5 sao (120)" vẫn bấm được và danh sách báo rỗng.
+    await reviews.getByRole('button', { name: /^5 sao ?\(120\)$/ }).click();
     await expect(reviews.getByText('Không có đánh giá khớp bộ lọc.')).toBeVisible();
   });
 });

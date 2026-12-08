@@ -66,7 +66,7 @@ test.describe('w17-01 vòng sau mua trên web', () => {
     const card = page.getByTestId('order-refill');
     await expect(card).toBeVisible({ timeout: 20_000 });
     await expect(card.getByRole('heading', { name: 'Lần sau rót lại bằng Refill' })).toBeVisible();
-    await expect(card).toContainText('Chọn túi Refill 5L tiết kiệm 170.000đ (~26%)');
+    await expect(card).toContainText('Chọn can Refill 5L tiết kiệm 170.000đ (~26%)');
     await expect(card.getByRole('button', { name: /Refill Nước Rửa Chén Sinh Học Tubu 5L/ })).toHaveCount(1);
     // Thẻ Refill là phần phụ sau mua: nằm DƯỚI thẻ Vận chuyển (W47).
     expect((await card.boundingBox())!.y).toBeGreaterThan((await page.getByTestId('order-shipping').boundingBox())!.y);

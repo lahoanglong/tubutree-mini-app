@@ -241,7 +241,7 @@ test.describe('Trang chủ 390px (dữ liệu máy chủ từ DB e2e)', () => {
 });
 
 test.describe('/dang-nhap và /cau-chuyen 390px', () => {
-  test('link Điều khoản và Chính sách bảo mật cao ≥ 44px, cả hộp chạm thuộc về link', async ({ page }, testInfo) => {
+  test('link Điều khoản và Chính sách bảo mật có vùng chạm ≥ 44px cao, cả vùng đó thuộc về link', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'Web Customer Mobile', 'khổ chạm điện thoại');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/dang-nhap');
@@ -253,19 +253,25 @@ test.describe('/dang-nhap và /cau-chuyen 390px', () => {
       const link = consent.getByRole('link', { name, exact: true });
       await expect(link).toBeVisible();
       const hit = await link.evaluate((a) => {
-        // Link dài có thể xuống dòng: đo từng mảnh dòng, mảnh thấp nhất phải đủ 44px và hai mép trên/dưới (cách 2px) vẫn chạm trúng link.
-        const rects = Array.from(a.getClientRects());
-        const r = rects.reduce((lo, x) => (x.height < lo.height ? x : lo), rects[0]!);
-        const cx = r.left + r.width / 2;
+        // Link giữa câu là chữ chạy liền (inline thường); vùng chạm 44px là `.tubu-hit-44::after` quanh tâm hộp link, không phải hộp của link (UX-10), nên
+        // không đo getClientRects mà đi từng 1px từ tâm lên và xuống bằng elementFromPoint tới khi gặp thứ không thuộc link (link xuống dòng thì tâm của cả khối).
+        a.scrollIntoView({ block: 'center' });
+        const b = a.getBoundingClientRect();
+        const cx = b.left + b.width / 2;
+        const mid = b.top + b.height / 2;
         const owns = (y: number) => {
           const el = document.elementFromPoint(cx, y);
           return !!el && (el === a || a.contains(el));
         };
-        return { height: r.height, top: owns(r.top + 2), bottom: owns(r.bottom - 2) };
+        let up = 0;
+        while (up < 60 && owns(mid - up - 1)) up++;
+        let down = 0;
+        while (down < 60 && owns(mid + down + 1)) down++;
+        return { height: up + down + 1, top: owns(mid - 21), bottom: owns(mid + 21) };
       });
       console.log(`NAV_MERGE_LOGIN_LINK ${name} ${JSON.stringify(hit)}`);
       expect(hit.height, name).toBeGreaterThanOrEqual(44);
-      expect(hit.top && hit.bottom, `${name}: mép hộp chạm không bị phần tử khác che`).toBe(true);
+      expect(hit.top && hit.bottom, `${name}: mép vùng chạm 44px không bị phần tử khác che`).toBe(true);
     }
   });
 
@@ -274,6 +280,9 @@ test.describe('/dang-nhap và /cau-chuyen 390px', () => {
       test.skip(testInfo.project.name !== 'Web Customer Mobile', 'khổ điện thoại');
       await page.setViewportSize({ width, height: 844 });
       await page.goto('/cau-chuyen');
+      // Inter 500 và 700 không được tải trước (layout.tsx) và `fonts.ready` chỉ đợi tệp ĐANG tải: nhãn bản đồ (chữ đậm 700) đo lúc còn phông dự phòng rộng hơn thì
+      // nhãn xuống thêm dòng và đè nhau. Ở 320px khung đúng bằng MAP_MIN_WIDTH (288px) nên không còn chỗ dư.
+      await page.evaluate(() => Promise.all(['400', '600', '700'].map((w) => document.fonts.load(`${w} 12px Inter`)))).catch(() => {});
       await page.evaluate(() => document.fonts.ready.then(() => undefined)).catch(() => {});
       const r = await page.evaluate(() => {
         const tiny: string[] = [];

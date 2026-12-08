@@ -77,11 +77,11 @@ for (const width of NARROW_WIDTHS) {
       await expectClean(page, 'Điểm Xanh', width);
 
       await page.getByRole('button', { name: /Thẻ thành viên số/ }).click();
-      const copy = page.getByRole('button', { name: /^Chép$/ });
+      const copy = page.getByRole('button', { name: /^Sao chép$/ });
       await expect(copy).toBeVisible();
       await waitUntilStill(copy);
       await expectClean(page, 'Thẻ thành viên số', width, '[role="dialog"]');
-      await expectPressFeedback(page, copy, 'nút Chép mã thành viên');
+      await expectPressFeedback(page, copy, 'nút Sao chép mã thành viên');
     });
 
     test('Mã giảm giá: Nhận mã, Mã của tôi, Đã dùng–hết hạn', async ({ page, api }) => {

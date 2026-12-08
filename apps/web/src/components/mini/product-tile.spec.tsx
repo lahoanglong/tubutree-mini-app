@@ -390,6 +390,10 @@ describe('ProductTile: liên kết, nút phụ, ô trang trí', () => {
       const row = part(c, 'label')!;
       expect(row, variant).not.toBeNull();
       expect(row.textContent!.trim()).toBe(v.label!.text);
+      // axe (label-content-name-mismatch) cắt khoảng trắng đầu/cuối của từng khối con: dấu cách phải là nút chữ riêng ở cấp liên kết, ngay sau hàng nhãn.
+      const afterRow = row.nextSibling!;
+      expect([afterRow.nodeType, afterRow.textContent], variant).toEqual([Node.TEXT_NODE, ' ']);
+      expect(row.textContent, variant).toBe(v.label!.text);
       expect(row.style.height).toBe(`${TILE_METRICS.label}px`);
       expect(TILE_METRICS.label).toBeGreaterThanOrEqual(21);
       const pill = row.querySelector('span') as HTMLElement;

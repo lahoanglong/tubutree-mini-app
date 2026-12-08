@@ -303,13 +303,16 @@ export function ProductTile({
           style={LINK_RESET}
         >
           {label && labelRow && (
-            <span data-ds-part="label" style={{ display: 'block', height: TILE_METRICS.label, whiteSpace: 'nowrap', overflow: 'hidden', ...FIXED_LINE(TILE_METRICS.label) }}>
-              <Badge tone={BADGE_TONE[label.kind]} size="sm" style={{ display: 'inline-block', verticalAlign: 'top', margin: '1px 0 0 0', lineHeight: '1rem' }}>
-                {label.text}
-              </Badge>
-              {/* Dấu cách thật sau nhãn: chữ nhìn thấy "Tubu chọn Tên" phải khớp tên truy cập (WCAG 2.5.3), khoảng trắng ẩn thì axe không tính. */}
+            <>
+              <span data-ds-part="label" style={{ display: 'block', height: TILE_METRICS.label, whiteSpace: 'nowrap', overflow: 'hidden', ...FIXED_LINE(TILE_METRICS.label) }}>
+                <Badge tone={BADGE_TONE[label.kind]} size="sm" style={{ display: 'inline-block', verticalAlign: 'top', margin: '1px 0 0 0', lineHeight: '1rem' }}>
+                  {label.text}
+                </Badge>
+              </span>
+              {/* Dấu cách thật ở cấp liên kết, giữa hai khối (WCAG 2.5.3): axe ghép chữ nhìn thấy của từng khối con rồi cắt khoảng trắng đầu/cuối của khối đó,
+                  nên dấu cách nằm trong khối nhãn bị mất và chữ thành "Tubu chọnTên", lệch tên truy cập "Tubu chọn Tên". Giữa hai khối block thì không chiếm chỗ. */}
               {' '}
-            </span>
+            </>
           )}
           <Text
             variant={caption ? 'caption' : 'body-sm'}

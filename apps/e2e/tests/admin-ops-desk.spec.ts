@@ -87,16 +87,16 @@ test.describe('Admin — bàn vận hành đơn (w7-03)', () => {
       await expect(strip.locator('[data-ops-tile="guest"]')).toContainText('7');
       await expect(strip.locator('[data-ops-tile="guest"]')).toContainText('3 chưa gộp Zalo');
       await expect(strip.locator('[data-ops-tile="bankPending"]')).toContainText('2 quá hạn');
-      await expect(strip.locator('[data-ops-tile="overdueCancelled"]')).toContainText('Tự huỷ quá hạn CK 24h');
+      await expect(strip.locator('[data-ops-tile="overdueCancelled"]')).toContainText('Tự huỷ quá hạn chuyển khoản 24h');
       await expect(p.getByText('Vãng lai', { exact: true }).first()).toBeVisible();
       await expect(p.getByText('Đã gộp Zalo', { exact: true }).first()).toBeVisible();
       // Bảng có bản sao md:hidden cho khổ hẹp trong ô mã đơn: chỉ đếm bản đang hiện.
       await expect(p.locator('[data-cancellation]:visible')).toContainText(['Tự huỷ quá hạn CK · nhả kho 09:05 18/11/2026Tự động hủy do quá hạn chuyển khoản 24h']);
       await expect(p.locator('[data-payment-deadline]:visible').first()).toContainText('CK');
-      // w8-01: số tin MSS đã nhắc chuyển khoản, cạnh quá hạn CK (đơn chờ tiền) và cạnh lý do tự huỷ.
+      // w8-01: số tin đã nhắc chuyển khoản, cạnh quá hạn CK (đơn chờ tiền) và cạnh lý do tự huỷ.
       await expect(p.locator('[data-payment-reminders]:visible')).toHaveText([
-        'MSS đã nhắc CK 2 lần · gần nhất 20:02 18/11/2026',
-        'MSS đã nhắc CK 2 lần · gần nhất 20:02 18/11/2026',
+        'Đã nhắc chuyển khoản 2 lần · gần nhất 20:02 18/11/2026',
+        'Đã nhắc chuyển khoản 2 lần · gần nhất 20:02 18/11/2026',
       ]);
       expect(await noHorizontalOverflow(p)).toBeLessThanOrEqual(0);
       await shot(p, `orders-${vp.tag}`);

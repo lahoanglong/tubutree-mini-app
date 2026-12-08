@@ -12,7 +12,7 @@ const COUPON = { code: 'TUBU1212', type: 'AMOUNT', value: 50_000, maxDiscount: n
 
 for (const [name, now, title] of [
   ['truoc-12-12', '2026-12-12T16:00:00.000Z', '12.12 Siêu ưu đãi'],
-  ['sau-12-12', '2026-12-13T02:00:00.000Z', 'Ưu đãi 12.12 kéo dài đến Tết'],
+  ['sau-12-12', '2026-12-13T02:00:00.000Z', 'Ưu đãi 12.12 kéo dài đến hết ngày 05/02'],
 ] as const) {
   test(`Mini 375px ${name}: tiêu đề "${title}", thẻ mã tự ghi hạn 05/02, không có tên`, async ({ page, api }, testInfo) => {
     test.skip(testInfo.project.name !== 'Zalo Mini App', 'chỉ Mini App');
