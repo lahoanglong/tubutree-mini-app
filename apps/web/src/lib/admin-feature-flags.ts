@@ -664,6 +664,24 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Tin nhắc Refill chỉ còn trong app, không gửi qua Zalo.',
   },
   {
+    key: 'retention.smart_reorder_cycle_enabled',
+    label: 'Nhắc Refill theo chu kỳ dùng hết của từng chai',
+    description:
+      'Thay mốc cố định 21 ngày: chai 500ml được nhắc sau khoảng 21 ngày, can 3,8L sau khoảng 45 ngày (lượng ở giữa nội suy, tối đa 60 ngày; mua nhiều thì kéo dài hơn). Tin ghi đúng số ngày và nút "Đặt lại 1 chạm" mở sheet mua lại chai khách đã mua. Chỉ có tác dụng khi cờ "Nhắc châm lại bằng gói Refill sau 21 ngày" bật.',
+    fallback: false,
+    onWarning: 'Cửa sổ nhắc rộng ra (đơn giao 14–67 ngày trước, mỗi đơn xét theo chu kỳ riêng, quá hạn bù 7 ngày thì thôi). Khách có thể nhận tin ở lượt 9:30 kế tiếp. Mẫu tin REORDER_REMINDER_REFILL nên dùng {{days}} thay chữ "3 tuần".',
+    offWarning: 'Quay về đúng mốc 21–28 ngày sau khi giao cho mọi chai.',
+  },
+  {
+    key: 'loyalty.refill_swap_points_enabled',
+    label: 'Thưởng Điểm Xanh khi châm lại bằng gói Refill',
+    description:
+      'Mỗi sáng 10:15: đơn đã giao từ 3 tới 14 ngày trước có gói Refill mà khách đã nhận chai ghép cặp ở đơn trước, chưa trả hàng, được cộng Điểm Xanh một lần (số điểm ở cấu hình loyalty.refill_swap_points, mặc định 1.000). Mỗi khách tối đa 3 lần trong 30 ngày. Không tính vào xét hạng, không gửi tin.',
+    fallback: false,
+    onWarning: 'Điểm cộng thật vào ví khách từ lượt 10:15 kế tiếp, chỉ cho đơn giao trong 14 ngày gần nhất. Điểm có hạn như điểm thưởng khác. Kiểm cặp Refill và số điểm trước khi bật.',
+    offWarning: 'Ngừng thưởng từ lượt sau. Điểm đã cộng giữ nguyên.',
+  },
+  {
     key: 'retention.repurchase_due_card_enabled',
     label: 'Thẻ Mua lại hàng tiêu hao (Tài khoản, giỏ trống)',
     description:

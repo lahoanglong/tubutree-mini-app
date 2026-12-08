@@ -278,6 +278,7 @@ export class SystemConfigService {
     'game.plot_unlock_seed_base': { min: 1, max: 100_000, note: '💧 mở lô đất (giá = số này × số thứ tự lô)', integer: true },
     'game.plot_target': { min: 1, max: 100_000, note: '💧 cần để thu hoạch cây ở lô phụ', integer: true },
     // Thưởng cây mầm là Điểm Xanh (1 điểm = 1đ) cộng thẳng vào ví: gõ nhầm đơn vị cấp điểm cho mọi khách mới.
+    'loyalty.refill_swap_points': { min: 0, max: 20_000, note: 'Điểm Xanh (1 điểm = 1đ) thưởng mỗi đơn châm lại bằng gói Refill đủ điều kiện (0 = không thưởng)', integer: true },
     'game.first_harvest_points': { min: 0, max: 10_000, note: 'Điểm Xanh (1 điểm = 1đ) thưởng lần thu hoạch cây đầu tiên (0 = không thưởng)', integer: true },
     'game.first_checkin_bonus': { min: 0, max: 10_000, note: '💧 quà một lần cho lần điểm danh đầu tiên (0 = không tặng)', integer: true },
     // Dưới 3 ngày thì khách điểm danh cách ngày cũng được quà quay lại mỗi lần, có lời hơn điểm danh đều.

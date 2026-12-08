@@ -267,6 +267,7 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'zalo-oa.events-reconcile': 'Cứu tin khách nhắn vào Zalo OA bị kẹt',
   'LifecycleService.sendReorderReminders': 'Nhắc khách mua lại',
   'RefillReminderService.sendDue': 'Nhắc khách đổi sang gói Refill 21 ngày sau khi nhận chai (cờ retention.refill_21d_reminder_enabled)',
+  'RefillSwapRewardService.rewardDue': 'Thưởng Điểm Xanh cho khách châm lại bằng gói Refill (cờ loyalty.refill_swap_points_enabled)',
   'RemarketingService.sendCartAbandonReminders': 'Nhắc khách có giỏ hàng bỏ quên',
   'RemarketingService.sendVoucherExpiryReminders': 'Nhắc khách mã giảm giá sắp hết hạn',
   'CouponClaimExpiryService.sendClaimExpiryNotices': 'Nhắc mã đã lưu sắp hết hạn (chỉ trong app)',

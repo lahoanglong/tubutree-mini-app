@@ -11,7 +11,9 @@ import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
 import { loadRefillPairTable } from '../catalog/refill/refill-pair-table';
 import { NotificationsService } from './notifications.service';
+import { SMART_REORDER_CYCLE_ENABLED_KEY, cycleQueryWindow, cycleState, earliestCycleDays, volumeMlOf } from './refill-cycle';
 import {
+  REFILL_REMINDER_DAYS,
   REFILL_REMINDER_ENABLED_KEY,
   REFILL_REMINDER_TEMPLATE,
   REFILL_REMINDER_ZNS_KEY,
@@ -24,15 +26,17 @@ import {
 
 export type RefillReminderRun =
   | { skipped: 'OFF' | 'RUNNING' | 'LOCKED' | 'ERROR' }
-  | { sent: number; reordered: number; optedOut: number; nudged: number; capped: number; noPair: number; failed: number };
+  | { sent: number; reordered: number; optedOut: number; nudged: number; capped: number; noPair: number; failed: number; notYet: number; lapsed: number };
 
 /** TAKEN: lượt khác (instance khác) đã nhận đơn này trước. */
-type Outcome = RefillReminderDecision['outcome'] | 'SENT' | 'FAILED' | 'TAKEN';
+type Outcome = RefillReminderDecision['outcome'] | 'SENT' | 'FAILED' | 'TAKEN' | 'NOT_YET' | 'LAPSED';
 
 interface DueOrder {
   id: string;
   userId: string;
   createdAt: Date;
+  /** Lúc giao (chỉ có khi truy vấn lô lấy ra); chu kỳ theo dung tích cần nó. */
+  deliveredAt?: Date;
   /** deliveredAt dạng chữ của chính Postgres: con trỏ lô sau so lại đúng giá trị cột, không đi vòng qua Date và múi giờ phiên. */
   deliveredKey: string;
 }
@@ -100,11 +104,13 @@ export class RefillReminderService {
   }
 
   private async runOnce(now: Date): Promise<Exclude<RefillReminderRun, { skipped: string }>> {
-    const stats = { sent: 0, reordered: 0, optedOut: 0, nudged: 0, capped: 0, noPair: 0, failed: 0 };
+    const stats = { sent: 0, reordered: 0, optedOut: 0, nudged: 0, capped: 0, noPair: 0, failed: 0, notYet: 0, lapsed: 0 };
     const pairs = await loadRefillPairTable(this.prisma, this.config);
     if (pairs.size === 0) return stats;
     const zns = await this.flag(REFILL_REMINDER_ZNS_KEY);
-    const w = refillReminderWindow(now);
+    // Cờ chu kỳ thông minh: cửa sổ giao rộng (14–67 ngày), mỗi đơn lọc lại theo chu kỳ riêng của nó ở remindOne. Tắt thì đúng 21–28 ngày như cũ.
+    const smart = await this.flag(SMART_REORDER_CYCLE_ENABLED_KEY);
+    const w = { ...refillReminderWindow(now), ...(smart ? cycleQueryWindow(now) : {}) };
     // Chặn dưới createdAt để truy vấn đi qua index (status, createdAt): đơn giao trong cửa sổ không thể đặt trước đó quá 60 ngày.
     const createdFloor = new Date(w.oldest.getTime() - 60 * 864e5);
     const pairIds = Prisma.join([...pairs.keys()]);
@@ -115,7 +121,7 @@ export class RefillReminderService {
         ? Prisma.sql`AND (o."deliveredAt", o.id) > (${after.deliveredKey}::timestamp, ${after.id})`
         : Prisma.empty;
       const orders: DueOrder[] = await this.prisma.$queryRaw<DueOrder[]>`
-        SELECT o.id, o."userId", o."createdAt", o."deliveredAt"::text AS "deliveredKey"
+        SELECT o.id, o."userId", o."createdAt", o."deliveredAt", o."deliveredAt"::text AS "deliveredKey"
           FROM orders o
          WHERE o.status::text = 'DELIVERED'
            AND o.type::text = 'RETAIL'
@@ -136,7 +142,7 @@ export class RefillReminderService {
          ORDER BY o."deliveredAt" ASC, o.id ASC
          LIMIT ${RefillReminderService.BATCH}`;
       for (const o of orders) {
-        const outcome = await this.remindOne(o, pairs, now, zns).catch((err: unknown): Outcome => {
+        const outcome = await this.remindOne(o, pairs, now, zns, smart).catch((err: unknown): Outcome => {
           this.logger.error(`Nhắc Refill lỗi (order=${o.id}): ${err instanceof Error ? err.message : err}`);
           return 'FAILED';
         });
@@ -147,6 +153,8 @@ export class RefillReminderService {
         else if (outcome === 'CAPPED') stats.capped++;
         else if (outcome === 'NO_PAIR') stats.noPair++;
         else if (outcome === 'FAILED') stats.failed++;
+        else if (outcome === 'NOT_YET') stats.notYet++;
+        else if (outcome === 'LAPSED') stats.lapsed++;
       }
       total += orders.length;
       if (orders.length < RefillReminderService.BATCH) break;
@@ -159,10 +167,10 @@ export class RefillReminderService {
     return stats;
   }
 
-  private async remindOne(o: DueOrder, pairs: ReadonlyMap<string, string>, now: Date, zns: boolean): Promise<Outcome> {
+  private async remindOne(o: DueOrder, pairs: ReadonlyMap<string, string>, now: Date, zns: boolean, smart = false): Promise<Outcome> {
     const w = refillReminderWindow(now);
-    const items = await this.prisma.$queryRaw<{ id: string; productId: string; variationId: string; productName: string; quantity: number }[]>`
-      SELECT oi.id, v."productId", oi."variationId", oi."productName", oi.quantity
+    const items = await this.prisma.$queryRaw<{ id: string; productId: string; variationId: string; productName: string; variationName?: string; quantity: number }[]>`
+      SELECT oi.id, v."productId", oi."variationId", oi."productName", oi."variationName", oi.quantity
         FROM order_items oi JOIN variations v ON v.id = oi."variationId"
        WHERE oi."orderId" = ${o.id} AND oi."isGift" = false
        ORDER BY oi.id`;
@@ -182,6 +190,20 @@ export class RefillReminderService {
       // Trả hết chai: ghi để đơn không đứng đầu lô mỗi ngày; bảng cặp đổi (paired rỗng) thì không ghi, lượt sau xét lại.
       if (paired.length > 0) await this.record(this.prisma, o, null, null, 'NO_PAIR', now);
       return 'NO_PAIR';
+    }
+
+    // Chu kỳ theo dung tích (cờ smart): chai 500ml tới hạn ở ngày 21, can 3,8L ở ngày 45. Chưa tới hạn thì không ghi gì (ngày sau xét lại);
+    // quá hạn bù thì ghi LAPSED để đơn không đứng đầu lô mỗi ngày.
+    const cycleDays = smart
+      ? earliestCycleDays(kept.map((i) => ({ volumeMl: volumeMlOf(i.variationName ?? '', i.productName), quantity: i.quantity })))
+      : REFILL_REMINDER_DAYS;
+    if (smart && o.deliveredAt) {
+      const state = cycleState(o.deliveredAt, cycleDays, now);
+      if (state === 'NOT_YET') return 'NOT_YET';
+      if (state === 'LAPSED') {
+        await this.record(this.prisma, o, null, null, 'LAPSED', now);
+        return 'LAPSED';
+      }
     }
 
     const user = await this.prisma.user.findUnique({
@@ -242,7 +264,14 @@ export class RefillReminderService {
       await this.notifications.notify(
         o.userId,
         REFILL_REMINDER_TEMPLATE,
-        { product: refill.name, bottle: bottle.name, product_slug: refill.slug },
+        {
+          product: refill.name,
+          bottle: bottle.name,
+          product_slug: refill.slug,
+          // `days` luôn có (21 khi cờ chu kỳ tắt). Cờ chu kỳ bật: thêm variation_id của chai khách đã mua để chạm "Đặt lại 1 chạm" mở thẳng sheet mua lại.
+          days: String(cycleDays),
+          ...(smart ? { variation_id: kept.find((i) => i.productId === bottle.id)?.variationId ?? '' } : {}),
+        },
         { dedupeKey: refillReminderDedupeKey(o.id), inAppOnly: !zns },
       );
     } catch (err) {
@@ -290,7 +319,7 @@ export class RefillReminderService {
     o: DueOrder,
     bottleId: string | null,
     refillId: string | null,
-    outcome: 'SENT' | 'REORDERED' | 'OPTED_OUT' | 'NUDGED' | 'NO_PAIR',
+    outcome: 'SENT' | 'REORDERED' | 'OPTED_OUT' | 'NUDGED' | 'NO_PAIR' | 'LAPSED',
     now: Date,
   ): Promise<boolean> {
     const rows = await db.$executeRaw`

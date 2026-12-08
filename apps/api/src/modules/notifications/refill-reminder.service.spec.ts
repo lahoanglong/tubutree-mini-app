@@ -36,7 +36,7 @@ function setup(o: { notifyFails?: boolean; deleteFails?: boolean } = {}) {
       new Date('2026-11-22T02:00:00Z'),
       false,
     );
-  return { run, prisma, notifications };
+  return { run, prisma, notifications, svc };
 }
 
 describe('RefillReminderService.remindOne: gửi nhắc lỗi (P-T2-423)', () => {
@@ -68,5 +68,66 @@ describe('RefillReminderService.remindOne: gửi nhắc lỗi (P-T2-423)', () =>
     const t = setup();
     await expect(t.run()).resolves.toBe('SENT');
     expect(t.prisma.refillReminder.deleteMany).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('RefillReminderService.remindOne: chu kỳ theo dung tích (cờ smart)', () => {
+  beforeEach(() => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const run = (t: ReturnType<typeof setup>, variationName: string, deliveredAt: string, now: string, smart = true) =>
+    (t.svc as unknown as { remindOne(o: object, p: ReadonlyMap<string, string>, now: Date, zns: boolean, smart: boolean): Promise<string> }).remindOne(
+      { id: 'o1', userId: 'u1', createdAt: new Date('2026-11-01T00:00:00Z'), deliveredAt: new Date(deliveredAt) },
+      new Map([['b1', 'r1']]),
+      new Date(now),
+      false,
+      smart,
+    );
+  const withVariation = (t: ReturnType<typeof setup>, variationName: string) => {
+    t.prisma.$queryRaw.mockReset().mockResolvedValueOnce([{ id: 'oi1', productId: 'b1', variationId: 'v1', productName: 'Nước rửa chén', variationName, quantity: 1 }]).mockResolvedValue([]);
+  };
+
+  it('chai 500ml giao 22 ngày trước: tới hạn, gửi kèm số ngày và variation_id của chai', async () => {
+    const t = setup();
+    withVariation(t, '500ml');
+    expect(await run(t, '500ml', '2026-11-01T02:00:00Z', '2026-11-23T02:00:00Z')).toBe('SENT');
+    expect(t.notifications.notify).toHaveBeenCalledWith('u1', 'REORDER_REMINDER_REFILL', expect.objectContaining({ days: '21', variation_id: 'v1', product_slug: 'refill' }), expect.anything());
+  });
+
+  it('can 3,8L giao 22 ngày trước: chưa tới hạn (45 ngày), không gửi, không ghi dòng nào', async () => {
+    const t = setup();
+    withVariation(t, 'Can 3,8L');
+    expect(await run(t, 'Can 3,8L', '2026-11-01T02:00:00Z', '2026-11-23T02:00:00Z')).toBe('NOT_YET');
+    expect(t.notifications.notify).not.toHaveBeenCalled();
+    expect(t.prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('can 3,8L giao 47 ngày trước: tới hạn, tin nói 45 ngày', async () => {
+    const t = setup();
+    withVariation(t, 'Can 3,8L');
+    expect(await run(t, 'Can 3,8L', '2026-11-01T02:00:00Z', '2026-12-18T02:00:00Z')).toBe('SENT');
+    expect(t.notifications.notify).toHaveBeenCalledWith('u1', 'REORDER_REMINDER_REFILL', expect.objectContaining({ days: '45' }), expect.anything());
+  });
+
+  it('quá hạn bù (hơn 7 ngày sau hạn): ghi LAPSED, không gửi', async () => {
+    const t = setup();
+    withVariation(t, '500ml');
+    (t.prisma as unknown as { $executeRaw: jest.Mock }).$executeRaw = jest.fn().mockResolvedValue(1);
+    expect(await run(t, '500ml', '2026-11-01T02:00:00Z', '2026-12-10T02:00:00Z')).toBe('LAPSED');
+    expect(t.notifications.notify).not.toHaveBeenCalled();
+    expect((t.prisma as unknown as { $executeRaw: jest.Mock }).$executeRaw).toHaveBeenCalled();
+  });
+
+  it('cờ tắt: không xét chu kỳ, đúng như cũ, vẫn có days=21 và không có variation_id', async () => {
+    const t = setup();
+    withVariation(t, 'Can 3,8L');
+    expect(await run(t, 'Can 3,8L', '2026-11-01T02:00:00Z', '2026-11-23T02:00:00Z', false)).toBe('SENT');
+    const data = (t.notifications.notify.mock.calls[0] as unknown[])[2] as Record<string, string>;
+    expect(data.days).toBe('21');
+    expect(data).not.toHaveProperty('variation_id');
   });
 });

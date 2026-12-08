@@ -133,6 +133,7 @@ export const HEAVY_MIGRATIONS: ReadonlyArray<{ name: string; ordersLock: boolean
   { name: '20261105180000_hg_zns_stuck_logs_index', ordersLock: false },
   { name: '20261117040000_mss_foundation', ordersLock: true },
   { name: '20261117083000_game_mini_core', ordersLock: false },
+  { name: '20261208130000_refill_swap_points_unique', ordersLock: false },
   { name: '20261117090000_notify_cap_restock', ordersLock: false },
   // Chỉ mục duy nhất một phần trên points_transactions (thưởng REVIEW_PHOTO, mỗi dòng đơn một lần); không đụng orders.
   { name: '20261118142510_review_green_corner', ordersLock: false },

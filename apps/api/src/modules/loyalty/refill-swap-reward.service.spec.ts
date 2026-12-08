@@ -1,0 +1,103 @@
+import { Logger } from '@nestjs/common';
+import { RefillSwapRewardService } from './refill-swap-reward.service';
+
+jest.mock('../catalog/refill/refill-pair-table', () => ({ loadRefillPairTable: jest.fn(async () => new Map([['b1', 'r1']])) }));
+jest.mock('../../common/cron-leader/run-exclusive', () => ({ runExclusive: jest.fn(async (_p: unknown, _k: string, fn: () => unknown) => ({ acquired: true, value: await fn() })) }));
+jest.mock('../../common/cron-run/track-cron', () => ({ TrackCron: () => () => undefined, markCronSkipped: jest.fn() }));
+
+const NOW = new Date('2026-12-10T03:15:00Z');
+const REAL_USER = { phone: '0900000001', zaloId: '123456789012', phoneVerifiedAt: null, isBlocked: false };
+
+function setup(o: { flags?: Record<string, unknown>; orders?: unknown[]; items?: unknown[]; owned?: unknown[]; returned?: unknown[]; capCount?: number; user?: unknown; applied?: boolean } = {}) {
+  const flags: Record<string, unknown> = { 'loyalty.refill_swap_points_enabled': true, 'loyalty.refill_swap_points': 1500, ...o.flags };
+  const tx = {
+    $executeRaw: jest.fn().mockResolvedValue(1),
+    pointsTransaction: { count: jest.fn().mockResolvedValue(o.capCount ?? 0), createManyAndReturn: jest.fn().mockResolvedValue(o.applied === false ? [] : [{ id: 'pt1' }]) },
+    user: { update: jest.fn().mockResolvedValue({}) },
+  };
+  const prisma = {
+    $queryRaw: jest
+      .fn()
+      .mockResolvedValueOnce(o.orders ?? [{ id: 'o1', userId: 'u1', createdAt: new Date('2026-11-20T00:00:00Z') }])
+      .mockResolvedValueOnce(o.items ?? [{ id: 'oi1', productId: 'r1', quantity: 1 }])
+      .mockResolvedValueOnce(o.owned ?? [{ id: 'b1' }])
+      .mockResolvedValue([]),
+    returnRequestItem: { findMany: jest.fn().mockResolvedValue(o.returned ?? []) },
+    user: { findUnique: jest.fn().mockResolvedValue(o.user === undefined ? REAL_USER : o.user) },
+    $transaction: jest.fn(async (cb: (t: typeof tx) => unknown) => cb(tx)),
+  };
+  const config = { get: jest.fn(async (k: string, fb: unknown) => (k in flags ? flags[k] : fb)) };
+  const svc = new RefillSwapRewardService(prisma as never, config as never);
+  return { svc, prisma, tx, config };
+}
+
+describe('RefillSwapRewardService', () => {
+  beforeEach(() => {
+    jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('cờ tắt (mặc định): không đụng DB', async () => {
+    for (const flags of [{ 'loyalty.refill_swap_points_enabled': false }, { 'loyalty.refill_swap_points_enabled': undefined }, { 'loyalty.refill_swap_points_enabled': 'true' }]) {
+      const t = setup({ flags });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ skipped: 'OFF' });
+      expect(t.prisma.$queryRaw).not.toHaveBeenCalled();
+      expect(t.prisma.$transaction).not.toHaveBeenCalled();
+    }
+  });
+
+  it('cờ bật nhưng số điểm 0 hoặc sai: không thưởng', async () => {
+    for (const pts of [0, -5, 'abc', 99_999]) {
+      const t = setup({ flags: { 'loyalty.refill_swap_points': pts } });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ skipped: 'OFF' });
+      expect(t.prisma.$transaction).not.toHaveBeenCalled();
+    }
+  });
+
+  it('đơn đủ điều kiện: một dòng điểm lô STANDARD, refType REFILL_SWAP, refId = đơn, có hạn', async () => {
+    const t = setup();
+    expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0 });
+    const data = (t.tx.pointsTransaction.createManyAndReturn.mock.calls[0] as unknown as [{ data: Array<Record<string, unknown>>; skipDuplicates: boolean }])[0];
+    expect(data.skipDuplicates).toBe(true);
+    expect(data.data[0]).toMatchObject({ userId: 'u1', delta: 1500, lot: 'STANDARD', reason: 'REFILL_SWAP', refType: 'REFILL_SWAP', refId: 'o1' });
+    expect(data.data[0]!.expiresAt).toBeInstanceOf(Date);
+    expect(t.tx.user.update).toHaveBeenCalledWith({ where: { id: 'u1' }, data: { pointsBalance: { increment: 1500 } } });
+  });
+
+  it('đã có dòng thưởng (hai instance chạy cùng lúc, unique index chặn): không cộng số dư', async () => {
+    const t = setup({ applied: false });
+    expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0 });
+    expect(t.tx.user.update).not.toHaveBeenCalled();
+  });
+
+  it('khách chưa nhận chai ghép cặp trước đó: không thưởng', async () => {
+    const t = setup({ owned: [] });
+    expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0 });
+    expect(t.tx.pointsTransaction.createManyAndReturn).not.toHaveBeenCalled();
+  });
+
+  it('gói Refill trong đơn đã trả: không thưởng', async () => {
+    const t = setup({ returned: [{ orderItemId: 'oi1' }] });
+    expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0 });
+  });
+
+  it('chạm trần 3 lần trong 30 ngày: không thưởng', async () => {
+    const t = setup({ capCount: 3 });
+    expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0 });
+  });
+
+  it('tài khoản khách vãng lai hay bị khoá: không thưởng', async () => {
+    for (const user of [null, { ...REAL_USER, isBlocked: true }, { phone: null, zaloId: 'guest_abc', phoneVerifiedAt: null, isBlocked: false }]) {
+      const t = setup({ user });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0 });
+      expect(t.prisma.$transaction).not.toHaveBeenCalled();
+    }
+  });
+
+  it('một đơn lỗi không làm hỏng cả lượt: đếm failed, không ném', async () => {
+    const t = setup();
+    t.prisma.$transaction.mockRejectedValueOnce(new Error('db down'));
+    expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 0, failed: 1 });
+  });
+});

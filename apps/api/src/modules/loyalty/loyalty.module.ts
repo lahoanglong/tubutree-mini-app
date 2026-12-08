@@ -7,12 +7,13 @@ import { TierDropNoticeService } from './tier-drop-notice.service';
 import { GoodwillCreditController } from './goodwill-credit.controller';
 import { GoodwillCreditService } from './goodwill-credit.service';
 import { GoodwillNoticeService } from './goodwill-notice.service';
+import { RefillSwapRewardService } from './refill-swap-reward.service';
 import { ZaloOaMessageClient } from '../integrations/zalo-oa/zalo-oa-message.client';
 
 @Global()
 @Module({
   controllers: [LoyaltyController, GoodwillCreditController],
-  providers: [LoyaltyService, LoyaltyCron, LoyaltyExpiryService, TierDropNoticeService, GoodwillCreditService, GoodwillNoticeService, ZaloOaMessageClient],
+  providers: [LoyaltyService, LoyaltyCron, LoyaltyExpiryService, TierDropNoticeService, GoodwillCreditService, GoodwillNoticeService, RefillSwapRewardService, ZaloOaMessageClient],
   exports: [LoyaltyService],
 })
 export class LoyaltyModule {}

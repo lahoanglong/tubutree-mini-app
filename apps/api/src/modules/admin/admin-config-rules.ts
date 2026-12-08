@@ -23,6 +23,8 @@ import { DEFAULT_QUANTITY_TIERS_KEY } from '../pricing/quantity-tiers';
 import { POPULAR_FALLBACK_MAX, SEARCH_POPULAR_FLAG, SEARCH_POPULAR_TERMS_KEY, isPopularCandidate } from '../catalog/search-popular.service';
 import { SEARCH_FUZZY_FLAG } from '../catalog/search-fuzzy';
 import { REFILL_REMINDER_ENABLED_KEY, REFILL_REMINDER_ZNS_KEY } from '../notifications/refill-reminder.rules';
+import { SMART_REORDER_CYCLE_ENABLED_KEY } from '../notifications/refill-cycle';
+import { REFILL_SWAP_MAX_POINTS, REFILL_SWAP_POINTS_ENABLED_KEY, REFILL_SWAP_POINTS_KEY } from '../loyalty/refill-swap-reward.rules';
 import { REPURCHASE_DUE_CARD_ENABLED_KEY } from '../orders/repurchase-due.rules';
 import { MOBILE_MINIAPP_REDIRECT_KEY } from '../system-config/mobile-miniapp-redirect';
 import { LOGIN_ZALO_FIRST_KEY } from '../system-config/login-zalo-first';
@@ -386,6 +388,9 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [REFILL_REMINDER_ENABLED_KEY]: assertBoolean,
   [REPURCHASE_DUE_CARD_ENABLED_KEY]: assertBoolean,
   [REFILL_REMINDER_ZNS_KEY]: assertBoolean,
+  [SMART_REORDER_CYCLE_ENABLED_KEY]: assertBoolean,
+  [REFILL_SWAP_POINTS_ENABLED_KEY]: assertBoolean,
+  [REFILL_SWAP_POINTS_KEY]: (k, v) => assertIntInRange(k, v, 0, REFILL_SWAP_MAX_POINTS, 'Điểm Xanh'),
   [DEFAULT_QUANTITY_TIERS_KEY]: (k, v) => {
     const err = quantityTiersProblem(v);
     if (err) throw fail(k, err);
