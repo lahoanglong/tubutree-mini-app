@@ -52,6 +52,8 @@ export function CampaignOpsCard() {
   if (q.isLoading) return <div aria-busy="true" aria-label="Đang tải thẻ vận hành 12.12" className="h-28 animate-pulse rounded-card bg-stone-100" />;
   if (q.isError || !q.data) return <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>Không tải được thẻ vận hành 12.12.</LoadError>;
   const d = q.data;
+  // Hết chiến dịch: không đơn, không combo còn hạn, không mã có giới hạn lượt, không đơn kẹt thì không còn gì để vận hành; bỏ thẻ thay vì để khung trống ở trang Hôm nay.
+  if (d.hourlyTotal.orders === 0 && d.combos.total === 0 && d.coupons.monitored === 0 && d.coupons.warnings.length === 0 && (d.stuckOrders?.total ?? 0) === 0) return null;
   const hours = visibleHours(d.hourly);
   const peakOrders = Math.max(1, ...hours.map((h) => h.orders));
   const lowCombos = d.combos.items.filter((c) => c.lowItems.length > 0);
