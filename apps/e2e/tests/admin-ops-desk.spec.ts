@@ -87,7 +87,7 @@ test.describe('Admin — bàn vận hành đơn (w7-03)', () => {
       await expect(strip.locator('[data-ops-tile="guest"]')).toContainText('7');
       await expect(strip.locator('[data-ops-tile="guest"]')).toContainText('3 chưa gộp Zalo');
       await expect(strip.locator('[data-ops-tile="bankPending"]')).toContainText('2 quá hạn');
-      await expect(strip.locator('[data-ops-tile="overdueCancelled"]')).toContainText('Tự huỷ quá hạn CK 24h');
+      await expect(strip.locator('[data-ops-tile="overdueCancelled"]')).toContainText('Tự huỷ quá hạn chuyển khoản 24h');
       await expect(p.getByText('Vãng lai', { exact: true }).first()).toBeVisible();
       await expect(p.getByText('Đã gộp Zalo', { exact: true }).first()).toBeVisible();
       // Bảng có bản sao md:hidden cho khổ hẹp trong ô mã đơn: chỉ đếm bản đang hiện.
