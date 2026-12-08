@@ -9,6 +9,7 @@ import { Gift, Sparkles, Truck } from 'lucide-react';
 import type { GiftLanding } from '@tubutree/app-core/api/bundle';
 import { GIFT_AI_ENTRY_COPY } from '@tubutree/app-core/commerce/gift-ai-entry';
 import { comboAddedCue, giftCombosCallouts, giftCombosViews, type CueCart, type GiftCombosCallout } from '@tubutree/app-core/commerce/gift-combos';
+import { pickStarterCombos, starterQuizShown, type StarterAnswers } from '@tubutree/app-core/commerce/starter-quiz';
 import { bundleKeys, giftLandingQuery } from '@tubutree/app-core/queries/bundle';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -23,6 +24,7 @@ import { loadErrorText } from '@/lib/error-text';
 import { comboBundleLines, useBundleAdd } from '@/lib/use-bundle-add';
 import { useHydrated } from '@/lib/use-hydrated';
 import { useAiAdvisorEnabled, usePublicConfig } from '@/lib/use-public-config';
+import { StarterQuiz } from './starter-quiz';
 
 const GRID = 'grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 md:gap-4';
 const CALLOUT_ICON = { freeship: Truck, gift: Gift } as const;
@@ -67,14 +69,20 @@ export default function GiftCombosView({ initial, initialFetchedAt, bare = false
   const [cue, setCue] = useState<{ id: string; text: string } | null>(null);
   const router = useRouter();
   const title = fillCopy('giftCombos.title');
-  const xmas = usePublicConfig().seasonalTheme === 'christmas';
+  const publicConfig = usePublicConfig();
+  const xmas = publicConfig.seasonalTheme === 'christmas';
+  const quizOn = starterQuizShown(publicConfig.greenStarterQuizEnabled);
+  const [answers, setAnswers] = useState<StarterAnswers>({ areas: [], household: null });
   const aiEnabled = useAiAdvisorEnabled();
   // `aiOpened` giữ tấm đã nạp sau lần mở đầu để lần đóng chạy hết hiệu ứng trượt và lần mở sau không tải lại.
   const [aiOpen, setAiOpen] = useState(false);
   const [aiOpened, setAiOpened] = useState(false);
   const now = hydrated ? serverNow() : (initialFetchedAt ?? serverNow());
   // Trước hydrate `now` là giờ máy chủ dựng HTML (cùng mốc lọc hạn với JSON-LD của page.tsx) nên hai lượt vẽ đầu khớp nhau; sau hydrate là giờ thật.
-  const views = giftCombosViews(q.data, now);
+  const allViews = giftCombosViews(q.data, now);
+  // Bài hỏi chỉ xếp lại: combo hợp lên đầu (tối đa 2), phần còn lại giữ nguyên thứ tự admin; không combo nào hợp thì giữ nguyên cả danh sách.
+  const picked = quizOn ? pickStarterCombos(allViews, answers) : [];
+  const views = picked.length > 0 ? [...picked, ...allViews.filter((v) => !picked.some((p) => p.id === v.id))] : allViews;
   const callouts = giftCombosCallouts(q.data);
   // Máy chủ từ chối vì món hết hàng thì danh sách tải lại và thẻ vừa bấm có thể biến mất cùng vùng báo của nó: lời báo khi đó hiện ở vùng chung của trang.
   const orphan = result && !views.some((v) => v.id === result.id) ? result : null;
@@ -112,6 +120,11 @@ export default function GiftCombosView({ initial, initialFetchedAt, bare = false
               }}
             />
           </Card>
+        </div>
+      )}
+      {quizOn && (
+        <div style={{ marginTop: 'var(--space-stack-sm)' }}>
+          <StarterQuiz answers={answers} onChange={setAnswers} picked={picked.length} total={allViews.length} />
         </div>
       )}
       {aiOpened && <GiftAiSheet open={aiOpen} onClose={() => setAiOpen(false)} />}
