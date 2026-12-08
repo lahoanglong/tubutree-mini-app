@@ -50,7 +50,6 @@ import { ActiveFilters } from './active-filters';
 import { RefillLandingLink, type RefillEntryLink } from '@/components/refill/refill-landing-link';
 import { BrowseHub } from './browse-hub';
 import { CategoryChipRow } from './category-chip-row';
-import { FilterSidebar } from './filter-sidebar';
 import { ListHeading } from './list-heading';
 import { RecentlyViewedRail } from './recently-viewed-rail';
 import { SuggestedRail } from './suggested-rail';
@@ -63,6 +62,8 @@ import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 // Lượt nạp sớm lỗi (mạng chập chờn) không báo lỗi riêng: lượt nạp của chính thành phần sẽ ném và khung lỗi tự tải lại trang một lần (`useChunkRecovery`).
 // Màn "không có kết quả" chỉ vẽ khi danh sách rỗng: chunk riêng, không tính vào JS tải lần đầu của danh mục.
 const EmptyState = dynamic(() => import('@/components/mini/empty-state').then((m) => m.EmptyState));
+// Cột lọc bên trái chỉ hiện từ khổ rộng: chunk riêng (vẫn dựng ở máy chủ, HTML không đổi), không tính vào JS tải lần đầu của danh mục.
+const FilterSidebar = dynamic(() => import('./filter-sidebar').then((m) => m.FilterSidebar));
 const FilterSheet = dynamic(() => import('./filter-sheet').then((m) => m.FilterSheet), { ssr: false });
 const SuggestList = dynamic(() => import('./suggest-list').then((m) => m.SuggestList), { ssr: false });
 if (typeof window !== 'undefined') {

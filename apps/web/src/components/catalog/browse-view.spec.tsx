@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, beforeAll } from 'vitest';
 import { forgetRecentSearchesOfSignedOutUser } from '@/lib/recent-searches';
 import { QueryClient } from '@tanstack/react-query';
 import { byText, click, flush, remount, render, typeInto, type Rendered } from '@/test-utils/dom';
@@ -63,6 +63,11 @@ vi.mock('@/lib/analytics', async (orig) => ({ ...(await orig<typeof import('@/li
 import BrowseView from './browse-view';
 import { browseText } from '@/lib/browse-text';
 import { PRIORITY_CARDS } from '@/components/mini';
+
+// Cột lọc và màn không kết quả nạp lười: nạp sẵn chunk để ca đầu không phải chờ.
+beforeAll(async () => {
+  await Promise.all([import('./filter-sidebar'), import('@/components/mini/empty-state')]);
+});
 
 const product = (n: number) => ({
   id: `p${n}`, slug: `sp-${n}`, brand: 'Tubu', name: `Sản phẩm ${n}`, thumbnail: null, basePrice: 100000 + n,
