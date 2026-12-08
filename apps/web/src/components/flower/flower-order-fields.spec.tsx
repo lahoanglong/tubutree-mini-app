@@ -46,7 +46,6 @@ describe('FlowerOrderFields', () => {
   });
 });
 
-import { vi } from 'vitest';
 import { readFlowerDraft } from './flower-order-fields';
 
 describe('FlowerOrderFields — chế độ thanh toán', () => {
