@@ -9,9 +9,12 @@ export const READING_WORDS_PER_MINUTE = 250;
 
 /** Số phút đọc ước tính của thân bài HTML (đếm từ trong chữ khách thấy, làm tròn lên, tối thiểu 1). */
 export function articleReadingMinutes(bodyHtml: string): number {
-  const text = articlePlainText(parseArticleHtml(bodyHtml));
-  const words = text.split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.ceil(words / READING_WORDS_PER_MINUTE));
+  return Math.max(1, Math.ceil(articleWordCount(bodyHtml) / READING_WORDS_PER_MINUTE));
+}
+
+/** Số từ (âm tiết) trong chữ khách thấy của thân bài; cùng cách đếm với số phút đọc. */
+export function articleWordCount(bodyHtml: string): number {
+  return articlePlainText(parseArticleHtml(bodyHtml)).split(/\s+/).filter(Boolean).length;
 }
 
 export interface ArticleHeading {
