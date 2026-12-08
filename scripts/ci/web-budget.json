@@ -1,20 +1,20 @@
 {
-  "$comment": "W457 (05/12, release #9 mở rộng, chủ duyệt \"nâng trần cho #9, giảm ở #10\"): sáu ngưỡng nâng bằng số đo trên f91ce6f0f làm tròn lên 100 B (cũ → mới: / 365.699 → 370.600, /san-pham 293.221 → 293.600, PDP 395.605 → 406.300, giỏ 327.018 → 334.200, /thanh-toan 331.311 → 337.500, /vuon-xanh 313.564 → 314.300); số đo thật 370.522, 293.561, 406.252, 334.151, 337.416, 314.204. Phải giảm lại ở #10 (W458). Ghi chú cũ: Ngưỡng gzip (mức 9) của JS tải lần đầu = số đo sau tubu-w10-01 (bản dựng worktree, sau phần giảm 21–37 KB của tubu-w9-02) + 4%, làm tròn lên; /thanh-toan siết lại sau tubu-w32-04 (ô VAT, thẻ chuyển khoản, form địa chỉ và màn đặt xong tải lười: 339.834 → 318.568 B) + 4%. Cả sáu route đều chặn CI: thêm hơn 4% JS vào một route phải nâng ngưỡng có chủ đích trong cùng PR. HTML / là byte chưa nén, chỉ kiểm khi có --html-base: trần 215.000 B từ tubu-w17-02 (kệ Bán chạy một danh sách, bỏ dữ liệu SSR thừa; đo bản dựng worktree với API PROD: 174.686 B). /gio-hang và /vuon-xanh là route `[[...variant]]` (bản thường và bản dựng sẵn cho khách `/khach` chung một trang, cùng JS).",
+  "$comment": "R14b (08/12, chủ duyệt nâng \"đúng số đo CI làm tròn 100 B, tối ưu ở đợt sau\"): bốn ngưỡng nâng bằng số đo CI trên 8e2179b72 làm tròn lên 100 B (cũ → mới: /san-pham 293.600 → 295.800 [đo 295.768], PDP 406.300 → 410.800 [đo 410.800], giỏ 334.200 → 336.700 [đo 336.645], /thanh-toan 337.500 → 338.900 [đo 338.898]); / và /vuon-xanh giữ. Nợ: phải giảm lại ở R16. Ghi chú cũ: W457 (05/12, release #9 mở rộng, chủ duyệt \"nâng trần cho #9, giảm ở #10\"): sáu ngưỡng nâng bằng số đo trên f91ce6f0f làm tròn lên 100 B (cũ → mới: / 365.699 → 370.600, /san-pham 293.221 → 293.600, PDP 395.605 → 406.300, giỏ 327.018 → 334.200, /thanh-toan 331.311 → 337.500, /vuon-xanh 313.564 → 314.300); số đo thật 370.522, 293.561, 406.252, 334.151, 337.416, 314.204. Phải giảm lại ở #10 (W458). Ghi chú cũ: Ngưỡng gzip (mức 9) của JS tải lần đầu = số đo sau tubu-w10-01 (bản dựng worktree, sau phần giảm 21–37 KB của tubu-w9-02) + 4%, làm tròn lên; /thanh-toan siết lại sau tubu-w32-04 (ô VAT, thẻ chuyển khoản, form địa chỉ và màn đặt xong tải lười: 339.834 → 318.568 B) + 4%. Cả sáu route đều chặn CI: thêm hơn 4% JS vào một route phải nâng ngưỡng có chủ đích trong cùng PR. HTML / là byte chưa nén, chỉ kiểm khi có --html-base: trần 215.000 B từ tubu-w17-02 (kệ Bán chạy một danh sách, bỏ dữ liệu SSR thừa; đo bản dựng worktree với API PROD: 174.686 B). /gio-hang và /vuon-xanh là route `[[...variant]]` (bản thường và bản dựng sẵn cho khách `/khach` chung một trang, cùng JS).",
   "routes": {
     "/": {
       "maxGzipBytes": 370600
     },
     "/san-pham": {
-      "maxGzipBytes": 293600
+      "maxGzipBytes": 295800
     },
     "/san-pham/[slug]": {
-      "maxGzipBytes": 406300
+      "maxGzipBytes": 410800
     },
     "/gio-hang/[[...variant]]": {
-      "maxGzipBytes": 334200
+      "maxGzipBytes": 336700
     },
     "/thanh-toan": {
-      "maxGzipBytes": 337500
+      "maxGzipBytes": 338900
     },
     "/vuon-xanh/[[...variant]]": {
       "maxGzipBytes": 314300

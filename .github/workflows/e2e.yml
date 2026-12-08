@@ -11,9 +11,23 @@ permissions:
 
 jobs:
   test:
-    timeout-minutes: 90
+    name: test (${{ matrix.name }})
+    timeout-minutes: 45
     runs-on: ubuntu-latest
-    
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: '1/8', split: main, args: '--shard=1/8' }
+          - { name: '2/8', split: main, args: '--shard=2/8' }
+          - { name: '3/8', split: main, args: '--shard=3/8' }
+          - { name: '4/8', split: main, args: '--shard=4/8' }
+          - { name: '5/8', split: main, args: '--shard=5/8' }
+          - { name: '6/8', split: main, args: '--shard=6/8' }
+          - { name: '7/8', split: main, args: '--shard=7/8' }
+          - { name: '8/8', split: main, args: '--shard=8/8' }
+          - { name: 'db', split: db, args: '' }
+
     steps:
     - uses: actions/checkout@v4
     
@@ -33,8 +47,13 @@ jobs:
       run: pnpm install
 
     # 4. Cài đặt trình duyệt Playwright
+    # Chỉ chromium (web) và webkit (project Zalo Mini App dùng iPhone 12); tải cả firefox từng mất 24 phút.
+    - uses: actions/cache@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
     - name: Install Playwright Browsers
-      run: pnpm --filter @tubutree/e2e exec playwright install --with-deps
+      run: pnpm --filter @tubutree/e2e exec playwright install --with-deps chromium webkit
 
     # 5. Khởi chạy Database (Postgres :5434) + Redis (:6381) qua Docker Compose.
     #    --wait: chờ container đạt trạng thái healthy (postgres có healthcheck pg_isready
@@ -92,8 +111,9 @@ jobs:
     #    E2E_WEB_PROD=1: web chạy bằng `next build` + `next start`. `next dev` dịch trang lúc gọi lần đầu (có webpack-hmr), lệnh RSC còn treo
     #    khi `toHaveURL` hết 5 giây nên 10–15 ca web chập chờn mỗi lượt CI.
     - name: Run Playwright tests
-      run: pnpm --filter @tubutree/e2e test
+      run: pnpm --filter @tubutree/e2e test ${{ matrix.args }}
       env:
+        E2E_SPLIT: ${{ matrix.split }}
         # Spec axe web (a11y-shop.web.spec.ts) seed gian hàng và thương hiệu mẫu vào DB CI: cần DATABASE_URL trong env của Playwright (apps/api/.env chỉ là dự phòng).
         DATABASE_URL: postgresql://tubu:tubu@localhost:5434/tubutree
         E2E_WEB_PROD: '1'
@@ -104,6 +124,6 @@ jobs:
     - uses: actions/upload-artifact@v4
       if: ${{ !cancelled() }}
       with:
-        name: playwright-report
+        name: playwright-report-${{ strategy.job-index }}
         path: apps/e2e/playwright-report/
         retention-days: 30

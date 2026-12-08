@@ -189,6 +189,16 @@ const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
   },
 ];
 
+// CI chia việc (e2e.yml): E2E_SPLIT=main chạy mọi project trừ chuỗi ghi DB (chia shard được); E2E_SPLIT=db chạy riêng chuỗi đó trên runner và DB của nó,
+// nên không cần dependencies (để nguyên thì shard nào dính project DB sẽ chạy lại toàn bộ web khách trước).
+const isDbProject = (p: { testMatch?: unknown }) => DB_SPECS.includes(p.testMatch as RegExp);
+const splitProjects =
+  process.env.E2E_SPLIT === 'main'
+    ? allProjects.filter((p) => !isDbProject(p))
+    : process.env.E2E_SPLIT === 'db'
+      ? allProjects.filter(isDbProject).map((p) => ({ ...p, dependencies: [] }))
+      : allProjects;
+
 export default defineConfig({
   testDir: './tests',
   // Project nào tự đặt testIgnore thì thay hẳn dòng này, nên các project đó gộp VISUAL_TOUR vào danh sách của mình.
@@ -198,7 +208,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 1,
   workers: process.env.CI ? 1 : undefined,
-  reporter: 'html',
+  // CI cần dòng lỗi trong log: chỉ 'html' thì job bị huỷ hoặc đỏ không để lại tên ca nào.
+  reporter: process.env.CI ? [['line'], ['html', { open: 'never' }]] : 'html',
   use: {
     baseURL: WEB_URL, // Web Admin là default base
     trace: 'on-first-retry',
@@ -217,5 +228,5 @@ export default defineConfig({
       ? allProjects.filter((p) => p.name?.startsWith('Web '))
       : webAdminOnly
         ? allProjects.filter((p) => p.name === 'Web Admin')
-        : allProjects,
+        : splitProjects,
 });
