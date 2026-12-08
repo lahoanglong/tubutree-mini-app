@@ -178,6 +178,24 @@ describe('sitemap', () => {
     }
   });
 
+  it('/thuc-pham và /hoa-tuoi chỉ vào sitemap khi cờ khu tương ứng bật (cờ tắt thì trang 404, không nộp URL không có)', async () => {
+    const cfg = (body: unknown) => (path: string) => Promise.resolve(path === '/config/public' ? body : []);
+    http.get.mockImplementation(cfg({ foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' }, zoneCards: [{ key: 'food', slug: 'cho-deli' }], flowerZoneEnabled: true }));
+    const on = await sitemap();
+    expect(entryOf(on, '/thuc-pham')).toMatchObject({ url: 'https://tubutree.com/thuc-pham', changeFrequency: 'weekly' });
+    expect(entryOf(on, '/hoa-tuoi')).toMatchObject({ url: 'https://tubutree.com/hoa-tuoi', changeFrequency: 'weekly' });
+    http.get.mockImplementation(cfg({ ...({ foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' }, zoneCards: [{ key: 'food', slug: 'cho-deli' }], flowerZoneEnabled: true }), flowerZoneEnabled: false }));
+    const half = await sitemap();
+    expect(entryOf(half, '/thuc-pham')).toBeDefined();
+    expect(entryOf(half, '/hoa-tuoi')).toBeUndefined();
+    for (const body of [{}, null]) {
+      http.get.mockImplementation(cfg(body));
+      const off = await sitemap();
+      expect(entryOf(off, '/thuc-pham')).toBeUndefined();
+      expect(entryOf(off, '/hoa-tuoi')).toBeUndefined();
+    }
+  });
+
   it('/vuon-xanh/chon-chuan-xanh: lỗi lúc build hay 404 (API cũ) thì không nộp, lỗi tạm lúc chạy thì ném (Next giữ bản trước)', async () => {
     const actual = await vi.importActual<typeof import('@/lib/route-map')>('@/lib/route-map');
     const PATH = '/game/matcher/status';

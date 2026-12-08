@@ -2,6 +2,9 @@ import type { MetadataRoute } from 'next';
 import { CASHBACK_ENABLED } from '@tubutree/app-core/features';
 import { MATCHER_PATH } from '@tubutree/app-core/game-mini/matcher';
 import { getMatcherStatus, matcherOn } from '@tubutree/app-core/game-mini/matcher-status';
+import { getPublicConfig } from '@tubutree/app-core/api/config';
+import { FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
+import { foodZonePageOf } from '@tubutree/app-core/food-zone';
 import { fetchRefillLanding, REFILL_LANDING_PATH, refillLandingRows } from '@tubutree/app-core/refill/refill-landing';
 import { NOINDEX_PUBLIC_PATHS, SITE_URL } from '@/lib/site';
 import { publicStaticRoutes } from '@/lib/route-map';
@@ -164,6 +167,20 @@ async function matcherIndexed(): Promise<boolean> {
 }
 
 /**
+ * Hai khu hàng tươi (/thuc-pham, /hoa-tuoi) chỉ có trang khi cờ khu bật; cờ tắt thì trang là 404, nên không nộp URL đó. Đọc cờ với hạn 60 giây như
+ * trang (tắt cờ thì sitemap không giữ URL thêm cả giờ). Lúc build API chưa chạy hoặc API cũ chưa có cấu hình: không nộp; lỗi tạm lúc chạy thì ném.
+ */
+async function zonesIndexed(): Promise<{ food: boolean; flower: boolean }> {
+  try {
+    const cfg = await getPublicConfig(createServerHttp({ revalidate: 60 }));
+    return { food: foodZonePageOf(cfg) !== null, flower: cfg?.flowerZoneEnabled === true };
+  } catch (err) {
+    if (err instanceof ApiNotFoundError || process.env.NEXT_PHASE === 'phase-production-build') return { food: false, flower: false };
+    throw err;
+  }
+}
+
+/**
  * Trang chính sách có nội dung đã duyệt (cùng quy tắc với generateMetadata của /chinh-sach/[loai]: `content === null` thì trang noindex nên không nộp).
  * Lúc `next build` dùng đúng lối thoát của getProducts/getBrands: API trả lời thì nộp ngay cả các trang (sitemap đủ URL từ lúc deploy, không chờ
  * `revalidate` 1 giờ); API chưa lên (ApiUnavailableError) thì bỏ riêng trang đó thay vì làm hỏng bản build. Lúc chạy lỗi vẫn nổi lên để Next giữ bản trước.
@@ -217,6 +234,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (route === MATCHER_PATH && !matcherIndexOn) continue;
     base.push({ url: `${SITE_URL}${route}`, changeFrequency: 'weekly', priority: 0.6 });
   }
+  const zones = await zonesIndexed();
+  if (zones.food) base.push({ url: `${SITE_URL}/thuc-pham`, changeFrequency: 'weekly', priority: 0.7 });
+  if (zones.flower) base.push({ url: `${SITE_URL}${FLOWER_ZONE_PATH}`, changeFrequency: 'weekly', priority: 0.7 });
   // Trang chỉ có trên web nên không nằm trong route-map.
   base.push({ url: `${SITE_URL}${CHANNELS_PATH}`, changeFrequency: 'monthly', priority: 0.5 });
   // Cẩm nang: trang danh sách chỉ nộp khi có bài (trang rỗng không đáng lập chỉ mục); mỗi bài đã đăng một URL, `lastmod` là lần sửa
