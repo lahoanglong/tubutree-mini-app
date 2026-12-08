@@ -10,8 +10,8 @@
  */
 import { PrismaClient } from '@prisma/client';
 import { ChodeliMenuClient } from './chodeli-client';
-import { DbTargetError, guardDbTarget, guardedPrismaOptions } from '../../common/db-target-guard';
-import { safeErrorText } from '../../common/prisma-log-safe';
+import { DbTargetError, guardDbTarget, guardedPrismaOptions } from '../../../common/db-target-guard';
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { ChodeliSyncError, ChodeliSyncService, type ChodeliConfigReader } from './chodeli-sync.service';
 
 function target(): string {

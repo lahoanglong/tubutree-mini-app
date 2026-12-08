@@ -8,7 +8,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { AnthropicClient } from '../../ai-advisor/anthropic.client';
-import { safeErrorText } from '../../common/prisma-log-safe';
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { ChodeliMenuClient } from './chodeli-client';
 import { B2C_DEFAULT_LIMIT, curateB2c, selectB2cSources, type B2cDraft } from './chodeli-b2c';
 
