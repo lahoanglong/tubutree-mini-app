@@ -13,7 +13,7 @@ import { CatalogAuditService } from './catalog-audit.service';
 import { CopyApproveService } from './copy-approve.service';
 import { CopyDraftService } from './copy-draft.service';
 import { IngredientEnrichService } from './ingredient-enrich.service';
-import { PRICE_SHEET_PREVIEW_MAX_CHARS, PriceSheetPreviewService } from './price-sheet-preview.service';
+import { PriceSheetPreviewService } from './price-sheet-preview.service';
 import { SEO_APPLY_MAX_BATCH, SeoEnrichService, type SeoApplyItem } from './seo-enrich.service';
 
 /** Bảng giá của chủ dán vào dạng CSV. Dài hay thiếu cột thì service trả 400 kèm lý do; ở đây chỉ chặn vượt trần thô. */
