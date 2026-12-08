@@ -711,6 +711,31 @@ describe('admin/page — tab Tổng quan', () => {
     expect(container.querySelector('table')!.closest('[role="region"]')!.className).toContain('hidden sm:block');
   });
 
+  it('thẻ "Giữ chân khách" nằm ở tab Tổng quan, chỉ GET theo kỳ 30 ngày, và nút "Mở Mã giảm giá" mở tab Mã giảm giá', async () => {
+    const api = mockFetch({
+      '/admin/customer-retention': {
+        body: {
+          generatedAt: '2026-12-08T03:00:00.000Z',
+          days: 30,
+          orders: { orders: 4, customers: 3, returningCustomers: 1, returningOrders: 2, returningOrdersWithVoucher: 1, newOrders: 2, newOrdersWithVoucher: 0, couponDiscountTotal: 20000, truncated: false },
+          memberPricing: { enabled: false, cartsWithAutoCoupon: 0 },
+          refill: { remindersSent: 0, remindersReordered: 0, wasteCompleted: 0, wasteCompletedCustomers: 0, pointsAwarded: 0 },
+          topVouchers: [{ code: 'TUBU1212', title: null, uses: 2 }],
+        },
+      },
+    });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const { container } = await mount();
+    await waitFor(() => (container.textContent ?? '').includes('TUBU1212'));
+    expect(container.textContent).toContain('Giữ chân khách');
+    const calls = api.calls.filter((c) => c.url.includes('/admin/customer-retention'));
+    expect(calls[0]!.url).toContain('days=30');
+    expect(calls.every((c) => (c.init?.method ?? 'GET') === 'GET')).toBe(true);
+    click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Mở Mã giảm giá')!);
+    await flush();
+    expect(window.location.search).toContain('tab=coupons');
+  });
+
   it('W89-01 — thẻ "Sẵn sàng chiến dịch và AI" nằm ở tab Tổng quan, chỉ GET, và nút "Mở Combo" mở tab Combo', async () => {
     const api = mockFetch({
       '/admin/campaign-readiness': {

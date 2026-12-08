@@ -1,7 +1,7 @@
 import { test as base, expect, type Request, type Route } from '@playwright/test';
 import { waitForHydrationAfterGoto } from './hydrate';
 import { captureByPathname, installVisualMode, recordTourUnmocked } from './visual';
-import type { AuthUser, CampaignReadinessDto, ExternalClaimFunnel, GoodwillCreditList, LoginResponse, OrderDTO, WasteMeDTO } from '@tubutree/shared-types';
+import type { AuthUser, CampaignReadinessDto, CustomerRetentionDto, ExternalClaimFunnel, GoodwillCreditList, LoginResponse, OrderDTO, WasteMeDTO } from '@tubutree/shared-types';
 import type { MeProfile, NewCustomerOffer } from '../../../miniapp/src/services/account-api';
 import type { CartSummary, PublicConfig } from '../../../miniapp/src/services/shop-api';
 
@@ -449,6 +449,15 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         priceAnomalies: { thresholdVnd: 1000, scanned: 0, flagged: 0, lowPrice: 0, invalidDiscount: 0, customerFacing: 0, publicProductsLowBasePrice: 0 },
         ai: { enabled: true, selectedProvider: null, providerInUse: null, providerOrder: [], model: null, keyConfigured: false, gatewayInUse: false, available: false },
       } satisfies CampaignReadinessDto);
+      // Tab Tổng quan chỉ số (admin) đọc thẻ "Giữ chân khách" mỗi lần mở và mỗi lần đổi kỳ xem: mặc định chưa có đơn nào.
+      api.fallback('GET', '/admin/customer-retention', {
+        generatedAt: '2026-12-08T03:00:00.000Z',
+        days: 30,
+        orders: { orders: 0, customers: 0, returningCustomers: 0, returningOrders: 0, returningOrdersWithVoucher: 0, newOrders: 0, newOrdersWithVoucher: 0, couponDiscountTotal: 0, truncated: false },
+        memberPricing: { enabled: false, cartsWithAutoCoupon: 0 },
+        refill: { remindersSent: 0, remindersReordered: 0, wasteCompleted: 0, wasteCompletedCustomers: 0, pointsAwarded: 0 },
+        topVouchers: [],
+      } satisfies CustomerRetentionDto);
       // Tab "Kế hoạch nhập hàng" ở /admin/doi-soat-kho?tab=nhap-hang đọc bảng đề xuất mỗi lần mở: mặc định chưa có biến thể nào cần nhập.
       api.fallback('GET', '/admin/restock-planner', {
         generatedAt: '2026-11-24T01:00:00.000Z',

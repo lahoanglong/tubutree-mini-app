@@ -45,6 +45,7 @@ export * from './goodwill';
 export * from './noel-metrics';
 export * from './quantity-tier';
 export * from './campaign-readiness';
+export * from './customer-retention';
 export * from './product-facets';
 export * from './wishlist-saved-price';
 export * from './money-rate';
