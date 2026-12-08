@@ -14,13 +14,18 @@ export const ARTICLE_SLOT_SHELF = 'guide_article';
  * thêm giỏ ngay (đường giỏ nhanh chung: một phân loại còn hàng thì thêm thẳng, nhiều thì mở bảng chọn, hết hàng thì báo), thẻ vẫn mở trang sản phẩm.
  * `position` đếm từ 1 theo thứ tự thẻ trong bài.
  */
-export function ArticleProductSlot({ product, position }: { product: ProductCardData; position: number }) {
+export function ArticleProductSlot({ product, position, hint }: { product: ProductCardData; position: number; hint?: string }) {
   const router = useRouter();
   // Cẩm nang là trang công khai, phần lớn người đọc chưa đăng nhập: cùng đường giỏ khách với Trang chủ (cờ giỏ khách bật thì vào giỏ trình duyệt, tắt thì nhớ món rồi sang đăng nhập).
   const guest = useMemo(() => ({ login: guestQuickAddLogin(router) }), [router]);
   const { quickAdd, feedback } = useQuickAdd('pdp', ['article-product-slot', product.slug], { guest });
   return (
     <div style={{ margin: 'var(--space-stack-lg) 0 0' }} data-testid="article-product-slot">
+      {hint && (
+        <p data-testid="article-slot-hint" className="m-0" style={{ fontSize: 'var(--type-caption-size)', lineHeight: 'var(--type-caption-lh)', fontWeight: 700, color: 'var(--color-text-secondary)', margin: '0 0 var(--space-stack-xs)' }}>
+          {hint}
+        </p>
+      )}
       <ProductCard
         product={product}
         variant="line"

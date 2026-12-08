@@ -2,6 +2,7 @@ import { createElement, Fragment, type CSSProperties, type ReactNode } from 'rea
 import { parseArticleHtml, type ArticleNode, type ArticleTag } from '@tubutree/shared-types';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { splitProductTokens } from '@tubutree/app-core/content/article-product-tokens';
+import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { headingIndex } from '@/lib/article-reader';
 import { ArticleImage } from './article-image';
 import { ArticleProductSlot } from './article-product-slot';
@@ -82,19 +83,59 @@ function renderNodes(nodes: readonly ArticleNode[], keyPrefix: string, idOf: Rea
   });
 }
 
+/** Bài dài (từ 3 tiêu đề mục) mà biên tập chưa chèn thẻ nào: đặt tối đa 2 sản phẩm gắn kèm bài trước tiêu đề mục thứ 3 và thứ 5, kèm chữ "Gợi ý hữu ích". Bài ngắn thì không chèn (thẻ sẽ đè lên phần kết). */
+const AUTO_SLOT_BEFORE_H2 = [3, 5] as const;
+
+type AutoPart = { nodes: readonly ArticleNode[] } | { product: ProductCardData };
+
+function autoSlots(nodes: readonly ArticleNode[], suggested: readonly ProductCardData[]): AutoPart[] | null {
+  const h2 = nodes.filter((n) => n.type === 'el' && n.tag === 'h2').length;
+  if (h2 < AUTO_SLOT_BEFORE_H2[0]) return null;
+  const parts: AutoPart[] = [];
+  let chunk: ArticleNode[] = [];
+  let seen = 0;
+  let used = 0;
+  for (const n of nodes) {
+    if (n.type === 'el' && n.tag === 'h2') {
+      seen += 1;
+      const product = (AUTO_SLOT_BEFORE_H2 as readonly number[]).includes(seen) ? suggested[used] : undefined;
+      if (product) {
+        used += 1;
+        if (chunk.length) parts.push({ nodes: chunk });
+        chunk = [];
+        parts.push({ product });
+      }
+    }
+    chunk.push(n);
+  }
+  if (chunk.length) parts.push({ nodes: chunk });
+  return used > 0 ? parts : null;
+}
+
 /**
  * Thân bài Cẩm nang, vẽ ở máy chủ từ HTML đã lưu. HTML được đọc lại qua `parseArticleHtml` (danh sách thẻ và thuộc tính cho phép) rồi dựng bằng React:
  * chữ và thuộc tính đều được React thoát, không dùng dangerouslySetInnerHTML, nên dù dữ liệu trong DB bị sửa tay cũng không chạy được mã.
  * Đoạn chỉ có `{{product:<slug>}}` thành thẻ sản phẩm lấy từ `products` (theo slug). Slug không có trong `products` (ẩn, ngừng bán, chưa tải được) thì bỏ cả đoạn:
  * không để lại chữ `{{product:…}}` hay chỗ trống.
  */
-export function ArticleBody({ html, products }: { html: string; products?: ReadonlyMap<string, ProductCardData> }) {
+export function ArticleBody({ html, products, suggested }: { html: string; products?: ReadonlyMap<string, ProductCardData>; suggested?: readonly ProductCardData[] }) {
   let slot = 0;
   const nodes = parseArticleHtml(html);
   const { idOf } = headingIndex(nodes);
+  const blocks = splitProductTokens(nodes);
+  const auto = blocks.every((b) => b.kind === 'nodes') && suggested && suggested.length > 0 ? autoSlots(blocks.flatMap((b) => (b.kind === 'nodes' ? b.nodes : [])), suggested) : null;
+  if (auto) {
+    return (
+      <div data-testid="article-body">
+        {auto.map((part, i) =>
+          'nodes' in part ? <Fragment key={i}>{renderNodes(part.nodes, `n${i}.`, idOf)}</Fragment> : <ArticleProductSlot key={i} product={part.product} position={++slot} hint={fillCopy('guide.slotHint')} />,
+        )}
+      </div>
+    );
+  }
   return (
     <div data-testid="article-body">
-      {splitProductTokens(nodes).map((block, i) => {
+      {blocks.map((block, i) => {
         if (block.kind === 'nodes') return <Fragment key={i}>{renderNodes(block.nodes, `n${i}.`, idOf)}</Fragment>;
         const product = products?.get(block.slug);
         return product ? <ArticleProductSlot key={i} product={product} position={++slot} /> : null;

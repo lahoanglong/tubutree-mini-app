@@ -6,6 +6,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useAuthPhase } from '@/lib/auth-phase';
 import {
   COMMENT_MAX_LENGTH,
+  COMMENT_REACTIONS,
   COMMENT_REPORT_REASONS,
   commentLengthState,
   deleteComment,
@@ -16,6 +17,7 @@ import {
   reportComment,
   setCommentLike,
   type CommentPage,
+  type CommentReaction,
   type CommentReportReason,
   type CommentSort,
   type PublicComment,
@@ -36,8 +38,8 @@ const link = 'inline-flex min-h-11 items-center px-2 text-sm font-semibold text-
 type Notice = { kind: 'ok' | 'error'; text: string } | null;
 
 /** Một ô viết (bình luận gốc hoặc trả lời): chữ giữ nguyên khi lỗi, xoá khi gửi được. `parentId` chỉ có ở trả lời. */
-function Composer({ slug, parentId, onDone, onCancel }: { slug: string; parentId?: string; onDone: (status: 'PUBLISHED' | 'PENDING') => void; onCancel?: () => void }) {
-  const [text, setText] = useState('');
+function Composer({ slug, parentId, initial = '', onDone, onCancel }: { slug: string; parentId?: string; initial?: string; onDone: (status: 'PUBLISHED' | 'PENDING') => void; onCancel?: () => void }) {
+  const [text, setText] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const state = commentLengthState(text);
@@ -60,6 +62,7 @@ function Composer({ slug, parentId, onDone, onCancel }: { slug: string; parentId
     <div className="flex flex-col gap-2">
       <textarea
         data-comment-composer={parentId ?? 'root'}
+        autoFocus={!!parentId}
         aria-label={parentId ? C.replyPlaceholder : C.placeholder}
         placeholder={parentId ? C.replyPlaceholder : C.placeholder}
         value={text}
@@ -127,28 +130,38 @@ function ReportForm({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
+/** Số cảm xúc đang hiện của một loại: số máy chủ trả, trừ lượt cũ của chính khách, cộng lượt hiện tại (khách vừa đổi chưa tải lại). */
+const shownCount = (c: PublicComment, kind: CommentReaction, serverMine: CommentReaction | null, mine: CommentReaction | null): number =>
+  Math.max(0, (c.reactions?.[kind] ?? 0) - (serverMine === kind ? 1 : 0) + (mine === kind ? 1 : 0));
+
 interface RowProps {
   c: PublicComment;
   slug: string;
   authed: boolean;
+  /** Id bình luận gốc của nhánh: trả lời một trả lời vẫn nối vào gốc (cây hai tầng như báo lớn), kèm "@tên". */
+  rootId: string;
   isReply?: boolean;
-  liked: boolean;
-  count: number;
+  mineOf: (id: string) => { now: CommentReaction | null; server: CommentReaction | null };
   own: ReadonlySet<string>;
-  onLike: (id: string, on: boolean) => void;
+  onReact: (id: string, kind: CommentReaction) => void;
   onPosted: (status: 'PUBLISHED' | 'PENDING', inline?: boolean) => void;
   onDeleted: (id: string) => void;
-  /** Lỗi của lần Thích vừa rồi, chỉ truyền cho đúng bình luận bị lỗi: đầu khối có thể đã ngoài tầm nhìn. */
+  /** Lỗi của lần chạm cảm xúc vừa rồi, chỉ truyền cho đúng bình luận bị lỗi: đầu khối có thể đã ngoài tầm nhìn. */
   likeError: { id: string; text: string } | null;
-  likeOf: (c: PublicComment) => { liked: boolean; count: number };
 }
 
-function CommentRow({ c, slug, authed, isReply, liked, count, own, onLike, onPosted, onDeleted, likeError, likeOf }: RowProps) {
+const REPLIES_SHOWN = 2;
+
+function CommentRow({ c, slug, authed, rootId, isReply, mineOf, own, onReact, onPosted, onDeleted, likeError }: RowProps) {
   const [mode, setMode] = useState<'reply' | 'report' | 'delete' | null>(null);
+  const [allReplies, setAllReplies] = useState(false);
   // Lời xác nhận của câu trả lời nằm ở đây, không ở đầu khối: ô trả lời đóng ngay nên khách phải thấy kết quả tại chỗ.
   const [sent, setSent] = useState<string | null>(null);
   const [delBusy, setDelBusy] = useState(false);
   const [delError, setDelError] = useState<string | null>(null);
+  const mine = mineOf(c.id);
+  const hidden = allReplies ? 0 : Math.max(0, c.replies.length - REPLIES_SHOWN);
+  const shown = hidden > 0 ? c.replies.slice(0, REPLIES_SHOWN) : c.replies;
   const confirmDelete = async () => {
     if (delBusy) return;
     setDelBusy(true);
@@ -175,11 +188,28 @@ function CommentRow({ c, slug, authed, isReply, liked, count, own, onLike, onPos
       </div>
       <p className="m-0 whitespace-pre-wrap break-words text-sm text-stone-800" style={{ overflowWrap: 'anywhere' }}>{c.body}</p>
       <div className="flex flex-wrap items-center">
-        <button type="button" data-like={c.id} aria-pressed={liked} disabled={!authed} className={`${link} ${liked ? 'text-forest-700' : ''}`} onClick={() => onLike(c.id, !liked)}>
-          {liked ? C.liked : C.like}
-          {count > 0 ? ` · ${count.toLocaleString('vi-VN')}` : ''}
-        </button>
-        {authed && !isReply && (
+        <div role="group" aria-label={C.reactionsAria} className="flex items-center">
+          {COMMENT_REACTIONS.map((k) => {
+            const on = mine.now === k;
+            const n = shownCount(c, k, mine.server, mine.now);
+            return (
+              <button
+                key={k}
+                type="button"
+                {...(k === 'like' ? { 'data-like': c.id } : { 'data-react': `${c.id}:${k}` })}
+                aria-pressed={on}
+                aria-label={`${C.reactionLabel[k]}${n > 0 ? `, ${n}` : ''}`}
+                disabled={!authed}
+                className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1 px-1.5 text-sm font-semibold ${on ? 'text-forest-700' : 'text-stone-700'}`}
+                onClick={() => onReact(c.id, k)}
+              >
+                <span aria-hidden style={{ opacity: on || authed ? 1 : 0.6 }}>{C.reactionEmoji[k]}</span>
+                {n > 0 && <span>{n.toLocaleString('vi-VN')}</span>}
+              </button>
+            );
+          })}
+        </div>
+        {authed && (
           <button type="button" className={link} onClick={() => { setSent(null); setMode(mode === 'reply' ? null : 'reply'); }}>{C.reply}</button>
         )}
         {authed && (
@@ -192,7 +222,7 @@ function CommentRow({ c, slug, authed, isReply, liked, count, own, onLike, onPos
       {likeError?.id === c.id && <p role="alert" className={`m-0 ${ui.error}`}>{likeError.text}</p>}
       {sent && <p role="status" className="m-0 text-sm text-stone-700">{sent}</p>}
       {mode === 'reply' && (
-        <Composer slug={slug} parentId={c.id} onCancel={() => setMode(null)} onDone={(st) => { setMode(null); setSent(st === 'PENDING' ? C.pending : C.posted); onPosted(st, true); }} />
+        <Composer slug={slug} parentId={rootId} initial={isReply ? `@${c.author} ` : ''} onCancel={() => setMode(null)} onDone={(st) => { setMode(null); setSent(st === 'PENDING' ? C.pending : C.posted); onPosted(st, true); }} />
       )}
       {mode === 'report' && <ReportForm id={c.id} onClose={() => setMode(null)} />}
       {mode === 'delete' && (
@@ -207,10 +237,15 @@ function CommentRow({ c, slug, authed, isReply, liked, count, own, onLike, onPos
       )}
       {c.replies.length > 0 && (
         <div className="mt-2 flex flex-col gap-3 border-l-2 border-stone-200 pl-3">
-          {c.replies.map((r) => {
-            const l = likeOf(r);
-            return <CommentRow key={r.id} c={r} slug={slug} authed={authed} isReply liked={l.liked} count={l.count} own={own} onLike={onLike} onPosted={onPosted} onDeleted={onDeleted} likeError={likeError} likeOf={likeOf} />;
-          })}
+          {shown.map((r) => (
+            <CommentRow key={r.id} c={r} slug={slug} authed={authed} rootId={rootId} isReply mineOf={mineOf} own={own} onReact={onReact} onPosted={onPosted} onDeleted={onDeleted} likeError={likeError} />
+          ))}
+          {hidden > 0 && (
+            <button type="button" className={`${link} self-start`} onClick={() => setAllReplies(true)}>{C.moreReplies(hidden)}</button>
+          )}
+          {allReplies && c.replies.length > REPLIES_SHOWN && (
+            <button type="button" className={`${link} self-start`} onClick={() => setAllReplies(false)}>{C.hideReplies}</button>
+          )}
         </div>
       )}
     </div>
@@ -229,7 +264,7 @@ export function ArticleComments({ slug }: { slug: string }) {
   const commentsOn = useArticleCommentsEnabled();
   const [sort, setSort] = useState<CommentSort>('new');
   const [notice, setNotice] = useState<Notice>(null);
-  const [likes, setLikes] = useState<Record<string, { liked: boolean; count: number }>>({});
+  const [reacted, setReacted] = useState<Record<string, CommentReaction | null>>({});
   const [likeError, setLikeError] = useState<{ id: string; text: string } | null>(null);
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
 
@@ -258,11 +293,13 @@ export function ArticleComments({ slug }: { slug: string }) {
     .flatMap((p) => p?.items ?? [])
     .filter((c) => (seen.has(c.id) || removed.has(c.id) ? false : (seen.add(c.id), true)))
     .map((c) => ({ ...c, replies: c.replies.filter((x) => !removed.has(x.id)) }));
-  const mineSet = new Set(mineQ.data?.liked ?? []);
   const ownSet = new Set(mineQ.data?.own ?? []);
-  const likeOf = (c: PublicComment) => likes[c.id] ?? { liked: mineSet.has(c.id), count: c.likeCount };
+  const serverMine = (id: string): CommentReaction | null => mineQ.data?.reactions?.[id] ?? (mineQ.data?.liked.includes(id) ? 'like' : null);
+  const mineOf = (id: string) => ({ server: serverMine(id), now: id in reacted ? (reacted[id] ?? null) : serverMine(id) });
 
   const refresh = () => {
+    setReacted({});
+    void qc.invalidateQueries({ queryKey: ['article-comments-mine', slug] });
     void qc.invalidateQueries({ queryKey: ['article-comments', slug] });
     void qc.invalidateQueries({ queryKey: ['article-comments-counts'] });
   };
@@ -279,11 +316,13 @@ export function ArticleComments({ slug }: { slug: string }) {
     void qc.invalidateQueries({ queryKey: ['article-comments-mine', slug] });
     refresh();
   };
-  const onLike = async (id: string, on: boolean) => {
+  const onReact = async (id: string, kind: CommentReaction) => {
     setLikeError(null);
+    const cur = mineOf(id).now;
     try {
-      const r = await setCommentLike(coreHttp, id, on);
-      setLikes((m) => ({ ...m, [id]: { liked: r.liked, count: r.count } }));
+      // Chạm lại đúng cảm xúc đang chọn = bỏ; chạm loại khác = đổi loại.
+      const r = await setCommentLike(coreHttp, id, cur !== kind, kind === 'like' ? undefined : kind);
+      setReacted((m) => ({ ...m, [id]: r.liked ? (r.kind ?? kind) : null }));
     } catch (e) {
       setLikeError({ id, text: actionErrorText(e) });
     }
@@ -323,10 +362,9 @@ export function ArticleComments({ slug }: { slug: string }) {
         <p className="mt-4 text-sm text-stone-600">{C.empty}</p>
       ) : (
         <div className="mt-4 flex flex-col gap-5">
-          {items.map((c) => {
-            const l = likeOf(c);
-            return <CommentRow key={c.id} c={c} slug={slug} authed={authed} liked={l.liked} count={l.count} own={ownSet} onLike={onLike} onPosted={onPosted} onDeleted={onDeleted} likeError={likeError} likeOf={likeOf} />;
-          })}
+          {items.map((c) => (
+            <CommentRow key={c.id} c={c} slug={slug} authed={authed} rootId={c.id} mineOf={mineOf} own={ownSet} onReact={onReact} onPosted={onPosted} onDeleted={onDeleted} likeError={likeError} />
+          ))}
         </div>
       )}
       {listQ.isError && (

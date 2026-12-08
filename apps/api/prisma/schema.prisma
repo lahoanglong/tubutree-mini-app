@@ -4023,6 +4023,8 @@ model ArticleCommentLike {
   comment   ArticleComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
   userId    String
   user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// like | love | thanks (một cảm xúc mỗi khách mỗi bình luận).
+  kind      String         @default("like") @db.VarChar(12)
   createdAt DateTime       @default(now())
 
   @@unique([commentId, userId])

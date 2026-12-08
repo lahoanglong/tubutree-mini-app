@@ -140,7 +140,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
           />
         )}
         <ArticleToc headings={articleHeadings(a.bodyHtml)} />
-        <ArticleBody html={a.bodyHtml} products={slotProducts} />
+        <ArticleBody html={a.bodyHtml} products={slotProducts} suggested={a.products} />
         <ArticleFaq items={a.faq ?? []} />
         <ArticleSources items={a.sources ?? []} />
         <p

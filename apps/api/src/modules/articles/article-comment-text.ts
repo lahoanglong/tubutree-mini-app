@@ -6,7 +6,7 @@ import { containsBannedContent, DEFAULT_BANNED_KEYWORDS, LINK_WHITELIST_DOMAINS 
 export const COMMENT_MIN = 2;
 export const COMMENT_MAX = 1000;
 
-export type CommentHold = 'banned' | 'link' | null;
+export type CommentHold = 'banned' | 'link' | 'spam' | null;
 
 const HTML_TAG = /<\/?[a-z!][^>]*>/gi;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
@@ -58,6 +58,18 @@ function hasForeignBareDomain(text: string): boolean {
   return false;
 }
 
+/** Dấu hiệu chữ rác của người gõ lung tung hay bot: một ký tự lặp từ 8 lần ("aaaaaaaa", "!!!!!!!!"), một từ lặp liền từ 5 lần, hoặc viết hoa gần hết một đoạn dài (từ 20 chữ cái). Không từ chối, chỉ giữ chờ duyệt. */
+export function looksLikeSpam(text: string): boolean {
+  if (/(\S)\1{7,}/u.test(text)) return true;
+  if (/(?:^|\s)(\S{2,})(?:\s+\1){4,}(?=\s|$)/iu.test(text)) return true;
+  const letters = text.match(/\p{L}/gu) ?? [];
+  if (letters.length >= 20) {
+    const upper = letters.filter((ch) => ch !== ch.toLowerCase()).length;
+    if (upper / letters.length >= 0.8) return true;
+  }
+  return false;
+}
+
 /** Bỏ thẻ HTML lặp tới khi hết đổi (một lượt không đủ cho thẻ lồng như `<<b>script>`); chữ còn "<" hay ">" lẻ vẫn là chữ thuần, nơi hiển thị thoát ký tự. */
 function stripHtml(text: string): string {
   let out = text;
@@ -90,7 +102,7 @@ export function prepareCommentBody(raw: unknown, bannedKeywords: readonly string
   const spaced = stripHtml(stripped(normalized.replace(VISIBLE_BLANKS, ' ')));
   const wordHit = containsBannedContent(forWords(text), bannedKeywords) || containsBannedContent(forWords(spaced), bannedKeywords);
   const linkHit = containsBannedContent(text, []) || hasForeignBareDomain(text.replace(EMAIL, ' '));
-  const hold: CommentHold = wordHit ? 'banned' : linkHit ? 'link' : null;
+  const hold: CommentHold = wordHit ? 'banned' : linkHit ? 'link' : looksLikeSpam(text) ? 'spam' : null;
   const body = maskPhoneLikeRuns(maskVnPhonesInText(text)).replace(EMAIL, EMAIL_MASK);
   // Che email làm chữ dài ra: kiểm lại độ dài của chữ SẼ LƯU (nếu không Prisma ném lỗi cột VarChar(1000) thành 500).
   if (body.length > COMMENT_MAX) throw tooLong();
