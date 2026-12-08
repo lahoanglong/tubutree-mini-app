@@ -3,7 +3,8 @@ import { RETENTION_ORDER_SCAN_MAX, type CustomerRetentionDto, type RetentionWind
 import { COUNTED_ORDER_WHERE } from '../../common/first-order';
 import { PrismaService } from '../../prisma/prisma.service';
 import { COUPON_SOURCE_MEMBER_AUTO } from '../cart/coupon-source';
-import { MEMBER_PRICE_FLAG } from '../member-pricing/member-pricing.service';
+// Khoá cờ giá thành viên viết lại tại đây: spec cô lập giá thành viên cấm mọi tệp ngoài module đó nhập từ nó (chỉ app.module).
+const MEMBER_PRICE_FLAG = 'pricing.member_price_enabled';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { summarizeOrders } from './customer-retention';
 

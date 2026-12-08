@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { PrismaService } from '../../prisma/prisma.service';
 import { diffPriceSheet, parseSheetCsv, type PriceMismatch } from './price-sheet-diff';
 
@@ -36,7 +37,7 @@ export class PriceSheetPreviewService {
     try {
       sheet = parseSheetCsv(csv);
     } catch (err) {
-      throw new BadRequestException(err instanceof Error ? err.message : 'Bảng giá không đọc được.');
+      throw new BadRequestException(safeErrorText(err) || 'Bảng giá không đọc được.');
     }
     if (sheet.rows.length === 0 && sheet.conflictingSkus.length === 0) {
       throw new BadRequestException('Bảng giá không có dòng nào đọc được. Cần cột SKU và cột giá bán lẻ, mỗi SKU một dòng.');
