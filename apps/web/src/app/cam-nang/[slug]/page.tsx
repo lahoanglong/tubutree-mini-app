@@ -106,7 +106,8 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
   // Hai lần tải độc lập (thẻ sản phẩm giữa bài, link combo Tết) chạy song song: khối combo chỉ có ở bài Tết và không bao giờ ném.
   const [slotProducts, tetCombos] = await Promise.all([loadSlotProducts(a), loadTetComboLinks(createServerHttp({ revalidate }), a.slug)]);
   const cover = articleCover(a);
-  const shopTitle = fillCopy('guide.shopTitle');
+  // Món do máy chủ gợi ý theo từ khoá (biên tập chưa gắn) không được gọi là "Mua chính hãng" như món biên tập chọn.
+  const shopTitle = a.productsSuggested ? fillWebCopy('guide.suggestedTitle') : fillCopy('guide.shopTitle');
   const shopProducts = articleShopProducts(a.products, productTokenSlugs(parseArticleHtml(a.bodyHtml)));
   // "Bài liên quan" chỉ khi mọi bài trong danh sách cùng chủ đề với bài này; thiếu bài cùng chủ đề (API bù bằng bài mới nhất) thì gọi là "Bài khác".
   const relatedTitle = a.topic && a.related.length > 0 && a.related.every((r) => r.topic?.slug === a.topic?.slug) ? READER_COPY.relatedTitle : READER_COPY.moreTitle;

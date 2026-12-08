@@ -127,6 +127,17 @@ describe('/cam-nang/[slug] — trang bài (server)', () => {
     await expect(GuideArticlePage({ params })).rejects.toThrow('503');
   });
 
+  it('sản phẩm do hệ thống gợi ý theo từ khoá (bài chưa gắn món): tiêu đề nói rõ là gợi ý cho chủ đề; biên tập gắn tay thì giữ "Mua chính hãng"', async () => {
+    mocks.get.mockResolvedValueOnce({ ...ARTICLE, products: [card(1)], productsSuggested: true });
+    const sug = await html();
+    const head = sug.querySelector('[data-testid="article-products"] h2')!;
+    expect(head.textContent).toContain('Gợi ý cho chủ đề này');
+    expect(head.textContent).not.toContain('Mua chính hãng');
+    mocks.get.mockResolvedValueOnce({ ...ARTICLE, products: [card(1)] });
+    const manual = await html();
+    expect(manual.querySelector('[data-testid="article-products"] h2')!.textContent).toContain('Mua chính hãng');
+  });
+
   it('khối "Mua chính hãng" bỏ món hết hàng; còn món thì hiện đúng giá của thẻ; hết cả thì quay về link "Mua chính hãng tại Tubu Tree"', async () => {
     mocks.get.mockResolvedValueOnce({ ...ARTICLE, products: [card(1), { ...card(2), inStock: false }] });
     const box = await html();
