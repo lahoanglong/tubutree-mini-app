@@ -6,6 +6,7 @@ import { click, flush, render, selectValue, typeInto, type Rendered } from '@/te
 const mocks = vi.hoisted(() => ({
   getRevenueReport: vi.fn(),
   getSourceReport: vi.fn(),
+  getVerticalFunnel: vi.fn(),
   downloadOrderItemsCsv: vi.fn(),
   downloadOrdersCsv: vi.fn(),
   downloadPitCsv: vi.fn(),
@@ -15,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   downloadAccountingCsv: vi.fn(),
   downloadCtvLinksCsv: vi.fn(),
 }));
-vi.mock('@/lib/admin-reports-client', async (orig) => ({ ...(await orig<typeof import('@/lib/admin-reports-client')>()), getRevenueReport: mocks.getRevenueReport, getSourceReport: mocks.getSourceReport, downloadOrderItemsCsv: mocks.downloadOrderItemsCsv, downloadPitCsv: mocks.downloadPitCsv, downloadPayoutsCsv: mocks.downloadPayoutsCsv, downloadRefundsCsv: mocks.downloadRefundsCsv, downloadPaymentDiscountsCsv: mocks.downloadPaymentDiscountsCsv, downloadAccountingCsv: mocks.downloadAccountingCsv, downloadCtvLinksCsv: mocks.downloadCtvLinksCsv }));
+vi.mock('@/lib/admin-reports-client', async (orig) => ({ ...(await orig<typeof import('@/lib/admin-reports-client')>()), getRevenueReport: mocks.getRevenueReport, getSourceReport: mocks.getSourceReport, getVerticalFunnel: mocks.getVerticalFunnel, downloadOrderItemsCsv: mocks.downloadOrderItemsCsv, downloadPitCsv: mocks.downloadPitCsv, downloadPayoutsCsv: mocks.downloadPayoutsCsv, downloadRefundsCsv: mocks.downloadRefundsCsv, downloadPaymentDiscountsCsv: mocks.downloadPaymentDiscountsCsv, downloadAccountingCsv: mocks.downloadAccountingCsv, downloadCtvLinksCsv: mocks.downloadCtvLinksCsv }));
 vi.mock('@/lib/admin-client', async (orig) => ({ ...(await orig<typeof import('@/lib/admin-client')>()), downloadOrdersCsv: mocks.downloadOrdersCsv }));
 
 let mounted: Rendered[] = [];
@@ -57,6 +58,7 @@ const SOURCES = {
 
 beforeEach(() => {
   mocks.getSourceReport.mockResolvedValue(SOURCES);
+  mocks.getVerticalFunnel.mockResolvedValue({ range: { from: '2026-09-19', to: '2026-10-18', days: 30 }, verticals: [] });
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-10-17T20:00:00Z'));
   mocks.getRevenueReport.mockResolvedValue(REPORT);

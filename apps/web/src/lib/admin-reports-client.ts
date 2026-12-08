@@ -141,3 +141,21 @@ export const downloadRefundsCsv = (r: ReportRange, status?: RefundExportStatus) 
  */
 export const downloadAccountingCsv = (r: ReportRange) =>
   apiDownload(`/admin/reports/accounting-export?${rangeQuery(r)}`, `doi-soat-ke-toan-${r.from}-${r.to}.csv`);
+
+/** `GET /admin/reports/vertical-funnel` (apps/api: foldVerticalFunnel). Chỉ số đếm và tiền, không dữ liệu cá nhân. */
+export type VerticalId = 'household' | 'food' | 'flower' | 'mixed';
+export interface VerticalFunnelRow {
+  vertical: VerticalId;
+  placed: number;
+  confirmed: number;
+  delivered: number;
+  cancelledOrReturned: number;
+  gmv: number;
+  confirmRatePct: number | null;
+  deliverRatePct: number | null;
+}
+export interface VerticalFunnelReport {
+  range: { from: string; to: string; days: number };
+  verticals: VerticalFunnelRow[];
+}
+export const getVerticalFunnel = (r: ReportRange) => apiFetch<VerticalFunnelReport>(`/admin/reports/vertical-funnel?${rangeQuery(r)}`);

@@ -82,6 +82,13 @@ export class AdminReportsController {
     return this.reports.sourceReport(q);
   }
 
+  /** Phễu đơn theo mảng hàng (Gia dụng / Thực phẩm / Hoa / lẫn): đặt, xác nhận, giao xong, huỷ, GMV. Chỉ đọc, không dữ liệu cá nhân. Tối đa 90 ngày, mặc định 30. */
+  @AllowStaff('MARKETING')
+  @Get('vertical-funnel')
+  verticalFunnel(@Query() q: ReportRangeQuery) {
+    return this.reports.verticalFunnelReport(q);
+  }
+
   /** Tỉ lệ bỏ giỏ (chỉ đọc, chỉ số đếm không dữ liệu cá nhân): phễu giỏ → thanh toán → đơn, bước bỏ thanh toán, hiệu quả lượt nhắc. Tối đa 180 ngày, mặc định 30. */
   @AllowStaff('MARKETING')
   @Get('cart-abandonment')

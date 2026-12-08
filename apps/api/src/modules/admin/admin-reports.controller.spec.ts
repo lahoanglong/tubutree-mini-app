@@ -16,6 +16,7 @@ describe('AdminReportsController', () => {
     revenue: ['KE_TOAN'],
     sources: ['MARKETING'],
     cartAbandonment: ['MARKETING'],
+    verticalFunnel: ['MARKETING'],
     reviewFunnel: ['MARKETING'],
     exportOrderItems: ['KE_TOAN'],
     exportTax: ['KE_TOAN'],
