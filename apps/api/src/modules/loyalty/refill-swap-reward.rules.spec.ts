@@ -33,6 +33,11 @@ describe('refillSwapWindow', () => {
     const now = new Date('2026-12-10T03:15:00Z');
     expect(now.getTime() - refillSwapWindow(now, 7).deliveredBefore.getTime()).toBe(7 * 864e5);
     expect(now.getTime() - refillSwapWindow(now, 1).deliveredBefore.getTime()).toBe(3 * 864e5);
+    for (const w of [0, 7, 14, 30, 365]) {
+      const r = refillSwapWindow(now, w);
+      expect(r.deliveredAfter.getTime()).toBeLessThan(r.deliveredBefore.getTime());
+      expect(r.deliveredBefore.getTime() - r.deliveredAfter.getTime()).toBe(11 * 864e5);
+    }
   });
 });
 

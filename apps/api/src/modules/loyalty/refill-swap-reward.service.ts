@@ -32,7 +32,7 @@ interface Candidate {
 
 /**
  * Thưởng Điểm Xanh cho khách châm lại bằng gói Refill (cờ `loyalty.refill_swap_points_enabled`, mặc định TẮT; số điểm ở `loyalty.refill_swap_points`).
- * Mỗi sáng 10:15: đơn bán lẻ ĐÃ GIAO từ 3 tới 14 ngày trước có gói Refill (không phải quà 0đ), mà khách đã nhận chai ghép cặp với gói đó ở đơn trước, chưa trả hàng,
+ * Mỗi sáng 10:15: đơn bán lẻ ĐÃ GIAO đủ hạn đổi/trả (tối thiểu 3 ngày) và không quá 11 ngày sau mốc đó có gói Refill (không phải quà 0đ), mà khách đã nhận chai ghép cặp với gói đó ở đơn trước, chưa trả hàng,
  * chưa có dòng thưởng. Mỗi đơn đúng một dòng điểm (partial unique index `points_transactions_refill_swap_key` chặn trùng kể cả hai instance chạy cùng lúc);
  * mỗi khách tối đa 3 lần trong 30 ngày. Điểm thường (lô STANDARD) có hạn như mọi điểm thưởng; không tính vào xét hạng (không thuộc whitelist `ORDER_DELIVERED`).
  * Không gửi tin nào: khách thấy dòng "Châm lại bằng gói Refill" ở lịch sử điểm.

@@ -6,22 +6,13 @@
  *
  * Needs CHODELI_BASE_URL (Chodeli is only read, GET). Target storefront = system_configs food.chodeli_storefront_id.
  * Exit codes: 0 done, 3 done but not clean: feed rows rejected (bad price/data, duplicate id, sku owned by other, not a plain product) or the switch-off was withheld (their products keep the old price or stay on sale), 2 refused (flag off, storefront not set/invalid, bad arguments), 1 any other failure.
- * Running against a DB that is not this machine needs --allow-remote (coordinator only, owner approved); every --apply needs --confirm-db=<host:port/db> equal to the target label.
+ * Running against a DB that is not this machine needs --allow-remote (coordinator only, owner approved); every --apply needs --confirm-db=<user@host:port/db> equal to the target label.
  */
 import { PrismaClient } from '@prisma/client';
 import { ChodeliMenuClient } from './chodeli-client';
 import { DbTargetError, guardDbTarget, guardedPrismaOptions } from '../../../common/db-target-guard';
 import { safeErrorText } from '../../../common/prisma-log-safe';
 import { ChodeliSyncError, ChodeliSyncService, type ChodeliConfigReader } from './chodeli-sync.service';
-
-function target(): string {
-  try {
-    const u = new URL(process.env.DATABASE_URL ?? '');
-    return `${u.hostname}:${u.port || '5432'}${u.pathname}`;
-  } catch {
-    return '(không đọc được DATABASE_URL)';
-  }
-}
 
 function argOf(name: string): string | undefined {
   const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
@@ -57,7 +48,7 @@ async function main(): Promise<number> {
   }
   const prisma = new PrismaClient(guardedPrismaOptions(dbTarget));
   try {
-    console.log(`DB: ${target()} | chi nhánh: ${branchCode} | chế độ: ${apply ? 'APPLY (ghi thật)' : 'dry-run (không ghi)'}`);
+    console.log(`DB: ${dbTarget.label} | chi nhánh: ${branchCode} | chế độ: ${apply ? 'APPLY (ghi thật)' : 'dry-run (không ghi)'}`);
     const service = new ChodeliSyncService(prisma, reader(prisma), new ChodeliMenuClient(process.env.CHODELI_BASE_URL));
     const s = await service.run({ apply, branchCode });
     const p = s.plan;
