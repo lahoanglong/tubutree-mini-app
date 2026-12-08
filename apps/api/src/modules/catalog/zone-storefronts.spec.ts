@@ -132,7 +132,7 @@ describe('CatalogService.list: gian hàng khu (TB-82)', () => {
   });
 
   it('không có tham số storefront thì không tra gian hàng (không thêm truy vấn)', async () => {
-    const t = build(ON);
+    const t = build({ ...ON, 'zones.flower_enabled': true });
     await t.svc.list({ page: 1, limit: 10 });
     expect(t.storefrontFindFirst).not.toHaveBeenCalled();
   });

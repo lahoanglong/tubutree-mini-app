@@ -1,7 +1,7 @@
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 import { CatalogService } from './catalog.service';
-import { ZONES_ENABLED_KEY, ZONE_STOREFRONTS_KEY } from './zone-storefronts';
+import { ZONES_ENABLED_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_STOREFRONTS_KEY } from './zone-storefronts';
 
 const ZONES = { food: 'sf_food', gifts: 'sf_gifts' };
 const ON = { [ZONES_ENABLED_KEY]: true, [ZONE_STOREFRONTS_KEY]: ZONES };
@@ -99,5 +99,63 @@ describe('gian hàng khu: gợi ý tìm kiếm, facets, đếm danh mục/thươ
     const off = build(null);
     await off.svc.getForYou('u1', { hasOrders: false });
     expect(JSON.stringify(off.findMany.mock.calls)).not.toContain('notIn');
+  });
+});
+
+describe('gian hàng hoa: ẩn khỏi catalog chung khi zones.flower_enabled chưa bật', () => {
+  const FLOWER_HIDE = { OR: [{ storefrontId: null }, { storefrontId: { notIn: ['sf_flower'] } }] };
+  const withFlower = (cfg: Record<string, unknown> | null) => {
+    const t = build(cfg);
+    const prisma = (t.svc as unknown as { prisma: { storefront: { findFirst: jest.Mock } } }).prisma;
+    prisma.storefront = { findFirst: jest.fn().mockResolvedValue({ id: 'sf_flower' }) };
+    return { ...t, findFirst: prisma.storefront.findFirst };
+  };
+
+  it('cờ hoa tắt/thiếu: suggest loại gian hàng hoa dù zones.enabled tắt', async () => {
+    for (const cfg of [{}, { [ZONE_FLOWER_ENABLED_KEY]: false }, { [ZONE_FLOWER_ENABLED_KEY]: 'true' }]) {
+      const t = withFlower(cfg);
+      await t.svc.suggest('hoa hong');
+      expect(t.findMany.mock.calls[0]![0].where.AND).toEqual([{ id: { in: ['p1'] } }, FLOWER_HIDE]);
+    }
+  });
+
+  it('cờ hoa bật: không hỏi DB, không ẩn gì', async () => {
+    const t = withFlower({ [ZONE_FLOWER_ENABLED_KEY]: true });
+    await t.svc.suggest('hoa hong');
+    expect(t.findFirst).not.toHaveBeenCalled();
+    expect(JSON.stringify(t.findMany.mock.calls)).not.toContain('notIn');
+  });
+
+  it('cờ hoa tắt + khu food bật: ẩn cả hai gian hàng', async () => {
+    const t = withFlower(ON);
+    await t.svc.suggest('hoa hong');
+    expect(t.findMany.mock.calls[0]![0].where.AND).toEqual([{ id: { in: ['p1'] } }, { OR: [{ storefrontId: null }, { storefrontId: { notIn: ['sf_food', 'sf_gifts', 'sf_flower'] } }] }]);
+  });
+
+  it('lọc đúng gian hàng hoa khi cờ tắt: vẫn ẩn (Mini/vãng lai không có ô người nhận)', async () => {
+    const t = withFlower({});
+    t.findFirst.mockResolvedValue({ id: 'sf_flower' });
+    await t.svc.list({ page: 1, limit: 10, storefront: 'la-vie-est-belle' } as never);
+    expect(JSON.stringify(t.findMany.mock.calls)).toContain(JSON.stringify(FLOWER_HIDE));
+  });
+
+  it('chưa có gian hàng hoa hoặc đọc lỗi: không ẩn, không ném lỗi', async () => {
+    const t = withFlower({});
+    t.findFirst.mockRejectedValue(new Error('db'));
+    await expect(t.svc.suggest('hoa hong')).resolves.toBeDefined();
+    t.findFirst.mockResolvedValue(null);
+    await t.svc.suggest('hoa hong');
+    expect(JSON.stringify(t.findMany.mock.calls)).not.toContain('notIn');
+  });
+});
+
+describe('gian hàng hoa: nhớ id 60 giây', () => {
+  it('hai lần suggest liền chỉ tra gian hàng hoa một lần', async () => {
+    const t = build({});
+    const prisma = (t.svc as unknown as { prisma: { storefront: { findFirst: jest.Mock } } }).prisma;
+    prisma.storefront = { findFirst: jest.fn().mockResolvedValue({ id: 'sf_flower' }) };
+    await t.svc.suggest('hoa hong');
+    await t.svc.suggest('hoa hong');
+    expect(prisma.storefront.findFirst).toHaveBeenCalledTimes(1);
   });
 });

@@ -6,7 +6,7 @@ import {
   INFERRABLE_CATALOG_BRANDS,
   inferCatalogBrandFromTitle,
   isGenericCatalogBrand,
-  PRODUCT_SLUGS_LIST_MAX, PRODUCT_FACETS, parseFacetList, productFacetKeys, type ProductFacetKeys, type ProductFacetKind } from '@tubutree/shared-types';
+  PRODUCT_SLUGS_LIST_MAX, FLOWER_STOREFRONT_SLUG, PRODUCT_FACETS, parseFacetList, productFacetKeys, type ProductFacetKeys, type ProductFacetKind } from '@tubutree/shared-types';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Prisma, type Category } from '@prisma/client';
@@ -18,6 +18,7 @@ import { activeFlashWhere } from '../flash-sale/flash-active';
 import { flashHiddenReason, readFlashBoundsOrDefault } from '../flash-sale/flash-hidden';
 import { PrismaService } from '../../prisma/prisma.service';
 import { paginated, skipTake } from '../../common/pagination';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { ProductQuery } from './dto/product-query.dto';
 import type { BrandProductsQuery } from './dto/brand-products-query.dto';
 import { foldVietnamese, likeContainsPattern, likePrefixPattern, likeTermPatterns } from './search-text';
@@ -25,7 +26,7 @@ import { SearchMatchService } from './search-match.service';
 import { exactMatch, type TextMatch } from './search-fuzzy';
 import { CRON_TZ } from '../../common/cron-tz';
 import { PUBLIC_PRODUCT_WHERE, isPublicProduct } from './public-product';
-import { ZONES_ENABLED_KEY, ZONE_STOREFRONTS_KEY, zoneExclusionWhere, zoneStorefrontIds } from './zone-storefronts';
+import { ZONES_ENABLED_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_STOREFRONTS_KEY, zoneExclusionWhere, zoneStorefrontIds } from './zone-storefronts';
 import { PUBLIC_VARIATION_WHERE } from './price-hygiene';
 import {
   RESTRICTION_FACTS_SELECT,
@@ -211,6 +212,8 @@ class SoldExternalLostError extends Error {
 @Injectable()
 export class CatalogService {
   private readonly logger = new Logger(CatalogService.name);
+  /** Id gian hàng hoa nhớ 60 giây: đường danh sách mặc định (cờ hoa tắt) không thêm một truy vấn mỗi lần. */
+  private flowerStorefrontMemo: { id: string | null; at: number } | null = null;
 
   // Brands/categories đổi 15 phút/lần qua sync Pancake nhưng đang query DB mỗi request
   // (brands() groupBy toàn bảng products). Cache 60s là đủ tươi mà giảm tải đáng kể.
@@ -773,7 +776,10 @@ export class CatalogService {
       filteredStorefront = await this.storefrontIdOf(query.storefront);
       where.storefrontId = filteredStorefront ?? { in: [] };
     }
-    const zone = zoneExclusionWhere(await this.zoneExcluded(), filteredStorefront);
+    const hidden = await this.zoneExcluded();
+    const flowerOff = await this.flowerOffId();
+    // Khu Hoa khi cờ tắt ẩn kể cả lúc lọc đúng gian hàng đó: Mini và khách vãng lai chưa có ô người nhận nên đặt hoa sẽ bị 400.
+    const zone = zoneExclusionWhere(hidden, filteredStorefront === flowerOff ? null : filteredStorefront);
     if (zone) and.push(zone);
     if (and.length > 0) where.AND = and;
     return channelProductWhere(where);
@@ -782,8 +788,25 @@ export class CatalogService {
   /** Gian hàng khu cần ẩn khỏi danh sách chung: cờ `zones.enabled` là boolean true VÀ `catalog.zone_storefronts` có mã. Còn lại: không ẩn gì. */
   private async zoneExcluded(): Promise<string[]> {
     if (!this.config) return [];
-    if ((await this.config.get<unknown>(ZONES_ENABLED_KEY, false)) !== true) return [];
-    return zoneStorefrontIds(await this.config.get<unknown>(ZONE_STOREFRONTS_KEY, {}));
+    const flowerOff = await this.flowerOffId();
+    const base = (await this.config.get<unknown>(ZONES_ENABLED_KEY, false)) !== true ? [] : zoneStorefrontIds(await this.config.get<unknown>(ZONE_STOREFRONTS_KEY, {}));
+    return flowerOff && !base.includes(flowerOff) ? [...base, flowerOff] : base;
+  }
+
+  /** Id gian hàng hoa khi `zones.flower_enabled` chưa là boolean true (đang phải ẩn), ngược lại null. Cờ bật thì không đọc DB. */
+  private async flowerOffId(): Promise<string | null> {
+    if (!this.config) return null;
+    if ((await this.config.get<unknown>(ZONE_FLOWER_ENABLED_KEY, false)) === true) return null;
+    const now = Date.now();
+    if (this.flowerStorefrontMemo && now - this.flowerStorefrontMemo.at < 60_000) return this.flowerStorefrontMemo.id;
+    try {
+      const row = await this.prisma.storefront.findFirst({ where: { slug: FLOWER_STOREFRONT_SLUG }, select: { id: true } });
+      this.flowerStorefrontMemo = { id: row?.id ?? null, at: now };
+      return row?.id ?? null;
+    } catch (err) {
+      this.logger.warn(`Không đọc được gian hàng hoa để ẩn: ${safeErrorText(err)}`);
+      return null;
+    }
   }
 
   /** Điều kiện ẩn gian hàng khu cho các đường đếm/gợi ý không có bộ lọc gian hàng, kèm hậu tố khoá cache ('' khi không ẩn gì, nên khoá cũ không đổi). */
