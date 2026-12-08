@@ -95,8 +95,8 @@ test.describe('Admin — bàn vận hành đơn (w7-03)', () => {
       await expect(p.locator('[data-payment-deadline]:visible').first()).toContainText('CK');
       // w8-01: số tin MSS đã nhắc chuyển khoản, cạnh quá hạn CK (đơn chờ tiền) và cạnh lý do tự huỷ.
       await expect(p.locator('[data-payment-reminders]:visible')).toHaveText([
-        'MSS đã nhắc CK 2 lần · gần nhất 20:02 18/11/2026',
-        'MSS đã nhắc CK 2 lần · gần nhất 20:02 18/11/2026',
+        'Đã nhắc chuyển khoản 2 lần · gần nhất 20:02 18/11/2026',
+        'Đã nhắc chuyển khoản 2 lần · gần nhất 20:02 18/11/2026',
       ]);
       expect(await noHorizontalOverflow(p)).toBeLessThanOrEqual(0);
       await shot(p, `orders-${vp.tag}`);

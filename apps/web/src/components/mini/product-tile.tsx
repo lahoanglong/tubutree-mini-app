@@ -299,8 +299,8 @@ export function ProductTile({
               <Badge tone={BADGE_TONE[label.kind]} size="sm" style={{ display: 'inline-block', verticalAlign: 'top', margin: '1px 0 0 0', lineHeight: '1rem' }}>
                 {label.text}
               </Badge>
-              {/* Dấu cách thật sau nhãn: chữ nhìn thấy "Tubu chọn Tên" phải khớp tên truy cập (WCAG 2.5.3), khoảng trắng ẩn thì axe không tính. */}
-              {' '}
+              {/* Hàng nhãn riêng (khối): dấu cách thường ở CUỐI khối bị trình duyệt bỏ nên axe không đọc thấy "Tubu chọn Tên" (WCAG 2.5.3, label-content-name-mismatch); dùng dấu cách không ngắt dòng để còn lại. */}
+              {'\u00A0'}
             </span>
           )}
           <Text
