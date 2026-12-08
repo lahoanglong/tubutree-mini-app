@@ -297,6 +297,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   // Máy chủ đọc đúng boolean true (guest-checkout.config.ts); chuỗi "true" sẽ lặng lẽ thành tắt nên chặn ngay lúc lưu.
   'web.guest_checkout_enabled': assertBoolean,
   'catalog.pdp_compare_enabled': assertBoolean,
+  'catalog.pdp_nature_compare_enabled': assertBoolean,
   'web.client_error_report_enabled': assertBoolean,
   'web.nav_labels_v2_enabled': assertBoolean,
   'cart.waiting_card_enabled': assertBoolean,

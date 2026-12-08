@@ -185,6 +185,14 @@ describe('buildPublicConfig — freeshipBoosterEnabled (dải "Thêm 1 món nh�
   });
 });
 
+describe('buildPublicConfig — pdpNatureCompareEnabled', () => {
+  it('mặc định tắt; chỉ boolean true thật mới bật', async () => {
+    expect((await build({})).pdpNatureCompareEnabled).toBe(false);
+    expect((await build({ 'catalog.pdp_nature_compare_enabled': true })).pdpNatureCompareEnabled).toBe(true);
+    for (const v of ['true', 1, null]) expect((await build({ 'catalog.pdp_nature_compare_enabled': v })).pdpNatureCompareEnabled).toBe(false);
+  });
+});
+
 describe('buildPublicConfig — unitPriceEnabled, pdpEtaEnabled (trang chi tiết, tubu-w4-02)', () => {
   it('mặc định tắt; chỉ boolean true thật mới bật', async () => {
     const off = await build({});

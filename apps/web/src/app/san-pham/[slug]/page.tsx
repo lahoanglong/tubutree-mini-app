@@ -50,6 +50,8 @@ import { PdpAddOns, PdpAddOnScope } from './pdp-addons';
 import { PdpBundles } from './pdp-bundles';
 import { compareRows } from './compare-view';
 import { PdpCompare } from './pdp-compare';
+import { PdpNatureCompare } from './pdp-nature-compare';
+import { natureCompareShown } from '@tubutree/app-core/commerce/pdp-nature-compare';
 import { PdpRails } from './pdp-rails';
 import { PdpRebuyRow } from './pdp-rebuy';
 import { PdpLayout } from '@/components/layouts/pdp-layout';
@@ -438,6 +440,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               {hasCompare && (
                 <div className="min-w-0">
                   <PdpCompare data={compare} />
+                </div>
+              )}
+              {natureCompareShown(publicConfig?.pdpNatureCompareEnabled, product) && (
+                <div className="min-w-0 lg:col-span-2">
+                  <PdpNatureCompare />
                 </div>
               )}
               <div className="min-w-0 lg:col-span-2">
