@@ -146,8 +146,25 @@ describe('chu kỳ theo nhóm hàng (w55-01)', () => {
     expect(DEFAULT_REFILL_CADENCE).toEqual({ minDays: 21, maxDays: 30 });
   });
 
-  it('cửa sổ thô phủ hợp mọi chu kỳ: 21 tới 40 ngày', () => {
-    expect([REPURCHASE_DUE_MIN_DAYS, REPURCHASE_DUE_MAX_DAYS]).toEqual([21, 40]);
+  it('cadenceFor theo dung tích: gói càng lớn dùng càng lâu (≤1L giữ nguyên, ≤2L ×1,3, trên 2L ×1,8); không đọc được dung tích thì giữ nguyên', () => {
+    expect(cadenceFor('Nước rửa chén Fuwa3e 500ml', true)).toEqual({ minDays: 25, maxDays: 40 });
+    expect(cadenceFor('Nước rửa chén Fuwa3e 1L', true)).toEqual({ minDays: 25, maxDays: 40 });
+    expect(cadenceFor('Nước rửa chén Fuwa3e 1,5L', true)).toEqual({ minDays: 33, maxDays: 52 });
+    expect(cadenceFor('Nước rửa chén Fuwa3e can 3,8L', true)).toEqual({ minDays: 45, maxDays: 72 });
+    expect(cadenceFor('Dầu gội Visante 3,8L', true)).toEqual({ minDays: 38, maxDays: 54 });
+    expect(cadenceFor('Nước rửa chén Fuwa3e', true)).toEqual({ minDays: 25, maxDays: 40 });
+    expect(cadenceFor('Dầu gội Visante 3,8L', false)).toBeNull();
+  });
+
+  it('can 3,8L nhận 30 ngày trước chưa tới hạn nhắc mua lại, nhận 46 ngày trước thì tới hạn; chai 500ml nhận 30 ngày trước đã tới hạn', () => {
+    const big = (days: number) => line({ productName: 'Nước rửa chén Fuwa3e can 3,8L', deliveredAt: deliveredDaysAgo(days), orderCreatedAt: new Date(deliveredDaysAgo(days).getTime() - DAY) });
+    expect(pick([big(30)])).toHaveLength(0);
+    expect(pick([big(46)])).toHaveLength(1);
+    expect(pick([line({ productName: 'Nước rửa chén Fuwa3e 500ml' })])).toHaveLength(1);
+  });
+
+  it('cửa sổ thô phủ hợp mọi chu kỳ, kể cả gói lớn kéo dài: 21 tới 72 ngày', () => {
+    expect([REPURCHASE_DUE_MIN_DAYS, REPURCHASE_DUE_MAX_DAYS]).toEqual([21, 72]);
   });
 });
 
