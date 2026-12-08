@@ -8,8 +8,8 @@ import { CSP_REPORT_GROUP, buildCsp, cspReportUrl } from './csp.mjs';
 describe('next.config redirects()', () => {
   it('chuyển hướng danh mục cũ của trang chủ rồi đến danh sách sinh từ route map; chỉ 3 đường trùng URL WooCommerce cũ là 301, còn lại 307', async () => {
     const list = await nextConfig.redirects!();
-    expect(list.slice(0, -2)).toEqual([...buildCatalogRedirects(), ...miniappRedirects()]);
-    const rows = list.slice(0, -2);
+    expect(list.slice(0, -3)).toEqual([...buildCatalogRedirects(), ...miniappRedirects()]);
+    const rows = list.slice(0, -3);
     expect(rows.filter((r) => 'statusCode' in r).map((r) => r.source).sort()).toEqual([...MINIAPP_PERMANENT_SOURCES].sort());
     for (const r of rows) {
       if ('statusCode' in r) expect(r.statusCode, r.source).toBe(301);

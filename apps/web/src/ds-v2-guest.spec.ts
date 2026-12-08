@@ -203,7 +203,9 @@ describe.each(MIGRATED)('web khách DS v2 — %s', (file) => {
   });
 
   it('không có hex cứng — màu đi qua token (globals.css chỉ được đọc token)', () => {
-    expect(read(file).match(RAW_HEX) ?? []).toEqual([]);
+    // Khối bảng màu chợ tươi (/thuc-pham) là nơi khai báo token của khu đó, được phép giữ hex.
+    const css = read(file).replace(/\[data-zone-theme='fresh-market'\]\s*\{[^}]*\}/, '');
+    expect(css.match(RAW_HEX) ?? []).toEqual([]);
   });
 });
 

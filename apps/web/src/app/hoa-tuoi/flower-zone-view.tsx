@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { FlowerThumb } from './flower-thumb';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
 import { FLOWER_BADGE_TEXT, FLOWER_DELIVERY_WINDOW } from '@tubutree/app-core/flower-zone';
 import { FlowerPartnerBadge } from '@/components/flower/flower-partner-badge';
@@ -70,10 +71,7 @@ export function FlowerZoneView({ products }: { products: ProductCard[] }) {
               <li key={p.id}>
                 <Link className="fz-card" href={`/san-pham/${p.slug}`}>
                   <div className="fz-frame">
-                    {p.thumbnail && (
-                      // eslint-disable-next-line @next/next/no-img-element -- ảnh tiệm hoa, chưa qua bộ tối ưu ảnh của web
-                      <img src={p.thumbnail} alt={p.name} loading="lazy" decoding="async" />
-                    )}
+                    {p.thumbnail && <FlowerThumb src={p.thumbnail} alt={p.name} />}
                   </div>
                   <h3 className="fz-name">{p.name}</h3>
                   <span className="fz-price">{formatVnd(p.salePrice ?? p.basePrice)}</span>
