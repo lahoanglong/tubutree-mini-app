@@ -660,6 +660,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
           activeSubscriptions: subs.filter((x) => x.status === 'ACTIVE' || x.status === 'PAUSED').length,
         };
       });
+      // Màn thanh toán (Mini và web) hỏi máy chủ đã có khoá Checkout SDK chưa; mặc định chưa có nên không hiện "Thanh toán qua Zalo".
+      api.fallback('GET', '/payments/zalo-checkout/config', { enabled: false });
       if (testInfo.project.name.startsWith('Web ')) shellDefaults(api);
       if (testInfo.project.name === 'Web Admin') adminShellDefaults(api);
       // Đăng ký TRƯỚC → ưu tiên THẤP NHẤT (Playwright chạy route đăng ký sau trước).
