@@ -8,6 +8,11 @@ const SYNC_GAP_MS = 3000;
 const USER_EXITED = -2;
 /** Sau khi SDK đóng mà không có sự kiện nào (một số bản Zalo không phát PaymentDone khi quay lại): chờ tối đa chừng này rồi tự hỏi kết quả. */
 const CLOSE_FALLBACK_MS = 120000;
+/** createOrder không bao giờ trả (SDK treo): thôi chờ để màn thanh toán báo lỗi và cho thử lại, thay vì kẹt ở "Đang mở…". */
+const CREATE_TIMEOUT_MS = 60000;
+/** Gắn mã đơn Zalo lên máy chủ: thử tối đa chừng này lần, cách nhau BIND_GAP_MS (mất mạng thoáng qua không làm mất dấu giao dịch). */
+const BIND_TRIES = 3;
+const BIND_GAP_MS = 1500;
 
 export const ZALO_NOT_CHOSEN = 'Bạn chưa chọn cách thanh toán. Đơn vẫn được giữ, bạn thanh toán lại khi sẵn sàng nhé.';
 
@@ -27,6 +32,18 @@ export async function syncUntilSettled(orderCode: string, gatewayOrderId: string
   return last;
 }
 
+/** Chạy nền, không bao giờ ném lỗi và không chặn SDK: đồng bộ sau khi SDK đóng cũng tự gắn mã đơn nên đây chỉ là lớp bảo hiểm khi app bị tắt giữa chừng. */
+async function bindWithRetry(orderCode: string, gatewayOrderId: string): Promise<void> {
+  for (let i = 0; i < BIND_TRIES; i++) {
+    try {
+      await bindZaloCheckout(orderCode, gatewayOrderId);
+      return;
+    } catch {
+      if (i < BIND_TRIES - 1) await sleep(BIND_GAP_MS);
+    }
+  }
+}
+
 /**
  * Thanh toán đơn bằng Checkout SDK của Zalo: máy chủ ký tham số createOrder, SDK mở màn chọn cách thanh toán, khi SDK đóng (sự kiện PaymentDone)
  * thì kiểm tra giao dịch và đồng bộ kết quả với máy chủ. `onGatewayOrder` báo mã đơn bên Zalo ngay khi có, để nút "Kiểm tra lại" dùng được
@@ -43,16 +60,22 @@ export async function payWithZaloCheckout(orderCode: string, onGatewayOrder: (ga
   events.on(EventName.OpenApp, finished);
   const fallback = setTimeout(finished, CLOSE_FALLBACK_MS);
   try {
-    const created = await CheckoutSDK.createOrder({
-      amount: session.amount,
-      desc: session.desc,
-      item: session.item,
-      extradata: session.extradata,
-      mac: session.mac,
-    });
+    let createTimer: ReturnType<typeof setTimeout> | undefined;
+    const created = await Promise.race([
+      CheckoutSDK.createOrder({
+        amount: session.amount,
+        desc: session.desc,
+        item: session.item,
+        extradata: session.extradata,
+        mac: session.mac,
+      }),
+      new Promise<never>((_, reject) => {
+        createTimer = setTimeout(() => reject(new Error('Zalo chưa mở được màn thanh toán, bạn thử lại nhé.')), CREATE_TIMEOUT_MS);
+      }),
+    ]).finally(() => clearTimeout(createTimer));
     onGatewayOrder(created.orderId);
-    // Gắn mã đơn Zalo lên lần thử ngay: nếu Mini App bị đóng giữa chừng, máy chủ vẫn đối soát được.
-    await bindZaloCheckout(orderCode, created.orderId).catch(() => undefined);
+    // Gắn mã đơn Zalo lên lần thử ngay (có thử lại): nếu Mini App bị đóng giữa chừng, máy chủ vẫn đối soát được.
+    void bindWithRetry(orderCode, created.orderId);
     await closed;
     // Luôn hỏi máy chủ, kể cả khi SDK báo -2 (thoát): người trả xong rồi quay lại có thể bị báo -2 sai.
     const tx = await CheckoutSDK.checkTransaction({ data: { orderId: created.orderId } }).catch(() => null);

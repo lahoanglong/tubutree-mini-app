@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   createOrder: vi.fn(),
@@ -31,6 +31,12 @@ beforeEach(() => {
   mocks.sync.mockReset();
   mocks.bind.mockReset().mockResolvedValue({ bound: true });
   mocks.handlers.clear();
+});
+
+// Vòng thử lại bind chạy nền: xả hết timer của ca vừa xong, kẻo nó gọi mocks.bind trong ca kế tiếp.
+afterEach(async () => {
+  await vi.runAllTimersAsync();
+  vi.useRealTimers();
 });
 
 /** SDK đóng: phát PaymentDone sau khi createOrder đã trả mã đơn. */
@@ -95,6 +101,30 @@ describe('payWithZaloCheckout', () => {
     expect(mocks.sync).not.toHaveBeenCalled();
     mocks.handlers.get('action.payment.done')?.();
     expect(await p).toEqual({ status: 'PAID' });
+  });
+
+  it('bind lỗi mạng: thử lại tới 3 lần, cách nhau, không chặn SDK', async () => {
+    mocks.bind.mockRejectedValueOnce(new Error('net')).mockRejectedValueOnce(new Error('net')).mockResolvedValue({ bound: true });
+    mocks.sync.mockResolvedValue({ status: 'PAID' });
+    const p = payWithZaloCheckout('T1', () => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.bind).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(mocks.bind).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(mocks.bind).toHaveBeenCalledTimes(3);
+    mocks.handlers.get('action.payment.done')?.();
+    expect(await p).toEqual({ status: 'PAID' });
+  });
+
+  it('createOrder không bao giờ trả: sau 60 giây ném lỗi, gỡ lắng nghe, không kẹt', async () => {
+    mocks.createOrder.mockReturnValue(new Promise(() => undefined));
+    const p = payWithZaloCheckout('T1', () => undefined);
+    const caught = p.catch((e: Error) => e);
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(((await caught) as Error).message).toContain('thử lại');
+    expect(mocks.handlers.size).toBe(0);
+    expect(mocks.bind).not.toHaveBeenCalled();
   });
 
   it('chỉ có sự kiện OpenApp (không PaymentDone) vẫn đồng bộ', async () => {

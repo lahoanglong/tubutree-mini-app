@@ -326,7 +326,7 @@ export class ZaloCheckoutService {
     if (verdict === 'NO') return this.rejectMethod(attempt, method, source);
     if (verdict === 'REVIEW') return this.holdForReview(attempt, method!, gatewayOrderId, source);
     if (attempt.succeededAt) {
-      if (!this.samePayment(attempt, gatewayOrderId)) await this.secondPayment(attempt, res.amount, gatewayOrderId);
+      if (!this.samePayment(attempt, gatewayOrderId)) await this.secondPayment(attempt, res.amount, gatewayOrderId, source);
       return 'PAID';
     }
     await this.zalopay.applyGatewayPayment(attempt.appTransId, res.amount, source);
@@ -344,7 +344,7 @@ export class ZaloCheckoutService {
       });
       if (locked.count === 0) {
         const winner = await this.prisma.paymentAttempt.findUnique({ where: { id: attempt.id } });
-        if (winner && !this.samePayment(winner, gatewayOrderId)) await this.secondPayment(winner, res.amount, gatewayOrderId);
+        if (winner && !this.samePayment(winner, gatewayOrderId)) await this.secondPayment(winner, res.amount, gatewayOrderId, source);
       }
     } catch (err) {
       // Mã đơn đã trả đang bị lần thử khác giữ: bỏ mã cũ đang gắn, kẻo callback gửi lại của chính lần trả này bị coi là lần thứ hai.
@@ -403,10 +403,14 @@ export class ZaloCheckoutService {
     return 'FAILED';
   }
 
-  /** Lần trả thứ hai dưới cùng một phiên ký (gọi createOrder lại): không phải "gửi lại" mà là khách trả dư, vào hàng hoàn tiền. */
-  private async secondPayment(attempt: PaymentAttemptRow, amount: unknown, ref: string | undefined): Promise<void> {
+  /**
+   * Lần trả thứ hai dưới cùng một phiên ký (gọi createOrder lại): không phải "gửi lại" mà là khách trả dư, vào hàng hoàn tiền.
+   * CHỈ callback có chữ ký (mã đơn Zalo do Zalo ký) mới được tạo khoản hoàn. Đường `query` mang mã đơn do máy khách gửi: Zalo có thể chuẩn hoá
+   * nhiều dạng mã về cùng một giao dịch, nên mỗi dạng sẽ đẻ một khoản hoàn mới (refKey khác) và khách chọn hoàn về Ví thì lấy tiền không giới hạn.
+   */
+  private async secondPayment(attempt: PaymentAttemptRow, amount: unknown, ref: string | undefined, source: 'callback' | 'query'): Promise<void> {
     const refKey = `${attempt.appTransId}:${ref ?? 'unknown'}`;
-    if (typeof amount === 'number' && Number.isInteger(amount) && amount === attempt.amount) {
+    if (source === 'callback' && typeof amount === 'number' && Number.isInteger(amount) && amount === attempt.amount) {
       await this.zalopay.recordOverpayment(attempt.orderId, amount, refKey);
       return;
     }
