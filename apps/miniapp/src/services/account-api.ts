@@ -223,6 +223,7 @@ export function pointsReasonLabel(rawReason: string): string {
   const pickupFee = wastePickupFeeReasonLabel(reason);
   if (pickupFee) return pickupFee;
   if (reason.startsWith('DAILY_CHECKIN')) return 'Điểm danh hằng ngày';
+  if (reason.startsWith('REFILL_SWAP')) return 'Châm lại bằng gói Refill';
   if (reason.startsWith('POS_OFFLINE_ORDER')) return 'Tích điểm mua tại cửa hàng';
   if (reason.startsWith('LOYALTY_REDEEM_VOUCHER')) return 'Đổi điểm lấy mã giảm giá';
   // RECYCLE_REVERSED phải đứng trước RECYCLE vì cùng khớp startsWith.

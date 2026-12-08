@@ -1,0 +1,163 @@
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
+import { Prisma } from '@prisma/client';
+import { CRON_TZ } from '../../common/cron-tz';
+import { runExclusive } from '../../common/cron-leader/run-exclusive';
+import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
+import { SIGNED_IN_ACTIVE_USER_SQL, isRealUser } from '../../common/real-user';
+import { safeErrorText } from '../../common/prisma-log-safe';
+import { PrismaService } from '../../prisma/prisma.service';
+import { loadRefillPairTable } from '../catalog/refill/refill-pair-table';
+import { SystemConfigService } from '../system-config/system-config.service';
+import { applyPointsDelta } from './points-ledger';
+import { pointsExpiryFrom } from './points-expiry-date';
+import {
+  REFILL_SWAP_BATCH,
+  REFILL_SWAP_POINTS_ENABLED_KEY,
+  REFILL_SWAP_POINTS_KEY,
+  REFILL_SWAP_REASON,
+  REFILL_SWAP_REF_TYPE,
+  decideRefillSwap,
+  refillSwapPoints,
+  refillSwapWindow,
+} from './refill-swap-reward.rules';
+
+export type RefillSwapRun = { skipped: 'OFF' | 'LOCKED' | 'RUNNING' | 'ERROR' } | { rewarded: number; skipped_orders: number; failed: number };
+
+interface Candidate {
+  id: string;
+  userId: string;
+  createdAt: Date;
+}
+
+/**
+ * Thưởng Điểm Xanh cho khách châm lại bằng gói Refill (cờ `loyalty.refill_swap_points_enabled`, mặc định TẮT; số điểm ở `loyalty.refill_swap_points`).
+ * Mỗi sáng 10:15: đơn bán lẻ ĐÃ GIAO từ 3 tới 14 ngày trước có gói Refill (không phải quà 0đ), mà khách đã nhận chai ghép cặp với gói đó ở đơn trước, chưa trả hàng,
+ * chưa có dòng thưởng. Mỗi đơn đúng một dòng điểm (partial unique index `points_transactions_refill_swap_key` chặn trùng kể cả hai instance chạy cùng lúc);
+ * mỗi khách tối đa 3 lần trong 30 ngày. Điểm thường (lô STANDARD) có hạn như mọi điểm thưởng; không tính vào xét hạng (không thuộc whitelist `ORDER_DELIVERED`).
+ * Không gửi tin nào: khách thấy dòng "Châm lại bằng gói Refill" ở lịch sử điểm.
+ */
+@Injectable()
+export class RefillSwapRewardService {
+  private static readonly LOCK_KEY = 'cron:loyalty.refill_swap';
+  private readonly logger = new Logger(RefillSwapRewardService.name);
+  private running = false;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly config?: SystemConfigService,
+  ) {}
+
+  @Cron('15 10 * * *', { timeZone: CRON_TZ })
+  @TrackCron()
+  async rewardDue(now: Date = new Date()): Promise<RefillSwapRun> {
+    if (this.running) {
+      markCronSkipped('RUNNING');
+      return { skipped: 'RUNNING' };
+    }
+    this.running = true;
+    try {
+      if ((await this.config?.get<unknown>(REFILL_SWAP_POINTS_ENABLED_KEY, false)) !== true) {
+        markCronSkipped('NOT_CONFIGURED');
+        return { skipped: 'OFF' };
+      }
+      const points = refillSwapPoints(await this.config?.get<unknown>(REFILL_SWAP_POINTS_KEY, undefined));
+      if (points <= 0) {
+        markCronSkipped('NOT_CONFIGURED');
+        return { skipped: 'OFF' };
+      }
+      const run = await runExclusive(this.prisma, RefillSwapRewardService.LOCK_KEY, () => this.runOnce(now, points));
+      if (!run.acquired) {
+        markCronSkipped('LOCKED');
+        return { skipped: 'LOCKED' };
+      }
+      return run.value;
+    } catch (err) {
+      this.logger.error(`Thưởng đổi sang Refill lỗi: ${safeErrorText(err)}`);
+      return { skipped: 'ERROR' };
+    } finally {
+      this.running = false;
+    }
+  }
+
+  private async runOnce(now: Date, points: number): Promise<{ rewarded: number; skipped_orders: number; failed: number }> {
+    const stats = { rewarded: 0, skipped_orders: 0, failed: 0 };
+    const pairs = await loadRefillPairTable(this.prisma, this.config);
+    if (pairs.size === 0) return stats;
+    const w = refillSwapWindow(now);
+    const bottleIds = Prisma.join([...pairs.keys()]);
+    const refillIds = Prisma.join([...new Set(pairs.values())]);
+    // Truy vấn đã loại đơn có dòng thưởng và đơn không có chai ghép cặp ở đơn trước: đơn không đủ điều kiện còn lại rất ít, không chiếm lô.
+    const orders = await this.prisma.$queryRaw<Candidate[]>`
+      SELECT o.id, o."userId", o."createdAt"
+        FROM orders o
+       WHERE o.status::text = 'DELIVERED'
+         AND o.type::text = 'RETAIL'
+         AND o."placedForCustomer" = false
+         AND o."deliveredAt" IS NOT NULL AND o."deliveredAt" <= ${w.deliveredBefore} AND o."deliveredAt" > ${w.deliveredAfter}
+         AND EXISTS (SELECT 1 FROM users u WHERE u.id = o."userId" AND ${SIGNED_IN_ACTIVE_USER_SQL})
+         AND NOT EXISTS (SELECT 1 FROM points_transactions pt WHERE pt."refType" = ${REFILL_SWAP_REF_TYPE} AND pt."refId" = o.id)
+         AND EXISTS (
+           SELECT 1 FROM order_items oi JOIN variations v ON v.id = oi."variationId"
+            WHERE oi."orderId" = o.id AND oi."isGift" = false AND v."productId" IN (${refillIds}))
+         AND EXISTS (
+           SELECT 1 FROM orders o0 JOIN order_items oi0 ON oi0."orderId" = o0.id JOIN variations v0 ON v0.id = oi0."variationId"
+            WHERE o0."userId" = o."userId" AND o0.status::text = 'DELIVERED' AND o0."createdAt" < o."createdAt"
+              AND oi0."isGift" = false AND v0."productId" IN (${bottleIds}))
+       ORDER BY o."deliveredAt" ASC, o.id ASC
+       LIMIT ${REFILL_SWAP_BATCH}`;
+    for (const o of orders) {
+      const outcome = await this.rewardOne(o, pairs, points, now).catch((err: unknown) => {
+        this.logger.error(`Thưởng Refill lỗi (order=${o.id}): ${safeErrorText(err)}`);
+        return 'FAILED' as const;
+      });
+      if (outcome === 'REWARDED') stats.rewarded++;
+      else if (outcome === 'FAILED') stats.failed++;
+      else stats.skipped_orders++;
+    }
+    if (orders.length > 0) this.logger.log(`Thưởng Refill: ${orders.length} đơn xét, ${JSON.stringify(stats)}.`);
+    return stats;
+  }
+
+  private async rewardOne(o: Candidate, pairs: ReadonlyMap<string, string>, points: number, now: Date): Promise<'REWARDED' | 'SKIPPED' | 'FAILED'> {
+    const refillSet = new Set(pairs.values());
+    const items = await this.prisma.$queryRaw<{ id: string; productId: string; quantity: number }[]>`
+      SELECT oi.id, v."productId", oi.quantity
+        FROM order_items oi JOIN variations v ON v.id = oi."variationId"
+       WHERE oi."orderId" = ${o.id} AND oi."isGift" = false`;
+    const refillLines = items.filter((i) => refillSet.has(i.productId));
+    const returned = refillLines.length
+      ? await this.prisma.returnRequestItem.findMany({
+          where: { orderItemId: { in: refillLines.map((i) => i.id) }, returnRequest: { status: { not: 'REJECTED' } } },
+          select: { orderItemId: true },
+        })
+      : [];
+    const owned = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT DISTINCT v."productId" AS id
+        FROM order_items oi
+        JOIN orders o0 ON o0.id = oi."orderId"
+        JOIN variations v ON v.id = oi."variationId"
+       WHERE o0."userId" = ${o.userId} AND o0.status::text = 'DELIVERED' AND o0."createdAt" < ${o.createdAt}
+         AND oi."isGift" = false AND v."productId" IN (${Prisma.join([...pairs.keys()])})`;
+    const user = await this.prisma.user.findUnique({ where: { id: o.userId }, select: { phone: true, zaloId: true, phoneVerifiedAt: true, isBlocked: true } });
+    if (!user || user.isBlocked || !isRealUser(user)) return 'SKIPPED';
+    const expiresAt = pointsExpiryFrom(now, await this.config?.get<unknown>('loyalty.point_expire_months', undefined));
+    const capSince = refillSwapWindow(now).capSince;
+
+    return this.prisma.$transaction(async (tx) => {
+      // Trần theo khách và việc ghi điểm cùng một khoá: hai lượt (hai instance) không cùng thấy "còn dưới trần".
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`refill-swap:user:${o.userId}`}))`;
+      const inCap = await tx.pointsTransaction.count({ where: { userId: o.userId, refType: REFILL_SWAP_REF_TYPE, createdAt: { gte: capSince } } });
+      const decision = decideRefillSwap({
+        refillProductIds: refillLines.filter((i) => !returned.some((r) => r.orderItemId === i.id)).map((i) => i.productId),
+        bottlesOwnedBefore: new Set(owned.map((r) => r.id)),
+        pairs,
+        hasActiveReturn: refillLines.length > 0 && returned.length >= refillLines.length,
+        rewardsInCapWindow: inCap,
+      });
+      if (decision !== 'REWARD') return 'SKIPPED' as const;
+      const res = await applyPointsDelta(tx, { userId: o.userId, delta: points, lot: 'STANDARD', reason: REFILL_SWAP_REASON, refType: REFILL_SWAP_REF_TYPE, refId: o.id, expiresAt, skipDuplicates: true });
+      return res.applied ? ('REWARDED' as const) : ('SKIPPED' as const);
+    });
+  }
+}

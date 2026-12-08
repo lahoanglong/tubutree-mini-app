@@ -37,7 +37,7 @@ export const TEMPLATE_VARIABLES: Readonly<Record<string, readonly string[]>> = {
   ORDER_UNDERPAID: ['paid', 'order_code', 'missing', 'total'],
   CASHBACK_PAID: ['amount'],
   REORDER_REMINDER: ['product'],
-  REORDER_REMINDER_REFILL: ['product', 'bottle'],
+  REORDER_REMINDER_REFILL: ['product', 'bottle', 'days'],
   PRICE_DROP_ALERT: ['product', 'price_note'],
   BRAND_FOLLOW_DIGEST: ['summary', 'brand_slug', 'product_ids', 'coupon_ids'],
   VIEWED_PRICE_NOTICE: ['product', 'percent', 'product_slug', 'product_id'],
