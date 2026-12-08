@@ -15,6 +15,7 @@ const API_BASE = `http://127.0.0.1:${process.env.E2E_API_PORT ?? '3121'}/api/`;
 let request: APIRequestContext;
 test.beforeAll(async ({}, testInfo) => {
   test.skip(testInfo.project.name !== 'Web Customer Mobile', 'một project là đủ');
+  test.skip(process.env.E2E_W176_FLAGS_ON !== '1', 'chỉ chạy qua web-gate.sh với E2E_W176_FLAGS_ON=1: cờ phải bật trước khi API chạy (CI không đặt)');
   request = await pwRequest.newContext({ baseURL: API_BASE });
 });
 test.afterAll(async () => {
