@@ -1,11 +1,20 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentType } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { PAGE_WIDE } from '@/lib/page-frame';
-import { ProductDetailSkeleton } from './route-skeleton';
 import { PDP_NAV_EVENT } from './pdp-nav-event';
+
+/** Khung xương trang chi tiết tải ở chunk riêng ngay sau khi hydrate (không tính vào JS tải lần đầu của mọi trang); tới lúc khách bấm sản phẩm thì thường đã về. */
+let loaded: ComponentType | null = null;
+let loading: Promise<void> | null = null;
+export function loadSkeleton(): Promise<void> {
+  loading ??= import('./route-skeleton').then((m) => {
+    loaded = m.ProductDetailSkeleton;
+  });
+  return loading;
+}
 
 const PDP_PATH = /^\/san-pham\/[^/]+\/?$/;
 // Chỉ là lưới an toàn khi điều hướng hỏng hẳn: mạng chậm thì giữ khung tới khi đường dẫn đổi.
@@ -28,6 +37,17 @@ function pdpPathOf(href: string): string | null {
 export function PdpNavSkeleton() {
   const pathname = usePathname();
   const [target, setTarget] = useState<string | null>(null);
+  const [Skeleton, setSkeleton] = useState<ComponentType | null>(() => loaded);
+  useEffect(() => {
+    if (Skeleton) return;
+    let alive = true;
+    void loadSkeleton().then(() => {
+      if (alive) setSkeleton(() => loaded);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [Skeleton]);
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
@@ -58,7 +78,7 @@ export function PdpNavSkeleton() {
     return () => clearTimeout(t);
   }, [target]);
 
-  if (target === null || target === pathname) return null;
+  if (target === null || target === pathname || !Skeleton) return null;
   return (
     <div data-testid="pdp-nav-skeleton" className="fixed inset-x-0 bottom-0 top-[var(--header-h)] z-50 overflow-hidden bg-[var(--color-bg-canvas)]">
       <button
@@ -75,7 +95,7 @@ export function PdpNavSkeleton() {
         <ChevronLeft className="h-5 w-5" aria-hidden="true" />
       </button>
       <div data-page-bleed className={`${PAGE_WIDE} py-6 max-md:px-0 max-md:py-0`}>
-        <ProductDetailSkeleton />
+        <Skeleton />
       </div>
     </div>
   );
