@@ -45,10 +45,13 @@ export function zonePartnerBadge(name: string): string | null {
   return null;
 }
 
-/** Hai câu dưới đầu nhóm Chợ Deli: giao riêng khỏi đồ gia dụng, và nhắc bảo quản lạnh. Nhóm khác null. */
-export function foodGroupNote(f: LineFulfiller): [string, string] | null {
+/**
+ * Câu dưới đầu nhóm Chợ Deli: nhắc bảo quản lạnh, và (chỉ khi giỏ có từ 2 nhóm nơi giao trở lên) nói nhóm này giao riêng khỏi nhóm khác.
+ * Giỏ chỉ có hàng Chợ Deli thì không có "nhóm khác" để tách. Nhóm khác null.
+ */
+export function foodGroupNote(f: LineFulfiller, groupCount: number): string[] | null {
   if (f.kind !== 'MERCHANT' || zonePartnerBadge(f.name) !== FOOD_PARTNER_BADGE) return null;
-  return [fillWebCopy('foodCheckout.separate'), fillWebCopy('foodCheckout.cold')];
+  return groupCount >= 2 ? [fillWebCopy('foodCheckout.separate'), fillWebCopy('foodCheckout.cold')] : [fillWebCopy('foodCheckout.cold')];
 }
 
 export function fulfillerLabel(f: LineFulfiller): string {

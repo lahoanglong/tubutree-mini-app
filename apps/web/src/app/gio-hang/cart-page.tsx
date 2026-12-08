@@ -937,9 +937,9 @@ export default function CartPage() {
                         {fulfillerLabel(g.fulfiller)}
                       </h2>
                     )}
-                    {withHeaders && foodGroupNote(g.fulfiller) && (
+                    {withHeaders && foodGroupNote(g.fulfiller, groups.length) && (
                       <p className="px-0 pb-2 text-caption text-[color:var(--color-text-secondary)] md:px-3" data-testid="food-group-note">
-                        {foodGroupNote(g.fulfiller)?.join(' ')}
+                        {foodGroupNote(g.fulfiller, groups.length)?.join(' ')}
                       </p>
                     )}
                     {blocks.map((block) => (

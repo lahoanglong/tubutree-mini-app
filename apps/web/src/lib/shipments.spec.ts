@@ -55,14 +55,20 @@ describe('shipmentsNote', () => {
 });
 
 describe('foodGroupNote', () => {
-  it('chỉ nhóm Chợ Deli có ghi chú: giao riêng + bảo quản lạnh', () => {
-    const n = foodGroupNote({ kind: 'MERCHANT', name: 'Chợ Deli' } as never);
+  it('giỏ có từ 2 nhóm nơi giao: nhóm Chợ Deli có hai câu, giao riêng + bảo quản lạnh', () => {
+    const n = foodGroupNote({ kind: 'MERCHANT', name: 'Chợ Deli' } as never, 2);
     expect(n).toHaveLength(2);
     expect(n?.[0]).toMatch(/riêng/);
     expect(n?.[1]).toMatch(/tủ/);
   });
+  it('giỏ chỉ có một nhóm (chỉ hàng Chợ Deli): không nói "giao riêng", chỉ nhắc bảo quản lạnh', () => {
+    const n = foodGroupNote({ kind: 'MERCHANT', name: 'Chợ Deli' } as never, 1);
+    expect(n).toHaveLength(1);
+    expect(n?.[0]).toMatch(/tủ/);
+    expect(n?.join(' ')).not.toMatch(/riêng/);
+  });
   it('gian hàng khác và Tubu: null', () => {
-    expect(foodGroupNote({ kind: 'MERCHANT', name: 'Fuwa3e' } as never)).toBeNull();
-    expect(foodGroupNote({ kind: 'TUBU' } as never)).toBeNull();
+    expect(foodGroupNote({ kind: 'MERCHANT', name: 'Fuwa3e' } as never, 2)).toBeNull();
+    expect(foodGroupNote({ kind: 'TUBU' } as never, 2)).toBeNull();
   });
 });
