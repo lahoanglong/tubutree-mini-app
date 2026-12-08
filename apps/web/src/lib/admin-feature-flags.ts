@@ -215,6 +215,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Bảng biến mất khỏi trang sản phẩm trong vòng khoảng 1 giờ. Không dữ liệu nào bị xoá.',
   },
   {
+    key: 'catalog.green_starter_quiz_enabled',
+    label: 'Bài hỏi "Bộ khởi đầu nhà xanh" ở trang Bộ quà tặng web',
+    description: 'Trang Bộ quà tặng web hiện thêm bài hỏi 3 câu: nhà cần gì trước (bếp, giặt giũ, vệ sinh) và nhà có mấy người. Khách chọn xong, trang đưa combo đang bán hợp nhất lên đầu; số Tiết kiệm vẫn là số thật của combo, giỏ tính lại khi thêm. Không có trên Mini App.',
+    fallback: false,
+    onWarning: 'Khách thấy bài hỏi ở trang Bộ quà tặng. Việc khớp combo theo từ khoá ở tên món: chỉ bật sau khi PO duyệt bảng từ khoá. Có hiệu lực khi trang dựng lại (tối đa khoảng 5 phút).',
+    offWarning: 'Bài hỏi biến mất khỏi trang Bộ quà tặng trong vòng khoảng 5 phút. Không dữ liệu nào bị xoá.',
+  },
+  {
     key: 'miniapp.hide_restricted_products',
     label: 'Ẩn mỹ phẩm và thực phẩm bảo vệ sức khoẻ trên Mini App',
     description: 'Mini App không hiện sản phẩm thuộc nhóm Zalo đòi hồ sơ riêng: danh mục Mỹ phẩm thiên nhiên, Chăm sóc cá nhân, các thương hiệu Hector, Pơ Lang, Visante, Anbinest, dầu gội Fuselab, nước rửa tay và đồ tắm, xịt tràm cho bé. Web vẫn bán đủ. Tắt khi Zalo đã duyệt hồ sơ các sản phẩm này.',

@@ -9,11 +9,12 @@ import { smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
 
 // Trang Bộ quà tặng & combo khởi đầu (web): combo thật với giá tính từ giá món, hai mốc đọc từ máy chủ, thêm cả combo một chạm, trạng thái trống.
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), addAll: vi.fn(), push: vi.fn(), phase: 'authenticated' as string, referralCode: 'CTV123' as string | null }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), addAll: vi.fn(), push: vi.fn(), phase: 'authenticated' as string, referralCode: 'CTV123' as string | null, quiz: false }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: mocks.referralCode ? { id: 'u1', referralCode: mocks.referralCode } : null, status: 'authenticated', initialized: true }) }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get } }));
 vi.mock('@/lib/shop-combo', () => ({ addAllToCart: mocks.addAll }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => mocks.phase }));
+vi.mock('@/lib/use-public-config', async (orig) => ({ ...(await orig<typeof import('@/lib/use-public-config')>()), usePublicConfig: () => ({ greenStarterQuizEnabled: mocks.quiz, seasonalTheme: null, isLoaded: true, isPending: false }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }), usePathname: () => '/bo-qua-tang' }));
 
 import GiftCombosView from './gift-combos-view';
@@ -220,6 +221,57 @@ describe('GiftCombosView (/bo-qua-tang)', () => {
   it('không có dữ liệu máy chủ thì tự tải; nút đủ 44px và có tên đọc', async () => {
     const c = await mount(undefined);
     expect(mocks.get).toHaveBeenCalledWith('/bundles/gift-landing', { anonymous: true });
+    expect(addAllButtons(c)).toHaveLength(2);
+    expect(unnamedControls(c)).toEqual([]);
+    expect(smallTouchTargets(c)).toEqual([]);
+  });
+});
+
+describe('GiftCombosView: bài hỏi "Bộ khởi đầu nhà xanh" (cờ catalog.green_starter_quiz_enabled)', () => {
+  const named = (id: string, name: string, price: number): ProductCard => ({ ...card(id, price), name });
+  const withNames = (b: BundleDTO, names: [string, string]): BundleDTO => ({ ...b, items: b.items.map((it, i) => ({ ...it, product: named(it.productId, names[i]!, it.product.basePrice) })) });
+  const quizLanding = (): GiftLanding => ({
+    combos: [withNames(combo('c1', ['a', 120_000], ['b', 85_000]), ['Túi vải', 'Hộp thủy tinh']), withNames(combo('c2', ['c', 300_000], ['d', 100_000], 15), ['Nước giặt enzyme', 'Xả vải'])],
+    freeshipThreshold: 199_000,
+    giftTrialMinOrder: null,
+  });
+  const titles = (c: HTMLElement) => Array.from(c.querySelectorAll('[data-testid="gift-combos-list"] h3, [data-testid="gift-combos-list"] [class*="title"]')).map((e) => e.textContent ?? '');
+  const chip = (c: HTMLElement, label: string) => Array.from(c.querySelectorAll<HTMLButtonElement>('[data-testid="starter-quiz"] button')).find((b) => (b.textContent ?? '').trim() === label)!;
+
+  afterEach(() => {
+    mocks.quiz = false;
+  });
+
+  it('cờ tắt: không có bài hỏi', async () => {
+    mocks.quiz = false;
+    const c = await mount(quizLanding());
+    expect(c.querySelector('[data-testid="starter-quiz"]')).toBeNull();
+  });
+
+  it('cờ bật: chọn Giặt giũ thì combo có nước giặt lên đầu, vẫn đủ hai combo; Xem tất cả trả lại thứ tự admin', async () => {
+    mocks.quiz = true;
+    const c = await mount(quizLanding());
+    expect(c.querySelector('[data-testid="starter-quiz"]')).not.toBeNull();
+    const before = c.querySelector('[data-testid="gift-combos-list"]')!.textContent ?? '';
+    expect(before.indexOf('Combo c1')).toBeLessThan(before.indexOf('Combo c2'));
+    click(chip(c, 'Giặt giũ'));
+    await flush(4);
+    const after = c.querySelector('[data-testid="gift-combos-list"]')!.textContent ?? '';
+    expect(after.indexOf('Combo c2')).toBeLessThan(after.indexOf('Combo c1'));
+    expect(after).toContain('Combo c1');
+    expect(c.querySelector('[data-testid="starter-quiz-status"]')!.textContent).toContain('Gợi ý cho nhà bạn');
+    click(Array.from(c.querySelectorAll<HTMLButtonElement>('[data-testid="starter-quiz"] button')).find((b) => /Xem tất cả/.test(b.textContent ?? ''))!);
+    await flush(4);
+    const reset = c.querySelector('[data-testid="gift-combos-list"]')!.textContent ?? '';
+    expect(reset.indexOf('Combo c1')).toBeLessThan(reset.indexOf('Combo c2'));
+  });
+
+  it('không combo nào hợp: giữ nguyên danh sách và báo bằng chữ', async () => {
+    mocks.quiz = true;
+    const c = await mount(quizLanding());
+    click(chip(c, 'Bếp'));
+    await flush(4);
+    expect(c.querySelector('[data-testid="starter-quiz-status"]')!.textContent).toContain('Chưa có combo hợp');
     expect(addAllButtons(c)).toHaveLength(2);
     expect(unnamedControls(c)).toEqual([]);
     expect(smallTouchTargets(c)).toEqual([]);

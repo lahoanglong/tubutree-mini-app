@@ -113,6 +113,8 @@ export interface PublicConfig {
   pdpEtaEnabled?: boolean;
   /** Cờ `catalog.pdp_nature_compare_enabled`: web hiện bảng "Enzyme tự nhiên so với hoá chất tổng hợp" ở trang chi tiết (chữ chờ duyệt). Thiếu khi API cũ → tắt. */
   pdpNatureCompareEnabled?: boolean;
+  /** Cờ `catalog.green_starter_quiz_enabled`: web trang Bộ quà tặng hiện bài hỏi 3 câu chọn combo (bảng từ khoá chờ PO duyệt). Thiếu khi API cũ → tắt. */
+  greenStarterQuizEnabled?: boolean;
   /** Lịch kho của ngày nhận dự kiến; thiếu khi API cũ → trang chi tiết và thanh toán dùng `shippingEta` như trước. */
   deliverySchedule?: DeliverySchedule;
   /** Cờ `catalog.refill_first_enabled`: gợi ý gói Refill cho chai khách đã có ở giỏ và kệ Mua lại (`GET /catalog/refill-pairs/mine`). Thiếu khi API cũ → tắt, không gọi. */
