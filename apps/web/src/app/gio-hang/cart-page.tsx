@@ -938,7 +938,7 @@ export default function CartPage() {
                       </h2>
                     )}
                     {withHeaders && foodGroupNote(g.fulfiller) && (
-                      <p className="px-3 pb-2 text-caption text-stone-600 max-md:px-0" data-testid="food-group-note">
+                      <p className="px-0 pb-2 text-caption text-[color:var(--color-text-secondary)] md:px-3" data-testid="food-group-note">
                         {foodGroupNote(g.fulfiller)?.join(' ')}
                       </p>
                     )}
