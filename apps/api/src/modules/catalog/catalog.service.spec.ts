@@ -162,6 +162,33 @@ describe('CatalogService.suggest — theo thứ tự liên quan (KHAMPHA-02)', (
   });
 });
 
+describe('CatalogService.suggest — thêm giỏ một chạm (quickAddVariationId)', () => {
+  const v = (id: string, stock: number, over: Record<string, unknown> = {}) => ({ id, sku: `S-${id}`, retailPrice: 50000, salePrice: null, stock, ...over });
+  const run = async (rows: Record<string, unknown>[]) => {
+    const findMany = jest.fn(async () => rows);
+    const prisma = { product: { findMany: imgAware(findMany) }, $queryRaw: jest.fn().mockResolvedValue(rows.map((r) => ({ id: r.id }))) } as unknown as PrismaService;
+    return new CatalogService(prisma).suggest('nuoc chen');
+  };
+  const row = (id: string, variations: unknown[], over: Record<string, unknown> = {}) => ({ id, slug: id, name: id, thumbnail: null, basePrice: 50000, salePrice: null, storefrontId: null, fulfilment: 'TUBU', variations, ...over });
+
+  it('đúng MỘT phân loại còn hàng của hàng Tubu: trả quickAddVariationId để thêm giỏ không cần mở trang sản phẩm', async () => {
+    const out = await run([row('p1', [v('v1', 5)])]);
+    expect(out[0]).toMatchObject({ quickAddVariationId: 'v1' });
+  });
+  it('nhiều phân loại (khách phải chọn), hết hàng, hay hàng gian hàng đối tác: không có quickAddVariationId', async () => {
+    const out = await run([row('p2', [v('v2', 5), v('v3', 5)]), row('p3', [v('v4', 0)]), row('p4', [v('v5', 9)], { storefrontId: 'sf1' }), row('p5', [v('v6', 9)], { fulfilment: 'MERCHANT' })]);
+    for (const r of out) expect(r.quickAddVariationId ?? null).toBeNull();
+  });
+  it('một phân loại còn hàng cộng phân loại hết hàng: vẫn một lựa chọn bán được nên có quickAddVariationId', async () => {
+    const out = await run([row('p6', [v('v7', 0), v('v8', 3)])]);
+    expect(out[0]).toMatchObject({ quickAddVariationId: 'v8' });
+  });
+  it('không lộ trường nội bộ (id, variations, storefrontId, fulfilment) ra phản hồi', async () => {
+    const out = await run([row('p7', [v('v9', 1)])]);
+    for (const k of ['id', 'variations', 'storefrontId', 'fulfilment']) expect(out[0]).not.toHaveProperty(k);
+  });
+});
+
 describe('CatalogService.getBySlug — chỉ hiện SP APPROVED (P0 A2-03=A5-06=A6-04)', () => {
   const product = (approvalStatus: 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED') => ({
     id: 'p1',
@@ -1564,7 +1591,7 @@ describe('CatalogService — tìm không dấu (dự án 4b)', () => {
       where: { isActive: true, approvalStatus: 'APPROVED', AND: [{ id: { in: ['p1'] } }] },
       take: 8,
       select: {
-        id: true, slug: true, name: true, thumbnail: true, basePrice: true, salePrice: true,
+        id: true, slug: true, name: true, thumbnail: true, basePrice: true, salePrice: true, storefrontId: true, fulfilment: true,
         variations: { where: PUBLIC_VARIATION_WHERE, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } },
       },
     });
