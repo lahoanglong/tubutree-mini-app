@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { byText, click, flush, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
 import { COMMENTS_COPY as C } from '@/lib/article-comments-copy';
-import { READER_COPY as R } from '@/lib/article-reader-copy';
 import { ArticleComments } from './article-comments';
 
 const m = vi.hoisted(() => ({
@@ -222,6 +221,7 @@ describe('ArticleComments', () => {
   });
 
   it('đổi sắp xếp sang Nổi bật: tải lại với sort=top', async () => {
+    m.fetchComments.mockResolvedValue(page([comment(), comment({ id: 'c2' })]));
     await mount();
     click(byText(r.container, 'button', C.sortTop));
     await flush();
@@ -383,48 +383,34 @@ describe('ArticleComments', () => {
     expect(r.container.textContent).toContain(C.rule);
   });
 
-  describe('nút "Viết bình luận" cuộn tới form', () => {
-    let scroll: ReturnType<typeof vi.fn>;
-    beforeEach(() => {
-      scroll = vi.fn();
-      Element.prototype.scrollIntoView = scroll as unknown as typeof Element.prototype.scrollIntoView;
-    });
-    const writeBtn = () => byText(r.container, 'button', R.writeComment);
-
-    it('đã đăng nhập: bấm thì cuộn tới khung viết và đặt con trỏ vào ô nhập', async () => {
+  describe('khối bình luận không lặp nút "Viết bình luận"', () => {
+    it('ô viết (đã đăng nhập) hoặc lời mời đăng nhập (khách) nằm ngay dưới tiêu đề, không có nút cuộn thừa', async () => {
       await mount();
-      click(writeBtn());
-      expect(scroll).toHaveBeenCalledTimes(1);
-      expect((scroll.mock.contexts[0] as HTMLElement).id).toBe('article-comment-form');
-      expect(document.activeElement).toBe(textarea());
+      expect(byText(r.container, 'button', 'Viết bình luận')).toBeNull();
+      expect(r.container.querySelector('#article-comment-form textarea')).not.toBeNull();
     });
 
-    it('chưa đăng nhập: bấm thì cuộn tới lời mời đăng nhập (không có ô nhập để đặt con trỏ)', async () => {
-      m.phase.value = 'guest';
+    it('chỉ 1 bình luận thì không có nút sắp xếp (không có gì để sắp)', async () => {
       await mount();
-      click(writeBtn());
-      expect(scroll).toHaveBeenCalledTimes(1);
-      expect((scroll.mock.contexts[0] as HTMLElement).id).toBe('article-comment-form');
-      expect(textarea()).toBeNull();
+      expect(byText(r.container, 'button', C.sortTop)).toBeNull();
+      expect(byText(r.container, 'button', C.sortNew)).toBeNull();
     });
 
-    it('đang kiểm tra phiên: chưa có nút (không hứa một việc chưa làm được)', async () => {
-      m.phase.value = 'loading';
+    it('từ 2 bình luận có nút sắp xếp', async () => {
+      m.fetchComments.mockResolvedValue(page([comment(), comment({ id: 'c2' })]));
       await mount();
-      expect(writeBtn()).toBeNull();
+      expect(byText(r.container, 'button', C.sortTop)).not.toBeNull();
     });
 
-    it('nút cao tối thiểu 44px; số bình luận nằm ở tiêu đề khối', async () => {
+    it('số bình luận nằm ở tiêu đề khối', async () => {
       m.fetchComments.mockResolvedValue(page([comment(), comment({ id: 'c2' })], { total: 2 }));
       await mount();
-      expect(writeBtn()!.className).toContain('min-h-11');
       expect(r.container.querySelector('h2')!.textContent).toContain('2');
     });
 
-    it('cờ bình luận tắt (API 404): không có nút, không có khối', async () => {
+    it('cờ bình luận tắt (API 404): không có khối', async () => {
       m.fetchComments.mockResolvedValue(null);
       await mount();
-      expect(writeBtn()).toBeNull();
       expect(r.container.innerHTML).toBe('');
     });
   });

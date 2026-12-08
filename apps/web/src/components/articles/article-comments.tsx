@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -21,7 +21,6 @@ import {
   type PublicComment,
 } from '@/lib/article-comments';
 import { COMMENTS_COPY as C, REPORT_REASON_LABEL } from '@/lib/article-comments-copy';
-import { READER_COPY } from '@/lib/article-reader-copy';
 import { articlePath } from '@/lib/articles';
 import { coreHttp } from '@/lib/core-http';
 import { useArticleCommentsEnabled } from '@/lib/use-public-config';
@@ -232,7 +231,6 @@ export function ArticleComments({ slug }: { slug: string }) {
   const [notice, setNotice] = useState<Notice>(null);
   const [likes, setLikes] = useState<Record<string, { liked: boolean; count: number }>>({});
   const [likeError, setLikeError] = useState<{ id: string; text: string } | null>(null);
-  const formRef = useRef<HTMLDivElement>(null);
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
 
   const listQ = useInfiniteQuery({
@@ -298,29 +296,18 @@ export function ArticleComments({ slug }: { slug: string }) {
           {C.title}
           {first.total > 0 ? ` · ${first.total.toLocaleString('vi-VN')}` : ''}
         </h2>
-        <div role="group" aria-label={C.sortLabel} className="flex gap-1.5">
-          {(['new', 'top'] as const).map((s) => (
-            <button key={s} type="button" aria-pressed={sort === s} className={`${ui.btnSecondary} ${sort === s ? 'bg-stone-100' : ''}`} onClick={() => setSort(s)}>
-              {s === 'new' ? C.sortNew : C.sortTop}
-            </button>
-          ))}
-        </div>
+        {first.total > 1 && (
+          <div role="group" aria-label={C.sortLabel} className="flex gap-1.5">
+            {(['new', 'top'] as const).map((s) => (
+              <button key={s} type="button" aria-pressed={sort === s} className={`${ui.btnSecondary} ${sort === s ? 'bg-stone-100' : ''}`} onClick={() => setSort(s)}>
+                {s === 'new' ? C.sortNew : C.sortTop}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      {(authed || phase === 'guest') && (
-        <button
-          type="button"
-          className={`mt-3 ${ui.btnSecondary}`}
-          onClick={() => {
-            formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            formRef.current?.querySelector<HTMLTextAreaElement>('textarea')?.focus({ preventScroll: true });
-          }}
-        >
-          {READER_COPY.writeComment}
-        </button>
-      )}
-
-      <div id="article-comment-form" ref={formRef} className="mt-3">
+      <div id="article-comment-form" className="mt-3">
         {authed ? (
           <Composer slug={slug} onDone={onPosted} />
         ) : phase === 'guest' ? (

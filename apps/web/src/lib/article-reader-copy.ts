@@ -7,7 +7,6 @@ export const READER_COPY = {
   share: 'Chia sẻ',
   shareDone: 'Đã sao chép liên kết',
   shareFail: 'Chưa sao chép được liên kết, bạn thử lại nhé',
-  writeComment: 'Viết bình luận',
   relatedTitle: 'Bài liên quan',
   /** Khi danh sách không cùng chủ đề với bài (thiếu bài cùng chủ đề nên bù bằng bài mới nhất). */
   moreTitle: 'Bài khác',
