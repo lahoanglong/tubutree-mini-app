@@ -13,6 +13,11 @@ import { CHODELI_STOREFRONT_ID_KEY } from '../integrations/chodeli/chodeli-flags
 export const ZONES_ENABLED_KEY = 'zones.enabled';
 export const ZONE_STOREFRONTS_KEY = 'catalog.zone_storefronts';
 export const ZONE_NAMES = ['food', 'gifts'] as const;
+/** Khu chỉ ẩn khỏi catalog chung, không có thẻ lối vào Mini App (khu Hoa có trang /hoa-tuoi riêng). */
+export const ZONE_HIDE_ONLY_NAMES = ['flower'] as const;
+const ZONE_HIDE_KEYS: readonly string[] = [...ZONE_NAMES, ...ZONE_HIDE_ONLY_NAMES];
+/** Khu Hoa & Quà tặng (La Vie Est Belle): cờ riêng, mặc định tắt. Chỉ boolean true thật mới bật. */
+export const ZONE_FLOWER_ENABLED_KEY = 'zones.flower_enabled';
 export const ZONE_CUTOFF_KEY = 'zones.cutoff_time';
 /** Giao diện Fresh-Market + nhãn "Giao bởi Chợ Deli" của khu thực phẩm: tắt mặc định, chỉ có tác dụng khi `zones.enabled` cũng bật. */
 export const ZONE_FOOD_ENABLED_KEY = 'zones.food_enabled';
@@ -32,18 +37,19 @@ const idsOf = (v: unknown): string[] | null => {
 export function zoneStorefrontIds(value: unknown): string[] {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
   const out = new Set<string>();
-  for (const zone of ZONE_NAMES) for (const id of idsOf((value as Record<string, unknown>)[zone]) ?? []) out.add(id);
+  for (const zone of ZONE_HIDE_KEYS) for (const id of idsOf((value as Record<string, unknown>)[zone]) ?? []) out.add(id);
   return [...out];
 }
 
-/** Write rule: an object with only `food` / `gifts`, each a storefront id (or a short list of ids) or empty. */
+/** Write rule: an object with only `food` / `gifts` / `flower`, each a storefront id (or a short list of ids) or empty. */
 export const ZONE_JSON_RULES: Record<string, (value: unknown) => string | null> = {
   [ZONES_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
   [ZONE_FOOD_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+  [ZONE_FLOWER_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
   [ZONE_STOREFRONTS_KEY]: (value) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return 'phải là đối tượng {"food": "<mã gian hàng>", "gifts": "<mã gian hàng>"}';
     for (const [k, v] of Object.entries(value)) {
-      if (!(ZONE_NAMES as readonly string[]).includes(k)) return `khoá lạ "${k}": chỉ nhận ${ZONE_NAMES.join(', ')}`;
+      if (!ZONE_HIDE_KEYS.includes(k)) return `khoá lạ "${k}": chỉ nhận ${ZONE_HIDE_KEYS.join(', ')}`;
       if (idsOf(v) === null) return `"${k}" phải là mã gian hàng (chữ, số, gạch, tối đa 64 ký tự) hoặc danh sách tối đa ${MAX_PER_ZONE} mã, hoặc để trống`;
     }
     return null;

@@ -29,6 +29,8 @@ export interface CartLine {
   flashLimitNotice?: string | null;
   /** Nơi giao dòng này (D4): kho Tubu, gian hàng đối tác tự giao, hoặc không giao được. API cũ chưa trả. */
   fulfiller?: LineFulfiller;
+  /** Dòng của gian hàng hoa La Vie Est Belle: màn thanh toán hiện ô thiệp, người nhận, khung giờ giao. Chỉ có khi đúng là hoa. */
+  flowerLine?: boolean;
   /** Bậc "Mua nhiều giảm sâu" của dòng (chỉ hàng Tubu có cấu hình bậc). */
   quantityTiers?: QuantityTier[];
   /** Số tiền dòng này được giảm từ bậc mua nhiều (0 nếu chưa đủ bậc hoặc đang Giờ vàng). */

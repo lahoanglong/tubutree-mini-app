@@ -512,6 +512,54 @@ describe('CheckoutService.placeOrder — money safety', () => {
     expect(orderCreate).not.toHaveBeenCalled();
   });
 
+  describe('idempotency với đơn hoa (shippingAddress.flower)', () => {
+    const STORED_FLOWER = {
+      fulfillmentPartner: 'LAVIEESTBELLE',
+      cardMessage: 'Chúc mừng',
+      recipient: { name: 'Lan', phone: '0912345678' },
+      delivery: { date: '2026-12-08', slot: '10:00-12:00' },
+      photoBeforeDelivery: false,
+    };
+    const FLOWER_DTO = { cardMessage: 'Chúc mừng', recipientName: 'Lan', recipientPhone: '0912345678', deliverySlot: '10:00-12:00', deliveryDate: '2026-12-08' };
+    const placed = {
+      id: 'existing',
+      userId: 'u1',
+      paymentMethod: 'COD',
+      shippingAddress: {
+        ward: 'W', phone: '09', street: 'S', district: 'BD', province: 'HN',
+        wardCode: '84_VN01_00003', recipient: 'A', districtCode: '2', provinceCode: '84_VN01', flower: STORED_FLOWER,
+      },
+    };
+
+    it('gửi lại cùng khoá và cùng phần hoa → trả đơn cũ (trước đây 400 vì khoá flower làm lệch ảnh chụp địa chỉ), không tạo mới', async () => {
+      const { svc, prisma, orderCreate } = build();
+      (prisma.order.findUnique as jest.Mock).mockResolvedValue(placed);
+      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', flower: FLOWER_DTO } as never, 'idem-key-key-123');
+      expect(orderCreate).not.toHaveBeenCalled();
+    });
+
+    it('cùng khoá nhưng đổi người nhận, ngày hoặc khung giờ → 400 "thông tin khác", không trả đơn cũ', async () => {
+      for (const change of [{ recipientPhone: '0987654321' }, { deliveryDate: '2026-12-09' }, { deliverySlot: '15:00-18:00' }, { cardMessage: 'Khác' }]) {
+        const { svc, prisma, orderCreate } = build();
+        (prisma.order.findUnique as jest.Mock).mockResolvedValue(placed);
+        await expect(
+          svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', flower: { ...FLOWER_DTO, ...change } } as never, 'idem-key-key-123'),
+        ).rejects.toThrow('thông tin khác đã được xử lý');
+        expect(orderCreate).not.toHaveBeenCalled();
+      }
+    });
+
+    it('khung giờ đã qua lúc gửi lại vẫn là cùng yêu cầu (so phần hoa không xét cửa sổ giao)', async () => {
+      const { svc, prisma, orderCreate } = build();
+      (prisma.order.findUnique as jest.Mock).mockResolvedValue({
+        ...placed,
+        shippingAddress: { ...(placed.shippingAddress as object), flower: { ...STORED_FLOWER, delivery: { date: '2020-01-01', slot: '08:00-10:00' } } },
+      });
+      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', flower: { ...FLOWER_DTO, deliveryDate: '2020-01-01', deliverySlot: '08:00-10:00' } } as never, 'idem-key-key-123');
+      expect(orderCreate).not.toHaveBeenCalled();
+    });
+  });
+
   it('idempotency IDOR: key trùng nhưng thuộc user KHÁC → BadRequest, KHÔNG lộ đơn của user khác', async () => {
     const { svc, prisma, orderCreate } = build();
     (prisma.order.findUnique as jest.Mock).mockResolvedValue({
@@ -1812,6 +1860,32 @@ describe('CheckoutService — SP ngừng bán (C-007, Q-14)', () => {
     const { svc } = build({ cartData: { ...CART, items: [], subtotal: 0, unavailableItems: [GONE] } });
     await expect(svc.quote('u1', { addressId: 'addr1' } as never)).rejects.toMatchObject({
       response: { code: 'PRODUCT_DISCONTINUED', message: expect.stringContaining('SP đã gỡ') },
+    });
+  });
+
+  describe('giỏ rỗng sau lần đặt trước: gửi lại (có flower hoặc giftWrap) trả đơn vừa đặt, không 400 sai', () => {
+    const giftOn = { get: jest.fn(async (k: string, fb?: unknown) => (k === 'checkout.gift_wrap_enabled' ? true : fb)) };
+    const recentOrder = async (extra: Record<string, unknown>) => {
+      const b = build({ cartData: { ...CART, items: [], subtotal: 0 }, systemConfig: giftOn });
+      const { id: _id, userId: _u, ...snapshot } = ADDRESS;
+      (b.prisma.order as unknown as { findFirst: jest.Mock }).findFirst = jest.fn().mockResolvedValue({
+        id: 'o-prev', code: 'TUBU1', checkoutGroup: null, paymentMethod: 'COD', total: 100, shippingAddress: snapshot, hasRecyclingPickup: false,
+      });
+      (b.prisma.order.findUniqueOrThrow as jest.Mock).mockResolvedValue({ id: 'o-prev', items: [] });
+      const res = await b.svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', ...extra } as never, 'idem-key-empty-1');
+      return { res, orderCreate: b.orderCreate };
+    };
+
+    it('giftWrap=true: trả đơn vừa đặt (trước đây 400 "Gói quà chưa dùng được")', async () => {
+      const { res, orderCreate } = await recentOrder({ giftWrap: { message: 'Chúc Tết' } });
+      expect(res.id).toBe('o-prev');
+      expect(orderCreate).not.toHaveBeenCalled();
+    });
+
+    it('có phần flower: không 400 "thông tin giao hoa chỉ dùng cho đơn hoa", trả đơn vừa đặt', async () => {
+      const { res, orderCreate } = await recentOrder({ flower: { recipientName: 'Lan', recipientPhone: '0912345678', deliverySlot: '10:00-12:00', deliveryDate: '2026-12-08' } });
+      expect(res.id).toBe('o-prev');
+      expect(orderCreate).not.toHaveBeenCalled();
     });
   });
 

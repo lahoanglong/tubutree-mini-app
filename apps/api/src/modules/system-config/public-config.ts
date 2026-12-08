@@ -31,6 +31,7 @@ import { LOGIN_ZALO_FIRST_KEY } from './login-zalo-first';
 import { ZALO_LINK_PUBLIC_KEY } from './zalo-link-public';
 import { emailLoginConfigured, googleLoginConfigured, phoneLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
 import { STORY_V2_FLAG } from '@tubutree/shared-types';
+import { ZONE_FLOWER_ENABLED_KEY } from '../catalog/zone-storefronts';
 import { SALE_1212_ENABLED_KEY } from '../campaigns/sale-1212';
 
 import { ADMIN_MSS_ORDERS_URL_KEY, ADMIN_ORDERS_MOVED_BANNER_KEY, httpsUrlOrNull } from './admin-orders-banner';
@@ -185,6 +186,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     navUnifiedBack,
     seoHideGenuineClaim,
     storyV2,
+    flowerZone,
     reviewUploadSignedFlag,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
@@ -265,6 +267,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(WEB_NAV_UNIFIED_BACK_KEY, false),
     config.get<unknown>(SEO_HIDE_GENUINE_CLAIM_KEY, false),
     config.get<unknown>(STORY_V2_FLAG, false),
+    // Khu Hoa & Quà tặng: đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
+    config.get<unknown>(ZONE_FLOWER_ENABLED_KEY, false).catch(() => false),
     // Đọc lỗi thì để undefined (không nói "tắt"): client giữ cách cũ là xin chữ ký, tránh kẹt "false" trong cache CDN/react-query khi máy chủ đang bắt buộc chữ ký.
     config.get<unknown>(REVIEW_UPLOAD_SIGNED_ENABLED_KEY, false).catch(() => undefined),
   ]);
@@ -412,6 +416,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     seoHideGenuineClaim: seoHideGenuineClaim === true,
     // Câu chuyện sản phẩm v2 (TB-73): chỉ thêm khoá khi bật, nên cờ tắt thì cấu hình công khai không đổi một byte. Thiếu khoá = tắt.
     ...(storyV2 === true ? { storyV2Enabled: true as const } : {}),
+    // Khu Hoa & Quà tặng (zones.flower_enabled): chỉ thêm khoá khi bật, nên cờ tắt thì cấu hình công khai không đổi một byte.
+    ...(flowerZone === true ? { flowerZoneEnabled: true as const } : {}),
     // Cờ tải có chữ ký VÀ đủ khoá Cloudinary (đúng điều kiện API ký trả enabled:true). `false` thì client bỏ hẳn lệnh xin chữ ký (không tốn lượt 20/giờ, không phụ thuộc API
     // lúc tải); API cũ không trả thì client giữ cách cũ (xin chữ ký).
     reviewUploadSigned: reviewUploadSignedFlag === undefined ? undefined : reviewUploadSignedFlag === true && readReviewUploadConfig() !== null,

@@ -103,6 +103,8 @@ import { BackAwareLink } from '@/components/back-aware-link';
 import { pushOrBack } from '@/lib/nav-depth';
 import { CheckMark, miniCheckbox, miniCheckboxGutter, miniCheckboxWrap, miniRadio, miniRadioGutter, mini } from '@/components/order-mobile/mobile-ui';
 import { GIFT_WRAP_COPY, giftWrapBody } from '@tubutree/app-core/gift-wrap-copy';
+import { validateFlowerOrder, type FlowerOrderInput } from '@tubutree/app-core/flower-zone';
+import { FLOWER_DRAFT_KEY, FlowerOrderFields, readFlowerDraft } from '@/components/flower/flower-order-fields';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/mini/empty-state';
 import { CART_EMPTY } from '@tubutree/app-core/cart-copy';
@@ -207,6 +209,10 @@ export default function CheckoutPage() {
   const shippingEta = configQ.data?.shippingEta;
   // Cờ `checkout.gift_wrap_enabled`: tắt hoặc API cũ thì không có ô và không gửi giftWrap (máy chủ từ chối giftWrap khi cờ tắt).
   const giftWrapOpen = configQ.data?.giftWrapEnabled === true;
+  // Giỏ có hoa La Vie Est Belle (khu hoa mở): hiện ô thiệp + người nhận + khung giờ giao hoa; máy chủ nhận ra kiện hoa theo gian hàng và kiểm lại.
+  const flowerOpen = configQ.data?.flowerZoneEnabled === true;
+  const [flowerInput, setFlowerInput] = useState<FlowerOrderInput>(() => (typeof window === 'undefined' ? {} : readFlowerDraft()));
+  const [flowerTried, setFlowerTried] = useState(false);
 
   // Mua một phần giỏ: giỏ ghi nhớ các dòng đã chọn ở sessionStorage (tải lại trang thanh toán không được âm thầm
   // chuyển sang tính tiền cả giỏ). Chỉ đối chiếu với giỏ thật khi đã tải xong để không xoá nhầm lựa chọn.
@@ -414,6 +420,7 @@ export default function CheckoutPage() {
   // Hết hàng/vượt tồn: báo ngay dưới đúng dòng kèm cách sửa nhanh và chặn đặt (khách đi thẳng vào /thanh-toan hay lưu đường dẫn
   // không phải chờ tới lúc bấm đặt mới biết). Chỉ xét các dòng đang thanh toán.
   const lineProblems = checkoutLineProblems(checkoutItems, { keepLastLine: !!itemIds });
+  const hasFlowerLines = flowerOpen && checkoutItems.some((it) => it.flowerLine === true);
   const hasLineProblem = Object.keys(lineProblems).length > 0;
 
   const attempt = useRef<{ body: PlaceBody; key: string; rev: number } | null>(null);
@@ -442,6 +449,7 @@ export default function CheckoutPage() {
         paymentMethod: paymentToSend,
         ...(note.trim() ? { note: note.trim() } : {}),
         ...(giftWrapOpen ? giftWrapBody(giftWrap, giftMessage) : {}),
+        ...(hasFlowerLines ? { flower: flowerInput } : {}),
         ...(itemIds ? { itemIds } : {}),
         ...pickup.fields,
         ...(wantInvoice
@@ -486,6 +494,12 @@ export default function CheckoutPage() {
     },
     onSuccess: (order) => {
       funnel.ordered();
+      // Nháp hoa (tên, SĐT người nhận, lời chúc) lưu ở sessionStorage: đặt xong thì xoá, không để lại thông tin người thật trên máy.
+      try {
+        window.sessionStorage.removeItem(FLOWER_DRAFT_KEY);
+      } catch {
+        /* trình duyệt chặn: không có gì để xoá */
+      }
       clearContentTouch();
       orderKeys.current.reset();
       unknownAttempt.current = null;
@@ -591,6 +605,11 @@ export default function CheckoutPage() {
 
   const startPlace = () => {
     if (placingRef.current) return;
+    if (hasFlowerLines && !validateFlowerOrder(flowerInput).ok) {
+      setFlowerTried(true);
+      document.querySelector('[data-flower-fields]')?.scrollIntoView?.({ block: 'center' });
+      return;
+    }
     placingRef.current = true;
     // Màn đặt xong nằm ở chunk tải lười: nếu lúc rảnh chưa kịp tải sẵn thì tải song song với lệnh đặt.
     void loadCheckoutPanels();
@@ -1062,6 +1081,14 @@ export default function CheckoutPage() {
               </div>
             )}
           </section>
+
+          {hasFlowerLines && (
+            <section data-flower-fields data-mini-block="flower" className={`${MINI_BAND} max-md:order-7`}>
+              <div className="fz-root fz-embedded">
+                <FlowerOrderFields mode="checkout" initial={flowerInput} onInput={chosen(setFlowerInput)} showErrors={flowerTried} disabled={place.isPending} />
+              </div>
+            </section>
+          )}
 
           <section data-mini-block="note" data-ds="checkout-note" className={`${MINI_BAND} max-md:order-7`}>
             <h2 className={`${ui.sectionTitle} ${mini.sectionLabel}`}>Ghi chú cho Tubu</h2>

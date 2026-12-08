@@ -53,6 +53,7 @@ import { MssModule } from './modules/integrations/mss/mss.module';
 import { PaymentModule } from './modules/integrations/payment/payment.module';
 import { StorefrontModule } from './modules/storefront/storefront.module';
 import { MerchantModule } from './modules/merchant/merchant.module';
+import { FlowerPartnerModule } from './modules/flower-partner/flower-partner.module';
 import { BrandModule } from './modules/brand/brand.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { FlashSaleModule } from './modules/flash-sale/flash-sale.module';
@@ -129,6 +130,7 @@ import { throttlerRootModule } from './common/throttle/throttle.config';
     PaymentModule,
     StorefrontModule,
     MerchantModule,
+    FlowerPartnerModule,
     BrandModule,
     StaffModule,
     FlashSaleModule,

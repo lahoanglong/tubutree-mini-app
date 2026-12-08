@@ -566,3 +566,12 @@ describe('buildPublicConfig — foodZone (khu thực phẩm B2C, Giao bởi Ch�
     expect(cfg.zoneCards).toEqual([{ key: 'food', slug: 'an-ngon' }]);
   });
 });
+
+describe('buildPublicConfig — flowerZoneEnabled (zones.flower_enabled)', () => {
+  it('tắt hay thiếu: không có khoá nào (payload y như cũ)', async () => {
+    for (const v of [undefined, false, 'true', 1, null]) expect('flowerZoneEnabled' in (await build(v === undefined ? {} : { 'zones.flower_enabled': v }))).toBe(false);
+  });
+  it('chỉ boolean true thật mới thêm khoá', async () => {
+    expect((await build({ 'zones.flower_enabled': true })).flowerZoneEnabled).toBe(true);
+  });
+});

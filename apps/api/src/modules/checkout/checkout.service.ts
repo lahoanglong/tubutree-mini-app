@@ -9,12 +9,16 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { parseIdempotencyKey } from './idempotency-key';
+import { flowerMatchesPlaced, resolveFlowerShipment, withoutFlower } from './flower-checkout';
 import { Prisma } from '@prisma/client';
 import {
   GIFT_WRAP_ENABLED_KEY,
+  FLOWER_STOREFRONT_SLUG,
   RECYCLE_PICKUP,
+  composeFlowerNote,
   composeGiftNote,
   plainOrderNote,
+  storedFlowerOf,
   type CheckoutPickupQuote,
   type CouponPreviewDTO,
   type CouponPreviewsResponse,
@@ -598,14 +602,19 @@ export class CheckoutService {
       !!guest,
       guest ? guest.ipHash : buyerIpHash,
     );
-    if (dto.giftWrap && !computed.shipments.some((s) => s.fulfiller.kind === 'TUBU')) {
-      throw new BadRequestException('Gói quà chưa dùng được cho món của đối tác. Bạn bỏ gói quà để đặt đơn nhé.');
-    }
     if (cart.items.length === 0) {
       const recent = await this.recentlyPlacedOrder(userId, dto);
       if (recent) return recent;
       throw new BadRequestException('Chưa chọn sản phẩm để thanh toán.');
     }
+    if (dto.giftWrap && !computed.shipments.some((s) => s.fulfiller.kind === 'TUBU')) {
+      throw new BadRequestException('Gói quà chưa dùng được cho món của đối tác. Bạn bỏ gói quà để đặt đơn nhé.');
+    }
+    // Đơn có hoa La Vie Est Belle: máy chủ tự nhận ra kiện hoa theo gian hàng, kiểm lời chúc, người nhận, ngày và khung giờ (cờ tắt hoặc thiếu ô thì 400).
+    const flower = await resolveFlowerShipment(dto.flower, computed.shipments, {
+      config: this.config,
+      flowerStorefrontId: async () => (await this.prisma.storefront.findFirst({ where: { slug: FLOWER_STOREFRONT_SLUG }, select: { id: true } }))?.id ?? null,
+    });
 
     // Mã "mỗi khách N lần" mà một người mở nhiều tài khoản cùng SĐT/địa chỉ (tubu-w125): chế độ report ghi báo cáo, block từ chối kèm lời nhắn bỏ mã.
     // Khách vãng lai không dùng được mã giảm giá nên không qua bước này.
@@ -776,7 +785,8 @@ export class CheckoutService {
                 pointsUsedMarketplace: shipment.pointsUsedMarketplace,
                 paymentMethod,
                 paymentStatus: paid ? 'PAID' : 'UNPAID',
-                shippingAddress: this.addressSnapshot(address),
+                // Kiện hoa mang thêm `flower` (đối tác LAVIEESTBELLE, lời chúc, người nhận, khung giờ) để MSS và tiệm hoa đọc; không thêm cột.
+                shippingAddress: flower?.index === i ? { ...(this.addressSnapshot(address) as Prisma.JsonObject), flower: storedFlowerOf(flower.value) as unknown as Prisma.JsonObject } : this.addressSnapshot(address),
                 referrerUserId: referrerFor(shipment.fulfiller),
                 // Đơn con không ghi công (hàng của chính người giới thiệu) không mang mã link: link chỉ đếm đơn có hoa hồng.
                 affiliateLinkCode: referrerFor(shipment.fulfiller) ? affiliateLinkCode : null,
@@ -803,7 +813,12 @@ export class CheckoutService {
                 invoiceRequest: dto.invoiceRequest ? (dto.invoiceRequest as object) : undefined,
                 invoiceStatus: dto.invoiceRequest ? 'REQUESTED' : 'NOT_REQUESTED',
                 // Gói quà chỉ do Tubu gói: đơn con của gian hàng đối tác không mang dòng gói quà (đối tác không được dặn gói và không nên đọc lời chúc riêng).
-                note: shipment === tubuShipment ? orderNote : plainOrderNote(dto.note) ?? undefined,
+                note:
+                  flower?.index === i
+                    ? [composeFlowerNote(flower.value), plainOrderNote(dto.note)].filter(Boolean).join('\n')
+                    : shipment === tubuShipment
+                      ? orderNote
+                      : plainOrderNote(dto.note) ?? undefined,
                 hasRecyclingPickup: withPickup,
                 recyclingNote: withPickup ? buildPickupRecyclingNote(pickup, returnWeightGrams) : null,
                 recyclingWeightGrams: withPickup ? returnWeightGrams : null,
@@ -1183,7 +1198,10 @@ export class CheckoutService {
     if (!(await this.isSamePickup(existing, dto))) return false;
     const address = await this.prisma.address.findUnique({ where: { id: dto.addressId } });
     if (!address) return false;
-    if (stableStringify(this.addressSnapshot(address)) === stableStringify(existing.shippingAddress)) return true;
+    // Kiện hoa lưu thêm khoá `flower` trong shippingAddress: so địa chỉ không kèm nó, rồi so riêng phần hoa với `dto.flower` (người nhận/ngày/khung khác là yêu cầu khác).
+    if (!flowerMatchesPlaced(existing.shippingAddress, dto.flower)) return false;
+    const placedAddress = withoutFlower(existing.shippingAddress);
+    if (stableStringify(this.addressSnapshot(address)) === stableStringify(placedAddress)) return true;
     const placedProvince = (existing.shippingAddress as { provinceCode?: unknown } | null)?.provinceCode;
     if (address.userId !== existing.userId || placedProvince !== address.provinceCode) return false;
     const edited = await this.prisma.orderStatusHistory.findFirst({ where: orderEditHistoryWhere(existing.id), select: { id: true } });

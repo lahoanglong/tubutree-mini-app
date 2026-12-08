@@ -3,7 +3,7 @@ import type { Response } from 'express';
 import { tradeDiscountOf } from '@tubutree/shared-types';
 import type { PrismaService } from '../../prisma/prisma.service';
 import { formatVnDateTime } from '../../common/vn-time';
-import { maskPhoneKeepLast3, maskPhoneLikeRuns } from '../../common/mask-pii';
+import { hideFlowerCardInNote, maskPhoneKeepLast3, maskPhoneLikeRuns } from '../../common/mask-pii';
 import { OPEN_REFUND_FOR_EXPORT } from '../orders/refund-queue';
 import { orderPlatformLabel, orderSourceLabel } from './order-channel';
 
@@ -193,7 +193,7 @@ function orderRow(o: ExportOrder, referrers: ReadonlyMap<string, Referrer>, mask
     text(o.pancakeOrderId),
     o.deliveredAt ? formatVnDateTime(o.deliveredAt) : '',
     o.hasRecyclingPickup ? ['Có', o.gomdonStatus ?? '', o.gomdonPartnerCode ?? ''].filter(Boolean).join(' · ') : '',
-    maskPhones && o.note ? maskPhoneLikeRuns(o.note) : (o.note ?? ''),
+    maskPhones && o.note ? hideFlowerCardInNote(maskPhoneLikeRuns(o.note)) : (o.note ?? ''),
     orderPlatformLabel(o.platform),
     orderSourceLabel(o.source),
     referrer?.fullName ?? '',

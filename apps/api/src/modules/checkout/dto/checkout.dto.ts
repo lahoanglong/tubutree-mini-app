@@ -91,6 +91,16 @@ export class GiftWrapDto {
   @IsOptional() @IsString() @MaxLength(GIFT_WRAP_MESSAGE_MAX) message?: string;
 }
 
+/** Thông tin giao hoa (khu Hoa & Quà tặng). Chỉ chặn kiểu và độ dài thô ở đây; luật thật (số điện thoại, khung giờ, ngày, độ dài lời chúc) ở `resolveFlowerShipment`. */
+export class FlowerOrderDto {
+  @IsOptional() @IsString() @MaxLength(600) cardMessage?: string | null;
+  @IsOptional() @IsString() @MaxLength(120) recipientName?: string | null;
+  @IsOptional() @IsString() @MaxLength(40) recipientPhone?: string | null;
+  @IsOptional() @IsString() @MaxLength(20) deliverySlot?: string | null;
+  @IsOptional() @IsString() @MaxLength(20) deliveryDate?: string | null;
+  @IsOptional() @IsBoolean() photoBeforeDelivery?: boolean | null;
+}
+
 export class PlaceOrderDto extends CheckoutPickupFieldsDto {
   @IsString() @MaxLength(64) addressId!: string;
 
@@ -116,6 +126,9 @@ export class PlaceOrderDto extends CheckoutPickupFieldsDto {
 
   /** Gói quà + thiệp lời chúc. Cờ tắt mà vẫn gửi thì 400 (khách không được tin là đơn có gói quà). */
   @IsOptional() @ValidateNested() @Type(() => GiftWrapDto) giftWrap?: GiftWrapDto;
+
+  /** Lời chúc in thiệp, người nhận, ngày và khung giờ giao hoa. Máy chủ chỉ nhận khi đơn có kiện hoa của La Vie Est Belle và cờ `zones.flower_enabled` bật. */
+  @IsOptional() @IsObject() @ValidateNested() @Type(() => FlowerOrderDto) flower?: FlowerOrderDto;
 
   /**
    * Quà tặng dùng thử 0đ khách thấy ở màn thanh toán (id biến thể quà), hoặc `null` = khách không nhận quà. Thiếu trường (app cũ) thì máy chủ

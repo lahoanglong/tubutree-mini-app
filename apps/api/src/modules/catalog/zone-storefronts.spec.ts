@@ -2,7 +2,7 @@ import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 import { PUBLIC_PRODUCT_WHERE } from './public-product';
 import { CatalogService } from './catalog.service';
-import { ZONE_CUTOFF_KEY, ZONE_JSON_RULES, ZONES_ENABLED_KEY, ZONE_STOREFRONTS_KEY, zoneExclusionWhere, zoneStorefrontIds } from './zone-storefronts';
+import { ZONE_CUTOFF_KEY, ZONE_JSON_RULES, ZONES_ENABLED_KEY, ZONE_STOREFRONTS_KEY, zoneCardsOf, zoneExclusionWhere, zoneStorefrontIds } from './zone-storefronts';
 
 const ZONES = { food: 'sf_food', gifts: 'sf_gifts' };
 
@@ -52,6 +52,16 @@ describe('zone-storefronts (pure)', () => {
     expect(flag('true')).not.toBeNull();
     for (const ok of [{}, ZONES, { food: '' }, { food: ['a', 'b'] }]) expect(rule(ok)).toBeNull();
     for (const bad of [null, [], 'x', { drinks: 'a' }, { food: 5 }, { food: 'a b' }, { food: Array.from({ length: 21 }, (_, i) => `s${i}`) }]) expect(rule(bad)).not.toBeNull();
+  });
+});
+
+describe('khu hoa (chỉ ẩn khỏi catalog chung)', () => {
+  it('khoá flower được ghi, được tính vào danh sách gian hàng ẩn, nhưng KHÔNG sinh thẻ lối vào', async () => {
+    expect(ZONE_JSON_RULES[ZONE_STOREFRONTS_KEY]!({ flower: 'sf_flower' })).toBeNull();
+    expect(zoneStorefrontIds({ food: 'sf_food', flower: 'sf_flower' }).sort()).toEqual(['sf_flower', 'sf_food']);
+    const config = { get: async (k: string) => (k === ZONES_ENABLED_KEY ? true : { flower: 'sf_flower' }) } as never;
+    const loader = async (ids: string[]) => new Map(ids.map((id) => [id, `slug-${id}`]));
+    expect(await zoneCardsOf(config, loader)).toEqual([]);
   });
 });
 
