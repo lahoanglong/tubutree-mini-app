@@ -254,9 +254,10 @@ test.describe('/dang-nhap và /cau-chuyen 390px', () => {
       await expect(link).toBeVisible();
       const hit = await link.evaluate((a) => {
         // Link giữa câu là chữ chạy liền (inline thường); vùng chạm 44px là `.tubu-hit-44::after` quanh tâm hộp link, không phải hộp của link (UX-10), nên
-        // không đo getClientRects mà đi từng 1px từ tâm lên và xuống bằng elementFromPoint tới khi gặp thứ không thuộc link (link xuống dòng thì tâm của cả khối).
+        // không đo getClientRects mà đi từng 1px từ tâm lên và xuống bằng elementFromPoint tới khi gặp thứ không thuộc link (quanh tâm mảnh chữ đầu của link).
         a.scrollIntoView({ block: 'center' });
-        const b = a.getBoundingClientRect();
+        // Link xuống dòng: hộp bao của cả link có thể rơi vào chỗ trống giữa hai mảnh, nên đo quanh mảnh chữ đầu tiên.
+        const b = a.getClientRects()[0] ?? a.getBoundingClientRect();
         const cx = b.left + b.width / 2;
         const mid = b.top + b.height / 2;
         const owns = (y: number) => {
