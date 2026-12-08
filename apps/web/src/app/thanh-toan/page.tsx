@@ -1087,14 +1087,14 @@ export default function CheckoutPage() {
           </section>
 
           {hasFlowerLines && (
-            <section data-flower-fields data-mini-block="flower" className={`${MINI_BAND} max-md:order-7`}>
+            <section data-flower-fields data-mini-block="flower" className={`${MINI_BAND} order-7 md:order-none`}>
               <div className="fz-root fz-embedded">
                 <FlowerOrderFields mode="checkout" initial={flowerInput} onInput={chosen(setFlowerInput)} showErrors={flowerTried} disabled={place.isPending} />
               </div>
             </section>
           )}
 
-          <section data-mini-block="note" data-ds="checkout-note" className={`${MINI_BAND} max-md:order-7`}>
+          <section data-mini-block="note" data-ds="checkout-note" className={`${MINI_BAND} order-7 md:order-none`}>
             <h2 className={`${ui.sectionTitle} ${mini.sectionLabel}`}>Ghi chú cho Tubu</h2>
             <label className="mt-2 block">
               <span className="text-field-label text-[color:var(--color-text-secondary)] max-md:sr-only">Lời nhắn cho Tubu và người giao hàng (không bắt buộc)</span>
