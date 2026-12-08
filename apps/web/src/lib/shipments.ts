@@ -1,5 +1,6 @@
 import { FLOWER_BADGE_TEXT } from '@tubutree/app-core/flower-zone';
 import { FOOD_PARTNER_BADGE } from '@tubutree/shared-types';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import type { LineFulfiller } from './shop-client';
 
 export interface FulfillerGroup<T> {
@@ -42,6 +43,15 @@ export function zonePartnerBadge(name: string): string | null {
   if (n === 'cho deli' || n === 'chodeli') return FOOD_PARTNER_BADGE;
   if (n === 'la vie est belle' || n.startsWith('la vie est belle ')) return FLOWER_BADGE_TEXT;
   return null;
+}
+
+/**
+ * Câu dưới đầu nhóm Chợ Deli: nhắc bảo quản lạnh, và (chỉ khi giỏ có từ 2 nhóm nơi giao trở lên) nói nhóm này giao riêng khỏi nhóm khác.
+ * Giỏ chỉ có hàng Chợ Deli thì không có "nhóm khác" để tách. Nhóm khác null.
+ */
+export function foodGroupNote(f: LineFulfiller, groupCount: number): string[] | null {
+  if (f.kind !== 'MERCHANT' || zonePartnerBadge(f.name) !== FOOD_PARTNER_BADGE) return null;
+  return groupCount >= 2 ? [fillWebCopy('foodCheckout.separate'), fillWebCopy('foodCheckout.cold')] : [fillWebCopy('foodCheckout.cold')];
 }
 
 export function fulfillerLabel(f: LineFulfiller): string {
