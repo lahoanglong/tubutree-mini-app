@@ -253,15 +253,20 @@ test.describe('/dang-nhap và /cau-chuyen 390px', () => {
       const link = consent.getByRole('link', { name, exact: true });
       await expect(link).toBeVisible();
       const hit = await link.evaluate((a) => {
-        // Link dài có thể xuống dòng: đo từng mảnh dòng, mảnh thấp nhất phải đủ 44px và hai mép trên/dưới (cách 2px) vẫn chạm trúng link.
+        // Link giữa câu là chữ inline (cao ~15px) nhưng mang `tubu-hit-44`: hộp chạm 44px là ::after, không nằm trong getClientRects. Đo vùng chạm THẬT bằng điểm chạm:
+        // hai điểm cách tâm dòng ±21,9px (hộp chạm 44px) phải trúng đúng link (không bị phần tử khác che); không trúng thì chiều cao chạm chỉ là hộp chữ.
+        // Link dài xuống dòng: lấy mảnh dòng thấp nhất.
         const rects = Array.from(a.getClientRects());
         const r = rects.reduce((lo, x) => (x.height < lo.height ? x : lo), rects[0]!);
         const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
         const owns = (y: number) => {
           const el = document.elementFromPoint(cx, y);
           return !!el && (el === a || a.contains(el));
         };
-        return { height: r.height, top: owns(r.top + 2), bottom: owns(r.bottom - 2) };
+        const top = owns(cy - 21.9);
+        const bottom = owns(cy + 21.9);
+        return { height: top && bottom ? 44 : r.height, top, bottom };
       });
       console.log(`NAV_MERGE_LOGIN_LINK ${name} ${JSON.stringify(hit)}`);
       expect(hit.height, name).toBeGreaterThanOrEqual(44);

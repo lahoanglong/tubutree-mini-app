@@ -303,6 +303,9 @@ export function ProductTile({
               {'\u00A0'}
             </span>
           )}
+          {/* Dấu cách là nút văn bản CON TRỰC TIẾP của liên kết, giữa hàng nhãn và tên: axe (visibleVirtual) cắt khoảng trắng ở đầu và cuối từng phần tử con trước khi ghép nên
+              "Tubu chọn" + "Nước…" ra "Tubu chọnNước…", lệch tên truy cập "Tubu chọn Nước…" (label-content-name-mismatch). Giữa hai khối nên trình duyệt gộp bỏ, bố cục không đổi. */}
+          {label && labelRow && ' '}
           <Text
             variant={caption ? 'caption' : 'body-sm'}
             as="span"
