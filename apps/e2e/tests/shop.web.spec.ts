@@ -148,7 +148,7 @@ test.describe('Web khách: danh mục /san-pham', () => {
     await input.press('Enter');
     await expect(page).toHaveURL(/\/san-pham\?q=xyz$/);
     await expect(page.getByText('Không tìm thấy "xyz"')).toBeVisible();
-    await page.getByRole('button', { name: 'Xoá tìm kiếm & bộ lọc' }).click();
+    await page.getByRole('button', { name: 'Xoá từ khoá' }).click();
     await expect(page).toHaveURL(/\/san-pham\?all=1$/);
   });
 

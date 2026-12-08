@@ -57,7 +57,7 @@ function config(flagOn: boolean, extra: Record<string, unknown> = {}) {
     ...publicConfig(),
     freeshipThreshold: 199000,
     webGuestCartEnabled: true,
-    ...(flagOn ? { webGuestCheckoutEnabled: true, newCustomer: { welcomeVoucher: { amount: 30000 } } } : {}),
+    ...(flagOn ? { webGuestCheckoutEnabled: true, loginZaloFirst: true, newCustomer: { welcomeVoucher: { amount: 30000 } } } : {}),
     ...extra,
   };
 }

@@ -236,7 +236,7 @@ test.describe('Admin — Hoàn tiền khách (đơn CTV lên hộ)', () => {
     await p.locator('[data-refund-id="r1"]').getByRole('button', { name: 'Đã chuyển khoản', exact: true }).click();
     const dialog = p.getByRole('alertdialog');
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: 'Huỷ', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
 
     await expect(dialog).toHaveCount(0);
     await expect(p.locator('[data-refund-id="r1"]').getByRole('button', { name: 'Đã chuyển khoản', exact: true })).toBeVisible();
