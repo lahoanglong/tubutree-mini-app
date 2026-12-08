@@ -34,7 +34,7 @@ import { CouponBox, couponPreviewKey, couponProductIds, PREVIEW_DEBOUNCE_MS, use
 import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
 import { StickyActionBar } from '@/components/sticky-action-bar';
 import { ui, uiBar } from '@/lib/guest-ui';
-import { fulfillerLabel, groupByFulfiller, showFulfillerHeaders, tubuSubtotal } from '@/lib/shipments';
+import { foodGroupNote, fulfillerLabel, groupByFulfiller, showFulfillerHeaders, tubuSubtotal } from '@/lib/shipments';
 import { rememberCheckoutSelection } from '@/lib/checkout-selection';
 import { markCheckoutEntry, trackPurchase } from '@/lib/analytics';
 import { subtotalBucket } from '@tubutree/shared-types';
@@ -936,6 +936,11 @@ export default function CartPage() {
                         <Truck className="h-4 w-4 text-forest-600" aria-hidden="true" />
                         {fulfillerLabel(g.fulfiller)}
                       </h2>
+                    )}
+                    {withHeaders && foodGroupNote(g.fulfiller) && (
+                      <p className="px-3 pb-2 text-caption text-stone-600 max-md:px-0" data-testid="food-group-note">
+                        {foodGroupNote(g.fulfiller)?.join(' ')}
+                      </p>
                     )}
                     {blocks.map((block) => (
                       <CartComboBlock key={block.group.id} block={block} headingAs={withHeaders ? 'h3' : 'h2'}>
