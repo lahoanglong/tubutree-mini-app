@@ -557,6 +557,7 @@ describe('buildPublicConfig — checkoutTrustStrip (tubu-w384, checkout.trust_st
     expect((await build({})).checkoutTrustStrip).toBe(false);
     expect((await build({ 'checkout.trust_strip_enabled': true })).checkoutTrustStrip).toBe(true);
     for (const bad of ['true', 1, 'on', null]) expect((await build({ 'checkout.trust_strip_enabled': bad })).checkoutTrustStrip).toBe(false);
+  });
 });
 
 describe('buildPublicConfig — foodZone (khu thực phẩm B2C, Giao bởi Chợ Deli)', () => {
