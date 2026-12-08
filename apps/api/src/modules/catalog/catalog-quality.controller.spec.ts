@@ -5,6 +5,7 @@ import { validate } from 'class-validator';
 import { COPY_DRAFT_MAX_BATCH } from '@tubutree/shared-types';
 import { ROLES_KEY } from '../../common/decorators/roles.decorator';
 import type { CatalogAuditService } from './catalog-audit.service';
+import { PriceSheetPreviewService } from './price-sheet-preview.service';
 import { CatalogQualityController, CopyApproveDto, CopyDraftsDto, ExtractIngredientsDto, INGREDIENT_IMAGE_DTO_MAX, SaveIngredientsDto, SeoApplyDto } from './catalog-quality.controller';
 import type { CopyApproveService } from './copy-approve.service';
 import type { CopyDraftService } from './copy-draft.service';
@@ -88,13 +89,21 @@ describe('CatalogQualityController', () => {
     list: jest.fn().mockResolvedValue({ rows: [], total: 0, missing: 0, truncated: false }),
     apply: jest.fn().mockResolvedValue({ updated: 1, skippedIds: [] }),
   };
+  const priceSheet = { preview: jest.fn().mockResolvedValue({ compared: 1, matched: 1, mismatched: [], mismatchedTotal: 0, truncated: false, missingInDb: [], notInSheet: 0, conflictingSkus: [], rejectedLines: [] }) };
   const ctrl = new CatalogQualityController(
     audit as unknown as CatalogAuditService,
     drafts as unknown as CopyDraftService,
     approval as unknown as CopyApproveService,
     enrich as unknown as IngredientEnrichService,
     seo as unknown as SeoEnrichService,
+    priceSheet as unknown as PriceSheetPreviewService,
   );
+
+  it('xem trước bảng giá: chuyển nguyên chuỗi CSV cho service (chỉ đọc), có giới hạn tốc độ riêng', async () => {
+    await ctrl.previewPriceSheet({ csv: 'SKU,Giá bán lẻ\nRC500,68000' });
+    expect(priceSheet.preview).toHaveBeenCalledWith('SKU,Giá bán lẻ\nRC500,68000');
+    expect(Reflect.getMetadata('THROTTLER:LIMITdefault', CatalogQualityController.prototype.previewPriceSheet)).toBe(20);
+  });
 
   it('chỉ ADMIN, prefix admin/catalog-quality (không dưới admin/catalog-products/:id)', () => {
     expect(Reflect.getMetadata(ROLES_KEY, CatalogQualityController)).toEqual(['ADMIN']);

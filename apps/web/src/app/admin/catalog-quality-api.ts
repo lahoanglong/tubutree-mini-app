@@ -7,6 +7,29 @@ export const COPY_DRAFT_TIMEOUT_MS = 90_000;
 // Dữ liệu sau khi lưu phải là bản mới nhất, nên không cho trình duyệt dùng lại bản đã nhớ.
 export const getCatalogAudit = () => apiFetch<CatalogAuditResponse>('/admin/catalog-quality/audit', { cache: 'no-store' });
 
+/** `POST /admin/catalog-quality/price-sheet-preview` (apps/api: PriceSheetPreview). Chỉ đọc: không ghi DB, không ghi Pancake, không sinh SQL. */
+export type PriceFixKind = 'sql' | 'unsafe_key' | 'bad_price' | 'pancake' | 'not_tubu' | 'sale_break' | 'big_change';
+export interface PriceSheetMismatch {
+  id: string;
+  sku: string;
+  sheetPrice: number;
+  dbPrice: number;
+  dbSalePrice: number | null;
+  kind: PriceFixKind;
+}
+export interface PriceSheetPreview {
+  compared: number;
+  matched: number;
+  mismatched: PriceSheetMismatch[];
+  mismatchedTotal: number;
+  truncated: boolean;
+  missingInDb: string[];
+  notInSheet: number;
+  conflictingSkus: string[];
+  rejectedLines: number[];
+}
+export const postPriceSheetPreview = (csv: string) => apiFetch<PriceSheetPreview>('/admin/catalog-quality/price-sheet-preview', { method: 'POST', body: { csv } });
+
 export const postCopyDrafts = (ids: readonly string[]) =>
   apiFetch<CopyDraftsResponse>('/admin/catalog-quality/copy-drafts', { method: 'POST', body: { ids }, timeoutMs: COPY_DRAFT_TIMEOUT_MS });
 

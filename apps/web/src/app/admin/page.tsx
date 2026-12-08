@@ -292,6 +292,7 @@ const AnalyticsTab = dynamic(() => import('./analytics-tab').then((m) => m.Analy
 const LaunchWatchTab = dynamic(() => import('@/components/admin/launch-watch-tab').then((m) => m.LaunchWatchTab), { loading: tabLoading });
 const NoelMetricsTab = dynamic(() => import('@/components/admin/noel-metrics-tab').then((m) => m.NoelMetricsTab), { loading: tabLoading });
 const GrowthHubTab = dynamic(() => import('./growth-hub/growth-hub-tab').then((m) => m.GrowthHubTab), { loading: tabLoading });
+const CatalogPriceSheet = dynamic(() => import('./catalog-price-sheet').then((m) => m.CatalogPriceSheet));
 const CatalogQualityTab = dynamic(() => import('./catalog-quality-tab').then((m) => m.CatalogQualityTab), { loading: tabLoading });
 const MerchShelvesTab = dynamic(() => import('@/components/admin/merch-shelves/merch-shelves-tab').then((m) => m.MerchShelvesTab), { loading: tabLoading });
 const RefillPairsTab = dynamic(() => import('@/components/admin/refill-pairs/refill-pairs-tab').then((m) => m.RefillPairsTab), { loading: tabLoading });
@@ -1019,6 +1020,7 @@ export default function AdminPage() {
             />
           )}
           {active === 'catalogQuality' && <CatalogQualityTab />}
+          {active === 'catalogQuality' && isAdmin && <CatalogPriceSheet />}
           {active === 'merchShelves' && <MerchShelvesTab />}
           {active === 'refillPairs' && <RefillPairsTab />}
           {active === 'reports' && <ReportsTab key={reportsSeed} initialPreset={reportsSeed > 0 ? 'today' : undefined} sections={reportSectionsFor(isAdmin, accessQ.data?.staffPermissions ?? [])} />}
