@@ -349,7 +349,8 @@ export class ZaloCheckoutService {
     try {
       const locked = await this.prisma.paymentAttempt.updateMany({
         where: { id: attempt.id, succeededAt: { not: null }, gatewayTransId: null },
-        data: { ...(gatewayOrderId ? { gatewayOrderId } : {}), ...(res.transId ? { gatewayTransId: res.transId } : {}), gatewayMethod: method ?? null },
+        // transId chỉ lưu từ callback ký: định dạng transId của get-status chưa được kiểm trùng với callback, mà lần trả thứ hai được hoàn dựa vào so hai transId.
+        data: { ...(gatewayOrderId ? { gatewayOrderId } : {}), ...(res.transId && source === 'callback' ? { gatewayTransId: res.transId } : {}), gatewayMethod: method ?? null },
       });
       if (locked.count === 0) {
         const winner = await this.prisma.paymentAttempt.findUnique({ where: { id: attempt.id } });

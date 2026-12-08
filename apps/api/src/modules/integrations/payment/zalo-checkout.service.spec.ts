@@ -376,6 +376,16 @@ describe('phiên ký dùng lại: lần trả thứ hai thành hoàn tiền dư 
     expect(recordOverpayment).not.toHaveBeenCalled();
   });
 
+  it('MED (Opus lượt 3): /sync ghi PAID trước với transId T_q (get-status), callback ký tới sau với transId T_cb KHÁC định dạng → KHÔNG hoàn; transId chỉ lưu từ callback', async () => {
+    const { svc, recordOverpayment, attempts } = setup();
+    axiosGet.mockResolvedValue({ data: { returnCode: 1, transId: 'T-QUERY', method: 'ZALOPAY', amount: 250000, extradata: encodeURIComponent(JSON.stringify({ orderCode: 'TUBU1', t: 'zc_TUBU1_aaaaaa' })) } });
+    await svc.syncFromClient('u1', 'TUBU1', '0ZMP-1');
+    axiosGet.mockReset();
+    expect(attempts[0]!.gatewayTransId).toBeNull();
+    await svc.handleCallback(callbackBody({ orderId: 'ZMP-1', transId: 'T-CALLBACK' }));
+    expect(recordOverpayment).not.toHaveBeenCalled();
+  });
+
   it('lần trả đầu chưa lưu được transId: callback mang mã đơn khác chỉ đánh dấu cần xem, không hoàn (không chứng minh được là giao dịch khác)', async () => {
     const { svc, recordOverpayment, flagNeedsReview } = setup({ attempt: { succeededAt: new Date(), gatewayOrderId: 'ZMP-1', gatewayTransId: null, gatewayMethod: 'ZALOPAY' } });
     await svc.handleCallback(callbackBody({ orderId: 'ZMP-2', transId: 'T-2' }));
