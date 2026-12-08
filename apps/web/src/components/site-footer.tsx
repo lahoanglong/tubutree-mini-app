@@ -127,8 +127,10 @@ export default async function SiteFooter() {
   return (
     <>
     <footer className="mt-10 hidden md:block border-t border-stone-200 bg-stone-0">
-      <div className={`${PAGE_WIDE} grid gap-x-8 gap-y-4 py-6 md:grid-cols-2 lg:grid-cols-5`}>
-        <div>
+      <div className={`${PAGE_WIDE} grid gap-x-8 gap-y-4 py-6 md:grid-cols-2 lg:grid-cols-6`}>
+        {/* Cột logo rộng hai ô ở lg (còn lại bốn cột cũng đủ năm ô): khi khách đã đăng nhập, ô nhận tin mở ra cả câu đồng ý, ở cột một ô (~220px) nó cao ~250px
+            và kéo cả chân trang vượt 505px (quet-ma.web.spec); hai ô thì câu đồng ý rộng ra, chân trang giữ chiều cao của cột cao nhất. */}
+        <div className="lg:col-span-2">
           <Image src={tubuLogo} alt="Tubu Tree" width={110} height={40} className="h-10 w-auto" />
           <p className="mt-1 max-w-xs text-sm text-stone-600">Sống xanh An Lành — mỹ phẩm, đồ dùng thiên nhiên từ thương hiệu Việt.</p>
           {channels.length > 0 && (
@@ -146,7 +148,7 @@ export default async function SiteFooter() {
             </nav>
           )}
           {/* Chỉ chân trang máy tính (bản điện thoại gọn không thêm hàng): đăng ký nhận tin có đồng ý rõ ràng, huỷ một chạm. */}
-          <NewsletterOptIn place="footer_signup" className="mt-2 max-w-xs" />
+          <NewsletterOptIn place="footer_signup" className="mt-2 max-w-md" />
         </div>
 
         <LinkColumn title="Khám phá" links={discover} />
