@@ -367,6 +367,22 @@ describe('phiên ký dùng lại: lần trả thứ hai thành hoàn tiền dư 
     axiosGet.mockReset();
   });
 
+  it('HIGH (Opus 08/12 lượt 2): /sync trước bằng dạng mã X\' ghi PAID, callback ký mang mã X tới sau → cùng giao dịch (cùng transId), KHÔNG hoàn', async () => {
+    const { svc, recordOverpayment } = setup();
+    axiosGet.mockResolvedValue({ data: { returnCode: 1, transId: 'T-1', method: 'ZALOPAY', amount: 250000, extradata: encodeURIComponent(JSON.stringify({ orderCode: 'TUBU1', t: 'zc_TUBU1_aaaaaa' })) } });
+    await svc.syncFromClient('u1', 'TUBU1', '0ZMP-1');
+    axiosGet.mockReset();
+    await svc.handleCallback(callbackBody({ orderId: 'ZMP-1', transId: 'T-1' }));
+    expect(recordOverpayment).not.toHaveBeenCalled();
+  });
+
+  it('lần trả đầu chưa lưu được transId: callback mang mã đơn khác chỉ đánh dấu cần xem, không hoàn (không chứng minh được là giao dịch khác)', async () => {
+    const { svc, recordOverpayment, flagNeedsReview } = setup({ attempt: { succeededAt: new Date(), gatewayOrderId: 'ZMP-1', gatewayTransId: null, gatewayMethod: 'ZALOPAY' } });
+    await svc.handleCallback(callbackBody({ orderId: 'ZMP-2', transId: 'T-2' }));
+    expect(recordOverpayment).not.toHaveBeenCalled();
+    expect(flagNeedsReview).toHaveBeenCalled();
+  });
+
   it('lần trả thứ nhất đã bind mã đơn A (thất bại), thành công ở mã đơn B → PAID và khoá B; B báo lại không thành hoàn', async () => {
     const { svc, applyGatewayPayment, recordOverpayment, attempts } = setup({ attempt: { gatewayOrderId: 'ZMP-A', failedAt: new Date() } });
     await svc.handleCallback(callbackBody({ orderId: 'ZMP-B', transId: 'T-B' }));

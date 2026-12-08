@@ -285,6 +285,15 @@ export class ZaloCheckoutService {
     return m === 'COD' || m === `COD${SANDBOX_SUFFIX}` || (this.production && m.endsWith(SANDBOX_SUFFIX));
   }
 
+  /**
+   * Chứng minh được đây là GIAO DỊCH khác của cùng phiên ký chỉ khi cả hai bên đều có transId do Zalo cấp và chúng khác nhau. Mã đơn Zalo không đủ:
+   * đường /sync mang mã do máy khách gửi (Zalo có thể chuẩn hoá nhiều dạng về một giao dịch), nên callback ký mang mã chuẩn tới sau cũng bị thấy "khác".
+   * Không so được (thiếu transId một bên) thì chỉ đánh dấu cần xem, không bao giờ tự hoàn.
+   */
+  private distinctPayment(attempt: Pick<PaymentAttemptRow, 'gatewayTransId'>, transId: string | undefined): boolean {
+    return !!attempt.gatewayTransId && !!transId && attempt.gatewayTransId !== transId;
+  }
+
   /** Một đơn Zalo chỉ trả được một lần: chỉ là lần trả khác khi có mã đơn Zalo mới và khác mã đã gắn. */
   private samePayment(attempt: Pick<PaymentAttemptRow, 'gatewayOrderId'>, gatewayOrderId?: string): boolean {
     return !gatewayOrderId || !attempt.gatewayOrderId || attempt.gatewayOrderId === gatewayOrderId;
@@ -326,7 +335,7 @@ export class ZaloCheckoutService {
     if (verdict === 'NO') return this.rejectMethod(attempt, method, source);
     if (verdict === 'REVIEW') return this.holdForReview(attempt, method!, gatewayOrderId, source);
     if (attempt.succeededAt) {
-      if (!this.samePayment(attempt, gatewayOrderId)) await this.secondPayment(attempt, res.amount, gatewayOrderId, source);
+      if (!this.samePayment(attempt, gatewayOrderId)) await this.secondPayment(attempt, res.amount, gatewayOrderId, source, this.distinctPayment(attempt, res.transId));
       return 'PAID';
     }
     await this.zalopay.applyGatewayPayment(attempt.appTransId, res.amount, source);
@@ -344,7 +353,7 @@ export class ZaloCheckoutService {
       });
       if (locked.count === 0) {
         const winner = await this.prisma.paymentAttempt.findUnique({ where: { id: attempt.id } });
-        if (winner && !this.samePayment(winner, gatewayOrderId)) await this.secondPayment(winner, res.amount, gatewayOrderId, source);
+        if (winner && !this.samePayment(winner, gatewayOrderId)) await this.secondPayment(winner, res.amount, gatewayOrderId, source, this.distinctPayment(winner, res.transId));
       }
     } catch (err) {
       // Mã đơn đã trả đang bị lần thử khác giữ: bỏ mã cũ đang gắn, kẻo callback gửi lại của chính lần trả này bị coi là lần thứ hai.
@@ -408,15 +417,15 @@ export class ZaloCheckoutService {
    * CHỈ callback có chữ ký (mã đơn Zalo do Zalo ký) mới được tạo khoản hoàn. Đường `query` mang mã đơn do máy khách gửi: Zalo có thể chuẩn hoá
    * nhiều dạng mã về cùng một giao dịch, nên mỗi dạng sẽ đẻ một khoản hoàn mới (refKey khác) và khách chọn hoàn về Ví thì lấy tiền không giới hạn.
    */
-  private async secondPayment(attempt: PaymentAttemptRow, amount: unknown, ref: string | undefined, source: 'callback' | 'query'): Promise<void> {
+  private async secondPayment(attempt: PaymentAttemptRow, amount: unknown, ref: string | undefined, source: 'callback' | 'query', distinct: boolean): Promise<void> {
     const refKey = `${attempt.appTransId}:${ref ?? 'unknown'}`;
-    if (source === 'callback' && typeof amount === 'number' && Number.isInteger(amount) && amount === attempt.amount) {
+    if (source === 'callback' && distinct && typeof amount === 'number' && Number.isInteger(amount) && amount === attempt.amount) {
       await this.zalopay.recordOverpayment(attempt.orderId, amount, refKey);
       return;
     }
     await this.zalopay.flagNeedsReview(
       attempt.orderId,
-      `Zalo Checkout báo thêm một giao dịch (${ref ?? '?'}) cho lệnh ${attempt.appTransId} đã nhận tiền, số tiền ${JSON.stringify(amount)} không khớp ${attempt.amount} — có thể khách trả hai lần. Đối soát với Zalo rồi xử lý tay.`,
+      `Zalo Checkout báo thêm một giao dịch (${String(ref ?? '?').replace(/[^\w:-]/g, '').slice(0, 32)}) cho lệnh ${attempt.appTransId} đã nhận tiền, chưa chứng minh được là giao dịch khác hay số tiền ${JSON.stringify(amount)} lệch ${attempt.amount} — có thể khách trả hai lần. Đối soát với Zalo rồi xử lý tay, kiểm hàng hoàn tiền đã có chưa trước khi hoàn.`,
       'giao dịch thứ hai ở Checkout Zalo',
     );
   }
