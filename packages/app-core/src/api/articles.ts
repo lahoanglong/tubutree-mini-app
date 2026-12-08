@@ -35,8 +35,6 @@ export interface ArticleSource {
 export interface ArticleDetail extends ArticleSummary {
   bodyHtml: string;
   products: ProductCard[];
-  /** Máy chủ gợi ý `products` theo từ khoá chính vì bài chưa gắn món nào (API cũ không có trường này: coi như biên tập gắn tay). */
-  productsSuggested?: boolean;
   related: ArticleSummary[];
   faq?: ArticleFaq[];
   sources?: ArticleSource[];
