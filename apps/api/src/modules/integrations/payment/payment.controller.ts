@@ -42,6 +42,12 @@ export class PaymentController {
     return this.zaloCheckout!.syncFromClient(userId, dto.orderCode, dto.gatewayOrderId);
   }
 
+  /** Mini App vừa có mã đơn bên Zalo (sau createOrder): ghi lên lần thử mở của đơn để đối soát về sau; không đổi trạng thái tiền. */
+  @Post('payments/zalo-checkout/bind')
+  checkoutBind(@CurrentUser('sub') userId: string, @Body() dto: SyncZaloCheckoutDto) {
+    return this.zaloCheckout!.bindFromClient(userId, dto.orderCode, dto.gatewayOrderId);
+  }
+
   /** Callback Checkout SDK (Zalo gọi server-to-server; chữ ký Private Key chặn giả mạo nên bỏ rate limit). Body thường, không DTO: Zalo có thể thêm trường. */
   @Public()
   @SkipThrottle()

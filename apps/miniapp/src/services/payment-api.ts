@@ -42,7 +42,10 @@ export interface ZaloCheckoutSession {
 export const createZaloCheckoutSession = (orderCode: string) =>
   api.post<ZaloCheckoutSession>('/payments/zalo-checkout/session', { orderCode }).then((r) => r.data);
 
-export type ZaloCheckoutResult = { status: 'PAID' | 'FAILED' | 'PENDING'; message?: string };
+export type ZaloCheckoutResult = { status: 'PAID' | 'FAILED' | 'PENDING'; message?: string; held?: boolean };
 /** Báo máy chủ đã đóng Checkout SDK; máy chủ hỏi Zalo kết quả thật (không tin con số của máy khách) rồi ghi nhận thành công/thất bại. */
+export const bindZaloCheckout = (orderCode: string, gatewayOrderId: string) =>
+  api.post<{ bound: boolean }>('/payments/zalo-checkout/bind', { orderCode, gatewayOrderId }).then((r) => r.data);
+
 export const syncZaloCheckout = (orderCode: string, gatewayOrderId: string) =>
   api.post<ZaloCheckoutResult>('/payments/zalo-checkout/sync', { orderCode, gatewayOrderId }).then((r) => r.data);

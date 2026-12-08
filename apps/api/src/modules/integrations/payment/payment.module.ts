@@ -4,12 +4,13 @@ import { BankTransferService } from './bank-transfer.service';
 import { ZaloCheckoutService } from './zalo-checkout.service';
 import { PaymentController } from './payment.controller';
 import { ZalopayReconcileCron } from './zalopay-reconcile.cron';
+import { ZaloCheckoutReconcileCron } from './zalo-checkout-reconcile.cron';
 import { PancakeSyncHooksModule } from '../pancake/pancake-sync-hooks.module';
 
 @Module({
   imports: [PancakeSyncHooksModule],
   controllers: [PaymentController],
-  providers: [ZalopayService, BankTransferService, ZaloCheckoutService, ZalopayReconcileCron],
+  providers: [ZalopayService, BankTransferService, ZaloCheckoutService, ZalopayReconcileCron, ZaloCheckoutReconcileCron],
   exports: [ZalopayService, BankTransferService, ZaloCheckoutService],
 })
 export class PaymentModule {}

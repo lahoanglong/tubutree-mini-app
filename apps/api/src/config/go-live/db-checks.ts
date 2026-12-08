@@ -80,6 +80,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261207100000_tubu_article_comments',
   // Dấu chấm/duyệt ảnh đánh giá bằng AI: 2 enum + 1 bảng mới rỗng + chỉ mục + FK CASCADE về reviews (lock_timeout 5 giây); image cũ không đọc, không ghi, cờ reviews.ai_image_suggest_enabled tắt mặc định.
   '20261207150000_tubu_w355_review_image_assessments',
+  // Checkout SDK của Zalo: chỉ thêm cột NULL mới (gatewayOrderId/TransId/Method, failedAt, failMessage) và một chỉ mục duy nhất trên gatewayOrderId (NULL không đụng nhau) vào payment_attempts;
+  // image cũ không đọc, không ghi các cột này, các lệnh ghi ZaloPay cũ vẫn chạy nguyên. Tính năng chỉ sống sau cờ cấu hình ZALO_CHECKOUT_PRIVATE_KEY.
+  '20261207210000_tubu_zalo_checkout_attempt',
   // Release #7 (W215), bốn migration chỉ CỘNG THÊM (bảng mới rỗng + cột NULL/có mặc định + chỉ mục + CHECK trên cột mới), không backfill. Đã chạy ĐÚNG image cũ
   // (fb969b838) trên schema mới: 44/45 spec race tiền/đơn/đánh giá/yêu thích/định kỳ/gộp-xoá tài khoản xanh (spec còn lại đỏ y hệt trên schema cũ: lỗi DI của spec). Đường
   // quay lại bằng image cũ hợp lệ (TRỪ hộp định kỳ W209: mã cũ không biết boxId nên mỗi món ACTIVE thuộc hộp thành một đơn riêng; tạm dừng chúng trước, xem RUNBOOK mục Hoàn tác);
