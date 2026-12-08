@@ -175,6 +175,7 @@ export class ZaloCheckoutService {
     const appTransId = this.appTransIdOf(d.extradata);
     if (!appTransId) {
       this.logger.error('Callback Checkout SDK đúng chữ ký nhưng extradata không chứa mã lần thử — cần đối soát tay.');
+      await this.flagUnreadableCallback(d);
       return { returnCode: 1, returnMessage: 'success' };
     }
     const resultOk = Number(d.resultCode) === 1;
@@ -198,17 +199,34 @@ export class ZaloCheckoutService {
     return { returnCode: 1, returnMessage: 'success' };
   }
 
+  /**
+   * Callback ký đúng, báo THÀNH CÔNG nhưng extradata không đọc được: không biết lần thử nào, chỉ còn mã đơn Zalo. Nếu mã đó đã được Mini App gắn (bind) vào một lần thử
+   * chưa ghi tiền thì báo người đối soát; không gắn gì thì chỉ còn dòng log lỗi ở trên và cron huỷ đơn hết hạn.
+   */
+  private async flagUnreadableCallback(d: Record<string, unknown>): Promise<void> {
+    if (Number(d.resultCode) !== 1 || d.orderId === undefined || d.orderId === null) return;
+    try {
+      const attempt = await this.prisma.paymentAttempt.findUnique({ where: { gatewayOrderId: String(d.orderId) } });
+      if (!attempt || attempt.succeededAt) return;
+      await this.zalopay.flagNeedsReview(
+        attempt.orderId,
+        `Zalo Checkout: callback thành công cho mã đơn Zalo gắn ở lệnh ${attempt.appTransId} nhưng dữ liệu kèm theo không đọc được — kiểm tra bên Zalo rồi xác nhận đơn bằng tay.`,
+        'callback Checkout Zalo không đọc được',
+      );
+    } catch (err) {
+      this.logger.warn(`Không đánh dấu callback Checkout Zalo không đọc được: ${safeErrorText(err)}`);
+    }
+  }
+
   /** Mini App vừa đóng SDK (thành công, thất bại hay thoát): hỏi Zalo kết quả thật rồi ghi nhận. */
   async syncFromClient(userId: string, orderCode: string, gatewayOrderId: string): Promise<{ status: ZaloCheckoutStatus; message?: string; held?: true }> {
     if (!this.configured) throw new ServiceUnavailableException('Thanh toán qua Zalo chưa được cấu hình.');
     const order = await this.prisma.order.findUnique({ where: { code: orderCode } });
     if (!order || order.userId !== userId) throw new NotFoundException('Không tìm thấy đơn hàng.');
     const known = await this.prisma.paymentAttempt.findUnique({ where: { gatewayOrderId } });
-    if (known) {
-      if (known.orderId !== order.id) throw new NotFoundException('Không tìm thấy giao dịch.');
-      // Chỉ thành công mới cắt ngắn: thất bại có thể bị thành công muộn của cùng lệnh đè lên, nên luôn hỏi lại Zalo.
-      if (known.succeededAt) return { status: 'PAID' };
-    }
+    // Mã gắn ở đơn khác chưa chứng minh gì (bind từ máy khách chưa được tin): không trả 404 ngay, để extradata do Zalo trả quyết định bên dưới.
+    // Chỉ thành công của CHÍNH đơn này mới cắt ngắn: thất bại có thể bị thành công muộn của cùng lệnh đè lên, nên luôn hỏi lại Zalo.
+    if (known && known.orderId === order.id && known.succeededAt) return { status: 'PAID' };
     let res: ZaloStatusResponse;
     try {
       res = await this.getStatus(gatewayOrderId);
@@ -314,7 +332,10 @@ export class ZaloCheckoutService {
       this.logger.error(`Checkout SDK ${source}: extradata của giao dịch Zalo không thuộc lần thử ${appTransId} — bỏ qua.`);
       return 'PENDING';
     }
-    if (gatewayOrderId) await this.bindGateway(attempt.id, gatewayOrderId);
+    if (gatewayOrderId) {
+      await this.releaseSquatter(attempt.id, gatewayOrderId);
+      await this.bindGateway(attempt.id, gatewayOrderId);
+    }
     if (source === 'callback' && gatewayOrderId && res.method) await this.storeMethod(attempt, res.method, gatewayOrderId);
     if (res.returnCode === 1) return this.settlePaid(attempt, res, source, gatewayOrderId);
     if (res.returnCode === -1 || res.returnCode === 2) {
@@ -429,6 +450,21 @@ export class ZaloCheckoutService {
       `Zalo Checkout báo thêm một giao dịch (${String(ref ?? '?').replace(/[^\w:-]/g, '').slice(0, 32)}) cho lệnh ${attempt.appTransId} đã nhận tiền, chưa chứng minh được là giao dịch khác hay số tiền ${JSON.stringify(amount)} lệch ${attempt.amount} — có thể khách trả hai lần. Đối soát với Zalo rồi xử lý tay, kiểm hàng hoàn tiền đã có chưa trước khi hoàn.`,
       'giao dịch thứ hai ở Checkout Zalo',
     );
+  }
+
+  /**
+   * Mã đơn Zalo chỉ gắn được ở một lần thử (unique). Mã do máy khách gắn (bind) chưa được tin, còn ở đây extradata do máy chủ ký đã chứng minh mã thuộc lần thử này:
+   * lần thử khác chưa ghi tiền đang giữ mã đó là gắn sai (hoặc cố chiếm mã của người khác), nhả ra để lần thử thật gắn được. Lần thử đã ghi tiền thì không đụng.
+   */
+  private async releaseSquatter(attemptId: string, gatewayOrderId: string): Promise<void> {
+    try {
+      const holder = await this.prisma.paymentAttempt.findUnique({ where: { gatewayOrderId } });
+      if (!holder || holder.id === attemptId || holder.succeededAt) return;
+      const r = await this.prisma.paymentAttempt.updateMany({ where: { id: holder.id, gatewayOrderId, succeededAt: null }, data: { gatewayOrderId: null } });
+      if (r.count > 0) this.logger.warn(`Mã đơn Zalo ${gatewayOrderId} đang gắn nhầm ở lần thử ${holder.appTransId}, đã nhả cho lần thử ${attemptId} (extradata ký chứng minh).`);
+    } catch (err) {
+      this.logger.warn(`Không nhả được mã đơn Zalo gắn nhầm: ${safeErrorText(err)}`);
+    }
   }
 
   private async bindGateway(attemptId: string, gatewayOrderId: string): Promise<boolean> {

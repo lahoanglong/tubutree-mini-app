@@ -191,6 +191,48 @@ describe('ZaloCheckoutService.handleCallback', () => {
   });
 });
 
+describe('Opus LOW: extradata không đọc được và mã đơn Zalo bị chiếm', () => {
+  it('callback THÀNH CÔNG ký đúng nhưng extradata hỏng, mã đơn Zalo đã gắn ở lần thử chưa ghi tiền → đánh dấu cần xem, vẫn trả 1', async () => {
+    const { svc, flagNeedsReview, applyGatewayPayment } = setup({ attempt: { gatewayOrderId: 'ZMP-1' } });
+    expect((await svc.handleCallback(callbackBody({ extradata: 'khong-phai-json' }))).returnCode).toBe(1);
+    expect(flagNeedsReview).toHaveBeenCalledTimes(1);
+    expect(flagNeedsReview.mock.calls[0]![0]).toBe('o1');
+    expect(applyGatewayPayment).not.toHaveBeenCalled();
+  });
+
+  it('extradata hỏng nhưng callback THẤT BẠI, hoặc mã chưa gắn ở đâu → không đánh dấu', async () => {
+    const a = setup({ attempt: { gatewayOrderId: 'ZMP-1' } });
+    await a.svc.handleCallback(callbackBody({ extradata: 'khong-phai-json', resultCode: -1 }));
+    expect(a.flagNeedsReview).not.toHaveBeenCalled();
+    const b = setup();
+    await b.svc.handleCallback(callbackBody({ extradata: 'khong-phai-json' }));
+    expect(b.flagNeedsReview).not.toHaveBeenCalled();
+  });
+
+  it('người khác bind trước mã đơn Zalo của mình: /sync không 404, extradata ký quyết định, mã nhả về lần thử thật, PAID, không cờ trùng mã', async () => {
+    const { svc, attempts, applyGatewayPayment, flagNeedsReview } = setup();
+    attempts.push({
+      ...attempts[0]!, id: 'a2', orderId: 'o2', appTransId: 'zc_KHAC_cccccc', gatewayOrderId: 'ZMP-1', gatewayTransId: null, succeededAt: null,
+    });
+    attempts[0]!.gatewayOrderId = null;
+    axiosGet.mockResolvedValueOnce(wire());
+    expect(await svc.syncFromClient('u1', 'TUBU1', 'ZMP-1')).toEqual({ status: 'PAID' });
+    expect(attempts.find((a) => a.id === 'a2')!.gatewayOrderId).toBeNull();
+    expect(attempts[0]!.gatewayOrderId).toBe('ZMP-1');
+    expect(applyGatewayPayment).toHaveBeenCalledTimes(1);
+    expect(flagNeedsReview).not.toHaveBeenCalled();
+  });
+
+  it('mã đơn Zalo đang giữ bởi lần thử ĐÃ ghi tiền thì không bị nhả', async () => {
+    const { svc, attempts } = setup();
+    attempts.push({ ...attempts[0]!, id: 'a2', orderId: 'o2', appTransId: 'zc_KHAC_cccccc', gatewayOrderId: 'ZMP-1', succeededAt: new Date() });
+    attempts[0]!.gatewayOrderId = null;
+    axiosGet.mockResolvedValueOnce(wire());
+    await svc.syncFromClient('u1', 'TUBU1', 'ZMP-1');
+    expect(attempts.find((a) => a.id === 'a2')!.gatewayOrderId).toBe('ZMP-1');
+  });
+});
+
 describe('ZaloCheckoutService.syncFromClient', () => {
   const status = (over: Record<string, unknown> = {}) => ({
     data: { returnCode: 1, transId: 'T-1', method: 'ZALOPAY', amount: 250000, extradata: encodeURIComponent(JSON.stringify({ orderCode: 'TUBU1', t: 'zc_TUBU1_aaaaaa' })), ...over },
