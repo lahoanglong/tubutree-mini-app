@@ -135,6 +135,17 @@ describe('CampaignOpsCard (thẻ "Vận hành 12.12")', () => {
     expect(c.querySelectorAll('button')).toHaveLength(1);
   });
 
+  it('hết chiến dịch (không đơn, không combo, không mã có giới hạn, không đơn kẹt): thẻ biến mất khỏi trang Hôm nay, không để khung trống', async () => {
+    stub({ ...SUMMARY, hourlyTotal: { orders: 0, amount: 0 }, peakHour: null, hourly: hourly.map((h) => ({ ...h, orders: 0, amount: 0 })), combos: { total: 0, items: [] }, coupons: { monitored: 0, warnings: [] }, stuckOrders: { thresholdMinutes: 120, total: 0, items: [] } });
+    const c = await mount();
+    expect(c.querySelector('[data-campaign-ops]')).toBeNull();
+    expect(c.textContent).toBe('');
+    stub({ ...SUMMARY, hourlyTotal: { orders: 0, amount: 0 }, combos: { total: 0, items: [] }, coupons: { monitored: 0, warnings: [] }, stuckOrders: undefined });
+    mounted.forEach((m) => m.unmount());
+    mounted = [];
+    expect((await mount()).querySelector('[data-campaign-ops]')).toBeNull();
+  });
+
   it('lỗi tải: chỉ thẻ này báo lỗi, có nút thử lại', async () => {
     stub({ message: 'x' }, 500);
     const c = await mount();
