@@ -18,7 +18,6 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { browseText } from '@/lib/browse-text';
 import { categoryEntries, segmentLabel, type CategoryEntry } from '@/lib/browse-categories';
 import { coreHttp } from '@/lib/core-http';
-import { EmptyState } from '@/components/mini/empty-state';
 import { Chip } from '@/components/mini/chip';
 import { trackWebEvent } from '@/lib/analytics';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -40,7 +39,6 @@ import { usePopularSearches, useSuggest } from '@/lib/use-suggest';
 import { GRID_PRODUCTS_WITH_FILTER } from '@/lib/product-grid';
 import { PRIORITY_CARDS, ProductGrid, SortBar } from '@/components/mini';
 import { ListingBreadcrumb, ListingLayout, type BreadcrumbItem } from '@/components/layouts/listing-layout';
-import { GroupCycleDealsNavPills } from '@/components/ui/ecosystem-nav-pills';
 import { ErrorState } from '@/components/ui/error-state';
 import { ProductGridSkeleton } from '@/components/ui/skeleton';
 import { BrowsePager, pagedHref } from './browse-pager';
@@ -51,7 +49,6 @@ import { ActiveFilters } from './active-filters';
 import { RefillLandingLink, type RefillEntryLink } from '@/components/refill/refill-landing-link';
 import { BrowseHub } from './browse-hub';
 import { CategoryChipRow } from './category-chip-row';
-import { FilterSidebar } from './filter-sidebar';
 import { ListHeading } from './list-heading';
 import { RecentlyViewedRail } from './recently-viewed-rail';
 import { SuggestedRail } from './suggested-rail';
@@ -62,6 +59,12 @@ import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 // Sheet lọc và danh sách gợi ý chỉ hiện sau khi khách chạm: tách khỏi JS tải lần đầu của /san-pham. Hai chunk được nạp ngay khi mã trang chạy trên trình
 // duyệt (trước cả hydrate), để chạm "Lọc" hay ô tìm (vào từ ô tìm của Trang chủ, `?focus=search`) lần đầu không phải chờ thêm một lượt mạng.
 // Lượt nạp sớm lỗi (mạng chập chờn) không báo lỗi riêng: lượt nạp của chính thành phần sẽ ném và khung lỗi tự tải lại trang một lần (`useChunkRecovery`).
+// Màn "không có kết quả" chỉ vẽ khi danh sách rỗng: chunk riêng, không tính vào JS tải lần đầu của danh mục.
+// Dải liên kết "Mua chung · Mua xoay vòng" chỉ hiện ở bộ lọc Mua xoay vòng: chunk riêng, không tính vào JS tải lần đầu của danh mục.
+const GroupCycleDealsNavPills = dynamic(() => import('@/components/ui/ecosystem-nav-pills').then((m) => m.GroupCycleDealsNavPills));
+const EmptyState = dynamic(() => import('@/components/mini/empty-state').then((m) => m.EmptyState));
+// Cột lọc bên trái chỉ hiện từ khổ rộng: chunk riêng (vẫn dựng ở máy chủ, HTML không đổi), không tính vào JS tải lần đầu của danh mục.
+const FilterSidebar = dynamic(() => import('./filter-sidebar').then((m) => m.FilterSidebar));
 const FilterSheet = dynamic(() => import('./filter-sheet').then((m) => m.FilterSheet), { ssr: false });
 const SuggestList = dynamic(() => import('./suggest-list').then((m) => m.SuggestList), { ssr: false });
 if (typeof window !== 'undefined') {

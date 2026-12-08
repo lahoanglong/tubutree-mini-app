@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { ProductDetail } from '@tubutree/app-core/api/catalog';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
 import { PdpSelectionProvider, usePdpSelection } from '@/components/pdp-selection';
 import { PdpStory } from './pdp-story';
+
+// Hai khối câu chuyện nạp lười (chunk riêng, không tính vào JS tải lần đầu): nạp sẵn để ca đầu không phải chờ chunk về.
+beforeAll(async () => {
+  await Promise.all([import('@/components/mini/product-story-showcase'), import('@/components/mini/story-scenes-v2')]);
+});
 
 const PRODUCT = {
   id: 'p1', slug: 'khong-co-preset', brand: 'Tubu', name: 'Xà phòng', shortDesc: null, description: 'Mô tả', images: ['https://cdn.test/a.jpg'], thumbnail: null,

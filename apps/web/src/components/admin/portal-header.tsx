@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { Leaf, LogOut, Store } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { isPortalPath } from '@/lib/site';
-import { BTN_SECONDARY } from './ui';
+import { BTN_SECONDARY } from './ui-classes';
 
 /** Nhãn cổng theo đường dẫn; null ở trang khách. /admin gồm cả POS (/admin/pos). */
 export function portalLabel(pathname: string | null | undefined): string | null {

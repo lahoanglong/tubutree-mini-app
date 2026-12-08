@@ -263,7 +263,8 @@ export const HOME_ECOSYSTEM_PILLARS: readonly HomeEcosystemPillarSpec[] = [
     id: 'subscription',
     title: 'Mua xoay vòng',
     short: 'Định kỳ',
-    subtitle: fillBootCopy('home.pillar.subscribe.subtitle'),
+    // /*#__PURE__*/: lời gọi ở đầu mô-đun không được giữ cả bảng chữ khởi động (shop-copy-boot) khi bundle web chỉ cần vài hằng của mô-đun này.
+    subtitle: /*#__PURE__*/ fillBootCopy('home.pillar.subscribe.subtitle'),
     tint: 'forest',
     webHref: '/san-pham?filter=subscription',
     miniRoute: '/subscriptions',

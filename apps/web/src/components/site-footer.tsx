@@ -16,7 +16,10 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { GUIDE_PATH } from '@/lib/articles';
 import { DISCOVER_LINKS, REFILL_DISCOVER_PATH, type DiscoverLink } from '@/lib/web-nav';
 import { footerBrandHref, pickFooterBrands } from '@/lib/footer-brands';
-import { NewsletterOptIn } from '@/components/newsletter-optin';
+import dynamic from 'next/dynamic';
+
+// Ô đăng ký nhận tin ở chân trang có mặt ở MỌI route: tải ở chunk riêng (vẫn dựng ở máy chủ) để không tính vào JS tải lần đầu của từng route.
+const NewsletterOptIn = dynamic(() => import('@/components/newsletter-optin').then((m) => m.NewsletterOptIn));
 
 const LINK =
   'inline-flex min-h-11 min-w-11 items-center gap-2 text-sm font-medium text-forest-700 transition-colors hover:text-forest-800 hover:underline';
