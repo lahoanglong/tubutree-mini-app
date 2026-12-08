@@ -26,6 +26,7 @@ describe('scripts/check-undefined-css-vars.mjs — nguồn định nghĩa token 
     put('apps/miniapp/src/css/tokens.css', ':root{--app-token:1}');
     put('apps/miniapp/src/css/zaui-bridge.css', ':root{--zaui-light-color-primary:#222}');
     put('apps/miniapp/src/css/brand-theme.css', ':root{--color-brand-poland:#444}');
+    put('apps/miniapp/src/css/fresh-market.css', "[data-zone-theme='fresh-market']{--fm-cream:#fbf5e6}");
     put('packages/design-tokens/src/seasonal-christmas.css', "[data-season='christmas']{--xmas-pine:#1b5e43}");
   });
 

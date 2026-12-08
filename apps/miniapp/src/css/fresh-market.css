@@ -58,7 +58,7 @@
   padding: 4px 10px;
   border-radius: 6px;
   background: var(--fm-carrot);
-  color: #fff;
+  color: var(--color-text-inverse);
   font-size: 12px;
   line-height: 16px;
   font-weight: 700;
@@ -78,7 +78,7 @@
 }
 
 [data-zone-theme='fresh-market'] [data-market-image] {
-  background: #fff;
+  background: var(--color-bg-surface);
   border: 1px solid var(--fm-leaf-soft);
 }
 
