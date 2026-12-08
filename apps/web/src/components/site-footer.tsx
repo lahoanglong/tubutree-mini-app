@@ -16,7 +16,10 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { GUIDE_PATH } from '@/lib/articles';
 import { DISCOVER_LINKS, REFILL_DISCOVER_PATH, type DiscoverLink } from '@/lib/web-nav';
 import { footerBrandHref, pickFooterBrands } from '@/lib/footer-brands';
-import { NewsletterOptIn } from '@/components/newsletter-optin';
+import dynamic from 'next/dynamic';
+
+// Ô đăng ký nhận tin ở chân trang có mặt ở MỌI route: tải ở chunk riêng (vẫn dựng ở máy chủ) để không tính vào JS tải lần đầu của từng route.
+const NewsletterOptIn = dynamic(() => import('@/components/newsletter-optin').then((m) => m.NewsletterOptIn));
 
 const LINK =
   'inline-flex min-h-11 min-w-11 items-center gap-2 text-sm font-medium text-forest-700 transition-colors hover:text-forest-800 hover:underline';
@@ -124,8 +127,10 @@ export default async function SiteFooter() {
   return (
     <>
     <footer className="mt-10 hidden md:block border-t border-stone-200 bg-stone-0">
-      <div className={`${PAGE_WIDE} grid gap-x-8 gap-y-4 py-6 md:grid-cols-2 lg:grid-cols-5`}>
-        <div>
+      <div className={`${PAGE_WIDE} grid gap-x-8 gap-y-4 py-6 md:grid-cols-2 lg:grid-cols-5 xl:grid-cols-6`}>
+        {/* Cột logo rộng hai ô từ xl (1280px; ở lg 1024px sáu cột chỉ ~138px mỗi cột, link nowrap tràn ngang 3px): khi khách đã đăng nhập, ô nhận tin mở ra cả câu đồng ý, ở cột một ô (~220px) nó cao ~250px
+            và kéo cả chân trang vượt 505px (quet-ma.web.spec); hai ô thì câu đồng ý rộng ra, chân trang giữ chiều cao của cột cao nhất. */}
+        <div className="xl:col-span-2">
           <Image src={tubuLogo} alt="Tubu Tree" width={110} height={40} className="h-10 w-auto" />
           <p className="mt-1 max-w-xs text-sm text-stone-600">Sống xanh An Lành — mỹ phẩm, đồ dùng thiên nhiên từ thương hiệu Việt.</p>
           {channels.length > 0 && (
@@ -143,7 +148,7 @@ export default async function SiteFooter() {
             </nav>
           )}
           {/* Chỉ chân trang máy tính (bản điện thoại gọn không thêm hàng): đăng ký nhận tin có đồng ý rõ ràng, huỷ một chạm. */}
-          <NewsletterOptIn place="footer_signup" className="mt-2 max-w-xs" />
+          <NewsletterOptIn place="footer_signup" className="mt-2 max-w-xs xl:max-w-md" />
         </div>
 
         <LinkColumn title="Khám phá" links={discover} />

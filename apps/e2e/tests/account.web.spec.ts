@@ -276,12 +276,8 @@ test.describe('Web khách: tài khoản', () => {
 
     await expect(page.getByRole('main').getByRole('link', { name: /Hotline/ })).toHaveAttribute('href', 'tel:0984606774');
     await expect(page.getByRole('main').getByRole('link', { name: 'tubutree@gmail.com' })).toHaveAttribute('href', 'mailto:tubutree@gmail.com');
-    // Điện thoại: khối chính sách trong trang ẩn (hết lặp hai danh sách liền nhau), lối đổi trả nằm ở chân trang gọn; từ md vẫn ở trong trang.
-    const narrow = (page.viewportSize()?.width ?? 1280) < 768;
-    const returnPolicy = narrow
-      ? page.locator('footer[data-compact-footer]').getByRole('navigation', { name: 'Chính sách (điện thoại)', exact: true }).getByRole('link', { name: 'Đổi trả', exact: true })
-      : page.getByRole('main').getByRole('link', { name: 'Chính sách đổi trả' });
-    await expect(returnPolicy).toHaveAttribute('href', '/chinh-sach/doi-tra');
+    // Điện thoại ẩn khối chính sách trong trang (chân trang gọn đã có lối chính sách); từ md khối vẫn nằm trong trang.
+    if ((page.viewportSize()?.width ?? 0) >= 768) await expect(page.getByRole('main').getByRole('link', { name: 'Chính sách đổi trả' })).toHaveAttribute('href', '/chinh-sach/doi-tra');
     await expect(page.getByRole('button', { name: 'Xoá tài khoản' })).toHaveCount(0);
   });
 

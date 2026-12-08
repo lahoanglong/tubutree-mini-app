@@ -148,8 +148,8 @@ test.describe('Web khách: danh mục /san-pham', () => {
     await input.press('Enter');
     await expect(page).toHaveURL(/\/san-pham\?q=xyz$/);
     await expect(page.getByText('Không tìm thấy "xyz"')).toBeVisible();
-    // Chỉ có từ khoá, chưa bật bộ lọc: nút nói đúng việc nó làm ("Xoá từ khoá"). Lọc theo chữ hiển thị vì nút ✕ trong ô tìm cũng có tên truy cập "Xoá từ khoá".
-    await page.locator('button').filter({ hasText: /^Xoá từ khoá$/ }).click();
+    // Điện thoại có thêm nút ✕ trong ô tìm cùng tên: bấm đúng nút của màn không khớp.
+    await page.getByLabel('Danh sách sản phẩm').getByRole('button', { name: 'Xoá từ khoá' }).click();
     await expect(page).toHaveURL(/\/san-pham\?all=1$/);
   });
 

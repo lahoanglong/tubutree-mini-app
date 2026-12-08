@@ -745,8 +745,8 @@ function shellDefaults(api: MockApi): void {
   // Web gửi sự kiện phễu mua ở mọi trang, kể cả khách chưa đăng nhập (lô thường mỗi 5 giây, beacon khi rời trang): mặc định nhận hết.
   api.fallback('POST', '/events/web', { accepted: 0 });
   api.fallback('POST', '/events/web/beacon', replyEmptyBody(204));
-  // Thẻ sản phẩm, giỏ và bảng chọn hỏi "Giá thành viên" gộp một lượt ở mọi trang đã đăng nhập; mặc định chưa đủ điều kiện nên không hiện giá thành viên.
-  api.fallback('POST', '/me/member-prices', { eligible: false });
+  // Giá thành viên: thẻ sản phẩm của khách đã đăng nhập hỏi gộp ở mọi trang có giá; mặc định chưa đủ điều kiện (không có giá riêng). Spec về giá thành viên tự khai đè.
+  api.fallback('POST', '/me/member-prices', { eligible: false, items: [] });
 }
 
 /** Khung trang quản trị gọi hộp việc (huy hiệu menu) và cờ tích điểm tại quầy ở mọi tab; mặc định không có việc nào và quầy đang bật. */

@@ -28,7 +28,7 @@ import { EmailLoginForm } from './email-login-form';
  * vì phần tràn đó bị dòng sau và nút phía trên giành mất khi chạm. Đệm dọc 13px của link inline chỉ ra ~41px với chữ 12px. */
 const INLINE_LINK = 'inline-flex min-h-11 items-center font-medium text-forest-700 underline underline-offset-2';
 /** Link GIỮA CÂU: chữ chạy liền với câu (inline thường, không inline-flex/min-h làm câu vỡ dòng); vùng bấm 44px lấy từ pseudo-element của `tubu-hit-44`. */
-const SENTENCE_LINK = 'tubu-hit-44 font-medium text-forest-700 underline underline-offset-2';
+const SENTENCE_LINK = 'tubu-hit-44 whitespace-nowrap font-medium text-forest-700 underline underline-offset-2';
 
 type Redirecting = 'zalo' | 'google' | null;
 

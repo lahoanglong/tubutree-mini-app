@@ -74,6 +74,7 @@ interface Cart {
 }
 
 test.describe('W176: bật cờ mới rồi chạy luồng mua (API thật)', () => {
+  test.skip(process.env.E2E_W176_FLAGS_ON !== '1', 'chỉ chạy qua web-gate.sh với E2E_W176_FLAGS_ON=1: cờ phải bật trước khi API chạy (CI không đặt)');
   let prisma: Prisma | null = null;
   let adminToken = '';
   let addressId = '';

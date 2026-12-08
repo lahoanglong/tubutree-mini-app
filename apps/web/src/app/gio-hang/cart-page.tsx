@@ -66,7 +66,6 @@ import { settleWithin } from '@/lib/settle-within';
 import { joinVariationLine, variationLabel } from '@/lib/variation-label';
 import { FreeshipAddons } from './freeship-addons';
 import { CartUnlockSlot } from '@/components/cart/freeship-booster/cart-unlock-slot';
-import { GuestCartView } from './guest-cart-view';
 import { GreenBoxEvents, GreenBoxStrip } from './green-box-strip';
 import { refillConfirmText, refillSwapOffers } from '@tubutree/app-core/refill/refill-swap';
 import { RefillSwapLink } from '@/components/refill/refill-swap-link';
@@ -110,6 +109,9 @@ const EmptyCart = dynamic(() => import('./empty-cart'), {
     </div>
   ),
 });
+
+// Giỏ của khách chưa đăng nhập (dựng ở máy chủ cho bản dựng sẵn /khach): chunk riêng để khách đã đăng nhập không tải mã của nó; lúc chờ giữ chỗ bằng đúng khung giỏ.
+const GuestCartView = dynamic(() => import('./guest-cart-view').then((m) => m.GuestCartView), { loading: () => <CartSkeleton /> });
 
 // Liên kết Refill cho khách mua chai lần đầu và gợi ý giao định kỳ: chunk riêng, nằm dưới các dòng giỏ nên tải muộn không xô nội dung đang xem.
 const CartNudges = dynamic(() => import('./cart-nudges').then((m) => m.CartNudges), { ssr: false });

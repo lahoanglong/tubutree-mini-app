@@ -14,8 +14,6 @@ import { PriceTag } from './price-tag';
 import { ProductImage } from './product-image';
 import { STRETCHED_LINK_CLASS } from './stretched-link';
 import { Text } from './text';
-import { useShowStrikePrice } from '@/lib/use-show-strike-price';
-import { formatVnd } from '@/lib/api';
 
 /** Chiều cao tối thiểu ô tên (2 dòng body-sm) — khung chờ dựng từ cùng số đo trong app-core. */
 export const TILE_NAME_MIN_HEIGHT = TILE_METRICS.name;
@@ -124,12 +122,8 @@ export function ProductTile({
   const hasMetaRow = variant === 'grid' || variant === 'rail-md' || variant === 'rank';
   const rankSpoken = view.rank !== null && variant === 'rank' ? (rankPlain ? fillTileCopy('rank.plain') : fillTileCopy('rank.spoken', { n: view.rank })) : null;
   // Nhãn đầu tên đã nằm trong tên truy cập của liên kết (aria-label), không đọc lại ở mô tả; chỉ nhãn trên ảnh (giảm %, Giờ vàng) cần ở đây.
-  // Chưa đăng nhập: mô tả đọc cũng không nêu giảm % hay giá gốc (cùng HTML máy chủ với phần nhìn thấy).
-  const strikeAllowed = useShowStrikePrice();
-  const hideStanding = !strikeAllowed && !view.isFlash;
-  const imageBadgeSpoken = view.imageBadge?.kind === 'discount' && hideStanding ? null : (view.imageBadge?.spoken ?? null);
-  const spokenPrice = hideStanding && view.compareAt !== null ? fillTileCopy('price.spoken', { price: formatVnd(view.price) }) : view.spoken.price;
-  const description = [rankSpoken, view.spoken.stock, imageBadgeSpoken, view.spoken.meta ?? null, hidePrice ? null : spokenPrice, noteSpoken ?? null]
+  const imageBadgeSpoken = view.imageBadge?.spoken ?? null;
+  const description = [rankSpoken, view.spoken.stock, imageBadgeSpoken, view.spoken.meta ?? null, hidePrice ? null : view.spoken.price, noteSpoken ?? null]
     .filter((x): x is string => Boolean(x))
     .join(', ');
   const label = view.label;
@@ -139,16 +133,14 @@ export function ProductTile({
   const bodyMin = tileBodyHeight(variant, { brand: hasBrand, note: hasNote, footer: footerHeight, label: labelRow });
   const nameLine = caption ? 20 : 22;
 
-  // Chưa đăng nhập: bỏ nhãn "-x%" của giá bán thường trực (UX-01); nhãn Giờ vàng giữ.
-  const imageBadge = view.imageBadge?.kind === 'discount' && !strikeAllowed ? null : view.imageBadge;
+  const imageBadge = view.imageBadge;
 
   const price = hidePrice ? null : (
     <PriceTag
       value={view.price}
       compareAt={view.compareAt}
-      standing={!view.isFlash}
       size={isLine ? 'sm' : 'tile'}
-      tone={view.isFlash || (view.isDeal && strikeAllowed) ? 'deal' : 'default'}
+      tone={view.isDeal ? 'deal' : 'default'}
       layout={STACKED.has(variant) ? 'stack' : 'inline'}
     />
   );
@@ -303,17 +295,17 @@ export function ProductTile({
           style={LINK_RESET}
         >
           {label && labelRow && (
-            <>
-              <span data-ds-part="label" style={{ display: 'block', height: TILE_METRICS.label, whiteSpace: 'nowrap', overflow: 'hidden', ...FIXED_LINE(TILE_METRICS.label) }}>
-                <Badge tone={BADGE_TONE[label.kind]} size="sm" style={{ display: 'inline-block', verticalAlign: 'top', margin: '1px 0 0 0', lineHeight: '1rem' }}>
-                  {label.text}
-                </Badge>
-              </span>
-              {/* Dấu cách thật ở cấp liên kết, giữa hai khối (WCAG 2.5.3): axe ghép chữ nhìn thấy của từng khối con rồi cắt khoảng trắng đầu/cuối của khối đó,
-                  nên dấu cách nằm trong khối nhãn bị mất và chữ thành "Tubu chọnTên", lệch tên truy cập "Tubu chọn Tên". Giữa hai khối block thì không chiếm chỗ. */}
-              {' '}
-            </>
+            <span data-ds-part="label" style={{ display: 'block', height: TILE_METRICS.label, whiteSpace: 'nowrap', overflow: 'hidden', ...FIXED_LINE(TILE_METRICS.label) }}>
+              <Badge tone={BADGE_TONE[label.kind]} size="sm" style={{ display: 'inline-block', verticalAlign: 'top', margin: '1px 0 0 0', lineHeight: '1rem' }}>
+                {label.text}
+              </Badge>
+              {/* Hàng nhãn riêng (khối): dấu cách thường ở CUỐI khối bị trình duyệt bỏ nên axe không đọc thấy "Tubu chọn Tên" (WCAG 2.5.3, label-content-name-mismatch); dùng dấu cách không ngắt dòng để còn lại. */}
+              {'\u00A0'}
+            </span>
           )}
+          {/* Dấu cách là nút văn bản CON TRỰC TIẾP của liên kết, giữa hàng nhãn và tên: axe (visibleVirtual) cắt khoảng trắng ở đầu và cuối từng phần tử con trước khi ghép nên
+              "Tubu chọn" + "Nước…" ra "Tubu chọnNước…", lệch tên truy cập "Tubu chọn Nước…" (label-content-name-mismatch). Giữa hai khối nên trình duyệt gộp bỏ, bố cục không đổi. */}
+          {label && labelRow && ' '}
           <Text
             variant={caption ? 'caption' : 'body-sm'}
             as="span"

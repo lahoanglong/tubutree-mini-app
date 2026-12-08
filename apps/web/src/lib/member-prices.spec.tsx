@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { renderToString } from 'react-dom/server';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, type Rendered } from '@/test-utils/dom';
 
 const mock = vi.hoisted(() => {
@@ -28,7 +28,12 @@ vi.mock('@/lib/client-api', () => ({
 }));
 vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => mock.auth }));
 
-import { MEMBER_PRICE_LABEL_TEXT, MEMBER_PRICES_MAX, MEMBER_PRICES_STALE_EVENT, invalidateMemberPrices, memberConditionText, resetMemberPrices, useMemberPrice, useMemberPrices } from './member-prices';
+import { MEMBER_PRICE_LABEL_TEXT, MEMBER_PRICES_MAX, MEMBER_PRICES_STALE_EVENT, invalidateMemberPrices, loadMemberPricesStore, memberConditionText, resetMemberPrices, useMemberPrice, useMemberPrices } from './member-prices';
+
+// Kho nạp lười (chỉ khi có người đăng nhập dùng hook): nạp sẵn để các ca đo hành vi của kho, không đo thời gian nạp.
+beforeAll(async () => {
+  await loadMemberPricesStore();
+});
 
 const voucher = { code: 'GIAM10', title: null, endAt: '2099-12-31T00:00:00.000Z', discount: 10000, perOrder: false };
 const item = (productId: string, over: Record<string, unknown> = {}) => ({ productId, variationId: `v-${productId}`, price: 90000, retailPrice: 100000, voucher, ...over });

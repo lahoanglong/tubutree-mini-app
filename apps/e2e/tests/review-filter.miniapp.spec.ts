@@ -82,14 +82,20 @@ test.describe('Zalo Mini App E2E - lọc đánh giá theo sao ở máy chủ', (
     expect(queries.filter((q) => q.includes('media=video'))).toEqual([]);
   });
 
-  test('mức sao số 0 không có chip; chip sao mà máy chủ trả rỗng: báo "Không có đánh giá khớp bộ lọc."', async ({ page }) => {
+  test('chip sao có số đếm 0 không hiện; chip còn số mà máy chủ trả rỗng (số đếm cũ hơn dữ liệu): báo "Không có đánh giá khớp bộ lọc."', async ({ page, api }) => {
+    const STALE = { ...SUMMARY, distribution: { '5': 120, '1': 3, '3': 2 } };
+    api.get('/products/:slug/reviews', ({ call }) => {
+      if (call.query.get('rating') === '3') return { ...STALE, items: [], nextCursor: null };
+      return { ...STALE, items: NEWEST, nextCursor: 'c-moi99' };
+    });
     await page.goto(`/product/${PILOT_SLUG}`);
     const reviews = page.getByRole('region', { name: 'Đánh giá sản phẩm' });
     await reviews.scrollIntoViewIfNeeded();
     await expect(reviews.getByText('Nhận xét moi0')).toBeVisible({ timeout: 15_000 });
-    await expect(reviews.getByRole('button', { name: /^3 sao/ })).toHaveCount(0);
-    // API giả trả rỗng cho `rating=5` (chỉ có 3 đánh giá 1 sao cũ): chip "5 sao (120)" vẫn bấm được và danh sách báo rỗng.
-    await reviews.getByRole('button', { name: /^5 sao ?\(120\)$/ }).click();
+    // Chip có số đếm 0 bị ẩn (4 sao, 2 sao không có đánh giá nào).
+    await expect(reviews.getByRole('button', { name: /^4 sao/ })).toHaveCount(0);
+    await expect(reviews.getByRole('button', { name: /^2 sao/ })).toHaveCount(0);
+    await reviews.getByRole('button', { name: /^3 sao ?\(2\)$/ }).click();
     await expect(reviews.getByText('Không có đánh giá khớp bộ lọc.')).toBeVisible();
   });
 });

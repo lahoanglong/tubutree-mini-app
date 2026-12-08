@@ -216,8 +216,7 @@ export function orderPaymentStatusShort(o: PaymentView, refunds?: readonly Refun
   return (o.paymentStatus && PAYMENT_STATUS_SHORT[o.paymentStatus]) ?? o.paymentStatus ?? '';
 }
 
-export const orderDetailHref = (code: string): string => `/tai-khoan/don-hang/${encodeURIComponent(code)}`;
-export const bankPaymentHref = (code: string): string => `/thanh-toan/chuyen-khoan/${encodeURIComponent(code)}`;
+export { bankPaymentHref, orderDetailHref } from './order-links';
 
 export function addressLine(
   a: { street?: string | null; ward?: string | null; district?: string | null; province?: string | null } | null | undefined,

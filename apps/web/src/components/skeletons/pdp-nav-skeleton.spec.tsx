@@ -1,14 +1,19 @@
 // @vitest-environment jsdom
 /* eslint-disable @next/next/no-html-link-for-pages -- thẻ a thuần để thử bộ lắng nghe bấm ở mức tài liệu */
 import { act } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, type Rendered } from '@/test-utils/dom';
 
 const nav = vi.hoisted(() => ({ path: '/san-pham' }));
 vi.mock('next/navigation', () => ({ usePathname: () => nav.path }));
 
-import { PdpNavSkeleton } from './pdp-nav-skeleton';
+import { loadSkeleton, PdpNavSkeleton } from './pdp-nav-skeleton';
 import { announcePdpNavigation } from './pdp-nav-event';
+
+// Khung xương nạp lười (chunk riêng): nạp sẵn để các ca bấm không phải chờ chunk về.
+beforeAll(async () => {
+  await loadSkeleton();
+});
 
 const hasSkeleton = () => document.querySelector('[data-testid="pdp-nav-skeleton"]') !== null;
 const link = (text: string) => ([...document.querySelectorAll('button')].find((n) => n.textContent === text) ?? [...document.querySelectorAll('a')].find((n) => n.textContent === text)) as HTMLElement;

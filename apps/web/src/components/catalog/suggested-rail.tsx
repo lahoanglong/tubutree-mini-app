@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchProducts } from '@tubutree/app-core/api/catalog';
 import { suggestedRailQuery } from '@tubutree/app-core/queries/catalog';
-import { Heading, ProductGrid } from '@/components/mini';
+import { ProductGrid, SectionHeader } from '@/components/mini';
 import { coreHttp } from '@/lib/core-http';
 import { PAGE_WIDE } from '@/lib/page-frame';
 
@@ -22,13 +22,11 @@ export function SuggestedRail({ flush = false, title = 'Có thể bạn thích',
   const items = (q.data?.data ?? []).filter((p) => p.inStock !== false);
   if (items.length === 0) return null;
   // `flush`: đặt trong khung đã có đệm ngang (cột kết quả của trang Danh mục); không thêm đệm và bề rộng tối đa lần nữa kẻo lùi vào hai lần.
-  // Còn lại dùng khung PAGE_WIDE (L12-22): ở 1280px dải bắt đầu thẳng hàng với phần còn lại của trang, không phải một khung max-w-5xl riêng.
-  // Tiêu đề giữ Heading như Mini App (cách đỉnh kệ 16px, cách lưới 8px): SectionHeader cao 44px và căn giữa nên đẩy tiêu đề xuống 10px ở điện thoại.
+  // Điện thoại: hàng tiêu đề SectionHeader cao 44px, chữ nằm giữa (cách đỉnh hàng 10px), nên đệm trên 6px để chữ cách đỉnh kệ đúng 16px như Mini App (cart-empty.web.spec).
+  // Còn lại dùng khung PAGE_WIDE và SectionHeader như Trang chủ (L12-22): ở 1280px dải bắt đầu thẳng hàng với phần còn lại của trang, không phải một khung max-w-5xl riêng.
   return (
-    <section aria-label={title} className={flush ? 'pt-6' : `${PAGE_WIDE} pt-4 max-md:pb-4`}>
-      <Heading variant="title-sm" as="h2" style={{ marginBottom: 'var(--space-stack-sm)' }}>
-        {title}
-      </Heading>
+    <section aria-label={title} className={flush ? 'pt-6' : `${PAGE_WIDE} pt-1.5 md:pt-4 max-md:pb-4`}>
+      <SectionHeader title={title} />
       <ProductGrid items={items} variant="grid" shelf="suggested" priorityCount={priorityCount} />
     </section>
   );
