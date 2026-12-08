@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { AlertTriangle, ChevronDown, Truck, Zap, Trash2, Minus, Plus } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient, useMutationState } from '@tanstack/react-query';
 import { cartSaving, lineCompareAt } from '@tubutree/app-core/commerce/pdp-view';
+import { useShowStrikePrice } from '@/lib/use-show-strike-price';
 import { CART_OUT_OF_STOCK, CART_OVER_STOCK_BLOCKED, cartOutOfStockBlocked, cartSoldOutCount } from '@tubutree/app-core/cart-copy';
 import { cartTotalLabel } from '@tubutree/app-core/commerce/cart-total';
 import { cartShippingView } from '@tubutree/app-core/api/shipping-estimate';
@@ -273,6 +274,7 @@ export default function CartPage() {
   // Kết quả "Lưu yêu thích" của món vừa bỏ (thanh nhỏ tự đóng): null = không có thanh.
   const [saveNote, setSaveNote] = useState<'saved' | 'failed' | null>(null);
   const savingWish = useRef(false);
+  const strikeAllowed = useShowStrikePrice();
   // Lỗi nhớ theo từng dòng: `mutation.error` chỉ giữ lệnh sau cùng nên lệnh của dòng A lỗi sau khi dòng B đã chạy sẽ mất lời báo.
   const [lineErrors, setLineErrors] = useState<ReadonlyMap<string, unknown>>(() => new Map());
   const cartWrite = useCartWrite();
@@ -636,7 +638,8 @@ export default function CartPage() {
     const busy = busyIds.has(it.id);
     const qtyPending = inFlightOps.some((v) => v.op === 'qty' && v.id === it.id);
     const lineError = lineErrors.get(it.id);
-    const compareAt = lineCompareAt(it);
+    // Giờ vàng giữ giá gạch của nó; giá gạch giá bán thường trực chỉ cho người đã đăng nhập (UX-01).
+    const compareAt = strikeAllowed || it.isFlash ? lineCompareAt(it) : null;
     const lineVariation = variationLabel(it.variationName);
     const swap = refillViews.get(it.id);
     return (
