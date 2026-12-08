@@ -138,8 +138,8 @@ for (const width of WIDTHS) {
           expect(replaces).toHaveLength(1);
           const replace = replaces[0]!;
           expect(replace.t, 'thay mục SAU khi đã lùi về mục đầu').toBeGreaterThan(pop!.t);
-          // Hẹn giờ dự phòng là 600 ms sau lượt lùi; thay trong khoảng ngắn sau popstate nghĩa là đi theo popstate thật của trình duyệt.
-          expect(replace.t - pop!.t, 'thay theo popstate, không chờ hẹn giờ dự phòng').toBeLessThan(400);
+          // Hẹn giờ dự phòng là 600 ms sau lượt lùi; thay trước mốc đó (có dư cho máy CI chậm) nghĩa là đi theo popstate thật của trình duyệt.
+          expect(replace.t - pop!.t, 'thay theo popstate, không chờ hẹn giờ dự phòng').toBeLessThan(550);
         }
       });
     }

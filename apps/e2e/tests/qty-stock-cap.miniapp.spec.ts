@@ -41,7 +41,8 @@ test.describe('Zalo Mini App E2E - bộ chọn số lượng không lộ tồn t
     const posted = api.waitForCall('POST', '/cart/items');
     await page.getByRole('button', { name: /^Thêm vào giỏ/ }).first().click();
     expect((await posted).body).toMatchObject({ variationId: 'var-1', quantity: 26 });
-    await expect(page.getByText(OVER)).toBeVisible();
+    // Lời báo có hai bản: vùng đọc cho trình đọc màn hình (ẩn thị giác) và thanh thông báo nhìn thấy; chỉ kiểm bản nhìn thấy.
+    await expect(page.locator('.zaui-snackbar-desc', { hasText: OVER })).toBeVisible();
     await expect(page.locator('body')).not.toContainText(showsNumber(25));
   });
 
@@ -73,7 +74,7 @@ test.describe('Zalo Mini App E2E - bộ chọn số lượng không lộ tồn t
     const patched = api.waitForCall('PATCH', '/cart/items/:id');
     await plus.click();
     expect((await patched).body).toEqual({ quantity: 26 });
-    await expect(page.getByText(OVER)).toBeVisible();
+    await expect(page.locator('.zaui-snackbar-desc', { hasText: OVER })).toBeVisible();
     await expect(plus.locator('..')).toContainText('25');
   });
 
