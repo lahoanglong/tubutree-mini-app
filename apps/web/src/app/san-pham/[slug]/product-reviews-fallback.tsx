@@ -7,7 +7,7 @@ export function ProductReviewsFallback() {
       <h2 id="danh-gia-title" className={pdpSectionTitle}>
         Đánh giá
       </h2>
-      <p className="mt-2 text-sm text-stone-600">Đang tải đánh giá…</p>
+      <p className="mt-2 text-sm text-[color:var(--color-text-secondary)]">Đang tải đánh giá…</p>
     </section>
   );
 }
