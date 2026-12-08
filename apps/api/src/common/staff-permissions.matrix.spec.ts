@@ -275,6 +275,8 @@ const EXPECTED: Record<string, Access> = {
   'POST /admin/payroll/:staffId/reopen': ADMIN_ONLY,
   'POST /admin/payroll/adjust': ADMIN_ONLY,
   'GET /admin/catalog-products/:id': ADMIN_ONLY,
+  'GET /admin/pricing-preview/changes': ADMIN_ONLY,
+  'GET /admin/pricing-preview/:productId': ADMIN_ONLY,
   'PATCH /admin/catalog-products/:id': ADMIN_ONLY,
   'PATCH /admin/catalog-products/:id/quantity-tiers': ADMIN_ONLY,
   'POST /admin/products/:id/story-assets/extract': ADMIN_ONLY,

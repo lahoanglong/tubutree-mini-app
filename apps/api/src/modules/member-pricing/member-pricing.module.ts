@@ -7,10 +7,12 @@ import { LoyaltyModule } from '../loyalty/loyalty.module';
 import { MemberAutoCouponService } from './member-auto-coupon.service';
 import { MemberPricingController } from './member-pricing.controller';
 import { MemberPricingService } from './member-pricing.service';
+import { PricingPreviewController } from './pricing-preview.controller';
+import { PricingPreviewService } from './pricing-preview.service';
 
 @Module({
   imports: [LoyaltyModule, CouponsModule, FlashSaleModule, CartModule, CheckoutModule],
-  controllers: [MemberPricingController],
-  providers: [MemberPricingService, MemberAutoCouponService],
+  controllers: [MemberPricingController, PricingPreviewController],
+  providers: [MemberPricingService, MemberAutoCouponService, PricingPreviewService],
 })
 export class MemberPricingModule {}
