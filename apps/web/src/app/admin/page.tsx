@@ -275,6 +275,7 @@ const ReviewsTab = dynamic(() => import('@/components/admin/reviews-tab').then((
 const SubscriptionsTab = dynamic(() => import('@/components/admin/subscriptions-tab').then((m) => m.SubscriptionsTab), { loading: tabLoading });
 const OpsHealthTab = dynamic(() => import('@/components/admin/ops-health-tab').then((m) => m.OpsHealthTab), { loading: tabLoading });
 const CampaignReadinessCard = dynamic(() => import('./campaign-readiness-card').then((m) => m.CampaignReadinessCard));
+const CustomerRetentionCard = dynamic(() => import('./customer-retention-card').then((m) => m.CustomerRetentionCard));
 const MssConnectionCard = dynamic(() => import('./mss-connection-card').then((m) => m.MssConnectionCard));
 const MssOrderEventsCard = dynamic(() => import('./mss-order-events-card').then((m) => m.MssOrderEventsCard));
 const MssCatalogCard = dynamic(() => import('./mss-catalog-card').then((m) => m.MssCatalogCard));
@@ -1425,6 +1426,7 @@ function DashboardTab({
       </div>
 
       <CampaignReadinessCard onOpen={onSelectTab} />
+      <CustomerRetentionCard onOpen={onSelectTab} />
 
       {/* Recent Orders Section */}
       <div className="rounded-card border border-stone-200 bg-stone-0 p-5 shadow-card">
