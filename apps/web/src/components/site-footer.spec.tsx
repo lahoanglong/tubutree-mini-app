@@ -275,11 +275,11 @@ describe('SiteFooter', () => {
     });
   });
 
-  it('máy tính: lưới 6 rãnh (cột logo và ô nhận tin chiếm 2 rãnh để câu đồng ý không kéo cao chân trang), Khám phá chiếm 2 rãnh chia 2 cột con; có lối vào Vườn Xanh, Đổi rác, Kho quà, Cộng tác viên, Đại lý, Câu chuyện thương hiệu, Blog (mở https://blog.tubutree.com)', async () => {
+  it('máy tính: 5 cột ở lg, 6 rãnh từ xl (cột logo và ô nhận tin chiếm 2 rãnh để câu đồng ý không kéo cao chân trang), Khám phá chiếm 2 rãnh chia 2 cột con; có lối vào Vườn Xanh, Đổi rác, Kho quà, Cộng tác viên, Đại lý, Câu chuyện thương hiệu, Blog (mở https://blog.tubutree.com)', async () => {
     mocks.getPublicSupport.mockResolvedValue({ hotline: '0984 606 774', email: 'tubutree@gmail.com' });
     const out = await html();
-    expect(out).toMatch(/<div class="[^"]*lg:grid-cols-6/);
-    expect(out).toMatch(/<div class="lg:col-span-2"><img[^>]*alt="Tubu Tree"/);
+    expect(out).toMatch(/<div class="[^"]*lg:grid-cols-5 xl:grid-cols-6/);
+    expect(out).toMatch(/<div class="xl:col-span-2"><img[^>]*alt="Tubu Tree"/);
     expect(out).toMatch(/<nav aria-label="Khám phá" class="lg:col-span-2"><h2[^>]*>Khám phá<\/h2><ul class="[^"]*grid-cols-2/);
     for (const to of ['/vuon-xanh', '/doi-rac', '/kho-qua', '/ctv', '/dai-ly', '/hoc-vien', '/cau-chuyen', '/gioi-thieu', '/mua-chung', '/cam-nang', 'https://blog.tubutree.com']) {
       expect(out).toContain(`href="${to}"`);

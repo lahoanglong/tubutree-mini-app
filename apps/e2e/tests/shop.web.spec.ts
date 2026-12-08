@@ -148,7 +148,8 @@ test.describe('Web khách: danh mục /san-pham', () => {
     await input.press('Enter');
     await expect(page).toHaveURL(/\/san-pham\?q=xyz$/);
     await expect(page.getByText('Không tìm thấy "xyz"')).toBeVisible();
-    await page.getByRole('button', { name: 'Xoá từ khoá' }).click();
+    // Điện thoại có thêm nút ✕ trong ô tìm cùng tên: bấm đúng nút của màn không khớp.
+    await page.getByLabel('Danh sách sản phẩm').getByRole('button', { name: 'Xoá từ khoá' }).click();
     await expect(page).toHaveURL(/\/san-pham\?all=1$/);
   });
 
