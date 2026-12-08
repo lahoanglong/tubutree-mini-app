@@ -5,6 +5,7 @@ import { render, type Rendered } from '@/test-utils/dom';
 
 const mocks = vi.hoisted(() => ({ flash: [] as unknown[] }));
 vi.mock('@/lib/use-flash-sales', () => ({ useActiveFlashSales: () => mocks.flash }));
+vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => 'authenticated' }));
 
 import { SuggestList } from './suggest-list';
 import { browseText } from '@/lib/browse-text';

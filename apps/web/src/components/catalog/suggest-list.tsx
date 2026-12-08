@@ -5,6 +5,7 @@ import { Check, History, Plus, Search } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { addToCart } from '@tubutree/app-core/api/cart';
 import { cartStorefrontSlug } from '@/lib/cart-key';
+import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
 import type { ProductSuggestion } from '@tubutree/app-core/api/catalog';
 import { browseText } from '@/lib/browse-text';
@@ -63,6 +64,8 @@ export function SuggestList({
 }) {
   const flash = useActiveFlashSales();
   const qc = useQueryClient();
+  // Giỏ nhanh gọi POST /cart cần đăng nhập: khách chưa đăng nhập không có nút "+" (bấm sẽ thất bại không nhìn thấy), vẫn vào được trang món như trước.
+  const canQuickAdd = useAuthPhase() === 'authenticated';
   const [adds, setAdds] = useState<Record<string, 'busy' | 'done' | 'failed'>>({});
   const sending = useRef(new Set<string>());
   // Thêm giỏ một chạm: khoá đồng bộ theo món (bấm đúp không gửi hai lần), lỗi nói rõ và cho bấm lại, không nuốt lỗi.
@@ -151,7 +154,7 @@ export function SuggestList({
               icon={<Thumb src={p.thumbnail} />}
               subtitle={formatVnd(cardPricing(p, flash).price)}
               onPress={() => onPickProduct(p, i)}
-              trailing={p.quickAddVariationId ? <QuickAddButton name={p.name} state={adds[p.slug]} onAdd={() => void quickAdd(p)} /> : undefined}
+              trailing={canQuickAdd && p.quickAddVariationId ? <QuickAddButton name={p.name} state={adds[p.slug]} onAdd={() => void quickAdd(p)} /> : undefined}
             >
               {p.name}
             </SuggestRow>
@@ -206,7 +209,7 @@ function QuickAddButton({ name, state, onAdd }: { name: string; state: 'busy' | 
         type="button"
         aria-label={browseText.suggest.addLabel(name)}
         aria-busy={state === 'busy' || undefined}
-        disabled={state === 'busy'}
+        disabled={state === 'busy' || state === 'done'}
         onClick={onAdd}
         className="tubu-press flex min-h-11 min-w-11 flex-none items-center justify-center rounded-full border border-stone-200 bg-stone-0 text-forest-700 disabled:opacity-60"
       >

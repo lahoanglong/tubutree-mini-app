@@ -1,8 +1,10 @@
 'use client';
 
+import { useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { ProductCard } from '@/components/mini';
-import { useQuickAdd } from '@/app/tai-khoan/yeu-thich/quick-add';
+import { guestQuickAddLogin, useQuickAdd } from '@/app/tai-khoan/yeu-thich/quick-add';
 
 /** Nhãn kệ của lượt chạm thẻ sản phẩm giữa bài (`product_card_click.shelf`), cùng tên với Mini App. */
 export const ARTICLE_SLOT_SHELF = 'guide_article';
@@ -13,7 +15,10 @@ export const ARTICLE_SLOT_SHELF = 'guide_article';
  * `position` đếm từ 1 theo thứ tự thẻ trong bài.
  */
 export function ArticleProductSlot({ product, position }: { product: ProductCardData; position: number }) {
-  const { quickAdd, busyId, feedback } = useQuickAdd('pdp', ['article-product-slot', product.slug]);
+  const router = useRouter();
+  // Cẩm nang là trang công khai, phần lớn người đọc chưa đăng nhập: cùng đường giỏ khách với Trang chủ (cờ giỏ khách bật thì vào giỏ trình duyệt, tắt thì nhớ món rồi sang đăng nhập).
+  const guest = useMemo(() => ({ login: guestQuickAddLogin(router) }), [router]);
+  const { quickAdd, feedback } = useQuickAdd('pdp', ['article-product-slot', product.slug], { guest });
   return (
     <div style={{ margin: 'var(--space-stack-lg) 0 0' }} data-testid="article-product-slot">
       <ProductCard
@@ -23,7 +28,7 @@ export function ArticleProductSlot({ product, position }: { product: ProductCard
         shelf={ARTICLE_SLOT_SHELF}
         position={position}
         addLabel="Thêm"
-        onAdd={busyId === product.id ? undefined : () => void quickAdd(product)}
+        onAdd={product.inStock === false ? undefined : () => void quickAdd(product)}
       />
       {feedback}
     </div>

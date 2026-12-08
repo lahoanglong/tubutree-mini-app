@@ -4,7 +4,8 @@ import { act } from 'react';
 import type { ProductSuggestion } from '@tubutree/app-core/api/catalog';
 import { click, flush, render, type Rendered } from '@/test-utils/dom';
 
-const mocks = vi.hoisted(() => ({ addToCart: vi.fn() }));
+const mocks = vi.hoisted(() => ({ addToCart: vi.fn(), phase: 'authenticated' as string }));
+vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => mocks.phase }));
 vi.mock('@/lib/use-flash-sales', () => ({ useActiveFlashSales: () => [] }));
 vi.mock('@tubutree/app-core/api/cart', async (orig) => ({ ...(await orig<typeof import('@tubutree/app-core/api/cart')>()), addToCart: mocks.addToCart }));
 
@@ -24,6 +25,7 @@ function mount(products: ProductSuggestion[] = [P1, P2]) {
 const plus = (c: HTMLElement, name: string) => c.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
 
 beforeEach(() => {
+  mocks.phase = 'authenticated';
   mocks.addToCart.mockReset().mockResolvedValue({ items: [] });
   onPickProduct.mockReset();
 });
@@ -33,6 +35,24 @@ afterEach(() => {
 });
 
 describe('SuggestList: nút + thêm giỏ ngay trong gợi ý', () => {
+  it('khách chưa đăng nhập (hoặc đang khôi phục phiên): không có nút + (POST /cart cần đăng nhập), dòng món vẫn mở trang sản phẩm', () => {
+    for (const phase of ['guest', 'loading', 'unavailable']) {
+      mocks.phase = phase;
+      const c = mount();
+      expect(plus(c, 'Thêm Hạt điều rang vào giỏ')).toBeNull();
+      expect(c.textContent).toContain('Hạt điều rang');
+      mounted?.unmount();
+    }
+  });
+  it('sau khi thêm xong, nút dấu tích bị khoá: bấm lại không cộng thêm món', async () => {
+    const c = mount();
+    click(plus(c, 'Thêm Hạt điều rang vào giỏ'));
+    await flush(6);
+    expect(plus(c, 'Thêm Hạt điều rang vào giỏ')!.disabled).toBe(true);
+    click(plus(c, 'Thêm Hạt điều rang vào giỏ'));
+    await flush(4);
+    expect(mocks.addToCart).toHaveBeenCalledTimes(1);
+  });
   it('chỉ món có quickAddVariationId mới có nút +, nút cao 44px, là nút riêng (không lồng trong dòng mở trang sản phẩm)', () => {
     const c = mount();
     const btn = plus(c, 'Thêm Hạt điều rang vào giỏ')!;
