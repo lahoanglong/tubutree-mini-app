@@ -207,6 +207,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Bảng so sánh biến mất khỏi trang sản phẩm trong vòng khoảng 10 phút. Không dữ liệu nào bị xoá.',
   },
   {
+    key: 'catalog.pdp_nature_compare_enabled',
+    label: 'Bảng "Enzyme tự nhiên so với hoá chất tổng hợp" trên trang sản phẩm web',
+    description: 'Trang sản phẩm web (không có trên Mini App) hiện thêm một bảng so hai nhóm sản phẩm: nguồn hoạt chất, mùi hương, cách dùng, sau khi dùng. Chỉ hiện ở món có chữ enzyme, bồ hòn hoặc vỏ dứa ở tên hay thành phần. Chữ bảng cần PO và pháp lý duyệt trước khi bật.',
+    fallback: false,
+    onWarning: 'Khách thấy bảng so sánh với nhóm hoá chất tổng hợp ở các món enzyme. Đây là chữ so sánh quảng cáo: chỉ bật sau khi pháp lý duyệt. Có hiệu lực khi trang dựng lại (tối đa khoảng 1 giờ).',
+    offWarning: 'Bảng biến mất khỏi trang sản phẩm trong vòng khoảng 1 giờ. Không dữ liệu nào bị xoá.',
+  },
+  {
     key: 'miniapp.hide_restricted_products',
     label: 'Ẩn mỹ phẩm và thực phẩm bảo vệ sức khoẻ trên Mini App',
     description: 'Mini App không hiện sản phẩm thuộc nhóm Zalo đòi hồ sơ riêng: danh mục Mỹ phẩm thiên nhiên, Chăm sóc cá nhân, các thương hiệu Hector, Pơ Lang, Visante, Anbinest, dầu gội Fuselab, nước rửa tay và đồ tắm, xịt tràm cho bé. Web vẫn bán đủ. Tắt khi Zalo đã duyệt hồ sơ các sản phẩm này.',

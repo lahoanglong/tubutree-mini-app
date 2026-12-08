@@ -107,6 +107,8 @@ export interface PublicConfig {
   storyV2Enabled?: boolean;
   /** Cờ `shipping.pdp_eta_enabled`: trang chi tiết hiện "Nhận dự kiến …" và câu còn thiếu để miễn phí giao hàng. Thiếu khi API cũ → tắt. */
   pdpEtaEnabled?: boolean;
+  /** Cờ `catalog.pdp_nature_compare_enabled`: web hiện bảng "Enzyme tự nhiên so với hoá chất tổng hợp" ở trang chi tiết (chữ chờ duyệt). Thiếu khi API cũ → tắt. */
+  pdpNatureCompareEnabled?: boolean;
   /** Lịch kho của ngày nhận dự kiến; thiếu khi API cũ → trang chi tiết và thanh toán dùng `shippingEta` như trước. */
   deliverySchedule?: DeliverySchedule;
   /** Cờ `catalog.refill_first_enabled`: gợi ý gói Refill cho chai khách đã có ở giỏ và kệ Mua lại (`GET /catalog/refill-pairs/mine`). Thiếu khi API cũ → tắt, không gọi. */

@@ -57,6 +57,8 @@ export const UNIT_PRICE_ENABLED_KEY = 'catalog.unit_price_enabled';
 export const WEB_NAV_UNIFIED_BACK_KEY = 'web.nav_unified_back_enabled';
 /** Trang chi tiết: dòng "Nhận dự kiến" và phần còn thiếu để miễn phí giao hàng (tubu-w4-02). */
 export const PDP_ETA_ENABLED_KEY = 'shipping.pdp_eta_enabled';
+/** Web, trang chi tiết: bảng Enzyme tự nhiên so với hoá chất tổng hợp; mặc định tắt, chữ chờ duyệt, không cần migration. */
+export const PDP_NATURE_COMPARE_KEY = 'catalog.pdp_nature_compare_enabled';
 
 export const WEB_GUEST_CART_ENABLED_KEY = 'web.guest_cart_enabled';
 
@@ -164,6 +166,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     webGuestCheckout,
     unitPrice,
     pdpEta,
+    pdpNatureCompare,
     warehouseSchedule,
     perfRumEnabled,
     perfRumSamplePct,
@@ -241,6 +244,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(WEB_GUEST_CHECKOUT_ENABLED_KEY, false),
     config.get<unknown>(UNIT_PRICE_ENABLED_KEY, false),
     config.get<unknown>(PDP_ETA_ENABLED_KEY, false),
+    config.get<unknown>(PDP_NATURE_COMPARE_KEY, false),
     config.get<unknown>(WAREHOUSE_SCHEDULE_KEY, null),
     config.get<unknown>(PERF_RUM_ENABLED_KEY, false),
     config.get<unknown>(PERF_RUM_SAMPLE_PCT_KEY, PERF_RUM_SAMPLE_PCT_DEFAULT),
@@ -370,6 +374,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     webNavUnifiedBackEnabled: navUnifiedBack === true,
     // Trang chi tiết: "Nhận dự kiến …" theo `shippingEta` và câu còn thiếu để miễn phí giao hàng theo giỏ. Chỉ boolean true mới bật.
     pdpEtaEnabled: pdpEta === true,
+    pdpNatureCompareEnabled: pdpNatureCompare === true,
     // Lịch kho (cắt đơn, ngày làm, ngày lễ, số ngày giao TP.HCM / tỉnh khác): khi cờ trên bật, trang chi tiết và thanh toán tính ngày nhận theo lịch này
     // thay cho khoảng ngày lịch `shippingEta`. Luôn đủ trường (trường hỏng về lịch chuẩn), app cũ không đọc thì bỏ qua.
     deliverySchedule: toWarehouseSchedule(warehouseSchedule),
