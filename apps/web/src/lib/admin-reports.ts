@@ -35,6 +35,8 @@ export function vnMonthRange(offset: 0 | -1, now: Date = new Date()): { from: st
 
 export const REVENUE_MAX_DAYS = 366;
 export const SOURCES_MAX_DAYS = 180;
+/** Khớp VERTICAL_FUNNEL_MAX_DAYS ở apps/api (admin-reports.service.ts). */
+export const VERTICAL_FUNNEL_MAX_DAYS = 90;
 
 export const rangeDays = (from: string, to: string) => Math.round((keyMs(to) - keyMs(from)) / DAY_MS) + 1;
 

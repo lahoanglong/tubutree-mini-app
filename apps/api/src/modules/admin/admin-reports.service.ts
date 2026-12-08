@@ -1,13 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { GMV_ORDER_SQL, REVENUE_ORDER_SQL, foldRevenueRows, type RevenueRow } from './admin-revenue';
+import { GMV_ORDER_SQL, NOT_PILOT_CLEANED_SQL, REVENUE_ORDER_SQL, foldRevenueRows, type RevenueRow } from './admin-revenue';
 import { orderPlatformLabel, orderSourceLabel } from './order-channel';
 import { resolveReportRange } from './report-range';
 import { CAMPAIGN_PREFIX, NEW_CUSTOMER_SQL, NO_CAMPAIGN, SOURCE_REPORT_MAX_SOURCES, SOURCE_REPORT_WINDOW_DAYS, foldSourceRows, type SourceRow } from './admin-source-report';
 import { vnDateKey } from '../../common/vn-time';
 import { SIGNED_IN_ACTIVE_USER_SQL } from '../../common/real-user';
 import { REVIEW_FUNNEL_DEFAULT_WEEKS, REVIEW_FUNNEL_MAX_WEEKS, foldReviewFunnel, type FunnelProductRow, type FunnelWeekRow } from './review-funnel';
+import { foldVerticalFunnel, type VerticalOrderRow } from './vertical-funnel-report';
 import { CART_FUNNEL_EVENTS, REMINDER_CONVERSION_HOURS, foldCartAbandonment } from './cart-abandonment-report';
 
 /** Báo cáo theo ngày × kênh là một nhóm nhỏ mỗi ngày; một năm là đủ cho kế toán và vẫn bị chặn trên. */
@@ -18,6 +19,9 @@ export const SOURCE_REPORT_MAX_DAYS = 180;
 
 /** Phễu giỏ hàng chỉ đọc bảng sự kiện, một năm là trần hợp lý. */
 export const CART_ABANDONMENT_MAX_DAYS = 180;
+
+/** Phễu theo mảng đọc từng đơn trong khoảng ngày: giữ trần hẹp như báo cáo nguồn. */
+export const VERTICAL_FUNNEL_MAX_DAYS = 90;
 
 const UNKNOWN = 'unknown';
 
@@ -201,6 +205,26 @@ export class AdminReportsService {
         openCartsInWindow: open,
       }),
     };
+  }
+
+  /**
+   * Phễu đơn theo ba mảng (Gia dụng / Thực phẩm Chợ Deli / Hoa La Vie Est Belle) cộng nhóm đơn lẫn: đặt → xác nhận → giao xong, huỷ/trả, GMV. Chỉ đọc,
+   * chỉ số đếm và tiền, không tên, SĐT hay địa chỉ. Mảng của đơn suy từ hàng trong đơn (SKU Chợ Deli, slug lveb-). Các bước "xem sản phẩm" và "thêm giỏ" chưa có
+   * theo mảng vì sự kiện phía khách không mang mảng hàng; cần sửa web và Mini rồi mới tách được.
+   */
+  async verticalFunnelReport(q: { from?: string; to?: string }, now = new Date()) {
+    const range = resolveReportRange(q.from, q.to, { maxDays: VERTICAL_FUNNEL_MAX_DAYS, now });
+    const rows = await this.prisma.$queryRaw<VerticalOrderRow[]>(Prisma.sql`
+      SELECT o.status::text AS status, o."paymentStatus"::text AS "paymentStatus", o.total::int AS total,
+             COALESCE(array_agg(v.sku) FILTER (WHERE oi.id IS NOT NULL), '{}') AS skus,
+             COALESCE(array_agg(oi."productSlug") FILTER (WHERE oi.id IS NOT NULL), '{}') AS slugs
+      FROM orders o
+      LEFT JOIN order_items oi ON oi."orderId" = o.id
+      LEFT JOIN variations v ON v.id = oi."variationId"
+      WHERE o."createdAt" >= ${range.start} AND o."createdAt" < ${range.end}
+        AND o.type = 'RETAIL' AND ${NOT_PILOT_CLEANED_SQL}
+      GROUP BY o.id`);
+    return { range: { from: range.from, to: range.to, days: range.days }, verticals: foldVerticalFunnel(rows) };
   }
 
   /**

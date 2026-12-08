@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { addDaysKey, lastDaysRange, rangeError, vnMonthRange, vnTodayKey } from '@/lib/admin-reports';
 import { ReportsRevenueSection } from './reports-revenue-section';
 import { ReportsSourcesSection } from './reports-sources-section';
+import { ReportsVerticalSection } from './reports-vertical-section';
 import { ReportsFinanceSection } from './reports-finance-section';
 import { FIELD_CLASS, Notice, TOUCH_H, chipClass } from './ui';
 import { VnDateInput } from './vn-date-input';
@@ -63,6 +64,7 @@ export function ReportsTab({ sections = ALL_SECTIONS, initialPreset }: { section
       <div hidden={!!orderError} className="space-y-6">
         {sections.includes('revenue') && <ReportsRevenueSection range={range} />}
         {sections.includes('sources') && <ReportsSourcesSection range={range} />}
+        {sections.includes('sources') && <ReportsVerticalSection range={range} />}
         {sections.includes('finance') && <ReportsFinanceSection range={range} />}
       </div>
     </div>
