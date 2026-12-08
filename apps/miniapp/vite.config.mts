@@ -100,7 +100,7 @@ export default defineConfig(({ command, mode }) => {
           // 2478 → 2464 KB, 244 → 183 tệp, gói khởi động đổi +0.4 KB gzip. KHÔNG nâng ngưỡng: từ 4 KB Rollup nhét cả mô-đun chỉ-lazy
           // (waste-copy, brand-origins…) vào entry, gói khởi động phình +4,6 KB gzip ở 4 KB và +38 KB raw ở 20 KB.
           // 07/12: giữ 2_000. Từ 2_040 Rollup nhét chunk chung chỉ-lazy (progress-bar + use-idempotency-key) vào entry (+856 B), ở 2_300 là 4 chunk (entry +2.442 B, gzip +1.026 B)
-          // dù tổng nhẹ hơn ~4 KB: trần entry của mini-entry-baseline.json là số cứng. Tổng nằm sát trần 2367 KiB; cần thêm chỗ thì cắt mã/CSS chết, đừng nâng ngưỡng này.
+          // dù tổng nhẹ hơn ~4 KB: trần entry của mini-entry-baseline.json là số cứng. Tổng nằm sát trần 2385 KiB; cần thêm chỗ thì cắt mã/CSS chết, đừng nâng ngưỡng này.
           experimentalMinChunkSize: 2_000,
           // Rollup mặc định chèn `import"./x.js"` rỗng cho mọi phụ thuộc bắc cầu của từng chunk lười chỉ để trình duyệt tải sớm; bản đồ preload của Vite
           // (`__vite__mapDeps`) đã liệt kê đủ các phụ thuộc đó cho mỗi import động, nên 345 import rỗng ấy chỉ thêm byte (−15 KB tổng, thứ tự chạy mô-đun không đổi).
