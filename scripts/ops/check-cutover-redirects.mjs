@@ -385,6 +385,8 @@ async function main() {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  // Thoát ngay khi pipe còn đầy làm mất đuôi đầu ra (dòng tổng kết) trên Linux: đợi stdout xả xong rồi mới thoát.
-  main().then((code) => process.stdout.write('', () => process.exit(code)));
+  // Đặt exitCode thay vì process.exit(): stdout là pipe (test spawnSync, CI) thì exit ngay có thể cắt cụt dòng tổng kết cuối.
+  main().then((code) => {
+    process.exitCode = code;
+  });
 }

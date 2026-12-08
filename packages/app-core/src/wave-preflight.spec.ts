@@ -502,8 +502,8 @@ describe('repo thật', () => {
       ['notification-templates-count', []],
       ['admin-staff-matrix', []],
     ]);
-    // Chặn lệch hẳn (quét lại cả repo mỗi lần), không đo hiệu năng: runner CI chia tải với cả bộ vitest nên 5 giây đã đo được 5,6–6,3 giây trên repo ngày càng lớn.
-    expect(performance.now() - started).toBeLessThan(15_000);
+    // 5 giây ở máy dev; runner CI dùng chung chậm hơn (đo 5,08 giây ngày 07/12) nên nới 15 giây khi có biến CI.
+    expect(performance.now() - started).toBeLessThan(process.env.CI ? 15_000 : 5000);
   });
 
   it('CLI: luật không có thì thoát 2 và liệt kê luật có', async () => {
