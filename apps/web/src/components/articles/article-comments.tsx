@@ -270,6 +270,8 @@ export function ArticleComments({ slug }: { slug: string }) {
   };
   const onPosted = (status: 'PUBLISHED' | 'PENDING', inline = false) => {
     setNotice(inline ? null : { kind: 'ok', text: status === 'PENDING' ? C.pending : C.posted });
+    // Bình luận vừa gửi phải vào danh sách "của tôi" ngay, nếu không nút Xoá chỉ hiện sau khi trang lấy lại dữ liệu.
+    void qc.invalidateQueries({ queryKey: ['article-comments-mine', slug] });
     refresh();
   };
   const onDeleted = (id: string) => {
