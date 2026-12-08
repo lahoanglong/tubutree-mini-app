@@ -10,6 +10,7 @@ export const INPUT_LIMITS: Record<string, { dto: string; max: number; stricter?:
   "app/admin/catalog-bulk-edit.tsx::q": { dto: "apps/api/src/modules/admin/admin.controller.ts:ProductSearchQuery.q", max: 100 },
   "app/admin/catalog-bulk-edit.tsx::form.title": { dto: "apps/api/src/modules/admin/bulk-ops/product-bulk.controller.ts:ProductBulkOpDto.title", max: 120 },
   "app/admin/pricing-preview-card.tsx::userId": { dto: "apps/api/src/modules/member-pricing/pricing-preview.controller.ts:PricingPreviewQuery.userId", max: 64 },
+  "app/admin/catalog-price-sheet.tsx::csv": { dto: "apps/api/src/modules/catalog/catalog-quality.controller.ts:PriceSheetPreviewDto.csv", max: 400000, stricter: "ô chặn 400.000 ký tự = PRICE_SHEET_PREVIEW_MAX_CHARS (price-sheet-preview.service.ts); DTO nhận thêm 1 ký tự để service trả câu 400 nói rõ khi vượt" },
   "app/admin/catalog-seo-bulk.tsx::value.title": { dto: "apps/api/src/modules/catalog/catalog-quality.controller.ts:SeoApplyItemDto.metaTitle", max: 400 },
   "app/admin/catalog-seo-bulk.tsx::value.desc": { dto: "apps/api/src/modules/catalog/catalog-quality.controller.ts:SeoApplyItemDto.metaDesc", max: 1000 },
   "components/admin/articles-card.tsx::form.title": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:CreateArticleDto.title", max: 200 },

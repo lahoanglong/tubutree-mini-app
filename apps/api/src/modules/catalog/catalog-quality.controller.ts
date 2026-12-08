@@ -13,7 +13,13 @@ import { CatalogAuditService } from './catalog-audit.service';
 import { CopyApproveService } from './copy-approve.service';
 import { CopyDraftService } from './copy-draft.service';
 import { IngredientEnrichService } from './ingredient-enrich.service';
+import { PRICE_SHEET_PREVIEW_MAX_CHARS, PriceSheetPreviewService } from './price-sheet-preview.service';
 import { SEO_APPLY_MAX_BATCH, SeoEnrichService, type SeoApplyItem } from './seo-enrich.service';
+
+/** Bảng giá của chủ dán vào dạng CSV. Dài hay thiếu cột thì service trả 400 kèm lý do; ở đây chỉ chặn vượt trần thô. */
+export class PriceSheetPreviewDto {
+  @IsString() @MaxLength(400001) csv!: string;
+}
 
 export class CopyDraftsDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(COPY_DRAFT_MAX_BATCH) @ArrayUnique() @IsString({ each: true }) @IsNotEmpty({ each: true }) @MaxLength(64, { each: true }) ids!: string[];
@@ -71,6 +77,7 @@ export class CatalogQualityController {
     private readonly approval: CopyApproveService,
     private readonly ingredients: IngredientEnrichService,
     private readonly seo: SeoEnrichService,
+    private readonly priceSheet: PriceSheetPreviewService,
   ) {}
 
   @Get('audit')
@@ -81,6 +88,13 @@ export class CatalogQualityController {
   @Get('pancake-zero-price')
   getPancakeZeroPrice() {
     return this.audit.pancakeZeroPrice();
+  }
+
+  /** Xem trước bảng giá của chủ so với giá trong DB. CHỈ ĐỌC (không ghi DB, Pancake hay sinh SQL); việc sửa giá làm sau khi chủ duyệt. */
+  @Post('price-sheet-preview')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  previewPriceSheet(@Body() dto: PriceSheetPreviewDto) {
+    return this.priceSheet.preview(dto.csv);
   }
 
   /** Không ghi DB. Mỗi lượt có thể gọi AI trả phí nên giới hạn tốc độ riêng, chặt hơn mức chung. */
