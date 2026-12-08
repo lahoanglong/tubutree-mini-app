@@ -48,12 +48,60 @@ function setup() {
     articleTopic: { findUnique: jest.fn().mockResolvedValue({ id: 'topic-me-va-be' }) },
     product: { findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn().mockResolvedValue(null) },
   };
-  const catalog = { cardsByIds: jest.fn().mockResolvedValue([]) };
+  const catalog = { cardsByIds: jest.fn().mockResolvedValue([]), list: jest.fn().mockResolvedValue({ data: [] }) };
   const svc = new ArticlesService(prisma as unknown as PrismaService, catalog as unknown as CatalogService);
   return { prisma, catalog, svc };
 }
 
 const base = { slug: 'qua-tet-cho-bo-me', title: 'Quà Tết cho bố mẹ', description: 'Gợi ý quà Tết.', bodyHtml: '<p>Gói quà gọn.</p>' };
+
+describe('gợi ý sản phẩm theo ngữ cảnh bài (bài chưa gắn sản phẩm)', () => {
+  const published = (over: Record<string, unknown>) => row({ status: 'PUBLISHED', publishedAt: NOW, ...over });
+  it('chưa gắn sản phẩm mà có từ khoá chính: tìm trong kho theo từ khoá, đánh dấu là gợi ý, tối đa 3 thẻ', async () => {
+    const { prisma, catalog, svc } = setup();
+    prisma.article.findFirst.mockResolvedValue(published({ productIds: [], focusKeyword: 'nước rửa chén enzyme' }));
+    catalog.list.mockResolvedValue({ data: [{ id: 's1' }, { id: 's2' }, { id: 's3' }, { id: 's4' }] });
+    const a = await svc.getPublished('qua-tet-cho-bo-me');
+    expect(catalog.list).toHaveBeenCalledWith(expect.objectContaining({ q: 'nước rửa chén enzyme', page: 1, limit: 3, inStock: true }));
+    expect(a.products).toEqual([]);
+    expect(a.suggestedProducts).toEqual([{ id: 's1' }, { id: 's2' }, { id: 's3' }]);
+    expect(catalog.cardsByIds).not.toHaveBeenCalled();
+  });
+  it('đã gắn sản phẩm: giữ đúng sản phẩm biên tập chọn, không tìm, không đánh dấu gợi ý', async () => {
+    const { prisma, catalog, svc } = setup();
+    prisma.article.findFirst.mockResolvedValue(published({ productIds: ['p1'], focusKeyword: 'rửa rau' }));
+    catalog.cardsByIds.mockResolvedValue([{ id: 'p1' }]);
+    const a = await svc.getPublished('qua-tet-cho-bo-me');
+    expect(catalog.list).not.toHaveBeenCalled();
+    expect(a.products).toEqual([{ id: 'p1' }]);
+    expect(a.suggestedProducts).toEqual([]);
+  });
+  it('không có từ khoá hoặc từ khoá rỗng: không tìm (không đoán bừa theo tiêu đề)', async () => {
+    for (const focusKeyword of [null, '', '   ']) {
+      const { prisma, catalog, svc } = setup();
+      prisma.article.findFirst.mockResolvedValue(published({ productIds: [], focusKeyword }));
+      const a = await svc.getPublished('qua-tet-cho-bo-me');
+      expect(catalog.list).not.toHaveBeenCalled();
+      expect(a.products).toEqual([]);
+      expect(a.suggestedProducts).toEqual([]);
+    }
+  });
+  it('tìm lỗi: trang bài vẫn mở, không có thẻ gợi ý (không bao giờ ném)', async () => {
+    const { prisma, catalog, svc } = setup();
+    prisma.article.findFirst.mockResolvedValue(published({ productIds: [], focusKeyword: 'rửa rau' }));
+    catalog.list.mockRejectedValue(new Error('db down'));
+    const a = await svc.getPublished('qua-tet-cho-bo-me');
+    expect(a.products).toEqual([]);
+    expect(a.suggestedProducts).toEqual([]);
+  });
+  it('tìm không ra gì: không đánh dấu gợi ý', async () => {
+    const { prisma, catalog, svc } = setup();
+    prisma.article.findFirst.mockResolvedValue(published({ productIds: [], focusKeyword: 'xyz' }));
+    catalog.list.mockResolvedValue({ data: [] });
+    const a = await svc.getPublished('qua-tet-cho-bo-me');
+    expect(a.suggestedProducts).toEqual([]);
+  });
+});
 
 describe('ArticlesService công khai', () => {
   it('danh sách và sitemap chỉ đọc bài PUBLISHED, mới đăng trước', async () => {

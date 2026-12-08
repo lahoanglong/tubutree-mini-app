@@ -35,6 +35,8 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set(['public-slugs', 'top
 /** Sitemap đọc hết slug một lần; trần để một request không quét bảng vô hạn. */
 const SITEMAP_MAX = 5000;
 export const RELATED_ARTICLES = 3;
+/** Số thẻ sản phẩm gợi ý tối đa cho bài chưa gắn sản phẩm. */
+const ARTICLE_SUGGEST_MAX = 3;
 
 export interface ArticleTopicRef {
   slug: string;
@@ -295,7 +297,10 @@ export class ArticlesService {
   async getPublished(slug: string) {
     const a = await this.prisma.article.findFirst({ where: { slug, status: 'PUBLISHED' }, include: { topic: { select: { slug: true, name: true, isActive: true } } } });
     if (!a || a.status !== 'PUBLISHED') throw new NotFoundException('Không tìm thấy bài viết');
-    const [products, related] = await Promise.all([this.catalog.cardsByIds(a.productIds.slice(0, ARTICLE_PRODUCTS_MAX)), this.relatedArticles(a.id, a.topicId)]);
+    const attachedIds = a.productIds.slice(0, ARTICLE_PRODUCTS_MAX);
+    const [attached, related] = await Promise.all([attachedIds.length > 0 ? this.catalog.cardsByIds(attachedIds) : Promise.resolve([]), this.relatedArticles(a.id, a.topicId)]);
+    // Bài chưa gắn sản phẩm nào (biên tập chưa chọn) mà có từ khoá chính thì gợi ý theo từ khoá: khách đọc về một nhu cầu thấy ngay món đúng nhu cầu đó.
+    const suggested = attachedIds.length === 0 ? await this.suggestProducts(a.focusKeyword) : [];
     return {
       ...toListItem(a),
       bodyHtml: a.bodyHtml,
@@ -305,9 +310,25 @@ export class ArticlesService {
       expertName: a.expertName,
       expertTitle: a.expertTitle,
       reviewedAt: a.reviewedAt ? a.reviewedAt.toISOString() : null,
-      products,
+      // `products` chỉ là món biên tập gắn: Mini App đã phát hành đọc đúng trường này dưới tiêu đề "Mua chính hãng", nên gợi ý theo từ khoá nằm ở trường riêng
+      // (app cũ bỏ qua).
+      products: attached,
+      suggestedProducts: suggested,
       related: related.map(toListItem),
     };
+  }
+
+  /** Tối đa ARTICLE_SUGGEST_MAX thẻ sản phẩm công khai khớp từ khoá chính. Tìm lỗi thì không có gợi ý (trang bài không bao giờ hỏng vì khối này). */
+  private async suggestProducts(focusKeyword: string | null) {
+    const q = (focusKeyword ?? '').trim();
+    if (q === '') return [];
+    try {
+      // Chỉ món còn hàng: web lọc món hết hàng sau đó, nên 3 món đầu hết hàng sẽ làm bài mất gợi ý dù món thứ 4 còn.
+      const page = await this.catalog.list({ q, page: 1, limit: ARTICLE_SUGGEST_MAX, inStock: true } as Parameters<CatalogService['list']>[0]);
+      return (page.data as unknown[]).slice(0, ARTICLE_SUGGEST_MAX) as Awaited<ReturnType<CatalogService['cardsByIds']>>;
+    } catch {
+      return [];
+    }
   }
 
   /**
