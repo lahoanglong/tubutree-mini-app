@@ -75,6 +75,7 @@ vi.mock('@/lib/core-http-server', async (importOriginal) => {
     if (p === '/categories') return [CATEGORY];
     if (p === '/brands') return [{ brand: BRAND.name, count: 4 }];
     if (p === '/game/matcher/status') return { enabled: api.matcherEnabled };
+    if (p === '/config/public') return ZONES_ON;
     throw new Error(`GET ${p} chưa có trong dữ liệu giả của sitemap-integrity.spec`);
   };
   return { ...actual, createServerHttp: () => ({ get }) };
@@ -275,7 +276,10 @@ async function audit(
 let ctx: Parameters<typeof audit>[1];
 let urls: string[];
 
+const ZONES_ON = { foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' }, zoneCards: [{ key: 'food', slug: 'cho-deli' }], flowerZoneEnabled: true };
 beforeAll(async () => {
+  // Trang /thuc-pham đọc cờ khu bằng fetch trực tiếp: dựng cờ bật để kiểm metadata thật của trang.
+  vi.stubGlobal('fetch', async (u: string) => ({ ok: String(u).endsWith('/config/public'), json: async () => ZONES_ON }));
   const rules = robots().rules as { allow: string[]; disallow: string[] }[];
   ctx = {
     pages: collectPages(APP_DIR),
@@ -285,7 +289,10 @@ beforeAll(async () => {
   };
   urls = (await sitemap()).map((e) => e.url);
 }, 60_000);
-afterAll(() => vi.unstubAllEnvs());
+afterAll(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 describe('sitemap ↔ canonical ↔ robots (bản dựng NEXT_PUBLIC_SITE_URL=https://tubutree.com)', () => {
   it('dữ liệu giả phủ đủ mọi loại URL: trang chủ, trang tĩnh, sản phẩm, danh mục, nhãn, 5 chính sách, gian hàng, chiến dịch, Cẩm nang (bài và chủ đề), Video mẹo, Refill', () => {
