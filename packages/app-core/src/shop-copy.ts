@@ -195,6 +195,7 @@ export const SHOP_COPY: Record<string, string> = {
   'guide.notFound': 'Không tìm thấy bài viết này',
   'guide.notFoundBody': 'Bài có thể đã được gỡ. Xem các bài khác trong Cẩm nang nhé.',
   'guide.backList': 'Về Cẩm nang',
+  'guide.shopTitle': 'Mua chính hãng tại Tubu Tree',
   'guide.seeProducts': 'Xem sản phẩm',
   'guide.disclaimer': 'Bài viết chỉ để tham khảo, không thay lời khuyên của bác sĩ.',
   'guide.topicsTitle': 'Chủ đề',
