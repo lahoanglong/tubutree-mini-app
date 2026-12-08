@@ -7,7 +7,7 @@ import type { LineAction, LineProblem } from '@tubutree/app-core/commerce/checko
 import { WaivedShippingValue } from '@/components/checkout/pickup-section';
 import { ProductThumb } from '@/components/mini';
 import { formatVnd, type CartLine } from '@/lib/shop-client';
-import { foodGroupNote, fulfillerLabel } from '@/lib/shipments';
+import { fulfillerLabel } from '@/lib/shipments';
 import { ui } from '@/lib/guest-ui';
 import { variationLabel } from '@/lib/variation-label';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
@@ -50,7 +50,6 @@ export function DesktopLines({ items, shipments, fix }: { items: CheckoutLineVie
         ? shipments.map((sh) => (
             <div key={sh.key} className="space-y-1 border-b border-[var(--color-border-subtle)] pb-2 last:border-b-0">
               <p className="text-caption font-semibold text-[color:var(--color-text-primary)]">{fulfillerLabel(sh.fulfiller)}</p>
-              {foodGroupNote(sh.fulfiller) && <p className="text-caption text-[color:var(--color-text-secondary)]" data-testid="food-group-note">{foodGroupNote(sh.fulfiller)?.join(' ')}</p>}
               {items
                 .filter((it) => sh.itemIds.includes(it.id))
                 .map((it) => (
@@ -165,9 +164,6 @@ export function MobileItems({
         {groups.map((g) => (
           <section key={g.key} aria-label={g.shipment ? fulfillerLabel(g.shipment.fulfiller) : 'Sản phẩm sẽ mua'}>
             {g.shipment && <p className="mb-2 text-sm font-semibold">{fulfillerLabel(g.shipment.fulfiller)}</p>}
-            {g.shipment && foodGroupNote(g.shipment.fulfiller) && (
-              <p className="mb-2 text-caption text-[color:var(--color-text-secondary)]" data-testid="food-group-note">{foodGroupNote(g.shipment.fulfiller)?.join(' ')}</p>
-            )}
             <div className="space-y-3">
               {g.lines.map((it) => (
                 <div key={it.id} className="flex items-center gap-2.5">

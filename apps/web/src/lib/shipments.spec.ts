@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { foodGroupNote, fulfillerLabel, shipmentsNote, zonePartnerBadge } from './shipments';
+import { fulfillerLabel, shipmentsNote, zonePartnerBadge } from './shipments';
 
 describe('fulfillerLabel', () => {
   it('nơi giao và lý do không giao được (R2-MERCHANT-3/13)', () => {
@@ -51,18 +51,5 @@ describe('shipmentsNote', () => {
   it('một kiện Tubu hoặc chưa có báo giá → không có câu nào', () => {
     expect(shipmentsNote([tubu])).toBeNull();
     expect(shipmentsNote([])).toBeNull();
-  });
-});
-
-describe('foodGroupNote', () => {
-  it('chỉ nhóm Chợ Deli có ghi chú: giao riêng + bảo quản lạnh', () => {
-    const n = foodGroupNote({ kind: 'MERCHANT', name: 'Chợ Deli' } as never);
-    expect(n).toHaveLength(2);
-    expect(n?.[0]).toMatch(/riêng/);
-    expect(n?.[1]).toMatch(/tủ/);
-  });
-  it('gian hàng khác và Tubu: null', () => {
-    expect(foodGroupNote({ kind: 'MERCHANT', name: 'Fuwa3e' } as never)).toBeNull();
-    expect(foodGroupNote({ kind: 'TUBU' } as never)).toBeNull();
   });
 });
