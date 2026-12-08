@@ -9,6 +9,7 @@ export const INPUT_LIMITS: Record<string, { dto: string; max: number; stricter?:
   "components/admin/product-story-studio.tsx::link": { dto: "apps/api/src/modules/catalog/story-assets.controller.ts:ExtractStoryAssetsDto.pageUrl", max: 2048 },
   "app/admin/catalog-bulk-edit.tsx::q": { dto: "apps/api/src/modules/admin/admin.controller.ts:ProductSearchQuery.q", max: 100 },
   "app/admin/catalog-bulk-edit.tsx::form.title": { dto: "apps/api/src/modules/admin/bulk-ops/product-bulk.controller.ts:ProductBulkOpDto.title", max: 120 },
+  "app/admin/pricing-preview-card.tsx::userId": { dto: "apps/api/src/modules/member-pricing/pricing-preview.controller.ts:PricingPreviewQuery.userId", max: 64 },
   "app/admin/catalog-seo-bulk.tsx::value.title": { dto: "apps/api/src/modules/catalog/catalog-quality.controller.ts:SeoApplyItemDto.metaTitle", max: 400 },
   "app/admin/catalog-seo-bulk.tsx::value.desc": { dto: "apps/api/src/modules/catalog/catalog-quality.controller.ts:SeoApplyItemDto.metaDesc", max: 1000 },
   "components/admin/articles-card.tsx::form.title": { dto: "apps/api/src/modules/articles/dto/article.dto.ts:CreateArticleDto.title", max: 200 },
@@ -184,6 +185,7 @@ export const INPUT_LIMITS: Record<string, { dto: string; max: number; stricter?:
 
 /** Ô gõ chữ không đặt `maxLength`, kèm lý do. */
 export const EXEMPT_INPUTS: Record<string, string> = {
+  "app/admin/pricing-preview-card.tsx::productId": "mã sản phẩm đi trong đường dẫn (GET admin/pricing-preview/:productId), không có DTO; máy chủ chỉ nhận mã dạng chữ-số-gạch tới 64 ký tự và trả 404 cho mã khác (ID_RE ở pricing-preview.service.ts)",
   "components/admin/sold-external-panel.tsx::term": "ô tìm tên/SKU chỉ để tra (GET products/sold-sources); máy chủ chặn q tối đa 80 ký tự (SoldSourcesQuery ở admin.controller.ts) và dưới 2 ký tự thì không gọi",
   "components/admin/sold-external-panel.tsx::csv": "ô dán cả lô \"SKU,số\" (mỗi dòng một sản phẩm): không có trần ký tự chung vì máy chủ giới hạn số dòng (IMPORT_ROWS_MAX ở admin.controller.ts, soldExternalRowsOrThrow) và kiểm từng dòng, dòng sai trả lý do",
   "components/admin/external-review-import.tsx::text": "ô dán cả lô JSON (tối đa 500 đánh giá, chặn ở parseImportItems): không có trần ký tự chung vì mỗi trường có trần riêng ở API (ImportExternalReviewItemDto: comment 2000, variantLabel 160, productSlug 200...; ImportExternalReviewsDto ArrayMaxSize 500); máy chủ kiểm từng dòng và trả lý do bỏ qua",
