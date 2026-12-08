@@ -61,6 +61,22 @@ describe('ArticleBody: thẻ sản phẩm giữa bài', () => {
   });
 });
 
+describe('ArticleBody: dễ đọc và thêm giỏ ngay trong bài', () => {
+  it('thẻ sản phẩm giữa bài có đúng MỘT nút "Thêm" (thêm giỏ không cần rời bài); thẻ vẫn mở trang sản phẩm', () => {
+    const box = html(<ArticleBody html={BODY} products={new Map([['nuoc-ngam-rau', card('nuoc-ngam-rau', 'Nước ngâm rau')]])} />);
+    const slot = box.querySelector('[data-testid="article-product-slot"]')!;
+    const buttons = [...slot.querySelectorAll('button')].filter((b) => b.textContent?.trim() === 'Thêm');
+    expect(buttons).toHaveLength(1);
+    expect(slot.querySelector('a[href^="/san-pham/nuoc-ngam-rau"]')).not.toBeNull();
+  });
+  it('đoạn văn và gạch đầu dòng dùng giãn dòng 1,7 cho dễ đọc; tiêu đề giữ giãn dòng chặt hơn', () => {
+    const box = html(<ArticleBody html="<h2>Mục</h2><p>Nội dung dài.</p><ul><li>Ý một</li></ul>" />);
+    expect((box.querySelector('p') as HTMLElement).style.lineHeight).toBe('1.7');
+    expect((box.querySelector('ul') as HTMLElement).style.lineHeight).toBe('1.7');
+    expect((box.querySelector('h2') as HTMLElement).style.lineHeight).not.toBe('1.7');
+  });
+});
+
 describe('ArticleBody: id cho đề mục (mục lục nhảy tới)', () => {
   it('mỗi h2 có id theo chữ không dấu; trùng tên thì -2; h3 không có id', () => {
     const box = html(<ArticleBody html="<h2>Cách làm</h2><p>a</p><h3>Con</h3><h2>Cách làm</h2><h2>Lưu ý quan trọng</h2>" />);

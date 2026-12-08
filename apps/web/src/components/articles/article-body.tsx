@@ -12,7 +12,9 @@ const type = (v: string, weight?: number): CSSProperties => ({
   fontWeight: weight ?? (`var(--type-${v}-weight)` as unknown as number),
 });
 
-const BODY: CSSProperties = { ...type('body-lg'), color: 'var(--color-text-primary)', margin: 'var(--space-stack-md) 0 0' };
+// Giãn dòng 1,7 cho chữ dài khách đọc từng đoạn (token body-lg là 1,5, hợp ô ngắn hơn là bài đọc).
+const READING_LH = 1.7;
+const BODY: CSSProperties = { ...type('body-lg'), lineHeight: READING_LH, color: 'var(--color-text-primary)', margin: 'var(--space-stack-md) 0 0' };
 const HEADING = (v: string): CSSProperties => ({ ...type(v, 700), fontFamily: 'var(--font-ui)', color: 'var(--color-text-primary)', letterSpacing: '-0.01em', margin: 'var(--space-section) 0 0' });
 
 /** Kiểu từng thẻ của thân bài: chỉ token (chữ, khoảng, bo góc), không số viết tay. */
