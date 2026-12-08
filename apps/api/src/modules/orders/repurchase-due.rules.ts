@@ -3,6 +3,7 @@
  * Hàm thuần và hằng; file không nhập service nào để service, admin-config-rules và spec dùng chung.
  */
 import { foldVietnamese } from '../catalog/search-text';
+import { measureOf } from '../catalog/product-compare.unit';
 import { vnDateKey } from '../../common/vn-time';
 import { REFILL_REMINDER_DAYS, REFILL_REMINDER_ENABLED_KEY } from '../notifications/refill-reminder.rules';
 
@@ -40,9 +41,27 @@ export const CATEGORY_CADENCES: readonly (RefillCadence & { id: string; keywords
   { id: 'dish_veg_wash', keywords: CONSUMABLE_KEYWORDS, minDays: 25, maxDays: 40 },
 ];
 
-/** Hợp các chu kỳ: cửa sổ thô cho truy vấn (mỗi dòng lọc lại theo chu kỳ riêng của nó). */
+/**
+ * Dung tích gói càng lớn càng dùng lâu: chu kỳ nhóm hàng và chu kỳ mặc định ở trên là cho gói tới 1L (hay 1kg); gói tới 2L nhân 1,3; trên 2L (can 3,8L)
+ * nhân 1,8 (nước rửa chén 25 ngày thành 45 ngày). Bậc thang chứ không tuyến tính: dùng nhiều hơn khi có can lớn nên không tăng theo đúng tỉ lệ.
+ * Chỉnh con số ở đây khi có số liệu thực. Không đọc được dung tích từ tên thì giữ chu kỳ gốc.
+ */
+export const CAPACITY_CADENCE_STEPS: readonly { upTo: number; factor: number }[] = [
+  { upTo: 1000, factor: 1 },
+  { upTo: 2000, factor: 1.3 },
+  { upTo: Infinity, factor: 1.8 },
+];
+const MAX_CAPACITY_FACTOR = Math.max(...CAPACITY_CADENCE_STEPS.map((s) => s.factor));
+
+function capacityFactor(productName: string): number {
+  const m = measureOf('', productName);
+  if (!m) return 1;
+  return CAPACITY_CADENCE_STEPS.find((s) => m.qty <= s.upTo)?.factor ?? 1;
+}
+
+/** Hợp các chu kỳ (kể cả gói lớn kéo dài): cửa sổ thô cho truy vấn (mỗi dòng lọc lại theo chu kỳ riêng của nó). */
 export const REPURCHASE_DUE_MIN_DAYS = Math.min(DEFAULT_REFILL_CADENCE.minDays, ...CATEGORY_CADENCES.map((c) => c.minDays));
-export const REPURCHASE_DUE_MAX_DAYS = Math.max(DEFAULT_REFILL_CADENCE.maxDays, ...CATEGORY_CADENCES.map((c) => c.maxDays));
+export const REPURCHASE_DUE_MAX_DAYS = Math.round(Math.max(DEFAULT_REFILL_CADENCE.maxDays, ...CATEGORY_CADENCES.map((c) => c.maxDays)) * MAX_CAPACITY_FACTOR);
 
 const DAY_MS = 864e5;
 
@@ -58,8 +77,10 @@ export function isConsumableName(name: string): boolean {
 export function cadenceFor(productName: string, hasRefillPair: boolean): RefillCadence | null {
   const folded = foldVietnamese(productName);
   const category = CATEGORY_CADENCES.find((c) => c.keywords.some((k) => folded.includes(k)));
-  if (category) return { minDays: category.minDays, maxDays: category.maxDays };
-  return hasRefillPair ? DEFAULT_REFILL_CADENCE : null;
+  const base = category ?? (hasRefillPair ? DEFAULT_REFILL_CADENCE : null);
+  if (!base) return null;
+  const factor = capacityFactor(productName);
+  return factor === 1 ? { minDays: base.minDays, maxDays: base.maxDays } : { minDays: Math.round(base.minDays * factor), maxDays: Math.round(base.maxDays * factor) };
 }
 
 /** Số ngày lịch Việt Nam từ ngày nhận tới hôm nay (nhận 23:59 hôm qua là 1 ngày). */
