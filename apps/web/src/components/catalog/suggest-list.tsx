@@ -211,7 +211,7 @@ function QuickAddButton({ name, state, onAdd }: { name: string; state: 'busy' | 
         aria-busy={state === 'busy' || undefined}
         disabled={state === 'busy' || state === 'done'}
         onClick={onAdd}
-        className="tubu-press flex min-h-11 min-w-11 flex-none items-center justify-center rounded-full border border-stone-200 bg-stone-0 text-forest-700 disabled:opacity-60"
+        className="tubu-press flex min-h-11 min-w-11 flex-none items-center justify-center rounded-full border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] text-[color:var(--color-text-brand)] disabled:opacity-60"
       >
         {state === 'done' ? <Check className="h-5 w-5" aria-hidden="true" /> : <Plus className="h-5 w-5" aria-hidden="true" />}
       </button>
