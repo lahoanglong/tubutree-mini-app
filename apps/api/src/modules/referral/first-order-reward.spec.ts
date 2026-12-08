@@ -8,7 +8,7 @@ import {
   revokeFirstOrderRewardOnMerge,
   type FirstOrderDeps,
 } from './first-order-reward';
-import { REFERRAL_FIRST_ORDER_POINTS_KEY, REFERRAL_MONTHLY_CAP_KEY, REFERRAL_VIRAL_ENABLED_KEY } from './viral-config';
+import { REFERRAL_FIRST_ORDER_POINTS_KEY, REFERRAL_MONTHLY_CAP_KEY, REFERRAL_VIRAL_ENABLED_KEY, REFERRAL_VOUCHER_CODE_KEY } from './viral-config';
 
 const at = new Date('2026-11-19T10:00:00.000Z');
 const expiresAt = new Date('2027-11-19T00:00:00.000Z');
@@ -26,6 +26,8 @@ interface World {
   /** Số cặp trong `monthCount` đã có dòng thu hồi phía người mời (gộp phiên khách tự mời). */
   revokedCount?: number;
   grant?: jest.Mock;
+  /** Mã CLAIM của voucher giới thiệu (mặc định không có mã trong DB). */
+  coupon?: Record<string, unknown> | null;
 }
 
 function setup(w: World = {}) {
@@ -60,6 +62,8 @@ function setup(w: World = {}) {
     },
     returnRequest: { findMany: jest.fn(async () => []) },
     address: { findMany: jest.fn(async () => w.addresses ?? []) },
+    coupon: { findUnique: jest.fn(async () => w.coupon ?? null) },
+    couponClaim: { createMany: jest.fn(async ({ data }: { data: unknown[] }) => ({ count: data.length })) },
     $transaction: jest.fn(),
   };
   db.$transaction.mockImplementation(async (cb: (tx: typeof db) => unknown) => cb(db));
@@ -283,6 +287,49 @@ describe('grantFirstOrderReferralReward', () => {
  * chuyển sang T (auth.service gộp chuyển đơn cùng transaction với mergedIntoId). Trước đây trả SKIPPED/STALE nên việc sau giao ghi mốc
  * xong, lần sau xét thì đơn này thành đơn đầu của T mà không phải đơn đang xét (NOT_FIRST): cặp mất hẳn 100 + 100 Điểm Xanh.
  */
+describe('grantFirstOrderReferralReward — voucher giới thiệu (growth.referral_voucher_code)', () => {
+  const VOUCHER = { id: 'cp1', scope: 'CLAIM', isActive: true, startAt: new Date('2026-01-01T00:00:00.000Z'), endAt: new Date('2027-12-31T00:00:00.000Z'), usageLimit: null };
+
+  it('không đặt mã (mặc định): kết quả y như trước, không đọc mã, không ghi dòng nhận nào', async () => {
+    const s = setup();
+    expect(await s.run()).toEqual({ status: 'GRANTED', referrerId: 'r1', refereeId: 'f1', points: 100 });
+    expect(s.db.coupon.findUnique).not.toHaveBeenCalled();
+    expect(s.db.couponClaim.createMany).not.toHaveBeenCalled();
+  });
+
+  it('có mã CLAIM hợp lệ: điểm VÀ voucher vào ví cả người mời và bạn, cùng transaction', async () => {
+    const s = setup({ cfg: { [REFERRAL_VOUCHER_CODE_KEY]: 'banbe' }, coupon: VOUCHER });
+    expect(await s.run()).toEqual({ status: 'GRANTED', referrerId: 'r1', refereeId: 'f1', points: 100, voucher: { status: 'GRANTED', code: 'BANBE', claimed: 2 } });
+    expect(s.db.coupon.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { code: 'BANBE' } }));
+    expect(s.db.couponClaim.createMany).toHaveBeenCalledWith({ data: [{ couponId: 'cp1', userId: 'r1' }, { couponId: 'cp1', userId: 'f1' }], skipDuplicates: true });
+    expect(s.grant).toHaveBeenCalledTimes(2);
+  });
+
+  it('mã cấu hình sai (không có trong DB): điểm vẫn cấp, voucher bỏ qua, không ném', async () => {
+    const s = setup({ cfg: { [REFERRAL_VOUCHER_CODE_KEY]: 'KHONGCO' }, coupon: null });
+    expect(await s.run()).toEqual({ status: 'GRANTED', referrerId: 'r1', refereeId: 'f1', points: 100, voucher: { status: 'SKIPPED', reason: 'NOT_FOUND' } });
+    expect(s.db.couponClaim.createMany).not.toHaveBeenCalled();
+  });
+
+  it('thưởng đã cấp từ trước (ALREADY): không cấp voucher lần nữa', async () => {
+    const s = setup({ cfg: { [REFERRAL_VOUCHER_CODE_KEY]: 'BANBE' }, coupon: VOUCHER, grant: jest.fn(async () => false) });
+    expect(await s.run()).toEqual({ status: 'SKIPPED', reason: 'ALREADY' });
+    expect(s.db.couponClaim.createMany).not.toHaveBeenCalled();
+  });
+
+  it('chương trình tắt: không voucher dù có mã', async () => {
+    const s = setup({ cfg: { [REFERRAL_VIRAL_ENABLED_KEY]: false, [REFERRAL_VOUCHER_CODE_KEY]: 'BANBE' }, coupon: VOUCHER });
+    expect(await s.run()).toEqual({ status: 'SKIPPED', reason: 'OFF' });
+    expect(s.db.couponClaim.createMany).not.toHaveBeenCalled();
+  });
+
+  it('chạm trần tháng của người mời: cả điểm và voucher đều không cấp', async () => {
+    const s = setup({ cfg: { [REFERRAL_VOUCHER_CODE_KEY]: 'BANBE', [REFERRAL_MONTHLY_CAP_KEY]: 1 }, coupon: VOUCHER, monthCount: 1 });
+    expect(await s.run()).toEqual({ status: 'SKIPPED', reason: 'CAPPED' });
+    expect(s.db.couponClaim.createMany).not.toHaveBeenCalled();
+  });
+});
+
 describe('grantFirstOrderReferralReward — gộp tài khoản chạy chen', () => {
   const T = { id: 'T', referredById: 'r1', mergedIntoId: null, phone: '0902222222', zaloId: 'zalo-t', metadata: null, isBlocked: false };
 

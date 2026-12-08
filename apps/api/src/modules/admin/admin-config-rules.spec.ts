@@ -263,3 +263,21 @@ describe('validateAdminConfigValue', () => {
     bad('packing.photos_enabled', 1);
   });
 });
+
+describe('growth.referral_voucher_code (voucher giới thiệu vào ví cả hai bên)', () => {
+  const KEY = 'growth.referral_voucher_code';
+
+  it('có luật lưu', () => {
+    expect(hasAdminConfigRule(KEY)).toBe(true);
+  });
+
+  it('rỗng (tắt), khoảng trắng và mã 3–40 ký tự chữ, số, _ - được lưu', () => {
+    for (const v of ['', '   ', 'BANBE', 'ban-be_12', 'abc', 'a'.repeat(40)]) expect(() => validateAdminConfigValue(KEY, v)).not.toThrow();
+  });
+
+  it('mã sai khuôn hoặc không phải chuỗi bị chặn lúc lưu (không để "đã lưu" mà thưởng lặng lẽ bỏ voucher)', () => {
+    for (const v of ['ab', 'a'.repeat(41), 'BAN BE', 'MÃ-BẠN', 'a/b', 5, true, null, {}, ['BANBE']]) {
+      expect(() => validateAdminConfigValue(KEY, v)).toThrow(BadRequestException);
+    }
+  });
+});

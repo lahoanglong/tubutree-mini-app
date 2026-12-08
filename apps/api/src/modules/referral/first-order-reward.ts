@@ -14,6 +14,7 @@ import { firstOrderLotKey, loadPointExpiryTxns, lotRecoverable } from '../loyalt
 import type { ReferralNotice } from '../wallet/referral-notify';
 import { firstOrderBlockReason, vnMonthStart, type FirstOrderBlockReason } from './first-order-guard';
 import { FIRST_ORDER_DEBT_PREFIX, FIRST_ORDER_REFEREE_PREFIX, FIRST_ORDER_REFERRER_PREFIX, FIRST_ORDER_REVOKE_PREFIX } from './first-order-reasons';
+import { grantReferralVoucher, type ReferralVoucherOutcome } from './referral-voucher';
 import { readViralRules, type ConfigReader, type ViralRules } from './viral-config';
 
 /**
@@ -43,7 +44,7 @@ const REFERRER_ORDER_SAMPLE = 50;
 export type FirstOrderSkip = 'OFF' | 'NOT_ELIGIBLE' | 'NO_REFERRER' | 'REFERRER_INELIGIBLE' | 'REFEREE_INELIGIBLE' | 'GUEST' | 'ALREADY' | 'NOT_FIRST' | 'CAPPED';
 
 export type FirstOrderOutcome =
-  | { status: 'GRANTED'; referrerId: string; refereeId: string; points: number }
+  | { status: 'GRANTED'; referrerId: string; refereeId: string; points: number; voucher?: ReferralVoucherOutcome }
   | { status: 'BLOCKED'; reason: FirstOrderBlockReason }
   | { status: 'SKIPPED'; reason: FirstOrderSkip };
 
@@ -258,6 +259,11 @@ async function evaluate(deps: FirstOrderDeps, rules: ViralRules, orderId: string
     // Hai dòng cùng có hoặc cùng không: chỉ một dòng mới là sổ lệch, ném để rollback cả hai và lần sau xét lại.
     if (paidReferrer !== paidReferee) throw new Error(`Thưởng đơn đầu cho đơn ${order.id}: chỉ một trong hai dòng ghi được`);
     if (!paidReferrer) return { status: 'SKIPPED', reason: 'ALREADY' };
+    // Voucher vào ví cả hai (cờ growth.referral_voucher_code, mặc định tắt): cùng transaction với điểm; chỉ gắn vào kết quả khi cấu hình có mã.
+    if (rules.voucherCode) {
+      const voucher = await grantReferralVoucher(tx, rules.voucherCode, now, [referrerId, refereeId]);
+      return { status: 'GRANTED', referrerId, refereeId, points: rules.points, voucher };
+    }
     return { status: 'GRANTED', referrerId, refereeId, points: rules.points };
   });
 }
