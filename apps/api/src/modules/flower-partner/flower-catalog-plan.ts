@@ -17,7 +17,7 @@ export const FLOWER_MADE_TO_ORDER_STOCK = 99;
 const DEACTIVATE_FLOOR = 3;
 const DEACTIVATE_RATIO = 0.3;
 
-const INVISIBLE = /[​-‍⁠﻿]/g;
+const INVISIBLE = /[\u200b-\u200d\u2060\ufeff]/g;
 const clean = (s: string) => s.replace(INVISIBLE, '').normalize('NFC').trim();
 const text = (max: number) => z.string().transform(clean).pipe(z.string().min(1).max(max));
 const imageUrl = z
