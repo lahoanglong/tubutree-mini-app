@@ -193,7 +193,7 @@ export const LABEL_METRICS = {
   subCharPx: 6.2,
   minHeight: 44,
   /** Khoảng hở nhỏ nhất giữa hai hộp nhãn. */
-  gap: 6,
+  gap: 14,
 } as const;
 
 const widthAtMin = (units: number) => (units * MAP_MIN_WIDTH) / MAP_FRAME.w;
