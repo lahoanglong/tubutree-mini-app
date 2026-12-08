@@ -29,6 +29,7 @@ import { REFERRAL_VIRAL_ENABLED_KEY } from '../referral/viral-config';
 import { MOBILE_MINIAPP_REDIRECT_KEY } from './mobile-miniapp-redirect';
 import { ARTICLE_COMMENTS_ENABLED_KEY } from '../articles/article-comments.constants';
 import { LOGIN_ZALO_FIRST_KEY } from './login-zalo-first';
+import { CHECKOUT_TRUST_STRIP_KEY } from './checkout-trust-strip';
 import { ZALO_LINK_PUBLIC_KEY } from './zalo-link-public';
 import { emailLoginConfigured, googleLoginConfigured, phoneLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
 import { STORY_V2_FLAG } from '@tubutree/shared-types';
@@ -187,6 +188,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     storyV2,
     reviewUploadSignedFlag,
     articleCommentsFlag,
+    checkoutTrustStrip,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -270,6 +272,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(REVIEW_UPLOAD_SIGNED_ENABLED_KEY, false).catch(() => undefined),
     // Bình luận bài Cẩm nang (L12-20): đọc lỗi thì coi là tắt; web chỉ gọi API bình luận khi cờ này bật nên cờ tắt không sinh request 404 trên mọi trang bài.
     config.get<unknown>(ARTICLE_COMMENTS_ENABLED_KEY, false).catch(() => false),
+    config.get<unknown>(CHECKOUT_TRUST_STRIP_KEY, false).catch(() => false),
   ]);
   const zaloGate = orderZaloGate?.();
   return {
@@ -419,6 +422,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Cờ tải có chữ ký VÀ đủ khoá Cloudinary (đúng điều kiện API ký trả enabled:true). `false` thì client bỏ hẳn lệnh xin chữ ký (không tốn lượt 20/giờ, không phụ thuộc API
     // lúc tải); API cũ không trả thì client giữ cách cũ (xin chữ ký).
     reviewUploadSigned: reviewUploadSignedFlag === undefined ? undefined : reviewUploadSignedFlag === true && readReviewUploadConfig() !== null,
+    // Dải cam kết ở trang thanh toán (tubu-w384): chỉ boolean true mới bật; tắt thì trang thanh toán không thêm gì.
+    checkoutTrustStrip: checkoutTrustStrip === true,
   };
 }
 

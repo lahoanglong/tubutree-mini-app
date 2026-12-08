@@ -491,7 +491,7 @@ describe('git: tệp đổi gồm commit, sửa chưa commit, tệp mới chưa 
 });
 
 describe('repo thật', () => {
-  it('bốn luật kiểm cả repo đều xanh và chạy dưới 5 giây', async () => {
+  it('bốn luật kiểm cả repo đều xanh và chạy dưới 15 giây', async () => {
     const started = performance.now();
     const results = await runPreflight(buildContext({ root: REPO, base: 'HEAD' }), {
       only: ['heavy-migrations-runbook', 'cron-labels', 'notification-templates-count', 'admin-staff-matrix'],

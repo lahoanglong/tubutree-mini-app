@@ -132,6 +132,7 @@ const PUBLIC_ROUTES = [
   'POST /webhooks/gomdon',
   'POST /webhooks/gomdon/:token',
   'POST /webhooks/pancake',
+  'POST /webhooks/zalo-checkout',
   'POST /webhooks/zalo-miniapp',
   'POST /webhooks/zalo-oa',
   'POST /webhooks/zalopay',

@@ -27,6 +27,7 @@
     "EventName": "Hằng tên sự kiện đi kèm events.",
     "openShareSheet": "Khách bấm Chia sẻ sản phẩm hoặc link mời.",
     "openWebview": "Chỉ mở link Zalo (zalo.me, oa.zalo.me) và cổng web của shop cho quản trị, đối tác, nhân sự; không mở trang thanh toán.",
+    "CheckoutSDK": "Khách chọn thanh toán qua Zalo: mở màn thanh toán của Zalo cho đơn đã tạo; không đọc thông tin cá nhân.",
     "openChat": "Khách bấm Nhắn hỗ trợ: mở chat với Zalo OA của shop.",
     "openPhone": "Khách bấm số hotline.",
     "followOA": "Khách bấm Theo dõi OA sau đơn đầu tiên.",

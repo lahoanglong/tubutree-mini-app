@@ -96,7 +96,7 @@ mini_build() {
   pnpm --filter @tubutree/miniapp build
 }
 step mini-build mini_build
-step mini-bundle env BUNDLE_BUDGET_STRICT=1 MINIAPP_TOTAL_WARN_KB=2367 MINIAPP_ENTRY_WARN_KB=312 node scripts/ci/bundle-budget.cjs apps/miniapp/www
+step mini-bundle env BUNDLE_BUDGET_STRICT=1 MINIAPP_TOTAL_WARN_KB=2385 MINIAPP_ENTRY_WARN_KB=312 node scripts/ci/bundle-budget.cjs apps/miniapp/www
 step mini-entry node "$LIB" entry apps/miniapp/www scripts/release/mini-entry-baseline.json
 step mini-lazy node scripts/ci/mini-lazy-chunks.cjs apps/miniapp/www
 zalo_check() { node scripts/zalo-review/check-submission.mjs --json > "$OUT/zalo-check.json"; node scripts/zalo-review/check-submission.mjs; node "$LIB" zalo "$OUT/zalo-check.json" "$EXPECTED_ZALO_CHECKS"; }

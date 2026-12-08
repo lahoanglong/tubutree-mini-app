@@ -247,12 +247,12 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
   });
 
   // UX-12 (đợt 12/12): ở 1280px ô nói "Mã 25.000đ · cho đơn từ 150.000đ" hai lần (dòng tóm tắt rồi khối chi tiết ngay dưới).
-  it('UX-12: dòng tóm tắt (mã + điều kiện) ẩn từ khổ chi tiết luôn mở, điện thoại giữ; khách vãng lai md:hidden, khách có phiên lg:hidden', async () => {
+  it('UX-12: dòng tóm tắt (lời mời) ẩn từ khổ chi tiết luôn mở, điện thoại giữ; khách vãng lai md:hidden, khách có phiên lg:hidden', async () => {
     mocks.phase = 'guest';
     let root = region(await mount())!;
     const headline = root.querySelector<HTMLElement>('[data-testid="new-customer-gift-headline"]')!;
     expect(headline.className).toBe('md:hidden');
-    expect(headline.textContent).toContain('25.000đ');
+    expect(headline.textContent).toContain('Đăng nhập Zalo để nhận ưu đãi thành viên');
     mounted!.unmount();
     mocks.phase = 'authenticated';
     root = region(await mount())!;
@@ -330,15 +330,18 @@ describe('NewCustomerGift — khối "Quà khách mới" ở Trang chủ (D2-07b
     expect(text).toContain('Đặt định kỳ giảm 17% mỗi đơn');
   });
 
-  it('chưa đăng nhập: không gọi API khách, hứa mã chào mừng theo cấu hình công khai kèm nút "Nhận quà" dẫn tới /dang-nhap, vẫn hiện 3 lợi ích', async () => {
+  it('chưa đăng nhập: không gọi API khách, mời "Đăng nhập Zalo để nhận ưu đãi thành viên" (không nêu số tiền 30k hay mã) kèm nút "Nhận quà" dẫn tới /dang-nhap, vẫn hiện 3 lợi ích', async () => {
     mocks.phase = 'guest';
     const c = await mount();
     const link = Array.from(c.querySelectorAll('a')).find((a) => a.textContent === 'Nhận quà')!;
     expect(link.getAttribute('href')).toBe('/dang-nhap');
     expect(link.getAttribute('aria-label')).toBe('Nhận quà bằng Zalo');
     const text = (await open(c)).textContent!;
-    expect(text).toContain('Mã giảm giá chào mừng 25.000đ');
-    expect(text).toContain('Đăng nhập Zalo để nhận mã và giữ điểm');
+    expect(text).toContain('Đăng nhập Zalo để nhận ưu đãi thành viên');
+    expect(text).not.toContain('25.000');
+    expect(text).not.toContain('150.000');
+    expect(text).not.toContain('Mã giảm giá chào mừng');
+    expect(text).not.toContain('nhận mã');
     expect(text).toContain('Đặt định kỳ giảm 17% mỗi đơn');
     expect(paths()).not.toContain('/me/new-customer-offer');
   });

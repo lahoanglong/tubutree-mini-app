@@ -25,6 +25,7 @@
       { "miniapp": "/cart", "web": "/gio-hang", "private": true },
       { "miniapp": "/checkout", "web": "/thanh-toan", "private": true },
       { "miniapp": "/bank-payment/:code", "web": "/thanh-toan/chuyen-khoan/:code", "private": true },
+      { "miniapp": "/zalo-payment/:code", "skip": "Thanh toán bằng Checkout SDK của Zalo chỉ có trong Mini App; web trả tiền bằng chuyển khoản/VietQR", "private": true },
       { "miniapp": "/orders", "web": "/tai-khoan/don-hang", "private": true },
       { "miniapp": "/subscriptions", "web": "/tai-khoan/don-hang?tab=subscriptions", "private": true },
       { "miniapp": "/order/:code", "web": "/tai-khoan/don-hang/:code", "private": true },

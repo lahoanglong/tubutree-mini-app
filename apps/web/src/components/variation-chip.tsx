@@ -6,6 +6,7 @@ import { fillTileCopy } from '@tubutree/app-core/commerce/tile-copy';
 import { formatVnd } from '@/lib/shop-client';
 import { phoneBodySm, phoneCaption } from '@/lib/phone-ui';
 import { variationLabel } from '@/lib/variation-label';
+import { useShowStrikePrice } from '@/lib/use-show-strike-price';
 
 export interface VariationChipProps {
   variation: { name: string; stock: number };
@@ -39,7 +40,8 @@ export function VariationChip({ variation, siblingCount = 2, pricing, active, on
   const locked = out && !outSelectable;
   const label = variationLabel(variation.name, siblingCount);
   // Giờ vàng đã có dấu riêng; ở đây chỉ phân loại đang giảm giá thường (giá gạch cao hơn giá bán) mới ghi phần trăm tiết kiệm.
-  const savePct = !out && !pricing.isFlash && (pricing.salePct ?? 0) > 0 ? pricing.salePct! : 0;
+  const strikeAllowed = useShowStrikePrice();
+  const savePct = strikeAllowed && !out && !pricing.isFlash && (pricing.salePct ?? 0) > 0 ? pricing.salePct! : 0;
   return (
     <button
       type="button"

@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   oa: { available: true, openChat: vi.fn() },
 }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => mocks.phase }));
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: mocks.user }) }));
+vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: mocks.user }), useOptionalAuth: () => null }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: mocks.http }));
 vi.mock('@/lib/shop-client', async (importOriginal) => ({

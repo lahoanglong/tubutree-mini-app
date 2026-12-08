@@ -4,6 +4,7 @@
 import type { CSSProperties } from 'react';
 import { TILE_COPY } from '@tubutree/app-core/commerce/tile-copy';
 import { formatVndShort } from '@/lib/browse-text';
+import { useShowStrikePrice } from '@/lib/use-show-strike-price';
 
 const POINTS_FORMAT = new Intl.NumberFormat('vi-VN');
 // Giá thiếu hiện "—", không phải "0đ" (0đ nghĩa là miễn phí); khớp formatVnd của Mini App.
@@ -26,6 +27,8 @@ export interface PriceTagProps {
   value: number | null | undefined;
   compareAt?: number | null;
   flash?: { price: number } | null;
+  /** `compareAt` là chênh giá bán thường trực (giá niêm yết → giá đang bán): khách chưa đăng nhập không thấy (UX-01). Không đặt = giá tham chiếu (combo, gói mua kèm, phí ship...) luôn hiện. */
+  standing?: boolean;
   size?: keyof typeof SIZE_VARIANT;
   /** `deal`: giá đang giảm (Giờ vàng hoặc giá sale) màu cam đậm; `flash` tự là `deal`. */
   tone?: 'default' | 'deal' | 'inverse';
@@ -38,10 +41,12 @@ export interface PriceTagProps {
 /** Giá — thay 60 kiểu trình bày / 134 lần render rải rác (audit A4-10). Giá giờ vàng LUÔN thắng
  * khi có (đúng quy tắc flash > sale > base BE đã dùng ở giỏ hàng — không tự tính lại ở đây).
  * Trình đọc màn hình không đọc gạch ngang, nên chữ đọc "Giá …, giá gốc …" nằm trong phần tử ẩn (a11y A1). */
-export function PriceTag({ value, compareAt, flash, size = 'md', tone = 'default', layout = 'inline', style, ...rest }: PriceTagProps) {
+export function PriceTag({ value, compareAt, flash, standing = false, size = 'md', tone = 'default', layout = 'inline', style, ...rest }: PriceTagProps) {
   const displayValue = flash ? flash.price : value;
   const shown = toAmount(displayValue);
-  const showCompare = typeof compareAt === 'number' && shown !== null && compareAt > shown;
+  const strikeAllowed = useShowStrikePrice();
+  // Giá gạch của giá bán thường trực chỉ cho người đã đăng nhập; Giờ vàng (đợt có thời hạn) luôn gạch.
+  const showCompare = typeof compareAt === 'number' && shown !== null && compareAt > shown && (Boolean(flash) || !standing || strikeAllowed);
   const variant = SIZE_VARIANT[size];
   const deal = Boolean(flash) || tone === 'deal';
   const color = tone === 'inverse' ? 'var(--color-text-inverse)' : deal ? 'var(--color-text-price-deal)' : 'var(--color-text-price)';

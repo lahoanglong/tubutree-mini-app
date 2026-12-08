@@ -126,7 +126,7 @@ describe('/hoan-tien — hiển thị', () => {
     state.txns = [];
     state.wallet = { cashbackPending: 0 };
     const c = await mount();
-    expect(c.textContent).toContain('Chưa có sàn đối tác nào.');
+    expect(c.textContent).toContain('Chưa có sàn đối tác nào. Bạn quay lại sau nhé.');
     expect(c.textContent).toContain('Chưa có giao dịch hoàn tiền. Bắt đầu mua sắm qua các sàn ở trên.');
   });
 
@@ -134,7 +134,7 @@ describe('/hoan-tien — hiển thị', () => {
     state.fail.add('/cashback/merchants');
     const c = await mount();
     expect(c.textContent).toContain('mất mạng');
-    expect(c.textContent).not.toContain('Chưa có sàn đối tác nào.');
+    expect(c.textContent).not.toContain('Chưa có sàn đối tác nào');
     click(byText(c, 'button', 'Thử lại'));
     await flush(5);
     expect(tile(c, 'Shopee')).not.toBeNull();
@@ -192,6 +192,8 @@ describe('/hoan-tien — chọn sàn và nhận hoàn tiền', () => {
     const d = dialog()!;
     expect(d.textContent).toContain('Hoàn đến 5% giá trị đơn');
     expect(d.textContent).toContain('Cách nhận hoàn tiền');
+    // Bước 1 gọi đúng tên nút thật, không phải một nút "Mua sắm" không có.
+    expect(d.textContent).toContain('Bấm "Mua sắm & nhận hoàn tiền" để mở sàn qua liên kết Tubu');
     expect(d.textContent).toContain('Sàn xác nhận đơn → hoàn tiền vào Ví Tubu (sau 45 ngày)');
     expect(d.textContent).toContain('Không áp dụng đơn hoàn huỷ.');
     expect(d.textContent).toContain('Lưu ý: phải bấm từ đây mỗi lần mua để được ghi nhận hoàn tiền.');

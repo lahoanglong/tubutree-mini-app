@@ -5,7 +5,7 @@ import { fillTemplate } from '@tubutree/app-core/copy-template';
  * nên chữ không nằm trong SHOP_COPY: Mini App nhập SHOP_COPY nguyên khối, thêm khoá vào đó làm gói Mini lớn thêm dù Mini không dùng.
  */
 export const GUEST_CHECKOUT_COPY = {
-  loginLine: 'Đã có tài khoản? Đăng nhập Zalo để dùng mã, Điểm Xanh và quà đơn đầu {amount}',
+  loginLine: 'Đã có tài khoản? Đăng nhập Zalo để nhận ưu đãi thành viên',
   contactTitle: 'Thông tin nhận hàng',
   name: 'Họ tên người nhận',
   phone: 'Số điện thoại',

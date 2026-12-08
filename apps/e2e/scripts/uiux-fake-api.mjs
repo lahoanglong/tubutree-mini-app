@@ -45,7 +45,7 @@ http.createServer((req,res)=>{
   if(u.startsWith('/api/auth/'))return send(401,{message:'unauth'});
   if(u==='/api/catalog/refill-pairs/landing')return send(200,LANDING);
   if(u==='/api/waste/catalogue')return send(200,WASTE);
-  if(u==='/api/config/public')return send(200,{waste:{enabled:true,pickup:true},webGuestCartEnabled:true,webGuestCheckoutEnabled:true,emailLoginConfigured:true,googleLoginConfigured:true,...(mode==='zalofirst'?{loginZaloFirst:true,phoneLoginConfigured:true}:{})});
+  if(u==='/api/config/public')return send(200,{freeshipThreshold:199000,subscribeDiscountPct:0.1,waste:{enabled:true,pickup:true},webGuestCartEnabled:true,webGuestCheckoutEnabled:true,emailLoginConfigured:true,googleLoginConfigured:true,...(mode==='zalofirst'?{loginZaloFirst:true,phoneLoginConfigured:true}:{})});
   if(/(list|items|products|categories|banners|campaigns)/.test(u))return send(200,[]);
   send(404,{message:'not found'});
 }).listen(3999,()=>console.log('fake api 3999'));

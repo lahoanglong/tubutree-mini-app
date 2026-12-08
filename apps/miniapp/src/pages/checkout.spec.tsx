@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   updateCartItem: vi.fn(),
   removeCartItem: vi.fn(),
   recordReferralTouch: vi.fn(),
+  callPhone: vi.fn(),
   ensurePhone: vi.fn(),
   ensurePhoneOrThrow: vi.fn(),
   shipEstimate: vi.fn((_base: number | null): { estimate: unknown; stale: boolean } => ({ estimate: undefined, stale: false })),
@@ -31,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   getCheckoutPickupOptions: vi.fn(),
   coreGet: vi.fn(),
   getBankQr: vi.fn(),
+  getZaloCheckoutConfig: vi.fn(),
   publicConfig: { isLoaded: true, waste: { enabled: true, dropoff: true, mailin: true, pickup: false }, orderZaloEnabled: false as boolean, giftWrapEnabled: false as boolean },
   user: { id: 'u1', fullName: 'Long', phone: '0900000000' as string | null, walletBalance: 0, pointsBalance: 0, pointsConvertedBalance: 0 },
   sfCtx: { slug: null as string | null, referralCode: null as string | null, kind: 'ctv' as 'ctv' | 'brand', referralEligible: null as boolean | null, linkCode: null as string | null },
@@ -104,8 +106,13 @@ vi.mock('../components/checkout/voucher-sheet', () => ({
     return null;
   },
 }));
-vi.mock('../services/payment-api', () => ({ getBankQr: (...a: unknown[]) => mocks.getBankQr(...a) }));
+vi.mock('../services/payment-api', () => ({
+  getBankQr: (...a: unknown[]) => mocks.getBankQr(...a),
+  // Không đặt giá trị thì coi như máy chủ chưa bật thanh toán Zalo.
+  getZaloCheckoutConfig: (...a: unknown[]) => mocks.getZaloCheckoutConfig(...a) ?? Promise.resolve({ enabled: false }),
+}));
 vi.mock('../components/checkout/order-success', () => ({ OrderSuccess: () => <div data-testid="order-success" /> }));
+vi.mock('../services/zmp-bridge', async (orig) => ({ ...(await orig<Record<string, unknown>>()), callPhone: mocks.callPhone }));
 vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 vi.mock('../services/geo-api', () => ({
   getProvinces: vi.fn().mockResolvedValue([{ code: '84_VN79', name: 'TP. Hồ Chí Minh' }]),
@@ -4441,6 +4448,25 @@ describe('CheckoutPage — địa chỉ gọn, đổi trong 2 chạm, xem trư�
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/bank-payment/TT009', { replace: true }));
     expect(mocks.getBankQr).toHaveBeenCalledWith('TT009');
   });
+
+  it('máy chủ bật thanh toán Zalo: có lựa chọn, đặt đơn xong sang màn thanh toán Zalo của đúng đơn', async () => {
+    mocks.checkoutQuote.mockResolvedValue(QUOTE);
+    mocks.getZaloCheckoutConfig.mockResolvedValueOnce({ enabled: true });
+    mocks.placeOrder.mockResolvedValue({ id: 'o9', code: 'TT009', paymentMethod: 'ZALOPAY' });
+    renderPage();
+    await placeBtn();
+    fireEvent.click(await within(paymentBox()).findByRole('radio', { name: /Thanh toán qua Zalo/ }));
+    await placeOrderClick();
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/zalo-payment/TT009', { replace: true }));
+  });
+
+  it('máy chủ chưa bật thanh toán Zalo: không có lựa chọn này', async () => {
+    mocks.checkoutQuote.mockResolvedValue(QUOTE);
+    renderPage();
+    await placeBtn();
+    await waitFor(() => expect(mocks.getZaloCheckoutConfig).toHaveBeenCalled());
+    expect(within(paymentBox()).queryByRole('radio', { name: /Thanh toán qua Zalo/ })).toBeNull();
+  });
 });
 
 describe('CheckoutPage — giữ địa chỉ và ghi chú qua một lần sang giỏ sửa hàng, dòng phụ cách thanh toán (tubu-w22-03)', () => {
@@ -4645,5 +4671,58 @@ describe('CheckoutPage — đặt đơn xong làm mới thẻ "Giỏ hàng đang
     renderPage();
     await placeOrderClick();
     await waitFor(() => expect(keysOf()).toContain('cart-waiting'));
+  });
+});
+
+describe('CheckoutPage — dải cam kết (TB-38)', () => {
+  const html = (c: HTMLElement) => c.innerHTML.replace(/:r[0-9a-z]+:|_r_[0-9a-z]+_/g, 'id');
+  const cfg = mocks.publicConfig as Record<string, unknown>;
+  const EXTRA = { returnWindowDays: 7, support: { hotline: '0984 606 774' } };
+  const settle = async () => {
+    const view = renderPage();
+    const place = await screen.findByText(/Đặt hàng · /);
+    await waitFor(() => expect(place.closest('button')).not.toBeDisabled());
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    return view;
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+    localStorage.clear();
+    mocks.getCouponPreviews.mockResolvedValue([]);
+    mocks.getAddresses.mockResolvedValue([ADDRESS]);
+    mocks.getCart.mockResolvedValue(CART);
+    mocks.checkoutQuote.mockResolvedValue(QUOTE);
+    mocks.getWallet.mockResolvedValue({ walletBalance: 0 });
+    mocks.getLoyalty.mockResolvedValue({ pointsBalance: 0 });
+  });
+  afterEach(() => {
+    delete cfg.checkoutTrustStrip;
+    delete cfg.returnWindowDays;
+    delete cfg.support;
+  });
+
+  it('cờ tắt (kể cả đã có số ngày và hotline): DOM y hệt API cũ không có các trường đó', async () => {
+    const first = await settle();
+    const old = html(first.container);
+    first.unmount();
+    localStorage.clear();
+    sessionStorage.clear();
+    Object.assign(cfg, EXTRA, { checkoutTrustStrip: false });
+    const off = await settle();
+    expect(off.container.querySelector('[data-ds="checkout-trust-strip"], [data-ds="checkout-vat-note"]')).toBeNull();
+    expect(html(off.container)).toBe(old);
+  });
+
+  it('cờ bật: hotline là nút gọi, bấm hai lần liền chỉ gọi qua cầu nối Zalo một lần', async () => {
+    Object.assign(cfg, EXTRA, { checkoutTrustStrip: true });
+    mocks.callPhone.mockReturnValue(new Promise(() => {}));
+    await settle();
+    const link = screen.getByRole('button', { name: /Hotline 0984 606 774/ });
+    fireEvent.click(link);
+    fireEvent.click(link);
+    expect(mocks.callPhone).toHaveBeenCalledTimes(1);
+    expect(mocks.callPhone).toHaveBeenCalledWith('0984606774');
   });
 });

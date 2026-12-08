@@ -54,4 +54,11 @@ describe('W266: cờ tính năng mới mặc định TẮT', () => {
   it('cờ release #5–#8 không nằm trong DEFAULT_ON_ALLOWLIST (không được bật sẵn bằng đường vòng)', () => {
     for (const key of RELEASE_5_TO_8_FLAGS) expect(Object.keys(DEFAULT_ON_ALLOWLIST)).not.toContain(key);
   });
+
+  it('khoá cờ không trùng nhau, và seo.hide_genuine_claim cùng checkout.trust_strip_enabled đều có mặt (một lần gộp từng làm hai cờ dính thành một)', () => {
+    const keys = FEATURE_FLAGS.map((f) => f.key);
+    expect(keys.filter((k, i) => keys.indexOf(k) !== i), 'khoá trùng').toEqual([]);
+    expect(keys).toContain('seo.hide_genuine_claim');
+    expect(keys).toContain('checkout.trust_strip_enabled');
+  });
 });

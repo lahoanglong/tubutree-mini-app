@@ -1703,6 +1703,13 @@ model PaymentAttempt {
   lastQueriedAt DateTime?
   /// Lần thử này là khoản đã lật đơn sang PAID — callback/tra cứu sau của chính nó là gửi lại, của lần thử khác là tiền trả thêm.
   succeededAt   DateTime?
+  /// Checkout SDK của Zalo: mã đơn bên Zalo (createOrder trả về), mã giao dịch, phương thức khách chọn trong SDK.
+  gatewayOrderId String?   @unique
+  gatewayTransId String?
+  gatewayMethod  String?
+  /// Cổng báo thất bại (callback resultCode -1 hoặc tra trạng thái): đơn vẫn chờ thanh toán để khách thử lại.
+  failedAt       DateTime?
+  failMessage    String?
 
   @@index([orderId])
   @@index([provider, resolvedAt, createdAt])

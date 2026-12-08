@@ -227,7 +227,7 @@ export default function AddressBookPage() {
                   )}
                   {isLegacyGeo(a) && (
                     <p className="mt-1 text-xs font-medium text-warning-fg">
-                      Địa giới cũ (trước khi sắp xếp tỉnh/phường 2025) — chưa giao được, bấm Sửa để chọn lại tỉnh/phường.
+                      Địa chỉ theo địa giới cũ nên chưa giao được. Bấm Sửa để chọn lại tỉnh/phường.
                     </p>
                   )}
 

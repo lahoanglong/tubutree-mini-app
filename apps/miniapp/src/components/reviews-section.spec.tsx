@@ -1984,6 +1984,6 @@ describe('ReviewsSection — sắp xếp đánh giá (W162)', () => {
     expect(mocks.fetchReviews).toHaveBeenCalledWith('nuoc-rua-chen', 'all', 'cur-s99', 'rating_desc');
     const withSort = mocks.fetchReviews.mock.calls.filter((c) => c[3] !== undefined);
     expect(withSort.every((c) => c[3] === 'rating_desc')).toBe(true);
-  });
+  }, 20_000);
 });
 

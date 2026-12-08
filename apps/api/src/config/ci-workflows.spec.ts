@@ -184,18 +184,18 @@ describe('scripts/ci/bundle-budget.cjs', () => {
   });
 
   // Trước w33-03 script so Math.round(byte / 1024) với ngưỡng: bản dựng 2210 KiB + 511 B vẫn qua strict.
-  it('trần tổng mặc định 2367 KiB so từng byte: đúng 2 423 808 B qua strict, thêm 1 B thì strict thoát 1, chế độ CI chỉ cảnh báo', () => {
-    const atCap = run({ entryKb: 100, totalBytes: 2367 * 1024, env: { BUNDLE_BUDGET_STRICT: '1' } });
+  it('trần tổng mặc định 2385 KiB so từng byte: đúng 2 442 240 B qua strict, thêm 1 B thì strict thoát 1, chế độ CI chỉ cảnh báo', () => {
+    const atCap = run({ entryKb: 100, totalBytes: 2385 * 1024, env: { BUNDLE_BUDGET_STRICT: '1' } });
     expect(atCap.status).toBe(0);
     expect(warnings(atCap.out)).toEqual([]);
     expect(atCap.out).toContain('KiB (1024 B)');
-    expect(atCap.out).toContain('Tổng: 2423808 B raw, ngưỡng 2367 KiB = 2423808 B (mặc định 2367): còn 0 B tới trần');
+    expect(atCap.out).toContain('Tổng: 2442240 B raw, ngưỡng 2385 KiB = 2442240 B (mặc định 2385): còn 0 B tới trần');
 
-    const overByOne = run({ entryKb: 100, totalBytes: 2367 * 1024 + 1, env: { BUNDLE_BUDGET_STRICT: '1' } });
+    const overByOne = run({ entryKb: 100, totalBytes: 2385 * 1024 + 1, env: { BUNDLE_BUDGET_STRICT: '1' } });
     expect(overByOne.status).toBe(1);
-    expect(overByOne.out).toContain('Tổng: 2423809 B raw, ngưỡng 2367 KiB = 2423808 B (mặc định 2367): vượt 1 B');
+    expect(overByOne.out).toContain('Tổng: 2442241 B raw, ngưỡng 2385 KiB = 2442240 B (mặc định 2385): vượt 1 B');
     expect(warnings(overByOne.out)).toEqual([
-      expect.stringMatching(/^::warning title=Bundle miniapp::Tổng bản build là 2423809 B raw .*vượt ngưỡng cảnh báo 2367 KiB = 2423808 B \(mặc định 2367\): thừa 1 B\.$/),
+      expect.stringMatching(/^::warning title=Bundle miniapp::Tổng bản build là 2442241 B raw .*vượt ngưỡng cảnh báo 2385 KiB = 2442240 B \(mặc định 2385\): thừa 1 B\.$/),
     ]);
 
     const ci = run({ entryKb: 100, totalBytes: 2210 * 1024 + 1, env: { MINIAPP_ENTRY_WARN_KB: '312', MINIAPP_TOTAL_WARN_KB: '2210' } });
@@ -204,7 +204,7 @@ describe('scripts/ci/bundle-budget.cjs', () => {
     expect(ci.out).toContain('ngưỡng 2210 KiB = 2263040 B (MINIAPP_TOTAL_WARN_KB=2210): vượt 1 B');
     expect(ci.md).toContain('vượt 1 B');
 
-    const headroom = run({ entryKb: 100, totalBytes: 2367 * 1024 - 511, env: { BUNDLE_BUDGET_STRICT: '1' } });
+    const headroom = run({ entryKb: 100, totalBytes: 2385 * 1024 - 511, env: { BUNDLE_BUDGET_STRICT: '1' } });
     expect(headroom.status).toBe(0);
     expect(headroom.out).toContain('còn 511 B tới trần');
   });
@@ -218,9 +218,9 @@ describe('scripts/ci/bundle-budget.cjs', () => {
   });
 
   it('ngưỡng sai dạng: log nói rõ đang dùng mặc định và giá trị bị bỏ', () => {
-    const { status, out } = run({ entryKb: 100, totalBytes: 2367 * 1024, env: { MINIAPP_TOTAL_WARN_KB: 'abc', BUNDLE_BUDGET_STRICT: '1' } });
+    const { status, out } = run({ entryKb: 100, totalBytes: 2385 * 1024, env: { MINIAPP_TOTAL_WARN_KB: 'abc', BUNDLE_BUDGET_STRICT: '1' } });
     expect(status).toBe(0);
-    expect(out).toContain('ngưỡng 2367 KiB = 2423808 B (mặc định 2367, MINIAPP_TOTAL_WARN_KB="abc" sai dạng): còn 0 B tới trần');
+    expect(out).toContain('ngưỡng 2385 KiB = 2442240 B (mặc định 2385, MINIAPP_TOTAL_WARN_KB="abc" sai dạng): còn 0 B tới trần');
   });
 
   it('ci.yml và script cùng mặc định ngưỡng tổng/entry', () => {

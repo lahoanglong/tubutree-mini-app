@@ -487,6 +487,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Thẻ meta về lại có chữ "chính hãng" cho hàng Tubu Tree tự bán và thương hiệu đã xác minh (trong khoảng 1 giờ).',
   },
   {
+    key: 'checkout.trust_strip_enabled',
+    label: 'Dải cam kết ở thanh toán',
+    description: 'Thanh toán (Mini App và web) có một dòng nhỏ gần phần tổng tiền: đổi trả trong N ngày (lấy từ số ngày đổi trả đang cấu hình), đồng kiểm khi nhận hàng (chỉ ngoại quan và số lượng), hotline. Không đổi tổng tiền hay cách tính.',
+    fallback: false,
+    onWarning: 'Khách thấy lời hứa đổi trả và kiểm hàng ngay ở bước trả tiền. Chỉ bật khi chính sách đổi trả và hotline đúng với thực tế.',
+    offWarning: 'Dải cam kết ẩn khỏi thanh toán.',
+  },
+  {
     key: 'reviews.reminder_card_enabled',
     label: 'Thẻ nhắc "Đánh giá món đã mua" trong hộp thông báo',
     description: 'Hộp thông báo (Mini App và web) hiện một thẻ ở đầu danh sách khi có đơn đã giao đủ 3 ngày (không quá 14 ngày) mà khách còn món chưa đánh giá: nêu tối đa 3 món, chạm một món là mở đúng form đánh giá của món đó. Chỉ tính tại chỗ khi khách mở hộp thông báo, KHÔNG gửi Zalo, email hay SMS.',

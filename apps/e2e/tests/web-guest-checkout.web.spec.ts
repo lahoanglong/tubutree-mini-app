@@ -263,7 +263,7 @@ test.describe('Đặt hàng không đăng nhập trên web, cờ bật', () => {
     await page.waitForURL('**/thanh-toan', { timeout: 15_000 });
     expect(visited, 'cờ đặt hàng không đăng nhập bật: Mua ngay đi thẳng thanh toán, không qua giỏ').not.toContain('/gio-hang');
     await expect(page.getByTestId('guest-checkout')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId('guest-login-link')).toHaveText(/30\.000đ/);
+    await expect(page.getByTestId('guest-login-link')).toHaveText('Đã có tài khoản? Đăng nhập Zalo để nhận ưu đãi thành viên');
     expect(page.url()).not.toContain('/dang-nhap');
 
     await fillContactAndAddress(page, tap);

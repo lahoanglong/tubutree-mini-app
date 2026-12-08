@@ -18,14 +18,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: '1/8', split: main, args: '--shard=1/8' }
-          - { name: '2/8', split: main, args: '--shard=2/8' }
-          - { name: '3/8', split: main, args: '--shard=3/8' }
-          - { name: '4/8', split: main, args: '--shard=4/8' }
-          - { name: '5/8', split: main, args: '--shard=5/8' }
-          - { name: '6/8', split: main, args: '--shard=6/8' }
-          - { name: '7/8', split: main, args: '--shard=7/8' }
-          - { name: '8/8', split: main, args: '--shard=8/8' }
+          - { name: '1/12', split: main, args: '--shard=1/12' }
+          - { name: '2/12', split: main, args: '--shard=2/12' }
+          - { name: '3/12', split: main, args: '--shard=3/12' }
+          - { name: '4/12', split: main, args: '--shard=4/12' }
+          - { name: '5/12', split: main, args: '--shard=5/12' }
+          - { name: '6/12', split: main, args: '--shard=6/12' }
+          - { name: '7/12', split: main, args: '--shard=7/12' }
+          - { name: '8/12', split: main, args: '--shard=8/12' }
+          - { name: '9/12', split: main, args: '--shard=9/12' }
+          - { name: '10/12', split: main, args: '--shard=10/12' }
+          - { name: '11/12', split: main, args: '--shard=11/12' }
+          - { name: '12/12', split: main, args: '--shard=12/12' }
           - { name: 'db', split: db, args: '' }
 
     steps:

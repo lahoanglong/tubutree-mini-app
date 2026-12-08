@@ -10,6 +10,11 @@ export const COMMENT_REPORT_REASONS = ['spam', 'lua_dao', 'tho_tuc', 'sai_su_tha
 export type CommentReportReason = (typeof COMMENT_REPORT_REASONS)[number];
 export type CommentSort = 'new' | 'top';
 
+export type CommentBadge = 'team' | 'purchased';
+const KNOWN_BADGES: readonly string[] = ['team', 'purchased'];
+/** Chỉ giữ huy hiệu web biết vẽ; giá trị lạ từ máy chủ bị bỏ. */
+export const knownBadges = (b: readonly string[] | undefined): CommentBadge[] => (b ?? []).filter((x): x is CommentBadge => KNOWN_BADGES.includes(x));
+
 export interface PublicComment {
   id: string;
   author: string;
@@ -17,6 +22,8 @@ export interface PublicComment {
   createdAt: string;
   likeCount: number;
   isPinned: boolean;
+  /** Huy hiệu do máy chủ tính: team = đội Tubu Tree; purchased = từng nhận hàng (chỉ khi cờ articles.comments_purchase_badge bật). */
+  badges: CommentBadge[];
   replies: PublicComment[];
 }
 
@@ -57,7 +64,9 @@ export async function fetchCommentCounts(http: HttpClient, slugs: readonly strin
   return out;
 }
 
-export const fetchMyLikes = (http: HttpClient, slug: string) => http.get<{ liked: string[] }>(`${base(slug)}/mine`);
+export const fetchMyLikes = (http: HttpClient, slug: string) => http.get<{ liked: string[]; own: string[] }>(`${base(slug)}/mine`);
+
+export const deleteComment = (http: HttpClient, id: string) => http.delete<{ ok: true }>(`/articles/comments/${encodeURIComponent(id)}`);
 
 export const postComment = (http: HttpClient, slug: string, input: { body: string; parentId?: string }) =>
   http.post<{ id: string; status: 'PUBLISHED' | 'PENDING' }>(base(slug), { body: input.body, ...(input.parentId ? { parentId: input.parentId } : {}) });

@@ -203,7 +203,7 @@ export default function CashbackPage() {
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-stone-600">Chưa có sàn đối tác nào.</p>
+              <p className="text-sm text-stone-600">Chưa có sàn đối tác nào. Bạn quay lại sau nhé.</p>
             )}
           </section>
 
@@ -275,7 +275,7 @@ export default function CashbackPage() {
               <div className="mb-1.5 text-sm font-semibold text-stone-900">Cách nhận hoàn tiền</div>
               <Steps
                 items={[
-                  'Bấm "Mua sắm" để mở sàn qua liên kết Tubu',
+                  'Bấm "Mua sắm & nhận hoàn tiền" để mở sàn qua liên kết Tubu',
                   'Mua hàng & thanh toán như bình thường trên sàn',
                   // Số ngày giữ lấy từ cấu hình máy chủ: admin đổi cashback.hold_days mà chép cứng "30 ngày" thì tới ngày thứ 31 khách không thấy tiền và đi khiếu nại.
                   `Sàn xác nhận đơn → hoàn tiền vào Ví Tubu (sau ${holdDays} ngày)`,

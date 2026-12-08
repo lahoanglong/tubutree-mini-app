@@ -35,6 +35,12 @@ export class ArticleCommentsController {
     return this.comments.setLike(userId, id, false);
   }
 
+  @Delete('comments/:id')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  removeOwn(@CurrentUser('sub') userId: string, @Param('id') id: string) {
+    return this.comments.removeOwn(userId, id);
+  }
+
   @Post('comments/:id/report')
   @Throttle({ default: { ttl: 60_000, limit: 10 } })
   report(@CurrentUser('sub') userId: string, @Param('id') id: string, @Body() dto: ReportArticleCommentDto) {

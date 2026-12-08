@@ -1,13 +1,19 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Optional, Param, Post } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import { IsString, MaxLength } from 'class-validator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { Public } from '../../../common/decorators/public.decorator';
 import { ZalopayService } from './zalopay.service';
 import { BankTransferService } from './bank-transfer.service';
+import { ZaloCheckoutService } from './zalo-checkout.service';
 
 export class CreatePaymentDto {
   @IsString() @MaxLength(64) orderCode!: string;
+}
+
+export class SyncZaloCheckoutDto {
+  @IsString() @MaxLength(64) orderCode!: string;
+  @IsString() @MaxLength(128) gatewayOrderId!: string;
 }
 
 @Controller()
@@ -15,7 +21,41 @@ export class PaymentController {
   constructor(
     private readonly zalopay: ZalopayService,
     private readonly bankTransfer: BankTransferService,
+    @Optional() private readonly zaloCheckout?: ZaloCheckoutService,
   ) {}
+
+  /** Mini chỉ hiện "Thanh toán qua Zalo" khi máy chủ đã có Private Key của Checkout SDK; chưa có thì ẩn lựa chọn, khách không đặt đơn rồi kẹt chờ trả tiền. */
+  @Get('payments/zalo-checkout/config')
+  checkoutConfig() {
+    return { enabled: this.zaloCheckout?.configured ?? false };
+  }
+
+  /** Checkout SDK Zalo: máy chủ chọn số tiền và ký mac cho CheckoutSDK.createOrder. */
+  @Post('payments/zalo-checkout/session')
+  checkoutSession(@CurrentUser('sub') userId: string, @Body() dto: CreatePaymentDto) {
+    return this.zaloCheckout!.createSession(userId, dto.orderCode);
+  }
+
+  /** Mini App đóng SDK (thành công, thất bại, thoát): máy chủ hỏi Zalo kết quả thật và ghi nhận. */
+  @Post('payments/zalo-checkout/sync')
+  checkoutSync(@CurrentUser('sub') userId: string, @Body() dto: SyncZaloCheckoutDto) {
+    return this.zaloCheckout!.syncFromClient(userId, dto.orderCode, dto.gatewayOrderId);
+  }
+
+  /** Mini App vừa có mã đơn bên Zalo (sau createOrder): ghi lên lần thử mở của đơn để đối soát về sau; không đổi trạng thái tiền. */
+  @Post('payments/zalo-checkout/bind')
+  checkoutBind(@CurrentUser('sub') userId: string, @Body() dto: SyncZaloCheckoutDto) {
+    return this.zaloCheckout!.bindFromClient(userId, dto.orderCode, dto.gatewayOrderId);
+  }
+
+  /** Callback Checkout SDK (Zalo gọi server-to-server; chữ ký Private Key chặn giả mạo nên bỏ rate limit). Body thường, không DTO: Zalo có thể thêm trường. */
+  @Public()
+  @SkipThrottle()
+  @HttpCode(200)
+  @Post('webhooks/zalo-checkout')
+  checkoutWebhook(@Body() body: Record<string, unknown>) {
+    return this.zaloCheckout!.handleCallback(body ?? {});
+  }
 
   @Post('payments/zalopay/create')
   create(@CurrentUser('sub') userId: string, @Body() dto: CreatePaymentDto) {

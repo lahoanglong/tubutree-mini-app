@@ -83,9 +83,9 @@ export function orderPointsNote(
   if (pointsEarned <= 0 || status === 'CANCELLED') return null;
   const earned = formatCount(pointsEarned);
   if (status === 'DELIVERED' && pointsTaken !== undefined) {
-    if (pointsTaken > 0) return { text: `Đã cộng +${earned}, đã thu lại ${formatCount(pointsTaken)} điểm do trả hàng`, tone: 'muted' };
+    if (pointsTaken > 0) return { text: `Đã cộng +${earned} Điểm Xanh, đã thu lại ${formatCount(pointsTaken)} điểm do trả hàng`, tone: 'muted' };
   } else if (status === 'DELIVERED' && pointsReversed > 0) {
-    return { text: `Đã cộng +${earned}, đã thu lại tối đa ${formatCount(pointsReversed)} do trả hàng`, tone: 'muted' };
+    return { text: `Đã cộng +${earned} Điểm Xanh, đã thu lại tối đa ${formatCount(pointsReversed)} điểm do trả hàng`, tone: 'muted' };
   }
   if (status === 'DELIVERED') return { text: `Đã cộng +${earned} Điểm Xanh vào tài khoản`, tone: 'success' };
   if (status === 'RETURNED') return { text: 'Điểm Xanh của đơn này đã được thu hồi', tone: 'muted' };

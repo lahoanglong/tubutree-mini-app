@@ -160,6 +160,22 @@ describe('MemberCard — tên đọc khi tổng quan lỗi', () => {
   });
 });
 
+describe('MemberCard — câu báo lỗi hạng và điểm ở máy hẹp', () => {
+  it('câu báo lỗi xuống dòng chứ không cắt "…"; thẻ cao ít nhất 64px và được cao thêm', async () => {
+    mocks.loyalty.mockRejectedValue(new Error('500'));
+    render(<MemberCard />);
+    const line = await screen.findByText(homeCopy.member.tierFailed);
+    expect(line.style.whiteSpace).toBe('');
+    expect(line.style.textOverflow).toBe('');
+    const card = line.closest('button')!.parentElement as HTMLElement;
+    expect(card.style.height).toBe('');
+    expect(card.style.minHeight).toBe(`${HOME_GIFT_HEIGHT}px`);
+    // Máy 320: nút Điểm danh rớt xuống hàng dưới thay vì bóp lời chào thành "Chào N…".
+    expect(card.style.flexWrap).toBe('wrap');
+    expect(line.closest('button')!.style.flex).toBe('1 1 136px');
+  });
+});
+
 describe('MemberCard — mở Ưu đãi (W163)', () => {
   const open = () => fireEvent.click(screen.getByRole('button', { name: new RegExp(homeCopy.member.openLabel) }));
   beforeEach(() => {

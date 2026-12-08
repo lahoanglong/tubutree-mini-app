@@ -80,6 +80,7 @@ const CartPage = lazy(loadCart);
 const loadCheckout = () => import('../pages/checkout');
 const CheckoutPage = lazy(loadCheckout);
 const BankPaymentPage = lazy(() => import('../pages/bank-payment'));
+const ZaloPaymentPage = lazy(() => import('../pages/zalo-payment'));
 const OrdersPage = lazy(() => import('../pages/orders'));
 const SubscriptionsPage = lazy(() => import('../pages/subscriptions'));
 const OrderDetailPage = lazy(() => import('../pages/order-detail'));
@@ -246,6 +247,7 @@ export default function MyApp() {
                     <Route path="/cart" element={<RouteShell><CartPage /></RouteShell>} />
                     <Route path="/checkout" element={<RouteShell><CheckoutPage /></RouteShell>} />
                     <Route path="/bank-payment/:code" element={<RouteShell><BankPaymentPage /></RouteShell>} />
+                    <Route path="/zalo-payment/:code" element={<RouteShell><ZaloPaymentPage /></RouteShell>} />
                     <Route path="/orders" element={<RouteShell><OrdersPage /></RouteShell>} />
                     <Route path="/order/:code" element={<RouteShell><OrderDetailPage /></RouteShell>} />
                     <Route path="/game" element={<RouteShell><GamePage /></RouteShell>} />

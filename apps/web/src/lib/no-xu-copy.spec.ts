@@ -42,7 +42,7 @@ describe('không còn chữ xu / TubuXu trong mã nguồn web (T19, PD-3)', () =
     expect(offenders).toEqual([]);
   });
 
-  it('đơn cũ trả bằng xu: khách thấy "Điểm Xanh", CSV admin thấy "Xu cũ (đã gộp Điểm Xanh)"', () => {
+  it('đơn cũ trả bằng xu: khách thấy "Điểm Xanh" (không nói xu cũ), CSV admin thấy "Xu cũ (đã gộp Điểm Xanh)"', () => {
     expect(paymentMethodLabel('XU')).toBe('Điểm Xanh');
     expect(PAYMENT_METHOD_LABELS.XU).toBe('Xu cũ (đã gộp Điểm Xanh)');
   });

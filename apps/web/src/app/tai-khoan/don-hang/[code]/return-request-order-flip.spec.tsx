@@ -100,7 +100,8 @@ describe('form đổi/trả bị gỡ vì đơn đổi trạng thái giữa lúc
     await submit(c, new ApiError(MESSAGE, 400), true);
     expect(mocks.requestReturn).toHaveBeenCalledTimes(1);
     expect(c.querySelector(FORM)).toBeNull();
-    expect(c.textContent).toContain('Yêu cầu đổi/trả đang xử lý');
+    expect(c.textContent).toContain('Yêu cầu đổi/trả đang xử lý (trong 24 giờ)');
+    expect(c.textContent).not.toContain('24h');
     expect(alerts(c)).toHaveLength(1);
     expect(actions(c).contains(alerts(c)[0]!)).toBe(true);
   });

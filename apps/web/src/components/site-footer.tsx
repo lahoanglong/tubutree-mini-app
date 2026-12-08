@@ -204,7 +204,7 @@ export default async function SiteFooter() {
         kênh chính thức, Blog) một hàng, mỗi ô ≥ 44px bề ngang (hàng flex co theo chữ, "Blog" kèm icon chỉ ~43px); chính sách 3 cột (bảy lối cao ba hàng): tổng năm hàng 44px. Trang có thanh dính đáy
         ([data-sticky-bar]) thì globals.css ẩn luôn chân trang gọn này, nhắm theo data-compact-footer. */}
     <footer aria-label="Hỗ trợ và chính sách" data-compact-footer className="mt-4 border-t border-stone-200 bg-stone-0 px-4 pb-3 md:hidden">
-      <ul aria-label="Hỗ trợ" className="grid grid-cols-2 gap-x-4">
+      <ul aria-label="Hỗ trợ" className="grid grid-cols-1 gap-x-4 min-[360px]:grid-cols-2">
         <li className="min-w-0">
           <a href={`tel:${tel}`} className={GRID_CONTACT}>
             <Phone className="h-3.5 w-3.5 flex-none" aria-hidden="true" />

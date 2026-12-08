@@ -334,8 +334,8 @@ describe('orderPointsNote — dòng Điểm Xanh theo trạng thái đơn', () =
     expect(orderPointsNote('RETURNED', 50)).toEqual({ text: 'Điểm Xanh của đơn này đã được thu hồi', tone: 'muted' });
   });
   it('trả hàng một phần: số thực thu của API thắng; chưa có thì ghi "tối đa"', () => {
-    expect(orderPointsNote('DELIVERED', 50, 30, 20)).toEqual({ text: 'Đã cộng +50, đã thu lại 20 điểm do trả hàng', tone: 'muted' });
-    expect(orderPointsNote('DELIVERED', 50, 30)).toEqual({ text: 'Đã cộng +50, đã thu lại tối đa 30 do trả hàng', tone: 'muted' });
+    expect(orderPointsNote('DELIVERED', 50, 30, 20)).toEqual({ text: 'Đã cộng +50 Điểm Xanh, đã thu lại 20 điểm do trả hàng', tone: 'muted' });
+    expect(orderPointsNote('DELIVERED', 50, 30)).toEqual({ text: 'Đã cộng +50 Điểm Xanh, đã thu lại tối đa 30 điểm do trả hàng', tone: 'muted' });
     expect(orderPointsNote('DELIVERED', 50, 0, 0)).toEqual({ text: 'Đã cộng +50 Điểm Xanh vào tài khoản', tone: 'success' });
   });
 });

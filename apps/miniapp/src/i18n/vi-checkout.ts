@@ -19,6 +19,7 @@ export const viCheckout = {
   payment: 'Phương thức thanh toán',
   paymentCod: 'Thanh toán khi nhận hàng (COD)',
   paymentBank: 'Chuyển khoản ngân hàng',
+  paymentZalo: 'Thanh toán qua Zalo',
   paymentWallet: (balance: string) => `Ví Tubu (${balance})`,
   points: 'Điểm Xanh',
   note: 'Ghi chú cho Tubu',

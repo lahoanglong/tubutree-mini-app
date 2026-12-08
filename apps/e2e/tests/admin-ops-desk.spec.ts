@@ -93,7 +93,7 @@ test.describe('Admin — bàn vận hành đơn (w7-03)', () => {
       // Bảng có bản sao md:hidden cho khổ hẹp trong ô mã đơn: chỉ đếm bản đang hiện.
       await expect(p.locator('[data-cancellation]:visible')).toContainText(['Tự huỷ quá hạn CK · nhả kho 09:05 18/11/2026Tự động hủy do quá hạn chuyển khoản 24h']);
       await expect(p.locator('[data-payment-deadline]:visible').first()).toContainText('CK');
-      // w8-01: số tin MSS đã nhắc chuyển khoản, cạnh quá hạn CK (đơn chờ tiền) và cạnh lý do tự huỷ.
+      // w8-01: số tin đã nhắc chuyển khoản, cạnh quá hạn CK (đơn chờ tiền) và cạnh lý do tự huỷ.
       await expect(p.locator('[data-payment-reminders]:visible')).toHaveText([
         'Đã nhắc chuyển khoản 2 lần · gần nhất 20:02 18/11/2026',
         'Đã nhắc chuyển khoản 2 lần · gần nhất 20:02 18/11/2026',
