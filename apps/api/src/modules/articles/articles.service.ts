@@ -1,4 +1,5 @@
 import { articleLinksToProduct, productLinkNeedle } from './article-product-links';
+import { foldVi } from './article-seo-prompt';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Article, Prisma } from '@prisma/client';
 import {
@@ -58,6 +59,9 @@ export interface ArticleSlugRow {
   slug: string;
   updatedAt: string;
 }
+
+/** Số bài mới nhất mà tìm kiếm quét (kho thật xa mức này; chặn để một từ khoá không đọc cả bảng). */
+const SEARCH_SCAN_MAX = 1000;
 
 const LIST_SELECT = {
   slug: true,
@@ -226,8 +230,10 @@ export class ArticlesService {
     private readonly catalog: CatalogService,
   ) {}
 
-  async listPublished(page: number, limit: number, topicSlug?: string) {
+  async listPublished(page: number, limit: number, topicSlug?: string, search?: string) {
     const where = { status: 'PUBLISHED', ...(topicSlug ? { topic: { slug: topicSlug } } : {}) } as const;
+    const tokens = foldVi(search ?? '').split(/\s+/).filter(Boolean);
+    if (tokens.length > 0) return this.searchPublished(where, tokens, page, limit);
     const [rows, total] = await Promise.all([
       this.prisma.article.findMany({
         where,
@@ -239,6 +245,24 @@ export class ArticlesService {
       this.prisma.article.count({ where }),
     ]);
     return paginated(rows.map(toListItem), page, limit, total);
+  }
+
+  /**
+   * Tìm theo từ khoá: kho bài đã đăng nhỏ (hàng trăm), nên đọc tiêu đề, mô tả, từ khoá chính và tên chủ đề rồi so trong bộ nhớ sau khi bỏ dấu và hạ chữ thường
+   * (Postgres không có `unaccent` ở đây). Bài khớp MỌI từ; mới đăng trước, cùng thứ tự với danh sách thường. Chỉ đọc tối đa `SEARCH_SCAN_MAX` bài mới nhất.
+   */
+  private async searchPublished(where: Prisma.ArticleWhereInput, tokens: string[], page: number, limit: number) {
+    const rows = await this.prisma.article.findMany({
+      where,
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      take: SEARCH_SCAN_MAX,
+      select: { ...LIST_SELECT, focusKeyword: true },
+    });
+    const hits = rows.filter((r) => {
+      const hay = foldVi(`${r.title} ${r.description} ${r.focusKeyword ?? ''} ${r.topic?.name ?? ''}`);
+      return tokens.every((t) => hay.includes(t));
+    });
+    return paginated(hits.slice((page - 1) * limit, page * limit).map(toListItem), page, limit, hits.length);
   }
 
   async publicSlugs(): Promise<ArticleSlugRow[]> {

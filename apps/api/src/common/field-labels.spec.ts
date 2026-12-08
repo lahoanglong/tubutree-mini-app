@@ -121,6 +121,7 @@ const COMMON_LABEL_OK: Record<string, Record<string, string>> = {
   CreateQuickReplyDto: { category: 'form Trả lời nhanh ở màn quản trị ghi "Nhóm"' },
   UpdateQuickReplyDto: { category: 'form Trả lời nhanh ở màn quản trị ghi "Nhóm"' },
   AdminListQuery: { q: 'ô tìm kiếm ghi "Từ khoá"' },
+  ArticleListQuery: { q: 'ô tìm trong Cẩm nang ghi "Từ khoá"' },
   ExternalClaimListQueryDto: { q: 'ô tìm kiếm ghi "Từ khoá"' },
   ExternalOrderListQueryDto: { q: 'ô tìm kiếm ghi "Từ khoá"' },
   FeedQuery: { q: 'ô tìm kiếm ghi "Từ khoá"' },

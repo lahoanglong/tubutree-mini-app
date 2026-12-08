@@ -3,7 +3,7 @@ import { Page, useNavigate, useParams } from 'zmp-ui';
 import { useQuery } from '@tanstack/react-query';
 import { Share2 } from 'lucide-react';
 import { parseArticleHtml } from '@tubutree/shared-types';
-import { articleCoverUrl } from '@tubutree/app-core/api/articles';
+import { articleCoverUrl, articleShopProducts } from '@tubutree/app-core/api/articles';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { productTokenSlugs } from '@tubutree/app-core/content/article-product-tokens';
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
@@ -23,6 +23,7 @@ import { Skeleton } from '../components/ui/skeleton';
 import { Text } from '../components/ui/text';
 import { haptic } from '../utils/haptic';
 import { formatDate } from '../utils/format';
+import { ProductCard } from '../components/ui/product-card';
 import { miniAppLink } from '../utils/miniapp-link';
 import '../css/guides.css';
 
@@ -85,6 +86,7 @@ export default function GuideArticlePage() {
   const faq = a.faq ?? [];
   const sources = a.sources ?? [];
   const expert = a.expertName ? (a.expertTitle ? `${a.expertName}, ${a.expertTitle}` : a.expertName) : null;
+  const shopProducts = articleShopProducts(a.products, tokenSlugs);
   const dateLine = fillCopy('guide.updated', { date: formatDate(a.updatedAt) });
   const bylineLine = a.bylineName ? `${a.bylineName} · ${dateLine}` : dateLine;
   const onShare = () => {
@@ -127,6 +129,16 @@ export default function GuideArticlePage() {
                 </li>
               ))}
             </ol>
+          </section>
+        )}
+        {shopProducts.length > 0 && (
+          <section className="tubu-guide-section" aria-labelledby="guide-shop-title" data-testid="guide-products">
+            <SectionHeader id="guide-shop-title" title={fillCopy('guide.shopTitle')} />
+            <div className="tubu-guide-shop">
+              {shopProducts.map((p) => (
+                <ProductCard key={p.slug} product={p} variant="line" showWishlist={false} listSource="guide_article" />
+              ))}
+            </div>
           </section>
         )}
         <Text variant="caption" tone="tertiary" as="p" data-testid="guide-disclaimer">

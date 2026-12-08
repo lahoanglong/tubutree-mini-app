@@ -1,0 +1,91 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
+
+const m = vi.hoisted(() => ({ counts: vi.fn(), page: vi.fn() }));
+vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('@/lib/core-http', () => ({ coreHttp: {} }));
+vi.mock('@/lib/article-comments', async (orig) => ({ ...(await orig<typeof import('@/lib/article-comments')>()), fetchCommentCounts: m.counts }));
+vi.mock('@/lib/articles', async (orig) => ({ ...(await orig<typeof import('@/lib/articles')>()), fetchArticlePage: m.page }));
+
+import { ArticleSearch } from './article-search';
+
+const a = (n: number, title = `Bài ${n}`) => ({ slug: `bai-${n}`, title, description: 'mô tả', coverImage: null, coverAlt: null, publishedAt: '2026-11-30T15:00:00.000Z', updatedAt: '2026-11-30T15:00:00.000Z' });
+const initial = { data: [a(1), a(2)], meta: { page: 1, limit: 12, total: 2 } };
+
+let r: Rendered;
+const input = () => r.container.querySelector<HTMLInputElement>('input[type="search"]')!;
+const titles = () => [...r.container.querySelectorAll('[data-testid="article-card"]')].map((c) => c.textContent);
+const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+
+beforeEach(() => {
+  m.counts.mockReset().mockResolvedValue({});
+  m.page.mockReset();
+});
+afterEach(() => {
+  r?.unmount();
+});
+
+describe('tìm trong Cẩm nang (web)', () => {
+  it('ô trống: danh sách mới nhất của máy chủ, không gọi API tìm', async () => {
+    r = render(<ArticleSearch initial={initial} />);
+    await flush();
+    expect(r.container.querySelector('form[role="search"]')).not.toBeNull();
+    expect(titles()).toHaveLength(2);
+    expect(m.page).not.toHaveBeenCalled();
+  });
+
+  it('gõ "rua rau": chờ 300ms rồi gọi API với q đã bỏ khoảng trắng thừa, hiện kết quả (không dấu vẫn ra bài có dấu do API xử lý)', async () => {
+    m.page.mockResolvedValue({ data: [a(9, 'Cách rửa rau củ sạch')], meta: { page: 1, limit: 12, total: 1 } });
+    r = render(<ArticleSearch initial={initial} />);
+    await flush();
+    typeInto(input(), '  rua rau ');
+    await wait(50);
+    expect(m.page).not.toHaveBeenCalled();
+    await wait(320);
+    await flush();
+    expect(m.page).toHaveBeenCalledTimes(1);
+    expect(m.page.mock.calls[0]![1]).toMatchObject({ page: 1, q: 'rua rau' });
+    expect(titles()).toEqual([expect.stringContaining('Cách rửa rau củ sạch')]);
+  });
+
+  it('không có bài khớp: câu rỗng nêu từ khoá + gợi ý bài mới nhất bên dưới', async () => {
+    m.page.mockResolvedValue({ data: [], meta: { page: 1, limit: 12, total: 0 } });
+    r = render(<ArticleSearch initial={initial} />);
+    await flush();
+    typeInto(input(), 'xyz');
+    await wait(350);
+    await flush();
+    const empty = r.container.querySelector('[data-testid="guide-search-empty"]')!;
+    expect(empty.textContent).toContain('Chưa có bài nào khớp “xyz”');
+    expect(empty.textContent).toContain('Thử từ khoá ngắn hơn');
+    expect(titles()).toHaveLength(2);
+  });
+
+  it('"Xoá tìm kiếm" xoá ô và quay về danh sách mới nhất', async () => {
+    m.page.mockResolvedValue({ data: [], meta: { page: 1, limit: 12, total: 0 } });
+    r = render(<ArticleSearch initial={initial} />);
+    await flush();
+    typeInto(input(), 'xyz');
+    await wait(350);
+    await flush();
+    click([...r.container.querySelectorAll('button')].find((b) => b.textContent === 'Xoá tìm kiếm')!);
+    await flush();
+    expect(input().value).toBe('');
+    expect(r.container.querySelector('[data-testid="guide-search-empty"]')).toBeNull();
+    expect(titles()).toHaveLength(2);
+  });
+
+  it('API tìm lỗi: báo lỗi kèm Thử lại, không báo "chưa có bài"', async () => {
+    m.page.mockRejectedValue(new Error('500'));
+    r = render(<ArticleSearch initial={initial} />);
+    await flush();
+    typeInto(input(), 'rau');
+    await wait(350);
+    await flush();
+    expect(r.container.querySelector('[data-testid="guide-search-empty"]')).toBeNull();
+    expect(r.container.querySelector('[role="alert"]')).not.toBeNull();
+  });
+});
