@@ -28,6 +28,12 @@ describe('refillSwapWindow', () => {
     expect(now.getTime() - w.deliveredAfter.getTime()).toBe(14 * 864e5);
     expect(now.getTime() - w.capSince.getTime()).toBe(30 * 864e5);
   });
+
+  it('chờ hết hạn đổi/trả hàng khi dài hơn 3 ngày', () => {
+    const now = new Date('2026-12-10T03:15:00Z');
+    expect(now.getTime() - refillSwapWindow(now, 7).deliveredBefore.getTime()).toBe(7 * 864e5);
+    expect(now.getTime() - refillSwapWindow(now, 1).deliveredBefore.getTime()).toBe(3 * 864e5);
+  });
 });
 
 describe('decideRefillSwap', () => {

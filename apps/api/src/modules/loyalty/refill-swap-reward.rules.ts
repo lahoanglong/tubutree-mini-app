@@ -24,10 +24,11 @@ export const REFILL_SWAP_BATCH = 200;
 
 const DAY_MS = 864e5;
 
-export function refillSwapWindow(now: Date): { deliveredBefore: Date; deliveredAfter: Date; capSince: Date } {
+/** `returnWindowDays`: thưởng chỉ phát sau khi hết hạn đổi/trả (returns.window_days), nếu không khách trả hàng vẫn giữ điểm. */
+export function refillSwapWindow(now: Date, returnWindowDays = 0): { deliveredBefore: Date; deliveredAfter: Date; capSince: Date } {
   const t = now.getTime();
   return {
-    deliveredBefore: new Date(t - REFILL_SWAP_HOLD_DAYS * DAY_MS),
+    deliveredBefore: new Date(t - Math.max(REFILL_SWAP_HOLD_DAYS, returnWindowDays) * DAY_MS),
     deliveredAfter: new Date(t - REFILL_SWAP_WINDOW_DAYS * DAY_MS),
     capSince: new Date(t - REFILL_SWAP_USER_CAP_DAYS * DAY_MS),
   };

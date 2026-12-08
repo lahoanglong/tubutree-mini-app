@@ -84,7 +84,8 @@ export class RefillSwapRewardService {
     const stats = { rewarded: 0, skipped_orders: 0, failed: 0 };
     const pairs = await loadRefillPairTable(this.prisma, this.config);
     if (pairs.size === 0) return stats;
-    const w = refillSwapWindow(now);
+    const returnDays = Number(await this.config?.get<number>('returns.window_days', 7));
+    const w = refillSwapWindow(now, Number.isFinite(returnDays) && returnDays >= 0 ? returnDays : 7);
     const bottleIds = Prisma.join([...pairs.keys()]);
     const refillIds = Prisma.join([...new Set(pairs.values())]);
     // Truy vấn đã loại đơn có dòng thưởng và đơn không có chai ghép cặp ở đơn trước: đơn không đủ điều kiện còn lại rất ít, không chiếm lô.
