@@ -93,7 +93,15 @@ export interface ProductFulfiller {
   reason?: 'STORE_PAUSED' | 'STORE_CLOSED';
 }
 
-export interface ProductSuggestion { slug: string; name: string; thumbnail: string | null; basePrice: number; salePrice?: number | null }
+export interface ProductSuggestion {
+  slug: string;
+  name: string;
+  thumbnail: string | null;
+  basePrice: number;
+  salePrice?: number | null;
+  /** Có khi món chỉ có MỘT phân loại còn hàng và do Tubu giao: thêm giỏ một chạm ngay trong gợi ý. API cũ không có trường này. */
+  quickAddVariationId?: string;
+}
 
 
 // ── Catalog có bộ lọc (dự án 4b) ──

@@ -1,7 +1,11 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import { History, Search } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
+import { Check, History, Plus, Search } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { addToCart } from '@tubutree/app-core/api/cart';
+import { cartStorefrontSlug } from '@/lib/cart-key';
+import { coreHttp } from '@/lib/core-http';
 import type { ProductSuggestion } from '@tubutree/app-core/api/catalog';
 import { browseText } from '@/lib/browse-text';
 import type { CategoryEntry } from '@/lib/browse-categories';
@@ -58,6 +62,24 @@ export function SuggestList({
   onClearRecent: () => void;
 }) {
   const flash = useActiveFlashSales();
+  const qc = useQueryClient();
+  const [adds, setAdds] = useState<Record<string, 'busy' | 'done' | 'failed'>>({});
+  const sending = useRef(new Set<string>());
+  // Thêm giỏ một chạm: khoá đồng bộ theo món (bấm đúp không gửi hai lần), lỗi nói rõ và cho bấm lại, không nuốt lỗi.
+  const quickAdd = async (p: ProductSuggestion) => {
+    if (!p.quickAddVariationId || sending.current.has(p.slug)) return;
+    sending.current.add(p.slug);
+    setAdds((s) => ({ ...s, [p.slug]: 'busy' }));
+    try {
+      await addToCart(coreHttp, p.quickAddVariationId, 1, 'search_suggest', cartStorefrontSlug());
+      void qc.invalidateQueries({ queryKey: ['cart'] });
+      setAdds((s) => ({ ...s, [p.slug]: 'done' }));
+    } catch {
+      setAdds((s) => ({ ...s, [p.slug]: 'failed' }));
+    } finally {
+      sending.current.delete(p.slug);
+    }
+  };
   const term = draft.trim();
   const recentShown = term ? recent.filter((r) => includesFolded(r, term)).slice(0, SUGGEST_LIMITS.recent) : recent;
   const categoriesShown = term ? categories.filter((c) => includesFolded(c.label, term)).slice(0, SUGGEST_LIMITS.categories) : [];
@@ -124,7 +146,13 @@ export function SuggestList({
             </p>
           )}
           {productsShown.map((p, i) => (
-            <SuggestRow key={p.slug} icon={<Thumb src={p.thumbnail} />} subtitle={formatVnd(cardPricing(p, flash).price)} onPress={() => onPickProduct(p, i)}>
+            <SuggestRow
+              key={p.slug}
+              icon={<Thumb src={p.thumbnail} />}
+              subtitle={formatVnd(cardPricing(p, flash).price)}
+              onPress={() => onPickProduct(p, i)}
+              trailing={p.quickAddVariationId ? <QuickAddButton name={p.name} state={adds[p.slug]} onAdd={() => void quickAdd(p)} /> : undefined}
+            >
               {p.name}
             </SuggestRow>
           ))}
@@ -150,15 +178,51 @@ export function SuggestList({
   );
 }
 
-function SuggestRow({ icon, subtitle, onPress, children }: { icon: ReactNode; subtitle?: string; onPress: () => void; children: ReactNode }) {
-  return (
-    <button type="button" onClick={onPress} className="tubu-press flex min-h-11 w-full items-center gap-2.5 py-1.5 text-left hover:bg-stone-50">
+function SuggestRow({ icon, subtitle, trailing, onPress, children }: { icon: ReactNode; subtitle?: string; trailing?: ReactNode; onPress: () => void; children: ReactNode }) {
+  const body = (
+    <button type="button" onClick={onPress} className="tubu-press flex min-h-11 min-w-0 flex-1 items-center gap-2.5 py-1.5 text-left hover:bg-stone-50">
       {icon}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold text-stone-900">{children}</span>
         {subtitle && <span className="block text-xs text-stone-600">{subtitle}</span>}
       </span>
     </button>
+  );
+  // Nút + là NÚT RIÊNG cạnh dòng (không lồng nút trong nút): dòng mở sản phẩm, nút + thêm giỏ.
+  if (!trailing) return <div className="flex w-full">{body}</div>;
+  return (
+    <div className="flex w-full items-center gap-1">
+      {body}
+      {trailing}
+    </div>
+  );
+}
+
+/** Nút tròn + kiểu GrabMart (44px): thêm một món vào giỏ không cần mở trang sản phẩm; xong chuyển thành dấu tích và đọc "Đã thêm vào giỏ". */
+function QuickAddButton({ name, state, onAdd }: { name: string; state: 'busy' | 'done' | 'failed' | undefined; onAdd: () => void }) {
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={browseText.suggest.addLabel(name)}
+        aria-busy={state === 'busy' || undefined}
+        disabled={state === 'busy'}
+        onClick={onAdd}
+        className="tubu-press flex min-h-11 min-w-11 flex-none items-center justify-center rounded-full border border-stone-200 bg-stone-0 text-forest-700 disabled:opacity-60"
+      >
+        {state === 'done' ? <Check className="h-5 w-5" aria-hidden="true" /> : <Plus className="h-5 w-5" aria-hidden="true" />}
+      </button>
+      {state === 'done' && (
+        <span role="status" className="sr-only">
+          {browseText.suggest.added}
+        </span>
+      )}
+      {state === 'failed' && (
+        <span role="alert" className="sr-only">
+          {browseText.suggest.addFailed}
+        </span>
+      )}
+    </>
   );
 }
 

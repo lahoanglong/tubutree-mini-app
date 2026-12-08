@@ -1445,7 +1445,7 @@ export class CatalogService {
       where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, AND: [top ? { id: { in: top } } : text.where, ...(zone ? [zone] : [])] }),
       take: 8,
       select: {
-        id: true, slug: true, name: true, thumbnail: true, basePrice: true, salePrice: true,
+        id: true, slug: true, name: true, thumbnail: true, basePrice: true, salePrice: true, storefrontId: true, fulfilment: true,
         variations: { where: PUBLIC_VARIATION_WHERE, select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true } },
       },
     });
@@ -1455,11 +1455,17 @@ export class CatalogService {
     const rows = overrides.size ? sorted.map((r) => (overrides.has(r.id) ? mergeCardOverride(r, overrides.get(r.id)!) : r)) : sorted;
     return {
       match: text.match,
-      rows: rows.map(({ id, variations, ...r }) => ({
-        ...r,
-        ...cardPrices(r, variations),
-        thumbnail: publicImage('product', id, 'thumb', r.thumbnail),
-      })),
+      rows: rows.map(({ id, variations, storefrontId, fulfilment, ...r }) => {
+        // Thêm giỏ một chạm ngay trong gợi ý: chỉ khi khách không phải chọn gì (đúng một phân loại còn hàng) và là hàng Tubu giao (hàng đối tác cần gian hàng ở giỏ).
+        const buyable = (variations ?? []).filter((x) => x.stock > 0);
+        const partner = storefrontId != null || fulfilment === 'MERCHANT';
+        return {
+          ...r,
+          ...cardPrices(r, variations),
+          thumbnail: publicImage('product', id, 'thumb', r.thumbnail),
+          ...(buyable.length === 1 && !partner ? { quickAddVariationId: buyable[0]!.id } : {}),
+        };
+      }),
     };
   }
 

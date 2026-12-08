@@ -77,5 +77,8 @@ export const browseText = {
     searchFor: (q: string) => `Tìm “${q}”`,
     none: 'Chưa có gợi ý. Chọn dòng “Tìm” ở trên để xem kết quả.',
     failed: 'Không tải được gợi ý',
+    addLabel: (name: string) => `Thêm ${name} vào giỏ`,
+    added: 'Đã thêm vào giỏ',
+    addFailed: 'Không thêm được. Mở sản phẩm để xem còn hàng không.',
   },
 } as const;
