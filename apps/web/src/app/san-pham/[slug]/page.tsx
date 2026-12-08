@@ -40,7 +40,7 @@ import { galleryImages, jsonLdScript, plainText, productMetaDescription, product
 import { pdpJsonLd } from '@/lib/seo/pdp-structured-data';
 import { ogBase, withBrand } from '@/lib/og';
 import { SITE_URL } from '@/lib/site';
-import { ProductReviews, ProductReviewsFallback } from './product-reviews';
+import { ProductReviews, ProductReviewsFallback } from './product-reviews-lazy';
 import { RecordRecentlyViewed } from './record-recently-viewed';
 import { ProductViewTracker } from './product-view-tracker';
 import { PdpChatButton, PdpContentKitRow, PdpCoupons, PdpFlashBar, PdpFreeship, PdpGroupBuyRow, PdpLowStock, PdpPointsEarn, PdpQuantityTiers, PdpShippingRow, PdpSold } from './pdp-extras';

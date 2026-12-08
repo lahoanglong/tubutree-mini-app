@@ -132,17 +132,7 @@ function forgetOrderParam() {
   window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
 }
 
-/** Khung chờ khi trang được dựng sẵn (ISR): tham số mở form chỉ đọc được ở trình duyệt. Giữ id để link #danh-gia cuộn tới. */
-export function ProductReviewsFallback() {
-  return (
-    <section id="danh-gia" data-section="pdp-reviews" data-pdp-block="reviews" aria-labelledby="danh-gia-title" className={`${pdpBand} scroll-mt-20 tabular-nums`}>
-      <h2 id="danh-gia-title" className={pdpSectionTitle}>
-        Đánh giá
-      </h2>
-      <p className="mt-2 text-sm text-stone-600">Đang tải đánh giá…</p>
-    </section>
-  );
-}
+export { ProductReviewsFallback } from './product-reviews-fallback';
 
 /** Đường dẫn ảnh tương đối của API ghép địa chỉ máy chủ ảnh; địa chỉ đầy đủ (video) giữ nguyên. */
 export const mediaSrc = (src: string) => (src.startsWith('/') ? apiMediaUrl(src) : src);
