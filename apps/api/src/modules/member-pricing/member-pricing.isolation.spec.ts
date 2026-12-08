@@ -24,6 +24,7 @@ describe('giá thành viên chỉ đi qua route riêng', () => {
   });
 
   // Ngoài module chỉ được nhắc khoá ở chỗ KHAI luật ghi và danh sách duyệt nạp mặc định (không đọc giá trị cờ): hai luật ghi và spec seed-reference.
+  // Ngoại lệ duy nhất có đọc giá trị: thẻ "Giữ chân khách" ở admin (customer-retention.service.ts) chỉ đọc cờ để hiện huy hiệu Đang bật/Đang tắt; màn chỉ ADMIN, chỉ đọc, không ảnh hưởng giá.
   it('khoá cờ không bị đọc ngoài module riêng, luật ghi và danh sách duyệt', () => {
     const readers = walk(SRC)
       .filter((f) => !f.startsWith(OWN + sep))
@@ -32,6 +33,7 @@ describe('giá thành viên chỉ đi qua route riêng', () => {
       .sort();
     expect(readers).toEqual([
       'modules/admin/admin-config-rules.ts',
+      'modules/admin/customer-retention.service.ts',
       'modules/system-config/reference-config-selection.spec.ts',
       'modules/system-config/system-config.service.ts',
     ]);
