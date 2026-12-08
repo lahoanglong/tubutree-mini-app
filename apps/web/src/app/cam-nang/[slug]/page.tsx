@@ -25,6 +25,7 @@ import { articleHeadings, articleReadingMinutes } from '@/lib/article-reader';
 import { READER_COPY } from '@/lib/article-reader-copy';
 import { articleCover, articleCrumbs, articleJsonLd, articleMetadata, articlePath, fetchArticle, GUIDE_PATH, topicPath, type ArticleDetail } from '@/lib/articles';
 import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
+import { articleShopProducts } from '@tubutree/app-core/api/articles';
 import { formatDate } from '@/lib/format-date';
 import { PAGE_NARROW } from '@/lib/page-frame';
 import { GRID_LINE } from '@/lib/product-grid';
@@ -106,6 +107,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
   const [slotProducts, tetCombos] = await Promise.all([loadSlotProducts(a), loadTetComboLinks(createServerHttp({ revalidate }), a.slug)]);
   const cover = articleCover(a);
   const shopTitle = fillWebCopy('guide.shopTitle');
+  const shopProducts = articleShopProducts(a.products, productTokenSlugs(parseArticleHtml(a.bodyHtml)));
   // "Bài liên quan" chỉ khi mọi bài trong danh sách cùng chủ đề với bài này; thiếu bài cùng chủ đề (API bù bằng bài mới nhất) thì gọi là "Bài khác".
   const relatedTitle = a.topic && a.related.length > 0 && a.related.every((r) => r.topic?.slug === a.topic?.slug) ? READER_COPY.relatedTitle : READER_COPY.moreTitle;
   return (
@@ -145,10 +147,10 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
       <ArticleComments slug={a.slug} />
 
       <section aria-label={shopTitle} className="mt-8" data-testid="article-products">
-        {a.products.length > 0 ? (
+        {shopProducts.length > 0 ? (
           <>
             <SectionHeader title={shopTitle} as="h2" action={{ label: fillCopy('guide.seeProducts'), to: '/san-pham' }} />
-            <ProductGrid items={a.products} variant="line" className={GRID_LINE} shelf="guide.products" />
+            <ProductGrid items={shopProducts} variant="line" className={GRID_LINE} shelf="guide.products" />
           </>
         ) : (
           <Link href="/san-pham" className="inline-flex min-h-11 items-center font-semibold underline" style={{ color: 'var(--color-text-link)' }}>

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
-import { Button } from '@/components/mini';
+import { Button, EmptyState } from '@/components/mini';
 import { ErrorState } from '@/components/ui/error-state';
 import { ARTICLE_GRID, ArticleCard } from '@/components/articles/article-card';
 import { coreHttp } from '@/lib/core-http';
@@ -15,16 +15,17 @@ import { fetchArticlePage, GUIDE_PAGE_SIZE, hasMoreArticles, mergeArticlePages, 
 const STALE_MS = 5 * 60_000;
 
 /** Lưới bài Cẩm nang (cả kho, hoặc một chủ đề khi có `topic`): trang 1 có sẵn trong HTML máy chủ, "Xem thêm" tải từng trang 12 bài. */
-export function ArticleList({ initial, topic }: { initial: ArticlePage; topic?: string }) {
+export function ArticleList({ initial, topic, q }: { initial: ArticlePage; topic?: string; q?: string }) {
   const [pages, setPages] = useState(1);
   const results = useQueries({
     queries: Array.from({ length: pages }, (_, i) => ({
-      queryKey: ['articles', 'page', topic ?? null, i + 1],
+      queryKey: ['articles', 'page', topic ?? null, i + 1, q ?? null],
       // wave-preflight-ignore mock-api-fallback: trang 1 do máy chủ dựng sẵn (initialData), các trang sau chỉ gọi khi bấm "Xem thêm"
-      queryFn: () => fetchArticlePage(coreHttp, { page: i + 1, limit: GUIDE_PAGE_SIZE, ...(topic ? { topic } : {}) }),
+      queryFn: () => fetchArticlePage(coreHttp, { page: i + 1, limit: GUIDE_PAGE_SIZE, ...(topic ? { topic } : {}), ...(q ? { q } : {}) }),
       staleTime: STALE_MS,
       retry: false,
-      ...(i === 0 ? { initialData: initial } : {}),
+      // Trang 1 của danh sách thường do máy chủ dựng sẵn; kết quả tìm kiếm thì tải theo từ khoá.
+      ...(i === 0 && !q ? { initialData: initial } : {}),
     })),
   });
   const data = results.map((r) => r.data);
@@ -40,6 +41,15 @@ export function ArticleList({ initial, topic }: { initial: ArticlePage; topic?: 
     staleTime: STALE_MS,
     retry: false,
   });
+  const noMatch = q && last && !last.isPending && !last.isError && pages === 1 && items.length === 0;
+  if (noMatch) {
+    return (
+      <div data-testid="guide-search-empty">
+        <EmptyState art="search" heading={fillCopy('guide.searchEmpty', { q })} body={fillCopy('guide.searchEmptyBody')} />
+        <ArticleList initial={initial} />
+      </div>
+    );
+  }
   return (
     <>
       <ul role="list" className={ARTICLE_GRID} style={{ listStyle: 'none', margin: 0, padding: 0 }}>

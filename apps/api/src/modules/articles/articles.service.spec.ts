@@ -85,6 +85,48 @@ describe('ArticlesService công khai', () => {
     expect(prisma.article.count).toHaveBeenCalledWith({ where });
   });
 
+  describe('tìm theo từ khoá (q)', () => {
+    const rows = [
+      { ...row({ id: 'a1', status: 'PUBLISHED', publishedAt: NOW, title: 'Cách rửa rau củ sạch', description: 'Ngâm nước muối loãng.' }), focusKeyword: 'rửa rau' },
+      { ...row({ id: 'a2', status: 'PUBLISHED', publishedAt: NOW, title: 'Quà Tết cho bố mẹ', description: 'Gợi ý quà.' }), focusKeyword: null },
+      { ...row({ id: 'a3', status: 'PUBLISHED', publishedAt: NOW, title: 'Nước giặt cho bé', description: 'Chọn loại dịu nhẹ.' }), focusKeyword: 'nước giặt' },
+    ];
+    const run = async (q: string, page = 1, limit = 12) => {
+      const { prisma, svc } = setup();
+      prisma.article.findMany.mockResolvedValue(rows);
+      const res = await svc.listPublished(page, limit, undefined, q);
+      return { res, prisma };
+    };
+
+    it('không dấu, hoa thường lẫn lộn vẫn ra bài có dấu ("RUA RAU" → Cách rửa rau củ sạch)', async () => {
+      const { res } = await run('RUA   rau');
+      expect(res.data.map((a) => a.title)).toEqual(['Cách rửa rau củ sạch']);
+      expect(res.meta.total).toBe(1);
+    });
+
+    it('đ ↔ d: "nuoc giat" tìm được "Nước giặt"; khớp MỌI từ (không từ nào lạ)', async () => {
+      expect((await run('nuoc giat')).res.data.map((a) => a.title)).toEqual(['Nước giặt cho bé']);
+      expect((await run('rua giat')).res.data).toEqual([]);
+    });
+
+    it('tìm cả trong tên chủ đề ("Mẹ & bé") và từ khoá chính; không khớp thì trang rỗng, total 0', async () => {
+      expect((await run('me be')).res.meta.total).toBe(3);
+      const none = (await run('khong-co-bai-nay')).res;
+      expect(none.data).toEqual([]);
+      expect(none.meta.total).toBe(0);
+    });
+
+    it('chia trang theo kết quả khớp và chỉ đọc bài PUBLISHED; q chỉ khoảng trắng thì như không tìm', async () => {
+      const p2 = await run('me be', 2, 2);
+      expect(p2.res.data).toHaveLength(1);
+      expect(p2.res.meta).toEqual({ page: 2, limit: 2, total: 3 });
+      expect(p2.prisma.article.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: 'PUBLISHED' } }));
+      const { prisma, svc } = setup();
+      await svc.listPublished(1, 12, undefined, '   ');
+      expect(prisma.article.count).toHaveBeenCalled();
+    });
+  });
+
   it('bài thuộc chủ đề đã tắt không trả chủ đề (khỏi link sang trang 404)', async () => {
     const { prisma, svc } = setup();
     prisma.article.findMany.mockResolvedValue([row({ status: 'PUBLISHED', publishedAt: NOW, topic: { ...TOPIC, isActive: false } }), row({ id: 'a2', status: 'PUBLISHED', topic: null })]);

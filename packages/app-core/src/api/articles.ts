@@ -62,11 +62,13 @@ export interface ArticlePageQuery {
   page: number;
   limit?: number;
   topic?: string;
+  /** Từ khoá tìm bài (không phân biệt dấu, hoa/thường); rỗng thì không gửi. */
+  q?: string;
 }
 
 // Công khai và cache được: `anonymous` để khách đã đăng nhập không bị preflight CORS/refresh token vì dữ liệu không theo người.
-export const fetchArticlePage = (http: HttpClient, { page, limit = ARTICLE_PAGE_SIZE, topic }: ArticlePageQuery): Promise<ArticlePage> =>
-  http.get<ArticlePage>('/articles', { query: { page: String(page), limit: String(limit), ...(topic ? { topic } : {}) }, anonymous: true });
+export const fetchArticlePage = (http: HttpClient, { page, limit = ARTICLE_PAGE_SIZE, topic, q }: ArticlePageQuery): Promise<ArticlePage> =>
+  http.get<ArticlePage>('/articles', { query: { page: String(page), limit: String(limit), ...(topic ? { topic } : {}), ...(q?.trim() ? { q: q.trim() } : {}) }, anonymous: true });
 
 export const fetchArticle = (http: HttpClient, slug: string): Promise<ArticleDetail> =>
   http.get<ArticleDetail>(`/articles/${encodeURIComponent(slug)}`, { anonymous: true });
@@ -99,3 +101,9 @@ export const mergeArticlePages = (pages: readonly (ArticlePage | undefined)[]): 
   for (const p of pages) for (const a of p?.data ?? []) if (!seen.has(a.slug)) (seen.add(a.slug), out.push(a));
   return out;
 };
+
+/** Sản phẩm gắn kèm bài cho khối "Mua chính hãng": bỏ món hết hàng (giá lấy nguyên từ thẻ của API, không tính lại). Món đã có thẻ `{{product:…}}` giữa bài (`inlineSlugs`) không lặp lại ở khối này. */
+export function articleShopProducts<T extends { inStock: boolean; slug: string }>(products: readonly T[] | undefined, inlineSlugs: readonly string[] = []): T[] {
+  const shown = new Set(inlineSlugs);
+  return (products ?? []).filter((p) => p.inStock && !shown.has(p.slug));
+}

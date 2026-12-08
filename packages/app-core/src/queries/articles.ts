@@ -10,7 +10,7 @@ import {
 } from '../api/articles';
 
 export const articlePageQuery = (http: HttpClient, q: ArticlePageQuery) => ({
-  queryKey: ['articles', 'page', q.topic ?? null, q.page, q.limit ?? null] as const,
+  queryKey: ['articles', 'page', q.topic ?? null, q.page, q.limit ?? null, q.q?.trim() || null] as const,
   queryFn: () => fetchArticlePage(http, q),
 });
 

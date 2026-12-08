@@ -120,6 +120,30 @@ describe('Cẩm nang (Mini): đọc bài', () => {
     expect(within(sources).queryByRole('button')).toBeNull();
   });
 
+  it('khối "Mua chính hãng" ở cuối bài: chỉ món còn hàng; hết cả thì không có khối', async () => {
+    route({ ...DETAIL, products: [product('a'), { ...product('b'), inStock: false }] });
+    renderPage();
+    const block = await screen.findByTestId('guide-products');
+    expect(within(block).getByText('Mua chính hãng tại Tubu Tree')).toBeInTheDocument();
+    expect(within(block).getByText('SP a')).toBeInTheDocument();
+    expect(within(block).queryByText('SP b')).toBeNull();
+  });
+
+  it('món đã có thẻ giữa bài không lặp lại ở khối "Mua chính hãng"', async () => {
+    route({ ...DETAIL, products: [product('nuoc-rua-rau'), product('khac')] });
+    renderPage();
+    const block = await screen.findByTestId('guide-products');
+    expect(within(block).queryByText('SP nuoc-rua-rau')).toBeNull();
+    expect(within(block).getByText('SP khac')).toBeInTheDocument();
+  });
+
+  it('mọi sản phẩm gắn kèm hết hàng: không có khối "Mua chính hãng"', async () => {
+    route({ ...DETAIL, products: [{ ...product('a'), inStock: false }] });
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'Cách rửa rau củ sạch' });
+    expect(screen.queryByTestId('guide-products')).toBeNull();
+  });
+
   it('API chưa trả faq, nguồn, người viết, chuyên gia, chủ đề: bỏ các khối đó, không lỗi', async () => {
     const { faq: _f, sources: _s, bylineName: _b, expertName: _en, expertTitle: _et, topic: _t, ...bare } = DETAIL;
     route(bare);
