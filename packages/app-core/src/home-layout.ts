@@ -22,10 +22,13 @@ export type HomeBlockId = 'search' | 'context' | 'categories' | 'bestSellers' | 
 export const HOME_HEADER_HEIGHT = 56;
 
 /**
- * Trần số khối Trang chủ ở mọi tổ hợp (loại khách, có/không Giờ vàng, banner, combo). Chủ duyệt nâng 9 → 10 (09/12) cho Trang chủ Super-App: khối Khám phá (Game + kệ theo mảng + Cẩm nang) gộp thành một khối thay cho danh sách dài vô tận; Mini giữ 9 khối. Khối mùa lễ (`data-home-block="season"`, thẻ Noel Xanh
+ * Trần số khối Trang chủ ở mọi tổ hợp (loại khách, có/không Giờ vàng, banner, combo): 9 cho Mini App (và hiện cả web). Khối mùa lễ (`data-home-block="season"`, thẻ Noel Xanh
  * khi `theme.seasonal` = christmas) nằm ngoài trần này: chỉ hiện theo mùa do Admin bật, ngay dưới dải ngữ cảnh.
  */
-export const HOME_MAX_BLOCKS = 10;
+export const HOME_MAX_BLOCKS = 9;
+
+/** Trần riêng của web: chủ duyệt nâng 9 → 10 (09/12) cho Trang chủ Super-App (khối Khám phá gộp Game + kệ theo mảng + Cẩm nang). Mini App KHÔNG dùng hằng này, vẫn giữ `HOME_MAX_BLOCKS`. */
+export const HOME_MAX_BLOCKS_WEB = 10;
 
 // Món hàng lên màn đầu: header, dải ngữ cảnh 64px, Danh mục một hàng, rồi kệ Bán chạy nhất (thẻ đầu lộ ở 360×640 và 390×844). Mua lại (khách cũ) ngay dưới kệ
 // đầu, rồi hai thẻ trụ cột + bốn ô phụ (W177) và dải Story. Ô khuyến mãi đứng ngay trên lưới Gợi ý: nó chỉ biết có hay không khi Giờ vàng, banner và combo đã về

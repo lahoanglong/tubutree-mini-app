@@ -23,9 +23,10 @@ export interface VerticalShelfSpec {
  * Các kệ theo mảng đứng trước lưới Gợi ý: Thực phẩm (khi cấu hình công khai có thẻ khu food), Hoa tươi (khi cờ khu hoa bật đúng true), Enzyme (luôn, theo từ khoá).
  * Cờ tắt thì kệ không có trong danh sách nên không gọi mạng, không vẽ gì.
  */
-export function verticalShelves(cfg: Pick<PublicConfig, 'zoneCards' | 'flowerZoneEnabled'>): VerticalShelfSpec[] {
+export function verticalShelves(cfg: Pick<PublicConfig, 'zoneCards' | 'foodZone' | 'flowerZoneEnabled'>): VerticalShelfSpec[] {
   const out: VerticalShelfSpec[] = [];
-  const food = cfg.zoneCards?.find((c) => c.key === 'food');
+  // Cần cả `foodZone` (điều kiện của trang /thuc-pham, nếu không "Xem tất cả" ra 404) và thẻ khu Thực phẩm (slug gian hàng để lấy món).
+  const food = cfg.foodZone ? cfg.zoneCards?.find((c) => c.key === 'food') : undefined;
   if (food) out.push({ id: 'food', title: 'Thực phẩm', query: { storefront: food.slug, limit: HOME_SHELF_MAX }, seeAll: '/thuc-pham', note: 'Chỉ giao TP.HCM · Nay đặt, mai giao', cardNote: HCM_ONLY });
   if (cfg.flowerZoneEnabled === true) out.push({ id: 'flower', title: 'Hoa tươi', query: { storefront: FLOWER_STOREFRONT_SLUG, limit: HOME_SHELF_MAX }, seeAll: '/hoa-tuoi', note: 'Chỉ giao TP.HCM · Giao hoả tốc trong ngày', cardNote: HCM_ONLY });
   out.push({ id: 'enzyme', title: 'Enzyme', query: { q: 'enzyme', limit: HOME_SHELF_MAX }, seeAll: '/san-pham?q=enzyme' });

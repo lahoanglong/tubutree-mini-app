@@ -1,3 +1,4 @@
+import { FOOD_WEEKLY_CADENCE } from './repurchase-due.rules';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 import { RepurchaseDueService } from './repurchase-due.service';
@@ -41,6 +42,20 @@ function setup(o: { picks: { productId: string; variationId: string }[]; variati
 }
 
 describe('RepurchaseDueService.forUser: gom truy vấn ứng viên (P-T-282, hết N+1)', () => {
+  it('LIMIT 100 không cắt nhịp tuần Thực phẩm: truy vấn ứng viên lọc SKU CDL- theo cửa sổ 6-10 ngày NGAY TRONG SQL (trước LIMIT), hàng khác giữ cửa sổ cũ', async () => {
+    const { svc } = setup({ picks: [{ productId: 'p1', variationId: 'v1' }], variations: [offerVar('v1', 'p1')] });
+    const queryRaw = (svc as unknown as { prisma: { $queryRaw: jest.Mock } }).prisma.$queryRaw;
+    await svc.forUser('u1');
+    const [strings, ...values] = queryRaw.mock.calls[0] as [TemplateStringsArray, ...unknown[]];
+    const sql = strings.join('?');
+    expect(sql).toContain("v.sku NOT LIKE 'CDL-%'");
+    expect(sql.indexOf("v.sku NOT LIKE 'CDL-%'")).toBeLessThan(sql.indexOf('LIMIT'));
+    const dates = values.filter((v): v is Date => v instanceof Date).map((d) => d.getTime());
+    // Hai cặp mốc giao hàng: cửa sổ chung (6-40 ngày) và cửa sổ Thực phẩm (6-10 ngày, hẹp hơn).
+    const spans = dates.map((t) => Math.round((Date.now() - t) / 864e5));
+    expect(spans).toEqual(expect.arrayContaining([FOOD_WEEKLY_CADENCE.maxDays + 1]));
+  });
+
   it('nhiều ứng viên: đọc biến thể ĐÚNG MỘT lần và giỏ ĐÚNG MỘT lần, không còn findFirst trong vòng', async () => {
     const { svc, variationFindMany, variationFindFirst, cartFindMany, cartFindFirst } = setup({
       picks: [{ productId: 'p1', variationId: 'v1' }, { productId: 'p2', variationId: 'v2' }, { productId: 'p3', variationId: 'v3' }],

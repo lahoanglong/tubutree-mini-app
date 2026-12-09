@@ -3,15 +3,20 @@ import { applyPilotPlan } from './storefront-pilot-apply';
 
 const item = (over: Partial<PilotItemInput> = {}): PilotItemInput => ({ sku: 'CDL-RAU', name: 'Rau muống', description: 'Rau tươi.', retailPrice: 18000, stock: 9, images: ['https://cdn.example.com/a.jpg'], ...over });
 
-function mockPrisma() {
+function mockPrisma(existing: { products?: Record<string, { storefrontId: string | null }>; skus?: Record<string, { product: { slug: string } }> } = {}) {
   const calls: { model: string; op: string; arg: Record<string, unknown> }[] = [];
-  const mk = (model: string, ret: unknown) => ({
+  const mk = (model: string, ret: unknown, find: (where: Record<string, string>) => unknown) => ({
     upsert: jest.fn(async (arg: Record<string, unknown>) => {
       calls.push({ model, op: 'upsert', arg });
       return ret;
     }),
+    findUnique: jest.fn(async (arg: { where: Record<string, string> }) => find(arg.where)),
   });
-  const tx = { storefront: mk('storefront', { id: 'sf_1' }), product: mk('product', { id: 'pr_1' }), variation: mk('variation', { id: 'v_1' }) };
+  const tx = {
+    storefront: mk('storefront', { id: 'sf_1' }, () => null),
+    product: mk('product', { id: 'pr_1' }, (w) => existing.products?.[w.slug!] ?? null),
+    variation: mk('variation', { id: 'v_1' }, (w) => existing.skus?.[w.sku!] ?? null),
+  };
   const prisma = { $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)), ...tx, systemConfig: { upsert: jest.fn(), update: jest.fn(), create: jest.fn() } };
   return { prisma, tx, calls };
 }
@@ -27,7 +32,7 @@ describe('applyPilotPlan (ghi gian hàng thử nghiệm)', () => {
     expect((sf.arg.create as Record<string, unknown>).isPublished).toBe(false);
     expect((sf.arg.update as Record<string, unknown>)).not.toHaveProperty('isPublished');
     const pr = calls.filter((c) => c.model === 'product');
-    expect(pr.map((c) => c.arg.where)).toEqual([{ slug: 'rau-muong' }, { slug: 'ca-chep' }]);
+    expect(pr.map((c) => c.arg.where)).toEqual([{ slug: 'cdl-rau-muong' }, { slug: 'cdl-ca-chep' }]);
     expect((pr[0]!.arg.create as Record<string, unknown>).storefrontId).toBe('sf_1');
     expect((pr[0]!.arg.create as Record<string, unknown>).fulfilment).toBe('MERCHANT');
     expect(calls.filter((c) => c.model === 'variation').map((c) => c.arg.where)).toEqual([{ sku: 'CDL-RAU' }, { sku: 'CDL-CA' }]);
@@ -47,5 +52,36 @@ describe('applyPilotPlan (ghi gian hàng thử nghiệm)', () => {
       const keys = Object.keys(c.arg.update as Record<string, unknown>);
       for (const bad of ['pancakeId', 'dealerPrices', 'pancakeStock', 'reservedStock', 'affiliateRate']) expect(keys).not.toContain(bad);
     }
+  });
+
+  it('món tạo ra ở trạng thái TẮT (isActive false, không lộ ra danh sách công khai); cập nhật không đụng isActive nếu không activate', async () => {
+    const { prisma, calls } = mockPrisma();
+    await applyPilotPlan(prisma as never, buildPilotPlan('food', [item()]));
+    const pr = calls.find((c) => c.model === 'product')!;
+    expect((pr.arg.create as Record<string, unknown>).isActive).toBe(false);
+    expect(pr.arg.update as Record<string, unknown>).not.toHaveProperty('isActive');
+  });
+  it('--activate: cập nhật đặt isActive true (kích hoạt SAU khi cờ khu bật), chỉ với món của chính gian hàng', async () => {
+    const { prisma, calls } = mockPrisma({ products: { 'cdl-rau-muong': { storefrontId: 'sf_1' } } });
+    await applyPilotPlan(prisma as never, buildPilotPlan('food', [item()]), { activate: true });
+    const pr = calls.find((c) => c.model === 'product')!;
+    expect((pr.arg.update as Record<string, unknown>).isActive).toBe(true);
+    expect((pr.arg.create as Record<string, unknown>).isActive).toBe(false);
+  });
+  it('slug đã thuộc sản phẩm Tubu (không gian hàng) hoặc gian hàng khác: DỪNG, không ghi gì (không ghi đè tên/giá/ảnh)', async () => {
+    for (const storefrontId of [null, 'sf_khac']) {
+      const { prisma, calls } = mockPrisma({ products: { 'cdl-rau-muong': { storefrontId } } });
+      await expect(applyPilotPlan(prisma as never, buildPilotPlan('food', [item()]))).rejects.toThrow(/slug "cdl-rau-muong" đã thuộc/);
+      expect(calls.filter((c) => c.model !== 'storefront')).toEqual([]);
+    }
+  });
+  it('SKU đã thuộc sản phẩm có slug khác: DỪNG, không kéo SKU CDL- sang sản phẩm mới', async () => {
+    const { prisma, calls } = mockPrisma({ skus: { 'CDL-RAU': { product: { slug: 'cdl-mon-khac' } } } });
+    await expect(applyPilotPlan(prisma as never, buildPilotPlan('food', [item()]))).rejects.toThrow(/SKU "CDL-RAU" đã thuộc sản phẩm "cdl-mon-khac"/);
+    expect(calls.filter((c) => c.model === 'variation')).toEqual([]);
+  });
+  it('chạy lại với món đã thuộc đúng gian hàng này: cho qua (không dừng)', async () => {
+    const { prisma } = mockPrisma({ products: { 'cdl-rau-muong': { storefrontId: 'sf_1' } }, skus: { 'CDL-RAU': { product: { slug: 'cdl-rau-muong' } } } });
+    await expect(applyPilotPlan(prisma as never, buildPilotPlan('food', [item()]))).resolves.toMatchObject({ products: 1 });
   });
 });

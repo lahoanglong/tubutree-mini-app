@@ -24,7 +24,7 @@ vi.mock('@/lib/route-map', async (importOriginal) => ({ ...(await importOriginal
 
 import HomeView from './home-view-client';
 import { homeBlockOrder } from './home-blocks';
-import { HOME_CONTEXT_HEIGHT, HOME_INTERLEAVE_AFTER, HOME_MAX_BLOCKS, HOME_SETTLE_MAX_MS, homeKeptOrder, homeRenderOrder, SUGGEST_FIRST_RENDER } from '@tubutree/app-core/home-layout';
+import { HOME_CONTEXT_HEIGHT, HOME_INTERLEAVE_AFTER, HOME_MAX_BLOCKS, HOME_MAX_BLOCKS_WEB, HOME_SETTLE_MAX_MS, homeKeptOrder, homeRenderOrder, SUGGEST_FIRST_RENDER } from '@tubutree/app-core/home-layout';
 import { resetFlashSales } from '@/lib/use-flash-sales';
 import { HOME_KIND_KEY } from './use-home-customer-kind';
 import { BANNER_HINT_KEY, HOME_BEST_SELLER_LIMIT } from '@tubutree/app-core/home-layout';
@@ -314,8 +314,8 @@ describe('HomeView — nội dung các khối', () => {
     routes['/flash-sales/active'] = () => flash;
     const c = await mount(<HomeView initial={{ flash }} />);
     expect(blockOrder(c)).toEqual(named(homeBlockOrder('returning'), 'member', 'flash'));
-    // Trần chung 10 (web có thêm khối Khám phá về sau); hiện web vẽ 9 khối đếm, cụm Khám phá chưa mang data-home-block.
-    expect(blockOrder(c)).toHaveLength(HOME_MAX_BLOCKS - 1);
+    expect(blockOrder(c)).toHaveLength(HOME_MAX_BLOCKS);
+    expect(blockOrder(c).length).toBeLessThanOrEqual(HOME_MAX_BLOCKS_WEB);
     expect(block(c, 'member').style.minHeight).toBe(`${HOME_CONTEXT_HEIGHT}px`);
   });
 

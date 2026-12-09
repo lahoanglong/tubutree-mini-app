@@ -116,6 +116,17 @@ export function repurchaseDueWindow(now: Date): { deliveredFrom: Date; delivered
   };
 }
 
+/**
+ * Cửa sổ giao hàng riêng của món Thực phẩm Chợ Deli (SKU CDL-): chỉ 6 đến 10 ngày (cộng trừ một ngày). Truy vấn ứng viên đặt điều kiện này TRƯỚC `LIMIT` để dòng Thực phẩm
+ * mới giao (nhịp tuần) không bị cắt bởi các dòng cũ hơn của hàng khác trong cửa sổ 6 đến 40 ngày (sắp xếp theo giao sớm nhất trước).
+ */
+export function foodWeeklyWindow(now: Date): { deliveredFrom: Date; deliveredTo: Date } {
+  return {
+    deliveredFrom: new Date(now.getTime() - (FOOD_WEEKLY_CADENCE.maxDays + 1) * DAY_MS),
+    deliveredTo: new Date(now.getTime() - (FOOD_WEEKLY_CADENCE.minDays - 1) * DAY_MS),
+  };
+}
+
 export interface RepurchaseCandidateLine {
   orderId: string;
   orderCreatedAt: Date;

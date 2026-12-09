@@ -3,7 +3,8 @@
  *
  *   tsx scripts/storefront-pilot-seed.ts --zone=food  --items=/đường/dẫn/mon.json              # DRY-RUN (mặc định): in kế hoạch + checklist, KHÔNG đụng DB
  *   tsx scripts/storefront-pilot-seed.ts --zone=flower --items=mon.json --checklist             # chỉ in checklist
- *   tsx scripts/storefront-pilot-seed.ts --zone=food  --items=mon.json --apply --confirm-db=<nhãn DB>   # GHI (chỉ DB thử, khi chủ cho lệnh)
+ *   tsx scripts/storefront-pilot-seed.ts --zone=food  --items=mon.json --apply --confirm-db=<nhãn DB>   # GHI (chỉ DB thử, khi chủ cho lệnh); món tạo ở trạng thái TẮT
+ *   tsx scripts/storefront-pilot-seed.ts --zone=food  --items=mon.json --apply --activate --confirm-db=<nhãn DB>   # SAU khi cờ khu đã bật: kích hoạt món
  *
  * Tệp --items là mảng JSON [{ sku, name, description, retailPrice, stock, images:[https...] }]; xem scripts/storefront-pilot-items.example.json (dòng mẫu có
  * "example": true và bị chặn). Chỉ giá bán lẻ B2C: khoá giá sỉ/giá vốn bị từ chối. Gian hàng tạo ở chế độ KHÔNG công khai; script KHÔNG BAO GIỜ ghi cờ hay cấu hình
@@ -40,7 +41,8 @@ async function main() {
   const prisma = new PrismaClient(guardedPrismaOptions(target));
   try {
     console.log(formatFingerprint(await dbFingerprint(prisma, 'storefronts'), 'storefronts'));
-    const r = await applyPilotPlan(prisma, plan);
+    const r = await applyPilotPlan(prisma, plan, { activate: has('activate') });
+    console.log(has('activate') ? 'Món ĐƯỢC KÍCH HOẠT (isActive true).' : 'Món tạo/cập nhật ở trạng thái TẮT (chưa kích hoạt).');
     console.log(`Đã ghi: ${r.storefronts} gian hàng, ${r.products} sản phẩm, ${r.variations} biến thể. Cờ KHÔNG được đụng tới.`);
   } finally {
     await prisma.$disconnect();

@@ -6,7 +6,7 @@ import { liveRoute } from './merch/route-fallback';
 import {
   memberCardAriaLabel, offersPointsAriaLabel, clearHomeHints, customerKind, dropForeignHomeHints, HOME_KIND_KEY, HOME_SHORTCUTS, TODO_ROWS_KEY, OFFERS_SEEN_KEY, readLastTodoRows, readTodoRows, writeTodoRows, readSeenCoupons, writeSeenCoupons, homeBlockOrder, isCouponExpiring, memberCardView, mergeSeenCouponIds, resolveHomeKind, mergeSuggestions, NAV_TAB_SPECS, offersDotReason, ORDER_STATUS_ROW,
   homeRenderOrder, homeKeptOrder, homeSettling, homeShortcutGrid, HOME_GRID_CELLS, HOME_GRID_COLUMNS, HOME_HEADER_HEIGHT, HOME_HERO_HEIGHT, HOME_GIFT_HEIGHT,
-  HOME_ECOSYSTEM_PILLARS, HOME_MAX_BLOCKS, HOME_CONTEXT_HEIGHT, HOME_INTERLEAVE_AFTER, homeContextVariant, homeContextBlockName, homeInterleaveCard, homePromoPick, homeTodoCount, homeTodoLead, resolveHomeEcosystemPillars,
+  HOME_ECOSYSTEM_PILLARS, HOME_MAX_BLOCKS, HOME_MAX_BLOCKS_WEB, HOME_CONTEXT_HEIGHT, HOME_INTERLEAVE_AFTER, homeContextVariant, homeContextBlockName, homeInterleaveCard, homePromoPick, homeTodoCount, homeTodoLead, resolveHomeEcosystemPillars,
   readPurchasedHint, writePurchasedHint, PURCHASED_HINT_KEY, purchasedSkeletonHeight, todoSkeletonHeight,
   readFlashHint, readFlashSlotHint, writeFlashHint, FLASH_HINT_KEY, FLASH_NEXT_SLOT_HEIGHT,
   HOME_SETTLING_HEIGHTS, HOME_RECYCLE_ROW_HEIGHT, homeRecycleRow, categoriesBlockHeight, homeCategoriesBlockHeight, categorySkeletonCells, homeCategoryEntries, CATEGORY_CELL_HEIGHT, CATEGORY_GRID_COLUMNS, CATEGORY_GRID_MAX_CELLS,
@@ -38,6 +38,11 @@ describe('homeBlockOrder', () => {
     expect(homeBlockOrder('new')).toEqual(['search', 'context', 'categories', 'bestSellers', 'shortcuts', 'stories', 'promo', 'suggest']);
     expect(homeBlockOrder('unknown')).toEqual(homeBlockOrder('new'));
   });
+  it('trần khối tách theo nền tảng: Mini App giữ 9, web 10 (chủ duyệt 09/12); thứ tự dùng chung không vượt trần Mini', () => {
+    expect(HOME_MAX_BLOCKS).toBe(9);
+    expect(HOME_MAX_BLOCKS_WEB).toBe(HOME_MAX_BLOCKS + 1);
+  });
+
   it('mọi tổ hợp loại khách × có/không Giờ vàng, banner, combo: tối đa 9 khối, kệ Bán chạy nhất là khối hàng đầu tiên', () => {
     for (const kind of KINDS) {
       for (const promo of PROMOS) {

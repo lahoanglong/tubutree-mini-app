@@ -9,7 +9,7 @@ const INT32_MAX = 2_147_483_647;
 
 /** Hằng của hai mảng thử nghiệm. Luật giao hàng của chủ (07:54 09/12): cả hai chỉ giao TP.HCM; Thực phẩm nay đặt mai giao (D+1), Hoa hỗ trợ giao hoả tốc trong ngày. */
 export const PILOT_ZONES = {
-  food: { storefrontSlug: 'cho-deli', title: 'Chợ Deli (TP.HCM)', brand: 'Chợ Deli', skuPrefix: 'CDL-', productSlugPrefix: '', delivery: 'D+1', city: 'TP.HCM' },
+  food: { storefrontSlug: 'cho-deli', title: 'Chợ Deli (TP.HCM)', brand: 'Chợ Deli', skuPrefix: 'CDL-', productSlugPrefix: 'cdl-', delivery: 'D+1', city: 'TP.HCM' },
   flower: { storefrontSlug: FLOWER_STOREFRONT_SLUG, title: 'La Vie Est Belle - Flower & Gift (TP.HCM)', brand: 'La Vie Est Belle', skuPrefix: 'LVEB-', productSlugPrefix: 'lveb-', delivery: 'SAME_DAY', city: 'TP.HCM' },
 } as const;
 
@@ -77,6 +77,10 @@ export function buildPilotPlan(zone: PilotZone, items: readonly PilotItemInput[]
   const errs = validatePilotItems(zone, items);
   if (errs.length > 0) throw new Error(`Danh sách món thử nghiệm không hợp lệ:\n- ${errs.join('\n- ')}`);
   const z = PILOT_ZONES[zone];
+  // Slug sản phẩm có tiền tố riêng của mảng (cdl-, lveb-) nên không đụng sản phẩm Tubu; hai món khác tên nhưng cùng slug (bỏ dấu) sẽ gộp thành một nên bị chặn.
+  const slugs = items.map((it) => `${z.productSlugPrefix}${slugifyVi(it.name)}`);
+  const dup = slugs.find((s, i) => slugs.indexOf(s) !== i);
+  if (dup) throw new Error(`Danh sách món thử nghiệm không hợp lệ:\n- hai món có cùng slug "${dup}" (tên chỉ khác dấu hoặc viết hoa), đổi tên để không gộp thành một.`);
   return {
     zone,
     storefront: { slug: z.storefrontSlug, type: 'MERCHANT', isPartner: true, isPublished: false, title: z.title, warehouseCity: 'TP.HCM' },
@@ -99,6 +103,7 @@ export function buildPilotPlan(zone: PilotZone, items: readonly PilotItemInput[]
       zone === 'food' ? 'zones.food_enabled = true (giao diện Fresh-Market + nhãn "Giao bởi Chợ Deli")' : 'zones.flower_enabled = true (trang /hoa-tuoi và khu Hoa)',
       ...(zone === 'food' ? ['zones.cutoff_time = "HH:MM" (giờ chốt đơn trong ngày để giao ngày mai)'] : []),
       `Bật công khai gian hàng ${z.storefrontSlug} (isPublished) CHỈ sau khi chủ duyệt`,
+      'Kích hoạt món (isActive) bằng lệnh `--apply --activate` SAU khi các cờ trên đã bật: món tạo ra ở trạng thái TẮT nên không lộ ra danh sách/tìm kiếm trước đó',
     ],
   };
 }
@@ -117,7 +122,7 @@ export function pilotChecklist(zone: PilotZone): string {
     '3. Chủ duyệt kế hoạch (danh sách món, giá, ảnh) bằng văn bản trước khi ghi.',
     '4. Chỉ khi có lệnh của chủ: chạy lại với `--apply` trên DB THỬ trước (không phải PROD). Gian hàng được tạo ở chế độ KHÔNG công khai (isPublished false).',
     '5. Xem thử ở chế độ ẩn (đăng nhập quản trị): thẻ món, nhãn Chỉ giao TP.HCM, ' + (zone === 'food' ? 'lịch giao D+1 và giờ chốt' : 'khung giờ hoả tốc, lời chúc, SĐT người nhận') + '.',
-    '6. Bật cờ theo đúng thứ tự trong "flagChecklist" của kế hoạch, từng cờ một, kiểm sau mỗi cờ. Script không bao giờ ghi cờ.',
+    '6. Bật cờ theo đúng thứ tự trong "flagChecklist" của kế hoạch, từng cờ một, kiểm sau mỗi cờ. Script không bao giờ ghi cờ. Món tạo ra ở trạng thái TẮT (isActive false); sau khi cờ khu và isPublished đã bật, chạy lại `--apply --activate` để kích hoạt món.',
     '7. Việc khôi phục: tắt cờ khu và đặt lại isPublished false; dữ liệu thử nghiệm xoá được theo SKU (không đụng sản phẩm Tubu giao toàn quốc).',
     '8. Ghi nhận: không chạy script này trên PROD khi chưa có lệnh rõ của chủ.',
   ].join('\n');

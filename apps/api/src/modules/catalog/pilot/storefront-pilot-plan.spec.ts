@@ -65,6 +65,7 @@ describe('buildPilotPlan', () => {
     expect(f.slug).toBe('lveb-bo-hong-do');
     expect(f.brand).toBe('La Vie Est Belle');
     expect(buildPilotPlan('food', [food()]).products[0]!.slug.startsWith('lveb-')).toBe(false);
+    expect(buildPilotPlan('food', [food()]).products[0]!.slug.startsWith('cdl-')).toBe(true);
   });
   it('idempotent: cùng đầu vào cho đúng cùng kế hoạch (khoá theo slug gian hàng, slug sản phẩm, SKU), không ngẫu nhiên', () => {
     expect(JSON.stringify(buildPilotPlan('food', [food()]))).toBe(JSON.stringify(buildPilotPlan('food', [food()])));
@@ -85,5 +86,9 @@ describe('pilotChecklist', () => {
     const t = pilotChecklist('food');
     for (const k of ['dry-run', 'duyệt', 'Chỉ giao TP.HCM', 'D+1', 'khôi phục']) expect(t).toContain(k);
     expect(pilotChecklist('flower')).toContain('hoả tốc');
+  });
+
+  it('hai món khác SKU nhưng tên chỉ khác dấu/hoa (cùng slug) bị chặn, không gộp thành một sản phẩm', () => {
+    expect(() => buildPilotPlan('food', [food(), { ...food(), sku: 'CDL-RAU2', name: food().name.toUpperCase() }])).toThrow(/cùng slug/);
   });
 });

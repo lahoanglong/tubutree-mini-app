@@ -52,7 +52,7 @@ afterEach(() => {
 
 describe('ShortcutGrid web: hàng "Đổi rác lấy quà" + lưới 8 icon dịch vụ 2x4', () => {
   it('đúng 8 ô liên kết thật, thứ tự Thực phẩm, Hoa, Enzyme, Cẩm nang, Vườn Xanh, Đổi vỏ, Combo, Mã giảm giá khi bật khu; không nút "Thêm", không hộp thoại', () => {
-    mocks.cfg = { isLoaded: true, waste: { enabled: true }, zoneCards: [{ key: 'food', slug: 'a' }], flowerZoneEnabled: true };
+    mocks.cfg = { isLoaded: true, waste: { enabled: true }, zoneCards: [{ key: 'food', slug: 'a' }], foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' }, flowerZoneEnabled: true };
     const c = mount();
     expect(ids(c)).toEqual(['food', 'flower', 'enzyme', 'guides', 'garden', 'refill', 'combo', 'voucher']);
     expect(cells(c).every((el) => el.tagName === 'A' && el.getAttribute('href')?.startsWith('/'))).toBe(true);

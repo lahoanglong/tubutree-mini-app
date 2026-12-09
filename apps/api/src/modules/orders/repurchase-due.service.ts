@@ -13,6 +13,7 @@ import {
   newerScanResetsCycle,
   pickRepurchaseDue,
   repurchaseDueWindow,
+  foodWeeklyWindow,
   REPURCHASE_DUE_GATE_KEYS,
   scanAnchorDays,
   scanAnchorFrom,
@@ -167,6 +168,7 @@ export class RepurchaseDueService {
 
   private async find(userId: string, now: Date): Promise<RepurchaseDueItem | null> {
     const w = repurchaseDueWindow(now);
+    const food = foodWeeklyWindow(now);
     // Chặn dưới createdAt để đi qua index (userId, createdAt): đơn giao trong cửa sổ không thể đặt trước đó quá 60 ngày.
     const createdFloor = new Date(w.deliveredFrom.getTime() - 60 * 864e5);
     const rows = await this.prisma.$queryRaw<CandidateRow[]>`
@@ -188,6 +190,7 @@ export class RepurchaseDueService {
          AND o."placedForCustomer" = false
          AND o."paymentStatus"::text <> 'REFUNDED'
          AND ${NOT_PILOT_CLEANED_SQL}
+         AND (v.sku NOT LIKE 'CDL-%' OR (o."deliveredAt" >= ${food.deliveredFrom} AND o."deliveredAt" <= ${food.deliveredTo}))
          AND o."createdAt" >= ${createdFloor}
          AND o."deliveredAt" IS NOT NULL AND o."deliveredAt" >= ${w.deliveredFrom} AND o."deliveredAt" <= ${w.deliveredTo}
          AND oi."isGift" = false

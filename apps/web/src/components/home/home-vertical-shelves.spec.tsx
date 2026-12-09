@@ -49,7 +49,7 @@ describe('HomeVerticalShelves (kệ lướt ngang theo mảng)', () => {
     expect(mocks.get).toHaveBeenCalledWith('/products', { query: { q: 'enzyme', limit: 8 } });
   });
   it('bật khu Thực phẩm và Hoa: thêm hai kệ đúng thứ tự, mỗi kệ gọi đúng gian hàng', async () => {
-    mocks.cfg = { zoneCards: [{ key: 'food', slug: 'cho-deli' }], flowerZoneEnabled: true };
+    mocks.cfg = { zoneCards: [{ key: 'food', slug: 'cho-deli' }], foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' }, flowerZoneEnabled: true };
     const c = await mount();
     expect(shelves(c).map((x) => x.getAttribute('data-shelf'))).toEqual(['food', 'flower', 'enzyme']);
     expect(mocks.get).toHaveBeenCalledWith('/products', { query: { storefront: 'cho-deli', limit: 8 } });
@@ -58,7 +58,7 @@ describe('HomeVerticalShelves (kệ lướt ngang theo mảng)', () => {
     expect(c.querySelector('a[href="/hoa-tuoi"]')).not.toBeNull();
   });
   it('kệ Thực phẩm và Hoa ghi rõ luật giao hàng ở tiêu đề kệ và ở từng thẻ món; kệ Enzyme không ghi', async () => {
-    mocks.cfg = { zoneCards: [{ key: 'food', slug: 'cho-deli' }], flowerZoneEnabled: true };
+    mocks.cfg = { zoneCards: [{ key: 'food', slug: 'cho-deli' }], foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' }, flowerZoneEnabled: true };
     const c = await mount();
     const by = (id: string) => c.querySelector(`[data-shelf="${id}"]`)!;
     expect(by('food').textContent).toContain('Chỉ giao TP.HCM · Nay đặt, mai giao');
@@ -67,7 +67,7 @@ describe('HomeVerticalShelves (kệ lướt ngang theo mảng)', () => {
     expect(by('enzyme').textContent).not.toContain('Chỉ giao TP.HCM');
   });
   it('kệ không có món (tải xong rỗng) hoặc lỗi: không vẽ gì cho kệ đó, không làm hỏng kệ khác', async () => {
-    mocks.cfg = { zoneCards: [{ key: 'food', slug: 'cho-deli' }] };
+    mocks.cfg = { zoneCards: [{ key: 'food', slug: 'cho-deli' }], foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' } };
     mocks.get.mockImplementation(async (_p: string, o?: { query?: Record<string, unknown> }) => {
       if (o?.query?.storefront === 'cho-deli') throw new Error('x');
       return page(3);

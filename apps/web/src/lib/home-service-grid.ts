@@ -22,8 +22,9 @@ export interface ServiceCell {
  * Lưới 8 icon dịch vụ nhanh 2x4 của Trang chủ web (kiểu sàn): Thực phẩm, Hoa tươi, Enzyme, Cẩm nang, Vườn Xanh (game), Đổi vỏ Refill, Combo, Mã giảm giá.
  * Luôn đủ 8 ô và không ô chết: khu Thực phẩm hay Hoa chưa bật cờ thì ô đó nhường chỗ cho Giờ vàng hay Mua chung (lối vào đang chạy thật).
  */
-export function serviceGridCells(cfg: Pick<PublicConfig, 'zoneCards' | 'flowerZoneEnabled'>, opts: { gardenDot?: boolean; /** `false` = đã biết không có suất Giờ vàng nào có món: ô Giờ vàng nhường chỗ cho Giao định kỳ. */ flashLive?: boolean } = {}): ServiceCell[] {
-  const food = cfg.zoneCards?.some((c) => c.key === 'food') === true;
+export function serviceGridCells(cfg: Pick<PublicConfig, 'foodZone' | 'flowerZoneEnabled'>, opts: { gardenDot?: boolean; /** `false` = đã biết không có suất Giờ vàng nào có món: ô Giờ vàng nhường chỗ cho Giao định kỳ. */ flashLive?: boolean } = {}): ServiceCell[] {
+  // Cùng điều kiện với trang /thuc-pham (cần `foodZone`: khu bật, gian hàng Chợ Deli công khai và cờ Thực phẩm bật); nếu không bấm ô sẽ ra 404.
+  const food = !!cfg.foodZone;
   const flower = cfg.flowerZoneEnabled === true;
   return [
     food
