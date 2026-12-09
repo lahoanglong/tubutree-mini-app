@@ -20,7 +20,7 @@ vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => null, useAuth: () 
 vi.mock('@/lib/use-flash-sales', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/use-flash-sales')>()), useActiveFlashSales: () => [] }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }), usePathname: () => '/' }));
 const routeState = vi.hoisted(() => ({ pending: new Set<string>() }));
-vi.mock('@/lib/route-map', () => ({ isWebRouteReady: (p: string) => !routeState.pending.has(p) }));
+vi.mock('@/lib/route-map', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/route-map')>()), isWebRouteReady: (p: string) => !routeState.pending.has(p) }));
 
 import HomeView from './home-view-client';
 import { homeBlockOrder } from './home-blocks';
@@ -48,7 +48,15 @@ const CATEGORIES = [{ id: 'c-goi', parentId: null, name: 'Dầu gội', slug: 'd
 type Handler = (query?: Record<string, unknown>) => unknown;
 let routes: Record<string, Handler>;
 const calls = (path: string) => mocks.get.mock.calls.filter(([p]) => p === path);
-const productCalls = () => calls('/products').map(([, o]) => (o as { query: Record<string, unknown> }).query);
+// Không tính các kệ theo mảng (Enzyme, Thực phẩm, Hoa: có `q` hay `storefront`, không `seed`): spec này đo kệ Bán chạy và lưới Gợi ý.
+const productCalls = () =>
+  calls('/products')
+    .map(([, o]) => (o as { query: Record<string, unknown> }).query)
+    .filter((q) => q.q === undefined && q.storefront === undefined);
+const shelfCalls = () =>
+  calls('/products')
+    .map(([, o]) => (o as { query: Record<string, unknown> }).query)
+    .filter((q) => q.q !== undefined || q.storefront !== undefined);
 
 let mounted: Rendered | null = null;
 const mount = async (ui = <HomeView />) => {
@@ -99,6 +107,28 @@ beforeEach(() => {
 afterEach(() => {
   mounted?.unmount();
   mounted = null;
+});
+
+describe('HomeView — kệ theo mảng và Cẩm nang trên lưới Gợi ý', () => {
+  it('có kệ Enzyme (8 món) và gọi bài Cẩm nang 4 bài; không có khối này trong thứ tự homeBlockOrder (không phải khối đếm trong trần 9)', async () => {
+    const container = await mount();
+    expect(shelfCalls()).toContainEqual({ q: 'enzyme', limit: 8 });
+    expect(calls('/articles').length).toBeGreaterThan(0);
+    expect(container.querySelector('[data-testid="home-more-shelves"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="home-more-shelves"]')!.hasAttribute('data-home-block')).toBe(false);
+    const order = [...container.querySelectorAll('[data-home-block]')].map((e) => e.getAttribute('data-home-block'));
+    expect(order.at(-1)).toBe('suggest');
+  });
+
+  it('khối Game: thẻ Quiz là khối riêng đứng trước các kệ theo mảng và Cẩm nang, đúng một lần; thẻ chen trong lưới Gợi ý không còn là Quiz', async () => {
+    const container = await mount();
+    const more = container.querySelector('[data-testid="home-more-shelves"]')!;
+    const game = more.querySelector('[data-testid="home-game-block"]')!;
+    expect(game.querySelectorAll('[data-testid="home-quiz-card"]')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-testid="home-quiz-card"]')).toHaveLength(1);
+    const shelf = more.querySelector('[data-testid="home-vertical-shelf"]');
+    if (shelf) expect(game.compareDocumentPosition(shelf) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
 
 describe('HomeView — thứ tự khối (9 khối, một lưới gợi ý)', () => {
@@ -235,18 +265,18 @@ describe('HomeView — nội dung các khối', () => {
 
   const suggestItems = (c: HTMLElement) => Array.from(region(c, 'Gợi ý cho bạn')!.querySelectorAll<HTMLElement>('[data-testid="catalog-grid"] > li'));
 
-  it('ngày chẵn: Chẩn đoán tổ ấm chen trong lưới Gợi ý ngay sau 8 thẻ đầu (không còn là khối riêng), có h2 và nút Bắt đầu, chưa gọi API sản phẩm hay quà', async () => {
+  it('ngày chẵn: Chẩn đoán tổ ấm KHÔNG còn chen trong lưới Gợi ý (đã thành khối Game riêng), thẻ chen vẫn đứng sau 8 thẻ đầu, trải hết bề ngang', async () => {
     const c = await mount(<HomeView initial={{ suggest: SUGGEST_PAGE(), suggestSeed: '20261102' }} />);
     expect(blockOrder(c)).not.toContain('quiz');
-    expect(blockOrder(c)).not.toContain('community');
+    const feed = region(c, 'Gợi ý cho bạn')!;
+    expect(feed.querySelector('[data-testid="home-quiz-card"]')).toBeNull();
+    expect(feed.textContent).not.toContain('Chẩn đoán tổ ấm');
     const items = suggestItems(c);
     const at = items.findIndex((li) => li.dataset.testid === 'suggest-interleave');
     expect(at).toBe(HOME_INTERLEAVE_AFTER);
-    // Điện thoại: lô đầu của lưới là `SUGGEST_FIRST_RENDER` thẻ, thẻ chen khép lô đó; thẻ sau hiện khi khách cuộn tới.
     expect(items.length).toBe(SUGGEST_FIRST_RENDER + 1);
-    expect(items[at]!.querySelector('h2')!.textContent).toBe('Chẩn đoán tổ ấm');
-    expect(items[at]!.querySelector('button')!.textContent).toBe('Bắt đầu');
     expect(items[at]!.style.gridColumn).toBe('1 / -1');
+    expect(c.querySelectorAll('[data-testid="home-quiz-card"]')).toHaveLength(1);
     expect(productCalls().some((q) => q.limit === 40)).toBe(false);
     expect(calls('/game/home-quiz/complete')).toEqual([]);
   });
@@ -354,28 +384,29 @@ describe('HomeView — HubLayout cho máy tính', () => {
     expect(blockOrder(c)).not.toContain('banner');
   });
 
-  it('Bento Hub hiện ở cả máy tính lẫn điện thoại (không bị md:hidden che ở md+): hàng Đổi rác + 3 lối vào khi chưa có suất Giờ vàng, thẻ Giờ vàng chỉ hiện khi có', async () => {
+  it('lưới dịch vụ hiện ở cả máy tính lẫn điện thoại (không bị md:hidden che ở md+): hàng Đổi rác + 8 ô; chưa có suất Giờ vàng thì ô đầu là Giao định kỳ, Giờ vàng chỉ hiện khi có', async () => {
     const c = await mount();
     const section = block(c, 'shortcuts').querySelector('section');
     expect(section?.className ?? '').not.toContain('md:hidden');
-    const ids = Array.from(block(c, 'shortcuts').querySelectorAll<HTMLElement>('[data-pillar]')).map((el) => el.dataset.pillar);
-    expect(ids).toEqual(['recycle', 'garden', 'groupBuy', 'subscription']);
+    expect(block(c, 'shortcuts').querySelector('[data-pillar="recycle"]')).not.toBeNull();
+    const ids = Array.from(block(c, 'shortcuts').querySelectorAll<HTMLElement>('[data-service]')).map((el) => el.dataset.service);
+    expect(ids).toEqual(['subscription', 'groupBuy', 'enzyme', 'guides', 'garden', 'refill', 'combo', 'voucher']);
   });
 
   it('có suất Giờ vàng sắp tới: ô Giờ vàng quay lại đầu lưới', async () => {
     routes['/flash-sales/upcoming'] = () => [{ itemId: 'u1', variationId: 'vu', productSlug: 'u', productName: 'Sắp tới', thumbnail: null, retailPrice: 100000, flashPrice: 80000, startAt: new Date(Date.now() + 3_600_000).toISOString(), reminded: false }];
     const c = await mount();
-    expect(Array.from(block(c, 'shortcuts').querySelectorAll<HTMLElement>('[data-pillar]')).map((el) => el.dataset.pillar)).toEqual(['recycle', 'retail', 'garden', 'groupBuy']);
+    expect(Array.from(block(c, 'shortcuts').querySelectorAll<HTMLElement>('[data-service]')).map((el) => el.dataset.service)).toEqual(['flash', 'groupBuy', 'enzyme', 'guides', 'garden', 'refill', 'combo', 'voucher']);
   });
 
   it('máy chủ đã hỏi suất đang chạy và sắp mở: hàng lối tắt giữ đúng quyết định của HTML đầu suốt lượt xem, không đổi theo câu trả lời về sau ở trình duyệt', async () => {
     routes['/flash-sales/upcoming'] = () => [{ itemId: 'u1', variationId: 'vu', productSlug: 'u', productName: 'Sắp tới', thumbnail: null, retailPrice: 100000, flashPrice: 80000, startAt: new Date(Date.now() + 3_600_000).toISOString(), reminded: false }];
     const none = await mount(<HomeView initial={{ flash: [], flashUpcomingCount: 0 }} />);
-    expect(block(none, 'shortcuts').querySelector('[data-pillar="retail"]')).toBeNull();
+    expect(block(none, 'shortcuts').querySelector('[data-service="flash"]')).toBeNull();
     mounted?.unmount();
     routes['/flash-sales/upcoming'] = () => [];
     const some = await mount(<HomeView initial={{ flash: [], flashUpcomingCount: 2 }} />);
-    expect(block(some, 'shortcuts').querySelector('[data-pillar="retail"]')).not.toBeNull();
+    expect(block(some, 'shortcuts').querySelector('[data-service="flash"]')).not.toBeNull();
   });
 });
 

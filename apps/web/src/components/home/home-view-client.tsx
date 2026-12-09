@@ -9,9 +9,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { meSummaryQuery } from '@tubutree/app-core/api/me-summary';
 import { categoriesQuery } from '@tubutree/app-core/queries/catalog';
 import { flashUpcomingQuery } from '@tubutree/app-core/queries/flash-sale';
-import { HOME_CONTEXT_HEIGHT, HOME_SETTLING_HEIGHTS, homeContextBlockName, homeInterleaveCard, homeKeptOrder, homeRenderOrder, writeFlashHint, type HomeRenderBlock } from '@tubutree/app-core/home-layout';
-import { vnDateSeed } from '@tubutree/app-core/home-suggest';
-import { serverNow } from '@tubutree/app-core/server-clock';
+import { HOME_CONTEXT_HEIGHT, HOME_SETTLING_HEIGHTS, homeContextBlockName, homeKeptOrder, homeRenderOrder, writeFlashHint, type HomeRenderBlock } from '@tubutree/app-core/home-layout';
 import { reelItems } from '@tubutree/app-core/commerce/story-reel';
 import { categoryEntries } from '@/lib/browse-categories';
 import { useAuth } from '@/lib/auth-context';
@@ -48,6 +46,9 @@ import { HomeEditorialHero } from './home-editorial-hero';
 import { HomeStories } from './home-stories';
 import { ShortcutGrid } from './shortcut-grid';
 import { SuggestFeed } from './suggest-feed';
+import { HomeGuides } from './home-guides';
+import { HomeGameRow } from './home-game-row';
+import { HomeVerticalShelves } from './home-vertical-shelves';
 import { useHomeTodoQueries } from './todo-strip';
 import { HomeSettlingSkeleton } from './home-settling';
 import { HomeSeasonSlot } from './home-season-slot';
@@ -143,9 +144,6 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
   useEffect(() => {
     if (flashSettledEmpty) writeFlashHint(browserStorage(), false);
   }, [flashSettledEmpty]);
-  // Chốt một lần mỗi lần mở, cùng hạt giống mà lưới Gợi ý dùng: thẻ chen không đổi giữa chừng khi qua nửa đêm.
-  const [daySeed] = useState(() => initial.suggestSeed ?? vnDateSeed(serverNow()));
-
   // HTML đầu đã là bố cục khách mới: giữ nguyên thứ tự đó suốt lượt xem này, cả khi hẹn giờ đã nhả khung chờ mà loại khách vẫn "chưa biết"
   // (mạng chậm) lẫn khi đã biết là khách cũ (Mua lại chen ngay trên lưới Gợi ý, xem `homeKeptOrder`), để nội dung đã vẽ không biến mất hay bị đẩy xuống.
   const order = startedNew ? homeKeptOrder(kind) : homeRenderOrder(kind, settling);
@@ -234,7 +232,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
           exclude={shelves.seen}
           // Dải "Khách hàng sống xanh" là dải bằng chứng xã hội duy nhất của Trang chủ (W47): Góc Sống Xanh bật và đủ đánh giá ảnh đã duyệt thì đứng chỗ thẻ
           // chen mỗi ngày, không thì thẻ của ngày (Chẩn đoán tổ ấm hoặc Cộng đồng).
-          interleave={<GreenCornerStrip fallback={homeInterleaveCard(daySeed) === 'quiz' ? <HomeQuizCard /> : <CommunityPreview />} />}
+          interleave={<GreenCornerStrip fallback={<CommunityPreview />} />}
         />
       </DeferUntilNear>
     ),
@@ -251,6 +249,21 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
       </div>
     );
   };
+  // Kệ lướt ngang theo mảng (Thực phẩm, Hoa tươi, Enzyme) và Cẩm nang nổi bật đứng ngay trên lưới Gợi ý, dưới màn đầu nên tải lười (không có trong HTML đầu, không giữ chỗ:
+  // chưa có gì để chờ ở màn đầu). Khối ngắn (tối đa 8 món mỗi kệ, 4 bài), lưới Gợi ý phía dưới chỉ còn 10 món rồi "Xem thêm".
+  const moreShelves = (
+    <div key="more-shelves" data-testid="home-more-shelves">
+      <DeferUntilNear placeholderStyle={{ height: 0 }}>
+        {/* Khối Game: Quiz đoán nhanh nhận Điểm Xanh (trước đây chỉ chen trong lưới Gợi ý vài ngày); điểm danh và Vườn Xanh ở lưới 8 icon phía trên. */}
+        <div data-testid="home-game-block" style={{ marginTop: 'var(--space-block)' }}>
+          <HomeQuizCard />
+          <HomeGameRow />
+        </div>
+        <HomeVerticalShelves />
+        <HomeGuides />
+      </DeferUntilNear>
+    </div>
+  );
   // Ô tìm (dính) đứng ngoài lưới: nó phải là con trực tiếp của trang thì `sticky` mới bám theo cuộn.
   const head: readonly HomeRenderBlock[] = order.filter((id) => id === 'search');
   const rest = order.filter((id) => id !== 'search' && id !== 'context');
@@ -266,7 +279,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
         </>
       }
     >
-      {rest.map(wrap)}
+      {rest.flatMap((id) => (id === 'suggest' ? [moreShelves, wrap(id)] : [wrap(id)]))}
     </HubLayout>
   );
 

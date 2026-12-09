@@ -3,6 +3,8 @@ import type { CategoryDTO } from './api/catalog';
 /** Gợi ý hôm nay dừng ở chừng này món (điện thoại) rồi mời vào Danh mục; máy tính dừng sớm hơn và có nút "Xem thêm". */
 export const SUGGEST_MAX = 100;
 export const SUGGEST_MAX_DESKTOP = 48;
+/** Trang chủ web (kiểu sàn: kệ ngắn rồi "Xem thêm"): gợi ý dừng cứng ở chừng này món ở MỌI khổ, hết thì nút dẫn vào trang sản phẩm, không cuộn vô tận. Mini App chưa dùng (giữ SUGGEST_MAX). */
+export const SUGGEST_HOME_CAP = 10;
 /** Số chip danh mục ngoài "Tất cả". */
 export const SUGGEST_CHIP_MAX = 4;
 

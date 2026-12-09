@@ -1,12 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { smartPush } from '@/lib/root-link-guard';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { homeCopy } from '@tubutree/app-core/home-copy';
 import { HOME_INTERLEAVE_AFTER, mergeSuggestions, SUGGEST_FIRST_RENDER, SUGGEST_FIRST_RENDER_WIDE, SUGGEST_PAGE_SIZE } from '@tubutree/app-core/home-layout';
-import { suggestLimit, vnDateSeed } from '@tubutree/app-core/home-suggest';
+import { SUGGEST_HOME_CAP, vnDateSeed } from '@tubutree/app-core/home-suggest';
 import { fetchCatalog, fetchForYou, type PageResponse, type ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -19,16 +19,6 @@ import { HomeBlockError } from './home-block-error';
 
 /** Nút cuối lưới rộng 10rem (nửa khối ở khổ rất hẹp): chữ ngắn ("Xem thêm") không ra nút bé tí giữa khoảng trắng. */
 const MORE_BUTTON = { minWidth: 'min(50%, 10rem)' } as const;
-
-// Từ lg lưới 5–6 cột và có thanh đầu trang đủ lối vào Danh mục: dừng ở 48 món (đủ 8 hàng 6 cột) rồi mời "Xem thêm" ở trang sản phẩm.
-const DESKTOP_QUERY = '(min-width: 1024px)';
-const subscribeDesktop = (cb: () => void) => {
-  if (typeof window.matchMedia !== 'function') return () => {};
-  const mq = window.matchMedia(DESKTOP_QUERY);
-  mq.addEventListener('change', cb);
-  return () => mq.removeEventListener('change', cb);
-};
-const isDesktop = () => typeof window.matchMedia === 'function' && window.matchMedia(DESKTOP_QUERY).matches;
 
 export interface SuggestFeedProps {
   /** Trang 1 do server dựng sẵn trong HTML (SEO); xếp theo `seed`. */
@@ -69,12 +59,11 @@ function SuggestGrid({ items, interleave }: { items: readonly ProductCardData[];
 /**
  * "Gợi ý cho bạn" (W47, bản web của `suggest-feed.tsx` ở Mini App): MỘT lưới cuộn dần ở cuối Trang chủ; duyệt theo thương hiệu nằm ở thanh chip dưới Danh mục. Thứ tự xoay
  * theo ngày Việt Nam (`seed`): cuộn, quay lại, mở lại trong ngày không xáo lưới, sang ngày khác thì đổi. Khách đã đăng nhập thấy gợi ý cá nhân lên đầu.
- * Dừng ở `SUGGEST_MAX` món (máy tính `SUGGEST_MAX_DESKTOP`) rồi mời vào trang sản phẩm: cuộn vô tận không có đáy làm khách mất đường tới chân trang.
+ * Dừng cứng ở `SUGGEST_HOME_CAP` món ở mọi khổ rồi mời "Xem thêm" vào trang sản phẩm (kiểu sàn: kệ ngắn): cuộn vô tận không có đáy làm khách mất đường tới chân trang.
  */
 export function SuggestFeed({ initial, seed: serverSeed, exclude, interleave }: SuggestFeedProps) {
   const router = useRouter();
   const authed = useAuthPhase() === 'authenticated';
-  const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, () => false);
   // Từ md lưới từ 3 cột: lần mở đầu vẽ `SUGGEST_FIRST_RENDER_WIDE` thẻ. HTML server là bản điện thoại; thẻ thêm sau hydrate nằm dưới thẻ chen, dưới màn đầu.
   const wide = useMediaQuery(MD_UP);
   // Chốt một lần mỗi lần mở: qua nửa đêm giữa chừng không đổi thứ tự dưới chân khách.
@@ -90,9 +79,8 @@ export function SuggestFeed({ initial, seed: serverSeed, exclude, interleave }: 
   });
   const personal = authed ? (forYou.data ?? []) : [];
   const fresh = mergeSuggestions(personal, (pages.data?.pages ?? []).map((p) => p.data)).filter((p) => !exclude.has(p.slug));
-  const { max } = suggestLimit(fresh.length, desktop);
-  const capped = fresh.length >= max;
-  const items = capped ? fresh.slice(0, max) : fresh;
+  const capped = fresh.length >= SUGGEST_HOME_CAP;
+  const items = capped ? fresh.slice(0, SUGGEST_HOME_CAP) : fresh;
   const loadingFirst = pages.isLoading || (authed && forYou.isPending && !pages.data);
   // Dựng dần (`SUGGEST_FIRST_RENDER`).
   const first = wide ? SUGGEST_FIRST_RENDER_WIDE : SUGGEST_FIRST_RENDER;
@@ -156,7 +144,7 @@ export function SuggestFeed({ initial, seed: serverSeed, exclude, interleave }: 
                 {homeCopy.suggest.more}
               </Button>
             </div>
-          ) : capped && desktop ? (
+          ) : capped ? (
             <div style={{ display: 'flex', justifyContent: 'center', padding: 'var(--space-stack-md) 0' }}>
               <Button variant="secondary" onPress={toBrowse} style={MORE_BUTTON}>
                 {homeCopy.suggest.more}

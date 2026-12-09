@@ -12,7 +12,7 @@ vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => 'authenticated', useAut
 vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => null, useAuth: () => ({ user: { id: 'u1', fullName: 'Lan', pointsBalance: 0 } }) }));
 vi.mock('@/lib/use-flash-sales', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/use-flash-sales')>()), useActiveFlashSales: () => [] }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock('@/lib/route-map', () => ({ isWebRouteReady: () => true }));
+vi.mock('@/lib/route-map', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/route-map')>()), isWebRouteReady: () => true }));
 
 import HomeView from './home-view';
 import { coreHttp } from '@/lib/core-http';
