@@ -14,6 +14,7 @@ const NOT_CUSTOMER_PRICE: Record<string, string> = {
   'app/quet-ma/claim-history.tsx': 'lịch sử mã giảm giá: mã hết hạn gạch tên mã, không phải giá',
   'components/admin/dealer-price-history-tab.tsx': 'màn nhân viên',
   'components/admin/merchant-fulfilment-tab.tsx': 'màn nhân viên',
+  'app/admin/pricing-preview-card.tsx': 'màn ADMIN xem trước: hiện giá gạch của khách đã đăng nhập để so, không phải giá khách chưa đăng nhập thấy',
   'components/admin/merchant-products-tab.tsx': 'màn nhân viên',
   'components/admin/support-chat/conversation-detail.tsx': 'màn nhân viên',
   'components/dealer/price-tab.tsx': 'màn đại lý đã đăng nhập, bảng giá sỉ riêng của họ',

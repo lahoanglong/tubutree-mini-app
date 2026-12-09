@@ -65,6 +65,7 @@ describe('ds-shop-guard (web)', () => {
       'app/quet-ma/claim-history.tsx', // số điểm của đơn sàn đã huỷ bị gạch, như Mini `pages/external-points.tsx`
       'app/merchant/settlement-tab.tsx',
       'components/dealer/price-tab.tsx', // bảng giá đại lý
+      'app/admin/pricing-preview-card.tsx', // màn ADMIN xem trước giá, không phải thẻ sản phẩm
       'components/admin/merchant-products-tab.tsx',
       'components/admin/merchant-fulfilment-tab.tsx',
       'components/admin/dealer-price-history-tab.tsx',
