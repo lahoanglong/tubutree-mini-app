@@ -17,10 +17,10 @@ const base = { title: 'Combo giặt sạch', pct: 10, total: 374000, comboTotal:
 const MOUNT = (ui: Parameters<typeof render>[0]): ParentNode => render(ui).container;
 
 describe('ComboCard', () => {
-  it('3 món: nhãn Combo -10%, Tiết kiệm 36.700đ, nút thêm cả combo có tên đọc đủ và gọi onAddAll một lần', () => {
+  it('3 món: Tiết kiệm 36.700đ (không nhãn Combo -n%), nút thêm cả combo có tên đọc đủ và gọi onAddAll một lần', () => {
     const onAddAll = vi.fn();
     render(<ComboCard {...base} items={items(3)} onAddAll={onAddAll} />);
-    expect(screen.getByText('Combo -10%')).toBeVisible();
+    expect(screen.queryByText(/Combo -/)).toBeNull();
     expect(screen.getByText('Tiết kiệm 36.700đ')).toBeVisible();
     expect(screen.getByText('Mua cả bộ')).toBeVisible();
     const btn = screen.getByRole('button', { name: 'Thêm cả combo Combo giặt sạch, 3 món, 337.300đ' });
@@ -46,13 +46,13 @@ describe('ComboCard', () => {
     expect(screen.getByTestId('combo-more').style.fontVariantNumeric).toBe('tabular-nums');
   });
 
-  it('5 món: đúng 3 ảnh và ô "+2", danh sách vẫn đủ 5 mục có tên', () => {
+  it('5 món: đúng 3 ảnh, ô "+2" và danh sách tên tối đa 3 dòng (tên đọc vẫn nói Gồm 5 món)', () => {
     render(<ComboCard {...base} items={items(5)} onAddAll={() => {}} />);
     expect(screen.getAllByTestId('combo-thumb')).toHaveLength(3);
     expect(screen.getByTestId('combo-more')).toHaveTextContent('+2');
     const list = screen.getByRole('list', { name: 'Gồm 5 món' });
-    expect(list.querySelectorAll('li')).toHaveLength(5);
-    expect(list).toHaveTextContent('Sản phẩm số 5');
+    expect(list.querySelectorAll('li')).toHaveLength(3);
+    expect(list).not.toHaveTextContent('Sản phẩm số 4');
   });
 
   it('3 món trở xuống: không ô "+n"', () => {
@@ -79,9 +79,9 @@ describe('ComboCard', () => {
     expect(screen.queryByText(/Tiết kiệm/)).toBeNull();
   });
 
-  it('có tiết kiệm thì nhãn Combo -n% và dòng Tiết kiệm đi cùng nhau', () => {
+  it('mức tiết kiệm chỉ nói MỘT lần: dòng Tiết kiệm, không nhãn Combo -n% cạnh tiêu đề', () => {
     render(<ComboCard {...base} items={items(2)} onAddAll={() => {}} />);
-    expect(screen.getByText('Combo -10%')).toBeInTheDocument();
+    expect(screen.queryByText(/Combo -/)).toBeNull();
     expect(screen.getByText(/Tiết kiệm/)).toBeInTheDocument();
   });
 

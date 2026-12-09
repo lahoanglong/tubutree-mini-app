@@ -168,7 +168,7 @@ describe('GiftCombosView (/bo-qua-tang)', () => {
     const text = c.querySelector('[data-testid="gift-combos-list"]')!.textContent!;
     expect(text).toContain('Tiết kiệm 30.000đ');
     expect(text).toContain('175.000đ');
-    expect(text).toContain('Combo -14%');
+    expect(text).not.toContain('Combo -');
     // Giỏ cắt phần giảm theo dòng, không theo %: thẻ không ghi giá trong bộ của từng món.
     expect(c.querySelectorAll('[data-testid="combo-item-price"]')).toHaveLength(0);
   });

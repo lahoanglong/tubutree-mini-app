@@ -20,10 +20,10 @@ const btn = (name: RegExp | string) =>
 const q = (id: string) => document.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`);
 
 describe('ComboCard (web)', () => {
-  it('3 món: nhãn, Tiết kiệm, giá, nút có tên đọc đủ và gọi onAddAll một lần', () => {
+  it('3 món: Tiết kiệm (không nhãn Combo -n%), giá, nút có tên đọc đủ và gọi onAddAll một lần', () => {
     const onAddAll = vi.fn();
     mount(<ComboCard {...base} items={items(3)} onAddAll={onAddAll} />);
-    expect(text()).toContain('Combo -10%');
+    expect(text()).not.toContain('Combo -');
     expect(text()).toContain('Tiết kiệm 36.700đ');
     expect(text()).toContain('337.300đ');
     expect(text()).toContain('374.000đ');
@@ -40,12 +40,12 @@ describe('ComboCard (web)', () => {
     expect(q('combo-more')[0]!.style.fontVariantNumeric).toBe('tabular-nums');
   });
 
-  it('5 món: 3 ảnh và ô "+2", danh sách đủ 5 mục; 3 món: không ô "+n"', () => {
+  it('5 món: 3 ảnh, ô "+2", danh sách tên tối đa 3 dòng; 3 món: không ô "+n"', () => {
     const a = mount(<ComboCard {...base} items={items(5)} onAddAll={() => {}} />);
     expect(q('combo-thumb')).toHaveLength(3);
     expect(q('combo-more')[0]!.textContent).toBe('+2');
     const list = document.querySelector('ul[aria-label="Gồm 5 món"]')!;
-    expect(list.querySelectorAll('li')).toHaveLength(5);
+    expect(list.querySelectorAll('li')).toHaveLength(3);
     a.unmount();
     mount(<ComboCard {...base} items={items(3)} onAddAll={() => {}} />);
     expect(q('combo-more')).toHaveLength(0);
@@ -69,9 +69,9 @@ describe('ComboCard (web)', () => {
     expect(text()).not.toContain('Tiết kiệm');
   });
 
-  it('có tiết kiệm thì nhãn Combo -n% và dòng Tiết kiệm đi cùng nhau', () => {
+  it('mức tiết kiệm chỉ nói MỘT lần: dòng Tiết kiệm, không nhãn Combo -n% cạnh tiêu đề', () => {
     mount(<ComboCard {...base} items={items(2)} onAddAll={() => {}} />);
-    expect(text()).toContain('Combo -10%');
+    expect(text()).not.toContain('Combo -');
     expect(text()).toContain('Tiết kiệm');
   });
 

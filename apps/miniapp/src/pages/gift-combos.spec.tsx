@@ -146,7 +146,7 @@ describe('GiftCombosPage (Mini App)', () => {
     const list = await screen.findByTestId('gift-combos-list');
     expect(list.textContent).toContain('Tiết kiệm 30.000đ');
     expect(list.textContent).toContain('175.000đ');
-    expect(list.textContent).toContain('Combo -14%');
+    expect(list.textContent).not.toContain('Combo -');
     // Giỏ cắt phần giảm theo dòng, không theo %: thẻ không ghi giá trong bộ của từng món.
     expect(screen.queryAllByTestId('combo-item-price')).toHaveLength(0);
   });
