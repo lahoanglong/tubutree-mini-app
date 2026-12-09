@@ -48,6 +48,8 @@ import { HomeEditorialHero } from './home-editorial-hero';
 import { HomeStories } from './home-stories';
 import { ShortcutGrid } from './shortcut-grid';
 import { SuggestFeed } from './suggest-feed';
+import { HomeGuides } from './home-guides';
+import { HomeVerticalShelves } from './home-vertical-shelves';
 import { useHomeTodoQueries } from './todo-strip';
 import { HomeSettlingSkeleton } from './home-settling';
 import { HomeSeasonSlot } from './home-season-slot';
@@ -251,6 +253,16 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
       </div>
     );
   };
+  // Kệ lướt ngang theo mảng (Thực phẩm, Hoa tươi, Enzyme) và Cẩm nang nổi bật đứng ngay trên lưới Gợi ý, dưới màn đầu nên tải lười (không có trong HTML đầu, không giữ chỗ:
+  // chưa có gì để chờ ở màn đầu). Khối ngắn (tối đa 8 món mỗi kệ, 4 bài), lưới Gợi ý phía dưới chỉ còn 10 món rồi "Xem thêm".
+  const moreShelves = (
+    <div key="more-shelves" data-testid="home-more-shelves">
+      <DeferUntilNear placeholderStyle={{ height: 0 }}>
+        <HomeVerticalShelves />
+        <HomeGuides />
+      </DeferUntilNear>
+    </div>
+  );
   // Ô tìm (dính) đứng ngoài lưới: nó phải là con trực tiếp của trang thì `sticky` mới bám theo cuộn.
   const head: readonly HomeRenderBlock[] = order.filter((id) => id === 'search');
   const rest = order.filter((id) => id !== 'search' && id !== 'context');
@@ -266,7 +278,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
         </>
       }
     >
-      {rest.map(wrap)}
+      {rest.flatMap((id) => (id === 'suggest' ? [moreShelves, wrap(id)] : [wrap(id)]))}
     </HubLayout>
   );
 

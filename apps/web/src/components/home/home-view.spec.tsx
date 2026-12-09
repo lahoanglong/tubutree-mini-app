@@ -20,7 +20,7 @@ vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => null, useAuth: () 
 vi.mock('@/lib/use-flash-sales', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/use-flash-sales')>()), useActiveFlashSales: () => [] }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }), usePathname: () => '/' }));
 const routeState = vi.hoisted(() => ({ pending: new Set<string>() }));
-vi.mock('@/lib/route-map', () => ({ isWebRouteReady: (p: string) => !routeState.pending.has(p) }));
+vi.mock('@/lib/route-map', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/route-map')>()), isWebRouteReady: (p: string) => !routeState.pending.has(p) }));
 
 import HomeView from './home-view-client';
 import { homeBlockOrder } from './home-blocks';
@@ -48,7 +48,15 @@ const CATEGORIES = [{ id: 'c-goi', parentId: null, name: 'Dầu gội', slug: 'd
 type Handler = (query?: Record<string, unknown>) => unknown;
 let routes: Record<string, Handler>;
 const calls = (path: string) => mocks.get.mock.calls.filter(([p]) => p === path);
-const productCalls = () => calls('/products').map(([, o]) => (o as { query: Record<string, unknown> }).query);
+// Không tính các kệ theo mảng (Enzyme, Thực phẩm, Hoa: có `q` hay `storefront`, không `seed`): spec này đo kệ Bán chạy và lưới Gợi ý.
+const productCalls = () =>
+  calls('/products')
+    .map(([, o]) => (o as { query: Record<string, unknown> }).query)
+    .filter((q) => q.q === undefined && q.storefront === undefined);
+const shelfCalls = () =>
+  calls('/products')
+    .map(([, o]) => (o as { query: Record<string, unknown> }).query)
+    .filter((q) => q.q !== undefined || q.storefront !== undefined);
 
 let mounted: Rendered | null = null;
 const mount = async (ui = <HomeView />) => {
@@ -99,6 +107,18 @@ beforeEach(() => {
 afterEach(() => {
   mounted?.unmount();
   mounted = null;
+});
+
+describe('HomeView — kệ theo mảng và Cẩm nang trên lưới Gợi ý', () => {
+  it('có kệ Enzyme (8 món) và gọi bài Cẩm nang 4 bài; không có khối này trong thứ tự homeBlockOrder (không phải khối đếm trong trần 9)', async () => {
+    const container = await mount();
+    expect(shelfCalls()).toContainEqual({ q: 'enzyme', limit: 8 });
+    expect(calls('/articles').length).toBeGreaterThan(0);
+    expect(container.querySelector('[data-testid="home-more-shelves"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="home-more-shelves"]')!.hasAttribute('data-home-block')).toBe(false);
+    const order = [...container.querySelectorAll('[data-home-block]')].map((e) => e.getAttribute('data-home-block'));
+    expect(order.at(-1)).toBe('suggest');
+  });
 });
 
 describe('HomeView — thứ tự khối (9 khối, một lưới gợi ý)', () => {
