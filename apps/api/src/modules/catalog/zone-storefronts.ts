@@ -45,6 +45,12 @@ export function zoneStorefrontIds(value: unknown): string[] {
   return [...out];
 }
 
+/** Mã gian hàng của MỘT khu (food, gifts, flower). Giá trị hỏng đọc như rỗng. */
+export function zoneIdsOfZone(value: unknown, zone: string): string[] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
+  return idsOf((value as Record<string, unknown>)[zone]) ?? [];
+}
+
 /** Write rule: an object with only `food` / `gifts` / `flower`, each a storefront id (or a short list of ids) or empty. */
 export const ZONE_JSON_RULES: Record<string, (value: unknown) => string | null> = {
   [ZONES_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),

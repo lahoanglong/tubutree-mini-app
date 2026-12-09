@@ -780,6 +780,9 @@ export function adminShellDefaults(api: MockApi): void {
   // Thẻ "Hệ thống cần xem" ở Hôm nay (chỉ ADMIN) hỏi Sức khoẻ; mặc định không có sự cố nên thẻ ẩn.
   api.fallback('GET', '/admin/ops/health', { generatedAt: '2026-10-28T03:00:00.000Z', problems: [], cronJobs: [] });
   api.fallback('GET', '/me/loyalty/member-card', { posCreditEnabled: true });
+  // Thử nghiệm nội bộ khu Thực phẩm/Hoa: PROD cờ tắt thì mọi người xem nhận không có quyền và không có khu nào.
+  api.fallback('GET', '/zones/internal-preview', { eligible: false, zones: [] });
+  api.fallback('GET', '/zones/internal-preview/:param/products', { data: [], page: 1, limit: 24, total: 0, totalPages: 0 });
 }
 
 // ─────────────────────────── Dữ liệu mẫu dùng chung ───────────────────────────
