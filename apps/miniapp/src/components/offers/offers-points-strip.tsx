@@ -31,12 +31,12 @@ export function OffersPointsStrip({ loyalty }: { loyalty: PointsStripQuery }) {
   return (
     <section aria-label={homeCopy.offers.pointsTitle} style={{ padding: '12px 16px 0' }}>
       <div
-        className="tubu-hero-grad"
         style={{
           padding: '12px 16px',
-          color: 'var(--color-text-inverse)',
+          color: 'var(--color-text-primary)',
+          background: 'var(--color-action-secondary-bg)',
+          border: '1px solid var(--color-border-subtle)',
           borderRadius: 'var(--radius-card)',
-          boxShadow: 'var(--elevation-1)',
         }}
       >
         <button
@@ -50,30 +50,30 @@ export function OffersPointsStrip({ loyalty }: { loyalty: PointsStripQuery }) {
           style={{ display: 'block', width: '100%', padding: 0, border: 'none', background: 'transparent', color: 'inherit', textAlign: 'left', fontFamily: 'inherit', cursor: 'pointer', minHeight: 44 }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <Text variant="body-sm" tone="inverse" style={{ fontWeight: 600 }}>
+            <Text variant="body-sm" tone="secondary" style={{ fontWeight: 600 }}>
               {card?.tierName ? (
                 <>
-                  <Icon icon={Leaf} size="sm" tone="inverse" style={{ verticalAlign: '-3px', display: 'inline' }} /> {card.tierName}
+                  <Icon icon={Leaf} size="sm" tone="brand" style={{ verticalAlign: '-3px', display: 'inline' }} /> {card.tierName}
                 </>
               ) : null}
             </Text>
             {/* Khoảng trắng thật giữa các mảnh chữ (flex không vẽ): chữ nhìn thấy khớp tên truy cập, WCAG 2.5.3. */}
             {' '}
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-              <Text variant="caption" tone="inverse">
+              <Text variant="caption" tone="secondary">
                 {homeCopy.offers.pointsDetail}
               </Text>
-              <Icon icon={ChevronRight} size="sm" tone="inverse" />
+              <Icon icon={ChevronRight} size="sm" tone="brand" />
             </span>
           </div>
           {' '}
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 2, flexWrap: 'wrap' }}>
-            <Heading variant="title-md" as="div" tone="inverse" font="ui" style={{ fontVariantNumeric: 'tabular-nums' }}>
+            <Heading variant="title-md" as="div" tone="primary" font="ui" style={{ fontVariantNumeric: 'tabular-nums' }}>
               {card?.pointsLabel}
             </Heading>
             {' '}
             {card?.valueLabel && (
-              <Text variant="body-sm" tone="inverse" style={{ opacity: 0.9, fontVariantNumeric: 'tabular-nums' }}>
+              <Text variant="body-sm" tone="secondary" style={{ opacity: 0.9, fontVariantNumeric: 'tabular-nums' }}>
                 {card.valueLabel}
               </Text>
             )}
@@ -87,18 +87,18 @@ export function OffersPointsStrip({ loyalty }: { loyalty: PointsStripQuery }) {
             aria-valuemax={showProgress ? 100 : undefined}
             aria-valuenow={showProgress && card ? card.progressPct : undefined}
             aria-hidden={showProgress ? undefined : true}
-            style={{ height: 6, borderRadius: 'var(--radius-pill)', background: 'color-mix(in srgb, var(--color-text-inverse) 28%, transparent)', overflow: 'hidden', visibility: card?.inGrace ? 'hidden' : undefined }}
+            style={{ height: 6, borderRadius: 'var(--radius-pill)', background: 'color-mix(in srgb, var(--color-text-brand) 18%, transparent)', overflow: 'hidden', visibility: card?.inGrace ? 'hidden' : undefined }}
           >
-            <div style={{ height: '100%', width: `${loyalty.data && card ? card.progressPct : 0}%`, background: 'var(--color-text-inverse)', borderRadius: 'var(--radius-pill)' }} />
+            <div style={{ height: '100%', width: `${loyalty.data && card ? card.progressPct : 0}%`, background: 'var(--color-action-primary-bg)', borderRadius: 'var(--radius-pill)' }} />
           </div>
           <div style={{ marginTop: 4, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             {loyalty.data && card ? (
-              <Text variant="caption" tone="inverse" as="div" style={{ opacity: 0.9 }}>
+              <Text variant="caption" tone="secondary" as="div" style={{ opacity: 0.9 }}>
                 {card.toGoLine ?? homeCopy.member.topTier}
               </Text>
             ) : loyalty.isError ? (
               <>
-                <Text variant="caption" tone="inverse" as="div" style={{ opacity: 0.9, minWidth: 0 }}>
+                <Text variant="caption" tone="secondary" as="div" style={{ opacity: 0.9, minWidth: 0 }}>
                   {homeCopy.member.tierFailed}
                 </Text>
                 <button
@@ -108,14 +108,14 @@ export function OffersPointsStrip({ loyalty }: { loyalty: PointsStripQuery }) {
                     haptic('light');
                     void loyalty.refetch();
                   }}
-                  style={{ flex: '0 0 auto', minHeight: 44, margin: '-14px -6px', padding: '0 6px', border: 'none', background: 'transparent', color: 'var(--color-text-inverse)', fontFamily: 'inherit', fontSize: 'var(--type-caption-size)', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer' }}
+                  style={{ flex: '0 0 auto', minHeight: 44, margin: '-14px -6px', padding: '0 6px', border: 'none', background: 'transparent', color: 'var(--color-text-brand)', fontFamily: 'inherit', fontSize: 'var(--type-caption-size)', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer' }}
                 >
                   {homeCopy.member.retry}
                 </button>
               </>
             ) : (
               <div aria-hidden="true" style={{ visibility: 'hidden' }}>
-                <Text variant="caption" tone="inverse" as="div">
+                <Text variant="caption" tone="secondary" as="div">
                   {homeCopy.member.progressSpacer}
                 </Text>
               </div>
