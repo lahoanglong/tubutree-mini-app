@@ -1075,3 +1075,54 @@ describe('SystemConfigService.set: bật khu Thực phẩm/Hoa chỉ khi hàng r
     expect(off.upsert).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('SystemConfigService.set: cổng hàng rào TP.HCM, vòng Opus R22', () => {
+  const store = (cfg: Record<string, unknown>) =>
+    jest.fn().mockImplementation(async ({ where }: { where: { key: string } }) => (where.key in cfg ? { value: cfg[where.key] } : null));
+  const WARDS = ['84_VN7926740'];
+
+  it('CAO: zones.enabled = true cũng bị chặn khi danh sách phường loại chưa đủ (hàng CDL- bán được chỉ cần zones.enabled + zone_storefronts)', async () => {
+    const { prisma, upsert } = makePrisma({ findUnique: store({}) });
+    await expect(new SystemConfigService(prisma).set('zones.enabled', true, 'admin1')).rejects.toThrow(/danh sách phường loại/);
+    expect(upsert).not.toHaveBeenCalled();
+    const ok = makePrisma({ findUnique: store({ 'zones.hcm_excluded_wards': WARDS }) });
+    await new SystemConfigService(ok.prisma).set('zones.enabled', true, 'admin1');
+    expect(ok.upsert).toHaveBeenCalledTimes(1);
+    const off = makePrisma({ findUnique: store({}) });
+    await new SystemConfigService(off.prisma).set('zones.enabled', false, 'admin1');
+    expect(off.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('TB: chuỗi rác, tên phường trơn, mã tỉnh trơn hay mã ngoài tỉnh 79 KHÔNG tính là danh sách đủ; chỉ cần MỘT mã 84_VN79… hợp lệ (viết hoa/thường, có/không gạch dưới)', async () => {
+    for (const wards of [['abc'], ['Thủ Dầu Một'], ['84_VN79'], ['84_VN0112345'], [5, null], ['  ']]) {
+      const { prisma, upsert } = makePrisma({ findUnique: store({ 'zones.hcm_excluded_wards': wards }) });
+      await expect(new SystemConfigService(prisma).set('zones.food_enabled', true, 'admin1')).rejects.toThrow(/mã phường hợp lệ/);
+      expect(upsert).not.toHaveBeenCalled();
+    }
+    for (const wards of [['84_vn79_26740'], ['Thủ Dầu Một', '84VN7926740']]) {
+      const { prisma, upsert } = makePrisma({ findUnique: store({ 'zones.hcm_excluded_wards': wards }) });
+      await new SystemConfigService(prisma).set('zones.flower_enabled', true, 'admin1');
+      expect(upsert).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('TB: đọc DB TRONG giao dịch dưới khoá advisory chung (không qua cache), và khoá khu đang bật chặn sửa danh sách thành danh sách không còn mã hợp lệ', async () => {
+    const live = { 'zones.enabled': true, 'zones.hcm_excluded_wards': WARDS };
+    const a = makePrisma({ findUnique: store(live) });
+    await expect(new SystemConfigService(a.prisma).set('zones.hcm_excluded_wards', ['Thủ Dầu Một'], 'admin1')).rejects.toThrow(/không còn mã phường hợp lệ/);
+    const lockSql = a.queryRaw.mock.calls.map((c) => (c[0] as TemplateStringsArray).join(' ')).join('|');
+    expect(lockSql).toContain('pg_advisory_xact_lock');
+    expect(a.upsert).not.toHaveBeenCalled();
+    // khoá không dính hàng rào không đi qua cổng (không khoá advisory)
+    const other = makePrisma({ findUnique: store({}) });
+    await new SystemConfigService(other.prisma).set('waste.rules_text', 'x', 'admin1').catch(() => undefined);
+    expect(other.queryRaw.mock.calls.map((c) => (c[0] as TemplateStringsArray).join(' ')).join('|')).not.toContain('pg_advisory_xact_lock');
+  });
+
+  it('update() (đọc-gộp-ghi) cũng qua cổng', async () => {
+    const { prisma, upsert } = makePrisma({ findUnique: store({}) });
+    await expect(new SystemConfigService(prisma).update('zones.food_enabled', false, () => true, 'admin1')).rejects.toThrow(/mã phường hợp lệ/);
+    expect(upsert).not.toHaveBeenCalled();
+  });
+});
+

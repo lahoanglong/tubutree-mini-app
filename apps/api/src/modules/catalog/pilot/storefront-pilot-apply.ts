@@ -1,7 +1,8 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { ZONE_HCM_EXCLUDED_WARDS_KEY, ZONE_HCM_ONLY_ENABLED_KEY, hasValidExcludedWards } from '../zone-storefronts';
 import type { PilotPlan } from './storefront-pilot-plan';
 
-type Tx = Pick<PrismaClient, 'storefront' | 'product' | 'variation'>;
+type Tx = Pick<PrismaClient, 'storefront' | 'product' | 'variation' | 'systemConfig'>;
 
 /**
  * Ghi kế hoạch gian hàng thử nghiệm: MỘT giao dịch, chỉ upsert (khoá slug gian hàng, slug sản phẩm, SKU) nên chạy lại không nhân đôi. Gian hàng tạo ở chế độ KHÔNG công khai và
@@ -14,6 +15,15 @@ export async function applyPilotPlan(
   opts: { activate?: boolean } = {},
 ): Promise<{ storefronts: number; products: number; variations: number }> {
   return prisma.$transaction(async (tx: Tx) => {
+    // Kích hoạt món = hiện ra danh sách/tìm kiếm công khai (danh sách công khai không kiểm gian hàng đã công khai hay chưa). Chỉ khi hàng rào TP.HCM đủ: danh sách mã phường loại
+    // hợp lệ và công tắc hcm_only không tắt, nếu không món Thực phẩm/Hoa bán được cho cả Bình Dương cũ và Bà Rịa-Vũng Tàu cũ.
+    if (opts.activate) {
+      const wards = (await tx.systemConfig.findUnique({ where: { key: ZONE_HCM_EXCLUDED_WARDS_KEY }, select: { value: true } }))?.value;
+      const only = (await tx.systemConfig.findUnique({ where: { key: ZONE_HCM_ONLY_ENABLED_KEY }, select: { value: true } }))?.value;
+      if (!hasValidExcludedWards(wards) || only === false) {
+        throw new Error(`Dừng: chưa kích hoạt được món: "${ZONE_HCM_EXCLUDED_WARDS_KEY}" chưa có mã phường hợp lệ (84_VN79…) hoặc "${ZONE_HCM_ONLY_ENABLED_KEY}" đang tắt. Nạp danh sách bằng scripts/hcm-excluded-wards.ts trước.`);
+      }
+    }
     const sf = await tx.storefront.upsert({
       where: { slug: plan.storefront.slug },
       create: { slug: plan.storefront.slug, type: plan.storefront.type, isPartner: true, isPublished: false, title: plan.storefront.title, warehouseCity: plan.storefront.warehouseCity },

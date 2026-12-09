@@ -1,4 +1,4 @@
-import { normalizeWardCode, parseWardInput, planWardList, wardListLaunchPlan } from './hcm-excluded-wards';
+import { checkWardRollback, checkWardsAgainstCatalog, normalizeWardCode, parseWardInput, planWardList, wardListLaunchPlan } from './hcm-excluded-wards';
 
 describe('normalizeWardCode', () => {
   it('chuẩn hoá hoa, bỏ gạch dưới giữa mã tỉnh và mã phường; từ chối mã tỉnh trơn, chữ lạ, thiếu số, không phải chuỗi', () => {
@@ -44,5 +44,36 @@ describe('wardListLaunchPlan', () => {
     const plan = wardListLaunchPlan(planWardList(['xyz', '84_VN7926740'], []), []);
     expect(plan.blockers.length).toBeGreaterThan(0);
     expect(plan.changes).toEqual([]);
+  });
+});
+
+describe('checkWardsAgainstCatalog', () => {
+  const catalog = [{ code: '84_VN7926740', name: 'Phường Thủ Dầu Một' }, { code: '84_VN7926741', name: 'Phường Phú Lợi' }];
+  it('in tên kèm mã; mã không có trong danh mục là lỗi; không đưa danh mục thì nói CHƯA đối chiếu', () => {
+    const r = checkWardsAgainstCatalog(['84_VN7926740', '84_VN7999999'], catalog);
+    expect(r.checked).toBe(true);
+    expect(r.named).toEqual(['84_VN7926740 = Phường Thủ Dầu Một']);
+    expect(r.errors).toEqual(['84_VN7999999: không có trong danh mục phường (gõ nhầm mã?).']);
+    expect(checkWardsAgainstCatalog(['84_VN7926740'], null)).toEqual({ named: [], errors: [], checked: false });
+  });
+  it('danh mục viết mã kiểu khác (gạch dưới, thường) vẫn khớp', () => {
+    expect(checkWardsAgainstCatalog(['84_VN7926740'], [{ code: '84_vn79_26740', name: 'A' }]).errors).toEqual([]);
+  });
+});
+
+describe('checkWardRollback', () => {
+  const change = [{ key: 'zones.hcm_excluded_wards', from: ['84_VN7926740'], to: [] as unknown[] }];
+  it('hợp lệ: đúng một khoá, giá trị đang lưu khớp "from", khu tắt', () => {
+    expect(checkWardRollback(change, ['84_vn79_26740'], false)).toEqual([]);
+  });
+  it('từ chối: khoá khác lẫn vào (tệp sửa tay, vòng qua cổng bật khu), nhiều thay đổi, không có thay đổi', () => {
+    expect(checkWardRollback([{ key: 'zones.food_enabled', from: false, to: true }], [], false)[0]).toContain('đúng một thay đổi');
+    expect(checkWardRollback([...change, { key: 'zones.enabled', from: false, to: true }], ['84_VN7926740'], false)[0]).toContain('đúng một thay đổi');
+    expect(checkWardRollback([], [], false)[0]).toContain('đúng một thay đổi');
+  });
+  it('từ chối khi DB đã đổi sau lần nạp (from không khớp), và khi khu đang bật mà khôi phục về danh sách không đủ', () => {
+    expect(checkWardRollback(change, ['84_VN7926741'], false)[0]).toContain('DB đã đổi');
+    expect(checkWardRollback(change, ['84_VN7926740'], true)[0]).toContain('Khu Thực phẩm/Hoa đang bật');
+    expect(checkWardRollback([{ ...change[0]!, to: ['84_VN7926741'] }], ['84_VN7926740'], true)).toEqual([]);
   });
 });

@@ -139,3 +139,21 @@ export async function foodZoneOf(config: { get<T>(key: string, fallback?: T): Pr
   if (typeof chodeliStorefront !== 'string' || chodeliStorefront === '' || foodIds.length !== 1 || foodIds[0] !== chodeliStorefront) return null;
   return { partner: FULFILLMENT_PARTNER_CHODELI, badge: FOOD_PARTNER_BADGE };
 }
+
+const WARD_CODE = /^84VN\d{7,9}$/;
+
+/** "84_VN7926740", "84_vn79_26740", " 84VN7926740 " → "84_VN7926740". Mã không đúng dạng (thiếu số, mã tỉnh trơn "84_VN79", chữ lạ) → null. */
+export function normalizeWardCode(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const squeezed = raw.trim().toUpperCase().replace(/_/g, '');
+  return WARD_CODE.test(squeezed) ? `84_VN${squeezed.slice(4)}` : null;
+}
+
+/**
+ * Danh sách phường loại đủ để hàng rào Chỉ giao TP.HCM có tác dụng: có ÍT NHẤT MỘT mã phường hợp lệ thuộc tỉnh 79 (84_VN79…). Chuỗi rác, tên phường trơn hay mã tỉnh không đủ: tên chỉ là
+ * lớp phụ, còn Bình Dương cũ và Bà Rịa-Vũng Tàu cũ chỉ bị chặn chắc chắn nhờ MÃ phường.
+ */
+export function hasValidExcludedWards(value: unknown): boolean {
+  return Array.isArray(value) && value.some((w) => normalizeWardCode(w)?.startsWith('84_VN79') === true);
+}
+

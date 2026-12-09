@@ -69,4 +69,13 @@ describe('planVerticalsLaunch (bật hai mảng Thực phẩm và Hoa)', () => {
     }
     expect(planVerticalsLaunch(base(), 'flower').blockers).toEqual([]);
   });
+
+  it('danh sách phường loại chỉ có chữ/tên/mã ngoài tỉnh 79 cũng là BLOCKER; công tắc hcm_only tắt là BLOCKER', () => {
+    for (const w of [['Thủ Dầu Một'], ['84_VN79'], ['84_VN0112345'], ['abc']]) {
+      expect(planVerticalsLaunch({ ...base(), config: { 'zones.hcm_excluded_wards': w } }, 'food').blockers.join(' ')).toContain('zones.hcm_excluded_wards');
+    }
+    const off = planVerticalsLaunch(base({ config: { 'zones.hcm_only_enabled': false } }), 'food');
+    expect(off.blockers.join(' ')).toContain('zones.hcm_only_enabled');
+    expect(off.changes).toEqual([]);
+  });
 });

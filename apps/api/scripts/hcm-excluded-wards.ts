@@ -1,7 +1,7 @@
 /**
  * Nạp danh sách MÃ phường loại khỏi khu giao TP.HCM cũ (Bình Dương cũ, Bà Rịa-Vũng Tàu cũ mang mã tỉnh 79) vào cấu hình `zones.hcm_excluded_wards`. Danh sách do chủ/vận hành cung cấp.
  *
- *   tsx scripts/hcm-excluded-wards.ts --file=/đường/dẫn/phuong-loai.json|.txt|.csv [--out=/tmp/wards.json]            # DRY-RUN: ĐỌC cấu hình hiện có, in phần thêm/bớt, KHÔNG ghi
+ *   tsx scripts/hcm-excluded-wards.ts --file=/đường/dẫn/phuong-loai.json|.txt|.csv [--catalog=/tmp/communes.json] [--out=/tmp/wards.json]            # DRY-RUN: ĐỌC cấu hình hiện có, in phần thêm/bớt, KHÔNG ghi
  *   tsx scripts/hcm-excluded-wards.ts --file=... --apply --confirm-db=<nhãn DB>                                       # GHI một khoá trong một giao dịch, có dòng lịch sử (khi chủ cho lệnh)
  *   tsx scripts/hcm-excluded-wards.ts --rollback-file=/tmp/wards.json --apply --confirm-db=<nhãn DB>                  # KHÔI PHỤC từ tệp --out
  *
@@ -11,8 +11,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { PrismaClient } from '@prisma/client';
 import { DbTargetError, dbFingerprint, exitCodeFor, formatFingerprint, guardDbTarget, guardedPrismaOptions } from '../src/common/db-target-guard';
-import { ZONE_HCM_EXCLUDED_WARDS_KEY } from '../src/modules/catalog/zone-storefronts';
-import { planWardList, wardListLaunchPlan } from '../src/modules/catalog/pilot/hcm-excluded-wards';
+import { ZONES_ENABLED_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_HCM_EXCLUDED_WARDS_KEY } from '../src/modules/catalog/zone-storefronts';
+import { checkWardRollback, checkWardsAgainstCatalog, planWardList, wardListLaunchPlan, type WardCatalogEntry } from '../src/modules/catalog/pilot/hcm-excluded-wards';
 import { applyLaunchPlan } from '../src/modules/catalog/pilot/verticals-launch-io';
 import type { LaunchPlan } from '../src/modules/catalog/pilot/verticals-launch-plan';
 
@@ -35,8 +35,11 @@ async function main() {
     let plan: LaunchPlan;
     if (rollbackFile) {
       const saved = JSON.parse(readFileSync(rollbackFile, 'utf8')) as LaunchPlan;
-      plan = { ...saved, changes: saved.rollback, rollback: [], blockers: [], invalid: [] };
-      console.log('CHẾ ĐỘ KHÔI PHỤC: áp đảo ngược từ tệp.');
+      const row = await prisma.systemConfig.findUnique({ where: { key: ZONE_HCM_EXCLUDED_WARDS_KEY }, select: { value: true } });
+      const zoneRows = await prisma.systemConfig.findMany({ where: { key: { in: [ZONES_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_FLOWER_ENABLED_KEY] } }, select: { value: true } });
+      const problems = checkWardRollback(saved.rollback ?? [], row?.value ?? [], zoneRows.some((r) => r.value === true));
+      plan = { ...saved, changes: saved.rollback ?? [], rollback: [], blockers: problems, invalid: [] };
+      console.log('CHẾ ĐỘ KHÔI PHỤC: áp đảo ngược từ tệp (chỉ khoá danh sách phường loại, kiểm giá trị đang lưu).');
     } else {
       const file = arg('file');
       if (!file) throw new Error('Thiếu --file=<tệp danh sách mã phường>');
@@ -44,7 +47,12 @@ async function main() {
       const current = row?.value ?? [];
       const wards = planWardList(readInput(file), current);
       console.log(`Danh sách: ${wards.codes.length} mã; thêm ${wards.added.length}, bớt ${wards.removed.length}.`);
-      plan = wardListLaunchPlan(wards, current);
+      const catalogFile = arg('catalog');
+      const catalog = catalogFile ? (JSON.parse(readFileSync(catalogFile, 'utf8')) as WardCatalogEntry[]) : null;
+      const check = checkWardsAgainstCatalog(wards.codes, catalog);
+      if (check.checked) console.log(`Đối chiếu danh mục (${catalog!.length} phường):\n  ${check.named.join('\n  ')}`);
+      else console.log('CHƯA đối chiếu danh mục phường (thêm --catalog=<tệp JSON mảng {code,name} xuất từ Pancake> để in tên và bắt mã gõ nhầm).');
+      plan = wardListLaunchPlan({ ...wards, errors: [...wards.errors, ...check.errors] }, current);
     }
     console.log(JSON.stringify(plan, null, 2));
     const out = arg('out');

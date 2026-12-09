@@ -23,7 +23,7 @@ import { WASTE_JSON_RULES, WASTE_RANGES } from '../waste-exchange/waste-config.k
 import { CHECKOUT_TRUST_STRIP_KEY } from './checkout-trust-strip';
 import { MSS_CONFIG_RANGES, MSS_JSON_RULES } from '../integrations/mss/mss-flag-keys';
 import { ADMIN_ORDERS_BANNER_JSON_RULES } from './admin-orders-banner';
-import { ZONE_FLOWER_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_HCM_EXCLUDED_WARDS_KEY, ZONE_HCM_ONLY_ENABLED_KEY, ZONE_JSON_RULES } from '../catalog/zone-storefronts';
+import { ZONES_ENABLED_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_HCM_EXCLUDED_WARDS_KEY, ZONE_HCM_ONLY_ENABLED_KEY, ZONE_JSON_RULES, hasValidExcludedWards } from '../catalog/zone-storefronts';
 import { CHODELI_CONFIG_RANGES, CHODELI_JSON_RULES } from '../integrations/chodeli/chodeli-flags';
 import { TET_LANDING_RULES } from '../campaigns/tet-landing';
 import { DATA_EXPORT_RULES } from '../data-export/data-export-config';
@@ -604,34 +604,49 @@ export class SystemConfigService {
     }
   }
 
+  /** Khoá dính tới hàng rào TP.HCM: chạm vào là phải qua cổng `assertZoneLaunchReady` (dưới khoá advisory chung). */
+  private static isZoneGateKey(key: string): boolean {
+    return key === ZONES_ENABLED_KEY || key === ZONE_FOOD_ENABLED_KEY || key === ZONE_FLOWER_ENABLED_KEY || key === ZONE_HCM_EXCLUDED_WARDS_KEY || key === ZONE_HCM_ONLY_ENABLED_KEY;
+  }
+
   /**
-   * Khu Thực phẩm/Hoa chỉ giao TP.HCM cũ. Mã tỉnh 79 sau sáp nhập còn gồm Bình Dương cũ và Bà Rịa-Vũng Tàu cũ; hàng rào chặn hai nơi đó nhờ danh sách MÃ phường
-   * `zones.hcm_excluded_wards` (Côn Đảo luôn bị loại trong code). Danh sách rỗng = các phường đó LỌT. Nên admin không bật được khu khi hàng rào chưa đủ, và không xoá
-   * danh sách / tắt công tắc `zones.hcm_only_enabled` khi một khu đang bật.
+   * Khu Thực phẩm/Hoa chỉ giao TP.HCM cũ. Mã tỉnh 79 sau sáp nhập còn gồm Bình Dương cũ và Bà Rịa-Vũng Tàu cũ; hàng rào chặn hai nơi đó nhờ danh sách MÃ phường `zones.hcm_excluded_wards`
+   * (Côn Đảo luôn bị loại trong code). Danh sách không có mã phường 84_VN79… hợp lệ nào = các phường đó LỌT. Nên: không bật `zones.enabled`, `zones.food_enabled`, `zones.flower_enabled` khi
+   * danh sách chưa đủ hay công tắc `zones.hcm_only_enabled` đang tắt; và khi một trong ba đang bật thì không xoá danh sách hay tắt công tắc. `read` đọc thẳng DB trong CÙNG giao dịch với lần ghi,
+   * dưới khoá advisory chung của nhóm khoá này (không qua cache 60 giây): hai admin ghi song song (một bật khu, một xoá danh sách) chạy nối tiếp nên không lách cổng.
    */
-  private async assertZoneLaunchReady(key: string, value: unknown): Promise<void> {
-    const isZoneFlag = key === ZONE_FOOD_ENABLED_KEY || key === ZONE_FLOWER_ENABLED_KEY;
-    const touchesFence = key === ZONE_HCM_EXCLUDED_WARDS_KEY || key === ZONE_HCM_ONLY_ENABLED_KEY;
-    if (!isZoneFlag && !touchesFence) return;
-    const hasWards = (v: unknown) => Array.isArray(v) && v.some((w) => typeof w === 'string' && w.trim() !== '');
-    if (isZoneFlag) {
+  private async assertZoneLaunchReady(key: string, value: unknown, read: (otherKey: string) => Promise<unknown>): Promise<void> {
+    if (!SystemConfigService.isZoneGateKey(key)) return;
+    const isOpening = key === ZONES_ENABLED_KEY || key === ZONE_FOOD_ENABLED_KEY || key === ZONE_FLOWER_ENABLED_KEY;
+    if (isOpening) {
       if (value !== true) return;
-      if (!hasWards(await this.get<unknown>(ZONE_HCM_EXCLUDED_WARDS_KEY, []))) {
-        throw new BadRequestException(`Chưa bật được khu (${key}): danh sách phường loại (${ZONE_HCM_EXCLUDED_WARDS_KEY}) còn trống, các phường Bình Dương cũ và Bà Rịa-Vũng Tàu cũ (mang mã tỉnh TP.HCM) sẽ lọt hàng rào Chỉ giao TP.HCM. Nạp danh sách mã phường rồi bật lại.`);
+      if (!hasValidExcludedWards(await read(ZONE_HCM_EXCLUDED_WARDS_KEY))) {
+        throw new BadRequestException(`Chưa bật được (${key}): danh sách phường loại (${ZONE_HCM_EXCLUDED_WARDS_KEY}) chưa có mã phường hợp lệ nào (dạng 84_VN79…), các phường Bình Dương cũ và Bà Rịa-Vũng Tàu cũ (mang mã tỉnh TP.HCM) sẽ lọt hàng rào Chỉ giao TP.HCM. Nạp danh sách mã phường rồi bật lại.`);
       }
-      if ((await this.get<unknown>(ZONE_HCM_ONLY_ENABLED_KEY, true)) === false) {
-        throw new BadRequestException(`Chưa bật được khu (${key}): công tắc ${ZONE_HCM_ONLY_ENABLED_KEY} đang TẮT nên hàng hoá khu này sẽ giao được ra ngoài TP.HCM. Bật công tắc đó trước.`);
+      if ((await read(ZONE_HCM_ONLY_ENABLED_KEY)) === false) {
+        throw new BadRequestException(`Chưa bật được (${key}): công tắc ${ZONE_HCM_ONLY_ENABLED_KEY} đang TẮT nên hàng hoá khu này sẽ giao được ra ngoài TP.HCM. Bật công tắc đó trước.`);
       }
       return;
     }
-    const anyZoneOn = (await this.get<unknown>(ZONE_FOOD_ENABLED_KEY, false)) === true || (await this.get<unknown>(ZONE_FLOWER_ENABLED_KEY, false)) === true;
-    if (!anyZoneOn) return;
-    if (key === ZONE_HCM_EXCLUDED_WARDS_KEY && !hasWards(value)) {
-      throw new BadRequestException(`Chưa xoá được danh sách phường loại (${key}) khi khu Thực phẩm/Hoa đang bật. Tắt khu trước.`);
+    const loosening = (key === ZONE_HCM_EXCLUDED_WARDS_KEY && !hasValidExcludedWards(value)) || (key === ZONE_HCM_ONLY_ENABLED_KEY && value === false);
+    if (!loosening) return;
+    const anyOn = (await read(ZONES_ENABLED_KEY)) === true || (await read(ZONE_FOOD_ENABLED_KEY)) === true || (await read(ZONE_FLOWER_ENABLED_KEY)) === true;
+    if (anyOn) {
+      throw new BadRequestException(
+        key === ZONE_HCM_EXCLUDED_WARDS_KEY
+          ? `Chưa sửa được danh sách phường loại (${key}) thành danh sách không còn mã phường hợp lệ khi khu Thực phẩm/Hoa đang bật. Tắt khu trước.`
+          : `Chưa tắt được ${key} khi khu Thực phẩm/Hoa đang bật: hàng khu này sẽ giao được ra ngoài TP.HCM. Tắt khu trước.`,
+      );
     }
-    if (key === ZONE_HCM_ONLY_ENABLED_KEY && value === false) {
-      throw new BadRequestException(`Chưa tắt được ${key} khi khu Thực phẩm/Hoa đang bật: hàng khu này sẽ giao được ra ngoài TP.HCM. Tắt khu trước.`);
-    }
+  }
+
+  /** Đọc một khoá thẳng DB trong giao dịch (không cache); khoá chưa có dòng hoặc chưa đặt → undefined. */
+  private static readInTx(tx: Prisma.TransactionClient): (otherKey: string) => Promise<unknown> {
+    return async (otherKey) => (await tx.systemConfig.findUnique({ where: { key: otherKey }, select: { value: true } }))?.value ?? undefined;
+  }
+
+  private static async lockZoneGate(tx: Prisma.TransactionClient): Promise<void> {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('zones.hcm_gate'))`;
   }
 
   /**
@@ -643,6 +658,10 @@ export class SystemConfigService {
   async set(key: string, value: object | string | number | boolean | null, changedBy: string): Promise<void> {
     const unset = await this.checkValue(key, value);
     await this.prisma.$transaction(async (tx) => {
+      if (!unset && SystemConfigService.isZoneGateKey(key)) {
+        await SystemConfigService.lockZoneGate(tx);
+        await this.assertZoneLaunchReady(key, value, SystemConfigService.readInTx(tx));
+      }
       const stored = unset ? Prisma.JsonNull : (value as Prisma.InputJsonValue);
       const created = await tx.systemConfig.createMany({ data: [{ key, value: stored, category: categoryOf(key), updatedBy: changedBy }], skipDuplicates: true });
       const [locked] = await tx.$queryRaw<{ value: Prisma.JsonValue }[]>`SELECT "value" FROM system_configs WHERE "key" = ${key} FOR UPDATE`;
@@ -673,6 +692,10 @@ export class SystemConfigService {
       // So sâu, không theo thứ tự khoá: jsonb trả object với khoá đã sắp lại.
       if (created.count === 0 && locked && isDeepStrictEqual(JSON.parse(JSON.stringify(v)), locked.value)) return { value: v, wrote: false };
       const unset = await this.checkValue(key, v);
+      if (!unset && SystemConfigService.isZoneGateKey(key)) {
+        await SystemConfigService.lockZoneGate(tx);
+        await this.assertZoneLaunchReady(key, v, SystemConfigService.readInTx(tx));
+      }
       await this.writeInTx(tx, key, v, unset, changedBy, created.count > 0 ? null : (locked ?? null));
       return { value: v, wrote: true };
     });
@@ -690,7 +713,6 @@ export class SystemConfigService {
       this.assertInRange(key, value);
       await this.assertRateCapsConsistent(key, value);
       await this.assertWasteRulesPublished(key, value);
-      await this.assertZoneLaunchReady(key, value);
     }
     return unset;
   }

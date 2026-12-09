@@ -1,5 +1,5 @@
 import { CHODELI_STOREFRONT_ID_KEY } from '../../integrations/chodeli/chodeli-flags';
-import { ZONES_ENABLED_KEY, ZONE_CUTOFF_KEY, ZONE_HCM_EXCLUDED_WARDS_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_JSON_RULES, ZONE_STOREFRONTS_KEY } from '../zone-storefronts';
+import { ZONES_ENABLED_KEY, ZONE_CUTOFF_KEY, ZONE_HCM_EXCLUDED_WARDS_KEY, ZONE_HCM_ONLY_ENABLED_KEY, hasValidExcludedWards, ZONE_FLOWER_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_JSON_RULES, ZONE_STOREFRONTS_KEY } from '../zone-storefronts';
 import { FLOWER_STOREFRONT_SLUG } from '@tubutree/shared-types';
 
 /** Slug gian hàng của hai mảng (trùng với PILOT_ZONES của script tạo gian hàng thử nghiệm). */
@@ -67,9 +67,11 @@ export function planVerticalsLaunch(state: LaunchState, scope: LaunchScope): Lau
   }
   // Hàng rào "Chỉ giao TP.HCM" nhận mã tỉnh 79 là TP.HCM; phường Bình Dương cũ và Bà Rịa-Vũng Tàu cũ cũng mang mã đó và chỉ bị chặn nhờ danh sách mã phường này (do chủ cung cấp,
   // seed không nạp). Danh sách rỗng hay thiếu = các phường đó LỌT: không được bật khu khi chưa nạp.
-  const wards = state.config[ZONE_HCM_EXCLUDED_WARDS_KEY];
-  if (!Array.isArray(wards) || !wards.some((w) => typeof w === 'string' && w.trim() !== '')) {
-    blockers.push(`Chưa nạp "${ZONE_HCM_EXCLUDED_WARDS_KEY}" (danh sách mã phường Bình Dương cũ và Bà Rịa-Vũng Tàu cũ mang mã tỉnh 79): để trống thì địa chỉ các phường đó lọt hàng rào Chỉ giao TP.HCM. Chủ cung cấp danh sách mã phường, nạp bằng scripts/hcm-excluded-wards.ts (dry-run trước, --apply khi chủ cho lệnh) rồi chạy lại.`);
+  if (!hasValidExcludedWards(state.config[ZONE_HCM_EXCLUDED_WARDS_KEY])) {
+    blockers.push(`Chưa nạp "${ZONE_HCM_EXCLUDED_WARDS_KEY}" (cần ít nhất một mã phường hợp lệ dạng 84_VN79… của Bình Dương cũ hoặc Bà Rịa-Vũng Tàu cũ, mang mã tỉnh 79): để trống hay chỉ có chữ/tên thì địa chỉ các phường đó lọt hàng rào Chỉ giao TP.HCM. Chủ cung cấp danh sách mã phường, nạp bằng scripts/hcm-excluded-wards.ts (dry-run trước, --apply khi chủ cho lệnh) rồi chạy lại.`);
+  }
+  if (state.config[ZONE_HCM_ONLY_ENABLED_KEY] === false) {
+    blockers.push(`Công tắc "${ZONE_HCM_ONLY_ENABLED_KEY}" đang TẮT: hàng hai khu giao được ra ngoài TP.HCM. Bật lại trước khi mở khu.`);
   }
   if (blockers.length > 0) return { scope, blockers, changes: [], rollback: [], invalid: [], checklist: checklistOf(zones) };
 
