@@ -104,3 +104,25 @@ export function zoneDeliveryNotes(zones: readonly DeliveryZone[], opts: { cutoff
   if (zones.includes('flower')) notes.push('Hoa tươi: giao hỏa tốc trong ngày (2–4 giờ) hoặc chọn ngày, giờ tặng');
   return notes;
 }
+
+export interface FoodDelivery {
+  /** Ngày giao dự kiến, YYYY-MM-DD theo giờ Việt Nam. */
+  date: string;
+  /** Giờ chốt đã áp (HH:MM). */
+  cutoff: string;
+  /** Đặt sau giờ chốt: ngày giao lùi thêm một ngày so với "mai". */
+  afterCutoff: boolean;
+}
+
+/**
+ * Ngày giao của đơn Thực phẩm (chủ chốt 09/12): đặt trước giờ chốt hôm nay thì giao NGÀY MAI (D+1), từ giờ chốt trở đi thì giao ngày kia. Máy chủ tính lúc đặt đơn
+ * (không tin ngày khách gửi). Chưa tính Chủ nhật hay ngày lễ: chủ chưa chốt. `cutoff` sai khuôn thì dùng 21:00.
+ */
+export function foodDeliveryFor(now: Date, cutoff?: string | null): FoodDelivery {
+  const cut = /^([01]\d|2[0-3]):[0-5]\d$/.test(cutoff ?? '') ? (cutoff as string) : FOOD_CUTOFF_DEFAULT;
+  const [h, m] = cut.split(':').map(Number) as [number, number];
+  const vn = new Date(now.getTime() + 7 * 3_600_000);
+  const afterCutoff = vn.getUTCHours() * 60 + vn.getUTCMinutes() >= h * 60 + m;
+  const day = new Date(Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate() + (afterCutoff ? 2 : 1)));
+  return { date: day.toISOString().slice(0, 10), cutoff: cut, afterCutoff };
+}

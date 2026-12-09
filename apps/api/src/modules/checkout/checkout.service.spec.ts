@@ -385,6 +385,27 @@ describe('CheckoutService — Thực phẩm Chợ Deli và Hoa chỉ giao TP.HCM
     await expect(svc.quote('u1', { addressId: 'addr1' } as never)).resolves.toHaveProperty('shipments');
   });
 
+  describe('ngày giao Thực phẩm D+1 lưu vào đơn (shippingAddress.food)', () => {
+    const FAKE_DATE_ONLY = { doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'performance', 'hrtime'] as never };
+    afterEach(() => jest.useRealTimers());
+    const placeAt = async (iso: string, cart: unknown) => {
+      jest.useFakeTimers({ now: new Date(iso), ...FAKE_DATE_ONLY });
+      const { svc, orderCreate, prisma } = build({ cartData: cart as never, walletBalance: 1000, total: 100 });
+      (prisma.address.findUnique as jest.Mock).mockResolvedValue(HCM_ADDRESS);
+      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET' } as never, 'food-key-key-123');
+      return orderCreate.mock.calls[0]![0].data.shippingAddress as Record<string, unknown>;
+    };
+
+    it('đặt 20:00 giờ VN: giao ngày mai; đặt 21:30: giao ngày kia; kèm giờ chốt đã áp', async () => {
+      expect((await placeAt('2026-12-09T13:00:00Z', foodCart)).food).toEqual({ date: '2026-12-10', cutoff: '21:00', afterCutoff: false });
+      expect((await placeAt('2026-12-09T14:30:00Z', foodCart)).food).toEqual({ date: '2026-12-11', cutoff: '21:00', afterCutoff: true });
+    });
+
+    it('giỏ không có thực phẩm: shippingAddress không có khoá food', async () => {
+      expect(await placeAt('2026-12-09T13:00:00Z', CART)).not.toHaveProperty('food');
+    });
+  });
+
   it('giỏ hàng thường giao Hà Nội: vẫn qua (luật chỉ áp cho hai khu)', async () => {
     const { svc } = build({});
     await expect(svc.quote('u1', { addressId: 'addr1' } as never)).resolves.toHaveProperty('shipments');

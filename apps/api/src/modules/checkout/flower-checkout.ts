@@ -58,6 +58,7 @@ export function flowerMatchesPlaced(placedShippingAddress: unknown, input: Flowe
 /** Bỏ khoá `flower` khỏi địa chỉ đã lưu để so với ảnh chụp địa chỉ của sổ địa chỉ (ảnh chụp không có khoá này). */
 export function withoutFlower(shippingAddress: unknown): unknown {
   if (!shippingAddress || typeof shippingAddress !== 'object' || Array.isArray(shippingAddress)) return shippingAddress;
-  const { flower: _flower, ...rest } = shippingAddress as Record<string, unknown>;
+  // `food` (ngày giao D+1 do máy chủ tính lúc đặt) cũng không thuộc ảnh chụp địa chỉ của sổ địa chỉ.
+  const { flower: _flower, food: _food, ...rest } = shippingAddress as Record<string, unknown>;
   return rest;
 }
