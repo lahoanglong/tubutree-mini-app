@@ -75,7 +75,7 @@ describe('/cam-nang/[slug] — trang bài (server)', () => {
     expect(box.querySelector('[data-testid="article-body"] h2')!.textContent).toBe('Gợi ý 1');
     const products = box.querySelector('[data-testid="article-products"]')!;
     expect(products.textContent).toContain('Mua chính hãng tại Tubu Tree');
-    expect(products.querySelectorAll('[data-testid="catalog-grid"] > li')).toHaveLength(2);
+    expect(products.querySelectorAll('[data-testid="article-rail-item"]')).toHaveLength(2);
     expect(box.querySelector('[data-testid="article-related"] a[href="/cam-nang/qua-tet-ca-phe"]')).not.toBeNull();
     expect(revalidate).toBe(300);
   });
@@ -141,16 +141,16 @@ describe('/cam-nang/[slug] — trang bài (server)', () => {
   it('khối "Mua chính hãng" bỏ món hết hàng; còn món thì hiện đúng giá của thẻ; hết cả thì quay về link "Mua chính hãng tại Tubu Tree"', async () => {
     mocks.get.mockResolvedValueOnce({ ...ARTICLE, products: [card(1), { ...card(2), inStock: false }] });
     const box = await html();
-    const items = box.querySelectorAll('[data-testid="article-products"] [data-testid="catalog-grid"] > li');
+    const items = box.querySelectorAll('[data-testid="article-products"] [data-testid="article-rail-item"]');
     expect(items).toHaveLength(1);
     expect(items[0]!.textContent).toContain('Sữa hạt 1');
     expect(items[0]!.textContent).toContain('10.000');
     mocks.get.mockResolvedValueOnce({ ...ARTICLE, bodyHtml: '<p>x</p><p>{{product:sp-1}}</p>', products: [card(1), card(2)] });
     const dedup = await html();
-    expect([...dedup.querySelectorAll('[data-testid="article-products"] [data-testid="catalog-grid"] > li')].map((l) => l.textContent)).toEqual([expect.stringContaining('Sữa hạt 2')]);
+    expect([...dedup.querySelectorAll('[data-testid="article-products"] [data-testid="article-rail-item"]')].map((l) => l.textContent)).toEqual([expect.stringContaining('Sữa hạt 2')]);
     mocks.get.mockResolvedValueOnce({ ...ARTICLE, products: [{ ...card(1), inStock: false }] });
     const allOut = await html();
-    expect(allOut.querySelector('[data-testid="article-products"] [data-testid="catalog-grid"]')).toBeNull();
+    expect(allOut.querySelector('[data-testid="article-products"] [data-testid="article-rail-item"]')).toBeNull();
     expect(allOut.querySelector('[data-testid="article-products"] a')!.getAttribute('href')).toBe('/san-pham');
   });
 
@@ -424,13 +424,14 @@ describe('/cam-nang/[slug] — 5 bài Tết: JSON-LD, canonical và link combo T
     expect(box.querySelectorAll('[data-testid="article-related"] [data-testid="article-card"]').length).toBeLessThanOrEqual(3);
   });
 
-  it('khối sản phẩm gắn kèm dạng dòng gọn (1 cột điện thoại, ảnh nhỏ), vẫn đủ sản phẩm gắn kèm và không thêm chữ quảng cáo', async () => {
+  it('khối sản phẩm gắn kèm là kệ ngang gọn (tối đa 4 thẻ, không còn lưới), vẫn đủ sản phẩm gắn kèm và không thêm chữ quảng cáo', async () => {
     const box = await html();
-    const grid = box.querySelector('[data-testid="article-products"] [data-testid="catalog-grid"]')!;
-    expect(grid.className).toContain('grid-cols-1');
-    expect(grid.className).not.toContain('grid-cols-2 ');
-    expect(grid.querySelectorAll(':scope > li')).toHaveLength(2);
-    expect(box.querySelector('[data-testid="article-products"]')!.textContent).toContain('Mua chính hãng tại Tubu Tree');
+    const products = box.querySelector('[data-testid="article-products"]')!;
+    expect(products.querySelector('[data-testid="catalog-grid"]')).toBeNull();
+    const items = products.querySelectorAll('[data-testid="article-rail-item"]');
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.length).toBeLessThanOrEqual(4);
+    expect(products.textContent).toContain('Mua chính hãng tại Tubu Tree');
   });
 
   it('có nút Chia sẻ ở đầu bài, trước thân bài (nút có sẵn trong HTML máy chủ)', async () => {

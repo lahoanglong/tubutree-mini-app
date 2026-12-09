@@ -17,7 +17,8 @@ import { ArticleViewTracker } from '@/components/articles/article-view-tracker';
 import { ArticleSources } from '@/components/articles/article-sources';
 import { ArticleTetCombos } from '@/components/articles/article-tet-combos';
 import { ListingBreadcrumb } from '@/components/layouts/listing-layout';
-import { ProductGrid, SectionHeader } from '@/components/mini';
+import { SectionHeader } from '@/components/mini';
+import { ArticleProductsRail } from '@/components/articles/article-products-rail';
 import { JsonLd } from '@/components/seo/json-ld';
 import { PageHeader } from '@/components/ui/page-header';
 import { loadTetComboLinks } from '@/lib/article-tet-combos';
@@ -28,7 +29,6 @@ import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 import { articleShopProducts } from '@tubutree/app-core/api/articles';
 import { formatDate } from '@/lib/format-date';
 import { PAGE_NARROW } from '@/lib/page-frame';
-import { GRID_LINE } from '@/lib/product-grid';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 // Admin gỡ bài (về nháp) hay sửa bài không làm mới được trang này: hạn 5 phút, cùng cache công khai của API.
@@ -152,7 +152,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
         {shopProducts.length > 0 ? (
           <>
             <SectionHeader title={shopTitle} as="h2" action={{ label: fillCopy('guide.seeProducts'), to: '/san-pham' }} />
-            <ProductGrid items={shopProducts} variant="line" className={GRID_LINE} shelf="guide.products" />
+            <ArticleProductsRail items={shopProducts} label={shopTitle} shelf="guide.products" />
           </>
         ) : (
           <Link href="/san-pham" className="inline-flex min-h-11 items-center font-semibold underline" style={{ color: 'var(--color-text-link)' }}>
