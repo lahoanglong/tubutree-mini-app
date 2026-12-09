@@ -241,6 +241,7 @@
   margin: var(--space-block) 0 0;
   text-align: center;
   font-family: var(--font-display);
+  font-weight: var(--type-display-md-weight);
   font-size: var(--type-display-md-size);
   line-height: var(--type-display-md-lh);
   color: var(--color-text-primary);
