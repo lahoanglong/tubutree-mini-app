@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { foodDeliveryFor, isHcmAddress, productZoneFlags, zoneDeliveryNotes, zoneHcmOnlyMessage, zonesInCart } from '@tubutree/shared-types';
+import { foodCutoffCountdown, foodDeliveryFor, isHcmAddress, productZoneFlags, zoneDeliveryNotes, zoneHcmOnlyMessage, zonesInCart } from '@tubutree/shared-types';
 import { assertZoneHcmOnly, loadZoneHcmPolicy, zoneLinesOfOrder } from './zone-delivery-rules';
 import { ZONE_JSON_RULES } from '../catalog/zone-storefronts';
 
@@ -250,5 +250,56 @@ describe('assertZoneHcmOnly: đóng khi danh sách phường loại không hợp
     expect(() => assertZoneHcmOnly([{}], HCM, OPEN)).not.toThrow();
     expect(() => assertZoneHcmOnly([{ foodLine: true }], HCM, { ...OPEN, enabled: false })).not.toThrow();
     expect(() => assertZoneHcmOnly([{ foodLine: true }], HCM)).toThrow(BadRequestException);
+  });
+});
+
+describe('foodCutoffCountdown (đếm ngược giờ chốt 21:00 theo giờ Việt Nam)', () => {
+  const at = (iso: string, cutoff?: string) => foodCutoffCountdown(new Date(iso), cutoff);
+
+  it('còn 2 giờ 15 phút: nói "2h15p", giao ngày mai kèm ngày', () => {
+    // 18:45 giờ VN ngày 09/12 = 11:45 UTC
+    const c = at('2026-12-09T11:45:00Z');
+    expect(c).toMatchObject({ open: true, minutesLeft: 135, cutoff: '21:00', date: '2026-12-10' });
+    expect(c.text).toBe('Đặt trong 2h15p nữa để giao ngày mai (10/12) · chốt 21:00');
+  });
+
+  it('dưới 1 giờ nói số phút; còn vài giây vẫn là "1 phút", không bao giờ "0 phút" khi còn đặt được', () => {
+    expect(at('2026-12-09T13:15:00Z').text).toContain('Đặt trong 45 phút nữa');
+    expect(at('2026-12-09T13:59:30Z')).toMatchObject({ open: true, minutesLeft: 1 });
+    expect(at('2026-12-09T13:59:30Z').text).toContain('1 phút');
+  });
+
+  it('đúng 21:00:00 và sau đó: đã chốt, tự chuyển sang ngày kia (D+2)', () => {
+    const c = at('2026-12-09T14:00:00Z');
+    expect(c).toMatchObject({ open: false, minutesLeft: 0, date: '2026-12-11' });
+    expect(c.text).toBe('Đã quá giờ chốt 21:00 · đơn đặt bây giờ giao ngày kia (11/12)');
+    expect(at('2026-12-09T16:59:59Z').date).toBe('2026-12-11');
+  });
+
+  it('qua nửa đêm giờ VN: ngày mới, lại còn mở (00:00 VN = 17:00 UTC hôm trước)', () => {
+    const c = at('2026-12-09T17:00:00Z');
+    expect(c).toMatchObject({ open: true, minutesLeft: 21 * 60, date: '2026-12-11' });
+    expect(c.text).toContain('Đặt trong 21h00p nữa');
+  });
+
+  it('không phụ thuộc múi giờ máy chạy test: cùng một thời điểm UTC ra cùng kết quả', () => {
+    const original = process.env.TZ;
+    try {
+      for (const tz of ['UTC', 'America/Los_Angeles', 'Asia/Tokyo']) {
+        process.env.TZ = tz;
+        expect(at('2026-12-09T11:45:00Z').text).toBe('Đặt trong 2h15p nữa để giao ngày mai (10/12) · chốt 21:00');
+      }
+    } finally {
+      process.env.TZ = original;
+    }
+  });
+
+  it('giờ chốt cấu hình và qua cuối năm', () => {
+    expect(at('2026-12-31T02:00:00Z', '10:30').text).toBe('Đặt trong 1h30p nữa để giao ngày mai (01/01) · chốt 10:30');
+    expect(at('2026-12-31T15:00:00Z').date).toBe('2027-01-02');
+  });
+
+  it('zoneDeliveryNotes dùng chữ đếm ngược khi có `now`', () => {
+    expect(zoneDeliveryNotes(['food'], { now: new Date('2026-12-09T11:45:00Z') })[1]).toBe('Thực phẩm: Đặt trong 2h15p nữa để giao ngày mai (10/12) · chốt 21:00');
   });
 });

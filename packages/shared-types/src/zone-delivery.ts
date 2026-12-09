@@ -97,10 +97,12 @@ export function zoneHcmOnlyMessage(zones: readonly DeliveryZone[]): string {
  * Dòng chữ lịch giao cho khách theo khu có trong giỏ. Thực phẩm: đặt trước giờ chốt thì giao ngày mai, quá giờ chốt thì nói rõ giao ngày kia.
  * Hoa: giao hoả tốc trong ngày hoặc chọn ngày giờ. `cutoff` HH:MM giờ Việt Nam; `nowHour`/`nowMinute` là giờ Việt Nam hiện tại.
  */
-export function zoneDeliveryNotes(zones: readonly DeliveryZone[], opts: { cutoff?: string | null; vnMinutes?: number } = {}): string[] {
+export function zoneDeliveryNotes(zones: readonly DeliveryZone[], opts: { cutoff?: string | null; vnMinutes?: number; now?: Date } = {}): string[] {
   const notes: string[] = [];
   if (zones.length > 0) notes.push(ZONE_HCM_ONLY_LABEL);
-  if (zones.includes('food')) {
+  if (zones.includes('food') && opts.now) {
+    notes.push(`Thực phẩm: ${foodCutoffCountdown(opts.now, opts.cutoff).text}`);
+  } else if (zones.includes('food')) {
     const cutoff = /^\d{2}:\d{2}$/.test(opts.cutoff ?? '') ? (opts.cutoff as string) : FOOD_CUTOFF_DEFAULT;
     const [h, m] = cutoff.split(':').map(Number) as [number, number];
     const past = typeof opts.vnMinutes === 'number' && opts.vnMinutes >= h * 60 + m;
@@ -150,4 +152,38 @@ export function productZoneFlags(p: { slug: string; brand?: string | null; skus?
     // Hàng gian hàng thử nghiệm Chợ Deli mang slug `cdl-` (script pilot) và thương hiệu "Chợ Deli" (có dấu cách, không khớp CHODELI_BRAND): thẻ không có SKU nên nhận theo slug.
     ...(isChodeliProduct({ brand: p.brand }) || /^cdl-./i.test(p.slug) || (p.skus ?? []).some((sku) => isChodeliProduct({ sku })) ? { foodLine: true } : {}),
   };
+}
+
+export interface FoodCountdown {
+  /** Còn trước giờ chốt hôm nay (giờ Việt Nam). */
+  open: boolean;
+  /** Phút còn lại tới giờ chốt (0 khi đã chốt). */
+  minutesLeft: number;
+  cutoff: string;
+  /** Ngày giao dự kiến cho đơn đặt NGAY BÂY GIỜ (YYYY-MM-DD): mai nếu còn trước giờ chốt, ngày kia nếu đã quá. */
+  date: string;
+  /** Câu hiển thị sẵn cho khách. */
+  text: string;
+}
+
+const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+/** 135 → "2h15p", 45 → "45 phút". */
+export const formatMinutesLeft = (m: number): string => (m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}p` : `${m} phút`);
+
+/**
+ * Đếm ngược tới giờ chốt Thực phẩm theo GIỜ VIỆT NAM (UTC+7, không có giờ mùa hè), không phụ thuộc múi giờ máy khách. Quá giờ chốt thì tự chuyển sang ngày kia (D+2).
+ * Phút làm tròn LÊN (còn 1 giây vẫn nói "1 phút") để không nói "0 phút" khi còn đặt được.
+ */
+export function foodCutoffCountdown(now: Date, cutoff?: string | null): FoodCountdown {
+  const d = foodDeliveryFor(now, cutoff);
+  const [h, m] = d.cutoff.split(':').map(Number) as [number, number];
+  const vn = new Date(now.getTime() + 7 * 3_600_000);
+  const secondsIntoDay = vn.getUTCHours() * 3600 + vn.getUTCMinutes() * 60 + vn.getUTCSeconds();
+  const secondsLeft = h * 3600 + m * 60 - secondsIntoDay;
+  const open = !d.afterCutoff && secondsLeft > 0;
+  const minutesLeft = open ? Math.ceil(secondsLeft / 60) : 0;
+  const text = open
+    ? `Đặt trong ${formatMinutesLeft(minutesLeft)} nữa để giao ngày mai (${ddmm(d.date)}) · chốt ${d.cutoff}`
+    : `Đã quá giờ chốt ${d.cutoff} · đơn đặt bây giờ giao ngày kia (${ddmm(d.date)})`;
+  return { open, minutesLeft, cutoff: d.cutoff, date: d.date, text };
 }

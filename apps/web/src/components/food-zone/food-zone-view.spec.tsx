@@ -47,13 +47,14 @@ describe('FoodZoneView (/thuc-pham)', () => {
     expect(cards[0]!.getAttribute('href')).toBe('/san-pham/a');
   });
 
-  it('giờ chốt: 08:00 giờ Việt Nam còn mở, 11:00 đã đóng; không giờ chốt thì không dải', () => {
+  it('giờ chốt: 08:00 giờ Việt Nam còn mở (đếm ngược), 11:00 đã đóng (giao ngày kia); chưa cấu hình giờ chốt thì dùng 21:00', () => {
     const open = doc(<FoodZoneView zone={zone} products={products} now={new Date('2026-12-07T01:00:00Z')} />);
-    expect(open.querySelector('[data-zone-cutoff="open"]')).not.toBeNull();
+    expect(open.querySelector('[data-zone-cutoff="open"]')!.textContent).toContain('Đặt trong');
     const closed = doc(<FoodZoneView zone={zone} products={products} now={new Date('2026-12-07T04:00:00Z')} />);
-    expect(closed.querySelector('[data-zone-cutoff="closed"]')).not.toBeNull();
-    const none = doc(<FoodZoneView zone={{ ...zone, cutoff: null }} products={products} now={new Date()} />);
-    expect(none.querySelector('[data-zone-cutoff]')).toBeNull();
+    expect(closed.querySelector('[data-zone-cutoff="closed"]')!.textContent).toContain('giao ngày kia');
+    // PO chốt 09/12: giờ chốt Thực phẩm 21:00 khi cấu hình công khai không trả giờ nào.
+    const none = doc(<FoodZoneView zone={{ ...zone, cutoff: null }} products={products} now={new Date('2026-12-07T01:00:00Z')} />);
+    expect(none.querySelector('[data-zone-cutoff="open"]')!.textContent).toContain('chốt 21:00');
   });
 
   it('chưa có món: vẫn có đầu trang và nhãn, không lưới', () => {
