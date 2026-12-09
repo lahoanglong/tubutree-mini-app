@@ -1,3 +1,4 @@
+import { ZoneDeliveryNotes } from '@/components/zone/zone-delivery-notes';
 import Link from 'next/link';
 import { FlowerThumb } from './flower-thumb';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
@@ -38,6 +39,7 @@ export function FlowerZoneView({ products }: { products: ProductCard[] }) {
           </p>
           <FlowerPartnerBadge />
         </header>
+        <ZoneDeliveryNotes lines={[{ flowerLine: true }]} className="mb-4" />
 
         <ul className="fz-promises">
           <li>
