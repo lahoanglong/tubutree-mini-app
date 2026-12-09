@@ -119,6 +119,16 @@ describe('HomeView — kệ theo mảng và Cẩm nang trên lưới Gợi ý', 
     const order = [...container.querySelectorAll('[data-home-block]')].map((e) => e.getAttribute('data-home-block'));
     expect(order.at(-1)).toBe('suggest');
   });
+
+  it('khối Game: thẻ Quiz là khối riêng đứng trước các kệ theo mảng và Cẩm nang, đúng một lần; thẻ chen trong lưới Gợi ý không còn là Quiz', async () => {
+    const container = await mount();
+    const more = container.querySelector('[data-testid="home-more-shelves"]')!;
+    const game = more.querySelector('[data-testid="home-game-block"]')!;
+    expect(game.querySelectorAll('[data-testid="home-quiz-card"]')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-testid="home-quiz-card"]')).toHaveLength(1);
+    const shelf = more.querySelector('[data-testid="home-vertical-shelf"]');
+    if (shelf) expect(game.compareDocumentPosition(shelf) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
 
 describe('HomeView — thứ tự khối (9 khối, một lưới gợi ý)', () => {
@@ -255,18 +265,18 @@ describe('HomeView — nội dung các khối', () => {
 
   const suggestItems = (c: HTMLElement) => Array.from(region(c, 'Gợi ý cho bạn')!.querySelectorAll<HTMLElement>('[data-testid="catalog-grid"] > li'));
 
-  it('ngày chẵn: Chẩn đoán tổ ấm chen trong lưới Gợi ý ngay sau 8 thẻ đầu (không còn là khối riêng), có h2 và nút Bắt đầu, chưa gọi API sản phẩm hay quà', async () => {
+  it('ngày chẵn: Chẩn đoán tổ ấm KHÔNG còn chen trong lưới Gợi ý (đã thành khối Game riêng), thẻ chen vẫn đứng sau 8 thẻ đầu, trải hết bề ngang', async () => {
     const c = await mount(<HomeView initial={{ suggest: SUGGEST_PAGE(), suggestSeed: '20261102' }} />);
     expect(blockOrder(c)).not.toContain('quiz');
-    expect(blockOrder(c)).not.toContain('community');
+    const feed = region(c, 'Gợi ý cho bạn')!;
+    expect(feed.querySelector('[data-testid="home-quiz-card"]')).toBeNull();
+    expect(feed.textContent).not.toContain('Chẩn đoán tổ ấm');
     const items = suggestItems(c);
     const at = items.findIndex((li) => li.dataset.testid === 'suggest-interleave');
     expect(at).toBe(HOME_INTERLEAVE_AFTER);
-    // Điện thoại: lô đầu của lưới là `SUGGEST_FIRST_RENDER` thẻ, thẻ chen khép lô đó; thẻ sau hiện khi khách cuộn tới.
     expect(items.length).toBe(SUGGEST_FIRST_RENDER + 1);
-    expect(items[at]!.querySelector('h2')!.textContent).toBe('Chẩn đoán tổ ấm');
-    expect(items[at]!.querySelector('button')!.textContent).toBe('Bắt đầu');
     expect(items[at]!.style.gridColumn).toBe('1 / -1');
+    expect(c.querySelectorAll('[data-testid="home-quiz-card"]')).toHaveLength(1);
     expect(productCalls().some((q) => q.limit === 40)).toBe(false);
     expect(calls('/game/home-quiz/complete')).toEqual([]);
   });
