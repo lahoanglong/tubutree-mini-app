@@ -77,7 +77,8 @@ describe('StorefrontViewPage — gian hàng khu kiểu chợ (TB-84)', () => {
   });
 
   it('dải giờ chốt chỉ có khi cấu hình trả giờ hợp lệ', async () => {
-    mocks.getPublicConfig.mockResolvedValue({ zoneCards: [{ key: 'food', slug: 'an-ngon' }], zoneCutoff: '10:00' });
+    // Dải giờ chốt là lời giao D+1 của khu Thực phẩm: chỉ vẽ khi khu food có giao diện chợ tươi (`foodZone`), không vẽ ở khu khác (quà tặng).
+    mocks.getPublicConfig.mockResolvedValue({ zoneCards: [{ key: 'food', slug: 'an-ngon' }], zoneCutoff: '10:00', foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' } });
     const { container, unmount } = renderPage('an-ngon');
     await waitFor(() => expect(container.querySelector('[data-zone-cutoff]')).not.toBeNull());
     unmount();
@@ -85,6 +86,13 @@ describe('StorefrontViewPage — gian hàng khu kiểu chợ (TB-84)', () => {
     const again = renderPage('an-ngon');
     await waitFor(() => expect(again.container.querySelector('[data-zone-market]')).not.toBeNull());
     expect(again.container.querySelector('[data-zone-cutoff]')).toBeNull();
+  });
+
+  it('khu quà tặng (không phải food) có giờ chốt trong cấu hình: không vẽ dải giờ chốt Thực phẩm', async () => {
+    mocks.getPublicConfig.mockResolvedValue({ zoneCards: [{ key: 'gifts', slug: 'qua-tang' }], zoneCutoff: '10:00' });
+    const { container } = renderPage('qua-tang');
+    await waitFor(() => expect(container.querySelector('[data-zone-market]')).not.toBeNull());
+    expect(container.querySelector('[data-zone-cutoff]')).toBeNull();
   });
 
   it('R10-LOWS-POST: khung chờ có minHeight dự phòng (WebView cũ không hỗ trợ aspect-ratio thì khung không xẹp về 0 rồi bật cao làm trang nhảy)', async () => {

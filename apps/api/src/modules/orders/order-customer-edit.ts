@@ -241,3 +241,12 @@ export async function countCustomerEdits(
   const rows = await prisma.orderStatusHistory.findMany({ where: orderEditHistoryWhere(orderId), select: { fromStatus: true, toStatus: true } });
   return rows.filter((r) => r.fromStatus === r.toStatus).length;
 }
+
+/**
+ * Phần giao hàng theo khu mà `snapshotOf` không mang (ngày giao Thực phẩm `food` do máy chủ tính lúc đặt, thông tin giao hoa `flower`): giữ lại khi khách sửa
+ * địa chỉ để kho/MSS vẫn thấy ngày hứa với khách.
+ */
+export function zoneExtrasOf(raw: Prisma.JsonValue): Record<string, Prisma.JsonValue> {
+  const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, Prisma.JsonValue>) : {};
+  return { ...(s.food !== undefined ? { food: s.food } : {}), ...(s.flower !== undefined ? { flower: s.flower } : {}) };
+}

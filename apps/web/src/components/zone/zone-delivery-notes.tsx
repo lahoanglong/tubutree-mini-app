@@ -1,6 +1,7 @@
 'use client';
 
 import { ZONE_HCM_ONLY_LABEL, zoneDeliveryNotes, zonesInCart, type DeliveryZone } from '@tubutree/shared-types';
+import { useHydrated } from '@/lib/use-hydrated';
 import { usePublicConfig } from '@/lib/use-public-config';
 
 /** Phút trong ngày theo giờ Việt Nam (UTC+7, không có giờ mùa hè): chạy ở trình duyệt khách ở bất kỳ múi giờ nào vẫn đúng. */
@@ -30,7 +31,9 @@ export function ZoneDeliveryNotes({ lines, className = '', labelOnly = false }: 
 
 function ZoneNotesList({ zones, className }: { zones: DeliveryZone[]; className: string }) {
   const cfg = usePublicConfig();
-  const notes = zoneDeliveryNotes(zones, { cutoff: cfg.zoneCutoff ?? null, vnMinutes: vnMinutesNow() });
+  // Trang dựng sẵn (ISR) có thể được phục vụ sau giờ chốt: lượt hydrate đầu vẽ đúng chữ của máy chủ (không dùng giờ máy), rồi mới theo giờ thật, kẻo lệch HTML (#418).
+  const hydrated = useHydrated();
+  const notes = zoneDeliveryNotes(zones, { cutoff: cfg.zoneCutoff ?? null, ...(hydrated ? { vnMinutes: vnMinutesNow() } : {}) });
   return (
     <ul data-testid="zone-delivery-notes" aria-label="Lịch giao hàng" className={`flex flex-col gap-0.5 rounded-lg bg-stone-100 px-3 py-2 text-caption text-stone-700 ${className}`}>
       {notes.map((n, i) => (

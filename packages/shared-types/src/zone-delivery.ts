@@ -1,12 +1,11 @@
+import { isChodeliProduct } from './food-zone';
+import { isFlowerProductSlug } from './flower-zone';
+
 /**
  * Luật giao hàng của hai khu Thực phẩm (Chợ Deli) và Hoa tươi (La Vie Est Belle): phần thuần dùng chung cho API, Mini App và web.
  * Chủ chốt 09/12: cả hai khu CHỈ giao TP.HCM; Thực phẩm đặt hôm nay giao ngày mai; Hoa có giao hỏa tốc trong ngày. Không đọc đồng hồ, mạng, DB.
  */
-
 /** Mã lỗi 400 khi giỏ có hàng của khu mà địa chỉ giao không thuộc TP.HCM; client dựa vào mã này để mời đổi địa chỉ. */
-import { isChodeliProduct } from './food-zone';
-import { isFlowerProductSlug } from './flower-zone';
-
 export const ZONE_HCM_ONLY_CODE = 'ZONE_HCM_ONLY';
 export const ZONE_HCM_ONLY_LABEL = 'Chỉ giao TP.HCM';
 export const FOOD_NEXT_DAY_LABEL = 'Đặt hôm nay, giao ngày mai';

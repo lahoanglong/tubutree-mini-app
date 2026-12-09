@@ -25,6 +25,18 @@ describe('ZoneDeliveryNotes', () => {
     expect(html).toMatch(/giao ngày mai|đã quá giờ chốt 21:00/);
   });
 
+  it('HTML máy chủ không phụ thuộc giờ máy: sau giờ chốt vẫn ra câu "đặt trước … giao ngày mai" (hết lệch hydrate #418 của trang dựng sẵn)', () => {
+    cfg.zoneCutoff = '21:00';
+    vi.useFakeTimers({ now: new Date('2026-12-09T15:30:00Z') }); // 22:30 giờ VN, sau giờ chốt
+    try {
+      const html = renderToStaticMarkup(<ZoneDeliveryNotes lines={[{ foodLine: true }]} />);
+      expect(html).toContain('giao ngày mai');
+      expect(html).not.toContain('đã quá giờ chốt');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('hoa: giao hỏa tốc trong ngày; giỏ cả hai khu có đủ hai dòng', () => {
     const html = renderToStaticMarkup(<ZoneDeliveryNotes lines={[{ flowerLine: true }, { foodLine: true }]} />);
     expect(html).toContain('hỏa tốc');
