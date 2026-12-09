@@ -632,6 +632,9 @@ describe('GuestCartView — số tiền của máy chủ khi đặt hàng không
     const hint = c.querySelector('[data-testid="cart-zone-hint"]')!;
     expect(hint.textContent).toContain(message);
     expect(hint.querySelector('a')!.getAttribute('href')).toBe('/thanh-toan');
+    // Không ước tính phí theo mức chung khi địa chỉ ngoài khu giao.
+    expect(c.querySelector('[data-testid="cart-total-value"]')).not.toBeNull();
+    expect(c.textContent).not.toContain('Phí vận chuyển');
   });
 
   it('giỏ không có hàng khu: không có gợi ý', async () => {

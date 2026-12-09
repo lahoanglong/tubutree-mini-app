@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
-import { ZONE_HCM_ONLY_CODE, isHcmAddress, zoneHcmOnlyMessage, zonesInCart, type HcmAddressInput } from '@tubutree/shared-types';
+import { FLOWER_STOREFRONT_SLUG, ZONE_HCM_ONLY_CODE, isChodeliProduct, isHcmAddress, zoneHcmOnlyMessage, zonesInCart, type HcmAddressInput } from '@tubutree/shared-types';
 import { ZONE_HCM_EXCLUDED_WARDS_KEY, ZONE_HCM_ONLY_ENABLED_KEY } from '../catalog/zone-storefronts';
+import { CHODELI_STOREFRONT_ID_KEY } from '../integrations/chodeli/chodeli-flags';
 
 export interface ZoneHcmPolicy {
   enabled: boolean;
@@ -45,4 +46,36 @@ export function zoneHcmHintOf(err: unknown): ZoneHcmHint | null {
   const body = err.getResponse() as { code?: unknown; zones?: unknown; message?: unknown };
   if (body?.code !== ZONE_HCM_ONLY_CODE || !Array.isArray(body.zones) || typeof body.message !== 'string') return null;
   return { code: ZONE_HCM_ONLY_CODE, zones: body.zones.map(String), message: body.message };
+}
+
+interface OrderZoneDb {
+  orderItem: { findMany(args: { where: { orderId: string }; select: { variationId: true } }): Promise<{ variationId: string }[]> };
+  variation: {
+    findMany(args: {
+      where: { id: { in: string[] } };
+      select: { sku: true; product: { select: { brand: true; storefrontId: true; storefront: { select: { slug: true } } } } };
+    }): Promise<{ sku: string; product: { brand: string; storefrontId: string | null; storefront: { slug: string } | null } }[]>;
+  };
+}
+
+/**
+ * Cờ khu của các dòng một đơn ĐÃ ĐẶT (cùng luật nhận diện với giỏ: hoa theo gian hàng, thực phẩm theo SKU Chợ Deli/thương hiệu/gian hàng Chợ Deli), để các đường
+ * sửa đơn sau khi đặt (khách tự sửa địa chỉ) áp lại luật chỉ giao TP.HCM trên địa chỉ mới.
+ */
+export async function zoneLinesOfOrder(
+  prisma: OrderZoneDb,
+  config: { get<T>(key: string, fallback?: T): Promise<T> } | undefined,
+  orderId: string,
+): Promise<{ flowerLine?: boolean; foodLine?: boolean }[]> {
+  const items = await prisma.orderItem.findMany({ where: { orderId }, select: { variationId: true } });
+  if (items.length === 0) return [];
+  const vars = await prisma.variation.findMany({
+    where: { id: { in: [...new Set(items.map((i) => i.variationId))] } },
+    select: { sku: true, product: { select: { brand: true, storefrontId: true, storefront: { select: { slug: true } } } } },
+  });
+  const chodeliId = vars.some((v) => v.product.storefrontId) && config ? await config.get<unknown>(CHODELI_STOREFRONT_ID_KEY, '') : '';
+  return vars.map((v) => ({
+    ...(v.product.storefront?.slug === FLOWER_STOREFRONT_SLUG ? { flowerLine: true } : {}),
+    ...(isChodeliProduct({ brand: v.product.brand, sku: v.sku }) || (typeof chodeliId === 'string' && chodeliId !== '' && v.product.storefrontId === chodeliId) ? { foodLine: true } : {}),
+  }));
 }

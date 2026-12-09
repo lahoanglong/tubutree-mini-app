@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { isHcmAddress, zoneDeliveryNotes, zoneHcmOnlyMessage, zonesInCart } from '@tubutree/shared-types';
-import { assertZoneHcmOnly, loadZoneHcmPolicy } from './zone-delivery-rules';
+import { assertZoneHcmOnly, loadZoneHcmPolicy, zoneLinesOfOrder } from './zone-delivery-rules';
+import { ZONE_JSON_RULES } from '../catalog/zone-storefronts';
 
 const HCM = { provinceCode: '79', province: 'Thành phố Hồ Chí Minh' };
 const HN = { provinceCode: '01', province: 'Thành phố Hà Nội' };
@@ -108,5 +109,60 @@ describe('zoneDeliveryNotes', () => {
     expect(zoneDeliveryNotes(['food'], { vnMinutes: 21 * 60 })[1]).toContain('đã quá giờ chốt 21:00');
     expect(zoneDeliveryNotes(['food'], { cutoff: '10:30', vnMinutes: 600 })[1]).toContain('trước 10:30');
     expect(zoneDeliveryNotes(['flower'])[1]).toContain('hỏa tốc');
+  });
+});
+
+describe('mã phường trong danh sách loại (Opus M1)', () => {
+  const ward = (wardCode: string, name = 'Phường X') => ({ provinceCode: '84_VN79', province: 'Thành phố Hồ Chí Minh', wardCode, ward: name });
+
+  it('khớp mã phường bất kể hoa/thường và gạch dưới: "84_VN7926740" == "84_vn79_26740"', () => {
+    expect(isHcmAddress(ward('84_VN7926740'), ['84_VN79_26740'])).toBe(false);
+    expect(isHcmAddress(ward('84_VN79_26740'), ['84_vn7926740'])).toBe(false);
+    expect(isHcmAddress(ward('84_VN7926741'), ['84_VN7926740'])).toBe(true);
+  });
+
+  it('tên viết tắt "P. Thủ Dầu Một", "TT. X" khớp danh sách tên', () => {
+    expect(isHcmAddress(ward('84_VN79_1', 'P. Thủ Dầu Một'), ['Thủ Dầu Một'])).toBe(false);
+    expect(isHcmAddress(ward('84_VN79_1', 'Thủ Dầu Một'), ['P. Thủ Dầu Một'])).toBe(false);
+  });
+
+  it('khoá cấu hình: mã đúng khuôn tỉnh 79 hoặc tên qua; mã sai khuôn bị từ chối (tránh danh sách im lặng không khớp gì)', () => {
+    const rule = ZONE_JSON_RULES['zones.hcm_excluded_wards']!;
+    expect(rule(['84_VN7926740', '84_VN79_26740', 'Phường Thủ Dầu Một'])).toBeNull();
+    expect(rule(['84_VN01_26740'])).toContain('không phải mã phường của tỉnh 79');
+    expect(rule(['84_VN79'])).toContain('không phải mã phường');
+    expect(rule([''])).not.toBeNull();
+    expect(rule('x')).not.toBeNull();
+  });
+});
+
+describe('zoneLinesOfOrder (đơn đã đặt, khách tự sửa địa chỉ)', () => {
+  const dbOf = (vars: { sku: string; brand: string; storefrontId: string | null; slug: string | null }[]) => ({
+    orderItem: { findMany: async () => vars.map((_, i) => ({ variationId: `v${i}` })) },
+    variation: { findMany: async () => vars.map((v) => ({ sku: v.sku, product: { brand: v.brand, storefrontId: v.storefrontId, storefront: v.slug ? { slug: v.slug } : null } })) },
+  });
+  const cfg = { get: async <T,>(k: string, fb?: T): Promise<T> => (k === 'food.chodeli_storefront_id' ? 'sf-cdl' : fb) as T };
+
+  it('nhận ra thực phẩm (SKU, thương hiệu, gian hàng Chợ Deli) và hoa (gian hàng); hàng thường không có cờ', async () => {
+    const lines = await zoneLinesOfOrder(
+      dbOf([
+        { sku: 'CDL-1', brand: 'X', storefrontId: null, slug: null },
+        { sku: 'MCH-2', brand: 'Chợ Deli', storefrontId: 'sf-cdl', slug: 'cho-deli' },
+        { sku: 'LVEB-3', brand: 'LVEB', storefrontId: 'sf-hoa', slug: 'la-vie-est-belle' },
+        { sku: 'TB-4', brand: 'Tubu', storefrontId: null, slug: null },
+      ]) as never,
+      cfg,
+      'o1',
+    );
+    expect(lines).toEqual([{ foodLine: true }, { foodLine: true }, { flowerLine: true }, {}]);
+  });
+
+  it('đơn rỗng: không có dòng khu → sửa địa chỉ không bị chặn', async () => {
+    expect(await zoneLinesOfOrder({ orderItem: { findMany: async () => [] }, variation: { findMany: async () => [] } } as never, cfg, 'o1')).toEqual([]);
+  });
+
+  it('kết hợp với luật: đơn thực phẩm sửa sang phường bị loại → 400', async () => {
+    const lines = await zoneLinesOfOrder(dbOf([{ sku: 'CDL-1', brand: 'X', storefrontId: null, slug: null }]) as never, cfg, 'o1');
+    expect(() => assertZoneHcmOnly(lines, { provinceCode: '84_VN79', wardCode: '84_VN7930001', ward: 'Phường Thủ Dầu Một' }, { enabled: true, excludedWards: ['84_VN7930001'] })).toThrow(BadRequestException);
   });
 });

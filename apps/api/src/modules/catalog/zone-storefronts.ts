@@ -59,10 +59,15 @@ export const ZONE_JSON_RULES: Record<string, (value: unknown) => string | null> 
     return null;
   },
   [ZONE_HCM_ONLY_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
-  [ZONE_HCM_EXCLUDED_WARDS_KEY]: (value) =>
-    Array.isArray(value) && value.length <= 500 && value.every((v) => typeof v === 'string' && v.trim() !== '' && v.length <= 80)
-      ? null
-      : 'phải là danh sách (tối đa 500) mã phường hoặc tên phường, mỗi mục là chữ không rỗng',
+  [ZONE_HCM_EXCLUDED_WARDS_KEY]: (value) => {
+    if (!Array.isArray(value) || value.length > 500) return 'phải là danh sách (tối đa 500) mã phường hoặc tên phường';
+    for (const v of value) {
+      if (typeof v !== 'string' || v.trim() === '' || v.length > 80) return 'mỗi mục phải là chữ không rỗng, tối đa 80 ký tự';
+      // Chuỗi dạng mã (bắt đầu 84_VN) phải đúng mã phường của TP.HCM (84_VN79 + số): sai khuôn thì không khớp phường nào và luật im lặng cho giao.
+      if (/^84_?VN/i.test(v.trim()) && !/^84_?VN_?79_?\d+$/i.test(v.trim())) return `"${v}" không phải mã phường của tỉnh 79 (dạng 84_VN7926740)`;
+    }
+    return null;
+  },
   [ZONE_CUTOFF_KEY]: (value) => (value === '' || (typeof value === 'string' && HHMM.test(value)) ? null : 'phải là giờ dạng HH:MM (00:00–23:59) hoặc để trống'),
 };
 

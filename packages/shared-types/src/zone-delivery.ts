@@ -55,10 +55,12 @@ export function isHcmAddress(a: HcmAddressInput, excludedWards: readonly string[
   if (!provinceOk) return false;
   const wardCode = (a.wardCode ?? '').trim();
   const wardName = fold(a.ward);
-  const bare = (v: string) => v.replace(/^(phuong|xa|dac khu|thi tran) /, '');
+  const bare = (v: string) => v.replace(/^(phuong|p|xa|x|dac khu|thi tran|tt) /, '');
   const bareWard = bare(wardName);
   const excluded = new Set(excludedWards.map((w) => bare(fold(w))).filter(Boolean));
-  if (wardCode && excludedWards.some((w) => w.trim() === wardCode)) return false;
+  // Mã phường so sau khi chuẩn hoá (hoa, bỏ gạch dưới): danh mục ghi "84_VN7926740", ví dụ viết tay hay gặp "84_VN79_26740".
+  const canonCode = (v: string) => v.trim().toUpperCase().replace(/_/g, '');
+  if (wardCode && excludedWards.some((w) => /^84_?VN/i.test(w.trim()) && canonCode(w) === canonCode(wardCode))) return false;
   if (bareWard && excluded.has(bareWard)) return false;
   return !HCM_ALWAYS_EXCLUDED_WARD_NAMES.some((n) => wardName === n || bareWard === n || wardName.endsWith(` ${n}`));
 }
@@ -87,7 +89,7 @@ export function zoneHcmOnlyMessage(zones: readonly DeliveryZone[]): string {
 }
 
 /**
- * Dòng chữ lịch giao cho khách theo khu có trong giỏ. Thực phẩm: đặt trước giờ chốt thì giao ngày mai, quá giờ chốt thì nói rõ đơn nhận ngày kia.
+ * Dòng chữ lịch giao cho khách theo khu có trong giỏ. Thực phẩm: đặt trước giờ chốt thì giao ngày mai, quá giờ chốt thì nói rõ giao ngày kia.
  * Hoa: giao hỏa tốc trong ngày hoặc chọn ngày giờ. `cutoff` HH:MM giờ Việt Nam; `nowHour`/`nowMinute` là giờ Việt Nam hiện tại.
  */
 export function zoneDeliveryNotes(zones: readonly DeliveryZone[], opts: { cutoff?: string | null; vnMinutes?: number } = {}): string[] {
@@ -97,7 +99,7 @@ export function zoneDeliveryNotes(zones: readonly DeliveryZone[], opts: { cutoff
     const cutoff = /^\d{2}:\d{2}$/.test(opts.cutoff ?? '') ? (opts.cutoff as string) : FOOD_CUTOFF_DEFAULT;
     const [h, m] = cutoff.split(':').map(Number) as [number, number];
     const past = typeof opts.vnMinutes === 'number' && opts.vnMinutes >= h * 60 + m;
-    notes.push(past ? `Thực phẩm: đã quá giờ chốt ${cutoff}, đơn nhận ngày kia` : `Thực phẩm: đặt trước ${cutoff} hôm nay, giao ngày mai`);
+    notes.push(past ? `Thực phẩm: đã quá giờ chốt ${cutoff}, giao ngày kia` : `Thực phẩm: đặt trước ${cutoff} hôm nay, giao ngày mai`);
   }
   if (zones.includes('flower')) notes.push('Hoa tươi: giao hỏa tốc trong ngày (2–4 giờ) hoặc chọn ngày, giờ tặng');
   return notes;

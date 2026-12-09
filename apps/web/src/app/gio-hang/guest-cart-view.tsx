@@ -104,7 +104,9 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
   const ship =
     sq && sq.shippingFee !== null && sq.total !== null
       ? { feeLabel: 'Phí vận chuyển', feeText: sq.shippingFee === 0 ? fillCopy('cart.shipEstimateFree') : formatVnd(sq.shippingFee), free: sq.shippingFee === 0, totalLabel: 'Tổng cộng', total: sq.total }
-      : cartShippingView(shipQ.estimate, { goodsNet, freeshipReached, stale: shipQ.stale });
+      : sq?.zoneHint
+        ? null // địa chỉ ngoài khu giao: không ước tính phí theo mức chung, câu gợi ý ở trên nói lý do
+        : cartShippingView(shipQ.estimate, { goodsNet, freeshipReached, stale: shipQ.stale });
   const totalLabel = ship?.totalLabel ?? cartTotalLabel(off);
   const total = ship?.total ?? goodsNet;
 
