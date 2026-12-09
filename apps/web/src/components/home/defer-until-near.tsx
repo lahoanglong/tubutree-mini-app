@@ -14,6 +14,8 @@ export interface DeferUntilNearProps {
   placeholderStyle: CSSProperties;
   /** Lớp thêm cho khung giữ chỗ (vd đổi chiều cao theo bề ngang qua biến CSS đặt ở `placeholderStyle`). */
   placeholderClassName?: string;
+  /** Khoảng trước khung nhìn mà khối bắt đầu dựng. Mặc định `DEFER_ROOT_MARGIN`; khối dài nằm ngay trên khối khác cần dựng sớm (vd lưới Gợi ý) thì đặt `0px` để chỉ dựng khi khách cuộn tới. */
+  rootMargin?: string;
 }
 
 /**
@@ -21,7 +23,7 @@ export interface DeferUntilNearProps {
  * khung đó gần tới khung nhìn (`DEFER_ROOT_MARGIN`). Lần dựng đó là transition nên không thành một tác vụ dài chặn thao tác của khách.
  * Trang chủ mở lại bằng điều hướng trong app (đã hydrate rồi) thì dựng ngay, để khôi phục vị trí cuộn vẫn tới được nội dung cũ.
  */
-export function DeferUntilNear({ children, placeholderStyle, placeholderClassName }: DeferUntilNearProps) {
+export function DeferUntilNear({ children, placeholderStyle, placeholderClassName, rootMargin = DEFER_ROOT_MARGIN }: DeferUntilNearProps) {
   const [shown, setShown] = useState(() => hydrated);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -42,11 +44,11 @@ export function DeferUntilNear({ children, placeholderStyle, placeholderClassNam
           reveal();
         }
       },
-      { rootMargin: DEFER_ROOT_MARGIN },
+      { rootMargin },
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [shown]);
+  }, [shown, rootMargin]);
   if (shown) return <>{children}</>;
   return <div ref={ref} aria-hidden data-testid="home-defer" className={placeholderClassName} style={placeholderStyle} />;
 }

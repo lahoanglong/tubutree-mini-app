@@ -82,6 +82,27 @@ describe('DeferUntilNear', () => {
     expect(html).not.toContain('Khối thật');
   });
 
+  it('rootMargin tuỳ chọn: khối dài đặt 0px thì theo dõi đúng khoảng đó, không dùng khoảng mặc định', () => {
+    vi.stubGlobal('IntersectionObserver', FakeObserver);
+    FakeObserver.all.length = 0;
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    roots.push({ root, el });
+    act(() =>
+      root.render(
+        <DeferUntilNear placeholderStyle={{ height: 0 }} rootMargin="0px">
+          <p>Khối dài</p>
+        </DeferUntilNear>,
+      ),
+    );
+    const io = FakeObserver.all.at(-1)!;
+    expect(io.options?.rootMargin).toBe('0px');
+    expect(el.textContent).not.toContain('Khối dài');
+    act(() => io.fire(true));
+    expect(el.textContent).toContain('Khối dài');
+  });
+
   it('chờ khung giữ chỗ gần tới khung nhìn rồi mới dựng khối thật, và thôi theo dõi', () => {
     vi.stubGlobal('IntersectionObserver', FakeObserver);
     const el = mount();
