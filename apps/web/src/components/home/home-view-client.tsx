@@ -313,7 +313,7 @@ const CONTEXT_BLOCK: CSSProperties = { ...BLOCK_GAP, minHeight: HOME_CONTEXT_HEI
 // Khung giữ chỗ của hai khối hoãn, cao như khối thật (đo trên bản dựng thật, khách vãng lai). Dải Story cao `HOME_SETTLING_HEIGHTS.stories` ở mọi bề
 // ngang, như khung chờ của Mini App.
 /** Chiều cao ước của cụm Game + kệ + Cẩm nang: đủ cao để cụm không dựng sớm ở màn đầu (giữ DOM và JS lần đầu gọn); phần bên dưới chỉ lệch khi cụm hiện, mà lúc đó cụm còn nằm ngoài khung nhìn. */
-const MORE_SHELVES_PLACEHOLDER: CSSProperties = { height: 720 };
+const MORE_SHELVES_PLACEHOLDER: CSSProperties = { height: '45rem' };
 const STORIES_PLACEHOLDER: CSSProperties = { height: HOME_SETTLING_HEIGHTS.stories };
 // Lưới Gợi ý lần đầu (tiêu đề, 8 thẻ, thẻ chen, nút): ở điện thoại 2 cột nên cao theo bề ngang, 2 lần bề ngang cộng phần cố định
 // (360 → 1.469, 390 → 1.529); từ md và từ lg là số cố định.
