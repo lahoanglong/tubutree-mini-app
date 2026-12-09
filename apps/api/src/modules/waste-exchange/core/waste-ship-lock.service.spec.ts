@@ -133,7 +133,7 @@ describe('WasteShipLockService.evaluateAndLock (spec 15.6, 10.2)', () => {
         findMany: jest.fn(async (args: { where: Record<string, any> }) => (args.where.status === 'OPEN' ? pending : strikes)),
       },
     };
-    const notifier = { shipLocked: jest.fn(async () => { order.push('notify'); }) };
+    const notifier = { shipLocked: jest.fn(async () => { order.push('notify'); }), homePickupClosed: jest.fn(async () => undefined) };
     const config = { pointExpiresAt: jest.fn().mockResolvedValue(new Date('2027-11-15T00:00:00Z')) };
     const queue = {};
     const service = new WasteShipLockService(prisma as never, notifier as never, config as never, queue as never);
@@ -166,6 +166,29 @@ describe('WasteShipLockService.evaluateAndLock (spec 15.6, 10.2)', () => {
     });
     expect(mockEnqueueCancel).toHaveBeenCalledTimes(1);
     expect(mockEnqueueCancel).toHaveBeenCalledWith(queue, 'h1', 'TR-BBBBB');
+  });
+
+  it('phiếu HOME_PICKUP bị ship-lock huỷ: báo khách từng phiếu, nhắc hoàn điểm Xanh và tiền phí; phiếu PICKUP thường không báo kiểu này', async () => {
+    mockClose.mockResolvedValue({ closed: true, refunded: 1500 });
+    const { service, notifier } = setup([
+      { id: 'h1', code: 'TR-BBBBB', method: 'HOME_PICKUP', pointId: 'pt', shipFeePointsUsed: 1500, gomdonOrderId: null },
+      { id: 'p1', code: 'TR-PPPPP', method: 'PICKUP', pointId: 'pt', shipFeePointsUsed: null, gomdonOrderId: null },
+    ]);
+    await service.evaluateAndLock('u1', { shortfallLockPct: 50, shortfallLockStreak: 2 });
+    expect(notifier.homePickupClosed).toHaveBeenCalledTimes(1);
+    expect(notifier.homePickupClosed).toHaveBeenCalledWith('u1', { id: 'h1', code: 'TR-BBBBB' }, expect.stringMatching(/tạm dừng.*Điểm Xanh.*Ví hoặc chuyển khoản/), expect.any(Date));
+  });
+
+  it('báo khách lỗi không làm hỏng việc huỷ các phiếu còn lại', async () => {
+    mockClose.mockResolvedValue({ closed: true, refunded: 0 });
+    const { service, notifier } = setup([
+      { id: 'h1', code: 'TR-BBBBB', method: 'HOME_PICKUP', pointId: 'pt', shipFeePointsUsed: 0, gomdonOrderId: null },
+      { id: 'h2', code: 'TR-CCCCC', method: 'HOME_PICKUP', pointId: 'pt', shipFeePointsUsed: 0, gomdonOrderId: null },
+    ]);
+    notifier.homePickupClosed.mockRejectedValueOnce(new Error('boom'));
+    const res = await service.evaluateAndLock('u1', { shortfallLockPct: 50, shortfallLockStreak: 2 });
+    expect(res.cancelledRequestIds).toEqual(['h1', 'h2']);
+    expect(notifier.homePickupClosed).toHaveBeenCalledTimes(2);
   });
 
   it('phiếu HOME_PICKUP đã đổi trạng thái (closed:false) thì không tính là đã huỷ và không huỷ vận đơn', async () => {

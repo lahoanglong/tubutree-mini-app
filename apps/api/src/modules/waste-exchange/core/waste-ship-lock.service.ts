@@ -9,7 +9,7 @@ import { enqueueGomdonWasteCancel } from '../../integrations/gomdon/gomdon-queue
 import { closeHomePickupRequest } from '../home-pickup/waste-home-pickup-ledger';
 import { WasteConfigService, type WasteConfigSnapshot } from './waste-config.service';
 import { writeWasteEvent } from './waste-events';
-import { WasteNotifierService } from './waste-notifier.service';
+import { WASTE_HOME_PICKUP_EXPIRED_DETAIL_TEXT, WasteNotifierService } from './waste-notifier.service';
 
 type ShipLockResult = { locked: boolean; shipLockedAt: Date | null; cancelledRequestIds: string[] };
 
@@ -131,6 +131,11 @@ export class WasteShipLockService {
         });
         if (!cancelled) continue;
         cancelledRequestIds.push(row.id);
+        if (row.method === 'HOME_PICKUP') {
+          await this.notifier
+            .homePickupClosed(userId, { id: row.id, code: row.code }, WASTE_HOME_PICKUP_EXPIRED_DETAIL_TEXT.SHIP_LOCKED!, new Date())
+            .catch((e: unknown) => this.logger.warn(`ship-lock: báo khách phiếu ${row.code} đã đóng lỗi: ${safeErrorText(e)}`));
+        }
         if (row.method === 'HOME_PICKUP' && row.gomdonOrderId && this.gomdonQueue) {
           await enqueueGomdonWasteCancel(this.gomdonQueue, row.id, row.code).catch((e) =>
             this.logger.error(`ship-lock: xếp lệnh huỷ vận đơn Gomdon của ${row.code} lỗi: ${safeErrorText(e)}`),
