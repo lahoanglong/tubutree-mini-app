@@ -4,6 +4,7 @@ import { Flame, Gamepad2, Sprout } from 'lucide-react';
 import { miniGameTitle, miniPlayPath, type PlayableMiniGame } from '@tubutree/app-core/game-mini/format';
 import { pointsSummary } from '@tubutree/app-core/points-summary';
 import { checkInQuery, loyaltyQuery } from '@tubutree/app-core/queries/loyalty';
+import { formatNumber } from '@/components/game/format';
 import { SectionHeader } from '@/components/mini';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
@@ -31,13 +32,13 @@ function GameTeaser() {
     <Link
       href="/vuon-xanh"
       data-testid="home-game-teaser"
-      aria-label={`Chuỗi điểm danh ${streak} ngày, ${points.toLocaleString('vi-VN')} Điểm Xanh${todo ? `. ${todo}` : ''}`}
+      aria-label={`Chuỗi điểm danh ${streak} ngày, ${formatNumber(points)} Điểm Xanh${todo ? `. ${todo}` : ''}`}
       className="tubu-press mb-2 flex min-h-11 items-center justify-between gap-3 rounded-card border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 text-sm"
     >
       <span className="flex min-w-0 items-center gap-2 tabular-nums">
         <Flame className="h-4 w-4 flex-none" aria-hidden="true" />
         <span className="min-w-0 truncate">
-          Chuỗi <b data-teaser-streak>{streak}</b> ngày · <b data-teaser-points>{points.toLocaleString('vi-VN')}</b> Điểm Xanh
+          Chuỗi <b data-teaser-streak>{streak}</b> ngày · <b data-teaser-points>{formatNumber(points)}</b> Điểm Xanh
         </span>
       </span>
       {todo ? <span className="flex-none font-semibold">{todo}</span> : null}
