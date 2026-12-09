@@ -56,8 +56,8 @@ describe('FlowerOrderFields — chế độ thanh toán', () => {
     expect(container.querySelectorAll('[role="alert"]').length).toBe(0);
     await act(async () => { setValue(container.querySelector('input[type="tel"]')!, '0912345678'); });
     expect(onInput).toHaveBeenLastCalledWith(expect.objectContaining({ recipientPhone: '0912345678' }));
-    await act(async () => { click(container.querySelector('input[type="radio"][value="15:00-18:00"]')!); });
-    expect(onInput).toHaveBeenLastCalledWith(expect.objectContaining({ recipientPhone: '0912345678', deliverySlot: '15:00-18:00' }));
+    await act(async () => { click(container.querySelector('input[type="radio"][value="16:00-18:00"]')!); });
+    expect(onInput).toHaveBeenLastCalledWith(expect.objectContaining({ recipientPhone: '0912345678', deliverySlot: '16:00-18:00' }));
     const shown = render(<FlowerOrderFields mode="checkout" onInput={onInput} showErrors />);
     expect(shown.container.querySelectorAll('[role="alert"]').length).toBeGreaterThan(0);
   });
@@ -93,6 +93,33 @@ describe('FlowerOrderFields — chế độ thanh toán', () => {
     await act(async () => { setValue(container.querySelector('input[type="date"]')!, today); });
     const radios = [...container.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
     const byValue = Object.fromEntries(radios.map((r) => [r.value, r.disabled]));
-    expect(byValue).toEqual({ '08:00-10:00': true, '10:00-12:00': true, '12:00-15:00': true, '15:00-18:00': false, '18:00-20:00': false });
+    expect(byValue).toEqual({ '08:00-10:00': true, '10:00-12:00': true, '12:00-14:00': true, '14:00-16:00': false, '16:00-18:00': false, '18:00-20:00': false });
+  });
+
+  it('hôm nay: dòng gợi ý hoả tốc; hết khung thì mời chọn ngày mai; ngày khác: không có dòng', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-07T04:00:00Z')); // 11:00 giờ VN
+    const { container } = render(<FlowerOrderFields />);
+    await act(async () => { setValue(container.querySelector('input[type="date"]')!, '2026-12-07'); });
+    expect(container.querySelector('[data-testid="flower-express-hint"]')!.textContent).toContain('ít nhất 2 giờ');
+    await act(async () => { setValue(container.querySelector('input[type="date"]')!, '2026-12-08'); });
+    expect(container.querySelector('[data-testid="flower-express-hint"]')).toBeNull();
+    vi.setSystemTime(new Date('2026-12-07T13:30:00Z')); // 20:30 giờ VN: hết khung
+    const late = render(<FlowerOrderFields />);
+    await act(async () => { setValue(late.container.querySelector('input[type="date"]')!, '2026-12-07'); });
+    expect(late.container.querySelector('[data-testid="flower-express-hint"]')!.textContent).toContain('chọn ngày mai');
+  });
+
+  it('bốn câu chúc nhanh: chạm một câu điền vào ô lời chúc và báo lên cha; chạm lại câu khác thì thay', async () => {
+    const onInput = vi.fn();
+    const { container } = render(<FlowerOrderFields mode="checkout" onInput={onInput} />);
+    const chips = [...container.querySelectorAll<HTMLButtonElement>('.fz-chip')];
+    expect(chips.map((c) => c.textContent)).toEqual(['Sinh nhật', 'Khai trương', 'Cảm ơn', 'Chúc sức khoẻ']);
+    await act(async () => { click(chips[0]!); });
+    expect(container.querySelector<HTMLTextAreaElement>('textarea')!.value).toContain('sinh nhật');
+    expect(onInput).toHaveBeenLastCalledWith(expect.objectContaining({ cardMessage: expect.stringContaining('sinh nhật') }));
+    expect(chips[0]!.getAttribute('aria-pressed')).toBe('true');
+    await act(async () => { click(chips[1]!); });
+    expect(container.querySelector<HTMLTextAreaElement>('textarea')!.value).toContain('khai trương');
   });
 });

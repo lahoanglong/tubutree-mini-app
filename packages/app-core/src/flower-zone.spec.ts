@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARD_MESSAGE_MAX, FLOWER_BADGE_TEXT, FLOWER_DELIVERY_SLOTS, FLOWER_FULFILLMENT_PARTNER, FLOWER_LEAD_MINUTES, FLOWER_MAX_DAYS_AHEAD, buildFlowerFulfillmentPayload, flowerSlotAvailable, isFlowerOrder, validateFlowerOrder } from './flower-zone';
+import { CARD_MESSAGE_MAX, FLOWER_BADGE_TEXT, FLOWER_CARD_TEMPLATES, FLOWER_DELIVERY_SLOTS, FLOWER_FULFILLMENT_PARTNER, FLOWER_LEAD_MINUTES, FLOWER_MAX_DAYS_AHEAD, buildFlowerFulfillmentPayload, flowerSlotAvailable, isFlowerOrder, normalizeFlowerInput, parseStoredFlower, validateFlowerOrder } from './flower-zone';
 
 const NOW = new Date('2026-12-07T14:00:00Z'); // 21:00 ngày 07/12 giờ Việt Nam
 const GOOD = { cardMessage: ' Chúc mừng sinh nhật mẹ! ', recipientName: '  Nguyễn  Thị Lan ', recipientPhone: '+84912345678', deliverySlot: '10:00-12:00', deliveryDate: '2026-12-08', photoBeforeDelivery: true };
@@ -45,16 +45,16 @@ describe('flower-zone', () => {
     expect(FLOWER_LEAD_MINUTES).toBe(120);
     const today = { ...GOOD, deliveryDate: '2026-12-07' };
     expect(validateFlowerOrder({ ...today, deliverySlot: '08:00-10:00' }, MORNING)).toMatchObject({ ok: false, errors: { deliverySlot: expect.any(String) } });
-    expect(validateFlowerOrder({ ...today, deliverySlot: '12:00-15:00' }, MORNING)).toMatchObject({ ok: false, errors: { deliverySlot: expect.any(String) } });
-    expect(validateFlowerOrder({ ...today, deliverySlot: '15:00-18:00' }, MORNING).ok).toBe(true);
+    expect(validateFlowerOrder({ ...today, deliverySlot: '12:00-14:00' }, MORNING)).toMatchObject({ ok: false, errors: { deliverySlot: expect.any(String) } });
+    expect(validateFlowerOrder({ ...today, deliverySlot: '14:00-16:00' }, MORNING).ok).toBe(true);
     // Ngày mai thì mọi khung đều được dù bây giờ đã 21:00.
     expect(validateFlowerOrder({ ...GOOD, deliveryDate: '2026-12-08', deliverySlot: '08:00-10:00' }, NOW).ok).toBe(true);
   });
 
   it('flowerSlotAvailable: cùng luật cho giao diện (tắt khung đã qua), ngày khác hôm nay luôn còn', () => {
     const MORNING = new Date('2026-12-07T04:00:00Z');
-    expect(flowerSlotAvailable('2026-12-07', '12:00-15:00', MORNING)).toBe(false);
-    expect(flowerSlotAvailable('2026-12-07', '15:00-18:00', MORNING)).toBe(true);
+    expect(flowerSlotAvailable('2026-12-07', '12:00-14:00', MORNING)).toBe(false);
+    expect(flowerSlotAvailable('2026-12-07', '14:00-16:00', MORNING)).toBe(true);
     expect(flowerSlotAvailable('2026-12-08', '08:00-10:00', MORNING)).toBe(true);
   });
 
@@ -124,5 +124,22 @@ describe('đơn hoa: ghi chú và dữ liệu lưu', () => {
   it('isFlowerProductSlug theo tiền tố lveb-', () => {
     expect(isFlowerProductSlug('lveb-rose')).toBe(true);
     expect(isFlowerProductSlug('rose')).toBe(false);
+  });
+
+  it('sáu khung 2 giờ phủ 08:00–20:00; khung 3 giờ của bản trước không còn mời chọn cho đơn mới nhưng đơn cũ và lần gửi lại vẫn đọc được', () => {
+    expect(FLOWER_DELIVERY_SLOTS).toEqual(['08:00-10:00', '10:00-12:00', '12:00-14:00', '14:00-16:00', '16:00-18:00', '18:00-20:00']);
+    const legacy = { ...GOOD, deliveryDate: '2026-12-08', deliverySlot: '15:00-18:00' };
+    expect(validateFlowerOrder(legacy, NOW)).toMatchObject({ ok: false, errors: { deliverySlot: expect.any(String) } });
+    expect(normalizeFlowerInput(legacy)?.deliverySlot).toBe('15:00-18:00');
+    const stored = { fulfillmentPartner: 'LAVIEESTBELLE', cardMessage: null, recipient: { name: 'Lan', phone: '0912345678' }, delivery: { date: '2026-12-08', slot: '12:00-15:00' }, photoBeforeDelivery: false };
+    expect(parseStoredFlower({ flower: stored })?.delivery.slot).toBe('12:00-15:00');
+  });
+
+  it('bốn câu chúc nhanh: nhãn riêng biệt, vừa giới hạn lời chúc và qua kiểm hợp lệ', () => {
+    expect(FLOWER_CARD_TEMPLATES.map((t) => t.label)).toEqual(['Sinh nhật', 'Khai trương', 'Cảm ơn', 'Chúc sức khoẻ']);
+    for (const t of FLOWER_CARD_TEMPLATES) {
+      expect([...t.text].length).toBeLessThanOrEqual(CARD_MESSAGE_MAX);
+      expect(validateFlowerOrder({ ...GOOD, deliveryDate: '2026-12-08', cardMessage: t.text }, NOW).ok).toBe(true);
+    }
   });
 });

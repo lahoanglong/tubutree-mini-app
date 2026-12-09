@@ -3,6 +3,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import {
   CARD_MESSAGE_MAX,
+  FLOWER_CARD_TEMPLATES,
   FLOWER_DELIVERY_SLOTS,
   FLOWER_MAX_DAYS_AHEAD,
   flowerSlotAvailable,
@@ -61,6 +62,10 @@ export function FlowerOrderFields({ mode = 'draft', initial, onInput, showErrors
   const report = (patch: Partial<FlowerOrderInput>) => onInput?.({ ...input, ...patch });
 
   const length = [...card].length;
+  // Hoả tốc trong ngày: chọn hôm nay thì chỉ còn các khung bắt đầu sau ít nhất 2 giờ; hết khung thì mời chọn ngày mai.
+  const isToday = date === vnTodayIso();
+  const openToday = FLOWER_DELIVERY_SLOTS.filter((s) => flowerSlotAvailable(date, s)).length;
+  const expressHint = isToday ? (openToday > 0 ? 'Giao hoả tốc hôm nay: chọn khung bắt đầu sau ít nhất 2 giờ kể từ bây giờ.' : 'Hôm nay đã hết khung hoả tốc. Bạn chọn ngày mai nhé.') : null;
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -92,6 +97,13 @@ export function FlowerOrderFields({ mode = 'draft', initial, onInput, showErrors
 
       <div className="fz-field">
         <label htmlFor={`${id}-card`}>Lời chúc in thiệp <span>(không bắt buộc)</span></label>
+        <div className="fz-chips" role="group" aria-label="Câu chúc có sẵn">
+          {FLOWER_CARD_TEMPLATES.map((t) => (
+            <button key={t.key} type="button" className={`fz-chip ${card === t.text ? 'is-on' : ''}`} aria-pressed={card === t.text} onClick={() => { setCard(t.text); setSaved(false); report({ cardMessage: t.text }); }}>
+              {t.label}
+            </button>
+          ))}
+        </div>
         <textarea id={`${id}-card`} rows={4} maxLength={CARD_MESSAGE_MAX + 40} value={card} onChange={(e) => { setCard(e.target.value); setSaved(false); report({ cardMessage: e.target.value }); }} placeholder="Chúc mừng sinh nhật mẹ, con yêu mẹ nhiều." {...bad('cardMessage')} />
         <p className={`fz-count ${length > CARD_MESSAGE_MAX ? 'is-over' : ''}`} aria-live="polite">{length}/{CARD_MESSAGE_MAX}</p>
         {err('cardMessage')}
@@ -126,6 +138,11 @@ export function FlowerOrderFields({ mode = 'draft', initial, onInput, showErrors
             </label>
           ))}
         </div>
+        {expressHint && (
+          <p className="fz-hint" data-testid="flower-express-hint" role="status">
+            {expressHint}
+          </p>
+        )}
         {err('deliverySlot')}
       </fieldset>
 
