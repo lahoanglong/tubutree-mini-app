@@ -149,4 +149,40 @@ describe('Trần tháng đơn chat: tài khoản khoá giữ SĐT không lách t
     await linkClaimsByPhone(prisma, deps(), user);
     expect(await claimOf(id)).toMatchObject({ userId: user.id, state: 'PENDING' });
   });
+
+  it('(b) liên kết: claim REVIEW khác của SĐT không đẩy claim còn trong trần sang REVIEW', async () => {
+    await pin('loyalty.chat_order_monthly_points_cap', CAP);
+    const ph = phone();
+    const x = `CHAT${randCode(10)}`;
+    await ingest(payload({ id: x, phone: ph, goods: 2_500_000, deliveredDaysAgo: 20 }));
+    const y = `CHAT${randCode(10)}`;
+    await ingest(payload({ id: y, phone: ph, goods: 3_000_000, deliveredDaysAgo: 20 }));
+    await prisma.externalPointsClaim.updateMany({ where: { externalOrder: { pancakeOrderId: y } }, data: { state: 'REVIEW', reviewReason: 'x', points: 60_000 } });
+    const user = await mkUser({ phone: ph });
+    await linkClaimsByPhone(prisma, deps(), user);
+    expect(await claimOf(x)).toMatchObject({ userId: user.id, state: 'PENDING' });
+  });
+
+  it('(b) liên kết: hạng nhân điểm tăng điểm nhưng SĐT đã đầy trần thì vẫn REVIEW, không PENDING', async () => {
+    await pin('loyalty.chat_order_monthly_points_cap', CAP);
+    const ph = phone();
+    const id = `CHAT${randCode(10)}`;
+    await ingest(payload({ id, phone: ph, goods: 2_500_000, deliveredDaysAgo: 20 }));
+    const tier = await mkTier(1.5);
+    const user = await mkUser({ phone: ph, tierId: tier.id });
+    await fillCredited(user.id, ph, CAP);
+    await linkClaimsByPhone(prisma, deps(), user);
+    expect(await claimOf(id)).toMatchObject({ userId: user.id, state: 'REVIEW', reviewReason: CHAT_CAP_REVIEW_REASON });
+  });
+
+  it('(a) SĐT do tài khoản CHƯA xác minh giữ không ăn trần của chủ thật', async () => {
+    await pin('loyalty.chat_order_monthly_points_cap', CAP);
+    const ph = phone();
+    const squatter = await mkUser({ phone: ph, phoneVerifiedAt: null });
+    await prisma.user.update({ where: { id: squatter.id }, data: { phoneVerifiedAt: null } });
+    await fillCredited(squatter.id, ph, CAP);
+    const id = `CHAT${randCode(10)}`;
+    await ingest(payload({ id, phone: ph, goods: 500_000, deliveredDaysAgo: 20 }));
+    expect(await claimOf(id)).toMatchObject({ userId: null, state: expect.stringMatching(/^(PENDING|HELD_NO_MEMBER)$/) });
+  });
 });
