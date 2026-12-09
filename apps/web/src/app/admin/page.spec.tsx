@@ -736,6 +736,33 @@ describe('admin/page — tab Tổng quan', () => {
     expect(window.location.search).toContain('tab=coupons');
   });
 
+  it('R22 — thẻ "Sẵn sàng mở bán Thực phẩm và Hoa" nằm ở tab Tổng quan, hiện bốn đèn, chỉ GET', async () => {
+    const api = mockFetch({
+      '/admin/zones-readiness': {
+        body: {
+          generatedAt: '2026-12-09T20:00:00.000Z',
+          lights: [
+            { key: 'wards', label: 'Danh sách phường loại trừ', ok: false, detail: 'Chưa có mã phường loại hợp lệ.' },
+            { key: 'storefronts', label: 'Gian hàng Thực phẩm và Hoa', ok: true, detail: 'ok' },
+            { key: 'skus', label: 'Ít nhất 10 SKU mỗi khu', ok: true, detail: 'ok' },
+            { key: 'checkout', label: 'Checkout đóng an toàn', ok: true, detail: 'ok' },
+          ],
+          ready: false,
+          flags: { zonesEnabled: false, foodEnabled: false, flowerEnabled: false, hcmOnlyEnabled: true },
+          excludedWardCount: 0,
+          storefronts: [],
+        },
+      },
+    });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const { container } = await mount();
+    await waitFor(() => (container.textContent ?? '').includes('Danh sách phường loại trừ'));
+    expect(container.textContent).toContain('Sẵn sàng mở bán Thực phẩm và Hoa');
+    expect(container.querySelectorAll('[data-zone-light]')).toHaveLength(4);
+    expect(container.textContent).toContain('Còn 1 điều kiện chưa đạt');
+    expect(api.calls.filter((c) => c.url.includes('/admin/zones-readiness')).every((c) => (c.init?.method ?? 'GET') === 'GET')).toBe(true);
+  });
+
   it('W89-01 — thẻ "Sẵn sàng chiến dịch và AI" nằm ở tab Tổng quan, chỉ GET, và nút "Mở Combo" mở tab Combo', async () => {
     const api = mockFetch({
       '/admin/campaign-readiness': {
