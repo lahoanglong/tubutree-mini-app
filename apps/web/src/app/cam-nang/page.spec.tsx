@@ -68,7 +68,7 @@ describe('/cam-nang — danh sách bài (server)', () => {
     expect(box.textContent).not.toContain('Xem thêm');
   });
 
-  it('metadata: canonical /cam-nang, JSON-LD WebPage + BreadcrumbList', async () => {
+  it('metadata: canonical /cam-nang, JSON-LD CollectionPage + BreadcrumbList', async () => {
     mocks.get.mockResolvedValue({ data: [item(1)], meta: { page: 1, limit: 12, total: 1 } });
     const meta = await generateMetadata();
     expect(meta.alternates).toEqual({ canonical: '/cam-nang' });
@@ -76,7 +76,22 @@ describe('/cam-nang — danh sách bài (server)', () => {
     mocks.get.mockResolvedValue({ data: [], meta: { page: 1, limit: 12, total: 0 } });
     const box = await render();
     const ld = JSON.parse(box.querySelector('script[type="application/ld+json"]')!.textContent!);
-    expect(ld['@graph'].map((n: { '@type': string }) => n['@type'])).toEqual(['WebPage', 'BreadcrumbList']);
+    expect(ld['@graph'].map((n: { '@type': string }) => n['@type'])).toEqual(['CollectionPage', 'BreadcrumbList']);
+    expect(ld['@graph'][0]).not.toHaveProperty('mainEntity');
+  });
+
+  it('JSON-LD khai ItemList đúng các bài đang hiện (vị trí, URL tuyệt đối, tên), cùng @id với breadcrumb', async () => {
+    mocks.get.mockResolvedValue({ data: [item(1), item(2)], meta: { page: 1, limit: 12, total: 2 } });
+    const box = await render();
+    const ld = JSON.parse(box.querySelector('script[type="application/ld+json"]')!.textContent!);
+    const page = ld['@graph'][0];
+    expect(page['@type']).toBe('CollectionPage');
+    expect(page.mainEntity['@type']).toBe('ItemList');
+    expect(page.mainEntity.numberOfItems).toBe(2);
+    expect(page.mainEntity.itemListElement.map((e: { position: number }) => e.position)).toEqual([1, 2]);
+    expect(page.mainEntity.itemListElement[0].url).toMatch(/^https?:\/\/.+\/cam-nang\/.+/);
+    expect(page.breadcrumb['@id']).toBe(ld['@graph'][1]['@id']);
+    expect(ld['@graph'][1].itemListElement.map((c: { name: string }) => c.name)).toEqual(['Trang chủ', 'Cẩm nang sống xanh']);
   });
 });
 

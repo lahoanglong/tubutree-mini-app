@@ -6,10 +6,10 @@ import { TopicPills } from '@/components/articles/topic-pills';
 import { SectionHeader } from '@/components/mini';
 import { JsonLd } from '@/components/seo/json-ld';
 import { PageHeader } from '@/components/ui/page-header';
-import { fetchArticlePage, fetchArticleTopics, GUIDE_PAGE_SIZE, GUIDE_SEO, type ArticlePage, type ArticleTopicSummary } from '@/lib/articles';
+import { fetchArticlePage, fetchArticleTopics, GUIDE_PAGE_SIZE, GUIDE_SEO, guideListJsonLd, type ArticlePage, type ArticleTopicSummary } from '@/lib/articles';
 import { createServerHttp } from '@/lib/core-http-server';
 import { PAGE_WIDE } from '@/lib/page-frame';
-import { staticPageJsonLd, staticPageMetadata } from '@/lib/page-seo';
+import { staticPageMetadata } from '@/lib/page-seo';
 import { ArticleSearch } from './article-search';
 import { loadOrEmpty } from './server-fetch';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
@@ -52,7 +52,7 @@ export default async function GuideListPage() {
           <EmptyStateLink heading={fillCopy('guide.empty')} body={fillCopy('guide.emptyBody')} ctaLabel={fillCopy('guide.seeProducts')} href="/san-pham" />
         )}
       </div>
-      <JsonLd data={staticPageJsonLd({ ...GUIDE_SEO, trail: [{ name: fillCopy('guide.title'), href: GUIDE_SEO.path }] })} />
+      <JsonLd data={guideListJsonLd(first.data)} />
     </main>
   );
 }

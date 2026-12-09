@@ -189,3 +189,39 @@ export function topicJsonLd(t: ArticleTopicSummary, articles: readonly Pick<Arti
     ],
   };
 }
+
+/**
+ * JSON-LD của trang Cẩm nang `/cam-nang`: CollectionPage + BreadcrumbList (một `@graph`), cùng khuôn với trang chủ đề (`topicJsonLd`). Danh sách bài khai đúng các bài trang đầu đang hiện
+ * (cùng mảng vẽ lưới), mỗi bài một URL tuyệt đối. Chưa có bài nào thì không khai `mainEntity` (không khai ItemList rỗng).
+ */
+export function guideListJsonLd(articles: readonly Pick<ArticleSummary, 'slug' | 'title'>[]): Record<string, unknown> {
+  const url = `${SITE_URL}${GUIDE_SEO.path}`;
+  const { itemListElement } = breadcrumbJsonLd([{ name: fillWebCopy('browse.crumbHome'), href: '/' }, { name: GUIDE_SEO.title, href: GUIDE_SEO.path }]);
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'CollectionPage',
+        '@id': `${url}#webpage`,
+        url,
+        name: GUIDE_SEO.title,
+        description: GUIDE_SEO.description,
+        inLanguage: 'vi',
+        isPartOf: { '@id': `${SITE_URL}/#website` },
+        breadcrumb: { '@id': `${url}#breadcrumb` },
+        ...(articles.length > 0
+          ? {
+              mainEntity: {
+                '@type': 'ItemList',
+                numberOfItems: articles.length,
+                itemListOrder: 'https://schema.org/ItemListOrderDescending',
+                itemListElement: articles.map((a, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE_URL}${articlePath(a.slug)}`, name: a.title })),
+              },
+            }
+          : {}),
+      },
+      { '@type': 'BreadcrumbList', '@id': `${url}#breadcrumb`, itemListElement },
+    ],
+  };
+}
+
