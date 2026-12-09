@@ -1033,3 +1033,45 @@ describe('SystemConfigService.update: giá trị không đổi thì không ghi (
     expect(historyCreate).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('SystemConfigService.set: bật khu Thực phẩm/Hoa chỉ khi hàng rào TP.HCM đủ (R22)', () => {
+  const store = (cfg: Record<string, unknown>) =>
+    jest.fn().mockImplementation(async ({ where }: { where: { key: string } }) => (where.key in cfg ? { value: cfg[where.key] } : null));
+  const WARDS = ['84_VN7926740'];
+
+  it.each(['zones.food_enabled', 'zones.flower_enabled'])('%s: KHÔNG bật được khi danh sách phường loại rỗng/thiếu/chỉ chữ trắng', async (key) => {
+    for (const wards of [undefined, [], ['  '], 'x']) {
+      const { prisma, upsert } = makePrisma({ findUnique: store(wards === undefined ? {} : { 'zones.hcm_excluded_wards': wards }) });
+      await expect(new SystemConfigService(prisma).set(key, true, 'admin1')).rejects.toThrow(/danh sách phường loại/);
+      expect(upsert).not.toHaveBeenCalled();
+    }
+  });
+  it('bật được khi có danh sách; tắt khu luôn được (kể cả danh sách rỗng)', async () => {
+    const on = makePrisma({ findUnique: store({ 'zones.hcm_excluded_wards': WARDS }) });
+    await new SystemConfigService(on.prisma).set('zones.food_enabled', true, 'admin1');
+    expect(on.upsert).toHaveBeenCalledTimes(1);
+    const off = makePrisma({ findUnique: store({}) });
+    await new SystemConfigService(off.prisma).set('zones.flower_enabled', false, 'admin1');
+    expect(off.upsert).toHaveBeenCalledTimes(1);
+  });
+  it('công tắc zones.hcm_only_enabled đang TẮT: không bật được khu', async () => {
+    const { prisma, upsert } = makePrisma({ findUnique: store({ 'zones.hcm_excluded_wards': WARDS, 'zones.hcm_only_enabled': false }) });
+    await expect(new SystemConfigService(prisma).set('zones.food_enabled', true, 'admin1')).rejects.toThrow(/hcm_only_enabled/);
+    expect(upsert).not.toHaveBeenCalled();
+  });
+  it('khu đang bật: không xoá danh sách phường loại, không tắt công tắc hcm_only; khu tắt thì sửa tự do', async () => {
+    const live = { 'zones.food_enabled': true, 'zones.hcm_excluded_wards': WARDS, 'zones.hcm_only_enabled': true };
+    const a = makePrisma({ findUnique: store(live) });
+    await expect(new SystemConfigService(a.prisma).set('zones.hcm_excluded_wards', [], 'admin1')).rejects.toThrow(/Tắt khu trước/);
+    const b = makePrisma({ findUnique: store(live) });
+    await expect(new SystemConfigService(b.prisma).set('zones.hcm_only_enabled', false, 'admin1')).rejects.toThrow(/Tắt khu trước/);
+    expect(a.upsert).not.toHaveBeenCalled();
+    expect(b.upsert).not.toHaveBeenCalled();
+    const c = makePrisma({ findUnique: store(live) });
+    await new SystemConfigService(c.prisma).set('zones.hcm_excluded_wards', [...WARDS, '84_VN7926741'], 'admin1');
+    expect(c.upsert).toHaveBeenCalledTimes(1);
+    const off = makePrisma({ findUnique: store({ 'zones.hcm_excluded_wards': WARDS }) });
+    await new SystemConfigService(off.prisma).set('zones.hcm_only_enabled', false, 'admin1');
+    expect(off.upsert).toHaveBeenCalledTimes(1);
+  });
+});

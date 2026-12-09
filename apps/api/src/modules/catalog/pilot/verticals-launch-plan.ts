@@ -69,7 +69,7 @@ export function planVerticalsLaunch(state: LaunchState, scope: LaunchScope): Lau
   // seed không nạp). Danh sách rỗng hay thiếu = các phường đó LỌT: không được bật khu khi chưa nạp.
   const wards = state.config[ZONE_HCM_EXCLUDED_WARDS_KEY];
   if (!Array.isArray(wards) || !wards.some((w) => typeof w === 'string' && w.trim() !== '')) {
-    blockers.push(`Chưa nạp "${ZONE_HCM_EXCLUDED_WARDS_KEY}" (danh sách mã phường Bình Dương cũ và Bà Rịa-Vũng Tàu cũ mang mã tỉnh 79): để trống thì địa chỉ các phường đó lọt hàng rào Chỉ giao TP.HCM. Chủ cung cấp danh sách, ghi vào cấu hình rồi chạy lại.`);
+    blockers.push(`Chưa nạp "${ZONE_HCM_EXCLUDED_WARDS_KEY}" (danh sách mã phường Bình Dương cũ và Bà Rịa-Vũng Tàu cũ mang mã tỉnh 79): để trống thì địa chỉ các phường đó lọt hàng rào Chỉ giao TP.HCM. Chủ cung cấp danh sách mã phường, nạp bằng scripts/hcm-excluded-wards.ts (dry-run trước, --apply khi chủ cho lệnh) rồi chạy lại.`);
   }
   if (blockers.length > 0) return { scope, blockers, changes: [], rollback: [], invalid: [], checklist: checklistOf(zones) };
 

@@ -23,7 +23,7 @@ import { WASTE_JSON_RULES, WASTE_RANGES } from '../waste-exchange/waste-config.k
 import { CHECKOUT_TRUST_STRIP_KEY } from './checkout-trust-strip';
 import { MSS_CONFIG_RANGES, MSS_JSON_RULES } from '../integrations/mss/mss-flag-keys';
 import { ADMIN_ORDERS_BANNER_JSON_RULES } from './admin-orders-banner';
-import { ZONE_JSON_RULES } from '../catalog/zone-storefronts';
+import { ZONE_FLOWER_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_HCM_EXCLUDED_WARDS_KEY, ZONE_HCM_ONLY_ENABLED_KEY, ZONE_JSON_RULES } from '../catalog/zone-storefronts';
 import { CHODELI_CONFIG_RANGES, CHODELI_JSON_RULES } from '../integrations/chodeli/chodeli-flags';
 import { TET_LANDING_RULES } from '../campaigns/tet-landing';
 import { DATA_EXPORT_RULES } from '../data-export/data-export-config';
@@ -605,6 +605,36 @@ export class SystemConfigService {
   }
 
   /**
+   * Khu Thực phẩm/Hoa chỉ giao TP.HCM cũ. Mã tỉnh 79 sau sáp nhập còn gồm Bình Dương cũ và Bà Rịa-Vũng Tàu cũ; hàng rào chặn hai nơi đó nhờ danh sách MÃ phường
+   * `zones.hcm_excluded_wards` (Côn Đảo luôn bị loại trong code). Danh sách rỗng = các phường đó LỌT. Nên admin không bật được khu khi hàng rào chưa đủ, và không xoá
+   * danh sách / tắt công tắc `zones.hcm_only_enabled` khi một khu đang bật.
+   */
+  private async assertZoneLaunchReady(key: string, value: unknown): Promise<void> {
+    const isZoneFlag = key === ZONE_FOOD_ENABLED_KEY || key === ZONE_FLOWER_ENABLED_KEY;
+    const touchesFence = key === ZONE_HCM_EXCLUDED_WARDS_KEY || key === ZONE_HCM_ONLY_ENABLED_KEY;
+    if (!isZoneFlag && !touchesFence) return;
+    const hasWards = (v: unknown) => Array.isArray(v) && v.some((w) => typeof w === 'string' && w.trim() !== '');
+    if (isZoneFlag) {
+      if (value !== true) return;
+      if (!hasWards(await this.get<unknown>(ZONE_HCM_EXCLUDED_WARDS_KEY, []))) {
+        throw new BadRequestException(`Chưa bật được khu (${key}): danh sách phường loại (${ZONE_HCM_EXCLUDED_WARDS_KEY}) còn trống, các phường Bình Dương cũ và Bà Rịa-Vũng Tàu cũ (mang mã tỉnh TP.HCM) sẽ lọt hàng rào Chỉ giao TP.HCM. Nạp danh sách mã phường rồi bật lại.`);
+      }
+      if ((await this.get<unknown>(ZONE_HCM_ONLY_ENABLED_KEY, true)) === false) {
+        throw new BadRequestException(`Chưa bật được khu (${key}): công tắc ${ZONE_HCM_ONLY_ENABLED_KEY} đang TẮT nên hàng hoá khu này sẽ giao được ra ngoài TP.HCM. Bật công tắc đó trước.`);
+      }
+      return;
+    }
+    const anyZoneOn = (await this.get<unknown>(ZONE_FOOD_ENABLED_KEY, false)) === true || (await this.get<unknown>(ZONE_FLOWER_ENABLED_KEY, false)) === true;
+    if (!anyZoneOn) return;
+    if (key === ZONE_HCM_EXCLUDED_WARDS_KEY && !hasWards(value)) {
+      throw new BadRequestException(`Chưa xoá được danh sách phường loại (${key}) khi khu Thực phẩm/Hoa đang bật. Tắt khu trước.`);
+    }
+    if (key === ZONE_HCM_ONLY_ENABLED_KEY && value === false) {
+      throw new BadRequestException(`Chưa tắt được ${key} khi khu Thực phẩm/Hoa đang bật: hàng khu này sẽ giao được ra ngoài TP.HCM. Tắt khu trước.`);
+    }
+  }
+
+  /**
    * Ghi đè một khoá dưới khoá dòng, như `update()`: tạo dòng nếu chưa có (lần chèn chen với một lần tạo dòng chưa commit thì chờ lần đó), rồi đọc
    * bản đang lưu bằng `SELECT … FOR UPDATE` trong cùng transaction với lần ghi. Hai lần ghi cùng khoá (hai admin, hai tiến trình API, hay chen
    * với `update()`) chạy nối tiếp: dòng lịch sử của lần sau có oldValue là bản lần trước vừa ghi, kiểm kiểu so với bản mới nhất. Đọc không khoá
@@ -660,6 +690,7 @@ export class SystemConfigService {
       this.assertInRange(key, value);
       await this.assertRateCapsConsistent(key, value);
       await this.assertWasteRulesPublished(key, value);
+      await this.assertZoneLaunchReady(key, value);
     }
     return unset;
   }
