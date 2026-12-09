@@ -112,3 +112,18 @@ describe('CatalogService.internalPreviewProducts', () => {
     expect(wheres).not.toContain('sf_food');
   });
 });
+
+describe('CatalogController: đường thử nghiệm nội bộ', () => {
+  // Guard JWT mặc định chặn mọi route không khai @Public, và PublicCache là thứ cho phép CDN giữ phản hồi dùng chung.
+  const { CatalogController } = jest.requireActual('./catalog.controller') as typeof import('./catalog.controller');
+  const { IS_PUBLIC_KEY } = jest.requireActual('../../common/decorators/public.decorator') as typeof import('../../common/decorators/public.decorator');
+  const { PUBLIC_CACHE_POLICY_KEY } = jest.requireActual('../../common/decorators/public-cache.decorator') as typeof import('../../common/decorators/public-cache.decorator');
+  it.each(['internalPreview', 'internalPreviewProducts'] as const)('%s: không @Public, không cache chung, trả no-store', (name) => {
+    const handler = CatalogController.prototype[name];
+    expect(Reflect.getMetadata(IS_PUBLIC_KEY, handler)).toBeUndefined();
+    expect(Reflect.getMetadata(IS_PUBLIC_KEY, CatalogController)).toBeUndefined();
+    expect(Reflect.getMetadata(PUBLIC_CACHE_POLICY_KEY, handler)).toBeUndefined();
+    const headers = Reflect.getMetadata('__headers__', handler) as { name: string; value: string }[];
+    expect(headers).toContainEqual({ name: 'Cache-Control', value: 'private, no-store' });
+  });
+});
