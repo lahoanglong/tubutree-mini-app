@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARD_MESSAGE_MAX, FLOWER_BADGE_TEXT, FLOWER_CARD_TEMPLATES, FLOWER_DELIVERY_SLOTS, FLOWER_FULFILLMENT_PARTNER, FLOWER_LEAD_MINUTES, FLOWER_MAX_DAYS_AHEAD, buildFlowerFulfillmentPayload, flowerSlotAvailable, isFlowerOrder, normalizeFlowerInput, parseStoredFlower, validateFlowerOrder } from './flower-zone';
+import { CARD_MESSAGE_MAX, FLOWER_BADGE_TEXT, FLOWER_CARD_TEMPLATES, FLOWER_DELIVERY_SLOTS, FLOWER_FULFILLMENT_PARTNER, FLOWER_LEAD_MINUTES, FLOWER_MAX_DAYS_AHEAD, buildFlowerFulfillmentPayload, flowerSlotAvailable, isFlowerOrder, normalizeFlowerInput, validateFlowerOrder } from './flower-zone';
 
 const NOW = new Date('2026-12-07T14:00:00Z'); // 21:00 ngày 07/12 giờ Việt Nam
 const GOOD = { cardMessage: ' Chúc mừng sinh nhật mẹ! ', recipientName: '  Nguyễn  Thị Lan ', recipientPhone: '+84912345678', deliverySlot: '10:00-12:00', deliveryDate: '2026-12-08', photoBeforeDelivery: true };
