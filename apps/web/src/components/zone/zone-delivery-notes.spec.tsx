@@ -5,6 +5,8 @@ import { ZoneDeliveryNotes, vnMinutesNow } from './zone-delivery-notes';
 
 const cfg = vi.hoisted(() => ({ zoneCutoff: undefined as string | undefined }));
 vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => ({ zoneCutoff: cfg.zoneCutoff }) }));
+const hyd = vi.hoisted(() => ({ on: false }));
+vi.mock('@/lib/use-hydrated', () => ({ useHydrated: () => hyd.on }));
 
 describe('vnMinutesNow', () => {
   it('đổi sang giờ Việt Nam (UTC+7) bất kể múi giờ máy', () => {
@@ -42,5 +44,18 @@ describe('ZoneDeliveryNotes', () => {
     expect(html).toContain('hoả tốc');
     expect(html).toContain('08:00–20:00');
     expect(html).toContain('Thực phẩm:');
+  });
+
+  it('hoa sau hydrate: 23:00 giờ VN ra câu ngoài giờ hoả tốc, không hứa giao trong ngày', () => {
+    hyd.on = true;
+    vi.useFakeTimers({ now: new Date('2026-12-09T16:00:00Z') }); // 23:00 giờ VN
+    try {
+      const html = renderToStaticMarkup(<ZoneDeliveryNotes lines={[{ flowerLine: true }]} />);
+      expect(html).not.toContain('giao hoả tốc trong ngày');
+      expect(html).toMatch(/ngoài giờ|chọn ngày/);
+    } finally {
+      vi.useRealTimers();
+      hyd.on = false;
+    }
   });
 });

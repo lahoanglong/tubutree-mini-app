@@ -35,7 +35,7 @@ function ZoneNotesList({ zones, className }: { zones: DeliveryZone[]; className:
   // Trang dựng sẵn (ISR) có thể được phục vụ sau giờ chốt: lượt hydrate đầu vẽ đúng chữ của máy chủ (không dùng giờ máy), rồi mới theo giờ thật, kẻo lệch HTML (#418).
   const hydrated = useHydrated();
   const now = useTickingNow(new Date());
-  const notes = zoneDeliveryNotes(zones, { cutoff: cfg.zoneCutoff ?? null, ...(hydrated ? { now } : {}) });
+  const notes = zoneDeliveryNotes(zones, { cutoff: cfg.zoneCutoff ?? null, ...(hydrated ? { now, vnMinutes: vnMinutesNow(now) } : {}) });
   return (
     <ul data-testid="zone-delivery-notes" aria-label="Lịch giao hàng" className={`flex flex-col gap-0.5 rounded-lg bg-stone-100 px-3 py-2 text-caption text-stone-700 ${className}`}>
       {notes.map((n, i) => (
