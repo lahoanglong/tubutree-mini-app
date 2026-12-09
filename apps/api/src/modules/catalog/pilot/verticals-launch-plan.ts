@@ -1,0 +1,114 @@
+import { CHODELI_STOREFRONT_ID_KEY } from '../../integrations/chodeli/chodeli-flags';
+import { ZONES_ENABLED_KEY, ZONE_CUTOFF_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_JSON_RULES, ZONE_STOREFRONTS_KEY } from '../zone-storefronts';
+import { FLOWER_STOREFRONT_SLUG } from '@tubutree/shared-types';
+
+/** Slug gian hàng của hai mảng (trùng với PILOT_ZONES của script tạo gian hàng thử nghiệm). */
+export const LAUNCH_STOREFRONT_SLUG = { food: 'cho-deli', flower: FLOWER_STOREFRONT_SLUG } as const;
+
+export type LaunchScope = 'food' | 'flower' | 'both';
+
+export interface LaunchStorefront {
+  id: string;
+  slug: string;
+  isPublished: boolean;
+  isPartner: boolean;
+  type: string;
+  takenDownAt: string | null;
+  /** Số sản phẩm đang bán (đang bật, đã duyệt) của gian hàng. */
+  products: number;
+}
+
+/** Trạng thái hiện tại đọc từ DB (chỉ đọc): gian hàng theo mảng, giá trị cấu hình hiện có, giờ chốt người vận hành đề xuất. */
+export interface LaunchState {
+  storefronts: { food: LaunchStorefront | null; flower: LaunchStorefront | null };
+  config: Record<string, unknown>;
+  cutoff: string | null;
+}
+
+export interface LaunchChange {
+  key: string;
+  from: unknown;
+  to: unknown;
+}
+
+export interface LaunchPlan {
+  scope: LaunchScope;
+  blockers: string[];
+  changes: LaunchChange[];
+  rollback: LaunchChange[];
+  /** Thay đổi đề xuất mà luật ghi cấu hình của hệ thống từ chối (nếu có). */
+  invalid: string[];
+  checklist: string[];
+}
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * Kế hoạch bật khu Thực phẩm (Chợ Deli HCM, D+1) và/hoặc khu Hoa (La Vie Est Belle HCM, hỏa tốc) SAU KHI chủ xác nhận. Thuần: nhận trạng thái đã đọc, trả điều kiện còn thiếu (blockers),
+ * các thay đổi theo thứ tự an toàn (cờ nền, danh sách gian hàng khu, nhận diện Chợ Deli, cờ khu, giờ chốt, rồi công khai gian hàng) và kế hoạch khôi phục đảo ngược chính xác.
+ * Có blocker thì không có thay đổi nào (không bật nửa vời). Khoá đã đúng giá trị thì không đổi lại (chạy lại an toàn).
+ */
+export function planVerticalsLaunch(state: LaunchState, scope: LaunchScope): LaunchPlan {
+  const zones = scope === 'both' ? (['food', 'flower'] as const) : ([scope] as const);
+  const blockers: string[] = [];
+  for (const z of zones) {
+    const slug = LAUNCH_STOREFRONT_SLUG[z];
+    const s = state.storefronts[z];
+    if (!s) blockers.push(`Chưa có gian hàng "${slug}" (mảng ${z}). Tạo bằng scripts/storefront-pilot-seed.ts rồi chủ duyệt.`);
+    else {
+      if (s.takenDownAt) blockers.push(`Gian hàng "${slug}" đang bị gỡ (takenDownAt).`);
+      if (s.type !== 'MERCHANT' || !s.isPartner) blockers.push(`Gian hàng "${slug}" phải là đối tác MERCHANT (isPartner).`);
+      if (s.products < 1) blockers.push(`Gian hàng "${slug}" chưa có món nào đang bán.`);
+    }
+  }
+  if ((zones as readonly string[]).includes('food')) {
+    if (!state.cutoff || !HHMM.test(state.cutoff)) blockers.push('Thực phẩm D+1 cần giờ chốt đơn dạng HH:MM (giờ chốt trong ngày để giao ngày mai).');
+  }
+  if (blockers.length > 0) return { scope, blockers, changes: [], rollback: [], invalid: [], checklist: checklistOf(zones) };
+
+  const cfg = state.config;
+  const changes: LaunchChange[] = [];
+  const set = (key: string, to: unknown) => {
+    const from = key in cfg ? cfg[key] : undefined;
+    if (JSON.stringify(from) !== JSON.stringify(to)) changes.push({ key, from: from === undefined ? (key === ZONE_STOREFRONTS_KEY ? {} : false) : from, to });
+  };
+  set(ZONES_ENABLED_KEY, true);
+  const existing = isObj(cfg[ZONE_STOREFRONTS_KEY]) ? (cfg[ZONE_STOREFRONTS_KEY] as Record<string, unknown>) : {};
+  const next: Record<string, unknown> = { ...existing };
+  for (const z of zones) next[z] = state.storefronts[z]!.id;
+  set(ZONE_STOREFRONTS_KEY, next);
+  if ((zones as readonly string[]).includes('food')) {
+    set(CHODELI_STOREFRONT_ID_KEY, state.storefronts.food!.id);
+    set(ZONE_FOOD_ENABLED_KEY, true);
+    set(ZONE_CUTOFF_KEY, state.cutoff);
+  }
+  if ((zones as readonly string[]).includes('flower')) set(ZONE_FLOWER_ENABLED_KEY, true);
+  for (const z of zones) {
+    const s = state.storefronts[z]!;
+    if (!s.isPublished) changes.push({ key: `storefront:${s.slug}.isPublished`, from: false, to: true });
+  }
+  // Giá trị "trước" của khoá chưa có dòng: false cho cờ (đúng mặc định), {} cho danh sách gian hàng, '' cho chữ.
+  for (const c of changes) if (c.from === false && (c.key === ZONE_CUTOFF_KEY || c.key === CHODELI_STOREFRONT_ID_KEY) && !(c.key in cfg)) c.from = '';
+  const invalid: string[] = [];
+  for (const c of changes) {
+    const rule = ZONE_JSON_RULES[c.key];
+    const msg = rule ? rule(c.to) : null;
+    if (msg) invalid.push(`${c.key}: ${msg}`);
+  }
+  const rollback = [...changes].reverse().map((c) => ({ key: c.key, from: c.to, to: c.from }));
+  return { scope, blockers, changes, rollback, invalid, checklist: checklistOf(zones) };
+}
+
+function checklistOf(zones: readonly ('food' | 'flower')[]): string[] {
+  const out = ['Trước khi bật: chủ xác nhận bằng văn bản, DB đích đúng (--confirm-db), tắt được ngay bằng kế hoạch khôi phục in kèm.'];
+  if (zones.includes('food')) {
+    out.push('Thực phẩm Chợ Deli: Chỉ giao TP.HCM, nay đặt mai giao (D+1), nêu rõ giờ chốt. Kiểm /thuc-pham: nhãn "Giao bởi Chợ Deli", giờ chốt, thẻ món có "Chỉ giao TP.HCM".');
+  }
+  if (zones.includes('flower')) {
+    out.push('Hoa La Vie Est Belle: Chỉ giao TP.HCM, hỗ trợ giao hỏa tốc trong ngày (2-4 giờ), lời chúc và SĐT người nhận. Kiểm /hoa-tuoi và đặt thử một đơn hoa tới địa chỉ TP.HCM.');
+  }
+  out.push('Sau khi bật: mở Trang chủ (lưới 8 icon và kệ Thực phẩm/Hoa hiện), thêm một món vào giỏ, kiểm giỏ tách nhóm theo nơi giao, chặn địa chỉ ngoài TP.HCM nếu đã có hàng rào địa lý.');
+  out.push('Có sự cố: chạy kế hoạch khôi phục (đảo ngược từng khoá) ngay, rồi báo coordinator.');
+  return out;
+}
