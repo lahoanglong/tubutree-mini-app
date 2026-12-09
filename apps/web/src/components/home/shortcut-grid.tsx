@@ -62,7 +62,7 @@ export function ShortcutGrid({ initialConfig, flashLive }: { initialConfig?: Pub
         {cells.map((c) => {
           const tint = SHORTCUT_TINT_VARS[c.tint];
           return (
-            <Link key={c.id} href={c.href} data-service={c.id} aria-label={c.ariaLabel} className="tubu-shortcut-cell tubu-press">
+            <Link key={c.id} href={c.href} data-service={c.id} data-pillar={c.id === 'flash' ? 'retail' : c.id} aria-label={c.ariaLabel} className="tubu-shortcut-cell tubu-press">
               <span aria-hidden="true" className="tubu-shortcut-icon" style={{ background: tint.bg, color: tint.fg }}>
                 <Icon icon={ICONS[c.id]} size="md" tone="current" />
                 {c.dot && <span data-testid="garden-card-dot" className="tubu-remind-dot tubu-remind-dot--card" />}

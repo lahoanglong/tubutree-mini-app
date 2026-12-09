@@ -191,7 +191,8 @@ describe('HomePage (phương án A, 9 khối)', () => {
     mocks.fetchFlash.mockResolvedValue(['a', 'b', 'c'].map((s) => ({ itemId: `i-${s}`, variationId: `v-${s}`, productSlug: s, productName: s, thumbnail: null, flashPrice: 1, retailPrice: 2, soldCount: 0, quota: 5, endAt: '2099-01-01T00:00:00.000Z' })));
     renderHome();
     await waitFor(() => expect(blockOrder()).toEqual(named(homeBlockOrder('returning'), 'member', 'flash')));
-    expect(blockOrder()).toHaveLength(HOME_MAX_BLOCKS);
+    // Mini giữ 9 khối (trần chung 10 chỉ để web có thêm khối Khám phá).
+    expect(blockOrder()).toHaveLength(HOME_MAX_BLOCKS - 1);
     expect(blockOrder().filter((id) => id === 'flash' || id === 'banner' || id === 'combos')).toHaveLength(1);
     expect(blockOrder()).not.toContain('quiz');
     expect(blockOrder()).not.toContain('journey');

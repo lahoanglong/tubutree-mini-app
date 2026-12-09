@@ -61,7 +61,8 @@ const shelfCalls = () =>
 let mounted: Rendered | null = null;
 const mount = async (ui = <HomeView />) => {
   mounted = render(<QueryClientProvider client={newTestClient()}>{ui}</QueryClientProvider>);
-  await flush(10);
+  // Ba khối dưới màn đầu là `dynamic()` (mã tải lười), cần thêm vài nhịp để chúng nạp rồi mới vẽ.
+  await flush(40);
   return mounted.container;
 };
 const blockOrder = (c: HTMLElement) => Array.from(c.querySelectorAll<HTMLElement>('[data-home-block]')).map((el) => el.dataset.homeBlock);
@@ -110,7 +111,7 @@ afterEach(() => {
 });
 
 describe('HomeView — kệ theo mảng và Cẩm nang trên lưới Gợi ý', () => {
-  it('có kệ Enzyme (8 món) và gọi bài Cẩm nang 4 bài; không có khối này trong thứ tự homeBlockOrder (không phải khối đếm trong trần 9)', async () => {
+  it('có kệ Enzyme (8 món) và gọi bài Cẩm nang 4 bài; không có khối này trong thứ tự homeBlockOrder (không phải khối đếm trong trần)', async () => {
     const container = await mount();
     expect(shelfCalls()).toContainEqual({ q: 'enzyme', limit: 8 });
     expect(calls('/articles').length).toBeGreaterThan(0);
@@ -313,7 +314,8 @@ describe('HomeView — nội dung các khối', () => {
     routes['/flash-sales/active'] = () => flash;
     const c = await mount(<HomeView initial={{ flash }} />);
     expect(blockOrder(c)).toEqual(named(homeBlockOrder('returning'), 'member', 'flash'));
-    expect(blockOrder(c)).toHaveLength(HOME_MAX_BLOCKS);
+    // Trần chung 10 (web có thêm khối Khám phá về sau); hiện web vẽ 9 khối đếm, cụm Khám phá chưa mang data-home-block.
+    expect(blockOrder(c)).toHaveLength(HOME_MAX_BLOCKS - 1);
     expect(block(c, 'member').style.minHeight).toBe(`${HOME_CONTEXT_HEIGHT}px`);
   });
 

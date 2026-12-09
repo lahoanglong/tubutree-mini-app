@@ -7,7 +7,6 @@ import { assertSeededOnCi, firstPublicBrandSlug, seedShopScreens } from './suppo
 import { homeHierarchyProblems } from './support/home-hierarchy';
 import { shortcutLabelProblems } from './support/shortcut-labels';
 import { HOME_SUGGEST } from './support/home-brands';
-import { homeInterleaveCard } from '../../../packages/app-core/src/home-layout';
 
 /**
  * Web khách, cửa hàng: Trang chủ "/" như Mini App (dòng 1) và danh mục + tìm kiếm ở /san-pham (chuyển từ "/", 00-ma-tran dòng 2). Mọi lời gọi /api/** từ trình
@@ -356,26 +355,23 @@ test.describe('Web khách: Trang chủ /', () => {
   });
 
   for (const width of [375, 320]) {
-    test(`điện thoại ${width}px: không có suất Giờ vàng thì dòng "Đổi rác lấy quà" + một hàng 4 ô (Vườn Xanh, Mua chung, Định kỳ, Thêm), không tràn chữ, vùng chạm ≥44px`, async ({ page, api }) => {
+    test(`điện thoại ${width}px: dòng "Đổi rác lấy quà" + lưới 8 icon dịch vụ 2×4 (Thực phẩm, Hoa tươi, Enzyme, Cẩm nang, Vườn Xanh, Đổi vỏ, Combo, Mã giảm giá), không tràn chữ, vùng chạm ≥44px`, async ({ page, api }) => {
       mockHome(api);
       await page.setViewportSize({ width, height: 812 });
       await page.goto('/');
       const grid = page.getByTestId('shortcut-grid');
-      // mockHome không có suất Giờ vàng nào: ô Giờ vàng bị bỏ, lối vào kế tiếp lấp chỗ (hàng vẫn đủ 4 ô). 4 `data-pillar` = 3 lối vào + dòng Đổi rác.
-      await expect(grid.locator('[data-pillar]')).toHaveCount(4);
-      await expect(grid.locator('.tubu-shortcut-cell')).toHaveCount(4);
+      await expect(grid.locator('.tubu-shortcut-cell')).toHaveCount(8);
       await expect(grid.getByTestId('home-recycle-row')).toContainText('Đổi rác lấy quà');
-      // Mã giảm giá đã vào hộp "Thêm lối tắt", không còn ô trên hàng.
-      await expect(grid.getByRole('link', { name: /Mã giảm giá/ })).toHaveCount(0);
+      // Mã giảm giá là một ô của lưới; không còn hộp "Thêm lối tắt".
+      await expect(grid.getByRole('link', { name: /^Mã giảm giá/ })).toHaveCount(1);
+      await expect(grid.getByRole('button', { name: 'Thêm lối tắt', exact: true })).toHaveCount(0);
       expect(await shortcutLabelProblems(page)).toEqual([]);
       expect(await homeHierarchyProblems(page, { retail: false })).toEqual([]);
       const heights = await grid.locator('.tubu-shortcut-cell').evaluateAll((els) =>
         els.map((el) => Math.round(el.getBoundingClientRect().height)),
       );
-      expect(heights.length).toBe(4);
+      expect(heights.length).toBe(8);
       for (const h of heights) expect(h).toBeGreaterThanOrEqual(44);
-      await grid.getByRole('button', { name: 'Thêm lối tắt', exact: true }).click();
-      await expect(page.getByRole('dialog', { name: 'Thêm lối tắt' }).getByRole('button', { name: /Mã giảm giá/ })).toBeVisible();
     });
   }
 });
@@ -798,8 +794,7 @@ test.describe('Web khách: Trang chủ — chấm đỏ Ưu đãi, Cộng đồn
       const grid = Array.from({ length: 10 }, (_, i) => product(31 + i, { name: `Gợi ý lưới ${i + 1}` }));
       return pageOf(grid, grid.length, 1, 20);
     });
-    // Thẻ chen của lưới Gợi ý luân phiên theo hạt giống ngày VN của bản dựng trang (`homeInterleaveCard`), không theo đồng hồ của máy chạy test:
-    // đọc đúng hạt giống lưới đã gửi lên /products, nên ca này qua cả ngày chẵn lẫn ngày lẻ, kể cả khi trang dựng sẵn từ hôm trước.
+    // Đợi lưới Gợi ý gửi hạt giống lên /products (có yêu cầu thật) trước khi đo thẻ chen.
     const seeds: string[] = [];
     page.on('request', (r) => {
       const url = new URL(r.url());
@@ -813,13 +808,11 @@ test.describe('Web khách: Trang chủ — chấm đỏ Ưu đãi, Cộng đồn
     const community = page.getByRole('region', { name: 'Cộng đồng' });
     const quiz = page.getByTestId('home-quiz-card');
     await expect(suggest.getByTestId('suggest-interleave')).toHaveCount(1);
-    if (homeInterleaveCard(seeds[0]!) === 'community') {
-      await expect(community).toBeVisible();
-      await expect(quiz).toHaveCount(0);
-    } else {
-      await expect(quiz).toBeVisible();
-      await expect(community).toHaveCount(0);
-    }
+    // Thẻ chen của lưới Gợi ý luôn là Cộng đồng; thẻ Quiz là một phần của khối Game riêng (đứng trên lưới Gợi ý), chỉ MỘT thẻ ở cả trang.
+    await expect(community).toBeVisible();
+    await expect(quiz).toHaveCount(1);
+    await expect(suggest.getByTestId('home-quiz-card')).toHaveCount(0);
+    await expect(page.getByTestId('home-game-block').getByTestId('home-quiz-card')).toHaveCount(1);
     await expect(page.getByTestId('offers-dot')).toBeVisible();
     await page.getByRole('link', { name: /^Ưu đãi/ }).click();
     // Mã của tôi là một tab của Ưu đãi (mặc định mở Săn mã): phiếu sắp hết hạn chỉ hiện sau khi mở tab này.

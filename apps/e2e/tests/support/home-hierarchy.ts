@@ -18,6 +18,36 @@ export async function homeHierarchyProblems(
       const cells = Array.from(grid.querySelectorAll<HTMLElement>('.tubu-shortcut-cell'));
       const recycleRow = grid.querySelector<HTMLElement>('[data-testid="home-recycle-row"][data-pillar="recycle"]');
       const problems: string[] = [];
+      // Trang chủ web Super-App (09/12): lưới 8 icon dịch vụ nhanh 2 hàng × 4 cột (`service-grid`) thay hàng 4 ô; Mini App vẫn giữ hàng 4 ô ở nhánh dưới.
+      const service = grid.querySelector<HTMLElement>('[data-testid="service-grid"]');
+      if (service) {
+        const sc = Array.from(service.querySelectorAll<HTMLElement>('.tubu-shortcut-cell'));
+        if (!recycleRow) problems.push('thiếu dòng Đổi rác (home-recycle-row) trong shortcut-grid');
+        if (sc.length !== 8) problems.push(`số ô: ${sc.length} (cần đúng 8: lưới dịch vụ 2×4)`);
+        const rows = new Set(sc.map((el) => Math.round(rect(el).top)));
+        if (rows.size !== 2) problems.push(`lưới dịch vụ ${rows.size} hàng (cần đúng 2)`);
+        const w = sc.map((e) => Math.round(rect(e).width));
+        const h = sc.map((e) => Math.round(rect(e).height));
+        if (w.length && Math.max(...w) - Math.min(...w) > 1) problems.push(`ô không cùng rộng: ${Math.min(...w)}–${Math.max(...w)}px`);
+        if (h.length && Math.max(...h) - Math.min(...h) > 1) problems.push(`ô không cùng cao: ${Math.min(...h)}–${Math.max(...h)}px`);
+        for (const el of sc) {
+          const r = rect(el);
+          const name = el.dataset.service || 'ô';
+          if (r.height < 44 || r.width < 44) problems.push(`${name}: vùng chạm ${Math.round(r.width)}×${Math.round(r.height)} dưới 44px`);
+          if (r.right > window.innerWidth + 0.5 || r.left < -0.5) problems.push(`${name}: tràn khỏi màn (${Math.round(r.left)}..${Math.round(r.right)} / ${window.innerWidth})`);
+          if (el.scrollWidth > el.clientWidth + 1) problems.push(`${name}: nội dung tràn ngang ${el.scrollWidth} > ${el.clientWidth}`);
+        }
+        for (const label of Array.from(service.querySelectorAll<HTMLElement>('[data-shortcut-label]'))) {
+          if (label.scrollHeight > label.clientHeight + 1) problems.push(`${label.textContent}: nhãn bị cắt`);
+        }
+        if (recycleRow) {
+          const rr = rect(recycleRow);
+          if (rr.height < 44) problems.push(`dòng Đổi rác: vùng chạm dưới 44px (${Math.round(rr.height)})`);
+          if (recycleRow.scrollWidth > recycleRow.clientWidth + 1) problems.push('dòng Đổi rác: nội dung tràn ngang');
+          if (rr.bottom > Math.min(...sc.map((el) => rect(el).top)) + 0.5) problems.push('dòng Đổi rác không nằm trên lưới dịch vụ');
+        }
+        return problems;
+      }
       if (grid.querySelector('[data-tier]')) problems.push('còn thẻ chính/ô phụ (data-tier) của lưới ba tầng cũ');
       if (!recycleRow) problems.push('thiếu dòng Đổi rác (home-recycle-row) trong shortcut-grid');
       if (cells.length !== 4) problems.push(`số ô: ${cells.length} (cần đúng 4: 3 lối vào + Thêm)`);

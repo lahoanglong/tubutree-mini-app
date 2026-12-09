@@ -4,7 +4,7 @@ import type { PublicConfig } from '@tubutree/app-core/api/config';
 /** Mỗi kệ theo mảng ở Trang chủ chỉ vẽ chừng này món (kệ lướt ngang ngắn, kiểu sàn), phần còn lại ở nút "Xem tất cả". */
 export const HOME_SHELF_MAX = 8;
 
-/** Luật giao hàng của chủ (09/12): Thực phẩm Chợ Deli và Hoa tươi La Vie Est Belle chỉ giao TP.HCM; Thực phẩm nay đặt mai giao (D+1), Hoa hỗ trợ giao hỏa tốc trong ngày. */
+/** Luật giao hàng của chủ (09/12): Thực phẩm Chợ Deli và Hoa tươi La Vie Est Belle chỉ giao TP.HCM; Thực phẩm nay đặt mai giao (D+1), Hoa hỗ trợ giao hoả tốc trong ngày. */
 const HCM_ONLY = 'Chỉ giao TP.HCM';
 
 export interface VerticalShelfSpec {
@@ -27,7 +27,7 @@ export function verticalShelves(cfg: Pick<PublicConfig, 'zoneCards' | 'flowerZon
   const out: VerticalShelfSpec[] = [];
   const food = cfg.zoneCards?.find((c) => c.key === 'food');
   if (food) out.push({ id: 'food', title: 'Thực phẩm', query: { storefront: food.slug, limit: HOME_SHELF_MAX }, seeAll: '/thuc-pham', note: 'Chỉ giao TP.HCM · Nay đặt, mai giao', cardNote: HCM_ONLY });
-  if (cfg.flowerZoneEnabled === true) out.push({ id: 'flower', title: 'Hoa tươi', query: { storefront: FLOWER_STOREFRONT_SLUG, limit: HOME_SHELF_MAX }, seeAll: '/hoa-tuoi', note: 'Chỉ giao TP.HCM · Giao hỏa tốc trong ngày', cardNote: HCM_ONLY });
+  if (cfg.flowerZoneEnabled === true) out.push({ id: 'flower', title: 'Hoa tươi', query: { storefront: FLOWER_STOREFRONT_SLUG, limit: HOME_SHELF_MAX }, seeAll: '/hoa-tuoi', note: 'Chỉ giao TP.HCM · Giao hoả tốc trong ngày', cardNote: HCM_ONLY });
   out.push({ id: 'enzyme', title: 'Enzyme', query: { q: 'enzyme', limit: HOME_SHELF_MAX }, seeAll: '/san-pham?q=enzyme' });
   return out;
 }

@@ -1,5 +1,5 @@
 /**
- * Gian hàng thử nghiệm Thực phẩm (Chợ Deli HCM, D+1) và Hoa (La Vie Est Belle HCM, hỏa tốc) kèm 1 đến 20 món giá bán lẻ B2C.
+ * Gian hàng thử nghiệm Thực phẩm (Chợ Deli HCM, D+1) và Hoa (La Vie Est Belle HCM, hoả tốc) kèm 1 đến 20 món giá bán lẻ B2C.
  *
  *   tsx scripts/storefront-pilot-seed.ts --zone=food  --items=/đường/dẫn/mon.json              # DRY-RUN (mặc định): in kế hoạch + checklist, KHÔNG đụng DB
  *   tsx scripts/storefront-pilot-seed.ts --zone=flower --items=mon.json --checklist             # chỉ in checklist

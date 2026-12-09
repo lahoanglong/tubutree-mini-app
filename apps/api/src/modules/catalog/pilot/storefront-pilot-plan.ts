@@ -7,7 +7,7 @@ export type PilotZone = 'food' | 'flower';
 export const PILOT_MAX_ITEMS = 20;
 const INT32_MAX = 2_147_483_647;
 
-/** Hằng của hai mảng thử nghiệm. Luật giao hàng của chủ (07:54 09/12): cả hai chỉ giao TP.HCM; Thực phẩm nay đặt mai giao (D+1), Hoa hỗ trợ giao hỏa tốc trong ngày. */
+/** Hằng của hai mảng thử nghiệm. Luật giao hàng của chủ (07:54 09/12): cả hai chỉ giao TP.HCM; Thực phẩm nay đặt mai giao (D+1), Hoa hỗ trợ giao hoả tốc trong ngày. */
 export const PILOT_ZONES = {
   food: { storefrontSlug: 'cho-deli', title: 'Chợ Deli (TP.HCM)', brand: 'Chợ Deli', skuPrefix: 'CDL-', productSlugPrefix: '', delivery: 'D+1', city: 'TP.HCM' },
   flower: { storefrontSlug: FLOWER_STOREFRONT_SLUG, title: 'La Vie Est Belle - Flower & Gift (TP.HCM)', brand: 'La Vie Est Belle', skuPrefix: 'LVEB-', productSlugPrefix: 'lveb-', delivery: 'SAME_DAY', city: 'TP.HCM' },
@@ -106,7 +106,7 @@ export function buildPilotPlan(zone: PilotZone, items: readonly PilotItemInput[]
 /** Danh sách việc cho người chạy và chủ duyệt, theo thứ tự an toàn. */
 export function pilotChecklist(zone: PilotZone): string {
   const z = PILOT_ZONES[zone];
-  const rule = zone === 'food' ? 'Thực phẩm Chợ Deli: Chỉ giao TP.HCM, nay đặt mai giao (D+1), nêu rõ giờ chốt đơn.' : 'Hoa La Vie Est Belle: Chỉ giao TP.HCM, hỗ trợ giao hỏa tốc trong ngày (2-4 giờ), có lời chúc và SĐT người nhận.';
+  const rule = zone === 'food' ? 'Thực phẩm Chợ Deli: Chỉ giao TP.HCM, nay đặt mai giao (D+1), nêu rõ giờ chốt đơn.' : 'Hoa La Vie Est Belle: Chỉ giao TP.HCM, hỗ trợ giao hoả tốc trong ngày (2-4 giờ), có lời chúc và SĐT người nhận.';
   return [
     `# Checklist gian hàng thử nghiệm: ${z.title}`,
     '',
@@ -116,7 +116,7 @@ export function pilotChecklist(zone: PilotZone): string {
     '2. Chạy dry-run (mặc định, không ghi gì): `pnpm --filter @tubutree/api tsx scripts/storefront-pilot-seed.ts --zone=' + zone + ' --items=<tệp.json>`. Đọc kế hoạch in ra.',
     '3. Chủ duyệt kế hoạch (danh sách món, giá, ảnh) bằng văn bản trước khi ghi.',
     '4. Chỉ khi có lệnh của chủ: chạy lại với `--apply` trên DB THỬ trước (không phải PROD). Gian hàng được tạo ở chế độ KHÔNG công khai (isPublished false).',
-    '5. Xem thử ở chế độ ẩn (đăng nhập quản trị): thẻ món, nhãn Chỉ giao TP.HCM, ' + (zone === 'food' ? 'lịch giao D+1 và giờ chốt' : 'khung giờ hỏa tốc, lời chúc, SĐT người nhận') + '.',
+    '5. Xem thử ở chế độ ẩn (đăng nhập quản trị): thẻ món, nhãn Chỉ giao TP.HCM, ' + (zone === 'food' ? 'lịch giao D+1 và giờ chốt' : 'khung giờ hoả tốc, lời chúc, SĐT người nhận') + '.',
     '6. Bật cờ theo đúng thứ tự trong "flagChecklist" của kế hoạch, từng cờ một, kiểm sau mỗi cờ. Script không bao giờ ghi cờ.',
     '7. Việc khôi phục: tắt cờ khu và đặt lại isPublished false; dữ liệu thử nghiệm xoá được theo SKU (không đụng sản phẩm Tubu giao toàn quốc).',
     '8. Ghi nhận: không chạy script này trên PROD khi chưa có lệnh rõ của chủ.',

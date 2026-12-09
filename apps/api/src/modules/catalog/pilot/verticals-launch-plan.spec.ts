@@ -55,8 +55,8 @@ describe('planVerticalsLaunch (bật hai mảng Thực phẩm và Hoa)', () => {
     const p = planVerticalsLaunch(base(), 'both');
     expect(p.invalid).toEqual([]);
   });
-  it('checklist chữ: có luật Chỉ giao TP.HCM, D+1, hỏa tốc và lệnh kiểm sau khi bật', () => {
+  it('checklist chữ: có luật Chỉ giao TP.HCM, D+1, hoả tốc và lệnh kiểm sau khi bật', () => {
     const t = planVerticalsLaunch(base(), 'both').checklist.join('\n');
-    for (const k of ['Chỉ giao TP.HCM', 'D+1', 'hỏa tốc', '/thuc-pham', '/hoa-tuoi']) expect(t).toContain(k);
+    for (const k of ['Chỉ giao TP.HCM', 'D+1', 'hoả tốc', '/thuc-pham', '/hoa-tuoi']) expect(t).toContain(k);
   });
 });

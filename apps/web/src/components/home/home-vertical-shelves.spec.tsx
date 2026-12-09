@@ -62,7 +62,7 @@ describe('HomeVerticalShelves (kệ lướt ngang theo mảng)', () => {
     const c = await mount();
     const by = (id: string) => c.querySelector(`[data-shelf="${id}"]`)!;
     expect(by('food').textContent).toContain('Chỉ giao TP.HCM · Nay đặt, mai giao');
-    expect(by('flower').textContent).toContain('Chỉ giao TP.HCM · Giao hỏa tốc trong ngày');
+    expect(by('flower').textContent).toContain('Chỉ giao TP.HCM · Giao hoả tốc trong ngày');
     expect(by('food').textContent!.split('Chỉ giao TP.HCM').length - 1).toBeGreaterThan(2);
     expect(by('enzyme').textContent).not.toContain('Chỉ giao TP.HCM');
   });

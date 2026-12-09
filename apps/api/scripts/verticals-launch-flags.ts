@@ -1,5 +1,5 @@
 /**
- * Checklist 1 lệnh bật hai mảng Thực phẩm (Chợ Deli HCM, D+1) và Hoa (La Vie Est Belle HCM, hỏa tốc) SAU KHI chủ xác nhận.
+ * Checklist 1 lệnh bật hai mảng Thực phẩm (Chợ Deli HCM, D+1) và Hoa (La Vie Est Belle HCM, hoả tốc) SAU KHI chủ xác nhận.
  *
  *   tsx scripts/verticals-launch-flags.ts --scope=both --cutoff=15:00 [--out=/tmp/launch.json]          # DRY-RUN: ĐỌC DB (chỉ đọc), in điều kiện còn thiếu, thay đổi, khôi phục, checklist
  *   tsx scripts/verticals-launch-flags.ts --scope=both --cutoff=15:00 --apply --confirm-db=<nhãn DB>    # GHI (khi chủ cho lệnh): bật cờ + công khai gian hàng, trong MỘT giao dịch

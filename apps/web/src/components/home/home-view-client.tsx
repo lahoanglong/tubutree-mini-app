@@ -46,17 +46,18 @@ import { HomeEditorialHero } from './home-editorial-hero';
 import { HomeStories } from './home-stories';
 import { ShortcutGrid } from './shortcut-grid';
 import { SuggestFeed } from './suggest-feed';
-import { HomeGuides } from './home-guides';
-import { HomeGameRow } from './home-game-row';
-import { HomeVerticalShelves } from './home-vertical-shelves';
+// Ba khối dưới màn đầu (Game, kệ theo mảng, Cẩm nang) chỉ dựng khi khách cuộn gần tới, nên mã của chúng tải lười, không nằm trong JS lần đầu của Trang chủ.
+const HomeGuides = dynamic(() => import('./home-guides').then((m) => m.HomeGuides));
+const HomeGameRow = dynamic(() => import('./home-game-row').then((m) => m.HomeGameRow));
+const HomeVerticalShelves = dynamic(() => import('./home-vertical-shelves').then((m) => m.HomeVerticalShelves));
 import { useHomeTodoQueries } from './todo-strip';
 import { HomeSettlingSkeleton } from './home-settling';
 import { HomeSeasonSlot } from './home-season-slot';
 import { useHomeSettling, useStartedAsNew } from './use-home-settling';
 import { useHomeCustomerKind } from './use-home-customer-kind';
 import { useHomeShelves } from './use-home-shelves';
-import { HomeQuizCard } from '@/components/game/home-quiz-card';
 import { HomeBlockTracker } from '@/components/analytics/home-block-tracker';
+import { HomeQuizCard } from '@/components/game/home-quiz-card';
 import { DeferUntilNear } from './defer-until-near';
 import type { HomeInitial } from './home-view';
 
@@ -253,8 +254,8 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
   // chưa có gì để chờ ở màn đầu). Khối ngắn (tối đa 8 món mỗi kệ, 4 bài), lưới Gợi ý phía dưới chỉ còn 10 món rồi "Xem thêm".
   const moreShelves = (
     <div key="more-shelves" data-testid="home-more-shelves">
-      <DeferUntilNear placeholderStyle={{ height: 0 }}>
-        {/* Khối Game: Quiz đoán nhanh nhận Điểm Xanh (trước đây chỉ chen trong lưới Gợi ý vài ngày); điểm danh và Vườn Xanh ở lưới 8 icon phía trên. */}
+      <DeferUntilNear placeholderStyle={MORE_SHELVES_PLACEHOLDER}>
+        {/* Khối Game: Quiz đoán nhanh nhận Điểm Xanh (trước đây chỉ chen trong lưới Gợi ý vài ngày) rồi lối vào thẳng Đố Xanh, Eco Merge, Băng chuyền, Basket; điểm danh và Vườn Xanh ở lưới 8 icon phía trên. */}
         <div data-testid="home-game-block" style={{ marginTop: 'var(--space-block)' }}>
           <HomeQuizCard />
           <HomeGameRow />
@@ -311,6 +312,8 @@ const BLOCK_GAP: CSSProperties = { marginTop: 'var(--space-block)' };
 const CONTEXT_BLOCK: CSSProperties = { ...BLOCK_GAP, minHeight: HOME_CONTEXT_HEIGHT };
 // Khung giữ chỗ của hai khối hoãn, cao như khối thật (đo trên bản dựng thật, khách vãng lai). Dải Story cao `HOME_SETTLING_HEIGHTS.stories` ở mọi bề
 // ngang, như khung chờ của Mini App.
+/** Chiều cao ước của cụm Game + kệ + Cẩm nang: đủ cao để cụm không dựng sớm ở màn đầu (giữ DOM và JS lần đầu gọn); phần bên dưới chỉ lệch khi cụm hiện, mà lúc đó cụm còn nằm ngoài khung nhìn. */
+const MORE_SHELVES_PLACEHOLDER: CSSProperties = { height: 720 };
 const STORIES_PLACEHOLDER: CSSProperties = { height: HOME_SETTLING_HEIGHTS.stories };
 // Lưới Gợi ý lần đầu (tiêu đề, 8 thẻ, thẻ chen, nút): ở điện thoại 2 cột nên cao theo bề ngang, 2 lần bề ngang cộng phần cố định
 // (360 → 1.469, 390 → 1.529); từ md và từ lg là số cố định.

@@ -45,7 +45,7 @@ const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /**
- * Kế hoạch bật khu Thực phẩm (Chợ Deli HCM, D+1) và/hoặc khu Hoa (La Vie Est Belle HCM, hỏa tốc) SAU KHI chủ xác nhận. Thuần: nhận trạng thái đã đọc, trả điều kiện còn thiếu (blockers),
+ * Kế hoạch bật khu Thực phẩm (Chợ Deli HCM, D+1) và/hoặc khu Hoa (La Vie Est Belle HCM, hoả tốc) SAU KHI chủ xác nhận. Thuần: nhận trạng thái đã đọc, trả điều kiện còn thiếu (blockers),
  * các thay đổi theo thứ tự an toàn (cờ nền, danh sách gian hàng khu, nhận diện Chợ Deli, cờ khu, giờ chốt, rồi công khai gian hàng) và kế hoạch khôi phục đảo ngược chính xác.
  * Có blocker thì không có thay đổi nào (không bật nửa vời). Khoá đã đúng giá trị thì không đổi lại (chạy lại an toàn).
  */
@@ -106,7 +106,7 @@ function checklistOf(zones: readonly ('food' | 'flower')[]): string[] {
     out.push('Thực phẩm Chợ Deli: Chỉ giao TP.HCM, nay đặt mai giao (D+1), nêu rõ giờ chốt. Kiểm /thuc-pham: nhãn "Giao bởi Chợ Deli", giờ chốt, thẻ món có "Chỉ giao TP.HCM".');
   }
   if (zones.includes('flower')) {
-    out.push('Hoa La Vie Est Belle: Chỉ giao TP.HCM, hỗ trợ giao hỏa tốc trong ngày (2-4 giờ), lời chúc và SĐT người nhận. Kiểm /hoa-tuoi và đặt thử một đơn hoa tới địa chỉ TP.HCM.');
+    out.push('Hoa La Vie Est Belle: Chỉ giao TP.HCM, hỗ trợ giao hoả tốc trong ngày (2-4 giờ), lời chúc và SĐT người nhận. Kiểm /hoa-tuoi và đặt thử một đơn hoa tới địa chỉ TP.HCM.');
   }
   out.push('Sau khi bật: mở Trang chủ (lưới 8 icon và kệ Thực phẩm/Hoa hiện), thêm một món vào giỏ, kiểm giỏ tách nhóm theo nơi giao, chặn địa chỉ ngoài TP.HCM nếu đã có hàng rào địa lý.');
   out.push('Có sự cố: chạy kế hoạch khôi phục (đảo ngược từng khoá) ngay, rồi báo coordinator.');

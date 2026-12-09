@@ -5,7 +5,7 @@ const food = (over: Partial<PilotItemInput> = {}): PilotItemInput => ({ sku: 'CD
 const flower = (over: Partial<PilotItemInput> = {}): PilotItemInput => ({ sku: 'LVEB-BO-HONG-DO', name: 'Bó hồng đỏ', description: 'Bó hồng đỏ 20 bông.', retailPrice: 450000, stock: 5, images: ['https://cdn.example.com/b.jpg'], ...over });
 
 describe('PILOT_ZONES (hằng của hai mảng)', () => {
-  it('food: gian hàng Chợ Deli giao D+1 chỉ TP.HCM, SKU CDL-; flower: La Vie Est Belle hỏa tốc chỉ TP.HCM, SKU LVEB-, slug khớp khu hoa', () => {
+  it('food: gian hàng Chợ Deli giao D+1 chỉ TP.HCM, SKU CDL-; flower: La Vie Est Belle hoả tốc chỉ TP.HCM, SKU LVEB-, slug khớp khu hoa', () => {
     expect(PILOT_ZONES.food).toMatchObject({ storefrontSlug: 'cho-deli', skuPrefix: 'CDL-', delivery: 'D+1', city: 'TP.HCM' });
     expect(PILOT_ZONES.flower).toMatchObject({ storefrontSlug: FLOWER_STOREFRONT_SLUG, skuPrefix: 'LVEB-', productSlugPrefix: 'lveb-', delivery: 'SAME_DAY', city: 'TP.HCM' });
   });
@@ -84,6 +84,6 @@ describe('pilotChecklist', () => {
   it('có đủ bước: chạy thử không ghi, duyệt, ghi vào DB thử, xem ở chế độ ẩn, bật cờ theo thứ tự, kiểm Chỉ giao TP.HCM, khôi phục; nhắc không đụng PROD khi chưa có lệnh', () => {
     const t = pilotChecklist('food');
     for (const k of ['dry-run', 'duyệt', 'Chỉ giao TP.HCM', 'D+1', 'khôi phục']) expect(t).toContain(k);
-    expect(pilotChecklist('flower')).toContain('hỏa tốc');
+    expect(pilotChecklist('flower')).toContain('hoả tốc');
   });
 });
