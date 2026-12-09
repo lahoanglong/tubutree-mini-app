@@ -37,9 +37,9 @@ describe('ZoneDeliveryNotes', () => {
     }
   });
 
-  it('hoa: giao hỏa tốc trong ngày; giỏ cả hai khu có đủ hai dòng', () => {
+  it('hoa: giao hoả tốc trong ngày; giỏ cả hai khu có đủ hai dòng', () => {
     const html = renderToStaticMarkup(<ZoneDeliveryNotes lines={[{ flowerLine: true }, { foodLine: true }]} />);
-    expect(html).toContain('hỏa tốc');
+    expect(html).toContain('hoả tốc');
     expect(html).toContain('Thực phẩm:');
   });
 });

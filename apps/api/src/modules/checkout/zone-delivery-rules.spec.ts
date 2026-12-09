@@ -103,12 +103,12 @@ describe('loadZoneHcmPolicy', () => {
 });
 
 describe('zoneDeliveryNotes', () => {
-  it('thực phẩm: trước 21:00 giao ngày mai, quá giờ nói rõ nhận ngày kia; hoa: hỏa tốc; không khu: không chữ', () => {
+  it('thực phẩm: trước 21:00 giao ngày mai, quá giờ nói rõ nhận ngày kia; hoa: hoả tốc; không khu: không chữ', () => {
     expect(zoneDeliveryNotes([])).toEqual([]);
     expect(zoneDeliveryNotes(['food'], { vnMinutes: 20 * 60 })).toEqual(['Chỉ giao TP.HCM', 'Thực phẩm: đặt trước 21:00 hôm nay, giao ngày mai']);
     expect(zoneDeliveryNotes(['food'], { vnMinutes: 21 * 60 })[1]).toContain('đã quá giờ chốt 21:00');
     expect(zoneDeliveryNotes(['food'], { cutoff: '10:30', vnMinutes: 600 })[1]).toContain('trước 10:30');
-    expect(zoneDeliveryNotes(['flower'])[1]).toContain('hỏa tốc');
+    expect(zoneDeliveryNotes(['flower'])[1]).toContain('hoả tốc');
   });
 });
 

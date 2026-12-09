@@ -11,7 +11,7 @@ export function vnMinutesNow(now: Date = new Date()): number {
 }
 
 /**
- * Lịch giao của hai khu có trong giỏ (chủ chốt 09/12): "Chỉ giao TP.HCM", Thực phẩm đặt trước giờ chốt thì giao ngày mai, Hoa giao hỏa tốc trong ngày.
+ * Lịch giao của hai khu có trong giỏ (chủ chốt 09/12): "Chỉ giao TP.HCM", Thực phẩm đặt trước giờ chốt thì giao ngày mai, Hoa giao hoả tốc trong ngày.
  * Không có hàng của hai khu thì không vẽ gì. Giờ chốt lấy từ cấu hình công khai (`zoneCutoff`), thiếu thì 21:00. Chỉ là chữ báo khách: luật chặn nằm ở máy chủ.
  */
 export function ZoneDeliveryNotes({ lines, className = '', labelOnly = false }: { lines: readonly { flowerLine?: boolean; foodLine?: boolean }[]; className?: string; labelOnly?: boolean }) {
