@@ -61,8 +61,8 @@ describe('HomeVerticalShelves (kệ lướt ngang theo mảng)', () => {
     mocks.cfg = { zoneCards: [{ key: 'food', slug: 'cho-deli' }], foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' }, flowerZoneEnabled: true };
     const c = await mount();
     const by = (id: string) => c.querySelector(`[data-shelf="${id}"]`)!;
-    expect(by('food').textContent).toContain('Chỉ giao TP.HCM · Nay đặt, mai giao');
-    expect(by('flower').textContent).toContain('Chỉ giao TP.HCM · Giao hoả tốc trong ngày');
+    expect(by('food').textContent).toContain('Chỉ giao TP.HCM · Nay đặt · Mai giao (trước 21:00)');
+    expect(by('flower').textContent).toContain('Chỉ giao TP.HCM · Giao hoả tốc trong ngày (08:00–20:00)');
     expect(by('food').textContent!.split('Chỉ giao TP.HCM').length - 1).toBeGreaterThan(2);
     expect(by('enzyme').textContent).not.toContain('Chỉ giao TP.HCM');
   });

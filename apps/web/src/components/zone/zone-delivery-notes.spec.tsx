@@ -22,15 +22,15 @@ describe('ZoneDeliveryNotes', () => {
     cfg.zoneCutoff = '21:00';
     const html = renderToStaticMarkup(<ZoneDeliveryNotes lines={[{ foodLine: true }]} />);
     expect(html).toContain('Chỉ giao TP.HCM');
-    expect(html).toMatch(/giao ngày mai|đã quá giờ chốt 21:00/);
+    expect(html).toMatch(/Nay đặt · Mai giao \(trước 21:00\)|đã quá giờ chốt 21:00/);
   });
 
-  it('HTML máy chủ không phụ thuộc giờ máy: sau giờ chốt vẫn ra câu "đặt trước … giao ngày mai" (hết lệch hydrate #418 của trang dựng sẵn)', () => {
+  it('HTML máy chủ không phụ thuộc giờ máy: sau giờ chốt vẫn ra câu "Nay đặt · Mai giao (trước …)" (hết lệch hydrate #418 của trang dựng sẵn)', () => {
     cfg.zoneCutoff = '21:00';
     vi.useFakeTimers({ now: new Date('2026-12-09T15:30:00Z') }); // 22:30 giờ VN, sau giờ chốt
     try {
       const html = renderToStaticMarkup(<ZoneDeliveryNotes lines={[{ foodLine: true }]} />);
-      expect(html).toContain('giao ngày mai');
+      expect(html).toContain('Nay đặt · Mai giao (trước 21:00)');
       expect(html).not.toContain('đã quá giờ chốt');
     } finally {
       vi.useRealTimers();
@@ -40,6 +40,7 @@ describe('ZoneDeliveryNotes', () => {
   it('hoa: giao hoả tốc trong ngày; giỏ cả hai khu có đủ hai dòng', () => {
     const html = renderToStaticMarkup(<ZoneDeliveryNotes lines={[{ flowerLine: true }, { foodLine: true }]} />);
     expect(html).toContain('hoả tốc');
+    expect(html).toContain('08:00–20:00');
     expect(html).toContain('Thực phẩm:');
   });
 });

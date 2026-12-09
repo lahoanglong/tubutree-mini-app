@@ -105,7 +105,7 @@ describe('loadZoneHcmPolicy', () => {
 describe('zoneDeliveryNotes', () => {
   it('thực phẩm: trước 21:00 giao ngày mai, quá giờ nói rõ nhận ngày kia; hoa: hoả tốc; không khu: không chữ', () => {
     expect(zoneDeliveryNotes([])).toEqual([]);
-    expect(zoneDeliveryNotes(['food'], { vnMinutes: 20 * 60 })).toEqual(['Chỉ giao TP.HCM', 'Thực phẩm: đặt trước 21:00 hôm nay, giao ngày mai']);
+    expect(zoneDeliveryNotes(['food'], { vnMinutes: 20 * 60 })).toEqual(['Chỉ giao TP.HCM', 'Thực phẩm: Nay đặt · Mai giao (trước 21:00)']);
     expect(zoneDeliveryNotes(['food'], { vnMinutes: 21 * 60 })[1]).toContain('đã quá giờ chốt 21:00');
     expect(zoneDeliveryNotes(['food'], { cutoff: '10:30', vnMinutes: 600 })[1]).toContain('trước 10:30');
     expect(zoneDeliveryNotes(['flower'])[1]).toContain('hoả tốc');
@@ -206,5 +206,25 @@ describe('productZoneFlags: nhận hàng Thực phẩm gian hàng thử nghiệm
     expect(productZoneFlags({ slug: 'CDL-Rau', brand: null })).toEqual({ foodLine: true });
     expect(productZoneFlags({ slug: 'rau-muong', brand: 'Tubu' })).toEqual({});
     expect(productZoneFlags({ slug: 'cdl-', brand: 'Tubu' })).toEqual({});
+  });
+});
+
+describe('zoneDeliveryNotes: chữ PO chốt 09/12 (Nay đặt · Mai giao, hoả tốc 08:00-20:00)', () => {
+  it('Thực phẩm: "Nay đặt · Mai giao (trước 21:00)" trước giờ chốt; quá giờ chốt nói giao ngày kia', () => {
+    expect(zoneDeliveryNotes(['food'], { cutoff: '21:00', vnMinutes: 10 * 60 })).toContain('Thực phẩm: Nay đặt · Mai giao (trước 21:00)');
+    expect(zoneDeliveryNotes(['food'], { cutoff: '21:00', vnMinutes: 21 * 60 }).join(' ')).toContain('giao ngày kia');
+  });
+  it('Hoa: trong 08:00-20:00 (giờ VN) có hoả tốc; ngoài khung (07:59, 20:00) không còn suất hôm nay, chọn ngày giờ tặng', () => {
+    for (const m of [8 * 60, 12 * 60, 20 * 60 - 1]) expect(zoneDeliveryNotes(['flower'], { vnMinutes: m }).join(' ')).toContain('giao hoả tốc trong ngày');
+    for (const m of [0, 8 * 60 - 1, 20 * 60, 23 * 60 + 59]) {
+      const t = zoneDeliveryNotes(['flower'], { vnMinutes: m }).join(' ');
+      expect(t).toContain('ngoài giờ hoả tốc (08:00–20:00)');
+      expect(t).not.toContain('giao hoả tốc trong ngày');
+    }
+  });
+  it('chưa biết giờ (HTML máy chủ): câu trung tính có khung giờ hoả tốc, không đoán theo đồng hồ', () => {
+    const t = zoneDeliveryNotes(['flower']).join(' ');
+    expect(t).toContain('08:00–20:00');
+    expect(t).not.toContain('ngoài giờ');
   });
 });

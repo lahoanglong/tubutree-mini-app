@@ -8,8 +8,11 @@ import { isFlowerProductSlug } from './flower-zone';
 /** Mã lỗi 400 khi giỏ có hàng của khu mà địa chỉ giao không thuộc TP.HCM; client dựa vào mã này để mời đổi địa chỉ. */
 export const ZONE_HCM_ONLY_CODE = 'ZONE_HCM_ONLY';
 export const ZONE_HCM_ONLY_LABEL = 'Chỉ giao TP.HCM';
-export const FOOD_NEXT_DAY_LABEL = 'Đặt hôm nay, giao ngày mai';
+export const FOOD_NEXT_DAY_LABEL = 'Nay đặt · Mai giao';
 export const FLOWER_SAME_DAY_LABEL = 'Giao hoả tốc trong ngày';
+/** Giờ nhận đơn giao hoả tốc trong ngày của Hoa (PO chốt 09/12, giờ Việt Nam): ngoài khung này không còn suất hôm nay. */
+export const FLOWER_EXPRESS_OPEN = '08:00';
+export const FLOWER_EXPRESS_CLOSE = '20:00';
 
 export type DeliveryZone = 'food' | 'flower';
 
@@ -101,9 +104,17 @@ export function zoneDeliveryNotes(zones: readonly DeliveryZone[], opts: { cutoff
     const cutoff = /^\d{2}:\d{2}$/.test(opts.cutoff ?? '') ? (opts.cutoff as string) : FOOD_CUTOFF_DEFAULT;
     const [h, m] = cutoff.split(':').map(Number) as [number, number];
     const past = typeof opts.vnMinutes === 'number' && opts.vnMinutes >= h * 60 + m;
-    notes.push(past ? `Thực phẩm: đã quá giờ chốt ${cutoff}, giao ngày kia` : `Thực phẩm: đặt trước ${cutoff} hôm nay, giao ngày mai`);
+    notes.push(past ? `Thực phẩm: đã quá giờ chốt ${cutoff}, giao ngày kia` : `Thực phẩm: ${FOOD_NEXT_DAY_LABEL} (trước ${cutoff})`);
   }
-  if (zones.includes('flower')) notes.push('Hoa tươi: giao hoả tốc trong ngày (2–4 giờ) hoặc chọn ngày, giờ tặng');
+  if (zones.includes('flower')) {
+    const mins = (hhmm: string) => {
+      const [h, m] = hhmm.split(':').map(Number) as [number, number];
+      return h * 60 + m;
+    };
+    const window = `${FLOWER_EXPRESS_OPEN}–${FLOWER_EXPRESS_CLOSE}`;
+    const outside = typeof opts.vnMinutes === 'number' && (opts.vnMinutes < mins(FLOWER_EXPRESS_OPEN) || opts.vnMinutes >= mins(FLOWER_EXPRESS_CLOSE));
+    notes.push(outside ? `Hoa tươi: ngoài giờ hoả tốc (${window}), chọn ngày, giờ tặng` : `Hoa tươi: giao hoả tốc trong ngày (2–4 giờ, nhận đơn ${window}) hoặc chọn ngày, giờ tặng`);
+  }
   return notes;
 }
 
