@@ -2,6 +2,7 @@ import { REFILL_REMINDER_ENABLED_KEY, REFILL_REMINDER_ZNS_KEY } from '../notific
 import {
   cadenceFor,
   DEFAULT_REFILL_CADENCE,
+  FOOD_WEEKLY_CADENCE,
   isConsumableName,
   newerScanResetsCycle,
   pickRepurchaseDue,
@@ -33,6 +34,7 @@ const line = (over: Partial<RepurchaseCandidateLine> = {}): RepurchaseCandidateL
   quantity: 1,
   returnedQty: 0,
   partnerOwned: false,
+  sku: null,
   ...over,
 });
 
@@ -146,8 +148,24 @@ describe('chu kỳ theo nhóm hàng (w55-01)', () => {
     expect(DEFAULT_REFILL_CADENCE).toEqual({ minDays: 21, maxDays: 30 });
   });
 
-  it('cửa sổ thô phủ hợp mọi chu kỳ: 21 tới 40 ngày', () => {
-    expect([REPURCHASE_DUE_MIN_DAYS, REPURCHASE_DUE_MAX_DAYS]).toEqual([21, 40]);
+  it('Thực phẩm Chợ Deli (SKU CDL-) nhắc đặt lại hàng tuần: chu kỳ 6–10 ngày, thắng chu kỳ nhóm hàng và mặc định; SKU khác hay không có SKU thì không', () => {
+    expect(cadenceFor('Rau muống', false, 'CDL-RAU1')).toEqual(FOOD_WEEKLY_CADENCE);
+    expect(cadenceFor('Nước rửa chén Fuwa3e', true, 'CDL-X')).toEqual(FOOD_WEEKLY_CADENCE);
+    expect(cadenceFor('Rau muống', false, 'RAU1')).toBeNull();
+    expect(cadenceFor('Rau muống', false, null)).toBeNull();
+    expect(cadenceFor('Rau muống', false)).toBeNull();
+    expect(FOOD_WEEKLY_CADENCE).toEqual({ minDays: 6, maxDays: 10 });
+  });
+
+  it('Thực phẩm nhận 7 ngày trước đủ điều kiện mời đặt lại; nhận 3 ngày trước chưa; nhận 12 ngày trước đã quá nhịp tuần nên bỏ (không nhắc muộn)', () => {
+    const food = (days: number) => line({ productName: 'Rau muống', sku: 'CDL-RAU1', deliveredAt: deliveredDaysAgo(days), orderCreatedAt: new Date(deliveredDaysAgo(days).getTime() - DAY) });
+    expect(pick([food(7)])).toHaveLength(1);
+    expect(pick([food(3)])).toHaveLength(0);
+    expect(pick([food(12)])).toHaveLength(0);
+  });
+
+  it('cửa sổ thô phủ hợp mọi chu kỳ (kể cả Thực phẩm hàng tuần): 6 tới 40 ngày', () => {
+    expect([REPURCHASE_DUE_MIN_DAYS, REPURCHASE_DUE_MAX_DAYS]).toEqual([6, 40]);
   });
 });
 
