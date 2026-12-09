@@ -11,7 +11,7 @@ const CLAMP = (lines: number) => ({ display: '-webkit-box', WebkitLineClamp: lin
  * Thẻ một bài Cẩm nang: ảnh 16:9, tiêu đề (2 dòng), mô tả ngắn (2 dòng, ẩn ở bản gọn), ngày đăng. Cả thẻ là một link.
  * `compact`: thẻ "Bài khác" cuối trang bài (ảnh nhỏ bên trái, không mô tả) để khối cuối không dài.
  */
-export function ArticleCard({ article: a, compact = false, priority = false, commentCount = 0 }: { article: ArticleSummary; compact?: boolean; priority?: boolean; commentCount?: number }) {
+export function ArticleCard({ article: a, compact = false, featured = false, priority = false, commentCount = 0 }: { article: ArticleSummary; compact?: boolean; featured?: boolean; priority?: boolean; commentCount?: number }) {
   const cover = articleCover(a);
   const date = fillCopy('guide.published', { date: formatDate(a.publishedAt) });
   const image = cover ? (
@@ -29,9 +29,10 @@ export function ArticleCard({ article: a, compact = false, priority = false, com
     <Link
       href={articlePath(a.slug)}
       data-testid="article-card"
-      className={`group flex min-h-11 rounded-card ${compact ? 'flex-row items-start gap-3' : 'flex-col gap-2'}`}
+      data-featured={featured ? '' : undefined}
+      className={`group flex min-h-11 rounded-card ${compact ? 'flex-row items-start gap-3' : featured ? 'flex-col gap-3 md:flex-row md:items-center md:gap-6' : 'flex-col gap-2'}`}
     >
-      <div className={compact ? 'w-1/3 flex-none' : 'w-full'}>{image}</div>
+      <div className={compact ? 'w-1/3 flex-none' : featured ? 'w-full md:w-3/5 md:flex-none' : 'w-full'}>{image}</div>
       <div className="flex min-w-0 flex-col gap-1">
         <h3
           className="group-hover:underline"
@@ -40,7 +41,7 @@ export function ArticleCard({ article: a, compact = false, priority = false, com
           {a.title}
         </h3>
         {!compact && (
-          <p style={{ ...CLAMP(2), margin: 0, fontSize: 'var(--type-body-sm-size)', lineHeight: 'var(--type-body-sm-lh)', color: 'var(--color-text-secondary)' }}>{a.description}</p>
+          <p style={{ ...CLAMP(featured ? 3 : 2), margin: 0, fontSize: 'var(--type-body-sm-size)', lineHeight: 'var(--type-body-sm-lh)', color: 'var(--color-text-secondary)' }}>{a.description}</p>
         )}
         <p style={{ margin: 0, fontSize: 'var(--type-caption-size)', lineHeight: 'var(--type-caption-lh)', color: 'var(--color-text-tertiary)' }}>
           <time dateTime={a.publishedAt}>{date}</time>

@@ -89,3 +89,30 @@ describe('tìm trong Cẩm nang (web)', () => {
     expect(r.container.querySelector('[role="alert"]')).not.toBeNull();
   });
 });
+
+describe('bài nổi bật đầu trang Cẩm nang', () => {
+  it('chưa tìm: bài mới nhất là bài nổi bật (kèm lối sang sản phẩm theo chủ đề), danh sách bên dưới không lặp bài đó', async () => {
+    const withTopic = { ...initial, data: [{ ...initial.data[0]!, topic: { slug: 'me-va-be', name: 'Mẹ & bé' } }, ...initial.data.slice(1)] };
+    r = render(<ArticleSearch initial={withTopic} />);
+    await flush();
+    const hero = r.container.querySelector('[data-testid="guide-featured"]')!;
+    expect(hero.querySelector('[data-featured]')).not.toBeNull();
+    expect(hero.querySelector('[data-testid="guide-featured-shop"]')!.getAttribute('href')).toBe('/san-pham?q=M%E1%BA%B9%20%26%20b%C3%A9');
+    const all = [...r.container.querySelectorAll('[data-testid="article-card"]')];
+    expect(all).toHaveLength(initial.data.length);
+    const titlesShown = all.map((c) => c.querySelector('h3')!.textContent);
+    expect(new Set(titlesShown).size).toBe(titlesShown.length);
+  });
+
+  it('bài nổi bật không có chủ đề: không có lối sản phẩm; đang tìm: không có bài nổi bật', async () => {
+    r = render(<ArticleSearch initial={initial} />);
+    await flush();
+    expect(r.container.querySelector('[data-testid="guide-featured"]')).not.toBeNull();
+    expect(r.container.querySelector('[data-testid="guide-featured-shop"]')).toBeNull();
+    m.page.mockResolvedValue({ data: [], meta: { page: 1, limit: 12, total: 0 } });
+    typeInto(input(), 'xyz');
+    await wait(350);
+    await flush();
+    expect(r.container.querySelector('[data-testid="guide-featured"]')).toBeNull();
+  });
+});

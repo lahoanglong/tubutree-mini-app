@@ -15,7 +15,7 @@ import { fetchArticlePage, GUIDE_PAGE_SIZE, hasMoreArticles, mergeArticlePages, 
 const STALE_MS = 5 * 60_000;
 
 /** Lưới bài Cẩm nang (cả kho, hoặc một chủ đề khi có `topic`): trang 1 có sẵn trong HTML máy chủ, "Xem thêm" tải từng trang 12 bài. */
-export function ArticleList({ initial, topic, q }: { initial: ArticlePage; topic?: string; q?: string }) {
+export function ArticleList({ initial, topic, q, skipFirst = 0 }: { initial: ArticlePage; topic?: string; q?: string; skipFirst?: number }) {
   const [pages, setPages] = useState(1);
   const results = useQueries({
     queries: Array.from({ length: pages }, (_, i) => ({
@@ -29,7 +29,8 @@ export function ArticleList({ initial, topic, q }: { initial: ArticlePage; topic
     })),
   });
   const data = results.map((r) => r.data);
-  const items = mergeArticlePages(data);
+  // `skipFirst`: bài đầu đã được vẽ riêng làm bài nổi bật; chỉ bỏ khi hiển thị (dữ liệu trang vẫn nguyên để bộ nhớ đệm trang 1 không bị cắt).
+  const items = mergeArticlePages(data).slice(skipFirst);
   const last = results[results.length - 1];
   const slugs = items.map((a) => a.slug);
   const commentsOn = useArticleCommentsEnabled();
