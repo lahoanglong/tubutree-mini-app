@@ -36,7 +36,7 @@ function setup(wardNames: Record<string, string>, excluded: string[] = [EXCLUDED
   return { svc, prisma };
 }
 
-const input = (wardCode: string, ward: string) => ({ address: { recipient: 'An', phone: '0900000000', provinceCode: HCM, wardCode, ward, street: '2 Hai Bà Trưng' } });
+const input = (wardCode: string, ward: string) => ({ address: { recipient: 'An', phone: '0900000000', provinceCode: HCM, districtCode: '', wardCode, ward, street: '2 Hai Bà Trưng' } });
 
 describe('Khách sửa địa chỉ đơn có hàng Hoa/Thực phẩm: luật Chỉ giao TP.HCM xét trên địa chỉ ĐÃ chuẩn hoá (mã phường), không tin chữ khách gửi', () => {
   it('gửi MÃ phường bị loại kèm TÊN phường hợp lệ ("Bến Nghé"): bị chặn (tên canonical lấy từ mã phường)', async () => {
