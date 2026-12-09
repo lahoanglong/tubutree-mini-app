@@ -1,10 +1,10 @@
+import { FoodCutoffCountdown } from '@/components/zone/food-cutoff-countdown';
 import { ZoneDeliveryNotes } from '@/components/zone/zone-delivery-notes';
 import type { FoodZonePage } from '@tubutree/app-core/food-zone';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { isChodeliProduct } from '@tubutree/app-core/food-zone';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
-import { cutoffState } from '@tubutree/app-core/zone-market';
 import { PRIORITY_CARDS, ProductCard } from '@/components/mini/product-card';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import type { StorefrontItem } from '@/lib/api';
@@ -23,7 +23,6 @@ const toCard = (p: Product): ProductCardData => ({
  * Server component: khung trang không hook; thẻ món là `ProductCard` dùng chung (nhãn đối tác đi qua `note`). `now` do trang truyền để dải giờ chốt kiểm thử được; trang dựng lại mỗi 5 phút nên dải có thể lệch tới chừng đó.
  */
 export function FoodZoneView({ zone, products, now }: { zone: FoodZonePage; products: readonly Product[]; now: Date }) {
-  const cutoff = cutoffState(zone.cutoff, now);
   return (
     <div data-zone-theme="fresh-market" className="bg-[var(--fm-cream)] pb-6">
       <header data-fresh-market-hero="" className="border-b-2 border-dashed border-[var(--fm-leaf-soft)] bg-[radial-gradient(circle_at_92%_-20%,var(--fm-leaf-soft)_0_42%,transparent_43%)] py-6 text-[var(--fm-leaf)]">
@@ -41,11 +40,7 @@ export function FoodZoneView({ zone, products, now }: { zone: FoodZonePage; prod
       </header>
       <div className={`${PAGE_WIDE} pt-4`}>
         <ZoneDeliveryNotes lines={[{ foodLine: true }]} labelOnly className="mb-3" />
-        {cutoff && (
-          <p role="status" data-zone-cutoff={cutoff.open ? 'open' : 'closed'} className="mb-4 rounded-control bg-[var(--fm-leaf-soft)] px-3 py-2 text-sm text-[var(--fm-leaf)]">
-            {fillCopy(cutoff.open ? 'zone.cutoffOpen' : 'zone.cutoffClosed', { time: cutoff.time })}
-          </p>
-        )}
+        <FoodCutoffCountdown cutoff={zone.cutoff} serverNow={now.toISOString()} />
         {products.length === 0 ? (
           <p className="py-10 text-center text-sm text-[var(--fm-leaf)]">{fillWebCopy('foodZone.empty')}</p>
         ) : (
