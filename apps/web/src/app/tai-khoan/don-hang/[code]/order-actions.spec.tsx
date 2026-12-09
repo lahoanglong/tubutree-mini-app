@@ -482,6 +482,17 @@ describe('chi tiết đơn — huỷ đơn (BUYERWEB-13)', () => {
     expect(btn(container, 'Liên hệ Tubu')).toBeDefined();
   });
 
+  it('"Liên hệ Tubu" mở bottom sheet Hỗ trợ 4 mục (Hỏi đơn hàng, Đổi trả hàng, Hỏi cách dùng, Chat Zalo OA khi có OA) thay cho danh sách nút rời', async () => {
+    mocks.order = { ...BASE, status: 'SHIPPING', shippingPartner: 'GHN', shippingCode: 'GHN1933', canCancel: false };
+    const { container } = await mount();
+    click(btn(container, 'Liên hệ Tubu')!);
+    await flush(12);
+    const sheet = document.querySelector('[data-testid="support-sheet"]');
+    expect(sheet).not.toBeNull();
+    const ids = Array.from(sheet!.querySelectorAll('[data-support]')).map((e) => e.getAttribute('data-support'));
+    expect(ids.slice(0, 3)).toEqual(['order', 'returns', 'howto']);
+  });
+
   it('đơn đang đóng gói (chưa bàn giao vận chuyển) vẫn huỷ được — D1, BUYERWEB-5', async () => {
     mocks.order = { ...BASE, status: 'PACKED' };
     const { container } = await mount();
