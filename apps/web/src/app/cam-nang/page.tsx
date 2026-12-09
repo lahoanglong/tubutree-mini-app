@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { cache } from 'react';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { EmptyStateLink } from '@/components/articles/empty-state-link';
-import { TopicTiles } from '@/components/articles/topic-tiles';
+import { TopicPills } from '@/components/articles/topic-pills';
 import { SectionHeader } from '@/components/mini';
 import { JsonLd } from '@/components/seo/json-ld';
 import { PageHeader } from '@/components/ui/page-header';
@@ -40,7 +40,7 @@ export default async function GuideListPage() {
     <main className={`${PAGE_WIDE} pb-10 md:pt-6`}>
       <PageHeader title={fillCopy('guide.title')} subtitle={fillWebCopy('guide.intro')} backHref="/" backLabel={fillCopy('campaign.backHome')} />
       <div className="mt-4 flex flex-col gap-6">
-        <TopicTiles topics={topicList(topics)} />
+        <TopicPills topics={topicList(topics)} />
         {first.data.length > 0 ? (
           <section aria-labelledby="guide-latest-title">
             <SectionHeader id="guide-latest-title" title={fillCopy('guide.latestTitle')} as="h2" />

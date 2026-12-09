@@ -1,7 +1,10 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
+import Link from 'next/link';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
+import { ArticleCard } from '@/components/articles/article-card';
 import type { ArticlePage } from '@/lib/articles';
 import { ArticleList } from './article-list';
 
@@ -17,6 +20,7 @@ export function ArticleSearch({ initial }: { initial: ArticlePage }) {
     const t = setTimeout(() => setQ(text.trim()), DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [text]);
+  const hero = q === '' ? (initial.data[0] ?? null) : null;
   return (
     <div>
       <form
@@ -47,8 +51,23 @@ export function ArticleSearch({ initial }: { initial: ArticlePage }) {
           </button>
         )}
       </form>
+      {/* Bài nổi bật: bài mới nhất, chỉ khi chưa tìm (kết quả tìm là danh sách phẳng). Danh sách bên dưới bỏ đúng bài này để không lặp. */}
+      {hero && (
+        <div className="mt-3" data-testid="guide-featured">
+          <ArticleCard article={hero} featured priority />
+          {hero.topic?.name && (
+            <Link
+              href={`/san-pham?q=${encodeURIComponent(hero.topic.name)}`}
+              data-testid="guide-featured-shop"
+              className="tubu-press mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[color:var(--color-text-brand)] underline"
+            >
+              {fillWebCopy('guide.featuredShop')}
+            </Link>
+          )}
+        </div>
+      )}
       <div className="mt-3">
-        <ArticleList key={q} initial={initial} {...(q ? { q } : {})} />
+        <ArticleList key={q} initial={initial} skipFirst={hero ? 1 : 0} {...(q ? { q } : {})} />
       </div>
     </div>
   );
