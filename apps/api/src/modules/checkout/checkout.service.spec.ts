@@ -356,6 +356,82 @@ describe('CheckoutService.quote — số vòng chờ DB', () => {
   });
 });
 
+describe('CheckoutService — lần đặt 3 kiện Gia dụng + Thực phẩm + Hoa trả bằng Ví (MORN-04)', () => {
+  const FOOD_SF = { kind: 'MERCHANT', storefrontId: 'sf-food', name: 'Chợ Deli', ownerUserId: 'u-food' };
+  const FLOWER_SF = { kind: 'MERCHANT', storefrontId: 'sf-flower', name: 'La Vie Est Belle', ownerUserId: 'u-flower' };
+  const line = (id: string, price: number, extra: Record<string, unknown>) => ({ id, variationId: `v-${id}`, productId: `p-${id}`, productName: id, variationName: 'V', unitPrice: price, quantity: 1, total: price, ...extra });
+  const THREE = {
+    items: [
+      line('tubu', 120_000, {}),
+      line('food', 80_000, { fulfiller: FOOD_SF, foodLine: true }),
+      line('flower', 300_000, { fulfiller: FLOWER_SF, flowerLine: true }),
+    ],
+    subtotal: 500_000, discount: 0, freeship: false, couponCode: null,
+  };
+  const HCM = { id: 'addr1', userId: 'u1', recipient: 'A', phone: '09', province: 'Thành phố Hồ Chí Minh', district: '', ward: 'Phường Bến Thành', street: 'S', provinceCode: '84_VN79', districtCode: '', wardCode: '84_VN7926740' };
+  const FLOWER_DTO = { cardMessage: 'Chúc mừng', recipientName: 'Lan', recipientPhone: '0912345678', deliverySlot: '16:00-18:00', deliveryDate: new Date(Date.now() + 7 * 3_600_000 + 2 * 86_400_000).toISOString().slice(0, 10) };
+  const MERCHANTS = [
+    { id: 'sf-food', shippingFee: 15_000, freeShipFrom: null, commissionPct: 0.1 },
+    { id: 'sf-flower', shippingFee: 30_000, freeShipFrom: null, commissionPct: 0.1 },
+  ];
+
+  function setup() {
+    // Danh sách phường loại hợp lệ (R22: không có danh sách thì cổng đóng); phường Bến Thành không nằm trong đó.
+    const wards = ['84_VN7930001'];
+    const systemConfig = { get: jest.fn(async (k: string, fb?: unknown) => (k === 'zones.flower_enabled' ? true : k === 'zones.hcm_excluded_wards' ? wards : fb)) };
+    const r = build({ cartData: THREE as never, walletBalance: 5_000_000, total: 100, merchantStores: MERCHANTS, systemConfig });
+    (r.prisma.address.findUnique as jest.Mock).mockResolvedValue(HCM);
+    (r.prisma.storefront.findFirst as jest.Mock).mockImplementation(async ({ where }: { where: { slug?: unknown } }) => (where.slug === 'la-vie-est-belle' ? { id: 'sf-flower' } : null));
+    return r;
+  }
+
+  it('mỗi kiện thành một đơn riêng: Ví trừ ĐÚNG tổng từng đơn (kèm phí giao riêng của kiện), tổng các lần trừ = tổng lần đặt', async () => {
+    const { svc, orderCreate } = setup();
+    (applyWalletDelta as jest.Mock).mockClear();
+    await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET', flower: FLOWER_DTO } as never, 'split3-key-key-123');
+    expect(orderCreate).toHaveBeenCalledTimes(3);
+    const orders = orderCreate.mock.calls.map((c) => c[0].data as { total: number; shippingFee: number; paymentStatus: string; checkoutGroup: string | null });
+    expect(orders.every((o) => o.paymentStatus === 'PAID' && o.checkoutGroup !== null)).toBe(true);
+    expect(new Set(orders.map((o) => o.checkoutGroup)).size).toBe(1);
+    const debits = (applyWalletDelta as jest.Mock).mock.calls.map((c) => c[1] as { delta: number; type: string; reason: string });
+    expect(debits).toHaveLength(3);
+    expect(debits.every((d) => d.type === 'ORDER_PAY')).toBe(true);
+    expect(debits.map((d) => -d.delta).sort((a, b) => a - b)).toEqual(orders.map((o) => o.total).sort((a, b) => a - b));
+    // Phí giao của hai kiện đối tác là của từng gian hàng, không dồn vào kiện khác.
+    expect(orders.map((o) => o.shippingFee)).toEqual(expect.arrayContaining([15_000, 30_000]));
+  });
+
+  it('ngày giao D+1 chỉ gắn đúng đơn Thực phẩm, thông tin hoa chỉ gắn đúng đơn Hoa, đơn Gia dụng không mang gì', async () => {
+    const { svc, orderCreate } = setup();
+    await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET', flower: FLOWER_DTO } as never, 'split3-key-key-124');
+    const byStore = (id: string | null) => orderCreate.mock.calls.map((c) => c[0].data).find((d) => (d.fulfillerStorefrontId ?? null) === id)!.shippingAddress as Record<string, unknown>;
+    expect(byStore('sf-food')).toHaveProperty('food');
+    expect(byStore('sf-food')).not.toHaveProperty('flower');
+    expect(byStore('sf-flower')).toHaveProperty('flower');
+    expect(byStore('sf-flower')).not.toHaveProperty('food');
+    const tubu = byStore(null);
+    expect(tubu).not.toHaveProperty('food');
+    expect(tubu).not.toHaveProperty('flower');
+  });
+
+  it('địa chỉ ngoài TP.HCM: cả lần đặt bị chặn (không đơn nào được tạo, Ví không bị trừ)', async () => {
+    const { svc, orderCreate, prisma } = setup();
+    (prisma.address.findUnique as jest.Mock).mockResolvedValue({ ...HCM, province: 'Thành phố Hà Nội', provinceCode: '84_VN01' });
+    (applyWalletDelta as jest.Mock).mockClear();
+    await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET', flower: FLOWER_DTO } as never, 'split3-key-key-125')).rejects.toMatchObject({ status: 400 });
+    expect(orderCreate).not.toHaveBeenCalled();
+    expect(applyWalletDelta).not.toHaveBeenCalled();
+  });
+
+  it('chuyển khoản/ZaloPay bị từ chối cho lần đặt nhiều kiện (chỉ COD hoặc Ví): không có khoản thu nào không đối soát được theo từng kiện', async () => {
+    const { svc, orderCreate } = setup();
+    for (const method of ['BANK_TRANSFER', 'ZALOPAY']) {
+      await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: method, flower: FLOWER_DTO } as never, `split3-${method}-key-1`)).rejects.toMatchObject({ status: 400 });
+    }
+    expect(orderCreate).not.toHaveBeenCalled();
+  });
+});
+
 describe('CheckoutService — Thực phẩm Chợ Deli và Hoa chỉ giao TP.HCM', () => {
   const foodCart = { ...CART, items: [{ ...CART.items[0]!, foodLine: true }] };
   const flowerCart = { ...CART, items: [{ ...CART.items[0]!, flowerLine: true }] };

@@ -594,6 +594,31 @@ describe('OrderReversalService', () => {
       expect(coupons.release).toHaveBeenCalledWith('ONCE', 'o1', tx);
     });
 
+    it('huỷ MỘT đơn con đã trả Ví (đơn Hoa): hoàn đúng tổng đơn đó vào Ví, chỉ khoá đúng đơn đó PAID→REFUNDED, không đụng đơn con khác của nhóm', async () => {
+      const flower = makeOrder({ id: 'o-flower', total: 330_000, paymentMethod: 'WALLET', paymentStatus: 'PAID', checkoutGroup: 'TUBU1', status: 'CONFIRMED', couponCode: null });
+      const tx = groupTx(flower, [
+        { id: 'o-tubu', status: 'DELIVERED', couponCode: null },
+        { id: 'o-food', status: 'CONFIRMED', couponCode: null },
+        { id: 'o-flower', status: 'CANCELLED', couponCode: null },
+      ]);
+      (applyWalletDelta as jest.Mock).mockClear();
+      const res = await service.reverseFinancials(tx as never, flower);
+      expect(tx.order.updateMany).toHaveBeenCalledTimes(1);
+      expect(tx.order.updateMany).toHaveBeenCalledWith({ where: { id: 'o-flower', paymentStatus: 'PAID' }, data: { paymentStatus: 'REFUNDED' } });
+      expect(applyWalletDelta).toHaveBeenCalledTimes(1);
+      expect(applyWalletDelta).toHaveBeenCalledWith(tx, expect.objectContaining({ delta: 330_000, type: 'ORDER_REFUND', refType: 'ORDER', refId: 'o-flower' }));
+      expect(res.refund).toMatchObject({ amount: 330_000, to: 'WALLET' });
+    });
+
+    it('huỷ lần hai cùng một đơn con (guard PAID→REFUNDED đã count=0): không hoàn Ví lần nữa', async () => {
+      const food = makeOrder({ id: 'o-food', total: 95_000, paymentMethod: 'WALLET', paymentStatus: 'PAID', checkoutGroup: 'TUBU1', status: 'CONFIRMED', couponCode: null });
+      const tx = groupTx(food, [{ id: 'o-food', status: 'CANCELLED', couponCode: null }]);
+      (tx.order.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
+      (applyWalletDelta as jest.Mock).mockClear();
+      await service.reverseFinancials(tx as never, food);
+      expect(applyWalletDelta).not.toHaveBeenCalled();
+    });
+
     it('nhóm không dùng mã → không gọi release', async () => {
       const order = makeOrder({ id: 'o2', couponCode: null, checkoutGroup: 'TUBU1' });
       const tx = groupTx(order, [
