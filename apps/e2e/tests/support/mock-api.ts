@@ -1,7 +1,7 @@
 import { test as base, expect, type Request, type Route } from '@playwright/test';
 import { waitForHydrationAfterGoto } from './hydrate';
 import { captureByPathname, installVisualMode, recordTourUnmocked } from './visual';
-import type { AuthUser, CampaignReadinessDto, CustomerRetentionDto, ExternalClaimFunnel, GoodwillCreditList, LoginResponse, OrderDTO, WasteMeDTO } from '@tubutree/shared-types';
+import type { AuthUser, CampaignReadinessDto, CustomerRetentionDto, ExternalClaimFunnel, GoodwillCreditList, LoginResponse, OrderDTO, WasteMeDTO, ZonesReadinessDto } from '@tubutree/shared-types';
 import type { MeProfile, NewCustomerOffer } from '../../../miniapp/src/services/account-api';
 import type { CartSummary, PublicConfig } from '../../../miniapp/src/services/shop-api';
 
@@ -450,6 +450,20 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         priceAnomalies: { thresholdVnd: 1000, scanned: 0, flagged: 0, lowPrice: 0, invalidDiscount: 0, customerFacing: 0, publicProductsLowBasePrice: 0 },
         ai: { enabled: true, selectedProvider: null, providerInUse: null, providerOrder: [], model: null, keyConfigured: false, gatewayInUse: false, available: false },
       } satisfies CampaignReadinessDto);
+      // Tab Tổng quan chỉ số (admin) đọc thẻ "Sẵn sàng mở bán Thực phẩm và Hoa" mỗi lần mở: mặc định chưa nạp danh sách phường, chưa có gian hàng.
+      api.fallback('GET', '/admin/zones-readiness', {
+        generatedAt: '2026-12-09T20:00:00.000Z',
+        lights: [
+          { key: 'wards', label: 'Danh sách phường loại trừ', ok: false, detail: 'Chưa có mã phường loại hợp lệ.' },
+          { key: 'storefronts', label: 'Gian hàng Thực phẩm và Hoa', ok: false, detail: 'Chưa có gian hàng.' },
+          { key: 'skus', label: 'Ít nhất 10 SKU mỗi khu', ok: false, detail: 'Chưa có số liệu.' },
+          { key: 'checkout', label: 'Checkout đóng an toàn', ok: true, detail: 'Hàng rào đang BẬT.' },
+        ],
+        ready: false,
+        flags: { zonesEnabled: false, foodEnabled: false, flowerEnabled: false, hcmOnlyEnabled: true },
+        excludedWardCount: 0,
+        storefronts: [],
+      } satisfies ZonesReadinessDto);
       // Tab Tổng quan chỉ số (admin) đọc thẻ "Giữ chân khách" mỗi lần mở và mỗi lần đổi kỳ xem: mặc định chưa có đơn nào.
       api.fallback('GET', '/admin/customer-retention', {
         generatedAt: '2026-12-08T03:00:00.000Z',
