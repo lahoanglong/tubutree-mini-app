@@ -810,6 +810,8 @@ test.describe('Web khách: Trang chủ — chấm đỏ Ưu đãi, Cộng đồn
     await expect(suggest.getByTestId('suggest-interleave')).toHaveCount(1);
     // Thẻ chen của lưới Gợi ý luôn là Cộng đồng; thẻ Quiz là một phần của khối Game riêng (đứng trên lưới Gợi ý), chỉ MỘT thẻ ở cả trang.
     await expect(community).toBeVisible();
+    // Cụm Game đứng dưới lưới Gợi ý và dựng khi neo của nó gần tới khung nhìn.
+    await page.getByTestId('home-more-shelves').scrollIntoViewIfNeeded();
     await expect(quiz).toHaveCount(1);
     await expect(suggest.getByTestId('home-quiz-card')).toHaveCount(0);
     await expect(page.getByTestId('home-game-block').getByTestId('home-quiz-card')).toHaveCount(1);

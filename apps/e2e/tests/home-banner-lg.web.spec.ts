@@ -102,10 +102,7 @@ async function expectPromoAboveSuggest(page: Page, target: { y: number; height: 
   expect(order.indexOf('banner'), `thứ tự khối ${order.join(',')}`).toBe(order.indexOf('suggest') - 1);
   const suggest = await box(page, '[data-home-block="suggest"]');
   expect(target.y + target.height).toBeLessThanOrEqual(suggest.y);
-  // Cụm Game + kệ theo mảng + Cẩm nang (home-more-shelves, không phải khối đo) nằm giữa ô khuyến mãi và lưới Gợi ý: trừ chiều cao cụm, phần còn lại vẫn là một khoảng cách khối.
-  const more = page.locator('[data-testid="home-more-shelves"]');
-  const moreHeight = (await more.count()) > 0 ? ((await more.first().boundingBox())?.height ?? 0) : 0;
-  expect(suggest.y - (target.y + target.height) - moreHeight).toBeLessThanOrEqual(32);
+  expect(suggest.y - (target.y + target.height)).toBeLessThanOrEqual(32);
 }
 
 test.describe('Web Trang chủ, phiên chưa về, máy nhớ lần trước có banner', () => {
