@@ -374,28 +374,29 @@ describe('HomeView — HubLayout cho máy tính', () => {
     expect(blockOrder(c)).not.toContain('banner');
   });
 
-  it('Bento Hub hiện ở cả máy tính lẫn điện thoại (không bị md:hidden che ở md+): hàng Đổi rác + 3 lối vào khi chưa có suất Giờ vàng, thẻ Giờ vàng chỉ hiện khi có', async () => {
+  it('lưới dịch vụ hiện ở cả máy tính lẫn điện thoại (không bị md:hidden che ở md+): hàng Đổi rác + 8 ô; chưa có suất Giờ vàng thì ô đầu là Giao định kỳ, Giờ vàng chỉ hiện khi có', async () => {
     const c = await mount();
     const section = block(c, 'shortcuts').querySelector('section');
     expect(section?.className ?? '').not.toContain('md:hidden');
-    const ids = Array.from(block(c, 'shortcuts').querySelectorAll<HTMLElement>('[data-pillar]')).map((el) => el.dataset.pillar);
-    expect(ids).toEqual(['recycle', 'garden', 'groupBuy', 'subscription']);
+    expect(block(c, 'shortcuts').querySelector('[data-pillar="recycle"]')).not.toBeNull();
+    const ids = Array.from(block(c, 'shortcuts').querySelectorAll<HTMLElement>('[data-service]')).map((el) => el.dataset.service);
+    expect(ids).toEqual(['subscription', 'groupBuy', 'enzyme', 'guides', 'garden', 'refill', 'combo', 'voucher']);
   });
 
   it('có suất Giờ vàng sắp tới: ô Giờ vàng quay lại đầu lưới', async () => {
     routes['/flash-sales/upcoming'] = () => [{ itemId: 'u1', variationId: 'vu', productSlug: 'u', productName: 'Sắp tới', thumbnail: null, retailPrice: 100000, flashPrice: 80000, startAt: new Date(Date.now() + 3_600_000).toISOString(), reminded: false }];
     const c = await mount();
-    expect(Array.from(block(c, 'shortcuts').querySelectorAll<HTMLElement>('[data-pillar]')).map((el) => el.dataset.pillar)).toEqual(['recycle', 'retail', 'garden', 'groupBuy']);
+    expect(Array.from(block(c, 'shortcuts').querySelectorAll<HTMLElement>('[data-service]')).map((el) => el.dataset.service)).toEqual(['flash', 'groupBuy', 'enzyme', 'guides', 'garden', 'refill', 'combo', 'voucher']);
   });
 
   it('máy chủ đã hỏi suất đang chạy và sắp mở: hàng lối tắt giữ đúng quyết định của HTML đầu suốt lượt xem, không đổi theo câu trả lời về sau ở trình duyệt', async () => {
     routes['/flash-sales/upcoming'] = () => [{ itemId: 'u1', variationId: 'vu', productSlug: 'u', productName: 'Sắp tới', thumbnail: null, retailPrice: 100000, flashPrice: 80000, startAt: new Date(Date.now() + 3_600_000).toISOString(), reminded: false }];
     const none = await mount(<HomeView initial={{ flash: [], flashUpcomingCount: 0 }} />);
-    expect(block(none, 'shortcuts').querySelector('[data-pillar="retail"]')).toBeNull();
+    expect(block(none, 'shortcuts').querySelector('[data-service="flash"]')).toBeNull();
     mounted?.unmount();
     routes['/flash-sales/upcoming'] = () => [];
     const some = await mount(<HomeView initial={{ flash: [], flashUpcomingCount: 2 }} />);
-    expect(block(some, 'shortcuts').querySelector('[data-pillar="retail"]')).not.toBeNull();
+    expect(block(some, 'shortcuts').querySelector('[data-service="flash"]')).not.toBeNull();
   });
 });
 

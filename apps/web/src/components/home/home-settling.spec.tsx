@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { HOME_SETTLING_HEIGHTS } from '@tubutree/app-core/home-layout';
 import { render, type Rendered } from '@/test-utils/dom';
-import { HomeSettlingSkeleton } from './home-settling';
+import { HomeSettlingSkeleton, WEB_SHORTCUTS_HEIGHT } from './home-settling';
 
 let mounted: Rendered | null = null;
 afterEach(() => {
@@ -17,13 +17,15 @@ describe('HomeSettlingSkeleton', () => {
   it('bốn ô đúng thứ tự khối thật dưới dải ngữ cảnh: danh mục, kệ Bán chạy nhất, lối vào, dải Story; không giữ chỗ banner hay Giờ vàng', () => {
     mounted = render(<HomeSettlingSkeleton />);
     const h = HOME_SETTLING_HEIGHTS;
-    expect(heightsOf(mounted.container)).toEqual([h.categories, h.products, h.shortcuts, h.stories].map((n) => `${n}px`));
+    expect(heightsOf(mounted.container)).toEqual([h.categories, h.products, WEB_SHORTCUTS_HEIGHT, h.stories].map((n) => `${n}px`));
   });
 
   it('khung chờ lối tắt hiện ở mọi khổ như Bento Hub thật (không lg:hidden) để máy tính không nhảy khi khối về', () => {
     mounted = render(<HomeSettlingSkeleton />);
     const kids = Array.from(mounted.container.querySelector('[data-testid="home-settling"]')!.children) as HTMLElement[];
-    expect(kids[2]!.style.height).toBe(`${HOME_SETTLING_HEIGHTS.shortcuts}px`);
+    // Web có hai hàng ô (lưới 8 icon): hơn khung của Mini App đúng một hàng 80 cộng khe 4.
+    expect(kids[2]!.style.height).toBe(`${HOME_SETTLING_HEIGHTS.shortcuts + 80 + 4}px`);
+    expect(WEB_SHORTCUTS_HEIGHT).toBe(HOME_SETTLING_HEIGHTS.shortcuts + 84);
     for (const el of kids) expect(el.className).not.toContain('hidden');
   });
 
