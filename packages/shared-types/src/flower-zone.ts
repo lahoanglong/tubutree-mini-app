@@ -17,11 +17,22 @@ export const CARD_MESSAGE_MAX = 200;
 export const RECIPIENT_NAME_MIN = 2;
 export const RECIPIENT_NAME_MAX = 60;
 
-/** Tiệm mở 07:30–20:00 mỗi ngày (JSON-LD của lavieestbelle.vn); khung giờ nằm gọn trong giờ mở cửa. */
-export const FLOWER_DELIVERY_SLOTS = ['08:00-10:00', '10:00-12:00', '12:00-15:00', '15:00-18:00', '18:00-20:00'] as const;
+/** Tiệm mở 07:30–20:00 mỗi ngày (JSON-LD của lavieestbelle.vn); sáu khung 2 giờ nằm gọn trong giờ mở cửa (PO chốt 09/12: giao hoả tốc trong ngày chia khung 2 giờ). */
+export const FLOWER_DELIVERY_SLOTS = ['08:00-10:00', '10:00-12:00', '12:00-14:00', '14:00-16:00', '16:00-18:00', '18:00-20:00'] as const;
+/** Khung giờ của bản trước (3 giờ) mà đơn đã đặt có thể còn mang: chỉ để ĐỌC đơn cũ và so lần gửi lại, không còn mời chọn cho đơn mới. */
+export const FLOWER_LEGACY_SLOTS = ['12:00-15:00', '15:00-18:00'] as const;
 /** Giờ giao sớm nhất và muộn nhất trong ngày (đầu và cuối của các khung trên). */
 export const FLOWER_DELIVERY_WINDOW = { from: '08:00', to: '20:00' } as const;
-export type FlowerDeliverySlot = (typeof FLOWER_DELIVERY_SLOTS)[number];
+export type FlowerDeliverySlot = (typeof FLOWER_DELIVERY_SLOTS)[number] | (typeof FLOWER_LEGACY_SLOTS)[number];
+const KNOWN_SLOTS: readonly string[] = [...FLOWER_DELIVERY_SLOTS, ...FLOWER_LEGACY_SLOTS];
+
+/** Bốn câu chúc nhanh một chạm cho thiệp (mỗi câu ngắn hơn giới hạn lời chúc). */
+export const FLOWER_CARD_TEMPLATES: readonly { key: string; label: string; text: string }[] = [
+  { key: 'birthday', label: 'Sinh nhật', text: 'Chúc mừng sinh nhật! Chúc bạn luôn vui khoẻ, bình an và hạnh phúc.' },
+  { key: 'opening', label: 'Khai trương', text: 'Chúc mừng khai trương! Chúc việc kinh doanh thuận lợi, đông khách và phát đạt.' },
+  { key: 'thanks', label: 'Cảm ơn', text: 'Cảm ơn bạn rất nhiều vì tất cả. Mong những điều tốt đẹp luôn đến với bạn.' },
+  { key: 'health', label: 'Chúc sức khoẻ', text: 'Chúc bạn thật nhiều sức khoẻ, sớm bình phục và luôn tươi vui mỗi ngày.' },
+];
 /** Thời gian chuẩn bị tối thiểu (phút) trước giờ BẮT ĐẦU khung giao khi giao ngay trong ngày hôm nay. Con số tạm: chốt với La Vie Est Belle trước khi bật cờ. */
 export const FLOWER_LEAD_MINUTES = 120;
 /** Đặt trước tối đa bao nhiêu ngày tính từ hôm nay (giờ Việt Nam). */
@@ -95,7 +106,7 @@ export function normalizeFlowerInput(input: FlowerOrderInput | null | undefined)
   const phone = normalizeVnPhoneInput(input.recipientPhone ?? '');
   const slot = input.deliverySlot ?? '';
   const date = input.deliveryDate ?? '';
-  if (!VN_MOBILE.test(phone) || !DATE.test(date) || !(FLOWER_DELIVERY_SLOTS as readonly string[]).includes(slot) || name === '') return null;
+  if (!VN_MOBILE.test(phone) || !DATE.test(date) || !KNOWN_SLOTS.includes(slot) || name === '') return null;
   return {
     cardMessage: card === '' ? null : card,
     recipientName: name,
@@ -200,7 +211,7 @@ export function parseStoredFlower(json: unknown): StoredFlower | null {
   const del = f.delivery as Record<string, unknown> | undefined;
   if (f.fulfillmentPartner !== FLOWER_FULFILLMENT_PARTNER) return null;
   if (typeof rec?.name !== 'string' || typeof rec.phone !== 'string' || !VN_MOBILE.test(rec.phone)) return null;
-  if (typeof del?.date !== 'string' || !DATE.test(del.date) || !(FLOWER_DELIVERY_SLOTS as readonly unknown[]).includes(del.slot)) return null;
+  if (typeof del?.date !== 'string' || !DATE.test(del.date) || !KNOWN_SLOTS.includes(del.slot as string)) return null;
   if (f.cardMessage !== null && typeof f.cardMessage !== 'string') return null;
   return {
     fulfillmentPartner: FLOWER_FULFILLMENT_PARTNER,
