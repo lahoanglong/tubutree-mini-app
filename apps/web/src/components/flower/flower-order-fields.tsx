@@ -1,5 +1,6 @@
 'use client';
 
+import { FlowerCardPreview } from './flower-card-preview';
 import { useId, useState, type FormEvent } from 'react';
 import {
   CARD_MESSAGE_MAX,
@@ -106,6 +107,7 @@ export function FlowerOrderFields({ mode = 'draft', initial, onInput, showErrors
         </div>
         <textarea id={`${id}-card`} rows={4} maxLength={CARD_MESSAGE_MAX + 40} value={card} onChange={(e) => { setCard(e.target.value); setSaved(false); report({ cardMessage: e.target.value }); }} placeholder="Chúc mừng sinh nhật mẹ, con yêu mẹ nhiều." {...bad('cardMessage')} />
         <p className={`fz-count ${length > CARD_MESSAGE_MAX ? 'is-over' : ''}`} aria-live="polite">{length}/{CARD_MESSAGE_MAX}</p>
+        <FlowerCardPreview message={card} recipientName={name} />
         {err('cardMessage')}
       </div>
 

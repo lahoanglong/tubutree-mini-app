@@ -39,6 +39,24 @@ describe('FlowerOrderFields', () => {
     expect(JSON.parse(window.sessionStorage.getItem(FLOWER_DRAFT_KEY)!)).toMatchObject({ cardMessage: 'Chúc mừng!', recipientName: 'Lan Nguyễn', recipientPhone: '0912345678', deliverySlot: '10:00-12:00', photoBeforeDelivery: true });
   });
 
+  it('xem trước thiệp ngay dưới ô lời chúc: theo từng chữ khách gõ, theo tên người nhận, và khi bấm câu chúc có sẵn; chưa gõ thì ghi thiệp để trống', async () => {
+    const { container } = render(<FlowerOrderFields />);
+    const preview = () => container.querySelector('[data-testid="flower-card-preview"]')!;
+    expect(preview().textContent).toContain('Thiệp để trống');
+    await act(async () => {
+      setValue(container.querySelector('textarea')!, 'Chúc mừng khai trương');
+      setValue(container.querySelector('input[autocomplete="off"]:not([type])')!, 'Mai');
+    });
+    expect(preview().querySelector('.fz-card-body')!.textContent).toBe('Chúc mừng khai trương');
+    expect(preview().querySelector('.fz-card-to')!.textContent).toBe('Gửi Mai');
+    const chip = container.querySelector<HTMLButtonElement>('.fz-chips button')!;
+    await act(async () => { click(chip); });
+    expect(preview().querySelector('.fz-card-body')!.textContent).toBe((container.querySelector('textarea') as HTMLTextAreaElement).value);
+    // preview đứng ngay sau bộ đếm ký tự (cùng nhóm ô lời chúc), trước ô tên người nhận
+    const count = container.querySelector('.fz-count')!;
+    expect(count.nextElementSibling).toBe(preview());
+  });
+
   it('đếm ký tự lời chúc', async () => {
     const { container } = render(<FlowerOrderFields />);
     await act(async () => { setValue(container.querySelector('textarea')!, 'abc'); });
