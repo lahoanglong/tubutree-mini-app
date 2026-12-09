@@ -21,7 +21,7 @@ import { ui } from '@/lib/guest-ui';
 import { mini } from '@/components/order-mobile/mobile-ui';
 import { OrderActionBar } from '@/components/orders/order-action-bar';
 import { BottomSheet } from '@/components/mini/bottom-sheet';
-import { SupportContact } from '@/components/support-contact';
+import { SupportSheetBody } from '@/components/support-sheet';
 import { Sheet } from '@/components/ui/sheet';
 import { MD_DOWN, useMediaQuery } from '@/lib/use-media-query';
 import { invalidateBalances } from '@/lib/balances';
@@ -364,7 +364,7 @@ export function OrderActions({
         />
       )}
       <BottomSheet open={contactOpen} onClose={() => setContactOpen(false)} title={fillCopy('order.action.contact')}>
-        <SupportContact orderCode={o.code} />
+        <SupportSheetBody orderCode={o.code} />
       </BottomSheet>
     </section>
   );
