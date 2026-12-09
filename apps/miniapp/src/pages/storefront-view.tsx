@@ -182,7 +182,7 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
       ) : isZone ? (
         <div data-zone-body="" data-zone-theme={foodBadge ? 'fresh-market' : undefined} style={{ paddingTop: foodBadge ? undefined : 'var(--space-inset-card)' }}>
           {foodBadge && <FreshMarketHero badge={foodBadge} />}
-          <ZoneCutoffStrip cutoff={zoneCutoff} />
+          <ZoneCutoffStrip cutoff={foodBadge ? zoneCutoff : null} />
           <ZoneMarketGrid products={scopedProducts} badge={foodBadge} />
         </div>
       ) : (

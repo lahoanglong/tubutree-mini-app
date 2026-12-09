@@ -370,3 +370,18 @@ describe('ProductCard dưới trang gieo Giờ vàng (hydrate)', () => {
     logged.mockRestore();
   });
 });
+
+describe('ProductCard — nhãn "Chỉ giao TP.HCM" cho hàng hai khu (chỉ web)', () => {
+  const html = (over: Record<string, unknown>, variant: 'grid' | 'line' = 'grid') => staticHtml(<ProductCard product={{ ...PRODUCT, ...over }} variant={variant} />);
+
+  it('hoa (slug lveb-) và thực phẩm (thương hiệu Chodeli) có nhãn; hàng thường không', () => {
+    expect(html({ slug: 'lveb-hoa-hong-do', brand: 'La Vie Est Belle' })).toContain('Chỉ giao TP.HCM');
+    expect(html({ brand: 'Chodeli' })).toContain('Chỉ giao TP.HCM');
+    expect(html({})).not.toContain('Chỉ giao TP.HCM');
+  });
+
+  it('thẻ dòng ("line") không đủ chỗ cho nhãn: không thêm; hết hàng: không nhãn', () => {
+    expect(html({ brand: 'Chodeli' }, 'line')).not.toContain('Chỉ giao TP.HCM');
+    expect(html({ brand: 'Chodeli', inStock: false })).not.toContain('Chỉ giao TP.HCM');
+  });
+});

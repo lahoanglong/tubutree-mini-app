@@ -1,3 +1,4 @@
+import { ZoneDeliveryNotes } from '@/components/zone/zone-delivery-notes';
 import type { FoodZonePage } from '@tubutree/app-core/food-zone';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { isChodeliProduct } from '@tubutree/app-core/food-zone';
@@ -39,6 +40,7 @@ export function FoodZoneView({ zone, products, now }: { zone: FoodZonePage; prod
         </div>
       </header>
       <div className={`${PAGE_WIDE} pt-4`}>
+        <ZoneDeliveryNotes lines={[{ foodLine: true }]} labelOnly className="mb-3" />
         {cutoff && (
           <p role="status" data-zone-cutoff={cutoff.open ? 'open' : 'closed'} className="mb-4 rounded-control bg-[var(--fm-leaf-soft)] px-3 py-2 text-sm text-[var(--fm-leaf)]">
             {fillCopy(cutoff.open ? 'zone.cutoffOpen' : 'zone.cutoffClosed', { time: cutoff.time })}

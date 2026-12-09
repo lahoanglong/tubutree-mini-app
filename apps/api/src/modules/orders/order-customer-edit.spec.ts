@@ -10,6 +10,7 @@ import {
   orderPhoneEditHistoryWhere,
   planCustomerEdit,
   snapshotOf,
+  zoneExtrasOf,
   type OrderEditFacts,
   type OrderEditRefusal,
 } from './order-customer-edit';
@@ -340,5 +341,17 @@ describe('planCustomerEdit — đơn gói quà + thiệp giữ dòng gói quà t
   it('đơn thường: khách gõ dấu [Gói quà] vào ghi chú sửa không tạo được dòng gói quà (dấu bị bỏ)', () => {
     expect(planCustomerEdit(current, { note: '[Gói quà] Thiệp: GIẢ' })).toMatchObject({ kind: 'WRITE', note: 'Thiệp: GIẢ' });
     expect(planCustomerEdit(current, { note: '[Gói quà] [Gói quà]' })).toMatchObject({ kind: 'WRITE', note: null });
+  });
+});
+
+describe('zoneExtrasOf (giữ ngày giao Thực phẩm và thông tin hoa khi khách sửa địa chỉ)', () => {
+  it('giữ food và flower, bỏ mọi khoá khác', () => {
+    const raw = { recipient: 'A', ward: 'W', food: { date: '2026-12-10', cutoff: '21:00', afterCutoff: false }, flower: { cardMessage: 'x' } } as never;
+    expect(zoneExtrasOf(raw)).toEqual({ food: { date: '2026-12-10', cutoff: '21:00', afterCutoff: false }, flower: { cardMessage: 'x' } });
+  });
+  it('đơn thường hoặc dữ liệu hỏng: rỗng', () => {
+    expect(zoneExtrasOf({ recipient: 'A' } as never)).toEqual({});
+    expect(zoneExtrasOf(null as never)).toEqual({});
+    expect(zoneExtrasOf([] as never)).toEqual({});
   });
 });

@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { isHcmAddress, zoneDeliveryNotes, zoneHcmOnlyMessage, zonesInCart } from '@tubutree/shared-types';
+import { foodDeliveryFor, isHcmAddress, productZoneFlags, zoneDeliveryNotes, zoneHcmOnlyMessage, zonesInCart } from '@tubutree/shared-types';
 import { assertZoneHcmOnly, loadZoneHcmPolicy, zoneLinesOfOrder } from './zone-delivery-rules';
 import { ZONE_JSON_RULES } from '../catalog/zone-storefronts';
 
@@ -103,12 +103,12 @@ describe('loadZoneHcmPolicy', () => {
 });
 
 describe('zoneDeliveryNotes', () => {
-  it('thực phẩm: trước 21:00 giao ngày mai, quá giờ nói rõ nhận ngày kia; hoa: hỏa tốc; không khu: không chữ', () => {
+  it('thực phẩm: trước 21:00 giao ngày mai, quá giờ nói rõ nhận ngày kia; hoa: hoả tốc; không khu: không chữ', () => {
     expect(zoneDeliveryNotes([])).toEqual([]);
     expect(zoneDeliveryNotes(['food'], { vnMinutes: 20 * 60 })).toEqual(['Chỉ giao TP.HCM', 'Thực phẩm: đặt trước 21:00 hôm nay, giao ngày mai']);
     expect(zoneDeliveryNotes(['food'], { vnMinutes: 21 * 60 })[1]).toContain('đã quá giờ chốt 21:00');
     expect(zoneDeliveryNotes(['food'], { cutoff: '10:30', vnMinutes: 600 })[1]).toContain('trước 10:30');
-    expect(zoneDeliveryNotes(['flower'])[1]).toContain('hỏa tốc');
+    expect(zoneDeliveryNotes(['flower'])[1]).toContain('hoả tốc');
   });
 });
 
@@ -164,5 +164,38 @@ describe('zoneLinesOfOrder (đơn đã đặt, khách tự sửa địa chỉ)',
   it('kết hợp với luật: đơn thực phẩm sửa sang phường bị loại → 400', async () => {
     const lines = await zoneLinesOfOrder(dbOf([{ sku: 'CDL-1', brand: 'X', storefrontId: null, slug: null }]) as never, cfg, 'o1');
     expect(() => assertZoneHcmOnly(lines, { provinceCode: '84_VN79', wardCode: '84_VN7930001', ward: 'Phường Thủ Dầu Một' }, { enabled: true, excludedWards: ['84_VN7930001'] })).toThrow(BadRequestException);
+  });
+});
+
+describe('foodDeliveryFor (ngày giao D+1, giờ chốt 21:00 giờ VN)', () => {
+  const at = (iso: string, cutoff?: string) => foodDeliveryFor(new Date(iso), cutoff);
+
+  it('trước giờ chốt: giao ngày mai theo giờ VN (không theo UTC)', () => {
+    // 20:59 giờ VN ngày 09/12 = 13:59 UTC
+    expect(at('2026-12-09T13:59:00Z')).toEqual({ date: '2026-12-10', cutoff: '21:00', afterCutoff: false });
+    // 00:30 giờ VN ngày 10/12 = 17:30 UTC ngày 09/12: ngày giao tính theo ngày VN (11/12)
+    expect(at('2026-12-09T17:30:00Z').date).toBe('2026-12-11');
+  });
+
+  it('đúng giờ chốt và sau đó: giao ngày kia', () => {
+    expect(at('2026-12-09T14:00:00Z')).toEqual({ date: '2026-12-11', cutoff: '21:00', afterCutoff: true });
+    expect(at('2026-12-09T16:59:00Z').date).toBe('2026-12-11');
+  });
+
+  it('qua cuối tháng, cuối năm; giờ chốt cấu hình; cấu hình sai khuôn dùng 21:00', () => {
+    expect(at('2026-12-30T05:00:00Z').date).toBe('2026-12-31');
+    expect(at('2026-12-31T05:00:00Z').date).toBe('2027-01-01');
+    expect(at('2026-12-31T15:00:00Z').date).toBe('2027-01-02');
+    expect(at('2026-12-09T04:00:00Z', '10:30')).toEqual({ date: '2026-12-11', cutoff: '10:30', afterCutoff: true });
+    expect(at('2026-12-09T04:00:00Z', 'sai').cutoff).toBe('21:00');
+  });
+});
+
+describe('productZoneFlags (nhãn thẻ/PDP)', () => {
+  it('hoa theo slug lveb-, thực phẩm theo thương hiệu hoặc SKU CDL-; hàng thường rỗng', () => {
+    expect(productZoneFlags({ slug: 'lveb-hoa', brand: 'X' })).toEqual({ flowerLine: true });
+    expect(productZoneFlags({ slug: 'gao', brand: 'Chodeli' })).toEqual({ foodLine: true });
+    expect(productZoneFlags({ slug: 'gao', brand: 'X', skus: ['A-1', 'CDL-GAO'] })).toEqual({ foodLine: true });
+    expect(productZoneFlags({ slug: 'nuoc-rua-chen', brand: 'Fuwa3e', skus: ['FW-1'] })).toEqual({});
   });
 });

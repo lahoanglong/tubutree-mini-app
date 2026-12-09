@@ -1,13 +1,15 @@
+import { isChodeliProduct } from './food-zone';
+import { isFlowerProductSlug } from './flower-zone';
+
 /**
  * Luật giao hàng của hai khu Thực phẩm (Chợ Deli) và Hoa tươi (La Vie Est Belle): phần thuần dùng chung cho API, Mini App và web.
- * Chủ chốt 09/12: cả hai khu CHỈ giao TP.HCM; Thực phẩm đặt hôm nay giao ngày mai; Hoa có giao hỏa tốc trong ngày. Không đọc đồng hồ, mạng, DB.
+ * Chủ chốt 09/12: cả hai khu CHỈ giao TP.HCM; Thực phẩm đặt hôm nay giao ngày mai; Hoa có giao hoả tốc trong ngày. Không đọc đồng hồ, mạng, DB.
  */
-
 /** Mã lỗi 400 khi giỏ có hàng của khu mà địa chỉ giao không thuộc TP.HCM; client dựa vào mã này để mời đổi địa chỉ. */
 export const ZONE_HCM_ONLY_CODE = 'ZONE_HCM_ONLY';
 export const ZONE_HCM_ONLY_LABEL = 'Chỉ giao TP.HCM';
 export const FOOD_NEXT_DAY_LABEL = 'Đặt hôm nay, giao ngày mai';
-export const FLOWER_SAME_DAY_LABEL = 'Giao hỏa tốc trong ngày';
+export const FLOWER_SAME_DAY_LABEL = 'Giao hoả tốc trong ngày';
 
 export type DeliveryZone = 'food' | 'flower';
 
@@ -90,7 +92,7 @@ export function zoneHcmOnlyMessage(zones: readonly DeliveryZone[]): string {
 
 /**
  * Dòng chữ lịch giao cho khách theo khu có trong giỏ. Thực phẩm: đặt trước giờ chốt thì giao ngày mai, quá giờ chốt thì nói rõ giao ngày kia.
- * Hoa: giao hỏa tốc trong ngày hoặc chọn ngày giờ. `cutoff` HH:MM giờ Việt Nam; `nowHour`/`nowMinute` là giờ Việt Nam hiện tại.
+ * Hoa: giao hoả tốc trong ngày hoặc chọn ngày giờ. `cutoff` HH:MM giờ Việt Nam; `nowHour`/`nowMinute` là giờ Việt Nam hiện tại.
  */
 export function zoneDeliveryNotes(zones: readonly DeliveryZone[], opts: { cutoff?: string | null; vnMinutes?: number } = {}): string[] {
   const notes: string[] = [];
@@ -101,6 +103,39 @@ export function zoneDeliveryNotes(zones: readonly DeliveryZone[], opts: { cutoff
     const past = typeof opts.vnMinutes === 'number' && opts.vnMinutes >= h * 60 + m;
     notes.push(past ? `Thực phẩm: đã quá giờ chốt ${cutoff}, giao ngày kia` : `Thực phẩm: đặt trước ${cutoff} hôm nay, giao ngày mai`);
   }
-  if (zones.includes('flower')) notes.push('Hoa tươi: giao hỏa tốc trong ngày (2–4 giờ) hoặc chọn ngày, giờ tặng');
+  if (zones.includes('flower')) notes.push('Hoa tươi: giao hoả tốc trong ngày (2–4 giờ) hoặc chọn ngày, giờ tặng');
   return notes;
+}
+
+export interface FoodDelivery {
+  /** Ngày giao dự kiến, YYYY-MM-DD theo giờ Việt Nam. */
+  date: string;
+  /** Giờ chốt đã áp (HH:MM). */
+  cutoff: string;
+  /** Đặt sau giờ chốt: ngày giao lùi thêm một ngày so với "mai". */
+  afterCutoff: boolean;
+}
+
+/**
+ * Ngày giao của đơn Thực phẩm (chủ chốt 09/12): đặt trước giờ chốt hôm nay thì giao NGÀY MAI (D+1), từ giờ chốt trở đi thì giao ngày kia. Máy chủ tính lúc đặt đơn
+ * (không tin ngày khách gửi). Chưa tính Chủ nhật hay ngày lễ: chủ chưa chốt. `cutoff` sai khuôn thì dùng 21:00.
+ */
+export function foodDeliveryFor(now: Date, cutoff?: string | null): FoodDelivery {
+  const cut = /^([01]\d|2[0-3]):[0-5]\d$/.test(cutoff ?? '') ? (cutoff as string) : FOOD_CUTOFF_DEFAULT;
+  const [h, m] = cut.split(':').map(Number) as [number, number];
+  const vn = new Date(now.getTime() + 7 * 3_600_000);
+  const afterCutoff = vn.getUTCHours() * 60 + vn.getUTCMinutes() >= h * 60 + m;
+  const day = new Date(Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate() + (afterCutoff ? 2 : 1)));
+  return { date: day.toISOString().slice(0, 10), cutoff: cut, afterCutoff };
+}
+
+/**
+ * Khu của một SẢN PHẨM để vẽ nhãn "Chỉ giao TP.HCM" trên thẻ và trang chi tiết (hoa theo slug `lveb-`, thực phẩm theo thương hiệu Chodeli hoặc SKU CDL-).
+ * Chỉ là gợi ý hiển thị: máy chủ mới quyết định theo gian hàng thật khi tính giá và đặt đơn.
+ */
+export function productZoneFlags(p: { slug: string; brand?: string | null; skus?: readonly (string | null | undefined)[] }): { flowerLine?: boolean; foodLine?: boolean } {
+  return {
+    ...(isFlowerProductSlug(p.slug) ? { flowerLine: true } : {}),
+    ...(isChodeliProduct({ brand: p.brand }) || (p.skus ?? []).some((sku) => isChodeliProduct({ sku })) ? { foodLine: true } : {}),
+  };
 }

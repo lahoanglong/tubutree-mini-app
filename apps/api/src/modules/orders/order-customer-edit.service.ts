@@ -22,6 +22,7 @@ import {
   type OrderEditFacts,
   type OrderEditInput,
   type OrderEditRefusal,
+  zoneExtrasOf,
 } from './order-customer-edit';
 import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
 
@@ -108,7 +109,7 @@ export class OrderCustomerEditService {
       if (plan.kind === 'REFUSED') return { kind: 'REFUSED', reason: plan.reason, province: snapshotOf(current.shippingAddress).province };
       if (plan.kind === 'NOOP') return { kind: 'NOOP', order: current, editsUsed };
       const data: Prisma.OrderUpdateManyMutationInput = {
-        shippingAddress: { ...plan.shippingAddress },
+        shippingAddress: { ...zoneExtrasOf(current.shippingAddress), ...plan.shippingAddress },
         note: plan.note,
         ...(plan.disableRecipientZalo ? { notifyRecipientZalo: false } : {}),
       };

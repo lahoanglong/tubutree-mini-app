@@ -1,6 +1,7 @@
 'use client';
 
 // Nguồn: apps/miniapp/src/components/ui/product-card.tsx
+import { ZONE_HCM_ONLY_LABEL, productZoneFlags, zonesInCart } from '@tubutree/shared-types';
 import { useContext, type ReactNode } from 'react';
 import { pickCardFlash, productCardView, type CardVariant } from '@tubutree/app-core/commerce/product-card-view';
 import { fillTileCopy } from '@tubutree/app-core/commerce/tile-copy';
@@ -126,7 +127,14 @@ export function ProductCard({
     MEMBER_LABEL_VARIANTS.has(variant) &&
     member.variationId === (product.pinnedVariationId ?? product.repVariationId) &&
     member.retailPrice === view.price;
-  const shownView = memberApplies ? withMemberPrice(view, member) : view;
+  const priced = memberApplies ? withMemberPrice(view, member) : view;
+  // Hàng Thực phẩm Chợ Deli / Hoa chỉ giao TP.HCM (chủ chốt 09/12): thẻ chưa có nhãn nào thì mượn khe nhãn để nói rõ, nhãn khác (giảm giá, Giờ vàng...) giữ ưu tiên.
+  // Chỉ web: Mini giữ gọn trong ngân sách ZMP.
+  const zoneFlags = productZoneFlags({ slug: product.slug, brand: product.brand });
+  const shownView =
+    priced.label === null && (variant === 'grid' || variant === 'rail-md') && priced.stock !== 'out' && zonesInCart([zoneFlags]).length > 0
+      ? { ...priced, label: { kind: 'combo' as const, text: ZONE_HCM_ONLY_LABEL, spoken: ZONE_HCM_ONLY_LABEL } }
+      : priced;
 
   const overlay =
     imageOverlay ??

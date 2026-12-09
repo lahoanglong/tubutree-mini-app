@@ -11,6 +11,7 @@ import {
 import { parseIdempotencyKey } from './idempotency-key';
 import { flowerMatchesPlaced, resolveFlowerShipment, withoutFlower } from './flower-checkout';
 import { assertZoneHcmOnly, loadZoneHcmPolicy } from './zone-delivery-rules';
+import { ZONE_CUTOFF_KEY } from '../catalog/zone-storefronts';
 import { Prisma } from '@prisma/client';
 import {
   GIFT_WRAP_ENABLED_KEY,
@@ -25,6 +26,7 @@ import {
   type CouponPreviewsResponse,
   type PickupOptionsResponse,
   type ReturnPackagingSuggestion,
+  foodDeliveryFor,
 } from '@tubutree/shared-types';
 import { ORDER_PLACE_TRANSACTION_OPTIONS, PrismaService } from '../../prisma/prisma.service';
 import { generateUniqueOrderCode } from '../../common/order-code';
@@ -618,6 +620,10 @@ export class CheckoutService {
       flowerStorefrontId: async () => (await this.prisma.storefront.findFirst({ where: { slug: FLOWER_STOREFRONT_SLUG }, select: { id: true } }))?.id ?? null,
     });
 
+    // Đơn có Thực phẩm Chợ Deli: máy chủ tính ngày giao D+1 theo giờ chốt (mặc định 21:00) và ghi vào kiện có hàng thực phẩm (`shippingAddress.food`, không thêm cột).
+    const foodDelivery = cart.items.some((l) => l.foodLine) ? foodDeliveryFor(new Date(), (await this.config?.get<string>(ZONE_CUTOFF_KEY, '')) || null) : null;
+    const foodLineIds = new Set(cart.items.filter((l) => l.foodLine).map((l) => l.id));
+
     // Mã "mỗi khách N lần" mà một người mở nhiều tài khoản cùng SĐT/địa chỉ (tubu-w125): chế độ report ghi báo cáo, block từ chối kèm lời nhắn bỏ mã.
     // Khách vãng lai không dùng được mã giảm giá nên không qua bước này.
     if (this.couponAbuse && !guest && cart.couponCode && computed.couponApplied) {
@@ -788,7 +794,11 @@ export class CheckoutService {
                 paymentMethod,
                 paymentStatus: paid ? 'PAID' : 'UNPAID',
                 // Kiện hoa mang thêm `flower` (đối tác LAVIEESTBELLE, lời chúc, người nhận, khung giờ) để MSS và tiệm hoa đọc; không thêm cột.
-                shippingAddress: flower?.index === i ? { ...(this.addressSnapshot(address) as Prisma.JsonObject), flower: storedFlowerOf(flower.value) as unknown as Prisma.JsonObject } : this.addressSnapshot(address),
+                shippingAddress: {
+                  ...(this.addressSnapshot(address) as Prisma.JsonObject),
+                  ...(flower?.index === i ? { flower: storedFlowerOf(flower.value) as unknown as Prisma.JsonObject } : {}),
+                  ...(foodDelivery && shipment.lineIds.some((id) => foodLineIds.has(id)) ? { food: foodDelivery as unknown as Prisma.JsonObject } : {}),
+                },
                 referrerUserId: referrerFor(shipment.fulfiller),
                 // Đơn con không ghi công (hàng của chính người giới thiệu) không mang mã link: link chỉ đếm đơn có hoa hồng.
                 affiliateLinkCode: referrerFor(shipment.fulfiller) ? affiliateLinkCode : null,

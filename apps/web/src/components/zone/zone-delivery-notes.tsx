@@ -1,6 +1,7 @@
 'use client';
 
-import { zoneDeliveryNotes, zonesInCart, type DeliveryZone } from '@tubutree/shared-types';
+import { ZONE_HCM_ONLY_LABEL, zoneDeliveryNotes, zonesInCart, type DeliveryZone } from '@tubutree/shared-types';
+import { useHydrated } from '@/lib/use-hydrated';
 import { usePublicConfig } from '@/lib/use-public-config';
 
 /** Phút trong ngày theo giờ Việt Nam (UTC+7, không có giờ mùa hè): chạy ở trình duyệt khách ở bất kỳ múi giờ nào vẫn đúng. */
@@ -10,18 +11,29 @@ export function vnMinutesNow(now: Date = new Date()): number {
 }
 
 /**
- * Lịch giao của hai khu có trong giỏ (chủ chốt 09/12): "Chỉ giao TP.HCM", Thực phẩm đặt trước giờ chốt thì giao ngày mai, Hoa giao hỏa tốc trong ngày.
+ * Lịch giao của hai khu có trong giỏ (chủ chốt 09/12): "Chỉ giao TP.HCM", Thực phẩm đặt trước giờ chốt thì giao ngày mai, Hoa giao hoả tốc trong ngày.
  * Không có hàng của hai khu thì không vẽ gì. Giờ chốt lấy từ cấu hình công khai (`zoneCutoff`), thiếu thì 21:00. Chỉ là chữ báo khách: luật chặn nằm ở máy chủ.
  */
-export function ZoneDeliveryNotes({ lines, className = '' }: { lines: readonly { flowerLine?: boolean; foodLine?: boolean }[]; className?: string }) {
+export function ZoneDeliveryNotes({ lines, className = '', labelOnly = false }: { lines: readonly { flowerLine?: boolean; foodLine?: boolean }[]; className?: string; labelOnly?: boolean }) {
   // Không có hàng khu thì không mount phần dùng cấu hình công khai: trang giỏ/thanh toán thường không phải trả thêm một lượt hook nào.
   const zones = zonesInCart(lines);
-  return zones.length === 0 ? null : <ZoneNotesList zones={zones} className={className} />;
+  if (zones.length === 0) return null;
+  // `labelOnly`: trang khu đã có dải giờ chốt riêng, chỉ thêm nhãn phạm vi giao (không cần cấu hình công khai).
+  if (labelOnly) {
+    return (
+      <p data-testid="zone-delivery-notes" className={`rounded-lg bg-stone-100 px-3 py-2 text-caption font-medium text-stone-900 ${className}`}>
+        {ZONE_HCM_ONLY_LABEL}
+      </p>
+    );
+  }
+  return <ZoneNotesList zones={zones} className={className} />;
 }
 
 function ZoneNotesList({ zones, className }: { zones: DeliveryZone[]; className: string }) {
   const cfg = usePublicConfig();
-  const notes = zoneDeliveryNotes(zones, { cutoff: cfg.zoneCutoff ?? null, vnMinutes: vnMinutesNow() });
+  // Trang dựng sẵn (ISR) có thể được phục vụ sau giờ chốt: lượt hydrate đầu vẽ đúng chữ của máy chủ (không dùng giờ máy), rồi mới theo giờ thật, kẻo lệch HTML (#418).
+  const hydrated = useHydrated();
+  const notes = zoneDeliveryNotes(zones, { cutoff: cfg.zoneCutoff ?? null, ...(hydrated ? { vnMinutes: vnMinutesNow() } : {}) });
   return (
     <ul data-testid="zone-delivery-notes" aria-label="Lịch giao hàng" className={`flex flex-col gap-0.5 rounded-lg bg-stone-100 px-3 py-2 text-caption text-stone-700 ${className}`}>
       {notes.map((n, i) => (
