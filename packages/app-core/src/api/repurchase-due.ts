@@ -19,6 +19,8 @@ export interface RepurchaseDueItemDTO {
   /** Giá giỏ sẽ tính cho 1 món (đồng). */
   price: number;
   listPrice: number;
+  /** Chỉ khi máy chủ bật chế độ mua lặp: số đơn đã giao khác nhau khách mua món này (từ 2 trở lên). */
+  buyCount?: number;
 }
 
 /**
@@ -76,6 +78,7 @@ export function parseRepurchaseDue(body: unknown): RepurchaseDueDTO {
       thumbnail: i.thumbnail ?? null,
       price: i.price,
       listPrice: i.listPrice,
+      ...(typeof i.buyCount === 'number' && Number.isInteger(i.buyCount) && i.buyCount >= 2 ? { buyCount: i.buyCount } : {}),
     },
   };
 }

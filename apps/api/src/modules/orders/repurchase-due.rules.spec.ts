@@ -222,3 +222,35 @@ describe('newerScanResetsCycle: đơn sàn quét mới hơn đơn trực tiếp 
     expect(newerScanResetsCycle(new Date(NOW.getTime() + DAY), deliveredDaysAgo(26), NOW)).toBe(false);
   });
 });
+
+import { REPEAT_MIN_BUYS, REPURCHASE_DUE_REPEAT_ONLY_KEY, distinctOrderCount } from './repurchase-due.rules';
+
+describe('chế độ chỉ khách mua lặp', () => {
+  it('đếm đơn khác nhau, không đếm dòng trùng trong cùng đơn', () => {
+    const rows = [
+      { productId: 'bottle', orderId: 'o1' },
+      { productId: 'bottle', orderId: 'o1' },
+      { productId: 'other', orderId: 'o9' },
+    ];
+    expect(distinctOrderCount(rows, ['bottle'])).toBe(1);
+    expect(distinctOrderCount([], ['bottle'])).toBe(0);
+  });
+  it('chai và gói Refill ghép cặp tính chung: mua chai rồi mua refill là hai lần', () => {
+    const rows = [
+      { productId: 'bottle', orderId: 'o1' },
+      { productId: 'refill', orderId: 'o2' },
+    ];
+    expect(distinctOrderCount(rows, ['bottle', 'refill'])).toBe(2);
+    expect(distinctOrderCount(rows, ['bottle'])).toBeLessThan(REPEAT_MIN_BUYS);
+  });
+  it('một đơn chứa cả chai và refill vẫn chỉ là một đơn', () => {
+    const rows = [
+      { productId: 'bottle', orderId: 'o1' },
+      { productId: 'refill', orderId: 'o1' },
+    ];
+    expect(distinctOrderCount(rows, ['bottle', 'refill'])).toBe(1);
+  });
+  it('cờ chế độ không nằm trong cờ mở thẻ (không tự mở thẻ)', () => {
+    expect((REPURCHASE_DUE_GATE_KEYS as readonly string[]).includes(REPURCHASE_DUE_REPEAT_ONLY_KEY)).toBe(false);
+  });
+});

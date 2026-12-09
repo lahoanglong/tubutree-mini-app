@@ -1,4 +1,4 @@
-import { FOOD_WEEKLY_CADENCE } from './repurchase-due.rules';
+import { FOOD_WEEKLY_CADENCE, REPURCHASE_DUE_REPEAT_ONLY_KEY } from './repurchase-due.rules';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 import { RepurchaseDueService } from './repurchase-due.service';
@@ -20,7 +20,7 @@ const offerVar = (id: string, productId: string, price = 100) => ({
   id, productId, name: id, retailPrice: price, salePrice: null, product: { id: productId, slug: productId, name: `Tên ${productId}`, thumbnail: null },
 });
 
-function setup(o: { picks: { productId: string; variationId: string }[]; variations: ReturnType<typeof offerVar>[]; inCart?: string[] }) {
+function setup(o: { picks: { productId: string; variationId: string }[]; variations: ReturnType<typeof offerVar>[]; inCart?: string[]; repeat?: { productId: string; orderId: string }[] }) {
   (pickRepurchaseDue as jest.Mock).mockReturnValue(o.picks.map((p) => ({ line: line(p.productId, p.variationId), days: 20 })));
   const variationFindMany = jest.fn().mockResolvedValue(o.variations);
   const variationFindFirst = jest.fn();
@@ -30,6 +30,7 @@ function setup(o: { picks: { productId: string; variationId: string }[]; variati
     $queryRaw: jest.fn()
       .mockResolvedValueOnce(o.picks.map((p) => row(p.productId, p.variationId)))
       .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(o.repeat ?? [])
       .mockResolvedValue([]),
     subscription: { findMany: jest.fn().mockResolvedValue([]) },
     variation: { findMany: variationFindMany, findFirst: variationFindFirst },
@@ -37,7 +38,7 @@ function setup(o: { picks: { productId: string; variationId: string }[]; variati
     externalPointsClaim: { findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]) },
     product: { findMany: jest.fn().mockResolvedValue([]) },
   } as unknown as PrismaService;
-  const config = { get: jest.fn().mockResolvedValue(true) } as unknown as SystemConfigService;
+  const config = { get: jest.fn(async (k: string) => (k === REPURCHASE_DUE_REPEAT_ONLY_KEY ? o.repeat !== undefined : true)) } as unknown as SystemConfigService;
   return { svc: new RepurchaseDueService(prisma, config), variationFindMany, variationFindFirst, cartFindMany, cartFindFirst };
 }
 
@@ -104,6 +105,32 @@ describe('RepurchaseDueService.forUser: gom truy vấn ứng viên (P-T-282, h�
 
   it('giữ hành vi: không biến thể nào bán được thì không có thẻ (item null) và không lỗi', async () => {
     const { svc } = setup({ picks: [{ productId: 'p1', variationId: 'v1' }], variations: [] });
+    expect((await svc.forUser('u1')).item).toBeNull();
+  });
+});
+
+describe('RepurchaseDueService: chế độ chỉ khách mua lặp', () => {
+  const one = { picks: [{ productId: 'p1', variationId: 'v1' }], variations: [offerVar('v1', 'p1')] };
+  it('cờ tắt: không truy vấn đếm đơn, thẻ như cũ và không có buyCount', async () => {
+    const { svc } = setup(one);
+    const r = await svc.forUser('u1');
+    expect(r.item).not.toBeNull();
+    expect(r.item).not.toHaveProperty('buyCount');
+  });
+  it('cờ bật, khách mới mua 1 đơn: không có thẻ', async () => {
+    const { svc } = setup({ ...one, repeat: [{ productId: 'p1', orderId: 'o1' }] });
+    expect((await svc.forUser('u1')).item).toBeNull();
+  });
+  it('cờ bật, mua 2 đơn khác nhau: có thẻ kèm buyCount 2', async () => {
+    const { svc } = setup({ ...one, repeat: [{ productId: 'p1', orderId: 'o1' }, { productId: 'p1', orderId: 'o2' }] });
+    expect((await svc.forUser('u1')).item).toMatchObject({ variationId: 'v1', buyCount: 2 });
+  });
+  it('cờ bật, chai một đơn + gói Refill ghép cặp ở đơn khác: tính là mua lặp', async () => {
+    const { svc } = setup({ ...one, repeat: [{ productId: 'p1', orderId: 'o1' }, { productId: 'pR', orderId: 'o2' }] });
+    expect((await svc.forUser('u1')).item).toMatchObject({ buyCount: 2 });
+  });
+  it('cờ bật, sản phẩm lặp nhưng hết hàng: không có thẻ (vẫn kiểm tồn)', async () => {
+    const { svc } = setup({ ...one, variations: [], repeat: [{ productId: 'p1', orderId: 'o1' }, { productId: 'p1', orderId: 'o2' }] });
     expect((await svc.forUser('u1')).item).toBeNull();
   });
 });
