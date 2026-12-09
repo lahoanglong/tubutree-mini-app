@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { ZoneDeliveryNotes } from '../components/zone-delivery-notes';
 import type { CheckoutLastStep, CheckoutStep, QuotePendingGiftDTO } from '@tubutree/shared-types';
 import { Page, useNavigate, useLocation, useSnackbar } from 'zmp-ui';
 import { Box } from '../components/ui/box';
@@ -948,6 +949,7 @@ export default function CheckoutPage() {
         aria-describedby={placeAttempted && !addressId ? 'checkout-address-error' : undefined}
         style={{ outline: 'none' }}
       >
+        <ZoneDeliveryNotes lines={checkoutItems} />
         <AddressSection
           addresses={addresses.data ?? []}
           selectedId={addressId}

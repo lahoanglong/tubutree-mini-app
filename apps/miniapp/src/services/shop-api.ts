@@ -110,6 +110,9 @@ export interface ProductFulfiller {
 }
 
 export interface CartLine {
+  /** Dòng Thực phẩm Chợ Deli / hoa La Vie Est Belle (API chỉ trả khi đúng): chữ lịch giao ở giỏ và thanh toán. API cũ không có. */
+  foodLine?: boolean;
+  flowerLine?: boolean;
   id: string;
   variationId: string;
   /** API cũ chưa trả. */

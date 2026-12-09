@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ZoneDeliveryNotes } from '../components/zone-delivery-notes';
 import { Page, useNavigate, useSnackbar } from 'zmp-ui';
 import { Box } from '../components/ui/box';
 import { useSmartNavigate } from '../lib/smart-nav';
@@ -713,6 +714,9 @@ export default function CartPage() {
               </Text>
             </Box>
           )}
+          <div style={{ padding: '0 var(--space-inset-page) var(--space-inset-card)' }}>
+            <ZoneDeliveryNotes lines={summary.items} />
+          </div>
           {groups.map((g) => {
             // Các món cùng bộ combo gom dưới một đầu nhóm; món lẻ vẽ như cũ phía dưới. API cũ không có nhóm thì mọi món là món lẻ.
             const comboWaiting = comboSavingPending({ editing: summary.comboPending, partial: subsetSig !== null, priced: priced !== null });
