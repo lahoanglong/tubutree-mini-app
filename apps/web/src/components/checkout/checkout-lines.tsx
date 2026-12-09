@@ -1,5 +1,6 @@
 'use client';
 
+import { ParcelZoneNote } from '@/components/zone/parcel-zone-note';
 import { useState } from 'react';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { collapseCheckoutLines } from '@tubutree/app-core/commerce/checkout-display';
@@ -20,7 +21,7 @@ import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 /** Đang tính lại báo giá: giữ số cũ nhưng mờ đi. */
 export const RECALC_DIM = 'opacity-50';
 
-export type CheckoutLineView = Pick<CartLine, 'id' | 'productName' | 'variationName' | 'quantity' | 'unitPrice' | 'total' | 'thumbnail'>;
+export type CheckoutLineView = Pick<CartLine, 'id' | 'productName' | 'variationName' | 'quantity' | 'unitPrice' | 'total' | 'thumbnail' | 'flowerLine' | 'foodLine'>;
 
 /** Không có dòng lỗi nào (thanh toán không đăng nhập: giỏ lỗi thì máy chủ trả lỗi chung). */
 export const NO_LINE_FIX: LineFixView = { problems: {}, pendingIds: [], errorFor: null, errorText: null, onFix: () => undefined };
@@ -50,6 +51,7 @@ export function DesktopLines({ items, shipments, fix }: { items: CheckoutLineVie
         ? shipments.map((sh) => (
             <div key={sh.key} className="space-y-1 border-b border-[var(--color-border-subtle)] pb-2 last:border-b-0">
               <p className="text-caption font-semibold text-[color:var(--color-text-primary)]">{fulfillerLabel(sh.fulfiller)}</p>
+              <ParcelZoneNote lines={items.filter((it) => sh.itemIds.includes(it.id))} nationwide={items.some((it) => it.flowerLine || it.foodLine)} className="text-caption text-[color:var(--color-text-secondary)]" />
               {foodGroupNote(sh.fulfiller, shipments.length) && <p className="text-caption text-[color:var(--color-text-secondary)]" data-testid="food-group-note">{foodGroupNote(sh.fulfiller, shipments.length)?.join(' ')}</p>}
               {items
                 .filter((it) => sh.itemIds.includes(it.id))
@@ -164,7 +166,8 @@ export function MobileItems({
       <div className="mt-2.5 space-y-3">
         {groups.map((g) => (
           <section key={g.key} aria-label={g.shipment ? fulfillerLabel(g.shipment.fulfiller) : 'Sản phẩm sẽ mua'}>
-            {g.shipment && <p className="mb-2 text-sm font-semibold">{fulfillerLabel(g.shipment.fulfiller)}</p>}
+            {g.shipment && <p className={`text-sm font-semibold ${items.some((it) => it.flowerLine || it.foodLine) ? '' : 'mb-2'}`}>{fulfillerLabel(g.shipment.fulfiller)}</p>}
+            {g.shipment && <ParcelZoneNote lines={g.lines} nationwide={items.some((it) => it.flowerLine || it.foodLine)} className="mb-2 text-caption text-[color:var(--color-text-secondary)]" />}
             {g.shipment && foodGroupNote(g.shipment.fulfiller, groups.length) && (
               <p className="mb-2 text-caption text-[color:var(--color-text-secondary)]" data-testid="food-group-note">{foodGroupNote(g.shipment.fulfiller, groups.length)?.join(' ')}</p>
             )}

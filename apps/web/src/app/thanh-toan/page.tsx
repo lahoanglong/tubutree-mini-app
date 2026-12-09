@@ -1089,7 +1089,8 @@ export default function CheckoutPage() {
             )}
           </section>
 
-          <ZoneDeliveryNotes lines={checkoutItems} className="order-6 md:order-none" />
+          {/* Giỏ tách kiện: lịch giao nằm ngay đầu từng kiện (ParcelZoneNote), không lặp khối riêng. */}
+          {!split && <ZoneDeliveryNotes lines={checkoutItems} className="order-6 md:order-none" />}
 
           {hasFlowerLines && (
             <section data-flower-fields data-mini-block="flower" className={`${MINI_BAND} order-7 md:order-none`}>
