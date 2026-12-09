@@ -2,6 +2,7 @@
  * Thẻ "Mua lại" cho hàng tiêu hao (w36-01, w55-01): nước rửa chén, nước rửa rau và mọi chai đã ghép cặp Refill, khách nhận đúng chu kỳ của nhóm hàng đó.
  * Hàm thuần và hằng; file không nhập service nào để service, admin-config-rules và spec dùng chung.
  */
+import { isChodeliSku } from '@tubutree/shared-types';
 import { foldVietnamese } from '../catalog/search-text';
 import { vnDateKey } from '../../common/vn-time';
 import { REFILL_REMINDER_DAYS, REFILL_REMINDER_ENABLED_KEY } from '../notifications/refill-reminder.rules';
@@ -40,8 +41,14 @@ export const CATEGORY_CADENCES: readonly (RefillCadence & { id: string; keywords
   { id: 'dish_veg_wash', keywords: CONSUMABLE_KEYWORDS, minDays: 25, maxDays: 40 },
 ];
 
+/**
+ * Thực phẩm Chợ Deli (SKU `CDL-`) mua theo tuần: mời đặt lại sau 6 đến 10 ngày lịch VN kể từ ngày nhận. Thắng mọi chu kỳ khác (rau, thịt cá không dùng theo tháng).
+ * Chỉ là lời mời trong thẻ "Mua lại" (cờ riêng của thẻ), không tự sinh đơn, không tự trừ tiền, không gửi tin.
+ */
+export const FOOD_WEEKLY_CADENCE: RefillCadence = { minDays: 6, maxDays: 10 };
+
 /** Hợp các chu kỳ: cửa sổ thô cho truy vấn (mỗi dòng lọc lại theo chu kỳ riêng của nó). */
-export const REPURCHASE_DUE_MIN_DAYS = Math.min(DEFAULT_REFILL_CADENCE.minDays, ...CATEGORY_CADENCES.map((c) => c.minDays));
+export const REPURCHASE_DUE_MIN_DAYS = Math.min(DEFAULT_REFILL_CADENCE.minDays, FOOD_WEEKLY_CADENCE.minDays, ...CATEGORY_CADENCES.map((c) => c.minDays));
 export const REPURCHASE_DUE_MAX_DAYS = Math.max(DEFAULT_REFILL_CADENCE.maxDays, ...CATEGORY_CADENCES.map((c) => c.maxDays));
 
 const DAY_MS = 864e5;
@@ -55,7 +62,8 @@ export function isConsumableName(name: string): boolean {
  * Chu kỳ của một sản phẩm: chu kỳ nhóm hàng nếu tên khớp từ khoá, không thì mặc định khi chai có cặp Refill, không thì null (không phải hàng tiêu hao
  * mà thẻ mời mua lại).
  */
-export function cadenceFor(productName: string, hasRefillPair: boolean): RefillCadence | null {
+export function cadenceFor(productName: string, hasRefillPair: boolean, sku?: string | null): RefillCadence | null {
+  if (isChodeliSku(sku)) return { ...FOOD_WEEKLY_CADENCE };
   const folded = foldVietnamese(productName);
   const category = CATEGORY_CADENCES.find((c) => c.keywords.some((k) => folded.includes(k)));
   if (category) return { minDays: category.minDays, maxDays: category.maxDays };
@@ -120,6 +128,8 @@ export interface RepurchaseCandidateLine {
   returnedQty: number;
   /** Sản phẩm của gian hàng đối tác. */
   partnerOwned: boolean;
+  /** Mã SKU của phân loại đã mua (nhận ra Thực phẩm Chợ Deli); null khi không có. */
+  sku: string | null;
 }
 
 export interface RepurchaseDuePick {
@@ -146,7 +156,7 @@ export function pickRepurchaseDue(input: {
   const picks: RepurchaseDuePick[] = [];
   for (const line of input.lines) {
     const refillId = input.pairs.get(line.productId);
-    const cadence = cadenceFor(line.productName, refillId !== undefined);
+    const cadence = cadenceFor(line.productName, refillId !== undefined, line.sku);
     if (!cadence) continue;
     const days = vnDaysSince(line.deliveredAt, input.now);
     if (days < cadence.minDays || days > cadence.maxDays) continue;

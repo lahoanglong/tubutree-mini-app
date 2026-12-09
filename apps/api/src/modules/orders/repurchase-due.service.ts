@@ -62,6 +62,7 @@ interface CandidateRow {
   productId: string;
   productName: string;
   storefrontId: string | null;
+  sku: string | null;
   quantity: number;
   returnedQty: number;
 }
@@ -171,7 +172,7 @@ export class RepurchaseDueService {
     const rows = await this.prisma.$queryRaw<CandidateRow[]>`
       SELECT o.id AS "orderId", o."createdAt" AS "orderCreatedAt", o."deliveredAt" AS "deliveredAt",
              oi."variationId" AS "variationId", v."productId" AS "productId", p.name AS "productName",
-             p."storefrontId" AS "storefrontId", oi.quantity AS quantity,
+             p."storefrontId" AS "storefrontId", v.sku AS sku, oi.quantity AS quantity,
              COALESCE((
                SELECT SUM(ri.quantity) FROM return_request_items ri
                  JOIN return_requests rr ON rr.id = ri."returnRequestId"
@@ -196,7 +197,7 @@ export class RepurchaseDueService {
     // Cặp Refill đọc trước khi lọc: chai có cặp là hàng tiêu hao dù tên không khớp từ khoá nhóm (`cadenceFor`).
     const pairs = await loadRefillPairTable(this.prisma, this.config);
     const lines: RepurchaseCandidateLine[] = rows
-      .filter((r) => cadenceFor(r.productName, pairs.has(r.productId)) !== null)
+      .filter((r) => cadenceFor(r.productName, pairs.has(r.productId), r.sku) !== null)
       .map((r) => ({
         orderId: r.orderId,
         orderCreatedAt: new Date(r.orderCreatedAt),
@@ -207,6 +208,7 @@ export class RepurchaseDueService {
         quantity: Number(r.quantity),
         returnedQty: Number(r.returnedQty),
         partnerOwned: r.storefrontId != null,
+        sku: r.sku ?? null,
       }));
     if (lines.length === 0) return null;
 
