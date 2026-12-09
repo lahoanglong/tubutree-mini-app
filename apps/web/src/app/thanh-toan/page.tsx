@@ -11,6 +11,7 @@ import { useQuery, useMutation, useMutationState, useQueryClient, useIsMutating 
 import { WASTE_QUERY_KEYS } from '@tubutree/app-core/api/waste';
 import { PICKUP_ATTACH_409_RE } from '@tubutree/app-core/pickup-attach-409';
 import { ZONE_HCM_ONLY_CODE, type QuotePendingGiftDTO } from '@tubutree/shared-types';
+import { ZoneDeliveryNotes } from '@/components/zone/zone-delivery-notes';
 import { useAuth } from '@/lib/auth-context';
 import { rememberActiveOrder } from '@tubutree/app-core/home-todo-rows';
 import { browserStorage } from '@/lib/recently-viewed';
@@ -1087,6 +1088,8 @@ export default function CheckoutPage() {
               </div>
             )}
           </section>
+
+          <ZoneDeliveryNotes lines={checkoutItems} className="order-6 md:order-none" />
 
           {hasFlowerLines && (
             <section data-flower-fields data-mini-block="flower" className={`${MINI_BAND} order-7 md:order-none`}>

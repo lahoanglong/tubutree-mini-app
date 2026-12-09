@@ -28,6 +28,7 @@ import { useAuthPhase } from '@/lib/auth-phase';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { addToCart, getAddresses, getCart, getCartSelection, updateCartItem, removeCartItem, setCartGift, formatVnd, type CartLine } from '@/lib/shop-client';
 import { CartShipTo } from '@/components/cart/cart-ship-to';
+import { ZoneDeliveryNotes } from '@/components/zone/zone-delivery-notes';
 import { cartShipToView, defaultShipAddress } from '@tubutree/app-core/commerce/cart-ship-to';
 import { peekCheckoutDraft } from '@tubutree/app-core/commerce/checkout-draft';
 import { useAuth } from '@/lib/auth-context';
@@ -868,6 +869,7 @@ export default function CartPage() {
         <div className={CART_GRID}>
           <div className="min-w-0">
             <CartShipTo view={cartShipToView({ pending: addrQ.isPending, area: defaultShipAddress(addrQ.data, draftAddressId) })} href="/tai-khoan/dia-chi" />
+            <ZoneDeliveryNotes lines={cart.items} className="mb-3" />
             {showFreeship && freeship && (
               <CartUnlockSlot testId="cart-freeship" className="mb-3 max-md:mb-2" level={cartUnlockLevel(freeship.reached, greenBox?.tier?.minItems)}>
                 {greenBoxView ? (

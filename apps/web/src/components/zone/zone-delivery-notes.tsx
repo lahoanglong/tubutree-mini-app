@@ -1,0 +1,34 @@
+'use client';
+
+import { zoneDeliveryNotes, zonesInCart, type DeliveryZone } from '@tubutree/shared-types';
+import { usePublicConfig } from '@/lib/use-public-config';
+
+/** Phút trong ngày theo giờ Việt Nam (UTC+7, không có giờ mùa hè): chạy ở trình duyệt khách ở bất kỳ múi giờ nào vẫn đúng. */
+export function vnMinutesNow(now: Date = new Date()): number {
+  const vn = new Date(now.getTime() + 7 * 3_600_000);
+  return vn.getUTCHours() * 60 + vn.getUTCMinutes();
+}
+
+/**
+ * Lịch giao của hai khu có trong giỏ (chủ chốt 09/12): "Chỉ giao TP.HCM", Thực phẩm đặt trước giờ chốt thì giao ngày mai, Hoa giao hỏa tốc trong ngày.
+ * Không có hàng của hai khu thì không vẽ gì. Giờ chốt lấy từ cấu hình công khai (`zoneCutoff`), thiếu thì 21:00. Chỉ là chữ báo khách: luật chặn nằm ở máy chủ.
+ */
+export function ZoneDeliveryNotes({ lines, className = '' }: { lines: readonly { flowerLine?: boolean; foodLine?: boolean }[]; className?: string }) {
+  // Không có hàng khu thì không mount phần dùng cấu hình công khai: trang giỏ/thanh toán thường không phải trả thêm một lượt hook nào.
+  const zones = zonesInCart(lines);
+  return zones.length === 0 ? null : <ZoneNotesList zones={zones} className={className} />;
+}
+
+function ZoneNotesList({ zones, className }: { zones: DeliveryZone[]; className: string }) {
+  const cfg = usePublicConfig();
+  const notes = zoneDeliveryNotes(zones, { cutoff: cfg.zoneCutoff ?? null, vnMinutes: vnMinutesNow() });
+  return (
+    <ul data-testid="zone-delivery-notes" aria-label="Lịch giao hàng" className={`flex flex-col gap-0.5 rounded-lg bg-stone-100 px-3 py-2 text-caption text-stone-700 ${className}`}>
+      {notes.map((n, i) => (
+        <li key={n} className={i === 0 ? 'font-medium text-stone-900' : undefined}>
+          {n}
+        </li>
+      ))}
+    </ul>
+  );
+}
