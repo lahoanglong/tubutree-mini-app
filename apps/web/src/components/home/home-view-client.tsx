@@ -254,7 +254,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
   // chưa có gì để chờ ở màn đầu). Khối ngắn (tối đa 8 món mỗi kệ, 4 bài), lưới Gợi ý phía dưới chỉ còn 10 món rồi "Xem thêm".
   const moreShelves = (
     <div key="more-shelves" data-testid="home-more-shelves">
-      <DeferUntilNear placeholderStyle={MORE_SHELVES_PLACEHOLDER}>
+      <DeferUntilNear placeholderStyle={MORE_SHELVES_PLACEHOLDER} rootMargin="0px">
         {/* Khối Game: Quiz đoán nhanh nhận Điểm Xanh (trước đây chỉ chen trong lưới Gợi ý vài ngày) rồi lối vào thẳng Đố Xanh, Eco Merge, Băng chuyền, Basket; điểm danh và Vườn Xanh ở lưới 8 icon phía trên. */}
         <div data-testid="home-game-block" style={{ marginTop: 'var(--space-block)' }}>
           <HomeQuizCard />
@@ -312,7 +312,7 @@ const BLOCK_GAP: CSSProperties = { marginTop: 'var(--space-block)' };
 const CONTEXT_BLOCK: CSSProperties = { ...BLOCK_GAP, minHeight: HOME_CONTEXT_HEIGHT };
 // Khung giữ chỗ của hai khối hoãn, cao như khối thật (đo trên bản dựng thật, khách vãng lai). Dải Story cao `HOME_SETTLING_HEIGHTS.stories` ở mọi bề
 // ngang, như khung chờ của Mini App.
-/** Cụm Game + kệ + Cẩm nang đứng DƯỚI lưới Gợi ý và chỉ dựng khi neo (cao 0) gần tới khung nhìn: không có trong HTML đầu, không làm Trang chủ dài thêm ở màn đầu, không đẩy lưới Gợi ý khi hiện (chỉ chân trang bên dưới nhảy xuống, mà lúc đó nó còn xa khung nhìn). */
+/** Cụm Game + kệ + Cẩm nang đứng DƯỚI lưới Gợi ý và chỉ dựng khi neo (cao 0) tới khung nhìn (rootMargin 0: lưới Gợi ý ngắn nên neo nằm sát, margin mặc định sẽ dựng cụm ngay ở màn đầu và làm DOM phình): không có trong HTML đầu, không làm Trang chủ dài thêm ở màn đầu, không đẩy lưới Gợi ý khi hiện (chỉ chân trang bên dưới nhảy xuống, mà lúc đó nó còn xa khung nhìn). */
 const MORE_SHELVES_PLACEHOLDER: CSSProperties = { height: 0 };
 const STORIES_PLACEHOLDER: CSSProperties = { height: HOME_SETTLING_HEIGHTS.stories };
 // Lưới Gợi ý lần đầu (tiêu đề, 8 thẻ, thẻ chen, nút): ở điện thoại 2 cột nên cao theo bề ngang, 2 lần bề ngang cộng phần cố định
