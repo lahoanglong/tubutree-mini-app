@@ -19,6 +19,10 @@ const ZONE_HIDE_KEYS: readonly string[] = [...ZONE_NAMES, ...ZONE_HIDE_ONLY_NAME
 /** Khu Hoa & Quà tặng (La Vie Est Belle): cờ riêng, mặc định tắt. Chỉ boolean true thật mới bật. */
 export const ZONE_FLOWER_ENABLED_KEY = 'zones.flower_enabled';
 export const ZONE_CUTOFF_KEY = 'zones.cutoff_time';
+/** Công tắc luật "Thực phẩm và Hoa chỉ giao TP.HCM" ở báo giá và đặt đơn (mặc định BẬT: tắt là cho giao ngoài khu, chỉ dùng khi chủ mở rộng vùng giao). */
+export const ZONE_HCM_ONLY_ENABLED_KEY = 'zones.hcm_only_enabled';
+/** Phường bị loại khỏi khu giao dù mã tỉnh là 79 (Bình Dương cũ, Bà Rịa-Vũng Tàu cũ): danh sách mã phường hoặc tên phường. */
+export const ZONE_HCM_EXCLUDED_WARDS_KEY = 'zones.hcm_excluded_wards';
 /** Giao diện Fresh-Market + nhãn "Giao bởi Chợ Deli" của khu thực phẩm: tắt mặc định, chỉ có tác dụng khi `zones.enabled` cũng bật. */
 export const ZONE_FOOD_ENABLED_KEY = 'zones.food_enabled';
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -54,6 +58,11 @@ export const ZONE_JSON_RULES: Record<string, (value: unknown) => string | null> 
     }
     return null;
   },
+  [ZONE_HCM_ONLY_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+  [ZONE_HCM_EXCLUDED_WARDS_KEY]: (value) =>
+    Array.isArray(value) && value.length <= 500 && value.every((v) => typeof v === 'string' && v.trim() !== '' && v.length <= 80)
+      ? null
+      : 'phải là danh sách (tối đa 500) mã phường hoặc tên phường, mỗi mục là chữ không rỗng',
   [ZONE_CUTOFF_KEY]: (value) => (value === '' || (typeof value === 'string' && HHMM.test(value)) ? null : 'phải là giờ dạng HH:MM (00:00–23:59) hoặc để trống'),
 };
 

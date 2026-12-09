@@ -19,6 +19,7 @@ import { GUEST_ORDER_CLAIMED, type CodSwitchResultDTO, type GuestOrderLookupDTO,
 import { OrderCodSwitchService } from '../../orders/order-cod-switch.service';
 import { MssOrderEventRecorder } from '../../integrations/mss/mss-order-event.recorder';
 import { guestTrackExtras } from './guest-track-extras';
+import { zoneHcmHintOf } from '../zone-delivery-rules';
 import { orderZaloFriendCard } from '../../integrations/mss/order-zalo-friend-card';
 import { codSwitchEligible } from '../../orders/cod-switch';
 import type { GuestAddressDto, GuestLineDto, GuestLookupDto, GuestPlaceOrderDto, GuestQuoteDto } from './dto/guest-checkout.dto';
@@ -239,9 +240,19 @@ export class GuestCheckoutService {
       const goods = await this.checkout.goodsQuote(user.id, buyerFlashLimitKeys(user, { phone: null, ipHash }));
       return { ...goods, shippingFee: null, total: null, shipTo: null };
     }
-    const q = dto.address
-      ? await this.checkout.quote(user.id, { addressId } as QuoteDto, { ipHash })
-      : await this.checkout.quoteSilent(user.id, { addressId } as QuoteDto, { ipHash });
+    let q: Awaited<ReturnType<CheckoutService['quote']>>;
+    try {
+      q = dto.address
+        ? await this.checkout.quote(user.id, { addressId } as QuoteDto, { ipHash })
+        : await this.checkout.quoteSilent(user.id, { addressId } as QuoteDto, { ipHash });
+    } catch (err) {
+      // Giỏ /gio-hang chỉ hỏi giá theo địa chỉ gần nhất của máy: giỏ có Thực phẩm/Hoa mà địa chỉ đó ngoài TP.HCM thì không phải lỗi, trả tiền hàng kèm gợi ý
+      // để trang giỏ nói rõ vì sao chưa có phí giao (trang thanh toán vẫn báo lỗi như cũ).
+      const hint = !dto.address ? zoneHcmHintOf(err) : null;
+      if (!hint) throw err;
+      const goods = await this.checkout.goodsQuote(user.id, buyerFlashLimitKeys(user, { phone: null, ipHash }));
+      return { ...goods, shippingFee: null, total: null, shipTo: last ? { ward: last.ward, province: last.province } : null, zoneHint: hint };
+    }
     const blockedPaymentMethods: Record<string, string> = {};
     for (const method of ['COD', 'BANK_TRANSFER'] as const) {
       const reason = q.blockedPaymentMethods[method];

@@ -105,6 +105,8 @@ export interface GuestCartQuote {
   total: number | null;
   /** Phường, tỉnh của địa chỉ vừa tính phí (dòng "Giao tới …" của giỏ); null khi thiết bị chưa có địa chỉ. API cũ không trả: undefined. */
   shipTo?: { ward: string; province: string } | null;
+  /** Giỏ có Thực phẩm/Hoa mà địa chỉ gần nhất ngoài TP.HCM: không có phí giao, đây là lý do để trang giỏ nói rõ. */
+  zoneHint?: { code: string; zones: string[]; message: string };
 }
 
 export const guestCartQuote = (lines: readonly GuestLineInput[]) =>

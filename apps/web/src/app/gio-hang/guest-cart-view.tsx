@@ -125,6 +125,15 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
               href="/thanh-toan"
             />
           )}
+          {/* Giỏ có Thực phẩm/Hoa mà địa chỉ gần nhất của máy ngoài TP.HCM: không có phí giao, nói rõ vì sao và mời đổi địa chỉ (không để giỏ im lặng mất dòng phí). */}
+          {sq?.zoneHint && (
+            <p data-testid="cart-zone-hint" role="status" className="mb-3 rounded-lg bg-warning-bg px-3 py-2 text-caption text-warning-fg">
+              {sq.zoneHint.message}{' '}
+              <Link href="/thanh-toan" className="font-medium underline">
+                Đổi địa chỉ
+              </Link>
+            </p>
+          )}
           {showFreeship && (
             <CartUnlockSlot testId="cart-freeship" className="mb-3" level={cartUnlockLevel(freeshipReached)}>
               <FreeShippingProgressBar base={freeshipBase} threshold={threshold} tubuOnly={view.hasMerchant} />

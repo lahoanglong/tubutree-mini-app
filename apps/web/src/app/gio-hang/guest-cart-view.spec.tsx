@@ -624,6 +624,23 @@ describe('GuestCartView — số tiền của máy chủ khi đặt hàng không
     expect(row.textContent).toContain('Giao tới Phường Bến Thành, TP. Hồ Chí Minh');
   });
 
+  it('giỏ có Thực phẩm/Hoa, địa chỉ máy ngoài TP.HCM: hiện gợi ý (không phí giao, không tổng của máy chủ) kèm lối đổi địa chỉ', async () => {
+    const message = 'Thực phẩm Chợ Deli chỉ giao trong TP.HCM. Bạn chọn địa chỉ ở TP.HCM, hoặc bỏ hàng này khỏi giỏ để đặt hàng giao toàn quốc nhé.';
+    quote = reply({ subtotal: 300_000, comboDiscount: 0, shippingFee: null, total: null, shipTo: { ward: 'Phường Cầu Giấy', province: 'Thành phố Hà Nội' }, zoneHint: { code: 'ZONE_HCM_ONLY', zones: ['food'], message } } as never);
+    putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 2 }]);
+    const c = await mountOn((el) => !!el.querySelector('[data-testid="cart-zone-hint"]'));
+    const hint = c.querySelector('[data-testid="cart-zone-hint"]')!;
+    expect(hint.textContent).toContain(message);
+    expect(hint.querySelector('a')!.getAttribute('href')).toBe('/thanh-toan');
+  });
+
+  it('giỏ không có hàng khu: không có gợi ý', async () => {
+    quote = reply({ subtotal: 300_000, comboDiscount: 0, shippingFee: 19_000, total: 319_000, shipTo: { ward: 'Phường Bến Thành', province: 'TP. Hồ Chí Minh' } });
+    putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 2 }]);
+    const c = await mountOn((el) => el.querySelector('[data-testid="cart-ship-to"]')?.getAttribute('data-state') === 'known');
+    expect(c.querySelector('[data-testid="cart-zone-hint"]')).toBeNull();
+  });
+
   it('dòng "Giao tới …": máy chưa có địa chỉ (shipTo null) thì mời chọn địa chỉ', async () => {
     quote = reply({ subtotal: 300_000, comboDiscount: 0, shippingFee: null, total: null, shipTo: null });
     putGuestLines([{ variationId: 'v1', slug: 'dau-goi', quantity: 2 }]);

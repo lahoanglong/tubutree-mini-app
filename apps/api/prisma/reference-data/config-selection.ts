@@ -87,6 +87,8 @@ export const EXCLUDED_CONFIG_KEYS: Readonly<Record<string, string>> = {
   'zones.enabled': 'cờ khu hàng riêng (TB-82) tắt mặc định trong mã (ZONES_ENABLED_KEY ở catalog/zone-storefronts.ts), không có migration: công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
   'zones.food_enabled': 'cờ giao diện khu thực phẩm B2C (Giao bởi Chợ Deli) tắt mặc định trong mã (ZONE_FOOD_ENABLED_KEY ở catalog/zone-storefronts.ts), không có migration: công tắc ở trang cờ tính năng, nên nạp ở seed-reference là thừa',
   'zones.flower_enabled': 'cờ khu Hoa & Quà tặng (La Vie Est Belle) tắt mặc định trong mã (ZONE_FLOWER_ENABLED_KEY ở catalog/zone-storefronts.ts), không có migration: công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
+  'zones.hcm_only_enabled': 'luật giao hàng do chủ chốt (09/12); seed createOnly, không có migration nên không nạp giá trị',
+  'zones.hcm_excluded_wards': 'ranh giới TP.HCM cũ do chủ/vận hành cung cấp danh sách phường; seed createOnly, không nạp giá trị',
   'zones.cutoff_time': 'giờ chốt hiển thị của khu (TB-84) là quyết định của chủ, mặc định rỗng thì không có dải giờ chốt; seed createOnly, không có migration nên không nạp giá trị',
   'catalog.zone_storefronts': 'mã gian hàng của từng khu là quyết định của chủ (gian hàng thật chưa tạo): mặc định rỗng thì không ẩn gì, nên không nạp giá trị',
   'food.sync.enabled': 'cờ đồng bộ thực đơn Chodeli (TB-81) tắt mặc định trong mã (CHODELI flags ở integrations/chodeli/chodeli-flags.ts), không có migration: công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',

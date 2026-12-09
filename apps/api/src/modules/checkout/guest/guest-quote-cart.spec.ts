@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -91,6 +92,30 @@ describe('GuestCheckoutService.quote không kèm địa chỉ (giỏ /gio-hang)'
     expect(keys).toHaveLength(1);
     expect(keys[0].startsWith(FLASH_IP_KEY_PREFIX)).toBe(true);
     expect(q).toEqual({ subtotal: 300_000, comboDiscount: 30_000, greenBoxDiscount: 10_000, shippingFee: null, total: null, shipTo: null });
+  });
+
+  it('giỏ có Thực phẩm/Hoa mà địa chỉ gần nhất ngoài TP.HCM: không lỗi, trả tiền hàng + shipTo + zoneHint (phí giao, tổng null)', async () => {
+    const { svc, checkout } = service({ savedAddressId: 'addr-last' });
+    checkout.quoteSilent.mockRejectedValueOnce(
+      new BadRequestException({ statusCode: 400, error: 'Bad Request', code: 'ZONE_HCM_ONLY', zones: ['food'], message: 'Thực phẩm Chợ Deli chỉ giao trong TP.HCM.' }),
+    );
+    const q = await svc.quote(META, { lines: LINES } as GuestQuoteDto);
+    expect(checkout.goodsQuote).toHaveBeenCalledTimes(1);
+    expect(q).toMatchObject({
+      subtotal: 300_000, shippingFee: null, total: null,
+      shipTo: { ward: 'Phường Cầu Giấy', province: 'Thành phố Hà Nội' },
+      zoneHint: { code: 'ZONE_HCM_ONLY', zones: ['food'], message: 'Thực phẩm Chợ Deli chỉ giao trong TP.HCM.' },
+    });
+  });
+
+  it('lỗi khác của báo giá giỏ vẫn ném lên; trang thanh toán (có địa chỉ) vẫn nhận 400 ZONE_HCM_ONLY như trước', async () => {
+    const a = service({ savedAddressId: 'addr-last' });
+    a.checkout.quoteSilent.mockRejectedValueOnce(new BadRequestException('Chưa chọn sản phẩm để thanh toán.'));
+    await expect(a.svc.quote(META, { lines: LINES } as GuestQuoteDto)).rejects.toBeInstanceOf(BadRequestException);
+    const b = service({ savedAddressId: 'addr-last' });
+    b.checkout.quote.mockRejectedValueOnce(new BadRequestException({ code: 'ZONE_HCM_ONLY', zones: ['flower'], message: 'x' }));
+    await expect(b.svc.quote(META, { lines: LINES, address: ADDRESS } as GuestQuoteDto)).rejects.toBeInstanceOf(BadRequestException);
+    expect(b.checkout.goodsQuote).not.toHaveBeenCalled();
   });
 
   it('có địa chỉ (trang thanh toán): như trước, dùng địa chỉ vừa gửi, không đọc địa chỉ cũ', async () => {
