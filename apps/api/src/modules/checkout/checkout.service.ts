@@ -10,8 +10,8 @@ import {
 } from '@nestjs/common';
 import { parseIdempotencyKey } from './idempotency-key';
 import { flowerMatchesPlaced, resolveFlowerShipment, withoutFlower } from './flower-checkout';
-import { assertZoneHcmOnly, loadZoneHcmPolicy } from './zone-delivery-rules';
-import { ZONE_CUTOFF_KEY } from '../catalog/zone-storefronts';
+import { assertZoneHcmOnly, loadZoneHcmPolicy, zoneHcmHintOf } from './zone-delivery-rules';
+import { zoneCutoffOf } from '../catalog/zone-storefronts';
 import { Prisma } from '@prisma/client';
 import {
   GIFT_WRAP_ENABLED_KEY,
@@ -401,7 +401,8 @@ export class CheckoutService {
     try {
       return await this.quoteInner(userId, dto, guest, buyerIpHash);
     } catch (err) {
-      if (err instanceof BadRequestException) {
+      // Giỏ có Thực phẩm/Hoa mà địa chỉ ngoài TP.HCM là luật giao hàng, không phải một lần thanh toán hỏng: không ghi `order_place_failed` (khách đổi địa chỉ là xong, kẻo phồng phễu).
+      if (err instanceof BadRequestException && zoneHcmHintOf(err) === null) {
         const message = typeof err.getResponse() === 'string'
           ? (err.getResponse() as string)
           : (err.getResponse() as { message?: string }).message ?? err.message;
@@ -621,7 +622,7 @@ export class CheckoutService {
     });
 
     // Đơn có Thực phẩm Chợ Deli: máy chủ tính ngày giao D+1 theo giờ chốt (mặc định 21:00) và ghi vào kiện có hàng thực phẩm (`shippingAddress.food`, không thêm cột).
-    const foodDelivery = cart.items.some((l) => l.foodLine) ? foodDeliveryFor(new Date(), (await this.config?.get<string>(ZONE_CUTOFF_KEY, '')) || null) : null;
+    const foodDelivery = cart.items.some((l) => l.foodLine) ? foodDeliveryFor(new Date(), this.config ? await zoneCutoffOf(this.config) : null) : null;
     const foodLineIds = new Set(cart.items.filter((l) => l.foodLine).map((l) => l.id));
 
     // Mã "mỗi khách N lần" mà một người mở nhiều tài khoản cùng SĐT/địa chỉ (tubu-w125): chế độ report ghi báo cáo, block từ chối kèm lời nhắn bỏ mã.

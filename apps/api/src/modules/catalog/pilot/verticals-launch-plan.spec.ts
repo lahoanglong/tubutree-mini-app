@@ -1,11 +1,12 @@
 import { planVerticalsLaunch, type LaunchState } from './verticals-launch-plan';
 
 const sf = (id: string, slug: string, over: Record<string, unknown> = {}) => ({ id, slug, isPublished: false, isPartner: true, type: 'MERCHANT', takenDownAt: null, products: 12, ...over });
+const WARDS = { 'zones.hcm_excluded_wards': ['84_VN7926740'] };
 const base = (over: Partial<LaunchState> = {}): LaunchState => ({
   storefronts: { food: sf('sf_food', 'cho-deli'), flower: sf('sf_flower', 'la-vie-est-belle') },
-  config: {},
   cutoff: '15:00',
   ...over,
+  config: { ...WARDS, ...(over.config ?? {}) },
 });
 const keys = (p: ReturnType<typeof planVerticalsLaunch>) => p.changes.map((c) => c.key);
 
@@ -58,5 +59,14 @@ describe('planVerticalsLaunch (bật hai mảng Thực phẩm và Hoa)', () => {
   it('checklist chữ: có luật Chỉ giao TP.HCM, D+1, hoả tốc và lệnh kiểm sau khi bật', () => {
     const t = planVerticalsLaunch(base(), 'both').checklist.join('\n');
     for (const k of ['Chỉ giao TP.HCM', 'D+1', 'hoả tốc', '/thuc-pham', '/hoa-tuoi']) expect(t).toContain(k);
+  });
+
+  it('danh sách phường loại (zones.hcm_excluded_wards) rỗng hoặc thiếu: BLOCKER, không có thay đổi nào (phường Bình Dương/Vũng Tàu cũ sẽ lọt hàng rào)', () => {
+    for (const config of [{}, { 'zones.hcm_excluded_wards': [] }, { 'zones.hcm_excluded_wards': ['  '] }, { 'zones.hcm_excluded_wards': 'x' }]) {
+      const p = planVerticalsLaunch({ ...base(), config }, 'food');
+      expect(p.blockers.join(' ')).toContain('zones.hcm_excluded_wards');
+      expect(p.changes).toEqual([]);
+    }
+    expect(planVerticalsLaunch(base(), 'flower').blockers).toEqual([]);
   });
 });

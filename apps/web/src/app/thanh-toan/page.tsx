@@ -1340,7 +1340,7 @@ export default function CheckoutPage() {
               {quoteQ.error instanceof ApiError && quoteQ.error.code === 'ADDRESS_OUTDATED'
                 ? `${loadErrorText(quoteQ.error)} Hãy bấm Sửa ở địa chỉ đó để chọn lại tỉnh/phường, hoặc thêm địa chỉ mới.`
                 : zoneHcmOnly
-                  ? `${loadErrorText(quoteQ.error)} Hãy bấm Sửa ở địa chỉ đó hoặc chọn địa chỉ ở TP.HCM.`
+                  ? `${loadErrorText(quoteQ.error)} Hãy bấm Sửa ở địa chỉ đó.`
                   : pickup.applied && quoteQ.error instanceof ApiError && quoteQ.error.status === 400
                     ? loadErrorText(quoteQ.error)
                     : 'Không tính được phí vận chuyển và tổng tiền.'}{' '}

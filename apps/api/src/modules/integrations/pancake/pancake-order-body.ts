@@ -78,6 +78,8 @@ export interface PancakePushOrder {
   gomdonPartnerCode?: string | null;
   /** Ghi chú giao hàng khách nhập lúc đặt (Order.note) — kho và shipper đọc trên Pancake. */
   note?: string | null;
+  /** Ảnh chụp địa chỉ giao của đơn (JSON); chỉ đọc `food.date` (ngày giao Thực phẩm máy chủ đã hứa) để ghi vào ghi chú cho kho. */
+  shippingAddress?: unknown;
   items: PancakePushLine[];
 }
 
@@ -282,12 +284,26 @@ export function pancakeOrderNote(
   customerNote?: string | null,
   giftNote?: string | null,
   staffNote?: string | null,
+  foodNote?: string | null,
 ): string {
   // Dòng gói quà + thiệp (đầu ghi chú đơn) là việc của kho, nên có đoạn riêng với trần riêng; không để lời chúc dài ăn mất 200 ký tự lời dặn giao hàng.
   const parsed = parseGiftNote(customerNote);
-  return [`Order code: ${code}`, recyclingNote, giftNote, giftWrapSegment(parsed), paymentNote, customerDeliveryNote(parsed.giftWrap ? parsed.note : customerNote), staffNote]
+  return [`Order code: ${code}`, recyclingNote, giftNote, giftWrapSegment(parsed), foodNote, paymentNote, customerDeliveryNote(parsed.giftWrap ? parsed.note : customerNote), staffNote]
     .filter(Boolean)
     .join(' | ');
+}
+
+/**
+ * Đoạn "GIAO NGÀY" của ghi chú Pancake cho đơn có Thực phẩm Chợ Deli: ngày giao máy chủ đã hứa với khách lúc đặt (`shippingAddress.food.date`, đặt trước giờ chốt thì D+1, sau giờ chốt D+2).
+ * Kho phải thấy ngày này, nếu không khách đặt 22:00 được báo giao ngày kia mà kho không biết. Chỉ đọc ngày dạng YYYY-MM-DD hợp lệ; thiếu hay sai dạng thì không có đoạn.
+ */
+export function foodDeliverySegment(shippingAddress: unknown): string | null {
+  const food = shippingAddress && typeof shippingAddress === 'object' ? (shippingAddress as { food?: unknown }).food : null;
+  const date = food && typeof food === 'object' ? (food as { date?: unknown }).date : null;
+  const m = typeof date === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(date) : null;
+  if (!m) return null;
+  const after = (food as { afterCutoff?: unknown }).afterCutoff === true;
+  return `🥬 GIAO NGÀY ${m[3]}/${m[2]}/${m[1]} (Thực phẩm${after ? ', đặt sau giờ chốt' : ''})`;
 }
 
 /** Đoạn "GÓI QUÀ" của ghi chú Pancake; null khi đơn không gói quà. Cùng bộ lọc với lời dặn khách (không mạo dấu thanh toán, bỏ `|` và `[`). */
@@ -369,7 +385,7 @@ export function buildPancakeOrderBody(order: PancakePushOrder, ctx: PancakeBodyC
     transfer_money: prepaid,
     cod,
     custom_id: order.code,
-    note: pancakeOrderNote(order.code, ctx.recyclingNote, pancakePaymentNote(state, order.paymentMethod, amountDue, cod), order.note, ctx.giftNote, ctx.staffNote),
+    note: pancakeOrderNote(order.code, ctx.recyclingNote, pancakePaymentNote(state, order.paymentMethod, amountDue, cod), order.note, ctx.giftNote, ctx.staffNote, foodDeliverySegment(order.shippingAddress)),
     extension: {
       external_order_id: order.code,
       invoice_request: inv

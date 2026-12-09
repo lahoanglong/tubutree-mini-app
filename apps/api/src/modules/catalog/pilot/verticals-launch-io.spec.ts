@@ -3,7 +3,7 @@ import { planVerticalsLaunch, type LaunchState } from './verticals-launch-plan';
 
 const state = (): LaunchState => ({
   storefronts: { food: { id: 'sf_food', slug: 'cho-deli', isPublished: false, isPartner: true, type: 'MERCHANT', takenDownAt: null, products: 5 }, flower: null },
-  config: { 'zones.enabled': false },
+  config: { 'zones.enabled': false, 'zones.hcm_excluded_wards': ['84_VN7926740'] },
   cutoff: '15:00',
 });
 

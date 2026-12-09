@@ -118,7 +118,8 @@ function tierTables(rows: TierRow[]) {
 /** `orderZaloGate`: cổng tin đơn qua MSS đọc trong bộ nhớ (`MssOrderEventRecorder.gate`); không truyền thì `orderZaloEnabled` là false. */
 export async function buildPublicConfig(config: SystemConfigService, loadTiers: TierLoader = async () => [], orderZaloGate?: () => OrderZaloGate | null | undefined, loadZoneSlugs: ZoneSlugLoader = async () => new Map()) {
   const zoneCards = await zoneCardsOf(config, loadZoneSlugs);
-  const zoneCutoff = zoneCards.length > 0 ? await zoneCutoffOf(config) : null;
+  // Cùng hàm đọc giờ chốt với đặt đơn (checkout): câu "đặt trước HH:MM, giao ngày mai" web nói và ngày giao máy chủ lưu luôn khớp.
+  const zoneCutoff = await zoneCutoffOf(config);
   const foodZone = await foodZoneOf(config, zoneCards);
   const [
     freeshipThreshold,

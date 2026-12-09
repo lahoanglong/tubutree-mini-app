@@ -1,9 +1,9 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { CHODELI_STOREFRONT_ID_KEY } from '../../integrations/chodeli/chodeli-flags';
-import { ZONES_ENABLED_KEY, ZONE_CUTOFF_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_STOREFRONTS_KEY } from '../zone-storefronts';
+import { ZONES_ENABLED_KEY, ZONE_CUTOFF_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_HCM_EXCLUDED_WARDS_KEY, ZONE_STOREFRONTS_KEY } from '../zone-storefronts';
 import { LAUNCH_STOREFRONT_SLUG, type LaunchPlan, type LaunchState, type LaunchStorefront } from './verticals-launch-plan';
 
-export const LAUNCH_CONFIG_KEYS = [ZONES_ENABLED_KEY, ZONE_STOREFRONTS_KEY, CHODELI_STOREFRONT_ID_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_CUTOFF_KEY, ZONE_FLOWER_ENABLED_KEY] as const;
+export const LAUNCH_CONFIG_KEYS = [ZONES_ENABLED_KEY, ZONE_STOREFRONTS_KEY, CHODELI_STOREFRONT_ID_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_CUTOFF_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_HCM_EXCLUDED_WARDS_KEY] as const;
 const CHANGED_BY = 'script:verticals-launch';
 
 type Reader = Pick<PrismaClient, 'storefront' | 'product' | 'systemConfig'>;

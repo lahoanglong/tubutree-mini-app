@@ -199,3 +199,12 @@ describe('productZoneFlags (nhãn thẻ/PDP)', () => {
     expect(productZoneFlags({ slug: 'nuoc-rua-chen', brand: 'Fuwa3e', skus: ['FW-1'] })).toEqual({});
   });
 });
+
+describe('productZoneFlags: nhận hàng Thực phẩm gian hàng thử nghiệm theo slug cdl-', () => {
+  it('slug cdl- (thương hiệu "Chợ Deli" có dấu cách, thẻ không có SKU) là hàng Thực phẩm; slug thường không', () => {
+    expect(productZoneFlags({ slug: 'cdl-rau-muong', brand: 'Chợ Deli' })).toEqual({ foodLine: true });
+    expect(productZoneFlags({ slug: 'CDL-Rau', brand: null })).toEqual({ foodLine: true });
+    expect(productZoneFlags({ slug: 'rau-muong', brand: 'Tubu' })).toEqual({});
+    expect(productZoneFlags({ slug: 'cdl-', brand: 'Tubu' })).toEqual({});
+  });
+});

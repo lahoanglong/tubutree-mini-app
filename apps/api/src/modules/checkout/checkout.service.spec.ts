@@ -373,6 +373,12 @@ describe('CheckoutService — Thực phẩm Chợ Deli và Hoa chỉ giao TP.HCM
     expect(await rejects(svc.quote('u1', { addressId: 'addr1' } as never))).toMatchObject({ code: 'ZONE_HCM_ONLY', zones: ['food'] });
   });
 
+  it('báo giá bị chặn ZONE_HCM_ONLY KHÔNG ghi order_place_failed (luật giao hàng, không phải thanh toán hỏng); lỗi 400 khác vẫn ghi', async () => {
+    const { svc, analytics } = build({ cartData: foodCart as never });
+    await rejects(svc.quote('u1', { addressId: 'addr1' } as never));
+    expect(analytics.recordBestEffort).not.toHaveBeenCalledWith(expect.objectContaining({ eventName: 'order_place_failed' }));
+  });
+
   it('đặt đơn giỏ hoa giao Hà Nội: 400, không tạo đơn, không trừ ví', async () => {
     const { svc, orderCreate } = build({ cartData: flowerCart as never, walletBalance: 1000, total: 100 });
     expect(await rejects(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET' } as never, 'zone-key-key-123'))).toMatchObject({ code: 'ZONE_HCM_ONLY', zones: ['flower'] });

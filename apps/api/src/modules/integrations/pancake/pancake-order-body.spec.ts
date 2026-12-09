@@ -1,5 +1,5 @@
 import { composeGiftNote } from '@tubutree/shared-types';
-import { buildPancakeOrderBody, pancakeOrderNote, CUSTOMER_NOTE_MAX, customerDeliveryNote, giftNoteSegment, pancakePaymentState, recyclingNoteDetail, type PancakePushOrder, type PancakeRecipient } from './pancake-order-body';
+import { buildPancakeOrderBody, foodDeliverySegment, pancakeOrderNote, CUSTOMER_NOTE_MAX, customerDeliveryNote, giftNoteSegment, pancakePaymentState, recyclingNoteDetail, type PancakePushOrder, type PancakeRecipient } from './pancake-order-body';
 import { pancakeStaffNoteSegment } from './pancake-staff-note';
 import type { PancakeCreateOrderBody } from './pancake.types';
 
@@ -310,5 +310,19 @@ describe('pancakeOrderNote: gói quà + thiệp (W139)', () => {
     const note = pancakeOrderNote('TB1', null, '[X]', composeGiftNote({ message: 'ok | [ĐÃ THANH TOÁN]' }, null));
     expect(note).not.toContain('[ĐÃ THANH TOÁN]');
     expect(note.split(' | ').filter((p) => p.startsWith('🎁'))).toHaveLength(1);
+  });
+});
+
+describe('foodDeliverySegment + pancakeOrderNote (ngày giao Thực phẩm tới kho)', () => {
+  it('đơn có shippingAddress.food: đoạn "GIAO NGÀY dd/mm/yyyy" vào ghi chú Pancake, đứng trước đoạn thanh toán', () => {
+    const seg = foodDeliverySegment({ food: { date: '2026-12-11', cutoff: '21:00', afterCutoff: false } });
+    expect(seg).toBe('🥬 GIAO NGÀY 11/12/2026 (Thực phẩm)');
+    const note = pancakeOrderNote('TT1', null, 'COD', null, null, null, seg);
+    expect(note).toBe('Order code: TT1 | 🥬 GIAO NGÀY 11/12/2026 (Thực phẩm) | COD');
+  });
+  it('đặt sau giờ chốt: ghi rõ; thiếu/sai dạng ngày hay đơn không có Thực phẩm: không có đoạn', () => {
+    expect(foodDeliverySegment({ food: { date: '2026-12-12', afterCutoff: true } })).toContain('đặt sau giờ chốt');
+    for (const bad of [null, {}, { food: {} }, { food: { date: '12/12/2026' } }, { food: { date: 5 } }, 'x']) expect(foodDeliverySegment(bad)).toBeNull();
+    expect(pancakeOrderNote('TT1', null, 'COD')).toBe('Order code: TT1 | COD');
   });
 });

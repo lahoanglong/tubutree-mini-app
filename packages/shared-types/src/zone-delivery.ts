@@ -136,6 +136,7 @@ export function foodDeliveryFor(now: Date, cutoff?: string | null): FoodDelivery
 export function productZoneFlags(p: { slug: string; brand?: string | null; skus?: readonly (string | null | undefined)[] }): { flowerLine?: boolean; foodLine?: boolean } {
   return {
     ...(isFlowerProductSlug(p.slug) ? { flowerLine: true } : {}),
-    ...(isChodeliProduct({ brand: p.brand }) || (p.skus ?? []).some((sku) => isChodeliProduct({ sku })) ? { foodLine: true } : {}),
+    // Hàng gian hàng thử nghiệm Chợ Deli mang slug `cdl-` (script pilot) và thương hiệu "Chợ Deli" (có dấu cách, không khớp CHODELI_BRAND): thẻ không có SKU nên nhận theo slug.
+    ...(isChodeliProduct({ brand: p.brand }) || /^cdl-./i.test(p.slug) || (p.skus ?? []).some((sku) => isChodeliProduct({ sku })) ? { foodLine: true } : {}),
   };
 }

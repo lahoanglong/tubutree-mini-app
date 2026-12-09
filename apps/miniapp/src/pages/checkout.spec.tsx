@@ -1225,6 +1225,18 @@ describe('CheckoutPage — tổng tiền đổi lúc đặt (PANCAKE-13) và đ�
     expect(screen.getByDisplayValue('Ánh')).toBeInTheDocument();
   });
 
+  it('báo giá bị chặn ZONE_HCM_ONLY (Thực phẩm/Hoa, địa chỉ ngoài TP.HCM) → hiện câu của máy chủ, KHÔNG có nút Thử lại (thử lại không đổi được gì), nút đặt nói sửa địa chỉ', async () => {
+    const message = 'Hoa tươi chỉ giao trong TP.HCM. Bạn chọn địa chỉ ở TP.HCM, hoặc bỏ hàng này khỏi giỏ để đặt hàng giao toàn quốc nhé.';
+    const response = { status: 400, data: { statusCode: 400, code: 'ZONE_HCM_ONLY', zones: ['flower'], message } };
+    mocks.checkoutQuote.mockRejectedValue(new HttpError('Bad Request', 'ERR_BAD_REQUEST', response));
+    renderPage();
+    const summary = await screen.findByTestId('checkout-summary');
+    await waitFor(() => expect(within(summary).getByText(/chỉ giao trong TP\.HCM/)).toBeInTheDocument());
+    expect(within(summary).queryByRole('button', { name: 'Thử lại' })).not.toBeInTheDocument();
+    expect(screen.getByText('Sửa địa chỉ giao hàng rồi đặt hàng.')).toBeInTheDocument();
+    expect(screen.queryByText(/Bấm Thử lại ở phần tóm tắt/)).not.toBeInTheDocument();
+  });
+
   it('báo giá lỗi vì lý do khác (mạng) → không mời sửa địa chỉ', async () => {
     mocks.checkoutQuote.mockRejectedValue(new Error('Mạng lỗi'));
     renderPage();

@@ -113,8 +113,8 @@ export async function zoneCardsOf(config: { get<T>(key: string, fallback?: T): P
 }
 
 /**
- * Giờ chốt đơn của các khu (HH:MM giờ Việt Nam) cho dải giờ chốt ở trang gian hàng khu. Rỗng (mặc định), sai dạng, hoặc `zones.enabled` không phải
- * boolean true thì null: Mini App không vẽ dải. Chỉ là chữ hiển thị, KHÔNG chặn đặt hàng.
+ * Giờ chốt đơn Thực phẩm (HH:MM giờ Việt Nam). MỘT hàm cho cả hai nơi: dải giờ chốt/câu lịch giao ở web và Mini (cấu hình công khai) VÀ ngày giao D+1 máy chủ lưu lúc đặt đơn (checkout).
+ * Rỗng (mặc định), sai dạng, hoặc `zones.enabled` không phải boolean true thì null: nơi gọi dùng giờ chốt mặc định 21:00. Từ nay giá trị này QUYẾT ĐỊNH ngày giao (trước đây chỉ là chữ nhắc), nên phải kiểm giá trị trên PROD trước khi bật khu.
  */
 export async function zoneCutoffOf(config: { get<T>(key: string, fallback?: T): Promise<T> }): Promise<string | null> {
   if ((await config.get<unknown>(ZONES_ENABLED_KEY, false)) !== true) return null;

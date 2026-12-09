@@ -502,8 +502,12 @@ describe('buildPublicConfig — zoneCutoff (TB-84)', () => {
     expect((await withCutoff(stored({ 'zones.cutoff_time': '10:00' }))).zoneCutoff).toBe('10:00');
   });
 
-  it('trống, sai dạng, cờ tắt, hoặc không có thẻ khu: không có khoá zoneCutoff', async () => {
-    for (const s of [stored({}), stored({ 'zones.cutoff_time': '' }), stored({ 'zones.cutoff_time': '25:00' }), stored({ 'zones.cutoff_time': '9:00' }), stored({ 'zones.cutoff_time': 1000 }), stored({ 'zones.cutoff_time': '10:00', 'zones.enabled': false }), { 'zones.enabled': true, 'zones.cutoff_time': '10:00' }]) {
+  it('khu bật mà chưa có thẻ khu nào: vẫn trả zoneCutoff (cùng hàm đọc giờ chốt với đặt đơn, nên câu "đặt trước HH:MM" web nói khớp ngày giao máy chủ lưu)', async () => {
+    expect((await withCutoff({ 'zones.enabled': true, 'zones.cutoff_time': '10:00' })).zoneCutoff).toBe('10:00');
+  });
+
+  it('trống, sai dạng hoặc cờ khu tắt: không có khoá zoneCutoff (nơi gọi dùng giờ chốt mặc định 21:00)', async () => {
+    for (const s of [stored({}), stored({ 'zones.cutoff_time': '' }), stored({ 'zones.cutoff_time': '25:00' }), stored({ 'zones.cutoff_time': '9:00' }), stored({ 'zones.cutoff_time': 1000 }), stored({ 'zones.cutoff_time': '10:00', 'zones.enabled': false })]) {
       expect(await withCutoff(s)).not.toHaveProperty('zoneCutoff');
     }
   });

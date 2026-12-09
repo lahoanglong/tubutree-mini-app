@@ -88,9 +88,10 @@ export class OrderCustomerEditService {
     // Kiểm địa giới trên đúng địa chỉ khách gửi (không chỉ khi khác đơn lúc đọc): lần sửa song song có thể đổi ảnh chụp trước khi ta lấy khoá.
     if (input.address) await assertDeliverableAddress(this.geo, input.address);
     // Đơn có Thực phẩm/Hoa: địa chỉ mới (kể cả đổi phường trong cùng tỉnh) vẫn phải nằm trong khu giao TP.HCM, như lúc đặt.
-    if (input.address) {
+    // Xét trên địa chỉ ĐÃ chuẩn hoá (`edit.address`: tên phường lấy từ mã phường), không phải chữ khách gửi: khách gửi mã phường bị loại kèm tên phường khác thì không lách được.
+    if (edit.address) {
       const zoneLines = await zoneLinesOfOrder(this.prisma, this.config, order.id);
-      if (zoneLines.length > 0) assertZoneHcmOnly(zoneLines, input.address, await loadZoneHcmPolicy(this.config));
+      if (zoneLines.length > 0) assertZoneHcmOnly(zoneLines, edit.address, await loadZoneHcmPolicy(this.config));
     }
     if (order.pancakeOrderId) await this.precheckPancake(order);
 
