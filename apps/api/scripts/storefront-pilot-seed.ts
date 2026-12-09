@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { PrismaClient } from '@prisma/client';
 import { DbTargetError, dbFingerprint, exitCodeFor, formatFingerprint, guardDbTarget, guardedPrismaOptions } from '../src/common/db-target-guard';
 import { applyPilotPlan } from '../src/modules/catalog/pilot/storefront-pilot-apply';
-import { buildPilotPlan, pilotChecklist, type PilotItemInput, type PilotZone } from '../src/modules/catalog/pilot/storefront-pilot-plan';
+import { buildPilotPlan, pilotApplyBlockers, pilotChecklist, type PilotItemInput, type PilotZone } from '../src/modules/catalog/pilot/storefront-pilot-plan';
 
 const arg = (name: string): string | undefined => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const has = (name: string) => process.argv.includes(`--${name}`);
@@ -37,6 +37,8 @@ async function main() {
     console.log('Thêm --apply --confirm-db=<nhãn DB> để ghi vào DB THỬ (chỉ khi chủ cho lệnh).');
     return;
   }
+  const blockers = pilotApplyBlockers(items);
+  if (blockers.length > 0) throw new Error(`Chưa ghi được (dry-run vẫn chạy):\n- ${blockers.join('\n- ')}`);
   const target = guardDbTarget(process.env.DATABASE_URL, { apply: true, confirmDb: arg('confirm-db'), allowRemote: has('allow-remote') });
   const prisma = new PrismaClient(guardedPrismaOptions(target));
   try {

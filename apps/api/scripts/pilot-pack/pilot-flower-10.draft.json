@@ -1,0 +1,102 @@
+[
+  {
+    "sku": "LVEB-HONG-DO-10",
+    "name": "Bó hoa hồng đỏ 10 bông",
+    "description": "Bó hoa hồng đỏ 10 bông gói giấy kraft kèm thiệp. Giao hoả tốc trong ngày tại TP.HCM.",
+    "retailPrice": 420000,
+    "stock": 15,
+    "images": [
+      "https://example.com/pilot-anh-thay-the/lveb-hong-do-10.jpg"
+    ]
+  },
+  {
+    "sku": "LVEB-HUONG-DUONG-5",
+    "name": "Bó hướng dương 5 bông",
+    "description": "Bó hướng dương 5 bông tươi, gói giấy kèm thiệp. Hợp quà sinh nhật, chúc mừng.",
+    "retailPrice": 280000,
+    "stock": 15,
+    "images": [
+      "https://example.com/pilot-anh-thay-the/lveb-huong-duong-5.jpg"
+    ]
+  },
+  {
+    "sku": "LVEB-CAT-TUONG-15",
+    "name": "Bó cát tường tím 15 cành",
+    "description": "Bó cát tường tím 15 cành, nhẹ nhàng, gói giấy kèm thiệp.",
+    "retailPrice": 350000,
+    "stock": 12,
+    "images": [
+      "https://example.com/pilot-anh-thay-the/lveb-cat-tuong-15.jpg"
+    ]
+  },
+  {
+    "sku": "LVEB-LY-TRANG-5",
+    "name": "Bó ly trắng 5 cành",
+    "description": "Bó ly trắng 5 cành thơm dịu, gói giấy kèm thiệp. Hợp quà chúc mừng.",
+    "retailPrice": 490000,
+    "stock": 10,
+    "images": [
+      "https://example.com/pilot-anh-thay-the/lveb-ly-trang-5.jpg"
+    ]
+  },
+  {
+    "sku": "LVEB-HONG-PHAN-20",
+    "name": "Bó hồng phấn 20 bông",
+    "description": "Bó hồng phấn 20 bông gói giấy cao cấp kèm thiệp.",
+    "retailPrice": 780000,
+    "stock": 8,
+    "images": [
+      "https://example.com/pilot-anh-thay-the/lveb-hong-phan-20.jpg"
+    ]
+  },
+  {
+    "sku": "LVEB-LAN-HO-DIEP-1",
+    "name": "Chậu lan hồ điệp 1 cành",
+    "description": "Chậu lan hồ điệp 1 cành, chậu gốm trắng. Hợp quà khai trương.",
+    "retailPrice": 650000,
+    "stock": 10,
+    "images": [
+      "https://example.com/pilot-anh-thay-the/lveb-lan-ho-diep-1.jpg"
+    ]
+  },
+  {
+    "sku": "LVEB-GIO-HOA-MINI",
+    "name": "Giỏ hoa mix mini",
+    "description": "Giỏ hoa mix màu mini cắm sẵn, kèm thiệp. Giao hoả tốc trong ngày.",
+    "retailPrice": 380000,
+    "stock": 12,
+    "images": [
+      "https://example.com/pilot-anh-thay-the/lveb-gio-hoa-mini.jpg"
+    ]
+  },
+  {
+    "sku": "LVEB-HOA-CUOI-CAM",
+    "name": "Hoa cưới cầm tay",
+    "description": "Hoa cưới cầm tay phối hoa hồng và baby, đặt trước theo ngày.",
+    "retailPrice": 520000,
+    "stock": 6,
+    "images": [
+      "https://example.com/pilot-anh-thay-the/lveb-hoa-cuoi-cam.jpg"
+    ]
+  },
+  {
+    "sku": "LVEB-KE-HOA-KHAI-TRUONG",
+    "name": "Kệ hoa chúc mừng khai trương",
+    "description": "Kệ hoa chúc mừng khai trương cao 1,2m kèm băng rôn chữ chúc.",
+    "retailPrice": 950000,
+    "stock": 6,
+    "images": [
+      "https://example.com/pilot-anh-thay-the/lveb-ke-hoa-khai-truong.jpg"
+    ]
+  },
+  {
+    "sku": "LVEB-HOA-TANG-ME",
+    "name": "Bó hoa cẩm chướng tặng mẹ",
+    "description": "Bó hoa cẩm chướng 15 bông tặng mẹ, gói giấy kèm thiệp.",
+    "retailPrice": 320000,
+    "stock": 12,
+    "images": [
+      "https://example.com/pilot-anh-thay-the/lveb-hoa-tang-me.jpg"
+    ]
+  }
+]

@@ -49,6 +49,16 @@ export function validatePilotItems(zone: PilotZone, items: readonly PilotItemInp
   return errs;
 }
 
+/** Món còn dùng ảnh giữ chỗ (example.com) hoặc chữ B2B ("sỉ"): chỉ được dry-run, phải thay trước khi ghi vào DB (`--apply`). Trả mã SKU kèm lý do. */
+export function pilotApplyBlockers(items: readonly PilotItemInput[]): string[] {
+  const out: string[] = [];
+  for (const it of items) {
+    if (it.images.some((u) => /^https:\/\/([^/]*\.)?example\.(com|org|net)(\/|$)/i.test(u))) out.push(`${it.sku}: còn ảnh giữ chỗ (example.com), thay ảnh thật trước khi ghi DB.`);
+    if (/(^|[^\p{L}])sỉ([^\p{L}]|$)/iu.test(`${it.name} ${it.description}`)) out.push(`${it.sku}: tên/mô tả còn chữ "sỉ", đây là gian hàng bán lẻ B2C.`);
+  }
+  return out;
+}
+
 export interface PilotPlan {
   zone: PilotZone;
   storefront: { slug: string; type: 'MERCHANT'; isPartner: true; isPublished: false; title: string; warehouseCity: string };

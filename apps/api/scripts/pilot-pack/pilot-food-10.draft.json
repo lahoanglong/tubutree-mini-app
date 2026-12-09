@@ -1,0 +1,102 @@
+[
+  {
+    "sku": "CDL-TOM-THE-500",
+    "name": "Tôm thẻ tươi sạch 500g",
+    "description": "Tôm thẻ tươi đã sơ chế, đóng khay 500g, giữ lạnh. Dùng nấu canh, rang, hấp cho bữa cơm gia đình.",
+    "retailPrice": 185000,
+    "stock": 40,
+    "images": [
+      "https://example.com/pilot-anh-thay-the/cdl-tom-the-500.jpg"
+    ]
+  },
+  {
+    "sku": "CDL-MUC-ONG-500",
+    "name": "Mực ống làm sạch 500g",
+    "description": "Mực ống đã làm sạch, đóng khay 500g, giữ lạnh. Xào, nướng hoặc hấp đều ngon.",
+    "retailPrice": 165000,
+    "stock": 30,
+    "images": [
+      "https://example.com/pilot-anh-thay-the/cdl-muc-ong-500.jpg"
+    ]
+  },
+  {
+    "sku": "CDL-CA-BASA-500",
+    "name": "Phi lê cá basa 500g",
+    "description": "Phi lê cá basa cắt sẵn, đóng túi 500g, giữ đông. Chiên, kho hoặc nấu canh chua.",
+    "retailPrice": 78000,
+    "stock": 50,
+    "images": [
+      "https://example.com/pilot-anh-thay-the/cdl-ca-basa-500.jpg"
+    ]
+  },
+  {
+    "sku": "CDL-THIT-BA-ROI-500",
+    "name": "Thịt ba rọi heo 500g",
+    "description": "Thịt ba rọi heo tươi cắt miếng, khay 500g, giữ lạnh. Kho tiêu, nướng hoặc luộc.",
+    "retailPrice": 95000,
+    "stock": 40,
+    "images": [
+      "https://example.com/pilot-anh-thay-the/cdl-thit-ba-roi-500.jpg"
+    ]
+  },
+  {
+    "sku": "CDL-CA-CHUA-1KG",
+    "name": "Cà chua đỏ 1kg",
+    "description": "Cà chua đỏ chín tự nhiên, túi 1kg. Nấu canh, làm sốt hoặc ăn sống.",
+    "retailPrice": 32000,
+    "stock": 60,
+    "images": [
+      "https://example.com/pilot-anh-thay-the/cdl-ca-chua-1kg.jpg"
+    ]
+  },
+  {
+    "sku": "CDL-RAU-MUONG-300",
+    "name": "Rau muống sạch 300g",
+    "description": "Rau muống cắt khúc, rửa sơ, bó 300g, giữ mát. Xào tỏi hoặc luộc.",
+    "retailPrice": 15000,
+    "stock": 80,
+    "images": [
+      "https://example.com/pilot-anh-thay-the/cdl-rau-muong-300.jpg"
+    ]
+  },
+  {
+    "sku": "CDL-TRUNG-GA-10",
+    "name": "Trứng gà ta hộp 10 quả",
+    "description": "Trứng gà ta hộp 10 quả, đóng hộp xốp chống vỡ.",
+    "retailPrice": 42000,
+    "stock": 70,
+    "images": [
+      "https://example.com/pilot-anh-thay-the/cdl-trung-ga-10.jpg"
+    ]
+  },
+  {
+    "sku": "CDL-GAO-ST25-2KG",
+    "name": "Gạo ST25 túi 2kg",
+    "description": "Gạo ST25 thơm dẻo, túi 2kg, đóng gói kín.",
+    "retailPrice": 78000,
+    "stock": 45,
+    "images": [
+      "https://example.com/pilot-anh-thay-the/cdl-gao-st25-2kg.jpg"
+    ]
+  },
+  {
+    "sku": "CDL-NUOC-MAM-500",
+    "name": "Nước mắm cá cơm 500ml",
+    "description": "Nước mắm cá cơm truyền thống chai 500ml, vị đậm đà.",
+    "retailPrice": 58000,
+    "stock": 60,
+    "images": [
+      "https://example.com/pilot-anh-thay-the/cdl-nuoc-mam-500.jpg"
+    ]
+  },
+  {
+    "sku": "CDL-HANH-TAY-1KG",
+    "name": "Hành tây vàng 1kg",
+    "description": "Hành tây vàng củ chắc, túi 1kg, để được lâu.",
+    "retailPrice": 28000,
+    "stock": 60,
+    "images": [
+      "https://example.com/pilot-anh-thay-the/cdl-hanh-tay-1kg.jpg"
+    ]
+  }
+]
