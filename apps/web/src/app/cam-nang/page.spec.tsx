@@ -94,12 +94,14 @@ describe('/cam-nang — dải chủ đề', () => {
   it('mỗi chủ đề có bài là một ô link tới /cam-nang/chu-de/<slug> kèm số bài; chủ đề rỗng không có ô; "Bài mới" đứng dưới dải', async () => {
     serve([topic('me-va-be', 'Mẹ & bé', 3), topic('mua-lanh', 'Mùa lạnh', 0), topic('song-xanh', 'Sống xanh', 1)]);
     const box = await render();
-    const tiles = [...box.querySelectorAll('[data-testid="guide-topic-tile"]')];
+    const tiles = [...box.querySelectorAll('[data-testid="guide-topic-pill"]')];
     expect(tiles.map((t) => t.getAttribute('href'))).toEqual(['/cam-nang/chu-de/me-va-be', '/cam-nang/chu-de/song-xanh']);
     expect(tiles[0]!.textContent).toContain('Mẹ & bé');
-    expect(tiles[0]!.textContent).toContain('3 bài');
+    expect(tiles[0]!.textContent).toContain('3');
+    // Hàng pill: "Tất cả" đang chọn đứng đầu, không còn tiêu đề "Chủ đề" riêng.
+    expect(box.querySelector('[data-testid="guide-topics"] [aria-current="page"]')!.textContent).toBe('Tất cả');
     const headings = [...box.querySelectorAll('h2')].map((h) => h.textContent);
-    expect(headings).toEqual(['Chủ đề', 'Bài mới']);
+    expect(headings).toEqual(['Bài mới']);
     expect(box.querySelector('[data-testid="guide-topics"]')!.compareDocumentPosition(box.querySelector('[data-testid="article-card"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
