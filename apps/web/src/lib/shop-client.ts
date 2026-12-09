@@ -28,6 +28,8 @@ import { cartStorefrontSlug } from './cart-key';
 export interface CartLine {
   /** Dòng của gian hàng hoa La Vie Est Belle (máy chủ đánh dấu theo gian hàng). */
   flowerLine?: boolean;
+  /** Dòng Thực phẩm Chợ Deli (máy chủ đánh dấu theo SKU CDL-, thương hiệu hoặc gian hàng). */
+  foodLine?: boolean;
   id: string;
   /** Sản phẩm của dòng: mã gắn riêng cho sản phẩm khác thì bảng chọn mã báo "Chỉ áp cho …" ngay cả khi chưa có xem trước. API cũ chưa trả. */
   productId?: string;

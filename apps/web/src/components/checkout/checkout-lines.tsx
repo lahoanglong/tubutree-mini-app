@@ -21,7 +21,7 @@ import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 /** Đang tính lại báo giá: giữ số cũ nhưng mờ đi. */
 export const RECALC_DIM = 'opacity-50';
 
-export type CheckoutLineView = Pick<CartLine, 'id' | 'productName' | 'variationName' | 'quantity' | 'unitPrice' | 'total' | 'thumbnail' | 'flowerLine' | 'foodLine'>;
+export type CheckoutLineView = Pick<CartLine, 'id' | 'productName' | 'variationName' | 'quantity' | 'unitPrice' | 'total' | 'thumbnail'> & Partial<Pick<CartLine, 'flowerLine' | 'foodLine'>>;
 
 /** Không có dòng lỗi nào (thanh toán không đăng nhập: giỏ lỗi thì máy chủ trả lỗi chung). */
 export const NO_LINE_FIX: LineFixView = { problems: {}, pendingIds: [], errorFor: null, errorText: null, onFix: () => undefined };
