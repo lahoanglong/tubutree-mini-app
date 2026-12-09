@@ -41,7 +41,7 @@ function VerticalShelf({ spec }: { spec: VerticalShelfSpec }) {
   if (!q.isLoading && items.length === 0) return null;
   return (
     <section aria-label={spec.title} data-testid="home-vertical-shelf" data-shelf={spec.id} style={{ marginTop: 'var(--space-block)' }}>
-      <SectionHeader title={spec.title} action={{ to: spec.seeAll }} />
+      <SectionHeader title={spec.title} subtitle={spec.note} action={{ to: spec.seeAll }} />
       <ScrollRow label={`${spec.title}, vuốt ngang để xem thêm`} arrows className={SHELF_SCROLL}>
         {q.isLoading ? (
           <div aria-hidden="true" className={SHELF_TRACK}>
@@ -58,7 +58,7 @@ function VerticalShelf({ spec }: { spec: VerticalShelfSpec }) {
             {items.map((p, i) => (
               <li key={p.id} className={SHELF_CELL}>
                 <div className="min-w-0 flex-1">
-                  <ProductCard product={p} variant="rank" imageSizes={RANK_SHELF_IMAGE_SIZES} shelf={`home.${spec.id}`} position={i + 1} />
+                  <ProductCard product={p} variant="rank" imageSizes={RANK_SHELF_IMAGE_SIZES} shelf={`home.${spec.id}`} position={i + 1} note={spec.cardNote} />
                 </div>
               </li>
             ))}

@@ -27,12 +27,12 @@ export function serviceGridCells(cfg: Pick<PublicConfig, 'zoneCards' | 'flowerZo
   const flower = cfg.flowerZoneEnabled === true;
   return [
     food
-      ? { id: 'food', label: 'Thực phẩm', ariaLabel: 'Thực phẩm giao bởi Chợ Deli', href: '/thuc-pham', tint: 'sage' }
+      ? { id: 'food', label: 'Thực phẩm', ariaLabel: 'Thực phẩm giao bởi Chợ Deli, chỉ giao TP.HCM, nay đặt mai giao', href: '/thuc-pham', tint: 'sage' }
       : opts.flashLive === false
         ? { id: 'subscription', label: 'Định kỳ', ariaLabel: 'Định kỳ: giao định kỳ tiết kiệm', href: HOME_ECOSYSTEM_PILLARS.find((p) => p.id === 'subscription')!.webHref, tint: 'sage' }
         : { id: 'flash', label: 'Giờ vàng', ariaLabel: 'Giờ vàng giá tốt theo giờ', href: '/gio-vang', tint: 'amber' },
     flower
-      ? { id: 'flower', label: 'Hoa tươi', ariaLabel: 'Hoa tươi và quà tặng', href: '/hoa-tuoi', tint: 'rose' }
+      ? { id: 'flower', label: 'Hoa tươi', ariaLabel: 'Hoa tươi và quà tặng, chỉ giao TP.HCM, giao hỏa tốc trong ngày', href: '/hoa-tuoi', tint: 'rose' }
       : { id: 'groupBuy', label: 'Mua chung', ariaLabel: 'Mua chung rủ bạn giảm sâu', href: '/mua-chung', tint: 'sky' },
     { id: 'enzyme', label: 'Enzyme', ariaLabel: 'Enzyme: sản phẩm làm sạch từ enzyme', href: '/san-pham?q=enzyme', tint: 'forest' },
     { id: 'guides', label: 'Cẩm nang', ariaLabel: 'Cẩm nang sống xanh', href: '/cam-nang', tint: 'sage' },

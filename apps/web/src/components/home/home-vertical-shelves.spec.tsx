@@ -57,6 +57,15 @@ describe('HomeVerticalShelves (kệ lướt ngang theo mảng)', () => {
     expect(c.querySelector('a[href="/thuc-pham"]')).not.toBeNull();
     expect(c.querySelector('a[href="/hoa-tuoi"]')).not.toBeNull();
   });
+  it('kệ Thực phẩm và Hoa ghi rõ luật giao hàng ở tiêu đề kệ và ở từng thẻ món; kệ Enzyme không ghi', async () => {
+    mocks.cfg = { zoneCards: [{ key: 'food', slug: 'cho-deli' }], flowerZoneEnabled: true };
+    const c = await mount();
+    const by = (id: string) => c.querySelector(`[data-shelf="${id}"]`)!;
+    expect(by('food').textContent).toContain('Chỉ giao TP.HCM · Nay đặt, mai giao');
+    expect(by('flower').textContent).toContain('Chỉ giao TP.HCM · Giao hỏa tốc trong ngày');
+    expect(by('food').textContent!.split('Chỉ giao TP.HCM').length - 1).toBeGreaterThan(2);
+    expect(by('enzyme').textContent).not.toContain('Chỉ giao TP.HCM');
+  });
   it('kệ không có món (tải xong rỗng) hoặc lỗi: không vẽ gì cho kệ đó, không làm hỏng kệ khác', async () => {
     mocks.cfg = { zoneCards: [{ key: 'food', slug: 'cho-deli' }] };
     mocks.get.mockImplementation(async (_p: string, o?: { query?: Record<string, unknown> }) => {

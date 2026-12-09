@@ -47,6 +47,7 @@ import { HomeStories } from './home-stories';
 import { ShortcutGrid } from './shortcut-grid';
 import { SuggestFeed } from './suggest-feed';
 import { HomeGuides } from './home-guides';
+import { HomeGameRow } from './home-game-row';
 import { HomeVerticalShelves } from './home-vertical-shelves';
 import { useHomeTodoQueries } from './todo-strip';
 import { HomeSettlingSkeleton } from './home-settling';
@@ -256,6 +257,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
         {/* Khối Game: Quiz đoán nhanh nhận Điểm Xanh (trước đây chỉ chen trong lưới Gợi ý vài ngày); điểm danh và Vườn Xanh ở lưới 8 icon phía trên. */}
         <div data-testid="home-game-block" style={{ marginTop: 'var(--space-block)' }}>
           <HomeQuizCard />
+          <HomeGameRow />
         </div>
         <HomeVerticalShelves />
         <HomeGuides />

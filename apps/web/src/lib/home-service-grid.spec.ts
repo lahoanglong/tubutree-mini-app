@@ -11,6 +11,10 @@ describe('serviceGridCells (lưới 8 icon dịch vụ nhanh 2x4)', () => {
     expect(cells.map((c) => c.id)).toEqual(['food', 'flower', 'enzyme', 'guides', 'garden', 'refill', 'combo', 'voucher']);
     expect(cells.map((c) => c.href)).toEqual(['/thuc-pham', '/hoa-tuoi', '/san-pham?q=enzyme', '/cam-nang', '/vuon-xanh', '/tiet-kiem-refill', expect.any(String), expect.any(String)]);
   });
+  it('ô Thực phẩm và Hoa đọc rõ "chỉ giao TP.HCM" trong tên truy cập (luật giao hàng của chủ), vẫn bắt đầu bằng chữ nhìn thấy', () => {
+    const cells = serviceGridCells({ zoneCards: [{ key: 'food', slug: 'a' }], flowerZoneEnabled: true });
+    for (const id of ['food', 'flower']) expect(cells.find((c) => c.id === id)!.ariaLabel).toMatch(/chỉ giao TP\.HCM/i);
+  });
   it('khu tắt cờ thì ô đó nhường chỗ cho lối khác (vẫn đủ 8 ô, không ô chết): Thực phẩm → Giờ vàng, Hoa → Mua chung', () => {
     const cells = serviceGridCells({});
     expect(cells).toHaveLength(8);
