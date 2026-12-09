@@ -1,7 +1,6 @@
 'use client';
 
 // Nguồn: apps/miniapp/src/components/ui/product-card.tsx
-import { ZONE_HCM_ONLY_LABEL, productZoneFlags, zonesInCart } from '@tubutree/shared-types';
 import { useContext, type ReactNode } from 'react';
 import { pickCardFlash, productCardView, type CardVariant } from '@tubutree/app-core/commerce/product-card-view';
 import { fillTileCopy } from '@tubutree/app-core/commerce/tile-copy';
@@ -130,10 +129,12 @@ export function ProductCard({
   const priced = memberApplies ? withMemberPrice(view, member) : view;
   // Hàng Thực phẩm Chợ Deli / Hoa chỉ giao TP.HCM (chủ chốt 09/12): thẻ chưa có nhãn nào thì mượn khe nhãn để nói rõ, nhãn khác (giảm giá, Giờ vàng...) giữ ưu tiên.
   // Chỉ web: Mini giữ gọn trong ngân sách ZMP.
-  const zoneFlags = productZoneFlags({ slug: product.slug, brand: product.brand });
+  // Viết gọn tại chỗ (không nhập `productZoneFlags` của shared-types: thẻ nằm trong JS lần đầu của Trang chủ, mỗi byte tính vào ngân sách). Cùng luật: slug lveb-/cdl-
+  // (hoa, thực phẩm gian hàng thử nghiệm) hoặc thương hiệu Chodeli; chữ nhãn = ZONE_HCM_ONLY_LABEL.
+  const zoneOnly = /^(lveb|cdl)-./i.test(product.slug) || product.brand?.trim().toLowerCase() === 'chodeli';
   const shownView =
-    priced.label === null && (variant === 'grid' || variant === 'rail-md') && priced.stock !== 'out' && zonesInCart([zoneFlags]).length > 0
-      ? { ...priced, label: { kind: 'combo' as const, text: ZONE_HCM_ONLY_LABEL, spoken: ZONE_HCM_ONLY_LABEL } }
+    priced.label === null && (variant === 'grid' || variant === 'rail-md') && priced.stock !== 'out' && zoneOnly
+      ? { ...priced, label: { kind: 'combo' as const, text: 'Chỉ giao TP.HCM', spoken: 'Chỉ giao TP.HCM' } }
       : priced;
 
   const overlay =
