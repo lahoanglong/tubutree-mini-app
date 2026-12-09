@@ -19,6 +19,10 @@ const ZONE_HIDE_KEYS: readonly string[] = [...ZONE_NAMES, ...ZONE_HIDE_ONLY_NAME
 /** Khu Hoa & Quà tặng (La Vie Est Belle): cờ riêng, mặc định tắt. Chỉ boolean true thật mới bật. */
 export const ZONE_FLOWER_ENABLED_KEY = 'zones.flower_enabled';
 export const ZONE_CUTOFF_KEY = 'zones.cutoff_time';
+/** Công tắc luật "Thực phẩm và Hoa chỉ giao TP.HCM" ở báo giá và đặt đơn (mặc định BẬT: tắt là cho giao ngoài khu, chỉ dùng khi chủ mở rộng vùng giao). */
+export const ZONE_HCM_ONLY_ENABLED_KEY = 'zones.hcm_only_enabled';
+/** Phường bị loại khỏi khu giao dù mã tỉnh là 79 (Bình Dương cũ, Bà Rịa-Vũng Tàu cũ): danh sách mã phường hoặc tên phường. */
+export const ZONE_HCM_EXCLUDED_WARDS_KEY = 'zones.hcm_excluded_wards';
 /** Giao diện Fresh-Market + nhãn "Giao bởi Chợ Deli" của khu thực phẩm: tắt mặc định, chỉ có tác dụng khi `zones.enabled` cũng bật. */
 export const ZONE_FOOD_ENABLED_KEY = 'zones.food_enabled';
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -51,6 +55,16 @@ export const ZONE_JSON_RULES: Record<string, (value: unknown) => string | null> 
     for (const [k, v] of Object.entries(value)) {
       if (!ZONE_HIDE_KEYS.includes(k)) return `khoá lạ "${k}": chỉ nhận ${ZONE_HIDE_KEYS.join(', ')}`;
       if (idsOf(v) === null) return `"${k}" phải là mã gian hàng (chữ, số, gạch, tối đa 64 ký tự) hoặc danh sách tối đa ${MAX_PER_ZONE} mã, hoặc để trống`;
+    }
+    return null;
+  },
+  [ZONE_HCM_ONLY_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+  [ZONE_HCM_EXCLUDED_WARDS_KEY]: (value) => {
+    if (!Array.isArray(value) || value.length > 500) return 'phải là danh sách (tối đa 500) mã phường hoặc tên phường';
+    for (const v of value) {
+      if (typeof v !== 'string' || v.trim() === '' || v.length > 80) return 'mỗi mục phải là chữ không rỗng, tối đa 80 ký tự';
+      // Chuỗi dạng mã (bắt đầu 84_VN) phải đúng mã phường của TP.HCM (84_VN79 + số): sai khuôn thì không khớp phường nào và luật im lặng cho giao.
+      if (/^84_?VN/i.test(v.trim()) && !/^84_?VN_?79_?\d+$/i.test(v.trim())) return `"${v}" không phải mã phường của tỉnh 79 (dạng 84_VN7926740)`;
     }
     return null;
   },

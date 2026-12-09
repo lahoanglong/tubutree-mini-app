@@ -1,0 +1,106 @@
+/**
+ * Luật giao hàng của hai khu Thực phẩm (Chợ Deli) và Hoa tươi (La Vie Est Belle): phần thuần dùng chung cho API, Mini App và web.
+ * Chủ chốt 09/12: cả hai khu CHỈ giao TP.HCM; Thực phẩm đặt hôm nay giao ngày mai; Hoa có giao hỏa tốc trong ngày. Không đọc đồng hồ, mạng, DB.
+ */
+
+/** Mã lỗi 400 khi giỏ có hàng của khu mà địa chỉ giao không thuộc TP.HCM; client dựa vào mã này để mời đổi địa chỉ. */
+export const ZONE_HCM_ONLY_CODE = 'ZONE_HCM_ONLY';
+export const ZONE_HCM_ONLY_LABEL = 'Chỉ giao TP.HCM';
+export const FOOD_NEXT_DAY_LABEL = 'Đặt hôm nay, giao ngày mai';
+export const FLOWER_SAME_DAY_LABEL = 'Giao hỏa tốc trong ngày';
+
+export type DeliveryZone = 'food' | 'flower';
+
+export const ZONE_LABEL: Readonly<Record<DeliveryZone, string>> = { food: 'Thực phẩm Chợ Deli', flower: 'Hoa tươi La Vie Est Belle' };
+
+/** Mã tỉnh TP.HCM trong sổ địa chỉ (cũng gặp dạng `84_VN79`). */
+export const HCM_PROVINCE_CODE = '79';
+
+/** Giờ chốt đơn Thực phẩm do chủ chốt 09/12 (giờ Việt Nam): đặt trước giờ này giao ngày mai, quá giờ thì cộng thêm một ngày. */
+export const FOOD_CUTOFF_DEFAULT = '21:00';
+
+/**
+ * Mã tỉnh 79 sau sáp nhập 2025 còn gồm Bình Dương cũ và Bà Rịa-Vũng Tàu cũ (kể cả Côn Đảo), nơi hai khu KHÔNG giao (chủ chốt 09/12: chỉ TP.HCM cũ,
+ * gồm TP. Thủ Đức). Danh mục phường không cho biết tỉnh cũ nên ranh giới do cấu hình `zones.hcm_excluded_wards` (mã phường hoặc tên phường) quyết định;
+ * riêng Côn Đảo luôn bị loại vì tên không nhầm với phường nào của TP.HCM cũ.
+ */
+export const HCM_ALWAYS_EXCLUDED_WARD_NAMES: readonly string[] = ['con dao'];
+
+const fold = (v: string | null | undefined): string =>
+  (v ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase()
+    .replace(/[.,]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+export interface HcmAddressInput {
+  provinceCode?: string | null;
+  province?: string | null;
+  wardCode?: string | null;
+  ward?: string | null;
+}
+
+/**
+ * Địa chỉ thuộc khu giao của hai khu: tỉnh là TP.HCM (ưu tiên mã tỉnh, thiếu mã mới xét tên) VÀ phường không nằm trong danh sách loại
+ * (`excludedWards`: mã phường chính xác, hoặc tên phường bỏ dấu; tên chỉ khớp nguyên cụm, không khớp một phần).
+ */
+export function isHcmAddress(a: HcmAddressInput, excludedWards: readonly string[] = []): boolean {
+  const code = (a.provinceCode ?? '').trim();
+  const provinceOk = code
+    ? new RegExp(`(^|\\D)${HCM_PROVINCE_CODE}$`).test(code)
+    : /^(thanh pho |tp ?)?(ho chi minh|hcm|hochiminh)( city)?$/.test(fold(a.province)) || fold(a.province) === 'sai gon';
+  if (!provinceOk) return false;
+  const wardCode = (a.wardCode ?? '').trim();
+  const wardName = fold(a.ward);
+  const bare = (v: string) => v.replace(/^(phuong|p|xa|x|dac khu|thi tran|tt) /, '');
+  const bareWard = bare(wardName);
+  const excluded = new Set(excludedWards.map((w) => bare(fold(w))).filter(Boolean));
+  // Mã phường so sau khi chuẩn hoá (hoa, bỏ gạch dưới): danh mục ghi "84_VN7926740", ví dụ viết tay hay gặp "84_VN79_26740".
+  const canonCode = (v: string) => v.trim().toUpperCase().replace(/_/g, '');
+  if (wardCode && excludedWards.some((w) => /^84_?VN/i.test(w.trim()) && canonCode(w) === canonCode(wardCode))) return false;
+  if (bareWard && excluded.has(bareWard)) return false;
+  return !HCM_ALWAYS_EXCLUDED_WARD_NAMES.some((n) => wardName === n || bareWard === n || wardName.endsWith(` ${n}`));
+}
+
+/** Khu của một dòng giỏ theo cờ máy chủ gắn (dòng hoa theo gian hàng thật, dòng thực phẩm theo SKU Chợ Deli); null = hàng thường giao toàn quốc. */
+export function zoneOfLine(line: { flowerLine?: boolean; foodLine?: boolean }): DeliveryZone | null {
+  if (line.flowerLine) return 'flower';
+  if (line.foodLine) return 'food';
+  return null;
+}
+
+/** Các khu có hàng trong giỏ, theo thứ tự cố định (food rồi flower). */
+export function zonesInCart(lines: readonly { flowerLine?: boolean; foodLine?: boolean }[]): DeliveryZone[] {
+  const set = new Set<DeliveryZone>();
+  for (const l of lines) {
+    const z = zoneOfLine(l);
+    if (z) set.add(z);
+  }
+  return (['food', 'flower'] as const).filter((z) => set.has(z));
+}
+
+/** Lời báo khi giao ngoài TP.HCM: nói rõ khu nào, và cách gỡ (đổi địa chỉ HCM, hoặc bỏ hàng khu đó, mua Gia dụng Xanh giao toàn quốc). */
+export function zoneHcmOnlyMessage(zones: readonly DeliveryZone[]): string {
+  const names = zones.map((z) => ZONE_LABEL[z]).join(' và ');
+  return `${names} chỉ giao trong TP.HCM. Bạn chọn địa chỉ ở TP.HCM, hoặc bỏ hàng này khỏi giỏ để đặt hàng giao toàn quốc nhé.`;
+}
+
+/**
+ * Dòng chữ lịch giao cho khách theo khu có trong giỏ. Thực phẩm: đặt trước giờ chốt thì giao ngày mai, quá giờ chốt thì nói rõ giao ngày kia.
+ * Hoa: giao hỏa tốc trong ngày hoặc chọn ngày giờ. `cutoff` HH:MM giờ Việt Nam; `nowHour`/`nowMinute` là giờ Việt Nam hiện tại.
+ */
+export function zoneDeliveryNotes(zones: readonly DeliveryZone[], opts: { cutoff?: string | null; vnMinutes?: number } = {}): string[] {
+  const notes: string[] = [];
+  if (zones.length > 0) notes.push(ZONE_HCM_ONLY_LABEL);
+  if (zones.includes('food')) {
+    const cutoff = /^\d{2}:\d{2}$/.test(opts.cutoff ?? '') ? (opts.cutoff as string) : FOOD_CUTOFF_DEFAULT;
+    const [h, m] = cutoff.split(':').map(Number) as [number, number];
+    const past = typeof opts.vnMinutes === 'number' && opts.vnMinutes >= h * 60 + m;
+    notes.push(past ? `Thực phẩm: đã quá giờ chốt ${cutoff}, giao ngày kia` : `Thực phẩm: đặt trước ${cutoff} hôm nay, giao ngày mai`);
+  }
+  if (zones.includes('flower')) notes.push('Hoa tươi: giao hỏa tốc trong ngày (2–4 giờ) hoặc chọn ngày, giờ tặng');
+  return notes;
+}

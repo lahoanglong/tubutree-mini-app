@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException, Optional, Logger } from '@nestjs/common';
 import { COUPON_SOURCE_MEMBER_AUTO } from './coupon-source';
 import type { Prisma } from '@prisma/client';
-import { CART_WAITING_ENABLED_KEY, FLOWER_STOREFRONT_SLUG, cartLineStock, strikePrice, type QuantityTier } from '@tubutree/shared-types';
+import { CART_WAITING_ENABLED_KEY, FLOWER_STOREFRONT_SLUG, cartLineStock, isChodeliProduct, strikePrice, type QuantityTier } from '@tubutree/shared-types';
 import { applyQuantityTiers, effectiveQuantityTiers, loadDefaultQuantityTiers } from '../pricing/quantity-tiers';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CouponMinOrderError, CouponsService, normalizeCouponCode, type CouponUserFacts } from '../coupons/coupons.service';
@@ -15,6 +15,7 @@ import { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import { ComboService, goodsAfterComboOf, type ComboGroup } from '../storefront/combo.service';
 import { applyGreenBox, comboKeyIds, greenBoxLineOf, greenBoxSummary, loadGreenBoxSettings, yieldGreenBoxToCoupon } from '../bundles/green-box';
 import type { CartComboGroup } from '@tubutree/shared-types';
+import { CHODELI_STOREFRONT_ID_KEY } from '../integrations/chodeli/chodeli-flags';
 import { resolvePublishedStorefront } from '../storefront/resolve-storefront';
 import { loadPublicVisibility } from '../storefront/public-visibility';
 import { AffiliateService } from '../affiliate/affiliate.service';
@@ -64,6 +65,7 @@ const CART_ITEM_SELECT = {
     select: {
       productId: true,
       name: true,
+      sku: true,
       isActive: true,
       pancakeId: true,
       retailPrice: true,
@@ -75,6 +77,7 @@ const CART_ITEM_SELECT = {
           isActive: true,
           approvalStatus: true,
           name: true,
+          brand: true,
           slug: true,
           thumbnail: true,
           fulfilment: true,
@@ -254,6 +257,9 @@ export class CartService {
     const defaultQuantityTiers = selectedSellable.some((it) => it.variation.product.quantityTiers == null)
       ? await loadDefaultQuantityTiers(this.config)
       : [];
+    // Gian hàng nhận hàng Chợ Deli (cấu hình `food.chodeli_storefront_id`): hàng chủ gian hàng tự thêm qua cổng đối tác mang SKU MCH- và thương hiệu = tên gian hàng,
+    // nên không nhận ra bằng SKU/thương hiệu mà phải theo gian hàng thật, như dòng hoa.
+    const chodeliStorefrontId = selectedSellable.some((it) => it.variation.product.storefrontId) ? await this.config.get<unknown>(CHODELI_STOREFRONT_ID_KEY, '') : '';
     const rawLines = selectedSellable.map((it) => {
       const { unitPrice, flash, flashLimitNotice } = priceFlashLine(
         it.variation.salePrice ?? it.variation.retailPrice,
@@ -290,6 +296,11 @@ export class CartService {
         partnerOwned: isPartnerOwnedVariation(it.variation),
         // Dòng hoa theo GIAN HÀNG thật (cùng luật checkout `resolveFlowerShipment`), để web hiện ô giao hoa đúng dòng; không đoán theo slug sản phẩm.
         ...(fulfiller.kind === 'MERCHANT' && it.variation.product.storefront?.slug === FLOWER_STOREFRONT_SLUG ? { flowerLine: true as const } : {}),
+        // Dòng Thực phẩm Chợ Deli (SKU CDL- hoặc thương hiệu Chodeli): checkout chỉ giao TP.HCM. Máy chủ gắn, không tin client.
+        ...(isChodeliProduct({ brand: it.variation.product.brand, sku: it.variation.sku }) ||
+        (typeof chodeliStorefrontId === 'string' && chodeliStorefrontId !== '' && it.variation.product.storefrontId === chodeliStorefrontId)
+          ? { foodLine: true as const }
+          : {}),
         ...(quantityTiers.length > 0 ? { quantityTiers } : {}),
       };
     });

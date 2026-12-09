@@ -31,6 +31,8 @@ export interface CartLine {
   fulfiller?: LineFulfiller;
   /** Dòng của gian hàng hoa La Vie Est Belle: màn thanh toán hiện ô thiệp, người nhận, khung giờ giao. Chỉ có khi đúng là hoa. */
   flowerLine?: boolean;
+  /** Dòng Thực phẩm Chợ Deli: chỉ giao TP.HCM, đặt hôm nay giao ngày mai. Chỉ có khi đúng là hàng Chợ Deli. */
+  foodLine?: boolean;
   /** Bậc "Mua nhiều giảm sâu" của dòng (chỉ hàng Tubu có cấu hình bậc). */
   quantityTiers?: QuantityTier[];
   /** Số tiền dòng này được giảm từ bậc mua nhiều (0 nếu chưa đủ bậc hoặc đang Giờ vàng). */

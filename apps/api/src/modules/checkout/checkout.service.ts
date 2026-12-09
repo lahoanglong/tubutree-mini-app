@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { parseIdempotencyKey } from './idempotency-key';
 import { flowerMatchesPlaced, resolveFlowerShipment, withoutFlower } from './flower-checkout';
+import { assertZoneHcmOnly, loadZoneHcmPolicy } from './zone-delivery-rules';
 import { Prisma } from '@prisma/client';
 import {
   GIFT_WRAP_ENABLED_KEY,
@@ -1536,6 +1537,8 @@ export class CheckoutService {
     const firstOrderFromRead = prefetch(firstOrderFreeShipFrom(this.config, this.prisma, userId));
     const cart = await this.checkoutLines(userId, itemIds, flashLimitKeys);
     const couponCode = guest ? null : cart.couponCode;
+    // Thực phẩm Chợ Deli và Hoa La Vie Est Belle chỉ giao TP.HCM: chặn ở cả báo giá lẫn đặt đơn (cùng đi qua đây).
+    if (cart.items.some((l) => l.flowerLine || l.foodLine)) assertZoneHcmOnly(cart.items, address, await loadZoneHcmPolicy(this.config));
 
     // Thứ tự áp giảm TUẦN TỰ (mỗi mức trên phần còn lại) để KHÔNG giảm chồng và KHÔNG vượt
     // giá trị hàng (giữ invariant subtotal - tổng-giảm = goods):

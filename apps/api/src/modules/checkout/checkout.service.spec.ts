@@ -356,6 +356,41 @@ describe('CheckoutService.quote — số vòng chờ DB', () => {
   });
 });
 
+describe('CheckoutService — Thực phẩm Chợ Deli và Hoa chỉ giao TP.HCM', () => {
+  const foodCart = { ...CART, items: [{ ...CART.items[0]!, foodLine: true }] };
+  const flowerCart = { ...CART, items: [{ ...CART.items[0]!, flowerLine: true }] };
+  const HCM_ADDRESS = { ...ADDRESS, province: 'Thành phố Hồ Chí Minh', provinceCode: '84_VN79' };
+  const rejects = async (p: Promise<unknown>) => {
+    const e = (await p.then(
+      () => null,
+      (err: unknown) => err,
+    )) as { getResponse?: () => { code?: string; zones?: string[] } } | null;
+    return e?.getResponse?.();
+  };
+
+  it('báo giá giỏ thực phẩm giao Hà Nội: 400 code ZONE_HCM_ONLY, không tính tiền', async () => {
+    const { svc } = build({ cartData: foodCart as never });
+    expect(await rejects(svc.quote('u1', { addressId: 'addr1' } as never))).toMatchObject({ code: 'ZONE_HCM_ONLY', zones: ['food'] });
+  });
+
+  it('đặt đơn giỏ hoa giao Hà Nội: 400, không tạo đơn, không trừ ví', async () => {
+    const { svc, orderCreate } = build({ cartData: flowerCart as never, walletBalance: 1000, total: 100 });
+    expect(await rejects(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET' } as never, 'zone-key-key-123'))).toMatchObject({ code: 'ZONE_HCM_ONLY', zones: ['flower'] });
+    expect(orderCreate).not.toHaveBeenCalled();
+  });
+
+  it('giỏ thực phẩm giao TP.HCM: báo giá qua bình thường', async () => {
+    const { svc, prisma } = build({ cartData: foodCart as never });
+    (prisma.address.findUnique as jest.Mock).mockResolvedValue(HCM_ADDRESS);
+    await expect(svc.quote('u1', { addressId: 'addr1' } as never)).resolves.toHaveProperty('shipments');
+  });
+
+  it('giỏ hàng thường giao Hà Nội: vẫn qua (luật chỉ áp cho hai khu)', async () => {
+    const { svc } = build({});
+    await expect(svc.quote('u1', { addressId: 'addr1' } as never)).resolves.toHaveProperty('shipments');
+  });
+});
+
 describe('CheckoutService.placeOrder — Idempotency-Key (P-T2-513)', () => {
   it('khoá rỗng hoặc khoảng trắng: đơn tạo KHÔNG mang khoá (null), không tra đơn theo khoá rỗng', async () => {
     for (const raw of ['', '   ']) {

@@ -10,7 +10,8 @@ import { Sprout } from 'lucide-react';
 import { useQuery, useMutation, useMutationState, useQueryClient, useIsMutating } from '@tanstack/react-query';
 import { WASTE_QUERY_KEYS } from '@tubutree/app-core/api/waste';
 import { PICKUP_ATTACH_409_RE } from '@tubutree/app-core/pickup-attach-409';
-import type { QuotePendingGiftDTO } from '@tubutree/shared-types';
+import { ZONE_HCM_ONLY_CODE, type QuotePendingGiftDTO } from '@tubutree/shared-types';
+import { ZoneDeliveryNotes } from '@/components/zone/zone-delivery-notes';
 import { useAuth } from '@/lib/auth-context';
 import { rememberActiveOrder } from '@tubutree/app-core/home-todo-rows';
 import { browserStorage } from '@/lib/recently-viewed';
@@ -905,6 +906,8 @@ export default function CheckoutPage() {
           ? (placeErrorMessage ?? 'Đặt hàng thất bại.')
           : null);
   const addressOutdated = quoteQ.error instanceof ApiError && quoteQ.error.code === 'ADDRESS_OUTDATED';
+  // Thực phẩm Chợ Deli / Hoa chỉ giao TP.HCM: thử lại không đổi được gì, khách phải đổi địa chỉ.
+  const zoneHcmOnly = quoteQ.error instanceof ApiError && quoteQ.error.code === ZONE_HCM_ONLY_CODE;
   const barNote = barError ? null : (checkoutPlaceHint({ hasAddress: !!addressId, quoteFailed: quoteQ.isError, addressOutdated }) ?? (hasLineProblem ? fillCopy('checkout.fixLinesHint') : null));
 
   return (
@@ -1085,6 +1088,8 @@ export default function CheckoutPage() {
               </div>
             )}
           </section>
+
+          <ZoneDeliveryNotes lines={checkoutItems} className="order-6 md:order-none" />
 
           {hasFlowerLines && (
             <section data-flower-fields data-mini-block="flower" className={`${MINI_BAND} order-7 md:order-none`}>
@@ -1334,10 +1339,12 @@ export default function CheckoutPage() {
             <p className={`mt-2 ${ui.error}`}>
               {quoteQ.error instanceof ApiError && quoteQ.error.code === 'ADDRESS_OUTDATED'
                 ? `${loadErrorText(quoteQ.error)} Hãy bấm Sửa ở địa chỉ đó để chọn lại tỉnh/phường, hoặc thêm địa chỉ mới.`
-                : pickup.applied && quoteQ.error instanceof ApiError && quoteQ.error.status === 400
-                  ? loadErrorText(quoteQ.error)
-                  : 'Không tính được phí vận chuyển và tổng tiền.'}{' '}
-              <InlineRetry onRetry={() => quoteQ.refetch()} />
+                : zoneHcmOnly
+                  ? `${loadErrorText(quoteQ.error)} Hãy bấm Sửa ở địa chỉ đó hoặc chọn địa chỉ ở TP.HCM.`
+                  : pickup.applied && quoteQ.error instanceof ApiError && quoteQ.error.status === 400
+                    ? loadErrorText(quoteQ.error)
+                    : 'Không tính được phí vận chuyển và tổng tiền.'}{' '}
+              {!zoneHcmOnly && <InlineRetry onRetry={() => quoteQ.refetch()} />}
             </p>
           )}
           {cartQ.isError && (

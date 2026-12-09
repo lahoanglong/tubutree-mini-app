@@ -1,3 +1,4 @@
+import { assertZoneHcmOnly, loadZoneHcmPolicy, zoneLinesOfOrder } from '../checkout/zone-delivery-rules';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { safeErrorText } from '../../common/prisma-log-safe';
 import type { Order, Prisma } from '@prisma/client';
@@ -85,6 +86,11 @@ export class OrderCustomerEditService {
     if (precheck.kind === 'NOOP') return this.result(order, ORDER_EDIT_MAX - (await countCustomerEdits(this.prisma, order.id)));
     // Kiểm địa giới trên đúng địa chỉ khách gửi (không chỉ khi khác đơn lúc đọc): lần sửa song song có thể đổi ảnh chụp trước khi ta lấy khoá.
     if (input.address) await assertDeliverableAddress(this.geo, input.address);
+    // Đơn có Thực phẩm/Hoa: địa chỉ mới (kể cả đổi phường trong cùng tỉnh) vẫn phải nằm trong khu giao TP.HCM, như lúc đặt.
+    if (input.address) {
+      const zoneLines = await zoneLinesOfOrder(this.prisma, this.config, order.id);
+      if (zoneLines.length > 0) assertZoneHcmOnly(zoneLines, input.address, await loadZoneHcmPolicy(this.config));
+    }
     if (order.pancakeOrderId) await this.precheckPancake(order);
 
     const outcome = await this.prisma.$transaction(async (tx): Promise<TxOutcome> => {

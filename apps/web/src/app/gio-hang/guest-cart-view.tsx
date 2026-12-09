@@ -104,7 +104,9 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
   const ship =
     sq && sq.shippingFee !== null && sq.total !== null
       ? { feeLabel: 'Phí vận chuyển', feeText: sq.shippingFee === 0 ? fillCopy('cart.shipEstimateFree') : formatVnd(sq.shippingFee), free: sq.shippingFee === 0, totalLabel: 'Tổng cộng', total: sq.total }
-      : cartShippingView(shipQ.estimate, { goodsNet, freeshipReached, stale: shipQ.stale });
+      : sq?.zoneHint
+        ? null // địa chỉ ngoài khu giao: không ước tính phí theo mức chung, câu gợi ý ở trên nói lý do
+        : cartShippingView(shipQ.estimate, { goodsNet, freeshipReached, stale: shipQ.stale });
   const totalLabel = ship?.totalLabel ?? cartTotalLabel(off);
   const total = ship?.total ?? goodsNet;
 
@@ -124,6 +126,15 @@ export function GuestCartView({ empty, gridClassName }: { empty: ReactNode; grid
               }
               href="/thanh-toan"
             />
+          )}
+          {/* Giỏ có Thực phẩm/Hoa mà địa chỉ gần nhất của máy ngoài TP.HCM: không có phí giao, nói rõ vì sao và mời đổi địa chỉ (không để giỏ im lặng mất dòng phí). */}
+          {sq?.zoneHint && (
+            <p data-testid="cart-zone-hint" role="status" className="mb-3 rounded-lg bg-warning-bg px-3 py-2 text-caption text-warning-fg">
+              {sq.zoneHint.message}{' '}
+              <Link href="/thanh-toan" className="font-medium underline">
+                Đổi địa chỉ
+              </Link>
+            </p>
           )}
           {showFreeship && (
             <CartUnlockSlot testId="cart-freeship" className="mb-3" level={cartUnlockLevel(freeshipReached)}>

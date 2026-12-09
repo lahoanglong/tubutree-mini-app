@@ -224,6 +224,46 @@ describe('CartService guard tồn kho', () => {
     expect(forCheckout).toEqual(fullForCheckout);
   });
 
+  describe('getCart: dòng Thực phẩm Chợ Deli (foodLine) cho luật chỉ giao TP.HCM', () => {
+    const CHODELI_SF = 'sf-chodeli';
+    const line = (id: string, v: { sku: string; brand: string; storefrontId?: string | null }) => ({
+      id: `ci-${id}`, variationId: id, quantity: 1,
+      variation: {
+        isActive: true, productId: `p-${id}`, sku: v.sku, salePrice: null, retailPrice: 10000, stock: 5, name: id,
+        product: { isActive: true, approvalStatus: 'APPROVED', name: `SP ${id}`, brand: v.brand, slug: id, thumbnail: null, storefrontId: v.storefrontId ?? null },
+      },
+    });
+    const flagsOf = async (items: ReturnType<typeof line>[], chodeliId = CHODELI_SF) => {
+      const cfg = { get: async <T>(k: string, fb?: T): Promise<T> => (k === 'food.chodeli_storefront_id' ? chodeliId : fb) as T } as unknown as SystemConfigService;
+      const row = { id: 'c1', couponCode: null, user: { tierId: null, phone: '0912345678', zaloId: 'z1', _count: { orders: 1 } }, items };
+      const prisma = {
+        cart: { update: jest.fn().mockResolvedValue({}), upsert: jest.fn(), findUnique: jest.fn().mockResolvedValue(row) },
+        membershipTier: { findUnique: jest.fn() },
+        user: { findUnique: jest.fn() },
+        order: { findFirst: jest.fn() },
+      } as unknown as PrismaService;
+      const svc = new CartService(prisma, coupons, cfg, flash, analytics, combo);
+      const cart = await svc.getCart('u1', null);
+      return Object.fromEntries(cart.items.map((l) => [l.variationId, (l as { foodLine?: boolean }).foodLine === true]));
+    };
+
+    it('SKU CDL-, thương hiệu Chodeli (hoa thường), gian hàng Chợ Deli → foodLine; hàng thường → không', async () => {
+      expect(
+        await flagsOf([
+          line('sku', { sku: 'CDL-GAO-1', brand: 'Khác' }),
+          line('brand', { sku: 'X-1', brand: ' CHODELI ' }),
+          line('store', { sku: 'MCH-9', brand: 'Chợ Deli', storefrontId: CHODELI_SF }),
+          line('thuong', { sku: 'TB-1', brand: 'Tubu' }),
+          line('shop-khac', { sku: 'MCH-10', brand: 'Chợ Deli', storefrontId: 'sf-khac' }),
+        ]),
+      ).toEqual({ sku: true, brand: true, store: true, thuong: false, 'shop-khac': false });
+    });
+
+    it('chưa cấu hình gian hàng Chợ Deli (rỗng): hàng của gian hàng bất kỳ không bị gắn nhầm', async () => {
+      expect(await flagsOf([line('store', { sku: 'MCH-9', brand: 'Chợ Deli', storefrontId: 'sf-bat-ky' })], '')).toEqual({ store: false });
+    });
+  });
+
   it('getCart: số đơn đã mua đọc cùng câu đọc khách (_count), không có câu đọc đơn riêng (R-82)', async () => {
     const cfg = {
       get: async <T>(k: string, fb?: T): Promise<T> => (k === 'shipping.first_order_free_enabled' ? true : k === 'shipping.first_order_free_min_subtotal' ? 99000 : k === 'shipping.free_threshold' ? 200000 : fb) as T,
