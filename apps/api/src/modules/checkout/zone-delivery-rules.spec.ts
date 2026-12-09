@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { foodDeliveryFor, isHcmAddress, zoneDeliveryNotes, zoneHcmOnlyMessage, zonesInCart } from '@tubutree/shared-types';
+import { foodDeliveryFor, isHcmAddress, productZoneFlags, zoneDeliveryNotes, zoneHcmOnlyMessage, zonesInCart } from '@tubutree/shared-types';
 import { assertZoneHcmOnly, loadZoneHcmPolicy, zoneLinesOfOrder } from './zone-delivery-rules';
 import { ZONE_JSON_RULES } from '../catalog/zone-storefronts';
 
@@ -188,5 +188,14 @@ describe('foodDeliveryFor (ngày giao D+1, giờ chốt 21:00 giờ VN)', () => 
     expect(at('2026-12-31T15:00:00Z').date).toBe('2027-01-02');
     expect(at('2026-12-09T04:00:00Z', '10:30')).toEqual({ date: '2026-12-11', cutoff: '10:30', afterCutoff: true });
     expect(at('2026-12-09T04:00:00Z', 'sai').cutoff).toBe('21:00');
+  });
+});
+
+describe('productZoneFlags (nhãn thẻ/PDP)', () => {
+  it('hoa theo slug lveb-, thực phẩm theo thương hiệu hoặc SKU CDL-; hàng thường rỗng', () => {
+    expect(productZoneFlags({ slug: 'lveb-hoa', brand: 'X' })).toEqual({ flowerLine: true });
+    expect(productZoneFlags({ slug: 'gao', brand: 'Chodeli' })).toEqual({ foodLine: true });
+    expect(productZoneFlags({ slug: 'gao', brand: 'X', skus: ['A-1', 'CDL-GAO'] })).toEqual({ foodLine: true });
+    expect(productZoneFlags({ slug: 'nuoc-rua-chen', brand: 'Fuwa3e', skus: ['FW-1'] })).toEqual({});
   });
 });

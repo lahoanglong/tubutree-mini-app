@@ -4,6 +4,9 @@
  */
 
 /** Mã lỗi 400 khi giỏ có hàng của khu mà địa chỉ giao không thuộc TP.HCM; client dựa vào mã này để mời đổi địa chỉ. */
+import { isChodeliProduct } from './food-zone';
+import { isFlowerProductSlug } from './flower-zone';
+
 export const ZONE_HCM_ONLY_CODE = 'ZONE_HCM_ONLY';
 export const ZONE_HCM_ONLY_LABEL = 'Chỉ giao TP.HCM';
 export const FOOD_NEXT_DAY_LABEL = 'Đặt hôm nay, giao ngày mai';
@@ -125,4 +128,15 @@ export function foodDeliveryFor(now: Date, cutoff?: string | null): FoodDelivery
   const afterCutoff = vn.getUTCHours() * 60 + vn.getUTCMinutes() >= h * 60 + m;
   const day = new Date(Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate() + (afterCutoff ? 2 : 1)));
   return { date: day.toISOString().slice(0, 10), cutoff: cut, afterCutoff };
+}
+
+/**
+ * Khu của một SẢN PHẨM để vẽ nhãn "Chỉ giao TP.HCM" trên thẻ và trang chi tiết (hoa theo slug `lveb-`, thực phẩm theo thương hiệu Chodeli hoặc SKU CDL-).
+ * Chỉ là gợi ý hiển thị: máy chủ mới quyết định theo gian hàng thật khi tính giá và đặt đơn.
+ */
+export function productZoneFlags(p: { slug: string; brand?: string | null; skus?: readonly (string | null | undefined)[] }): { flowerLine?: boolean; foodLine?: boolean } {
+  return {
+    ...(isFlowerProductSlug(p.slug) ? { flowerLine: true } : {}),
+    ...(isChodeliProduct({ brand: p.brand }) || (p.skus ?? []).some((sku) => isChodeliProduct({ sku })) ? { foodLine: true } : {}),
+  };
 }

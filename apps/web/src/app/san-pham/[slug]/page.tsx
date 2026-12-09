@@ -1,3 +1,5 @@
+import { productZoneFlags } from '@tubutree/shared-types';
+import { ZoneDeliveryNotes } from '@/components/zone/zone-delivery-notes';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -208,6 +210,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const hasLinkHub = linkFaq.length > 0 || linkCategory !== null || linkRefill !== null;
   const subscribeBlock = (
     <div data-section="pdp-subscribe" className="empty:hidden md:mt-3 md:[&>.tubu-buy-modes]:px-0 md:[&>.tubu-rebuy]:px-0">
+      <ZoneDeliveryNotes lines={[productZoneFlags({ slug: product.slug, brand: product.brand, skus: product.variations.map((v) => v.sku) })]} className="mx-4 mb-2 md:mx-0" />
       <PdpRebuyRow productId={product.id} slug={product.slug} productName={product.name} variations={product.variations} blocked={!!unavailableText} />
       <PdpBuyModeStrip
         slug={product.slug}
