@@ -7,7 +7,7 @@ import type { SystemConfigService } from '../system-config/system-config.service
 import { recordClaimEvent, canonicalUserId } from './external-claim-audit';
 import type { ClaimNotifier } from './external-claim-status';
 import { loadChatConfig, loadStaffMap } from './external-chat.config';
-import { CHAT_SKIP_TEXT, chatCarrierOk, creatorStaffUserId, evaluateChatClaim, holdUntilOf, linkableMemberPhone, phoneVerifiedFresh, releaseAtOf } from './external-chat.rules';
+import { CHAT_CAP_REVIEW_REASON, CHAT_SKIP_TEXT, chatCarrierOk, creatorStaffUserId, evaluateChatClaim, holdUntilOf, linkableMemberPhone, phoneVerifiedFresh, releaseAtOf } from './external-chat.rules';
 import { pancakeCreatorId, pancakeCreatorRefs } from './external-order.mapper';
 import { activeGrantWhere } from '../staff/rbac/active-grant';
 import { settlePoints } from './external-claim.rules';
@@ -78,6 +78,12 @@ export async function resolveMemberByPhone(tx: Pick<Tx, 'user'>, phone: string, 
     tierMultiplier: tierMultiplierOf(root),
     phoneStale: !phoneVerifiedFresh(root.phoneVerifiedAt, verify),
   };
+}
+
+/** Tài khoản gốc đang giữ SĐT, kể cả bị khoá hay chưa xác minh (khác resolveMemberByPhone: không lọc điều kiện nhận điểm). */
+export async function phoneHolderId(tx: Pick<Tx, 'user'>, phone: string): Promise<string | null> {
+  const u = await tx.user.findUnique({ where: { phone }, select: { id: true } });
+  return u ? canonicalUserId(tx, u.id) : null;
 }
 
 /** SĐT thuộc một nhân viên: tài khoản STAFF/ADMIN, hoặc grant quyền còn hiệu lực (nhân viên chưa đăng nhập lần nào vẫn có grant theo SĐT). */
@@ -200,7 +206,9 @@ export async function ensureChatClaim(
         if (creatorId) await advisoryCreatorLock(tx, creatorId);
         const [member, phoneIsStaff] = await Promise.all([resolveMemberByPhone(tx, phone, verify), phoneBelongsToStaff(tx, phone)]);
         const since = startOfVnMonth(now);
-        const monthPoints = await chatMonthPoints(tx, { phone, userId: member?.id ?? null, since });
+        // Tài khoản đang giữ SĐT mà bị khoá không là người nhận (member null) nhưng claim của nó vẫn ăn trần tháng của SĐT này.
+        const holderId = member?.id ?? (await phoneHolderId(tx, phone));
+        const monthPoints = await chatMonthPoints(tx, { phone, userId: holderId, since });
         const creatorIsMember = await creatorIsReceiver(tx, creatorStaffUserId(refs, staffMap), member?.id ?? null, phone);
         const creatorPoints = creatorId ? await creatorMonthPoints(tx, { creatorRef: creatorId, since }) : null;
         const decision = evaluateChatClaim({
@@ -370,8 +378,15 @@ export async function linkClaimsByPhone(prisma: PrismaService, deps: ChatDeps, u
           });
           // SKIP (đơn đã đóng, quá tuổi, không vận đơn...): không còn đủ điều kiện như lúc tạo, nên người kiểm quyết thay vì cộng thô
           // bỏ qua các luật còn lại (người tạo đơn, trần). Điểm giữ nguyên mức đã kiểm.
-          const newReason = decision.kind === 'CLAIM' ? decision.reviewReason : `Kiểm lại khi liên kết SĐT: ${CHAT_SKIP_TEXT[decision.reason]}`;
+          let newReason = decision.kind === 'CLAIM' ? decision.reviewReason : `Kiểm lại khi liên kết SĐT: ${CHAT_SKIP_TEXT[decision.reason]}`;
           const newPoints = decision.kind === 'CLAIM' ? decision.points : fresh.points;
+          // Điểm không tăng thì không đi qua settlePoints, nhưng trần tháng của SĐT vẫn phải kiểm lại: tài khoản khoá từng giữ SĐT có thể đã
+          // dùng hết trần, nên claim vượt trần sang REVIEW thay vì được cộng.
+          let others: number | null = null;
+          if (newReason === null && fresh.state !== 'REVIEW' && newPoints <= fresh.points) {
+            others = await chatMonthPoints(tx, { phone, userId: member.id, since, until, excludeClaimId: fresh.id });
+            if (others + newPoints > cfg.monthlyPointsCap) newReason = CHAT_CAP_REVIEW_REASON;
+          }
           const toReview = fresh.state === 'REVIEW' || newReason !== null;
           const state = toReview ? 'REVIEW' : 'PENDING';
           const reviewReason = fresh.state === 'REVIEW' ? fresh.reviewReason : newReason;
@@ -380,7 +395,7 @@ export async function linkClaimsByPhone(prisma: PrismaService, deps: ChatDeps, u
           let settleNote: string | null = null;
           if (!toReview) {
             if (newPoints > fresh.points) {
-              const others = await chatMonthPoints(tx, { phone, userId: member.id, since, until, excludeClaimId: fresh.id });
+              others = await chatMonthPoints(tx, { phone, userId: member.id, since, until, excludeClaimId: fresh.id });
               points = settlePoints({ newPoints, checkedPoints: fresh.points, others, cap: cfg.monthlyPointsCap });
               if (points < newPoints) settleNote = `Chốt theo trần tháng: ${points} thay vì ${newPoints} điểm`;
             } else {
