@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { ZonesReadinessDto } from '@tubutree/shared-types';
 import { ZonesReadinessCard } from './zones-readiness-card';
-import { flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
+import { click, flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
 
 let mounted: Rendered[] = [];
 afterEach(() => {
@@ -26,7 +26,8 @@ const DATA: ZonesReadinessDto = {
   generatedAt: '2026-12-09T20:00:00.000Z',
   lights: LIGHTS,
   ready: true,
-  flags: { zonesEnabled: false, foodEnabled: false, flowerEnabled: false, hcmOnlyEnabled: true },
+  flags: { zonesEnabled: false, foodEnabled: false, flowerEnabled: false, hcmOnlyEnabled: true, internalPreviewEnabled: false },
+  internalPreviewUserCount: 2,
   excludedWardCount: 40,
   storefronts: [],
 };
@@ -71,11 +72,63 @@ describe('ZonesReadinessCard (bốn đèn mở bán)', () => {
     }
   });
   it('báo khu đang bật; khu bật mà zones.enabled tắt thì nói rõ', async () => {
-    stub({ flags: { zonesEnabled: false, foodEnabled: true, flowerEnabled: true, hcmOnlyEnabled: true } });
+    stub({ flags: { zonesEnabled: false, foodEnabled: true, flowerEnabled: true, hcmOnlyEnabled: true, internalPreviewEnabled: false } });
     const r = mount();
     await flush(10);
     expect(r.container.textContent).toContain('Đang bật: Thực phẩm và Hoa');
     expect(r.container.textContent).toContain('zones.enabled đang tắt');
+  });
+  const sw = (r: Rendered) => r.container.querySelector<HTMLButtonElement>('[data-zone-preview] button[role="switch"]')!;
+  it('công tắc thử nghiệm nội bộ tắt: dải vàng nói khách thường vẫn chưa thấy; không có đường dẫn trang thử nghiệm', async () => {
+    stub();
+    const r = mount();
+    await flush(10);
+    expect(sw(r).getAttribute('aria-checked')).toBe('false');
+    const note = r.container.querySelector('[data-zone-preview-state="off"]')!;
+    expect(note.textContent).toContain('Khách thường vẫn chưa thấy');
+    expect(r.container.querySelector('a[href="/tai-khoan/thu-nghiem-noi-bo"]')).toBeNull();
+    expect(r.container.textContent).toContain('2 tài khoản test');
+  });
+  it('bật: PUT đúng khoá zones.internal_preview_enabled = true (không động tới cờ khu công khai), tải lại thẻ', async () => {
+    const puts: unknown[] = [];
+    let on = false;
+    const m = mockFetch({
+      '/admin/config': (init) => {
+        puts.push(JSON.parse(String(init?.body)));
+        on = true;
+        return { body: { ok: true } };
+      },
+      '/admin/zones-readiness': () => ({ body: { ...DATA, flags: { ...DATA.flags, internalPreviewEnabled: on } } }),
+    });
+    vi.stubGlobal('fetch', m.fn);
+    const r = mount();
+    await flush(10);
+    click(sw(r));
+    await flush(15);
+    expect(puts).toEqual([{ key: 'zones.internal_preview_enabled', value: true }]);
+    expect(sw(r).getAttribute('aria-checked')).toBe('true');
+    expect(r.container.querySelector('[data-zone-preview-state="on"]')!.textContent).toContain('Khách thường chưa thấy');
+    expect(r.container.querySelector('a[href="/tai-khoan/thu-nghiem-noi-bo"]')).not.toBeNull();
+  });
+  it('đang bật thì bấm là tắt (value false); máy chủ từ chối thì báo lỗi và công tắc giữ nguyên', async () => {
+    const m = mockFetch({
+      '/admin/config': { status: 400, body: { message: 'từ chối' } },
+      '/admin/zones-readiness': { body: { ...DATA, flags: { ...DATA.flags, internalPreviewEnabled: true } } },
+    });
+    vi.stubGlobal('fetch', m.fn);
+    const r = mount();
+    await flush(10);
+    click(sw(r));
+    await flush(15);
+    expect(JSON.parse(String(m.calls.find((c) => c.url.includes('/admin/config'))!.init!.body))).toEqual({ key: 'zones.internal_preview_enabled', value: false });
+    expect(r.container.querySelector('[role="alert"]')!.textContent).toContain('Không đổi được công tắc');
+    expect(sw(r).getAttribute('aria-checked')).toBe('true');
+  });
+  it('khu đã mở cho khách: dải nói công tắc không còn đổi gì', async () => {
+    stub({ flags: { zonesEnabled: true, foodEnabled: true, flowerEnabled: false, hcmOnlyEnabled: true, internalPreviewEnabled: true } });
+    const r = mount();
+    await flush(10);
+    expect(r.container.querySelector('[data-zone-preview-state="on"]')!.textContent).toContain('không còn đổi gì');
   });
   it('lỗi tải: báo lỗi và có nút thử lại; chỉ GET, không có nút bật khu', async () => {
     const m = mockFetch({ '/admin/zones-readiness': { status: 500, body: { message: 'lỗi' } } });
