@@ -34,6 +34,10 @@ export async function applyLaunchPlan(prisma: PrismaClient, plan: LaunchPlan): P
   if (plan.blockers.length > 0) throw new Error(`Kế hoạch còn điều kiện chưa đạt (blocker):\n- ${plan.blockers.join('\n- ')}`);
   if (plan.invalid.length > 0) throw new Error(`Giá trị cấu hình không hợp lệ:\n- ${plan.invalid.join('\n- ')}`);
   return prisma.$transaction(async (tx) => {
+    // Cùng khoá advisory với cổng ghi cấu hình của admin (SystemConfigService): script và admin không ghi nhóm khoá hàng rào song song. $executeRaw vì hàm khoá trả void.
+    if (plan.changes.some((c) => c.key.startsWith('zones.') || c.key === 'food.chodeli_storefront_id' || c.key === 'catalog.zone_storefronts')) {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('zones.hcm_gate'))`;
+    }
     for (const c of plan.changes) {
       const sfMatch = /^storefront:(.+)\.isPublished$/.exec(c.key);
       if (sfMatch) {
@@ -42,6 +46,10 @@ export async function applyLaunchPlan(prisma: PrismaClient, plan: LaunchPlan): P
       }
       const existing = await tx.systemConfig.findUnique({ where: { key: c.key }, select: { key: true, value: true } });
       const value = c.to as Prisma.InputJsonValue;
+      // Giá trị đang lưu phải còn đúng như kế hoạch dựa vào (đọc lúc dry-run): admin hay phiên khác vừa đổi khoá này thì dừng cả giao dịch, không đè mù.
+      if (existing && JSON.stringify(existing.value) !== JSON.stringify(c.from)) {
+        throw new Error(`Dừng: "${c.key}" đã đổi sau lúc lập kế hoạch (đang lưu ${JSON.stringify(existing.value)}, kế hoạch dựa vào ${JSON.stringify(c.from)}). Chạy lại dry-run để lập kế hoạch mới.`);
+      }
       if (existing) {
         await tx.systemConfigHistory.create({ data: { key: c.key, oldValue: existing.value as Prisma.InputJsonValue, newValue: value, changedBy: CHANGED_BY } });
         await tx.systemConfig.update({ where: { key: c.key }, data: { value, updatedBy: CHANGED_BY } });

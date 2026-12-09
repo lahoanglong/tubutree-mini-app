@@ -65,6 +65,11 @@ async function main() {
       process.exitCode = 3;
       return;
     }
+    if (apply && !rollbackFile && !arg('catalog')) {
+      console.error('Ghi thật (--apply) bắt buộc kèm --catalog=<tệp JSON mảng {code,name}>: mã phải đối chiếu được với danh mục phường, không ghi dãy số chưa kiểm.');
+      process.exitCode = 3;
+      return;
+    }
     if (!apply) {
       console.log(`Dry-run: ${plan.changes.length} thay đổi (chưa ghi gì). Thêm --apply --confirm-db=<nhãn DB> để ghi khi chủ cho lệnh.`);
       return;

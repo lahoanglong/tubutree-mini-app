@@ -1,21 +1,27 @@
 import { BadRequestException } from '@nestjs/common';
-import { FLOWER_STOREFRONT_SLUG, ZONE_HCM_ONLY_CODE, isChodeliProduct, isHcmAddress, zoneHcmOnlyMessage, zonesInCart, type HcmAddressInput } from '@tubutree/shared-types';
-import { ZONE_HCM_EXCLUDED_WARDS_KEY, ZONE_HCM_ONLY_ENABLED_KEY } from '../catalog/zone-storefronts';
+import { FLOWER_STOREFRONT_SLUG, ZONE_HCM_ONLY_CODE, ZONE_LABEL, isChodeliProduct, isHcmAddress, zoneHcmOnlyMessage, zonesInCart, type HcmAddressInput } from '@tubutree/shared-types';
+import { ZONE_HCM_EXCLUDED_WARDS_KEY, ZONE_HCM_ONLY_ENABLED_KEY, hasValidExcludedWards } from '../catalog/zone-storefronts';
 import { CHODELI_STOREFRONT_ID_KEY } from '../integrations/chodeli/chodeli-flags';
 
 export interface ZoneHcmPolicy {
   enabled: boolean;
   excludedWards: readonly string[];
+  /**
+   * Danh sách phường loại có ít nhất một mã phường 84_VN79… hợp lệ. Mã tỉnh 79 gồm cả Bình Dương cũ và Bà Rịa-Vũng Tàu cũ; không có danh sách thì hàng rào không phân biệt được các phường đó
+   * với TP.HCM cũ, nên đơn có hàng Thực phẩm/Hoa bị chặn (đóng khi không chắc), không để đặt được từ ngoài khu giao. Công tắc `zones.hcm_only_enabled` tắt thì không xét (chủ chủ động mở vùng giao).
+   */
+  wardsValid: boolean;
 }
 
-/** Đọc công tắc và danh sách phường loại. Cấu hình hỏng hay chưa có: luật BẬT, không loại phường nào (an toàn: chặn thay vì giao nhầm). */
+/** Đọc công tắc và danh sách phường loại. Cấu hình hỏng hay chưa có: luật BẬT, danh sách không hợp lệ (`wardsValid` false) nên đơn Thực phẩm/Hoa bị chặn, không giao nhầm. */
 export async function loadZoneHcmPolicy(config: { get<T>(key: string, fallback?: T): Promise<T> } | undefined): Promise<ZoneHcmPolicy> {
-  if (!config) return { enabled: true, excludedWards: [] };
+  if (!config) return { enabled: true, excludedWards: [], wardsValid: false };
   const enabled = await config.get<unknown>(ZONE_HCM_ONLY_ENABLED_KEY, true);
   const wards = await config.get<unknown>(ZONE_HCM_EXCLUDED_WARDS_KEY, []);
   return {
     enabled: enabled !== false,
     excludedWards: Array.isArray(wards) ? wards.filter((w): w is string => typeof w === 'string' && w.trim() !== '') : [],
+    wardsValid: hasValidExcludedWards(wards),
   };
 }
 
@@ -26,12 +32,23 @@ export async function loadZoneHcmPolicy(config: { get<T>(key: string, fallback?:
 export function assertZoneHcmOnly(
   lines: readonly { flowerLine?: boolean; foodLine?: boolean }[],
   address: HcmAddressInput,
-  policy: ZoneHcmPolicy = { enabled: true, excludedWards: [] },
+  policy: ZoneHcmPolicy = { enabled: true, excludedWards: [], wardsValid: false },
 ): void {
   if (!policy.enabled) return;
   const zones = zonesInCart(lines);
-  if (zones.length === 0 || isHcmAddress(address, policy.excludedWards)) return;
+  if (zones.length === 0) return;
+  if (isHcmAddress(address, policy.excludedWards)) {
+    if (policy.wardsValid) return;
+    // Địa chỉ trông như TP.HCM nhưng chưa có danh sách phường loại: không chắc không phải Bình Dương/Vũng Tàu cũ. Đóng (R22 Opus), cùng mã để client mời đổi địa chỉ hoặc bỏ hàng.
+    throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: ZONE_HCM_ONLY_CODE, zones, message: zoneUnavailableMessage(zones) });
+  }
   throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: ZONE_HCM_ONLY_CODE, zones, message: zoneHcmOnlyMessage(zones) });
+}
+
+/** Lời báo khi hàng rào chưa đủ dữ liệu để xác nhận địa chỉ thuộc TP.HCM cũ (không đổ lỗi cho địa chỉ của khách). */
+function zoneUnavailableMessage(zones: readonly string[]): string {
+  const names = zones.map((z) => ZONE_LABEL[z as keyof typeof ZONE_LABEL]).join(' và ');
+  return `${names} đang tạm chưa nhận đơn (đang cập nhật khu vực giao). Bạn bỏ hàng này khỏi giỏ để đặt hàng giao toàn quốc nhé.`;
 }
 
 export interface ZoneHcmHint {

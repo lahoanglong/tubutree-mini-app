@@ -21,9 +21,10 @@ function makePrisma(opts: {
       const row = await findUnique({ where: { key } });
       return row ? [row] : [];
     }),
+    $executeRaw: jest.fn().mockResolvedValue(0),
   };
   base.$transaction = jest.fn().mockImplementation(async (cb: (tx: unknown) => unknown) => cb(base));
-  return { prisma: base as unknown as PrismaService, findUnique, upsert, historyCreate, queryRaw: base.$queryRaw as jest.Mock };
+  return { prisma: base as unknown as PrismaService, findUnique, upsert, historyCreate, queryRaw: base.$queryRaw as jest.Mock, executeRaw: base.$executeRaw as jest.Mock };
 }
 
 /**
@@ -1110,19 +1111,47 @@ describe('SystemConfigService.set: cổng hàng rào TP.HCM, vòng Opus R22', ()
     const live = { 'zones.enabled': true, 'zones.hcm_excluded_wards': WARDS };
     const a = makePrisma({ findUnique: store(live) });
     await expect(new SystemConfigService(a.prisma).set('zones.hcm_excluded_wards', ['Thủ Dầu Một'], 'admin1')).rejects.toThrow(/không còn mã phường hợp lệ/);
-    const lockSql = a.queryRaw.mock.calls.map((c) => (c[0] as TemplateStringsArray).join(' ')).join('|');
+    // Khoá advisory đi qua $executeRaw (pg_advisory_xact_lock trả void: $queryRaw làm Prisma ném 'Failed to deserialize column of type void', mọi lần ghi zones.* trả 500).
+    const lockSql = a.executeRaw.mock.calls.map((c) => (c[0] as TemplateStringsArray).join(' ')).join('|');
     expect(lockSql).toContain('pg_advisory_xact_lock');
+    expect(a.queryRaw.mock.calls.map((c) => (c[0] as TemplateStringsArray).join(' ')).join('|')).not.toContain('pg_advisory_xact_lock');
     expect(a.upsert).not.toHaveBeenCalled();
     // khoá không dính hàng rào không đi qua cổng (không khoá advisory)
     const other = makePrisma({ findUnique: store({}) });
     await new SystemConfigService(other.prisma).set('waste.rules_text', 'x', 'admin1').catch(() => undefined);
-    expect(other.queryRaw.mock.calls.map((c) => (c[0] as TemplateStringsArray).join(' ')).join('|')).not.toContain('pg_advisory_xact_lock');
+    expect(other.executeRaw).not.toHaveBeenCalled();
   });
 
   it('update() (đọc-gộp-ghi) cũng qua cổng', async () => {
     const { prisma, upsert } = makePrisma({ findUnique: store({}) });
     await expect(new SystemConfigService(prisma).update('zones.food_enabled', false, () => true, 'admin1')).rejects.toThrow(/mã phường hợp lệ/);
     expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it('TẮT khu luôn chạy được và đi qua cổng khoá (không 500): tắt zones.enabled/food_enabled/flower_enabled lấy khoá advisory bằng $executeRaw rồi ghi', async () => {
+    for (const key of ['zones.enabled', 'zones.food_enabled', 'zones.flower_enabled']) {
+      const { prisma, upsert, executeRaw, queryRaw } = makePrisma({ findUnique: store({ [key]: true }) });
+      await new SystemConfigService(prisma).set(key, false, 'admin1');
+      expect(upsert).toHaveBeenCalledTimes(1);
+      expect(executeRaw).toHaveBeenCalledTimes(1);
+      expect(queryRaw.mock.calls.every((c) => !(c[0] as TemplateStringsArray).join(' ').includes('advisory'))).toBe(true);
+    }
+  });
+  it('update(): khoá advisory được lấy TRƯỚC khoá dòng (cùng thứ tự với set(), tránh deadlock)', async () => {
+    const order: string[] = [];
+    const { prisma, executeRaw, queryRaw } = makePrisma({ findUnique: store({ 'zones.hcm_excluded_wards': ['84_VN7926740'] }) });
+    executeRaw.mockImplementation(async () => {
+      order.push('advisory');
+      return 0;
+    });
+    const orig = queryRaw.getMockImplementation()!;
+    queryRaw.mockImplementation(async (sql: TemplateStringsArray, ...a: unknown[]) => {
+      order.push('row-lock');
+      return orig(sql, ...(a as [string]));
+    });
+    await new SystemConfigService(prisma).update('zones.food_enabled', false, () => false, 'admin1');
+    expect(order.indexOf('advisory')).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf('advisory')).toBeLessThan(order.indexOf('row-lock'));
   });
 });
 

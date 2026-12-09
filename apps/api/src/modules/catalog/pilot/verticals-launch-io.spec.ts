@@ -17,6 +17,7 @@ function mockPrisma(rows: Record<string, unknown> = {}) {
     },
     systemConfigHistory: { create: jest.fn(async (arg: Record<string, unknown>) => void log.push({ op: 'create', model: 'history', arg })) },
     storefront: { update: jest.fn(async (arg: Record<string, unknown>) => void log.push({ op: 'update', model: 'storefront', arg })) },
+    $executeRaw: jest.fn(async () => 0),
   };
   const prisma = { $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)), ...tx };
   return { prisma, tx, log };
@@ -38,6 +39,13 @@ describe('applyLaunchPlan', () => {
     const pub = log.find((l) => l.model === 'storefront')!;
     expect(pub.arg.where).toEqual({ slug: 'cho-deli' });
     expect((pub.arg.data as Record<string, unknown>).isPublished).toBe(true);
+  });
+  it('khoá advisory của nhóm hàng rào bằng $executeRaw (không $queryRaw: hàm trả void), rồi DỪNG nếu khoá đã đổi sau lúc lập kế hoạch (không đè mù, không ghi gì)', async () => {
+    const { prisma, tx, log } = mockPrisma({ 'zones.enabled': true });
+    const plan = planVerticalsLaunch(state(), 'food');
+    await expect(applyLaunchPlan(prisma as never, plan)).rejects.toThrow(/đã đổi sau lúc lập kế hoạch/);
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(log).toEqual([]);
   });
   it('từ chối khi kế hoạch có blocker hay giá trị không hợp lệ: không mở giao dịch', async () => {
     const { prisma } = mockPrisma();

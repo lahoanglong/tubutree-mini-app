@@ -385,8 +385,27 @@ describe('CheckoutService — Thực phẩm Chợ Deli và Hoa chỉ giao TP.HCM
     expect(orderCreate).not.toHaveBeenCalled();
   });
 
+  // Cấu hình có danh sách phường loại hợp lệ (hàng rào đủ): địa chỉ TP.HCM mới đi qua. Danh sách rỗng thì đóng (xem ca fail-closed bên dưới).
+  const FENCE_OK = { get: jest.fn(async (key: string, fb?: unknown) => (key === 'zones.hcm_excluded_wards' ? ['84_VN7926740'] : fb)) };
+
+  it('ĐÓNG khi chưa có danh sách phường loại (Opus R22): giỏ Thực phẩm/Hoa với địa chỉ mã tỉnh 79 bị ZONE_HCM_ONLY, không cần zones.enabled; báo giá và đặt đơn đều chặn, không tạo đơn', async () => {
+    for (const cartData of [foodCart, flowerCart]) {
+      const { svc, prisma, orderCreate } = build({ cartData: cartData as never, walletBalance: 1000, total: 100, systemConfig: { get: jest.fn(async (_k: string, fb?: unknown) => fb) } });
+      (prisma.address.findUnique as jest.Mock).mockResolvedValue(HCM_ADDRESS);
+      expect(await rejects(svc.quote('u1', { addressId: 'addr1' } as never))).toMatchObject({ code: 'ZONE_HCM_ONLY' });
+      expect(await rejects(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET' } as never, 'closed-key-key-123'))).toMatchObject({ code: 'ZONE_HCM_ONLY' });
+      expect(orderCreate).not.toHaveBeenCalled();
+    }
+  });
+
+  it('công tắc zones.hcm_only_enabled TẮT (chủ chủ động mở vùng giao): không xét hàng rào, kể cả danh sách rỗng', async () => {
+    const { svc, prisma } = build({ cartData: foodCart as never, systemConfig: { get: jest.fn(async (k: string, fb?: unknown) => (k === 'zones.hcm_only_enabled' ? false : fb)) } });
+    (prisma.address.findUnique as jest.Mock).mockResolvedValue(HCM_ADDRESS);
+    await expect(svc.quote('u1', { addressId: 'addr1' } as never)).resolves.toHaveProperty('shipments');
+  });
+
   it('giỏ thực phẩm giao TP.HCM: báo giá qua bình thường', async () => {
-    const { svc, prisma } = build({ cartData: foodCart as never });
+    const { svc, prisma } = build({ cartData: foodCart as never, systemConfig: FENCE_OK });
     (prisma.address.findUnique as jest.Mock).mockResolvedValue(HCM_ADDRESS);
     await expect(svc.quote('u1', { addressId: 'addr1' } as never)).resolves.toHaveProperty('shipments');
   });
@@ -396,7 +415,7 @@ describe('CheckoutService — Thực phẩm Chợ Deli và Hoa chỉ giao TP.HCM
     afterEach(() => jest.useRealTimers());
     const placeAt = async (iso: string, cart: unknown) => {
       jest.useFakeTimers({ now: new Date(iso), ...FAKE_DATE_ONLY });
-      const { svc, orderCreate, prisma } = build({ cartData: cart as never, walletBalance: 1000, total: 100 });
+      const { svc, orderCreate, prisma } = build({ cartData: cart as never, walletBalance: 1000, total: 100, systemConfig: FENCE_OK });
       (prisma.address.findUnique as jest.Mock).mockResolvedValue(HCM_ADDRESS);
       await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'WALLET' } as never, 'food-key-key-123');
       return orderCreate.mock.calls[0]![0].data.shippingAddress as Record<string, unknown>;

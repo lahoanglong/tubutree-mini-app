@@ -646,7 +646,8 @@ export class SystemConfigService {
   }
 
   private static async lockZoneGate(tx: Prisma.TransactionClient): Promise<void> {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('zones.hcm_gate'))`;
+    // $executeRaw, KHÔNG $queryRaw: pg_advisory_xact_lock trả kiểu void, Prisma không đọc được cột void ('Failed to deserialize column of type void') và lần ghi trả 500.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('zones.hcm_gate'))`;
   }
 
   /**
@@ -658,9 +659,9 @@ export class SystemConfigService {
   async set(key: string, value: object | string | number | boolean | null, changedBy: string): Promise<void> {
     const unset = await this.checkValue(key, value);
     await this.prisma.$transaction(async (tx) => {
-      if (!unset && SystemConfigService.isZoneGateKey(key)) {
+      if (SystemConfigService.isZoneGateKey(key)) {
         await SystemConfigService.lockZoneGate(tx);
-        await this.assertZoneLaunchReady(key, value, SystemConfigService.readInTx(tx));
+        if (!unset) await this.assertZoneLaunchReady(key, value, SystemConfigService.readInTx(tx));
       }
       const stored = unset ? Prisma.JsonNull : (value as Prisma.InputJsonValue);
       const created = await tx.systemConfig.createMany({ data: [{ key, value: stored, category: categoryOf(key), updatedBy: changedBy }], skipDuplicates: true });
@@ -685,6 +686,8 @@ export class SystemConfigService {
     changedBy: string,
   ): Promise<T> {
     const { value, wrote } = await this.prisma.$transaction(async (tx) => {
+      // Khoá advisory của nhóm khoá hàng rào TÌM TRƯỚC khoá dòng (cùng thứ tự với set()): đảo thứ tự giữa hai đường ghi có thể gây deadlock 40P01.
+      if (SystemConfigService.isZoneGateKey(key)) await SystemConfigService.lockZoneGate(tx);
       const created = await tx.systemConfig.createMany({ data: [{ key, value: fallback as Prisma.InputJsonValue, category: categoryOf(key), updatedBy: changedBy }], skipDuplicates: true });
       const [locked] = await tx.$queryRaw<{ value: Prisma.JsonValue }[]>`SELECT "value" FROM system_configs WHERE "key" = ${key} FOR UPDATE`;
       const read = async (otherKey: string) => (await tx.systemConfig.findUnique({ where: { key: otherKey } }))?.value ?? undefined;
@@ -692,10 +695,7 @@ export class SystemConfigService {
       // So sâu, không theo thứ tự khoá: jsonb trả object với khoá đã sắp lại.
       if (created.count === 0 && locked && isDeepStrictEqual(JSON.parse(JSON.stringify(v)), locked.value)) return { value: v, wrote: false };
       const unset = await this.checkValue(key, v);
-      if (!unset && SystemConfigService.isZoneGateKey(key)) {
-        await SystemConfigService.lockZoneGate(tx);
-        await this.assertZoneLaunchReady(key, v, SystemConfigService.readInTx(tx));
-      }
+      if (!unset && SystemConfigService.isZoneGateKey(key)) await this.assertZoneLaunchReady(key, v, SystemConfigService.readInTx(tx));
       await this.writeInTx(tx, key, v, unset, changedBy, created.count > 0 ? null : (locked ?? null));
       return { value: v, wrote: true };
     });

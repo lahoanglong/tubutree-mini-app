@@ -59,11 +59,11 @@ describe('waste advisory locks write the class literal inside the SQL text, thro
     expect(offenders).toEqual([]);
   });
 
-  it('gate for later lanes: a blocking advisory lock is never sent through $queryRaw (void result; only pg_try_advisory_xact_lock may use it)', () => {
+  it('gate for later lanes: a blocking advisory lock is never sent through $queryRaw (void result; only pg_try_advisory_xact_lock may use it), ANYWHERE in src (R22: zones.* gate 500)', () => {
     const offenders: string[] = [];
-    for (const file of walk(WX)) {
+    for (const file of walk(SRC)) {
       for (const m of strip(readFileSync(file, 'utf-8')).matchAll(/\$queryRaw(?:Unsafe)?\s*(?:<[^>]*>)?\s*[`(][^`]*?pg_advisory_xact_lock\(/g)) {
-        offenders.push(`${relative(WX, file)}: ${m[0]}`);
+        offenders.push(`${relative(SRC, file)}: ${m[0]}`);
       }
     }
     expect(offenders).toEqual([]);

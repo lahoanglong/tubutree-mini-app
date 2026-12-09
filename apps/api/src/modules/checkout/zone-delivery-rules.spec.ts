@@ -4,6 +4,8 @@ import { assertZoneHcmOnly, loadZoneHcmPolicy, zoneLinesOfOrder } from './zone-d
 import { ZONE_JSON_RULES } from '../catalog/zone-storefronts';
 
 const HCM = { provinceCode: '79', province: 'Thành phố Hồ Chí Minh' };
+/** Hàng rào đủ dữ liệu (có danh sách phường loại hợp lệ): địa chỉ HCM mới đi qua. */
+const FENCE_OK = { enabled: true, excludedWards: ['84_VN7926740'], wardsValid: true };
 const HN = { provinceCode: '01', province: 'Thành phố Hà Nội' };
 
 describe('isHcmAddress', () => {
@@ -28,7 +30,7 @@ describe('assertZoneHcmOnly', () => {
   });
 
   it('hàng khu + địa chỉ HCM: qua', () => {
-    expect(() => assertZoneHcmOnly([{ foodLine: true }, { flowerLine: true }], HCM)).not.toThrow();
+    expect(() => assertZoneHcmOnly([{ foodLine: true }, { flowerLine: true }], HCM, FENCE_OK)).not.toThrow();
   });
 
   it('thực phẩm giao Hà Nội: 400 mang code ZONE_HCM_ONLY và tên khu', () => {
@@ -52,7 +54,7 @@ describe('assertZoneHcmOnly', () => {
   });
 
   it('địa chỉ thiếu mã tỉnh nhưng tên là HCM: qua; tên tỉnh khác: chặn', () => {
-    expect(() => assertZoneHcmOnly([{ foodLine: true }], { provinceCode: '', province: 'TP.HCM' })).not.toThrow();
+    expect(() => assertZoneHcmOnly([{ foodLine: true }], { provinceCode: '', province: 'TP.HCM' }, FENCE_OK)).not.toThrow();
     expect(() => assertZoneHcmOnly([{ foodLine: true }], { provinceCode: '', province: 'Đà Nẵng' })).toThrow(BadRequestException);
   });
 });
@@ -86,19 +88,20 @@ describe('ranh giới TP.HCM cũ (09/12): loại Bình Dương cũ, Bà Rịa-V�
   it('assertZoneHcmOnly dùng danh sách loại; công tắc tắt thì cho qua mọi địa chỉ', () => {
     const lines = [{ foodLine: true }];
     const a = ward('84_VN79_30001', 'Phường Thủ Dầu Một');
-    expect(() => assertZoneHcmOnly(lines, a, { enabled: true, excludedWards: ['Thủ Dầu Một'] })).toThrow(BadRequestException);
-    expect(() => assertZoneHcmOnly(lines, a, { enabled: false, excludedWards: ['Thủ Dầu Một'] })).not.toThrow();
-    expect(() => assertZoneHcmOnly(lines, ward('84_VN01_1', 'Phường Y'), { enabled: false, excludedWards: [] })).not.toThrow();
+    expect(() => assertZoneHcmOnly(lines, a, { enabled: true, excludedWards: ['Thủ Dầu Một'], wardsValid: true })).toThrow(BadRequestException);
+    expect(() => assertZoneHcmOnly(lines, a, { enabled: false, excludedWards: ['Thủ Dầu Một'], wardsValid: true })).not.toThrow();
+    expect(() => assertZoneHcmOnly(lines, ward('84_VN01_1', 'Phường Y'), { enabled: false, excludedWards: [], wardsValid: true })).not.toThrow();
   });
 });
 
 describe('loadZoneHcmPolicy', () => {
   const cfg = (m: Record<string, unknown>) => ({ get: async <T>(k: string, fb?: T): Promise<T> => (k in m ? m[k] : fb) as T });
   it('mặc định BẬT, không loại phường; đọc công tắc và danh sách từ cấu hình; cấu hình hỏng thì vẫn BẬT', async () => {
-    expect(await loadZoneHcmPolicy(cfg({}))).toEqual({ enabled: true, excludedWards: [] });
-    expect(await loadZoneHcmPolicy(undefined)).toEqual({ enabled: true, excludedWards: [] });
-    expect(await loadZoneHcmPolicy(cfg({ 'zones.hcm_only_enabled': false, 'zones.hcm_excluded_wards': ['A', '', 3, 'B'] }))).toEqual({ enabled: false, excludedWards: ['A', 'B'] });
-    expect(await loadZoneHcmPolicy(cfg({ 'zones.hcm_only_enabled': 'sai', 'zones.hcm_excluded_wards': 'khong-phai-mang' }))).toEqual({ enabled: true, excludedWards: [] });
+    expect(await loadZoneHcmPolicy(cfg({}))).toEqual({ enabled: true, excludedWards: [], wardsValid: false });
+    expect(await loadZoneHcmPolicy(undefined)).toEqual({ enabled: true, excludedWards: [], wardsValid: false });
+    expect(await loadZoneHcmPolicy(cfg({ 'zones.hcm_only_enabled': false, 'zones.hcm_excluded_wards': ['A', '', 3, 'B'] }))).toEqual({ enabled: false, excludedWards: ['A', 'B'], wardsValid: false });
+    expect(await loadZoneHcmPolicy(cfg({ 'zones.hcm_only_enabled': 'sai', 'zones.hcm_excluded_wards': 'khong-phai-mang' }))).toEqual({ enabled: true, excludedWards: [], wardsValid: false });
+    expect(await loadZoneHcmPolicy(cfg({ 'zones.hcm_excluded_wards': ['84_VN7926740'] }))).toEqual({ enabled: true, excludedWards: ['84_VN7926740'], wardsValid: true });
   });
 });
 
@@ -163,7 +166,7 @@ describe('zoneLinesOfOrder (đơn đã đặt, khách tự sửa địa chỉ)',
 
   it('kết hợp với luật: đơn thực phẩm sửa sang phường bị loại → 400', async () => {
     const lines = await zoneLinesOfOrder(dbOf([{ sku: 'CDL-1', brand: 'X', storefrontId: null, slug: null }]) as never, cfg, 'o1');
-    expect(() => assertZoneHcmOnly(lines, { provinceCode: '84_VN79', wardCode: '84_VN7930001', ward: 'Phường Thủ Dầu Một' }, { enabled: true, excludedWards: ['84_VN7930001'] })).toThrow(BadRequestException);
+    expect(() => assertZoneHcmOnly(lines, { provinceCode: '84_VN79', wardCode: '84_VN7930001', ward: 'Phường Thủ Dầu Một' }, { enabled: true, excludedWards: ['84_VN7930001'], wardsValid: true })).toThrow(BadRequestException);
   });
 });
 
@@ -226,5 +229,26 @@ describe('zoneDeliveryNotes: chữ PO chốt 09/12 (Nay đặt · Mai giao, ho�
     const t = zoneDeliveryNotes(['flower']).join(' ');
     expect(t).toContain('08:00–20:00');
     expect(t).not.toContain('ngoài giờ');
+  });
+});
+
+describe('assertZoneHcmOnly: đóng khi danh sách phường loại không hợp lệ (R22 Opus)', () => {
+  const OPEN = { enabled: true, excludedWards: [], wardsValid: false };
+  it('địa chỉ trông như TP.HCM nhưng chưa có danh sách: ZONE_HCM_ONLY, câu "tạm chưa nhận đơn" (không đổ lỗi địa chỉ)', () => {
+    try {
+      assertZoneHcmOnly([{ foodLine: true }], HCM, OPEN);
+      throw new Error('phải ném lỗi');
+    } catch (e) {
+      expect(e).toBeInstanceOf(BadRequestException);
+      const body = (e as BadRequestException).getResponse() as { code: string; zones: string[]; message: string };
+      expect(body.code).toBe('ZONE_HCM_ONLY');
+      expect(body.zones).toEqual(['food']);
+      expect(body.message).toContain('tạm chưa nhận đơn');
+    }
+  });
+  it('giỏ không có hàng khu: không xét; công tắc hcm_only tắt: không xét; mặc định (không truyền chính sách) cũng đóng', () => {
+    expect(() => assertZoneHcmOnly([{}], HCM, OPEN)).not.toThrow();
+    expect(() => assertZoneHcmOnly([{ foodLine: true }], HCM, { ...OPEN, enabled: false })).not.toThrow();
+    expect(() => assertZoneHcmOnly([{ foodLine: true }], HCM)).toThrow(BadRequestException);
   });
 });
