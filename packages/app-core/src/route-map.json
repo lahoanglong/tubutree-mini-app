@@ -10,6 +10,7 @@
       { "miniapp": "/flash-sale", "web": "/gio-vang", "private": false },
       { "miniapp": "/product/:slug", "web": "/san-pham/:slug", "private": false },
       { "miniapp": "/wishlist", "web": "/tai-khoan/yeu-thich", "private": true },
+      { "miniapp": "/internal-preview", "web": "/tai-khoan/thu-nghiem-noi-bo", "private": true },
       { "miniapp": "/group-buy", "web": "/mua-chung", "private": false },
       { "miniapp": "/group-buy/:id", "web": "/mua-chung/:id", "private": false },
       { "miniapp": "/brand/:slug", "web": "/brand/:slug", "private": false },

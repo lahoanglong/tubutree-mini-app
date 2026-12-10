@@ -1,5 +1,5 @@
-import { Controller, Get, Inject, Param, Query } from '@nestjs/common';
-import { withProductCopyFallback } from '@tubutree/shared-types';
+import { Controller, Get, Header, Inject, Param, Query } from '@nestjs/common';
+import { withProductCopyFallback, type JwtPayload } from '@tubutree/shared-types';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { PublicCache } from '../../common/decorators/public-cache.decorator';
@@ -21,6 +21,19 @@ export class CatalogController {
   // Tiêm qua thuộc tính để chữ ký constructor giữ một tham số: nhiều spec dựng controller trực tiếp chỉ với CatalogService.
   @Inject(ProductCompareService) private readonly productCompare!: ProductCompareService;
   @Inject(SearchPopularService) private readonly searchPopular!: SearchPopularService;
+
+  // Thử nghiệm nội bộ khu Thực phẩm và Hoa: bắt buộc đăng nhập (JwtAuthGuard mặc định), theo người xem nên KHÔNG cache chung.
+  @Header('Cache-Control', 'private, no-store')
+  @Get('zones/internal-preview')
+  internalPreview(@CurrentUser() user: JwtPayload) {
+    return this.catalog.internalPreviewStatus(user);
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Get('zones/internal-preview/:zone/products')
+  internalPreviewProducts(@CurrentUser() user: JwtPayload, @Param('zone') zone: string, @Query() query: ProductQuery) {
+    return this.catalog.internalPreviewProducts(user, zone, query);
+  }
 
   @Public()
   @PublicCache('CATALOG')

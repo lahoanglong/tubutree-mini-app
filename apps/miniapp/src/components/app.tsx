@@ -116,6 +116,7 @@ const AcademyPage = lazy(() => import('../pages/academy'));
 const CashbackPage: ComponentType = CASHBACK_ENABLED ? lazy(() => import('../pages/cashback')) : () => null;
 const AboutPage = lazy(() => import('../pages/about'));
 const WishlistPage = lazy(() => import('../pages/wishlist'));
+const InternalPreviewPage = lazy(() => import('../pages/internal-preview'));
 const SupportChatPage = lazy(() => import('../pages/support-chat'));
 const EditProfilePage = lazy(() => import('../pages/edit-profile'));
 const SettingsPage = lazy(() => import('../pages/settings'));
@@ -290,6 +291,7 @@ export default function MyApp() {
                     <Route path="/dealer" element={<RouteShell><WebPortalRedirectPage screen="/dealer" /></RouteShell>} />
                     <Route path="/about" element={<RouteShell><AboutPage /></RouteShell>} />
                     <Route path="/wishlist" element={<RouteShell><WishlistPage /></RouteShell>} />
+                    <Route path="/internal-preview" element={<RouteShell><InternalPreviewPage /></RouteShell>} />
                     <Route path="/chat" element={<RouteShell><SupportChatPage /></RouteShell>} />
                     <Route path="/edit-profile" element={<RouteShell><EditProfilePage /></RouteShell>} />
                     <Route path="/settings" element={<RouteShell><SettingsPage /></RouteShell>} />
