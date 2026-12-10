@@ -90,7 +90,7 @@ export function zonesInCart(lines: readonly { flowerLine?: boolean; foodLine?: b
 /** Lời báo khi giao ngoài TP.HCM: nói rõ khu nào, và cách gỡ (đổi địa chỉ HCM, hoặc bỏ hàng khu đó, mua Gia dụng Xanh giao toàn quốc). */
 export function zoneHcmOnlyMessage(zones: readonly DeliveryZone[]): string {
   const names = zones.map((z) => ZONE_LABEL[z]).join(' và ');
-  return `${names} chỉ giao trong TP.HCM. Bạn chọn địa chỉ ở TP.HCM, hoặc bỏ hàng này khỏi giỏ để đặt hàng giao toàn quốc nhé.`;
+  return `${names} chỉ giao trong TP.HCM, chưa giao tới Bình Dương, Bà Rịa - Vũng Tàu và Côn Đảo. Bạn chọn địa chỉ khác ở TP.HCM, hoặc đặt riêng hàng Gia dụng để giao toàn quốc nhé.`;
 }
 
 /**

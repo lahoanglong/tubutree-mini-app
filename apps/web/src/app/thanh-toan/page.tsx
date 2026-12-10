@@ -11,6 +11,7 @@ import { useQuery, useMutation, useMutationState, useQueryClient, useIsMutating 
 import { WASTE_QUERY_KEYS } from '@tubutree/app-core/api/waste';
 import { PICKUP_ATTACH_409_RE } from '@tubutree/app-core/pickup-attach-409';
 import { ZONE_HCM_ONLY_CODE, type QuotePendingGiftDTO } from '@tubutree/shared-types';
+import { ZoneAddressHint } from '@/components/zone/zone-address-hint';
 import { ZoneDeliveryNotes } from '@/components/zone/zone-delivery-notes';
 import { useAuth } from '@/lib/auth-context';
 import { rememberActiveOrder } from '@tubutree/app-core/home-todo-rows';
@@ -65,7 +66,7 @@ import {
   paymentUnavailableReason,
   pickPaymentMethod,
 } from '@/lib/checkout-rules';
-import { clearCheckoutSelection, recallCheckoutSelection, reconcileSelection } from '@/lib/checkout-selection';
+import { clearCheckoutSelection, recallCheckoutSelection, reconcileSelection, rememberCheckoutSelection } from '@/lib/checkout-selection';
 import { bankPaymentHref } from '@/lib/order-links';
 import { ui, uiBar } from '@/lib/guest-ui';
 import { invalidateBalances } from '@/lib/balances';
@@ -221,7 +222,7 @@ export default function CheckoutPage() {
 
   // Mua một phần giỏ: giỏ ghi nhớ các dòng đã chọn ở sessionStorage (tải lại trang thanh toán không được âm thầm
   // chuyển sang tính tiền cả giỏ). Chỉ đối chiếu với giỏ thật khi đã tải xong để không xoá nhầm lựa chọn.
-  const [selection] = useState(() => recallCheckoutSelection());
+  const [selection, setSelection] = useState(() => recallCheckoutSelection());
   const cartLoaded = !!cartQ.data;
   const itemIds = cartLoaded ? reconcileSelection(selection, cartQ.data!.items.map((it) => it.id)) : undefined;
   const itemIdsKey = itemIds ? itemIds.join(',') : '';
@@ -1336,16 +1337,25 @@ export default function CheckoutPage() {
               {earnedLabel}
             </p>
           )}
-          {quoteQ.isError && (
+          {quoteQ.isError && zoneHcmOnly && (
+            <ZoneAddressHint
+              message={loadErrorText(quoteQ.error)}
+              lines={checkoutItems}
+              className={`mt-2 ${ui.error}`}
+              onKeepGeneral={(ids) => {
+                rememberCheckoutSelection(ids);
+                setSelection(ids);
+              }}
+            />
+          )}
+          {quoteQ.isError && !zoneHcmOnly && (
             <p className={`mt-2 ${ui.error}`}>
               {quoteQ.error instanceof ApiError && quoteQ.error.code === 'ADDRESS_OUTDATED'
                 ? `${loadErrorText(quoteQ.error)} Hãy bấm Sửa ở địa chỉ đó để chọn lại tỉnh/phường, hoặc thêm địa chỉ mới.`
-                : zoneHcmOnly
-                  ? `${loadErrorText(quoteQ.error)} Hãy bấm Sửa ở địa chỉ đó.`
-                  : pickup.applied && quoteQ.error instanceof ApiError && quoteQ.error.status === 400
+                : pickup.applied && quoteQ.error instanceof ApiError && quoteQ.error.status === 400
                     ? loadErrorText(quoteQ.error)
                     : 'Không tính được phí vận chuyển và tổng tiền.'}{' '}
-              {!zoneHcmOnly && <InlineRetry onRetry={() => quoteQ.refetch()} />}
+              <InlineRetry onRetry={() => quoteQ.refetch()} />
             </p>
           )}
           {cartQ.isError && (

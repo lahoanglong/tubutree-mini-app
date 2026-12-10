@@ -50,7 +50,7 @@ describe('assertZoneHcmOnly', () => {
   it('hoa giao ngoài HCM: 400; giỏ cả hai khu nêu cả hai', () => {
     expect(() => assertZoneHcmOnly([{ flowerLine: true }], HN)).toThrow(BadRequestException);
     expect(zonesInCart([{ flowerLine: true }, { foodLine: true }])).toEqual(['food', 'flower']);
-    expect(zoneHcmOnlyMessage(['food', 'flower'])).toContain('Thực phẩm Chợ Deli và Hoa tươi La Vie Est Belle');
+    expect(zoneHcmOnlyMessage(['food', 'flower'])).toContain('Thực phẩm Chợ Deli và Hoa tươi La Vie Est Belle chỉ giao trong TP.HCM, chưa giao tới Bình Dương');
   });
 
   it('địa chỉ thiếu mã tỉnh nhưng tên là HCM: qua; tên tỉnh khác: chặn', () => {
