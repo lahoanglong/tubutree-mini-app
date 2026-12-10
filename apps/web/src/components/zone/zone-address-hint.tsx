@@ -20,7 +20,7 @@ export function ZoneAddressHint({ message, lines, onKeepGeneral, className = '' 
           type="button"
           data-testid="zone-keep-general"
           onClick={() => onKeepGeneral(generalIds)}
-          className="mt-1 min-h-[44px] rounded-control border border-current px-3 text-sm font-medium underline-offset-2 hover:underline"
+          className="mt-1 min-h-11 rounded-control border border-current px-3 text-sm font-medium underline-offset-2 hover:underline"
         >
           {`Chỉ đặt hàng Gia dụng (${generalIds.length} món), giao toàn quốc`}
         </button>

@@ -99,6 +99,7 @@ export const TOUR: Record<string, Omit<TourEntry, 'key'>> = {
   '/brand-owner': { name: 'Chủ thương hiệu', miniapp: '/brand-owner', web: '/chu-thuong-hieu', role: 'CUSTOMER' },
   '/admin': { name: 'Quản trị', miniapp: '/admin', web: '/admin', role: 'ADMIN' },
   '/admin/community': { name: 'Quản trị cộng đồng', miniapp: '/admin/community', web: '/admin?tab=community', role: 'ADMIN' },
+  '/internal-preview': { name: 'Thử nghiệm nội bộ khu Thực phẩm và Hoa', miniapp: '/internal-preview', web: '/tai-khoan/thu-nghiem-noi-bo', role: 'ADMIN' },
   '/recycle': { name: 'Đổi rác lấy quà', miniapp: '/recycle', web: '/doi-rac', role: 'CUSTOMER' },
   '/recycle/rules': { name: 'Thể lệ đổi rác', miniapp: '/recycle/rules', web: '/doi-rac/quy-dinh', role: 'CUSTOMER' },
   '/recycle/new': { name: 'Tạo yêu cầu đổi rác', miniapp: '/recycle/new', web: '/doi-rac/tao', role: 'CUSTOMER' },
