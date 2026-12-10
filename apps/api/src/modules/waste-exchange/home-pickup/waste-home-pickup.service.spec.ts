@@ -115,7 +115,8 @@ describe('WasteHomePickupService.applyWebhook', () => {
     const { svc, notifier, shipLock } = setup();
     await expect(svc.applyWebhook(row(), ev(10))).resolves.toEqual({ outcome: 'PROCESSED' });
     expect(mockClose.mock.calls[0]![1]).toMatchObject({ to: 'EXPIRED', closeReason: 'PICKUP_NO_SHOW', event: expect.objectContaining({ kind: 'REQUEST_EXPIRED' }) });
-    expect(notifier.homePickupClosed).not.toHaveBeenCalled();
+    expect(notifier.homePickupClosed).toHaveBeenCalledTimes(1);
+    expect(notifier.homePickupClosed).toHaveBeenCalledWith('u1', { id: 'r1', code: 'TR-AAAAA' }, expect.stringMatching(/^bưu tá không lấy được kiện rác tại nhà bạn.*Điểm Xanh.*Ví hoặc chuyển khoản/), expect.any(Date));
     expect(shipLock.evaluateAndLock).toHaveBeenCalledWith('u1', { shortfallLockPct: 50, shortfallLockStreak: 2 });
   });
 

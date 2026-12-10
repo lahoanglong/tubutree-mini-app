@@ -35,10 +35,10 @@ export const WASTE_EXPIRED_DETAIL_TEXT: Record<WasteCloseReason, string> = {
  * chỉ chỉ cho khách đường nhắn CSKH.
  */
 /** Phiếu shipper lấy tận nhà đóng trước khi bưu tá cầm rác: nói rõ điểm trả phí ship (nếu có) đã về lại tài khoản. */
-const HOME_PICKUP_REFUND_TAIL = 'Điểm Xanh dùng để trả phí shipper (nếu có) đã được hoàn lại';
+export const HOME_PICKUP_REFUND_TAIL = 'Điểm Xanh dùng để trả phí shipper (nếu có) đã được hoàn lại, tiền phí đã trả bằng Ví hoặc chuyển khoản (nếu có) đã hoàn về Ví Tubu';
 export const WASTE_HOME_PICKUP_EXPIRED_DETAIL_TEXT: Partial<Record<WasteCloseReason, string>> = {
   HOLD_EXPIRED: `bưu tá chưa tới lấy đồ trong thời hạn giữ chỗ nên Tubu đã đóng yêu cầu. ${HOME_PICKUP_REFUND_TAIL}`,
-  PICKUP_NO_SHOW: `bưu tá không lấy được đồ tại địa chỉ của bạn. ${HOME_PICKUP_REFUND_TAIL}`,
+  PICKUP_NO_SHOW: `bưu tá không lấy được kiện rác tại nhà bạn nên Tubu đã đóng yêu cầu. ${HOME_PICKUP_REFUND_TAIL}`,
   SHIP_LOCKED: `đường thu gom đang tạm dừng với tài khoản của bạn. ${HOME_PICKUP_REFUND_TAIL}`,
   FEE_UNPAID: `quá hạn chuyển khoản phần phí lấy tận nơi còn thiếu nên Tubu đã đóng yêu cầu. ${HOME_PICKUP_REFUND_TAIL}`,
 };

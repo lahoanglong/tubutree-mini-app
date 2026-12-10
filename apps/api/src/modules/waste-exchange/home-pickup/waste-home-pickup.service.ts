@@ -7,7 +7,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { enqueueGomdonWasteCancel } from '../../integrations/gomdon/gomdon-queue';
 import { gomdonRank, isGomdonTerminal } from '../../integrations/gomdon/gomdon-status';
 import { WasteConfigService } from '../core/waste-config.service';
-import { WasteNotifierService } from '../core/waste-notifier.service';
+import { HOME_PICKUP_REFUND_TAIL, WASTE_HOME_PICKUP_EXPIRED_DETAIL_TEXT, WasteNotifierService } from '../core/waste-notifier.service';
 import { WasteShipLockService } from '../core/waste-ship-lock.service';
 import { normalizeTracking } from '../waste-codes';
 import { closeHomePickupRequest } from './waste-home-pickup-ledger';
@@ -32,9 +32,9 @@ const GOMDON_STATUS_NAME: Record<number, string> = {
   12: 'hoàn hàng thất bại',
 };
 
-const CLOSED_BY_CARRIER_TEXT = 'đơn vị vận chuyển đã huỷ vận đơn nên Tubu đã đóng yêu cầu. Điểm Xanh dùng để trả phí shipper (nếu có) đã được hoàn lại';
+const CLOSED_BY_CARRIER_TEXT = `đơn vị vận chuyển đã huỷ vận đơn nên Tubu đã đóng yêu cầu. ${HOME_PICKUP_REFUND_TAIL}`;
 const PUSH_REJECTED_TEXT =
-  'Tubu chưa đặt được shipper tới lấy rác (đơn vị vận chuyển không nhận đơn) nên đã huỷ yêu cầu. Điểm Xanh dùng để trả phí shipper (nếu có) đã được hoàn lại';
+  `Tubu chưa đặt được shipper tới lấy rác (đơn vị vận chuyển không nhận đơn) nên đã huỷ yêu cầu. ${HOME_PICKUP_REFUND_TAIL}`;
 
 export interface HomePickupRow {
   id: string;
@@ -228,7 +228,7 @@ export class WasteHomePickupService {
         cause: `Gomdon ${newStatus}: ${name}`,
         data: statusData,
         where: { gomdonStatus: cur },
-        notifyDetail: noShow ? undefined : CLOSED_BY_CARRIER_TEXT,
+        notifyDetail: noShow ? WASTE_HOME_PICKUP_EXPIRED_DETAIL_TEXT.PICKUP_NO_SHOW : CLOSED_BY_CARRIER_TEXT,
       });
       if (!res.closed) throw new Error(`Trạng thái phiếu ${req.code} vừa đổi — xử lý lại event`);
       if (noShow) {
