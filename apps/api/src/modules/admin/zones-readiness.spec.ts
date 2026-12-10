@@ -84,13 +84,24 @@ describe('ZonesReadinessService', () => {
     );
     const r = await svc.overview(new Date('2026-12-09T20:00:00Z'));
     expect(r.excludedWardCount).toBe(2);
-    expect(r.flags).toEqual({ zonesEnabled: true, foodEnabled: true, flowerEnabled: false, hcmOnlyEnabled: true });
+    expect(r.flags).toEqual({ zonesEnabled: true, foodEnabled: true, flowerEnabled: false, hcmOnlyEnabled: true, internalPreviewEnabled: false });
+    expect(r.internalPreviewUserCount).toBe(0);
     expect(r.storefronts).toEqual([
       { zone: 'food', slug: 'cho-deli', exists: true, usable: true, isPublished: true, skus: 12, activeSkus: 12 },
       { zone: 'flower', slug: 'la-vie-est-belle', exists: true, usable: true, isPublished: false, skus: 11, activeSkus: 0 },
     ]);
     expect(r.ready).toBe(true);
     expect(r.generatedAt).toBe('2026-12-09T20:00:00.000Z');
+  });
+  it('thử nghiệm nội bộ: chỉ boolean true mới tính là bật; đếm tài khoản test, danh sách hỏng đọc như 0', async () => {
+    const on = build({ 'zones.internal_preview_enabled': true, 'zones.internal_preview_user_ids': ['u1', 'u2'] }, {});
+    const a = await on.svc.overview();
+    expect(a.flags.internalPreviewEnabled).toBe(true);
+    expect(a.internalPreviewUserCount).toBe(2);
+    const bad = build({ 'zones.internal_preview_enabled': 'true', 'zones.internal_preview_user_ids': 'u1' }, {});
+    const b = await bad.svc.overview();
+    expect(b.flags.internalPreviewEnabled).toBe(false);
+    expect(b.internalPreviewUserCount).toBe(0);
   });
   it('PROD hiện tại (chưa có gì): danh sách rỗng, chưa có gian hàng → bốn đèn đỏ trừ checkout, không ready', async () => {
     const { svc, prisma } = build({}, {});

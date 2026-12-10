@@ -460,7 +460,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
           { key: 'checkout', label: 'Checkout đóng an toàn', ok: true, detail: 'Hàng rào đang BẬT.' },
         ],
         ready: false,
-        flags: { zonesEnabled: false, foodEnabled: false, flowerEnabled: false, hcmOnlyEnabled: true },
+        flags: { zonesEnabled: false, foodEnabled: false, flowerEnabled: false, hcmOnlyEnabled: true, internalPreviewEnabled: false },
+        internalPreviewUserCount: 0,
         excludedWardCount: 0,
         storefronts: [],
       } satisfies ZonesReadinessDto);
