@@ -185,12 +185,24 @@ describe('WasteAdminRequestsService.reopen', () => {
     ['a DROP_OFF request', { method: 'DROP_OFF' }],
     ['an unattached PICKUP request', { method: 'PICKUP', orderId: null }],
     ['a FEE_UNPAID HOME_PICKUP request', { method: 'HOME_PICKUP', closeReason: 'FEE_UNPAID' }],
+    ['a HOME_PICKUP closed with the ship fee refunded in points', { method: 'HOME_PICKUP', closeReason: 'HOLD_EXPIRED', shipFeePointsRefunded: 500 }],
+    ['a HOME_PICKUP closed with the ship fee refunded in cash', { method: 'HOME_PICKUP', closeReason: 'PICKUP_NO_SHOW', shipFeeCashRefundedVnd: 15000 }],
+    ['a HOME_PICKUP refunded in both points and cash', { method: 'HOME_PICKUP', closeReason: 'HOLD_EXPIRED', shipFeePointsRefunded: 500, shipFeeCashRefundedVnd: 15000 }],
   ])('rejects %s', async (_name, patch) => {
     const { service, hold, notifier } = setup({ row: request(patch) });
     await expect(service.reopen('a1', 'r1', { reason: 'kiện đến muộn' })).rejects.toThrow(NOT_REOPENABLE);
     expect(hold.validateAndHold).not.toHaveBeenCalled();
     expect(writeWasteEvent).not.toHaveBeenCalled();
     expect(notifier.parcelReceived).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['null refund fields (fee never taken)', { shipFeePointsRefunded: null, shipFeeCashRefundedVnd: null }],
+    ['zero refund fields', { shipFeePointsRefunded: 0, shipFeeCashRefundedVnd: 0 }],
+  ])('still reopens an expired HOME_PICKUP with %s', async (_name, patch) => {
+    const { service, tx } = setup({ row: request({ method: 'HOME_PICKUP', closeReason: 'HOLD_EXPIRED', ...patch }) });
+    await service.reopen('a1', 'r1', { reason: 'kiện đến muộn' });
+    expect(tx.wasteRequest.updateMany).toHaveBeenCalled();
   });
 
   it('409s when the status flip finds no EXPIRED row', async () => {

@@ -144,7 +144,10 @@ export class WasteAdminRequestsService {
         req.status !== 'EXPIRED' ||
         req.method === 'DROP_OFF' ||
         (req.method === 'PICKUP' && req.orderId === null) ||
-        req.closeReason === 'FEE_UNPAID'
+        req.closeReason === 'FEE_UNPAID' ||
+        // Phí lấy tận nhà đã hoàn (điểm hoặc tiền) lúc đóng phiếu: mở lại sẽ cộng điểm tái chế đủ mà không trừ lại phí, tức khách vừa được hoàn phí vừa được điểm.
+        (req.shipFeePointsRefunded ?? 0) > 0 ||
+        (req.shipFeeCashRefundedVnd ?? 0) > 0
       ) {
         throw new ConflictException(NOT_REOPENABLE);
       }
