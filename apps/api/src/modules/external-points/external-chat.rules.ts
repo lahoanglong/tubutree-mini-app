@@ -10,6 +10,8 @@ const CARRIER_PAID_STATUS = 16;
 
 export type ChatSkipReason = 'DISABLED' | 'NO_PHONE' | 'CLOSED' | 'NO_CARRIER' | 'BEFORE_SINCE' | 'TOO_OLD' | 'ZERO_POINTS';
 
+export const CHAT_CAP_REVIEW_REASON = 'Vượt trần điểm tháng của SĐT này, cần nhân viên kiểm';
+
 export interface ChatOrderFacts {
   status: 'OPEN' | 'DELIVERED' | 'RETURNING' | 'RETURNED' | 'CANCELLED' | 'PARTIAL_RETURN' | 'DELETED';
   pancakeStatus: number | null;
@@ -101,7 +103,7 @@ export function evaluateChatClaim(f: ChatClaimFacts): ChatDecision {
   }
   else if ((order.goodsValue ?? 0) > cfg.reviewAboveVnd) reviewReason = 'Giá trị đơn vượt ngưỡng tự duyệt';
   else if (order.status === 'PARTIAL_RETURN') reviewReason = 'Đơn đã hoàn một phần, cần nhân viên kiểm';
-  else if (f.monthPoints + points > cfg.monthlyPointsCap) reviewReason = 'Vượt trần điểm tháng của SĐT này, cần nhân viên kiểm';
+  else if (f.monthPoints + points > cfg.monthlyPointsCap) reviewReason = CHAT_CAP_REVIEW_REASON;
   else if (f.creatorMonthPoints != null && f.creatorMonthPoints + points > cfg.creatorMonthlyPoints) {
     reviewReason = 'Vượt trần điểm tự cộng tháng của người tạo đơn trên Pancake, cần nhân viên kiểm';
   }
