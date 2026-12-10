@@ -94,7 +94,7 @@ for (const width of [320, 375]) {
       const list = page.getByTestId('gift-combos-list');
       await expect(list).toContainText('Tiết kiệm 30.000đ', { timeout: 15_000 });
       await expect(list).toContainText('175.000đ');
-      await expect(list).toContainText('Combo -14%');
+      await expect(list).not.toContainText('Combo -14%');
       await list.getByRole('button', { name: /^Thêm cả combo Combo khởi đầu bếp xanh/ }).click();
       const cues = page.getByTestId('gift-combos-cue');
       await expect(cues.first()).toHaveText('Mua thêm 49.000đ để được Miễn phí giao hàng 🚚');
