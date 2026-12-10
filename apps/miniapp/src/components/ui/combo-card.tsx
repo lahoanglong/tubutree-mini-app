@@ -3,7 +3,6 @@ import { comboItemPrices } from '@tubutree/app-core/commerce/combo-item-prices';
 import type { ProductCardView } from '@tubutree/app-core/commerce/product-card-view';
 import { vnd } from '@tubutree/app-core/commerce/money';
 import { fillBootCopy } from '@tubutree/app-core/shop-copy-boot';
-import { Badge } from './badge';
 import { Button } from './button';
 import { Card } from './card';
 import { PriceTag } from './price-tag';
@@ -34,6 +33,8 @@ export interface ComboCardProps {
 
 /** Tối đa 3 ảnh trong dải; món thứ 4 trở đi gộp thành một ô "+n" (critique-store 3.1b). */
 const MAX_THUMBS = 3;
+/** Số dòng tên món tối đa khi không hiện giá từng món. */
+const MAX_LISTED = 3;
 const PLUS: CSSProperties = { color: 'var(--color-text-tertiary)', fontWeight: 600, fontSize: 'var(--type-body-md-size)', lineHeight: 1 };
 const THUMB = 56;
 /** Nút "Combo tạm hết": nhìn như nút khoá nhưng vẫn là `aria-disabled` (Tab tới được, đọc được tên) thay vì `disabled`. */
@@ -54,9 +55,10 @@ export function ComboCard({ title, items, pct, total, comboTotal, onAddAll, busy
   const shown = items.slice(0, MAX_THUMBS);
   const extra = items.length - shown.length;
   const saving = Number.isFinite(total) && Number.isFinite(comboTotal) && total > comboTotal ? total - comboTotal : 0;
-  const pctShown = Number.isFinite(pct) ? Math.round(pct) : 0;
   const soldOut = items.some((it) => it.stock === 'out');
   const prices = itemPrices && saving > 0 && !soldOut ? comboItemPrices(items.map((it) => it.price), pct, total, comboTotal) : null;
+  // Danh sách tên tối đa 3 dòng (ô "+n" của dải ảnh đã nói còn bao nhiêu món); chế độ có giá từng món (trang sản phẩm, Bộ quà tặng) giữ đủ để tổng các dòng khớp giá cả bộ.
+  const listed = prices ? items.length : MAX_LISTED;
   return (
     <Card variant="outline" padding={12}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
@@ -76,11 +78,6 @@ export function ComboCard({ title, items, pct, total, comboTotal, onAddAll, busy
         >
           {title}
         </h3>
-        {pctShown > 0 && saving > 0 && !soldOut && (
-          <span style={{ flex: '0 0 auto', display: 'inline-flex' }}>
-            <Badge tone="promo" size="sm">{fillBootCopy('combo.badge', { pct: pctShown })}</Badge>
-          </span>
-        )}
       </div>
 
       <div aria-hidden="true" style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '10px 0' }}>
@@ -106,7 +103,7 @@ export function ComboCard({ title, items, pct, total, comboTotal, onAddAll, busy
       </div>
 
       <ul aria-label={fillBootCopy('combo.itemsLabel', { n: items.length })} style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-        {items.map((it, i) => {
+        {items.slice(0, listed).map((it, i) => {
           const name = it.stockText ? `${it.name} · ${it.stockText}` : it.name;
           const color = it.stock === 'out' ? 'var(--color-text-tertiary)' : 'var(--color-text-secondary)';
           const row = prices?.[i];

@@ -137,7 +137,7 @@ describe('ShopSection combo', () => {
     wrap(<ShopSection collection={combo()} />);
     expect(screen.getByTestId('shop-combo')).toBeInTheDocument();
     expect(screen.queryByTestId('catalog-grid')).toBeNull();
-    expect(screen.getByText('Combo -10%')).toBeInTheDocument();
+    expect(screen.queryByText(/Combo -/)).toBeNull();
     expect(screen.getByText('Tiết kiệm 20.000đ')).toBeInTheDocument();
     expect(addButton()).toHaveAccessibleName('Thêm cả combo Combo giặt, 3 món, 180.000đ');
   });
