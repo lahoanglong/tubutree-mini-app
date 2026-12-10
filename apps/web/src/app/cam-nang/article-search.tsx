@@ -4,7 +4,10 @@ import { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
-import { ArticleCard } from '@/components/articles/article-card';
+import { instantGuideMatches } from '@tubutree/app-core/guide/instant-search';
+import { readLaterList, type ReadLaterEntry } from '@tubutree/app-core/guide/read-later';
+import { ARTICLE_GRID, ArticleCard } from '@/components/articles/article-card';
+import { readLaterStore } from '@/components/articles/read-later-button';
 import type { ArticlePage } from '@/lib/articles';
 import { ArticleList } from './article-list';
 
@@ -20,7 +23,12 @@ export function ArticleSearch({ initial }: { initial: ArticlePage }) {
     const t = setTimeout(() => setQ(text.trim()), DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [text]);
-  const hero = q === '' ? (initial.data[0] ?? null) : null;
+  const [saved, setSaved] = useState<ReadLaterEntry[]>([]);
+  useEffect(() => setSaved(readLaterList(readLaterStore())), []);
+  const typed = text.trim();
+  // Đang đợi lời tìm của máy chủ: lọc ngay các bài đã có trên trang để màn hình đáp lại tức thì; kết quả đầy đủ của máy chủ thay thế khi về.
+  const instant = typed !== '' && typed !== q ? instantGuideMatches(initial.data, typed) : null;
+  const hero = q === '' && typed === '' ? (initial.data[0] ?? null) : null;
   return (
     <div>
       <form
@@ -66,8 +74,32 @@ export function ArticleSearch({ initial }: { initial: ArticlePage }) {
           )}
         </div>
       )}
+      {q === '' && typed === '' && saved.length > 0 && (
+        <section aria-labelledby={`${id}-saved`} data-testid="guide-read-later" className="mt-3">
+          <h3 id={`${id}-saved`} className="text-sm font-semibold text-stone-900">
+            {fillCopy('guide.savedTitle')}
+          </h3>
+          <ul className="mt-1 flex flex-col">
+            {saved.map((e) => (
+              <li key={e.slug}>
+                <Link href={`/cam-nang/${encodeURIComponent(e.slug)}`} className="tubu-press flex min-h-11 items-center text-sm text-stone-800 underline">
+                  <span className="line-clamp-2">{e.title}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="mt-3">
-        <ArticleList key={q} initial={initial} skipFirst={hero ? 1 : 0} {...(q ? { q } : {})} />
+        {instant ? (
+          <div className={ARTICLE_GRID} data-testid="guide-instant">
+            {instant.map((x) => (
+              <ArticleCard key={x.slug} article={x} />
+            ))}
+          </div>
+        ) : (
+          <ArticleList key={q} initial={initial} skipFirst={hero ? 1 : 0} {...(q ? { q } : {})} />
+        )}
       </div>
     </div>
   );

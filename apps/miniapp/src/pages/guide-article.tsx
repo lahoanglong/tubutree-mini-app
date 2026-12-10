@@ -1,7 +1,8 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Page, useNavigate, useParams } from 'zmp-ui';
 import { useQuery } from '@tanstack/react-query';
-import { Share2 } from 'lucide-react';
+import { Bookmark, Share2 } from 'lucide-react';
+import { isReadLater, toggleReadLater } from '@tubutree/app-core/guide/read-later';
 import { parseArticleHtml } from '@tubutree/shared-types';
 import { articleCoverUrl, articleShopProducts } from '@tubutree/app-core/api/articles';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
@@ -22,6 +23,7 @@ import { SectionHeader } from '../components/ui/section-header';
 import { Skeleton } from '../components/ui/skeleton';
 import { Text } from '../components/ui/text';
 import { haptic } from '../utils/haptic';
+import { browserStorage } from '../utils/browser-storage';
 import { formatDate } from '../utils/format';
 import { ProductCard } from '../components/ui/product-card';
 import { miniAppLink } from '../utils/miniapp-link';
@@ -34,6 +36,8 @@ export default function GuideArticlePage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const share = useShareWithFallback();
+  const [saved, setSaved] = useState(false);
+  useEffect(() => setSaved(isReadLater(slug, browserStorage())), [slug]);
   const q = useQuery({ ...articleQuery(coreHttp, slug), staleTime: STALE_MS });
   const a = q.data;
   const nodes = useMemo(() => (a ? parseArticleHtml(a.bodyHtml) : []), [a]);
@@ -89,6 +93,10 @@ export default function GuideArticlePage() {
   const shopProducts = articleShopProducts(a.products, tokenSlugs);
   const dateLine = fillCopy('guide.updated', { date: formatDate(a.updatedAt) });
   const bylineLine = a.bylineName ? `${a.bylineName} · ${dateLine}` : dateLine;
+  const onSave = () => {
+    haptic('light');
+    setSaved(toggleReadLater({ slug: a.slug, title: a.title }, Date.now(), browserStorage()).some((e) => e.slug === a.slug));
+  };
   const onShare = () => {
     haptic('light');
     const path = `/guides/${encodeURIComponent(a.slug)}`;
@@ -97,7 +105,13 @@ export default function GuideArticlePage() {
 
   return (
     <Page className="tubu-guide-page">
-      <PageHeader title={a.title} dense actions={<IconButton icon={Share2} label={fillCopy('guide.share')} onPress={onShare} />} />
+      <PageHeader title={a.title} dense actions={
+          <>
+            <IconButton icon={Bookmark} label={saved ? fillCopy('guide.saved') : fillCopy('guide.saveLater')} onPress={onSave} />
+            <IconButton icon={Share2} label={fillCopy('guide.share')} onPress={onShare} />
+          </>
+        }
+      />
       <article className="tubu-guide-main">
         {cover && <img className="tubu-guide-cover" src={cover} alt={a.coverAlt ?? ''} decoding="async" onError={hideBrokenImage} />}
         <div className="tubu-guide-byline">
