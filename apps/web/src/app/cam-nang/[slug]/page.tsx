@@ -7,6 +7,7 @@ import { productTokenSlugs } from '@tubutree/app-core/content/article-product-to
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { ArticleBody } from '@/components/articles/article-body';
 import { ArticleShare } from '@/components/articles/article-share';
+import { ReadLaterButton } from '@/components/articles/read-later-button';
 import { ArticleToc } from '@/components/articles/article-toc';
 import { ArticleCommentCount } from '@/components/articles/article-comment-count';
 import { ArticleComments } from '@/components/articles/article-comments';
@@ -120,7 +121,10 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
       <article>
         <PageHeader title={a.title} subtitle={`${dateLine(a)} · ${READER_COPY.minutes(articleReadingMinutes(a.bodyHtml))}`} parentHref={a.topic ? topicPath(a.topic.slug) : GUIDE_PATH} dense />
         <Byline a={a} />
-        <ArticleShare title={a.title} path={articlePath(a.slug)} />
+        <div className="flex flex-wrap items-center gap-x-4">
+          <ArticleShare title={a.title} path={articlePath(a.slug)} />
+          <ReadLaterButton slug={a.slug} title={a.title} />
+        </div>
         <ArticleCommentCount slug={a.slug} />
         {cover && (
           <ArticleImage

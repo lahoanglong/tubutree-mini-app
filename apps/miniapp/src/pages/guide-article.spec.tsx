@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readLaterList, resetReadLaterMemoryForTest } from '@tubutree/app-core/guide/read-later';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), navigate: vi.fn(), share: vi.fn(), track: vi.fn() }));
 vi.mock('zmp-ui', async (importOriginal) => ({
@@ -159,6 +160,18 @@ describe('Cẩm nang (Mini): đọc bài', () => {
     route({ ...DETAIL, expertTitle: null });
     renderPage();
     expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
+  });
+
+  it('Lưu đọc sau: bấm lưu rồi bấm lại để bỏ, ghi đúng slug và tiêu đề vào máy', async () => {
+    window.localStorage.clear();
+    resetReadLaterMemoryForTest();
+    route();
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Lưu đọc sau' }));
+    expect(readLaterList(window.localStorage)).toEqual([expect.objectContaining({ slug: 'rua-rau', title: 'Cách rửa rau củ sạch' })]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Đã lưu, bấm để bỏ' }));
+    expect(readLaterList(window.localStorage)).toEqual([]);
+    expect(await screen.findByRole('button', { name: 'Lưu đọc sau' })).toBeInTheDocument();
   });
 
   it('bấm chia sẻ gọi chia sẻ Zalo với link /guides/<slug> của Mini App', async () => {

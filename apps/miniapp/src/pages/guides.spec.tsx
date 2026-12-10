@@ -13,6 +13,7 @@ vi.mock('zmp-ui', async (importOriginal) => ({
 vi.mock('../services/core-http', () => ({ coreHttp: { get: mocks.get } }));
 vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 
+import { resetReadLaterMemoryForTest, toggleReadLater } from '@tubutree/app-core/guide/read-later';
 import GuidesPage from './guides';
 
 const summary = (n: number) => ({
@@ -60,6 +61,33 @@ function renderPage() {
 
 describe('Cẩm nang (Mini): danh sách', () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it('tìm tức thì: gõ không dấu lọc ngay bài đã tải, chưa gọi API tìm; về máy chủ thì thay', async () => {
+    route({ list: (p) => page([1, 2, 3], p, 3) });
+    renderPage();
+    await screen.findAllByTestId('guide-card');
+    const callsBefore = mocks.get.mock.calls.filter((c) => c[0] === '/articles').length;
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'bai 2' } });
+    const instant = await screen.findByTestId('guide-instant');
+    expect(within(instant).getAllByTestId('guide-card')).toHaveLength(1);
+    expect(instant).toHaveTextContent('Bài 2');
+    expect(mocks.get.mock.calls.filter((c) => c[0] === '/articles').length).toBe(callsBefore);
+  });
+
+  it('khối "Đọc sau" chỉ hiện khi đã lưu bài; bấm mở đúng bài', async () => {
+    window.localStorage.clear();
+    resetReadLaterMemoryForTest();
+    route();
+    const first = renderPage();
+    await screen.findAllByTestId('guide-card');
+    expect(screen.queryByTestId('guide-read-later')).toBeNull();
+    first.unmount();
+    toggleReadLater({ slug: 'bai-7', title: 'Bài đã lưu' }, 1, window.localStorage);
+    renderPage();
+    const shelf = await screen.findByTestId('guide-read-later');
+    fireEvent.click(within(shelf).getByRole('button', { name: /Bài đã lưu/ }));
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/guides/bai-7');
+  });
 
   it('tiêu đề trang là h1; chủ đề hiện lưới kèm số bài, chủ đề chưa có bài bị ẩn; bài mới là danh sách', async () => {
     route();
