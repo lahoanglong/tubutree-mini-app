@@ -10,6 +10,19 @@ import { REFILL_REMINDER_DAYS, REFILL_REMINDER_ENABLED_KEY } from '../notificati
 export const REPURCHASE_DUE_CARD_ENABLED_KEY = 'retention.repurchase_due_card_enabled';
 
 /**
+ * Chế độ "chỉ khách mua lặp" của thẻ: mặc định tắt. Bật thì thẻ chỉ mời món (hay gói Refill ghép cặp của nó) khách đã nhận ở ÍT NHẤT `REPEAT_MIN_BUYS` đơn khác nhau,
+ * và lời thẻ đổi thành "Sắp hết rồi, đặt lại nhé". Cờ này KHÔNG tự mở thẻ: thẻ vẫn hiện theo `REPURCHASE_DUE_GATE_KEYS`.
+ */
+export const REPURCHASE_DUE_REPEAT_ONLY_KEY = 'retention.repurchase_due_repeat_only';
+export const REPEAT_MIN_BUYS = 2;
+
+/** Số đơn đã giao khác nhau có chứa ít nhất một sản phẩm trong `related` (chai và gói Refill ghép cặp của nó tính chung). */
+export function distinctOrderCount(rows: readonly { productId: string; orderId: string }[], related: readonly string[]): number {
+  const ids = new Set(related);
+  return new Set(rows.filter((r) => ids.has(r.productId)).map((r) => r.orderId)).size;
+}
+
+/**
  * Thẻ hiện khi MỘT trong hai cờ bật: cờ riêng của thẻ, hay cờ nhắc Refill 21 ngày (w55-01: bật chương trình nhắc thì lời nhắc trong app cũng hiện, kể cả
  * khi tin chủ động tắt). Cờ ZNS `retention.refill_21d_zns_enabled` KHÔNG nằm ở đây và không bao giờ do thẻ bật: thẻ không gửi tin nào.
  */

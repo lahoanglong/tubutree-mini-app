@@ -47,6 +47,13 @@ const broken: RepurchaseDueStore = {
 };
 
 describe('repurchaseDueView', () => {
+  it('khách mua lặp (buyCount): tiêu đề "Sắp hết rồi, đặt lại nhé" ở mọi nơi đặt, thân giữ nguyên', () => {
+    for (const surface of ['account', 'cart_empty', 'refill_landing'] as const) {
+      const v = repurchaseDueView(item({ buyCount: 3 }), vnd, { surface })!;
+      expect(v.title).toBe('Sắp hết rồi, đặt lại nhé');
+    }
+    expect(repurchaseDueView(item(), vnd)!.title).not.toBe('Sắp hết rồi, đặt lại nhé');
+  });
   it('gói Refill: tiêu đề theo ngày và món đã nhận, thân nêu gói Refill, nút kèm giá giỏ', () => {
     const v = repurchaseDueView(item(), vnd)!;
     expect(v.title).toBe('Đã 30 ngày từ khi bạn nhận Nước rửa chén Fuwa3e 500ml');

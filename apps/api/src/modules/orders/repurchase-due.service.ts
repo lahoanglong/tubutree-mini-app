@@ -15,6 +15,9 @@ import {
   repurchaseDueWindow,
   foodWeeklyWindow,
   REPURCHASE_DUE_GATE_KEYS,
+  REPURCHASE_DUE_REPEAT_ONLY_KEY,
+  REPEAT_MIN_BUYS,
+  distinctOrderCount,
   scanAnchorDays,
   scanAnchorFrom,
   type RepurchaseCandidateLine,
@@ -44,6 +47,8 @@ export interface RepurchaseDueItem {
   price: number;
   /** Giá niêm yết. */
   listPrice: number;
+  /** Chỉ khi cờ `retention.repurchase_due_repeat_only` bật: số đơn đã giao khác nhau khách mua món này (luôn từ 2 trở lên). */
+  buyCount?: number;
 }
 
 export interface RepurchaseDueResponse {
@@ -243,6 +248,9 @@ export class RepurchaseDueService {
     });
 
     if (picks.length === 0) return null;
+    const buyCounts = (await this.config.get<unknown>(REPURCHASE_DUE_REPEAT_ONLY_KEY, false)) === true ? await this.buyCountsOf(userId, picks.map((p) => p.line.productId), pairs) : null;
+    const eligible = buyCounts ? picks.filter((p) => (buyCounts.get(p.line.productId) ?? 0) >= REPEAT_MIN_BUYS) : picks;
+    if (eligible.length === 0) return null;
     // Một lượt đọc cho mọi ứng viên (trước đây tới 3 truy vấn mỗi vòng): biến thể Refill rẻ nhất của từng sản phẩm cặp, biến thể đã mua, và những biến thể đã nằm trong giỏ.
     const refillProductIds = [...new Set(picks.map((p) => pairs.get(p.line.productId)).filter((id): id is string => !!id))];
     const boughtVariationIds = [...new Set(picks.map((p) => p.line.variationId))];
@@ -265,7 +273,7 @@ export class RepurchaseDueService {
 
     // Đơn sàn mới giao sau đơn trực tiếp và chưa tới nhịp là chu kỳ mới: đọc một lần, chỉ khi đã có món để mời.
     let latestScan: Date | null | undefined;
-    for (const pick of picks) {
+    for (const pick of eligible) {
       latestScan ??= await this.latestScanDelivery(userId, now);
       if (newerScanResetsCycle(latestScan, pick.line.deliveredAt, now)) continue;
       const refillId = pairs.get(pick.line.productId);
@@ -274,9 +282,30 @@ export class RepurchaseDueService {
       if (!offer) continue;
       // Món đã nằm trong giỏ thì thẻ chỉ lặp lại cái khách đã có.
       if (inCartIds.has(offer.id)) continue;
-      return this.toItem(userId, pick.line, pick.days, refill ? 'refill' : 'same', offer, now);
+      const item = await this.toItem(userId, pick.line, pick.days, refill ? 'refill' : 'same', offer, now);
+      const buyCount = buyCounts?.get(pick.line.productId);
+      return buyCount === undefined ? item : { ...item, buyCount };
     }
     return null;
+  }
+
+  /** Số đơn đã giao khác nhau của mỗi sản phẩm (cộng gói Refill ghép cặp của nó), tính trên toàn lịch sử của khách. Chỉ chạy khi cờ chế độ mua lặp bật. */
+  private async buyCountsOf(userId: string, productIds: readonly string[], pairs: ReadonlyMap<string, string>): Promise<Map<string, number>> {
+    const related = [...new Set(productIds.flatMap((id) => [id, pairs.get(id)].filter((x): x is string => !!x)))];
+    const rows = await this.prisma.$queryRaw<{ productId: string; orderId: string }[]>`
+      SELECT DISTINCT v."productId" AS "productId", o.id AS "orderId"
+        FROM orders o
+        JOIN order_items oi ON oi."orderId" = o.id
+        JOIN variations v ON v.id = oi."variationId"
+       WHERE o."userId" = ${userId}
+         AND o.status::text = 'DELIVERED'
+         AND o.type::text = 'RETAIL'
+         AND o."placedForCustomer" = false
+         AND o."paymentStatus"::text <> 'REFUNDED'
+         AND ${NOT_PILOT_CLEANED_SQL}
+         AND oi."isGift" = false
+         AND v."productId" IN (${Prisma.join(related)})`;
+    return new Map(productIds.map((id) => [id, distinctOrderCount(rows, [id, pairs.get(id)].filter((x): x is string => !!x))]));
   }
 
   private async toItem(

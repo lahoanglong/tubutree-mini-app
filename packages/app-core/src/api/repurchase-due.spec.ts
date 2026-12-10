@@ -55,3 +55,17 @@ describe('GET /me/repurchase-due', () => {
     expect(parseRepurchaseDue({ item: { ...item, phone: '0907345678' } }).item).not.toHaveProperty('phone');
   });
 });
+
+describe('buyCount (chế độ mua lặp)', () => {
+  it('giữ buyCount hợp lệ (số nguyên từ 2)', () => {
+    expect(parseRepurchaseDue({ item: { ...item, buyCount: 3 } }).item?.buyCount).toBe(3);
+  });
+  it.each([[1], [0], [2.5], ['2'], [null]])('buyCount %s: bỏ khỏi thẻ, thẻ vẫn hợp lệ', (bad) => {
+    const parsed = parseRepurchaseDue({ item: { ...item, buyCount: bad } });
+    expect(parsed.item).not.toBeNull();
+    expect(parsed.item).not.toHaveProperty('buyCount');
+  });
+  it('không có buyCount: không có khoá', () => {
+    expect(parseRepurchaseDue({ item }).item).not.toHaveProperty('buyCount');
+  });
+});

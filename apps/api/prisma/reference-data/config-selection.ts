@@ -148,6 +148,7 @@ export const EXCLUDED_CONFIG_KEYS: Readonly<Record<string, string>> = {
   'loyalty.refill_swap_points': 'số Điểm Xanh thưởng khi châm lại Refill: như retention.smart_reorder_cycle_enabled (mặc định 1000)',
   'retention.refill_21d_zns_enabled': 'kênh ZNS của tin nhắc Refill 21 ngày: như retention.refill_21d_reminder_enabled (mặc định false)',
   'retention.repurchase_due_card_enabled': 'cờ thẻ Mua lại hàng tiêu hao ở Tài khoản và giỏ trống: migration 20261125090000_w36_01_mss_cart_events đã tạo dòng bằng mặc định trong mã (false, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa; bật tắt ở thẻ Bật/tắt tính năng',
+  'retention.repurchase_due_repeat_only': 'chế độ chỉ khách mua lặp của thẻ Mua lại, tắt mặc định trong mã (REPURCHASE_DUE_REPEAT_ONLY_KEY ở orders/repurchase-due.rules.ts); seed createOnly, không có migration nên không nạp giá trị',
   'app.miniapp_base_url': 'như shipping.first_order_free_enabled (mặc định rỗng, không rơi về biến môi trường: link thiếu thì QR dùng đường dẫn tương đối)',
   'auth.zalo_link_public': 'cờ mở "Xác minh bằng Zalo" cho mọi khách (tubu-w80-01): mặc định trong mã là tắt và không nạp dòng nào, vì Zalo chưa duyệt đăng nhập web (-14029); admin bật ở thẻ Bật/tắt tính năng sau khi Zalo duyệt (luật ghi cho phép ghi khi chưa có dòng)',
   'auth.login_zalo_first': 'cờ xếp Zalo lên đầu trang /dang-nhap (tubu-w299): mặc định trong mã là tắt và không nạp dòng nào, vì Zalo chưa duyệt đăng nhập web (-14029); admin bật ở thẻ Bật/tắt tính năng sau khi Zalo duyệt (luật ghi cho phép ghi khi chưa có dòng)',
