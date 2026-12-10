@@ -1,4 +1,5 @@
 import type { CancelReasonBody } from '@tubutree/app-core/cancel-reasons';
+import type { FlowerOrderInput } from '@tubutree/app-core/flower-zone';
 import type { ContentTouch } from '@tubutree/app-core/content/content-touch';
 import type { DeliverySchedule } from '@tubutree/app-core/api/config';
 import { flashAllowancePath } from '@tubutree/app-core/api/flash-allowance';
@@ -111,6 +112,8 @@ export interface ProductFulfiller {
 
 export interface CartLine {
   id: string;
+  /** Dòng hoa của La Vie Est Belle (máy chủ gắn). */
+  flowerLine?: boolean;
   variationId: string;
   /** API cũ chưa trả. */
   productId?: string;
@@ -335,6 +338,8 @@ export interface PublicConfig {
   zoneCutoff?: string;
   /** Khu thực phẩm B2C (cờ zones.food_enabled): đối tác giao + nhãn. Thiếu → khu giữ giao diện chợ thường. */
   foodZone?: { partner: 'CHODELI'; badge: string };
+  /** Cờ zones.flower_enabled: khu Hoa bật thì thanh toán hỏi thiệp, người nhận và khung giao hoả tốc. Thiếu → không hỏi. */
+  flowerZoneEnabled?: boolean;
   /** Cờ xem trước công khai bảng tin cộng đồng (community.public_preview). Thiếu khi API cũ → phải đăng nhập mới thấy. */
   communityPublicPreview?: boolean;
   /** Chiết khấu đại lý tối đa (phân số) và số giờ hẹn duyệt hồ sơ; null khi cấu hình hỏng, thiếu khi API cũ → UI bỏ con số. */
@@ -722,6 +727,8 @@ export const placeOrder = (
     notifyRecipientZalo?: boolean;
     /** Quà tặng dùng thử khách thấy ở thanh toán; `null` = không kèm quà; bỏ trống khi báo giá không có khối quà. */
     giftVariationId?: string | null;
+    /** Thiệp, người nhận, ngày và khung giao hoa; máy chủ chỉ nhận khi đơn có hoa và cờ khu Hoa bật. */
+    flower?: FlowerOrderInput;
   } & CheckoutPickupFields,
   idempotencyKey: string,
 ) =>

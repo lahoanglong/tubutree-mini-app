@@ -4738,3 +4738,71 @@ describe('CheckoutPage — dải cam kết (TB-38)', () => {
     expect(mocks.callPhone).toHaveBeenCalledWith('0984606774');
   });
 });
+
+describe('CheckoutPage — giao hoa hoả tốc (cờ khu Hoa)', () => {
+  const FLOWER_CART = { ...CART, items: [{ ...CART.items[0]!, flowerLine: true }] };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+    localStorage.clear();
+    mocks.publicConfig.waste.pickup = false;
+    mocks.sfCtx.slug = null;
+    mocks.sfCtx.kind = 'ctv';
+    mocks.sfCtx.referralCode = null;
+    mocks.sfCtx.referralEligible = null;
+    mocks.sfCtx.linkCode = null;
+    mocks.user.fullName = 'Long';
+    mocks.user.phone = '0900000000';
+    mocks.getCouponPreviews.mockResolvedValue([]);
+    mocks.getAddresses.mockResolvedValue([ADDRESS]);
+    mocks.getCart.mockResolvedValue(FLOWER_CART);
+    mocks.checkoutQuote.mockResolvedValue(QUOTE);
+    mocks.placeOrder.mockResolvedValue({ id: 'o1', code: 'TT001' });
+    mocks.ensurePhone.mockResolvedValue('0900000000');
+    mocks.getWallet.mockResolvedValue({ walletBalance: 0 });
+    mocks.getLoyalty.mockResolvedValue({ pointsBalance: 0 });
+  });
+  afterEach(() => {
+    delete (mocks.publicConfig as Record<string, unknown>).flowerZoneEnabled;
+  });
+
+  it('cờ khu Hoa TẮT: giỏ có dòng hoa vẫn không hiện ô thiệp, đơn gửi không kèm flower', async () => {
+    renderPage();
+    const body = await placeOrderClick();
+    expect(document.querySelector('[data-flower-fields]')).toBeNull();
+    expect(body).not.toHaveProperty('flower');
+  });
+
+  it('cờ BẬT nhưng giỏ không có hoa: không hiện ô thiệp', async () => {
+    (mocks.publicConfig as Record<string, unknown>).flowerZoneEnabled = true;
+    mocks.getCart.mockResolvedValue(CART);
+    renderPage();
+    await screen.findByText(/(Đặt hàng|Thử lại) · /);
+    expect(document.querySelector('[data-flower-fields]')).toBeNull();
+  });
+
+  it('cờ BẬT + dòng hoa: bấm Đặt khi thiếu ô thì không gửi đơn, hiện lỗi từng ô', async () => {
+    (mocks.publicConfig as Record<string, unknown>).flowerZoneEnabled = true;
+    renderPage();
+    const btn = await screen.findByText(/(Đặt hàng|Thử lại) · /);
+    await waitFor(() => expect(btn.closest('button')).not.toBeDisabled());
+    expect(document.querySelector('[data-flower-fields]')).not.toBeNull();
+    fireEvent.click(btn);
+    await waitFor(() => expect(document.querySelectorAll('[data-flower-fields] [role="alert"]').length).toBeGreaterThan(0));
+    expect(mocks.placeOrder).not.toHaveBeenCalled();
+  });
+
+  it('cờ BẬT + đủ ô: đơn gửi kèm flower (tên, SĐT người nhận, ngày, khung 2 giờ, lời chúc)', async () => {
+    (mocks.publicConfig as Record<string, unknown>).flowerZoneEnabled = true;
+    renderPage();
+    const tomorrow = new Date(Date.now() + 7 * 3_600_000 + 86_400_000).toISOString().slice(0, 10);
+    fireEvent.change(await screen.findByLabelText('Tên người nhận hoa'), { target: { value: 'Nguyễn Lan' } });
+    fireEvent.change(screen.getByLabelText('Số điện thoại người nhận'), { target: { value: '0901234567' } });
+    fireEvent.change(screen.getByLabelText('Ngày giao'), { target: { value: tomorrow } });
+    fireEvent.click(screen.getByRole('button', { name: '14:00 – 16:00' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cảm ơn' }));
+    const body = await placeOrderClick();
+    expect(body.flower).toMatchObject({ recipientName: 'Nguyễn Lan', recipientPhone: '0901234567', deliveryDate: tomorrow, deliverySlot: '14:00-16:00' });
+    expect((body.flower as { cardMessage: string }).cardMessage).toContain('Cảm ơn');
+  });
+});
