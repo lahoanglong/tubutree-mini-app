@@ -115,8 +115,6 @@ export interface CartLine {
   foodLine?: boolean;
   flowerLine?: boolean;
   id: string;
-  /** Dòng hoa của La Vie Est Belle (máy chủ gắn). */
-  flowerLine?: boolean;
   variationId: string;
   /** API cũ chưa trả. */
   productId?: string;
