@@ -40,7 +40,7 @@ describe('Danh mục: vùng chạm 44px ở điện thoại', () => {
   });
 
   it('Chip (danh mục con, đang lọc, gợi ý gần đúng) giữ min-h-11 + tubu-hit-44', () => {
-    const c = mount(createElement(Chip, { selected: false, onPress: () => undefined, children: 'Nước rửa chén' }));
+    const c = mount(createElement(Chip, { selected: false, onPress: () => undefined }, 'Nước rửa chén'));
     const b = c.querySelector('button')!;
     expect(b.className).toContain('min-h-11');
     expect(b.className).toContain('tubu-hit-44');
