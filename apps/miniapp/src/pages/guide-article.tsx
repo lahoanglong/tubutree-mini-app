@@ -90,7 +90,10 @@ export default function GuideArticlePage() {
   const faq = a.faq ?? [];
   const sources = a.sources ?? [];
   const expert = a.expertName ? (a.expertTitle ? `${a.expertName}, ${a.expertTitle}` : a.expertName) : null;
-  const shopProducts = articleShopProducts(a.products, tokenSlugs);
+  // Món do máy chủ gợi ý theo từ khoá (biên tập chưa gắn) không được gọi là "Mua chính hãng".
+  const isSuggested = a.products.length === 0 && (a.suggestedProducts?.length ?? 0) > 0;
+  const shopTitle = isSuggested ? fillCopy('guide.suggestedTitle') : fillCopy('guide.shopTitle');
+  const shopProducts = articleShopProducts(isSuggested ? (a.suggestedProducts ?? []) : a.products, tokenSlugs);
   const dateLine = fillCopy('guide.updated', { date: formatDate(a.updatedAt) });
   const bylineLine = a.bylineName ? `${a.bylineName} · ${dateLine}` : dateLine;
   const onSave = () => {
@@ -147,7 +150,7 @@ export default function GuideArticlePage() {
         )}
         {shopProducts.length > 0 && (
           <section className="tubu-guide-section" aria-labelledby="guide-shop-title" data-testid="guide-products">
-            <SectionHeader id="guide-shop-title" title={fillCopy('guide.shopTitle')} />
+            <SectionHeader id="guide-shop-title" title={shopTitle} action={{ label: fillCopy('guide.seeProducts'), to: '/browse' }} />
             <div className="tubu-guide-shop">
               {shopProducts.map((p) => (
                 <ProductCard key={p.slug} product={p} variant="line" showWishlist={false} listSource="guide_article" />
