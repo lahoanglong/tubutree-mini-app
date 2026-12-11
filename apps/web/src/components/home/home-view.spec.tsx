@@ -24,7 +24,8 @@ vi.mock('@/lib/route-map', async (importOriginal) => ({ ...(await importOriginal
 
 import HomeView from './home-view-client';
 import { homeBlockOrder } from './home-blocks';
-import { HOME_CONTEXT_HEIGHT, HOME_INTERLEAVE_AFTER, HOME_MAX_BLOCKS, HOME_MAX_BLOCKS_WEB, HOME_SETTLE_MAX_MS, homeKeptOrder, homeRenderOrder, SUGGEST_FIRST_RENDER } from '@tubutree/app-core/home-layout';
+import { HOME_CONTEXT_HEIGHT, HOME_INTERLEAVE_AFTER, HOME_MAX_BLOCKS, HOME_MAX_BLOCKS_WEB, HOME_SETTLE_MAX_MS, homeKeptOrder, homeRenderOrder } from '@tubutree/app-core/home-layout';
+import { SUGGEST_HOME_CAP } from '@tubutree/app-core/home-suggest';
 import { resetFlashSales } from '@/lib/use-flash-sales';
 import { HOME_KIND_KEY } from './use-home-customer-kind';
 import { BANNER_HINT_KEY, HOME_BEST_SELLER_LIMIT } from '@tubutree/app-core/home-layout';
@@ -275,7 +276,7 @@ describe('HomeView — nội dung các khối', () => {
     const items = suggestItems(c);
     const at = items.findIndex((li) => li.dataset.testid === 'suggest-interleave');
     expect(at).toBe(HOME_INTERLEAVE_AFTER);
-    expect(items.length).toBe(SUGGEST_FIRST_RENDER + 1);
+    expect(items.length).toBe(SUGGEST_HOME_CAP + 1);
     expect(items[at]!.style.gridColumn).toBe('1 / -1');
     expect(c.querySelectorAll('[data-testid="home-quiz-card"]')).toHaveLength(1);
     expect(productCalls().some((q) => q.limit === 40)).toBe(false);

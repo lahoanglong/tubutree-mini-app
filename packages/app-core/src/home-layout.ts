@@ -157,6 +157,9 @@ export function homePromoPick(o: {
 /** Thẻ chen đứng sau chừng này thẻ đầu của lưới Gợi ý (bốn hàng hai cột). */
 export const HOME_INTERLEAVE_AFTER = 8;
 
+/** Khối Cẩm nang Sống Xanh dưới lưới Gợi ý (Mini App và web): số bài mới nhất, điện thoại lưới 2 cột nên chẵn. */
+export const HOME_GUIDES_COUNT = 4;
+
 export type HomeInterleaveCard = 'quiz' | 'community';
 
 /** Chẩn đoán tổ ấm và Cộng đồng luân phiên theo ngày (hạt giống ngày Việt Nam `YYYY-MM-DD` của lưới Gợi ý): ngày chẵn Chẩn đoán, ngày lẻ Cộng đồng. */

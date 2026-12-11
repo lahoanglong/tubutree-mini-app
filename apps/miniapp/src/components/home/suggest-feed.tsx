@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useSmartNavigate } from '../../lib/smart-nav';
 import { homeCopy } from '@tubutree/app-core/home-copy';
 import { mergeSuggestions, SUGGEST_PAGE_SIZE } from '@tubutree/app-core/home-layout';
-import { SUGGEST_MAX, vnDateSeed } from '@tubutree/app-core/home-suggest';
+import { suggestHomeSlice, vnDateSeed } from '@tubutree/app-core/home-suggest';
 import { useNavigationType } from '../../hooks/use-navigation-type';
 import { fetchCatalog, fetchForYou } from '../../services/shop-api';
 import { useAuthStore } from '../../store/auth';
@@ -12,12 +12,9 @@ import { serverNow } from '../../utils/server-clock';
 import { CatalogGridSkeleton } from '../catalog/catalog-grid';
 import { Button } from '../ui/button';
 import { SectionHeader } from '../ui/section-header';
-import { Text } from '../ui/text';
 import { HomeBlockError } from './home-block-error';
 import { SuggestGrid } from './suggest-grid';
-
-/** Nút cuối lưới rộng 10rem (nửa khối ở khổ rất hẹp): chữ ngắn ("Xem thêm") không ra nút bé tí giữa khoảng trắng. */
-const MORE_BUTTON = { minWidth: 'min(50%, 10rem)' } as const;
+import { HomeGuides } from './home-guides';
 
 export interface SuggestFeedProps {
   /** Slug món đã nằm ở các kệ hàng phía trên: lưới không lặp lại chúng. */
@@ -30,9 +27,9 @@ export interface SuggestFeedProps {
 export const suggestPagesKey = (seed: string) => ['products', 'home-suggest', seed, 'all'] as const;
 
 /**
- * "Gợi ý cho bạn" (W47, khối `suggest` cuối Trang chủ): MỘT lưới 2 cột cuộn dần; duyệt theo thương hiệu nằm ở thanh chip
- * dưới Danh mục và lưới logo ở tab Danh mục. Thứ tự xoay theo ngày Việt Nam (`seed`): cuộn, quay lại, mở lại app trong ngày không xáo lưới.
- * Khách đã đăng nhập thấy gợi ý cá nhân lên đầu. Dừng ở `SUGGEST_MAX` món rồi mời vào Danh mục: cuộn vô tận không có đáy làm khách mất đường tới thanh đáy.
+ * "Gợi ý cho bạn" (khối `suggest` cuối Trang chủ): MỘT lưới 2 cột dừng cứng ở `SUGGEST_HOME_CAP` món (kiểu sàn: kệ ngắn), không cuộn tải thêm; cuối lưới
+ * một nút "Khám phá tất cả (N sản phẩm)" vào Danh mục, N là tổng thật API trả. Thứ tự xoay theo ngày Việt Nam (`seed`): quay lại, mở lại app trong
+ * ngày không xáo lưới. Khách đã đăng nhập thấy gợi ý cá nhân lên đầu. Dưới lưới là Cẩm nang Sống Xanh (cùng khối, không thêm khối Trang chủ).
  */
 export function SuggestFeed({ exclude, interleave }: SuggestFeedProps) {
   const navigate = useSmartNavigate();
@@ -69,33 +66,15 @@ export function SuggestFeed({ exclude, interleave }: SuggestFeedProps) {
   });
   const personal = authed ? (forYou.data ?? []) : [];
   const fresh = mergeSuggestions(personal, (pages.data?.pages ?? []).map((p) => p.data)).filter((p) => !exclude.has(p.slug));
-  const capped = fresh.length >= SUGGEST_MAX;
-  const items = capped ? fresh.slice(0, SUGGEST_MAX) : fresh;
-  const loadingFirst = !near || pages.isLoading || (authed && forYou.isPending && !pages.data);
-
-  const sentinel = useRef<HTMLDivElement>(null);
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = pages;
-  const canLoadMore = hasNextPage && !capped;
-  // Trang sau tải lỗi thì không tự tải lại khi sentinel còn trong khung (lặp request mỗi lần dựng lại); nút "Xem thêm" là lối thử lại.
-  const autoLoad = canLoadMore && !pages.isFetchNextPageError;
+  // Món của kệ trên có thể chiếm gần hết trang đầu: thiếu trần mà còn trang sau thì tải tiếp ngầm, đủ trần thì thôi (không có sentinel cuộn).
+  const { items, fill } = suggestHomeSlice(fresh, !!hasNextPage && !pages.isError);
+  const loadingFirst = !near || pages.isLoading || (authed && forYou.isPending && !pages.data);
   useEffect(() => {
-    const el = sentinel.current;
-    if (!el || !autoLoad || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting) && !isFetchingNextPage) void fetchNextPage();
-      },
-      { root: el.closest('.zaui-page'), rootMargin: '50% 0px' },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [autoLoad, isFetchingNextPage, fetchNextPage, items.length]);
-
-  // Cả trang đã tải đều là món nằm ở kệ trên: lưới rỗng nhưng còn trang sau, nên tải tiếp (không có gì trên màn để cuộn tới thì không có sentinel chạm) thay vì ẩn khối.
-  const draining = items.length === 0 && !!hasNextPage && !pages.isError;
-  useEffect(() => {
-    if (draining && !isFetchingNextPage) void fetchNextPage();
-  }, [draining, isFetchingNextPage, fetchNextPage]);
+    if (fill && !isFetchingNextPage) void fetchNextPage();
+  }, [fill, isFetchingNextPage, fetchNextPage]);
+  const draining = items.length === 0 && fill;
+  const total = pages.data?.pages[0]?.meta.total;
 
   // Tải xong mà rỗng (không lỗi, hết trang): không để lại tiêu đề trên khoảng trống.
   if (near && !loadingFirst && !draining && !pages.isError && items.length === 0) return null;
@@ -115,25 +94,14 @@ export function SuggestFeed({ exclude, interleave }: SuggestFeedProps) {
       ) : (
         <>
           <SuggestGrid products={items} listSource="home_suggest" interleave={interleave} />
-          <div ref={sentinel} aria-hidden style={{ height: 1 }} />
-          {canLoadMore ? (
-            <div style={{ display: 'flex', justifyContent: 'center', padding: 'var(--space-stack-md) 0' }}>
-              <Button variant="secondary" loading={isFetchingNextPage} onPress={() => void fetchNextPage()} style={MORE_BUTTON}>
-                {homeCopy.suggest.more}
-              </Button>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--space-stack-sm)', padding: 'var(--space-stack-md) 0' }}>
-              <Text variant="caption" tone="tertiary" as="p" style={{ margin: 0, textAlign: 'center' }}>
-                {homeCopy.suggest.end}
-              </Text>
-              <Button variant="secondary" onPress={toBrowse} style={MORE_BUTTON}>
-                {homeCopy.suggest.enter}
-              </Button>
-            </div>
-          )}
+          <div data-testid="home-suggest-all" style={{ padding: 'var(--space-stack-md) 0' }}>
+            <Button variant="secondary" fullWidth onPress={toBrowse}>
+              {homeCopy.suggest.shopAll(total)}
+            </Button>
+          </div>
         </>
       )}
+      {near && <HomeGuides />}
     </section>
   );
 }

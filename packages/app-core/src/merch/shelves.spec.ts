@@ -46,6 +46,13 @@ describe('SHELVES: luật của sổ kệ', () => {
     }
   });
 
+  it('Trang chủ không có khối cuộn vô tận: mọi kệ, kể cả lưới Gợi ý, dừng ở tối đa 12 món và có lối "Xem tất cả"', () => {
+    for (const s of SHELVES.filter((x) => x.screen === 'home')) {
+      expect(s.maxItems, s.id).toBeLessThanOrEqual(12);
+      expect(s.seeAllRoute, s.id).not.toBeNull();
+    }
+  });
+
   it('Trang chủ có tối đa 4 kệ hàng (không tính lưới vô tận; khách mới không có Mua lại)', () => {
     const rows = (kind: 'returning' | 'new') =>
       SHELVES.filter((s) => s.screen === 'home' && s.layout !== 'feed' && !(kind === 'new' && s.id === 'home.purchased'));
@@ -62,7 +69,7 @@ describe('SHELVES: luật của sổ kệ', () => {
     expect(row('home.purchased')).toEqual(['rail', 8, 1, 2, '/orders']);
     expect(row('home.combos')).toEqual(['rail', 4, 2, 3, '/gift-combos']);
     expect(row('home.bestSellers')).toEqual(['rail', 10, 3, 4, '/best-sellers']);
-    expect(row('home.suggest')).toEqual(['feed', 100, 4, 6, '/browse']);
+    expect(row('home.suggest')).toEqual(['feed', 12, 4, 6, '/browse']);
     expect(shelf('offers.flash').maxItems).toBe(4);
     expect(shelf('pdp.combos').maxItems).toBe(2);
     expect(shelf('pdp.addons').maxItems).toBe(3);

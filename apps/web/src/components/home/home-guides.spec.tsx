@@ -35,7 +35,7 @@ describe('HomeGuides (Cẩm nang ngay trên Trang chủ)', () => {
     expect(HOME_GUIDES_COUNT).toBeGreaterThanOrEqual(3);
     expect(HOME_GUIDES_COUNT).toBeLessThanOrEqual(4);
     expect(c.querySelectorAll('[data-testid="article-card"]')).toHaveLength(HOME_GUIDES_COUNT);
-    expect(c.querySelector('section[aria-label="Cẩm nang"]')).not.toBeNull();
+    expect(c.querySelector('section[aria-label="Cẩm nang Sống Xanh"]')).not.toBeNull();
     expect(c.querySelector('a[href="/cam-nang"]')).not.toBeNull();
     expect(c.querySelector('a[href="/cam-nang/bai-1"]')).not.toBeNull();
   });

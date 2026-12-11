@@ -11,7 +11,7 @@ vi.mock('@/lib/use-flash-sales', async (importOriginal) => ({ ...(await importOr
 vi.mock('@tubutree/app-core/server-clock', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), serverNow: () => mocks.now }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
 
-import { SUGGEST_FIRST_RENDER, SUGGEST_FIRST_RENDER_WIDE } from '@tubutree/app-core/home-layout';
+import { homeCopy } from '@tubutree/app-core/home-copy';
 import { SUGGEST_HOME_CAP } from '@tubutree/app-core/home-suggest';
 import { SuggestFeed } from './suggest-feed';
 
@@ -35,14 +35,6 @@ const mount = async (props: Partial<React.ComponentProps<typeof SuggestFeed>> = 
 const productCalls = () => mocks.get.mock.calls.filter(([path]) => path === '/products');
 const tiles = (c: HTMLElement) => Array.from(c.querySelectorAll('a.tubu-tile-link'));
 const button = (c: HTMLElement, text: string) => Array.from(c.querySelectorAll('button')).find((b) => b.textContent === text) ?? null;
-/** Lưới dựng dần: bấm "Xem thêm" tới khi đủ `n` thẻ đã tải (mỗi lần vẽ thêm phần đã có, không gọi mạng). */
-const revealTo = async (c: HTMLElement, n: number) => {
-  for (let i = 0; i < 10 && tiles(c).length < n; i += 1) {
-    click(button(c, 'Xem thêm'));
-    await flush(4);
-  }
-};
-
 beforeEach(() => {
   mocks.phase = 'guest';
   mocks.desktop = false;
@@ -101,8 +93,6 @@ describe('SuggestFeed (web): "Gợi ý cho bạn", một lưới cuối Trang ch
     );
     await flush(8);
     expect(tiles(mounted.container)).toHaveLength(5);
-    click(button(mounted.container, 'Xem thêm'));
-    await flush(8);
     expect(productCalls().at(-1)![1]).toEqual({ query: { page: 2, limit: 20, seed: '20261031' } });
   });
 
@@ -112,74 +102,47 @@ describe('SuggestFeed (web): "Gợi ý cho bạn", một lưới cuối Trang ch
     expect(names).toEqual(['Sản phẩm 1', 'Sản phẩm 3', 'Sản phẩm 4'].map((n) => expect.stringContaining(n)));
   });
 
-  it('điện thoại dừng ở SUGGEST_HOME_CAP món: không cuộn vô tận, không tải trang sau, nút "Xem thêm" dẫn tới trang sản phẩm, không có dòng hết gợi ý', async () => {
+  it('dừng cứng ở SUGGEST_HOME_CAP món dù API có 240: không cuộn vô tận, không tải trang sau, nút "Khám phá tất cả (240 sản phẩm)" dẫn tới trang sản phẩm', async () => {
     mocks.get.mockImplementation(async () => page(cards(1, 120), { limit: 120, total: 240 }));
     const c = await mount();
-    expect(tiles(c)).toHaveLength(SUGGEST_FIRST_RENDER);
-    await revealTo(c, SUGGEST_HOME_CAP);
     expect(tiles(c)).toHaveLength(SUGGEST_HOME_CAP);
-    expect(SUGGEST_HOME_CAP).toBeLessThanOrEqual(10);
+    expect(SUGGEST_HOME_CAP).toBeLessThanOrEqual(12);
     expect(c.textContent).not.toContain('Bạn đã xem hết gợi ý hôm nay');
-    click(button(c, 'Xem thêm'));
+    expect(button(c, 'Xem thêm')).toBeNull();
+    click(button(c, 'Khám phá tất cả (240 sản phẩm)'));
     expect(mocks.push).toHaveBeenCalledWith('/san-pham');
     expect(productCalls()).toHaveLength(1);
   });
 
-  it('máy tính cũng dừng ở SUGGEST_HOME_CAP món rồi "Xem thêm" dẫn tới trang sản phẩm (không tải tiếp)', async () => {
+  it('máy tính cũng dừng ở SUGGEST_HOME_CAP món rồi nút cửa hàng dẫn tới trang sản phẩm (không tải tiếp)', async () => {
     mocks.desktop = true;
     mocks.get.mockImplementation(async () => page(cards(1, 60), { limit: 60, total: 240 }));
     const c = await mount();
-    await revealTo(c, SUGGEST_HOME_CAP);
     expect(tiles(c)).toHaveLength(SUGGEST_HOME_CAP);
-    click(button(c, 'Xem thêm'));
+    click(button(c, homeCopy.suggest.shopAll(240)));
     expect(mocks.push).toHaveBeenCalledWith('/san-pham');
     expect(productCalls()).toHaveLength(1);
   });
 
-  it('còn trang sau và chưa tới trần (trang đầu ít món vì kệ trên đã lấy): "Xem thêm" tải trang kế, tới trần thì dừng và "Xem thêm" dẫn vào trang sản phẩm', async () => {
+  it('còn trang sau và chưa tới trần (kệ trên đã lấy bớt): tự tải ngầm trang kế tới trần rồi dừng, không tải quá', async () => {
     mocks.get.mockImplementation(async (_path: string, opts?: { query?: { page?: number } }) =>
       opts?.query?.page === 2 ? { data: cards(6, 20), meta: { page: 2, limit: 20, total: 60 } } : page(cards(1, 5), { total: 60 }),
     );
     const c = await mount();
-    expect(c.textContent).not.toContain('Bạn đã xem hết gợi ý hôm nay');
-    expect(tiles(c)).toHaveLength(5);
-    expect(productCalls()).toHaveLength(1);
-    click(button(c, 'Xem thêm'));
     await flush(8);
     expect(tiles(c)).toHaveLength(SUGGEST_HOME_CAP);
     expect(productCalls()).toHaveLength(2);
-    click(button(c, 'Xem thêm'));
+    click(button(c, homeCopy.suggest.shopAll(60)));
     expect(mocks.push).toHaveBeenCalledWith('/san-pham');
     expect(productCalls()).toHaveLength(2);
   });
 
-  it('dựng dần: lần mở đầu chỉ vẽ SUGGEST_FIRST_RENDER thẻ, "Xem thêm" vẽ nốt tới trần mà không gọi mạng', async () => {
-    mocks.get.mockImplementation(async () => page(cards(1, 20), { total: 20 }));
+  it('đã tải hết mà chưa tới trần: vẽ đúng số món có, vẫn có nút vào cửa hàng, không dòng "hết gợi ý"', async () => {
     const c = await mount();
-    expect(tiles(c)).toHaveLength(SUGGEST_FIRST_RENDER);
+    expect(tiles(c)).toHaveLength(4);
     expect(c.textContent).not.toContain('Bạn đã xem hết gợi ý hôm nay');
-    click(button(c, 'Xem thêm'));
-    await flush(4);
-    expect(tiles(c)).toHaveLength(SUGGEST_HOME_CAP);
-    expect(productCalls()).toHaveLength(1);
-  });
-
-  it('từ md lần mở đầu vẽ SUGGEST_FIRST_RENDER_WIDE thẻ, điện thoại vẽ SUGGEST_FIRST_RENDER', async () => {
-    mocks.get.mockImplementation(async () => page(cards(1, 20), { total: 20 }));
-    mocks.wide = true;
-    const wide = await mount();
-    expect(tiles(wide)).toHaveLength(Math.min(SUGGEST_FIRST_RENDER_WIDE, SUGGEST_HOME_CAP));
-    mounted?.unmount();
-    mocks.wide = false;
-    const phone = await mount();
-    expect(tiles(phone)).toHaveLength(SUGGEST_FIRST_RENDER);
-    expect(SUGGEST_FIRST_RENDER).toBeLessThan(SUGGEST_FIRST_RENDER_WIDE);
-  });
-
-  it('đã tải hết mà chưa tới trần: báo hết và mời vào Danh mục', async () => {
-    const c = await mount();
-    expect(c.textContent).toContain('Bạn đã xem hết gợi ý hôm nay');
-    expect(button(c, 'Vào Danh mục')).not.toBeNull();
+    click(button(c, homeCopy.suggest.shopAll(4)));
+    expect(mocks.push).toHaveBeenCalledWith('/san-pham');
   });
 
   it('khách đã đăng nhập: gợi ý cá nhân kèm seed đứng đầu lưới', async () => {

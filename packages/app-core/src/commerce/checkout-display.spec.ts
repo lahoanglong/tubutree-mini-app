@@ -110,7 +110,6 @@ describe('chữ thanh toán dùng chung', () => {
     expect(fillWebCopy('checkout.fewerLines')).toBe('Thu gọn');
     expect(fillWebCopy('checkout.placeWith', { price: '330.000đ' })).toBe('Đặt hàng · 330.000đ');
     expect(fillCopy('coupon.autoApplied')).toBe('Tubu đã tự áp mã tốt nhất');
-    expect(fillCopy('flash.priceChangedBody')).toBe('Vài món Giờ vàng vừa hết suất hoặc hết giờ. Bạn xem lại giỏ nhé.');
   });
 });
 

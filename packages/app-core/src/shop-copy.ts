@@ -24,7 +24,6 @@ export const SHOP_COPY: Record<string, string> = {
   'flash.slotLive': 'Đang diễn ra',
   'flash.slotNext': 'Sắp diễn ra',
   'flash.slotTomorrow': 'Ngày mai',
-  'flash.slotEnded': 'Đã kết thúc',
   'flash.endsLabel': 'Kết thúc sau',
   'flash.outOfStock': 'Hết hàng',
   'flash.limit': 'Mỗi khách tối đa {n}',
@@ -44,14 +43,12 @@ export const SHOP_COPY: Record<string, string> = {
   'flash.slotEmpty': 'Chưa có sản phẩm trong khung giờ này',
   'flash.endedTitle': 'Khung giờ này đã kết thúc',
   'flash.endedCta': 'Xem khung giờ tiếp theo',
-  'flash.priceChangedBody': 'Vài món Giờ vàng vừa hết suất hoặc hết giờ. Bạn xem lại giỏ nhé.',
   'flash.overLimitError': 'Giá Giờ vàng chỉ áp cho {n} sản phẩm mỗi khách. Bạn giảm số lượng rồi đặt lại nhé.',
   'rank.tabsLabel': 'Danh mục bán chạy',
   'rank.emptyTitle': 'Chưa đủ lượt bán để xếp hạng',
   'rank.emptyCta': 'Xem sản phẩm trong danh mục',
 
   // Nhãn, tồn kho, giá đọc, dòng meta, số liệu shop
-  'meta.rating': META_COPY.rating,
   'meta.sold': META_COPY.sold,
   'stats.products': 'Sản phẩm',
   'stats.rating': 'Đánh giá',
@@ -169,9 +166,6 @@ export const SHOP_COPY: Record<string, string> = {
   'order.shipping.copyAriaPartner': 'Sao chép mã vận đơn {code} ({partner})',
 
   // Gợi ý hôm nay
-  'suggest.title': 'Gợi ý hôm nay',
-  'suggest.more': 'Xem thêm',
-  'suggest.end': 'Bạn đã xem hết gợi ý hôm nay',
 
   // Banner và chiến dịch
   'campaign.carouselLabel': 'Chương trình nổi bật',
@@ -188,6 +182,7 @@ export const SHOP_COPY: Record<string, string> = {
 
   // Cẩm nang (web /cam-nang, Mini /guides): bài viết sức khoẻ, dọn nhà, chọn quà, sống xanh do admin soạn.
   'guide.title': 'Cẩm nang',
+  'guide.homeTitle': 'Cẩm nang Sống Xanh',
   'guide.published': 'Đăng {date}',
   'guide.updated': 'Cập nhật {date}',
   'guide.empty': 'Cẩm nang chưa có bài nào',
@@ -237,7 +232,6 @@ export const SHOP_COPY: Record<string, string> = {
   'coupon.tabMine': 'Mã của tôi',
   'coupon.tabHistory': 'Đã dùng–hết hạn',
   'coupon.save': 'Lưu mã',
-  'coupon.saved': 'Đã lưu',
   'coupon.use': 'Dùng ngay',
   'coupon.copy': 'Sao chép',
   'coupon.needMore': 'Mua thêm {x} để dùng',
@@ -336,7 +330,6 @@ export const SHOP_COPY: Record<string, string> = {
   'pdp.freeshipGap': 'Món này + {amount} là miễn phí giao',
   'pdp.freeshipReach': 'Thêm món này là đủ miễn phí giao',
   'pdp.freeshipFree': 'Đơn này được miễn phí giao hàng',
-  'pdp.reviews': 'Đánh giá',
   'pdp.reviewsMore': 'Xem thêm đánh giá',
   // Đánh giá rỗng: một dòng, nút viết chỉ khi khách đã mua và còn lần mua chưa đánh giá.
   'pdp.reviewsEmpty': 'Chưa có đánh giá',
@@ -385,7 +378,6 @@ export const SHOP_COPY: Record<string, string> = {
   // Dải Mua xoay vòng một hàng (web /san-pham?filter=subscription, Mini /subscriptions): lối sang lịch định kỳ của khách.
   'subs.myScheduleLink': 'Lịch của tôi →',
   // Video sản phẩm trong thư viện ảnh PDP (PdpVideoSlide): nút phát trên ô poster, nhãn đọc, nút ở dải ảnh nhỏ (web), câu khi không phát được.
-  'pdp.videoPlay': 'Phát video',
   'pdp.videoPlayAria': 'Phát video của {name}',
   // Nhãn trên ảnh đầu của thư viện khi sản phẩm có video (tubu-w68-03): chạm thì dải cuộn tới ô video đầu tiên.
   'pdp.videoJump': 'Video',
@@ -855,8 +847,6 @@ export const SHOP_COPY: Record<string, string> = {
   'homeQuiz.result.error': 'Chưa lưu được kết quả. Bạn thử lại nhé.',
   'homeQuiz.result.loadError': 'Chưa tải được gợi ý. Bạn thử lại nhé.',
   'homeQuiz.result.browse': 'Xem sản phẩm',
-  'homeQuiz.result.shop': 'Xem sản phẩm',
-  'homeQuiz.result.cart': 'Xem giỏ hàng',
   // Báo hàng về: nút chính của thanh mua khi phân loại đang chọn hết hàng (cờ catalog.restock_alert_enabled). Đã đăng ký thì bấm lại là huỷ.
   'restock.notifyMe': 'Báo tôi khi có hàng',
   'restock.subscribed': 'Đã đăng ký báo hàng · Huỷ',

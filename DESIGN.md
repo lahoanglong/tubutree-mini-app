@@ -322,9 +322,9 @@ Trang chủ lúc lập tài liệu (nguồn thật là `shelves.ts`, đọc ở 
 | `home.purchased` | rail | 8 / 1 | 2 | `/orders` |
 | `home.combos` | rail | 4 / 2 | 3 | không |
 | `home.bestSellers` | rail | 10 / 3 | 4 | `/best-sellers` |
-| `home.suggest` | feed | 100 / 4 | 6 | `/browse` |
+| `home.suggest` | feed | 12 / 4 | 6 | `/browse` |
 
-Thứ tự khối Trang chủ (tubu-w68-03, hàng lên trước): header dính (ô tìm kiếm) → dải ngữ cảnh (thẻ thành viên; khách mới `welcome`; mùa Noel: thẻ Cây Thông 160px) → danh mục (một hàng 5 ô, không còn hàng chip Thương hiệu: lối theo nhãn ở Danh mục và bộ lọc) → Bán chạy nhất → Mua lại (chỉ khách cũ) → lối tắt (hàng "Đổi rác lấy quà" + một hàng 4 ô) → dải Story (`stories`) → combo/Giờ vàng/banner (`promo`) → Gợi ý cho bạn (khối `suggest`: lưới 2 cột, một dải Góc Sống Xanh chen sau hàng thứ tư).
+Thứ tự khối Trang chủ (tubu-w68-03, hàng lên trước): header dính (ô tìm kiếm) → dải ngữ cảnh (thẻ thành viên; khách mới `welcome`; mùa Noel: thẻ Cây Thông 160px) → danh mục (một hàng 5 ô, không còn hàng chip Thương hiệu: lối theo nhãn ở Danh mục và bộ lọc) → Bán chạy nhất → Mua lại (chỉ khách cũ) → lối tắt (hàng "Đổi rác lấy quà" + một hàng 4 ô) → dải Story (`stories`) → combo/Giờ vàng/banner (`promo`) → Gợi ý cho bạn (khối `suggest`: lưới 2 cột, trần cứng `SUGGEST_HOME_CAP` = 12 món, không cuộn tải thêm, một dải Góc Sống Xanh chen sau hàng thứ tư, cuối lưới nút "Khám phá tất cả (N sản phẩm)" sang `/browse` với N là tổng thật từ API) → Cẩm nang Sống Xanh (3 bài mới nhất, ảnh 16:9, nút "Xem tất cả" sang Cẩm nang; không có bài thì ẩn).
 
 ## Luật nhãn và giá
 

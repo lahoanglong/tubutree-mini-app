@@ -55,19 +55,15 @@ export const homeCopy = {
     comments: (n: number) => `${n} bình luận`,
     noComments: 'Chưa có bình luận',
   },
-  /** Lưới "Gợi ý cho bạn" (block `suggest`, W47): tiêu đề, nút tải thêm, câu cuối lưới và lối vào Danh mục. */
+  /** Lưới "Gợi ý cho bạn" (block `suggest`): tiêu đề và nút cuối lưới dẫn vào cửa hàng, kèm số món thật khi API trả tổng (tối đa 31 ký tự ở 375px). */
   suggest: {
     title: 'Gợi ý cho bạn',
-    more: 'Xem thêm',
-    end: 'Bạn đã xem hết gợi ý hôm nay',
-    enter: 'Vào Danh mục',
+    shopAll: (total?: number) => `Khám phá tất cả${total && total > 0 ? ` (${total} sản phẩm)` : ''}`,
   },
   guestGift: {
     cta: 'Nhận quà bằng Zalo',
     ctaShort: 'Nhận quà',
     ctaHint: 'Liên kết Zalo để nhận mã và giữ điểm. Zalo sẽ hỏi bạn có cho dùng số điện thoại không, bạn có thể từ chối.',
-    /** Bản web: khách chưa đăng nhập nhận mã sau khi đăng nhập. */
-    webCtaHint: 'Đăng nhập Zalo để nhận mã và giữ điểm',
     failed: 'Chưa liên kết được Zalo. Bạn thử lại sau nhé.',
     /** Khách bấm "Từ chối" ở hộp xin số điện thoại của Zalo: không phải lỗi, nói rõ vì sao chưa nhận được mã và khi nào hỏi lại. */
     declined: 'Tubu chưa có số điện thoại nên chưa gửi được mã. Khi cần, bạn bấm "Nhận quà" để Zalo hỏi lại nhé.',
