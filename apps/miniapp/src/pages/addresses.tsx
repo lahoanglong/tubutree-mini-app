@@ -21,6 +21,7 @@ import { AuthGate } from '../components/ui/auth-gate';
 import { useAuthPhase } from '../hooks/use-auth-phase';
 import { addressLine } from '../utils/format';
 import { AddressForm } from '../components/address-form';
+import { ZoneScopeNote } from '../components/zone-scope-note';
 
 export default function AddressesPage() {
   const { openSnackbar } = useSnackbar();
@@ -129,6 +130,7 @@ export default function AddressesPage() {
           <ErrorState message={getLoadErrorMessage(addrQ.error)} onRetry={() => addrQ.refetch()} />
         ) : (
           <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <ZoneScopeNote />
             {addrQ.data && addrQ.data.length === 0 && (
               <EmptyState art="leaf" heading="Bạn chưa có địa chỉ giao hàng nào" />
             )}
@@ -139,8 +141,8 @@ export default function AddressesPage() {
                 variant="outline"
                 style={a.isDefault ? { border: '1.5px solid var(--color-action-primary-bg)' } : undefined}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Text variant="body-sm" style={{ fontWeight: 600 }}>
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                  <Text variant="body-sm" style={{ fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>
                     {a.recipient} · {a.phone}
                   </Text>
                   {a.isDefault && (
@@ -149,11 +151,11 @@ export default function AddressesPage() {
                     </Badge>
                   )}
                 </div>
-                <Text variant="caption" tone="secondary" as="div" style={{ marginTop: 2 }}>
+                <Text variant="caption" tone="secondary" as="div" style={{ marginTop: 2, overflowWrap: 'anywhere' }}>
                   {addressLine(a)}
                 </Text>
 
-                <div style={{ display: 'flex', gap: 8, marginTop: 4, marginLeft: -8 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4, marginLeft: -8 }}>
                   {!a.isDefault && (
                     <ActionLink
                       label="Đặt mặc định"

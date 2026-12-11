@@ -59,7 +59,7 @@ describe('build-short-chunk-names', () => {
     );
     expect((bundle as Record<string, { fileName: string }>)[qs]!.fileName).toBe(qs);
 
-    const all = bundle as Record<string, ReturnType<typeof chunk>>;
+    const all = bundle as unknown as Record<string, ReturnType<typeof chunk>>;
     const short = qs.slice('assets/'.length);
     const entry = all['assets/index.AAAAAAA.module.js']!;
     expect(entry.code).toBe(`import{a}from"./vendor-react.BBBBBBB.module.js";import{q}from"./${short}";import("./shop-copy.DDDDDDD.module.js");`);

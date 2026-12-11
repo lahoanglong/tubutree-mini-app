@@ -94,6 +94,15 @@ export function zoneHcmOnlyMessage(zones: readonly DeliveryZone[]): string {
 }
 
 /**
+ * Một dòng phạm vi giao cho sổ địa chỉ, chỉ cho khu đang bật công khai (khu tắt thì `zones` rỗng, không lộ tên khu). Nói đúng ranh giới đã chốt
+ * (TP.HCM theo địa giới cũ, gồm TP. Thủ Đức), không kể thêm quận, huyện nào khác.
+ */
+export function zoneScopeNote(zones: readonly DeliveryZone[]): string | null {
+  if (zones.length === 0) return null;
+  return `${zones.map((z) => ZONE_LABEL[z]).join(' và ')} chỉ giao TP.HCM (địa giới cũ, gồm TP. Thủ Đức).`;
+}
+
+/**
  * Dòng chữ lịch giao cho khách theo khu có trong giỏ. Thực phẩm: đặt trước giờ chốt thì giao ngày mai, quá giờ chốt thì nói rõ giao ngày kia.
  * Hoa: giao hoả tốc trong ngày hoặc chọn ngày giờ. `cutoff` HH:MM giờ Việt Nam; `nowHour`/`nowMinute` là giờ Việt Nam hiện tại.
  */
