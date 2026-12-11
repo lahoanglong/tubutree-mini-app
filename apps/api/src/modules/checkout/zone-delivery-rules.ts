@@ -48,7 +48,7 @@ export function assertZoneHcmOnly(
 /** Lời báo khi hàng rào chưa đủ dữ liệu để xác nhận địa chỉ thuộc TP.HCM cũ (không đổ lỗi cho địa chỉ của khách). */
 function zoneUnavailableMessage(zones: readonly string[]): string {
   const names = zones.map((z) => ZONE_LABEL[z as keyof typeof ZONE_LABEL]).join(' và ');
-  return `${names} đang tạm chưa nhận đơn (đang cập nhật khu vực giao). Bạn bỏ hàng này khỏi giỏ để đặt hàng giao toàn quốc nhé.`;
+  return `${names} đang tạm chưa nhận đơn (đang cập nhật khu vực giao). Bạn đặt riêng hàng Gia dụng để giao toàn quốc nhé.`;
 }
 
 export interface ZoneHcmHint {

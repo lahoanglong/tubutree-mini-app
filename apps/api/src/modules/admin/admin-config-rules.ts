@@ -26,7 +26,7 @@ import { REFILL_REMINDER_ENABLED_KEY, REFILL_REMINDER_ZNS_KEY } from '../notific
 import { PROMO_REQUIRE_CONFIRMED_KEY } from '../notifications/notification-categories';
 import { SMART_REORDER_CYCLE_ENABLED_KEY } from '../notifications/refill-cycle';
 import { REFILL_SWAP_MAX_POINTS, REFILL_SWAP_POINTS_ENABLED_KEY, REFILL_SWAP_POINTS_KEY } from '../loyalty/refill-swap-reward.rules';
-import { REPURCHASE_DUE_CARD_ENABLED_KEY } from '../orders/repurchase-due.rules';
+import { REPURCHASE_DUE_CARD_ENABLED_KEY, REPURCHASE_DUE_REPEAT_ONLY_KEY } from '../orders/repurchase-due.rules';
 import { MOBILE_MINIAPP_REDIRECT_KEY } from '../system-config/mobile-miniapp-redirect';
 import { LOGIN_ZALO_FIRST_KEY } from '../system-config/login-zalo-first';
 import { CHECKOUT_TRUST_STRIP_KEY } from '../system-config/checkout-trust-strip';
@@ -406,6 +406,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [SEARCH_POPULAR_TERMS_KEY]: assertPopularTerms,
   [REFILL_REMINDER_ENABLED_KEY]: assertBoolean,
   [REPURCHASE_DUE_CARD_ENABLED_KEY]: assertBoolean,
+  [REPURCHASE_DUE_REPEAT_ONLY_KEY]: assertBoolean,
   [REFILL_REMINDER_ZNS_KEY]: assertBoolean,
   [PROMO_REQUIRE_CONFIRMED_KEY]: assertBoolean,
   [SMART_REORDER_CYCLE_ENABLED_KEY]: assertBoolean,

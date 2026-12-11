@@ -10,6 +10,7 @@ vi.mock('@/lib/core-http', () => ({ coreHttp: {} }));
 vi.mock('@/lib/article-comments', async (orig) => ({ ...(await orig<typeof import('@/lib/article-comments')>()), fetchCommentCounts: m.counts }));
 vi.mock('@/lib/articles', async (orig) => ({ ...(await orig<typeof import('@/lib/articles')>()), fetchArticlePage: m.page }));
 
+import { resetReadLaterMemoryForTest, toggleReadLater } from '@tubutree/app-core/guide/read-later';
 import { ArticleSearch } from './article-search';
 
 const a = (n: number, title = `Bài ${n}`) => ({ slug: `bai-${n}`, title, description: 'mô tả', coverImage: null, coverAlt: null, publishedAt: '2026-11-30T15:00:00.000Z', updatedAt: '2026-11-30T15:00:00.000Z' });
@@ -29,6 +30,38 @@ afterEach(() => {
 });
 
 describe('tìm trong Cẩm nang (web)', () => {
+  it('tìm tức thì: gõ không dấu là lọc ngay bài đã có, chưa đợi 300ms; máy chủ về thì thay kết quả', async () => {
+    m.page.mockResolvedValue({ data: [a(9, 'Rửa rau củ từ máy chủ')], meta: { page: 1, limit: 12, total: 1 } });
+    const withTitles = { data: [a(1, 'Cách rửa rau củ sạch'), a(2, 'Nước giặt hữu cơ')], meta: { page: 1, limit: 12, total: 2 } };
+    r = render(<ArticleSearch initial={withTitles} />);
+    await flush();
+    typeInto(input(), 'rua rau');
+    await flush();
+    expect(m.page).not.toHaveBeenCalled();
+    expect(r.container.querySelector('[data-testid="guide-instant"]')).not.toBeNull();
+    expect(titles()).toEqual([expect.stringContaining('Cách rửa rau củ sạch')]);
+    await wait(350);
+    await flush();
+    expect(r.container.querySelector('[data-testid="guide-instant"]')).toBeNull();
+    expect(titles()).toEqual([expect.stringContaining('Rửa rau củ từ máy chủ')]);
+  });
+
+  it('ô trống: không có khối tìm tức thì; khối "Đọc sau" chỉ hiện khi đã lưu bài', async () => {
+    window.localStorage.clear();
+    resetReadLaterMemoryForTest();
+    r = render(<ArticleSearch initial={initial} />);
+    await flush();
+    expect(r.container.querySelector('[data-testid="guide-instant"]')).toBeNull();
+    expect(r.container.querySelector('[data-testid="guide-read-later"]')).toBeNull();
+    r.unmount();
+    toggleReadLater({ slug: 'bai-5', title: 'Bài đã lưu' }, 1, window.localStorage);
+    r = render(<ArticleSearch initial={initial} />);
+    await flush();
+    const shelf = r.container.querySelector('[data-testid="guide-read-later"]')!;
+    expect(shelf.textContent).toContain('Bài đã lưu');
+    expect(shelf.querySelector('a')!.getAttribute('href')).toBe('/cam-nang/bai-5');
+  });
+
   it('ô trống: danh sách mới nhất của máy chủ, không gọi API tìm', async () => {
     r = render(<ArticleSearch initial={initial} />);
     await flush();

@@ -6,7 +6,7 @@ import {
   INFERRABLE_CATALOG_BRANDS,
   inferCatalogBrandFromTitle,
   isGenericCatalogBrand,
-  PRODUCT_SLUGS_LIST_MAX, FLOWER_STOREFRONT_SLUG, PRODUCT_FACETS, parseFacetList, productFacetKeys, type ProductFacetKeys, type ProductFacetKind } from '@tubutree/shared-types';
+  type JwtPayload, PRODUCT_SLUGS_LIST_MAX, FLOWER_STOREFRONT_SLUG, PRODUCT_FACETS, parseFacetList, productFacetKeys, type ProductFacetKeys, type ProductFacetKind } from '@tubutree/shared-types';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Prisma, type Category } from '@prisma/client';
@@ -26,6 +26,7 @@ import { SearchMatchService } from './search-match.service';
 import { exactMatch, type TextMatch } from './search-fuzzy';
 import { CRON_TZ } from '../../common/cron-tz';
 import { PUBLIC_PRODUCT_WHERE, isPublicProduct } from './public-product';
+import { INTERNAL_PREVIEW_ZONES, canSeeInternalPreview, internalPreviewStorefrontIds, type InternalPreviewStatus, type InternalPreviewZone } from './zone-internal-preview';
 import { ZONES_ENABLED_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_STOREFRONTS_KEY, zoneExclusionWhere, zoneStorefrontIds } from './zone-storefronts';
 import { PUBLIC_VARIATION_WHERE } from './price-hygiene';
 import {
@@ -783,6 +784,28 @@ export class CatalogService {
     if (zone) and.push(zone);
     if (and.length > 0) where.AND = and;
     return channelProductWhere(where);
+  }
+
+  /**
+   * Khu thử nghiệm nội bộ: người xem có quyền và khu nào đã có gian hàng khai báo. Người không có quyền nhận `eligible: false` và danh sách rỗng,
+   * không lộ khu có tồn tại hay không.
+   */
+  async internalPreviewStatus(viewer: Pick<JwtPayload, 'sub' | 'role'> | undefined): Promise<InternalPreviewStatus> {
+    if (!this.config || !(await canSeeInternalPreview(this.config, viewer))) return { eligible: false, zones: [] };
+    const zones: InternalPreviewZone[] = [];
+    for (const z of INTERNAL_PREVIEW_ZONES) if ((await internalPreviewStorefrontIds(this.config, z)).length > 0) zones.push(z);
+    return { eligible: true, zones };
+  }
+
+  /**
+   * Hàng của một khu cho người có quyền thử nghiệm nội bộ. Không có quyền, khu lạ hay khu chưa khai gian hàng đều ra 404 như nhau.
+   * Chỉ lấy hàng của đúng gian hàng khu (qua điều kiện công khai thường), không dùng đường ẩn khu của danh sách chung, và không đi qua cache chung.
+   */
+  async internalPreviewProducts(viewer: Pick<JwtPayload, 'sub' | 'role'> | undefined, zone: string, query: Partial<Pick<ProductQuery, 'page' | 'limit'>>) {
+    const ids = this.config && (await canSeeInternalPreview(this.config, viewer)) && INTERNAL_PREVIEW_ZONES.includes(zone as InternalPreviewZone) ? await internalPreviewStorefrontIds(this.config, zone as InternalPreviewZone) : [];
+    if (ids.length === 0) throw new NotFoundException('Không tìm thấy');
+    const where = channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, storefrontId: { in: ids } });
+    return this.listPage(where, { page: query.page ?? 1, limit: Math.min(query.limit ?? 20, 50) });
   }
 
   /** Gian hàng khu cần ẩn khỏi danh sách chung: cờ `zones.enabled` là boolean true VÀ `catalog.zone_storefronts` có mã. Còn lại: không ẩn gì. */

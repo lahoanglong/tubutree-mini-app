@@ -1,5 +1,5 @@
 /**
- * Thẻ "Sẵn sàng mở bán Thực phẩm/Hoa" của admin: bốn đèn xanh/đỏ để chủ duyệt bật khu trong vài giây. Chỉ đọc; không có nút bật (bật khu đi qua cổng cấu hình và `verticals-launch-flags`).
+ * Thẻ "Sẵn sàng mở bán Thực phẩm/Hoa" của admin: bốn đèn xanh/đỏ để chủ duyệt bật khu trong vài giây. Đèn chỉ đọc; bật khu cho khách đi qua cổng cấu hình và `verticals-launch-flags`. Duy nhất công tắc "thử nghiệm nội bộ" (chỉ Admin/tài khoản test thấy) bật tắt được tại thẻ.
  */
 
 /** Số SKU tối thiểu mỗi khu để coi là đủ hàng mở bán. */
@@ -36,7 +36,9 @@ export interface ZonesReadinessDto {
   /** Cả bốn đèn xanh. */
   ready: boolean;
   /** Trạng thái cờ hiện tại (để chủ thấy khu đã bật chưa). */
-  flags: { zonesEnabled: boolean; foodEnabled: boolean; flowerEnabled: boolean; hcmOnlyEnabled: boolean };
+  flags: { zonesEnabled: boolean; foodEnabled: boolean; flowerEnabled: boolean; hcmOnlyEnabled: boolean; internalPreviewEnabled: boolean };
+  /** Số tài khoản test (ngoài Admin) có tên trong danh sách thử nghiệm nội bộ. */
+  internalPreviewUserCount: number;
   /** Số mã phường hợp lệ (84_VN79…) trong danh sách loại. */
   excludedWardCount: number;
   storefronts: ZoneStorefrontReadiness[];

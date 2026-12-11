@@ -30,7 +30,8 @@ test.describe('A11Y-01: vòng focus đạt 3:1 trên nền tối', () => {
     mockCollectable(api);
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/uu-dai');
-    const strip = page.locator('[data-surface="inverse"] button').first();
+    // Dải Điểm Xanh đã chuyển sang nền sáng dịu (P-T-MORN-08), vẫn phải giữ vòng focus >= 3:1 (WCAG 2.2 AA).
+    const strip = page.locator('section[aria-label="Điểm Xanh của bạn"] button').first();
     await expect(strip).toBeVisible({ timeout: 20_000 });
     const ring = await measureFocusRing(strip);
     expect(ring.ratio, `viền ${ring.ring} trên ${ring.background}`).toBeGreaterThanOrEqual(3);

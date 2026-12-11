@@ -770,4 +770,13 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     onWarning: 'Thẻ hiện ngay ở lần mở Tài khoản hay giỏ trống kế tiếp (bộ đệm 5 phút). Khách bấm × thì món đó ẩn 14 ngày trên máy của họ.',
     offWarning: 'Thẻ biến mất ở lần tải kế tiếp. Món khách đã thêm vào giỏ vẫn còn trong giỏ.',
   },
+  {
+    key: 'retention.repurchase_due_repeat_only',
+    label: 'Thẻ Mua lại chỉ cho khách mua lặp (từ 2 đơn)',
+    description:
+      'Thẻ Mua lại chỉ mời món khách đã nhận ở từ 2 đơn khác nhau trở lên (chai và gói Refill ghép cặp tính chung) và đổi lời thành "Sắp hết rồi, đặt lại nhé". Cờ này không tự mở thẻ: thẻ vẫn cần cờ thẻ Mua lại hoặc cờ nhắc Refill 21 ngày. Khách mới mua một lần không thấy thẻ.',
+    fallback: false,
+    onWarning: 'Từ lần tải kế tiếp (bộ đệm 5 phút), khách mới mua một lần sẽ không còn thấy thẻ.',
+    offWarning: 'Thẻ về như cũ: mời cả khách mới mua một lần.',
+  },
 ];

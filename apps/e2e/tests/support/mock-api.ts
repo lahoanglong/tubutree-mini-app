@@ -460,7 +460,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
           { key: 'checkout', label: 'Checkout đóng an toàn', ok: true, detail: 'Hàng rào đang BẬT.' },
         ],
         ready: false,
-        flags: { zonesEnabled: false, foodEnabled: false, flowerEnabled: false, hcmOnlyEnabled: true },
+        flags: { zonesEnabled: false, foodEnabled: false, flowerEnabled: false, hcmOnlyEnabled: true, internalPreviewEnabled: false },
+        internalPreviewUserCount: 0,
         excludedWardCount: 0,
         storefronts: [],
       } satisfies ZonesReadinessDto);
@@ -864,6 +865,9 @@ export function mockSession(api: MockApi, user: AuthUser): AuthUser {
     itemCount: 0,
   };
   api.fallback('GET', '/cart', emptyCart);
+  // Thử nghiệm nội bộ khu Thực phẩm/Hoa: PROD cờ tắt thì mọi người xem nhận không có quyền và không có khu nào.
+  api.fallback('GET', '/zones/internal-preview', { eligible: false, zones: [] });
+  api.fallback('GET', '/zones/internal-preview/:param/products', { data: [], page: 1, limit: 24, total: 0, totalPages: 0 });
   const offer: NewCustomerOffer = { isNewCustomer: false, welcomeVoucher: null };
   api.fallback('GET', '/me/new-customer-offer', offer);
   return user;

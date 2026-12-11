@@ -178,7 +178,7 @@ describe('ShopSection (web) combo', () => {
     const c = await mount(<ShopSection collection={combo()} />);
     expect(c.querySelector('[data-testid="shop-combo"]')).not.toBeNull();
     expect(c.querySelector('[data-testid="catalog-grid"]')).toBeNull();
-    expect(c.textContent).toContain('Combo -10%');
+    expect(c.textContent).not.toContain('Combo -');
     expect(c.textContent).toContain('Tiết kiệm 20.000đ');
     expect(add(c).getAttribute('aria-label')).toBe('Thêm cả combo Combo giặt, 3 món, 180.000đ');
   });

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { FLOWER_STOREFRONT_SLUG, type ZoneStorefrontReadiness, type ZonesReadinessDto } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ZONES_ENABLED_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_HCM_EXCLUDED_WARDS_KEY, ZONE_HCM_ONLY_ENABLED_KEY, normalizeWardCode } from '../catalog/zone-storefronts';
+import { ZONE_INTERNAL_PREVIEW_KEY, ZONE_INTERNAL_PREVIEW_USERS_KEY } from '../catalog/zone-internal-preview';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { zonesReadinessLights, zonesReady } from './zones-readiness';
 
@@ -19,12 +20,14 @@ export class ZonesReadinessService {
   ) {}
 
   async overview(now: Date = new Date()): Promise<ZonesReadinessDto> {
-    const [wards, hcmOnly, zonesEnabled, foodEnabled, flowerEnabled, food, flower] = await Promise.all([
+    const [wards, hcmOnly, zonesEnabled, foodEnabled, flowerEnabled, previewOn, previewUsers, food, flower] = await Promise.all([
       this.config.get<unknown>(ZONE_HCM_EXCLUDED_WARDS_KEY, []),
       this.config.get<unknown>(ZONE_HCM_ONLY_ENABLED_KEY, true),
       this.config.get<unknown>(ZONES_ENABLED_KEY, false),
       this.config.get<unknown>(ZONE_FOOD_ENABLED_KEY, false),
       this.config.get<unknown>(ZONE_FLOWER_ENABLED_KEY, false),
+      this.config.get<unknown>(ZONE_INTERNAL_PREVIEW_KEY, false),
+      this.config.get<unknown>(ZONE_INTERNAL_PREVIEW_USERS_KEY, []),
       this.storefront('food', FOOD_SLUG),
       this.storefront('flower', FLOWER_STOREFRONT_SLUG),
     ]);
@@ -35,7 +38,8 @@ export class ZonesReadinessService {
       generatedAt: now.toISOString(),
       lights,
       ready: zonesReady(lights),
-      flags: { zonesEnabled: zonesEnabled === true, foodEnabled: foodEnabled === true, flowerEnabled: flowerEnabled === true, hcmOnlyEnabled },
+      flags: { zonesEnabled: zonesEnabled === true, foodEnabled: foodEnabled === true, flowerEnabled: flowerEnabled === true, hcmOnlyEnabled, internalPreviewEnabled: previewOn === true },
+      internalPreviewUserCount: Array.isArray(previewUsers) ? previewUsers.length : 0,
       excludedWardCount: validWardCodes,
       storefronts: [food, flower],
     };

@@ -36,7 +36,8 @@ import { WishlistHeart } from '../components/wishlist-heart';
 import { SubscribeSheet } from '../components/subscribe-sheet';
 import { VariationSheet, type VariationSheetMode } from '../components/variation-sheet';
 import { fetchReviews } from '../services/shop-api';
-import type { PdpAction } from '@tubutree/shared-types';
+import { productZoneFlags, type PdpAction } from '@tubutree/shared-types';
+import { ZoneDeliveryNotes } from '../components/zone-delivery-notes';
 import { setCheckoutEntry, trackEvent } from '../services/analytics';
 import { Skeleton } from '../components/ui/skeleton';
 import { useLockedMutation } from '../components/game/use-locked-mutation';
@@ -1287,6 +1288,10 @@ export default function ProductDetailPage() {
       )}
 
       {/* ── Một khối mua kèm: Combo/Mua kèm giá tốt, hoặc Gợi ý mua kèm hợp vị, hoặc dải Khách thường mua cùng (§6.12; tên cũ "Thường mua kèm" nhường chữ "mua kèm" cho ưu đãi giảm giá) ── */}
+      <div style={{ padding: '0 var(--space-inset-page) var(--space-inset-card)' }}>
+        <ZoneDeliveryNotes lines={[productZoneFlags({ slug: p.slug, brand: p.brand, skus: p.variations.map((v) => v.sku) })]} />
+      </div>
+
       {addOnSource === 'bundles' && slug && (
         <div data-pdp-block="addons">
           <PdpBundles slug={slug} productName={p.name} />

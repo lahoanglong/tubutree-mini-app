@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { ZoneDeliveryNotes } from '../components/zone-delivery-notes';
 import type { CheckoutLastStep, CheckoutStep, QuotePendingGiftDTO } from '@tubutree/shared-types';
 import { Page, useNavigate, useLocation, useSnackbar } from 'zmp-ui';
 import { Box } from '../components/ui/box';
@@ -57,6 +58,8 @@ import { EmptyState, ErrorState } from '../components/ui/empty-state';
 import { useLockedMutation } from '../components/game/use-locked-mutation';
 import { formatVnd } from '../utils/format';
 import { usePublicConfig } from '../hooks/use-public-config';
+import { validateFlowerOrder, type FlowerOrderInput } from '@tubutree/app-core/flower-zone';
+import { FlowerOrderFields } from '../components/flower-order-fields';
 import { CheckoutTrust } from '../components/checkout/trust-strip';
 import { checkoutPriceVatNote, checkoutTrustStrip } from '@tubutree/app-core/commerce/checkout-trust';
 import { GIFT_WRAP_COPY, giftWrapBody } from '@tubutree/app-core/gift-wrap-copy';
@@ -144,6 +147,8 @@ export default function CheckoutPage() {
   const [payment, setPayment] = useState('COD');
   const [usePoints, setUsePoints] = useState(false);
   const [note, setNote] = useState('');
+  const [flowerInput, setFlowerInput] = useState<FlowerOrderInput>({});
+  const [flowerTried, setFlowerTried] = useState(false);
   const [giftWrap, setGiftWrap] = useState(false);
   const [giftMessage, setGiftMessage] = useState('');
   const publicConfig = usePublicConfig();
@@ -358,6 +363,8 @@ export default function CheckoutPage() {
   const checkoutItems = itemIds
     ? (cart.data?.items ?? []).filter((it) => itemIds.includes(it.id))
     : (cart.data?.items ?? []);
+  // Khai báo sớm: các nhánh return sớm bên dưới (màn "Kiểm tra lại") vẫn gọi order.mutate với closure này.
+  const hasFlowerLines = publicConfig.flowerZoneEnabled === true && checkoutItems.some((it) => it.flowerLine === true);
   // Giỏ chưa có mã thì tự áp mã giảm nhiều nhất khách đang có (một lần); không áp được hoặc khách đã gỡ thì chỉ nhắc còn
   // mã dùng được. Cùng tham số xem trước với VoucherSheet.
   // Giỏ còn món: đơn lần trước chưa được tạo (tạo đơn dọn giỏ cùng giao dịch), bỏ bản nhớ để khỏi đóng băng nhầm body cũ.
@@ -522,6 +529,7 @@ export default function CheckoutPage() {
         ...(quote.data ? { expectedTotal: quote.data.total } : {}),
         note: note.trim() || undefined,
         ...(giftWrapOpen ? giftWrapBody(giftWrap, giftMessage) : {}),
+        ...(hasFlowerLines ? { flower: flowerInput } : {}),
         ...pickup.fields,
         invoiceRequest: wantInvoice
           ? {
@@ -843,7 +851,8 @@ export default function CheckoutPage() {
   const shownCartIssue = cartIssue;
   // Thiếu địa chỉ hoặc ô hoá đơn thì nút vẫn bấm được: bấm để chỉ ra ô thiếu (lỗi ngay dưới ô, con trỏ nhảy tới). Chỉ những lý do
   // không phải ô nhập (đang tính tiền, dòng cần sửa, chưa có cách thanh toán, đang áp mã) mới khoá hẳn, và đã có chữ nói lý do.
-  const formBlocked = !addressId || !invoiceValid;
+  const flowerBad = hasFlowerLines && !validateFlowerOrder(flowerInput).ok;
+  const formBlocked = !addressId || !invoiceValid || flowerBad;
   // Đang lưu quà 0đ: đơn gửi lúc này mang quà cũ trong khi giỏ đã đổi, máy chủ trả 409; chờ lưu xong và báo giá mới về.
   const placeLocked =
     hasLineProblem || giftChoice.isPending || autoCoupon.busy || couponChanging || (!!addressId && (!quote.isSuccess || quote.isFetching || recalculating || (!zeroNote && payment === '')));
@@ -948,6 +957,7 @@ export default function CheckoutPage() {
         aria-describedby={placeAttempted && !addressId ? 'checkout-address-error' : undefined}
         style={{ outline: 'none' }}
       >
+        <ZoneDeliveryNotes lines={checkoutItems} />
         <AddressSection
           addresses={addresses.data ?? []}
           selectedId={addressId}
@@ -1312,6 +1322,18 @@ export default function CheckoutPage() {
         </Box>
       )}
 
+      {hasFlowerLines && (
+        <FlowerOrderFields
+          value={flowerInput}
+          showErrors={flowerTried}
+          disabled={orderBusy}
+          onChange={(v) => {
+            bumpChoice();
+            setFlowerInput(v);
+          }}
+        />
+      )}
+
       {/* ── Ghi chú ── */}
       <Box p={4} mt={2} data-ds="checkout-note" style={{ background: 'var(--color-bg-surface)' }}>
         <Text variant="body-sm" as="div" style={{ lineHeight: 18 / 14, fontWeight: 500, marginBottom: 8 }}>
@@ -1613,6 +1635,7 @@ export default function CheckoutPage() {
               if (submitting) return;
               if (formBlocked) {
                 setPlaceAttempted(true);
+                setFlowerTried(true);
                 setInvoiceAttempted(true);
                 setFocusTick((n) => n + 1);
                 return;
