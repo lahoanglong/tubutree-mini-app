@@ -192,6 +192,7 @@ export const SHOP_COPY: Record<string, string> = {
   'guide.backList': 'Về Cẩm nang',
   'guide.shopTitle': 'Mua chính hãng tại Tubu Tree',
   'guide.seeProducts': 'Xem sản phẩm',
+  'guide.suggestedTitle': 'Gợi ý cho chủ đề này',
   'guide.disclaimer': 'Bài viết chỉ để tham khảo, không thay lời khuyên của bác sĩ.',
   'guide.topicsTitle': 'Chủ đề',
   'guide.latestTitle': 'Bài mới',

@@ -238,6 +238,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'guide.backList': 14,
   'guide.shopTitle': 30,
   'guide.seeProducts': 14,
+  'guide.suggestedTitle': 30,
   'guide.disclaimer': 80,
   'guide.topicsTitle': 12,
   'guide.latestTitle': 12,

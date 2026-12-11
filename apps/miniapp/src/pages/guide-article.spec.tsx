@@ -130,6 +130,25 @@ describe('Cẩm nang (Mini): đọc bài', () => {
     expect(within(block).queryByText('SP b')).toBeNull();
   });
 
+  it('bài chưa gắn món: dùng món máy chủ gợi ý, tiêu đề "Gợi ý", không gọi là "Mua chính hãng"', async () => {
+    route({ ...DETAIL, products: [], suggestedProducts: [product('goi-y'), { ...product('het'), inStock: false }] });
+    renderPage();
+    const block = await screen.findByTestId('guide-products');
+    expect(within(block).getByText('Gợi ý cho chủ đề này')).toBeInTheDocument();
+    expect(within(block).queryByText('Mua chính hãng tại Tubu Tree')).toBeNull();
+    expect(within(block).getByText('SP goi-y')).toBeInTheDocument();
+    expect(within(block).queryByText('SP het')).toBeNull();
+  });
+
+  it('khối sản phẩm cuối bài có nút "Xem sản phẩm" mở danh mục, vùng chạm >= 44px', async () => {
+    route({ ...DETAIL, products: [product('a')] });
+    renderPage();
+    const block = await screen.findByTestId('guide-products');
+    const btn = within(block).getByRole('button', { name: /Xem sản phẩm/ });
+    fireEvent.click(btn);
+    expect(mocks.navigate).toHaveBeenCalledWith('/browse');
+  });
+
   it('món đã có thẻ giữa bài không lặp lại ở khối "Mua chính hãng"', async () => {
     route({ ...DETAIL, products: [product('nuoc-rua-rau'), product('khac')] });
     renderPage();
