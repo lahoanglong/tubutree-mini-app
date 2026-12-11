@@ -23,6 +23,17 @@ export const PUBLIC_CACHE = {
 
 export const PUBLIC_CACHE_POLICY_KEY = 'public-cache-policy';
 
+const PRIVATE_RESPONSE = 'privateNoStore';
+
+/**
+ * Route công khai đôi khi trả bản riêng cho người xem (vd hàng khu chưa mở cho người thử nghiệm nội bộ): gọi hàm này trong handler để phản hồi mang
+ * `private, no-store` và interceptor không ghi đè thành cache chung. Thiếu bước này CDN sẽ giữ bản 200 và trả cho khách vãng lai.
+ */
+export function markPrivateResponse(res: Pick<Response, 'setHeader' | 'locals'>): void {
+  res.locals[PRIVATE_RESPONSE] = true;
+  res.setHeader('Cache-Control', 'private, no-store');
+}
+
 /**
  * Chỉ gắn Cache-Control khi handler trả thành công. `@Header` của Nest set trước khi handler chạy nên
  * 404/400/5xx cũng mang `public, s-maxage` và bị proxy/CDN giữ lại.
@@ -35,7 +46,7 @@ export class PublicCacheInterceptor implements NestInterceptor {
     const res = context.switchToHttp().getResponse<Response>();
     return next.handle().pipe(
       tap(() => {
-        if (res.statusCode >= 200 && res.statusCode < 300) {
+        if (res.statusCode >= 200 && res.statusCode < 300 && res.locals?.[PRIVATE_RESPONSE] !== true) {
           res.setHeader('Cache-Control', PUBLIC_CACHE[policy]);
           // Mini App nhận danh sách đã ẩn nhóm hàng hạn chế (common/client-channel.ts): cache chung phải tách theo kênh.
           res.vary?.(CLIENT_PLATFORM_HEADER);
