@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ExternalClaimsTab } from './external-claims-tab';
 import { answerConfirm, click, confirmDialog, flush, mockFetch, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
-import { EXTERNAL_FUNNEL, EXTERNAL_FUNNEL_PATH } from '@/test-utils/fixtures/external-funnel';
+import { EXTERNAL_FUNNEL, EXTERNAL_FUNNEL_PATH, EXTERNAL_READINESS, EXTERNAL_READINESS_PATH } from '@/test-utils/fixtures/external-funnel';
 
 /** `<dl>` hợp lệ: con trực tiếp chỉ là `<div>` gói `dt`/`dd` (axe `definition-list`). */
 const dlProblems = (root: ParentNode) =>
@@ -40,6 +40,7 @@ function stub(opts: { claims?: unknown[]; attempts?: unknown[]; events?: unknown
   const attempts = opts.attempts ?? [];
   const m = mockFetch({
     [EXTERNAL_FUNNEL_PATH]: { body: EXTERNAL_FUNNEL },
+    [EXTERNAL_READINESS_PATH]: { body: EXTERNAL_READINESS },
     '/admin/external-claims/attempts?': { body: { data: attempts, meta: { page: 1, limit: 20, total: attempts.length } } },
     '/admin/external-claims/attempts/': (init) => opts.post?.('attempts', JSON.parse(String(init?.body ?? '{}'))) ?? { body: { claimId: 'c9', state: 'PENDING' } },
     '/admin/external-claims/c1/': (init) => opts.post?.('claim', JSON.parse(String(init?.body ?? '{}'))) ?? { body: { id: 'c1' } },

@@ -1025,3 +1025,41 @@ describe('/tai-khoan/diem-xanh — khối về sau thẻ hạng không chèn mu�
     expect(state.calls.some((x) => x.path === '/waste/me')).toBe(false);
   });
 });
+
+describe('/tai-khoan/diem-xanh — R35: dòng Tích điểm đơn sàn', () => {
+  it('cờ bật: một dòng tới /quet-ma ở cột trái, lưới thêm một hàng để lịch sử vẫn ở hàng 1fr cuối', async () => {
+    state.config = { waste: { enabled: true }, loyalty: { marketplaceClaimEnabled: true } };
+    state.readyRoutes = new Set(['/quet-ma']);
+    const c = await mount();
+    const row = c.querySelector<HTMLAnchorElement>('[data-testid="marketplace-scan-entry"]');
+    expect(row?.getAttribute('href')).toBe('/quet-ma');
+    expect(row?.textContent).toContain('Quét mã vận đơn Shopee, Lazada, TikTok để nhận Điểm Xanh');
+    expect(row?.className).toContain('lg:col-start-1');
+    expect(row?.className).toContain('min-h-11');
+    expect(row?.parentElement?.className).toContain('lg:grid-rows-[auto_auto_auto_auto_1fr]');
+    expect(c.querySelector('.lg\\:col-start-2.lg\\:row-start-2')?.className).toContain('lg:row-span-4');
+  });
+
+  it('cờ bật cùng Hộ chiếu Xanh: hai hàng thêm', async () => {
+    state.config = { waste: { enabled: true }, ecoPassportEnabled: true, loyalty: { marketplaceClaimEnabled: true } };
+    state.readyRoutes = new Set(['/quet-ma']);
+    state.passport = { firstOrderAt: null, plasticAvoidedGrams: 0, refillPacks: 0, wasteReturned: { requests: 0, grams: 0, unitsWithoutWeight: 0 }, trees: { pledged: 0, planted: 0 }, co2Grams: null, monthly: [], stamps: [] };
+    const c = await mount();
+    expect(c.querySelector('[data-testid="marketplace-scan-entry"]')).not.toBeNull();
+    expect(c.querySelector('[data-testid="eco-passport-entry"]')).not.toBeNull();
+    expect(c.querySelector('[data-testid="marketplace-scan-entry"]')?.parentElement?.className).toContain('lg:grid-rows-[auto_auto_auto_auto_auto_1fr]');
+    expect(c.querySelector('.lg\\:col-start-2.lg\\:row-start-2')?.className).toContain('lg:row-span-5');
+  });
+
+  it('cờ tắt hay route chưa sẵn sàng: không có dòng, lưới như cũ', async () => {
+    state.config = { waste: { enabled: true }, loyalty: { marketplaceClaimEnabled: false } };
+    state.readyRoutes = new Set(['/quet-ma']);
+    let c = await mount();
+    expect(c.querySelector('[data-testid="marketplace-scan-entry"]')).toBeNull();
+    expect(c.querySelector('.lg\\:grid-rows-\\[auto_auto_auto_1fr\\]')).not.toBeNull();
+    state.config = { waste: { enabled: true }, loyalty: { marketplaceClaimEnabled: true } };
+    state.readyRoutes = new Set();
+    c = await mount();
+    expect(c.querySelector('[data-testid="marketplace-scan-entry"]')).toBeNull();
+  });
+});

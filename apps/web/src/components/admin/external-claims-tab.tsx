@@ -58,6 +58,7 @@ import { useConfirm } from './confirm-dialog';
 import { ExternalClaimsNoPhoneBatch } from './external-claims-no-phone-batch';
 import { ExternalClaimsStaleBatch } from './external-claims-stale-batch';
 import { ExternalClaimsFunnelCard } from './external-claims-funnel-card';
+import { ExternalPointsReadinessCard } from './external-points-readiness-card';
 import { ExternalInsertQrCard } from './external-insert-qr-card';
 import { ExternalO2oSettingsCard } from './external-o2o-settings-card';
 import { settleWithin } from '@/lib/settle-within';
@@ -138,6 +139,7 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
         {total !== undefined && <span className="text-xs text-stone-500">{total} yêu cầu</span>}
       </div>
       {flagOff && <Notice tone="warning">Tính năng đang tắt với khách. Bật ở Bật/tắt tính năng.</Notice>}
+      <ExternalPointsReadinessCard />
       <Notice>
         Khách nhập mã vận đơn đơn sàn trong Mini App để tích Điểm Xanh. Điểm chỉ được cộng khi đơn giao thành công và qua thời gian đối soát.
         Không ai xử lý được yêu cầu của chính mình, và người gắn đơn hoặc đưa yêu cầu vào chờ duyệt không tự duyệt được.

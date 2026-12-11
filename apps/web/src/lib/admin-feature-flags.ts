@@ -303,6 +303,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Hàng của gian hàng khu hiện lại trong danh sách chung như mọi sản phẩm công khai khác.',
   },
   {
+    key: 'mss.external_points_zalo_enabled',
+    label: 'Nhắn Zalo tin tích điểm đơn sàn qua MSS',
+    description: 'Khi khách gửi mã đơn sàn, khi điểm được cộng, khi yêu cầu phải chờ duyệt hoặc bị huỷ, Tubu báo MSS để MSS nhắn Zalo cho khách (kèm tin trong app như cũ). Chỉ gửi SĐT tài khoản, số điểm và mã vận đơn đã che.',
+    fallback: false,
+    onWarning: 'SĐT tài khoản của khách tích điểm đơn sàn bắt đầu được gửi sang MSS. Chỉ bật khi MSS đã mở nhận tin điểm (points-events); MSS lỗi thì chỉ mất tin Zalo, điểm không bị ảnh hưởng.',
+    offWarning: 'Tubu ngừng báo MSS; khách vẫn nhận tin tích điểm trong app.',
+  },
+  {
     key: 'mss.order_mirror_enabled',
     label: 'Phản chiếu đơn Tubu sang MSS',
     description: 'Mỗi đơn đặt, đổi trạng thái hoặc nhận tiền được gửi một bản sao chỉ-xem sang MSS (mã đơn, trạng thái, số tiền, món, SĐT và tên người mua, địa chỉ giao; không gửi ghi chú của khách) để nhân viên xem cạnh các đơn khác. Cần MSS đã bật phản chiếu.',

@@ -43,6 +43,7 @@ import { RepurchaseDueCard } from '@/components/refill/repurchase-due-card-lazy'
 import { InviteShareCard } from '@/components/referral/invite-share-card';
 import { BadgeRow, useBadges } from '@/components/game/badge-row';
 import BackLink from '@/components/back-link';
+import { MarketplaceScanEntry } from '@/components/points/marketplace-scan-entry';
 import { PAGE_WIDE } from '@/lib/page-frame';
 
 const ORDER_ROW_ICON: Record<string, LucideIcon> = {
@@ -186,6 +187,7 @@ function AccountContent() {
   }, [wantsReferral, referralReady]);
   const cfgQ = useQuery({ ...publicConfigQuery(coreHttp), enabled: authed });
   const chatEnabled = cfgQ.data?.chat?.enabled === true;
+  const scanOn = cfgQ.data?.loyalty?.marketplaceClaimEnabled === true && isWebRouteReady('/quet-ma');
   const chatSummaryQ = useQuery({ ...supportChatSummaryQuery(coreHttp), enabled: authed && chatEnabled });
   const chatUnread = chatEnabled && (chatSummaryQ.data?.unreadCount ?? 0) > 0;
   // 404 nghĩa là không sở hữu nhãn / chưa có hồ sơ đại lý (bình thường), nên không thử lại và giữ kết quả 5 phút.
@@ -337,6 +339,11 @@ function AccountContent() {
           <Stat label={homeCopy.profile.statPoints} value={`${points.total.toLocaleString('vi-VN')} điểm`} href="/tai-khoan/diem-xanh" />
           <Stat label={homeCopy.profile.statWallet} value={formatVnd(balances.walletBalance)} href="/tai-khoan/vi-tubu" />
         </div>
+        {scanOn && (
+          <div className="px-3 pt-2 md:px-0">
+            <MarketplaceScanEntry />
+          </div>
+        )}
        </div>
 
         <RepurchaseDueCard surface="account" />
