@@ -29,10 +29,15 @@ export const browseText = {
   noResultSearchOnly: 'Thử từ khoá khác',
   noResultFiltered: 'Chưa có sản phẩm khớp bộ lọc',
   clearAll: 'Xoá tìm kiếm & bộ lọc',
+  /** Chỉ bật bộ lọc, không có từ khoá: nút và câu gợi ý không nhắc "từ khoá". */
+  clearFiltersOnly: 'Xoá bộ lọc',
+  noResultFiltersOnly: 'Thử bỏ bớt bộ lọc',
   loadMoreFailed: 'Không tải thêm được sản phẩm',
   emptyHeading: 'Chưa có sản phẩm',
   emptyBody: 'Tubu đang chuẩn bị thêm sản phẩm mới',
   loadMore: 'Xem thêm',
+  /** Dòng tiến độ trên nút "Xem thêm": khách biết đã lướt tới đâu trong cả danh mục. */
+  loadedOf: (shown: number, total: number) => `Đã xem ${formatNumber(shown)}/${formatNumber(total)} sản phẩm`,
   categories: 'Danh mục',
   sidebar: { all: 'Tất cả sản phẩm', moreBrands: 'Thêm', lessBrands: 'Thu gọn' },
   recentlyViewed: 'Đã xem gần đây',
