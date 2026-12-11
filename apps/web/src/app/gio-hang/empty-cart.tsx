@@ -1,9 +1,7 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CART_EMPTY } from '@tubutree/app-core/cart-copy';
-import { ui } from '@/lib/guest-ui';
 import { RecentlyViewedRail } from '@/components/catalog/recently-viewed-rail';
 import { SuggestedRail } from '@/components/catalog/suggested-rail';
 import { EmptyState } from '@/components/mini/empty-state';
@@ -26,11 +24,6 @@ export default function EmptyCart() {
         ctaLabel={CART_EMPTY.cta}
         onCta={() => router.push('/san-pham')}
       />
-      <div className="flex justify-center">
-        <Link href="/cam-nang" data-testid="empty-cart-guide" className={`${ui.btnText} text-[color:var(--color-text-brand)]`}>
-          Đọc Cẩm nang chăm sóc nhà cửa
-        </Link>
-      </div>
       <RepurchaseDueCard surface="cart_empty" />
       <div className="flex justify-center px-4">
         <MatcherEntryLink from="empty_cart" />

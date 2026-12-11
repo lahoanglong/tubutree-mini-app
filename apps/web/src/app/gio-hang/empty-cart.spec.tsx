@@ -79,13 +79,6 @@ describe('/gio-hang — giỏ trống như Mini App', () => {
     expect(m.push).toHaveBeenCalledWith('/san-pham');
   });
 
-  it('r34: giỏ trống có link /cam-nang đủ 44px (min-h-11) bên cạnh nút Khám phá', async () => {
-    const c = await mount();
-    const a = c.querySelector('a[data-testid="empty-cart-guide"]') as HTMLAnchorElement;
-    expect(a.getAttribute('href')).toBe('/cam-nang');
-    expect(a.className).toContain('min-h-11');
-  });
-
   it('có kệ "Có thể bạn thích" với 4 thẻ sản phẩm', async () => {
     const c = await mount();
     const sec = c.querySelector('section[aria-label="Có thể bạn thích"]')!;
