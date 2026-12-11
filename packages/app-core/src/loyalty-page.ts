@@ -62,3 +62,12 @@ export function pointsEmptyGuide(scanEnabled: boolean): { title: string; lines: 
   if (scanEnabled) lines.push('Mua trên Shopee, Lazada, TikTok Shop: quét mã vận đơn để tích điểm.');
   return { title: 'Chưa có giao dịch điểm nào', lines };
 }
+
+/**
+ * Lối dẫn gọn dưới dòng điểm của đơn: luôn có Ví Điểm Xanh; "Quét mã đơn sàn" chỉ khi cờ tích điểm sàn bật.
+ * Chỉ hiện khi đơn có điểm (`hasPoints`), tránh mời khi không có gì để xem.
+ */
+export function orderPointsLinks(hasPoints: boolean, scanEnabled: boolean): { wallet: string; scan: string | null } | null {
+  if (!hasPoints) return null;
+  return { wallet: 'Xem ví Điểm Xanh', scan: scanEnabled ? 'Quét mã đơn sàn' : null };
+}

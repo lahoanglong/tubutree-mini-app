@@ -61,6 +61,8 @@ import { inviteLandingOn } from '@tubutree/app-core/commerce/invite-card';
 import { hasEcoImpact, orderEcoImpactBase, orderEcoImpactGate } from '@tubutree/app-core/eco/order-impact-gate';
 import { referralViralOn } from '@tubutree/app-core/referral/viral-flag';
 import { MISSION_PATHS } from '@tubutree/app-core/game-mission-paths';
+import { orderPointsLinks } from '@tubutree/app-core/loyalty-page';
+import { isWebRouteReady } from '@/lib/route-map';
 import { trackWebEvent } from '@/lib/analytics';
 import { mini } from '@/components/order-mobile/mobile-ui';
 import { PageHeader } from '@/components/ui/page-header';
@@ -266,6 +268,7 @@ export default function OrderDetailPage() {
   const etaLabel = orderDeliveryEtaLabel(cfgQ.data?.shippingEta, o);
   const pointsReversed = orderReturns.filter((r) => r.status === 'APPROVED').reduce((sum, r) => sum + (r.pointsReversed ?? 0), 0);
   const pointsNote = orderPointsNote(o.status, o.pointsEarned ?? 0, pointsReversed, o.pointsReturnReversed);
+  const pointsLinks = orderPointsLinks(!!pointsNote, cfgQ.data?.loyalty?.marketplaceClaimEnabled === true && isWebRouteReady('/quet-ma'));
   const returnDays = cfgQ.data?.returnWindowDays ?? 7;
   const rewardOn = reviewRewardOn(cfgQ.data?.reviewGreenCorner);
   const ctx = {
@@ -491,6 +494,18 @@ export default function OrderDetailPage() {
               <Leaf className="h-3.5 w-3.5 flex-none" aria-hidden="true" />
               {pointsNote.text}
             </p>
+          )}
+          {pointsLinks && (
+            <div data-testid="order-points-links" className="mt-1 flex flex-wrap gap-x-4">
+              <Link href="/tai-khoan/diem-xanh" className="inline-flex min-h-11 items-center text-sm font-semibold text-[color:var(--color-text-brand)] underline">
+                {pointsLinks.wallet}
+              </Link>
+              {pointsLinks.scan && (
+                <Link href="/quet-ma" className="inline-flex min-h-11 items-center text-sm font-semibold text-[color:var(--color-text-brand)] underline">
+                  {pointsLinks.scan}
+                </Link>
+              )}
+            </div>
           )}
         </div>
       </section>
