@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expiringRedeemCta, loyaltyOffersRow, memberCardOfflineHint } from './loyalty-page';
+import { expiringRedeemCta, loyaltyOffersRow, memberCardOfflineHint, pointsEmptyGuide } from './loyalty-page';
 
 describe('loyaltyOffersRow — một dòng từ Điểm Xanh sang hub Ưu đãi', () => {
   it('đích là tab Đổi quà của hub trên từng nền', () => {
@@ -71,5 +71,20 @@ describe('memberCardOfflineHint (tubu-w21-02)', () => {
   it('quầy chưa tích điểm hay chưa tải thẻ: không dặn', () => {
     expect(memberCardOfflineHint({ posCreditEnabled: false })).toBeNull();
     expect(memberCardOfflineHint(undefined)).toBeNull();
+  });
+});
+
+describe('pointsEmptyGuide', () => {
+  it('cờ sàn bật: có dòng quét mã Shopee/Lazada/TikTok Shop', () => {
+    const g = pointsEmptyGuide(true);
+    expect(g.title).toBe('Chưa có giao dịch điểm nào');
+    expect(g.lines).toHaveLength(2);
+    expect(g.lines[1]).toContain('Shopee, Lazada, TikTok Shop');
+  });
+
+  it('cờ sàn tắt: chỉ dòng mua trên app/web, không mời quét mã', () => {
+    const g = pointsEmptyGuide(false);
+    expect(g.lines).toHaveLength(1);
+    expect(g.lines.join(' ')).not.toMatch(/quét/i);
   });
 });

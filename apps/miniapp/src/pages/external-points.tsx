@@ -62,6 +62,8 @@ import '../css/scan-guide.css';
 const PAGE_SIZE = 10;
 const DEAD_STATES = DEAD_CLAIM_STATES;
 const t = viExternalPoints;
+/** Hàng yêu cầu chạm được: cao hơn mức tối thiểu 44 để đủ chỗ cho hai dòng chữ. */
+const ROW_MIN_HEIGHT = 56;
 
 // Thẻ gợi ý sau khi quét (w55-01): chỉ khách vừa gửi mã thành công mới cần, nên chunk lười riêng như thẻ Mua lại.
 const PostScanOffer = lazy(() => import('../components/loyalty/post-scan-offer'));
@@ -345,7 +347,7 @@ export function ClaimList() {
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 'var(--space-stack-sm)' }}>
             {needsPhone.map((n) => (
               <li key={n.attemptId} data-testid="claim-needs-phone-row">
-                <Card variant="outline" padding={12} style={{ minHeight: 56 }} onPress={() => open({ attemptId: n.attemptId }, n.channel, n.maskedCode)}>
+                <Card variant="outline" padding={12} style={{ minHeight: ROW_MIN_HEIGHT }} onPress={() => open({ attemptId: n.attemptId }, n.channel, n.maskedCode)}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--space-stack-sm)' }}>
                     <div style={{ minWidth: 0 }}>
                       <Text variant="label" as="div">{marketplaceChannelName(n.channel)}</Text>
@@ -385,7 +387,7 @@ export function ClaimList() {
             const retryable = item.state === 'REVIEW' && item.phoneRetry === true;
             return (
               <li key={item.id} data-testid={retryable ? 'claim-row-retry' : undefined}>
-                <Card variant="raised" padding={12} style={retryable ? { minHeight: 56 } : undefined} onPress={retryable ? () => open({ claimId: item.id }, item.channel, item.maskedCode) : undefined}>
+                <Card variant="raised" padding={12} style={retryable ? { minHeight: ROW_MIN_HEIGHT } : undefined} onPress={retryable ? () => open({ claimId: item.id }, item.channel, item.maskedCode) : undefined}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
                     <div style={{ minWidth: 0 }}>
                       <Text variant="label" as="div">{item.channel ?? t.channelFallback}</Text>

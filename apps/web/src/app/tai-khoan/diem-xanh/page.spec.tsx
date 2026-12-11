@@ -1026,6 +1026,23 @@ describe('/tai-khoan/diem-xanh — khối về sau thẻ hạng không chèn mu�
   });
 });
 
+describe('/tai-khoan/diem-xanh — R37: lịch sử trống có hướng dẫn', () => {
+  it('cờ sàn bật: hướng dẫn nêu cả đơn app/web và đơn sàn; tắt: chỉ đơn app/web', async () => {
+    state.txns = [];
+    state.config = { waste: { enabled: true }, loyalty: { marketplaceClaimEnabled: true } };
+    state.readyRoutes = new Set(['/quet-ma']);
+    let c = await mount();
+    let guide = c.querySelector('[data-testid="points-empty-guide"]');
+    expect(guide?.textContent).toContain('Mini App hoặc web');
+    expect(guide?.textContent).toContain('Shopee, Lazada, TikTok Shop');
+    state.config = { waste: { enabled: true }, loyalty: { marketplaceClaimEnabled: false } };
+    c = await mount();
+    guide = c.querySelector('[data-testid="points-empty-guide"]');
+    expect(guide?.textContent).toContain('Mini App hoặc web');
+    expect(guide?.textContent).not.toContain('Shopee');
+  });
+});
+
 describe('/tai-khoan/diem-xanh — R35: dòng Tích điểm đơn sàn', () => {
   it('cờ bật: một dòng tới /quet-ma ở cột trái, lưới thêm một hàng để lịch sử vẫn ở hàng 1fr cuối', async () => {
     state.config = { waste: { enabled: true }, loyalty: { marketplaceClaimEnabled: true } };

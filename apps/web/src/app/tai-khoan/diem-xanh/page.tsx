@@ -9,7 +9,7 @@ import { checkInQuery, couponsQuery, loyaltyQuery, memberCardQuery, pointsTxnPag
 import { publicConfigQuery } from '@tubutree/app-core/queries/config';
 import { wasteMeQuery } from '@tubutree/app-core/queries/waste';
 import { pendingPointsBalanceLine } from '@tubutree/app-core/waste-copy';
-import { expiringRedeemCta, loyaltyOffersRow, memberCardOfflineHint } from '@tubutree/app-core/loyalty-page';
+import { expiringRedeemCta, loyaltyOffersRow, memberCardOfflineHint, pointsEmptyGuide } from '@tubutree/app-core/loyalty-page';
 import { ecoPassportQuery } from '@tubutree/app-core/eco/passport';
 import { passportCopy } from '@tubutree/app-core/eco/passport-copy';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -167,6 +167,7 @@ export default function LoyaltyPage() {
   const expiring = expiringPointsNote(data.expiringPoints);
   const expiryPolicy = pointExpiryPolicyNote(data.pointExpireMonths);
   const history = txnQ.data?.pages.flat() ?? [];
+  const emptyGuide = pointsEmptyGuide(showScan);
   const offersRow = loyaltyOffersRow('/uu-dai', couponsQ.data?.length, expiringRedeemCta(expiring, { redeemable: data.redeemablePoints, total: lots.total }));
   const ruleLines = rates ? [earnRuleLine(rates, data.tier?.multiplier ?? 1), redeemRuleLine(rates)] : [];
   const celebrateRank = celebrate ? tierRank(data.tiers, { name: celebrate }) : 0;
@@ -327,7 +328,14 @@ export default function LoyaltyPage() {
             ) : txnQ.isError && history.length === 0 ? (
               <InlineError message="Không tải được lịch sử Điểm Xanh." onRetry={() => txnQ.refetch()} />
             ) : history.length === 0 ? (
-              <p className="py-3 text-center text-sm text-stone-600">Chưa có giao dịch điểm nào.</p>
+              <div data-testid="points-empty-guide" className="py-3 text-center">
+                <p className="text-sm font-medium text-stone-900">{emptyGuide.title}</p>
+                <ul className="mt-1.5 space-y-1 text-caption text-stone-600">
+                  {emptyGuide.lines.map((l) => (
+                    <li key={l}>{l}</li>
+                  ))}
+                </ul>
+              </div>
             ) : (
               <ul className="divide-y divide-stone-200">
                 {history.map((t) => (

@@ -52,3 +52,13 @@ export function loyaltyOffersRow(
 export function memberCardOfflineHint(card: { posCreditEnabled: boolean } | null | undefined): string | null {
   return card?.posCreditEnabled ? fillCopy('loyalty.cardOfflineHint') : null;
 }
+
+/**
+ * Hướng dẫn gọn khi lịch sử Điểm Xanh còn trống. Dòng đơn sàn chỉ có khi cờ tích điểm sàn bật (`scanEnabled`): cờ tắt thì không mời quét mã
+ * một tính năng chưa mở.
+ */
+export function pointsEmptyGuide(scanEnabled: boolean): { title: string; lines: string[] } {
+  const lines = ['Mua trên Mini App hoặc web: điểm cộng sau khi đơn giao thành công.'];
+  if (scanEnabled) lines.push('Mua trên Shopee, Lazada, TikTok Shop: quét mã vận đơn để tích điểm.');
+  return { title: 'Chưa có giao dịch điểm nào', lines };
+}
