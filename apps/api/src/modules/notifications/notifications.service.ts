@@ -25,6 +25,7 @@ import { MARKETING_TEMPLATE_CODES } from './notification-templates-admin.service
 import { captureServerError } from '../../config/sentry';
 import { ZNS_REVIEW_PREFIX } from './zns-review-prefix';
 import { MSS_ZNS_HOLD, type MssZnsHoldPort } from '../integrations/mss/mss-order-event-types';
+import { isMssPointsTemplate, MSS_POINTS_EVENT_BRIDGE, type MssPointsEventPort } from '../integrations/mss/mss-points-event-types';
 import { notificationDelivery, type ProactiveGroup } from './notification-delivery';
 import {
   claimProactiveSlot,
@@ -224,6 +225,8 @@ export class NotificationsService {
     @Optional() @InjectQueue(QUEUE_NOTIFICATIONS_INAPP_RETRY) private readonly inAppRetryQueue?: Queue,
     // Luật "một kênh ngoài app" khi MSS gửi tin đơn qua Zalo (wave tubu-mss-order-events); không có thì ZNS đi đường cũ.
     @Optional() @Inject(MSS_ZNS_HOLD) private readonly mssZnsHold?: MssZnsHoldPort,
+    // Tin tích điểm đơn sàn sang MSS (Zalo), sau cờ mss.external_points_zalo_enabled; không có thì chỉ tin trong app như cũ.
+    @Optional() @Inject(MSS_POINTS_EVENT_BRIDGE) private readonly mssPoints?: MssPointsEventPort,
   ) {}
 
   /**
@@ -263,8 +266,8 @@ export class NotificationsService {
       znsOnly = true;
     }
     const tpl = await getTemplateCached(this.prisma, templateCode);
-    // Chỉ các cột dưới đây được dùng: số điện thoại cho ZNS và ba cờ nhóm tin của isAllowedByPrefs.
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, isBlocked: true, notifyPromo: true, notifyPromoAt: true, notifyGarden: true, notifySocial: true } });
+    // Chỉ các cột dưới đây được dùng: số điện thoại cho ZNS (mốc xác minh cho tin MSS) và các cờ nhóm tin của isAllowedByPrefs.
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, isBlocked: true, notifyPromo: true, notifyPromoAt: true, notifyGarden: true, notifySocial: true } });
     if (!isAllowedByPrefs(templateCode, user)) {
       this.logger.debug(`Bỏ qua ${templateCode} cho ${userId}: khách đã tắt nhóm tin này.`);
       return;
@@ -303,6 +306,24 @@ export class NotificationsService {
     if (!inAppLog && !znsOnly) {
       this.logger.debug(`Bỏ qua ${templateCode} cho ${userId}: đã gửi tin cho sự kiện này.`);
       return;
+    }
+    if (inAppLog && this.mssPoints && !opts.inAppOnly && isMssPointsTemplate(templateCode)) {
+      // Không chờ: MSS chậm hay hỏng không được kéo dài lượt cộng điểm. forward() tự nuốt lỗi; catch chỉ là lưới cuối.
+      const bridge = this.mssPoints;
+      void (async () => {
+        // Giờ yên tĩnh của ZNS cũng áp cho tin Zalo qua MSS (cron cộng điểm chạy cả đêm).
+        const quiet = (await this.quietDelayMs()) > 0;
+        await bridge.forward({
+          userId,
+          phone: user?.phone,
+          phoneVerified: !!user?.phoneVerifiedAt,
+          templateCode,
+          data,
+          dedupeKey: dedupeKey ?? `inapp:${inAppLog.id}`,
+          expectedDate: opts.card?.expectedDate,
+          quiet,
+        });
+      })().catch((err: unknown) => this.logger.warn(`Chuyển ${templateCode} sang MSS lỗi: ${safeErrorText(err)}`));
     }
     if (inAppLog) {
       await this.analytics.recordBestEffort({

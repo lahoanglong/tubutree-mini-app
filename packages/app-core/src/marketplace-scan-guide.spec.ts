@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MARKETPLACE_SCAN_COPY, marketplaceScanSteps, scanGuideCollapsed, scanSuccessCtaLabel } from './marketplace-scan-guide';
+import { MARKETPLACE_SCAN_COPY, claimProgressSteps, marketplaceScanSteps, scanGuideCollapsed, scanSuccessCtaLabel } from './marketplace-scan-guide';
 
 describe('marketplaceScanSteps', () => {
   it('bước 2 đọc tỉ lệ từ cấu hình, không ghi cứng', () => {
@@ -66,5 +66,21 @@ describe('scanGuideCollapsed (W46)', () => {
   });
   it('dòng gập ngắn, không thuật ngữ cấm', () => {
     expect(MARKETPLACE_SCAN_COPY.guideToggle).toBe('Hướng dẫn quét mã');
+  });
+});
+
+describe('claimProgressSteps (R36: Mini và web cùng 3 bước)', () => {
+  it('số ngày giữ từ cấu hình; thiếu hay hỏng thì không hứa con số', () => {
+    expect(claimProgressSteps(14)).toEqual(['Gửi mã', 'Chờ giao + giữ 14 ngày', 'Cộng Điểm Xanh']);
+    for (const bad of [undefined, null, 0, -3, 2.5, Number.NaN]) expect(claimProgressSteps(bad)[1]).toBe('Chờ giao + đối soát');
+  });
+
+  it('mỗi bước gọn trong cột 1/3 ở 360px (≤ 24 ký tự, kể cả 60 ngày)', () => {
+    for (const s of claimProgressSteps(60)) expect(s.length, s).toBeLessThanOrEqual(24);
+  });
+
+  it('câu phụ lịch sử trống gọn (≤ 80 ký tự) và không chứa thuật ngữ cấm', () => {
+    expect(MARKETPLACE_SCAN_COPY.emptyHint.length).toBeLessThanOrEqual(80);
+    expect(MARKETPLACE_SCAN_COPY.emptyHint).not.toMatch(/vui lòng/i);
   });
 });

@@ -35,6 +35,8 @@ import { actionErrorText } from '@/lib/error-text';
 import { formatDate } from '@/lib/format-date';
 import { ui } from '@/lib/guest-ui';
 import { settleWithin } from '@/lib/settle-within';
+import { usePublicConfig } from '@/lib/use-public-config';
+import { ClaimProgress } from './claim-progress';
 
 /** Cùng giới hạn ô nhập mã của Mini App (`INPUT_LIMITS.externalPointsCode`) và DTO máy chủ (`@MaxLength(100)`). */
 const CODE_MAX_LENGTH = 100;
@@ -76,6 +78,8 @@ function ResultCard({ result }: { result: SubmitExternalClaimResponse }) {
   const past = isPastMilestone(result);
   const byOther = result.status === 'CLAIMED_BY_OTHER';
   const waiting = result.status === 'SEARCHING' || result.status === 'REVIEW';
+  const pendingDays = usePublicConfig().loyalty?.externalPendingDays;
+  const showProgress = (result.status === 'CLAIMED' || result.status === 'REVIEW') && !past;
   return (
     <Card variant="outline" padding={16} style={{ marginTop: 'var(--space-inline-md)' }}>
       <div role="status" data-testid="claim-result" className="flex gap-2.5">
@@ -96,6 +100,7 @@ function ResultCard({ result }: { result: SubmitExternalClaimResponse }) {
           </Text>
         </div>
       </div>
+      {showProgress && <ClaimProgress pendingDays={pendingDays} />}
     </Card>
   );
 }

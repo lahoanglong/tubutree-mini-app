@@ -18,6 +18,7 @@ import {
   retryDoneView,
 } from '@tubutree/app-core/marketplace-claim-copy';
 import { formatVnNumber } from '@tubutree/app-core/number-format';
+import { MARKETPLACE_SCAN_COPY } from '@tubutree/app-core/marketplace-scan-guide';
 import { Badge } from '@/components/mini/badge';
 import { Button } from '@/components/mini/button';
 import { Card } from '@/components/mini/card';
@@ -229,9 +230,14 @@ function HistoryList({
         </div>
       )}
       {data.length === 0 && searching.length === 0 && needsPhone.length === 0 ? (
-        <Text variant="body-sm" tone="secondary" as="p">
-          {COPY.listEmpty}
-        </Text>
+        <div data-testid="claim-history-empty">
+          <Text variant="label" as="p" className="m-0">
+            {COPY.listEmpty}
+          </Text>
+          <Text variant="body-sm" tone="secondary" as="p" className="m-0 mt-1">
+            {MARKETPLACE_SCAN_COPY.emptyHint}
+          </Text>
+        </div>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {data.map((item) => {

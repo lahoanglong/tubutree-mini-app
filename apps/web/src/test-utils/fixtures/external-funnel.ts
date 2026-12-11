@@ -1,4 +1,4 @@
-import type { ExternalClaimFunnel } from '@tubutree/shared-types';
+import type { ExternalClaimFunnel, ExternalPointsReadiness } from '@tubutree/shared-types';
 
 /** Trả lời mẫu của GET /admin/external-claims/funnel cho spec của tab Tích điểm đơn sàn (số giả, đủ mọi trường). */
 export const EXTERNAL_FUNNEL: ExternalClaimFunnel = {
@@ -17,3 +17,26 @@ export const EXTERNAL_FUNNEL: ExternalClaimFunnel = {
 };
 
 export const EXTERNAL_FUNNEL_PATH = '/admin/external-claims/funnel';
+
+/** Trả lời mẫu của GET /admin/external-claims/readiness (thẻ "Sẵn sàng triển khai tích điểm sàn" ở đầu tab). */
+export const EXTERNAL_READINESS: ExternalPointsReadiness = {
+  claimEnabled: true,
+  earnPct: 5,
+  pendingDays: 14,
+  marketplaceOrders: 820,
+  lastSyncedAt: '2026-11-27T00:00:00.000Z',
+  reviewCount: 0,
+  staffMapCount: 2,
+  mssZaloEnabled: false,
+  mssConfigured: false,
+  checks: [
+    { key: 'pancake_sync', ok: true, blocking: true },
+    { key: 'sync_fresh', ok: true, blocking: true },
+    { key: 'earn_pct', ok: true, blocking: true },
+    { key: 'staff_map', ok: true, blocking: true },
+    { key: 'review_backlog', ok: true, blocking: false },
+  ],
+  ready: true,
+};
+
+export const EXTERNAL_READINESS_PATH = '/admin/external-claims/readiness';

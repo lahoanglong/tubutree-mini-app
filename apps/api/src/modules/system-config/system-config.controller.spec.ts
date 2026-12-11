@@ -190,6 +190,7 @@ describe('SystemConfigController.publicConfig — số cho khách mới và Đi�
       earnPct: 2,
       marketplaceClaimEnabled: false,
       marketplaceClaimMaxAgeDays: 60,
+      externalPendingDays: 14,
       marketplaceEarnPct: 5,
       vndPerPoint: 50,
       vndPerPointRedeem: 1,
@@ -242,6 +243,9 @@ describe('SystemConfigController.publicConfig — tích điểm đơn sàn (B6)'
     expect(age.loyalty.marketplaceClaimMaxAgeDays).toBe(30);
     const ageJunk = await makeController(makeConfig({ 'loyalty.marketplace_claim_max_age_days': 'x' })).publicConfig();
     expect(ageJunk.loyalty.marketplaceClaimMaxAgeDays).toBe(60);
+    expect((await makeController(makeConfig({ 'loyalty.external_pending_days': 7 })).publicConfig()).loyalty.externalPendingDays).toBe(7);
+    expect((await makeController(makeConfig({ 'loyalty.external_pending_days': '7' })).publicConfig()).loyalty.externalPendingDays).toBe(14);
+    expect((await makeController(makeConfig({ 'loyalty.external_pending_days': 500 })).publicConfig()).loyalty.externalPendingDays).toBe(90);
     const on = await makeController(makeConfig({ 'loyalty.marketplace_claim_enabled': true, 'loyalty.marketplace_earn_pct': 1.5 })).publicConfig();
     expect(on.loyalty).toMatchObject({ marketplaceClaimEnabled: true, marketplaceEarnPct: 1.5 });
     const high = await makeController(makeConfig({ 'loyalty.marketplace_earn_pct': 25 })).publicConfig();

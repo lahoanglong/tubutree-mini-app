@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ExternalClaimsTab } from './external-claims-tab';
 import { answerConfirm, click, confirmDialog, flush, mockFetch, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
-import { EXTERNAL_FUNNEL, EXTERNAL_FUNNEL_PATH } from '@/test-utils/fixtures/external-funnel';
+import { EXTERNAL_FUNNEL, EXTERNAL_FUNNEL_PATH, EXTERNAL_READINESS, EXTERNAL_READINESS_PATH } from '@/test-utils/fixtures/external-funnel';
 
 /** `<dl>` hợp lệ: con trực tiếp chỉ là `<div>` gói `dt`/`dd` (axe `definition-list`). */
 const dlProblems = (root: ParentNode) =>
@@ -40,6 +40,7 @@ function stub(opts: { claims?: unknown[]; attempts?: unknown[]; events?: unknown
   const attempts = opts.attempts ?? [];
   const m = mockFetch({
     [EXTERNAL_FUNNEL_PATH]: { body: EXTERNAL_FUNNEL },
+    [EXTERNAL_READINESS_PATH]: { body: EXTERNAL_READINESS },
     '/admin/external-claims/attempts?': { body: { data: attempts, meta: { page: 1, limit: 20, total: attempts.length } } },
     '/admin/external-claims/attempts/': (init) => opts.post?.('attempts', JSON.parse(String(init?.body ?? '{}'))) ?? { body: { claimId: 'c9', state: 'PENDING' } },
     '/admin/external-claims/c1/': (init) => opts.post?.('claim', JSON.parse(String(init?.body ?? '{}'))) ?? { body: { id: 'c1' } },
@@ -328,10 +329,28 @@ describe('ExternalClaimsTab', () => {
       expect(lastClaimsUrl(m)).toContain('attention=partial_refund');
       expect(lastClaimsUrl(m)).not.toContain('state=');
       expect(chips(r.container).find((c) => c.dataset.attentionPart === 'partial')!.getAttribute('aria-pressed')).toBe('true');
-      click(chips(r.container).find((c) => c.dataset.attentionPart === 'review')!);
+      expect(chips(r.container).some((c) => c.dataset.attentionPart === 'review')).toBe(false);
+      click(r.container.querySelector<HTMLButtonElement>('[data-review-pill]')!);
       await flush();
       expect(lastClaimsUrl(m)).toContain('state=REVIEW');
       expect(lastClaimsUrl(m)).not.toContain('attention=');
+    });
+
+    it('pill "Cần kiểm tra": có số đếm từ hộp việc, bấm về state=REVIEW, cao tối thiểu 44px, aria-pressed theo bộ lọc', async () => {
+      const m = stubWithInbox({ review: 4, partial: 1 });
+      const r = mount(<ExternalClaimsTab isAdmin canAct meId="ad1" />);
+      await flush();
+      const pill = () => r.container.querySelector<HTMLButtonElement>('[data-review-pill]')!;
+      expect(pill().textContent).toContain('Cần kiểm tra');
+      expect(pill().querySelector('[data-review-count]')!.textContent).toBe('4');
+      expect(pill().className).toContain('min-h-[44px]');
+      click(chips(r.container).find((c) => c.dataset.attentionPart === 'partial')!);
+      await flush();
+      expect(pill().getAttribute('aria-pressed')).toBe('false');
+      click(pill());
+      await flush();
+      expect(lastClaimsUrl(m)).toContain('state=REVIEW');
+      expect(pill().getAttribute('aria-pressed')).toBe('true');
     });
 
     it('seed mở thẳng phần được chọn: hoàn một phần gửi attention=partial_refund ngay lần tải đầu, không tải trạng thái REVIEW trước', async () => {

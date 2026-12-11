@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { Page, useSnackbar } from 'zmp-ui';
 import { useSmartNavigate } from '../lib/smart-nav';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Check, Gift, Copy, Lightbulb, QrCode as QrCodeIcon } from 'lucide-react';
+import { Check, Gift, Copy, Lightbulb, QrCode as QrCodeIcon, ScanLine } from 'lucide-react';
 import {
   getDailyCheckInStatus,
   getLoyalty,
@@ -17,12 +17,13 @@ import {
 import { getLoadErrorMessage } from '../services/api';
 import { coreHttp } from '../services/core-http';
 import { pointsTxnPagesQuery } from '@tubutree/app-core/queries/loyalty';
-import { expiringRedeemCta, loyaltyOffersRow, memberCardOfflineHint } from '@tubutree/app-core/loyalty-page';
+import { expiringRedeemCta, loyaltyOffersRow, memberCardOfflineHint, pointsEmptyGuide } from '@tubutree/app-core/loyalty-page';
 import { GuestTiers } from '../components/loyalty/guest-tiers';
 import { LoyaltyRulesCard } from '../components/loyalty/loyalty-rules-card';
 import { OffersCheckInStrip } from '../components/offers/offers-check-in-strip';
 import { AuthPhaseView } from '../components/ui/auth-gate';
 import { useAuthPhase } from '../hooks/use-auth-phase';
+import { usePublicConfig } from '../hooks/use-public-config';
 import { formatNumber, formatDate, formatMultiplier } from '../utils/format';
 import { haptic } from '../utils/haptic';
 import { tierGraceLine, tierRank } from '@tubutree/app-core/loyalty-tier-copy';
@@ -77,6 +78,9 @@ export default function LoyaltyPage() {
   // dòng giữ chỗ ít phải đổi chữ.
   useQuery({ queryKey: ['loyalty-checkin'], queryFn: getDailyCheckInStatus, enabled: authed, staleTime: 60_000, retry: false });
   const history: PointsTxn[] = txnQ.data?.pages.flat() ?? [];
+  const cfg = usePublicConfig();
+  const scanEnabled = cfg.isLoaded && cfg.loyalty?.marketplaceClaimEnabled === true;
+  const emptyGuide = pointsEmptyGuide(scanEnabled);
   const [showMemberCard, setShowMemberCard] = useState(false);
   // Thẻ thành viên chỉ tải khi khách mở thẻ: bớt một lần gọi mỗi lần vào trang.
   const memberCardQ = useQuery({ queryKey: ['loyalty-member-card'], queryFn: getMemberCard, enabled: authed && showMemberCard });
@@ -291,6 +295,19 @@ export default function LoyaltyPage() {
             />
           </Card>
 
+          {scanEnabled && (
+            <Card style={BLOCK_INSET} padding={0}>
+              <ListRow
+                icon={<Icon icon={ScanLine} tone="brand" />}
+                title="Tích điểm đơn sàn"
+                subtitle="Quét mã vận đơn Shopee, Lazada, TikTok để nhận Điểm Xanh"
+                trailing="chevron"
+                onPress={() => goSmart('/points/scan', { state: { from: '/loyalty' } })}
+                style={{ padding: 'var(--space-inset-card)' }}
+              />
+            </Card>
+          )}
+
           <LoyaltyRulesCard lines={rates ? [earnRuleLine(rates, data.tier?.multiplier ?? 1), redeemRuleLine(rates)] : []} style={BLOCK_INSET} />
 
           {/* Quyền lợi hạng */}
@@ -409,7 +426,7 @@ export default function LoyaltyPage() {
                 )}
               </div>
             ) : (
-              <EmptyState variant="inline" art="sprout" heading="Chưa có giao dịch điểm nào" />
+              <EmptyState variant="inline" art="sprout" heading={emptyGuide.title} body={emptyGuide.lines.join(' ')} />
             )}
           </Section>
         </>

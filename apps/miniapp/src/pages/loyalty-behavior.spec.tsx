@@ -727,3 +727,18 @@ describe('LoyaltyPage — dải "Mua trong Mini App tích gấp đôi"', () => {
     boost.cfg = { isLoaded: false };
   });
 });
+
+describe('LoyaltyPage — R37: dòng Tích điểm đơn sàn', () => {
+  it('cờ bật: dòng mở /points/scan kèm from; cờ tắt: không có dòng', async () => {
+    boost.cfg = { isLoaded: true, loyalty: { marketplaceClaimEnabled: true } };
+    const { unmount } = renderPage();
+    fireEvent.click(await screen.findByText('Tích điểm đơn sàn'));
+    expect(mocks.navigate).toHaveBeenLastCalledWith('/points/scan', expect.objectContaining({ state: { from: '/loyalty' } }));
+    unmount();
+    boost.cfg = { isLoaded: true, loyalty: { marketplaceClaimEnabled: false } };
+    renderPage();
+    await screen.findByText(/Tích điểm ×/);
+    expect(screen.queryByText('Tích điểm đơn sàn')).toBeNull();
+    boost.cfg = { isLoaded: false };
+  });
+});

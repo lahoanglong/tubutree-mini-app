@@ -23,6 +23,7 @@ import type {
   ExternalClaimFunnel,
   ExternalClaimFunnelPeriod,
   ExternalClaimState,
+  ExternalPointsReadiness,
   GoodwillCreditList,
   GoodwillCreditResult,
   GoodwillKind,
@@ -3090,6 +3091,8 @@ export type {
   ExternalClaimFunnel,
   ExternalClaimFunnelPeriod,
   ExternalClaimState,
+  ExternalPointsReadiness,
+  ExternalPointsReadinessCheck,
 } from '@tubutree/shared-types';
 
 // ── Tặng thiện chí (chỉ ADMIN, w51-01) ──
@@ -3134,5 +3137,7 @@ export const keepExternalClaimPoints = (id: string, note: string) =>
 export const rejectExternalClaimAttempt = (id: string, note?: string) =>
   apiFetch(`/admin/external-claims/attempts/${encodeURIComponent(id)}/reject`, { method: 'POST', body: { note } });
 /** Phễu đơn sàn → điểm → mua lại trên app (W43). API giữ 60 giây cho mỗi kỳ. */
+/** Thẻ "Sẵn sàng triển khai tích điểm sàn": cờ, tỉ lệ, đơn sàn đã đồng bộ, hàng chờ duyệt. */
+export const getExternalPointsReadiness = () => apiFetch<ExternalPointsReadiness>('/admin/external-claims/readiness');
 export const getExternalClaimFunnel = (period: ExternalClaimFunnelPeriod) =>
   apiFetch<ExternalClaimFunnel>(`/admin/external-claims/funnel?period=${encodeURIComponent(period)}`);

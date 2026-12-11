@@ -353,3 +353,34 @@ export interface ExternalClaimFunnel {
    */
   converted: { users: number; orders: number; gmv: number; rate: number };
 }
+
+/** Một dòng kiểm của thẻ "Sẵn sàng triển khai tích điểm sàn". `blocking`: phải đạt mới nên bật cho khách. */
+export interface ExternalPointsReadinessCheck {
+  key: 'pancake_sync' | 'sync_fresh' | 'earn_pct' | 'staff_map' | 'review_backlog';
+  ok: boolean;
+  blocking: boolean;
+}
+
+/** `GET /admin/external-claims/readiness`: số liệu để chủ nhìn một lần biết đã bật tích điểm đơn sàn được chưa. Không có dữ liệu khách. */
+export interface ExternalPointsReadiness {
+  /** `loyalty.marketplace_claim_enabled` đang bật với khách. */
+  claimEnabled: boolean;
+  /** `loyalty.marketplace_earn_pct` đã chuẩn hoá (5 = 5%). */
+  earnPct: number;
+  /** `loyalty.external_pending_days`. */
+  pendingDays: number;
+  /** Đơn sàn (Shopee/Lazada/TikTok) đã đồng bộ từ Pancake. */
+  marketplaceOrders: number;
+  /** ISO, lần cập nhật đơn sàn gần nhất từ Pancake; null khi chưa có đơn nào. */
+  lastSyncedAt: string | null;
+  reviewCount: number;
+  /** Số nhân viên khai báo ở `pancake.staff_map`. */
+  staffMapCount: number;
+  /** `mss.external_points_zalo_enabled`. */
+  mssZaloEnabled: boolean;
+  /** Đủ biến môi trường để gọi MSS. */
+  mssConfigured: boolean;
+  checks: ExternalPointsReadinessCheck[];
+  /** Mọi dòng `blocking` đều đạt. */
+  ready: boolean;
+}

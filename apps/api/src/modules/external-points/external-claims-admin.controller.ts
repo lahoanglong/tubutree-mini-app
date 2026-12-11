@@ -10,6 +10,7 @@ import { ExternalClaimsAdminService } from './external-claims-admin.service';
 import { FUNNEL_PERIODS } from './external-claims-funnel';
 import { ExternalClaimsNoPhoneBatchService, NO_PHONE_BATCH_MAX } from './external-claims-no-phone-batch.service';
 import { ExternalClaimsStaleBatchService, STALE_BATCH_MAX } from './external-claims-stale-batch.service';
+import { ExternalPointsReadinessService } from './external-points-readiness';
 
 const STATES = ['PENDING', 'REVIEW', 'HELD_NO_MEMBER', 'CREDITED', 'VOIDED', 'REVERSED', 'LAPSED'] as const;
 const ATTENTION_FILTERS = ['closed_credited', 'stale', 'partial_refund', 'weak_confirm'] as const satisfies readonly AdminExternalClaimAttentionFilter[];
@@ -81,6 +82,7 @@ export class ExternalClaimsAdminController {
     private readonly admin: ExternalClaimsAdminService,
     private readonly staleBatch: ExternalClaimsStaleBatchService,
     private readonly noPhoneBatch: ExternalClaimsNoPhoneBatchService,
+    private readonly readinessService: ExternalPointsReadinessService,
   ) {}
 
   @Get()
@@ -101,6 +103,13 @@ export class ExternalClaimsAdminController {
   @AllowStaff('CSKH', 'KE_TOAN')
   funnel(@Query() q: ExternalClaimFunnelQueryDto) {
     return this.admin.funnel(q.period ?? '30d');
+  }
+
+  /** Thẻ "Sẵn sàng triển khai": cờ, tỉ lệ, đơn sàn đã đồng bộ, hàng chờ duyệt. Chỉ số và cấu hình, không dữ liệu khách. Phải đứng trước `:id`. */
+  @Get('readiness')
+  @AllowStaff('CSKH', 'KE_TOAN')
+  readiness() {
+    return this.readinessService.readiness();
   }
 
   @Post('attempts/:id/attach')

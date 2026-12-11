@@ -5088,7 +5088,7 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     click(container.querySelector('[data-inbox="externalPoints"]')!);
     await flush();
     expect(api.calls.filter((c) => c.url.includes('/admin/external-claims?')).at(-1)!.url).toContain('state=REVIEW');
-    expect(container.querySelector('[data-attention-part="review"]')!.getAttribute('aria-pressed')).toBe('true');
+    expect(container.querySelector('[data-review-pill]')!.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('thẻ yêu cầu xoá tài khoản mở tab Người dùng và cuộn tới khối yêu cầu xoá', async () => {

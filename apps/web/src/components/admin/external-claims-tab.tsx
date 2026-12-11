@@ -58,6 +58,7 @@ import { useConfirm } from './confirm-dialog';
 import { ExternalClaimsNoPhoneBatch } from './external-claims-no-phone-batch';
 import { ExternalClaimsStaleBatch } from './external-claims-stale-batch';
 import { ExternalClaimsFunnelCard } from './external-claims-funnel-card';
+import { ExternalPointsReadinessCard } from './external-points-readiness-card';
 import { ExternalInsertQrCard } from './external-insert-qr-card';
 import { ExternalO2oSettingsCard } from './external-o2o-settings-card';
 import { settleWithin } from '@/lib/settle-within';
@@ -66,6 +67,9 @@ import { useDebounced } from './search-picker';
 import { BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_PRIMARY, BTN_XS_SECONDARY, DlRow, FIELD_XS, Notice, ToneBadge, chipClass, LoadError } from './ui';
 
 type Who = ClaimActor;
+
+/** Pill lọc nhanh claim `REVIEW` (đơn bị giữ: vượt ngưỡng tiền, lệch SĐT...). */
+const REVIEW_PILL_LABEL = 'Cần kiểm tra';
 
 /** Kết quả thao tác ở cấp danh sách: dòng có thể rời bộ lọc sau khi tải lại, lời báo đặt trong dòng sẽ mất theo. */
 type Outcome = { ok: boolean; text: string } | null;
@@ -124,6 +128,16 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
   const flagOff = isAdmin && flag.isSuccess && configValue<unknown>(flag.data, 'loyalty.marketplace_claim_enabled', false) !== true;
   // Khối lần gửi mã nằm dưới danh sách yêu cầu và hàng chip: cuộn khi những phần đó đã tải xong, kẻo chúng đẩy khối xuống ngoài màn hình.
   const settled = !claims.isLoading && !inbox.isLoading && !flag.isLoading;
+  // Số "Cần kiểm tra": hộp việc đếm đúng `state=REVIEW`; Kế toán không có hộp việc nên lấy tổng của danh sách khi đang xem đúng bộ lọc đó.
+  const reviewActive = state === 'REVIEW' && !attention;
+  const reviewCount = parts?.review ?? (reviewActive && !q && claims.isSuccess ? total : undefined);
+  const openReview = () => {
+    setState('REVIEW');
+    setAttention('');
+    setTyped('');
+  };
+  // Chờ duyệt đã có pill riêng ở đầu thanh lọc: hàng "Cần xử lý" chỉ còn các phần khác, khỏi hai nút cùng việc.
+  const otherParts = ATTENTION_PART_ORDER.filter((p) => p !== 'review' && (parts?.[p] ?? 0) > 0);
   const scrolledSeed = useRef<number | null>(null);
   useEffect(() => {
     if (seed?.part !== 'attempts' || !settled || scrolledSeed.current === seed.n) return;
@@ -138,6 +152,7 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
         {total !== undefined && <span className="text-xs text-stone-500">{total} yêu cầu</span>}
       </div>
       {flagOff && <Notice tone="warning">Tính năng đang tắt với khách. Bật ở Bật/tắt tính năng.</Notice>}
+      <ExternalPointsReadinessCard />
       <Notice>
         Khách nhập mã vận đơn đơn sàn trong Mini App để tích Điểm Xanh. Điểm chỉ được cộng khi đơn giao thành công và qua thời gian đối soát.
         Không ai xử lý được yêu cầu của chính mình, và người gắn đơn hoặc đưa yêu cầu vào chờ duyệt không tự duyệt được.
@@ -169,10 +184,10 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
           )}
         </details>
       )}
-      {parts && ATTENTION_PART_ORDER.some((p) => (parts[p] ?? 0) > 0) && (
+      {parts && otherParts.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Việc cần xử lý">
           <span className="text-xs font-medium text-stone-600">Cần xử lý:</span>
-          {ATTENTION_PART_ORDER.filter((p) => (parts[p] ?? 0) > 0).map((p) => (
+          {otherParts.map((p) => (
             <button key={p} type="button" data-attention-part={p} aria-pressed={partActive(p)} onClick={() => openPart(p)} className={chipClass(partActive(p))}>
               {ATTENTION_PART_LABEL[p]} ({parts[p]})
             </button>
@@ -180,6 +195,22 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          data-review-pill
+          aria-pressed={reviewActive}
+          onClick={openReview}
+          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold ${
+            reviewActive ? 'border-warning-fg bg-warning-fg text-stone-0' : 'border-warning-fg bg-warning-bg text-warning-fg hover:bg-stone-0'
+          }`}
+        >
+          {REVIEW_PILL_LABEL}
+          {reviewCount !== undefined && (
+            <span data-review-count className={`min-w-[1.5rem] rounded-full px-1.5 text-center text-xs tabular-nums ${reviewActive ? 'bg-stone-0 text-warning-fg' : 'bg-warning-fg text-stone-0'}`}>
+              {reviewCount}
+            </span>
+          )}
+        </button>
         <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Lọc theo trạng thái">
           {[...CLAIM_STATE_ORDER, ''].map((s) => (
             <button key={s || 'all'} type="button" role="tab" aria-selected={state === s} onClick={() => {

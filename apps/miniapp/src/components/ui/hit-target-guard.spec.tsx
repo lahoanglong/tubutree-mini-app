@@ -38,7 +38,7 @@ import { PdpRebuyRow } from '../product/pdp-rebuy';
 import { PdpRefillOffer } from '../product/pdp-refill-offer';
 import RepurchaseDueCard from '../refill/repurchase-due-card';
 import PostScanOffer from '../loyalty/post-scan-offer';
-import { ScanGuide } from '../../pages/external-points';
+import { ClaimList, ScanGuide } from '../../pages/external-points';
 import { PdpOriginGuide } from '../product/pdp-origin-guide';
 import { pdpOriginView } from '@tubutree/app-core/commerce/pdp-origin';
 import { pdpRefillOffer } from '@tubutree/app-core/refill/refill-saving';
@@ -281,6 +281,24 @@ describe('vùng chạm DS v2 >= 44x44', () => {
       );
     }],
     ['ScanGuide gập (dòng "Hướng dẫn quét mã", W46)', () => <ScanGuide marketplaceEarnPct={5} collapsed />],
+    ['ClaimList "Đơn sàn của bạn" (dòng nhập 4 số cuối, dòng chờ SĐT, nút Trước/Sau; R36)', () => {
+      const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+      const claim = (id: string, phoneRetry: boolean) => ({
+        id, kind: 'SCAN', channel: 'Shopee', maskedCode: `SPX***${id}`, state: 'REVIEW', points: 900, phoneRetry,
+        createdAt: '2026-11-28T01:00:00Z', deliveredAt: null, creditedAt: null, expectedCreditAt: null,
+      });
+      qc.setQueryData(['external-claims', 1], {
+        data: [claim('001', true), claim('002', false)],
+        meta: { page: 1, limit: 10, total: 25 },
+        searching: [],
+        needsPhone: [{ attemptId: 'a1', channel: 'shopee', maskedCode: 'SPX***009', createdAt: '2026-11-28T01:00:00Z' }],
+      });
+      return (
+        <QueryClientProvider client={qc}>
+          <ClaimList />
+        </QueryClientProvider>
+      );
+    }],
     ['RepurchaseDueCard (Thêm vào giỏ kèm giá, × ẩn gợi ý)', () => {
       // Thẻ chỉ vẽ cho khách đã đăng nhập có món tới hạn mua lại: dựng sẵn món, không tải lại (staleTime vô hạn).
       useAuthStore.setState({ status: 'authenticated' });

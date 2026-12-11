@@ -29,6 +29,15 @@ export const MARKETPLACE_SCAN_COPY = {
   /** Tính năng chưa mở (cờ `loyalty.marketplace_claim_enabled` tắt), cùng ý với màn "sắp mở" của Mini App. */
   soonTitle: 'Tích điểm đơn sàn sắp mở',
   webSoonBody: 'Giữ lại phiếu giao hàng. Khi mở, bạn quét mã trên web hoặc Tubu Tree trên Zalo để tích điểm.',
+  /** Tiến trình 3 bước của một yêu cầu đã gửi (thẻ kết quả Mini + web). */
+  progressAria: 'Tiến trình tích điểm',
+  progressDone: 'Đã xong: ',
+  progressSend: 'Gửi mã',
+  progressHoldDays: 'Chờ giao + giữ {n} ngày',
+  progressHoldPlain: 'Chờ giao + đối soát',
+  progressCredit: 'Cộng Điểm Xanh',
+  /** Câu phụ dưới "Bạn chưa tích điểm đơn sàn nào.": nói việc kế tiếp, không thêm nút (nút quét ngay phía trên). */
+  emptyHint: 'Quét mã vận đơn trên gói hàng sàn ở phía trên. Mỗi đơn tích điểm một lần.',
 } as const;
 
 const okPct = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
@@ -59,4 +68,17 @@ export function scanSuccessCtaLabel(availablePoints: number | null | undefined, 
   const n = typeof availablePoints === 'number' && Number.isFinite(availablePoints) ? Math.floor(availablePoints) : 0;
   if (n > 0) return MARKETPLACE_SCAN_COPY.ctaUsePoints.replace('{n}', formatVnNumber(n));
   return surface === 'web' ? MARKETPLACE_SCAN_COPY.ctaShopWeb : MARKETPLACE_SCAN_COPY.ctaShop;
+}
+
+/**
+ * Ba bước của một yêu cầu đã gửi: Gửi mã, Chờ giao + giữ N ngày, Cộng Điểm Xanh. N lấy từ cấu hình công khai (`loyalty.externalPendingDays`);
+ * API cũ chưa gửi hay số hỏng thì không hứa con số.
+ */
+export function claimProgressSteps(pendingDays: number | null | undefined): readonly [string, string, string] {
+  const days = typeof pendingDays === 'number' && Number.isInteger(pendingDays) && pendingDays > 0 ? pendingDays : null;
+  return [
+    MARKETPLACE_SCAN_COPY.progressSend,
+    days ? MARKETPLACE_SCAN_COPY.progressHoldDays.replace('{n}', String(days)) : MARKETPLACE_SCAN_COPY.progressHoldPlain,
+    MARKETPLACE_SCAN_COPY.progressCredit,
+  ];
 }

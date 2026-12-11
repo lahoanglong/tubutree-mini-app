@@ -9,7 +9,7 @@ import { checkInQuery, couponsQuery, loyaltyQuery, memberCardQuery, pointsTxnPag
 import { publicConfigQuery } from '@tubutree/app-core/queries/config';
 import { wasteMeQuery } from '@tubutree/app-core/queries/waste';
 import { pendingPointsBalanceLine } from '@tubutree/app-core/waste-copy';
-import { expiringRedeemCta, loyaltyOffersRow, memberCardOfflineHint } from '@tubutree/app-core/loyalty-page';
+import { expiringRedeemCta, loyaltyOffersRow, memberCardOfflineHint, pointsEmptyGuide } from '@tubutree/app-core/loyalty-page';
 import { ecoPassportQuery } from '@tubutree/app-core/eco/passport';
 import { passportCopy } from '@tubutree/app-core/eco/passport-copy';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -41,6 +41,7 @@ import { Badge } from '@/components/ui/badge';
 import { LoyaltyRulesCard } from '@/components/loyalty/loyalty-rules-card';
 import { OffersCheckInStrip } from '@/components/offers/offers-check-in-strip';
 import { OffersIconTile } from '@/components/offers/offers-icon-tile';
+import { MarketplaceScanEntry } from '@/components/points/marketplace-scan-entry';
 import { QrCode } from '@/components/ui/qr-code';
 import { miniBtnSecondary, miniCard, miniSectionTitle, miniSurface } from '@/components/loyalty/mini-surface';
 import { LedgerShell, SignedAmount } from '../ledger-shell';
@@ -56,6 +57,10 @@ const TITLE = 'Hạng thành viên & Điểm Xanh';
 const TIER_KEY = 'tubu_last_tier_min_v2';
 
 const errText = loadErrorText;
+
+// Tailwind chỉ sinh lớp viết nguyên chuỗi: liệt kê đủ theo số dòng dẫn tuỳ chọn (0–2).
+const GRID_ROWS = ['lg:grid-rows-[auto_auto_auto_1fr]', 'lg:grid-rows-[auto_auto_auto_auto_1fr]', 'lg:grid-rows-[auto_auto_auto_auto_auto_1fr]'] as const;
+const ROW_SPAN = ['lg:row-span-3', 'lg:row-span-4', 'lg:row-span-5'] as const;
 
 export default function LoyaltyPage() {
   const router = useRouter();
@@ -73,6 +78,9 @@ export default function LoyaltyPage() {
   // Chữ của dòng hộ chiếu cố định nên dòng hiện ngay khi cờ bật, kể cả lúc /me/eco-passport còn tải; chỉ gỡ khi API lỗi (cờ vừa tắt).
   // Chờ hộ chiếu về mới chèn dòng thì mọi khối bên dưới bị đẩy xuống một dòng.
   const showPassport = passportOn && !passportQ.isError;
+  const showScan = configQ.data?.loyalty?.marketplaceClaimEnabled === true && isWebRouteReady('/quet-ma');
+  // Mỗi dòng dẫn tuỳ chọn ở cột trái là thêm một hàng auto từ lg; cột phải trải theo đó để lịch sử vẫn ở hàng 1fr cuối.
+  const extraRows = (showPassport ? 1 : 0) + (showScan ? 1 : 0);
   // Dòng "Điểm tạm tính" nằm trong thẻ hạng và phần lớn khách không có: giữ khung chờ tới khi /waste/me xong (hay lỗi), không chừa dòng trống
   // cho mọi người rồi gỡ đi. Cấu hình chung cũng vậy: nó quyết định có dòng hộ chiếu và có hỏi /waste/me không. Chỉ chờ lượt hỏi đầu:
   // mạng chập chờn thì mỗi lượt có thể tới 20 giây, chờ cả lần thử lại thì trang trắng gần một phút; khi đó chấp nhận dòng chèn muộn.
@@ -159,6 +167,7 @@ export default function LoyaltyPage() {
   const expiring = expiringPointsNote(data.expiringPoints);
   const expiryPolicy = pointExpiryPolicyNote(data.pointExpireMonths);
   const history = txnQ.data?.pages.flat() ?? [];
+  const emptyGuide = pointsEmptyGuide(showScan);
   const offersRow = loyaltyOffersRow('/uu-dai', couponsQ.data?.length, expiringRedeemCta(expiring, { redeemable: data.redeemablePoints, total: lots.total }));
   const ruleLines = rates ? [earnRuleLine(rates, data.tier?.multiplier ?? 1), redeemRuleLine(rates)] : [];
   const celebrateRank = celebrate ? tierRank(data.tiers, { name: celebrate }) : 0;
@@ -167,7 +176,7 @@ export default function LoyaltyPage() {
   return (
     <LedgerShell title={TITLE} wide>
       {/* Dòng Hộ chiếu Xanh là một hàng auto nữa ở cột trái: thêm hàng và cho cột phải trải thêm một hàng, để lịch sử vẫn nằm ở hàng 1fr cuối. */}
-      <div className={`grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start ${showPassport ? 'lg:grid-rows-[auto_auto_auto_auto_1fr]' : 'lg:grid-rows-[auto_auto_auto_1fr]'}`}>
+      <div className={`grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start ${GRID_ROWS[extraRows]}`}>
           <section aria-label="Hạng thành viên" className={`p-5 text-center tabular-nums lg:col-span-2 ${miniSurface}`} style={{ background: tierStyle.bg }}>
             <div className="tubu-tier-hero-medal">
               <TierMedallion rank={rank} size="lg" />
@@ -242,6 +251,8 @@ export default function LoyaltyPage() {
             </Link>
           )}
 
+          {showScan && <MarketplaceScanEntry className="lg:col-start-1" />}
+
           {showPassport && (
             <Link href="/tai-khoan/ho-chieu-xanh" data-testid="eco-passport-entry" className={`flex min-h-11 items-center gap-3 p-3 hover:bg-stone-50 lg:col-start-1 ${miniCard}`}>
               <OffersIconTile icon={Leaf} />
@@ -254,7 +265,7 @@ export default function LoyaltyPage() {
           )}
 
           {/* Từ lg: cột trái 2/3 gồm dòng điểm danh, dòng Ưu đãi, lịch sử (xếp tự động nối nhau trong cột 1, nên thẻ nào vắng thì không để lại hàng/khoảng trống; hàng cuối 1fr nhận phần cao dư của cột phải); cột phụ 1/3 bên phải (cách kiếm và dùng, quyền lợi, các hạng) trải qua ba hàng đó; dưới lg thứ tự và khoảng cách như một cột. */}
-          <div className={`contents lg:col-start-2 lg:row-start-2 lg:flex lg:min-w-0 lg:flex-col lg:gap-4 ${showPassport ? 'lg:row-span-4' : 'lg:row-span-3'}`}>
+          <div className={`contents lg:col-start-2 lg:row-start-2 lg:flex lg:min-w-0 lg:flex-col lg:gap-4 ${ROW_SPAN[extraRows]}`}>
           <LoyaltyRulesCard lines={ruleLines} />
 
           {perks.length > 0 && (
@@ -317,7 +328,14 @@ export default function LoyaltyPage() {
             ) : txnQ.isError && history.length === 0 ? (
               <InlineError message="Không tải được lịch sử Điểm Xanh." onRetry={() => txnQ.refetch()} />
             ) : history.length === 0 ? (
-              <p className="py-3 text-center text-sm text-stone-600">Chưa có giao dịch điểm nào.</p>
+              <div data-testid="points-empty-guide" className="py-3 text-center">
+                <p className="text-sm font-medium text-stone-900">{emptyGuide.title}</p>
+                <ul className="mt-1.5 space-y-1 text-caption text-stone-600">
+                  {emptyGuide.lines.map((l) => (
+                    <li key={l}>{l}</li>
+                  ))}
+                </ul>
+              </div>
             ) : (
               <ul className="divide-y divide-stone-200">
                 {history.map((t) => (

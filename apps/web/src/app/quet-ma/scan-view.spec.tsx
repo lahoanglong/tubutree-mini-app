@@ -217,6 +217,8 @@ describe('/quet-ma — đã đăng nhập: quét và tích điểm ngay trên we
     const result = c.querySelector('[data-testid="claim-result"]')!;
     expect(result.textContent).toContain('Đã ghi nhận đơn Shopee SPX***789');
     expect(result.textContent).toContain('1.250 Điểm Xanh đang chờ cộng');
+    // R35: tiến trình 3 bước; cấu hình chưa có số ngày giữ thì không hứa con số.
+    expect([...c.querySelectorAll('[data-testid="claim-progress"] li')].map((li) => li.textContent)).toEqual(['Đã xong: Gửi mã', '2Chờ giao + đối soát', '3Cộng Điểm Xanh']);
     expect(listCalls()).toBeGreaterThan(before);
     const cta = c.querySelector('[data-testid="scan-shop-now"]')!;
     expect(cta.textContent).toBe('Dùng điểm mua lần sau');
@@ -266,6 +268,7 @@ describe('/quet-ma — đã đăng nhập: quét và tích điểm ngay trên we
     await submitForm(c);
     expect(c.querySelector('[data-testid="claim-result"]')?.textContent).toContain(COPY.resultSearching);
     expect(c.querySelector('[data-testid="scan-shop-now"]')).toBeNull();
+    expect(c.querySelector('[data-testid="claim-progress"]')).toBeNull();
     expect(c.querySelector('[data-testid="post-scan-offer"]')).toBeNull();
     expect(c.querySelector('[data-testid="scan-another"]')).toBeNull();
   });
@@ -278,6 +281,18 @@ describe('/quet-ma — đã đăng nhập: quét và tích điểm ngay trên we
     await submitForm(c);
     expect(c.querySelector('[data-testid="claim-result"]')?.textContent).toContain(COPY.resultReview);
     expect(c.querySelector('[data-testid="scan-shop-now"]')).not.toBeNull();
+  });
+
+  it('R35: tiến trình 3 bước nêu số ngày giữ của cấu hình công khai', async () => {
+    mocks.cfg = { ...ON, loyalty: { ...ON.loyalty, externalPendingDays: 14 } };
+    mocks.post.mockResolvedValue(claimed());
+    const c = await mount();
+    openManual(c);
+    typeInto(input(c), 'SPXVN123456789');
+    await submitForm(c);
+    const steps = [...c.querySelectorAll('[data-testid="claim-progress"] li')];
+    expect(steps.map((li) => li.textContent)).toEqual(['Đã xong: Gửi mã', '2Chờ giao + giữ 14 ngày', '3Cộng Điểm Xanh']);
+    expect(steps[1]!.getAttribute('aria-current')).toBe('step');
   });
 
   it('từ chối theo code dùng chung câu với Mini App: SĐT không khớp (đường cũ, không hỏi 4 số)', async () => {

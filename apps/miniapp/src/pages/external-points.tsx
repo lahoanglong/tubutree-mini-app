@@ -3,7 +3,7 @@ import { Page, useLocation } from 'zmp-ui';
 import { canPop, useSmartNavigate } from '../lib/smart-nav';
 import { isBackableRoot } from '../components/nav-config';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, ChevronDown, ChevronRight, Clock, Info, MessageCircle, ScanLine } from 'lucide-react';
+import { Check, CheckCircle2, ChevronDown, ChevronRight, Clock, Info, MessageCircle, ScanLine } from 'lucide-react';
 import {
   externalClaimPhoneConfirm,
   externalClaimRejectCode,
@@ -25,7 +25,7 @@ import { trackEvent } from '../services/analytics';
 import { useCardGiftNote } from '../services/card-gift-note';
 import { getSessionAttribution, type LaunchAttribution } from '../utils/entry-source';
 import { extractClaimCode, normalizeClaimCode } from '@tubutree/app-core/claim-code';
-import { MARKETPLACE_SCAN_COPY, marketplaceScanSteps, scanGuideCollapsed, scanSuccessCtaLabel } from '@tubutree/app-core/marketplace-scan-guide';
+import { MARKETPLACE_SCAN_COPY, claimProgressSteps, marketplaceScanSteps, scanGuideCollapsed, scanSuccessCtaLabel } from '@tubutree/app-core/marketplace-scan-guide';
 import {
   DEAD_CLAIM_STATES,
   PHONE_CONFIRM_COPY,
@@ -62,6 +62,8 @@ import '../css/scan-guide.css';
 const PAGE_SIZE = 10;
 const DEAD_STATES = DEAD_CLAIM_STATES;
 const t = viExternalPoints;
+/** Hàng yêu cầu chạm được: cao hơn mức tối thiểu 44 để đủ chỗ cho hai dòng chữ. */
+const ROW_MIN_HEIGHT = 56;
 
 // Thẻ gợi ý sau khi quét (w55-01): chỉ khách vừa gửi mã thành công mới cần, nên chunk lười riêng như thẻ Mua lại.
 const PostScanOffer = lazy(() => import('../components/loyalty/post-scan-offer'));
@@ -132,6 +134,46 @@ export function ScanGuide({ marketplaceEarnPct, collapsed = false }: { marketpla
 }
 
 /**
+ * Tiến trình 3 bước của yêu cầu vừa gửi (cùng chữ với web `/quet-ma`, `claim-progress.tsx`): bước 1 xong, bước 2 đang chờ (`aria-current`).
+ * Chỉ chữ, không nút: không thêm vùng chạm nào vào màn quét. Số ngày giữ đọc từ cấu hình công khai.
+ */
+export function ClaimProgress({ pendingDays }: { pendingDays: number | null | undefined }) {
+  return (
+    <ol className="tubu-claim-progress" aria-label={MARKETPLACE_SCAN_COPY.progressAria} data-testid="claim-progress">
+      {claimProgressSteps(pendingDays).map((label, i) => (
+        <li
+          key={label}
+          className={`tubu-claim-progress__step${i === 0 ? ' is-done' : i === 1 ? ' is-current' : ''}`}
+          aria-current={i === 1 ? 'step' : undefined}
+        >
+          <span aria-hidden="true" className="tubu-claim-progress__dot">
+            {i === 0 ? <Check /> : i + 1}
+          </span>
+          <span className="tubu-claim-progress__label">
+            {i === 0 && <span className="tubu-claim-progress__sr">{MARKETPLACE_SCAN_COPY.progressDone}</span>}
+            {label}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Lịch sử trống: một câu nói tình trạng, một câu nói việc kế tiếp. Không thêm nút: nút quét nằm ngay phía trên. */
+export function ClaimHistoryEmpty() {
+  return (
+    <div data-testid="claim-history-empty">
+      <Text variant="label" as="p" style={{ margin: 0 }}>
+        {t.listEmpty}
+      </Text>
+      <Text variant="body-sm" tone="secondary" as="p" style={{ margin: 'var(--space-stack-xs) 0 0' }}>
+        {MARKETPLACE_SCAN_COPY.emptyHint}
+      </Text>
+    </div>
+  );
+}
+
+/**
  * Nút chính sau khi gửi mã thành công: về Trang chủ mua sắm. Điểm của đơn vừa quét còn chờ nên nhãn chỉ nhắc số điểm khách dùng được ngay
  * (`checkoutPoints().usable`: trừ điểm còn khoá chờ đổi trả, cộng lô không hết hạn và lô điểm sàn, cùng số với màn thanh toán).
  */
@@ -164,6 +206,8 @@ function ResultCard({ result, children }: { result: SubmitExternalClaimResponse;
   const byOther = result.status === 'CLAIMED_BY_OTHER';
   const detail = claimResultDetail(result, formatDate);
   const waiting = result.status === 'SEARCHING' || result.status === 'REVIEW';
+  const cfgQ = useQuery({ queryKey: ['public-config'], queryFn: getPublicConfig, staleTime: 5 * 60_000 });
+  const showProgress = (result.status === 'CLAIMED' || result.status === 'REVIEW') && !past;
   return (
     <Card variant="outline" padding={16} style={{ marginTop: 12 }}>
       <div role="status" data-testid="claim-result" style={{ display: 'flex', gap: 10 }}>
@@ -185,6 +229,7 @@ function ResultCard({ result, children }: { result: SubmitExternalClaimResponse;
           {children}
         </div>
       </div>
+      {showProgress && <ClaimProgress pendingDays={cfgQ.data?.loyalty?.externalPendingDays} />}
     </Card>
   );
 }
@@ -212,7 +257,7 @@ interface HistoryRetry {
  * "Đơn sàn của bạn". W59 (PO 28/11): mã dừng ở bước 4 số cuối (`needsPhone`) và claim chờ chỉ vì SĐT (`phoneRetry`) là dòng chạm được: khách nhập
  * 4 số cuối SĐT người nhận ngay tại đây, không quét lại; cùng luồng với web `/quet-ma`.
  */
-function ClaimList() {
+export function ClaimList() {
   const qc = useQueryClient();
   const [page, setPage] = useState(1);
   const [retry, setRetry] = useState<HistoryRetry | null>(null);
@@ -302,7 +347,7 @@ function ClaimList() {
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 'var(--space-stack-sm)' }}>
             {needsPhone.map((n) => (
               <li key={n.attemptId} data-testid="claim-needs-phone-row">
-                <Card variant="outline" padding={12} onPress={() => open({ attemptId: n.attemptId }, n.channel, n.maskedCode)}>
+                <Card variant="outline" padding={12} style={{ minHeight: ROW_MIN_HEIGHT }} onPress={() => open({ attemptId: n.attemptId }, n.channel, n.maskedCode)}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--space-stack-sm)' }}>
                     <div style={{ minWidth: 0 }}>
                       <Text variant="label" as="div">{marketplaceChannelName(n.channel)}</Text>
@@ -333,9 +378,7 @@ function ClaimList() {
         </div>
       )}
       {data.length === 0 && searching.length === 0 && needsPhone.length === 0 ? (
-        <Text variant="body-sm" tone="secondary" as="p">
-          {t.listEmpty}
-        </Text>
+        <ClaimHistoryEmpty />
       ) : (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
           {data.map((item) => {
@@ -344,7 +387,7 @@ function ClaimList() {
             const retryable = item.state === 'REVIEW' && item.phoneRetry === true;
             return (
               <li key={item.id} data-testid={retryable ? 'claim-row-retry' : undefined}>
-                <Card variant="raised" padding={12} onPress={retryable ? () => open({ claimId: item.id }, item.channel, item.maskedCode) : undefined}>
+                <Card variant="raised" padding={12} style={retryable ? { minHeight: ROW_MIN_HEIGHT } : undefined} onPress={retryable ? () => open({ claimId: item.id }, item.channel, item.maskedCode) : undefined}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
                     <div style={{ minWidth: 0 }}>
                       <Text variant="label" as="div">{item.channel ?? t.channelFallback}</Text>

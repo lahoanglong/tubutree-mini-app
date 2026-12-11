@@ -46,7 +46,7 @@ describe('ExternalClaimsAdminController.staleBatchApprove', () => {
 
   it('delegates to the batch service with the caller id', async () => {
     const staleBatch = { run: jest.fn().mockResolvedValue('ok') };
-    const c = new ExternalClaimsAdminController({} as never, staleBatch as never, {} as never);
+    const c = new ExternalClaimsAdminController({} as never, staleBatch as never, {} as never, {} as never);
     await expect(c.staleBatchApprove({ dryRun: false, claimIds: ['c1'] }, { sub: 'u1', role: 'STAFF' } as never)).resolves.toBe('ok');
     expect(staleBatch.run).toHaveBeenCalledWith('u1', { dryRun: false, claimIds: ['c1'] });
   });
@@ -83,7 +83,7 @@ describe('ExternalClaimsAdminController.noPhoneBatchApprove (W45)', () => {
 
   it('chuyển cho service duyệt nhanh thiếu SĐT với id người gọi', async () => {
     const noPhone = { run: jest.fn().mockResolvedValue('ok') };
-    const c = new ExternalClaimsAdminController({} as never, {} as never, noPhone as never);
+    const c = new ExternalClaimsAdminController({} as never, {} as never, noPhone as never, {} as never);
     await expect(c.noPhoneBatchApprove({ dryRun: true }, { sub: 'u9', role: 'STAFF' } as never)).resolves.toBe('ok');
     expect(noPhone.run).toHaveBeenCalledWith('u9', { dryRun: true });
   });
@@ -118,7 +118,7 @@ describe('ExternalClaimsAdminController.funnel', () => {
 
   it('bỏ trống kỳ thì lấy 30 ngày; có kỳ thì chuyển đúng kỳ', async () => {
     const admin = { funnel: jest.fn().mockResolvedValue('ok') };
-    const c = new ExternalClaimsAdminController(admin as never, {} as never, {} as never);
+    const c = new ExternalClaimsAdminController(admin as never, {} as never, {} as never, {} as never);
     await c.funnel({});
     await c.funnel({ period: '7d' });
     expect(admin.funnel.mock.calls).toEqual([['30d'], ['7d']]);

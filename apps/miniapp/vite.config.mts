@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import zaloMiniApp from 'zmp-vite-plugin';
+import { restructureCssPlugin } from './src/build-css-restructure';
 import { dropOverriddenRootVarsPlugin } from './src/build-css-root-vars';
 import { dropDemoStoryPresetsPlugin } from './src/build-demo-story-presets';
 import { assertMiniappBuildEnv } from './src/build-env';
@@ -66,6 +67,7 @@ export default defineConfig(({ command, mode }) => {
       hoistRepeatedStringsPlugin(),
       unaliasModuleNamesPlugin(),
       dropOverriddenRootVarsPlugin(),
+      restructureCssPlugin(),
     ],
     // Hai bản React trong một bundle làm hook null; web dùng React 19 nên ép một bản duy nhất.
     // shared-types phát hành CJS (dist); Vite gói sẵn CJS nên tên export qua `export *` không thấy được ("Importing binding name ... is not found")
@@ -92,7 +94,7 @@ export default defineConfig(({ command, mode }) => {
       // không hỗ trợ modulepreload (WebKit trước iOS 17) thì hàm preload của Vite tự dùng rel="preload" as="script", phụ thuộc vẫn tải song song.
       modulePreload: { polyfill: false, resolveDependencies: trim.resolveDependencies },
       minify: 'terser',
-      terserOptions: { ecma: 2020, module: true, compress: { passes: 8, keep_fargs: false, unsafe_arrows: true, unsafe_methods: true, hoist_props: true }, format: { comments: false } },
+      terserOptions: { ecma: 2020, module: true, compress: { passes: 8, pure_getters: true, keep_fargs: false, unsafe_arrows: true, unsafe_methods: true, hoist_props: true }, format: { comments: false } },
       rollupOptions: {
         treeshake: { moduleSideEffects: (id) => !PURE_LAZY_MODULES.test(id) },
         output: {

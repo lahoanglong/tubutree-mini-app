@@ -84,3 +84,75 @@
     transition: transform 150ms ease-out;
   }
 }
+
+/* Tiến trình 3 bước trong thẻ kết quả (R36): cùng bố cục với web `claim-progress.tsx` (lưới 3 cột, chấm 24px). Chỉ chữ, không vùng chạm. */
+.tubu-claim-progress {
+  list-style: none;
+  margin: var(--space-inline-md) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-stack-xs);
+}
+
+.tubu-claim-progress__step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-stack-xs);
+  min-width: 0;
+  text-align: center;
+}
+
+.tubu-claim-progress__dot {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-bg-surface);
+  color: var(--color-text-tertiary);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-lh);
+  font-weight: var(--type-label-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.tubu-claim-progress__dot svg {
+  width: 14px;
+  height: 14px;
+}
+
+.tubu-claim-progress__step.is-done .tubu-claim-progress__dot {
+  border-color: var(--color-action-primary-bg);
+  background: var(--color-action-primary-bg);
+  color: var(--color-action-primary-fg);
+}
+
+.tubu-claim-progress__step.is-current .tubu-claim-progress__dot {
+  border: 2px solid var(--color-action-primary-bg);
+  color: var(--color-text-brand);
+}
+
+.tubu-claim-progress__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+
+.tubu-claim-progress__step.is-current .tubu-claim-progress__label {
+  color: var(--color-text-primary);
+  font-weight: var(--type-label-weight);
+}
+
+.tubu-claim-progress__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -1225,3 +1225,31 @@ describe('hub /tai-khoan — hàng huy hiệu (cờ engagement.badges_enabled)',
     expect(link(c, '/cau-chuyen')).not.toBeNull();
   });
 });
+
+describe('hub /tai-khoan — R35: lối vào Tích điểm đơn sàn', () => {
+  it('cờ bật: một dòng ngay dưới hai số dư dẫn tới /quet-ma, có phụ đề ba sàn, đủ 44px', async () => {
+    mocks.routes['/config/public'] = () => ({ loyalty: { marketplaceClaimEnabled: true } });
+    const c = await mount();
+    const rows = c.querySelectorAll<HTMLAnchorElement>('[data-testid="marketplace-scan-entry"]');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.getAttribute('href')).toBe('/quet-ma');
+    expect(rows[0]!.textContent).toContain('Quét mã vận đơn Shopee, Lazada, TikTok để nhận Điểm Xanh');
+    expect(rows[0]!.className).toContain('min-h-11');
+    const statsGrid = link(c, '/tai-khoan/diem-xanh')!.parentElement!;
+    expect(statsGrid.nextElementSibling?.contains(rows[0]!)).toBe(true);
+  });
+
+  it('cờ tắt, cờ gõ nhầm hay route chưa sẵn sàng: không có dòng', async () => {
+    for (const cfg of [{ loyalty: { marketplaceClaimEnabled: false } }, { loyalty: { marketplaceClaimEnabled: 'true' } }, {}]) {
+      mocks.routes['/config/public'] = () => cfg;
+      const c = await mount();
+      expect(c.querySelector('[data-testid="marketplace-scan-entry"]')).toBeNull();
+      mounted.forEach((m) => m.unmount());
+      mounted = [];
+    }
+    mocks.routes['/config/public'] = () => ({ loyalty: { marketplaceClaimEnabled: true } });
+    mocks.notReady = new Set(['/quet-ma']);
+    const c = await mount();
+    expect(c.querySelector('[data-testid="marketplace-scan-entry"]')).toBeNull();
+  });
+});

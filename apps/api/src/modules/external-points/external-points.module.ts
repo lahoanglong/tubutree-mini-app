@@ -12,6 +12,7 @@ import { ExternalClaimsStaleBatchService } from './external-claims-stale-batch.s
 import { ExternalClaimsController } from './external-claims.controller';
 import { ExternalOrdersAdminController } from './external-orders-admin.controller';
 import { ExternalOrdersAdminService } from './external-orders-admin.service';
+import { ExternalPointsReadinessService } from './external-points-readiness';
 
 @Module({
   imports: [PancakeSyncHooksModule],
@@ -26,6 +27,7 @@ import { ExternalOrdersAdminService } from './external-orders-admin.service';
     ExternalClaimsNoPhoneBatchService,
     ExternalChatService,
     ExternalClaimCron,
+    ExternalPointsReadinessService,
   ],
   exports: [ExternalChatService],
 })
