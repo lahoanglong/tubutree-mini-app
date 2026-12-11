@@ -3,7 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { SystemConfigService } from '../../system-config/system-config.service';
 import { MSS_EXTERNAL_POINTS_ZALO_KEY } from './mss-flag-keys';
 import { newEventId, vnIso } from './mss-order-event-body';
-import { MSS_SENDER } from './mss-order-event-types';
+import { MSS_SENDER, normalizeVnPhone } from './mss-order-event-types';
 import { MSS_POINTS_EVENT_TYPES, type MssPointsEventInput, type MssPointsEventPort, type MssPointsEventType, type MssPointsForwardResult } from './mss-points-event-types';
 import { MssClient, MssRequestError } from './mss.client';
 
@@ -12,8 +12,10 @@ export const MSS_POINTS_BODY_MAX_BYTES = 2048;
 /** Tin điểm chỉ có ích khi tới nhanh: không chờ MSS quá chừng này. */
 export const MSS_POINTS_TIMEOUT_MS = 3_000;
 
-const VN_MOBILE_RE = /^0[35789]\d{8}$/;
 const TEXT_MAX = 120;
+/** Lời gọi MSS cùng lúc tối đa, và số tin chờ tối đa phía sau: lượt cron cộng cả trăm claim không được bắn cả trăm yêu cầu một lúc. */
+export const MSS_POINTS_MAX_IN_FLIGHT = 4;
+export const MSS_POINTS_MAX_QUEUED = 200;
 
 function clip(text: string | undefined, max = TEXT_MAX): string {
   const chars = [...(text ?? '').replace(/\s+/g, ' ').trim()];
@@ -42,11 +44,13 @@ export interface MssPointsBody {
 
 /**
  * Thân `POST /points-events` (đề xuất hợp đồng points-events v1): chỉ SĐT, số điểm, mã vận đơn ĐÃ CHE và ngày dự kiến. Không tên khách,
- * không id tài khoản, không lý do admin gõ. Trả null khi thiếu dữ liệu bắt buộc (SĐT không phải di động VN, tin cộng/chờ thiếu số điểm).
+ * không id tài khoản, không lý do admin gõ. SĐT khách tự gõ chưa xác minh mang `checkout_contact` như luồng tin đơn. Trả null khi thiếu dữ liệu
+ * bắt buộc (SĐT không phải di động VN, tin cộng/chờ thiếu số điểm).
  */
-export function buildPointsEventBody(input: Omit<MssPointsEventInput, 'userId'> & { phone: string }, now: Date): MssPointsBody | null {
+export function buildPointsEventBody(input: Omit<MssPointsEventInput, 'userId' | 'quiet'> & { phone: string }, now: Date): MssPointsBody | null {
   const type = MSS_POINTS_EVENT_TYPES[input.templateCode];
-  if (!VN_MOBILE_RE.test(input.phone) || !input.dedupeKey) return null;
+  const phone = normalizeVnPhone(input.phone);
+  if (!phone || !input.dedupeKey) return null;
   const amount = parsePointsText(input.data.points);
   if ((type === 'points.pending' || type === 'points.credited') && amount === null) return null;
   const points: Record<string, string | number> = {};
@@ -64,7 +68,7 @@ export function buildPointsEventBody(input: Omit<MssPointsEventInput, 'userId'> 
     type,
     sender: MSS_SENDER,
     occurred_at: vnIso(now),
-    customer: { phone: input.phone, phone_source: 'account_verified' },
+    customer: { phone, phone_source: input.phoneVerified ? 'account_verified' : 'checkout_contact' },
     points,
   });
   if (Buffer.byteLength(json, 'utf8') > MSS_POINTS_BODY_MAX_BYTES) return null;
@@ -84,25 +88,50 @@ export class MssPointsEventSender implements MssPointsEventPort {
     private readonly client: MssClient,
   ) {}
 
+  private inFlight = 0;
+  private readonly waiting: (() => void)[] = [];
+
   async forward(input: MssPointsEventInput): Promise<MssPointsForwardResult> {
     try {
       if ((await this.config.get<unknown>(MSS_EXTERNAL_POINTS_ZALO_KEY, false)) !== true) return 'flag_off';
       if (!this.client.isConfigured()) return 'not_configured';
       if (!input.phone) return 'no_phone';
+      // Tin huỷ của claim đơn chat (mã là câu "đặt qua tư vấn viên", không phải mã vận đơn đã che): đơn chat không có tin chờ/cộng qua MSS.
+      if (input.templateCode === 'EXTERNAL_POINTS_VOIDED' && !(input.data.code ?? '').includes('*')) return 'not_marketplace';
+      if (input.quiet) {
+        this.logger.debug(`Bỏ ${input.templateCode} sang MSS: giờ yên tĩnh`);
+        return 'quiet_hours';
+      }
       const body = buildPointsEventBody({ ...input, phone: input.phone }, new Date());
       if (!body) {
         this.logger.warn(`Bỏ tin ${input.templateCode} sang MSS: thiếu dữ liệu bắt buộc`);
         return 'invalid';
       }
-      await this.client.request('POST', MSS_POINTS_EVENTS_PATH, {
-        body: body.json,
-        idempotencyKey: body.idempotencyKey,
-        eventId: body.eventId,
-        op: 'POST points-events',
-        timeoutMs: MSS_POINTS_TIMEOUT_MS,
-        // Luồng phụ: MSS chưa mở endpoint (404/503) không được ngắt cầu dao của tin đơn và giỏ.
-        noCircuit: true,
-      });
+      if (this.inFlight >= MSS_POINTS_MAX_IN_FLIGHT) {
+        if (this.waiting.length >= MSS_POINTS_MAX_QUEUED) {
+          this.logger.warn(`Bỏ ${input.templateCode} sang MSS: hàng chờ đầy`);
+          return 'busy';
+        }
+        await new Promise<void>((resolve) => this.waiting.push(resolve));
+      } else {
+        this.inFlight++;
+      }
+      try {
+        await this.client.request('POST', MSS_POINTS_EVENTS_PATH, {
+          body: body.json,
+          idempotencyKey: body.idempotencyKey,
+          eventId: body.eventId,
+          op: 'POST points-events',
+          timeoutMs: MSS_POINTS_TIMEOUT_MS,
+          // Luồng phụ: MSS chưa mở endpoint (404/503) không được ngắt cầu dao của tin đơn và giỏ.
+          noCircuit: true,
+        });
+      } finally {
+        // Trao chỗ cho tin đang chờ (giữ nguyên inFlight), hết chờ thì trả chỗ.
+        const next = this.waiting.shift();
+        if (next) next();
+        else this.inFlight--;
+      }
       return 'sent';
     } catch (err) {
       const kind = err instanceof MssRequestError ? err.kind : 'internal';

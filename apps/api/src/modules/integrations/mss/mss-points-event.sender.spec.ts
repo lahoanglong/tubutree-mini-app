@@ -9,7 +9,7 @@ import type { ZnsClient } from '../zns/zns.client';
 import { readMssEnv } from './mss-config';
 import { MSS_EXTERNAL_POINTS_ZALO_KEY, MSS_JSON_RULES } from './mss-flag-keys';
 import { isMssPointsTemplate, type MssPointsEventPort } from './mss-points-event-types';
-import { buildPointsEventBody, MssPointsEventSender, parsePointsText, pointsIdempotencyKey } from './mss-points-event.sender';
+import { buildPointsEventBody, MSS_POINTS_MAX_IN_FLIGHT, MssPointsEventSender, parsePointsText, pointsIdempotencyKey } from './mss-points-event.sender';
 import { verifyMssSignature } from './mss-signer';
 import { MssClient, type MssFetch } from './mss.client';
 
@@ -33,6 +33,7 @@ const flush = () => new Promise((r) => setImmediate(r));
 const pending = {
   userId: 'u1',
   phone: '0901234567',
+  phoneVerified: true,
   templateCode: 'EXTERNAL_POINTS_PENDING' as const,
   data: { points: '1.250', code: 'SPX******789' },
   dedupeKey: 'ext-pending:c1:1765000000000',
@@ -77,6 +78,11 @@ describe('buildPointsEventBody', () => {
     expect(b.idempotencyKey).toBe(pointsIdempotencyKey(pending.dedupeKey));
     expect(b.idempotencyKey).toMatch(/^pts-[0-9a-f]{40}$/);
   });
+  it('SĐT khách tự gõ chưa xác minh: checkout_contact; dạng 84/+84 được chuẩn hoá', () => {
+    const b = JSON.parse(buildPointsEventBody({ ...pending, phone: '+84901234567', phoneVerified: false }, now)!.json);
+    expect(b.customer).toEqual({ phone: '0901234567', phone_source: 'checkout_contact' });
+    expect(JSON.parse(buildPointsEventBody({ ...pending, phone: '84901234567' }, now)!.json).customer.phone).toBe('0901234567');
+  });
   it('huỷ kèm detail cố định; chờ duyệt không cần số điểm', () => {
     const v = JSON.parse(buildPointsEventBody({ ...pending, templateCode: 'EXTERNAL_POINTS_VOIDED', data: { code: 'SPX***', detail: 'Đơn đã huỷ' } }, now)!.json);
     expect(v).toMatchObject({ type: 'points.voided', points: { code: 'SPX***', detail: 'Đơn đã huỷ' } });
@@ -85,7 +91,7 @@ describe('buildPointsEventBody', () => {
     expect(r.points).not.toHaveProperty('expected_at');
   });
   it('thiếu dữ liệu bắt buộc thì không dựng thân', () => {
-    expect(buildPointsEventBody({ ...pending, phone: '84901234567' }, now)).toBeNull();
+    expect(buildPointsEventBody({ ...pending, phone: '0201234567' }, now)).toBeNull();
     expect(buildPointsEventBody({ ...pending, data: { code: 'x' } }, now)).toBeNull();
     expect(buildPointsEventBody({ ...pending, templateCode: 'EXTERNAL_POINTS_CREDITED', data: { points: 'abc' } }, now)).toBeNull();
     expect(buildPointsEventBody({ ...pending, dedupeKey: '' }, now)).toBeNull();
@@ -137,6 +143,39 @@ describe('MssPointsEventSender', () => {
     expect(verifyMssSignature({ timestamp: h['X-Tubu-Timestamp'], signature: h['X-Tubu-Signature'], rawBody: raw.replace('1250', '9999'), secrets: [OUT_SECRET] }).ok).toBe(false);
     expect(JSON.parse(raw)).toMatchObject({ type: 'points.pending', customer: { phone: '0901234567' }, points: { amount: 1250 } });
   });
+  it('giờ yên tĩnh: không gọi MSS', async () => {
+    const fetch = okFetch();
+    await expect(new MssPointsEventSender(configWith(true), new MssClient(env, fetch)).forward({ ...pending, quiet: true })).resolves.toBe('quiet_hours');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it('tin huỷ của claim đơn chat (mã là câu thay, không phải mã đã che): không gọi MSS', async () => {
+    const fetch = okFetch();
+    const s = new MssPointsEventSender(configWith(true), new MssClient(env, fetch));
+    await expect(s.forward({ ...pending, templateCode: 'EXTERNAL_POINTS_VOIDED', data: { code: 'đặt qua tư vấn viên', detail: 'x' } })).resolves.toBe('not_marketplace');
+    expect(fetch).not.toHaveBeenCalled();
+    await expect(s.forward({ ...pending, templateCode: 'EXTERNAL_POINTS_VOIDED', data: { code: 'SPX***789', detail: 'x' } })).resolves.toBe('sent');
+  });
+  it(`tối đa ${MSS_POINTS_MAX_IN_FLIGHT} lời gọi cùng lúc; tin sau chờ rồi vẫn gửi đủ`, async () => {
+    let live = 0;
+    let peak = 0;
+    const releases: (() => void)[] = [];
+    const fetch = jest.fn<ReturnType<MssFetch>, Parameters<MssFetch>>(async () => {
+      live++;
+      peak = Math.max(peak, live);
+      await new Promise<void>((r) => releases.push(r));
+      live--;
+      return new Response('{}', { status: 202 });
+    });
+    const s = new MssPointsEventSender(configWith(true), new MssClient(env, fetch));
+    const all = Promise.all(Array.from({ length: 10 }, (_, i) => s.forward({ ...pending, dedupeKey: `k${i}` })));
+    for (let round = 0; round < 10; round++) {
+      await flush();
+      releases.splice(0).forEach((r) => r());
+    }
+    await expect(all).resolves.toEqual(Array(10).fill('sent'));
+    expect(fetch).toHaveBeenCalledTimes(10);
+    expect(peak).toBe(MSS_POINTS_MAX_IN_FLIGHT);
+  });
   it('lỗi mạng: trả failed, không ném, không ngắt cầu dao dùng chung', async () => {
     const fetch = jest.fn<ReturnType<MssFetch>, Parameters<MssFetch>>(async () => {
       throw new TypeError('fetch failed');
@@ -157,11 +196,11 @@ describe('MssPointsEventSender', () => {
 });
 
 describe('NotificationsService.notify → cầu MSS tích điểm sàn', () => {
-  function setup(bridge?: MssPointsEventPort, phone: string | null = '0901234567') {
+  function setup(bridge?: MssPointsEventPort, phone: string | null = '0901234567', verifiedAt: Date | null = new Date('2026-12-01T00:00:00Z')) {
     const create = jest.fn().mockImplementation(async () => ({ id: 'log-1' }));
     const prisma = {
       notificationTemplate: { findUnique: jest.fn().mockResolvedValue({ code: 'X', channel: 'INAPP', bodyTemplate: 'Điểm {{points}} đơn {{code}}', zaloTemplateId: null }) },
-      user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone, notifyPromo: true, notifyGarden: true, notifySocial: true }), findMany: jest.fn().mockResolvedValue([]) },
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone, phoneVerifiedAt: verifiedAt, notifyPromo: true, notifyGarden: true, notifySocial: true }), findMany: jest.fn().mockResolvedValue([]) },
       accountDeletionRequest: { findFirst: jest.fn().mockResolvedValue(null) },
       notificationLog: { create, count: jest.fn().mockResolvedValue(0), findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn(), updateMany: jest.fn().mockResolvedValue({}) },
       $transaction: jest.fn().mockImplementation(async (fn: (tx: unknown) => unknown) => fn({ $executeRaw: jest.fn(), notificationLog: { findFirst: jest.fn().mockResolvedValue(null), create } })),
@@ -169,15 +208,35 @@ describe('NotificationsService.notify → cầu MSS tích điểm sàn', () => {
     const analytics = { recordBestEffort: jest.fn().mockResolvedValue(undefined) } as unknown as AnalyticsEventsService;
     const config = configWith(false);
     const svc = new NotificationsService(prisma, { sendTemplate: jest.fn() } as unknown as ZnsClient, analytics, undefined, config, undefined, undefined, bridge);
-    return { svc, create };
+    const quiet = jest.spyOn(svc, 'quietDelayMs').mockResolvedValue(0);
+    return { svc, create, quiet };
   }
 
   it('tin điểm sàn có dedupeKey: chuyển tiếp đúng biến, SĐT và ngày dự kiến', async () => {
     const forward = jest.fn().mockResolvedValue('sent');
     const { svc, create } = setup({ forward });
     await svc.notify('u1', 'EXTERNAL_POINTS_PENDING', pending.data, { dedupeKey: pending.dedupeKey, card: { expectedDate: pending.expectedDate } });
+    await flush();
     expect(create).toHaveBeenCalledTimes(1);
-    expect(forward).toHaveBeenCalledWith({ userId: 'u1', phone: '0901234567', templateCode: 'EXTERNAL_POINTS_PENDING', data: pending.data, dedupeKey: pending.dedupeKey, expectedDate: pending.expectedDate });
+    expect(forward).toHaveBeenCalledWith({
+      userId: 'u1',
+      phone: '0901234567',
+      phoneVerified: true,
+      templateCode: 'EXTERNAL_POINTS_PENDING',
+      data: pending.data,
+      dedupeKey: pending.dedupeKey,
+      expectedDate: pending.expectedDate,
+      quiet: false,
+    });
+  });
+
+  it('SĐT chưa xác minh và giờ yên tĩnh được báo cho cầu', async () => {
+    const forward = jest.fn().mockResolvedValue('quiet_hours');
+    const { svc, quiet } = setup({ forward }, '0901234567', null);
+    quiet.mockResolvedValue(3_600_000);
+    await svc.notify('u1', 'EXTERNAL_POINTS_CREDITED', { points: '5', code: 'SPX***9' }, { dedupeKey: 'k' });
+    await flush();
+    expect(forward).toHaveBeenCalledWith(expect.objectContaining({ phoneVerified: false, quiet: true }));
   });
 
   it('mẫu khác hoặc inAppOnly: không chuyển tiếp', async () => {
@@ -185,6 +244,7 @@ describe('NotificationsService.notify → cầu MSS tích điểm sàn', () => {
     const { svc } = setup({ forward });
     await svc.notify('u1', 'EXTERNAL_POINTS_CLAIM_NOT_FOUND', { code: 'x', detail: 'y' }, { dedupeKey: 'k' });
     await svc.notify('u1', 'EXTERNAL_POINTS_CREDITED', { points: '5', code: 'x' }, { dedupeKey: 'k2', inAppOnly: true });
+    await flush();
     expect(forward).not.toHaveBeenCalled();
   });
 
@@ -207,6 +267,7 @@ describe('NotificationsService.notify → cầu MSS tích điểm sàn', () => {
     await expect(svc.notify('u1', 'EXTERNAL_POINTS_PENDING', pending.data, { dedupeKey: pending.dedupeKey })).resolves.toBeUndefined();
     expect(create).toHaveBeenCalledTimes(1);
     await flush();
+    await flush();
     expect(fetch).toHaveBeenCalledTimes(1);
     release();
     await flush();
@@ -217,7 +278,7 @@ describe('NotificationsService.notify → cầu MSS tích điểm sàn', () => {
     const fetch = okFetch();
     const { svc } = setup(new MssPointsEventSender(configWith(false), new MssClient(env, fetch)));
     for (const code of ['EXTERNAL_POINTS_PENDING', 'EXTERNAL_POINTS_CREDITED', 'EXTERNAL_POINTS_REVIEW', 'EXTERNAL_POINTS_VOIDED']) {
-      await svc.notify('u1', code, { points: '5', code: 'x', detail: 'd' }, { dedupeKey: `k-${code}` });
+      await svc.notify('u1', code, { points: '5', code: 'SPX***9', detail: 'd' }, { dedupeKey: `k-${code}` });
     }
     await flush();
     expect(fetch).not.toHaveBeenCalled();

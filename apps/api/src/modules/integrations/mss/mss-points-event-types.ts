@@ -24,6 +24,10 @@ export interface MssPointsEventInput {
   userId: string;
   /** SĐT tài khoản (đã đọc trong notify). Không có thì không gửi. */
   phone: string | null | undefined;
+  /** `users.phoneVerifiedAt` có giá trị: số đã xác minh (Zalo/OTP). Không thì là số khách tự gõ trên web, gửi `checkout_contact`. */
+  phoneVerified?: boolean;
+  /** Đang trong giờ yên tĩnh của ZNS: không gửi (tin trong app đã lưu). */
+  quiet?: boolean;
   templateCode: MssPointsTemplate;
   /** Biến của tin trong app: `points` (chuỗi đã định dạng), `code` (mã đã che), `detail`. */
   data: Record<string, string>;
@@ -37,4 +41,4 @@ export interface MssPointsEventPort {
   forward(input: MssPointsEventInput): Promise<MssPointsForwardResult>;
 }
 
-export type MssPointsForwardResult = 'sent' | 'flag_off' | 'not_configured' | 'no_phone' | 'invalid' | 'failed';
+export type MssPointsForwardResult = 'sent' | 'flag_off' | 'not_configured' | 'no_phone' | 'quiet_hours' | 'not_marketplace' | 'busy' | 'invalid' | 'failed';

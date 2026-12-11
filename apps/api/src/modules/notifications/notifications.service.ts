@@ -266,8 +266,8 @@ export class NotificationsService {
       znsOnly = true;
     }
     const tpl = await getTemplateCached(this.prisma, templateCode);
-    // Chỉ các cột dưới đây được dùng: số điện thoại cho ZNS và ba cờ nhóm tin của isAllowedByPrefs.
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, isBlocked: true, notifyPromo: true, notifyPromoAt: true, notifyGarden: true, notifySocial: true } });
+    // Chỉ các cột dưới đây được dùng: số điện thoại cho ZNS (mốc xác minh cho tin MSS) và các cờ nhóm tin của isAllowedByPrefs.
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, isBlocked: true, notifyPromo: true, notifyPromoAt: true, notifyGarden: true, notifySocial: true } });
     if (!isAllowedByPrefs(templateCode, user)) {
       this.logger.debug(`Bỏ qua ${templateCode} cho ${userId}: khách đã tắt nhóm tin này.`);
       return;
@@ -309,9 +309,21 @@ export class NotificationsService {
     }
     if (inAppLog && this.mssPoints && !opts.inAppOnly && isMssPointsTemplate(templateCode)) {
       // Không chờ: MSS chậm hay hỏng không được kéo dài lượt cộng điểm. forward() tự nuốt lỗi; catch chỉ là lưới cuối.
-      void this.mssPoints
-        .forward({ userId, phone: user?.phone, templateCode, data, dedupeKey: dedupeKey ?? `inapp:${inAppLog.id}`, expectedDate: opts.card?.expectedDate })
-        .catch((err: unknown) => this.logger.warn(`Chuyển ${templateCode} sang MSS lỗi: ${safeErrorText(err)}`));
+      const bridge = this.mssPoints;
+      void (async () => {
+        // Giờ yên tĩnh của ZNS cũng áp cho tin Zalo qua MSS (cron cộng điểm chạy cả đêm).
+        const quiet = (await this.quietDelayMs()) > 0;
+        await bridge.forward({
+          userId,
+          phone: user?.phone,
+          phoneVerified: !!user?.phoneVerifiedAt,
+          templateCode,
+          data,
+          dedupeKey: dedupeKey ?? `inapp:${inAppLog.id}`,
+          expectedDate: opts.card?.expectedDate,
+          quiet,
+        });
+      })().catch((err: unknown) => this.logger.warn(`Chuyển ${templateCode} sang MSS lỗi: ${safeErrorText(err)}`));
     }
     if (inAppLog) {
       await this.analytics.recordBestEffort({

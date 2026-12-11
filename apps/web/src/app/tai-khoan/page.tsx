@@ -340,7 +340,7 @@ function AccountContent() {
           <Stat label={homeCopy.profile.statWallet} value={formatVnd(balances.walletBalance)} href="/tai-khoan/vi-tubu" />
         </div>
         {scanOn && (
-          <div className="px-3 pt-2 md:px-0">
+          <div className="px-3 pt-2">
             <MarketplaceScanEntry />
           </div>
         )}

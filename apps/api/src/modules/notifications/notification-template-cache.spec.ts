@@ -83,12 +83,12 @@ describe('NotificationsService.notify: bộ nhớ đệm mẫu theo mã', () => 
     expect(tplFindUnique).toHaveBeenCalledTimes(2);
   });
 
-  it('user chỉ đọc đúng các trường notify dùng (phone, isBlocked, notifyPromo, notifyGarden, notifySocial)', async () => {
+  it('user chỉ đọc đúng các trường notify dùng (phone, phoneVerifiedAt, isBlocked, notifyPromo, notifyGarden, notifySocial)', async () => {
     const { svc, userFindUnique } = setup();
     await svc.notify('u1', 'ORDER_CONFIRMED', {});
     expect(userFindUnique).toHaveBeenCalledWith({
       where: { id: 'u1' },
-      select: { phone: true, isBlocked: true, notifyPromo: true, notifyPromoAt: true, notifyGarden: true, notifySocial: true },
+      select: { phone: true, phoneVerifiedAt: true, isBlocked: true, notifyPromo: true, notifyPromoAt: true, notifyGarden: true, notifySocial: true },
     });
   });
 });
