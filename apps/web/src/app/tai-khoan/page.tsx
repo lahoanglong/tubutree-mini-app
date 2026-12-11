@@ -73,8 +73,8 @@ function RowBody({ icon: Icon, label, hint, dot, expanded }: { icon: LucideIcon;
         <Icon className="h-5 w-5" aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[length:var(--type-body-sm-size)] font-semibold leading-[var(--type-body-sm-lh)] text-stone-900">{label}</span>
-        {hint && <span className="mt-0.5 block text-caption text-[color:var(--color-text-tertiary)]">{hint}</span>}
+        <span className="block break-words text-[length:var(--type-body-sm-size)] font-semibold leading-[var(--type-body-sm-lh)] text-stone-900">{label}</span>
+        {hint && <span className="mt-0.5 block break-words text-caption text-[color:var(--color-text-tertiary)]">{hint}</span>}
       </span>
       {dot && <span data-testid={dot === 'chat' ? 'chat-unread-dot' : 'support-unread-dot'} aria-hidden="true" className="h-2.5 w-2.5 flex-none rounded-full bg-[var(--color-action-danger-bg)]" />}
       {expanded === undefined ? (
