@@ -26,7 +26,7 @@ import { SearchMatchService } from './search-match.service';
 import { exactMatch, type TextMatch } from './search-fuzzy';
 import { CRON_TZ } from '../../common/cron-tz';
 import { PUBLIC_PRODUCT_WHERE, isPublicProduct } from './public-product';
-import { INTERNAL_PREVIEW_ZONES, canSeeInternalPreview, internalPreviewStorefrontIds, type InternalPreviewStatus, type InternalPreviewZone } from './zone-internal-preview';
+import { INTERNAL_PREVIEW_ZONES, canSeeInternalPreview, closedZoneOf, closedZones, closedZonesExclusionWhere, internalPreviewStorefrontIds, type InternalPreviewStatus, type InternalPreviewZone } from './zone-internal-preview';
 import { ZONES_ENABLED_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_STOREFRONTS_KEY, zoneExclusionWhere, zoneStorefrontIds } from './zone-storefronts';
 import { PUBLIC_VARIATION_WHERE } from './price-hygiene';
 import {
@@ -1036,8 +1036,11 @@ export class CatalogService {
   /**
    * `opts.enrichment`: payload MSS dùng thay bản đã xuất bản (bản nháp của trang xem trước, không lưu). Không truyền thì ghép bản đã
    * xuất bản khi cờ `mss.catalog_enrichment_enabled` bật.
+   *
+   * `opts.viewer`: người xem đã đăng nhập (nếu có). Hàng của khu Thực phẩm/Hoa đang đóng công khai ra 404 cho mọi người, trừ người có quyền thử nghiệm nội bộ
+   * (`canSeeInternalPreview`); khi đó kết quả mang `internalPreviewOnly: true` để controller KHÔNG gắn cache công khai (CDN giữ bản 200 sẽ lộ cho khách).
    */
-  async getBySlug(slug: string, opts: { enrichment?: MssEnrichmentPayload } = {}) {
+  async getBySlug(slug: string, opts: { enrichment?: MssEnrichmentPayload; viewer?: Pick<JwtPayload, 'sub' | 'role'> | null } = {}) {
     const product = await this.prisma.product.findUnique({
       where: { slug },
       select: {
@@ -1058,6 +1061,8 @@ export class CatalogService {
         // ordersPausedAt + owner chỉ để suy ra "gian hàng chưa nhận đơn" (R3-MERCHANT-3); cả storefront bị bỏ khỏi phản hồi.
         storefront: {
           select: {
+            id: true,
+            slug: true,
             title: true,
             type: true,
             shippingFee: true,
@@ -1075,6 +1080,9 @@ export class CatalogService {
     if (!product || !isPublicProduct(product) || !isChannelVisible(product)) {
       throw new NotFoundException('Không tìm thấy sản phẩm.');
     }
+    // Cùng chữ 404 như sản phẩm không tồn tại: không lộ slug của khu chưa mở.
+    const internalPreviewOnly = closedZoneOf(await closedZones(this.config), product.storefront) !== null;
+    if (internalPreviewOnly && !(await canSeeInternalPreview(this.config, opts.viewer))) throw new NotFoundException('Không tìm thấy sản phẩm.');
     const { brandRef, storefront, mssEnrichment: _restrictionFacts, ...tubuProduct } = product;
     const enrichment = opts.enrichment ?? (await this.publishedEnrichment(product.id));
     const publicProduct = enrichment ? mergeEnrichment(tubuProduct, enrichment) : tubuProduct;
@@ -1106,7 +1114,19 @@ export class CatalogService {
       // Hàng của gian hàng đối tác chỉ bán giá lẻ: trang chi tiết ẩn đặt định kỳ và mua chung (partner-goods.ts).
       partnerOwned: isPartnerOwnedProduct(product),
       ...(ecoFacts ? { ecoFacts } : {}),
+      ...(internalPreviewOnly ? { internalPreviewOnly: true as const } : {}),
     };
+  }
+
+  /** Sản phẩm thuộc khu đang đóng công khai: các khối gợi ý công khai (không biết người xem, có cache chung) coi như không tồn tại. */
+  private async assertPubliclyOpen(storefront: { id: string; slug: string } | null): Promise<void> {
+    if (closedZoneOf(await closedZones(this.config), storefront) !== null) throw new NotFoundException('Không tìm thấy sản phẩm.');
+  }
+
+  /** `where` gốc kèm điều kiện bỏ hàng của khu đang đóng (không khu nào đóng thì giữ nguyên). */
+  private async withoutClosedZones(where: Prisma.ProductWhereInput): Promise<Prisma.ProductWhereInput> {
+    const hide = closedZonesExclusionWhere(await closedZones(this.config));
+    return hide ? { AND: [where, hide] } : where;
   }
 
   private async fulfillerOf(fulfilment: string, store: FulfillerStore | null): Promise<ProductFulfiller> {
@@ -1131,9 +1151,10 @@ export class CatalogService {
    * Không dùng `rankCache`: khoá theo từng slug sẽ đẩy khoá Bán chạy ra khỏi bộ nhớ có trần.
    */
   async related(slug: string) {
-    const product = await this.prisma.product.findUnique({ where: { slug }, select: { id: true, brand: true } });
+    const product = await this.prisma.product.findUnique({ where: { slug }, select: { id: true, brand: true, storefront: { select: { id: true, slug: true } } } });
     if (!product) throw new NotFoundException('Không tìm thấy sản phẩm.');
-    const where = channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, ...brandColumnWhere(product.brand), id: { not: product.id } });
+    await this.assertPubliclyOpen(product.storefront);
+    const where = await this.withoutClosedZones(channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, ...brandColumnWhere(product.brand), id: { not: product.id } }));
     const siblings = await this.prisma.product.findMany({ where, select: { id: true, soldApp: true, soldExternal: true } });
     const ids = siblings
       .sort((x, y) => y.soldApp + y.soldExternal - (x.soldApp + x.soldExternal) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))
@@ -1151,8 +1172,9 @@ export class CatalogService {
 
   /** "Thường mua kèm" (§6.12): co-occurrence trên đơn 90 ngày gần nhất. */
   async boughtTogether(slug: string) {
-    const product = await this.prisma.product.findUnique({ where: { slug }, select: { id: true } });
+    const product = await this.prisma.product.findUnique({ where: { slug }, select: { id: true, storefront: { select: { id: true, slug: true } } } });
     if (!product) throw new NotFoundException('Không tìm thấy sản phẩm.');
+    await this.assertPubliclyOpen(product.storefront);
     const hit = this.boughtTogetherCache.get(product.id);
     let ids = hit && hit.expiresAt > Date.now() ? hit.ids : null;
     if (!ids) {
@@ -1184,8 +1206,9 @@ export class CatalogService {
       this.boughtTogetherCache.set(product.id, { ids, expiresAt: Date.now() + this.BOUGHT_TOGETHER_TTL_MS });
     }
     if (ids.length === 0) return [];
+    // Người thử nghiệm nội bộ đặt chung hàng khu với hàng Tubu: đơn thật của họ không được kéo hàng khu chưa mở vào thẻ "Thường mua kèm" công khai.
     const products = await this.prisma.product.findMany({
-      where: channelProductWhere({ id: { in: ids }, ...PUBLIC_PRODUCT_WHERE }),
+      where: await this.withoutClosedZones(channelProductWhere({ id: { in: ids }, ...PUBLIC_PRODUCT_WHERE })),
       select: CARD_PRODUCT_SELECT,
     });
     const byId = new Map(products.map((p) => [p.id, p]));
