@@ -35,6 +35,7 @@ export const GAME_MINI_COPY = {
   'game.green_conveyor.desc': 'Phân 24 món vào 3 thùng trong 30 giây',
   'game.green_conveyor.rules':
     'Món trôi xuống băng: vuốt trái bỏ Tái chế, vuốt xuống bỏ Hữu cơ, vuốt phải bỏ Refill, hoặc chạm thẳng vào thùng. Đúng liền tay để nhân điểm tới x5, món vàng cộng thêm 5 điểm. 30 giây.',
+  'card.new': 'Mới',
   'game.matcher.title': 'Chọn Chuẩn Xanh',
   'game.matcher.desc': '1 phút ra bộ đồ xanh hợp nhà bạn',
   'game.kitchen_swap.rules':
@@ -164,6 +165,7 @@ export const GAME_MINI_COPY_MAX: Partial<Record<GameMiniCopyKey, number>> = {
   'game.green_conveyor.title': 24,
   'game.green_conveyor.xmasTitle': 32,
   'game.green_conveyor.desc': 48,
+  'card.new': 6,
   'progress.tier': 12,
   'result.again': 16,
   'game.matcher.title': 24,
