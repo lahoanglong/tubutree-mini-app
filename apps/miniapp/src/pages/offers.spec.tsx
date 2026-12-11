@@ -404,6 +404,25 @@ describe('Trung tâm Ưu đãi (tab giữa thanh đáy, ba phân mục)', () => 
       expect(mocks.navigate).toHaveBeenLastCalledWith('/offers', { replace: true });
     });
 
+    it('ví rỗng: lối Bán chạy luôn có, Quét mã đơn sàn chỉ khi cờ bật; cả hai cao tối thiểu 44px', async () => {
+      mocks.getCoupons.mockResolvedValue([]);
+      renderPage();
+      const links = await screen.findByTestId('offers-empty-links');
+      fireEvent.click(within(links).getByRole('button', { name: 'Xem sản phẩm bán chạy' }));
+      expect(mocks.navigate).toHaveBeenLastCalledWith('/best-sellers');
+      const scan = within(links).getByRole('button', { name: 'Quét mã đơn sàn' });
+      expect(scan).toHaveClass('tubu-min-44');
+    });
+
+    it('ví rỗng, cờ sàn tắt: không có Quét mã đơn sàn', async () => {
+      mocks.cfg = { ...mocks.cfg, loyalty: { marketplaceClaimEnabled: false } };
+      mocks.getCoupons.mockResolvedValue([]);
+      renderPage();
+      const links = await screen.findByTestId('offers-empty-links');
+      expect(within(links).queryByRole('button', { name: 'Quét mã đơn sàn' })).toBeNull();
+      mocks.cfg = { ...mocks.cfg, loyalty: { marketplaceClaimEnabled: true, vndPerPointRedeem: 1000 } };
+    });
+
     it('lỗi tải mã: báo tại chỗ và có "Thử lại"', async () => {
       mocks.getCoupons.mockRejectedValue(new Error('boom'));
       renderPage();
