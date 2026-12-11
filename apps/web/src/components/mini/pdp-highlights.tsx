@@ -72,7 +72,7 @@ export function PdpHighlights({ rows, productSlug }: PdpHighlightsProps) {
                   <p className="tubu-highlights-text">{r.text}</p>
                   {r.kind === 'eco' && (
                     <p className="tubu-highlights-source">
-                      <a href={r.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="text-[var(--color-text-link)] underline underline-offset-2">
+                      <a href={r.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="tubu-hit-44 text-[var(--color-text-link)] underline underline-offset-2">
                         {fillCopy('eco.sourceOf', { host: r.sourceHost })}
                         <span className="sr-only">, {fillEcoWebCopy('newTab')}</span>
                       </a>
