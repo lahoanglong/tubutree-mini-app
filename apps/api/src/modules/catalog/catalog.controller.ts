@@ -1,8 +1,10 @@
-import { Controller, Get, Header, Inject, Param, Query } from '@nestjs/common';
+import { Controller, Get, Header, Inject, Param, Query, Res, UseGuards } from '@nestjs/common';
+import type { Response } from 'express';
 import { withProductCopyFallback, type JwtPayload } from '@tubutree/shared-types';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
-import { PublicCache } from '../../common/decorators/public-cache.decorator';
+import { PublicCache, markPrivateResponse } from '../../common/decorators/public-cache.decorator';
+import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
 import { CatalogService } from './catalog.service';
 import { ProductCompareService } from './product-compare.service';
 import { toPublicProductDetail } from './catalog-public';
@@ -57,12 +59,16 @@ export class CatalogController {
     return this.catalog.getForYou(userId, query.seed ? { seed: query.seed } : {});
   }
 
+  // Đọc người xem nếu có Bearer hợp lệ (thiếu/sai vẫn là khách): hàng khu Thực phẩm/Hoa đang đóng chỉ mở cho người thử nghiệm nội bộ, và bản đó không được cache chung.
   @Public()
+  @UseGuards(OptionalJwtAuthGuard)
   @PublicCache('CATALOG')
   @Get('products/:slug')
-  async detail(@Param('slug') slug: string) {
+  async detail(@Param('slug') slug: string, @CurrentUser() user?: JwtPayload, @Res({ passthrough: true }) res?: Response) {
+    const product = await this.catalog.getBySlug(slug, { viewer: user ?? null });
+    if ('internalPreviewOnly' in product && product.internalPreviewOnly && res) markPrivateResponse(res);
     // Chữ dự phòng (mô tả/thành phần cho slug trong bảng) gắn ở máy chủ: Mini App không còn mang bảng 14 KB này trong gói (giá trị trong DB vẫn thắng).
-    return withProductCopyFallback(toPublicProductDetail(await this.catalog.getBySlug(slug)) as Parameters<typeof withProductCopyFallback>[0]) as ReturnType<typeof toPublicProductDetail>;
+    return withProductCopyFallback(toPublicProductDetail(product) as Parameters<typeof withProductCopyFallback>[0]) as ReturnType<typeof toPublicProductDetail>;
   }
 
   @Public()

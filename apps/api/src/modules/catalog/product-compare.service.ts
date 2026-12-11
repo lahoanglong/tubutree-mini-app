@@ -15,6 +15,7 @@ import { merchantStoreUnavailableReason } from '../checkout/checkout-split';
 import { formatSize, measureOf, nameGroup, unitPriceOf, type Measure, type UnitPrice } from './product-compare.unit';
 import { EcoFactsReader } from '../eco-impact/eco-facts.reader';
 import { PUBLIC_VARIATION_WHERE } from './price-hygiene';
+import { closedZoneOf, closedZones, closedZonesExclusionWhere } from './zone-internal-preview';
 
 export const PDP_COMPARE_ENABLED_KEY = 'catalog.pdp_compare_enabled';
 
@@ -130,10 +131,13 @@ export class ProductCompareService {
         isActive: true,
         approvalStatus: true,
         forSegment: true,
+        storefront: { select: { id: true, slug: true } },
         variations: { where: PUBLIC_VARIATION_WHERE, orderBy: VARIATION_ORDER_BY, select: VARIATION_SELECT },
       },
     });
     if (!product || !isPublicProduct(product) || !isChannelVisible(product)) throw new NotFoundException('Không tìm thấy sản phẩm.');
+    // Bảng so sánh là cache chung, không biết người xem: hàng khu Thực phẩm/Hoa đang đóng công khai coi như không tồn tại (như GET /products/:slug với khách).
+    if (closedZoneOf(await closedZones(this.config), product.storefront) !== null) throw new NotFoundException('Không tìm thấy sản phẩm.');
 
     const variation = compareVariation(product.variations);
     const current: Picked = { row: product, variation, price: variation ? priceOf(variation) : (product.salePrice ?? product.basePrice) };
@@ -173,12 +177,14 @@ export class ProductCompareService {
   private async similar(product: Row & { forSegment: string[] }): Promise<Picked[]> {
     const group = nameGroup(product.name, product.brand);
     if (group === '' || product.forSegment.length === 0) return [];
+    const hideClosed = closedZonesExclusionWhere(await closedZones(this.config));
     const rows = await this.prisma.product.findMany({
       where: channelProductWhere({
         ...PUBLIC_PRODUCT_WHERE,
         id: { not: product.id },
         forSegment: { hasSome: product.forSegment },
         variations: { some: { isActive: true, stock: { gt: 0 } } },
+        ...(hideClosed ? { AND: [hideClosed] } : {}),
       }),
       select: {
         ...ITEM_SELECT,

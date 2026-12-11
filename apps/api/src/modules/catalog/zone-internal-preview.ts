@@ -1,5 +1,7 @@
+import type { Prisma } from '@prisma/client';
 import type { JwtPayload } from '@tubutree/shared-types';
-import { ZONE_STOREFRONTS_KEY, zoneIdsOfZone } from './zone-storefronts';
+import { LAUNCH_STOREFRONT_SLUG } from './pilot/verticals-launch-plan';
+import { ZONE_FLOWER_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_STOREFRONTS_KEY, zoneIdsOfZone } from './zone-storefronts';
 
 /**
  * Thử nghiệm nội bộ khu Thực phẩm và Hoa: khi khu chưa mở công khai, chỉ ADMIN hoặc tài khoản test có tên trong danh sách
@@ -43,3 +45,37 @@ export async function internalPreviewStorefrontIds(config: Config, zone: Interna
 }
 
 export type InternalPreviewStatus = { eligible: boolean; zones: InternalPreviewZone[] };
+
+/** Cờ mở công khai của từng khu. Chỉ boolean true thật mới là mở. */
+export const ZONE_PUBLIC_FLAG_KEY: Record<InternalPreviewZone, string> = { food: ZONE_FOOD_ENABLED_KEY, flower: ZONE_FLOWER_ENABLED_KEY };
+
+/** Khu đang đóng công khai, kèm cách nhận ra hàng của khu: mã gian hàng khai trong `catalog.zone_storefronts` HOẶC slug gian hàng cố định của khu. */
+export type ClosedZone = { zone: InternalPreviewZone; storefrontIds: string[]; storefrontSlug: string };
+
+/**
+ * Các khu Thực phẩm/Hoa có cờ công khai chưa là boolean true. Nhận diện theo cả slug cố định (`cho-deli`, slug gian hàng hoa) để hàng của gian hàng khu vẫn bị chặn
+ * khi người vận hành chưa khai `catalog.zone_storefronts`. Không có cấu hình (dựng service không có SystemConfig) thì không chặn gì.
+ */
+export async function closedZones(config: Config | undefined): Promise<ClosedZone[]> {
+  if (!config) return [];
+  const out: ClosedZone[] = [];
+  for (const zone of INTERNAL_PREVIEW_ZONES) {
+    if ((await config.get<unknown>(ZONE_PUBLIC_FLAG_KEY[zone], false)) === true) continue;
+    out.push({ zone, storefrontIds: zoneIdsOfZone(await config.get<unknown>(ZONE_STOREFRONTS_KEY, {}), zone), storefrontSlug: LAUNCH_STOREFRONT_SLUG[zone] });
+  }
+  return out;
+}
+
+/** Khu đang đóng mà gian hàng này thuộc về, hoặc null (hàng Tubu không có gian hàng, hoặc gian hàng không thuộc khu đóng nào). */
+export function closedZoneOf(closed: readonly ClosedZone[], storefront: { id: string; slug: string } | null | undefined): InternalPreviewZone | null {
+  if (!storefront) return null;
+  return closed.find((z) => z.storefrontIds.includes(storefront.id) || z.storefrontSlug === storefront.slug)?.zone ?? null;
+}
+
+/** Điều kiện bỏ hàng của các khu đang đóng (cho khối gợi ý công khai), null khi không khu nào đóng. Giữ hàng không có gian hàng bằng OR tường minh. */
+export function closedZonesExclusionWhere(closed: readonly ClosedZone[]): Prisma.ProductWhereInput | null {
+  if (closed.length === 0) return null;
+  const ids = closed.flatMap((z) => z.storefrontIds);
+  const slugs = closed.map((z) => z.storefrontSlug);
+  return { OR: [{ storefrontId: null }, { AND: [{ storefrontId: { notIn: ids } }, { storefront: { is: { slug: { notIn: slugs } } } }] }] };
+}
