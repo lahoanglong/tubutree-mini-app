@@ -71,3 +71,10 @@ export function orderPointsLinks(hasPoints: boolean, scanEnabled: boolean): { wa
   if (!hasPoints) return null;
   return { wallet: 'Xem ví Điểm Xanh', scan: scanEnabled ? 'Quét mã đơn sàn' : null };
 }
+
+/**
+ * Lối dẫn dưới trạng thái "ví mã trống": luôn có Sản phẩm bán chạy; "Quét mã đơn sàn" chỉ khi cờ tích điểm sàn bật.
+ */
+export function offersEmptyLinks(scanEnabled: boolean): { best: string; scan: string | null } {
+  return { best: 'Xem sản phẩm bán chạy', scan: scanEnabled ? 'Quét mã đơn sàn' : null };
+}

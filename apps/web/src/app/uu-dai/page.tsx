@@ -2,6 +2,7 @@
 
 import { COUPONS_LOAD_ERROR_TITLE } from '@tubutree/app-core/loyalty-tier-copy';
 import { lazy, Suspense, useMemo, type ReactNode } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Leaf, Recycle, Users, type LucideIcon } from 'lucide-react';
@@ -19,6 +20,8 @@ import {
 import { homeCopy } from '@tubutree/app-core/home-copy';
 import { isCouponExpiring, RECYCLE_REQUESTS_LABEL } from '@tubutree/app-core/home-layout';
 import { couponsQuery, loyaltyQuery } from '@tubutree/app-core/queries/loyalty';
+import { offersEmptyLinks } from '@tubutree/app-core/loyalty-page';
+import { isWebRouteReady } from '@/lib/route-map';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { useAuth } from '@/lib/auth-context';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -70,6 +73,7 @@ function OffersContent() {
   const { use: applyCoupon, notice: couponNotice, usingCode, toCart } = useCouponUse({ stayOnFailure: true });
   const loyaltyQ = useQuery({ ...loyaltyQuery(coreHttp), enabled: authed });
   const couponsQ = useQuery({ ...couponsQuery(coreHttp), enabled: authed });
+  const emptyLinks = offersEmptyLinks(cfg.isLoaded && cfg.loyalty?.marketplaceClaimEnabled === true && isWebRouteReady('/quet-ma'));
   const tab = parseOffersTab(params?.get('tab'), params?.get('section'));
 
   // Tab gốc kế bên (Vườn Xanh) thay mục hiện tại như thanh đáy, còn lại đẩy trang mới hoặc lùi thật nếu đích chính là trang ngay trước.
@@ -188,6 +192,18 @@ function OffersContent() {
               ctaLabel={fillCopy('offers.walletMore')}
               onCta={() => pickTab('deals')}
             />
+          )}
+          {!couponsQ.isLoading && !couponsQ.isError && rows.length === 0 && (
+            <div data-testid="offers-empty-links" className="flex flex-wrap justify-center gap-x-4">
+              <Link href="/ban-chay" className="inline-flex min-h-11 items-center text-sm font-semibold text-[color:var(--color-text-brand)] underline">
+                {emptyLinks.best}
+              </Link>
+              {emptyLinks.scan && (
+                <Link href="/quet-ma" className="inline-flex min-h-11 items-center text-sm font-semibold text-[color:var(--color-text-brand)] underline">
+                  {emptyLinks.scan}
+                </Link>
+              )}
+            </div>
           )}
           <OffersHistory initialOpen={offersHistoryOpen(params?.get(OFFERS_HISTORY_PARAM))} scrollReady={!couponsQ.isLoading} />
         </section>

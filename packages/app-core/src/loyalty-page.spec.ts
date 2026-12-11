@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expiringRedeemCta, loyaltyOffersRow, memberCardOfflineHint, orderPointsLinks, pointsEmptyGuide } from './loyalty-page';
+import { expiringRedeemCta, loyaltyOffersRow, memberCardOfflineHint, orderPointsLinks, offersEmptyLinks, pointsEmptyGuide } from './loyalty-page';
 
 describe('loyaltyOffersRow — một dòng từ Điểm Xanh sang hub Ưu đãi', () => {
   it('đích là tab Đổi quà của hub trên từng nền', () => {
@@ -98,5 +98,14 @@ describe('orderPointsLinks', () => {
   });
   it('cờ sàn bật: có cả quét mã', () => {
     expect(orderPointsLinks(true, true)?.scan).toBe('Quét mã đơn sàn');
+  });
+});
+
+describe('offersEmptyLinks', () => {
+  it('cờ sàn tắt: chỉ bán chạy', () => {
+    expect(offersEmptyLinks(false)).toEqual({ best: 'Xem sản phẩm bán chạy', scan: null });
+  });
+  it('cờ sàn bật: thêm quét mã', () => {
+    expect(offersEmptyLinks(true).scan).toBe('Quét mã đơn sàn');
   });
 });

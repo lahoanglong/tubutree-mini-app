@@ -16,6 +16,7 @@ import {
 } from '@tubutree/app-core/commerce/offers-hub';
 import { homeCopy } from '@tubutree/app-core/home-copy';
 import { isCouponExpiring, RECYCLE_REQUESTS_LABEL } from '@tubutree/app-core/home-layout';
+import { offersEmptyLinks } from '@tubutree/app-core/loyalty-page';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { getCoupons, getLoyalty } from '../services/account-api';
 import { getLoadErrorMessage } from '../services/api';
@@ -54,6 +55,8 @@ const RewardsView = lazy(() => import('./rewards').then((m) => ({ default: m.Rew
  * Cùng khuôn với trang Mã giảm giá.
  */
 const STICKY_BAR: CSSProperties = { position: 'sticky', top: 'var(--safe-top)', zIndex: 2, padding: 'var(--space-stack-sm) var(--space-gutter) var(--space-stack-xs)', background: 'var(--color-bg-canvas)' };
+
+const EMPTY_LINK: CSSProperties = { padding: 0, border: 0, background: 'none', font: 'inherit', fontWeight: 600, color: 'var(--color-text-brand)', textDecoration: 'underline' };
 
 function IconTile({ icon }: { icon: LucideIcon }) {
   return (
@@ -104,6 +107,7 @@ export default function OffersPage() {
   // Ghi "đã xem" mã sắp hết hạn chỉ khi khách thật sự thấy cả ví (tab Mã của tôi), để chấm đỏ tắt đúng lúc.
   const walletCoupons = useMemo(() => rows.map((r) => r.coupon), [rows]);
   useMarkExpiringSeen(authed && tab === 'wallet' ? walletCoupons : undefined);
+  const emptyLinks = offersEmptyLinks(cfg.isLoaded && cfg.loyalty?.marketplaceClaimEnabled === true);
   const wasteEnabled = cfg.isLoaded && cfg.waste.enabled;
   const recycleOpen = useRecycleOpenRequests(authed, cfg.isLoaded && !cfg.waste.enabled);
 
@@ -193,6 +197,18 @@ export default function OffersPage() {
               ctaLabel={fillCopy('offers.walletMore')}
               onCta={() => pickTab('deals')}
             />
+          )}
+          {!couponsQ.isLoading && !couponsQ.isError && rows.length === 0 && (
+            <div data-testid="offers-empty-links" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', columnGap: 'var(--space-inline-md)' }}>
+              <button type="button" className="tubu-press tubu-min-44" onClick={() => go('/best-sellers')} style={EMPTY_LINK}>
+                {emptyLinks.best}
+              </button>
+              {emptyLinks.scan && (
+                <button type="button" className="tubu-press tubu-min-44" onClick={() => go('/points/scan')} style={EMPTY_LINK}>
+                  {emptyLinks.scan}
+                </button>
+              )}
+            </div>
           )}
           <OffersHistory initialOpen={offersHistoryOpen(query.get(OFFERS_HISTORY_PARAM))} scrollReady={!couponsQ.isLoading} />
         </section>

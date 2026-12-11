@@ -15,6 +15,7 @@ import { OrderTimelineTracker } from '../orders/order-timeline-tracker';
 import { OrderTrackingPill } from '../orders/order-tracking-pill';
 import { Button } from './button';
 import { Chip } from './chip';
+import { VoucherTicket } from './voucher-ticket';
 import { Checkbox, Radio, Switch } from './form';
 import { Input } from './input';
 import SnackbarProvider, { useSnackbar } from '../../build-snackbar-shim';
@@ -158,6 +159,13 @@ describe('vùng chạm DS v2 >= 44x44', () => {
     ['IconButton sm', () => <IconButton icon={Search} label="Tìm" size="sm" />],
     ['Chip md', () => <Chip>A</Chip>],
     ['Chip sm', () => <Chip size="sm">A</Chip>],
+    ['VoucherTicket (nút Dùng ngay trên phiếu ví mã)', () => (
+      <VoucherTicket
+        voucher={{ id: 'FUWA3E', code: 'FUWA3E', title: 'Giảm 15%, tối đa 45k', kind: 'discount', condition: 'Đơn từ 250k', expiry: 'Còn 2 ngày', name: null, quota: null, state: 'saved' }}
+        variant="ticket"
+        primary={{ label: 'Dùng ngay', onClick: () => {} }}
+      />
+    )],
     ['SegmentedTabs', () => <SegmentedTabs items={[{ key: 'a', label: 'A' }]} value="a" onChange={() => {}} />],
     ['QuantitySelector md', () => <QuantitySelector value={2} max={9} size="md" onChange={() => {}} />],
     ['QuantitySelector sm', () => <QuantitySelector value={2} max={9} size="sm" onChange={() => {}} />],

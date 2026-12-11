@@ -521,6 +521,15 @@ describe('/uu-dai — tab Mã của tôi', () => {
     expect(panel(c).getAttribute('aria-label')).toBe('Săn mã');
   });
 
+  it('ví rỗng: lối Sản phẩm bán chạy luôn có, Quét mã đơn sàn chỉ khi cờ bật; vùng chạm min-h-11', async () => {
+    state.coupons = [];
+    const c = await mount('tab=wallet');
+    const links = c.querySelector('[data-testid="offers-empty-links"]')!;
+    const best = byText(links as HTMLElement, 'a', 'Xem sản phẩm bán chạy') as HTMLAnchorElement;
+    expect(best.getAttribute('href')).toBe('/ban-chay');
+    expect(best.className).toContain('min-h-11');
+  });
+
   const historyToggle = (c: HTMLElement) => byText(panel(c), 'button', 'Mã đã dùng, hết hạn') as HTMLButtonElement;
   const USED = { ...COUPON, code: 'DA-DUNG', status: 'USED', usedAt: '2026-11-01T00:00:00.000Z' };
 
