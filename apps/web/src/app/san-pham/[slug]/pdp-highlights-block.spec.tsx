@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { flush, render, type Rendered } from '@/test-utils/dom';
 
 const state = vi.hoisted(() => ({
@@ -104,5 +106,22 @@ describe('PdpHighlightsBlock (web, w47-01): mô tả ngắn + Điểm cộng xan
     vi.stubGlobal('IntersectionObserver', undefined);
     await mount({ ecoFacts: null, benefit: 'Sạch dầu mỡ' });
     expect(state.track).not.toHaveBeenCalled();
+  });
+});
+
+describe('PdpHighlights vùng chạm', () => {
+  it('link nguồn Điểm cộng xanh có vùng chạm 44px (tubu-hit-44)', async () => {
+    const c = await mount({});
+    const a = c.querySelector('[data-testid="pdp-highlights"] a') as HTMLAnchorElement;
+    expect(a.className).toContain('tubu-hit-44');
+  });
+});
+
+describe('mini.css chốt 44px', () => {
+  it('nút chọn cách mua cao tối thiểu 44px', () => {
+    const css = readFileSync(resolve(__dirname, '../../../components/mini/mini.css'), 'utf8');
+    const rule = /\.tubu-buy-mode \{[^}]*\}/.exec(css)?.[0] ?? '';
+    expect(rule).toContain('min-height: 44px');
+    expect(rule).toContain('min-width: 44px');
   });
 });

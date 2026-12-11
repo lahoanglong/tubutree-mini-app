@@ -190,6 +190,15 @@ describe('/cam-nang/[slug] — người viết, chủ đề, FAQ, nguồn, thẻ
       }
       throw new mocks.FakeNotFound(path);
     });
+
+  it('pill chủ đề dưới tiêu đề: liên kết về trang chủ đề, cao tối thiểu 44px, kèm thời lượng đọc', async () => {
+    serve(FULL);
+    const box = await html();
+    const pill = box.querySelector('[data-testid="article-topic-pill"]');
+    expect(pill?.getAttribute('href')).toBe('/cam-nang/chu-de/me-va-be');
+    expect(pill?.className).toContain('min-h-11');
+    expect(box.querySelector('[data-testid="article-meta"] [data-testid="article-reading-time"]')?.textContent).toBe('1 phút đọc');
+  });
   const ldNodes = (box: HTMLElement) => [...box.querySelectorAll('script[type="application/ld+json"]')].map((n) => JSON.parse(n.textContent!));
 
   it('người viết và ngày duyệt hiện ngay dưới tiêu đề, trước ảnh đại diện; có chuyên gia thì thêm một dòng', async () => {
@@ -391,7 +400,10 @@ describe('/cam-nang/[slug] — 5 bài Tết: JSON-LD, canonical và link combo T
 
   it('dòng ngày có thời gian đọc ước tính (bài ngắn thì 1 phút)', async () => {
     const box = await html();
-    expect(box.textContent).toContain('Đăng 30/11/2026 · Cập nhật 02/12/2026 · 1 phút đọc');
+    expect(box.textContent).toContain('Đăng 30/11/2026 · Cập nhật 02/12/2026');
+    expect(box.textContent).not.toContain('Cập nhật 02/12/2026 · 1 phút đọc');
+    expect(box.querySelector('[data-testid="article-reading-time"]')?.textContent).toBe('1 phút đọc');
+    expect(box.querySelector('[data-testid="article-topic-pill"]')).toBeNull();
   });
 
   it('mục lục chỉ có khi bài có từ 3 đề mục h2; link #id khớp id đề mục trong thân bài', async () => {

@@ -8,6 +8,7 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { ArticleBody } from '@/components/articles/article-body';
 import { ArticleShare } from '@/components/articles/article-share';
 import { ReadLaterButton } from '@/components/articles/read-later-button';
+import { ArticleMetaPills } from '@/components/articles/article-meta-pills';
 import { ArticleToc } from '@/components/articles/article-toc';
 import { ArticleCommentCount } from '@/components/articles/article-comment-count';
 import { ArticleComments } from '@/components/articles/article-comments';
@@ -119,7 +120,8 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
       <ListingBreadcrumb trail={articleCrumbs(a).map((c, i, all) => ({ label: c.name, ...(i < all.length - 1 ? { href: c.href } : {}) }))} />
       <ArticleViewTracker slug={a.slug} />
       <article>
-        <PageHeader title={a.title} subtitle={`${dateLine(a)} · ${READER_COPY.minutes(articleReadingMinutes(a.bodyHtml))}`} parentHref={a.topic ? topicPath(a.topic.slug) : GUIDE_PATH} dense />
+        <PageHeader title={a.title} subtitle={dateLine(a)} parentHref={a.topic ? topicPath(a.topic.slug) : GUIDE_PATH} dense />
+        <ArticleMetaPills topic={a.topic ?? null} minutes={articleReadingMinutes(a.bodyHtml)} />
         <Byline a={a} />
         <div className="flex flex-wrap items-center gap-x-4">
           <ArticleShare title={a.title} path={articlePath(a.slug)} />
