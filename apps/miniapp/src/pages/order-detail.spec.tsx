@@ -129,6 +129,33 @@ describe('OrderDetailPage — vùng chạm >= 44px (C-021)', () => {
   });
 });
 
+describe('OrderDetailPage — lối dẫn điểm của đơn (R38)', () => {
+  afterEach(() => mocks.getPublicConfig.mockReset());
+
+  it('đơn có điểm: có nút Ví Điểm Xanh; quét mã sàn chỉ khi cờ bật', async () => {
+    mocks.getPublicConfig.mockResolvedValue({ freeshipThreshold: 199_000, waste: { enabled: false }, loyalty: { marketplaceClaimEnabled: true } });
+    mocks.fetchOrder.mockResolvedValue({ ...ORDER, pointsEarned: 35 });
+    renderPage();
+    const wallet = await screen.findByRole('button', { name: 'Xem ví Điểm Xanh' });
+    fireEvent.click(wallet);
+    expect(mocks.navigate).toHaveBeenCalledWith('/loyalty', expect.anything());
+    expect(await screen.findByRole('button', { name: 'Quét mã đơn sàn' })).toBeInTheDocument();
+  });
+
+  it('cờ sàn tắt hoặc đơn không có điểm: không có nút quét / lối dẫn', async () => {
+    mocks.getPublicConfig.mockResolvedValue({ freeshipThreshold: 199_000, waste: { enabled: false } });
+    mocks.fetchOrder.mockResolvedValue({ ...ORDER, pointsEarned: 35 });
+    const { unmount } = renderPage();
+    await screen.findByRole('button', { name: 'Xem ví Điểm Xanh' });
+    expect(screen.queryByRole('button', { name: 'Quét mã đơn sàn' })).toBeNull();
+    unmount();
+    mocks.fetchOrder.mockResolvedValue({ ...ORDER, pointsEarned: 0 });
+    renderPage();
+    await screen.findByText(/Xà bông thảo mộc/);
+    expect(screen.queryByTestId('order-points-links')).toBeNull();
+  });
+});
+
 describe('OrderDetailPage — giải thích vì sao không còn nút huỷ (R6-BUYER-10)', () => {
   const NOTE = /đơn không huỷ được\. Khi nhận hàng, bạn có thể đổi\/trả trong 7 ngày/;
   beforeEach(() => {

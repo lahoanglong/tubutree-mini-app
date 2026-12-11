@@ -22,6 +22,7 @@ import {
   addressLine,
 } from '../utils/format';
 import { shippingEventLabel } from '../utils/format-shipping';
+import { orderPointsLinks } from '@tubutree/app-core/loyalty-page';
 import { STATUS_COLOR, buyerStatusLabel, orderPointsNote, orderStamp, discountRows } from '../utils/order-status';
 import {
   hasOA,
@@ -353,6 +354,7 @@ export default function OrderDetailPage() {
   const orderReturns = (myReturns.data ?? []).filter((r) => r.orderId === o.id);
   const pointsReversed = orderReturns.filter((r) => r.status === 'APPROVED').reduce((sum, r) => sum + (r.pointsReversed ?? 0), 0);
   const pointsNote = orderPointsNote(o.status, o.pointsEarned, pointsReversed, o.pointsReturnReversed);
+  const pointsLinks = orderPointsLinks(!!pointsNote, publicConfig.isLoaded && publicConfig.loyalty?.marketplaceClaimEnabled === true);
   const remaining = remainingByLine(o.items, orderReturns);
   const tOrder: TrackOrder = { ...o, ...assisted };
   const ctx = {
@@ -617,6 +619,18 @@ export default function OrderDetailPage() {
             <Icon icon={Leaf} size="sm" tone={pointsNote.tone === 'success' ? 'brand' : 'muted'} />
             {pointsNote.text}
           </Text>
+        )}
+        {pointsLinks && (
+          <Box data-testid="order-points-links" style={{ display: 'flex', flexWrap: 'wrap', columnGap: 'var(--space-inline-sm)' }}>
+            <button type="button" className="tubu-press tubu-hit-44" onClick={() => goSmart('/loyalty', { state: { from: `/orders/${o.code}` } })} style={INVITE_LINK}>
+              {pointsLinks.wallet}
+            </button>
+            {pointsLinks.scan && (
+              <button type="button" className="tubu-press tubu-hit-44" onClick={() => goSmart('/points/scan', { state: { from: `/orders/${o.code}` } })} style={INVITE_LINK}>
+                {pointsLinks.scan}
+              </button>
+            )}
+          </Box>
         )}
       </Box>
 
