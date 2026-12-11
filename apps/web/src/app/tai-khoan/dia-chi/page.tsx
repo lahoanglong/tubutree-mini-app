@@ -16,6 +16,7 @@ import { mini } from '@/components/order-mobile/mobile-ui';
 import { PageHeader } from '@/components/ui/page-header';
 import { PAGE_NARROW } from '@/lib/page-frame';
 import { ErrorState } from '@/components/ui/error-state';
+import { ZoneScopeNote } from '@/components/zone/zone-scope-note';
 import { actionErrorText } from '@/lib/error-text';
 import { serverRejectedState } from '@/lib/server-rejected-state';
 import { settleWithin } from '@/lib/settle-within';
@@ -177,6 +178,8 @@ export default function AddressBookPage() {
               {actionErrorText(error)}
             </p>
           ))}
+
+      {addrQ.isSuccess && <ZoneScopeNote className="mb-3" />}
 
       {addrQ.isSuccess && addresses.length === 0 && !adding && (
         <div className="max-md:-mx-4">
