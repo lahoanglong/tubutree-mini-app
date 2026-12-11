@@ -28,12 +28,15 @@ test.describe('Mini App: Trang chủ — Back giữ vị trí cuộn', () => {
 
   test('cuộn sâu, chạm món, Back: scrollTop về trong 2px', async ({ page }) => {
     await scrollDeep(page);
-    // Về giữa trang, không phải đáy: trình duyệt kẹp scrollTop ở đáy nên lỗi khôi phục kéo xuống đáy sẽ lọt.
-    await scrollerOf(page).evaluate((el) => { el.scrollTop = el.scrollHeight - el.clientHeight - 800; });
+    // Về khoảng giữa trang (không phải đáy để trình duyệt không kẹp ở đáy): sau R28 trang chủ gọn hơn (~900px cuộn) thay vì dài vô tận.
+    await scrollerOf(page).evaluate((el) => {
+      const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+      el.scrollTop = Math.round(maxScroll * 0.65);
+    });
     await page.waitForTimeout(500);
     const before = await scrollTop(page);
     test.info().annotations.push({ type: 'before', description: `scrollTop=${before}` });
-    expect(before).toBeGreaterThan(1500);
+    expect(before).toBeGreaterThan(300);
 
     // Món Gợi ý cuối cùng đang nằm trọn trong màn ở độ sâu hiện tại: không cuộn thêm, để vị trí lúc chạm vẫn là vị trí sâu.
     const tiles = page.getByRole('region', { name: 'Gợi ý cho bạn' }).locator('button.tubu-tile-link');
@@ -45,7 +48,7 @@ test.describe('Mini App: Trang chủ — Back giữ vị trí cuộn', () => {
     }
     expect(found, 'phải có món Gợi ý nằm trọn trong màn ở độ sâu hiện tại').toBe(true);
     const y = await scrollTop(page);
-    expect(y).toBeGreaterThan(1500);
+    expect(y).toBeGreaterThan(300);
     await page.waitForTimeout(400);
     // click() của Playwright tự cuộn món vào tầm nhìn nên chạm bằng DOM click. Sau chạm, trang đã đo được tự nhích vài trăm px trước khi rời đi,
     // nên đích đúng là vị trí hook đã lưu lúc rời trang, không phải y đọc trước chạm.
@@ -54,7 +57,7 @@ test.describe('Mini App: Trang chủ — Back giữ vị trí cuộn', () => {
     // Trang '/' còn trượt ra trong 400ms của AnimationRoutes; Back lúc đó nhận lại DOM cũ và scrollTop còn nguyên dù không có hook.
     await expect(page.locator('.zaui-page')).toHaveCount(1, { timeout: 5_000 });
     const saved = Number(await page.evaluate(() => sessionStorage.getItem('tubu_scroll:home')));
-    expect(saved).toBeGreaterThan(1500);
+    expect(saved).toBeGreaterThan(300);
     await page.goBack();
     await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
     await expect(page.getByRole('region', { name: 'Gợi ý cho bạn' })).toBeVisible({ timeout: 15_000 });
@@ -66,7 +69,7 @@ test.describe('Mini App: Trang chủ — Back giữ vị trí cuộn', () => {
 
   test('mở Trang chủ bằng thanh đáy (PUSH) sau khi đã cuộn sâu: về đầu trang', async ({ page }) => {
     const before = await scrollDeep(page);
-    expect(before).toBeGreaterThan(1500);
+    expect(before).toBeGreaterThan(400);
     await page.getByRole('navigation').getByRole('button', { name: /^Danh mục/ }).click();
     await expect(page).toHaveURL(/\/(browse|categories)/, { timeout: 15_000 });
     await expect(page.locator('.zaui-page')).toHaveCount(1, { timeout: 5_000 });
