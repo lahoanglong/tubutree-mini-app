@@ -139,8 +139,8 @@ describe('homePromoPick', () => {
 });
 
 describe('homeInterleaveCard', () => {
-  it('chen sau 8 thẻ Gợi ý; ngày chẵn Chẩn đoán tổ ấm, ngày lẻ Cộng đồng', () => {
-    expect(HOME_INTERLEAVE_AFTER).toBe(8);
+  it('chen sau 4 thẻ Gợi ý; ngày chẵn Chẩn đoán tổ ấm, ngày lẻ Cộng đồng', () => {
+    expect(HOME_INTERLEAVE_AFTER).toBe(4);
     expect(homeInterleaveCard('2026-11-16')).toBe('quiz');
     expect(homeInterleaveCard('2026-11-17')).toBe('community');
     expect(homeInterleaveCard('')).toBe('quiz');

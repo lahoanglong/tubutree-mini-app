@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SUGGEST_CHIP_MAX, SUGGEST_MAX, SUGGEST_MAX_DESKTOP, suggestChips, suggestLimit, vnDateSeed } from './home-suggest';
+import { SUGGEST_CHIP_MAX, SUGGEST_HOME_CAP, SUGGEST_MAX, SUGGEST_MAX_DESKTOP, suggestChips, suggestHomeSlice, suggestLimit, vnDateSeed } from './home-suggest';
+import { homeCopy } from './home-copy';
 
 describe('vnDateSeed', () => {
   it('lấy ngày theo giờ Việt Nam (UTC+7), không theo UTC', () => {
@@ -41,5 +42,37 @@ describe('suggestLimit', () => {
     expect(suggestLimit(99, false).hasMore).toBe(true);
     expect(suggestLimit(48, true)).toEqual({ hasMore: false, max: 48 });
     expect(suggestLimit(20, true).hasMore).toBe(true);
+  });
+});
+
+describe('suggestHomeSlice: lưới Gợi ý Trang chủ có trần, không cuộn vô tận', () => {
+  const n = (k: number) => Array.from({ length: k }, (_, i) => i);
+  it('trần 6 món (chia đều 2/3/6 cột)', () => {
+    expect(SUGGEST_HOME_CAP).toBe(6);
+    expect(SUGGEST_HOME_CAP % 2 + SUGGEST_HOME_CAP % 3 + SUGGEST_HOME_CAP % 6).toBe(0);
+  });
+  it('đã tải 168 món thì chỉ trả 6 và không tải thêm', () => {
+    expect(suggestHomeSlice(n(168), true)).toEqual({ items: n(6), fill: false });
+  });
+  it('đúng 6 món còn trang sau: không tải thêm', () => {
+    expect(suggestHomeSlice(n(6), true).fill).toBe(false);
+  });
+  it('kệ trên chiếm gần hết trang đầu: thiếu món mà còn trang sau thì tải tiếp ngầm', () => {
+    expect(suggestHomeSlice(n(5), true)).toEqual({ items: n(5), fill: true });
+  });
+  it('hết trang thì dừng với số món đang có', () => {
+    expect(suggestHomeSlice(n(5), false)).toEqual({ items: n(5), fill: false });
+    expect(suggestHomeSlice([], false)).toEqual({ items: [], fill: false });
+  });
+});
+
+describe('homeCopy.suggest.shopAll', () => {
+  it('kèm số món thật khi API trả tổng, không thì chỉ lời mời', () => {
+    expect(homeCopy.suggest.shopAll(168)).toBe('Khám phá tất cả (168 sản phẩm)');
+    expect(homeCopy.suggest.shopAll(0)).toBe('Khám phá tất cả');
+    expect(homeCopy.suggest.shopAll(undefined)).toBe('Khám phá tất cả');
+  });
+  it('vừa một dòng nút ở 375px (tối đa 31 ký tự với tổng 4 chữ số)', () => {
+    expect(homeCopy.suggest.shopAll(9999).length).toBeLessThanOrEqual(31);
   });
 });

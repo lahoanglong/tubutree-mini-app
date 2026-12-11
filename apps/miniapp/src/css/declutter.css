@@ -391,16 +391,6 @@ button.tubu-cart-total { cursor: pointer; }
   color: var(--color-text-tertiary);
   cursor: pointer;
 }
-/* Vùng chạm 44px của công tắc web (Mini App dùng `Switch` của form.tsx có khung chạm riêng): nhãn bọc ô nên chạm cả khung vẫn bật/tắt. */
-.tubu-points-row-switch {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  cursor: pointer;
-}
 .tubu-points-notes {
   display: flex;
   flex-direction: column;

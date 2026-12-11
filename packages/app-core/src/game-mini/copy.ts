@@ -8,7 +8,6 @@ import { fillTemplate } from '../copy-template';
  */
 export const GAME_MINI_COPY = {
   'entry.title': 'Chơi hôm nay',
-  'entry.sub': 'Mỗi ván dưới 1 phút, học thêm một điều xanh',
   'game.daily_quiz.title': 'Đố Xanh Mỗi Ngày',
   'game.daily_quiz.desc': '3 câu, 1 phút, tính luôn điểm danh hôm nay',
   'game.daily_quiz.rules': '3 câu, mỗi câu 20 giây. Chọn một đáp án rồi bấm Câu tiếp. Xong bài là điểm danh luôn cho hôm nay.',

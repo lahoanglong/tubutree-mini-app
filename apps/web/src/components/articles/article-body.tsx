@@ -73,7 +73,7 @@ function renderNodes(nodes: readonly ArticleNode[], keyPrefix: string, idOf: Rea
     // Bảng rộng cuộn ngang trong khung riêng, không đẩy cả trang ngang ở 375px.
     if (n.tag === 'table') {
       return (
-        <div key={key} style={{ overflowX: 'auto' }}>
+        <div key={key} style={{ overflowX: 'auto', maxWidth: '100%', overscrollBehaviorX: 'contain', WebkitOverflowScrolling: 'touch' }}>
           {createElement('table', { ...props, key: undefined }, children)}
         </div>
       );

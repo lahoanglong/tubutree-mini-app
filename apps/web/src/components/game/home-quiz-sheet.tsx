@@ -10,6 +10,7 @@ import { publicConfigQuery } from '@tubutree/app-core/queries/config';
 import { completeHomeQuiz, type HomeQuizResult } from '@tubutree/app-core/api/game';
 import { homeQuizQuestions, pickKitProducts, type HomeQuizAnswers } from '@tubutree/app-core/arcade/home-quiz';
 import { gameNewbieCopy } from '@tubutree/app-core/game-newbie';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { guestQuickAddLogin, useQuickAdd } from '@/app/tai-khoan/yeu-thich/quick-add';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -179,7 +180,7 @@ export function HomeQuizSheet({ onClose, claimed, onClaimed }: HomeQuizSheetProp
                   smartPush(router, '/san-pham');
                 }}
               >
-                {fillCopy('homeQuiz.result.shop')}
+                {fillWebCopy('homeQuiz.result.shop')}
               </Button>
             </div>
           )}
@@ -213,7 +214,7 @@ export function HomeQuizSheet({ onClose, claimed, onClaimed }: HomeQuizSheetProp
                 </Text>
                 {quick.notice.ok && (
                   <Link href="/gio-hang" className={ui.btnText}>
-                    {fillCopy('homeQuiz.result.cart')}
+                    {fillWebCopy('homeQuiz.result.cart')}
                   </Link>
                 )}
               </div>

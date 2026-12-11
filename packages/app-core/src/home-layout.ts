@@ -154,8 +154,11 @@ export function homePromoPick(o: {
 
 // ---- Thẻ chen trong lưới Gợi ý ----
 
-/** Thẻ chen đứng sau chừng này thẻ đầu của lưới Gợi ý (bốn hàng hai cột). */
-export const HOME_INTERLEAVE_AFTER = 8;
+/** Thẻ chen đứng sau chừng này thẻ đầu của lưới Gợi ý (hai hàng hai cột, lưới Gợi ý có trần `SUGGEST_HOME_CAP`). */
+export const HOME_INTERLEAVE_AFTER = 4;
+
+/** Khối Cẩm nang Sống Xanh dưới lưới Gợi ý (Mini App và web): số bài mới nhất, điện thoại lưới 2 cột nên chẵn. */
+export const HOME_GUIDES_COUNT = 4;
 
 export type HomeInterleaveCard = 'quiz' | 'community';
 

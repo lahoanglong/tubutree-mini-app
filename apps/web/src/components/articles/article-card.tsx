@@ -34,6 +34,15 @@ export function ArticleCard({ article: a, compact = false, featured = false, pri
     >
       <div className={compact ? 'w-1/3 flex-none' : featured ? 'w-full md:w-3/5 md:flex-none' : 'w-full'}>{image}</div>
       <div className="flex min-w-0 flex-col gap-1">
+        {!compact && a.topic?.name && (
+          <span
+            data-testid="article-card-topic"
+            className="self-start rounded-full px-2.5 py-0.5 font-semibold"
+            style={{ fontSize: 'var(--type-caption-size)', lineHeight: 'var(--type-caption-lh)', color: 'var(--color-text-brand)', background: 'var(--color-bg-cover)' }}
+          >
+            {a.topic.name}
+          </span>
+        )}
         <h3
           className="group-hover:underline"
           style={{ ...CLAMP(2), margin: 0, fontFamily: 'var(--font-ui)', fontSize: 'var(--type-title-sm-size)', lineHeight: 'var(--type-title-sm-lh)', fontWeight: 700, color: 'var(--color-text-primary)' }}

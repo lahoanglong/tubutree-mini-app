@@ -24,9 +24,12 @@ vi.mock('../../store/auth', () => ({
 }));
 vi.mock('../../hooks/use-navigation-type', () => ({ useNavigationType: () => mocks.navType }));
 vi.mock('../../utils/server-clock', () => ({ serverNow: () => mocks.now }));
+vi.mock('./home-guides', () => ({ HomeGuides: () => <div data-testid="home-guides-stub" /> }));
 vi.mock('../wishlist-heart', () => ({ WishlistHeart: () => null }));
 vi.mock('../../utils/haptic', () => ({ haptic: vi.fn() }));
 
+import { homeCopy } from '@tubutree/app-core/home-copy';
+import { SUGGEST_HOME_CAP } from '@tubutree/app-core/home-suggest';
 import { SuggestFeed, suggestPagesKey } from './suggest-feed';
 
 const TITLE = 'Gợi ý cho bạn';
@@ -134,37 +137,29 @@ describe('SuggestFeed: "Gợi ý cho bạn", một lưới 2 cột cuối Trang 
     expect(screen.getByRole('button', { name: 'Sản phẩm 3' })).toBeInTheDocument();
   });
 
-  it('dừng ở 100 món: không còn "Xem thêm", có dòng hết gợi ý và nút "Vào Danh mục" tới /browse', async () => {
+  it('dừng cứng ở SUGGEST_HOME_CAP món dù API có 240: không "Xem thêm", không dòng hết gợi ý, nút "Khám phá tất cả (240 sản phẩm)" tới /browse', async () => {
     mocks.fetchCatalog.mockResolvedValue(page(cards(1, 120), { limit: 120, total: 240 }));
     mount();
     await screen.findByRole('button', { name: 'Sản phẩm 1' });
-    expect(screen.getAllByRole('button', { name: /^Sản phẩm \d+$/ })).toHaveLength(100);
+    expect(screen.getAllByRole('button', { name: /^Sản phẩm \d+$/ })).toHaveLength(SUGGEST_HOME_CAP);
     expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
-    expect(screen.getByText('Bạn đã xem hết gợi ý hôm nay')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Vào Danh mục' }));
+    expect(screen.queryByText('Bạn đã xem hết gợi ý hôm nay')).toBeNull();
+    expect(mocks.fetchCatalog).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: homeCopy.suggest.shopAll(240) }));
     expect(mocks.navigate).toHaveBeenCalledWith('/browse', { replace: true });
   });
 
-  it('còn trang sau và chưa tới trần: có "Xem thêm"; chưa hết thì không báo hết', async () => {
-    mocks.fetchCatalog.mockResolvedValue(page(cards(1, 20), { total: 60 }));
+  it('Cẩm nang Sống Xanh nằm dưới lưới Gợi ý', async () => {
     mount();
-    expect(await screen.findByRole('button', { name: 'Xem thêm' })).toBeInTheDocument();
-    expect(screen.queryByText('Bạn đã xem hết gợi ý hôm nay')).toBeNull();
+    await screen.findByRole('button', { name: 'Sản phẩm 1' });
+    const all = screen.getByTestId('home-suggest-all');
+    const guides = screen.getByTestId('home-guides-stub');
+    expect(all.compareDocumentPosition(guides) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('trang sau tải lỗi khi sentinel đang trong khung: không tự tải lại liên tục, "Xem thêm" là lối thử lại', async () => {
-    vi.stubGlobal(
-      'IntersectionObserver',
-      class {
-        constructor(private cb: IntersectionObserverCallback) {}
-        observe() {
-          this.cb([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
-        }
-        disconnect() {}
-      },
-    );
+  it('trang sau tải lỗi: không tự tải lại liên tục, lưới đang có vẫn dùng được, nút cửa hàng vẫn còn', async () => {
     mocks.fetchCatalog.mockImplementation(async ({ page: n }: { page: number }) => {
-      if (n === 1) return page(cards(1, 20), { total: 60 });
+      if (n === 1) return page(cards(1, 5), { total: 60 });
       throw new Error('mạng lỗi');
     });
     mount();
@@ -173,15 +168,23 @@ describe('SuggestFeed: "Gợi ý cho bạn", một lưới 2 cột cuối Trang 
     await waitFor(() => expect(pageTwo()).toBe(1));
     await new Promise((r) => setTimeout(r, 80));
     expect(pageTwo()).toBe(1);
-    fireEvent.click(await screen.findByRole('button', { name: 'Xem thêm' }));
-    await waitFor(() => expect(pageTwo()).toBe(2));
+    expect(screen.getByRole('button', { name: homeCopy.suggest.shopAll(60) })).toBeInTheDocument();
   });
 
-  it('đã tải hết mà chưa tới 100 món: báo hết và mời vào Danh mục', async () => {
+  it('còn trang sau và chưa tới trần (kệ trên lấy bớt): tự tải ngầm tới trần rồi dừng', async () => {
+    mocks.fetchCatalog.mockImplementation(async ({ page: n }: { page: number }) =>
+      n === 2 ? { data: cards(6, 20), meta: { page: 2, limit: 20, total: 60 }, filtersIgnored: false } : page(cards(1, 5), { total: 60 }),
+    );
+    mount();
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /^Sản phẩm \d+$/ })).toHaveLength(SUGGEST_HOME_CAP));
+    expect(mocks.fetchCatalog).toHaveBeenCalledTimes(2);
+  });
+
+  it('đã tải hết mà chưa tới trần: vẽ số món có, không dòng hết gợi ý, vẫn có nút vào cửa hàng', async () => {
     mount();
     await screen.findByRole('button', { name: 'Sản phẩm 1' });
-    expect(screen.getByText('Bạn đã xem hết gợi ý hôm nay')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Vào Danh mục' })).toBeInTheDocument();
+    expect(screen.queryByText('Bạn đã xem hết gợi ý hôm nay')).toBeNull();
+    expect(screen.getByRole('button', { name: homeCopy.suggest.shopAll(4) })).toBeInTheDocument();
   });
 
   it('khách đã đăng nhập: gợi ý cá nhân kèm seed đứng đầu lưới', async () => {
@@ -238,17 +241,17 @@ describe('SuggestFeed: "Gợi ý cho bạn", một lưới 2 cột cuối Trang 
   describe('thẻ chen (dải Góc Xanh)', () => {
     const chen = <section aria-label="Thẻ chen">chen</section>;
 
-    it('đủ 8 thẻ trở lên: thẻ chen nằm TRONG lưới, ngay sau thẻ thứ 8 (hết hàng thứ tư của lưới 2 cột)', async () => {
+    it('đủ 4 thẻ trở lên: thẻ chen nằm TRONG lưới, ngay sau thẻ thứ 4 (hết hàng thứ hai của lưới 2 cột)', async () => {
       mocks.fetchCatalog.mockResolvedValue(page(cards(1, 12)));
       mount(new Set(), newClient(), chen);
       const slot = await screen.findByTestId('suggest-interleave');
       expect(screen.getByTestId('catalog-grid')).toContainElement(slot);
-      expect(Array.from(slot.parentElement!.children).indexOf(slot)).toBe(8);
+      expect(Array.from(slot.parentElement!.children).indexOf(slot)).toBe(4);
       expect(screen.getAllByRole('region', { name: 'Thẻ chen' })).toHaveLength(1);
     });
 
-    it('lưới dưới 8 thẻ: không chen, không có thẻ chen nào trên trang', async () => {
-      mocks.fetchCatalog.mockResolvedValue(page(cards(1, 5)));
+    it('lưới dưới 4 thẻ: không chen, không có thẻ chen nào trên trang', async () => {
+      mocks.fetchCatalog.mockResolvedValue(page(cards(1, 3)));
       mount(new Set(), newClient(), chen);
       await screen.findByTestId('catalog-grid');
       expect(screen.queryByTestId('suggest-interleave')).toBeNull();

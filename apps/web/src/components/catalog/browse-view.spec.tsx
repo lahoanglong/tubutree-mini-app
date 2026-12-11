@@ -847,13 +847,16 @@ describe('BrowseView — bộ lọc', () => {
     expect(container.textContent).toContain('Sản phẩm 1');
   });
 
-  it('đã lọc mà không có gì: báo chưa có sản phẩm khớp, "Xoá tìm kiếm & bộ lọc" gỡ hết', async () => {
+  it('đã lọc mà không có gì: báo chưa có sản phẩm khớp, "Xoá bộ lọc" gỡ hết (không nhắc từ khoá)', async () => {
     nav.search = 'inStock=1&sort=newest';
     routes['/products'] = () => pageOf([], 0);
     const { container } = mount();
     await flush();
     expect(container.textContent).toContain('Chưa có sản phẩm khớp bộ lọc');
-    click(buttonByName(container, 'Xoá tìm kiếm & bộ lọc'));
+    expect(container.textContent).toContain('Thử bỏ bớt bộ lọc');
+    expect(container.textContent).not.toContain('từ khoá khác');
+    expect(buttonByName(container, 'Xoá tìm kiếm & bộ lọc')).toBeNull();
+    click(buttonByName(container, 'Xoá bộ lọc'));
     expect(nav.replaces.at(-1)).toBe('/san-pham?sort=newest');
   });
 });
@@ -1017,6 +1020,17 @@ describe('BrowseView — tải thêm, rỗng, lỗi', () => {
     expect(productCalls().at(-1)).toEqual({ page: 2, limit: 20 });
     expect(container.querySelectorAll('a[href^="/san-pham/sp-"]')).toHaveLength(3);
     expect(buttonByName(container, 'Xem thêm')).toBeNull();
+  });
+
+  it('"Xem thêm" có dòng tiến độ "Đã xem n/tổng" và cập nhật sau khi tải trang kế', async () => {
+    nav.search = LIST;
+    routes['/products'] = (q) => (Number(q?.page) === 2 ? pageOf([product(3), product(4)], 4, 2, 2) : pageOf([product(1), product(2)], 4, 1, 2));
+    const { container } = mount();
+    await flush();
+    expect(container.querySelector('[data-testid="load-progress"]')!.textContent).toBe('Đã xem 2/4 sản phẩm');
+    click(buttonByName(container, 'Xem thêm'));
+    await flush();
+    expect(container.querySelector('[data-testid="load-progress"]')).toBeNull();
   });
 
   it('"Xem thêm" khi đang tải: aria-disabled (không disabled, vẫn focus được), bấm lần hai bị bỏ qua, ẩn từ lg', async () => {

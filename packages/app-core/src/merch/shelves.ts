@@ -1,5 +1,6 @@
 import { SECTION_BUDGET } from '../commerce/collection-view';
 import { QUICK_REORDER_MAX } from '../commerce/quick-reorder';
+import { SUGGEST_HOME_CAP } from '../home-suggest';
 import { uniqueById } from '../unique-by-id';
 
 /**
@@ -30,7 +31,8 @@ export const SHELVES: readonly ShelfSpec[] = [
   // "Xem tất cả" của Combo tiết kiệm mở trang Bộ quà tặng (đủ 8 combo); Trang chủ web chưa đọc lối này (khối Trang chủ web giữ nguyên HTML).
   { id: 'home.combos', screen: 'home', intent: 'mua nhiều tiết kiệm', layout: 'rail', maxItems: 4, minItems: 2, dedupeRank: 3, seeAllRoute: '/gift-combos' },
   { id: 'home.bestSellers', screen: 'home', intent: 'xã hội chứng thực', layout: 'rail', maxItems: 10, minItems: 3, dedupeRank: 4, seeAllRoute: '/best-sellers' },
-  { id: 'home.suggest', screen: 'home', intent: 'khám phá', layout: 'feed', maxItems: 100, minItems: 4, dedupeRank: 6, seeAllRoute: '/browse' },
+  // Lưới Gợi ý cuối Trang chủ: trần cứng `SUGGEST_HOME_CAP` (không cuộn vô tận), hết thì nút "Khám phá tất cả" sang /browse.
+  { id: 'home.suggest', screen: 'home', intent: 'khám phá', layout: 'feed', maxItems: SUGGEST_HOME_CAP, minItems: 4, dedupeRank: 6, seeAllRoute: '/browse' },
 
   { id: 'browse.recent', screen: 'browse', intent: 'quay lại món đã xem', layout: 'rail', maxItems: 10, minItems: 1, dedupeRank: null, seeAllRoute: null },
   { id: 'browse.bestSellers', screen: 'browse', intent: 'xã hội chứng thực', layout: 'rail', maxItems: 10, minItems: 3, dedupeRank: 4, seeAllRoute: '/best-sellers' },

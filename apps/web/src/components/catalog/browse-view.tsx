@@ -633,7 +633,10 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
                     </div>
                   )}
                   {products.hasNextPage && !products.isFetchNextPageError && (
-                    <div className="flex justify-center pt-4 lg:hidden">
+                    <div className="flex flex-col items-center gap-2 pt-4 lg:hidden">
+                      <p data-testid="load-progress" className="m-0 text-xs tabular-nums text-[color:var(--color-text-secondary)]">
+                        {browseText.loadedOf(list.length, Math.max(list.length, (firstPage?.meta.total ?? 0) - filteredOutCount))}
+                      </p>
                       <button
                         type="button"
                         aria-busy={products.isFetchingNextPage || loadMore.busy || undefined}
@@ -686,12 +689,13 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
 function EmptyResults({ q, root, filtered, onClear }: { q: string; root: boolean; filtered: boolean; onClear: () => void }) {
   // Chỉ có từ khoá (không bộ lọc nào): không nhắc "bỏ bớt bộ lọc", nút nói đúng việc nó làm.
   const searchOnly = !root && !!q && !filtered;
+  const filtersOnly = !root && !q && filtered;
   return (
     <EmptyState
       art={q ? 'search' : 'leaf'}
       heading={q ? browseText.noResultHeading(softBreakLongWords(q)) : root ? browseText.emptyHeading : browseText.noResultFiltered}
-      body={root ? browseText.emptyBody : searchOnly ? browseText.noResultSearchOnly : browseText.noResultBody}
-      ctaLabel={root ? undefined : searchOnly ? browseText.clearSearch : browseText.clearAll}
+      body={root ? browseText.emptyBody : searchOnly ? browseText.noResultSearchOnly : filtersOnly ? browseText.noResultFiltersOnly : browseText.noResultBody}
+      ctaLabel={root ? undefined : searchOnly ? browseText.clearSearch : filtersOnly ? browseText.clearFiltersOnly : browseText.clearAll}
       onCta={root ? undefined : onClear}
     />
   );

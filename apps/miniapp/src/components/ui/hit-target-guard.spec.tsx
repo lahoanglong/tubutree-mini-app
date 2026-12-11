@@ -318,6 +318,9 @@ describe('vùng chạm DS v2 >= 44x44', () => {
     ['GuideCard (dòng bài Cẩm nang)', () => (
       <GuideCard article={{ slug: 'a', title: 'A', description: 'B', coverImage: null, coverAlt: null, publishedAt: '2026-11-30T03:00:00.000Z', updatedAt: '2026-11-30T03:00:00.000Z' }} onOpen={() => {}} />
     )],
+    ['GuideCard tile (ô bài Cẩm nang Sống Xanh ở Trang chủ)', () => (
+      <GuideCard tile article={{ slug: 'a', title: 'A', description: 'B', coverImage: null, coverAlt: null, publishedAt: '2026-11-30T03:00:00.000Z', updatedAt: '2026-11-30T03:00:00.000Z' }} onOpen={() => {}} />
+    )],
     ['GuideTopicTile (ô chủ đề Cẩm nang)', () => <GuideTopicTile topic={{ name: 'Mẹ & bé', articleCount: 3 }} onOpen={() => {}} />],
     ['ClipSlide (phát/dừng, loa, chia sẻ, chú thích của màn lướt video)', () => (
       <SnackbarProvider>
