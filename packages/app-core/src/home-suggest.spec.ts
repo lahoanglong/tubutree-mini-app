@@ -47,15 +47,15 @@ describe('suggestLimit', () => {
 
 describe('suggestHomeSlice: lưới Gợi ý Trang chủ có trần, không cuộn vô tận', () => {
   const n = (k: number) => Array.from({ length: k }, (_, i) => i);
-  it('trần 12 món (8 đến 12, chia đều 2/3/4/6 cột)', () => {
-    expect(SUGGEST_HOME_CAP).toBe(12);
-    expect(SUGGEST_HOME_CAP % 2 + SUGGEST_HOME_CAP % 3 + SUGGEST_HOME_CAP % 4 + SUGGEST_HOME_CAP % 6).toBe(0);
+  it('trần 6 món (chia đều 2/3/6 cột)', () => {
+    expect(SUGGEST_HOME_CAP).toBe(6);
+    expect(SUGGEST_HOME_CAP % 2 + SUGGEST_HOME_CAP % 3 + SUGGEST_HOME_CAP % 6).toBe(0);
   });
-  it('đã tải 168 món thì chỉ trả 12 và không tải thêm', () => {
-    expect(suggestHomeSlice(n(168), true)).toEqual({ items: n(12), fill: false });
+  it('đã tải 168 món thì chỉ trả 6 và không tải thêm', () => {
+    expect(suggestHomeSlice(n(168), true)).toEqual({ items: n(6), fill: false });
   });
-  it('đúng 12 món còn trang sau: không tải thêm', () => {
-    expect(suggestHomeSlice(n(12), true).fill).toBe(false);
+  it('đúng 6 món còn trang sau: không tải thêm', () => {
+    expect(suggestHomeSlice(n(6), true).fill).toBe(false);
   });
   it('kệ trên chiếm gần hết trang đầu: thiếu món mà còn trang sau thì tải tiếp ngầm', () => {
     expect(suggestHomeSlice(n(5), true)).toEqual({ items: n(5), fill: true });

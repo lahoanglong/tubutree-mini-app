@@ -106,7 +106,7 @@ describe('SuggestFeed (web): "Gợi ý cho bạn", một lưới cuối Trang ch
     mocks.get.mockImplementation(async () => page(cards(1, 120), { limit: 120, total: 240 }));
     const c = await mount();
     expect(tiles(c)).toHaveLength(SUGGEST_HOME_CAP);
-    expect(SUGGEST_HOME_CAP).toBeLessThanOrEqual(12);
+    expect(SUGGEST_HOME_CAP).toBeLessThanOrEqual(6);
     expect(c.textContent).not.toContain('Bạn đã xem hết gợi ý hôm nay');
     expect(button(c, 'Xem thêm')).toBeNull();
     click(button(c, 'Khám phá tất cả (240 sản phẩm)'));

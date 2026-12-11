@@ -788,7 +788,7 @@ test.describe('Web khách: Trang chủ — chấm đỏ Ưu đãi, Cộng đồn
   test('chưa điểm danh + mã sắp hết hạn: có chấm đỏ và đúng thẻ chen của ngày (lẻ khối Cộng đồng, chẵn Chẩn đoán tổ ấm); mở Ưu đãi rồi tab Mã của tôi thì còn chấm vì chưa điểm danh', async ({ page, api }) => {
     await login(page, api);
     mockHomeEngagement(api, { checkedIn: false, expiringInDays: 2 });
-    // Lưới Gợi ý chỉ chen thẻ khi có từ HOME_INTERLEAVE_AFTER (8) thẻ: mock mặc định của mockHome chỉ có một món nên không thẻ chen nào hiện.
+    // Lưới Gợi ý chỉ chen thẻ khi có từ HOME_INTERLEAVE_AFTER (4) thẻ: mock mặc định của mockHome chỉ có một món nên không thẻ chen nào hiện.
     api.get('/products', ({ call }) => {
       if (call.query.get('sort') === 'best_seller_30d') return pageOf(BEST_SELLERS, BEST_SELLERS.length, 1, 12);
       const grid = Array.from({ length: 10 }, (_, i) => product(31 + i, { name: `Gợi ý lưới ${i + 1}` }));

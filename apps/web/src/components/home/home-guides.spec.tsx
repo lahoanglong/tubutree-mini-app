@@ -13,6 +13,9 @@ import { HOME_GUIDES_COUNT, HomeGuides } from './home-guides';
 
 const article = (n: number) => ({ slug: `bai-${n}`, title: `Bài viết ${n}`, description: 'Mô tả', coverImage: null, coverAlt: null, publishedAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', topic: null });
 let mounted: Rendered | null = null;
+const setWide = (wide: boolean) => {
+  window.matchMedia = ((query: string) => ({ matches: wide && query.includes('min-width: 768px'), media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
+};
 const mount = async () => {
   mounted = render(
     <QueryClientProvider client={newTestClient()}>
@@ -22,7 +25,10 @@ const mount = async () => {
   await flush(10);
   return mounted.container;
 };
-beforeEach(() => mocks.get.mockReset().mockResolvedValue({ data: Array.from({ length: 6 }, (_, i) => article(i + 1)), meta: { page: 1, limit: 4, total: 6 } }));
+beforeEach(() => {
+  setWide(true);
+  mocks.get.mockReset().mockResolvedValue({ data: Array.from({ length: 6 }, (_, i) => article(i + 1)), meta: { page: 1, limit: 4, total: 6 } });
+});
 afterEach(() => {
   mounted?.unmount();
   mounted = null;
@@ -38,6 +44,12 @@ describe('HomeGuides (Cẩm nang ngay trên Trang chủ)', () => {
     expect(c.querySelector('section[aria-label="Cẩm nang Sống Xanh"]')).not.toBeNull();
     expect(c.querySelector('a[href="/cam-nang"]')).not.toBeNull();
     expect(c.querySelector('a[href="/cam-nang/bai-1"]')).not.toBeNull();
+  });
+  it('điện thoại (dưới md) chỉ vẽ một hàng hai bài để Trang chủ nhẹ nút DOM', async () => {
+    setWide(false);
+    const c = await mount();
+    expect(c.querySelectorAll('[data-testid="article-card"]')).toHaveLength(2);
+    expect(c.querySelector('a[href="/cam-nang"]')).not.toBeNull();
   });
   it('chưa có bài đã đăng: không vẽ gì (không tiêu đề trên khoảng trống)', async () => {
     mocks.get.mockResolvedValue({ data: [], meta: { page: 1, limit: 4, total: 0 } });

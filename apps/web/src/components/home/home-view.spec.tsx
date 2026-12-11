@@ -42,7 +42,7 @@ const card = (id: string, name: string) => ({ id, slug: id, brand: 'Tubu', name,
 const PAGE = (items: ReturnType<typeof card>[]) => ({ data: items, meta: { page: 1, limit: 6, total: items.length } });
 /** Ba món bán chạy (kệ Bán chạy nhất chỉ hiện từ 3 món), khác slug với Giờ vàng và lưới gợi ý. */
 const BEST = () => PAGE([card('bs1', 'Hạng nhất A'), card('bs2', 'Hạng nhì B'), card('bs3', 'Hạng ba C')]);
-/** Mười hai thẻ gợi ý: đủ để thẻ chen (sau 8 thẻ đầu) xuất hiện trong lưới. */
+/** Mười hai thẻ gợi ý: đủ để thẻ chen (sau 4 thẻ đầu) xuất hiện trong lưới. */
 const SUGGEST_PAGE = () => PAGE(Array.from({ length: 12 }, (_, i) => card(`g${i + 1}`, `Gợi ý số ${i + 1}`)));
 const CATEGORIES = [{ id: 'c-goi', parentId: null, name: 'Dầu gội', slug: 'dau-goi', image: null, sortOrder: 1, productCount: 4, children: [] }];
 
@@ -267,7 +267,7 @@ describe('HomeView — nội dung các khối', () => {
 
   const suggestItems = (c: HTMLElement) => Array.from(region(c, 'Gợi ý cho bạn')!.querySelectorAll<HTMLElement>('[data-testid="catalog-grid"] > li'));
 
-  it('ngày chẵn: Chẩn đoán tổ ấm KHÔNG còn chen trong lưới Gợi ý (đã thành khối Game riêng), thẻ chen vẫn đứng sau 8 thẻ đầu, trải hết bề ngang', async () => {
+  it('ngày chẵn: Chẩn đoán tổ ấm KHÔNG còn chen trong lưới Gợi ý (đã thành khối Game riêng), thẻ chen vẫn đứng sau 4 thẻ đầu, trải hết bề ngang', async () => {
     const c = await mount(<HomeView initial={{ suggest: SUGGEST_PAGE(), suggestSeed: '20261102' }} />);
     expect(blockOrder(c)).not.toContain('quiz');
     const feed = region(c, 'Gợi ý cho bạn')!;

@@ -241,17 +241,17 @@ describe('SuggestFeed: "Gợi ý cho bạn", một lưới 2 cột cuối Trang 
   describe('thẻ chen (dải Góc Xanh)', () => {
     const chen = <section aria-label="Thẻ chen">chen</section>;
 
-    it('đủ 8 thẻ trở lên: thẻ chen nằm TRONG lưới, ngay sau thẻ thứ 8 (hết hàng thứ tư của lưới 2 cột)', async () => {
+    it('đủ 4 thẻ trở lên: thẻ chen nằm TRONG lưới, ngay sau thẻ thứ 4 (hết hàng thứ hai của lưới 2 cột)', async () => {
       mocks.fetchCatalog.mockResolvedValue(page(cards(1, 12)));
       mount(new Set(), newClient(), chen);
       const slot = await screen.findByTestId('suggest-interleave');
       expect(screen.getByTestId('catalog-grid')).toContainElement(slot);
-      expect(Array.from(slot.parentElement!.children).indexOf(slot)).toBe(8);
+      expect(Array.from(slot.parentElement!.children).indexOf(slot)).toBe(4);
       expect(screen.getAllByRole('region', { name: 'Thẻ chen' })).toHaveLength(1);
     });
 
-    it('lưới dưới 8 thẻ: không chen, không có thẻ chen nào trên trang', async () => {
-      mocks.fetchCatalog.mockResolvedValue(page(cards(1, 5)));
+    it('lưới dưới 4 thẻ: không chen, không có thẻ chen nào trên trang', async () => {
+      mocks.fetchCatalog.mockResolvedValue(page(cards(1, 3)));
       mount(new Set(), newClient(), chen);
       await screen.findByTestId('catalog-grid');
       expect(screen.queryByTestId('suggest-interleave')).toBeNull();

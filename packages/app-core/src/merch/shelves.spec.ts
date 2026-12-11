@@ -69,7 +69,7 @@ describe('SHELVES: luật của sổ kệ', () => {
     expect(row('home.purchased')).toEqual(['rail', 8, 1, 2, '/orders']);
     expect(row('home.combos')).toEqual(['rail', 4, 2, 3, '/gift-combos']);
     expect(row('home.bestSellers')).toEqual(['rail', 10, 3, 4, '/best-sellers']);
-    expect(row('home.suggest')).toEqual(['feed', 12, 4, 6, '/browse']);
+    expect(row('home.suggest')).toEqual(['feed', 6, 4, 6, '/browse']);
     expect(shelf('offers.flash').maxItems).toBe(4);
     expect(shelf('pdp.combos').maxItems).toBe(2);
     expect(shelf('pdp.addons').maxItems).toBe(3);

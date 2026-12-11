@@ -5,6 +5,7 @@ import { fetchArticlePage } from '@tubutree/app-core/api/articles';
 import { HOME_GUIDES_COUNT } from '@tubutree/app-core/home-layout';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { coreHttp } from '@/lib/core-http';
+import { MD_UP, useMediaQuery } from '@/lib/use-media-query';
 import { ArticleCard } from '@/components/articles/article-card';
 import { SectionHeader } from '@/components/mini';
 import { GUIDE_PATH } from '@/lib/articles';
@@ -12,7 +13,7 @@ import { GUIDE_PATH } from '@/lib/articles';
 export { HOME_GUIDES_COUNT };
 
 /**
- * Cẩm nang Sống Xanh ngay trên Trang chủ: `HOME_GUIDES_COUNT` bài mới nhất, ảnh 16:9 (điện thoại và md lưới hai cột như Mini App, từ lg bốn cột) và nút "Xem tất cả" tới /cam-nang.
+ * Cẩm nang Sống Xanh ngay trên Trang chủ: `HOME_GUIDES_COUNT` bài mới nhất (điện thoại hai bài), ảnh 16:9 (lưới hai cột, từ lg bốn cột) và nút "Xem tất cả" tới /cam-nang.
  * Chưa có bài đã đăng hay lỗi tải thì không vẽ gì (không để tiêu đề trên khoảng trống). Nằm dưới màn đầu, tải lười như lưới Gợi ý.
  */
 export function HomeGuides() {
@@ -23,7 +24,9 @@ export function HomeGuides() {
     staleTime: 5 * 60_000,
     retry: false,
   });
-  const items = (q.data?.data ?? []).slice(0, HOME_GUIDES_COUNT);
+  // Điện thoại chỉ vẽ một hàng hai bài: giữ số nút DOM của Trang chủ dưới trần E2E; từ md đủ `HOME_GUIDES_COUNT` bài.
+  const wide = useMediaQuery(MD_UP);
+  const items = (q.data?.data ?? []).slice(0, wide ? HOME_GUIDES_COUNT : 2);
   if (items.length === 0) return null;
   const title = fillCopy('guide.homeTitle');
   return (

@@ -5,9 +5,9 @@ export const SUGGEST_MAX = 100;
 export const SUGGEST_MAX_DESKTOP = 48;
 /**
  * Trang chủ (Mini App và web, kiểu sàn: kệ ngắn rồi lối vào cửa hàng): lưới Gợi ý dừng cứng ở chừng này món ở MỌI khổ, không cuộn tải thêm.
- * 12 chia đều lưới 2/3/4/6 cột. Hết thì một nút dẫn vào trang sản phẩm, kèm số món thật của cửa hàng.
+ * 6 chia đều lưới 2/3/6 cột (ba hàng ở điện thoại), giữ số nút DOM của Trang chủ web dưới trần E2E. Hết thì một nút dẫn vào trang sản phẩm, kèm số món thật của cửa hàng.
  */
-export const SUGGEST_HOME_CAP = 12;
+export const SUGGEST_HOME_CAP = 6;
 
 /**
  * Lưới Gợi ý của Trang chủ từ các món đã tải (đã bỏ món của kệ trên): cắt ở `SUGGEST_HOME_CAP`. `fill` = chưa đủ trần mà máy chủ còn trang sau,
