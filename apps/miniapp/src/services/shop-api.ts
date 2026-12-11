@@ -332,7 +332,7 @@ export interface PublicConfig {
    * và số tháng điểm thường có hạn. Thiếu khi API cũ; hai trường sau thiếu khi API chưa phát hành bản có chúng.
    * `tierMultipliers`/`tierNames`: hệ số điểm và tên theo id hạng (cùng nguồn /loyalty/preview) để PDP tính số điểm theo hạng của khách.
    */
-  loyalty?: { earnPct?: number; marketplaceEarnPct?: number; marketplaceClaimEnabled?: boolean; marketplaceClaimMaxAgeDays?: number; vndPerPoint: number; vndPerPointRedeem: number; maxRedeemPct?: number; pointExpireMonths?: number; tierMultipliers?: Record<string, number>; tierNames?: Record<string, string> };
+  loyalty?: { earnPct?: number; marketplaceEarnPct?: number; marketplaceClaimEnabled?: boolean; marketplaceClaimMaxAgeDays?: number; externalPendingDays?: number; vndPerPoint: number; vndPerPointRedeem: number; maxRedeemPct?: number; pointExpireMonths?: number; tierMultipliers?: Record<string, number>; tierNames?: Record<string, string> };
   /** AI tư vấn đang bật VÀ có provider dùng được (công tắc tắt khẩn cấp ở API). Thiếu khi API cũ → coi như tắt, ẩn lối vào. */
   aiAdvisorEnabled?: boolean;
   zoneCards?: { key: 'food' | 'gifts'; slug: string }[];

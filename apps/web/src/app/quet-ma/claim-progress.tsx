@@ -1,10 +1,8 @@
 import { Check } from 'lucide-react';
+import { MARKETPLACE_SCAN_COPY, claimProgressSteps } from '@tubutree/app-core/marketplace-scan-guide';
 
-/** Câu bước 2: số ngày giữ lấy từ cấu hình công khai (`loyalty.externalPendingDays`); API cũ chưa gửi thì không hứa con số. */
-export function claimProgressSteps(pendingDays: number | null | undefined): readonly [string, string, string] {
-  const days = typeof pendingDays === 'number' && Number.isInteger(pendingDays) && pendingDays > 0 ? pendingDays : null;
-  return ['Gửi mã', days ? `Chờ giao + giữ ${days} ngày` : 'Chờ giao + đối soát', 'Cộng Điểm Xanh'];
-}
+// Chữ 3 bước dùng chung với Mini App (`pages/external-points.tsx`).
+export { claimProgressSteps };
 
 /**
  * Tiến trình 3 bước của một yêu cầu tích điểm đơn sàn, hiện trong thẻ kết quả sau khi gửi mã: bước 1 xong, bước 2 đang chờ (`aria-current`).
@@ -13,7 +11,7 @@ export function claimProgressSteps(pendingDays: number | null | undefined): read
 export function ClaimProgress({ pendingDays }: { pendingDays: number | null | undefined }) {
   const steps = claimProgressSteps(pendingDays);
   return (
-    <ol data-testid="claim-progress" aria-label="Tiến trình tích điểm" className="mt-3 grid grid-cols-3 gap-1.5 text-caption">
+    <ol data-testid="claim-progress" aria-label={MARKETPLACE_SCAN_COPY.progressAria} className="mt-3 grid grid-cols-3 gap-1.5 text-caption">
       {steps.map((label, i) => {
         const done = i === 0;
         const current = i === 1;
@@ -28,7 +26,7 @@ export function ClaimProgress({ pendingDays }: { pendingDays: number | null | un
               {done ? <Check className="h-3.5 w-3.5" /> : i + 1}
             </span>
             <span className={`break-words leading-tight ${current ? 'font-semibold text-stone-900' : done ? 'text-stone-700' : 'text-stone-600'}`}>
-              {done ? <span className="sr-only">Đã xong: </span> : null}
+              {done ? <span className="sr-only">{MARKETPLACE_SCAN_COPY.progressDone}</span> : null}
               {label}
             </span>
           </li>

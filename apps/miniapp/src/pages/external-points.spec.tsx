@@ -263,6 +263,39 @@ describe('Trang Tích điểm đơn sàn', () => {
     expect(await screen.findByText('Bạn chưa tích điểm đơn sàn nào.')).toBeInTheDocument();
   });
 
+  it('lịch sử trống (R36): một câu tình trạng + một câu việc kế tiếp, không thêm nút', async () => {
+    renderPage();
+    const empty = await screen.findByTestId('claim-history-empty');
+    expect(empty).toHaveTextContent('Bạn chưa tích điểm đơn sàn nào.');
+    expect(empty).toHaveTextContent('Quét mã vận đơn trên gói hàng sàn ở phía trên.');
+    expect(empty.querySelectorAll('button, a, [role="button"]')).toHaveLength(0);
+  });
+
+  it('gửi mã xong (R36): thẻ kết quả có 3 bước Gửi mã → Chờ giao + giữ N ngày → Cộng Điểm Xanh, bước 2 là bước hiện tại', async () => {
+    mocks.getPublicConfig.mockResolvedValue({ loyalty: { ...LOYALTY, externalPendingDays: 14 } });
+    mocks.submitExternalClaim.mockResolvedValue({
+      status: 'CLAIMED', claimId: 'c1', channel: 'Shopee', maskedCode: 'SPX***789', points: 1250,
+      expectedCreditAt: futureIso(), message: 'ok',
+    });
+    renderPage();
+    fireEvent.change(await screen.findByLabelText('Hoặc nhập mã vận đơn'), { target: { value: 'spxvn123456789' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tích điểm' }));
+    await screen.findByTestId('claim-result');
+    const steps = [...screen.getByTestId('claim-progress').querySelectorAll('li')];
+    expect(steps.map((li) => li.textContent)).toEqual(['Đã xong: Gửi mã', '2Chờ giao + giữ 14 ngày', '3Cộng Điểm Xanh']);
+    expect(steps.map((li) => li.getAttribute('aria-current'))).toEqual([null, 'step', null]);
+    expect(screen.getByTestId('claim-progress').querySelectorAll('button, a')).toHaveLength(0);
+  });
+
+  it('đang tìm đơn (SEARCHING): chưa có tiến trình 3 bước', async () => {
+    mocks.submitExternalClaim.mockResolvedValue({ status: 'SEARCHING', channel: null, maskedCode: 'SPX***789', points: null, message: 'ok' });
+    renderPage();
+    fireEvent.change(await screen.findByLabelText('Hoặc nhập mã vận đơn'), { target: { value: 'spxvn123456789' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tích điểm' }));
+    await screen.findByTestId('claim-result');
+    expect(screen.queryByTestId('claim-progress')).toBeNull();
+  });
+
   it('gửi mã thành công: hiện sàn, điểm chờ và mốc dự kiến, tải lại danh sách', async () => {
     const future = futureIso();
     mocks.submitExternalClaim.mockResolvedValue({
