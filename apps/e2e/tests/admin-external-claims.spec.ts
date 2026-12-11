@@ -43,6 +43,25 @@ function mockAdminSession(api: MockApi) {
   api.get('/admin/customer-refunds', { data: [], meta: { page: 1, limit: 1, total: 0 } });
   // GET /admin/config?category= trả object {khoá: giá trị}; băng "tính năng đang tắt" đọc cờ từ đây.
   api.get('/admin/config', { 'loyalty.marketplace_claim_enabled': true });
+  api.get('/admin/external-claims/readiness', {
+    claimEnabled: true,
+    earnPct: 5,
+    pendingDays: 14,
+    marketplaceOrders: 594,
+    lastSyncedAt: '2026-12-11T05:00:00.000Z',
+    reviewCount: 0,
+    staffMapCount: 1,
+    mssZaloEnabled: false,
+    mssConfigured: true,
+    checks: [
+      { key: 'pancake_sync', ok: true, blocking: true },
+      { key: 'sync_fresh', ok: true, blocking: true },
+      { key: 'earn_pct', ok: true, blocking: true },
+      { key: 'staff_map', ok: true, blocking: false },
+      { key: 'review_backlog', ok: true, blocking: false },
+    ],
+    ready: true,
+  });
 }
 
 function claim(over: Partial<AdminExternalClaimRow> & Pick<AdminExternalClaimRow, 'id' | 'maskedCode'>): AdminExternalClaimRow {
