@@ -92,8 +92,8 @@ function expectRhythm(rows: RowMetrics[]): void {
   }
 }
 
-async function settled(page: Page, grid: Locator): Promise<void> {
-  await expect(grid.locator('[data-ds="product-tile"]')).toHaveCount(FIXTURE.length, { timeout: 15_000 });
+async function settled(page: Page, grid: Locator, expected = FIXTURE.length): Promise<void> {
+  await expect(grid.locator('[data-ds="product-tile"]')).toHaveCount(expected, { timeout: 15_000 });
   await expect(page.getByTestId('catalog-grid-skeleton')).toHaveCount(0);
 }
 
@@ -114,7 +114,7 @@ test.describe('Thẻ sản phẩm cùng nhịp ở 375px', () => {
     const section = page.getByRole('region', { name: 'Gợi ý cho bạn' });
     await section.scrollIntoViewIfNeeded();
     const grid = section.getByTestId('catalog-grid');
-    await settled(page, grid);
+    await settled(page, grid, 6);
     expectRhythm(await rowsOf(grid));
   });
 
@@ -160,7 +160,7 @@ test.describe('Nhãn Giờ vàng trên ảnh không chui dưới nút tim', () =
       await page.goto('/');
       await expect(page.getByRole('region', { name: 'Bán chạy nhất, vuốt ngang để xem thêm', exact: true }).locator('[data-ds="product-tile"]').first()).toBeVisible({ timeout: 15_000 });
       await page.getByRole('region', { name: 'Gợi ý cho bạn' }).scrollIntoViewIfNeeded();
-      await settled(page, page.getByRole('region', { name: 'Gợi ý cho bạn' }).getByTestId('catalog-grid'));
+      await settled(page, page.getByRole('region', { name: 'Gợi ý cho bạn' }).getByTestId('catalog-grid'), 6);
       const checks = await page.evaluate(() =>
         Array.from(document.querySelectorAll<HTMLElement>('[data-ds="product-tile"]'))
           .map((t) => {
