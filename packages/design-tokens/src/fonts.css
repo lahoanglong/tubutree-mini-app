@@ -5,6 +5,9 @@
    Cần thêm tính năng (vd `font-variant-numeric: slashed-zero` → `zero`): lấy tệp đầy đủ ở commit 0d518f283 rồi cắt lại, thêm tag vào --layout-features:
      pyftsubset inter-400.woff2 --unicodes='*' --flavor=woff2 --output-file=inter-400.woff2 \
        --layout-features='kern,calt,locl,ccmp,mark,mkmk,liga,clig,rlig,rvrn,tnum,pnum,case'
+   R37: cả sáu tệp còn bỏ hint (prep, gasp), bảng STAT/DSIG và tên phụ (giữ name ID 1,2,3,4,6): −1 KB, cùng glyph và cùng kerning:
+     pyftsubset <tệp>.woff2 --unicodes='*' --glyphs='*' --layout-features='*' --name-IDs='1,2,3,4,6' --no-hinting --drop-tables+=STAT,gasp,prep,DSIG \
+       --notdef-outline --no-legacy-kern --flavor=woff2 --output-file=<tệp>.woff2
    fonts.spec.ts chặn CSS/TSX bật tính năng ngoài danh sách đó. */
 @font-face {
   font-family: 'Fraunces';
