@@ -5,6 +5,10 @@ import { articleCover, articlePath, type ArticleSummary } from '@/lib/articles';
 import { formatDate } from '@/lib/format-date';
 import { ArticleImage } from './article-image';
 
+/** Kích thước gốc ảnh bìa bài (16:9); `height: auto` + aspect-ratio giữ khung, thuộc tính chỉ để trình duyệt biết tỉ lệ trước khi ảnh về. */
+const COVER_W = 1200;
+const COVER_H = 675;
+
 const CLAMP = (lines: number) => ({ display: '-webkit-box', WebkitLineClamp: lines, WebkitBoxOrient: 'vertical' as const, overflow: 'hidden' });
 
 /**
@@ -21,7 +25,9 @@ export function ArticleCard({ article: a, compact = false, featured = false, pri
       loading={priority ? 'eager' : 'lazy'}
       fetchPriority={priority ? 'high' : undefined}
       decoding="async"
-      style={{ display: 'block', width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 'var(--radius-media)', background: 'var(--color-bg-media)' }}
+      width={COVER_W}
+      height={COVER_H}
+      style={{ display: 'block', width: '100%', height: 'auto', aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 'var(--radius-media)', background: 'var(--color-bg-media)' }}
     />
   ) : (
     <div aria-hidden="true" style={{ width: '100%', aspectRatio: '16 / 9', borderRadius: 'var(--radius-media)', background: 'var(--color-bg-cover)' }} />

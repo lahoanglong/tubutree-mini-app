@@ -65,3 +65,66 @@ Kết luận trung thực: lab đã gần trần (FCP 1,36 s đồng đều, CLS
 - `pnpm lint:parity` xanh; `tsc --noEmit` web sạch; eslint file đã chạm sạch.
 - vitest web (lib, components/mini, product-gallery, home, shop-page, campaign, catalog): 364 file, 4860 qua, 0 đỏ.
 - Mini App không đổi (chỉ `apps/web`) nên không chạy `bundle-budget` Mini.
+
+# R45b – Đo lại sau R45 (12/12)
+
+## Cách đo
+- Chủ cho phép đọc PROD qua proxy (12/12). Proxy mới chỉ-đọc: chỉ chuyển GET tới API PROD, nhớ đệm; OPTIONS trả tại chỗ; POST/PUT/PATCH/DELETE bị chặn 405, không chuyển (49 lượt POST của trang, đều bị chặn). Không đăng nhập, không đặt đơn. 136 lượt GET (131 URL khác nhau) tới API PROD, sau đó đọc từ bộ nhớ đệm.
+- Build local `next build` + `next start`, mọi biến Pixel/FB để trống. Đã kiểm HTML cả 5 trang: 0 chỗ có `fbq` / `connect.facebook.net`. Không chạy Lighthouse vào domain PROD.
+- Lighthouse 13 mobile (mặc định), chỉ Performance, 3 lần mỗi trang, lấy trung vị. Slug mẫu: `nuoc-rua-chen-fuwa3e-500ml-185d77`, `thong-gio-va-bao-ho-khi-don-dep` (slug R44 không còn ghi lại; dữ liệu PROD hôm nay cũng khác hôm R44, nên số tuyệt đối không so thẳng với bảng R44).
+
+## Sau R45 (HEAD b45c2bbae)
+| Trang | Điểm | FCP ms | LCP ms (3 lần) | CLS | TBT ms | JS KB | Ảnh KB | Tổng KB |
+|---|---:|---:|---|---:|---:|---:|---:|---:|
+| `/` | 79 | 1357 | 5591 (5432/5594/5591) | 0 | 15 | 996 | **302** | 1654 |
+| `/san-pham` | 86 | 1363 | 4172 (4696/4172/3824) | 0 | 0 | 770 | 102 | 1120 |
+| `/san-pham/[slug]` | 89 | 1509 | 3678 (3516/5879/3678) | 0 | 9 | 574 | 1532 | 2335 |
+| `/cam-nang` | 81 | 1356 | 5051 (5051/5887/4981) | 0 | 0 | 445 | 498 | 1159 |
+| `/cam-nang/[slug]` | 100 | 1357 | 1357 | 0 | 0 | 435 | 51 | 667 |
+
+## So sánh A/B cùng ngày, cùng dữ liệu (bản trước R45 = chỉ `image-src.ts` cũ)
+| Trang | Bản | Điểm | LCP ms (3 lần) | Ảnh KB | Tổng KB |
+|---|---|---:|---|---:|---:|
+| `/` | trước R45 | 84 | 4498 (3759/5617/4498) | 1283 | 2634 |
+| `/` | sau R45 | 79 | 5591 (5432/5594/5591) | **302** | **1654** |
+| `/san-pham` | trước R45 | 83 | 4683 (4540/4683/5005) | 102 | 1119 |
+| `/san-pham` | sau R45 | 86 | 4172 (4696/4172/3824) | 102 | 1120 |
+
+## Kết luận trung thực
+- Byte ảnh Trang chủ giảm **981 KB** (1283 → 302), tổng trang −980 KB: R45 đạt mục tiêu giảm byte. `/san-pham` không đổi byte (đúng: R45 không chạm).
+- LCP lab hôm nay 3,5–5,9 s, cao hơn hẳn R44 (1,6–1,9 s) ở CẢ bản trước và sau R45, và dao động 2 s giữa các lần của cùng một bản (cả `/san-pham`, nơi R45 không đổi gì). Nguyên nhân khả dĩ: hôm nay trang kéo thêm ảnh Shopee thật từ CDN ngoài internet (không qua proxy), nên mô phỏng chịu độ trễ mạng thật. Chênh LCP trước/sau R45 nằm trong nhiễu: KHÔNG kết luận R45 làm LCP tốt hơn hay xấu đi. Điểm `/` 84 → 79 cũng nằm trong khoảng nhiễu này (LCP trước R45 có lần 5617 ms, sau R45 5432–5594 ms).
+- CLS 0 và TBT ≤ 15 ms ở cả 5 trang; Cẩm nang chi tiết 100 điểm.
+- Việc đề xuất đợt sau nếu muốn LCP chắc chắn: đo lại trên máy có mạng ổn định hoặc đặt ảnh Shopee qua proxy cục bộ để loại nhiễu mạng.
+
+# R48 – Ổn định LCP `/cam-nang` (12/12)
+
+## Nguyên nhân
+- Trang `/cam-nang` có bài nổi bật (ảnh LCP) + lưới bên dưới. Lưới đặt `priority` cho 2 thẻ đầu, nên HTML có 3 ảnh `loading=eager fetchpriority=high` cùng lúc: 2 ảnh lưới tranh băng thông với ảnh LCP.
+- Ảnh thẻ chưa khai `width`/`height` (chỉ có `aspect-ratio`).
+
+## Đã làm (web only, 0 đổi giao diện)
+- `article-list.tsx`: chỉ ảnh đầu danh sách mới `priority`, và chỉ khi trang KHÔNG có bài nổi bật (tìm kiếm / chủ đề). Có bài nổi bật thì toàn bộ ảnh lưới tải lười, bài nổi bật là ảnh ưu tiên duy nhất.
+- `article-card.tsx`: ảnh bìa khai `width=1200 height=675` + `height:auto` (khung vẫn 16:9 theo `aspect-ratio`).
+- HTML sau sửa: đúng 1 ảnh `fetchpriority=high`, đúng 1 `<link rel=preload as=image>` (React tự thêm, cùng ảnh hero); ảnh lưới `loading=lazy`.
+- KHÔNG thêm `srcset`/`sizes` cho ảnh bìa: ảnh nằm ở `wp-content` của blog, chưa có bản thu nhỏ đã kiểm chứng; đoán đường dẫn bản nhỏ có thể gãy ảnh. Để đợt sau nếu chủ muốn tạo bản 640w.
+- Spec mới `cam-nang/article-list.lcp.spec.tsx` (3 ca: có bài nổi bật 0 ảnh ưu tiên, không có thì đúng 1, kích thước + khung 16:9).
+
+## Cách đo (cùng điều kiện R45b)
+- Chủ đã cho phép đọc PROD qua proxy chỉ-GET (12/12); proxy chặn POST/PUT/PATCH/DELETE (405), không đăng nhập, không đặt đơn. Lighthouse chỉ vào `localhost` (build local), không vào domain PROD.
+- Build `next build` + `next start`, biến Pixel/FB trống; HTML kiểm: 0 chỗ có `fbq` / `connect.facebook.net` (cả bản trước và sau).
+- Lighthouse 13.6.0 mobile, chỉ Performance, 3 lần mỗi bản, cùng ngày, cùng dữ liệu, cùng proxy. Trước = HEAD ad9166261, sau = HEAD + R48.
+
+## Số đo `/cam-nang`
+| Bản | Điểm | FCP ms | LCP ms (3 lần) | CLS | TBT ms | Số ảnh / KB | Tổng KB |
+|---|---:|---:|---|---:|---:|---|---:|
+| trước R48 | 78 | 1354 | **5943** (5942/5943/5948) | 0 | 0 | 9 / 499 | 1163 |
+| sau R48 | 83 | 1357 | **4752** (3746/4752/5649) | 0 | 0 | 9 / 499 | 1163 |
+
+## Kết luận trung thực
+- Trung vị LCP 5943 → 4752 ms (−1,2 s), điểm 78 → 83. Nhưng bản sau dao động 3,7–5,6 s giữa 3 lần, còn bản trước đều 5,94 s: 3 lần chưa đủ để nói chắc mức cải thiện; hướng (giảm tranh băng thông) khớp cơ chế. Số byte ảnh không đổi (9 ảnh, 499 KB): lợi ích là thứ tự tải, không phải dung lượng.
+- FCP, CLS, TBT không đổi. LCP tuyệt đối vẫn cao hơn R44 (1,6–3,4 s) vì hôm nay lab đang nhiễu (xem R45b).
+
+## Gate R48
+- `pnpm lint:parity` xanh; `tsc --noEmit` web exit 0; eslint 3 file chạm sạch.
+- vitest web (`app/cam-nang`, `components/articles`, `components/home`): 57 file, 647 qua, 0 đỏ.
+- `web-budget.cjs`: cả 6 route trong ngưỡng (`/thanh-toan` 340.312 / 340.600).

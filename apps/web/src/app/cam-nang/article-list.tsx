@@ -42,6 +42,7 @@ export function ArticleList({ initial, topic, q, skipFirst = 0 }: { initial: Art
     staleTime: STALE_MS,
     retry: false,
   });
+  // LCP: ảnh ưu tiên duy nhất của trang là bài nổi bật (skipFirst > 0) hoặc, khi không có bài nổi bật, ảnh đầu danh sách; các ảnh còn lại tải lười để không tranh băng thông với ảnh LCP.
   const noMatch = q && last && !last.isPending && !last.isError && pages === 1 && items.length === 0;
   if (noMatch) {
     return (
@@ -56,7 +57,7 @@ export function ArticleList({ initial, topic, q, skipFirst = 0 }: { initial: Art
       <ul role="list" className={ARTICLE_GRID} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {items.map((a, i) => (
           <li key={a.slug}>
-            <ArticleCard article={a} priority={i < 2} commentCount={countsQ.data?.[a.slug] ?? 0} />
+            <ArticleCard article={a} priority={skipFirst === 0 && i === 0} commentCount={countsQ.data?.[a.slug] ?? 0} />
           </li>
         ))}
       </ul>
