@@ -1,4 +1,4 @@
-import { buildOrderConfirmEmail, maskEmail, ORDER_EMAIL_LINES_MAX, type OrderConfirmEmailInput } from './order-confirm-email';
+import { buildOrderConfirmEmail, maskEmail, orderEmailDedupeKey, ORDER_EMAIL_LINES_MAX, type OrderConfirmEmailInput } from './order-confirm-email';
 import { orderEmailRecipient } from './order-confirm-email.service';
 
 const BASE: OrderConfirmEmailInput = {
@@ -24,7 +24,7 @@ describe('E6 buildOrderConfirmEmail', () => {
       '- Nước giặt Fuwa3e 2L (Can) × 2',
       '- Túi vải × 1 (quà tặng)',
       'Tổng: 1.250.000₫',
-      'Thanh toán: Thanh toán khi nhận hàng (COD)',
+      'Thanh toán: Trả tiền khi nhận hàng',
       'Xem đơn: https://tubutree.com/tai-khoan/don-hang/TB8495',
       'Kết bạn Zalo Tubu Tree (0899149229) để nhận Bill & theo dõi đơn miễn phí: https://zalo.me/0899149229',
       'Email tự động từ Tubu Tree, không cần trả lời.',
@@ -60,6 +60,21 @@ describe('E6 buildOrderConfirmEmail', () => {
     expect(waiting).toContain('Thanh toán: Chuyển khoản');
   });
 
+  it('chuyển khoản chưa trả: ghi hạn chuyển theo giờ cấu hình; không có hạn thì không ghi; đã trả thì không nhắc hạn', () => {
+    const withTtl = buildOrderConfirmEmail({ ...BASE, paymentMethod: 'BANK_TRANSFER', transferWithinHours: 24 });
+    expect(withTtl.text).toContain('Bạn chuyển trong vòng 24 giờ nhé, quá hạn đơn sẽ tự huỷ.');
+    expect(withTtl.html).toContain('trong vòng 24 giờ');
+    expect(buildOrderConfirmEmail({ ...BASE, paymentMethod: 'BANK_TRANSFER' }).text).not.toContain('trong vòng');
+    expect(buildOrderConfirmEmail({ ...BASE, paymentMethod: 'BANK_TRANSFER', paid: true, transferWithinHours: 24 }).text).not.toContain('trong vòng');
+  });
+
+  it('nhãn cách trả: COD là "Trả tiền khi nhận hàng" (không chữ COD), XU là "Điểm Xanh" (không chữ Xu)', () => {
+    const cod = buildOrderConfirmEmail({ ...BASE, paymentMethod: 'COD' }).text;
+    expect(cod).toContain('Thanh toán: Trả tiền khi nhận hàng');
+    expect(cod).not.toContain('COD');
+    expect(buildOrderConfirmEmail({ ...BASE, paymentMethod: 'XU' }).text).toContain('Thanh toán: Điểm Xanh');
+  });
+
   it(`quá ${ORDER_EMAIL_LINES_MAX} món: ${ORDER_EMAIL_LINES_MAX} dòng rồi "và N sản phẩm khác"`, () => {
     const items = Array.from({ length: 13 }, (_, i) => ({ name: `Món ${i + 1}`, variant: null, quantity: 1, gift: false }));
     const m = buildOrderConfirmEmail({ ...BASE, items });
@@ -92,5 +107,30 @@ describe('orderEmailRecipient + maskEmail', () => {
     expect(maskEmail('lan.nguyen@example.com')).toBe('la•••@example.com');
     expect(maskEmail('a@b.vn')).toBe('a•••@b.vn');
     expect(maskEmail('khong-co-a-cong')).toBe('•••');
+  });
+});
+
+describe('R53 việc 9: email đang giao / đã huỷ', () => {
+  it('đang giao: tiêu đề + câu trạng thái đúng, không có dòng chờ chuyển khoản', () => {
+    const e = buildOrderConfirmEmail({ ...BASE, eventType: 'order.shipping', paymentMethod: 'BANK_TRANSFER', paid: false, transferWithinHours: 24 });
+    expect(e.subject).toBe('Đơn TB8495 đang trên đường giao');
+    expect(e.text).toContain('đang trên đường tới bạn');
+    expect(e.text).not.toContain('chuyển khoản');
+    expect(e.text).not.toContain('xác nhận đơn');
+  });
+
+  it('đã huỷ: tiêu đề + câu trạng thái đúng, không hứa giao hàng', () => {
+    const e = buildOrderConfirmEmail({ ...BASE, eventType: 'order.cancelled', paymentMethod: 'BANK_TRANSFER', paid: false, transferWithinHours: 24 });
+    expect(e.subject).toBe('Đơn TB8495 đã huỷ');
+    expect(e.text).toContain('đã được huỷ');
+    expect(e.text).not.toContain('chuyển khoản trong vòng');
+  });
+
+  it('khoá chống trùng: tin xác nhận một khoá mỗi đơn, đang giao và đã huỷ mỗi sự kiện một khoá', () => {
+    expect(orderEmailDedupeKey('TB1')).toBe('order-email:TB1');
+    expect(orderEmailDedupeKey('TB1', 'order.created')).toBe('order-email:TB1');
+    expect(orderEmailDedupeKey('TB1', 'order.payment_confirmed')).toBe('order-email:TB1');
+    expect(orderEmailDedupeKey('TB1', 'order.shipping')).toBe('order-email:TB1:order.shipping');
+    expect(orderEmailDedupeKey('TB1', 'order.cancelled')).toBe('order-email:TB1:order.cancelled');
   });
 });
