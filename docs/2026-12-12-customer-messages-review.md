@@ -179,3 +179,19 @@ Cách thử: chủ lấy userId của mình, ghi vào khoá allowlist ở tab C�
 
 ## 7. Gửi thử có hình (khi chủ duyệt chữ)
 Ảnh trong `/tmp/waves/tubu/msg-previews/` (14 tin × 2). Sau khi chủ chốt bản chữ: (1) áp bản đã duyệt vào MSS, (2) gửi thử qua công cụ gửi thử của MSS tới SĐT của chủ, kèm ảnh chụp, (3) mới bật cho khách.
+
+## 8. Nhắc chuyển khoản qua Zalo: đúng 1 lần, 2 giờ trước hạn huỷ (chủ đồng ý 12/12)
+Hạn huỷ đơn chờ tiền là 24 giờ (`orders.pending_payment_ttl_hours`, `orders/pending-payment-ttl.ts`), nên mốc nhắc là **22 giờ sau khi đặt**.
+Đã có sẵn, không viết thêm đường gửi mới (tránh khách nhận hai tin):
+- **Zalo, do MSS gửi:** trang MSS `/orders/pending-payment` có "Nhắc lần 2" với công tắc riêng, **mặc định TẮT**, đặt được sau 2-24 giờ và phải trước giờ quá hạn. Để được đúng ý chủ: bật **Nhắc lần 2 = 22 giờ**, quá hạn = 24 giờ, **tắt Nhắc lần 1** (chỉ một tin). Công tắc này là "cờ mặc định tắt" của việc này; phiên này không bật.
+- **Trong ứng dụng, do Tubu gửi:** `PendingPaymentExpiryCron.remindBeforeExpiry` đã nhắc đúng một lần ở 2 giờ trước hạn (mẫu `ORDER_PAYMENT_REMINDER`, đã viết lại ở mục 4.1) và tự bỏ qua đơn mà MSS đang lo nhắc, nên không gửi trùng.
+Điểm vướng ở MSS, cần phiên MSS làm: bộ kiểm chữ của MSS (`pending-payment/settings-rules.ts`) cấm nhắc tới "huỷ đơn" và dùng giọng "Dạ shop … anh/chị". Muốn có câu "sẽ tự huỷ sau khoảng 2 giờ" thì phải nới luật này riêng cho Nhắc lần 2 và đổi giọng sang Tubu Tree. MSS chỉ điền được `{ma_don}` và `{so_tien}`; tên khách và link đơn cần thêm ô điền mới (nếu không, bỏ dòng tên và dòng link khỏi bản đề xuất).
+
+| Tin | Hiện tại (Nhắc lần 2) | Đề xuất | Hình |
+|---|---|---|---|
+| Nhắc chuyển khoản 1 lần | Dạ shop nhắc lại giúp anh/chị: đơn TB20261212001 (350.000đ) vẫn đang chờ chuyển khoản ạ. | Chào Lan, Tubu Tree nhắc nhẹ: đơn TB20261212001 (350.000đ) vẫn đang chờ chuyển khoản. ⏎ Đơn sẽ tự huỷ sau khoảng 2 giờ nữa nếu Tubu Tree chưa nhận được tiền. ⏎ Xem mã chuyển khoản: tubutree.com/don/TB20261212001 | `11-nhac-truoc-han-truoc/-sau.png` |
+
+Chữ chờ chủ duyệt; chưa gửi tin thật.
+
+## 9. Bật OTP SĐT trên PROD
+Xem `/tmp/waves/tubu/otp-golive.md` (biến env, lệnh áp dụng, cách kiểm, cách tắt). MSS đã có route trong code `origin/master`; chưa xác nhận bản PROD MSS đã có, và công tắc MSS `tubu_login_otp_enabled` mặc định tắt.
