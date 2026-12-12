@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
+import { formatVnNumber } from '@tubutree/app-core/number-format';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   approveExternalPhotoClaim,
@@ -109,7 +111,7 @@ function PhotoClaimRow({ row: r, canAct, limits }: { row: AdminExternalPhotoClai
   const approve = async () => {
     const p = parseIntInput(points);
     if (p === null) return setError('Nhập số điểm (số nguyên lớn hơn 0).');
-    if (p > limits.hardCapPoints) return setError(`Số điểm vượt trần ${limits.hardCapPoints.toLocaleString('vi-VN')} điểm cho một đơn.`);
+    if (p > limits.hardCapPoints) return setError(`Số điểm vượt trần ${formatVnNumber(limits.hardCapPoints)} điểm cho một đơn.`);
     setBusy(true);
     setError(null);
     const body = { points: p, ...(value !== null ? { orderValue: value } : {}), ...(note.trim() ? { staffNote: note.trim() } : {}) };
@@ -119,11 +121,11 @@ function PhotoClaimRow({ row: r, canAct, limits }: { row: AdminExternalPhotoClai
         res = await approveExternalPhotoClaim(r.id, body);
       } catch (e) {
         if (errCode(e) !== 'POINTS_CONFIRM_REQUIRED') throw e;
-        const ok = await confirm({ title: 'Xác nhận số điểm', message: `${errText(e)} Cộng ${p.toLocaleString('vi-VN')} điểm cho mã ${r.code}?`, confirmLabel: 'Cộng điểm' });
+        const ok = await confirm({ title: 'Xác nhận số điểm', message: `${errText(e)} Cộng ${formatVnNumber(p)} điểm cho mã ${r.code}?`, confirmLabel: 'Cộng điểm' });
         if (!ok) return;
         res = await approveExternalPhotoClaim(r.id, { ...body, confirmHigh: true });
       }
-      setDone(res.state === 'CREDITED' ? `Đã cộng ${res.points.toLocaleString('vi-VN')} điểm.` : `Đã duyệt ${res.points.toLocaleString('vi-VN')} điểm, giữ chờ khách đăng nhập.`);
+      setDone(res.state === 'CREDITED' ? `Đã cộng ${formatVnNumber(res.points)} điểm.` : `Đã duyệt ${formatVnNumber(res.points)} điểm, giữ chờ khách đăng nhập.`);
       await refresh();
     } catch (e) {
       setError(errText(e));
@@ -178,7 +180,7 @@ function PhotoClaimRow({ row: r, canAct, limits }: { row: AdminExternalPhotoClai
           <li key={i}>
             <button type="button" onClick={() => setZoom(src)} className="block h-20 w-20 overflow-hidden rounded-control border border-stone-200 bg-stone-100" aria-label={`Xem to ảnh ${i + 1}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src} alt={`Ảnh đơn ${i + 1}`} className="h-full w-full object-cover" />
+              <img src={src} alt={`Ảnh đơn ${i + 1}`} onError={hideBrokenImage} className="h-full w-full object-cover" />
             </button>
           </li>
         ))}
@@ -193,15 +195,15 @@ function PhotoClaimRow({ row: r, canAct, limits }: { row: AdminExternalPhotoClai
             <div className="flex flex-wrap items-end gap-2">
               <label className="text-xs text-stone-700">
                 Giá trị đơn (đ)
-                <input inputMode="numeric" value={orderValue} onChange={(e) => setOrderValue(e.target.value)} className={`${FIELD_XS} mt-1 block w-32 tabular-nums`} disabled={!mayAct || busy} />
+                <input inputMode="numeric" maxLength={10} value={orderValue} onChange={(e) => setOrderValue(e.target.value)} className={`${FIELD_XS} mt-1 block w-32 tabular-nums`} disabled={!mayAct || busy} />
               </label>
               <label className="text-xs text-stone-700">
                 Số điểm cộng
-                <input inputMode="numeric" value={points} onChange={(e) => setPoints(e.target.value)} className={`${FIELD_XS} mt-1 block w-28 tabular-nums`} disabled={!mayAct || busy} data-photo-points />
+                <input inputMode="numeric" maxLength={8} value={points} onChange={(e) => setPoints(e.target.value)} className={`${FIELD_XS} mt-1 block w-28 tabular-nums`} disabled={!mayAct || busy} data-photo-points />
               </label>
               {suggested !== null && (
                 <button type="button" className={BTN_XS_SECONDARY} onClick={() => setPoints(String(suggested))} disabled={!mayAct || busy} data-photo-suggest>
-                  Dùng gợi ý {suggested.toLocaleString('vi-VN')} điểm ({limits.earnPct}%)
+                  Dùng gợi ý {formatVnNumber(suggested)} điểm ({limits.earnPct}%)
                 </button>
               )}
               <button type="button" className={BTN_XS_PRIMARY} onClick={() => void approve()} disabled={!mayAct || busy || r.autoClaimed} data-photo-approve>
@@ -233,7 +235,7 @@ function PhotoClaimRow({ row: r, canAct, limits }: { row: AdminExternalPhotoClai
       {zoom && (
         <div role="dialog" aria-modal="true" aria-label="Ảnh đơn phóng to" className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/80 p-4" onClick={() => setZoom(null)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={zoom} alt="Ảnh đơn phóng to" className="max-h-full max-w-full rounded-control object-contain" />
+          <img src={zoom} alt="Ảnh đơn phóng to" onError={hideBrokenImage} className="max-h-full max-w-full rounded-control object-contain" />
           <button type="button" onClick={() => setZoom(null)} className={`${BTN_XS_SECONDARY} absolute right-4 top-4`}>
             Đóng
           </button>

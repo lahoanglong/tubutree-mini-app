@@ -145,6 +145,7 @@ export const INPUT_LIMITS: Record<string, { dto: string; max: number; stricter?:
   "components/admin/engagement-tab.tsx::f.description": { dto: "apps/api/src/modules/admin/admin-engagement.controller.ts:CreateMissionDto.description", max: 300 },
   "components/admin/engagement-tab.tsx::f.title#2": { dto: "apps/api/src/modules/admin/admin-engagement.controller.ts:UpdateMissionDto.title", max: 80 },
   "components/admin/engagement-tab.tsx::f.description#2": { dto: "apps/api/src/modules/admin/admin-engagement.controller.ts:UpdateMissionDto.description", max: 300 },
+  "components/admin/external-photo-claims.tsx::note": { dto: "apps/api/src/modules/external-points/external-photo-claims.controller.ts:RejectPhotoClaimDto.staffNote", max: 300 },
   "components/admin/external-claims-tab.tsx::typed": { dto: "apps/api/src/modules/external-points/external-claims-admin.controller.ts:ExternalClaimListQueryDto.q", max: 100 },
   "components/admin/external-orders-tab.tsx::typed": { dto: "apps/api/src/modules/external-points/external-orders-admin.controller.ts:ExternalOrderListQueryDto.q", max: 100 },
   "components/admin/game-quiz-tab.tsx::f.question": { dto: "apps/api/src/modules/admin/admin-game-quiz.controller.ts:CreateQuizDto.question", max: 300 },
@@ -186,6 +187,8 @@ export const INPUT_LIMITS: Record<string, { dto: string; max: number; stricter?:
 
 /** Ô gõ chữ không đặt `maxLength`, kèm lý do. */
 export const EXEMPT_INPUTS: Record<string, string> = {
+  "components/admin/external-photo-claims.tsx::orderValue": "ô số nguyên (giá trị đơn); DTO ApprovePhotoClaimDto.orderValue chặn bằng @Max(1.000.000.000), không có @MaxLength; ô giới hạn 10 chữ số",
+  "components/admin/external-photo-claims.tsx::points": "ô số nguyên (số điểm); DTO ApprovePhotoClaimDto.points chặn bằng @Max(10.000.000), không có @MaxLength; ô giới hạn 8 chữ số",
   "app/admin/pricing-preview-card.tsx::productId": "mã sản phẩm đi trong đường dẫn (GET admin/pricing-preview/:productId), không có DTO; máy chủ chỉ nhận mã dạng chữ-số-gạch tới 64 ký tự và trả 404 cho mã khác (ID_RE ở pricing-preview.service.ts)",
   "components/admin/sold-external-panel.tsx::term": "ô tìm tên/SKU chỉ để tra (GET products/sold-sources); máy chủ chặn q tối đa 80 ký tự (SoldSourcesQuery ở admin.controller.ts) và dưới 2 ký tự thì không gọi",
   "components/admin/sold-external-panel.tsx::csv": "ô dán cả lô \"SKU,số\" (mỗi dòng một sản phẩm): không có trần ký tự chung vì máy chủ giới hạn số dòng (IMPORT_ROWS_MAX ở admin.controller.ts, soldExternalRowsOrThrow) và kiểm từng dòng, dòng sai trả lý do",
