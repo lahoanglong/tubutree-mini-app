@@ -126,7 +126,7 @@ describe('runPhase2PreviewSeed: chỉ ghi khi --apply, không bao giờ ghi cấ
   const fakeDb = (config: Record<string, unknown>) => {
     const writes: string[] = [];
     const tx = {
-      storefront: { upsert: jest.fn(async () => ({ id: 'sf' })) },
+      storefront: { upsert: jest.fn(async ({ where }: { where: { slug: string } }) => ({ id: where.slug === 'cho-deli' ? 'sf_food' : 'sf_flower' })) },
       product: { findUnique: jest.fn(async () => null), upsert: jest.fn(async () => ({ id: 'p' })) },
       variation: { findUnique: jest.fn(async () => null), upsert: jest.fn(async () => ({ id: 'v' })) },
       systemConfig: { findUnique: jest.fn(async ({ where }: { where: { key: string } }) => (where.key in config ? { value: config[where.key] } : null)) },

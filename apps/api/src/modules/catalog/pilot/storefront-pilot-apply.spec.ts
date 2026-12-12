@@ -3,6 +3,9 @@ import { applyPilotPlan } from './storefront-pilot-apply';
 
 const item = (over: Partial<PilotItemInput> = {}): PilotItemInput => ({ sku: 'CDL-RAU', name: 'Rau muống', description: 'Rau tươi.', retailPrice: 18000, stock: 9, images: ['https://cdn.example.com/a.jpg'], ...over });
 
+/** Danh sách chung đã ẩn gian hàng khu food (mã sf_1 là mã mockPrisma trả ra): điều kiện để --activate không làm lộ món ra khách. */
+const HIDDEN = { 'zones.enabled': true, 'catalog.zone_storefronts': { food: 'sf_1' } };
+
 function mockPrisma(existing: { products?: Record<string, { storefrontId: string | null }>; skus?: Record<string, { product: { slug: string } }>; config?: Record<string, unknown> } = {}) {
   const calls: { model: string; op: string; arg: Record<string, unknown> }[] = [];
   const mk = (model: string, ret: unknown, find: (where: Record<string, string>) => unknown) => ({
@@ -63,7 +66,7 @@ describe('applyPilotPlan (ghi gian hàng thử nghiệm)', () => {
     expect(pr.arg.update as Record<string, unknown>).not.toHaveProperty('isActive');
   });
   it('--activate: cập nhật đặt isActive true (kích hoạt SAU khi cờ khu bật), chỉ với món của chính gian hàng', async () => {
-    const { prisma, calls } = mockPrisma({ products: { 'cdl-rau-muong': { storefrontId: 'sf_1' } }, config: { 'zones.hcm_excluded_wards': ['84_VN7926740'] } });
+    const { prisma, calls } = mockPrisma({ products: { 'cdl-rau-muong': { storefrontId: 'sf_1' } }, config: { ...HIDDEN, 'zones.hcm_excluded_wards': ['84_VN7926740'] } });
     await applyPilotPlan(prisma as never, buildPilotPlan('food', [item()]), { activate: true });
     const pr = calls.find((c) => c.model === 'product')!;
     expect((pr.arg.update as Record<string, unknown>).isActive).toBe(true);
@@ -87,9 +90,24 @@ describe('applyPilotPlan (ghi gian hàng thử nghiệm)', () => {
   });
   it('--activate bị chặn khi danh sách phường loại chưa có mã 84_VN79 hợp lệ (rỗng, tên, rác) hoặc hcm_only tắt: không ghi gì, kể cả gian hàng', async () => {
     for (const config of [{}, { 'zones.hcm_excluded_wards': [] }, { 'zones.hcm_excluded_wards': ['Thủ Dầu Một'] }, { 'zones.hcm_excluded_wards': ['84_VN7926740'], 'zones.hcm_only_enabled': false }]) {
-      const { prisma, calls } = mockPrisma({ config });
+      const { prisma, calls } = mockPrisma({ config: { ...HIDDEN, ...config } });
       await expect(applyPilotPlan(prisma as never, buildPilotPlan('food', [item()]), { activate: true })).rejects.toThrow(/chưa kích hoạt được món/);
       expect(calls).toEqual([]);
+    }
+  });
+  it('--activate bị chặn khi danh sách chung CHƯA ẩn gian hàng khu (zones.enabled tắt/không phải true, hoặc zone_storefronts thiếu mã gian hàng, mã của khu khác): không ghi món nào', async () => {
+    const wards = { 'zones.hcm_excluded_wards': ['84_VN7926740'] };
+    for (const config of [
+      { ...wards },
+      { ...wards, 'zones.enabled': false, 'catalog.zone_storefronts': { food: 'sf_1' } },
+      { ...wards, 'zones.enabled': 'true', 'catalog.zone_storefronts': { food: 'sf_1' } },
+      { ...wards, 'zones.enabled': true },
+      { ...wards, 'zones.enabled': true, 'catalog.zone_storefronts': { food: 'sf_khac' } },
+      { ...wards, 'zones.enabled': true, 'catalog.zone_storefronts': { flower: 'sf_1' } },
+    ]) {
+      const { prisma, calls } = mockPrisma({ config });
+      await expect(applyPilotPlan(prisma as never, buildPilotPlan('food', [item()]), { activate: true })).rejects.toThrow(/zones\.enabled.*lộ ra danh sách/);
+      expect(calls.filter((c) => c.model === 'product')).toEqual([]);
     }
   });
   it('không --activate: không đọc cấu hình, chạy như cũ (món tạo TẮT)', async () => {

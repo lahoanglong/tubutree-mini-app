@@ -610,6 +610,32 @@ describe('OrderReversalService', () => {
       expect(res.refund).toMatchObject({ amount: 330_000, to: 'WALLET' });
     });
 
+    it('huỷ đơn con Thực phẩm: chỉ trả kho đúng món của đơn đó (không trả kho món Gia dụng hay Hoa cùng nhóm)', async () => {
+      const food = makeOrder({ id: 'o-food', total: 95_000, paymentMethod: 'WALLET', paymentStatus: 'PAID', checkoutGroup: 'TUBU1', status: 'CONFIRMED', couponCode: null, items: [{ id: 'i-food', variationId: 'v-food', quantity: 2, flashSaleItemId: null, backorderedQty: 0 }] });
+      const tx = groupTx(food, [{ id: 'o-food', status: 'CANCELLED', couponCode: null }]);
+      await service.reverseFinancials(tx as never, food);
+      const restocked = tx.$executeRaw.mock.calls.filter((c: unknown[]) => c.slice(1).length === 3).map((c: unknown[]) => c.slice(1));
+      expect(restocked).toEqual([[2, 2, 'v-food']]);
+    });
+
+    it('huỷ lần lượt cả ba đơn con trả Ví: tổng hoàn đúng bằng tổng ba đơn (84.000 + 95.000 + 330.000), mỗi đơn hoàn một lần', async () => {
+      (applyWalletDelta as jest.Mock).mockClear();
+      const kids = [
+        { id: 'o-tubu', total: 84_000 },
+        { id: 'o-food', total: 95_000 },
+        { id: 'o-flower', total: 330_000 },
+      ];
+      const cancelled: { id: string; status: string; couponCode: null }[] = [];
+      for (const k of kids) {
+        const order = makeOrder({ id: k.id, total: k.total, paymentMethod: 'WALLET', paymentStatus: 'PAID', checkoutGroup: 'TUBU1', status: 'CONFIRMED', couponCode: null });
+        cancelled.push({ id: k.id, status: 'CANCELLED', couponCode: null });
+        await service.reverseFinancials(groupTx(order, cancelled) as never, order);
+      }
+      const deltas = (applyWalletDelta as jest.Mock).mock.calls.map((c) => (c[1] as { delta: number }).delta);
+      expect(deltas).toEqual([84_000, 95_000, 330_000]);
+      expect(deltas.reduce((s, d) => s + d, 0)).toBe(509_000);
+    });
+
     it('huỷ lần hai cùng một đơn con (guard PAID→REFUNDED đã count=0): không hoàn Ví lần nữa', async () => {
       const food = makeOrder({ id: 'o-food', total: 95_000, paymentMethod: 'WALLET', paymentStatus: 'PAID', checkoutGroup: 'TUBU1', status: 'CONFIRMED', couponCode: null });
       const tx = groupTx(food, [{ id: 'o-food', status: 'CANCELLED', couponCode: null }]);

@@ -113,7 +113,7 @@ export function buildPilotPlan(zone: PilotZone, items: readonly PilotItemInput[]
       zone === 'food' ? 'zones.food_enabled = true (giao diện Fresh-Market + nhãn "Giao bởi Chợ Deli")' : 'zones.flower_enabled = true (trang /hoa-tuoi và khu Hoa)',
       ...(zone === 'food' ? ['zones.cutoff_time = "HH:MM" (giờ chốt đơn trong ngày để giao ngày mai)'] : []),
       `Bật công khai gian hàng ${z.storefrontSlug} (isPublished) CHỈ sau khi chủ duyệt`,
-      'Kích hoạt món (isActive) bằng lệnh `--apply --activate` SAU khi các cờ trên đã bật: món tạo ra ở trạng thái TẮT nên không lộ ra danh sách/tìm kiếm trước đó',
+      'Kích hoạt món (isActive) bằng lệnh `--apply --activate` SAU khi `zones.enabled` và `catalog.zone_storefronts` đã khai (cờ công khai của khu còn TẮT) và TRƯỚC khi mở công khai: món tạo ra ở trạng thái TẮT nên không lộ ra danh sách/tìm kiếm trước đó',
     ],
   };
 }
@@ -132,7 +132,7 @@ export function pilotChecklist(zone: PilotZone): string {
     '3. Chủ duyệt kế hoạch (danh sách món, giá, ảnh) bằng văn bản trước khi ghi.',
     '4. Chỉ khi có lệnh của chủ: chạy lại với `--apply` trên DB THỬ trước (không phải PROD). Gian hàng được tạo ở chế độ KHÔNG công khai (isPublished false).',
     '5. Xem thử ở chế độ ẩn (đăng nhập quản trị): thẻ món, nhãn Chỉ giao TP.HCM, ' + (zone === 'food' ? 'lịch giao D+1 và giờ chốt' : 'khung giờ hoả tốc, lời chúc, SĐT người nhận') + '.',
-    '6. Bật cờ theo đúng thứ tự trong "flagChecklist" của kế hoạch, từng cờ một, kiểm sau mỗi cờ. Script không bao giờ ghi cờ. Món tạo ra ở trạng thái TẮT (isActive false); sau khi cờ khu và isPublished đã bật, chạy lại `--apply --activate` để kích hoạt món.',
+    '6. Bật cờ theo đúng thứ tự trong "flagChecklist" của kế hoạch, từng cờ một, kiểm sau mỗi cờ. Script không bao giờ ghi cờ. Món tạo ra ở trạng thái TẮT (isActive false); khai `zones.enabled` + `catalog.zone_storefronts` (cờ công khai của khu còn TẮT) rồi chạy lại `--apply --activate` để kích hoạt món.',
     '7. Việc khôi phục: tắt cờ khu và đặt lại isPublished false; dữ liệu thử nghiệm xoá được theo SKU (không đụng sản phẩm Tubu giao toàn quốc).',
     '8. Ghi nhận: không chạy script này trên PROD khi chưa có lệnh rõ của chủ.',
   ].join('\n');
