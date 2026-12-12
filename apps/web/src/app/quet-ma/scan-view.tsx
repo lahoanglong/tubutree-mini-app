@@ -9,7 +9,6 @@ import { MARKETPLACE_CLAIM_WEB_COPY as WEB } from '@tubutree/app-core/marketplac
 import { MARKETPLACE_SCAN_COPY, scanGuideCollapsed } from '@tubutree/app-core/marketplace-scan-guide';
 import { meQuery } from '@tubutree/app-core/queries/account';
 import { externalClaimsQuery } from '@tubutree/app-core/queries/external-points';
-import { Card } from '@/components/mini/card';
 import { Skeleton } from '@/components/mini/skeleton';
 import { Text } from '@/components/mini/text';
 import { SessionUnavailable } from '@/components/login-required';
@@ -28,8 +27,8 @@ import { CLAIM_HISTORY_PAGE_SIZE, ClaimHistory } from './claim-history';
 /**
  * Tab giữa "Quét mã" của web (W42; W44 theo PO 27/11 10:29: quét và tích điểm làm được ngay trên web, không chỉ trong Mini App). Cùng hướng dẫn
  * 3 bước, cùng chữ, cùng API (`POST/GET /me/external-points/claims`) với Mini App `/points/scan`:
- * - Khách chưa đăng nhập: hướng dẫn + "Đăng nhập để tích điểm" (quay lại đúng trang, giữ nguồn `utm_*`/`card` của mã QR bỏ hộp) và lối phụ mở
- *   màn quét trong Tubu Tree trên Zalo.
+ * - Khách chưa đăng nhập (r49): nhập SĐT rồi quét/nhập mã ngay, không cần tài khoản; đăng nhập (quay lại đúng trang, giữ nguồn `utm_*`/`card`
+ *   của mã QR bỏ hộp) chỉ là lối phụ xem Ví Điểm Xanh; lối mở màn quét trong Tubu Tree trên Zalo chỉ hiện khi Mini App đã Live.
  * - Đã đăng nhập: khung quét camera trình duyệt ngay đầu thẻ (W46, mọi máy, iPhone đọc bằng bộ đọc JS), lối chụp/chọn ảnh và nhập mã thủ công,
  *   thẻ kết quả, nút mua sắm và lịch sử tích điểm đơn sàn. Đã có đơn sàn trong lịch sử thì hướng dẫn 3 bước gập thành một dòng. Tài khoản chưa có
  *   SĐT (W45): nhập số ngay tại đây rồi quét. SĐT khớp đơn (hoặc 4 số cuối đúng) thì chờ cộng ngay, kể cả số tự gõ chưa xác minh (W59).
@@ -78,24 +77,25 @@ function Loading() {
   );
 }
 
+/**
+ * r49: khách chưa đăng nhập quét được ngay: nhập SĐT đặt hàng rồi quét/nhập mã vận đơn (cùng khung quét và hộp 4 số cuối như khách đăng nhập).
+ * Đăng nhập chỉ còn là lối chữ phụ để xem Ví Điểm Xanh.
+ */
 function GuestCard({ search, miniLive }: { search: string; miniLive: boolean }) {
+  const initialCode = codeOf(search) ?? '';
+  const codeParam = new URLSearchParams(search).get('code');
+  const loginHref = scanLoginHref(search);
   return (
-    <div className="mt-4">
-      <Card variant="raised" padding={16}>
-        <div data-testid="scan-login">
-          <Text variant="body-sm" tone="secondary" as="p">
-            {WEB.loginWhy}
-          </Text>
-          <Link href={scanLoginHref(search)} className={`${ui.btnPrimary} mt-3 w-full`}>
-            {WEB.loginCta}
-          </Link>
-          {miniLive && (
-            <a href={scanMiniLink(search)} className="mt-2 flex min-h-11 items-center justify-center text-sm font-medium text-forest-700 underline underline-offset-2">
-              {WEB.openMiniAlt}
-            </a>
-          )}
-        </div>
-      </Card>
+    <div data-testid="scan-login">
+      <ClaimForm initialCode={initialCode} codeParamRejected={!!codeParam?.trim() && !initialCode} verifyHref={null} guest={{ loginHref }} />
+      <Link href={loginHref} data-testid="scan-login-link" className="mt-3 flex min-h-11 items-center justify-center text-center text-sm font-medium text-forest-700 underline underline-offset-2">
+        {WEB.guestLoginOptional}
+      </Link>
+      {miniLive && (
+        <a href={scanMiniLink(search)} className="flex min-h-11 items-center justify-center text-sm font-medium text-forest-700 underline underline-offset-2">
+          {WEB.openMiniAlt}
+        </a>
+      )}
     </div>
   );
 }

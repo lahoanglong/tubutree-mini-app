@@ -139,11 +139,15 @@ describe('/quet-ma — khách chưa đăng nhập (W44 U5)', () => {
     mocks.phase = 'guest';
   });
 
-  it('một nút chính "Đăng nhập để tích điểm" quay lại đúng trang, giữ utm_source và card, bỏ tham số lạ; lối phụ mở màn quét Mini App', async () => {
+  const phoneInput = (c: HTMLElement) => c.querySelector<HTMLInputElement>('[data-testid="guest-phone"] input')!;
+
+  it('r49: không bắt đăng nhập, có ô SĐT và khung quét ngay; đăng nhập chỉ là lối chữ phụ quay lại đúng trang, giữ utm_source và card, bỏ tham số lạ', async () => {
     window.history.replaceState(null, '', '/quet-ma?utm_source=shopee&card=box-2026-11&fbclid=abc');
     const c = await mount();
-    const login = c.querySelector<HTMLAnchorElement>('[data-testid="scan-login"] a[href^="/dang-nhap"]')!;
-    expect(login.textContent).toBe(WEB.loginCta);
+    expect(phoneInput(c)).not.toBeNull();
+    expect(c.querySelector('[data-testid="claim-manual-toggle"]')).not.toBeNull();
+    const login = c.querySelector<HTMLAnchorElement>('[data-testid="scan-login-link"]')!;
+    expect(login.textContent).toBe(WEB.guestLoginOptional);
     const returnTo = new URL(new URL(login.getAttribute('href')!, 'http://x').searchParams.get('returnTo')!, 'http://x');
     expect(returnTo.pathname).toBe('/quet-ma');
     expect(Object.fromEntries(returnTo.searchParams)).toEqual({ utm_source: 'shopee', card: 'box-2026-11' });
@@ -151,8 +155,59 @@ describe('/quet-ma — khách chưa đăng nhập (W44 U5)', () => {
     const url = new URL(mini.getAttribute('href')!);
     expect(url.pathname.endsWith('/points/scan')).toBe(true);
     expect(Object.fromEntries(url.searchParams)).toEqual({ utm_source: 'shopee', card: 'box-2026-11' });
-    expect(c.querySelector('input')).toBeNull();
     expect(mocks.get).not.toHaveBeenCalled();
+  });
+
+  it('r49: nhập SĐT + mã gửi qua guest-claims (không token), SĐT chuẩn hoá; kết quả có nút mua sắm và lối đăng nhập tuỳ chọn, không gọi API cần đăng nhập', async () => {
+    mocks.post.mockResolvedValue(claimed());
+    const c = await mount();
+    typeInto(phoneInput(c), '0912 345 678');
+    openManual(c);
+    typeInto(input(c), ' spxvn123456789 ');
+    await submitForm(c);
+    expect(mocks.post).toHaveBeenCalledWith('/external-points/guest-claims', { code: 'spxvn123456789', phone: '0912345678', via: 'typed' });
+    expect(c.querySelector('[data-testid="claim-result"]')?.textContent).toContain('Đã ghi nhận đơn Shopee SPX***789');
+    const cta = c.querySelector('[data-testid="scan-shop-now"]')!;
+    expect(cta.querySelector('button')?.textContent).toBe(WEB.guestHome);
+    expect(cta.querySelector('[data-testid="guest-login-optional"]')?.textContent).toBe(WEB.guestLoginOptional);
+    expect(mocks.get).not.toHaveBeenCalled();
+  });
+
+  it('r49: SĐT trống hoặc sai: nhắc ngay, không gọi API; mã sai định dạng vẫn do máy chủ chặn', async () => {
+    const c = await mount();
+    openManual(c);
+    typeInto(input(c), 'SPXVN123456789');
+    await submitForm(c);
+    expect(c.querySelector('[role="alert"]')?.textContent).toBe(WEB.phoneEmpty);
+    typeInto(phoneInput(c), '12345');
+    await submitForm(c);
+    expect(c.querySelector('[role="alert"]')?.textContent).toBe(WEB.phoneInvalid);
+    expect(mocks.post).not.toHaveBeenCalled();
+  });
+
+  it('r49: đơn không đối chiếu được SĐT (NOT_ELIGIBLE_USER): mời đăng nhập, không bảo xác minh Zalo', async () => {
+    mocks.post.mockRejectedValue(new ApiError('máy chủ', 403, 'NOT_ELIGIBLE_USER'));
+    const c = await mount();
+    typeInto(phoneInput(c), '0912345678');
+    openManual(c);
+    typeInto(input(c), 'SPXVN123456789');
+    await submitForm(c);
+    expect(c.querySelector('[role="alert"]')?.textContent).toBe(WEB.guestNotChecked);
+    expect(c.querySelector('[data-testid="claim-verify-zalo"]')).toBeNull();
+  });
+
+  it('r49: SĐT lệch đơn (PHONE_CONFIRM_REQUIRED): hỏi 4 số cuối rồi gửi lại cùng SĐT và mã', async () => {
+    mocks.post.mockRejectedValueOnce(new ApiError('máy chủ', 403, 'PHONE_CONFIRM_REQUIRED', { code: 'PHONE_CONFIRM_REQUIRED', channel: 'shopee', requiredDigits: 4 })).mockResolvedValue(claimed());
+    const c = await mount();
+    typeInto(phoneInput(c), '0912345678');
+    openManual(c);
+    typeInto(input(c), 'SPXVN123456789');
+    await submitForm(c);
+    expect(sheet()).not.toBeNull();
+    typeInto(last4Input(), '4321');
+    act(() => void buttonByText(sheet()!, PHONE_CONFIRM_COPY.submit)!.click());
+    await flush(6);
+    expect(mocks.post).toHaveBeenLastCalledWith('/external-points/guest-claims', { code: 'SPXVN123456789', phone: '0912345678', via: 'typed', recipientPhoneLast4: '4321' });
   });
 
   it('Mini App chưa Live (miniapp.live_enabled tắt): không có link quét trong Tubu Tree trên Zalo', async () => {

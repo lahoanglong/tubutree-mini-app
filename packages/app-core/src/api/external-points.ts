@@ -12,6 +12,18 @@ export const submitExternalClaim = (http: HttpClient, code: string, via?: 'scan'
     ...(recipientPhoneLast4 ? { recipientPhoneLast4 } : {}),
   });
 
+/**
+ * r49: khách chưa đăng nhập gửi mã kèm SĐT (`POST /external-points/guest-claims`, không cần token). `last4`: 4 số cuối SĐT người nhận khi API trả
+ * PHONE_CONFIRM_REQUIRED. Lỗi từ chối cùng dạng `submitExternalClaim`.
+ */
+export const submitGuestExternalClaim = (http: HttpClient, v: { code: string; phone: string; via?: 'scan' | 'typed'; last4?: string }) =>
+  http.post<SubmitExternalClaimResponse>('/external-points/guest-claims', {
+    code: v.code,
+    phone: v.phone,
+    ...(v.via ? { via: v.via } : {}),
+    ...(v.last4 ? { recipientPhoneLast4: v.last4 } : {}),
+  });
+
 /** W59: dòng lịch sử để nhập lại 4 số cuối: claim REVIEW có `phoneRetry`, hoặc lượt quét trong `needsPhone`. */
 export type PhoneRetryTarget = { claimId: string } | { attemptId: string };
 

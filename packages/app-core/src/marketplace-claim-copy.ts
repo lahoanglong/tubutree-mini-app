@@ -141,6 +141,13 @@ export const MARKETPLACE_CLAIM_WEB_COPY = {
   phoneAlt: 'Hoặc xác minh số trên Zalo để cộng điểm tự động',
   phoneCta: 'Xác minh số trên Zalo',
   notVerified: 'Đơn này cần SĐT đã xác minh qua Zalo để ghép.',
+  // r49: quét không cần đăng nhập.
+  guestPhoneTitle: 'Số điện thoại đặt hàng trên sàn',
+  guestPhoneHint: 'Nhập số điện thoại bạn dùng khi mua, rồi quét hoặc nhập mã vận đơn. Không cần đăng nhập.',
+  guestNotChecked: 'Chưa đối chiếu được số này với đơn. Bạn đăng nhập để Tubu Tree kiểm tra giúp nhé.',
+  guestLoginOptional: 'Đăng nhập để xem Ví Điểm Xanh',
+  guestHome: 'Tiếp tục mua sắm',
+  guestLater: 'Chưa ghi nhận đơn này. Bạn quét lại mã khi có phiếu giao hàng và nhập 4 số cuối nhé.',
   rateLimited: 'Bạn gửi hơi nhanh. Chờ 1 phút rồi thử lại nhé.',
   historyTitle: 'Lịch sử tích điểm đơn sàn',
 } as const;
