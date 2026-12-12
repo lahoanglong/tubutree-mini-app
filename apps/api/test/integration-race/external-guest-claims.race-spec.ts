@@ -131,7 +131,7 @@ describe('Điểm đơn sàn không đăng nhập (real Postgres)', () => {
   it('(c) lần thử của người lạ gõ SĐT của bạn không khoá bạn: khoá đếm theo SĐT gõ, thành viên thật vẫn gửi mã được', async () => {
     const p = phone().replace(/78$/, '55');
     const member = await mkMember(p);
-    for (let i = 0; i < 5; i++) await freshService().submitGuest({ code: `IT${randCode(10)}`, phone: p });
+    for (let i = 0; i < 5; i++) await freshService().submitGuest({ code: `IT${randCode(10)}`, phone: p }).catch(() => undefined);
     const attempts = await prisma.externalClaimAttempt.findMany({ where: { userId: `guest:${p}` } });
     expect(attempts.length).toBe(5);
     expect(await prisma.externalClaimAttempt.count({ where: { userId: member.id } })).toBe(0);
@@ -139,12 +139,41 @@ describe('Điểm đơn sàn không đăng nhập (real Postgres)', () => {
     expect((await freshService().submit(member.id, o.code)).status).toBe('CLAIMED');
   });
 
-  it('(d) khách vãng lai gõ SĐT nhân viên/admin: không bao giờ gắn vào tài khoản đó', async () => {
+  it('(d) khách vãng lai gõ SĐT nhân viên/admin: quét thử, không tạo claim, không khoá mã; khách thật quét sau vẫn được ghi nhận', async () => {
     const p = phone();
     await mkMember(p, { role: 'ADMIN' });
     const o = await mkOrder();
-    await freshService().submitGuest({ code: o.code, phone: p });
-    expect(await claimOf(o.id)).toMatchObject({ userId: null, orderPhone: p });
+    const res = await freshService().submitGuest({ code: o.code, phone: p });
+    expect(res).toMatchObject({ test: true, claimId: null, points: null });
+    expect(await claimOf(o.id)).toBeNull();
+    expect(forwardPointsByPhone).not.toHaveBeenCalled();
+    const real = phone();
+    expect((await freshService().submitGuest({ code: o.code, phone: real })).status).toBe('CLAIMED');
+    expect(await claimOf(o.id)).toMatchObject({ orderPhone: real });
+  });
+
+  it('(d2) quét vãng lai và quét đăng nhập chạy cùng lúc cho cùng SĐT: trần claim/ngày không bị vượt', async () => {
+    await pin('loyalty.marketplace_claim_daily_max', 1);
+    const p = phone();
+    const member = await mkMember(p, { phoneVerifiedAt: new Date() });
+    const [a, b] = [await mkOrder(), await mkOrder()];
+    const results = await Promise.allSettled([freshService().submitGuest({ code: a.code, phone: p }), freshService().submit(member.id, b.code)]);
+    const ok = results.filter((r) => r.status === 'fulfilled' && (r.value as { status: string }).status === 'CLAIMED');
+    expect(ok).toHaveLength(1);
+    const rejected = results.find((r) => r.status === 'rejected') as PromiseRejectedResult | undefined;
+    expect(codeOf(rejected?.reason)).toBe('DAILY_MAX');
+    expect(await prisma.externalPointsClaim.count({ where: { OR: [{ userId: member.id }, { orderPhone: p }], kind: 'SCAN' } })).toBe(1);
+  });
+
+  it('(d3) trần điểm/tháng tính cả claim vãng lai chưa có chủ của SĐT tài khoản (SĐT tự gõ chưa xác minh)', async () => {
+    await pin('loyalty.marketplace_claim_monthly_points_cap', 2500);
+    const p = phone();
+    const member = await mkMember(p);
+    const a = await mkOrder();
+    expect((await freshService().submitGuest({ code: a.code, phone: p })).status).toBe('CLAIMED');
+    const b = await mkOrder({ phoneMask: null, phoneLast3: null, phone: p });
+    const err = await freshService().submit(member.id, b.code).catch((e: unknown) => e);
+    expect(codeOf(err)).toBe('MONTHLY_CAP');
   });
 
   it('(e) chủ SĐT đăng nhập sau: claim PENDING gắn vào họ một lần dù hai phiên chạy song song, báo trong app một lần', async () => {

@@ -7,7 +7,7 @@ const NOW = new Date();
 const flagOn = { 'loyalty.marketplace_claim_enabled': true };
 
 function build(
-  opts: { config?: Record<string, unknown>; order?: Record<string, unknown> | null; user?: Record<string, unknown> | null; appOrder?: boolean; deliveredAppOrders?: number; guestOwner?: string } = {},
+  opts: { config?: Record<string, unknown>; order?: Record<string, unknown> | null; user?: Record<string, unknown> | null; appOrder?: boolean; deliveredAppOrders?: number; guestOwner?: string; guestStaff?: boolean } = {},
 ) {
   const calls: string[] = [];
   const attemptCreate = jest.fn(async () => ({}));
@@ -21,7 +21,7 @@ function build(
       return [];
     }),
     user: {
-      findFirst: jest.fn(async () => (opts.guestOwner ? { id: opts.guestOwner } : null)),
+      findFirst: jest.fn(async (a?: { where?: { role?: { in?: string[] } } }) => (a?.where?.role?.in ? (opts.guestStaff ? { id: 's1' } : null) : opts.guestOwner ? { id: opts.guestOwner } : null)),
       findUnique: jest.fn(async () =>
         opts.user === undefined
           ? { id: 'u1', phone: '0912345678', phoneVerifiedAt: NOW, zaloId: 'z1', isBlocked: false, role: 'CUSTOMER' }
@@ -140,8 +140,9 @@ describe('ExternalClaimService.submit', () => {
   it('khoá advisory theo khách lấy TRƯỚC mọi truy vấn luật; khoá dòng đơn trước khi đọc claim', async () => {
     const { svc, calls, tx } = build({ config: flagOn, order: order() });
     const res = await svc.submit('u1', ' spx-vn0123456789 ');
-    expect(calls).toEqual(['lock', 'rowlock']);
-    expect(tx.user.findUnique.mock.invocationCallOrder[0]!).toBeGreaterThan(tx.$executeRaw.mock.invocationCallOrder[0]!);
+    expect(calls).toEqual(['lock', 'lock', 'rowlock']);
+    // Lần đọc đầu lấy SĐT để khoá (ngoài transaction); lần đọc thứ hai trong transaction phải sau cả hai khoá (SĐT rồi khách).
+    expect(tx.user.findUnique.mock.invocationCallOrder[1]!).toBeGreaterThan(tx.$executeRaw.mock.invocationCallOrder[1]!);
     expect(res).toMatchObject({ status: 'CLAIMED', points: 10_000, channel: 'shopee', maskedCode: 'SPX*********789', expectedCreditAt: null });
     expect(tx.externalPointsClaim.createManyAndReturn).toHaveBeenCalledWith(
       expect.objectContaining({ skipDuplicates: true, data: [expect.objectContaining({ userId: 'u1', state: 'PENDING', points: 10_000, countsForTier: false, claimedCode: 'SPXVN0123456789', multiplier: 1 })] }),
@@ -1040,6 +1041,13 @@ describe('submitGuest (r49): khách không đăng nhập gửi mã kèm SĐT', (
     tx.externalClaimAttempt.count.mockResolvedValue(12);
     expect(await codeOf(svc.submitGuest({ code: 'SPXVN0123456789', phone: '0987654321' }))).toBe('PHONE_CONFIRM_LOCKED');
     expect(tx.externalPointsClaim.createManyAndReturn).not.toHaveBeenCalled();
+  });
+  it('SĐT gõ trùng SĐT tài khoản nhân viên/admin: quét thử, không tạo claim, không khoá mã', async () => {
+    const { svc, tx, notifications } = build({ config: flagOn, order: order(), guestStaff: true });
+    const res = await svc.submitGuest({ code: 'SPXVN0123456789', phone: '0912345678' });
+    expect(res).toMatchObject({ test: true });
+    expect(tx.externalPointsClaim.createManyAndReturn).not.toHaveBeenCalled();
+    expect(notifications.forwardPointsByPhone).not.toHaveBeenCalled();
   });
   it('SĐT gõ khác SĐT trên đơn: phải nhập 4 số cuối, chưa tạo claim', async () => {
     const { svc, tx } = build({ config: flagOn, order: order() });
