@@ -248,7 +248,7 @@ const GUEST_CONFIRM_INFO: ExternalClaimPhoneConfirmInfo = { channel: null, requi
 export const GUEST_SUBJECT_PREFIX = 'guest:';
 export const guestSubject = (phone: string): string => `${GUEST_SUBJECT_PREFIX}${phone}`;
 export const GUEST_PHONE_MESSAGE = 'Số điện thoại chưa đúng. Bạn nhập 10 số, bắt đầu bằng 0 hoặc +84 nhé.';
-const guestUserRow = (phone: string): UserRow => ({ id: guestSubject(phone), phone, phoneVerifiedAt: null, zaloId: null, isBlocked: false, role: 'CUSTOMER' });
+const guestUserRow = (phone: string, staffPhone = false): UserRow => ({ id: guestSubject(phone), phone, phoneVerifiedAt: null, zaloId: null, isBlocked: false, role: staffPhone ? 'STAFF' : 'CUSTOMER' });
 
 export const USER_SELECT = { id: true, phone: true, phoneVerifiedAt: true, zaloId: true, isBlocked: true, role: true } as const;
 
@@ -280,8 +280,11 @@ export class ExternalClaimService {
       await this.lookup.lookupAndIngest(code, now);
     }
 
+    const lockPhone = (await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true } }))?.phone ?? null;
     const persisted = await this.prisma.$transaction(
       async (tx) => {
+        // Cùng thứ tự khoá với lượt vãng lai (SĐT trước, khách sau): quét đăng nhập và quét vãng lai cùng SĐT xếp hàng, thấy claim của nhau khi đếm trần.
+        if (lockPhone) await advisoryPhoneLock(tx, lockPhone);
         await advisoryUserLock(tx, userId);
         const user = await tx.user.findUnique({ where: { id: userId }, select: USER_SELECT });
         const g = await this.gatherFacts(tx, user, code, cfg, now, { recipientPhoneLast4: recipientPhoneLast4 ?? null });
@@ -397,7 +400,8 @@ export class ExternalClaimService {
         if (probes >= GUEST_CODE_PROBE_CAP) throw rejectionOf('PHONE_CONFIRM_LOCKED', GUEST_CONFIRM_INFO);
         const ownerId = await this.guestOwnerId(tx, phone);
         const guest = { phone, ownerId };
-        const g = await this.gatherFacts(tx, guestUserRow(phone), code, cfg, now, { recipientPhoneLast4: input.recipientPhoneLast4 ?? null, guest });
+        const staffPhone = await this.guestPhoneIsStaff(tx, phone);
+        const g = await this.gatherFacts(tx, guestUserRow(phone, staffPhone), code, cfg, now, { recipientPhoneLast4: input.recipientPhoneLast4 ?? null, guest });
         const decision = evaluateClaimRules(g.facts);
         if (g.order && decision.kind === 'CLAIM' && decision.phoneConfirmed) {
           await tx.externalClaimAttempt.updateMany({
@@ -405,7 +409,10 @@ export class ExternalClaimService {
             data: { result: PHONE_CONFIRM_RESULTS.confirmed, resolvedAt: now, note: PHONE_CONFIRMED_NOTE },
           });
         }
-        const out = await this.persist(tx, { userId: subject, code, cfg, now, decision, order: g.order, existingClaimId: g.existingClaimId, existingClaimOwnerId: g.existingClaimOwnerId, attemptId: null, guest });
+        const out =
+          decision.kind === 'CLAIM' && staffPhone && g.order
+            ? await this.persistStaffTest(tx, { userId: subject, code, now, order: g.order })
+            : await this.persist(tx, { userId: subject, code, cfg, now, decision, order: g.order, existingClaimId: g.existingClaimId, existingClaimOwnerId: g.existingClaimOwnerId, attemptId: null, guest });
         await recordExtClaimEvent(tx, { name: 'ext_claim_submitted', userId: ownerId, at: now, props: { ...submittedProps(out, g.order?.channel ?? null, input.via), guest: true } });
         return { out, ownerId };
       },
@@ -438,6 +445,15 @@ export class ExternalClaimService {
     if (!hidden) return;
     if (!last4) throw rejectionOf('PHONE_CONFIRM_REQUIRED', GUEST_CONFIRM_INFO);
     throw rejectionOf('PHONE_CONFIRM_WRONG', GUEST_CONFIRM_INFO);
+  }
+
+  /**
+   * SĐT gõ trùng SĐT của tài khoản nhân viên/admin: coi là quét thử (nhân viên đăng xuất để thử màn khách vãng lai), không tạo claim, không giữ mã.
+   * Khác lượt quét đăng nhập: ở đây chỉ có SĐT để nhận ra nhân viên.
+   */
+  private async guestPhoneIsStaff(tx: Tx, phone: string): Promise<boolean> {
+    const s = await tx.user.findFirst({ where: { phone, role: { in: ['STAFF', 'ADMIN'] }, isBlocked: false }, select: { id: true } });
+    return !!s;
   }
 
   /** Thành viên đủ điều kiện nhận điểm của SĐT này: SĐT đã xác minh qua Zalo, tài khoản thật, không khoá, không gộp, không phải nhân viên/admin. */
@@ -772,7 +788,9 @@ export class ExternalClaimService {
 
     const ownerWhere: Prisma.ExternalPointsClaimWhereInput = opts.guest
       ? { OR: [...(opts.guest.ownerId ? [{ userId: opts.guest.ownerId }] : []), { orderPhone: opts.guest.phone }] }
-      : { userId };
+      : user?.phone
+        ? { OR: [{ userId }, { userId: null, orderPhone: user.phone }] }
+        : { userId };
     const [claimsToday, month] = await Promise.all([
       tx.externalPointsClaim.count({ where: { ...ownerWhere, kind: 'SCAN', dayKey: vnDateKey(now) } }),
       tx.externalPointsClaim.aggregate({
@@ -1056,7 +1074,7 @@ export class ExternalClaimService {
       if (again?.resolvedAt) return null;
       if (!(await findExternalOrderByCode(tx, attempt.code))) return null;
       const guest = guestPhone ? { phone: guestPhone, ownerId: await this.guestOwnerId(tx, guestPhone) } : undefined;
-      const user = guest ? guestUserRow(guest.phone) : await tx.user.findUnique({ where: { id: attempt.userId }, select: USER_SELECT });
+      const user = guest ? guestUserRow(guest.phone, await this.guestPhoneIsStaff(tx, guest.phone)) : await tx.user.findUnique({ where: { id: attempt.userId }, select: USER_SELECT });
       const g = await this.gatherFacts(tx, user, attempt.code, cfg, now, { skipAttemptLimits: true, ...(guest ? { guest } : {}) });
       const decision = evaluateClaimRules(g.facts);
       if (decision.kind === 'CLAIM' && g.facts.userIsStaff && g.order) {
