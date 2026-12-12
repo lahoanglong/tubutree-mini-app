@@ -1,7 +1,7 @@
 declare global {
   interface Window {
     fbq?: (cmd: 'track', name: string, params?: Record<string, unknown>) => void;
-    /** undefined = chưa rõ khách có đồng ý không (sự kiện xếp hàng chờ), true = pixel đang chạy, false = tắt (từ chối, chưa cấu hình, trang giới thiệu riêng tư). */
+    /** undefined = chưa rõ pixel có chạy không (cấu hình công khai chưa về: sự kiện xếp hàng chờ), true = pixel đang chạy, false = tắt (chưa cấu hình ID, trang giới thiệu riêng tư). */
     __tubuMetaOn?: boolean;
     __tubuMetaQ?: [string, Record<string, unknown>][];
   }

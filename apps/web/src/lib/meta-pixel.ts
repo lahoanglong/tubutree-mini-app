@@ -1,30 +1,10 @@
 import { pixelAllowedHere, referrerAllowed } from './meta-pixel-policy';
 
-export const META_CONSENT_KEY = 'tubu_meta_consent';
-export type MetaConsent = 'granted' | 'denied';
-
 const FBEVENTS_SRC = 'https://connect.facebook.net/en_US/fbevents.js';
-
-export function readMetaConsent(): MetaConsent | null {
-  try {
-    const v = window.localStorage.getItem(META_CONSENT_KEY);
-    return v === 'granted' || v === 'denied' ? v : null;
-  } catch {
-    return null;
-  }
-}
-
-export function writeMetaConsent(v: MetaConsent): void {
-  try {
-    window.localStorage.setItem(META_CONSENT_KEY, v);
-  } catch {
-    /* trình duyệt chặn lưu: lần sau hỏi lại, không làm hỏng trang */
-  }
-}
 
 /**
  * Dựng hàng đợi `fbq`, khai `autoConfig` TẮT (fbevents.js không tự gửi nút bấm, trường biểu mẫu hay dữ liệu ghép khách), `init` không kèm dữ liệu khách,
- * rồi nạp fbevents.js sau sự kiện `load` của trang. Gọi lại khi `fbq` đã có thì không làm gì; chỉ gọi sau khi khách đồng ý. Trả false khi trang mở đầu không được phép
+ * rồi nạp fbevents.js sau sự kiện `load` của trang. Gọi lại khi `fbq` đã có thì không làm gì. Trả false khi trang mở đầu không được phép
  * (địa chỉ mang tham số lạ, trang giới thiệu là trang riêng tư): khi đó không nạp gì cả.
  */
 export function startMetaPixel(id: string): boolean {
@@ -55,7 +35,7 @@ export function startMetaPixel(id: string): boolean {
   return true;
 }
 
-/** Khách không đồng ý (hoặc pixel không chạy được): tắt hẳn và bỏ các sự kiện đang xếp hàng. */
+/** Pixel không chạy được (trang mở đầu riêng tư): tắt hẳn và bỏ các sự kiện đang xếp hàng. */
 export function stopMetaPixel(): void {
   window.__tubuMetaOn = false;
   window.__tubuMetaQ = [];

@@ -48,8 +48,8 @@ function MiniAppAutoOpenGate() {
 }
 
 /**
- * Cổng tải lười của Meta Pixel: không có ID ở cấu hình công khai (mặc định) thì không tải gì thêm. Có ID thì tải thẻ xin đồng ý + bộ nạp pixel;
- * chính pixel chỉ nạp sau khi khách bấm Đồng ý (components/meta-pixel).
+ * Cổng tải lười của Meta Pixel: không có ID ở cấu hình công khai (mặc định) thì không tải gì thêm. Có ID thì tải bộ nạp pixel (components/meta-pixel), gắn âm thầm
+ * cho mọi khách; `fbevents.js` chỉ nạp sau sự kiện `load`.
  */
 function MetaPixelGate() {
   const { metaPixelId, isLoaded } = usePublicConfig();
