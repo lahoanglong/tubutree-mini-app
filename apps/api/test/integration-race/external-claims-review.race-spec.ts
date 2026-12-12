@@ -279,10 +279,17 @@ describe('Điểm đơn ngoài app: gắn đơn, duyệt, nhật ký, hoàn mộ
 
   describe('C5: một mã, một lần tích dù Pancake tách thành nhiều dòng đơn', () => {
     it('đơn thứ hai cùng mã vận đơn bị ALREADY_CLAIMED khi dòng đầu đã có claim; claim bị huỷ thường thì cũng không mở được lại bằng dòng kia', async () => {
-      const a = await mkUser();
-      const b = await mkUser();
-      const first = await mkOrder();
-      const second = await mkOrder({ trackingCode: first.code, trackingCodes: [first.code] });
+      // Mask 3 số cuối: đơn đối chiếu được >2 số thì người thứ hai không vào hàng tranh chấp R52 mà nhận ALREADY_CLAIMED.
+      const tail3 = String(Math.floor(100 + Math.random() * 900));
+      const mk3 = async () => {
+        const u = await createUser(prisma, { phone: `09${String(Math.floor(Math.random() * 1e5)).padStart(5, '0')}${tail3}`, zaloId: `z_${randCode(10)}` });
+        userIds.push(u.id);
+        return u;
+      };
+      const a = await mk3();
+      const b = await mk3();
+      const first = await mkOrder({ phoneMask: `*******${tail3}` });
+      const second = await mkOrder({ trackingCode: first.code, trackingCodes: [first.code], phoneMask: `*******${tail3}` });
       await svc().submit(a.id, first.code);
       const claimed = await prisma.externalPointsClaim.findFirstOrThrow({ where: { externalOrderId: { in: [first.id, second.id] } } });
       const other = claimed.externalOrderId === first.id ? second : first;
