@@ -7,11 +7,11 @@ const FUTURE = new Date(Date.now() + 30 * 864e5).toISOString();
 const NOW = new Date().toISOString();
 const INPUT = { prefix: 'SHOPEE', quantity: 3, type: 'AMOUNT' as const, value: 30000, minOrder: 99000, startAt: NOW, endAt: FUTURE, newCustomerOnly: true };
 
-function config(base: unknown = 'https://zalo.me/s/123/') {
-  return { get: jest.fn().mockResolvedValue(base) } as unknown as SystemConfigService;
+function config(base: unknown = 'https://zalo.me/s/123/', live: unknown = true) {
+  return { get: jest.fn(async (key: string) => (key === 'miniapp.live_enabled' ? live : base)) } as unknown as SystemConfigService;
 }
 
-function make(opts: { existing?: number; inserted?: number[]; base?: unknown } = {}) {
+function make(opts: { existing?: number; inserted?: number[]; base?: unknown; live?: unknown } = {}) {
   const calls: string[] = [];
   const inserted = [...(opts.inserted ?? [])];
   // Mã thực sự vào bảng (ON CONFLICT bỏ qua phần trùng: mô phỏng bằng cách giữ `count` dòng đầu).
@@ -39,7 +39,7 @@ function make(opts: { existing?: number; inserted?: number[]; base?: unknown } =
     $queryRaw: jest.fn().mockResolvedValue([]),
   };
   base.$transaction = jest.fn().mockImplementation((cb: (tx: unknown) => unknown) => cb(base));
-  const svc = new AdminCouponBatchService(base as unknown as PrismaService, config(opts.base));
+  const svc = new AdminCouponBatchService(base as unknown as PrismaService, config(opts.base ?? 'https://zalo.me/s/123/', opts.live ?? true));
   return { svc, calls, createMany, findMany, prisma: base };
 }
 
@@ -135,7 +135,7 @@ describe('AdminCouponBatchService.create (D2-03: lô mã in thẻ hộp hàng)',
 
   it('link gốc Mini App cho mã chung (nhân viên Marketing không đọc được tab Cấu hình)', async () => {
     const { svc } = make();
-    await expect(svc.claimBase()).resolves.toEqual({ claimUrlBase: 'https://zalo.me/s/123' });
+    await expect(svc.claimBase()).resolves.toEqual({ claimUrlBase: 'https://zalo.me/s/123', miniappLive: true });
   });
 
   it('tiền tố đã có lô → 409, không ghi', async () => {
@@ -155,6 +155,15 @@ describe('AdminCouponBatchService.create (D2-03: lô mã in thẻ hộp hàng)',
     const { svc, createMany } = make();
     await svc.create({ ...INPUT, newCustomerOnly: undefined });
     expect((createMany.mock.calls[0][0].data as Record<string, unknown>[])[0]).toMatchObject({ newCustomerOnly: false });
+  });
+
+  it('R53b: Mini App chưa Live → link thẻ là link web (không zalo.me), màn tích điểm là /quet-ma, claimBase báo miniappLive=false', async () => {
+    const { svc } = make({ live: false });
+    await expect(svc.claimBase()).resolves.toEqual({ claimUrlBase: 'https://tubutree.com', miniappLive: false });
+    const out = await svc.create({ ...INPUT, link: { page: 'scan' } } as never);
+    expect(out.codes[0]!.url).toMatch(/^https:\/\/tubutree\.com\/quet-ma\?claim=SHOPEE-/);
+    expect(JSON.stringify(out.codes)).not.toContain('zalo.me');
+    expect(claimUrl('https://tubutree.com', 'A-B')).toBe('https://tubutree.com/?claim=A-B');
   });
 
   it('chưa cấu hình URL gốc Mini App → vẫn tạo, claimUrlBase null để màn admin cảnh báo', async () => {
