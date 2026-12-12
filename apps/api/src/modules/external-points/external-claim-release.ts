@@ -8,7 +8,7 @@ import type { SystemConfigService } from '../system-config/system-config.service
 import { loadClaimConfig } from './external-claim.config';
 import type { ClaimNotifier } from './external-claim-status';
 import { advisoryPhoneLock, last3, phoneDiffers, tierMultiplierOf } from './external-chat.claim';
-import { loadChatConfig, type ChatConfig } from './external-chat.config';
+import { CHAT_CONFIG_DEFAULTS, loadChatConfig, type ChatConfig } from './external-chat.config';
 import { holdUntilOf, PHONE_STALE_REASON, phoneVerifiedFresh, releaseAtOf, STALE_APPROVE_MARK } from './external-chat.rules';
 import { startOfNextVnMonth, startOfVnMonth } from '../../common/vn-time';
 import { decidedAtPartialReturn, recordClaimEvent } from './external-claim-audit';
@@ -73,7 +73,11 @@ export async function releaseClaim(
     const head = await tx.externalPointsClaim.findUnique({ where: { id: claimId }, select: { userId: true, kind: true, orderPhone: true } });
     if (!head) return skipped;
     const chat = head.kind === 'PHONE';
-    if (chat) {
+    // r49: claim SCAN của khách vãng lai chưa có thành viên (mang SĐT gõ ở `orderPhone`): tới hạn thì giữ như claim chat chưa có chủ, không cộng.
+    const ownerlessScan = head.kind === 'SCAN' && !head.userId && !!head.orderPhone;
+    if (ownerlessScan) {
+      await advisoryPhoneLock(tx, head.orderPhone!);
+    } else if (chat) {
       if (!opts.chat?.enabled) return skipped;
       // Khoá theo SĐT lúc tạo claim (trần tháng tính theo SĐT, liên kết dùng cùng khoá). Claim đã gắn thành viên mà SĐT đơn đã bị xoá thì
       // dùng SĐT hiện tại của thành viên; claim chưa có chủ và không còn SĐT không có ai liên kết được nên không cần khoá.
@@ -89,7 +93,7 @@ export async function releaseClaim(
     const [row] = await tx.$queryRaw<{ id: string; userId: string | null; externalOrderId: string; ratePct: string; points: number; decidedById: string | null; releaseAt: Date | null; createdAt: Date; countsForTier: boolean; orderPhone: string | null; multiplier: string; creditedGoodsValue: number | null }[]>`
       SELECT "id", "userId", "externalOrderId", "ratePct"::text AS "ratePct", "multiplier"::text AS "multiplier", "points", "decidedById", "releaseAt", "createdAt", "countsForTier", "orderPhone", "creditedGoodsValue" FROM "external_points_claims"
        WHERE "id" = ${claimId} AND "state" = 'PENDING' FOR UPDATE`;
-    if (!row || (!row.userId && !chat)) return skipped;
+    if (!row || (!row.userId && !chat && !ownerlessScan)) return skipped;
     const order = await tx.externalOrder.findUniqueOrThrow({
       where: { id: row.externalOrderId },
       select: { pancakeOrderId: true, source: true, status: true, deliveredAt: true, goodsValue: true, trackingCode: true, phone: true, phoneMask: true, channel: true },
@@ -128,14 +132,14 @@ export async function releaseClaim(
       await recordClaimEvent(tx, { claimId: row.id, action: 'TO_REVIEW', fromState: 'PENDING', toState: 'REVIEW', note: reason, orderStatus: order.status });
       return { outcome: 'TO_REVIEW' as const, userId: null, points: 0, code, kind: 'PHONE' as const };
     }
-    if (chat && !row.userId) {
+    if ((chat || ownerlessScan) && !row.userId) {
       // Chưa có thành viên: giữ điểm tới holdUntil (mốc cộng + loyalty.chat_unclaimed_hold_days), không ghi sổ.
       const dueAt = dueDelivered && order.deliveredAt ? releaseAtOf(order.deliveredAt, { pendingDays: opts.pendingDays }) : (row.releaseAt ?? now);
-      const holdUntil = holdUntilOf(dueAt, opts.chat!);
+      const holdUntil = holdUntilOf(dueAt, opts.chat ?? { holdDays: CHAT_CONFIG_DEFAULTS.holdDays });
       const held = await tx.externalPointsClaim.updateMany({ where: { id: row.id, state: 'PENDING', userId: null }, data: { state: 'HELD_NO_MEMBER', holdUntil } });
       if (held.count !== 1) return skipped;
       await recordClaimEvent(tx, { claimId: row.id, action: 'HOLD_NO_MEMBER', fromState: 'PENDING', toState: 'HELD_NO_MEMBER', note: `Giữ điểm tới ${holdUntil.toISOString()}`, orderStatus: order.status });
-      return { outcome: 'HELD' as const, userId: null, points: 0, code, kind: 'PHONE' as const };
+      return { outcome: 'HELD' as const, userId: null, points: 0, code, kind: chat ? ('PHONE' as const) : ('SCAN' as const) };
     }
     const userId = row.userId!;
     const kind = chat ? ('PHONE' as const) : ('SCAN' as const);
@@ -261,8 +265,8 @@ export async function releaseDueClaims(
         where: {
           state: 'PENDING',
           kind: { in: kinds },
-          // Claim PHONE chưa có thành viên vẫn được xét để chuyển HELD_NO_MEMBER; claim SCAN luôn có chủ.
-          OR: [{ userId: { not: null } }, { kind: 'PHONE' }],
+          // Claim PHONE chưa có thành viên vẫn được xét để chuyển HELD_NO_MEMBER; claim SCAN có chủ, hoặc của khách vãng lai (r49) mang SĐT gõ ở orderPhone.
+          OR: [{ userId: { not: null } }, { kind: 'PHONE' }, { kind: 'SCAN', orderPhone: { not: null } }],
           AND: [
             {
               OR: [

@@ -9,14 +9,14 @@ import { ExternalClaimsAdminController } from './external-claims-admin.controlle
 import { ExternalClaimsAdminService } from './external-claims-admin.service';
 import { ExternalClaimsNoPhoneBatchService } from './external-claims-no-phone-batch.service';
 import { ExternalClaimsStaleBatchService } from './external-claims-stale-batch.service';
-import { ExternalClaimsController } from './external-claims.controller';
+import { ExternalClaimsController, ExternalGuestClaimsController } from './external-claims.controller';
 import { ExternalOrdersAdminController } from './external-orders-admin.controller';
 import { ExternalOrdersAdminService } from './external-orders-admin.service';
 import { ExternalPointsReadinessService } from './external-points-readiness';
 
 @Module({
   imports: [PancakeSyncHooksModule],
-  controllers: [ExternalOrdersAdminController, ExternalClaimsController, ExternalClaimsAdminController],
+  controllers: [ExternalOrdersAdminController, ExternalClaimsController, ExternalGuestClaimsController, ExternalClaimsAdminController],
   providers: [
     ExternalOrdersAdminService,
     ExternalClaimService,

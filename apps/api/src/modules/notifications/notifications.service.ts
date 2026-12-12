@@ -614,6 +614,26 @@ export class NotificationsService {
   }
 
   /** Số ms còn lại của giờ yên tĩnh ZNS (0 khi đang trong giờ gửi); processor dùng lại để dời cả lượt thử lại. */
+  /**
+   * Tin tích điểm đơn sàn gửi theo SĐT cho khách chưa có tài khoản (tích điểm không đăng nhập): không có dòng tin trong app, chỉ chuyển sang MSS.
+   * SĐT khách tự gõ nên mang nguồn `checkout_contact`. Cờ `mss.external_points_zalo_enabled` tắt thì không gửi (cầu tự trả `flag_off`).
+   * Không bao giờ ném; không có cầu MSS (môi trường thử) thì bỏ qua.
+   */
+  async forwardPointsByPhone(
+    phone: string,
+    templateCode: 'EXTERNAL_POINTS_PENDING' | 'EXTERNAL_POINTS_REVIEW',
+    data: Record<string, string>,
+    opts: { dedupeKey: string; expectedDate?: Date | string | null },
+  ): Promise<void> {
+    if (!this.mssPoints) return;
+    try {
+      const quiet = (await this.quietDelayMs()) > 0;
+      await this.mssPoints.forward({ phone, phoneVerified: false, templateCode, data, dedupeKey: opts.dedupeKey, expectedDate: opts.expectedDate, quiet });
+    } catch (err) {
+      this.logger.warn(`Chuyển ${templateCode} theo SĐT sang MSS lỗi: ${safeErrorText(err)}`);
+    }
+  }
+
   async quietDelayMs(): Promise<number> {
     const [start, end] = await Promise.all([
       this.configHour(QUIET_START_KEY, DEFAULT_QUIET_START_HOUR),

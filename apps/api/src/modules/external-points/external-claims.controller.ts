@@ -3,6 +3,7 @@ import { Throttle } from '@nestjs/throttler';
 import type { MyExternalClaimsResponse, SubmitExternalClaimResponse } from '@tubutree/shared-types';
 import { IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Public } from '../../common/decorators/public.decorator';
 import { Trim } from '../../common/decorators/trim.decorator';
 import { PaginationQuery } from '../../common/pagination';
 import { ExternalClaimService } from './external-claim.service';
@@ -50,5 +51,29 @@ export class ExternalClaimsController {
   @Get('claims')
   list(@CurrentUser('sub') userId: string, @Query() q: MyClaimsQuery): Promise<MyExternalClaimsResponse> {
     return this.claims.listMine(userId, q.page, q.limit, q.kind);
+  }
+}
+
+export class SubmitGuestExternalClaimDto {
+  @Trim() @IsString() @MinLength(1) @MaxLength(100) code!: string;
+  /** SĐT khách gõ (0xxxxxxxxx, +84..., có thể có dấu cách); service chuẩn hoá và từ chối số sai. */
+  @Trim() @IsString() @MinLength(1) @MaxLength(20) phone!: string;
+  @IsOptional() @IsIn(['scan', 'typed']) via?: 'scan' | 'typed';
+  @IsOptional() @IsString() @Matches(/^\d{4}$/, { message: 'Bạn nhập đúng 4 chữ số cuối của số điện thoại người nhận.' }) recipientPhoneLast4?: string;
+}
+
+/**
+ * r49: khách KHÔNG đăng nhập quét/nhập mã vận đơn kèm SĐT để tích Điểm Xanh đơn sàn. Cùng cờ `loyalty.marketplace_claim_enabled`. Chống lạm dụng:
+ * trần 10 lượt/phút mỗi IP ở đây, và trong service mọi lần thử, khoá 24h, trần ngày/tháng đếm theo SĐT gõ.
+ */
+@Controller('external-points')
+export class ExternalGuestClaimsController {
+  constructor(private readonly claims: ExternalClaimService) {}
+
+  @Public()
+  @Post('guest-claims')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  submit(@Body() dto: SubmitGuestExternalClaimDto): Promise<SubmitExternalClaimResponse> {
+    return this.claims.submitGuest({ code: dto.code, phone: dto.phone, via: dto.via, recipientPhoneLast4: dto.recipientPhoneLast4 });
   }
 }

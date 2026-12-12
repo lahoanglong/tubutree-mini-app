@@ -1,5 +1,5 @@
 import { claimNoticeKey } from './claim-notice-key';
-import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import type { ExternalOrderStatus, Prisma } from '@prisma/client';
 import type {
   ExternalClaimPhoneConfirmInfo,
@@ -10,6 +10,7 @@ import type {
   SubmitExternalClaimResponse,
 } from '@tubutree/shared-types';
 import { formatPoints } from '../../common/format-points';
+import { parseTypedVnPhone } from '../../common/phone';
 import { paginated, skipTake } from '../../common/pagination';
 import { isSignedInUser } from '../../common/real-user';
 import { startOfVnMonth, vnDateKey } from '../../common/vn-time';
@@ -20,6 +21,7 @@ import { loadClaimConfig, type ClaimConfig } from './external-claim.config';
 import { recordClaimEvent } from './external-claim-audit';
 import { recordExtClaimEvent } from './external-claim-events';
 import { lockOrderThenClaim } from './external-claim-status';
+import { advisoryPhoneLock } from './external-chat.claim';
 import { ExternalClaimLookupService } from './external-claim-lookup.service';
 import {
   evaluateClaimRules,
@@ -236,6 +238,12 @@ export function findExternalOrderByCode(db: Pick<Tx, 'externalOrder'>, code: str
 
 export const advisoryUserLock = (tx: Tx, userId: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`ext-claim:${userId}`}))`;
 
+/** r49: id giả của khách vãng lai trong bảng lần thử (`external_claim_attempts.userId` là chuỗi thường): lần thử, khoá 24h, trần ngày đếm theo SĐT gõ. */
+export const GUEST_SUBJECT_PREFIX = 'guest:';
+export const guestSubject = (phone: string): string => `${GUEST_SUBJECT_PREFIX}${phone}`;
+export const GUEST_PHONE_MESSAGE = 'Số điện thoại chưa đúng. Bạn nhập 10 số, bắt đầu bằng 0 hoặc +84 nhé.';
+const guestUserRow = (phone: string): UserRow => ({ id: guestSubject(phone), phone, phoneVerifiedAt: null, zaloId: null, isBlocked: false, role: 'CUSTOMER' });
+
 export const USER_SELECT = { id: true, phone: true, phoneVerifiedAt: true, zaloId: true, isBlocked: true, role: true } as const;
 
 @Injectable()
@@ -291,6 +299,13 @@ export class ExternalClaimService {
       { timeout: 15_000, maxWait: 10_000 },
     );
 
+    const res = this.toResponse(persisted, code, cfg);
+    if (persisted.kind === 'CLAIM') await this.notifyPending(userId, persisted.created);
+    return res;
+  }
+
+  /** Thân phản hồi chung của lượt gửi mã (đăng nhập hay vãng lai). Từ chối thì ném. */
+  private toResponse(persisted: Persisted, code: string, cfg: ClaimConfig): SubmitExternalClaimResponse {
     if (persisted.kind === 'REJECT') throw rejectionOf(persisted.code, persisted.confirm);
     const masked = maskClaimCode(code);
     if (persisted.kind === 'WAITING_OTHER') {
@@ -339,8 +354,78 @@ export class ExternalClaimService {
       };
     }
     if (persisted.kind === 'OWN') return this.toOwnResponse(persisted.own);
-    await this.notifyPending(userId, persisted.created);
     return this.toSubmitResponse(persisted.created, cfg);
+  }
+
+  /**
+   * r49: khách KHÔNG đăng nhập gửi mã vận đơn kèm SĐT. Cùng bộ luật với khách đăng nhập, nhưng SĐT gõ tay chưa xác minh nên phải khớp SĐT trên
+   * đơn sàn (hoặc nhập đúng 4 số cuối SĐT người nhận), mọi lần thử đếm theo SĐT gõ chứ không theo thành viên thật (người lạ gõ SĐT của bạn không
+   * khoá được bạn). Có thành viên đã xác minh SĐT này thì claim gắn thẳng vào họ; chưa có thì claim chưa có chủ (`userId` null, mang SĐT ở `orderPhone`)
+   * và được gắn khi chủ SĐT đăng nhập (`linkScanClaimsByPhone`), hết hạn giữ thì LAPSED. Tài khoản nhân viên/admin không bao giờ là chủ.
+   */
+  async submitGuest(input: { code: unknown; phone: unknown; via?: ClaimVia; recipientPhoneLast4?: string | null }): Promise<SubmitExternalClaimResponse> {
+    const cfg = await loadClaimConfig(this.config);
+    if (!cfg.enabled) throw rejectionOf('DISABLED');
+    const code = normalizeTrackingCode(input.code);
+    if (!code) throw rejectionOf('INVALID_CODE');
+    const phone = typeof input.phone === 'string' ? parseTypedVnPhone(input.phone) : null;
+    if (!phone) throw new BadRequestException(GUEST_PHONE_MESSAGE);
+    const subject = guestSubject(phone);
+    const now = new Date();
+    if (!(await findExternalOrderByCode(this.prisma, code)) && (await this.mayTry(subject, cfg, now))) {
+      await this.lookup.lookupAndIngest(code, now);
+    }
+    const run = await this.prisma.$transaction(
+      async (tx) => {
+        // Thứ tự khoá: SĐT (cùng khoá với liên kết và cộng điểm claim chưa có chủ), rồi khách, rồi đơn và claim (trong gatherFacts).
+        await advisoryPhoneLock(tx, phone);
+        await advisoryUserLock(tx, subject);
+        const ownerId = await this.guestOwnerId(tx, phone);
+        const guest = { phone, ownerId };
+        const g = await this.gatherFacts(tx, guestUserRow(phone), code, cfg, now, { recipientPhoneLast4: input.recipientPhoneLast4 ?? null, guest });
+        const decision = evaluateClaimRules(g.facts);
+        if (g.order && decision.kind === 'CLAIM' && decision.phoneConfirmed) {
+          await tx.externalClaimAttempt.updateMany({
+            where: { userId: subject, externalOrderId: g.order.id, result: PHONE_CONFIRM_RESULTS.required },
+            data: { result: PHONE_CONFIRM_RESULTS.confirmed, resolvedAt: now, note: PHONE_CONFIRMED_NOTE },
+          });
+        }
+        const out = await this.persist(tx, { userId: subject, code, cfg, now, decision, order: g.order, existingClaimId: g.existingClaimId, existingClaimOwnerId: g.existingClaimOwnerId, attemptId: null, guest });
+        await recordExtClaimEvent(tx, { name: 'ext_claim_submitted', userId: ownerId, at: now, props: { ...submittedProps(out, g.order?.channel ?? null, input.via), guest: true } });
+        return { out, ownerId };
+      },
+      { timeout: 15_000, maxWait: 10_000 },
+    );
+    const res = this.toResponse(run.out, code, cfg);
+    if (run.out.kind === 'CLAIM') await this.notifyGuestClaim(phone, run.ownerId, run.out.created);
+    return res;
+  }
+
+  /** Thành viên đủ điều kiện nhận điểm của SĐT này: SĐT đã xác minh qua Zalo, tài khoản thật, không khoá, không gộp, không phải nhân viên/admin. */
+  private async guestOwnerId(tx: Tx, phone: string): Promise<string | null> {
+    const m = await tx.user.findFirst({
+      where: { phone, phoneVerifiedAt: { not: null }, isBlocked: false, mergedIntoId: null, role: 'CUSTOMER', zaloId: { not: null }, NOT: { zaloId: { startsWith: 'guest_' } } },
+      select: { id: true },
+    });
+    return m?.id ?? null;
+  }
+
+  /**
+   * Báo khách vãng lai sau khi nhập SĐT: có thành viên thì như khách đăng nhập (tin trong app + Zalo), chưa có thì chỉ gửi Zalo theo SĐT. Mọi
+   * kênh nằm sau cờ sẵn có (`mss.external_points_zalo_enabled`, tin REVIEW còn `notify.review_notice_enabled`), cờ tắt thì không gửi gì.
+   */
+  private async notifyGuestClaim(phone: string, ownerId: string | null, c: CreatedClaim): Promise<void> {
+    if (ownerId) return this.notifyPending(ownerId, c);
+    try {
+      if (c.state === 'REVIEW') {
+        if ((await this.config.get<unknown>(REVIEW_NOTICE_FLAG, false)) !== true) return;
+        await this.notifications.forwardPointsByPhone(phone, 'EXTERNAL_POINTS_REVIEW', { code: c.maskedCode }, { dedupeKey: claimNoticeKey('ext-review', c.claimId, c.cycleAt) });
+      } else if (c.state === 'PENDING') {
+        await this.notifications.forwardPointsByPhone(phone, 'EXTERNAL_POINTS_PENDING', { points: formatPoints(c.points), code: c.maskedCode }, { dedupeKey: claimNoticeKey('ext-pending', c.claimId, c.cycleAt), expectedDate: c.expectedCreditAt });
+      }
+    } catch (err) {
+      this.logger.warn(`Gửi tin khách vãng lai lỗi claim=${c.claimId}: ${safeErrorText(err)}`);
+    }
   }
 
   private toOwnResponse(o: OwnClaim): SubmitExternalClaimResponse {
@@ -568,7 +653,17 @@ export class ExternalClaimService {
      * `recipientPhoneLast4`: có mặt (kể cả null) = lượt khách tự gửi mã, SĐT lệch thì hỏi 4 số cuối (W46); vắng = cron hay nhân viên, SĐT
      * lệch vẫn là PHONE_MISMATCH.
      */
-    opts: { skipAttemptLimits?: boolean; orderId?: string; recipientPhoneLast4?: string | null } = {},
+    opts: {
+      skipAttemptLimits?: boolean;
+      orderId?: string;
+      recipientPhoneLast4?: string | null;
+      /**
+       * r49: khách vãng lai (chưa đăng nhập) gửi mã kèm SĐT. `user` là người giả mang `guest:<SĐT>` làm id (lần thử, khoá 24h đếm theo SĐT gõ,
+       * không theo thành viên thật: người lạ gõ SĐT của bạn không được khoá bạn). `ownerId` = thành viên đã xác minh SĐT này (null: chưa có).
+       * Trần ngày/tháng đếm theo chủ claim hoặc SĐT gõ; SĐT gõ chưa xác minh nên luôn phải khớp đơn hoặc có 4 số cuối đúng.
+       */
+      guest?: { phone: string; ownerId: string | null };
+    } = {},
   ): Promise<{ facts: ClaimFacts; order: ClaimOrderRow | null; existingClaimId: string | null; existingClaimOwnerId: string | null }> {
     const userId = user?.id ?? '';
     const sinceNotFound = new Date(now.getTime() - 2 * DAY_MS);
@@ -584,7 +679,7 @@ export class ExternalClaimService {
       }),
       opts.orderId ? tx.externalOrder.findUnique({ where: { id: opts.orderId } }) : findExternalOrderByCode(tx, code),
       // SĐT chưa xác minh qua Zalo: đã mua trong app và nhận hàng thì SĐT đáng tin hơn (luật W45). SĐT đã xác minh không cần đếm.
-      user && user.phone && !phoneVerified ? tx.order.count({ where: { userId: user.id, status: 'DELIVERED' }, take: 1 }) : Promise.resolve(0),
+      user && user.phone && !phoneVerified && !opts.guest ? tx.order.count({ where: { userId: user.id, status: 'DELIVERED' }, take: 1 }) : Promise.resolve(0),
     ]);
 
     let order: ClaimOrderRow | null = null;
@@ -595,13 +690,13 @@ export class ExternalClaimService {
       order = (await tx.externalOrder.findUniqueOrThrow({ where: { id: found.id } })) as ClaimOrderRow;
       const existing = await tx.externalPointsClaim.findUnique({
         where: { externalOrderId: found.id },
-        select: { id: true, state: true, claimedCode: true, decidedById: true, userId: true },
+        select: { id: true, state: true, claimedCode: true, decidedById: true, userId: true, orderPhone: true },
       });
       if (existing) {
         claim = {
           id: existing.id,
           reopenable: existing.state === 'VOIDED' && existing.claimedCode === null && existing.decidedById !== null,
-          own: !!user && existing.userId === user.id,
+          own: opts.guest ? (!!opts.guest.ownerId && existing.userId === opts.guest.ownerId) || existing.orderPhone === opts.guest.phone : !!user && existing.userId === user.id,
           state: existing.state,
           ownerId: existing.userId,
         };
@@ -636,10 +731,13 @@ export class ExternalClaimService {
       };
     }
 
+    const ownerWhere: Prisma.ExternalPointsClaimWhereInput = opts.guest
+      ? { OR: [...(opts.guest.ownerId ? [{ userId: opts.guest.ownerId }] : []), { orderPhone: opts.guest.phone }] }
+      : { userId };
     const [claimsToday, month] = await Promise.all([
-      tx.externalPointsClaim.count({ where: { userId, kind: 'SCAN', dayKey: vnDateKey(now) } }),
+      tx.externalPointsClaim.count({ where: { ...ownerWhere, kind: 'SCAN', dayKey: vnDateKey(now) } }),
       tx.externalPointsClaim.aggregate({
-        where: { userId, kind: 'SCAN', createdAt: { gte: startOfVnMonth(now) }, state: { in: ['PENDING', 'REVIEW', 'CREDITED'] } },
+        where: { ...ownerWhere, kind: 'SCAN', createdAt: { gte: startOfVnMonth(now) }, state: { in: ['PENDING', 'REVIEW', 'CREDITED'] } },
         _sum: { points: true },
       }),
     ]);
@@ -649,7 +747,7 @@ export class ExternalClaimService {
       cfg,
       // Điểm của đơn đã mua, không phải quà khuyến mãi (chủ chốt 30/11, W71): tài khoản Email có SĐT tự gõ vẫn gửi mã; SĐT chưa xác minh qua
       // Zalo đi đường khớp SĐT trên đơn hoặc chờ CSKH (W45) như mọi SĐT web khác. `isRealUser` sẽ chặn hẳn vì tài khoản Email chưa xác minh được SĐT.
-      userOk: !!user && isSignedInUser(user) && !!user.phone && !user.isBlocked,
+      userOk: opts.guest ? true : !!user && isSignedInUser(user) && !!user.phone && !user.isBlocked,
       phoneVerified,
       deliveredAppOrder: deliveredAppOrders > 0,
       userIsStaff: user?.role === 'STAFF' || user?.role === 'ADMIN',
@@ -697,6 +795,8 @@ export class ExternalClaimService {
       existingClaimOwnerId?: string | null;
       /** Rematch: attempt UNMATCHED đã có, cập nhật thay vì thêm dòng mới. */
       attemptId: string | null;
+      /** r49: lượt vãng lai. `userId` ở trên là `guest:<SĐT>` (chỉ cho lần thử); claim thuộc `ownerId` (null: chưa có thành viên) và mang SĐT gõ ở `orderPhone`. */
+      guest?: { phone: string; ownerId: string | null };
     },
   ): Promise<Persisted> {
     const { userId, code, now, decision, order } = a;
@@ -773,8 +873,10 @@ export class ExternalClaimService {
 
     if (!order) throw new Error('persist: quyết định CLAIM nhưng không có đơn');
     const releaseAt = order.status === 'DELIVERED' && order.deliveredAt ? new Date(order.deliveredAt.getTime() + a.cfg.pendingDays * DAY_MS) : null;
+    const claimOwnerId = a.guest ? a.guest.ownerId : userId;
     const data = {
-      userId,
+      userId: claimOwnerId,
+      ...(a.guest ? { orderPhone: a.guest.phone } : {}),
       kind: 'SCAN' as const,
       state: decision.state,
       ratePct: a.cfg.earnPct,
@@ -807,11 +909,11 @@ export class ExternalClaimService {
     await recordClaimEvent(tx, {
       claimId,
       action: a.existingClaimId ? 'REOPEN_CLAIM' : 'CLAIM_CREATED',
-      actorId: userId,
+      actorId: a.guest ? null : userId,
       fromState: a.existingClaimId ? 'VOIDED' : null,
       toState: decision.state,
       userIdBefore: a.existingClaimId ? (a.existingClaimOwnerId ?? null) : null,
-      userIdAfter: userId,
+      userIdAfter: claimOwnerId,
       // Sổ claim phải nói claim qua được bằng 4 số cuối SĐT người nhận: lúc cộng điểm đọc dòng này để không đưa claim về REVIEW vì SĐT lệch.
       note: claimCreatedNote(decision.reviewReason, phoneConfirmed, decision.trustNote),
     });
@@ -907,12 +1009,16 @@ export class ExternalClaimService {
     const out = await this.prisma.$transaction(async (tx) => {
       const attempt = await tx.externalClaimAttempt.findUnique({ where: { id: attemptId } });
       if (!attempt || attempt.resolvedAt || attempt.result !== 'UNMATCHED' || attempt.externalOrderId) return null;
+      // r49: lượt chờ của khách vãng lai (id giả `guest:<SĐT>`): cùng thứ tự khoá như lúc gửi (SĐT trước, khách sau).
+      const guestPhone = attempt.userId.startsWith(GUEST_SUBJECT_PREFIX) ? attempt.userId.slice(GUEST_SUBJECT_PREFIX.length) : null;
+      if (guestPhone) await advisoryPhoneLock(tx, guestPhone);
       await advisoryUserLock(tx, attempt.userId);
       const again = await tx.externalClaimAttempt.findUnique({ where: { id: attemptId }, select: { resolvedAt: true } });
       if (again?.resolvedAt) return null;
       if (!(await findExternalOrderByCode(tx, attempt.code))) return null;
-      const user = await tx.user.findUnique({ where: { id: attempt.userId }, select: USER_SELECT });
-      const g = await this.gatherFacts(tx, user, attempt.code, cfg, now, { skipAttemptLimits: true });
+      const guest = guestPhone ? { phone: guestPhone, ownerId: await this.guestOwnerId(tx, guestPhone) } : undefined;
+      const user = guest ? guestUserRow(guest.phone) : await tx.user.findUnique({ where: { id: attempt.userId }, select: USER_SELECT });
+      const g = await this.gatherFacts(tx, user, attempt.code, cfg, now, { skipAttemptLimits: true, ...(guest ? { guest } : {}) });
       const decision = evaluateClaimRules(g.facts);
       if (decision.kind === 'CLAIM' && g.facts.userIsStaff && g.order) {
         // Nhân viên quét thử một mã chưa có đơn, nay đã ghép được: đóng lượt chờ, không tạo claim (không chiếm mã của khách thật).
@@ -920,7 +1026,7 @@ export class ExternalClaimService {
           where: { id: attemptId, resolvedAt: null },
           data: { result: STAFF_TEST_RESULT, resolvedAt: now, externalOrderId: g.order.id, note: 'Nhân viên quét thử, không tạo claim' },
         });
-        return { persisted: { kind: 'STAFF_TEST', channel: g.order.channel } as Persisted, userId: attempt.userId, code: attempt.code, ownClaim: false };
+        return { persisted: { kind: 'STAFF_TEST', channel: g.order.channel } as Persisted, userId: attempt.userId, code: attempt.code, ownClaim: false, guest: undefined };
       }
       const persisted = await this.persist(tx, {
         userId: attempt.userId,
@@ -932,6 +1038,7 @@ export class ExternalClaimService {
         existingClaimId: g.existingClaimId,
         existingClaimOwnerId: g.existingClaimOwnerId,
         attemptId,
+        ...(guest ? { guest } : {}),
       });
       if (persisted.kind === 'REJECT') {
         await tx.externalClaimAttempt.updateMany({
@@ -939,15 +1046,18 @@ export class ExternalClaimService {
           data: { result: `REJECTED_${persisted.code}`, resolvedAt: now, externalOrderId: g.order?.id ?? null, note: 'Ghép tự động nhưng không đủ điều kiện' },
         });
       }
-      return { persisted, userId: attempt.userId, code: attempt.code, ownClaim: g.facts.claim?.own === true };
+      return { persisted, userId: attempt.userId, code: attempt.code, ownClaim: g.facts.claim?.own === true, guest };
     });
     if (!out) return 'NONE';
     if (out.persisted.kind === 'CLAIM') {
-      await this.notifyPending(out.userId, out.persisted.created);
+      if (out.guest) await this.notifyGuestClaim(out.guest.phone, out.guest.ownerId, out.persisted.created);
+      else await this.notifyPending(out.userId, out.persisted.created);
       return 'MATCHED';
     }
     if (out.persisted.kind === 'STAFF_TEST') return 'RESOLVED';
     if (out.persisted.kind === 'OWN' || (out.persisted.kind === 'REJECT' && out.persisted.code === 'ALREADY_CLAIMED' && out.ownClaim)) return 'RESOLVED';
+    // Khách vãng lai không có tài khoản để nhận tin "không tìm thấy" trong app: lượt chờ chỉ được đóng.
+    if (out.persisted.kind === 'REJECT' && out.guest) return 'RESOLVED';
     if (out.persisted.kind === 'REJECT') {
       const detail = REJECT_HTTP[out.persisted.code].message.replace(/\.$/, '');
       await this.notifications
