@@ -4,7 +4,9 @@ import { HTTP_CODE_METADATA, METHOD_METADATA, PATH_METADATA } from '@nestjs/comm
 import { ROLES_KEY } from '../../common/decorators/roles.decorator';
 import { STAFF_PERMISSIONS_KEY } from '../../common/staff-permissions';
 import { createValidationPipe } from '../../common/validation-pipe';
-import { ExternalClaimFunnelQueryDto, ExternalClaimsAdminController, NoPhoneBatchDto, StaleBatchDto } from './external-claims-admin.controller';
+import { VOID_NOTICE_REASON_OPTIONS } from '@tubutree/shared-types';
+import { ExternalClaimFunnelQueryDto, ExternalClaimsAdminController, NoPhoneBatchDto, StaleBatchDto, VoidClaimDto } from './external-claims-admin.controller';
+import { VOID_NOTICE_REASON_KEYS } from './external-claim-status';
 
 describe('ExternalClaimsAdminController.approve: body qua ValidationPipe thật', () => {
   const metatype = (Reflect.getMetadata('design:paramtypes', ExternalClaimsAdminController.prototype, 'approve') as unknown[])[1] as new () => object;
@@ -130,5 +132,32 @@ describe('ExternalClaimsAdminController.funnel', () => {
 
   it.each([['7d'], ['30d'], ['90d']])('kỳ %s đi qua', async (period) => {
     await expect(query({ period })).resolves.toMatchObject({ period });
+  });
+});
+
+describe('ExternalClaimsAdminController.void: lý do báo khách (R59)', () => {
+  const pipe = (body: unknown) => createValidationPipe().transform(body, { type: 'body', metatype: VoidClaimDto as never });
+
+  it('danh sách khoá trên màn admin (shared-types) khớp đúng danh sách khoá API nhận', () => {
+    expect(VOID_NOTICE_REASON_OPTIONS.map((o) => o.key)).toEqual([...VOID_NOTICE_REASON_KEYS]);
+  });
+
+  it.each(VOID_NOTICE_REASON_KEYS)('noticeReason %s đi qua', async (noticeReason) => {
+    await expect(pipe({ reason: 'ghi chú', noticeReason })).resolves.toMatchObject({ noticeReason });
+  });
+
+  it('không có noticeReason vẫn đi qua (tin dùng câu chung)', async () => {
+    await expect(pipe({ reason: 'ghi chú' })).resolves.toBeDefined();
+  });
+
+  it.each([['chữ tự gõ', { reason: 'x', noticeReason: 'Khách xấu' }], ['khoá lạ', { reason: 'x', noticeReason: 'OTHER' }], ['thiếu reason', { noticeReason: 'NOT_DELIVERED' }]])('%s: 400', async (_n, body) => {
+    await expect(pipe(body)).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it.each([['void', false], ['voidAndReopen', true]] as const)('%s chuyển noticeReason cho service', async (name, reopen) => {
+    const admin = { voidClaim: jest.fn().mockResolvedValue('ok') };
+    const c = new ExternalClaimsAdminController(admin as never, {} as never, {} as never, {} as never);
+    await c[name]('c1', { reason: 'r', noticeReason: 'NOT_DELIVERED' }, { sub: 'u1' } as never);
+    expect(admin.voidClaim).toHaveBeenCalledWith('c1', 'u1', 'r', reopen, 'NOT_DELIVERED');
   });
 });

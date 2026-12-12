@@ -384,3 +384,15 @@ export interface ExternalPointsReadiness {
   /** Mọi dòng `blocking` đều đạt. */
   ready: boolean;
 }
+
+/**
+ * Lý do huỷ gửi cho khách (khoá `noticeReason` của `POST /admin/external-claims/:id/void`). Chữ khách đọc do API viết
+ * (`VOID_NOTICE_REASONS`); đây là khoá và nhãn cho admin chọn. Không chọn = câu chung "đơn chưa đủ điều kiện tích điểm".
+ */
+export const VOID_NOTICE_REASON_OPTIONS = [
+  { key: 'ORDER_CANCELLED', label: 'Đơn đã bị huỷ hoặc hoàn trên sàn' },
+  { key: 'NOT_DELIVERED', label: 'Đơn chưa giao thành công' },
+  { key: 'NOT_YOUR_ORDER', label: 'Mã chưa khớp với đơn của khách' },
+  { key: 'ALREADY_CLAIMED', label: 'Đơn đã được tích điểm trước đó' },
+] as const;
+export type VoidNoticeReasonKey = (typeof VOID_NOTICE_REASON_OPTIONS)[number]['key'];

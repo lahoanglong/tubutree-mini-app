@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { VOID_NOTICE_REASON_OPTIONS } from '@tubutree/shared-types';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   approveExternalClaim,
@@ -284,7 +285,7 @@ type ClaimJob = {
 
 function ClaimRow({ claim: c, who, onOutcome }: { claim: AdminExternalClaimRow; who: Who; onOutcome: (o: Outcome) => void }) {
   const qc = useQueryClient();
-  const { confirm, ask, dialog } = useConfirm();
+  const { confirm, ask, askWithChoice, dialog } = useConfirm();
   const [open, setOpen] = useState(false);
   const detail = useQuery({ queryKey: ['admin-external-claim', c.id], queryFn: () => getExternalClaim(c.id), enabled: open });
   const row = detail.data ?? c;
@@ -352,7 +353,7 @@ function ClaimRow({ claim: c, who, onOutcome }: { claim: AdminExternalClaimRow; 
   };
   const voidIt = async (reopen: boolean) => {
     if (mut.isPending) return;
-    const reason = await ask({
+    const answer = await askWithChoice({
       title: reopen ? 'Huỷ và mở lại mã' : 'Huỷ yêu cầu tích điểm',
       message: reopen
         ? `Huỷ yêu cầu ${c.maskedCode} và mở lại mã: khách (hoặc người khác) có thể nhập lại mã này. Khách nhận thông báo điểm không được cộng.`
@@ -360,12 +361,20 @@ function ClaimRow({ claim: c, who, onOutcome }: { claim: AdminExternalClaimRow; 
       confirmLabel: reopen ? 'Huỷ và mở lại mã' : 'Huỷ yêu cầu',
       cancelLabel: 'Đóng',
       tone: 'danger',
-      input: { label: 'Lý do (khách sẽ thấy trong thông báo)', maxLength: 300, required: true },
+      select: {
+        label: 'Lý do báo khách',
+        emptyLabel: 'Khác (báo chung: đơn chưa đủ điều kiện tích điểm)',
+        options: VOID_NOTICE_REASON_OPTIONS.map((o) => ({ value: o.key, label: o.label })),
+        hint: 'Khách chỉ đọc lý do chọn ở đây. Chữ bạn ghi bên dưới chỉ để nhật ký nội bộ.',
+      },
+      input: { label: 'Ghi chú nội bộ (khách không thấy)', maxLength: 300, required: true },
     });
-    if (reason) {
+    if (answer) {
+      const { text: reason, choice } = answer;
+      const noticeReason = VOID_NOTICE_REASON_OPTIONS.find((o) => o.key === choice)?.key;
       mut.mutate({
         kind: reopen ? 'voidReopen' : 'void',
-        run: async () => (await voidExternalClaim(c.id, reason, reopen), reopen ? 'Đã huỷ và mở lại mã.' : 'Đã huỷ yêu cầu.'),
+        run: async () => (await voidExternalClaim(c.id, reason, reopen, noticeReason), reopen ? 'Đã huỷ và mở lại mã.' : 'Đã huỷ yêu cầu.'),
       });
     }
   };

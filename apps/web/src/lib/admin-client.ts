@@ -3120,10 +3120,10 @@ export const approveExternalClaim = (id: string, note?: string) =>
     method: 'POST',
     ...(note ? { body: { note } } : {}),
   });
-export const voidExternalClaim = (id: string, reason: string, reopen: boolean) =>
+export const voidExternalClaim = (id: string, reason: string, reopen: boolean, noticeReason?: import('@tubutree/shared-types').VoidNoticeReasonKey) =>
   apiFetch<{ id: string; state: 'VOIDED' }>(`/admin/external-claims/${encodeURIComponent(id)}/${reopen ? 'void-and-reopen' : 'void'}`, {
     method: 'POST',
-    body: { reason },
+    body: { reason, ...(noticeReason ? { noticeReason } : {}) },
   });
 export const reverseExternalClaim = (id: string, reason: string) =>
   apiFetch<AdminReverseClaimResponse>(`/admin/external-claims/${encodeURIComponent(id)}/reverse`, { method: 'POST', body: { reason } });
