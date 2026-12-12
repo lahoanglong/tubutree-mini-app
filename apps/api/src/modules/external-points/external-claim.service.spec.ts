@@ -1082,6 +1082,19 @@ describe('submitGuest (r49): khách không đăng nhập gửi mã kèm SĐT', (
     expect(await codeOf(withLast4(fake))).toBe('PHONE_CONFIRM_WRONG');
     expect(await codeOf(withLast4(build({ config: flagOn, order: order() })))).toBe('PHONE_CONFIRM_WRONG');
   });
+  it('R55/E4: đơn thật và mã giả cùng khuôn 10 số, không gợi ý số đuôi; nhập đủ 10 số (recipientPhone) rồi vẫn "chưa khớp"', async () => {
+    const real = build({ config: flagOn, order: order() });
+    const fake = build({ config: flagOn, order: null });
+    const body = async (b: typeof real, extra: Record<string, unknown> = {}) => {
+      const e = (await b.svc.submitGuest({ code: 'SPXVN0123456789', phone: '0987654321', ...extra }).catch((x: unknown) => x)) as { getResponse: () => Record<string, unknown> };
+      return e.getResponse();
+    };
+    expect(await body(fake)).toEqual(await body(real));
+    expect(await body(real)).toMatchObject({ code: 'PHONE_CONFIRM_REQUIRED', requiredDigits: 10, phoneHint: null, channel: null });
+    const withFull = (b: typeof real) => b.svc.submitGuest({ code: 'SPXVN0123456789', phone: '0987654321', recipientPhone: '0900000000' });
+    expect(await codeOf(withFull(fake))).toBe('PHONE_CONFIRM_WRONG');
+    expect(await codeOf(withFull(build({ config: flagOn, order: order() })))).toBe('PHONE_CONFIRM_WRONG');
+  });
   it('hạn mức chung tra Pancake cho khách vãng lai: hết thì không gọi Pancake nữa nhưng vẫn trả lời như thường', async () => {
     const { svc, tx, lookup } = build({ config: flagOn, order: null });
     (tx.externalClaimAttempt.count as jest.Mock).mockResolvedValue(120);

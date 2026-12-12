@@ -36,6 +36,9 @@ const MULTI_REVIEWS_MIGRATION = REQUIRED_MIGRATIONS[2];
 export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   ...REQUIRED_MIGRATIONS,
   '20261015160000_r9_sync_stock_same_clock_markers',
+  '20261212160000_tubu_r52_external_photo_claims',
+  '20261212160100_tubu_r52_photo_points_unique',
+  '20261212160200_tubu_r52_claims_daily_reminder',
   '20261015170000_r10_legacy_returns_received',
   '20261020000000_waste_exchange',
   '20261105130000_hd1_coupon_milestone_period_idx',

@@ -273,7 +273,7 @@ const GUEST_CODE_PROBE_CAP = 12;
 /** Tối đa lượt tra Pancake cho khách vãng lai trong cửa sổ này, tính chung mọi SĐT và IP. */
 const GUEST_LOOKUP_BUDGET = 120;
 const GUEST_LOOKUP_WINDOW_MS = 10 * 60_000;
-const GUEST_CONFIRM_INFO: ExternalClaimPhoneConfirmInfo = { channel: null, requiredDigits: 4 };
+const GUEST_CONFIRM_INFO: ExternalClaimPhoneConfirmInfo = { channel: null, requiredDigits: RECIPIENT_FULL_DIGITS, phoneHint: null };
 export const GUEST_SUBJECT_PREFIX = 'guest:';
 export const guestSubject = (phone: string): string => `${GUEST_SUBJECT_PREFIX}${phone}`;
 export const GUEST_PHONE_MESSAGE = 'Số điện thoại chưa đúng. Bạn nhập đủ 10 số bắt đầu bằng 0, hoặc dạng +84 nhé.';
@@ -459,7 +459,7 @@ export class ExternalClaimService {
       },
       { timeout: 15_000, maxWait: 10_000 },
     );
-    this.concealGuestLookup(run.out, input.recipientPhoneLast4 ?? null);
+    this.concealGuestLookup(run.out, input.recipientPhone ?? input.recipientPhoneLast4 ?? null);
     const res = this.toResponse(run.out, code, cfg);
     if (run.out.kind === 'CLAIM') await this.notifyGuestClaim(phone, run.ownerId, run.out.created);
     return res;
@@ -477,14 +477,14 @@ export class ExternalClaimService {
    * Khách vãng lai chưa chứng minh được SĐT thì phản hồi KHÔNG tiết lộ mã có thật hay không: chưa thấy đơn, đơn nguồn lạ, mã đang chờ người khác
    * và đơn không có SĐT để so đều giống đơn lệch SĐT (hỏi 4 số cuối; nhập rồi vẫn "chưa khớp"). Lượt đã ghi vẫn nằm ở hàng chờ tìm lại.
    */
-  private concealGuestLookup(out: Persisted, last4: string | null): void {
+  private concealGuestLookup(out: Persisted, entered: unknown): void {
     if (out.kind === 'REJECT' && out.confirm) {
       const { remainingAttempts: _kept, ...rest } = out.confirm;
-      out.confirm = out.code === 'PHONE_CONFIRM_LOCKED' ? { ...rest, channel: null, remainingAttempts: 0 } : { ...rest, channel: null };
+      out.confirm = out.code === 'PHONE_CONFIRM_LOCKED' ? { ...rest, channel: null, phoneHint: null, remainingAttempts: 0 } : { ...rest, channel: null, phoneHint: null };
     }
     const hidden = out.kind === 'SEARCHING' || out.kind === 'WAITING_OTHER' || out.kind === 'UNKNOWN_SOURCE' || (out.kind === 'REJECT' && out.code === 'NOT_ELIGIBLE_USER');
     if (!hidden) return;
-    if (!last4) throw rejectionOf('PHONE_CONFIRM_REQUIRED', GUEST_CONFIRM_INFO);
+    if (entered === null || entered === undefined || entered === '') throw rejectionOf('PHONE_CONFIRM_REQUIRED', GUEST_CONFIRM_INFO);
     throw rejectionOf('PHONE_CONFIRM_WRONG', GUEST_CONFIRM_INFO);
   }
 
