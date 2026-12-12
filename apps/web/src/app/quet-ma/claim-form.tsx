@@ -29,7 +29,7 @@ import { Icon } from '@/components/mini/icon';
 import { Text } from '@/components/mini/text';
 import { ClaimScanner } from '@/components/points/claim-scan-button';
 import { PhoneConfirmSheet } from '@/components/points/phone-confirm-sheet';
-import { phoneFullErrorText } from '@tubutree/app-core/marketplace-photo-claim-copy';
+import { PHOTO_CLAIM_COPY, phoneFullErrorText } from '@tubutree/app-core/marketplace-photo-claim-copy';
 import { PostScanOffer } from '@/components/points/post-scan-offer-lazy';
 import { Field } from '@/components/ui/field';
 import { coreHttp } from '@/lib/core-http';
@@ -192,7 +192,7 @@ export function ClaimForm({
   codeParamRejected: boolean;
   verifyHref: string | null;
   /** r49: khách chưa đăng nhập: có ô SĐT, gửi qua `guest-claims`; `loginHref` là lối đăng nhập tuỳ chọn. */
-  guest?: { loginHref: string };
+  guest?: { loginHref: string; maskedPhoto?: boolean };
 }) {
   const qc = useQueryClient();
   const [phone, setPhone] = useState('');
@@ -204,6 +204,8 @@ export function ClaimForm({
   /** R52: mã của lượt gửi vừa xong; chưa thấy đơn (SEARCHING) thì bước gửi ảnh dùng mã này. */
   const [lastCode, setLastCode] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<PhoneConfirm | null>(null);
+  /** R66: mã khách chưa đăng nhập nhập đủ 10 số mà chưa xác nhận được; cờ bật thì mở bước gửi ảnh đơn cho mã này (mã thật hay giả đều thế). */
+  const [photoOffer, setPhotoOffer] = useState<string | null>(null);
   const [later, setLater] = useState<string | null>(null);
   const [restartKey, setRestartKey] = useState(0);
   const sending = useRef(false);
@@ -232,6 +234,7 @@ export function ClaimForm({
       setError(null);
       setLater(null);
       setConfirm(null);
+      setPhotoOffer(null);
       setCode('');
       setScanned(null);
       void qc.invalidateQueries({ queryKey: ['external-claims'] });
@@ -241,6 +244,7 @@ export function ClaimForm({
       const prompt = phoneConfirmPrompt(errorBody(e));
       if (prompt) {
         setError(null);
+        if (guest?.maskedPhoto && prompt.code === 'PHONE_CONFIRM_WRONG') setPhotoOffer(v.code);
         setConfirm((c) => ({
           code: v.code,
           via: v.via,
@@ -305,6 +309,7 @@ export function ClaimForm({
 
   const scanAnother = () => {
     setConfirm(null);
+    setPhotoOffer(null);
     setLater(null);
     setCode('');
     setScanned(null);
@@ -429,6 +434,9 @@ export function ClaimForm({
         {result && <ResultCard result={result} />}
       </div>
       {result?.status === 'SEARCHING' && lastCode && <PhotoClaimStep key={lastCode} code={lastCode} phone={guest ? (parseVnContactPhone(phone) ?? phone) : null} />}
+      {guest?.maskedPhoto && photoOffer && !confirm && !result && (
+        <PhotoClaimStep key={photoOffer} code={photoOffer} phone={parseVnContactPhone(phone) ?? phone} lead={PHOTO_CLAIM_COPY.maskedLead} />
+      )}
       {shopNow && result && !guest && <PostScanOffer points={result.status === 'CLAIMED' ? result.points : null} />}
       {shopNow && (guest ? <GuestShopNow loginHref={guest.loginHref} /> : <ShopNowButton />)}
       {shopNow && <ScanAnotherLink onPress={scanAnother} />}

@@ -105,13 +105,13 @@ function LoginOnlyCard({ search, miniLive }: { search: string; miniLive: boolean
  * r49: khách chưa đăng nhập quét được ngay: nhập SĐT đặt hàng rồi quét/nhập mã vận đơn (cùng khung quét và hộp 4 số cuối như khách đăng nhập).
  * Đăng nhập chỉ còn là lối chữ phụ để xem Ví Điểm Xanh.
  */
-function GuestCard({ search, miniLive }: { search: string; miniLive: boolean }) {
+function GuestCard({ search, miniLive, maskedPhoto }: { search: string; miniLive: boolean; maskedPhoto: boolean }) {
   const initialCode = codeOf(search) ?? '';
   const codeParam = new URLSearchParams(search).get('code');
   const loginHref = scanLoginHref(search);
   return (
     <div data-testid="scan-login">
-      <ClaimForm initialCode={initialCode} codeParamRejected={!!codeParam?.trim() && !initialCode} verifyHref={null} guest={{ loginHref }} />
+      <ClaimForm initialCode={initialCode} codeParamRejected={!!codeParam?.trim() && !initialCode} verifyHref={null} guest={{ loginHref, maskedPhoto }} />
       <Link href={loginHref} data-testid="scan-login-link" className="mt-3 flex min-h-11 items-center justify-center text-center text-sm font-medium text-forest-700 underline underline-offset-2">
         {WEB.guestLoginOptional}
       </Link>
@@ -150,6 +150,8 @@ export function ScanView({ initialConfig }: { initialConfig?: PublicConfig } = {
   const miniLive = cfg.isLoaded && cfg.miniappLiveEnabled === true;
   // Thiếu trường (API cũ) = mở như hiện tại; chỉ boolean false thật mới ẩn lối khách chưa đăng nhập.
   const guestOn = cfg.loyalty?.marketplaceClaimGuestEnabled !== false;
+  // R66: mặc định tắt; thiếu trường (API cũ) = tắt, chỉ boolean true thật mới mở bước gửi ảnh cho đơn che hết SĐT.
+  const maskedPhotoOn = guestOn && cfg.loyalty?.marketplaceClaimGuestMaskedPhotoEnabled === true;
   // Cùng khoá trang 1 với `ClaimHistory` nên không gọi API thêm lần nào.
   const historyQ = useQuery({ ...externalClaimsQuery(coreHttp, 1, CLAIM_HISTORY_PAGE_SIZE), enabled: enabled && phase === 'authenticated' });
   const guideCollapsed = phase === 'guest' || phase === 'unavailable' ? false : scanGuideCollapsed(historyQ.data);
@@ -161,7 +163,7 @@ export function ScanView({ initialConfig }: { initialConfig?: PublicConfig } = {
           <ScanGuide marketplaceEarnPct={cfg.loyalty?.marketplaceEarnPct} collapsed={guideCollapsed} />
           {phase === 'loading' && <Loading />}
           {phase === 'unavailable' && <SessionUnavailable />}
-          {phase === 'guest' && (guestOn ? <GuestCard search={search} miniLive={miniLive} /> : <LoginOnlyCard search={search} miniLive={miniLive} />)}
+          {phase === 'guest' && (guestOn ? <GuestCard search={search} miniLive={miniLive} maskedPhoto={maskedPhotoOn} /> : <LoginOnlyCard search={search} miniLive={miniLive} />)}
           {phase === 'authenticated' && <AuthedScan search={search} miniLive={miniLive} />}
         </>
       )}

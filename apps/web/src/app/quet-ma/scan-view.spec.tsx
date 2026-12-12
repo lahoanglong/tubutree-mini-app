@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MARKETPLACE_CLAIM_COPY as COPY, MARKETPLACE_CLAIM_WEB_COPY as WEB, PHONE_CONFIRM_COPY } from '@tubutree/app-core/marketplace-claim-copy';
-import { PHONE_FULL_COPY } from '@tubutree/app-core/marketplace-photo-claim-copy';
+import { PHONE_FULL_COPY, PHOTO_CLAIM_COPY } from '@tubutree/app-core/marketplace-photo-claim-copy';
 import { MARKETPLACE_SCAN_COPY } from '@tubutree/app-core/marketplace-scan-guide';
 import { ApiError } from '@/lib/client-api';
 import { click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
@@ -239,6 +239,61 @@ describe('/quet-ma — khách chưa đăng nhập (W44 U5)', () => {
     const text = sheet()!.querySelector('[role="alert"]')?.textContent;
     expect(text).toBe(PHONE_FULL_COPY.guestWrong);
     expect(text).not.toMatch(/chưa khớp|4 số cuối/);
+  });
+
+  describe('R66: khách vãng lai chưa xác nhận được đơn → bước gửi ảnh đơn (cờ marketplaceClaimGuestMaskedPhotoEnabled)', () => {
+    const wrongAndClose = async (c: HTMLElement) => {
+      mocks.post.mockRejectedValue(new ApiError('máy chủ', 403, 'PHONE_CONFIRM_WRONG', { code: 'PHONE_CONFIRM_WRONG', channel: null, requiredDigits: 10, phoneHint: null }));
+      typeInto(phoneInput(c), '0912345678');
+      openManual(c);
+      typeInto(input(c), 'SPXVN123456789');
+      await submitForm(c);
+      typeInto(last4Input(), '0911114321');
+      act(() => void buttonByText(sheet()!, PHONE_CONFIRM_COPY.submit)!.click());
+      await flush(6);
+      click(document.querySelector<HTMLElement>('[role="dialog"] button[aria-label="Đóng"]'));
+      await flush(4);
+    };
+
+    it('cờ bật: sau khi hộp 10 số báo chưa xác nhận được và đóng lại, hiện bước gửi ảnh có dòng dẫn trung tính', async () => {
+      mocks.cfg = { ...ON, loyalty: { ...ON.loyalty, marketplaceClaimGuestEnabled: true, marketplaceClaimGuestMaskedPhotoEnabled: true } };
+      const c = await mount();
+      expect(c.querySelector('[data-testid="photo-claim-step"]')).toBeNull();
+      await wrongAndClose(c);
+      expect(c.querySelector('[data-testid="photo-claim-step"]')).not.toBeNull();
+      expect(c.querySelector('[data-testid="photo-claim-lead"]')?.textContent).toBe(PHOTO_CLAIM_COPY.maskedLead);
+    });
+
+    it('cờ bật nhưng hộp còn mở: chưa hiện bước ảnh (không che hộp nhập số)', async () => {
+      mocks.cfg = { ...ON, loyalty: { ...ON.loyalty, marketplaceClaimGuestMaskedPhotoEnabled: true } };
+      const c = await mount();
+      mocks.post.mockRejectedValue(new ApiError('máy chủ', 403, 'PHONE_CONFIRM_WRONG', { code: 'PHONE_CONFIRM_WRONG', channel: null, requiredDigits: 10, phoneHint: null }));
+      typeInto(phoneInput(c), '0912345678');
+      openManual(c);
+      typeInto(input(c), 'SPXVN123456789');
+      await submitForm(c);
+      expect(sheet()).not.toBeNull();
+      expect(c.querySelector('[data-testid="photo-claim-step"]')).toBeNull();
+    });
+
+    it('cờ tắt (mặc định) hoặc thiếu trường (API cũ): không có bước ảnh', async () => {
+      mocks.cfg = { ...ON, loyalty: { ...ON.loyalty, marketplaceClaimGuestMaskedPhotoEnabled: false } };
+      const off = await mount();
+      await wrongAndClose(off);
+      expect(off.querySelector('[data-testid="photo-claim-step"]')).toBeNull();
+      mounted?.unmount();
+      mocks.cfg = ON;
+      const legacy = await mount();
+      await wrongAndClose(legacy);
+      expect(legacy.querySelector('[data-testid="photo-claim-step"]')).toBeNull();
+    });
+
+    it('cờ bật nhưng lối khách vãng lai tắt: chỉ thẻ đăng nhập, không có bước ảnh', async () => {
+      mocks.cfg = { ...ON, loyalty: { ...ON.loyalty, marketplaceClaimGuestEnabled: false, marketplaceClaimGuestMaskedPhotoEnabled: true } };
+      const c = await mount();
+      expect(c.querySelector('[data-testid="scan-login-only"]')).not.toBeNull();
+      expect(c.querySelector('[data-testid="photo-claim-step"]')).toBeNull();
+    });
   });
 
   it('Mini App chưa Live (miniapp.live_enabled tắt): không có link quét trong Tubu Tree trên Zalo', async () => {

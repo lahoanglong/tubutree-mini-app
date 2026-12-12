@@ -190,6 +190,7 @@ describe('SystemConfigController.publicConfig — số cho khách mới và Đi�
       earnPct: 2,
       marketplaceClaimEnabled: false,
       marketplaceClaimGuestEnabled: true,
+      marketplaceClaimGuestMaskedPhotoEnabled: false,
       marketplaceClaimMaxAgeDays: 60,
       externalPendingDays: 14,
       marketplaceEarnPct: 5,
@@ -259,6 +260,15 @@ describe('SystemConfigController.publicConfig — tích điểm đơn sàn (B6)'
     expect((await makeController(makeConfig({})).publicConfig()).loyalty.marketplaceClaimGuestEnabled).toBe(true);
     expect((await makeController(makeConfig({ 'loyalty.marketplace_claim_guest_enabled': false })).publicConfig()).loyalty.marketplaceClaimGuestEnabled).toBe(false);
     expect((await makeController(makeConfig({ 'loyalty.marketplace_claim_guest_enabled': 'false' })).publicConfig()).loyalty.marketplaceClaimGuestEnabled).toBe(true);
+  });
+
+  it('R66: marketplaceClaimGuestMaskedPhotoEnabled mặc định TẮT, chỉ boolean true thật mới bật và chỉ khi lối khách vãng lai mở', async () => {
+    const K = 'loyalty.marketplace_claim_guest_masked_photo_enabled';
+    const read = async (v: Record<string, unknown>) => (await makeController(makeConfig(v)).publicConfig()).loyalty.marketplaceClaimGuestMaskedPhotoEnabled;
+    expect(await read({})).toBe(false);
+    expect(await read({ [K]: true })).toBe(true);
+    expect(await read({ [K]: 'true' })).toBe(false);
+    expect(await read({ [K]: true, 'loyalty.marketplace_claim_guest_enabled': false })).toBe(false);
   });
 
   it.each(['true', 'false', 1, 'yes'])('cờ sai kiểu (%p) coi là tắt: không hứa tích điểm đơn sàn', async (bad) => {

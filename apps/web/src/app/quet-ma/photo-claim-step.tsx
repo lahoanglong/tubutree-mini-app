@@ -21,7 +21,7 @@ import { TURNSTILE_ACTION_PHOTO_CLAIM, TURNSTILE_FAILED, useTurnstile } from '..
  * R52: mã đơn sàn chưa có trên hệ thống (sàn chưa nối Pancake): khách chọn sàn, thêm 1–3 ảnh đơn (trình duyệt nén JPEG như ảnh minh chứng đổi trả)
  * rồi gửi. `phone` có = khách chưa đăng nhập (gửi kèm SĐT đã nhập ở bước quét).
  */
-export function PhotoClaimStep({ code, phone }: { code: string; phone?: string | null }) {
+export function PhotoClaimStep({ code, phone, lead }: { code: string; phone?: string | null; lead?: string }) {
   const [channel, setChannel] = useState<ExternalPhotoChannel | ''>('');
   const [photos, setPhotos] = useState<string[]>([]);
   const [photosBusy, setPhotosBusy] = useState(false);
@@ -90,6 +90,11 @@ export function PhotoClaimStep({ code, phone }: { code: string; phone?: string |
         <Text variant="label" as="h2">
           {COPY.title}
         </Text>
+        {lead && (
+          <Text variant="body-sm" tone="secondary" as="p" style={{ marginTop: 'var(--space-inline-xs)' }} data-testid="photo-claim-lead">
+            {lead}
+          </Text>
+        )}
         <Text variant="body-sm" tone="secondary" as="p" style={{ marginTop: 'var(--space-inline-xs)' }}>
           {COPY.intro}
         </Text>

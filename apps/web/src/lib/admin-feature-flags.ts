@@ -35,6 +35,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Trang quét mã chỉ còn nút "Đăng nhập để tích điểm" cho khách chưa đăng nhập. Khách đã đăng nhập tích như cũ. Mã đã gửi trước đó chạy tiếp bình thường.',
   },
   {
+    key: 'loyalty.marketplace_claim_guest_masked_photo_enabled',
+    label: 'Khách chưa đăng nhập gửi ảnh đơn khi đơn sàn che hết số điện thoại',
+    description: 'Đơn đã về hệ thống nhưng sàn che hết số điện thoại thì không còn số nào để so. Bật thì khách chưa đăng nhập được gửi ảnh đơn để nhân viên duyệt. Luôn chờ nhân viên duyệt, không tự cộng điểm. Chỉ có tác dụng khi "Quét mã đơn sàn không cần đăng nhập" đang bật.',
+    fallback: false,
+    onWarning: 'Khách chưa đăng nhập có đơn bị che hết số điện thoại được gửi ảnh đơn. Mục Ảnh đơn sẽ có thêm lượt chờ duyệt; nhân viên xem ảnh rồi mới cộng điểm.',
+    offWarning: 'Khách chưa đăng nhập không gửi được ảnh cho đơn đã về hệ thống mà che hết số điện thoại. Ảnh đã gửi trước đó vẫn chờ duyệt bình thường.',
+  },
+  {
     key: 'pancake.external_lookup_enabled',
     label: 'Tra đơn trên Pancake khi khách nhập mã',
     description: 'Khi mã khách nhập chưa có trong sổ, hệ thống hỏi Pancake để tìm đơn. Chỉ chạy khi đã cài khoá kết nối Pancake.',
