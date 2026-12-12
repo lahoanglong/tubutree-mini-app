@@ -119,7 +119,7 @@ describe('CSP gửi báo cáo vi phạm về API', () => {
       expect(directive(policy, 'report-uri'), String(apiBaseUrl)).toBeUndefined();
       expect(directive(policy, 'report-to'), String(apiBaseUrl)).toBeUndefined();
       expect(reportingEndpoints, String(apiBaseUrl)).toBe('');
-      expect(directive(policy, 'connect-src'), String(apiBaseUrl)).toBe("connect-src 'self' https://api.cloudinary.com https://*.r2.cloudflarestorage.com");
+      expect(directive(policy, 'connect-src'), String(apiBaseUrl)).toBe("connect-src 'self' https://api.cloudinary.com https://*.r2.cloudflarestorage.com https://www.facebook.com https://connect.facebook.net");
     }
   });
 

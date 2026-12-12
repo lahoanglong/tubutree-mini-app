@@ -34,6 +34,7 @@ export const DEFAULT_ON_ALLOWLIST: Readonly<Record<string, string>> = {
   'community.public_preview': 'Cờ cũ (trước release #5): khách chưa đăng nhập xem thử tối đa 5 bài Cộng đồng, mở sẵn từ lúc ra mắt.',
   'miniapp.hide_restricted_products': 'Cờ cũ (trước release #5): MẶC ĐỊNH AN TOÀN theo yêu cầu duyệt của Zalo, Mini App ẩn nhóm sản phẩm Zalo đòi hồ sơ riêng.',
   'ops.external_claims_daily_reminder_enabled': 'R52 (chủ yêu cầu 12/12 "nhớ nhắc admin tích hàng ngày"): chỉ gửi thông báo nội bộ cho admin và CSKH, không chạm khách.',
+  'loyalty.marketplace_claim_guest_enabled': 'R62b: lối khách vãng lai gửi ảnh đơn sàn ở /quet-ma bật sẵn (không có dòng = bật); tắt nhanh bằng false. Mọi lượt vẫn chờ admin duyệt, không cộng điểm tự động.',
   'remarketing.cart_abandon_enabled': 'Cờ cũ (trước release #5): nhắc giỏ hàng bỏ dở, đã chạy sẵn trên PROD từ trước.',
 };
 

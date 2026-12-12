@@ -150,7 +150,7 @@ describe('CouponsService.validateAndCompute — số câu SQL (R-82)', () => {
     const { svc } = setup(coupon({ scope: 'PUBLIC', perUserLimit: 1 }));
     await expect(
       svc.validateAndCompute('SALE', 'u1', 100000, undefined, { phone: '0912345678', phoneVerifiedAt: null, zaloId: 'email_abc123' }),
-    ).rejects.toThrow('Xác minh số điện thoại');
+    ).rejects.toThrow('xác minh số điện thoại');
     await expect(
       svc.validateAndCompute('SALE', 'u1', 100000, undefined, { phone: '0912345678', phoneVerifiedAt: new Date(), zaloId: 'email_abc123', hasPriorOrder: false }),
     ).resolves.toBeDefined();
