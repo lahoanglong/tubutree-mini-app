@@ -2,7 +2,7 @@ import { metaPixelIdOf } from './meta-pixel';
 import { validateAdminConfigValue } from '../admin/admin-config-rules';
 import { META_PIXEL_ID_KEY } from './meta-pixel';
 
-describe('meta pixel id (analytics.meta_pixel_id)', () => {
+describe('meta pixel id (storefront.meta_pixel_id)', () => {
   it('chỉ ID 15–16 chữ số ra công khai, còn lại là chuỗi rỗng (pixel tắt)', () => {
     expect(metaPixelIdOf('123456789012345')).toBe('123456789012345');
     expect(metaPixelIdOf(' 1234567890123456 ')).toBe('1234567890123456');

@@ -247,6 +247,7 @@ const APPROVED_LOADED_KEYS = [
     'shipping.warehouse_schedule',
     'staff.grant_invite_ttl_days',
     'storefront.identifier_cooldown_days',
+    'storefront.meta_pixel_id',
     'storefront.require_approval',
     'storefront.subdomain_enabled',
     'subscribe.discount_pct',

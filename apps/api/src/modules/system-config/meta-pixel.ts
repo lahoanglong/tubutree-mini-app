@@ -1,5 +1,5 @@
 /** ID Meta Pixel của Tubu Tree (15–16 chữ số). Trống hoặc sai khuôn = pixel tắt; đổi ở trang admin có hiệu lực ngay, không cần build lại web. */
-export const META_PIXEL_ID_KEY = 'analytics.meta_pixel_id';
+export const META_PIXEL_ID_KEY = 'storefront.meta_pixel_id';
 
 export const META_PIXEL_ID_RE = /^\d{15,16}$/;
 

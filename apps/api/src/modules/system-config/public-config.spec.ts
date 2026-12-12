@@ -12,8 +12,8 @@ describe('buildPublicConfig — chat', () => {
 
   it('metaPixelId: mặc định rỗng (tắt); chỉ ID đúng khuôn mới ra công khai', async () => {
     expect((await build({})).metaPixelId).toBe('');
-    expect((await build({ 'analytics.meta_pixel_id': '123456789012345' })).metaPixelId).toBe('123456789012345');
-    expect((await build({ 'analytics.meta_pixel_id': 'abc' })).metaPixelId).toBe('');
+    expect((await build({ 'storefront.meta_pixel_id': '123456789012345' })).metaPixelId).toBe('123456789012345');
+    expect((await build({ 'storefront.meta_pixel_id': 'abc' })).metaPixelId).toBe('');
   });
   it('chỉ boolean true thật mới bật', async () => {
     expect((await build({ 'chat.enabled': true })).chat.enabled).toBe(true);
