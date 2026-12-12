@@ -271,6 +271,7 @@ export class CartService {
       return {
         id: it.id,
         variationId: it.variationId,
+        sku: it.variation.sku,
         productId: it.variation.productId,
         productName: it.variation.product.name,
         variationName: it.variation.name,

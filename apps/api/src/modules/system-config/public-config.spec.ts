@@ -10,8 +10,9 @@ describe('buildPublicConfig — chat', () => {
     expect(cfg.chat).toEqual({ enabled: false, hours: DEFAULT_CHAT_HOURS });
   });
 
-  it('metaPixelId: mặc định rỗng (tắt); chỉ ID đúng khuôn mới ra công khai', async () => {
-    expect((await build({})).metaPixelId).toBe('');
+  it('metaPixelId: mặc định là pixel Tubu Tree Web; xoá trắng là tắt; chỉ ID đúng khuôn mới ra công khai', async () => {
+    expect((await build({})).metaPixelId).toBe('1689967375869335');
+    expect((await build({ 'storefront.meta_pixel_id': '' })).metaPixelId).toBe('');
     expect((await build({ 'storefront.meta_pixel_id': '123456789012345' })).metaPixelId).toBe('123456789012345');
     expect((await build({ 'storefront.meta_pixel_id': 'abc' })).metaPixelId).toBe('');
   });

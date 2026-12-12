@@ -242,6 +242,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         hasVideo={pdpHasVideo([...(product.videos ?? []), ...(product.youtubeVideos ?? [])], { youtube: true })}
         imageCount={images.length}
         inStock={!unavailableText && product.variations.some((v) => v.stock > 0)}
+        sku={initialVariation?.sku ?? null}
+        price={initialVariation ? (initialVariation.salePrice ?? initialVariation.retailPrice) : 0}
       />
       <FlashSalesSeed items={flash} now={generatedAt}>
       <PdpSelectionProvider initialId={initialVariation?.id ?? ''} variations={product.variations.map((v) => ({ id: v.id, stock: v.stock }))}>

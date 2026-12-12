@@ -31,7 +31,7 @@ import { ARTICLE_COMMENTS_ENABLED_KEY } from '../articles/article-comments.const
 import { LOGIN_ZALO_FIRST_KEY } from './login-zalo-first';
 import { CHECKOUT_TRUST_STRIP_KEY } from './checkout-trust-strip';
 import { ZALO_LINK_PUBLIC_KEY } from './zalo-link-public';
-import { META_PIXEL_ID_KEY, metaPixelIdOf } from './meta-pixel';
+import { META_PIXEL_ID_DEFAULT, META_PIXEL_ID_KEY, metaPixelIdOf } from './meta-pixel';
 import { emailLoginConfigured, googleLoginConfigured, phoneLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
 import { STORY_V2_FLAG } from '@tubutree/shared-types';
 import { ZONE_FLOWER_ENABLED_KEY } from '../catalog/zone-storefronts';
@@ -293,7 +293,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
   ]);
   const zaloGate = orderZaloGate?.();
   // Đọc lỗi thì pixel tắt, phần còn lại của cấu hình công khai vẫn trả.
-  const metaPixelId = metaPixelIdOf(await config.get<unknown>(META_PIXEL_ID_KEY, '').catch(() => ''));
+  const metaPixelId = metaPixelIdOf(await config.get<unknown>(META_PIXEL_ID_KEY, META_PIXEL_ID_DEFAULT).catch(() => ''));
   return {
     metaPixelId,
     freeshipThreshold,

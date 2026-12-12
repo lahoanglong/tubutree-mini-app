@@ -40,6 +40,7 @@ import { firstMeasurable, playCartFeedback } from '@/lib/cart-feedback';
 import { onPdpQuickAdd } from '@/lib/pdp-quick-add';
 import { markCheckoutEntry } from '@/lib/analytics';
 import { trackPdpAction } from '@/components/analytics/funnel';
+import { metaParams, trackMeta } from '@/lib/meta-track';
 import { guestCheckoutOn } from '@/lib/guest-checkout/flag';
 import { useGuestCartFlag } from '@/lib/guest-cart/flag';
 import { addGuestLine, GUEST_CART_MAX_LINES as GUEST_CART_LINE_CAP, guestCartCount, type GuestAddResult } from '@/lib/guest-cart/store';
@@ -60,6 +61,8 @@ interface Variation {
   id: string;
   name: string;
   retailPrice: number;
+  /** Mã SKU: chỉ để đo quảng cáo (Meta Pixel); trang không truyền thì không có. */
+  sku?: string;
   salePrice: number | null;
   stock: number;
 }
@@ -462,6 +465,10 @@ export default function AddToCart({
     }
     // Chạm mở bảng chọn đã đếm ở trên; lần xác nhận trong bảng mới là lần thêm giỏ/mua thật.
     if (pdpSlug) trackPdpAction(buyNow ? 'buy_now' : 'add_to_cart', pdpSlug);
+    if (!buyNow) {
+      const v = chosen ? variations.find((x) => x.id === chosen.id) : selected;
+      if (v) trackMeta('AddToCart', metaParams([{ sku: v.sku, unitPrice: v.salePrice ?? v.retailPrice, quantity: chosen?.quantity ?? qty }]));
+    }
     if (phase === 'unavailable') {
       setSuccess(false);
       setWarn(null);

@@ -343,7 +343,7 @@ export default function CheckoutPage() {
   // Refetch lỗi vẫn giữ `data` của lần trước (React Query v5): không coi đó là báo giá hiện hành, nếu không
   // khách thấy số cũ trong khi server đã tính theo mã mới và nút Đặt hàng vẫn bật.
   const quote = quoteQ.isError ? undefined : quoteQ.data;
-  const funnel = useCheckoutFunnel({ quoteReady: quoteQ.isSuccess, itemCount: checkoutItems.length, addressId });
+  const funnel = useCheckoutFunnel({ quoteReady: quoteQ.isSuccess, itemCount: checkoutItems.length, addressId, lines: checkoutItems, value: quote?.total });
   // Giỏ có hàng của gian hàng đối tác: Điểm Xanh chỉ trả cho hàng Tubu (trần của đơn + câu giải thích; giỏ chỉ hàng đối tác thì tắt).
   const partnerPoints = pointsCapState(quote, usablePoints);
   const convertedLine = convertedPointsLine(pointsOffer, partnerPoints);
@@ -499,7 +499,7 @@ export default function CheckoutPage() {
       return placeOrder(body, key);
     },
     onSuccess: (order) => {
-      funnel.ordered();
+      funnel.ordered(order.total);
       // Nháp hoa (tên, SĐT người nhận, lời chúc) lưu ở sessionStorage: đặt xong thì xoá, không để lại thông tin người thật trên máy.
       try {
         window.sessionStorage.removeItem(FLOWER_DRAFT_KEY);
