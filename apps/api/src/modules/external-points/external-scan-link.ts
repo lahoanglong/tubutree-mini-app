@@ -50,7 +50,7 @@ export async function linkScanClaimsByPhone(prisma: PrismaService, deps: ChatDep
           const state = fresh.state === 'HELD_NO_MEMBER' ? (fresh.reviewReason ? 'REVIEW' : 'PENDING') : fresh.state;
           const res = await tx.externalPointsClaim.updateMany({ where: { id: fresh.id, userId: null, state: fresh.state }, data: { userId: member.id, state, holdUntil: null } });
           if (res.count !== 1) continue;
-          await recordClaimEvent(tx, { claimId: fresh.id, action: 'LINK_PHONE', fromState: fresh.state, toState: state, userIdBefore: null, userIdAfter: member.id, note: 'Gắn claim tích điểm không đăng nhập theo SĐT' });
+          await recordClaimEvent(tx, { claimId: fresh.id, action: 'LINK_PHONE', fromState: fresh.state, toState: state, userIdBefore: null, userIdAfter: member.id, note: 'Gắn yêu cầu tích điểm không đăng nhập theo SĐT' });
           linked.push({ id: fresh.id, points: fresh.points, state, maskedCode: maskClaimCode(fresh.externalOrder.trackingCode ?? fresh.claimedCode), createdAt: fresh.createdAt, releaseAt: fresh.releaseAt });
         }
         return linked;

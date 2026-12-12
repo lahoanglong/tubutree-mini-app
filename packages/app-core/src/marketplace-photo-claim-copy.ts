@@ -8,10 +8,10 @@ export const PHOTO_CLAIM_COPY = {
   /** Tiêu đề thẻ, ≤ 30 ký tự. */
   title: 'Chụp ảnh đơn hàng',
   /** Dưới tiêu đề, ≤ 200 ký tự. */
-  intro: 'Bạn gửi ảnh chụp màn hình đơn trên ứng dụng sàn (thấy mã đơn và trạng thái đã giao) hoặc ảnh tem vận đơn. Nhân viên Tubu Tree sẽ kiểm tra và cộng điểm.',
+  intro: 'Bạn gửi ảnh chụp màn hình đơn trên ứng dụng sàn (thấy mã đơn và trạng thái đã giao) hoặc ảnh tem vận đơn. Nhân viên Tubu Tree sẽ kiểm tra, đơn đủ điều kiện sẽ được cộng điểm.',
   channelLabel: 'Bạn mua đơn này trên',
   photosLabel: 'Ảnh đơn hàng',
-  photosHint: 'cần ít nhất 1 ảnh',
+  photosHint: 'cần ít nhất 1 ảnh (tối đa 3)',
   submit: 'Gửi ảnh cho Tubu Tree',
   needChannel: 'Bạn chọn sàn đã mua đơn này nhé.',
   needPhoto: 'Bạn thêm ít nhất 1 ảnh đơn hàng nhé.',

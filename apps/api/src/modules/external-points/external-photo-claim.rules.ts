@@ -19,7 +19,7 @@ export const PHOTO_LEDGER_REF_TYPE = 'EXTERNAL_PHOTO';
 /** Câu gửi khách theo lý do từ chối (điền vào `{{detail}}` của tin "không được tích"). Không gửi chữ nhân viên gõ tự do. */
 export const PHOTO_VOID_DETAIL: Record<ExternalPhotoVoidCode, string> = {
   UNCLEAR_PHOTO: 'ảnh chưa thấy rõ mã đơn và trạng thái đơn, bạn chụp lại rồi gửi lại giúp Tubu Tree nhé',
-  NOT_DELIVERED: 'đơn chưa giao thành công hoặc đã huỷ, hoàn',
+  NOT_DELIVERED: 'đơn chưa giao thành công, hoặc đã huỷ hay hoàn trả',
   NOT_TUBU: 'đơn không có sản phẩm của Tubu Tree',
   DUPLICATE: 'đơn này đã được tích điểm trước đó',
   TOO_OLD: 'đơn đã quá thời hạn tích điểm',

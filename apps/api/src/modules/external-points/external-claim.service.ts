@@ -272,7 +272,7 @@ export const advisoryUserLock = (tx: Tx, userId: string) => tx.$executeRaw`SELEC
 const GUEST_ORDER_PROBE_CAP = 12;
 export const GUEST_SUBJECT_PREFIX = 'guest:';
 export const guestSubject = (phone: string): string => `${GUEST_SUBJECT_PREFIX}${phone}`;
-export const GUEST_PHONE_MESSAGE = 'Số điện thoại chưa đúng. Bạn nhập 10 số, bắt đầu bằng 0 hoặc +84 nhé.';
+export const GUEST_PHONE_MESSAGE = 'Số điện thoại chưa đúng. Bạn nhập đủ 10 số bắt đầu bằng 0, hoặc dạng +84 nhé.';
 const guestUserRow = (phone: string): UserRow => ({ id: guestSubject(phone), phone, phoneVerifiedAt: null, zaloId: null, isBlocked: false, role: 'CUSTOMER' });
 
 export const USER_SELECT = { id: true, phone: true, phoneVerifiedAt: true, zaloId: true, isBlocked: true, role: true } as const;
@@ -888,7 +888,7 @@ export class ExternalClaimService {
   /** Lượt quét thử của nhân viên/admin: một dòng lần thử, không claim, không điểm. */
   private async persistStaffTest(tx: Tx, a: { userId: string; code: string; now: Date; order: ClaimOrderRow }): Promise<Persisted> {
     await tx.externalClaimAttempt.create({
-      data: { userId: a.userId, code: a.code, result: STAFF_TEST_RESULT, dayKey: vnDateKey(a.now), externalOrderId: a.order.id, note: 'Nhân viên quét thử, không tạo claim' },
+      data: { userId: a.userId, code: a.code, result: STAFF_TEST_RESULT, dayKey: vnDateKey(a.now), externalOrderId: a.order.id, note: 'Nhân viên quét thử, không tạo yêu cầu' },
     });
     return { kind: 'STAFF_TEST', channel: a.order.channel };
   }
@@ -932,7 +932,7 @@ export class ExternalClaimService {
       if (a.attemptId) {
         await tx.externalClaimAttempt.updateMany({
           where: { id: a.attemptId, resolvedAt: null },
-          data: { result: 'MATCHED', resolvedAt: now, externalOrderId: order?.id ?? null, note: 'Khách đã có claim cho mã này' },
+          data: { result: 'MATCHED', resolvedAt: now, externalOrderId: order?.id ?? null, note: 'Khách đã có yêu cầu cho mã này' },
         });
       }
       return {
@@ -1137,7 +1137,7 @@ export class ExternalClaimService {
         // Nhân viên quét thử một mã chưa có đơn, nay đã ghép được: đóng lượt chờ, không tạo claim (không chiếm mã của khách thật).
         await tx.externalClaimAttempt.updateMany({
           where: { id: attemptId, resolvedAt: null },
-          data: { result: STAFF_TEST_RESULT, resolvedAt: now, externalOrderId: g.order.id, note: 'Nhân viên quét thử, không tạo claim' },
+          data: { result: STAFF_TEST_RESULT, resolvedAt: now, externalOrderId: g.order.id, note: 'Nhân viên quét thử, không tạo yêu cầu' },
         });
         return { persisted: { kind: 'STAFF_TEST', channel: g.order.channel } as Persisted, userId: attempt.userId, code: attempt.code, ownClaim: false, guest: undefined };
       }

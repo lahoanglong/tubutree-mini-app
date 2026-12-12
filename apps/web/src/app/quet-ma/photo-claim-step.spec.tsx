@@ -123,15 +123,15 @@ describe('/quet-ma — R52 chụp ảnh đơn khi mã chưa có trên hệ thố
     expect(mocks.post).toHaveBeenLastCalledWith('/external-points/guest-photo-claims', { code: 'SPXVN123456789', channel: 'lazada', photos: [IMG], phone: '0912345678' });
   });
 
-  it('API từ chối (mã đã có người gửi ảnh): hiện câu lỗi của máy chủ, giữ form', async () => {
+  it('API từ chối (mã đã được gửi ảnh): hiện câu lỗi của máy chủ, giữ form', async () => {
     const { ApiError } = await import('@/lib/client-api');
-    mocks.post.mockResolvedValueOnce(searching).mockRejectedValueOnce(new ApiError('Mã này đã có người gửi ảnh để Tubu Tree kiểm tra.', 409, 'PHOTO_TAKEN'));
+    mocks.post.mockResolvedValueOnce(searching).mockRejectedValueOnce(new ApiError('Mã này đã được gửi ảnh để kiểm tra.', 409, 'PHOTO_TAKEN'));
     const c = await mount();
     await submitCode(c);
     click(buttonByText(step(c)!, 'Shopee'));
     click(c.querySelector('[data-testid="fake-upload"]'));
     await sendPhotos(c);
-    expect(c.querySelector('[data-testid="photo-claim-error"]')?.textContent).toContain('đã có người gửi ảnh');
+    expect(c.querySelector('[data-testid="photo-claim-error"]')?.textContent).toContain('đã được gửi ảnh');
     expect(step(c)).not.toBeNull();
   });
 });

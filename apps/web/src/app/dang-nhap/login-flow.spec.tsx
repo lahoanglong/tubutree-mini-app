@@ -449,6 +449,28 @@ describe('/dang-nhap — Mở trên Zalo', () => {
     expect(container.innerHTML).not.toContain('zalo.me/s/');
   });
 
+  it('đăng nhập web tạm ngưng: chỉ hứa đặt hàng không cần đăng nhập khi cờ khách đặt hàng bật', async () => {
+    mocks.auth.zaloLoginConfigured = false;
+    mocks.config.mockResolvedValue({ emailLoginConfigured: false, googleLoginConfigured: false });
+    const off = mount(<LoginPage />);
+    await flush();
+    expect(off.container.textContent).toContain('Bạn thử lại sau ít phút nhé.');
+    expect(off.container.textContent).not.toContain('không cần đăng nhập');
+    off.unmount();
+    mocks.config.mockResolvedValue({ emailLoginConfigured: false, googleLoginConfigured: false, webGuestCheckoutEnabled: true });
+    const on = mount(<LoginPage />);
+    await flush();
+    expect(on.container.textContent).toContain('Bạn vẫn đặt hàng được mà không cần đăng nhập.');
+  });
+
+  it('đăng nhập web tạm ngưng, Mini App Live: gọi đúng tên Tubu Tree trên Zalo', async () => {
+    mocks.auth.zaloLoginConfigured = false;
+    mocks.config.mockResolvedValue({ emailLoginConfigured: false, googleLoginConfigured: false, miniappLiveEnabled: true });
+    const { container } = mount(<LoginPage />);
+    await flush();
+    expect(container.textContent).toContain('Bạn vẫn mua sắm được trong Tubu Tree trên Zalo.');
+  });
+
   it('có id Mini App: hiện nút dẫn tới Mini App, vùng chạm 44px', async () => {
     vi.stubEnv('NEXT_PUBLIC_ZALO_MINIAPP_ID', '2070857098114207963');
     const { container } = mount(<LoginPage />);

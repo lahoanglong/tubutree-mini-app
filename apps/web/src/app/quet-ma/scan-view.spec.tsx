@@ -1142,7 +1142,7 @@ describe('/quet-ma — W59: không claim REVIEW rác, nhập lại 4 số cuối
     await flush(2);
     await confirmWith('0966660000');
     expect(mocks.post).toHaveBeenCalledWith('/me/external-points/claims/phone-retry', { claimId: 'c7', recipientPhoneLast4: '0966660000' });
-    expect(sheet()!.querySelector('[role="alert"]')?.textContent).toBe(PHONE_CONFIRM_COPY.wrong(2));
+    expect(sheet()!.querySelector('[role="alert"]')?.textContent).toBe(PHONE_FULL_COPY.wrong(2));
     expect(last4Input()!.value).toBe('');
   });
 
@@ -1160,8 +1160,8 @@ describe('/quet-ma — W59: không claim REVIEW rác, nhập lại 4 số cuối
   });
 });
 
-describe('/quet-ma — khách vãng lai, nút quan tâm OA (r49)', () => {
-  it('có OA cấu hình: sau khi ghi nhận hiện nút Quan tâm OA để nhận tin', async () => {
+describe('/quet-ma — khách vãng lai, nút quan tâm Zalo Tubu Tree (r49)', () => {
+  it('có OA cấu hình: sau khi ghi nhận hiện nút quan tâm Zalo Tubu Tree để nhận tin', async () => {
     vi.stubEnv('NEXT_PUBLIC_ZALO_OA_ID', '123456');
     mocks.phase = 'guest';
     mocks.post.mockResolvedValue(claimed());

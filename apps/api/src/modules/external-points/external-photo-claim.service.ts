@@ -51,10 +51,10 @@ const OPEN_STATES: ExternalPhotoClaimState[] = ['REVIEW', 'HELD', 'CREDITED'];
 /** Claim tự động (đơn đã về Pancake) đã chiếm mã thì yêu cầu ảnh trùng. */
 const AUTO_TAKEN_STATES = ['PENDING', 'REVIEW', 'HELD_NO_MEMBER', 'CREDITED'] as const;
 
-const PHOTO_TAKEN_MESSAGE = 'Mã này đã có người gửi ảnh để Tubu Tree kiểm tra. Nếu đây là đơn của bạn, bạn nhắn Tubu Tree nhé.';
+const PHOTO_TAKEN_MESSAGE = 'Mã này đã được gửi ảnh để kiểm tra. Nếu đây là đơn của bạn, bạn nhắn Zalo Tubu Tree nhé.';
 
 export const PHOTO_RECEIVED_MESSAGE = (masked: string) =>
-  `Tubu Tree đã nhận ảnh đơn ${masked}. Nhân viên sẽ kiểm tra và cộng Điểm Xanh cho bạn, có kết quả Tubu Tree sẽ báo qua Zalo.`;
+  `Tubu Tree đã nhận ảnh đơn ${masked}. Nhân viên sẽ kiểm tra, nếu đủ điều kiện điểm sẽ được cộng và bạn nhận tin qua Zalo.`;
 
 /** Thành viên nhận điểm của SĐT: đã xác minh SĐT, tài khoản thật, không khoá, không gộp, là khách (không phải nhân viên/admin). Cùng luật r49. */
 export async function photoMemberForPhone(db: Pick<Tx, 'user'>, phone: string): Promise<string | null> {
@@ -262,14 +262,14 @@ export class ExternalPhotoClaimService {
         await lockPhotoCodes(tx, codes);
         await tx.$queryRaw`SELECT "id" FROM "external_photo_claims" WHERE "id" = ${id} FOR UPDATE`;
         const c = await tx.externalPhotoClaim.findUniqueOrThrow({ where: { id } });
-        if (c.state !== 'REVIEW') throw new ConflictException('Yêu cầu đã được xử lý.');
+        if (c.state !== 'REVIEW') throw new ConflictException('Yêu cầu đã xử lý xong.');
         await this.forbidSelf(tx, actorId, c);
         const order = await findExternalOrderByCode(tx, c.code);
         if (await autoClaimOfOrder(tx, photoCodesOf(c.code, order), order?.id ?? null)) {
-          throw new ConflictException({ code: 'AUTO_CLAIMED', message: 'Đơn này đã về Pancake và đã có yêu cầu tích tự động. Hãy từ chối với lý do "Đã tích trước đó" để không cộng hai lần.' });
+          throw new ConflictException({ code: 'AUTO_CLAIMED', message: 'Đơn này đã về Pancake và đã có yêu cầu tích tự động. Hãy từ chối với lý do “Đã tích trước đó” để không cộng hai lần.' });
         }
         if (await photoClaimTakesCode(tx, photoCodesOf(c.code, order), id)) {
-          throw new ConflictException({ code: 'PHOTO_DUPLICATE', message: 'Đơn này đã được duyệt tích điểm qua một yêu cầu ảnh khác (mã đơn sàn hoặc mã vận đơn). Hãy từ chối với lý do "Đã tích trước đó".' });
+          throw new ConflictException({ code: 'PHOTO_DUPLICATE', message: 'Đơn này đã được duyệt tích điểm qua một yêu cầu ảnh khác (mã đơn sàn hoặc mã vận đơn). Hãy từ chối với lý do “Đã tích trước đó”.' });
         }
         // Tài khoản đã gộp: cộng vào tài khoản gốc, không cộng vào tài khoản đã đóng.
         const ownerId = c.userId ? await canonicalUserId(tx, c.userId) : await photoMemberForPhone(tx, c.phone);
@@ -306,7 +306,7 @@ export class ExternalPhotoClaimService {
       await tx.$queryRaw`SELECT "id" FROM "external_photo_claims" WHERE "id" = ${id} FOR UPDATE`;
       const c = await tx.externalPhotoClaim.findUnique({ where: { id } });
       if (!c) throw new NotFoundException('Không tìm thấy yêu cầu.');
-      if (c.state !== 'REVIEW') throw new ConflictException('Yêu cầu đã được xử lý.');
+      if (c.state !== 'REVIEW') throw new ConflictException('Yêu cầu đã xử lý xong.');
       await this.forbidSelf(tx, actorId, c);
       await tx.externalPhotoClaim.update({ where: { id }, data: { state: 'VOIDED', voidCode, voidReason: detail, staffNote: staffNote?.trim() || null, decidedById: actorId, decidedAt: now } });
       await recordClaimEvent(tx, { claimId: id, action: 'PHOTO_VOID', actorId, fromState: 'REVIEW', toState: 'VOIDED', userIdBefore: c.userId, userIdAfter: c.userId, note: [voidCode, staffNote?.trim()].filter(Boolean).join(': ') });

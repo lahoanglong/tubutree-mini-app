@@ -613,7 +613,7 @@ export class ExternalClaimsAdminService {
       }
       const ruled = evaluateClaimRules(g.facts);
       if (ruled.kind === 'REJECT') throw rejectionOf(ruled.code);
-      if (ruled.kind !== 'CLAIM') throw new ConflictException('Khách đã có claim cho mã này.');
+      if (ruled.kind !== 'CLAIM') throw new ConflictException('Khách đã có yêu cầu cho mã này.');
       const decision = phoneMismatch
         ? { ...ruled, state: 'REVIEW' as const, reviewReason: [ATTACH_PHONE_MISMATCH_REASON, ruled.reviewReason].filter(Boolean).join('; ') }
         : ruled;
@@ -758,7 +758,7 @@ export class ExternalClaimsAdminService {
           where: { id: claimId },
           data: { state: 'REVIEW', userId: newOwner, orderPhone: guestPhone ?? null, reviewReason: ['Đã chuyển sang người nhận đúng', ...reasons].join('; '), decidedById: null },
         });
-        await recordClaimEvent(tx, { ...base, action: 'TRANSFER', fromState: c.state, toState: 'REVIEW', note: 'Chuyển claim sang người nhận đúng' });
+        await recordClaimEvent(tx, { ...base, action: 'TRANSFER', fromState: c.state, toState: 'REVIEW', note: 'Chuyển yêu cầu sang người nhận đúng' });
         return { kind: 'MOVED' as const, prevOwner: c.userId, prevPhone: c.orderPhone, newOwner, points: c.points, reversed: 0, code: c.externalOrder.trackingCode ?? c.claimedCode, createdAt: c.createdAt };
       },
       { timeout: 15_000, maxWait: 10_000 },
