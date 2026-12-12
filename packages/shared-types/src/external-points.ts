@@ -49,8 +49,13 @@ export type ExternalClaimRejectCode =
 export interface ExternalClaimPhoneConfirmInfo {
   /** Tên sàn viết thường theo `pancake.order_source_map` (`shopee`, `lazada`, `tiktok`); null khi đơn sàn không rõ sàn. */
   channel: string | null;
-  /** Số chữ số khách nhập: luôn 4 (4 số cuối SĐT nhận hàng). */
-  requiredDigits: 4;
+  /** Số chữ số khách nhập: 10 (R52, đủ SĐT người nhận); 4 là luồng 4 số cuối cũ (W46). */
+  requiredDigits: 4 | 10;
+  /**
+   * R52: gợi ý SĐT người nhận đã che (`09•• ••• •12`): tối đa 2 số đầu và 2 số cuối đơn sàn có, không bao giờ cả số. null khi đơn không có số
+   * đủ tin để gợi ý.
+   */
+  phoneHint?: string | null;
   /** Chỉ có ở PHONE_CONFIRM_WRONG (1 hoặc 2) và PHONE_CONFIRM_LOCKED (0). */
   remainingAttempts?: number;
 }
@@ -226,8 +231,29 @@ export interface AdminExternalClaimEvent {
   createdAt: string;
 }
 
+/** R52: người thứ hai (trở đi) cũng nhận đơn này và qua được bước đối chiếu SĐT; CSKH chọn chuyển điểm sang hoặc bỏ qua. */
+export interface AdminExternalClaimContest {
+  attemptId: string;
+  /** Tên thành viên; null khi là khách chưa đăng nhập hoặc chưa có tài khoản. */
+  name: string | null;
+  /** SĐT đã che (thành viên hoặc SĐT khách vãng lai gõ). */
+  phoneMasked: string | null;
+  guest: boolean;
+  createdAt: string;
+}
+
 export interface AdminExternalClaimDetail extends AdminExternalClaimRow {
   events: AdminExternalClaimEvent[];
+  /** R52: lượt nhận đơn đang tranh chấp (mở); rỗng khi không có. */
+  contests?: AdminExternalClaimContest[];
+}
+
+export interface AdminTransferClaimResponse {
+  id: string;
+  /** CREDITED: đã thu hồi điểm người trước và cộng cho người mới. PENDING: đã đổi người nhận và duyệt. REVIEW: đã đổi người nhận, duyệt chưa được (xem lý do). */
+  state: 'CREDITED' | 'PENDING' | 'REVIEW';
+  reversedPoints?: number;
+  message: string;
 }
 
 /**
@@ -385,4 +411,79 @@ export interface ExternalPointsReadiness {
   checks: ExternalPointsReadinessCheck[];
   /** Mọi dòng `blocking` đều đạt. */
   ready: boolean;
+}
+
+/** R52: đơn sàn chưa nối Pancake: khách gửi mã + ảnh đơn, nhân viên xem ảnh, nhập điểm và duyệt. */
+export const EXTERNAL_PHOTO_CHANNELS = ['shopee', 'tiktok', 'lazada', 'other'] as const;
+export type ExternalPhotoChannel = (typeof EXTERNAL_PHOTO_CHANNELS)[number];
+export type ExternalPhotoClaimState = 'REVIEW' | 'HELD' | 'CREDITED' | 'VOIDED';
+/** Tối đa số ảnh mỗi yêu cầu. */
+export const EXTERNAL_PHOTO_MAX = 3;
+
+/** Lý do từ chối cố định: nhân viên chọn, khách nhận câu tương ứng (không gửi chữ nhân viên gõ tự do). */
+export const EXTERNAL_PHOTO_VOID_CODES = ['UNCLEAR_PHOTO', 'NOT_DELIVERED', 'NOT_TUBU', 'DUPLICATE', 'TOO_OLD'] as const;
+export type ExternalPhotoVoidCode = (typeof EXTERNAL_PHOTO_VOID_CODES)[number];
+
+export interface SubmitExternalPhotoClaimResponse {
+  id: string;
+  state: ExternalPhotoClaimState;
+  maskedCode: string;
+  /** true khi mã này đã có yêu cầu ảnh của chính khách (gửi lại), không tạo mới. */
+  existing: boolean;
+  message: string;
+}
+
+export interface AdminExternalPhotoClaimRow {
+  id: string;
+  /** Mã đầy đủ: nhân viên cần sao chép để tra trên sàn. */
+  code: string;
+  channel: ExternalPhotoChannel;
+  /** SĐT đầy đủ cho vai duyệt (ADMIN, nhóm CSKH) để sao chép và đối chiếu; vai chỉ xem (Kế toán) nhận số đã che. */
+  phone: string;
+  /** Có khi `phone` đã che (vai chỉ xem): web không hiện nút sao chép SĐT. */
+  phoneMasked?: true;
+  /** Có thành viên nhận điểm chưa (đăng nhập hoặc SĐT đã thuộc thành viên). */
+  member: boolean;
+  photos: string[];
+  state: ExternalPhotoClaimState;
+  orderValue: number | null;
+  points: number | null;
+  voidCode: ExternalPhotoVoidCode | null;
+  staffNote: string | null;
+  decidedByName: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+  /** Link tra vận đơn trên trang của hãng vận chuyển/sàn khi biết mẫu URL theo mã; null khi không biết. */
+  lookupUrl: string | null;
+  /** Mã đã về Pancake và đã có yêu cầu tích tự động: nhân viên nên từ chối (DUPLICATE) để không cộng hai lần. */
+  autoClaimed: boolean;
+  /** Chính người đang xem gửi yêu cầu này (cùng tài khoản hoặc cùng SĐT): không được duyệt/từ chối. */
+  own: boolean;
+}
+
+export interface AdminExternalPhotoClaimListResponse {
+  data: AdminExternalPhotoClaimRow[];
+  meta: { page: number; limit: number; total: number };
+  /** Số yêu cầu đang chờ duyệt (để hiện số đếm). */
+  reviewCount: number;
+  /** Tỉ lệ tích điểm đơn sàn hiện tại (%), để gợi ý điểm = tỉ lệ × giá trị đơn. */
+  earnPct: number;
+  /** Trên mức này phải xác nhận lần hai. */
+  softCapPoints: number;
+  /** Trần cứng: máy chủ từ chối số điểm lớn hơn. */
+  hardCapPoints: number;
+}
+
+export interface ApproveExternalPhotoClaimBody {
+  points: number;
+  orderValue?: number;
+  staffNote?: string;
+  /** Bắt buộc true khi điểm vượt `softCapPoints` hoặc vượt mức gợi ý theo giá trị đơn. */
+  confirmHigh?: boolean;
+}
+
+export interface ApproveExternalPhotoClaimResponse {
+  id: string;
+  state: 'CREDITED' | 'HELD';
+  points: number;
 }

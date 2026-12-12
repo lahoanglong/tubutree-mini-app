@@ -16,6 +16,7 @@ export const FREE_TEXT_VARIABLES: readonly string[] = ['reason', 'note', 'detail
 export const UNMASKED_TEMPLATE_CODES: ReadonlySet<string> = new Set([
   'OPS_CRON_FAILED',
   'OPS_DEALER_APPLICATION_PENDING',
+  'OPS_EXTERNAL_CLAIMS_DAILY',
   'OPS_GOMDON_ALERT',
   'OPS_HEALTH_ALERT',
   'OPS_MERCHANT_PRODUCT_EDIT_PENDING',

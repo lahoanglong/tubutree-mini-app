@@ -15,11 +15,17 @@ import type {
   WasteUnmatchedCreateRequest, WasteUnmatchedDTO, WasteUnmatchedResolveRequest, WasteUnmatchedStatus,
   WasteUserFlagsDTO, WasteUserFlagsUpdateRequest,
   AdminExternalAttemptListResponse,
+  AdminExternalPhotoClaimListResponse,
+  ApproveExternalPhotoClaimBody,
+  ApproveExternalPhotoClaimResponse,
+  ExternalPhotoClaimState,
+  ExternalPhotoVoidCode,
   AdminExternalClaimListResponse,
   AdminAttachAttemptResponse,
   AdminExternalClaimAttentionFilter,
   AdminExternalClaimDetail,
   AdminReverseClaimResponse,
+  AdminTransferClaimResponse,
   ExternalClaimFunnel,
   ExternalClaimFunnelPeriod,
   ExternalClaimState,
@@ -3082,12 +3088,18 @@ export const listExternalOrderSources = () =>
 export type {
   AdminAttachAttemptResponse,
   AdminExternalClaimAttentionFilter,
+  AdminExternalClaimContest,
   AdminExternalClaimDetail,
   AdminExternalClaimEvent,
   AdminExternalClaimRow,
   AdminExternalAttemptRow,
+  AdminExternalPhotoClaimRow,
+  AdminExternalPhotoClaimListResponse,
+  ExternalPhotoClaimState,
+  ExternalPhotoVoidCode,
   AdminRecipientNameMatch,
   AdminReverseClaimResponse,
+  AdminTransferClaimResponse,
   ExternalClaimFunnel,
   ExternalClaimFunnelPeriod,
   ExternalClaimState,
@@ -3136,8 +3148,21 @@ export const keepExternalClaimPoints = (id: string, note: string) =>
   apiFetch<{ id: string }>(`/admin/external-claims/${encodeURIComponent(id)}/keep-points`, { method: 'POST', body: { note } });
 export const rejectExternalClaimAttempt = (id: string, note?: string) =>
   apiFetch(`/admin/external-claims/attempts/${encodeURIComponent(id)}/reject`, { method: 'POST', body: { note } });
+/** R52: chuyển claim đang tranh chấp sang người nhận đúng (lượt tranh chấp `attemptId`). Claim đã cộng thì chỉ ADMIN. */
+export const transferExternalClaim = (id: string, attemptId: string) =>
+  apiFetch<AdminTransferClaimResponse>(`/admin/external-claims/${encodeURIComponent(id)}/transfer`, { method: 'POST', body: { attemptId } });
+/** R52: bỏ qua một lượt tranh chấp (không phải người nhận đúng). */
+export const dismissExternalClaimContest = (attemptId: string) =>
+  apiFetch<{ id: string }>(`/admin/external-claims/attempts/${encodeURIComponent(attemptId)}/dismiss-contest`, { method: 'POST' });
 /** Phễu đơn sàn → điểm → mua lại trên app (W43). API giữ 60 giây cho mỗi kỳ. */
 /** Thẻ "Sẵn sàng triển khai tích điểm sàn": cờ, tỉ lệ, đơn sàn đã đồng bộ, hàng chờ duyệt. */
 export const getExternalPointsReadiness = () => apiFetch<ExternalPointsReadiness>('/admin/external-claims/readiness');
+/** R52: yêu cầu tích điểm bằng ảnh đơn (sàn chưa nối Pancake). */
+export const listExternalPhotoClaims = (state: ExternalPhotoClaimState | undefined, page = 1, limit = 20) =>
+  apiFetch<AdminExternalPhotoClaimListResponse>(`/admin/external-photo-claims?page=${page}&limit=${limit}${state ? `&state=${state}` : ''}`);
+export const approveExternalPhotoClaim = (id: string, body: ApproveExternalPhotoClaimBody) =>
+  apiFetch<ApproveExternalPhotoClaimResponse>(`/admin/external-photo-claims/${encodeURIComponent(id)}/approve`, { method: 'POST', body });
+export const rejectExternalPhotoClaim = (id: string, voidCode: ExternalPhotoVoidCode, staffNote?: string) =>
+  apiFetch<{ id: string; state: 'VOIDED' }>(`/admin/external-photo-claims/${encodeURIComponent(id)}/reject`, { method: 'POST', body: { voidCode, ...(staffNote ? { staffNote } : {}) } });
 export const getExternalClaimFunnel = (period: ExternalClaimFunnelPeriod) =>
   apiFetch<ExternalClaimFunnel>(`/admin/external-claims/funnel?period=${encodeURIComponent(period)}`);

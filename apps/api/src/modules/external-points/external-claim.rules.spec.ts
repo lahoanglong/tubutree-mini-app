@@ -1,5 +1,7 @@
 import {
+  CONTEST_REVIEW_REASON,
   evaluateClaimRules,
+  PHONE_CONFIRM_FAILED_REVIEW_REASON,
   evaluateReviewPhoneRetry,
   isWeakPhoneConfirm,
   lockedUntil,
@@ -491,5 +493,67 @@ describe('W66 (PO A4): nhập đúng 4 số cuối nhưng đơn chỉ so đượ
   it('claim của chính khách (gửi lại mã đã có) không đi qua bước 4 số nên không dính luật W66', () => {
     const own = { claim: { id: 'c1', reopenable: false, own: true, state: 'REVIEW' } };
     expect(evaluateClaimRules(mismatch(weakOk, own))).toEqual({ kind: 'OWN_CLAIM', claimId: 'c1', state: 'REVIEW' });
+  });
+});
+
+describe('R52 (chủ chốt 12/12): nhập đủ 10 số SĐT người nhận, sai 3 lần vào hàng CSKH, người thứ hai thì tranh chấp', () => {
+  const hour = (n: number) => new Date(NOW.getTime() - n * 36e5);
+  const mismatch = (pc: ClaimFacts['phoneConfirm'], over: Partial<ClaimFacts> = {}) =>
+    base({ order: { ...base().order!, phoneMatch: 'MISMATCH' }, phoneConfirm: pc, ...over });
+  const full = (matches: boolean, wrongTimes: Date[] = [], verifiedDigits = 2) => ({ last4: '0912345612', matches, wrongTimes, verifiedDigits, full: true });
+
+  it('đủ 10 số khớp đơn chỉ hiện 2 số cuối (Shopee): PENDING tự cộng, không REVIEW "xác nhận yếu"', () => {
+    expect(evaluateClaimRules(mismatch(full(true)))).toEqual({ kind: 'CLAIM', state: 'PENDING', reviewReason: null, points: 2_000, phoneConfirmed: true, fullPhone: true });
+  });
+  it('Mini App cũ (4 số cuối) giữ luật W66: đơn 2 số vẫn REVIEW', () => {
+    expect(evaluateClaimRules(mismatch({ last4: '5612', matches: true, wrongTimes: [], verifiedDigits: 2 }))).toMatchObject({ state: 'REVIEW', reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON });
+  });
+  it('sai lần 1, 2: còn 2, 1 lượt như cũ', () => {
+    expect(evaluateClaimRules(mismatch(full(false)))).toMatchObject({ code: 'PHONE_CONFIRM_WRONG', remainingAttempts: 2 });
+    expect(evaluateClaimRules(mismatch(full(false, [hour(1)])))).toMatchObject({ code: 'PHONE_CONFIRM_WRONG', remainingAttempts: 1 });
+  });
+  it('sai lần 3: không khoá trắng mà tạo claim REVIEW chờ CSKH, không đánh dấu phoneConfirmed', () => {
+    expect(evaluateClaimRules(mismatch(full(false, [hour(2), hour(1)])))).toEqual({
+      kind: 'CLAIM',
+      state: 'REVIEW',
+      reviewReason: PHONE_CONFIRM_FAILED_REVIEW_REASON,
+      points: 2_000,
+    });
+  });
+  it('sai lần 3 khi SĐT web chưa xác minh: vẫn vào hàng CSKH (không NOT_ELIGIBLE), lý do chỉ là sai SĐT', () => {
+    expect(evaluateClaimRules(mismatch(full(false, [hour(2), hour(1)]), { phoneVerified: false }))).toMatchObject({ kind: 'CLAIM', state: 'REVIEW', reviewReason: PHONE_CONFIRM_FAILED_REVIEW_REASON });
+  });
+  it('đã khoá (đủ 3 lần sai trong 24 giờ) thì lượt sau vẫn LOCKED, kể cả nhập đúng', () => {
+    expect(evaluateClaimRules(mismatch(full(true, [hour(3), hour(2), hour(1)])))).toMatchObject({ code: 'PHONE_CONFIRM_LOCKED' });
+  });
+  it('sai lần 3 mà mã đã có người khác giữ (không tranh chấp được): LOCKED, không lộ "đã có người tích"', () => {
+    const other = { claim: { id: 'c1', reopenable: false, own: false, state: 'PENDING', contestable: false } };
+    expect(evaluateClaimRules(mismatch(full(false, [hour(2), hour(1)]), other))).toMatchObject({ kind: 'REJECT', code: 'PHONE_CONFIRM_LOCKED' });
+    expect(evaluateClaimRules(mismatch(full(false, [hour(2), hour(1)]), { codeTaken: true }))).toMatchObject({ kind: 'REJECT', code: 'PHONE_CONFIRM_LOCKED' });
+  });
+  it('người thứ hai qua được bước SĐT cho đơn tranh chấp được: CONTEST (không ALREADY_CLAIMED)', () => {
+    for (const state of ['PENDING', 'REVIEW', 'HELD_NO_MEMBER', 'CREDITED']) {
+      const other = { claim: { id: 'c1', reopenable: false, own: false, state, contestable: true } };
+      expect(evaluateClaimRules(mismatch(full(true), other))).toEqual({ kind: 'CONTEST', claimId: 'c1' });
+      // SĐT tài khoản khớp 2 số cuối đơn (MATCH) cũng là qua bước SĐT.
+      expect(evaluateClaimRules(base(other))).toEqual({ kind: 'CONTEST', claimId: 'c1' });
+    }
+  });
+  it('người thứ hai chưa qua bước SĐT: vẫn hỏi SĐT trước, nhập sai thì đếm lượt như thường', () => {
+    const other = { claim: { id: 'c1', reopenable: false, own: false, state: 'PENDING', contestable: true } };
+    expect(evaluateClaimRules(mismatch({ last4: null, matches: false, wrongTimes: [], verifiedDigits: 2, full: true }, other))).toMatchObject({ code: 'PHONE_CONFIRM_REQUIRED' });
+    expect(evaluateClaimRules(mismatch(full(false), other))).toMatchObject({ code: 'PHONE_CONFIRM_WRONG' });
+  });
+  it('đơn không tranh chấp được (đủ số để đối chiếu): người thứ hai vẫn ALREADY_CLAIMED', () => {
+    const other = { claim: { id: 'c1', reopenable: false, own: false, state: 'PENDING', contestable: false } };
+    expect(evaluateClaimRules(base(other))).toMatchObject({ kind: 'REJECT', code: 'ALREADY_CLAIMED' });
+  });
+  it('lý do tranh chấp là chuỗi cố định để admin lọc', () => {
+    expect(CONTEST_REVIEW_REASON).toContain('CSKH');
+  });
+  it('nhập lại từ lịch sử: lần sai thứ 3 của lượt 10 số trả LOCKED (claim đã nằm hàng CSKH)', () => {
+    expect(
+      evaluateReviewPhoneRetry({ now: NOW, lockedUntil: null, attemptsToday: 0, dailyAttempts: 10, phoneConfirm: { last4: '0912345612', matches: false, wrongTimes: [hour(2), hour(1)], full: true } }),
+    ).toMatchObject({ code: 'PHONE_CONFIRM_LOCKED' });
   });
 });

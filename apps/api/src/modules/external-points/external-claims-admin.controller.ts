@@ -43,6 +43,10 @@ export class VoidClaimDto extends ClaimReasonDto {
   @IsOptional() @IsIn(VOID_NOTICE_REASON_KEYS) noticeReason?: VoidNoticeReason;
 }
 
+export class TransferClaimDto {
+  @IsString() @IsNotEmpty() @MaxLength(40) attemptId!: string;
+}
+
 export class ApproveClaimDto {
   /** Bắt buộc khi claim chờ vì "SĐT xác minh đã cũ" và mốc đó vẫn cũ lúc duyệt. */
   @IsOptional() @Trim() @IsString() @MaxLength(300) note?: string;
@@ -123,6 +127,13 @@ export class ExternalClaimsAdminController {
     return this.admin.attach(id, dto.pancakeOrderId, { id: user.sub, role: user.role }, dto.note);
   }
 
+  /** R52: bỏ qua lượt nhận đơn đang tranh chấp (không phải người nhận đúng). */
+  @Post('attempts/:id/dismiss-contest')
+  @HttpCode(200)
+  dismissContest(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+    return this.admin.dismissContest(id, user.sub);
+  }
+
   @Post('attempts/:id/reject')
   rejectAttempt(@Param('id') id: string, @Body() dto: RejectAttemptDto, @CurrentUser() user: JwtPayload) {
     return this.admin.rejectAttempt(id, user.sub, dto.note);
@@ -151,6 +162,13 @@ export class ExternalClaimsAdminController {
   @Post(':id/approve')
   approve(@Param('id') id: string, @Body() dto: ApproveClaimDto, @CurrentUser() user: JwtPayload) {
     return this.admin.approve(id, user.sub, new Date(), dto.note);
+  }
+
+  /** R52: chuyển claim sang người nhận đúng (một lượt tranh chấp). Claim đã cộng điểm thì service đòi ADMIN. */
+  @Post(':id/transfer')
+  @HttpCode(200)
+  transfer(@Param('id') id: string, @Body() dto: TransferClaimDto, @CurrentUser() user: JwtPayload) {
+    return this.admin.transfer(id, dto.attemptId, { id: user.sub, role: user.role });
   }
 
   @Post(':id/void')

@@ -400,6 +400,13 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Quay về cách cũ: máy API khác thấy thay đổi sau tối đa 60 giây.',
   },
   {
+    key: 'ops.external_claims_daily_reminder_enabled',
+    label: 'Nhắc duyệt tích điểm đơn sàn mỗi sáng',
+    description: '9:00 mỗi ngày, admin và nhân viên CSKH nhận một thông báo trong app: số mã đơn sàn, ảnh đơn và lượt tranh chấp đang chờ duyệt, ngày của việc chờ lâu nhất, nút mở thẳng tab Tích điểm đơn sàn. Không có việc chờ thì không gửi. Không gửi khách.',
+    fallback: true,
+    offWarning: 'Ngừng nhắc mỗi sáng. Việc chờ duyệt vẫn hiện ở tab Tích điểm đơn sàn như thường.',
+  },
+  {
     key: 'admin.campaign_alert_enabled',
     label: 'Cảnh báo tự động 12.12 cho admin',
     description: 'Mỗi 5 phút hệ thống đo đơn thanh toán cổng lỗi (15 phút), lỗi máy chủ (5 phút) và đơn 15 phút so với cùng giờ hôm qua. Vượt ngưỡng thì admin nhận một thông báo trong app, mỗi loại tối đa 30 phút một tin. Không gửi khách. Ngưỡng chỉnh ở tab Cấu hình (admin.campaign_alert_*).',

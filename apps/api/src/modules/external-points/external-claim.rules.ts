@@ -24,6 +24,20 @@ export const PHONE_CONFIRM_WEAK_DIGITS = 2;
 export const PHONE_CONFIRM_WEAK_REVIEW_REASON = 'Khách nhập đúng 4 số cuối nhưng đơn sàn chỉ hiện 2 số cuối để đối chiếu — chờ CSKH kiểm';
 /** `verifiedDigits` (số chữ số trong 4 số cuối thật sự được so với đơn, `recipientLast4VerifiedDigits`) quá ít để tin: cần người kiểm. */
 export const isWeakPhoneConfirm = (verifiedDigits: number): boolean => !Number.isFinite(verifiedDigits) || verifiedDigits <= PHONE_CONFIRM_WEAK_DIGITS;
+/**
+ * R52 (chủ chốt 12/12): khách nhập ĐỦ 10 số SĐT người nhận (thay cho 4 số cuối) sau khi thấy gợi ý đã che. Nhập sai tới lần thứ
+ * PHONE_CONFIRM_MAX_WRONG thì không khoá trắng nữa mà tạo claim chờ CSKH kiểm với lý do này.
+ */
+export const PHONE_CONFIRM_FAILED_REVIEW_REASON = 'Khách nhập sai SĐT người nhận 3 lần — chờ CSKH kiểm';
+/**
+ * R52: đơn sàn chỉ hiện ≤ 2 số cuối SĐT (Shopee), hoặc claim đang chờ vì người trước nhập sai SĐT 3 lần, mà có người thứ hai cũng qua được bước
+ * đối chiếu SĐT: không báo "đã có người tích", đưa claim vào hàng CSKH để chọn người đúng (nút chuyển điểm).
+ */
+export const CONTEST_REVIEW_REASON = 'Có người khác cũng nhận đơn này — CSKH chọn người nhận đúng';
+/** R52: đơn sàn hiện tối đa ngần này số SĐT (Shopee: 2 số cuối) thì người thứ hai qua được bước SĐT đưa claim vào hàng CSKH. */
+export const PHONE_CONTEST_MAX_DIGITS = 2;
+/** Kết quả lần thử của người nhận đơn thứ hai (R52): mở tới khi CSKH chuyển điểm hoặc bỏ qua. */
+export const CONTESTED_RESULT = 'CONTESTED';
 /** Kết quả lượt gửi mã (`external_claim_attempts.result`) của luồng xác nhận 4 số cuối. */
 export const PHONE_CONFIRM_RESULTS = {
   /** Lượt đầu, chưa nhập 4 số: tính vào khoá 24h như PHONE_MISMATCH cũ, đổi thành CONFIRMED khi khách xác nhận đúng sau đó. */
@@ -65,7 +79,7 @@ export interface ClaimFacts {
   isAppOrder: boolean;
   order: ClaimOrderFacts | null;
   /** Claim đã có trên đơn này. `reopenable` = admin đã "Huỷ và mở lại mã" nên nhận lại được. `own` = claim của chính khách đang gửi. */
-  claim: { id: string; reopenable: boolean; own: boolean; state: string } | null;
+  claim: { id: string; reopenable: boolean; own: boolean; state: string; contestable?: boolean } | null;
   /** Đơn KHÁC (cùng mã vận đơn hoặc mã đơn sàn) đã có claim còn hiệu lực: một mã chỉ tích một lần dù Pancake tách thành nhiều dòng. */
   codeTaken: boolean;
   claimsToday: number;
@@ -77,7 +91,7 @@ export interface ClaimFacts {
    * `verifiedDigits` (W66): số chữ số trong 4 số cuối thật sự được so với đơn (`recipientLast4VerifiedDigits`); ≤ 2 thì nhập đúng vẫn vào REVIEW.
    * Bắt buộc: thiếu thì tsc báo. Giá trị hỏng lúc chạy (thiếu, NaN) tính là bằng chứng yếu, không mặc định là so đủ 4 số.
    */
-  phoneConfirm?: { last4: string | null; matches: boolean; wrongTimes: readonly Date[]; verifiedDigits: number };
+  phoneConfirm?: { last4: string | null; matches: boolean; wrongTimes: readonly Date[]; verifiedDigits: number; full?: boolean };
 }
 
 export type ClaimDecision =
@@ -90,11 +104,13 @@ export type ClaimDecision =
   | { kind: 'UNMATCHED' }
   | { kind: 'UNKNOWN_SOURCE' }
   | { kind: 'OWN_CLAIM'; claimId: string; state: string }
+  /** R52: người thứ hai qua được bước SĐT cho đơn chỉ đối chiếu được ≤ 2 số (hoặc claim cũ đang chờ vì sai SĐT): claim cũ vào hàng CSKH. */
+  | { kind: 'CONTEST'; claimId: string }
   /**
    * `phoneConfirmed`: SĐT tài khoản khác SĐT trên đơn, khách đã nhập đúng 4 số cuối SĐT người nhận (W46). `trustNote` (W59): SĐT web chưa xác minh
    * khớp đơn tới mức nào, ghi vào sổ claim khi claim đi PENDING (không còn nằm ở lý do REVIEW).
    */
-  | { kind: 'CLAIM'; state: 'PENDING' | 'REVIEW'; reviewReason: string | null; points: number; phoneConfirmed?: true; trustNote?: string };
+  | { kind: 'CLAIM'; state: 'PENDING' | 'REVIEW'; reviewReason: string | null; points: number; phoneConfirmed?: true; trustNote?: string; fullPhone?: true };
 
 /**
  * Khoá 24h sau 5 lần gửi mã không tìm thấy. Khoá tính từ lần thứ 5 (lần mới nhất trong chuỗi): lúc đó ba lần gần nhất cộng với lần
@@ -137,14 +153,15 @@ function unverifiedMatchNote(order: ClaimOrderFacts, phoneConfirmed: boolean): s
  * hoặc null khi khách đã xác nhận đúng (đi tiếp các luật sau như đơn khớp SĐT). Đơn đang khoá (đủ 3 lần sai trong 24 giờ) thì chặn trước
  * mọi thứ, kể cả lần nhập đúng.
  */
-function phoneConfirmStep(pc: Omit<NonNullable<ClaimFacts['phoneConfirm']>, 'verifiedDigits'>, now: Date): ClaimDecision | null {
+function phoneConfirmStep(pc: Omit<NonNullable<ClaimFacts['phoneConfirm']>, 'verifiedDigits'>, now: Date): ClaimDecision | 'FAILED' | null {
   const locked = { kind: 'REJECT' as const, code: 'PHONE_CONFIRM_LOCKED' as const, remainingAttempts: 0 };
   if (lockedUntil(pc.wrongTimes, now, PHONE_CONFIRM_MAX_WRONG)) return { ...locked, attemptResult: PHONE_CONFIRM_RESULTS.locked };
   if (pc.last4 === null) return { kind: 'REJECT', code: 'PHONE_CONFIRM_REQUIRED', attemptResult: PHONE_CONFIRM_RESULTS.required };
   if (pc.matches) return null;
   const used = pc.wrongTimes.filter((t) => now.getTime() - t.getTime() < DAY_MS).length + 1;
   const remainingAttempts = Math.max(0, PHONE_CONFIRM_MAX_WRONG - used);
-  if (remainingAttempts === 0) return { ...locked, attemptResult: PHONE_CONFIRM_RESULTS.wrong };
+  // R52: lần sai cuối của lượt nhập đủ 10 số không khoá trắng: claim vào hàng CSKH kiểm (người thật hay nhớ nhầm số người nhà).
+  if (remainingAttempts === 0) return pc.full ? 'FAILED' : { ...locked, attemptResult: PHONE_CONFIRM_RESULTS.wrong };
   return { kind: 'REJECT', code: 'PHONE_CONFIRM_WRONG', attemptResult: PHONE_CONFIRM_RESULTS.wrong, remainingAttempts };
 }
 
@@ -161,15 +178,21 @@ export function evaluateClaimRules(f: ClaimFacts): ClaimDecision {
   if (order.source === 'UNKNOWN') return { kind: 'UNKNOWN_SOURCE' };
   let phoneConfirmed = false;
   let weakPhoneConfirm = false;
+  let phoneFailed = false;
   if (order.phoneMatch === 'MISMATCH' && !f.claim?.own) {
     if (!f.phoneConfirm) return reject('PHONE_MISMATCH');
     const step = phoneConfirmStep(f.phoneConfirm, f.now);
-    if (step) return step;
-    phoneConfirmed = true;
-    weakPhoneConfirm = isWeakPhoneConfirm(f.phoneConfirm.verifiedDigits);
+    if (step === 'FAILED') phoneFailed = true;
+    else if (step) return step;
+    else {
+      phoneConfirmed = true;
+      // R52 (chủ chốt): nhập đủ 10 số khớp mọi số đơn sàn có (kể cả Shopee chỉ 2 số cuối) thì tự cộng; người thứ hai nhận cùng đơn sẽ đưa
+      // cả hai vào hàng CSKH (CONTEST). Lượt 4 số cuối cũ (Mini App chưa cập nhật) giữ luật W66.
+      weakPhoneConfirm = !f.phoneConfirm.full && isWeakPhoneConfirm(f.phoneConfirm.verifiedDigits);
+    }
   }
   const phoneOk = order.phoneMatch === 'MATCH' || phoneConfirmed;
-  if (!f.phoneVerified && !phoneOk && !f.deliveredAppOrder && !f.claim?.own) return { kind: 'REJECT', code: 'NOT_ELIGIBLE_USER', record: true };
+  if (!f.phoneVerified && !phoneOk && !phoneFailed && !f.deliveredAppOrder && !f.claim?.own) return { kind: 'REJECT', code: 'NOT_ELIGIBLE_USER', record: true };
 
   if (f.cfg.externalSince && order.insertedAt.getTime() < f.cfg.externalSince.getTime()) return reject('BEFORE_SINCE');
   if (f.now.getTime() - order.insertedAt.getTime() > f.cfg.maxAgeDays * DAY_MS) return reject('TOO_OLD');
@@ -177,8 +200,11 @@ export function evaluateClaimRules(f: ClaimFacts): ClaimDecision {
   if (f.claim && !f.claim.reopenable) {
     // Gửi lại mã của chính mình chỉ trả trạng thái hiện có, không tính là lần thử. Claim đã đóng (huỷ, đảo) thì vẫn là "đã tích".
     if (f.claim.own && OWN_REPORTABLE.includes(f.claim.state)) return { kind: 'OWN_CLAIM', claimId: f.claim.id, state: f.claim.state };
+    if (f.claim.contestable && phoneOk) return { kind: 'CONTEST', claimId: f.claim.id };
+    if (phoneFailed) return { kind: 'REJECT', code: 'PHONE_CONFIRM_LOCKED', attemptResult: PHONE_CONFIRM_RESULTS.wrong, remainingAttempts: 0 };
     return reject('ALREADY_CLAIMED');
   }
+  if (phoneFailed && f.codeTaken) return { kind: 'REJECT', code: 'PHONE_CONFIRM_LOCKED', attemptResult: PHONE_CONFIRM_RESULTS.wrong, remainingAttempts: 0 };
   if (f.codeTaken) return reject('ALREADY_CLAIMED');
   if (f.claimsToday >= f.cfg.dailyMax) return reject('DAILY_MAX');
 
@@ -196,14 +222,15 @@ export function evaluateClaimRules(f: ClaimFacts): ClaimDecision {
   // Chỉ claim của chính khách (mã được mở lại) qua được tới đây khi SĐT lệch: người duyệt phải thấy lý do lệch, vì duyệt xong thì lúc
   // cộng không kiểm lại SĐT.
   // Khách đã xác nhận 4 số cuối SĐT người nhận (W46) thì SĐT lệch không còn là lý do chờ duyệt: claim vào PENDING như đơn khớp SĐT.
-  if (order.phoneMatch === 'MISMATCH' && !phoneConfirmed) reviewReason = [PHONE_MISMATCH_REVIEW_REASON, reviewReason].filter(Boolean).join('; ');
+  if (phoneFailed) reviewReason = [PHONE_CONFIRM_FAILED_REVIEW_REASON, reviewReason].filter(Boolean).join('; ');
+  else if (order.phoneMatch === 'MISMATCH' && !phoneConfirmed) reviewReason = [PHONE_MISMATCH_REVIEW_REASON, reviewReason].filter(Boolean).join('; ');
   // W66 (PO A4): khách nhập đúng 4 số nhưng đơn chỉ cho so 2 số cuối: bằng chứng yếu (1/100), người kiểm xem trước khi cộng.
   if (weakPhoneConfirm) {
     reviewReason = [PHONE_CONFIRM_WEAK_REVIEW_REASON, reviewReason].filter(Boolean).join('; ');
   }
   // W59 (PO 28/11): SĐT tự gõ trên Web mà khớp SĐT trên đơn (hoặc khách nhập đúng 4 số cuối) đi PENDING như SĐT Zalo; claim REVIEW "chờ CSKH"
   // chỉ còn khi đơn không có SĐT để so (khách đi tiếp nhờ đã có đơn app giao). Mức khớp vẫn ghi vào sổ claim (`trustNote`) cho CSKH tra lại.
-  if (!f.phoneVerified && !phoneOk) reviewReason = [WEB_UNVERIFIED_PHONE_REVIEW_REASON, reviewReason].filter(Boolean).join('; ');
+  if (!f.phoneVerified && !phoneOk && !phoneFailed) reviewReason = [WEB_UNVERIFIED_PHONE_REVIEW_REASON, reviewReason].filter(Boolean).join('; ');
   const trustNote = !f.phoneVerified && phoneOk ? unverifiedMatchNote(order, phoneConfirmed) : null;
   return {
     kind: 'CLAIM',
@@ -211,6 +238,7 @@ export function evaluateClaimRules(f: ClaimFacts): ClaimDecision {
     reviewReason,
     points: points ?? 0,
     ...(phoneConfirmed ? { phoneConfirmed: true as const } : {}),
+    ...(phoneConfirmed && f.phoneConfirm?.full ? { fullPhone: true as const } : {}),
     ...(trustNote && trustNote !== PHONE_CONFIRMED_NOTE ? { trustNote } : {}),
   };
 }
@@ -244,11 +272,12 @@ export function evaluateReviewPhoneRetry(f: {
   lockedUntil: Date | null;
   attemptsToday: number;
   dailyAttempts: number;
-  phoneConfirm: { last4: string; matches: boolean; wrongTimes: readonly Date[] };
+  phoneConfirm: { last4: string; matches: boolean; wrongTimes: readonly Date[]; full?: boolean };
 }): Extract<ClaimDecision, { kind: 'REJECT' }> | null {
   if (f.lockedUntil && f.lockedUntil.getTime() > f.now.getTime()) return { kind: 'REJECT', code: 'LOCKED' };
   if (f.attemptsToday >= f.dailyAttempts) return { kind: 'REJECT', code: 'DAILY_ATTEMPTS' };
   const step = phoneConfirmStep(f.phoneConfirm, f.now);
+  if (step === 'FAILED') return { kind: 'REJECT', code: 'PHONE_CONFIRM_LOCKED', attemptResult: PHONE_CONFIRM_RESULTS.wrong, remainingAttempts: 0 };
   return step && step.kind === 'REJECT' ? step : null;
 }
 

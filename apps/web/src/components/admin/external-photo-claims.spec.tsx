@@ -1,0 +1,166 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ExternalPhotoClaimsSection, PHOTO_VOID_LABEL, suggestPoints } from './external-photo-claims';
+import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
+
+let mounted: Rendered[] = [];
+afterEach(() => {
+  mounted.forEach((m) => m.unmount());
+  mounted = [];
+  vi.unstubAllGlobals();
+});
+
+const ROW = {
+  id: 'p1',
+  code: 'SPXVN0123456789',
+  channel: 'shopee',
+  phone: '0901000001',
+  member: true,
+  photos: ['data:image/jpeg;base64,/9j/AAAA'],
+  state: 'REVIEW',
+  orderValue: null,
+  points: null,
+  voidCode: null,
+  staffNote: null,
+  decidedByName: null,
+  decidedAt: null,
+  createdAt: '2026-12-12T03:00:00.000Z',
+  lookupUrl: 'https://spx.vn/track?SPXVN0123456789',
+  autoClaimed: false,
+  own: false,
+};
+const LIST = (rows = [ROW]) => ({ data: rows, meta: { page: 1, limit: 20, total: rows.length }, reviewCount: rows.length, earnPct: 5, softCapPoints: 100_000, hardCapPoints: 200_000 });
+
+function stub(opts: { rows?: (typeof ROW)[]; approve?: (body: Record<string, unknown>) => { status?: number; body: unknown } } = {}) {
+  const approvals: Record<string, unknown>[] = [];
+  const rejects: Record<string, unknown>[] = [];
+  const m = mockFetch({
+    '/approve': (init) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      approvals.push(body);
+      return opts.approve ? opts.approve(body) : { body: { id: 'p1', state: 'CREDITED', points: body.points } };
+    },
+    '/reject': (init) => {
+      rejects.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return { body: { id: 'p1', state: 'VOIDED' } };
+    },
+    '/admin/external-photo-claims': { body: LIST(opts.rows) },
+  });
+  vi.stubGlobal('fetch', vi.fn(m.fn));
+  return { m, approvals, rejects };
+}
+
+const mount = async (canAct = true) => {
+  const r = render(<ExternalPhotoClaimsSection canAct={canAct} />);
+  mounted.push(r);
+  await flush();
+  return r.container;
+};
+const field = (c: HTMLElement, label: string) => Array.from(c.querySelectorAll('label')).find((l) => l.textContent?.startsWith(label))!.querySelector('input')!;
+
+describe('R52 admin: ảnh đơn chờ duyệt', () => {
+  it('nút sao chép mã và SĐT chép đúng chữ vào clipboard', async () => {
+    stub();
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    const c = await mount();
+    click(byText(c, 'button', /Sao chép mã/));
+    await flush(2);
+    expect(writeText).toHaveBeenLastCalledWith('SPXVN0123456789');
+    click(byText(c, 'button', /Sao chép SĐT/));
+    await flush(2);
+    expect(writeText).toHaveBeenLastCalledWith('0901000001');
+    expect(byText(c, 'button', /Đã chép/)).not.toBeNull();
+  });
+
+  it('link tra vận đơn, ảnh bấm để xem to, đóng lại được', async () => {
+    stub();
+    const c = await mount();
+    expect(byText(c, 'a', 'Tra vận đơn')!.getAttribute('href')).toBe(ROW.lookupUrl);
+    click(c.querySelector('button[aria-label="Xem to ảnh 1"]'));
+    expect(c.querySelector('[role="dialog"] img')!.getAttribute('src')).toBe(ROW.photos[0]);
+    click(byText(c, '[role="dialog"] button', 'Đóng'));
+    expect(c.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('nhập giá trị đơn thì có điểm gợi ý 5%, bấm gợi ý rồi duyệt: gửi điểm + giá trị đơn', async () => {
+    const s = stub();
+    const c = await mount();
+    typeInto(field(c, 'Giá trị đơn'), '300.000');
+    click(c.querySelector('[data-photo-suggest]'));
+    expect(field(c, 'Số điểm cộng').value).toBe('15000');
+    click(c.querySelector('[data-photo-approve]'));
+    await flush();
+    expect(s.approvals).toEqual([{ points: 15_000, orderValue: 300_000 }]);
+    expect(c.querySelector('[role="status"]')?.textContent).toContain('Đã cộng 15.000 điểm');
+  });
+
+  it('máy chủ đòi xác nhận lần hai: hỏi, đồng ý thì gửi lại với confirmHigh', async () => {
+    const s = stub({ approve: (b) => (b.confirmHigh ? { body: { id: 'p1', state: 'CREDITED', points: b.points } } : { status: 409, body: { code: 'POINTS_CONFIRM_REQUIRED', message: 'Số điểm lớn hơn mức thường gặp.' } }) });
+    const c = await mount();
+    typeInto(field(c, 'Số điểm cộng'), '150000');
+    click(c.querySelector('[data-photo-approve]'));
+    await flush();
+    expect(confirmDialog()?.textContent).toContain('lớn hơn mức thường gặp');
+    answerConfirm(true);
+    await flush();
+    expect(s.approvals).toEqual([{ points: 150_000 }, { points: 150_000, confirmHigh: true }]);
+  });
+
+  it('điểm vượt trần cứng: chặn ngay ở trình duyệt, không gọi API', async () => {
+    const s = stub();
+    const c = await mount();
+    typeInto(field(c, 'Số điểm cộng'), '300000');
+    click(c.querySelector('[data-photo-approve]'));
+    await flush();
+    expect(s.approvals).toHaveLength(0);
+    expect(c.querySelector('[role="alert"]')?.textContent).toContain('vượt trần');
+  });
+
+  it('từ chối: phải chọn lý do, xác nhận rồi gửi mã lý do', async () => {
+    const s = stub();
+    const c = await mount();
+    click(c.querySelector('[data-photo-reject]'));
+    expect(c.querySelector('[role="alert"]')?.textContent).toBe('Chọn lý do từ chối.');
+    selectValue(c.querySelector('select[aria-label="Lý do từ chối"]'), 'NOT_DELIVERED');
+    click(c.querySelector('[data-photo-reject]'));
+    await flush();
+    expect(confirmDialog()?.textContent).toContain(PHOTO_VOID_LABEL.NOT_DELIVERED);
+    answerConfirm(true);
+    await flush();
+    expect(s.rejects).toEqual([{ voidCode: 'NOT_DELIVERED' }]);
+  });
+
+  it('yêu cầu của chính mình hoặc chỉ xem: không bấm duyệt/từ chối được', async () => {
+    stub({ rows: [{ ...ROW, own: true }] });
+    const c = await mount();
+    expect(c.textContent).toContain('người khác phải duyệt');
+    expect(c.querySelector<HTMLButtonElement>('[data-photo-approve]')!.disabled).toBe(true);
+    expect(c.querySelector<HTMLButtonElement>('[data-photo-reject]')!.disabled).toBe(true);
+    mounted.forEach((m) => m.unmount());
+    mounted = [];
+    stub();
+    const ro = await mount(false);
+    expect(ro.querySelector('[data-photo-approve]')).toBeNull();
+    expect(byText(ro, 'button', /Sao chép mã/)).not.toBeNull();
+  });
+
+  it('vai chỉ xem (Kế toán): máy chủ trả SĐT đã che, không có nút sao chép SĐT', async () => {
+    stub({ rows: [{ ...ROW, phone: '090****001', phoneMasked: true } as typeof ROW] });
+    const c = await mount(false);
+    expect(c.querySelector('[data-photo-phone]')?.textContent).toBe('090****001');
+    expect(Array.from(c.querySelectorAll('button')).some((b) => /Sao chép SĐT/.test(b.textContent ?? ''))).toBe(false);
+    expect(Array.from(c.querySelectorAll('button')).some((b) => /Sao chép mã/.test(b.textContent ?? ''))).toBe(true);
+  });
+
+  it('không có yêu cầu chờ duyệt: ẩn cả khối', async () => {
+    stub({ rows: [] });
+    const c = await mount();
+    expect(c.querySelector('[data-photo-claims]')).toBeNull();
+  });
+
+  it('suggestPoints làm tròn xuống, trống khi chưa có giá trị', () => {
+    expect(suggestPoints(123_456, 5)).toBe(6172);
+    expect(suggestPoints(null, 5)).toBeNull();
+  });
+});

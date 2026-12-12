@@ -144,12 +144,12 @@ export const MARKETPLACE_CLAIM_WEB_COPY = {
   // r49: quét không cần đăng nhập.
   guestPhoneTitle: 'Số điện thoại đặt hàng trên sàn',
   guestPhoneHint: 'Nhập số điện thoại bạn dùng khi mua, rồi quét hoặc nhập mã vận đơn. Không cần đăng nhập.',
-  guestNotChecked: 'Chưa đối chiếu được số này với đơn. Bạn đăng nhập để Tubu Tree kiểm tra giúp nhé.',
+  guestNotChecked: 'Chưa khớp được số này với đơn. Bạn đăng nhập để Tubu Tree kiểm tra giúp nhé.',
   guestLoginOptional: 'Đăng nhập để xem Ví Điểm Xanh',
   guestHome: 'Tiếp tục mua sắm',
-  guestFollowOa: 'Quan tâm OA để nhận tin',
-  guestFollowOaHint: 'Tubu Tree sẽ báo kết quả đơn này qua Zalo khi bạn quan tâm OA.',
-  guestLater: 'Chưa ghi nhận đơn này. Bạn quét lại mã khi có phiếu giao hàng và nhập 4 số cuối nhé.',
+  guestFollowOa: 'Quan tâm Zalo Tubu Tree để nhận tin',
+  guestFollowOaHint: 'Tubu Tree sẽ báo kết quả đơn này qua Zalo khi bạn quan tâm.',
+  guestLater: 'Tubu Tree chưa ghi nhận đơn này. Khi có phiếu giao hàng, bạn quét lại mã và nhập số điện thoại người nhận nhé.',
   rateLimited: 'Bạn gửi hơi nhanh. Chờ 1 phút rồi thử lại nhé.',
   historyTitle: 'Lịch sử tích điểm đơn sàn',
 } as const;

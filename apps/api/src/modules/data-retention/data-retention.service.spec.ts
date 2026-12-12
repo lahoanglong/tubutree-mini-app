@@ -104,6 +104,7 @@ describe('DataRetentionService (C-046)', () => {
         'external_orders.phone_after_final': 0,
         'external_points_claims.order_phone': 0,
         'external_claim_attempts.guest': 0,
+        'external_photo_claims.photos': 0,
         refresh_tokens: 0,
         support_messages: 0,
         support_forwards: 0,
@@ -112,8 +113,8 @@ describe('DataRetentionService (C-046)', () => {
       },
       truncated: false,
     });
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(15);
-    const cutoffs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map((i) => datesIn(call(prisma, i).values)[0]!.getTime());
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(16);
+    const cutoffs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map((i) => datesIn(call(prisma, i).values)[0]!.getTime());
     expect(cutoffs).toEqual([
       NOW.getTime() - 395 * DAY,
       NOW.getTime() - 90 * DAY,
@@ -125,12 +126,25 @@ describe('DataRetentionService (C-046)', () => {
       NOW.getTime() - 7 * DAY,
       NOW.getTime() - 7 * DAY,
       NOW.getTime() - 90 * DAY,
+      NOW.getTime() - 7 * DAY,
       NOW.getTime() - 30 * DAY,
       NOW.getTime() - 365 * DAY,
       NOW.getTime() - 365 * DAY,
       NOW.getTime() - 2 * DAY,
       NOW.getTime() - 180 * DAY,
     ]);
+  });
+
+  it('ảnh đơn tích điểm (R52): bỏ ảnh 7 ngày sau khi nhân viên đã quyết (giữ điểm, cộng, từ chối), giữ dòng; yêu cầu chờ duyệt không đụng', async () => {
+    const { svc, prisma } = make();
+    await svc.runAll({ now: NOW, pauseMs: 0 });
+    const c = call(prisma, 9);
+    const sql = [...c.strings, ...c.values.map((v) => (v as { sql?: string }).sql ?? '')].join(' ');
+    expect(sql).toContain('UPDATE');
+    expect(sql).not.toContain('DELETE');
+    expect(sql).toContain(`"photos" = '{}'`);
+    expect(sql).toContain("\"state\" IN ('HELD', 'CREDITED', 'VOIDED')");
+    expect(datesIn(c.values)[0]!.getTime()).toBe(NOW.getTime() - 7 * DAY);
   });
 
   it('đơn ngoài app: chỉ xoá SĐT (UPDATE, giữ dòng), bỏ qua đơn còn claim chờ xử lý', async () => {
@@ -308,13 +322,13 @@ describe('DataRetentionService (C-046)', () => {
       const { svc, prisma, queryRaw } = makeDry([5, 4, 3]);
       const res = await svc.runAll({ now: NOW, dryRun: true });
       expect(prisma.$executeRaw).not.toHaveBeenCalled();
-      expect(queryRaw.mock.calls.filter((c) => !c[0].join('?').includes('set_config'))).toHaveLength(15);
+      expect(queryRaw.mock.calls.filter((c) => !c[0].join('?').includes('set_config'))).toHaveLength(16);
       expect(res).toMatchObject({ dryRun: true, truncated: false });
       const deleted = (res as { deleted: Record<string, number> }).deleted;
       expect(deleted.analytics_events).toBe(5);
       expect(deleted['analytics_events.perf_vitals']).toBe(4);
       expect(deleted.notification_logs).toBe(3);
-      expect(Object.keys(deleted)).toHaveLength(15);
+      expect(Object.keys(deleted)).toHaveLength(16);
     });
 
     it('đếm cùng điều kiện where và cùng mốc cắt với lượt xoá thật', async () => {
@@ -330,9 +344,9 @@ describe('DataRetentionService (C-046)', () => {
     it('mỗi lệnh đếm đặt statement_timeout 20 giây trong giao dịch riêng (SET LOCAL), không dùng $executeRaw', async () => {
       const { svc, prisma, setCalls } = makeDry([]);
       await svc.runAll({ now: NOW, dryRun: true });
-      expect(setCalls).toHaveLength(15);
+      expect(setCalls).toHaveLength(16);
       expect(setCalls.every((v) => v[0] === '20000')).toBe(true);
-      expect((prisma as unknown as { $transaction: jest.Mock }).$transaction).toHaveBeenCalledTimes(15);
+      expect((prisma as unknown as { $transaction: jest.Mock }).$transaction).toHaveBeenCalledTimes(16);
       expect(prisma.$executeRaw).not.toHaveBeenCalled();
     });
 

@@ -88,6 +88,7 @@ export const TEMPLATE_VARIABLES: Readonly<Record<string, readonly string[]>> = {
   SUPPORT_CHAT_REPLY: ['preview'],
   OPS_ZALO_BRIDGE_DOWN: ['since', 'state'],
   OPS_ZALO_BRIDGE_ALERT: ['message'],
+  OPS_EXTERNAL_CLAIMS_DAILY: ['count', 'detail', 'oldest'],
   OPS_CRON_FAILED: ['job', 'count', 'error'],
   COMMUNITY_NEW_ANSWER: ['author', 'title'],
   COMMUNITY_EXPERT_REPLIED: ['title'],

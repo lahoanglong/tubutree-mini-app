@@ -9,6 +9,7 @@ import type {
   AdminExternalClaimListResponse,
   AdminExternalClaimRow,
   AdminReverseClaimResponse,
+  AdminTransferClaimResponse,
   ExternalClaimFunnel,
   ExternalClaimFunnelPeriod,
 } from '@tubutree/shared-types';
@@ -35,14 +36,18 @@ import { loadChatConfig, loadStaffMap } from './external-chat.config';
 import { MIN_NOTE_CHARS, noteContentLength, stripInvisible } from './external-claim-note';
 import { isSameAsPancakeCreator, phoneVerifiedFresh, STALE_APPROVE_MARK } from './external-chat.rules';
 import { canonicalUserId, claimIntroducers, recordClaimEvent } from './external-claim-audit';
-import { lockOrderThenClaim, reverseCreditedClaim, voidNoticeDetail, type VoidNoticeReason } from './external-claim-status';
-import { evaluateClaimRules, settlePoints } from './external-claim.rules';
+import { lockOrderThenClaim, reverseCreditedClaim, reverseCreditedClaimTx, voidNoticeDetail, type VoidNoticeReason } from './external-claim-status';
+import { applyPointsDelta } from '../loyalty/points-ledger';
+import { pointsExpiryFrom } from '../loyalty/points-expiry-date';
+import { photoMemberForPhone } from './external-photo-claim.service';
+import { CONTEST_REVIEW_REASON, CONTESTED_RESULT, evaluateClaimRules, settlePoints } from './external-claim.rules';
 import { ExternalClaimFunnelCache, loadExternalClaimFunnel } from './external-claims-funnel';
-import { advisoryUserLock, type CreatedClaim, ExternalClaimService, LOCK_COUNTED_RESULTS, rejectionOf, USER_SELECT } from './external-claim.service';
+import { advisoryUserLock, type CreatedClaim, ExternalClaimService, GUEST_SUBJECT_PREFIX, guestSubject, LOCK_COUNTED_RESULTS, rejectionOf, USER_SELECT } from './external-claim.service';
 import {
   closedCreditedWhere,
   isWeakConfirmReview,
   partialRefundWhere,
+  reviewQueueWhere,
   stalePendingWhere,
   UNMATCHED_RETRY_DAYS_FOR_ATTENTION,
   weakConfirmReviewWhere,
@@ -252,7 +257,13 @@ export class ExternalClaimsAdminService {
     if (q.attention === 'stale') and.push(stalePendingWhere(new Date()));
     if (q.attention === 'partial_refund') and.push(partialRefundWhere);
     if (q.attention === 'weak_confirm') and.push(weakConfirmReviewWhere);
-    const where: Prisma.ExternalPointsClaimWhereInput = { ...(q.state ? { state: q.state } : {}), ...(q.kind ? { kind: q.kind } : {}), ...(and.length ? { AND: and } : {}) };
+    // R52: lọc "Đang kiểm duyệt" gồm cả claim đã cộng đang tranh chấp (ADMIN chuyển điểm sang người đúng).
+    if (q.state === 'REVIEW') and.push(reviewQueueWhere);
+    const where: Prisma.ExternalPointsClaimWhereInput = {
+      ...(q.state && q.state !== 'REVIEW' ? { state: q.state } : {}),
+      ...(q.kind ? { kind: q.kind } : {}),
+      ...(and.length ? { AND: and } : {}),
+    };
     const text = q.q?.trim();
     if (text) {
       const code = normalizeTrackingCode(text);
@@ -279,11 +290,18 @@ export class ExternalClaimsAdminService {
   async detail(id: string): Promise<AdminExternalClaimDetail> {
     const c = await this.prisma.externalPointsClaim.findUnique({ where: { id }, select: CLAIM_ROW_SELECT });
     if (!c) throw new NotFoundException('Không tìm thấy claim.');
-    const [users, events, signals] = await Promise.all([
+    const [users, events, signals, contested] = await Promise.all([
       this.usersById([c.userId]),
       this.prisma.externalClaimEvent.findMany({ where: { claimId: id }, orderBy: { createdAt: 'asc' } }),
       this.scanSignals([c]),
+      this.prisma.externalClaimAttempt.findMany({
+        where: { externalOrderId: c.externalOrderId, result: CONTESTED_RESULT, resolvedAt: null },
+        orderBy: { createdAt: 'asc' },
+        take: 10,
+        select: { id: true, userId: true, createdAt: true },
+      }),
     ]);
+    const contenders = await this.usersById(contested.filter((a) => !a.userId.startsWith(GUEST_SUBJECT_PREFIX)).map((a) => a.userId));
     const staleAfterMs = (await loadChatConfig(this.config)).phoneVerifiedMaxDays * 864e5;
     return {
       ...this.rowOf(c, users.get(c.userId ?? '') ?? null, staleAfterMs, new Date(), this.scanSignalOf(c, signals)),
@@ -299,6 +317,17 @@ export class ExternalClaimsAdminService {
         orderStatus: e.orderStatus,
         createdAt: e.createdAt.toISOString(),
       })),
+      contests: contested.map((a) => {
+        const guest = a.userId.startsWith(GUEST_SUBJECT_PREFIX);
+        const m = guest ? null : (contenders.get(a.userId) ?? null);
+        return {
+          attemptId: a.id,
+          name: m?.name ?? null,
+          phoneMasked: maskPhoneOrNull(guest ? a.userId.slice(GUEST_SUBJECT_PREFIX.length) : (m?.phone ?? null)),
+          guest,
+          createdAt: a.createdAt.toISOString(),
+        };
+      }),
     };
   }
 
@@ -584,7 +613,7 @@ export class ExternalClaimsAdminService {
       }
       const ruled = evaluateClaimRules(g.facts);
       if (ruled.kind === 'REJECT') throw rejectionOf(ruled.code);
-      if (ruled.kind !== 'CLAIM') throw new ConflictException('Khách đã có claim cho mã này.');
+      if (ruled.kind !== 'CLAIM') throw new ConflictException('Khách đã có yêu cầu cho mã này.');
       const decision = phoneMismatch
         ? { ...ruled, state: 'REVIEW' as const, reviewReason: [ATTACH_PHONE_MISMATCH_REASON, ruled.reviewReason].filter(Boolean).join('; ') }
         : ruled;
@@ -656,6 +685,119 @@ export class ExternalClaimsAdminService {
     await this.notifications
       .notify(attempt.userId, 'EXTERNAL_POINTS_CLAIM_NOT_FOUND', { code: maskClaimCode(attempt.code), detail: 'Tubu Tree chưa tìm thấy đơn tương ứng' }, { dedupeKey: `ext-nf:${attemptId}` })
       .catch((e: unknown) => this.logger.warn(`Gửi CLAIM_NOT_FOUND lỗi attempt=${attemptId}: ${e instanceof Error ? e.message : e}`));
+    return { id: attemptId };
+  }
+
+  /**
+   * R52 (chủ chốt 12/12): chuyển claim đang tranh chấp sang người nhận đúng (một lượt CONTESTED). Người cũ thành một lượt CONTESTED mới để chuyển
+   * ngược được. Claim chưa cộng: đổi người nhận rồi duyệt như nút Duyệt (đủ luật trần tháng, tự duyệt). Claim đã cộng: chỉ ADMIN, thu hồi điểm
+   * người trước (`reverseCreditedClaimTx`, không làm âm số dư) rồi cộng đủ điểm cho người mới; người mới phải có tài khoản. Mọi bước có nhật ký.
+   */
+  async transfer(claimId: string, attemptId: string, actor: { id: string; role: string }, now: Date = new Date()): Promise<AdminTransferClaimResponse> {
+    const attempt = await this.prisma.externalClaimAttempt.findUnique({ where: { id: attemptId } });
+    if (!attempt || attempt.result !== CONTESTED_RESULT || attempt.resolvedAt) throw new ConflictException('Lượt nhận đơn này đã được xử lý.');
+    const head = await this.prisma.externalPointsClaim.findUnique({ where: { id: claimId }, select: { userId: true, externalOrderId: true, kind: true } });
+    if (!head || head.kind !== 'SCAN' || head.externalOrderId !== attempt.externalOrderId) throw new NotFoundException('Không tìm thấy claim của đơn này.');
+    const guestPhone = attempt.userId.startsWith(GUEST_SUBJECT_PREFIX) ? attempt.userId.slice(GUEST_SUBJECT_PREFIX.length) : null;
+    await this.forbidSelf(actor.id, head.userId);
+    if (guestPhone) {
+      const me = await this.prisma.user.findUnique({ where: { id: actor.id }, select: { phone: true } });
+      if (me?.phone && me.phone === guestPhone) throw new ForbiddenException({ code: 'SELF_ACTION', message: 'Bạn không được xử lý claim hay lần gửi mã của chính mình.' });
+    } else {
+      await this.forbidSelf(actor.id, attempt.userId);
+    }
+    const expiryMonths = await this.config.get<unknown>('loyalty.point_expire_months', 12);
+
+    const out = await this.prisma.$transaction(
+      async (tx) => {
+        if (!(await lockOrderThenClaim(tx, claimId))) throw new NotFoundException('Không tìm thấy claim.');
+        await tx.$queryRaw`SELECT "id" FROM "external_points_claims" WHERE "id" = ${claimId} FOR UPDATE`;
+        const c = await tx.externalPointsClaim.findUniqueOrThrow({ where: { id: claimId }, include: { externalOrder: { select: { pancakeOrderId: true, trackingCode: true } } } });
+        if (!['PENDING', 'REVIEW', 'HELD_NO_MEMBER', 'CREDITED'].includes(c.state)) throw new ConflictException('Claim không còn ở trạng thái chuyển được.');
+        const newOwner = guestPhone ? await photoMemberForPhone(tx, guestPhone) : await canonicalUserId(tx, attempt.userId);
+        const done = await tx.externalClaimAttempt.updateMany({
+          where: { id: attemptId, result: CONTESTED_RESULT, resolvedAt: null },
+          data: { result: 'CONTEST_TRANSFERRED', resolvedAt: now, resolvedById: actor.id, note: 'Nhân viên chuyển điểm sang người này' },
+        });
+        if (done.count !== 1) throw new ConflictException('Lượt nhận đơn này vừa được xử lý.');
+        // Người đang giữ claim thành một lượt tranh chấp mới: CSKH chọn nhầm thì chuyển ngược được, vẫn có nhật ký.
+        const prevSubject = c.userId ?? (c.orderPhone ? guestSubject(c.orderPhone) : null);
+        if (prevSubject) {
+          await tx.externalClaimAttempt.create({
+            data: { userId: prevSubject, code: c.claimedCode ?? attempt.code, result: CONTESTED_RESULT, dayKey: vnDateKey(now), externalOrderId: c.externalOrderId, note: 'Người giữ claim trước khi chuyển' },
+          });
+        }
+        const base = { userIdBefore: c.userId, userIdAfter: newOwner, actorId: actor.id, claimId };
+        if (c.state === 'CREDITED') {
+          if (actor.role !== 'ADMIN') throw new ForbiddenException({ code: 'ADMIN_ONLY', message: 'Claim đã cộng điểm: chỉ ADMIN chuyển được (phải thu hồi điểm người trước).' });
+          if (!newOwner) throw new BadRequestException('Người nhận này chưa có tài khoản Tubu Tree (SĐT đã xác minh): nhờ khách đăng nhập bằng SĐT đó rồi chuyển.');
+          const prior = await tx.externalClaimEvent.findFirst({ where: { claimId, action: 'TRANSFER', fromState: 'CREDITED' }, select: { id: true } });
+          if (prior) throw new ConflictException('Claim này đã chuyển điểm một lần sau khi cộng: dùng "Đảo điểm" rồi xử lý tay.');
+          const rev = await reverseCreditedClaimTx(tx, claimId, { reason: 'Chuyển điểm sang người nhận đúng', actorId: actor.id });
+          if (!rev) throw new ConflictException('Claim không còn ở trạng thái đã cộng điểm.');
+          const res = await applyPointsDelta(tx, {
+            userId: newOwner,
+            delta: c.points,
+            lot: 'MARKETPLACE',
+            reason: `MARKETPLACE_ORDER:${c.externalOrder.pancakeOrderId}:chuyen-${attemptId}`,
+            refType: 'EXTERNAL_ORDER',
+            refId: claimId,
+            expiresAt: pointsExpiryFrom(now, expiryMonths),
+            skipDuplicates: true,
+          });
+          if (!res.applied || !res.entryId) throw new Error(`transfer ${claimId}: đã có dòng sổ chuyển điểm`);
+          await tx.externalPointsClaim.update({
+            where: { id: claimId },
+            data: { state: 'CREDITED', userId: newOwner, orderPhone: guestPhone ?? null, pointsTxId: res.entryId, creditedAt: now, reviewReason: null, voidReason: null, decidedById: actor.id },
+          });
+          await recordClaimEvent(tx, { ...base, action: 'TRANSFER', fromState: 'CREDITED', toState: 'CREDITED', note: `Chuyển ${c.points} điểm sang người nhận đúng (thu hồi ${rev.reversedPoints} điểm của người trước)` });
+          return { kind: 'CREDITED' as const, prevOwner: c.userId, prevPhone: c.orderPhone, newOwner, points: c.points, reversed: rev.reversedPoints, code: c.externalOrder.trackingCode ?? c.claimedCode, createdAt: c.createdAt };
+        }
+        const reasons = (c.reviewReason ?? '').split('; ').filter((p) => p && p !== CONTEST_REVIEW_REASON);
+        await tx.externalPointsClaim.update({
+          where: { id: claimId },
+          data: { state: 'REVIEW', userId: newOwner, orderPhone: guestPhone ?? null, reviewReason: ['Đã chuyển sang người nhận đúng', ...reasons].join('; '), decidedById: null },
+        });
+        await recordClaimEvent(tx, { ...base, action: 'TRANSFER', fromState: c.state, toState: 'REVIEW', note: 'Chuyển yêu cầu sang người nhận đúng' });
+        return { kind: 'MOVED' as const, prevOwner: c.userId, prevPhone: c.orderPhone, newOwner, points: c.points, reversed: 0, code: c.externalOrder.trackingCode ?? c.claimedCode, createdAt: c.createdAt };
+      },
+      { timeout: 15_000, maxWait: 10_000 },
+    );
+
+    const masked = maskClaimCode(out.code);
+    const detail = 'đơn được xác nhận thuộc người nhận khác';
+    if (out.prevOwner) {
+      await this.notifications
+        .notify(out.prevOwner, 'EXTERNAL_POINTS_VOIDED', { code: masked, detail }, { dedupeKey: `ext-transfer-out:${claimId}:${attemptId}` })
+        .catch((e: unknown) => this.logger.warn(`Gửi tin chuyển điểm (người trước) lỗi claim=${claimId}: ${e instanceof Error ? e.message : e}`));
+    } else if (out.prevPhone) {
+      await this.notifications.forwardPointsByPhone(out.prevPhone, 'EXTERNAL_POINTS_VOIDED', { code: masked, detail }, { dedupeKey: `ext-transfer-out:${claimId}:${attemptId}` });
+    }
+    if (out.kind === 'CREDITED') {
+      await this.notifications
+        .notify(out.newOwner!, 'EXTERNAL_POINTS_CREDITED', { points: formatPoints(out.points), code: masked }, { dedupeKey: `ext-transfer-in:${claimId}:${attemptId}` })
+        .catch((e: unknown) => this.logger.warn(`Gửi tin chuyển điểm (người mới) lỗi claim=${claimId}: ${e instanceof Error ? e.message : e}`));
+      return { id: claimId, state: 'CREDITED', reversedPoints: out.reversed, message: `Đã chuyển ${formatPoints(out.points)} điểm sang người nhận đúng, thu hồi ${formatPoints(out.reversed)} điểm của người trước.` };
+    }
+    try {
+      await this.approve(claimId, actor.id, now, undefined, { eventNote: 'Duyệt ngay sau khi chuyển người nhận' });
+      return { id: claimId, state: 'PENDING', message: 'Đã chuyển sang người nhận đúng và duyệt: điểm chờ cộng theo đơn.' };
+    } catch (e) {
+      const why = e instanceof Error ? e.message : 'không duyệt được';
+      return { id: claimId, state: 'REVIEW', message: `Đã chuyển sang người nhận đúng nhưng chưa duyệt được (${why}). Claim ở lại Đang kiểm duyệt.` };
+    }
+  }
+
+  /** R52: bỏ qua một lượt tranh chấp (người này không phải người nhận đúng). Claim giữ nguyên người nhận; còn lý do tranh chấp thì CSKH duyệt như thường. */
+  async dismissContest(attemptId: string, actorId: string, now: Date = new Date()): Promise<{ id: string }> {
+    const attempt = await this.prisma.externalClaimAttempt.findUnique({ where: { id: attemptId }, select: { userId: true } });
+    if (!attempt) throw new NotFoundException('Không tìm thấy lượt nhận đơn.');
+    if (!attempt.userId.startsWith(GUEST_SUBJECT_PREFIX)) await this.forbidSelf(actorId, attempt.userId);
+    const res = await this.prisma.externalClaimAttempt.updateMany({
+      where: { id: attemptId, result: CONTESTED_RESULT, resolvedAt: null },
+      data: { result: 'CONTEST_DISMISSED', resolvedAt: now, resolvedById: actorId, note: 'Nhân viên xác định không phải người nhận' },
+    });
+    if (res.count !== 1) throw new ConflictException('Lượt nhận đơn này đã được xử lý.');
     return { id: attemptId };
   }
 }

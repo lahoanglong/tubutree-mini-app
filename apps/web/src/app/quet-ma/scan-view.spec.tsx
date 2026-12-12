@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MARKETPLACE_CLAIM_COPY as COPY, MARKETPLACE_CLAIM_WEB_COPY as WEB, PHONE_CONFIRM_COPY } from '@tubutree/app-core/marketplace-claim-copy';
+import { PHONE_FULL_COPY } from '@tubutree/app-core/marketplace-photo-claim-copy';
 import { MARKETPLACE_SCAN_COPY } from '@tubutree/app-core/marketplace-scan-guide';
 import { ApiError } from '@/lib/client-api';
 import { click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
@@ -205,10 +206,10 @@ describe('/quet-ma — khách chưa đăng nhập (W44 U5)', () => {
     typeInto(input(c), 'SPXVN123456789');
     await submitForm(c);
     expect(sheet()).not.toBeNull();
-    typeInto(last4Input(), '4321');
+    typeInto(last4Input(), '0911114321');
     act(() => void buttonByText(sheet()!, PHONE_CONFIRM_COPY.submit)!.click());
     await flush(6);
-    expect(mocks.post).toHaveBeenLastCalledWith('/external-points/guest-claims', { code: 'SPXVN123456789', phone: '0912345678', via: 'typed', recipientPhoneLast4: '4321' });
+    expect(mocks.post).toHaveBeenLastCalledWith('/external-points/guest-claims', { code: 'SPXVN123456789', phone: '0912345678', via: 'typed', recipientPhone: '0911114321' });
   });
 
   it('Mini App chưa Live (miniapp.live_enabled tắt): không có link quét trong Tubu Tree trên Zalo', async () => {
@@ -577,12 +578,12 @@ describe('/quet-ma — xác nhận 4 số cuối SĐT người nhận (W46)', ()
     await typeCode(c);
     const box = sheet()!;
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain(PHONE_CONFIRM_COPY.title);
-    expect(box.textContent).toContain('Nhập 4 số cuối SĐT nhận hàng trên đơn Shopee');
+    expect(box.textContent).toContain('Nhập đủ số điện thoại người nhận trên đơn Shopee');
     expect(box.textContent).toContain('Đây là số người nhận ghi trên đơn Shopee, có thể khác số tài khoản của bạn.');
     const field = last4Input()!;
     expect(field.getAttribute('inputmode')).toBe('numeric');
     expect(field.getAttribute('pattern')).toBe('[0-9]*');
-    expect(field.maxLength).toBe(4);
+    expect(field.maxLength).toBe(10);
     expect(buttonByText(box, PHONE_CONFIRM_COPY.submit)!.className).toContain('zaui-btn-primary');
     expect(buttonByText(box, PHONE_CONFIRM_COPY.other)).not.toBeNull();
     expect(box.querySelector('[data-testid="phone-confirm-error"]')).toBeNull();
@@ -598,16 +599,16 @@ describe('/quet-ma — xác nhận 4 số cuối SĐT người nhận (W46)', ()
     expect(last4Input()!.value).toBe('83');
     act(() => void buttonByText(sheet()!, PHONE_CONFIRM_COPY.submit)!.click());
     await flush(2);
-    expect(sheet()!.querySelector('[role="alert"]')?.textContent).toBe(PHONE_CONFIRM_COPY.empty);
+    expect(sheet()!.querySelector('[role="alert"]')?.textContent).toBe(PHONE_FULL_COPY.empty);
     expect(mocks.post).toHaveBeenCalledTimes(1);
   });
 
-  it('nhập đúng 4 số: gửi lại đúng mã kèm recipientPhoneLast4, đóng hộp, thẻ kết quả', async () => {
+  it('R52: nhập đủ 10 số: gửi lại đúng mã kèm recipientPhone, đóng hộp, thẻ kết quả', async () => {
     mocks.post.mockRejectedValueOnce(required()).mockResolvedValueOnce(claimed());
     const c = await mount();
     await typeCode(c);
-    await confirmWith('8326');
-    expect(mocks.post).toHaveBeenLastCalledWith('/me/external-points/claims', { code: 'SPXVN123456789', via: 'typed', recipientPhoneLast4: '8326' });
+    await confirmWith('0922228326');
+    expect(mocks.post).toHaveBeenLastCalledWith('/me/external-points/claims', { code: 'SPXVN123456789', via: 'typed', recipientPhone: '0922228326' });
     expect(sheet()).toBeNull();
     expect(c.querySelector('[data-testid="claim-result"]')?.textContent).toContain('1.250 Điểm Xanh đang chờ cộng');
   });
@@ -616,20 +617,40 @@ describe('/quet-ma — xác nhận 4 số cuối SĐT người nhận (W46)', ()
     mocks.post.mockRejectedValueOnce(required('lazada')).mockRejectedValueOnce(wrong(2)).mockRejectedValueOnce(locked());
     const c = await mount();
     await typeCode(c);
-    await confirmWith('9921');
+    await confirmWith('0933339921');
     const err = () => sheet()!.querySelector('[data-testid="phone-confirm-error"]');
     expect(err()?.querySelector('[role="alert"]')?.textContent).toBe(
-      'Số điện thoại nhận hàng chưa khớp — kiểm tra lại 4 số cuối trên phiếu giao hàng rồi thử lại (còn 2 lượt).',
+      'Số điện thoại chưa khớp đơn. Bạn xem lại số người nhận trên phiếu giao hàng (còn 2 lượt).',
     );
     const support = err()!.querySelector<HTMLAnchorElement>('[data-testid="phone-confirm-support"]')!;
     expect(support.textContent).toBe(PHONE_CONFIRM_COPY.support);
     expect(support.target).toBe('_blank');
     expect(last4Input()!.value).toBe('');
-    await confirmWith('1111');
+    await confirmWith('0944441111');
     expect(err()?.querySelector('[role="alert"]')?.textContent).toBe(PHONE_CONFIRM_COPY.locked);
     expect(last4Input()!.disabled).toBe(true);
     expect(buttonByText(sheet()!, PHONE_CONFIRM_COPY.submit)!.disabled).toBe(true);
     expect(mocks.post).toHaveBeenCalledTimes(3);
+  });
+
+  it('R52: máy chủ gửi gợi ý đã che thì hộp hiện gợi ý (chỉ chấm và tối đa 4 số), nối vào ô nhập', async () => {
+    mocks.post.mockRejectedValueOnce(
+      new ApiError('Cần xác nhận', 403, 'PHONE_CONFIRM_REQUIRED', { statusCode: 403, code: 'PHONE_CONFIRM_REQUIRED', channel: 'shopee', requiredDigits: 10, phoneHint: '09•• ••• •26' }),
+    );
+    const c = await mount();
+    await typeCode(c);
+    const hint = sheet()!.querySelector('[data-testid="phone-confirm-hint"]');
+    expect(hint?.textContent).toBe(PHONE_FULL_COPY.hint('09•• ••• •26'));
+    expect(last4Input()!.getAttribute('aria-describedby')).toContain(hint!.parentElement!.id);
+  });
+
+  it('R52: gợi ý sai dạng (lộ đủ số) bị bỏ, không hiện', async () => {
+    mocks.post.mockRejectedValueOnce(
+      new ApiError('Cần xác nhận', 403, 'PHONE_CONFIRM_REQUIRED', { statusCode: 403, code: 'PHONE_CONFIRM_REQUIRED', channel: 'shopee', requiredDigits: 10, phoneHint: '0981234526' }),
+    );
+    const c = await mount();
+    await typeCode(c);
+    expect(sheet()!.querySelector('[data-testid="phone-confirm-hint"]')).toBeNull();
   });
 
   it('"Quét đơn khác": đóng hộp, xoá mã, không gửi gì thêm', async () => {
@@ -647,7 +668,7 @@ describe('/quet-ma — xác nhận 4 số cuối SĐT người nhận (W46)', ()
     mocks.post.mockRejectedValueOnce(required()).mockRejectedValueOnce(new TypeError('Failed to fetch'));
     const c = await mount();
     await typeCode(c);
-    await confirmWith('8326');
+    await confirmWith('0922228326');
     expect(sheet()).not.toBeNull();
     expect(sheet()!.querySelector('[role="alert"]')?.textContent?.length).toBeGreaterThan(0);
   });
@@ -656,7 +677,7 @@ describe('/quet-ma — xác nhận 4 số cuối SĐT người nhận (W46)', ()
     mocks.post.mockRejectedValueOnce(required()).mockRejectedValueOnce(new ApiError('x', 409, 'ALREADY_CLAIMED'));
     const c = await mount();
     await typeCode(c);
-    await confirmWith('8326');
+    await confirmWith('0922228326');
     expect(sheet()).toBeNull();
     expect(c.querySelector('[data-testid="claim-error"] [role="alert"]')?.textContent).toBe(COPY.reject.ALREADY_CLAIMED);
   });
@@ -788,10 +809,10 @@ describe('/quet-ma — khung quét camera trình duyệt (W44 U5, W46 camera tr�
     await startCamera(c);
     await waitFrames();
     expect(sheet()).not.toBeNull();
-    typeInto(last4Input(), '8326');
+    typeInto(last4Input(), '0922228326');
     act(() => void buttonByText(sheet()!, PHONE_CONFIRM_COPY.submit)!.click());
     await flush(4);
-    expect(mocks.post).toHaveBeenLastCalledWith('/me/external-points/claims', { code: 'SPXVN0123456789', via: 'scan', recipientPhoneLast4: '8326' });
+    expect(mocks.post).toHaveBeenLastCalledWith('/me/external-points/claims', { code: 'SPXVN0123456789', via: 'scan', recipientPhone: '0922228326' });
     expect(c.querySelector('[data-testid="claim-result"]')).not.toBeNull();
   });
 
@@ -1070,7 +1091,7 @@ describe('/quet-ma — W59: không claim REVIEW rác, nhập lại 4 số cuối
     openManual(c);
     typeInto(input(c), 'SPXVN123456789');
     await submitForm(c);
-    await confirmWith('1111');
+    await confirmWith('0944441111');
     click(document.querySelector<HTMLElement>('[role="dialog"] button[aria-label="Đóng"]'));
     await flush(4);
     expect(c.querySelector('[data-testid="claim-later"]')?.textContent).toBe(PHONE_CONFIRM_COPY.locked);
@@ -1082,7 +1103,7 @@ describe('/quet-ma — W59: không claim REVIEW rác, nhập lại 4 số cuối
     const c = await mount();
     click(c.querySelector('[data-testid="claim-needs-phone"] button'));
     await flush(2);
-    await confirmWith('5511');
+    await confirmWith('0955555511');
     const done = c.querySelector('[data-testid="claim-retry-done"]')!;
     expect(done.textContent).toContain('Đã ghi nhận đơn Shopee SPX***001');
     expect(done.textContent).toContain(COPY.resultReview);
@@ -1099,10 +1120,10 @@ describe('/quet-ma — W59: không claim REVIEW rác, nhập lại 4 số cuối
     expect(group.textContent).toContain(COPY.state.needPhone);
     click(group.querySelector('button'));
     await flush(2);
-    expect(sheet()!.textContent).toContain('Nhập 4 số cuối SĐT nhận hàng trên đơn Shopee');
+    expect(sheet()!.textContent).toContain('Nhập đủ số điện thoại người nhận trên đơn Shopee');
     expect(buttonByText(sheet()!, PHONE_CONFIRM_COPY.other)).toBeNull();
-    await confirmWith('5511');
-    expect(mocks.post).toHaveBeenCalledWith('/me/external-points/claims/phone-retry', { attemptId: 'a1', recipientPhoneLast4: '5511' });
+    await confirmWith('0955555511');
+    expect(mocks.post).toHaveBeenCalledWith('/me/external-points/claims/phone-retry', { attemptId: 'a1', recipientPhoneLast4: '0955555511' });
     expect(sheet()).toBeNull();
     const done = c.querySelector('[data-testid="claim-retry-done"]')!;
     expect(done.textContent).toContain('Đã ghi nhận đơn Shopee SPX***001');
@@ -1119,9 +1140,9 @@ describe('/quet-ma — W59: không claim REVIEW rác, nhập lại 4 số cuối
     expect(c.querySelectorAll('[data-testid="claim-row-retry"]')).toHaveLength(1);
     click(retryRow.querySelector('button'));
     await flush(2);
-    await confirmWith('0000');
-    expect(mocks.post).toHaveBeenCalledWith('/me/external-points/claims/phone-retry', { claimId: 'c7', recipientPhoneLast4: '0000' });
-    expect(sheet()!.querySelector('[role="alert"]')?.textContent).toBe(PHONE_CONFIRM_COPY.wrong(2));
+    await confirmWith('0966660000');
+    expect(mocks.post).toHaveBeenCalledWith('/me/external-points/claims/phone-retry', { claimId: 'c7', recipientPhoneLast4: '0966660000' });
+    expect(sheet()!.querySelector('[role="alert"]')?.textContent).toBe(PHONE_FULL_COPY.wrong(2));
     expect(last4Input()!.value).toBe('');
   });
 
@@ -1132,15 +1153,15 @@ describe('/quet-ma — W59: không claim REVIEW rác, nhập lại 4 số cuối
     click(c.querySelector('[data-testid="claim-row-retry"] button'));
     await flush(2);
     const before = historyCalls();
-    await confirmWith('5511');
+    await confirmWith('0955555511');
     expect(sheet()).toBeNull();
     expect(c.querySelector('[data-testid="claim-retry-notice"]')?.textContent).toBe('Đơn này không còn cần nhập 4 số cuối. Bạn xem trạng thái mới trong lịch sử nhé.');
     expect(historyCalls()).toBeGreaterThan(before);
   });
 });
 
-describe('/quet-ma — khách vãng lai, nút quan tâm OA (r49)', () => {
-  it('có OA cấu hình: sau khi ghi nhận hiện nút Quan tâm OA để nhận tin', async () => {
+describe('/quet-ma — khách vãng lai, nút quan tâm Zalo Tubu Tree (r49)', () => {
+  it('có OA cấu hình: sau khi ghi nhận hiện nút quan tâm Zalo Tubu Tree để nhận tin', async () => {
     vi.stubEnv('NEXT_PUBLIC_ZALO_OA_ID', '123456');
     mocks.phase = 'guest';
     mocks.post.mockResolvedValue(claimed());

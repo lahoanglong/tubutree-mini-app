@@ -33,6 +33,7 @@ export const DEFAULT_ON_ALLOWLIST: Readonly<Record<string, string>> = {
   'storefront.require_approval': 'Cờ cũ (trước release #5): MẶC ĐỊNH AN TOÀN, bật nghĩa là gian hàng CTV mới phải được admin duyệt mới hiện với khách.',
   'community.public_preview': 'Cờ cũ (trước release #5): khách chưa đăng nhập xem thử tối đa 5 bài Cộng đồng, mở sẵn từ lúc ra mắt.',
   'miniapp.hide_restricted_products': 'Cờ cũ (trước release #5): MẶC ĐỊNH AN TOÀN theo yêu cầu duyệt của Zalo, Mini App ẩn nhóm sản phẩm Zalo đòi hồ sơ riêng.',
+  'ops.external_claims_daily_reminder_enabled': 'R52 (chủ yêu cầu 12/12 "nhớ nhắc admin tích hàng ngày"): chỉ gửi thông báo nội bộ cho admin và CSKH, không chạm khách.',
   'remarketing.cart_abandon_enabled': 'Cờ cũ (trước release #5): nhắc giỏ hàng bỏ dở, đã chạy sẵn trên PROD từ trước.',
 };
 

@@ -1,4 +1,4 @@
-import type { ExternalClaimFunnel, ExternalPointsReadiness } from '@tubutree/shared-types';
+import type { AdminExternalPhotoClaimListResponse, ExternalClaimFunnel, ExternalPointsReadiness } from '@tubutree/shared-types';
 
 /** Trả lời mẫu của GET /admin/external-claims/funnel cho spec của tab Tích điểm đơn sàn (số giả, đủ mọi trường). */
 export const EXTERNAL_FUNNEL: ExternalClaimFunnel = {
@@ -40,3 +40,14 @@ export const EXTERNAL_READINESS: ExternalPointsReadiness = {
 };
 
 export const EXTERNAL_READINESS_PATH = '/admin/external-claims/readiness';
+
+/** GET /admin/external-photo-claims không có yêu cầu ảnh nào: khối "Ảnh đơn chờ duyệt" (R52) ẩn, không chen lời lỗi vào spec của tab. */
+export const EXTERNAL_PHOTO_CLAIMS_PATH = '/admin/external-photo-claims';
+export const EXTERNAL_PHOTO_CLAIMS_EMPTY: AdminExternalPhotoClaimListResponse = {
+  data: [],
+  meta: { page: 1, limit: 20, total: 0 },
+  reviewCount: 0,
+  earnPct: 5,
+  softCapPoints: 100_000,
+  hardCapPoints: 200_000,
+};

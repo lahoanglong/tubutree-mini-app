@@ -239,6 +239,14 @@ export class DataRetentionService {
             label: 'external_claim_attempts.guest',
             where: Prisma.sql`"userId" LIKE 'guest:%' AND "createdAt" < ${cutoff} AND ("resolvedAt" IS NOT NULL OR "result" <> 'UNMATCHED')`,
           },
+          // Ảnh đơn khách gửi để tích điểm (R52) có thể lộ tên, địa chỉ người nhận: chỉ giữ tới khi nhân viên đã quyết (duyệt, kể cả đang giữ
+          // điểm chờ khách đăng nhập, hoặc từ chối) thêm cùng ngần ấy ngày (khiếu nại), rồi bỏ ảnh. Giữ dòng (mã, điểm, người duyệt) cho đối soát.
+          {
+            table: 'external_photo_claims',
+            label: 'external_photo_claims.photos',
+            set: Prisma.sql`"photos" = '{}'`,
+            where: Prisma.sql`cardinality("photos") > 0 AND "state" IN ('HELD', 'CREDITED', 'VOIDED') AND "updatedAt" < ${finalClaimCutoff}`,
+          },
         ];
       }
       case 'refresh_tokens':

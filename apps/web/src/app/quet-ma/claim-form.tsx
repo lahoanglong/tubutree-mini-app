@@ -29,6 +29,7 @@ import { Icon } from '@/components/mini/icon';
 import { Text } from '@/components/mini/text';
 import { ClaimScanner } from '@/components/points/claim-scan-button';
 import { PhoneConfirmSheet } from '@/components/points/phone-confirm-sheet';
+import { phoneFullErrorText } from '@tubutree/app-core/marketplace-photo-claim-copy';
 import { PostScanOffer } from '@/components/points/post-scan-offer-lazy';
 import { Field } from '@/components/ui/field';
 import { coreHttp } from '@/lib/core-http';
@@ -39,6 +40,7 @@ import { ui } from '@/lib/guest-ui';
 import { settleWithin } from '@/lib/settle-within';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { ClaimProgress } from './claim-progress';
+import { PhotoClaimStep } from './photo-claim-step';
 
 /** Cùng giới hạn ô nhập mã của Mini App (`INPUT_LIMITS.externalPointsCode`) và DTO máy chủ (`@MaxLength(100)`). */
 const CODE_MAX_LENGTH = 100;
@@ -167,6 +169,8 @@ interface PhoneConfirm {
   error: string | null;
   locked: boolean;
   attempt: number;
+  /** R52: gợi ý SĐT người nhận đã che (máy chủ gửi). */
+  hint: string | null;
 }
 
 const errorBody = (e: unknown): unknown => (e as { body?: unknown } | null)?.body;
@@ -197,6 +201,8 @@ export function ClaimForm({
   const [manual, setManual] = useState(!!initialCode || codeParamRejected);
   const [error, setError] = useState<ClaimError | null>(codeParamRejected ? { text: COPY.codeLinkInvalid, verify: false } : null);
   const [result, setResult] = useState<SubmitExternalClaimResponse | null>(null);
+  /** R52: mã của lượt gửi vừa xong; chưa thấy đơn (SEARCHING) thì bước gửi ảnh dùng mã này. */
+  const [lastCode, setLastCode] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<PhoneConfirm | null>(null);
   const [later, setLater] = useState<string | null>(null);
   const [restartKey, setRestartKey] = useState(0);
@@ -220,8 +226,9 @@ export function ClaimForm({
       if (!guest) return submitExternalClaim(coreHttp, v.code, v.via, v.last4);
       return submitGuestExternalClaim(coreHttp, { code: v.code, phone: parseVnContactPhone(phone) ?? phone, via: v.via, last4: v.last4 });
     },
-    onSuccess: (r) => {
+    onSuccess: (r, v) => {
       setResult(r);
+      setLastCode(v.code);
       setError(null);
       setLater(null);
       setConfirm(null);
@@ -238,9 +245,10 @@ export function ClaimForm({
           code: v.code,
           via: v.via,
           channel: prompt.channel ?? c?.channel ?? null,
-          error: phoneConfirmErrorText(prompt.code, prompt.remainingAttempts),
+          error: phoneFullErrorText(prompt.code, prompt.remainingAttempts, PHONE_CONFIRM_COPY.locked) ?? phoneConfirmErrorText(prompt.code, prompt.remainingAttempts),
           locked: prompt.code === 'PHONE_CONFIRM_LOCKED',
           attempt: (c?.attempt ?? 0) + 1,
+          hint: prompt.phoneHint ?? c?.hint ?? null,
         }));
         // Lần sai, lần khoá là một lượt thử đã ghi: lịch sử không đổi nên không cần làm mới.
         return undefined;
@@ -420,6 +428,7 @@ export function ClaimForm({
       <div ref={resultRef} tabIndex={-1} className="outline-none">
         {result && <ResultCard result={result} />}
       </div>
+      {result?.status === 'SEARCHING' && lastCode && <PhotoClaimStep key={lastCode} code={lastCode} phone={guest ? (parseVnContactPhone(phone) ?? phone) : null} />}
       {shopNow && result && !guest && <PostScanOffer points={result.status === 'CLAIMED' ? result.points : null} />}
       {shopNow && (guest ? <GuestShopNow loginHref={guest.loginHref} /> : <ShopNowButton />)}
       {shopNow && <ScanAnotherLink onPress={scanAnother} />}
@@ -430,6 +439,7 @@ export function ClaimForm({
         locked={confirm?.locked ?? false}
         pending={submit.isPending}
         attempt={confirm?.attempt ?? 0}
+        hint={confirm?.hint ?? null}
         onSubmit={(last4) => {
           if (confirm) void send(confirm.code, confirm.via, last4);
         }}

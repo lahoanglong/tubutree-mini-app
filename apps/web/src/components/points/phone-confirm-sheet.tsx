@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { MessageSquare } from 'lucide-react';
 import { tubuZaloUrl } from '@tubutree/app-core/order-zalo';
 import { PHONE_CONFIRM_COPY as C, marketplaceChannelName } from '@tubutree/app-core/marketplace-claim-copy';
+import { PHONE_FULL_COPY as F } from '@tubutree/app-core/marketplace-photo-claim-copy';
 import { BottomSheet } from '@/components/mini/bottom-sheet';
 import { Button } from '@/components/mini/button';
 import { Text } from '@/components/mini/text';
@@ -12,9 +13,9 @@ import { zaloOaChatUrl } from '@/lib/platform-bridge';
 import { usePublicConfig } from '@/lib/use-public-config';
 
 /**
- * Hộp "Xác nhận SĐT nhận hàng" (W46) của web `/quet-ma`, cùng chữ và cùng luồng với Mini App: đơn sàn có SĐT người nhận khác SĐT tài khoản thì
- * khách nhập 4 số cuối SĐT ghi trên đơn để tích điểm. Máy chủ giữ luật (3 lần sai trong 24 giờ thì khoá đơn đó) và không bao giờ gửi chữ số
- * nào của SĐT trên đơn; hộp chỉ báo lại câu máy chủ trả. Sai hay khoá thì kèm lối nhắn CSKH. `attempt` tăng mỗi lần máy chủ trả lời: ô nhập xoá
+ * Hộp "Xác nhận SĐT nhận hàng" (W46) của web `/quet-ma`: đơn sàn có SĐT người nhận khác SĐT tài khoản thì khách nhập ĐỦ 10 số SĐT người nhận
+ * (R52, chủ chốt 12/12; Mini App còn hỏi 4 số cuối tới khi cập nhật). Máy chủ giữ luật (sai lần 3 thì đơn vào hàng nhân viên kiểm) và chỉ gửi
+ * gợi ý đã che (`hint`, tối đa 2 số đầu và 2 số cuối); hộp chỉ báo lại câu máy chủ trả. Sai hay khoá thì kèm lối nhắn CSKH. `attempt` tăng mỗi lần máy chủ trả lời: ô nhập xoá
  * và lấy lại focus để khách gõ lại ngay.
  */
 export function PhoneConfirmSheet({
@@ -24,6 +25,7 @@ export function PhoneConfirmSheet({
   locked,
   pending,
   attempt,
+  hint,
   onSubmit,
   onOther,
   onClose,
@@ -34,7 +36,10 @@ export function PhoneConfirmSheet({
   locked: boolean;
   pending: boolean;
   attempt: number;
-  onSubmit: (last4: string) => void;
+  /** R52: gợi ý SĐT người nhận đã che do máy chủ gửi; null thì không hiện. */
+  hint?: string | null;
+  /** Đủ 10 số SĐT người nhận (0xxxxxxxxx). */
+  onSubmit: (phone: string) => void;
   /** Vắng (W59, hộp mở từ dòng lịch sử): không có nút "Quét đơn khác". */
   onOther?: () => void;
   onClose: () => void;
@@ -52,15 +57,15 @@ export function PhoneConfirmSheet({
     setDigits('');
     setLocal(null);
     if (locked) return;
-    // Sheet tự đưa focus vào phần tử đầu (nút đóng); ô 4 số mới là chỗ khách cần gõ.
+    // Sheet tự đưa focus vào phần tử đầu (nút đóng); ô SĐT mới là chỗ khách cần gõ.
     const raf = requestAnimationFrame(() => inputRef.current?.focus());
     return () => cancelAnimationFrame(raf);
   }, [open, attempt, locked]);
 
   const submit = () => {
     if (pending || locked) return;
-    if (!/^\d{4}$/.test(digits)) {
-      setLocal(C.empty);
+    if (!/^0\d{9}$/.test(digits)) {
+      setLocal(F.empty);
       inputRef.current?.focus();
       return;
     }
@@ -69,7 +74,8 @@ export function PhoneConfirmSheet({
   };
 
   const shown = local ?? error;
-  const inputId = `${uid}-last4`;
+  const inputId = `${uid}-phone`;
+  const hintId = `${uid}-hint`;
   const errorId = `${uid}-error`;
   return (
     <BottomSheet open={open} onClose={onClose} title={C.title}>
@@ -82,25 +88,32 @@ export function PhoneConfirmSheet({
         }}
       >
         <label htmlFor={inputId} className="block text-sm font-semibold text-stone-900">
-          {C.label(name)}
+          {F.label(name)}
         </label>
+        {hint && (
+          <div id={hintId} style={{ marginTop: 'var(--space-stack-xs)' }}>
+            <Text variant="caption" tone="secondary" as="p" numeric data-testid="phone-confirm-hint">
+              {F.hint(hint)}
+            </Text>
+          </div>
+        )}
         <input
           ref={inputRef}
           id={inputId}
           type="text"
           inputMode="numeric"
           pattern="[0-9]*"
-          maxLength={4}
+          maxLength={10}
           autoComplete="off"
           autoFocus
           enterKeyHint="done"
-          placeholder={C.placeholder}
+          placeholder={F.placeholder}
           disabled={locked}
           value={digits}
           aria-invalid={shown ? true : undefined}
-          aria-describedby={shown ? errorId : undefined}
+          aria-describedby={[hint ? hintId : null, shown ? errorId : null].filter(Boolean).join(' ') || undefined}
           onChange={(e) => {
-            setDigits(e.target.value.replace(/\D/g, '').slice(0, 4));
+            setDigits(e.target.value.replace(/\D/g, '').slice(0, 10));
             if (local) setLocal(null);
           }}
           data-testid="phone-confirm-input"

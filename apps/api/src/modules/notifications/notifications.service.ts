@@ -621,7 +621,7 @@ export class NotificationsService {
    */
   async forwardPointsByPhone(
     phone: string,
-    templateCode: 'EXTERNAL_POINTS_PENDING' | 'EXTERNAL_POINTS_REVIEW',
+    templateCode: 'EXTERNAL_POINTS_PENDING' | 'EXTERNAL_POINTS_REVIEW' | 'EXTERNAL_POINTS_VOIDED',
     data: Record<string, string>,
     opts: { dedupeKey: string; expectedDate?: Date | string | null },
   ): Promise<void> {

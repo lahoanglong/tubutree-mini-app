@@ -2,6 +2,7 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { ExternalPhotoClaimService } from './external-photo-claim.service';
 import { linkScanClaimsByPhone, linkWaitingScanClaims, lapseExpiredScanClaims } from './external-scan-link';
 import { backfillChatClaims, lapseExpiredChatClaims, linkClaimsByPhone, linkWaitingClaims, type LinkableUser, type LinkResult } from './external-chat.claim';
 
@@ -17,6 +18,7 @@ export class ExternalChatService {
     private readonly prisma: PrismaService,
     private readonly config: SystemConfigService,
     @Optional() private readonly notifications?: NotificationsService,
+    @Optional() private readonly photos?: ExternalPhotoClaimService,
   ) {}
 
   /** Liên kết claim chat đang chờ của SĐT (đã xác minh) với thành viên vừa đăng nhập. Cờ tắt hoặc không có claim chờ thì gần như không tốn gì. */
@@ -24,6 +26,8 @@ export class ExternalChatService {
     const deps = { config: this.config, notifier: this.notifications };
     // r49: claim tích điểm không đăng nhập (đơn sàn) của cùng SĐT gắn vào đây luôn; lỗi (không ném) không ảnh hưởng claim chat.
     await linkScanClaimsByPhone(this.prisma, deps, user);
+    // R52: yêu cầu ảnh đơn (sàn chưa nối Pancake) đã duyệt đang giữ điểm theo SĐT này; không bao giờ ném.
+    if (this.photos) await this.photos.linkByPhone(user);
     return linkClaimsByPhone(this.prisma, deps, user);
   }
 
@@ -37,6 +41,7 @@ export class ExternalChatService {
       result.lapsed = await lapseExpiredChatClaims(this.prisma, this.config, now);
       result.linked += await linkWaitingScanClaims(this.prisma, deps, now);
       result.lapsed += await lapseExpiredScanClaims(this.prisma, this.config, now);
+      if (this.photos) result.linked += await this.photos.linkWaiting(now);
     } catch (err) {
       this.logger.error(`Quét điểm đơn chat lỗi: ${err instanceof Error ? err.message : err}`);
     }

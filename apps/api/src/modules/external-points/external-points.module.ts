@@ -7,16 +7,27 @@ import { ExternalClaimPollService } from './external-claim-poll.service';
 import { ExternalClaimService } from './external-claim.service';
 import { ExternalClaimsAdminController } from './external-claims-admin.controller';
 import { ExternalClaimsAdminService } from './external-claims-admin.service';
+import { ExternalClaimsDailyReminderService } from './external-claims-daily-reminder.service';
 import { ExternalClaimsNoPhoneBatchService } from './external-claims-no-phone-batch.service';
 import { ExternalClaimsStaleBatchService } from './external-claims-stale-batch.service';
 import { ExternalClaimsController, ExternalGuestClaimsController } from './external-claims.controller';
 import { ExternalOrdersAdminController } from './external-orders-admin.controller';
 import { ExternalOrdersAdminService } from './external-orders-admin.service';
 import { ExternalPointsReadinessService } from './external-points-readiness';
+import { ExternalPhotoClaimService } from './external-photo-claim.service';
+import { ExternalGuestPhotoClaimsController, ExternalPhotoClaimsAdminController, ExternalPhotoClaimsController } from './external-photo-claims.controller';
 
 @Module({
   imports: [PancakeSyncHooksModule],
-  controllers: [ExternalOrdersAdminController, ExternalClaimsController, ExternalGuestClaimsController, ExternalClaimsAdminController],
+  controllers: [
+    ExternalOrdersAdminController,
+    ExternalClaimsController,
+    ExternalGuestClaimsController,
+    ExternalClaimsAdminController,
+    ExternalPhotoClaimsController,
+    ExternalGuestPhotoClaimsController,
+    ExternalPhotoClaimsAdminController,
+  ],
   providers: [
     ExternalOrdersAdminService,
     ExternalClaimService,
@@ -28,6 +39,8 @@ import { ExternalPointsReadinessService } from './external-points-readiness';
     ExternalChatService,
     ExternalClaimCron,
     ExternalPointsReadinessService,
+    ExternalPhotoClaimService,
+    ExternalClaimsDailyReminderService,
   ],
   exports: [ExternalChatService],
 })

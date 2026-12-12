@@ -215,6 +215,11 @@ describe('E-90: cảnh báo cầu nối Zalo', () => {
     expect(notificationAction(code, {}, mini)).toBeNull();
   });
 
+  it('R52: OPS_EXTERNAL_CLAIMS_DAILY: web mở thẳng tab Tích điểm đơn sàn; Mini không có nút', () => {
+    expect(notificationAction('OPS_EXTERNAL_CLAIMS_DAILY', { count: '3' }, web)).toEqual({ kind: 'direct', label: 'Mở Tích điểm đơn sàn', to: '/admin?tab=externalClaims' });
+    expect(notificationAction('OPS_EXTERNAL_CLAIMS_DAILY', {}, mini)).toBeNull();
+  });
+
   it('OPS_* khác vẫn không có nút, kể cả khi mang order_code hoặc route', () => {
     expect(notificationAction('OPS_GOMDON_ALERT', { order_code: 'T1', route: '/admin' }, web)).toBeNull();
     expect(notificationAction('OPS_HEALTH_ALERT', {}, mini)).toBeNull();

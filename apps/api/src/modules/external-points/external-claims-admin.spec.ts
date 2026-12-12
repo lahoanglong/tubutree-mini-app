@@ -92,7 +92,7 @@ describe('ExternalClaimsAdminService.list: lọc việc cần chú ý khớp đi
     await svc.list({ page: 1, limit: 20, attention: 'partial_refund' });
     expect(findMany.mock.calls[0][0].where).toEqual({ AND: [partialRefundWhere] });
     expect(count).toHaveBeenCalledWith({ where: { AND: [partialRefundWhere] } });
-    expect(partialRefundWhere).toEqual({ state: 'CREDITED', reviewReason: { not: null } });
+    expect(partialRefundWhere).toMatchObject({ state: 'CREDITED', reviewReason: { not: null } });
   });
 
   it('closed_credited vẫn dùng where đã đóng', async () => {
@@ -136,6 +136,7 @@ describe('ExternalClaimsAdminService.list: chỉ đọc cột màn hình cần (
     const prisma = {
       externalPointsClaim: { findMany, count: jest.fn().mockResolvedValue(1), findUnique, groupBy: jest.fn().mockResolvedValue([]) },
       externalClaimEvent: { findMany: jest.fn().mockResolvedValue([]) },
+      externalClaimAttempt: { findMany: jest.fn().mockResolvedValue([]) },
       user: { findMany: jest.fn().mockResolvedValue([]) },
       order: { groupBy: jest.fn().mockResolvedValue([]) },
       $queryRaw: jest.fn().mockResolvedValue([]),
@@ -182,6 +183,7 @@ describe('ExternalClaimsAdminService: SĐT che của sàn và kết luận khớ
     const prisma = {
       externalPointsClaim: { findUnique: jest.fn().mockResolvedValue(row), groupBy: jest.fn().mockResolvedValue([]) },
       externalClaimEvent: { findMany: jest.fn().mockResolvedValue([]) },
+      externalClaimAttempt: { findMany: jest.fn().mockResolvedValue([]) },
       user: { findMany: jest.fn().mockResolvedValue(row.userId ? [{ id: row.userId, fullName: 'Lan', phone: userPhone, phoneVerifiedAt: null, createdAt: new Date('2026-01-01T00:00:00Z') }] : []) },
       order: { groupBy: jest.fn().mockResolvedValue([]) },
       $queryRaw: jest.fn().mockResolvedValue([]),

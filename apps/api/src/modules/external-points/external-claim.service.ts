@@ -32,14 +32,28 @@ import {
   PHONE_CONFIRM_WEAK_REVIEW_REASON,
   PHONE_MISMATCH_REVIEW_REASON,
   PHONE_CONFIRMED_NOTE,
+  PHONE_CONFIRM_FAILED_REVIEW_REASON,
+  CONTEST_REVIEW_REASON,
+  CONTESTED_RESULT,
+  PHONE_CONTEST_MAX_DIGITS,
   phoneRetryableReason,
   type ClaimDecision,
   type ClaimFacts,
 } from './external-claim.rules';
 import { normalizeTrackingCode } from './external-order.mapper';
+import { lockPhotoCodes, photoClaimTakesCode, photoCodesOf } from './external-photo-claim.rules';
 import { UNMATCHED_RETRY_DAYS_FOR_ATTENTION } from './external-points-attention';
 import { maskClaimCode } from './external-points-rate';
-import { orderPhoneMatch, orderPhoneVisibleDigits, RECIPIENT_LAST_DIGITS, recipientLast4MatchesOrder, recipientLast4VerifiedDigits } from './order-phone-match';
+import {
+  orderPhoneMatch,
+  orderPhoneVisibleDigits,
+  RECIPIENT_FULL_DIGITS,
+  recipientLast4MatchesOrder,
+  recipientLast4VerifiedDigits,
+  recipientPhoneHint,
+  recipientPhoneMatchesOrder,
+  recipientPhoneVerifiedDigits,
+} from './order-phone-match';
 import { safeErrorText } from '../../common/prisma-log-safe';
 
 export const REVIEW_NOTICE_FLAG = 'notify.review_notice_enabled';
@@ -106,6 +120,16 @@ export const REJECT_HTTP: Record<ExternalClaimRejectCode, { status: HttpStatus; 
  * Lỗi từ chối gửi mã. `confirm` (chỉ PHONE_CONFIRM_*) thêm vào thân lỗi tên sàn, số chữ số cần nhập và lượt còn lại; không bao giờ có chữ
  * số nào của SĐT trên đơn.
  */
+/** R52: thân lỗi PHONE_CONFIRM_*: khách nhập đủ 10 số, kèm gợi ý đã che (`recipientPhoneHint`, tối đa 2 số đầu và 2 số cuối đơn sàn có). */
+export function phoneConfirmInfo(order: { channel: string | null; phone: string | null; phoneMask: string | null } | null, remainingAttempts?: number): ExternalClaimPhoneConfirmInfo {
+  return {
+    channel: order?.channel ?? null,
+    requiredDigits: RECIPIENT_FULL_DIGITS,
+    phoneHint: order ? recipientPhoneHint(order) : null,
+    ...(remainingAttempts !== undefined ? { remainingAttempts } : {}),
+  };
+}
+
 export function rejectionOf(code: ExternalClaimRejectCode, confirm?: ExternalClaimPhoneConfirmInfo): HttpException {
   const r = REJECT_HTTP[code];
   return new HttpException({ statusCode: r.status, error: code, code, message: r.message, ...(confirm ?? {}) }, r.status);
@@ -160,6 +184,8 @@ export type Persisted =
   /** Nhân viên/admin quét thử một mã qua được mọi luật: chỉ ghi lần thử, không tạo claim. */
   | { kind: 'STAFF_TEST'; channel: string | null }
   | { kind: 'OWN'; own: OwnClaim }
+  /** R52: người thứ hai cùng nhận một đơn: claim cũ vào hàng CSKH, lượt này ghi lần thử CONTESTED để CSKH chuyển điểm nếu đúng người. */
+  | { kind: 'CONTEST'; channel: string | null }
   | { kind: 'CLAIM'; created: CreatedClaim };
 
 type ClaimVia = 'scan' | 'typed' | 'history';
@@ -185,6 +211,8 @@ function submittedProps(out: Persisted, orderChannel: string | null, via?: Claim
       return { ...base, result: STAFF_TEST_RESULT, channel: out.channel };
     case 'WAITING_OTHER':
       return { ...base, result: 'CLAIMED_BY_OTHER' };
+    case 'CONTEST':
+      return { ...base, result: 'CONTESTED', channel: out.channel };
     default:
       return { ...base, result: 'SEARCHING' };
   }
@@ -205,8 +233,9 @@ function reviewPhoneRetryable(
 }
 
 /** Ghi chú dòng CLAIM_CREATED: đã xác nhận 4 số cuối (lúc cộng điểm đọc lại), mức khớp SĐT web chưa xác minh (W59), rồi lý do REVIEW. */
-export function claimCreatedNote(reviewReason: string | null, phoneConfirmed: boolean, trustNote?: string): string | null {
-  const parts = [phoneConfirmed ? PHONE_CONFIRMED_NOTE : null, trustNote ?? null, ...(reviewReason ? reviewReason.split('; ') : [])].filter((p): p is string => !!p);
+export function claimCreatedNote(reviewReason: string | null, phoneConfirmed: boolean, trustNote?: string, fullPhone?: boolean): string | null {
+  // Lượt nhập đủ 10 số (R52) vẫn mang nguyên câu PHONE_CONFIRMED_NOTE: lúc cộng điểm tìm đúng chuỗi này.
+  const parts = [phoneConfirmed ? (fullPhone ? `${PHONE_CONFIRMED_NOTE} (nhập đủ 10 số)` : PHONE_CONFIRMED_NOTE) : null, trustNote ?? null, ...(reviewReason ? reviewReason.split('; ') : [])].filter((p): p is string => !!p);
   return parts.length > 0 ? [...new Set(parts)].join('; ') : null;
 }
 
@@ -247,7 +276,7 @@ const GUEST_LOOKUP_WINDOW_MS = 10 * 60_000;
 const GUEST_CONFIRM_INFO: ExternalClaimPhoneConfirmInfo = { channel: null, requiredDigits: 4 };
 export const GUEST_SUBJECT_PREFIX = 'guest:';
 export const guestSubject = (phone: string): string => `${GUEST_SUBJECT_PREFIX}${phone}`;
-export const GUEST_PHONE_MESSAGE = 'Số điện thoại chưa đúng. Bạn nhập 10 số, bắt đầu bằng 0 hoặc +84 nhé.';
+export const GUEST_PHONE_MESSAGE = 'Số điện thoại chưa đúng. Bạn nhập đủ 10 số bắt đầu bằng 0, hoặc dạng +84 nhé.';
 const guestUserRow = (phone: string, staffPhone = false): UserRow => ({ id: guestSubject(phone), phone, phoneVerifiedAt: null, zaloId: null, isBlocked: false, role: staffPhone ? 'STAFF' : 'CUSTOMER' });
 
 export const USER_SELECT = { id: true, phone: true, phoneVerifiedAt: true, zaloId: true, isBlocked: true, role: true } as const;
@@ -268,7 +297,7 @@ export class ExternalClaimService {
    * `recipientPhoneLast4` (W46): 4 số cuối SĐT người nhận, chỉ dùng khi SĐT tài khoản lệch SĐT trên đơn.
    */
   /** `via` 'history' chỉ do `retryPhone` truyền (khách nhập 4 số từ dòng lịch sử), để phễu tách khỏi lượt quét/gõ mã. */
-  async submit(userId: string, rawCode: unknown, via?: ClaimVia, recipientPhoneLast4?: string | null): Promise<SubmitExternalClaimResponse> {
+  async submit(userId: string, rawCode: unknown, via?: ClaimVia, recipientPhoneLast4?: string | null, recipientPhone?: string | null): Promise<SubmitExternalClaimResponse> {
     const cfg = await loadClaimConfig(this.config);
     if (!cfg.enabled) throw rejectionOf('DISABLED');
     const code = normalizeTrackingCode(rawCode);
@@ -287,7 +316,7 @@ export class ExternalClaimService {
         if (lockPhone) await advisoryPhoneLock(tx, lockPhone);
         await advisoryUserLock(tx, userId);
         const user = await tx.user.findUnique({ where: { id: userId }, select: USER_SELECT });
-        const g = await this.gatherFacts(tx, user, code, cfg, now, { recipientPhoneLast4: recipientPhoneLast4 ?? null });
+        const g = await this.gatherFacts(tx, user, code, cfg, now, { recipientPhoneLast4: recipientPhoneLast4 ?? null, recipientPhone: recipientPhone ?? null });
         const decision = evaluateClaimRules(g.facts);
         // Lượt REQUIRED cũ của đơn này thôi tính vào khoá 24h CHỈ khi lần này thật sự tạo claim nhờ 4 số đúng. Lật sớm hơn (trước các luật
         // khoá, trần lần thử) thì khách đang bị khoá dò được 4 số: lần sai không được ghi, lần đúng mở khoá.
@@ -299,7 +328,7 @@ export class ExternalClaimService {
         }
         // Nhân viên/admin quét thử: không tạo claim (claim chiếm unique theo đơn và chặn khách thật quét lại mã), chỉ ghi lần thử.
         const out: Persisted =
-          decision.kind === 'CLAIM' && g.facts.userIsStaff && g.order
+          (decision.kind === 'CLAIM' || decision.kind === 'CONTEST') && g.facts.userIsStaff && g.order
             ? await this.persistStaffTest(tx, { userId, code, now, order: g.order })
             : await this.persist(tx, { userId, code, cfg, now, decision, order: g.order, existingClaimId: g.existingClaimId, existingClaimOwnerId: g.existingClaimOwnerId, attemptId: null });
         await recordExtClaimEvent(tx, { name: 'ext_claim_submitted', userId, at: now, props: submittedProps(out, g.order?.channel ?? null, via) });
@@ -363,6 +392,18 @@ export class ExternalClaimService {
       };
     }
     if (persisted.kind === 'OWN') return this.toOwnResponse(persisted.own);
+    if (persisted.kind === 'CONTEST') {
+      // Không nói "đã có người tích" (chủ chốt 12/12): người nhận thật có thể là người đến sau. CSKH chọn người đúng rồi báo kết quả.
+      return {
+        status: 'REVIEW',
+        claimId: null,
+        channel: persisted.channel,
+        maskedCode: masked,
+        points: null,
+        expectedCreditAt: null,
+        message: `Tubu Tree đã nhận mã ${masked}. Đơn này cần nhân viên kiểm tra trước khi tích điểm, bạn không cần làm gì thêm. Khi có kết quả, Tubu Tree sẽ báo bạn 🌿`,
+      };
+    }
     return this.toSubmitResponse(persisted.created, cfg);
   }
 
@@ -372,7 +413,7 @@ export class ExternalClaimService {
    * khoá được bạn). Có thành viên đã xác minh SĐT này thì claim gắn thẳng vào họ; chưa có thì claim chưa có chủ (`userId` null, mang SĐT ở `orderPhone`)
    * và được gắn khi chủ SĐT đăng nhập (`linkScanClaimsByPhone`), hết hạn giữ thì LAPSED. Tài khoản nhân viên/admin không bao giờ là chủ.
    */
-  async submitGuest(input: { code: unknown; phone: unknown; via?: ClaimVia; recipientPhoneLast4?: string | null }): Promise<SubmitExternalClaimResponse> {
+  async submitGuest(input: { code: unknown; phone: unknown; via?: ClaimVia; recipientPhoneLast4?: string | null; recipientPhone?: string | null }): Promise<SubmitExternalClaimResponse> {
     const cfg = await loadClaimConfig(this.config);
     if (!cfg.enabled) throw rejectionOf('DISABLED');
     const code = normalizeTrackingCode(input.code);
@@ -401,7 +442,7 @@ export class ExternalClaimService {
         const ownerId = await this.guestOwnerId(tx, phone);
         const guest = { phone, ownerId };
         const staffPhone = await this.guestPhoneIsStaff(tx, phone);
-        const g = await this.gatherFacts(tx, guestUserRow(phone, staffPhone), code, cfg, now, { recipientPhoneLast4: input.recipientPhoneLast4 ?? null, guest });
+        const g = await this.gatherFacts(tx, guestUserRow(phone, staffPhone), code, cfg, now, { recipientPhoneLast4: input.recipientPhoneLast4 ?? null, recipientPhone: input.recipientPhone ?? null, guest });
         const decision = evaluateClaimRules(g.facts);
         if (g.order && decision.kind === 'CLAIM' && decision.phoneConfirmed) {
           await tx.externalClaimAttempt.updateMany({
@@ -594,7 +635,10 @@ export class ExternalClaimService {
    * mã với mã đã lưu). `claimId`: claim REVIEW của chính khách mà lý do chỉ là SĐT (W45/W42): đúng 4 số thì sang PENDING (W66: đơn chỉ so được 2 số cuối thì ở lại REVIEW), sai thì ghi một lần sai
    * (tính vào khoá 3 lần của đơn và khoá 24h của khách), claim giữ nguyên.
    */
-  async retryPhone(userId: string, target: { claimId?: string; attemptId?: string }, last4: string): Promise<SubmitExternalClaimResponse> {
+  async retryPhone(userId: string, target: { claimId?: string; attemptId?: string }, entered: string): Promise<SubmitExternalClaimResponse> {
+    // R52: web gửi đủ 10 số SĐT người nhận; Mini App cũ vẫn gửi 4 số cuối.
+    const full = entered.length === RECIPIENT_FULL_DIGITS;
+    const last4 = entered;
     const cfg = await loadClaimConfig(this.config);
     if (!cfg.enabled) throw rejectionOf('DISABLED');
     const now = new Date();
@@ -604,7 +648,7 @@ export class ExternalClaimService {
         select: { code: true },
       });
       if (!attempt) throw retryGone();
-      return this.submit(userId, attempt.code, 'history', last4);
+      return full ? this.submit(userId, attempt.code, 'history', null, entered) : this.submit(userId, attempt.code, 'history', entered);
     }
     if (!target.claimId) throw retryGone();
     const claimId = target.claimId;
@@ -619,6 +663,7 @@ export class ExternalClaimService {
         if (!claim || claim.userId !== userId || claim.kind !== 'SCAN' || claim.state !== 'REVIEW' || claim.decidedById !== null || claim.points <= 0) return { kind: 'GONE' };
         if (!phoneRetryableReason(claim.reviewReason)) return { kind: 'GONE' };
         const order = await tx.externalOrder.findUniqueOrThrow({ where: { id: claim.externalOrderId }, select: { channel: true, phone: true, phoneMask: true, trackingCode: true } });
+        const matches = full ? recipientPhoneMatchesOrder(entered, order) : recipientLast4MatchesOrder(last4, order);
         if (orderPhoneVisibleDigits(order) === 0) return { kind: 'GONE' };
         const since = new Date(now.getTime() - 2 * DAY_MS);
         const [counted, attemptsToday, wrong] = await Promise.all([
@@ -632,14 +677,14 @@ export class ExternalClaimService {
           lockedUntil: lockedUntil(counted.map((c) => c.createdAt), now),
           attemptsToday,
           dailyAttempts: cfg.dailyAttempts,
-          phoneConfirm: { last4, matches: recipientLast4MatchesOrder(last4, order), wrongTimes: wrong.map((w) => w.createdAt) },
+          phoneConfirm: { last4, matches, wrongTimes: wrong.map((w) => w.createdAt), full },
         });
         if (decision) {
           if (decision.attemptResult) {
-            await tx.externalClaimAttempt.create({ data: { userId, code, result: decision.attemptResult, dayKey: vnDateKey(now), externalOrderId: claim.externalOrderId, note: 'Nhập 4 số cuối từ lịch sử' } });
+            await tx.externalClaimAttempt.create({ data: { userId, code, result: decision.attemptResult, dayKey: vnDateKey(now), externalOrderId: claim.externalOrderId, note: full ? 'Nhập SĐT người nhận từ lịch sử' : 'Nhập 4 số cuối từ lịch sử' } });
           }
           const confirm: ExternalClaimPhoneConfirmInfo | undefined = decision.code.startsWith('PHONE_CONFIRM_')
-            ? { channel: order.channel, requiredDigits: RECIPIENT_LAST_DIGITS, ...(decision.remainingAttempts !== undefined ? { remainingAttempts: decision.remainingAttempts } : {}) }
+            ? phoneConfirmInfo(order, decision.remainingAttempts)
             : undefined;
           return { kind: 'REJECT', code: decision.code, confirm };
         }
@@ -650,7 +695,8 @@ export class ExternalClaimService {
         // SĐT hiện tại không còn "lệch" nhưng bằng chứng vẫn chỉ là 2 số.
         const member = await tx.user.findUnique({ where: { id: userId }, select: { phone: true } });
         const createdOnMismatch = (claim.reviewReason ?? '').split('; ').map((p) => p.trim()).includes(PHONE_MISMATCH_REVIEW_REASON);
-        const weak = (createdOnMismatch || orderPhoneMatch(member?.phone ?? null, order) === 'MISMATCH') && isWeakPhoneConfirm(recipientLast4VerifiedDigits(order));
+        // R52: nhập đủ 10 số khớp mọi số đơn có thì tự cộng như lượt gửi mã (chủ chốt), không còn REVIEW "xác nhận yếu".
+        const weak = !full && (createdOnMismatch || orderPhoneMatch(member?.phone ?? null, order) === 'MISMATCH') && isWeakPhoneConfirm(recipientLast4VerifiedDigits(order));
         const state = weak ? ('REVIEW' as const) : ('PENDING' as const);
         const moved = await tx.externalPointsClaim.updateMany({
           where: { id: claim.id, userId, state: 'REVIEW', decidedById: null },
@@ -665,7 +711,7 @@ export class ExternalClaimService {
           toState: state,
           userIdBefore: userId,
           userIdAfter: userId,
-          note: weak ? claimCreatedNote(PHONE_CONFIRM_WEAK_REVIEW_REASON, true) : PHONE_CONFIRMED_NOTE,
+          note: weak ? claimCreatedNote(PHONE_CONFIRM_WEAK_REVIEW_REASON, true) : claimCreatedNote(null, true, undefined, full),
         });
         await tx.externalClaimAttempt.updateMany({
           where: { userId, externalOrderId: claim.externalOrderId, result: PHONE_CONFIRM_RESULTS.required },
@@ -718,6 +764,8 @@ export class ExternalClaimService {
        * Trần ngày/tháng đếm theo chủ claim hoặc SĐT gõ; SĐT gõ chưa xác minh nên luôn phải khớp đơn hoặc có 4 số cuối đúng.
        */
       guest?: { phone: string; ownerId: string | null };
+      /** R52: SĐT người nhận khách nhập đủ 10 số (thay `recipientPhoneLast4`). */
+      recipientPhone?: string | null;
     } = {},
   ): Promise<{ facts: ClaimFacts; order: ClaimOrderRow | null; existingClaimId: string | null; existingClaimOwnerId: string | null }> {
     const userId = user?.id ?? '';
@@ -738,14 +786,18 @@ export class ExternalClaimService {
     ]);
 
     let order: ClaimOrderRow | null = null;
-    let claim: { id: string; reopenable: boolean; own: boolean; state: string; ownerId: string | null } | null = null;
+    let claim: { id: string; reopenable: boolean; own: boolean; state: string; ownerId: string | null; contestable: boolean } | null = null;
     let codeTaken = false;
+    let photoCodes: string[] = [];
     if (found) {
+      // R52: khoá mọi mã của đơn trước khoá dòng đơn, cùng khoá mà bước duyệt ảnh lấy: duyệt ảnh và claim tự động không cùng lúc cộng một đơn.
+      photoCodes = photoCodesOf(code, found);
+      await lockPhotoCodes(tx, photoCodes);
       await tx.$queryRaw`SELECT "id" FROM "external_orders" WHERE "id" = ${found.id} FOR UPDATE`;
       order = (await tx.externalOrder.findUniqueOrThrow({ where: { id: found.id } })) as ClaimOrderRow;
       const existing = await tx.externalPointsClaim.findUnique({
         where: { externalOrderId: found.id },
-        select: { id: true, state: true, claimedCode: true, decidedById: true, userId: true, orderPhone: true },
+        select: { id: true, state: true, claimedCode: true, decidedById: true, userId: true, orderPhone: true, reviewReason: true },
       });
       if (existing) {
         claim = {
@@ -754,6 +806,11 @@ export class ExternalClaimService {
           own: opts.guest ? (!!opts.guest.ownerId && existing.userId === opts.guest.ownerId) || existing.orderPhone === opts.guest.phone : !!user && existing.userId === user.id,
           state: existing.state,
           ownerId: existing.userId,
+          // R52 (chủ chốt 12/12): đơn chỉ đối chiếu được ≤ 2 số cuối SĐT, hoặc claim cũ đang chờ vì người trước nhập sai SĐT 3 lần: người thứ hai
+          // qua được bước SĐT thì cả hai vào hàng CSKH thay vì "đã có người tích".
+          contestable:
+            ['PENDING', 'REVIEW', 'HELD_NO_MEMBER', 'CREDITED'].includes(existing.state) &&
+            (orderPhoneVisibleDigits(order) <= PHONE_CONTEST_MAX_DIGITS || (existing.reviewReason ?? '').includes(PHONE_CONFIRM_FAILED_REVIEW_REASON)),
         };
       }
       // Pancake đôi khi tách một vận đơn thành nhiều dòng: một mã chỉ được tích một lần dù khác externalOrderId.
@@ -768,21 +825,27 @@ export class ExternalClaimService {
         select: { externalOrder: { select: { marketplaceOrderSn: true } } },
       });
       codeTaken = others.some((o) => !(sn && o.externalOrder.marketplaceOrderSn && o.externalOrder.marketplaceOrderSn !== sn));
+      // R52: mã đã được cộng (hoặc giữ điểm) qua yêu cầu ảnh lúc sàn chưa nối Pancake: đơn về Pancake sau đó không được tích lần nữa.
+      if (!codeTaken && claim === null) codeTaken = await photoClaimTakesCode(tx, photoCodes);
     }
 
     const phoneMatch = order ? orderPhoneMatch(user?.phone ?? null, order) : null;
     let phoneConfirm: ClaimFacts['phoneConfirm'];
-    if (order && phoneMatch === 'MISMATCH' && opts.recipientPhoneLast4 !== undefined) {
-      const last4 = opts.recipientPhoneLast4;
+    if (order && phoneMatch === 'MISMATCH' && (opts.recipientPhoneLast4 !== undefined || opts.recipientPhone !== undefined)) {
+      const fullPhone = opts.recipientPhone ?? null;
+      const last4 = fullPhone ?? opts.recipientPhoneLast4 ?? null;
       const wrong = await tx.externalClaimAttempt.findMany({
         where: { userId, externalOrderId: order.id, result: PHONE_CONFIRM_RESULTS.wrong, createdAt: { gte: sinceNotFound } },
         select: { createdAt: true },
       });
+      // R52: lượt đầu (chưa nhập gì) cũng tính là lượt 10 số: web mới hỏi đủ 10 số; Mini App cũ gửi 4 số thì `full` false.
+      const full = fullPhone !== null || opts.recipientPhoneLast4 == null;
       phoneConfirm = {
         last4,
-        matches: last4 !== null && recipientLast4MatchesOrder(last4, order),
+        matches: fullPhone !== null ? recipientPhoneMatchesOrder(fullPhone, order) : last4 !== null && recipientLast4MatchesOrder(last4, order),
         wrongTimes: wrong.map((w) => w.createdAt),
-        verifiedDigits: recipientLast4VerifiedDigits(order),
+        verifiedDigits: fullPhone !== null ? recipientPhoneVerifiedDigits(order) : recipientLast4VerifiedDigits(order),
+        full,
       };
     }
 
@@ -821,7 +884,7 @@ export class ExternalClaimService {
             phoneVisibleDigits: orderPhoneVisibleDigits(order),
           }
         : null,
-      claim: claim ? { id: claim.id, reopenable: claim.reopenable, own: claim.own, state: claim.state } : null,
+      claim: claim ? { id: claim.id, reopenable: claim.reopenable, own: claim.own, state: claim.state, contestable: claim.contestable } : null,
       codeTaken,
       claimsToday,
       monthPoints: month._sum.points ?? 0,
@@ -830,10 +893,45 @@ export class ExternalClaimService {
     return { facts, order, existingClaimId: claim?.reopenable ? claim.id : null, existingClaimOwnerId: claim?.reopenable ? claim.ownerId : null };
   }
 
+  /**
+   * R52: người thứ hai cùng nhận một đơn (đơn chỉ đối chiếu được ≤ 2 số cuối, hoặc claim cũ chờ vì sai SĐT). Claim cũ chưa cộng thì về REVIEW
+   * (cron không cộng nữa); đã cộng thì giữ CREDITED nhưng gắn lý do (hiện ở "Cần xử lý", ADMIN chuyển điểm). Người đến sau có một lần thử
+   * CONTESTED mở (mỗi người một dòng) để CSKH bấm "Chuyển điểm sang người này". Không báo gì cho người đang giữ claim lúc này.
+   */
+  private async markContested(
+    tx: Tx,
+    a: { claimId: string; contender: string; code: string; now: Date; orderId: string; guestPhone: string | null; attemptId: string | null },
+  ): Promise<void> {
+    await tx.$queryRaw`SELECT "id" FROM "external_points_claims" WHERE "id" = ${a.claimId} FOR UPDATE`;
+    const c = await tx.externalPointsClaim.findUniqueOrThrow({ where: { id: a.claimId }, select: { state: true, reviewReason: true, userId: true } });
+    const reason = [CONTEST_REVIEW_REASON, ...(c.reviewReason ? c.reviewReason.split('; ').filter((p) => p !== CONTEST_REVIEW_REASON) : [])].join('; ');
+    const toReview = c.state === 'PENDING' || c.state === 'HELD_NO_MEMBER';
+    if (c.reviewReason !== reason || toReview) {
+      await tx.externalPointsClaim.update({ where: { id: a.claimId }, data: { reviewReason: reason, ...(toReview ? { state: 'REVIEW' as const } : {}) } });
+      await recordClaimEvent(tx, {
+        claimId: a.claimId,
+        action: 'CONTESTED',
+        actorId: a.guestPhone ? null : a.contender,
+        fromState: c.state,
+        toState: toReview ? 'REVIEW' : c.state,
+        userIdBefore: c.userId,
+        userIdAfter: c.userId,
+        note: CONTEST_REVIEW_REASON,
+      });
+    }
+    const open = await tx.externalClaimAttempt.findFirst({ where: { userId: a.contender, externalOrderId: a.orderId, result: CONTESTED_RESULT, resolvedAt: null }, select: { id: true } });
+    if (open) return;
+    if (a.attemptId) {
+      await tx.externalClaimAttempt.updateMany({ where: { id: a.attemptId, resolvedAt: null }, data: { result: CONTESTED_RESULT, externalOrderId: a.orderId, note: CONTEST_REVIEW_REASON } });
+      return;
+    }
+    await tx.externalClaimAttempt.create({ data: { userId: a.contender, code: a.code, result: CONTESTED_RESULT, dayKey: vnDateKey(a.now), externalOrderId: a.orderId, note: CONTEST_REVIEW_REASON } });
+  }
+
   /** Lượt quét thử của nhân viên/admin: một dòng lần thử, không claim, không điểm. */
   private async persistStaffTest(tx: Tx, a: { userId: string; code: string; now: Date; order: ClaimOrderRow }): Promise<Persisted> {
     await tx.externalClaimAttempt.create({
-      data: { userId: a.userId, code: a.code, result: STAFF_TEST_RESULT, dayKey: vnDateKey(a.now), externalOrderId: a.order.id, note: 'Nhân viên quét thử, không tạo claim' },
+      data: { userId: a.userId, code: a.code, result: STAFF_TEST_RESULT, dayKey: vnDateKey(a.now), externalOrderId: a.order.id, note: 'Nhân viên quét thử, không tạo yêu cầu' },
     });
     return { kind: 'STAFF_TEST', channel: a.order.channel };
   }
@@ -868,12 +966,7 @@ export class ExternalClaimService {
         await addAttempt(decision.attemptResult ?? `REJECTED_${decision.code}`, { externalOrderId: order?.id ?? null });
       }
       if (decision.code.startsWith('PHONE_CONFIRM_')) {
-        const confirm: ExternalClaimPhoneConfirmInfo = {
-          channel: order?.channel ?? null,
-          requiredDigits: RECIPIENT_LAST_DIGITS,
-          ...(decision.remainingAttempts !== undefined ? { remainingAttempts: decision.remainingAttempts } : {}),
-        };
-        return { kind: 'REJECT', code: decision.code, confirm };
+        return { kind: 'REJECT', code: decision.code, confirm: phoneConfirmInfo(order, decision.remainingAttempts) };
       }
       return { kind: 'REJECT', code: decision.code };
     }
@@ -882,13 +975,18 @@ export class ExternalClaimService {
       if (a.attemptId) {
         await tx.externalClaimAttempt.updateMany({
           where: { id: a.attemptId, resolvedAt: null },
-          data: { result: 'MATCHED', resolvedAt: now, externalOrderId: order?.id ?? null, note: 'Khách đã có claim cho mã này' },
+          data: { result: 'MATCHED', resolvedAt: now, externalOrderId: order?.id ?? null, note: 'Khách đã có yêu cầu cho mã này' },
         });
       }
       return {
         kind: 'OWN',
         own: { claimId: decision.claimId, state: decision.state, points: own.points, channel: order?.channel ?? null, maskedCode: maskClaimCode(code), expectedCreditAt: own.releaseAt },
       };
+    }
+    if (decision.kind === 'CONTEST') {
+      if (!order) throw new Error('persist: CONTEST nhưng không có đơn');
+      await this.markContested(tx, { claimId: decision.claimId, contender: userId, code, now, orderId: order.id, guestPhone: a.guest?.phone ?? null, attemptId: a.attemptId });
+      return { kind: 'CONTEST', channel: order.channel };
     }
     if (decision.kind === 'UNMATCHED' || decision.kind === 'UNKNOWN_SOURCE') {
       const unknown = decision.kind === 'UNKNOWN_SOURCE';
@@ -963,6 +1061,7 @@ export class ExternalClaimService {
       return { kind: 'REJECT', code: 'ALREADY_CLAIMED' };
     }
     const phoneConfirmed = decision.phoneConfirmed === true;
+    const fullPhoneConfirm = phoneConfirmed && decision.fullPhone === true;
     await recordClaimEvent(tx, {
       claimId,
       action: a.existingClaimId ? 'REOPEN_CLAIM' : 'CLAIM_CREATED',
@@ -972,7 +1071,7 @@ export class ExternalClaimService {
       userIdBefore: a.existingClaimId ? (a.existingClaimOwnerId ?? null) : null,
       userIdAfter: claimOwnerId,
       // Sổ claim phải nói claim qua được bằng 4 số cuối SĐT người nhận: lúc cộng điểm đọc dòng này để không đưa claim về REVIEW vì SĐT lệch.
-      note: claimCreatedNote(decision.reviewReason, phoneConfirmed, decision.trustNote),
+      note: claimCreatedNote(decision.reviewReason, phoneConfirmed, decision.trustNote, fullPhoneConfirm),
     });
     if (a.attemptId) {
       await tx.externalClaimAttempt.updateMany({
@@ -1077,11 +1176,11 @@ export class ExternalClaimService {
       const user = guest ? guestUserRow(guest.phone, await this.guestPhoneIsStaff(tx, guest.phone)) : await tx.user.findUnique({ where: { id: attempt.userId }, select: USER_SELECT });
       const g = await this.gatherFacts(tx, user, attempt.code, cfg, now, { skipAttemptLimits: true, ...(guest ? { guest } : {}) });
       const decision = evaluateClaimRules(g.facts);
-      if (decision.kind === 'CLAIM' && g.facts.userIsStaff && g.order) {
+      if ((decision.kind === 'CLAIM' || decision.kind === 'CONTEST') && g.facts.userIsStaff && g.order) {
         // Nhân viên quét thử một mã chưa có đơn, nay đã ghép được: đóng lượt chờ, không tạo claim (không chiếm mã của khách thật).
         await tx.externalClaimAttempt.updateMany({
           where: { id: attemptId, resolvedAt: null },
-          data: { result: STAFF_TEST_RESULT, resolvedAt: now, externalOrderId: g.order.id, note: 'Nhân viên quét thử, không tạo claim' },
+          data: { result: STAFF_TEST_RESULT, resolvedAt: now, externalOrderId: g.order.id, note: 'Nhân viên quét thử, không tạo yêu cầu' },
         });
         return { persisted: { kind: 'STAFF_TEST', channel: g.order.channel } as Persisted, userId: attempt.userId, code: attempt.code, ownClaim: false, guest: undefined };
       }

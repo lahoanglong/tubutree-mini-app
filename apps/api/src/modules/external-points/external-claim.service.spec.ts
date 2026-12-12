@@ -1,6 +1,6 @@
 import { maskClaimCode } from './external-points-rate';
 import { HttpException } from '@nestjs/common';
-import { PHONE_CONFIRM_RESULTS, PHONE_CONFIRM_WEAK_REVIEW_REASON, PHONE_CONFIRMED_NOTE, PHONE_MISMATCH_REVIEW_REASON } from './external-claim.rules';
+import { CONTEST_REVIEW_REASON, CONTESTED_RESULT, PHONE_CONFIRM_FAILED_REVIEW_REASON, PHONE_CONFIRM_RESULTS, PHONE_CONFIRM_WEAK_REVIEW_REASON, PHONE_CONFIRMED_NOTE, PHONE_MISMATCH_REVIEW_REASON } from './external-claim.rules';
 import { ExternalClaimService, LOCK_COUNTED_RESULTS } from './external-claim.service';
 
 const NOW = new Date();
@@ -38,6 +38,7 @@ function build(
       updateMany: jest.fn(async () => ({ count: 1 })),
     },
     externalClaimEvent: { create: jest.fn(async () => ({})) },
+    externalPhotoClaim: { findFirst: jest.fn(async () => null as unknown) },
     analyticsEvent: { create: jest.fn(async () => ({})) },
     order: { findFirst: jest.fn(async () => (opts.appOrder ? { id: 'o1' } : null)), count: jest.fn(async () => opts.deliveredAppOrders ?? 0) },
     externalOrder: {
@@ -53,6 +54,7 @@ function build(
       aggregate: jest.fn(async () => ({ _sum: { points: 0 } })),
       createManyAndReturn: jest.fn(async () => [{ id: 'c1' }]),
       updateMany: jest.fn(async () => ({ count: 1 })),
+      update: jest.fn(async () => ({})),
     },
   };
   const prisma = { ...tx, $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)) };
@@ -137,7 +139,7 @@ describe('ExternalClaimService.submit', () => {
     expect(await codeOf(svc.submit('u1', 'abc'))).toBe('INVALID_CODE');
     expect(calls).toEqual([]);
   });
-  it('khoá advisory theo khách lấy TRƯỚC mọi truy vấn luật; khoá dòng đơn trước khi đọc claim', async () => {
+  it('khoá advisory theo khách lấy TRƯỚC mọi truy vấn luật; khoá mã đơn (chung với duyệt ảnh R52) rồi khoá dòng đơn trước khi đọc claim', async () => {
     const { svc, calls, tx } = build({ config: flagOn, order: order() });
     const res = await svc.submit('u1', ' spx-vn0123456789 ');
     expect(calls).toEqual(['lock', 'lock', 'rowlock']);
@@ -497,12 +499,20 @@ describe('ExternalClaimService.submit: xác nhận 4 số cuối SĐT người n
     expect(b.tx.externalClaimAttempt.findMany).not.toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ result: PHONE_CONFIRM_RESULTS.wrong }) }));
   });
 
-  it('2. SĐT lệch, chưa nhập: 403 PHONE_CONFIRM_REQUIRED kèm sàn + số chữ số; thân lỗi không có chữ số nào của SĐT đơn', async () => {
+  it('2. SĐT lệch, chưa nhập: 403 PHONE_CONFIRM_REQUIRED kèm sàn + 10 số + gợi ý đã che (R52: chỉ đầu số và 2 số cuối đơn có, không phoneLast3)', async () => {
     const b = build({ config: flagOn, order: order({ phoneMask: '0*26', phoneLast3: '326' }) });
     const r = await bodyOf(b.svc.submit('u1', 'SPXVN0123456789', 'scan'));
     expect(r.status).toBe(403);
-    expect(r.body).toEqual({ statusCode: 403, error: 'PHONE_CONFIRM_REQUIRED', code: 'PHONE_CONFIRM_REQUIRED', message: expect.any(String), channel: 'shopee', requiredDigits: 4 });
-    expect(JSON.stringify(r.body)).not.toMatch(/26|326|\*/);
+    expect(r.body).toEqual({
+      statusCode: 403,
+      error: 'PHONE_CONFIRM_REQUIRED',
+      code: 'PHONE_CONFIRM_REQUIRED',
+      message: expect.any(String),
+      channel: 'shopee',
+      requiredDigits: 10,
+      phoneHint: '0••• ••• •26',
+    });
+    expect(JSON.stringify(r.body)).not.toMatch(/326|\*/);
     expect(b.tx.externalPointsClaim.createManyAndReturn).not.toHaveBeenCalled();
   });
 
@@ -543,7 +553,7 @@ describe('ExternalClaimService.submit: xác nhận 4 số cuối SĐT người n
 
     const bad = build({ config: flagOn, order: lazada() });
     const r = await bodyOf(bad.svc.submit('u1', 'SPXVN0123456789', 'typed', '9921'));
-    expect(r).toEqual({ status: 403, body: expect.objectContaining({ code: 'PHONE_CONFIRM_WRONG', channel: 'lazada', requiredDigits: 4, remainingAttempts: 2 }) });
+    expect(r).toEqual({ status: 403, body: expect.objectContaining({ code: 'PHONE_CONFIRM_WRONG', channel: 'lazada', requiredDigits: 10, remainingAttempts: 2 }) });
     expect(JSON.stringify(r.body)).not.toMatch(/0987|4321|321/);
     expect(bad.attemptCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ result: PHONE_CONFIRM_RESULTS.wrong, externalOrderId: 'x1' }) });
     expect(bad.tx.externalClaimAttempt.updateMany).not.toHaveBeenCalled();
@@ -764,7 +774,7 @@ describe('W59: nhập lại 4 số cuối từ dòng lịch sử (retryPhone)', 
     } catch (e) {
       body = (e as HttpException).getResponse() as Record<string, unknown>;
     }
-    expect(body).toMatchObject({ code: 'PHONE_CONFIRM_WRONG', remainingAttempts: 2, channel: 'shopee', requiredDigits: 4 });
+    expect(body).toMatchObject({ code: 'PHONE_CONFIRM_WRONG', remainingAttempts: 2, channel: 'shopee', requiredDigits: 10 });
     expect(tx.externalPointsClaim.updateMany).not.toHaveBeenCalled();
     expect(attemptCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ userId: 'u1', result: PHONE_CONFIRM_RESULTS.wrong, externalOrderId: 'x1' }) });
   });
@@ -1084,5 +1094,74 @@ describe('submitGuest (r49): khách không đăng nhập gửi mã kèm SĐT', (
     expect(a.tx.externalClaimAttempt.create).not.toHaveBeenCalled();
     expect(await codeOf(a.svc.submitGuest({ code: '!!', phone: '0912345678' }))).toBe('INVALID_CODE');
     expect(await codeOf(build({ order: order() }).svc.submitGuest({ code: 'SPXVN0123456789', phone: '0912345678' }))).toBe('DISABLED');
+  });
+});
+
+describe('R52 (chủ chốt 12/12): nhập đủ 10 số SĐT người nhận, tranh chấp đơn Shopee', () => {
+  const created = (tx: { externalPointsClaim: { createManyAndReturn: jest.Mock } }) =>
+    (tx.externalPointsClaim.createManyAndReturn.mock.calls[0]?.[0] as { data: Record<string, unknown>[] } | undefined)?.data[0];
+  const bodyOf = async (p: Promise<unknown>): Promise<Record<string, unknown>> => {
+    try {
+      await p;
+      return {};
+    } catch (e) {
+      return (e as HttpException).getResponse() as Record<string, unknown>;
+    }
+  };
+  // Đơn Shopee chỉ hiện 2 số cuối, lệch SĐT tài khoản 0912345678.
+  const shopee2 = () => order({ phone: null, phoneMask: '********11', phoneLast3: null });
+
+  it('SĐT lệch: lỗi PHONE_CONFIRM_REQUIRED đòi 10 số kèm gợi ý đã che (chỉ 2 số cuối), không lộ số đầy đủ', async () => {
+    const { svc } = build({ config: flagOn, order: order({ phone: '0985550011', phoneMask: null, phoneLast3: '011' }) });
+    const body = await bodyOf(svc.submit('u1', 'SPXVN0123456789'));
+    expect(body).toMatchObject({ code: 'PHONE_CONFIRM_REQUIRED', requiredDigits: 10, phoneHint: '09•• ••• •11' });
+    expect(JSON.stringify(body)).not.toContain('0985550011');
+  });
+  it('nhập đủ 10 số khớp đơn Shopee 2 số cuối: PENDING tự cộng, sổ claim ghi đã xác nhận (nhập đủ 10 số)', async () => {
+    const { svc, tx } = build({ config: flagOn, order: shopee2() });
+    expect(await svc.submit('u1', 'SPXVN0123456789', 'scan', null, '0977000011')).toMatchObject({ status: 'CLAIMED' });
+    expect(created(tx)).toMatchObject({ state: 'PENDING', reviewReason: null });
+    expect(tx.externalClaimEvent.create).toHaveBeenCalledWith({ data: expect.objectContaining({ action: 'CLAIM_CREATED', note: `${PHONE_CONFIRMED_NOTE} (nhập đủ 10 số)` }) });
+  });
+  it('nhập sai lần 3: claim REVIEW chờ CSKH (không khoá trắng)', async () => {
+    const { svc, tx } = build({ config: flagOn, order: shopee2() });
+    const t = Date.now();
+    tx.externalClaimAttempt.findMany.mockImplementation((async (a: { where: { result?: unknown } }) =>
+      a.where.result === PHONE_CONFIRM_RESULTS.wrong ? [{ createdAt: new Date(t - 2 * 36e5) }, { createdAt: new Date(t - 36e5) }] : []) as never);
+    expect(await svc.submit('u1', 'SPXVN0123456789', 'scan', null, '0977000022')).toMatchObject({ status: 'REVIEW' });
+    expect(created(tx)).toMatchObject({ state: 'REVIEW', reviewReason: PHONE_CONFIRM_FAILED_REVIEW_REASON });
+  });
+  it('người thứ hai qua bước SĐT cho đơn Shopee đã có claim: không báo "đã có người tích", claim cũ vào REVIEW, ghi lượt CONTESTED', async () => {
+    const { svc, tx, attemptCreate } = build({ config: flagOn, order: shopee2() });
+    tx.externalPointsClaim.findUnique.mockResolvedValue({ id: 'c7', state: 'PENDING', claimedCode: 'SPXVN0123456789', decidedById: null, userId: 'u2', orderPhone: null, reviewReason: null });
+    tx.externalPointsClaim.findUniqueOrThrow.mockResolvedValue({ state: 'PENDING', reviewReason: null, userId: 'u2' } as never);
+    const res = await svc.submit('u1', 'SPXVN0123456789', 'scan', null, '0977000011');
+    expect(res).toMatchObject({ status: 'REVIEW', claimId: null, points: null });
+    expect(res.message).not.toMatch(/đã có người|đã được tích/i);
+    expect(tx.externalPointsClaim.update).toHaveBeenCalledWith({ where: { id: 'c7' }, data: { reviewReason: CONTEST_REVIEW_REASON, state: 'REVIEW' } });
+    expect(tx.externalClaimEvent.create).toHaveBeenCalledWith({ data: expect.objectContaining({ claimId: 'c7', action: 'CONTESTED', fromState: 'PENDING', toState: 'REVIEW' }) });
+    expect(attemptCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ userId: 'u1', result: CONTESTED_RESULT, externalOrderId: 'x1' }) });
+    expect(tx.externalPointsClaim.createManyAndReturn).not.toHaveBeenCalled();
+  });
+  it('claim đã cộng bị tranh chấp: giữ CREDITED, gắn lý do (vào mục Cần xử lý), không đổi trạng thái', async () => {
+    const { svc, tx } = build({ config: flagOn, order: shopee2() });
+    tx.externalPointsClaim.findUnique.mockResolvedValue({ id: 'c7', state: 'CREDITED', claimedCode: 'SPXVN0123456789', decidedById: null, userId: 'u2', orderPhone: null, reviewReason: null });
+    tx.externalPointsClaim.findUniqueOrThrow.mockResolvedValue({ state: 'CREDITED', reviewReason: null, userId: 'u2' } as never);
+    expect(await svc.submit('u1', 'SPXVN0123456789', 'scan', null, '0977000011')).toMatchObject({ status: 'REVIEW' });
+    expect(tx.externalPointsClaim.update).toHaveBeenCalledWith({ where: { id: 'c7' }, data: { reviewReason: CONTEST_REVIEW_REASON } });
+  });
+  it('người thứ hai đã có lượt tranh chấp mở: không ghi thêm', async () => {
+    const { svc, tx, attemptCreate } = build({ config: flagOn, order: shopee2() });
+    tx.externalPointsClaim.findUnique.mockResolvedValue({ id: 'c7', state: 'REVIEW', claimedCode: 'X', decidedById: null, userId: 'u2', orderPhone: null, reviewReason: CONTEST_REVIEW_REASON });
+    tx.externalPointsClaim.findUniqueOrThrow.mockResolvedValue({ state: 'REVIEW', reviewReason: CONTEST_REVIEW_REASON, userId: 'u2' } as never);
+    tx.externalClaimAttempt.findFirst.mockImplementation((async (a: { where: { result?: unknown } }) => (a.where.result === CONTESTED_RESULT ? { id: 'a1' } : null)) as never);
+    expect(await svc.submit('u1', 'SPXVN0123456789', 'scan', null, '0977000011')).toMatchObject({ status: 'REVIEW' });
+    expect(attemptCreate).not.toHaveBeenCalledWith({ data: expect.objectContaining({ result: CONTESTED_RESULT }) });
+    expect(tx.externalPointsClaim.update).not.toHaveBeenCalled();
+  });
+  it('đơn lộ đủ số (không tranh chấp được): người thứ hai vẫn ALREADY_CLAIMED', async () => {
+    const { svc, tx } = build({ config: flagOn, order: order() });
+    tx.externalPointsClaim.findUnique.mockResolvedValue({ id: 'c7', state: 'PENDING', claimedCode: 'X', decidedById: null, userId: 'u2', orderPhone: null, reviewReason: null });
+    expect(await codeOf(svc.submit('u1', 'SPXVN0123456789'))).toBe('ALREADY_CLAIMED');
   });
 });

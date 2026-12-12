@@ -55,12 +55,14 @@ import { configValue } from '@/lib/admin-config-forms';
 import { formatDate, formatDateTime } from '@/lib/format-date';
 import { formatVnd } from '@/lib/shop-client';
 import { useConfirm } from './confirm-dialog';
+import { CONTEST_EVENT_LABEL, ExternalClaimContests } from './external-claim-contests';
 import { ExternalClaimsNoPhoneBatch } from './external-claims-no-phone-batch';
 import { ExternalClaimsStaleBatch } from './external-claims-stale-batch';
 import { ExternalClaimsFunnelCard } from './external-claims-funnel-card';
 import { ExternalPointsReadinessCard } from './external-points-readiness-card';
 import { ExternalInsertQrCard } from './external-insert-qr-card';
 import { ExternalO2oSettingsCard } from './external-o2o-settings-card';
+import { ExternalPhotoClaimsSection } from './external-photo-claims';
 import { settleWithin } from '@/lib/settle-within';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { useDebounced } from './search-picker';
@@ -246,6 +248,8 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
           className={`${FIELD_XS} w-full sm:w-96`}
         />
       </div>
+      {/* R52: đơn sàn chưa nối Pancake, khách gửi ảnh đơn: chờ duyệt cùng nhóm "Đang kiểm duyệt". */}
+      {reviewActive && !q && <ExternalPhotoClaimsSection canAct={isAdmin || canAct} />}
       {(isAdmin || canAct) && state === 'REVIEW' && (
         <div className="flex flex-wrap items-start gap-2" data-batch-actions>
           <ExternalClaimsNoPhoneBatch />
@@ -476,7 +480,7 @@ function ClaimRow({ claim: c, who, onOutcome }: { claim: AdminExternalClaimRow; 
               <ol className="mt-0.5 space-y-0.5">
                 {detail.data.events.map((e) => (
                   <li key={e.id}>
-                    {formatDateTime(e.createdAt)} · {EVENT_ACTION_LABEL[e.action] ?? e.action}
+                    {formatDateTime(e.createdAt)} · {EVENT_ACTION_LABEL[e.action] ?? CONTEST_EVENT_LABEL[e.action] ?? e.action}
                     {e.fromState && e.toState && e.fromState !== e.toState ? ` (${CLAIM_STATE_LABEL[e.fromState as ExternalClaimState] ?? e.fromState} sang ${CLAIM_STATE_LABEL[e.toState as ExternalClaimState] ?? e.toState})` : ''}
                     {' · '}{e.actorId ? `người xử lý ${e.actorId}` : 'hệ thống'}
                     {e.orderStatus ? ` · đơn: ${ORDER_STATUS_LABEL[e.orderStatus] ?? e.orderStatus}` : ''}
@@ -485,6 +489,17 @@ function ClaimRow({ claim: c, who, onOutcome }: { claim: AdminExternalClaimRow; 
                 ))}
               </ol>
             </div>
+          )}
+          {detail.data?.contests && detail.data.contests.length > 0 && (
+            <ExternalClaimContests
+              claimId={c.id}
+              maskedCode={c.maskedCode}
+              state={row.state}
+              contests={detail.data.contests}
+              isAdmin={who.isAdmin}
+              canAct={(who.isAdmin || who.canAct) && !(who.meId && c.userId === who.meId)}
+              onDone={refresh}
+            />
           )}
         </div>
       )}
