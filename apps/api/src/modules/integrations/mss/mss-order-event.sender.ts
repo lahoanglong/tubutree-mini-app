@@ -11,6 +11,7 @@ import { MssOrderEventFallback } from './mss-order-event.fallback';
 import {
   MSS_CLAIM_STALE_MS,
   MSS_FALLBACK_STATUSES,
+  MSS_SENT_VIA_STRANGER,
   MSS_RESULT_STUCK_GRACE_MS,
   MSS_UNAVAILABLE_GIVE_UP_MS,
   nextRetryAt,
@@ -258,6 +259,8 @@ export class MssOrderEventSender {
     // Số người nhận từ chối tin là lựa chọn của người nhận, không phải của chủ tài khoản: chỉ dòng người mua mới tắt lựa chọn đã nhớ.
     if (status === 'RESULT_SKIPPED' && reason === 'opted_out' && row.recipientRole === 'buyer') await this.recordOptOut(row.orderId);
     if (MSS_FALLBACK_STATUSES.includes(status)) await this.fallback.run(row.eventId);
+    // MSS chỉ gửi được lời mời kết bạn (tin người lạ): khách chưa nhận thông tin đơn, email dự phòng đi nếu khách có email (cờ + SMTP + khoá một-email-mỗi-đơn nằm ở service email).
+    if (status === 'RESULT_SENT' && reason === MSS_SENT_VIA_STRANGER && row.recipientRole === 'buyer') this.fallback.emailInviteOnly(row.id);
     return true;
   }
 
