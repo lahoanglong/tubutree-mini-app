@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { Logger } from '@nestjs/common';
 import { formatPoints } from '../../common/format-points';
 import type { PrismaService } from '../../prisma/prisma.service';
@@ -61,12 +62,12 @@ export async function linkScanClaimsByPhone(prisma: PrismaService, deps: ChatDep
         if (c.state !== 'PENDING' || c.points <= 0) continue;
         await deps.notifier
           .notify(user.id, 'EXTERNAL_POINTS_PENDING', { points: formatPoints(c.points), code: c.maskedCode }, { dedupeKey: claimNoticeKey('ext-pending', c.id, c.createdAt) })
-          .catch((e: unknown) => logger.warn(`Gửi EXTERNAL_POINTS_PENDING sau khi gắn SĐT lỗi claim=${c.id}: ${e instanceof Error ? e.message : e}`));
+          .catch((e: unknown) => logger.warn(`Gửi EXTERNAL_POINTS_PENDING sau khi gắn SĐT lỗi claim=${c.id}: ${safeErrorText(e)}`));
       }
     }
     return { linked: out.length };
   } catch (err) {
-    logger.error(`linkScanClaimsByPhone user=${user.id} lỗi: ${err instanceof Error ? err.message : err}`);
+    logger.error(`linkScanClaimsByPhone user=${user.id} lỗi: ${safeErrorText(err)}`);
     return none;
   }
 }
@@ -119,7 +120,7 @@ export async function lapseExpiredScanClaims(prisma: PrismaService, config: Pick
       });
       if (ok) lapsed++;
     } catch (err) {
-      logger.error(`Lapse claim SCAN ${c.id} lỗi: ${err instanceof Error ? err.message : err}`);
+      logger.error(`Lapse claim SCAN ${c.id} lỗi: ${safeErrorText(err)}`);
     }
   }
   return lapsed;
