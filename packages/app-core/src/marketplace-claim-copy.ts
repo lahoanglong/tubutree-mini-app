@@ -148,7 +148,7 @@ export const MARKETPLACE_CLAIM_WEB_COPY = {
   guestLoginOptional: 'Đăng nhập để xem Ví Điểm Xanh',
   guestHome: 'Tiếp tục mua sắm',
   guestFollowOa: 'Quan tâm Zalo Tubu Tree để nhận tin',
-  guestFollowOaHint: 'Tubu Tree sẽ báo kết quả đơn này qua Zalo khi bạn quan tâm.',
+  guestFollowOaHint: 'Quan tâm Tubu Tree trên Zalo để nhận ưu đãi và tin mới.',
   guestLater: 'Tubu Tree chưa ghi nhận đơn này. Khi có phiếu giao hàng, bạn quét lại mã và nhập số điện thoại người nhận nhé.',
   rateLimited: 'Bạn gửi hơi nhanh. Chờ 1 phút rồi thử lại nhé.',
   historyTitle: 'Lịch sử tích điểm đơn sàn',
