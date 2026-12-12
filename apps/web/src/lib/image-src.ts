@@ -33,6 +33,17 @@ export function shopeeThumb(src: string, cssWidth: number): string | null {
 }
 
 /**
+ * Ô lưới 161–360px (thẻ sản phẩm ~166–170px): srcset cho phép máy chọn bản `_tn` (320px thật) hoặc ảnh gốc ~1024px. Bản `_tn` khai 340w
+ * (lệch 6%, mắt không thấy) để ô 170px ở màn 2x vẫn chọn được nó thay vì ảnh ~1 MB. `src` giữ ảnh gốc làm dự phòng cho trình duyệt không hiểu srcset.
+ */
+const SHOPEE_THUMB_DECLARED_WIDTH = 340;
+const SHOPEE_ORIGINAL_DECLARED_WIDTH = 1024;
+export function shopeeSrcSet(src: string, cssWidth: number): string | null {
+  if (cssWidth <= 160 || cssWidth > 360 || !SHOPEE_FILE.test(src) || src.endsWith('_tn')) return null;
+  return `${src}_tn ${SHOPEE_THUMB_DECLARED_WIDTH}w, ${src} ${SHOPEE_ORIGINAL_DECLARED_WIDTH}w`;
+}
+
+/**
  * Ảnh gốc làm ảnh dự phòng khi ảnh đổi cỡ không có (host lạ, base64) hoặc chưa tải được.
  * `cssWidth` là bề rộng hiển thị lớn nhất (CSS px); `sizes` là bề rộng thật theo khung nhìn (mặc định đúng `cssWidth`).
  * srcset dùng mô tả w (không dùng 1x/2x): ô lưới ~165px ở máy 2x chỉ cần bản 320 chứ không phải 640.
@@ -42,7 +53,10 @@ export function sizedImage(src: string, cssWidth: number, sizes?: string, wide =
   const one = imageVariants(src, cssWidth, API_BASE);
   if (!one) {
     const thumb = shopeeThumb(src, cssWidth);
-    return { src: thumb ?? src };
+    if (thumb) return { src: thumb };
+    const set = shopeeSrcSet(src, cssWidth);
+    if (set) return { src, srcSet: set, sizes: sizes ?? `${Math.round(cssWidth)}px` };
+    return { src };
   }
   // Tới màn 3x thì bản kế tiếp là thừa; bản 960 chỉ dành cho ảnh to (PDP).
   const widths = IMAGE_WIDTHS.filter((w) => w <= pickImageWidth(cssWidth * 3));
@@ -73,7 +87,7 @@ export function cappedSrcSet(src: string, maxWidth: number): string | null {
 export function fallBackToOriginal(original: string) {
   return (e: { currentTarget: HTMLImageElement }) => {
     const el = e.currentTarget;
-    if (el.dataset.fellBack || el.getAttribute('src') === original) return;
+    if (el.dataset.fellBack || (el.getAttribute('src') === original && !el.hasAttribute('srcset'))) return;
     el.dataset.fellBack = '1';
     el.removeAttribute('srcset');
     el.removeAttribute('sizes');
@@ -91,7 +105,7 @@ export function useSizedImage(src: string | null | undefined, cssWidth: number, 
   const original = !!src && origFor === src;
   if (!src) return { img: null, fallBack: () => false };
   const sized = sizedImage(src, cssWidth, sizes, wide, uploadedOnly);
-  const resized = sized.src !== src;
+  const resized = sized.src !== src || !!sized.srcSet;
   return {
     img: original ? { src } : sized,
     fallBack: () => {

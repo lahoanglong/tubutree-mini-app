@@ -44,3 +44,24 @@ Kết luận trung thực: lab đã gần trần (FCP 1,36 s đồng đều, CLS
 - Ảnh Shopee ở thẻ lưới 166px vẫn tải bản 1 MB (cần srcset `_tn` với bề rộng khai đúng).
 - CSS chặn render (4 tệp, ước ~0,6 s mô phỏng): inline CSS tới hạn đổi HTML mọi trang, rủi ro cao hơn mức yêu cầu.
 - Polyfill ~12 KB trong chunk 2309 (Array.at/flat): cần soi nguồn gốc.
+
+# R45 – Thẻ lưới Shopee + kiểm PDP/Cẩm nang
+
+## Đã làm
+- `perf(r45)` ảnh Shopee ở ô lưới 161–360px (thẻ sản phẩm ~166px): `srcset` = bản `_tn` khai 340w + ảnh gốc 1024w, `sizes` theo ô (hoặc `sizes` nơi gọi truyền vào). `src` vẫn là ảnh gốc cho trình duyệt không hiểu srcset. Máy 1x/2x chọn `_tn` (~50 KB) thay vì ~1 MB.
+- Đường lùi: `srcset` lỗi → thử lại ảnh gốc không srcset (`useSizedImage` / `fallBackToOriginal`) → mới rơi về hình lá. Ảnh ngoài CDN Shopee, ảnh đã có `_tn`, ô ≤160px và ô >360px không đổi. `uploadedOnly` vẫn chặn.
+- Spec mới: `image-src.spec.ts` (srcset, ngoài Shopee, ô to, uploadedOnly), `product-image.spec.tsx` (3 bậc lùi).
+
+## Kiểm PDP / Cẩm nang (đọc mã, không đổi)
+- `/san-pham/[slug]`: ảnh gallery đầu đã `fetchPriority=high`, kích thước khai báo; video/đánh giá/liên quan nằm dưới màn đầu.
+- `/cam-nang/[slug]`: ảnh đầu đã `fetchPriority` (R44); `/cam-nang` thẻ bài đầu `priority` + `fetchpriority=high` (R44).
+- Không cần sửa thêm.
+
+## Số đo
+- CHƯA đo lại Lighthouse R45: proxy chỉ-đọc tới API PROD của R44 không còn trên máy, dựng lại là đọc PROD cần chủ cho phép. Không bịa số. Ước tính theo R44: mỗi thẻ lưới Shopee giảm ~1 MB → ~50 KB; LCP lab dự kiến không đổi (lab đã gần trần).
+- Đo bằng build local `next build` thật: ngân sách JS (`web-budget.cjs`) cả 6 route trong ngưỡng; `/thanh-toan` 340.314 / 340.600 (+62 B so R44, còn 286 B).
+
+## Gate
+- `pnpm lint:parity` xanh; `tsc --noEmit` web sạch; eslint file đã chạm sạch.
+- vitest web (lib, components/mini, product-gallery, home, shop-page, campaign, catalog): 364 file, 4860 qua, 0 đỏ.
+- Mini App không đổi (chỉ `apps/web`) nên không chạy `bundle-budget` Mini.

@@ -30,10 +30,20 @@ describe('sizedImage: srcset theo bề rộng (Pa1)', () => {
     const shopee = 'https://down-vn.img.susercontent.com/file/vn-11134207-7ras8-mdn0gs9wofxo88';
     expect(sizedImage(shopee, 56)).toEqual({ src: `${shopee}_tn` });
     expect(sizedImage(shopee, 160)).toEqual({ src: `${shopee}_tn` });
-    expect(sizedImage(shopee, 360)).toEqual({ src: shopee });
+    expect(sizedImage(shopee, 448)).toEqual({ src: shopee });
     expect(sizedImage(`${shopee}_tn`, 56)).toEqual({ src: `${shopee}_tn` });
     expect(sizedImage(`${shopee}.webp`, 56)).toEqual({ src: `${shopee}.webp` });
     expect(sizedImage('https://img.test/file/abc', 56)).toEqual({ src: 'https://img.test/file/abc' });
+  });
+
+  it('ảnh Shopee ở ô lưới 161–360px: srcset _tn 340w + gốc 1024w, src giữ ảnh gốc, sizes theo ô; ngoài Shopee/ô to không đổi', () => {
+    const shopee = 'https://down-vn.img.susercontent.com/file/vn-11134207-7ras8-mdn0gs9wofxo88';
+    const set = `${shopee}_tn 340w, ${shopee} 1024w`;
+    expect(sizedImage(shopee, 170)).toEqual({ src: shopee, srcSet: set, sizes: '170px' });
+    expect(sizedImage(shopee, 360, '(min-width: 768px) 25vw, 50vw')).toEqual({ src: shopee, srcSet: set, sizes: '(min-width: 768px) 25vw, 50vw' });
+    expect(sizedImage(`${shopee}_tn`, 170)).toEqual({ src: `${shopee}_tn` });
+    expect(sizedImage('https://img.test/file/abc', 170)).toEqual({ src: 'https://img.test/file/abc' });
+    expect(sizedImage(shopee, 170, undefined, false, true)).toEqual({ src: shopee });
   });
 
   it('src (khi trình duyệt không hiểu srcset) là bản đủ cho cssWidth', () => {

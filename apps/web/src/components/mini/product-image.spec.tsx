@@ -112,6 +112,25 @@ describe('ảnh đổi cỡ (R-5)', () => {
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('[data-testid="product-image-fallback"]')).not.toBeNull();
   });
+
+  it('ảnh Shopee ở thẻ lưới: srcset _tn/gốc kèm sizes; srcset lỗi thì lùi ảnh gốc không srcset, gốc lỗi mới rơi về lá', () => {
+    const shopee = 'https://down-vn.img.susercontent.com/file/vn-11134207-7ras8-mdn0gs9wofxo88';
+    const { container } = mount(<div style={{ position: 'relative' }}><ProductImage src={shopee} brand="Tubu" /></div>);
+    const first = container.querySelector('img')!;
+    expect(first.getAttribute('srcset')).toBe(`${shopee}_tn 340w, ${shopee} 1024w`);
+    expect(first.getAttribute('sizes')).toBe('170px');
+    act(() => {
+      first.dispatchEvent(new Event('error'));
+    });
+    const retry = container.querySelector('img')!;
+    expect(retry.getAttribute('src')).toBe(shopee);
+    expect(retry.hasAttribute('srcset')).toBe(false);
+    act(() => {
+      retry.dispatchEvent(new Event('error'));
+    });
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('[data-testid="product-image-fallback"]')).not.toBeNull();
+  });
 });
 
 describe('ảnh hiện dần, viền trung tính, ô thay thế không nhuộm màu nhãn (PL-15)', () => {
