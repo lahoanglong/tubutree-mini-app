@@ -916,7 +916,7 @@ export const NOTIFICATION_TEMPLATES = [
   { id: 'nt-order-awaiting-payment', code: 'ORDER_AWAITING_PAYMENT', channel: 'INAPP', bodyTemplate: 'Đơn {{order_code}} đang chờ thanh toán {{amount}}. Bạn thanh toán trước {{deadline}}, quá hạn đơn sẽ tự huỷ.', createOnly: true },
   { id: 'nt-order-payment-expired', code: 'ORDER_PAYMENT_EXPIRED', channel: 'INAPP', bodyTemplate: 'Đơn {{order_code}} đã tự huỷ vì quá hạn thanh toán. Nếu bạn đã chuyển khoản, Tubu Tree sẽ báo bạn cách nhận lại tiền. Bạn có thể đặt lại trong mục Đơn hàng.', createOnly: true },
   // Nhắc ~2 giờ trước hạn tự huỷ (PendingPaymentExpiryCron, khoá pay_remind:<mã đơn>). Không có migration: PROD nhận mẫu qua prisma:seed:reference lúc deploy, cron bỏ lượt khi chưa có mẫu.
-  { id: 'nt-order-payment-reminder', code: 'ORDER_PAYMENT_REMINDER', channel: 'INAPP', bodyTemplate: 'Đơn {{order_code}} sẽ tự huỷ lúc {{deadline}} nếu Tubu Tree chưa nhận {{amount}}. Bạn mở đơn để quét mã VietQR thanh toán.', createOnly: true },
+  { id: 'nt-order-payment-reminder', code: 'ORDER_PAYMENT_REMINDER', channel: 'INAPP', bodyTemplate: 'Đơn {{order_code}} sẽ tự huỷ lúc {{deadline}} nếu Tubu Tree chưa nhận {{amount}}. Bạn mở đơn để quét mã VietQR thanh toán, hoặc đổi sang trả tiền khi nhận (COD) nếu đơn có nút đổi nhé.', createOnly: true },
   { id: 'nt-return-ok-detail', code: 'RETURN_APPROVED_DETAIL', channel: 'INAPP', bodyTemplate: 'Tubu Tree đã duyệt yêu cầu đổi/trả đơn {{order_code}}.{{refund_note}}', createOnly: true },
   { id: 'nt-return-rejected', code: 'RETURN_REJECTED', channel: 'INAPP', bodyTemplate: 'Tubu Tree chưa thể chấp nhận yêu cầu đổi/trả đơn {{order_code}}. Lý do: "{{reason}}". Cần hỗ trợ thêm, bạn nhắn Zalo Tubu Tree nhé.', createOnly: true },
   { id: 'nt-return-received', code: 'RETURN_RECEIVED', channel: 'INAPP', bodyTemplate: 'Tubu Tree đã nhận lại hàng trả của đơn {{order_code}}. Cảm ơn bạn.', createOnly: true },
@@ -949,7 +949,7 @@ export const NOTIFICATION_TEMPLATES = [
   // Hộp định kỳ (W209): món hết hàng. Mẫu riêng, không dùng SUBSCRIPTION_ORDER_FAILED ("chưa đặt được" mâu thuẫn với tin "đã đặt" khi phần còn lại của hộp vẫn ra đơn).
   { id: 'nt-sub-box-skipped', code: 'SUBSCRIPTION_BOX_SKIPPED', channel: 'INAPP', bodyTemplate: '{{items}} hết hàng nên chưa có trong hộp định kỳ kỳ này. {{note}} 🌿' },
   // Nhắc 09:00 hôm trước kỳ giao (SubscriptionUpcomingService). Không có migration: PROD nhận mẫu qua prisma:seed:reference lúc deploy, cron bỏ lượt khi chưa có mẫu.
-  { id: 'nt-sub-upcoming', code: 'SUBSCRIPTION_UPCOMING', channel: 'INAPP', bodyTemplate: 'Ngày mai ({{date}}) Tubu Tree sẽ tự đặt đơn định kỳ {{product}}. Muốn đổi số lượng, dời ngày hay bỏ qua kỳ này, bạn sửa gói trước 3 giờ sáng mai nhé 🌿', createOnly: true },
+  { id: 'nt-sub-upcoming', code: 'SUBSCRIPTION_UPCOMING', channel: 'INAPP', bodyTemplate: 'Ngày mai ({{date}}) Tubu Tree sẽ tự đặt đơn định kỳ {{product}}. Muốn đổi số lượng, dời ngày hay bỏ qua kỳ này, bạn sửa gói trước 3 giờ sáng mai nhé', createOnly: true },
   { id: 'nt-welcome', code: 'WELCOME_VOUCHER', channel: 'INAPP', bodyTemplate: 'Chào mừng bạn đến Tubu Tree. Tubu Tree tặng bạn mã giảm giá {{code}} giảm {{value}}đ{{min_order_note}}, dùng trước {{expires}}.' },
   { id: 'nt-birthday', code: 'BIRTHDAY_VOUCHER', channel: 'INAPP', bodyTemplate: 'Tubu Tree chúc mừng sinh nhật bạn. Tặng bạn mã giảm giá {{code}} giảm {{value}}đ, dùng trước {{expires}}.' },
   { id: 'nt-winback', code: 'WINBACK_VOUCHER', channel: 'INAPP', bodyTemplate: 'Tubu Tree tặng bạn mã giảm giá {{code}} giảm {{value}}đ khi quay lại mua sắm, dùng trước {{expires}}.' },
@@ -1016,7 +1016,7 @@ export const NOTIFICATION_TEMPLATES = [
   { id: 'nt-comm-post-commented', code: 'COMMUNITY_POST_COMMENTED', channel: 'INAPP', bodyTemplate: '{{author}} vừa bình luận bài viết "{{title}}" của bạn.', createOnly: true },
   { id: 'nt-comm-post-hidden', code: 'COMMUNITY_POST_HIDDEN', channel: 'INAPP', bodyTemplate: 'Bài viết "{{title}}" của bạn đã được ẩn khỏi cộng đồng vì {{reason}}. Cần hỗ trợ, bạn nhắn Tubu Tree nhé.', createOnly: true },
   { id: 'nt-cart-abandon', code: 'CART_ABANDONED', channel: 'INAPP', bodyTemplate: '🛒 Bạn còn {{item_count}} món trong giỏ (có {{product}})! Hoàn tất đơn ngay trước khi hết hàng nhé.' },
-  { id: 'nt-voucher-expiring', code: 'VOUCHER_EXPIRING', channel: 'INAPP', bodyTemplate: 'Mã giảm giá {{code}} của bạn dùng được đến hết {{expires}}.' },
+  { id: 'nt-voucher-expiring', code: 'VOUCHER_EXPIRING', channel: 'INAPP', bodyTemplate: 'Mã giảm giá {{code}} của bạn sẽ hết hạn vào {{expires}}.' },
   { id: 'nt-flash-starting', code: 'FLASH_STARTING', channel: 'INAPP', bodyTemplate: '⚡ Giờ vàng {{product}} đã bắt đầu! Vào săn ưu đãi ngay trước khi hết suất nhé.' },
   // Báo hàng về (cờ catalog.restock_alert_enabled): khách tự bấm "Báo tôi khi có hàng" nên không thuộc nhóm khuyến mãi; vẫn là tin chủ động (chịu trần tin ngoài app).
   { id: 'nt-restock', code: 'RESTOCK_AVAILABLE', channel: 'INAPP', bodyTemplate: 'Hàng về rồi: {{product}} đã có hàng trở lại. Đặt sớm kẻo hết nhé 🌿' },

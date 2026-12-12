@@ -13,7 +13,7 @@ describe('soát chữ quét mã khách chưa đăng nhập (R49) và ảnh đơn
   });
   it('nút quan tâm gọi đúng tên "Zalo Tubu Tree"', () => {
     expect(WEB.guestFollowOa).toBe('Quan tâm Zalo Tubu Tree để nhận tin');
-    expect(WEB.guestFollowOaHint).toBe('Tubu Tree sẽ báo kết quả đơn này qua Zalo khi bạn quan tâm.');
+    expect(WEB.guestFollowOaHint).toBe('Quan tâm Tubu Tree trên Zalo để nhận ưu đãi và tin mới.');
   });
   it('câu chưa ghi nhận nói rõ chủ ngữ và số người nhận', () => {
     expect(WEB.guestLater).toBe('Tubu Tree chưa ghi nhận đơn này. Khi có phiếu giao hàng, bạn quét lại mã và nhập số điện thoại người nhận nhé.');

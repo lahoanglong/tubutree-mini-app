@@ -19,7 +19,7 @@ describe('R55: sửa chữ tin khách theo review', () => {
     ['ORDER_SHIPPING', 'Đơn {{order_code}} đã được gửi đi và đang trên đường tới bạn.'],
     ['ORDER_PACKED', 'Đơn {{order_code}} đã đóng gói, sắp gửi đi.'],
     ['ORDER_CANCELLED', 'Đơn {{order_code}} đã huỷ.{{refund_note}}'],
-    ['VOUCHER_EXPIRING', 'Mã giảm giá {{code}} của bạn dùng được đến hết {{expires}}.'],
+    ['VOUCHER_EXPIRING', 'Mã giảm giá {{code}} của bạn sẽ hết hạn vào {{expires}}.'],
     ['ORDER_CONFIRMED', 'Tubu Tree đã nhận đơn {{order_code}}.{{payment_note}} Cảm ơn bạn đã mua sắm.'],
   ])('%s: chữ đã duyệt', (code, text) => expect(body(code)).toBe(text));
 
@@ -40,7 +40,14 @@ describe('R55: sửa chữ tin khách theo review', () => {
     expect(body('COMMUNITY_POST_HIDDEN')).not.toContain('Zalo OA');
   });
 
-  it('tin giao dịch không emoji: SUBSCRIPTION_ORDER_AWAITING_PAYMENT, TIER_DROP_NOTICE', () => {
-    for (const c of ['SUBSCRIPTION_ORDER_AWAITING_PAYMENT', 'TIER_DROP_NOTICE']) expect(body(c)).not.toMatch(/\p{Extended_Pictographic}/u);
+  it('tin giao dịch không emoji: SUBSCRIPTION_ORDER_AWAITING_PAYMENT, SUBSCRIPTION_UPCOMING, TIER_DROP_NOTICE', () => {
+    for (const c of ['SUBSCRIPTION_ORDER_AWAITING_PAYMENT', 'SUBSCRIPTION_UPCOMING', 'TIER_DROP_NOTICE']) expect(body(c)).not.toMatch(/\p{Extended_Pictographic}/u);
+  });
+
+  it('R62b D4: nhắc chuyển khoản vẫn nói về lối đổi sang trả tiền khi nhận (nút còn), hạn mã giảm giá ghi "hết hạn vào" (ngày, không "hết ngày")', () => {
+    expect(body('ORDER_PAYMENT_REMINDER')).toContain('đổi sang trả tiền khi nhận (COD)');
+    expect(body('ORDER_PAYMENT_REMINDER')).toMatch(/Tubu Tree chưa nhận/);
+    expect(body('VOUCHER_EXPIRING')).toContain('hết hạn vào {{expires}}');
+    expect(body('VOUCHER_EXPIRING')).not.toContain('đến hết');
   });
 });

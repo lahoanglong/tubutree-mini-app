@@ -45,6 +45,7 @@ import {
   EXTERNAL_POLL_ENABLED_KEY,
   EXTERNAL_SINCE_KEY,
   MARKETPLACE_CLAIM_ENABLED_KEY,
+  MARKETPLACE_CLAIM_GUEST_ENABLED_KEY,
 } from '../external-points/external-claim.config';
 import { PANCAKE_STAFF_NOTE_ENABLED_KEY } from '../integrations/pancake/pancake-staff-note';
 import { GOODWILL_OA_ENABLED_KEY } from '../loyalty/goodwill-oa-switch';
@@ -389,6 +390,7 @@ export class SystemConfigService {
     [EXTERNAL_CAPTURE_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     // Cờ tích điểm đơn sàn và hai cờ gọi Pancake: chuỗi "false" là truthy ở chỗ đọc lỏng nên chỉ nhận đúng boolean.
     [MARKETPLACE_CLAIM_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+    [MARKETPLACE_CLAIM_GUEST_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     // Chuỗi "false" là truthy ở chỗ đọc lỏng: chỉ nhận đúng boolean để chat không bật nhầm khi cầu nối chưa sẵn sàng.
     [CHAT_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     [CHAT_HOURS_KEY]: chatHoursProblem,

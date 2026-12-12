@@ -245,7 +245,7 @@ export function ClaimForm({
           code: v.code,
           via: v.via,
           channel: prompt.channel ?? c?.channel ?? null,
-          error: phoneFullErrorText(prompt.code, prompt.remainingAttempts, PHONE_CONFIRM_COPY.locked) ?? phoneConfirmErrorText(prompt.code, prompt.remainingAttempts),
+          error: phoneFullErrorText(prompt.code, prompt.remainingAttempts, PHONE_CONFIRM_COPY.locked, !!guest) ?? phoneConfirmErrorText(prompt.code, prompt.remainingAttempts),
           locked: prompt.code === 'PHONE_CONFIRM_LOCKED',
           attempt: (c?.attempt ?? 0) + 1,
           hint: prompt.phoneHint ?? c?.hint ?? null,

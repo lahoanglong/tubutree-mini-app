@@ -43,6 +43,7 @@ import {
   CAMPAIGN_ALERT_SERVER_ERRORS_KEY,
 } from './campaign-alert';
 import { GOODWILL_OA_ENABLED_KEY } from '../loyalty/goodwill-oa-switch';
+import { MARKETPLACE_CLAIM_GUEST_ENABLED_KEY } from '../external-points/external-claim.config';
 import { SEASONAL_THEME_KEY, SEASONAL_THEMES } from '../system-config/seasonal-theme';
 import {
   REFERRAL_FIRST_ORDER_MIN_KEY,
@@ -370,6 +371,8 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [ZALO_LINK_TESTER_IDS_KEY]: assertZaloTesterIds,
   // Công tắc tin Zalo OA báo tặng thiện chí: chưa có dòng DB (mặc định trong mã là bật); API chỉ coi đúng false là tắt nên chặn chuỗi "false" lúc lưu.
   [GOODWILL_OA_ENABLED_KEY]: assertBoolean,
+  // Lối quét mã của khách chưa đăng nhập: chưa có dòng DB (mặc định trong mã là bật); chỉ đúng false mới tắt nên chặn chuỗi "false" lúc lưu.
+  [MARKETPLACE_CLAIM_GUEST_ENABLED_KEY]: assertBoolean,
   [SEASONAL_THEME_KEY]: assertSeasonalTheme,
   [REFERRAL_FIRST_ORDER_POINTS_KEY]: (k, v) => assertIntInRange(k, v, 0, REFERRAL_FIRST_ORDER_POINTS_MAX, 'Điểm Xanh'),
   [REFERRAL_FIRST_ORDER_MIN_KEY]: (k, v) => assertIntInRange(k, v, 0, REFERRAL_FIRST_ORDER_MIN_MAX, 'đ'),

@@ -30,11 +30,14 @@ export const PHONE_FULL_COPY = {
   empty: 'Bạn nhập đủ 10 số điện thoại nhé.',
   wrong: (remaining: number) => `Số điện thoại chưa khớp đơn. Bạn xem lại số người nhận trên phiếu giao hàng (còn ${remaining} lượt).`,
   wrongNoCount: 'Số điện thoại chưa khớp đơn. Bạn xem lại số người nhận trên phiếu giao hàng.',
+  /** R62b A2: khách chưa đăng nhập. Máy chủ không nói mã có thật hay không, nên câu này đúng cả khi đơn chưa về hệ thống (thường vài giờ sau khi giao). */
+  guestWrong: 'Tubu Tree chưa xác nhận được đơn này. Đơn mới giao có thể chưa về hệ thống, bạn thử lại sau vài giờ nhé. Hoặc xem lại số người nhận trên phiếu giao hàng.',
 } as const;
 
 /** R52: câu lỗi của hộp nhập đủ 10 số; null khi mã không phải lỗi SĐT (nơi gọi dùng câu chung). */
-export function phoneFullErrorText(code: string, remaining: number | null, lockedText: string): string | null {
+export function phoneFullErrorText(code: string, remaining: number | null, lockedText: string, guest = false): string | null {
   if (code === 'PHONE_CONFIRM_LOCKED') return lockedText;
+  if (guest && code === 'PHONE_CONFIRM_WRONG') return PHONE_FULL_COPY.guestWrong;
   if (code === 'PHONE_CONFIRM_WRONG') return remaining != null && remaining > 0 ? PHONE_FULL_COPY.wrong(remaining) : PHONE_FULL_COPY.wrongNoCount;
   return null;
 }

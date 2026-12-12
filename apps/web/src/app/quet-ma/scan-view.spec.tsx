@@ -159,6 +159,19 @@ describe('/quet-ma — khách chưa đăng nhập (W44 U5)', () => {
     expect(mocks.get).not.toHaveBeenCalled();
   });
 
+  it('R62b A3: cờ khách vãng lai tắt → chỉ thẻ "Đăng nhập để tích điểm", không ô SĐT, không khung quét; thiếu trường (API cũ) vẫn mở', async () => {
+    mocks.cfg = { isLoaded: true, miniappLiveEnabled: true, loyalty: { marketplaceEarnPct: 5, marketplaceClaimEnabled: true, marketplaceClaimGuestEnabled: false } };
+    const off = await mount();
+    expect(off.querySelector('[data-testid="scan-login-only"]')).not.toBeNull();
+    expect(off.querySelector('[data-testid="scan-login-only"] a[href^="/dang-nhap"]')?.textContent).toBe(WEB.loginCta);
+    expect(off.querySelector('[data-testid="guest-phone"]')).toBeNull();
+    expect(off.querySelector('[data-testid="scan-login-link"]')).toBeNull();
+    mocks.cfg = { isLoaded: true, miniappLiveEnabled: true, loyalty: { marketplaceEarnPct: 5, marketplaceClaimEnabled: true } };
+    const legacy = await mount();
+    expect(legacy.querySelector('[data-testid="guest-phone"]')).not.toBeNull();
+    expect(legacy.querySelector('[data-testid="scan-login-only"]')).toBeNull();
+  });
+
   it('r49: nhập SĐT + mã gửi qua guest-claims (không token), SĐT chuẩn hoá; kết quả có nút mua sắm và lối đăng nhập tuỳ chọn, không gọi API cần đăng nhập', async () => {
     mocks.post.mockResolvedValue(claimed());
     const c = await mount();
@@ -210,6 +223,22 @@ describe('/quet-ma — khách chưa đăng nhập (W44 U5)', () => {
     act(() => void buttonByText(sheet()!, PHONE_CONFIRM_COPY.submit)!.click());
     await flush(6);
     expect(mocks.post).toHaveBeenLastCalledWith('/external-points/guest-claims', { code: 'SPXVN123456789', phone: '0912345678', via: 'typed', recipientPhone: '0911114321' });
+  });
+
+  it('R62b A2: khách vãng lai nhập đủ 10 số mà vẫn PHONE_CONFIRM_WRONG: câu trung tính (đơn có thể chưa về hệ thống), không khẳng định số sai', async () => {
+    const info = { code: 'PHONE_CONFIRM_WRONG', channel: null, requiredDigits: 10, phoneHint: null };
+    mocks.post.mockRejectedValue(new ApiError('máy chủ', 403, 'PHONE_CONFIRM_WRONG', info));
+    const c = await mount();
+    typeInto(phoneInput(c), '0912345678');
+    openManual(c);
+    typeInto(input(c), 'SPXVN123456789');
+    await submitForm(c);
+    typeInto(last4Input(), '0911114321');
+    act(() => void buttonByText(sheet()!, PHONE_CONFIRM_COPY.submit)!.click());
+    await flush(6);
+    const text = sheet()!.querySelector('[role="alert"]')?.textContent;
+    expect(text).toBe(PHONE_FULL_COPY.guestWrong);
+    expect(text).not.toMatch(/chưa khớp|4 số cuối/);
   });
 
   it('Mini App chưa Live (miniapp.live_enabled tắt): không có link quét trong Tubu Tree trên Zalo', async () => {

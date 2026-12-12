@@ -13,7 +13,7 @@ import {
   type MailTransport,
   type MailTransportFactory,
 } from '../../ops/smtp-transport';
-import { readPendingPaymentTtlHours } from '../../orders/pending-payment-ttl';
+import { pendingPaymentDeadline } from '../../orders/pending-payment-ttl';
 import { SystemConfigService } from '../../system-config/system-config.service';
 import { TUBU_ZALO_PHONE_DEFAULT, TUBU_ZALO_PHONE_KEY, tubuZaloPhoneOf } from '../../system-config/order-zalo-config';
 import { MSS_FLAG_KEYS, NOTIFY_SHORT_ORDER_LINKS_KEY } from '../../integrations/mss/mss-flag-keys';
@@ -147,6 +147,8 @@ export class OrderConfirmEmailService {
           select: {
             code: true,
             status: true,
+            type: true,
+            autoCancelBlockedAt: true,
             createdAt: true,
             userId: true,
             guestTokenHash: true,
@@ -232,6 +234,10 @@ export class OrderConfirmEmailService {
     eventType: EmailEventType,
     order: {
       code: string;
+      status: string;
+      type: string;
+      createdAt: Date;
+      autoCancelBlockedAt: Date | null;
       guestTokenHash: string | null;
       total: number;
       paymentMethod: string;
@@ -241,11 +247,11 @@ export class OrderConfirmEmailService {
     },
     now: number,
   ): Promise<OrderConfirmEmail> {
-    const [billOn, zalo, shortLinks, ttlHours] = await Promise.all([
+    const [billOn, zalo, shortLinks, transferDeadline] = await Promise.all([
       this.config.get<unknown>(MSS_FLAG_KEYS.orderBill, false),
       this.config.get<unknown>(TUBU_ZALO_PHONE_KEY, TUBU_ZALO_PHONE_DEFAULT),
       this.config.get<unknown>(NOTIFY_SHORT_ORDER_LINKS_KEY, false),
-      readPendingPaymentTtlHours(this.config),
+      pendingPaymentDeadline(order, this.config),
     ]);
     // Link khoá dài hạn của khách vãng lai đi theo cùng công tắc với tin Zalo (`mss.order_bill_enabled`); tắt thì trỏ trang tra cứu (khách gõ SĐT).
     const link =
@@ -267,7 +273,7 @@ export class OrderConfirmEmailService {
       paymentMethod: order.paymentMethod,
       paid: eventType === 'order.payment_confirmed' || order.paymentStatus === 'PAID',
       link,
-      transferWithinHours: ttlHours,
+      transferDeadline,
       zaloPhone: tubuZaloPhoneOf(zalo),
     });
   }

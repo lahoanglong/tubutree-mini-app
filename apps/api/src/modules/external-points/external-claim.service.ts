@@ -1,5 +1,5 @@
 import { claimNoticeKey } from './claim-notice-key';
-import { BadRequestException, HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { ExternalOrderStatus, Prisma } from '@prisma/client';
 import type {
   ExternalClaimPhoneConfirmInfo,
@@ -17,7 +17,7 @@ import { startOfVnMonth, vnDateKey } from '../../common/vn-time';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SystemConfigService } from '../system-config/system-config.service';
-import { loadClaimConfig, type ClaimConfig } from './external-claim.config';
+import { GUEST_CLAIM_OFF_MESSAGE, loadClaimConfig, loadGuestClaimEnabled, type ClaimConfig } from './external-claim.config';
 import { recordClaimEvent } from './external-claim-audit';
 import { recordExtClaimEvent } from './external-claim-events';
 import { lockOrderThenClaim } from './external-claim-status';
@@ -417,6 +417,7 @@ export class ExternalClaimService {
   async submitGuest(input: { code: unknown; phone: unknown; via?: ClaimVia; recipientPhoneLast4?: string | null; recipientPhone?: string | null }): Promise<SubmitExternalClaimResponse> {
     const cfg = await loadClaimConfig(this.config);
     if (!cfg.enabled) throw rejectionOf('DISABLED');
+    if (!(await loadGuestClaimEnabled(this.config))) throw new NotFoundException(GUEST_CLAIM_OFF_MESSAGE);
     const code = normalizeTrackingCode(input.code);
     if (!code) throw rejectionOf('INVALID_CODE');
     const phone = typeof input.phone === 'string' ? parseTypedVnPhone(input.phone) : null;

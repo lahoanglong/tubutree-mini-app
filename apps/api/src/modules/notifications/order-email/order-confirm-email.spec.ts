@@ -1,4 +1,4 @@
-import { buildOrderConfirmEmail, maskEmail, orderEmailDedupeKey, ORDER_EMAIL_LINES_MAX, type OrderConfirmEmailInput } from './order-confirm-email';
+import { buildOrderConfirmEmail, formatVnDeadline, maskEmail, orderEmailDedupeKey, ORDER_EMAIL_LINES_MAX, type OrderConfirmEmailInput } from './order-confirm-email';
 import { orderEmailRecipient } from './order-confirm-email.service';
 
 const BASE: OrderConfirmEmailInput = {
@@ -60,12 +60,18 @@ describe('E6 buildOrderConfirmEmail', () => {
     expect(waiting).toContain('Thanh toán: Chuyển khoản');
   });
 
-  it('chuyển khoản chưa trả: ghi hạn chuyển theo giờ cấu hình; không có hạn thì không ghi; đã trả thì không nhắc hạn', () => {
-    const withTtl = buildOrderConfirmEmail({ ...BASE, paymentMethod: 'BANK_TRANSFER', transferWithinHours: 24 });
-    expect(withTtl.text).toContain('Bạn chuyển trong vòng 24 giờ nhé, quá hạn đơn sẽ tự huỷ.');
-    expect(withTtl.html).toContain('trong vòng 24 giờ');
-    expect(buildOrderConfirmEmail({ ...BASE, paymentMethod: 'BANK_TRANSFER' }).text).not.toContain('trong vòng');
-    expect(buildOrderConfirmEmail({ ...BASE, paymentMethod: 'BANK_TRANSFER', paid: true, transferWithinHours: 24 }).text).not.toContain('trong vòng');
+  it('chuyển khoản chưa trả: ghi giờ hạn cụ thể (giờ Việt Nam); không có hạn (null) thì không ghi, không hứa tự huỷ; đã trả thì không nhắc hạn', () => {
+    const withDeadline = buildOrderConfirmEmail({ ...BASE, paymentMethod: 'BANK_TRANSFER', transferDeadline: '2026-12-13T07:30:00.000Z' });
+    expect(withDeadline.text).toContain('Bạn chuyển trước 14:30 ngày 13/12/2026 nhé, quá hạn đơn sẽ tự huỷ.');
+    expect(withDeadline.html).toContain('14:30 ngày 13/12/2026');
+    const none = buildOrderConfirmEmail({ ...BASE, paymentMethod: 'BANK_TRANSFER', transferDeadline: null }).text;
+    expect(none).not.toContain('Bạn chuyển trước');
+    expect(none).not.toContain('tự huỷ');
+    expect(buildOrderConfirmEmail({ ...BASE, paymentMethod: 'BANK_TRANSFER', paid: true, transferDeadline: '2026-12-13T07:30:00.000Z' }).text).not.toContain('Bạn chuyển trước');
+  });
+
+  it('formatVnDeadline: qua nửa đêm UTC sang ngày kế theo giờ Việt Nam', () => {
+    expect(formatVnDeadline('2026-12-31T18:05:00.000Z')).toBe('01:05 ngày 01/01/2027');
   });
 
   it('nhãn cách trả: COD là "Trả tiền khi nhận hàng" (không chữ COD), XU là "Điểm Xanh" (không chữ Xu)', () => {
@@ -112,7 +118,7 @@ describe('orderEmailRecipient + maskEmail', () => {
 
 describe('R53 việc 9: email đang giao / đã huỷ', () => {
   it('đang giao: tiêu đề + câu trạng thái đúng, không có dòng chờ chuyển khoản', () => {
-    const e = buildOrderConfirmEmail({ ...BASE, eventType: 'order.shipping', paymentMethod: 'BANK_TRANSFER', paid: false, transferWithinHours: 24 });
+    const e = buildOrderConfirmEmail({ ...BASE, eventType: 'order.shipping', paymentMethod: 'BANK_TRANSFER', paid: false, transferDeadline: '2026-12-13T07:30:00.000Z' });
     expect(e.subject).toBe('Đơn TB8495 đang trên đường giao');
     expect(e.text).toContain('đang trên đường tới bạn');
     expect(e.text).not.toContain('chuyển khoản');
@@ -120,7 +126,7 @@ describe('R53 việc 9: email đang giao / đã huỷ', () => {
   });
 
   it('đã huỷ: tiêu đề + câu trạng thái đúng, không hứa giao hàng', () => {
-    const e = buildOrderConfirmEmail({ ...BASE, eventType: 'order.cancelled', paymentMethod: 'BANK_TRANSFER', paid: false, transferWithinHours: 24 });
+    const e = buildOrderConfirmEmail({ ...BASE, eventType: 'order.cancelled', paymentMethod: 'BANK_TRANSFER', paid: false, transferDeadline: '2026-12-13T07:30:00.000Z' });
     expect(e.subject).toBe('Đơn TB8495 đã huỷ');
     expect(e.text).toContain('đã được huỷ');
     expect(e.text).not.toContain('chuyển khoản trong vòng');

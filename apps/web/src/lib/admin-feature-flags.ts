@@ -27,6 +27,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Khách không gửi được mã đơn mới. Các mã đã gửi và đang chờ cộng điểm sẽ đứng yên: chưa cộng, không bị mất, và chạy tiếp khi bạn bật lại. Dữ liệu đã có được giữ nguyên.',
   },
   {
+    key: 'loyalty.marketplace_claim_guest_enabled',
+    label: 'Quét mã đơn sàn không cần đăng nhập',
+    description: 'Khách chưa đăng nhập gõ số điện thoại rồi quét hoặc gửi mã đơn, kể cả gửi ảnh đơn. Chỉ có tác dụng khi "Khách nhập mã đơn sàn để nhận điểm" đang bật. Tắt thì khách phải đăng nhập mới tích được.',
+    fallback: true,
+    onWarning: 'Khách chưa đăng nhập lại gõ số điện thoại và gửi mã đơn được.',
+    offWarning: 'Trang quét mã chỉ còn nút "Đăng nhập để tích điểm" cho khách chưa đăng nhập. Khách đã đăng nhập tích như cũ. Mã đã gửi trước đó chạy tiếp bình thường.',
+  },
+  {
     key: 'pancake.external_lookup_enabled',
     label: 'Tra đơn trên Pancake khi khách nhập mã',
     description: 'Khi mã khách nhập chưa có trong sổ, hệ thống hỏi Pancake để tìm đơn. Chỉ chạy khi đã cài khoá kết nối Pancake.',

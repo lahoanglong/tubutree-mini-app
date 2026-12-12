@@ -189,6 +189,7 @@ describe('SystemConfigController.publicConfig — số cho khách mới và Đi�
     expect(out.loyalty).toEqual({
       earnPct: 2,
       marketplaceClaimEnabled: false,
+      marketplaceClaimGuestEnabled: true,
       marketplaceClaimMaxAgeDays: 60,
       externalPendingDays: 14,
       marketplaceEarnPct: 5,
@@ -252,6 +253,12 @@ describe('SystemConfigController.publicConfig — tích điểm đơn sàn (B6)'
     expect(high.loyalty.marketplaceEarnPct).toBe(20);
     const junk = await makeController(makeConfig({ 'loyalty.marketplace_earn_pct': -3 })).publicConfig();
     expect(junk.loyalty.marketplaceEarnPct).toBe(5);
+  });
+
+  it('R62b A3: marketplaceClaimGuestEnabled mặc định mở, chỉ boolean false thật mới tắt', async () => {
+    expect((await makeController(makeConfig({})).publicConfig()).loyalty.marketplaceClaimGuestEnabled).toBe(true);
+    expect((await makeController(makeConfig({ 'loyalty.marketplace_claim_guest_enabled': false })).publicConfig()).loyalty.marketplaceClaimGuestEnabled).toBe(false);
+    expect((await makeController(makeConfig({ 'loyalty.marketplace_claim_guest_enabled': 'false' })).publicConfig()).loyalty.marketplaceClaimGuestEnabled).toBe(true);
   });
 
   it.each(['true', 'false', 1, 'yes'])('cờ sai kiểu (%p) coi là tắt: không hứa tích điểm đơn sàn', async (bad) => {

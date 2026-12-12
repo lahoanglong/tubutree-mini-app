@@ -33,8 +33,8 @@ export interface OrderConfirmEmailInput {
   paid: boolean;
   /** Link xem đơn (`orderDetailUrl`); null thì chỉ dẫn vào mục Đơn của tôi. */
   link: string | null;
-  /** Hạn chuyển khoản (giờ, `orders.pending_payment_ttl_hours`); đơn chuyển khoản chưa trả mà có số này thì email ghi hạn. */
-  transferWithinHours?: number;
+  /** Hạn chuyển khoản thật của đơn (ISO, `pendingPaymentDeadline`: theo loại đơn, null khi cron không tự huỷ đơn này); có giá trị thì email ghi giờ hạn cụ thể. */
+  transferDeadline?: string | null;
   /** Số Zalo Tubu Tree `0xxxxxxxxx` (`support.tubu_zalo_phone`). */
   zaloPhone: string;
 }
@@ -82,6 +82,13 @@ function itemLine(it: OrderConfirmEmailItem): string {
   return `${name} × ${it.quantity}${it.gift ? ' (quà tặng)' : ''}`;
 }
 
+/** `14:30 ngày 13/12/2026` theo giờ Việt Nam (UTC+7, không có giờ mùa hè), không phụ thuộc ICU của máy. */
+export function formatVnDeadline(iso: string): string {
+  const d = new Date(new Date(iso).getTime() + 7 * 3_600_000);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(d.getUTCHours())}:${p(d.getUTCMinutes())} ngày ${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
+}
+
 export function buildOrderConfirmEmail(i: OrderConfirmEmailInput): OrderConfirmEmail {
   const journey = i.eventType === 'order.shipping' || i.eventType === 'order.cancelled';
   const subject =
@@ -94,7 +101,7 @@ export function buildOrderConfirmEmail(i: OrderConfirmEmailInput): OrderConfirmE
         : i.paid
           ? `Tubu Tree đã nhận đủ thanh toán cho đơn ${i.code}.`
           : `Tubu Tree đã nhận đơn ${i.code} của bạn.`;
-  const deadline = i.transferWithinHours ? ` Bạn chuyển trong vòng ${i.transferWithinHours} giờ nhé, quá hạn đơn sẽ tự huỷ.` : '';
+  const deadline = i.transferDeadline ? ` Bạn chuyển trước ${formatVnDeadline(i.transferDeadline)} nhé, quá hạn đơn sẽ tự huỷ.` : '';
   const waiting = !journey && !i.paid && i.paymentMethod === 'BANK_TRANSFER' ? `Đơn đang chờ bạn chuyển khoản.${deadline}` : null;
   const shown = i.items.slice(0, ORDER_EMAIL_LINES_MAX).map(itemLine);
   const more = i.items.length > ORDER_EMAIL_LINES_MAX ? `và ${i.items.length - ORDER_EMAIL_LINES_MAX} sản phẩm khác` : null;

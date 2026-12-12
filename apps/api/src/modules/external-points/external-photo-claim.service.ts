@@ -22,7 +22,7 @@ import { applyPointsDelta } from '../loyalty/points-ledger';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { canonicalUserId, recordClaimEvent } from './external-claim-audit';
-import { loadClaimConfig } from './external-claim.config';
+import { GUEST_CLAIM_OFF_MESSAGE, loadClaimConfig, loadGuestClaimEnabled } from './external-claim.config';
 import { advisoryPhoneLock } from './external-chat.claim';
 import { linkableMemberPhone } from './external-chat.rules';
 import { maskPhone } from '../../common/mask-pii';
@@ -102,6 +102,7 @@ export class ExternalPhotoClaimService {
   private async submit(who: Submitter, input: PhotoInput): Promise<SubmitExternalPhotoClaimResponse> {
     const cfg = await loadClaimConfig(this.config);
     if (!cfg.enabled) throw rejectionOf('DISABLED');
+    if (who.kind === 'guest' && !(await loadGuestClaimEnabled(this.config))) throw new NotFoundException(GUEST_CLAIM_OFF_MESSAGE);
     const code = normalizeTrackingCode(input.code);
     if (!code) throw rejectionOf('INVALID_CODE');
     if (!isPhotoChannel(input.channel)) throw new BadRequestException('Bạn chọn sàn đã mua đơn này nhé.');

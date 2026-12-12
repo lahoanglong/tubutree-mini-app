@@ -117,6 +117,30 @@ describe('Điểm đơn ngoài app: gắn đơn, duyệt, nhật ký, hoàn mộ
       expect(linked.linked).toBe(1);
       expect((await prisma.externalPointsClaim.findUniqueOrThrow({ where: { id: res.claimId } })).userId).toBe(member.id);
     });
+    it('R63: lượt vãng lai mang SĐT nhân viên (quét thử): Gắn đơn đóng lượt STAFF_TEST, không tạo claim mồ côi, khách thật quét sau vẫn được ghi nhận', async () => {
+      const p = phone();
+      guestPhones.push(p);
+      const staff = await createUser(prisma, { phone: p, role: 'STAFF', zaloId: `z_${randCode(10)}` });
+      userIds.push(staff.id);
+      const order = await mkOrder();
+      const attempt = await unmatchedAttempt(`guest:${p}`, order.code);
+      expect(await codeOf(adm().attach(attempt.id, order.pancakeOrderId, ADMIN, undefined))).toBe('STAFF_TEST');
+      expect(await prisma.externalPointsClaim.count({ where: { externalOrderId: order.id } })).toBe(0);
+      expect(await prisma.externalClaimAttempt.findUniqueOrThrow({ where: { id: attempt.id } })).toMatchObject({ result: 'STAFF_TEST', externalOrderId: order.id });
+      expect(notify).not.toHaveBeenCalled();
+    });
+    it('R63: danh sách lượt chờ không để lộ SĐT đủ trong userId của khách vãng lai (id băm ổn định, SĐT che vẫn hiện)', async () => {
+      const p = phone();
+      guestPhones.push(p);
+      const order = await mkOrder();
+      const attempt = await prisma.externalClaimAttempt.create({ data: { userId: `guest:${p}`, code: order.code, result: 'UNMATCHED', externalOrderId: order.id, dayKey: new Date().toISOString().slice(0, 10) } });
+      const list = await adm().listAttempts(1, 200);
+      const row = list.data.find((r) => r.id === attempt.id)!;
+      expect(row.userId).toMatch(/^guest#[0-9a-f]{12}$/);
+      expect(JSON.stringify(row)).not.toContain(p);
+      expect(row.userPhoneMasked).toBeTruthy();
+      expect((await adm().listAttempts(1, 200)).data.find((r) => r.id === attempt.id)!.userId).toBe(row.userId);
+    });
     it('mã trùng mã trên đơn: nhân viên CSKH gắn được không cần ghi chú', async () => {
       const user = await mkUser();
       const order = await mkOrder();

@@ -106,6 +106,17 @@ describe('Điểm đơn sàn không đăng nhập (real Postgres)', () => {
     expect(await prisma.externalPointsClaim.count({ where: { externalOrderId: o.id } })).toBe(1);
   });
 
+  it('(a2) R62b: cờ loyalty.marketplace_claim_guest_enabled=false chặn lối vãng lai (404, không tạo claim, không lượt thử) mà khách đăng nhập vẫn tích', async () => {
+    await pin('loyalty.marketplace_claim_guest_enabled', false);
+    const p = phone();
+    const o = await mkOrder();
+    await expect(freshService().submitGuest({ code: o.code, phone: p })).rejects.toMatchObject({ status: 404 });
+    expect(await claimOf(o.id)).toBeNull();
+    expect(await prisma.externalClaimAttempt.count({ where: { userId: `guest:${p}` } })).toBe(0);
+    await pin('loyalty.marketplace_claim_guest_enabled', true);
+    expect(await freshService().submitGuest({ code: o.code, phone: p })).toMatchObject({ status: 'CLAIMED' });
+  });
+
   it('(b) đã có thành viên xác minh SĐT: claim gắn thẳng vào họ, báo trong app; SĐT khác chỉ khớp 2 số cuối thì phải nhập 4 số cuối', async () => {
     const p = phone();
     const member = await mkMember(p);
