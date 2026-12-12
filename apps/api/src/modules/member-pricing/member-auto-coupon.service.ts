@@ -3,7 +3,7 @@ import { CartService } from '../cart/cart.service';
 import { COUPON_SOURCE_MEMBER_AUTO } from '../cart/coupon-source';
 import { CheckoutService } from '../checkout/checkout.service';
 import { SystemConfigService } from '../system-config/system-config.service';
-import { MEMBER_PRICE_FLAG, MemberPricingService, autoApplyAllowed, type MemberVoucher } from './member-pricing.service';
+import { MemberPricingService, autoApplyAllowed, type MemberVoucher } from './member-pricing.service';
 
 interface PreviewRow {
   code: string;
@@ -47,7 +47,7 @@ export class MemberAutoCouponService implements OnModuleInit {
   }
 
   async apply(userId: string, storefrontSlug: string | undefined, attempt = 0): Promise<void> {
-    if (!(await this.config.get<boolean>(MEMBER_PRICE_FLAG, false))) return;
+    if (!(await this.members.enabledFor(userId))) return;
     const before = await this.cart.autoCouponState(userId);
     if (!autoApplyAllowed(before)) return;
 

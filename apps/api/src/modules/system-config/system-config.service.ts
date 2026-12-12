@@ -364,6 +364,8 @@ export class SystemConfigService {
     'reviews.green_corner_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     // Giá thành viên: chuỗi "false" là truthy ở chỗ đọc lỏng, nên cờ chỉ nhận đúng boolean; nhãn chỉ nhận hai giá trị mã hiểu.
     'pricing.member_price_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+    'pricing.member_price_allowlist': (value) =>
+      Array.isArray(value) && value.length <= 200 && value.every((x) => typeof x === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(x)) ? null : 'phải là mảng userId (tối đa 200)',
     'pricing.member_price_label': (value) => (value === 'AFTER_VOUCHER' || value === 'MEMBER' ? null : 'phải là "AFTER_VOUCHER" hoặc "MEMBER"'),
     [PACKING_PHOTOS_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     'reviews.ai_image_suggest_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),

@@ -159,16 +159,23 @@ Hiện `phoneLoginConfigured` = false nên web **không hiện** ô SĐT (đúng
 | Kênh | Điều kiện | Tình trạng |
 |---|---|---|
 | `mss` (cầu `POST /api/ext/tubu/v1/login-otp/send`) | `PHONE_OTP_ENABLED=true`, `PHONE_OTP_CHANNEL=mss`, đủ 4 biến `MSS_BASE_URL`, `MSS_KEY_ID`, `MSS_OUTBOUND_SECRET`, `MSS_INBOUND_SECRET`, và Turnstile bật (kênh này bắt buộc chống spam: `TURNSTILE_ENABLED=true` + 2 khoá) | Phía Tubu đã xong. Phía MSS: route chỉ thấy ở nhánh `feat/mss-w175…/w176-otp-mask`, **chưa thấy trên nhánh master của kho MSS**: cần merge + deploy MSS trước. Tin chỉ tới khách đã kết bạn Zalo với Tubu Tree; người chưa kết bạn nhận lời mời kèm mã. |
-| `zns` (Zalo OA) | `PHONE_OTP_ENABLED=true`, `PHONE_OTP_CHANNEL=zns`, `PHONE_OTP_ZNS_TEMPLATE_ID` = mã mẫu OTP đã được Zalo duyệt (tham số `otp`), OA có quyền ZNS và số dư | Chưa dùng được: cần chủ nộp mẫu OTP cho Zalo duyệt. Danh sách mã lỗi Zalo trong code chưa đối chiếu bảng chính thức. Khách không cần kết bạn. |
+| `zns` (Zalo OA) — chủ chốt KHÔNG dùng | `PHONE_OTP_ENABLED=true`, `PHONE_OTP_CHANNEL=zns`, `PHONE_OTP_ZNS_TEMPLATE_ID` = mã mẫu OTP đã được Zalo duyệt (tham số `otp`), OA có quyền ZNS và số dư | Chưa dùng được: cần chủ nộp mẫu OTP cho Zalo duyệt. Danh sách mã lỗi Zalo trong code chưa đối chiếu bảng chính thức. Khách không cần kết bạn. |
 | `fake` | chỉ ngoài production | Chỉ để thử, không dùng trên PROD. |
 
 ### 6.3 Checklist cho chủ (KHÔNG tự bật gì trên PROD)
-1. Chọn kênh: nhanh nhất là `mss` (không chờ Zalo duyệt mẫu) nhưng khách phải kết bạn Zalo Tubu Tree; `zns` gọn cho khách nhưng chờ Zalo duyệt mẫu OTP.
-2. Nếu `mss`: merge + deploy route `login-otp/send` bên MSS, đặt 4 biến `MSS_*` ở API Tubu (nếu chưa có), đặt Turnstile (site key + secret).
-3. Nếu `zns`: nộp mẫu OTP (một tham số `otp`) trên Zalo, lấy mã mẫu, đặt `PHONE_OTP_ZNS_TEMPLATE_ID`.
-4. Đặt `PHONE_OTP_ENABLED=true` và `PHONE_OTP_CHANNEL`, khởi động lại API; mở `/auth/config` kiểm `phoneLoginConfigured:true`.
-5. Thử bằng SĐT của chủ trước (một số), xem tin tới, nhập mã vào được, rồi mới thông báo.
-6. Trần gửi theo số và theo IP đã có trong `phone-otp.service.ts`; kiểm hạn mức ZNS/MSS trước khi mở rộng.
+Chủ đã chốt 12/12: gửi mã qua **kênh MSS**, không dùng ZNS (kênh `zns` bỏ qua, không cần nộp mẫu OTP cho Zalo). Khách chưa kết bạn Zalo nhận lời mời kèm mã (≤150 ký tự).
+1. Merge + deploy route `POST /api/ext/tubu/v1/login-otp/send` bên MSS.
+2. Ở API Tubu đặt đủ 4 biến `MSS_BASE_URL`, `MSS_KEY_ID`, `MSS_OUTBOUND_SECRET`, `MSS_INBOUND_SECRET` (nếu chưa có) và Turnstile (`TURNSTILE_ENABLED=true`, site key, secret): kênh này bắt buộc chống spam.
+3. Đặt `PHONE_OTP_ENABLED=true`, `PHONE_OTP_CHANNEL=mss`, khởi động lại API; mở `/auth/config` kiểm `phoneLoginConfigured:true`.
+4. Thử bằng SĐT của chủ trước, xem tin tới và nhập mã vào được, rồi mới thông báo.
+5. Trần gửi theo số và theo IP đã có trong `phone-otp.service.ts`.
+
+## 6.4 Giá thành viên: bật thử cho tài khoản chủ
+Trước đây chỉ có cờ `pricing.member_price_enabled` (bật là mọi khách). Đã thêm khoá `pricing.member_price_allowlist` (mảng userId, mặc định rỗng):
+- Cờ bật + danh sách rỗng: như cũ, mọi khách.
+- Cờ bật + danh sách có userId: **chỉ những người đó** thấy giá thành viên và được tự gắn mã; người khác nhận 404 như cờ tắt.
+- Danh sách sai kiểu: đóng, không ai thấy. Cờ tắt thì danh sách không bật thêm ai.
+Cách thử: chủ lấy userId của mình, ghi vào khoá allowlist ở tab Cấu hình rồi mới bật cờ (cả hai việc do chủ làm trên PROD, phiên này không bật). Xong thử thì xoá danh sách để mở cho mọi khách. Code: `member-pricing.service.ts` (`enabledFor`), 4 test mới.
 
 ## 7. Gửi thử có hình (khi chủ duyệt chữ)
 Ảnh trong `/tmp/waves/tubu/msg-previews/` (14 tin × 2). Sau khi chủ chốt bản chữ: (1) áp bản đã duyệt vào MSS, (2) gửi thử qua công cụ gửi thử của MSS tới SĐT của chủ, kèm ảnh chụp, (3) mới bật cho khách.

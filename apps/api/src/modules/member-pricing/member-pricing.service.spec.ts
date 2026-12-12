@@ -6,7 +6,7 @@ import type { FlashSaleService } from '../flash-sale/flash-sale.service';
 import { BadRequestException } from '@nestjs/common';
 import { couponAmount } from '../coupons/coupons.service';
 import type { CouponsService } from '../coupons/coupons.service';
-import { MEMBER_PRICE_FLAG, MEMBER_PRICE_LABEL_KEY, MemberPricingService, pickBestVoucher, type WalletCoupon } from './member-pricing.service';
+import { MEMBER_PRICE_ALLOWLIST_KEY, MEMBER_PRICE_FLAG, MEMBER_PRICE_LABEL_KEY, MemberPricingService, pickBestVoucher, type WalletCoupon } from './member-pricing.service';
 
 const NOW = new Date('2026-12-07T03:00:00.000Z');
 const END = (d: number) => new Date(NOW.getTime() + d * 86_400_000);
@@ -79,6 +79,7 @@ type SetupOver = {
   redeemPct?: number;
   label?: string;
   flag?: boolean;
+  allow?: unknown;
   user?: Record<string, unknown> | null;
   orders?: boolean;
   pos?: boolean;
@@ -118,6 +119,7 @@ function setup(over: SetupOver = {}) {
   const config = {
     get: jest.fn(async (k: string, fb: unknown) => {
       if (k === MEMBER_PRICE_FLAG) return over.flag ?? true;
+      if (k === MEMBER_PRICE_ALLOWLIST_KEY && over.allow !== undefined) return over.allow;
       if (k === 'loyalty.max_redeem_pct' && over.redeemPct !== undefined) return over.redeemPct;
       if (k === MEMBER_PRICE_LABEL_KEY && over.label !== undefined) return over.label;
       return fb;
@@ -152,6 +154,26 @@ beforeEach(() => {
   jest.useFakeTimers({ now: NOW, doNotFake: ['setTimeout', 'setImmediate', 'nextTick', 'queueMicrotask'] });
 });
 afterEach(() => jest.useRealTimers());
+
+describe('MemberPricingService.enabledFor: chế độ thử theo danh sách userId', () => {
+  it('danh sách rỗng hoặc chưa có (mặc định): cờ bật thì mọi khách được', async () => {
+    expect(await setup({}).svc.enabledFor('u1')).toBe(true);
+    expect(await setup({ allow: [] }).svc.enabledFor('u1')).toBe(true);
+  });
+  it('có danh sách: chỉ người trong danh sách, người khác bị NotFound như cờ tắt', async () => {
+    const { svc } = setup({ allow: ['owner'], orders: true });
+    expect(await svc.enabledFor('owner')).toBe(true);
+    expect(await svc.enabledFor('u1')).toBe(false);
+    await expect(svc.prices('u1', ['p1'])).rejects.toBeInstanceOf(NotFoundException);
+  });
+  it('cờ tắt thì danh sách không bật thêm ai', async () => {
+    expect(await setup({ flag: false, allow: ['owner'] }).svc.enabledFor('owner')).toBe(false);
+  });
+  it('danh sách sai kiểu: đóng (không ai thấy), không mở cho mọi khách', async () => {
+    expect(await setup({ allow: [1, null, 'owner'] }).svc.enabledFor('u1')).toBe(false);
+    expect(await setup({ allow: 'owner' }).svc.enabledFor('owner')).toBe(false);
+  });
+});
 
 describe('MemberPricingService.prices: cờ tắt và khách chưa đủ điều kiện chỉ thấy giá lẻ', () => {
   it('cờ TẮT (mặc định): NotFound, không đọc khách, ví hay sản phẩm', async () => {
