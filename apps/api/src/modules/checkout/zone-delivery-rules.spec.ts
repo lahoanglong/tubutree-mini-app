@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { foodCutoffCountdown, foodDeliveryFor, isHcmAddress, productZoneFlags, zoneDeliveryNotes, zoneHcmOnlyMessage, zonesInCart } from '@tubutree/shared-types';
+import { foodCutoffCountdown, foodDeliveryFor, isHcmAddress, productZoneFlags, zoneDeliveryNotes, zoneHcmOnlyMessage, zoneScopeNote, zonesInCart } from '@tubutree/shared-types';
 import { assertZoneHcmOnly, loadZoneHcmPolicy, zoneLinesOfOrder } from './zone-delivery-rules';
 import { ZONE_JSON_RULES } from '../catalog/zone-storefronts';
 
@@ -301,5 +301,17 @@ describe('foodCutoffCountdown (đếm ngược giờ chốt 21:00 theo giờ Vi�
 
   it('zoneDeliveryNotes dùng chữ đếm ngược khi có `now`', () => {
     expect(zoneDeliveryNotes(['food'], { now: new Date('2026-12-09T11:45:00Z') })[1]).toBe('Thực phẩm: Đặt trong 2h15p nữa để giao ngày mai (10/12) · chốt 21:00');
+  });
+});
+
+describe('zoneScopeNote', () => {
+  it('khu tắt (không có khu nào) thì không có dòng nào: không lộ tên khu đang tắt', () => {
+    expect(zoneScopeNote([])).toBeNull();
+  });
+
+  it('nêu đúng khu bật, ranh giới TP.HCM cũ gồm TP. Thủ Đức, không kể quận nào khác', () => {
+    expect(zoneScopeNote(['food'])).toBe('Thực phẩm Chợ Deli chỉ giao TP.HCM (địa giới cũ, gồm TP. Thủ Đức).');
+    expect(zoneScopeNote(['food', 'flower'])).toBe('Thực phẩm Chợ Deli và Hoa tươi La Vie Est Belle chỉ giao TP.HCM (địa giới cũ, gồm TP. Thủ Đức).');
+    expect(zoneScopeNote(['flower'])).not.toMatch(/Quận|Q\.\d|Huyện|Bình Dương/);
   });
 });

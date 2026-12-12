@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expiringRedeemCta, loyaltyOffersRow, memberCardOfflineHint, pointsEmptyGuide } from './loyalty-page';
+import { expiringRedeemCta, loyaltyOffersRow, memberCardOfflineHint, orderPointsLinks, offersEmptyLinks, pointsEmptyGuide } from './loyalty-page';
 
 describe('loyaltyOffersRow — một dòng từ Điểm Xanh sang hub Ưu đãi', () => {
   it('đích là tab Đổi quà của hub trên từng nền', () => {
@@ -86,5 +86,26 @@ describe('pointsEmptyGuide', () => {
     const g = pointsEmptyGuide(false);
     expect(g.lines).toHaveLength(1);
     expect(g.lines.join(' ')).not.toMatch(/quét/i);
+  });
+});
+
+describe('orderPointsLinks', () => {
+  it('đơn không có điểm: không có lối dẫn', () => {
+    expect(orderPointsLinks(false, true)).toBeNull();
+  });
+  it('cờ sàn tắt: chỉ ví', () => {
+    expect(orderPointsLinks(true, false)).toEqual({ wallet: 'Xem ví Điểm Xanh', scan: null });
+  });
+  it('cờ sàn bật: có cả quét mã', () => {
+    expect(orderPointsLinks(true, true)?.scan).toBe('Quét mã đơn sàn');
+  });
+});
+
+describe('offersEmptyLinks', () => {
+  it('cờ sàn tắt: chỉ bán chạy', () => {
+    expect(offersEmptyLinks(false)).toEqual({ best: 'Xem sản phẩm bán chạy', scan: null });
+  });
+  it('cờ sàn bật: thêm quét mã', () => {
+    expect(offersEmptyLinks(true).scan).toBe('Quét mã đơn sàn');
   });
 });

@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   eta: null as null | { minDays: number; maxDays: number },
   refillFirstEnabled: false,
   reviewGreenCorner: undefined as unknown,
+  loyalty: undefined as unknown,
   landing: { enabled: false, pairs: [] } as unknown,
   paths: [] as string[],
 }));
@@ -31,7 +32,7 @@ vi.mock('@/lib/core-http', () => ({
       if (path !== '/config/public') throw new Error(`chưa mock ${path}`);
       if (mocks.configPending) return new Promise(() => undefined);
       if (mocks.support instanceof Error) throw mocks.support;
-      return { support: mocks.support, shippingEta: mocks.eta, refillFirstEnabled: mocks.refillFirstEnabled, reviewGreenCorner: mocks.reviewGreenCorner };
+      return { support: mocks.support, shippingEta: mocks.eta, refillFirstEnabled: mocks.refillFirstEnabled, reviewGreenCorner: mocks.reviewGreenCorner, loyalty: mocks.loyalty };
     },
     post: async () => ({ recorded: true }),
   },
@@ -220,6 +221,27 @@ describe('/tai-khoan/don-hang/[code] — chi tiết đơn và thanh toán lại'
     mocks.order = { ...LEGACY, discount: 80000, pointsUsed: 500 };
     const { container } = await mount();
     expect(rowOf(container, 'Giảm giá (gồm Điểm Xanh)')?.textContent).toContain('-80.000đ');
+  });
+
+  it('đơn có điểm: lối dẫn Ví Điểm Xanh, quét mã đơn sàn chỉ khi cờ bật, vùng chạm >= 44px', async () => {
+    mocks.order = { ...structuredClone(ORDER), pointsEarned: 35 };
+    mocks.loyalty = undefined;
+    const off = await mount();
+    const links = [...off.container.querySelectorAll('[data-testid="order-points-links"] a')];
+    expect(links.map((a) => a.textContent)).toEqual(['Xem ví Điểm Xanh']);
+    expect(links[0]!.getAttribute('href')).toBe('/tai-khoan/diem-xanh');
+    expect(links[0]!.className).toContain('min-h-11');
+    off.unmount();
+    mocks.loyalty = { marketplaceClaimEnabled: true };
+    const on = await mount();
+    expect([...on.container.querySelectorAll('[data-testid="order-points-links"] a')].map((a) => a.getAttribute('href'))).toEqual(['/tai-khoan/diem-xanh', '/quet-ma']);
+    mocks.loyalty = undefined;
+  });
+
+  it('đơn không có điểm: không có lối dẫn điểm', async () => {
+    mocks.order = { ...structuredClone(ORDER), pointsEarned: 0 };
+    const { container } = await mount();
+    expect(container.querySelector('[data-testid="order-points-links"]')).toBeNull();
   });
 
   it('đơn cũ không dùng điểm: một dòng "Giảm giá"', async () => {
