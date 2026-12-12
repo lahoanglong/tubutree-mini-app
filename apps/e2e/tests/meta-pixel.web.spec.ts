@@ -16,6 +16,14 @@ const FAKE_FBEVENTS = `
     };
     (f.queue || []).forEach(function (q) { f.callMethod.apply(f, Array.prototype.slice.call(q)); });
     f.queue = [];
+    if (f.disablePushState !== true && 'pushState' in history) {
+      var push = history.pushState;
+      history.pushState = function () {
+        var r = push.apply(history, arguments);
+        fetch('https://www.facebook.com/tr?id=' + window.__fbId + '&ev=PageView&dl=' + encodeURIComponent(location.href), { mode: 'no-cors' }).catch(function () {});
+        return r;
+      };
+    }
   })();
 `;
 
@@ -49,6 +57,29 @@ test.describe('Meta Pixel (R57)', () => {
     expect(calls.slice(0, 2)).toEqual([['set', 'autoConfig', false, PIXEL_ID], ['init', PIXEL_ID]]);
     expect(JSON.stringify(calls)).not.toMatch(/phone|email|address|@/i);
     expect(await page.locator('noscript img[src*="facebook.com"]').count()).toBe(0);
+  });
+
+  test('đổi trang sau khi pixel chạy: fbevents.js không tự gửi PageView (không lộ /don/<mã>#k=…)', async ({ page, api }, testInfo) => {
+    test.skip(testInfo.project.name === 'Web Admin', 'Chỉ khách');
+    mockHub(api, PIXEL_ID);
+    const fbRequests: string[] = [];
+    await page.route(/connect\.facebook\.net\/.*fbevents\.js/, (route) => route.fulfill({ contentType: 'application/javascript', body: FAKE_FBEVENTS }));
+    await page.route(/www\.facebook\.com\/tr/, (route) => {
+      fbRequests.push(route.request().url());
+      return route.fulfill({ status: 204, body: '' });
+    });
+    await page.goto('/san-pham');
+    await expect.poll(() => fbRequests.filter((u) => u.includes('ev=PageView')).length).toBeGreaterThan(0);
+    const before = fbRequests.length;
+    await page.evaluate(() => history.pushState({}, '', '/don/TT123#k=khoa-bi-mat'));
+    await page.waitForTimeout(500);
+    expect(fbRequests.length).toBe(before);
+    expect(fbRequests.join(' ')).not.toMatch(/khoa-bi-mat|TT123/);
+    const flags = await page.evaluate(() => {
+      const f = window.fbq as unknown as { disablePushState?: boolean; allowDuplicatePageViews?: boolean };
+      return [f.disablePushState, f.allowDuplicatePageViews];
+    });
+    expect(flags).toEqual([true, true]);
   });
 
   test('địa chỉ có tham số riêng tư (?ref=): không gửi gì tới Facebook', async ({ page, api }, testInfo) => {

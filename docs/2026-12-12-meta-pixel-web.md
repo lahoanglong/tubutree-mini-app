@@ -15,6 +15,7 @@ Pixel: **Tubu Tree Web**, ID `1689967375869335` (ID công khai, không phải b�
 ## Trang và địa chỉ được đo
 - Chỉ trang công khai (trang chủ, /san-pham, sản phẩm, giỏ, /thanh-toan, cẩm nang, chiến dịch, chính sách…). Danh sách ở `apps/web/src/lib/meta-pixel-policy.ts`.
 - Trang mang mã đơn hay dữ liệu riêng (`/don/…`, `/thanh-toan/chuyen-khoan/…`, `/tai-khoan/…`, `/moi/…`, `/dang-nhap`, `/admin`…) không gửi gì.
+- PageView chỉ do mã của web gửi (sau khi lọc trang). `startMetaPixel` đặt `fbq.disablePushState = true` và `fbq.allowDuplicatePageViews = true` trước `init`, nên `fbevents.js` không bọc `history.pushState` và không tự gửi PageView kèm URL đầy đủ (cả phần `#`) khi Next.js đổi trang. Thiếu hai cờ này thì `/don/<mã>#k=<khoá>` lọt sang Meta (review R61, B1). Test: `meta-pixel.spec.ts` (hai cờ) và e2e "đổi trang sau khi pixel chạy".
 - Địa chỉ có tham số ngoài `utm_*`, `fbclid`, `gclid` (ví dụ `?ref=`, `?q=`) thì trang đó không gửi gì.
 - Vào web từ một trang giới thiệu riêng tư hay có tham số lạ thì pixel không nạp ở lượt mở đó.
 - Purchase gửi ngay lúc đặt thành công, khi khách còn ở `/thanh-toan` (địa chỉ sạch), không chờ sang trang đơn.

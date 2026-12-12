@@ -22,6 +22,9 @@ export function startMetaPixel(id: string): boolean {
   (fbq as unknown as { queue: unknown[] }).queue = q;
   w.fbq = fbq;
   if (!w._fbq) w._fbq = fbq;
+  // Không để fbevents.js bọc history.pushState: nó tự gửi PageView kèm URL đầy đủ (cả phần #) ở mọi trang, kể cả trang riêng tư. PageView do `metaPageView` gửi, có lọc trang.
+  fbq.disablePushState = true;
+  fbq.allowDuplicatePageViews = true;
   (fbq as unknown as (...a: unknown[]) => void)('set', 'autoConfig', false, id);
   (fbq as unknown as (...a: unknown[]) => void)('init', id);
   const load = () => {
