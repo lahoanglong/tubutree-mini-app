@@ -19,6 +19,7 @@ export function ArticleCard({ article: a, compact = false, featured = false, pri
       src={cover}
       alt=""
       loading={priority ? 'eager' : 'lazy'}
+      fetchPriority={priority ? 'high' : undefined}
       decoding="async"
       style={{ display: 'block', width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 'var(--radius-media)', background: 'var(--color-bg-media)' }}
     />
