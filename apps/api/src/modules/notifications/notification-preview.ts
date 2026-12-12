@@ -24,6 +24,7 @@ export const SAMPLE_VALUES: Readonly<Record<string, string>> = {
   debt: '120',
   debt_note: ' (120 điểm chưa thu được vì số dư thiếu)',
   detail: 'chi tiết mẫu',
+  oldest: '10/12/2026',
   discount: '10%',
   due_date: '10/12/2026',
   error: 'lỗi mẫu',

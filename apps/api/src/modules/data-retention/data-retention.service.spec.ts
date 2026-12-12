@@ -138,7 +138,7 @@ describe('DataRetentionService (C-046)', () => {
   it('ảnh đơn tích điểm (R52): bỏ ảnh 7 ngày sau khi nhân viên đã quyết (giữ điểm, cộng, từ chối), giữ dòng; yêu cầu chờ duyệt không đụng', async () => {
     const { svc, prisma } = make();
     await svc.runAll({ now: NOW, pauseMs: 0 });
-    const c = call(prisma, 9);
+    const c = call(prisma, 10);
     const sql = [...c.strings, ...c.values.map((v) => (v as { sql?: string }).sql ?? '')].join(' ');
     expect(sql).toContain('UPDATE');
     expect(sql).not.toContain('DELETE');
@@ -223,7 +223,7 @@ describe('DataRetentionService (C-046)', () => {
     const res = await svc.runAll({ now: NOW, batchSize: 3, pauseMs: 0 });
     expect(res).toMatchObject({ truncated: false });
     expect((res as { deleted: Record<string, number> }).deleted.analytics_events).toBe(7);
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(3 + 14);
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(3 + 15);
     expect(call(prisma, 0).values).toContain(3);
   });
 
@@ -231,7 +231,7 @@ describe('DataRetentionService (C-046)', () => {
     const { svc, prisma } = make({ batchCounts: [3, 3, 3, 3] });
     const res = await svc.runAll({ now: NOW, batchSize: 3, pauseMs: 0, maxRunMs: -1 });
     expect(res).toMatchObject({ truncated: true });
-    expect(prisma.$executeRaw.mock.calls.length).toBeLessThan(16);
+    expect(prisma.$executeRaw.mock.calls.length).toBeLessThan(17);
   });
 
   it('bảng tồn đọng vô hạn không nuốt hết ngân sách thời gian của các bảng sau', async () => {
@@ -261,7 +261,7 @@ describe('DataRetentionService (C-046)', () => {
     const { svc, prisma } = make();
     prisma.$executeRaw.mockRejectedValueOnce(new Error('boom'));
     const res = await svc.runAll({ now: NOW, pauseMs: 0 });
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1 + 13);
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1 + 14);
     expect((res as { deleted: Record<string, number> }).deleted).not.toHaveProperty('analytics_events');
     expect((res as { deleted: Record<string, number> }).deleted).toHaveProperty('refresh_tokens');
   });

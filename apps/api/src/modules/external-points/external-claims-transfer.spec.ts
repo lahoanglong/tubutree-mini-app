@@ -1,4 +1,4 @@
-import { HttpException } from '@nestjs/common';
+import { BadRequestException, HttpException } from '@nestjs/common';
 import { CONTEST_REVIEW_REASON, CONTESTED_RESULT } from './external-claim.rules';
 
 const reverseCreditedClaimTx = jest.fn();
@@ -13,7 +13,6 @@ jest.mock('../loyalty/points-ledger', () => ({
   applyPointsDelta: (...a: unknown[]) => applyPointsDelta(...a),
 }));
 
-// eslint-disable-next-line import/first
 import { ExternalClaimsAdminService } from './external-claims-admin.service';
 
 const NOW = new Date('2026-12-12T03:00:00.000Z');
@@ -90,7 +89,7 @@ describe('R52: ExternalClaimsAdminService.transfer (chuyển điểm sang ngư�
   });
   it('duyệt sau chuyển bị chặn (trần tháng, tự duyệt...): vẫn chuyển, claim ở REVIEW kèm lý do', async () => {
     const b = build(claim(), contest());
-    b.approve.mockRejectedValue(new Error('Vượt trần điểm tháng'));
+    b.approve.mockRejectedValue(new BadRequestException('Vượt trần điểm tháng'));
     expect(await b.svc.transfer('c1', 'a1', CSKH, NOW)).toMatchObject({ state: 'REVIEW', message: expect.stringContaining('Vượt trần điểm tháng') });
   });
   it('claim đã cộng: CSKH không chuyển được (chỉ ADMIN), không thu hồi gì', async () => {

@@ -172,6 +172,7 @@ export const VARIABLE_LABELS: Readonly<Record<string, string>> = {
   deadline: 'hạn chót',
   dealer: 'tên đại lý',
   detail: 'chi tiết',
+  oldest: 'ngày của việc chờ lâu nhất',
   discount: 'mức giảm',
   cleared: 'tổng công nợ được giảm',
   due_date: 'hạn thanh toán',

@@ -1,5 +1,5 @@
 import { claimNoticeKey } from './claim-notice-key';
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, type ExternalClaimState } from '@prisma/client';
 import type {
   AdminExternalAttemptListResponse,
@@ -36,6 +36,7 @@ import { loadChatConfig, loadStaffMap } from './external-chat.config';
 import { MIN_NOTE_CHARS, noteContentLength, stripInvisible } from './external-claim-note';
 import { isSameAsPancakeCreator, phoneVerifiedFresh, STALE_APPROVE_MARK } from './external-chat.rules';
 import { canonicalUserId, claimIntroducers, recordClaimEvent } from './external-claim-audit';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { lockOrderThenClaim, reverseCreditedClaim, reverseCreditedClaimTx, voidNoticeDetail, type VoidNoticeReason } from './external-claim-status';
 import { applyPointsDelta } from '../loyalty/points-ledger';
 import { pointsExpiryFrom } from '../loyalty/points-expiry-date';
@@ -769,21 +770,21 @@ export class ExternalClaimsAdminService {
     if (out.prevOwner) {
       await this.notifications
         .notify(out.prevOwner, 'EXTERNAL_POINTS_VOIDED', { code: masked, detail }, { dedupeKey: `ext-transfer-out:${claimId}:${attemptId}` })
-        .catch((e: unknown) => this.logger.warn(`Gửi tin chuyển điểm (người trước) lỗi claim=${claimId}: ${e instanceof Error ? e.message : e}`));
+        .catch((e: unknown) => this.logger.warn(`Gửi tin chuyển điểm (người trước) lỗi claim=${claimId}: ${safeErrorText(e)}`));
     } else if (out.prevPhone) {
       await this.notifications.forwardPointsByPhone(out.prevPhone, 'EXTERNAL_POINTS_VOIDED', { code: masked, detail }, { dedupeKey: `ext-transfer-out:${claimId}:${attemptId}` });
     }
     if (out.kind === 'CREDITED') {
       await this.notifications
         .notify(out.newOwner!, 'EXTERNAL_POINTS_CREDITED', { points: formatPoints(out.points), code: masked }, { dedupeKey: `ext-transfer-in:${claimId}:${attemptId}` })
-        .catch((e: unknown) => this.logger.warn(`Gửi tin chuyển điểm (người mới) lỗi claim=${claimId}: ${e instanceof Error ? e.message : e}`));
+        .catch((e: unknown) => this.logger.warn(`Gửi tin chuyển điểm (người mới) lỗi claim=${claimId}: ${safeErrorText(e)}`));
       return { id: claimId, state: 'CREDITED', reversedPoints: out.reversed, message: `Đã chuyển ${formatPoints(out.points)} điểm sang người nhận đúng, thu hồi ${formatPoints(out.reversed)} điểm của người trước.` };
     }
     try {
       await this.approve(claimId, actor.id, now, undefined, { eventNote: 'Duyệt ngay sau khi chuyển người nhận' });
       return { id: claimId, state: 'PENDING', message: 'Đã chuyển sang người nhận đúng và duyệt: điểm chờ cộng theo đơn.' };
     } catch (e) {
-      const why = e instanceof Error ? e.message : 'không duyệt được';
+      const why = e instanceof HttpException ? e.message : 'không duyệt được';
       return { id: claimId, state: 'REVIEW', message: `Đã chuyển sang người nhận đúng nhưng chưa duyệt được (${why}). Claim ở lại Đang kiểm duyệt.` };
     }
   }

@@ -13,6 +13,8 @@ const SRC_ROOT = join(__dirname, '..', '..');
 
 const ALLOWED: Record<string, string> = {
   'modules/external-points/external-claim-release.ts': 'cộng điểm claim đơn sàn khi hết hạn chờ',
+  'modules/external-points/external-claims-admin.service.ts': 'chuyển điểm claim đã cộng sang người nhận đúng (R52): thu hồi lô người trước, cộng lô người mới',
+  'modules/external-points/external-photo-claim.service.ts': 'duyệt ảnh đơn (R52): cộng điểm vào lô MARKETPLACE, một dòng sổ cho mỗi yêu cầu',
   'modules/external-points/external-claim-status.ts': 'đảo claim đã cộng về đúng lô của dòng cộng',
   'modules/checkout/checkout.service.ts': 'trừ điểm sàn lúc đặt đơn (và khách vãng lai số dư 0)',
   'modules/checkout/checkout-split.ts': 'chia phần điểm sàn theo từng đơn của lần đặt bị tách',

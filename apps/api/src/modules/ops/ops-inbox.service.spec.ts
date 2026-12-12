@@ -1,4 +1,5 @@
 import { OpsInboxService } from './ops-inbox.service';
+import { partialRefundWhere, reviewQueueWhere } from '../external-points/external-points-attention';
 import { UNCATEGORIZED_ON_SALE_WHERE } from '../catalog/public-product';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { MerchantFulfilmentService } from '../merchant/merchant-fulfilment.service';
@@ -34,8 +35,11 @@ const build = (
   const dealerClaimCount = jest.fn((args: { where: { status: string } }) =>
     Promise.resolve(args.where.status === 'APPROVED' ? (over.dealerToPay ?? 0) : args.where.status === 'PENDING' ? (over.dealerPending ?? 0) : 0),
   );
-  const extClaimCount = jest.fn((args: { where: { state: string; reviewReason?: unknown; OR?: unknown } }) =>
-    Promise.resolve(args.where.state === 'REVIEW' ? (over.extReview ?? 0) : args.where.reviewReason ? (over.extPartial ?? 0) : args.where.OR ? (over.extStuck ?? 0) : (over.extClosed ?? 0)),
+  // R52: hàng "Đang kiểm duyệt" nay là OR [REVIEW, đã cộng + tranh chấp]; hàng "kẹt" cũng là OR nhưng bắt đầu bằng điều kiện state PENDING/…, nên nhận ra theo phần tử đầu.
+  const extClaimCount = jest.fn((args: { where: { state?: string; reviewReason?: unknown; OR?: Array<{ state?: string }> } }) =>
+    Promise.resolve(
+      args.where.OR?.[0]?.state === 'REVIEW' ? (over.extReview ?? 0) : args.where.reviewReason ? (over.extPartial ?? 0) : args.where.OR ? (over.extStuck ?? 0) : (over.extClosed ?? 0),
+    ),
   );
   const extAttemptCount = jest.fn().mockResolvedValue(over.extAttempts ?? 0);
   const wasteReqCount = jest.fn().mockResolvedValue(0);
@@ -231,9 +235,9 @@ describe('OpsInboxService — externalPoints', () => {
     const res = await svc.counts({ role: 'ADMIN' }, new Date('2026-10-20T00:00:00.000Z'));
 
     expect(res.items.find((i) => i.key === 'externalPoints')?.count).toBe(15);
-    expect(extClaimCount).toHaveBeenCalledWith({ where: { state: 'REVIEW' } });
+    expect(extClaimCount).toHaveBeenCalledWith({ where: reviewQueueWhere });
     expect(extClaimCount).toHaveBeenCalledWith({ where: { state: 'CREDITED', externalOrder: { status: { in: ['CANCELLED', 'RETURNED', 'DELETED'] } } } });
-    expect(extClaimCount).toHaveBeenCalledWith({ where: { state: 'CREDITED', reviewReason: { not: null } } });
+    expect(extClaimCount).toHaveBeenCalledWith({ where: partialRefundWhere });
     expect(extAttemptCount).toHaveBeenCalledWith({
       where: {
         result: 'UNMATCHED',
