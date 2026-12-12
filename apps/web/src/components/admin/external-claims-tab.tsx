@@ -69,7 +69,7 @@ import { BTN_SECONDARY, BTN_XS_DANGER, BTN_XS_PRIMARY, BTN_XS_SECONDARY, DlRow, 
 type Who = ClaimActor;
 
 /** Pill lọc nhanh claim `REVIEW` (đơn bị giữ: vượt ngưỡng tiền, lệch SĐT...). */
-const REVIEW_PILL_LABEL = 'Cần kiểm tra';
+const REVIEW_PILL_LABEL = 'Đang kiểm duyệt';
 
 /** Kết quả thao tác ở cấp danh sách: dòng có thể rời bộ lọc sau khi tải lại, lời báo đặt trong dòng sẽ mất theo. */
 type Outcome = { ok: boolean; text: string } | null;
@@ -128,7 +128,7 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
   const flagOff = isAdmin && flag.isSuccess && configValue<unknown>(flag.data, 'loyalty.marketplace_claim_enabled', false) !== true;
   // Khối lần gửi mã nằm dưới danh sách yêu cầu và hàng chip: cuộn khi những phần đó đã tải xong, kẻo chúng đẩy khối xuống ngoài màn hình.
   const settled = !claims.isLoading && !inbox.isLoading && !flag.isLoading;
-  // Số "Cần kiểm tra": hộp việc đếm đúng `state=REVIEW`; Kế toán không có hộp việc nên lấy tổng của danh sách khi đang xem đúng bộ lọc đó.
+  // Số "Đang kiểm duyệt": hộp việc đếm đúng `state=REVIEW`; Kế toán không có hộp việc nên lấy tổng của danh sách khi đang xem đúng bộ lọc đó.
   const reviewActive = state === 'REVIEW' && !attention;
   const reviewCount = parts?.review ?? (reviewActive && !q && claims.isSuccess ? total : undefined);
   const openReview = () => {

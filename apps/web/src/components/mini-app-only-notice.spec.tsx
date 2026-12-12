@@ -1,10 +1,25 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({ live: true }));
+vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => ({ isLoaded: true, miniappLiveEnabled: mocks.live }) }));
 import { MiniAppOnlyNotice } from './mini-app-only-notice';
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  mocks.live = true;
+});
+
 
 describe('MiniAppOnlyNotice', () => {
+  it('Mini App chưa Live (cờ miniapp.live_enabled tắt): vẫn nói rõ, không có nút mở Zalo', () => {
+    mocks.live = false;
+    const html = renderToStaticMarkup(<MiniAppOnlyNotice path="/doi-rac/quay" />);
+    expect(html).toContain('Tính năng này cần mở Tubu Tree trên Zalo.');
+    expect(html).not.toContain('zalo.me/s/');
+    expect(html).not.toContain('Mở trên Zalo');
+  });
+
   it('nói rõ cần mở trên Zalo và có nút dẫn tới đúng màn Mini App', () => {
     vi.stubEnv('NEXT_PUBLIC_ZALO_MINIAPP_ID', '123');
     const html = renderToStaticMarkup(<MiniAppOnlyNotice path="/doi-rac/quay" />);

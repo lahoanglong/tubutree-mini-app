@@ -141,6 +141,15 @@ export const MARKETPLACE_CLAIM_WEB_COPY = {
   phoneAlt: 'Hoặc xác minh số trên Zalo để cộng điểm tự động',
   phoneCta: 'Xác minh số trên Zalo',
   notVerified: 'Đơn này cần SĐT đã xác minh qua Zalo để ghép.',
+  // r49: quét không cần đăng nhập.
+  guestPhoneTitle: 'Số điện thoại đặt hàng trên sàn',
+  guestPhoneHint: 'Nhập số điện thoại bạn dùng khi mua, rồi quét hoặc nhập mã vận đơn. Không cần đăng nhập.',
+  guestNotChecked: 'Chưa đối chiếu được số này với đơn. Bạn đăng nhập để Tubu Tree kiểm tra giúp nhé.',
+  guestLoginOptional: 'Đăng nhập để xem Ví Điểm Xanh',
+  guestHome: 'Tiếp tục mua sắm',
+  guestFollowOa: 'Quan tâm OA để nhận tin',
+  guestFollowOaHint: 'Tubu Tree sẽ báo kết quả đơn này qua Zalo khi bạn quan tâm OA.',
+  guestLater: 'Chưa ghi nhận đơn này. Bạn quét lại mã khi có phiếu giao hàng và nhập 4 số cuối nhé.',
   rateLimited: 'Bạn gửi hơi nhanh. Chờ 1 phút rồi thử lại nhé.',
   historyTitle: 'Lịch sử tích điểm đơn sàn',
 } as const;
@@ -187,6 +196,7 @@ export function isPastMilestone(r: Pick<SubmitExternalClaimResponse, 'status' | 
 
 /** Câu chính của thẻ kết quả sau khi gửi mã, theo trạng thái API trả. */
 export function claimResultDetail(r: SubmitExternalClaimResponse, fmtDate: (iso: string) => string, now: number = Date.now()): string {
+  if (r.test) return r.message;
   if (r.status === 'SEARCHING') return MARKETPLACE_CLAIM_COPY.resultSearching;
   if (r.status === 'CLAIMED_BY_OTHER') return MARKETPLACE_CLAIM_COPY.resultClaimedByOther;
   if (r.status === 'REVIEW') return MARKETPLACE_CLAIM_COPY.resultReview;

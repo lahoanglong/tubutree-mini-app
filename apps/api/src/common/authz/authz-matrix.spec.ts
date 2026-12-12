@@ -113,6 +113,7 @@ const PUBLIC_ROUTES = [
   'POST /csp-report',
   'POST /events/web',
   'POST /events/web/beacon',
+  'POST /external-points/guest-claims',
   'POST /game/album/review/start',
   'POST /game/album/review/submit',
   'POST /game/arcade-start',

@@ -21,7 +21,8 @@ export function isMssPointsTemplate(code: string): code is MssPointsTemplate {
 export const MSS_POINTS_EVENT_BRIDGE = Symbol('MSS_POINTS_EVENT_BRIDGE');
 
 export interface MssPointsEventInput {
-  userId: string;
+  /** Vắng với tin gửi theo SĐT cho khách chưa có tài khoản (tích điểm không đăng nhập, r49). */
+  userId?: string | null;
   /** SĐT tài khoản (đã đọc trong notify). Không có thì không gửi. */
   phone: string | null | undefined;
   /** `users.phoneVerifiedAt` có giá trị: số đã xác minh (Zalo/OTP). Không thì là số khách tự gõ trên web, gửi `checkout_contact`. */

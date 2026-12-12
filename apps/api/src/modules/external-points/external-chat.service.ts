@@ -2,6 +2,7 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { linkScanClaimsByPhone, linkWaitingScanClaims, lapseExpiredScanClaims } from './external-scan-link';
 import { backfillChatClaims, lapseExpiredChatClaims, linkClaimsByPhone, linkWaitingClaims, type LinkableUser, type LinkResult } from './external-chat.claim';
 
 /**
@@ -20,7 +21,10 @@ export class ExternalChatService {
 
   /** Liên kết claim chat đang chờ của SĐT (đã xác minh) với thành viên vừa đăng nhập. Cờ tắt hoặc không có claim chờ thì gần như không tốn gì. */
   async linkByPhone(user: LinkableUser): Promise<LinkResult> {
-    return linkClaimsByPhone(this.prisma, { config: this.config, notifier: this.notifications }, user);
+    const deps = { config: this.config, notifier: this.notifications };
+    // r49: claim tích điểm không đăng nhập (đơn sàn) của cùng SĐT gắn vào đây luôn; lỗi (không ném) không ảnh hưởng claim chat.
+    await linkScanClaimsByPhone(this.prisma, deps, user);
+    return linkClaimsByPhone(this.prisma, deps, user);
   }
 
   /** Mỗi 30 phút: liên kết bù, tạo claim bù cho đơn nạp lúc cờ tắt, rồi cho claim quá hạn giữ hết hiệu lực. */
@@ -31,6 +35,8 @@ export class ExternalChatService {
       result.created = await backfillChatClaims(this.prisma, deps, now);
       result.linked = await linkWaitingClaims(this.prisma, deps, now);
       result.lapsed = await lapseExpiredChatClaims(this.prisma, this.config, now);
+      result.linked += await linkWaitingScanClaims(this.prisma, deps, now);
+      result.lapsed += await lapseExpiredScanClaims(this.prisma, this.config, now);
     } catch (err) {
       this.logger.error(`Quét điểm đơn chat lỗi: ${err instanceof Error ? err.message : err}`);
     }

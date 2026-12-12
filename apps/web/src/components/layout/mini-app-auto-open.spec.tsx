@@ -17,7 +17,7 @@ import {
 } from '@/lib/mini-app-auto-open';
 
 const mocks = vi.hoisted(() => ({
-  cfg: { isLoaded: true, mobileMiniappRedirectEnabled: true } as Record<string, unknown>,
+  cfg: { isLoaded: true, mobileMiniappRedirectEnabled: true, miniappLiveEnabled: true } as Record<string, unknown>,
   pathname: '/',
   track: vi.fn(),
   assign: vi.fn(),
@@ -65,7 +65,7 @@ const setVisibility = (v: 'visible' | 'hidden') => Object.defineProperty(documen
 
 beforeEach(() => {
   vi.useFakeTimers();
-  mocks.cfg = { isLoaded: true, mobileMiniappRedirectEnabled: true };
+  mocks.cfg = { isLoaded: true, mobileMiniappRedirectEnabled: true, miniappLiveEnabled: true };
   mocks.pathname = '/';
   mocks.track.mockReset();
   mocks.assign.mockReset();
@@ -96,8 +96,8 @@ afterEach(() => {
 });
 
 describe('MiniAppAutoOpen — tự mở Mini App trên web điện thoại (W42)', () => {
-  it('cờ tắt hay chưa xác nhận: không vẽ gì, không cookie, không chuyển trang', () => {
-    for (const cfg of [{ isLoaded: true, mobileMiniappRedirectEnabled: false }, { isLoaded: false, mobileMiniappRedirectEnabled: true }, { isLoaded: true }]) {
+  it('cờ tắt, Mini App chưa Live (miniapp.live_enabled tắt hay thiếu) hay chưa xác nhận: không vẽ gì, không cookie, không chuyển trang', () => {
+    for (const cfg of [{ isLoaded: true, mobileMiniappRedirectEnabled: false }, { isLoaded: true, mobileMiniappRedirectEnabled: true }, { isLoaded: true, mobileMiniappRedirectEnabled: true, miniappLiveEnabled: false }, { isLoaded: false, mobileMiniappRedirectEnabled: true, miniappLiveEnabled: true }, { isLoaded: true }]) {
       mocks.cfg = cfg;
       const c = mount();
       advance(10_000);

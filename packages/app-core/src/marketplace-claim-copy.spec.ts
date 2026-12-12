@@ -107,6 +107,7 @@ describe('claimStateView / claimDetail / claimResultDetail (Mini và web cùng l
     expect(claimResultDetail({ ...r, status: 'SEARCHING', expectedCreditAt: null }, fmt, now)).toBe(MARKETPLACE_CLAIM_COPY.resultSearching);
     expect(claimResultDetail({ ...r, status: 'CLAIMED_BY_OTHER', expectedCreditAt: null }, fmt, now)).toBe(MARKETPLACE_CLAIM_COPY.resultClaimedByOther);
     expect(claimResultDetail({ ...r, status: 'REVIEW', expectedCreditAt: null }, fmt, now)).toBe(MARKETPLACE_CLAIM_COPY.resultReview);
+    expect(claimResultDetail({ ...r, status: 'REVIEW', expectedCreditAt: null, message: 'lượt thử', test: true }, fmt, now)).toBe('lượt thử');
     expect(claimResultDetail({ ...r, status: 'CLAIMED', expectedCreditAt: '2026-11-20T00:00:00Z' }, fmt, now)).toBe('Đã cộng rồi');
     expect(claimResultDetail({ ...r, status: 'CLAIMED', expectedCreditAt: '2026-12-01T00:00:00Z' }, fmt, now)).toBe('Dự kiến cộng từ 2026-12-01');
     expect(claimResultDetail({ ...r, status: 'CLAIMED', expectedCreditAt: null }, fmt, now)).toBe(MARKETPLACE_CLAIM_COPY.resultAfterDelivery);

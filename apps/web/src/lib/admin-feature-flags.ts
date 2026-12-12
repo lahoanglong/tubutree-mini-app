@@ -173,6 +173,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Web điện thoại không tự chuyển sang Zalo nữa, kể cả dải mời mở Zalo ở đầu trang. Web nhận thay đổi trong tối đa 1 giờ.',
   },
   {
+    key: 'miniapp.live_enabled',
+    label: 'Mini App đã Live trên Zalo (hiện link mở Mini App trên web)',
+    description:
+      'Khi tắt, web ẩn mọi lối mở Tubu Tree trên Zalo: nút "Mở trên Zalo" ở trang đăng nhập, link quét mã ở trang Tích điểm đơn sàn, dải mời và tự mở Mini App trên điện thoại. Chỉ bật sau khi Zalo duyệt phát hành Mini App và chủ đồng ý.',
+    fallback: false,
+    onWarning: 'Web hiện lại các nút và link mở Tubu Tree trên Zalo. Nếu Mini App chưa Live, khách bấm sẽ gặp trang lỗi của Zalo. Web nhận thay đổi trong tối đa 1 giờ.',
+    offWarning: 'Web ẩn mọi lối mở Mini App trên Zalo. Web nhận thay đổi trong tối đa 1 giờ.',
+  },
+  {
     key: 'auth.zalo_link_public',
     label: 'Mời mọi khách Email xác minh bằng Zalo',
     description:

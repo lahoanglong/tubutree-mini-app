@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { smartPush } from '@/lib/root-link-guard';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -8,7 +9,7 @@ import { CheckCircle2, Clock, Info } from 'lucide-react';
 import type { SubmitExternalClaimResponse } from '@tubutree/shared-types';
 import { normalizeClaimCode } from '@tubutree/app-core/claim-code';
 import { saveContactPhone } from '@tubutree/app-core/api/account';
-import { externalClaimRejectCode, phoneConfirmPrompt, submitExternalClaim } from '@tubutree/app-core/api/external-points';
+import { externalClaimRejectCode, phoneConfirmPrompt, submitExternalClaim, submitGuestExternalClaim } from '@tubutree/app-core/api/external-points';
 import {
   MARKETPLACE_CLAIM_COPY as COPY,
   MARKETPLACE_CLAIM_WEB_COPY as WEB,
@@ -32,6 +33,7 @@ import { PostScanOffer } from '@/components/points/post-scan-offer-lazy';
 import { Field } from '@/components/ui/field';
 import { coreHttp } from '@/lib/core-http';
 import { actionErrorText } from '@/lib/error-text';
+import { zaloOaChatUrl } from '@/lib/platform-bridge';
 import { formatDate } from '@/lib/format-date';
 import { ui } from '@/lib/guest-ui';
 import { settleWithin } from '@/lib/settle-within';
@@ -79,13 +81,13 @@ function ResultCard({ result }: { result: SubmitExternalClaimResponse }) {
   const byOther = result.status === 'CLAIMED_BY_OTHER';
   const waiting = result.status === 'SEARCHING' || result.status === 'REVIEW';
   const pendingDays = usePublicConfig().loyalty?.externalPendingDays;
-  const showProgress = (result.status === 'CLAIMED' || result.status === 'REVIEW') && !past;
+  const showProgress = (result.status === 'CLAIMED' || result.status === 'REVIEW') && !past && !result.test;
   return (
     <Card variant="outline" padding={16} style={{ marginTop: 'var(--space-inline-md)' }}>
       <div role="status" data-testid="claim-result" className="flex gap-2.5">
         <Icon icon={byOther ? Info : waiting ? Clock : CheckCircle2} tone={waiting || byOther ? 'muted' : 'brand'} />
         <div className="min-w-0">
-          {result.status !== 'SEARCHING' && !byOther && (
+          {result.status !== 'SEARCHING' && !byOther && !result.test && (
             <Text variant="label" as="div">
               {COPY.resultClaimed(result.channel, result.maskedCode)}
             </Text>
@@ -109,6 +111,31 @@ function ResultCard({ result }: { result: SubmitExternalClaimResponse }) {
  * Nút chính sau khi gửi mã thành công: về Trang chủ mua sắm. Điểm của đơn vừa quét còn chờ nên nhãn chỉ nhắc số điểm khách đang có và dùng được
  * ngay (`usableShopPoints`, cùng luật màn thanh toán), chưa có thì "Dùng điểm mua lần sau" (w55-01).
  */
+function GuestShopNow({ loginHref }: { loginHref: string }) {
+  const router = useRouter();
+  const oaUrl = zaloOaChatUrl();
+  return (
+    <div data-testid="scan-shop-now" style={{ marginTop: 'var(--space-inline-md)' }}>
+      {oaUrl && (
+        <div className="mb-3" data-testid="guest-follow-oa">
+          <Text variant="body-sm" tone="secondary" as="p" style={{ marginBottom: 'var(--space-stack-xs)' }}>
+            {WEB.guestFollowOaHint}
+          </Text>
+          <a href={oaUrl} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-center rounded-xl border border-forest-700 text-sm font-medium text-forest-700">
+            {WEB.guestFollowOa}
+          </a>
+        </div>
+      )}
+      <Button fullWidth size="lg" onPress={() => smartPush(router, '/')}>
+        {WEB.guestHome}
+      </Button>
+      <Link href={loginHref} data-testid="guest-login-optional" className="mt-2 flex min-h-11 items-center justify-center text-center text-sm font-medium text-forest-700 underline underline-offset-2">
+        {WEB.guestLoginOptional}
+      </Link>
+    </div>
+  );
+}
+
 function ShopNowButton() {
   const router = useRouter();
   const loyaltyQ = useQuery(loyaltyQuery(coreHttp));
@@ -151,8 +178,20 @@ const errorBody = (e: unknown): unknown => (e as { body?: unknown } | null)?.bod
  * Đơn có SĐT người nhận khác SĐT tài khoản (PHONE_CONFIRM_REQUIRED): hộp hỏi 4 số cuối SĐT trên đơn rồi gửi lại đúng mã đó. Đóng hộp khi chưa
  * khớp (W59): không có claim nào được tạo, mã nằm ở lịch sử ("Chờ bạn nhập 4 số cuối") để khách quay lại nhập.
  */
-export function ClaimForm({ initialCode, codeParamRejected, verifyHref }: { initialCode: string; codeParamRejected: boolean; verifyHref: string }) {
+export function ClaimForm({
+  initialCode,
+  codeParamRejected,
+  verifyHref,
+  guest,
+}: {
+  initialCode: string;
+  codeParamRejected: boolean;
+  verifyHref: string | null;
+  /** r49: khách chưa đăng nhập: có ô SĐT, gửi qua `guest-claims`; `loginHref` là lối đăng nhập tuỳ chọn. */
+  guest?: { loginHref: string };
+}) {
   const qc = useQueryClient();
+  const [phone, setPhone] = useState('');
   const [code, setCode] = useState(initialCode);
   const [scanned, setScanned] = useState<string | null>(initialCode || null);
   const [manual, setManual] = useState(!!initialCode || codeParamRejected);
@@ -177,7 +216,10 @@ export function ClaimForm({ initialCode, codeParamRejected, verifyHref }: { init
   }, [result]);
 
   const submit = useMutation({
-    mutationFn: (v: { code: string; via: Via; last4?: string }) => submitExternalClaim(coreHttp, v.code, v.via, v.last4),
+    mutationFn: (v: { code: string; via: Via; last4?: string }) => {
+      if (!guest) return submitExternalClaim(coreHttp, v.code, v.via, v.last4);
+      return submitGuestExternalClaim(coreHttp, { code: v.code, phone: parseVnContactPhone(phone) ?? phone, via: v.via, last4: v.last4 });
+    },
     onSuccess: (r) => {
       setResult(r);
       setError(null);
@@ -209,7 +251,8 @@ export function ClaimForm({ initialCode, codeParamRejected, verifyHref }: { init
         return undefined;
       }
       setConfirm(null);
-      setError(claimErrorOf(e));
+      const mapped = claimErrorOf(e);
+      setError(guest && mapped.verify ? { text: WEB.guestNotChecked, verify: false } : mapped);
       // Giữ khoá tới khi lịch sử mới về (tối đa `settleWithin`), kẻo gửi lại đúng mã đó nhận đúng lời từ chối. Mất mạng, 429, 5xx nhả ngay.
       if (isStale(e)) return settleWithin(qc.invalidateQueries({ queryKey: ['external-claims'] }));
       return undefined;
@@ -219,6 +262,11 @@ export function ClaimForm({ initialCode, codeParamRejected, verifyHref }: { init
   const send = async (raw: string, via: Via, last4?: string) => {
     if (sending.current) return;
     const trimmed = raw.trim();
+    if (guest && !parseVnContactPhone(phone)) {
+      setManual(true);
+      setError({ text: phone.trim() === '' ? WEB.phoneEmpty : WEB.phoneInvalid, verify: false });
+      return;
+    }
     if (!trimmed) {
       setError({ text: COPY.emptyCode, verify: false });
       return;
@@ -257,7 +305,7 @@ export function ClaimForm({ initialCode, codeParamRejected, verifyHref }: { init
     setRestartKey((k) => k + 1);
   };
 
-  const shopNow = result != null && (result.status === 'CLAIMED' || result.status === 'REVIEW');
+  const shopNow = result != null && (result.status === 'CLAIMED' || result.status === 'REVIEW') && !result.test;
   const ready = scanned !== null || normalizeClaimCode(code) !== null;
 
   // Ẩn/hiện thẻ quét làm rơi focus (nút "Tích điểm" vừa bấm bị ẩn, nút "Quét đơn khác" bị gỡ): đưa focus tới kết quả, bấm quét tiếp thì về thẻ quét.
@@ -283,6 +331,28 @@ export function ClaimForm({ initialCode, codeParamRejected, verifyHref }: { init
               sendTyped();
             }}
           >
+            {guest && (
+              <div className="mb-3" data-testid="guest-phone">
+                <Field label={WEB.guestPhoneTitle}>
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    enterKeyHint="next"
+                    placeholder={WEB.phonePlaceholder}
+                    value={phone}
+                    onChange={(e) => {
+                      setPhone(e.target.value);
+                      if (error) setError(null);
+                    }}
+                    className={`${ui.field} tabular-nums`}
+                  />
+                </Field>
+                <Text variant="caption" tone="tertiary" as="div" style={{ marginTop: 'var(--space-stack-xs)' }}>
+                  {WEB.guestPhoneHint}
+                </Text>
+              </div>
+            )}
             <ClaimScanner
               primary={!ready && !shopNow}
               paused={confirm !== null || submit.isPending || shopNow}
@@ -330,7 +400,7 @@ export function ClaimForm({ initialCode, codeParamRejected, verifyHref }: { init
                 <Text variant="body-sm" tone="danger" as="div">
                   <span role="alert">{error.text}</span>
                 </Text>
-                {error.verify && (
+                {error.verify && verifyHref && (
                   <a href={verifyHref} className={`${ui.btnSecondary} mt-2 w-full`} data-testid="claim-verify-zalo">
                     {WEB.phoneCta}
                   </a>
@@ -350,8 +420,8 @@ export function ClaimForm({ initialCode, codeParamRejected, verifyHref }: { init
       <div ref={resultRef} tabIndex={-1} className="outline-none">
         {result && <ResultCard result={result} />}
       </div>
-      {shopNow && result && <PostScanOffer points={result.status === 'CLAIMED' ? result.points : null} />}
-      {shopNow && <ShopNowButton />}
+      {shopNow && result && !guest && <PostScanOffer points={result.status === 'CLAIMED' ? result.points : null} />}
+      {shopNow && (guest ? <GuestShopNow loginHref={guest.loginHref} /> : <ShopNowButton />)}
       {shopNow && <ScanAnotherLink onPress={scanAnother} />}
       <PhoneConfirmSheet
         open={confirm !== null}
@@ -366,7 +436,7 @@ export function ClaimForm({ initialCode, codeParamRejected, verifyHref }: { init
         onOther={scanAnother}
         onClose={() => {
           // Đóng hộp mà chưa khớp: lượt hỏi 4 số đã ghi ở máy chủ nên làm mới lịch sử để dòng "Chờ bạn nhập 4 số cuối" hiện ra.
-          setLater(confirm?.locked ? PHONE_CONFIRM_COPY.locked : PHONE_CONFIRM_COPY.later);
+          setLater(confirm?.locked ? PHONE_CONFIRM_COPY.locked : guest ? WEB.guestLater : PHONE_CONFIRM_COPY.later);
           setConfirm(null);
           void qc.invalidateQueries({ queryKey: ['external-claims'] });
         }}
@@ -380,7 +450,7 @@ export function ClaimForm({ initialCode, codeParamRejected, verifyHref }: { init
  * tiếp; đơn khớp số này (hoặc 4 số cuối đúng) thì chờ cộng như số Zalo (W59). Lối phụ: xác minh số trên Zalo. Lưu xong thì hồ sơ `['me']` có SĐT và màn
  * tự chuyển sang thẻ gửi mã.
  */
-export function PhoneEntry({ verifyHref }: { verifyHref: string }) {
+export function PhoneEntry({ verifyHref }: { verifyHref: string | null }) {
   const qc = useQueryClient();
   const [phone, setPhone] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -457,9 +527,11 @@ export function PhoneEntry({ verifyHref }: { verifyHref: string }) {
               {WEB.phoneSave}
             </Button>
           </div>
-          <a href={verifyHref} className="mt-2 flex min-h-11 items-center justify-center text-center text-sm font-medium text-forest-700 underline underline-offset-2">
-            {WEB.phoneAlt}
-          </a>
+          {verifyHref && (
+            <a href={verifyHref} className="mt-2 flex min-h-11 items-center justify-center text-center text-sm font-medium text-forest-700 underline underline-offset-2">
+              {WEB.phoneAlt}
+            </a>
+          )}
         </form>
       </Card>
     </div>

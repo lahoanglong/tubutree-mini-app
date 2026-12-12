@@ -136,12 +136,12 @@ describe('Điểm đơn ngoài app: gắn đơn, duyệt, nhật ký, hoàn mộ
       expect(await codeOf(adm().approve(res.claimId, STAFF.id))).toBe('SAME_INTRODUCER');
       expect((await adm().approve(res.claimId, 'other-staff')).state).toBe('PENDING');
     });
-    it('nhân viên (STAFF) tự gửi mã của mình: REVIEW với lý do riêng', async () => {
+    it('nhân viên (STAFF) tự gửi mã của mình: lượt quét thử (r49), không tạo claim, mã không bị chiếm', async () => {
       const staff = await mkUser('STAFF');
       const order = await mkOrder();
       const r = await svc().submit(staff.id, order.code);
-      expect(r.status).toBe('REVIEW');
-      expect((await prisma.externalPointsClaim.findUniqueOrThrow({ where: { id: r.claimId! } })).reviewReason).toContain('nhân viên');
+      expect(r).toMatchObject({ status: 'REVIEW', claimId: null, test: true });
+      expect(await prisma.externalPointsClaim.findUnique({ where: { externalOrderId: order.id } })).toBeNull();
     });
   });
 

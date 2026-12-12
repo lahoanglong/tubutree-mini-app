@@ -7,7 +7,7 @@ const NOW = new Date();
 const flagOn = { 'loyalty.marketplace_claim_enabled': true };
 
 function build(
-  opts: { config?: Record<string, unknown>; order?: Record<string, unknown> | null; user?: Record<string, unknown> | null; appOrder?: boolean; deliveredAppOrders?: number } = {},
+  opts: { config?: Record<string, unknown>; order?: Record<string, unknown> | null; user?: Record<string, unknown> | null; appOrder?: boolean; deliveredAppOrders?: number; guestOwner?: string } = {},
 ) {
   const calls: string[] = [];
   const attemptCreate = jest.fn(async () => ({}));
@@ -21,6 +21,7 @@ function build(
       return [];
     }),
     user: {
+      findFirst: jest.fn(async () => (opts.guestOwner ? { id: opts.guestOwner } : null)),
       findUnique: jest.fn(async () =>
         opts.user === undefined
           ? { id: 'u1', phone: '0912345678', phoneVerifiedAt: NOW, zaloId: 'z1', isBlocked: false, role: 'CUSTOMER' }
@@ -57,7 +58,7 @@ function build(
   const prisma = { ...tx, $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)) };
   const config = { get: jest.fn(async (k: string, d: unknown) => (opts.config && k in opts.config ? opts.config[k] : d)) };
   const lookup = { lookupAndIngest: jest.fn(async () => false) };
-  const notifications = { notify: jest.fn(async () => undefined) };
+  const notifications = { notify: jest.fn(async () => undefined), forwardPointsByPhone: jest.fn(async () => undefined) };
   const svc = new ExternalClaimService(prisma as never, config as never, lookup as never, notifications as never);
   return { svc, tx, calls, lookup, notifications, attemptCreate };
 }
@@ -248,10 +249,30 @@ describe('ExternalClaimService.submit', () => {
     expect(await codeOf(svc.submit('u1', 'SPXVN0123456789'))).toBe('ALREADY_CLAIMED');
     expect(attemptCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ result: 'REJECTED_ALREADY_CLAIMED' }) });
   });
-  it('nhân viên tự gửi mã: vào REVIEW, không báo PENDING', async () => {
-    const { svc, notifications } = build({ config: flagOn, order: order(), user: { id: 'u1', phone: '0912345678', phoneVerifiedAt: NOW, zaloId: 'z1', isBlocked: false, role: 'STAFF' } });
-    expect(await svc.submit('u1', 'SPXVN0123456789')).toMatchObject({ status: 'REVIEW' });
-    expect(notifications.notify).not.toHaveBeenCalled();
+  const staff = { id: 'u1', phone: '0912345678', phoneVerifiedAt: NOW, zaloId: 'z1', isBlocked: false };
+  it('nhân viên quét thử (r49): trả lượt thử, không tạo claim, không điểm, không báo khách', async () => {
+    for (const role of ['STAFF', 'ADMIN']) {
+      const { svc, tx, attemptCreate, notifications } = build({ config: flagOn, order: order(), user: { ...staff, role } });
+      const res = await svc.submit('u1', 'SPXVN0123456789');
+      expect(res).toMatchObject({ status: 'REVIEW', claimId: null, points: null, expectedCreditAt: null, test: true });
+      expect(tx.externalPointsClaim.createManyAndReturn).not.toHaveBeenCalled();
+      expect(attemptCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ result: 'STAFF_TEST', externalOrderId: 'x1', userId: 'u1' }) });
+      expect(notifications.notify).not.toHaveBeenCalled();
+    }
+  });
+  it('nhân viên quét mã X rồi khách thật quét mã X: khách được ghi nhận bình thường (mã không bị chiếm)', async () => {
+    const adminRun = build({ config: flagOn, order: order(), user: { ...staff, id: 'a1', role: 'ADMIN' } });
+    expect(await adminRun.svc.submit('a1', 'SPXVN0123456789')).toMatchObject({ test: true });
+    expect(adminRun.tx.externalPointsClaim.createManyAndReturn).not.toHaveBeenCalled();
+    // Cùng đơn, claim của nhân viên không tồn tại nên khách thật không gặp claim/ALREADY_CLAIMED.
+    const customerRun = build({ config: flagOn, order: order() });
+    const res = await customerRun.svc.submit('u1', 'SPXVN0123456789');
+    expect(res).toMatchObject({ status: 'CLAIMED', claimId: 'c1' });
+    expect(res.test).toBeUndefined();
+    expect(customerRun.tx.externalPointsClaim.createManyAndReturn).toHaveBeenCalledTimes(1);
+  });
+  it('lượt thử của nhân viên không tính vào khoá 24h', () => {
+    expect(LOCK_COUNTED_RESULTS as readonly string[]).not.toContain('STAFF_TEST');
   });
   it('ghi nhật ký CLAIM_CREATED cùng transaction với claim', async () => {
     const { svc, tx } = build({ config: flagOn, order: order() });
@@ -992,5 +1013,68 @@ describe('W59: listMine trả dòng "cần nhập 4 số" cho lịch sử', () =
     const res = await svc.listMine('u1', 2, 10, 'SCAN');
     expect(res.needsPhone).toEqual([]);
     expect(tx.externalClaimAttempt.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('submitGuest (r49): khách không đăng nhập gửi mã kèm SĐT', () => {
+  it('SĐT gõ khớp đơn, chưa có thành viên: claim không chủ mang SĐT, lần thử ghi theo SĐT gõ, báo Zalo theo SĐT (không tin trong app)', async () => {
+    const { svc, tx, attemptCreate, notifications } = build({ config: flagOn, order: order() });
+    const res = await svc.submitGuest({ code: 'SPXVN0123456789', phone: '+84 912 345 678' });
+    expect(res).toMatchObject({ status: 'CLAIMED', claimId: 'c1' });
+    expect(tx.externalPointsClaim.createManyAndReturn).toHaveBeenCalledWith(
+      expect.objectContaining({ data: [expect.objectContaining({ userId: null, orderPhone: '0912345678', kind: 'SCAN', state: 'PENDING' })] }),
+    );
+    expect(attemptCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ userId: 'guest:0912345678', result: 'MATCHED' }) });
+    expect(notifications.forwardPointsByPhone).toHaveBeenCalledWith('0912345678', 'EXTERNAL_POINTS_PENDING', expect.any(Object), expect.any(Object));
+    expect(notifications.notify).not.toHaveBeenCalled();
+  });
+  it('có thành viên đã xác minh SĐT: claim gắn vào họ, báo trong app', async () => {
+    const { svc, tx, notifications } = build({ config: flagOn, order: order(), guestOwner: 'm1' });
+    await svc.submitGuest({ code: 'SPXVN0123456789', phone: '0912345678' });
+    expect(tx.externalPointsClaim.createManyAndReturn).toHaveBeenCalledWith(expect.objectContaining({ data: [expect.objectContaining({ userId: 'm1', orderPhone: '0912345678' })] }));
+    expect(notifications.notify).toHaveBeenCalledWith('m1', 'EXTERNAL_POINTS_PENDING', expect.any(Object), expect.any(Object));
+    expect(notifications.forwardPointsByPhone).not.toHaveBeenCalled();
+  });
+  it('đổi SĐT liên tục để dò 4 số cuối: quá trần lượt dò của cả đơn thì bị khoá, không tạo claim', async () => {
+    const { svc, tx } = build({ config: flagOn, order: order() });
+    tx.externalClaimAttempt.count.mockResolvedValue(12);
+    expect(await codeOf(svc.submitGuest({ code: 'SPXVN0123456789', phone: '0987654321' }))).toBe('PHONE_CONFIRM_LOCKED');
+    expect(tx.externalPointsClaim.createManyAndReturn).not.toHaveBeenCalled();
+  });
+  it('SĐT gõ khác SĐT trên đơn: phải nhập 4 số cuối, chưa tạo claim', async () => {
+    const { svc, tx } = build({ config: flagOn, order: order() });
+    expect(await codeOf(svc.submitGuest({ code: 'SPXVN0123456789', phone: '0987654321' }))).toBe('PHONE_CONFIRM_REQUIRED');
+    expect(tx.externalPointsClaim.createManyAndReturn).not.toHaveBeenCalled();
+  });
+  it('đơn sàn không có SĐT để đối chiếu: khách vãng lai không qua được (cần đăng nhập)', async () => {
+    const { svc, tx } = build({ config: flagOn, order: order({ phoneMask: null, phoneLast3: null }) });
+    expect(await codeOf(svc.submitGuest({ code: 'SPXVN0123456789', phone: '0912345678' }))).toBe('PHONE_CONFIRM_REQUIRED');
+    expect(tx.externalPointsClaim.createManyAndReturn).not.toHaveBeenCalled();
+  });
+  it('mã không có thật trả y như đơn lệch SĐT: hỏi 4 số cuối, nhập rồi vẫn "chưa khớp", không lộ sàn hay số lượt còn lại', async () => {
+    const real = build({ config: flagOn, order: order() });
+    const fake = build({ config: flagOn, order: null });
+    const body = async (b: typeof real) => {
+      const e = (await b.svc.submitGuest({ code: 'SPXVN0123456789', phone: '0987654321' }).catch((x: unknown) => x)) as { getResponse: () => Record<string, unknown> };
+      return e.getResponse();
+    };
+    expect(await body(fake)).toEqual(await body(real));
+    expect(await body(fake)).toMatchObject({ code: 'PHONE_CONFIRM_REQUIRED', channel: null });
+    const withLast4 = (b: typeof real) => b.svc.submitGuest({ code: 'SPXVN0123456789', phone: '0987654321', recipientPhoneLast4: '0000' });
+    expect(await codeOf(withLast4(fake))).toBe('PHONE_CONFIRM_WRONG');
+    expect(await codeOf(withLast4(build({ config: flagOn, order: order() })))).toBe('PHONE_CONFIRM_WRONG');
+  });
+  it('hạn mức chung tra Pancake cho khách vãng lai: hết thì không gọi Pancake nữa nhưng vẫn trả lời như thường', async () => {
+    const { svc, tx, lookup } = build({ config: flagOn, order: null });
+    (tx.externalClaimAttempt.count as jest.Mock).mockResolvedValue(120);
+    await svc.submitGuest({ code: 'SPXVN0123456789', phone: '0912345678' }).catch(() => undefined);
+    expect(lookup.lookupAndIngest).not.toHaveBeenCalled();
+  });
+  it('SĐT sai định dạng: 400 trước khi đụng DB; mã sai: INVALID_CODE; cờ tắt: DISABLED', async () => {
+    const a = build({ config: flagOn, order: order() });
+    await expect(a.svc.submitGuest({ code: 'SPXVN0123456789', phone: '12345' })).rejects.toMatchObject({ status: 400 });
+    expect(a.tx.externalClaimAttempt.create).not.toHaveBeenCalled();
+    expect(await codeOf(a.svc.submitGuest({ code: '!!', phone: '0912345678' }))).toBe('INVALID_CODE');
+    expect(await codeOf(build({ order: order() }).svc.submitGuest({ code: 'SPXVN0123456789', phone: '0912345678' }))).toBe('DISABLED');
   });
 });

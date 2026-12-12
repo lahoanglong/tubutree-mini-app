@@ -336,12 +336,12 @@ describe('ExternalClaimsTab', () => {
       expect(lastClaimsUrl(m)).not.toContain('attention=');
     });
 
-    it('pill "Cần kiểm tra": có số đếm từ hộp việc, bấm về state=REVIEW, cao tối thiểu 44px, aria-pressed theo bộ lọc', async () => {
+    it('pill "Đang kiểm duyệt": có số đếm từ hộp việc, bấm về state=REVIEW, cao tối thiểu 44px, aria-pressed theo bộ lọc', async () => {
       const m = stubWithInbox({ review: 4, partial: 1 });
       const r = mount(<ExternalClaimsTab isAdmin canAct meId="ad1" />);
       await flush();
       const pill = () => r.container.querySelector<HTMLButtonElement>('[data-review-pill]')!;
-      expect(pill().textContent).toContain('Cần kiểm tra');
+      expect(pill().textContent).toContain('Đang kiểm duyệt');
       expect(pill().querySelector('[data-review-count]')!.textContent).toBe('4');
       expect(pill().className).toContain('min-h-[44px]');
       click(chips(r.container).find((c) => c.dataset.attentionPart === 'partial')!);

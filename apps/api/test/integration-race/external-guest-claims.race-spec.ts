@@ -1,0 +1,215 @@
+import type { HttpException } from '@nestjs/common';
+import { PrismaService } from '../../src/prisma/prisma.service';
+import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
+import { ExternalClaimService } from '../../src/modules/external-points/external-claim.service';
+import { releaseClaim } from '../../src/modules/external-points/external-claim-release';
+import { lapseExpiredScanClaims, linkScanClaimsByPhone } from '../../src/modules/external-points/external-scan-link';
+import { loadChatConfig } from '../../src/modules/external-points/external-chat.config';
+import { createUser, deleteItData, pinConfig, randCode, summarize, warmPool } from './helpers';
+
+const DAY = 864e5;
+
+/**
+ * r49: khách KHÔNG đăng nhập quét mã đơn sàn kèm SĐT, trên Postgres THẬT. Claim chưa có chủ mang SĐT gõ ở `orderPhone`, gắn vào thành viên khi
+ * chủ SĐT đăng nhập, giữ rồi hết hạn nếu không ai nhận; admin/nhân viên quét thử không chiếm mã của khách thật.
+ */
+describe('Điểm đơn sàn không đăng nhập (real Postgres)', () => {
+  let prisma: PrismaService;
+  const restore: (() => Promise<void>)[] = [];
+  const userIds: string[] = [];
+  const orderIds: string[] = [];
+  const phones: string[] = [];
+  const notify = jest.fn(async () => undefined);
+  const forwardPointsByPhone = jest.fn(async () => undefined);
+  const lookup = { lookupAndIngest: jest.fn(async () => false) };
+
+  const freshConfig = () => new SystemConfigService(prisma);
+  const freshService = () => new ExternalClaimService(prisma, freshConfig(), lookup as never, { notify, notifySafe: notify, forwardPointsByPhone } as never);
+  const pin = async (key: string, value: string | number | boolean) => restore.push(await pinConfig(prisma, key, value));
+
+  beforeAll(async () => {
+    prisma = new PrismaService();
+    await prisma.$connect();
+    await warmPool(prisma);
+  });
+  beforeEach(async () => {
+    notify.mockClear();
+    forwardPointsByPhone.mockClear();
+    await pin('loyalty.marketplace_claim_enabled', true);
+    await pin('loyalty.point_expire_months', 12);
+    await pin('loyalty.marketplace_earn_pct', 1);
+  });
+  afterEach(async () => {
+    for (const r of restore.splice(0).reverse()) await r();
+  });
+  afterAll(async () => {
+    const subjects = phones.map((p) => `guest:${p}`);
+    const claimIds = (await prisma.externalPointsClaim.findMany({ where: { OR: [{ userId: { in: userIds } }, { orderPhone: { in: phones } }, { externalOrderId: { in: orderIds } }] }, select: { id: true } })).map((c) => c.id);
+    await prisma.externalClaimEvent.deleteMany({ where: { claimId: { in: claimIds } } });
+    await prisma.analyticsEvent.deleteMany({ where: { userId: { in: userIds } } });
+    await prisma.externalClaimAttempt.deleteMany({ where: { userId: { in: [...userIds, ...subjects] } } });
+    await prisma.externalPointsClaim.deleteMany({ where: { id: { in: claimIds } } });
+    await prisma.externalOrder.deleteMany({ where: { id: { in: orderIds } } });
+    await deleteItData(prisma, { userIds });
+    await prisma?.$disconnect();
+  });
+
+  const phone = () => {
+    const p = `09${String(Math.floor(Math.random() * 1e6)).padStart(6, '0')}78`;
+    phones.push(p);
+    return p;
+  };
+  async function mkMember(p: string, over: Record<string, unknown> = {}) {
+    const u = await createUser(prisma, { phone: p, zaloId: `zalo_${randCode(10)}`, ...over });
+    userIds.push(u.id);
+    return u;
+  }
+  async function mkOrder(over: Record<string, unknown> = {}) {
+    const code = `IT${randCode(10)}`;
+    const now = new Date();
+    const o = await prisma.externalOrder.create({
+      data: {
+        pancakeOrderId: `EXTGU${randCode(10)}`,
+        source: 'MARKETPLACE',
+        channel: 'shopee',
+        sourceKey: '-3|it|-3',
+        trackingCode: code,
+        trackingCodes: [code],
+        goodsValue: 200_000,
+        pancakeStatus: 2,
+        status: 'OPEN',
+        pancakeInsertedAt: new Date(now.getTime() - DAY),
+        pancakeUpdatedAt: now,
+        lastPayload: {},
+        phoneMask: '******78',
+        ...over,
+      },
+    });
+    orderIds.push(o.id);
+    return { ...o, code };
+  }
+  const codeOf = (e: unknown) => ((e as HttpException).getResponse() as { code: string }).code;
+  const claimOf = (orderId: string) => prisma.externalPointsClaim.findUnique({ where: { externalOrderId: orderId } });
+
+  it('(a) chưa có thành viên: claim không chủ mang SĐT gõ, PENDING, báo Zalo theo SĐT, không tạo tin trong app', async () => {
+    const p = phone();
+    const o = await mkOrder();
+    const res = await freshService().submitGuest({ code: o.code, phone: p });
+    expect(res).toMatchObject({ status: 'CLAIMED', points: 2_000 });
+    const c = (await claimOf(o.id))!;
+    expect(c).toMatchObject({ userId: null, kind: 'SCAN', state: 'PENDING', orderPhone: p });
+    expect(forwardPointsByPhone).toHaveBeenCalledWith(p, 'EXTERNAL_POINTS_PENDING', expect.objectContaining({ points: expect.any(String) }), expect.objectContaining({ dedupeKey: expect.stringContaining(c.id) }));
+    expect(notify).not.toHaveBeenCalled();
+    // gửi lại đúng mã đó: trả trạng thái claim của chính SĐT này, không tạo thêm, không tính là lần thử
+    const again = await freshService().submitGuest({ code: o.code, phone: p });
+    expect(again.claimId).toBe(c.id);
+    expect(await prisma.externalPointsClaim.count({ where: { externalOrderId: o.id } })).toBe(1);
+  });
+
+  it('(b) đã có thành viên xác minh SĐT: claim gắn thẳng vào họ, báo trong app; SĐT khác chỉ khớp 2 số cuối thì phải nhập 4 số cuối', async () => {
+    const p = phone();
+    const member = await mkMember(p);
+    const o = await mkOrder();
+    const res = await freshService().submitGuest({ code: o.code, phone: p });
+    expect(res.status).toBe('CLAIMED');
+    expect(await claimOf(o.id)).toMatchObject({ userId: member.id, state: 'PENDING', orderPhone: p });
+    expect(notify).toHaveBeenCalledWith(member.id, 'EXTERNAL_POINTS_PENDING', expect.any(Object), expect.any(Object));
+    expect(forwardPointsByPhone).not.toHaveBeenCalled();
+
+    const other = phone().replace(/78$/, '55');
+    const o2 = await mkOrder();
+    let code = '';
+    try {
+      await freshService().submitGuest({ code: o2.code, phone: other });
+    } catch (e) {
+      code = codeOf(e);
+    }
+    expect(code).toBe('PHONE_CONFIRM_REQUIRED');
+    expect(await claimOf(o2.id)).toBeNull();
+  });
+
+  it('(c) lần thử của người lạ gõ SĐT của bạn không khoá bạn: khoá đếm theo SĐT gõ, thành viên thật vẫn gửi mã được', async () => {
+    const p = phone().replace(/78$/, '55');
+    const member = await mkMember(p);
+    for (let i = 0; i < 5; i++) await freshService().submitGuest({ code: `IT${randCode(10)}`, phone: p });
+    const attempts = await prisma.externalClaimAttempt.findMany({ where: { userId: `guest:${p}` } });
+    expect(attempts.length).toBe(5);
+    expect(await prisma.externalClaimAttempt.count({ where: { userId: member.id } })).toBe(0);
+    const o = await mkOrder({ phoneMask: '******55' });
+    expect((await freshService().submit(member.id, o.code)).status).toBe('CLAIMED');
+  });
+
+  it('(d) khách vãng lai gõ SĐT nhân viên/admin: không bao giờ gắn vào tài khoản đó', async () => {
+    const p = phone();
+    await mkMember(p, { role: 'ADMIN' });
+    const o = await mkOrder();
+    await freshService().submitGuest({ code: o.code, phone: p });
+    expect(await claimOf(o.id)).toMatchObject({ userId: null, orderPhone: p });
+  });
+
+  it('(e) chủ SĐT đăng nhập sau: claim PENDING gắn vào họ một lần dù hai phiên chạy song song, báo trong app một lần', async () => {
+    const p = phone();
+    const o = await mkOrder();
+    await freshService().submitGuest({ code: o.code, phone: p });
+    const member = await mkMember(p);
+    const deps = { config: freshConfig(), notifier: { notify } };
+    const results = await Promise.all([linkScanClaimsByPhone(prisma, deps, member), linkScanClaimsByPhone(prisma, deps, member)]);
+    expect(results.map((r) => r.linked).sort()).toEqual([0, 1]);
+    expect(await claimOf(o.id)).toMatchObject({ userId: member.id, state: 'PENDING' });
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it('(f) đơn đã giao, chưa có thành viên: tới hạn thì HELD_NO_MEMBER (không cộng); thành viên đăng nhập trong hạn giữ thì về PENDING rồi được cộng', async () => {
+    const p = phone();
+    const o = await mkOrder({ status: 'DELIVERED', pancakeStatus: 3, deliveredAt: new Date(Date.now() - 20 * DAY) });
+    await freshService().submitGuest({ code: o.code, phone: p });
+    const c0 = (await claimOf(o.id))!;
+    const chat = await loadChatConfig(freshConfig());
+    const held = await releaseClaim(prisma, c0.id, { pendingDays: 7, expiryMonths: 12, chat });
+    expect(held.outcome).toBe('HELD');
+    const c1 = (await claimOf(o.id))!;
+    expect(c1).toMatchObject({ state: 'HELD_NO_MEMBER', userId: null });
+    expect(c1.holdUntil).not.toBeNull();
+    expect(await prisma.pointsTransaction.count({ where: { reason: { startsWith: 'EXTERNAL' }, refId: c0.id } })).toBe(0);
+
+    const member = await mkMember(p);
+    expect((await linkScanClaimsByPhone(prisma, { config: freshConfig(), notifier: { notify } }, member)).linked).toBe(1);
+    expect(await claimOf(o.id)).toMatchObject({ state: 'PENDING', userId: member.id, holdUntil: null });
+    const done = await releaseClaim(prisma, c0.id, { pendingDays: 7, expiryMonths: 12, chat });
+    expect(done.outcome).toBe('CREDITED');
+    expect(done.userId).toBe(member.id);
+  });
+
+  it('(g) quá hạn giữ mà không ai nhận: LAPSED, không cộng điểm', async () => {
+    const p = phone();
+    const o = await mkOrder({ status: 'DELIVERED', pancakeStatus: 3, deliveredAt: new Date(Date.now() - 20 * DAY) });
+    await freshService().submitGuest({ code: o.code, phone: p });
+    const c0 = (await claimOf(o.id))!;
+    await releaseClaim(prisma, c0.id, { pendingDays: 7, expiryMonths: 12, chat: await loadChatConfig(freshConfig()) });
+    await prisma.externalPointsClaim.update({ where: { id: c0.id }, data: { holdUntil: new Date(Date.now() - DAY) } });
+    expect(await lapseExpiredScanClaims(prisma, freshConfig())).toBeGreaterThanOrEqual(1);
+    expect(await claimOf(o.id)).toMatchObject({ state: 'LAPSED', userId: null });
+  });
+
+  it('(h) admin quét mã X rồi khách thật quét mã X: admin chỉ là lượt thử, khách được ghi nhận', async () => {
+    const p = phone();
+    const admin = await mkMember(phone(), { role: 'ADMIN' });
+    const customer = await mkMember(p);
+    const o = await mkOrder();
+    const adminRes = await freshService().submit(admin.id, o.code);
+    expect(adminRes).toMatchObject({ test: true, claimId: null, points: null });
+    expect(await claimOf(o.id)).toBeNull();
+    expect(await prisma.externalClaimAttempt.count({ where: { userId: admin.id, result: 'STAFF_TEST' } })).toBe(1);
+    const res = await freshService().submit(customer.id, o.code);
+    expect(res).toMatchObject({ status: 'CLAIMED', points: 2_000 });
+    expect(await claimOf(o.id)).toMatchObject({ userId: customer.id, state: 'PENDING' });
+  });
+
+  it('(i) 6 khách vãng lai cùng gửi MỘT mã song song: đúng một claim', async () => {
+    const o = await mkOrder();
+    const results = await Promise.allSettled(Array.from({ length: 6 }, () => freshService().submitGuest({ code: o.code, phone: phone() })));
+    const codes = results.filter((r) => r.status === 'rejected').map((r) => codeOf((r as PromiseRejectedResult).reason));
+    expect(summarize(results).fulfilled.length + codes.length).toBe(6);
+    expect(await prisma.externalPointsClaim.count({ where: { externalOrderId: o.id } })).toBe(1);
+  });
+});
