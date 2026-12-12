@@ -125,6 +125,14 @@ describe('validateAdminConfigValue', () => {
     bad('loyalty.marketplace_claim_guest_enabled', null);
   });
 
+  it('cờ loyalty.marketplace_claim_guest_masked_photo_enabled (R66): ghi được khi chưa có dòng DB, chỉ nhận boolean', () => {
+    expect(hasAdminConfigRule('loyalty.marketplace_claim_guest_masked_photo_enabled')).toBe(true);
+    ok('loyalty.marketplace_claim_guest_masked_photo_enabled', true);
+    ok('loyalty.marketplace_claim_guest_masked_photo_enabled', false);
+    bad('loyalty.marketplace_claim_guest_masked_photo_enabled', 'true');
+    bad('loyalty.marketplace_claim_guest_masked_photo_enabled', null);
+  });
+
   it('trần POS: số nguyên dương trong biên', () => {
     ok('loyalty.pos_max_order_total', 5_000_000);
     bad('loyalty.pos_max_order_total', 0);

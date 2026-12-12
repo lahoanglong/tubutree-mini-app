@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type {
@@ -22,12 +23,13 @@ import { applyPointsDelta } from '../loyalty/points-ledger';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { canonicalUserId, recordClaimEvent } from './external-claim-audit';
-import { GUEST_CLAIM_OFF_MESSAGE, loadClaimConfig, loadGuestClaimEnabled } from './external-claim.config';
+import { GUEST_CLAIM_OFF_MESSAGE, loadClaimConfig, loadGuestClaimEnabled, loadGuestMaskedPhotoEnabled } from './external-claim.config';
 import { advisoryPhoneLock } from './external-chat.claim';
 import { linkableMemberPhone } from './external-chat.rules';
 import { maskPhone } from '../../common/mask-pii';
 import { findExternalOrderByCode, GUEST_PHONE_MESSAGE, guestSubject, rejectionOf } from './external-claim.service';
 import { normalizeTrackingCode } from './external-order.mapper';
+import { orderPhoneVisibleDigits } from './order-phone-match';
 import { maskClaimCode } from './external-points-rate';
 import {
   checkPhotoPoints,
@@ -112,6 +114,9 @@ export class ExternalPhotoClaimService {
     const masked = maskClaimCode(code);
     const now = new Date();
     const dayKey = vnDateKey(now);
+    // R66: bật thì khách vãng lai gửi được ảnh cho đơn đã về hệ thống mà che hết SĐT. Mọi trường hợp khác (không đơn, đơn có SĐT, đơn đã có claim)
+    // trả CÙNG một lời nhận nên người ngoài không dò ra mã có thật hay không (xem `submitMaskedAware`).
+    const maskedAware = who.kind === 'guest' && (await loadGuestMaskedPhotoEnabled(this.config));
 
     let phone: string;
     let userId: string | null;
@@ -140,15 +145,19 @@ export class ExternalPhotoClaimService {
         async (tx) => {
           await advisoryPhoneLock(tx, phone);
           await lockPhotoCodes(tx, [code]);
-          if (await findExternalOrderByCode(tx, code)) {
-            throw new ConflictException({ code: 'ORDER_FOUND', message: 'Đơn này đã có trên hệ thống Tubu Tree. Bạn quét lại mã để tích điểm nhé.' });
+          const order = await findExternalOrderByCode(tx, code);
+          // R66: giữ nguyên thứ tự báo lỗi cũ khi cờ tắt. Cờ bật: kiểm mã đang mở và các trần TRƯỚC khi nhìn đơn, để mã thật hay giả đều gặp cùng lỗi.
+          if (!maskedAware) {
+            if (order) {
+              throw new ConflictException({ code: 'ORDER_FOUND', message: 'Đơn này đã có trên hệ thống Tubu Tree. Bạn quét lại mã để tích điểm nhé.' });
+            }
+            if (await autoClaimOfCode(tx, code)) throw rejectionOf('ALREADY_CLAIMED');
           }
-          if (await autoClaimOfCode(tx, code)) throw rejectionOf('ALREADY_CLAIMED');
           const open = await tx.externalPhotoClaim.findFirst({ where: { code, state: { in: OPEN_STATES } }, select: { id: true, state: true, phone: true, userId: true } });
           if (open) {
             const mine = open.phone === phone || (userId !== null && open.userId === userId);
             if (!mine) throw new ConflictException({ code: 'PHOTO_TAKEN', message: PHOTO_TAKEN_MESSAGE });
-            return { id: open.id, state: open.state, existing: true };
+            return { id: open.id, state: open.state, existing: true, stored: true };
           }
           const [today, waiting, queue] = await Promise.all([
             tx.externalPhotoClaim.count({ where: { subject, dayKey } }),
@@ -164,10 +173,24 @@ export class ExternalPhotoClaimService {
           if (queue >= PHOTO_REVIEW_GLOBAL_MAX) {
             throw new HttpException({ code: 'PHOTO_QUEUE_FULL', message: 'Tubu Tree đang kiểm tra nhiều đơn. Bạn gửi lại ảnh sau ít giờ nữa nhé.' }, HttpStatus.TOO_MANY_REQUESTS);
           }
+          let maskedOrder = false;
+          if (maskedAware) {
+            // Đơn có SĐT để so, hoặc đơn đã có claim tự động: không lưu gì, vẫn nhận như đơn khác. Chỉ đơn che hết SĐT mới vào hàng duyệt.
+            const taken = !!order && (orderPhoneVisibleDigits(order) > 0 || (await autoClaimOfOrder(tx, photoCodesOf(code, order), order.id)));
+            if (taken || (!order && (await autoClaimOfCode(tx, code)))) return { id: decoyId(), state: 'REVIEW' as const, existing: false, stored: false };
+            maskedOrder = !!order;
+          }
           const ownerId = userId ?? (await photoMemberForPhone(tx, phone));
           const row = await tx.externalPhotoClaim.create({ data: { code, channel, userId: ownerId, phone, subject, photos, dayKey }, select: { id: true, state: true } });
-          await recordClaimEvent(tx, { claimId: row.id, action: 'PHOTO_CREATED', actorId: userId, toState: 'REVIEW', userIdAfter: ownerId, note: `Ảnh đơn ${channel}, ${photos.length} ảnh` });
-          return { id: row.id, state: row.state, existing: false };
+          await recordClaimEvent(tx, {
+            claimId: row.id,
+            action: 'PHOTO_CREATED',
+            actorId: userId,
+            toState: 'REVIEW',
+            userIdAfter: ownerId,
+            note: `Ảnh đơn ${channel}, ${photos.length} ảnh${maskedOrder ? ', đơn đã về hệ thống nhưng che hết SĐT' : ''}`,
+          });
+          return { id: row.id, state: row.state, existing: false, stored: true };
         },
         { timeout: 15_000, maxWait: 10_000 },
       );
@@ -424,6 +447,11 @@ export class ExternalPhotoClaimService {
     }
     return credited;
   }
+}
+
+/** Mã yêu cầu giả cùng dạng id thật (cuid 25 ký tự), trả khi không lưu gì: phản hồi không khác lượt có lưu. */
+function decoyId(): string {
+  return `c${randomBytes(12).toString('hex')}`;
 }
 
 function noteOf(points: number, orderValue: number | null, staffNote?: string): string {

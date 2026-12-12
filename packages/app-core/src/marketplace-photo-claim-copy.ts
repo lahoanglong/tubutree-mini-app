@@ -16,6 +16,8 @@ export const PHOTO_CLAIM_COPY = {
   needChannel: 'Bạn chọn sàn đã mua đơn này nhé.',
   needPhoto: 'Bạn thêm ít nhất 1 ảnh đơn hàng nhé.',
   photosBusy: 'Đang xử lý ảnh, bạn đợi một chút nhé.',
+  /** R66: dòng dẫn khi khách chưa đăng nhập không xác nhận được đơn bằng số điện thoại. Câu điều kiện, không nói mã có thật hay không. */
+  maskedLead: 'Nếu sàn đã che số điện thoại trên đơn của bạn, Tubu Tree không đối chiếu tự động được. Bạn gửi ảnh đơn để nhân viên kiểm tra.',
 } as const;
 
 /**

@@ -5,6 +5,8 @@ import type { SystemConfigService } from '../system-config/system-config.service
 export const MARKETPLACE_CLAIM_ENABLED_KEY = 'loyalty.marketplace_claim_enabled';
 /** R62b: công tắc riêng cho lối khách chưa đăng nhập (gõ SĐT rồi quét). Mặc định BẬT khi chưa có dòng; chỉ đúng boolean `false` mới tắt. Tắt thì khách đăng nhập vẫn tích như cũ. */
 export const MARKETPLACE_CLAIM_GUEST_ENABLED_KEY = 'loyalty.marketplace_claim_guest_enabled';
+/** R66: khách chưa đăng nhập gửi ẢNH ĐƠN cho đơn sàn đã về hệ thống nhưng che hết SĐT (không còn số nào để so). Mặc định TẮT; chỉ đúng boolean `true` mới bật. */
+export const MARKETPLACE_CLAIM_GUEST_MASKED_PHOTO_KEY = 'loyalty.marketplace_claim_guest_masked_photo_enabled';
 export const MARKETPLACE_CLAIM_DAILY_ATTEMPTS_KEY = 'loyalty.marketplace_claim_daily_attempts';
 export const MARKETPLACE_CLAIM_DAILY_MAX_KEY = 'loyalty.marketplace_claim_daily_max';
 export const MARKETPLACE_CLAIM_MONTHLY_CAP_KEY = 'loyalty.marketplace_claim_monthly_points_cap';
@@ -91,4 +93,14 @@ export function guestClaimFlagOn(raw: unknown): boolean {
 /** Lối khách chưa đăng nhập có mở không (mặc định mở, chỉ `false` thật mới tắt). Đọc lỗi thì giữ mở như mặc định. */
 export async function loadGuestClaimEnabled(config: Pick<SystemConfigService, 'get'>): Promise<boolean> {
   return guestClaimFlagOn(await config.get<unknown>(MARKETPLACE_CLAIM_GUEST_ENABLED_KEY, true));
+}
+
+export function guestMaskedPhotoFlagOn(raw: unknown): boolean {
+  return raw === true;
+}
+
+/** Lối ảnh đơn cho khách vãng lai có đơn che hết SĐT có mở không (mặc định tắt). Cần cả lối khách vãng lai đang mở. */
+export async function loadGuestMaskedPhotoEnabled(config: Pick<SystemConfigService, 'get'>): Promise<boolean> {
+  if (!(await loadGuestClaimEnabled(config))) return false;
+  return guestMaskedPhotoFlagOn(await config.get<unknown>(MARKETPLACE_CLAIM_GUEST_MASKED_PHOTO_KEY, false));
 }

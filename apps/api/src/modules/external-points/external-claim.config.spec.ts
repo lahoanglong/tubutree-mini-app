@@ -1,4 +1,4 @@
-import { CLAIM_CONFIG_DEFAULTS, loadClaimConfig, loadGuestClaimEnabled } from './external-claim.config';
+import { CLAIM_CONFIG_DEFAULTS, loadClaimConfig, loadGuestClaimEnabled, loadGuestMaskedPhotoEnabled } from './external-claim.config';
 
 const cfg = (values: Record<string, unknown>) => ({ get: jest.fn((k: string, d: unknown) => Promise.resolve(k in values ? values[k] : d)) });
 
@@ -46,5 +46,18 @@ describe('loadGuestClaimEnabled (R62b A3)', () => {
     expect(await loadGuestClaimEnabled(cfg({ 'loyalty.marketplace_claim_guest_enabled': true }) as never)).toBe(true);
     expect(await loadGuestClaimEnabled(cfg({ 'loyalty.marketplace_claim_guest_enabled': false }) as never)).toBe(false);
     expect(await loadGuestClaimEnabled(cfg({ 'loyalty.marketplace_claim_guest_enabled': 'false' }) as never)).toBe(true);
+  });
+});
+
+describe('loadGuestMaskedPhotoEnabled (R66)', () => {
+  const K = 'loyalty.marketplace_claim_guest_masked_photo_enabled';
+  it('mặc định TẮT; chỉ đúng boolean true mới bật', async () => {
+    expect(await loadGuestMaskedPhotoEnabled(cfg({}) as never)).toBe(false);
+    expect(await loadGuestMaskedPhotoEnabled(cfg({ [K]: true }) as never)).toBe(true);
+    expect(await loadGuestMaskedPhotoEnabled(cfg({ [K]: false }) as never)).toBe(false);
+    expect(await loadGuestMaskedPhotoEnabled(cfg({ [K]: 'true' }) as never)).toBe(false);
+  });
+  it('lối khách vãng lai tắt thì cờ này không có nghĩa', async () => {
+    expect(await loadGuestMaskedPhotoEnabled(cfg({ [K]: true, 'loyalty.marketplace_claim_guest_enabled': false }) as never)).toBe(false);
   });
 });

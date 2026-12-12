@@ -12,7 +12,7 @@ type Row = Record<string, unknown> & { id: string; code: string; phone: string; 
 type UserRow = { id: string; phone: string | null; role: string; zaloId: string | null; isBlocked: boolean; mergedIntoId: string | null; phoneVerifiedAt: Date | null; fullName: string; pointsMarketplaceBalance: number };
 
 /** Giả Prisma trong bộ nhớ, đủ cho luồng ảnh đơn: bảng external_photo_claims, users, sổ điểm, nhật ký; khoá advisory/FOR UPDATE là no-op. */
-function build(opts: { users?: UserRow[]; order?: boolean; autoClaim?: boolean; config?: Record<string, unknown> } = {}) {
+function build(opts: { users?: UserRow[]; order?: boolean | { phone: string | null; phoneMask?: string | null }; autoClaim?: boolean; config?: Record<string, unknown> } = {}) {
   const now = new Date();
   const users: UserRow[] = opts.users ?? [
     { id: 'u1', phone: PHONE_A, role: 'CUSTOMER', zaloId: 'z1', isBlocked: false, mergedIntoId: null, phoneVerifiedAt: now, fullName: 'Khách', pointsMarketplaceBalance: 0 },
@@ -44,7 +44,7 @@ function build(opts: { users?: UserRow[]; order?: boolean; autoClaim?: boolean; 
         return u;
       }),
     },
-    externalOrder: { findFirst: jest.fn(async () => (opts.order ? { id: 'o1', trackingCodes: [CODE], marketplaceOrderSn: null } : null) as unknown) },
+    externalOrder: { findFirst: jest.fn(async () => (opts.order ? { id: 'o1', trackingCodes: [CODE], marketplaceOrderSn: null, phone: null, phoneMask: null, ...(typeof opts.order === 'object' ? opts.order : {}) } : null) as unknown) },
     externalPointsClaim: {
       findFirst: jest.fn(async () => (opts.autoClaim ? { id: 'c1' } : null)),
       findMany: jest.fn(async () => (opts.autoClaim ? [{ claimedCode: CODE }] : [])),
@@ -92,6 +92,77 @@ function build(opts: { users?: UserRow[]; order?: boolean; autoClaim?: boolean; 
 const input = (over: Record<string, unknown> = {}) => ({ code: CODE, channel: 'shopee', photos: [PHOTO], ...over });
 
 describe('ExternalPhotoClaimService.submit', () => {
+  describe('R66: khách vãng lai gửi ảnh cho đơn che hết SĐT (cờ loyalty.marketplace_claim_guest_masked_photo_enabled)', () => {
+    const ON = { 'loyalty.marketplace_claim_guest_masked_photo_enabled': true };
+
+    it('cờ tắt (mặc định): đơn đã về hệ thống vẫn 409 ORDER_FOUND như trước, không lưu', async () => {
+      const t = build({ order: true });
+      await expect(t.svc.submitGuest({ ...input(), phone: PHONE_A })).rejects.toMatchObject({ response: { code: 'ORDER_FOUND' } });
+      expect(t.claims).toHaveLength(0);
+    });
+
+    it('cờ bật + đơn che hết SĐT: lưu chờ duyệt (REVIEW), ghi chú đơn che SĐT, không cộng điểm', async () => {
+      const t = build({ order: { phone: null, phoneMask: '**********' }, config: ON });
+      const r = await t.svc.submitGuest({ ...input(), phone: PHONE_A });
+      expect(r.state).toBe('REVIEW');
+      expect(t.claims).toHaveLength(1);
+      expect(t.claims[0]).toMatchObject({ state: 'REVIEW', userId: 'u1', points: null });
+      expect(t.events[0]).toMatchObject({ action: 'PHOTO_CREATED' });
+      expect(String(t.events[0]!.note)).toContain('che hết SĐT');
+      expect(t.ledger).toHaveLength(0);
+    });
+
+    it('cờ bật nhưng lối khách vãng lai tắt: 404, không lưu', async () => {
+      const t = build({ order: true, config: { ...ON, 'loyalty.marketplace_claim_guest_enabled': false } });
+      await expect(t.svc.submitGuest({ ...input(), phone: PHONE_A })).rejects.toMatchObject({ status: 404 });
+      expect(t.claims).toHaveLength(0);
+    });
+
+    it('cờ bật + đơn còn SĐT để so: KHÔNG lưu, nhưng trả đúng khuôn lời nhận như mã chưa có (không lộ mã thật)', async () => {
+      const fake = build({ config: ON });
+      const fakeRes = await fake.svc.submitGuest({ ...input(), phone: PHONE_A });
+      const real = build({ order: { phone: '0987654321' }, config: ON });
+      const realRes = await real.svc.submitGuest({ ...input(), phone: PHONE_A });
+      expect(real.claims).toHaveLength(0);
+      expect(fake.claims).toHaveLength(1);
+      expect({ ...realRes, id: 'x' }).toEqual({ ...fakeRes, id: 'x' });
+      expect(realRes.id).toMatch(/^c[0-9a-f]{24}$/);
+    });
+
+    it('cờ bật + đơn có SĐT dạng che còn số nhìn thấy: không lưu (chỉ đơn che HẾT mới vào hàng duyệt)', async () => {
+      const t = build({ order: { phone: null, phoneMask: '******78' }, config: ON });
+      await t.svc.submitGuest({ ...input(), phone: PHONE_A });
+      expect(t.claims).toHaveLength(0);
+    });
+
+    it('cờ bật + đơn che hết SĐT nhưng đã có claim tự động: không lưu, cùng lời nhận', async () => {
+      const t = build({ order: { phone: null, phoneMask: null }, autoClaim: true, config: ON });
+      const r = await t.svc.submitGuest({ ...input(), phone: PHONE_A });
+      expect(t.claims).toHaveLength(0);
+      expect(r.state).toBe('REVIEW');
+    });
+
+    it('cờ bật + mã chưa có + đã có claim tự động: không lưu, không báo ALREADY_CLAIMED (không lộ)', async () => {
+      const t = build({ autoClaim: true, config: ON });
+      await expect(t.svc.submitGuest({ ...input(), phone: PHONE_A })).resolves.toMatchObject({ state: 'REVIEW' });
+      expect(t.claims).toHaveLength(0);
+    });
+
+    it('cờ bật: trần ngày vẫn chặn trước khi nhìn đơn, mã thật hay giả đều gặp 429', async () => {
+      for (const order of [false, { phone: '0987654321' }] as const) {
+        const t = build({ order, config: ON });
+        const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+        for (let i = 0; i < 3; i++) t.claims.push({ id: `d${i}`, code: `D${i}`, phone: PHONE_A, userId: null, state: 'VOIDED', points: null, createdAt: new Date(), subject: `guest:${PHONE_A}`, dayKey });
+        await expect(t.svc.submitGuest({ ...input(), phone: PHONE_A })).rejects.toMatchObject({ response: { code: 'PHOTO_DAILY_LIMIT' } });
+      }
+    });
+
+    it('khách đăng nhập: đơn đã về hệ thống vẫn 409 dù cờ bật (cờ chỉ mở cho khách vãng lai)', async () => {
+      const t = build({ order: { phone: null, phoneMask: null }, config: ON });
+      await expect(t.svc.submitForUser('u1', input() as never)).rejects.toMatchObject({ response: { code: 'ORDER_FOUND' } });
+    });
+  });
+
   it('R62b A3: cờ khách vãng lai tắt thì lối ảnh vãng lai bị từ chối, không lưu gì; khách đăng nhập vẫn gửi được', async () => {
     const t = build({ config: { 'loyalty.marketplace_claim_guest_enabled': false } });
     await expect(t.svc.submitGuest({ ...input(), phone: PHONE_A })).rejects.toMatchObject({ status: 404 });

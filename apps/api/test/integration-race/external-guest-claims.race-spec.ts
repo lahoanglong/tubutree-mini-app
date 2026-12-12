@@ -4,6 +4,7 @@ import { SystemConfigService } from '../../src/modules/system-config/system-conf
 import { ExternalClaimService } from '../../src/modules/external-points/external-claim.service';
 import { releaseClaim } from '../../src/modules/external-points/external-claim-release';
 import { lapseExpiredScanClaims, linkScanClaimsByPhone } from '../../src/modules/external-points/external-scan-link';
+import { ExternalPhotoClaimService } from '../../src/modules/external-points/external-photo-claim.service';
 import { loadChatConfig } from '../../src/modules/external-points/external-chat.config';
 import { createUser, deleteItData, pinConfig, randCode, summarize, warmPool } from './helpers';
 
@@ -25,6 +26,7 @@ describe('Điểm đơn sàn không đăng nhập (real Postgres)', () => {
 
   const freshConfig = () => new SystemConfigService(prisma);
   const freshService = () => new ExternalClaimService(prisma, freshConfig(), lookup as never, { notify, notifySafe: notify, forwardPointsByPhone } as never);
+  const freshPhotoService = () => new ExternalPhotoClaimService(prisma, freshConfig(), { notify, forwardPointsByPhone } as never);
   const pin = async (key: string, value: string | number | boolean) => restore.push(await pinConfig(prisma, key, value));
 
   beforeAll(async () => {
@@ -45,7 +47,9 @@ describe('Điểm đơn sàn không đăng nhập (real Postgres)', () => {
   afterAll(async () => {
     const subjects = phones.map((p) => `guest:${p}`);
     const claimIds = (await prisma.externalPointsClaim.findMany({ where: { OR: [{ userId: { in: userIds } }, { orderPhone: { in: phones } }, { externalOrderId: { in: orderIds } }] }, select: { id: true } })).map((c) => c.id);
-    await prisma.externalClaimEvent.deleteMany({ where: { claimId: { in: claimIds } } });
+    const photoIds = (await prisma.externalPhotoClaim.findMany({ where: { phone: { in: phones } }, select: { id: true } })).map((c) => c.id);
+    await prisma.externalClaimEvent.deleteMany({ where: { claimId: { in: [...claimIds, ...photoIds] } } });
+    await prisma.externalPhotoClaim.deleteMany({ where: { id: { in: photoIds } } });
     await prisma.analyticsEvent.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.externalClaimAttempt.deleteMany({ where: { userId: { in: [...userIds, ...subjects] } } });
     await prisma.externalPointsClaim.deleteMany({ where: { id: { in: claimIds } } });
@@ -115,6 +119,27 @@ describe('Điểm đơn sàn không đăng nhập (real Postgres)', () => {
     expect(await prisma.externalClaimAttempt.count({ where: { userId: `guest:${p}` } })).toBe(0);
     await pin('loyalty.marketplace_claim_guest_enabled', true);
     expect(await freshService().submitGuest({ code: o.code, phone: p })).toMatchObject({ status: 'CLAIMED' });
+  });
+
+  it('(a3) R66: cờ ảnh đơn che SĐT: đơn che hết SĐT vào hàng duyệt (REVIEW, không claim, không điểm); đơn còn số để so và mã giả cùng một lời nhận, chỉ mã giả được lưu', async () => {
+    const photo = { channel: 'shopee', photos: ['data:image/jpeg;base64,/9j/AAAA'] };
+    const p = phone();
+    const masked = await mkOrder({ phoneMask: null });
+    const comparable = await mkOrder();
+    const fakeCode = `IT${randCode(10)}`;
+    // Cờ tắt (mặc định): đơn đã về hệ thống bị từ chối như trước.
+    await expect(freshPhotoService().submitGuest({ code: masked.code, phone: p, ...photo })).rejects.toMatchObject({ response: { code: 'ORDER_FOUND' } });
+    await pin('loyalty.marketplace_claim_guest_masked_photo_enabled', true);
+    const a = await freshPhotoService().submitGuest({ code: masked.code, phone: p, ...photo });
+    const b = await freshPhotoService().submitGuest({ code: comparable.code, phone: p, ...photo });
+    const c = await freshPhotoService().submitGuest({ code: fakeCode, phone: p, ...photo });
+    for (const r of [a, b, c]) expect(r).toMatchObject({ state: 'REVIEW', existing: false });
+    const rows = await prisma.externalPhotoClaim.findMany({ where: { phone: p }, select: { code: true, state: true, userId: true } });
+    expect(rows.map((r) => r.code).sort()).toEqual([masked.code, fakeCode].sort());
+    expect(rows.every((r) => r.state === 'REVIEW')).toBe(true);
+    expect(await claimOf(masked.id)).toBeNull();
+    expect(await claimOf(comparable.id)).toBeNull();
+    expect(await prisma.externalPhotoClaim.count({ where: { phone: p, pointsTxId: { not: null } } })).toBe(0);
   });
 
   it('(b) đã có thành viên xác minh SĐT: claim gắn thẳng vào họ, báo trong app; SĐT khác chỉ khớp 2 số cuối thì phải nhập 4 số cuối', async () => {
