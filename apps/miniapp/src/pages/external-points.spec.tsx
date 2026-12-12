@@ -711,7 +711,7 @@ describe('Trang Tích điểm đơn sàn', () => {
     });
   });
 
-  describe('mã đã bị tích: nhắn CSKH', () => {
+  describe('mã đã bị tích: nhắn Tubu Tree', () => {
     const typeAndSend = async (code = 'SPXVN123456789') => {
       fireEvent.change(await screen.findByLabelText('Hoặc nhập mã vận đơn'), { target: { value: code } });
       fireEvent.click(screen.getByRole('button', { name: 'Tích điểm' }));
@@ -909,7 +909,7 @@ describe('Trang Tích điểm đơn sàn', () => {
     fireEvent.change(await screen.findByLabelText('Hoặc nhập mã vận đơn'), { target: { value: 'SPXVN123456789' } });
     fireEvent.click(screen.getByRole('button', { name: 'Tích điểm' }));
     const result = await screen.findByTestId('claim-result');
-    expect(result).toHaveTextContent('Mã này đang tích điểm cho tài khoản khác. Nếu là đơn của bạn, liên hệ CSKH nhé.');
+    expect(result).toHaveTextContent('Mã này đang tích điểm cho tài khoản khác. Nếu là đơn của bạn, hãy nhắn Tubu Tree nhé.');
     expect(result).not.toHaveTextContent('Chưa thấy đơn này');
     expect(result).not.toHaveTextContent('Đã ghi nhận');
     expect(result.querySelector('.lucide-info')).not.toBeNull();
@@ -1245,7 +1245,7 @@ describe('Trang Tích điểm đơn sàn — W46: xác nhận 4 số cuối SĐT
     await waitFor(() => expect(screen.queryByTestId('phone-confirm-sheet')).toBeNull());
   });
 
-  it('Lazada sai: báo còn 2 lượt kèm nút nhắn CSKH; sai lần 3: khoá, nút xác nhận tắt', async () => {
+  it('Lazada sai: báo còn 2 lượt kèm nút nhắn Tubu Tree; sai lần 3: khoá, nút xác nhận tắt', async () => {
     mocks.submitExternalClaim
       .mockRejectedValueOnce(confirmRejection('PHONE_CONFIRM_REQUIRED', 403, { channel: 'lazada' }))
       .mockRejectedValueOnce(confirmRejection('PHONE_CONFIRM_WRONG', 403, { channel: 'lazada', remainingAttempts: 2 }))
@@ -1255,11 +1255,11 @@ describe('Trang Tích điểm đơn sàn — W46: xác nhận 4 số cuối SĐT
     expect(await screen.findByTestId('phone-confirm-sheet')).toHaveTextContent('trên đơn Lazada');
     await confirmWith('9921');
     expect(await screen.findByText('Số điện thoại nhận hàng chưa khớp — kiểm tra lại 4 số cuối trên phiếu giao hàng rồi thử lại (còn 2 lượt).')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Nhắn CSKH Tubu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nhắn Tubu Tree' }));
     expect(mocks.openOAChat).toHaveBeenCalledWith(expect.stringContaining('SPX***789'));
     await waitFor(() => expect(last4().value).toBe(''));
     await confirmWith('1111');
-    expect(await screen.findByText('Bạn đã nhập sai 3 lần. Thử lại đơn này sau 24 giờ hoặc nhắn CSKH.')).toBeTruthy();
+    expect(await screen.findByText('Bạn đã nhập sai 3 lần. Thử lại đơn này sau 24 giờ hoặc nhắn Tubu Tree.')).toBeTruthy();
     expect(last4().disabled).toBe(true);
     expect(mocks.submitExternalClaim).toHaveBeenCalledTimes(3);
   });
