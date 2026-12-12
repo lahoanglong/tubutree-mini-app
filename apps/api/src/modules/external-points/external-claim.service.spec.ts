@@ -248,10 +248,30 @@ describe('ExternalClaimService.submit', () => {
     expect(await codeOf(svc.submit('u1', 'SPXVN0123456789'))).toBe('ALREADY_CLAIMED');
     expect(attemptCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ result: 'REJECTED_ALREADY_CLAIMED' }) });
   });
-  it('nhân viên tự gửi mã: vào REVIEW, không báo PENDING', async () => {
-    const { svc, notifications } = build({ config: flagOn, order: order(), user: { id: 'u1', phone: '0912345678', phoneVerifiedAt: NOW, zaloId: 'z1', isBlocked: false, role: 'STAFF' } });
-    expect(await svc.submit('u1', 'SPXVN0123456789')).toMatchObject({ status: 'REVIEW' });
-    expect(notifications.notify).not.toHaveBeenCalled();
+  const staff = { id: 'u1', phone: '0912345678', phoneVerifiedAt: NOW, zaloId: 'z1', isBlocked: false };
+  it('nhân viên quét thử (r49): trả lượt thử, không tạo claim, không điểm, không báo khách', async () => {
+    for (const role of ['STAFF', 'ADMIN']) {
+      const { svc, tx, attemptCreate, notifications } = build({ config: flagOn, order: order(), user: { ...staff, role } });
+      const res = await svc.submit('u1', 'SPXVN0123456789');
+      expect(res).toMatchObject({ status: 'REVIEW', claimId: null, points: null, expectedCreditAt: null, test: true });
+      expect(tx.externalPointsClaim.createManyAndReturn).not.toHaveBeenCalled();
+      expect(attemptCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ result: 'STAFF_TEST', externalOrderId: 'x1', userId: 'u1' }) });
+      expect(notifications.notify).not.toHaveBeenCalled();
+    }
+  });
+  it('nhân viên quét mã X rồi khách thật quét mã X: khách được ghi nhận bình thường (mã không bị chiếm)', async () => {
+    const adminRun = build({ config: flagOn, order: order(), user: { ...staff, id: 'a1', role: 'ADMIN' } });
+    expect(await adminRun.svc.submit('a1', 'SPXVN0123456789')).toMatchObject({ test: true });
+    expect(adminRun.tx.externalPointsClaim.createManyAndReturn).not.toHaveBeenCalled();
+    // Cùng đơn, claim của nhân viên không tồn tại nên khách thật không gặp claim/ALREADY_CLAIMED.
+    const customerRun = build({ config: flagOn, order: order() });
+    const res = await customerRun.svc.submit('u1', 'SPXVN0123456789');
+    expect(res).toMatchObject({ status: 'CLAIMED', claimId: 'c1' });
+    expect(res.test).toBeUndefined();
+    expect(customerRun.tx.externalPointsClaim.createManyAndReturn).toHaveBeenCalledTimes(1);
+  });
+  it('lượt thử của nhân viên không tính vào khoá 24h', () => {
+    expect(LOCK_COUNTED_RESULTS as readonly string[]).not.toContain('STAFF_TEST');
   });
   it('ghi nhật ký CLAIM_CREATED cùng transaction với claim', async () => {
     const { svc, tx } = build({ config: flagOn, order: order() });

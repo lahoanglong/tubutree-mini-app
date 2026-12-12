@@ -79,13 +79,13 @@ function ResultCard({ result }: { result: SubmitExternalClaimResponse }) {
   const byOther = result.status === 'CLAIMED_BY_OTHER';
   const waiting = result.status === 'SEARCHING' || result.status === 'REVIEW';
   const pendingDays = usePublicConfig().loyalty?.externalPendingDays;
-  const showProgress = (result.status === 'CLAIMED' || result.status === 'REVIEW') && !past;
+  const showProgress = (result.status === 'CLAIMED' || result.status === 'REVIEW') && !past && !result.test;
   return (
     <Card variant="outline" padding={16} style={{ marginTop: 'var(--space-inline-md)' }}>
       <div role="status" data-testid="claim-result" className="flex gap-2.5">
         <Icon icon={byOther ? Info : waiting ? Clock : CheckCircle2} tone={waiting || byOther ? 'muted' : 'brand'} />
         <div className="min-w-0">
-          {result.status !== 'SEARCHING' && !byOther && (
+          {result.status !== 'SEARCHING' && !byOther && !result.test && (
             <Text variant="label" as="div">
               {COPY.resultClaimed(result.channel, result.maskedCode)}
             </Text>
@@ -257,7 +257,7 @@ export function ClaimForm({ initialCode, codeParamRejected, verifyHref }: { init
     setRestartKey((k) => k + 1);
   };
 
-  const shopNow = result != null && (result.status === 'CLAIMED' || result.status === 'REVIEW');
+  const shopNow = result != null && (result.status === 'CLAIMED' || result.status === 'REVIEW') && !result.test;
   const ready = scanned !== null || normalizeClaimCode(code) !== null;
 
   // Ẩn/hiện thẻ quét làm rơi focus (nút "Tích điểm" vừa bấm bị ẩn, nút "Quét đơn khác" bị gỡ): đưa focus tới kết quả, bấm quét tiếp thì về thẻ quét.

@@ -91,6 +91,8 @@ export interface SubmitExternalClaimResponse {
   /** Mốc dự kiến cộng điểm (ISO); null khi đơn chưa giao xong. */
   expectedCreditAt: string | null;
   message: string;
+  /** Tài khoản nhân viên/admin quét thử: không tạo claim, không cộng điểm, không giữ mã (r49). Vắng với khách thường. */
+  test?: true;
 }
 
 export interface MyExternalClaimItem {

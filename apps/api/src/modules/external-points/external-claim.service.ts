@@ -57,6 +57,9 @@ const UNRECORDED: readonly ExternalClaimRejectCode[] = ['DISABLED', 'NOT_ELIGIBL
  * (W46) Lượt SĐT lệch giờ hỏi 4 số cuối (REQUIRED, thay chỗ PHONE_MISMATCH) và mỗi lần nhập sai 4 số đều tính; REQUIRED đổi thành
  * PHONE_CONFIRMED (thôi tính) khi chính khách đó xác nhận đúng đơn đó, nên khách đặt hàng bằng SĐT người nhà không bị khoá oan.
  */
+/** Kết quả lần thử của nhân viên/admin quét thử: không tạo claim nên không chiếm mã, không cộng điểm, không tính hạng, không tính vào khoá 24h. */
+export const STAFF_TEST_RESULT = 'STAFF_TEST';
+
 export const LOCK_COUNTED_RESULTS = [
   'UNMATCHED',
   'NOT_FOUND',
@@ -152,6 +155,8 @@ export type Persisted =
   /** Mã đang được tài khoản khác chờ tìm đơn: lần gửi này không bao giờ được tìm tiếp. */
   | { kind: 'WAITING_OTHER' }
   | { kind: 'UNKNOWN_SOURCE' }
+  /** Nhân viên/admin quét thử một mã qua được mọi luật: chỉ ghi lần thử, không tạo claim. */
+  | { kind: 'STAFF_TEST'; channel: string | null }
   | { kind: 'OWN'; own: OwnClaim }
   | { kind: 'CLAIM'; created: CreatedClaim };
 
@@ -174,6 +179,8 @@ function submittedProps(out: Persisted, orderChannel: string | null, via?: Claim
       return { ...base, result: 'OWN', channel: out.own.channel, points: out.own.points };
     case 'UNKNOWN_SOURCE':
       return { ...base, result: 'REVIEW', channel: orderChannel };
+    case 'STAFF_TEST':
+      return { ...base, result: STAFF_TEST_RESULT, channel: out.channel };
     case 'WAITING_OTHER':
       return { ...base, result: 'CLAIMED_BY_OTHER' };
     default:
@@ -273,7 +280,11 @@ export class ExternalClaimService {
             data: { result: PHONE_CONFIRM_RESULTS.confirmed, resolvedAt: now, note: PHONE_CONFIRMED_NOTE },
           });
         }
-        const out = await this.persist(tx, { userId, code, cfg, now, decision, order: g.order, existingClaimId: g.existingClaimId, existingClaimOwnerId: g.existingClaimOwnerId, attemptId: null });
+        // Nhân viên/admin quét thử: không tạo claim (claim chiếm unique theo đơn và chặn khách thật quét lại mã), chỉ ghi lần thử.
+        const out: Persisted =
+          decision.kind === 'CLAIM' && g.facts.userIsStaff && g.order
+            ? await this.persistStaffTest(tx, { userId, code, now, order: g.order })
+            : await this.persist(tx, { userId, code, cfg, now, decision, order: g.order, existingClaimId: g.existingClaimId, existingClaimOwnerId: g.existingClaimOwnerId, attemptId: null });
         await recordExtClaimEvent(tx, { name: 'ext_claim_submitted', userId, at: now, props: submittedProps(out, g.order?.channel ?? null, via) });
         return out;
       },
@@ -302,6 +313,18 @@ export class ExternalClaimService {
         points: null,
         expectedCreditAt: null,
         message: 'Chưa thấy đơn này. Đơn sàn có thể mất vài giờ để về hệ thống, Tubu Tree sẽ tự tìm lại trong 3 ngày và báo bạn khi thấy.',
+      };
+    }
+    if (persisted.kind === 'STAFF_TEST') {
+      return {
+        status: 'REVIEW',
+        claimId: null,
+        channel: persisted.channel,
+        maskedCode: masked,
+        points: null,
+        expectedCreditAt: null,
+        message: 'Đây là lượt quét thử của tài khoản nhân viên: không cộng điểm và không giữ mã, khách thật vẫn quét được mã này.',
+        test: true,
       };
     }
     if (persisted.kind === 'UNKNOWN_SOURCE') {
@@ -652,6 +675,14 @@ export class ExternalClaimService {
     return { facts, order, existingClaimId: claim?.reopenable ? claim.id : null, existingClaimOwnerId: claim?.reopenable ? claim.ownerId : null };
   }
 
+  /** Lượt quét thử của nhân viên/admin: một dòng lần thử, không claim, không điểm. */
+  private async persistStaffTest(tx: Tx, a: { userId: string; code: string; now: Date; order: ClaimOrderRow }): Promise<Persisted> {
+    await tx.externalClaimAttempt.create({
+      data: { userId: a.userId, code: a.code, result: STAFF_TEST_RESULT, dayKey: vnDateKey(a.now), externalOrderId: a.order.id, note: 'Nhân viên quét thử, không tạo claim' },
+    });
+    return { kind: 'STAFF_TEST', channel: a.order.channel };
+  }
+
   /** Ghi kết quả quyết định (attempt, claim). Không ném trong transaction: lỗi nghiệp vụ trả về để commit attempt rồi mới ném ra ngoài. */
   async persist(
     tx: Tx,
@@ -882,12 +913,21 @@ export class ExternalClaimService {
       if (!(await findExternalOrderByCode(tx, attempt.code))) return null;
       const user = await tx.user.findUnique({ where: { id: attempt.userId }, select: USER_SELECT });
       const g = await this.gatherFacts(tx, user, attempt.code, cfg, now, { skipAttemptLimits: true });
+      const decision = evaluateClaimRules(g.facts);
+      if (decision.kind === 'CLAIM' && g.facts.userIsStaff && g.order) {
+        // Nhân viên quét thử một mã chưa có đơn, nay đã ghép được: đóng lượt chờ, không tạo claim (không chiếm mã của khách thật).
+        await tx.externalClaimAttempt.updateMany({
+          where: { id: attemptId, resolvedAt: null },
+          data: { result: STAFF_TEST_RESULT, resolvedAt: now, externalOrderId: g.order.id, note: 'Nhân viên quét thử, không tạo claim' },
+        });
+        return { persisted: { kind: 'STAFF_TEST', channel: g.order.channel } as Persisted, userId: attempt.userId, code: attempt.code, ownClaim: false };
+      }
       const persisted = await this.persist(tx, {
         userId: attempt.userId,
         code: attempt.code,
         cfg,
         now,
-        decision: evaluateClaimRules(g.facts),
+        decision,
         order: g.order,
         existingClaimId: g.existingClaimId,
         existingClaimOwnerId: g.existingClaimOwnerId,
@@ -906,6 +946,7 @@ export class ExternalClaimService {
       await this.notifyPending(out.userId, out.persisted.created);
       return 'MATCHED';
     }
+    if (out.persisted.kind === 'STAFF_TEST') return 'RESOLVED';
     if (out.persisted.kind === 'OWN' || (out.persisted.kind === 'REJECT' && out.persisted.code === 'ALREADY_CLAIMED' && out.ownClaim)) return 'RESOLVED';
     if (out.persisted.kind === 'REJECT') {
       const detail = REJECT_HTTP[out.persisted.code].message.replace(/\.$/, '');

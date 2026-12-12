@@ -187,6 +187,7 @@ export function isPastMilestone(r: Pick<SubmitExternalClaimResponse, 'status' | 
 
 /** Câu chính của thẻ kết quả sau khi gửi mã, theo trạng thái API trả. */
 export function claimResultDetail(r: SubmitExternalClaimResponse, fmtDate: (iso: string) => string, now: number = Date.now()): string {
+  if (r.test) return r.message;
   if (r.status === 'SEARCHING') return MARKETPLACE_CLAIM_COPY.resultSearching;
   if (r.status === 'CLAIMED_BY_OTHER') return MARKETPLACE_CLAIM_COPY.resultClaimedByOther;
   if (r.status === 'REVIEW') return MARKETPLACE_CLAIM_COPY.resultReview;
