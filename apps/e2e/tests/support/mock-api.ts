@@ -1,7 +1,7 @@
 import { test as base, expect, type Request, type Route } from '@playwright/test';
 import { waitForHydrationAfterGoto } from './hydrate';
 import { captureByPathname, installVisualMode, recordTourUnmocked } from './visual';
-import type { AuthUser, CampaignReadinessDto, CustomerRetentionDto, ExternalClaimFunnel, GoodwillCreditList, LoginResponse, OrderDTO, WasteMeDTO, ZonesReadinessDto } from '@tubutree/shared-types';
+import type { AuthUser, CampaignReadinessDto, CustomerRetentionDto, AdminExternalPhotoClaimListResponse, ExternalClaimFunnel, GoodwillCreditList, LoginResponse, OrderDTO, WasteMeDTO, ZonesReadinessDto } from '@tubutree/shared-types';
 import type { MeProfile, NewCustomerOffer } from '../../../miniapp/src/services/account-api';
 import type { CartSummary, PublicConfig } from '../../../miniapp/src/services/shop-api';
 
@@ -538,6 +538,15 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         credited: { claims: 0, points: 0, users: 0 },
         converted: { users: 0, orders: 0, gmv: 0, rate: 0 },
       } satisfies ExternalClaimFunnel);
+      // R52: khối "Ảnh đơn chờ duyệt" trong tab Tích điểm đơn sàn: mặc định chưa có yêu cầu nào (khối tự ẩn).
+      api.fallback('GET', '/admin/external-photo-claims', {
+        data: [],
+        meta: { page: 1, limit: 20, total: 0 },
+        reviewCount: 0,
+        earnPct: 5,
+        softCapPoints: 100_000,
+        hardCapPoints: 200_000,
+      } satisfies AdminExternalPhotoClaimListResponse);
       // Thẻ xem trước chuyển khoản ở thanh toán hỏi cờ checkout.transfer_preview_enabled khi khách chọn Chuyển khoản: mặc định cờ tắt như PROD.
       api.fallback('GET', '/payments/bank-preview', { enabled: false, bank: null });
       // Banner chiến dịch (Trang chủ, Ưu đãi) là công khai và tự ẩn khi không có: mặc định không có chiến dịch nào.

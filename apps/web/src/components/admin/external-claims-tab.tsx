@@ -61,6 +61,7 @@ import { ExternalClaimsFunnelCard } from './external-claims-funnel-card';
 import { ExternalPointsReadinessCard } from './external-points-readiness-card';
 import { ExternalInsertQrCard } from './external-insert-qr-card';
 import { ExternalO2oSettingsCard } from './external-o2o-settings-card';
+import { ExternalPhotoClaimsSection } from './external-photo-claims';
 import { settleWithin } from '@/lib/settle-within';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { useDebounced } from './search-picker';
@@ -246,6 +247,8 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
           className={`${FIELD_XS} w-full sm:w-96`}
         />
       </div>
+      {/* R52: đơn sàn chưa nối Pancake, khách gửi ảnh đơn: chờ duyệt cùng nhóm "Đang kiểm duyệt". */}
+      {reviewActive && !q && <ExternalPhotoClaimsSection canAct={isAdmin || canAct} />}
       {(isAdmin || canAct) && state === 'REVIEW' && (
         <div className="flex flex-wrap items-start gap-2" data-batch-actions>
           <ExternalClaimsNoPhoneBatch />

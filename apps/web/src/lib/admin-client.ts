@@ -15,6 +15,11 @@ import type {
   WasteUnmatchedCreateRequest, WasteUnmatchedDTO, WasteUnmatchedResolveRequest, WasteUnmatchedStatus,
   WasteUserFlagsDTO, WasteUserFlagsUpdateRequest,
   AdminExternalAttemptListResponse,
+  AdminExternalPhotoClaimListResponse,
+  ApproveExternalPhotoClaimBody,
+  ApproveExternalPhotoClaimResponse,
+  ExternalPhotoClaimState,
+  ExternalPhotoVoidCode,
   AdminExternalClaimListResponse,
   AdminAttachAttemptResponse,
   AdminExternalClaimAttentionFilter,
@@ -3086,6 +3091,10 @@ export type {
   AdminExternalClaimEvent,
   AdminExternalClaimRow,
   AdminExternalAttemptRow,
+  AdminExternalPhotoClaimRow,
+  AdminExternalPhotoClaimListResponse,
+  ExternalPhotoClaimState,
+  ExternalPhotoVoidCode,
   AdminRecipientNameMatch,
   AdminReverseClaimResponse,
   ExternalClaimFunnel,
@@ -3139,5 +3148,12 @@ export const rejectExternalClaimAttempt = (id: string, note?: string) =>
 /** Phễu đơn sàn → điểm → mua lại trên app (W43). API giữ 60 giây cho mỗi kỳ. */
 /** Thẻ "Sẵn sàng triển khai tích điểm sàn": cờ, tỉ lệ, đơn sàn đã đồng bộ, hàng chờ duyệt. */
 export const getExternalPointsReadiness = () => apiFetch<ExternalPointsReadiness>('/admin/external-claims/readiness');
+/** R52: yêu cầu tích điểm bằng ảnh đơn (sàn chưa nối Pancake). */
+export const listExternalPhotoClaims = (state: ExternalPhotoClaimState | undefined, page = 1, limit = 20) =>
+  apiFetch<AdminExternalPhotoClaimListResponse>(`/admin/external-photo-claims?page=${page}&limit=${limit}${state ? `&state=${state}` : ''}`);
+export const approveExternalPhotoClaim = (id: string, body: ApproveExternalPhotoClaimBody) =>
+  apiFetch<ApproveExternalPhotoClaimResponse>(`/admin/external-photo-claims/${encodeURIComponent(id)}/approve`, { method: 'POST', body });
+export const rejectExternalPhotoClaim = (id: string, voidCode: ExternalPhotoVoidCode, staffNote?: string) =>
+  apiFetch<{ id: string; state: 'VOIDED' }>(`/admin/external-photo-claims/${encodeURIComponent(id)}/reject`, { method: 'POST', body: { voidCode, ...(staffNote ? { staffNote } : {}) } });
 export const getExternalClaimFunnel = (period: ExternalClaimFunnelPeriod) =>
   apiFetch<ExternalClaimFunnel>(`/admin/external-claims/funnel?period=${encodeURIComponent(period)}`);
