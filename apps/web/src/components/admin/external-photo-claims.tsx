@@ -160,7 +160,7 @@ function PhotoClaimRow({ row: r, canAct, limits }: { row: AdminExternalPhotoClai
         <span className="tabular-nums text-stone-700" data-photo-phone>
           {r.phone}
         </span>
-        <CopyButton text={r.phone} label="Sao chép SĐT" />
+        {!r.phoneMasked && <CopyButton text={r.phone} label="Sao chép SĐT" />}
         {r.lookupUrl && (
           <a href={r.lookupUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-forest-700 underline underline-offset-2">
             Tra vận đơn

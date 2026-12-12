@@ -1,5 +1,6 @@
 import { ConflictException, ForbiddenException, HttpException } from '@nestjs/common';
 import { ExternalPhotoClaimService } from './external-photo-claim.service';
+import { ExternalPhotoClaimsAdminController } from './external-photo-claims.controller';
 import { checkPhotoPoints, photoClaimTakesCode, photoCodesOf, photoPointsLimits, PHOTO_LEDGER_REF_TYPE, PHOTO_REVIEW_GLOBAL_MAX } from './external-photo-claim.rules';
 
 const PHONE_A = '0901000001';
@@ -286,6 +287,32 @@ describe('R52 review: trùng đơn qua mã khác, gộp tài khoản, hàng ch�
     const again = await t.svc.submitForUser('u1', input());
     expect(again).toMatchObject({ existing: true, state: 'CREDITED' });
     expect(again.message).toContain('đã được Tubu Tree kiểm tra và tích điểm');
+  });
+});
+
+describe('R52: vai chỉ xem thấy SĐT đã che', () => {
+  it('listForAdmin: vai duyệt nhận SĐT đầy đủ; vai chỉ xem nhận số che, có cờ phoneMasked', async () => {
+    const t = build();
+    await t.svc.submitGuest({ ...input(), phone: PHONE_A });
+    const full = await t.svc.listForAdmin('staff1', { state: 'REVIEW', page: 1, limit: 20 }, { fullPhone: true });
+    expect(full.data[0]!.phone).toBe(PHONE_A);
+    expect(full.data[0]!.phoneMasked).toBeUndefined();
+    const view = await t.svc.listForAdmin('staff1', { state: 'REVIEW', page: 1, limit: 20 }, { fullPhone: false });
+    expect(view.data[0]!.phone).not.toBe(PHONE_A);
+    expect(view.data[0]!.phone).not.toContain(PHONE_A.slice(3, 7));
+    expect(view.data[0]!.phoneMasked).toBe(true);
+    const dflt = await t.svc.listForAdmin('staff1', { state: 'REVIEW', page: 1, limit: 20 });
+    expect(dflt.data[0]!.phoneMasked).toBe(true);
+  });
+
+  it('controller: ADMIN và nhóm CSKH nhận số đầy đủ; Kế toán nhận số che', async () => {
+    const photos = { listForAdmin: jest.fn(async () => ({ data: [] })) };
+    const ctl = new ExternalPhotoClaimsAdminController(photos as never);
+    const q = { state: 'REVIEW', page: 1, limit: 20 } as never;
+    await ctl.list({ sub: 'a', role: 'ADMIN' } as never, q);
+    await ctl.list({ sub: 's', role: 'STAFF', staffPermissions: ['CSKH'] } as never, q);
+    await ctl.list({ sub: 'k', role: 'STAFF', staffPermissions: ['KE_TOAN'] } as never, q);
+    expect((photos.listForAdmin.mock.calls as unknown[][]).map((c) => c[2])).toEqual([{ fullPhone: true }, { fullPhone: true }, { fullPhone: false }]);
   });
 });
 

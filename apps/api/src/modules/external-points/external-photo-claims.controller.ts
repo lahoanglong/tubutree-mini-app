@@ -89,7 +89,8 @@ export class ExternalPhotoClaimsAdminController {
   @Get()
   @AllowStaff('CSKH', 'KE_TOAN')
   list(@CurrentUser() me: JwtPayload, @Query() q: PhotoClaimListQueryDto): Promise<AdminExternalPhotoClaimListResponse> {
-    return this.photos.listForAdmin(me.sub, { state: q.state, page: q.page, limit: q.limit });
+    const reviewer = me.role === 'ADMIN' || !!me.staffPermissions?.includes('CSKH');
+    return this.photos.listForAdmin(me.sub, { state: q.state, page: q.page, limit: q.limit }, { fullPhone: reviewer });
   }
 
   @Post(':id/approve')

@@ -438,8 +438,10 @@ export interface AdminExternalPhotoClaimRow {
   /** Mã đầy đủ: nhân viên cần sao chép để tra trên sàn. */
   code: string;
   channel: ExternalPhotoChannel;
-  /** SĐT đầy đủ: chỉ trả cho nhân viên (CSKH/ADMIN) để sao chép và đối chiếu. */
+  /** SĐT đầy đủ cho vai duyệt (ADMIN, nhóm CSKH) để sao chép và đối chiếu; vai chỉ xem (Kế toán) nhận số đã che. */
   phone: string;
+  /** Có khi `phone` đã che (vai chỉ xem): web không hiện nút sao chép SĐT. */
+  phoneMasked?: true;
   /** Có thành viên nhận điểm chưa (đăng nhập hoặc SĐT đã thuộc thành viên). */
   member: boolean;
   photos: string[];

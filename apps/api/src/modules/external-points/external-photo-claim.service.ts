@@ -24,6 +24,7 @@ import { canonicalUserId, recordClaimEvent } from './external-claim-audit';
 import { loadClaimConfig } from './external-claim.config';
 import { advisoryPhoneLock } from './external-chat.claim';
 import { linkableMemberPhone } from './external-chat.rules';
+import { maskPhone } from '../../common/mask-pii';
 import { findExternalOrderByCode, GUEST_PHONE_MESSAGE, guestSubject, rejectionOf } from './external-claim.service';
 import { normalizeTrackingCode } from './external-order.mapper';
 import { maskClaimCode } from './external-points-rate';
@@ -181,7 +182,12 @@ export class ExternalPhotoClaimService {
     }
   }
 
-  async listForAdmin(actorId: string, q: { state?: ExternalPhotoClaimState; page: number; limit: number }): Promise<AdminExternalPhotoClaimListResponse> {
+  /** `fullPhone`: chỉ vai duyệt (ADMIN, nhân viên nhóm CSKH) nhận SĐT đầy đủ; vai chỉ xem (Kế toán) nhận số đã che, không sao chép được. */
+  async listForAdmin(
+    actorId: string,
+    q: { state?: ExternalPhotoClaimState; page: number; limit: number },
+    opts: { fullPhone: boolean } = { fullPhone: false },
+  ): Promise<AdminExternalPhotoClaimListResponse> {
     const cfg = await loadClaimConfig(this.config);
     const limits = photoPointsLimits(cfg);
     const where: Prisma.ExternalPhotoClaimWhereInput = q.state ? { state: q.state } : {};
@@ -205,7 +211,8 @@ export class ExternalPhotoClaimService {
       id: r.id,
       code: r.code,
       channel: isPhotoChannel(r.channel) ? r.channel : 'other',
-      phone: r.phone,
+      phone: opts.fullPhone ? r.phone : maskPhone(r.phone),
+      ...(opts.fullPhone ? {} : { phoneMasked: true as const }),
       member: r.userId !== null,
       photos: r.photos,
       state: r.state,

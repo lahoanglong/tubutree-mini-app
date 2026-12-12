@@ -145,6 +145,14 @@ describe('R52 admin: ảnh đơn chờ duyệt', () => {
     expect(byText(ro, 'button', /Sao chép mã/)).not.toBeNull();
   });
 
+  it('vai chỉ xem (Kế toán): máy chủ trả SĐT đã che, không có nút sao chép SĐT', async () => {
+    stub({ rows: [{ ...ROW, phone: '090****001', phoneMasked: true } as typeof ROW] });
+    const c = await mount(false);
+    expect(c.querySelector('[data-photo-phone]')?.textContent).toBe('090****001');
+    expect(Array.from(c.querySelectorAll('button')).some((b) => /Sao chép SĐT/.test(b.textContent ?? ''))).toBe(false);
+    expect(Array.from(c.querySelectorAll('button')).some((b) => /Sao chép mã/.test(b.textContent ?? ''))).toBe(true);
+  });
+
   it('không có yêu cầu chờ duyệt: ẩn cả khối', async () => {
     stub({ rows: [] });
     const c = await mount();
