@@ -39,6 +39,7 @@ import { ui } from '@/lib/guest-ui';
 import { settleWithin } from '@/lib/settle-within';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { ClaimProgress } from './claim-progress';
+import { PhotoClaimStep } from './photo-claim-step';
 
 /** Cùng giới hạn ô nhập mã của Mini App (`INPUT_LIMITS.externalPointsCode`) và DTO máy chủ (`@MaxLength(100)`). */
 const CODE_MAX_LENGTH = 100;
@@ -197,6 +198,8 @@ export function ClaimForm({
   const [manual, setManual] = useState(!!initialCode || codeParamRejected);
   const [error, setError] = useState<ClaimError | null>(codeParamRejected ? { text: COPY.codeLinkInvalid, verify: false } : null);
   const [result, setResult] = useState<SubmitExternalClaimResponse | null>(null);
+  /** R52: mã của lượt gửi vừa xong; chưa thấy đơn (SEARCHING) thì bước gửi ảnh dùng mã này. */
+  const [lastCode, setLastCode] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<PhoneConfirm | null>(null);
   const [later, setLater] = useState<string | null>(null);
   const [restartKey, setRestartKey] = useState(0);
@@ -220,8 +223,9 @@ export function ClaimForm({
       if (!guest) return submitExternalClaim(coreHttp, v.code, v.via, v.last4);
       return submitGuestExternalClaim(coreHttp, { code: v.code, phone: parseVnContactPhone(phone) ?? phone, via: v.via, last4: v.last4 });
     },
-    onSuccess: (r) => {
+    onSuccess: (r, v) => {
       setResult(r);
+      setLastCode(v.code);
       setError(null);
       setLater(null);
       setConfirm(null);
@@ -420,6 +424,7 @@ export function ClaimForm({
       <div ref={resultRef} tabIndex={-1} className="outline-none">
         {result && <ResultCard result={result} />}
       </div>
+      {result?.status === 'SEARCHING' && lastCode && <PhotoClaimStep key={lastCode} code={lastCode} phone={guest ? (parseVnContactPhone(phone) ?? phone) : null} />}
       {shopNow && result && !guest && <PostScanOffer points={result.status === 'CLAIMED' ? result.points : null} />}
       {shopNow && (guest ? <GuestShopNow loginHref={guest.loginHref} /> : <ShopNowButton />)}
       {shopNow && <ScanAnotherLink onPress={scanAnother} />}
