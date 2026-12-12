@@ -21,7 +21,7 @@ export type ClaimEventAction =
   | 'HOLD_NO_MEMBER'
   | 'LAPSE'
   /** R52: yêu cầu tích điểm bằng ảnh đơn (bảng external_photo_claims, `claimId` = id yêu cầu ảnh). */
-  | 'PHOTO_CREATED'
+  | 'CONTESTED' | 'TRANSFER' | 'PHOTO_CREATED'
   | 'PHOTO_APPROVE'
   | 'PHOTO_HOLD'
   | 'PHOTO_LINK'

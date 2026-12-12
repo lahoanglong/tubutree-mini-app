@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fakeHttp } from './fake-http';
-import { EXTERNAL_CLAIM_REJECT_CODES, externalClaimRejectCode, getMyExternalClaims, phoneConfirmPrompt, retryExternalClaimPhone, submitExternalClaim } from './external-points';
+import { EXTERNAL_CLAIM_REJECT_CODES, externalClaimRejectCode, getMyExternalClaims, phoneConfirmPrompt, retryExternalClaimPhone, submitExternalClaim, submitGuestExternalClaim } from './external-points';
 
 describe('external-points — hợp đồng gọi API', () => {
   it('gửi mã và xem lịch sử (mặc định trang 1, 10 dòng)', async () => {
@@ -44,7 +44,7 @@ describe('externalClaimRejectCode', () => {
 
 describe('phoneConfirmPrompt (W46)', () => {
   it('đọc mã, sàn và lượt còn lại của PHONE_CONFIRM_*', () => {
-    expect(phoneConfirmPrompt({ code: 'PHONE_CONFIRM_REQUIRED', channel: 'shopee', requiredDigits: 4 })).toEqual({ code: 'PHONE_CONFIRM_REQUIRED', channel: 'shopee', remainingAttempts: null });
+    expect(phoneConfirmPrompt({ code: 'PHONE_CONFIRM_REQUIRED', channel: 'shopee', requiredDigits: 4 })).toEqual({ code: 'PHONE_CONFIRM_REQUIRED', channel: 'shopee', remainingAttempts: null, requiredDigits: 4 });
     expect(phoneConfirmPrompt({ code: 'PHONE_CONFIRM_WRONG', channel: 'lazada', remainingAttempts: 2 })).toEqual({ code: 'PHONE_CONFIRM_WRONG', channel: 'lazada', remainingAttempts: 2 });
     expect(phoneConfirmPrompt({ code: 'PHONE_CONFIRM_LOCKED', channel: null, remainingAttempts: 0 })).toEqual({ code: 'PHONE_CONFIRM_LOCKED', channel: null, remainingAttempts: 0 });
   });
@@ -53,5 +53,31 @@ describe('phoneConfirmPrompt (W46)', () => {
     expect(phoneConfirmPrompt(null)).toBeNull();
     expect(phoneConfirmPrompt('PHONE_CONFIRM_REQUIRED')).toBeNull();
     expect(phoneConfirmPrompt({ code: 'PHONE_CONFIRM_WRONG', channel: '<b>Shopee</b>', remainingAttempts: -1 })).toEqual({ code: 'PHONE_CONFIRM_WRONG', channel: null, remainingAttempts: null });
+  });
+});
+
+describe('R52: nhập đủ 10 số SĐT người nhận', () => {
+  it('10 số (0xxxxxxxxx) gửi recipientPhone; 4 số (Mini App) vẫn recipientPhoneLast4', async () => {
+    const { http, calls } = fakeHttp();
+    await submitExternalClaim(http, 'SPXVN1', 'typed', '0912345678');
+    await submitExternalClaim(http, 'SPXVN2', 'typed', '5678');
+    await submitGuestExternalClaim(http, { code: 'SPXVN3', phone: '0900000000', last4: '0912345678' });
+    expect(calls.map((c) => c.body)).toEqual([
+      { code: 'SPXVN1', via: 'typed', recipientPhone: '0912345678' },
+      { code: 'SPXVN2', via: 'typed', recipientPhoneLast4: '5678' },
+      { code: 'SPXVN3', phone: '0900000000', recipientPhone: '0912345678' },
+    ]);
+  });
+  it('đọc requiredDigits và gợi ý đã che; gợi ý sai dạng (lộ đủ số, ký tự lạ) bị bỏ', () => {
+    expect(phoneConfirmPrompt({ code: 'PHONE_CONFIRM_REQUIRED', channel: 'shopee', requiredDigits: 10, phoneHint: '09•• ••• •26' })).toEqual({
+      code: 'PHONE_CONFIRM_REQUIRED',
+      channel: 'shopee',
+      remainingAttempts: null,
+      requiredDigits: 10,
+      phoneHint: '09•• ••• •26',
+    });
+    for (const bad of ['0981234526', '<b>09</b>', 42, '•••• ••• ••••']) {
+      expect(phoneConfirmPrompt({ code: 'PHONE_CONFIRM_REQUIRED', requiredDigits: 7, phoneHint: bad })).toEqual({ code: 'PHONE_CONFIRM_REQUIRED', channel: null, remainingAttempts: null });
+    }
   });
 });

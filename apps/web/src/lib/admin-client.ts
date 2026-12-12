@@ -25,6 +25,7 @@ import type {
   AdminExternalClaimAttentionFilter,
   AdminExternalClaimDetail,
   AdminReverseClaimResponse,
+  AdminTransferClaimResponse,
   ExternalClaimFunnel,
   ExternalClaimFunnelPeriod,
   ExternalClaimState,
@@ -3087,6 +3088,7 @@ export const listExternalOrderSources = () =>
 export type {
   AdminAttachAttemptResponse,
   AdminExternalClaimAttentionFilter,
+  AdminExternalClaimContest,
   AdminExternalClaimDetail,
   AdminExternalClaimEvent,
   AdminExternalClaimRow,
@@ -3097,6 +3099,7 @@ export type {
   ExternalPhotoVoidCode,
   AdminRecipientNameMatch,
   AdminReverseClaimResponse,
+  AdminTransferClaimResponse,
   ExternalClaimFunnel,
   ExternalClaimFunnelPeriod,
   ExternalClaimState,
@@ -3145,6 +3148,12 @@ export const keepExternalClaimPoints = (id: string, note: string) =>
   apiFetch<{ id: string }>(`/admin/external-claims/${encodeURIComponent(id)}/keep-points`, { method: 'POST', body: { note } });
 export const rejectExternalClaimAttempt = (id: string, note?: string) =>
   apiFetch(`/admin/external-claims/attempts/${encodeURIComponent(id)}/reject`, { method: 'POST', body: { note } });
+/** R52: chuyển claim đang tranh chấp sang người nhận đúng (lượt tranh chấp `attemptId`). Claim đã cộng thì chỉ ADMIN. */
+export const transferExternalClaim = (id: string, attemptId: string) =>
+  apiFetch<AdminTransferClaimResponse>(`/admin/external-claims/${encodeURIComponent(id)}/transfer`, { method: 'POST', body: { attemptId } });
+/** R52: bỏ qua một lượt tranh chấp (không phải người nhận đúng). */
+export const dismissExternalClaimContest = (attemptId: string) =>
+  apiFetch<{ id: string }>(`/admin/external-claims/attempts/${encodeURIComponent(attemptId)}/dismiss-contest`, { method: 'POST' });
 /** Phễu đơn sàn → điểm → mua lại trên app (W43). API giữ 60 giây cho mỗi kỳ. */
 /** Thẻ "Sẵn sàng triển khai tích điểm sàn": cờ, tỉ lệ, đơn sàn đã đồng bộ, hàng chờ duyệt. */
 export const getExternalPointsReadiness = () => apiFetch<ExternalPointsReadiness>('/admin/external-claims/readiness');

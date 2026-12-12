@@ -49,8 +49,13 @@ export type ExternalClaimRejectCode =
 export interface ExternalClaimPhoneConfirmInfo {
   /** Tên sàn viết thường theo `pancake.order_source_map` (`shopee`, `lazada`, `tiktok`); null khi đơn sàn không rõ sàn. */
   channel: string | null;
-  /** Số chữ số khách nhập: luôn 4 (4 số cuối SĐT nhận hàng). */
-  requiredDigits: 4;
+  /** Số chữ số khách nhập: 10 (R52, đủ SĐT người nhận); 4 là luồng 4 số cuối cũ (W46). */
+  requiredDigits: 4 | 10;
+  /**
+   * R52: gợi ý SĐT người nhận đã che (`09•• ••• •12`): tối đa 2 số đầu và 2 số cuối đơn sàn có, không bao giờ cả số. null khi đơn không có số
+   * đủ tin để gợi ý.
+   */
+  phoneHint?: string | null;
   /** Chỉ có ở PHONE_CONFIRM_WRONG (1 hoặc 2) và PHONE_CONFIRM_LOCKED (0). */
   remainingAttempts?: number;
 }
@@ -226,8 +231,29 @@ export interface AdminExternalClaimEvent {
   createdAt: string;
 }
 
+/** R52: người thứ hai (trở đi) cũng nhận đơn này và qua được bước đối chiếu SĐT; CSKH chọn chuyển điểm sang hoặc bỏ qua. */
+export interface AdminExternalClaimContest {
+  attemptId: string;
+  /** Tên thành viên; null khi là khách chưa đăng nhập hoặc chưa có tài khoản. */
+  name: string | null;
+  /** SĐT đã che (thành viên hoặc SĐT khách vãng lai gõ). */
+  phoneMasked: string | null;
+  guest: boolean;
+  createdAt: string;
+}
+
 export interface AdminExternalClaimDetail extends AdminExternalClaimRow {
   events: AdminExternalClaimEvent[];
+  /** R52: lượt nhận đơn đang tranh chấp (mở); rỗng khi không có. */
+  contests?: AdminExternalClaimContest[];
+}
+
+export interface AdminTransferClaimResponse {
+  id: string;
+  /** CREDITED: đã thu hồi điểm người trước và cộng cho người mới. PENDING: đã đổi người nhận và duyệt. REVIEW: đã đổi người nhận, duyệt chưa được (xem lý do). */
+  state: 'CREDITED' | 'PENDING' | 'REVIEW';
+  reversedPoints?: number;
+  message: string;
 }
 
 /**

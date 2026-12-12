@@ -5,13 +5,25 @@ export const UNMATCHED_RETRY_DAYS_FOR_ATTENTION = 3;
 export const STALE_PENDING_DAYS = 60;
 
 import type { Prisma } from '@prisma/client';
-import { PHONE_CONFIRM_WEAK_REVIEW_REASON } from './external-claim.rules';
+import { CONTEST_REVIEW_REASON, PHONE_CONFIRM_WEAK_REVIEW_REASON } from './external-claim.rules';
 
 /** Claim đã cộng mà đơn đã đóng (huỷ, hoàn, xoá): lẽ ra phải đã đảo. */
 export const closedCreditedWhere: Prisma.ExternalPointsClaimWhereInput = { state: 'CREDITED', externalOrder: { status: { in: ['CANCELLED', 'RETURNED', 'DELETED'] } } };
 
+/**
+ * R52: claim đã cộng mà người khác cũng nhận đơn (Shopee chỉ 2 số cuối): nằm cùng hàng "Đang kiểm duyệt" với claim REVIEW để CSKH chọn người đúng
+ * (ADMIN chuyển điểm), không nằm ở mục "đơn hoàn một phần".
+ */
+export const contestedCreditedWhere: Prisma.ExternalPointsClaimWhereInput = { state: 'CREDITED', reviewReason: { contains: CONTEST_REVIEW_REASON } };
+/** Hàng "Đang kiểm duyệt": claim REVIEW và claim đã cộng đang tranh chấp. */
+export const reviewQueueWhere: Prisma.ExternalPointsClaimWhereInput = { OR: [{ state: 'REVIEW' }, contestedCreditedWhere] };
+
 /** Claim đã cộng mà đơn hoàn một phần: đã được gắn cờ để người xem quyết giữ hay đảo điểm. */
-export const partialRefundWhere: Prisma.ExternalPointsClaimWhereInput = { state: 'CREDITED', reviewReason: { not: null } };
+export const partialRefundWhere: Prisma.ExternalPointsClaimWhereInput = {
+  state: 'CREDITED',
+  reviewReason: { not: null },
+  NOT: { reviewReason: { contains: CONTEST_REVIEW_REASON } },
+};
 
 /**
  * W68: claim đang chờ duyệt vì "xác nhận yếu" (W66: khách nhập đúng 4 số cuối nhưng đơn sàn chỉ cho so ≤ 2 số). Lý do này có thể đứng cùng
@@ -57,7 +69,7 @@ export type ExternalPointsAttentionParts = {
 export async function externalPointsAttentionParts(db: Db, now: Date): Promise<ExternalPointsAttentionParts> {
   const stale = new Date(now.getTime() - UNMATCHED_RETRY_DAYS_FOR_ATTENTION * 864e5);
   const [review, attempts, partial, closed, stuck] = await Promise.all([
-    db.externalPointsClaim.count({ where: { state: 'REVIEW' } }),
+    db.externalPointsClaim.count({ where: reviewQueueWhere }),
     db.externalClaimAttempt.count({ where: { result: 'UNMATCHED', resolvedAt: null, OR: [{ externalOrderId: { not: null } }, { createdAt: { lt: stale } }] } }),
     db.externalPointsClaim.count({ where: partialRefundWhere }),
     db.externalPointsClaim.count({ where: closedCreditedWhere }),

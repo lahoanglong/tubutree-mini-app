@@ -25,6 +25,7 @@ import { Card } from '@/components/mini/card';
 import { Skeleton } from '@/components/mini/skeleton';
 import { Heading, Text } from '@/components/mini/text';
 import { PhoneConfirmSheet } from '@/components/points/phone-confirm-sheet';
+import { phoneFullErrorText } from '@tubutree/app-core/marketplace-photo-claim-copy';
 import { ErrorState } from '@/components/ui/error-state';
 import { coreHttp } from '@/lib/core-http';
 import { actionErrorText } from '@/lib/error-text';
@@ -41,6 +42,8 @@ interface Retry {
   error: string | null;
   locked: boolean;
   attempt: number;
+  /** R52: gợi ý SĐT người nhận đã che, có sau lượt trả lời đầu của máy chủ. */
+  hint: string | null;
 }
 
 const errorBody = (e: unknown): unknown => (e as { body?: unknown } | null)?.body;
@@ -84,9 +87,10 @@ export function ClaimHistory() {
             ? {
                 ...c,
                 channel: prompt.channel ?? c.channel,
-                error: phoneConfirmErrorText(prompt.code, prompt.remainingAttempts),
+                error: phoneFullErrorText(prompt.code, prompt.remainingAttempts, PHONE_CONFIRM_COPY.locked) ?? phoneConfirmErrorText(prompt.code, prompt.remainingAttempts),
                 locked: prompt.code === 'PHONE_CONFIRM_LOCKED',
                 attempt: c.attempt + 1,
+                hint: prompt.phoneHint ?? c.hint,
               }
             : c,
         );
@@ -121,7 +125,7 @@ export function ClaimHistory() {
   const open = (target: PhoneRetryTarget, channel: string | null, maskedCode: string) => {
     setDone(null);
     setNotice(null);
-    setRetry({ target, channel, maskedCode, error: null, locked: false, attempt: 0 });
+    setRetry({ target, channel, maskedCode, error: null, locked: false, attempt: 0, hint: null });
   };
 
   return (
@@ -162,6 +166,7 @@ export function ClaimHistory() {
         locked={retry?.locked ?? false}
         pending={send.isPending}
         attempt={retry?.attempt ?? 0}
+        hint={retry?.hint ?? null}
         onSubmit={(last4) => void submit(last4)}
         onClose={() => setRetry(null)}
       />

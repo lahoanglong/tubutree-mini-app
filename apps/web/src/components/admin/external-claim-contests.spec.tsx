@@ -1,0 +1,81 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ExternalClaimContests } from './external-claim-contests';
+import { answerConfirm, click, confirmDialog, flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
+
+let mounted: Rendered[] = [];
+afterEach(() => {
+  mounted.forEach((m) => m.unmount());
+  mounted = [];
+  vi.unstubAllGlobals();
+});
+
+const CONTEST = { attemptId: 'a1', name: 'Khách B', phoneMasked: '097****011', guest: false, createdAt: '2026-12-12T03:00:00.000Z' };
+
+function stub() {
+  const m = mockFetch({
+    '/transfer': { body: { id: 'c1', state: 'PENDING', message: 'Đã chuyển sang người nhận đúng và duyệt: điểm chờ cộng theo đơn.' } },
+    '/dismiss-contest': { body: { id: 'a1' } },
+  });
+  vi.stubGlobal('fetch', vi.fn(m.fn));
+  return m;
+}
+
+const mount = async (p: { state?: 'REVIEW' | 'CREDITED'; isAdmin?: boolean; canAct?: boolean } = {}) => {
+  const onDone = vi.fn(async () => undefined);
+  const r = render(
+    <ExternalClaimContests claimId="c1" maskedCode="SPX***789" state={p.state ?? 'REVIEW'} contests={[CONTEST]} isAdmin={p.isAdmin ?? false} canAct={p.canAct ?? true} onDone={onDone} />,
+  );
+  mounted.push(r);
+  await flush();
+  return { c: r.container, onDone };
+};
+const btn = (c: HTMLElement, attr: string) => c.querySelector<HTMLButtonElement>(`[${attr}]`)!;
+
+describe('R52 admin: người khác cũng nhận đơn', () => {
+  it('hiện tên + SĐT đã che, không SĐT đầy đủ', async () => {
+    stub();
+    const { c } = await mount();
+    expect(c.textContent).toContain('Khách B · 097****011');
+    expect(c.textContent).not.toMatch(/\d{10}/);
+  });
+  it('CSKH chuyển claim chưa cộng: hỏi lại, gọi transfer với attemptId, báo kết quả, tải lại', async () => {
+    const m = stub();
+    const { c, onDone } = await mount();
+    click(btn(c, 'data-contest-transfer'));
+    await flush();
+    expect(confirmDialog()?.textContent).toContain('Có ghi nhật ký');
+    answerConfirm(true);
+    await flush(4);
+    const call = m.calls.find((x) => x.url.includes('/transfer'))!;
+    expect(call.url).toContain('/admin/external-claims/c1/transfer');
+    expect(JSON.parse(String(call.init?.body))).toEqual({ attemptId: 'a1' });
+    expect(c.textContent).toContain('Đã chuyển sang người nhận đúng');
+    expect(onDone).toHaveBeenCalled();
+  });
+  it('claim đã cộng: CSKH thấy lời nhắc chỉ ADMIN, nút chuyển tắt; ADMIN bấm được, hộp nói rõ thu hồi điểm người trước', async () => {
+    stub();
+    const staff = await mount({ state: 'CREDITED' });
+    expect(staff.c.textContent).toContain('chỉ ADMIN chuyển được');
+    expect(btn(staff.c, 'data-contest-transfer').disabled).toBe(true);
+    const admin = await mount({ state: 'CREDITED', isAdmin: true });
+    click(btn(admin.c, 'data-contest-transfer'));
+    await flush();
+    expect(confirmDialog()?.textContent).toContain('thu hồi điểm của người trước');
+  });
+  it('Bỏ qua: gọi dismiss-contest', async () => {
+    const m = stub();
+    const { c } = await mount();
+    click(btn(c, 'data-contest-dismiss'));
+    await flush();
+    answerConfirm(true);
+    await flush(4);
+    expect(m.calls.some((x) => x.url.includes('/admin/external-claims/attempts/a1/dismiss-contest'))).toBe(true);
+  });
+  it('không có quyền: không có nút', async () => {
+    stub();
+    const { c } = await mount({ canAct: false });
+    expect(c.querySelector('[data-contest-transfer]')).toBeNull();
+    expect(c.querySelector('[data-contest-dismiss]')).toBeNull();
+  });
+});

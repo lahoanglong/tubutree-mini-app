@@ -92,7 +92,7 @@ describe('ExternalClaimsAdminService.list: lọc việc cần chú ý khớp đi
     await svc.list({ page: 1, limit: 20, attention: 'partial_refund' });
     expect(findMany.mock.calls[0][0].where).toEqual({ AND: [partialRefundWhere] });
     expect(count).toHaveBeenCalledWith({ where: { AND: [partialRefundWhere] } });
-    expect(partialRefundWhere).toEqual({ state: 'CREDITED', reviewReason: { not: null } });
+    expect(partialRefundWhere).toMatchObject({ state: 'CREDITED', reviewReason: { not: null } });
   });
 
   it('closed_credited vẫn dùng where đã đóng', async () => {

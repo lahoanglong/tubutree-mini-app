@@ -136,3 +136,59 @@ export function recipientLast4MatchesOrder(last4: string, order: { phone: string
   }
   return last4.endsWith(p.tail.slice(-RECIPIENT_LAST_DIGITS));
 }
+
+/** R52: số chữ số khách nhập để xác nhận SĐT người nhận: đủ một SĐT (thay 4 số cuối của W46). */
+export const RECIPIENT_FULL_DIGITS = 10;
+
+const orderPattern = (order: { phone: string | null; phoneMask?: string | null }): OrderPhonePattern =>
+  parseOrderPhoneForMatch(order.phone !== null ? order.phone : (order.phoneMask ?? null));
+
+/**
+ * R52: SĐT đầy đủ khách nhập có khớp MỌI chữ số đơn sàn có không (số đầy đủ: bằng tuyệt đối; mẫu che: mọi số nhìn thấy đúng vị trí). Cùng nguồn
+ * số với `recipientLast4MatchesOrder`. Không có số để so thì false.
+ */
+export function recipientPhoneMatchesOrder(fullPhone: string, order: { phone: string | null; phoneMask?: string | null }): boolean {
+  const typed = parseTypedVnPhone(fullPhone);
+  if (!typed) return false;
+  return phoneMatchesOrderMask(typed, orderPattern(order)) === 'MATCH';
+}
+
+/** R52: số chữ số SĐT đơn thật sự được so khi khách nhập đủ 10 số (số đầy đủ: 10). */
+export function recipientPhoneVerifiedDigits(order: { phone: string | null; phoneMask?: string | null }): number {
+  return Math.min(RECIPIENT_FULL_DIGITS, visibleDigits(orderPattern(order)));
+}
+
+const HINT_DOT = '•';
+
+/**
+ * R52 (chủ chốt 12/12): gợi ý SĐT người nhận đã che cho khách nhập lại đủ 10 số, dạng `09•• ••• •12`. Chỉ lộ tối đa 2 số đầu (đầu số, chỉ khi
+ * sàn cho biết đúng vị trí) và 2 số cuối mà đơn sàn có; số đầy đủ (Lazada, TikTok) cũng chỉ lộ chừng ấy, không bao giờ cả số. Đơn không có
+ * số đủ tin để so thì null (không gợi ý).
+ */
+export function recipientPhoneHint(order: { phone: string | null; phoneMask?: string | null }): string | null {
+  const p = orderPattern(order);
+  if (p.kind === 'NONE') return null;
+  const cells: string[] = Array.from({ length: RECIPIENT_FULL_DIGITS }, () => HINT_DOT);
+  const digit = (c: string | undefined) => (c && /\d/.test(c) ? c : HINT_DOT);
+  if (p.kind === 'FULL') {
+    cells[0] = p.phone[0]!;
+    cells[1] = p.phone[1]!;
+    cells[8] = p.phone[8]!;
+    cells[9] = p.phone[9]!;
+  } else if (p.positional) {
+    cells[0] = digit(p.positional[0]);
+    cells[1] = digit(p.positional[1]);
+    cells[8] = digit(p.positional[8]);
+    cells[9] = digit(p.positional[9]);
+  } else {
+    if (p.lead) {
+      cells[0] = digit(p.lead[0]);
+      cells[1] = digit(p.lead[1]);
+    }
+    const t = p.tail.slice(-2);
+    for (let i = 0; i < t.length; i++) cells[RECIPIENT_FULL_DIGITS - t.length + i] = digit(t[i]);
+  }
+  if (!cells.some((c) => c !== HINT_DOT)) return null;
+  const s = cells.join('');
+  return `${s.slice(0, 4)} ${s.slice(4, 7)} ${s.slice(7)}`;
+}

@@ -9,8 +9,17 @@ export const submitExternalClaim = (http: HttpClient, code: string, via?: 'scan'
   http.post<SubmitExternalClaimResponse>('/me/external-points/claims', {
     code,
     ...(via ? { via } : {}),
-    ...(recipientPhoneLast4 ? { recipientPhoneLast4 } : {}),
+    ...recipientField(recipientPhoneLast4),
   });
+
+/**
+ * R52: khách nhập đủ 10 số SĐT người nhận (web) thì gửi `recipientPhone`; 4 số cuối (Mini App) vẫn là `recipientPhoneLast4`. Một tham số cho cả hai
+ * để nơi gọi không phải biết máy chủ đổi luồng.
+ */
+function recipientField(entered: string | undefined): { recipientPhone: string } | { recipientPhoneLast4: string } | Record<string, never> {
+  if (!entered) return {};
+  return /^0\d{9}$/.test(entered) ? { recipientPhone: entered } : { recipientPhoneLast4: entered };
+}
 
 /**
  * r49: khách chưa đăng nhập gửi mã kèm SĐT (`POST /external-points/guest-claims`, không cần token). `last4`: 4 số cuối SĐT người nhận khi API trả
@@ -21,7 +30,7 @@ export const submitGuestExternalClaim = (http: HttpClient, v: { code: string; ph
     code: v.code,
     phone: v.phone,
     ...(v.via ? { via: v.via } : {}),
-    ...(v.last4 ? { recipientPhoneLast4: v.last4 } : {}),
+    ...recipientField(v.last4),
   });
 
 /** W59: dòng lịch sử để nhập lại 4 số cuối: claim REVIEW có `phoneRetry`, hoặc lượt quét trong `needsPhone`. */
@@ -52,6 +61,10 @@ export interface PhoneConfirmPrompt {
   code: PhoneConfirmCode;
   channel: string | null;
   remainingAttempts: number | null;
+  /** R52: số chữ số máy chủ đòi (10 = đủ SĐT người nhận); vắng khi máy chủ cũ. */
+  requiredDigits?: 4 | 10;
+  /** R52: gợi ý SĐT người nhận đã che (`09•• ••• •12`); chỉ nhận đúng dạng 10 ô chữ số hoặc chấm. */
+  phoneHint?: string;
 }
 
 const PHONE_CONFIRM_CODES: readonly string[] = ['PHONE_CONFIRM_REQUIRED', 'PHONE_CONFIRM_WRONG', 'PHONE_CONFIRM_LOCKED'];
@@ -62,12 +75,14 @@ const PHONE_CONFIRM_CODES: readonly string[] = ['PHONE_CONFIRM_REQUIRED', 'PHONE
  */
 export function phoneConfirmPrompt(body: unknown): PhoneConfirmPrompt | null {
   if (!body || typeof body !== 'object') return null;
-  const b = body as { code?: unknown; channel?: unknown; remainingAttempts?: unknown };
+  const b = body as { code?: unknown; channel?: unknown; remainingAttempts?: unknown; requiredDigits?: unknown; phoneHint?: unknown };
   if (typeof b.code !== 'string' || !PHONE_CONFIRM_CODES.includes(b.code)) return null;
   const channel = typeof b.channel === 'string' && /^[a-z][a-z0-9_]{0,19}$/.test(b.channel) ? b.channel : null;
   const n = b.remainingAttempts;
   const remainingAttempts = typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 9 ? n : null;
-  return { code: b.code as PhoneConfirmCode, channel, remainingAttempts };
+  const requiredDigits = b.requiredDigits === 10 || b.requiredDigits === 4 ? b.requiredDigits : undefined;
+  const phoneHint = typeof b.phoneHint === 'string' && /^[0-9•]{4} [0-9•]{3} [0-9•]{3}$/.test(b.phoneHint) ? b.phoneHint : undefined;
+  return { code: b.code as PhoneConfirmCode, channel, remainingAttempts, ...(requiredDigits ? { requiredDigits } : {}), ...(phoneHint ? { phoneHint } : {}) };
 }
 
 /**

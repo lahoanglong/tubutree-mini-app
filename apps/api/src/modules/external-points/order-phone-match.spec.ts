@@ -4,6 +4,9 @@ import {
   phoneMatchesOrderMask,
   recipientLast4MatchesOrder,
   recipientLast4VerifiedDigits,
+  recipientPhoneHint,
+  recipientPhoneMatchesOrder,
+  recipientPhoneVerifiedDigits,
   visibleDigits,
   type OrderPhoneMatch,
 } from './order-phone-match';
@@ -172,5 +175,42 @@ describe('recipientLast4VerifiedDigits: bao nhiêu số trong 4 số cuối th�
   it('chỉ khi so được ít nhất 1 số thì mới có thể khớp: 0 số → recipientLast4MatchesOrder luôn false', () => {
     expect(recipientLast4VerifiedDigits(mask(null))).toBe(0);
     expect(recipientLast4MatchesOrder('1234', mask(null))).toBe(false);
+  });
+});
+
+describe('R52: nhập đủ 10 số SĐT người nhận + gợi ý đã che', () => {
+  const full = { phone: '0981234526', phoneMask: null };
+  const shopee = { phone: null, phoneMask: '******26' };
+  const lead = { phone: null, phoneMask: '098*****26' };
+
+  it('khớp khi 10 số đúng mọi số đơn có; sai một số nhìn thấy là không khớp', () => {
+    expect(recipientPhoneMatchesOrder('0981234526', full)).toBe(true);
+    expect(recipientPhoneMatchesOrder('0981234527', full)).toBe(false);
+    // Shopee chỉ 2 số cuối: số nào đúng 2 số cuối cũng khớp (chủ chốt tự cộng, chặn chiếm mã bằng tranh chấp).
+    expect(recipientPhoneMatchesOrder('0912000026', shopee)).toBe(true);
+    expect(recipientPhoneMatchesOrder('0912000027', shopee)).toBe(false);
+    expect(recipientPhoneMatchesOrder('0981111126', lead)).toBe(true);
+    expect(recipientPhoneMatchesOrder('0971111126', lead)).toBe(false);
+  });
+  it('chuỗi không phải SĐT 10 số thì không khớp', () => {
+    expect(recipientPhoneMatchesOrder('4526', full)).toBe(false);
+    expect(recipientPhoneMatchesOrder('abc', shopee)).toBe(false);
+  });
+  it('số chữ số được so: đầy đủ 10, Shopee 2', () => {
+    expect(recipientPhoneVerifiedDigits(full)).toBe(10);
+    expect(recipientPhoneVerifiedDigits(shopee)).toBe(2);
+  });
+  it('gợi ý chỉ lộ tối đa 2 số đầu + 2 số cuối, không bao giờ cả số', () => {
+    expect(recipientPhoneHint(full)).toBe('09•• ••• •26');
+    expect(recipientPhoneHint(shopee)).toBe('•••• ••• •26');
+    expect(recipientPhoneHint(lead)).toBe('09•• ••• •26');
+    for (const o of [full, shopee, lead]) {
+      const digits = (recipientPhoneHint(o) ?? '').replace(/\D/g, '');
+      expect(digits.length).toBeLessThanOrEqual(4);
+    }
+  });
+  it('đơn không có số đủ tin thì không gợi ý', () => {
+    expect(recipientPhoneHint({ phone: null, phoneMask: null })).toBeNull();
+    expect(recipientPhoneHint({ phone: null, phoneMask: '*******' })).toBeNull();
   });
 });

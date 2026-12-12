@@ -15,13 +15,16 @@ export class SubmitExternalClaimDto {
   @IsOptional() @IsIn(['scan', 'typed']) via?: 'scan' | 'typed';
   /** W46: 4 số cuối SĐT người nhận trên đơn sàn, gửi sau khi API trả PHONE_CONFIRM_REQUIRED. */
   @IsOptional() @IsString() @Matches(/^\d{4}$/, { message: 'Bạn nhập đúng 4 chữ số cuối của số điện thoại người nhận.' }) recipientPhoneLast4?: string;
+  /** R52: đủ 10 số SĐT người nhận (0xxxxxxxxx) khách nhập lại sau gợi ý đã che; thay cho `recipientPhoneLast4`. */
+  @IsOptional() @IsString() @Matches(/^0\d{9}$/, { message: 'Bạn nhập đủ 10 số điện thoại người nhận, bắt đầu bằng 0.' }) recipientPhone?: string;
 }
 
 /** W59: nhập lại 4 số cuối từ dòng lịch sử. Đúng một trong `claimId`/`attemptId`. */
 export class RetryExternalClaimPhoneDto {
   @IsOptional() @IsString() @MaxLength(40) claimId?: string;
   @IsOptional() @IsString() @MaxLength(40) attemptId?: string;
-  @IsString() @Matches(/^\d{4}$/, { message: 'Bạn nhập đúng 4 chữ số cuối của số điện thoại người nhận.' }) recipientPhoneLast4!: string;
+  /** 4 số cuối (Mini App cũ) hoặc đủ 10 số SĐT người nhận (R52). */
+  @IsString() @Matches(/^(\d{4}|0\d{9})$/, { message: 'Bạn nhập đủ 10 số điện thoại người nhận, bắt đầu bằng 0.' }) recipientPhoneLast4!: string;
 }
 
 export class MyClaimsQuery extends PaginationQuery {
@@ -37,7 +40,7 @@ export class ExternalClaimsController {
   @Post('claims')
   @Throttle({ default: { ttl: 60_000, limit: 10 } })
   submit(@CurrentUser('sub') userId: string, @Body() dto: SubmitExternalClaimDto): Promise<SubmitExternalClaimResponse> {
-    return this.claims.submit(userId, dto.code, dto.via, dto.recipientPhoneLast4);
+    return this.claims.submit(userId, dto.code, dto.via, dto.recipientPhoneLast4, dto.recipientPhone);
   }
 
   /** W59: khách chạm dòng "Cần xác nhận SĐT" trong lịch sử và nhập 4 số cuối, không phải quét lại. Cùng trần gửi mã (10 lần/phút). */
@@ -60,6 +63,8 @@ export class SubmitGuestExternalClaimDto {
   @Trim() @IsString() @MinLength(1) @MaxLength(20) phone!: string;
   @IsOptional() @IsIn(['scan', 'typed']) via?: 'scan' | 'typed';
   @IsOptional() @IsString() @Matches(/^\d{4}$/, { message: 'Bạn nhập đúng 4 chữ số cuối của số điện thoại người nhận.' }) recipientPhoneLast4?: string;
+  /** R52: đủ 10 số SĐT người nhận (0xxxxxxxxx) khách nhập lại sau gợi ý đã che; thay cho `recipientPhoneLast4`. */
+  @IsOptional() @IsString() @Matches(/^0\d{9}$/, { message: 'Bạn nhập đủ 10 số điện thoại người nhận, bắt đầu bằng 0.' }) recipientPhone?: string;
 }
 
 /**
@@ -74,6 +79,6 @@ export class ExternalGuestClaimsController {
   @Post('guest-claims')
   @Throttle({ default: { ttl: 60_000, limit: 10 } })
   submit(@Body() dto: SubmitGuestExternalClaimDto): Promise<SubmitExternalClaimResponse> {
-    return this.claims.submitGuest({ code: dto.code, phone: dto.phone, via: dto.via, recipientPhoneLast4: dto.recipientPhoneLast4 });
+    return this.claims.submitGuest({ code: dto.code, phone: dto.phone, via: dto.via, recipientPhoneLast4: dto.recipientPhoneLast4, recipientPhone: dto.recipientPhone });
   }
 }

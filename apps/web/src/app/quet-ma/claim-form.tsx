@@ -29,6 +29,7 @@ import { Icon } from '@/components/mini/icon';
 import { Text } from '@/components/mini/text';
 import { ClaimScanner } from '@/components/points/claim-scan-button';
 import { PhoneConfirmSheet } from '@/components/points/phone-confirm-sheet';
+import { phoneFullErrorText } from '@tubutree/app-core/marketplace-photo-claim-copy';
 import { PostScanOffer } from '@/components/points/post-scan-offer-lazy';
 import { Field } from '@/components/ui/field';
 import { coreHttp } from '@/lib/core-http';
@@ -168,6 +169,8 @@ interface PhoneConfirm {
   error: string | null;
   locked: boolean;
   attempt: number;
+  /** R52: gợi ý SĐT người nhận đã che (máy chủ gửi). */
+  hint: string | null;
 }
 
 const errorBody = (e: unknown): unknown => (e as { body?: unknown } | null)?.body;
@@ -242,9 +245,10 @@ export function ClaimForm({
           code: v.code,
           via: v.via,
           channel: prompt.channel ?? c?.channel ?? null,
-          error: phoneConfirmErrorText(prompt.code, prompt.remainingAttempts),
+          error: phoneFullErrorText(prompt.code, prompt.remainingAttempts, PHONE_CONFIRM_COPY.locked) ?? phoneConfirmErrorText(prompt.code, prompt.remainingAttempts),
           locked: prompt.code === 'PHONE_CONFIRM_LOCKED',
           attempt: (c?.attempt ?? 0) + 1,
+          hint: prompt.phoneHint ?? c?.hint ?? null,
         }));
         // Lần sai, lần khoá là một lượt thử đã ghi: lịch sử không đổi nên không cần làm mới.
         return undefined;
@@ -435,6 +439,7 @@ export function ClaimForm({
         locked={confirm?.locked ?? false}
         pending={submit.isPending}
         attempt={confirm?.attempt ?? 0}
+        hint={confirm?.hint ?? null}
         onSubmit={(last4) => {
           if (confirm) void send(confirm.code, confirm.via, last4);
         }}
