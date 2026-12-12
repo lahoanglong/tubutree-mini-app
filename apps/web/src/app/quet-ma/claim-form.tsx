@@ -33,6 +33,7 @@ import { PostScanOffer } from '@/components/points/post-scan-offer-lazy';
 import { Field } from '@/components/ui/field';
 import { coreHttp } from '@/lib/core-http';
 import { actionErrorText } from '@/lib/error-text';
+import { zaloOaChatUrl } from '@/lib/platform-bridge';
 import { formatDate } from '@/lib/format-date';
 import { ui } from '@/lib/guest-ui';
 import { settleWithin } from '@/lib/settle-within';
@@ -112,8 +113,19 @@ function ResultCard({ result }: { result: SubmitExternalClaimResponse }) {
  */
 function GuestShopNow({ loginHref }: { loginHref: string }) {
   const router = useRouter();
+  const oaUrl = zaloOaChatUrl();
   return (
     <div data-testid="scan-shop-now" style={{ marginTop: 'var(--space-inline-md)' }}>
+      {oaUrl && (
+        <div className="mb-3" data-testid="guest-follow-oa">
+          <Text variant="body-sm" tone="secondary" as="p" style={{ marginBottom: 'var(--space-stack-xs)' }}>
+            {WEB.guestFollowOaHint}
+          </Text>
+          <a href={oaUrl} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-center rounded-xl border border-forest-700 text-sm font-medium text-forest-700">
+            {WEB.guestFollowOa}
+          </a>
+        </div>
+      )}
       <Button fullWidth size="lg" onPress={() => smartPush(router, '/')}>
         {WEB.guestHome}
       </Button>

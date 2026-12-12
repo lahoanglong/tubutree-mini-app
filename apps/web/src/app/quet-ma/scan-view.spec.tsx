@@ -169,6 +169,7 @@ describe('/quet-ma — khách chưa đăng nhập (W44 U5)', () => {
     expect(c.querySelector('[data-testid="claim-result"]')?.textContent).toContain('Đã ghi nhận đơn Shopee SPX***789');
     const cta = c.querySelector('[data-testid="scan-shop-now"]')!;
     expect(cta.querySelector('button')?.textContent).toBe(WEB.guestHome);
+    expect(cta.querySelector('[data-testid="guest-follow-oa"]')).toBeNull();
     expect(cta.querySelector('[data-testid="guest-login-optional"]')?.textContent).toBe(WEB.guestLoginOptional);
     expect(mocks.get).not.toHaveBeenCalled();
   });
@@ -1135,5 +1136,22 @@ describe('/quet-ma — W59: không claim REVIEW rác, nhập lại 4 số cuối
     expect(sheet()).toBeNull();
     expect(c.querySelector('[data-testid="claim-retry-notice"]')?.textContent).toBe('Đơn này không còn cần nhập 4 số cuối. Bạn xem trạng thái mới trong lịch sử nhé.');
     expect(historyCalls()).toBeGreaterThan(before);
+  });
+});
+
+describe('/quet-ma — khách vãng lai, nút quan tâm OA (r49)', () => {
+  it('có OA cấu hình: sau khi ghi nhận hiện nút Quan tâm OA để nhận tin', async () => {
+    vi.stubEnv('NEXT_PUBLIC_ZALO_OA_ID', '123456');
+    mocks.phase = 'guest';
+    mocks.post.mockResolvedValue(claimed());
+    const c = await mount();
+    typeInto(c.querySelector<HTMLInputElement>('[data-testid="guest-phone"] input'), '0912345678');
+    openManual(c);
+    typeInto(input(c), 'SPXVN123456789');
+    await submitForm(c);
+    const follow = c.querySelector<HTMLAnchorElement>('[data-testid="guest-follow-oa"] a')!;
+    expect(follow.textContent).toBe(WEB.guestFollowOa);
+    expect(follow.href).toContain('zalo.me/123456');
+    vi.unstubAllEnvs();
   });
 });
