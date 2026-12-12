@@ -225,6 +225,7 @@ export default function GuestOrderPage() {
         )}
 
         <section className={`p-4 ${ui.card} ${mini.band} space-y-3`}>
+          <CopyOrderCode code={o.code} />
           <CopyTrackLink code={o.code} trackingKey={key} />
           {o.expiresAt && <p className="text-caption text-[color:var(--color-text-tertiary)]">{guestCopy('expires', { date: formatDate(o.expiresAt) })}</p>}
           {phase !== 'authenticated' && (
@@ -241,6 +242,7 @@ export default function GuestOrderPage() {
           <h2 id="guest-order-support" className={`${ui.sectionTitle} ${mini.sectionLabel}`}>
             {fillCopy('support.title')}
           </h2>
+          <GuestReturnCancelNote />
           <GuestSupportLink code={o.code} className="mt-3" />
         </section>
       </div>
@@ -297,6 +299,27 @@ function GuestReorderButton({ code, trackingKey }: { code: string; trackingKey: 
           {result.error}
         </p>
       )}
+    </div>
+  );
+}
+
+/** Chép riêng mã đơn: khách vãng lai chỉ có mã này (cùng SĐT) để tra lại đơn ở /don khi mất đường dẫn. */
+function CopyOrderCode({ code }: { code: string }) {
+  const [state, setState] = useState<'idle' | 'done' | 'fail'>('idle');
+  useEffect(() => {
+    if (state === 'idle') return;
+    const t = setTimeout(() => setState('idle'), state === 'done' ? 2000 : 4000);
+    return () => clearTimeout(t);
+  }, [state]);
+  return (
+    <div>
+      <button type="button" data-testid="guest-order-copy-code" onClick={async () => setState((await copyText(code)) ? 'done' : 'fail')} className={`${ui.btnSecondary} w-full gap-2`}>
+        {state === 'done' ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+        {guestCopy(state === 'done' ? 'codeCopied' : 'copyCode')} <span className="tabular-nums">{code}</span>
+      </button>
+      <p aria-live="polite" className={state === 'fail' ? 'mt-1 text-caption text-danger-fg' : 'sr-only'}>
+        {state === 'fail' ? guestCopy('codeCopyFailed', { code }) : ''}
+      </p>
     </div>
   );
 }

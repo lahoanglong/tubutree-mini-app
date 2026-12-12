@@ -1,7 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { MessageSquare } from 'lucide-react';
+import { supportContactQuery } from '@tubutree/app-core/queries/config';
+import { coreHttp } from '@/lib/core-http';
+import { formatPhoneDisplay } from '@/lib/phone-display';
 import { copyText } from '@/lib/copy-text';
 import { ui } from '@/lib/guest-ui';
 import { guestCopy } from '@/lib/guest-checkout/copy';
@@ -44,6 +48,28 @@ export function GuestSupportLink({ code, className = '' }: { code: string; class
             ? guestCopy('supportCopyFailed', { code: code.trim().toUpperCase() })
             : ''}
       </p>
+    </div>
+  );
+}
+
+/** Khớp mặc định của API: lỗi đọc cấu hình thì khách vẫn còn số để gọi. */
+const FALLBACK_HOTLINE = '0984 606 774';
+
+/**
+ * Khách vãng lai không tự huỷ hay gửi yêu cầu đổi trả trên web được: chỉ cho họ đường nhắn Tubu Tree (nút Zalo ngay dưới, kèm mã đơn) và hotline lấy từ cấu hình.
+ */
+export function GuestReturnCancelNote() {
+  const supportQ = useQuery({ ...supportContactQuery(coreHttp), staleTime: 10 * 60_000 });
+  const hotline = (supportQ.isError ? FALLBACK_HOTLINE : supportQ.data?.hotline) || null;
+  const digits = hotline?.replace(/\D/g, '') ?? '';
+  return (
+    <div data-testid="guest-return-cancel" className="mt-2 text-sm text-[color:var(--color-text-secondary)]">
+      <p>{guestCopy('returnCancelTitle')}</p>
+      {hotline && digits.length >= 8 && (
+        <a href={`tel:${digits}`} data-testid="guest-return-cancel-hotline" className="inline-flex min-h-11 items-center font-semibold tabular-nums text-[color:var(--color-text-brand)] underline">
+          {guestCopy('returnCancelHotline', { hotline: formatPhoneDisplay(hotline) })}
+        </a>
+      )}
     </div>
   );
 }

@@ -26,6 +26,10 @@ vi.mock('@/lib/guest-checkout/api', () => ({
   guestReorder: (...a: unknown[]) => m.reorder(...a),
 }));
 vi.mock('@/lib/guest-cart/flag', () => ({ useGuestCartFlag: () => ({ enabled: m.cartOn, pending: false }) }));
+vi.mock('@tubutree/app-core/queries/config', async (orig) => ({
+  ...(await orig<typeof import('@tubutree/app-core/queries/config')>()),
+  supportContactQuery: () => ({ queryKey: ['support-contact-test'], queryFn: async () => ({ hotline: '0901 234 567', email: 'a@b.vn', zaloOaName: null }) }),
+}));
 vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => ({ tubuZaloPhone: '0899149229', shippingEta: m.eta, isLoaded: true, isPending: false }) }));
 
 import GuestOrderPage from './page';
@@ -170,6 +174,31 @@ describe('/don/[code] theo dõi đơn không đăng nhập', () => {
       link.click();
     });
     expect(r.container.querySelector('[data-testid="guest-support-note"]')?.textContent).toBe('Bạn nhắn kèm mã đơn TB777 để Tubu tra nhanh nhé.');
+  });
+
+  it('R53: khối "Cần đổi trả hoặc huỷ? Nhắn Tubu Tree" nằm trong mục hỗ trợ, hotline lấy từ cấu hình (gọi được bằng tel:)', async () => {
+    const r = await mount();
+    const region = r.container.querySelector<HTMLElement>('[aria-labelledby="guest-order-support"]')!;
+    const note = region.querySelector('[data-testid="guest-return-cancel"]')!;
+    expect(note.textContent).toContain('Cần đổi trả hoặc huỷ? Nhắn Tubu Tree');
+    const tel = region.querySelector<HTMLAnchorElement>('[data-testid="guest-return-cancel-hotline"]')!;
+    expect(tel.getAttribute('href')).toBe('tel:0901234567');
+    expect(tel.className).toMatch(/\bmin-h-11\b/);
+    expect(region.querySelector('[data-testid="guest-support-zalo"]')).not.toBeNull();
+  });
+
+  it('R53: nút chép mã đơn chép đúng mã (không khoá, không SĐT) và báo đã chép', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const r = await mount();
+    const btn = r.container.querySelector<HTMLButtonElement>('[data-testid="guest-order-copy-code"]')!;
+    expect(btn.textContent).toContain('Chép mã đơn');
+    await act(async () => {
+      btn.click();
+    });
+    expect(writeText).toHaveBeenCalledWith('TB777');
+    expect(btn.textContent).toContain('Đã chép mã đơn');
+    expect(String(writeText.mock.calls[0]![0])).not.toContain(KEY);
   });
 
   it('sai khoá hay sai mã (404) và thiếu khoá: cùng một câu, không lộ gì về đơn', async () => {
