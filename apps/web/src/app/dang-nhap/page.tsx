@@ -51,10 +51,11 @@ function LoginInner() {
   const emailOn = cfg?.emailLoginConfigured !== false;
   const googleOn = cfg?.googleLoginConfigured === true;
   const zaloOn = zaloLoginConfigured !== false && !zaloPending;
-  // Cờ loginZaloFirst chỉ có tác dụng khi Zalo sẵn sàng; Zalo chưa duyệt (zalo_unavailable=1) hay chưa cấu hình thì giữ Email là nút chính như cũ.
   const welcome = cfg?.newCustomer?.welcomeVoucher;
-  const zaloFirst = cfg?.loginZaloFirst === true && zaloOn;
-  // Form SĐT chỉ khi máy chủ báo đã sẵn sàng gửi mã VÀ cờ Zalo-first bật: tắt một trong hai thì DOM y như thứ tự Zalo-first không có SĐT.
+  // Thứ tự cố định theo chủ: Zalo (nút chính) > SĐT nhận mã > Email (liên kết phụ cuối). Không phụ thuộc cờ loginZaloFirst; Zalo chưa duyệt
+  // (zalo_unavailable=1) hay chưa cấu hình thì zaloOn tắt và Email trở thành lối chính như trước.
+  const zaloFirst = zaloOn;
+  // Form SĐT chỉ khi máy chủ báo đã sẵn sàng gửi mã (PHONE_OTP_ENABLED + kênh); chưa xong thì không hiện, không hứa gì.
   const phoneOn = zaloFirst && cfg?.phoneLoginConfigured === true;
   const unavailable = !emailOn && !googleOn && !zaloOn;
   const supportQ = useQuery({
@@ -64,9 +65,9 @@ function LoginInner() {
     enabled: unavailable,
   });
   const support = supportQ.data ?? DEFAULT_SUPPORT;
-  // Mã chào mừng chỉ cấp cho tài khoản Zalo (hoặc có SĐT); tài khoản Email mới không nhận (isRealUser). Zalo chỉ là cách đăng nhập được mời khi cờ máy chủ loginZaloFirst bật (tắt có chủ ý khi Zalo web chưa duyệt), nên chỉ lúc đó mới hứa mã.
+  // Mã chào mừng chỉ cấp cho tài khoản Zalo (hoặc có SĐT); tài khoản Email mới không nhận (isRealUser). Lời hứa mã vẫn chờ cờ máy chủ loginZaloFirst (tắt có chủ ý khi Zalo web chưa duyệt) để Trang chủ và thanh toán cùng một tín hiệu.
   const benefit =
-    welcome && welcome.amount > 0 && zaloFirst
+    welcome && welcome.amount > 0 && cfg?.loginZaloFirst === true && zaloFirst
       ? 'Đăng nhập Zalo để nhận ưu đãi thành viên.'
       : null;
   const miniAppUrl = miniAppLink(returnTo);
@@ -159,11 +160,6 @@ function LoginInner() {
                   <PhoneLoginForm onStart={trackStart} onLoggedIn={onEmailLoggedIn} captchaSiteKey={cfg?.turnstileSiteKey ?? null} />
                 </div>
               )}
-              {googleOn && (
-                <button type="button" onClick={() => void leaveFor('google', startGoogleLogin)} disabled={redirecting !== null} className={`${ui.btnSecondary} w-full`}>
-                  {redirecting === 'google' ? 'Đang chuyển tới Google…' : 'Đăng nhập với Google'}
-                </button>
-              )}
               {emailOn &&
                 (emailOpen ? (
                   <div className="mt-2 w-full">
@@ -174,6 +170,11 @@ function LoginInner() {
                     Dùng email
                   </button>
                 ))}
+              {googleOn && (
+                <button type="button" onClick={() => void leaveFor('google', startGoogleLogin)} disabled={redirecting !== null} className={`${INLINE_LINK} self-center`}>
+                  {redirecting === 'google' ? 'Đang chuyển tới Google…' : 'Dùng Google'}
+                </button>
+              )}
             </div>
           )}
           {!zaloFirst && emailOn && (

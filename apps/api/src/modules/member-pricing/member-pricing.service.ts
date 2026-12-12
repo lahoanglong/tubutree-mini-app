@@ -15,6 +15,8 @@ import { SystemConfigService } from '../system-config/system-config.service';
 
 /** Cờ bật "Giá thành viên". Mặc định TẮT: khách nào cũng chỉ thấy giá bán lẻ. */
 export const MEMBER_PRICE_FLAG = 'pricing.member_price_enabled';
+/** Chế độ thử: danh sách userId. Rỗng (mặc định) = cờ bật cho mọi khách; có người = chỉ những người này thấy giá thành viên. */
+export const MEMBER_PRICE_ALLOWLIST_KEY = 'pricing.member_price_allowlist';
 /** Số sản phẩm tối đa mỗi lượt hỏi giá. */
 export const MEMBER_PRICE_MAX_PRODUCTS = 40;
 /** Nhãn hiện cạnh giá: `AFTER_VOUCHER` = "Giá sau voucher" (mặc định, không nói "chỉ thành viên"), `MEMBER` = "Giá thành viên". */
@@ -142,8 +144,17 @@ export class MemberPricingService {
     return known;
   }
 
+  /** Cờ bật VÀ (danh sách thử rỗng hoặc có userId này). Danh sách có nội dung nhưng sai kiểu thì đóng (không ai thấy), không mở cho mọi khách. */
+  async enabledFor(userId: string): Promise<boolean> {
+    if (!(await this.config.get<boolean>(MEMBER_PRICE_FLAG, false))) return false;
+    const raw = await this.config.get<unknown>(MEMBER_PRICE_ALLOWLIST_KEY, []).catch(() => null);
+    if (raw === null || raw === undefined) return false;
+    if (!Array.isArray(raw)) return false;
+    return raw.length === 0 || raw.includes(userId);
+  }
+
   async prices(userId: string, productIds: readonly string[]): Promise<MemberPricesResponse> {
-    if (!(await this.config.get<boolean>(MEMBER_PRICE_FLAG, false))) throw new NotFoundException();
+    if (!(await this.enabledFor(userId))) throw new NotFoundException();
 
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user || user.isBlocked || user.mergedIntoId || !isRealUser(user)) return NOT_ELIGIBLE;

@@ -338,6 +338,9 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'miniapp.hide_restricted_products': assertBoolean,
   // Chưa có dòng seed: mặc định TẮT khi khoá chưa có; công tắc ở tab Cấu hình tạo dòng ở lần lưu đầu.
   'pricing.member_price_enabled': assertBoolean,
+  'pricing.member_price_allowlist': (key, v) => {
+    if (!Array.isArray(v) || v.length > 200 || v.some((x) => typeof x !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(x))) throw fail(key, 'phải là danh sách userId (tối đa 200).');
+  },
   'pricing.member_price_label': (key, v) => {
     if (v !== 'AFTER_VOUCHER' && v !== 'MEMBER') throw fail(key, 'phải là "AFTER_VOUCHER" (Giá sau voucher) hoặc "MEMBER" (Giá thành viên).');
   },

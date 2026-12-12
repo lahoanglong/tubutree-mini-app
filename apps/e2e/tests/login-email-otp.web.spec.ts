@@ -24,6 +24,16 @@ function mockLogin(api: MockApi, cfg: Record<string, unknown> = {}) {
   );
 }
 
+/**
+ * Thứ tự đăng nhập: Zalo > SĐT > Email là liên kết phụ cuối; mở form Email trước khi gõ. Bản build không có NEXT_PUBLIC_ZALO_APP_ID (cổng release)
+ * không có nút Zalo nên form Email mở sẵn và không có liên kết "Dùng email".
+ */
+async function openEmailForm(page: Page) {
+  const zalo = page.getByRole('button', { name: 'Đăng nhập với Zalo' });
+  await expect(page.getByRole('heading', { level: 1, name: 'Đăng nhập' })).toBeVisible();
+  if ((await zalo.count()) > 0) await page.getByRole('button', { name: 'Dùng email' }).click();
+}
+
 async function shot(page: Page, name: string) {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 }
@@ -43,15 +53,17 @@ for (const width of [360, 375]) {
       mockLogin(api);
       await page.goto('/dang-nhap?returnTo=%2Fchinh-sach%2Fdieu-khoan');
       await expect(page.getByRole('heading', { level: 1, name: 'Đăng nhập' })).toBeVisible();
-      const emailSubmit = page.getByRole('button', { name: 'Nhận mã qua Email' });
-      await expect(emailSubmit).toBeVisible();
-      // Nút Zalo theo NEXT_PUBLIC_ZALO_APP_ID lúc build (cổng release build không đặt, PROD có): có thì phải là nút phụ nằm dưới nút Email.
+      // Nút Zalo theo NEXT_PUBLIC_ZALO_APP_ID lúc build (cổng release build không đặt, PROD có): có thì Zalo đứng trên liên kết "Dùng email".
       const zalo = page.getByRole('button', { name: 'Đăng nhập với Zalo' });
+      const emailLink = page.getByRole('button', { name: 'Dùng email' });
       if ((await zalo.count()) > 0) {
         await expect(zalo).toBeVisible();
-        const [e, z] = await Promise.all([emailSubmit.boundingBox(), zalo.boundingBox()]);
-        expect(z!.y).toBeGreaterThan(e!.y + e!.height);
+        const [e, z] = await Promise.all([emailLink.boundingBox(), zalo.boundingBox()]);
+        expect(e!.y).toBeGreaterThan(z!.y + z!.height);
       }
+      await openEmailForm(page);
+      const emailSubmit = page.getByRole('button', { name: 'Nhận mã qua Email' });
+      await expect(emailSubmit).toBeVisible();
       await expect(page.getByRole('button', { name: 'Đăng nhập với Google' })).toHaveCount(0);
       await expectNoSideScroll(page);
       await shot(page, `w54-login-${width}-1-email`);
@@ -73,7 +85,7 @@ for (const width of [360, 375]) {
       await shot(page, `w54-login-${width}-3-wrong`);
 
       await code.pressSequentially(GOOD_CODE);
-      await page.waitForURL('**/chinh-sach/dieu-khoan');
+      await page.waitForURL(/\/chinh-sach\/dieu-khoan(#.*)?$/);
       const verifies = api.callsTo('POST', '/auth/email-otp/verify');
       expect(verifies.map((c) => c.body)).toEqual([
         { email: 'khach.hang@gmail.com', code: '111111' },
@@ -102,7 +114,7 @@ for (const width of [360, 375]) {
       mockLogin(api, { googleLoginConfigured: true });
       api.get('/auth/google/start', { ok: true });
       await page.goto('/dang-nhap');
-      const google = page.getByRole('button', { name: 'Đăng nhập với Google' });
+      const google = page.getByRole('button', { name: /^(Dùng|Đăng nhập với) Google$/ });
       await expect(google).toBeVisible();
       await expectNoSideScroll(page);
       await shot(page, `w54-login-${width}-5-google`);
@@ -128,6 +140,7 @@ for (const width of [360, 375]) {
         }),
       );
       await page.goto('/dang-nhap');
+      await openEmailForm(page);
       await expect(page.getByRole('button', { name: 'Nhận mã qua Email' })).toBeVisible();
       await expect.poll(() => page.evaluate(() => (window as unknown as { __tsRender?: unknown[] }).__tsRender?.length ?? 0)).toBe(1);
       expect(await page.evaluate(() => (window as unknown as { __tsRender: unknown[] }).__tsRender[0])).toEqual({
