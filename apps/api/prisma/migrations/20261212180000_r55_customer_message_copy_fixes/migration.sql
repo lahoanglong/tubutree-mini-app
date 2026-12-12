@@ -27,7 +27,7 @@ WHERE "code" = 'ORDER_CANCELLED'
   AND "bodyTemplate" = 'Đơn {{order_code}} đã được huỷ.{{refund_note}}';
 
 -- migration-guard: allow UPDATE_BATCH một dòng mẫu thông báo theo code (khoá duy nhất), không phải UPDATE cả bảng
-UPDATE "notification_templates" SET "bodyTemplate" = 'Mã giảm giá {{code}} của bạn dùng được đến hết {{expires}}.'
+UPDATE "notification_templates" SET "bodyTemplate" = 'Mã giảm giá {{code}} của bạn sẽ hết hạn vào {{expires}}.'
 WHERE "code" = 'VOUCHER_EXPIRING'
   AND "bodyTemplate" = 'Mã giảm giá {{code}} của bạn sẽ hết hạn vào {{expires}}. Bạn nhớ dùng trước thời gian này.';
 
@@ -42,7 +42,7 @@ WHERE "code" = 'TIER_DROP_NOTICE'
   AND "bodyTemplate" = '⚠️ Hạng {{tier}} của bạn được giữ đến {{date}}. {{need}} trước ngày đó để giữ hạng nhé 🌿';
 
 -- migration-guard: allow UPDATE_BATCH một dòng mẫu thông báo theo code (khoá duy nhất), không phải UPDATE cả bảng
-UPDATE "notification_templates" SET "bodyTemplate" = 'Ngày mai ({{date}}) Tubu Tree sẽ tự đặt đơn định kỳ {{product}}. Muốn đổi số lượng, dời ngày hay bỏ qua kỳ này, bạn sửa gói trước 3 giờ sáng mai nhé 🌿'
+UPDATE "notification_templates" SET "bodyTemplate" = 'Ngày mai ({{date}}) Tubu Tree sẽ tự đặt đơn định kỳ {{product}}. Muốn đổi số lượng, dời ngày hay bỏ qua kỳ này, bạn sửa gói trước 3 giờ sáng mai nhé'
 WHERE "code" = 'SUBSCRIPTION_UPCOMING'
   AND "bodyTemplate" = 'Ngày mai ({{date}}) Tubu sẽ tự đặt đơn định kỳ {{product}}. Muốn đổi số lượng, dời ngày hay bỏ qua kỳ này, bạn sửa gói trước 3 giờ sáng mai nhé 🌿';
 

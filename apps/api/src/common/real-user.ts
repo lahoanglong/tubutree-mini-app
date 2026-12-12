@@ -103,7 +103,7 @@ export const REAL_USER_REQUIRED_MSG =
 export const GUEST_POINTS_MSG = 'Đăng nhập Zalo để nhận Điểm Xanh';
 
 /** Tài khoản web đăng nhập bằng email: thứ còn thiếu là SĐT đã xác minh, không phải đăng nhập Zalo. */
-export const VERIFY_PHONE_MSG = 'Xác minh số điện thoại để nhận ưu đãi';
+export const VERIFY_PHONE_MSG = 'Ưu đãi này cần tài khoản đã xác minh số điện thoại. Bạn nhắn Tubu Tree để được hỗ trợ nhé.';
 const isEmailAccount = (u: { zaloId?: string | null } | null | undefined): boolean => !!u?.zaloId && u.zaloId.startsWith(EMAIL_ZALO_PREFIX);
 
 /** Câu báo theo loại tài khoản: email thì bảo xác minh SĐT, còn lại giữ câu đăng nhập Zalo. */

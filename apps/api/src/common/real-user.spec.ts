@@ -101,7 +101,7 @@ describe('câu báo theo loại tài khoản', () => {
     const email = { zaloId: 'email_abc123' };
     expect(realUserRequiredMsgFor(email)).toBe(VERIFY_PHONE_MSG);
     expect(guestPointsMsgFor(email)).toBe(VERIFY_PHONE_MSG);
-    expect(VERIFY_PHONE_MSG).toBe('Xác minh số điện thoại để nhận ưu đãi');
+    expect(VERIFY_PHONE_MSG).toBe('Ưu đãi này cần tài khoản đã xác minh số điện thoại. Bạn nhắn Tubu Tree để được hỗ trợ nhé.');
     expect(VERIFY_PHONE_MSG).not.toMatch(/Zalo/i);
   });
   it('khách vãng lai, không có tài khoản, hay chỉ có SĐT: giữ câu đăng nhập Zalo', () => {

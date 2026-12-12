@@ -67,7 +67,7 @@ WHERE "code" = 'ORDER_PAYMENT_EXPIRED'
   AND "bodyTemplate" = 'Đơn {{order_code}} đã tự huỷ vì quá hạn thanh toán. Nếu bạn đã chuyển khoản, Tubu sẽ tạo yêu cầu hoàn tiền và báo bạn. Bạn có thể đặt lại trong mục Đơn hàng.';
 
 -- migration-guard: allow UPDATE_BATCH một dòng mẫu thông báo theo code (khoá duy nhất), không phải UPDATE cả bảng
-UPDATE "notification_templates" SET "bodyTemplate" = 'Đơn {{order_code}} sẽ tự huỷ lúc {{deadline}} nếu Tubu Tree chưa nhận {{amount}}. Bạn mở đơn để quét mã VietQR thanh toán.'
+UPDATE "notification_templates" SET "bodyTemplate" = 'Đơn {{order_code}} sẽ tự huỷ lúc {{deadline}} nếu Tubu Tree chưa nhận {{amount}}. Bạn mở đơn để quét mã VietQR thanh toán, hoặc đổi sang trả tiền khi nhận (COD) nếu đơn có nút đổi nhé.'
 WHERE "code" = 'ORDER_PAYMENT_REMINDER'
   AND "bodyTemplate" = 'Đơn {{order_code}} sẽ tự huỷ lúc {{deadline}} nếu Tubu chưa nhận {{amount}}. Bạn mở đơn để quét mã VietQR chuyển khoản, hoặc đổi sang trả tiền khi nhận (COD) nếu đơn có nút đổi nhé.';
 
