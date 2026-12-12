@@ -102,6 +102,14 @@ export const REAL_USER_REQUIRED_MSG =
 /** Câu báo khi khách vãng lai làm việc có thưởng Điểm Xanh: điểm chỉ dành cho tài khoản đã đăng nhập Zalo. */
 export const GUEST_POINTS_MSG = 'Đăng nhập Zalo để nhận Điểm Xanh';
 
+/** Tài khoản web đăng nhập bằng email: thứ còn thiếu là SĐT đã xác minh, không phải đăng nhập Zalo. */
+export const VERIFY_PHONE_MSG = 'Xác minh số điện thoại để nhận ưu đãi';
+const isEmailAccount = (u: { zaloId?: string | null } | null | undefined): boolean => !!u?.zaloId && u.zaloId.startsWith(EMAIL_ZALO_PREFIX);
+
+/** Câu báo theo loại tài khoản: email thì bảo xác minh SĐT, còn lại giữ câu đăng nhập Zalo. */
+export const realUserRequiredMsgFor = (u: { zaloId?: string | null } | null | undefined): string => (isEmailAccount(u) ? VERIFY_PHONE_MSG : REAL_USER_REQUIRED_MSG);
+export const guestPointsMsgFor = (u: { zaloId?: string | null } | null | undefined): string => (isEmailAccount(u) ? VERIFY_PHONE_MSG : GUEST_POINTS_MSG);
+
 /** Lý do không cộng Điểm Xanh cho `u`: 'GUEST' = chưa là user thật (xem REAL_USER_WHERE); undefined = được nhận. */
 export function pointsBlockedFor(u: RealUserFacts | null | undefined): 'GUEST' | undefined {
   return isRealUser(u) ? undefined : 'GUEST';

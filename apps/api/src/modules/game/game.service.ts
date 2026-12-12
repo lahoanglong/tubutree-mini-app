@@ -34,7 +34,7 @@ import {
 import { countHarvestCoupons } from './harvest-coupon-count';
 import { countReferralSuccesses, readReferralSuccessRows, referralSuccessesSince } from '../wallet/referral-reward';
 import { ensureGameProfile, initialEcoImpact, sproutAlreadyRewarded } from './game-profile';
-import { GUEST_POINTS_MSG, isRealUser, pointsBlockedFor } from '../../common/real-user';
+import { guestPointsMsgFor, isRealUser, pointsBlockedFor } from '../../common/real-user';
 import { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import { canRepairStreak } from './checkin-streak';
 import { endOfVnDayAfterDays, startOfVnDay, startOfVnMonth, vnDateKey, vnDaysBetween } from '../../common/vn-time';
@@ -950,7 +950,7 @@ export class GameService {
     if (mission.disabledAt) throw new BadRequestException('Nhiệm vụ này đang tạm dừng.');
     // Khách vãng lai chưa nhận được thưởng: không ghi dòng "đã nhận" để sau khi đăng nhập Zalo vẫn nhận được.
     const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, zaloId: true } });
-    if (!isRealUser(owner)) throw new ForbiddenException(GUEST_POINTS_MSG);
+    if (!isRealUser(owner)) throw new ForbiddenException(guestPointsMsgFor(owner));
 
     const metrics = await this.missionMetrics(userId, mission);
     const targetGoal = mission.goal > 0 ? mission.goal : 1;

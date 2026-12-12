@@ -3,7 +3,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { clampTankKeepingOverflow, initialEcoImpact } from './game-profile';
 import { RewardPointsService } from '../wallet/reward-points.service';
-import { GUEST_POINTS_MSG, isRealUser, pointsBlockedFor } from '../../common/real-user';
+import { guestPointsMsgFor, isRealUser, pointsBlockedFor } from '../../common/real-user';
 import { GAME_TANK_CAPACITY_DEFAULT } from './game.constants';
 
 /**
@@ -140,7 +140,7 @@ export class SeasonPassService {
     // đánh dấu đã nhận để sau khi đăng nhập Zalo khách vẫn nhận được bậc này.
     if (reward.type === 'POINTS') {
       const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, zaloId: true } });
-      if (!isRealUser(owner)) throw new ForbiddenException(GUEST_POINTS_MSG);
+      if (!isRealUser(owner)) throw new ForbiddenException(guestPointsMsgFor(owner));
     }
 
     const pass = await this.prisma.userSeasonPass.findUnique({

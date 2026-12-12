@@ -4,7 +4,7 @@ import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { isRealUser, REAL_USER_REQUIRED_MSG } from '../../common/real-user';
+import { isRealUser, realUserRequiredMsgFor } from '../../common/real-user';
 import { isPartnerOwnedProduct, partnerGoodsError } from '../cart/partner-goods';
 import { cardPrices, representativeVariation, sortVariationsByPrice } from '../catalog/variation-order';
 import { isPublicProduct, PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
@@ -83,7 +83,7 @@ export class GroupBuyService {
    */
   private async assertRealUser(userId: string): Promise<void> {
     const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, zaloId: true } });
-    if (!isRealUser(u)) throw new BadRequestException(REAL_USER_REQUIRED_MSG);
+    if (!isRealUser(u)) throw new BadRequestException(realUserRequiredMsgFor(u));
   }
 
   async create(userId: string, productId: string) {

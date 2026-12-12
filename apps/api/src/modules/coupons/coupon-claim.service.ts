@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type { Coupon, CouponType } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { isRealUser, REAL_USER_REQUIRED_MSG } from '../../common/real-user';
+import { isRealUser, realUserRequiredMsgFor } from '../../common/real-user';
 import { hasPriorOrder } from '../../common/first-order';
 import { formatVnDate } from '../../common/vn-time';
 import { OWN_COUPON_MSG, isCouponEligible, isOwnStaffCoupon } from './coupon-scope';
@@ -61,7 +61,7 @@ export class CouponClaimService {
       where: { id: userId },
       select: { id: true, tierId: true, phone: true, phoneVerifiedAt: true, zaloId: true, role: true },
     });
-    if (!user || !isRealUser(user)) throw new BadRequestException(REAL_USER_REQUIRED_MSG);
+    if (!user || !isRealUser(user)) throw new BadRequestException(realUserRequiredMsgFor(user));
     if (isOwnStaffCoupon(coupon, user)) throw new BadRequestException(OWN_COUPON_MSG);
     // Khách cũ không giữ chỗ của thẻ "chỉ khách mới": thẻ đó còn để khách mới khác nhận.
     if (coupon.newCustomerOnly && (await hasPriorOrder(this.prisma, userId))) throw new BadRequestException(NEW_CUSTOMER_ONLY_MSG);
