@@ -67,8 +67,8 @@ describe('Điểm đơn ngoài app: claim, cộng, đảo (real Postgres)', () =
     await prisma?.$disconnect();
   });
 
-  // W42: đơn sàn che SĐT; mọi khách của bộ này có đuôi 78 để khớp mẫu `******78` của đơn dựng sẵn.
-  const phone = () => `09${String(Math.floor(Math.random() * 1e6)).padStart(6, '0')}78`;
+  // W42: đơn sàn che SĐT; mọi khách của bộ này có đuôi 678 để khớp mẫu `*******678` của đơn dựng sẵn. Đuôi 3 số: đơn chỉ đối chiếu ≤ 2 số thì R52 cho người thứ hai vào hàng tranh chấp thay vì ALREADY_CLAIMED.
+  const phone = () => `09${String(Math.floor(Math.random() * 1e5)).padStart(5, '0')}678`;
   async function mkUser() {
     const u = await createUser(prisma, { phone: phone(), zaloId: `zalo_${randCode(10)}` });
     userIds.push(u.id);
@@ -91,7 +91,7 @@ describe('Điểm đơn ngoài app: claim, cộng, đảo (real Postgres)', () =
         pancakeInsertedAt: new Date(now.getTime() - DAY),
         pancakeUpdatedAt: now,
         lastPayload: {},
-        phoneMask: '******78',
+        phoneMask: '*******678',
         ...over,
       },
     });
