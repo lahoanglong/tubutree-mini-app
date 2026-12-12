@@ -23,6 +23,7 @@ import { WASTE_JSON_RULES, WASTE_RANGES } from '../waste-exchange/waste-config.k
 import { CHECKOUT_TRUST_STRIP_KEY } from './checkout-trust-strip';
 import { MSS_CONFIG_RANGES, MSS_JSON_RULES } from '../integrations/mss/mss-flag-keys';
 import { ADMIN_ORDERS_BANNER_JSON_RULES } from './admin-orders-banner';
+import { META_PIXEL_ID_KEY, META_PIXEL_ID_RE } from './meta-pixel';
 import { ZONE_INTERNAL_PREVIEW_RULES } from '../catalog/zone-internal-preview';
 import { ZONES_ENABLED_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_HCM_EXCLUDED_WARDS_KEY, ZONE_HCM_ONLY_ENABLED_KEY, ZONE_JSON_RULES, hasValidExcludedWards } from '../catalog/zone-storefronts';
 import { CHODELI_CONFIG_RANGES, CHODELI_JSON_RULES } from '../integrations/chodeli/chodeli-flags';
@@ -350,6 +351,7 @@ export class SystemConfigService {
     // Cờ gian hàng: chuỗi "false" là truthy ở chỗ đọc lỏng, nên chỉ nhận đúng boolean.
     // Cờ tự chuyển hoa hồng vào Ví: chuỗi "false" là truthy ở chỗ đọc lỏng, nên chỉ nhận đúng boolean (đây là đường ghi tiền).
     [AFFILIATE_AUTO_WALLET_TRANSFER_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+    [META_PIXEL_ID_KEY]: (value) => (typeof value === 'string' && (value.trim() === '' || META_PIXEL_ID_RE.test(value.trim())) ? null : 'phải là ID pixel gồm 15–16 chữ số, hoặc để trống để tắt'),
     [STOREFRONT_REQUIRE_APPROVAL_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     [BCT_BADGE_IMAGE_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
     [STOREFRONT_SUBDOMAIN_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),

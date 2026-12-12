@@ -7,6 +7,8 @@ export type { CartComboGroup };
 export interface CartLine {
   id: string;
   variationId: string;
+  /** Mã SKU của phân loại (đo quảng cáo web dùng làm content_ids). API cũ chưa trả. */
+  sku?: string;
   /** API cũ chưa trả. */
   productId?: string;
   productName: string;

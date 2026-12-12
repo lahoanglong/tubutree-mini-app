@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { CHECKOUT_STEPS, type CheckoutLastStep, type CheckoutStep } from '@tubutree/shared-types';
 import { onPageHide, takeCheckoutEntry, trackPurchase } from '@/lib/analytics';
+import { trackMeta, type MetaLine } from '@/lib/meta-track';
 
 const PAYMENT_METHOD_RE = /^[A-Za-z_]{2,32}$/;
 
@@ -21,7 +22,7 @@ export interface CheckoutFunnel {
   /** Khách tự làm một bước (lưu địa chỉ mới, đổi cách thanh toán, bấm Đặt hàng). */
   step: (step: CheckoutStep, paymentMethod?: string) => void;
   /** Đơn đã tạo (kể cả chuyển sang trang chuyển khoản): từ đây rời trang không còn là bỏ dở. */
-  ordered: () => void;
+  ordered: (paid?: number) => void;
 }
 
 const rank = (s: CheckoutLastStep) => (s === 'started' ? -1 : CHECKOUT_STEPS.indexOf(s));
@@ -30,7 +31,10 @@ const rank = (s: CheckoutLastStep) => (s === 'started' ? -1 : CHECKOUT_STEPS.ind
  * Phễu của màn thanh toán web: `checkout_started` một lần cho báo giá thành công đầu tiên (như Mini App), `checkout_step` cho từng bước,
  * `checkout_abandoned` tối đa một lần khi rời màn (đổi trang hoặc đóng tab) mà chưa đặt được đơn. Chưa có `checkout_started` thì không có gì để bỏ dở.
  */
-export function useCheckoutFunnel({ quoteReady, itemCount, addressId }: { quoteReady: boolean; itemCount: number; addressId: string | null }): CheckoutFunnel {
+export function useCheckoutFunnel({ quoteReady, itemCount, addressId, lines = [], value }: { quoteReady: boolean; itemCount: number; addressId: string | null; lines?: readonly MetaLine[]; value?: number }): CheckoutFunnel {
+  // Dòng hàng và số tiền đang thanh toán, cho Meta Pixel (InitiateCheckout, Purchase): chỉ SKU, giá, số lượng.
+  const meta = useRef({ lines, value });
+  meta.current = { lines, value };
   const f = useRef<Funnel>({ started: false, lastStep: 'started', pending: [], ordered: false, abandoned: false, mounted: false });
 
   const emit = useCallback((step: CheckoutStep, paymentMethod?: string) => {
@@ -54,6 +58,7 @@ export function useCheckoutFunnel({ quoteReady, itemCount, addressId }: { quoteR
     if (!quoteReady || st.started) return;
     st.started = true;
     trackPurchase('checkout_started', { entry: takeCheckoutEntry(), itemCount: Math.min(500, Math.max(0, itemCount)) });
+    trackMeta('InitiateCheckout', meta.current.lines, meta.current.value);
     // Địa chỉ mặc định được chọn sẵn trước khi có báo giá: đó là lần "có địa chỉ cho đơn" đầu tiên, trừ khi khách đã tự lưu địa chỉ mới (nằm trong `pending`).
     if (addressId && !st.pending.some((p) => p.step === 'address_saved')) emit('address_saved');
     for (const p of st.pending.splice(0)) emit(p.step, p.paymentMethod);
@@ -81,8 +86,9 @@ export function useCheckoutFunnel({ quoteReady, itemCount, addressId }: { quoteR
     };
   }, []);
 
-  const ordered = useCallback(() => {
+  const ordered = useCallback((paid?: number) => {
     f.current.ordered = true;
+    trackMeta('Purchase', meta.current.lines, paid ?? meta.current.value);
   }, []);
 
   return { step, ordered };

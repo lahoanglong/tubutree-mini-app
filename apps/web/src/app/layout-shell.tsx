@@ -18,6 +18,7 @@ import { RouteSlot } from '@/components/route-slot';
 import { SkipLink } from '@/components/skip-link';
 import { MD_DOWN, useMediaQuery } from '@/lib/use-media-query';
 import { MINI_APP_BAR_ATTR } from '@/lib/mini-app-attr';
+import { usePublicConfig } from '@/lib/use-public-config';
 
 /**
  * Cổng tải lười của "tự mở Mini App trên web điện thoại": chỉ khung nhìn điện thoại mới tải phần còn lại (đọc cờ, luật, lớp phủ, dải mời),
@@ -44,6 +45,30 @@ function MiniAppAutoOpenGate() {
     };
   }, [mobile, AutoOpen]);
   return mobile && AutoOpen ? <AutoOpen /> : null;
+}
+
+/**
+ * Cổng tải lười của Meta Pixel: không có ID ở cấu hình công khai (mặc định) thì không tải gì thêm. Có ID thì tải bộ nạp pixel (components/meta-pixel), gắn âm thầm
+ * cho mọi khách; `fbevents.js` chỉ nạp sau sự kiện `load`.
+ */
+function MetaPixelGate() {
+  const { metaPixelId, isLoaded } = usePublicConfig();
+  const [Pixel, setPixel] = useState<ComponentType<{ id: string }> | null>(null);
+  useEffect(() => {
+    // Cấu hình về mà không có ID: pixel tắt, các lời gọi `trackMeta` sau đó không tải thêm gì.
+    if (isLoaded && !metaPixelId) window.__tubuMetaOn = false;
+    if (!metaPixelId || Pixel) return;
+    let alive = true;
+    import('@/components/meta-pixel/meta-pixel')
+      .then((m) => {
+        if (alive) setPixel(() => m.MetaPixel);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [metaPixelId, isLoaded, Pixel]);
+  return metaPixelId && Pixel ? <Pixel id={metaPixelId} /> : null;
 }
 
 /**
@@ -83,6 +108,9 @@ export function LayoutShell({ vitals, footer, children }: { vitals: ReactNode; f
       <div id="main-content" className="flex-1 min-h-[calc(100svh_-_var(--header-h))] outline-none">
         <RouteSlot>{children}</RouteSlot>
       </div>
+      <HideOnPortals>
+        <MetaPixelGate />
+      </HideOnPortals>
       <HideOnPortals>{footer}</HideOnPortals>
       <HideOnPortals>
         <BottomNav />

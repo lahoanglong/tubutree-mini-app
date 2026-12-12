@@ -1,5 +1,6 @@
 'use client';
 
+import { trackMeta } from '@/lib/meta-track';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -114,6 +115,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     if (started.current || lines.length === 0) return;
     started.current = true;
     trackWebEvent('guest_checkout_start', { itemCount: Math.min(500, lines.reduce((s, l) => s + l.quantity, 0)) });
+    trackMeta('InitiateCheckout', lines);
   }, [lines]);
 
   const placed = useRef(false);
@@ -182,6 +184,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       return { res, trackingKey: vars.trackingKey };
     },
     onSuccess: ({ res, trackingKey }) => {
+      if (typeof quote?.total === 'number') trackMeta('Purchase', lines, quote.total);
       const key = res.keyAccepted ? trackingKey : (savedGuestOrderKey(res.code) ?? trackingKey);
       rememberGuestOrder(res.codes.length > 0 ? res.codes : [res.code], key);
       placed.current = true;

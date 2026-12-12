@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => ({ metaPixelId: undefined, isLoaded: true }) }));
 vi.mock('./providers', () => ({ Providers: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('@/components/site-header', () => ({ default: () => <header data-testid="header" /> }));
 vi.mock('@/components/site-footer', () => ({ default: () => <footer data-testid="footer" /> }));

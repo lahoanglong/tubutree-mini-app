@@ -52,6 +52,12 @@ describe('legal — khung trang điều khoản/chính sách (D5-01)', () => {
     expect(LEGAL_DRAFT_NOTICE).toContain('chờ Tubu Tree duyệt');
   });
 
+  it('chính sách bảo mật mặc định ghi rõ website dùng Meta Pixel và không gửi thông tin định danh', () => {
+    const text = defaultLegalContent('bao-mat', VARS, SUPPORT);
+    expect(text).toContain('Meta Pixel');
+    expect(text).toMatch(/không gửi họ tên, số điện thoại, email hay địa chỉ/);
+  });
+
   describe.each(LEGAL_SLUGS)('bản nháp mặc định %s', (slug) => {
     const text = defaultLegalContent(slug, VARS, SUPPORT);
 
