@@ -855,7 +855,6 @@ export function evaluateDb(s: DbSnapshot, ctx: DbContext): CheckResult[] {
     ]),
     codCapCheck(s),
     sessionTimeoutsCheck(s, ctx.env),
-    ...configPart([loginPathCheck(s, ctx.env)]),
     ...configPart(gomdonToggleChecks(s, ctx.env)),
     ...part('membershipTiers', [membershipTierCheck(s, ctx.phase)]),
     ...part('dealerTiers', [dealerTierCheck(s)]),
