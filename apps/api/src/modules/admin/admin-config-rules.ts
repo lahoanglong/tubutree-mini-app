@@ -30,6 +30,7 @@ import { REPURCHASE_DUE_CARD_ENABLED_KEY, REPURCHASE_DUE_REPEAT_ONLY_KEY } from 
 import { MOBILE_MINIAPP_REDIRECT_KEY } from '../system-config/mobile-miniapp-redirect';
 import { LOGIN_ZALO_FIRST_KEY } from '../system-config/login-zalo-first';
 import { CHECKOUT_TRUST_STRIP_KEY } from '../system-config/checkout-trust-strip';
+import { META_PIXEL_ID_KEY, META_PIXEL_ID_RE } from '../system-config/meta-pixel';
 import { ZALO_LINK_PUBLIC_KEY, ZALO_LINK_TESTER_ID, ZALO_LINK_TESTER_IDS_KEY, ZALO_LINK_TESTER_IDS_MAX } from '../system-config/zalo-link-public';
 import { CONFIG_CROSS_INVALIDATE_KEY } from '../system-config/config-invalidation-bus';
 import {
@@ -353,6 +354,9 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [MOBILE_MINIAPP_REDIRECT_KEY]: assertBoolean,
   // Web đọc đúng boolean true (public-config.ts). Chưa có dòng DB (mặc định trong mã là tắt): luật ở đây cho admin bật được khi Zalo đã duyệt.
   [ZALO_LINK_PUBLIC_KEY]: assertBoolean,
+  [META_PIXEL_ID_KEY]: (key, v) => {
+    if (typeof v !== 'string' || (v.trim() !== '' && !META_PIXEL_ID_RE.test(v.trim()))) throw fail(key, 'phải là ID pixel gồm 15–16 chữ số, hoặc để trống để tắt.');
+  },
   // Web đọc đúng boolean true (public-config.ts); chưa có dòng DB (mặc định trong mã là tắt): luật ở đây cho admin bật khi Zalo đã duyệt đăng nhập web.
   [LOGIN_ZALO_FIRST_KEY]: assertBoolean,
   [CHECKOUT_TRUST_STRIP_KEY]: assertBoolean,
