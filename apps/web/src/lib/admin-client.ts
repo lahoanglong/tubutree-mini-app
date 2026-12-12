@@ -16,6 +16,7 @@ import type {
   WasteUserFlagsDTO, WasteUserFlagsUpdateRequest,
   AdminExternalAttemptListResponse,
   AdminExternalPhotoClaimListResponse,
+  AdminExternalPhotoClaimPhotosResponse,
   ApproveExternalPhotoClaimBody,
   ApproveExternalPhotoClaimResponse,
   ExternalPhotoClaimState,
@@ -2788,7 +2789,8 @@ export interface AdminUserEvent {
     | 'SESSIONS_REVOKED'
     | 'ZALO_LINKED'
     | 'ZALO_LINK_CONFLICT'
-    | 'ACCOUNT_MERGED';
+    | 'ACCOUNT_MERGED'
+    | 'POINTS_TRANSFER_LOSS';
   fromValue: string | null;
   toValue: string | null;
   reason: string | null;
@@ -3095,6 +3097,7 @@ export type {
   AdminExternalAttemptRow,
   AdminExternalPhotoClaimRow,
   AdminExternalPhotoClaimListResponse,
+  AdminExternalPhotoClaimPhotosResponse,
   ExternalPhotoClaimState,
   ExternalPhotoVoidCode,
   AdminRecipientNameMatch,
@@ -3149,8 +3152,11 @@ export const keepExternalClaimPoints = (id: string, note: string) =>
 export const rejectExternalClaimAttempt = (id: string, note?: string) =>
   apiFetch(`/admin/external-claims/attempts/${encodeURIComponent(id)}/reject`, { method: 'POST', body: { note } });
 /** R52: chuyển claim đang tranh chấp sang người nhận đúng (lượt tranh chấp `attemptId`). Claim đã cộng thì chỉ ADMIN. */
-export const transferExternalClaim = (id: string, attemptId: string) =>
-  apiFetch<AdminTransferClaimResponse>(`/admin/external-claims/${encodeURIComponent(id)}/transfer`, { method: 'POST', body: { attemptId } });
+export const transferExternalClaim = (id: string, attemptId: string, opts: { confirmLoss?: boolean } = {}) =>
+  apiFetch<AdminTransferClaimResponse>(`/admin/external-claims/${encodeURIComponent(id)}/transfer`, {
+    method: 'POST',
+    body: { attemptId, ...(opts.confirmLoss ? { confirmLoss: true } : {}) },
+  });
 /** R52: bỏ qua một lượt tranh chấp (không phải người nhận đúng). */
 export const dismissExternalClaimContest = (attemptId: string) =>
   apiFetch<{ id: string }>(`/admin/external-claims/attempts/${encodeURIComponent(attemptId)}/dismiss-contest`, { method: 'POST' });
@@ -3160,6 +3166,9 @@ export const getExternalPointsReadiness = () => apiFetch<ExternalPointsReadiness
 /** R52: yêu cầu tích điểm bằng ảnh đơn (sàn chưa nối Pancake). */
 export const listExternalPhotoClaims = (state: ExternalPhotoClaimState | undefined, page = 1, limit = 20) =>
   apiFetch<AdminExternalPhotoClaimListResponse>(`/admin/external-photo-claims?page=${page}&limit=${limit}${state ? `&state=${state}` : ''}`);
+/** R61 E3: ảnh của một yêu cầu (danh sách chỉ trả số ảnh). */
+export const getExternalPhotoClaimPhotos = (id: string) =>
+  apiFetch<AdminExternalPhotoClaimPhotosResponse>(`/admin/external-photo-claims/${encodeURIComponent(id)}/photos`);
 export const approveExternalPhotoClaim = (id: string, body: ApproveExternalPhotoClaimBody) =>
   apiFetch<ApproveExternalPhotoClaimResponse>(`/admin/external-photo-claims/${encodeURIComponent(id)}/approve`, { method: 'POST', body });
 export const rejectExternalPhotoClaim = (id: string, voidCode: ExternalPhotoVoidCode, staffNote?: string) =>

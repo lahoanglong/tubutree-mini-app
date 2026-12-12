@@ -21,7 +21,14 @@ export const PHONE_CONFIRMED_NOTE = 'Xác nhận qua 4 số cuối SĐT nhận h
  * vào REVIEW thay vì PENDING. Lý do không thuộc nhóm "chỉ vì SĐT" nên khách không tự thử lại để đi PENDING (`phoneRetryableReason` = false).
  */
 export const PHONE_CONFIRM_WEAK_DIGITS = 2;
-export const PHONE_CONFIRM_WEAK_REVIEW_REASON = 'Khách nhập đúng 4 số cuối nhưng đơn sàn chỉ hiện 2 số cuối để đối chiếu — chờ CSKH kiểm';
+/** Đoạn chung của hai lý do "xác nhận yếu" (4 số cuối W66, 10 số R52): lọc và phễu tìm theo đoạn này nên khớp cả dòng cũ lẫn mới. */
+export const PHONE_CONFIRM_WEAK_MARK = 'đơn sàn chỉ hiện 2 số cuối để đối chiếu — chờ CSKH kiểm';
+export const PHONE_CONFIRM_WEAK_REVIEW_REASON = `Khách nhập đúng 4 số cuối nhưng ${PHONE_CONFIRM_WEAK_MARK}`;
+/**
+ * R61 E1 (PO chốt hướng a): gợi ý che lộ đúng các số được so, nên nhập đủ 10 số với đơn chỉ cho so ≤ 2 số không chứng minh gì hơn 4 số cuối:
+ * vẫn REVIEW như W66, không tự cộng.
+ */
+export const PHONE_CONFIRM_WEAK_FULL_REVIEW_REASON = `Khách nhập đủ 10 số nhưng ${PHONE_CONFIRM_WEAK_MARK}`;
 /** `verifiedDigits` (số chữ số trong 4 số cuối thật sự được so với đơn, `recipientLast4VerifiedDigits`) quá ít để tin: cần người kiểm. */
 export const isWeakPhoneConfirm = (verifiedDigits: number): boolean => !Number.isFinite(verifiedDigits) || verifiedDigits <= PHONE_CONFIRM_WEAK_DIGITS;
 /**
@@ -186,9 +193,8 @@ export function evaluateClaimRules(f: ClaimFacts): ClaimDecision {
     else if (step) return step;
     else {
       phoneConfirmed = true;
-      // R52 (chủ chốt): nhập đủ 10 số khớp mọi số đơn sàn có (kể cả Shopee chỉ 2 số cuối) thì tự cộng; người thứ hai nhận cùng đơn sẽ đưa
-      // cả hai vào hàng CSKH (CONTEST). Lượt 4 số cuối cũ (Mini App chưa cập nhật) giữ luật W66.
-      weakPhoneConfirm = !f.phoneConfirm.full && isWeakPhoneConfirm(f.phoneConfirm.verifiedDigits);
+      // W66 + R61 E1: đơn chỉ cho so ≤ 2 số thì cả lượt 4 số cuối lẫn lượt đủ 10 số đều REVIEW: gợi ý che đã lộ đúng các số đó.
+      weakPhoneConfirm = isWeakPhoneConfirm(f.phoneConfirm.verifiedDigits);
     }
   }
   const phoneOk = order.phoneMatch === 'MATCH' || phoneConfirmed;
@@ -226,7 +232,7 @@ export function evaluateClaimRules(f: ClaimFacts): ClaimDecision {
   else if (order.phoneMatch === 'MISMATCH' && !phoneConfirmed) reviewReason = [PHONE_MISMATCH_REVIEW_REASON, reviewReason].filter(Boolean).join('; ');
   // W66 (PO A4): khách nhập đúng 4 số nhưng đơn chỉ cho so 2 số cuối: bằng chứng yếu (1/100), người kiểm xem trước khi cộng.
   if (weakPhoneConfirm) {
-    reviewReason = [PHONE_CONFIRM_WEAK_REVIEW_REASON, reviewReason].filter(Boolean).join('; ');
+    reviewReason = [f.phoneConfirm?.full ? PHONE_CONFIRM_WEAK_FULL_REVIEW_REASON : PHONE_CONFIRM_WEAK_REVIEW_REASON, reviewReason].filter(Boolean).join('; ');
   }
   // W59 (PO 28/11): SĐT tự gõ trên Web mà khớp SĐT trên đơn (hoặc khách nhập đúng 4 số cuối) đi PENDING như SĐT Zalo; claim REVIEW "chờ CSKH"
   // chỉ còn khi đơn không có SĐT để so (khách đi tiếp nhờ đã có đơn app giao). Mức khớp vẫn ghi vào sổ claim (`trustNote`) cho CSKH tra lại.

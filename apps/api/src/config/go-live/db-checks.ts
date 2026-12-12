@@ -36,9 +36,6 @@ const MULTI_REVIEWS_MIGRATION = REQUIRED_MIGRATIONS[2];
 export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   ...REQUIRED_MIGRATIONS,
   '20261015160000_r9_sync_stock_same_clock_markers',
-  '20261212160000_tubu_r52_external_photo_claims',
-  '20261212160100_tubu_r52_photo_points_unique',
-  '20261212160200_tubu_r52_claims_daily_reminder',
   '20261015170000_r10_legacy_returns_received',
   '20261020000000_waste_exchange',
   '20261105130000_hd1_coupon_milestone_period_idx',
@@ -125,6 +122,12 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // R50/R55: UPDATE chữ mẫu tin khách theo code, chỉ khi còn đúng bản cũ (một dòng mỗi lệnh); không đổi schema, image cũ vẫn chạy.
   '20261212120000_r50_customer_message_voice',
   '20261212180000_r55_customer_message_copy_fixes',
+  // R52: bảng external_photo_claims + enum mới (image cũ không đọc, không ghi), lock_timeout 5s.
+  '20261212160000_tubu_r52_external_photo_claims',
+  // R52: một câu CREATE UNIQUE INDEX CONCURRENTLY trên points_transactions (refType EXTERNAL_PHOTO mà image cũ không ghi), không khoá ghi.
+  '20261212160100_tubu_r52_photo_points_unique',
+  // R52: chỉ INSERT mẫu tin nội bộ OPS_EXTERNAL_CLAIMS_DAILY, ON CONFLICT DO NOTHING; không đổi schema.
+  '20261212160200_tubu_r52_claims_daily_reminder',
 ];
 
 /**

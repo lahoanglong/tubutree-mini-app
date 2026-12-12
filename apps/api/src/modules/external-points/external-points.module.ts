@@ -16,6 +16,7 @@ import { ExternalOrdersAdminService } from './external-orders-admin.service';
 import { ExternalPointsReadinessService } from './external-points-readiness';
 import { ExternalPhotoClaimService } from './external-photo-claim.service';
 import { ExternalGuestPhotoClaimsController, ExternalPhotoClaimsAdminController, ExternalPhotoClaimsController } from './external-photo-claims.controller';
+import { TurnstileVerifier } from '../auth/web-login/turnstile';
 
 @Module({
   imports: [PancakeSyncHooksModule],
@@ -29,6 +30,8 @@ import { ExternalGuestPhotoClaimsController, ExternalPhotoClaimsAdminController,
     ExternalPhotoClaimsAdminController,
   ],
   providers: [
+    // R61 E3: Turnstile cho lối gửi ảnh đơn khi chưa đăng nhập (cùng cấu hình TURNSTILE_* với đăng nhập web).
+    TurnstileVerifier,
     ExternalOrdersAdminService,
     ExternalClaimService,
     ExternalClaimLookupService,

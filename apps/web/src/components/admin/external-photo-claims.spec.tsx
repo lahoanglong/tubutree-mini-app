@@ -16,7 +16,7 @@ const ROW = {
   channel: 'shopee',
   phone: '0901000001',
   member: true,
-  photos: ['data:image/jpeg;base64,/9j/AAAA'],
+  photoCount: 1,
   state: 'REVIEW',
   orderValue: null,
   points: null,
@@ -29,6 +29,7 @@ const ROW = {
   autoClaimed: false,
   own: false,
 };
+const PHOTO = 'data:image/jpeg;base64,/9j/AAAA';
 const LIST = (rows = [ROW]) => ({ data: rows, meta: { page: 1, limit: 20, total: rows.length }, reviewCount: rows.length, earnPct: 5, softCapPoints: 100_000, hardCapPoints: 200_000 });
 
 function stub(opts: { rows?: (typeof ROW)[]; approve?: (body: Record<string, unknown>) => { status?: number; body: unknown } } = {}) {
@@ -44,6 +45,7 @@ function stub(opts: { rows?: (typeof ROW)[]; approve?: (body: Record<string, unk
       rejects.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
       return { body: { id: 'p1', state: 'VOIDED' } };
     },
+    '/photos': { body: { id: 'p1', photos: [PHOTO] } },
     '/admin/external-photo-claims': { body: LIST(opts.rows) },
   });
   vi.stubGlobal('fetch', vi.fn(m.fn));
@@ -73,12 +75,17 @@ describe('R52 admin: ảnh đơn chờ duyệt', () => {
     expect(byText(c, 'button', /Đã chép/)).not.toBeNull();
   });
 
-  it('link tra vận đơn, ảnh bấm để xem to, đóng lại được', async () => {
-    stub();
+  it('link tra vận đơn; R61 E3: danh sách chỉ có số ảnh, bấm "Xem 1 ảnh đơn" mới tải ảnh dòng đó; ảnh bấm để xem to, đóng lại được', async () => {
+    const { m } = stub();
     const c = await mount();
     expect(byText(c, 'a', 'Tra vận đơn')!.getAttribute('href')).toBe(ROW.lookupUrl);
+    expect(c.querySelector('button[aria-label="Xem to ảnh 1"]')).toBeNull();
+    expect(m.calls.some((x) => x.url.includes('/photos'))).toBe(false);
+    click(byText(c, 'button', 'Xem 1 ảnh đơn'));
+    await flush(3);
+    expect(m.calls.filter((x) => x.url.includes('/admin/external-photo-claims/p1/photos'))).toHaveLength(1);
     click(c.querySelector('button[aria-label="Xem to ảnh 1"]'));
-    expect(c.querySelector('[role="dialog"] img')!.getAttribute('src')).toBe(ROW.photos[0]);
+    expect(c.querySelector('[role="dialog"] img')!.getAttribute('src')).toBe(PHOTO);
     click(byText(c, '[role="dialog"] button', 'Đóng'));
     expect(c.querySelector('[role="dialog"]')).toBeNull();
   });

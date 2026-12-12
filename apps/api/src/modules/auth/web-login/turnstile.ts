@@ -6,6 +6,8 @@ import { defaultWebLoginFetch, postJson, WEB_LOGIN_FETCH, type WebLoginFetch } f
 export const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 /** Tên hành động web gắn vào ô kiểm tra; máy chủ chỉ nhận token của đúng hành động này (token của ô khác cùng khoá thì từ chối). */
 export const TURNSTILE_ACTION = 'email_otp';
+/** R61 E3: hành động của ô kiểm tra trên bước gửi ảnh đơn sàn khi khách chưa đăng nhập (web /quet-ma). */
+export const TURNSTILE_ACTION_PHOTO_CLAIM = 'photo_claim';
 export const TURNSTILE_TIMEOUT_MS = 5_000;
 /** Token Turnstile thật dài ~2.000 ký tự; quá trần là rác, không gửi sang Cloudflare. */
 export const TURNSTILE_TOKEN_MAX = 2048;
@@ -68,7 +70,7 @@ export class TurnstileVerifier {
     });
   }
 
-  async verify(token: unknown, remoteIp?: string): Promise<TurnstileOutcome> {
+  async verify(token: unknown, remoteIp?: string, action: string = TURNSTILE_ACTION): Promise<TurnstileOutcome> {
     const cfg = this.cfg();
     if (cfg.state !== 'on') {
       if (cfg.state === 'incomplete' && !this.reportedIncomplete) {
@@ -102,7 +104,7 @@ export class TurnstileVerifier {
     const codes = Array.isArray(body['error-codes']) ? body['error-codes'].filter((c): c is string => typeof c === 'string') : [];
     if (codes.some((c) => OWN_CONFIG_ERRORS.has(c))) return { kind: 'unreachable', detail: `khoá bí mật bị Cloudflare từ chối (${codes.join(', ')})` };
     if (body.success !== true) return { kind: 'rejected', codes };
-    if (typeof body.action === 'string' && body.action !== TURNSTILE_ACTION) return { kind: 'rejected', codes: ['action-mismatch'] };
+    if (typeof body.action === 'string' && body.action !== action) return { kind: 'rejected', codes: ['action-mismatch'] };
     return { kind: 'ok' };
   }
 }

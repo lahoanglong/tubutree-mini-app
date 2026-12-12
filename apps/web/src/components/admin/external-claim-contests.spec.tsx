@@ -63,6 +63,49 @@ describe('R52 admin: người khác cũng nhận đơn', () => {
     await flush();
     expect(confirmDialog()?.textContent).toContain('thu hồi điểm của người trước');
   });
+  it('R61 E2: người trước đã dùng bớt điểm: máy chủ đòi xác nhận lần hai, hộp hiện số thất thoát, bấm "Vẫn chuyển" gửi confirmLoss', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const m = mockFetch({
+      '/transfer': (init) => {
+        const b = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        bodies.push(b);
+        return b.confirmLoss
+          ? { body: { id: 'c1', state: 'CREDITED', reversedPoints: 1_500, lossPoints: 500, message: 'Đã chuyển 2.000 điểm. Thất thoát 500 điểm, đã đánh dấu tài khoản người trước.' } }
+          : { status: 409, body: { code: 'TRANSFER_LOSS_CONFIRM', lossPoints: 500, message: 'Người trước đã dùng 500 điểm: chỉ thu hồi được 1.500/2.000 điểm. Chuyển tiếp thì Tubu Tree mất 500 điểm.' } };
+      },
+    });
+    vi.stubGlobal('fetch', vi.fn(m.fn));
+    const { c } = await mount({ state: 'CREDITED', isAdmin: true });
+    click(btn(c, 'data-contest-transfer'));
+    await flush();
+    answerConfirm(true);
+    await flush(4);
+    expect(confirmDialog()?.textContent).toContain('Tubu Tree mất 500 điểm');
+    expect(confirmDialog()?.textContent).toContain('đánh dấu');
+    answerConfirm(true);
+    await flush(4);
+    expect(bodies).toEqual([{ attemptId: 'a1' }, { attemptId: 'a1', confirmLoss: true }]);
+    expect(c.textContent).toContain('Thất thoát 500 điểm');
+  });
+  it('R61 E2: ADMIN huỷ ở lần xác nhận thứ hai: không gửi lần nữa', async () => {
+    const bodies: unknown[] = [];
+    const m = mockFetch({
+      '/transfer': (init) => {
+        bodies.push(JSON.parse(String(init?.body)));
+        return { status: 409, body: { code: 'TRANSFER_LOSS_CONFIRM', lossPoints: 500, message: 'Chuyển tiếp thì Tubu Tree mất 500 điểm.' } };
+      },
+    });
+    vi.stubGlobal('fetch', vi.fn(m.fn));
+    const { c } = await mount({ state: 'CREDITED', isAdmin: true });
+    click(btn(c, 'data-contest-transfer'));
+    await flush();
+    answerConfirm(true);
+    await flush(4);
+    answerConfirm(false);
+    await flush(4);
+    expect(bodies).toHaveLength(1);
+    expect(c.textContent).toContain('Đã huỷ chuyển điểm.');
+  });
   it('Bỏ qua: gọi dismiss-contest', async () => {
     const m = stub();
     const { c } = await mount();

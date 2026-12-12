@@ -14,7 +14,7 @@ import {
 import { ExternalClaimsController, SubmitExternalClaimDto } from './external-claims.controller';
 import { displayOrderPhoneMask, ExternalClaimsAdminService } from './external-claims-admin.service';
 import { closedCreditedWhere, isWeakConfirmReview, partialRefundWhere, weakConfirmReviewWhere } from './external-points-attention';
-import { PHONE_CONFIRM_WEAK_REVIEW_REASON, PHONE_MISMATCH_REVIEW_REASON } from './external-claim.rules';
+import { PHONE_CONFIRM_WEAK_FULL_REVIEW_REASON, PHONE_CONFIRM_WEAK_MARK, PHONE_CONFIRM_WEAK_REVIEW_REASON, PHONE_MISMATCH_REVIEW_REASON } from './external-claim.rules';
 
 const proto = ExternalClaimsAdminController.prototype as unknown as Record<string, object>;
 const perms = (handler: string): string[] =>
@@ -106,7 +106,7 @@ describe('ExternalClaimsAdminService.list: lọc việc cần chú ý khớp đi
     await svc.list({ page: 1, limit: 20, attention: 'weak_confirm' });
     expect(findMany.mock.calls[0][0].where).toEqual({ AND: [weakConfirmReviewWhere] });
     expect(count).toHaveBeenCalledWith({ where: { AND: [weakConfirmReviewWhere] } });
-    expect(weakConfirmReviewWhere).toEqual({ state: 'REVIEW', reviewReason: { contains: PHONE_CONFIRM_WEAK_REVIEW_REASON } });
+    expect(weakConfirmReviewWhere).toEqual({ state: 'REVIEW', reviewReason: { contains: PHONE_CONFIRM_WEAK_MARK } });
   });
 });
 
@@ -114,6 +114,7 @@ describe('isWeakConfirmReview: cùng điều kiện với weakConfirmReviewWhere
   it.each([
     ['REVIEW', PHONE_CONFIRM_WEAK_REVIEW_REASON, true],
     ['REVIEW', `${PHONE_CONFIRM_WEAK_REVIEW_REASON}; Giá trị đơn vượt ngưỡng tự duyệt`, true],
+    ['REVIEW', PHONE_CONFIRM_WEAK_FULL_REVIEW_REASON, true],
     ['REVIEW', PHONE_MISMATCH_REVIEW_REASON, false],
     ['REVIEW', null, false],
     // Đã duyệt (PENDING) hay đã huỷ thì không còn là hàng chờ của CSKH, dù lý do còn lưu.

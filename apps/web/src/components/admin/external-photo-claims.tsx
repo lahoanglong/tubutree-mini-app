@@ -6,6 +6,7 @@ import { formatVnNumber } from '@tubutree/app-core/number-format';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   approveExternalPhotoClaim,
+  getExternalPhotoClaimPhotos,
   listExternalPhotoClaims,
   rejectExternalPhotoClaim,
   type AdminExternalPhotoClaimListResponse,
@@ -88,6 +89,34 @@ export function ExternalPhotoClaimsSection({ canAct }: { canAct: boolean }) {
         </ul>
       )}
     </section>
+  );
+}
+
+/** R61 E3: ảnh tải khi nhân viên bấm xem (danh sách chỉ có số ảnh), mỗi dòng một lần gọi. */
+function PhotoStrip({ id, count, onZoom }: { id: string; count: number; onZoom: (src: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const q = useQuery({ queryKey: ['admin-external-photo-claim-photos', id], queryFn: () => getExternalPhotoClaimPhotos(id), enabled: open, staleTime: 10 * 60_000 });
+  if (count === 0) return <p className="text-xs text-stone-500">Ảnh đã được xoá sau hạn giữ.</p>;
+  if (!open) {
+    return (
+      <button type="button" className={BTN_XS_SECONDARY} onClick={() => setOpen(true)} data-photo-load>
+        Xem {count} ảnh đơn
+      </button>
+    );
+  }
+  if (q.isError) return <LoadError onRetry={() => void q.refetch()} />;
+  if (!q.data) return <p className="text-xs text-stone-500">Đang tải ảnh…</p>;
+  return (
+    <ul className="flex flex-wrap gap-2" aria-label="Ảnh đơn">
+      {q.data.photos.map((src, i) => (
+        <li key={i}>
+          <button type="button" onClick={() => onZoom(src)} className="block h-20 w-20 overflow-hidden rounded-control border border-stone-200 bg-stone-100" aria-label={`Xem to ảnh ${i + 1}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={src} alt={`Ảnh đơn ${i + 1}`} onError={hideBrokenImage} className="h-full w-full object-cover" />
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -175,16 +204,7 @@ function PhotoClaimRow({ row: r, canAct, limits }: { row: AdminExternalPhotoClai
       </div>
       {r.autoClaimed && <Notice tone="warning">Mã này đã về Pancake và đã có yêu cầu tích tự động. Từ chối với lý do “Đã tích trước đó”.</Notice>}
       {r.own && <Notice tone="warning">Đây là yêu cầu của chính bạn (cùng tài khoản hoặc SĐT): người khác phải duyệt.</Notice>}
-      <ul className="flex flex-wrap gap-2" aria-label="Ảnh đơn">
-        {r.photos.map((src, i) => (
-          <li key={i}>
-            <button type="button" onClick={() => setZoom(src)} className="block h-20 w-20 overflow-hidden rounded-control border border-stone-200 bg-stone-100" aria-label={`Xem to ảnh ${i + 1}`}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={src} alt={`Ảnh đơn ${i + 1}`} onError={hideBrokenImage} className="h-full w-full object-cover" />
-            </button>
-          </li>
-        ))}
-      </ul>
+      <PhotoStrip id={r.id} count={r.photoCount} onZoom={setZoom} />
       {done ? (
         <p role="status" className="text-sm font-medium text-success-fg">
           {done}

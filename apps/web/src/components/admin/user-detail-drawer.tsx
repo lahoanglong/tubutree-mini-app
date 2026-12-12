@@ -100,6 +100,8 @@ function EventLine({ e }: { e: AdminUserEvent }) {
                 ? 'Gắn Zalo bị từ chối: Zalo thuộc tài khoản khác'
               : e.kind === 'ACCOUNT_MERGED'
                 ? 'Admin gộp tài khoản'
+              : e.kind === 'POINTS_TRANSFER_LOSS'
+                ? `Chuyển điểm đơn sàn sang người khác: đã dùng ${Math.max(0, Number(e.fromValue ?? 0) - Number(e.toValue ?? 0))} điểm không thu hồi được`
               : e.kind === 'BLOCK'
                 ? 'Khoá tài khoản'
                 : 'Mở khoá';

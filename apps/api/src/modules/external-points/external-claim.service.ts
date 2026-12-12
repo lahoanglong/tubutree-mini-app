@@ -29,6 +29,7 @@ import {
   isWeakPhoneConfirm,
   lockedUntil,
   PHONE_CONFIRM_RESULTS,
+  PHONE_CONFIRM_WEAK_FULL_REVIEW_REASON,
   PHONE_CONFIRM_WEAK_REVIEW_REASON,
   PHONE_MISMATCH_REVIEW_REASON,
   PHONE_CONFIRMED_NOTE,
@@ -695,12 +696,15 @@ export class ExternalClaimService {
         // SĐT hiện tại không còn "lệch" nhưng bằng chứng vẫn chỉ là 2 số.
         const member = await tx.user.findUnique({ where: { id: userId }, select: { phone: true } });
         const createdOnMismatch = (claim.reviewReason ?? '').split('; ').map((p) => p.trim()).includes(PHONE_MISMATCH_REVIEW_REASON);
-        // R52: nhập đủ 10 số khớp mọi số đơn có thì tự cộng như lượt gửi mã (chủ chốt), không còn REVIEW "xác nhận yếu".
-        const weak = !full && (createdOnMismatch || orderPhoneMatch(member?.phone ?? null, order) === 'MISMATCH') && isWeakPhoneConfirm(recipientLast4VerifiedDigits(order));
+        // R61 E1: lượt đủ 10 số cũng tính số chữ số đơn cho so; ≤ 2 số thì ở lại REVIEW như lượt 4 số.
+        const weak =
+          (createdOnMismatch || orderPhoneMatch(member?.phone ?? null, order) === 'MISMATCH') &&
+          isWeakPhoneConfirm(full ? recipientPhoneVerifiedDigits(order) : recipientLast4VerifiedDigits(order));
+        const weakReason = full ? PHONE_CONFIRM_WEAK_FULL_REVIEW_REASON : PHONE_CONFIRM_WEAK_REVIEW_REASON;
         const state = weak ? ('REVIEW' as const) : ('PENDING' as const);
         const moved = await tx.externalPointsClaim.updateMany({
           where: { id: claim.id, userId, state: 'REVIEW', decidedById: null },
-          data: weak ? { reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON } : { state, reviewReason: null },
+          data: weak ? { reviewReason: weakReason } : { state, reviewReason: null },
         });
         if (moved.count !== 1) return { kind: 'GONE' };
         await recordClaimEvent(tx, {
@@ -711,7 +715,7 @@ export class ExternalClaimService {
           toState: state,
           userIdBefore: userId,
           userIdAfter: userId,
-          note: weak ? claimCreatedNote(PHONE_CONFIRM_WEAK_REVIEW_REASON, true) : claimCreatedNote(null, true, undefined, full),
+          note: weak ? claimCreatedNote(weakReason, true) : claimCreatedNote(null, true, undefined, full),
         });
         await tx.externalClaimAttempt.updateMany({
           where: { userId, externalOrderId: claim.externalOrderId, result: PHONE_CONFIRM_RESULTS.required },

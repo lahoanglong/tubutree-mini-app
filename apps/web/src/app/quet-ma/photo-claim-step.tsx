@@ -1,10 +1,11 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { CheckCircle2 } from 'lucide-react';
-import { EXTERNAL_PHOTO_MAX, type ExternalPhotoChannel, type SubmitExternalPhotoClaimResponse } from '@tubutree/shared-types';
+import { EXTERNAL_PHOTO_MAX, EXTERNAL_PHOTO_MAX_DATA_URL_LENGTH, type ExternalPhotoChannel, type SubmitExternalPhotoClaimResponse } from '@tubutree/shared-types';
 import { submitExternalPhotoClaim } from '@tubutree/app-core/api/external-points';
+import { publicConfigQuery } from '@tubutree/app-core/queries/config';
 import { PHOTO_CHANNEL_OPTIONS, PHOTO_CLAIM_COPY as COPY } from '@tubutree/app-core/marketplace-photo-claim-copy';
 import { Button } from '@/components/mini/button';
 import { Card } from '@/components/mini/card';
@@ -14,6 +15,7 @@ import { Text } from '@/components/mini/text';
 import { EvidenceUpload } from '@/components/evidence-upload';
 import { coreHttp } from '@/lib/core-http';
 import { actionErrorText } from '@/lib/error-text';
+import { TURNSTILE_ACTION_PHOTO_CLAIM, TURNSTILE_FAILED, useTurnstile } from '../dang-nhap/use-turnstile';
 
 /**
  * R52: mã đơn sàn chưa có trên hệ thống (sàn chưa nối Pancake): khách chọn sàn, thêm 1–3 ảnh đơn (trình duyệt nén JPEG như ảnh minh chứng đổi trả)
@@ -26,9 +28,13 @@ export function PhotoClaimStep({ code, phone }: { code: string; phone?: string |
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<SubmitExternalPhotoClaimResponse | null>(null);
   const sending = useRef(false);
+  // R61 E3: khách chưa đăng nhập qua ô chống spam Cloudflare khi máy chủ bật (khoá null thì không tải script).
+  const cfgQ = useQuery({ ...publicConfigQuery(coreHttp), staleTime: 5 * 60_000, retry: false, enabled: !!phone });
+  const captcha = useTurnstile(phone ? (cfgQ.data?.turnstileSiteKey ?? null) : null, TURNSTILE_ACTION_PHOTO_CLAIM);
 
   const send = useMutation({
-    mutationFn: (v: { channel: ExternalPhotoChannel }) => submitExternalPhotoClaim(coreHttp, { code, channel: v.channel, photos, ...(phone ? { phone } : {}) }),
+    mutationFn: (v: { channel: ExternalPhotoChannel; captchaToken: string | null }) =>
+      submitExternalPhotoClaim(coreHttp, { code, channel: v.channel, photos, ...(phone ? { phone, captchaToken: v.captchaToken } : {}) }),
     onSuccess: (r) => {
       setDone(r);
       setError(null);
@@ -43,7 +49,13 @@ export function PhotoClaimStep({ code, phone }: { code: string; phone?: string |
     if (photos.length === 0) return setError(COPY.needPhoto);
     sending.current = true;
     try {
-      await send.mutateAsync({ channel });
+      let captchaToken: string | null = null;
+      try {
+        captchaToken = await captcha.getToken();
+      } catch (e) {
+        return setError(e instanceof Error && e.message ? e.message : TURNSTILE_FAILED);
+      }
+      await send.mutateAsync({ channel, captchaToken });
     } catch {
       /* câu lỗi đã đặt ở onError */
     } finally {
@@ -110,12 +122,14 @@ export function PhotoClaimStep({ code, phone }: { code: string; phone?: string |
               setError(null);
             }}
             max={EXTERNAL_PHOTO_MAX}
+            maxDataUrlLength={EXTERNAL_PHOTO_MAX_DATA_URL_LENGTH}
             disabled={send.isPending}
             onBusyChange={setPhotosBusy}
             label={COPY.photosLabel}
             hint={COPY.photosHint}
           />
         </div>
+        {captcha.enabled && <div ref={captcha.containerRef} data-testid="turnstile-box" className="mt-2 w-full empty:hidden" />}
         {error && (
           <div className="mt-2" data-testid="photo-claim-error">
             <Text variant="body-sm" tone="danger" as="div">

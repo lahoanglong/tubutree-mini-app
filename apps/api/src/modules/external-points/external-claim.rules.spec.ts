@@ -8,6 +8,8 @@ import {
   NO_PHONE_REVIEW_REASON,
   PHONE_CONFIRM_RESULTS,
   PHONE_CONFIRM_WEAK_DIGITS,
+  PHONE_CONFIRM_WEAK_FULL_REVIEW_REASON,
+  PHONE_CONFIRM_WEAK_MARK,
   PHONE_CONFIRM_WEAK_REVIEW_REASON,
   PHONE_CONFIRMED_NOTE,
   PHONE_MISMATCH_REVIEW_REASON,
@@ -502,8 +504,24 @@ describe('R52 (chủ chốt 12/12): nhập đủ 10 số SĐT người nhận, s
     base({ order: { ...base().order!, phoneMatch: 'MISMATCH' }, phoneConfirm: pc, ...over });
   const full = (matches: boolean, wrongTimes: Date[] = [], verifiedDigits = 2) => ({ last4: '0912345612', matches, wrongTimes, verifiedDigits, full: true });
 
-  it('đủ 10 số khớp đơn chỉ hiện 2 số cuối (Shopee): PENDING tự cộng, không REVIEW "xác nhận yếu"', () => {
-    expect(evaluateClaimRules(mismatch(full(true)))).toEqual({ kind: 'CLAIM', state: 'PENDING', reviewReason: null, points: 2_000, phoneConfirmed: true, fullPhone: true });
+  it('R61 E1: đủ 10 số khớp đơn chỉ hiện 2 số cuối (Shopee): vẫn REVIEW "xác nhận yếu", không tự cộng', () => {
+    expect(evaluateClaimRules(mismatch(full(true)))).toEqual({
+      kind: 'CLAIM',
+      state: 'REVIEW',
+      reviewReason: PHONE_CONFIRM_WEAK_FULL_REVIEW_REASON,
+      points: 2_000,
+      phoneConfirmed: true,
+      fullPhone: true,
+    });
+    for (const d of [0, 1]) expect(evaluateClaimRules(mismatch(full(true, [], d)))).toMatchObject({ state: 'REVIEW', reviewReason: PHONE_CONFIRM_WEAK_FULL_REVIEW_REASON });
+    expect(PHONE_CONFIRM_WEAK_FULL_REVIEW_REASON).toContain(PHONE_CONFIRM_WEAK_MARK);
+    expect(PHONE_CONFIRM_WEAK_REVIEW_REASON).toContain(PHONE_CONFIRM_WEAK_MARK);
+    expect(phoneRetryableReason(PHONE_CONFIRM_WEAK_FULL_REVIEW_REASON)).toBe(false);
+  });
+  it('R61 E1: đủ 10 số với đơn cho so ≥ 3 số (số đầy đủ, mẫu che có đầu số): PENDING tự cộng', () => {
+    for (const d of [3, 4, 10]) {
+      expect(evaluateClaimRules(mismatch(full(true, [], d)))).toEqual({ kind: 'CLAIM', state: 'PENDING', reviewReason: null, points: 2_000, phoneConfirmed: true, fullPhone: true });
+    }
   });
   it('Mini App cũ (4 số cuối) giữ luật W66: đơn 2 số vẫn REVIEW', () => {
     expect(evaluateClaimRules(mismatch({ last4: '5612', matches: true, wrongTimes: [], verifiedDigits: 2 }))).toMatchObject({ state: 'REVIEW', reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON });
