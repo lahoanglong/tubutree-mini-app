@@ -131,7 +131,7 @@ describe('Điểm đơn sàn không đăng nhập (real Postgres)', () => {
   it('(c) lần thử của người lạ gõ SĐT của bạn không khoá bạn: khoá đếm theo SĐT gõ, thành viên thật vẫn gửi mã được', async () => {
     const p = phone().replace(/78$/, '55');
     const member = await mkMember(p);
-    for (let i = 0; i < 5; i++) await freshService().submitGuest({ code: `IT${randCode(10)}`, phone: p });
+    for (let i = 0; i < 5; i++) await freshService().submitGuest({ code: `IT${randCode(10)}`, phone: p }).catch(() => undefined);
     const attempts = await prisma.externalClaimAttempt.findMany({ where: { userId: `guest:${p}` } });
     expect(attempts.length).toBe(5);
     expect(await prisma.externalClaimAttempt.count({ where: { userId: member.id } })).toBe(0);
