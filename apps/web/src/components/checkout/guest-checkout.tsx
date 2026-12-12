@@ -115,7 +115,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     if (started.current || lines.length === 0) return;
     started.current = true;
     trackWebEvent('guest_checkout_start', { itemCount: Math.min(500, lines.reduce((s, l) => s + l.quantity, 0)) });
-    trackMeta('InitiateCheckout', { content_type: 'product', num_items: lines.reduce((n, l) => n + l.quantity, 0), currency: 'VND' });
+    trackMeta('InitiateCheckout', lines);
   }, [lines]);
 
   const placed = useRef(false);
@@ -184,7 +184,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       return { res, trackingKey: vars.trackingKey };
     },
     onSuccess: ({ res, trackingKey }) => {
-      if (typeof quote?.total === 'number') trackMeta('Purchase', { content_type: 'product', num_items: lines.reduce((n, l) => n + l.quantity, 0), value: quote.total, currency: 'VND' });
+      if (typeof quote?.total === 'number') trackMeta('Purchase', lines, quote.total);
       const key = res.keyAccepted ? trackingKey : (savedGuestOrderKey(res.code) ?? trackingKey);
       rememberGuestOrder(res.codes.length > 0 ? res.codes : [res.code], key);
       placed.current = true;

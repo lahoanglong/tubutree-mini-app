@@ -52,9 +52,11 @@ function MiniAppAutoOpenGate() {
  * chính pixel chỉ nạp sau khi khách bấm Đồng ý (components/meta-pixel).
  */
 function MetaPixelGate() {
-  const { metaPixelId } = usePublicConfig();
+  const { metaPixelId, isLoaded } = usePublicConfig();
   const [Pixel, setPixel] = useState<ComponentType<{ id: string }> | null>(null);
   useEffect(() => {
+    // Cấu hình về mà không có ID: pixel tắt, các lời gọi `trackMeta` sau đó không tải thêm gì.
+    if (isLoaded && !metaPixelId) window.__tubuMetaOn = false;
     if (!metaPixelId || Pixel) return;
     let alive = true;
     import('@/components/meta-pixel/meta-pixel')
@@ -65,7 +67,7 @@ function MetaPixelGate() {
     return () => {
       alive = false;
     };
-  }, [metaPixelId, Pixel]);
+  }, [metaPixelId, isLoaded, Pixel]);
   return metaPixelId && Pixel ? <Pixel id={metaPixelId} /> : null;
 }
 

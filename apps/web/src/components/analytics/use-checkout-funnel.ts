@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { CHECKOUT_STEPS, type CheckoutLastStep, type CheckoutStep } from '@tubutree/shared-types';
 import { onPageHide, takeCheckoutEntry, trackPurchase } from '@/lib/analytics';
-import { metaParams, trackMeta, type MetaLine } from '@/lib/meta-track';
+import { trackMeta, type MetaLine } from '@/lib/meta-track';
 
 const PAYMENT_METHOD_RE = /^[A-Za-z_]{2,32}$/;
 
@@ -58,7 +58,7 @@ export function useCheckoutFunnel({ quoteReady, itemCount, addressId, lines = []
     if (!quoteReady || st.started) return;
     st.started = true;
     trackPurchase('checkout_started', { entry: takeCheckoutEntry(), itemCount: Math.min(500, Math.max(0, itemCount)) });
-    trackMeta('InitiateCheckout', metaParams(meta.current.lines, meta.current.value));
+    trackMeta('InitiateCheckout', meta.current.lines, meta.current.value);
     // Địa chỉ mặc định được chọn sẵn trước khi có báo giá: đó là lần "có địa chỉ cho đơn" đầu tiên, trừ khi khách đã tự lưu địa chỉ mới (nằm trong `pending`).
     if (addressId && !st.pending.some((p) => p.step === 'address_saved')) emit('address_saved');
     for (const p of st.pending.splice(0)) emit(p.step, p.paymentMethod);
@@ -88,7 +88,7 @@ export function useCheckoutFunnel({ quoteReady, itemCount, addressId, lines = []
 
   const ordered = useCallback((paid?: number) => {
     f.current.ordered = true;
-    trackMeta('Purchase', metaParams(meta.current.lines, paid ?? meta.current.value));
+    trackMeta('Purchase', meta.current.lines, paid ?? meta.current.value);
   }, []);
 
   return { step, ordered };
