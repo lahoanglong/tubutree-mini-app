@@ -139,10 +139,10 @@ describe('ExternalClaimService.submit', () => {
     expect(await codeOf(svc.submit('u1', 'abc'))).toBe('INVALID_CODE');
     expect(calls).toEqual([]);
   });
-  it('khoá advisory theo khách lấy TRƯỚC mọi truy vấn luật; khoá dòng đơn trước khi đọc claim', async () => {
+  it('khoá advisory theo khách lấy TRƯỚC mọi truy vấn luật; khoá mã đơn (chung với duyệt ảnh R52) rồi khoá dòng đơn trước khi đọc claim', async () => {
     const { svc, calls, tx } = build({ config: flagOn, order: order() });
     const res = await svc.submit('u1', ' spx-vn0123456789 ');
-    expect(calls).toEqual(['lock', 'rowlock']);
+    expect(calls).toEqual(['lock', 'lock', 'rowlock']);
     expect(tx.user.findUnique.mock.invocationCallOrder[0]!).toBeGreaterThan(tx.$executeRaw.mock.invocationCallOrder[0]!);
     expect(res).toMatchObject({ status: 'CLAIMED', points: 10_000, channel: 'shopee', maskedCode: 'SPX*********789', expectedCreditAt: null });
     expect(tx.externalPointsClaim.createManyAndReturn).toHaveBeenCalledWith(
