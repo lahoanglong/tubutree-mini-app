@@ -8,6 +8,7 @@ export const SECRET_ENV_KEYS = [
   'JWT_ACCESS_SECRET',
   'JWT_REFRESH_SECRET',
   'PHONE_HMAC_SECRET',
+  'TURNSTILE_SECRET_KEY',
   'ZALO_APP_SECRET',
   'ZALO_OA_ACCESS_TOKEN',
   'ZALO_OA_REFRESH_TOKEN',
@@ -75,6 +76,12 @@ export const GOOD_ENV: Env = {
   SMTP_USER: 'alerts@tubutree.com',
   SMTP_PASS: 'smtp-pass-Gt5Hy6Ju7Ki8Lo9Mp0Nq1',
   SMTP_FROM: 'Tubu Tree <alerts@tubutree.com>',
+  TURNSTILE_ENABLED: 'true',
+  TURNSTILE_SITE_KEY: '0x4AAAAAAA-site-Qw8Er5Ty',
+  TURNSTILE_SECRET_KEY: '0x4AAAAAAA-secret-Zx3Cv7Bn1Mq',
+  PHONE_OTP_ENABLED: 'true',
+  PHONE_OTP_CHANNEL: 'zns',
+  PHONE_OTP_ZNS_TEMPLATE_ID: '445566',
   OPS_ALERT_ENV_LABEL: 'production',
 };
 

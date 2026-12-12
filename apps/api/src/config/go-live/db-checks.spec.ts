@@ -951,3 +951,17 @@ describe('evaluateDb: db.miniapp_base_url khớp ZALO_MINIAPP_ID', () => {
     expect(byId(run(s, 'pre-deploy'), 'db.miniapp_base_url').status).toBe('WARN');
   });
 });
+
+describe('đường vào của khách (R53)', () => {
+  const noLogin = envWith({ SMTP_HOST: undefined, SMTP_USER: undefined, SMTP_PASS: undefined, SMTP_FROM: undefined, PHONE_OTP_ENABLED: undefined });
+  it('có đăng nhập chạy được: PASS dù mua không đăng nhập tắt', () => {
+    expect(status(dbWith({ configs: { 'web.guest_checkout_enabled': false } }), 'login.entry_path')).toBe('PASS');
+  });
+  it('không đăng nhập nào chạy được VÀ mua không đăng nhập tắt: FAIL', () => {
+    expect(status(dbWith({ configs: { 'web.guest_checkout_enabled': false } }), 'login.entry_path', 'post-deploy', noLogin)).toBe('FAIL');
+    expect(status(dbWith({ dropConfigs: ['web.guest_checkout_enabled'] }), 'login.entry_path', 'post-deploy', noLogin)).toBe('FAIL');
+  });
+  it('không đăng nhập nào chạy được nhưng mua không đăng nhập bật: PASS', () => {
+    expect(status(dbWith({ configs: { 'web.guest_checkout_enabled': true } }), 'login.entry_path', 'post-deploy', noLogin)).toBe('PASS');
+  });
+});
