@@ -24,19 +24,19 @@ describe('OrderConfirmEmailService: anh em RESULT_SENT/RESULT_UNKNOWN chặn ema
   afterEach(() => jest.restoreAllMocks());
 
   /** Dòng `order.created` người mua, MSS báo lỗi (RESULT_FAILED): tự nó đủ điều kiện email. */
-  function setup(sibling: { id: string } | null) {
+  function setup(sibling: { id: string } | null, over: { eventType?: string; status?: string; resultReason?: string | null; orderStatus?: string } = {}) {
     const row = {
       orderId: 'ord-1',
       eventId: 'evt-paid',
-      eventType: 'order.created',
+      eventType: over.eventType ?? 'order.created',
       recipientRole: 'buyer',
-      status: 'RESULT_FAILED',
-      resultReason: 'zalo_error',
+      status: over.status ?? 'RESULT_FAILED',
+      resultReason: over.resultReason === undefined ? 'zalo_error' : over.resultReason,
       lastHttpStatus: null,
       expiresAt: new Date(Date.now() + 3_600_000),
       order: {
         code: 'TB1A2B',
-        status: 'CONFIRMED',
+        status: over.orderStatus ?? 'CONFIRMED',
         createdAt: new Date(),
         userId: 'u1',
         guestTokenHash: null,
@@ -72,7 +72,7 @@ describe('OrderConfirmEmailService: anh em RESULT_SENT/RESULT_UNKNOWN chặn ema
     await service.sendForEvent('row-paid');
     expect(findFirst).toHaveBeenCalledTimes(1);
     expect(findFirst).toHaveBeenCalledWith({
-      where: { orderId: 'ord-1', recipientRole: 'buyer', status: { in: ['RESULT_SENT', 'RESULT_UNKNOWN'] } },
+      where: { orderId: 'ord-1', recipientRole: 'buyer', status: { in: ['RESULT_SENT', 'RESULT_UNKNOWN'] }, NOT: { status: 'RESULT_SENT', resultReason: 'stranger' } },
       select: { id: true },
     });
   });
@@ -82,6 +82,84 @@ describe('OrderConfirmEmailService: anh em RESULT_SENT/RESULT_UNKNOWN chặn ema
     expect(await service.sendForEvent('row-paid')).toBe('DUPLICATE');
     expect($transaction).toHaveBeenCalledTimes(1);
     expect(factory).not.toHaveBeenCalled();
+  });
+});
+
+describe('OrderConfirmEmailService (R53 việc 9): lời mời kết bạn, đang giao, đã huỷ', () => {
+  const READY: Record<string, string> = { SMTP_HOST: 'smtp.example.test', SMTP_FROM: 'Tubu Tree <no-reply@tubutree.com>', OPS_ALERT_EMAIL_TO: 'ops@tubutree.com', JWT_ACCESS_SECRET: 'unit-secret' };
+  beforeEach(() => {
+    for (const level of ['log', 'warn', 'error', 'debug'] as const) jest.spyOn(Logger.prototype, level).mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  function build(over: { eventType: string; status: string; resultReason: string | null; orderStatus: string; flag?: boolean }) {
+    const row = {
+      orderId: 'ord-1',
+      eventId: 'evt-1',
+      eventType: over.eventType,
+      recipientRole: 'buyer',
+      status: over.status,
+      resultReason: over.resultReason,
+      lastHttpStatus: null,
+      expiresAt: new Date(Date.now() + 3_600_000),
+      order: {
+        code: 'TB1A2B',
+        status: over.orderStatus,
+        createdAt: new Date(),
+        userId: 'u1',
+        guestTokenHash: null,
+        total: 250_000,
+        paymentMethod: 'COD',
+        paymentStatus: 'PENDING',
+        invoiceRequest: null,
+        user: { email: 'lan@example.com', zaloId: null, phone: '0912345678', mergedIntoId: null },
+        items: [{ productName: 'Nước giặt', variationName: 'Can', quantity: 1, isGift: false }],
+      },
+    };
+    const findFirst = jest.fn(async () => null);
+    const $transaction = jest.fn(async () => ({ kind: 'DUPLICATE' as const }));
+    const prisma = { mssOrderEventOutbox: { findUnique: jest.fn(async () => row), findFirst }, $transaction } as unknown as PrismaService;
+    const config = { get: jest.fn(async (k: string, fb: unknown) => (k === ORDER_EMAIL_FALLBACK_FLAG ? over.flag ?? true : fb)) } as unknown as SystemConfigService;
+    const env = { get: (k: string) => READY[k] } as unknown as ConfigService<Env, true>;
+    const factory = jest.fn() as unknown as jest.Mock & MailTransportFactory;
+    return { service: new OrderConfirmEmailService(prisma, config, env, factory), findFirst, $transaction };
+  }
+
+  it('chỉ gửi được lời mời kết bạn (RESULT_SENT + stranger): email đi tiếp tới bước nhận việc', async () => {
+    const { service, $transaction } = build({ eventType: 'order.created', status: 'RESULT_SENT', resultReason: 'stranger', orderStatus: 'CONFIRMED' });
+    expect(await service.sendForEvent('r')).toBe('DUPLICATE');
+    expect($transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('tin Zalo thật đã gửi (RESULT_SENT, không lý do): không email', async () => {
+    const { service, $transaction } = build({ eventType: 'order.created', status: 'RESULT_SENT', resultReason: null, orderStatus: 'CONFIRMED' });
+    expect(await service.sendForEvent('r')).toBe('NOT_ELIGIBLE');
+    expect($transaction).not.toHaveBeenCalled();
+  });
+
+  it('cờ notify.order_email_fallback_enabled tắt: không email dù chỉ có lời mời', async () => {
+    const { service, $transaction } = build({ eventType: 'order.shipping', status: 'RESULT_SENT', resultReason: 'stranger', orderStatus: 'SHIPPING', flag: false });
+    expect(await service.sendForEvent('r')).toBe('FLAG_OFF');
+    expect($transaction).not.toHaveBeenCalled();
+  });
+
+  it('đang giao: đơn SHIPPING đi tiếp, và không xét tin xác nhận cùng đơn (không findFirst anh em)', async () => {
+    const { service, $transaction, findFirst } = build({ eventType: 'order.shipping', status: 'RESULT_FAILED', resultReason: 'zalo_error', orderStatus: 'SHIPPING' });
+    expect(await service.sendForEvent('r')).toBe('DUPLICATE');
+    expect($transaction).toHaveBeenCalledTimes(1);
+    expect(findFirst).not.toHaveBeenCalled();
+  });
+
+  it('đang giao nhưng đơn đã đổi trạng thái (DELIVERED): không email', async () => {
+    const { service } = build({ eventType: 'order.shipping', status: 'RESULT_FAILED', resultReason: 'zalo_error', orderStatus: 'DELIVERED' });
+    expect(await service.sendForEvent('r')).toBe('NOT_ELIGIBLE');
+  });
+
+  it('đã huỷ: đơn CANCELLED đi tiếp; đơn chưa huỷ thì không email', async () => {
+    const ok = build({ eventType: 'order.cancelled', status: 'RESULT_SKIPPED', resultReason: 'no_friend', orderStatus: 'CANCELLED' });
+    expect(await ok.service.sendForEvent('r')).toBe('DUPLICATE');
+    const no = build({ eventType: 'order.cancelled', status: 'RESULT_SKIPPED', resultReason: 'no_friend', orderStatus: 'CONFIRMED' });
+    expect(await no.service.sendForEvent('r')).toBe('NOT_ELIGIBLE');
   });
 });
 

@@ -13,11 +13,14 @@ import {
   type MailTransport,
   type MailTransportFactory,
 } from '../../ops/smtp-transport';
+import { readPendingPaymentTtlHours } from '../../orders/pending-payment-ttl';
 import { SystemConfigService } from '../../system-config/system-config.service';
 import { TUBU_ZALO_PHONE_DEFAULT, TUBU_ZALO_PHONE_KEY, tubuZaloPhoneOf } from '../../system-config/order-zalo-config';
 import { MSS_FLAG_KEYS, NOTIFY_SHORT_ORDER_LINKS_KEY } from '../../integrations/mss/mss-flag-keys';
 import {
+  MSS_EMAIL_CONFIRM_EVENT_TYPES,
   MSS_EMAIL_EVENT_TYPES,
+  MSS_SENT_VIA_STRANGER,
   MSS_FALLBACK_ZNS_GRACE_MS,
   MSS_NO_ZNS_STATUSES,
   mssEmailEligible,
@@ -46,7 +49,15 @@ export const ORDER_EMAIL_FALLBACK_FLAG = 'notify.order_email_fallback_enabled';
 export type OrderEmailOutcome = 'SENT' | 'FAILED' | 'DUPLICATE' | 'NO_EMAIL' | 'FLAG_OFF' | 'SMTP_NOT_READY' | 'NOT_ELIGIBLE' | 'STALE' | 'ERROR';
 
 type Ready = Extract<OpsEmailConfig, { state: 'ready' }>;
-type EmailEventType = 'order.created' | 'order.payment_confirmed';
+type EmailEventType = 'order.created' | 'order.payment_confirmed' | 'order.shipping' | 'order.cancelled';
+
+/** Trạng thái đơn mà email của từng sự kiện còn đúng sự thật: tin xác nhận khi đơn còn hành trình, "đang giao" khi đơn đang giao, "đã huỷ" khi đơn đã huỷ. */
+const EMAIL_ORDER_STATUSES: Record<EmailEventType, readonly string[]> = {
+  'order.created': ORDER_ZALO_ACTIVE_STATUSES,
+  'order.payment_confirmed': ORDER_ZALO_ACTIVE_STATUSES,
+  'order.shipping': ['SHIPPING'],
+  'order.cancelled': ['CANCELLED'],
+};
 
 const ERROR_MAX = 300;
 /** Lỗi SMTP chắc chắn trước bước DATA (thư chưa thể tới hộp nhận): chỉ những lần lỗi này mới cho sự kiện kế của đơn gửi lại. */
@@ -152,21 +163,26 @@ export class OrderConfirmEmailService {
     if (!row || row.recipientRole !== 'buyer' || !MSS_EMAIL_EVENT_TYPES.has(row.eventType)) return 'NOT_ELIGIBLE';
     if (!mssEmailEligible(row.status as MssOutboxStatus, row.resultReason, row.lastHttpStatus)) return 'NOT_ELIGIBLE';
     // Đơn đã huỷ/giao/trả trong lúc chờ ZNS lỗi hẳn: thư "đã nhận đơn" lúc này sai sự thật.
-    if (!ORDER_ZALO_ACTIVE_STATUSES.includes(row.order.status)) return 'NOT_ELIGIBLE';
+    if (!EMAIL_ORDER_STATUSES[row.eventType as EmailEventType].includes(row.order.status)) return 'NOT_ELIGIBLE';
     // Cùng hạn với ZNS đường lui: báo xác nhận trễ hàng giờ còn tệ hơn không báo.
     if (now > row.expiresAt.getTime() + MSS_FALLBACK_ZNS_GRACE_MS) return 'STALE';
     // Khách đã nhận, hoặc có thể đã nhận (RESULT_UNKNOWN: MSS hết giờ chờ, kẹt, báo unknown), một tin Zalo khác của chính đơn này qua MSS
     // (kể cả tin người lạ): không email. Thà thiếu email còn hơn Zalo + email.
-    const zaloSent = await this.prisma.mssOrderEventOutbox.findFirst({
-      where: { orderId: row.orderId, recipientRole: 'buyer', status: { in: [...MSS_NO_ZNS_STATUSES] } },
-      select: { id: true },
-    });
+    // Luật cấp đơn chỉ cho hai tin xác nhận; tin hành trình (đang giao, đã huỷ) xét riêng từng sự kiện bằng trạng thái của chính dòng này (mssEmailEligible ở trên).
+    // Tin người lạ (chỉ là lời mời kết bạn, khách chưa nhận thông tin đơn) không chặn email.
+    const confirmEvent = MSS_EMAIL_CONFIRM_EVENT_TYPES.has(row.eventType);
+    const zaloSent = confirmEvent
+      ? await this.prisma.mssOrderEventOutbox.findFirst({
+          where: { orderId: row.orderId, recipientRole: 'buyer', status: { in: [...MSS_NO_ZNS_STATUSES] }, NOT: { status: 'RESULT_SENT', resultReason: MSS_SENT_VIA_STRANGER } },
+          select: { id: true },
+        })
+      : null;
     if (zaloSent) return 'NOT_ELIGIBLE';
     const { order } = row;
     const to = orderEmailRecipient(order.user.email, order.invoiceRequest);
     const content = to ? await this.contentOf(row.eventType as EmailEventType, order, now) : null;
 
-    const key = orderEmailDedupeKey(order.code);
+    const key = orderEmailDedupeKey(order.code, row.eventType);
     const base = { userId: order.userId, templateCode: ORDER_CONFIRM_EMAIL_TEMPLATE, channel: ORDER_EMAIL_CHANNEL };
     // Không lọc theo userId: đơn đổi chủ khi khách vãng lai đăng nhập (gộp tài khoản chuyển đơn, không chuyển log), mã đơn là duy nhất.
     const mine = {
@@ -225,10 +241,11 @@ export class OrderConfirmEmailService {
     },
     now: number,
   ): Promise<OrderConfirmEmail> {
-    const [billOn, zalo, shortLinks] = await Promise.all([
+    const [billOn, zalo, shortLinks, ttlHours] = await Promise.all([
       this.config.get<unknown>(MSS_FLAG_KEYS.orderBill, false),
       this.config.get<unknown>(TUBU_ZALO_PHONE_KEY, TUBU_ZALO_PHONE_DEFAULT),
       this.config.get<unknown>(NOTIFY_SHORT_ORDER_LINKS_KEY, false),
+      readPendingPaymentTtlHours(this.config),
     ]);
     // Link khoá dài hạn của khách vãng lai đi theo cùng công tắc với tin Zalo (`mss.order_bill_enabled`); tắt thì trỏ trang tra cứu (khách gõ SĐT).
     const link =
@@ -250,6 +267,7 @@ export class OrderConfirmEmailService {
       paymentMethod: order.paymentMethod,
       paid: eventType === 'order.payment_confirmed' || order.paymentStatus === 'PAID',
       link,
+      transferWithinHours: ttlHours,
       zaloPhone: tubuZaloPhoneOf(zalo),
     });
   }

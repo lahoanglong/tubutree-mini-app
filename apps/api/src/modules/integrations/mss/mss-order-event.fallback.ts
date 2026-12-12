@@ -109,6 +109,11 @@ export class MssOrderEventFallback implements OnModuleDestroy {
     return null;
   }
 
+  /** Dòng người mua chỉ nhận được lời mời kết bạn Zalo: thử email dự phòng ngay (nền). Service email tự kiểm cờ, SMTP, hạn, khoá một email mỗi đơn. */
+  emailInviteOnly(outboxRowId: string): void {
+    this.sendEmail(outboxRowId);
+  }
+
   /**
    * Gửi nền, không chờ: đường lui chạy cả trong callback MSS, SMTP chậm (tới 30 giây) không được giữ phản hồi cho MSS. Lỗi chỉ ghi log,
    * phần việc đường lui (ZNS/trong app) đã chốt; khoá + log EMAIL của OrderConfirmEmailService giữ đúng một email dù cron quét chạy cùng lúc.

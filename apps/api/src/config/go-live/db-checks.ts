@@ -5,6 +5,7 @@ import { toShippingEta } from '../../modules/system-config/shipping-eta';
 import { evaluateDemoData, type DemoDataSnapshot } from './demo-data-checks';
 import { sameProvince } from '@tubutree/shared-types';
 import { trimInvisible } from '../../common/text-trim';
+import { webLoginMethods } from './env-checks';
 import { envValue } from './secrets';
 import { parseDbSessionOptions, pgDurationToMs, type DbSessionOptionName } from '../../prisma/db-session-options';
 import { fail, pass, warn, type CheckResult, type Env, type GoLivePhase } from './types';
@@ -260,6 +261,7 @@ export const CONFIG_KEYS_OF_INTEREST = [
   'legal.van-chuyen',
   'legal.thanh-toan',
   'app.miniapp_base_url',
+  'web.guest_checkout_enabled',
   ...Object.values(OPS_THRESHOLD_KEYS).map((t) => t.key),
 ] as const;
 
@@ -646,6 +648,24 @@ function miniappBaseUrlCheck(s: DbSnapshot, env: Env): CheckResult {
     );
   }
   return pass(G_DB, 'db.miniapp_base_url', title, `link chứa /s/${miniAppId}`);
+}
+
+/** Khách phải vào được bằng một trong hai đường: đăng nhập chạy được, hoặc mua không đăng nhập. Cả hai cùng mất thì không ai đặt được đơn. */
+function loginPathCheck(s: DbSnapshot, env: Env): CheckResult {
+  const title = 'Khách có đường vào (đăng nhập hoặc mua không đăng nhập)';
+  const methods = webLoginMethods(env);
+  const guest = s.configs['web.guest_checkout_enabled'] === true;
+  if (methods.length === 0 && !guest) {
+    return fail(
+      'Đăng nhập web',
+      'login.entry_path',
+      title,
+      'không có cách đăng nhập web nào chạy được (email, SĐT, Google) và mua không đăng nhập đang tắt',
+      'Sửa khoá gửi mã email (SMTP_* hoặc RESEND_API_KEY + EMAIL_OTP_FROM) hoặc bật web.guest_checkout_enabled ở admin. Thiếu cả hai thì khách không đặt được đơn.',
+    );
+  }
+  const parts = [...(methods.length > 0 ? [`đăng nhập: ${methods.join(', ')}`] : []), ...(guest ? ['mua không đăng nhập: bật'] : [])];
+  return pass('Đăng nhập web', 'login.entry_path', title, parts.join('; '));
 }
 
 function codCapCheck(s: DbSnapshot): CheckResult {

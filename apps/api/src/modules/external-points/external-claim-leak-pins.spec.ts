@@ -1,5 +1,5 @@
 import { ExternalClaimsAdminService } from './external-claims-admin.service';
-import { VOID_NOTICE_DETAIL } from './external-claim-status';
+import { VOID_NOTICE_DETAIL, VOID_NOTICE_REASONS, voidNoticeDetail } from './external-claim-status';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { UsersService } from '../users/users.service';
 
@@ -43,8 +43,23 @@ describe('(a) tin EXTERNAL_POINTS_VOIDED khi admin huỷ claim chưa cộng', ()
     expect(JSON.stringify(tx.externalPointsClaim.updateMany.mock.calls[0]![0].data.voidReason)).toContain('NỘI BỘ');
   });
 
-  it('chữ cố định đúng như chữ tin tự động khi đơn huỷ (một nguồn)', () => {
-    expect(VOID_NOTICE_DETAIL).toBe('điểm chờ không được cộng');
+  it('chữ chung không lặp ý với câu mẫu "không được tích"', () => {
+    expect(VOID_NOTICE_DETAIL).toBe('đơn chưa đủ điều kiện tích điểm');
+    expect(VOID_NOTICE_DETAIL).not.toMatch(/không được cộng/);
+  });
+
+  it('lý do chọn từ danh sách: khoá hợp lệ ra đúng chữ của danh sách, khoá lạ hoặc không chọn thì rơi về câu chung (không bao giờ ra chữ gõ tay)', () => {
+    expect(voidNoticeDetail('ORDER_CANCELLED')).toBe(VOID_NOTICE_REASONS.ORDER_CANCELLED);
+    expect(voidNoticeDetail(undefined)).toBe(VOID_NOTICE_DETAIL);
+    expect(voidNoticeDetail('NỘI BỘ không có trong danh sách' as never)).toBe(VOID_NOTICE_DETAIL);
+  });
+
+  it('huỷ kèm lý do chọn từ danh sách: tin mang chữ của danh sách, không mang lý do gõ tay', async () => {
+    const { svc, notify } = setup();
+    await svc.voidClaim('c1', 'admin1', INTERNAL, false, 'NOT_DELIVERED');
+    const call = notify.mock.calls.find((c) => c[1] === 'EXTERNAL_POINTS_VOIDED')!;
+    expect(call[2].detail).toBe(VOID_NOTICE_REASONS.NOT_DELIVERED);
+    expect(JSON.stringify(call)).not.toMatch(/NỘI BỘ|0900000000/);
   });
 });
 

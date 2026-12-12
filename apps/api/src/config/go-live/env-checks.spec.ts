@@ -454,4 +454,19 @@ describe('evaluateEnv', () => {
       expect(r.detail).toBe('provider dùng: claude');
     });
   });
+describe('đăng nhập web (R53)', () => {
+  it('đủ Turnstile và OTP SĐT thì PASS cả hai, khoá bí mật không lộ ra báo cáo', () => {
+    expect(status({}, 'env.turnstile')).toBe('PASS');
+    expect(status({}, 'env.phone_otp')).toBe('PASS');
+    expect(JSON.stringify(evaluateEnv(GOOD_ENV))).not.toContain('0x4AAAAAAA-secret');
+  });
+  it('Turnstile tắt hoặc thiếu khoá: WARN (không FAIL)', () => {
+    expect(status({ TURNSTILE_ENABLED: undefined }, 'env.turnstile')).toBe('WARN');
+    expect(status({ TURNSTILE_SECRET_KEY: undefined }, 'env.turnstile')).toBe('WARN');
+  });
+  it('OTP SĐT chưa bật hoặc kênh thiếu biến: WARN (không FAIL)', () => {
+    expect(status({ PHONE_OTP_ENABLED: undefined }, 'env.phone_otp')).toBe('WARN');
+    expect(status({ PHONE_OTP_ZNS_TEMPLATE_ID: undefined }, 'env.phone_otp')).toBe('WARN');
+  });
+});
 });

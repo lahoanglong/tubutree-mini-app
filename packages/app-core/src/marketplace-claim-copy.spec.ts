@@ -136,3 +136,11 @@ describe('retryDoneView (W59, nhập 4 số từ lịch sử)', () => {
     });
   });
 });
+
+describe('chữ khách đọc không dùng viết tắt nội bộ (R53)', () => {
+  it('không còn "CSKH" trong chữ gửi khách, gọi thẳng "Tubu Tree"', () => {
+    const all = JSON.stringify(MARKETPLACE_CLAIM_COPY) + JSON.stringify(MARKETPLACE_CLAIM_WEB_COPY) + JSON.stringify(PHONE_CONFIRM_COPY);
+    expect(all).not.toContain('CSKH');
+    expect(PHONE_CONFIRM_COPY.support).toBe('Nhắn Tubu Tree');
+  });
+});

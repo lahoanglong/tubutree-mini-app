@@ -6,7 +6,7 @@ export const CLAIM_STATE_ORDER: ExternalClaimState[] = ['REVIEW', 'PENDING', 'HE
 export const CLAIM_STATE_LABEL: Record<ExternalClaimState, string> = {
   REVIEW: 'Cần duyệt',
   PENDING: 'Chờ cộng điểm',
-  HELD_NO_MEMBER: 'Chờ khách thành viên',
+  HELD_NO_MEMBER: 'Chờ bạn đăng nhập để nhận điểm',
   CREDITED: 'Đã cộng',
   VOIDED: 'Đã huỷ',
   REVERSED: 'Đã đảo điểm',

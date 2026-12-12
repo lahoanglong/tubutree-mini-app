@@ -430,7 +430,10 @@ describe('hàm thuần của outbox', () => {
     expect(fallbackDecision('RESULT_SKIPPED', 'stranger_cap', false)).toBe('IN_APP_ONLY');
     expect(mssEmailEligible('RESULT_SKIPPED', 'stranger_cap', null)).toBe(true);
     expect(mssEmailEligible('RESULT_UNKNOWN', 'stranger', null)).toBe(false);
-    expect(mssEmailEligible('RESULT_SENT', 'stranger', null)).toBe(false);
+    // R53 việc 9: chỉ gửi được lời mời kết bạn thì khách chưa nhận thông tin đơn, email dự phòng được phép; tin Zalo thật (reason null) thì không.
+    expect(mssEmailEligible('RESULT_SENT', 'stranger', null)).toBe(true);
+    expect(mssEmailEligible('RESULT_SENT', null, null)).toBe(false);
+    expect(mssEmailEligible('RESULT_SENT', 'friend', null)).toBe(false);
   });
 
   it('MSS_NO_ZNS_STATUSES (w41-01 PO): đã gửi và RESULT_UNKNOWN, cũng là luật chặn email cả đơn', () => {

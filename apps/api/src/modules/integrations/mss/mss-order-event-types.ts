@@ -305,7 +305,13 @@ export function fallbackDecision(status: MssOutboxStatus, reason: string | null,
 export const MSS_SENT_VIA_STRANGER = 'stranger';
 
 /** Sự kiện có email xác nhận đơn dự phòng (PO A3): chỉ tin đặt đơn và tin đã nhận tiền, tối đa một email mỗi đơn. */
-export const MSS_EMAIL_EVENT_TYPES: ReadonlySet<string> = new Set<MssOrderEventType>(['order.created', 'order.payment_confirmed']);
+export const MSS_EMAIL_CONFIRM_EVENT_TYPES: ReadonlySet<string> = new Set<MssOrderEventType>(['order.created', 'order.payment_confirmed']);
+
+/**
+ * Sự kiện có email dự phòng: hai tin xác nhận (tối đa một email mỗi đơn, có cả cron quét bù) và hai tin hành trình `order.shipping` / `order.cancelled`
+ * (một email mỗi sự kiện, chỉ gửi khi tin Zalo của chính sự kiện đó chắc chắn không tới; không có cron quét bù).
+ */
+export const MSS_EMAIL_EVENT_TYPES: ReadonlySet<string> = new Set<MssOrderEventType>([...MSS_EMAIL_CONFIRM_EVENT_TYPES, 'order.shipping', 'order.cancelled'] as MssOrderEventType[]);
 
 /** Mã 4xx mà MSS có thể đã nhận sự kiện ở một lượt trước (hết giờ chờ, trùng, quá tải): không phải "từ chối hẳn". Bản SQL dùng chung mảng này. */
 export const MSS_HTTP_4XX_MAYBE_ACCEPTED: readonly number[] = [408, 409, 429];
@@ -331,6 +337,8 @@ export function mssDefinitelyRejected(http: number | null): boolean {
  * `NOT EXISTS` trong `emailRescueOnce`.
  */
 export function mssEmailEligible(status: MssOutboxStatus, reason: string | null, lastHttpStatus: number | null): boolean {
+  // MSS chỉ gửi được lời mời kết bạn (tin người lạ, không link, không bill): khách chưa nhận thông tin đơn, nên vẫn email nếu khách có email.
+  if (status === 'RESULT_SENT') return reason === MSS_SENT_VIA_STRANGER;
   if (status === 'RESULT_SKIPPED') return !(reason && MSS_COVERED_SKIP_REASONS.has(reason));
   if (status === 'DEAD') return reason !== 'event_id_reused' && (lastHttpStatus === null || mssDefinitelyRejected(lastHttpStatus));
   if (status === 'EXPIRED') return reason === 'mss_lost' || mssDefinitelyRejected(lastHttpStatus);

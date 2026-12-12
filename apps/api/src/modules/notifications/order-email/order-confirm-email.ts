@@ -9,7 +9,8 @@ import { formatVndDigits } from '../../../common/format-vnd';
 export const ORDER_CONFIRM_EMAIL_TEMPLATE = 'ORDER_CONFIRM_EMAIL';
 export const ORDER_EMAIL_CHANNEL = 'EMAIL';
 /** Một email mỗi đơn: tin đặt đơn và tin đã nhận tiền cùng rơi vào đường lui chỉ gửi một. */
-export const orderEmailDedupeKey = (code: string) => `order-email:${code}`;
+export const orderEmailDedupeKey = (code: string, eventType?: string) =>
+  eventType === 'order.shipping' || eventType === 'order.cancelled' ? `order-email:${code}:${eventType}` : `order-email:${code}`;
 
 /** Số dòng món tối đa trong email; còn lại gom thành "và N sản phẩm khác". */
 export const ORDER_EMAIL_LINES_MAX = 10;
@@ -24,7 +25,7 @@ export interface OrderConfirmEmailItem {
 
 export interface OrderConfirmEmailInput {
   code: string;
-  eventType: 'order.created' | 'order.payment_confirmed';
+  eventType: 'order.created' | 'order.payment_confirmed' | 'order.shipping' | 'order.cancelled';
   items: readonly OrderConfirmEmailItem[];
   totalVnd: number;
   paymentMethod: string;
@@ -32,6 +33,8 @@ export interface OrderConfirmEmailInput {
   paid: boolean;
   /** Link xem đơn (`orderDetailUrl`); null thì chỉ dẫn vào mục Đơn của tôi. */
   link: string | null;
+  /** Hạn chuyển khoản (giờ, `orders.pending_payment_ttl_hours`); đơn chuyển khoản chưa trả mà có số này thì email ghi hạn. */
+  transferWithinHours?: number;
   /** Số Zalo Tubu Tree `0xxxxxxxxx` (`support.tubu_zalo_phone`). */
   zaloPhone: string;
 }
@@ -43,12 +46,12 @@ export interface OrderConfirmEmail {
 }
 
 const PAYMENT_LABEL: Record<string, string> = {
-  COD: 'Thanh toán khi nhận hàng (COD)',
+  COD: 'Trả tiền khi nhận hàng',
   BANK_TRANSFER: 'Chuyển khoản',
   ZALOPAY: 'ZaloPay',
   VNPAY: 'VNPAY',
   WALLET: 'Ví Tubu',
-  XU: 'Xu',
+  XU: 'Điểm Xanh',
 };
 
 export const ORDER_EMAIL_FOOTER = 'Email tự động từ Tubu Tree, không cần trả lời.';
@@ -80,9 +83,19 @@ function itemLine(it: OrderConfirmEmailItem): string {
 }
 
 export function buildOrderConfirmEmail(i: OrderConfirmEmailInput): OrderConfirmEmail {
-  const subject = `Tubu Tree xác nhận đơn ${i.code}`;
-  const status = i.paid ? `Tubu Tree đã nhận đủ thanh toán cho đơn ${i.code}.` : `Tubu Tree đã nhận đơn ${i.code} của bạn.`;
-  const waiting = !i.paid && i.paymentMethod === 'BANK_TRANSFER' ? 'Đơn đang chờ bạn chuyển khoản.' : null;
+  const journey = i.eventType === 'order.shipping' || i.eventType === 'order.cancelled';
+  const subject =
+    i.eventType === 'order.shipping' ? `Đơn ${i.code} đang trên đường giao` : i.eventType === 'order.cancelled' ? `Đơn ${i.code} đã huỷ` : `Tubu Tree xác nhận đơn ${i.code}`;
+  const status =
+    i.eventType === 'order.shipping'
+      ? `Đơn ${i.code} của bạn đã giao cho đơn vị vận chuyển và đang trên đường tới bạn.`
+      : i.eventType === 'order.cancelled'
+        ? `Đơn ${i.code} đã được huỷ. Cần hỏi về đơn này, bạn nhắn Tubu Tree qua Zalo bên dưới nhé.`
+        : i.paid
+          ? `Tubu Tree đã nhận đủ thanh toán cho đơn ${i.code}.`
+          : `Tubu Tree đã nhận đơn ${i.code} của bạn.`;
+  const deadline = i.transferWithinHours ? ` Bạn chuyển trong vòng ${i.transferWithinHours} giờ nhé, quá hạn đơn sẽ tự huỷ.` : '';
+  const waiting = !journey && !i.paid && i.paymentMethod === 'BANK_TRANSFER' ? `Đơn đang chờ bạn chuyển khoản.${deadline}` : null;
   const shown = i.items.slice(0, ORDER_EMAIL_LINES_MAX).map(itemLine);
   const more = i.items.length > ORDER_EMAIL_LINES_MAX ? `và ${i.items.length - ORDER_EMAIL_LINES_MAX} sản phẩm khác` : null;
   const total = `Tổng: ${formatEmailVnd(i.totalVnd)}`;

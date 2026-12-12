@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma, type Coupon } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { OWN_COUPON_MSG, isCouponEligible, isOwnStaffCoupon, requiresRealUser } from './coupon-scope';
-import { isRealUser, REAL_USER_REQUIRED_MSG } from '../../common/real-user';
+import { isRealUser, realUserRequiredMsgFor } from '../../common/real-user';
 import { assertFirstOrderInTx, hasPriorOrder } from '../../common/first-order';
 import { formatVnDate, formatVnDateTime } from '../../common/vn-time';
 
@@ -194,7 +194,7 @@ export class CouponsService {
     await this.assertScopeOwnership(coupon, userId, this.prisma);
     if (requiresRealUser(coupon)) {
       const u = userFacts ?? (await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, zaloId: true } }));
-      if (!isRealUser(u)) throw new BadRequestException(REAL_USER_REQUIRED_MSG);
+      if (!isRealUser(u)) throw new BadRequestException(realUserRequiredMsgFor(u));
     }
     // Chỉ để báo sớm; chốt cuối nằm trong transaction đặt đơn (redeemInTx).
     if (coupon.newCustomerOnly) {
@@ -288,7 +288,7 @@ export class CouponsService {
         assertCouponLive(coupon);
         if (isOwnStaffCoupon(coupon, { id: userId, role: user?.role })) throw new BadRequestException(OWN_COUPON_MSG);
         if (!isCouponEligible(coupon, { id: userId, role: user?.role, tierId: user?.tierId, claimedCouponIds: facts.claimedCouponIds })) throw scopeOwnershipError(coupon);
-        if (requiresRealUser(coupon) && !isRealUser(user)) throw new BadRequestException(REAL_USER_REQUIRED_MSG);
+        if (requiresRealUser(coupon) && !isRealUser(user)) throw new BadRequestException(realUserRequiredMsgFor(user));
         if (coupon.newCustomerOnly && facts.priorOrder) throw new BadRequestException(NEW_CUSTOMER_ONLY_MSG);
         assertCouponWindow(coupon, now);
         const scoped = couponScopedSubtotal(coupon, subtotal, lines);

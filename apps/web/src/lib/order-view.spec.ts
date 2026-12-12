@@ -39,7 +39,9 @@ describe('order-view — nhãn và đường dẫn đơn hàng (C-025)', () => {
     expect(orderStatusLabel('PENDING_PAYMENT')).toBe('Chờ thanh toán');
     expect(orderStatusLabel('DELIVERED')).toBe('Giao thành công');
     expect(orderStatusLabel('CANCELLED')).toBe('Đã huỷ');
-    expect(orderStatusLabel('WHATEVER')).toBe('WHATEVER');
+    expect(orderStatusLabel('WHATEVER')).toBe('Đang xử lý');
+    expect(orderStatusLabel('')).toBe('Đang xử lý');
+    expect(orderStatusLabel('PENDING_REVIEW_X')).not.toMatch(/[A-Z_]{4,}/);
   });
 
   it('tông màu: chờ thanh toán = cảnh báo, huỷ/hoàn = trung tính, còn lại = xanh', () => {
@@ -59,6 +61,7 @@ describe('order-view — nhãn và đường dẫn đơn hàng (C-025)', () => {
     expect(paymentStatusLabel('PAID')).toBe('Đã thanh toán');
     expect(paymentStatusLabel('REFUNDED')).toBe('Đã hoàn tiền');
     expect(paymentStatusLabel(undefined)).toBe('');
+    expect(paymentStatusLabel('SOME_NEW_STATE')).toBe('Đang xử lý');
   });
 
   it('addressLine bỏ phần rỗng, không để dấu phẩy thừa', () => {

@@ -23,7 +23,10 @@ export const ORDER_TABS = [
 ] as const satisfies readonly { key: string; label: string; filter: { status?: string; group?: 'processing' | 'closed' } }[];
 export type OrderTabKey = (typeof ORDER_TABS)[number]['key'];
 
-export const orderStatusLabel = (status: string): string => STATUS_LABEL[status] ?? status;
+/** Trạng thái chưa có nhãn (thêm sau này) hiện câu chung, không lộ mã tiếng Anh cho khách. */
+export const UNKNOWN_STATUS_LABEL = 'Đang xử lý';
+
+export const orderStatusLabel = (status: string): string => STATUS_LABEL[status] ?? UNKNOWN_STATUS_LABEL;
 
 interface CarrierFacts {
   status: string;
@@ -136,7 +139,7 @@ const PAYMENT_STATUS_LABEL: Record<string, string> = {
   FAILED: 'Thanh toán thất bại',
 };
 export const paymentStatusLabel = (status: string | undefined): string =>
-  status ? (PAYMENT_STATUS_LABEL[status] ?? status) : '';
+  status ? (PAYMENT_STATUS_LABEL[status] ?? UNKNOWN_STATUS_LABEL) : '';
 
 /** Hãng vận chuyển (qua Pancake) gửi trạng thái dạng mã tiếng Anh; Gomdon gửi sẵn chữ tiếng Việt. */
 const SHIPPING_STATUS_LABEL: Record<string, string> = {

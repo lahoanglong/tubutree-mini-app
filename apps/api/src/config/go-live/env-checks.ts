@@ -3,6 +3,8 @@ import { type AdvisorProvider, antigravityForced, isAdvisorEnabled, providerConf
 import { resolveOpsEmailConfig } from '../ops-email-config';
 import { MIN_WEBHOOK_SECRET_LENGTH } from '../webhook-secrets';
 import { describeSecret, envValue, looksLikePlaceholder } from './secrets';
+import { resolveTurnstileConfig } from '../../modules/auth/web-login/turnstile';
+import { emailLoginConfigured, googleLoginConfigured, phoneLoginConfigured } from '../../modules/auth/web-login/web-login-config';
 import { fail, pass, warn, type CheckResult, type Env } from './types';
 
 const G_CORE = 'Cấu hình lõi';
@@ -14,6 +16,7 @@ const G_AT = 'Accesstrade';
 const G_IMG = 'Ảnh (Cloudinary)';
 const G_OPS = 'Báo động vận hành';
 const G_AI = 'AI tư vấn';
+const G_LOGIN = 'Đăng nhập web';
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 
@@ -245,6 +248,39 @@ function zaloOpenApiKeyRow(env: Env): CheckResult {
     return warn(G_ZALO, 'env.zalo.open_api_key', title, 'ZALO_OPEN_API_KEY chưa đặt', 'Zalo tự tạo khoá này ở mini.zalo.me/developers, Open APIs, bấm Cập nhật. Đặt vào .env và deploy TRƯỚC khi lưu Webhook URL trên console (API trả 401 tới lúc đó); Zalo bắt buộc có Webhook URL trước khi gửi xét duyệt.');
   }
   return pass(G_ZALO, 'env.zalo.open_api_key', title, `ZALO_OPEN_API_KEY ${describeSecret(v)}`);
+}
+
+/**
+ * Cách khách đăng nhập trên web chạy được ngay từ cấu hình: mã email, mã SĐT, Google. Đăng nhập Zalo web không tính vì còn cờ `auth.login_zalo_first`
+ * và chờ Zalo duyệt (chỉ biết được từ DB, xem loginPathCheck ở db-checks).
+ */
+export function webLoginMethods(env: Env): string[] {
+  const e = env as Record<string, string | undefined>;
+  return [...(emailLoginConfigured(e) ? ['email'] : []), ...(phoneLoginConfigured(e) ? ['SĐT'] : []), ...(googleLoginConfigured(e) ? ['Google'] : [])];
+}
+
+function loginChecks(env: Env): CheckResult[] {
+  const e = env as Record<string, string | undefined>;
+  const ts = resolveTurnstileConfig(e);
+  const tsTitle = 'Turnstile chống bot ở form gửi mã';
+  const tsHint = 'Đặt TURNSTILE_ENABLED=true, TURNSTILE_SITE_KEY và TURNSTILE_SECRET_KEY (Cloudflare) rồi tạo lại api. Chưa đặt thì form chỉ có trần theo IP/hộp thư/ngày, không có ô kiểm tra người thật.';
+  const turnstile =
+    ts.state === 'on'
+      ? pass(G_LOGIN, 'env.turnstile', tsTitle, 'đã bật, đủ khoá')
+      : ts.state === 'incomplete'
+        ? warn(G_LOGIN, 'env.turnstile', tsTitle, `TURNSTILE_ENABLED=true nhưng thiếu ${ts.missing.join(', ')} nên coi như tắt`, tsHint)
+        : warn(G_LOGIN, 'env.turnstile', tsTitle, 'đang tắt', tsHint);
+  const otpTitle = 'Đăng nhập bằng mã gửi tới SĐT';
+  const otp = phoneLoginConfigured(e)
+    ? pass(G_LOGIN, 'env.phone_otp', otpTitle, 'bật và kênh gửi dùng được')
+    : warn(
+        G_LOGIN,
+        'env.phone_otp',
+        otpTitle,
+        'chưa chạy (PHONE_OTP_ENABLED chưa bật hoặc kênh gửi chưa đủ biến)',
+        'Khách đăng nhập bằng email chỉ nhận được ưu đãi sau khi xác minh SĐT, nên cần cách gửi mã SĐT: đặt PHONE_OTP_ENABLED=true cùng PHONE_OTP_CHANNEL=mss (đủ biến MSS) hoặc zns (có PHONE_OTP_ZNS_TEMPLATE_ID), đặt PHONE_HMAC_SECRET trước.',
+      );
+  return [turnstile, otp];
 }
 
 function pancakeChecks(env: Env): CheckResult[] {
@@ -523,5 +559,6 @@ export function evaluateEnv(env: Env): CheckResult[] {
     ...cloudinaryChecks(env),
     ...aiChecks(env),
     ...opsChecks(env),
+    ...loginChecks(env),
   ];
 }

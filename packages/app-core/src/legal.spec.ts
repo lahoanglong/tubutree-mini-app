@@ -177,14 +177,15 @@ describe('legal — chính sách đổi trả: tiền hoàn đi đâu', () => {
 describe('legal — Chính sách và hình thức thanh toán (thanh-toan)', () => {
   const text = defaultLegalContent('thanh-toan', VARS, SUPPORT);
 
-  it('nêu đủ các hình thức: COD, chuyển khoản VietQR, Ví Tubu, ZaloPay, Điểm Xanh', () => {
-    for (const phrase of ['Thanh toán khi nhận hàng (COD)', 'Chuyển khoản ngân hàng (quét mã VietQR)', 'Ví Tubu', 'ZaloPay', 'Điểm Xanh']) {
+  it('nêu đủ các hình thức đang có: COD, chuyển khoản VietQR, Ví Tubu, Điểm Xanh', () => {
+    for (const phrase of ['Thanh toán khi nhận hàng (COD)', 'Chuyển khoản ngân hàng (quét mã VietQR)', 'Ví Tubu', 'Điểm Xanh']) {
       expect(text).toContain(phrase);
     }
   });
 
-  it('ZaloPay chỉ được hứa khi bước thanh toán đang hiển thị nó (hiện cả hai app đang ẩn ZaloPay)', () => {
-    expect(text).toMatch(/ZaloPay: áp dụng khi hình thức này được hiển thị ở bước thanh toán/);
+  it('không hứa ZaloPay/VNPAY: web chỉ có COD và chuyển khoản, cổng trực tuyến chưa mở', () => {
+    expect(text).not.toMatch(/ZaloPay|VNPay|thanh toán trực tuyến/i);
+    expect(defaultLegalContent('doi-tra', VARS, SUPPORT)).not.toMatch(/ZaloPay|VNPay/i);
   });
 
   it('không thu tiền trước khi giao, trừ khi khách chủ động chọn trả trước và có đối soát minh bạch', () => {

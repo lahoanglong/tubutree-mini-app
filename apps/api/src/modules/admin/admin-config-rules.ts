@@ -274,6 +274,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'voucher.welcome_amount': assertInteger,
   'voucher.welcome_min_order': assertInteger,
   'voucher.birthday_amount': assertInteger,
+  'vouchers.winback_enabled': assertBoolean,
   'voucher.winback_amount': assertInteger,
   'voucher.winback_days': assertInteger,
   'voucher.milestones': assertMilestones,

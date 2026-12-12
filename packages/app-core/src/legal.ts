@@ -263,7 +263,6 @@ ${operator(support, vars)}
 - Thanh toán khi nhận hàng (COD): bạn trả tiền cho nhân viên giao hàng khi nhận. Một số đơn có thể không áp dụng COD (ví dụ đơn giá trị cao), hệ thống sẽ báo ở bước thanh toán.
 - Chuyển khoản ngân hàng (quét mã VietQR): bạn chuyển đúng số tiền và đúng nội dung chuyển khoản được hiển thị ở bước thanh toán. Đơn được ghi nhận khi Tubu Tree đối soát thấy tiền về tài khoản.
 - Ví Tubu: dùng số dư trong ví để thanh toán đơn hàng.
-- ZaloPay: áp dụng khi hình thức này được hiển thị ở bước thanh toán; nếu không thấy, đơn của bạn chưa thanh toán được bằng ZaloPay.
 - Điểm Xanh: bạn có thể dùng để trừ vào tiền hàng theo điều kiện hiển thị ở bước thanh toán.
 
 Cách thanh toán khả dụng có thể khác nhau theo từng đơn. Số tiền cần trả, gồm cả phí vận chuyển, luôn được hiển thị trước khi bạn bấm đặt hàng.
@@ -271,7 +270,7 @@ Cách thanh toán khả dụng có thể khác nhau theo từng đơn. Số ti�
 ## 3. Thời điểm thu tiền
 
 - Với đơn COD, Tubu Tree không thu tiền trước khi giao hàng.
-- Chỉ khi bạn chủ động chọn chuyển khoản, Ví Tubu hoặc thanh toán trực tuyến thì khoản tiền mới được thu trước khi giao hàng. Mọi khoản thu này đều được đối soát và ghi nhận minh bạch: bạn xem được trạng thái thanh toán của đơn trong mục Đơn hàng và lịch sử giao dịch trong Ví Tubu.
+- Chỉ khi bạn chủ động chọn chuyển khoản hoặc Ví Tubu thì khoản tiền mới được thu trước khi giao hàng. Mọi khoản thu này đều được đối soát và ghi nhận minh bạch: bạn xem được trạng thái thanh toán của đơn trong mục Đơn hàng và lịch sử giao dịch trong Ví Tubu.
 - Tubu Tree không yêu cầu bạn chuyển tiền ngoài các hình thức nêu trên. Hãy báo ngay cho Tubu Tree nếu có người nhân danh Tubu Tree đề nghị bạn chuyển tiền theo cách khác.
 
 ## 4. Hoàn tiền

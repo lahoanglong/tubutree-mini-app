@@ -4,6 +4,10 @@ import {
   isRealUser,
   isSignedInUser,
   REAL_USER_REQUIRED_MSG,
+  GUEST_POINTS_MSG,
+  VERIFY_PHONE_MSG,
+  realUserRequiredMsgFor,
+  guestPointsMsgFor,
   REAL_USER_SQL,
   REAL_USER_WHERE,
   type RealUserFacts,
@@ -89,6 +93,22 @@ describe('REAL_USER_REQUIRED_MSG', () => {
   it('còn cụm "đăng nhập Zalo" mà client cũ so khớp, và không còn "Vui lòng"', () => {
     expect(REAL_USER_REQUIRED_MSG).toMatch(/đăng nhập Zalo/i);
     expect(REAL_USER_REQUIRED_MSG).not.toMatch(/vui lòng/i);
+  });
+});
+
+describe('câu báo theo loại tài khoản', () => {
+  it('tài khoản email: bảo xác minh SĐT, không bảo đăng nhập Zalo', () => {
+    const email = { zaloId: 'email_abc123' };
+    expect(realUserRequiredMsgFor(email)).toBe(VERIFY_PHONE_MSG);
+    expect(guestPointsMsgFor(email)).toBe(VERIFY_PHONE_MSG);
+    expect(VERIFY_PHONE_MSG).toBe('Xác minh số điện thoại để nhận ưu đãi');
+    expect(VERIFY_PHONE_MSG).not.toMatch(/Zalo/i);
+  });
+  it('khách vãng lai, không có tài khoản, hay chỉ có SĐT: giữ câu đăng nhập Zalo', () => {
+    for (const u of [{ zaloId: 'guest_x' }, null, undefined, { zaloId: null }]) {
+      expect(realUserRequiredMsgFor(u)).toBe(REAL_USER_REQUIRED_MSG);
+      expect(guestPointsMsgFor(u)).toBe(GUEST_POINTS_MSG);
+    }
   });
 });
 

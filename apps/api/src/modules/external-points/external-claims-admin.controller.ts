@@ -7,6 +7,7 @@ import { Trim } from '../../common/decorators/trim.decorator';
 import { PaginationQuery } from '../../common/pagination';
 import { AllowStaff } from '../../common/staff-permissions';
 import { ExternalClaimsAdminService } from './external-claims-admin.service';
+import { VOID_NOTICE_REASON_KEYS, type VoidNoticeReason } from './external-claim-status';
 import { FUNNEL_PERIODS } from './external-claims-funnel';
 import { ExternalClaimsNoPhoneBatchService, NO_PHONE_BATCH_MAX } from './external-claims-no-phone-batch.service';
 import { ExternalClaimsStaleBatchService, STALE_BATCH_MAX } from './external-claims-stale-batch.service';
@@ -35,6 +36,11 @@ export class ExternalClaimFunnelQueryDto {
 
 export class ClaimReasonDto {
   @Trim() @IsString() @IsNotEmpty() @MaxLength(300) reason!: string;
+}
+
+export class VoidClaimDto extends ClaimReasonDto {
+  /** Lý do gửi cho khách, chọn từ danh sách có sẵn; bỏ trống thì tin dùng câu chung. */
+  @IsOptional() @IsIn(VOID_NOTICE_REASON_KEYS) noticeReason?: VoidNoticeReason;
 }
 
 export class ApproveClaimDto {
@@ -148,13 +154,13 @@ export class ExternalClaimsAdminController {
   }
 
   @Post(':id/void')
-  void(@Param('id') id: string, @Body() dto: ClaimReasonDto, @CurrentUser() user: JwtPayload) {
-    return this.admin.voidClaim(id, user.sub, dto.reason, false);
+  void(@Param('id') id: string, @Body() dto: VoidClaimDto, @CurrentUser() user: JwtPayload) {
+    return this.admin.voidClaim(id, user.sub, dto.reason, false, dto.noticeReason);
   }
 
   @Post(':id/void-and-reopen')
-  voidAndReopen(@Param('id') id: string, @Body() dto: ClaimReasonDto, @CurrentUser() user: JwtPayload) {
-    return this.admin.voidClaim(id, user.sub, dto.reason, true);
+  voidAndReopen(@Param('id') id: string, @Body() dto: VoidClaimDto, @CurrentUser() user: JwtPayload) {
+    return this.admin.voidClaim(id, user.sub, dto.reason, true, dto.noticeReason);
   }
 
   @Post(':id/keep-points')

@@ -22,7 +22,7 @@ export const MARKETPLACE_CLAIM_COPY = {
   resultAfterDelivery: 'Điểm được cộng sau khi đơn giao thành công và qua thời gian đối soát.',
   resultReview: 'Tubu đang kiểm tra đơn này, có kết quả bạn sẽ nhận thông báo.',
   resultSearching: 'Chưa thấy đơn này. Tubu sẽ tìm lại trong vài ngày và báo bạn.',
-  resultClaimedByOther: 'Mã này đang tích điểm cho tài khoản khác. Nếu là đơn của bạn, liên hệ CSKH nhé.',
+  resultClaimedByOther: 'Mã này đang tích điểm cho tài khoản khác. Nếu là đơn của bạn, hãy nhắn Tubu Tree nhé.',
   searchingTitle: 'Đang tìm đơn',
   listTitle: 'Đơn sàn của bạn',
   listEmpty: 'Bạn chưa tích điểm đơn sàn nào.',
@@ -83,8 +83,8 @@ export const PHONE_CONFIRM_COPY = {
   // W59: lời PO 28/11. Sai 4 số không tạo claim nào, mã vẫn chờ khách nhập đúng.
   wrong: (remaining: number) => `Số điện thoại nhận hàng chưa khớp — kiểm tra lại 4 số cuối trên phiếu giao hàng rồi thử lại (còn ${remaining} lượt).`,
   wrongNoCount: 'Số điện thoại nhận hàng chưa khớp — kiểm tra lại 4 số cuối trên phiếu giao hàng rồi thử lại.',
-  locked: 'Bạn đã nhập sai 3 lần. Thử lại đơn này sau 24 giờ hoặc nhắn CSKH.',
-  support: 'Nhắn CSKH Tubu',
+  locked: 'Bạn đã nhập sai 3 lần. Thử lại đơn này sau 24 giờ hoặc nhắn Tubu Tree.',
+  support: 'Nhắn Tubu Tree',
   /** W59: khách đóng hộp mà chưa xác nhận: mã chưa tích, nằm ở lịch sử chờ nhập lại. */
   later: 'Đơn này chưa tích điểm. Có phiếu giao thì chạm đơn ở lịch sử để nhập 4 số cuối.',
   /** W59: nhóm dòng lịch sử chờ khách nhập 4 số cuối (lượt quét dừng ở hộp xác nhận). */

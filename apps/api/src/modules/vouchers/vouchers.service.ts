@@ -33,6 +33,9 @@ export type CronBatchResult = { skipped: 'RUNNING' | 'LOCKED' | 'ERROR' } | { gr
  * nên chỉ user đó dùng được. Hiển thị ở kho voucher qua loyalty.getAvailableCoupons.
  * Mọi tham số đọc từ SystemConfig (không hard-code).
  */
+/** Cờ cron win-back; mặc định tắt, không có dòng DB cho tới khi admin bật ở thẻ Bật/tắt tính năng. */
+export const WINBACK_ENABLED_KEY = 'vouchers.winback_enabled';
+
 @Injectable()
 export class VouchersService {
   private static readonly WELCOME_PAGE = 200;
@@ -360,7 +363,7 @@ export class VouchersService {
   }
 
   /**
-   * Win-back: user từng mua nhưng >60 ngày không đặt đơn. Chạy 2 giờ sáng.
+   * Win-back (cờ `vouchers.winback_enabled`, mặc định tắt): user từng mua nhưng >60 ngày không đặt đơn. Chạy 2 giờ sáng.
    *
    * Toàn thân bọc try/catch: @Cron không tự bắt lỗi — $queryRaw lỗi ném ra ngoài là
    * unhandledRejection, Node 20 mặc định crash cả process.
@@ -371,6 +374,8 @@ export class VouchersService {
     const failures: GrantFailures = { count: 0 };
     let granted = 0;
     try {
+      // Cờ mặc định TẮT (PO 12/12): chưa bật thì không cấp mã win-back 50k. Mã chào mừng và các mã khác không phụ thuộc cờ này.
+      if ((await this.config.get<unknown>(WINBACK_ENABLED_KEY, false)) !== true) return;
       const days = await this.config.get<number>('voucher.winback_days', 60);
       const cutoff = new Date(Date.now() - days * 864e5);
       const value = await this.config.get<number>('voucher.winback_amount', 50000);

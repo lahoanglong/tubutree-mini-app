@@ -70,8 +70,20 @@ type Tx = Prisma.TransactionClient;
  * (UPDATE cần khoá mạnh hơn) và cho các đường đọc đơn song song đi cùng nhau; claim FOR UPDATE xếp hàng các đường đổi claim. Đảo
  * thứ tự ở bất kỳ đâu sẽ deadlock với cron cộng điểm.
  */
-/** Chữ trong tin EXTERNAL_POINTS_VOIDED khi claim chưa cộng bị huỷ: cố định cho khách (lý do admin gõ không đi vào tin, chỉ ở nhật ký/voidReason cho admin). */
-export const VOID_NOTICE_DETAIL = 'điểm chờ không được cộng';
+/**
+ * Lý do huỷ gửi cho khách: CHỈ chọn từ danh sách này (khoá do admin chọn, chữ do code viết). Lý do admin gõ tự do không đi vào tin, chỉ ở nhật ký/voidReason cho admin.
+ * Không chọn thì dùng câu chung VOID_NOTICE_DETAIL.
+ */
+export const VOID_NOTICE_REASONS = {
+  ORDER_CANCELLED: 'đơn đã bị huỷ hoặc hoàn trên sàn',
+  NOT_DELIVERED: 'đơn chưa giao thành công',
+  NOT_YOUR_ORDER: 'mã này chưa khớp với đơn của bạn',
+  ALREADY_CLAIMED: 'đơn này đã được tích điểm trước đó',
+} as const;
+export type VoidNoticeReason = keyof typeof VOID_NOTICE_REASONS;
+export const VOID_NOTICE_REASON_KEYS = Object.keys(VOID_NOTICE_REASONS) as VoidNoticeReason[];
+export const VOID_NOTICE_DETAIL = 'đơn chưa đủ điều kiện tích điểm';
+export const voidNoticeDetail = (reason: VoidNoticeReason | undefined): string => (reason ? VOID_NOTICE_REASONS[reason] : undefined) ?? VOID_NOTICE_DETAIL;
 
 /**
  * Lý do khi claim quay lại REVIEW. Claim của SĐT tự gõ trên Web (W45) giữ cờ đó qua lần huỷ rồi giao lại (huỷ tự động không xoá `reviewReason`),

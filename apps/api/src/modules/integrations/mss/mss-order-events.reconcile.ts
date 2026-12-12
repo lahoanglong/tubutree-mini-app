@@ -12,7 +12,8 @@ import { MssOrderEventSender } from './mss-order-event.sender';
 import {
   MSS_CLAIM_STALE_MS,
   MSS_COVERED_SKIP_REASONS,
-  MSS_EMAIL_EVENT_TYPES,
+  MSS_EMAIL_CONFIRM_EVENT_TYPES,
+  MSS_SENT_VIA_STRANGER,
   MSS_FALLBACK_STATUSES,
   MSS_FALLBACK_ZNS_GRACE_MS,
   MSS_HTTP_4XX_MAYBE_ACCEPTED,
@@ -125,7 +126,7 @@ export class MssOrderEventReconcileService {
         FROM "mss_order_event_outbox" o
         JOIN "orders" ord ON ord."id" = o."orderId"
        WHERE o."recipientRole" = 'buyer'
-         AND o."eventType" IN (${Prisma.join([...MSS_EMAIL_EVENT_TYPES])})
+         AND o."eventType" IN (${Prisma.join([...MSS_EMAIL_CONFIRM_EVENT_TYPES])})
          AND o."fallbackAt" >= (${since.toISOString()}::timestamptz AT TIME ZONE 'UTC')
          AND o."expiresAt" >= (${freshFrom.toISOString()}::timestamptz AT TIME ZONE 'UTC')
          AND ord."status"::text IN (${Prisma.join([...ORDER_ZALO_ACTIVE_STATUSES])})
@@ -139,7 +140,8 @@ export class MssOrderEventReconcileService {
          )
          AND NOT EXISTS (
            SELECT 1 FROM "mss_order_event_outbox" s
-            WHERE s."orderId" = o."orderId" AND s."recipientRole" = 'buyer' AND s."status" IN (${Prisma.join([...MSS_NO_ZNS_STATUSES])}))
+            WHERE s."orderId" = o."orderId" AND s."recipientRole" = 'buyer' AND s."status" IN (${Prisma.join([...MSS_NO_ZNS_STATUSES])})
+              AND NOT (s."status" = 'RESULT_SENT' AND s."resultReason" = ${MSS_SENT_VIA_STRANGER}))
          AND NOT EXISTS (
            SELECT 1 FROM "notification_logs" e
             WHERE e."templateCode" = ${ORDER_CONFIRM_EMAIL_TEMPLATE} AND e."channel" = 'EMAIL' AND e."sentAt" >= ord."createdAt" - interval '1 day'
