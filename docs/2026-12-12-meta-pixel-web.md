@@ -1,0 +1,31 @@
+# Meta Pixel cho web tubutree.com (R57)
+
+Pixel: **Tubu Tree Web**, ID `1689967375869335` (ID công khai, không phải bí mật).
+
+## Cách hoạt động
+- ID đọc lúc chạy từ `/api/config/public` (`metaPixelId`), khoá cấu hình `storefront.meta_pixel_id`. Đổi ID hay tắt: tab Cấu hình của admin, **không build lại web**.
+- Mặc định (chưa có dòng trong DB) là ID trên. Xoá trắng giá trị (chuỗi rỗng) = tắt hẳn: không hiện thẻ xin phép, không request. Giá trị sai khuôn (không phải 15–16 chữ số) cũng là tắt.
+- Chỉ web. Mini App không dùng pixel.
+- Khách thấy thẻ nhỏ "Tubu Tree xin phép dùng cookie quảng cáo" nằm trong luồng ngay trên chân trang. Chưa bấm Đồng ý thì **không có request nào tới facebook.com**. Bấm "Không, cảm ơn" thì không bao giờ nạp. Lựa chọn lưu ở `localStorage` (`tubu_meta_consent`).
+- Sau khi đồng ý: dựng `fbq`, `autoConfig` TẮT, `init`, PageView, rồi nạp `fbevents.js` sau sự kiện `load`.
+- Sự kiện: PageView, ViewContent (trang sản phẩm), AddToCart, InitiateCheckout, Purchase (`value` VND, `currency` VND, `content_ids` = SKU khi có).
+- Không gửi SĐT, email, tên, địa chỉ. Chỉ SKU, giá, số lượng, tổng tiền.
+
+## Trang và địa chỉ được đo
+- Chỉ trang công khai (trang chủ, /san-pham, sản phẩm, giỏ, /thanh-toan, cẩm nang, chiến dịch, chính sách…). Danh sách ở `apps/web/src/lib/meta-pixel-policy.ts`.
+- Trang mang mã đơn hay dữ liệu riêng (`/don/…`, `/thanh-toan/chuyen-khoan/…`, `/tai-khoan/…`, `/moi/…`, `/dang-nhap`, `/admin`…) không gửi gì.
+- Địa chỉ có tham số ngoài `utm_*`, `fbclid`, `gclid` (ví dụ `?ref=`, `?q=`) thì trang đó không gửi gì.
+- Vào web từ một trang giới thiệu riêng tư hay có tham số lạ thì pixel không nạp ở lượt mở đó.
+- Purchase gửi ngay lúc đặt thành công, khi khách còn ở `/thanh-toan` (địa chỉ sạch), không chờ sang trang đơn.
+- Khách chưa đăng nhập (đặt không cần tài khoản): Purchase và InitiateCheckout chỉ có tổng tiền và số lượng, chưa có SKU (giỏ khách không lưu SKU).
+
+## Bật trên PROD
+1. Deploy API + web như thường. API trả `metaPixelId` mặc định ngay (không cần migration, không cần seed). Từ lúc đó khách thấy thẻ xin phép.
+2. Muốn **chưa hiện** thẻ lúc deploy: trước khi deploy, đặt `storefront.meta_pixel_id` = `""` ở tab Cấu hình, rồi điền ID khi sẵn sàng. (Khoá có luật ghi nên ghi được kể cả khi chưa có dòng.)
+3. Seed tham chiếu (`seed-reference`) nạp dòng mặc định bằng ID trên, không ghi đè giá trị admin đã đổi.
+4. Kiểm: mở tubutree.com ở cửa sổ ẩn danh. Network không có `facebook.com`/`facebook.net` cho tới khi bấm Đồng ý. Sau đó có `fbevents.js` và `facebook.com/tr?id=1689967375869335&ev=PageView`. Dùng Meta Pixel Helper hoặc Events Manager > Test events. Không chạy Lighthouse vào PROD.
+5. Tắt khẩn cấp: xoá trắng `storefront.meta_pixel_id`. Trình duyệt đang mở dừng ở lần tải trang kế tiếp (cấu hình công khai cache tối đa vài phút).
+
+## Việc còn lại phía Meta
+- Domain `tubutree.com` đã xác minh trong Business Manager chưa? (cần cho tối ưu theo sự kiện).
+- Muốn quảng cáo danh mục (catalog): `content_ids` là SKU, nguồn cấp sản phẩm phải dùng đúng SKU làm `id`.
