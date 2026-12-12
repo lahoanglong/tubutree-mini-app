@@ -115,7 +115,6 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     if (started.current || lines.length === 0) return;
     started.current = true;
     trackWebEvent('guest_checkout_start', { itemCount: Math.min(500, lines.reduce((s, l) => s + l.quantity, 0)) });
-    trackMeta('InitiateCheckout', lines);
   }, [lines]);
 
   const placed = useRef(false);
@@ -164,6 +163,14 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
     placeholderData: (prev) => prev,
   });
   const quote = settledInput !== null ? quoteQ.data : undefined;
+  // Giỏ khách chưa đăng nhập không có giá: InitiateCheckout chờ báo giá đầu tiên để gửi tổng thật thay vì 0.
+  const metaStarted = useRef(false);
+  const quoteTotal = typeof quote?.total === 'number' ? quote.total : null;
+  useEffect(() => {
+    if (metaStarted.current || quoteTotal === null || lines.length === 0) return;
+    metaStarted.current = true;
+    trackMeta('InitiateCheckout', lines, quoteTotal);
+  }, [lines, quoteTotal]);
   // Máy chủ vừa lấy địa chỉ này làm địa chỉ gần nhất: số phí và tổng giỏ /gio-hang đã đệm có thể theo địa chỉ cũ.
   const qc = useQueryClient();
   useEffect(() => {

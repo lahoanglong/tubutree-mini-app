@@ -9,7 +9,9 @@ const m = vi.hoisted(() => ({
   config: {} as Record<string, unknown>,
   quote: vi.fn(),
   place: vi.fn(),
+  trackMeta: vi.fn(),
 }));
+vi.mock('@/lib/meta-track', () => ({ trackMeta: (...a: unknown[]) => m.trackMeta(...a) }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn(), prefetch: vi.fn() }), usePathname: () => '/thanh-toan' }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: null, status: 'idle', initialized: true, startZaloLogin: vi.fn() }) }));
@@ -114,6 +116,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   m.config = { webGuestCheckoutEnabled: true, orderZaloEnabled: true, orderZaloGuest: true, orderZaloPrechecked: false };
+  m.trackMeta.mockReset();
   m.quote.mockReset().mockResolvedValue(QUOTE);
   m.place.mockReset().mockResolvedValue({ code: 'TB7K2M', status: 'PENDING', paymentMethod: 'COD', total: 240_000, codes: ['TB7K2M'], keyAccepted: true });
 });
@@ -123,6 +126,15 @@ afterEach(() => {
 });
 
 describe('/thanh-toan chưa đăng nhập — ô nhận hành trình đơn qua Zalo (PO A2)', () => {
+  it('R62b B3: InitiateCheckout của Meta chờ báo giá và gửi tổng thật, đúng một lần, không gửi giá trị 0', async () => {
+    const r = await mount();
+    expect(m.trackMeta.mock.calls.filter((c) => c[0] === 'InitiateCheckout')).toHaveLength(0);
+    await fillForm(r);
+    const calls = m.trackMeta.mock.calls.filter((c) => c[0] === 'InitiateCheckout');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]![2]).toBe(240_000);
+  });
+
   it('cổng chưa mở cho mọi khách (orderZaloGuest vắng): không có ô, thân đơn không có orderZaloConsent', async () => {
     m.config = { webGuestCheckoutEnabled: true, orderZaloEnabled: true };
     const r = await mount();

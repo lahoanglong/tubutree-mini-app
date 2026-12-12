@@ -34,7 +34,7 @@ export function buildCsp({ apiBaseUrl, sentryConnect = '', dev = false, frameAnc
     `frame-ancestors ${frameAncestors}`,
     "form-action 'self'",
     // challenges.cloudflare.com: ô kiểm tra Turnstile ở /dang-nhap, chỉ tải khi máy chủ bật (`turnstileSiteKey` của /config/public).
-    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''} https://challenges.cloudflare.com`,
+    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''} https://challenges.cloudflare.com https://connect.facebook.net`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
@@ -44,7 +44,7 @@ export function buildCsp({ apiBaseUrl, sentryConnect = '', dev = false, frameAnc
     // Khung Turnstile ở /dang-nhap (như script-src).
     "frame-src 'self' https://www.youtube-nocookie.com https://challenges.cloudflare.com",
     // R2: admin PUT video và ảnh bìa thẳng lên URL ký trước của kho video (https://<mã tài khoản>.r2.cloudflarestorage.com); web không biết mã tài khoản nên mở theo tên miền con.
-    `connect-src 'self'${apiOrigin && apiOrigin !== 'null' ? ` ${apiOrigin}` : ''} https://api.cloudinary.com https://*.r2.cloudflarestorage.com${sentryConnect ? ` ${sentryConnect}` : ''}`,
+    `connect-src 'self'${apiOrigin && apiOrigin !== 'null' ? ` ${apiOrigin}` : ''} https://api.cloudinary.com https://*.r2.cloudflarestorage.com https://www.facebook.com https://connect.facebook.net${sentryConnect ? ` ${sentryConnect}` : ''}`,
     ...(reportUrl ? [`report-uri ${reportUrl}`, `report-to ${CSP_REPORT_GROUP}`] : []),
   ];
   return {
