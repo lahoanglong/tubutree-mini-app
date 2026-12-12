@@ -118,6 +118,12 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261207150200_tubu_w337_mss_payment_command_flag',
   // Chỉ UPDATE MỘT dòng system_configs (mô tả của khoá mss.admin_commands_enabled): không đổi schema, bảng nhỏ, image cũ không đọc mô tả.
   '20261207150300_tubu_w337_mss_admin_commands_description',
+  // R52: bảng external_photo_claims + enum mới (image cũ không đọc, không ghi), lock_timeout 5s.
+  '20261212160000_tubu_r52_external_photo_claims',
+  // R52: một câu CREATE UNIQUE INDEX CONCURRENTLY trên points_transactions (refType EXTERNAL_PHOTO mà image cũ không ghi), không khoá ghi.
+  '20261212160100_tubu_r52_photo_points_unique',
+  // R52: chỉ INSERT mẫu tin nội bộ OPS_EXTERNAL_CLAIMS_DAILY, ON CONFLICT DO NOTHING; không đổi schema.
+  '20261212160200_tubu_r52_claims_daily_reminder',
 ];
 
 /**

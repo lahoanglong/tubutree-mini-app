@@ -350,6 +350,12 @@ export const FIELD_LABELS: Record<string, string> = {
   phones: 'SĐT người thử',
   // Tích điểm đơn sàn (SubmitExternalClaimDto).
   recipientPhoneLast4: '4 số cuối SĐT người nhận',
+  // R52: ảnh đơn sàn chưa nối Pancake (khách gửi, admin duyệt).
+  photos: 'Ảnh đơn',
+  points: 'Số điểm',
+  orderValue: 'Giá trị đơn',
+  staffNote: 'Ghi chú nhân viên',
+  voidCode: 'Lý do từ chối',
 };
 
 /** Nhãn riêng của một trường trong một DTO, khi chữ trên màn hình khác nhãn toàn cục (cùng tên `category` mà là "Nhóm", "Chủ đề" hay "Danh mục"). */
