@@ -51,8 +51,9 @@ describe('orderStatusActions — chỉ nút API cho phép', () => {
     expect(orderStatusActions(order({ allowedTransitions: undefined }))).toEqual([]);
   });
 
-  it('DELIVERED và CANCELLED hỏi xác nhận', () => {
-    const acts = orderStatusActions(order({ allowedTransitions: ['DELIVERED', 'CANCELLED', 'PACKED'] }));
+  it('SHIPPING, DELIVERED và CANCELLED hỏi xác nhận', () => {
+    const acts = orderStatusActions(order({ allowedTransitions: ['SHIPPING', 'DELIVERED', 'CANCELLED', 'PACKED'] }));
+    expect(acts.find((a) => a.status === 'SHIPPING')?.confirm).toBe(true);
     expect(acts.find((a) => a.status === 'DELIVERED')?.confirm).toBe(true);
     expect(acts.find((a) => a.status === 'CANCELLED')?.confirm).toBe(true);
     expect(acts.find((a) => a.status === 'PACKED')?.confirm).toBe(false);
@@ -236,6 +237,23 @@ describe('OrderStatusActions (chi tiết đơn admin)', () => {
     expect(api.calls[0]!.url).toContain('/admin/orders/o1/status');
     expect(JSON.parse(String(api.calls[0]!.init?.body))).toEqual({ status: 'CANCELLED' });
     expect(native).not.toHaveBeenCalled();
+  });
+
+  it('"Giao vận": hỏi xác nhận nêu mã đơn — "Chưa giao" thì KHÔNG gọi API, "Giao vận" thì PUT SHIPPING', async () => {
+    const api = mockFetch({ '/status': { body: { id: 'o1', status: 'SHIPPING' } } });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const { container } = mount(<OrderStatusActions order={order({ allowedTransitions: ['SHIPPING', 'CANCELLED'], canConfirmPayment: false })} />);
+    click(byText(container, 'button', 'Giao vận'));
+    await flush();
+    expect(confirmDialog()!.textContent).toContain('TB-300');
+    answerConfirm(false);
+    await flush();
+    expect(api.calls).toHaveLength(0);
+    click(byText(container, 'button', 'Giao vận'));
+    await flush();
+    answerConfirm(true);
+    await flush();
+    expect(JSON.parse(String(api.calls[0]!.init?.body))).toEqual({ status: 'SHIPPING' });
   });
 
   describe('"Huỷ đơn" nêu đúng nơi tiền/điểm hoàn về', () => {

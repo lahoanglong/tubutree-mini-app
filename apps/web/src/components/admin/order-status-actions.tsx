@@ -24,7 +24,7 @@ export interface OrderStatusAction {
   status: string;
   label: string;
   className: string;
-  /** true = hỏi hộp thoại xác nhận trước khi gửi (kích hoạt điểm/hoa hồng hoặc huỷ đơn). */
+  /** true = hỏi hộp thoại xác nhận trước khi gửi (giao vận gửi tin cho khách; giao xong kích hoạt điểm/hoa hồng; huỷ đơn). */
   confirm: boolean;
 }
 
@@ -38,7 +38,7 @@ const ACTION_BASE = `${TOUCH_H} rounded-control px-2.5 py-1 text-xs font-medium 
 const ACTIONS: readonly OrderStatusAction[] = [
   { status: 'CONFIRMED', label: 'Xác nhận', className: `${ACTION_BASE} bg-info-fg text-stone-0 hover:brightness-90`, confirm: false },
   { status: 'PACKED', label: 'Đã đóng gói', className: `${ACTION_BASE} bg-sage-700 text-stone-0 hover:brightness-90`, confirm: false },
-  { status: 'SHIPPING', label: 'Giao vận', className: `${ACTION_BASE} bg-forest-800 text-stone-0 hover:brightness-90`, confirm: false },
+  { status: 'SHIPPING', label: 'Giao vận', className: `${ACTION_BASE} bg-forest-800 text-stone-0 hover:brightness-90`, confirm: true },
   { status: 'DELIVERED', label: 'Đã giao hàng', className: `${ACTION_BASE} bg-forest-600 text-stone-0 hover:bg-forest-700`, confirm: true },
   { status: 'CANCELLED', label: 'Huỷ đơn', className: `${ACTION_BASE} border border-danger-fg text-danger-fg hover:bg-danger-bg`, confirm: true },
 ];
@@ -102,6 +102,14 @@ export function receivedAmountError(n: number | null, total: number): string | n
 }
 
 function confirmQuestion(order: AdminOrder, status: string): ConfirmOptions {
+  if (status === 'SHIPPING') {
+    return {
+      title: 'Xác nhận giao vận',
+      message: `Xác nhận đơn ${order.code} đã giao cho đơn vị vận chuyển? Khách sẽ nhận tin "đang giao" và trạng thái không lùi lại được.`,
+      confirmLabel: 'Giao vận',
+      cancelLabel: 'Chưa giao',
+    };
+  }
   if (status === 'DELIVERED') {
     return {
       title: 'Xác nhận đã giao hàng',
