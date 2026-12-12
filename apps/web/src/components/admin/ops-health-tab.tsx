@@ -247,6 +247,7 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'DealerBackorderService.reconcile': 'Lấp hàng cho đơn đại lý đặt chờ khi có tồn kho',
   'DealerCron.payoutQuarterly': 'Trả thưởng đại lý cho quý vừa kết thúc (ngày 10 đầu quý)',
   'DealerCron.topUpQuarterly': 'Trả bù thưởng quý cho đại lý',
+  'external-claims.daily-reminder': 'Nhắc admin và CSKH việc tích điểm đơn sàn đang chờ duyệt (9:00, cờ ops.external_claims_daily_reminder_enabled, mặc định bật)',
   'ExternalClaimCron.everyThirtyMinutes': 'Ghép mã tích điểm đơn ngoài app (kể cả đơn gửi qua chat) và cộng điểm đến hạn',
   'ExternalClaimCron.pollFallback': 'Kéo dự phòng đơn ngoài app từ Pancake',
   'FlashSaleService.notifyStartedFlashSales': 'Báo khách đã nhắc khi giờ vàng bắt đầu',

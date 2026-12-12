@@ -128,6 +128,8 @@ export function notificationAction(
   const d = data ?? {};
   const web = opts.platform === 'web';
   if (templateCode.startsWith('OPS_ZALO_BRIDGE_')) return web ? { kind: 'direct', label: 'Mở Chat CSKH', to: '/admin?tab=supportChat' } : null;
+  // R52: lời nhắc 09:00 mở thẳng tab Tích điểm đơn sàn (tab mặc định lọc Đang kiểm duyệt).
+  if (templateCode === 'OPS_EXTERNAL_CLAIMS_DAILY') return web ? { kind: 'direct', label: 'Mở Tích điểm đơn sàn', to: '/admin?tab=externalClaims' } : null;
   if (templateCode.startsWith('OPS_') || ADMIN_ONLY_CODES.has(templateCode)) return null;
   if (isMerchantNotice(templateCode)) return web ? merchantAction(templateCode) : null;
 
