@@ -1048,8 +1048,27 @@ describe('submitGuest (r49): khách không đăng nhập gửi mã kèm SĐT', (
   });
   it('đơn sàn không có SĐT để đối chiếu: khách vãng lai không qua được (cần đăng nhập)', async () => {
     const { svc, tx } = build({ config: flagOn, order: order({ phoneMask: null, phoneLast3: null }) });
-    expect(await codeOf(svc.submitGuest({ code: 'SPXVN0123456789', phone: '0912345678' }))).toBe('NOT_ELIGIBLE_USER');
+    expect(await codeOf(svc.submitGuest({ code: 'SPXVN0123456789', phone: '0912345678' }))).toBe('PHONE_CONFIRM_REQUIRED');
     expect(tx.externalPointsClaim.createManyAndReturn).not.toHaveBeenCalled();
+  });
+  it('mã không có thật trả y như đơn lệch SĐT: hỏi 4 số cuối, nhập rồi vẫn "chưa khớp", không lộ sàn hay số lượt còn lại', async () => {
+    const real = build({ config: flagOn, order: order() });
+    const fake = build({ config: flagOn, order: null });
+    const body = async (b: typeof real) => {
+      const e = (await b.svc.submitGuest({ code: 'SPXVN0123456789', phone: '0987654321' }).catch((x: unknown) => x)) as { getResponse: () => Record<string, unknown> };
+      return e.getResponse();
+    };
+    expect(await body(fake)).toEqual(await body(real));
+    expect(await body(fake)).toMatchObject({ code: 'PHONE_CONFIRM_REQUIRED', channel: null });
+    const withLast4 = (b: typeof real) => b.svc.submitGuest({ code: 'SPXVN0123456789', phone: '0987654321', recipientPhoneLast4: '0000' });
+    expect(await codeOf(withLast4(fake))).toBe('PHONE_CONFIRM_WRONG');
+    expect(await codeOf(withLast4(build({ config: flagOn, order: order() })))).toBe('PHONE_CONFIRM_WRONG');
+  });
+  it('hạn mức chung tra Pancake cho khách vãng lai: hết thì không gọi Pancake nữa nhưng vẫn trả lời như thường', async () => {
+    const { svc, tx, lookup } = build({ config: flagOn, order: null });
+    (tx.externalClaimAttempt.count as jest.Mock).mockResolvedValue(120);
+    await svc.submitGuest({ code: 'SPXVN0123456789', phone: '0912345678' }).catch(() => undefined);
+    expect(lookup.lookupAndIngest).not.toHaveBeenCalled();
   });
   it('SĐT sai định dạng: 400 trước khi đụng DB; mã sai: INVALID_CODE; cờ tắt: DISABLED', async () => {
     const a = build({ config: flagOn, order: order() });

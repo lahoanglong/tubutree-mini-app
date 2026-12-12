@@ -239,8 +239,12 @@ export function findExternalOrderByCode(db: Pick<Tx, 'externalOrder'>, code: str
 export const advisoryUserLock = (tx: Tx, userId: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`ext-claim:${userId}`}))`;
 
 /** r49: id giả của khách vãng lai trong bảng lần thử (`external_claim_attempts.userId` là chuỗi thường): lần thử, khoá 24h, trần ngày đếm theo SĐT gõ. */
-/** Trần lượt hỏi/đoán 4 số cuối của MỌI SĐT gõ tay trên cùng một đơn trong 24 giờ: đổi SĐT liên tục không né được khoá 3 lần. */
-const GUEST_ORDER_PROBE_CAP = 12;
+/** Trần lượt gửi một mã của MỌI SĐT gõ tay trong 24 giờ (mã có thật hay không đều tính): đổi SĐT liên tục không né được khoá 3 lần. */
+const GUEST_CODE_PROBE_CAP = 12;
+/** Tối đa lượt tra Pancake cho khách vãng lai trong cửa sổ này, tính chung mọi SĐT và IP. */
+const GUEST_LOOKUP_BUDGET = 120;
+const GUEST_LOOKUP_WINDOW_MS = 10 * 60_000;
+const GUEST_CONFIRM_INFO: ExternalClaimPhoneConfirmInfo = { channel: null, requiredDigits: 4 };
 export const GUEST_SUBJECT_PREFIX = 'guest:';
 export const guestSubject = (phone: string): string => `${GUEST_SUBJECT_PREFIX}${phone}`;
 export const GUEST_PHONE_MESSAGE = 'Số điện thoại chưa đúng. Bạn nhập 10 số, bắt đầu bằng 0 hoặc +84 nhé.';
@@ -374,7 +378,7 @@ export class ExternalClaimService {
     if (!phone) throw new BadRequestException(GUEST_PHONE_MESSAGE);
     const subject = guestSubject(phone);
     const now = new Date();
-    if (!(await findExternalOrderByCode(this.prisma, code)) && (await this.mayTry(subject, cfg, now))) {
+    if (!(await findExternalOrderByCode(this.prisma, code)) && (await this.mayTry(subject, cfg, now)) && (await this.guestLookupBudgetLeft(now))) {
       await this.lookup.lookupAndIngest(code, now);
     }
     const run = await this.prisma.$transaction(
@@ -382,18 +386,15 @@ export class ExternalClaimService {
         // Thứ tự khoá: SĐT (cùng khoá với liên kết và cộng điểm claim chưa có chủ), rồi khách, rồi đơn và claim (trong gatherFacts).
         await advisoryPhoneLock(tx, phone);
         await advisoryUserLock(tx, subject);
-        const targetOrder = await findExternalOrderByCode(tx, code);
-        if (targetOrder) {
-          const probes = await tx.externalClaimAttempt.count({
-            where: {
-              externalOrderId: targetOrder.id,
-              userId: { startsWith: GUEST_SUBJECT_PREFIX },
-              result: { in: [PHONE_CONFIRM_RESULTS.required, PHONE_CONFIRM_RESULTS.wrong, PHONE_CONFIRM_RESULTS.locked] },
-              createdAt: { gte: new Date(now.getTime() - DAY_MS) },
-            },
-          });
-          if (probes >= GUEST_ORDER_PROBE_CAP) throw rejectionOf('PHONE_CONFIRM_LOCKED');
-        }
+        const probes = await tx.externalClaimAttempt.count({
+          where: {
+            code,
+            userId: { startsWith: GUEST_SUBJECT_PREFIX },
+            result: { in: [PHONE_CONFIRM_RESULTS.required, PHONE_CONFIRM_RESULTS.wrong, PHONE_CONFIRM_RESULTS.locked, 'UNMATCHED', 'NOT_FOUND'] },
+            createdAt: { gte: new Date(now.getTime() - DAY_MS) },
+          },
+        });
+        if (probes >= GUEST_CODE_PROBE_CAP) throw rejectionOf('PHONE_CONFIRM_LOCKED', GUEST_CONFIRM_INFO);
         const ownerId = await this.guestOwnerId(tx, phone);
         const guest = { phone, ownerId };
         const g = await this.gatherFacts(tx, guestUserRow(phone), code, cfg, now, { recipientPhoneLast4: input.recipientPhoneLast4 ?? null, guest });
@@ -410,9 +411,33 @@ export class ExternalClaimService {
       },
       { timeout: 15_000, maxWait: 10_000 },
     );
+    this.concealGuestLookup(run.out, input.recipientPhoneLast4 ?? null);
     const res = this.toResponse(run.out, code, cfg);
     if (run.out.kind === 'CLAIM') await this.notifyGuestClaim(phone, run.ownerId, run.out.created);
     return res;
+  }
+
+  /** Hạn mức chung toàn hệ thống cho lượt tra Pancake do khách vãng lai kích hoạt: đổi SĐT/IP không làm cạn hạn mức API dùng chung với luồng đồng bộ đơn. */
+  private async guestLookupBudgetLeft(now: Date): Promise<boolean> {
+    const recent = await this.prisma.externalClaimAttempt.count({
+      where: { userId: { startsWith: GUEST_SUBJECT_PREFIX }, result: { in: ['UNMATCHED', 'NOT_FOUND'] }, createdAt: { gte: new Date(now.getTime() - GUEST_LOOKUP_WINDOW_MS) } },
+    });
+    return recent < GUEST_LOOKUP_BUDGET;
+  }
+
+  /**
+   * Khách vãng lai chưa chứng minh được SĐT thì phản hồi KHÔNG tiết lộ mã có thật hay không: chưa thấy đơn, đơn nguồn lạ, mã đang chờ người khác
+   * và đơn không có SĐT để so đều giống đơn lệch SĐT (hỏi 4 số cuối; nhập rồi vẫn "chưa khớp"). Lượt đã ghi vẫn nằm ở hàng chờ tìm lại.
+   */
+  private concealGuestLookup(out: Persisted, last4: string | null): void {
+    if (out.kind === 'REJECT' && out.confirm) {
+      const { remainingAttempts: _kept, ...rest } = out.confirm;
+      out.confirm = out.code === 'PHONE_CONFIRM_LOCKED' ? { ...rest, channel: null, remainingAttempts: 0 } : { ...rest, channel: null };
+    }
+    const hidden = out.kind === 'SEARCHING' || out.kind === 'WAITING_OTHER' || out.kind === 'UNKNOWN_SOURCE' || (out.kind === 'REJECT' && out.code === 'NOT_ELIGIBLE_USER');
+    if (!hidden) return;
+    if (!last4) throw rejectionOf('PHONE_CONFIRM_REQUIRED', GUEST_CONFIRM_INFO);
+    throw rejectionOf('PHONE_CONFIRM_WRONG', GUEST_CONFIRM_INFO);
   }
 
   /** Thành viên đủ điều kiện nhận điểm của SĐT này: SĐT đã xác minh qua Zalo, tài khoản thật, không khoá, không gộp, không phải nhân viên/admin. */

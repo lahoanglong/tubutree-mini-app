@@ -232,6 +232,13 @@ export class DataRetentionService {
               OR ("kind" <> 'SCAN' AND EXISTS (SELECT 1 FROM external_orders o WHERE o.id = external_points_claims."externalOrderId" AND o."phone" IS NULL))
             )`,
           },
+          // r49: lượt quét của khách vãng lai mang SĐT gõ tay trong `userId` ('guest:<SĐT>'). Xoá khi đã xử lý xong (hoặc không phải lượt chờ
+          // tìm đơn) và quá hạn giữ webhook; lượt UNMATCHED còn mở giữ lại vì cron tìm đơn và khoá "một lần chờ mỗi mã" cần tới.
+          {
+            table: 'external_claim_attempts',
+            label: 'external_claim_attempts.guest',
+            where: Prisma.sql`"userId" LIKE 'guest:%' AND "createdAt" < ${cutoff} AND ("resolvedAt" IS NOT NULL OR "result" <> 'UNMATCHED')`,
+          },
         ];
       }
       case 'refresh_tokens':
