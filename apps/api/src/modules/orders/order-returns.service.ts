@@ -182,7 +182,7 @@ export function refundNote(refund: RefundOutcome | null, bank: { bankName?: stri
   if (refund && refund.amount > 0) {
     if (refund.to === 'WALLET') parts.push(`Đã hoàn ${formatVnd(refund.amount)} vào Ví Tubu.`);
     else if (refund.to === 'BANK') {
-      parts.push(`Tubu sẽ chuyển khoản ${formatVnd(refund.amount)} về ${bank ? maskedBank(bank) : 'tài khoản của bạn'} trong 1-3 ngày làm việc, miễn phí.`);
+      parts.push(`Tubu Tree sẽ chuyển khoản ${formatVnd(refund.amount)} về ${bank ? maskedBank(bank) : 'tài khoản của bạn'} trong 1-3 ngày làm việc, không mất phí.`);
     } else if (refund.to === 'END_CUSTOMER') parts.push(`Khoản hoàn ${formatVnd(refund.amount)} được trả cho người nhận hàng.`);
   }
   if (pointsBack > 0) parts.push(`Đã hoàn ${formatPoints(pointsBack)} Điểm Xanh.`);

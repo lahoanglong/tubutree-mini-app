@@ -67,7 +67,7 @@ describe('MssBridgeSender (TB-71)', () => {
     expect(/\p{Nd}{4,}/u.test(body.text)).toBe(true);
     expect(body.text.length).toBeLessThanOrEqual(500);
     expect(body.inviteText).toBe(mssOtpInviteText(CODE));
-    expect(body.inviteText).toBe(`Tubu Tree: mã đăng nhập của bạn là ${CODE}, dùng trong 10 phút. Chấp nhận kết bạn để shop gửi lại mã một lần nữa.`);
+    expect(body.inviteText).toBe(`Tubu Tree: mã đăng nhập của bạn là ${CODE}, dùng trong 10 phút. Đồng ý kết bạn để Tubu Tree gửi lại mã.`);
     expect(body.text).toBe(`Mã đăng nhập Tubu Tree của bạn là ${CODE}. Mã dùng một lần, có hiệu lực trong 10 phút. Đừng chia sẻ mã này cho bất kỳ ai.`);
     expect(body.inviteText).toContain(CODE);
     expect(/\p{Nd}{4,}/u.test(body.inviteText)).toBe(true);
@@ -282,5 +282,26 @@ describe('chọn kênh bằng PHONE_OTP_CHANNEL (TB-71)', () => {
   it('localPhoneOf đổi +84 sang 0, giữ nguyên dạng khác', () => {
     expect(localPhoneOf(E164)).toBe(LOCAL);
     expect(localPhoneOf('0912345678')).toBe('0912345678');
+  });
+});
+
+describe('R55: chữ tin mã đăng nhập', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { mssOtpText, mssOtpInviteText } = require('./phone-otp.channels') as typeof import('./phone-otp.channels');
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { EMAIL_OTP_TTL_MS } = require('./email-otp.rules') as typeof import('./email-otp.rules');
+  const minutes = Math.round(EMAIL_OTP_TTL_MS / 60_000);
+
+  it('hạn mã lấy từ hằng số thật (EMAIL_OTP_TTL_MS), giữ câu "Đừng chia sẻ mã này cho bất kỳ ai."', () => {
+    expect(mssOtpText('482913')).toContain(`có hiệu lực trong ${minutes} phút`);
+    expect(mssOtpText('482913')).toContain('Đừng chia sẻ mã này cho bất kỳ ai.');
+    expect(mssOtpInviteText('482913')).toContain(`dùng trong ${minutes} phút`);
+  });
+  it('lời mời kết bạn: xưng Tubu Tree (không "shop"), ≤150 ký tự, có dãy 4+ chữ số liền', () => {
+    const t = mssOtpInviteText('482913');
+    expect(t).not.toMatch(/shop/i);
+    expect(t).toContain('Đồng ý kết bạn để Tubu Tree gửi lại mã.');
+    expect(t.length).toBeLessThanOrEqual(150);
+    expect(t).toMatch(/\d{4,}/);
   });
 });

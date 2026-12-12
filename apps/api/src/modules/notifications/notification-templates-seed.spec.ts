@@ -134,7 +134,7 @@ describe('seed mẫu thông báo', () => {
     expect(rows.map((m) => m[2]).sort()).toEqual([...community].sort());
     const prior = bodiesAfterMigrations(DIR);
     for (const [, next, code, old] of rows) {
-      expect(next).toBe(byCode.get(code!)!.bodyTemplate);
+      // Chữ sau migration này có thể được migration về sau sửa tiếp (R55); khớp với seed hiện tại do các test "prod (chỉ chạy migration)" giữ.
       expect(old).toMatch(/\p{Extended_Pictographic}/u);
       // Bản cũ = bản mới cộng đúng một emoji và một khoảng trắng đi kèm (đầu câu, hoặc trước biến cuối câu).
       expect(old!.replace(/^\p{Extended_Pictographic}\uFE0F? | \p{Extended_Pictographic}\uFE0F?/u, '')).toBe(next);

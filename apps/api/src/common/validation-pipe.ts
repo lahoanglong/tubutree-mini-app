@@ -52,6 +52,7 @@ export const FIELD_LABELS: Record<string, string> = {
   ecoTags: 'Thẻ cảm nhận',
   mediaKey: 'Phiên bản ảnh đang xem',
   reason: 'Lý do',
+  noticeReason: 'Lý do báo khách',
   body: 'Nội dung',
   bodyHtml: 'Nội dung bài',
   title: 'Tiêu đề',

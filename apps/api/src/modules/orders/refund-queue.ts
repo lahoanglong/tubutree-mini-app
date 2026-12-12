@@ -422,8 +422,8 @@ export async function refundReportedUnderpayment(ctx: LateCtx, orderId: string, 
 export function receivedRefundNote(amount: number, toEndCustomer = false): string {
   if (!(amount > 0)) return '';
   return toEndCustomer
-    ? ` Tubu đã nhận ${formatVnd(amount)} chuyển khoản của đơn này và sẽ hoàn lại cho người nhận hàng.`
-    : ` Tubu đã nhận ${formatVnd(amount)} chuyển khoản của đơn này — vào chi tiết đơn để chọn nhận lại về Ví Tubu (ngay) hoặc tài khoản ngân hàng.`;
+    ? ` Tubu Tree đã nhận ${formatVnd(amount)} chuyển khoản của đơn này và sẽ hoàn lại cho người nhận hàng.`
+    : ` Tubu Tree đã nhận ${formatVnd(amount)} chuyển khoản của đơn này. Bạn vào chi tiết đơn để chọn nhận lại về Ví Tubu (ngay) hoặc tài khoản ngân hàng.`;
 }
 
 type OverOrder = Pick<Order, 'id' | 'code' | 'userId' | 'status' | 'total'> & RefundOwnerFacts;

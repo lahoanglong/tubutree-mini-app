@@ -226,8 +226,14 @@ describe('MONEY-1: huỷ đơn CTV lên hộ khi khách cuối đã chuyển thi
     expect(notifiedTo('ctv1')).toEqual([]);
   });
 
+  it('receivedRefundNote: khách thường được mời chọn Ví/ngân hàng; xưng Tubu Tree, không gạch ngang', () => {
+    const t = receivedRefundNote(120_000);
+    expect(t).toBe(' Tubu Tree đã nhận 120.000đ chuyển khoản của đơn này. Bạn vào chi tiết đơn để chọn nhận lại về Ví Tubu (ngay) hoặc tài khoản ngân hàng.');
+    expect(t).not.toContain('—');
+  });
+
   it('receivedRefundNote: đơn CTV lên hộ không mời chọn Ví/ngân hàng', () => {
-    expect(receivedRefundNote(120_000, true)).toBe(' Tubu đã nhận 120.000đ chuyển khoản của đơn này và sẽ hoàn lại cho người nhận hàng.');
+    expect(receivedRefundNote(120_000, true)).toBe(' Tubu Tree đã nhận 120.000đ chuyển khoản của đơn này và sẽ hoàn lại cho người nhận hàng.');
     expect(receivedRefundNote(120_000, true)).not.toMatch(/Ví Tubu|chọn nhận/);
     expect(receivedRefundNote(120_000)).toContain('chọn nhận lại về Ví Tubu');
     expect(receivedRefundNote(0, true)).toBe('');

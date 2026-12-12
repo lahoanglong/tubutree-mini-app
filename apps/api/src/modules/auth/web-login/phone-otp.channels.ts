@@ -30,7 +30,7 @@ export function mssOtpText(code: string): string {
  * (nếu mã còn hạn). MSS bắt buộc có dãy 4+ chữ số liền (che mã trong hộp thư) và tối đa 150 ký tự.
  */
 export function mssOtpInviteText(code: string): string {
-  return `Tubu Tree: mã đăng nhập của bạn là ${code}, dùng trong ${OTP_TTL_MINUTES} phút. Chấp nhận kết bạn để shop gửi lại mã một lần nữa.`;
+  return `Tubu Tree: mã đăng nhập của bạn là ${code}, dùng trong ${OTP_TTL_MINUTES} phút. Đồng ý kết bạn để Tubu Tree gửi lại mã.`;
 }
 
 export const MSS_LOGIN_OTP_PATH = '/login-otp/send';

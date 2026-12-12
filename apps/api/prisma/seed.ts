@@ -886,14 +886,14 @@ export const PRODUCTS: SeedProduct[] = [
 export const NOTIFICATION_TEMPLATES = [
   // ORDER_CONFIRMED/ORDER_SHIPPING mang kênh ZNS nhưng chưa có zaloTemplateId (cần Zalo duyệt mẫu, không tự điền được):
   // NotificationsService chỉ gửi ZNS khi có mã mẫu, nên hiện khách nhận bản INAPP.
-  { id: 'nt-confirmed', code: 'ORDER_CONFIRMED', channel: 'ZNS', bodyTemplate: 'Tubu Tree đã nhận đơn {{order_code}}.{{payment_note}} Cảm ơn bạn đã mua sắm cùng Tubu Tree.' },
-  { id: 'nt-shipping', code: 'ORDER_SHIPPING', channel: 'ZNS', bodyTemplate: 'Tubu Tree đã giao đơn {{order_code}} cho đơn vị vận chuyển. Đơn đang trên đường tới bạn.' },
+  { id: 'nt-confirmed', code: 'ORDER_CONFIRMED', channel: 'ZNS', bodyTemplate: 'Tubu Tree đã nhận đơn {{order_code}}.{{payment_note}} Cảm ơn bạn đã mua sắm.' },
+  { id: 'nt-shipping', code: 'ORDER_SHIPPING', channel: 'ZNS', bodyTemplate: 'Đơn {{order_code}} đã được gửi đi và đang trên đường tới bạn.' },
   // {{points_note}} do OrderStatusService điền khi đơn thật sự có tích điểm (đơn không tích điểm thì rỗng).
   { id: 'nt-delivered', code: 'ORDER_DELIVERED', channel: 'INAPP', bodyTemplate: 'Đơn {{order_code}} đã giao thành công.{{points_note}} Cảm ơn bạn đã mua sắm cùng Tubu Tree.' },
   // {{refund_note}}: tiền hoàn bao nhiêu, về đâu (Ví Tubu / tài khoản ngân hàng) — rỗng khi đơn chưa thanh toán.
-  { id: 'nt-cancelled', code: 'ORDER_CANCELLED', channel: 'INAPP', bodyTemplate: 'Đơn {{order_code}} đã được huỷ.{{refund_note}}' },
+  { id: 'nt-cancelled', code: 'ORDER_CANCELLED', channel: 'INAPP', bodyTemplate: 'Đơn {{order_code}} đã huỷ.{{refund_note}}' },
   { id: 'nt-invoice', code: 'INVOICE_ISSUED', channel: 'INAPP', bodyTemplate: 'Hoá đơn VAT cho đơn {{order_code}} đã được phát hành.' },
-  { id: 'nt-packed', code: 'ORDER_PACKED', channel: 'INAPP', bodyTemplate: 'Tubu Tree đã đóng gói đơn {{order_code}} và sắp giao cho bạn.' },
+  { id: 'nt-packed', code: 'ORDER_PACKED', channel: 'INAPP', bodyTemplate: 'Đơn {{order_code}} đã đóng gói, sắp gửi đi.' },
   // {{refund_note}}: tiền hoàn bao nhiêu, về đâu — rỗng khi đơn không có tiền để hoàn.
   { id: 'nt-returned', code: 'ORDER_RETURNED', channel: 'INAPP', bodyTemplate: 'Đơn {{order_code}} đã được hoàn trả.{{refund_note}}' },
   // Báo động vận hành (chỉ gửi tài khoản ADMIN) — vận đơn thu gom Gomdon cần người xử lý.
@@ -914,7 +914,7 @@ export const NOTIFICATION_TEMPLATES = [
   // P5 (D2/D3): đơn trả trước chờ tiền, trả hàng theo dòng, hàng đợi hoàn tiền chuyển khoản. Cùng lời với migration
   // 20261014091000_p5_refunds_returns_notification_templates (ORDER_AWAITING_PAYMENT đổi lời ở 20261102200000_customer_templates_voice).
   { id: 'nt-order-awaiting-payment', code: 'ORDER_AWAITING_PAYMENT', channel: 'INAPP', bodyTemplate: 'Đơn {{order_code}} đang chờ thanh toán {{amount}}. Bạn thanh toán trước {{deadline}}, quá hạn đơn sẽ tự huỷ.', createOnly: true },
-  { id: 'nt-order-payment-expired', code: 'ORDER_PAYMENT_EXPIRED', channel: 'INAPP', bodyTemplate: 'Đơn {{order_code}} đã tự huỷ vì quá hạn thanh toán. Nếu bạn đã chuyển khoản, Tubu Tree sẽ hoàn tiền và báo bạn. Bạn có thể đặt lại trong mục Đơn hàng.', createOnly: true },
+  { id: 'nt-order-payment-expired', code: 'ORDER_PAYMENT_EXPIRED', channel: 'INAPP', bodyTemplate: 'Đơn {{order_code}} đã tự huỷ vì quá hạn thanh toán. Nếu bạn đã chuyển khoản, Tubu Tree sẽ báo bạn cách nhận lại tiền. Bạn có thể đặt lại trong mục Đơn hàng.', createOnly: true },
   // Nhắc ~2 giờ trước hạn tự huỷ (PendingPaymentExpiryCron, khoá pay_remind:<mã đơn>). Không có migration: PROD nhận mẫu qua prisma:seed:reference lúc deploy, cron bỏ lượt khi chưa có mẫu.
   { id: 'nt-order-payment-reminder', code: 'ORDER_PAYMENT_REMINDER', channel: 'INAPP', bodyTemplate: 'Đơn {{order_code}} sẽ tự huỷ lúc {{deadline}} nếu Tubu Tree chưa nhận {{amount}}. Bạn mở đơn để quét mã VietQR thanh toán.', createOnly: true },
   { id: 'nt-return-ok-detail', code: 'RETURN_APPROVED_DETAIL', channel: 'INAPP', bodyTemplate: 'Tubu Tree đã duyệt yêu cầu đổi/trả đơn {{order_code}}.{{refund_note}}', createOnly: true },
@@ -942,14 +942,14 @@ export const NOTIFICATION_TEMPLATES = [
   // 20261102200000_customer_templates_voice.
   { id: 'nt-sub-pause', code: 'SUBSCRIPTION_PAUSED', channel: 'INAPP', bodyTemplate: 'Lịch đặt định kỳ đã tạm dừng: {{reason}}. Bạn kiểm tra lại rồi bật lại lịch nhé 🌿' },
   // Gói trả bằng chuyển khoản (C-015, Q-13): đơn kỳ chờ tiền, quá hạn thì cron huỷ đơn như đơn trả trước thường.
-  { id: 'nt-sub-order-awaiting-payment', code: 'SUBSCRIPTION_ORDER_AWAITING_PAYMENT', channel: 'INAPP', bodyTemplate: 'Đơn định kỳ {{order_code}} đã được tạo. Bạn chuyển khoản {{amount}}đ trong {{hours}} giờ để Tubu giao hàng nhé. Quá hạn đơn kỳ này sẽ tự huỷ, lịch vẫn giữ cho kỳ sau 🌿' },
+  { id: 'nt-sub-order-awaiting-payment', code: 'SUBSCRIPTION_ORDER_AWAITING_PAYMENT', channel: 'INAPP', bodyTemplate: 'Đơn định kỳ {{order_code}} đã được tạo. Bạn chuyển khoản {{amount}}đ trong {{hours}} giờ để Tubu Tree giao hàng nhé. Quá hạn đơn kỳ này sẽ tự huỷ, lịch vẫn giữ cho kỳ sau.' },
   // Thiếu mẫu này thì notify() rơi về fallback = in NGUYÊN VĂN mã code cho khách
   // ("SUBSCRIPTION_ORDER_FAILED"), và biến {{reason}} không bao giờ hiển thị.
   { id: 'nt-sub-order-failed', code: 'SUBSCRIPTION_ORDER_FAILED', channel: 'INAPP', bodyTemplate: 'Đơn định kỳ kỳ này chưa đặt được: {{reason}}. {{retry}} 🌿' },
   // Hộp định kỳ (W209): món hết hàng. Mẫu riêng, không dùng SUBSCRIPTION_ORDER_FAILED ("chưa đặt được" mâu thuẫn với tin "đã đặt" khi phần còn lại của hộp vẫn ra đơn).
   { id: 'nt-sub-box-skipped', code: 'SUBSCRIPTION_BOX_SKIPPED', channel: 'INAPP', bodyTemplate: '{{items}} hết hàng nên chưa có trong hộp định kỳ kỳ này. {{note}} 🌿' },
   // Nhắc 09:00 hôm trước kỳ giao (SubscriptionUpcomingService). Không có migration: PROD nhận mẫu qua prisma:seed:reference lúc deploy, cron bỏ lượt khi chưa có mẫu.
-  { id: 'nt-sub-upcoming', code: 'SUBSCRIPTION_UPCOMING', channel: 'INAPP', bodyTemplate: 'Ngày mai ({{date}}) Tubu sẽ tự đặt đơn định kỳ {{product}}. Muốn đổi số lượng, dời ngày hay bỏ qua kỳ này, bạn sửa gói trước 3 giờ sáng mai nhé 🌿', createOnly: true },
+  { id: 'nt-sub-upcoming', code: 'SUBSCRIPTION_UPCOMING', channel: 'INAPP', bodyTemplate: 'Ngày mai ({{date}}) Tubu Tree sẽ tự đặt đơn định kỳ {{product}}. Muốn đổi số lượng, dời ngày hay bỏ qua kỳ này, bạn sửa gói trước 3 giờ sáng mai nhé 🌿', createOnly: true },
   { id: 'nt-welcome', code: 'WELCOME_VOUCHER', channel: 'INAPP', bodyTemplate: 'Chào mừng bạn đến Tubu Tree. Tubu Tree tặng bạn mã giảm giá {{code}} giảm {{value}}đ{{min_order_note}}, dùng trước {{expires}}.' },
   { id: 'nt-birthday', code: 'BIRTHDAY_VOUCHER', channel: 'INAPP', bodyTemplate: 'Tubu Tree chúc mừng sinh nhật bạn. Tặng bạn mã giảm giá {{code}} giảm {{value}}đ, dùng trước {{expires}}.' },
   { id: 'nt-winback', code: 'WINBACK_VOUCHER', channel: 'INAPP', bodyTemplate: 'Tubu Tree tặng bạn mã giảm giá {{code}} giảm {{value}}đ khi quay lại mua sắm, dùng trước {{expires}}.' },
@@ -1004,7 +1004,7 @@ export const NOTIFICATION_TEMPLATES = [
   { id: 'nt-ops-zalo-bridge-alert', code: 'OPS_ZALO_BRIDGE_ALERT', channel: 'INAPP', bodyTemplate: '{{message}}', createOnly: true },
   { id: 'nt-ops-cron-failed', code: 'OPS_CRON_FAILED', channel: 'INAPP', bodyTemplate: 'Tác vụ nền "{{job}}" lỗi {{count}} lần chạy liên tiếp. Lỗi gần nhất: {{error}}. Xem mục Tác vụ nền ở màn Sức khoẻ hệ thống.', createOnly: true },
   { id: 'nt-comm-answer', code: 'COMMUNITY_NEW_ANSWER', channel: 'INAPP', bodyTemplate: '{{author}} vừa trả lời câu hỏi "{{title}}" của bạn.' },
-  { id: 'nt-comm-expert', code: 'COMMUNITY_EXPERT_REPLIED', channel: 'INAPP', bodyTemplate: 'Chuyên gia Tubu vừa trả lời câu hỏi "{{title}}" của bạn.' },
+  { id: 'nt-comm-expert', code: 'COMMUNITY_EXPERT_REPLIED', channel: 'INAPP', bodyTemplate: 'Chuyên gia Tubu Tree vừa trả lời câu hỏi "{{title}}" của bạn.' },
   // PD-3 OQ-10: báo khách có xu đã quy sang Điểm Xanh (1.000 xu = 1 điểm, làm tròn lên). Cùng mã/nội dung với migration
   // 20261012160000_pd3_xu_converted_notice, nơi tạo luôn thông báo cho từng user đã quy đổi.
   { id: 'nt-xu-converted', code: 'XU_CONVERTED', channel: 'INAPP', bodyTemplate: '{{xu}} xu cũ của bạn đã thành {{points}} Điểm Xanh không hết hạn, dùng trả tới 100% giá trị hàng.', createOnly: true },
@@ -1013,15 +1013,15 @@ export const NOTIFICATION_TEMPLATES = [
   { id: 'nt-comm-rejected', code: 'COMMUNITY_POST_REJECTED', channel: 'INAPP', bodyTemplate: 'Bài viết "{{title}}" của bạn chưa được đăng vì {{reason}}. Bạn có thể chỉnh lại nội dung rồi đăng bài mới nhé.' },
   { id: 'nt-comm-post-liked', code: 'COMMUNITY_POST_LIKED', channel: 'INAPP', bodyTemplate: 'Bài viết "{{title}}" của bạn vừa được thả tim.', createOnly: true },
   { id: 'nt-comm-post-commented', code: 'COMMUNITY_POST_COMMENTED', channel: 'INAPP', bodyTemplate: '{{author}} vừa bình luận bài viết "{{title}}" của bạn.', createOnly: true },
-  { id: 'nt-comm-post-hidden', code: 'COMMUNITY_POST_HIDDEN', channel: 'INAPP', bodyTemplate: 'Bài viết "{{title}}" của bạn đã được ẩn khỏi cộng đồng vì {{reason}}. Cần hỗ trợ, bạn nhắn Zalo OA Tubu Tree nhé.', createOnly: true },
+  { id: 'nt-comm-post-hidden', code: 'COMMUNITY_POST_HIDDEN', channel: 'INAPP', bodyTemplate: 'Bài viết "{{title}}" của bạn đã được ẩn khỏi cộng đồng vì {{reason}}. Cần hỗ trợ, bạn nhắn Tubu Tree nhé.', createOnly: true },
   { id: 'nt-cart-abandon', code: 'CART_ABANDONED', channel: 'INAPP', bodyTemplate: '🛒 Bạn còn {{item_count}} món trong giỏ (có {{product}})! Hoàn tất đơn ngay trước khi hết hàng nhé.' },
-  { id: 'nt-voucher-expiring', code: 'VOUCHER_EXPIRING', channel: 'INAPP', bodyTemplate: 'Mã giảm giá {{code}} của bạn sẽ hết hạn vào {{expires}}. Bạn nhớ dùng trước thời gian này.' },
+  { id: 'nt-voucher-expiring', code: 'VOUCHER_EXPIRING', channel: 'INAPP', bodyTemplate: 'Mã giảm giá {{code}} của bạn dùng được đến hết {{expires}}.' },
   { id: 'nt-flash-starting', code: 'FLASH_STARTING', channel: 'INAPP', bodyTemplate: '⚡ Giờ vàng {{product}} đã bắt đầu! Vào săn ưu đãi ngay trước khi hết suất nhé.' },
   // Báo hàng về (cờ catalog.restock_alert_enabled): khách tự bấm "Báo tôi khi có hàng" nên không thuộc nhóm khuyến mãi; vẫn là tin chủ động (chịu trần tin ngoài app).
   { id: 'nt-restock', code: 'RESTOCK_AVAILABLE', channel: 'INAPP', bodyTemplate: 'Hàng về rồi: {{product}} đã có hàng trở lại. Đặt sớm kẻo hết nhé 🌿' },
   { id: 'nt-reorder-refill', code: 'REORDER_REMINDER_REFILL', channel: 'INAPP', bodyTemplate: 'Đã {{days}} ngày từ khi bạn nhận {{bottle}}. Châm lại bằng {{product}} để tiết kiệm hơn và bớt một chai nhựa dùng một lần 🌿' },
   { id: 'nt-tier-upgraded', code: 'TIER_UPGRADED', channel: 'INAPP', bodyTemplate: 'Chúc mừng bạn đã lên hạng {{tier}} tại Tubu Tree.', createOnly: true },
-  { id: 'nt-tier-drop-notice', code: 'TIER_DROP_NOTICE', channel: 'INAPP', bodyTemplate: '⚠️ Hạng {{tier}} của bạn được giữ đến {{date}}. {{need}} trước ngày đó để giữ hạng nhé 🌿' },
+  { id: 'nt-tier-drop-notice', code: 'TIER_DROP_NOTICE', channel: 'INAPP', bodyTemplate: 'Hạng {{tier}} của bạn được giữ đến {{date}}. {{need}} trước ngày đó để giữ hạng nhé.' },
   { id: 'nt-points-expiring', code: 'POINTS_EXPIRING', channel: 'INAPP', bodyTemplate: 'Bạn có {{points}} Điểm Xanh hết hạn trong {{days}} ngày tới, sớm nhất vào {{date}}.' },
   { id: 'nt-storefront-trending', code: 'STOREFRONT_TRENDING_PRODUCTS', channel: 'INAPP', bodyTemplate: '✨ Có {{count}} sản phẩm nổi bật (như {{sample}}) bạn chưa thêm vào gian hàng — thêm ngay để không bỏ lỡ khách quan tâm!' },
   // C-029: CTV biết kết quả công việc — đơn mới từ link của mình, hoa hồng được duyệt, lệnh rút đã chi.
@@ -1051,7 +1051,7 @@ export const NOTIFICATION_TEMPLATES = [
   { id: 'nt-storefront-reinstated', code: 'STOREFRONT_REINSTATED', channel: 'INAPP', bodyTemplate: 'Gian hàng "{{store}}" của bạn đã được Tubu Tree xem xét và hiển thị lại với khách.', createOnly: true },
   { id: 'nt-storefront-approved', code: 'STOREFRONT_APPROVED', channel: 'INAPP', bodyTemplate: 'Gian hàng "{{store}}" của bạn đã được Tubu Tree duyệt: trang công khai có dấu tích xanh và nhãn "CTV tuyển chọn".', createOnly: true },
   { id: 'nt-merchant-return-requested', code: 'MERCHANT_RETURN_REQUESTED', channel: 'INAPP', bodyTemplate: 'Khách gửi yêu cầu trả hàng đơn {{order_code}} ({{items}}): "{{reason}}". Tubu đang xem xét; xem ảnh khách gửi ở Cổng người bán → Hàng trả về.', createOnly: true },
-  { id: 'nt-order-merchant-delayed', code: 'ORDER_MERCHANT_DELAYED', channel: 'INAPP', bodyTemplate: 'Đơn {{order_code}} do {{store}} giao đang chậm {{step}}. Tubu đã nhắc gian hàng. Nếu không muốn chờ, bạn huỷ được đơn trong mục Đơn hàng khi hàng chưa gửi đi, tiền đã trả được hoàn đủ.', createOnly: true },
+  { id: 'nt-order-merchant-delayed', code: 'ORDER_MERCHANT_DELAYED', channel: 'INAPP', bodyTemplate: 'Đơn {{order_code}} do {{store}} giao đang chậm {{step}}. Tubu Tree đã nhắc gian hàng. Nếu không muốn chờ, bạn huỷ được đơn trong mục Đơn hàng khi hàng chưa gửi đi, tiền đã trả được hoàn đủ.', createOnly: true },
   { id: 'nt-merchant-product-unlinked', code: 'MERCHANT_PRODUCT_UNLINKED', channel: 'INAPP', bodyTemplate: 'Sản phẩm "{{product_name}}" đã gỡ liên kết mã Pancake (Tubu giao hộ) và tạm ngừng bán: {{reason}}. Liên hệ Tubu nếu bạn cần liên kết lại.', createOnly: true },
   { id: 'nt-merchant-product-approved', code: 'MERCHANT_PRODUCT_APPROVED', channel: 'INAPP', bodyTemplate: '✅ Sản phẩm "{{product_name}}" đã được duyệt và đang bán trên Tubu Tree.', createOnly: true },
   { id: 'nt-merchant-product-rejected', code: 'MERCHANT_PRODUCT_REJECTED', channel: 'INAPP', bodyTemplate: 'Sản phẩm "{{product_name}}" chưa được duyệt: {{reason}}. Sửa lại trong Cổng người bán để gửi duyệt lại.', createOnly: true },
@@ -1065,13 +1065,13 @@ export const NOTIFICATION_TEMPLATES = [
   // A1-03 (docs/audit-2026-09/01-ia-navigation.md): báo admin khi khách gửi yêu cầu xoá tài khoản
   // (UsersService.requestAccountDeletion) — mirror nt-dealer-credit-reported (chỉ gửi ADMIN).
   { id: 'nt-account-deletion-requested', code: 'ACCOUNT_DELETION_REQUESTED', channel: 'INAPP', bodyTemplate: '🗑️ Khách {{user}} (SĐT {{phone}}) yêu cầu xoá tài khoản. Vào trang quản trị (Tài khoản → Yêu cầu xoá) để xử lý.', createOnly: true },
-  { id: 'nt-waste-parcel-received', code: 'WASTE_PARCEL_RECEIVED', channel: 'INAPP', bodyTemplate: 'Kho Tubu đã nhận kiện của yêu cầu {{code}}. Tubu sẽ đếm và báo bạn kết quả cộng Điểm Xanh.', createOnly: true },
+  { id: 'nt-waste-parcel-received', code: 'WASTE_PARCEL_RECEIVED', channel: 'INAPP', bodyTemplate: 'Kho Tubu Tree đã nhận kiện của yêu cầu {{code}}. Tubu Tree sẽ đếm và báo bạn kết quả cộng Điểm Xanh.', createOnly: true },
   { id: 'nt-waste-points-credited', code: 'WASTE_POINTS_CREDITED', channel: 'INAPP', bodyTemplate: 'Yêu cầu {{code}} đã đếm xong. {{result}}.', createOnly: true },
   { id: 'nt-waste-request-rejected', code: 'WASTE_REQUEST_REJECTED', channel: 'INAPP', bodyTemplate: 'Yêu cầu {{code}} chưa được nhận: {{reason}}. Bạn xem chi tiết trong mục Đổi rác.', createOnly: true },
   { id: 'nt-waste-request-expired', code: 'WASTE_REQUEST_EXPIRED', channel: 'INAPP', bodyTemplate: 'Yêu cầu {{code}} đã đóng: {{detail}}.', createOnly: true },
-  { id: 'nt-waste-pickup-started', code: 'WASTE_PICKUP_STARTED', channel: 'INAPP', bodyTemplate: 'Đơn mua của bạn đã giao. Nếu bưu tá đã nhận túi rác của yêu cầu {{code}}, túi sẽ về kho Tubu. Tubu chờ túi tới khoảng ngày {{until}}.', createOnly: true },
+  { id: 'nt-waste-pickup-started', code: 'WASTE_PICKUP_STARTED', channel: 'INAPP', bodyTemplate: 'Đơn mua của bạn đã giao. Nếu bưu tá đã nhận túi rác của yêu cầu {{code}}, túi sẽ về kho Tubu Tree. Tubu Tree chờ túi tới khoảng ngày {{until}}.', createOnly: true },
   { id: 'nt-waste-pickup-cancelled', code: 'WASTE_PICKUP_CANCELLED', channel: 'INAPP', bodyTemplate: 'Đơn mua bị huỷ nên yêu cầu thu kèm rác {{code}} cũng đã đóng. Bạn tạo yêu cầu mới trong mục Đổi rác khi cần.', createOnly: true },
-  { id: 'nt-waste-points-reversed', code: 'WASTE_POINTS_REVERSED', channel: 'INAPP', bodyTemplate: 'Tubu đã thu hồi {{points}} Điểm Xanh của yêu cầu {{code}}. Lý do: {{reason}}.', createOnly: true },
+  { id: 'nt-waste-points-reversed', code: 'WASTE_POINTS_REVERSED', channel: 'INAPP', bodyTemplate: 'Tubu Tree đã thu hồi {{points}} Điểm Xanh của yêu cầu {{code}}. Lý do: {{reason}}.', createOnly: true },
   { id: 'nt-waste-ship-locked', code: 'WASTE_SHIP_LOCKED', channel: 'INAPP', bodyTemplate: 'Đường gửi kho và thu kèm đơn đang tạm dừng với tài khoản của bạn. Bạn vẫn mang rác tới điểm nhận được. Yêu cầu thu kèm chưa gắn đơn (nếu có) sẽ được huỷ. Cần hỗ trợ, liên hệ Tubu Tree.', createOnly: true },
   { id: 'nt-waste-gift-cancelled', code: 'WASTE_GIFT_CANCELLED', channel: 'INAPP', bodyTemplate: 'Lượt đổi quà {{gift}} đã bị huỷ.{{points_note}}', createOnly: true },
   { id: 'nt-waste-perk-reviewed', code: 'WASTE_PERK_REVIEWED', channel: 'INAPP', bodyTemplate: 'Ưu đãi riêng của điểm nhận {{point}}: {{result}}.', createOnly: true },
