@@ -19,7 +19,13 @@ export type ClaimEventAction =
   /** W59: khách nhập đúng 4 số cuối SĐT người nhận từ dòng lịch sử, claim REVIEW (chỉ vì SĐT) sang PENDING. */
   | 'PHONE_CONFIRMED'
   | 'HOLD_NO_MEMBER'
-  | 'LAPSE';
+  | 'LAPSE'
+  /** R52: yêu cầu tích điểm bằng ảnh đơn (bảng external_photo_claims, `claimId` = id yêu cầu ảnh). */
+  | 'PHOTO_CREATED'
+  | 'PHOTO_APPROVE'
+  | 'PHOTO_HOLD'
+  | 'PHOTO_LINK'
+  | 'PHOTO_VOID';
 
 export interface ClaimEventInput {
   claimId: string;

@@ -4476,6 +4476,57 @@ model ExternalClaimAttempt {
   @@map("external_claim_attempts")
 }
 
+/// R52: yêu cầu tích điểm bằng ẢNH ĐƠN cho đơn sàn chưa nối Pancake (không có ExternalOrder nào để khớp).
+enum ExternalPhotoClaimState {
+  /// Chờ nhân viên xem ảnh và nhập số điểm.
+  REVIEW
+  /// Đã duyệt, đã chốt số điểm, nhưng SĐT chưa thuộc thành viên nào: cộng khi chủ SĐT đăng nhập (xác minh SĐT).
+  HELD
+  CREDITED
+  VOIDED
+}
+
+/// R52: khách gửi mã đơn + 1–3 ảnh đơn khi mã không có trên Pancake (sàn chưa nối). Nhân viên xem ảnh, nhập số điểm và duyệt; điểm vào lô
+/// MARKETPLACE như điểm đơn sàn. Partial unique SQL: "external_photo_claims_code_open_key" ON ("code") WHERE "state" <> 'VOIDED' (mỗi mã một yêu cầu
+/// còn hiệu lực). Không khoá ngoại tới users: khách chưa đăng nhập chỉ có SĐT.
+model ExternalPhotoClaim {
+  id          String                  @id @default(cuid())
+  /// Mã vận đơn/mã đơn đã chuẩn hoá (normalizeTrackingCode).
+  code        String
+  /// shopee | tiktok | lazada | other (khách chọn).
+  channel     String
+  /// Thành viên nhận điểm. null = khách chưa đăng nhập và SĐT chưa thuộc thành viên nào.
+  userId      String?
+  /// SĐT dạng 0xxxxxxxxx (của tài khoản hoặc khách gõ). Không trả thô qua API khách.
+  phone       String
+  /// Chủ thể đếm trần: userId, hoặc `guest:<SĐT>` với khách chưa đăng nhập (cùng cách đếm của lần gửi mã).
+  subject     String
+  /// 1–3 ảnh (data URL JPEG đã nén ở trình duyệt, hoặc URL Cloudinary). Chỉ nhân viên xem.
+  photos      String[]
+  state       ExternalPhotoClaimState @default(REVIEW)
+  /// Giá trị đơn nhân viên nhập lúc duyệt (để gợi ý điểm và đối soát).
+  orderValue  Int?
+  points      Int?
+  pointsTxId  String?
+  /// Mã lý do từ chối (danh sách cố định) và chữ gửi khách tương ứng.
+  voidCode    String?
+  voidReason  String?
+  /// Ghi chú nội bộ của nhân viên (không gửi khách).
+  staffNote   String?
+  decidedById String?
+  decidedAt   DateTime?
+  creditedAt  DateTime?
+  dayKey      String
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+
+  @@index([state, createdAt])
+  @@index([phone])
+  @@index([subject, dayKey])
+  @@index([userId])
+  @@map("external_photo_claims")
+}
+
 /// Nhật ký CHỈ THÊM của claim đơn ngoài (không bao giờ sửa, trigger chặn UPDATE): mỗi thao tác tạo, gắn, duyệt, huỷ, mở lại, đảo,
 /// giữ điểm và mọi bước tự động của cron/webhook ghi một dòng. Không có khoá ngoại để dòng còn lại khi claim hay khách bị xoá.
 model ExternalClaimEvent {

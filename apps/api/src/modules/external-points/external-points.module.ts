@@ -13,10 +13,20 @@ import { ExternalClaimsController, ExternalGuestClaimsController } from './exter
 import { ExternalOrdersAdminController } from './external-orders-admin.controller';
 import { ExternalOrdersAdminService } from './external-orders-admin.service';
 import { ExternalPointsReadinessService } from './external-points-readiness';
+import { ExternalPhotoClaimService } from './external-photo-claim.service';
+import { ExternalGuestPhotoClaimsController, ExternalPhotoClaimsAdminController, ExternalPhotoClaimsController } from './external-photo-claims.controller';
 
 @Module({
   imports: [PancakeSyncHooksModule],
-  controllers: [ExternalOrdersAdminController, ExternalClaimsController, ExternalGuestClaimsController, ExternalClaimsAdminController],
+  controllers: [
+    ExternalOrdersAdminController,
+    ExternalClaimsController,
+    ExternalGuestClaimsController,
+    ExternalClaimsAdminController,
+    ExternalPhotoClaimsController,
+    ExternalGuestPhotoClaimsController,
+    ExternalPhotoClaimsAdminController,
+  ],
   providers: [
     ExternalOrdersAdminService,
     ExternalClaimService,
@@ -28,6 +38,7 @@ import { ExternalPointsReadinessService } from './external-points-readiness';
     ExternalChatService,
     ExternalClaimCron,
     ExternalPointsReadinessService,
+    ExternalPhotoClaimService,
   ],
   exports: [ExternalChatService],
 })

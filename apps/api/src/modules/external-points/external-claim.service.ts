@@ -37,6 +37,7 @@ import {
   type ClaimFacts,
 } from './external-claim.rules';
 import { normalizeTrackingCode } from './external-order.mapper';
+import { photoClaimTakesCode } from './external-photo-claim.rules';
 import { UNMATCHED_RETRY_DAYS_FOR_ATTENTION } from './external-points-attention';
 import { maskClaimCode } from './external-points-rate';
 import { orderPhoneMatch, orderPhoneVisibleDigits, RECIPIENT_LAST_DIGITS, recipientLast4MatchesOrder, recipientLast4VerifiedDigits } from './order-phone-match';
@@ -727,6 +728,8 @@ export class ExternalClaimService {
         select: { externalOrder: { select: { marketplaceOrderSn: true } } },
       });
       codeTaken = others.some((o) => !(sn && o.externalOrder.marketplaceOrderSn && o.externalOrder.marketplaceOrderSn !== sn));
+      // R52: mã đã được cộng (hoặc giữ điểm) qua yêu cầu ảnh lúc sàn chưa nối Pancake: đơn về Pancake sau đó không được tích lần nữa.
+      if (!codeTaken && claim === null) codeTaken = await photoClaimTakesCode(tx, code);
     }
 
     const phoneMatch = order ? orderPhoneMatch(user?.phone ?? null, order) : null;
