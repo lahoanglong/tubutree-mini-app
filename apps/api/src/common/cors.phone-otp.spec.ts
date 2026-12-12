@@ -13,7 +13,7 @@ function run(path: string, origin: string | undefined, web = true) {
 }
 
 describe('cookieAuthOriginGuard — phone-otp', () => {
-  it.each(['/api/auth/phone-otp/request', '/api/auth/phone-otp/verify', '/api/auth/phone-otp/request/'])('%s: origin lạ bị chặn 403, origin web shop đi tiếp', (path) => {
+  it.each(['/api/auth/phone-otp/request', '/api/auth/phone-otp/verify', '/api/auth/phone-otp/request/', '/api/auth/phone-link/request', '/api/auth/phone-link/verify'])('%s: origin lạ bị chặn 403, origin web shop đi tiếp', (path) => {
     const bad = run(path, 'https://evil.zdn.vn');
     expect(bad.status).toHaveBeenCalledWith(403);
     expect(bad.next).not.toHaveBeenCalled();

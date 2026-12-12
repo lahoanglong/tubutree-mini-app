@@ -143,6 +143,8 @@ export interface PublicConfig {
   loginZaloFirst?: boolean;
   /** Đăng nhập web bằng mã gửi tới SĐT (cờ PHONE_OTP_ENABLED bật và có nhà gửi thật). API cũ chưa trả → ẩn. */
   phoneLoginConfigured?: boolean;
+  /** Cờ `auth.phone_link_enabled` VÀ kênh gửi mã SĐT dùng được: ô "Gắn số điện thoại" ở Hồ sơ và Kho quà trên web. API cũ chưa trả → ẩn. */
+  phoneLinkEnabled?: boolean;
   /** Khoá công khai Cloudflare Turnstile: web hiện ô kiểm tra chống spam trước khi gửi mã email. null/thiếu (API cũ) → không kiểm tra. */
   turnstileSiteKey?: string | null;
   /**

@@ -18,6 +18,7 @@ import { PHONE_OTP_LIMITS } from './phone-otp.rules';
 import { PhoneOtpService } from './phone-otp.service';
 import { PhoneOtpRequestDto, PhoneOtpVerifyDto } from './web-login.dto';
 import { WebLoginController } from './web-login.controller';
+import { SystemConfigService } from '../../system-config/system-config.service';
 
 const LOGIN: LoginResponse = { accessToken: 'at', refreshToken: 'rt-secret', user: { id: 'u1' } as LoginResponse['user'] };
 const PHONE = '0912345678';
@@ -37,7 +38,7 @@ function setup(flag: string | undefined) {
   const env: Record<string, unknown> = { NODE_ENV: 'production', CORS_ORIGINS: 'https://tubutree.com', JWT_REFRESH_TTL_DAYS: 30, JWT_ACCESS_SECRET: 'access-secret-for-tests', PHONE_OTP_ENABLED: flag };
   const config = { get: (k: string) => env[k] };
   const phoneOtp = new PhoneOtpService(config as never, sender, store);
-  const c = new WebLoginController(auth as never, {} as never, phoneOtp, {} as never, config as never);
+  const c = new WebLoginController(auth as never, {} as never, phoneOtp, {} as never, config as never, {} as never);
   return { c, auth, sender };
 }
 
@@ -131,6 +132,7 @@ describe('trần theo định danh của /auth/phone-otp/*', () => {
         { provide: EmailOtpService, useValue: {} },
         { provide: PhoneOtpService, useValue: phoneOtp },
         { provide: GoogleOAuthService, useValue: { configured: () => false } },
+        { provide: SystemConfigService, useValue: { get: async (_k: string, fallback: unknown) => fallback } },
         { provide: APP_GUARD, useClass: AppThrottlerGuard },
       ],
     }).compile();

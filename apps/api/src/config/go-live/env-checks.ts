@@ -278,7 +278,7 @@ function loginChecks(env: Env): CheckResult[] {
         'env.phone_otp',
         otpTitle,
         'chưa chạy (PHONE_OTP_ENABLED chưa bật hoặc kênh gửi chưa đủ biến)',
-        'Khách đăng nhập bằng email chỉ nhận được ưu đãi sau khi xác minh SĐT, nên cần cách gửi mã SĐT: đặt PHONE_OTP_ENABLED=true cùng PHONE_OTP_CHANNEL=mss (đủ biến MSS) hoặc zns (có PHONE_OTP_ZNS_TEMPLATE_ID), đặt PHONE_HMAC_SECRET trước.',
+        'Khách đăng nhập bằng email chỉ nhận được ưu đãi sau khi xác minh SĐT, nên cần cách gửi mã SĐT: đặt PHONE_OTP_CHANNEL=mss (đủ biến MSS) hoặc zns (có PHONE_OTP_ZNS_TEMPLATE_ID), đặt PHONE_HMAC_SECRET trước; rồi bật PHONE_OTP_ENABLED=true (đăng nhập bằng SĐT) hoặc cờ auth.phone_link_enabled ở thẻ Bật/tắt tính năng (gắn số vào tài khoản Email/Google/Zalo, không cần PHONE_OTP_ENABLED).',
       );
   return [turnstile, otp];
 }

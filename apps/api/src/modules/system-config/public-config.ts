@@ -31,7 +31,8 @@ import { ARTICLE_COMMENTS_ENABLED_KEY } from '../articles/article-comments.const
 import { LOGIN_ZALO_FIRST_KEY } from './login-zalo-first';
 import { CHECKOUT_TRUST_STRIP_KEY } from './checkout-trust-strip';
 import { ZALO_LINK_PUBLIC_KEY } from './zalo-link-public';
-import { emailLoginConfigured, googleLoginConfigured, phoneLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
+import { emailLoginConfigured, googleLoginConfigured, phoneLinkConfigured, phoneLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
+import { PHONE_LINK_ENABLED_KEY } from './phone-link-enabled';
 import { STORY_V2_FLAG } from '@tubutree/shared-types';
 import { ZONE_FLOWER_ENABLED_KEY } from '../catalog/zone-storefronts';
 import { SALE_1212_ENABLED_KEY } from '../campaigns/sale-1212';
@@ -200,6 +201,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     reviewUploadSignedFlag,
     articleCommentsFlag,
     checkoutTrustStrip,
+    phoneLinkFlag,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -289,6 +291,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Bình luận bài Cẩm nang (L12-20): đọc lỗi thì coi là tắt; web chỉ gọi API bình luận khi cờ này bật nên cờ tắt không sinh request 404 trên mọi trang bài.
     config.get<unknown>(ARTICLE_COMMENTS_ENABLED_KEY, false).catch(() => false),
     config.get<unknown>(CHECKOUT_TRUST_STRIP_KEY, false).catch(() => false),
+    // Gắn SĐT bằng mã (tubu-r60): đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
+    config.get<unknown>(PHONE_LINK_ENABLED_KEY, false).catch(() => false),
   ]);
   const zaloGate = orderZaloGate?.();
   return {
@@ -416,6 +420,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     googleLoginConfigured: googleLoginConfigured(),
     // Đăng nhập bằng mã gửi tới SĐT: chỉ true khi PHONE_OTP_ENABLED bật và có nhà gửi gửi được thật. Chỉ boolean.
     phoneLoginConfigured: phoneLoginConfigured(),
+    // Ô "Gắn số điện thoại" ở Hồ sơ và Kho quà (tubu-r60): cờ `auth.phone_link_enabled` đúng boolean true VÀ kênh gửi mã dùng được thật. Chỉ boolean.
+    phoneLinkEnabled: phoneLinkConfigured(phoneLinkFlag),
     // Khoá công khai Cloudflare Turnstile cho ô kiểm tra chống spam trước khi gửi mã email; null khi máy chủ không bắt kiểm tra
     // (TURNSTILE_ENABLED tắt hoặc thiếu khoá) thì web không tải script Cloudflare. Khoá bí mật không bao giờ ra đây.
     turnstileSiteKey: turnstileSiteKey(),

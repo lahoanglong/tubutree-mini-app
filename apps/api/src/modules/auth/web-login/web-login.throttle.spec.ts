@@ -14,6 +14,7 @@ import { EmailOtpService } from './email-otp.service';
 import { GoogleOAuthService } from './google-oauth.service';
 import { PhoneOtpService } from './phone-otp.service';
 import { WebLoginController } from './web-login.controller';
+import { SystemConfigService } from '../../system-config/system-config.service';
 
 /**
  * W80-01 qua HTTP thật (đúng guard throttle của app): người lạ biết email của khách, không có cookie trình duyệt của khách, gửi dồn mã sai
@@ -46,6 +47,7 @@ async function bootApp(): Promise<{ app: INestApplication; base: string }> {
       { provide: EmailOtpService, useValue: otp },
       { provide: PhoneOtpService, useValue: {} },
       { provide: GoogleOAuthService, useValue: { configured: () => false } },
+        { provide: SystemConfigService, useValue: { get: async (_k: string, fallback: unknown) => fallback } },
       { provide: APP_GUARD, useClass: AppThrottlerGuard },
     ],
   }).compile();
@@ -157,6 +159,7 @@ describe('w81-06: nhiều trình duyệt xin mã cho cùng một email không v�
         { provide: EMAIL_OTP_STORE, useValue: new MemoryEmailOtpStore(() => now) },
         { provide: AuthService, useValue: { loginWithVerifiedEmail: jest.fn().mockResolvedValue(LOGIN) } },
         { provide: GoogleOAuthService, useValue: { configured: () => false } },
+        { provide: SystemConfigService, useValue: { get: async (_k: string, fallback: unknown) => fallback } },
         { provide: APP_GUARD, useClass: AppThrottlerGuard },
       ],
     }).compile();

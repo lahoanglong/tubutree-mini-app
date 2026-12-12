@@ -30,3 +30,8 @@ export function phoneLoginConfigured(env: EnvLike = process.env): boolean {
   if (v !== 'true' && v !== '1') return false;
   return phoneOtpChannelReady(env);
 }
+
+/** Gắn SĐT bằng mã (tubu-r60): cờ DB `auth.phone_link_enabled` đúng boolean true VÀ kênh gửi mã dùng được thật. Không xét PHONE_OTP_ENABLED. */
+export function phoneLinkConfigured(flag: unknown, env: EnvLike = process.env): boolean {
+  return flag === true && phoneOtpChannelReady(env);
+}
