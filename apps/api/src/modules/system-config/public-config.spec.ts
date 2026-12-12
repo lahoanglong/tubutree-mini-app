@@ -613,3 +613,12 @@ describe('buildPublicConfig — flowerZoneEnabled (zones.flower_enabled)', () =>
     expect((await build({ 'zones.flower_enabled': true })).flowerZoneEnabled).toBe(true);
   });
 });
+
+describe('buildPublicConfig — miniappLiveEnabled (tubu-r49, miniapp.live_enabled)', () => {
+  it('chưa có dòng: false (Mini App chưa Live, web ẩn link mở Mini App); chỉ boolean true thật mới bật', async () => {
+    expect((await build({})).miniappLiveEnabled).toBe(false);
+    expect((await build({ 'miniapp.live_enabled': true })).miniappLiveEnabled).toBe(true);
+    expect((await build({ 'miniapp.live_enabled': 'true' })).miniappLiveEnabled).toBe(false);
+    expect((await build({ 'miniapp.live_enabled': 1 })).miniappLiveEnabled).toBe(false);
+  });
+});

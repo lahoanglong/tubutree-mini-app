@@ -30,6 +30,7 @@ import { MOBILE_MINIAPP_REDIRECT_KEY } from './mobile-miniapp-redirect';
 import { ARTICLE_COMMENTS_ENABLED_KEY } from '../articles/article-comments.constants';
 import { LOGIN_ZALO_FIRST_KEY } from './login-zalo-first';
 import { CHECKOUT_TRUST_STRIP_KEY } from './checkout-trust-strip';
+import { MINIAPP_LIVE_KEY } from './miniapp-live';
 import { ZALO_LINK_PUBLIC_KEY } from './zalo-link-public';
 import { emailLoginConfigured, googleLoginConfigured, phoneLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
 import { STORY_V2_FLAG } from '@tubutree/shared-types';
@@ -200,6 +201,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     reviewUploadSignedFlag,
     articleCommentsFlag,
     checkoutTrustStrip,
+    miniappLive,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -289,6 +291,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Bình luận bài Cẩm nang (L12-20): đọc lỗi thì coi là tắt; web chỉ gọi API bình luận khi cờ này bật nên cờ tắt không sinh request 404 trên mọi trang bài.
     config.get<unknown>(ARTICLE_COMMENTS_ENABLED_KEY, false).catch(() => false),
     config.get<unknown>(CHECKOUT_TRUST_STRIP_KEY, false).catch(() => false),
+    // Mini App đã Live trên Zalo: đọc lỗi thì tắt, web ẩn mọi lối mở Mini App.
+    config.get<unknown>(MINIAPP_LIVE_KEY, false).catch(() => false),
   ]);
   const zaloGate = orderZaloGate?.();
   return {
@@ -423,6 +427,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     seasonalTheme: normalizeSeasonalTheme(seasonalTheme),
     // "Xác minh bằng Zalo" mở cho mọi khách (Zalo đã duyệt đăng nhập web). Tắt hay API cũ không trả: Nhiệm vụ tuần không trỏ tài khoản Email tới ô xác minh.
     zaloLinkPublic: zaloLinkPublic === true,
+    // Mini App đã phát hành: tắt (mặc định) thì web không hiện link mở Mini App. Chỉ boolean true thật mới bật.
+    miniappLiveEnabled: miniappLive === true,
     // Khối 12.12 Trang chủ (tubu-w140): chỉ boolean true mới bật; Trang chủ chỉ gọi `GET /campaigns/sale-1212` khi cờ này bật, nên tắt thì không thêm request.
     sale1212Enabled: sale1212Home === true,
     // Mini nén ảnh đánh giá dự phòng tới dưới trần API; tắt hoặc API cũ thì như trước.

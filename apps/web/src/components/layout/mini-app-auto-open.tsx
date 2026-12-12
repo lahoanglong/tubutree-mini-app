@@ -66,10 +66,12 @@ function trackSmartbar(action: MiniappSmartbarAction, pathname: string) {
  */
 export function MiniAppAutoOpen() {
   const cfg = usePublicConfig();
-  const on = cfg.isLoaded && cfg.mobileMiniappRedirectEnabled === true;
+  // Mini App chưa Live (`miniapp.live_enabled` tắt): không tự mở, không dải mời, dù cờ tự mở có bật.
+  const flagOn = cfg.mobileMiniappRedirectEnabled === true && cfg.miniappLiveEnabled === true;
+  const on = cfg.isLoaded && flagOn;
   // Cờ tắt (hoặc không tải được cấu hình): gỡ chỗ giữ mà script ở <head> đã đoán. Riêng cờ tắt thì xoá luôn cookie tự mở, để lần tải sau
   // không giữ chỗ cho một dải sẽ không hiện (mỗi lần giữ rồi gỡ là một lần xê dịch).
-  const off = cfg.isLoaded ? cfg.mobileMiniappRedirectEnabled !== true : !cfg.isPending;
+  const off = cfg.isLoaded ? !flagOn : !cfg.isPending;
   useEffect(() => {
     if (!off) return;
     setMiniAppBarSlot(false);

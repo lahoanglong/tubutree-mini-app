@@ -54,6 +54,7 @@ function LoginInner() {
   // Cờ loginZaloFirst chỉ có tác dụng khi Zalo sẵn sàng; Zalo chưa duyệt (zalo_unavailable=1) hay chưa cấu hình thì giữ Email là nút chính như cũ.
   const welcome = cfg?.newCustomer?.welcomeVoucher;
   const zaloFirst = cfg?.loginZaloFirst === true && zaloOn;
+  const miniLive = cfg?.miniappLiveEnabled === true;
   // Form SĐT chỉ khi máy chủ báo đã sẵn sàng gửi mã VÀ cờ Zalo-first bật: tắt một trong hai thì DOM y như thứ tự Zalo-first không có SĐT.
   const phoneOn = zaloFirst && cfg?.phoneLoginConfigured === true;
   const unavailable = !emailOn && !googleOn && !zaloOn;
@@ -131,15 +132,19 @@ function LoginInner() {
       {unavailable ? (
         <>
           <p role="status" className="mt-6 text-sm font-medium text-stone-800">
-            Đăng nhập trên web đang tạm ngưng. Bạn vẫn mua sắm được trong Zalo.
+            {miniLive ? 'Đăng nhập trên web đang tạm ngưng. Bạn vẫn mua sắm được trong Zalo.' : 'Đăng nhập trên web đang tạm ngưng. Bạn vẫn đặt hàng được mà không cần đăng nhập.'}
           </p>
-          <a href={miniAppUrl} className={`${ui.btnPrimary} mt-4 w-full`}>
-            Mở Tubu Tree trên Zalo
-          </a>
-          <div className="mt-5 hidden flex-col items-center gap-2 md:flex" data-testid="login-qr">
-            <QrCode value={miniAppUrl} size={160} alt="Mã QR mở Tubu Tree trên Zalo" />
-            <p className="text-xs text-stone-600">Hoặc quét mã này bằng Zalo trên điện thoại.</p>
-          </div>
+          {miniLive && (
+            <>
+              <a href={miniAppUrl} className={`${ui.btnPrimary} mt-4 w-full`}>
+                Mở Tubu Tree trên Zalo
+              </a>
+              <div className="mt-5 hidden flex-col items-center gap-2 md:flex" data-testid="login-qr">
+                <QrCode value={miniAppUrl} size={160} alt="Mã QR mở Tubu Tree trên Zalo" />
+                <p className="text-xs text-stone-600">Hoặc quét mã này bằng Zalo trên điện thoại.</p>
+              </div>
+            </>
+          )}
           <p className="mt-4 text-xs text-stone-600">Cần hỗ trợ đặt hàng? Gọi hotline {formatPhoneDisplay(support.hotline)}.</p>
         </>
       ) : (
@@ -214,7 +219,7 @@ function LoginInner() {
 
           <div className="mt-3">
             {/* Mini App chưa phát hành (bản thử) nên khi Zalo đang chờ duyệt, khách ngoài danh sách thử cũng không mở được: không đưa vào ngõ cụt thứ hai. */}
-            {!zaloPending && (
+            {!zaloPending && miniLive && (
               <p className="text-xs text-stone-600">
                 Đã dùng Tubu Tree trên Zalo?{' '}
                 <a href={miniAppUrl} className={SENTENCE_LINK}>

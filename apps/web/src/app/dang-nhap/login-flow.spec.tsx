@@ -137,7 +137,7 @@ describe('/dang-nhap — bản build thiếu NEXT_PUBLIC_ZALO_APP_ID (BUYERWEB-4
   it('không còn cách đăng nhập nào trên web: một câu ngắn, nút chính mở Tubu Tree trên Zalo, hotline, đường xem tiếp (B-25)', async () => {
     vi.stubEnv('NEXT_PUBLIC_ZALO_MINIAPP_ID', '');
     mocks.auth.zaloLoginConfigured = false;
-    mocks.config.mockResolvedValue({ emailLoginConfigured: false, googleLoginConfigured: false });
+    mocks.config.mockResolvedValue({ emailLoginConfigured: false, googleLoginConfigured: false, miniappLiveEnabled: true });
     const { container } = mount(<LoginPage />);
     await flush();
     expect(byText(container, 'button', 'Đăng nhập với Zalo')).toBeNull();
@@ -426,8 +426,28 @@ describe('/dang-nhap/callback — lượt "Xác minh bằng Zalo" của tài kho
 
 // D7 việc 4: nút "Mở trên Zalo" (chỉ thêm giao diện, không đổi luồng đăng nhập).
 describe('/dang-nhap — Mở trên Zalo', () => {
+  beforeEach(() => mocks.config.mockResolvedValue({ miniappLiveEnabled: true }));
   afterEach(() => vi.unstubAllEnvs());
   const openLink = (c: HTMLElement) => Array.from(c.querySelectorAll('a')).find((a) => a.textContent === 'Mở trên Zalo');
+
+  it('Mini App chưa Live (cờ miniapp.live_enabled tắt): không có link Mở trên Zalo', async () => {
+    mocks.config.mockResolvedValue({});
+    const { container } = mount(<LoginPage />);
+    await flush();
+    expect(openLink(container)).toBeUndefined();
+    expect(container.innerHTML).not.toContain('zalo.me/s/');
+  });
+
+  it('đăng nhập web tạm ngưng mà Mini App chưa Live: không nút, không mã QR mở Zalo, vẫn có hotline', async () => {
+    mocks.auth.zaloLoginConfigured = false;
+    mocks.config.mockResolvedValue({ emailLoginConfigured: false, googleLoginConfigured: false });
+    const { container } = mount(<LoginPage />);
+    await flush();
+    expect(container.textContent).toContain('tạm ngưng');
+    expect(container.textContent).not.toContain('Mở Tubu Tree trên Zalo');
+    expect(container.querySelector('[data-testid="login-qr"]')).toBeNull();
+    expect(container.innerHTML).not.toContain('zalo.me/s/');
+  });
 
   it('có id Mini App: hiện nút dẫn tới Mini App, vùng chạm 44px', async () => {
     vi.stubEnv('NEXT_PUBLIC_ZALO_MINIAPP_ID', '2070857098114207963');

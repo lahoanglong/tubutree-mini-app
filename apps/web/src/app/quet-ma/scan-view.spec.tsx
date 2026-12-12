@@ -6,7 +6,7 @@ import { MARKETPLACE_SCAN_COPY } from '@tubutree/app-core/marketplace-scan-guide
 import { ApiError } from '@/lib/client-api';
 import { click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
 
-const ON = { isLoaded: true, loyalty: { marketplaceEarnPct: 5, marketplaceClaimEnabled: true } };
+const ON = { isLoaded: true, miniappLiveEnabled: true, loyalty: { marketplaceEarnPct: 5, marketplaceClaimEnabled: true } };
 const EMPTY_LIST = { data: [], meta: { page: 1, limit: 10, total: 0 }, searching: [] };
 const mocks = vi.hoisted(() => ({
   cfg: {} as Record<string, unknown>,
@@ -153,6 +153,14 @@ describe('/quet-ma — khách chưa đăng nhập (W44 U5)', () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({ utm_source: 'shopee', card: 'box-2026-11' });
     expect(c.querySelector('input')).toBeNull();
     expect(mocks.get).not.toHaveBeenCalled();
+  });
+
+  it('Mini App chưa Live (miniapp.live_enabled tắt): không có link quét trong Tubu Tree trên Zalo', async () => {
+    mocks.cfg = { ...ON, miniappLiveEnabled: false };
+    const c = await mount();
+    expect(Array.from(c.querySelectorAll('a')).some((a) => a.textContent === WEB.openMiniAlt)).toBe(false);
+    expect(c.innerHTML).not.toContain('zalo.me/s/');
+    expect(c.querySelector('[data-testid="scan-login"] a[href^="/dang-nhap"]')).not.toBeNull();
   });
 
   it('scanReturnPath giữ cả code điền sẵn, bỏ stay và tham số lạ', () => {

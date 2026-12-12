@@ -78,7 +78,7 @@ function Loading() {
   );
 }
 
-function GuestCard({ search }: { search: string }) {
+function GuestCard({ search, miniLive }: { search: string; miniLive: boolean }) {
   return (
     <div className="mt-4">
       <Card variant="raised" padding={16}>
@@ -89,18 +89,20 @@ function GuestCard({ search }: { search: string }) {
           <Link href={scanLoginHref(search)} className={`${ui.btnPrimary} mt-3 w-full`}>
             {WEB.loginCta}
           </Link>
-          <a href={scanMiniLink(search)} className="mt-2 flex min-h-11 items-center justify-center text-sm font-medium text-forest-700 underline underline-offset-2">
-            {WEB.openMiniAlt}
-          </a>
+          {miniLive && (
+            <a href={scanMiniLink(search)} className="mt-2 flex min-h-11 items-center justify-center text-sm font-medium text-forest-700 underline underline-offset-2">
+              {WEB.openMiniAlt}
+            </a>
+          )}
         </div>
       </Card>
     </div>
   );
 }
 
-function AuthedScan({ search }: { search: string }) {
+function AuthedScan({ search, miniLive }: { search: string; miniLive: boolean }) {
   const meQ = useQuery(meQuery(coreHttp));
-  const verifyHref = scanMiniLink(search);
+  const verifyHref = miniLive ? scanMiniLink(search) : null;
   const codeParam = new URLSearchParams(search).get('code');
   const initialCode = codeOf(search) ?? '';
   const codeParamRejected = !!codeParam?.trim() && !initialCode;
@@ -121,6 +123,7 @@ export function ScanView({ initialConfig }: { initialConfig?: PublicConfig } = {
   // Máy chủ dựng không có query; trình duyệt đọc lại sau khi hydrate nên không lệch HTML.
   const search = useSyncExternalStore(noSubscribe, () => window.location.search, () => '');
   const enabled = cfg.isLoaded && cfg.loyalty?.marketplaceClaimEnabled === true;
+  const miniLive = cfg.isLoaded && cfg.miniappLiveEnabled === true;
   // Cùng khoá trang 1 với `ClaimHistory` nên không gọi API thêm lần nào.
   const historyQ = useQuery({ ...externalClaimsQuery(coreHttp, 1, CLAIM_HISTORY_PAGE_SIZE), enabled: enabled && phase === 'authenticated' });
   const guideCollapsed = phase === 'guest' || phase === 'unavailable' ? false : scanGuideCollapsed(historyQ.data);
@@ -132,8 +135,8 @@ export function ScanView({ initialConfig }: { initialConfig?: PublicConfig } = {
           <ScanGuide marketplaceEarnPct={cfg.loyalty?.marketplaceEarnPct} collapsed={guideCollapsed} />
           {phase === 'loading' && <Loading />}
           {phase === 'unavailable' && <SessionUnavailable />}
-          {phase === 'guest' && <GuestCard search={search} />}
-          {phase === 'authenticated' && <AuthedScan search={search} />}
+          {phase === 'guest' && <GuestCard search={search} miniLive={miniLive} />}
+          {phase === 'authenticated' && <AuthedScan search={search} miniLive={miniLive} />}
         </>
       )}
       {cfg.isLoaded && !enabled && (

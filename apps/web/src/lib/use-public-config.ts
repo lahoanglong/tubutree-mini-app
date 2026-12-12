@@ -51,3 +51,9 @@ export function useAiAdvisorEnabled(): boolean {
   const cfg = usePublicConfig();
   return cfg.isLoaded && cfg.aiAdvisorEnabled === true;
 }
+
+/** Mini App đã Live trên Zalo (`miniapp.live_enabled`). Đóng khi chưa biết: web không hiện link mở Mini App cho tới khi server xác nhận bật. */
+export function useMiniappLive(): boolean {
+  const cfg = usePublicConfig();
+  return cfg.isLoaded && cfg.miniappLiveEnabled === true;
+}

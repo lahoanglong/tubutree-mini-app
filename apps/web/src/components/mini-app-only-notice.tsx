@@ -1,5 +1,8 @@
+'use client';
+
 import { Smartphone } from 'lucide-react';
 import { ui } from '@/lib/guest-ui';
+import { usePublicConfig } from '@/lib/use-public-config';
 import { miniAppLink, miniAppPathLink } from '@/lib/zalo-mini-app';
 
 /**
@@ -21,7 +24,8 @@ export function MiniAppOnlyNotice({
   body?: string;
   ctaLabel?: string;
 }) {
-  const href = miniappPath ? miniAppPathLink(miniappPath) : miniAppLink(path);
+  const live = usePublicConfig().miniappLiveEnabled === true;
+  const href = !live ? null : miniappPath ? miniAppPathLink(miniappPath) : miniAppLink(path);
   return (
     <div role="status" className={`${compact ? 'py-4' : 'py-16'} text-center`}>
       <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-card bg-forest-50 text-forest-600 shadow-card">

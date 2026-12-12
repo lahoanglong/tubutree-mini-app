@@ -151,7 +151,7 @@ const errorBody = (e: unknown): unknown => (e as { body?: unknown } | null)?.bod
  * Đơn có SĐT người nhận khác SĐT tài khoản (PHONE_CONFIRM_REQUIRED): hộp hỏi 4 số cuối SĐT trên đơn rồi gửi lại đúng mã đó. Đóng hộp khi chưa
  * khớp (W59): không có claim nào được tạo, mã nằm ở lịch sử ("Chờ bạn nhập 4 số cuối") để khách quay lại nhập.
  */
-export function ClaimForm({ initialCode, codeParamRejected, verifyHref }: { initialCode: string; codeParamRejected: boolean; verifyHref: string }) {
+export function ClaimForm({ initialCode, codeParamRejected, verifyHref }: { initialCode: string; codeParamRejected: boolean; verifyHref: string | null }) {
   const qc = useQueryClient();
   const [code, setCode] = useState(initialCode);
   const [scanned, setScanned] = useState<string | null>(initialCode || null);
@@ -330,7 +330,7 @@ export function ClaimForm({ initialCode, codeParamRejected, verifyHref }: { init
                 <Text variant="body-sm" tone="danger" as="div">
                   <span role="alert">{error.text}</span>
                 </Text>
-                {error.verify && (
+                {error.verify && verifyHref && (
                   <a href={verifyHref} className={`${ui.btnSecondary} mt-2 w-full`} data-testid="claim-verify-zalo">
                     {WEB.phoneCta}
                   </a>
@@ -380,7 +380,7 @@ export function ClaimForm({ initialCode, codeParamRejected, verifyHref }: { init
  * tiếp; đơn khớp số này (hoặc 4 số cuối đúng) thì chờ cộng như số Zalo (W59). Lối phụ: xác minh số trên Zalo. Lưu xong thì hồ sơ `['me']` có SĐT và màn
  * tự chuyển sang thẻ gửi mã.
  */
-export function PhoneEntry({ verifyHref }: { verifyHref: string }) {
+export function PhoneEntry({ verifyHref }: { verifyHref: string | null }) {
   const qc = useQueryClient();
   const [phone, setPhone] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -457,9 +457,11 @@ export function PhoneEntry({ verifyHref }: { verifyHref: string }) {
               {WEB.phoneSave}
             </Button>
           </div>
-          <a href={verifyHref} className="mt-2 flex min-h-11 items-center justify-center text-center text-sm font-medium text-forest-700 underline underline-offset-2">
-            {WEB.phoneAlt}
-          </a>
+          {verifyHref && (
+            <a href={verifyHref} className="mt-2 flex min-h-11 items-center justify-center text-center text-sm font-medium text-forest-700 underline underline-offset-2">
+              {WEB.phoneAlt}
+            </a>
+          )}
         </form>
       </Card>
     </div>
