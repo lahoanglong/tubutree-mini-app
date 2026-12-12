@@ -89,7 +89,8 @@ describe('W42: SĐT che trên đơn sàn, khoá thử và cộng điểm (real P
     const forbidden = results.find((r) => r.status === 'rejected' && (r.reason as HttpException).getStatus() === 403);
     expect(forbidden).toBeDefined();
     // Thông báo không bao giờ lộ số nhìn thấy trên đơn.
-    expect(JSON.stringify((forbidden as PromiseRejectedResult).reason.getResponse())).not.toContain('78');
+    // R52: phản hồi có gợi ý "•••• ••• •78" (2 số cuối, chủ yêu cầu); đơn ≤ 2 số luôn vào REVIEW nên gợi ý không giúp tự cộng điểm. Không lộ số đầy đủ.
+    expect((forbidden as PromiseRejectedResult).reason.getResponse()).toMatchObject({ phoneHint: '•••• ••• •78' });
     expect(await prisma.externalClaimAttempt.count({ where: { userId: user.id, result: 'REJECTED_PHONE_CONFIRM_REQUIRED' } })).toBe(5);
     expect(await codeOf(svc().submit(user.id, (await mkOrder('11')).code))).toBe('LOCKED');
     expect(await prisma.externalPointsClaim.count({ where: { userId: user.id } })).toBe(0);

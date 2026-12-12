@@ -5,7 +5,7 @@ import { SystemConfigService } from '../../src/modules/system-config/system-conf
 import { NotificationsService } from '../../src/modules/notifications/notifications.service';
 import { VouchersService } from '../../src/modules/vouchers/vouchers.service';
 import { vnDateParts } from '../../src/common/vn-time';
-import { createOrder, createUser, randCode, warmPool } from './helpers';
+import { createOrder, createUser, pinConfig, randCode, warmPool } from './helpers';
 
 /**
  * Voucher tự động (C-059, Q-05) trên Postgres thật: chỉ user thật (zaloId Zalo hoặc SĐT đã xác
@@ -92,8 +92,13 @@ describe('VouchersService real-user + batching (real Postgres)', () => {
     const g = await guest();
     await createOrder(prisma, { userId: g.id, createdAt: old });
 
-    await vouchers.winbackVouchers();
-    await vouchers.winbackVouchers();
+    const restoreWinback = await pinConfig(prisma, 'vouchers.winback_enabled', true as never);
+    try {
+      await vouchers.winbackVouchers();
+      await vouchers.winbackVouchers();
+    } finally {
+      await restoreWinback();
+    }
 
     const realCounts = await Promise.all(reals.map((u) => couponsOf(u.id, 'WINBACK').then((c) => c.length)));
     const guestCount = (await couponsOf(g.id, 'WINBACK')).length;
