@@ -55,6 +55,13 @@ const mount = (ui: Parameters<typeof render>[0]) => {
   return r;
 };
 
+/** Thứ tự mới: Email là liên kết phụ cuối; test luồng Email mở form trước. */
+const openEmail = async (c: HTMLElement) => {
+  const link = byText(c, 'button', 'Dùng email');
+  if (link) click(link);
+  await flush();
+};
+
 beforeEach(() => {
   sessionStorage.clear();
   mocks.auth.status = 'idle';
@@ -172,13 +179,14 @@ describe('/dang-nhap — mặt tiền trang', () => {
     expect(container.querySelectorAll('h1')).toHaveLength(1);
   });
 
-  it('(a) có voucher nhưng cờ máy chủ loginZaloFirst tắt: không hứa mã, Email vẫn là nút chính (form Email đứng đầu)', async () => {
+  it('(a) có voucher nhưng cờ máy chủ loginZaloFirst tắt: không hứa mã, nhưng thứ tự vẫn Zalo (nút chính) rồi liên kết Email', async () => {
     mocks.config.mockResolvedValue({ newCustomer: { welcomeVoucher: { amount: 70000, minOrder: 199000 } } });
     const { container } = mount(<LoginPage />);
     await flush();
     expect(container.querySelector('[data-testid="login-benefit"]')).toBeNull();
-    expect(container.querySelector('input[type="email"]')).not.toBeNull();
-    expect(byText(container, 'button', 'Dùng email')).toBeNull();
+    expect(container.querySelector('input[type="email"]')).toBeNull();
+    expect(byText(container, 'button', 'Dùng email')).not.toBeNull();
+    expect(byText(container, 'button', 'Đăng nhập với Zalo')!.className).toContain(ui.btnPrimary);
   });
 
   it('(b) cờ loginZaloFirst bật và có voucher: hứa mã gắn với Zalo, Zalo là nút chính đứng đầu, Email thu gọn', async () => {
@@ -521,20 +529,21 @@ describe('/dang-nhap — đăng nhập bằng mã gửi qua Email (w54-01)', () 
     await flush();
   }
 
-  it('Email là nút chính, Zalo là nút phụ dưới chữ "hoặc"', async () => {
+  it('Zalo là nút chính; Email là liên kết phụ, bấm mới ra form (nút gửi mã là nút chính của form)', async () => {
     const { container } = mount(<LoginPage />);
     await flush();
+    expect(emailInput(container)).toBeNull();
+    expect(byText(container, 'button', 'Đăng nhập với Zalo')!.className).toContain(ui.btnPrimary);
+    await openEmail(container);
     expect(emailInput(container)?.getAttribute('autocomplete')).toBe('email');
     expect(byText(container, 'button', 'Nhận mã qua Email')!.className).toContain(ui.btnPrimary);
-    const zalo = byText(container, 'button', 'Đăng nhập với Zalo')!;
-    expect(zalo.className).toContain(ui.btnSecondary);
-    expect(container.textContent).toContain('hoặc');
   });
 
   it('bước 1 → 2: API gửi mã không kèm token; ô mã 6 số bàn phím số có nhãn; gửi lại phải chờ 60 giây', async () => {
     mocks.apiFetch.mockResolvedValue(SENT);
     const { container } = mount(<LoginPage />);
     await flush();
+    await openEmail(container);
     await openCodeStep(container);
     expect(mocks.apiFetch).toHaveBeenCalledWith('/auth/email-otp/request', { method: 'POST', body: { email: 'Khach@Gmail.com' }, auth: false, timeoutMs: 35_000 });
     const input = codeInput(container)!;
@@ -553,6 +562,7 @@ describe('/dang-nhap — đăng nhập bằng mã gửi qua Email (w54-01)', () 
       mocks.apiFetch.mockResolvedValue(SENT);
       const { container } = mount(<LoginPage />);
       await flush();
+      await openEmail(container);
       await openCodeStep(container);
       act(() => vi.advanceTimersByTime(30_000));
       expect(resendButton(container).textContent).toBe('Gửi lại mã (30 giây)');
@@ -573,6 +583,7 @@ describe('/dang-nhap — đăng nhập bằng mã gửi qua Email (w54-01)', () 
     mocks.apiFetch.mockResolvedValue(SENT);
     const { container } = mount(<LoginPage />);
     await flush();
+    await openEmail(container);
     await openCodeStep(container);
     typeInto(codeInput(container), '12 34 5');
     await flush();
@@ -589,6 +600,7 @@ describe('/dang-nhap — đăng nhập bằng mã gửi qua Email (w54-01)', () 
     mocks.auth.loginWithEmailOtp.mockRejectedValue(new ApiError('Mã chưa đúng. Bạn còn 4 lần thử.', 400, 'EMAIL_OTP_WRONG', { attemptsLeft: 4 }));
     const { container } = mount(<LoginPage />);
     await flush();
+    await openEmail(container);
     await openCodeStep(container);
     typeInto(codeInput(container), '000000');
     await flush();
@@ -603,6 +615,7 @@ describe('/dang-nhap — đăng nhập bằng mã gửi qua Email (w54-01)', () 
     mocks.auth.loginWithEmailOtp.mockRejectedValue(new ApiError('Mã chưa đúng. Bạn còn 4 lần thử.', 400, 'EMAIL_OTP_WRONG', { attemptsLeft: 4 }));
     const { container } = mount(<LoginPage />);
     await flush();
+    await openEmail(container);
     await openCodeStep(container);
     const ids = (el: HTMLElement | null) => (el?.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
     expect(ids(codeInput(container))).toEqual(['email-login-sent']);
@@ -620,6 +633,7 @@ describe('/dang-nhap — đăng nhập bằng mã gửi qua Email (w54-01)', () 
     mocks.auth.loginWithEmailOtp.mockRejectedValue(new ApiError(message, 400, 'EMAIL_OTP_OTHER_BROWSER'));
     const { container } = mount(<LoginPage />);
     await flush();
+    await openEmail(container);
     await openCodeStep(container);
     typeInto(codeInput(container), '123456');
     await flush();
@@ -632,6 +646,7 @@ describe('/dang-nhap — đăng nhập bằng mã gửi qua Email (w54-01)', () 
     mocks.apiFetch.mockRejectedValue(new ApiError('Bạn chờ 42 giây rồi xin mã mới nhé.', 429, 'EMAIL_OTP_COOLDOWN', { retryAfterSec: 42 }));
     const { container } = mount(<LoginPage />);
     await flush();
+    await openEmail(container);
     await openCodeStep(container);
     expect(codeInput(container)).not.toBeNull();
     expect(resendButton(container).textContent).toBe('Gửi lại mã (42 giây)');
@@ -642,6 +657,7 @@ describe('/dang-nhap — đăng nhập bằng mã gửi qua Email (w54-01)', () 
     mocks.apiFetch.mockRejectedValue(new ApiError('Email này đã nhận quá nhiều mã. Bạn thử lại sau 12 phút nhé.', 429, 'EMAIL_OTP_RATE_LIMITED', { retryAfterSec: 700 }));
     const { container } = mount(<LoginPage />);
     await flush();
+    await openEmail(container);
     await openCodeStep(container);
     expect(codeInput(container)).toBeNull();
     expect(alertText(container)).toBe('Email này đã nhận quá nhiều mã. Bạn thử lại sau 12 phút nhé.');
@@ -650,6 +666,7 @@ describe('/dang-nhap — đăng nhập bằng mã gửi qua Email (w54-01)', () 
   it('email sai định dạng: báo ngay, không gọi API', async () => {
     const { container } = mount(<LoginPage />);
     await flush();
+    await openEmail(container);
     await openCodeStep(container, 'khach@');
     expect(mocks.apiFetch).not.toHaveBeenCalled();
     expect(alertText(container)).toContain('chưa đúng định dạng');
@@ -663,6 +680,7 @@ describe('/dang-nhap — đăng nhập bằng mã gửi qua Email (w54-01)', () 
     mocks.apiFetch.mockResolvedValue(SENT);
     const { container } = mount(<LoginPage />);
     await flush();
+    await openEmail(container);
     await openCodeStep(container);
     click(byText(container, 'button', 'Đổi email'));
     await flush();
@@ -674,6 +692,7 @@ describe('/dang-nhap — đăng nhập bằng mã gửi qua Email (w54-01)', () 
     mocks.config.mockResolvedValue({ emailLoginConfigured: false });
     const { container } = mount(<LoginPage />);
     await flush();
+    await openEmail(container);
     expect(emailInput(container)).toBeNull();
     expect(byText(container, 'button', 'Đăng nhập với Zalo')!.className).toContain(ui.btnPrimary);
     expect(container.textContent).not.toContain('hoặc');
@@ -683,6 +702,7 @@ describe('/dang-nhap — đăng nhập bằng mã gửi qua Email (w54-01)', () 
     mocks.auth.zaloLoginConfigured = false;
     const { container } = mount(<LoginPage />);
     await flush();
+    await openEmail(container);
     expect(emailInput(container)).not.toBeNull();
     expect(byText(container, 'button', 'Đăng nhập với Zalo')).toBeNull();
     expect(container.textContent).not.toContain('tạm ngưng');
@@ -721,13 +741,13 @@ describe('/dang-nhap — Google chỉ hiện khi API có khoá', () => {
     expect(byText(container, 'button', 'Đăng nhập với Google')).toBeNull();
   });
 
-  it('googleLoginConfigured=true: nút phụ; bấm thì ghi returnTo rồi rời sang Google, nút khoá trong lúc chuyển', async () => {
+  it('googleLoginConfigured=true: liên kết phụ "Dùng Google"; bấm thì ghi returnTo rồi rời sang Google, nút khoá trong lúc chuyển', async () => {
     mocks.config.mockResolvedValue({ googleLoginConfigured: true });
     mocks.search = new URLSearchParams({ returnTo: '/gio-hang' });
     const { container } = mount(<LoginPage />);
     await flush();
-    const google = byText(container, 'button', 'Đăng nhập với Google')!;
-    expect(google.className).toContain(ui.btnSecondary);
+    const google = byText(container, 'button', 'Dùng Google')!;
+    expect(google.className).not.toContain(ui.btnPrimary);
     click(google);
     await flush();
     expect(sessionStorage.getItem('tubu_return_to')).toBe('/gio-hang');
@@ -737,14 +757,14 @@ describe('/dang-nhap — Google chỉ hiện khi API có khoá', () => {
   });
 });
 
-describe('/dang-nhap — thứ tự nút theo cờ loginZaloFirst (W299)', () => {
+describe('/dang-nhap — thứ tự nút: Zalo > SĐT > Email, không phụ thuộc cờ loginZaloFirst (R50)', () => {
   const emailInput = (c: HTMLElement) => c.querySelector<HTMLInputElement>('input[type="email"]');
-  /** Thứ tự DOM của các khối đăng nhập: Email (form hoặc liên kết "Dùng email"), Zalo, Google. */
+  /** Thứ tự DOM của các khối đăng nhập: Zalo, Email (form hoặc liên kết "Dùng email"), Google. */
   const order = (c: HTMLElement) => {
     const found: [string, Element | null][] = [
       ['email', emailInput(c) ?? byText(c, 'button', 'Dùng email')],
       ['zalo', byText(c, 'button', 'Đăng nhập với Zalo')],
-      ['google', byText(c, 'button', 'Đăng nhập với Google')],
+      ['google', byText(c, 'button', 'Dùng Google') ?? byText(c, 'button', 'Đăng nhập với Google')],
     ];
     return found
       .filter(([, el]) => el)
@@ -752,33 +772,25 @@ describe('/dang-nhap — thứ tự nút theo cờ loginZaloFirst (W299)', () =>
       .map(([k]) => k);
   };
 
-  it('cờ TẮT hoặc thiếu (mặc định): Email, Zalo, Google như cũ; Email là nút chính, không có liên kết "Dùng email"', async () => {
-    for (const cfg of [{ googleLoginConfigured: true }, { googleLoginConfigured: true, loginZaloFirst: false }]) {
+  it('cờ TẮT, thiếu hay sai kiểu: vẫn Zalo (nút chính), Email, rồi Google; form Email chưa hiện', async () => {
+    for (const cfg of [{ googleLoginConfigured: true }, { googleLoginConfigured: true, loginZaloFirst: false }, { googleLoginConfigured: true, loginZaloFirst: 'true' }]) {
       mocks.config.mockResolvedValue(cfg);
       const { container, unmount } = render(<LoginPage />);
       await flush();
-      expect(order(container)).toEqual(['email', 'zalo', 'google']);
-      expect(byText(container, 'button', 'Nhận mã qua Email')!.className).toContain(ui.btnPrimary);
-      expect(byText(container, 'button', 'Dùng email')).toBeNull();
+      expect(order(container)).toEqual(['zalo', 'email', 'google']);
+      expect(byText(container, 'button', 'Đăng nhập với Zalo')!.className).toContain(ui.btnPrimary);
+      expect(emailInput(container)).toBeNull();
       unmount();
     }
   });
 
-  it('chỉ boolean true thật mới bật cờ (chuỗi "true" không bật)', async () => {
-    mocks.config.mockResolvedValue({ googleLoginConfigured: true, loginZaloFirst: 'true' });
-    const { container } = mount(<LoginPage />);
-    await flush();
-    expect(order(container)).toEqual(['email', 'zalo', 'google']);
-  });
-
-  it('cờ BẬT + Zalo sẵn sàng: Zalo (nút chính), Google, rồi liên kết "Dùng email"; form Email chưa hiện', async () => {
+  it('cờ BẬT + Zalo sẵn sàng: cùng thứ tự Zalo, Email, Google; Google chỉ là liên kết phụ', async () => {
     mocks.config.mockResolvedValue({ googleLoginConfigured: true, loginZaloFirst: true });
     const { container } = mount(<LoginPage />);
     await flush();
-    expect(order(container)).toEqual(['zalo', 'google', 'email']);
-    expect(byText(container, 'button', 'Đăng nhập với Zalo')!.className).toContain(ui.btnPrimary);
-    expect(byText(container, 'button', 'Đăng nhập với Google')!.className).toContain(ui.btnSecondary);
-    expect(emailInput(container)).toBeNull();
+    expect(order(container)).toEqual(['zalo', 'email', 'google']);
+    expect(byText(container, 'button', 'Dùng Google')!.className).not.toContain(ui.btnPrimary);
+    expect(byText(container, 'button', 'Đăng nhập với Google')).toBeNull();
     expect(container.textContent).not.toContain('hoặc');
   });
 
@@ -952,6 +964,7 @@ describe('/dang-nhap — Email kèm Cloudflare Turnstile (w75-02)', () => {
     mocks.apiFetch.mockResolvedValue(SENT);
     const { container } = mount(<LoginPage />);
     await flush();
+    await openEmail(container);
     await sendEmail(container);
     expect(api.render).not.toHaveBeenCalled();
     expect(container.querySelector('[data-testid="turnstile-box"]')).toBeNull();
@@ -966,6 +979,7 @@ describe('/dang-nhap — Email kèm Cloudflare Turnstile (w75-02)', () => {
       mocks.apiFetch.mockResolvedValue(SENT);
       const { container } = mount(<LoginPage />);
       await flush();
+      await openEmail(container);
       expect(api.render).toHaveBeenCalledTimes(1);
       expect(widgets[0]!.opts).toMatchObject({ sitekey: '0xSITE', action: 'email_otp', execution: 'execute', appearance: 'interaction-only' });
       expect(container.contains(widgets[0]!.el)).toBe(true);
@@ -989,6 +1003,7 @@ describe('/dang-nhap — Email kèm Cloudflare Turnstile (w75-02)', () => {
     outcomes = ['error'];
     const { container } = mount(<LoginPage />);
     await flush();
+    await openEmail(container);
     await sendEmail(container);
     // Chỉ đếm lệnh xin mã: hàng đợi analytics dùng chung apiFetch và tự gửi /events/web khi đủ lô, lúc nào tuỳ số test chạy trước.
     const otpRequests = () => mocks.apiFetch.mock.calls.filter(([path]) => path === '/auth/email-otp/request');
@@ -1007,6 +1022,7 @@ describe('/dang-nhap — Email kèm Cloudflare Turnstile (w75-02)', () => {
     });
     const { container } = mount(<LoginPage />);
     await flush();
+    await openEmail(container);
     await sendEmail(container);
     expect(alertText(container)).toContain('Chưa kiểm tra được bạn không phải máy');
     expect(alertText(container)).not.toContain('postMessage');
@@ -1018,6 +1034,7 @@ describe('/dang-nhap — Email kèm Cloudflare Turnstile (w75-02)', () => {
     mocks.apiFetch.mockRejectedValue(new ApiError('Chưa kiểm tra được bạn không phải máy. Bạn thử lại, hoặc đăng nhập bằng Zalo nhé.', 400, 'CAPTCHA_FAILED'));
     const { container } = mount(<LoginPage />);
     await flush();
+    await openEmail(container);
     await sendEmail(container);
     expect(alertText(container)).toBe('Chưa kiểm tra được bạn không phải máy. Bạn thử lại, hoặc đăng nhập bằng Zalo nhé.');
     expect(emailInput(container)).not.toBeNull();
@@ -1027,6 +1044,7 @@ describe('/dang-nhap — Email kèm Cloudflare Turnstile (w75-02)', () => {
     mocks.apiFetch.mockResolvedValue({ ...SENT, resendAfterSec: 600 });
     const { container } = mount(<LoginPage />);
     await flush();
+    await openEmail(container);
     await sendEmail(container);
     expect(resendButton(container).textContent).toBe('Gửi lại mã (10 phút)');
   });

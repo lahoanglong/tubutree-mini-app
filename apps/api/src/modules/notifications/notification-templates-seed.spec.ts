@@ -349,20 +349,20 @@ describe('seed mẫu thông báo', () => {
     it('ORDER_DELIVERED: không khẳng định đã cộng Điểm Xanh khi đơn không tích điểm (trả bằng xu)', async () => {
       const { svc, bodyOf } = makeSvc('ORDER_DELIVERED');
       await svc.notify('u1', 'ORDER_DELIVERED', { order_code: 'TUBU1' });
-      expect(bodyOf()).toBe('Đơn TUBU1 đã giao thành công. Cảm ơn bạn đã mua sắm tại Tubu Tree 🌿');
+      expect(bodyOf()).toBe('Đơn TUBU1 đã giao thành công. Cảm ơn bạn đã mua sắm cùng Tubu Tree.');
       expect(bodyOf()).not.toContain('Điểm Xanh');
     });
 
     it('ORDER_DELIVERED: đơn có tích điểm → nêu đúng số điểm do points_note mang vào', async () => {
       const { svc, bodyOf } = makeSvc('ORDER_DELIVERED');
       await svc.notify('u1', 'ORDER_DELIVERED', { order_code: 'TUBU1', points_note: ' Bạn được cộng 12 Điểm Xanh.' });
-      expect(bodyOf()).toBe('Đơn TUBU1 đã giao thành công. Bạn được cộng 12 Điểm Xanh. Cảm ơn bạn đã mua sắm tại Tubu Tree 🌿');
+      expect(bodyOf()).toBe('Đơn TUBU1 đã giao thành công. Bạn được cộng 12 Điểm Xanh. Cảm ơn bạn đã mua sắm cùng Tubu Tree.');
     });
 
     it('RETURN_APPROVED_POINTS: nói đã hoàn bao nhiêu Điểm Xanh và KHÔNG nhắc Ví (xu cũ / điểm quy đổi không ra tiền)', async () => {
       const { svc, bodyOf } = makeSvc('RETURN_APPROVED_POINTS');
       await svc.notify('u1', 'RETURN_APPROVED_POINTS', { order_code: 'TUBU1', points: '121' });
-      expect(bodyOf()).toBe('Yêu cầu đổi/trả đơn TUBU1 đã được duyệt. Đã hoàn 121 Điểm Xanh vào tài khoản của bạn 🌿');
+      expect(bodyOf()).toBe('Tubu Tree đã duyệt yêu cầu đổi/trả đơn TUBU1 và hoàn 121 Điểm Xanh vào tài khoản của bạn.');
       expect(bodyOf()).not.toContain('Ví');
     });
 
@@ -370,7 +370,7 @@ describe('seed mẫu thông báo', () => {
       const { svc, bodyOf } = makeSvc('RETURN_APPROVED_WALLET_POINTS');
       await svc.notify('u1', 'RETURN_APPROVED_WALLET_POINTS', { order_code: 'TUBU1', points: '150' });
       expect(bodyOf()).toBe(
-        'Yêu cầu đổi/trả đơn TUBU1 đã được duyệt. Tiền đã hoàn vào Ví Tubu và 150 Điểm Xanh đã hoàn vào tài khoản của bạn 🌿',
+        'Tubu Tree đã duyệt yêu cầu đổi/trả đơn TUBU1. Tiền đã hoàn vào Ví Tubu và 150 Điểm Xanh đã hoàn vào tài khoản của bạn.',
       );
       expect(bodyOf()).not.toContain('{{');
     });

@@ -6,7 +6,7 @@ import { ApiError } from '@/lib/client-api';
 import { loginPhoneText } from '@/lib/login-phone-text';
 import { ui } from '@/lib/guest-ui';
 
-// TB-29: form đăng nhập SĐT trên /dang-nhap, chỉ khi phoneLoginConfigured và loginZaloFirst cùng bật.
+// TB-29/R50: form đăng nhập SĐT trên /dang-nhap, chỉ khi máy chủ báo phoneLoginConfigured và Zalo dùng được; không còn phụ thuộc cờ loginZaloFirst.
 
 const mocks = vi.hoisted(() => ({
   auth: {
@@ -117,11 +117,11 @@ describe('chữ đăng nhập SĐT (chờ chủ duyệt): chốt nguyên văn', 
 });
 
 describe('/dang-nhap — form SĐT sau cờ (TB-29)', () => {
-  it('phoneLoginConfigured khác true thật (thiếu, false, chuỗi "true") hoặc loginZaloFirst tắt: không render, DOM y như Zalo-first không có SĐT / như cũ', async () => {
+  it('phoneLoginConfigured khác true thật (thiếu, false, chuỗi "true"): không render, DOM y như khi chưa có SĐT', async () => {
     mocks.config.mockResolvedValue({ googleLoginConfigured: true, loginZaloFirst: true });
     const base = mount(<LoginPage />);
     await flush();
-    const zaloFirstHtml = base.container.innerHTML;
+    const noPhoneHtml = base.container.innerHTML;
     base.unmount();
     mounted = [];
     for (const cfg of [
@@ -131,21 +131,24 @@ describe('/dang-nhap — form SĐT sau cờ (TB-29)', () => {
       mocks.config.mockResolvedValue(cfg);
       const r = mount(<LoginPage />);
       await flush();
-      expect(r.container.innerHTML).toBe(zaloFirstHtml);
+      expect(r.container.innerHTML).toBe(noPhoneHtml);
       expect(phoneInput(r.container)).toBeNull();
       r.unmount();
       mounted = [];
     }
-    // Cờ Zalo-first TẮT dù phoneLoginConfigured bật: thứ tự cũ, không có form SĐT.
-    mocks.config.mockResolvedValue({ googleLoginConfigured: true, phoneLoginConfigured: true });
-    const old = mount(<LoginPage />);
-    await flush();
-    expect(phoneInput(old.container)).toBeNull();
-    expect(byText(old.container, 'button', loginPhoneText.sendButton)).toBeNull();
-    expect(old.container.querySelector('input[type="email"]')).not.toBeNull();
   });
 
-  it('cả hai bật: Zalo, rồi form SĐT, rồi Google, rồi liên kết "Dùng email"', async () => {
+  it('cờ loginZaloFirst tắt nhưng máy chủ báo SĐT sẵn sàng: vẫn có form SĐT ngay dưới Zalo, Email vẫn là liên kết', async () => {
+    mocks.config.mockResolvedValue({ googleLoginConfigured: true, phoneLoginConfigured: true });
+    const { container } = mount(<LoginPage />);
+    await flush();
+    expect(phoneInput(container)).not.toBeNull();
+    expect(byText(container, 'button', loginPhoneText.sendButton)).not.toBeNull();
+    expect(container.querySelector('input[type="email"]')).toBeNull();
+    expect(byText(container, 'button', 'Dùng email')).not.toBeNull();
+  });
+
+  it('đủ điều kiện: Zalo, rồi form SĐT, rồi liên kết "Dùng email", Google xuống cuối', async () => {
     mocks.config.mockResolvedValue(ON);
     const { container } = mount(<LoginPage />);
     await flush();
@@ -155,12 +158,12 @@ describe('/dang-nhap — form SĐT sau cờ (TB-29)', () => {
     };
     const zalo = pos(byText(container, 'button', 'Đăng nhập với Zalo'));
     const phone = pos(phoneInput(container));
-    const google = pos(byText(container, 'button', 'Đăng nhập với Google'));
     const email = pos(byText(container, 'button', 'Dùng email'));
+    const google = pos(byText(container, 'button', 'Dùng Google'));
     const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     expect(before(zalo, phone)).toBe(true);
-    expect(before(phone, google)).toBe(true);
-    expect(before(google, email)).toBe(true);
+    expect(before(phone, email)).toBe(true);
+    expect(before(email, google)).toBe(true);
     expect(container.textContent).toContain(loginPhoneText.title);
     expect(container.textContent).toContain(loginPhoneText.description);
     expect(container.textContent).toContain(`${loginPhoneText.consentBefore}${loginPhoneText.consentLink}${loginPhoneText.consentAfter}`);

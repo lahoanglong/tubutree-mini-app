@@ -65,6 +65,7 @@ async function openLogin(page: import('@playwright/test').Page, api: import('./s
   api.allowUnmocked('GET /me', 'POST /auth/refresh');
   api.post('/auth/email-otp/request', () => ({ email: 'khach@gmail.com', resendAfterSec: 60, expiresInSec: 600 }));
   await page.goto('/dang-nhap');
+  await page.getByRole('button', { name: 'Dùng email' }).click();
   await expect(page.locator('[data-testid="email-login"] input[type="email"]')).toBeVisible({ timeout: 30_000 });
 }
 
