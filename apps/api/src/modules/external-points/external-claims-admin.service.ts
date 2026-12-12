@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { claimNoticeKey } from './claim-notice-key';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, type ExternalClaimState } from '@prisma/client';
@@ -42,7 +43,7 @@ import { pointsExpiryFrom } from '../loyalty/points-expiry-date';
 import { photoMemberForPhone } from './external-photo-claim.service';
 import { CONTEST_REVIEW_REASON, CONTESTED_RESULT, evaluateClaimRules, settlePoints } from './external-claim.rules';
 import { ExternalClaimFunnelCache, loadExternalClaimFunnel } from './external-claims-funnel';
-import { advisoryUserLock, type CreatedClaim, ExternalClaimService, GUEST_SUBJECT_PREFIX, guestSubject, guestUserRow, LOCK_COUNTED_RESULTS, rejectionOf, USER_SELECT } from './external-claim.service';
+import { advisoryUserLock, type CreatedClaim, ExternalClaimService, GUEST_SUBJECT_PREFIX, guestSubject, guestUserRow, LOCK_COUNTED_RESULTS, rejectionOf, STAFF_TEST_RESULT, USER_SELECT } from './external-claim.service';
 import {
   closedCreditedWhere,
   isWeakConfirmReview,
@@ -147,6 +148,10 @@ export interface AdminClaimListQuery {
 /** Khách vãng lai mang SĐT trong id giả `guest:<SĐT>`; chỉ trả ra dạng đã che. */
 const phoneOfSubject = (userId: string, memberPhone: string | null | undefined): string | null | undefined =>
   userId.startsWith(GUEST_SUBJECT_PREFIX) ? userId.slice(GUEST_SUBJECT_PREFIX.length) : memberPhone;
+
+/** Id khách trả cho admin: khách vãng lai không lộ SĐT đủ trong id; dùng băm ngắn, ổn định giữa các dòng để web vẫn gom và so được. */
+const publicSubjectId = (userId: string): string =>
+  userId.startsWith(GUEST_SUBJECT_PREFIX) ? `guest#${createHash('sha256').update(userId.slice(GUEST_SUBJECT_PREFIX.length)).digest('hex').slice(0, 12)}` : userId;
 
 @Injectable()
 export class ExternalClaimsAdminService {
@@ -364,7 +369,7 @@ export class ExternalClaimsAdminService {
         if (o.code !== r.code || o.userId === r.userId || seen.has(o.userId)) continue;
         seen.add(o.userId);
         list.push({
-          userId: o.userId,
+          userId: publicSubjectId(o.userId),
           userName: users.get(o.userId)?.name ?? null,
           userPhoneMasked: maskPhoneOrNull(phoneOfSubject(o.userId, users.get(o.userId)?.phone)),
           createdAt: o.createdAt.toISOString(),
@@ -378,7 +383,7 @@ export class ExternalClaimsAdminService {
         const list = otherOf(r);
         return {
           id: r.id,
-          userId: r.userId,
+          userId: publicSubjectId(r.userId),
           userName: users.get(r.userId)?.name ?? null,
           userPhoneMasked: maskPhoneOrNull(phoneOfSubject(r.userId, users.get(r.userId)?.phone)),
           maskedCode: maskClaimCode(r.code),
@@ -607,6 +612,14 @@ export class ExternalClaimsAdminService {
       const g = await this.claims.gatherFacts(tx, user, attempt.code, cfg, now, { skipAttemptLimits: true, orderId: found.id, ...(guest ? { guest } : {}) });
       const order = g.order;
       if (!order || !g.facts.order) throw new NotFoundException('Không tìm thấy đơn Pancake này trong "Đơn ngoài app".');
+      if (g.facts.userIsStaff) {
+        // Lượt quét thử của nhân viên (SĐT nhân viên/admin): đóng lượt như hai đường kia, không tạo claim (claim không chủ sẽ chiếm mã của khách thật).
+        await tx.externalClaimAttempt.updateMany({
+          where: { id: attemptId, resolvedAt: null },
+          data: { result: STAFF_TEST_RESULT, resolvedAt: now, resolvedById: actor.id, externalOrderId: order.id, note: 'Nhân viên quét thử, không tạo yêu cầu' },
+        });
+        return { staffTest: true as const };
+      }
 
       const orderCodes = [...order.trackingCodes, order.trackingCode, order.marketplaceOrderSn].map((c) => normalizeTrackingCode(c)).filter((c): c is string => !!c);
       const needsAdmin: string[] = [];
@@ -675,6 +688,7 @@ export class ExternalClaimsAdminService {
       });
       return { claimId, state: decision.state, userId: attempt.userId, guest, points: decision.points, channel: order.channel, trackingCode: order.trackingCode, submittedCode: attempt.code, releaseAt, cycleAt: now };
     });
+    if ('staffTest' in out) throw new ConflictException({ code: 'STAFF_TEST', message: 'SĐT này là của nhân viên, đây là lượt quét thử nên không tạo yêu cầu. Lượt đã được đóng.' });
     const created = {
       claimId: out.claimId,
       state: out.state,
