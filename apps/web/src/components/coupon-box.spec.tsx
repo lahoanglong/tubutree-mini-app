@@ -109,6 +109,11 @@ const phone = () => {
   })) as unknown as typeof window.matchMedia;
 };
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
+// Tấm trượt (BottomSheet) tải bằng chunk riêng: chờ tới khi hộp thoại hiện.
+const waitDialog = async () => {
+  for (let i = 0; i < 40 && !document.querySelector('[role="dialog"]'); i++) await flush(2);
+  return dialog();
+};
 
 describe('CouponBox — thẻ voucher (R2-BUYERWEB-7)', () => {
   it('mỗi voucher hiện giá trị giảm, mức tối đa, đơn tối thiểu và hạn dùng', async () => {
@@ -678,7 +683,7 @@ describe('CouponBox — gọn một dòng, mở khi bấm', () => {
     expect(document.querySelector('#coupon-panel')).toBeNull();
     click(card);
     await flush(3);
-    const panel = dialog().querySelector<HTMLElement>('#coupon-panel')!;
+    const panel = (await waitDialog()).querySelector<HTMLElement>('#coupon-panel')!;
     expect(panel).not.toBeNull();
     expect(r.container.querySelector('#coupon-panel')).toBeNull();
     expect(byText(panel, 'button', 'Bỏ mã đang áp dụng')).not.toBeNull();
