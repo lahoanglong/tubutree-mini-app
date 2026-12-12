@@ -12,6 +12,12 @@ import { BTN_XS_PRIMARY, BTN_XS_SECONDARY, Notice } from './ui';
 export const CONTEST_EVENT_LABEL: Record<string, string> = {
   CONTESTED: 'Có người khác cũng nhận đơn này',
   TRANSFER: 'Chuyển điểm sang người nhận đúng',
+  TRANSFER_LOSS: 'Chuyển điểm có thất thoát (ADMIN xác nhận)',
+};
+
+const errCode = (e: unknown): string | null => {
+  const c = (e as { code?: unknown } | null)?.code;
+  return typeof c === 'string' ? c : null;
 };
 
 /**
@@ -65,7 +71,23 @@ export function ExternalClaimContests({
       confirmLabel: 'Chuyển điểm',
       ...(credited ? { tone: 'danger' as const } : {}),
     });
-    if (ok) await run(async () => (await transferExternalClaim(claimId, c.attemptId)).message);
+    if (!ok) return;
+    await run(async () => {
+      try {
+        return (await transferExternalClaim(claimId, c.attemptId)).message;
+      } catch (e) {
+        // R61 E2: người trước đã dùng bớt điểm, máy chủ đòi xác nhận lần hai với số điểm thất thoát.
+        if (errCode(e) !== 'TRANSFER_LOSS_CONFIRM') throw e;
+        const again = await confirm({
+          title: 'Xác nhận thất thoát điểm',
+          message: `${e instanceof Error ? e.message : ''} Vẫn chuyển? Tài khoản người trước sẽ bị đánh dấu.`,
+          confirmLabel: 'Vẫn chuyển',
+          tone: 'danger',
+        });
+        if (!again) return 'Đã huỷ chuyển điểm.';
+        return (await transferExternalClaim(claimId, c.attemptId, { confirmLoss: true })).message;
+      }
+    });
   };
 
   const dismiss = async (c: AdminExternalClaimContest) => {

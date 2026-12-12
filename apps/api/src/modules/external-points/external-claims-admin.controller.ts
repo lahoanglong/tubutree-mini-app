@@ -39,6 +39,8 @@ export class ClaimReasonDto {
 
 export class TransferClaimDto {
   @IsString() @IsNotEmpty() @MaxLength(40) attemptId!: string;
+  /** R61 E2: ADMIN đã thấy số điểm thất thoát (người trước đã dùng, không thu hồi đủ) và vẫn chuyển. */
+  @IsOptional() @IsBoolean() confirmLoss?: boolean;
 }
 
 export class ApproveClaimDto {
@@ -162,7 +164,7 @@ export class ExternalClaimsAdminController {
   @Post(':id/transfer')
   @HttpCode(200)
   transfer(@Param('id') id: string, @Body() dto: TransferClaimDto, @CurrentUser() user: JwtPayload) {
-    return this.admin.transfer(id, dto.attemptId, { id: user.sub, role: user.role });
+    return this.admin.transfer(id, dto.attemptId, { id: user.sub, role: user.role }, new Date(), { confirmLoss: dto.confirmLoss === true });
   }
 
   @Post(':id/void')

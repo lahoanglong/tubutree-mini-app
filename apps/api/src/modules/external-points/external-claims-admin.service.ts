@@ -14,6 +14,7 @@ import type {
   ExternalClaimFunnelPeriod,
 } from '@tubutree/shared-types';
 import { formatPoints } from '../../common/format-points';
+import { recordUserAdminEvent } from '../../common/user-admin-events';
 import { maskPhoneOrNull, maskVnPhonesInText } from '../../common/mask-pii';
 import { paginated, skipTake } from '../../common/pagination';
 import { parseTypedVnPhone } from '../../common/phone';
@@ -692,8 +693,17 @@ export class ExternalClaimsAdminService {
    * R52 (chủ chốt 12/12): chuyển claim đang tranh chấp sang người nhận đúng (một lượt CONTESTED). Người cũ thành một lượt CONTESTED mới để chuyển
    * ngược được. Claim chưa cộng: đổi người nhận rồi duyệt như nút Duyệt (đủ luật trần tháng, tự duyệt). Claim đã cộng: chỉ ADMIN, thu hồi điểm
    * người trước (`reverseCreditedClaimTx`, không làm âm số dư) rồi cộng đủ điểm cho người mới; người mới phải có tài khoản. Mọi bước có nhật ký.
+   * R61 E2: người trước đã dùng bớt điểm (thu hồi < điểm cộng) thì Tubu Tree trả hai lần phần chênh: lần đầu trả 409 TRANSFER_LOSS_CONFIRM kèm
+   * số điểm thất thoát (cả giao dịch quay lại), ADMIN bấm xác nhận lần hai (`confirmLoss`) mới chuyển; ghi sự kiện TRANSFER_LOSS ở claim và
+   * dấu POINTS_TRANSFER_LOSS ở sổ admin của tài khoản người trước.
    */
-  async transfer(claimId: string, attemptId: string, actor: { id: string; role: string }, now: Date = new Date()): Promise<AdminTransferClaimResponse> {
+  async transfer(
+    claimId: string,
+    attemptId: string,
+    actor: { id: string; role: string },
+    now: Date = new Date(),
+    opts: { confirmLoss?: boolean } = {},
+  ): Promise<AdminTransferClaimResponse> {
     const attempt = await this.prisma.externalClaimAttempt.findUnique({ where: { id: attemptId } });
     if (!attempt || attempt.result !== CONTESTED_RESULT || attempt.resolvedAt) throw new ConflictException('Lượt nhận đơn này đã được xử lý.');
     const head = await this.prisma.externalPointsClaim.findUnique({ where: { id: claimId }, select: { userId: true, externalOrderId: true, kind: true } });
@@ -735,6 +745,16 @@ export class ExternalClaimsAdminService {
           if (prior) throw new ConflictException('Claim này đã chuyển điểm một lần sau khi cộng: dùng "Đảo điểm" rồi xử lý tay.');
           const rev = await reverseCreditedClaimTx(tx, claimId, { reason: 'Chuyển điểm sang người nhận đúng', actorId: actor.id });
           if (!rev) throw new ConflictException('Claim không còn ở trạng thái đã cộng điểm.');
+          const lossPoints = Math.max(0, c.points - rev.reversedPoints);
+          if (lossPoints > 0 && !opts.confirmLoss) {
+            throw new ConflictException({
+              code: 'TRANSFER_LOSS_CONFIRM',
+              lossPoints,
+              reversedPoints: rev.reversedPoints,
+              points: c.points,
+              message: `Người trước đã dùng ${formatPoints(lossPoints)} điểm: chỉ thu hồi được ${formatPoints(rev.reversedPoints)}/${formatPoints(c.points)} điểm. Chuyển tiếp thì Tubu Tree mất ${formatPoints(lossPoints)} điểm.`,
+            });
+          }
           const res = await applyPointsDelta(tx, {
             userId: newOwner,
             delta: c.points,
@@ -751,7 +771,26 @@ export class ExternalClaimsAdminService {
             data: { state: 'CREDITED', userId: newOwner, orderPhone: guestPhone ?? null, pointsTxId: res.entryId, creditedAt: now, reviewReason: null, voidReason: null, decidedById: actor.id },
           });
           await recordClaimEvent(tx, { ...base, action: 'TRANSFER', fromState: 'CREDITED', toState: 'CREDITED', note: `Chuyển ${c.points} điểm sang người nhận đúng (thu hồi ${rev.reversedPoints} điểm của người trước)` });
-          return { kind: 'CREDITED' as const, prevOwner: c.userId, prevPhone: c.orderPhone, newOwner, points: c.points, reversed: rev.reversedPoints, code: c.externalOrder.trackingCode ?? c.claimedCode, createdAt: c.createdAt };
+          if (lossPoints > 0) {
+            await recordClaimEvent(tx, {
+              ...base,
+              action: 'TRANSFER_LOSS',
+              fromState: 'CREDITED',
+              toState: 'CREDITED',
+              note: `Thất thoát ${lossPoints} điểm: người trước đã dùng, ADMIN xác nhận vẫn chuyển`,
+            });
+            if (c.userId) {
+              await recordUserAdminEvent(tx, {
+                userId: c.userId,
+                kind: 'POINTS_TRANSFER_LOSS',
+                from: String(c.points),
+                to: String(rev.reversedPoints),
+                reason: `Đơn sàn ${maskClaimCode(c.externalOrder.trackingCode ?? c.claimedCode)} xác nhận thuộc người khác; đã dùng ${lossPoints} điểm không thu hồi được`,
+                actorId: actor.id,
+              });
+            }
+          }
+          return { kind: 'CREDITED' as const, prevOwner: c.userId, prevPhone: c.orderPhone, newOwner, points: c.points, reversed: rev.reversedPoints, loss: lossPoints, code: c.externalOrder.trackingCode ?? c.claimedCode, createdAt: c.createdAt };
         }
         const reasons = (c.reviewReason ?? '').split('; ').filter((p) => p && p !== CONTEST_REVIEW_REASON);
         await tx.externalPointsClaim.update({
@@ -759,7 +798,7 @@ export class ExternalClaimsAdminService {
           data: { state: 'REVIEW', userId: newOwner, orderPhone: guestPhone ?? null, reviewReason: ['Đã chuyển sang người nhận đúng', ...reasons].join('; '), decidedById: null },
         });
         await recordClaimEvent(tx, { ...base, action: 'TRANSFER', fromState: c.state, toState: 'REVIEW', note: 'Chuyển yêu cầu sang người nhận đúng' });
-        return { kind: 'MOVED' as const, prevOwner: c.userId, prevPhone: c.orderPhone, newOwner, points: c.points, reversed: 0, code: c.externalOrder.trackingCode ?? c.claimedCode, createdAt: c.createdAt };
+        return { kind: 'MOVED' as const, prevOwner: c.userId, prevPhone: c.orderPhone, newOwner, points: c.points, reversed: 0, loss: 0, code: c.externalOrder.trackingCode ?? c.claimedCode, createdAt: c.createdAt };
       },
       { timeout: 15_000, maxWait: 10_000 },
     );
@@ -777,7 +816,14 @@ export class ExternalClaimsAdminService {
       await this.notifications
         .notify(out.newOwner!, 'EXTERNAL_POINTS_CREDITED', { points: formatPoints(out.points), code: masked }, { dedupeKey: `ext-transfer-in:${claimId}:${attemptId}` })
         .catch((e: unknown) => this.logger.warn(`Gửi tin chuyển điểm (người mới) lỗi claim=${claimId}: ${e instanceof Error ? e.message : e}`));
-      return { id: claimId, state: 'CREDITED', reversedPoints: out.reversed, message: `Đã chuyển ${formatPoints(out.points)} điểm sang người nhận đúng, thu hồi ${formatPoints(out.reversed)} điểm của người trước.` };
+      const lossText = out.loss > 0 ? ` Thất thoát ${formatPoints(out.loss)} điểm, đã đánh dấu tài khoản người trước.` : '';
+      return {
+        id: claimId,
+        state: 'CREDITED',
+        reversedPoints: out.reversed,
+        ...(out.loss > 0 ? { lossPoints: out.loss } : {}),
+        message: `Đã chuyển ${formatPoints(out.points)} điểm sang người nhận đúng, thu hồi ${formatPoints(out.reversed)} điểm của người trước.${lossText}`,
+      };
     }
     try {
       await this.approve(claimId, actor.id, now, undefined, { eventNote: 'Duyệt ngay sau khi chuyển người nhận' });

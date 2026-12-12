@@ -9,7 +9,9 @@ import type { Prisma, PrismaClient } from '@prisma/client';
  * ZALO_LINK_CONFLICT: lượt gắn Zalo bị từ chối vì Zalo đó đã thuộc tài khoản khác; ghi ở cả hai tài khoản, to = id tài khoản bên kia.
  * ACCOUNT_MERGED: admin gộp tài khoản Email vào tài khoản Zalo của ca ZALO_LINK_CONFLICT (W81-04); ghi ở cả hai tài khoản,
  *   from/to = JSON số dòng theo bảng và số dư trước/sau gộp, reason nêu tài khoản bên kia và mã xem trước.
- * DATA_EXPORT: khách tự xuất dữ liệu cá nhân (GET /me/data-export); dòng này cũng là mốc hạn mức 1 lần mỗi 24 giờ, actor null. */
+ * DATA_EXPORT: khách tự xuất dữ liệu cá nhân (GET /me/data-export); dòng này cũng là mốc hạn mức 1 lần mỗi 24 giờ, actor null.
+ * POINTS_TRANSFER_LOSS: R61 E2, ADMIN chuyển điểm đơn sàn đã cộng của người này sang người nhận đúng mà người này đã dùng bớt điểm
+ *   (from = điểm đã cộng, to = điểm thu hồi được, reason = mã đơn đã che và số điểm thất thoát). Dấu để CSKH chú ý tài khoản. */
 export type UserAdminEventKind =
   | 'ROLE'
   | 'STAFF_PERMISSIONS'
@@ -24,7 +26,8 @@ export type UserAdminEventKind =
   | 'ZALO_LINKED'
   | 'ZALO_LINK_CONFLICT'
   | 'ACCOUNT_MERGED'
-  | 'DATA_EXPORT';
+  | 'DATA_EXPORT'
+  | 'POINTS_TRANSFER_LOSS';
 
 type Db = Pick<PrismaClient, 'userAdminEvent'> | Prisma.TransactionClient;
 

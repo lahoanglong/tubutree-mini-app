@@ -2788,7 +2788,8 @@ export interface AdminUserEvent {
     | 'SESSIONS_REVOKED'
     | 'ZALO_LINKED'
     | 'ZALO_LINK_CONFLICT'
-    | 'ACCOUNT_MERGED';
+    | 'ACCOUNT_MERGED'
+    | 'POINTS_TRANSFER_LOSS';
   fromValue: string | null;
   toValue: string | null;
   reason: string | null;
@@ -3149,8 +3150,11 @@ export const keepExternalClaimPoints = (id: string, note: string) =>
 export const rejectExternalClaimAttempt = (id: string, note?: string) =>
   apiFetch(`/admin/external-claims/attempts/${encodeURIComponent(id)}/reject`, { method: 'POST', body: { note } });
 /** R52: chuyển claim đang tranh chấp sang người nhận đúng (lượt tranh chấp `attemptId`). Claim đã cộng thì chỉ ADMIN. */
-export const transferExternalClaim = (id: string, attemptId: string) =>
-  apiFetch<AdminTransferClaimResponse>(`/admin/external-claims/${encodeURIComponent(id)}/transfer`, { method: 'POST', body: { attemptId } });
+export const transferExternalClaim = (id: string, attemptId: string, opts: { confirmLoss?: boolean } = {}) =>
+  apiFetch<AdminTransferClaimResponse>(`/admin/external-claims/${encodeURIComponent(id)}/transfer`, {
+    method: 'POST',
+    body: { attemptId, ...(opts.confirmLoss ? { confirmLoss: true } : {}) },
+  });
 /** R52: bỏ qua một lượt tranh chấp (không phải người nhận đúng). */
 export const dismissExternalClaimContest = (attemptId: string) =>
   apiFetch<{ id: string }>(`/admin/external-claims/attempts/${encodeURIComponent(attemptId)}/dismiss-contest`, { method: 'POST' });

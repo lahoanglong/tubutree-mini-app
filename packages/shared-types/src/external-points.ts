@@ -253,6 +253,8 @@ export interface AdminTransferClaimResponse {
   /** CREDITED: đã thu hồi điểm người trước và cộng cho người mới. PENDING: đã đổi người nhận và duyệt. REVIEW: đã đổi người nhận, duyệt chưa được (xem lý do). */
   state: 'CREDITED' | 'PENDING' | 'REVIEW';
   reversedPoints?: number;
+  /** R61 E2: số điểm người trước đã dùng, không thu hồi được (Tubu Tree trả hai lần). Chỉ có khi > 0. */
+  lossPoints?: number;
   message: string;
 }
 
