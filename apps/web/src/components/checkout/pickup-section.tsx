@@ -24,7 +24,10 @@ import {
 import { pickupNudgeView, type ReturnNudge } from '@tubutree/app-core/return-packaging';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { Badge, Button, Chip, PriceTag, ProgressBar, QuantitySelector, Skeleton, Text } from '@/components/mini';
-import { BottomSheet } from '@/components/mini/bottom-sheet';
+import dynamic from 'next/dynamic';
+
+// Tấm chọn chỉ hiện khi khách mở; fallback rỗng vì lúc đóng BottomSheet cũng không vẽ gì.
+const PickupSheet = dynamic(() => import('./pickup-sheet').then((m) => m.PickupSheet), { ssr: false, loading: () => null });
 
 interface PickupSectionProps {
   /** `undefined` = báo giá đang tải lại: giữ thẻ như lần trước để thẻ và tấm không biến mất giữa chừng. */
@@ -182,117 +185,18 @@ export function PickupSection({
           </Link>
         </div>
       )}
-      <BottomSheet
+      <PickupSheet
         open={open}
-        onClose={() => onOpenChange(false)}
-        title={fillCopy('checkout.pickup.sheetTitle')}
-        footer={
-          <SheetFooter
-            draft={draft}
-            options={options}
-            onDone={() => {
-              if (!draft) return;
-              onApply(draft);
-              onOpenChange(false);
-            }}
-          />
-        }
-      >
-        <div className="flex flex-col gap-3 tabular-nums" data-testid="checkout-pickup-sheet">
-          {optionsError ? (
-            <>
-              <Text variant="body-sm" tone="danger">{fillCopy('checkout.pickup.loadFailed')}</Text>
-              <Button variant="secondary" onPress={onRetryOptions}>Thử lại</Button>
-            </>
-          ) : optionsLoading || !options || !draft ? (
-            <>
-              <Skeleton height={56} />
-              <Skeleton height={56} />
-            </>
-          ) : (
-            <SheetBody draft={draft} options={options} setDraft={setDraft} />
-          )}
-        </div>
-      </BottomSheet>
+        onOpenChange={onOpenChange}
+        draft={draft}
+        setDraft={setDraft}
+        options={options}
+        optionsLoading={optionsLoading}
+        optionsError={optionsError}
+        onRetryOptions={onRetryOptions}
+        onApply={onApply}
+      />
     </section>
-  );
-}
-
-function SheetFooter({ draft, options, onDone }: { draft: PickupDraft | null; options: PickupOptionsResponse | undefined; onDone: () => void }) {
-  const state = draft && options ? pickupConfirmState(draft, options) : null;
-  const reason = state ? pickupConfirmReasonLabel(state) : null;
-  return (
-    <div className="flex flex-col gap-2">
-      {reason && (
-        <Text variant="caption" tone="secondary" as="div" className="text-center">
-          {reason}
-        </Text>
-      )}
-      <Button fullWidth disabled={!state?.ok} onPress={onDone}>
-        {fillCopy('checkout.pickup.done')}
-      </Button>
-    </div>
-  );
-}
-
-function SheetBody({ draft, options, setDraft }: { draft: PickupDraft; options: PickupOptionsResponse; setDraft: (fn: (d: PickupDraft | null) => PickupDraft | null) => void }) {
-  const state = pickupConfirmState(draft, options);
-  const progress = pickupProgressView(state.points, options.minPoints);
-  const weight = pickupWeightView(options.maxReturnWeightGrams);
-  const list = pickupItemList(options.items, draft.qty);
-  const existing = draft.requestId && options.existingRequest?.id === draft.requestId ? options.existingRequest : null;
-  const update = (fn: (d: PickupDraft) => PickupDraft) => setDraft((d) => (d ? fn(d) : d));
-
-  return (
-    <>
-      {existing ? (
-        <div className="flex min-h-11 items-center justify-between gap-3">
-          <Text variant="body-sm" className="min-w-0 truncate" style={{ fontWeight: 600 }}>{pickupExistingLine(existing)}</Text>
-          <Button variant="ghost" onPress={() => update((d) => draftFromRequestLines(existing, d.returnWeightGrams))}>
-            {fillCopy('checkout.pickup.change')}
-          </Button>
-        </div>
-      ) : (
-        <div>
-          {list.rows.map((row) => {
-            const item = options.items.find((i) => i.id === row.id)!;
-            return (
-              <div key={row.id} data-blocked={row.blocked || undefined} className="flex min-h-14 items-center justify-between gap-3 border-t border-[var(--color-border-subtle)] py-1 first:border-t-0 data-[blocked]:opacity-50">
-                <div className="min-w-0 flex-1 break-words">
-                  <Text variant="body-sm" as="div" style={{ fontWeight: 600 }}>{row.name}</Text>
-                  <Text variant="caption" tone="tertiary" as="div" numeric>{row.detail}</Text>
-                </div>
-                <QuantitySelector
-                  size="sm"
-                  min={0}
-                  max={PICKUP_QTY_MAX}
-                  value={row.qty}
-                  disabled={row.blocked}
-                  itemLabel={row.name}
-                  onChange={(n) => update((d) => setItemQty(d, item, n))}
-                />
-              </div>
-            );
-          })}
-          {list.blockedNote && (
-            <Text variant="caption" tone="warning" as="p" className="mt-2">
-              {list.blockedNote}
-            </Text>
-          )}
-        </div>
-      )}
-      <ProgressBar value={state.points} max={Math.max(1, options.minPoints)} label={progress.label} />
-      <Text variant="label" tone="secondary" as="div">{fillCopy('checkout.pickup.kgTitle')}</Text>
-      <div className="flex flex-wrap gap-2" role="group" aria-label={fillCopy('checkout.pickup.kgTitle')}>
-        {weight.chips.map((c) => (
-          <Chip key={c.grams} variant="choice" selected={draft.returnWeightGrams === c.grams} onPress={() => update((d) => ({ ...d, returnWeightGrams: c.grams }))}>
-            {c.label}
-          </Chip>
-        ))}
-      </div>
-      <Text variant="caption" tone="secondary" as="p">{weight.note}</Text>
-      {options.weightNote && <Text variant="caption" tone="warning" as="p">{options.weightNote}</Text>}
-    </>
   );
 }
 

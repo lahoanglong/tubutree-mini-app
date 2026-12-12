@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { QuotePendingGiftDTO } from '@tubutree/shared-types';
 import { giftSectionView } from '@tubutree/app-core/checkout-pickup-view';
 import { Text } from '@/components/mini';
-import { BottomSheet } from '@/components/mini/bottom-sheet';
+import { BottomSheetLazy as BottomSheet } from '@/components/mini/bottom-sheet-lazy';
 import { CheckMark, miniCheckbox, miniCheckboxGutter, miniCheckboxWrap } from '@/components/order-mobile/mobile-ui';
 
 // Tệp riêng vì giftSectionView kéo theo checkout-pickup-view/-state (~2 KB gzip): để chung gift-rows.tsx thì màn Giỏ (chỉ dùng GiftNote, GiftTrialRow) tải cả phần này.

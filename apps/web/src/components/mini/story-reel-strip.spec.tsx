@@ -59,7 +59,7 @@ describe('StoryReelStrip (web)', () => {
 
   it('vùng cuộn có nhãn trình đọc màn hình theo tiêu đề dải', () => {
     const { container } = mount(<StoryReelStrip items={[item('a'), item('b'), item('c')]} onOpen={vi.fn()} />);
-    expect(container.querySelector('[role="region"].scroll-x[aria-label="Câu chuyện sản phẩm"]')).not.toBeNull();
+    expect(container.querySelector('[role="region"].scroll-x[aria-label="Câu chuyện sản phẩm, vuốt ngang để xem thêm"]')).not.toBeNull();
   });
 
   it('thẻ gốc <section> có tên theo tiêu đề dải (vùng landmark có tên), cả lúc có món lẫn lúc chờ', () => {

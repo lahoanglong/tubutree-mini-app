@@ -119,8 +119,13 @@ const setVal = (el: Element, v: string) => {
   Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, v);
   el.dispatchEvent(new Event('input', { bubbles: true }));
 };
+// Ô hoa tải bằng chunk riêng (next/dynamic): chờ tới khi ô nhập đã dựng.
+const fieldsReady = async (c: HTMLElement) => {
+  for (let i = 0; i < 50 && !c.querySelector('[data-flower-fields] textarea'); i++) await flush(2);
+};
 const tomorrow = () => new Date(Date.now() + 7 * 3_600_000 + 86_400_000).toISOString().slice(0, 10);
 const fill = async (c: HTMLElement) => {
+  await fieldsReady(c);
   const f = c.querySelector('[data-flower-fields]')!;
   setVal(f.querySelector('textarea')!, 'Chúc mừng sinh nhật mẹ');
   setVal(f.querySelector('input[autocomplete="off"]:not([type])')!, 'Lan');
@@ -158,6 +163,7 @@ describe('/thanh-toan — đơn hoa', () => {
     mocks.config = { ...mocks.config, flowerZoneEnabled: true };
     const c = await mount();
     expect(c.querySelector('[data-flower-fields]')).not.toBeNull();
+    await fieldsReady(c);
     click(byText(c, 'button', 'Đặt hàng'));
     await flush(10);
     expect(mocks.bodies).toHaveLength(0);

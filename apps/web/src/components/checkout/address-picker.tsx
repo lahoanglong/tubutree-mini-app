@@ -1,18 +1,18 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { AlertTriangle, Plus } from 'lucide-react';
 import { compactAddressView, readRecentAddressIds, sortAddressesForPicker } from '@tubutree/app-core/commerce/checkout-display';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { AddressFormLazy } from '@/components/checkout/checkout-panels-lazy';
-import { Badge } from '@/components/mini/badge';
-import { BottomSheet } from '@/components/mini/bottom-sheet';
 import { addressToForm, isLegacyGeo } from '@/lib/address-form';
 import { trackWebEvent } from '@/lib/analytics';
 import { browserStorage } from '@/lib/recently-viewed';
 import { ui } from '@/lib/guest-ui';
 import { createAddress, updateAddress, type AddressDTO } from '@/lib/shop-client';
+
+const AddressSheet = dynamic(() => import('./address-picker-sheet').then((m) => m.AddressSheet), { ssr: false, loading: () => null });
 
 const LEGACY_TEXT = 'Địa chỉ theo địa giới cũ nên chưa giao được. Bạn chọn lại tỉnh/thành và phường/xã nhé.';
 const MISMATCH_TEXT = 'Tỉnh/thành hoặc phường/xã chưa đúng nên chưa giao được. Bạn chọn lại nhé.';
@@ -167,45 +167,15 @@ export function AddressPicker({
         addresses.length === 0 && !loadFailed && <AddAddressButton onClick={openAdd} />
       )}
 
-      <BottomSheet open={picking} onClose={() => setPicking(false)} title={fillCopy('checkout.addressSheetTitle')}>
-        <div role="radiogroup" aria-label={fillCopy('checkout.addressSheetTitle')} className="space-y-2">
-          {picking &&
-            sortAddressesForPicker(addresses, readRecentAddressIds(browserStorage(), userId)).map((a) => {
-              const active = a.id === selectedId;
-              return (
-                <button
-                  key={a.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  data-ds="checkout-address-card"
-                  onClick={() => pick(a.id)}
-                  className={`tubu-press block min-h-11 w-full rounded-control border-2 p-3 text-left text-sm ${
-                    active ? 'border-[var(--color-border-selected)] bg-[var(--color-bg-subtle)]' : 'border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]'
-                  }`}
-                >
-                  <span className="flex items-center gap-x-1.5">
-                    <span className="min-w-0 truncate font-semibold text-[color:var(--color-text-primary)]">
-                      {a.recipient} · {a.phone}
-                    </span>
-                    {a.isDefault && (
-                      <Badge tone="brand" className="shrink-0">
-                        Mặc định
-                      </Badge>
-                    )}
-                  </span>
-                  <span className="mt-0.5 block break-words text-caption text-[color:var(--color-text-secondary)]">{fullLine(a)}</span>
-                </button>
-              );
-            })}
-        </div>
-        <div className="mt-2 flex flex-wrap items-center gap-x-4">
-          <AddAddressButton onClick={openAdd} />
-          <Link href="/tai-khoan/dia-chi" className="hidden min-h-11 items-center text-sm text-[color:var(--color-text-secondary)] hover:underline md:inline-flex">
-            Quản lý sổ địa chỉ
-          </Link>
-        </div>
-      </BottomSheet>
+      <AddressSheet
+        picking={picking}
+        onClose={() => setPicking(false)}
+        addresses={addresses}
+        selectedId={selectedId}
+        userId={userId}
+        onPick={pick}
+        addAction={<AddAddressButton onClick={openAdd} />}
+      />
     </div>
   );
 }
