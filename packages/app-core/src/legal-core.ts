@@ -404,7 +404,7 @@ ${deliveryTimes}
 
 - Thanh toán khi nhận hàng (COD): trả tiền cho nhân viên giao hàng khi nhận. Một số đơn có thể không áp dụng COD (ví dụ đơn giá trị cao), hệ thống báo ở bước thanh toán.
 - Chuyển khoản ngân hàng (quét mã VietQR) đúng số tiền và nội dung hiển thị ở bước thanh toán.
-- Ví Tubu, ZaloPay (khi hiện ở bước thanh toán) và Điểm Xanh theo điều kiện hiển thị.
+- Ví Tubu và Điểm Xanh theo điều kiện hiển thị.
 
 ## 2. Thu tiền và hoàn tiền
 
