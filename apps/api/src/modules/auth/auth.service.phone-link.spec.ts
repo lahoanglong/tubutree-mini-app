@@ -63,6 +63,8 @@ function setup(seed: Partial<Row>[], opts: { grant?: boolean } = {}) {
   };
   /** Chạy một lần ngay trước lần ghi kế tiếp: chen một thay đổi đúng lúc giữa "kiểm" và "ghi". */
   const hooks: { beforeWrite?: () => void } = {};
+  /** Thay đổi chen ngang đến từ phiên khác, không thuộc transaction: quay lại thì chạy lại chúng trên bản chép. */
+  const concurrent: (() => void)[] = [];
   const user = {
     findUnique: jest.fn(async ({ where }: { where: Record<string, unknown> }) => {
       const row = find(where);
@@ -72,7 +74,10 @@ function setup(seed: Partial<Row>[], opts: { grant?: boolean } = {}) {
     updateMany: jest.fn(async ({ where, data }: { where: Record<string, unknown>; data: Partial<Row> }) => {
       const h = hooks.beforeWrite;
       hooks.beforeWrite = undefined;
-      h?.();
+      if (h) {
+        h();
+        concurrent.push(h);
+      }
       const rows = users.filter((u) => matches(u, where));
       for (const r of rows) checkUnique(data, r.id);
       for (const r of rows) Object.assign(r, data);
@@ -94,7 +99,21 @@ function setup(seed: Partial<Row>[], opts: { grant?: boolean } = {}) {
     userAdminEvent,
     refreshToken: { create: jest.fn().mockResolvedValue({}) },
     roleGrant: { findFirst: jest.fn().mockResolvedValue(opts.grant ? { phone: PHONE } : null) },
-    $transaction: jest.fn(async (arg: unknown): Promise<unknown> => (Array.isArray(arg) ? Promise.all(arg) : (arg as (tx: unknown) => unknown)(prisma))),
+    // Transaction dạng hàm quay lại như Postgres khi ném: chép users và sổ trước, ném thì trả về bản chép.
+    $transaction: jest.fn(async (arg: unknown): Promise<unknown> => {
+      if (Array.isArray(arg)) return Promise.all(arg);
+      concurrent.length = 0;
+      const usersBefore = users.map((u) => ({ ...u }));
+      const eventsBefore = events.length;
+      try {
+        return await (arg as (tx: unknown) => unknown)(prisma);
+      } catch (err) {
+        users.splice(0, users.length, ...usersBefore);
+        events.splice(eventsBefore);
+        for (const h of concurrent.splice(0)) h();
+        throw err;
+      }
+    }),
   };
   const jwt = { signAsync: jest.fn().mockResolvedValue('access-jwt') } as unknown as JwtService;
   const config = { get: (k: string) => configValues[k] } as unknown as ConfigService<never, true>;
@@ -234,6 +253,46 @@ describe('AuthService.linkVerifiedPhone — gắn SĐT bằng mã (tubu-r60)', (
     expect(row('u1').phone).toBeNull();
     expect(events).toEqual([]);
     expect(notifications.notifySafe).not.toHaveBeenCalled();
+  });
+
+  it('R63 M1: số tự gõ của tài khoản Email là nhân sự, CTV hay bị khoá: không gỡ, vẫn 409, không báo ai', async () => {
+    for (const extra of [{ role: 'STAFF' }, { role: 'ADMIN' }, { role: 'AFFILIATE' }, { isBlocked: true }]) {
+      const { svc, row, notifications } = setup([{ zaloId: EMAIL_KEY }, { zaloId: emailLoginZaloId('b@example.com'), phone: PHONE, ...extra }]);
+      await rejectsWith(svc.linkVerifiedPhone('u1', PHONE), ConflictException, PHONE_LINKED_ELSEWHERE_CODE);
+      expect(row('u2').phone).toBe(PHONE);
+      expect(row('u1').phone).toBeNull();
+      expect(notifications.notifySafe).not.toHaveBeenCalled();
+    }
+  });
+
+  it('R63 M1: chủ kia vừa bị khoá giữa lúc kiểm và lúc ghi: không gỡ, không gắn, 409 PHONE_LINK_RETRY', async () => {
+    const { svc, hooks, row, events } = setup([{ zaloId: EMAIL_KEY }, { zaloId: emailLoginZaloId('b@example.com'), phone: PHONE }]);
+    hooks.beforeWrite = () => Object.assign(row('u2'), { isBlocked: true });
+    await rejectsWith(svc.linkVerifiedPhone('u1', PHONE), ConflictException, PHONE_LINK_RETRY_CODE);
+    expect(row('u2').phone).toBe(PHONE);
+    expect(row('u1').phone).toBeNull();
+    expect(events).toEqual([]);
+  });
+
+  it('R63 mục 4: đã gỡ số của tài khoản kia nhưng ghi số cho tài khoản này hụt (tab khác vừa đổi số): cả lượt quay lại, tài khoản kia giữ số, không sổ, không báo', async () => {
+    const { svc, user, hooks, row, events, notifications, vouchers } = setup([{ zaloId: EMAIL_KEY }, { zaloId: emailLoginZaloId('b@example.com'), phone: PHONE }]);
+    const realUpdate = user.updateMany.getMockImplementation()!;
+    let calls = 0;
+    user.updateMany.mockImplementation(async (args) => {
+      calls += 1;
+      // Lần ghi thứ hai là câu gắn số cho u1: tab khác của u1 vừa gõ số liên hệ khác.
+      if (calls === 2) hooks.beforeWrite = () => Object.assign(row('u1'), { phone: OTHER_PHONE });
+      return realUpdate(args);
+    });
+
+    await rejectsWith(svc.linkVerifiedPhone('u1', PHONE), ConflictException, PHONE_LINK_RETRY_CODE);
+
+    expect(row('u2').phone).toBe(PHONE);
+    expect(row('u1').phone).toBe(OTHER_PHONE);
+    expect(row('u1').phoneVerifiedAt).toBeNull();
+    expect(events).toEqual([]);
+    expect(notifications.notifySafe).not.toHaveBeenCalled();
+    expect(vouchers.grantWelcomeNow).not.toHaveBeenCalled();
   });
 
   it('tài khoản Zalo đã có số khác, hay Email đã có số khác đã xác minh: 409 PHONE_LINK_HAS_OTHER_PHONE, giữ số cũ', async () => {
