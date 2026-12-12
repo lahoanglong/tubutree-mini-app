@@ -277,7 +277,7 @@ const GUEST_CONFIRM_INFO: ExternalClaimPhoneConfirmInfo = { channel: null, requi
 export const GUEST_SUBJECT_PREFIX = 'guest:';
 export const guestSubject = (phone: string): string => `${GUEST_SUBJECT_PREFIX}${phone}`;
 export const GUEST_PHONE_MESSAGE = 'Số điện thoại chưa đúng. Bạn nhập đủ 10 số bắt đầu bằng 0, hoặc dạng +84 nhé.';
-const guestUserRow = (phone: string, staffPhone = false): UserRow => ({ id: guestSubject(phone), phone, phoneVerifiedAt: null, zaloId: null, isBlocked: false, role: staffPhone ? 'STAFF' : 'CUSTOMER' });
+export const guestUserRow = (phone: string, staffPhone = false): UserRow => ({ id: guestSubject(phone), phone, phoneVerifiedAt: null, zaloId: null, isBlocked: false, role: staffPhone ? 'STAFF' : 'CUSTOMER' });
 
 export const USER_SELECT = { id: true, phone: true, phoneVerifiedAt: true, zaloId: true, isBlocked: true, role: true } as const;
 
@@ -492,13 +492,13 @@ export class ExternalClaimService {
    * SĐT gõ trùng SĐT của tài khoản nhân viên/admin: coi là quét thử (nhân viên đăng xuất để thử màn khách vãng lai), không tạo claim, không giữ mã.
    * Khác lượt quét đăng nhập: ở đây chỉ có SĐT để nhận ra nhân viên.
    */
-  private async guestPhoneIsStaff(tx: Tx, phone: string): Promise<boolean> {
+  async guestPhoneIsStaff(tx: Tx, phone: string): Promise<boolean> {
     const s = await tx.user.findFirst({ where: { phone, role: { in: ['STAFF', 'ADMIN'] }, isBlocked: false }, select: { id: true } });
     return !!s;
   }
 
   /** Thành viên đủ điều kiện nhận điểm của SĐT này: SĐT đã xác minh qua Zalo, tài khoản thật, không khoá, không gộp, không phải nhân viên/admin. */
-  private async guestOwnerId(tx: Tx, phone: string): Promise<string | null> {
+  async guestOwnerId(tx: Tx, phone: string): Promise<string | null> {
     const m = await tx.user.findFirst({
       where: { phone, phoneVerifiedAt: { not: null }, isBlocked: false, mergedIntoId: null, role: 'CUSTOMER', zaloId: { not: null }, NOT: { zaloId: { startsWith: 'guest_' } } },
       select: { id: true },
@@ -510,7 +510,7 @@ export class ExternalClaimService {
    * Báo khách vãng lai sau khi nhập SĐT: có thành viên thì như khách đăng nhập (tin trong app + Zalo), chưa có thì chỉ gửi Zalo theo SĐT. Mọi
    * kênh nằm sau cờ sẵn có (`mss.external_points_zalo_enabled`, tin REVIEW còn `notify.review_notice_enabled`), cờ tắt thì không gửi gì.
    */
-  private async notifyGuestClaim(phone: string, ownerId: string | null, c: CreatedClaim): Promise<void> {
+  async notifyGuestClaim(phone: string, ownerId: string | null, c: CreatedClaim): Promise<void> {
     if (ownerId) return this.notifyPending(ownerId, c);
     try {
       if (c.state === 'REVIEW') {

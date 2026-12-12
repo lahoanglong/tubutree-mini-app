@@ -5,6 +5,7 @@ import { ExternalClaimService } from '../../src/modules/external-points/external
 import { ExternalClaimsAdminService } from '../../src/modules/external-points/external-claims-admin.service';
 import { applyStatusToClaim } from '../../src/modules/external-points/external-claim-status';
 import { releaseClaim, releaseDueClaims } from '../../src/modules/external-points/external-claim-release';
+import { linkScanClaimsByPhone } from '../../src/modules/external-points/external-scan-link';
 import { advisoryUserLock } from '../../src/modules/external-points/external-claim.service';
 import { externalPointsAttentionParts } from '../../src/modules/external-points/external-points-attention';
 
@@ -21,6 +22,7 @@ describe('Điểm đơn ngoài app: gắn đơn, duyệt, nhật ký, hoàn mộ
   let prisma: PrismaService;
   const restore: (() => Promise<void>)[] = [];
   const userIds: string[] = [];
+  const guestPhones: string[] = [];
   const orderIds: string[] = [];
   const notify = jest.fn(async () => undefined);
   const lookup = { lookupAndIngest: jest.fn(async () => false) };
@@ -39,9 +41,9 @@ describe('Điểm đơn ngoài app: gắn đơn, duyệt, nhật ký, hoàn mộ
   });
   afterAll(async () => {
     for (const r of restore.reverse()) await r();
-    const claimIds = (await prisma.externalPointsClaim.findMany({ where: { OR: [{ userId: { in: userIds } }, { externalOrderId: { in: orderIds } }] }, select: { id: true } })).map((c) => c.id);
+    const claimIds = (await prisma.externalPointsClaim.findMany({ where: { OR: [{ userId: { in: userIds } }, { orderPhone: { in: guestPhones } }, { externalOrderId: { in: orderIds } }] }, select: { id: true } })).map((c) => c.id);
     await prisma.externalClaimEvent.deleteMany({ where: { claimId: { in: claimIds } } });
-    await prisma.externalClaimAttempt.deleteMany({ where: { userId: { in: userIds } } });
+    await prisma.externalClaimAttempt.deleteMany({ where: { userId: { in: [...userIds, ...guestPhones.map((g) => `guest:${g}`)] } } });
     await prisma.externalPointsClaim.deleteMany({ where: { id: { in: claimIds } } });
     await prisma.externalOrder.deleteMany({ where: { id: { in: orderIds } } });
     await deleteItData(prisma, { userIds });
@@ -97,6 +99,23 @@ describe('Điểm đơn ngoài app: gắn đơn, duyệt, nhật ký, hoàn mộ
       expect(ev).toHaveLength(1);
       expect(ev[0]).toMatchObject({ action: 'ATTACH', actorId: ADMIN.id, toState: 'PENDING', userIdAfter: user.id });
       expect(ev[0]!.note).toContain('đối chiếu');
+    });
+    it('lượt của khách vãng lai (guest:<SĐT>): gắn được, claim chưa chủ mang SĐT, không lỗi khoá ngoại, chủ SĐT đăng nhập sau thì nhận claim', async () => {
+      const p = phone();
+      guestPhones.push(p);
+      const order = await mkOrder();
+      const attempt = await unmatchedAttempt(`guest:${p}`, order.code);
+      const res = await adm().attach(attempt.id, order.pancakeOrderId, STAFF, undefined);
+      expect(res.state).toBe('PENDING');
+      expect(await prisma.externalPointsClaim.findUniqueOrThrow({ where: { id: res.claimId } })).toMatchObject({ userId: null, kind: 'SCAN', state: 'PENDING', orderPhone: p });
+      expect(await prisma.externalClaimAttempt.findUniqueOrThrow({ where: { id: attempt.id } })).toMatchObject({ result: 'MATCHED', externalOrderId: order.id });
+      expect((await events(res.claimId))[0]).toMatchObject({ action: 'ATTACH', userIdAfter: null });
+      expect(notify).not.toHaveBeenCalled();
+      const member = await createUser(prisma, { phone: p, zaloId: `z_${randCode(10)}` });
+      userIds.push(member.id);
+      const linked = await linkScanClaimsByPhone(prisma, { config: cfg(), notifier: { notify } }, member);
+      expect(linked.linked).toBe(1);
+      expect((await prisma.externalPointsClaim.findUniqueOrThrow({ where: { id: res.claimId } })).userId).toBe(member.id);
     });
     it('mã trùng mã trên đơn: nhân viên CSKH gắn được không cần ghi chú', async () => {
       const user = await mkUser();
