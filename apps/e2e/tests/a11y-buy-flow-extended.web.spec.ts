@@ -65,7 +65,8 @@ async function openLogin(page: import('@playwright/test').Page, api: import('./s
   api.allowUnmocked('GET /me', 'POST /auth/refresh');
   api.post('/auth/email-otp/request', () => ({ email: 'khach@gmail.com', resendAfterSec: 60, expiresInSec: 600 }));
   await page.goto('/dang-nhap');
-  await page.getByRole('button', { name: 'Dùng email' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Đăng nhập' })).toBeVisible();
+  if ((await page.getByRole('button', { name: 'Đăng nhập với Zalo' }).count()) > 0) await page.getByRole('button', { name: 'Dùng email' }).click();
   await expect(page.locator('[data-testid="email-login"] input[type="email"]')).toBeVisible({ timeout: 30_000 });
 }
 
