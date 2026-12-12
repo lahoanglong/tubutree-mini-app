@@ -179,14 +179,15 @@ describe('/dang-nhap — mặt tiền trang', () => {
     expect(container.querySelectorAll('h1')).toHaveLength(1);
   });
 
-  it('(a) có voucher nhưng cờ máy chủ loginZaloFirst tắt: không hứa mã, nhưng thứ tự vẫn Zalo (nút chính) rồi liên kết Email', async () => {
+  it('(a) có voucher nhưng cờ máy chủ loginZaloFirst tắt: không hứa mã, Email là lối chính, Zalo chỉ là nút phụ', async () => {
     mocks.config.mockResolvedValue({ newCustomer: { welcomeVoucher: { amount: 70000, minOrder: 199000 } } });
     const { container } = mount(<LoginPage />);
     await flush();
     expect(container.querySelector('[data-testid="login-benefit"]')).toBeNull();
-    expect(container.querySelector('input[type="email"]')).toBeNull();
-    expect(byText(container, 'button', 'Dùng email')).not.toBeNull();
-    expect(byText(container, 'button', 'Đăng nhập với Zalo')!.className).toContain(ui.btnPrimary);
+    expect(container.querySelector('input[type="email"]')).not.toBeNull();
+    expect(byText(container, 'button', 'Dùng email')).toBeNull();
+    expect(byText(container, 'button', 'Nhận mã qua Email')!.className).toContain(ui.btnPrimary);
+    expect(byText(container, 'button', 'Đăng nhập với Zalo')!.className).not.toContain(ui.btnPrimary);
   });
 
   it('(b) cờ loginZaloFirst bật và có voucher: hứa mã gắn với Zalo, Zalo là nút chính đứng đầu, Email thu gọn', async () => {
@@ -571,7 +572,8 @@ describe('/dang-nhap — đăng nhập bằng mã gửi qua Email (w54-01)', () 
     await flush();
   }
 
-  it('Zalo là nút chính; Email là liên kết phụ, bấm mới ra form (nút gửi mã là nút chính của form)', async () => {
+  it('cờ loginZaloFirst bật: Zalo là nút chính; Email là liên kết phụ, bấm mới ra form (nút gửi mã là nút chính của form)', async () => {
+    mocks.config.mockResolvedValue({ loginZaloFirst: true });
     const { container } = mount(<LoginPage />);
     await flush();
     expect(emailInput(container)).toBeNull();
@@ -784,7 +786,7 @@ describe('/dang-nhap — Google chỉ hiện khi API có khoá', () => {
   });
 
   it('googleLoginConfigured=true: liên kết phụ "Dùng Google"; bấm thì ghi returnTo rồi rời sang Google, nút khoá trong lúc chuyển', async () => {
-    mocks.config.mockResolvedValue({ googleLoginConfigured: true });
+    mocks.config.mockResolvedValue({ googleLoginConfigured: true, loginZaloFirst: true });
     mocks.search = new URLSearchParams({ returnTo: '/gio-hang' });
     const { container } = mount(<LoginPage />);
     await flush();
@@ -799,7 +801,7 @@ describe('/dang-nhap — Google chỉ hiện khi API có khoá', () => {
   });
 });
 
-describe('/dang-nhap — thứ tự nút: Zalo > SĐT > Email, không phụ thuộc cờ loginZaloFirst (R50)', () => {
+describe('/dang-nhap — thứ tự nút: cờ loginZaloFirst bật thì Zalo > SĐT > Email, tắt thì Email trước (R55/C1)', () => {
   const emailInput = (c: HTMLElement) => c.querySelector<HTMLInputElement>('input[type="email"]');
   /** Thứ tự DOM của các khối đăng nhập: Zalo, Email (form hoặc liên kết "Dùng email"), Google. */
   const order = (c: HTMLElement) => {
@@ -814,14 +816,15 @@ describe('/dang-nhap — thứ tự nút: Zalo > SĐT > Email, không phụ thu�
       .map(([k]) => k);
   };
 
-  it('cờ TẮT, thiếu hay sai kiểu: vẫn Zalo (nút chính), Email, rồi Google; form Email chưa hiện', async () => {
+  it('cờ TẮT, thiếu hay sai kiểu: Email là lối chính (form mở sẵn), Zalo và Google chỉ là nút phụ bên dưới', async () => {
     for (const cfg of [{ googleLoginConfigured: true }, { googleLoginConfigured: true, loginZaloFirst: false }, { googleLoginConfigured: true, loginZaloFirst: 'true' }]) {
       mocks.config.mockResolvedValue(cfg);
       const { container, unmount } = render(<LoginPage />);
       await flush();
-      expect(order(container)).toEqual(['zalo', 'email', 'google']);
-      expect(byText(container, 'button', 'Đăng nhập với Zalo')!.className).toContain(ui.btnPrimary);
-      expect(emailInput(container)).toBeNull();
+      expect(order(container)).toEqual(['email', 'zalo', 'google']);
+      expect(byText(container, 'button', 'Đăng nhập với Zalo')!.className).not.toContain(ui.btnPrimary);
+      expect(byText(container, 'button', 'Nhận mã qua Email')!.className).toContain(ui.btnPrimary);
+      expect(emailInput(container)).not.toBeNull();
       unmount();
     }
   });

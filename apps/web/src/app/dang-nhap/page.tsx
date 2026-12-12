@@ -52,9 +52,9 @@ function LoginInner() {
   const googleOn = cfg?.googleLoginConfigured === true;
   const zaloOn = zaloLoginConfigured !== false && !zaloPending;
   const welcome = cfg?.newCustomer?.welcomeVoucher;
-  // Thứ tự cố định theo chủ: Zalo (nút chính) > SĐT nhận mã > Email (liên kết phụ cuối). Không phụ thuộc cờ loginZaloFirst; Zalo chưa duyệt
-  // (zalo_unavailable=1) hay chưa cấu hình thì zaloOn tắt và Email trở thành lối chính như trước.
-  const zaloFirst = zaloOn;
+  // Zalo chỉ là nút chính khi máy chủ bật `auth.login_zalo_first` (chủ bật sau khi Zalo duyệt đăng nhập web). Cờ tắt hoặc không có thì Email là lối chính
+  // như trước và Zalo vẫn là nút phụ; Zalo chưa cấu hình/chưa duyệt (zalo_unavailable=1) thì zaloOn tắt.
+  const zaloFirst = cfg?.loginZaloFirst === true && zaloOn;
   // Form SĐT chỉ khi máy chủ báo đã sẵn sàng gửi mã (PHONE_OTP_ENABLED + kênh); chưa xong thì không hiện, không hứa gì.
   const miniLive = cfg?.miniappLiveEnabled === true;
   const phoneOn = zaloFirst && cfg?.phoneLoginConfigured === true;
@@ -68,7 +68,7 @@ function LoginInner() {
   const support = supportQ.data ?? DEFAULT_SUPPORT;
   // Mã chào mừng chỉ cấp cho tài khoản Zalo (hoặc có SĐT); tài khoản Email mới không nhận (isRealUser). Lời hứa mã vẫn chờ cờ máy chủ loginZaloFirst (tắt có chủ ý khi Zalo web chưa duyệt) để Trang chủ và thanh toán cùng một tín hiệu.
   const benefit =
-    welcome && welcome.amount > 0 && cfg?.loginZaloFirst === true && zaloFirst
+    welcome && welcome.amount > 0 && zaloFirst
       ? 'Đăng nhập Zalo để nhận ưu đãi thành viên.'
       : null;
   const miniAppUrl = miniAppLink(returnTo);

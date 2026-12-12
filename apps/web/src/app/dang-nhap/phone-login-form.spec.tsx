@@ -138,14 +138,13 @@ describe('/dang-nhap — form SĐT sau cờ (TB-29)', () => {
     }
   });
 
-  it('cờ loginZaloFirst tắt nhưng máy chủ báo SĐT sẵn sàng: vẫn có form SĐT ngay dưới Zalo, Email vẫn là liên kết', async () => {
+  it('cờ loginZaloFirst tắt dù máy chủ báo SĐT sẵn sàng: không có form SĐT, Email là lối chính (Zalo chưa là nút chính)', async () => {
     mocks.config.mockResolvedValue({ googleLoginConfigured: true, phoneLoginConfigured: true });
     const { container } = mount(<LoginPage />);
     await flush();
-    expect(phoneInput(container)).not.toBeNull();
-    expect(byText(container, 'button', loginPhoneText.sendButton)).not.toBeNull();
-    expect(container.querySelector('input[type="email"]')).toBeNull();
-    expect(byText(container, 'button', 'Dùng email')).not.toBeNull();
+    expect(phoneInput(container)).toBeNull();
+    expect(container.querySelector('input[type="email"]')).not.toBeNull();
+    expect(byText(container, 'button', 'Đăng nhập với Zalo')!.className).not.toContain(ui.btnPrimary);
   });
 
   it('đủ điều kiện: Zalo, rồi form SĐT, rồi liên kết "Dùng email", Google xuống cuối', async () => {
