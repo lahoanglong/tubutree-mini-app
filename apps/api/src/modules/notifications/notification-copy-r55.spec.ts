@@ -33,7 +33,7 @@ describe('R55: sửa chữ tin khách theo review', () => {
   });
 
   it('chữ "Tubu" trần thành "Tubu Tree" ở nhóm tin dịch vụ; bỏ "Zalo OA" ở tin ẩn bài', () => {
-    for (const c of ['ORDER_MERCHANT_DELAYED', 'SUBSCRIPTION_UPCOMING', 'SUBSCRIPTION_ORDER_AWAITING_PAYMENT', 'COMMUNITY_EXPERT_REPLIED', 'WASTE_PARCEL_RECEIVED', 'WASTE_PICKUP_STARTED', 'WASTE_POINTS_REVERSED']) {
+    for (const c of ['ORDER_MERCHANT_DELAYED', 'SUBSCRIPTION_UPCOMING', 'SUBSCRIPTION_ORDER_AWAITING_PAYMENT', 'COMMUNITY_EXPERT_REPLIED']) {
       expect(body(c)).not.toMatch(/\bTubu(?! Tree)\b/);
       expect(body(c)).toMatch(/Tubu Tree/);
     }

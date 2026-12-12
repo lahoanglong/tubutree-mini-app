@@ -33,7 +33,7 @@ import { guestOrderMilestones } from '@/lib/guest-checkout/milestones';
 import { guestBankHref, guestTrackHref, hashTrackingKey, savedGuestOrderKey } from '@/lib/guest-checkout/keys';
 import { useGuestCartFlag } from '@/lib/guest-cart/flag';
 import { addReorderLines, saveGuestReorderNote, type GuestReorderNote } from '@/lib/guest-cart/reorder';
-import { GuestSupportLink } from '../guest-support-link';
+import { GuestReturnCancelNote, GuestSupportLink } from '../guest-support-link';
 
 function readCode(raw: string | undefined): string {
   try {

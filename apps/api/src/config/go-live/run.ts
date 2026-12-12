@@ -52,5 +52,7 @@ export async function runGoLiveCheck(opts: { env: Env; phase: GoLivePhase }, col
   } catch (err) {
     results.push(warn('Backup', 'backup.collect', 'Đọc được thông tin backup', `không kiểm được (${describeError(err)})`, 'Kiểm tay: `crontab -l | grep backup-db`, `rclone listremotes`, `ls -lh /var/backups/tubutree`.'));
   }
-  return results;
+  const order = new Map<string, number>();
+  for (const r of results) if (!order.has(r.group)) order.set(r.group, order.size);
+  return results.map((r, i) => ({ r, i })).sort((x, y) => order.get(x.r.group)! - order.get(y.r.group)! || x.i - y.i).map((x) => x.r);
 }

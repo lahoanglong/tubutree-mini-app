@@ -119,6 +119,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261207150200_tubu_w337_mss_payment_command_flag',
   // Chỉ UPDATE MỘT dòng system_configs (mô tả của khoá mss.admin_commands_enabled): không đổi schema, bảng nhỏ, image cũ không đọc mô tả.
   '20261207150300_tubu_w337_mss_admin_commands_description',
+  // R50/R55: UPDATE chữ mẫu tin khách theo code, chỉ khi còn đúng bản cũ (một dòng mỗi lệnh); không đổi schema, image cũ vẫn chạy.
+  '20261212120000_r50_customer_message_voice',
+  '20261212180000_r55_customer_message_copy_fixes',
 ];
 
 /**
@@ -851,6 +854,7 @@ export function evaluateDb(s: DbSnapshot, ctx: DbContext): CheckResult[] {
     ]),
     codCapCheck(s),
     sessionTimeoutsCheck(s, ctx.env),
+    ...configPart([loginPathCheck(s, ctx.env)]),
     ...configPart(gomdonToggleChecks(s, ctx.env)),
     ...part('membershipTiers', [membershipTierCheck(s, ctx.phase)]),
     ...part('dealerTiers', [dealerTierCheck(s)]),

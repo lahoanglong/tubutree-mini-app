@@ -146,11 +146,11 @@ describe('CouponsService.validateAndCompute — số câu SQL (R-82)', () => {
     ).rejects.toThrow('đăng nhập Zalo');
   });
 
-  it('thông tin khách từ giỏ: tài khoản Email có SĐT tự gõ chưa xác minh → vẫn đòi đăng nhập Zalo; SĐT đã xác minh → dùng được mã', async () => {
+  it('thông tin khách từ giỏ: tài khoản Email có SĐT tự gõ chưa xác minh → vẫn đòi xác minh số điện thoại; SĐT đã xác minh → dùng được mã', async () => {
     const { svc } = setup(coupon({ scope: 'PUBLIC', perUserLimit: 1 }));
     await expect(
       svc.validateAndCompute('SALE', 'u1', 100000, undefined, { phone: '0912345678', phoneVerifiedAt: null, zaloId: 'email_abc123' }),
-    ).rejects.toThrow('đăng nhập Zalo');
+    ).rejects.toThrow('Xác minh số điện thoại');
     await expect(
       svc.validateAndCompute('SALE', 'u1', 100000, undefined, { phone: '0912345678', phoneVerifiedAt: new Date(), zaloId: 'email_abc123', hasPriorOrder: false }),
     ).resolves.toBeDefined();
