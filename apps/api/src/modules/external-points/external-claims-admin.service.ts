@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { claimNoticeKey } from './claim-notice-key';
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, type ExternalClaimState } from '@prisma/client';
@@ -151,9 +151,12 @@ export interface AdminClaimListQuery {
 const phoneOfSubject = (userId: string, memberPhone: string | null | undefined): string | null | undefined =>
   userId.startsWith(GUEST_SUBJECT_PREFIX) ? userId.slice(GUEST_SUBJECT_PREFIX.length) : memberPhone;
 
+// Khoá ngẫu nhiên theo tiến trình: băm không khoá dò ngược ra SĐT được (chỉ ~10^9 số). Web chỉ cần id ổn định trong một phản hồi.
+const GUEST_ID_KEY = randomBytes(32);
+
 /** Id khách trả cho admin: khách vãng lai không lộ SĐT đủ trong id; dùng băm ngắn, ổn định giữa các dòng để web vẫn gom và so được. */
 const publicSubjectId = (userId: string): string =>
-  userId.startsWith(GUEST_SUBJECT_PREFIX) ? `guest#${createHash('sha256').update(userId.slice(GUEST_SUBJECT_PREFIX.length)).digest('hex').slice(0, 12)}` : userId;
+  userId.startsWith(GUEST_SUBJECT_PREFIX) ? `guest#${createHmac('sha256', GUEST_ID_KEY).update(userId.slice(GUEST_SUBJECT_PREFIX.length)).digest('hex').slice(0, 12)}` : userId;
 
 @Injectable()
 export class ExternalClaimsAdminService {
