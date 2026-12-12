@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import type { ExternalClaimFunnel, ExternalClaimFunnelPeriod } from '@tubutree/shared-types';
 import type { PrismaService } from '../../prisma/prisma.service';
 import { GMV_ORDER_SQL } from '../admin/admin-revenue';
-import { NO_PHONE_REVIEW_REASON, PHONE_CONFIRM_WEAK_REVIEW_REASON, PHONE_MISMATCH_REVIEW_REASON } from './external-claim.rules';
+import { NO_PHONE_REVIEW_REASON, PHONE_CONFIRM_WEAK_MARK, PHONE_MISMATCH_REVIEW_REASON } from './external-claim.rules';
 
 export const FUNNEL_PERIODS = ['7d', '30d', '90d'] as const satisfies readonly ExternalClaimFunnelPeriod[];
 
@@ -123,16 +123,16 @@ export async function loadExternalClaimFunnel(
                WHERE c.state = 'REVIEW' AND strpos(COALESCE(c."reviewReason", ''), ${NO_PHONE_REVIEW_REASON}) > 0
              ) AS no_phone_waiting,
              count(*) FILTER (
-               WHERE strpos(COALESCE(c."reviewReason", ''), ${PHONE_CONFIRM_WEAK_REVIEW_REASON}) > 0
+               WHERE strpos(COALESCE(c."reviewReason", ''), ${PHONE_CONFIRM_WEAK_MARK}) > 0
                   OR EXISTS (
                     SELECT 1 FROM "external_claim_events" ev
                      WHERE ev."claimId" = c.id
                        AND ev."toState" = 'REVIEW'
-                       AND strpos(COALESCE(ev.note, ''), ${PHONE_CONFIRM_WEAK_REVIEW_REASON}) > 0
+                       AND strpos(COALESCE(ev.note, ''), ${PHONE_CONFIRM_WEAK_MARK}) > 0
                   )
              ) AS weak_review,
              count(*) FILTER (
-               WHERE c.state = 'REVIEW' AND strpos(COALESCE(c."reviewReason", ''), ${PHONE_CONFIRM_WEAK_REVIEW_REASON}) > 0
+               WHERE c.state = 'REVIEW' AND strpos(COALESCE(c."reviewReason", ''), ${PHONE_CONFIRM_WEAK_MARK}) > 0
              ) AS weak_waiting
         FROM "external_points_claims" c
        WHERE c.kind = 'SCAN'

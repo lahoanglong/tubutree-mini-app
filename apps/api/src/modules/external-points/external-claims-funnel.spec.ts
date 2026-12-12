@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { ExternalClaimFunnel, ExternalClaimFunnelPeriod } from '@tubutree/shared-types';
-import { NO_PHONE_REVIEW_REASON, PHONE_CONFIRM_WEAK_REVIEW_REASON, PHONE_MISMATCH_REVIEW_REASON } from './external-claim.rules';
+import { NO_PHONE_REVIEW_REASON, PHONE_CONFIRM_WEAK_MARK, PHONE_MISMATCH_REVIEW_REASON } from './external-claim.rules';
 import { ExternalClaimFunnelCache, FUNNEL_CACHE_TTL_MS, FUNNEL_PERIODS, funnelRange, isFunnelPeriod, loadExternalClaimFunnel } from './external-claims-funnel';
 
 const NOW = new Date('2026-11-27T05:00:00.000Z');
@@ -108,7 +108,7 @@ describe('loadExternalClaimFunnel', () => {
     expect(text).toContain('AS no_phone_review');
     expect(text).toContain("c.state = 'REVIEW' AND strpos");
     // W68 "Xác nhận yếu": cùng cách đếm, với đúng câu lý do của luật W66 (cột, sổ sự kiện, đang chờ).
-    expect(values.filter((v) => v === PHONE_CONFIRM_WEAK_REVIEW_REASON)).toHaveLength(3);
+    expect(values.filter((v) => v === PHONE_CONFIRM_WEAK_MARK)).toHaveLength(3);
     expect(text).toContain('AS weak_review');
     expect(text).toContain('AS weak_waiting');
     expect(values).toContain(new Date(NOW.getTime() - 90 * DAY_MS).toISOString());
