@@ -14,24 +14,12 @@ import {
 } from '@tubutree/app-core/flower-zone';
 import './flower-zone.css';
 
-/** Nháp lưu trên máy khách (sessionStorage) để bước thanh toán đọc lại; đóng tab là mất. */
-export const FLOWER_DRAFT_KEY = 'tubu.flower.draft';
+import { FLOWER_DRAFT_KEY } from './flower-draft';
+
+export { FLOWER_DRAFT_KEY, readFlowerDraft } from './flower-draft';
 
 const vnTodayIso = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
 const vnMaxIso = () => new Date(Date.now() + 7 * 3_600_000 + FLOWER_MAX_DAYS_AHEAD * 86_400_000).toISOString().slice(0, 10);
-
-/** Nháp đã lưu ở trang khu hoa (hoặc lần nhập trước), để thanh toán điền sẵn. Hỏng hoặc không có thì rỗng. */
-export function readFlowerDraft(): FlowerOrderInput {
-  try {
-    const raw = window.sessionStorage.getItem(FLOWER_DRAFT_KEY);
-    const v = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
-    if (!v || typeof v !== 'object') return {};
-    const str = (x: unknown) => (typeof x === 'string' ? x : '');
-    return { cardMessage: str(v.cardMessage), recipientName: str(v.recipientName), recipientPhone: str(v.recipientPhone), deliverySlot: str(v.deliverySlot), deliveryDate: str(v.deliveryDate), photoBeforeDelivery: v.photoBeforeDelivery === true };
-  } catch {
-    return {};
-  }
-}
 
 interface FlowerOrderFieldsProps {
   /** `draft`: trang khu hoa, có nút lưu nháp. `checkout`: nằm trong thanh toán, báo giá trị lên cha, không nút riêng. */

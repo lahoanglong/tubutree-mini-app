@@ -16,7 +16,7 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { couponNotAppliedNotice } from '@tubutree/app-core/commerce/coupon-notice';
 import { pickerRows } from '@tubutree/app-core/commerce/voucher-picker';
 import { serverNow } from '@tubutree/app-core/server-clock';
-import { BottomSheet } from '@/components/mini/bottom-sheet';
+import { BottomSheetLazy as BottomSheet } from '@/components/mini/bottom-sheet-lazy';
 import { Button } from '@/components/mini/button';
 import { Skeleton } from '@/components/mini/skeleton';
 import { ErrorState } from '@/components/ui/error-state';

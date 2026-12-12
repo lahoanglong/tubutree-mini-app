@@ -108,7 +108,7 @@ import { pushOrBack } from '@/lib/nav-depth';
 import { CheckMark, miniCheckbox, miniCheckboxGutter, miniCheckboxWrap, miniRadio, miniRadioGutter, mini } from '@/components/order-mobile/mobile-ui';
 import { GIFT_WRAP_COPY, giftWrapBody } from '@tubutree/app-core/gift-wrap-copy';
 import { validateFlowerOrder, type FlowerOrderInput } from '@tubutree/app-core/flower-zone';
-import { FLOWER_DRAFT_KEY, FlowerOrderFields, readFlowerDraft } from '@/components/flower/flower-order-fields';
+import { FLOWER_DRAFT_KEY, readFlowerDraft } from '@/components/flower/flower-draft';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/mini/empty-state';
 import { CART_EMPTY } from '@tubutree/app-core/cart-copy';
@@ -118,6 +118,12 @@ import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
 // Form đặt hàng không đăng nhập chỉ hiện cho khách chưa đăng nhập khi cờ web.guest_checkout_enabled bật: tách khỏi JS tải lần đầu của trang
 // (khách đã đăng nhập không bao giờ cần). Khung chờ là RouteSkeleton như lúc chờ phiên đăng nhập và chờ cấu hình.
+// Ô giao hoa chỉ hiện khi giỏ có hoa: tải riêng để khỏi nằm trong JS tải đầu của mọi đơn.
+const FlowerOrderFields = dynamic(() => import('@/components/flower/flower-order-fields').then((m) => m.FlowerOrderFields), {
+  ssr: false,
+  loading: () => <div aria-hidden="true" className="h-52" />,
+});
+
 const GuestCheckout = dynamic(() => import('@/components/checkout/guest-checkout').then((m) => m.GuestCheckout), {
   ssr: false,
   loading: () => <AuthLoading />,

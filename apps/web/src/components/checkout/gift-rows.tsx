@@ -5,7 +5,7 @@ import type { GiftTrialSummaryDTO } from '@tubutree/shared-types';
 import { giftTrialRowView, giftTrialSheetView, type GiftTrialSheetOption } from '@tubutree/app-core/commerce/gift-trial';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { Text } from '@/components/mini';
-import { BottomSheet } from '@/components/mini/bottom-sheet';
+import { BottomSheetLazy as BottomSheet } from '@/components/mini/bottom-sheet-lazy';
 import { miniRadio, miniRadioGutter } from '@/components/order-mobile/mobile-ui';
 
 /** Dòng chỉ đọc ở Giỏ: quà tự thêm ở bước thanh toán; chọn "Để đơn sau" chỉ có ở Thanh toán. */
