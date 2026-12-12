@@ -116,7 +116,7 @@ function checklistOf(zones: readonly ('food' | 'flower')[]): string[] {
   if (zones.includes('flower')) {
     out.push('Hoa La Vie Est Belle: Chỉ giao TP.HCM, hỗ trợ giao hoả tốc trong ngày (2-4 giờ), lời chúc và SĐT người nhận. Kiểm /hoa-tuoi và đặt thử một đơn hoa tới địa chỉ TP.HCM.');
   }
-  out.push('Món của gian hàng thử nghiệm tạo ra ở trạng thái TẮT (isActive false): sau khi cờ khu và isPublished đã bật, chạy `storefront-pilot-seed --apply --activate` để kích hoạt món (nếu chưa, khu bật mà chưa có món).');
+  out.push('Món của gian hàng thử nghiệm tạo ra ở trạng thái TẮT (isActive false): kích hoạt món bằng `storefront-pilot-seed --apply --activate` TRƯỚC lệnh này (kế hoạch chặn khi chưa có món đang bán). `--activate` đòi `zones.enabled` true và `catalog.zone_storefronts` có mã gian hàng (cờ công khai của khu còn tắt), để món không lộ ra danh sách chung.');
   out.push('Sau khi bật: mở Trang chủ (lưới 8 icon và kệ Thực phẩm/Hoa hiện), thêm một món vào giỏ, kiểm giỏ tách nhóm theo nơi giao, chặn địa chỉ ngoài TP.HCM nếu đã có hàng rào địa lý.');
   out.push('Có sự cố: chạy kế hoạch khôi phục (đảo ngược từng khoá) ngay, rồi báo coordinator.');
   return out;

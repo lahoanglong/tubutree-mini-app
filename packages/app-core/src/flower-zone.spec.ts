@@ -143,3 +143,41 @@ describe('đơn hoa: ghi chú và dữ liệu lưu', () => {
     }
   });
 });
+
+describe('flower-zone: hoả tốc trong ngày ngoài khung 08:00–20:00 (R43, giờ Việt Nam)', () => {
+  const TODAY = '2026-12-12';
+  const at = (hhmm: string) => new Date(`${TODAY}T${hhmm}:00+07:00`);
+  const order = (slot: string, date = TODAY) => ({ ...GOOD, deliverySlot: slot, deliveryDate: date });
+
+  it('sau 20:00 (20:30): hôm nay không còn khung nào, câu báo đúng; ngày mai vẫn đặt được mọi khung', () => {
+    for (const slot of FLOWER_DELIVERY_SLOTS) {
+      const r = validateFlowerOrder(order(slot), at('20:30'));
+      expect(r).toMatchObject({ ok: false, errors: { deliverySlot: 'Khung giờ này đã qua hoặc không đủ thời gian chuẩn bị. Chọn khung muộn hơn hoặc ngày khác.' } });
+      expect(flowerSlotAvailable(TODAY, slot, at('20:30'))).toBe(false);
+      expect(validateFlowerOrder(order(slot, '2026-12-13'), at('20:30')).ok).toBe(true);
+    }
+  });
+
+  it('trước 08:00 (07:30): khung 08:00–10:00 hôm nay không kịp (cần 2 giờ chuẩn bị), khung 10:00–12:00 trở đi được', () => {
+    expect(validateFlowerOrder(order('08:00-10:00'), at('07:30')).ok).toBe(false);
+    expect(validateFlowerOrder(order('10:00-12:00'), at('07:30')).ok).toBe(true);
+  });
+
+  it('đúng mốc 2 giờ: 08:00 đặt khung 10:00 được, 08:01 thì không', () => {
+    expect(validateFlowerOrder(order('10:00-12:00'), at('08:00')).ok).toBe(true);
+    expect(validateFlowerOrder(order('10:00-12:00'), at('08:01')).ok).toBe(false);
+  });
+
+  it('khung cuối 18:00–20:00 hôm nay chỉ còn khi đặt không muộn hơn 16:00', () => {
+    expect(validateFlowerOrder(order('18:00-20:00'), at('16:00')).ok).toBe(true);
+    expect(validateFlowerOrder(order('18:00-20:00'), at('16:01')).ok).toBe(false);
+  });
+
+  it('múi giờ máy không đổi kết quả: 20:30 giờ VN (13:30Z) là sau khung dù máy ở UTC', () => {
+    expect(validateFlowerOrder(order('18:00-20:00'), new Date('2026-12-12T13:30:00Z')).ok).toBe(false);
+  });
+
+  it('đặt ngày hôm qua (giờ VN) bị từ chối, không phải lỗi khung giờ', () => {
+    expect(validateFlowerOrder(order('10:00-12:00', '2026-12-11'), at('09:00'))).toMatchObject({ ok: false, errors: { deliveryDate: 'Ngày giao không được ở quá khứ.' } });
+  });
+});
