@@ -26,9 +26,11 @@ function isCurrentPeriodCall(a: unknown[]): boolean {
 }
 
 function makeConfig(values: Record<string, unknown> = {}): SystemConfigService {
+  // Cờ win-back mặc định tắt trong mã; các test cũ của cron win-back chạy với cờ bật, test cờ tắt đặt false rõ ràng.
+  const all: Record<string, unknown> = { 'vouchers.winback_enabled': true, ...values };
   return {
     get: async <T>(key: string, fallback?: T): Promise<T> =>
-      (key in values ? values[key] : fallback) as T,
+      (key in all ? all[key] : fallback) as T,
   } as unknown as SystemConfigService;
 }
 
@@ -967,6 +969,23 @@ describe('VouchersService — lịch giờ VN, độc lập TZ host (C-026)', ()
     }
     const data = ((prisma as unknown as { coupon: { create: jest.Mock } }).coupon.create).mock.calls[0][0].data;
     expect(data.scopeMeta.reason).toBe('BIRTHDAY-2026-1');
+  });
+
+  it('R53: cờ vouchers.winback_enabled tắt (mặc định, chưa có dòng DB) → winbackVouchers không truy vấn, không cấp mã', async () => {
+    for (const cfg of [{ 'vouchers.winback_enabled': false }, { 'vouchers.winback_enabled': 'true' }]) {
+      const queryRaw = jest.fn().mockResolvedValue([{ userId: 'u1' }]);
+      const create = jest.fn().mockResolvedValue({});
+      const prisma = { $queryRaw: queryRaw, coupon: { findUnique: jest.fn().mockResolvedValue(null), create } } as unknown as PrismaService;
+      const svc = new VouchersService(prisma, makeConfig(cfg), mockNotifier());
+      await svc.winbackVouchers();
+      expect(queryRaw).not.toHaveBeenCalled();
+      expect(create).not.toHaveBeenCalled();
+    }
+    // Không có dòng nào (mặc định trong mã) cũng là tắt.
+    const bare = { get: async <T>(_k: string, fb?: T) => fb as T } as unknown as SystemConfigService;
+    const queryRaw = jest.fn().mockResolvedValue([]);
+    await new VouchersService({ $queryRaw: queryRaw } as unknown as PrismaService, bare, mockNotifier()).winbackVouchers();
+    expect(queryRaw).not.toHaveBeenCalled();
   });
 
   it('winbackVouchers lúc 02:00 ngày 1/10 giờ VN → khoá theo tháng VN (2026-10), không phải 2026-09', async () => {

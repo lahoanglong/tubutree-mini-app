@@ -11,7 +11,7 @@ jest.mock('../../common/cron-leader/run-exclusive');
  * W264: cron voucher tự động quanh sale 12.12 (giờ VN, UTC+7). 01:00 VN 12/12 = 2026-12-11T18:00:00Z.
  * Cron chạy theo giờ VN (timeZone Asia/Ho_Chi_Minh); lọc ngày/tháng/kỳ trong thân hàm phải theo lịch VN chứ không theo TZ process.
  */
-const config = { get: async <T>(_k: string, fb?: T) => fb as T } as unknown as SystemConfigService;
+const config = { get: async <T>(k: string, fb?: T) => (k === 'vouchers.winback_enabled' ? (true as unknown as T) : (fb as T)) } as unknown as SystemConfigService;
 const notifier = () => {
   const fn = jest.fn().mockResolvedValue(true);
   return { notify: fn, notifySafe: fn } as unknown as NotificationsService & { notify: jest.Mock };

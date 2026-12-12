@@ -705,6 +705,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Tin nhắc qua Zalo gửi như trước, không giới hạn số tin mỗi ngày (vẫn giữ trần 2 tin khuyến mãi mỗi tháng).',
   },
   {
+    key: 'vouchers.winback_enabled',
+    label: 'Mã win-back cho khách lâu không mua',
+    description: 'Mỗi ngày lúc 2 giờ sáng, khách đã mua nhưng hơn 60 ngày chưa đặt đơn nhận một mã giảm giá cá nhân (mặc định 50.000đ, 21 ngày, mỗi tháng một lần). Không ảnh hưởng mã chào mừng cho khách mới.',
+    fallback: false,
+    onWarning: 'Từ 2 giờ sáng hôm sau, khách lâu không mua nhận mã và tin báo mã. Mức giảm và số ngày chỉnh ở Cấu hình (voucher.winback_amount, voucher.winback_days).',
+    offWarning: 'Không gửi thêm mã win-back. Mã đã gửi vẫn dùng được tới hết hạn.',
+  },
+  {
     key: 'notify.order_email_fallback_enabled',
     label: 'Email xác nhận đơn khi Zalo không tới',
     description:

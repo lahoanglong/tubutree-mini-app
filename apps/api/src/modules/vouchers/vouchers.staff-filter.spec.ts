@@ -9,7 +9,7 @@ jest.mock('../../common/cron-leader/run-exclusive');
  * P-T2-703 / C-T-VOUCHER-STAFF-2: voucher sinh nhật, win-back, cột mốc không cấp cho nhân viên (STAFF, ADMIN); CTV (AFFILIATE) và đại lý (DEALER)
  * vẫn là khách mua hàng nên vẫn được cấp. REAL_USER_SQL chỉ lọc zaloId/SĐT nên ADMIN/STAFF có zaloId lọt vào.
  */
-const config = { get: async <T>(_k: string, fb?: T) => fb as T } as unknown as SystemConfigService;
+const config = { get: async <T>(k: string, fb?: T) => (k === 'vouchers.winback_enabled' ? (true as unknown as T) : (fb as T)) } as unknown as SystemConfigService;
 
 function setup() {
   const queryRaw = jest.fn().mockResolvedValue([]);
