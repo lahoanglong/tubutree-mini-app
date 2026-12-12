@@ -38,3 +38,26 @@ export type PhoneOtpErrorCode =
   | 'PHONE_LOGIN_UNAVAILABLE'
   | 'PHONE_LOGIN_NOT_ALLOWED'
   | 'PHONE_IN_USE_UNVERIFIED';
+
+/** POST /auth/phone-link/request (tubu-r60): cần đăng nhập, cùng thân và phản hồi như xin mã đăng nhập. */
+export type PhoneLinkRequestBody = PhoneOtpRequestBody;
+
+/** POST /auth/phone-link/verify: gắn số vào tài khoản đang đăng nhập. */
+export interface PhoneLinkVerifyBody {
+  phone: string;
+  /** Đúng 6 chữ số. */
+  code: string;
+}
+
+/** LINKED: vừa gắn. ALREADY_LINKED: tài khoản đã mang đúng số này (bấm lại, hai tab). */
+export type PhoneLinkOutcome = 'LINKED' | 'ALREADY_LINKED';
+
+export type PhoneLinkErrorCode =
+  | 'PHONE_LINK_OFF'
+  | 'PHONE_LINK_WEB_ONLY'
+  | 'PHONE_LINK_UNAVAILABLE'
+  | 'PHONE_LINKED_ELSEWHERE'
+  | 'PHONE_LINK_HAS_OTHER_PHONE'
+  | 'PHONE_LINK_NOT_ALLOWED'
+  | 'PHONE_LINK_RETRY'
+  | 'PHONE_ALREADY_LINKED';

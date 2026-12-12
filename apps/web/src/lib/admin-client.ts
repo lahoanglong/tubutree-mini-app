@@ -2782,7 +2782,9 @@ export interface AdminUserEvent {
     | 'SESSIONS_REVOKED'
     | 'ZALO_LINKED'
     | 'ZALO_LINK_CONFLICT'
-    | 'ACCOUNT_MERGED';
+    | 'ACCOUNT_MERGED'
+    | 'PHONE_LINKED'
+    | 'PHONE_LINK_CONFLICT';
   fromValue: string | null;
   toValue: string | null;
   reason: string | null;

@@ -13,6 +13,7 @@ import { errorCode } from '@tubutree/app-core/api/error-status';
 import { buyTree } from '@tubutree/app-core/api/game';
 import { WASTE_QUERY_KEYS, WASTE_REDEEM_INVALIDATE_KEYS } from '@tubutree/app-core/api/waste';
 import { loyaltyPreviewQuery, loyaltyQuery, rewardsQuery } from '@tubutree/app-core/queries/loyalty';
+import { meQuery } from '@tubutree/app-core/queries/account';
 import { guestPreviewCopy, previewAsCatalog } from '@tubutree/app-core/guest-preview';
 import { couponUseCopy } from '@tubutree/app-core/coupon-use';
 import {
@@ -45,6 +46,9 @@ import { usePublicConfig } from '@/lib/use-public-config';
 import { ui } from '@/lib/guest-ui';
 import { AuthLoading, SessionUnavailable } from '@/components/login-required';
 import { GuestLoginLink } from '@/components/loyalty/guest-tiers';
+import { PhoneLinkCard } from '@/components/account/phone-link-card';
+import { canLinkPhone, phoneLinkCopy } from '@/lib/phone-link';
+import { formatPhoneDisplay } from '@/lib/phone-display';
 import { ClaimPointInfo } from '@/components/loyalty/claim-point';
 import { Badge } from '@/components/ui/badge';
 import { ErrorState } from '@/components/ui/error-state';
@@ -372,6 +376,9 @@ function RewardsBody() {
   const rewardsQ = useQuery(rewardsQuery(coreHttp));
   const loyaltyQ = useQuery(loyaltyQuery(coreHttp));
   const cfg = usePublicConfig();
+  // Ô gắn số bằng mã (tubu-r60) chỉ cần hồ sơ khi máy chủ mở tính năng.
+  const meQ = useQuery({ ...meQuery(coreHttp), enabled: cfg.phoneLinkEnabled === true });
+  const [linkedPhone, setLinkedPhone] = useState<string | null>(null);
   const [tab, setTab] = useShallowTab(REWARD_TAB_KEYS, REWARD_TABS[0].key, 'kind');
   const [confirmReward, setConfirmReward] = useState<RewardItemDTO | null>(null);
   const [posting, setPosting] = useState(false);
@@ -387,6 +394,8 @@ function RewardsBody() {
   const kinds: readonly string[] = REWARD_TABS.find((t) => t.key === tab)?.kinds ?? [];
   const shown = orderRewards(c.rewards.filter((r) => kinds.includes(r.kind)), c);
   const showPhoneBanner = c.phoneVerified === false && shown.some(isWarehousePickup);
+  // Thay nút mở Mini App bằng ô gắn số ngay tại đây: một lối xác minh.
+  const phoneLinkOpen = canLinkPhone(meQ.data, cfg.phoneLinkEnabled);
   const total = pointsSummary(c).total;
   const rulesNote = cfg.isLoaded ? pointsRulesNote(cfg.loyalty) : null;
   const lockedNote = loyaltyQ.data ? lockedPointsNote(loyaltyQ.data) : null;
@@ -441,10 +450,19 @@ function RewardsBody() {
       {showPhoneBanner && (
         <div ref={verifyBannerRef} data-testid="rewards-phone-verify-banner" className={`space-y-3 p-4 ${ui.card}`}>
           <p className="text-sm font-semibold text-stone-900">{rewardPhoneVerifyCopy.notice}</p>
-          <a href={miniAppPathLink('/rewards')} className={`${miniBtnSecondary} w-full sm:w-auto`}>
-            {rewardPhoneVerifyCopy.webCta}
-          </a>
+          {phoneLinkOpen ? (
+            <PhoneLinkCard embedded initialPhone={meQ.data?.phone} captchaSiteKey={cfg.turnstileSiteKey} onLinked={setLinkedPhone} />
+          ) : (
+            <a href={miniAppPathLink('/rewards')} className={`${miniBtnSecondary} w-full sm:w-auto`}>
+              {rewardPhoneVerifyCopy.webCta}
+            </a>
+          )}
         </div>
+      )}
+      {linkedPhone && !showPhoneBanner && (
+        <p role="status" data-testid="rewards-phone-linked" className="text-sm font-medium text-success-fg">
+          {phoneLinkCopy.linked(formatPhoneDisplay(linkedPhone) || linkedPhone)}
+        </p>
       )}
       {shown.length === 0 ? (
         <p className="text-sm text-stone-700">Chưa có quà trong mục này</p>

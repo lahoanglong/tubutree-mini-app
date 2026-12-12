@@ -100,6 +100,10 @@ function EventLine({ e }: { e: AdminUserEvent }) {
                 ? 'Gắn Zalo bị từ chối: Zalo thuộc tài khoản khác'
               : e.kind === 'ACCOUNT_MERGED'
                 ? 'Admin gộp tài khoản'
+              : e.kind === 'PHONE_LINKED'
+                ? `Khách tự gắn số điện thoại bằng mã${e.toValue ? ` (${e.toValue})` : ''}`
+              : e.kind === 'PHONE_LINK_CONFLICT'
+                ? 'Gắn số điện thoại bị từ chối: số thuộc tài khoản khác'
               : e.kind === 'BLOCK'
                 ? 'Khoá tài khoản'
                 : 'Mở khoá';

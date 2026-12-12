@@ -240,6 +240,36 @@ describe('/tai-khoan/ho-so — các ô nhập', () => {
   });
 });
 
+describe('/tai-khoan/ho-so — ô gắn số điện thoại bằng mã (tubu-r60)', () => {
+  const EMAIL_ME = { ...ME, zaloId: 'email_3f9a', phone: null, phoneVerified: false };
+  const routes = (cfg: Record<string, unknown>) => (path: string) => Promise.resolve(path === '/me' ? EMAIL_ME : path.startsWith('/config') ? cfg : ME);
+
+  it('cờ bật: ô gắn số thay ô SĐT liên hệ tự gõ (một lối xác minh), trang vẫn chỉ một form', async () => {
+    mocks.get.mockImplementation(routes({ phoneLinkEnabled: true }));
+    const { container } = await mount();
+    expect(container.querySelector('[data-testid="phone-link-card"]')).not.toBeNull();
+    expect(container.textContent).not.toContain('Số điện thoại liên hệ');
+    expect(container.querySelectorAll('form')).toHaveLength(1);
+  });
+
+  it('cờ tắt hay API cũ chưa trả: giữ nguyên ô SĐT liên hệ, không có ô gắn số', async () => {
+    for (const cfg of [{ phoneLinkEnabled: false }, {}]) {
+      mocks.get.mockImplementation(routes(cfg));
+      const { container } = await mount();
+      expect(container.querySelector('[data-testid="phone-link-card"]')).toBeNull();
+      expect(field(container, 'Số điện thoại liên hệ')).toBeDefined();
+      mounted.forEach((m) => m.unmount());
+      mounted = [];
+    }
+  });
+
+  it('tài khoản đã có số xác minh: không gọi cấu hình công khai', async () => {
+    mocks.get.mockResolvedValue({ ...EMAIL_ME, phone: '0912345678', phoneVerified: true });
+    await mount();
+    expect(mocks.get.mock.calls.map((c) => c[0])).toEqual(['/me']);
+  });
+});
+
 describe('/tai-khoan/ho-so — lưu (PATCH /me)', () => {
   it.each(['', '   ', '\u200b '])('xoá trắng họ tên (%j) rồi bấm Lưu: báo lỗi ở ô, aria-invalid, khoá nút, không gọi API, không báo thành công', async (blank) => {
     const { container } = await mount();
