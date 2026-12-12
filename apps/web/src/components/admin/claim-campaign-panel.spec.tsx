@@ -60,6 +60,21 @@ describe('ClaimCampaignPanel — đợt thẻ hộp hàng sàn (D2-03)', () => {
     expect(r.container.textContent).toContain('Chưa có lô nào.');
   });
 
+  it('R53b: Mini App chưa Live → cảnh báo link thẻ trỏ về web, không còn cảnh báo "Chưa đặt link Mini App", link mẫu là /quet-ma', async () => {
+    const { r } = mount({ '/admin/coupon-batches/claim-url-base': { body: { claimUrlBase: 'https://tubutree.com', miniappLive: false } }, '/admin/coupon-batches': { body: [] } });
+    await flush();
+    expect(r.container.querySelector('[data-testid="claim-web-mode"]')?.textContent).toContain('chưa Live trên Zalo');
+    expect(r.container.textContent).not.toContain('Chưa đặt link Mini App');
+    expect(r.container.querySelector('[data-testid="link-preview"]')?.textContent).toContain('https://tubutree.com/quet-ma?');
+    expect(r.container.querySelector('[data-testid="link-preview"]')?.textContent).not.toContain('zalo.me');
+  });
+
+  it('R53b: Mini App đã Live → không có cảnh báo web', async () => {
+    const { r } = mount({ '/admin/coupon-batches/claim-url-base': { body: { claimUrlBase: 'https://zalo.me/s/1', miniappLive: true } }, '/admin/coupon-batches': { body: [] } });
+    await flush();
+    expect(r.container.querySelector('[data-testid="claim-web-mode"]')).toBeNull();
+  });
+
   it('tạo lô: gửi đúng cấu hình (tiền tố HOA, chỉ khách mới mặc định bật) rồi tải CSV mã + link', async () => {
     const created = {
       batch: 'SHOPEE11',
@@ -404,6 +419,7 @@ describe('ClaimCampaignPanel — đợt thẻ hộp hàng sàn (D2-03)', () => {
     expect(offerLabel({ type: 'PERCENT', value: 10, maxDiscount: 50000, minOrder: null })).toBe('Giảm 10%, tối đa 50.000đ');
     expect(offerLabel({ type: 'FREESHIP', value: 0, minOrder: 150000 })).toBe('Miễn phí ship · đơn từ 150.000đ');
     expect(claimLink('https://zalo.me/s/1//', 'A-B')).toBe('https://zalo.me/s/1/?claim=A-B');
+    expect(claimLink('https://tubutree.com', 'A-B', { page: 'scan' })).toBe('https://tubutree.com/quet-ma?claim=A-B');
     expect(generateClaimCodesCsv([{ code: '=EVIL', url: 'u' }])).toBe("code,url\r\n'=EVIL,u");
   });
 });

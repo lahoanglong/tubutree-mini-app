@@ -1,6 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { MINIAPP_LIVE_KEY } from '../system-config/miniapp-live';
+import { TENANT_ROOT_DOMAIN } from '../../common/cors';
 import { CARD_VARIATION_SELECT } from '../catalog/card-select';
 import { cardPrices, VARIATION_ORDER_BY } from '../catalog/variation-order';
 import { fallbackKitCopy } from './content-kit-fallback-notice';
@@ -69,9 +71,13 @@ export class ContentKitService {
     ]);
 
     // URL gốc Mini App (zalo.me/s/<Mini App ID>): /product/:slug là route của Mini App. Bỏ "/" cuối để admin gõ thừa không sinh "//product".
-    const rawBase: unknown = await this.config.get<string>('app.miniapp_base_url', '');
+    // Mini App chưa Live trên Zalo (`miniapp.live_enabled` tắt): link zalo.me/s/<id> dẫn khách tới trang lỗi, nên link CTV gửi ra Zalo/Facebook là link web.
+    const [rawBase, live] = await Promise.all([this.config.get<string>('app.miniapp_base_url', ''), this.config.get<unknown>(MINIAPP_LIVE_KEY, false)]);
     const baseUrl = typeof rawBase === 'string' ? rawBase.trim().replace(/\/+$/, '') : '';
-    const link = `${baseUrl}/product/${productSlug}?ref=${user.referralCode}`;
+    const link =
+      live === true
+        ? `${baseUrl}/product/${productSlug}?ref=${user.referralCode}`
+        : `https://${TENANT_ROOT_DOMAIN}/san-pham/${productSlug}?ref=${user.referralCode}`;
     const ctvName = user.fullName?.trim() || 'Shop';
     // 1 lần quét duy nhất bằng regex + hàm thay thế (KHÔNG dùng 2 lần .replaceAll string nối
     // tiếp): tránh (a) lượt thay thế sau khớp nhầm vào text vừa được chèn bởi lượt trước (vd

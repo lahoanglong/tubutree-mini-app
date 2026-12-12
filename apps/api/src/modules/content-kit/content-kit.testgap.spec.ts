@@ -9,7 +9,7 @@ import type { SystemConfigService } from '../system-config/system-config.service
  * P-T-TG-CONTENTKIT: đường chưa phủ của content-kit.service.spec.ts (vai trò đã phủ ở ctv-tools-roles.spec và staff-permissions.matrix.spec,
  * DTO ở dto/content-kit.dto.spec.ts). Fixture tự dựng, không dữ liệu khách thật.
  */
-const config = (base = '') => ({ get: async <T>(k: string, fb?: T) => (k === 'app.miniapp_base_url' ? (base as unknown as T) : (fb as T)) }) as unknown as SystemConfigService;
+const config = (base = '') => ({ get: async <T>(k: string, fb?: T) => (k === 'app.miniapp_base_url' ? (base as unknown as T) : k === 'miniapp.live_enabled' ? (true as unknown as T) : (fb as T)) }) as unknown as SystemConfigService;
 
 const PRODUCT = {
   id: 'p1', name: 'Trà thử', images: ['a.jpg'], isActive: true, affiliateBlocked: false,

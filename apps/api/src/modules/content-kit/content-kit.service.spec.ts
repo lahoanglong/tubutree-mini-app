@@ -5,10 +5,10 @@ import { ContentKitService } from './content-kit.service';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 
-function makeConfig(base = ''): SystemConfigService {
+function makeConfig(base = '', live = true): SystemConfigService {
   return {
     get: async <T>(key: string, fb?: T): Promise<T> =>
-      (key === 'app.miniapp_base_url' ? (base as unknown as T) : (fb as T)),
+      (key === 'app.miniapp_base_url' ? (base as unknown as T) : key === 'miniapp.live_enabled' ? (live as unknown as T) : (fb as T)),
   } as unknown as SystemConfigService;
 }
 
@@ -384,5 +384,29 @@ describe('ContentKitService.upsert: faqs lưu dạng object thuần', () => {
     const faqs = (prisma as any).productContentKit.upsert.mock.calls[0][0].update.faqs as unknown[];
     expect(faqs).toEqual([{ q: 'Ship bao lâu?', a: '2 ngày' }]);
     expect(Object.getPrototypeOf(faqs[0])).toBe(Object.prototype);
+  });
+});
+
+describe('ContentKitService.getForCtv: cờ miniapp.live_enabled (R53b)', () => {
+  const setup = (live: boolean | undefined) => {
+    const prisma = makePrisma();
+    (prisma as any).product.findUnique.mockResolvedValue({ id: 'p1', name: 'Trà xanh', images: [], isActive: true, affiliateBlocked: false });
+    (prisma as any).productContentKit.findUnique.mockResolvedValue({ captions: ['Mua tại {link}'], usps: [], faqs: null, videoUrls: [] });
+    (prisma as any).user.findUniqueOrThrow.mockResolvedValue({ fullName: 'A', referralCode: 'CODE1' });
+    const config = { get: async <T>(k: string, fb?: T): Promise<T> => (k === 'app.miniapp_base_url' ? ('https://zalo.me/s/123' as unknown as T) : k === 'miniapp.live_enabled' && live !== undefined ? (live as unknown as T) : (fb as T)) } as unknown as SystemConfigService;
+    return new ContentKitService(prisma, config);
+  };
+
+  it('cờ tắt hoặc chưa có dòng DB: shareLink và {link} trong bài mẫu là link web, không có zalo.me', async () => {
+    for (const live of [false, undefined]) {
+      const out = await setup(live).getForCtv('u1', 'tra-xanh');
+      expect(out.shareLink).toBe('https://tubutree.com/san-pham/tra-xanh?ref=CODE1');
+      expect(out.captions).toEqual(['Mua tại https://tubutree.com/san-pham/tra-xanh?ref=CODE1']);
+      expect(JSON.stringify(out)).not.toContain('zalo.me');
+    }
+  });
+
+  it('cờ bật: giữ link Mini App như trước', async () => {
+    expect((await setup(true).getForCtv('u1', 'tra-xanh')).shareLink).toBe('https://zalo.me/s/123/product/tra-xanh?ref=CODE1');
   });
 });

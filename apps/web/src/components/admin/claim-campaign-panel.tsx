@@ -48,6 +48,9 @@ export function offerLabel(c: { type: CouponType; value: number; minOrder?: numb
   return c.minOrder ? `${head} · đơn từ ${formatVnd(c.minOrder)}` : head;
 }
 
+/** Gốc link thẻ khi Mini App chưa Live; khớp WEB_CLAIM_BASE của API (admin-coupon-batch.service.ts). */
+const WEB_CLAIM_BASE = 'https://tubutree.com';
+
 const LINK_TOKEN = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 
 /** Cùng khuôn với `claimUrl` ở API (admin-coupon-batch.service.ts): trang đích, nhãn nguồn, đợt thẻ, rồi mã. */
@@ -56,7 +59,9 @@ export function claimLink(base: string, code: string, link: ClaimLinkOptions = {
   if (link.src) params.set('src', link.src);
   if (link.card) params.set('card', link.card);
   params.set('claim', code);
-  return `${base.trim().replace(/\/+$/, '')}${link.page === 'scan' ? '/points/scan' : '/'}?${params.toString()}`;
+  const root = base.trim().replace(/\/+$/, '');
+  // Gốc web: màn tích điểm đơn sàn của web là /quet-ma (/points/scan chỉ có trong Mini App).
+  return `${root}${link.page === 'scan' ? (root === WEB_CLAIM_BASE ? '/quet-ma' : '/points/scan') : '/'}?${params.toString()}`;
 }
 
 const SRC_OPTIONS: { value: string; label: string }[] = [
@@ -100,6 +105,8 @@ export function ClaimCampaignPanel({ onOpenConfig }: { onOpenConfig?: () => void
 
   const configQ = useQuery({ queryKey: ['admin-coupon-claim-url-base'], queryFn: getCouponClaimUrlBase });
   const base = configQ.data?.claimUrlBase?.trim() ?? '';
+  // Mini App chưa Live trên Zalo: link thẻ là link web, link zalo.me/s/<id> chưa mở được cho khách.
+  const webMode = configQ.data?.miniappLive === false;
   const batchesQ = useQuery({ queryKey: ['admin-coupon-batches'], queryFn: listCouponBatches });
 
   const cardOk = f.linkCard === '' || LINK_TOKEN.test(f.linkCard);
@@ -201,7 +208,12 @@ export function ClaimCampaignPanel({ onOpenConfig }: { onOpenConfig?: () => void
           Mã chỉ vào ví khách quét QR trên thẻ (hoặc gõ mã ở giỏ). Không hiện cho khách khác. Chưa tạo đợt nào thì không có mã nào chạy.
         </p>
       </div>
-      {configQ.isSuccess && !base && (
+      {webMode && (
+        <Notice tone="warning" role="status">
+          <span data-testid="claim-web-mode">Mini App chưa Live trên Zalo nên link in trên thẻ trỏ về web ({WEB_CLAIM_BASE.replace('https://', '')}). Khách quét bằng camera điện thoại sẽ mở trang web. Chỉ dùng link Mini App sau khi Zalo duyệt và bật cờ miniapp.live_enabled.</span>
+        </Notice>
+      )}
+      {configQ.isSuccess && !base && !webMode && (
         <Notice tone="warning" role="status">
           Chưa đặt link Mini App. Điền ở mục Cấu hình (dạng https://zalo.me/s/&lt;mã app&gt;). Chưa điền thì link trong file CSV
           chưa đầy đủ, chưa in QR được.

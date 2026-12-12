@@ -372,6 +372,7 @@ function RewardsBody() {
   const rewardsQ = useQuery(rewardsQuery(coreHttp));
   const loyaltyQ = useQuery(loyaltyQuery(coreHttp));
   const cfg = usePublicConfig();
+  const miniLive = cfg.isLoaded && cfg.miniappLiveEnabled === true;
   const [tab, setTab] = useShallowTab(REWARD_TAB_KEYS, REWARD_TABS[0].key, 'kind');
   const [confirmReward, setConfirmReward] = useState<RewardItemDTO | null>(null);
   const [posting, setPosting] = useState(false);
@@ -441,9 +442,12 @@ function RewardsBody() {
       {showPhoneBanner && (
         <div ref={verifyBannerRef} data-testid="rewards-phone-verify-banner" className={`space-y-3 p-4 ${ui.card}`}>
           <p className="text-sm font-semibold text-stone-900">{rewardPhoneVerifyCopy.notice}</p>
-          <a href={miniAppPathLink('/rewards')} className={`${miniBtnSecondary} w-full sm:w-auto`}>
-            {rewardPhoneVerifyCopy.webCta}
-          </a>
+          {/* Mini App chưa Live trên Zalo: nút "Xác minh trên Zalo" dẫn tới trang lỗi, nên ẩn tới khi cờ miniapp.live_enabled bật. */}
+          {miniLive && (
+            <a href={miniAppPathLink('/rewards')} className={`${miniBtnSecondary} w-full sm:w-auto`}>
+              {rewardPhoneVerifyCopy.webCta}
+            </a>
+          )}
         </div>
       )}
       {shown.length === 0 ? (

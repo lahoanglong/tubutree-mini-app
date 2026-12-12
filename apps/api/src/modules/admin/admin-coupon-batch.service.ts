@@ -3,6 +3,8 @@ import { Prisma } from '@prisma/client';
 import { randomInt } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { MINIAPP_LIVE_KEY } from '../system-config/miniapp-live';
+import { TENANT_ROOT_DOMAIN } from '../../common/cors';
 import {
   actorLabel,
   actorUserId,
@@ -28,6 +30,8 @@ export const CARD_CODE_LENGTH = 8;
 const BATCH_LOCK = 'coupon-batch';
 const MAX_FILL_ROUNDS = 5;
 const MINIAPP_BASE_URL_KEY = 'app.miniapp_base_url';
+/** Gốc link thẻ khi Mini App chưa Live (`miniapp.live_enabled` tắt): link zalo.me/s/<id> dẫn khách tới trang lỗi, nên thẻ in trỏ về web. */
+export const WEB_CLAIM_BASE = `https://${TENANT_ROOT_DOMAIN}`;
 
 export function cardCode(prefix: string): string {
   let tail = '';
@@ -51,8 +55,10 @@ export function claimUrl(base: string, code: string, opts: ClaimLinkOptions = {}
   if (opts.src) params.set('src', opts.src);
   if (opts.card) params.set('card', opts.card);
   params.set('claim', code);
-  const path = opts.page === 'scan' ? '/points/scan' : '/';
-  return `${base.trim().replace(/\/+$/, '')}${path}?${params.toString()}`;
+  const root = base.trim().replace(/\/+$/, '');
+  // Gốc web: màn tích điểm đơn sàn của web là /quet-ma (route /points/scan chỉ có trong Mini App).
+  const path = opts.page === 'scan' ? (root === WEB_CLAIM_BASE ? '/quet-ma' : '/points/scan') : '/';
+  return `${root}${path}?${params.toString()}`;
 }
 
 /** Link lưu cùng lô: lô mới luôn có (không truyền thì mở trang chủ); lô tạo trước khi có cột không có, link của chúng là `/?claim=`. */
@@ -285,11 +291,12 @@ export class AdminCouponBatchService {
     return { batch, updated: res.count };
   }
 
-  async claimBase(): Promise<{ claimUrlBase: string | null }> {
-    return { claimUrlBase: (await this.claimUrlBase()) || null };
+  async claimBase(): Promise<{ claimUrlBase: string | null; miniappLive: boolean }> {
+    return { claimUrlBase: (await this.claimUrlBase()) || null, miniappLive: (await this.config.get<unknown>(MINIAPP_LIVE_KEY, false)) === true };
   }
 
   private async claimUrlBase(): Promise<string> {
+    if ((await this.config.get<unknown>(MINIAPP_LIVE_KEY, false)) !== true) return WEB_CLAIM_BASE;
     const raw: unknown = await this.config.get<string>(MINIAPP_BASE_URL_KEY, '');
     return typeof raw === 'string' ? raw.trim().replace(/\/+$/, '') : '';
   }

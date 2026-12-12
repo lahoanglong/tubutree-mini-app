@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   calls: [] as string[],
   pathname: '/uu-dai',
   search: '',
+  miniLive: true,
 }));
 
 vi.mock('next/navigation', () => ({
@@ -19,6 +20,10 @@ vi.mock('next/navigation', () => ({
   usePathname: () => state.pathname,
   useSearchParams: () => new URLSearchParams(state.search),
 }));
+vi.mock('@/lib/use-public-config', async (orig) => {
+  const real = await orig<typeof import('@/lib/use-public-config')>();
+  return { ...real, usePublicConfig: () => ({ ...real.usePublicConfig(), isLoaded: true, miniappLiveEnabled: state.miniLive }) };
+});
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => state.phase }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ retrySession: vi.fn() }) }));
 vi.mock('@/lib/core-http', () => ({
@@ -45,6 +50,7 @@ const mount = async () => {
 
 beforeEach(() => {
   state.phase = 'authenticated';
+  state.miniLive = true;
   state.rewards = makeRewardCatalog();
   state.preview = { rewards: [makeRewardItem({ canRedeem: false })], giftClaimDays: 60, claimPoint: null, tiers: [], rates: {}, pointExpireMonths: 12 };
   state.calls = [];
@@ -125,5 +131,18 @@ describe('RewardsView (thân Kho quà dùng chung)', () => {
     expect(banner?.querySelector<HTMLAnchorElement>('a[href*="zalo.me/s/"]')?.textContent).toBe('Mở Zalo Mini App để xác minh');
     const seedCard = Array.from(c.querySelectorAll<HTMLElement>('[data-reward]')).find((el) => el.textContent?.includes('Gói hạt giống Tubu'))!;
     expect((byText(seedCard, 'button', 'Đổi') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('R53b: Mini App chưa Live (miniapp.live_enabled tắt) → thẻ xác minh SĐT vẫn hiện chữ nhưng KHÔNG có nút mở Zalo Mini App', async () => {
+    state.miniLive = false;
+    const base = makeRewardCatalog();
+    state.rewards = { ...base, phoneVerified: false };
+    const c = await mount();
+    click(byText(c, '[role="tab"]', 'Cây và hạt')!);
+    await flush(2);
+    const banner = c.querySelector<HTMLElement>('[data-testid="rewards-phone-verify-banner"]');
+    expect(banner?.textContent).toContain('Xác minh số điện thoại qua Zalo để đổi quà hiện vật');
+    expect(banner?.querySelector('a')).toBeNull();
+    expect(c.innerHTML).not.toContain('zalo.me/s/');
   });
 });
