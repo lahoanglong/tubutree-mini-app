@@ -222,14 +222,14 @@ export class DataRetentionService {
                 AND c."state" IN ('CREDITED', 'VOIDED', 'REVERSED', 'LAPSED') AND c."updatedAt" < ${finalClaimCutoff}
             )`,
           },
-          // Bản chép SĐT lúc tạo claim chat (để liên kết) theo cùng luật: bỏ khi claim đã xong 7 ngày, hoặc khi đơn đã mất SĐT.
+          // Bản chép SĐT lúc tạo claim (để liên kết) theo cùng luật: bỏ khi claim đã xong 7 ngày, hoặc (claim chat) khi đơn đã mất SĐT. Claim quét vãng lai còn chờ phải giữ SĐT: đơn sàn che số luôn có phone NULL.
           {
             table: 'external_points_claims',
             label: 'external_points_claims.order_phone',
             set: Prisma.sql`"orderPhone" = NULL`,
             where: Prisma.sql`"orderPhone" IS NOT NULL AND (
               ("state" IN ('CREDITED', 'VOIDED', 'REVERSED', 'LAPSED') AND "updatedAt" < ${finalClaimCutoff})
-              OR EXISTS (SELECT 1 FROM external_orders o WHERE o.id = external_points_claims."externalOrderId" AND o."phone" IS NULL)
+              OR ("kind" <> 'SCAN' AND EXISTS (SELECT 1 FROM external_orders o WHERE o.id = external_points_claims."externalOrderId" AND o."phone" IS NULL))
             )`,
           },
         ];

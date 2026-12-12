@@ -239,6 +239,8 @@ export function findExternalOrderByCode(db: Pick<Tx, 'externalOrder'>, code: str
 export const advisoryUserLock = (tx: Tx, userId: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`ext-claim:${userId}`}))`;
 
 /** r49: id giả của khách vãng lai trong bảng lần thử (`external_claim_attempts.userId` là chuỗi thường): lần thử, khoá 24h, trần ngày đếm theo SĐT gõ. */
+/** Trần lượt hỏi/đoán 4 số cuối của MỌI SĐT gõ tay trên cùng một đơn trong 24 giờ: đổi SĐT liên tục không né được khoá 3 lần. */
+const GUEST_ORDER_PROBE_CAP = 12;
 export const GUEST_SUBJECT_PREFIX = 'guest:';
 export const guestSubject = (phone: string): string => `${GUEST_SUBJECT_PREFIX}${phone}`;
 export const GUEST_PHONE_MESSAGE = 'Số điện thoại chưa đúng. Bạn nhập 10 số, bắt đầu bằng 0 hoặc +84 nhé.';
@@ -380,6 +382,18 @@ export class ExternalClaimService {
         // Thứ tự khoá: SĐT (cùng khoá với liên kết và cộng điểm claim chưa có chủ), rồi khách, rồi đơn và claim (trong gatherFacts).
         await advisoryPhoneLock(tx, phone);
         await advisoryUserLock(tx, subject);
+        const targetOrder = await findExternalOrderByCode(tx, code);
+        if (targetOrder) {
+          const probes = await tx.externalClaimAttempt.count({
+            where: {
+              externalOrderId: targetOrder.id,
+              userId: { startsWith: GUEST_SUBJECT_PREFIX },
+              result: { in: [PHONE_CONFIRM_RESULTS.required, PHONE_CONFIRM_RESULTS.wrong, PHONE_CONFIRM_RESULTS.locked] },
+              createdAt: { gte: new Date(now.getTime() - DAY_MS) },
+            },
+          });
+          if (probes >= GUEST_ORDER_PROBE_CAP) throw rejectionOf('PHONE_CONFIRM_LOCKED');
+        }
         const ownerId = await this.guestOwnerId(tx, phone);
         const guest = { phone, ownerId };
         const g = await this.gatherFacts(tx, guestUserRow(phone), code, cfg, now, { recipientPhoneLast4: input.recipientPhoneLast4 ?? null, guest });

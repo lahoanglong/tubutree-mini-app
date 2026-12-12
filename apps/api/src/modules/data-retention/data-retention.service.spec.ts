@@ -168,6 +168,8 @@ describe('DataRetentionService (C-046)', () => {
     expect(sql).toContain('"orderPhone" = NULL');
     expect(sql).toContain("'CREDITED', 'VOIDED', 'REVERSED', 'LAPSED'");
     expect(sql).toContain('o."phone" IS NULL');
+    // Đơn sàn che số luôn có phone NULL: claim quét vãng lai còn chờ không được mất SĐT theo nhánh này.
+    expect(sql).toContain("\"kind\" <> 'SCAN' AND EXISTS");
     expect(datesIn(c.values)[0]!.getTime()).toBe(NOW.getTime() - 7 * DAY);
   });
 

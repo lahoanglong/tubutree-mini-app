@@ -1035,6 +1035,12 @@ describe('submitGuest (r49): khách không đăng nhập gửi mã kèm SĐT', (
     expect(notifications.notify).toHaveBeenCalledWith('m1', 'EXTERNAL_POINTS_PENDING', expect.any(Object), expect.any(Object));
     expect(notifications.forwardPointsByPhone).not.toHaveBeenCalled();
   });
+  it('đổi SĐT liên tục để dò 4 số cuối: quá trần lượt dò của cả đơn thì bị khoá, không tạo claim', async () => {
+    const { svc, tx } = build({ config: flagOn, order: order() });
+    tx.externalClaimAttempt.count.mockResolvedValue(12);
+    expect(await codeOf(svc.submitGuest({ code: 'SPXVN0123456789', phone: '0987654321' }))).toBe('PHONE_CONFIRM_LOCKED');
+    expect(tx.externalPointsClaim.createManyAndReturn).not.toHaveBeenCalled();
+  });
   it('SĐT gõ khác SĐT trên đơn: phải nhập 4 số cuối, chưa tạo claim', async () => {
     const { svc, tx } = build({ config: flagOn, order: order() });
     expect(await codeOf(svc.submitGuest({ code: 'SPXVN0123456789', phone: '0987654321' }))).toBe('PHONE_CONFIRM_REQUIRED');
