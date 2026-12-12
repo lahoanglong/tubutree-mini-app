@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, HttpExcepti
 import { Prisma } from '@prisma/client';
 import type {
   AdminExternalPhotoClaimListResponse,
+  AdminExternalPhotoClaimPhotosResponse,
   AdminExternalPhotoClaimRow,
   ApproveExternalPhotoClaimBody,
   ApproveExternalPhotoClaimResponse,
@@ -194,11 +195,38 @@ export class ExternalPhotoClaimService {
     const page = Math.max(1, q.page);
     const limit = Math.min(Math.max(1, q.limit), 50);
     const [rows, total, reviewCount, actor] = await Promise.all([
-      this.prisma.externalPhotoClaim.findMany({ where, orderBy: { createdAt: q.state === 'REVIEW' ? 'asc' : 'desc' }, skip: (page - 1) * limit, take: limit }),
+      this.prisma.externalPhotoClaim.findMany({
+        where,
+        // R61 E3: không đọc cột ảnh (tới 3 × 400 KB mỗi dòng); số ảnh đếm riêng bên dưới, ảnh tải theo dòng.
+        select: {
+          id: true,
+          code: true,
+          channel: true,
+          phone: true,
+          userId: true,
+          state: true,
+          orderValue: true,
+          points: true,
+          voidCode: true,
+          staffNote: true,
+          decidedById: true,
+          decidedAt: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: q.state === 'REVIEW' ? 'asc' : 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
       this.prisma.externalPhotoClaim.count({ where }),
       this.prisma.externalPhotoClaim.count({ where: { state: 'REVIEW' } }),
       this.prisma.user.findUnique({ where: { id: actorId }, select: { phone: true } }),
     ]);
+    const ids = rows.map((r) => r.id);
+    const counts = ids.length
+      ? await this.prisma.$queryRaw<{ id: string; n: number }[]>`
+          SELECT "id", COALESCE(cardinality("photos"), 0)::int AS "n" FROM "external_photo_claims" WHERE "id" = ANY(${ids}::text[])`
+      : [];
+    const photoCountOf = new Map(counts.map((c) => [c.id, Number(c.n)]));
     const codes = [...new Set(rows.map((r) => r.code))];
     const deciders = [...new Set(rows.map((r) => r.decidedById).filter((x): x is string => !!x))];
     const [taken, names] = await Promise.all([
@@ -214,7 +242,7 @@ export class ExternalPhotoClaimService {
       phone: opts.fullPhone ? r.phone : maskPhone(r.phone),
       ...(opts.fullPhone ? {} : { phoneMasked: true as const }),
       member: r.userId !== null,
-      photos: r.photos,
+      photoCount: photoCountOf.get(r.id) ?? 0,
       state: r.state,
       orderValue: r.orderValue,
       points: r.points,
@@ -228,6 +256,13 @@ export class ExternalPhotoClaimService {
       own: r.userId === actorId || (!!actor?.phone && actor.phone === r.phone),
     }));
     return { data, meta: { page, limit, total }, reviewCount, ...limits };
+  }
+
+  /** R61 E3: ảnh của một yêu cầu cho màn admin (ảnh đã bỏ sau hạn giữ thì mảng rỗng). */
+  async photosForAdmin(id: string): Promise<AdminExternalPhotoClaimPhotosResponse> {
+    const row = await this.prisma.externalPhotoClaim.findUnique({ where: { id }, select: { id: true, photos: true } });
+    if (!row) throw new NotFoundException('Không tìm thấy yêu cầu.');
+    return { id: row.id, photos: row.photos };
   }
 
   /** Không ai duyệt/từ chối yêu cầu của chính mình: cùng tài khoản (kể cả tài khoản đã gộp) hoặc cùng SĐT. */

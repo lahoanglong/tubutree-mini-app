@@ -89,7 +89,13 @@ export function phoneConfirmPrompt(body: unknown): PhoneConfirmPrompt | null {
  * R52: mã không có trên hệ thống (sàn chưa nối Pancake): gửi kèm 1–3 ảnh đơn để nhân viên kiểm tra và cộng điểm. Có `phone` = khách chưa đăng nhập
  * (`POST /external-points/guest-photo-claims`, không cần token); không có = khách đã đăng nhập.
  */
-export const submitExternalPhotoClaim = (http: HttpClient, v: { code: string; channel: ExternalPhotoChannel; photos: string[]; phone?: string }) =>
+export const submitExternalPhotoClaim = (http: HttpClient, v: { code: string; channel: ExternalPhotoChannel; photos: string[]; phone?: string; captchaToken?: string | null }) =>
   v.phone
-    ? http.post<SubmitExternalPhotoClaimResponse>('/external-points/guest-photo-claims', { code: v.code, channel: v.channel, photos: v.photos, phone: v.phone })
+    ? http.post<SubmitExternalPhotoClaimResponse>('/external-points/guest-photo-claims', {
+        code: v.code,
+        channel: v.channel,
+        photos: v.photos,
+        phone: v.phone,
+        ...(v.captchaToken ? { captchaToken: v.captchaToken } : {}),
+      })
     : http.post<SubmitExternalPhotoClaimResponse>('/me/external-points/photo-claims', { code: v.code, channel: v.channel, photos: v.photos });

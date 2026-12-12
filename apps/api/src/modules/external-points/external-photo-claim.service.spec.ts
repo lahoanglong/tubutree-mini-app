@@ -340,3 +340,23 @@ describe('external-photo-claim.rules', () => {
     expect(photoCodesOf(CODE, null)).toEqual([CODE]);
   });
 });
+
+describe('R61 E3: danh sách admin chỉ trả số ảnh, ảnh tải theo dòng', () => {
+  it('listForAdmin không đọc cột ảnh, trả photoCount đếm ở DB', async () => {
+    const t = build();
+    await t.svc.submitGuest({ ...input({ photos: [PHOTO, PHOTO] }), phone: PHONE_A });
+    t.prisma.$queryRaw.mockResolvedValueOnce([{ id: t.claims[0]!.id, n: 2 }] as never);
+    const res = await t.svc.listForAdmin('staff1', { state: 'REVIEW', page: 1, limit: 20 }, { fullPhone: true });
+    const findArgs = (t.prisma.externalPhotoClaim.findMany.mock.calls as unknown as [{ select?: Record<string, unknown> }][]).at(-1)![0];
+    expect(findArgs.select).toBeDefined();
+    expect(findArgs.select).not.toHaveProperty('photos');
+    expect(res.data[0]).toMatchObject({ photoCount: 2 });
+    expect(res.data[0]).not.toHaveProperty('photos');
+  });
+  it('photosForAdmin trả ảnh của đúng một yêu cầu; không có thì 404', async () => {
+    const t = build();
+    await t.svc.submitGuest({ ...input(), phone: PHONE_A });
+    await expect(t.svc.photosForAdmin(t.claims[0]!.id)).resolves.toEqual({ id: t.claims[0]!.id, photos: [PHOTO] });
+    await expect(t.svc.photosForAdmin('nope')).rejects.toMatchObject({ status: 404 });
+  });
+});

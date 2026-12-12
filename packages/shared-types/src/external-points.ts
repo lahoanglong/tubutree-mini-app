@@ -421,6 +421,11 @@ export type ExternalPhotoChannel = (typeof EXTERNAL_PHOTO_CHANNELS)[number];
 export type ExternalPhotoClaimState = 'REVIEW' | 'HELD' | 'CREDITED' | 'VOIDED';
 /** Tối đa số ảnh mỗi yêu cầu. */
 export const EXTERNAL_PHOTO_MAX = 3;
+/**
+ * R61 E3: trần một ảnh đơn dạng data URL (~300 KB JPEG). Ảnh lưu thẳng trong DB và chỉ để nhân viên đọc mã đơn, nên chặt hơn trần chung
+ * 1,5 triệu ký tự; trình duyệt nén lại tới dưới trần này trước khi gửi.
+ */
+export const EXTERNAL_PHOTO_MAX_DATA_URL_LENGTH = 400_000;
 
 /** Lý do từ chối cố định: nhân viên chọn, khách nhận câu tương ứng (không gửi chữ nhân viên gõ tự do). */
 export const EXTERNAL_PHOTO_VOID_CODES = ['UNCLEAR_PHOTO', 'NOT_DELIVERED', 'NOT_TUBU', 'DUPLICATE', 'TOO_OLD'] as const;
@@ -446,7 +451,8 @@ export interface AdminExternalPhotoClaimRow {
   phoneMasked?: true;
   /** Có thành viên nhận điểm chưa (đăng nhập hoặc SĐT đã thuộc thành viên). */
   member: boolean;
-  photos: string[];
+  /** R61 E3: chỉ số ảnh; ảnh tải theo từng dòng (`GET /admin/external-photo-claims/:id/photos`) để danh sách không nặng hàng chục MB. */
+  photoCount: number;
   state: ExternalPhotoClaimState;
   orderValue: number | null;
   points: number | null;
@@ -461,6 +467,12 @@ export interface AdminExternalPhotoClaimRow {
   autoClaimed: boolean;
   /** Chính người đang xem gửi yêu cầu này (cùng tài khoản hoặc cùng SĐT): không được duyệt/từ chối. */
   own: boolean;
+}
+
+/** R61 E3: ảnh của một yêu cầu, tải khi nhân viên mở dòng. */
+export interface AdminExternalPhotoClaimPhotosResponse {
+  id: string;
+  photos: string[];
 }
 
 export interface AdminExternalPhotoClaimListResponse {

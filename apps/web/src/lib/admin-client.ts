@@ -16,6 +16,7 @@ import type {
   WasteUserFlagsDTO, WasteUserFlagsUpdateRequest,
   AdminExternalAttemptListResponse,
   AdminExternalPhotoClaimListResponse,
+  AdminExternalPhotoClaimPhotosResponse,
   ApproveExternalPhotoClaimBody,
   ApproveExternalPhotoClaimResponse,
   ExternalPhotoClaimState,
@@ -3096,6 +3097,7 @@ export type {
   AdminExternalAttemptRow,
   AdminExternalPhotoClaimRow,
   AdminExternalPhotoClaimListResponse,
+  AdminExternalPhotoClaimPhotosResponse,
   ExternalPhotoClaimState,
   ExternalPhotoVoidCode,
   AdminRecipientNameMatch,
@@ -3164,6 +3166,9 @@ export const getExternalPointsReadiness = () => apiFetch<ExternalPointsReadiness
 /** R52: yêu cầu tích điểm bằng ảnh đơn (sàn chưa nối Pancake). */
 export const listExternalPhotoClaims = (state: ExternalPhotoClaimState | undefined, page = 1, limit = 20) =>
   apiFetch<AdminExternalPhotoClaimListResponse>(`/admin/external-photo-claims?page=${page}&limit=${limit}${state ? `&state=${state}` : ''}`);
+/** R61 E3: ảnh của một yêu cầu (danh sách chỉ trả số ảnh). */
+export const getExternalPhotoClaimPhotos = (id: string) =>
+  apiFetch<AdminExternalPhotoClaimPhotosResponse>(`/admin/external-photo-claims/${encodeURIComponent(id)}/photos`);
 export const approveExternalPhotoClaim = (id: string, body: ApproveExternalPhotoClaimBody) =>
   apiFetch<ApproveExternalPhotoClaimResponse>(`/admin/external-photo-claims/${encodeURIComponent(id)}/approve`, { method: 'POST', body });
 export const rejectExternalPhotoClaim = (id: string, voidCode: ExternalPhotoVoidCode, staffNote?: string) =>

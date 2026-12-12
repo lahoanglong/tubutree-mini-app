@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef } from 'react';
 export const TURNSTILE_SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 /** Khớp TURNSTILE_ACTION của API: máy chủ từ chối token của ô kiểm tra khác. */
 export const TURNSTILE_ACTION = 'email_otp';
+/** Khớp TURNSTILE_ACTION_PHOTO_CLAIM của API (bước gửi ảnh đơn sàn khi chưa đăng nhập). */
+export const TURNSTILE_ACTION_PHOTO_CLAIM = 'photo_claim';
 /** Ô kiểm tra cần khách bấm thì chờ tối đa 2 phút; script không tải xong trong 20 giây thì báo lỗi. */
 const TOKEN_WAIT_MS = 120_000;
 const LOAD_WAIT_MS = 20_000;
@@ -63,7 +65,7 @@ type Waiter = { resolve: (token: string) => void; reject: (e: Error) => void };
  * Ô Cloudflare Turnstile cho nút gửi mã email. Chỉ tải script khi máy chủ có `siteKey` (null thì `getToken` trả null, không tải gì).
  * Ô ẩn (`interaction-only`), chỉ hiện khi Cloudflare cần khách bấm. Mỗi lần gửi mã lấy một token mới: token dùng một lần.
  */
-export function useTurnstile(siteKey: string | null | undefined) {
+export function useTurnstile(siteKey: string | null | undefined, action: string = TURNSTILE_ACTION) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widget = useRef<Promise<{ api: TurnstileApi; id: string }> | null>(null);
   const waiter = useRef<Waiter | null>(null);
@@ -82,7 +84,7 @@ export function useTurnstile(siteKey: string | null | undefined) {
       if (removed || !el) throw new TurnstileError(TURNSTILE_LOAD_FAILED);
       const id = api.render(el, {
         sitekey: siteKey,
-        action: TURNSTILE_ACTION,
+        action,
         execution: 'execute',
         appearance: 'interaction-only',
         size: 'flexible',
@@ -114,7 +116,7 @@ export function useTurnstile(siteKey: string | null | undefined) {
         }
       }
     };
-  }, [siteKey]);
+  }, [siteKey, action]);
 
   /** Token mới cho một lần gửi mã; null khi máy chủ không bật Turnstile. Ném TurnstileError (lời tiếng Việt) khi không lấy được. */
   const getToken = useCallback(async (): Promise<string | null> => {

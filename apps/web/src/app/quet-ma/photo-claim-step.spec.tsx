@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   phase: 'authenticated' as string,
   post: vi.fn(),
   get: vi.fn(),
+  siteKey: null as string | null,
+  captchaAction: null as string | null,
 }));
 vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => mocks.cfg }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => mocks.phase }));
@@ -27,9 +29,17 @@ vi.mock('@/lib/core-http', () => ({
 vi.mock('@/components/points/post-scan-offer-lazy', () => ({ PostScanOffer: () => null }));
 vi.mock('@/lib/code-scan-zxing', () => ({ createDecoder: () => ({ decodeSource: () => [] }) }));
 // Nén ảnh cần canvas (jsdom không có): thay ô chọn ảnh bằng nút thêm sẵn một ảnh đã nén.
+// R61 E3: ô Turnstile thật cần script Cloudflare; thay bằng bản giả ghi lại hành động và trả token cố định khi có khoá.
+vi.mock('@/app/dang-nhap/use-turnstile', async (orig) => ({
+  ...(await orig<typeof import('@/app/dang-nhap/use-turnstile')>()),
+  useTurnstile: (siteKey: string | null, action: string) => {
+    if (siteKey) mocks.captchaAction = action;
+    return { containerRef: { current: null }, enabled: Boolean(siteKey), getToken: async () => (siteKey ? 'tok-1' : null) };
+  },
+}));
 vi.mock('@/components/evidence-upload', () => ({
-  EvidenceUpload: ({ value, onChange, max }: { value: string[]; onChange: (v: string[]) => void; max: number }) => (
-    <button type="button" data-testid="fake-upload" data-max={max} onClick={() => onChange([...value, IMG])}>
+  EvidenceUpload: ({ value, onChange, max, maxDataUrlLength }: { value: string[]; onChange: (v: string[]) => void; max: number; maxDataUrlLength?: number }) => (
+    <button type="button" data-testid="fake-upload" data-max={max} data-max-len={maxDataUrlLength} onClick={() => onChange([...value, IMG])}>
       {value.length} ảnh
     </button>
   ),
@@ -62,10 +72,13 @@ beforeEach(() => {
   mocks.phase = 'authenticated';
   mocks.post.mockReset();
   mocks.get.mockReset();
+  mocks.siteKey = null;
+  mocks.captchaAction = null;
   mocks.get.mockImplementation(async (path: string) => {
     if (path === '/me') return { phone: '0901234567' };
     if (path === '/me/loyalty') return { pointsBalance: 0 };
     if (path === '/me/external-points/claims') return { data: [], meta: { page: 1, limit: 10, total: 0 }, searching: [] };
+    if (path === '/config/public') return { turnstileSiteKey: mocks.siteKey };
     throw new Error(`chưa mock ${path}`);
   });
 });
@@ -121,6 +134,28 @@ describe('/quet-ma — R52 chụp ảnh đơn khi mã chưa có trên hệ thố
     click(c.querySelector('[data-testid="fake-upload"]'));
     await sendPhotos(c);
     expect(mocks.post).toHaveBeenLastCalledWith('/external-points/guest-photo-claims', { code: 'SPXVN123456789', channel: 'lazada', photos: [IMG], phone: '0912345678' });
+  });
+
+  it('R61 E3: máy chủ bật Turnstile: khách chưa đăng nhập gửi kèm token của ô "photo_claim"; ảnh nén dưới trần 400 nghìn ký tự', async () => {
+    mocks.phase = 'guest';
+    mocks.siteKey = 'site-key';
+    mocks.post.mockResolvedValueOnce(searching).mockResolvedValueOnce({ id: 'p1', state: 'REVIEW', maskedCode: 'SPX***789', existing: false, message: 'ok' });
+    const c = await mount();
+    typeInto(c.querySelector<HTMLInputElement>('[data-testid="guest-phone"] input'), '0912 345 678');
+    await submitCode(c);
+    expect(c.querySelector('[data-testid="fake-upload"]')?.getAttribute('data-max-len')).toBe('400000');
+    click(buttonByText(step(c)!, 'Lazada'));
+    click(c.querySelector('[data-testid="fake-upload"]'));
+    await flush(4);
+    await sendPhotos(c);
+    expect(mocks.captchaAction).toBe('photo_claim');
+    expect(mocks.post).toHaveBeenLastCalledWith('/external-points/guest-photo-claims', {
+      code: 'SPXVN123456789',
+      channel: 'lazada',
+      photos: [IMG],
+      phone: '0912345678',
+      captchaToken: 'tok-1',
+    });
   });
 
   it('API từ chối (mã đã được gửi ảnh): hiện câu lỗi của máy chủ, giữ form', async () => {
