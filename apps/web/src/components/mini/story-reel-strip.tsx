@@ -40,7 +40,7 @@ export function StoryReelStrip({ items, loading = false, onOpen, onWarm, kind = 
       <div className="tubu-reel-head">
         <SectionTitle block>{title}</SectionTitle>
       </div>
-      <ScrollRow label={title} className="tubu-bleed-rail tubu-reel-row">
+      <ScrollRow label={`${title}, vuốt ngang để xem thêm`} className="tubu-bleed-rail tubu-reel-row">
         {loading
           ? Array.from({ length: SKELETON_COUNT }, (_, i) => (
               <span key={i} data-testid="story-reel-skeleton" aria-hidden="true" className="tubu-reel-item">

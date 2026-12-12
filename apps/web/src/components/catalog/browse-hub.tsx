@@ -93,7 +93,7 @@ export function BrowseHub({ entries, categoriesLoading, placeholderCount = 4, br
       {showBestSellers && (
         <Section id="browse-best-sellers" label={title}>
           <SectionHeader title={title} action={seeAll ? { to: seeAll } : undefined} />
-          <ProductRail items={items} variant="rank" ranks={heading.ranked ? bestSellersPageRanks(items, q.data?.pinnedIds) : undefined} label={title} loading={q.isLoading} skeletonCount={max} priorityCount={2} shelf="browseHub" />
+          <ProductRail items={items} variant="rank" ranks={heading.ranked ? bestSellersPageRanks(items, q.data?.pinnedIds) : undefined} label={`${title}, vuốt ngang để xem thêm`} loading={q.isLoading} skeletonCount={max} priorityCount={2} shelf="browseHub" />
         </Section>
       )}
       <BrandGrid brands={brands} onSelect={onPickBrand} />
