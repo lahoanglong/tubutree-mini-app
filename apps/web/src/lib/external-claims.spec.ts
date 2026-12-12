@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ATTENTION_PART_ORDER, EVENT_ACTION_LABEL, attentionPartView, firstAttentionPart, adminClaimErrorText, approveNeedsNote, approveNoteError, noteContentLength, attachDialogMessage, claimActions, creditedOnClosedOrder, groupThousands, isIntroducer } from './external-claims';
+import { CLAIM_STATE_LABEL, ATTENTION_PART_ORDER, EVENT_ACTION_LABEL, attentionPartView, firstAttentionPart, adminClaimErrorText, approveNeedsNote, approveNoteError, noteContentLength, attachDialogMessage, claimActions, creditedOnClosedOrder, groupThousands, isIntroducer } from './external-claims';
 
 const who = (over: Partial<Parameters<typeof claimActions>[1]> = {}) => ({ isAdmin: false, canAct: false, meId: 'x', ...over });
 const c = (over: Record<string, unknown> = {}) => ({ state: 'REVIEW' as const, userId: 'u1', reviewReason: null as string | null, ...over });
@@ -120,5 +120,11 @@ describe('các phần việc của thẻ Tích điểm đơn sàn', () => {
     expect(attentionPartView('closed')).toEqual({ state: '', attention: 'closed_credited' });
     expect(attentionPartView('stale')).toEqual({ state: '', attention: 'stale' });
     expect(attentionPartView('attempts')).toBeNull();
+  });
+});
+
+describe('nhãn trạng thái đọc được với khách (R53)', () => {
+  it('HELD_NO_MEMBER nói rõ việc cần làm, không còn chữ "khách thành viên"', () => {
+    expect(CLAIM_STATE_LABEL.HELD_NO_MEMBER).toBe('Chờ bạn đăng nhập để nhận điểm');
   });
 });

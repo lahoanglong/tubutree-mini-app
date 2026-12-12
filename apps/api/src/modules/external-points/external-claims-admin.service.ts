@@ -35,7 +35,7 @@ import { loadChatConfig, loadStaffMap } from './external-chat.config';
 import { MIN_NOTE_CHARS, noteContentLength, stripInvisible } from './external-claim-note';
 import { isSameAsPancakeCreator, phoneVerifiedFresh, STALE_APPROVE_MARK } from './external-chat.rules';
 import { canonicalUserId, claimIntroducers, recordClaimEvent } from './external-claim-audit';
-import { lockOrderThenClaim, reverseCreditedClaim, VOID_NOTICE_DETAIL } from './external-claim-status';
+import { lockOrderThenClaim, reverseCreditedClaim, voidNoticeDetail, type VoidNoticeReason } from './external-claim-status';
 import { evaluateClaimRules, settlePoints } from './external-claim.rules';
 import { ExternalClaimFunnelCache, loadExternalClaimFunnel } from './external-claims-funnel';
 import { advisoryUserLock, type CreatedClaim, ExternalClaimService, LOCK_COUNTED_RESULTS, rejectionOf, USER_SELECT } from './external-claim.service';
@@ -476,7 +476,7 @@ export class ExternalClaimsAdminService {
   }
 
   /** Huỷ claim chưa cộng. `reopen`: giải phóng mã để đơn được tích lại; claim giữ userId cũ làm dấu vết, nhật ký ghi ai huỷ và (sau này) ai nhận lại. */
-  async voidClaim(id: string, actorId: string, reason: string, reopen: boolean): Promise<{ id: string; state: 'VOIDED' }> {
+  async voidClaim(id: string, actorId: string, reason: string, reopen: boolean, noticeReason?: VoidNoticeReason): Promise<{ id: string; state: 'VOIDED' }> {
     const head = await this.prisma.externalPointsClaim.findUnique({ where: { id }, select: { userId: true } });
     if (!head) throw new NotFoundException('Không tìm thấy claim.');
     await this.forbidSelf(actorId, head.userId);
@@ -497,7 +497,7 @@ export class ExternalClaimsAdminService {
     });
     if (c.userId) {
       await this.notifications
-        .notify(c.userId, 'EXTERNAL_POINTS_VOIDED', { code: claimCodeLabel(c.externalOrder.trackingCode, c.kind), detail: VOID_NOTICE_DETAIL }, { dedupeKey: claimNoticeKey('ext-void', id, c.createdAt) })
+        .notify(c.userId, 'EXTERNAL_POINTS_VOIDED', { code: claimCodeLabel(c.externalOrder.trackingCode, c.kind), detail: voidNoticeDetail(noticeReason) }, { dedupeKey: claimNoticeKey('ext-void', id, c.createdAt) })
         .catch((e: unknown) => this.logger.warn(`Gửi EXTERNAL_POINTS_VOIDED lỗi claim=${id}: ${e instanceof Error ? e.message : e}`));
     }
     return { id, state: 'VOIDED' };
