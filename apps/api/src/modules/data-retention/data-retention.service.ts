@@ -232,13 +232,13 @@ export class DataRetentionService {
               OR ("kind" <> 'SCAN' AND EXISTS (SELECT 1 FROM external_orders o WHERE o.id = external_points_claims."externalOrderId" AND o."phone" IS NULL))
             )`,
           },
-          // Ảnh đơn khách gửi để tích điểm (R52) có thể lộ tên, địa chỉ người nhận: chỉ giữ tới khi yêu cầu đã cộng hoặc bị từ chối thêm cùng
-          // ngần ấy ngày (khiếu nại), rồi bỏ ảnh. Giữ dòng (mã, điểm, người duyệt) cho đối soát. Yêu cầu chờ duyệt/đang giữ điểm giữ nguyên ảnh.
+          // Ảnh đơn khách gửi để tích điểm (R52) có thể lộ tên, địa chỉ người nhận: chỉ giữ tới khi nhân viên đã quyết (duyệt, kể cả đang giữ
+          // điểm chờ khách đăng nhập, hoặc từ chối) thêm cùng ngần ấy ngày (khiếu nại), rồi bỏ ảnh. Giữ dòng (mã, điểm, người duyệt) cho đối soát.
           {
             table: 'external_photo_claims',
             label: 'external_photo_claims.photos',
             set: Prisma.sql`"photos" = '{}'`,
-            where: Prisma.sql`cardinality("photos") > 0 AND "state" IN ('CREDITED', 'VOIDED') AND "updatedAt" < ${finalClaimCutoff}`,
+            where: Prisma.sql`cardinality("photos") > 0 AND "state" IN ('HELD', 'CREDITED', 'VOIDED') AND "updatedAt" < ${finalClaimCutoff}`,
           },
         ];
       }

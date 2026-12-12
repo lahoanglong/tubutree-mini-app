@@ -30,10 +30,14 @@ import { maskClaimCode } from './external-points-rate';
 import {
   checkPhotoPoints,
   isPhotoChannel,
+  lockPhotoCodes,
+  photoClaimTakesCode,
+  photoCodesOf,
   PHOTO_DAILY_MAX,
   PHOTO_LEDGER_REASON_PREFIX,
   PHOTO_LEDGER_REF_TYPE,
   PHOTO_OPEN_MAX,
+  PHOTO_REVIEW_GLOBAL_MAX,
   PHOTO_VOID_DETAIL,
   photoLookupUrl,
   photoPointsLimits,
@@ -47,8 +51,6 @@ const OPEN_STATES: ExternalPhotoClaimState[] = ['REVIEW', 'HELD', 'CREDITED'];
 const AUTO_TAKEN_STATES = ['PENDING', 'REVIEW', 'HELD_NO_MEMBER', 'CREDITED'] as const;
 
 const PHOTO_TAKEN_MESSAGE = 'Mã này đã có người gửi ảnh để Tubu Tree kiểm tra. Nếu đây là đơn của bạn, bạn nhắn Tubu Tree nhé.';
-
-const advisoryPhotoCodeLock = (tx: Tx, code: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`ext-photo:${code}`}))`;
 
 export const PHOTO_RECEIVED_MESSAGE = (masked: string) =>
   `Tubu Tree đã nhận ảnh đơn ${masked}. Nhân viên sẽ kiểm tra và cộng Điểm Xanh cho bạn, có kết quả Tubu Tree sẽ báo qua Zalo.`;
@@ -134,7 +136,7 @@ export class ExternalPhotoClaimService {
       const out = await this.prisma.$transaction(
         async (tx) => {
           await advisoryPhoneLock(tx, phone);
-          await advisoryPhotoCodeLock(tx, code);
+          await lockPhotoCodes(tx, [code]);
           if (await findExternalOrderByCode(tx, code)) {
             throw new ConflictException({ code: 'ORDER_FOUND', message: 'Đơn này đã có trên hệ thống Tubu Tree. Bạn quét lại mã để tích điểm nhé.' });
           }
@@ -145,15 +147,19 @@ export class ExternalPhotoClaimService {
             if (!mine) throw new ConflictException({ code: 'PHOTO_TAKEN', message: PHOTO_TAKEN_MESSAGE });
             return { id: open.id, state: open.state, existing: true };
           }
-          const [today, waiting] = await Promise.all([
+          const [today, waiting, queue] = await Promise.all([
             tx.externalPhotoClaim.count({ where: { subject, dayKey } }),
             tx.externalPhotoClaim.count({ where: { phone, state: 'REVIEW' } }),
+            tx.externalPhotoClaim.count({ where: { state: 'REVIEW' } }),
           ]);
           if (today >= PHOTO_DAILY_MAX) {
             throw new HttpException({ code: 'PHOTO_DAILY_LIMIT', message: `Mỗi ngày bạn gửi được tối đa ${PHOTO_DAILY_MAX} đơn kèm ảnh. Bạn gửi tiếp vào ngày mai nhé.` }, HttpStatus.TOO_MANY_REQUESTS);
           }
           if (waiting >= PHOTO_OPEN_MAX) {
             throw new HttpException({ code: 'PHOTO_OPEN_LIMIT', message: 'Bạn đang có nhiều đơn chờ kiểm tra. Tubu Tree xử lý xong các đơn này rồi bạn gửi tiếp nhé.' }, HttpStatus.TOO_MANY_REQUESTS);
+          }
+          if (queue >= PHOTO_REVIEW_GLOBAL_MAX) {
+            throw new HttpException({ code: 'PHOTO_QUEUE_FULL', message: 'Tubu Tree đang kiểm tra nhiều đơn. Bạn gửi lại ảnh sau ít giờ nữa nhé.' }, HttpStatus.TOO_MANY_REQUESTS);
           }
           const ownerId = userId ?? (await photoMemberForPhone(tx, phone));
           const row = await tx.externalPhotoClaim.create({ data: { code, channel, userId: ownerId, phone, subject, photos, dayKey }, select: { id: true, state: true } });
@@ -167,7 +173,7 @@ export class ExternalPhotoClaimService {
         state: out.state,
         maskedCode: masked,
         existing: out.existing,
-        message: out.existing ? `Tubu Tree đã nhận ảnh đơn ${masked} từ trước và đang kiểm tra. Bạn không cần gửi lại.` : PHOTO_RECEIVED_MESSAGE(masked),
+        message: !out.existing ? PHOTO_RECEIVED_MESSAGE(masked) : out.state === 'REVIEW' ? `Tubu Tree đã nhận ảnh đơn ${masked} từ trước và đang kiểm tra. Bạn không cần gửi lại.` : `Đơn ${masked} đã được Tubu Tree kiểm tra và tích điểm.`,
       };
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new ConflictException({ code: 'PHOTO_TAKEN', message: PHOTO_TAKEN_MESSAGE });
@@ -240,19 +246,26 @@ export class ExternalPhotoClaimService {
     const now = new Date();
     const head = await this.prisma.externalPhotoClaim.findUnique({ where: { id }, select: { phone: true, code: true } });
     if (!head) throw new NotFoundException('Không tìm thấy yêu cầu.');
+    // Đơn có thể đã về Pancake với mã khác (mã đơn sàn và mã vận đơn): khoá và so trùng theo mọi mã của đơn, cùng khoá claim tự động lấy.
+    const codes = photoCodesOf(head.code, await findExternalOrderByCode(this.prisma, head.code));
 
     const out = await this.prisma.$transaction(
       async (tx) => {
         await advisoryPhoneLock(tx, head.phone);
-        await advisoryPhotoCodeLock(tx, head.code);
+        await lockPhotoCodes(tx, codes);
         await tx.$queryRaw`SELECT "id" FROM "external_photo_claims" WHERE "id" = ${id} FOR UPDATE`;
         const c = await tx.externalPhotoClaim.findUniqueOrThrow({ where: { id } });
         if (c.state !== 'REVIEW') throw new ConflictException('Yêu cầu đã được xử lý.');
         await this.forbidSelf(tx, actorId, c);
-        if (await autoClaimOfCode(tx, c.code)) {
+        const order = await findExternalOrderByCode(tx, c.code);
+        if (await autoClaimOfOrder(tx, photoCodesOf(c.code, order), order?.id ?? null)) {
           throw new ConflictException({ code: 'AUTO_CLAIMED', message: 'Đơn này đã về Pancake và đã có yêu cầu tích tự động. Hãy từ chối với lý do "Đã tích trước đó" để không cộng hai lần.' });
         }
-        const ownerId = c.userId ?? (await photoMemberForPhone(tx, c.phone));
+        if (await photoClaimTakesCode(tx, photoCodesOf(c.code, order), id)) {
+          throw new ConflictException({ code: 'PHOTO_DUPLICATE', message: 'Đơn này đã được duyệt tích điểm qua một yêu cầu ảnh khác (mã đơn sàn hoặc mã vận đơn). Hãy từ chối với lý do "Đã tích trước đó".' });
+        }
+        // Tài khoản đã gộp: cộng vào tài khoản gốc, không cộng vào tài khoản đã đóng.
+        const ownerId = c.userId ? await canonicalUserId(tx, c.userId) : await photoMemberForPhone(tx, c.phone);
         const decided = { decidedById: actorId, decidedAt: now, points, orderValue, staffNote: body.staffNote?.trim() || null };
         if (!ownerId) {
           await tx.externalPhotoClaim.update({ where: { id }, data: { ...decided, state: 'HELD' } });
@@ -346,9 +359,18 @@ export class ExternalPhotoClaimService {
     }
   }
 
-  /** Cron 30 phút: SĐT có yêu cầu ảnh chưa có chủ mà nay đã thuộc thành viên (xác minh SĐT ở thiết bị khác, chưa đăng nhập lại). */
+  /**
+   * Cron 30 phút: SĐT có yêu cầu ảnh chưa có chủ mà nay đã thuộc thành viên (xác minh SĐT ở thiết bị khác, chưa đăng nhập lại). Ghép với
+   * bảng users ngay trong câu truy vấn để chỉ lấy SĐT đã có thành viên: SĐT khách vãng lai không bao giờ đăng ký không chiếm chỗ của lô.
+   */
   async linkWaiting(now: Date = new Date()): Promise<number> {
-    const phones = await this.prisma.externalPhotoClaim.findMany({ where: { userId: null, state: { in: ['REVIEW', 'HELD'] } }, distinct: ['phone'], select: { phone: true }, take: 100 });
+    const phones = await this.prisma.$queryRaw<{ phone: string }[]>`
+      SELECT DISTINCT p."phone" FROM "external_photo_claims" p
+      JOIN "users" u ON u."phone" = p."phone"
+      WHERE p."userId" IS NULL AND p."state" IN ('REVIEW', 'HELD')
+        AND u."phoneVerifiedAt" IS NOT NULL AND u."isBlocked" = false AND u."mergedIntoId" IS NULL AND u."role" = 'CUSTOMER'
+        AND u."zaloId" IS NOT NULL AND left(u."zaloId", 6) <> 'guest_'
+      LIMIT 100`;
     let credited = 0;
     for (const { phone } of phones) {
       const member = await this.prisma.user.findFirst({
@@ -367,7 +389,15 @@ function noteOf(points: number, orderValue: number | null, staffNote?: string): 
 
 /** Claim tự động (đơn đã về Pancake) còn hiệu lực của mã này. */
 async function autoClaimOfCode(tx: Pick<Tx, 'externalPointsClaim'>, code: string): Promise<boolean> {
-  const hit = await tx.externalPointsClaim.findFirst({ where: { claimedCode: code, state: { in: [...AUTO_TAKEN_STATES] } }, select: { id: true } });
+  return autoClaimOfOrder(tx, [code], null);
+}
+
+/** Claim tự động còn hiệu lực theo bất kỳ mã nào của đơn, hoặc theo chính đơn đó (claim tạo từ mã khác của cùng đơn). */
+async function autoClaimOfOrder(tx: Pick<Tx, 'externalPointsClaim'>, codes: string[], externalOrderId: string | null): Promise<boolean> {
+  const hit = await tx.externalPointsClaim.findFirst({
+    where: { state: { in: [...AUTO_TAKEN_STATES] }, OR: [{ claimedCode: { in: codes } }, ...(externalOrderId ? [{ externalOrderId }] : [])] },
+    select: { id: true },
+  });
   return !!hit;
 }
 

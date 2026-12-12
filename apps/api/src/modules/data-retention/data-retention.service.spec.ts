@@ -133,7 +133,7 @@ describe('DataRetentionService (C-046)', () => {
     ]);
   });
 
-  it('ảnh đơn tích điểm (R52): bỏ ảnh 7 ngày sau khi yêu cầu đã cộng hoặc bị từ chối, giữ dòng; yêu cầu chờ duyệt/đang giữ không đụng', async () => {
+  it('ảnh đơn tích điểm (R52): bỏ ảnh 7 ngày sau khi nhân viên đã quyết (giữ điểm, cộng, từ chối), giữ dòng; yêu cầu chờ duyệt không đụng', async () => {
     const { svc, prisma } = make();
     await svc.runAll({ now: NOW, pauseMs: 0 });
     const c = call(prisma, 9);
@@ -141,7 +141,7 @@ describe('DataRetentionService (C-046)', () => {
     expect(sql).toContain('UPDATE');
     expect(sql).not.toContain('DELETE');
     expect(sql).toContain(`"photos" = '{}'`);
-    expect(sql).toContain("\"state\" IN ('CREDITED', 'VOIDED')");
+    expect(sql).toContain("\"state\" IN ('HELD', 'CREDITED', 'VOIDED')");
     expect(datesIn(c.values)[0]!.getTime()).toBe(NOW.getTime() - 7 * DAY);
   });
 

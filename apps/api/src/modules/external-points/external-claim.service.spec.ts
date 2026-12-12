@@ -38,6 +38,7 @@ function build(
       updateMany: jest.fn(async () => ({ count: 1 })),
     },
     externalClaimEvent: { create: jest.fn(async () => ({})) },
+    externalPhotoClaim: { findFirst: jest.fn(async () => null as unknown) },
     analyticsEvent: { create: jest.fn(async () => ({})) },
     order: { findFirst: jest.fn(async () => (opts.appOrder ? { id: 'o1' } : null)), count: jest.fn(async () => opts.deliveredAppOrders ?? 0) },
     externalOrder: {

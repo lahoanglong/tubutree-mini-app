@@ -1,6 +1,6 @@
 import { ConflictException, ForbiddenException, HttpException } from '@nestjs/common';
 import { ExternalPhotoClaimService } from './external-photo-claim.service';
-import { checkPhotoPoints, photoClaimTakesCode, photoPointsLimits, PHOTO_LEDGER_REF_TYPE } from './external-photo-claim.rules';
+import { checkPhotoPoints, photoClaimTakesCode, photoCodesOf, photoPointsLimits, PHOTO_LEDGER_REF_TYPE, PHOTO_REVIEW_GLOBAL_MAX } from './external-photo-claim.rules';
 
 const PHONE_A = '0901000001';
 const PHONE_STAFF = '0901000009';
@@ -8,14 +8,14 @@ const CODE = 'SPXVN0123456789';
 const PHOTO = 'data:image/jpeg;base64,/9j/AAAA';
 
 type Row = Record<string, unknown> & { id: string; code: string; phone: string; userId: string | null; state: string; points: number | null; createdAt: Date };
-type UserRow = { id: string; phone: string | null; role: string; zaloId: string | null; isBlocked: boolean; mergedIntoId: string | null; phoneVerifiedAt: Date | null; fullName: string; pointsMarketplace: number };
+type UserRow = { id: string; phone: string | null; role: string; zaloId: string | null; isBlocked: boolean; mergedIntoId: string | null; phoneVerifiedAt: Date | null; fullName: string; pointsMarketplaceBalance: number };
 
 /** Giả Prisma trong bộ nhớ, đủ cho luồng ảnh đơn: bảng external_photo_claims, users, sổ điểm, nhật ký; khoá advisory/FOR UPDATE là no-op. */
 function build(opts: { users?: UserRow[]; order?: boolean; autoClaim?: boolean; config?: Record<string, unknown> } = {}) {
   const now = new Date();
   const users: UserRow[] = opts.users ?? [
-    { id: 'u1', phone: PHONE_A, role: 'CUSTOMER', zaloId: 'z1', isBlocked: false, mergedIntoId: null, phoneVerifiedAt: now, fullName: 'Khách', pointsMarketplace: 0 },
-    { id: 'staff1', phone: PHONE_STAFF, role: 'STAFF', zaloId: 'z9', isBlocked: false, mergedIntoId: null, phoneVerifiedAt: now, fullName: 'NV', pointsMarketplace: 0 },
+    { id: 'u1', phone: PHONE_A, role: 'CUSTOMER', zaloId: 'z1', isBlocked: false, mergedIntoId: null, phoneVerifiedAt: now, fullName: 'Khách', pointsMarketplaceBalance: 0 },
+    { id: 'staff1', phone: PHONE_STAFF, role: 'STAFF', zaloId: 'z9', isBlocked: false, mergedIntoId: null, phoneVerifiedAt: now, fullName: 'NV', pointsMarketplaceBalance: 0 },
   ];
   const claims: Row[] = [];
   const ledger: { userId: string; delta: number; lot: string; reason: string; refType: string | null; refId: string | null; expiresAt: Date | null }[] = [];
@@ -43,7 +43,7 @@ function build(opts: { users?: UserRow[]; order?: boolean; autoClaim?: boolean; 
         return u;
       }),
     },
-    externalOrder: { findFirst: jest.fn(async () => (opts.order ? { id: 'o1' } : null)) },
+    externalOrder: { findFirst: jest.fn(async () => (opts.order ? { id: 'o1', trackingCodes: [CODE], marketplaceOrderSn: null } : null) as unknown) },
     externalPointsClaim: {
       findFirst: jest.fn(async () => (opts.autoClaim ? { id: 'c1' } : null)),
       findMany: jest.fn(async () => (opts.autoClaim ? [{ claimedCode: CODE }] : [])),
@@ -68,7 +68,7 @@ function build(opts: { users?: UserRow[]; order?: boolean; autoClaim?: boolean; 
       findMany: jest.fn(async ({ where }: { where: Record<string, unknown> }) => claims.filter((c) => match(c, where))),
       count: jest.fn(async ({ where }: { where: Record<string, unknown> }) => claims.filter((c) => match(c, where)).length),
       create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
-        const row = { id: `p${++seq}`, state: 'REVIEW', points: null, orderValue: null, decidedById: null, decidedAt: null, voidCode: null, staffNote: null, createdAt: new Date(), ...data } as Row;
+        const row = { id: `p${++seq}`, state: 'REVIEW', points: null, orderValue: null, decidedById: null, decidedAt: null, voidCode: null, staffNote: null, createdAt: new Date(), ...data } as unknown as Row;
         claims.push(row);
         return row;
       }),
@@ -159,7 +159,7 @@ describe('ExternalPhotoClaimService.approve / reject', () => {
     expect(t.ledger[0]).toMatchObject({ userId: 'u1', delta: 15_000, lot: 'MARKETPLACE', refType: PHOTO_LEDGER_REF_TYPE, refId: id });
     expect(t.ledger[0]!.reason.startsWith('MARKETPLACE_ORDER:')).toBe(true);
     expect(t.ledger[0]!.expiresAt).toBeInstanceOf(Date);
-    expect(t.users.find((u) => u.id === 'u1')!.pointsMarketplace).toBe(15_000);
+    expect(t.users.find((u) => u.id === 'u1')!.pointsMarketplaceBalance).toBe(15_000);
     expect(t.claims[0]).toMatchObject({ state: 'CREDITED', points: 15_000, orderValue: 300_000, decidedById: 'staff1', pointsTxId: 'pt1' });
     expect(t.events.map((e) => e.action)).toEqual(['PHOTO_CREATED', 'PHOTO_APPROVE']);
     expect(t.notifications.notify).toHaveBeenCalledWith('u1', 'EXTERNAL_POINTS_CREDITED', expect.objectContaining({ points: expect.any(String) }), { dedupeKey: `ext-photo-credit:${id}` });
@@ -214,21 +214,78 @@ describe('ExternalPhotoClaimService.approve / reject', () => {
   });
 
   it('khách chưa có tài khoản: duyệt thành HELD (giữ điểm), đăng nhập đúng SĐT thì cộng', async () => {
-    const t = build({ users: [{ id: 'staff1', phone: PHONE_STAFF, role: 'STAFF', zaloId: 'z9', isBlocked: false, mergedIntoId: null, phoneVerifiedAt: new Date(), fullName: 'NV', pointsMarketplace: 0 }] });
+    const t = build({ users: [{ id: 'staff1', phone: PHONE_STAFF, role: 'STAFF', zaloId: 'z9', isBlocked: false, mergedIntoId: null, phoneVerifiedAt: new Date(), fullName: 'NV', pointsMarketplaceBalance: 0 }] });
     const { id } = await t.svc.submitGuest({ ...input(), phone: PHONE_A });
     expect(t.claims[0]!.userId).toBeNull();
     await expect(t.svc.approve('staff1', id, { points: 5_000 })).resolves.toEqual({ id, state: 'HELD', points: 5_000 });
     expect(t.ledger).toHaveLength(0);
     expect(t.notifications.forwardPointsByPhone).toHaveBeenCalledWith(PHONE_A, 'EXTERNAL_POINTS_PENDING', expect.any(Object), { dedupeKey: `ext-photo-held:${id}` });
 
-    const member: UserRow = { id: 'u7', phone: PHONE_A, role: 'CUSTOMER', zaloId: 'z7', isBlocked: false, mergedIntoId: null, phoneVerifiedAt: new Date(), fullName: 'Mới', pointsMarketplace: 0 };
+    const member: UserRow = { id: 'u7', phone: PHONE_A, role: 'CUSTOMER', zaloId: 'z7', isBlocked: false, mergedIntoId: null, phoneVerifiedAt: new Date(), fullName: 'Mới', pointsMarketplaceBalance: 0 };
     t.users.push(member);
     await expect(t.svc.linkByPhone(member)).resolves.toEqual({ credited: 1 });
     expect(t.claims[0]).toMatchObject({ state: 'CREDITED', userId: 'u7' });
     expect(t.ledger).toEqual([expect.objectContaining({ userId: 'u7', delta: 5_000, refId: id })]);
-    expect(member.pointsMarketplace).toBe(5_000);
+    expect(member.pointsMarketplaceBalance).toBe(5_000);
     await expect(t.svc.linkByPhone(member)).resolves.toEqual({ credited: 0 });
     expect(t.ledger).toHaveLength(1);
+  });
+});
+
+describe('R52 review: trùng đơn qua mã khác, gộp tài khoản, hàng chờ, quét SĐT', () => {
+  it('đơn về Pancake với mã đơn sàn + mã vận đơn: ảnh theo mã đơn sàn không duyệt được khi ảnh theo mã vận đơn đã cộng', async () => {
+    const t = build();
+    const a = await t.svc.submitForUser('u1', input());
+    await t.svc.approve('staff1', a.id, { points: 1_000 });
+    const b = await t.svc.submitForUser('u1', input({ code: '2412ABCDEF99' }));
+    t.prisma.externalOrder.findFirst.mockResolvedValue({ id: 'o9', trackingCodes: [CODE], marketplaceOrderSn: '2412ABCDEF99' });
+    await expect(t.svc.approve('staff1', b.id, { points: 1_000 })).rejects.toMatchObject({ response: { code: 'PHOTO_DUPLICATE' } });
+    expect(t.ledger).toHaveLength(1);
+  });
+
+  it('claim tự động tạo từ mã khác của cùng đơn: chặn duyệt (so theo mọi mã và theo externalOrderId)', async () => {
+    const t = build();
+    const { id } = await t.svc.submitForUser('u1', input());
+    t.prisma.externalOrder.findFirst.mockResolvedValue({ id: 'o9', trackingCodes: [CODE], marketplaceOrderSn: '2412ABCDEF99' });
+    t.prisma.externalPointsClaim.findFirst.mockImplementation((async (a: { where: { OR: Record<string, unknown>[] } }) =>
+      a.where.OR.some((w) => w.externalOrderId === 'o9') ? { id: 'c1' } : null) as never);
+    await expect(t.svc.approve('staff1', id, { points: 1_000 })).rejects.toMatchObject({ response: { code: 'AUTO_CLAIMED' } });
+    expect(t.ledger).toHaveLength(0);
+  });
+
+  it('người gửi đã gộp tài khoản: điểm vào tài khoản gốc', async () => {
+    const t = build();
+    const { id } = await t.svc.submitForUser('u1', input());
+    t.users.push({ id: 'u2', phone: null, role: 'CUSTOMER', zaloId: 'z2', isBlocked: false, mergedIntoId: null, phoneVerifiedAt: null, fullName: 'Gốc', pointsMarketplaceBalance: 0 });
+    t.users.find((u) => u.id === 'u1')!.mergedIntoId = 'u2';
+    await expect(t.svc.approve('staff1', id, { points: 2_000 })).resolves.toMatchObject({ state: 'CREDITED' });
+    expect(t.ledger[0]).toMatchObject({ userId: 'u2', delta: 2_000 });
+    expect(t.users.find((u) => u.id === 'u2')!.pointsMarketplaceBalance).toBe(2_000);
+  });
+
+  it('hàng chờ chung đầy: lối khách vãng lai trả 429, không lưu', async () => {
+    const t = build();
+    t.prisma.externalPhotoClaim.count.mockImplementation((async (a: { where: Record<string, unknown> }) =>
+      Object.keys(a.where).length === 1 && a.where.state === 'REVIEW' ? PHOTO_REVIEW_GLOBAL_MAX : 0) as never);
+    await expect(t.svc.submitGuest({ ...input(), phone: PHONE_A })).rejects.toMatchObject({ response: { code: 'PHOTO_QUEUE_FULL' } });
+    expect(t.claims).toHaveLength(0);
+  });
+
+  it('linkWaiting chỉ xử lý SĐT mà truy vấn ghép users trả về', async () => {
+    const t = build();
+    t.prisma.$queryRaw.mockResolvedValueOnce([{ phone: PHONE_A }] as never);
+    const link = jest.spyOn(t.svc, 'linkByPhone').mockResolvedValue({ credited: 1 });
+    await expect(t.svc.linkWaiting()).resolves.toBe(1);
+    expect(link).toHaveBeenCalledWith(expect.objectContaining({ id: 'u1' }), expect.any(Date));
+  });
+
+  it('gửi lại mã đã được cộng: báo đã tích, không nói "đang kiểm tra"', async () => {
+    const t = build();
+    const { id } = await t.svc.submitForUser('u1', input());
+    await t.svc.approve('staff1', id, { points: 1_000 });
+    const again = await t.svc.submitForUser('u1', input());
+    expect(again).toMatchObject({ existing: true, state: 'CREDITED' });
+    expect(again.message).toContain('đã được Tubu Tree kiểm tra và tích điểm');
   });
 });
 
@@ -246,9 +303,13 @@ describe('external-photo-claim.rules', () => {
     expect(checkPhotoPoints(6_000, 100_000, limits, false)).toMatchObject({ kind: 'CONFIRM_REQUIRED' });
     expect(checkPhotoPoints(250_000, null, limits, true)).toMatchObject({ kind: 'OVER_HARD_CAP' });
   });
-  it('photoClaimTakesCode: chỉ yêu cầu đã duyệt (HELD/CREDITED) chiếm mã của luồng tự động', async () => {
+  it('photoClaimTakesCode: chỉ yêu cầu đã duyệt (HELD/CREDITED) theo mọi mã của đơn chiếm mã của luồng tự động', async () => {
     const findFirst = jest.fn(async () => null as unknown);
-    await expect(photoClaimTakesCode({ externalPhotoClaim: { findFirst } } as never, CODE)).resolves.toBe(false);
-    expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { code: CODE, state: { in: ['HELD', 'CREDITED'] } } }));
+    await expect(photoClaimTakesCode({ externalPhotoClaim: { findFirst } } as never, [CODE, '2412ABCDEF99'])).resolves.toBe(false);
+    expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { code: { in: [CODE, '2412ABCDEF99'] }, state: { in: ['HELD', 'CREDITED'] } } }));
+  });
+  it('photoCodesOf: mã gõ + mã vận đơn + mã đơn sàn, chuẩn hoá, bỏ trùng, xếp tăng', () => {
+    expect(photoCodesOf(CODE, { trackingCodes: [CODE, 'spxvn 999999999'], marketplaceOrderSn: '2412abcdef99' })).toEqual(['2412ABCDEF99', CODE, 'SPXVN999999999']);
+    expect(photoCodesOf(CODE, null)).toEqual([CODE]);
   });
 });

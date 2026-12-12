@@ -37,7 +37,7 @@ import {
   type ClaimFacts,
 } from './external-claim.rules';
 import { normalizeTrackingCode } from './external-order.mapper';
-import { photoClaimTakesCode } from './external-photo-claim.rules';
+import { lockPhotoCodes, photoClaimTakesCode, photoCodesOf } from './external-photo-claim.rules';
 import { UNMATCHED_RETRY_DAYS_FOR_ATTENTION } from './external-points-attention';
 import { maskClaimCode } from './external-points-rate';
 import { orderPhoneMatch, orderPhoneVisibleDigits, RECIPIENT_LAST_DIGITS, recipientLast4MatchesOrder, recipientLast4VerifiedDigits } from './order-phone-match';
@@ -700,7 +700,11 @@ export class ExternalClaimService {
     let order: ClaimOrderRow | null = null;
     let claim: { id: string; reopenable: boolean; own: boolean; state: string; ownerId: string | null } | null = null;
     let codeTaken = false;
+    let photoCodes: string[] = [];
     if (found) {
+      // R52: khoá mọi mã của đơn trước khoá dòng đơn, cùng khoá mà bước duyệt ảnh lấy: duyệt ảnh và claim tự động không cùng lúc cộng một đơn.
+      photoCodes = photoCodesOf(code, found);
+      await lockPhotoCodes(tx, photoCodes);
       await tx.$queryRaw`SELECT "id" FROM "external_orders" WHERE "id" = ${found.id} FOR UPDATE`;
       order = (await tx.externalOrder.findUniqueOrThrow({ where: { id: found.id } })) as ClaimOrderRow;
       const existing = await tx.externalPointsClaim.findUnique({
@@ -729,7 +733,7 @@ export class ExternalClaimService {
       });
       codeTaken = others.some((o) => !(sn && o.externalOrder.marketplaceOrderSn && o.externalOrder.marketplaceOrderSn !== sn));
       // R52: mã đã được cộng (hoặc giữ điểm) qua yêu cầu ảnh lúc sàn chưa nối Pancake: đơn về Pancake sau đó không được tích lần nữa.
-      if (!codeTaken && claim === null) codeTaken = await photoClaimTakesCode(tx, code);
+      if (!codeTaken && claim === null) codeTaken = await photoClaimTakesCode(tx, photoCodes);
     }
 
     const phoneMatch = order ? orderPhoneMatch(user?.phone ?? null, order) : null;

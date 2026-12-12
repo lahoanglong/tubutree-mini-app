@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { normalizeTrackingCode } from './external-order.mapper';
 import type { ExternalPhotoChannel, ExternalPhotoVoidCode } from '@tubutree/shared-types';
 import { claimPoints } from './external-points-rate';
 
@@ -6,6 +7,11 @@ import { claimPoints } from './external-points-rate';
 export const PHOTO_DAILY_MAX = 3;
 /** Trần yêu cầu ảnh đang chờ duyệt cùng lúc theo SĐT. */
 export const PHOTO_OPEN_MAX = 10;
+/**
+ * Trần chung số yêu cầu đang chờ duyệt: lối gửi của khách chưa đăng nhập là công khai, SĐT gõ tự do nên trần theo SĐT không chặn được người
+ * đổi số liên tục. Đầy thì tạm không nhận ảnh mới tới khi nhân viên duyệt bớt.
+ */
+export const PHOTO_REVIEW_GLOBAL_MAX = 300;
 /** Tiền tố dòng sổ điểm: dùng chung nhãn "Tích điểm đơn mua trên sàn" ở web và Mini App. */
 export const PHOTO_LEDGER_REASON_PREFIX = 'MARKETPLACE_ORDER:photo-';
 export const PHOTO_LEDGER_REF_TYPE = 'EXTERNAL_PHOTO';
@@ -80,10 +86,28 @@ export function isPhotoChannel(v: unknown): v is ExternalPhotoChannel {
 }
 
 /**
- * Mã đã có yêu cầu ảnh đã duyệt (đang giữ hoặc đã cộng): luồng quét tự động coi như mã đã được tích, kẻo sàn nối Pancake về sau thì cùng
- * đơn cộng hai lần. Yêu cầu ảnh còn chờ duyệt thì không chặn: claim tự động đi trước, nhân viên thấy "đã về Pancake" và từ chối ảnh.
+ * Mọi mã khách có thể gõ cho cùng một đơn sàn: các mã vận đơn và mã đơn trên sàn (`findExternalOrderByCode` tìm theo cả hai). Chuẩn hoá,
+ * bỏ trùng, xếp tăng để lấy khoá theo cùng một thứ tự ở mọi nơi (không khoá chéo).
  */
-export async function photoClaimTakesCode(tx: Pick<Prisma.TransactionClient, 'externalPhotoClaim'>, code: string): Promise<boolean> {
-  const hit = await tx.externalPhotoClaim.findFirst({ where: { code, state: { in: ['HELD', 'CREDITED'] } }, select: { id: true } });
+export function photoCodesOf(code: string, order?: { trackingCodes: string[]; marketplaceOrderSn: string | null } | null): string[] {
+  const all = [code, ...(order?.trackingCodes ?? []), ...(order?.marketplaceOrderSn ? [order.marketplaceOrderSn] : [])];
+  return [...new Set(all.map((c) => normalizeTrackingCode(c)).filter((c): c is string => !!c))].sort();
+}
+
+/** Khoá advisory theo mã ảnh đơn (`ext-photo:<mã>`), lấy theo thứ tự tăng. Duyệt ảnh và claim tự động của cùng đơn chạy nối tiếp. */
+export async function lockPhotoCodes(tx: Pick<Prisma.TransactionClient, '$executeRaw'>, codes: string[]): Promise<void> {
+  for (const c of [...new Set(codes)].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`ext-photo:${c}`}))`;
+}
+
+/**
+ * Đơn đã có yêu cầu ảnh đã duyệt (đang giữ hoặc đã cộng) theo bất kỳ mã nào của đơn: luồng quét tự động coi như đã tích, kẻo sàn nối
+ * Pancake về sau thì cùng đơn cộng hai lần (khách gửi ảnh theo mã vận đơn rồi quét mã đơn sàn). Yêu cầu ảnh còn chờ duyệt thì không chặn:
+ * claim tự động đi trước, nhân viên thấy "đã về Pancake" và từ chối ảnh.
+ */
+export async function photoClaimTakesCode(tx: Pick<Prisma.TransactionClient, 'externalPhotoClaim'>, codes: string[], exceptId?: string): Promise<boolean> {
+  const hit = await tx.externalPhotoClaim.findFirst({
+    where: { code: { in: codes }, state: { in: ['HELD', 'CREDITED'] }, ...(exceptId ? { id: { not: exceptId } } : {}) },
+    select: { id: true },
+  });
   return !!hit;
 }
