@@ -159,6 +159,19 @@ describe('/quet-ma — khách chưa đăng nhập (W44 U5)', () => {
     expect(mocks.get).not.toHaveBeenCalled();
   });
 
+  it('R62b A3: cờ khách vãng lai tắt → chỉ thẻ "Đăng nhập để tích điểm", không ô SĐT, không khung quét; thiếu trường (API cũ) vẫn mở', async () => {
+    mocks.cfg = { isLoaded: true, miniappLiveEnabled: true, loyalty: { marketplaceEarnPct: 5, marketplaceClaimEnabled: true, marketplaceClaimGuestEnabled: false } };
+    const off = await mount();
+    expect(off.querySelector('[data-testid="scan-login-only"]')).not.toBeNull();
+    expect(off.querySelector('[data-testid="scan-login-only"] a[href^="/dang-nhap"]')?.textContent).toBe(WEB.loginCta);
+    expect(off.querySelector('[data-testid="guest-phone"]')).toBeNull();
+    expect(off.querySelector('[data-testid="scan-login-link"]')).toBeNull();
+    mocks.cfg = { isLoaded: true, miniappLiveEnabled: true, loyalty: { marketplaceEarnPct: 5, marketplaceClaimEnabled: true } };
+    const legacy = await mount();
+    expect(legacy.querySelector('[data-testid="guest-phone"]')).not.toBeNull();
+    expect(legacy.querySelector('[data-testid="scan-login-only"]')).toBeNull();
+  });
+
   it('r49: nhập SĐT + mã gửi qua guest-claims (không token), SĐT chuẩn hoá; kết quả có nút mua sắm và lối đăng nhập tuỳ chọn, không gọi API cần đăng nhập', async () => {
     mocks.post.mockResolvedValue(claimed());
     const c = await mount();

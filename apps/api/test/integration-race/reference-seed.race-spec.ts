@@ -328,6 +328,7 @@ describe('seed-reference trên DB trống sau migrate deploy (real Postgres)', (
         'pancake.staff_note_enabled',
         'pancake.order_source_map',
         'loyalty.marketplace_claim_enabled',
+        'loyalty.marketplace_claim_guest_enabled',
         'loyalty.marketplace_earn_pct',
         'loyalty.marketplace_claim_daily_attempts',
         'loyalty.marketplace_claim_daily_max',

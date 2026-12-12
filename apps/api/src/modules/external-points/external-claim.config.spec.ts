@@ -1,4 +1,4 @@
-import { CLAIM_CONFIG_DEFAULTS, loadClaimConfig } from './external-claim.config';
+import { CLAIM_CONFIG_DEFAULTS, loadClaimConfig, loadGuestClaimEnabled } from './external-claim.config';
 
 const cfg = (values: Record<string, unknown>) => ({ get: jest.fn((k: string, d: unknown) => Promise.resolve(k in values ? values[k] : d)) });
 
@@ -37,5 +37,14 @@ describe('loadClaimConfig', () => {
     expect((await loadClaimConfig(cfg({ 'loyalty.external_since': '2026-10-01' }) as never)).externalSince?.toISOString()).toBe('2026-09-30T17:00:00.000Z');
     expect((await loadClaimConfig(cfg({ 'loyalty.external_since': 'abc' }) as never)).externalSince).toBeNull();
     expect((await loadClaimConfig(cfg({ 'loyalty.external_since': '' }) as never)).externalSince).toBeNull();
+  });
+});
+
+describe('loadGuestClaimEnabled (R62b A3)', () => {
+  it('chưa có dòng = mở như hiện tại; chỉ đúng boolean false mới tắt', async () => {
+    expect(await loadGuestClaimEnabled(cfg({}) as never)).toBe(true);
+    expect(await loadGuestClaimEnabled(cfg({ 'loyalty.marketplace_claim_guest_enabled': true }) as never)).toBe(true);
+    expect(await loadGuestClaimEnabled(cfg({ 'loyalty.marketplace_claim_guest_enabled': false }) as never)).toBe(false);
+    expect(await loadGuestClaimEnabled(cfg({ 'loyalty.marketplace_claim_guest_enabled': 'false' }) as never)).toBe(true);
   });
 });

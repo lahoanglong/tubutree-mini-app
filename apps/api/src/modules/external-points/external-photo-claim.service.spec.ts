@@ -92,6 +92,14 @@ function build(opts: { users?: UserRow[]; order?: boolean; autoClaim?: boolean; 
 const input = (over: Record<string, unknown> = {}) => ({ code: CODE, channel: 'shopee', photos: [PHOTO], ...over });
 
 describe('ExternalPhotoClaimService.submit', () => {
+  it('R62b A3: cờ khách vãng lai tắt thì lối ảnh vãng lai bị từ chối, không lưu gì; khách đăng nhập vẫn gửi được', async () => {
+    const t = build({ config: { 'loyalty.marketplace_claim_guest_enabled': false } });
+    await expect(t.svc.submitGuest({ ...input(), phone: PHONE_A })).rejects.toMatchObject({ status: 404 });
+    expect(t.claims).toHaveLength(0);
+    const r = await t.svc.submitForUser('u1', input() as never);
+    expect(r.state).toBe('REVIEW');
+  });
+
   it('mã không có trên hệ thống + ảnh: lưu yêu cầu chờ duyệt, ghi nhật ký, câu báo nhận', async () => {
     const t = build();
     const r = await t.svc.submitGuest({ ...input(), phone: PHONE_A });

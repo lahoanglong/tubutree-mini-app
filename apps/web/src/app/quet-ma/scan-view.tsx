@@ -9,6 +9,7 @@ import { MARKETPLACE_CLAIM_WEB_COPY as WEB } from '@tubutree/app-core/marketplac
 import { MARKETPLACE_SCAN_COPY, scanGuideCollapsed } from '@tubutree/app-core/marketplace-scan-guide';
 import { meQuery } from '@tubutree/app-core/queries/account';
 import { externalClaimsQuery } from '@tubutree/app-core/queries/external-points';
+import { Card } from '@/components/mini/card';
 import { Skeleton } from '@/components/mini/skeleton';
 import { Text } from '@/components/mini/text';
 import { SessionUnavailable } from '@/components/login-required';
@@ -77,6 +78,29 @@ function Loading() {
   );
 }
 
+/** Cờ `loyalty.marketplace_claim_guest_enabled` tắt: khách chưa đăng nhập chỉ thấy thẻ "Đăng nhập để tích điểm" như trước r49. */
+function LoginOnlyCard({ search, miniLive }: { search: string; miniLive: boolean }) {
+  return (
+    <div className="mt-4">
+      <Card variant="raised" padding={16}>
+        <div data-testid="scan-login-only">
+          <Text variant="body-sm" tone="secondary" as="p">
+            {WEB.loginWhy}
+          </Text>
+          <Link href={scanLoginHref(search)} className={`${ui.btnPrimary} mt-3 w-full`}>
+            {WEB.loginCta}
+          </Link>
+          {miniLive && (
+            <a href={scanMiniLink(search)} className="mt-2 flex min-h-11 items-center justify-center text-sm font-medium text-forest-700 underline underline-offset-2">
+              {WEB.openMiniAlt}
+            </a>
+          )}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
 /**
  * r49: khách chưa đăng nhập quét được ngay: nhập SĐT đặt hàng rồi quét/nhập mã vận đơn (cùng khung quét và hộp 4 số cuối như khách đăng nhập).
  * Đăng nhập chỉ còn là lối chữ phụ để xem Ví Điểm Xanh.
@@ -124,6 +148,8 @@ export function ScanView({ initialConfig }: { initialConfig?: PublicConfig } = {
   const search = useSyncExternalStore(noSubscribe, () => window.location.search, () => '');
   const enabled = cfg.isLoaded && cfg.loyalty?.marketplaceClaimEnabled === true;
   const miniLive = cfg.isLoaded && cfg.miniappLiveEnabled === true;
+  // Thiếu trường (API cũ) = mở như hiện tại; chỉ boolean false thật mới ẩn lối khách chưa đăng nhập.
+  const guestOn = cfg.loyalty?.marketplaceClaimGuestEnabled !== false;
   // Cùng khoá trang 1 với `ClaimHistory` nên không gọi API thêm lần nào.
   const historyQ = useQuery({ ...externalClaimsQuery(coreHttp, 1, CLAIM_HISTORY_PAGE_SIZE), enabled: enabled && phase === 'authenticated' });
   const guideCollapsed = phase === 'guest' || phase === 'unavailable' ? false : scanGuideCollapsed(historyQ.data);
@@ -135,7 +161,7 @@ export function ScanView({ initialConfig }: { initialConfig?: PublicConfig } = {
           <ScanGuide marketplaceEarnPct={cfg.loyalty?.marketplaceEarnPct} collapsed={guideCollapsed} />
           {phase === 'loading' && <Loading />}
           {phase === 'unavailable' && <SessionUnavailable />}
-          {phase === 'guest' && <GuestCard search={search} miniLive={miniLive} />}
+          {phase === 'guest' && (guestOn ? <GuestCard search={search} miniLive={miniLive} /> : <LoginOnlyCard search={search} miniLive={miniLive} />)}
           {phase === 'authenticated' && <AuthedScan search={search} miniLive={miniLive} />}
         </>
       )}

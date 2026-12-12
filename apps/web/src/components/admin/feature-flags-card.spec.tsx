@@ -62,6 +62,14 @@ describe('FeatureFlagsCard', () => {
     expect(sw(container, flag!.label).getAttribute('aria-checked')).toBe('false');
   });
 
+  it('loyalty.marketplace_claim_guest_enabled (R62b): có công tắc, mặc định bật khi chưa có dòng, khớp mặc định trong mã của API', () => {
+    const flag = FEATURE_FLAGS.find((f) => f.key === 'loyalty.marketplace_claim_guest_enabled');
+    expect(flag).toBeDefined();
+    expect(flag!.fallback).toBe(true);
+    const { container } = setup([]);
+    expect(sw(container, flag!.label).getAttribute('aria-checked')).toBe('true');
+  });
+
   it('loyalty.goodwill_oa_enabled (w81-06): có công tắc, mặc định bật khi chưa có dòng, khớp mặc định trong mã của API', () => {
     const flag = FEATURE_FLAGS.find((f) => f.key === 'loyalty.goodwill_oa_enabled');
     expect(flag).toBeDefined();

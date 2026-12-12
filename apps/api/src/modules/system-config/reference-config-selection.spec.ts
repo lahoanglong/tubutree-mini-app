@@ -177,6 +177,7 @@ const APPROVED_LOADED_KEYS = [
     'loyalty.marketplace_claim_daily_attempts',
     'loyalty.marketplace_claim_daily_max',
     'loyalty.marketplace_claim_enabled',
+    'loyalty.marketplace_claim_guest_enabled',
     'loyalty.marketplace_claim_max_age_days',
     'loyalty.marketplace_claim_monthly_points_cap',
     'loyalty.marketplace_claim_review_above_vnd',

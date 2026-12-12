@@ -11,7 +11,7 @@ import { publicCommunityUrl } from './community-links';
 import { isAdvisorAvailable } from '../ai-advisor/advisor-config';
 import { DEFAULT_POINT_EXPIRE_MONTHS, normalizePointExpireMonths } from '../loyalty/points-expiry-date';
 import { DEFAULT_EARN_PCT, DEFAULT_MARKETPLACE_EARN_PCT, EARN_PCT_KEY, MARKETPLACE_EARN_PCT_KEY, MAX_MARKETPLACE_EARN_PCT } from '../loyalty/earn-rates';
-import { CLAIM_CONFIG_DEFAULTS, EXTERNAL_PENDING_DAYS_KEY, MARKETPLACE_CLAIM_ENABLED_KEY, MARKETPLACE_CLAIM_MAX_AGE_KEY, normalizeClaimMaxAgeDays } from '../external-points/external-claim.config';
+import { CLAIM_CONFIG_DEFAULTS, EXTERNAL_PENDING_DAYS_KEY, guestClaimFlagOn, MARKETPLACE_CLAIM_ENABLED_KEY, MARKETPLACE_CLAIM_GUEST_ENABLED_KEY, MARKETPLACE_CLAIM_MAX_AGE_KEY, normalizeClaimMaxAgeDays } from '../external-points/external-claim.config';
 import { CHAT_ENABLED_KEY, CHAT_HOURS_KEY, DEFAULT_CHAT_HOURS, chatHoursProblem } from '../support-chat/support-chat.config';
 import { computeWastePublicFlags } from '../waste-exchange/core/waste-public-config';
 import { readCompanyIdentity } from './company-config';
@@ -143,6 +143,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     firstOrderFreeMin,
     earnPct,
     marketplaceClaimEnabled,
+    marketplaceClaimGuestEnabled,
     marketplaceEarnPct,
     marketplaceClaimMaxAgeDays,
     externalPendingDays,
@@ -225,6 +226,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<number>(FIRST_ORDER_FREESHIP_MIN_KEY, FIRST_ORDER_FREESHIP_MIN_DEFAULT),
     config.get<number>(EARN_PCT_KEY, DEFAULT_EARN_PCT),
     config.get<unknown>(MARKETPLACE_CLAIM_ENABLED_KEY, false),
+    config.get<unknown>(MARKETPLACE_CLAIM_GUEST_ENABLED_KEY, true),
     config.get<unknown>(MARKETPLACE_EARN_PCT_KEY, DEFAULT_MARKETPLACE_EARN_PCT),
     config.get<unknown>(MARKETPLACE_CLAIM_MAX_AGE_KEY, null),
     config.get<unknown>(EXTERNAL_PENDING_DAYS_KEY, CLAIM_CONFIG_DEFAULTS.pendingDays),
@@ -329,6 +331,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
       earnPct,
       // Chỉ boolean true thật mới bật (cờ gõ nhầm không được hứa tích điểm đơn sàn). Tỉ lệ hỏng thì rơi về mặc định như phía cộng điểm.
       marketplaceClaimEnabled: marketplaceClaimEnabled === true,
+      // Lối khách chưa đăng nhập: mặc định mở, chỉ boolean false thật mới tắt (cùng luật đọc ở phía cộng điểm).
+      marketplaceClaimGuestEnabled: guestClaimFlagOn(marketplaceClaimGuestEnabled),
       marketplaceClaimMaxAgeDays: normalizeClaimMaxAgeDays(marketplaceClaimMaxAgeDays),
       // Số ngày giữ sau khi đơn giao xong (bước 2 của tiến trình trên màn quét), cùng luật đọc lỏng 1–90 với phía cộng điểm.
       externalPendingDays:

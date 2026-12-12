@@ -3,6 +3,8 @@ import type { SystemConfigService } from '../system-config/system-config.service
 
 /** Khoá cấu hình tích điểm đơn sàn (B6). Mọi đường cộng điểm nằm sau `loyalty.marketplace_claim_enabled` (mặc định tắt). */
 export const MARKETPLACE_CLAIM_ENABLED_KEY = 'loyalty.marketplace_claim_enabled';
+/** R62b: công tắc riêng cho lối khách chưa đăng nhập (gõ SĐT rồi quét). Mặc định BẬT khi chưa có dòng; chỉ đúng boolean `false` mới tắt. Tắt thì khách đăng nhập vẫn tích như cũ. */
+export const MARKETPLACE_CLAIM_GUEST_ENABLED_KEY = 'loyalty.marketplace_claim_guest_enabled';
 export const MARKETPLACE_CLAIM_DAILY_ATTEMPTS_KEY = 'loyalty.marketplace_claim_daily_attempts';
 export const MARKETPLACE_CLAIM_DAILY_MAX_KEY = 'loyalty.marketplace_claim_daily_max';
 export const MARKETPLACE_CLAIM_MONTHLY_CAP_KEY = 'loyalty.marketplace_claim_monthly_points_cap';
@@ -78,4 +80,15 @@ export async function loadClaimConfig(config: Pick<SystemConfigService, 'get'>):
     pendingDays: intIn(pendingDays, d.pendingDays, 1, 90),
     externalSince: sinceDate && !Number.isNaN(sinceDate.getTime()) ? sinceDate : null,
   };
+}
+
+export const GUEST_CLAIM_OFF_MESSAGE = 'Quét mã không cần đăng nhập đang tạm đóng. Bạn đăng nhập để tích điểm nhé.';
+
+export function guestClaimFlagOn(raw: unknown): boolean {
+  return raw !== false;
+}
+
+/** Lối khách chưa đăng nhập có mở không (mặc định mở, chỉ `false` thật mới tắt). Đọc lỗi thì giữ mở như mặc định. */
+export async function loadGuestClaimEnabled(config: Pick<SystemConfigService, 'get'>): Promise<boolean> {
+  return guestClaimFlagOn(await config.get<unknown>(MARKETPLACE_CLAIM_GUEST_ENABLED_KEY, true));
 }
