@@ -100,6 +100,7 @@ describe('claim-first-order: mã thẻ hộp hàng + freeship đơn đầu (real
   afterAll(async () => {
     // DB race dùng chung giữa các spec: trả cờ về mặc định (tắt) để spec khác tính phí giao như cũ.
     await config?.set('shipping.first_order_free_enabled', false, 'it-claim');
+    await config?.set('miniapp.live_enabled', false, 'it-claim');
     // Ví mã CLAIM của spec này còn hạn 24 giờ: spec khác quét cả DB (cron nhắc mã sắp hết hạn) sẽ lẫn các dòng này vào kết quả.
     await prisma?.couponClaim.deleteMany({ where: { coupon: { scope: 'CLAIM', createdAt: { gte: startedAt } } } });
     await moduleRef?.close();
@@ -392,6 +393,7 @@ describe('claim-first-order: mã thẻ hộp hàng + freeship đơn đầu (real
 
   it('tạo lô mã thẻ hộp hàng trên DB thật: N mã CLAIM duy nhất, xuất lại kèm link, thống kê lô, tắt cả lô', async () => {
     await config.set('app.miniapp_base_url', 'https://zalo.me/s/123456/', 'it-claim');
+    await config.set('miniapp.live_enabled', true, 'it-claim');
     const prefix = `IT${randCode(6)}`;
     const now = Date.now();
     const input = {
@@ -420,5 +422,6 @@ describe('claim-first-order: mã thẻ hộp hàng + freeship đơn đầu (real
     await expect(batches.setActive(prefix, false)).resolves.toEqual({ batch: prefix, updated: 25 });
     await expect(claims.claim((await realUser()).id, made.codes[1]!.code)).rejects.toThrow('Mã giảm giá đã ngừng áp dụng.');
     await config.set('app.miniapp_base_url', '', 'it-claim');
+    await config.set('miniapp.live_enabled', false, 'it-claim');
   });
 });

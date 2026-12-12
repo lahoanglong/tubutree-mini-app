@@ -335,7 +335,7 @@ describe('R5 tiền: trả hai lần, khoá người chuyển khoản, chuyển 
       expect(late).toEqual([expect.objectContaining({ amount: 50_000, refKey: 'PANCAKE:paid:50000', status: 'PENDING' })]);
       const cancelled = sent('ORDER_CANCELLED');
       expect(cancelled).toHaveLength(1);
-      expect(cancelled[0]![2].refund_note).toContain('Tubu đã nhận 50.000đ chuyển khoản của đơn này');
+      expect(cancelled[0]![2].refund_note).toContain('Tubu Tree đã nhận 50.000đ chuyển khoản của đơn này');
       expect(sent('REFUND_LATE_PAYMENT')).toHaveLength(0);
 
       await deliver({ status: 6, bank_payment: 50_000 });

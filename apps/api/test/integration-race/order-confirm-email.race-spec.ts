@@ -514,9 +514,10 @@ describe('Order confirm email fallback (real Postgres)', () => {
       await prisma.mssOrderEventOutbox.update({ where: { eventId: created.eventId }, data: { fallbackChannel: 'ZNS' } });
       await failZns(user.id, created.eventId);
       await reconcile.emailRescueOnce();
-      expect(await email.sendForEvent(created.id)).toBe('NOT_ELIGIBLE');
-      expect(mailsFor(order.code)).toHaveLength(0);
-      expect(await emailLogs(user.id)).toHaveLength(0);
+      // R53 việc 11: tin người lạ (RESULT_SENT/stranger) không chặn email, nên sự kiện khác của đơn vẫn gửi 1 email; gửi lại là DUPLICATE.
+      expect(await email.sendForEvent(created.id)).toBe('DUPLICATE');
+      expect(mailsFor(order.code)).toHaveLength(1);
+      expect(await emailLogs(user.id)).toHaveLength(1);
     });
 
     // w39-01 (NIT-3): 5xx/429 ở lượt cuối không chứng minh MSS chưa nhận (một lượt trước có thể đã tới và tin đã đi): không email.
@@ -629,15 +630,15 @@ describe('Order confirm email fallback (real Postgres)', () => {
         expect((await emailLogs(user.id)).map((l) => l.status)).toEqual(['SENT']);
       });
 
-      it('sent/stranger: applied, RESULT_SENT không đường lui, không email (lượt quét cũng không)', async () => {
+      it('sent/stranger: applied, RESULT_SENT không đường lui; tin người lạ không chặn email nên lượt quét gửi đúng 1 email (R53 việc 11)', async () => {
         const { user, order } = await buyerOrder();
         const row = await eventOf(order.id, 'order.created');
         expect(await callback(row, 'sent', 'stranger')).toEqual({ status: 200, body: { ok: true, outcome: 'applied' } });
         const after = await prisma.mssOrderEventOutbox.findUniqueOrThrow({ where: { eventId: row.eventId } });
         expect(after).toMatchObject({ status: 'RESULT_SENT', resultReason: 'stranger', fallbackChannel: null, fallbackAt: null });
         await reconcile.emailRescueOnce(Date.now() + 3 * 60_000);
-        expect(mailsFor(order.code)).toHaveLength(0);
-        expect(await emailLogs(user.id)).toHaveLength(0);
+        expect(mailsFor(order.code)).toHaveLength(1);
+        expect((await emailLogs(user.id)).map((l) => l.status)).toEqual(['SENT']);
       });
     });
   });

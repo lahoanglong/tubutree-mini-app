@@ -86,8 +86,9 @@ describe('W46: xác nhận 4 số cuối SĐT người nhận (real Postgres)', 
     const user = await mkUser('11');
     const o = await mkOrder({ phoneMask: '0*26' });
     const first = await outcome(svc().submit(user.id, o.code, 'scan'));
-    expect(first).toMatchObject({ code: 'PHONE_CONFIRM_REQUIRED', status: 403, body: { channel: 'shopee', requiredDigits: 4 } });
-    expect(JSON.stringify(first.body)).not.toContain('26');
+    expect(first).toMatchObject({ code: 'PHONE_CONFIRM_REQUIRED', status: 403, body: { channel: 'shopee', requiredDigits: 10 } });
+    // R52: phản hồi có gợi ý che "0••• ••• •26" (2 số cuối, chủ yêu cầu); không lộ số đầu.
+    expect(first.body).toMatchObject({ phoneHint: '0••• ••• •26' });
 
     const second = await outcome(svc().submit(user.id, o.code, 'scan', '8326'));
     expect(second.code).toBe('REVIEW');
@@ -116,7 +117,7 @@ describe('W46: xác nhận 4 số cuối SĐT người nhận (real Postgres)', 
     expect(await outcome(svc().submit(user.id, o.code, 'typed', '9921'))).toMatchObject({
       code: 'PHONE_CONFIRM_WRONG',
       status: 403,
-      body: { channel: 'lazada', requiredDigits: 4, remainingAttempts: 2 },
+      body: { channel: 'lazada', requiredDigits: 10, remainingAttempts: 2 },
     });
     expect((await outcome(svc().submit(user.id, o.code, 'typed', '4321'))).code).toBe('CLAIMED');
     expect(await prisma.externalPointsClaim.findFirstOrThrow({ where: { userId: user.id } })).toMatchObject({ state: 'PENDING', reviewReason: null });

@@ -12,7 +12,7 @@ import { GameService } from '../../src/modules/game/game.service';
 import { GroupBuyService } from '../../src/modules/groupbuy/groupbuy.service';
 import { RewardPointsService } from '../../src/modules/wallet/reward-points.service';
 import { emailLoginZaloId } from '../../src/modules/auth/web-login/email-otp.rules';
-import { isRealUser, REAL_USER_REQUIRED_MSG, REAL_USER_SQL, REAL_USER_WHERE } from '../../src/common/real-user';
+import { isRealUser, REAL_USER_SQL, REAL_USER_WHERE, VERIFY_PHONE_MSG } from '../../src/common/real-user';
 import { REFERRAL_FIRST_ORDER_MIN_KEY, REFERRAL_FIRST_ORDER_POINTS_KEY, REFERRAL_VIRAL_ENABLED_KEY } from '../../src/modules/referral/viral-config';
 import { createOrder, createUser, pinConfig, randCode, warmPool } from './helpers';
 
@@ -66,6 +66,7 @@ describe('Tài khoản Email chỉ nhận quà khi SĐT đã xác minh (real Pos
       ['game.first_harvest_points', SPROUT_POINTS],
       ['game.tree_target_ladder', [60, 300, 600]],
       ['game.tank_capacity', 1000],
+      ['vouchers.winback_enabled', true],
     ] as const) {
       restores.push(await pinConfig(prisma, key, value as never));
     }
@@ -190,7 +191,7 @@ describe('Tài khoản Email chỉ nhận quà khi SĐT đã xác minh (real Pos
     for (const r of results.slice(0, 2)) {
       const reason = (r as PromiseRejectedResult).reason as unknown;
       expect(reason).toBeInstanceOf(BadRequestException);
-      expect((reason as BadRequestException).message).toBe(REAL_USER_REQUIRED_MSG);
+      expect((reason as BadRequestException).message).toBe(VERIFY_PHONE_MSG);
     }
     expect(await prisma.groupBuy.count({ where: { productId, initiatorId: { in: accounts.map((u) => u.id) } } })).toBe(2);
   });
