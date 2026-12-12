@@ -22,6 +22,16 @@ export function isUploadedImage(src: string): boolean {
   }
 }
 
+const SHOPEE_FILE = /^https:\/\/[a-z0-9-]+\.img\.susercontent\.com\/file\/[A-Za-z0-9_-]+$/;
+
+/**
+ * Ảnh sản phẩm Shopee (host ngoài, API không đổi cỡ) gốc thường 1024px, hàng trăm KB đến hơn 1 MB cho một ô ~56–165px. Hậu tố `_tn` là bản 320px
+ * của chính CDN Shopee, đủ cho ô tới 160px ở màn 2x. Ô lớn hơn giữ ảnh gốc; ảnh `_tn` lỗi thì `useSizedImage` lùi về ảnh gốc.
+ */
+export function shopeeThumb(src: string, cssWidth: number): string | null {
+  return cssWidth <= 160 && SHOPEE_FILE.test(src) && !src.endsWith('_tn') ? `${src}_tn` : null;
+}
+
 /**
  * Ảnh gốc làm ảnh dự phòng khi ảnh đổi cỡ không có (host lạ, base64) hoặc chưa tải được.
  * `cssWidth` là bề rộng hiển thị lớn nhất (CSS px); `sizes` là bề rộng thật theo khung nhìn (mặc định đúng `cssWidth`).
@@ -30,7 +40,10 @@ export function isUploadedImage(src: string): boolean {
 export function sizedImage(src: string, cssWidth: number, sizes?: string, wide = false, uploadedOnly = false): SizedImage {
   if (uploadedOnly && !isUploadedImage(src)) return { src };
   const one = imageVariants(src, cssWidth, API_BASE);
-  if (!one) return { src };
+  if (!one) {
+    const thumb = shopeeThumb(src, cssWidth);
+    return { src: thumb ?? src };
+  }
   // Tới màn 3x thì bản kế tiếp là thừa; bản 960 chỉ dành cho ảnh to (PDP).
   const widths = IMAGE_WIDTHS.filter((w) => w <= pickImageWidth(cssWidth * 3));
   if (widths.length < 2) return { src: one.src };

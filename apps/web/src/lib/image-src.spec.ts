@@ -26,6 +26,16 @@ describe('sizedImage: srcset theo bề rộng (Pa1)', () => {
     expect(sizedImage('data:image/png;base64,AAAA', 300)).toEqual({ src: 'data:image/png;base64,AAAA' });
   });
 
+  it('ảnh Shopee: ô tới 160px dùng bản _tn của CDN; ô lớn hơn, đã có đuôi hoặc host lạ giữ nguyên', () => {
+    const shopee = 'https://down-vn.img.susercontent.com/file/vn-11134207-7ras8-mdn0gs9wofxo88';
+    expect(sizedImage(shopee, 56)).toEqual({ src: `${shopee}_tn` });
+    expect(sizedImage(shopee, 160)).toEqual({ src: `${shopee}_tn` });
+    expect(sizedImage(shopee, 360)).toEqual({ src: shopee });
+    expect(sizedImage(`${shopee}_tn`, 56)).toEqual({ src: `${shopee}_tn` });
+    expect(sizedImage(`${shopee}.webp`, 56)).toEqual({ src: `${shopee}.webp` });
+    expect(sizedImage('https://img.test/file/abc', 56)).toEqual({ src: 'https://img.test/file/abc' });
+  });
+
   it('src (khi trình duyệt không hiểu srcset) là bản đủ cho cssWidth', () => {
     expect(sizedImage(PANCAKE, 360).src).toContain('/img?w=480&u=');
   });
