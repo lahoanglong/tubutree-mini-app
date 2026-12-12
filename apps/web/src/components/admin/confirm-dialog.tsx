@@ -15,6 +15,8 @@ export interface ConfirmOptions {
   cancelLabel?: string;
   /** danger = thao tác không hoàn tác được (huỷ đơn, từ chối rút tiền...): nút xác nhận màu đỏ. */
   tone?: 'default' | 'danger';
+  /** Có thì hộp thoại kèm ô chọn (dùng qua `askWithChoice`); `emptyLabel` là lựa chọn đầu, giá trị ''. */
+  select?: { label: string; emptyLabel: string; options: ReadonlyArray<{ value: string; label: string }>; hint?: string };
   /** Có thì hộp thoại kèm ô nhập lý do (dùng qua `ask`, thay cho window.prompt). */
   input?: {
     label: string;
@@ -32,7 +34,7 @@ export interface ConfirmOptions {
 
 const DEFAULT_INPUT_MAX = 500;
 
-type Answer = { ok: boolean; text: string };
+type Answer = { ok: boolean; text: string; choice: string };
 
 /**
  * Thay `window.confirm`/`window.prompt` của trình duyệt (không đồng bộ giao diện, không đổi được câu chữ/nút, bị
@@ -44,15 +46,15 @@ export function useConfirm() {
   const [pending, setPending] = useState<ConfirmOptions | null>(null);
   const resolver = useRef<((a: Answer) => void) | null>(null);
 
-  const settle = useCallback((ok: boolean, text = '') => {
+  const settle = useCallback((ok: boolean, text = '', choice = '') => {
     const r = resolver.current;
     resolver.current = null;
     setPending(null);
-    r?.({ ok, text: text.trim() });
+    r?.({ ok, text: text.trim(), choice });
   }, []);
 
   const open = useCallback((options: ConfirmOptions | string, onAnswer: (a: Answer) => void) => {
-    resolver.current?.({ ok: false, text: '' });
+    resolver.current?.({ ok: false, text: '', choice: '' });
     resolver.current = onAnswer;
     setPending(typeof options === 'string' ? { title: 'Xác nhận', message: options } : options);
   }, []);
@@ -67,19 +69,24 @@ export function useConfirm() {
     [open],
   );
 
+  const askWithChoice = useCallback(
+    (options: ConfirmOptions) => new Promise<{ text: string; choice: string } | null>((resolve) => open(options, (a) => resolve(a.ok ? { text: a.text, choice: a.choice } : null))),
+    [open],
+  );
+
   useEffect(
     () => () => {
-      resolver.current?.({ ok: false, text: '' });
+      resolver.current?.({ ok: false, text: '', choice: '' });
       resolver.current = null;
     },
     [],
   );
 
   const dialog: ReactNode = pending ? <ConfirmDialog options={pending} onAnswer={settle} /> : null;
-  return { confirm, ask, dialog };
+  return { confirm, ask, askWithChoice, dialog };
 }
 
-export function ConfirmDialog({ options, onAnswer }: { options: ConfirmOptions; onAnswer: (ok: boolean, text?: string) => void }) {
+export function ConfirmDialog({ options, onAnswer }: { options: ConfirmOptions; onAnswer: (ok: boolean, text?: string, choice?: string) => void }) {
   const titleId = useId();
   const bodyId = useId();
   const inputId = useId();
@@ -87,6 +94,8 @@ export function ConfirmDialog({ options, onAnswer }: { options: ConfirmOptions; 
   const cancelRef = useRef<HTMLButtonElement>(null);
   const acceptRef = useRef<HTMLButtonElement>(null);
   const [text, setText] = useState(options.input?.initial ?? '');
+  const [choice, setChoice] = useState('');
+  const selectId = useId();
   const danger = options.tone === 'danger';
   const input = options.input;
   const invalid = input?.validate?.(text) ?? null;
@@ -138,6 +147,22 @@ export function ConfirmDialog({ options, onAnswer }: { options: ConfirmOptions; 
         <p id={bodyId} className="mt-2 whitespace-pre-line text-sm leading-relaxed text-stone-600">
           {options.message}
         </p>
+        {options.select && (
+          <div className="mt-3">
+            <label htmlFor={selectId} className="mb-1 block text-xs font-medium text-stone-700">
+              {options.select.label}
+            </label>
+            <select id={selectId} value={choice} onChange={(e) => setChoice(e.target.value)} className={`${INPUT_CLASS} w-full`}>
+              <option value="">{options.select.emptyLabel}</option>
+              {options.select.options.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            {options.select.hint && <p className="mt-1 text-xs text-stone-500">{options.select.hint}</p>}
+          </div>
+        )}
         {input && (
           <div className="mt-3">
             <label htmlFor={inputId} className="mb-1 block text-xs font-medium text-stone-700">
@@ -176,7 +201,7 @@ export function ConfirmDialog({ options, onAnswer }: { options: ConfirmOptions; 
             type="button"
             data-confirm="accept"
             disabled={blocked}
-            onClick={() => onAnswer(true, text)}
+            onClick={() => onAnswer(true, text, choice)}
             className={`min-h-[44px] rounded-control px-4 text-sm font-medium text-stone-0 disabled:cursor-not-allowed disabled:opacity-50 ${
               danger ? 'bg-danger-fg hover:brightness-90' : 'bg-forest-600 hover:bg-forest-700'
             }`}

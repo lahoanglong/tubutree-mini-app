@@ -161,6 +161,40 @@ describe('ExternalClaimsTab', () => {
     expect(JSON.parse(String(call.init!.body))).toEqual({ reason: 'Mã nhập nhầm đơn' });
   });
 
+  it('Huỷ: ô chọn lý do báo khách có 4 lý do + "Khác"; chọn một lý do thì gửi kèm noticeReason', async () => {
+    const m = stub();
+    const r = mount(<ExternalClaimsTab isAdmin canAct meId="ad1" />);
+    await flush();
+    click(btn(r.container.querySelector('[data-external-claim]')!, 'Huỷ'));
+    await flush();
+    const sel = confirmDialog()!.querySelector<HTMLSelectElement>('select')!;
+    expect([...sel.options].map((o) => o.value)).toEqual(['', 'ORDER_CANCELLED', 'NOT_DELIVERED', 'NOT_YOUR_ORDER', 'ALREADY_CLAIMED']);
+    expect(sel.options[0]!.textContent).toContain('Khác');
+    selectValue(sel, 'NOT_DELIVERED');
+    typeInto(confirmDialog()!.querySelector('textarea'), 'Sàn báo chưa giao');
+    answerConfirm(true);
+    await flush();
+    const call = m.calls.find((c) => c.url.endsWith('/c1/void'))!;
+    expect(JSON.parse(String(call.init!.body))).toEqual({ reason: 'Sàn báo chưa giao', noticeReason: 'NOT_DELIVERED' });
+  });
+
+  it('Huỷ và mở lại: chọn "Khác" thì không gửi noticeReason, ô ghi vẫn bắt buộc', async () => {
+    const m = stub();
+    const r = mount(<ExternalClaimsTab isAdmin canAct meId="ad1" />);
+    await flush();
+    click(btn(r.container, 'Huỷ và mở lại mã'));
+    await flush();
+    const sel = confirmDialog()!.querySelector<HTMLSelectElement>('select')!;
+    selectValue(sel, 'ORDER_CANCELLED');
+    selectValue(sel, '');
+    expect(confirmDialog()!.querySelector<HTMLButtonElement>('[data-confirm="accept"]')!.disabled).toBe(true);
+    typeInto(confirmDialog()!.querySelector('textarea'), 'Lý do riêng');
+    answerConfirm(true);
+    await flush();
+    const call = m.calls.find((c) => c.url.endsWith('/c1/void-and-reopen'))!;
+    expect(JSON.parse(String(call.init!.body))).toEqual({ reason: 'Lý do riêng' });
+  });
+
   it('Đảo điểm: hộp xác nhận, gọi reverse và báo số điểm thực thu hồi có dấu chấm nghìn', async () => {
     const m = stub({
       claims: [claim({ state: 'CREDITED', reviewReason: null })],
