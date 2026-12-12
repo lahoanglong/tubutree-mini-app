@@ -2784,7 +2784,8 @@ export interface AdminUserEvent {
     | 'ZALO_LINK_CONFLICT'
     | 'ACCOUNT_MERGED'
     | 'PHONE_LINKED'
-    | 'PHONE_LINK_CONFLICT';
+    | 'PHONE_LINK_CONFLICT'
+    | 'PHONE_UNLINKED';
   fromValue: string | null;
   toValue: string | null;
   reason: string | null;

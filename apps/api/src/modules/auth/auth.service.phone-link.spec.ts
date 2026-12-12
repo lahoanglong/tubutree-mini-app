@@ -7,6 +7,7 @@ import type { PrismaService } from '../../prisma/prisma.service';
 import type { ZaloService } from './zalo.service';
 import type { RbacService } from '../staff/rbac/rbac.service';
 import type { VouchersService } from '../vouchers/vouchers.service';
+import type { NotificationsService } from '../notifications/notifications.service';
 import { emailLoginZaloId } from './web-login/email-otp.rules';
 import { isRealUser } from '../../common/real-user';
 import {
@@ -14,6 +15,7 @@ import {
   PHONE_LINK_HAS_OTHER_PHONE_CODE,
   PHONE_LINK_NOT_ALLOWED_CODE,
   PHONE_LINKED_ELSEWHERE_CODE,
+  PHONE_LINK_RETRY_CODE,
 } from './phone-link';
 
 /**
@@ -98,9 +100,18 @@ function setup(seed: Partial<Row>[], opts: { grant?: boolean } = {}) {
   const config = { get: (k: string) => configValues[k] } as unknown as ConfigService<never, true>;
   const vouchers = { grantWelcomeNow: jest.fn().mockResolvedValue(true) };
   const rbac = { applyGrants: jest.fn(async (u: unknown) => u) } as unknown as RbacService;
-  const svc = new AuthService(prisma as unknown as PrismaService, jwt, config, {} as unknown as ZaloService, rbac, undefined, vouchers as unknown as VouchersService);
+  const notifications = { notifySafe: jest.fn().mockResolvedValue(true) };
+  const svc = new AuthService(
+    prisma as unknown as PrismaService,
+    jwt,
+    config,
+    {} as unknown as ZaloService,
+    rbac,
+    notifications as unknown as NotificationsService,
+    vouchers as unknown as VouchersService,
+  );
   const row = (id: string) => users.find((u) => u.id === id)!;
-  return { svc, users, events, user, vouchers, jwt, hooks, row };
+  return { svc, users, events, user, vouchers, jwt, hooks, row, notifications };
 }
 
 const codeOf = (e: unknown) => ((e as { getResponse?: () => unknown }).getResponse?.() as { code?: string } | undefined)?.code;
@@ -185,6 +196,46 @@ describe('AuthService.linkVerifiedPhone — gắn SĐT bằng mã (tubu-r60)', (
     expect(vouchers.grantWelcomeNow).not.toHaveBeenCalled();
   });
 
+  it('R63 cách 1: số chỉ là số tự gõ (chưa xác minh) của tài khoản Email khác → người qua mã thắng: gỡ số khỏi tài khoản kia, gắn vào tài khoản này, sổ hai bên, báo tài khoản kia trong app', async () => {
+    const { svc, events, row, notifications, vouchers } = setup([{ zaloId: EMAIL_KEY }, { zaloId: emailLoginZaloId('ke-xau@example.com'), phone: PHONE }]);
+
+    const res = await svc.linkVerifiedPhone('u1', PHONE);
+
+    expect(res.phoneLink).toBe('LINKED');
+    expect(row('u1')).toMatchObject({ phone: PHONE });
+    expect(row('u1').phoneVerifiedAt).toBeInstanceOf(Date);
+    expect(row('u2').phone).toBeNull();
+    expect(row('u2').mergedIntoId).toBeNull();
+    expect(events.map((e) => [e.userId, e.kind])).toEqual([
+      ['u2', 'PHONE_UNLINKED'],
+      ['u1', 'PHONE_LINKED'],
+    ]);
+    expect(events[0]!.reason).toContain('u1');
+    expect(events[1]!.reason).toContain('u2');
+    expect(JSON.stringify(events)).not.toContain(PHONE);
+    expect(notifications.notifySafe).toHaveBeenCalledWith('u2', 'PHONE_LINK_REMOVED', { phone: expect.not.stringContaining(PHONE) }, expect.objectContaining({ dedupeKey: expect.any(String) }), expect.any(String));
+    expect(vouchers.grantWelcomeNow).toHaveBeenCalledWith('u1', expect.objectContaining({ personPhone: PHONE }));
+  });
+
+  it('R63: số tự gõ của tài khoản Zalo thật, hay số đã xác minh: không gỡ, vẫn 409, không báo ai', async () => {
+    for (const owner of [{ zaloId: '5544332211', phone: PHONE }, { zaloId: emailLoginZaloId('b@example.com'), phone: PHONE, phoneVerifiedAt: new Date() }, { zaloId: null, phone: PHONE, phoneVerifiedAt: new Date() }]) {
+      const { svc, row, notifications } = setup([{ zaloId: EMAIL_KEY }, owner]);
+      await rejectsWith(svc.linkVerifiedPhone('u1', PHONE), ConflictException, PHONE_LINKED_ELSEWHERE_CODE);
+      expect(row('u2').phone).toBe(PHONE);
+      expect(notifications.notifySafe).not.toHaveBeenCalled();
+    }
+  });
+
+  it('R63: chủ kia vừa xác minh số giữa lúc kiểm và lúc ghi: không gỡ, không gắn, 409 PHONE_LINK_RETRY', async () => {
+    const { svc, hooks, row, events, notifications } = setup([{ zaloId: EMAIL_KEY }, { zaloId: emailLoginZaloId('b@example.com'), phone: PHONE }]);
+    hooks.beforeWrite = () => Object.assign(row('u2'), { phoneVerifiedAt: new Date() });
+    await rejectsWith(svc.linkVerifiedPhone('u1', PHONE), ConflictException, PHONE_LINK_RETRY_CODE);
+    expect(row('u2').phone).toBe(PHONE);
+    expect(row('u1').phone).toBeNull();
+    expect(events).toEqual([]);
+    expect(notifications.notifySafe).not.toHaveBeenCalled();
+  });
+
   it('tài khoản Zalo đã có số khác, hay Email đã có số khác đã xác minh: 409 PHONE_LINK_HAS_OTHER_PHONE, giữ số cũ', async () => {
     for (const seed of [
       { zaloId: '5544332211', phone: OTHER_PHONE, phoneVerifiedAt: null },
@@ -245,6 +296,16 @@ describe('AuthService.linkVerifiedPhone — gắn SĐT bằng mã (tubu-r60)', (
     await clash.svc.linkVerifiedPhone('u1', PHONE).catch(() => undefined);
     expect(logs.length).toBeGreaterThan(0);
     expect(logs.join('\n')).not.toContain(PHONE);
+  });
+});
+
+describe('AuthService.assertCanVerifyPhoneLink — kiểm trước khi tiêu mã (R63)', () => {
+  it('tài khoản không gắn được thì ném như lúc gắn; đúng số đã xác minh thì qua (lượt bấm lại nhận ALREADY_LINKED)', async () => {
+    await expect(setup([{ zaloId: EMAIL_KEY, phone: PHONE, phoneVerifiedAt: new Date() }]).svc.assertCanVerifyPhoneLink('u1', PHONE)).resolves.toBeUndefined();
+    await expect(setup([{ zaloId: EMAIL_KEY }]).svc.assertCanVerifyPhoneLink('u1', PHONE)).resolves.toBeUndefined();
+    await rejectsWith(setup([{ zaloId: 'guest_x' }]).svc.assertCanVerifyPhoneLink('u1', PHONE), ForbiddenException, PHONE_LINK_NOT_ALLOWED_CODE);
+    await rejectsWith(setup([{ zaloId: '5544', phone: OTHER_PHONE }]).svc.assertCanVerifyPhoneLink('u1', PHONE), ConflictException, PHONE_LINK_HAS_OTHER_PHONE_CODE);
+    await rejectsWith(setup([{ zaloId: EMAIL_KEY, mergedIntoId: 'x' }]).svc.assertCanVerifyPhoneLink('u1', PHONE), UnauthorizedException);
   });
 });
 

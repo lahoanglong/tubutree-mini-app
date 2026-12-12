@@ -104,6 +104,8 @@ function EventLine({ e }: { e: AdminUserEvent }) {
                 ? `Khách tự gắn số điện thoại bằng mã${e.toValue ? ` (${e.toValue})` : ''}`
               : e.kind === 'PHONE_LINK_CONFLICT'
                 ? 'Gắn số điện thoại bị từ chối: số thuộc tài khoản khác'
+              : e.kind === 'PHONE_UNLINKED'
+                ? `Gỡ số liên hệ tự gõ${e.fromValue ? ` (${e.fromValue})` : ''}: chủ số đã xác minh ở tài khoản khác`
               : e.kind === 'BLOCK'
                 ? 'Khoá tài khoản'
                 : 'Mở khoá';

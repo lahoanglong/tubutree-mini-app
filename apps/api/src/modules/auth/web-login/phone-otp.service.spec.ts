@@ -85,7 +85,7 @@ describe('PhoneOtpService.request', () => {
     const { svc, sender } = makeService();
     const res = await svc.request(' 0912 345 678 ', '1.2.3.4', OWNER);
     expect(res).toEqual({ phone: PHONE, resendAfterSec: 60, expiresInSec: 600 });
-    expect(sender.sent).toEqual([{ to: E164, code: expect.stringMatching(/^\d{6}$/) }]);
+    expect(sender.sent).toEqual([{ to: E164, code: expect.stringMatching(/^\d{6}$/), purpose: 'login' }]);
     expect(JSON.stringify(res)).not.toContain(sender.sent[0]!.code);
   });
 
@@ -289,7 +289,30 @@ describe('Cổng gửi', () => {
   it('bản giả không ghi mã vào log khi logCode tắt', async () => {
     const fake = new FakePhoneOtpSender();
     await expect(fake.send(E164, '123456')).resolves.toEqual({ delivered: true });
-    expect(fake.sent).toEqual([{ to: E164, code: '123456' }]);
+    expect(fake.sent).toEqual([{ to: E164, code: '123456', purpose: 'login' }]);
+  });
+
+  it('bản giả ghi purpose của từng tin (mặc định login), tin báo đã gắn số vào notices và trả true', async () => {
+    const fake = new FakePhoneOtpSender({ undeliverable: new Set([phoneE164(NO_ZALO)]) });
+    await fake.send(E164, '111111', 'link');
+    await fake.send(E164, '222222', 'login');
+    await fake.send(phoneE164(NO_ZALO), '333333', 'link');
+    expect(fake.sent).toEqual([
+      { to: E164, code: '111111', purpose: 'link' },
+      { to: E164, code: '222222', purpose: 'login' },
+    ]);
+    expect(fake.notices).toEqual([]);
+    await expect(fake.sendLinkedNotice(E164)).resolves.toBe(true);
+    expect(fake.notices).toEqual([E164]);
+    expect(fake.sent).toHaveLength(2);
+  });
+
+  it('ZNS nháp không có tin báo: PhoneOtpService.sendLinkedNotice trả false, không gọi mạng', async () => {
+    const fetchSpy = jest.fn();
+    global.fetch = fetchSpy as never;
+    const { svc } = makeService({ sender: new ZnsPhoneOtpSender({ templateId: 'T' }) });
+    await expect(svc.sendLinkedNotice(PHONE)).resolves.toBe(false);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('nhà gửi báo KHÔNG RÕ đã gửi chưa (hết hạn chờ): giữ mã, trả như thành công, không cancel; mã khách nhận được vẫn nhập đúng', async () => {

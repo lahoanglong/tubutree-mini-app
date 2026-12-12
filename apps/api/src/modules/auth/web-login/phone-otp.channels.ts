@@ -4,7 +4,7 @@ import { MssRequestError, type MssClient } from '../../integrations/mss/mss.clie
 import type { ZnsClient } from '../../integrations/zns/zns.client';
 import { znsRejectedHttpStatus } from '../../integrations/zns/zns-result';
 import { EMAIL_OTP_TTL_MS } from './email-otp.rules';
-import { PhoneOtpDeliveryUncertainError, PhoneOtpSenderUnavailableError, type PhoneOtpSendResult, type PhoneOtpSender } from './phone-otp.sender';
+import { PhoneOtpDeliveryUncertainError, PhoneOtpSenderUnavailableError, type PhoneOtpPurpose, type PhoneOtpSendResult, type PhoneOtpSender } from './phone-otp.sender';
 
 /**
  * Hai kênh gửi mã đăng nhập bằng SĐT (TB-71). Quy tắc chung: mã OTP chỉ nằm trong thân gửi đi (tin nhắn / template_data), KHÔNG vào log, thông báo lỗi
@@ -21,7 +21,10 @@ const OTP_RUN = /\d{4,}/;
 const OTP_TTL_MINUTES = Math.round(EMAIL_OTP_TTL_MS / 60_000);
 
 /** Chữ gửi người ĐÃ là bạn của shop. Chứa mã thành một dãy liền (MSS trả 400 nếu không có dãy 4+ chữ số liền). */
-export function mssOtpText(code: string): string {
+export function mssOtpText(code: string, purpose: PhoneOtpPurpose = 'login'): string {
+  if (purpose === 'link') {
+    return `Mã xác nhận gắn số điện thoại vào tài khoản Tubu Tree là ${code}, có hiệu lực trong ${OTP_TTL_MINUTES} phút. Không chia sẻ mã này cho ai, kể cả người xưng là nhân viên Tubu Tree. Không phải bạn yêu cầu thì bỏ qua tin này.`;
+  }
   return `Mã đăng nhập Tubu Tree của bạn là ${code}. Mã dùng một lần, có hiệu lực trong ${OTP_TTL_MINUTES} phút. Đừng chia sẻ mã này cho bất kỳ ai.`;
 }
 
@@ -29,7 +32,8 @@ export function mssOtpText(code: string): string {
  * Lời mời kết bạn gửi người CHƯA là bạn: chủ chốt (W423) là người lạ CHỈ nhận lời mời kèm mã, không nhận tin thường. Khi họ đồng ý, MSS gửi lại mã đúng một lần
  * (nếu mã còn hạn). MSS bắt buộc có dãy 4+ chữ số liền (che mã trong hộp thư) và tối đa 150 ký tự.
  */
-export function mssOtpInviteText(code: string): string {
+export function mssOtpInviteText(code: string, purpose: PhoneOtpPurpose = 'login'): string {
+  if (purpose === 'link') return `Tubu Tree: mã xác nhận gắn số điện thoại vào tài khoản là ${code}, dùng trong ${OTP_TTL_MINUTES} phút. Không chia sẻ mã. Kết bạn để nhận lại mã.`;
   return `Tubu Tree: mã đăng nhập của bạn là ${code}, dùng trong ${OTP_TTL_MINUTES} phút. Chấp nhận kết bạn để shop gửi lại mã một lần nữa.`;
 }
 
@@ -50,13 +54,13 @@ export class MssBridgeSender implements PhoneOtpSender {
 
   constructor(private readonly mss: Pick<MssClient, 'request' | 'isConfigured'>) {}
 
-  async send(phoneE164: string, code: string): Promise<PhoneOtpSendResult> {
+  async send(phoneE164: string, code: string, purpose: PhoneOtpPurpose = 'login'): Promise<PhoneOtpSendResult> {
     if (!this.mss.isConfigured()) throw new PhoneOtpSenderUnavailableError('MSS chưa cấu hình đủ biến môi trường');
     if (!OTP_RUN.test(code)) throw new Error('mã OTP không có dãy 4 chữ số liền: MSS sẽ từ chối');
     const body = {
       phone: localPhoneOf(phoneE164),
-      text: mssOtpText(code),
-      inviteText: mssOtpInviteText(code),
+      text: mssOtpText(code, purpose),
+      inviteText: mssOtpInviteText(code, purpose),
       // Mã gửi lại khi khách đồng ý kết bạn chỉ còn dùng được trong hạn này.
       codeExpiresInSeconds: Math.round(EMAIL_OTP_TTL_MS / 1000),
       // Ngẫu nhiên mỗi lần gửi (nút "gửi lại" là một lần gửi mới); không suy từ mã hay số để khoá không lộ gì.
@@ -86,6 +90,11 @@ export class MssBridgeSender implements PhoneOtpSender {
     }
     throw new PhoneOtpSenderUnavailableError('MSS trả phản hồi không nhận ra');
   }
+
+  /** MSS chỉ có route gửi mã (login-otp/send, bắt buộc có dãy mã); chưa có route tin thường tới một số nên chưa gửi được tin báo đã gắn số. */
+  async sendLinkedNotice(_phoneE164: string): Promise<boolean> {
+    return false;
+  }
 }
 
 /**
@@ -101,13 +110,18 @@ export class ZnsOtpSender implements PhoneOtpSender {
 
   constructor(
     private readonly zns: Pick<ZnsClient, 'sendTemplate'>,
-    /** Mã mẫu ZNS OTP đã được Zalo duyệt; tham số của mẫu phải là `otp`. */
+    /** Mã mẫu ZNS OTP đăng nhập đã được Zalo duyệt; tham số của mẫu phải là `otp`. */
     private readonly templateId: string,
+    /** Mẫu riêng của việc gắn số (tubu-r60): `link` (tham số `otp`), `linkedNotice` (tham số `time`). Rỗng = kênh chưa gửi được loại tin đó. */
+    private readonly linkTemplates: { link: string; linkedNotice: string } = { link: '', linkedNotice: '' },
   ) {}
 
-  async send(phoneE164: string, code: string): Promise<PhoneOtpSendResult> {
-    if (!this.templateId) throw new PhoneOtpSenderUnavailableError('thiếu mã mẫu ZNS OTP (PHONE_OTP_ZNS_TEMPLATE_ID)');
-    const res = await this.zns.sendTemplate(localPhoneOf(phoneE164), this.templateId, { otp: code });
+  async send(phoneE164: string, code: string, purpose: PhoneOtpPurpose = 'login'): Promise<PhoneOtpSendResult> {
+    const templateId = purpose === 'link' ? this.linkTemplates.link : this.templateId;
+    if (!templateId) {
+      throw new PhoneOtpSenderUnavailableError(purpose === 'link' ? 'thiếu mẫu ZNS mã gắn số (PHONE_OTP_ZNS_LINK_TEMPLATE_ID)' : 'thiếu mã mẫu ZNS OTP (PHONE_OTP_ZNS_TEMPLATE_ID)');
+    }
+    const res = await this.zns.sendTemplate(localPhoneOf(phoneE164), templateId, { otp: code });
     if (res.ok) return { delivered: true };
     if (res.code === null) {
       // Không có mã Zalo: chưa cấu hình (chắc chắn chưa gửi) hoặc không có phản hồi (có thể đã gửi, đã tính phí).
@@ -120,5 +134,13 @@ export class ZnsOtpSender implements PhoneOtpSender {
     if (res.retryable || ZNS_OA_WIDE_ERROR_CODES.has(res.code)) throw new PhoneOtpSenderUnavailableError(`ZNS không gửi được (mã ${res.code})`);
     this.logger.warn(`ZNS không gửi được tới số này (mã ${res.code})`);
     return { delivered: false };
+  }
+
+  async sendLinkedNotice(phoneE164: string): Promise<boolean> {
+    if (!this.linkTemplates.linkedNotice) return false;
+    const time = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date());
+    const res = await this.zns.sendTemplate(localPhoneOf(phoneE164), this.linkTemplates.linkedNotice, { time });
+    if (!res.ok) this.logger.warn(`ZNS chưa gửi được tin báo đã gắn số (mã ${res.code ?? 'không rõ'})`);
+    return res.ok;
   }
 }

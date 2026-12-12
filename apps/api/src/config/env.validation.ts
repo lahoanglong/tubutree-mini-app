@@ -62,6 +62,10 @@ export const envSchema = z.object({
   // Kênh gửi mã SĐT: fake (mặc định, chỉ ngoài production) | mss (route login-otp/send của MSS qua MssClient) | zns (Zalo ZNS, cần PHONE_OTP_ZNS_TEMPLATE_ID, tham số mẫu `otp`).
   PHONE_OTP_CHANNEL: z.string().default(''),
   PHONE_OTP_ZNS_TEMPLATE_ID: z.string().default(''),
+  // Gắn SĐT bằng mã (tubu-r60), chỉ kênh zns: mẫu riêng cho mã gắn số (tham số `otp`, chữ không được là "mã đăng nhập") và mẫu báo "số vừa gắn vào một tài khoản"
+  // (tham số `time`). Thiếu mẫu mã gắn số thì kênh zns không mở được tính năng gắn số; thiếu mẫu báo thì gắn được nhưng không gửi tin báo.
+  PHONE_OTP_ZNS_LINK_TEMPLATE_ID: z.string().default(''),
+  PHONE_OTP_ZNS_LINKED_NOTICE_TEMPLATE_ID: z.string().default(''),
   // Super admin tiền lương: CSV số điện thoại (đã xác minh) được đổi đơn giá/điều chỉnh/mở lại/chốt/đánh dấu đã trả lương. Rỗng = tắt, mọi ADMIN làm như cũ. Xem common/super-admin.ts.
   STAFF_SUPER_ADMIN_PHONES: z.string().default(''),
   // CSKH quick-reply/auto-reply: token tĩnh verify webhook OA khi chưa bật chữ ký (thiếu ZALO_OA_SECRET_KEY hoặc ZALO_APP_ID);

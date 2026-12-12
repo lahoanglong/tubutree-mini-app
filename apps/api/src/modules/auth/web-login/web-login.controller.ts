@@ -10,7 +10,7 @@ import { SystemConfigService } from '../../system-config/system-config.service';
 import { PHONE_LINK_ENABLED_KEY } from '../../system-config/phone-link-enabled';
 import { phoneLinkOff, type PhoneLinkResponse } from '../phone-link';
 import { phoneLinkConfigured } from './web-login-config';
-import { AuthThrottle, clientIp, throttleIpTracker, type AuthIdentity } from '../../../common/throttle/throttle.config';
+import { AccountSendThrottle, AuthThrottle, ThrottleRefusalMessage, clientIp, throttleIpTracker, type AuthIdentity } from '../../../common/throttle/throttle.config';
 import { buildCorsPolicy, staticWebOrigins, type CorsPolicy } from '../../../common/cors';
 import { AuthService } from '../auth.service';
 import { cookieBase, deliverRefreshToken, readCookie, wantsCookieAuth } from '../refresh-cookie';
@@ -30,6 +30,10 @@ import {
 import { normalizePhoneVn } from './phone-otp.rules';
 import { PHONE_LINK_WEB_ONLY_MESSAGE, PHONE_OTP_WEB_ONLY_MESSAGE, PhoneOtpService, type PhoneOtpRequestResult } from './phone-otp.service';
 import { EmailOtpRequestDto, EmailOtpVerifyDto, GoogleCallbackDto, PhoneLinkRequestDto, PhoneLinkVerifyDto, PhoneOtpRequestDto, PhoneOtpVerifyDto } from './web-login.dto';
+
+/** Trần xin mã gắn số theo tài khoản (R63): 5 lượt mỗi giờ. */
+export const PHONE_LINK_ACCOUNT_LIMIT = 5;
+export const PHONE_LINK_ACCOUNT_TTL_MS = 60 * 60_000;
 
 function bodyField(req: Request, field: string): string | undefined {
   const v = (req.body as Record<string, unknown> | undefined)?.[field];
@@ -169,9 +173,15 @@ export class WebLoginController {
   /**
    * POST /api/auth/phone-link/request — cần đăng nhập (tubu-r60). Gửi mã 6 số tới số khách muốn gắn vào tài khoản đang dùng, qua kênh
    * PHONE_OTP_CHANNEL; Turnstile, trần gửi theo số/IP/ngày và cookie gắn trình duyệt y như xin mã đăng nhập SĐT. Chưa kiểm số thuộc ai ở bước này:
-   * phản hồi giống nhau cho mọi số hợp lệ, người không giữ SIM không dò được số nào đã có tài khoản.
+   * phản hồi giống nhau cho mọi số hợp lệ, người không giữ SIM không dò được số nào đã có tài khoản. Trần riêng theo tài khoản (R63): một tài khoản đổi IP,
+   * đổi số vẫn chỉ xin được PHONE_LINK_ACCOUNT_LIMIT mã mỗi giờ (mỗi mã là một tin tốn phí tới một người).
    */
   @AuthThrottle(phoneIdentity)
+  @AccountSendThrottle(PHONE_LINK_ACCOUNT_LIMIT, PHONE_LINK_ACCOUNT_TTL_MS)
+  @ThrottleRefusalMessage({
+    code: 'PHONE_LINK_RATE_LIMITED',
+    message: (m) => `Bạn xin mã quá nhiều lần. Thử lại sau khoảng ${m} phút nhé.`,
+  })
   @Post('phone-link/request')
   @HttpCode(HttpStatus.OK)
   async requestPhoneLink(
@@ -189,12 +199,14 @@ export class WebLoginController {
     if (phone) await this.auth.assertCanRequestPhoneLink(user.sub, phone);
     const binding = otpBindingOf(req) ?? newEmailOtpBinding();
     res.cookie(EMAIL_OTP_BINDING_COOKIE, binding, { ...cookieBase(), maxAge: EMAIL_OTP_BINDING_TTL_MS });
-    return this.phoneOtp.requestLink(dto.phone, throttleIpTracker(req), binding, new Date(), { token: dto.captchaToken, remoteIp: clientIp(req) });
+    return this.phoneOtp.requestLink(user.sub, dto.phone, throttleIpTracker(req), binding, new Date(), { token: dto.captchaToken, remoteIp: clientIp(req) });
   }
 
   /**
    * POST /api/auth/phone-link/verify — cần đăng nhập (tubu-r60). Mã đúng thì gắn số vào chính tài khoản của phiên này (AuthService.linkVerifiedPhone):
    * số đã thuộc tài khoản khác thì 409 PHONE_LINKED_ELSEWHERE, không gộp. Trả cặp token mới như /auth/link-zalo.
+   * Xét tài khoản TRƯỚC khi tiêu mã (R63): tài khoản không gắn được thì mã còn nguyên. Mã buộc vào tài khoản đã xin (PhoneOtpService.verifyLink).
+   * Gắn xong thì gửi tin báo về chính số đó ("không phải bạn thì nhắn Tubu Tree"), không chờ và không làm hỏng phản hồi nếu gửi lỗi.
    */
   @AuthThrottle(phoneIdentity)
   @Post('phone-link/verify')
@@ -206,8 +218,11 @@ export class WebLoginController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<PhoneLinkResponse> {
     await this.assertPhoneLinkOpen();
-    const phone = await this.phoneOtp.verifyLink(dto.phone, dto.code, otpBindingOf(req));
+    const typed = normalizePhoneVn(dto.phone);
+    if (typed) await this.auth.assertCanVerifyPhoneLink(user.sub, typed);
+    const phone = await this.phoneOtp.verifyLink(user.sub, dto.phone, dto.code, otpBindingOf(req));
     const { phoneLink, ...r } = await this.auth.linkVerifiedPhone(user.sub, phone);
+    if (phoneLink === 'LINKED') void this.phoneOtp.sendLinkedNotice(phone);
     return { ...deliverRefreshToken(req, res, r, this.refreshTtlDays()), phoneLink };
   }
 

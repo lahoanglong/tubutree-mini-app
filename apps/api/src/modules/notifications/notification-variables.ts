@@ -139,6 +139,7 @@ export const TEMPLATE_VARIABLES: Readonly<Record<string, readonly string[]>> = {
   DEALER_APPLICATION_APPROVED: ['tier'],
   DEALER_APPLICATION_REJECTED: ['reason'],
   ACCOUNT_DELETION_REQUESTED: ['user', 'phone'],
+  PHONE_LINK_REMOVED: ['phone'],
   WASTE_PARCEL_RECEIVED: ['code'],
   WASTE_POINTS_CREDITED: ['code', 'result'],
   WASTE_REQUEST_REJECTED: ['code', 'reason'],

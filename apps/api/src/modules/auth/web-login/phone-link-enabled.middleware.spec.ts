@@ -10,7 +10,16 @@ const MSS_ENV = {
   MSS_INBOUND_SECRET: 'b'.repeat(43),
 };
 
-const ENV_KEYS = ['NODE_ENV', 'PHONE_OTP_CHANNEL', 'PHONE_OTP_SENDER', 'PHONE_OTP_ENABLED', 'PHONE_OTP_ZNS_TEMPLATE_ID', ...Object.keys(MSS_ENV)];
+const ENV_KEYS = [
+  'NODE_ENV',
+  'PHONE_OTP_CHANNEL',
+  'PHONE_OTP_SENDER',
+  'PHONE_OTP_ENABLED',
+  'PHONE_OTP_ZNS_TEMPLATE_ID',
+  'PHONE_OTP_ZNS_LINK_TEMPLATE_ID',
+  'PHONE_OTP_ZNS_LINKED_NOTICE_TEMPLATE_ID',
+  ...Object.keys(MSS_ENV),
+];
 const savedEnv: Record<string, string | undefined> = {};
 
 beforeEach(() => {
@@ -87,6 +96,11 @@ describe('PhoneLinkEnabledMiddleware: cờ bật nhưng kênh gửi mã chưa s�
     ['kênh mss thiếu một khoá', { PHONE_OTP_CHANNEL: 'mss', ...MSS_ENV, MSS_INBOUND_SECRET: '' }],
     ['kênh zns chưa có mã mẫu', { PHONE_OTP_CHANNEL: 'zns' }],
     ['kênh zns mã mẫu không phải số', { PHONE_OTP_CHANNEL: 'zns', PHONE_OTP_ZNS_TEMPLATE_ID: 'TPL1' }],
+    ['kênh zns chỉ có mẫu OTP đăng nhập, thiếu mẫu gắn số (mẫu đăng nhập nói "mã đăng nhập", không dùng để gắn số)', { PHONE_OTP_CHANNEL: 'zns', PHONE_OTP_ZNS_TEMPLATE_ID: '123456' }],
+    ['kênh zns mẫu gắn số rỗng', { PHONE_OTP_CHANNEL: 'zns', PHONE_OTP_ZNS_TEMPLATE_ID: '123456', PHONE_OTP_ZNS_LINK_TEMPLATE_ID: '' }],
+    ['kênh zns mẫu gắn số không phải số', { PHONE_OTP_CHANNEL: 'zns', PHONE_OTP_ZNS_TEMPLATE_ID: '123456', PHONE_OTP_ZNS_LINK_TEMPLATE_ID: 'TPL2' }],
+    ['kênh zns có mẫu gắn số nhưng thiếu mẫu OTP đăng nhập', { PHONE_OTP_CHANNEL: 'zns', PHONE_OTP_ZNS_LINK_TEMPLATE_ID: '654321' }],
+    ['kênh zns chỉ có mẫu báo, thiếu mẫu gắn số', { PHONE_OTP_CHANNEL: 'zns', PHONE_OTP_ZNS_TEMPLATE_ID: '123456', PHONE_OTP_ZNS_LINKED_NOTICE_TEMPLATE_ID: '777' }],
   ])('%s: 404 PHONE_LINK_OFF, không gọi next', async (_label, env) => {
     Object.assign(process.env, env);
     const { next, out } = await run(mk(flagIs(true)));
@@ -100,7 +114,8 @@ describe('PhoneLinkEnabledMiddleware: cờ bật và kênh sẵn sàng thì đi 
   it.each<[string, Record<string, string>]>([
     ['kênh fake ngoài production', { PHONE_OTP_CHANNEL: 'fake' }],
     ['tên cũ PHONE_OTP_SENDER=fake ngoài production', { PHONE_OTP_SENDER: 'fake' }],
-    ['kênh zns có mã mẫu dạng số', { PHONE_OTP_CHANNEL: 'zns', PHONE_OTP_ZNS_TEMPLATE_ID: '123456' }],
+    ['kênh zns có mẫu OTP và mẫu gắn số dạng số (mẫu báo không bắt buộc)', { PHONE_OTP_CHANNEL: 'zns', PHONE_OTP_ZNS_TEMPLATE_ID: '123456', PHONE_OTP_ZNS_LINK_TEMPLATE_ID: '654321' }],
+    ['kênh zns đủ cả mẫu báo', { PHONE_OTP_CHANNEL: 'zns', PHONE_OTP_ZNS_TEMPLATE_ID: '123456', PHONE_OTP_ZNS_LINK_TEMPLATE_ID: '654321', PHONE_OTP_ZNS_LINKED_NOTICE_TEMPLATE_ID: '777' }],
     ['kênh mss đủ biến MSS', { PHONE_OTP_CHANNEL: 'mss', ...MSS_ENV }],
   ])('%s: gọi next đúng một lần, không ném', async (_label, env) => {
     Object.assign(process.env, env);

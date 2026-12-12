@@ -1064,6 +1064,8 @@ export const NOTIFICATION_TEMPLATES = [
   { id: 'nt-dealer-app-rejected', code: 'DEALER_APPLICATION_REJECTED', channel: 'INAPP', bodyTemplate: 'Hồ sơ đại lý của bạn chưa được duyệt: {{reason}}. Bạn có thể bổ sung thông tin và nộp lại.', createOnly: true },
   // A1-03 (docs/audit-2026-09/01-ia-navigation.md): báo admin khi khách gửi yêu cầu xoá tài khoản
   // (UsersService.requestAccountDeletion) — mirror nt-dealer-credit-reported (chỉ gửi ADMIN).
+  // tubu-r60 (R63): tài khoản Email mất số liên hệ tự gõ vì chủ số xác minh số đó bằng mã ở tài khoản khác. {{phone}} là số đã che.
+  { id: 'nt-phone-link-removed', code: 'PHONE_LINK_REMOVED', channel: 'INAPP', bodyTemplate: 'Số liên hệ {{phone}} đã được gỡ khỏi tài khoản này vì chủ số vừa xác minh số đó bằng mã ở một tài khoản khác. Nếu đây là số của bạn, bạn nhắn Tubu Tree để được hỗ trợ nhé.', createOnly: true },
   { id: 'nt-account-deletion-requested', code: 'ACCOUNT_DELETION_REQUESTED', channel: 'INAPP', bodyTemplate: '🗑️ Khách {{user}} (SĐT {{phone}}) yêu cầu xoá tài khoản. Vào trang quản trị (Tài khoản → Yêu cầu xoá) để xử lý.', createOnly: true },
   { id: 'nt-waste-parcel-received', code: 'WASTE_PARCEL_RECEIVED', channel: 'INAPP', bodyTemplate: 'Kho Tubu đã nhận kiện của yêu cầu {{code}}. Tubu sẽ đếm và báo bạn kết quả cộng Điểm Xanh.', createOnly: true },
   { id: 'nt-waste-points-credited', code: 'WASTE_POINTS_CREDITED', channel: 'INAPP', bodyTemplate: 'Yêu cầu {{code}} đã đếm xong. {{result}}.', createOnly: true },

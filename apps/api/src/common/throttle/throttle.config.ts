@@ -56,6 +56,7 @@ const isBypassForRoute = (ctx: ExecutionContext): boolean => isBypass(ctx) && Re
 
 const AUTH_IP_THROTTLE = 'tubu:auth-ip-throttle';
 const LOOKUP_PHONE_THROTTLE = 'tubu:lookup-phone-throttle';
+const ACCOUNT_SEND_THROTTLE = 'tubu:account-send-throttle';
 const STAFF_LOOKUP_THROTTLE = 'tubu:staff-lookup-throttle';
 const THROTTLE_REFUSAL = 'tubu:throttle-refusal';
 
@@ -131,6 +132,14 @@ export const throttlerOptions: ThrottlerModuleOptions = {
       setHeaders: false,
       skipIf: (ctx: ExecutionContext) => isBypass(ctx) || Reflect.getMetadata(LOOKUP_PHONE_THROTTLE, ctx.getHandler()) !== true,
     },
+    {
+      // Chỉ route gắn @AccountSendThrottle (cần đăng nhập): trần gửi tin theo tài khoản, đổi IP hay số cũng không né được. ttl/limit thật ở decorator.
+      name: 'accountSend',
+      ttl: THROTTLE_TTL_MS,
+      limit: AUTH_IDENTITY_LIMIT,
+      setHeaders: false,
+      skipIf: (ctx: ExecutionContext) => isBypassForRoute(ctx) || Reflect.getMetadata(ACCOUNT_SEND_THROTTLE, ctx.getHandler()) !== true,
+    },
   ],
 };
 
@@ -159,6 +168,17 @@ export function StaffLookupThrottle(limit: number = STAFF_LOOKUP_LIMIT) {
  */
 export function AuthThrottle(identify: AuthIdentity) {
   return applyDecorators(SetMetadata(AUTH_NO_BYPASS, true), identityThrottle('auth', identify, AUTH_IDENTITY_LIMIT, AUTH_IP_LIMIT));
+}
+
+/**
+ * Route gửi tin tốn phí cho tài khoản đang đăng nhập (xin mã gắn số, tubu-r60 R63): tối đa `limit` lượt mỗi `ttlMs` cho mỗi tài khoản, cộng các trần sẵn có
+ * theo số/IP/ngày. Đếm theo `req.user.sub` (JwtAuthGuard chạy trước throttle); không có phiên thì route đã 401 trước khi tới đây.
+ */
+export function AccountSendThrottle(limit: number, ttlMs: number) {
+  return applyDecorators(
+    SetMetadata(ACCOUNT_SEND_THROTTLE, true),
+    Throttle({ accountSend: { ttl: ttlMs, limit, getTracker: hashedTracker('account-send', (req) => (req as Request & { user?: { sub?: string } }).user?.sub) } }),
+  );
 }
 
 /** Trần thứ hai của route tra cứu: định danh khác (SĐT) đếm riêng, chung mọi giá trị của định danh chính và mọi IP. */
