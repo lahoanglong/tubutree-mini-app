@@ -18,8 +18,20 @@ Nguồn: mục 3 của review go-live. Nhánh `feat/tubu-r53-golive-fixes` (gố
 | 2 (nhánh r53b) | Cờ `miniapp.live_enabled` tắt: nút "Mở Zalo Mini App để xác minh" ở Kho quà ẩn; link CTV (`content-kit`) là `https://tubutree.com/san-pham/<slug>?ref=<mã>`; thẻ chiến dịch hộp hàng: API dựng link web (`https://tubutree.com`, màn tích điểm là `/quet-ma`), `claim-url-base` trả thêm `miniappLive`, panel admin cảnh báo. |
 
 ## Chưa làm / cần chủ
-- Việc 3, phần giao diện: ô OTP SĐT ở trang tài khoản và Kho quà KHÔNG làm. `PhoneLoginForm` hiện là form ĐĂNG NHẬP (tạo/đăng nhập tài khoản theo SĐT), không gắn SĐT vào tài khoản email đang đăng nhập; API chưa có luồng gắn SĐT cho tài khoản email. Cần một endpoint riêng (cỡ M) trước khi làm giao diện. Phần chữ đã xong.
+- Việc 3, phần giao diện: R53 không làm; R60 làm xong, xem mục "R60" bên dưới.
 - Việc 7: chưa có ô chọn lý do trên màn admin (API đã nhận `noticeReason`; màn admin cần thêm ô chọn và `shared-types`).
 - Việc 12: chữ chính sách trên PROD nằm ở DB (`legal.thanh-toan`, gieo bởi migration W168, admin có thể đã sửa), đổi mặc định trong mã không đổi trang PROD. Chủ/admin phải sửa tay ở admin: xoá dòng "ZaloPay: áp dụng khi hình thức này được hiển thị…" và đổi "Chuyển khoản, Ví Tubu hoặc thanh toán trực tuyến" thành "Chuyển khoản hoặc Ví Tubu". Chưa kiểm được chữ `doi-tra` trên PROD (không đọc DB PROD).
 - Việc 11 và phần email của việc 9 nằm chung một commit (cùng sửa `order-confirm-email*`, không tách được sạch).
 - Việc 7 trên R49: `marketplace-claim-copy.ts` cũng bị R49 sửa (+10 dòng); gộp có thể phải giải xung đột nhỏ ở dòng `support`.
+
+## R60: gắn số điện thoại bằng mã (việc 3, nhánh feat/tubu-r60-phone-link)
+- Cờ `auth.phone_link_enabled` (thẻ Bật/tắt tính năng), mặc định TẮT. Tắt thì `POST /api/auth/phone-link/request|verify` trả 404 và ô gắn số ẩn.
+- Bật được khi kênh gửi được mã gắn số: `PHONE_OTP_CHANNEL=mss` đủ biến MSS, hoặc `zns` có `PHONE_OTP_ZNS_LINK_TEMPLATE_ID`. Không cần `PHONE_OTP_ENABLED`. Go-live có dòng `env.phone_link`.
+- Tin báo "số vừa gắn vào một tài khoản" chỉ gửi qua ZNS có `PHONE_OTP_ZNS_LINKED_NOTICE_TEMPLATE_ID`. MSS chưa có route gửi tin thường.
+- Mẫu tin trong app `PHONE_LINK_REMOVED` nạp bằng seed-reference (`createOnly`). Chạy seed trên PROD trước khi bật cờ.
+- Luật: cần đăng nhập, chỉ web (CORS chỉ origin shop), Turnstile như đăng nhập SĐT. Mã riêng mục đích, buộc theo tài khoản. Chung trần gửi mã SĐT, thêm 5 lần xin mã mỗi giờ mỗi tài khoản.
+- Số đã thuộc tài khoản khác: 409, không gộp, ghi sổ admin cả hai bên, mời khách nhắn Tubu Tree.
+- Ngoại lệ: số chỉ là số tự gõ chưa xác minh của tài khoản Email khách thường (CUSTOMER, không bị khoá). Người qua mã thắng. Gỡ số bên kia và gắn số bên này trong cùng một transaction; một câu ghi hụt thì cả lượt quay lại, khách nhận 409 thử lại. Số Zalo thật, số đã xác minh, số của nhân sự/CTV hay tài khoản bị khoá không bị gỡ.
+- Tài khoản mất số tự gõ không mất claim hay điểm: số chưa xác minh không kéo claim/điểm theo số (`linkableMemberPhone` đòi số đã xác minh).
+- Log và sổ admin chỉ có số đã che (`091****678`).
+- Chưa làm: tin báo qua MSS; công cụ gộp tài khoản admin chưa nhận ca SĐT bị từ chối (CSKH xử lý tay); PO duyệt chữ ô gắn số (`apps/web/src/lib/phone-link.ts`), tin mã MSS, tin `PHONE_LINK_REMOVED`.

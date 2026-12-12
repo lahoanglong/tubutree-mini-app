@@ -1,6 +1,6 @@
 import { resolveOtpMailPlan } from './email-otp.providers';
 import { isMssConfigured, readMssEnv } from '../../integrations/mss/mss-config';
-import { phoneOtpChannelOf, phoneOtpFakeRequested } from './phone-otp.sender';
+import { isZnsTemplateId, phoneOtpChannelOf, phoneOtpFakeRequested } from './phone-otp.sender';
 
 export { turnstileSiteKey } from './turnstile';
 
@@ -29,4 +29,26 @@ export function phoneLoginConfigured(env: EnvLike = process.env): boolean {
   const v = (env.PHONE_OTP_ENABLED ?? '').trim().toLowerCase();
   if (v !== 'true' && v !== '1') return false;
   return phoneOtpChannelReady(env);
+}
+
+/**
+ * Kênh gửi được mã GẮN SỐ với chữ riêng (tubu-r60): zns cần thêm mẫu PHONE_OTP_ZNS_LINK_TEMPLATE_ID (mẫu OTP đăng nhập nói "mã đăng nhập", không dùng
+ * cho việc gắn số); mss gửi chữ do Tubu soạn nên dùng được ngay; fake như cũ.
+ */
+export function phoneLinkChannelReady(env: EnvLike = process.env): boolean {
+  if (!phoneOtpChannelReady(env)) return false;
+  return phoneOtpChannelOf(env) !== 'zns' || isZnsTemplateId(env.PHONE_OTP_ZNS_LINK_TEMPLATE_ID);
+}
+
+/** Kênh gửi được tin báo về số vừa gắn (R63): fake có; zns cần PHONE_OTP_ZNS_LINKED_NOTICE_TEMPLATE_ID; mss chưa có route tin thường nên chưa. */
+export function phoneLinkNoticeReady(env: EnvLike = process.env): boolean {
+  if (!phoneLinkChannelReady(env)) return false;
+  const channel = phoneOtpChannelOf(env);
+  if (channel === 'zns') return isZnsTemplateId(env.PHONE_OTP_ZNS_LINKED_NOTICE_TEMPLATE_ID);
+  return channel === 'fake';
+}
+
+/** Gắn SĐT bằng mã (tubu-r60): cờ DB `auth.phone_link_enabled` đúng boolean true VÀ kênh gửi được mã gắn số thật. Không xét PHONE_OTP_ENABLED. */
+export function phoneLinkConfigured(flag: unknown, env: EnvLike = process.env): boolean {
+  return flag === true && phoneLinkChannelReady(env);
 }

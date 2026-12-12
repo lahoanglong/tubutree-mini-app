@@ -32,6 +32,7 @@ import { LOGIN_ZALO_FIRST_KEY } from '../system-config/login-zalo-first';
 import { MINIAPP_LIVE_KEY } from '../system-config/miniapp-live';
 import { CHECKOUT_TRUST_STRIP_KEY } from '../system-config/checkout-trust-strip';
 import { META_PIXEL_ID_KEY, META_PIXEL_ID_RE } from '../system-config/meta-pixel';
+import { PHONE_LINK_ENABLED_KEY } from '../system-config/phone-link-enabled';
 import { ZALO_LINK_PUBLIC_KEY, ZALO_LINK_TESTER_ID, ZALO_LINK_TESTER_IDS_KEY, ZALO_LINK_TESTER_IDS_MAX } from '../system-config/zalo-link-public';
 import { CONFIG_CROSS_INVALIDATE_KEY } from '../system-config/config-invalidation-bus';
 import {
@@ -364,6 +365,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [META_PIXEL_ID_KEY]: (key, v) => {
     if (typeof v !== 'string' || (v.trim() !== '' && !META_PIXEL_ID_RE.test(v.trim()))) throw fail(key, 'phải là ID pixel gồm 15–16 chữ số, hoặc để trống để tắt.');
   },
+  [PHONE_LINK_ENABLED_KEY]: assertBoolean,
   // Web đọc đúng boolean true (public-config.ts); chưa có dòng DB (mặc định trong mã là tắt): luật ở đây cho admin bật khi Zalo đã duyệt đăng nhập web.
   [LOGIN_ZALO_FIRST_KEY]: assertBoolean,
   [CHECKOUT_TRUST_STRIP_KEY]: assertBoolean,

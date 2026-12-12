@@ -33,7 +33,8 @@ import { CHECKOUT_TRUST_STRIP_KEY } from './checkout-trust-strip';
 import { MINIAPP_LIVE_KEY } from './miniapp-live';
 import { ZALO_LINK_PUBLIC_KEY } from './zalo-link-public';
 import { META_PIXEL_ID_DEFAULT, META_PIXEL_ID_KEY, metaPixelIdOf } from './meta-pixel';
-import { emailLoginConfigured, googleLoginConfigured, phoneLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
+import { emailLoginConfigured, googleLoginConfigured, phoneLinkConfigured, phoneLoginConfigured, turnstileSiteKey } from '../auth/web-login/web-login-config';
+import { PHONE_LINK_ENABLED_KEY } from './phone-link-enabled';
 import { STORY_V2_FLAG } from '@tubutree/shared-types';
 import { ZONE_FLOWER_ENABLED_KEY } from '../catalog/zone-storefronts';
 import { SALE_1212_ENABLED_KEY } from '../campaigns/sale-1212';
@@ -204,6 +205,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     articleCommentsFlag,
     checkoutTrustStrip,
     miniappLive,
+    phoneLinkFlag,
   ] = await Promise.all([
     config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     config.get<number>('subscribe.discount_pct', 0.12),
@@ -296,6 +298,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(CHECKOUT_TRUST_STRIP_KEY, false).catch(() => false),
     // Mini App đã Live trên Zalo: đọc lỗi thì tắt, web ẩn mọi lối mở Mini App.
     config.get<unknown>(MINIAPP_LIVE_KEY, false).catch(() => false),
+    // Gắn SĐT bằng mã (tubu-r60): đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
+    config.get<unknown>(PHONE_LINK_ENABLED_KEY, false).catch(() => false),
   ]);
   const zaloGate = orderZaloGate?.();
   // Đọc lỗi thì pixel tắt, phần còn lại của cấu hình công khai vẫn trả.
@@ -428,6 +432,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     googleLoginConfigured: googleLoginConfigured(),
     // Đăng nhập bằng mã gửi tới SĐT: chỉ true khi PHONE_OTP_ENABLED bật và có nhà gửi gửi được thật. Chỉ boolean.
     phoneLoginConfigured: phoneLoginConfigured(),
+    // Ô "Gắn số điện thoại" ở Hồ sơ và Kho quà (tubu-r60): cờ `auth.phone_link_enabled` đúng boolean true VÀ kênh gửi mã dùng được thật. Chỉ boolean.
+    phoneLinkEnabled: phoneLinkConfigured(phoneLinkFlag),
     // Khoá công khai Cloudflare Turnstile cho ô kiểm tra chống spam trước khi gửi mã email; null khi máy chủ không bắt kiểm tra
     // (TURNSTILE_ENABLED tắt hoặc thiếu khoá) thì web không tải script Cloudflare. Khoá bí mật không bao giờ ra đây.
     turnstileSiteKey: turnstileSiteKey(),

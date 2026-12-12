@@ -26,6 +26,7 @@ import { browserStorage } from './recently-viewed';
 import { readGuestCart } from './guest-cart/store';
 import { rememberReturnTo } from './return-to';
 import { clearZaloLinkIntent, markZaloLinkIntent, ZALO_LINK_SIGNED_OUT } from './zalo-link-intent';
+import type { PhoneLinkOutcome, PhoneLinkVerifyBody } from '@tubutree/app-core/api/phone-otp';
 
 /** LINKED: vừa gắn. ALREADY_LINKED: tài khoản đã có Zalo từ trước (tải lại trang nhận mã, hai tab). */
 export type ZaloLinkOutcome = 'LINKED' | 'ALREADY_LINKED';
@@ -83,6 +84,8 @@ export interface AuthState {
   startZaloLink: (returnTo: string) => Promise<void>;
   /** Trang callback ở lượt gắn: đổi `code` lấy Zalo ID gắn vào tài khoản đang đăng nhập (POST /auth/link-zalo). */
   completeZaloLink: (code: string, state: string | null) => Promise<ZaloLinkOutcome>;
+  /** Gắn số vừa nhận mã vào tài khoản đang đăng nhập (POST /auth/phone-link/verify, tubu-r60): giữ phiên, nhận cặp token mới. */
+  linkPhoneWithOtp: (phone: string, code: string) => Promise<PhoneLinkOutcome>;
   /** Đổi mã 6 số gửi qua email lấy phiên đăng nhập: cùng token và cookie như đăng nhập Zalo. */
   loginWithEmailOtp: (email: string, code: string) => Promise<void>;
   /** Đăng nhập bằng mã 6 số gửi qua Zalo tới số điện thoại (cờ phía máy chủ, mặc định tắt). `phone` là số API đã chuẩn hoá. */
@@ -303,6 +306,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.zaloLink;
   }, [qc]);
 
+  // Như completeZaloLink: vẫn là tài khoản đó, chỉ đổi token; hồ sơ, Kho quà, voucher chào mừng đổi theo số vừa gắn.
+  const linkPhoneWithOtp = useCallback(async (phone: string, code: string): Promise<PhoneLinkOutcome> => {
+    const body: PhoneLinkVerifyBody = { phone, code };
+    const res = await apiFetch<LoginResponse & { phoneLink: PhoneLinkOutcome }>('/auth/phone-link/verify', { method: 'POST', body });
+    setAccessToken(res.accessToken);
+    setSessionMarker();
+    scopeAdminSearchesToUser(res.user.id);
+    setUser(res.user);
+    void qc.invalidateQueries();
+    return res.phoneLink;
+  }, [qc]);
+
   const loginWithPhoneOtp = useCallback(
     (phone: string, code: string) => exchangeForSession('/auth/phone-otp/verify', { phone, code }),
     [exchangeForSession],
@@ -362,6 +377,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         completeZaloLink,
         loginWithEmailOtp,
         loginWithPhoneOtp,
+        linkPhoneWithOtp,
         startGoogleLogin,
         completeGoogleLogin,
         logout,

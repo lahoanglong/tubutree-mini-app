@@ -49,15 +49,15 @@ function LinkedZaloRow({ zalo }: { zalo: LinkedZalo }) {
  * Ô "Xác minh SĐT để nhận quà" ở trang hồ sơ (W75-01): chỉ tài khoản Email chưa là user thật mới thấy. Một nút "Xác minh bằng Zalo" đi vòng
  * Zalo OAuth rồi quay lại đây; kết quả (đã gắn, Zalo thuộc tài khoản khác, khách huỷ, Zalo lỗi) do trang nhận mã để lại và hiện đúng một lần.
  * Zalo chưa duyệt đăng nhập web thì khách thường bấm vào chỉ gặp -14029, nên ô chỉ hiện khi /me trả `zaloLinkOpen` (W81-03); khách khác dùng
- * ô SĐT liên hệ ngay dưới.
+ * ô SĐT liên hệ ngay dưới. `hideVerify`: trang đang mở ô gắn số bằng mã (tubu-r60) nên không hiện thêm nút Zalo; lời báo kết quả Zalo vẫn hiện.
  */
-export function ZaloVerifyCard({ me }: { me: AccountIds | undefined }) {
+export function ZaloVerifyCard({ me, hideVerify = false }: { me: AccountIds | undefined; hideVerify?: boolean }) {
   const { zaloLoginConfigured, startZaloLink } = useAuth();
   const [result, setResult] = useState<ZaloLinkResult | null>(null);
   const [opening, setOpening] = useState(false);
   const [openError, setOpenError] = useState<string | null>(null);
   const cardRef = useRef<HTMLElement>(null);
-  const needsVerify = needsPhoneForPlay(me) && !!me?.zaloId?.startsWith('email_') && me?.zaloLinkOpen === true;
+  const needsVerify = !hideVerify && needsPhoneForPlay(me) && !!me?.zaloId?.startsWith('email_') && me?.zaloLinkOpen === true;
 
   useEffect(() => {
     setResult(takeZaloLinkResult());

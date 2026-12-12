@@ -15,12 +15,26 @@ export interface PhoneOtpSendResult {
   delivered: boolean;
 }
 
+/**
+ * Mục đích của mã: đăng nhập (W300) hay gắn số vào tài khoản đang đăng nhập (tubu-r60). Tin gửi đi phải nói đúng mục đích: mã gắn số mang chữ "Mã đăng nhập"
+ * thì người nhận dễ bị dụ đọc mã cho kẻ đang gắn số của họ vào tài khoản khác.
+ */
+export type PhoneOtpPurpose = 'login' | 'link';
+
 export interface PhoneOtpSender {
   readonly name: string;
   /** true = kênh nhắn từ Zalo cá nhân của shop: Turnstile bắt buộc, fail-closed (phone-otp.service.ts). */
   readonly requiresCaptcha?: boolean;
-  /** Ném lỗi khi nhà gửi hỏng hay chưa cấu hình (không phụ thuộc số); số không nhận được tin thì trả `delivered:false`, không ném. */
-  send(phoneE164: string, code: string): Promise<PhoneOtpSendResult>;
+  /**
+   * Ném lỗi khi nhà gửi hỏng hay chưa cấu hình (không phụ thuộc số); số không nhận được tin thì trả `delivered:false`, không ném. Kênh không có chữ riêng cho
+   * `purpose` (ZNS thiếu mẫu gắn số) thì ném PhoneOtpSenderUnavailableError, không gửi chữ của mục đích khác.
+   */
+  send(phoneE164: string, code: string, purpose?: PhoneOtpPurpose): Promise<PhoneOtpSendResult>;
+  /**
+   * Tin báo về chính số vừa được gắn vào một tài khoản (tubu-r60): "không phải bạn thì nhắn Tubu Tree". Trả false khi kênh chưa gửi được loại tin này
+   * (MSS chưa có route tin thường; ZNS thiếu mẫu báo). Không ném vì lỗi của nhà gửi: việc gắn đã xong.
+   */
+  sendLinkedNotice?(phoneE164: string): Promise<boolean>;
 }
 
 export const PHONE_OTP_SENDER = Symbol('PHONE_OTP_SENDER');
@@ -37,6 +51,7 @@ export class PhoneOtpDeliveryUncertainError extends Error {}
 export interface FakeSentMessage {
   to: string;
   code: string;
+  purpose: PhoneOtpPurpose;
 }
 
 /**
@@ -46,15 +61,22 @@ export interface FakeSentMessage {
 export class FakePhoneOtpSender implements PhoneOtpSender {
   readonly name = 'fake';
   readonly sent: FakeSentMessage[] = [];
+  readonly notices: string[] = [];
   private readonly logger = new Logger(FakePhoneOtpSender.name);
 
   constructor(private readonly opts: { undeliverable?: ReadonlySet<string>; logCode?: boolean } = {}) {}
 
-  async send(to: string, code: string): Promise<PhoneOtpSendResult> {
+  async send(to: string, code: string, purpose: PhoneOtpPurpose = 'login'): Promise<PhoneOtpSendResult> {
     if (this.opts.undeliverable?.has(to)) return { delivered: false };
-    this.sent.push({ to, code });
-    this.logger.log(`[fake] mã OTP gửi tới ${maskPhone(`0${to.slice(3)}`)}${this.opts.logCode ? `: ${code}` : ''}`);
+    this.sent.push({ to, code, purpose });
+    this.logger.log(`[fake] mã OTP (${purpose}) gửi tới ${maskPhone(`0${to.slice(3)}`)}${this.opts.logCode ? `: ${code}` : ''}`);
     return { delivered: true };
+  }
+
+  async sendLinkedNotice(to: string): Promise<boolean> {
+    this.notices.push(to);
+    this.logger.log(`[fake] tin báo đã gắn số gửi tới ${maskPhone(`0${to.slice(3)}`)}`);
+    return true;
   }
 }
 
@@ -102,6 +124,21 @@ export function phoneOtpFakeRequested(env: { PHONE_OTP_CHANNEL?: string; PHONE_O
   return channel === 'fake';
 }
 
+export type PhoneOtpSenderEnv = {
+  PHONE_OTP_CHANNEL?: string;
+  PHONE_OTP_SENDER?: string;
+  PHONE_OTP_ZNS_TEMPLATE_ID?: string;
+  /** Mẫu ZNS riêng cho mã gắn số (tubu-r60), tham số `otp`. Thiếu thì kênh ZNS không gửi mã gắn số. */
+  PHONE_OTP_ZNS_LINK_TEMPLATE_ID?: string;
+  /** Mẫu ZNS báo "số này vừa gắn vào một tài khoản" (tubu-r60), tham số `time`. Thiếu thì không gửi tin báo. */
+  PHONE_OTP_ZNS_LINKED_NOTICE_TEMPLATE_ID?: string;
+  NODE_ENV?: string;
+};
+
+export function isZnsTemplateId(v: string | undefined): boolean {
+  return /^\d{1,20}$/.test((v ?? '').trim());
+}
+
 export interface PhoneOtpSenderDeps {
   mss?: ConstructorParameters<typeof MssBridgeSender>[0];
   zns?: ConstructorParameters<typeof ZnsOtpSender>[0];
@@ -112,12 +149,17 @@ export interface PhoneOtpSenderDeps {
  * (MSS chưa đủ biến, ZNS thiếu PHONE_OTP_ZNS_TEMPLATE_ID) cũng rơi về ZNS nháp: bật cờ nhầm không gửi tin ra ngoài và phoneLoginConfigured trả false.
  */
 export function phoneOtpSenderFor(
-  env: { PHONE_OTP_CHANNEL?: string; PHONE_OTP_SENDER?: string; PHONE_OTP_ZNS_TEMPLATE_ID?: string; NODE_ENV?: string },
+  env: PhoneOtpSenderEnv,
   deps: PhoneOtpSenderDeps = {},
 ): PhoneOtpSender {
   const channel = phoneOtpChannelOf(env);
   if (channel === 'mss' && deps.mss?.isConfigured()) return new MssBridgeSender(deps.mss);
-  if (channel === 'zns' && deps.zns && /^\d{1,20}$/.test((env.PHONE_OTP_ZNS_TEMPLATE_ID ?? '').trim())) return new ZnsOtpSender(deps.zns, env.PHONE_OTP_ZNS_TEMPLATE_ID!.trim());
+  if (channel === 'zns' && deps.zns && isZnsTemplateId(env.PHONE_OTP_ZNS_TEMPLATE_ID)) {
+    return new ZnsOtpSender(deps.zns, env.PHONE_OTP_ZNS_TEMPLATE_ID!.trim(), {
+      link: isZnsTemplateId(env.PHONE_OTP_ZNS_LINK_TEMPLATE_ID) ? env.PHONE_OTP_ZNS_LINK_TEMPLATE_ID!.trim() : '',
+      linkedNotice: isZnsTemplateId(env.PHONE_OTP_ZNS_LINKED_NOTICE_TEMPLATE_ID) ? env.PHONE_OTP_ZNS_LINKED_NOTICE_TEMPLATE_ID!.trim() : '',
+    });
+  }
   if (channel === 'fake' && phoneOtpFakeRequested(env) && env.NODE_ENV !== 'production') return new FakePhoneOtpSender({ logCode: true });
   return new ZnsPhoneOtpSender();
 }

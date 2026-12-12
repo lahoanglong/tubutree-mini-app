@@ -90,6 +90,7 @@ export const NOTIFICATION_DELIVERY: Readonly<Record<string, NotificationDelivery
   COMMUNITY_EVENT_WINNER: T,
   // Tài khoản, bảo mật, hỗ trợ, kiểm duyệt nội dung của chính khách
   ACCOUNT_DELETION_REQUESTED: T,
+  PHONE_LINK_REMOVED: T,
   SUPPORT_CHAT_REPLY: T,
   COMMUNITY_POST_APPROVED: T,
   COMMUNITY_POST_REJECTED: T,

@@ -1077,7 +1077,7 @@ export class AdminService {
       this.prisma.userAdminEvent.findMany({
         where: {
           userId,
-          kind: { in: ['ROLE', 'STAFF_PERMISSIONS', 'BLOCK', 'UNBLOCK', 'WALLET_FORFEIT', 'COMMISSION_FORFEIT', 'AFFILIATE_REVOKE', 'ZALO_LINKED', 'ZALO_LINK_CONFLICT', 'ACCOUNT_MERGED'] },
+          kind: { in: ['ROLE', 'STAFF_PERMISSIONS', 'BLOCK', 'UNBLOCK', 'WALLET_FORFEIT', 'COMMISSION_FORFEIT', 'AFFILIATE_REVOKE', 'ZALO_LINKED', 'ZALO_LINK_CONFLICT', 'ACCOUNT_MERGED', 'PHONE_LINKED', 'PHONE_LINK_CONFLICT', 'PHONE_UNLINKED'] },
         },
         orderBy: { createdAt: 'desc' },
         take: 100,
@@ -1132,7 +1132,7 @@ export class AdminService {
       points,
       roleHistory: events.filter((e) => e.kind === 'ROLE' || e.kind === 'STAFF_PERMISSIONS' || e.kind === 'AFFILIATE_REVOKE' || e.kind === 'COMMISSION_FORFEIT').map(withActor),
       blockHistory: [
-        ...events.filter((e) => ['BLOCK', 'UNBLOCK', 'WALLET_FORFEIT', 'ZALO_LINKED', 'ZALO_LINK_CONFLICT', 'ACCOUNT_MERGED'].includes(e.kind)),
+        ...events.filter((e) => ['BLOCK', 'UNBLOCK', 'WALLET_FORFEIT', 'ZALO_LINKED', 'ZALO_LINK_CONFLICT', 'ACCOUNT_MERGED', 'PHONE_LINKED', 'PHONE_LINK_CONFLICT', 'PHONE_UNLINKED'].includes(e.kind)),
         ...sessionEvents,
       ]
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())

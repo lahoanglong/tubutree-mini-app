@@ -199,6 +199,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Nhiệm vụ tuần ẩn ô "Chơi game xanh" với khách Email chưa xác minh. Trang hồ sơ chỉ hiện nút Zalo cho tài khoản thử nghiệm. Điểm Xanh không đổi. Web nhận thay đổi trong tối đa 1 giờ: trong lúc đó Nhiệm vụ tuần có thể còn trỏ tới trang hồ sơ đã ẩn nút.',
   },
   {
+    key: 'auth.phone_link_enabled',
+    label: 'Khách web tự gắn số điện thoại bằng mã',
+    description:
+      'Trang hồ sơ và Kho quà trên web hiện ô "Gắn số điện thoại" cho khách đăng nhập bằng Email, Google hoặc Zalo mà chưa có số đã xác minh. Khách nhập số, nhận mã 6 số qua kênh gửi mã SĐT (PHONE_OTP_CHANNEL), nhập đúng thì số gắn vào tài khoản và khách nhận được ưu đãi như khách có số. Số đã thuộc tài khoản khác thì không gộp: khách được mời nhắn Tubu Tree, sổ admin của cả hai tài khoản ghi lượt bị từ chối. Dù bật, nếu kênh gửi mã chưa sẵn sàng thì ô vẫn ẩn. Không phụ thuộc đăng nhập bằng số điện thoại.',
+    fallback: false,
+    onWarning: 'Mỗi lần khách xin mã là một tin gửi đi (tính phí theo kênh), chung trần với đăng nhập bằng số điện thoại (200 tin mỗi ngày). Web nhận thay đổi trong tối đa 1 giờ.',
+    offWarning: 'Ô "Gắn số điện thoại" ẩn, máy chủ từ chối mọi yêu cầu gắn số. Số đã gắn giữ nguyên. Web nhận thay đổi trong tối đa 1 giờ.',
+  },
+  {
     key: 'auth.login_zalo_first',
     label: 'Trang đăng nhập web: Zalo lên đầu',
     description:

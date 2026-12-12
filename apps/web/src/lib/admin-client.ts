@@ -2790,7 +2790,10 @@ export interface AdminUserEvent {
     | 'ZALO_LINKED'
     | 'ZALO_LINK_CONFLICT'
     | 'ACCOUNT_MERGED'
-    | 'POINTS_TRANSFER_LOSS';
+    | 'POINTS_TRANSFER_LOSS'
+    | 'PHONE_LINKED'
+    | 'PHONE_LINK_CONFLICT'
+    | 'PHONE_UNLINKED';
   fromValue: string | null;
   toValue: string | null;
   reason: string | null;

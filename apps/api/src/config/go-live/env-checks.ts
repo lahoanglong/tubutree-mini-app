@@ -4,7 +4,7 @@ import { resolveOpsEmailConfig } from '../ops-email-config';
 import { MIN_WEBHOOK_SECRET_LENGTH } from '../webhook-secrets';
 import { describeSecret, envValue, looksLikePlaceholder } from './secrets';
 import { resolveTurnstileConfig } from '../../modules/auth/web-login/turnstile';
-import { emailLoginConfigured, googleLoginConfigured, phoneLoginConfigured } from '../../modules/auth/web-login/web-login-config';
+import { emailLoginConfigured, googleLoginConfigured, phoneLinkChannelReady, phoneLinkNoticeReady, phoneLoginConfigured } from '../../modules/auth/web-login/web-login-config';
 import { fail, pass, warn, type CheckResult, type Env } from './types';
 
 const G_CORE = 'Cấu hình lõi';
@@ -278,9 +278,27 @@ function loginChecks(env: Env): CheckResult[] {
         'env.phone_otp',
         otpTitle,
         'chưa chạy (PHONE_OTP_ENABLED chưa bật hoặc kênh gửi chưa đủ biến)',
-        'Khách đăng nhập bằng email chỉ nhận được ưu đãi sau khi xác minh SĐT, nên cần cách gửi mã SĐT: đặt PHONE_OTP_ENABLED=true cùng PHONE_OTP_CHANNEL=mss (đủ biến MSS) hoặc zns (có PHONE_OTP_ZNS_TEMPLATE_ID), đặt PHONE_HMAC_SECRET trước.',
+        'Khách đăng nhập bằng email chỉ nhận được ưu đãi sau khi xác minh SĐT, nên cần cách gửi mã SĐT: đặt PHONE_OTP_CHANNEL=mss (đủ biến MSS) hoặc zns (có PHONE_OTP_ZNS_TEMPLATE_ID), đặt PHONE_HMAC_SECRET trước; rồi bật PHONE_OTP_ENABLED=true (đăng nhập bằng SĐT) hoặc cờ auth.phone_link_enabled ở thẻ Bật/tắt tính năng (gắn số vào tài khoản Email/Google/Zalo, không cần PHONE_OTP_ENABLED).',
       );
-  return [turnstile, otp];
+  const linkTitle = 'Gắn SĐT bằng mã: chữ mã riêng và tin báo sau khi gắn';
+  const link = !phoneLinkChannelReady(e)
+    ? warn(
+        G_LOGIN,
+        'env.phone_link',
+        linkTitle,
+        'kênh gửi chưa gửi được mã gắn số: bật cờ auth.phone_link_enabled vẫn 404',
+        'Kênh zns cần thêm PHONE_OTP_ZNS_LINK_TEMPLATE_ID (mẫu "mã xác nhận gắn số", tham số otp), không dùng mẫu mã đăng nhập; kênh mss chỉ cần đủ biến MSS.',
+      )
+    : phoneLinkNoticeReady(e)
+      ? pass(G_LOGIN, 'env.phone_link', linkTitle, 'gửi được mã gắn số và tin báo về số vừa gắn')
+      : warn(
+          G_LOGIN,
+          'env.phone_link',
+          linkTitle,
+          'gắn số được nhưng chưa gửi tin báo về số vừa gắn',
+          'Kênh zns: đặt PHONE_OTP_ZNS_LINKED_NOTICE_TEMPLATE_ID (mẫu báo "số vừa gắn vào một tài khoản Tubu Tree", tham số time). Kênh mss chưa có route gửi tin thường: cần MSS thêm route trước.',
+        );
+  return [turnstile, otp, link];
 }
 
 function pancakeChecks(env: Env): CheckResult[] {

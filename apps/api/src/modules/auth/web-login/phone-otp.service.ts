@@ -2,6 +2,7 @@ import { BadRequestException, HttpException, HttpStatus, Inject, Injectable, Log
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../../config/env.validation';
 import { vnDateKey } from '../../../common/vn-time';
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { deriveKeyHex } from '../../../common/crypto/derived-key';
 import {
   CAPTCHA_FAILED_MESSAGE,
@@ -14,7 +15,7 @@ import {
 } from './email-otp.service';
 import { EMAIL_OTP_MAX_WRONG, EMAIL_OTP_TTL_MS, emailOtpBindingHash, generateEmailOtp, isEmailOtpBinding } from './email-otp.rules';
 import type { EmailOtpLimit, EmailOtpStore } from './email-otp.store';
-import { PhoneOtpDeliveryUncertainError, PhoneOtpSenderUnavailableError, PHONE_OTP_SENDER, type PhoneOtpSender } from './phone-otp.sender';
+import { PhoneOtpDeliveryUncertainError, PhoneOtpSenderUnavailableError, PHONE_OTP_SENDER, type PhoneOtpPurpose, type PhoneOtpSender } from './phone-otp.sender';
 import { hashPhoneOtp, maskPhone, normalizePhoneVn, phoneE164, phoneIdentityHash, phoneStoreDay, phoneStoreIp } from './phone-otp.rules';
 import { TurnstileVerifier } from './turnstile';
 
@@ -24,13 +25,44 @@ export const INVALID_PHONE_MESSAGE = 'Số điện thoại chưa đúng. Bạn n
 export const PHONE_CAPTCHA_UNAVAILABLE_MESSAGE = 'Chưa kiểm tra chống spam được nên chưa gửi mã qua số điện thoại. Bạn đăng nhập bằng Zalo, Google hoặc Email nhé.';
 export const PHONE_LOGIN_UNAVAILABLE_MESSAGE = 'Đăng nhập bằng số điện thoại đang tạm ngưng. Bạn thử Google hoặc Email nhé.';
 export const PHONE_OTP_WEB_ONLY_MESSAGE = 'Đăng nhập bằng số điện thoại chỉ dùng trên trang web Tubu Tree. Bạn tải lại trang rồi thử lại nhé.';
+export const PHONE_LINK_UNAVAILABLE_MESSAGE = 'Chưa gửi được mã tới số điện thoại. Bạn thử lại sau ít phút nhé.';
+export const PHONE_LINK_CAPTCHA_UNAVAILABLE_MESSAGE = 'Chưa kiểm tra chống spam được nên chưa gửi mã. Bạn thử lại sau ít phút nhé.';
+export const PHONE_LINK_WEB_ONLY_MESSAGE = 'Gắn số điện thoại bằng mã chỉ dùng trên trang web Tubu Tree. Bạn tải lại trang rồi thử lại nhé.';
 
-function limitMessage(reason: EmailOtpLimit, retryAfterSec: number): string {
+/**
+ * Mã gửi tới SĐT dùng cho hai việc: đăng nhập (W300, sau cờ env PHONE_OTP_ENABLED) và gắn số vào tài khoản đang đăng nhập (tubu-r60, sau cờ
+ * `auth.phone_link_enabled`, controller kiểm). Cùng kho, cùng trần gửi; khoá băm mã khác nhau nên mã xin để đăng nhập không dùng để gắn được và ngược lại.
+ * Mã gắn số còn buộc vào tài khoản đã xin (khoá băm theo id tài khoản): máy dùng chung đổi sang tài khoản khác thì mã cũ không gắn được.
+ */
+export type { PhoneOtpPurpose } from './phone-otp.sender';
+
+const PURPOSE_TEXT = {
+  login: {
+    unavailableCode: 'PHONE_LOGIN_UNAVAILABLE',
+    unavailable: PHONE_LOGIN_UNAVAILABLE_MESSAGE,
+    captchaUnavailable: PHONE_CAPTCHA_UNAVAILABLE_MESSAGE,
+    webOnlyCode: 'PHONE_OTP_WEB_ONLY',
+    webOnly: PHONE_OTP_WEB_ONLY_MESSAGE,
+    dailyCap: 'Đăng nhập bằng số điện thoại đang quá tải. Bạn thử lại sau hoặc đăng nhập bằng Google hoặc Email nhé.',
+    secretLabel: 'phone-otp-code:v1',
+  },
+  link: {
+    unavailableCode: 'PHONE_LINK_UNAVAILABLE',
+    unavailable: PHONE_LINK_UNAVAILABLE_MESSAGE,
+    captchaUnavailable: PHONE_LINK_CAPTCHA_UNAVAILABLE_MESSAGE,
+    webOnlyCode: 'PHONE_LINK_WEB_ONLY',
+    webOnly: PHONE_LINK_WEB_ONLY_MESSAGE,
+    dailyCap: 'Gửi mã tới số điện thoại đang quá tải. Bạn thử lại sau nhé.',
+    secretLabel: 'phone-link-code:v1',
+  },
+} as const;
+
+function limitMessage(reason: EmailOtpLimit, retryAfterSec: number, purpose: PhoneOtpPurpose): string {
   if (reason === 'cooldown') {
     if (retryAfterSec < 90) return `Bạn đợi ${retryAfterSec} giây rồi bấm gửi lại mã nhé.`;
     return `Tubu vừa gửi mã tới số này. Bạn dùng mã mới nhất, hoặc đợi ${Math.ceil(retryAfterSec / 60)} phút để gửi lại nhé.`;
   }
-  if (reason === 'daily_cap') return 'Đăng nhập bằng số điện thoại đang quá tải. Bạn thử lại sau hoặc đăng nhập bằng Google hoặc Email nhé.';
+  if (reason === 'daily_cap') return PURPOSE_TEXT[purpose].dailyCap;
   const minutes = Math.max(1, Math.ceil(retryAfterSec / 60));
   const wait = minutes >= 90 ? `${Math.ceil(minutes / 60)} giờ` : `${minutes} phút`;
   return `Bạn yêu cầu mã quá nhiều lần. Thử lại sau khoảng ${wait} nhé.`;
@@ -78,8 +110,10 @@ export class PhoneOtpService {
     if (!this.enabled()) throw new NotFoundException();
   }
 
-  private secret(): string {
-    return deriveKeyHex(this.config.get('JWT_ACCESS_SECRET', { infer: true }), 'phone-otp-code:v1');
+  /** `accountId`: chỉ mã gắn số, buộc mã vào tài khoản đã xin. */
+  private secret(purpose: PhoneOtpPurpose, accountId?: string): string {
+    const label = PURPOSE_TEXT[purpose].secretLabel;
+    return deriveKeyHex(this.config.get('JWT_ACCESS_SECRET', { infer: true }), purpose === 'link' ? `${label}:${accountId ?? ''}` : label);
   }
 
   private phoneOrThrow(raw: unknown): string {
@@ -88,8 +122,9 @@ export class PhoneOtpService {
     return phone;
   }
 
-  private unavailable(): ServiceUnavailableException {
-    return new ServiceUnavailableException({ statusCode: 503, error: 'Service Unavailable', code: 'PHONE_LOGIN_UNAVAILABLE', message: PHONE_LOGIN_UNAVAILABLE_MESSAGE });
+  private unavailable(purpose: PhoneOtpPurpose): ServiceUnavailableException {
+    const t = PURPOSE_TEXT[purpose];
+    return new ServiceUnavailableException({ statusCode: 503, error: 'Service Unavailable', code: t.unavailableCode, message: t.unavailable });
   }
 
   private otherBrowser(): BadRequestException {
@@ -101,11 +136,11 @@ export class PhoneOtpService {
    * BẮT BUỘC qua kiểm tra (fail-closed): tắt, thiếu khoá hay Cloudflare không trả lời thì không gửi gì và khách được chỉ sang Zalo/Google/Email.
    * Kênh khác giữ luật cũ (Cloudflare không trả lời thì cho qua).
    */
-  private async checkCaptcha(captcha: EmailOtpCaptcha, sender: PhoneOtpSender): Promise<void> {
+  private async checkCaptcha(captcha: EmailOtpCaptcha, sender: PhoneOtpSender, purpose: PhoneOtpPurpose): Promise<void> {
     const mandatory = sender.requiresCaptcha === true || sender.name === 'mss-bridge';
     const failClosed = (why: string): never => {
-      this.logger.error(`Đăng nhập SĐT qua MSS bị chặn vì không kiểm tra chống spam được (${why}): khách được chỉ sang Zalo/Google/Email`);
-      throw new ServiceUnavailableException({ statusCode: 503, error: 'Service Unavailable', code: 'PHONE_CAPTCHA_UNAVAILABLE', message: PHONE_CAPTCHA_UNAVAILABLE_MESSAGE });
+      this.logger.error(`Gửi mã SĐT (${purpose}) qua MSS bị chặn vì không kiểm tra chống spam được (${why})`);
+      throw new ServiceUnavailableException({ statusCode: 503, error: 'Service Unavailable', code: 'PHONE_CAPTCHA_UNAVAILABLE', message: PURPOSE_TEXT[purpose].captchaUnavailable });
     };
     if (!this.turnstile) {
       if (mandatory) failClosed('chưa nối Turnstile');
@@ -120,23 +155,61 @@ export class PhoneOtpService {
 
   async request(rawPhone: unknown, ipKey: string, binding: string, now = new Date(), captcha: EmailOtpCaptcha = {}): Promise<PhoneOtpRequestResult> {
     this.assertEnabled();
+    return this.issue('login', undefined, rawPhone, ipKey, binding, now, captcha);
+  }
+
+  /**
+   * Mã gắn số vào tài khoản `accountId` đang đăng nhập (tubu-r60). Không theo cờ PHONE_OTP_ENABLED: controller đã kiểm cờ `auth.phone_link_enabled` và kênh gửi.
+   * Tin gửi đi mang chữ "mã xác nhận gắn số", không phải "mã đăng nhập".
+   */
+  async requestLink(accountId: string, rawPhone: unknown, ipKey: string, binding: string, now = new Date(), captcha: EmailOtpCaptcha = {}): Promise<PhoneOtpRequestResult> {
+    return this.issue('link', accountId, rawPhone, ipKey, binding, now, captcha);
+  }
+
+  /** Tin báo về chính số vừa gắn (tubu-r60). Kênh chưa gửi được loại tin này hay gửi lỗi thì ghi log số đã che rồi bỏ qua: việc gắn đã xong. */
+  async sendLinkedNotice(phone: string): Promise<boolean> {
+    const sender = this.sender;
+    if (!sender?.sendLinkedNotice) {
+      this.logger.warn(`Chưa gửi tin báo đã gắn số tới ${maskPhone(phone)}: kênh ${sender?.name ?? 'không có'} chưa hỗ trợ`);
+      return false;
+    }
+    try {
+      const sent = await sender.sendLinkedNotice(phoneE164(phone));
+      if (!sent) this.logger.warn(`Chưa gửi tin báo đã gắn số tới ${maskPhone(phone)}: kênh ${sender.name} chưa có mẫu hay route cho tin này`);
+      return sent;
+    } catch (err) {
+      this.logger.warn(`Gửi tin báo đã gắn số tới ${maskPhone(phone)} lỗi (${sender.name}): ${safeErrorText(err).replace(/\d{9,}/g, '***')}`);
+      return false;
+    }
+  }
+
+  private async issue(
+    purpose: PhoneOtpPurpose,
+    accountId: string | undefined,
+    rawPhone: unknown,
+    ipKey: string,
+    binding: string,
+    now: Date,
+    captcha: EmailOtpCaptcha,
+  ): Promise<PhoneOtpRequestResult> {
     const phone = this.phoneOrThrow(rawPhone);
     if (!isEmailOtpBinding(binding)) {
-      throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: 'PHONE_OTP_WEB_ONLY', message: PHONE_OTP_WEB_ONLY_MESSAGE });
+      const t = PURPOSE_TEXT[purpose];
+      throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: t.webOnlyCode, message: t.webOnly });
     }
     const store = this.store;
     const sender = this.sender;
-    if (!store || !sender) throw this.unavailable();
-    await this.checkCaptcha(captcha, sender);
+    if (!store || !sender) throw this.unavailable(purpose);
+    await this.checkCaptcha(captcha, sender, purpose);
 
     const slot = { id: phoneIdentityHash(phone), ip: phoneStoreIp(ipKey), day: phoneStoreDay(vnDateKey(now)), binding: emailOtpBindingHash(binding) };
     const code = generateEmailOtp();
     let started;
     try {
-      started = await store.start({ ...slot, codeHash: hashPhoneOtp(this.secret(), phone, code) });
+      started = await store.start({ ...slot, codeHash: hashPhoneOtp(this.secret(purpose, accountId), phone, code) });
     } catch (err) {
       this.logger.error(`Kho mã SĐT lỗi khi cấp mã cho ${maskPhone(phone)}: ${err instanceof Error ? err.message : err}`);
-      throw this.unavailable();
+      throw this.unavailable(purpose);
     }
     if (!started.ok) {
       if (started.reason === 'daily_cap' && this.dailyCapReported !== slot.day) {
@@ -149,7 +222,7 @@ export class PhoneOtpService {
           statusCode: 429,
           error: 'Too Many Requests',
           code: started.reason === 'cooldown' ? 'PHONE_OTP_COOLDOWN' : 'PHONE_OTP_RATE_LIMITED',
-          message: limitMessage(started.reason, retryAfterSec),
+          message: limitMessage(started.reason, retryAfterSec, purpose),
           retryAfterSec,
         },
         HttpStatus.TOO_MANY_REQUESTS,
@@ -157,7 +230,7 @@ export class PhoneOtpService {
     }
 
     try {
-      const res = await sender.send(phoneE164(phone), code);
+      const res = await sender.send(phoneE164(phone), code, purpose);
       // Số không nhận được tin: vẫn trả đúng phản hồi như khi tin đi được và vẫn tính một lượt gửi (không `cancel`), để không dò được số nào có Zalo.
       if (!res.delivered) this.logger.warn(`Tin mã OTP không tới được ${maskPhone(phone)} (nhà gửi ${sender.name})`);
     } catch (err) {
@@ -170,7 +243,7 @@ export class PhoneOtpService {
       if (err instanceof PhoneOtpSenderUnavailableError) this.logger.warn(`Nhà gửi mã SĐT chưa dùng được (${sender.name}): ${detail}`);
       else this.logger.error(`Gửi mã đăng nhập tới ${maskPhone(phone)} thất bại (${sender.name}): ${detail}`);
       await store.cancel(slot).catch(() => undefined);
-      throw this.unavailable();
+      throw this.unavailable(purpose);
     }
     return { phone, resendAfterSec: Math.round(started.cooldownMs / 1000), expiresInSec: Math.round(EMAIL_OTP_TTL_MS / 1000) };
   }
@@ -178,16 +251,25 @@ export class PhoneOtpService {
   /** Mã đúng thì trả số nội địa đã chuẩn hoá (mã bị xoá ngay, dùng một lần); sai/hết hạn thì ném 400 kèm mã lỗi ổn định. */
   async verify(rawPhone: unknown, code: string, binding: string | undefined): Promise<string> {
     this.assertEnabled();
+    return this.check('login', undefined, rawPhone, code, binding);
+  }
+
+  /** Xác minh mã gắn số (tubu-r60): mã xin bằng `requestLink` cho đúng tài khoản `accountId`; mã đăng nhập hay mã xin ở tài khoản khác không qua được. */
+  async verifyLink(accountId: string, rawPhone: unknown, code: string, binding: string | undefined): Promise<string> {
+    return this.check('link', accountId, rawPhone, code, binding);
+  }
+
+  private async check(purpose: PhoneOtpPurpose, accountId: string | undefined, rawPhone: unknown, code: string, binding: string | undefined): Promise<string> {
     const phone = this.phoneOrThrow(rawPhone);
     const store = this.store;
-    if (!store) throw this.unavailable();
+    if (!store) throw this.unavailable(purpose);
     if (!isEmailOtpBinding(binding)) throw this.otherBrowser();
     let res;
     try {
-      res = await store.verify(phoneIdentityHash(phone), hashPhoneOtp(this.secret(), phone, code), emailOtpBindingHash(binding));
+      res = await store.verify(phoneIdentityHash(phone), hashPhoneOtp(this.secret(purpose, accountId), phone, code), emailOtpBindingHash(binding));
     } catch (err) {
       this.logger.error(`Kho mã SĐT lỗi khi xác minh ${maskPhone(phone)}: ${err instanceof Error ? err.message : err}`);
-      throw this.unavailable();
+      throw this.unavailable(purpose);
     }
     if (res.kind === 'ok') return phone;
     if (res.kind === 'unbound') throw this.otherBrowser();

@@ -14,6 +14,7 @@ import { meQuery } from '@tubutree/app-core/queries/account';
 import { AvatarCropSheet } from '@/components/account/avatar-crop-sheet';
 import { ProfileAvatar } from '@/components/account/profile-avatar';
 import { ZaloVerifyCard } from '@/components/account/zalo-verify-card';
+import { PhoneLinkCard } from '@/components/account/phone-link-card';
 import { isCloudinaryConfigured, uploadToCloudinary } from '@/components/account/cloudinary-upload';
 import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
 import { ErrorState } from '@/components/ui/error-state';
@@ -26,6 +27,8 @@ import { coreHttp } from '@/lib/core-http';
 import { ui } from '@/lib/guest-ui';
 import { MAX_IMAGE_BYTES, isUsableImageFile, readAndCompressImage } from '@/lib/image-compress';
 import { formatPhoneDisplay } from '@/lib/phone-display';
+import { canLinkPhone } from '@/lib/phone-link';
+import { usePublicConfig } from '@/lib/use-public-config';
 import { PAGE_NARROW } from '@/lib/page-frame';
 import { loadErrorText } from '@/lib/error-text';
 import { settleWithin } from '@/lib/settle-within';
@@ -75,6 +78,8 @@ export default function EditProfilePage() {
   const [contactPhone, setContactPhone] = useState('');
   const [contactPhoneTouched, setContactPhoneTouched] = useState(false);
   const [contactPhoneErr, setContactPhoneErr] = useState<string | null>(null);
+  // Vừa gắn số bằng mã: giữ ô (đang hiện lời xác nhận) dù /me mới về đã có số xác minh.
+  const [phoneJustLinked, setPhoneJustLinked] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Khoá đồng bộ bằng ref: `isPending`/`uploadingAvatar` chỉ đúng sau lần vẽ kế, hai cú chạm sát nhau vẫn đều thấy "chưa bận".
   const saveBusy = useRef(false);
@@ -83,6 +88,8 @@ export default function EditProfilePage() {
   const canChangeAvatar = isCloudinaryConfigured();
 
   const me = meQ.data;
+  // Cấu hình công khai chỉ cần cho ô gắn số: tài khoản đã có số xác minh (hay hồ sơ chưa về) không gọi thêm.
+  const cfg = usePublicConfig(undefined, { enabled: canLinkPhone(me, true) });
   useEffect(() => {
     if (!me) return;
     setFullName(me.fullName ?? '');
@@ -283,6 +290,8 @@ export default function EditProfilePage() {
     />
   );
   const phoneText = formatPhoneDisplay(me?.phone);
+  // Gắn số bằng mã (tubu-r60) thay cho ô SĐT liên hệ tự gõ và nút Zalo: mỗi lúc một lối xác minh số.
+  const phoneLinkOpen = canLinkPhone(me, cfg.phoneLinkEnabled);
 
   return shell(
     <form
@@ -388,9 +397,13 @@ export default function EditProfilePage() {
         </p>
       </div>
 
-      <ZaloVerifyCard me={me} />
+      <ZaloVerifyCard me={me} hideVerify={phoneLinkOpen} />
 
-      {phoneText ? (
+      {(phoneLinkOpen || phoneJustLinked) && (
+        <PhoneLinkCard initialPhone={me?.phone} captchaSiteKey={cfg.turnstileSiteKey} onLinked={() => setPhoneJustLinked(true)} />
+      )}
+
+      {phoneLinkOpen ? null : phoneText ? (
         <dl className="rounded-control bg-stone-50 px-3 py-2 text-sm max-md:hidden">
           <dt className="text-xs text-stone-600">Số điện thoại</dt>
           <dd className="font-medium tabular-nums text-stone-900">{phoneText}</dd>

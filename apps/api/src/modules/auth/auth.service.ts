@@ -5,7 +5,7 @@ import { JwtService } from '@nestjs/jwt';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { deriveKey } from '../../common/crypto/derived-key';
 import type { AuthUser, JwtPayload, LoginResponse } from '@tubutree/shared-types';
-import { Prisma, type User } from '@prisma/client';
+import { Prisma, type User, type UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { Env } from '../../config/env.validation';
 import { SessionStateService } from './session-state.service';
@@ -32,6 +32,8 @@ import { VouchersService } from '../vouchers/vouchers.service';
 import { ExternalChatService } from '../external-points/external-chat.service';
 import { activeGrantWhere } from '../staff/rbac/active-grant';
 import { isZaloAccountId } from '../../common/real-user';
+import { phoneLinkAlreadyLinked, phoneLinkedElsewhere, phoneLinkHasOtherPhone, phoneLinkNotAllowed, phoneLinkRetry, type PhoneLinkResponse } from './phone-link';
+import { maskPhone } from './web-login/phone-otp.rules';
 import { guestZaloId, isHashedGuestKey, legacyGuestZaloId } from './device-id';
 import { emailIdentityUnchanged, emailLoginZaloId, isForeignAliasOwner, legacyEmailLoginZaloId, separateEmailLoginZaloId } from './web-login/email-otp.rules';
 
@@ -706,6 +708,163 @@ export class AuthService {
   }
 
   /**
+   * Gắn số vừa qua mã 6 số vào tài khoản đang đăng nhập (tubu-r60, sau cờ `auth.phone_link_enabled`). Mã đã chứng minh khách giữ SIM; luật gắn:
+   *  - Đúng số đã xác minh của tài khoản: ALREADY_LINKED.
+   *  - Phiên khách vãng lai, tài khoản chỉ-SĐT (đã có số xác minh của nó) hay bị khoá: từ chối.
+   *  - Tài khoản đã có số khác: chỉ tài khoản Email với số liên hệ tự gõ (chưa xác minh) được thay bằng số vừa xác minh; còn lại khách nhắn Tubu Tree.
+   *  - Số còn lời mời nhân sự: từ chối (applyGrants chạy ở mọi lần đăng nhập, gắn là lên quyền).
+   *  - Số đã thuộc tài khoản khác (kể cả số tự gõ chưa xác minh, như luật đăng nhập SĐT): không gộp, ghi sổ admin cả hai bên rồi báo khách nhắn Tubu Tree.
+   * Xong thì cấp lại cặp token (issueTokens chạy liên kết điểm đơn chat theo số) và thử cấp voucher chào mừng như lúc thành user thật.
+   */
+  async linkVerifiedPhone(currentUserId: string, phone: string): Promise<PhoneLinkResponse> {
+    const current = await this.prisma.user.findUnique({ where: { id: currentUserId } });
+    if (!current || current.mergedIntoId) throw this.sessionExpired();
+    if (current.phone === phone && current.phoneVerifiedAt) return { ...(await this.issueTokens(current)), phoneLink: 'ALREADY_LINKED' };
+    this.assertAccountCanLinkPhone(current, phone);
+
+    const grant = await this.prisma.roleGrant.findFirst({ where: { phone, ...activeGrantWhere() }, select: { phone: true } });
+    if (grant) throw phoneLinkNotAllowed();
+    const owner = await this.prisma.user.findUnique({ where: { phone }, select: { id: true, zaloId: true, phoneVerifiedAt: true, role: true, isBlocked: true } });
+    // Số chỉ là số liên hệ tự gõ (chưa xác minh) của một tài khoản Email khách thường: người vừa qua mã giữ SIM thật nên thắng (R63, PO chốt cách 1).
+    // Nhân sự, CTV hay tài khoản bị khoá (số có thể đang dùng để nhận ra kẻ gian) thì không gỡ, đi đường từ chối như mọi ca khác.
+    const takeFrom = owner && owner.id !== current.id ? (isTypedContactPhoneOwner(owner) ? owner.id : null) : null;
+    if (owner && owner.id !== current.id && !takeFrom) return this.refusePhoneLink(current.id, owner.id);
+
+    const previous = current.phone;
+    let linked: User | null;
+    try {
+      linked = await this.prisma.$transaction(async (tx) => {
+        if (takeFrom) {
+          // Điều kiện ngay trên câu ghi: chủ kia vừa xác minh số (đăng nhập Mini App), vừa lên quyền hay vừa bị khoá thì không gỡ, cả lượt huỷ.
+          const freed = await tx.user.updateMany({
+            where: { id: takeFrom, phone, phoneVerifiedAt: null, role: 'CUSTOMER', isBlocked: false },
+            data: { phone: null },
+          });
+          if (freed.count === 0) throw new PhoneTakeoverLost();
+          await recordUserAdminEvent(tx, {
+            userId: takeFrom,
+            kind: 'PHONE_UNLINKED',
+            from: maskPhone(phone),
+            to: null,
+            reason: `Số liên hệ tự gõ (chưa xác minh) được gỡ vì tài khoản ${current.id} xác minh số này bằng mã.`,
+          });
+        }
+        // Điều kiện trên số cũ: hai tab gắn hai số cùng lúc thì chỉ một bên ghi được.
+        const moved = await tx.user.updateMany({
+          where: { id: current.id, phone: previous, mergedIntoId: null, isBlocked: false },
+          data: { phone, phoneVerifiedAt: new Date() },
+        });
+        // Ném chứ không trả về: số của tài khoản kia đã gỡ ở trên phải quay lại cùng lượt này.
+        if (moved.count === 0) throw new CurrentAccountChanged();
+        await recordUserAdminEvent(tx, {
+          userId: current.id,
+          kind: 'PHONE_LINKED',
+          from: previous ? maskPhone(previous) : null,
+          to: maskPhone(phone),
+          reason:
+            (previous === phone
+              ? 'Khách tự xác minh số liên hệ bằng mã trên web'
+              : previous
+                ? 'Khách tự gắn số đã xác minh bằng mã, thay số liên hệ tự gõ'
+                : 'Khách tự gắn số bằng mã trên web') + (takeFrom ? `; số được gỡ khỏi tài khoản ${takeFrom} (số tự gõ chưa xác minh)` : ''),
+        });
+        return tx.user.findUniqueOrThrow({ where: { id: current.id } });
+      });
+    } catch (err) {
+      // Chủ kia vừa xác minh hay đổi số giữa lúc kiểm và lúc ghi: không gỡ gì, khách thử lại sẽ được xét theo trạng thái mới.
+      if (err instanceof PhoneTakeoverLost) throw phoneLinkRetry();
+      if (err instanceof CurrentAccountChanged) {
+        linked = null;
+      } else {
+        // Số vừa được tài khoản khác giữ (đăng nhập hay gắn chen vào giữa lúc kiểm và lúc ghi).
+        if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')) throw err;
+        const winner = await this.prisma.user.findUnique({ where: { phone }, select: { id: true } });
+        if (winner && winner.id !== current.id) return this.refusePhoneLink(current.id, winner.id);
+        throw phoneLinkRetry();
+      }
+    }
+    if (!linked) {
+      const fresh = await this.prisma.user.findUnique({ where: { id: current.id } });
+      if (!fresh || fresh.mergedIntoId) throw this.sessionExpired();
+      if (fresh.phone === phone && fresh.phoneVerifiedAt) return { ...(await this.issueTokens(fresh)), phoneLink: 'ALREADY_LINKED' };
+      throw phoneLinkRetry();
+    }
+    this.logger.log(`user ${current.id} đã gắn SĐT ${maskPhone(phone)} bằng mã${takeFrom ? `, gỡ số tự gõ khỏi user ${takeFrom}` : ''}`);
+    if (takeFrom) {
+      // Báo trong app cho tài khoản vừa mất số tự gõ. Lỗi gửi không làm hỏng việc gắn (notifySafe ghi log).
+      await this.notifications?.notifySafe(takeFrom, 'PHONE_LINK_REMOVED', { phone: maskPhone(phone) }, { dedupeKey: `phone-link-removed:${current.id}:${takeFrom}` }, 'phone-link');
+    }
+    await this.grantWelcomeVoucher(linked.id, phone);
+    return { ...(await this.issueTokens(linked)), phoneLink: 'LINKED' };
+  }
+
+  /**
+   * Kiểm trước khi tiêu mã gắn số (R63): tài khoản không gắn được (phiên khách, bị khoá, đã có số khác) thì từ chối mà mã còn nguyên. Khác bước xin mã:
+   * đúng số đã xác minh không ném ở đây, để lượt bấm lại sau khi tab kia vừa gắn nhận ALREADY_LINKED.
+   */
+  async assertCanVerifyPhoneLink(currentUserId: string, phone: string): Promise<void> {
+    const current = await this.prisma.user.findUnique({
+      where: { id: currentUserId },
+      select: { id: true, mergedIntoId: true, isBlocked: true, zaloId: true, phone: true, phoneVerifiedAt: true },
+    });
+    if (!current || current.mergedIntoId) throw this.sessionExpired();
+    if (current.phone === phone && current.phoneVerifiedAt) return;
+    this.assertAccountCanLinkPhone(current, phone);
+  }
+
+  /**
+   * Kiểm trước khi gửi mã gắn số (tubu-r60): chỉ xét chính tài khoản của phiên, không tra số thuộc ai (người không giữ SIM không dò được số nào đã có
+   * tài khoản). Tài khoản không gắn được thì từ chối ngay, không tốn tin. Đúng số đã xác minh của tài khoản cũng từ chối: không có gì để gắn.
+   */
+  async assertCanRequestPhoneLink(currentUserId: string, phone: string): Promise<void> {
+    const current = await this.prisma.user.findUnique({
+      where: { id: currentUserId },
+      select: { id: true, mergedIntoId: true, isBlocked: true, zaloId: true, phone: true, phoneVerifiedAt: true },
+    });
+    if (!current || current.mergedIntoId) throw this.sessionExpired();
+    if (current.phone === phone && current.phoneVerifiedAt) throw phoneLinkAlreadyLinked();
+    this.assertAccountCanLinkPhone(current, phone);
+  }
+
+  /** Luật theo tài khoản, dùng chung cho bước xin mã và bước gắn. */
+  private assertAccountCanLinkPhone(u: Pick<User, 'isBlocked' | 'zaloId' | 'phone' | 'phoneVerifiedAt'>, phone: string): void {
+    // Phiên khách vãng lai chưa có tài khoản; tài khoản chỉ-SĐT (zaloId null) đã có số xác minh của nó.
+    if (u.isBlocked || !u.zaloId || u.zaloId.startsWith('guest_')) throw phoneLinkNotAllowed();
+    // Số liên hệ tự gõ của tài khoản Email được thay bằng số vừa xác minh; số của tài khoản Zalo hay số đã xác minh thì không tự đổi.
+    if (u.phone !== null && u.phone !== phone && !(isEmailLoginAccount(u.zaloId) && u.phoneVerifiedAt === null)) throw phoneLinkHasOtherPhone();
+  }
+
+  /** Số đã thuộc tài khoản khác: không gộp, ghi sổ admin ở cả hai tài khoản (mỗi cặp một lần trong 24 giờ) rồi báo khách. Sổ không chứa số. */
+  private async refusePhoneLink(userId: string, ownerId: string): Promise<never> {
+    this.logger.warn(`Gắn SĐT bị từ chối: số đã thuộc user ${ownerId}, tài khoản ${userId} giữ nguyên`);
+    try {
+      const seen = await this.prisma.userAdminEvent.findFirst({
+        where: { userId, kind: 'PHONE_LINK_CONFLICT', toValue: ownerId, createdAt: { gte: new Date(Date.now() - 24 * 3600_000) } },
+        select: { id: true },
+      });
+      if (!seen) {
+        await this.prisma.$transaction([
+          recordUserAdminEvent(this.prisma, {
+            userId,
+            kind: 'PHONE_LINK_CONFLICT',
+            to: ownerId,
+            reason: `Số khách xác minh bằng mã đã thuộc tài khoản ${ownerId}. Không tự gộp; khách cần gộp thì Tubu Tree xử lý.`,
+          }),
+          recordUserAdminEvent(this.prisma, {
+            userId: ownerId,
+            kind: 'PHONE_LINK_CONFLICT',
+            to: userId,
+            reason: `Tài khoản ${userId} xác minh được số của tài khoản này bằng mã và thử gắn. Không tự gộp.`,
+          }),
+        ]);
+      }
+    } catch (err) {
+      this.logger.warn(`Ghi sổ admin cho lượt gắn SĐT bị từ chối lỗi: ${safeErrorText(err)}`);
+    }
+    throw phoneLinkedElsewhere();
+  }
+
+  /**
    * Đăng nhập web bằng email đã chứng minh sở hữu (mã 6 số gửi qua email, hoặc email Google đã xác minh) → cùng cặp token như Zalo.
    * Một hộp thư là một tài khoản riêng (zaloId `email_<băm hộp thư>`, xem emailLoginZaloId): lần đầu thì tạo, các lần sau vào lại đúng tài khoản
    * đó. Chưa có SĐT hay Zalo thì chưa là user thật (PO A3, `isRealUser`): mua và tích điểm đơn như thường nhưng không nhận voucher chào mừng. Không ghép theo email trong hồ sơ tài khoản Zalo: ô email
@@ -1141,4 +1300,23 @@ export class AuthService {
     }
     return randomUUID().replace(/-/g, '').slice(0, 10).toUpperCase();
   }
+}
+
+/** Lượt gắn số mất quyền gỡ số tự gõ của tài khoản kia (chủ kia vừa xác minh hay đổi số): huỷ cả transaction. */
+class PhoneTakeoverLost extends Error {}
+
+/** Tài khoản đang gắn vừa đổi số, bị khoá hay bị gộp giữa lúc kiểm và lúc ghi: huỷ cả transaction rồi xét lại theo trạng thái mới. */
+class CurrentAccountChanged extends Error {}
+
+/**
+ * Chủ hiện tại của số chỉ giữ nó làm số liên hệ tự gõ: tài khoản Email (`email_`) của khách thường, chưa có mốc xác minh, không bị khoá. Số của tài khoản
+ * Zalo thật, số đã xác minh, số của nhân sự/CTV hay của tài khoản bị khoá không bao giờ bị gỡ bằng lượt gắn số (tubu-r60, R63).
+ */
+export function isTypedContactPhoneOwner(owner: {
+  zaloId: string | null;
+  phoneVerifiedAt: Date | null;
+  role: UserRole;
+  isBlocked: boolean;
+}): boolean {
+  return owner.phoneVerifiedAt === null && owner.role === 'CUSTOMER' && !owner.isBlocked && isEmailLoginAccount(owner.zaloId);
 }

@@ -105,3 +105,20 @@ export class PhoneOtpVerifyDto {
   @Allow()
   firstTouch?: unknown;
 }
+
+/** POST /api/auth/phone-link/request (tubu-r60): cùng thân với xin mã đăng nhập SĐT. */
+export class PhoneLinkRequestDto extends PhoneOtpRequestDto {}
+
+/** POST /api/auth/phone-link/verify (tubu-r60): chỉ số và mã; không mã giới thiệu, không nguồn chạm đầu (không tạo tài khoản). */
+export class PhoneLinkVerifyDto {
+  @Trim()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(32)
+  phone!: string;
+
+  /** Mã 6 số nguyên văn (không Trim: OTP thô đi thẳng tới chỗ so). */
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'Mã gồm đúng 6 chữ số.' })
+  code!: string;
+}

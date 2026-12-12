@@ -468,5 +468,12 @@ describe('đăng nhập web (R53)', () => {
     expect(status({ PHONE_OTP_ENABLED: undefined }, 'env.phone_otp')).toBe('WARN');
     expect(status({ PHONE_OTP_ZNS_TEMPLATE_ID: undefined }, 'env.phone_otp')).toBe('WARN');
   });
+  it('gắn SĐT (R63): đủ mẫu zns riêng thì PASS; thiếu mẫu mã gắn số hay mẫu tin báo thì WARN; kênh mss WARN vì chưa gửi được tin báo', () => {
+    expect(status({}, 'env.phone_link')).toBe('PASS');
+    expect(status({ PHONE_OTP_ZNS_LINK_TEMPLATE_ID: undefined }, 'env.phone_link')).toBe('WARN');
+    expect(byId(evaluateEnv(envWith({ PHONE_OTP_ZNS_LINK_TEMPLATE_ID: undefined })), 'env.phone_link').hint).toContain('PHONE_OTP_ZNS_LINK_TEMPLATE_ID');
+    expect(status({ PHONE_OTP_ZNS_LINKED_NOTICE_TEMPLATE_ID: undefined }, 'env.phone_link')).toBe('WARN');
+    expect(status({ PHONE_OTP_CHANNEL: 'mss', MSS_BASE_URL: undefined }, 'env.phone_link')).toBe('WARN');
+  });
 });
 });

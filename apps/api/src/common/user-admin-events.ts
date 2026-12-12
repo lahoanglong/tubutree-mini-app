@@ -11,7 +11,10 @@ import type { Prisma, PrismaClient } from '@prisma/client';
  *   from/to = JSON số dòng theo bảng và số dư trước/sau gộp, reason nêu tài khoản bên kia và mã xem trước.
  * DATA_EXPORT: khách tự xuất dữ liệu cá nhân (GET /me/data-export); dòng này cũng là mốc hạn mức 1 lần mỗi 24 giờ, actor null.
  * POINTS_TRANSFER_LOSS: R61 E2, ADMIN chuyển điểm đơn sàn đã cộng của người này sang người nhận đúng mà người này đã dùng bớt điểm
- *   (from = điểm đã cộng, to = điểm thu hồi được, reason = mã đơn đã che và số điểm thất thoát). Dấu để CSKH chú ý tài khoản. */
+ *   (from = điểm đã cộng, to = điểm thu hồi được, reason = mã đơn đã che và số điểm thất thoát). Dấu để CSKH chú ý tài khoản.
+ * PHONE_LINKED: khách tự gắn SĐT bằng mã trên web (tubu-r60; from/to = số đã che, from null khi trước đó chưa có số), hệ thống ghi, actor null.
+ * PHONE_LINK_CONFLICT: lượt gắn SĐT bị từ chối vì số đã thuộc tài khoản khác; ghi ở cả hai tài khoản, to = id tài khoản bên kia, không chứa số.
+ * PHONE_UNLINKED: số liên hệ tự gõ (chưa xác minh) của tài khoản Email bị gỡ vì tài khoản khác xác minh số đó bằng mã (R63); from = số đã che, actor null. */
 export type UserAdminEventKind =
   | 'ROLE'
   | 'STAFF_PERMISSIONS'
@@ -27,7 +30,10 @@ export type UserAdminEventKind =
   | 'ZALO_LINK_CONFLICT'
   | 'ACCOUNT_MERGED'
   | 'DATA_EXPORT'
-  | 'POINTS_TRANSFER_LOSS';
+  | 'POINTS_TRANSFER_LOSS'
+  | 'PHONE_LINKED'
+  | 'PHONE_LINK_CONFLICT'
+  | 'PHONE_UNLINKED';
 
 type Db = Pick<PrismaClient, 'userAdminEvent'> | Prisma.TransactionClient;
 
