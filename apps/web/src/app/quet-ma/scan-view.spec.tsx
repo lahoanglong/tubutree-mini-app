@@ -225,6 +225,22 @@ describe('/quet-ma — khách chưa đăng nhập (W44 U5)', () => {
     expect(mocks.post).toHaveBeenLastCalledWith('/external-points/guest-claims', { code: 'SPXVN123456789', phone: '0912345678', via: 'typed', recipientPhone: '0911114321' });
   });
 
+  it('R62b A2: khách vãng lai nhập đủ 10 số mà vẫn PHONE_CONFIRM_WRONG: câu trung tính (đơn có thể chưa về hệ thống), không khẳng định số sai', async () => {
+    const info = { code: 'PHONE_CONFIRM_WRONG', channel: null, requiredDigits: 10, phoneHint: null };
+    mocks.post.mockRejectedValue(new ApiError('máy chủ', 403, 'PHONE_CONFIRM_WRONG', info));
+    const c = await mount();
+    typeInto(phoneInput(c), '0912345678');
+    openManual(c);
+    typeInto(input(c), 'SPXVN123456789');
+    await submitForm(c);
+    typeInto(last4Input(), '0911114321');
+    act(() => void buttonByText(sheet()!, PHONE_CONFIRM_COPY.submit)!.click());
+    await flush(6);
+    const text = sheet()!.querySelector('[role="alert"]')?.textContent;
+    expect(text).toBe(PHONE_FULL_COPY.guestWrong);
+    expect(text).not.toMatch(/chưa khớp|4 số cuối/);
+  });
+
   it('Mini App chưa Live (miniapp.live_enabled tắt): không có link quét trong Tubu Tree trên Zalo', async () => {
     mocks.cfg = { ...ON, miniappLiveEnabled: false };
     const c = await mount();
