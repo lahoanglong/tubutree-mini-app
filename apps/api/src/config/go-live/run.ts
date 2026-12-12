@@ -52,7 +52,12 @@ export async function runGoLiveCheck(opts: { env: Env; phase: GoLivePhase }, col
   } catch (err) {
     results.push(warn('Backup', 'backup.collect', 'Đọc được thông tin backup', `không kiểm được (${describeError(err)})`, 'Kiểm tay: `crontab -l | grep backup-db`, `rclone listremotes`, `ls -lh /var/backups/tubutree`.'));
   }
-  const order = new Map<string, number>();
-  for (const r of results) if (!order.has(r.group)) order.set(r.group, order.size);
-  return results.map((r, i) => ({ r, i })).sort((x, y) => order.get(x.r.group)! - order.get(y.r.group)! || x.i - y.i).map((x) => x.r);
+  return groupContiguous(results);
+}
+
+/** Giữ thứ tự nhóm theo lần xuất hiện đầu, kéo các dòng cùng nhóm lại liền nhau (vd. 'Đăng nhập web' có dòng từ cả env và DB). */
+function groupContiguous(results: CheckResult[]): CheckResult[] {
+  const order: string[] = [];
+  for (const r of results) if (!order.includes(r.group)) order.push(r.group);
+  return order.flatMap((g) => results.filter((r) => r.group === g));
 }

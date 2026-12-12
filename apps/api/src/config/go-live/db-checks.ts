@@ -851,6 +851,7 @@ export function evaluateDb(s: DbSnapshot, ctx: DbContext): CheckResult[] {
       companyIdentityCheck(s, ctx.phase),
       legalPoliciesCheck(s, ctx.phase),
       miniappBaseUrlCheck(s, ctx.env),
+      loginPathCheck(s, ctx.env),
     ]),
     codCapCheck(s),
     sessionTimeoutsCheck(s, ctx.env),
