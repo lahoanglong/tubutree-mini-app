@@ -43,7 +43,7 @@ import { pointsExpiryFrom } from '../loyalty/points-expiry-date';
 import { photoMemberForPhone } from './external-photo-claim.service';
 import { CONTEST_REVIEW_REASON, CONTESTED_RESULT, evaluateClaimRules, settlePoints } from './external-claim.rules';
 import { ExternalClaimFunnelCache, loadExternalClaimFunnel } from './external-claims-funnel';
-import { advisoryUserLock, type CreatedClaim, ExternalClaimService, GUEST_SUBJECT_PREFIX, guestSubject, LOCK_COUNTED_RESULTS, rejectionOf, USER_SELECT } from './external-claim.service';
+import { advisoryUserLock, type CreatedClaim, ExternalClaimService, GUEST_SUBJECT_PREFIX, guestSubject, guestUserRow, LOCK_COUNTED_RESULTS, rejectionOf, USER_SELECT } from './external-claim.service';
 import {
   closedCreditedWhere,
   isWeakConfirmReview,
@@ -145,6 +145,10 @@ export interface AdminClaimListQuery {
  * Xử lý claim và lần gửi mã của đơn ngoài app. Mọi thao tác ghi nhận `decidedById`; huỷ có lý do bắt buộc. SĐT luôn che, không trả payload.
  * Quyền do controller giữ (CSKH duyệt/huỷ khi chưa cộng; chỉ ADMIN đảo điểm đã cộng).
  */
+/** Khách vãng lai mang SĐT trong id giả `guest:<SĐT>`; chỉ trả ra dạng đã che. */
+const phoneOfSubject = (userId: string, memberPhone: string | null | undefined): string | null | undefined =>
+  userId.startsWith(GUEST_SUBJECT_PREFIX) ? userId.slice(GUEST_SUBJECT_PREFIX.length) : memberPhone;
+
 @Injectable()
 export class ExternalClaimsAdminService {
   private readonly logger = new Logger(ExternalClaimsAdminService.name);
@@ -363,7 +367,7 @@ export class ExternalClaimsAdminService {
         list.push({
           userId: o.userId,
           userName: users.get(o.userId)?.name ?? null,
-          userPhoneMasked: maskPhoneOrNull(users.get(o.userId)?.phone),
+          userPhoneMasked: maskPhoneOrNull(phoneOfSubject(o.userId, users.get(o.userId)?.phone)),
           createdAt: o.createdAt.toISOString(),
           result: o.result,
         });
@@ -377,7 +381,7 @@ export class ExternalClaimsAdminService {
           id: r.id,
           userId: r.userId,
           userName: users.get(r.userId)?.name ?? null,
-          userPhoneMasked: maskPhoneOrNull(users.get(r.userId)?.phone),
+          userPhoneMasked: maskPhoneOrNull(phoneOfSubject(r.userId, users.get(r.userId)?.phone)),
           maskedCode: maskClaimCode(r.code),
           result: r.result,
           externalOrderId: r.externalOrderId,
@@ -585,14 +589,23 @@ export class ExternalClaimsAdminService {
     const out = await this.prisma.$transaction(async (tx) => {
       const attempt = await tx.externalClaimAttempt.findUnique({ where: { id: attemptId } });
       if (!attempt) throw new NotFoundException('Không tìm thấy lần gửi mã.');
-      await this.forbidSelf(actor.id, attempt.userId, tx);
+      // Khách vãng lai (id giả `guest:<SĐT>`): khoá SĐT trước khách (cùng thứ tự với gửi mã và ghép tự động); tự gắn lượt của chính số mình cũng bị chặn.
+      const guestPhone = attempt.userId.startsWith(GUEST_SUBJECT_PREFIX) ? attempt.userId.slice(GUEST_SUBJECT_PREFIX.length) : null;
+      if (guestPhone) {
+        const me = await tx.user.findUnique({ where: { id: actor.id }, select: { phone: true } });
+        if (me?.phone && me.phone === guestPhone) throw new ForbiddenException({ code: 'SELF_ACTION', message: 'Bạn không được xử lý claim hay lần gửi mã của chính mình.' });
+        await advisoryPhoneLock(tx, guestPhone);
+      } else {
+        await this.forbidSelf(actor.id, attempt.userId, tx);
+      }
       await advisoryUserLock(tx, attempt.userId);
       const fresh = await tx.externalClaimAttempt.findUnique({ where: { id: attemptId } });
       if (!fresh || fresh.resolvedAt || fresh.result !== 'UNMATCHED') throw new ConflictException('Lần gửi mã này đã được xử lý.');
       const found = await tx.externalOrder.findUnique({ where: { pancakeOrderId }, select: { id: true } });
       if (!found) throw new NotFoundException('Không tìm thấy đơn Pancake này trong "Đơn ngoài app".');
-      const user = await tx.user.findUnique({ where: { id: attempt.userId }, select: USER_SELECT });
-      const g = await this.claims.gatherFacts(tx, user, attempt.code, cfg, now, { skipAttemptLimits: true, orderId: found.id });
+      const guest = guestPhone ? { phone: guestPhone, ownerId: await this.claims.guestOwnerId(tx, guestPhone) } : undefined;
+      const user = guest ? guestUserRow(guest.phone, await this.claims.guestPhoneIsStaff(tx, guest.phone)) : await tx.user.findUnique({ where: { id: attempt.userId }, select: USER_SELECT });
+      const g = await this.claims.gatherFacts(tx, user, attempt.code, cfg, now, { skipAttemptLimits: true, orderId: found.id, ...(guest ? { guest } : {}) });
       const order = g.order;
       if (!order || !g.facts.order) throw new NotFoundException('Không tìm thấy đơn Pancake này trong "Đơn ngoài app".');
 
@@ -621,7 +634,8 @@ export class ExternalClaimsAdminService {
 
       const releaseAt = order.status === 'DELIVERED' && order.deliveredAt ? new Date(order.deliveredAt.getTime() + cfg.pendingDays * 864e5) : null;
       const data = {
-        userId: attempt.userId,
+        userId: guest ? guest.ownerId : attempt.userId,
+        ...(guest ? { orderPhone: guest.phone } : {}),
         kind: 'SCAN' as const,
         state: decision.state,
         ratePct: cfg.earnPct,
@@ -653,16 +667,16 @@ export class ExternalClaimsAdminService {
         fromState: g.existingClaimId ? 'VOIDED' : null,
         toState: decision.state,
         userIdBefore: g.existingClaimId ? g.existingClaimOwnerId : null,
-        userIdAfter: attempt.userId,
+        userIdAfter: guest ? guest.ownerId : attempt.userId,
         note: [reason, decision.reviewReason].filter(Boolean).join(' | ') || null,
       });
       await tx.externalClaimAttempt.updateMany({
         where: { id: attemptId, resolvedAt: null },
         data: { result: 'MATCHED', resolvedAt: now, resolvedById: actor.id, externalOrderId: order.id, note: reason ? `Nhân viên gắn đơn: ${reason}` : 'Nhân viên gắn đơn' },
       });
-      return { claimId, state: decision.state, userId: attempt.userId, points: decision.points, channel: order.channel, trackingCode: order.trackingCode, submittedCode: attempt.code, releaseAt, cycleAt: now };
+      return { claimId, state: decision.state, userId: attempt.userId, guest, points: decision.points, channel: order.channel, trackingCode: order.trackingCode, submittedCode: attempt.code, releaseAt, cycleAt: now };
     });
-    await this.claims.notifyPending(out.userId, {
+    const created = {
       claimId: out.claimId,
       state: out.state,
       points: out.points,
@@ -670,7 +684,9 @@ export class ExternalClaimsAdminService {
       maskedCode: maskClaimCode(out.trackingCode || out.submittedCode),
       cycleAt: out.cycleAt,
       expectedCreditAt: out.releaseAt,
-    });
+    };
+    if (out.guest) await this.claims.notifyGuestClaim(out.guest.phone, out.guest.ownerId, created);
+    else await this.claims.notifyPending(out.userId, created);
     return { claimId: out.claimId, state: out.state };
   }
 
@@ -683,6 +699,8 @@ export class ExternalClaimsAdminService {
       data: { result: 'REJECTED_ADMIN', resolvedAt: now, resolvedById: actorId, note: note?.trim() || 'Nhân viên từ chối' },
     });
     if (res.count !== 1) throw new ConflictException('Lần gửi mã này đã được xử lý.');
+    // Khách vãng lai không có tài khoản để nhận tin trong app: chỉ đóng lượt.
+    if (attempt.userId.startsWith(GUEST_SUBJECT_PREFIX)) return { id: attemptId };
     await this.notifications
       .notify(attempt.userId, 'EXTERNAL_POINTS_CLAIM_NOT_FOUND', { code: maskClaimCode(attempt.code), detail: 'Tubu Tree chưa tìm thấy đơn tương ứng' }, { dedupeKey: `ext-nf:${attemptId}` })
       .catch((e: unknown) => this.logger.warn(`Gửi CLAIM_NOT_FOUND lỗi attempt=${attemptId}: ${e instanceof Error ? e.message : e}`));
