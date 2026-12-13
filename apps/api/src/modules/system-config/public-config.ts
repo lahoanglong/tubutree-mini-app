@@ -30,6 +30,7 @@ import { MOBILE_MINIAPP_REDIRECT_KEY } from './mobile-miniapp-redirect';
 import { ARTICLE_COMMENTS_ENABLED_KEY } from '../articles/article-comments.constants';
 import { LOGIN_ZALO_FIRST_KEY } from './login-zalo-first';
 import { DATA_EXPORT_ENABLED_KEY } from '../data-export/data-export-config';
+import { SUBSCRIPTION_BOX_ENABLED_KEY } from '../subscriptions/subscription-box-rules';
 import { CHECKOUT_TRUST_STRIP_KEY } from './checkout-trust-strip';
 import { MINIAPP_LIVE_KEY } from './miniapp-live';
 import { ZALO_LINK_PUBLIC_KEY } from './zalo-link-public';
@@ -196,6 +197,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     reviewImageShrink,
     loginZaloFirst,
     dataExportEnabled,
+    subscriptionBoxEnabled,
     clientErrorReport,
     adminOrdersMovedBanner,
     adminMssOrdersUrl,
@@ -284,6 +286,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(REVIEW_IMAGE_SHRINK_KEY, false),
     config.get<unknown>(LOGIN_ZALO_FIRST_KEY, false),
     config.get<unknown>(DATA_EXPORT_ENABLED_KEY, false),
+    config.get<unknown>(SUBSCRIPTION_BOX_ENABLED_KEY, false),
     // Web báo lỗi màn lỗi về analytics (W346); đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
     config.get<unknown>(WEB_CLIENT_ERROR_REPORT_KEY, false).catch(() => false),
     // Biển báo tab Đơn của admin (W323): đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
@@ -457,6 +460,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Trang /dang-nhap xếp Zalo (nút chính) > Google > liên kết "Dùng email" khi Zalo sẵn sàng (tubu-w299). Chỉ boolean true mới bật; API cũ không trả thì thứ tự cũ (Email đầu).
     loginZaloFirst: loginZaloFirst === true,
     dataExportEnabled: dataExportEnabled === true,
+    subscriptionBoxEnabled: subscriptionBoxEnabled === true,
     // Web gửi sự kiện client_error (kind, messageHash, route đã thành mẫu) khi màn lỗi hiện. Chỉ boolean true mới bật; API cũ không trả thì web không gửi.
     webClientErrorReportEnabled: clientErrorReport === true,
     // Biển báo "Đơn hàng chuyển dần sang MSS" ở tab Đơn của admin web: có đường dẫn khi cờ bật VÀ đường dẫn là https hợp lệ, không thì null. Chỉ là một đường dẫn tới màn đăng nhập MSS (không bí mật).

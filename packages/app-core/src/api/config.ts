@@ -147,6 +147,8 @@ export interface PublicConfig {
   loginZaloFirst?: boolean;
   /** Cờ `me.data_export_enabled`: Tài khoản có nút "Tải dữ liệu của tôi" (GET /me/data-export). Thiếu khi API cũ → ẩn nút. */
   dataExportEnabled?: boolean;
+  /** Cờ `subscriptions.box_enabled`: web có trang /hop-dinh-ky. Thiếu khi API cũ → như tắt. */
+  subscriptionBoxEnabled?: boolean;
   /** Đăng nhập web bằng mã gửi tới SĐT (cờ PHONE_OTP_ENABLED bật và có nhà gửi thật). API cũ chưa trả → ẩn. */
   phoneLoginConfigured?: boolean;
   /** Cờ `auth.phone_link_enabled` VÀ kênh gửi mã SĐT dùng được: ô "Gắn số điện thoại" ở Hồ sơ và Kho quà trên web. API cũ chưa trả → ẩn. */

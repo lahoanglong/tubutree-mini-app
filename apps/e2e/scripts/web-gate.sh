@@ -107,6 +107,10 @@ export E2E_LOG_DIR="${E2E_LOG_DIR:-$E2E_DIR/server-logs}"
   if [[ "${E2E_W208_FLAGS_ON:-}" == "1" ]]; then
     npx tsx -e "require('../e2e/tests/support/w208-flags-db').seedW208FlagsOn().then((ok) => { if (!ok) { console.error('seedW208FlagsOn không ghi được DB tạm'); process.exit(1); } })"
   fi
+  # Q-T14: E2E_BOX_ON=1 bật subscriptions.box_enabled (chỉ DB tạm) cho box-real-api.web.spec.ts.
+  if [[ "${E2E_BOX_ON:-}" == "1" ]]; then
+    npx tsx -e "require('../e2e/tests/support/box-db').seedBoxFlagOn().then((ok) => { if (!ok) { console.error('seedBoxFlagOn không ghi được DB tạm'); process.exit(1); } })"
+  fi
   if [[ "${E2E_W176_FLAGS_ON:-}" == "1" ]]; then
     npx tsx -e "require('../e2e/tests/support/w176-flags-db').seedW176FlagsOn().then((ok) => { if (!ok) { console.error('seedW176FlagsOn không ghi được DB tạm'); process.exit(1); } })"
   fi
