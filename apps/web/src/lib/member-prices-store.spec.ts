@@ -36,7 +36,7 @@ describe('kho giá thành viên', () => {
     request('u1', 'b');
     await flushBatch();
     expect(apiFetch).toHaveBeenCalledTimes(1);
-    expect(apiFetch.mock.calls[0][1].body.productIds.sort()).toEqual(['a', 'b']);
+    expect(apiFetch.mock.calls[0]![1].body.productIds.sort()).toEqual(['a', 'b']);
     expect([...peekPrices('u1', ['a', 'b']).keys()].sort()).toEqual(['a', 'b']);
   });
   it('id lạ (khung chờ dùng slug có dấu/khoảng trắng) không bao giờ gửi', async () => {
