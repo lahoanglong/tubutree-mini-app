@@ -104,7 +104,9 @@ export class RefillSwapRewardService {
          AND EXISTS (
            SELECT 1 FROM orders o0 JOIN order_items oi0 ON oi0."orderId" = o0.id JOIN variations v0 ON v0.id = oi0."variationId"
             WHERE o0."userId" = o."userId" AND o0.status::text = 'DELIVERED' AND o0."createdAt" < o."createdAt"
-              AND oi0."isGift" = false AND v0."productId" IN (${bottleIds}))
+              AND oi0."isGift" = false AND v0."productId" IN (${bottleIds})
+              AND NOT EXISTS (SELECT 1 FROM return_request_items rri JOIN return_requests rr ON rr.id = rri."returnRequestId"
+                               WHERE rri."orderItemId" = oi0.id AND rr.status::text <> 'REJECTED'))
        ORDER BY o."deliveredAt" ASC, o.id ASC
        LIMIT ${REFILL_SWAP_BATCH}`;
     for (const o of orders) {
@@ -133,13 +135,16 @@ export class RefillSwapRewardService {
           select: { orderItemId: true },
         })
       : [];
+    // Chai đã trả hoặc đang xin trả (yêu cầu không bị từ chối) không còn là "chai khách đang có": châm lại vào chai đó không được thưởng.
     const owned = await this.prisma.$queryRaw<{ id: string }[]>`
       SELECT DISTINCT v."productId" AS id
         FROM order_items oi
         JOIN orders o0 ON o0.id = oi."orderId"
         JOIN variations v ON v.id = oi."variationId"
        WHERE o0."userId" = ${o.userId} AND o0.status::text = 'DELIVERED' AND o0."createdAt" < ${o.createdAt}
-         AND oi."isGift" = false AND v."productId" IN (${Prisma.join([...pairs.keys()])})`;
+         AND oi."isGift" = false AND v."productId" IN (${Prisma.join([...pairs.keys()])})
+         AND NOT EXISTS (SELECT 1 FROM return_request_items rri JOIN return_requests rr ON rr.id = rri."returnRequestId"
+                          WHERE rri."orderItemId" = oi.id AND rr.status::text <> 'REJECTED')`;
     const user = await this.prisma.user.findUnique({ where: { id: o.userId }, select: { phone: true, zaloId: true, phoneVerifiedAt: true, isBlocked: true } });
     if (!user || user.isBlocked || !isRealUser(user)) return 'SKIPPED';
     const expiresAt = pointsExpiryFrom(now, await this.config?.get<unknown>('loyalty.point_expire_months', undefined));

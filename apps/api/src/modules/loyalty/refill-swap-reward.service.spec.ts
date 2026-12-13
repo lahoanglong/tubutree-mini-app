@@ -82,6 +82,34 @@ describe('RefillSwapRewardService', () => {
     expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0 });
   });
 
+  describe('chai đã trả hoặc đang xin trả không tính là chai khách đang có', () => {
+    const sqlOf = (call: unknown[]): string => (call[0] as readonly string[]).join('?').replace(/\s+/g, ' ');
+    const CLAUSE = /NOT EXISTS \(SELECT 1 FROM return_request_items rri JOIN return_requests rr ON rr\.id = rri\."returnRequestId" WHERE rri\."orderItemId" = (oi0?)\.id AND rr\.status::text <> 'REJECTED'\)/;
+
+    it('cả truy vấn chọn đơn lẫn truy vấn "chai đã nhận" loại dòng chai có yêu cầu trả không ở trạng thái REJECTED', async () => {
+      const t = setup();
+      await t.svc.rewardDue(NOW);
+      const calls = t.prisma.$queryRaw.mock.calls as unknown[][];
+      const candidate = sqlOf(calls[0]!);
+      const owned = sqlOf(calls[2]!);
+      expect(candidate).toMatch(CLAUSE);
+      expect(candidate.match(CLAUSE)![1]).toBe('oi0');
+      expect(owned).toMatch(CLAUSE);
+      expect(owned.match(CLAUSE)![1]).toBe('oi');
+    });
+
+    it('chai duy nhất của khách đã trả (truy vấn trả rỗng): không thưởng, không đụng số dư', async () => {
+      const t = setup({ owned: [] });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0 });
+      expect(t.tx.user.update).not.toHaveBeenCalled();
+    });
+
+    it('trả bị từ chối: chai vẫn tính, vẫn thưởng (truy vấn trả về chai)', async () => {
+      const t = setup({ owned: [{ id: 'b1' }] });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0 });
+    });
+  });
+
   it('chạm trần 3 lần trong 30 ngày: không thưởng', async () => {
     const t = setup({ capCount: 3 });
     expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0 });
