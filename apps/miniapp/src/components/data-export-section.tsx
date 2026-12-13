@@ -28,21 +28,21 @@ export function DataExportSection() {
   }
 
   return (
-    <div style={{ margin: '12px 16px 0' }} data-data-export>
+    <div className="tubu-data-export" data-data-export>
       <Card padding={16}>
-        <Text as="h2" style={{ fontWeight: 700, marginBottom: 4 }}>
+        <Text as="h2" className="tubu-data-export-title">
           {DATA_EXPORT_COPY.title}
         </Text>
         <Text variant="caption" tone="secondary" as="div">
           {DATA_EXPORT_COPY.intro}
         </Text>
-        <div style={{ marginTop: 12 }}>
+        <div className="tubu-data-export-action">
           <Button fullWidth variant="secondary" loading={state.kind === 'busy'} onPress={() => void run()}>
             {state.kind === 'busy' ? DATA_EXPORT_COPY.busy : DATA_EXPORT_COPY.button}
           </Button>
         </div>
         {(state.kind === 'done' || state.kind === 'error') && (
-          <div role={state.kind === 'error' ? 'alert' : 'status'} style={{ marginTop: 8 }}>
+          <div role={state.kind === 'error' ? 'alert' : 'status'} className="tubu-data-export-note">
             <Text variant="caption" tone={state.kind === 'error' ? 'danger' : 'secondary'}>
               {state.text}
             </Text>
