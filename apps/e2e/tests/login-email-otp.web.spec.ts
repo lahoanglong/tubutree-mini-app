@@ -98,12 +98,17 @@ for (const width of [360, 375]) {
       api.allowUnmocked(...new Set(api.unmocked));
     });
 
-    test('Zalo trả -14029: trang nhận mã đưa về /dang-nhap?zalo_unavailable=1, có lời báo, không còn nút Zalo', async ({ page, api }) => {
+    test('Zalo trả -14029: trang nhận mã đưa về /dang-nhap?zalo_unavailable=1, có lời báo, nút Zalo chỉ còn dạng phụ', async ({ page, api }) => {
       mockLogin(api);
       await page.goto('/dang-nhap/callback?error=-14029&error_description=application%20is%20not%20approved');
       await page.waitForURL(/\/dang-nhap\?zalo_unavailable=1$/);
       await expect(page.getByTestId('zalo-unavailable')).toHaveText('Đăng nhập Zalo đang chờ duyệt — bạn đăng nhập nhanh bằng Email bên dưới nhé.');
-      await expect(page.getByRole('button', { name: 'Đăng nhập với Zalo' })).toHaveCount(0);
+      // R71: Zalo xuống dưới dạng phụ (nếu bản build có Zalo), Email là nút chính; không có lối Mở trên Zalo.
+      const zaloBtn = page.getByRole('button', { name: 'Đăng nhập với Zalo' });
+      if ((await zaloBtn.count()) > 0) {
+        const [e, z] = await Promise.all([page.getByLabel('Email').boundingBox(), zaloBtn.boundingBox()]);
+        expect(z!.y).toBeGreaterThan(e!.y);
+      }
       await expect(page.getByRole('link', { name: 'Mở trên Zalo' })).toHaveCount(0);
       await expect(page.getByLabel('Email')).toBeVisible();
       await expectNoSideScroll(page);
