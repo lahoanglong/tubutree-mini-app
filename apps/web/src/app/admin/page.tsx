@@ -504,10 +504,13 @@ const ADMIN_PAGE_LINKS: Partial<Record<Tab, AdminPageLink[]>> = {
 function adminNavGroups(allowed: ReadonlySet<Tab>, isAdmin: boolean, perms: readonly string[] = []): NavGroup<NavKey>[] {
   const pageLinks = (k: Tab): NavItem<NavKey>[] =>
     (ADMIN_PAGE_LINKS[k] ?? []).filter((l) => isAdmin || (l.staff !== undefined && perms.includes(l.staff)));
-  return NAV_GROUPS.map((g) => ({
-    ...g,
-    items: g.items.filter((i) => allowed.has(i.k)).flatMap((i): NavItem<NavKey>[] => [i, ...pageLinks(i.k)]),
-  })).filter((g) => g.items.length > 0);
+  // ADMIN: "Cấu hình" (Bật/tắt tính năng...) lên nhóm "Hay dùng" ngay sau "Hôm nay", để khỏi mở nhóm "Cài đặt" gập ở cuối menu. Nhân viên không đổi.
+  const configShortcut = NAV_GROUPS.flatMap((g) => g.items).find((i) => i.k === 'config');
+  return NAV_GROUPS.map((g) => {
+    const items = g.items.filter((i) => allowed.has(i.k)).flatMap((i): NavItem<NavKey>[] => [i, ...pageLinks(i.k)]);
+    if (isAdmin && g.quick && configShortcut && allowed.has('config')) items.splice(Math.min(1, items.length), 0, configShortcut);
+    return { ...g, items };
+  }).filter((g) => g.items.length > 0);
 }
 
 /**

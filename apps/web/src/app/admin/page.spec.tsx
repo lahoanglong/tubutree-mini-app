@@ -569,7 +569,7 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
       'Cài đặt',
     ]);
     const items = [...nav.querySelectorAll('button:not([aria-expanded])')];
-    expect(items).toHaveLength(58);
+    expect(items).toHaveLength(59);
     for (const b of items) expect(b.className).toContain('min-h-[44px]');
     const group = (label: string) =>
       [...nav.querySelector(`[role="group"][aria-label="${label}"]`)!.querySelectorAll('button:not([aria-expanded])')].map(navLabel);
@@ -580,7 +580,7 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(group('Bán hàng')).toContain('Kiểm tra catalog');
     expect(group('Bán hàng')).toContain('Xếp kệ');
     expect(group('Bán hàng')).toContain('Cặp Refill');
-    expect(group('Hay dùng')).toEqual(['Hôm nay', 'Đơn hàng', 'Sản phẩm', 'Người dùng', 'Chat CSKH', 'Cộng đồng', 'Mã giảm giá', 'Đổi rác', 'Gian hàng', 'Duyệt SP đối tác', 'Đại lý']);
+    expect(group('Hay dùng')).toEqual(['Hôm nay', 'Cấu hình', 'Đơn hàng', 'Sản phẩm', 'Người dùng', 'Chat CSKH', 'Cộng đồng', 'Mã giảm giá', 'Đổi rác', 'Gian hàng', 'Duyệt SP đối tác', 'Đại lý']);
     expect(group('Khuyến mãi và điểm')).toEqual(['Mã giảm giá', 'Giờ vàng', 'Tích điểm tại quầy', 'Tích điểm đơn sàn', 'Chiến dịch', 'Combo và mua kèm']);
     expect(group('Đổi rác và game')).toEqual(['Đổi rác', 'Nhiệm vụ']);
     expect(group('Tổng quan')).toEqual(['Tổng quan chỉ số', 'Trung tâm tăng trưởng', 'Giữ chân khách & chỉ số chính', 'Theo dõi 72h sau launch', 'Báo cáo']);
@@ -615,6 +615,20 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(found).toEqual(
       expect.arrayContaining(['Cấu hình', 'Trung tâm tăng trưởng', 'Sức khoẻ hệ thống', 'Mẫu thông báo', 'Nhân sự & quyền', 'Tích điểm tại quầy', 'Tích điểm đơn sàn']),
     );
+  });
+
+  it('R70: ADMIN có "Cấu hình" ngay trong nhóm "Hay dùng"; mở nó vào đúng tab config và chỉ một mục sáng', async () => {
+    const { container } = await mount();
+    const nav = container.querySelector('nav[aria-label="Mục quản trị"]')!;
+    const quick = [...nav.querySelector('[role="group"][aria-label="Hay dùng"]')!.querySelectorAll('button:not([aria-expanded])')];
+    const cfg = quick.find((b) => navLabel(b) === 'Cấu hình')!;
+    expect(cfg).toBeTruthy();
+    click(cfg);
+    await flush();
+    expect(window.location.search).toBe('?tab=config');
+    const lit = [...nav.querySelectorAll('button[aria-current="page"]')];
+    expect(lit).toHaveLength(1);
+    expect(navLabel(lit[0]!)).toBe('Cấu hình');
   });
 
   it('tab Đổi rác luôn hiện với ADMIN dù waste.enabled tắt (spec 11.7, 16.2)', async () => {
