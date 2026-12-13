@@ -7,6 +7,7 @@ import { GROWTH_GROUPS } from './growth-controls';
 import { GrowthControlGroup } from './growth-hub-controls';
 import { GrowthFunnel } from './growth-funnel';
 import { GrowthBanners } from './growth-banners';
+import { GrowthWinback } from './growth-winback';
 
 /**
  * Trung tâm tăng trưởng: phễu chuyển đổi ở trên, bên dưới là công tắc game, trần Điểm Xanh, giao diện theo mùa, tính năng giữ chân, kinh tế đơn hàng và banner.
@@ -28,6 +29,7 @@ export function GrowthHubTab({ onOpenConfig, onOpenCampaigns }: { onOpenConfig?:
           <GrowthControlGroup group={group('season')} rows={q.data} />
           <GrowthControlGroup group={group('economy')} rows={q.data} />
           <GrowthControlGroup group={group('growth')} rows={q.data} />
+          <GrowthWinback />
           <GrowthBanners onOpenCampaigns={onOpenCampaigns} />
         </div>
       </div>

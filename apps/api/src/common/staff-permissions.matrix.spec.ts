@@ -124,6 +124,7 @@ const EXPECTED: Record<string, Access> = {
   'POST /admin/reviews/:id/images/keep': ADMIN_ONLY,
   'GET /admin/dashboard/campaign-ops': ADMIN_ONLY,
   'GET /admin/dashboard/campaign-watch': ADMIN_ONLY,
+  'GET /admin/winback-preview': ADMIN_ONLY,
   'POST /admin/catalog-products/bulk/preview': ADMIN_ONLY,
   'POST /admin/catalog-products/bulk/apply': ADMIN_ONLY,
   'GET /admin/dashboard/stats': ADMIN_ONLY,

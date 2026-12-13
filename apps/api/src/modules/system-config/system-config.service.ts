@@ -174,6 +174,7 @@ export class SystemConfigService {
     [GIFT_TRIAL_MIN_ORDER_KEY]: { min: 0, max: 50_000_000, note: 'đồng tạm tính hàng Tubu Tree giao để mở quà tặng dùng thử 0đ', integer: true },
     // 0 ngày = coi mọi khách từng mua là "đã bỏ đi" và cấp mã cho tất cả.
     'voucher.winback_days': { min: 1, max: 365, note: 'số ngày' },
+    'voucher.winback_max_per_run': { min: 1, max: 1_000_000, note: 'số khách tối đa mỗi lượt 02:00; vượt thì lượt đó không cấp mã nào (không đặt = không trần)', integer: true },
     // PD-3 / points-1d: khoá tính bằng Điểm Xanh (1 điểm = 1đ). Biên chặn gõ nhầm đơn vị cũ (1 điểm = 1.000đ) hoặc
     // bội số của nó ngay lúc ghi. `integer`: điểm là số nguyên
     // (cột INTEGER; RewardPointsService.grant ném 500 với số lẻ nên thưởng 2.5 sẽ không bao giờ được cấp).

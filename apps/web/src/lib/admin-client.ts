@@ -3193,3 +3193,14 @@ export interface FoodSyncReport {
   reject: { id: string | null; reason: string }[];
 }
 export const runFoodSync = (apply: boolean) => apiFetch<FoodSyncReport>('/admin/food-sync/run', { method: 'POST', body: { apply } });
+
+export interface WinbackPreview {
+  enabled: boolean;
+  cap: number | null;
+  eligible: number;
+  blockedByCap: boolean;
+  days: number;
+  amount: number;
+}
+/** Thẻ "Lần chạy tới" của win-back: chỉ đếm số khách đủ điều kiện, không có dữ liệu khách. */
+export const getWinbackPreview = () => apiFetch<WinbackPreview>('/admin/winback-preview');
