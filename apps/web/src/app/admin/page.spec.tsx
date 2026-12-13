@@ -631,6 +631,22 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(navLabel(lit[0]!)).toBe('Cấu hình');
   });
 
+  it('R70: tab Cấu hình có mục lục 5 mục và mỗi thẻ có id neo; #cai-dat-ky-thuat mở sẵn khối kỹ thuật, #bat-tat-tinh-nang thì không', async () => {
+    window.history.replaceState(null, '', '/admin?tab=config#bat-tat-tinh-nang');
+    const first = await mount();
+    for (const id of ['bat-tat-tinh-nang', 'thong-tin-cua-hang', 'luat-doi-tac', 'diem-xanh', 'cai-dat-ky-thuat']) {
+      expect(first.container.querySelector(`#${id}`), id).not.toBeNull();
+      expect(first.container.querySelector(`[data-config-toc] a[href="#${id}"]`), id).not.toBeNull();
+    }
+    expect(first.container.querySelector('#bat-tat-tinh-nang [data-feature-flags]')).not.toBeNull();
+    expect(first.container.querySelector<HTMLDetailsElement>('details#cai-dat-ky-thuat')!.open).toBe(false);
+    first.unmount();
+    mounted = mounted.filter((m) => m !== first);
+    window.history.replaceState(null, '', '/admin?tab=config#cai-dat-ky-thuat');
+    const second = await mount();
+    expect(second.container.querySelector<HTMLDetailsElement>('details#cai-dat-ky-thuat')!.open).toBe(true);
+  });
+
   it('tab Đổi rác luôn hiện với ADMIN dù waste.enabled tắt (spec 11.7, 16.2)', async () => {
     mocks.config = [{ key: 'waste.enabled', value: 'false', description: 'Bật đổi rác', category: 'waste' }];
     window.history.replaceState(null, '', '/admin?tab=waste');

@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Banknote, Check, ChevronDown, ChevronUp, Download, Recycle, Store, TreePine, Trophy } from 'lucide-react';
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -134,6 +134,7 @@ import { PartnerRulesCard } from '@/components/admin/partner-rules-card';
 import { ShopInfoCard } from '@/components/admin/shop-info-card';
 import { TabErrorBoundary } from '@/components/admin/tab-error-boundary';
 import { LoyaltyConfigCard } from '@/components/admin/loyalty-config-card';
+import { ConfigToc } from '@/components/admin/config-toc';
 import { CustomerRefundsPendingBadge } from '@/components/admin/customer-refunds-badge';
 import { AccountDeletionPanel } from '@/components/admin/account-deletion-panel';
 import { AccountMergePanel } from '@/components/admin/account-merge-panel';
@@ -3067,11 +3068,15 @@ function groupConfigRows(rows: ConfigRow[]): { name: string; rows: ConfigRow[] }
   return [...groups.filter((g) => g.name !== CONFIG_OTHER_GROUP), ...groups.filter((g) => g.name === CONFIG_OTHER_GROUP)];
 }
 
+/** Chừa chỗ dưới thanh dính (thanh đầu cổng + nút "Đổi mục" ở điện thoại) khi cuộn tới thẻ theo mục lục hoặc #anchor. */
+const CONFIG_ANCHOR_CLASS = 'scroll-mt-32 lg:scroll-mt-24';
+
 function ConfigTab({ onOpenSupportChat }: { onOpenSupportChat?: () => void }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['admin-config'], queryFn: () => getConfig() });
   const [search, setSearch] = useState('');
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const openTechnical = useCallback(() => setAdvancedOpen(true), []);
   const needle = foldSearch(search.trim());
   const matches = (c: ConfigRow) => !needle || foldSearch(`${c.key} ${c.description ?? ''}`).includes(needle);
   const groups = groupConfigRows(q.data ?? []);
@@ -3079,11 +3084,12 @@ function ConfigTab({ onOpenSupportChat }: { onOpenSupportChat?: () => void }) {
   if (q.isError) return <LoadError message="Không tải được danh sách cấu hình." onRetry={() => q.refetch()} />;
   return (
     <div className="space-y-4">
-      <FeatureFlagsCard rows={q.data} onOpenSupportChat={onOpenSupportChat} />
-      <ShopInfoCard rows={q.data} />
-      <PartnerRulesCard rows={q.data} />
-      <LoyaltyConfigCard rows={q.data} />
-      <details open={advancedOpen} onToggle={(e) => setAdvancedOpen(e.currentTarget.open)} className="rounded-card border border-stone-200 bg-stone-0 p-3">
+      <ConfigToc onOpenTechnical={openTechnical} />
+      <div id="bat-tat-tinh-nang" className={CONFIG_ANCHOR_CLASS}><FeatureFlagsCard rows={q.data} onOpenSupportChat={onOpenSupportChat} /></div>
+      <div id="thong-tin-cua-hang" className={CONFIG_ANCHOR_CLASS}><ShopInfoCard rows={q.data} /></div>
+      <div id="luat-doi-tac" className={CONFIG_ANCHOR_CLASS}><PartnerRulesCard rows={q.data} /></div>
+      <div id="diem-xanh" className={CONFIG_ANCHOR_CLASS}><LoyaltyConfigCard rows={q.data} /></div>
+      <details id="cai-dat-ky-thuat" open={advancedOpen} onToggle={(e) => setAdvancedOpen(e.currentTarget.open)} className="rounded-card border border-stone-200 bg-stone-0 p-3">
         <summary className="flex min-h-[44px] cursor-pointer items-center font-display text-sm font-semibold text-stone-900">
           Cài đặt kỹ thuật (dành cho người cài đặt hệ thống)
         </summary>
