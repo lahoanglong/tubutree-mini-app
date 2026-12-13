@@ -983,6 +983,28 @@ describe('R71: Zalo chưa duyệt — nhớ 3 ngày, SĐT/Email lên đầu, l�
     expect(container.querySelector('[data-testid="zalo-unavailable"]')!.textContent).toBe(ZALO_UNAVAILABLE_NOTICE_PHONE);
     expect(phoneInput(container)).not.toBeNull();
   });
+
+  it('lời hứa mã: Zalo hết dùng được + SĐT đứng đầu → hứa theo SĐT (SĐT mới cấp mã); không có SĐT → không hứa; Email không bao giờ được hứa', async () => {
+    rememberZaloUnavailable();
+    mocks.config.mockResolvedValue({ loginZaloFirst: true, phoneLoginConfigured: true, newCustomer: { welcomeVoucher: VOUCHER } });
+    const a = mount(<LoginPage />);
+    await flush();
+    expect(benefit(a.container)).toBe('Đăng nhập bằng số điện thoại để nhận ưu đãi thành viên.');
+    expect(benefit(a.container)).not.toMatch(/email|Zalo/i);
+    a.unmount();
+    mocks.config.mockResolvedValue({ loginZaloFirst: true, newCustomer: { welcomeVoucher: VOUCHER } });
+    const b = mount(<LoginPage />);
+    await flush();
+    expect(benefit(b.container)).toBeNull();
+  });
+
+  it('cờ Zalo-đầu tắt: Email chính như trước, không hứa mã dù có voucher', async () => {
+    mocks.config.mockResolvedValue({ phoneLoginConfigured: true, newCustomer: { welcomeVoucher: VOUCHER } });
+    const { container } = mount(<LoginPage />);
+    await flush();
+    expect(benefit(container)).toBeNull();
+    expect(emailInput(container)).not.toBeNull();
+  });
 });
 
 describe('/dang-nhap/callback — Zalo chưa duyệt ứng dụng (-14029)', () => {

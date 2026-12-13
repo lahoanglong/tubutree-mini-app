@@ -76,10 +76,15 @@ function LoginInner() {
     enabled: unavailable,
   });
   const support = supportQ.data ?? DEFAULT_SUPPORT;
-  // Mã chào mừng chỉ cấp cho tài khoản Zalo (hoặc có SĐT); tài khoản Email mới không nhận (isRealUser). Lời hứa mã vẫn chờ cờ máy chủ loginZaloFirst (tắt có chủ ý khi Zalo web chưa duyệt) để Trang chủ và thanh toán cùng một tín hiệu.
+  // Mã chào mừng chỉ cấp cho tài khoản Zalo hoặc tài khoản đăng nhập bằng SĐT (isRealUser; AuthService.grantWelcomeVoucher); Email và Google (qua email) không nhận.
+  // Lời hứa chỉ hiện khi cách đang đứng đầu trang là một trong hai, và vẫn chờ cờ máy chủ loginZaloFirst để Trang chủ và thanh toán cùng một tín hiệu.
   const benefit =
-    welcome && welcome.amount > 0 && zaloFirst
-      ? 'Đăng nhập Zalo để nhận ưu đãi thành viên.'
+    welcome && welcome.amount > 0
+      ? zaloFirst
+        ? 'Đăng nhập Zalo để nhận ưu đãi thành viên.'
+        : phoneFirst
+          ? 'Đăng nhập bằng số điện thoại để nhận ưu đãi thành viên.'
+          : null
       : null;
   const miniAppUrl = miniAppLink(returnTo);
   const loginTracked = useRef(false);
