@@ -87,13 +87,15 @@ export function SuggestFeed({ initial, seed: serverSeed, exclude, interleave }: 
   if (!loadingFirst && !draining && !pages.isError && items.length === 0) return null;
 
   const toBrowse = () => smartPush(router, browseHref(EMPTY_SEARCH_STATE));
+  // HomeBlockError tự có <section aria-label> + <h2> cùng tiêu đề: bọc thêm khối này thì hai vùng trùng nhãn (axe landmark-unique) và hai tiêu đề trùng.
+  if (!loadingFirst && !draining && items.length === 0) {
+    return <HomeBlockError title={homeCopy.suggest.title} error={pages.error} onRetry={pages.refetch} retrying={pages.isFetching} />;
+  }
   return (
     <section aria-label={homeCopy.suggest.title} data-testid="home-suggest">
       <SectionHeader title={homeCopy.suggest.title} />
       {loadingFirst || draining ? (
         <ProductGrid items={[]} variant="grid" loading skeletonCount={6} />
-      ) : items.length === 0 ? (
-        <HomeBlockError title={homeCopy.suggest.title} error={pages.error} onRetry={pages.refetch} retrying={pages.isFetching} />
       ) : (
         <>
           {/* Khối cuối trang chủ, nằm dưới màn đầu: tải lười, không đặt ảnh ưu tiên. */}

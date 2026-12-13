@@ -200,4 +200,13 @@ describe('SuggestFeed (web): "Gợi ý cho bạn", một lưới cuối Trang ch
     expect(c.querySelector('[data-testid="home-block-error"]')).not.toBeNull();
     expect(c.querySelector('button[aria-label^="Thử lại"]')).not.toBeNull();
   });
+
+  it('lỗi tải: đúng MỘT vùng và MỘT tiêu đề "Gợi ý cho bạn" (không trùng nhãn landmark)', async () => {
+    mocks.get.mockRejectedValue(new Error('x'));
+    const c = await mount();
+    const labelled = [...c.querySelectorAll(`section[aria-label="${TITLE}"]`)];
+    expect(labelled).toHaveLength(1);
+    expect(c.querySelectorAll('h2')).toHaveLength(1);
+    expect(c.querySelector('[data-testid="home-block-error"]')).toBe(labelled[0]);
+  });
 });
