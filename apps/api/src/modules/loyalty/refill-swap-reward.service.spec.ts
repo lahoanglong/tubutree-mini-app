@@ -128,4 +128,78 @@ describe('RefillSwapRewardService', () => {
     t.prisma.$transaction.mockRejectedValueOnce(new Error('db down'));
     expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 0, failed: 1 });
   });
+
+  describe('Q-T41: chai/dòng đã trả không được thưởng Refill (ca trả một phần, trả rồi mua lại, khác loại chai)', () => {
+    const pairTable = (m: Array<[string, string]>) =>
+      (jest.requireMock('../catalog/refill/refill-pair-table') as { loadRefillPairTable: jest.Mock }).loadRefillPairTable.mockResolvedValueOnce(new Map(m));
+
+    it('trả MỘT phần: đơn có 2 dòng Refill, trả 1 dòng, dòng còn lại vẫn khớp chai đang có → vẫn thưởng đúng một lần', async () => {
+      const t = setup({
+        items: [{ id: 'oi1', productId: 'r1', quantity: 1 }, { id: 'oi2', productId: 'r1', quantity: 1 }],
+        returned: [{ orderItemId: 'oi1' }],
+      });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0 });
+      expect(t.tx.pointsTransaction.createManyAndReturn).toHaveBeenCalledTimes(1);
+    });
+
+    it('trả HẾT mọi dòng Refill của đơn (cả hai dòng): không thưởng, không đụng số dư', async () => {
+      const t = setup({
+        items: [{ id: 'oi1', productId: 'r1', quantity: 1 }, { id: 'oi2', productId: 'r1', quantity: 1 }],
+        returned: [{ orderItemId: 'oi1' }, { orderItemId: 'oi2' }],
+      });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0 });
+      expect(t.tx.user.update).not.toHaveBeenCalled();
+    });
+
+    it('chỉ dòng KHÔNG phải Refill được trả: không ảnh hưởng, vẫn thưởng (chỉ dòng Refill được truy vấn trả)', async () => {
+      const t = setup({ items: [{ id: 'oi1', productId: 'r1', quantity: 1 }, { id: 'oiX', productId: 'khac', quantity: 2 }] });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0 });
+      const arg = (t.prisma.returnRequestItem.findMany.mock.calls[0] as unknown as [{ where: { orderItemId: { in: string[] } } }])[0];
+      expect(arg.where.orderItemId.in).toEqual(['oi1']);
+    });
+
+    it('trả chai cũ rồi MUA LẠI chai cùng loại ở đơn khác (đã giao, trước đơn Refill): chai mới tính, vẫn thưởng', async () => {
+      const t = setup({ owned: [{ id: 'b1' }] });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0 });
+    });
+
+    it('trả chai cũ và CHƯA mua lại (truy vấn chai đang có rỗng) rồi châm Refill: không thưởng', async () => {
+      const t = setup({ owned: [] });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0 });
+    });
+
+    it('việc loại chai đã trả tính THEO TỪNG DÒNG chai (oi.id), không theo sản phẩm: mua lại cùng sản phẩm không bị loại theo dòng đã trả', async () => {
+      const t = setup();
+      await t.svc.rewardDue(NOW);
+      const calls = t.prisma.$queryRaw.mock.calls as unknown[][];
+      for (const i of [0, 2]) {
+        const sql = (calls[i]![0] as readonly string[]).join('?').replace(/\s+/g, ' ');
+        expect(sql).toMatch(/rri\."orderItemId" = oi0?\.id/);
+        expect(sql).not.toMatch(/rri\."productId"|rr\."productId"/);
+      }
+    });
+
+    it('khác loại chai: Refill của loại r2 nhưng khách chỉ có chai loại b1 (ghép với r1): không thưởng', async () => {
+      pairTable([['b1', 'r1'], ['b2', 'r2']]);
+      const t = setup({ items: [{ id: 'oi1', productId: 'r2', quantity: 1 }], owned: [{ id: 'b1' }] });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0 });
+      expect(t.tx.user.update).not.toHaveBeenCalled();
+    });
+
+    it('khác loại chai: Refill r2 và khách có chai b2 (đúng cặp): thưởng', async () => {
+      pairTable([['b1', 'r1'], ['b2', 'r2']]);
+      const t = setup({ items: [{ id: 'oi1', productId: 'r2', quantity: 1 }], owned: [{ id: 'b2' }] });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0 });
+    });
+
+    it('đơn có Refill r1 (đã trả) và r2 (còn): chỉ r2 xét, khách có chai b2 → thưởng; chỉ có b1 (chai của r1) → không', async () => {
+      const items = [{ id: 'oi1', productId: 'r1', quantity: 1 }, { id: 'oi2', productId: 'r2', quantity: 1 }];
+      pairTable([['b1', 'r1'], ['b2', 'r2']]);
+      const ok = setup({ items, returned: [{ orderItemId: 'oi1' }], owned: [{ id: 'b2' }] });
+      expect(await ok.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0 });
+      pairTable([['b1', 'r1'], ['b2', 'r2']]);
+      const no = setup({ items, returned: [{ orderItemId: 'oi1' }], owned: [{ id: 'b1' }] });
+      expect(await no.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0 });
+    });
+  });
 });
