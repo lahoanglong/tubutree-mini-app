@@ -51,6 +51,7 @@ export const BOX_COPY = {
   submit: 'Tạo hộp',
   creating: 'Đang tạo…',
   created: 'Đã tạo hộp. Kỳ đầu sẽ giao ngay.',
+  createdLater: 'Đã tạo hộp. Kỳ đầu giao vào ngày bạn chọn.',
   pause: 'Tạm dừng',
   resume: 'Tiếp tục',
   skip: 'Bỏ kỳ này',
@@ -148,7 +149,7 @@ function BoxForm({ discountPct, walletBalance, onCreated }: { discountPct: numbe
   const [pay, setPay] = useState<'WALLET' | 'COD'>('WALLET');
   const [addressId, setAddressId] = useState('');
   const [startDate, setStartDate] = useState('');
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<'now' | 'later' | null>(null);
   const lines = cartQ.data?.items ?? [];
   const chosen = lines.filter((l) => picked[l.variationId]);
   const problem = boxPickProblem(chosen.length);
@@ -165,7 +166,7 @@ function BoxForm({ discountPct, walletBalance, onCreated }: { discountPct: numbe
         ...(startDate ? { startDate } : {}),
       }),
     onSuccess: () => {
-      setDone(true);
+      setDone(startDate ? 'later' : 'now');
       setPicked({});
       onCreated();
     },
@@ -267,10 +268,10 @@ function BoxForm({ discountPct, walletBalance, onCreated }: { discountPct: numbe
       )}
       {done && (
         <p role="status" className="mt-2 text-sm text-stone-800">
-          {BOX_COPY.created}
+          {done === 'later' ? BOX_COPY.createdLater : BOX_COPY.created}
         </p>
       )}
-      <button type="button" className={`${ui.btnPrimary} mt-3 w-full`} disabled={create.isPending || problem !== null || !address} onClick={() => { setDone(false); create.mutate(); }}>
+      <button type="button" className={`${ui.btnPrimary} mt-3 w-full`} disabled={create.isPending || problem !== null || !address} onClick={() => { setDone(null); create.mutate(); }}>
         {create.isPending ? BOX_COPY.creating : BOX_COPY.submit}
       </button>
     </section>
