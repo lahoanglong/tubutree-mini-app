@@ -416,6 +416,8 @@ describe('R52: vai chỉ xem thấy SĐT đã che', () => {
     const view = await t.svc.listForAdmin('staff1', { state: 'REVIEW', page: 1, limit: 20 }, { fullPhone: false });
     expect(view.data[0]!.phone).not.toBe(PHONE_A);
     expect(view.data[0]!.phone).not.toContain(PHONE_A.slice(3, 7));
+    // Chủ chốt 13/12: Kế toán chỉ thấy 3 số cuối (không lộ đầu số).
+    expect(view.data[0]!.phone).toBe(`*******${PHONE_A.slice(-3)}`);
     expect(view.data[0]!.phoneMasked).toBe(true);
     const dflt = await t.svc.listForAdmin('staff1', { state: 'REVIEW', page: 1, limit: 20 });
     expect(dflt.data[0]!.phoneMasked).toBe(true);

@@ -121,9 +121,11 @@ export class ExternalPhotoClaimsAdminController {
     return this.photos.listForAdmin(me.sub, { state: q.state, page: q.page, limit: q.limit }, { fullPhone: reviewer });
   }
 
-  /** R61 E3: ảnh của một yêu cầu, tải khi mở dòng (danh sách chỉ trả số ảnh). */
+  /**
+   * R61 E3: ảnh của một yêu cầu, tải khi mở dòng (danh sách chỉ trả số ảnh). Ảnh có thể lộ tên, địa chỉ người nhận: chỉ vai duyệt (ADMIN,
+   * CSKH) mở được; Kế toán chỉ xem danh sách (chủ chốt 13/12).
+   */
   @Get(':id/photos')
-  @AllowStaff('CSKH', 'KE_TOAN')
   photosOf(@Param('id') id: string): Promise<AdminExternalPhotoClaimPhotosResponse> {
     return this.photos.photosForAdmin(id);
   }

@@ -184,7 +184,7 @@ const EXPECTED: Record<string, Access> = {
   'POST /admin/external-claims/:id/keep-points': ADMIN_ONLY,
   'POST /admin/external-claims/:id/reverse': ADMIN_ONLY,
   'GET /admin/external-photo-claims': [CSKH, KE_TOAN],
-  'GET /admin/external-photo-claims/:id/photos': [CSKH, KE_TOAN],
+  'GET /admin/external-photo-claims/:id/photos': [CSKH],
   'POST /admin/external-photo-claims/:id/approve': [CSKH],
   'POST /admin/external-photo-claims/:id/reject': [CSKH],
   'GET /admin/external-orders': [CSKH],

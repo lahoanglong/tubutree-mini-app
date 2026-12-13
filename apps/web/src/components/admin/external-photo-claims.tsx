@@ -204,7 +204,8 @@ function PhotoClaimRow({ row: r, canAct, limits }: { row: AdminExternalPhotoClai
       </div>
       {r.autoClaimed && <Notice tone="warning">Mã này đã về Pancake và đã có yêu cầu tích tự động. Từ chối với lý do “Đã tích trước đó”.</Notice>}
       {r.own && <Notice tone="warning">Đây là yêu cầu của chính bạn (cùng tài khoản hoặc SĐT): người khác phải duyệt.</Notice>}
-      <PhotoStrip id={r.id} count={r.photoCount} onZoom={setZoom} />
+      {/* Ảnh đơn chỉ vai duyệt mở được (máy chủ chặn Kế toán): vai chỉ xem không có nút tải ảnh. */}
+      {canAct && <PhotoStrip id={r.id} count={r.photoCount} onZoom={setZoom} />}
       {done ? (
         <p role="status" className="text-sm font-medium text-success-fg">
           {done}

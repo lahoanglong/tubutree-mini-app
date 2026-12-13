@@ -26,7 +26,7 @@ import { canonicalUserId, recordClaimEvent } from './external-claim-audit';
 import { GUEST_CLAIM_OFF_MESSAGE, loadClaimConfig, loadGuestClaimEnabled, loadGuestMaskedPhotoEnabled } from './external-claim.config';
 import { advisoryPhoneLock } from './external-chat.claim';
 import { linkableMemberPhone } from './external-chat.rules';
-import { maskPhone } from '../../common/mask-pii';
+import { maskPhoneKeepLast3 } from '../../common/mask-pii';
 import { findExternalOrderByCode, GUEST_PHONE_MESSAGE, guestSubject, rejectionOf } from './external-claim.service';
 import { normalizeTrackingCode } from './external-order.mapper';
 import { orderPhoneVisibleDigits } from './order-phone-match';
@@ -214,7 +214,7 @@ export class ExternalPhotoClaimService {
     }
   }
 
-  /** `fullPhone`: chỉ vai duyệt (ADMIN, nhân viên nhóm CSKH) nhận SĐT đầy đủ; vai chỉ xem (Kế toán) nhận số đã che, không sao chép được. */
+  /** `fullPhone`: chỉ vai duyệt (ADMIN, nhân viên nhóm CSKH) nhận SĐT đầy đủ; vai chỉ xem (Kế toán) nhận 3 số cuối, không sao chép được. */
   async listForAdmin(
     actorId: string,
     q: { state?: ExternalPhotoClaimState; page: number; limit: number },
@@ -270,7 +270,8 @@ export class ExternalPhotoClaimService {
       id: r.id,
       code: r.code,
       channel: isPhotoChannel(r.channel) ? r.channel : 'other',
-      phone: opts.fullPhone ? r.phone : maskPhone(r.phone),
+      // Chủ chốt 13/12: vai chỉ xem (Kế toán) chỉ thấy 3 số cuối.
+      phone: opts.fullPhone ? r.phone : maskPhoneKeepLast3(r.phone),
       ...(opts.fullPhone ? {} : { phoneMasked: true as const }),
       member: r.userId !== null,
       photoCount: photoCountOf.get(r.id) ?? 0,

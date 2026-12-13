@@ -152,10 +152,12 @@ describe('R52 admin: ảnh đơn chờ duyệt', () => {
     expect(byText(ro, 'button', /Sao chép mã/)).not.toBeNull();
   });
 
-  it('vai chỉ xem (Kế toán): máy chủ trả SĐT đã che, không có nút sao chép SĐT', async () => {
-    stub({ rows: [{ ...ROW, phone: '090****001', phoneMasked: true } as typeof ROW] });
+  it('vai chỉ xem (Kế toán): máy chủ trả SĐT chỉ 3 số cuối, không có nút sao chép SĐT, không có nút xem ảnh đơn', async () => {
+    const { m } = stub({ rows: [{ ...ROW, phone: '*******001', phoneMasked: true } as typeof ROW] });
     const c = await mount(false);
-    expect(c.querySelector('[data-photo-phone]')?.textContent).toBe('090****001');
+    expect(c.querySelector('[data-photo-phone]')?.textContent).toBe('*******001');
+    expect(c.querySelector('[data-photo-load]')).toBeNull();
+    expect(m.calls.some((x) => x.url.includes('/photos'))).toBe(false);
     expect(Array.from(c.querySelectorAll('button')).some((b) => /Sao chép SĐT/.test(b.textContent ?? ''))).toBe(false);
     expect(Array.from(c.querySelectorAll('button')).some((b) => /Sao chép mã/.test(b.textContent ?? ''))).toBe(true);
   });
