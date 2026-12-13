@@ -11,6 +11,7 @@ import {
   zaloParamsNotApproved,
 } from '@/lib/login-errors';
 import { loginHref, takeReturnTo, zaloUnavailableLoginHref } from '@/lib/return-to';
+import { clearZaloUnavailable, rememberZaloUnavailable } from '@/lib/zalo-unavailable';
 import { routeTemplate, trackPurchase } from '@/lib/analytics';
 import {
   clearZaloLinkIntent,
@@ -72,6 +73,7 @@ function CallbackInner() {
     // Ứng dụng Zalo chưa được duyệt (-14029): khách ngoài danh sách thử không đăng nhập Zalo được, đưa về trang đăng nhập có ô Email.
     const toEmailLogin = (detail: unknown) => {
       console.warn('[dang-nhap] Zalo chưa duyệt ứng dụng, chuyển sang đăng nhập Email', detail);
+      rememberZaloUnavailable();
       document.documentElement.removeAttribute('data-restoring');
       router.replace(zaloUnavailableLoginHref(takeReturnTo()));
     };
@@ -91,6 +93,7 @@ function CallbackInner() {
     }
     handleCallback(code, params.get('state'))
       .then(() => {
+        clearZaloUnavailable();
         const to = takeReturnTo() ?? '/';
         trackPurchase('login_completed', { from: routeTemplate(to) });
         router.replace(to);

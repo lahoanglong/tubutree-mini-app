@@ -5,7 +5,8 @@ import { byText, click, flush, render, typeInto, type Rendered } from '@/test-ut
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { takeZaloLinkResult, zaloVerifyCopy } from '@/lib/zalo-link';
 import { ApiError, NetworkError } from '@/lib/client-api';
-import { ZALO_UNAVAILABLE_NOTICE } from '@/lib/login-errors';
+import { ZALO_UNAVAILABLE_NOTICE, ZALO_UNAVAILABLE_NOTICE_PHONE } from '@/lib/login-errors';
+import { rememberZaloUnavailable, zaloUnavailableRemembered } from '@/lib/zalo-unavailable';
 import { ui } from '@/lib/guest-ui';
 
 // BUYERWEB-15 (quay lại đúng trang sau đăng nhập), BUYERWEB-19 (lỗi thân thiện), BUYERWEB-4 (thiếu App ID).
@@ -64,6 +65,7 @@ const openEmail = async (c: HTMLElement) => {
 
 beforeEach(() => {
   sessionStorage.clear();
+  localStorage.clear();
   mocks.auth.status = 'idle';
   mocks.auth.zaloLoginConfigured = true;
   mocks.auth.startZaloLogin.mockReset().mockResolvedValue(undefined);
@@ -754,7 +756,7 @@ describe('/dang-nhap — đăng nhập bằng mã gửi qua Email (w54-01)', () 
 });
 
 describe('/dang-nhap?zalo_unavailable=1 (Zalo trả -14029)', () => {
-  it('báo Zalo đang chờ duyệt, ẩn nút Zalo và lối Mở trên Zalo, ô Email ngay dưới', async () => {
+  it('báo Zalo đang chờ duyệt, Email ở trên, nút Zalo xuống dưới dạng phụ, ẩn lối Mở trên Zalo', async () => {
     mocks.search = new URLSearchParams({ zalo_unavailable: '1', returnTo: '/gio-hang' });
     const { container } = mount(<LoginPage />);
     await flush();
@@ -762,9 +764,10 @@ describe('/dang-nhap?zalo_unavailable=1 (Zalo trả -14029)', () => {
     const notice = container.querySelector('[data-testid="zalo-unavailable"]')!;
     expect(notice.textContent).toBe(ZALO_UNAVAILABLE_NOTICE);
     expect(notice.getAttribute('role')).toBe('status');
-    expect(byText(container, 'button', 'Đăng nhập với Zalo')).toBeNull();
+    const zalo = byText(container, 'button', 'Đăng nhập với Zalo')!;
+    expect(zalo.className).not.toContain(ui.btnPrimary);
+    expect(container.querySelector('input[type="email"]')!.compareDocumentPosition(zalo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(byText(container, 'a', 'Mở trên Zalo')).toBeNull();
-    expect(container.querySelector('input[type="email"]')).not.toBeNull();
   });
 
   it('không hứa mã chào mừng "khi đăng nhập Zalo" khi trang vừa báo Zalo chưa dùng được', async () => {
@@ -861,14 +864,15 @@ describe('/dang-nhap — thứ tự nút: cờ loginZaloFirst bật thì Zalo > 
     expect(mocks.auth.startZaloLogin).toHaveBeenCalledTimes(1);
   });
 
-  it('cờ BẬT nhưng Zalo chờ duyệt (zalo_unavailable=1): giữ thứ tự cũ, Email là nút chính, báo chờ duyệt', async () => {
+  it('cờ BẬT nhưng Zalo chờ duyệt (zalo_unavailable=1), chưa có SĐT: Email là nút chính, Zalo và Google xuống dưới, báo chờ duyệt', async () => {
     mocks.search = new URLSearchParams({ zalo_unavailable: '1' });
     mocks.config.mockResolvedValue({ googleLoginConfigured: true, loginZaloFirst: true });
     const { container } = mount(<LoginPage />);
     await flush();
     expect(container.querySelector('[data-testid="zalo-unavailable"]')).not.toBeNull();
-    expect(order(container)).toEqual(['email', 'google']);
+    expect(order(container)).toEqual(['email', 'zalo', 'google']);
     expect(byText(container, 'button', 'Nhận mã qua Email')!.className).toContain(ui.btnPrimary);
+    expect(byText(container, 'button', 'Đăng nhập với Zalo')!.className).not.toContain(ui.btnPrimary);
     expect(byText(container, 'button', 'Dùng email')).toBeNull();
   });
 
@@ -886,6 +890,98 @@ describe('/dang-nhap — thứ tự nút: cờ loginZaloFirst bật thì Zalo > 
     const { container } = mount(<LoginPage />);
     await flush();
     expect(order(container)).toEqual(['zalo', 'google']);
+  });
+});
+
+describe('R71: Zalo chưa duyệt — nhớ 3 ngày, SĐT/Email lên đầu, lời hứa mã theo cách đăng nhập thật sự cấp mã', () => {
+  const VOUCHER = { amount: 70000, minOrder: 199000 };
+  const emailInput = (c: HTMLElement) => c.querySelector<HTMLInputElement>('input[type="email"]');
+  const phoneInput = (c: HTMLElement) => c.querySelector<HTMLInputElement>('input[type="tel"]');
+  const before = (a: Element | null, b: Element | null) => !!a && !!b && !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const benefit = (c: HTMLElement) => c.querySelector('[data-testid="login-benefit"]')?.textContent ?? null;
+
+  it('callback gặp -14029: nhớ vào localStorage rồi về trang đăng nhập', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    mocks.search = new URLSearchParams({ error: '-14029' });
+    mount(<CallbackPage />);
+    await flush();
+    expect(zaloUnavailableRemembered()).toBe(true);
+  });
+
+  it('đăng nhập Zalo thành công xoá phần nhớ', async () => {
+    rememberZaloUnavailable();
+    mocks.search = new URLSearchParams({ code: 'abc', state: 's' });
+    mount(<CallbackPage />);
+    await flush();
+    expect(zaloUnavailableRemembered()).toBe(false);
+  });
+
+  it('Zalo chạy bình thường (không nhớ gì): thứ tự cũ Zalo > SĐT > Email, hứa mã theo Zalo', async () => {
+    mocks.config.mockResolvedValue({ loginZaloFirst: true, phoneLoginConfigured: true, newCustomer: { welcomeVoucher: VOUCHER } });
+    const { container } = mount(<LoginPage />);
+    await flush();
+    const zalo = byText(container, 'button', 'Đăng nhập với Zalo')!;
+    expect(zalo.className).toContain(ui.btnPrimary);
+    expect(before(zalo, phoneInput(container))).toBe(true);
+    expect(before(phoneInput(container), byText(container, 'button', 'Dùng email'))).toBe(true);
+    expect(benefit(container)).toBe('Đăng nhập Zalo để nhận ưu đãi thành viên.');
+  });
+
+  it('đã nhớ -14029 + SĐT sẵn sàng: SĐT đầu, Dùng email, rồi Zalo dạng phụ rồi Google; không báo lỗi lần này', async () => {
+    rememberZaloUnavailable();
+    mocks.config.mockResolvedValue({ loginZaloFirst: true, phoneLoginConfigured: true, googleLoginConfigured: true });
+    const { container } = mount(<LoginPage />);
+    await flush();
+    const email = byText(container, 'button', 'Dùng email');
+    const zalo = byText(container, 'button', 'Thử đăng nhập Zalo');
+    const google = byText(container, 'button', 'Dùng Google');
+    expect(phoneInput(container)).not.toBeNull();
+    expect(before(phoneInput(container), email) && before(email, zalo) && before(zalo, google)).toBe(true);
+    expect(byText(container, 'button', 'Đăng nhập với Zalo')).toBeNull();
+    expect(zalo!.className).not.toContain(ui.btnPrimary);
+    expect(container.querySelector('[data-testid="zalo-unavailable"]')).toBeNull();
+    expect(byText(container, 'a', 'Mở trên Zalo')).toBeNull();
+  });
+
+  it('nút Zalo phụ vẫn bấm được (thử lại khi Zalo đã duyệt)', async () => {
+    rememberZaloUnavailable();
+    mocks.config.mockResolvedValue({ loginZaloFirst: true, phoneLoginConfigured: true });
+    mocks.search = new URLSearchParams({ returnTo: '/gio-hang' });
+    const { container } = mount(<LoginPage />);
+    await flush();
+    click(byText(container, 'button', 'Thử đăng nhập Zalo'));
+    await flush();
+    expect(sessionStorage.getItem('tubu_return_to')).toBe('/gio-hang');
+    expect(mocks.auth.startZaloLogin).toHaveBeenCalledTimes(1);
+  });
+
+  it('đã nhớ -14029, chưa có SĐT: Email là lối chính (form mở), Zalo xuống dưới dạng phụ', async () => {
+    rememberZaloUnavailable();
+    mocks.config.mockResolvedValue({ loginZaloFirst: true });
+    const { container } = mount(<LoginPage />);
+    await flush();
+    const zalo = byText(container, 'button', 'Đăng nhập với Zalo')!;
+    expect(before(emailInput(container), zalo)).toBe(true);
+    expect(zalo.className).not.toContain(ui.btnPrimary);
+    expect(byText(container, 'button', 'Nhận mã qua Email')!.className).toContain(ui.btnPrimary);
+  });
+
+  it('phần nhớ hết hạn (quá 3 ngày): trở lại thứ tự Zalo đầu', async () => {
+    localStorage.setItem('tubu_zalo_unavailable_until', String(Date.now() - 1000));
+    mocks.config.mockResolvedValue({ loginZaloFirst: true, phoneLoginConfigured: true });
+    const { container } = mount(<LoginPage />);
+    await flush();
+    expect(byText(container, 'button', 'Đăng nhập với Zalo')!.className).toContain(ui.btnPrimary);
+    expect(byText(container, 'button', 'Thử đăng nhập Zalo')).toBeNull();
+  });
+
+  it('vừa bị -14029 (zalo_unavailable=1) + SĐT sẵn sàng: lời báo ngắn nhắc SĐT hoặc Email, không đổ lỗi khách', async () => {
+    mocks.search = new URLSearchParams({ zalo_unavailable: '1' });
+    mocks.config.mockResolvedValue({ loginZaloFirst: true, phoneLoginConfigured: true });
+    const { container } = mount(<LoginPage />);
+    await flush();
+    expect(container.querySelector('[data-testid="zalo-unavailable"]')!.textContent).toBe(ZALO_UNAVAILABLE_NOTICE_PHONE);
+    expect(phoneInput(container)).not.toBeNull();
   });
 });
 

@@ -13,7 +13,8 @@ import tubuLogo2x from '@/assets/tubu-logo-login-2x.png';
 import tubuLogo3x from '@/assets/tubu-logo-login.png';
 import { useAuth } from '@/lib/auth-context';
 import { DEFAULT_SUPPORT, getPublicSupport } from '@/lib/api';
-import { loginFailureMessage, ZALO_UNAVAILABLE_NOTICE } from '@/lib/login-errors';
+import { loginFailureMessage, ZALO_UNAVAILABLE_NOTICE, ZALO_UNAVAILABLE_NOTICE_PHONE } from '@/lib/login-errors';
+import { zaloUnavailableRemembered } from '@/lib/zalo-unavailable';
 import { rememberReturnTo, safeReturnPath } from '@/lib/return-to';
 import { routeTemplate, trackPurchase } from '@/lib/analytics';
 import { ui } from '@/lib/guest-ui';
@@ -38,6 +39,10 @@ function LoginInner() {
   const returnTo = safeReturnPath(params.get('returnTo'));
   // Zalo trả -14029 (ứng dụng chưa được duyệt): trang nhận mã đưa khách về đây kèm cờ này.
   const zaloPending = params.get('zalo_unavailable') === '1';
+  // Lần trước Zalo đã trả -14029 trên máy này (nhớ 3 ngày): lần này đưa cách khác lên đầu, Zalo xuống dưới. Đọc sau khi dựng trang để HTML đầu khớp.
+  const [zaloRemembered, setZaloRemembered] = useState(false);
+  useEffect(() => setZaloRemembered(zaloUnavailableRemembered()), []);
+  const zaloDown = zaloPending || zaloRemembered;
   const { status, startZaloLogin, startGoogleLogin, zaloLoginConfigured } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [redirecting, setRedirecting] = useState<Redirecting>(null);
@@ -50,15 +55,20 @@ function LoginInner() {
   // nút Google chỉ hiện khi API nói chắc là đã có khoá. Context cũ không có cờ Zalo vẫn cho bấm.
   const emailOn = cfg?.emailLoginConfigured !== false;
   const googleOn = cfg?.googleLoginConfigured === true;
-  const zaloOn = zaloLoginConfigured !== false && !zaloPending;
+  const zaloOk = zaloLoginConfigured !== false;
+  const zaloOn = zaloOk && !zaloDown;
   const welcome = cfg?.newCustomer?.welcomeVoucher;
   // Zalo chỉ là nút chính khi máy chủ bật `auth.login_zalo_first` (chủ bật sau khi Zalo duyệt đăng nhập web). Cờ tắt hoặc không có thì Email là lối chính
   // như trước và Zalo vẫn là nút phụ; Zalo chưa cấu hình/chưa duyệt (zalo_unavailable=1) thì zaloOn tắt.
-  const zaloFirst = cfg?.loginZaloFirst === true && zaloOn;
+  const zaloFirstFlag = cfg?.loginZaloFirst === true;
+  const zaloFirst = zaloFirstFlag && zaloOn;
   // Form SĐT chỉ khi máy chủ báo đã sẵn sàng gửi mã (PHONE_OTP_ENABLED + kênh); chưa xong thì không hiện, không hứa gì.
   const miniLive = cfg?.miniappLiveEnabled === true;
-  const phoneOn = zaloFirst && cfg?.phoneLoginConfigured === true;
-  const unavailable = !emailOn && !googleOn && !zaloOn;
+  const phoneReady = cfg?.phoneLoginConfigured === true;
+  // Zalo chưa dùng được mà cờ Zalo-đầu bật: SĐT lên đầu (cách duy nhất ngoài Email cấp mã chào mừng), Email thu gọn, Zalo và Google xuống dưới.
+  const phoneFirst = zaloFirstFlag && zaloDown && phoneReady;
+  const phoneOn = (zaloFirst || phoneFirst) && phoneReady;
+  const unavailable = !emailOn && !googleOn && !zaloOn && !phoneFirst;
   const supportQ = useQuery({
     queryKey: ['public-support'],
     queryFn: getPublicSupport,
@@ -111,7 +121,8 @@ function LoginInner() {
   const onEmailLoggedIn = () => trackPurchase('login_completed', { from: routeTemplate(returnTo ?? '/') });
 
   // Một nút chính: Email khi có, không thì Zalo, không nữa thì Google.
-  const zaloClass = emailOn ? ui.btnSecondary : ui.btnPrimary;
+  const zaloClass = emailOn || zaloDown ? ui.btnSecondary : ui.btnPrimary;
+  const zaloShown = zaloOk;
   const googleClass = emailOn || zaloOn ? ui.btnSecondary : ui.btnPrimary;
 
   return (
@@ -154,16 +165,18 @@ function LoginInner() {
         </>
       ) : (
         <>
-          {zaloPending && emailOn && (
+          {zaloPending && (emailOn || phoneFirst) && (
             <p role="status" data-testid="zalo-unavailable" className="mt-5 w-full rounded-control bg-info-bg px-3 py-2 text-left text-sm font-medium text-info-fg">
-              {ZALO_UNAVAILABLE_NOTICE}
+              {phoneFirst ? ZALO_UNAVAILABLE_NOTICE_PHONE : ZALO_UNAVAILABLE_NOTICE}
             </p>
           )}
-          {zaloFirst && (
+          {(zaloFirst || phoneFirst) && (
             <div className="mt-8 flex w-full flex-col gap-3">
-              <button type="button" onClick={() => void leaveFor('zalo', startZaloLogin)} disabled={redirecting !== null} className={`${ui.btnPrimary} w-full`}>
-                {redirecting === 'zalo' ? 'Đang chuyển tới Zalo…' : 'Đăng nhập với Zalo'}
-              </button>
+              {zaloFirst && (
+                <button type="button" onClick={() => void leaveFor('zalo', startZaloLogin)} disabled={redirecting !== null} className={`${ui.btnPrimary} w-full`}>
+                  {redirecting === 'zalo' ? 'Đang chuyển tới Zalo…' : 'Đăng nhập với Zalo'}
+                </button>
+              )}
               {phoneOn && (
                 <div className="w-full rounded-card border border-stone-200 p-3">
                   <PhoneLoginForm onStart={trackStart} onLoggedIn={onEmailLoggedIn} captchaSiteKey={cfg?.turnstileSiteKey ?? null} />
@@ -179,6 +192,11 @@ function LoginInner() {
                     Dùng email
                   </button>
                 ))}
+              {phoneFirst && zaloShown && (
+                <button type="button" onClick={() => void leaveFor('zalo', startZaloLogin)} disabled={redirecting !== null} className={`${INLINE_LINK} self-center`}>
+                  {redirecting === 'zalo' ? 'Đang chuyển tới Zalo…' : 'Thử đăng nhập Zalo'}
+                </button>
+              )}
               {googleOn && (
                 <button type="button" onClick={() => void leaveFor('google', startGoogleLogin)} disabled={redirecting !== null} className={`${INLINE_LINK} self-center`}>
                   {redirecting === 'google' ? 'Đang chuyển tới Google…' : 'Dùng Google'}
@@ -186,12 +204,12 @@ function LoginInner() {
               )}
             </div>
           )}
-          {!zaloFirst && emailOn && (
+          {!zaloFirst && !phoneFirst && emailOn && (
             <div className="mt-6 w-full">
               <EmailLoginForm onStart={trackStart} onLoggedIn={onEmailLoggedIn} captchaSiteKey={cfg?.turnstileSiteKey ?? null} />
             </div>
           )}
-          {!zaloFirst && (zaloOn || googleOn) && (
+          {!zaloFirst && !phoneFirst && (zaloShown || googleOn) && (
             <>
               {emailOn && (
                 <div className="mt-5 flex w-full items-center gap-3 text-xs text-stone-600">
@@ -201,7 +219,7 @@ function LoginInner() {
                 </div>
               )}
               <div className={`${emailOn ? 'mt-4' : 'mt-8'} flex w-full flex-col gap-3`}>
-                {zaloOn && (
+                {zaloShown && (
                   <button type="button" onClick={() => void leaveFor('zalo', startZaloLogin)} disabled={redirecting !== null} className={`${zaloClass} w-full`}>
                     {redirecting === 'zalo' ? 'Đang chuyển tới Zalo…' : 'Đăng nhập với Zalo'}
                   </button>
@@ -224,7 +242,7 @@ function LoginInner() {
 
           <div className="mt-3">
             {/* Mini App chưa phát hành (bản thử) nên khi Zalo đang chờ duyệt, khách ngoài danh sách thử cũng không mở được: không đưa vào ngõ cụt thứ hai. */}
-            {!zaloPending && miniLive && (
+            {!zaloDown && miniLive && (
               <p className="text-xs text-stone-600">
                 Đã dùng Tubu Tree trên Zalo?{' '}
                 <a href={miniAppUrl} className={SENTENCE_LINK}>
