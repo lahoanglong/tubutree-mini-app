@@ -111,6 +111,10 @@ export E2E_LOG_DIR="${E2E_LOG_DIR:-$E2E_DIR/server-logs}"
   if [[ "${E2E_BOX_ON:-}" == "1" ]]; then
     npx tsx -e "require('../e2e/tests/support/box-db').seedBoxFlagOn().then((ok) => { if (!ok) { console.error('seedBoxFlagOn không ghi được DB tạm'); process.exit(1); } })"
   fi
+  # Q-T8: E2E_ZONES_ON=1 dựng khu Thực phẩm + Hoa với cờ khu BẬT (chỉ DB tạm) cho zones-real-api.web.spec.ts.
+  if [[ "${E2E_ZONES_ON:-}" == "1" ]]; then
+    npx tsx -e "require('../e2e/tests/support/zones-db').seedZonesOn().then((ok) => { if (!ok) { console.error('seedZonesOn không ghi được DB tạm'); process.exit(1); } })"
+  fi
   if [[ "${E2E_W176_FLAGS_ON:-}" == "1" ]]; then
     npx tsx -e "require('../e2e/tests/support/w176-flags-db').seedW176FlagsOn().then((ok) => { if (!ok) { console.error('seedW176FlagsOn không ghi được DB tạm'); process.exit(1); } })"
   fi

@@ -636,6 +636,9 @@ describe('buildPublicConfig — dataExportEnabled (me.data_export_enabled)', () 
     expect((await build({ 'me.data_export_enabled': false })).dataExportEnabled).toBe(false);
     expect((await build({ 'me.data_export_enabled': 'true' })).dataExportEnabled).toBe(false);
     expect((await build({ 'me.data_export_enabled': 1 })).dataExportEnabled).toBe(false);
+  });
+});
+
 describe('buildPublicConfig — subscriptionBoxEnabled (subscriptions.box_enabled)', () => {
   it('chưa có dòng: false; chỉ boolean true thật mới bật', async () => {
     expect((await build({})).subscriptionBoxEnabled).toBe(false);
