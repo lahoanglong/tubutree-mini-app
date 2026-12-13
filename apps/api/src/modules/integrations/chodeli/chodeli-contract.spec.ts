@@ -115,15 +115,17 @@ describe('chodeli:sync ↔ hợp đồng storefront-menu', () => {
       f.items[0]!.priceB2c = 15000;
       f.items[1]!.priceB2c = null;
       const p = planChodeliSync(f, [], opts());
-      expect(p.create.map((c) => [c.price, c.priceSource])).toEqual([[15000, 'B2C'], [45000, 'PRICE']]);
+      // Feed đã nói tới giá lẻ: dòng null không rơi về giá sỉ (Q-T28).
+      expect(p.create.map((c) => [c.price, c.priceSource])).toEqual([[15000, 'B2C']]);
+      expect(p.reject.map((r) => r.reason)).toEqual(['PRICE_B2C_MISSING']);
     });
 
     it('priceB2c hỏng: từ chối dòng, KHÔNG lặng lẽ rơi về giá sỉ', () => {
       const f = base();
       f.items[0]!.priceB2c = 'free';
       const p = planChodeliSync(f, [], opts());
-      expect(p.reject).toEqual([{ externalId: 'cm1rau001', reason: 'PRICE_NOT_A_NUMBER' }]);
-      expect(p.create.map((c) => c.sku)).toEqual(['CDL-cm1ca002']);
+      expect(p.reject.map((r) => [r.externalId, r.reason])).toEqual([['cm1rau001', 'PRICE_NOT_A_NUMBER'], ['cm1ca002', 'PRICE_B2C_MISSING']]);
+      expect(p.create).toEqual([]);
     });
 
     it('ảnh: chỉ https được nhận; http, chuỗi rác, mảng ảnh kênh B2C lạ đều không thành ảnh (Tubu đọc đúng một trường imageUrl)', () => {

@@ -84,3 +84,64 @@ describe('ChodeliSyncAdminController', () => {
     }
   });
 });
+
+describe('Q-T28: báo admin khi món bị tắt vì giá', () => {
+  const OLD = { ...process.env };
+  afterEach(() => {
+    process.env = { ...OLD };
+  });
+  const base = { mode: 'apply', written: { created: 0, updated: 0, deactivated: 1 }, planned: {}, haltedReason: null, create: [], update: [], deactivate: [], reject: [] } as never;
+
+  function build() {
+    const notify = jest.fn(async () => undefined);
+    const prisma = { user: { findMany: jest.fn(async () => [{ id: 'admin1' }, { id: 'admin2' }]) } };
+    const r = new ChodeliSyncRunner(prisma as never, { get: jest.fn(async () => true) } as never, { notify } as never);
+    return { r, notify, prisma };
+  }
+
+  it('toReport: heldOff chỉ gồm món tắt vì giá, không gồm món mất khỏi feed', () => {
+    const rep = toReport(
+      summary({
+        deactivate: [
+          { productId: 'p1', sku: 'CDL-a', reason: 'PRICE_JUMP_HELD', hold: 'MISSING_FROM_FEED' },
+          { productId: 'p2', sku: 'CDL-b', reason: 'PRICE_B2C_MISSING', hold: 'MISSING_FROM_FEED' },
+          { productId: 'p3', sku: 'CDL-c', reason: 'MISSING_FROM_FEED', hold: 'MISSING_FROM_FEED' },
+        ],
+      }),
+    );
+    expect(rep.heldOff).toEqual([{ sku: 'CDL-a', reason: 'PRICE_JUMP_HELD' }, { sku: 'CDL-b', reason: 'PRICE_B2C_MISSING' }]);
+  });
+
+  it('cron apply có món tắt vì giá: mỗi admin nhận một tin OPS_HEALTH_ALERT, khoá chống trùng theo ngày, không lộ giá', async () => {
+    process.env.CHODELI_BRANCH_CODE = 'HCM';
+    const { r, notify } = build();
+    jest.spyOn(r, 'run').mockResolvedValue({ ...(base as object), heldOff: [{ sku: 'CDL-a', reason: 'PRICE_JUMP_HELD' }] } as never);
+    await r.daily();
+    expect(notify).toHaveBeenCalledTimes(2);
+    const [, template, data, opts] = notify.mock.calls[0] as unknown as [string, string, { summary: string }, { dedupeKey: string }];
+    expect(template).toBe('OPS_HEALTH_ALERT');
+    expect(data.summary).toContain('1 món');
+    expect(data.summary).toContain('a');
+    expect(opts.dedupeKey).toMatch(/^food-sync-held:\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('không có món tắt vì giá, hoặc chỉ xem thử (dry-run): không báo', async () => {
+    process.env.CHODELI_BRANCH_CODE = 'HCM';
+    const a = build();
+    jest.spyOn(a.r, 'run').mockResolvedValue({ ...(base as object), heldOff: [] } as never);
+    await a.r.daily();
+    expect(a.notify).not.toHaveBeenCalled();
+    const b = build();
+    jest.spyOn(b.r, 'run').mockResolvedValue({ ...(base as object), mode: 'dry-run', heldOff: [{ sku: 'CDL-a', reason: 'PRICE_JUMP_HELD' }] } as never);
+    await b.r.daily();
+    expect(b.notify).not.toHaveBeenCalled();
+  });
+
+  it('báo lỗi thì không làm hỏng lượt đồng bộ đã ghi', async () => {
+    process.env.CHODELI_BRANCH_CODE = 'HCM';
+    const { r, notify } = build();
+    notify.mockRejectedValue(new Error('boom'));
+    jest.spyOn(r, 'run').mockResolvedValue({ ...(base as object), heldOff: [{ sku: 'CDL-a', reason: 'PRICE_JUMP_HELD' }] } as never);
+    await expect(r.daily()).resolves.toBeUndefined();
+  });
+});

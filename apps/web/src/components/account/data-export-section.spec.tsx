@@ -42,6 +42,23 @@ describe('Tải dữ liệu của tôi', () => {
     expect(r.container.textContent).toContain(DATA_EXPORT_COPY.doneWeb);
   });
 
+  it('Q-T28: lưu tệp lỗi (trình duyệt chặn) thì giữ dữ liệu; "Lưu lại tệp" lưu lần nữa mà KHÔNG gọi API lại (tránh 429)', async () => {
+    const { r, f, clicked } = setup({ dataExportEnabled: true });
+    await flush();
+    clicked.mockImplementationOnce(() => {
+      throw new Error('blocked');
+    });
+    click(byText(r.container, 'button', DATA_EXPORT_COPY.button));
+    await flush();
+    expect(r.container.textContent).toContain(DATA_EXPORT_COPY.saveFailed);
+    click(byText(r.container, 'button', DATA_EXPORT_COPY.saveAgain));
+    await flush();
+    expect(f.calls.filter((c) => c.url.includes('/me/data-export'))).toHaveLength(1);
+    expect(clicked).toHaveBeenCalledTimes(2);
+    expect(r.container.textContent).toContain(DATA_EXPORT_COPY.doneWeb);
+    expect(byText(r.container, 'button', DATA_EXPORT_COPY.button)).not.toBeNull();
+  });
+
   it('429: báo đã tải trong 24 giờ, không tạo tệp', async () => {
     const { r, create } = setup({ dataExportEnabled: true }, { status: 429, body: { message: 'x' } });
     await flush();
