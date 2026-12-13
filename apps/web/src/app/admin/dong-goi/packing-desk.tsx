@@ -1,13 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Camera, ScanLine, Trash2 } from 'lucide-react';
+import { Camera, ScanLine } from 'lucide-react';
 import { extractClaimCode } from '@tubutree/app-core/claim-code';
 import { Button } from '@/components/mini/button';
 import { CLAIM_BARCODE_FORMATS } from '@/components/points/claim-scan-button';
 import { ApiError } from '@/lib/client-api';
 import { useCameraAvailable, useCameraScan } from '@/lib/code-scan';
-import { lookupPackingCode, type PackingLookupResult } from './packing-api';
+import { PackingPhotoError, listPackingPhotos, lookupPackingCode, uploadPackingPhoto, type PackingLookupResult, type PackingPhoto } from './packing-api';
 
 export const PACKING_COPY = {
   inputLabel: 'Mã đơn hoặc mã vận đơn',
@@ -22,11 +22,17 @@ export const PACKING_COPY = {
   noCode: 'Không đọc được mã. Quét lại hoặc gõ tay.',
   photosTitle: 'Ảnh đóng gói',
   photosAdd: 'Chụp ảnh',
-  photosNote: 'Ảnh chỉ xem tạm trên máy này. Chưa lưu lên hệ thống.',
-  photoRemove: 'Bỏ ảnh',
+  photosNote: 'Ảnh tự lưu vào đơn ngay sau khi chụp. Mỗi đơn tối đa 10 ảnh.',
+  photoUploading: 'Đang lưu ảnh…',
+  photoSaved: 'Đã lưu ảnh vào đơn.',
+  photoFailUpload: 'Chưa lưu được ảnh. Kiểm tra mạng rồi chụp lại.',
+  photoFailSave: 'Ảnh đã tải lên nhưng chưa ghi được vào đơn. Chụp lại.',
+  photoFailFull: 'Đơn này đã đủ 10 ảnh.',
+  photoFailUnconfigured: 'Chưa bật được lưu ảnh. Báo quản trị.',
+  photosLoadFailed: 'Không tải được ảnh đã lưu.',
 } as const;
 
-const MAX_PHOTOS = 6;
+const MAX_PHOTOS = 10;
 const KIND_LABEL: Record<'ORDER' | 'EXTERNAL_ORDER', string> = { ORDER: 'Đơn web Tubu', EXTERNAL_ORDER: 'Đơn sàn' };
 
 type Matched = Extract<PackingLookupResult, { result: 'MATCHED' }>;
@@ -37,36 +43,41 @@ export function PackingDesk() {
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const [scanning, setScanning] = useState(false);
   const [scanHint, setScanHint] = useState<string | null>(null);
-  const [photos, setPhotos] = useState<{ id: number; url: string }[]>([]);
+  const [photos, setPhotos] = useState<PackingPhoto[]>([]);
+  const [pending, setPending] = useState(0);
+  const [photoMsg, setPhotoMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  // Đơn đang hiện: bài tải ảnh/danh sách về muộn của đơn trước không được chen vào đơn mới.
+  const activeCode = useRef<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const nextId = useRef(1);
-  const urls = useRef<string[]>([]);
   const cameraOk = useCameraAvailable();
-
-  useEffect(
-    () => () => {
-      urls.current.forEach((u) => URL.revokeObjectURL(u));
-    },
-    [],
-  );
 
   async function search(raw: string) {
     const code = raw.trim();
     if (!code) return;
     setPhase({ kind: 'loading' });
-    clearPhotos();
+    activeCode.current = null;
+    setPhotos([]);
+    setPending(0);
+    setPhotoMsg(null);
     try {
       const r = await lookupPackingCode(code);
-      setPhase(r.result === 'MATCHED' ? { kind: 'matched', order: r } : { kind: 'unmatched' });
+      if (r.result !== 'MATCHED') {
+        setPhase({ kind: 'unmatched' });
+        return;
+      }
+      activeCode.current = r.code;
+      setPhase({ kind: 'matched', order: r });
+      listPackingPhotos(r.code).then(
+        (list) => {
+          if (activeCode.current === r.code) setPhotos(list);
+        },
+        () => {
+          if (activeCode.current === r.code) setPhotoMsg({ tone: 'error', text: PACKING_COPY.photosLoadFailed });
+        },
+      );
     } catch (e) {
       setPhase({ kind: e instanceof ApiError && e.status === 404 ? 'disabled' : 'failed' });
     }
-  }
-
-  function clearPhotos() {
-    urls.current.forEach((u) => URL.revokeObjectURL(u));
-    urls.current = [];
-    setPhotos([]);
   }
 
   useCameraScan({
@@ -98,26 +109,29 @@ export function PackingDesk() {
     void search(value);
   };
 
-  const addPhoto = (files: FileList | null) => {
-    const picked = Array.from(files ?? []).slice(0, MAX_PHOTOS - photos.length);
+  const addPhotos = async (files: FileList | null, code: string) => {
+    const picked = Array.from(files ?? []).slice(0, Math.max(0, MAX_PHOTOS - photos.length - pending));
     if (picked.length === 0) return;
-    const added = picked.map((f) => {
-      const url = URL.createObjectURL(f);
-      urls.current.push(url);
-      return { id: nextId.current++, url };
-    });
-    setPhotos((p) => [...p, ...added]);
-  };
-
-  const removePhoto = (id: number) => {
-    setPhotos((p) => {
-      const gone = p.find((x) => x.id === id);
-      if (gone) {
-        URL.revokeObjectURL(gone.url);
-        urls.current = urls.current.filter((u) => u !== gone.url);
+    setPhotoMsg(null);
+    setPending((n) => n + picked.length);
+    // Lần lượt từng ảnh: không dội nhiều lượt ký cùng lúc, và ảnh lỗi không làm mất ảnh đã lưu.
+    for (const f of picked) {
+      try {
+        const saved = await uploadPackingPhoto(code, f);
+        if (activeCode.current !== code) return;
+        setPhotos((p) => (p.some((x) => x.id === saved.id) ? p : [...p, saved]));
+        setPhotoMsg({ tone: 'ok', text: PACKING_COPY.photoSaved });
+      } catch (e) {
+        if (activeCode.current !== code) return;
+        const reason = e instanceof PackingPhotoError ? e.reason : 'upload';
+        setPhotoMsg({
+          tone: 'error',
+          text: reason === 'unconfigured' ? PACKING_COPY.photoFailUnconfigured : reason === 'full' ? PACKING_COPY.photoFailFull : reason === 'save' ? PACKING_COPY.photoFailSave : PACKING_COPY.photoFailUpload,
+        });
+      } finally {
+        if (activeCode.current === code) setPending((n) => Math.max(0, n - 1));
       }
-      return p.filter((x) => x.id !== id);
-    });
+    }
   };
 
   const message = phase.kind === 'unmatched' ? PACKING_COPY.unmatched : phase.kind === 'disabled' ? PACKING_COPY.disabled : phase.kind === 'failed' ? PACKING_COPY.failed : null;
@@ -191,26 +205,35 @@ export function PackingDesk() {
             <h2 className="text-sm font-semibold text-stone-800">{PACKING_COPY.photosTitle}</h2>
             <ul className="grid grid-cols-3 gap-2">
               {photos.map((p) => (
-                <li key={p.id} className="relative">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- ảnh blob cục bộ, next/image không đọc được */}
-                  <img src={p.url} alt="Ảnh đóng gói" className="aspect-square w-full rounded-lg object-cover" />
-                  <button
-                    type="button"
-                    onClick={() => removePhoto(p.id)}
-                    aria-label={PACKING_COPY.photoRemove}
-                    className="absolute right-1 top-1 inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-stone-800"
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden />
-                  </button>
+                <li key={p.id}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- ảnh Cloudinary của đơn, hiển thị nguyên bản */}
+                  <img src={p.url} alt="Ảnh đóng gói" className="aspect-square w-full rounded-lg object-cover" loading="lazy" />
                 </li>
               ))}
             </ul>
-            {photos.length < MAX_PHOTOS && (
+            {photos.length + pending < MAX_PHOTOS && (
               <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-stone-300 bg-white px-4 text-sm font-semibold text-stone-800">
                 <Camera className="h-4 w-4" aria-hidden />
-                {PACKING_COPY.photosAdd}
-                <input type="file" accept="image/*" capture="environment" multiple className="sr-only" onChange={(e) => { addPhoto(e.target.files); e.target.value = ''; }} />
+                {pending > 0 ? PACKING_COPY.photoUploading : PACKING_COPY.photosAdd}
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  multiple
+                  disabled={pending > 0}
+                  className="sr-only"
+                  onChange={(e) => {
+                    const files = e.target.files;
+                    e.target.value = '';
+                    void addPhotos(files, phase.order.code);
+                  }}
+                />
               </label>
+            )}
+            {photoMsg && (
+              <p role={photoMsg.tone === 'error' ? 'alert' : 'status'} className={`text-sm ${photoMsg.tone === 'error' ? 'text-danger-fg' : 'text-success-fg'}`}>
+                {photoMsg.text}
+              </p>
             )}
             <p className="text-xs text-stone-600">{PACKING_COPY.photosNote}</p>
           </div>
