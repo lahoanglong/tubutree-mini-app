@@ -69,7 +69,7 @@ export function notificationTitle(code: string): string {
   if (code.startsWith('REORDER_REMINDER')) return 'Nhắc mua lại';
   if (code === 'REVIEW_REQUEST') return 'Mời đánh giá';
   if (code === 'REVIEW_SHOP_REPLY') return 'Phản hồi đánh giá';
-  if (code === 'PHONE_LINK_REMOVED') return 'Số điện thoại tài khoản';
+  if (code === 'PHONE_LINK_REMOVED') return 'Đã gỡ số điện thoại khỏi tài khoản';
   // Trong app mục này tên là "Giờ vàng"; gọi "Flash Sale" khiến khách tìm mục không tồn tại.
   if (code.startsWith('FLASH')) return 'Giờ vàng';
   if (code === 'PRICE_DROP_ALERT') return 'Giảm giá';
