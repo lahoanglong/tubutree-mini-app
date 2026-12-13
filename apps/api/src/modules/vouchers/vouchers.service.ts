@@ -437,7 +437,7 @@ export class VouchersService {
 
   /** Trần mỗi lượt từ cấu hình: chỉ số nguyên dương mới là trần; thiếu hay sai kiểu = không trần (hành vi cũ). */
   private async winbackCap(): Promise<number | null> {
-    const raw = await this.config.get<unknown>(WINBACK_MAX_PER_RUN_KEY, undefined);
+    const raw = await this.config.get<unknown>(WINBACK_MAX_PER_RUN_KEY, null);
     return typeof raw === 'number' && Number.isInteger(raw) && raw > 0 ? raw : null;
   }
 

@@ -128,6 +128,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261212160100_tubu_r52_photo_points_unique',
   // R52: chỉ INSERT mẫu tin nội bộ OPS_EXTERNAL_CLAIMS_DAILY, ON CONFLICT DO NOTHING; không đổi schema.
   '20261212160200_tubu_r52_claims_daily_reminder',
+  // Bảng packing_photos mới (image cũ không đọc, không ghi), route ghi sau cờ tắt, lock_timeout 5s.
+  '20261213233000_packing_photos',
 ];
 
 /**

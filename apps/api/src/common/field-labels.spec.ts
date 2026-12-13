@@ -24,6 +24,7 @@ const EXEMPT: Record<string, string> = {
   ...exempt("mã chọn từ danh sách có sẵn (tỉnh, quận, phường), enum và bộ lọc do ứng dụng dựng, không có ô gõ tự do", ['action', 'addSource', 'brand', 'communeCode', 'districtCode', 'flash', 'forSegment', 'payment', 'paymentUnlinked', 'periodKey', 'provinceCode', 'purchasedLimit', 'suggestion', 'targetStatus', 'targetType', 'wardCode']),
   ...exempt(FLAG_REASON, ['optIn', 'photoBeforeDelivery']),
   ...exempt(FLAG_REASON, ['auto', 'keyed']),
+  ...exempt(FLAG_REASON, ['apply']),
   ...exempt('bộ lọc do ứng dụng dựng từ nút bấm (ai: chỉ ca đánh giá có gợi ý AI), không có ô gõ', ['ai']),
 };
 

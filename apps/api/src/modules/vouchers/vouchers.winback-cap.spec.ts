@@ -28,7 +28,14 @@ function setup(opts: { cfg?: Record<string, unknown>; eligible?: number; rows?: 
     user: { findMany: jest.fn().mockResolvedValue((opts.admins ?? ['a1', 'a2']).map((id) => ({ id }))) },
   } as unknown as PrismaService;
   const all: Record<string, unknown> = { 'vouchers.winback_enabled': true, ...opts.cfg };
-  const config = { get: async <T>(k: string, fb?: T): Promise<T> => (k in all ? all[k] : fb) as T } as unknown as SystemConfigService;
+  // Như SystemConfigService thật: khoá chưa có dòng và không có giá trị mặc định thì ném lỗi (PROD chưa gieo khoá trần).
+  const config = {
+    get: async <T>(k: string, fb?: T): Promise<T> => {
+      if (k in all) return all[k] as T;
+      if (fb === undefined) throw new Error(`SystemConfig "${k}" chưa được cấu hình.`);
+      return fb;
+    },
+  } as unknown as SystemConfigService;
   const notify = jest.fn().mockResolvedValue(true);
   const notifications = { notify, notifySafe: notify } as unknown as NotificationsService;
   const svc = new VouchersService(prisma, config, notifications);

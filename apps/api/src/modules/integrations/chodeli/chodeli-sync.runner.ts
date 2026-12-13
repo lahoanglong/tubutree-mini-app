@@ -2,6 +2,7 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { CRON_TZ } from '../../../common/cron-tz';
 import { markCronSkipped, TrackCron } from '../../../common/cron-run/track-cron';
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { notifyAdmins } from '../../../common/notify-admins';
 import { vnDateKey } from '../../../common/vn-time';
@@ -84,7 +85,7 @@ export class ChodeliSyncRunner {
       this.logger.log(`chodeli sync: tạo ${r.written.created}, sửa ${r.written.updated}, tắt ${r.written.deactivated}, từ chối ${r.planned.reject}`);
       await this.alertHeldOff(r);
     } catch (err) {
-      this.logger.error(`chodeli sync lỗi: ${err instanceof Error ? err.message : 'không rõ'}`);
+      this.logger.error(`chodeli sync lỗi: ${safeErrorText(err)}`);
       throw err;
     }
   }
@@ -115,7 +116,7 @@ export class ChodeliSyncRunner {
         { template: 'OPS_HEALTH_ALERT', subject: stopped ? 'đồng bộ thực phẩm dừng' : 'món thực phẩm bị tắt vì giá', dedupeKey: `food-sync-held:${vnDateKey()}`, data: () => ({ title, summary }) },
       );
     } catch (err) {
-      this.logger.warn(`Không báo được admin về món bị tắt vì giá: ${err instanceof Error ? err.message : 'không rõ'}`);
+      this.logger.warn(`Không báo được admin về món bị tắt vì giá: ${safeErrorText(err)}`);
     }
   }
 }
