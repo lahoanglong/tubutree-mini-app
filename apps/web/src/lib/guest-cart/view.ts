@@ -17,6 +17,8 @@ export interface GuestCartRow {
   variationId: string;
   slug: string;
   quantity: number;
+  /** SKU của phân loại (cho Meta Pixel); null khi dòng chưa có dữ liệu sản phẩm. */
+  sku?: string | null;
   state: GuestRowState;
   productName: string | null;
   variationName: string | null;
@@ -85,6 +87,7 @@ export function guestCartView(
       variationId: line.variationId,
       slug: line.slug,
       quantity: line.quantity,
+      sku: v.sku ?? null,
       state,
       productName: product.name,
       variationName: v.name,

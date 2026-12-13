@@ -53,6 +53,8 @@ export function isTransientLoginFailure(e: unknown): boolean {
 
 /** Lời báo trên /dang-nhap?zalo_unavailable=1: ứng dụng Zalo chưa được duyệt nên khách ngoài danh sách thử gặp lỗi -14029. */
 export const ZALO_UNAVAILABLE_NOTICE = 'Đăng nhập Zalo đang chờ duyệt — bạn đăng nhập nhanh bằng Email bên dưới nhé.';
+/** Như trên khi trang cũng có ô đăng nhập bằng số điện thoại. */
+export const ZALO_UNAVAILABLE_NOTICE_PHONE = 'Đăng nhập Zalo đang chờ duyệt — bạn đăng nhập nhanh bằng số điện thoại hoặc Email bên dưới nhé.';
 const ZALO_NOT_APPROVED = /-?14029|not approved/i;
 const ZALO_ERROR_PARAMS = ['error', 'error_code', 'error_description', 'error_name', 'message'] as const;
 
