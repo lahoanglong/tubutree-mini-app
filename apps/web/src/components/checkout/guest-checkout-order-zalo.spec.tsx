@@ -46,7 +46,7 @@ vi.mock('@/lib/guest-cart/view', () => ({
   guestCartView: () => ({
     rows: [
       {
-        variationId: 'v1', slug: 'dau-goi', quantity: 2, state: 'ok', productName: 'Dầu gội', variationName: 'Chai 500ml', thumbnail: null,
+        variationId: 'v1', slug: 'dau-goi', quantity: 2, sku: 'DG-500', state: 'ok', productName: 'Dầu gội', variationName: 'Chai 500ml', thumbnail: null,
         unitPrice: 120_000, compareAt: null, isFlash: false, total: 240_000, stock: 9, maxQty: 9, tubu: true, blockedText: null,
       },
     ],
@@ -133,6 +133,23 @@ describe('/thanh-toan chưa đăng nhập — ô nhận hành trình đơn qua Z
     const calls = m.trackMeta.mock.calls.filter((c) => c[0] === 'InitiateCheckout');
     expect(calls).toHaveLength(1);
     expect(calls[0]![2]).toBe(240_000);
+  });
+
+  it('R71: InitiateCheckout và Purchase của khách vãng lai mang SKU, giá và số lượng từ giỏ (không còn content_ids rỗng)', async () => {
+    const { metaParams } = await import('@/lib/meta-track-core');
+    const r = await mount();
+    await fillForm(r);
+    await place(r);
+    for (const name of ['InitiateCheckout', 'Purchase']) {
+      const calls = m.trackMeta.mock.calls.filter((c) => c[0] === name);
+      expect(calls, name).toHaveLength(1);
+      expect(calls[0]![1]).toEqual([{ sku: 'DG-500', unitPrice: 120_000, quantity: 2 }]);
+      expect(calls[0]![2]).toBe(240_000);
+      const p = metaParams(calls[0]![1] as never, calls[0]![2] as number);
+      expect(p.content_ids).toEqual(['DG-500']);
+      expect(p.contents).toEqual([{ id: 'DG-500', quantity: 2, item_price: 120_000 }]);
+      expect(p.num_items).toBe(2);
+    }
   });
 
   it('cổng chưa mở cho mọi khách (orderZaloGuest vắng): không có ô, thân đơn không có orderZaloConsent', async () => {

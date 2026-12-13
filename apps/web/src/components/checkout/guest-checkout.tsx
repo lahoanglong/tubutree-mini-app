@@ -1,6 +1,6 @@
 'use client';
 
-import { trackMeta } from '@/lib/meta-track';
+import { trackMeta, type MetaLine } from '@/lib/meta-track';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -89,6 +89,8 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   const products = useGuestCartProducts(slugs);
   const { flash } = useRunningFlash();
   const view = guestCartView(lines, products, flash);
+  // Pixel cần SKU: giỏ khách chỉ có variationId nên lấy SKU và giá từ dữ liệu sản phẩm đã tải (chỉ dòng mua được, đúng với báo giá).
+  const metaLines: MetaLine[] = view.rows.filter((r) => r.state === 'ok').map((r) => ({ sku: r.sku, unitPrice: r.unitPrice ?? 0, quantity: r.quantity }));
   const buyable: GuestLineInput[] = view.rows.filter((r) => r.state === 'ok').map((r) => ({ variationId: r.variationId, quantity: r.quantity }));
 
   // Trang chỉ dựng ở trình duyệt (dynamic ssr:false) nên đọc nháp ngay lúc khởi tạo, không lệch với HTML máy chủ.
@@ -167,10 +169,11 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
   const metaStarted = useRef(false);
   const quoteTotal = typeof quote?.total === 'number' ? quote.total : null;
   useEffect(() => {
-    if (metaStarted.current || quoteTotal === null || lines.length === 0) return;
+    if (metaStarted.current || quoteTotal === null || metaLines.length === 0) return;
     metaStarted.current = true;
-    trackMeta('InitiateCheckout', lines, quoteTotal);
-  }, [lines, quoteTotal]);
+    trackMeta('InitiateCheckout', metaLines, quoteTotal);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- metaLines dựng lại mỗi lần vẽ; chỉ cần giá trị lúc có báo giá đầu tiên
+  }, [quoteTotal]);
   // Máy chủ vừa lấy địa chỉ này làm địa chỉ gần nhất: số phí và tổng giỏ /gio-hang đã đệm có thể theo địa chỉ cũ.
   const qc = useQueryClient();
   useEffect(() => {
@@ -191,7 +194,7 @@ export function GuestCheckout({ welcomeAmount }: { welcomeAmount: number | null 
       return { res, trackingKey: vars.trackingKey };
     },
     onSuccess: ({ res, trackingKey }) => {
-      if (typeof quote?.total === 'number') trackMeta('Purchase', lines, quote.total);
+      if (typeof quote?.total === 'number') trackMeta('Purchase', metaLines, quote.total);
       const key = res.keyAccepted ? trackingKey : (savedGuestOrderKey(res.code) ?? trackingKey);
       rememberGuestOrder(res.codes.length > 0 ? res.codes : [res.code], key);
       placed.current = true;
