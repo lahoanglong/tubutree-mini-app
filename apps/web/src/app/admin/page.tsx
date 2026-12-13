@@ -488,6 +488,13 @@ const ADMIN_PAGE_LINKS: Partial<Record<Tab, AdminPageLink[]>> = {
       staff: 'KHO',
       keywords: 'kế hoạch nhập hàng đặt hàng nhà cung cấp ncc sắp hết hàng tốc độ bán đủ bán báo hàng về chuông khách chờ file csv',
     },
+    {
+      k: 'packingDesk',
+      label: 'Quét đóng gói',
+      href: '/admin/dong-goi',
+      staff: 'KHO',
+      keywords: 'quét đóng gói quét mã đơn mã vận đơn chụp ảnh gói hàng kho đóng hàng tra mã',
+    },
   ],
   opsHealth: [
     {
