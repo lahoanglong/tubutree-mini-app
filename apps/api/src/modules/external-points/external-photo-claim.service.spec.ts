@@ -92,7 +92,7 @@ function build(opts: { users?: UserRow[]; order?: boolean | { phone: string | nu
 const input = (over: Record<string, unknown> = {}) => ({ code: CODE, channel: 'shopee', photos: [PHOTO], ...over });
 
 describe('ExternalPhotoClaimService.submit', () => {
-  describe('R66: khách vãng lai gửi ảnh cho đơn che hết SĐT (cờ loyalty.marketplace_claim_guest_masked_photo_enabled)', () => {
+  describe('R66: khách vãng lai gửi ảnh cho đơn sàn đã về hệ thống (cờ loyalty.marketplace_claim_guest_masked_photo_enabled)', () => {
     const ON = { 'loyalty.marketplace_claim_guest_masked_photo_enabled': true };
 
     it('cờ tắt (mặc định): đơn đã về hệ thống vẫn 409 ORDER_FOUND như trước, không lưu', async () => {
@@ -118,21 +118,31 @@ describe('ExternalPhotoClaimService.submit', () => {
       expect(t.claims).toHaveLength(0);
     });
 
-    it('cờ bật + đơn còn SĐT để so: KHÔNG lưu, nhưng trả đúng khuôn lời nhận như mã chưa có (không lộ mã thật)', async () => {
+    it('cờ bật + đơn còn SĐT để so (khách gõ sai): lưu REVIEW kèm ghi chú, lời trả giống hệt mã chưa có (không lộ mã thật)', async () => {
       const fake = build({ config: ON });
       const fakeRes = await fake.svc.submitGuest({ ...input(), phone: PHONE_A });
       const real = build({ order: { phone: '0987654321' }, config: ON });
       const realRes = await real.svc.submitGuest({ ...input(), phone: PHONE_A });
-      expect(real.claims).toHaveLength(0);
-      expect(fake.claims).toHaveLength(1);
+      expect(real.claims).toHaveLength(1);
+      expect(real.claims[0]).toMatchObject({ state: 'REVIEW', points: null, phone: PHONE_A });
+      expect(String(real.events[0]!.note)).toContain('khách gõ sai SĐT, đơn còn số để đối chiếu');
+      expect(real.ledger).toHaveLength(0);
       expect({ ...realRes, id: 'x' }).toEqual({ ...fakeRes, id: 'x' });
-      expect(realRes.id).toMatch(/^c[0-9a-f]{24}$/);
+      expect(fake.events[0]!.note).not.toContain('khách gõ sai');
     });
 
-    it('cờ bật + đơn có SĐT dạng che còn số nhìn thấy: không lưu (chỉ đơn che HẾT mới vào hàng duyệt)', async () => {
+    it('cờ bật + đơn có SĐT dạng che còn số nhìn thấy: lưu REVIEW với ghi chú còn số để đối chiếu', async () => {
       const t = build({ order: { phone: null, phoneMask: '******78' }, config: ON });
       await t.svc.submitGuest({ ...input(), phone: PHONE_A });
+      expect(t.claims).toHaveLength(1);
+      expect(String(t.events[0]!.note)).toContain('đơn còn số để đối chiếu');
+    });
+
+    it('cờ bật + đơn còn SĐT nhưng đã có claim tự động: không lưu, cùng lời nhận', async () => {
+      const t = build({ order: { phone: '0987654321' }, autoClaim: true, config: ON });
+      const r = await t.svc.submitGuest({ ...input(), phone: PHONE_A });
       expect(t.claims).toHaveLength(0);
+      expect(r.state).toBe('REVIEW');
     });
 
     it('cờ bật + đơn che hết SĐT nhưng đã có claim tự động: không lưu, cùng lời nhận', async () => {
