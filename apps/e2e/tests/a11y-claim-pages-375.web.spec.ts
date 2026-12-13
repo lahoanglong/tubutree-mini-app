@@ -14,9 +14,8 @@ import { probeTapTargets } from './support/touch-probe';
  * Đặt R67_SHOTS_DIR để chụp ảnh 375px từng trạng thái.
  */
 const SHOTS = process.env.R67_SHOTS_DIR;
-test.use({ viewport: { width: 375, height: 812 } });
 test.beforeEach(({}, testInfo) => {
-  test.skip(testInfo.project.name !== 'Web Customer Mobile', 'tự đặt khổ 375px, chỉ chạy một lần');
+  test.skip(testInfo.project.name !== 'Web Customer Mobile', 'tự đặt khổ 375px và 320px, chỉ chạy một lần');
 });
 
 const ALL_TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice'];
@@ -118,72 +117,101 @@ async function submitManual(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Tích điểm', exact: true }).click();
 }
 
-test.describe('R67: /quet-ma ở 375px', () => {
-  test('khách chưa đăng nhập (thẻ vãng lai)', async ({ page, api }) => {
-    mockNoSession(api);
-    mockExternalPoints(api);
-    quietShell(api);
-    await page.goto('/quet-ma');
-    await expect(page.getByTestId('guest-phone').or(page.getByRole('link', { name: 'Đăng nhập để tích điểm' })).first()).toBeVisible({ timeout: 20_000 });
-    expect(await findings(page, 'quet-ma-vang-lai')).toEqual([]);
+/** 375px là khổ chuẩn (R67); 320px là khổ hẹp nhất còn gặp (iPhone SE đời đầu). */
+for (const width of [375, 320] as const) {
+  test.describe(`R67: /quet-ma ở ${width}px`, () => {
+    test.use({ viewport: { width, height: 812 } });
+    test('khách chưa đăng nhập (thẻ vãng lai)', async ({ page, api }) => {
+      mockNoSession(api);
+      mockExternalPoints(api);
+      quietShell(api);
+      await page.goto('/quet-ma');
+      await expect(page.getByTestId('guest-phone').or(page.getByRole('link', { name: 'Đăng nhập để tích điểm' })).first()).toBeVisible({ timeout: 20_000 });
+      expect(await findings(page, `${width}-quet-ma-vang-lai`)).toEqual([]);
+    });
+
+    test('đã đăng nhập: khung quét mặc định', async ({ page, api }) => {
+      await loggedIn(page, api);
+      mockExternalPoints(api);
+      quietShell(api);
+      await page.goto('/quet-ma');
+      await expect(page.getByTestId('claim-manual-toggle')).toBeVisible({ timeout: 20_000 });
+      expect(await findings(page, `${width}-quet-ma-dang-nhap`)).toEqual([]);
+    });
+
+    test('đã đăng nhập: ô nhập tay mở', async ({ page, api }) => {
+      await loggedIn(page, api);
+      mockExternalPoints(api);
+      quietShell(api);
+      await page.goto('/quet-ma');
+      await page.getByTestId('claim-manual-toggle').click({ timeout: 20_000 });
+      await expect(page.getByLabel('Hoặc nhập mã vận đơn')).toBeVisible();
+      expect(await findings(page, `${width}-quet-ma-nhap-tay`)).toEqual([]);
+    });
+
+    test('hộp xác nhận 4 số cuối SĐT', async ({ page, api }) => {
+      await loggedIn(page, api);
+      mockExternalPoints(api, { submit: [REQUIRED, CLAIMED] });
+      quietShell(api);
+      await page.goto('/quet-ma');
+      await submitManual(page);
+      await expect(page.getByRole('dialog')).toBeVisible({ timeout: 20_000 });
+      expect(await findings(page, `${width}-quet-ma-hop-4-so`)).toEqual([]);
+    });
+
+    test('bước gửi ảnh đơn (mã chưa về hệ thống)', async ({ page, api }) => {
+      await loggedIn(page, api);
+      mockExternalPoints(api, { submit: SEARCHING });
+      quietShell(api);
+      await page.goto('/quet-ma');
+      await submitManual(page);
+      await expect(page.getByText('Chụp ảnh đơn hàng').first()).toBeVisible({ timeout: 20_000 });
+      expect(await findings(page, `${width}-quet-ma-gui-anh`)).toEqual([]);
+    });
+
+    test('kết quả tích điểm', async ({ page, api }) => {
+      await loggedIn(page, api);
+      mockExternalPoints(api, { submit: CLAIMED });
+      quietShell(api);
+      await page.goto('/quet-ma');
+      await submitManual(page);
+      await expect(page.getByTestId('claim-result')).toBeVisible({ timeout: 20_000 });
+      expect(await findings(page, `${width}-quet-ma-ket-qua`)).toEqual([]);
+    });
   });
 
-  test('đã đăng nhập: khung quét mặc định', async ({ page, api }) => {
-    await loggedIn(page, api);
-    mockExternalPoints(api);
-    quietShell(api);
-    await page.goto('/quet-ma');
-    await expect(page.getByTestId('claim-manual-toggle')).toBeVisible({ timeout: 20_000 });
-    expect(await findings(page, 'quet-ma-dang-nhap')).toEqual([]);
+  test.describe(`R67: /thanh-toan ở ${width}px`, () => {
+    test.use({ viewport: { width, height: 812 } });
+    test('giỏ có hàng, đủ các khối', async ({ page, api }) => {
+      await seedSession(page);
+      mockBuyer(api, { lines: 3 });
+      await page.goto('/thanh-toan');
+      await expect(page.locator('[role="radiogroup"]').first()).toBeVisible({ timeout: 30_000 });
+      expect(await findings(page, `${width}-thanh-toan`)).toEqual([]);
+    });
   });
 
-  test('đã đăng nhập: ô nhập tay mở', async ({ page, api }) => {
-    await loggedIn(page, api);
-    mockExternalPoints(api);
-    quietShell(api);
-    await page.goto('/quet-ma');
-    await page.getByTestId('claim-manual-toggle').click({ timeout: 20_000 });
-    await expect(page.getByLabel('Hoặc nhập mã vận đơn')).toBeVisible();
-    expect(await findings(page, 'quet-ma-nhap-tay')).toEqual([]);
-  });
+  test.describe(`R71: /dang-nhap ở ${width}px`, () => {
+    test.use({ viewport: { width, height: 812 } });
+    const cfg = (api: MockApi) => api.get('/config/public', { emailLoginConfigured: true, googleLoginConfigured: true, loginZaloFirst: true, phoneLoginConfigured: true, newCustomer: { welcomeVoucher: { amount: 70000, minOrder: 199000 } } });
 
-  test('hộp xác nhận 4 số cuối SĐT', async ({ page, api }) => {
-    await loggedIn(page, api);
-    mockExternalPoints(api, { submit: [REQUIRED, CLAIMED] });
-    quietShell(api);
-    await page.goto('/quet-ma');
-    await submitManual(page);
-    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 20_000 });
-    expect(await findings(page, 'quet-ma-hop-4-so')).toEqual([]);
-  });
+    test('lần đầu: Zalo là nút chính (cờ bật)', async ({ page, api }) => {
+      mockNoSession(api);
+      cfg(api);
+      quietShell(api);
+      await page.goto('/dang-nhap');
+      await expect(page.getByTestId('login-benefit').or(page.locator('input[type="tel"]')).first()).toBeVisible({ timeout: 20_000 });
+      expect(await findings(page, `${width}-dang-nhap`)).toEqual([]);
+    });
 
-  test('bước gửi ảnh đơn (mã chưa về hệ thống)', async ({ page, api }) => {
-    await loggedIn(page, api);
-    mockExternalPoints(api, { submit: SEARCHING });
-    quietShell(api);
-    await page.goto('/quet-ma');
-    await submitManual(page);
-    await expect(page.getByText('Chụp ảnh đơn hàng').first()).toBeVisible({ timeout: 20_000 });
-    expect(await findings(page, 'quet-ma-gui-anh')).toEqual([]);
+    test('đã nhớ Zalo chưa duyệt: SĐT đứng đầu, Zalo dạng phụ', async ({ page, api }) => {
+      mockNoSession(api);
+      cfg(api);
+      quietShell(api);
+      await page.addInitScript(() => localStorage.setItem('tubu_zalo_unavailable_until', String(Date.now() + 24 * 3600_000)));
+      await page.goto('/dang-nhap');
+      await expect(page.locator('input[type="tel"]')).toBeVisible({ timeout: 20_000 });
+      expect(await findings(page, `${width}-dang-nhap-zalo-phu`)).toEqual([]);
+    });
   });
-
-  test('kết quả tích điểm', async ({ page, api }) => {
-    await loggedIn(page, api);
-    mockExternalPoints(api, { submit: CLAIMED });
-    quietShell(api);
-    await page.goto('/quet-ma');
-    await submitManual(page);
-    await expect(page.getByTestId('claim-result')).toBeVisible({ timeout: 20_000 });
-    expect(await findings(page, 'quet-ma-ket-qua')).toEqual([]);
-  });
-});
-
-test.describe('R67: /thanh-toan ở 375px', () => {
-  test('giỏ có hàng, đủ các khối', async ({ page, api }) => {
-    await seedSession(page);
-    mockBuyer(api, { lines: 3 });
-    await page.goto('/thanh-toan');
-    await expect(page.locator('[role="radiogroup"]').first()).toBeVisible({ timeout: 30_000 });
-    expect(await findings(page, 'thanh-toan')).toEqual([]);
-  });
-});
+}
