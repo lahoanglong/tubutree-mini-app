@@ -714,7 +714,7 @@ describe('tạo yêu cầu (§15.2, §16.1 idempotency)', () => {
     await flush(10);
     expect(c.querySelector('[role="alert"]')?.textContent).toBe(msg);
     expect(check(c, CONSENT).checked).toBe(false);
-    expect(c.textContent).toContain('Thể lệ vừa được cập nhật. Bạn đọc lại Thể lệ rồi tick đồng ý lại nhé');
+    expect(c.textContent).toContain('Thể lệ vừa được cập nhật. Bạn đọc lại Thể lệ rồi chọn đồng ý lại nhé.');
     expect(barButton(c, 'Tạo yêu cầu').disabled).toBe(true);
   });
   it('lỗi 403 kèm câu nghiệp vụ → hiện nguyên văn câu của máy chủ', async () => {
@@ -783,7 +783,7 @@ describe('Thể lệ từ bước 2: quay lại không mất ô đồng ý', () 
     window.sessionStorage.setItem('tubu.waste.consents', JSON.stringify({ consent: true, packaging: false, postage: false, version: '2026-10-17.1' }));
     const c = await mount();
     expect(check(c, CONSENT).checked).toBe(false);
-    expect(c.textContent).toContain('Thể lệ vừa được cập nhật. Bạn đọc lại Thể lệ rồi tick đồng ý lại nhé');
+    expect(c.textContent).toContain('Thể lệ vừa được cập nhật. Bạn đọc lại Thể lệ rồi chọn đồng ý lại nhé.');
     expect(barButton(c, 'Tạo yêu cầu').disabled).toBe(true);
     click(check(c, CONSENT));
     await flush(3);

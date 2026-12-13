@@ -270,7 +270,7 @@ export function dropOffDayLimitText(
 
 /** Câu cố định khi Pin cũ không đi cùng đơn thu gom tận nơi ngoài TP.HCM; trùng chữ với câu máy chủ chặn. */
 export const HOME_PICKUP_BATTERY_TEXT =
-  'Pin cũ cần xử lý an toàn riêng nên hiện chỉ nhận tại điểm thu gom hoặc lấy tận nơi khu vực TP.HCM';
+  'Pin cũ cần xử lý an toàn riêng nên hiện chỉ nhận tại điểm thu gom hoặc lấy tận nơi ở khu vực TP.HCM';
 
 /** Chữ của đường "Shipper lấy tận nhà" (đơn thu gom độc lập), dùng chung Mini App và web. */
 export const homePickupCopy = {

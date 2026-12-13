@@ -200,7 +200,7 @@ describe('SiteSearch — hộp gợi ý (combobox)', () => {
     typeInto(el, 'nuoc gait');
     await settle();
     const groups = [...c.querySelectorAll('[role="group"]')].map((g) => g.getAttribute('aria-label'));
-    expect(groups).toContain('Đang hiện kết quả cho "nước giặt"');
+    expect(groups).toContain('Đang hiện kết quả cho “nước giặt”');
   });
 
   it('API cũ trả mảng: vẫn đọc được; lỗi mạng: báo "Không tải được gợi ý" kèm Thử lại', async () => {

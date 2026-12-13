@@ -187,7 +187,7 @@ test.describe('Web /tai-khoan: tiến độ mời', () => {
     mockProfile(api, { referralShareCardEnabled: true });
     await page.goto('/tai-khoan?section=referral');
     const progress = page.getByTestId('invite-progress').filter({ visible: true });
-    await expect(progress).toHaveText('4 bạn nhận mã · 2 bạn mua đơn đầu · 1 bạn đủ điều kiện, bạn nhận 5.000 Điểm Xanh', { timeout: 20_000 });
+    await expect(progress).toHaveText('4 người nhận mã · 2 người mua đơn đầu · 1 người đủ điều kiện, bạn nhận 5.000 Điểm Xanh', { timeout: 20_000 });
     await expect(page.getByText(/^Đã mời thành công/)).toHaveCount(0);
     await noOverflow(page);
     await progress.scrollIntoViewIfNeeded();

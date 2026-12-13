@@ -171,7 +171,7 @@ describe('commissionStatusNote', () => {
     expect(commissionStatusNote({ status: 'PAID', paidAt: 'sai' }, fmt)).toBeNull();
   });
   it('REJECTED nói trung tính, không đoán nguyên nhân (đơn huỷ/trả hay thu hồi quyền CTV)', () => {
-    expect(commissionStatusNote({ status: 'REJECTED' }, fmt)).toBe('Khoản này không được tính hoa hồng. Cần biết lý do, nhắn hỗ trợ');
+    expect(commissionStatusNote({ status: 'REJECTED' }, fmt)).toBe('Khoản này không được tính hoa hồng. Cần biết lý do, bạn nhắn Tubu để được hỗ trợ nhé.');
   });
   it('PENDING không có dòng', () => {
     expect(commissionStatusNote({ status: 'PENDING' }, fmt)).toBeNull();

@@ -223,7 +223,7 @@ describe('checkoutPoints — điểm từ đơn sàn (W42)', () => {
 });
 
 describe('marketplacePointsLine — dòng nhắc điểm đơn sàn ở thanh toán (W43)', () => {
-  const LINE = (n: string) => `Gồm ${n} điểm từ đơn sàn, giảm ngay`;
+  const LINE = (n: string) => `Gồm ${n} điểm từ đơn mua trên sàn, giảm ngay`;
 
   it('chưa tick: số máy chủ kẹp sẵn (pointsMaxMarketplace), không phải số dư lô sàn', () => {
     // 100.000đ hàng, trần 20%, 30.000 điểm sàn + 50.000 điểm quy đổi: pointsMax 70.000, phần sàn 20.000.

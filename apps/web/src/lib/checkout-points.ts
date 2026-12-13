@@ -79,7 +79,7 @@ export function checkoutPointsOffer(
 }
 
 /**
- * Dòng "Gồm n điểm từ đơn sàn, giảm ngay" trong ô Điểm Xanh (W43, cùng luật với `marketplacePointsLine` của Mini App). n là số máy chủ
+ * Dòng "Gồm n điểm từ đơn mua trên sàn, giảm ngay" trong ô Điểm Xanh (W43, cùng luật với `marketplacePointsLine` của Mini App). n là số máy chủ
  * tính (`checkoutMarketplacePoints`): chưa tick là `pointsMaxMarketplace`, đã tick là `pointsUsedMarketplace`. Chưa có báo giá thì không
  * hiện. null khi ô bị khoá (`disabled`) hoặc không có điểm sàn trong số đề nghị.
  */

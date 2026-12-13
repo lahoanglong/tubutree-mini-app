@@ -129,7 +129,7 @@ describe('checkoutPointsOffer với điểm từ đơn sàn (W42)', () => {
 });
 
 describe('marketplacePointsLine (W43, cùng luật với Mini)', () => {
-  const LINE = (n: string) => `Gồm ${n} điểm từ đơn sàn, giảm ngay`;
+  const LINE = (n: string) => `Gồm ${n} điểm từ đơn mua trên sàn, giảm ngay`;
 
   it('chưa tick: pointsMaxMarketplace của báo giá (máy chủ kẹp trần chung với lô thường), không phải số dư', () => {
     const quote = { pointsMax: 70_000, pointsMarketplaceBalance: 30_000, redeemableMarketplacePoints: 30_000, pointsMaxMarketplace: 20_000 };

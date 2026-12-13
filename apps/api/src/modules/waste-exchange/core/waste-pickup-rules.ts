@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 
 export const PICKUP_BATTERY_HCM_ONLY_MESSAGE =
-  'Pin cũ cần xử lý an toàn riêng nên hiện chỉ nhận tại điểm thu gom hoặc lấy tận nơi khu vực TP.HCM';
+  'Pin cũ cần xử lý an toàn riêng nên hiện chỉ nhận tại điểm thu gom hoặc lấy tận nơi ở khu vực TP.HCM';
 
 /** Bỏ dấu, hạ chữ thường, gộp mọi ký tự không phải chữ/số thành một khoảng trắng. */
 function fold(raw: string): string {

@@ -1099,7 +1099,7 @@ describe('BrowsePage (DS v2, spec 5b.2)', () => {
       mocks.fetchCatalog.mockResolvedValue({ ...pageOf([card('p1', 'Nước giặt'), card('p2', 'Nước giặt 2')]), corrected: true, didYouMean: 'nước giặt' });
       renderAt('/browse?q=nuoc+gait+le');
       await listPainted();
-      expect(screen.getByText('Đang hiện kết quả cho "nước giặt"')).toBeInTheDocument();
+      expect(screen.getByText('Đang hiện kết quả cho “nước giặt”')).toBeInTheDocument();
       expect(mocks.trackEvent.mock.calls.some(([n]) => n === 'search_zero_result')).toBe(false);
     });
 

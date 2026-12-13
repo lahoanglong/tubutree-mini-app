@@ -50,7 +50,7 @@ test.describe('Màn chuyển khoản Mini App: thẻ kết bạn Zalo (w39-02)',
     page.on('pageerror', (e) => errors.push(e.message));
     await openBankPage(page, api, { zaloFriendCard: true });
     await expect(card(page)).toBeVisible({ timeout: 20_000 });
-    await expect(card(page)).toContainText(`Nhận Bill & theo dõi đơn ${SHORT_BANK} miễn phí qua Zalo Tubu Tree`);
+    await expect(card(page)).toContainText(`Nhận tin và theo dõi đơn ${SHORT_BANK} miễn phí qua Zalo Tubu Tree`);
     const cta = card(page).getByRole('button', { name: 'Mở Zalo Tubu Tree' });
     await expect(cta).toBeVisible();
     expect(await card(page).locator('a, button').count()).toBe(1);

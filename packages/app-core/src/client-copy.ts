@@ -23,7 +23,7 @@ export const BANK_CHECK_NETWORK = 'Chưa kết nối được Tubu Tree. Bạn k
 export const bankCopied = (label: string): string => `Đã sao chép ${label}`;
 export const bankCopyFailed = (label: string): string => `Không thể sao chép ${label}. Bạn chép thủ công nhé.`;
 
-export const INVOICE_ISSUE_FAILED = 'Phát hành lỗi. Liên hệ Tubu để được hỗ trợ.';
+export const INVOICE_ISSUE_FAILED = 'Chưa xuất được hoá đơn. Bạn liên hệ Tubu để được hỗ trợ nhé.';
 export const returnWindowExpired = (days: number): string =>
   `Đã quá hạn đổi/trả (${days} ngày từ khi nhận hàng). Cần hỗ trợ, liên hệ Tubu bên dưới.`;
 

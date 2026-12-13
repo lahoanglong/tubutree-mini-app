@@ -141,7 +141,7 @@ export function checkoutPoints(
 }
 
 /**
- * Dòng "Gồm n điểm từ đơn sàn, giảm ngay" trong ô Điểm Xanh (W43, cùng luật với web `marketplacePointsLine`). n là số máy chủ tính
+ * Dòng "Gồm n điểm từ đơn mua trên sàn, giảm ngay" trong ô Điểm Xanh (W43, cùng luật với web `marketplacePointsLine`). n là số máy chủ tính
  * (`checkoutMarketplacePoints`): chưa tick là `pointsMaxMarketplace`, đã tick là `pointsUsedMarketplace`. Chưa có báo giá thì không hiện.
  * null khi ô không dùng được (`disabled`: giỏ chỉ hàng đối tác, trần 0) hoặc không có điểm sàn trong số đề nghị.
  */

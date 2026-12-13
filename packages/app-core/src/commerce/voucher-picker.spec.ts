@@ -341,7 +341,7 @@ describe('pickerRows (W120): mã bị kẹp trần chung và mã đang chọn nh
     const saving = byCode(rows, 'BIG100').saving!;
     expect(saving).toContain('40.000đ');
     expect(saving).toContain('100.000đ');
-    expect(saving).toMatch(/chung một trần/);
+    expect(saving).toMatch(/chung một mức giảm/);
     expect(saving).not.toMatch(/mã ghi/);
   });
 

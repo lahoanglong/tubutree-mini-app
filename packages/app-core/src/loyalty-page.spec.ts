@@ -28,7 +28,7 @@ describe('expiringRedeemCta (tubu-w21-02) — đổi điểm trước khi hết 
   });
 
   it('tổng có lô quy đổi không hết hạn (hay phần còn khoá): nói rõ lô sắp hết hạn là điểm thường và số dùng được ngay', () => {
-    expect(expiringRedeemCta(urgent, { redeemable: 12500, total: 15000 })?.note).toBe('Điểm sắp hết hạn là điểm thường: đổi quà dùng được ngay 12.500 điểm');
+    expect(expiringRedeemCta(urgent, { redeemable: 12500, total: 15000 })?.note).toBe('Điểm sắp hết hạn là điểm thường. Hiện bạn đổi quà được 12.500 điểm');
   });
 
   it('chưa gấp, không có điểm sắp hết hạn, hay không còn điểm nào đổi được ngay: không mời', () => {
@@ -45,7 +45,7 @@ describe('expiringRedeemCta (tubu-w21-02) — đổi điểm trước khi hết 
     const cta = expiringRedeemCta(urgent, { redeemable: 12500, total: 15000 });
     expect(loyaltyOffersRow('/offers', 3, cta)).toEqual({
       title: 'Đổi điểm ngay trước khi hết hạn →',
-      sub: 'Điểm sắp hết hạn là điểm thường: đổi quà dùng được ngay 12.500 điểm',
+      sub: 'Điểm sắp hết hạn là điểm thường. Hiện bạn đổi quà được 12.500 điểm',
       href: '/offers?tab=rewards',
       urgent: true,
     });

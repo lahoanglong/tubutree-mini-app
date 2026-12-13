@@ -140,7 +140,7 @@ describe('/thanh-toan — Đổi rác kèm đơn (W168)', () => {
     const r = await mount();
     const s = await openSheet(r);
     expect(s.textContent).toContain('1 chai = 1.000 điểm');
-    const note = 'Pin cũ cần xử lý an toàn riêng nên hiện chỉ nhận tại điểm thu gom hoặc lấy tận nơi khu vực TP.HCM';
+    const note = 'Pin cũ cần xử lý an toàn riêng nên hiện chỉ nhận tại điểm thu gom hoặc lấy tận nơi ở khu vực TP.HCM';
     expect(s.textContent!.split(note)).toHaveLength(2);
     expect(s.querySelector('[data-blocked]')).not.toBeNull();
     expect(s.querySelector('[role="progressbar"]')!.getAttribute('aria-label')).toBe('Dự kiến 0 / 3.000 điểm');

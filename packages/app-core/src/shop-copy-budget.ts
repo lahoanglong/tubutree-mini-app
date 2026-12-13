@@ -333,7 +333,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'coupon.pickShortAria': null,
   'coupon.pickBlockedAria': null,
   'coupon.saveOrder': 26,
-  'coupon.saveOrderCapped': 80,
+  'coupon.saveOrderCapped': 84,
   'coupon.saveShip': 42,
   'coupon.shipAlreadyFree': 30,
   'coupon.minOrderBase': 70,
@@ -521,7 +521,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'checkout.consentLine': 52,
   'checkout.consentSheet': 24,
   // Một dòng trong cột chữ 299px cạnh ô tick ở 375 (ds-parity.shop đo): "999.999" rộng 258px. Câu dài hơn (vd thêm "cho đơn này") xuống 2 dòng.
-  'checkout.pointsOrderOnly': 40,
+  'checkout.pointsOrderOnly': 47,
   'checkout.addressEmpty': 24,
   'checkout.addressChange': 4,
   'checkout.addressChangeAria': 24,

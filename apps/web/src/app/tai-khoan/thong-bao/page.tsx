@@ -352,7 +352,7 @@ export default function NotificationsPage() {
       )}
       {shown.length === 0 && (
         <p role="status" className="mt-4 rounded-card border border-stone-200 bg-stone-0 px-3 py-6 text-center text-sm text-stone-600" data-notification-group-empty>
-          Chưa có thông báo nào trong nhóm này{notifQ.hasNextPage ? ' trong các tin đã tải. Bấm «Xem thêm» để tìm tin cũ hơn' : ''}.
+          Chưa có thông báo nào trong nhóm này{notifQ.hasNextPage ? ' trong các tin đã tải. Bấm “Xem thêm” để tìm tin cũ hơn' : ''}.
         </p>
       )}
       {cartWaitingCard}

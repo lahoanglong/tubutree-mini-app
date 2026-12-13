@@ -57,7 +57,7 @@ test.describe('Trang chuyển khoản web: thẻ kết bạn Zalo (w39-02)', () 
     const cta = card(page).getByRole('link', { name: 'Mở Zalo Tubu Tree' });
     await expect(cta).toHaveAttribute('href', ZALO_URL);
     await expect(cta).toHaveAttribute('target', '_blank');
-    await expect(card(page).getByText(`Nhận Bill & theo dõi đơn ${SHORT_BANK} miễn phí qua Zalo Tubu Tree`)).toBeVisible();
+    await expect(card(page).getByText(`Nhận tin và theo dõi đơn ${SHORT_BANK} miễn phí qua Zalo Tubu Tree`)).toBeVisible();
     await expect(page.getByTestId('order-zalo-friend-qr')).toBeHidden();
     await expect(page.locator('img[alt="QR Zalo Tubu Tree"]')).toHaveCount(0);
 

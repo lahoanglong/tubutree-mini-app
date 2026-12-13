@@ -710,7 +710,7 @@ describe('BrowseView — gõ tìm kiếm', () => {
     typeInto(input, 'nuoc rua chen');
     await act(async () => { await vi.advanceTimersByTimeAsync(300); });
     await act(async () => { await vi.advanceTimersByTimeAsync(50); });
-    expect(container.querySelector('[data-testid="suggest-did-you-mean"]')?.textContent).toBe('Đang hiện kết quả cho "nước rửa chén"');
+    expect(container.querySelector('[data-testid="suggest-did-you-mean"]')?.textContent).toBe('Đang hiện kết quả cho “nước rửa chén”');
     expect(buttonByName(container, /Nước rửa chén/)).toBeTruthy();
   });
 
@@ -1545,7 +1545,7 @@ describe('BrowseView — tìm không ra có lối đi tiếp (wave tubu-w2-05 D)
     routes['/products'] = () => ({ ...pageOf([product(1)], 1), corrected: true, didYouMean: 'nước giặt' });
     const { container } = mount();
     await flush(10);
-    expect(container.textContent).toContain('Đang hiện kết quả cho "nước giặt"');
+    expect(container.textContent).toContain('Đang hiện kết quả cho “nước giặt”');
     expect(track.mock.calls.some(([n]) => n === 'search_zero_result')).toBe(false);
     expect(track.mock.calls.filter(([n]) => n === 'search_performed')).toHaveLength(1);
   });

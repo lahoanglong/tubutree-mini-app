@@ -35,7 +35,7 @@ describe('client-copy: chữ dùng chung hai app', () => {
   });
 
   it('đơn hàng và đại lý', () => {
-    expect(copy.INVOICE_ISSUE_FAILED).toBe('Phát hành lỗi. Liên hệ Tubu để được hỗ trợ.');
+    expect(copy.INVOICE_ISSUE_FAILED).toBe('Chưa xuất được hoá đơn. Bạn liên hệ Tubu để được hỗ trợ nhé.');
     expect(copy.returnWindowExpired(7)).toBe('Đã quá hạn đổi/trả (7 ngày từ khi nhận hàng). Cần hỗ trợ, liên hệ Tubu bên dưới.');
     expect(copy.DEALER_REJECTED_RESUBMIT).toBe('Hồ sơ trước bị từ chối. Kiểm tra lại thông tin rồi nộp lại.');
     expect(copy.DEALER_PRICE_LOADING).toBe('Đang tải bảng giá, đợi chút rồi dán đơn…');

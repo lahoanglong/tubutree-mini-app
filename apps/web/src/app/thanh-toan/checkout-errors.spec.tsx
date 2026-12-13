@@ -176,7 +176,7 @@ describe('/thanh-toan — gửi lỗi mạng giữ nguyên đơn (hk)', () => {
     expect(retry).toBeTruthy();
     expect(retry.disabled).toBe(false);
     expect(byText(r.container, 'button', 'Đặt hàng · ')).toBeNull();
-    expect(r.container.textContent).toContain('Chưa rõ đơn đã ghi nhận chưa. Bấm Thử lại, Tubu sẽ không tạo đơn trùng.');
+    expect(r.container.textContent).toContain('Tubu chưa chắc đơn đã được ghi nhận. Bạn bấm Thử lại, Tubu sẽ không tạo đơn trùng.');
     click(retry);
     await flush(8);
     expect(m.placeOrder).toHaveBeenCalledTimes(2);
@@ -184,13 +184,13 @@ describe('/thanh-toan — gửi lỗi mạng giữ nguyên đơn (hk)', () => {
     expect(m.placeOrder.mock.calls[1]![1]).toBe(m.placeOrder.mock.calls[0]![1]);
   });
 
-  it('lỗi 4xx rõ ràng: nút vẫn là "Đặt hàng · tổng", không nói "Chưa rõ đơn đã ghi nhận chưa"', async () => {
+  it('lỗi 4xx rõ ràng: nút vẫn là "Đặt hàng · tổng", không nói "Tubu chưa chắc đơn đã được ghi nhận"', async () => {
     m.placeOrder.mockRejectedValue(new ApiError('Địa chỉ không hợp lệ.', 400));
     const r = await mount();
     click(placeButton(r));
     await flush(8);
     expect(byText(r.container, 'button', 'Đặt hàng · 130.000đ')).toBeTruthy();
-    expect(r.container.textContent).not.toContain('Chưa rõ đơn đã ghi nhận chưa');
+    expect(r.container.textContent).not.toContain('Tubu chưa chắc đơn đã được ghi nhận');
   });
 
   it('khung báo lỗi theo tên nút: nói Bấm Thử lại, không còn "Bấm Đặt hàng lần nữa để thử lại"', async () => {
