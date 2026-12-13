@@ -275,6 +275,10 @@ const GUEST_CODE_PROBE_CAP = 12;
 const GUEST_LOOKUP_BUDGET = 120;
 const GUEST_LOOKUP_WINDOW_MS = 10 * 60_000;
 const GUEST_CONFIRM_INFO: ExternalClaimPhoneConfirmInfo = { channel: null, requiredDigits: RECIPIENT_FULL_DIGITS, phoneHint: null };
+/** SĐT khách vãng lai gõ trùng đúng SĐT đầy đủ của đơn (không phải mẫu che): khớp này không dò được bằng cách thử nhiều số. */
+export function guestPhoneIsOrderFullPhone(phone: string, order: { phone: string | null; phoneMask?: string | null }): boolean {
+  return orderPhoneVisibleDigits(order) > RECIPIENT_FULL_DIGITS && orderPhoneMatch(phone, order) === 'MATCH';
+}
 export const GUEST_SUBJECT_PREFIX = 'guest:';
 export const guestSubject = (phone: string): string => `${GUEST_SUBJECT_PREFIX}${phone}`;
 export const GUEST_PHONE_MESSAGE = 'Số điện thoại chưa đúng. Bạn nhập đủ 10 số bắt đầu bằng 0, hoặc dạng +84 nhé.';
@@ -440,11 +444,13 @@ export class ExternalClaimService {
             createdAt: { gte: new Date(now.getTime() - DAY_MS) },
           },
         });
-        if (probes >= GUEST_CODE_PROBE_CAP) throw rejectionOf('PHONE_CONFIRM_LOCKED', GUEST_CONFIRM_INFO);
         const ownerId = await this.guestOwnerId(tx, phone);
         const guest = { phone, ownerId };
         const staffPhone = await this.guestPhoneIsStaff(tx, phone);
         const g = await this.gatherFacts(tx, guestUserRow(phone, staffPhone), code, cfg, now, { recipientPhoneLast4: input.recipientPhoneLast4 ?? null, recipientPhone: input.recipientPhone ?? null, guest });
+        // R61 A5: người có mã gửi 12 SĐT bất kỳ là khoá mã với mọi khách vãng lai 24 giờ. SĐT gõ trùng đúng SĐT đầy đủ trên đơn vẫn qua: dò
+        // đúng 10 số không vét được, nên trần không che gì thêm ở đây, còn người nhận thật không bị khoá oan. Đơn che số (so vài số cuối) giữ trần.
+        if (probes >= GUEST_CODE_PROBE_CAP && !(g.order && guestPhoneIsOrderFullPhone(phone, g.order))) throw rejectionOf('PHONE_CONFIRM_LOCKED', GUEST_CONFIRM_INFO);
         const decision = evaluateClaimRules(g.facts);
         if (g.order && decision.kind === 'CLAIM' && decision.phoneConfirmed) {
           await tx.externalClaimAttempt.updateMany({

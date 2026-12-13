@@ -85,6 +85,9 @@ const order = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+/** Chỉ câu đếm lượt dò của mã (mọi SĐT vãng lai) ra 12; các câu đếm khác (lần thử trong ngày) vẫn 0. */
+const probeCap = (tx: { externalClaimAttempt: { count: jest.Mock } }) =>
+  tx.externalClaimAttempt.count.mockImplementation(async (a?: { where?: { userId?: unknown } }) => (typeof a?.where?.userId === 'object' ? 12 : 0));
 const codeOf = async (p: Promise<unknown>): Promise<string> => {
   try {
     await p;
@@ -1060,6 +1063,30 @@ describe('submitGuest (r49): khách không đăng nhập gửi mã kèm SĐT', (
     tx.externalClaimAttempt.count.mockResolvedValue(12);
     expect(await codeOf(svc.submitGuest({ code: 'SPXVN0123456789', phone: '0987654321' }))).toBe('PHONE_CONFIRM_LOCKED');
     expect(tx.externalPointsClaim.createManyAndReturn).not.toHaveBeenCalled();
+  });
+  it('R61 A5: mã đã quá trần lượt dò nhưng SĐT gõ trùng đúng SĐT đầy đủ trên đơn: vẫn tạo claim (người nhận thật không bị khoá oan)', async () => {
+    const { svc, tx } = build({ config: flagOn, order: order({ phone: '0912345678', phoneMask: null }) });
+    probeCap(tx);
+    const res = await svc.submitGuest({ code: 'SPXVN0123456789', phone: '0912345678' });
+    expect(res).toMatchObject({ status: 'CLAIMED' });
+    expect(tx.externalPointsClaim.createManyAndReturn).toHaveBeenCalled();
+  });
+  it('R61 A5: quá trần, đơn có SĐT đầy đủ nhưng SĐT gõ khác: vẫn khoá', async () => {
+    const { svc, tx } = build({ config: flagOn, order: order({ phone: '0912345678', phoneMask: null }) });
+    probeCap(tx);
+    expect(await codeOf(svc.submitGuest({ code: 'SPXVN0123456789', phone: '0987654321' }))).toBe('PHONE_CONFIRM_LOCKED');
+    expect(tx.externalPointsClaim.createManyAndReturn).not.toHaveBeenCalled();
+  });
+  it('R61 A5: quá trần, đơn che số (khớp theo vài số nhìn thấy): SĐT gõ khớp mẫu vẫn khoá (trần chống dò giữ nguyên)', async () => {
+    const { svc, tx } = build({ config: flagOn, order: order() });
+    probeCap(tx);
+    expect(await codeOf(svc.submitGuest({ code: 'SPXVN0123456789', phone: '0912345678' }))).toBe('PHONE_CONFIRM_LOCKED');
+    expect(tx.externalPointsClaim.createManyAndReturn).not.toHaveBeenCalled();
+  });
+  it('R61 A5: quá trần, mã chưa có đơn: khoá như cũ', async () => {
+    const { svc, tx } = build({ config: flagOn, order: null });
+    probeCap(tx);
+    expect(await codeOf(svc.submitGuest({ code: 'SPXVN0123456789', phone: '0912345678' }))).toBe('PHONE_CONFIRM_LOCKED');
   });
   it('SĐT gõ trùng SĐT tài khoản nhân viên/admin: quét thử, không tạo claim, không khoá mã', async () => {
     const { svc, tx, notifications, attemptCreate } = build({ config: flagOn, order: order(), guestStaff: true });
