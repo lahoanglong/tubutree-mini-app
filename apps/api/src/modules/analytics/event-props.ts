@@ -12,6 +12,7 @@ import {
   PDP_ACTIONS,
   RECYCLE_FUNNEL_STEPS,
   REFILL_SWAP_SURFACES,
+  SCAN_FUNNEL_STEPS,
   SUBTOTAL_BUCKETS,
   MINI_VITAL_NAMES,
   VITAL_NAV_TYPES,
@@ -118,6 +119,7 @@ export const CLIENT_EVENT_RULES: Record<ClientEventName, EventRule> = {
   filter_applied: { props: { type: TOKEN } },
   ext_claim_scan: { props: { result: TOKEN, parsed: TOKEN } },
   ext_claim_phone: { props: { result: TOKEN } },
+  scan_funnel: { props: { step: oneOf(SCAN_FUNNEL_STEPS) }, required: ['step'] },
   oa_follow_result: { props: { placement: TOKEN, result: TOKEN } },
   recycle_funnel_step: {
     props: { step: oneOf(RECYCLE_FUNNEL_STEPS), surface: oneOf(['web', 'miniapp']), lane: str(/^[A-Za-z0-9_-]{1,32}$/) },

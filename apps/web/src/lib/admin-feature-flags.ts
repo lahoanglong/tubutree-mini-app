@@ -289,6 +289,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Tin và email gửi từ bây giờ lại dùng link dài. Link ngắn đã gửi vẫn mở được.',
   },
   {
+    key: 'loyalty.scan_funnel_events_enabled',
+    label: 'Đếm các bước khách đi ở trang Quét mã',
+    description: 'Web ghi một sự kiện thống kê mỗi khi khách đi qua một bước ở /quet-ma trước lúc gửi mã: mở trang, thấy biểu mẫu, bật được camera, mở ô gõ tay, đọc được mã. Chỉ gửi tên bước, không gửi mã vận đơn, SĐT hay chữ khách gõ. Mỗi bước một lần mỗi phiên trình duyệt. Số hiện ở thẻ "Phễu theo ngày" của tab Tích điểm đơn sàn, để biết khách rơi ở đâu trước khi gửi mã.',
+    fallback: false,
+    onWarning: 'Web bắt đầu gửi sự kiện scan_funnel (chỉ tên bước) khi khách dùng trang Quét mã. Khách bật Do Not Track thì không gửi.',
+    offWarning: 'Web ngừng gửi sự kiện scan_funnel. Số đã ghi vẫn xem được ở thẻ Phễu theo ngày.',
+  },
+  {
     key: 'web.client_error_report_enabled',
     label: 'Web báo lỗi màn lỗi về thống kê',
     description: 'Khi khách gặp màn lỗi chung của web hay màn "Chưa tải được trang này", web gửi một sự kiện thống kê (loại lỗi, mã băm của câu lỗi, trang đã bỏ mã đơn/đường dẫn riêng) để đếm lỗi theo trang. Sự kiện gắn với phiên trình duyệt và, nếu khách đã đăng nhập, với tài khoản đó (như mọi sự kiện web khác). Không gửi câu lỗi gốc, SĐT, email hay phần sau dấu ?. Tối đa 3 lần mỗi phiên. Loại lỗi tải trang (chunk) thường đếm thiếu vì chính việc báo lỗi cũng cần tải trang.',

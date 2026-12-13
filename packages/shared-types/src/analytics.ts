@@ -18,6 +18,7 @@ export const CLIENT_EVENT_NAMES = [
   'filter_applied',
   'ext_claim_scan',
   'ext_claim_phone',
+  'scan_funnel',
   'oa_follow_result',
   'recycle_funnel_step',
   'home_block_viewed',
@@ -97,6 +98,13 @@ export type RefillSwapSurface = (typeof REFILL_SWAP_SURFACES)[number];
 /** Nơi khách đổi địa chỉ giao ở màn thanh toán (`checkout_address_switched.from`). */
 export const CHECKOUT_ADDRESS_SWITCH_FROM = ['sheet'] as const;
 export type CheckoutAddressSwitchFrom = (typeof CHECKOUT_ADDRESS_SWITCH_FROM)[number];
+
+/**
+ * Các bước phần TRÊN của phễu /quet-ma (`scan_funnel.step`), trước lúc khách gửi mã (bước gửi đã có ở bảng lượt thử). Chỉ tên bước, không mã đơn, không SĐT.
+ * view = mở trang khi tính năng đang bật; form = biểu mẫu gửi mã hiện ra; camera = camera bật được; manual = khách mở ô gõ tay; decoded = đọc được mã từ camera hay ảnh.
+ */
+export const SCAN_FUNNEL_STEPS = ['view', 'form', 'camera', 'manual', 'decoded'] as const;
+export type ScanFunnelStep = (typeof SCAN_FUNNEL_STEPS)[number];
 
 export type ClientEventName = (typeof CLIENT_EVENT_NAMES)[number];
 

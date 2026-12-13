@@ -38,6 +38,7 @@ import { zaloOaChatUrl } from '@/lib/platform-bridge';
 import { formatDate } from '@/lib/format-date';
 import { ui } from '@/lib/guest-ui';
 import { settleWithin } from '@/lib/settle-within';
+import { trackScanStep } from '@/lib/scan-funnel';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { ClaimProgress } from './claim-progress';
 import { PhotoClaimStep } from './photo-claim-step';
@@ -212,6 +213,10 @@ export function ClaimForm({
   const resultRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    trackScanStep('form');
+  }, []);
+
+  useEffect(() => {
     if (initialCode) {
       setCode(initialCode);
       setScanned(initialCode);
@@ -301,6 +306,7 @@ export function ClaimForm({
   };
 
   const onScanned = (value: string) => {
+    trackScanStep('decoded');
     setCode(value);
     setScanned(value);
     setError(null);
@@ -373,7 +379,10 @@ export function ClaimForm({
               autoStart={!initialCode && !codeParamRejected}
               restartKey={restartKey}
               manualOpen={manual}
-              onManual={() => setManual((m) => !m)}
+              onManual={() => {
+                if (!manual) trackScanStep('manual');
+                setManual((m) => !m);
+              }}
               onCode={onScanned}
               onFail={(text) => setError({ text, verify: false })}
             />

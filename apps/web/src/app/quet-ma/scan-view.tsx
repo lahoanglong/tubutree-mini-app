@@ -1,6 +1,6 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useLayoutEffect, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import type { PublicConfig } from '@tubutree/app-core/api/config';
@@ -21,6 +21,7 @@ import { ui } from '@/lib/guest-ui';
 import { MINIAPP_KEEP_PARAMS, miniAppDeepLink } from '@/lib/mini-app-auto-open';
 import { PAGE_NARROW } from '@/lib/page-frame';
 import { loginHref, safeReturnPath } from '@/lib/return-to';
+import { setScanFunnelEnabled, trackScanStep } from '@/lib/scan-funnel';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { ClaimForm, PhoneEntry } from './claim-form';
 import { CLAIM_HISTORY_PAGE_SIZE, ClaimHistory } from './claim-history';
@@ -152,6 +153,14 @@ export function ScanView({ initialConfig }: { initialConfig?: PublicConfig } = {
   const guestOn = cfg.loyalty?.marketplaceClaimGuestEnabled !== false;
   // R66: mặc định tắt; thiếu trường (API cũ) = tắt, chỉ boolean true thật mới mở bước gửi ảnh cho đơn che hết SĐT.
   const maskedPhotoOn = guestOn && cfg.loyalty?.marketplaceClaimGuestMaskedPhotoEnabled === true;
+  // Đo phần trên của phễu: chỉ khi cả tính năng lẫn cờ đo đang bật. `view` = mở trang khi tính năng chạy (không tính trang "sắp mở").
+  const funnelOn = enabled && cfg.loyalty?.scanFunnelEventsEnabled === true;
+  // Layout effect: chạy trước effect của biểu mẫu con (`form`); nếu không, bước `form` của khách vãng lai bị bỏ vì cờ chưa kịp bật và thứ tự bước bị đảo.
+  useLayoutEffect(() => {
+    setScanFunnelEnabled(funnelOn);
+    if (funnelOn) trackScanStep('view');
+    return () => setScanFunnelEnabled(false);
+  }, [funnelOn]);
   // Cùng khoá trang 1 với `ClaimHistory` nên không gọi API thêm lần nào.
   const historyQ = useQuery({ ...externalClaimsQuery(coreHttp, 1, CLAIM_HISTORY_PAGE_SIZE), enabled: enabled && phase === 'authenticated' });
   const guideCollapsed = phase === 'guest' || phase === 'unavailable' ? false : scanGuideCollapsed(historyQ.data);

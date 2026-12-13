@@ -6,6 +6,7 @@ import { extractClaimCode } from '@tubutree/app-core/claim-code';
 import { MARKETPLACE_CLAIM_COPY, MARKETPLACE_CLAIM_WEB_COPY as WEB } from '@tubutree/app-core/marketplace-claim-copy';
 import { Button } from '@/components/mini/button';
 import { useCameraAvailable, useCameraScan, usePhotoScan, type ScanFormat } from '@/lib/code-scan';
+import { trackScanStep } from '@/lib/scan-funnel';
 
 /**
  * Định dạng mã trên phiếu giao hàng sàn: mã vạch Code 128 (SPX, GHN, J&T...), Code 39, Codabar, ITF, EAN và mã QR. Máy có BarcodeDetector
@@ -124,7 +125,10 @@ export function ClaimScanner({
       setTrack(t);
       setTorch(false);
       // Camera tắt vì đang gửi hay đang hỏi 4 số (khách vẫn muốn quét): giữ trạng thái đang mở để khung không chớp nút bật camera.
-      if (t) setState('live');
+      if (t) {
+        setState('live');
+        trackScanStep('camera');
+      }
       else setState((s) => (s === 'live' ? (wantRef.current ? 'starting' : 'idle') : s));
     },
     onValues: (values) => {

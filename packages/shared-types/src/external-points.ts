@@ -1,3 +1,4 @@
+import type { ScanFunnelStep } from './analytics';
 /**
  * Hợp đồng API tích điểm đơn mua ngoài app: đơn sàn Shopee/Lazada/TikTok (khách nhập mã vận đơn, `kind` SCAN) và đơn chat/điện thoại
  * do CSKH lên trên Pancake (tự cộng theo SĐT, `kind` PHONE). Dùng chung cho miniapp và web admin.
@@ -532,6 +533,11 @@ export interface ExternalClaimDailyFunnelDay {
   photoApproved: number;
   /** Ảnh đơn bị từ chối trong ngày. */
   photoRejected: number;
+  /**
+   * Phần trên của phễu: số PHIÊN (ẩn danh, không SĐT/mã đơn) đạt từng bước theo `SCAN_FUNNEL_STEPS`. Toàn 0 khi cờ `loyalty.scan_funnel_events_enabled` chưa bật
+   * hay chưa có khách nào đi qua; bên xem dùng `top` có số > 0 hay không để quyết định hiện cột.
+   */
+  top: Record<ScanFunnelStep, number>;
 }
 
 /** GET /admin/external-claims/funnel-daily: 14 ngày gần nhất, ngày cũ trước. */

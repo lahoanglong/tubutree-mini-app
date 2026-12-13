@@ -191,6 +191,7 @@ describe('SystemConfigController.publicConfig — số cho khách mới và Đi�
       marketplaceClaimEnabled: false,
       marketplaceClaimGuestEnabled: true,
       marketplaceClaimGuestMaskedPhotoEnabled: false,
+      scanFunnelEventsEnabled: false,
       marketplaceClaimMaxAgeDays: 60,
       externalPendingDays: 14,
       marketplaceEarnPct: 5,
@@ -269,6 +270,14 @@ describe('SystemConfigController.publicConfig — tích điểm đơn sàn (B6)'
     expect(await read({ [K]: true })).toBe(true);
     expect(await read({ [K]: 'true' })).toBe(false);
     expect(await read({ [K]: true, 'loyalty.marketplace_claim_guest_enabled': false })).toBe(false);
+  });
+
+  it('scanFunnelEventsEnabled mặc định TẮT, chỉ boolean true thật mới bật', async () => {
+    const K = 'loyalty.scan_funnel_events_enabled';
+    const read = async (v: Record<string, unknown>) => (await makeController(makeConfig(v)).publicConfig()).loyalty.scanFunnelEventsEnabled;
+    expect(await read({})).toBe(false);
+    expect(await read({ [K]: true })).toBe(true);
+    for (const bad of ['true', 1, 'yes', null]) expect(await read({ [K]: bad })).toBe(false);
   });
 
   it.each(['true', 'false', 1, 'yes'])('cờ sai kiểu (%p) coi là tắt: không hứa tích điểm đơn sàn', async (bad) => {

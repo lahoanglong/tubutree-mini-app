@@ -7,6 +7,8 @@ export const MARKETPLACE_CLAIM_ENABLED_KEY = 'loyalty.marketplace_claim_enabled'
 export const MARKETPLACE_CLAIM_GUEST_ENABLED_KEY = 'loyalty.marketplace_claim_guest_enabled';
 /** R66: khách chưa đăng nhập gửi ẢNH ĐƠN cho đơn sàn đã về hệ thống nhưng che hết SĐT (không còn số nào để so). Mặc định TẮT; chỉ đúng boolean `true` mới bật. */
 export const MARKETPLACE_CLAIM_GUEST_MASKED_PHOTO_KEY = 'loyalty.marketplace_claim_guest_masked_photo_enabled';
+/** Web đếm ẩn danh các bước trước lúc gửi mã của /quet-ma (`scan_funnel`). Mặc định TẮT; chỉ đúng boolean `true` mới bật. */
+export const SCAN_FUNNEL_EVENTS_ENABLED_KEY = 'loyalty.scan_funnel_events_enabled';
 export const MARKETPLACE_CLAIM_DAILY_ATTEMPTS_KEY = 'loyalty.marketplace_claim_daily_attempts';
 export const MARKETPLACE_CLAIM_DAILY_MAX_KEY = 'loyalty.marketplace_claim_daily_max';
 export const MARKETPLACE_CLAIM_MONTHLY_CAP_KEY = 'loyalty.marketplace_claim_monthly_points_cap';
