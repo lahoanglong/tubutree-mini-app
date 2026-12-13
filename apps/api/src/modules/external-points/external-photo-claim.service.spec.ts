@@ -12,7 +12,7 @@ type Row = Record<string, unknown> & { id: string; code: string; phone: string; 
 type UserRow = { id: string; phone: string | null; role: string; zaloId: string | null; isBlocked: boolean; mergedIntoId: string | null; phoneVerifiedAt: Date | null; fullName: string; pointsMarketplaceBalance: number };
 
 /** Giả Prisma trong bộ nhớ, đủ cho luồng ảnh đơn: bảng external_photo_claims, users, sổ điểm, nhật ký; khoá advisory/FOR UPDATE là no-op. */
-function build(opts: { users?: UserRow[]; order?: boolean | { phone: string | null; phoneMask?: string | null }; autoClaim?: boolean; config?: Record<string, unknown> } = {}) {
+function build(opts: { users?: UserRow[]; order?: boolean | { phone: string | null; phoneMask?: string | null }; autoClaim?: boolean | { userId: string | null; orderPhone: string | null }; config?: Record<string, unknown> } = {}) {
   const now = new Date();
   const users: UserRow[] = opts.users ?? [
     { id: 'u1', phone: PHONE_A, role: 'CUSTOMER', zaloId: 'z1', isBlocked: false, mergedIntoId: null, phoneVerifiedAt: now, fullName: 'Khách', pointsMarketplaceBalance: 0 },
@@ -46,7 +46,7 @@ function build(opts: { users?: UserRow[]; order?: boolean | { phone: string | nu
     },
     externalOrder: { findFirst: jest.fn(async () => (opts.order ? { id: 'o1', trackingCodes: [CODE], marketplaceOrderSn: null, phone: null, phoneMask: null, ...(typeof opts.order === 'object' ? opts.order : {}) } : null) as unknown) },
     externalPointsClaim: {
-      findFirst: jest.fn(async () => (opts.autoClaim ? { id: 'c1' } : null)),
+      findFirst: jest.fn(async () => (opts.autoClaim ? { id: 'c1', userId: 'u2', orderPhone: '0987654321', ...(typeof opts.autoClaim === 'object' ? opts.autoClaim : {}) } : null)),
       findMany: jest.fn(async () => (opts.autoClaim ? [{ claimedCode: CODE }] : [])),
     },
     externalClaimEvent: { create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => (events.push(data), data)) },
@@ -138,24 +138,51 @@ describe('ExternalPhotoClaimService.submit', () => {
       expect(String(t.events[0]!.note)).toContain('đơn còn số để đối chiếu');
     });
 
-    it('cờ bật + đơn còn SĐT nhưng đã có claim tự động: không lưu, cùng lời nhận', async () => {
+    it('R68: cờ bật + đơn còn SĐT nhưng đã có claim tự động của số khác: lưu REVIEW ghi chú "đã tích tự động cho số khác", lời nhận giống mã chưa có', async () => {
+      const fake = build({ config: ON });
+      const fakeRes = await fake.svc.submitGuest({ ...input(), phone: PHONE_A });
       const t = build({ order: { phone: '0987654321' }, autoClaim: true, config: ON });
       const r = await t.svc.submitGuest({ ...input(), phone: PHONE_A });
-      expect(t.claims).toHaveLength(0);
-      expect(r.state).toBe('REVIEW');
+      expect(t.claims).toHaveLength(1);
+      expect(t.claims[0]).toMatchObject({ state: 'REVIEW', points: null, phone: PHONE_A, userId: 'u1' });
+      expect(String(t.events[0]!.note)).toContain('đơn đã được tích tự động cho số khác');
+      expect(String(t.events[0]!.note)).not.toContain('khách gõ sai');
+      expect(t.ledger).toHaveLength(0);
+      expect({ ...r, id: 'x' }).toEqual({ ...fakeRes, id: 'x' });
     });
 
-    it('cờ bật + đơn che hết SĐT nhưng đã có claim tự động: không lưu, cùng lời nhận', async () => {
+    it('R68: cờ bật + đơn che hết SĐT nhưng đã có claim tự động của số khác: lưu REVIEW kèm ghi chú, cùng lời nhận', async () => {
       const t = build({ order: { phone: null, phoneMask: null }, autoClaim: true, config: ON });
       const r = await t.svc.submitGuest({ ...input(), phone: PHONE_A });
-      expect(t.claims).toHaveLength(0);
+      expect(t.claims).toHaveLength(1);
+      expect(String(t.events[0]!.note)).toContain('đơn đã được tích tự động cho số khác');
       expect(r.state).toBe('REVIEW');
     });
 
-    it('cờ bật + mã chưa có + đã có claim tự động: không lưu, không báo ALREADY_CLAIMED (không lộ)', async () => {
+    it('R68: cờ bật + mã chưa có + đã có claim tự động: lưu REVIEW kèm ghi chú, không báo ALREADY_CLAIMED (không lộ)', async () => {
       const t = build({ autoClaim: true, config: ON });
       await expect(t.svc.submitGuest({ ...input(), phone: PHONE_A })).resolves.toMatchObject({ state: 'REVIEW' });
-      expect(t.claims).toHaveLength(0);
+      expect(t.claims).toHaveLength(1);
+      expect(String(t.events[0]!.note)).toContain('đơn đã được tích tự động cho số khác');
+    });
+
+    it('R68: claim tự động là của chính SĐT gõ (theo orderPhone hay thành viên của SĐT): không lưu gì, vẫn cùng lời nhận', async () => {
+      for (const holder of [{ userId: null, orderPhone: PHONE_A }, { userId: 'u1', orderPhone: null }]) {
+        const t = build({ order: { phone: '0987654321' }, autoClaim: holder, config: ON });
+        const r = await t.svc.submitGuest({ ...input(), phone: PHONE_A });
+        expect(t.claims).toHaveLength(0);
+        expect(t.events).toHaveLength(0);
+        expect(r).toMatchObject({ state: 'REVIEW', existing: false });
+        expect(r.message).toContain('Tubu Tree đã nhận ảnh đơn');
+      }
+    });
+
+    it('R68: sau khi lưu dòng "đã tích cho số khác", SĐT đó gửi lại thì nhận "đã nhận từ trước" như mọi mã khác', async () => {
+      const t = build({ order: { phone: '0987654321' }, autoClaim: true, config: ON });
+      await t.svc.submitGuest({ ...input(), phone: PHONE_A });
+      const again = await t.svc.submitGuest({ ...input(), phone: PHONE_A });
+      expect(again.existing).toBe(true);
+      expect(t.claims).toHaveLength(1);
     });
 
     it('cờ bật: trần ngày vẫn chặn trước khi nhìn đơn, mã thật hay giả đều gặp 429', async () => {
@@ -284,7 +311,7 @@ describe('ExternalPhotoClaimService.approve / reject', () => {
   it('đơn đã có claim tự động: chặn duyệt (AUTO_CLAIMED), không cộng hai lần', async () => {
     const t = build();
     const { id } = await t.svc.submitForUser('u1', input());
-    t.prisma.externalPointsClaim.findFirst.mockResolvedValue({ id: 'c1' });
+    t.prisma.externalPointsClaim.findFirst.mockResolvedValue({ id: 'c1', userId: 'u2', orderPhone: null });
     await expect(t.svc.approve('staff1', id, { points: 1_000 })).rejects.toMatchObject({ response: { code: 'AUTO_CLAIMED' } });
     expect(t.ledger).toHaveLength(0);
   });

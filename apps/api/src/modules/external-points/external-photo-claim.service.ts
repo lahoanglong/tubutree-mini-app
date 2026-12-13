@@ -175,10 +175,17 @@ export class ExternalPhotoClaimService {
           }
           let orderNote = '';
           if (maskedAware) {
-            // Đơn (hoặc mã) đã có claim tự động: không lưu gì, vẫn nhận như mã khác. Đơn còn số để so thì lưu REVIEW kèm ghi chú để nhân viên đối chiếu.
-            const taken = order ? await autoClaimOfOrder(tx, photoCodesOf(code, order), order.id) : await autoClaimOfCode(tx, code);
-            if (taken) return { id: decoyId(), state: 'REVIEW' as const, existing: false, stored: false };
-            if (order) orderNote = orderPhoneVisibleDigits(order) > 0 ? ', khách gõ sai SĐT, đơn còn số để đối chiếu' : ', đơn đã về hệ thống nhưng che hết SĐT';
+            // Đơn (hoặc mã) đã có claim tự động của người khác: vẫn lưu REVIEW kèm ghi chú (người nhận thật có thể bị người cầm số trên đơn tích
+            // trước), nhân viên đối chiếu; duyệt ảnh vẫn bị chặn tới khi claim tự động được xử lý. Claim đó của chính SĐT này thì không có gì để xem:
+            // không lưu. Mọi nhánh trả cùng một lời nhận. Đơn còn số để so thì lưu REVIEW kèm ghi chú để nhân viên đối chiếu.
+            const taken = order ? await autoClaimHolder(tx, photoCodesOf(code, order), order.id) : await autoClaimHolder(tx, [code], null);
+            if (taken) {
+              const member = await photoMemberForPhone(tx, phone);
+              if (taken.orderPhone === phone || (member !== null && taken.userId === member)) return { id: decoyId(), state: 'REVIEW' as const, existing: false, stored: false };
+              orderNote = PHOTO_AUTO_TAKEN_NOTE;
+            } else if (order) {
+              orderNote = orderPhoneVisibleDigits(order) > 0 ? ', khách gõ sai SĐT, đơn còn số để đối chiếu' : ', đơn đã về hệ thống nhưng che hết SĐT';
+            }
           }
           const ownerId = userId ?? (await photoMemberForPhone(tx, phone));
           const row = await tx.externalPhotoClaim.create({ data: { code, channel, userId: ownerId, phone, subject, photos, dayKey }, select: { id: true, state: true } });
@@ -449,6 +456,9 @@ export class ExternalPhotoClaimService {
   }
 }
 
+/** Ghi chú nhật ký khi ảnh gửi cho đơn đã được tích tự động cho SĐT khác (chỉ nhân viên thấy). */
+export const PHOTO_AUTO_TAKEN_NOTE = ', đơn đã được tích tự động cho số khác';
+
 /** Mã yêu cầu giả cùng dạng id thật (cuid 25 ký tự), trả khi không lưu gì: phản hồi không khác lượt có lưu. */
 function decoyId(): string {
   return `c${randomBytes(12).toString('hex')}`;
@@ -461,6 +471,14 @@ function noteOf(points: number, orderValue: number | null, staffNote?: string): 
 /** Claim tự động (đơn đã về Pancake) còn hiệu lực của mã này. */
 async function autoClaimOfCode(tx: Pick<Tx, 'externalPointsClaim'>, code: string): Promise<boolean> {
   return autoClaimOfOrder(tx, [code], null);
+}
+
+/** Người giữ claim tự động còn hiệu lực của các mã (hoặc của chính đơn): để biết ảnh gửi tới có phải của cùng người không. */
+async function autoClaimHolder(tx: Pick<Tx, 'externalPointsClaim'>, codes: string[], externalOrderId: string | null): Promise<{ userId: string | null; orderPhone: string | null } | null> {
+  return tx.externalPointsClaim.findFirst({
+    where: { state: { in: [...AUTO_TAKEN_STATES] }, OR: [{ claimedCode: { in: codes } }, ...(externalOrderId ? [{ externalOrderId }] : [])] },
+    select: { userId: true, orderPhone: true },
+  });
 }
 
 /** Claim tự động còn hiệu lực theo bất kỳ mã nào của đơn, hoặc theo chính đơn đó (claim tạo từ mã khác của cùng đơn). */
