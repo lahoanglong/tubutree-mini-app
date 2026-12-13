@@ -86,7 +86,7 @@ describe('LearnStorefrontLink', () => {
     state.ref = undefined;
     mounted = render(<LearnStorefrontLink referralCode="ctv123" />);
     const a = mounted.container.querySelector('a')!;
-    expect(a.textContent).toBe('Muốn có gian hàng như này? Tìm hiểu');
+    expect(a.textContent).toBe('Muốn có gian hàng như thế này? Tìm hiểu thêm');
     expect(a.getAttribute('href')).toBe('/ctv/gian-hang');
     // Như Mini (tubu-press tubu-hit-44): dòng cao bằng chữ phụ, vùng chạm 44px do ::after, không min-h-11 làm dòng cao 44px.
     expect(a.className).toMatch(/\btubu-hit-44\b/);

@@ -597,7 +597,7 @@ describe('/tai-khoan/diem-xanh — tubu-w21-02: đổi điểm trước khi hế
     expect(rewardsLinks(c)).toHaveLength(1);
     const link = ctaLink(c)!;
     expect(link.querySelector('[data-testid="loyalty-expiring-cta"]')!.textContent).toBe(CTA);
-    expect(link.textContent).toContain('Điểm sắp hết hạn là điểm thường: đổi quà dùng được ngay 1.500 điểm');
+    expect(link.textContent).toContain('Điểm sắp hết hạn là điểm thường. Hiện bạn đổi quà được 1.500 điểm');
     expect(link.className).toContain('min-h-11');
     expect(link.textContent).not.toContain('Đổi quà & mã giảm giá');
   });

@@ -213,7 +213,7 @@ export function commissionStatusNote(
   if (c.status === 'LOCKED') return commissionUnlockNote(c, formatDate);
   if (c.status === 'APPROVED' && validDate(c.approvedAt)) return `Đã chốt ngày ${formatDate(c.approvedAt)}`;
   if (c.status === 'PAID' && validDate(c.paidAt)) return `Đã trả ngày ${formatDate(c.paidAt)}`;
-  if (c.status === 'REJECTED') return 'Khoản này không được tính hoa hồng. Cần biết lý do, nhắn hỗ trợ';
+  if (c.status === 'REJECTED') return 'Khoản này không được tính hoa hồng. Cần biết lý do, bạn nhắn Tubu để được hỗ trợ nhé.';
   return null;
 }
 

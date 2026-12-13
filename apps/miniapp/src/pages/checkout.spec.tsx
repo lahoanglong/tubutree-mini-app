@@ -640,7 +640,7 @@ describe('CheckoutPage — Điểm Xanh hai lô và đơn 0đ (PD-3)', () => {
   });
 
   describe('dòng điểm từ đơn sàn (W43)', () => {
-    const line = (n: string) => `Gồm ${n} điểm từ đơn sàn, giảm ngay`;
+    const line = (n: string) => `Gồm ${n} điểm từ đơn mua trên sàn, giảm ngay`;
 
     // 100.000đ hàng, trần 20%: 30.000 điểm sàn + 50.000 điểm quy đổi. Máy chủ tiêu lô sàn trước nhưng lô sàn chung trần 20% với lô thường,
     // nên chỉ 20.000 điểm sàn được dùng (pointsMax 70.000 gồm 50.000 điểm quy đổi không trần).
@@ -672,14 +672,14 @@ describe('CheckoutPage — Điểm Xanh hai lô và đơn 0đ (PD-3)', () => {
       mocks.checkoutQuote.mockResolvedValue({ ...oldApi, pointsUsed: 0, pointsDiscount: 0 });
       renderPage();
       await pointsSwitch();
-      expect(within(await openPointsInfo()).queryByText(/từ đơn sàn, giảm ngay/)).toBeNull();
+      expect(within(await openPointsInfo()).queryByText(/từ đơn mua trên sàn, giảm ngay/)).toBeNull();
     });
 
     it('không có lô sàn: không có dòng nhắc', async () => {
       mocks.getLoyalty.mockResolvedValue({ pointsBalance: 120, lockedPoints: 0, redeemablePoints: 120 });
       renderPage();
       await pointsSwitch('Dùng 120 Điểm Xanh (-120đ)');
-      expect(within(await openPointsInfo()).queryByText(/từ đơn sàn, giảm ngay/)).toBeNull();
+      expect(within(await openPointsInfo()).queryByText(/từ đơn mua trên sàn, giảm ngay/)).toBeNull();
     });
   });
 
@@ -1906,7 +1906,7 @@ describe('CheckoutPage — Đổi rác kèm đơn và quà 0đ (W168)', () => {
     const sheet = await openSheet();
     expect(await within(sheet).findByText('Vỏ chai')).toBeInTheDocument();
     expect(within(sheet).getByText('1 chai = 1.000 điểm')).toBeInTheDocument();
-    const note = 'Pin cũ cần xử lý an toàn riêng nên hiện chỉ nhận tại điểm thu gom hoặc lấy tận nơi khu vực TP.HCM';
+    const note = 'Pin cũ cần xử lý an toàn riêng nên hiện chỉ nhận tại điểm thu gom hoặc lấy tận nơi ở khu vực TP.HCM';
     expect(within(sheet).getAllByText(note)).toHaveLength(1);
     expect(sheet.querySelector('[data-blocked="true"]')).not.toBeNull();
     expect(within(sheet).getByRole('progressbar', { name: 'Dự kiến 0 / 3.000 điểm' })).toBeInTheDocument();
@@ -2968,8 +2968,8 @@ describe('CheckoutPage — gửi lỗi mạng (hk)', () => {
     renderPage();
     await placeOrderClick();
     const retry = await screen.findByText('Thử lại · 70.000đ');
-    const status = screen.getAllByRole('status').find((el) => el.textContent?.includes('Chưa rõ đơn đã ghi nhận chưa'));
-    expect(status).toHaveTextContent('Chưa rõ đơn đã ghi nhận chưa. Bấm Thử lại, Tubu sẽ không tạo đơn trùng.');
+    const status = screen.getAllByRole('status').find((el) => el.textContent?.includes('Tubu chưa chắc đơn đã được ghi nhận'));
+    expect(status).toHaveTextContent('Tubu chưa chắc đơn đã được ghi nhận. Bạn bấm Thử lại, Tubu sẽ không tạo đơn trùng.');
     expect(screen.queryByText(/Đặt hàng · /)).not.toBeInTheDocument();
     await waitFor(() => expect(retry.closest('button')).not.toBeDisabled());
     fireEvent.click(retry);
@@ -2979,13 +2979,13 @@ describe('CheckoutPage — gửi lỗi mạng (hk)', () => {
     expect(await screen.findByTestId('order-success')).toBeInTheDocument();
   });
 
-  it('lỗi 4xx của máy chủ: nút vẫn là "Đặt hàng · tổng", không có câu "Chưa rõ đơn đã ghi nhận chưa"', async () => {
+  it('lỗi 4xx của máy chủ: nút vẫn là "Đặt hàng · tổng", không có câu "Tubu chưa chắc đơn đã được ghi nhận"', async () => {
     mocks.placeOrder.mockRejectedValue(new HttpError('Bad Request', 'ERR_BAD_REQUEST', { status: 400, data: { statusCode: 400, message: 'Mã giảm giá đã hết hạn.' } }));
     renderPage();
     await placeOrderClick();
     await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalled());
     expect(screen.getByText(/Đặt hàng · /)).toBeInTheDocument();
-    expect(screen.queryByText(/Chưa rõ đơn đã ghi nhận chưa/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tubu chưa chắc đơn đã được ghi nhận/)).not.toBeInTheDocument();
   });
 
   it('khối báo cố định theo tên nút: nói Bấm Thử lại, không còn "Bấm Đặt hàng lần nữa để thử lại"', async () => {

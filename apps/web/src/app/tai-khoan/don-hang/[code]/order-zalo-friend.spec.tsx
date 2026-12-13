@@ -57,7 +57,7 @@ const ORDER = {
   trackingLink: null,
   items: [{ productName: 'Dầu gội bồ kết', variationName: '500ml', unitPrice: 150000, quantity: 2, total: 300000, thumbnail: null }],
 };
-const FRIEND = 'Nhận Bill & theo dõi đơn TB-9 miễn phí qua Zalo Tubu Tree';
+const FRIEND = 'Nhận tin và theo dõi đơn TB-9 miễn phí qua Zalo Tubu Tree';
 
 let mounted: Rendered[] = [];
 const mount = async (order: Record<string, unknown>) => {

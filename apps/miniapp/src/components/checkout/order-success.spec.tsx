@@ -418,7 +418,7 @@ describe('OrderSuccess — lời mời kết bạn Zalo (wave tubu-mss-consent-u
     mocks.getPublicConfig.mockResolvedValue({ ...CONFIG, orderZaloEnabled: true, tubuZaloPhone: '0899149229' });
     renderSuccess({ order: { ...ORDER, orderZaloConsent: true } as unknown as OrderDTO });
     const open = await screen.findByRole('button', { name: 'Mở Zalo Tubu Tree' });
-    expect(screen.getByText('Nhận Bill & theo dõi đơn TUBU-COD-12345 miễn phí qua Zalo Tubu Tree')).toBeInTheDocument();
+    expect(screen.getByText('Nhận tin và theo dõi đơn TUBU-COD-12345 miễn phí qua Zalo Tubu Tree')).toBeInTheDocument();
     const track = screen.getByRole('button', { name: 'Theo dõi đơn' });
     expect(track.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

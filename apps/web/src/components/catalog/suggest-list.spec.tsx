@@ -63,7 +63,7 @@ describe('SuggestList: didYouMean (chịu gõ sai)', () => {
   it('có cụm sửa: một dòng "Đang hiện kết quả cho …" nằm trong nhóm Sản phẩm', () => {
     const c = mount('hạt điều');
     const note = c.querySelector('[data-testid="suggest-did-you-mean"]');
-    expect(note?.textContent).toBe('Đang hiện kết quả cho "hạt điều"');
+    expect(note?.textContent).toBe('Đang hiện kết quả cho “hạt điều”');
     expect(note?.closest('[role="group"]')?.getAttribute('aria-label')).toBe('Sản phẩm');
   });
 

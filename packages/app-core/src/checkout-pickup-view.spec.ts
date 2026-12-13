@@ -75,7 +75,7 @@ describe('pickupItemList', () => {
     expect(v.rows.map((r) => r.id)).toEqual(['b', 'p']);
     expect(v.rows[0]).toMatchObject({ detail: '10 chai = 100 điểm', blocked: false, qty: 20 });
     expect(v.rows[1]).toMatchObject({ blocked: true, qty: 0 });
-    expect(v.blockedNote).toBe('Pin cũ cần xử lý an toàn riêng nên hiện chỉ nhận tại điểm thu gom hoặc lấy tận nơi khu vực TP.HCM');
+    expect(v.blockedNote).toBe('Pin cũ cần xử lý an toàn riêng nên hiện chỉ nhận tại điểm thu gom hoặc lấy tận nơi ở khu vực TP.HCM');
   });
 
   it('không món nào bị chặn thì không có câu giải thích', () => {

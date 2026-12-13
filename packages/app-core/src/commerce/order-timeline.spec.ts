@@ -251,7 +251,7 @@ describe('dòng thời gian một khối (buildOrderJourney)', () => {
       },
       { now: NOW },
     );
-    expect(j.steps.map((s) => s.notice)).toEqual(['Đã báo qua Zalo · 14:02 05/11', null, 'Đã báo qua ZNS · 10:05 06/11', null]);
+    expect(j.steps.map((s) => s.notice)).toEqual(['Đã báo qua Zalo · 14:02 05/11', null, 'Đã báo qua Zalo · 10:05 06/11', null]);
   });
 
   it('notices từ API: bỏ dòng có kênh lạ, giờ hỏng, sự kiện không có bước hay trường nội bộ thay kênh; API cũ không trả thì không có dòng', () => {

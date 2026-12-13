@@ -392,7 +392,7 @@ test.describe('Đặt hàng không đăng nhập trên web, cờ bật', () => {
     // Trang theo dõi: máy chủ báo zaloFriendCard thì có thẻ mời kết bạn Zalo Tubu Tree (link zalo.me, câu có mã đơn).
     const friend = page.getByTestId('guest-order-zalo-friend');
     await expect(friend).toBeVisible({ timeout: 15_000 });
-    await expect(friend).toContainText(`Nhận Bill & theo dõi đơn ${CODE} miễn phí qua Zalo Tubu Tree`);
+    await expect(friend).toContainText(`Nhận tin và theo dõi đơn ${CODE} miễn phí qua Zalo Tubu Tree`);
     await expect(friend.locator('a[href="https://zalo.me/0899149229"]')).toHaveCount(1);
     await expect(friend.getByTestId('order-zalo-friend-qr')).toBeVisible({ visible: !mobile });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

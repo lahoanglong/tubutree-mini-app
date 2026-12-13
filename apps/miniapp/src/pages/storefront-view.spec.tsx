@@ -225,13 +225,13 @@ describe('StorefrontViewPage — nhãn tin cậy, nút đáy và trạng thái r
   it('khách xem gian hàng CTV của người khác: cuối trang có dòng chữ nhỏ "Tìm hiểu" dẫn tới /storefront (không còn thẻ nặng); chủ gian hàng thì không', async () => {
     mocks.getPublicStorefront.mockResolvedValue(storefront(withItems));
     const view = renderPage('abcd1234');
-    fireEvent.click(await screen.findByRole('button', { name: 'Muốn có gian hàng như này? Tìm hiểu' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Muốn có gian hàng như thế này? Tìm hiểu thêm' }));
     expect(mocks.navigate).toHaveBeenCalledWith('/storefront');
     view.unmount();
     useAuthStore.setState({ user: { id: 'u1', role: 'AFFILIATE', referralCode: 'ABCD1234' } as never });
     renderPage('abcd1234');
     await screen.findByRole('button', { name: 'Chia sẻ gian hàng' });
-    expect(screen.queryByRole('button', { name: 'Muốn có gian hàng như này? Tìm hiểu' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Muốn có gian hàng như thế này? Tìm hiểu thêm' })).not.toBeInTheDocument();
   });
 
   it('người khác đăng nhập (mã khác): vẫn là khách', async () => {

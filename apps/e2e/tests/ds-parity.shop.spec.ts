@@ -305,7 +305,7 @@ test.describe('ds-parity: thanh toán 375px, ghi chú, VAT, câu đồng ý, Đi
 test.describe('ds-parity: thanh toán 375px, dòng điểm từ đơn sàn (W43)', () => {
   // 6 chữ số là số dài nhất câu chữ được tính cho (budget checkout.pointsOrderOnly): vẫn phải vừa một dòng ở 375.
   const MARKET = 999_999;
-  const LINE = 'Gồm 999.999 điểm từ đơn sàn, giảm ngay';
+  const LINE = 'Gồm 999.999 điểm từ đơn mua trên sàn, giảm ngay';
 
   test('có điểm từ đơn sàn: một dòng trong tấm ⓘ "Cách dùng Điểm Xanh" (w47-01: ghi chú điểm rời hàng Điểm Xanh vào tấm)', async ({ page, api }, testInfo) => {
     const side = sideOf(testInfo.project.name);

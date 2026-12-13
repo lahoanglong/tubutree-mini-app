@@ -1,5 +1,5 @@
 /** Câu hiện khi khách đã tick đồng ý nhưng admin vừa đổi phiên bản thể lệ. */
-export const WASTE_RULES_UPDATED_NOTE = 'Thể lệ vừa được cập nhật. Bạn đọc lại Thể lệ rồi tick đồng ý lại nhé';
+export const WASTE_RULES_UPDATED_NOTE = 'Thể lệ vừa được cập nhật. Bạn đọc lại Thể lệ rồi chọn đồng ý lại nhé.';
 
 /**
  * Ô đồng ý còn hiệu lực không. `ack` là phiên bản thể lệ lúc khách tick (có thể đã giữ qua màn Thể lệ), `current` là phiên bản

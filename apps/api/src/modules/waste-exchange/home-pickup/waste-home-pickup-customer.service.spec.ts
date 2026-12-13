@@ -170,7 +170,7 @@ describe('WasteHomePickupCustomerService.quote', () => {
     hold.evaluate.mockResolvedValue({ result: { estimatedPoints: 4000 }, blocks: [{ code: 'ITEM_DROPOFF_ONLY' }], messages: [WASTE_MESSAGES.HAZARDOUS_HCM_ONLY] });
     const q = await svc.quote('u1', { ...body, lines: [{ itemId: 'wi-battery', declaredQty: 10 }] });
     expect(hold.evaluate.mock.calls[0]![1]).toMatchObject({ method: 'HOME_PICKUP', pickupProvince: 'Tỉnh Đồng Nai', path: 'CREATE' });
-    expect(q.blocked).toBe('Pin cũ cần xử lý an toàn riêng nên hiện chỉ nhận tại điểm thu gom hoặc lấy tận nơi khu vực TP.HCM');
+    expect(q.blocked).toBe('Pin cũ cần xử lý an toàn riêng nên hiện chỉ nhận tại điểm thu gom hoặc lấy tận nơi ở khu vực TP.HCM');
   });
 
   it('địa chỉ Gomdon không nhận diện: addressOk false kèm câu của Gomdon, vẫn báo phí', async () => {

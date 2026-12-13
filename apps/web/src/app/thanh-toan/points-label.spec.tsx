@@ -161,7 +161,7 @@ describe('/thanh-toan — nhãn dùng Điểm Xanh', () => {
       pointsBalance: 0, redeemablePoints: 0, pointsConvertedBalance: 50_000, redeemableConvertedPoints: 50_000,
       pointsMarketplaceBalance: 30_000, redeemableMarketplacePoints: 30_000, pointsMax: 70_000, pointsMaxMarketplace: 20_000, pointsPartnerNote: null,
     };
-    const line = (n: string) => `Gồm ${n} điểm từ đơn sàn, giảm ngay`;
+    const line = (n: string) => `Gồm ${n} điểm từ đơn mua trên sàn, giảm ngay`;
 
     it('chưa bật: số máy chủ kẹp (20.000), không phải số dư lô sàn (30.000); bật xong: số máy chủ trừ từ lô sàn', async () => {
       calls.extra = { ...MARKET, pointsUsedMarketplace: 20_000 };

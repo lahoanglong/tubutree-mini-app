@@ -139,7 +139,7 @@ describe('trang gian hàng /s/[slug] — gian hàng mẫu và lối mở gian h�
   it('gian hàng CTV của người khác: khách thấy một dòng chữ phụ "Tìm hiểu" như Mini App, không còn thẻ + nút Mở gian hàng; link dẫn tới /ctv/gian-hang, vùng chạm 44px', async () => {
     const box = await html();
     const link = box.querySelector('[data-testid="learn-storefront"] a')!;
-    expect(link.textContent).toBe('Muốn có gian hàng như này? Tìm hiểu');
+    expect(link.textContent).toBe('Muốn có gian hàng như thế này? Tìm hiểu thêm');
     expect(link.getAttribute('href')).toBe('/ctv/gian-hang');
     expect(link.className).toContain('tubu-hit-44');
     expect(link.querySelector('svg')).not.toBeNull();

@@ -445,7 +445,7 @@ export default function NotificationsPage() {
             {shown.length === 0 && (
               <div role="status" data-notification-group-empty>
                 <Text variant="body-sm" tone="secondary" as="div" style={{ textAlign: 'center', padding: 'var(--space-stack-lg) var(--space-gutter)' }}>
-                  Chưa có thông báo nào trong nhóm này{notifQ.hasNextPage ? ' trong các tin đã tải. Bấm «Xem thêm» để tìm tin cũ hơn' : ''}.
+                  Chưa có thông báo nào trong nhóm này{notifQ.hasNextPage ? ' trong các tin đã tải. Bấm “Xem thêm” để tìm tin cũ hơn' : ''}.
                 </Text>
               </div>
             )}

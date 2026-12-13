@@ -192,7 +192,7 @@ describe('/thanh-toan — hàng Điểm Xanh một dòng (w47-01)', () => {
     expect(c.querySelector('[data-points-note="marketplace"]')).toBeNull();
     const info = await openInfo(c);
     const notes = [...info.querySelectorAll<HTMLElement>('[data-points-note="marketplace"]')];
-    expect(notes.map((n) => n.textContent)).toEqual(['Gồm 1.250 điểm từ đơn sàn, giảm ngay']);
+    expect(notes.map((n) => n.textContent)).toEqual(['Gồm 1.250 điểm từ đơn mua trên sàn, giảm ngay']);
   });
 
   it('W43: không có điểm từ đơn sàn → không có dòng nhắc', async () => {

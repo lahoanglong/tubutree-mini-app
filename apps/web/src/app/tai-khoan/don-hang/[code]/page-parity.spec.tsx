@@ -288,7 +288,7 @@ describe('chi tiết đơn web — hoá đơn VAT', () => {
     mounted = [];
     mocks.order = { ...ORDER, invoiceStatus: 'FAILED' };
     ({ container } = await mount());
-    expect(invoiceBlock(container)!.textContent).toContain('Phát hành lỗi. Liên hệ Tubu để được hỗ trợ.');
+    expect(invoiceBlock(container)!.textContent).toContain('Chưa xuất được hoá đơn. Bạn liên hệ Tubu để được hỗ trợ nhé.');
   });
 
   it('không yêu cầu hoá đơn hoặc URL không phải http(s): không khối, không link', async () => {

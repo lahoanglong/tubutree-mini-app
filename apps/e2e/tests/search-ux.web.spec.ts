@@ -120,7 +120,7 @@ test.describe('Tìm kiếm web — 1440', () => {
     await refetchStale(page, api, 'GET', '/products');
     const box = page.getByRole('combobox', { name: 'Tìm sản phẩm' });
     await box.fill('tui vaj');
-    await expect(page.getByRole('listbox').getByRole('group', { name: 'Đang hiện kết quả cho "túi vải"' })).toBeVisible();
+    await expect(page.getByRole('listbox').getByRole('group', { name: 'Đang hiện kết quả cho “túi vải”' })).toBeVisible();
   });
 
   test('cột lọc dính khi cuộn, không cao quá khung nhìn và tự cuộn bên trong', async ({ page, api }) => {

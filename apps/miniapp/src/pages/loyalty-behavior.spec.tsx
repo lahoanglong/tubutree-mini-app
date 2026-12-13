@@ -455,7 +455,7 @@ describe('LoyaltyPage — tubu-w21-02: đổi điểm trước khi hết hạn, 
       return el!;
     });
     expect(screen.getByTestId('loyalty-expiring-cta')).toHaveTextContent(CTA);
-    expect(row).toHaveTextContent('Điểm sắp hết hạn là điểm thường: đổi quà dùng được ngay 1.000 điểm');
+    expect(row).toHaveTextContent('Điểm sắp hết hạn là điểm thường. Hiện bạn đổi quà được 1.000 điểm');
     expect(screen.queryByText('Đổi quà & mã giảm giá')).toBeNull();
     fireEvent.click(row);
     expect(mocks.navigate).toHaveBeenLastCalledWith('/offers?tab=rewards');

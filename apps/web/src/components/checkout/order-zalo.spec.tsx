@@ -109,7 +109,7 @@ describe('OrderZaloDetail (web)', () => {
 
   it('U4 lời mời kết bạn: câu "Nhận Bill…" có mã đơn, link zalo.me; khối QR chỉ hiện từ md (hidden md:flex), điện thoại không vẽ QR', async () => {
     const root = await mountDetail({ ...ORDER, orderZaloConsent: true, orderZaloAvailable: false, orderZaloOn: true });
-    expect(root.textContent).toContain('Nhận Bill & theo dõi đơn TT001 miễn phí qua Zalo Tubu Tree');
+    expect(root.textContent).toContain('Nhận tin và theo dõi đơn TT001 miễn phí qua Zalo Tubu Tree');
     expect(root.querySelector('a[href="https://zalo.me/0899149229"]')).not.toBeNull();
     const qr = root.querySelector('[data-testid="order-zalo-friend-qr"]');
     expect(qr).not.toBeNull();

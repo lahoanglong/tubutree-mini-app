@@ -277,7 +277,7 @@ export const SHOP_COPY: Record<string, string> = {
   'coupon.pickShortAria': 'Chưa đủ điều kiện dùng mã {code}',
   'coupon.pickBlockedAria': 'Không áp dụng mã {code}',
   'coupon.saveOrder': 'Giảm {amount} cho đơn này',
-  'coupon.saveOrderCapped': 'Giảm {amount}: mã và Điểm Xanh có chung một trần (mã cho đơn này {from})',
+  'coupon.saveOrderCapped': 'Giảm {amount}. Mã và Điểm Xanh chung một mức giảm tối đa (mã này giảm được {from})',
   'coupon.saveShip': 'Miễn phí giao hàng {amount} cho đơn này',
   'coupon.shipAlreadyFree': 'Đơn này đã miễn phí giao hàng',
   'coupon.minOrderBase': 'Đơn tối thiểu {min} không tính hàng Giờ vàng và phần giảm combo',
@@ -459,19 +459,19 @@ export const SHOP_COPY: Record<string, string> = {
   'checkout.selectionLostHeading': 'Món bạn chọn không còn trong giỏ',
   'checkout.selectionLostBody': 'Có thể bạn đã bỏ món đó ở nơi khác. Về giỏ để chọn lại nhé.',
   'checkout.retryWith': 'Thử lại · {price}',
-  'checkout.retryNote': 'Chưa rõ đơn đã ghi nhận chưa. Bấm Thử lại, Tubu sẽ không tạo đơn trùng.',
+  'checkout.retryNote': 'Tubu chưa chắc đơn đã được ghi nhận. Bạn bấm Thử lại, Tubu sẽ không tạo đơn trùng.',
   'checkout.fixLinesHint': 'Sửa sản phẩm đang báo lỗi để đặt tiếp.',
   'checkout.taxCodeInvalid': 'Mã số thuế gồm 10 số (chi nhánh thêm -3 số) hoặc 12 số.',
   'checkout.pointsNone': 'Tích điểm từ đơn đầu tiên nhé',
   // Dòng chú thích trong ô Điểm Xanh màn thanh toán (W43): phần điểm từ đơn sàn trong số đang đề nghị, n đã nhóm nghìn.
-  'checkout.pointsOrderOnly': 'Gồm {n} điểm từ đơn sàn, giảm ngay',
+  'checkout.pointsOrderOnly': 'Gồm {n} điểm từ đơn mua trên sàn, giảm ngay',
   // Hàng Điểm Xanh một dòng có công tắc (w47-01); các lưu ý trần/đối tác/quy đổi nằm trong tấm "Cách dùng Điểm Xanh".
   'checkout.pointsToggle': 'Dùng {n} Điểm Xanh (-{amount})',
   'checkout.pointsToggleNoAmount': 'Dùng {n} Điểm Xanh',
   'checkout.pointsTitle': 'Điểm Xanh',
   'checkout.pointsInfo': 'Cách dùng Điểm Xanh',
   'checkout.pointsInfoDone': 'Đã hiểu',
-  'checkout.pointsInfoBody': 'Mỗi điểm giảm {rate} tiền hàng. Số điểm dùng được tuỳ giá trị đơn, Tubu tính lại khi bạn đổi giỏ hay địa chỉ.',
+  'checkout.pointsInfoBody': 'Mỗi điểm trừ {rate} vào tiền hàng. Số điểm dùng được tuỳ giá trị đơn, Tubu tính lại khi bạn đổi giỏ hay địa chỉ.',
   // Một dòng đồng ý điều khoản cạnh nút Đặt hàng; chạm mở tấm năm chính sách.
   'checkout.consentLine': 'Đặt đơn nghĩa là bạn đồng ý Điều khoản & Chính sách',
   'checkout.consentSheet': 'Điều khoản & Chính sách',
@@ -502,7 +502,7 @@ export const SHOP_COPY: Record<string, string> = {
   'checkout.pickup.existing': 'Phiếu {code} · {items} · {points} điểm',
   'checkout.pickup.change': 'Đổi món',
   'checkout.pickup.itemPoints': '{n} {unit} = {points} điểm',
-  'checkout.pickup.blockedBattery': 'Pin cũ cần xử lý an toàn riêng nên hiện chỉ nhận tại điểm thu gom hoặc lấy tận nơi khu vực TP.HCM',
+  'checkout.pickup.blockedBattery': 'Pin cũ cần xử lý an toàn riêng nên hiện chỉ nhận tại điểm thu gom hoặc lấy tận nơi ở khu vực TP.HCM',
   'checkout.pickup.progress': 'Dự kiến {points} / {min} điểm',
   'checkout.pickup.kgTitle': 'Số kg gửi lại',
   'checkout.pickup.kgChip': '{n} kg',
@@ -534,7 +534,7 @@ export const SHOP_COPY: Record<string, string> = {
   'checkout.orderZalo.recipientToggle': 'Gửi thêm thông báo giao hàng (không kèm giá) cho số người nhận',
   'settings.orderZalo': 'Hành trình đơn hàng qua Zalo',
   // Lời mời kết bạn Zalo Tubu Tree ở màn đặt xong, chi tiết đơn và trang theo dõi đơn vãng lai /don (chỉ đơn có đồng ý, khách chưa là bạn Zalo).
-  'order.zaloFriend.body': 'Nhận Bill & theo dõi đơn {code} miễn phí qua Zalo Tubu Tree',
+  'order.zaloFriend.body': 'Nhận tin và theo dõi đơn {code} miễn phí qua Zalo Tubu Tree',
   'order.zaloFriend.cta': 'Mở Zalo Tubu Tree',
   // Chỉ web từ md trở lên: mã QR cạnh nút, khách quét bằng Zalo trên điện thoại.
   'order.zaloFriend.blocked': 'Chưa mở được Zalo. Tìm số {phone} trên Zalo để kết bạn.',
@@ -548,7 +548,7 @@ export const SHOP_COPY: Record<string, string> = {
   'order.zaloDetail.done': 'Đã bật thông báo Zalo cho đơn này',
   // Một dòng thời gian ở chi tiết đơn (cờ orders.timeline_v2_enabled, commerce/order-timeline.ts `buildOrderJourney`).
   'order.journey.noticeZalo': 'Đã báo qua Zalo · {time}',
-  'order.journey.noticeZns': 'Đã báo qua ZNS · {time}',
+  'order.journey.noticeZns': 'Đã báo qua Zalo · {time}',
   'order.journey.stale': 'Đang chờ hãng vận chuyển cập nhật',
   'order.journey.eventsAll': 'Xem đủ {n} mốc vận chuyển',
   'order.journey.inviteLead': 'Thích Tubu Tree?',
@@ -622,7 +622,7 @@ export const SHOP_COPY: Record<string, string> = {
   'browse.brandSpoken': '{name}, xem thương hiệu',
   'browse.chipsLabel': 'Danh mục con',
   // Tìm kiếm (wave tubu-w2-05): kết quả gần đúng, kết quả rỗng có lối đi tiếp, cụm tìm phổ biến, gỡ mọi bộ lọc.
-  'search.showingFor': 'Đang hiện kết quả cho "{q}"',
+  'search.showingFor': 'Đang hiện kết quả cho “{q}”',
   'search.didYouMean': 'Ý bạn là "{q}"?',
   'search.popular': 'Tìm phổ biến',
   'search.nearCategories': 'Thử danh mục',
@@ -652,7 +652,7 @@ export const SHOP_COPY: Record<string, string> = {
   'shop.noteLess': 'Thu gọn',
   'shop.readStory': 'Đọc câu chuyện',
   'shop.loginForCombo': 'Đăng nhập để thêm combo vào giỏ nhé',
-  'shop.learnStore': 'Muốn có gian hàng như này? Tìm hiểu',
+  'shop.learnStore': 'Muốn có gian hàng như thế này? Tìm hiểu thêm',
   'shop.tierBadge': 'CTV {name}',
   'shop.tierHint': 'Huy hiệu chưa tải',
   'shop.tierHintNext': 'Huy hiệu từ bậc {name}',
@@ -709,8 +709,8 @@ export const SHOP_COPY: Record<string, string> = {
   'invite.shareTitle': 'Tubu Tree: trồng cây, nhận quà',
   'invite.shareText': 'Sống xanh cùng mình nhé, vào Tubu Tree bằng link này: {url}',
   // Trang đích của link mời và tiến độ mời (cờ referral.share_card_enabled). Không nêu tên, ảnh hay số của người mời.
-  'invite.progress': '{a} bạn nhận mã · {b} bạn mua đơn đầu · {c} bạn đủ điều kiện, bạn nhận {points} Điểm Xanh',
-  'invite.progressNoPoints': '{a} bạn nhận mã · {b} bạn mua đơn đầu',
+  'invite.progress': '{a} người nhận mã · {b} người mua đơn đầu · {c} người đủ điều kiện, bạn nhận {points} Điểm Xanh',
+  'invite.progressNoPoints': '{a} người nhận mã · {b} người mua đơn đầu',
   // Hộp Xanh ở giỏ và thanh toán (chữ chỉ có ở web nằm ở GREEN_BOX_WEB_COPY của commerce/green-box.ts). Bậc và % đọc từ máy chủ, không gõ cứng.
   'greenBox.name': 'Hộp Xanh',
   'greenBox.cartHint': 'Thêm {n} món nữa giảm {pct}% Hộp Xanh',
@@ -899,7 +899,7 @@ export const SHOP_COPY: Record<string, string> = {
   // Điểm thường còn ≤ 30 ngày là hết hạn (`expiringPointsNote().urgent`): một lối thẳng sang tab Đổi quà ngay dưới dòng báo hạn. Chỗ dùng: trang Điểm Xanh
   // (Mini `pages/loyalty.tsx`, web `tai-khoan/diem-xanh/page.tsx`) qua `expiringRedeemCta` của loyalty-page.ts.
   'loyalty.expiringCta': 'Đổi điểm ngay trước khi hết hạn →',
-  'loyalty.expiringRedeemable': 'Điểm sắp hết hạn là điểm thường: đổi quà dùng được ngay {n} điểm',
+  'loyalty.expiringRedeemable': 'Điểm sắp hết hạn là điểm thường. Hiện bạn đổi quà được {n} điểm',
   // Thẻ thành viên số (sheet mã QR): mã thành viên không đổi theo thời gian nên ảnh chụp màn hình quét được khi máy mất mạng ở quầy.
   'loyalty.cardOfflineHint': 'Mất mạng ở quầy? Chụp sẵn thẻ này, mã không đổi nên vẫn quét được.',
   // Đánh giá có nguồn sàn TMĐT & dải ảnh từ khách đã mua (W85).

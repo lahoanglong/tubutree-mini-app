@@ -59,7 +59,7 @@ describe('WasteHoldService, warehouse-only items', () => {
 describe('WasteHoldService, pin (hazardous = xử lý riêng, chỉ mang tới điểm)', () => {
   const pin = { ...battery, status: 'ACTIVE', unitsPerPoint: 10, pointsPerGroup: 1_000, dailyCapQty: 20, monthlyCapQty: 50 };
   const pinLines = (declaredQty: number) => [{ itemId: 'pin', declaredQty }];
-  const SHIP_REFUSED = 'Pin cũ cần xử lý an toàn riêng nên hiện chỉ nhận tại điểm thu gom hoặc lấy tận nơi khu vực TP.HCM';
+  const SHIP_REFUSED = 'Pin cũ cần xử lý an toàn riêng nên hiện chỉ nhận tại điểm thu gom hoặc lấy tận nơi ở khu vực TP.HCM';
   const HCM = 'Thành phố Hồ Chí Minh';
 
   it('DROP_OFF tới điểm có nhận pin: 25 viên = 2 nhóm = 2.000 điểm', async () => {

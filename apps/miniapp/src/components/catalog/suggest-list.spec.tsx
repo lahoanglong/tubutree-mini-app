@@ -38,7 +38,7 @@ describe('SuggestList', () => {
     renderList({ draft: 'nuoc rua chen', products: PRODUCTS, didYouMean: 'nước rửa chén' });
     const group = within(screen.getByRole('group', { name: 'Sản phẩm' }));
     const note = screen.getByTestId('suggest-did-you-mean');
-    expect(note.textContent).toBe('Đang hiện kết quả cho "nước rửa chén"');
+    expect(note.textContent).toBe('Đang hiện kết quả cho “nước rửa chén”');
     expect(group.getAllByRole('button')).toHaveLength(PRODUCTS.length);
     expect(note.compareDocumentPosition(group.getAllByRole('button')[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

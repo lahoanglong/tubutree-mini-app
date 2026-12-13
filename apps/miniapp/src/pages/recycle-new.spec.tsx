@@ -699,7 +699,7 @@ describe('khai món nhanh và báo trước (B-35/B-36/B-82)', () => {
     renderPage();
     const box = await screen.findByRole('checkbox', { name: /Tôi đồng ý với Thể lệ/ });
     await waitFor(() => expect(box).not.toBeChecked());
-    expect(screen.getByText('Thể lệ vừa được cập nhật. Bạn đọc lại Thể lệ rồi tick đồng ý lại nhé')).toBeInTheDocument();
+    expect(screen.getByText('Thể lệ vừa được cập nhật. Bạn đọc lại Thể lệ rồi chọn đồng ý lại nhé.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tạo yêu cầu' })).toBeDisabled();
     fireEvent.click(box);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Tạo yêu cầu' })).toBeEnabled());

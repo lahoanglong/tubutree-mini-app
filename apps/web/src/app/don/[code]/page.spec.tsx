@@ -90,14 +90,14 @@ describe('/don/[code] theo dõi đơn không đăng nhập', () => {
     const on = (await mount()).container;
     const card = on.querySelector('[data-testid="guest-order-zalo-friend"]');
     expect(card).not.toBeNull();
-    expect(card!.textContent).toContain('Nhận Bill & theo dõi đơn TB777 miễn phí qua Zalo Tubu Tree');
+    expect(card!.textContent).toContain('Nhận tin và theo dõi đơn TB777 miễn phí qua Zalo Tubu Tree');
     expect(card!.querySelector('a[href="https://zalo.me/0899149229"]')).not.toBeNull();
     mounted.forEach((x) => x.unmount());
     mounted = [];
     m.track.mockResolvedValue(ORDER);
     const off = (await mount()).container;
     expect(off.querySelector('[data-testid="guest-order-zalo-friend"]')).toBeNull();
-    expect(off.textContent).not.toContain('Nhận Bill & theo dõi đơn');
+    expect(off.textContent).not.toContain('Nhận tin và theo dõi đơn');
   });
 
   it('metadata: noindex và no-referrer ở chính layout của app/don', () => {
