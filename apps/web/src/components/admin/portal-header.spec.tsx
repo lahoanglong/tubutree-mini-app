@@ -7,7 +7,7 @@ import { headingLevels } from '@/test-utils/a11y';
 
 const mocks = vi.hoisted(() => ({
   pathname: '/admin',
-  auth: { user: { fullName: 'Nguyễn Văn An' } as { fullName: string } | null, status: 'authenticated', logout: vi.fn(async () => {}) },
+  auth: { user: { fullName: 'Nguyễn Văn An' } as { fullName: string; role?: string } | null, status: 'authenticated', logout: vi.fn(async () => {}) },
 }));
 vi.mock('next/navigation', () => ({ usePathname: () => mocks.pathname }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => mocks.auth }));
@@ -91,6 +91,28 @@ describe('PortalHeader', () => {
     expect(logout.getAttribute('type')).toBe('button');
     click(logout);
     expect(mocks.auth.logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('R70: ADMIN ở /admin có nút "Cài đặt" (bánh răng + chữ, cao 44px) trỏ ?tab=config, đứng trước Đăng xuất', () => {
+    mocks.auth = { user: { fullName: 'Nguyễn Văn An', role: 'ADMIN' }, status: 'authenticated', logout: vi.fn(async () => {}) };
+    const root = mount('/admin');
+    const link = root.querySelector<HTMLAnchorElement>('a[data-portal-settings]')!;
+    expect(link.textContent).toBe('Cài đặt');
+    expect(link.getAttribute('href')).toBe('/admin?tab=config');
+    expect(link.className).toContain('min-h-[44px]');
+    expect(link.querySelector('svg')).not.toBeNull();
+    const logout = Array.from(root.querySelectorAll('button')).find((b) => b.textContent?.includes('Đăng xuất'))!;
+    expect(link.compareDocumentPosition(logout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('R70: nhân viên, khách, hay ADMIN ở cổng đối tác: không có nút Cài đặt', () => {
+    for (const [role, path] of [['STAFF', '/admin'], ['CUSTOMER', '/admin'], [undefined, '/admin'], ['ADMIN', '/merchant']] as const) {
+      mocks.auth = { user: { fullName: 'Nguyễn Văn An', role }, status: 'authenticated', logout: vi.fn(async () => {}) };
+      const root = mount(path);
+      expect(root.querySelector('[data-portal-settings]'), `${role} ${path}`).toBeNull();
+      mounted!.unmount();
+      mounted = null;
+    }
   });
 
   it('chưa đăng nhập: không có tên và không có nút Đăng xuất', () => {

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Leaf, LogOut, Store } from 'lucide-react';
+import { Leaf, LogOut, Settings, Store } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { isPortalPath } from '@/lib/site';
 import { BTN_SECONDARY } from './ui-classes';
@@ -73,6 +73,13 @@ export default function PortalHeader() {
               <span data-portal-user className="hidden max-w-[120px] truncate text-xs font-semibold text-stone-800 sm:block">
                 {user.fullName ? user.fullName.split(' ').slice(-1)[0] : 'Tài khoản'}
               </span>
+              {/* Chỉ ADMIN, chỉ ở /admin: lối thẳng tới Cấu hình (Bật/tắt tính năng...). Thẻ <a> thường để trang nạp lại và đọc ?tab=config, vì /admin chỉ đọc URL lúc mở. */}
+              {user.role === 'ADMIN' && label === 'Quản trị' && (
+                <a href="/admin?tab=config" data-portal-settings className={`${BTN_SECONDARY} inline-flex items-center gap-1.5 min-h-[44px] min-w-[44px] justify-center text-xs max-sm:px-3`}>
+                  <Settings className="h-4 w-4" aria-hidden="true" />
+                  <span>Cài đặt</span>
+                </a>
+              )}
               <button type="button" onClick={() => void logout()} className={`${BTN_SECONDARY} inline-flex items-center gap-1.5 min-h-[44px] min-w-[44px] justify-center text-xs max-sm:px-3`}>
                 <LogOut className="h-4 w-4" aria-hidden="true" />
                 <span>Đăng xuất</span>
