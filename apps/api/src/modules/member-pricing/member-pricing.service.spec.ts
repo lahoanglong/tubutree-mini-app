@@ -166,8 +166,15 @@ describe('MemberPricingService.enabledFor: chế độ thử theo danh sách use
     expect(await svc.enabledFor('u1')).toBe(false);
     await expect(svc.prices('u1', ['p1'])).rejects.toBeInstanceOf(NotFoundException);
   });
-  it('cờ tắt thì danh sách không bật thêm ai', async () => {
-    expect(await setup({ flag: false, allow: ['owner'] }).svc.enabledFor('owner')).toBe(false);
+  it('cờ chính TẮT: người trong danh sách vẫn thấy giá, người khác thì không', async () => {
+    const { svc } = setup({ flag: false, allow: ['owner'], orders: true });
+    expect(await svc.enabledFor('owner')).toBe(true);
+    expect(await svc.enabledFor('u1')).toBe(false);
+    await expect(svc.prices('u1', ['p1'])).rejects.toBeInstanceOf(NotFoundException);
+  });
+  it('cờ chính tắt và danh sách rỗng: không ai thấy', async () => {
+    expect(await setup({ flag: false, allow: [] }).svc.enabledFor('u1')).toBe(false);
+    expect(await setup({ flag: false }).svc.enabledFor('u1')).toBe(false);
   });
   it('danh sách sai kiểu: đóng (không ai thấy), không mở cho mọi khách', async () => {
     expect(await setup({ allow: [1, null, 'owner'] }).svc.enabledFor('u1')).toBe(false);

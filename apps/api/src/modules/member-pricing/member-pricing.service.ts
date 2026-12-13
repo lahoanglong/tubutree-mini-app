@@ -144,13 +144,16 @@ export class MemberPricingService {
     return known;
   }
 
-  /** Cờ bật VÀ (danh sách thử rỗng hoặc có userId này). Danh sách có nội dung nhưng sai kiểu thì đóng (không ai thấy), không mở cho mọi khách. */
+  /**
+   * Danh sách thử (`pricing.member_price_allowlist`) có userId này thì thấy giá thành viên KỂ CẢ khi cờ chính tắt (bật thử cho vài tài khoản).
+   * Không có trong danh sách: chỉ thấy khi cờ chính bật VÀ danh sách rỗng (mọi khách). Danh sách có nội dung nhưng sai kiểu thì đóng, không mở cho ai.
+   */
   async enabledFor(userId: string): Promise<boolean> {
-    if (!(await this.config.get<boolean>(MEMBER_PRICE_FLAG, false))) return false;
+    const flag = (await this.config.get<boolean>(MEMBER_PRICE_FLAG, false)) === true;
     const raw = await this.config.get<unknown>(MEMBER_PRICE_ALLOWLIST_KEY, []).catch(() => null);
-    if (raw === null || raw === undefined) return false;
-    if (!Array.isArray(raw)) return false;
-    return raw.length === 0 || raw.includes(userId);
+    if (raw === null || raw === undefined || !Array.isArray(raw)) return false;
+    if (raw.includes(userId)) return true;
+    return flag && raw.length === 0;
   }
 
   async prices(userId: string, productIds: readonly string[]): Promise<MemberPricesResponse> {
