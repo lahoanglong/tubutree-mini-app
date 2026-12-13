@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { claimNoticeKey } from './claim-notice-key';
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, type ExternalClaimState } from '@prisma/client';
@@ -33,6 +33,7 @@ import {
   recipientNameMatch,
   STANDING_CREDITED_SCAN_WHERE,
 } from './claim-trust-signals';
+import { phoneHmacSecret } from '../../common/crypto/phone-hmac';
 import { advisoryPhoneLock, chatMonthPoints, tierMultiplierOf } from './external-chat.claim';
 import { loadChatConfig, loadStaffMap } from './external-chat.config';
 import { MIN_NOTE_CHARS, noteContentLength, stripInvisible } from './external-claim-note';
@@ -151,12 +152,16 @@ export interface AdminClaimListQuery {
 const phoneOfSubject = (userId: string, memberPhone: string | null | undefined): string | null | undefined =>
   userId.startsWith(GUEST_SUBJECT_PREFIX) ? userId.slice(GUEST_SUBJECT_PREFIX.length) : memberPhone;
 
-// Khoá ngẫu nhiên theo tiến trình: băm không khoá dò ngược ra SĐT được (chỉ ~10^9 số). Web chỉ cần id ổn định trong một phản hồi.
-const GUEST_ID_KEY = randomBytes(32);
-
-/** Id khách trả cho admin: khách vãng lai không lộ SĐT đủ trong id; dùng băm ngắn, ổn định giữa các dòng để web vẫn gom và so được. */
-const publicSubjectId = (userId: string): string =>
-  userId.startsWith(GUEST_SUBJECT_PREFIX) ? `guest#${createHmac('sha256', GUEST_ID_KEY).update(userId.slice(GUEST_SUBJECT_PREFIX.length)).digest('hex').slice(0, 12)}` : userId;
+/**
+ * Id khách trả cho admin: khách vãng lai không lộ SĐT đủ trong id; dùng HMAC ngắn, ổn định để web gom và so được. Khoá dẫn từ bí mật máy chủ sẵn
+ * có (`phoneHmacSecret`: PHONE_HMAC_SECRET, thiếu thì suy từ JWT_ACCESS_SECRET) với mục đích riêng: băm không khoá dò ngược ra SĐT được (chỉ
+ * ~10^9 số), còn khoá ngẫu nhiên theo tiến trình làm id đổi sau mỗi lần khởi động lại. Id không trùng mã `hmacPhone` lưu trong DB.
+ */
+export function publicSubjectId(userId: string, secret: string = phoneHmacSecret()): string {
+  if (!userId.startsWith(GUEST_SUBJECT_PREFIX)) return userId;
+  const key = createHmac('sha256', secret).update('ext-claim-guest-id|v1').digest();
+  return `guest#${createHmac('sha256', key).update(userId.slice(GUEST_SUBJECT_PREFIX.length)).digest('hex').slice(0, 12)}`;
+}
 
 @Injectable()
 export class ExternalClaimsAdminService {

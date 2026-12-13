@@ -1,4 +1,6 @@
 import 'reflect-metadata';
+import { createHash } from 'node:crypto';
+import { hmacPhone } from '../../common/crypto/phone-hmac';
 import { PATH_METADATA, METHOD_METADATA } from '@nestjs/common/constants';
 import { RequestMethod } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
@@ -12,7 +14,7 @@ import {
   ExternalClaimsAdminController,
 } from './external-claims-admin.controller';
 import { ExternalClaimsController, SubmitExternalClaimDto } from './external-claims.controller';
-import { displayOrderPhoneMask, ExternalClaimsAdminService } from './external-claims-admin.service';
+import { displayOrderPhoneMask, ExternalClaimsAdminService, publicSubjectId } from './external-claims-admin.service';
 import { closedCreditedWhere, isWeakConfirmReview, partialRefundWhere, weakConfirmReviewWhere } from './external-points-attention';
 import { PHONE_CONFIRM_WEAK_FULL_REVIEW_REASON, PHONE_CONFIRM_WEAK_MARK, PHONE_CONFIRM_WEAK_REVIEW_REASON, PHONE_MISMATCH_REVIEW_REASON } from './external-claim.rules';
 
@@ -327,5 +329,35 @@ describe('ExternalClaimsAdminService.listAttempts: người khác cùng mã bị
     expect(out.data[0]!.otherSubmitters).toEqual([
       { userId: 'u2', userName: 'Minh', userPhoneMasked: '091****333', createdAt: '2026-11-21T00:00:00.000Z', result: 'REJECTED_PHONE_MISMATCH' },
     ]);
+  });
+});
+
+describe('R61 L2: publicSubjectId (id khách vãng lai trả cho admin)', () => {
+  const phone = '0912345678';
+  it('thành viên giữ nguyên id; vãng lai ra guest#<12 hex>, không chứa SĐT', () => {
+    expect(publicSubjectId('user-1', 'k')).toBe('user-1');
+    const id = publicSubjectId(`guest:${phone}`, 'k');
+    expect(id).toMatch(/^guest#[0-9a-f]{12}$/);
+    expect(id).not.toContain(phone);
+  });
+  it('ổn định với cùng khoá (giữa các lần gọi, các tiến trình), đổi theo khoá máy chủ', () => {
+    expect(publicSubjectId(`guest:${phone}`, 'k')).toBe(publicSubjectId(`guest:${phone}`, 'k'));
+    expect(publicSubjectId(`guest:${phone}`, 'k')).not.toBe(publicSubjectId(`guest:${phone}`, 'k2'));
+    expect(publicSubjectId(`guest:${phone}`, 'k')).not.toBe(publicSubjectId('guest:0912345679', 'k'));
+  });
+  it('không phải sha256 trần của SĐT (dò ngược được), không trùng mã hmacPhone lưu trong DB', () => {
+    const id = publicSubjectId(`guest:${phone}`, 'k').slice('guest#'.length);
+    expect(id).not.toBe(createHash('sha256').update(phone).digest('hex').slice(0, 12));
+    expect(id).not.toBe(hmacPhone(phone, 'k')!.slice(0, 12));
+  });
+  it('mặc định dùng bí mật máy chủ từ biến môi trường (không ngẫu nhiên theo tiến trình)', () => {
+    const prev = process.env.PHONE_HMAC_SECRET;
+    process.env.PHONE_HMAC_SECRET = 'r68-test-secret';
+    try {
+      expect(publicSubjectId(`guest:${phone}`)).toBe(publicSubjectId(`guest:${phone}`, 'r68-test-secret'));
+    } finally {
+      if (prev === undefined) delete process.env.PHONE_HMAC_SECRET;
+      else process.env.PHONE_HMAC_SECRET = prev;
+    }
   });
 });
