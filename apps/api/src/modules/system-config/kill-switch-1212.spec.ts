@@ -62,6 +62,11 @@ function setup(seed: Record<string, unknown> = {}) {
 }
 
 describe('tắt cờ = tắt thật, không cần deploy (W269)', () => {
+  beforeAll(() => {
+    jest.useFakeTimers({ now: new Date('2026-12-11T05:00:00.000Z'), doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'hrtime', 'performance'] });
+  });
+  afterAll(() => jest.useRealTimers());
+
   it('/tet: tắt → enabled false, không đếm ngược, không tra mã', async () => {
     const { config, flip } = setup({ [TET_LANDING_ENABLED_KEY]: true });
     const coupon = { findUnique: jest.fn().mockResolvedValue(null) };

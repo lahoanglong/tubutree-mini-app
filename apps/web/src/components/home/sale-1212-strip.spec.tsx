@@ -17,13 +17,17 @@ const mount = (v = view(TWO_DAYS_FIVE_HOURS)) => {
   mounted.push(r);
   return r;
 };
+const PINNED_NOW = new Date('2026-12-11T05:00:00.000Z');
 const writeText = vi.fn();
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(PINNED_NOW);
   writeText.mockReset().mockResolvedValue(undefined);
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
 });
 afterEach(() => {
+  vi.useRealTimers();
   mounted.forEach((m) => m.unmount());
   mounted = [];
 });
@@ -41,7 +45,8 @@ describe('Sale1212Strip (web, tubu-w140)', () => {
   });
 
   it('nhãn đọc của đồng hồ không đổi khi qua vài giây (chỉ đổi khi sang phút mới)', async () => {
-    vi.useFakeTimers();
+    vi.useRealTimers();
+    vi.useFakeTimers({ now: PINNED_NOW });
     try {
       const { container } = mount();
       await vi.advanceTimersByTimeAsync(10);

@@ -13,6 +13,7 @@ vi.mock('./home-combos', () => ({
 import { describeNested, findNestedInteractive } from '../ui/nested-interactive';
 import { Sale1212Block } from './sale-1212-block';
 
+const PINNED_NOW = new Date('2026-12-11T05:00:00.000Z');
 const ENDS = () => new Date(Date.now() + 3 * 86_400_000).toISOString();
 const coupon = () => ({ code: 'TUBU1212', type: 'AMOUNT', value: 50_000, minOrder: 499_000, maxDiscount: null, endAt: ENDS() });
 
@@ -26,6 +27,8 @@ function renderBlock(combosShownAbove = false, shell?: { marginTop: string }) {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(PINNED_NOW);
   vi.clearAllMocks();
   mocks.getHomeCombos.mockResolvedValue([]);
   mocks.copyText.mockResolvedValue(true);
@@ -78,7 +81,8 @@ describe('Sale1212Block — khối 12.12 Mini (tubu-w140)', () => {
   });
 
   it('qua hạn khi đang mở trang: tự ẩn theo giờ máy, không cần tải lại', async () => {
-    vi.useFakeTimers();
+    vi.useRealTimers();
+    vi.useFakeTimers({ now: PINNED_NOW });
     mocks.coreGet.mockResolvedValue({ enabled: true, endsAt: new Date(Date.now() + 20_000).toISOString(), coupon: null });
     renderBlock();
     await act(async () => {

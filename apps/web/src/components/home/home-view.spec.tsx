@@ -1031,7 +1031,13 @@ describe('HomeView — ảnh ưu tiên: Bán chạy nhất luôn là khối ản
   });
 
   describe('Khối 12.12 (tubu-w140)', () => {
-    const ENDS = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    const PINNED_NOW = new Date('2026-12-11T05:00:00.000Z');
+    const ENDS = new Date(PINNED_NOW.getTime() + 3 * 86_400_000).toISOString();
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(PINNED_NOW);
+    });
+    afterEach(() => vi.useRealTimers());
     const coupon = { code: 'TUBU1212', type: 'AMOUNT', value: 50_000, minOrder: 499_000, maxDiscount: null, endAt: ENDS };
     const enable = (data: unknown) => {
       routes['/config/public'] = () => ({ ...CONFIG, sale1212Enabled: true });
