@@ -5,6 +5,7 @@ import { ExternalClaimService } from '../../src/modules/external-points/external
 import { releaseClaim } from '../../src/modules/external-points/external-claim-release';
 import { lapseExpiredScanClaims, linkScanClaimsByPhone } from '../../src/modules/external-points/external-scan-link';
 import { ExternalPhotoClaimService } from '../../src/modules/external-points/external-photo-claim.service';
+import { ExternalClaimsAdminService } from '../../src/modules/external-points/external-claims-admin.service';
 import { loadChatConfig } from '../../src/modules/external-points/external-chat.config';
 import { createUser, deleteItData, pinConfig, randCode, summarize, warmPool } from './helpers';
 
@@ -26,6 +27,7 @@ describe('Điểm đơn sàn không đăng nhập (real Postgres)', () => {
 
   const freshConfig = () => new SystemConfigService(prisma);
   const freshService = () => new ExternalClaimService(prisma, freshConfig(), lookup as never, { notify, notifySafe: notify, forwardPointsByPhone } as never);
+  const freshAdmin = () => new ExternalClaimsAdminService(prisma, freshConfig(), { notify, notifySafe: notify, forwardPointsByPhone } as never, freshService());
   const freshPhotoService = () => new ExternalPhotoClaimService(prisma, freshConfig(), { notify, forwardPointsByPhone } as never);
   const pin = async (key: string, value: string | number | boolean) => restore.push(await pinConfig(prisma, key, value));
 
@@ -216,6 +218,24 @@ describe('Điểm đơn sàn không đăng nhập (real Postgres)', () => {
     const b = await mkOrder({ phoneMask: null, phoneLast3: null, phone: p });
     const err = await freshService().submit(member.id, b.code).catch((e: unknown) => e);
     expect(codeOf(err)).toBe('MONTHLY_CAP');
+  });
+
+  it('(d4) R61 A6: duyệt claim vãng lai chưa có chủ kiểm trần tháng theo SĐT (tiền hàng tăng sau lúc tạo thì chốt ở trần)', async () => {
+    await pin('loyalty.marketplace_claim_monthly_points_cap', 10_000);
+    await pin('loyalty.marketplace_claim_review_above_vnd', 250_000);
+    const p = phone();
+    const admin = await mkMember(phone(), { role: 'ADMIN' });
+    const a = await mkOrder();
+    expect((await freshService().submitGuest({ code: a.code, phone: p })).status).toBe('CLAIMED');
+    const b = await mkOrder({ goodsValue: 300_000 });
+    expect((await freshService().submitGuest({ code: b.code, phone: p })).status).toBe('REVIEW');
+    const cb = (await claimOf(b.id))!;
+    expect(cb).toMatchObject({ userId: null, orderPhone: p, state: 'REVIEW', points: 3_000 });
+    await pin('loyalty.marketplace_claim_monthly_points_cap', 6_000);
+    await prisma.externalOrder.update({ where: { id: b.id }, data: { goodsValue: 500_000 } });
+    await freshAdmin().approve(cb.id, admin.id);
+    // 5.000 điểm theo tiền hàng mới, nhưng claim a (2.000) cùng SĐT đã chiếm trần: chốt 6.000 - 2.000 = 4.000.
+    expect(await claimOf(b.id)).toMatchObject({ state: 'PENDING', points: 4_000 });
   });
 
   it('(e) chủ SĐT đăng nhập sau: claim PENDING gắn vào họ một lần dù hai phiên chạy song song, báo trong app một lần', async () => {

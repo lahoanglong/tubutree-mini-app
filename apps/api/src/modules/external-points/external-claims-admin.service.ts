@@ -444,6 +444,9 @@ export class ExternalClaimsAdminService {
         if (lockPhone) await advisoryPhoneLock(tx, lockPhone);
       } else if (head.userId) {
         await advisoryUserLock(tx, head.userId);
+      } else if (head.orderPhone) {
+        // R61 A6: claim quét chưa có chủ (khách vãng lai) khoá theo SĐT gõ, cùng khoá với lượt quét vãng lai và liên kết, để trần tháng đếm đúng.
+        await advisoryPhoneLock(tx, head.orderPhone);
       }
       if (!(await lockOrderThenClaim(tx, id))) throw new NotFoundException('Không tìm thấy claim.');
       await tx.$queryRaw`SELECT "id" FROM "external_points_claims" WHERE "id" = ${id} FOR UPDATE`;
@@ -501,6 +504,22 @@ export class ExternalClaimsAdminService {
           _sum: { points: true },
         });
         // Duyệt ở mức chốt thay vì ném lỗi: khách không mất phần điểm hợp lệ. Hết chỗ trần (chốt = 0) thì mới từ chối.
+        points = settlePoints({ newPoints: fullPoints, checkedPoints: c.points, others: month._sum.points ?? 0, cap: cfg.monthlyPointsCap });
+        if (points <= 0) throw rejectionOf('MONTHLY_CAP');
+      } else if (c.orderPhone) {
+        // R61 A6: claim quét chưa có chủ trước đây được duyệt mà không kiểm trần tháng. Đếm như lượt quét vãng lai (`gatherFacts`): mọi claim
+        // mang SĐT này, cộng claim của thành viên đã xác minh SĐT đó nếu có.
+        const member = await this.claims.guestOwnerId(tx, c.orderPhone);
+        const month = await tx.externalPointsClaim.aggregate({
+          where: {
+            OR: [{ orderPhone: c.orderPhone }, ...(member ? [{ userId: member }] : [])],
+            kind: 'SCAN',
+            id: { not: id },
+            createdAt: { gte: startOfVnMonth(c.createdAt), lt: startOfNextVnMonth(c.createdAt) },
+            state: { in: ['PENDING', 'REVIEW', 'CREDITED'] },
+          },
+          _sum: { points: true },
+        });
         points = settlePoints({ newPoints: fullPoints, checkedPoints: c.points, others: month._sum.points ?? 0, cap: cfg.monthlyPointsCap });
         if (points <= 0) throw rejectionOf('MONTHLY_CAP');
       }
