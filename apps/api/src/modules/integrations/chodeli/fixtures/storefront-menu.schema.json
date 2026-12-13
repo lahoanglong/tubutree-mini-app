@@ -1,0 +1,210 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "branch": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "source": {
+      "type": "string",
+      "const": "DAILY"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string",
+            "enum": [
+              "Veggie",
+              "Fruit",
+              "Seafood",
+              "Meat",
+              "Egg",
+              "Grocery",
+              "Other"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number"
+          },
+          "vatRate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "imageUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isPremium": {
+            "type": "boolean"
+          },
+          "hasDetail": {
+            "type": "boolean"
+          },
+          "publicSummary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "publicSpecs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "label",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nameTranslations": {
+            "type": "object",
+            "properties": {
+              "en": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "ko": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "ja": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "zh": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "hi": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "category",
+          "group",
+          "unit",
+          "price",
+          "vatRate",
+          "imageUrl",
+          "isPremium",
+          "hasDetail",
+          "publicSummary",
+          "publicSpecs"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "shipping": {
+      "type": "object",
+      "properties": {
+        "freeThreshold": {
+          "type": "number"
+        },
+        "fee": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "freeThreshold",
+        "fee"
+      ],
+      "additionalProperties": false
+    },
+    "delivery": {
+      "type": "object",
+      "properties": {
+        "cutoff": {
+          "type": "string",
+          "pattern": "^\\d{2}:00$"
+        },
+        "maxAdvanceDays": {
+          "type": "number"
+        },
+        "slots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "cutoff",
+        "maxAdvanceDays",
+        "slots"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "branch",
+    "source",
+    "items",
+    "shipping",
+    "delivery"
+  ],
+  "additionalProperties": false
+}

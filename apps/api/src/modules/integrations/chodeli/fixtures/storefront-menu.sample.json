@@ -1,0 +1,37 @@
+{
+  "branch": { "code": "HCM", "name": "Hồ Chí Minh" },
+  "source": "DAILY",
+  "items": [
+    {
+      "id": "cm1rau001",
+      "name": "Rau muống",
+      "category": "Rau củ",
+      "group": "Veggie",
+      "unit": "kg",
+      "price": 12000,
+      "vatRate": null,
+      "imageUrl": "https://cdn.example.test/rau-muong.jpg",
+      "isPremium": false,
+      "hasDetail": true,
+      "publicSummary": "Rau muống ngọt, nhặt sẵn.",
+      "publicSpecs": [{ "label": "Xuất xứ", "value": "Củ Chi" }],
+      "nameTranslations": { "en": "Water spinach", "ko": "공심채" }
+    },
+    {
+      "id": "cm1ca002",
+      "name": "Cá basa phi lê",
+      "category": "Hải sản",
+      "group": "Seafood",
+      "unit": "khay 500g",
+      "price": 45000,
+      "vatRate": 0.05,
+      "imageUrl": null,
+      "isPremium": true,
+      "hasDetail": false,
+      "publicSummary": null,
+      "publicSpecs": []
+    }
+  ],
+  "shipping": { "freeThreshold": 300000, "fee": 25000 },
+  "delivery": { "cutoff": "16:00", "maxAdvanceDays": 3, "slots": ["07:00-09:00", "09:00-11:00"] }
+}
