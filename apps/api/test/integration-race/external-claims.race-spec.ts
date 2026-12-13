@@ -333,6 +333,10 @@ describe('Điểm đơn ngoài app: claim, cộng, đảo (real Postgres)', () =
     expect((await svc.submit(user.id, code)).status).toBe('SEARCHING');
     expect((await svc.submit(user.id, code)).status).toBe('SEARCHING');
     expect(await prisma.externalClaimAttempt.count({ where: { userId: user.id, result: 'UNMATCHED' } })).toBe(1);
+    await prisma.externalClaimAttempt.updateMany({
+      where: { result: 'UNMATCHED', resolvedAt: null, externalOrderId: null, userId: { not: user.id } },
+      data: { resolvedAt: new Date(), note: 'it-dọn lượt chờ cũ để mẻ ghép lại (50) không bị lượt của spec khác chiếm' },
+    });
     await mkOrder({ trackingCode: code, trackingCodes: [code] });
     const r = await svc.rematchUnmatched();
     expect(r.matched).toBeGreaterThanOrEqual(1);
