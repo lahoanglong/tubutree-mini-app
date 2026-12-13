@@ -63,12 +63,17 @@ export function FeatureFlagsCard({ rows, onOpenSupportChat }: { rows: ConfigRow[
           onChange={(e) => setFilter(e.target.value)}
           className={`${INPUT_CLASS} ${TOUCH_H} min-w-0 max-w-md flex-1`}
         />
-        <p data-flags-count role="status" className="text-xs font-medium text-stone-700">
+        <p data-flags-count className="text-xs font-medium text-stone-700">
           {rows ? `Đang bật ${onCount}/${FEATURE_FLAGS.length}` : `Có ${FEATURE_FLAGS.length} tính năng`}
           {needle && ` · hiện ${shown.length}`}
         </p>
       </div>
-      {needle && shown.length === 0 && <p className="mt-3 text-sm text-stone-600">Không có tính năng nào khớp &quot;{filter.trim()}&quot;.</p>}
+      {failure && !shown.some((f) => f.key === failure.key) && (
+        <div className="mt-3">
+          <Notice tone="danger" role="alert">{`${FEATURE_FLAGS.find((f) => f.key === failure.key)?.label ?? failure.key}: ${failure.text}`}</Notice>
+        </div>
+      )}
+      {needle && shown.length === 0 && <p role="status" className="mt-3 text-sm text-stone-600">Không có tính năng nào khớp &quot;{filter.trim()}&quot;.</p>}
       <ul className="mt-3 divide-y divide-stone-200">
         {shown.map((flag) => {
           const on = isOn(flag);

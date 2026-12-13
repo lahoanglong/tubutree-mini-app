@@ -56,6 +56,16 @@ describe('ConfigToc (R70)', () => {
     expect(onOpenTechnical).not.toHaveBeenCalled();
   });
 
+  it('bấm mục thì tiêu điểm chuyển vào thẻ đích (tabindex -1), không ở lại link mục lục', () => {
+    const { c } = mount();
+    const link = c.querySelector<HTMLAnchorElement>('a[href="#luat-doi-tac"]')!;
+    link.focus();
+    click(link);
+    const target = document.getElementById('luat-doi-tac')!;
+    expect(target.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(target);
+  });
+
   it('bấm "Cài đặt kỹ thuật" thì mở khối gập rồi cuộn tới nó', () => {
     const { c, onOpenTechnical } = mount();
     click(c.querySelector('a[href="#cai-dat-ky-thuat"]'));

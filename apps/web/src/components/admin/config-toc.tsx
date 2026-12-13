@@ -19,6 +19,9 @@ function scrollToSection(id: ConfigSectionId) {
   if (!el) return;
   const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   el.scrollIntoView?.({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+  // Link neo gốc bị chặn (preventDefault) nên tự chuyển tiêu điểm vào thẻ: Tab tiếp theo đi vào nội dung thẻ, không quay lại mục lục.
+  if (!el.hasAttribute('tabindex')) el.tabIndex = -1;
+  el.focus({ preventScroll: true });
 }
 
 /**

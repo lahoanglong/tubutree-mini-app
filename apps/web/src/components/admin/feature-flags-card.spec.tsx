@@ -232,6 +232,26 @@ describe('FeatureFlagsCard: lọc và đếm (R70)', () => {
     expect(container.querySelector('[data-flags-count]')!.textContent).toContain(`hiện ${flagKeys(container).length}`);
   });
 
+  it('dòng đếm không phải vùng role=status (khỏi đọc lại sau mỗi phím); chỉ câu "không khớp" là status', () => {
+    const { container } = setup(rows({}));
+    expect(container.querySelector('[data-flags-count]')!.getAttribute('role')).toBeNull();
+    typeInto(input(container), 'zzzkhongco');
+    expect(container.querySelector('[role="status"]')!.textContent).toContain('Không có tính năng nào khớp');
+  });
+
+  it('lưu cờ lỗi rồi gõ lọc làm cờ đó ẩn: lỗi vẫn hiện, kèm tên cờ', async () => {
+    const { container } = setup(rows({}), { status: 500, body: { message: 'Máy chủ lỗi' } });
+    const target = FEATURE_FLAGS.find((f) => !f.manageIn)!;
+    click(sw(container, target.label));
+    await answerConfirm(true);
+    await flush();
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    typeInto(input(container), 'zzzkhongco');
+    const alert = container.querySelector('[role="alert"]');
+    expect(alert).not.toBeNull();
+    expect(alert!.textContent).toContain(target.label);
+  });
+
   it('không khớp gì: báo rõ, không còn công tắc; xoá ô lọc thì đủ cờ trở lại', () => {
     const { container } = setup(rows({}));
     typeInto(input(container), 'zzzkhongco');
