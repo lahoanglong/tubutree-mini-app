@@ -130,6 +130,7 @@ import { isDirectVideoUrl } from '@tubutree/app-core/video-url';
 import { useDebounced } from '@/lib/use-debounced';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { FeatureFlagsCard } from '@/components/admin/feature-flags-card';
+import { PendingFeaturesCard } from '@/components/admin/pending-features-card';
 import { PartnerRulesCard } from '@/components/admin/partner-rules-card';
 import { ShopInfoCard } from '@/components/admin/shop-info-card';
 import { TabErrorBoundary } from '@/components/admin/tab-error-boundary';
@@ -3093,6 +3094,7 @@ function ConfigTab({ onOpenSupportChat }: { onOpenSupportChat?: () => void }) {
     <div className="space-y-4">
       <ConfigToc onOpenTechnical={openTechnical} />
       <div id="bat-tat-tinh-nang" className={CONFIG_ANCHOR_CLASS}><FeatureFlagsCard rows={q.data} onOpenSupportChat={onOpenSupportChat} /></div>
+      <PendingFeaturesCard rows={q.data} />
       <div id="thong-tin-cua-hang" className={CONFIG_ANCHOR_CLASS}><ShopInfoCard rows={q.data} /></div>
       <div id="luat-doi-tac" className={CONFIG_ANCHOR_CLASS}><PartnerRulesCard rows={q.data} /></div>
       <div id="diem-xanh" className={CONFIG_ANCHOR_CLASS}><LoyaltyConfigCard rows={q.data} /></div>
