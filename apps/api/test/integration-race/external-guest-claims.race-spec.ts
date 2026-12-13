@@ -183,7 +183,10 @@ describe('Điểm đơn sàn không đăng nhập (real Postgres)', () => {
     await mkMember(p, { role: 'ADMIN' });
     const o = await mkOrder();
     const res = await freshService().submitGuest({ code: o.code, phone: p });
-    expect(res).toMatchObject({ test: true, claimId: null, points: null });
+    // R61 A4: lượt vãng lai không lộ chữ "quét thử" (lộ SĐT nhân viên); dòng lần thử vẫn là STAFF_TEST.
+    expect(res).toMatchObject({ status: 'REVIEW', claimId: null, points: null });
+    expect(res).not.toHaveProperty('test');
+    expect(await prisma.externalClaimAttempt.count({ where: { userId: `guest:${p}`, result: 'STAFF_TEST' } })).toBe(1);
     expect(await claimOf(o.id)).toBeNull();
     expect(forwardPointsByPhone).not.toHaveBeenCalled();
     const real = phone();

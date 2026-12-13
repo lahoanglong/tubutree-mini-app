@@ -453,7 +453,7 @@ export class ExternalClaimService {
           });
         }
         const out =
-          decision.kind === 'CLAIM' && staffPhone && g.order
+          (decision.kind === 'CLAIM' || decision.kind === 'CONTEST') && staffPhone && g.order
             ? await this.persistStaffTest(tx, { userId: subject, code, now, order: g.order })
             : await this.persist(tx, { userId: subject, code, cfg, now, decision, order: g.order, existingClaimId: g.existingClaimId, existingClaimOwnerId: g.existingClaimOwnerId, attemptId: null, guest });
         await recordExtClaimEvent(tx, { name: 'ext_claim_submitted', userId: ownerId, at: now, props: { ...submittedProps(out, g.order?.channel ?? null, input.via), guest: true } });
@@ -462,7 +462,10 @@ export class ExternalClaimService {
       { timeout: 15_000, maxWait: 10_000 },
     );
     this.concealGuestLookup(run.out, input.recipientPhone ?? input.recipientPhoneLast4 ?? null);
-    const res = this.toResponse(run.out, code, cfg);
+    // R61 A4: chữ "quét thử của tài khoản nhân viên" cho biết SĐT gõ là của nhân viên. Lượt vãng lai chỉ có SĐT gõ tay nên trả lời như một đơn
+    // vào hàng kiểm tra (cùng câu lượt tranh chấp); chỉ lượt đăng nhập của nhân viên mới thấy chữ quét thử. Dòng lần thử vẫn ghi STAFF_TEST.
+    const shown: Persisted = run.out.kind === 'STAFF_TEST' ? { kind: 'CONTEST', channel: run.out.channel } : run.out;
+    const res = this.toResponse(shown, code, cfg);
     if (run.out.kind === 'CLAIM') await this.notifyGuestClaim(phone, run.ownerId, run.out.created);
     return res;
   }

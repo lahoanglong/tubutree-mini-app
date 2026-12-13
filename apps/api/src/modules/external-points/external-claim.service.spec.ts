@@ -1062,11 +1062,26 @@ describe('submitGuest (r49): khách không đăng nhập gửi mã kèm SĐT', (
     expect(tx.externalPointsClaim.createManyAndReturn).not.toHaveBeenCalled();
   });
   it('SĐT gõ trùng SĐT tài khoản nhân viên/admin: quét thử, không tạo claim, không khoá mã', async () => {
-    const { svc, tx, notifications } = build({ config: flagOn, order: order(), guestStaff: true });
+    const { svc, tx, notifications, attemptCreate } = build({ config: flagOn, order: order(), guestStaff: true });
     const res = await svc.submitGuest({ code: 'SPXVN0123456789', phone: '0912345678' });
-    expect(res).toMatchObject({ test: true });
+    expect(res).toMatchObject({ status: 'REVIEW', claimId: null, points: null });
+    expect(attemptCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ userId: 'guest:0912345678', result: 'STAFF_TEST' }) });
     expect(tx.externalPointsClaim.createManyAndReturn).not.toHaveBeenCalled();
     expect(notifications.forwardPointsByPhone).not.toHaveBeenCalled();
+  });
+  it('R61 A4: lượt vãng lai mang SĐT nhân viên không lộ chữ "quét thử"; trả y như lượt tranh chấp (đơn vào hàng kiểm tra)', async () => {
+    const staff = build({ config: flagOn, order: order(), guestStaff: true });
+    const res = await staff.svc.submitGuest({ code: 'SPXVN0123456789', phone: '0912345678' });
+    expect(res).not.toHaveProperty('test');
+    expect(JSON.stringify(res)).not.toMatch(/thử|nhân viên Tubu Tree kiểm tra trước khi tích điểm\. Bạn không cần/);
+    expect(res.message).toContain('Đơn này cần nhân viên kiểm tra trước khi tích điểm');
+    expect(res).toMatchObject({ status: 'REVIEW', channel: 'shopee', claimId: null, points: null, expectedCreditAt: null });
+  });
+  it('R61 A4: khách đăng nhập là nhân viên vẫn thấy chữ quét thử', async () => {
+    const { svc } = build({ config: flagOn, order: order(), user: { id: 'u1', phone: '0912345678', phoneVerifiedAt: NOW, zaloId: 'z1', isBlocked: false, role: 'STAFF' } });
+    const res = await svc.submit('u1', 'SPXVN0123456789');
+    expect(res).toMatchObject({ test: true });
+    expect(res.message).toContain('quét thử');
   });
   it('SĐT gõ khác SĐT trên đơn: phải nhập 4 số cuối, chưa tạo claim', async () => {
     const { svc, tx } = build({ config: flagOn, order: order() });
