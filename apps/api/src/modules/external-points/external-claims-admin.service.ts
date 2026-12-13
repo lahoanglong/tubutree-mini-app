@@ -11,6 +11,7 @@ import type {
   AdminExternalClaimRow,
   AdminReverseClaimResponse,
   AdminTransferClaimResponse,
+  ExternalClaimDailyFunnel,
   ExternalClaimFunnel,
   ExternalClaimFunnelPeriod,
 } from '@tubutree/shared-types';
@@ -46,6 +47,7 @@ import { pointsExpiryFrom } from '../loyalty/points-expiry-date';
 import { photoMemberForPhone } from './external-photo-claim.service';
 import { CONTEST_REVIEW_REASON, CONTESTED_RESULT, evaluateClaimRules, settlePoints } from './external-claim.rules';
 import { ExternalClaimFunnelCache, loadExternalClaimFunnel } from './external-claims-funnel';
+import { ExternalClaimDailyFunnelCache, loadExternalClaimDailyFunnel } from './external-claims-funnel-daily';
 import { advisoryUserLock, type CreatedClaim, ExternalClaimService, GUEST_SUBJECT_PREFIX, guestSubject, guestUserRow, LOCK_COUNTED_RESULTS, rejectionOf, STAFF_TEST_RESULT, USER_SELECT } from './external-claim.service';
 import {
   closedCreditedWhere,
@@ -167,6 +169,7 @@ export function publicSubjectId(userId: string, secret: string = phoneHmacSecret
 export class ExternalClaimsAdminService {
   private readonly logger = new Logger(ExternalClaimsAdminService.name);
   private readonly funnelCache = new ExternalClaimFunnelCache();
+  private readonly dailyFunnelCache = new ExternalClaimDailyFunnelCache();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -268,6 +271,11 @@ export class ExternalClaimsAdminService {
   /** Phễu đơn sàn → điểm → mua lại trên app (chỉ đọc, chỉ số đếm); mỗi kỳ giữ 60 giây trong bộ nhớ. */
   funnel(period: ExternalClaimFunnelPeriod = '30d', now: Date = new Date()): Promise<ExternalClaimFunnel> {
     return this.funnelCache.get(period, now, () => loadExternalClaimFunnel(this.prisma, period, now));
+  }
+
+  /** Phễu theo ngày 14 ngày gần nhất (chỉ số đếm); giữ 60 giây trong bộ nhớ. */
+  dailyFunnel(now: Date = new Date()): Promise<ExternalClaimDailyFunnel> {
+    return this.dailyFunnelCache.get(now, () => loadExternalClaimDailyFunnel(this.prisma, now));
   }
 
   async list(q: AdminClaimListQuery): Promise<AdminExternalClaimListResponse> {
