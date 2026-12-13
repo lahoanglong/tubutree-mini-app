@@ -11,7 +11,7 @@ const GOOD_CODE = '246810';
 const SHOTS = process.env.W54_SHOTS_DIR;
 
 function mockLogin(api: MockApi, cfg: Record<string, unknown> = {}) {
-  api.get('/config/public', { emailLoginConfigured: true, googleLoginConfigured: false, ...cfg });
+  api.get('/config/public', { emailLoginConfigured: true, googleLoginConfigured: false, loginZaloFirst: true, ...cfg });
   api.post('/auth/email-otp/request', ({ call }) => ({
     email: String((call.body as { email: string }).email).trim().toLowerCase(),
     resendAfterSec: 60,
