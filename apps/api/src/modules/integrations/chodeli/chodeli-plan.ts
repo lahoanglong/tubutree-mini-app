@@ -52,6 +52,8 @@ export interface ChodeliExistingProduct {
   basePrice: number;
   salePrice: number | null;
   images?: string[];
+  /** Ảnh feed của lần đồng bộ trước (`Variation.attributes.chodeliImage`); undefined = món cũ chưa ghi nhận. Để biết ảnh trên Tubu do feed hay do người sửa. */
+  feedImage?: string | null;
   /** Set by a plan's deactivate step and stored by the applier (e.g. in Variation.attributes); only then may a later plan switch it back on. */
   chodeliHold: 'MISSING_FROM_FEED' | null;
   variations: ChodeliExistingVariation[];
@@ -95,6 +97,8 @@ export interface ChodeliUpdate {
     variationName?: string;
     /** Ảnh của feed (https) khác ảnh đang có: thay bằng đúng URL đó. Feed không có ảnh thì không đụng ảnh cũ. */
     images?: string[];
+    /** Ghi nhận ảnh feed lần này (chỉ ghi biến thể, không đụng ảnh sản phẩm khi `images` vắng). */
+    feedImage?: string;
     /** Clear Product.salePrice and Variation.salePrice: Tubu charges salePrice ?? retailPrice, so a stale one overrides the Chodeli price. */
     clearSalePrice?: true;
     /** Product and variation back on, and the hold cleared: the sync itself had switched them off. */
@@ -105,7 +109,8 @@ export interface ChodeliUpdate {
 export interface ChodeliDeactivate {
   productId: string;
   sku: string;
-  reason: 'MISSING_FROM_FEED';
+  /** MISSING_FROM_FEED: món biến mất khỏi feed. PRICE_JUMP_HELD: giá ERP TĂNG quá ngưỡng nên không ghi, và món tắt thay vì bán giá cũ. PRICE_B2C_MISSING: feed có giá lẻ nhưng dòng này thiếu, không rơi về giá sỉ. */
+  reason: 'MISSING_FROM_FEED' | 'PRICE_JUMP_HELD' | 'PRICE_B2C_MISSING';
   /** Store this on the product so a later plan may switch it back on. */
   hold: 'MISSING_FROM_FEED';
 }
@@ -124,6 +129,7 @@ export type ChodeliRejectReason =
   | 'PRICE_TOO_LARGE'
   | 'PRICE_JUMP'
   | 'PRICE_JUMP_HELD'
+  | 'PRICE_B2C_MISSING'
   | 'UNIT_CHANGE_HELD';
 
 export interface ChodeliReject {
@@ -204,6 +210,9 @@ export function planChodeliSync(feedInput: unknown, existing: readonly ChodeliEx
     else unidentified += 1;
   }
 
+  // Feed có nói tới `priceB2c` (số hoặc null) ở bất kỳ dòng nào thì feed biết giá lẻ: dòng thiếu giá lẻ không được rơi về giá sỉ `price`.
+  const feedHasB2c = feed.items.some((raw) => (raw as { priceB2c?: unknown } | null)?.priceB2c !== undefined);
+  const b2cMissing: ChodeliDeactivate[] = [];
   const plan: ChodeliPlan = { create: [], update: [], deactivate: [], reject: [], nameChangePending: [], missingImage: [], excluded: [], heldInactive: [], haltedReason: null };
   const present = new Set<string>(); // SKUs still in the feed, valid or not: a bad row never deactivates its product
 
@@ -230,6 +239,14 @@ export function planChodeliSync(feedInput: unknown, existing: readonly ChodeliEx
     const sku = skuOf(id);
     if ((seen.get(id) ?? 0) > 1) {
       plan.reject.push({ externalId: id, reason: 'DUPLICATE_ID' });
+      continue;
+    }
+    const hasB2c = item.priceB2c !== undefined && item.priceB2c !== null;
+    if (feedHasB2c && !hasB2c) {
+      plan.reject.push({ externalId: id, reason: 'PRICE_B2C_MISSING', detail: sku });
+      const m = owned.get(sku);
+      // Món đang bán thì ẩn khỏi khu lẻ (giá cũ có thể đã sai); món đang tắt thì để yên.
+      if (m && m.product.isActive && m.variation.isActive) b2cMissing.push({ productId: m.product.id, sku, reason: 'PRICE_B2C_MISSING', hold: 'MISSING_FROM_FEED' });
       continue;
     }
     // Có `priceB2c` thì đó là giá khách lẻ của Tubu; có nhưng hỏng thì từ chối dòng (không lặng lẽ rơi về giá sỉ).
@@ -278,14 +295,22 @@ export function planChodeliSync(feedInput: unknown, existing: readonly ChodeliEx
     }
     // What the buyer pays today: a sale price (on the variation or the product) beats retail, and this update clears it.
     const old = variation.salePrice ?? product.salePrice ?? variation.retailPrice;
+    // Giá TĂNG mà bị giữ: giá cũ vẫn bán thì lỗ mỗi đơn, nên món tắt (có dấu giữ, giá về trong ngưỡng thì tự bật lại) và runner báo admin.
+    const stopIfRaised = () => {
+      if (price.vnd > old && old > 0 && product.isActive && variation.isActive) {
+        plan.deactivate.push({ productId: product.id, sku, reason: 'PRICE_JUMP_HELD', hold: 'MISSING_FROM_FEED' });
+      }
+    };
     if (old > 0 && (price.vnd > old * maxRatio || price.vnd * maxRatio < old)) {
       plan.reject.push({ externalId: id, reason: 'PRICE_JUMP', detail: sku });
+      stopIfRaised();
       continue;
     }
     const holdPct = opts.priceHoldPct ?? DEFAULT_PRICE_HOLD_PCT;
     // An old price of 0 (a hand-edited row) cannot be judged: hold it like a jump.
     if (old <= 0 || Math.abs(price.vnd - old) > old * holdPct) {
       plan.reject.push({ externalId: id, reason: 'PRICE_JUMP_HELD', detail: `${sku} ${old}->${price.vnd}` });
+      stopIfRaised();
       continue;
     }
     // An approved product is public: a new unit with the old name and a price for the other unit would mislead buyers, so the whole SKU waits.
@@ -300,7 +325,17 @@ export function planChodeliSync(feedInput: unknown, existing: readonly ChodeliEx
     }
     const priceChanged = product.basePrice !== price.vnd || variation.retailPrice !== price.vnd;
     if (priceChanged) changes.price = price.vnd;
-    if (image && (product.images ?? []).join('\n') !== image) changes.images = [image];
+    if (image) {
+      // Ảnh của món đã duyệt chỉ đổi khi ẢNH FEED đổi so với lần trước: ảnh người thêm/thay trên Tubu không bị feed (vẫn là ảnh cũ) ghi đè mỗi tối.
+      // Món cũ chưa ghi nhận ảnh feed: chỉ ghi nhận, không đụng ảnh.
+      const approved = product.approvalStatus === 'APPROVED';
+      if (!approved) {
+        if ((product.images ?? []).join('\n') !== image) changes.images = [image];
+      } else if (product.feedImage !== undefined && product.feedImage !== image) {
+        changes.images = [image];
+      }
+      if (product.feedImage !== image) changes.feedImage = image;
+    }
     if (variation.name !== varName) changes.variationName = varName;
     if (product.salePrice !== null || variation.salePrice !== null) changes.clearSalePrice = true;
     if (off) changes.reactivate = true;
@@ -314,5 +349,8 @@ export function planChodeliSync(feedInput: unknown, existing: readonly ChodeliEx
   else if (gone.length > 0 && unidentified > 0) plan.haltedReason = 'UNIDENTIFIED_ROWS';
   else if (gone.length > limit) plan.haltedReason = 'TOO_MANY_DEACTIVATIONS';
   else for (const [sku, o] of gone) plan.deactivate.push({ productId: o.product.id, sku, reason: 'MISSING_FROM_FEED', hold: 'MISSING_FROM_FEED' });
+  // Ẩn hàng loạt vì thiếu giá lẻ cùng trần với tắt vì mất khỏi feed: feed hỏng cả loạt không được tắt cả thực đơn.
+  if (b2cMissing.length > limit) plan.haltedReason ??= 'TOO_MANY_DEACTIVATIONS';
+  else plan.deactivate.push(...b2cMissing);
   return plan;
 }

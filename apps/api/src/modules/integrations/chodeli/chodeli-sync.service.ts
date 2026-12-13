@@ -37,6 +37,8 @@ export const CHODELI_BRAND = 'Chodeli';
 export const PRICE_LOG_ACTION = 'CHODELI_PRICE_CHANGE';
 export const PRICE_LOG_ACTOR = 'system:chodeli-sync';
 const HOLD_KEY = 'chodeliHold';
+/** Ảnh feed lần đồng bộ trước: để ảnh người sửa trên Tubu không bị ghi đè khi feed không đổi ảnh. */
+const FEED_IMAGE_KEY = 'chodeliImage';
 const BRANCH_KEY = 'chodeliBranch';
 /** Product.updatedAt right after the sync switched it off. Any later edit of the product (the merchant's own on/off included) moves updatedAt, which voids the hold. */
 const STAMP_KEY = 'chodeliHoldStamp';
@@ -146,6 +148,7 @@ export class ChodeliSyncService {
         basePrice: p.basePrice,
         salePrice: p.salePrice,
         images: p.images,
+        feedImage: feedImageOf(p.variations),
         chodeliHold: hold,
         variations: p.variations.map((v) => ({ id: v.id, sku: v.sku, name: v.name, retailPrice: v.retailPrice, salePrice: v.salePrice, isActive: v.isActive })),
       };
@@ -200,7 +203,7 @@ export class ChodeliSyncService {
           basePrice: c.price,
           isActive: true,
           variations: {
-            create: { sku: c.sku, name: c.variationName, attributes: { unit: c.unit, chodeliId: c.externalId, category: c.category, [BRANCH_KEY]: branchCode }, retailPrice: c.price, stock, isActive: true },
+            create: { sku: c.sku, name: c.variationName, attributes: { unit: c.unit, chodeliId: c.externalId, category: c.category, [BRANCH_KEY]: branchCode, ...(c.images[0] ? { [FEED_IMAGE_KEY]: c.images[0] } : {}) }, retailPrice: c.price, stock, isActive: true },
           },
         },
       });
@@ -232,6 +235,10 @@ export class ChodeliSyncService {
         variationData.isActive = true;
         variationData.attributes = withoutHold(await freshAttrs(u.variationId));
       }
+      if (u.changes.feedImage !== undefined) {
+        const base = (variationData.attributes as Record<string, unknown> | undefined) ?? (await freshAttrs(u.variationId));
+        variationData.attributes = { ...base, [FEED_IMAGE_KEY]: u.changes.feedImage } as Prisma.InputJsonValue;
+      }
       if (Object.keys(productData).length) mustChange((await tx.product.updateMany({ where: { id: u.productId, storefrontId, fulfilment: 'MERCHANT', updatedAt: loadedAt.get(u.productId), ...(u.changes.reactivate ? { isActive: false } : {}) }, data: productData })).count, `cập nhật ${u.sku}`);
       if (Object.keys(variationData).length) mustChange((await tx.variation.updateMany({ where: { id: u.variationId, productId: u.productId }, data: variationData })).count, `cập nhật biến thể ${u.sku}`);
       if (u.priceLog) {
@@ -252,4 +259,10 @@ export class ChodeliSyncService {
     }
     return written;
   }
+}
+
+function feedImageOf(variations: readonly { sku: string; attributes: unknown }[]): string | null | undefined {
+  const v = variations.find((x) => !isMuaHoSku(x.sku));
+  const img = v ? asRecord(v.attributes)[FEED_IMAGE_KEY] : undefined;
+  return typeof img === 'string' ? img : undefined;
 }

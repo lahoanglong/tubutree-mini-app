@@ -14,13 +14,24 @@ import { Text } from './ui/text';
 export function DataExportSection() {
   const enabled = usePublicConfig().dataExportEnabled === true;
   const [state, setState] = useState<{ kind: 'idle' | 'busy' } | { kind: 'done' | 'error'; text: string }>({ kind: 'idle' });
+  // Máy chủ trừ lượt 24 giờ ngay khi trả dữ liệu: chép lỗi thì giữ dữ liệu ở đây để chép lại bằng lần chạm mới, KHÔNG gọi API lần nữa (sẽ bị 429).
+  const [held, setHeld] = useState<string | null>(null);
   if (!enabled) return null;
 
   async function run() {
+    if (state.kind === 'busy') return;
+    if (held !== null) {
+      const again = await copyText(held);
+      if (again) setHeld(null);
+      setState(again ? { kind: 'done', text: DATA_EXPORT_COPY.doneCopied } : { kind: 'error', text: DATA_EXPORT_COPY.copyFailed });
+      return;
+    }
     setState({ kind: 'busy' });
     try {
       const data = await api.get<Record<string, unknown>>('/me/data-export').then((r) => r.data);
-      const copied = await copyText(JSON.stringify(data, null, 2));
+      const text = JSON.stringify(data, null, 2);
+      const copied = await copyText(text);
+      if (!copied) setHeld(text);
       setState(copied ? { kind: 'done', text: DATA_EXPORT_COPY.doneCopied } : { kind: 'error', text: DATA_EXPORT_COPY.copyFailed });
     } catch (e) {
       setState({ kind: 'error', text: dataExportErrorText((e as { response?: { status?: number } }).response?.status) });
@@ -38,7 +49,7 @@ export function DataExportSection() {
         </Text>
         <div className="tubu-data-export-action">
           <Button fullWidth variant="secondary" loading={state.kind === 'busy'} onPress={() => void run()}>
-            {state.kind === 'busy' ? DATA_EXPORT_COPY.busy : DATA_EXPORT_COPY.button}
+            {state.kind === 'busy' ? DATA_EXPORT_COPY.busy : held !== null ? DATA_EXPORT_COPY.copyAgain : DATA_EXPORT_COPY.button}
           </Button>
         </div>
         {(state.kind === 'done' || state.kind === 'error') && (

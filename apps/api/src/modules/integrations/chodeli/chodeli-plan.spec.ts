@@ -358,9 +358,27 @@ describe('W352c: approved names, 30% price hold, Mua hộ', () => {
       const p = plan(feed(item('a', { price, name: 'Tên khác' })), [approved('a')]);
       expect(p.update).toEqual([]);
       expect(p.nameChangePending).toEqual([]);
-      expect(p.deactivate).toEqual([]);
+      // Giá TĂNG: món tắt (giá cũ không được bán tiếp, lỗ mỗi đơn). Giá GIẢM: chỉ giữ, món vẫn bán giá cũ (khách không thiệt).
+      expect(p.deactivate).toEqual(price > 12000 ? [{ productId: 'p_a', sku: 'CDL-a', reason: 'PRICE_JUMP_HELD', hold: 'MISSING_FROM_FEED' }] : []);
       expect(p.reject).toEqual([{ externalId: 'a', reason: 'PRICE_JUMP_HELD', detail: `CDL-a 12000->${price}` }]);
     }
+  });
+
+  it('Q-T28: giá tăng vượt trần tỉ lệ (PRICE_JUMP, nghi lệch đơn vị) cũng tắt món; món đã tắt thì không tắt lại', () => {
+    const up = plan(feed(item('a', { price: 12000 * 6 })), [approved('a')]);
+    expect(up.reject[0]?.reason).toBe('PRICE_JUMP');
+    expect(up.deactivate).toHaveLength(1);
+    const off = plan(feed(item('a', { price: 40000 })), [approved('a', { isActive: false, chodeliHold: 'MISSING_FROM_FEED' })]);
+    expect(off.reject[0]?.reason).toBe('PRICE_JUMP_HELD');
+    expect(off.deactivate).toEqual([]);
+  });
+
+  it('Q-T28: giá tăng bị giữ không tính vào trần "quá nhiều món tắt"; giá về trong ngưỡng thì món tự bật lại', () => {
+    const ex = [approved('a')];
+    const held = plan(feed(item('a', { price: 40000 })), ex);
+    expect(held.haltedReason).toBeNull();
+    const back = plan(feed(item('a', { price: 12500 })), [approved('a', { isActive: false, chodeliHold: 'MISSING_FROM_FEED' })]);
+    expect(back.update[0]?.changes).toMatchObject({ price: 12500, reactivate: true });
   });
 
   it('a held price on a switched-off product keeps it off (no reactivate)', () => {
@@ -444,9 +462,37 @@ describe('W352c round 3: sale price, old price 0, unit change, catalogType, exit
 });
 
 describe('Q-T10: giá khách lẻ (priceB2c) và ảnh', () => {
+  const approved = (id: string, over: Partial<ChodeliExistingProduct> = {}) => existingOf(id, { approvalStatus: 'APPROVED', ...over });
   it('có priceB2c thì dùng nó, không thì dùng price', () => {
-    const p = plan(feed(item('a', { price: 10000, priceB2c: 11000 }), item('b', { price: 10000 })));
-    expect(p.create.map((c) => [c.sku, c.price, c.priceSource])).toEqual([['CDL-a', 11000, 'B2C'], ['CDL-b', 10000, 'PRICE']]);
+    expect(plan(feed(item('a', { price: 10000, priceB2c: 11000 }))).create.map((c) => [c.sku, c.price, c.priceSource])).toEqual([['CDL-a', 11000, 'B2C']]);
+    expect(plan(feed(item('b', { price: 10000 }))).create.map((c) => [c.sku, c.price, c.priceSource])).toEqual([['CDL-b', 10000, 'PRICE']]);
+  });
+
+  it('Q-T28: feed có giá lẻ mà dòng thiếu (undefined hoặc null): từ chối PRICE_B2C_MISSING, không tạo theo giá sỉ', () => {
+    const p = plan(feed(item('a', { price: 10000, priceB2c: 11000 }), item('b', { price: 10000 }), item('c', { price: 10000, priceB2c: null })));
+    expect(p.create.map((c) => c.sku)).toEqual(['CDL-a']);
+    expect(p.reject.map((r) => [r.externalId, r.reason])).toEqual([['b', 'PRICE_B2C_MISSING'], ['c', 'PRICE_B2C_MISSING']]);
+  });
+
+  it('Q-T28: món đang bán mà ERP xoá giá lẻ: ẩn khỏi khu lẻ (dấu giữ), giá không đổi; giá lẻ về thì bật lại', () => {
+    const ex = ['a', 'b', 'c', 'd'].map((i) => approved(i));
+    const p = plan(feed(item('a', { price: 10000 }), item('b', { price: 12000, priceB2c: 12000 }), item('c', { price: 12000, priceB2c: 12000 }), item('d', { price: 12000, priceB2c: 12000 })), ex);
+    expect(p.deactivate).toEqual([{ productId: 'p_a', sku: 'CDL-a', reason: 'PRICE_B2C_MISSING', hold: 'MISSING_FROM_FEED' }]);
+    expect(p.update.some((u) => u.sku === 'CDL-a')).toBe(false);
+    const back = plan(feed(item('a', { price: 10000, priceB2c: 12000 })), [approved('a', { isActive: false, chodeliHold: 'MISSING_FROM_FEED' })]);
+    expect(back.update[0]?.changes).toMatchObject({ reactivate: true });
+  });
+
+  it('Q-T28: feed hỏng cả loạt (mọi dòng thiếu giá lẻ) không ẩn cả thực đơn: bị chặn bởi trần tắt hàng loạt', () => {
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'];
+    const p = plan(feed(item('z', { price: 12000, priceB2c: 12000 }), ...ids.map((i) => item(i, { price: 10000, priceB2c: null }))), ids.map((i) => approved(i)));
+    expect(p.haltedReason).toBe('TOO_MANY_DEACTIVATIONS');
+    expect(p.deactivate).toEqual([]);
+  });
+
+  it('Q-T28: feed cũ không nhắc priceB2c ở dòng nào: vẫn dùng price như trước', () => {
+    const p = plan(feed(item('a', { price: 10000 }), item('b', { price: 11000 })));
+    expect(p.create.map((c) => c.priceSource)).toEqual(['PRICE', 'PRICE']);
   });
 
   it('priceB2c hỏng: từ chối dòng, không rơi về giá sỉ', () => {
@@ -456,8 +502,10 @@ describe('Q-T10: giá khách lẻ (priceB2c) và ảnh', () => {
   });
 
   it('priceB2c null (ERP tắt b2c) coi như không có', () => {
+    // Feed chỉ có dòng này và nó nói priceB2c: null: feed biết giá lẻ mà dòng không có, nên không tạo theo giá sỉ.
     const p = plan(feed(item('a', { price: 10000, priceB2c: null })));
-    expect(p.create[0]).toMatchObject({ price: 10000, priceSource: 'PRICE' });
+    expect(p.create).toEqual([]);
+    expect(p.reject[0]?.reason).toBe('PRICE_B2C_MISSING');
   });
 
   it('món đã có: giá đổi sang priceB2c, kèm nhật ký giá cũ → mới và nguồn', () => {
@@ -466,9 +514,22 @@ describe('Q-T10: giá khách lẻ (priceB2c) và ảnh', () => {
   });
 
   it('món đã duyệt cập nhật ảnh tự động khi feed đổi ảnh; không đổi thì không có thay đổi', () => {
-    const ex = [existingOf('a', { approvalStatus: 'APPROVED', images: ['https://old/a.jpg'] })];
-    expect(plan(feed(item('a', { imageUrl: 'https://new/a.jpg' })), ex).update[0]?.changes).toEqual({ images: ['https://new/a.jpg'] });
+    const ex = [existingOf('a', { approvalStatus: 'APPROVED', images: ['https://old/a.jpg'], feedImage: 'https://old/a.jpg' })];
+    expect(plan(feed(item('a', { imageUrl: 'https://new/a.jpg' })), ex).update[0]?.changes).toEqual({ images: ['https://new/a.jpg'], feedImage: 'https://new/a.jpg' });
     expect(plan(feed(item('a', { imageUrl: 'https://old/a.jpg' })), ex).update).toEqual([]);
+  });
+
+  it('Q-T28: món đã duyệt có thêm/đổi ảnh trên Tubu mà feed vẫn ảnh cũ: KHÔNG bị ghi đè mỗi tối', () => {
+    const X = 'https://feed/x.jpg';
+    const added = existingOf('a', { approvalStatus: 'APPROVED', images: [X, 'https://t/2.jpg', 'https://t/3.jpg'], feedImage: X });
+    expect(plan(feed(item('a', { imageUrl: X })), [added]).update).toEqual([]);
+    const swapped = existingOf('a', { approvalStatus: 'APPROVED', images: ['https://t/better.jpg'], feedImage: X });
+    expect(plan(feed(item('a', { imageUrl: X })), [swapped]).update).toEqual([]);
+  });
+
+  it('Q-T28: món đã duyệt cũ chưa ghi nhận ảnh feed: chỉ ghi nhận mốc, không đụng ảnh hiện có', () => {
+    const legacy = existingOf('a', { approvalStatus: 'APPROVED', images: ['https://t/1.jpg', 'https://t/2.jpg'] });
+    expect(plan(feed(item('a', { imageUrl: 'https://feed/x.jpg' })), [legacy]).update[0]?.changes).toEqual({ feedImage: 'https://feed/x.jpg' });
   });
 
   it('feed thiếu ảnh (null hoặc không https): giữ ảnh cũ, báo missingImage; món mới vẫn tạo, không ảnh', () => {

@@ -24,17 +24,38 @@ function saveAsFile(data: unknown) {
 export function DataExportSection() {
   const enabled = usePublicConfig().dataExportEnabled === true;
   const [state, setState] = useState<{ kind: 'idle' | 'busy' | 'done' } | { kind: 'error'; text: string }>({ kind: 'idle' });
+  // Máy chủ trừ lượt 24 giờ ngay khi trả dữ liệu: lưu tệp lỗi (trình duyệt chặn tải) thì giữ dữ liệu để lưu lại, KHÔNG gọi API lần nữa (sẽ bị 429).
+  const [held, setHeld] = useState<unknown>(null);
   if (!enabled) return null;
   const busy = state.kind === 'busy';
 
   async function run() {
     if (busy) return;
+    if (held !== null) {
+      try {
+        saveAsFile(held);
+        setHeld(null);
+        setState({ kind: 'done' });
+      } catch {
+        setState({ kind: 'error', text: DATA_EXPORT_COPY.saveFailed });
+      }
+      return;
+    }
     setState({ kind: 'busy' });
+    let data: unknown;
     try {
-      saveAsFile(await fetchDataExport(coreHttp));
-      setState({ kind: 'done' });
+      data = await fetchDataExport(coreHttp);
     } catch (e) {
       setState({ kind: 'error', text: dataExportErrorText(e instanceof ApiError ? e.status : undefined) });
+      return;
+    }
+    try {
+      saveAsFile(data);
+      setState({ kind: 'done' });
+    } catch {
+      setHeld(data);
+      setState({ kind: 'error', text: DATA_EXPORT_COPY.saveFailed });
+      return;
     }
   }
 
@@ -45,7 +66,7 @@ export function DataExportSection() {
       </h2>
       <p className="mt-1 text-xs text-stone-700">{DATA_EXPORT_COPY.intro}</p>
       <button type="button" onClick={() => void run()} aria-busy={busy || undefined} aria-disabled={busy || undefined} className={`${ui.btnSecondary} mt-3 w-full ${mini.secondary}`}>
-        {busy ? DATA_EXPORT_COPY.busy : DATA_EXPORT_COPY.button}
+        {busy ? DATA_EXPORT_COPY.busy : held !== null ? DATA_EXPORT_COPY.saveAgain : DATA_EXPORT_COPY.button}
       </button>
       {state.kind === 'done' && (
         <p role="status" className="mt-2 text-xs text-stone-700">

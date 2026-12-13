@@ -146,11 +146,18 @@ describe('ChodeliSyncService', () => {
   });
 
   it('đổi giá ghi một dòng nhật ký (cũ → mới, nguồn); đổi ảnh ghi ảnh và ảnh đại diện', async () => {
-    const t = setup({ feedBody: feed([{ ...item('A1', 25000), priceB2c: 27500, imageUrl: 'https://img.example/a.jpg' }]), products: [existing('A1')] });
+    const t = setup({ feedBody: feed([{ ...item('A1', 25000), priceB2c: 27500, imageUrl: 'https://img.example/a.jpg' }]), products: [existing('A1', { attrs: { unit: 'kg', chodeliImage: 'https://img.example/old.jpg' } })] });
     await t.service.run({ apply: true, branchCode: 'HCM' });
     expect(t.writes.auditCreate).toHaveBeenCalledTimes(1);
     expect(t.writes.auditCreate.mock.calls[0]![0].data).toMatchObject({ action: 'CHODELI_PRICE_CHANGE', targetType: 'PRODUCT', targetIds: ['p_A1'], payload: { sku: 'CDL-A1', from: 25000, to: 27500, source: 'B2C' } });
     expect(t.writes.productUpdateMany.mock.calls[0]![0].data).toMatchObject({ basePrice: 27500, images: ['https://img.example/a.jpg'], thumbnail: 'https://img.example/a.jpg' });
+  });
+
+  it('Q-T28: món đã duyệt cũ chưa có mốc ảnh feed: chỉ ghi mốc vào biến thể, không đụng ảnh/ảnh đại diện của sản phẩm', async () => {
+    const t = setup({ feedBody: feed([{ ...item('A1', 25000), imageUrl: 'https://img.example/a.jpg' }]), products: [existing('A1')] });
+    await t.service.run({ apply: true, branchCode: 'HCM' });
+    expect(t.writes.productUpdateMany).not.toHaveBeenCalled();
+    expect(t.writes.variationUpdateMany.mock.calls[0]![0].data).toEqual({ attributes: { unit: 'kg', chodeliImage: 'https://img.example/a.jpg' } });
   });
 
   it('giá không đổi thì không ghi nhật ký', async () => {
