@@ -1,5 +1,6 @@
 'use client';
 
+import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Camera, ScanLine } from 'lucide-react';
 import { extractClaimCode } from '@tubutree/app-core/claim-code';
@@ -207,7 +208,7 @@ export function PackingDesk() {
               {photos.map((p) => (
                 <li key={p.id}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- ảnh Cloudinary của đơn, hiển thị nguyên bản */}
-                  <img src={p.url} alt="Ảnh đóng gói" className="aspect-square w-full rounded-lg object-cover" loading="lazy" />
+                  <img src={p.url} alt="Ảnh đóng gói" className="aspect-square w-full rounded-lg object-cover" loading="lazy" onError={hideBrokenImage} />
                 </li>
               ))}
             </ul>
