@@ -391,6 +391,14 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.allowUnmocked('GET /me/addresses');
       // Mọi khách đăng nhập hỏi số yêu cầu đổi rác đang mở khi chương trình tạm dừng (mặc định của publicConfig); mặc định không còn yêu cầu nào.
       api.fallback('GET', '/waste/me/open-count', { count: 0 });
+      // Cờ mới đều tắt như PROD: xuất dữ liệu, tra mã đóng gói và ảnh đóng gói trả 404; danh sách rỗng ở nơi API trả mảng.
+      api.fallback('GET', '/me/data-export', reply(404, { statusCode: 404, message: 'Not Found' }));
+      api.fallback('GET', '/me/subscriptions/boxes', []);
+      api.fallback('GET', '/staff/packing/lookup', reply(404, { statusCode: 404, message: 'Not Found' }));
+      api.fallback('GET', '/staff/packing/photos', reply(404, { statusCode: 404, message: 'Not Found' }));
+      api.fallback('GET', '/admin/short-links', []);
+      api.fallback('GET', '/admin/winback-preview', { enabled: false, cap: null, eligible: 0, blockedByCap: false, days: 60, amount: 50000 });
+      api.fallback('GET', '/admin/external-claims/funnel-daily', { from: '', to: '', days: [] });
       // Web quản trị đọc quyền tiền lương ở màn Lương; env STAFF_SUPER_ADMIN_PHONES trống thì không hạn chế.
       api.fallback('GET', '/admin/payroll/capabilities', { restricted: false, isSuperAdmin: true });
       api.fallback('GET', '/admin/pricing-preview/changes', []);
