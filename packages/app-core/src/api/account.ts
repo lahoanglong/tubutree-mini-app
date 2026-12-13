@@ -43,6 +43,9 @@ export interface WalletForfeitConsent {
 export const requestAccountDeletion = (http: HttpClient, reason?: string, walletConsent?: WalletForfeitConsent) =>
   http.post<AccountDeletionRequestResult>('/me/deletion-request', { reason, ...walletConsent });
 
+/** Dữ liệu cá nhân của chính khách (GET /me/data-export, cờ me.data_export_enabled; 404 khi tắt, 429 khi đã xuất trong 24 giờ). */
+export const fetchDataExport = (http: HttpClient) => http.get<Record<string, unknown>>('/me/data-export');
+
 // Notifications
 export interface NotificationDTO {
   id: string;

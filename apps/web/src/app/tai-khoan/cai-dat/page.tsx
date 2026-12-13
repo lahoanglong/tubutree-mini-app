@@ -12,6 +12,7 @@ import { readSnowOff, writeSnowOff } from '@tubutree/app-core/seasonal/snow-pref
 import { ORDER_ZALO_KEY, useOrderZaloStatus } from '@/components/checkout/order-zalo';
 import { LogoutAllSection } from '@/components/account/logout-all-section';
 import { AccountDeletionSection } from '@/components/account/account-deletion-section';
+import { DataExportSection } from '@/components/account/data-export-section';
 import { applyFontScale, readFontScale, saveFontScale, type FontScale } from '@/components/account/font-scale';
 import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
 import { mini } from '@/components/order-mobile/mobile-ui';
@@ -250,6 +251,7 @@ export default function SettingsPage() {
         <LogoutAllSection />
       </div>
 
+      <DataExportSection />
       <AccountDeletionSection />
     </div>,
   );
