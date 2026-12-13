@@ -27,6 +27,7 @@ import type {
   AdminExternalClaimDetail,
   AdminReverseClaimResponse,
   AdminTransferClaimResponse,
+  ExternalClaimDailyFunnel,
   ExternalClaimFunnel,
   ExternalClaimFunnelPeriod,
   ExternalClaimState,
@@ -3106,6 +3107,7 @@ export type {
   AdminRecipientNameMatch,
   AdminReverseClaimResponse,
   AdminTransferClaimResponse,
+  ExternalClaimDailyFunnel,
   ExternalClaimFunnel,
   ExternalClaimFunnelPeriod,
   ExternalClaimState,
@@ -3176,5 +3178,6 @@ export const approveExternalPhotoClaim = (id: string, body: ApproveExternalPhoto
   apiFetch<ApproveExternalPhotoClaimResponse>(`/admin/external-photo-claims/${encodeURIComponent(id)}/approve`, { method: 'POST', body });
 export const rejectExternalPhotoClaim = (id: string, voidCode: ExternalPhotoVoidCode, staffNote?: string) =>
   apiFetch<{ id: string; state: 'VOIDED' }>(`/admin/external-photo-claims/${encodeURIComponent(id)}/reject`, { method: 'POST', body: { voidCode, ...(staffNote ? { staffNote } : {}) } });
+export const getExternalClaimDailyFunnel = () => apiFetch<ExternalClaimDailyFunnel>('/admin/external-claims/funnel-daily');
 export const getExternalClaimFunnel = (period: ExternalClaimFunnelPeriod) =>
   apiFetch<ExternalClaimFunnel>(`/admin/external-claims/funnel?period=${encodeURIComponent(period)}`);

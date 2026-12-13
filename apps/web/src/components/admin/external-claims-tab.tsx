@@ -59,6 +59,7 @@ import { useConfirm } from './confirm-dialog';
 import { CONTEST_EVENT_LABEL, ExternalClaimContests } from './external-claim-contests';
 import { ExternalClaimsNoPhoneBatch } from './external-claims-no-phone-batch';
 import { ExternalClaimsStaleBatch } from './external-claims-stale-batch';
+import { ExternalClaimsDailyFunnelCard } from './external-claims-daily-funnel-card';
 import { ExternalClaimsFunnelCard } from './external-claims-funnel-card';
 import { ExternalPointsReadinessCard } from './external-points-readiness-card';
 import { ExternalInsertQrCard } from './external-insert-qr-card';
@@ -168,6 +169,7 @@ export function ExternalClaimsTab({ isAdmin, canAct, meId, seed }: Who & { seed?
           setAttention('weak_confirm');
         }}
       />
+      <ExternalClaimsDailyFunnelCard />
       {isAdmin && (
         // Đóng sẵn, dựng thẻ từ lần mở đầu: tải tab không gọi /admin/config. Đã dựng thì giữ khi đóng lại, để chữ đang sửa và kết quả lưu
         // (kể cả "Đã lưu: … Chưa lưu: …") không mất.
