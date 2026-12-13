@@ -121,7 +121,7 @@ describe('Điểm đơn sàn không đăng nhập (real Postgres)', () => {
     expect(await freshService().submitGuest({ code: o.code, phone: p })).toMatchObject({ status: 'CLAIMED' });
   });
 
-  it('(a3) R66: cờ ảnh đơn che SĐT: đơn che hết SĐT vào hàng duyệt (REVIEW, không claim, không điểm); đơn còn số để so và mã giả cùng một lời nhận, chỉ mã giả được lưu', async () => {
+  it('(a3) R66: cờ ảnh đơn sàn: đơn che hết SĐT, đơn còn số (khách gõ sai) và mã giả đều vào hàng duyệt (REVIEW, không claim, không điểm) với cùng một lời nhận', async () => {
     const photo = { channel: 'shopee', photos: ['data:image/jpeg;base64,/9j/AAAA'] };
     const p = phone();
     const masked = await mkOrder({ phoneMask: null });
@@ -134,8 +134,11 @@ describe('Điểm đơn sàn không đăng nhập (real Postgres)', () => {
     const b = await freshPhotoService().submitGuest({ code: comparable.code, phone: p, ...photo });
     const c = await freshPhotoService().submitGuest({ code: fakeCode, phone: p, ...photo });
     for (const r of [a, b, c]) expect(r).toMatchObject({ state: 'REVIEW', existing: false });
-    const rows = await prisma.externalPhotoClaim.findMany({ where: { phone: p }, select: { code: true, state: true, userId: true } });
-    expect(rows.map((r) => r.code).sort()).toEqual([masked.code, fakeCode].sort());
+    const rows = await prisma.externalPhotoClaim.findMany({ where: { phone: p }, select: { id: true, code: true, state: true, userId: true } });
+    expect(rows.map((r) => r.code).sort()).toEqual([masked.code, comparable.code, fakeCode].sort());
+    const comparableRow = rows.find((r) => r.code === comparable.code)!;
+    const ev = await prisma.externalClaimEvent.findFirst({ where: { claimId: comparableRow.id, action: 'PHOTO_CREATED' }, select: { note: true } });
+    expect(ev?.note).toContain('khách gõ sai SĐT, đơn còn số để đối chiếu');
     expect(rows.every((r) => r.state === 'REVIEW')).toBe(true);
     expect(await claimOf(masked.id)).toBeNull();
     expect(await claimOf(comparable.id)).toBeNull();

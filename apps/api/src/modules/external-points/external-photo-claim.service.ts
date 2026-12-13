@@ -114,8 +114,8 @@ export class ExternalPhotoClaimService {
     const masked = maskClaimCode(code);
     const now = new Date();
     const dayKey = vnDateKey(now);
-    // R66: bật thì khách vãng lai gửi được ảnh cho đơn đã về hệ thống mà che hết SĐT. Mọi trường hợp khác (không đơn, đơn có SĐT, đơn đã có claim)
-    // trả CÙNG một lời nhận nên người ngoài không dò ra mã có thật hay không (xem `submitMaskedAware`).
+    // R66: bật thì khách vãng lai gửi được ảnh cho đơn đã về hệ thống (che hết SĐT, hoặc còn số mà khách gõ sai). Mọi trường hợp
+    // (không đơn, đơn có hay không có SĐT, đơn đã có claim) trả CÙNG một lời nhận nên người ngoài không dò ra mã có thật hay không.
     const maskedAware = who.kind === 'guest' && (await loadGuestMaskedPhotoEnabled(this.config));
 
     let phone: string;
@@ -173,12 +173,12 @@ export class ExternalPhotoClaimService {
           if (queue >= PHOTO_REVIEW_GLOBAL_MAX) {
             throw new HttpException({ code: 'PHOTO_QUEUE_FULL', message: 'Tubu Tree đang kiểm tra nhiều đơn. Bạn gửi lại ảnh sau ít giờ nữa nhé.' }, HttpStatus.TOO_MANY_REQUESTS);
           }
-          let maskedOrder = false;
+          let orderNote = '';
           if (maskedAware) {
-            // Đơn có SĐT để so, hoặc đơn đã có claim tự động: không lưu gì, vẫn nhận như đơn khác. Chỉ đơn che hết SĐT mới vào hàng duyệt.
-            const taken = !!order && (orderPhoneVisibleDigits(order) > 0 || (await autoClaimOfOrder(tx, photoCodesOf(code, order), order.id)));
-            if (taken || (!order && (await autoClaimOfCode(tx, code)))) return { id: decoyId(), state: 'REVIEW' as const, existing: false, stored: false };
-            maskedOrder = !!order;
+            // Đơn (hoặc mã) đã có claim tự động: không lưu gì, vẫn nhận như mã khác. Đơn còn số để so thì lưu REVIEW kèm ghi chú để nhân viên đối chiếu.
+            const taken = order ? await autoClaimOfOrder(tx, photoCodesOf(code, order), order.id) : await autoClaimOfCode(tx, code);
+            if (taken) return { id: decoyId(), state: 'REVIEW' as const, existing: false, stored: false };
+            if (order) orderNote = orderPhoneVisibleDigits(order) > 0 ? ', khách gõ sai SĐT, đơn còn số để đối chiếu' : ', đơn đã về hệ thống nhưng che hết SĐT';
           }
           const ownerId = userId ?? (await photoMemberForPhone(tx, phone));
           const row = await tx.externalPhotoClaim.create({ data: { code, channel, userId: ownerId, phone, subject, photos, dayKey }, select: { id: true, state: true } });
@@ -188,7 +188,7 @@ export class ExternalPhotoClaimService {
             actorId: userId,
             toState: 'REVIEW',
             userIdAfter: ownerId,
-            note: `Ảnh đơn ${channel}, ${photos.length} ảnh${maskedOrder ? ', đơn đã về hệ thống nhưng che hết SĐT' : ''}`,
+            note: `Ảnh đơn ${channel}, ${photos.length} ảnh${orderNote}`,
           });
           return { id: row.id, state: row.state, existing: false, stored: true };
         },
