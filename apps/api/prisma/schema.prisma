@@ -5373,6 +5373,21 @@ model OrderGiftCardUse {
 
 /// Link rút gọn `tubutree.com/t/<code>` (W340). Chỉ lưu đích đã qua allowlist host; KHÔNG lưu dữ liệu khách (SĐT, tên, email).
 /// Mã sinh bằng CSPRNG; link có khoá (hasKey) dài ≥ 12 ký tự. Luôn có hạn; thu hồi bằng revokedAt.
+/// Ảnh đóng gói do kho chụp ở màn Quét đóng gói. `code` là mã đã chuẩn hoá của đơn tra được (đơn web hoặc đơn sàn), không khoá ngoại vì đơn sàn không có dòng trong `orders`.
+model PackingPhoto {
+  id        String   @id @default(cuid())
+  code      String
+  /// ORDER | EXTERNAL_ORDER (CHECK ở migration).
+  kind      String
+  /// URL Cloudinary do chính nhân viên tải lên bằng chữ ký của họ (isOwnedPackingUpload).
+  url       String   @unique
+  staffId   String
+  createdAt DateTime @default(now())
+
+  @@index([code, createdAt])
+  @@map("packing_photos")
+}
+
 model ShortLink {
   id          String    @id @default(cuid())
   code        String    @unique
