@@ -1,4 +1,4 @@
-import type { ExternalClaimDailyFunnel, ExternalClaimDailyFunnelDay } from '@tubutree/shared-types';
+import { SCAN_FUNNEL_STEPS, type ExternalClaimDailyFunnel, type ExternalClaimDailyFunnelDay, type ScanFunnelStep } from '@tubutree/shared-types';
 import { vnDateKey } from '../../common/vn-time';
 import type { PrismaService } from '../../prisma/prisma.service';
 
@@ -18,12 +18,19 @@ interface DayCountRow {
   day: string;
   n: Count;
 }
+interface TopStepRow {
+  day: string;
+  step: string;
+  n: Count;
+}
 interface PhotoDecisionRow {
   day: string;
   state: string;
   n: Count;
 }
 
+
+const emptyTop = (): Record<ScanFunnelStep, number> => ({ view: 0, form: 0, camera: 0, manual: 0, decoded: 0 });
 
 /** Ngày VN của 14 ngày gần nhất, cũ trước, kết thúc ở ngày của `now`. */
 export function dailyFunnelDays(now: Date): string[] {
@@ -40,7 +47,7 @@ export async function loadExternalClaimDailyFunnel(
   const from = new Date(Date.parse(`${firstKey}T00:00:00.000Z`) - 7 * 3_600_000);
   const f = from.toISOString();
 
-  const [attempts, review, photoSubmitted, photoDecided] = await Promise.all([
+  const [attempts, review, photoSubmitted, photoDecided, topSteps] = await Promise.all([
     prisma.$queryRaw<AttemptRow[]>`
       SELECT a."dayKey" AS day, a.result AS result, count(*) AS n
         FROM "external_claim_attempts" a
@@ -65,10 +72,18 @@ export async function loadExternalClaimDailyFunnel(
        WHERE p."decidedAt" >= ${f}::timestamp
          AND p.state IN ('HELD', 'CREDITED', 'VOIDED')
        GROUP BY 1, 2`,
+    // Số PHIÊN ẩn danh theo bước (một phiên đếm một lần mỗi bước, dù gửi lặp): chỉ có khi cờ loyalty.scan_funnel_events_enabled bật.
+    prisma.$queryRaw<TopStepRow[]>`
+      SELECT to_char(e."occurredAt" + interval '7 hours', 'YYYY-MM-DD') AS day, e.props->>'step' AS step,
+             count(DISTINCT COALESCE(e."sessionId", e."anonymousId", e."eventId")) AS n
+        FROM "analytics_events" e
+       WHERE e."eventName" = 'scan_funnel'
+         AND e."occurredAt" >= ${f}::timestamp
+       GROUP BY 1, 2`,
   ]);
 
   const byDay = new Map<string, ExternalClaimDailyFunnelDay>(
-    keys.map((date) => [date, { date, submissions: 0, matched: 0, review: 0, errors: {}, photoSubmitted: 0, photoApproved: 0, photoRejected: 0 }]),
+    keys.map((date) => [date, { date, submissions: 0, matched: 0, review: 0, errors: {}, photoSubmitted: 0, photoApproved: 0, photoRejected: 0, top: emptyTop() }]),
   );
   for (const r of attempts) {
     const d = byDay.get(r.day);
@@ -91,6 +106,11 @@ export async function loadExternalClaimDailyFunnel(
     if (!d) continue;
     if (r.state === 'VOIDED') d.photoRejected += num(r.n);
     else d.photoApproved += num(r.n);
+  }
+  const isStep = (v: string): v is ScanFunnelStep => (SCAN_FUNNEL_STEPS as readonly string[]).includes(v);
+  for (const r of topSteps) {
+    const d = byDay.get(r.day);
+    if (d && isStep(r.step)) d.top[r.step] += num(r.n);
   }
   return { from: f, to: now.toISOString(), days: keys.map((k) => byDay.get(k) as ExternalClaimDailyFunnelDay) };
 }

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { ExternalClaimDailyFunnelDay } from '@tubutree/shared-types';
+import type { ExternalClaimDailyFunnelDay, ScanFunnelStep } from '@tubutree/shared-types';
 import { getExternalClaimDailyFunnel } from '@/lib/admin-client';
 import { groupThousands } from '@/lib/external-claims';
 import { LoadError, ScrollRegion } from './ui';
@@ -19,6 +19,18 @@ const ERROR_LABELS: Record<string, string> = {
   REJECTED_APP_ORDER: 'Đơn đặt trên app',
   REJECTED_TOO_OLD: 'Đơn quá cũ',
 };
+
+/** Phần trên của phễu (số phiên ẩn danh đi qua từng bước trước lúc gửi mã); cột chỉ hiện khi đã có số liệu, tức cờ đo đã bật. */
+export const TOP_STEPS: readonly { key: ScanFunnelStep; label: string }[] = [
+  { key: 'view', label: 'Mở trang' },
+  { key: 'form', label: 'Thấy biểu mẫu' },
+  { key: 'camera', label: 'Bật camera' },
+  { key: 'manual', label: 'Gõ tay' },
+  { key: 'decoded', label: 'Đọc được mã' },
+];
+
+/** Máy chủ bản cũ chưa trả `top` (web và API lên lệch nhau vài phút): coi là 0. */
+const topOf = (d: ExternalClaimDailyFunnelDay, key: ScanFunnelStep): number => (d as Partial<ExternalClaimDailyFunnelDay>).top?.[key] ?? 0;
 
 export const errorLabel = (code: string): string => ERROR_LABELS[code] ?? code;
 
@@ -71,14 +83,16 @@ function DailyBody() {
     );
   }
   const days = [...q.data.days].reverse();
+  const hasTop = days.some((d) => TOP_STEPS.some((s) => topOf(d, s.key) > 0));
   const reasons = Array.from(new Set(days.flatMap((d) => Object.keys(d.errors)))).sort();
   return (
     <div className="space-y-2 border-t border-stone-200 p-3">
       <ScrollRegion label="Phễu tích điểm theo ngày">
-        <table className="w-full min-w-[640px] text-left text-xs text-stone-800">
+        <table className={`w-full ${hasTop ? 'min-w-[920px]' : 'min-w-[640px]'} text-left text-xs text-stone-800`}>
           <thead className="text-stone-600">
             <tr>
               <th scope="col" className="py-1 pr-2 font-medium">Ngày</th>
+              {hasTop && TOP_STEPS.map((s) => <th key={s.key} scope="col" data-top-col={s.key} className="px-2 py-1 text-right font-medium">{s.label}</th>)}
               <th scope="col" className="px-2 py-1 text-right font-medium">Gửi mã</th>
               <th scope="col" className="px-2 py-1 text-right font-medium">Khớp tự động</th>
               <th scope="col" className="px-2 py-1 text-right font-medium">Chờ duyệt</th>
@@ -92,6 +106,7 @@ function DailyBody() {
             {days.map((d) => (
               <tr key={d.date} data-daily-row={d.date} className="border-t border-stone-100">
                 <th scope="row" className="py-1 pr-2 font-normal">{dayLabel(d.date)}</th>
+                {hasTop && TOP_STEPS.map((s) => <td key={s.key} className="px-2 py-1 text-right">{n(topOf(d, s.key))}</td>)}
                 <td className="px-2 py-1 text-right">{n(d.submissions)}</td>
                 <td className="px-2 py-1 text-right">{n(d.matched)}</td>
                 <td className="px-2 py-1 text-right">{n(d.review)}</td>
@@ -114,6 +129,7 @@ function DailyBody() {
           ))}
         </dl>
       )}
+      {hasTop && <p className="text-xs text-stone-500" data-top-note>Các cột đầu đếm số phiên trình duyệt (ẩn danh) đi qua từng bước trước lúc gửi mã; một phiên chỉ tính một lần mỗi bước, khách tắt theo dõi không có mặt ở đây.</p>}
       <p className="text-xs text-stone-500">Ngày tính theo giờ Việt Nam. Lỗi là lượt gửi không khớp đơn hoặc bị từ chối, tách theo lý do ở trên.</p>
     </div>
   );

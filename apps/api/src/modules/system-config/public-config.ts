@@ -11,7 +11,7 @@ import { publicCommunityUrl } from './community-links';
 import { isAdvisorAvailable } from '../ai-advisor/advisor-config';
 import { DEFAULT_POINT_EXPIRE_MONTHS, normalizePointExpireMonths } from '../loyalty/points-expiry-date';
 import { DEFAULT_EARN_PCT, DEFAULT_MARKETPLACE_EARN_PCT, EARN_PCT_KEY, MARKETPLACE_EARN_PCT_KEY, MAX_MARKETPLACE_EARN_PCT } from '../loyalty/earn-rates';
-import { CLAIM_CONFIG_DEFAULTS, EXTERNAL_PENDING_DAYS_KEY, guestClaimFlagOn, guestMaskedPhotoFlagOn, MARKETPLACE_CLAIM_ENABLED_KEY, MARKETPLACE_CLAIM_GUEST_ENABLED_KEY, MARKETPLACE_CLAIM_GUEST_MASKED_PHOTO_KEY, MARKETPLACE_CLAIM_MAX_AGE_KEY, normalizeClaimMaxAgeDays } from '../external-points/external-claim.config';
+import { CLAIM_CONFIG_DEFAULTS, EXTERNAL_PENDING_DAYS_KEY, guestClaimFlagOn, guestMaskedPhotoFlagOn, MARKETPLACE_CLAIM_ENABLED_KEY, MARKETPLACE_CLAIM_GUEST_ENABLED_KEY, MARKETPLACE_CLAIM_GUEST_MASKED_PHOTO_KEY, SCAN_FUNNEL_EVENTS_ENABLED_KEY, MARKETPLACE_CLAIM_MAX_AGE_KEY, normalizeClaimMaxAgeDays } from '../external-points/external-claim.config';
 import { CHAT_ENABLED_KEY, CHAT_HOURS_KEY, DEFAULT_CHAT_HOURS, chatHoursProblem } from '../support-chat/support-chat.config';
 import { computeWastePublicFlags } from '../waste-exchange/core/waste-public-config';
 import { readCompanyIdentity } from './company-config';
@@ -148,6 +148,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     marketplaceClaimEnabled,
     marketplaceClaimGuestEnabled,
     marketplaceClaimGuestMaskedPhotoEnabled,
+    scanFunnelEventsEnabled,
     marketplaceEarnPct,
     marketplaceClaimMaxAgeDays,
     externalPendingDays,
@@ -235,6 +236,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(MARKETPLACE_CLAIM_ENABLED_KEY, false),
     config.get<unknown>(MARKETPLACE_CLAIM_GUEST_ENABLED_KEY, true),
     config.get<unknown>(MARKETPLACE_CLAIM_GUEST_MASKED_PHOTO_KEY, false),
+    config.get<unknown>(SCAN_FUNNEL_EVENTS_ENABLED_KEY, false),
     config.get<unknown>(MARKETPLACE_EARN_PCT_KEY, DEFAULT_MARKETPLACE_EARN_PCT),
     config.get<unknown>(MARKETPLACE_CLAIM_MAX_AGE_KEY, null),
     config.get<unknown>(EXTERNAL_PENDING_DAYS_KEY, CLAIM_CONFIG_DEFAULTS.pendingDays),
@@ -347,6 +349,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
       marketplaceClaimGuestEnabled: guestClaimFlagOn(marketplaceClaimGuestEnabled),
       // R66: mặc định TẮT, chỉ boolean true thật mới bật, và chỉ có nghĩa khi lối khách vãng lai đang mở.
       marketplaceClaimGuestMaskedPhotoEnabled: guestClaimFlagOn(marketplaceClaimGuestEnabled) && guestMaskedPhotoFlagOn(marketplaceClaimGuestMaskedPhotoEnabled),
+      // Web đếm các bước phần trên của phễu /quet-ma. Mặc định TẮT, chỉ boolean true thật mới bật.
+      scanFunnelEventsEnabled: scanFunnelEventsEnabled === true,
       marketplaceClaimMaxAgeDays: normalizeClaimMaxAgeDays(marketplaceClaimMaxAgeDays),
       // Số ngày giữ sau khi đơn giao xong (bước 2 của tiến trình trên màn quét), cùng luật đọc lỏng 1–90 với phía cộng điểm.
       externalPendingDays:

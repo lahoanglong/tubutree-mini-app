@@ -66,6 +66,14 @@ describe('checkEventProps', () => {
     expect(checkEventProps('reorder_clicked', { source: 'order_card', orderCode: 'TT-2511-AB', variationId: 'v1' })).toBe('ok');
   });
 
+  it('scan_funnel chỉ nhận một bước trong danh sách, không nhận khoá thừa (mã đơn, SĐT) hay bước tự do', () => {
+    for (const step of ['view', 'form', 'camera', 'manual', 'decoded']) expect(checkEventProps('scan_funnel', { step })).toBe('ok');
+    expect(checkEventProps('scan_funnel', { step: 'submit' })).not.toBe('ok');
+    expect(checkEventProps('scan_funnel', {})).not.toBe('ok');
+    expect(checkEventProps('scan_funnel', { step: 'view', code: 'SPX123456789' })).not.toBe('ok');
+    expect(checkEventProps('scan_funnel', { step: '0912345678' })).not.toBe('ok');
+  });
+
   it('client_error.route chỉ nhận đường dẫn, không nhận câu chữ tự do hiện lên bảng admin', () => {
     expect(checkEventProps('client_error', { kind: 'render', route: 'Lỗi cổng thanh toán, gọi 09xx xử lý gấp', messageHash: 'abc' })).not.toBe('ok');
   });

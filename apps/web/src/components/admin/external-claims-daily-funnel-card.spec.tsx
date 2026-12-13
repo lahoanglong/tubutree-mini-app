@@ -55,6 +55,31 @@ describe('ExternalClaimsDailyFunnelCard', () => {
     expect(smallTouchTargets(r.container)).toEqual([]);
   });
 
+  it('chưa có số đo phần trên (cờ tắt hay API cũ không trả `top`): không hiện cột Mở trang/Bật camera', async () => {
+    const { r } = mount();
+    open(r);
+    await flush();
+    expect(r.container.querySelector('[data-top-col]')).toBeNull();
+    expect(r.container.querySelector('[data-top-note]')).toBeNull();
+    const { r: r2 } = mount({ ...BODY, days: BODY.days.map(({ date }) => ({ date, submissions: 1, matched: 1, review: 0, errors: {}, photoSubmitted: 0, photoApproved: 0, photoRejected: 0 })) });
+    open(r2);
+    await flush();
+    expect(r2.container.querySelector('[data-top-col]')).toBeNull();
+  });
+
+  it('có số đo phần trên: thêm 5 cột theo thứ tự phễu và dòng chú thích ẩn danh', async () => {
+    const top = { view: 40, form: 30, camera: 12, manual: 9, decoded: 8 };
+    const { r } = mount({ ...BODY, days: [day('2026-12-13', { submissions: 8, top }), day('2026-12-12')] });
+    open(r);
+    await flush();
+    expect([...r.container.querySelectorAll('[data-top-col]')].map((x) => x.getAttribute('data-top-col'))).toEqual(['view', 'form', 'camera', 'manual', 'decoded']);
+    const first = r.container.querySelector('[data-daily-row="2026-12-13"]')!;
+    expect([...first.querySelectorAll('td')].slice(0, 5).map((x) => x.textContent)).toEqual(['40', '30', '12', '9', '8']);
+    const second = r.container.querySelector('[data-daily-row="2026-12-12"]')!;
+    expect([...second.querySelectorAll('td')].slice(0, 5).map((x) => x.textContent)).toEqual(['0', '0', '0', '0', '0']);
+    expect(r.container.querySelector('[data-top-note]')?.textContent).toContain('ẩn danh');
+  });
+
   it('lỗi tải: có nút thử lại', async () => {
     const { r } = mount({ message: 'x' }, 500);
     open(r);
