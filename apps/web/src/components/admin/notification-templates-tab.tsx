@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  getConfig,
   listNotificationTemplates,
   templateVariableProblem,
   updateNotificationTemplate,
@@ -15,6 +16,7 @@ import { formatDateTime } from '@/lib/format-date';
 import { actionErrorText } from '@/lib/admin-error-text';
 import { copyText } from '@/lib/copy-text';
 import { NotificationPreviewPanel } from './notification-preview-panel';
+import { templateFlagWarnings } from '@/lib/notification-template-lint';
 
 const DELIVERY: Record<NotificationDelivery, { tone: Tone; label: string }> = {
   ZNS: { tone: 'success', label: 'Gửi ZNS + trong app' },
@@ -60,6 +62,9 @@ export function znsSubmissionSummary(rows: readonly AdminNotificationTemplate[])
  */
 export function NotificationTemplatesTab({ canEditAll = true }: { canEditAll?: boolean }) {
   const q = useQuery({ queryKey: ['admin-notification-templates'], queryFn: listNotificationTemplates });
+  // Cờ đọc ở nền: nhân viên không có quyền đọc cấu hình thì truy vấn lỗi và chỉ không có cảnh báo lệch cờ.
+  const configQ = useQuery({ queryKey: ['admin-config'], queryFn: () => getConfig(), retry: false });
+  const warnings = q.data && configQ.data ? templateFlagWarnings(q.data, Object.fromEntries(configQ.data.map((c) => [c.key, c.value]))) : [];
   const [filter, setFilter] = useState<ZnsFilter>('all');
   const [copyMsg, setCopyMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const visible = canEditAll ? q.data : q.data?.filter((t) => t.staffEditable);
@@ -82,6 +87,18 @@ export function NotificationTemplatesTab({ canEditAll = true }: { canEditAll?: b
         {missing > 0 && `${missing} mẫu kênh ZNS chưa có mã mẫu nên đang chỉ gửi trong app. `}
         Đăng ký mẫu ZNS trên Zalo (Zalo duyệt trong 7–14 ngày), duyệt xong thì nhập mã mẫu ở đây. Chưa đăng ký được thì nhờ người quản trị kỹ thuật.
       </Notice>
+      {warnings.length > 0 && (
+        <Notice tone="warning">
+          <p className="font-semibold">Mẫu tin lệch với cờ đang bật ({warnings.length})</p>
+          <ul className="mt-1 list-disc space-y-1 pl-4" data-template-warnings>
+            {warnings.map((w) => (
+              <li key={w.code}>
+                <span className="font-mono">{w.code}</span>: {w.text}
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      )}
       <NotificationPreviewPanel />
       {!canEditAll && (
         <Notice tone="info">

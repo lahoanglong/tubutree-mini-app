@@ -318,4 +318,28 @@ describe('NotificationTemplatesTab: chip lọc kênh gửi + bản xin duyệt Z
     expect(copied).not.toContain('GAME_STREAK_REMINDER');
     expect(byText(container, '[role="status"]', 'Đã chép 1 mẫu, dán vào form đăng ký ZNS.')).not.toBeNull();
   });
+
+  it('cảnh báo lệch cờ: hiện khi mẫu CART_ABANDONED thiếu {{urgency}} và cờ bật; mẫu không bị sửa', async () => {
+    const cart = { ...TEMPLATES[2], id: 'nt-cart', code: 'CART_ABANDONED', bodyTemplate: 'Giỏ còn món. Hoàn tất đơn ngay trước khi hết hàng nhé.', variables: null };
+    const m = mockFetch({
+      '/admin/notification-templates': { body: [cart, ...TEMPLATES] },
+      '/admin/config': { body: [{ key: 'remarketing.cart_abandon_low_stock_wording_enabled', value: true, description: null, category: 'remarketing' }] },
+    });
+    vi.stubGlobal('fetch', vi.fn(m.fn));
+    const r = mount(<NotificationTemplatesTab />);
+    await flush();
+    const box = r.container.querySelector('[data-template-warnings]');
+    expect(box?.textContent).toContain('CART_ABANDONED');
+    expect(box?.textContent).toContain('{{urgency}}');
+    expect(m.calls.some((c) => c.init?.method === 'PATCH')).toBe(false);
+  });
+
+  it('không đọc được cấu hình (lỗi quyền): không cảnh báo, danh sách mẫu vẫn hiện', async () => {
+    const m = mockFetch({ '/admin/notification-templates': { body: TEMPLATES }, '/admin/config': { status: 403, body: { message: 'x' } } });
+    vi.stubGlobal('fetch', vi.fn(m.fn));
+    const r = mount(<NotificationTemplatesTab />);
+    await flush();
+    expect(r.container.querySelector('[data-template-warnings]')).toBeNull();
+    expect(r.container.querySelector('[data-template="ORDER_CONFIRMED"]')).not.toBeNull();
+  });
 });
