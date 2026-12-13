@@ -200,6 +200,15 @@ describe('DataRetentionService (C-046)', () => {
     expect(sql).toContain(`"result" <> 'UNMATCHED'`);
   });
 
+  it('R61 C2: lượt vãng lai UNMATCHED còn mở có hạn trên: quá 2 lần hạn giữ webhook thì xoá dù chưa xử lý', async () => {
+    const { svc, prisma } = make();
+    await svc.runAll({ now: NOW, pauseMs: 0 });
+    const c = call(prisma, 9);
+    const { sql } = Prisma.sql(c.strings, ...c.values);
+    expect(sql).toMatch(/"userId" LIKE 'guest:%' AND \(\("createdAt" < (\?|\$\d+) AND \("resolvedAt" IS NOT NULL OR "result" <> 'UNMATCHED'\)\) OR "createdAt" < (\?|\$\d+)\)/);
+    expect(datesIn(c.values).map((d) => d.getTime())).toEqual([NOW.getTime() - 90 * DAY, NOW.getTime() - 180 * DAY]);
+  });
+
   it('số đo tốc độ (web_vital, mini_vital) giữ 90 ngày dù analytics_events giữ lâu hơn, không chờ snapshot ngày', async () => {
     const { svc, prisma } = make({ config: { 'retention.analytics_events_days': 395 } });
     const res = await svc.runAll({ now: NOW, pauseMs: 0 });

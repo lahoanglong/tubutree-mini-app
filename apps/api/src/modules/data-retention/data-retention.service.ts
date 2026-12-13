@@ -197,6 +197,7 @@ export class DataRetentionService {
         // SĐT của đơn chat/điện thoại chỉ cần tới khi claim về trạng thái cuối: sau đó giữ thêm ngần này ngày (để xử lý khiếu nại) rồi xoá.
         // Mốc là `updatedAt` của claim: claim ở trạng thái cuối không còn bị sửa nên mốc đứng yên.
         const finalClaimCutoff = new Date(now.getTime() - EXTERNAL_PHONE_AFTER_FINAL_DAYS * 86_400_000);
+        const guestHardCutoff = new Date(now.getTime() - 2 * (now.getTime() - cutoff.getTime()));
         return [
           { table: 'pancake_webhook_events', where: Prisma.sql`"receivedAt" < ${cutoff}` },
           { table: 'gomdon_webhook_events', where: Prisma.sql`"receivedAt" < ${cutoff}` },
@@ -233,11 +234,12 @@ export class DataRetentionService {
             )`,
           },
           // r49: lượt quét của khách vãng lai mang SĐT gõ tay trong `userId` ('guest:<SĐT>'). Xoá khi đã xử lý xong (hoặc không phải lượt chờ
-          // tìm đơn) và quá hạn giữ webhook; lượt UNMATCHED còn mở giữ lại vì cron tìm đơn và khoá "một lần chờ mỗi mã" cần tới.
+          // tìm đơn) và quá hạn giữ webhook; lượt UNMATCHED còn mở giữ lại vì cron tìm đơn (chỉ 3 ngày) và khoá "một lần chờ mỗi mã" cần tới.
+          // R61 C2: lượt mở không ai xử lý vẫn mang SĐT gõ tay: quá 2 lần hạn giữ thì xoá hẳn (mã được giải phóng cho người gửi sau).
           {
             table: 'external_claim_attempts',
             label: 'external_claim_attempts.guest',
-            where: Prisma.sql`"userId" LIKE 'guest:%' AND "createdAt" < ${cutoff} AND ("resolvedAt" IS NOT NULL OR "result" <> 'UNMATCHED')`,
+            where: Prisma.sql`"userId" LIKE 'guest:%' AND (("createdAt" < ${cutoff} AND ("resolvedAt" IS NOT NULL OR "result" <> 'UNMATCHED')) OR "createdAt" < ${guestHardCutoff})`,
           },
           // Ảnh đơn khách gửi để tích điểm (R52) có thể lộ tên, địa chỉ người nhận: chỉ giữ tới khi nhân viên đã quyết (duyệt, kể cả đang giữ
           // điểm chờ khách đăng nhập, hoặc từ chối) thêm cùng ngần ấy ngày (khiếu nại), rồi bỏ ảnh. Giữ dòng (mã, điểm, người duyệt) cho đối soát.
