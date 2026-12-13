@@ -1,6 +1,6 @@
 import { maskClaimCode } from './external-points-rate';
 import { HttpException } from '@nestjs/common';
-import { CONTEST_REVIEW_REASON, CONTESTED_RESULT, PHONE_CONFIRM_FAILED_REVIEW_REASON, PHONE_CONFIRM_RESULTS, PHONE_CONFIRM_WEAK_FULL_REVIEW_REASON, PHONE_CONFIRM_WEAK_REVIEW_REASON, PHONE_CONFIRMED_NOTE, PHONE_MISMATCH_REVIEW_REASON } from './external-claim.rules';
+import { CONTEST_REVIEW_REASON, CONTESTED_RESULT, PHONE_CONFIRM_FAILED_REVIEW_REASON, PHONE_CONFIRM_RESULTS, PHONE_CONFIRM_WEAK_FULL_REVIEW_REASON, PHONE_CONFIRM_WEAK_REVIEW_REASON, PHONE_CONFIRMED_NOTE, PHONE_MATCH_WEAK_REVIEW_REASON, PHONE_MISMATCH_REVIEW_REASON } from './external-claim.rules';
 import { ExternalClaimService, LOCK_COUNTED_RESULTS } from './external-claim.service';
 
 const NOW = new Date();
@@ -1209,6 +1209,22 @@ describe('R52 (chủ chốt 12/12): nhập đủ 10 số SĐT người nhận, t
     expect(res.message).not.toMatch(/đã có người|đã được tích/i);
     expect(tx.externalPointsClaim.update).toHaveBeenCalledWith({ where: { id: 'c7' }, data: { reviewReason: CONTEST_REVIEW_REASON, state: 'REVIEW' } });
     expect(tx.externalClaimEvent.create).toHaveBeenCalledWith({ data: expect.objectContaining({ claimId: 'c7', action: 'CONTESTED', fromState: 'PENDING', toState: 'REVIEW' }) });
+    expect(attemptCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ userId: 'u1', result: CONTESTED_RESULT, externalOrderId: 'x1' }) });
+    expect(tx.externalPointsClaim.createManyAndReturn).not.toHaveBeenCalled();
+  });
+  it('R68: SĐT tài khoản tự khớp đơn Shopee chỉ hiện 2 số cuối: claim REVIEW "khớp tự động nhưng chỉ 2 số", không tự cộng', async () => {
+    const { svc, tx } = build({ config: flagOn, order: order({ phone: null, phoneMask: '********78', phoneLast3: null }) });
+    expect(await svc.submit('u1', 'SPXVN0123456789')).toMatchObject({ status: 'REVIEW' });
+    expect(created(tx)).toMatchObject({ state: 'REVIEW', reviewReason: PHONE_MATCH_WEAK_REVIEW_REASON });
+  });
+  it('R68: người thứ hai cũng khớp 2 số với đơn đã có claim REVIEW (khớp yếu): CONTEST, claim giữ REVIEW kèm lý do tranh chấp, không tạo claim thứ hai', async () => {
+    const { svc, tx, attemptCreate } = build({ config: flagOn, order: order({ phone: null, phoneMask: '********78', phoneLast3: null }) });
+    tx.externalPointsClaim.findUnique.mockResolvedValue({ id: 'c7', state: 'REVIEW', claimedCode: 'SPXVN0123456789', decidedById: null, userId: 'u2', orderPhone: null, reviewReason: PHONE_MATCH_WEAK_REVIEW_REASON });
+    tx.externalPointsClaim.findUniqueOrThrow.mockResolvedValue({ state: 'REVIEW', reviewReason: PHONE_MATCH_WEAK_REVIEW_REASON, userId: 'u2' } as never);
+    const res = await svc.submit('u1', 'SPXVN0123456789');
+    expect(res).toMatchObject({ status: 'REVIEW', claimId: null, points: null });
+    expect(tx.externalPointsClaim.update).toHaveBeenCalledWith({ where: { id: 'c7' }, data: { reviewReason: `${CONTEST_REVIEW_REASON}; ${PHONE_MATCH_WEAK_REVIEW_REASON}` } });
+    expect(tx.externalClaimEvent.create).toHaveBeenCalledWith({ data: expect.objectContaining({ claimId: 'c7', action: 'CONTESTED', fromState: 'REVIEW', toState: 'REVIEW' }) });
     expect(attemptCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ userId: 'u1', result: CONTESTED_RESULT, externalOrderId: 'x1' }) });
     expect(tx.externalPointsClaim.createManyAndReturn).not.toHaveBeenCalled();
   });

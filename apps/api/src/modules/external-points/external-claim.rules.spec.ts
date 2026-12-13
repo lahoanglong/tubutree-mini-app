@@ -12,12 +12,14 @@ import {
   PHONE_CONFIRM_WEAK_MARK,
   PHONE_CONFIRM_WEAK_REVIEW_REASON,
   PHONE_CONFIRMED_NOTE,
+  PHONE_MATCH_WEAK_REVIEW_REASON,
   PHONE_MISMATCH_REVIEW_REASON,
   phoneRetryableReason,
   settlePoints,
   WEB_UNVERIFIED_PHONE_REVIEW_REASON,
   type ClaimFacts,
 } from './external-claim.rules';
+import { isWeakConfirmReview } from './external-points-attention';
 
 const NOW = new Date('2026-10-20T05:00:00.000Z');
 const day = (n: number) => new Date(NOW.getTime() - n * 864e5);
@@ -208,12 +210,32 @@ describe('evaluateClaimRules: SĐT liên hệ tự gõ trên Web, chưa xác min
   });
   it('SĐT đã xác minh: không đổi gì (PENDING, không thêm lý do)', () => {
     expect(evaluateClaimRules(base({ order: order('MATCH') }))).toEqual({ kind: 'CLAIM', state: 'PENDING', reviewReason: null, points: 2_000 });
-    expect(evaluateClaimRules(base({ order: { ...order('MATCH'), phoneVisibleDigits: 2 } }))).toMatchObject({ state: 'PENDING', reviewReason: null });
+    expect(evaluateClaimRules(base({ order: { ...order('MATCH'), phoneVisibleDigits: 3 } }))).toMatchObject({ state: 'PENDING', reviewReason: null });
   });
-  it('W59: khớp đơn che số đi PENDING, mức khớp chuyển sang trustNote (sổ claim) thay vì lý do REVIEW', () => {
-    expect(evaluateClaimRules(web({ order: { ...order('MATCH'), phoneVisibleDigits: 2 } }))).toMatchObject({
+  it('R68: SĐT (kể cả đã xác minh) tự khớp đơn chỉ hiện 2 số cuối: REVIEW "khớp tự động nhưng chỉ 2 số", không PENDING', () => {
+    expect(evaluateClaimRules(base({ order: { ...order('MATCH'), phoneVisibleDigits: 2 } }))).toEqual({ kind: 'CLAIM', state: 'REVIEW', reviewReason: PHONE_MATCH_WEAK_REVIEW_REASON, points: 2_000 });
+    expect(evaluateClaimRules(base({ order: { ...order('MATCH'), phoneVisibleDigits: 2, goodsValue: 9_000_000 } }))).toMatchObject({
+      state: 'REVIEW',
+      reviewReason: `${PHONE_MATCH_WEAK_REVIEW_REASON}; Giá trị đơn vượt ngưỡng tự duyệt`,
+    });
+    expect(PHONE_MATCH_WEAK_REVIEW_REASON).toContain(PHONE_CONFIRM_WEAK_MARK);
+    expect(isWeakConfirmReview({ state: 'REVIEW', reviewReason: PHONE_MATCH_WEAK_REVIEW_REASON })).toBe(true);
+    expect(phoneRetryableReason(PHONE_MATCH_WEAK_REVIEW_REASON)).toBe(false);
+    expect(PHONE_MATCH_WEAK_REVIEW_REASON).not.toContain('; ');
+  });
+  it('R68: đơn 2 số đã có claim, người thứ hai cũng khớp: vẫn CONTEST (không tạo claim thứ hai)', () => {
+    const claim = { id: 'c1', reopenable: false, own: false, state: 'REVIEW', contestable: true };
+    expect(evaluateClaimRules(base({ order: { ...order('MATCH'), phoneVisibleDigits: 2 }, claim }))).toEqual({ kind: 'CONTEST', claimId: 'c1' });
+  });
+  it('W59: khớp đơn che số (từ 3 số) đi PENDING, mức khớp chuyển sang trustNote (sổ claim) thay vì lý do REVIEW; R68: 2 số thì REVIEW', () => {
+    expect(evaluateClaimRules(web({ order: { ...order('MATCH'), phoneVisibleDigits: 3 } }))).toMatchObject({
       state: 'PENDING',
       reviewReason: null,
+      trustNote: 'SĐT tự nhập chỉ khớp 3/10 chữ số nhìn thấy trên đơn sàn',
+    });
+    expect(evaluateClaimRules(web({ order: { ...order('MATCH'), phoneVisibleDigits: 2 } }))).toMatchObject({
+      state: 'REVIEW',
+      reviewReason: PHONE_MATCH_WEAK_REVIEW_REASON,
       trustNote: 'SĐT tự nhập chỉ khớp 2/10 chữ số nhìn thấy trên đơn sàn',
     });
     expect(evaluateClaimRules(web({ order: { ...order('MATCH'), phoneVisibleDigits: 11 } }))).toMatchObject({
@@ -457,9 +479,9 @@ describe('W66 (PO A4): nhập đúng 4 số cuối nhưng đơn chỉ so đượ
   it('SĐT web chưa xác minh + 2 số được so: chỉ có lý do bằng chứng yếu, không thêm lý do "chưa xác thực Zalo"', () => {
     expect(evaluateClaimRules(mismatch(weakOk, { phoneVerified: false }))).toMatchObject({ state: 'REVIEW', reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON, phoneConfirmed: true });
   });
-  it('SĐT khớp mẫu che 2 số (không cần nhập 4 số): luật W66 không đụng, vẫn PENDING như W59', () => {
+  it('SĐT khớp mẫu che 2 số (không cần nhập 4 số): luật W66 không đụng; R68: REVIEW vì chỉ khớp 2 số', () => {
     const pc = { last4: null, matches: false, wrongTimes: [] as Date[], verifiedDigits: 2 };
-    expect(evaluateClaimRules(base({ order: { ...base().order!, phoneMatch: 'MATCH', phoneVisibleDigits: 2 }, phoneConfirm: pc }))).toEqual({ kind: 'CLAIM', state: 'PENDING', reviewReason: null, points: 2_000 });
+    expect(evaluateClaimRules(base({ order: { ...base().order!, phoneMatch: 'MATCH', phoneVisibleDigits: 2 }, phoneConfirm: pc }))).toEqual({ kind: 'CLAIM', state: 'REVIEW', reviewReason: PHONE_MATCH_WEAK_REVIEW_REASON, points: 2_000 });
   });
   it('lý do bằng chứng yếu không phải lý do "chỉ vì SĐT": khách không tự thử lại để sang PENDING', () => {
     expect(phoneRetryableReason(PHONE_CONFIRM_WEAK_REVIEW_REASON)).toBe(false);

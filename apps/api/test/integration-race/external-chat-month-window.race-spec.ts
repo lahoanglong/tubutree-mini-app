@@ -162,7 +162,7 @@ describe('Trần tháng có cận trên theo tháng tạo claim (real Postgres)'
       await pin('loyalty.marketplace_earn_pct', 1);
       const user = await mkUser();
       // W42: đơn sàn phải có SĐT (che) khớp SĐT khách, không thì claim vào REVIEW (thiếu dữ liệu đối chiếu).
-      const o = await mkScanOrder({ goodsValue: 200_000, phoneMask: `******${user.phone!.slice(-2)}` });
+      const o = await mkScanOrder({ goodsValue: 200_000, phoneMask: `*******${user.phone!.slice(-3)}` });
       const r = await claimSvc().submit(user.id, o.code);
       expect(r.status).toBe('CLAIMED');
       await prisma.externalPointsClaim.update({ where: { id: r.claimId! }, data: { createdAt: PAST() } });

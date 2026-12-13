@@ -7,6 +7,7 @@ import { lapseExpiredScanClaims, linkScanClaimsByPhone } from '../../src/modules
 import { ExternalPhotoClaimService } from '../../src/modules/external-points/external-photo-claim.service';
 import { ExternalClaimsAdminService } from '../../src/modules/external-points/external-claims-admin.service';
 import { loadChatConfig } from '../../src/modules/external-points/external-chat.config';
+import { CONTEST_REVIEW_REASON, CONTESTED_RESULT, PHONE_MATCH_WEAK_REVIEW_REASON } from '../../src/modules/external-points/external-claim.rules';
 import { createUser, deleteItData, pinConfig, randCode, summarize, warmPool } from './helpers';
 
 const DAY = 864e5;
@@ -87,7 +88,8 @@ describe('Điểm đơn sàn không đăng nhập (real Postgres)', () => {
         pancakeInsertedAt: new Date(now.getTime() - DAY),
         pancakeUpdatedAt: now,
         lastPayload: {},
-        phoneMask: '******78',
+        // R68: đơn chỉ hiện 2 số mà SĐT khớp thì vào REVIEW; mẫu vị trí này cho so 4 số nên khớp vẫn PENDING.
+        phoneMask: '09******78',
         ...over,
       },
     });
@@ -176,7 +178,7 @@ describe('Điểm đơn sàn không đăng nhập (real Postgres)', () => {
     const attempts = await prisma.externalClaimAttempt.findMany({ where: { userId: `guest:${p}` } });
     expect(attempts.length).toBe(5);
     expect(await prisma.externalClaimAttempt.count({ where: { userId: member.id } })).toBe(0);
-    const o = await mkOrder({ phoneMask: '******55' });
+    const o = await mkOrder({ phoneMask: '09******55' });
     expect((await freshService().submit(member.id, o.code)).status).toBe('CLAIMED');
   });
 
@@ -236,6 +238,20 @@ describe('Điểm đơn sàn không đăng nhập (real Postgres)', () => {
     await freshAdmin().approve(cb.id, admin.id);
     // 5.000 điểm theo tiền hàng mới, nhưng claim a (2.000) cùng SĐT đã chiếm trần: chốt 6.000 - 2.000 = 4.000.
     expect(await claimOf(b.id)).toMatchObject({ state: 'PENDING', points: 4_000 });
+  });
+
+  it('(r68) đơn chỉ hiện 2 số cuối: người đầu khớp thì claim REVIEW (không tự cộng); người thứ hai cũng khớp thì tranh chấp, vẫn đúng 1 claim', async () => {
+    const o = await mkOrder({ phoneMask: '******78' });
+    const [p1, p2] = [phone(), phone()];
+    expect(await freshService().submitGuest({ code: o.code, phone: p1 })).toMatchObject({ status: 'REVIEW' });
+    const c = (await claimOf(o.id))!;
+    expect(c).toMatchObject({ state: 'REVIEW', orderPhone: p1, reviewReason: PHONE_MATCH_WEAK_REVIEW_REASON });
+    expect(await freshService().submitGuest({ code: o.code, phone: p2 })).toMatchObject({ status: 'REVIEW', claimId: null, points: null });
+    expect(await prisma.externalPointsClaim.count({ where: { externalOrderId: o.id } })).toBe(1);
+    const after = (await claimOf(o.id))!;
+    expect(after).toMatchObject({ id: c.id, state: 'REVIEW', orderPhone: p1 });
+    expect(after.reviewReason).toBe(`${CONTEST_REVIEW_REASON}; ${PHONE_MATCH_WEAK_REVIEW_REASON}`);
+    expect(await prisma.externalClaimAttempt.count({ where: { userId: `guest:${p2}`, externalOrderId: o.id, result: CONTESTED_RESULT, resolvedAt: null } })).toBe(1);
   });
 
   it('(e) chủ SĐT đăng nhập sau: claim PENDING gắn vào họ một lần dù hai phiên chạy song song, báo trong app một lần', async () => {

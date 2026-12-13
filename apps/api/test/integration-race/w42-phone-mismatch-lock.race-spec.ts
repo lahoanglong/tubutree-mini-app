@@ -50,20 +50,20 @@ describe('W42: SĐT che trên đơn sàn, khoá thử và cộng điểm (real P
     await prisma?.$disconnect();
   });
 
-  /** Khách có SĐT đuôi `tail` (8 số đầu ngẫu nhiên để không trùng unique). */
+  /** Khách có SĐT đuôi `0<tail>` (số giữa ngẫu nhiên để không trùng unique). */
   async function mkUser(tail: string) {
-    const u = await createUser(prisma, { phone: `09${String(Math.floor(Math.random() * 1e6)).padStart(6, '0')}${tail}`, zaloId: `z_${randCode(10)}` });
+    const u = await createUser(prisma, { phone: `09${String(Math.floor(Math.random() * 1e5)).padStart(5, '0')}0${tail}`, zaloId: `z_${randCode(10)}` });
     userIds.push(u.id);
     return u;
   }
-  /** Đơn sàn che SĐT `******<tail>`. */
+  /** Đơn sàn che SĐT `******0<tail>` (3 số cuối: R68 đưa khớp chỉ 2 số vào REVIEW). */
   async function mkOrder(tail: string, over: Record<string, unknown> = {}) {
     const code = `IT${randCode(10)}`;
     const now = new Date();
     const o = await prisma.externalOrder.create({
       data: {
         pancakeOrderId: `EXTW42${randCode(10)}`, source: 'MARKETPLACE', channel: 'shopee', sourceKey: '-3|it|-3', trackingCode: code, trackingCodes: [code],
-        goodsValue: 200_000, pancakeStatus: 2, status: 'OPEN', pancakeInsertedAt: new Date(now.getTime() - DAY), pancakeUpdatedAt: now, lastPayload: {}, phoneMask: `******${tail}`, ...over,
+        goodsValue: 200_000, pancakeStatus: 2, status: 'OPEN', pancakeInsertedAt: new Date(now.getTime() - DAY), pancakeUpdatedAt: now, lastPayload: {}, phoneMask: `******0${tail}`, ...over,
       },
     });
     orderIds.push(o.id);

@@ -29,6 +29,11 @@ export const PHONE_CONFIRM_WEAK_REVIEW_REASON = `Khách nhập đúng 4 số cu�
  * vẫn REVIEW như W66, không tự cộng.
  */
 export const PHONE_CONFIRM_WEAK_FULL_REVIEW_REASON = `Khách nhập đủ 10 số nhưng ${PHONE_CONFIRM_WEAK_MARK}`;
+/**
+ * R68 (chủ chốt 13/12, r61-review I): SĐT khách (tài khoản hay vãng lai tự gõ) tự khớp đơn chỉ hiện ≤ 2 số cuối (Shopee) là trùng 1/100, chủ
+ * SĐT nào có mã cũng tích được: claim vào REVIEW thay vì PENDING. Mang `PHONE_CONFIRM_WEAK_MARK` nên vào lọc và huy hiệu "Xác nhận yếu".
+ */
+export const PHONE_MATCH_WEAK_REVIEW_REASON = `SĐT khớp tự động nhưng ${PHONE_CONFIRM_WEAK_MARK}`;
 /** `verifiedDigits` (số chữ số trong 4 số cuối thật sự được so với đơn, `recipientLast4VerifiedDigits`) quá ít để tin: cần người kiểm. */
 export const isWeakPhoneConfirm = (verifiedDigits: number): boolean => !Number.isFinite(verifiedDigits) || verifiedDigits <= PHONE_CONFIRM_WEAK_DIGITS;
 /**
@@ -233,6 +238,9 @@ export function evaluateClaimRules(f: ClaimFacts): ClaimDecision {
   // W66 (PO A4): khách nhập đúng 4 số nhưng đơn chỉ cho so 2 số cuối: bằng chứng yếu (1/100), người kiểm xem trước khi cộng.
   if (weakPhoneConfirm) {
     reviewReason = [f.phoneConfirm?.full ? PHONE_CONFIRM_WEAK_FULL_REVIEW_REASON : PHONE_CONFIRM_WEAK_REVIEW_REASON, reviewReason].filter(Boolean).join('; ');
+  }
+  if (!phoneConfirmed && order.phoneMatch === 'MATCH' && order.phoneVisibleDigits !== undefined && order.phoneVisibleDigits <= PHONE_CONFIRM_WEAK_DIGITS) {
+    reviewReason = [PHONE_MATCH_WEAK_REVIEW_REASON, reviewReason].filter(Boolean).join('; ');
   }
   // W59 (PO 28/11): SĐT tự gõ trên Web mà khớp SĐT trên đơn (hoặc khách nhập đúng 4 số cuối) đi PENDING như SĐT Zalo; claim REVIEW "chờ CSKH"
   // chỉ còn khi đơn không có SĐT để so (khách đi tiếp nhờ đã có đơn app giao). Mức khớp vẫn ghi vào sổ claim (`trustNote`) cho CSKH tra lại.
