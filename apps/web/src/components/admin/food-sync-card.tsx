@@ -21,7 +21,7 @@ export function FoodSyncCard() {
   const run = useMutation({ mutationFn: (apply: boolean) => runFoodSync(apply) });
   const r = run.data;
   const go = async (apply: boolean) => {
-    if (apply && !(await confirm({ title: 'Chạy đồng bộ thực đơn Chợ Deli?', message: 'Giá và ảnh món đã duyệt được cập nhật ngay theo Chợ Deli. Món mới vào danh sách chờ duyệt.', confirmLabel: 'Chạy đồng bộ' }))) return;
+    if (apply && !(await confirm({ title: 'Chạy đồng bộ thực đơn Chợ Deli?', message: 'Giá và ảnh món đã duyệt được cập nhật ngay theo Chợ Deli. Món không còn trong thực đơn Chợ Deli sẽ bị ẩn khỏi khu thực phẩm. Món mới vào danh sách chờ duyệt.', confirmLabel: 'Chạy đồng bộ' }))) return;
     run.mutate(apply);
   };
   return (
