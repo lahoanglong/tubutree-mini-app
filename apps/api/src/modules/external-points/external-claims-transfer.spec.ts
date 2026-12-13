@@ -178,4 +178,21 @@ describe('R52: ExternalClaimsAdminService.dismissContest', () => {
     b.attemptUpdate.mockResolvedValue({ count: 0 });
     expect((await errOf(b.svc.dismissContest('a1', 'staff1', NOW)))?.getStatus()).toBe(409);
   });
+  it('R61 E5: lượt vãng lai mang SĐT của chính nhân viên (mọi cách ghi số): 403, không đóng lượt', async () => {
+    for (const staffPhone of ['0912345678', '+84912345678']) {
+      const b = build(claim(), contest({ userId: 'guest:0912345678' }));
+      (b.db.user.findUnique as jest.Mock).mockImplementation(async (a: { where: { id: string } }) => ({ id: a.where.id, mergedIntoId: null, phone: staffPhone }));
+      expect((await errOf(b.svc.dismissContest('a1', 'staff1', NOW)))?.getStatus()).toBe(403);
+      expect(b.attemptUpdate).not.toHaveBeenCalled();
+    }
+  });
+  it('R61 E5: lượt vãng lai của SĐT khác: nhân viên đóng được', async () => {
+    const b = build(claim(), contest({ userId: 'guest:0987654321' }));
+    (b.db.user.findUnique as jest.Mock).mockImplementation(async (a: { where: { id: string } }) => ({ id: a.where.id, mergedIntoId: null, phone: '0912345678' }));
+    expect(await b.svc.dismissContest('a1', 'staff1', NOW)).toEqual({ id: 'a1' });
+  });
+  it('lượt của chính tài khoản nhân viên: 403', async () => {
+    const b = build(claim(), contest({ userId: 'staff1' }));
+    expect((await errOf(b.svc.dismissContest('a1', 'staff1', NOW)))?.getStatus()).toBe(403);
+  });
 });

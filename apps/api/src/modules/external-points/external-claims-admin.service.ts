@@ -417,6 +417,16 @@ export class ExternalClaimsAdminService {
     if (ownerId === actorId || (await canonicalUserId(db, ownerId)) === (await canonicalUserId(db, actorId))) throw new ForbiddenException({ code: 'SELF_ACTION', message: 'Bạn không được xử lý claim hay lần gửi mã của chính mình.' });
   }
 
+  /** Lượt gửi mã của chính người xử lý: cùng tài khoản (kể cả đã gộp), hoặc lượt vãng lai `guest:<SĐT>` mang SĐT tài khoản người xử lý. */
+  private async forbidSelfSubject(actorId: string, subject: string): Promise<void> {
+    if (!subject.startsWith(GUEST_SUBJECT_PREFIX)) return this.forbidSelf(actorId, subject);
+    const me = await this.prisma.user.findUnique({ where: { id: actorId }, select: { phone: true } });
+    const mine = me?.phone ? parseTypedVnPhone(me.phone) : null;
+    if (mine && mine === subject.slice(GUEST_SUBJECT_PREFIX.length)) {
+      throw new ForbiddenException({ code: 'SELF_ACTION', message: 'Bạn không được xử lý claim hay lần gửi mã của chính mình.' });
+    }
+  }
+
   /**
    * Người tạo hoặc phụ trách đơn trên Pancake không được duyệt điểm cho đơn đó. Chắc chắn khi chủ shop khai báo `pancake.staff_map`
    * (id tài khoản Pancake → userId); chưa khai báo thì chỉ so tên đã bỏ dấu với người tạo trong payload. Payload không có người tạo thì
@@ -770,12 +780,7 @@ export class ExternalClaimsAdminService {
     if (!head || head.kind !== 'SCAN' || head.externalOrderId !== attempt.externalOrderId) throw new NotFoundException('Không tìm thấy claim của đơn này.');
     const guestPhone = attempt.userId.startsWith(GUEST_SUBJECT_PREFIX) ? attempt.userId.slice(GUEST_SUBJECT_PREFIX.length) : null;
     await this.forbidSelf(actor.id, head.userId);
-    if (guestPhone) {
-      const me = await this.prisma.user.findUnique({ where: { id: actor.id }, select: { phone: true } });
-      if (me?.phone && me.phone === guestPhone) throw new ForbiddenException({ code: 'SELF_ACTION', message: 'Bạn không được xử lý claim hay lần gửi mã của chính mình.' });
-    } else {
-      await this.forbidSelf(actor.id, attempt.userId);
-    }
+    await this.forbidSelfSubject(actor.id, attempt.userId);
     const expiryMonths = await this.config.get<unknown>('loyalty.point_expire_months', 12);
 
     const out = await this.prisma.$transaction(
@@ -898,7 +903,8 @@ export class ExternalClaimsAdminService {
   async dismissContest(attemptId: string, actorId: string, now: Date = new Date()): Promise<{ id: string }> {
     const attempt = await this.prisma.externalClaimAttempt.findUnique({ where: { id: attemptId }, select: { userId: true } });
     if (!attempt) throw new NotFoundException('Không tìm thấy lượt nhận đơn.');
-    if (!attempt.userId.startsWith(GUEST_SUBJECT_PREFIX)) await this.forbidSelf(actorId, attempt.userId);
+    // R61 E5: lượt vãng lai mang SĐT của chính nhân viên cũng là lượt của mình.
+    await this.forbidSelfSubject(actorId, attempt.userId);
     const res = await this.prisma.externalClaimAttempt.updateMany({
       where: { id: attemptId, result: CONTESTED_RESULT, resolvedAt: null },
       data: { result: 'CONTEST_DISMISSED', resolvedAt: now, resolvedById: actorId, note: 'Nhân viên xác định không phải người nhận' },
