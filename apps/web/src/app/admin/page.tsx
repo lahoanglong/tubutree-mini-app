@@ -130,6 +130,7 @@ import { isDirectVideoUrl } from '@tubutree/app-core/video-url';
 import { useDebounced } from '@/lib/use-debounced';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { FeatureFlagsCard } from '@/components/admin/feature-flags-card';
+import { FoodSyncCard } from '@/components/admin/food-sync-card';
 import { PartnerRulesCard } from '@/components/admin/partner-rules-card';
 import { ShopInfoCard } from '@/components/admin/shop-info-card';
 import { TabErrorBoundary } from '@/components/admin/tab-error-boundary';
@@ -3084,6 +3085,7 @@ function ConfigTab({ onOpenSupportChat }: { onOpenSupportChat?: () => void }) {
         </summary>
       <div className="mt-3 space-y-4">
       <GomdonConfigCard rows={q.data} />
+      <FoodSyncCard />
       <div>
         <h2 className="font-display text-sm font-semibold text-stone-900">Tất cả tham số (JSON)</h2>
         <p className="mt-0.5 text-xs text-stone-500">
