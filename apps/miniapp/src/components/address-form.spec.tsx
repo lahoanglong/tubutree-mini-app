@@ -851,7 +851,9 @@ describe('AddressForm — dán cả khối địa chỉ', () => {
     const { container } = renderForm(<AddressForm initial={null} onCancel={() => {}} onSaved={() => {}} />);
     paste(inputNear('Người nhận'), 'Lê Hoa, 0987654321, 12 Lê Lợi, Tân Thạnh, TP HCM');
     await waitFor(() => expect(geoApi.getCommunes).toHaveBeenCalledWith('84_VN79'));
-    await act(async () => {});
+    // Máy tải nặng: danh sách phường còn "Đang tải…" sau một nhịp microtask; chờ tải xong rồi qua một nhịp để lần đoán muộn (nếu có) kịp hiện.
+    await waitFor(() => expect(geoButton('Phường/Xã')).toHaveAccessibleName('Phường/Xã: Chọn phường/xã'));
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     expect(inputNear('Số nhà, tên đường')).toHaveValue('12 Lê Lợi, Tân Thạnh');
     expect(geoButton('Tỉnh/Thành phố')).toHaveAccessibleName('Tỉnh/Thành phố: Thành phố Hồ Chí Minh');
     expect(geoButton('Phường/Xã')).toHaveAccessibleName('Phường/Xã: Chọn phường/xã');
