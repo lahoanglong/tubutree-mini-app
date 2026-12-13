@@ -33,6 +33,9 @@ export interface ChodeliSyncSummary {
 }
 
 export const CHODELI_BRAND = 'Chodeli';
+/** Nhật ký đổi giá của đồng bộ: admin_audit_logs (không migration), một dòng mỗi lần giá món đã có đổi. */
+export const PRICE_LOG_ACTION = 'CHODELI_PRICE_CHANGE';
+export const PRICE_LOG_ACTOR = 'system:chodeli-sync';
 const HOLD_KEY = 'chodeliHold';
 const BRANCH_KEY = 'chodeliBranch';
 /** Product.updatedAt right after the sync switched it off. Any later edit of the product (the merchant's own on/off included) moves updatedAt, which voids the hold. */
@@ -106,6 +109,7 @@ export class ChodeliSyncService {
         name: true,
         basePrice: true,
         salePrice: true,
+        images: true,
         variations: { select: { id: true, sku: true, name: true, retailPrice: true, salePrice: true, isActive: true, attributes: true } },
       },
     });
@@ -141,6 +145,7 @@ export class ChodeliSyncService {
         name: p.name,
         basePrice: p.basePrice,
         salePrice: p.salePrice,
+        images: p.images,
         chodeliHold: hold,
         variations: p.variations.map((v) => ({ id: v.id, sku: v.sku, name: v.name, retailPrice: v.retailPrice, salePrice: v.salePrice, isActive: v.isActive })),
       };
@@ -206,6 +211,13 @@ export class ChodeliSyncService {
       const productData: Prisma.ProductUpdateManyMutationInput = {};
       const variationData: Prisma.VariationUpdateManyMutationInput = {};
       if (u.changes.name !== undefined) productData.name = u.changes.name;
+      if (u.changes.images !== undefined) {
+        const imgs = safeImages(u.changes.images);
+        if (imgs.length > 0) {
+          productData.images = imgs;
+          productData.thumbnail = imgs[0];
+        }
+      }
       if (u.changes.price !== undefined) {
         productData.basePrice = u.changes.price;
         variationData.retailPrice = u.changes.price;
@@ -222,6 +234,11 @@ export class ChodeliSyncService {
       }
       if (Object.keys(productData).length) mustChange((await tx.product.updateMany({ where: { id: u.productId, storefrontId, fulfilment: 'MERCHANT', updatedAt: loadedAt.get(u.productId), ...(u.changes.reactivate ? { isActive: false } : {}) }, data: productData })).count, `cập nhật ${u.sku}`);
       if (Object.keys(variationData).length) mustChange((await tx.variation.updateMany({ where: { id: u.variationId, productId: u.productId }, data: variationData })).count, `cập nhật biến thể ${u.sku}`);
+      if (u.priceLog) {
+        await tx.adminAuditLog.create({
+          data: { actorId: PRICE_LOG_ACTOR, action: PRICE_LOG_ACTION, targetType: 'PRODUCT', targetIds: [u.productId], payload: { sku: u.sku, from: u.priceLog.from, to: u.priceLog.to, source: u.priceLog.source } },
+        });
+      }
       written.updated += 1;
     }
 

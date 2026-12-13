@@ -29,6 +29,7 @@ function setup(opts: { cfg?: Record<string, unknown>; products?: Existing[]; sto
     productUpdateMany: jest.fn().mockResolvedValue({ count: opts.counts ?? 1 }),
     variationUpdateMany: jest.fn().mockResolvedValue({ count: opts.counts ?? 1 }),
     variationFindFirst: jest.fn().mockImplementation(async ({ where }: { where: { productId: string; sku: string } }) => ({ id: `v_${where.sku.slice(4)}`, attributes: { unit: 'kg' } })),
+    auditCreate: jest.fn().mockResolvedValue({}),
     productFindMany: jest.fn().mockResolvedValue((opts.slugs ?? []).map((slug) => ({ slug }))),
   };
   const txFlag = { value: (cfg['food.sync.enabled'] as unknown) };
@@ -39,6 +40,7 @@ function setup(opts: { cfg?: Record<string, unknown>; products?: Existing[]; sto
     systemConfig: { findUnique: jest.fn(async () => ({ value: opts.cfgInTx !== undefined ? opts.cfgInTx : txFlag.value })) },
     storefront: { findUnique: jest.fn(async () => ('txStorefront' in opts ? opts.txStorefront : { type: 'MERCHANT', isPartner: true })) },
     $executeRaw: jest.fn().mockResolvedValue(0),
+    adminAuditLog: { create: writes.auditCreate },
   };
   const prisma = {
     storefront: { findUnique: jest.fn().mockResolvedValue('storefront' in opts ? opts.storefront : { id: SF, type: 'MERCHANT', isPartner: true }) },
@@ -141,6 +143,20 @@ describe('ChodeliSyncService', () => {
     expect(t.writes.productUpdateMany.mock.calls[0]![0]).toEqual({ where: { id: 'p_A1', storefrontId: SF, fulfilment: 'MERCHANT', updatedAt: new Date(STAMP) }, data: { basePrice: 30000 } });
     expect(s.plan.nameChangePending).toEqual([{ productId: 'p_A1', sku: 'CDL-A1' }]);
     expect(t.writes.variationUpdateMany.mock.calls[0]![0]).toEqual({ where: { id: 'v_A1', productId: 'p_A1' }, data: { retailPrice: 30000 } });
+  });
+
+  it('đổi giá ghi một dòng nhật ký (cũ → mới, nguồn); đổi ảnh ghi ảnh và ảnh đại diện', async () => {
+    const t = setup({ feedBody: feed([{ ...item('A1', 25000), priceB2c: 27500, imageUrl: 'https://img.example/a.jpg' }]), products: [existing('A1')] });
+    await t.service.run({ apply: true, branchCode: 'HCM' });
+    expect(t.writes.auditCreate).toHaveBeenCalledTimes(1);
+    expect(t.writes.auditCreate.mock.calls[0]![0].data).toMatchObject({ action: 'CHODELI_PRICE_CHANGE', targetType: 'PRODUCT', targetIds: ['p_A1'], payload: { sku: 'CDL-A1', from: 25000, to: 27500, source: 'B2C' } });
+    expect(t.writes.productUpdateMany.mock.calls[0]![0].data).toMatchObject({ basePrice: 27500, images: ['https://img.example/a.jpg'], thumbnail: 'https://img.example/a.jpg' });
+  });
+
+  it('giá không đổi thì không ghi nhật ký', async () => {
+    const t = setup({ feedBody: feed([item('A1', 25000)]), products: [existing('A1')] });
+    await t.service.run({ apply: true, branchCode: 'HCM' });
+    expect(t.writes.auditCreate).not.toHaveBeenCalled();
   });
 
   it('món rời thực đơn bị tắt kèm dấu giữ; lần sau trở lại thì bật lại và xoá dấu', async () => {

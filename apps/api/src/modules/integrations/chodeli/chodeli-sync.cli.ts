@@ -55,8 +55,9 @@ async function main(): Promise<number> {
     console.log(`Gian hàng ${s.storefrontId} | tồn cho sản phẩm mới: ${s.stockForNew}`);
     console.log(`Tạo ${p.create.length} | sửa ${p.update.length} | tắt ${p.deactivate.length} | từ chối ${p.reject.length} | đang tắt giữ nguyên ${p.heldInactive.length} | tên chờ ${p.nameChangePending.length} | loại Mua hộ ${p.excluded.length}`);
     if (p.haltedReason) console.log(`CHÚ Ý: không tắt sản phẩm nào vì ${p.haltedReason}`);
-    for (const c of p.create) console.log(`  + ${c.sku} "${c.productName}" ${c.price}đ (chờ duyệt)`);
-    for (const u of p.update) console.log(`  ~ ${u.sku} ${JSON.stringify(u.changes)}`);
+    for (const c of p.create) console.log(`  + ${c.sku} "${c.productName}" ${c.price}đ ${c.priceSource === 'B2C' ? '(giá khách lẻ)' : ''} (chờ duyệt)`);
+    for (const u of p.update) console.log(`  ~ ${u.sku} ${JSON.stringify(u.changes)}${u.priceLog ? ` giá ${u.priceLog.from}->${u.priceLog.to} (${u.priceLog.source === 'B2C' ? 'giá khách lẻ' : 'giá feed'})` : ''}`);
+    for (const m of p.missingImage) console.log(`  i ${m.sku} feed không có ảnh https dùng được (giữ ảnh cũ)`);
     for (const d of p.deactivate) console.log(`  - ${d.sku} (${d.reason})`);
     for (const n of p.nameChangePending) console.log(`  ? ${n.sku} NAME_CHANGE_PENDING (tên đã duyệt không bị ghi đè)`);
     for (const x of p.excluded) console.log(`  x ${x.sku} ${x.reason} (không đồng bộ)`);
