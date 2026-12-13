@@ -607,14 +607,36 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     }
   });
 
-  it('R70: các mục cài đặt khác cũng ra khi gõ "cài đặt" (tăng trưởng, sức khoẻ, mẫu thông báo, nhân sự, tích điểm quầy/đơn sàn)', async () => {
+  it('R70: từ khoá riêng của các mục cài đặt khác vẫn tìm ra mục đó (zns, shopee, phân quyền, pos)', async () => {
     const { container } = await mount();
     const nav = container.querySelector('nav[aria-label="Mục quản trị"]')!;
-    typeInto(nav.querySelector('input[type="search"]'), 'cài đặt');
-    const found = [...nav.querySelectorAll('button:not([aria-expanded])')].map(navLabel);
-    expect(found).toEqual(
-      expect.arrayContaining(['Cấu hình', 'Trung tâm tăng trưởng', 'Sức khoẻ hệ thống', 'Mẫu thông báo', 'Nhân sự & quyền', 'Tích điểm tại quầy', 'Tích điểm đơn sàn']),
-    );
+    const search = nav.querySelector('input[type="search"]');
+    const labelsFor = (term: string) => {
+      typeInto(search, term);
+      return [...nav.querySelectorAll('button:not([aria-expanded])')].map(navLabel);
+    };
+    expect(labelsFor('zns')).toContain('Mẫu thông báo');
+    expect(labelsFor('shopee')).toContain('Tích điểm đơn sàn');
+    expect(labelsFor('phân quyền')).toContain('Nhân sự & quyền');
+    expect(labelsFor('pos')).toContain('Tích điểm tại quầy');
+    expect(labelsFor('cron')).toContain('Sức khoẻ hệ thống');
+    expect(labelsFor('phễu')).toContain('Trung tâm tăng trưởng');
+  });
+
+  it('R70: gõ "cài đặt", "cờ", "bật tắt" hay "tính năng" rồi Enter mở Cấu hình (mục khớp đầu tiên), không mở mục khác', async () => {
+    for (const term of ['cài đặt', 'cờ', 'bật tắt', 'tính năng']) {
+      window.history.replaceState(null, '', '/admin');
+      const { container, unmount } = await mount();
+      const search = container.querySelector('nav[aria-label="Mục quản trị"] input[type="search"]') as HTMLInputElement;
+      typeInto(search, term);
+      act(() => {
+        search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      });
+      await flush();
+      expect(window.location.search, term).toBe('?tab=config');
+      unmount();
+      mounted = mounted.filter((m) => m.container !== container);
+    }
   });
 
   it('R70: ADMIN có "Cấu hình" ngay trong nhóm "Hay dùng"; mở nó vào đúng tab config và chỉ một mục sáng', async () => {
