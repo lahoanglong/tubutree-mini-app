@@ -307,6 +307,8 @@ const CommunityModerationTab = dynamic(() => import('@/components/admin/communit
  * Mục quản trị theo nhóm việc (ADMINOPS-13): trước đây là một dải 24 tab cuộn ngang. Khoá `k` giữ nguyên để link cũ
  * (`/admin?tab=orders&pancake=attention`...) vẫn mở đúng chỗ.
  */
+/** Từ khoá của mục Cấu hình: chủ gõ theo cách gọi hằng ngày ("bật tắt", "cờ", "win-back"...) cũng ra mục này. */
+const CONFIG_KEYWORDS = 'cài đặt bật tắt tính năng cờ flag win-back winback zalo đăng nhập điểm xanh thông tin cửa hàng luật đối tác hoa hồng tham số json kỹ thuật cấu hình';
 const NAV_GROUPS: NavGroup<Tab>[] = [
   {
     label: 'Hay dùng',
@@ -329,7 +331,7 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
     label: 'Tổng quan',
     items: [
       { k: 'dashboard', label: 'Tổng quan chỉ số' },
-      { k: 'growth', label: 'Trung tâm tăng trưởng', keywords: 'phễu chuyển đổi quay lại mua lần 2 game bật tắt ghép cặp đoán xuất xứ giỏ đúng việc chọn chuẩn xanh căn bếp không nhựa điểm danh trần điểm xanh hộ chiếu xanh mời bạn mss zalo banner miễn phí giao quà tặng 0đ' },
+      { k: 'growth', label: 'Trung tâm tăng trưởng', keywords: 'cài đặt cờ tính năng phễu chuyển đổi quay lại mua lần 2 game bật tắt ghép cặp đoán xuất xứ giỏ đúng việc chọn chuẩn xanh căn bếp không nhựa điểm danh trần điểm xanh hộ chiếu xanh mời bạn mss zalo banner miễn phí giao quà tặng 0đ' },
       { k: 'analytics', label: 'Giữ chân khách & chỉ số chính' },
       { k: 'launchWatch', label: 'Theo dõi 72h sau launch', keywords: 'launch phễu đổi rác gian lận đơn thứ hai 72 giờ' },
       { k: 'noel', label: 'Noel', keywords: 'noel giáng sinh cây thông tuyết lịch quà trang trí thiệp quay lại hôm sau game thưởng' },
@@ -366,8 +368,8 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
     items: [
       { k: 'coupons', label: 'Mã giảm giá' },
       { k: 'flashSales', label: 'Giờ vàng' },
-      { k: 'posCredits', label: 'Tích điểm tại quầy' },
-      { k: 'externalClaims', label: 'Tích điểm đơn sàn' },
+      { k: 'posCredits', label: 'Tích điểm tại quầy', keywords: 'cài đặt điểm xanh sổ quầy thu ngân cộng điểm cửa hàng pos' },
+      { k: 'externalClaims', label: 'Tích điểm đơn sàn', keywords: 'cài đặt điểm xanh shopee lazada tiktok sàn ảnh đơn khách gửi duyệt ảnh đơn' },
       { k: 'campaigns', label: 'Chiến dịch' },
       { k: 'bundles', label: 'Combo và mua kèm' },
     ],
@@ -400,13 +402,13 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
       { k: 'faqs', label: 'Câu hỏi thường gặp' },
       { k: 'contentKit', label: 'Bộ nội dung CTV' },
       { k: 'academy', label: 'Học viện CTV' },
-      { k: 'notificationTemplates', label: 'Mẫu thông báo' },
+      { k: 'notificationTemplates', label: 'Mẫu thông báo', keywords: 'cài đặt zns zalo mã mẫu tin nhắn thông báo template' },
     ],
   },
   {
     label: 'Nhân sự',
     items: [
-      { k: 'staffRoster', label: 'Nhân sự & quyền' },
+      { k: 'staffRoster', label: 'Nhân sự & quyền', keywords: 'cài đặt nhân viên phân quyền nhóm quyền cskh kho marketing kế toán gán quyền vai trò' },
       { k: 'shiftApproval', label: 'Duyệt ca' },
       { k: 'payroll', label: 'Lương' },
       { k: 'attendance', label: 'Chấm công' },
@@ -415,8 +417,8 @@ const NAV_GROUPS: NavGroup<Tab>[] = [
   {
     label: 'Cài đặt',
     items: [
-      { k: 'config', label: 'Cấu hình' },
-      { k: 'opsHealth', label: 'Sức khoẻ hệ thống' },
+      { k: 'config', label: 'Cấu hình', keywords: CONFIG_KEYWORDS },
+      { k: 'opsHealth', label: 'Sức khoẻ hệ thống', keywords: 'cài đặt sức khoẻ hệ thống lỗi cron zalo mss pancake kết nối chậm cảnh báo giám sát trạng thái' },
     ],
   },
 ];

@@ -596,6 +596,27 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(items.filter((b) => b.className.includes('bg-forest-100'))).toHaveLength(1);
   });
 
+  it('R70: ô "Tìm mục…" ra Cấu hình khi gõ cách gọi hằng ngày của chủ (bật tắt, tính năng, cờ, win-back, zalo, điểm xanh, cài đặt)', async () => {
+    const { container } = await mount();
+    const nav = container.querySelector('nav[aria-label="Mục quản trị"]')!;
+    const search = nav.querySelector('input[type="search"]');
+    for (const term of ['bật tắt', 'bat tat', 'tính năng', 'cờ', 'win-back', 'zalo', 'điểm xanh', 'cài đặt']) {
+      typeInto(search, term);
+      const found = [...nav.querySelectorAll('button:not([aria-expanded])')].map(navLabel);
+      expect(found, term).toContain('Cấu hình');
+    }
+  });
+
+  it('R70: các mục cài đặt khác cũng ra khi gõ "cài đặt" (tăng trưởng, sức khoẻ, mẫu thông báo, nhân sự, tích điểm quầy/đơn sàn)', async () => {
+    const { container } = await mount();
+    const nav = container.querySelector('nav[aria-label="Mục quản trị"]')!;
+    typeInto(nav.querySelector('input[type="search"]'), 'cài đặt');
+    const found = [...nav.querySelectorAll('button:not([aria-expanded])')].map(navLabel);
+    expect(found).toEqual(
+      expect.arrayContaining(['Cấu hình', 'Trung tâm tăng trưởng', 'Sức khoẻ hệ thống', 'Mẫu thông báo', 'Nhân sự & quyền', 'Tích điểm tại quầy', 'Tích điểm đơn sàn']),
+    );
+  });
+
   it('tab Đổi rác luôn hiện với ADMIN dù waste.enabled tắt (spec 11.7, 16.2)', async () => {
     mocks.config = [{ key: 'waste.enabled', value: 'false', description: 'Bật đổi rác', category: 'waste' }];
     window.history.replaceState(null, '', '/admin?tab=waste');
