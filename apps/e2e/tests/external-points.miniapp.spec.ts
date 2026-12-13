@@ -74,7 +74,7 @@ test.describe('Zalo Mini App E2E - Tích điểm đơn sàn', () => {
     await page.getByRole('button', { name: 'Tích điểm' }).click();
 
     const result = page.getByTestId('claim-result');
-    await expect(result).toContainText('Mã này đang tích điểm cho tài khoản khác. Nếu là đơn của bạn, liên hệ CSKH nhé.', { timeout: 15_000 });
+    await expect(result).toContainText('Mã này đang tích điểm cho tài khoản khác. Nếu là đơn của bạn, hãy nhắn Tubu Tree nhé.', { timeout: 15_000 });
     await expect(result).not.toContainText('Chưa thấy đơn này');
     await expect(result).not.toContainText('Đã ghi nhận đơn');
     expect(api.callsTo('POST', '/me/external-points/claims').map((c) => c.body)).toEqual([{ code: 'SPXVN0123456789', via: 'typed' }]);
