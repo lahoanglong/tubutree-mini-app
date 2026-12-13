@@ -58,6 +58,16 @@ describe('legal — khung trang điều khoản/chính sách (D5-01)', () => {
     expect(text).toMatch(/không gửi họ tên, số điện thoại, email hay địa chỉ/);
   });
 
+  it('chính sách bảo mật mặc định nêu Meta có thể gắn với tài khoản Facebook/Instagram và chỉ cách tắt (quyết định 12/12: không banner thì chính sách phải nêu)', () => {
+    const text = defaultLegalContent('bao-mat', VARS, SUPPORT);
+    expect(text).toContain('Meta có thể kết hợp thông tin này với tài khoản Facebook/Instagram');
+    expect(text).toContain('Hoạt động bên ngoài Meta');
+    // Mục Pixel nằm trong mục Cookie, trước mục Thay đổi chính sách, và chỉ nói về sự kiện có thật.
+    expect(text.indexOf('Meta Pixel')).toBeGreaterThan(text.indexOf('## 8. Cookie'));
+    expect(text.indexOf('Hoạt động bên ngoài Meta')).toBeLessThan(text.indexOf('## 9. Thay đổi chính sách'));
+    expect(text).toContain('xem sản phẩm, thêm vào giỏ, bắt đầu thanh toán, đặt hàng');
+  });
+
   describe.each(LEGAL_SLUGS)('bản nháp mặc định %s', (slug) => {
     const text = defaultLegalContent(slug, VARS, SUPPORT);
 
