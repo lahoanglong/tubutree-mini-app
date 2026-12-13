@@ -12,6 +12,7 @@ import { Text } from '../components/ui/text';
 import { useAuthStore } from '../store/auth';
 import { LogoutAllSection } from '../components/logout-all-section';
 import { AccountDeletionSection } from '../components/account-deletion-section';
+import { DataExportSection } from '../components/data-export-section';
 import { isGuestUser } from '../components/coupon-claim-gate';
 import { haptic } from '../utils/haptic';
 import { hasOA, followOA, requestNotifyPermission, getOaPromptState, setOaPromptState } from '../services/zmp-bridge';
@@ -255,6 +256,7 @@ export default function SettingsPage() {
         </div>
       )}
 
+      {canLogout && <DataExportSection />}
       {canLogout && <AccountDeletionSection />}
       <div style={{ height: 16 }} />
     </Page>

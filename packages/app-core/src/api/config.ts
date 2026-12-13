@@ -145,6 +145,8 @@ export interface PublicConfig {
   googleLoginConfigured?: boolean;
   /** Cờ `auth.login_zalo_first`: /dang-nhap xếp Zalo (nút chính) > Google > liên kết "Dùng email" khi Zalo sẵn sàng. Thiếu khi API cũ → thứ tự cũ (Email đầu). */
   loginZaloFirst?: boolean;
+  /** Cờ `me.data_export_enabled`: Tài khoản có nút "Tải dữ liệu của tôi" (GET /me/data-export). Thiếu khi API cũ → ẩn nút. */
+  dataExportEnabled?: boolean;
   /** Đăng nhập web bằng mã gửi tới SĐT (cờ PHONE_OTP_ENABLED bật và có nhà gửi thật). API cũ chưa trả → ẩn. */
   phoneLoginConfigured?: boolean;
   /** Cờ `auth.phone_link_enabled` VÀ kênh gửi mã SĐT dùng được: ô "Gắn số điện thoại" ở Hồ sơ và Kho quà trên web. API cũ chưa trả → ẩn. */

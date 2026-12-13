@@ -628,3 +628,13 @@ describe('buildPublicConfig — miniappLiveEnabled (tubu-r49, miniapp.live_enabl
     expect((await build({ 'miniapp.live_enabled': 1 })).miniappLiveEnabled).toBe(false);
   });
 });
+
+describe('buildPublicConfig — dataExportEnabled (me.data_export_enabled)', () => {
+  it('chưa có dòng: false; chỉ boolean true thật mới bật', async () => {
+    expect((await build({})).dataExportEnabled).toBe(false);
+    expect((await build({ 'me.data_export_enabled': true })).dataExportEnabled).toBe(true);
+    expect((await build({ 'me.data_export_enabled': false })).dataExportEnabled).toBe(false);
+    expect((await build({ 'me.data_export_enabled': 'true' })).dataExportEnabled).toBe(false);
+    expect((await build({ 'me.data_export_enabled': 1 })).dataExportEnabled).toBe(false);
+  });
+});

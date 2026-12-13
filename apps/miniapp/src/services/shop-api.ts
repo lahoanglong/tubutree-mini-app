@@ -398,6 +398,8 @@ export interface PublicConfig {
   sale1212Enabled?: boolean;
   /** Cờ `reviews.image_shrink_enabled`: nén tiếp ảnh đánh giá dự phòng tới dưới trần API. Thiếu khi API cũ → như tắt. */
   reviewImageShrinkEnabled?: boolean;
+  /** Cờ `me.data_export_enabled`: cùng nghĩa với `PublicConfig.dataExportEnabled` ở app-core. Thiếu khi API cũ → ẩn nút. */
+  dataExportEnabled?: boolean;
   /** Cờ `checkout.trust_strip_enabled`: dải cam kết ở thanh toán (cùng nghĩa với app-core). Thiếu khi API cũ → tắt. */
   checkoutTrustStrip?: boolean;
 }
