@@ -53,12 +53,12 @@ export default function PortalHeader() {
   return (
     <header ref={headerRef} className="sticky top-0 z-40 border-b border-stone-200 bg-stone-0/90 backdrop-blur-md" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-1 sm:gap-3 sm:py-2">
-        <Link href="/" className="flex min-h-[44px] min-w-0 items-center gap-2 whitespace-nowrap sm:gap-2.5" aria-label={`Tubu Tree, cổng ${label}`}>
-          <span className="flex h-9 w-9 items-center justify-center rounded-control bg-forest-600 text-stone-0 shadow-card">
+        <Link href="/" className="flex min-h-[44px] min-w-[44px] items-center gap-2 whitespace-nowrap sm:gap-2.5" aria-label={`Tubu Tree, cổng ${label}`}>
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-forest-600 text-stone-0 shadow-card">
             <Leaf className="h-5 w-5" aria-hidden="true" />
           </span>
           <span className="font-display text-base font-semibold leading-tight tracking-tight text-stone-900 max-[399px]:sr-only sm:text-lg">Tubu Tree</span>
-          <span data-portal-label className="shrink-0 rounded-control bg-forest-50 px-2 py-0.5 text-xs font-semibold text-forest-700">
+          <span data-portal-label className="shrink-0 rounded-control max-[359px]:sr-only bg-forest-50 px-2 py-0.5 text-xs font-semibold text-forest-700">
             {label}
           </span>
         </Link>
@@ -77,7 +77,7 @@ export default function PortalHeader() {
               {user.role === 'ADMIN' && label === 'Quản trị' && (
                 <a href="/admin?tab=config" data-portal-settings className={`${BTN_SECONDARY} inline-flex items-center gap-1.5 min-h-[44px] min-w-[44px] justify-center text-xs max-sm:px-3`}>
                   <Settings className="h-4 w-4" aria-hidden="true" />
-                  <span>Cài đặt</span>
+                  <span className="max-sm:sr-only">Cài đặt</span>
                 </a>
               )}
               <button type="button" onClick={() => void logout()} className={`${BTN_SECONDARY} inline-flex items-center gap-1.5 min-h-[44px] min-w-[44px] justify-center text-xs max-sm:px-3`}>

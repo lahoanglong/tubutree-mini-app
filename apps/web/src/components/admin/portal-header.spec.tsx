@@ -105,6 +105,19 @@ describe('PortalHeader', () => {
     expect(link.compareDocumentPosition(logout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('R70: điện thoại chỉ hiện bánh răng (chữ "Cài đặt" thành sr-only dưới sm); nhãn cổng nhường chỗ dưới 360px; logo không bị bóp', () => {
+    mocks.auth = { user: { fullName: 'Nguyễn Văn An', role: 'ADMIN' }, status: 'authenticated', logout: vi.fn(async () => {}) };
+    const root = mount('/admin');
+    const text = root.querySelector('a[data-portal-settings] span')!;
+    expect(text.textContent).toBe('Cài đặt');
+    expect(text.className).toContain('max-sm:sr-only');
+    expect(root.querySelector('[data-portal-label]')!.className).toContain('max-[359px]:sr-only');
+    const home = root.querySelector('header a[aria-label^="Tubu Tree"]')!;
+    expect(home.className).toContain('min-w-[44px]');
+    expect(home.className).toContain('min-h-[44px]');
+    expect(home.querySelector('span')!.className).toContain('shrink-0');
+  });
+
   it('R70: nhân viên, khách, hay ADMIN ở cổng đối tác: không có nút Cài đặt', () => {
     for (const [role, path] of [['STAFF', '/admin'], ['CUSTOMER', '/admin'], [undefined, '/admin'], ['ADMIN', '/merchant']] as const) {
       mocks.auth = { user: { fullName: 'Nguyễn Văn An', role }, status: 'authenticated', logout: vi.fn(async () => {}) };

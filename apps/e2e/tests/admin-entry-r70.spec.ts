@@ -109,6 +109,34 @@ test.describe('Admin — lối vào cài đặt (R70)', () => {
     await shot(p, 'header-320');
   });
 
+  for (const w of [320, 360, 375]) {
+    test(`thanh đầu ${w}px: nhãn "Quản trị" không bị nút đè, link trang chủ >= 44px`, async ({ page: p, api }) => {
+      mockAdmin(api);
+      await p.setViewportSize({ width: w, height: 700 });
+      await p.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
+      await p.goto('/admin');
+      const header = p.locator('header');
+      await expect(header.locator('a[data-portal-settings]')).toBeVisible({ timeout: 15_000 });
+      const home = (await header.locator('a[aria-label^="Tubu Tree"]').boundingBox())!;
+      expect(home.width).toBeGreaterThanOrEqual(44);
+      expect(home.height).toBeGreaterThanOrEqual(44);
+      const logo = (await header.locator('a[aria-label^="Tubu Tree"] > span').first().boundingBox())!;
+      expect(logo.width).toBeGreaterThanOrEqual(35);
+      const nav = (await header.getByRole('navigation', { name: 'Điều hướng cổng' }).boundingBox())!;
+      // Nhãn "Quản trị" hiện từ 360px: phải nằm trọn trong link trang chủ và không chạm cụm nút bên phải.
+      const label = header.locator('[data-portal-label]');
+      const lb = await label.boundingBox();
+      if (w >= 360) {
+        expect(lb!.width).toBeGreaterThan(40);
+        expect(lb!.x + lb!.width).toBeLessThanOrEqual(nav.x + 0.5);
+        expect(lb!.x + lb!.width).toBeLessThanOrEqual(home.x + home.width + 0.5);
+      }
+      expect(home.x + home.width).toBeLessThanOrEqual(nav.x + 0.5);
+      expect(await noHorizontalOverflow(p)).toBeLessThanOrEqual(0);
+      await shot(p, `header-${w}-fix`);
+    });
+  }
+
   test('mở thẳng link có #anchor: cuộn tới thẻ; #cai-dat-ky-thuat mở khối gập', async ({ page: p, api }) => {
     mockAdmin(api);
     await p.setViewportSize({ width: 390, height: 844 });
