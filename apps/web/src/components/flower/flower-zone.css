@@ -54,6 +54,8 @@
 .fz-foot { border-top: 1px solid var(--fz-hair); padding: 1.5rem 0 3rem; font-size: 0.75rem; color: var(--fz-mute); line-height: 1.6; }
 
 /* Biểu mẫu soạn thiệp: tờ giấy kem có đường viền trong, hai cột ở màn rộng. */
+/* Chữ phụ trên nền hồng (--fz-blush): --fz-mute gốc chỉ 3,63:1 ở đây, đậm hơn lên 4,89:1 (cần ≥ 4,5). Trên nền ngà giữ màu gốc. */
+.fz-compose, .fz-form-embedded { --fz-mute: #665b55; }
 .fz-compose { margin: 2.5rem 0 0; padding: 1.75rem 1.25rem; background: var(--fz-blush); position: relative; }
 .fz-compose::after { content: ''; position: absolute; inset: 0.5rem; border: 1px solid var(--fz-ivory); opacity: 0.8; pointer-events: none; }
 @media (min-width: 768px) { .fz-compose { padding: 2.5rem 3rem; } }
