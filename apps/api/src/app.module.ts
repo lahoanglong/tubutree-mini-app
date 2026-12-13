@@ -67,6 +67,7 @@ import { AcademyModule } from './modules/academy/academy.module';
 import { CskhModule } from './modules/cskh/cskh.module';
 import { SupportChatModule } from './modules/support-chat/support-chat.module';
 import { ExternalPointsModule } from './modules/external-points/external-points.module';
+import { ChodeliSyncModule } from './modules/integrations/chodeli/chodeli-sync.module';
 import { OpsModule } from './modules/ops/ops.module';
 import { CspReportModule } from './modules/csp-report/csp-report.module';
 import { ZaloOaModule } from './modules/integrations/zalo-oa/zalo-oa.module';
@@ -146,6 +147,7 @@ import { throttlerRootModule } from './common/throttle/throttle.config';
     CskhModule,
     SupportChatModule,
     ExternalPointsModule,
+    ChodeliSyncModule,
     OpsModule,
     CspReportModule,
     ZaloOaModule,

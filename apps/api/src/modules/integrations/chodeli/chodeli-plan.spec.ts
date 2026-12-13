@@ -112,6 +112,7 @@ describe('planChodeliSync', () => {
         productName: 'Rau a1',
         variationName: '1 bó',
         price: 15000,
+        priceSource: 'PRICE',
         category: 'Rau củ',
         unit: 'bó',
         description: 'Rau sạch',
@@ -153,7 +154,7 @@ describe('planChodeliSync', () => {
     expect(plan(feed(item('a')), ex).update).toEqual([]);
     const p = plan(feed(item('a', { name: 'Rau mới', price: 13000, unit: 'g' })), ex);
     expect(p.update).toEqual([
-      { productId: 'p_a', variationId: 'v_a', sku: 'CDL-a', changes: { name: 'Rau mới', price: 13000, variationName: '1 g' } },
+      { productId: 'p_a', variationId: 'v_a', sku: 'CDL-a', changes: { name: 'Rau mới', price: 13000, variationName: '1 g' }, priceLog: { from: 12000, to: 13000, source: 'PRICE' } },
     ]);
     expect(p.create).toEqual([]);
   });
@@ -161,7 +162,7 @@ describe('planChodeliSync', () => {
   it('deactivates what left the feed and never deletes', () => {
     const p = plan(feed(item('keep')), [existingOf('keep'), existingOf('gone')]);
     expect(p.deactivate).toEqual([{ productId: 'p_gone', sku: 'CDL-gone', reason: 'MISSING_FROM_FEED', hold: 'MISSING_FROM_FEED' }]);
-    expect(Object.keys(p).sort()).toEqual(['create', 'deactivate', 'excluded', 'haltedReason', 'heldInactive', 'nameChangePending', 'reject', 'update']);
+    expect(Object.keys(p).sort()).toEqual(['create', 'deactivate', 'excluded', 'haltedReason', 'heldInactive', 'missingImage', 'nameChangePending', 'reject', 'update']);
     expect(JSON.stringify(p)).not.toMatch(/delete|remove/i);
   });
 
@@ -211,7 +212,7 @@ describe('planChodeliSync', () => {
 
   it('an empty feed with nothing existing is just empty', () => {
     const p = plan(feed(), []);
-    expect(p).toEqual({ create: [], update: [], deactivate: [], reject: [], nameChangePending: [], excluded: [], heldInactive: [], haltedReason: null });
+    expect(p).toEqual({ create: [], update: [], deactivate: [], reject: [], nameChangePending: [], missingImage: [], excluded: [], heldInactive: [], haltedReason: null });
   });
 
   it('applying a plan then planning again gives an empty plan', () => {
@@ -440,4 +441,46 @@ describe('W352c round 3: sale price, old price 0, unit change, catalogType, exit
     expect(p.create.map((c) => c.externalId)).toEqual(['cstd1', 'cnone1']);
   });
 });
+});
+
+describe('Q-T10: giá khách lẻ (priceB2c) và ảnh', () => {
+  it('có priceB2c thì dùng nó, không thì dùng price', () => {
+    const p = plan(feed(item('a', { price: 10000, priceB2c: 11000 }), item('b', { price: 10000 })));
+    expect(p.create.map((c) => [c.sku, c.price, c.priceSource])).toEqual([['CDL-a', 11000, 'B2C'], ['CDL-b', 10000, 'PRICE']]);
+  });
+
+  it('priceB2c hỏng: từ chối dòng, không rơi về giá sỉ', () => {
+    const p = plan(feed(item('a', { price: 10000, priceB2c: 12499.5 })));
+    expect(p.create).toEqual([]);
+    expect(p.reject).toEqual([{ externalId: 'a', reason: 'PRICE_NOT_INTEGER' }]);
+  });
+
+  it('priceB2c null (ERP tắt b2c) coi như không có', () => {
+    const p = plan(feed(item('a', { price: 10000, priceB2c: null })));
+    expect(p.create[0]).toMatchObject({ price: 10000, priceSource: 'PRICE' });
+  });
+
+  it('món đã có: giá đổi sang priceB2c, kèm nhật ký giá cũ → mới và nguồn', () => {
+    const p = plan(feed(item('a', { price: 12000, priceB2c: 13000 })), [existingOf('a', { approvalStatus: 'APPROVED' })]);
+    expect(p.update).toEqual([{ productId: 'p_a', variationId: 'v_a', sku: 'CDL-a', changes: { price: 13000 }, priceLog: { from: 12000, to: 13000, source: 'B2C' } }]);
+  });
+
+  it('món đã duyệt cập nhật ảnh tự động khi feed đổi ảnh; không đổi thì không có thay đổi', () => {
+    const ex = [existingOf('a', { approvalStatus: 'APPROVED', images: ['https://old/a.jpg'] })];
+    expect(plan(feed(item('a', { imageUrl: 'https://new/a.jpg' })), ex).update[0]?.changes).toEqual({ images: ['https://new/a.jpg'] });
+    expect(plan(feed(item('a', { imageUrl: 'https://old/a.jpg' })), ex).update).toEqual([]);
+  });
+
+  it('feed thiếu ảnh (null hoặc không https): giữ ảnh cũ, báo missingImage; món mới vẫn tạo, không ảnh', () => {
+    const ex = [existingOf('a', { images: ['https://old/a.jpg'] })];
+    const p = plan(feed(item('a', { imageUrl: null }), item('b', { imageUrl: 'http://x/b.jpg' })), ex);
+    expect(p.update).toEqual([]);
+    expect(p.missingImage.map((m) => m.sku)).toEqual(['CDL-a', 'CDL-b']);
+    expect(p.create[0]).toMatchObject({ sku: 'CDL-b', images: [] });
+  });
+
+  it('món bị xoá khỏi feed: ẩn (deactivate), không xoá', () => {
+    const p = plan(feed(item('a'), item('b'), item('c'), item('d')), [existingOf('a'), existingOf('b'), existingOf('c'), existingOf('d'), existingOf('gone')]);
+    expect(p.deactivate.map((d) => d.sku)).toEqual(['CDL-gone']);
+  });
 });

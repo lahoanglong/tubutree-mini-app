@@ -19,6 +19,8 @@ export const chodeliItemSchema = z.object({
   name: text(200),
   unit: text(40),
   price: z.unknown(),
+  /** Giá khách lẻ (B2C): chỉ có khi ERP bật b2c (R51). Có thì là giá bán của Tubu; không có thì dùng `price`. */
+  priceB2c: z.unknown().optional(),
   category: z.string().transform(cleanText).pipe(z.string().max(120)).catch(''),
   imageUrl: z.string().url().nullable().catch(null).optional(),
   publicSummary: z.string().nullable().catch(null).optional(),

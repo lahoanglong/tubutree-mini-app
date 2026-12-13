@@ -51,6 +51,7 @@ export interface ChodeliExistingProduct {
   name: string;
   basePrice: number;
   salePrice: number | null;
+  images?: string[];
   /** Set by a plan's deactivate step and stored by the applier (e.g. in Variation.attributes); only then may a later plan switch it back on. */
   chodeliHold: 'MISSING_FROM_FEED' | null;
   variations: ChodeliExistingVariation[];
@@ -61,6 +62,8 @@ export interface ChodeliExistingProduct {
  * storefrontId, slug (unique), brand (required), Variation.attributes (Json, required), stock (0 reads as sold out in the cart,
  * so a stock policy is needed), categoryIds (Tubu uses ids, `category` here is Chodeli's free text), Product.description (Text).
  */
+export type ChodeliPriceSource = 'B2C' | 'PRICE';
+
 export interface ChodeliCreate {
   externalId: string;
   storefrontId: string;
@@ -69,6 +72,8 @@ export interface ChodeliCreate {
   variationName: string;
   /** Write to BOTH Product.basePrice and Variation.retailPrice. */
   price: number;
+  /** Giá lấy từ `priceB2c` (khách lẻ) hay `price` của feed. */
+  priceSource: ChodeliPriceSource;
   category: string;
   unit: string;
   description: string;
@@ -81,11 +86,15 @@ export interface ChodeliUpdate {
   productId: string;
   variationId: string;
   sku: string;
+  /** Giá đang bán trước lượt này và nguồn giá mới: để ghi nhật ký đổi giá. Chỉ có khi `changes.price` có. */
+  priceLog?: { from: number; to: number; source: ChodeliPriceSource };
   changes: {
     name?: string;
     /** Write to BOTH Product.basePrice and Variation.retailPrice. */
     price?: number;
     variationName?: string;
+    /** Ảnh của feed (https) khác ảnh đang có: thay bằng đúng URL đó. Feed không có ảnh thì không đụng ảnh cũ. */
+    images?: string[];
     /** Clear Product.salePrice and Variation.salePrice: Tubu charges salePrice ?? retailPrice, so a stale one overrides the Chodeli price. */
     clearSalePrice?: true;
     /** Product and variation back on, and the hold cleared: the sync itself had switched them off. */
@@ -133,6 +142,8 @@ export interface ChodeliPlan {
   reject: ChodeliReject[];
   /** Approved products whose feed name differs: the name is NOT overwritten (a merchant-reviewed name), reported so a person can decide. */
   nameChangePending: { productId: string; sku: string }[];
+  /** Món của feed không có ảnh https dùng được: tạo vẫn chạy (không ảnh), món cũ giữ ảnh cũ. Để người xem. */
+  missingImage: { externalId: string; sku: string }[];
   /** Feed rows left out on purpose (Mua hộ, ids starting with MH): never created, updated or switched off. */
   excluded: { externalId: string; sku: string; reason: 'MUA_HO' | 'CATALOG_TYPE' }[];
   /** Products that are off and still in the feed, with no sync hold on them: someone turned them off, so they stay off. */
@@ -193,7 +204,7 @@ export function planChodeliSync(feedInput: unknown, existing: readonly ChodeliEx
     else unidentified += 1;
   }
 
-  const plan: ChodeliPlan = { create: [], update: [], deactivate: [], reject: [], nameChangePending: [], excluded: [], heldInactive: [], haltedReason: null };
+  const plan: ChodeliPlan = { create: [], update: [], deactivate: [], reject: [], nameChangePending: [], missingImage: [], excluded: [], heldInactive: [], haltedReason: null };
   const present = new Set<string>(); // SKUs still in the feed, valid or not: a bad row never deactivates its product
 
   for (const raw of feed.items) {
@@ -221,7 +232,9 @@ export function planChodeliSync(feedInput: unknown, existing: readonly ChodeliEx
       plan.reject.push({ externalId: id, reason: 'DUPLICATE_ID' });
       continue;
     }
-    const price = toVnd(item.price);
+    // Có `priceB2c` thì đó là giá khách lẻ của Tubu; có nhưng hỏng thì từ chối dòng (không lặng lẽ rơi về giá sỉ).
+    const priceSource: ChodeliPriceSource = item.priceB2c !== undefined && item.priceB2c !== null ? 'B2C' : 'PRICE';
+    const price = toVnd(priceSource === 'B2C' ? item.priceB2c : item.price);
     if (!price.ok) {
       plan.reject.push({ externalId: id, reason: `PRICE_${price.reason}` as ChodeliRejectReason });
       continue;
@@ -237,6 +250,8 @@ export function planChodeliSync(feedInput: unknown, existing: readonly ChodeliEx
       continue;
     }
     const varName = variationNameOf(item.unit);
+    const image = item.imageUrl?.startsWith('https://') ? item.imageUrl : null;
+    if (!image) plan.missingImage.push({ externalId: id, sku });
     if (!mine) {
       plan.create.push({
         externalId: id,
@@ -245,10 +260,11 @@ export function planChodeliSync(feedInput: unknown, existing: readonly ChodeliEx
         productName: item.name,
         variationName: varName,
         price: price.vnd,
+        priceSource,
         category: item.category,
         unit: item.unit,
         description: (item.publicSummary ?? '').slice(0, 5000),
-        images: item.imageUrl ? [item.imageUrl] : [],
+        images: image ? [image] : [],
         fulfilment: 'MERCHANT',
         approvalStatus: 'PENDING_REVIEW',
       });
@@ -282,11 +298,13 @@ export function planChodeliSync(feedInput: unknown, existing: readonly ChodeliEx
       if (product.approvalStatus === 'APPROVED') plan.nameChangePending.push({ productId: product.id, sku });
       else changes.name = item.name;
     }
-    if (product.basePrice !== price.vnd || variation.retailPrice !== price.vnd) changes.price = price.vnd;
+    const priceChanged = product.basePrice !== price.vnd || variation.retailPrice !== price.vnd;
+    if (priceChanged) changes.price = price.vnd;
+    if (image && (product.images ?? []).join('\n') !== image) changes.images = [image];
     if (variation.name !== varName) changes.variationName = varName;
     if (product.salePrice !== null || variation.salePrice !== null) changes.clearSalePrice = true;
     if (off) changes.reactivate = true;
-    if (Object.keys(changes).length > 0) plan.update.push({ productId: product.id, variationId: variation.id, sku, changes });
+    if (Object.keys(changes).length > 0) plan.update.push({ productId: product.id, variationId: variation.id, sku, changes, ...(priceChanged ? { priceLog: { from: old, to: price.vnd, source: priceSource } } : {}) });
   }
 
   const gone = [...owned.entries()].filter(([sku, o]) => !present.has(sku) && o.product.isActive);

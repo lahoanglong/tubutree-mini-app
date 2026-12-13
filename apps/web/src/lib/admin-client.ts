@@ -3181,3 +3181,15 @@ export const rejectExternalPhotoClaim = (id: string, voidCode: ExternalPhotoVoid
 export const getExternalClaimDailyFunnel = () => apiFetch<ExternalClaimDailyFunnel>('/admin/external-claims/funnel-daily');
 export const getExternalClaimFunnel = (period: ExternalClaimFunnelPeriod) =>
   apiFetch<ExternalClaimFunnel>(`/admin/external-claims/funnel?period=${encodeURIComponent(period)}`);
+
+export interface FoodSyncReport {
+  mode: 'dry-run' | 'apply';
+  written: { created: number; updated: number; deactivated: number };
+  planned: { create: number; update: number; deactivate: number; reject: number; nameChangePending: number; missingImage: number; heldInactive: number };
+  haltedReason: string | null;
+  create: string[];
+  update: string[];
+  deactivate: string[];
+  reject: { id: string | null; reason: string }[];
+}
+export const runFoodSync = (apply: boolean) => apiFetch<FoodSyncReport>('/admin/food-sync/run', { method: 'POST', body: { apply } });
