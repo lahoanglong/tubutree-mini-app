@@ -102,3 +102,49 @@ export const skipSubscriptionCycle = (http: HttpClient, id: string, expectedNext
 
 /** "Đặt kỳ này ngay": ra đơn kỳ tới hôm nay; đã có đơn hôm nay thì 409. */
 export const runSubscriptionNow = (http: HttpClient, id: string) => http.post<RunNowSubscription>(`/me/subscriptions/${id}/run-now`);
+
+/** Hộp định kỳ nhiều món (W209, cờ subscriptions.box_enabled): 2 tới 8 món, cùng địa chỉ, chu kỳ, cách trả và ngày giao. */
+export const BOX_MIN_ITEMS = 2;
+export const BOX_MAX_ITEMS = 8;
+
+export interface SubscriptionBoxItem {
+  subscriptionId: string;
+  variationId: string;
+  status: 'ACTIVE' | 'PAUSED' | 'CANCELLED';
+  pausedReason: string | null;
+  quantity: number;
+  productName: string;
+  variationName: string;
+  slug: string | null;
+  thumbnail: string | null;
+  unitPrice: number;
+}
+
+export interface SubscriptionBoxDTO {
+  id: string;
+  status: 'ACTIVE' | 'PAUSED';
+  intervalWeeks: number;
+  addressId: string;
+  paymentMethod: SubscriptionPaymentMethod;
+  nextRunAt: string;
+  effectiveDiscountPct: number;
+  /** Tiền hàng kỳ tới trước giảm, phần giảm, tiền hàng sau giảm và phí giao ước tính (chỉ tính món đang chạy). */
+  cycleSubtotal: number;
+  cycleDiscount: number;
+  cycleGoods: number;
+  estimatedShippingFee: number;
+  items: SubscriptionBoxItem[];
+}
+
+export const getSubscriptionBoxes = (http: HttpClient) => http.get<SubscriptionBoxDTO[]>('/me/subscriptions/boxes');
+
+export const createSubscriptionBox = (
+  http: HttpClient,
+  data: { items: { variationId: string; quantity: number }[]; intervalWeeks: number; addressId: string; startDate?: string; paymentMethod: SubscriptionPaymentMethod },
+) => http.post<unknown>('/me/subscriptions/boxes', data);
+
+export const setSubscriptionBoxStatus = (http: HttpClient, id: string, status: 'ACTIVE' | 'PAUSED' | 'CANCELLED') =>
+  http.post<unknown>(`/me/subscriptions/boxes/${id}/status`, { status });
+
+export const skipSubscriptionBoxCycle = (http: HttpClient, id: string, expectedNextRunAt: string) =>
+  http.post<unknown>(`/me/subscriptions/boxes/${id}/skip`, { expectedNextRunAt });

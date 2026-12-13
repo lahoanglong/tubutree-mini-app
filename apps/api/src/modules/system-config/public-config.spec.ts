@@ -628,3 +628,11 @@ describe('buildPublicConfig — miniappLiveEnabled (tubu-r49, miniapp.live_enabl
     expect((await build({ 'miniapp.live_enabled': 1 })).miniappLiveEnabled).toBe(false);
   });
 });
+
+describe('buildPublicConfig — subscriptionBoxEnabled (subscriptions.box_enabled)', () => {
+  it('chưa có dòng: false; chỉ boolean true thật mới bật', async () => {
+    expect((await build({})).subscriptionBoxEnabled).toBe(false);
+    expect((await build({ 'subscriptions.box_enabled': true })).subscriptionBoxEnabled).toBe(true);
+    expect((await build({ 'subscriptions.box_enabled': 'true' })).subscriptionBoxEnabled).toBe(false);
+  });
+});
