@@ -154,6 +154,8 @@ export interface ChodeliPlan {
   excluded: { externalId: string; sku: string; reason: 'MUA_HO' | 'CATALOG_TYPE' }[];
   /** Products that are off and still in the feed, with no sync hold on them: someone turned them off, so they stay off. */
   heldInactive: { productId: string; sku: string }[];
+  /** Món đang bán mà giá/giá lẻ của feed bị giữ (PRICE_JUMP_HELD, PRICE_B2C_MISSING): ứng viên bị tắt. Có cả khi lượt dừng và chưa tắt món nào, để runner báo admin. */
+  heldOff: { sku: string; reason: 'PRICE_JUMP_HELD' | 'PRICE_B2C_MISSING' }[];
   /** Set when deactivation was withheld as a whole; create/update/reject still run. */
   haltedReason: ChodeliHaltReason | null;
 }
@@ -213,7 +215,8 @@ export function planChodeliSync(feedInput: unknown, existing: readonly ChodeliEx
   // Feed có nói tới `priceB2c` (số hoặc null) ở bất kỳ dòng nào thì feed biết giá lẻ: dòng thiếu giá lẻ không được rơi về giá sỉ `price`.
   const feedHasB2c = feed.items.some((raw) => (raw as { priceB2c?: unknown } | null)?.priceB2c !== undefined);
   const b2cMissing: ChodeliDeactivate[] = [];
-  const plan: ChodeliPlan = { create: [], update: [], deactivate: [], reject: [], nameChangePending: [], missingImage: [], excluded: [], heldInactive: [], haltedReason: null };
+  const priceHeld: ChodeliDeactivate[] = [];
+  const plan: ChodeliPlan = { create: [], update: [], deactivate: [], reject: [], nameChangePending: [], missingImage: [], excluded: [], heldInactive: [], heldOff: [], haltedReason: null };
   const present = new Set<string>(); // SKUs still in the feed, valid or not: a bad row never deactivates its product
 
   for (const raw of feed.items) {
@@ -296,14 +299,15 @@ export function planChodeliSync(feedInput: unknown, existing: readonly ChodeliEx
     // What the buyer pays today: a sale price (on the variation or the product) beats retail, and this update clears it.
     const old = variation.salePrice ?? product.salePrice ?? variation.retailPrice;
     // Giá TĂNG mà bị giữ: giá cũ vẫn bán thì lỗ mỗi đơn, nên món tắt (có dấu giữ, giá về trong ngưỡng thì tự bật lại) và runner báo admin.
+    // Cùng trần với mọi cách tắt khác (cuối hàm): feed lệch cả loạt không được tắt cả thực đơn.
     const stopIfRaised = () => {
       if (price.vnd > old && old > 0 && product.isActive && variation.isActive) {
-        plan.deactivate.push({ productId: product.id, sku, reason: 'PRICE_JUMP_HELD', hold: 'MISSING_FROM_FEED' });
+        priceHeld.push({ productId: product.id, sku, reason: 'PRICE_JUMP_HELD', hold: 'MISSING_FROM_FEED' });
       }
     };
+    // Giá lệch quá tỉ lệ trần (mặc định 5×) là nghi lỗi feed (đổi đơn vị): chỉ từ chối, giữ giá cũ và món vẫn bán.
     if (old > 0 && (price.vnd > old * maxRatio || price.vnd * maxRatio < old)) {
       plan.reject.push({ externalId: id, reason: 'PRICE_JUMP', detail: sku });
-      stopIfRaised();
       continue;
     }
     const holdPct = opts.priceHoldPct ?? DEFAULT_PRICE_HOLD_PCT;
@@ -345,12 +349,15 @@ export function planChodeliSync(feedInput: unknown, existing: readonly ChodeliEx
   const gone = [...owned.entries()].filter(([sku, o]) => !present.has(sku) && o.product.isActive);
   const activeOwned = [...owned.values()].filter((o) => o.product.isActive).length;
   const limit = Math.max(opts.deactivateFloor ?? DEFAULT_DEACTIVATE_FLOOR, Math.floor((opts.deactivateRatio ?? DEFAULT_DEACTIVATE_RATIO) * activeOwned));
+  // Một trần chung cho mọi lý do tắt (mất khỏi feed, giá tăng bị giữ, thiếu giá lẻ): vượt thì dừng cả lượt, không tắt món nào.
+  const candidates = gone.length + priceHeld.length + b2cMissing.length;
   if (gone.length > 0 && feed.items.length === 0) plan.haltedReason = 'EMPTY_FEED';
   else if (gone.length > 0 && unidentified > 0) plan.haltedReason = 'UNIDENTIFIED_ROWS';
-  else if (gone.length > limit) plan.haltedReason = 'TOO_MANY_DEACTIVATIONS';
-  else for (const [sku, o] of gone) plan.deactivate.push({ productId: o.product.id, sku, reason: 'MISSING_FROM_FEED', hold: 'MISSING_FROM_FEED' });
-  // Ẩn hàng loạt vì thiếu giá lẻ cùng trần với tắt vì mất khỏi feed: feed hỏng cả loạt không được tắt cả thực đơn.
-  if (b2cMissing.length > limit) plan.haltedReason ??= 'TOO_MANY_DEACTIVATIONS';
-  else plan.deactivate.push(...b2cMissing);
+  else if (candidates > limit) plan.haltedReason = 'TOO_MANY_DEACTIVATIONS';
+  plan.heldOff = [...priceHeld, ...b2cMissing].map((d) => ({ sku: d.sku, reason: d.reason as 'PRICE_JUMP_HELD' | 'PRICE_B2C_MISSING' }));
+  if (plan.haltedReason === null) {
+    for (const [sku, o] of gone) plan.deactivate.push({ productId: o.product.id, sku, reason: 'MISSING_FROM_FEED', hold: 'MISSING_FROM_FEED' });
+    plan.deactivate.push(...priceHeld, ...b2cMissing);
+  }
   return plan;
 }

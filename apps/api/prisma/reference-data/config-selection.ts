@@ -94,6 +94,7 @@ export const EXCLUDED_CONFIG_KEYS: Readonly<Record<string, string>> = {
   'zones.internal_preview_user_ids': 'danh sách mã tài khoản test do chủ điền tay, mặc định rỗng trong mã (ZONE_INTERNAL_PREVIEW_USERS_KEY); không nạp giá trị',
   'zones.cutoff_time': 'giờ chốt hiển thị của khu (TB-84) là quyết định của chủ, mặc định rỗng thì không có dải giờ chốt; seed createOnly, không có migration nên không nạp giá trị',
   'catalog.zone_storefronts': 'mã gian hàng của từng khu là quyết định của chủ (gian hàng thật chưa tạo): mặc định rỗng thì không ẩn gì, nên không nạp giá trị',
+  'food.sync.schedule_enabled': 'cờ lịch 19:40 của đồng bộ thực đơn Chodeli, tắt mặc định trong mã (chodeli-flags.ts), không có migration: công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu',
   'food.sync.enabled': 'cờ đồng bộ thực đơn Chodeli (TB-81) tắt mặc định trong mã (CHODELI flags ở integrations/chodeli/chodeli-flags.ts), không có migration: công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
   'food.chodeli_storefront_id': 'mã gian hàng nhận sản phẩm Chodeli là quyết định của chủ (gian hàng thật chưa tạo): mặc định rỗng thì lệnh đồng bộ dừng với lỗi rõ, nên không nạp giá trị',
   'food.chodeli.default_stock': 'tồn ban đầu của sản phẩm Chodeli mới là quyết định của chủ: mặc định 0 trong mã (chưa bán được) tới khi chủ đặt mức trần, nên không nạp giá trị',

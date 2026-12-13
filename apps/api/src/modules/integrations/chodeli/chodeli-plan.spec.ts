@@ -162,7 +162,7 @@ describe('planChodeliSync', () => {
   it('deactivates what left the feed and never deletes', () => {
     const p = plan(feed(item('keep')), [existingOf('keep'), existingOf('gone')]);
     expect(p.deactivate).toEqual([{ productId: 'p_gone', sku: 'CDL-gone', reason: 'MISSING_FROM_FEED', hold: 'MISSING_FROM_FEED' }]);
-    expect(Object.keys(p).sort()).toEqual(['create', 'deactivate', 'excluded', 'haltedReason', 'heldInactive', 'missingImage', 'nameChangePending', 'reject', 'update']);
+    expect(Object.keys(p).sort()).toEqual(['create', 'deactivate', 'excluded', 'haltedReason', 'heldInactive', 'heldOff', 'missingImage', 'nameChangePending', 'reject', 'update']);
     expect(JSON.stringify(p)).not.toMatch(/delete|remove/i);
   });
 
@@ -212,7 +212,7 @@ describe('planChodeliSync', () => {
 
   it('an empty feed with nothing existing is just empty', () => {
     const p = plan(feed(), []);
-    expect(p).toEqual({ create: [], update: [], deactivate: [], reject: [], nameChangePending: [], missingImage: [], excluded: [], heldInactive: [], haltedReason: null });
+    expect(p).toEqual({ create: [], update: [], deactivate: [], reject: [], nameChangePending: [], missingImage: [], excluded: [], heldInactive: [], heldOff: [], haltedReason: null });
   });
 
   it('applying a plan then planning again gives an empty plan', () => {
@@ -364,19 +364,22 @@ describe('W352c: approved names, 30% price hold, Mua hộ', () => {
     }
   });
 
-  it('Q-T28: giá tăng vượt trần tỉ lệ (PRICE_JUMP, nghi lệch đơn vị) cũng tắt món; món đã tắt thì không tắt lại', () => {
+  it('Q-T33: giá tăng vượt 5× (PRICE_JUMP, nghi lỗi feed) chỉ từ chối, giữ giá cũ và món vẫn bán; món giữ 30%..5× thì tắt; món đã tắt thì không tắt lại', () => {
     const up = plan(feed(item('a', { price: 12000 * 6 })), [approved('a')]);
     expect(up.reject[0]?.reason).toBe('PRICE_JUMP');
-    expect(up.deactivate).toHaveLength(1);
+    expect(up.deactivate).toEqual([]);
+    expect(up.heldOff).toEqual([]);
     const off = plan(feed(item('a', { price: 40000 })), [approved('a', { isActive: false, chodeliHold: 'MISSING_FROM_FEED' })]);
     expect(off.reject[0]?.reason).toBe('PRICE_JUMP_HELD');
     expect(off.deactivate).toEqual([]);
   });
 
-  it('Q-T28: giá tăng bị giữ không tính vào trần "quá nhiều món tắt"; giá về trong ngưỡng thì món tự bật lại', () => {
+  it('Q-T28: một món giá tăng bị giữ (trong trần) thì tắt và ghi heldOff; giá về trong ngưỡng thì món tự bật lại', () => {
     const ex = [approved('a')];
     const held = plan(feed(item('a', { price: 40000 })), ex);
     expect(held.haltedReason).toBeNull();
+    expect(held.deactivate).toHaveLength(1);
+    expect(held.heldOff).toEqual([{ sku: 'CDL-a', reason: 'PRICE_JUMP_HELD' }]);
     const back = plan(feed(item('a', { price: 12500 })), [approved('a', { isActive: false, chodeliHold: 'MISSING_FROM_FEED' })]);
     expect(back.update[0]?.changes).toMatchObject({ price: 12500, reactivate: true });
   });
@@ -488,6 +491,47 @@ describe('Q-T10: giá khách lẻ (priceB2c) và ảnh', () => {
     const p = plan(feed(item('z', { price: 12000, priceB2c: 12000 }), ...ids.map((i) => item(i, { price: 10000, priceB2c: null }))), ids.map((i) => approved(i)));
     expect(p.haltedReason).toBe('TOO_MANY_DEACTIVATIONS');
     expect(p.deactivate).toEqual([]);
+    expect(p.heldOff.map((h) => h.reason)).toEqual(ids.map(() => 'PRICE_B2C_MISSING'));
+  });
+
+  it('Q-T33: ERP bật giá lẻ cao hơn 40% cho cả 20 món: dừng lượt, không tắt món nào, mọi món vẫn bán giá cũ và nằm trong heldOff', () => {
+    const ids = Array.from({ length: 20 }, (_, i) => `m${i}`);
+    const ex = ids.map((i) => approved(i, {}));
+    const p = plan(feed(...ids.map((i) => item(i, { price: 12000, priceB2c: 16800 }))), ex);
+    expect(p.haltedReason).toBe('TOO_MANY_DEACTIVATIONS');
+    expect(p.deactivate).toEqual([]);
+    expect(p.update).toEqual([]);
+    expect(p.heldOff).toHaveLength(20);
+    expect(p.heldOff.every((h) => h.reason === 'PRICE_JUMP_HELD')).toBe(true);
+  });
+
+  it('Q-T33: trần chung: món mất khỏi feed + món giá tăng bị giữ + món thiếu giá lẻ cộng lại vượt trần thì không tắt món nào', () => {
+    const ids = Array.from({ length: 10 }, (_, i) => `m${i}`);
+    const ex = ids.map((i) => approved(i));
+    // limit = max(3, 30% × 10) = 3: 2 món mất khỏi feed + 2 món giá tăng bị giữ = 4 > 3, dù mỗi nhóm riêng lẻ ≤ 3
+    const f = feed(
+      item('m2', { price: 20000 }),
+      item('m3', { price: 20000 }),
+      ...ids.slice(4).map((i) => item(i, { price: 12000 })),
+    );
+    const p = plan(f, ex);
+    expect(p.haltedReason).toBe('TOO_MANY_DEACTIVATIONS');
+    expect(p.deactivate).toEqual([]);
+    expect(p.heldOff.map((h) => h.sku)).toEqual(['CDL-m2', 'CDL-m3']);
+  });
+
+  it('Q-T33: dưới trần thì vẫn tắt đúng như cũ (2 món giá tăng bị giữ trong 10 món)', () => {
+    const ids = Array.from({ length: 10 }, (_, i) => `m${i}`);
+    const p = plan(feed(item('m0', { price: 20000 }), item('m1', { price: 20000 }), ...ids.slice(2).map((i) => item(i))), ids.map((i) => approved(i)));
+    expect(p.haltedReason).toBeNull();
+    expect(p.deactivate.map((d) => d.sku)).toEqual(['CDL-m0', 'CDL-m1']);
+    expect(p.heldOff).toHaveLength(2);
+  });
+
+  it('Q-T33: priceB2c null ở MỌI dòng khi chưa có món nào đang bán: vẫn từ chối từng dòng, heldOff rỗng (runner báo qua số dòng PRICE_B2C_MISSING)', () => {
+    const p = plan(feed(item('a', { priceB2c: null }), item('b', { priceB2c: null })));
+    expect(p.create).toEqual([]);
+    expect(p.reject.map((r) => r.reason)).toEqual(['PRICE_B2C_MISSING', 'PRICE_B2C_MISSING']);
   });
 
   it('Q-T28: feed cũ không nhắc priceB2c ở dòng nào: vẫn dùng price như trước', () => {

@@ -3,6 +3,8 @@
  * from here, and importing it back would be a cycle (same pattern as mss-flag-keys.ts).
  */
 export const FOOD_SYNC_ENABLED_KEY = 'food.sync.enabled';
+/** Lịch 19:40 tự chạy: cờ riêng, mặc định TẮT. `food.sync.enabled` từng chỉ mở lệnh chạy tay, nên bật nó không được tự kéo lịch theo. */
+export const FOOD_SYNC_SCHEDULE_KEY = 'food.sync.schedule_enabled';
 export const CHODELI_STOREFRONT_ID_KEY = 'food.chodeli_storefront_id';
 export const CHODELI_DEFAULT_STOCK_KEY = 'food.chodeli.default_stock';
 
@@ -17,6 +19,7 @@ export const CHODELI_CONFIG_RANGES: Record<string, { min: number; max: number; n
 /** Storefront ids are cuids; the rule only rejects what could never be an id. Empty string means "not set": the sync then stops. */
 export const CHODELI_JSON_RULES: Record<string, (value: unknown) => string | null> = {
   [FOOD_SYNC_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+  [FOOD_SYNC_SCHEDULE_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
   [CHODELI_STOREFRONT_ID_KEY]: (value) =>
     typeof value === 'string' && value.length <= 64 && /^[A-Za-z0-9_-]*$/.test(value) ? null : 'phải là mã gian hàng (chữ, số, gạch), tối đa 64 ký tự, hoặc để trống',
 };

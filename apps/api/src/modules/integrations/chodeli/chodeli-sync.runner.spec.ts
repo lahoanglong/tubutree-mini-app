@@ -13,7 +13,7 @@ const summary = (over: Partial<ChodeliSyncSummary['plan']> = {}): ChodeliSyncSum
   branchCode: 'HCM',
   stockForNew: 0,
   written: { created: 0, updated: 0, deactivated: 0 },
-  plan: { create: [], update: [], deactivate: [], reject: [], nameChangePending: [], missingImage: [], excluded: [], heldInactive: [], haltedReason: null, ...over },
+  plan: { create: [], update: [], deactivate: [], reject: [], nameChangePending: [], missingImage: [], excluded: [], heldInactive: [], heldOff: [], haltedReason: null, ...over },
 });
 
 describe('toReport', () => {
@@ -43,6 +43,32 @@ describe('ChodeliSyncRunner', () => {
     const spy = jest.spyOn(r, 'run');
     await r.daily();
     expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('Q-T33: lịch 19:40 có cờ riêng food.sync.schedule_enabled: food.sync.enabled bật mà cờ lịch tắt (mặc định) thì cron không chạy', async () => {
+    process.env.CHODELI_BRANCH_CODE = 'HCM';
+    const get = jest.fn(async (key: string) => key === 'food.sync.enabled');
+    const r = new ChodeliSyncRunner({} as never, { get } as never);
+    const spy = jest.spyOn(r, 'run');
+    await r.daily();
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('Q-T33: cờ lịch bật mà food.sync.enabled tắt thì cũng không chạy (cần cả hai)', async () => {
+    process.env.CHODELI_BRANCH_CODE = 'HCM';
+    const get = jest.fn(async (key: string) => key === 'food.sync.schedule_enabled');
+    const r = new ChodeliSyncRunner({} as never, { get } as never);
+    const spy = jest.spyOn(r, 'run');
+    await r.daily();
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('Q-T33: cả hai cờ bật thì cron chạy apply', async () => {
+    process.env.CHODELI_BRANCH_CODE = 'HCM';
+    const r = runner(true);
+    const spy = jest.spyOn(r, 'run').mockResolvedValue({ mode: 'apply', written: { created: 0, updated: 0, deactivated: 0 }, planned: { reject: 0 }, heldOff: [] } as never);
+    await r.daily();
+    expect(spy).toHaveBeenCalledWith(true);
   });
 
   it('cron: thiếu CHODELI_BRANCH_CODE thì bỏ qua', async () => {
@@ -99,17 +125,17 @@ describe('Q-T28: báo admin khi món bị tắt vì giá', () => {
     return { r, notify, prisma };
   }
 
-  it('toReport: heldOff chỉ gồm món tắt vì giá, không gồm món mất khỏi feed', () => {
+  it('toReport: heldOff lấy từ plan.heldOff (cả khi lượt dừng và không tắt món nào); b2cMissing đếm dòng PRICE_B2C_MISSING', () => {
     const rep = toReport(
       summary({
-        deactivate: [
-          { productId: 'p1', sku: 'CDL-a', reason: 'PRICE_JUMP_HELD', hold: 'MISSING_FROM_FEED' },
-          { productId: 'p2', sku: 'CDL-b', reason: 'PRICE_B2C_MISSING', hold: 'MISSING_FROM_FEED' },
-          { productId: 'p3', sku: 'CDL-c', reason: 'MISSING_FROM_FEED', hold: 'MISSING_FROM_FEED' },
-        ],
+        heldOff: [{ sku: 'CDL-a', reason: 'PRICE_JUMP_HELD' }, { sku: 'CDL-b', reason: 'PRICE_B2C_MISSING' }],
+        reject: [{ externalId: 'x', reason: 'PRICE_B2C_MISSING' }, { externalId: 'y', reason: 'PRICE_JUMP' }],
+        haltedReason: 'TOO_MANY_DEACTIVATIONS',
       }),
     );
     expect(rep.heldOff).toEqual([{ sku: 'CDL-a', reason: 'PRICE_JUMP_HELD' }, { sku: 'CDL-b', reason: 'PRICE_B2C_MISSING' }]);
+    expect(rep.b2cMissing).toBe(1);
+    expect(rep.haltedReason).toBe('TOO_MANY_DEACTIVATIONS');
   });
 
   it('cron apply có món tắt vì giá: mỗi admin nhận một tin OPS_HEALTH_ALERT, khoá chống trùng theo ngày, không lộ giá', async () => {
@@ -135,6 +161,36 @@ describe('Q-T28: báo admin khi món bị tắt vì giá', () => {
     jest.spyOn(b.r, 'run').mockResolvedValue({ ...(base as object), mode: 'dry-run', heldOff: [{ sku: 'CDL-a', reason: 'PRICE_JUMP_HELD' }] } as never);
     await b.r.daily();
     expect(b.notify).not.toHaveBeenCalled();
+  });
+
+  it('Q-T33: lượt dừng vì quá nhiều món (heldOff nhưng không tắt món nào) vẫn báo admin, chữ nói rõ là dừng và chưa tắt', async () => {
+    process.env.CHODELI_BRANCH_CODE = 'HCM';
+    const { r, notify } = build();
+    jest.spyOn(r, 'run').mockResolvedValue({ ...(base as object), written: { created: 0, updated: 0, deactivated: 0 }, haltedReason: 'TOO_MANY_DEACTIVATIONS', heldOff: [{ sku: 'CDL-a', reason: 'PRICE_JUMP_HELD' }, { sku: 'CDL-b', reason: 'PRICE_JUMP_HELD' }] } as never);
+    await r.daily();
+    expect(notify).toHaveBeenCalledTimes(2);
+    const data = (notify.mock.calls[0] as unknown as [string, string, { summary: string }])[2];
+    expect(data.summary).toContain('dừng');
+    expect(data.summary).toContain('chưa tắt');
+  });
+
+  it('Q-T33: feed có priceB2c mà mọi dòng null (heldOff rỗng, chưa món nào bán): vẫn báo, không im lặng', async () => {
+    process.env.CHODELI_BRANCH_CODE = 'HCM';
+    const { r, notify } = build();
+    jest.spyOn(r, 'run').mockResolvedValue({ ...(base as object), heldOff: [], b2cMissing: 40 } as never);
+    await r.daily();
+    expect(notify).toHaveBeenCalledTimes(2);
+    const data = (notify.mock.calls[0] as unknown as [string, string, { summary: string }])[2];
+    expect(data.summary).toContain('40');
+    expect(data.summary).toContain('giá lẻ');
+  });
+
+  it('Q-T33: lượt dừng vì feed rỗng hoặc dòng không nhận dạng được cũng báo (trước đây im)', async () => {
+    process.env.CHODELI_BRANCH_CODE = 'HCM';
+    const { r, notify } = build();
+    jest.spyOn(r, 'run').mockResolvedValue({ ...(base as object), heldOff: [], haltedReason: 'EMPTY_FEED' } as never);
+    await r.daily();
+    expect(notify).toHaveBeenCalledTimes(2);
   });
 
   it('báo lỗi thì không làm hỏng lượt đồng bộ đã ghi', async () => {

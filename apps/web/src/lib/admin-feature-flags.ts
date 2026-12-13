@@ -393,6 +393,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Lệnh đồng bộ không ghi được nữa. Sản phẩm đã tạo được giữ nguyên.',
   },
   {
+    key: 'food.sync.schedule_enabled',
+    label: 'Đồng bộ thực đơn Chodeli: tự chạy 19:40 hằng ngày',
+    description: 'Cho lịch 19:40 tự chạy đồng bộ thực đơn Chodeli. Cần cả "Đồng bộ thực đơn Chodeli" bật; bật một mình cờ kia chỉ cho kỹ thuật chạy tay. Món tăng giá quá 30% bị giữ và tắt (báo hộp thư admin); nếu quá nhiều món cùng lúc thì dừng cả lượt, không tắt món nào, và cũng báo.',
+    fallback: false,
+    onWarning: 'Mỗi tối 19:40 hệ thống tự đồng bộ thực đơn Chodeli: giá và tên đổi theo ERP, món rời thực đơn bị tắt, món mới chờ duyệt. Sáng hôm sau xem hộp thư admin và "Đồng bộ thực đơn Chợ Deli".',
+    offWarning: 'Lịch tự chạy 19:40 dừng. Vẫn chạy tay được khi "Đồng bộ thực đơn Chodeli" còn bật.',
+  },
+  {
     key: 'zones.flower_enabled',
     label: 'Khu Hoa & Quà tặng (Giao bởi La Vie Est Belle)',
     description: 'Mở trang /hoa-tuoi (web) với giao diện riêng và nhãn "Giao bởi La Vie Est Belle - Flower & Gift". Khách điền lời chúc in thiệp, người nhận, khung giờ giao khi mua hoa. Tắt (mặc định) thì trang trả 404 và cấu hình công khai không đổi.',

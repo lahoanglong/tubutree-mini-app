@@ -45,6 +45,7 @@ export function zoneOf(key: string): PendingZone {
 export const EXTRA_NEEDS: Readonly<Record<string, readonly string[]>> = {
   'zones.enabled': ['Khai báo gian hàng khu ở khoá catalog.zone_storefronts', 'Cờ khu cụ thể (Thực phẩm, Hoa & Quà) bật riêng sau đó'],
   'zones.food_enabled': ['Món ăn của khu đã duyệt và có ảnh', 'Đối tác giao (Chợ Deli) xác nhận phường phục vụ và giờ chốt đơn'],
+  'food.sync.schedule_enabled': ['Chỉ bật sau khi chạy tay vài lần và xem kết quả; cần cả food.sync.enabled'],
   'food.sync.enabled': ['Chạy chodeli:sync --apply do kỹ thuật làm; món mới chờ duyệt trước khi khách thấy'],
   'zones.flower_enabled': ['Sản phẩm hoa của La Vie Est Belle đã duyệt và có ảnh', 'Phường loại trừ và giờ chốt đơn trong ngày đã chốt với đối tác'],
   'miniapp.live_enabled': ['Zalo duyệt Mini App'],
