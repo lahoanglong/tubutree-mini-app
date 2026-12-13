@@ -131,7 +131,7 @@ Theo pháp luật về bảo vệ dữ liệu cá nhân (Luật Bảo vệ dữ 
 
 Website dùng bộ nhớ trình duyệt và cookie cần thiết để giữ phiên đăng nhập, giỏ hàng và ghi nhận nguồn giới thiệu. Bạn có thể xoá chúng trong cài đặt trình duyệt, nhưng một số tính năng có thể không hoạt động.
 
-Website dùng Meta Pixel (Meta Platforms) để đo hiệu quả quảng cáo trên Facebook và Instagram. Pixel chỉ chạy và ghi nhận ở các trang công khai (trang chủ, sản phẩm, giỏ hàng, thanh toán); không ghi nhận trang đăng nhập, tài khoản, đơn hàng hay quản trị, kể cả khi bạn chuyển từ trang khác sang. Pixel ghi nhận thao tác xem sản phẩm, thêm vào giỏ, bắt đầu thanh toán, đặt hàng và giá trị đơn. Chúng tôi không gửi họ tên, số điện thoại, email hay địa chỉ của bạn cho Meta. Meta có thể đặt cookie trên trình duyệt của bạn; bạn có thể xoá hoặc chặn cookie trong cài đặt trình duyệt.
+Website dùng Meta Pixel (Meta Platforms) để đo hiệu quả quảng cáo trên Facebook và Instagram. Pixel chỉ chạy và ghi nhận ở các trang công khai (trang chủ, sản phẩm, giỏ hàng, thanh toán); không ghi nhận trang đăng nhập, tài khoản, đơn hàng hay quản trị, kể cả khi bạn chuyển từ trang khác sang. Pixel ghi nhận thao tác xem sản phẩm, thêm vào giỏ, bắt đầu thanh toán, đặt hàng và giá trị đơn. Chúng tôi không gửi họ tên, số điện thoại, email hay địa chỉ của bạn cho Meta. Meta có thể đặt cookie trên trình duyệt của bạn; bạn có thể xoá hoặc chặn cookie trong cài đặt trình duyệt. Meta có thể kết hợp thông tin này với tài khoản Facebook/Instagram của bạn theo chính sách riêng của Meta; bạn có thể tắt quảng cáo dựa trên hoạt động ngoài Facebook trong phần Cài đặt › Trung tâm tài khoản › Hoạt động bên ngoài Meta.
 
 ## 9. Thay đổi chính sách
 
