@@ -118,7 +118,8 @@ test.describe('Admin: mở mọi mục menu với API thật', () => {
     const labels = await nav.locator('button:not([aria-expanded])').allInnerTexts();
     const expectedLabels = expectedNavLabels();
     expect(expectedLabels.length).toBeGreaterThan(30);
-    expect(labels.map(navText).sort()).toEqual([...expectedLabels].sort());
+    // ADMIN có thêm lối tắt "Cấu hình" trong nhóm "Hay dùng" (thêm lúc dựng menu, không nằm trong NAV_GROUPS của nhóm đó).
+    expect(labels.map(navText).sort()).toEqual([...expectedLabels, 'Cấu hình'].sort());
 
     const failures: string[] = [];
     for (const raw of labels) {

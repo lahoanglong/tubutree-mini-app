@@ -1,0 +1,133 @@
+import { test, expect, type MockApi } from './support/mock-api';
+import type { Page as PwPage } from '@playwright/test';
+
+/**
+ * R70 — lối vào các màn cài đặt của /admin: nút "Cài đặt" ở đầu trang, "Cấu hình" trong nhóm "Hay dùng", thẻ "Lối vào nhanh" ở
+ * trang Hôm nay, mục lục + anchor URL của tab Cấu hình, ô lọc cờ. Mock mọi lệnh gọi /api, không cần API/DB.
+ * Ảnh chỉ chụp khi đặt R70_SHOT_DIR.
+ */
+
+const ADMIN_LOGIN = {
+  accessToken: 'mock-admin-access-token',
+  refreshToken: 'mock-admin-refresh-token',
+  user: { id: 'admin-1', role: 'ADMIN', fullName: 'Test Admin', avatarUrl: null, pointsBalance: 0, walletBalance: 0, referralCode: 'ADMIN1' },
+};
+
+function mockAdmin(api: MockApi) {
+  api.post('/auth/refresh', ADMIN_LOGIN);
+  api.get('/cart', { items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 0, itemCount: 0 });
+  api.get('/admin/customer-refunds', { data: [], meta: { page: 1, limit: 1, total: 0 } });
+  api.get('/admin/config', [
+    { key: 'chat.enabled', value: true, description: 'Bật chat', category: 'chat' },
+    { key: 'waste.enabled', value: false, description: 'Bật đổi rác', category: 'waste' },
+  ]);
+  api.get('/admin/ops/inbox', { generatedAt: '2026-12-13T03:00:00.000Z', items: [] });
+  api.get('/admin/ops/health', { problems: [], cronJobs: [] });
+  api.get('/admin/analytics/retention', []);
+  api.allowUnmocked('GET /admin/:a', 'GET /admin/:a/:b', 'GET /admin/:a/:b/:c', 'GET /me/:a', 'GET /config/public', 'GET /me/:a/:b', 'GET /:a', 'GET /:a/:b');
+}
+
+const noHorizontalOverflow = (p: PwPage) => p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+async function shot(p: PwPage, name: string, full = false) {
+  const dir = process.env.R70_SHOT_DIR;
+  if (dir) await p.screenshot({ path: `${dir}/${name}.png`, fullPage: full });
+}
+
+const VIEWPORTS = [
+  { width: 1280, height: 900, tag: '1280' },
+  { width: 390, height: 844, tag: '390' },
+] as const;
+
+test.describe('Admin — lối vào cài đặt (R70)', () => {
+  for (const vp of VIEWPORTS) {
+    test(`nút Cài đặt, Lối vào nhanh và menu Hay dùng (${vp.tag} px)`, async ({ page: p, api }) => {
+      mockAdmin(api);
+      await p.setViewportSize({ width: vp.width, height: vp.height });
+      await p.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
+      await p.goto('/admin');
+      const settings = p.locator('header a[data-portal-settings]');
+      await expect(settings).toBeVisible({ timeout: 15_000 });
+      await expect(settings).toHaveText('Cài đặt');
+      // Cùng chuẩn với nút Đăng xuất bên cạnh: 44px ở màn cảm ứng, 36px từ sm trở lên (chuột).
+      expect((await settings.boundingBox())!.height).toBeGreaterThanOrEqual(vp.width < 640 ? 44 : 36);
+      expect(await noHorizontalOverflow(p)).toBeLessThanOrEqual(0);
+      await expect(p.locator('[data-quick-entry]')).toBeVisible();
+      expect(await noHorizontalOverflow(p)).toBeLessThanOrEqual(0);
+      await shot(p, `hom-nay-${vp.tag}`);
+      await shot(p, `hom-nay-${vp.tag}-full`, true);
+
+      // Menu: "Cấu hình" nằm ngay trong nhóm "Hay dùng".
+      if (vp.width < 1024) await p.getByRole('button', { name: /Đổi mục/ }).click();
+      const quick = p.getByRole('group', { name: 'Hay dùng' }).filter({ visible: true });
+      await expect(quick.getByRole('button', { name: 'Cấu hình' })).toBeVisible();
+      await shot(p, `menu-${vp.tag}`);
+      if (vp.width < 1024) {
+        await p.getByRole('searchbox', { name: 'Tìm mục quản trị' }).fill('bật tắt');
+        await expect(p.getByRole('dialog', { name: 'Mục quản trị' }).getByRole('button', { name: 'Cấu hình' })).toBeVisible();
+        await shot(p, `menu-tim-bat-tat-${vp.tag}`);
+      }
+    });
+
+    test(`Cấu hình: mục lục, anchor URL, ô lọc cờ (${vp.tag} px)`, async ({ page: p, api }) => {
+      mockAdmin(api);
+      await p.setViewportSize({ width: vp.width, height: vp.height });
+      await p.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
+      await p.goto('/admin?tab=config');
+      const toc = p.getByRole('navigation', { name: 'Mục lục Cấu hình' });
+      await expect(toc).toBeVisible({ timeout: 15_000 });
+      await expect(toc.getByRole('link')).toHaveCount(5);
+      await shot(p, `cau-hinh-muc-luc-${vp.tag}`);
+
+      await toc.getByRole('link', { name: 'Điểm Xanh' }).click();
+      await expect(p).toHaveURL(/tab=config#diem-xanh$/);
+      await expect(p.locator('#diem-xanh')).toBeInViewport();
+      await shot(p, `cau-hinh-diem-xanh-${vp.tag}`);
+
+      const filter = p.getByRole('searchbox', { name: 'Lọc tính năng' });
+      await filter.fill('chat');
+      await expect(p.locator('[data-flags-count]')).toContainText('hiện');
+      await shot(p, `cau-hinh-loc-co-${vp.tag}`);
+      expect(await noHorizontalOverflow(p)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test('khổ hẹp 320px: nút Cài đặt, Đăng xuất vẫn đủ 44px, đầu trang không tràn ngang', async ({ page: p, api }) => {
+    mockAdmin(api);
+    await p.setViewportSize({ width: 320, height: 640 });
+    await p.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
+    await p.goto('/admin');
+    const header = p.locator('header');
+    await expect(header.locator('a[data-portal-settings]')).toBeVisible({ timeout: 15_000 });
+    await expect(header.getByRole('button', { name: 'Đăng xuất' })).toBeVisible();
+    for (const el of [header.locator('a[data-portal-settings]'), header.getByRole('button', { name: 'Đăng xuất' })]) {
+      const box = (await el.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+    expect(await noHorizontalOverflow(p)).toBeLessThanOrEqual(0);
+    await shot(p, 'header-320');
+  });
+
+  test('mở thẳng link có #anchor: cuộn tới thẻ; #cai-dat-ky-thuat mở khối gập', async ({ page: p, api }) => {
+    mockAdmin(api);
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
+    await p.goto('/admin?tab=config#luat-doi-tac');
+    await expect(p.locator('#luat-doi-tac')).toBeVisible({ timeout: 15_000 });
+    await expect(p.locator('#luat-doi-tac')).toBeInViewport();
+    await p.goto('/admin?tab=config#cai-dat-ky-thuat');
+    await expect(p.locator('details#cai-dat-ky-thuat')).toHaveAttribute('open', '', { timeout: 15_000 });
+    await shot(p, 'cau-hinh-ky-thuat-390');
+  });
+
+  test('thẻ Lối vào nhanh: "Bật/tắt tính năng" mở Cấu hình và cuộn tới thẻ cờ', async ({ page: p, api }) => {
+    mockAdmin(api);
+    await p.setViewportSize({ width: 1280, height: 900 });
+    await p.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
+    await p.goto('/admin');
+    await p.locator('[data-quick-entry]').getByRole('button', { name: 'Bật/tắt tính năng' }).click();
+    await expect(p).toHaveURL(/tab=config#bat-tat-tinh-nang$/);
+    await expect(p.locator('[data-feature-flags]')).toBeVisible();
+  });
+});
