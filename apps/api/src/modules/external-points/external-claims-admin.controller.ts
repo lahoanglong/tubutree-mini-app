@@ -117,6 +117,13 @@ export class ExternalClaimsAdminController {
     return this.admin.funnel(q.period ?? '30d');
   }
 
+  /** Phễu theo ngày, 14 ngày gần nhất. Đứng trước `:id`. */
+  @Get('funnel-daily')
+  @AllowStaff('CSKH', 'KE_TOAN')
+  funnelDaily() {
+    return this.admin.dailyFunnel();
+  }
+
   /** Thẻ "Sẵn sàng triển khai": cờ, tỉ lệ, đơn sàn đã đồng bộ, hàng chờ duyệt. Chỉ số và cấu hình, không dữ liệu khách. Phải đứng trước `:id`. */
   @Get('readiness')
   @AllowStaff('CSKH', 'KE_TOAN')

@@ -104,6 +104,24 @@ describe('ExternalClaimsAdminController.noPhoneBatchApprove (W45)', () => {
   });
 });
 
+describe('ExternalClaimsAdminController.funnelDaily', () => {
+  const fn = ExternalClaimsAdminController.prototype.funnelDaily;
+
+  it('GET funnel-daily, ADMIN + CSKH + KE_TOAN, khai báo trước :id', () => {
+    expect(RequestMethod[Reflect.getMetadata(METHOD_METADATA, fn)]).toBe('GET');
+    expect(Reflect.getMetadata(PATH_METADATA, fn)).toBe('funnel-daily');
+    expect(Reflect.getMetadata(STAFF_PERMISSIONS_KEY, fn)).toEqual(['CSKH', 'KE_TOAN']);
+    const names = Object.getOwnPropertyNames(ExternalClaimsAdminController.prototype);
+    expect(names.indexOf('funnelDaily')).toBeLessThan(names.indexOf('detail'));
+  });
+
+  it('gọi dailyFunnel của service', async () => {
+    const admin = { dailyFunnel: jest.fn().mockResolvedValue('ok') };
+    const c = new ExternalClaimsAdminController(admin as never, {} as never, {} as never, {} as never);
+    await expect(c.funnelDaily()).resolves.toBe('ok');
+  });
+});
+
 describe('ExternalClaimsAdminController.funnel', () => {
   const fn = ExternalClaimsAdminController.prototype.funnel;
   const query = (q: unknown) => createValidationPipe().transform(q, { type: 'query', metatype: ExternalClaimFunnelQueryDto as never });

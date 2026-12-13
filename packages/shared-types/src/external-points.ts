@@ -513,3 +513,30 @@ export const VOID_NOTICE_REASON_OPTIONS = [
   { key: 'ALREADY_CLAIMED', label: 'Đơn đã được tích điểm trước đó' },
 ] as const;
 export type VoidNoticeReasonKey = (typeof VOID_NOTICE_REASON_OPTIONS)[number]['key'];
+
+/** Một ngày (giờ VN) của phễu theo ngày: chỉ số đếm, không định danh khách. */
+export interface ExternalClaimDailyFunnelDay {
+  /** 'YYYY-MM-DD' giờ VN. */
+  date: string;
+  /** Lượt gửi mã đã ghi (khớp + lỗi). */
+  submissions: number;
+  /** Lượt khớp đơn sàn tự động. */
+  matched: number;
+  /** Yêu cầu SCAN vào hàng chờ duyệt trong ngày. */
+  review: number;
+  /** Lượt không khớp hoặc bị từ chối, đếm theo mã kết quả (`UNMATCHED`, `REJECTED_*`). */
+  errors: Record<string, number>;
+  /** Yêu cầu gửi bằng ảnh đơn. */
+  photoSubmitted: number;
+  /** Ảnh đơn được duyệt trong ngày. */
+  photoApproved: number;
+  /** Ảnh đơn bị từ chối trong ngày. */
+  photoRejected: number;
+}
+
+/** GET /admin/external-claims/funnel-daily: 14 ngày gần nhất, ngày cũ trước. */
+export interface ExternalClaimDailyFunnel {
+  from: string;
+  to: string;
+  days: ExternalClaimDailyFunnelDay[];
+}
