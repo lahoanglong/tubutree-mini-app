@@ -19,10 +19,10 @@ Kiểm ngày 12/12/2026 bằng dry-run trên `apps/api/scripts/pilot-pack/pilot-
 | Ảnh thật | THIẾU cả 20/20 món: còn ảnh giữ chỗ `example.com`. Script từ chối `--apply` cho tới khi thay | Hai chủ gửi ảnh, ops tải lên https |
 | Chữ "sỉ" trong tên/mô tả | Không còn | Ops |
 | `zones.hcm_excluded_wards` | Chưa nạp trên PROD (cổng chặn bật khu khi rỗng) | Chủ đưa mã phường 84_VN79…, ops nạp bằng `hcm-excluded-wards.ts` |
-| `zones.cutoff_time` (Thực phẩm) | Chủ chưa chốt; gói mẫu đề xuất 21:00 | Chủ chốt, dạng HH:MM |
+| `zones.cutoff_time` (Thực phẩm) | ĐÃ CHỐT 21:00 (chủ chốt 13/12). Nạp bằng `--cutoff=21:00` ở bước B | Ops |
 | Chữ pháp lý, điều khoản hàng tươi | Chủ duyệt chữ trước khi mở | Chủ |
 
-Chỉ đi tiếp khi ảnh thật, danh sách phường và giờ chốt đều xong.
+Chỉ đi tiếp khi ảnh thật và danh sách phường đều xong (giờ chốt 21:00 đã chốt).
 
 ## 1. Chạy thử trên DB THỬ (không phải PROD)
 
@@ -64,7 +64,7 @@ Người duyệt: chủ (PO). Người chạy: ops. Từng bước, kiểm xong 
   4. Đặt một đơn hoa thật giá nhỏ tới địa chỉ TP.HCM.
 
 ### Bước D. Kiểm tổng và dọn
-- Giỏ trộn Gia dụng + Thực phẩm + Hoa, thanh toán Ví, chuyển khoản, ZaloPay theo luật hiện hành: mỗi nhánh tách đúng đơn con.
+- Giỏ trộn Gia dụng + Thực phẩm + Hoa: mỗi nhánh tách đúng đơn con. Đơn con Thực phẩm và Hoa chỉ trả COD hoặc Ví (xem mục "Thanh toán và nơi xử lý đơn"); đơn con Gia dụng theo luật hiện hành.
 - Huỷ thử đơn con Thực phẩm và đơn con Hoa: hoàn đúng tiền của đơn đó một lần, trả kho đúng món.
 - Tắt `zones.internal_preview_enabled` khi không còn dùng.
 - Thẻ "Sẵn sàng mở bán" vẫn xanh, cờ hiện đúng khu đã bật.
@@ -84,3 +84,15 @@ Người duyệt: ops trực hoặc chủ. Một lệnh, không cần deploy:
 - Không chạy script seed trên PROD khi chưa có lệnh rõ của chủ.
 - Không nới phạm vi giao ra ngoài TP.HCM cũ và Thủ Đức.
 - Không dùng ảnh giữ chỗ hoặc chữ "sỉ" cho gian hàng bán lẻ B2C.
+
+## Thanh toán và nơi xử lý đơn (khu Thực phẩm và Hoa)
+
+Sự thật trong mã, để khỏi hiểu nhầm khi mở khu:
+- **Thanh toán:** đơn của gian hàng đối tác (Chợ Deli, La Vie Est Belle) chỉ nhận COD và Ví (`MERCHANT_METHODS` trong `checkout-split.ts`). Chuyển khoản, ZaloPay, VNPay không dùng được cho đơn con của khu; giỏ trộn tách đơn con, đơn con Gia dụng vẫn theo luật hiện hành.
+- **Nơi xử lý:** đơn con của khu là đơn đối tác tự giao (`fulfilment = MERCHANT`). Đối tác nhận và xử lý ở cổng /merchant của gian hàng mình. Admin Tubu thấy đơn nhưng không đóng gói hộ.
+- **MSS:** MSS CHƯA nhận đơn của hai khu này. Đừng chờ tin MSS cho đơn thực phẩm hoặc hoa, và đừng coi cờ MSS là điều kiện mở khu. Khuôn gửi MSS cho đơn hoa (`fulfillmentPartner = LAVIEESTBELLE`) có sẵn trong mã nhưng chưa bật cho tới khi MSS công bố nhận.
+- **Nhãn admin:** nhãn cũ kiểu "MSS đã sẵn sàng nhận đơn hoa" không đúng; không có dòng này trong thẻ "Sẵn sàng mở bán" ở bản hiện tại (kiểm 13/12), nếu thấy ở nơi khác thì đổi thành "MSS chưa nhận đơn hoa; đơn đi cổng /merchant".
+
+## Chọn món cho mở khu (13/12)
+- Thực phẩm: lấy từ thực đơn Chợ Deli bằng `chodeli:sync` (xem /tmp/waves/tubu/q-t10-dong-bo.md), món có ảnh thật và giá Daily; thay bộ nháp `example.com`.
+- Hoa: `npx tsx scripts/import-lveb-flowers.ts --propose=15 --proposal-out=<tệp>` in 10-20 món đề xuất (dry-run); chủ duyệt, rồi thêm `--plan-file=<kế hoạch> --apply --confirm-db=<nhãn>` để tạo món ở trạng thái CHỜ DUYỆT và TẮT.
