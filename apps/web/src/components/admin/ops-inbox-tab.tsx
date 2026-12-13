@@ -218,16 +218,18 @@ export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, onOpenQ
 const pulse = 'animate-pulse rounded-card bg-stone-100';
 function InboxSkeleton({ isAdmin, quick }: { isAdmin: boolean; quick?: ReactNode }) {
   return (
-    <div className="space-y-4" aria-busy="true" role="status" aria-label="Đang đếm việc cần xử lý">
-      <div className="h-6 w-24 animate-pulse rounded bg-stone-100" />
+    <div className="space-y-4">
+      <div aria-hidden="true" className="h-6 w-24 animate-pulse rounded bg-stone-100" />
       {quick}
-      {isAdmin && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {[0, 1, 2, 3].map((n) => <div key={n} className={`${pulse} h-20`} />)}
+      <div className="space-y-4" aria-busy="true" role="status" aria-label="Đang đếm việc cần xử lý">
+        {isAdmin && (
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {[0, 1, 2, 3].map((n) => <div key={n} className={`${pulse} h-20`} />)}
+          </div>
+        )}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2].map((n) => <div key={n} className={`${pulse} h-[74px]`} />)}
         </div>
-      )}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {[0, 1, 2].map((n) => <div key={n} className={`${pulse} h-[74px]`} />)}
       </div>
     </div>
   );

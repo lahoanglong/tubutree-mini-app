@@ -539,6 +539,15 @@ describe('OpsInboxTab — thẻ "Lối vào nhanh" cho ADMIN (R70)', () => {
     expect(c.querySelector('[data-quick-entry]')).toBeNull();
   });
 
+  it('đang tải: thẻ nằm ngoài khung skeleton role=status (nút không bị đọc như vùng đang tải)', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    const { c } = await mountQuick(true);
+    const status = c.querySelector('[role="status"][aria-busy="true"]');
+    expect(status).not.toBeNull();
+    expect(c.querySelector('[data-quick-entry]')).not.toBeNull();
+    expect(status?.querySelector('[data-quick-entry]')).toBeNull();
+  });
+
   it('hộp việc tải lỗi: ADMIN vẫn thấy lối vào nhanh', async () => {
     stubInbox({ '/admin/ops/inbox': { status: 500, body: { message: 'lỗi' } } });
     const { c } = await mountQuick(true);
