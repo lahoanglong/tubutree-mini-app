@@ -55,6 +55,13 @@ export class ShortLinksController {
   }
 
   @Roles('ADMIN')
+  @Header('Cache-Control', 'no-store')
+  @Get('admin/short-links')
+  async list() {
+    return this.links.list();
+  }
+
+  @Roles('ADMIN')
   @Post('admin/short-links')
   async create(@Body() dto: CreateShortLinkDto, @CurrentUser('sub') userId: string) {
     return this.links.create({ ...dto, createdById: userId });

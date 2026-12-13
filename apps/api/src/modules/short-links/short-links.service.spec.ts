@@ -119,3 +119,49 @@ describe('ShortLinksService.create / revoke', () => {
     expect(await t.svc.revoke('x')).toBe(false);
   });
 });
+
+describe('ShortLinksService.list (màn admin)', () => {
+  const row = (over: Record<string, unknown> = {}) => ({
+    id: 'L1',
+    code: 'ABCD234567',
+    targetUrl: 'https://tubutree.com/san-pham/x',
+    expiresAt: new Date(NOW + 3_600_000),
+    revokedAt: null,
+    clickCount: 3,
+    lastClickAt: new Date(NOW - 1000),
+    createdAt: new Date(NOW - 5000),
+    ...over,
+  });
+  const run = async (rows: unknown[]) => {
+    const findMany = jest.fn().mockResolvedValue(rows);
+    const svc = new ShortLinksService({ shortLink: { findMany } } as never, { get: jest.fn() } as never);
+    return { out: await svc.list(NOW), findMany };
+  };
+
+  it('chỉ lấy link tạo tay (purpose generic), mới nhất trước, tối đa 50, không chọn createdById', async () => {
+    const { findMany } = await run([]);
+    const q = findMany.mock.calls[0]![0];
+    expect(q.where).toEqual({ purpose: 'generic' });
+    expect(q.orderBy).toEqual({ createdAt: 'desc' });
+    expect(q.take).toBe(50);
+    expect(Object.keys(q.select)).not.toContain('createdById');
+    expect(Object.keys(q.select)).not.toContain('purpose');
+  });
+
+  it('trạng thái: còn hạn / hết hạn / thu hồi (thu hồi thắng hết hạn); đường dẫn ngắn và ngày dạng ISO', async () => {
+    const { out } = await run([row(), row({ id: 'L2', expiresAt: new Date(NOW - 1) }), row({ id: 'L3', revokedAt: new Date(NOW - 10), expiresAt: new Date(NOW - 1) })]);
+    expect(out.map((r) => r.status)).toEqual(['active', 'expired', 'revoked']);
+    expect(out[0]).toMatchObject({ id: 'L1', code: 'ABCD234567', path: '/t/ABCD234567', clickCount: 3 });
+    expect(out[0]!.expiresAt).toBe(new Date(NOW + 3_600_000).toISOString());
+  });
+
+  it('chưa có lượt mở: lastClickAt null', async () => {
+    const { out } = await run([row({ lastClickAt: null, clickCount: 0 })]);
+    expect(out[0]).toMatchObject({ lastClickAt: null, clickCount: 0 });
+  });
+
+  it('kết quả không mang khoá nội bộ (createdById, purpose, hasKey)', async () => {
+    const { out } = await run([row({ createdById: 'u1', purpose: 'order', hasKey: true })]);
+    expect(Object.keys(out[0]!).sort()).toEqual(['clickCount', 'code', 'createdAt', 'expiresAt', 'id', 'lastClickAt', 'path', 'status', 'targetUrl']);
+  });
+});

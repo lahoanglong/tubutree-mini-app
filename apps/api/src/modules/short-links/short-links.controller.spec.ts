@@ -40,3 +40,14 @@ describe('ShortLinksController.resolve', () => {
     expect(((await run({ status: 'blocked' })) as HttpException).getStatus()).toBe(429);
   });
 });
+
+describe('ShortLinksController.list', () => {
+  it('chỉ ADMIN và không cache', () => {
+    expect(Reflect.getMetadata('roles', ShortLinksController.prototype.list)).toEqual(['ADMIN']);
+    expect(Reflect.getMetadata('__headers__', ShortLinksController.prototype.list)).toEqual(expect.arrayContaining([{ name: 'Cache-Control', value: 'no-store' }]));
+  });
+  it('trả danh sách của service', async () => {
+    const c = new ShortLinksController({ list: jest.fn().mockResolvedValue([{ id: 'L1' }]) } as never);
+    expect(await c.list()).toEqual([{ id: 'L1' }]);
+  });
+});

@@ -18,6 +18,20 @@ export type ResolveResult =
   | { status: 'gone' }
   | { status: 'blocked' };
 
+export const SHORT_LINK_LIST_LIMIT = 50;
+
+export interface ShortLinkListItem {
+  id: string;
+  code: string;
+  path: string;
+  targetUrl: string;
+  status: 'active' | 'expired' | 'revoked';
+  expiresAt: string;
+  clickCount: number;
+  lastClickAt: string | null;
+  createdAt: string;
+}
+
 export interface CreateShortLinkInput {
   targetUrl: string;
   purpose?: string;
@@ -101,6 +115,30 @@ export class ShortLinksService {
       }
     }
     throw new Error('không sinh được mã ngắn không trùng sau nhiều lần thử');
+  }
+
+  /**
+   * Danh sách cho màn admin: chỉ link do người tạo tay (`purpose = generic`) vì link hệ thống (đơn khách, mục đích riêng) mang khoá ở phần #k= của đích:
+   * đưa ra màn admin là lộ khoá xem đơn. Không trả `createdById`. Mới nhất trước, tối đa `SHORT_LINK_LIST_LIMIT`.
+   */
+  async list(now = Date.now()): Promise<ShortLinkListItem[]> {
+    const rows = await this.prisma.shortLink.findMany({
+      where: { purpose: 'generic' },
+      orderBy: { createdAt: 'desc' },
+      take: SHORT_LINK_LIST_LIMIT,
+      select: { id: true, code: true, targetUrl: true, expiresAt: true, revokedAt: true, clickCount: true, lastClickAt: true, createdAt: true },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      code: r.code,
+      path: `/t/${r.code}`,
+      targetUrl: r.targetUrl,
+      status: r.revokedAt ? 'revoked' : r.expiresAt.getTime() <= now ? 'expired' : 'active',
+      expiresAt: r.expiresAt.toISOString(),
+      clickCount: r.clickCount,
+      lastClickAt: r.lastClickAt?.toISOString() ?? null,
+      createdAt: r.createdAt.toISOString(),
+    }));
   }
 
   /** Thu hồi theo id; gọi lại không đổi mốc thu hồi đầu tiên. Trả false nếu không có id. */

@@ -7,6 +7,8 @@ export const INPUT_LIMITS: Record<string, { dto: string; max: number; stricter?:
   "components/admin/review-bulk-reply.tsx::text": { dto: "apps/api/src/modules/reviews/reviews.controller.ts:BulkShopReplyDto.text", max: 1000, stricter: "ô chặn 1.000 ký tự = SHOP_REPLY_MAX (review-feedback.ts) như hộp trả lời lẻ: service làm sạch rồi từ chối chữ quá 1.000 ký tự; DTO chỉ chặn thô 5.000 để chữ có thẻ HTML bị gỡ vẫn tới được service" },
   "components/admin/product-story-studio.tsx::aiNote": { dto: "apps/api/src/modules/catalog/story-draft.controller.ts:GenerateStoryDraftDto.note", max: 500 },
   "components/admin/product-story-studio.tsx::link": { dto: "apps/api/src/modules/catalog/story-assets.controller.ts:ExtractStoryAssetsDto.pageUrl", max: 2048 },
+  "app/admin/dong-goi/packing-desk.tsx::value": { dto: "apps/api/src/modules/staff/packing/packing-lookup.controller.ts:PackingLookupQuery.code", max: 64, stricter: "mã đơn và mã vận đơn dài tối đa vài chục ký tự; ô chặn 64, chặt hơn trần 512 của DTO" },
+  "app/admin/link-ngan/short-links-desk.tsx::target": { dto: "apps/api/src/modules/short-links/short-links.controller.ts:CreateShortLinkDto.targetUrl", max: 2048 },
   "app/admin/catalog-bulk-edit.tsx::q": { dto: "apps/api/src/modules/admin/admin.controller.ts:ProductSearchQuery.q", max: 100 },
   "app/admin/catalog-bulk-edit.tsx::form.title": { dto: "apps/api/src/modules/admin/bulk-ops/product-bulk.controller.ts:ProductBulkOpDto.title", max: 120 },
   "app/admin/pricing-preview-card.tsx::userId": { dto: "apps/api/src/modules/member-pricing/pricing-preview.controller.ts:PricingPreviewQuery.userId", max: 64 },
