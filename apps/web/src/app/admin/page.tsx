@@ -135,6 +135,7 @@ import { ShopInfoCard } from '@/components/admin/shop-info-card';
 import { TabErrorBoundary } from '@/components/admin/tab-error-boundary';
 import { LoyaltyConfigCard } from '@/components/admin/loyalty-config-card';
 import { ConfigToc } from '@/components/admin/config-toc';
+import type { QuickEntryTarget } from '@/components/admin/quick-entry-card';
 import { CustomerRefundsPendingBadge } from '@/components/admin/customer-refunds-badge';
 import { AccountDeletionPanel } from '@/components/admin/account-deletion-panel';
 import { AccountMergePanel } from '@/components/admin/account-merge-panel';
@@ -730,6 +731,11 @@ export default function AdminPage() {
     setTabState(t);
     writeUrlState(t, t === 'orders' ? ordersRecycling : '', t === 'orders' ? ordersPancake : '');
   };
+  // Thẻ "Lối vào nhanh": mở tab, kèm #anchor (Cấu hình) đặt trước khi tab dựng để mục lục cuộn tới đúng thẻ.
+  const openQuick = ({ tab: t, anchor }: QuickEntryTarget) => {
+    setTab(t);
+    if (anchor) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${anchor}`);
+  };
   const openRecyclingQueue = () => {
     setOrdersRecycling('attention');
     setOrdersPancake('');
@@ -939,7 +945,7 @@ export default function AdminPage() {
         />
         <div className="mt-4 min-w-0 flex-1 lg:mt-0">
           <TabErrorBoundary key={active} tabLabel={TABS.find((t) => t.k === active)?.label ?? ''} onGoHome={!allowed.has('inbox') || active === 'inbox' ? undefined : () => setTab('inbox')}>
-          {active === 'inbox' && <OpsInboxTab onOpen={openInbox} onOpenStat={openStat} onOpenHealth={() => setTab('opsHealth')} isAdmin={isAdmin} />}
+          {active === 'inbox' && <OpsInboxTab onOpen={openInbox} onOpenStat={openStat} onOpenHealth={() => setTab('opsHealth')} onOpenQuick={openQuick} isAdmin={isAdmin} />}
           {active === 'dashboard' && <DashboardTab onSelectTab={setTab} onOpenRecyclingQueue={openRecyclingQueue} onOpenPancakeQueue={openPancakeQueue} onOpenOrder={openOrderByCode} />}
           {active === 'dealers' && <DealersTab />}
           {active === 'dealerClaims' && <DealerClaimsTab canReview={isAdmin} />}

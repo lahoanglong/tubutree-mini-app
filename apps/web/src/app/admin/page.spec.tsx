@@ -647,6 +647,16 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(second.container.querySelector<HTMLDetailsElement>('details#cai-dat-ky-thuat')!.open).toBe(true);
   });
 
+  it('R70: trang Hôm nay (ADMIN) có "Lối vào nhanh"; bấm "Điểm Xanh" mở Cấu hình kèm #diem-xanh', async () => {
+    const { container } = await mount();
+    const press = (label: string) => click([...container.querySelectorAll('[data-quick-entry] button')].find((b) => b.textContent === label)!);
+    press('Điểm Xanh');
+    await flush();
+    expect(window.location.search).toBe('?tab=config');
+    expect(window.location.hash).toBe('#diem-xanh');
+    expect(container.querySelector('[data-config-toc]')).not.toBeNull();
+  });
+
   it('tab Đổi rác luôn hiện với ADMIN dù waste.enabled tắt (spec 11.7, 16.2)', async () => {
     mocks.config = [{ key: 'waste.enabled', value: 'false', description: 'Bật đổi rác', category: 'waste' }];
     window.history.replaceState(null, '', '/admin?tab=waste');

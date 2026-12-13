@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ChevronRight, CircleCheck } from 'lucide-react';
 import { getOpsHealth, getRetentionDaily, getTodaySummary, type AdminPayoutStatus, type DealerRewardClaimStatus, type InboxKey, type OpsInbox, type TodaySummary } from '@/lib/admin-client';
@@ -13,6 +13,7 @@ import { useOpsInbox } from './use-ops-inbox';
 import { CampaignOpsCard } from './campaign-ops-card';
 import { CommandCenterCard } from './command-center-card';
 import { LoadError } from './ui';
+import { QuickEntryCard, type QuickEntryTarget } from './quick-entry-card';
 
 export const INBOX_LABELS: Record<InboxKey, { title: string; hint: string }> = {
   pancakeAttention: { title: 'Cần xử lý Pancake', hint: 'Pancake báo việc hệ thống không tự làm được' },
@@ -133,7 +134,7 @@ function HealthNotice({ onOpen }: { onOpen: () => void }) {
 }
 
 /** Trang chủ quản trị "Hôm nay": số bán hàng trong ngày và thẻ điều phối (chỉ ADMIN), rồi các việc đang chờ; hàng đợi rỗng gom một dòng. */
-export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, isAdmin = false }: { onOpen: (key: InboxKey) => void; onOpenStat?: (stat: TodayStatKey) => void; onOpenHealth?: () => void; isAdmin?: boolean }) {
+export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, onOpenQuick, isAdmin = false }: { onOpen: (key: InboxKey) => void; onOpenStat?: (stat: TodayStatKey) => void; onOpenHealth?: () => void; onOpenQuick?: (target: QuickEntryTarget) => void; isAdmin?: boolean }) {
   const onOpen = (key: InboxKey) => {
     seedPayoutFilter(PAYOUT_FILTER[key] ?? null);
     seedDealerClaimFilter(CLAIM_FILTER[key] ?? null);
@@ -141,8 +142,15 @@ export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, isAdmin
   };
   const [showEmpty, setShowEmpty] = useState(false);
   const q = useOpsInbox();
-  if (q.isLoading) return <InboxSkeleton isAdmin={isAdmin} />;
-  if (q.isError || !q.data) return <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>Không tải được danh sách việc cần xử lý.</LoadError>;
+  // Lối vào cài đặt không phụ thuộc hộp việc: hộp việc lỗi hay đang tải thì chủ vẫn thấy.
+  const quick = isAdmin && onOpenQuick ? <QuickEntryCard onOpen={onOpenQuick} /> : null;
+  if (q.isLoading) return <InboxSkeleton isAdmin={isAdmin} quick={quick} />;
+  if (q.isError || !q.data) return (
+    <div className="space-y-4">
+      {quick}
+      <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>Không tải được danh sách việc cần xử lý.</LoadError>
+    </div>
+  );
   // API mới hơn web (đang triển khai dở) có thể trả khoá web chưa biết: bỏ qua thay vì làm sập cả trang chủ.
   const items = q.data.items.filter((i) => i.key in INBOX_LABELS);
   const open = items.filter((i) => i.count > 0).sort(byUrgency);
@@ -155,6 +163,7 @@ export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, isAdmin
         <span className="text-xs text-stone-500">Cập nhật {formatDateTime(q.data.generatedAt)} · tự làm mới mỗi phút</span>
       </div>
       {isAdmin && onOpenHealth && <HealthNotice onOpen={onOpenHealth} />}
+      {quick}
       {isAdmin && <TodayStats onOpenStat={onOpenStat} />}
       {isAdmin && <CommandCenterCard />}
       {isAdmin && <CampaignOpsCard />}
@@ -207,10 +216,11 @@ export function OpsInboxTab({ onOpen: openTab, onOpenStat, onOpenHealth, isAdmin
 }
 
 const pulse = 'animate-pulse rounded-card bg-stone-100';
-function InboxSkeleton({ isAdmin }: { isAdmin: boolean }) {
+function InboxSkeleton({ isAdmin, quick }: { isAdmin: boolean; quick?: ReactNode }) {
   return (
     <div className="space-y-4" aria-busy="true" role="status" aria-label="Đang đếm việc cần xử lý">
       <div className="h-6 w-24 animate-pulse rounded bg-stone-100" />
+      {quick}
       {isAdmin && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[0, 1, 2, 3].map((n) => <div key={n} className={`${pulse} h-20`} />)}
