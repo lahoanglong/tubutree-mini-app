@@ -187,6 +187,7 @@ export const INPUT_LIMITS: Record<string, { dto: string; max: number; stricter?:
 
 /** Ô gõ chữ không đặt `maxLength`, kèm lý do. */
 export const EXEMPT_INPUTS: Record<string, string> = {
+  "components/admin/feature-flags-card.tsx::filter": "ô lọc danh sách cờ ngay trên máy (không gọi API, không có DTO); chỉ so khớp với tên, mô tả và khoá của vài chục cờ có sẵn",
   "components/admin/external-photo-claims.tsx::orderValue": "ô số nguyên (giá trị đơn); DTO ApprovePhotoClaimDto.orderValue chặn bằng @Max(1.000.000.000), không có @MaxLength; ô giới hạn 10 chữ số",
   "components/admin/external-photo-claims.tsx::points": "ô số nguyên (số điểm); DTO ApprovePhotoClaimDto.points chặn bằng @Max(10.000.000), không có @MaxLength; ô giới hạn 8 chữ số",
   "app/admin/pricing-preview-card.tsx::productId": "mã sản phẩm đi trong đường dẫn (GET admin/pricing-preview/:productId), không có DTO; máy chủ chỉ nhận mã dạng chữ-số-gạch tới 64 ký tự và trả 404 cho mã khác (ID_RE ở pricing-preview.service.ts)",

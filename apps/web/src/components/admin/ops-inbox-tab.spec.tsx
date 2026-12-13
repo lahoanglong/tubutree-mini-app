@@ -496,3 +496,61 @@ describe('OpsInboxTab — khoản Pancake báo đã thanh toán chờ đối chi
     expect(onOpen.mock.calls.map((c) => c[0])).toEqual(['paymentUnlinked', 'paymentUnlinkedClosed']);
   });
 });
+
+describe('OpsInboxTab — thẻ "Lối vào nhanh" cho ADMIN (R70)', () => {
+  const stubInbox = (over: Record<string, unknown> = {}) =>
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/inbox': { body: { generatedAt: '2026-10-14T03:00:00.000Z', items: [] } }, '/admin/ops/health': { body: { problems: [], cronJobs: [] } }, '/admin/analytics/retention': { body: [] }, ...over }).fn));
+  const mountQuick = async (isAdmin: boolean, onOpenQuick = vi.fn()) => {
+    const r = render(<OpsInboxTab onOpen={vi.fn()} onOpenQuick={onOpenQuick} isAdmin={isAdmin} />);
+    mounted.push(r);
+    await flush();
+    return { c: r.container, onOpenQuick };
+  };
+
+  it('ADMIN: 8 lối vào đúng tên, mỗi nút cao 44px', async () => {
+    stubInbox();
+    const { c } = await mountQuick(true);
+    const buttons = [...c.querySelectorAll<HTMLButtonElement>('[data-quick-entry] button')];
+    expect(buttons.map((b) => b.textContent)).toEqual([
+      'Bật/tắt tính năng', 'Điểm Xanh', 'Tích điểm đơn sàn', 'Tích điểm tại quầy', 'Mã giảm giá', 'Nhân sự & quyền', 'Mẫu thông báo', 'Sức khoẻ hệ thống',
+    ]);
+    for (const b of buttons) expect(b.className).toContain('min-h-[44px]');
+  });
+
+  it('bấm gửi đúng tab và anchor', async () => {
+    stubInbox();
+    const { c, onOpenQuick } = await mountQuick(true);
+    const press = (label: string) => click([...c.querySelectorAll('[data-quick-entry] button')].find((b) => b.textContent === label)!);
+    press('Bật/tắt tính năng');
+    press('Điểm Xanh');
+    press('Tích điểm đơn sàn');
+    press('Sức khoẻ hệ thống');
+    expect(onOpenQuick.mock.calls.map((a) => a[0])).toEqual([
+      { tab: 'config', anchor: 'bat-tat-tinh-nang' },
+      { tab: 'config', anchor: 'diem-xanh' },
+      { tab: 'externalClaims' },
+      { tab: 'opsHealth' },
+    ]);
+  });
+
+  it('không phải ADMIN: không có thẻ', async () => {
+    stubInbox();
+    const { c } = await mountQuick(false);
+    expect(c.querySelector('[data-quick-entry]')).toBeNull();
+  });
+
+  it('đang tải: thẻ nằm ngoài khung skeleton role=status (nút không bị đọc như vùng đang tải)', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    const { c } = await mountQuick(true);
+    const status = c.querySelector('[role="status"][aria-busy="true"]');
+    expect(status).not.toBeNull();
+    expect(c.querySelector('[data-quick-entry]')).not.toBeNull();
+    expect(status?.querySelector('[data-quick-entry]')).toBeNull();
+  });
+
+  it('hộp việc tải lỗi: ADMIN vẫn thấy lối vào nhanh', async () => {
+    stubInbox({ '/admin/ops/inbox': { status: 500, body: { message: 'lỗi' } } });
+    const { c } = await mountQuick(true);
+    expect(c.querySelector('[data-quick-entry]')).not.toBeNull();
+  });
+});

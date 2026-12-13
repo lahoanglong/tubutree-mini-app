@@ -569,7 +569,7 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
       'Cài đặt',
     ]);
     const items = [...nav.querySelectorAll('button:not([aria-expanded])')];
-    expect(items).toHaveLength(58);
+    expect(items).toHaveLength(59);
     for (const b of items) expect(b.className).toContain('min-h-[44px]');
     const group = (label: string) =>
       [...nav.querySelector(`[role="group"][aria-label="${label}"]`)!.querySelectorAll('button:not([aria-expanded])')].map(navLabel);
@@ -580,7 +580,7 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(group('Bán hàng')).toContain('Kiểm tra catalog');
     expect(group('Bán hàng')).toContain('Xếp kệ');
     expect(group('Bán hàng')).toContain('Cặp Refill');
-    expect(group('Hay dùng')).toEqual(['Hôm nay', 'Đơn hàng', 'Sản phẩm', 'Người dùng', 'Chat CSKH', 'Cộng đồng', 'Mã giảm giá', 'Đổi rác', 'Gian hàng', 'Duyệt SP đối tác', 'Đại lý']);
+    expect(group('Hay dùng')).toEqual(['Hôm nay', 'Cấu hình', 'Đơn hàng', 'Sản phẩm', 'Người dùng', 'Chat CSKH', 'Cộng đồng', 'Mã giảm giá', 'Đổi rác', 'Gian hàng', 'Duyệt SP đối tác', 'Đại lý']);
     expect(group('Khuyến mãi và điểm')).toEqual(['Mã giảm giá', 'Giờ vàng', 'Tích điểm tại quầy', 'Tích điểm đơn sàn', 'Chiến dịch', 'Combo và mua kèm']);
     expect(group('Đổi rác và game')).toEqual(['Đổi rác', 'Nhiệm vụ']);
     expect(group('Tổng quan')).toEqual(['Tổng quan chỉ số', 'Trung tâm tăng trưởng', 'Giữ chân khách & chỉ số chính', 'Theo dõi 72h sau launch', 'Báo cáo']);
@@ -594,6 +594,89 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
     expect(navLabel(current)).toBe('Hôm nay');
     expect(current.className).toContain('bg-forest-100');
     expect(items.filter((b) => b.className.includes('bg-forest-100'))).toHaveLength(1);
+  });
+
+  it('R70: ô "Tìm mục…" ra Cấu hình khi gõ cách gọi hằng ngày của chủ (bật tắt, tính năng, cờ, win-back, zalo, điểm xanh, cài đặt)', async () => {
+    const { container } = await mount();
+    const nav = container.querySelector('nav[aria-label="Mục quản trị"]')!;
+    const search = nav.querySelector('input[type="search"]');
+    for (const term of ['bật tắt', 'bat tat', 'tính năng', 'cờ', 'win-back', 'zalo', 'điểm xanh', 'cài đặt']) {
+      typeInto(search, term);
+      const found = [...nav.querySelectorAll('button:not([aria-expanded])')].map(navLabel);
+      expect(found, term).toContain('Cấu hình');
+    }
+  });
+
+  it('R70: từ khoá riêng của các mục cài đặt khác vẫn tìm ra mục đó (zns, shopee, phân quyền, pos)', async () => {
+    const { container } = await mount();
+    const nav = container.querySelector('nav[aria-label="Mục quản trị"]')!;
+    const search = nav.querySelector('input[type="search"]');
+    const labelsFor = (term: string) => {
+      typeInto(search, term);
+      return [...nav.querySelectorAll('button:not([aria-expanded])')].map(navLabel);
+    };
+    expect(labelsFor('zns')).toContain('Mẫu thông báo');
+    expect(labelsFor('shopee')).toContain('Tích điểm đơn sàn');
+    expect(labelsFor('phân quyền')).toContain('Nhân sự & quyền');
+    expect(labelsFor('pos')).toContain('Tích điểm tại quầy');
+    expect(labelsFor('cron')).toContain('Sức khoẻ hệ thống');
+    expect(labelsFor('phễu')).toContain('Trung tâm tăng trưởng');
+  });
+
+  it('R70: gõ "cài đặt", "cờ", "bật tắt" hay "tính năng" rồi Enter mở Cấu hình (mục khớp đầu tiên), không mở mục khác', async () => {
+    for (const term of ['cài đặt', 'cờ', 'bật tắt', 'tính năng']) {
+      window.history.replaceState(null, '', '/admin');
+      const { container, unmount } = await mount();
+      const search = container.querySelector('nav[aria-label="Mục quản trị"] input[type="search"]') as HTMLInputElement;
+      typeInto(search, term);
+      act(() => {
+        search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      });
+      await flush();
+      expect(window.location.search, term).toBe('?tab=config');
+      unmount();
+      mounted = mounted.filter((m) => m.container !== container);
+    }
+  });
+
+  it('R70: ADMIN có "Cấu hình" ngay trong nhóm "Hay dùng"; mở nó vào đúng tab config và chỉ một mục sáng', async () => {
+    const { container } = await mount();
+    const nav = container.querySelector('nav[aria-label="Mục quản trị"]')!;
+    const quick = [...nav.querySelector('[role="group"][aria-label="Hay dùng"]')!.querySelectorAll('button:not([aria-expanded])')];
+    const cfg = quick.find((b) => navLabel(b) === 'Cấu hình')!;
+    expect(cfg).toBeTruthy();
+    click(cfg);
+    await flush();
+    expect(window.location.search).toBe('?tab=config');
+    const lit = [...nav.querySelectorAll('button[aria-current="page"]')];
+    expect(lit).toHaveLength(1);
+    expect(navLabel(lit[0]!)).toBe('Cấu hình');
+  });
+
+  it('R70: tab Cấu hình có mục lục 5 mục và mỗi thẻ có id neo; #cai-dat-ky-thuat mở sẵn khối kỹ thuật, #bat-tat-tinh-nang thì không', async () => {
+    window.history.replaceState(null, '', '/admin?tab=config#bat-tat-tinh-nang');
+    const first = await mount();
+    for (const id of ['bat-tat-tinh-nang', 'thong-tin-cua-hang', 'luat-doi-tac', 'diem-xanh', 'cai-dat-ky-thuat']) {
+      expect(first.container.querySelector(`#${id}`), id).not.toBeNull();
+      expect(first.container.querySelector(`[data-config-toc] a[href="#${id}"]`), id).not.toBeNull();
+    }
+    expect(first.container.querySelector('#bat-tat-tinh-nang [data-feature-flags]')).not.toBeNull();
+    expect(first.container.querySelector<HTMLDetailsElement>('details#cai-dat-ky-thuat')!.open).toBe(false);
+    first.unmount();
+    mounted = mounted.filter((m) => m !== first);
+    window.history.replaceState(null, '', '/admin?tab=config#cai-dat-ky-thuat');
+    const second = await mount();
+    expect(second.container.querySelector<HTMLDetailsElement>('details#cai-dat-ky-thuat')!.open).toBe(true);
+  });
+
+  it('R70: trang Hôm nay (ADMIN) có "Lối vào nhanh"; bấm "Điểm Xanh" mở Cấu hình kèm #diem-xanh', async () => {
+    const { container } = await mount();
+    const press = (label: string) => click([...container.querySelectorAll('[data-quick-entry] button')].find((b) => b.textContent === label)!);
+    press('Điểm Xanh');
+    await flush();
+    expect(window.location.search).toBe('?tab=config');
+    expect(window.location.hash).toBe('#diem-xanh');
+    expect(container.querySelector('[data-config-toc]')).not.toBeNull();
   });
 
   it('tab Đổi rác luôn hiện với ADMIN dù waste.enabled tắt (spec 11.7, 16.2)', async () => {

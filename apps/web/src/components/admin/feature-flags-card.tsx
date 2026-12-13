@@ -6,8 +6,11 @@ import { setConfig, type ConfigRow } from '@/lib/admin-client';
 import { configValue } from '@/lib/admin-config-forms';
 import { DEFAULT_OFF_WARNING, FEATURE_FLAGS, type FeatureFlag } from '@/lib/admin-feature-flags';
 import { useConfirm } from './confirm-dialog';
-import { Notice, ToneBadge } from './ui';
+import { INPUT_CLASS, Notice, TOUCH_H, ToneBadge } from './ui';
 import { actionErrorText } from '@/lib/admin-error-text';
+
+/** Bỏ dấu và chữ hoa: gõ "tinh nang" hay "win-back" đều lọc ra cờ có chữ đó. */
+const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
 
 /** Khoá nào chưa có dòng trong DB vẫn lưu được: API tự tạo dòng cho các khoá có luật ghi riêng. */
 export function FeatureFlagsCard({ rows, onOpenSupportChat }: { rows: ConfigRow[] | undefined; onOpenSupportChat?: () => void }) {
@@ -15,6 +18,11 @@ export function FeatureFlagsCard({ rows, onOpenSupportChat }: { rows: ConfigRow[
   const { confirm, dialog } = useConfirm();
   const [failure, setFailure] = useState<{ key: string; text: string } | null>(null);
   const [savedKey, setSavedKey] = useState<string | null>(null);
+  const [filter, setFilter] = useState('');
+  const needle = fold(filter.trim());
+  const isOn = (flag: FeatureFlag) => configValue<unknown>(rows, flag.key, flag.fallback) === true;
+  const shown = needle ? FEATURE_FLAGS.filter((f) => fold(`${f.label} ${f.description} ${f.key}`).includes(needle)) : FEATURE_FLAGS;
+  const onCount = FEATURE_FLAGS.filter(isOn).length;
 
   const toggle = useMutation({
     mutationFn: async ({ flag, next }: { flag: FeatureFlag; next: boolean }) => {
@@ -46,9 +54,29 @@ export function FeatureFlagsCard({ rows, onOpenSupportChat }: { rows: ConfigRow[
     <section aria-labelledby="feature-flags-title" data-feature-flags className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">
       <h2 id="feature-flags-title" className="font-display text-base font-semibold text-stone-900">Bật/tắt tính năng</h2>
       <p className="mt-0.5 text-xs text-stone-600">Bấm công tắc để bật hoặc tắt với khách. Mỗi lần đổi đều hỏi lại trước khi lưu.</p>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <input
+          type="search"
+          aria-label="Lọc tính năng"
+          placeholder="Lọc theo tên, mô tả hoặc khoá, vd win-back"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          className={`${INPUT_CLASS} ${TOUCH_H} min-w-0 max-w-md flex-1`}
+        />
+        <p data-flags-count className="text-xs font-medium text-stone-700">
+          {rows ? `Đang bật ${onCount}/${FEATURE_FLAGS.length}` : `Có ${FEATURE_FLAGS.length} tính năng`}
+          {needle && ` · hiện ${shown.length}`}
+        </p>
+      </div>
+      {failure && !shown.some((f) => f.key === failure.key) && (
+        <div className="mt-3">
+          <Notice tone="danger" role="alert">{`${FEATURE_FLAGS.find((f) => f.key === failure.key)?.label ?? failure.key}: ${failure.text}`}</Notice>
+        </div>
+      )}
+      {needle && shown.length === 0 && <p role="status" className="mt-3 text-sm text-stone-600">Không có tính năng nào khớp &quot;{filter.trim()}&quot;.</p>}
       <ul className="mt-3 divide-y divide-stone-200">
-        {FEATURE_FLAGS.map((flag) => {
-          const on = configValue<unknown>(rows, flag.key, flag.fallback) === true;
+        {shown.map((flag) => {
+          const on = isOn(flag);
           const busy = toggle.isPending && toggle.variables?.flag.key === flag.key;
           return (
             <li key={flag.key} data-flag={flag.key} className="flex items-start gap-3 py-3">

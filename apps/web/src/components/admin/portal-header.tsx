@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Leaf, LogOut, Store } from 'lucide-react';
+import { Leaf, LogOut, Settings, Store } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { isPortalPath } from '@/lib/site';
 import { BTN_SECONDARY } from './ui-classes';
@@ -53,12 +53,12 @@ export default function PortalHeader() {
   return (
     <header ref={headerRef} className="sticky top-0 z-40 border-b border-stone-200 bg-stone-0/90 backdrop-blur-md" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-1 sm:gap-3 sm:py-2">
-        <Link href="/" className="flex min-h-[44px] min-w-0 items-center gap-2 whitespace-nowrap sm:gap-2.5" aria-label={`Tubu Tree, cổng ${label}`}>
-          <span className="flex h-9 w-9 items-center justify-center rounded-control bg-forest-600 text-stone-0 shadow-card">
+        <Link href="/" className="flex min-h-[44px] min-w-[44px] items-center gap-2 whitespace-nowrap sm:gap-2.5" aria-label={`Tubu Tree, cổng ${label}`}>
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-forest-600 text-stone-0 shadow-card">
             <Leaf className="h-5 w-5" aria-hidden="true" />
           </span>
           <span className="font-display text-base font-semibold leading-tight tracking-tight text-stone-900 max-[399px]:sr-only sm:text-lg">Tubu Tree</span>
-          <span data-portal-label className="shrink-0 rounded-control bg-forest-50 px-2 py-0.5 text-xs font-semibold text-forest-700">
+          <span data-portal-label className="shrink-0 rounded-control max-[359px]:sr-only bg-forest-50 px-2 py-0.5 text-xs font-semibold text-forest-700">
             {label}
           </span>
         </Link>
@@ -73,6 +73,13 @@ export default function PortalHeader() {
               <span data-portal-user className="hidden max-w-[120px] truncate text-xs font-semibold text-stone-800 sm:block">
                 {user.fullName ? user.fullName.split(' ').slice(-1)[0] : 'Tài khoản'}
               </span>
+              {/* Chỉ ADMIN, chỉ ở /admin: lối thẳng tới Cấu hình (Bật/tắt tính năng...). Thẻ <a> thường để trang nạp lại và đọc ?tab=config, vì /admin chỉ đọc URL lúc mở. */}
+              {user.role === 'ADMIN' && label === 'Quản trị' && (
+                <a href="/admin?tab=config" data-portal-settings className={`${BTN_SECONDARY} inline-flex items-center gap-1.5 min-h-[44px] min-w-[44px] justify-center text-xs max-sm:px-3`}>
+                  <Settings className="h-4 w-4" aria-hidden="true" />
+                  <span className="max-sm:sr-only">Cài đặt</span>
+                </a>
+              )}
               <button type="button" onClick={() => void logout()} className={`${BTN_SECONDARY} inline-flex items-center gap-1.5 min-h-[44px] min-w-[44px] justify-center text-xs max-sm:px-3`}>
                 <LogOut className="h-4 w-4" aria-hidden="true" />
                 <span>Đăng xuất</span>

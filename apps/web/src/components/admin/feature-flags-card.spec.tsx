@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { FeatureFlagsCard } from './feature-flags-card';
-import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, render, type Rendered } from '@/test-utils/dom';
+import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, render, typeInto, type Rendered } from '@/test-utils/dom';
 import type { ConfigRow } from '@/lib/admin-client';
 import { FEATURE_FLAGS } from '@/lib/admin-feature-flags';
 import { createQueryClient } from '@/lib/query-client';
@@ -199,5 +199,65 @@ describe('FeatureFlagsCard', () => {
     await flush();
     expect(confirmDialog()!.textContent).toContain('đang chờ cộng điểm sẽ đứng yên');
     answerConfirm(false);
+  });
+});
+
+describe('FeatureFlagsCard: lọc và đếm (R70)', () => {
+  const flagKeys = (root: ParentNode) => [...root.querySelectorAll('[data-flag]')].map((e) => e.getAttribute('data-flag'));
+  const input = (root: ParentNode) => root.querySelector<HTMLInputElement>('input[aria-label="Lọc tính năng"]');
+
+  it('hiện số cờ đang bật / tổng, tính cả cờ mặc định bật khi chưa có dòng', () => {
+    const { container } = setup(rows({ 'chat.enabled': true, 'waste.enabled': false }));
+    const expectedOn = FEATURE_FLAGS.filter((f) => {
+      const row = f.key === 'chat.enabled' ? true : f.key === 'waste.enabled' ? false : f.fallback;
+      return row === true;
+    }).length;
+    expect(container.querySelector('[data-flags-count]')!.textContent).toBe(`Đang bật ${expectedOn}/${FEATURE_FLAGS.length}`);
+  });
+
+  it('ô lọc cao 44px; gõ theo tên (không dấu cũng được) chỉ giữ cờ khớp, không gọi API', () => {
+    const { container } = setup(rows({}));
+    const fetchSpy = globalThis.fetch as unknown as ReturnType<typeof vi.fn>;
+    expect(input(container)!.className).toContain('min-h-[44px]');
+    typeInto(input(container), 'dap nhan');
+    const expected = FEATURE_FLAGS.filter((f) => `${f.label} ${f.description} ${f.key}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().includes('dap nhan')).map((f) => f.key);
+    expect(flagKeys(container)).toEqual(expected);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('lọc theo khoá cờ: gõ "chat.enabled" ra đúng cờ đó và đếm "hiện 1"', () => {
+    const { container } = setup(rows({}));
+    typeInto(input(container), 'chat.enabled');
+    expect(flagKeys(container)).toContain('chat.enabled');
+    expect(container.querySelector('[data-flags-count]')!.textContent).toContain(`hiện ${flagKeys(container).length}`);
+  });
+
+  it('dòng đếm không phải vùng role=status (khỏi đọc lại sau mỗi phím); chỉ câu "không khớp" là status', () => {
+    const { container } = setup(rows({}));
+    expect(container.querySelector('[data-flags-count]')!.getAttribute('role')).toBeNull();
+    typeInto(input(container), 'zzzkhongco');
+    expect(container.querySelector('[role="status"]')!.textContent).toContain('Không có tính năng nào khớp');
+  });
+
+  it('lưu cờ lỗi rồi gõ lọc làm cờ đó ẩn: lỗi vẫn hiện, kèm tên cờ', async () => {
+    const { container } = setup(rows({}), { status: 500, body: { message: 'Máy chủ lỗi' } });
+    const target = FEATURE_FLAGS.find((f) => !f.manageIn)!;
+    click(sw(container, target.label));
+    await answerConfirm(true);
+    await flush();
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    typeInto(input(container), 'zzzkhongco');
+    const alert = container.querySelector('[role="alert"]');
+    expect(alert).not.toBeNull();
+    expect(alert!.textContent).toContain(target.label);
+  });
+
+  it('không khớp gì: báo rõ, không còn công tắc; xoá ô lọc thì đủ cờ trở lại', () => {
+    const { container } = setup(rows({}));
+    typeInto(input(container), 'zzzkhongco');
+    expect(container.querySelectorAll('button[role="switch"]')).toHaveLength(0);
+    expect(container.textContent).toContain('Không có tính năng nào khớp "zzzkhongco"');
+    typeInto(input(container), '');
+    expect(flagKeys(container)).toHaveLength(FEATURE_FLAGS.length);
   });
 });

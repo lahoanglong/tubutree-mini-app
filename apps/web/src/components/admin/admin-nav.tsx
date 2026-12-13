@@ -79,6 +79,24 @@ function useOpenGroups(firstGroup: string | undefined) {
   return { open: current, toggle };
 }
 
+/** Mục khớp tốt nhất với chữ đã gõ: 0 = khớp nguyên từ có dấu trong tên hoặc từ khoá, 1 = khớp bỏ dấu trong tên, 2 = còn lại; hoà thì giữ thứ tự menu. */
+function bestMatch<K extends string>(items: NavItem<K>[], raw: string): NavItem<K> | undefined {
+  const words = (t: string) => ` ${t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+  const needle = ` ${raw.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+  const folded = fold(raw);
+  const rank = (i: NavItem<K>) => (words(`${i.label} ${i.keywords ?? ''}`).includes(needle) ? 0 : fold(i.label).includes(folded) ? 1 : 2);
+  let best: NavItem<K> | undefined;
+  let bestRank = 3;
+  for (const i of items) {
+    const r = rank(i);
+    if (r < bestRank) {
+      best = i;
+      bestRank = r;
+    }
+  }
+  return best;
+}
+
 function NavList<K extends string>({
   groups,
   active,
@@ -102,7 +120,8 @@ function NavList<K extends string>({
         .map((g) => ({ ...g, items: g.items.filter((i) => fold(`${i.label} ${i.keywords ?? ''}`).includes(q) || fold(g.label).includes(q)) }))
         .filter((g) => g.items.length > 0)
     : groups;
-  const firstMatch = q ? shown[0]?.items[0] : undefined;
+  // Enter mở mục khớp tốt nhất, không phải mục đầu tiên theo thứ tự menu: khớp nguyên từ (giữ dấu, vd "cờ") hơn khớp bỏ dấu ("co" ra "Combo").
+  const firstMatch = q ? bestMatch(shown.flatMap((g) => g.items), query.trim()) : undefined;
   const listRef = useRef<HTMLDivElement>(null);
   // Mục lặp ở nhiều nhóm (lối tắt "Hay dùng" và nhóm gốc): chỉ nhóm đầu tiên chứa nó được sáng, để một route chỉ có một mục sáng.
   const activeOwner = shown.find((g) => g.items.some((i) => i.k === active))?.label;
