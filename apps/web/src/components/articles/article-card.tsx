@@ -45,7 +45,7 @@ export function ArticleCard({ article: a, compact = false, featured = false, pri
           <span
             data-testid="article-card-topic"
             className="self-start rounded-full px-2.5 py-0.5 font-semibold"
-            style={{ fontSize: 'var(--type-caption-size)', lineHeight: 'var(--type-caption-lh)', color: 'var(--color-text-brand)', background: 'var(--color-bg-cover)' }}
+            style={{ fontSize: 'var(--type-caption-size)', lineHeight: 'var(--type-caption-lh)', color: 'var(--color-text-brand)', background: 'var(--color-bg-chip)' }}
           >
             {a.topic.name}
           </span>
