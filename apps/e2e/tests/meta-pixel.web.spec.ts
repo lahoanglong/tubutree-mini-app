@@ -76,7 +76,7 @@ test.describe('Meta Pixel (R57)', () => {
     expect(fbRequests.length).toBe(before);
     expect(fbRequests.join(' ')).not.toMatch(/khoa-bi-mat|TT123/);
     const flags = await page.evaluate(() => {
-      const f = window.fbq as unknown as { disablePushState?: boolean; allowDuplicatePageViews?: boolean };
+      const f = (window as unknown as { fbq: unknown }).fbq as unknown as { disablePushState?: boolean; allowDuplicatePageViews?: boolean };
       return [f.disablePushState, f.allowDuplicatePageViews];
     });
     expect(flags).toEqual([true, true]);
