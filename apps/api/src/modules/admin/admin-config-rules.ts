@@ -281,6 +281,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'vouchers.winback_enabled': assertBoolean,
   'voucher.winback_amount': assertInteger,
   'voucher.winback_days': assertInteger,
+  'voucher.winback_max_per_run': assertInteger,
   'voucher.milestones': assertMilestones,
   'shipping.gomdon.recycling_enabled': assertBoolean,
   'shipping.gomdon.config': assertGomdonConfig,

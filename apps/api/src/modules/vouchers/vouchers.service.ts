@@ -9,7 +9,9 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CRON_TZ } from '../../common/cron-tz';
-import { endOfVnDay, endOfVnDayAfterDays, formatVnDate, startOfNextVnMonth, startOfVnMonth, vnDateParts, vnMonthKey } from '../../common/vn-time';
+import { endOfVnDay, endOfVnDayAfterDays, formatVnDate, startOfNextVnMonth, startOfVnMonth, vnDateKey, vnDateParts, vnMonthKey } from '../../common/vn-time';
+import { notifyAdmins } from '../../common/notify-admins';
+import { OPS_NOTICE_MAX, opsAlertLine } from '../ops/ops-alert-line';
 import { ACTIVE_ACCOUNT_SQL, REAL_USER_SQL, REAL_USER_WHERE } from '../../common/real-user';
 import { OWN_RETAIL_SPEND_SQL } from '../orders/own-retail-spend';
 import { COUNTED_ORDER_WHERE } from '../../common/first-order';
@@ -35,6 +37,24 @@ export type CronBatchResult = { skipped: 'RUNNING' | 'LOCKED' | 'ERROR' } | { gr
  */
 /** Cờ cron win-back; mặc định tắt, không có dòng DB cho tới khi admin bật ở thẻ Bật/tắt tính năng. */
 export const WINBACK_ENABLED_KEY = 'vouchers.winback_enabled';
+/**
+ * Trần số khách mới được cấp mã win-back trong MỘT lượt 02:00. Không đặt (hoặc không phải số nguyên dương) = không trần, như trước.
+ * Số khách đủ điều kiện (chưa có mã của tháng) vượt trần thì lượt đó KHÔNG cấp mã nào: tệp bất thường (đổi `voucher.winback_days`, lỗi dữ liệu
+ * đơn) không thể phát hàng loạt mã 50.000đ trong đêm; admin được báo trong app và quyết định nâng trần hoặc sửa nguyên nhân.
+ */
+export const WINBACK_MAX_PER_RUN_KEY = 'voucher.winback_max_per_run';
+
+export interface WinbackPreview {
+  enabled: boolean;
+  /** null = không đặt trần. */
+  cap: number | null;
+  /** Số khách đủ điều kiện mà tháng này chưa có mã win-back: chỉ đếm, không có dữ liệu khách. */
+  eligible: number;
+  /** Lượt 02:00 tới sẽ bị chặn vì vượt trần (chỉ có nghĩa khi cờ bật). */
+  blockedByCap: boolean;
+  days: number;
+  amount: number;
+}
 
 @Injectable()
 export class VouchersService {
@@ -380,6 +400,15 @@ export class VouchersService {
       const cutoff = new Date(Date.now() - days * 864e5);
       const value = await this.config.get<number>('voucher.winback_amount', 50000);
       const reason = `WINBACK-${vnMonthKey()}`;
+      const cap = await this.winbackCap();
+      if (cap !== null) {
+        const eligible = await this.winbackPending(cutoff, reason);
+        if (eligible > cap) {
+          this.logger.warn(`Win-back không cấp lượt này: ${eligible} khách đủ điều kiện vượt trần ${cap} (${WINBACK_MAX_PER_RUN_KEY}).`);
+          await this.notifyWinbackBlocked(eligible, cap);
+          return;
+        }
+      }
       // Keyset theo userId, cùng lý do với birthdayVouchers (LIMIT 500 không ORDER BY bỏ sót).
       let cursor = '';
       for (;;) {
@@ -404,6 +433,55 @@ export class VouchersService {
     } finally {
       this.reportGrantFailures('winbackVouchers', failures, granted);
     }
+  }
+
+  /** Trần mỗi lượt từ cấu hình: chỉ số nguyên dương mới là trần; thiếu hay sai kiểu = không trần (hành vi cũ). */
+  private async winbackCap(): Promise<number | null> {
+    const raw = await this.config.get<unknown>(WINBACK_MAX_PER_RUN_KEY, undefined);
+    return typeof raw === 'number' && Number.isInteger(raw) && raw > 0 ? raw : null;
+  }
+
+  /** Đếm đúng tập mà cron sẽ xét (cùng điều kiện khách và mốc ngày), trừ người đã có mã `reason` (grant() bỏ qua họ). Không trả dữ liệu khách. */
+  private async winbackPending(cutoff: Date, reason: string): Promise<number> {
+    const rows = await this.prisma.$queryRaw<{ n: number }[]>`
+      SELECT COUNT(*)::int AS n FROM (
+        SELECT o."userId"
+        FROM orders o
+        JOIN users u ON u.id = o."userId"
+        WHERE u.role::text NOT IN ('STAFF', 'ADMIN') AND ${REAL_USER_SQL} AND ${ACTIVE_ACCOUNT_SQL}
+        GROUP BY o."userId"
+        HAVING MAX(o."createdAt") < ${cutoff}
+      ) e
+      WHERE NOT EXISTS (SELECT 1 FROM coupons c WHERE c.code = UPPER(${reason}::text || '-' || e."userId"))`;
+    return Number(rows[0]?.n ?? 0);
+  }
+
+  private async notifyWinbackBlocked(eligible: number, cap: number): Promise<void> {
+    try {
+      const title = 'Win-back 50k tạm dừng';
+      const summary = opsAlertLine({
+        name: title,
+        detail: `${eligible} khách đủ điều kiện, vượt trần ${cap}; không cấp mã nào hôm nay`,
+        where: 'Admin › Cấu hình › voucher.winback_max_per_run',
+        max: OPS_NOTICE_MAX - title.length - 2,
+      });
+      await notifyAdmins(
+        { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
+        { template: 'OPS_HEALTH_ALERT', subject: 'win-back vượt trần', dedupeKey: `winback-cap:${vnDateKey()}`, data: () => ({ title, summary }) },
+      );
+    } catch (err) {
+      this.logger.warn(`Không báo được admin về win-back vượt trần: ${safeErrorText(err)}`);
+    }
+  }
+
+  /** Thẻ admin chỉ đọc: lượt 02:00 tới có cấp không và cho bao nhiêu khách. Chỉ đếm, không có dữ liệu khách. */
+  async winbackPreview(): Promise<WinbackPreview> {
+    const enabled = (await this.config.get<unknown>(WINBACK_ENABLED_KEY, false)) === true;
+    const days = await this.config.get<number>('voucher.winback_days', 60);
+    const amount = await this.config.get<number>('voucher.winback_amount', 50000);
+    const cap = await this.winbackCap();
+    const eligible = await this.winbackPending(new Date(Date.now() - days * 864e5), `WINBACK-${vnMonthKey()}`);
+    return { enabled, cap, eligible, blockedByCap: enabled && cap !== null && eligible > cap, days, amount };
   }
 
   /**

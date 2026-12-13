@@ -3178,3 +3178,14 @@ export const rejectExternalPhotoClaim = (id: string, voidCode: ExternalPhotoVoid
   apiFetch<{ id: string; state: 'VOIDED' }>(`/admin/external-photo-claims/${encodeURIComponent(id)}/reject`, { method: 'POST', body: { voidCode, ...(staffNote ? { staffNote } : {}) } });
 export const getExternalClaimFunnel = (period: ExternalClaimFunnelPeriod) =>
   apiFetch<ExternalClaimFunnel>(`/admin/external-claims/funnel?period=${encodeURIComponent(period)}`);
+
+export interface WinbackPreview {
+  enabled: boolean;
+  cap: number | null;
+  eligible: number;
+  blockedByCap: boolean;
+  days: number;
+  amount: number;
+}
+/** Thẻ "Lần chạy tới" của win-back: chỉ đếm số khách đủ điều kiện, không có dữ liệu khách. */
+export const getWinbackPreview = () => apiFetch<WinbackPreview>('/admin/winback-preview');
