@@ -16,6 +16,8 @@
 #   PRE_SUBMIT_BANK_ACCEPT_LAST4   chấp nhận cảnh báo db.bank_account cho đúng đuôi số này (PO chốt 24/11: PROD dùng tạm tài khoản đuôi 6774)
 #   PRE_SUBMIT_BASE                ref gốc cho wave-preflight (mặc định merge-base với origin/main)
 #   WEB_GATE                       script e2e web (mặc định apps/e2e/scripts/web-gate.sh)
+#   PRE_SUBMIT_VITEST_WORKERS      số worker mỗi lần chạy vitest (mặc định 2)
+#   PRE_SUBMIT_VITEST_PARALLEL     =1: vitest web và Mini App chạy cùng lúc (mặc định nối tiếp; cùng bộ spec)
 #   PW_WORKERS                     số worker Playwright (mặc định 2); PW web các spec đọc cờ ở máy chủ chạy lại riêng với 1 worker (bước pw-web-db)
 #   FOOTER_CLS_ROWS                số lượt đo CLS chân trang phải có trong log pw-web (mặc định 12 = 6 kiểu đo x 2 project web)
 #   RACE_PG_PORT / RACE_REDIS_PORT cổng Postgres/Redis tạm của bước race (mặc định 5638/6438)
@@ -150,10 +152,26 @@ race() {
 step race race
 
 # --- Vitest (đường dẫn có `./` để cổng RAM không viết lại thành lệnh chạy rỗng) -----------------------------------------------------------------------
+# PRE_SUBMIT_VITEST_WORKERS: số worker mỗi lần chạy vitest (mặc định 2, như trước).
+# PRE_SUBMIT_VITEST_PARALLEL=1: web và Mini App chạy cùng lúc thay vì nối tiếp (cùng bộ spec, không bỏ tệp nào). Nhật ký vẫn in lần lượt web rồi Mini App.
+# Đo 12/12: web 531 s + Mini App 308 s + app-core 29 s = 870 s nối tiếp. Chỉ bật khi cổng RAM còn chỗ: tổng worker = 2 × số worker ở trên.
 vitest_all() {
-  (cd packages/app-core && npx vitest run --minWorkers=1 --maxWorkers=2 $(find ./src -name '*.spec.ts' | sort)) || return 1
-  (cd apps/web && npx vitest run --minWorkers=1 --maxWorkers=2) || return 1
-  (cd apps/miniapp && npx vitest run --minWorkers=1 --maxWorkers=2)
+  local w="${PRE_SUBMIT_VITEST_WORKERS:-2}"
+  (cd packages/app-core && npx vitest run --minWorkers=1 --maxWorkers="$w" $(find ./src -name '*.spec.ts' | sort)) || return 1
+  if [ "${PRE_SUBMIT_VITEST_PARALLEL:-0}" = 1 ]; then
+    local web_out="$OUT/vitest-web.part" mini_out="$OUT/vitest-mini.part" web_rc mini_rc
+    (cd apps/web && npx vitest run --minWorkers=1 --maxWorkers="$w") > "$web_out" 2>&1 &
+    local web_pid=$!
+    (cd apps/miniapp && npx vitest run --minWorkers=1 --maxWorkers="$w") > "$mini_out" 2>&1 &
+    local mini_pid=$!
+    wait "$web_pid"; web_rc=$?
+    wait "$mini_pid"; mini_rc=$?
+    cat "$web_out" "$mini_out"
+    [ "$web_rc" -eq 0 ] && [ "$mini_rc" -eq 0 ]
+    return
+  fi
+  (cd apps/web && npx vitest run --minWorkers=1 --maxWorkers="$w") || return 1
+  (cd apps/miniapp && npx vitest run --minWorkers=1 --maxWorkers="$w")
 }
 step vitest vitest_all
 
