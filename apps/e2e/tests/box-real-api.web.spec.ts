@@ -29,6 +29,7 @@ test.describe('API E2E - Hộp định kỳ (Q-T14)', () => {
   });
 
   test('cấu hình công khai báo cờ hộp bật', async ({ request }) => {
+    test.skip(process.env.E2E_BOX_ON !== '1', 'Cờ hộp chỉ bật trong DB tạm khi chạy với E2E_BOX_ON=1');
     const res = await request.get(`${API}/config/public`);
     expect((await res.json()).subscriptionBoxEnabled).toBe(true);
   });
