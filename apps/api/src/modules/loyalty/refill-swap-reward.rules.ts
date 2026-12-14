@@ -25,11 +25,12 @@ export const REFILL_SWAP_USER_CAP = 3;
 export const REFILL_SWAP_USER_CAP_DAYS = 30;
 export const REFILL_SWAP_BATCH = 200;
 /**
- * Đệm cho lệch commit: lượt thưởng đọc dữ liệu cũ khi một giao dịch trả hàng/đổi trạng thái đã ghi dòng nhưng chưa commit (dòng mang giờ lúc ghi, sớm hơn giờ dòng thưởng).
- * Yêu cầu trả hoặc dòng lịch sử RETURNED trong khoảng này TRƯỚC dòng thưởng vẫn coi là đến SAU thưởng khi quét thu hồi. Dòng thưởng chỉ có thể phát khi đơn còn DELIVERED
- * và chưa có yêu cầu trả đang mở, nên một sự kiện sát trước lúc thưởng chắc chắn là đọc dữ liệu cũ.
+ * Đệm cho lệch commit: lượt thưởng đọc dữ liệu cũ khi một giao dịch trả hàng/đổi trạng thái đã ghi dòng (mang giờ lúc ghi) nhưng chưa commit, nên dòng đó sớm hơn dòng thưởng.
+ * Giao dịch tương tác của Prisma tự dừng sau 5 giây, nên 120 giây là dư cho lệch commit; đệm càng rộng càng dễ thu nhầm khi khách còn chai khác mà bảng ghép cặp
+ * đã đổi. Yêu cầu trả hoặc dòng lịch sử RETURNED trong khoảng này TRƯỚC dòng thưởng được coi là đến SAU thưởng khi quét thu hồi (có thể là đọc dữ liệu cũ, có thể là sự kiện
+ * lượt thưởng đã thấy trên chai khác; điều kiện hiện tại vẫn quyết định thu hay giữ).
  */
-export const REFILL_SWAP_STALE_READ_MARGIN_SECONDS = 600;
+export const REFILL_SWAP_STALE_READ_MARGIN_SECONDS = 120;
 
 const DAY_MS = 864e5;
 

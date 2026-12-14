@@ -353,10 +353,10 @@ describe('RefillSwapRewardService', () => {
       const ownedNow = queryCall(t.prisma.$queryRaw, OWNED_RE, 1);
       expect(ownedThen).toContainEqual(['DELIVERED', 'RETURNED']);
       expect(ownedThen).toContainEqual(['REQUESTED', 'APPROVED']);
-      expect(ownedThen).toContainEqual(new Date(REWARD.rewardedAt.getTime() - 600_000));
+      expect(ownedThen).toContainEqual(new Date(REWARD.rewardedAt.getTime() - 120_000));
       expect(ownedNow).toContainEqual(['DELIVERED', 'RETURNED']);
       expect(ownedNow).toContainEqual(['APPROVED']);
-      expect(t.prisma.returnRequestItem.findMany.mock.calls[0]![0].where.returnRequest).toEqual({ status: { in: ['REQUESTED', 'APPROVED'] }, createdAt: { lte: new Date(REWARD.rewardedAt.getTime() - 600_000) } });
+      expect(t.prisma.returnRequestItem.findMany.mock.calls[0]![0].where.returnRequest).toEqual({ status: { in: ['REQUESTED', 'APPROVED'] }, createdAt: { lte: new Date(REWARD.rewardedAt.getTime() - 120_000) } });
       expect(t.prisma.returnRequestItem.findMany.mock.calls[1]![0].where.returnRequest).toEqual({ status: { in: ['APPROVED'] } });
     });
 
@@ -367,7 +367,7 @@ describe('RefillSwapRewardService', () => {
       expect(sql).toContain("rr.status::text = 'APPROVED' AND rr.\"createdAt\" > pt.\"createdAt\" - ?::int * interval '1 second'");
       expect(sql).toContain('rv."userId" = pt."userId"');
       expect(sql).toContain(`h2."createdAt" > pt."createdAt" - ?::int * interval '1 second'`);
-      expect(queryCall(t.prisma.$queryRaw, REWARDS_RE)).toContain(600);
+      expect(queryCall(t.prisma.$queryRaw, REWARDS_RE)).toContain(120);
       expect(t.tx.pointsTransaction.count).toHaveBeenCalledWith({ where: { userId: 'u1', refType: 'REFILL_SWAP_REVERSED', refId: 'o1' } });
     });
 
@@ -384,7 +384,7 @@ describe('RefillSwapRewardService', () => {
       const ownedNow = queryCall(t.prisma.$queryRaw, OWNED_RE, 1);
       const linesThen = queryCall(t.prisma.$queryRaw, LINES_RE, 0);
       const linesNow = queryCall(t.prisma.$queryRaw, LINES_RE, 1);
-      const seen = new Date(REWARD.rewardedAt.getTime() - 600_000);
+      const seen = new Date(REWARD.rewardedAt.getTime() - 120_000);
       expect(sqlText(ownedThen)).toContain(`h."toStatus" = 'RETURNED' AND h."createdAt" <=`);
       expect(ownedThen.filter((v) => v instanceof Date)).toContainEqual(seen);
       expect(sqlText(linesThen)).toContain('order_status_history');

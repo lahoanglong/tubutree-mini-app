@@ -181,21 +181,32 @@ describe('Thưởng Refill: chọn đơn và thu hồi khi trả chai (real Post
       prisma.orderStatusHistory.create({ data: { orderId, fromStatus: 'DELIVERED', toStatus: 'RETURNED', actorType: 'PANCAKE', createdAt: at } }),
     ]);
 
-  it('Q-T59 lệch commit: dòng lịch sử RETURNED mang giờ SỚM hơn dòng thưởng vài phút (lượt thưởng đã đọc dữ liệu cũ): vẫn thu hồi', async () => {
+  it('Q-T59 lệch commit: dòng lịch sử RETURNED mang giờ SỚM hơn dòng thưởng vài chục giây (lượt thưởng đã đọc dữ liệu cũ): vẫn thu hồi', async () => {
     const s = await scenario(1);
     await run();
-    await historyAt(s.o0.id, new Date((await rewardedAt(s.user.id)).getTime() - 2 * 60_000));
+    await historyAt(s.o0.id, new Date((await rewardedAt(s.user.id)).getTime() - 30_000));
     expect(await run()).toMatchObject({ revoked: 1 });
     expect(await balance(s.user.id)).toBe(0);
   });
 
-  it('Q-T59 lệch commit: yêu cầu trả đã duyệt tạo sớm hơn dòng thưởng vài phút: vẫn thu hồi', async () => {
+  it('Q-T59 lệch commit: yêu cầu trả đã duyệt tạo sớm hơn dòng thưởng vài chục giây: vẫn thu hồi', async () => {
     const s = await scenario(1);
     await run();
-    const at = new Date((await rewardedAt(s.user.id)).getTime() - 2 * 60_000);
+    const at = new Date((await rewardedAt(s.user.id)).getTime() - 30_000);
     await prisma.returnRequest.create({ data: { orderId: s.o0.id, userId: s.user.id, reason: 'IT', status: 'APPROVED', createdAt: at, items: { create: [{ orderItemId: s.bottleItem.id, quantity: 1 }] } } });
     expect(await run()).toMatchObject({ revoked: 1 });
     expect(await balance(s.user.id)).toBe(0);
+  });
+
+  it('Q-T59: khách có hai đơn chai, một đơn RETURNED sát trước lúc thưởng (trong đệm) nhưng thưởng dựa trên chai còn lại: giữ thưởng, không thu nhầm', async () => {
+    const s = await scenario(1);
+    const other = await createOrder(prisma, { userId: s.user.id, status: 'DELIVERED', createdAt: new Date(Date.now() - 20 * DAY), deliveredAt: new Date(Date.now() - 19 * DAY) });
+    const bottleVar = (await prisma.orderItem.findUniqueOrThrow({ where: { id: s.bottleItem.id } })).variationId;
+    await prisma.orderItem.create({ data: { orderId: other.id, variationId: bottleVar, productName: 'chai', variationName: 'Loại', unitPrice: 100_000, quantity: 1, total: 100_000 } });
+    await run();
+    await historyAt(other.id, new Date((await rewardedAt(s.user.id)).getTime() - 30_000));
+    expect(await run()).toMatchObject({ revoked: 0 });
+    expect(await balance(s.user.id)).toBe(1000);
   });
 
   it('Q-T59: sự kiện trả hàng cách dòng thưởng quá đệm (30 phút trước) không phải đọc dữ liệu cũ: giữ thưởng', async () => {
