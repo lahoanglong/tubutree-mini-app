@@ -1,11 +1,21 @@
-import { Logger } from '@nestjs/common';
+import { Logger, NotFoundException } from '@nestjs/common';
 import { RefillSwapRewardService } from './refill-swap-reward.service';
+import { refillSwapPoints } from './refill-swap-reward.rules';
 
 jest.mock('../catalog/refill/refill-pair-table', () => ({ loadRefillPairTable: jest.fn(async () => new Map([['b1', 'r1']])) }));
 jest.mock('../../common/cron-leader/run-exclusive', () => ({ runExclusive: jest.fn(async (_p: unknown, _k: string, fn: () => unknown) => ({ acquired: true, value: await fn() })) }));
 jest.mock('../../common/cron-run/track-cron', () => ({ TrackCron: () => () => undefined, markCronSkipped: jest.fn() }));
 
 const NOW = new Date('2026-12-10T03:15:00Z');
+
+/** Như SystemConfigService.get: không có hàng và không có dự phòng thì ném NotFoundException (giá trị undefined trong `flags` = chưa có hàng). */
+const realConfig = (flags: Record<string, unknown>) => ({
+  get: jest.fn(async (k: string, fb?: unknown) => {
+    if (flags[k] !== undefined) return flags[k];
+    if (fb !== undefined) return fb;
+    throw new NotFoundException(`SystemConfig "${k}" chưa được cấu hình.`);
+  }),
+});
 const REAL_USER = { phone: '0900000001', zaloId: '123456789012', phoneVerifiedAt: null, isBlocked: false };
 
 function setup(o: { flags?: Record<string, unknown>; orders?: unknown[]; items?: unknown[]; owned?: unknown[]; returned?: unknown[]; capCount?: number; user?: unknown; applied?: boolean } = {}) {
@@ -26,7 +36,7 @@ function setup(o: { flags?: Record<string, unknown>; orders?: unknown[]; items?:
     user: { findUnique: jest.fn().mockResolvedValue(o.user === undefined ? REAL_USER : o.user) },
     $transaction: jest.fn(async (cb: (t: typeof tx) => unknown) => cb(tx)),
   };
-  const config = { get: jest.fn(async (k: string, fb: unknown) => (k in flags ? flags[k] : fb)) };
+  const config = realConfig(flags);
   const svc = new RefillSwapRewardService(prisma as never, config as never);
   return { svc, prisma, tx, config };
 }
@@ -45,6 +55,18 @@ describe('RefillSwapRewardService', () => {
       expect(t.prisma.$queryRaw).not.toHaveBeenCalled();
       expect(t.prisma.$transaction).not.toHaveBeenCalled();
     }
+  });
+
+  it('Q-T57: PROD chưa có hàng loyalty.refill_swap_points (và loyalty.point_expire_months): cron KHÔNG ném lỗi, thưởng mặc định 1000 điểm', async () => {
+    const t = setup({ flags: { 'loyalty.refill_swap_points': undefined, 'loyalty.point_expire_months': undefined } });
+    expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0, revoked: 0 });
+    expect(t.config.get).toHaveBeenCalledWith('loyalty.refill_swap_points', null);
+    expect(t.tx.pointsTransaction.createManyAndReturn).toHaveBeenCalledWith(expect.objectContaining({ data: [expect.objectContaining({ delta: 1000 })] }));
+  });
+
+  it('Q-T57: dự phòng null và undefined đều ra mặc định; null không bị coi là "sai kiểu"', () => {
+    expect(refillSwapPoints(null)).toBe(1000);
+    expect(refillSwapPoints(undefined)).toBe(1000);
   });
 
   it('cờ bật nhưng số điểm 0 hoặc sai: không thưởng', async () => {
@@ -252,7 +274,7 @@ describe('RefillSwapRewardService', () => {
         returnRequestItem: { findMany: jest.fn().mockResolvedValueOnce(o.returnedThen ?? []).mockResolvedValueOnce(o.returnedNow ?? []).mockResolvedValue([]) },
         $transaction: jest.fn(async (cb: (t: typeof tx) => unknown) => cb(tx)),
       };
-      const config = { get: jest.fn(async (k: string, fb: unknown) => ({ 'loyalty.refill_swap_points_enabled': true, 'loyalty.refill_swap_points': 1500 } as Record<string, unknown>)[k] ?? fb) };
+      const config = realConfig({ 'loyalty.refill_swap_points_enabled': true, 'loyalty.refill_swap_points': 1500 });
       return { svc: new RefillSwapRewardService(prisma as never, config as never), prisma, tx };
     }
 

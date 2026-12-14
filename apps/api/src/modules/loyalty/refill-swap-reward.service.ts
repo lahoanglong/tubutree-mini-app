@@ -86,7 +86,7 @@ export class RefillSwapRewardService {
         markCronSkipped('NOT_CONFIGURED');
         return { skipped: 'OFF' };
       }
-      const points = refillSwapPoints(await this.config?.get<unknown>(REFILL_SWAP_POINTS_KEY, undefined));
+      const points = refillSwapPoints(await this.config?.get<unknown>(REFILL_SWAP_POINTS_KEY, null));
       if (points <= 0) {
         markCronSkipped('NOT_CONFIGURED');
         return { skipped: 'OFF' };
@@ -195,7 +195,7 @@ export class RefillSwapRewardService {
     const owned = await this.ownedBottles(o.userId, o.createdAt, pairs, REWARD_RETURNS);
     const user = await this.prisma.user.findUnique({ where: { id: o.userId }, select: { phone: true, zaloId: true, phoneVerifiedAt: true, isBlocked: true } });
     if (!user || user.isBlocked || !isRealUser(user)) return 'SKIPPED';
-    const expiresAt = pointsExpiryFrom(now, await this.config?.get<unknown>('loyalty.point_expire_months', undefined));
+    const expiresAt = pointsExpiryFrom(now, await this.config?.get<unknown>('loyalty.point_expire_months', null));
     const capSince = refillSwapWindow(now).capSince;
 
     return this.prisma.$transaction(async (tx) => {
