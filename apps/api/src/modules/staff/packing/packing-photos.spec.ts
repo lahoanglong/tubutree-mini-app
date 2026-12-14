@@ -60,9 +60,9 @@ function setup(opts: { match?: boolean; count?: number; dupe?: Record<string, un
       ]),
     },
   };
-  const full = Object.assign(prisma, {
+  const full: typeof prisma & { $executeRaw: jest.Mock; $transaction: jest.Mock } = Object.assign(prisma, {
     $executeRaw: jest.fn(async () => 1),
-    $transaction: jest.fn(async (cb: (t: typeof prisma) => unknown) => cb(full)),
+    $transaction: jest.fn(async (cb: (t: unknown) => unknown): Promise<unknown> => cb(full)),
   });
   return { svc: new PackingPhotosService(full as never, lookup as never), prisma: full, lookup };
 }
