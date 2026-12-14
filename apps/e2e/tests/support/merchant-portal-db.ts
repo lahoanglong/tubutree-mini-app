@@ -40,7 +40,7 @@ export async function seedMerchantWorld(): Promise<MerchantWorld | null> {
       await prisma.storefront.create({ data: { ownerUserId: user.id, type: 'MERCHANT', isPartner: true, slug: `e2e-t15-${key}-${tag}`, title: `Gian thử ${key}`, approvedAt: new Date(), isPublished: true, publishedAt: new Date() } });
       return user;
     };
-    const buyer = await prisma.user.create({ data: { id: `e2e-t15-buyer-${tag}`, role: 'CUSTOMER', fullName: 'Khách T15', referralCode: `T15B${tag}`.toUpperCase() } });
+    const buyer = await prisma.user.create({ data: { id: `e2e-t15-buyer-${tag}`, role: 'CUSTOMER', fullName: 'Khách T15', referralCode: `T15Y${tag}`.toUpperCase() } });
     const a = await mk('a');
     const b = await mk('b');
     const storeA = await prisma.storefront.findFirst({ where: { ownerUserId: a.id }, select: { id: true } });
