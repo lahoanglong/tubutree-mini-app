@@ -3,7 +3,7 @@ import { PrismaModule } from '../../src/prisma/prisma.module';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
 import { RefillSwapRewardService } from '../../src/modules/loyalty/refill-swap-reward.service';
-import { createOrder, createRealUser, deleteItData, randCode, sleep, uniquePhone, warmPool } from './helpers';
+import { createOrder, createRealUser, deleteItData, pinConfig, randCode, sleep, uniquePhone, warmPool } from './helpers';
 
 const pairs = new Map<string, string>();
 jest.mock('../../src/modules/catalog/refill/refill-pair-table', () => ({ loadRefillPairTable: jest.fn(async () => new Map(pairs)) }));
@@ -21,16 +21,19 @@ describe('Thưởng Refill: chọn đơn và thu hồi khi trả chai (real Post
   const userIds: string[] = [];
   const productIds: string[] = [];
   const NOW = () => new Date();
+  let restoreWindow: (() => Promise<void>) | null = null;
 
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({ imports: [PrismaModule], providers: [SystemConfigService] }).compile();
     await moduleRef.init();
     prisma = moduleRef.get(PrismaService);
     await warmPool(prisma);
+    restoreWindow = await pinConfig(prisma, 'returns.window_days', 7);
     svc = new RefillSwapRewardService(prisma, moduleRef.get(SystemConfigService));
   });
 
   afterAll(async () => {
+    await restoreWindow?.();
     await deleteItData(prisma, { userIds, productIds });
     await moduleRef?.close();
   });
@@ -145,7 +148,7 @@ describe('Thưởng Refill: chọn đơn và thu hồi khi trả chai (real Post
     expect(await balance(s.user.id)).toBe(1000);
   });
 
-  it('khách đã tiêu gần hết điểm: chỉ thu theo số dư, không để âm; hết sạch thì không ghi dòng thu hồi', async () => {
+  it('khách đã tiêu gần hết điểm: chỉ thu theo số dư, không để âm; hết sạch lúc quét thì chưa ghi dòng thu hồi (thưởng vẫn được xét lại các ngày sau)', async () => {
     const partial = await scenario(1);
     await run();
     await prisma.user.update({ where: { id: partial.user.id }, data: { pointsBalance: 400 } });

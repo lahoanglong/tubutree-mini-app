@@ -218,7 +218,7 @@ export class RefillSwapRewardService {
   /**
    * Thu hồi thưởng đã phát khi sau đó khách trả chai (hoặc gói Refill) làm đơn không còn đủ điều kiện. Chỉ xét thưởng trong cửa sổ trần 30 ngày chưa có dòng thu hồi,
    * và chỉ thu hồi khi điều kiện lúc thưởng (chỉ tính yêu cầu trả tạo trước dòng thưởng, đơn chai DELIVERED hoặc RETURNED) vẫn đúng còn điều kiện hiện tại (chỉ tính yêu cầu trả đã DUYỆT) thì sai: đổi bảng ghép cặp, hay yêu cầu trả mới gửi chưa duyệt, không gây thu hồi.
-   * Thu tối đa bằng phần lô thưởng còn thu hồi được và số dư hiện có; khách đã tiêu hết thì không thu (không để số dư âm).
+   * Thu tối đa bằng phần lô thưởng còn thu hồi được và số dư hiện có; số dư bằng 0 lúc quét thì chưa ghi gì (không để số dư âm) và thưởng đó được xét lại mỗi ngày trong cửa sổ 30 ngày, nên điểm khách có sau đó có thể bị thu.
    */
   private async revokeReturned(now: Date, pairs: ReadonlyMap<string, string>): Promise<{ revoked: number; failed: number }> {
     const out = { revoked: 0, failed: 0 };
