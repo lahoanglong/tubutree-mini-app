@@ -61,7 +61,7 @@ for (const screen of SCREENS) {
 
 /** Trạng thái của đăng nhập email: lỗi định dạng (ô báo lỗi) và bước nhập mã; ô nhập phải gắn lỗi bằng aria-describedby tới phần tử có thật. */
 async function openLogin(page: import('@playwright/test').Page, api: import('./support/mock-api').MockApi) {
-  api.get('/config/public', { freeshipThreshold: 500_000 });
+  api.get('/config/public', { freeshipThreshold: 500_000, emailLoginConfigured: true, googleLoginConfigured: false, loginZaloFirst: true });
   api.allowUnmocked('GET /me', 'POST /auth/refresh');
   api.post('/auth/email-otp/request', () => ({ email: 'khach@gmail.com', resendAfterSec: 60, expiresInSec: 600 }));
   await page.goto('/dang-nhap');

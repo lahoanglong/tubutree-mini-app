@@ -107,7 +107,7 @@ test.describe('Smart Banner (dải mời mở Zalo) đang hiện, điện thoạ
     test(`${tour}: nút của dải và của trang không bị che, chữ của dải đủ tương phản`, async ({ page, api, baseURL }) => {
       const entry = entryOf(tour);
       await prepare(page, api, [tour]);
-      api.get('/config/public', { ...publicConfig({ aiAdvisorEnabled: true, freeshipThreshold: 500_000 }), mobileMiniappRedirectEnabled: true });
+      api.get('/config/public', { ...publicConfig({ aiAdvisorEnabled: true, freeshipThreshold: 500_000 }), mobileMiniappRedirectEnabled: true, miniappLiveEnabled: true });
       await page.context().addCookies([{ name: 'tubu_mini_auto', value: '1', url: baseURL! }]);
       await page.goto(entry.web);
       const bar = page.getByTestId('miniapp-smartbar');

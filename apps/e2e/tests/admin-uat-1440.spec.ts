@@ -508,13 +508,11 @@ test.describe('Admin UAT 1440x900 với API và DB thật', () => {
     await paste(code, 'W9GIATRI');
     for (const [v, label] of [['0', 'bằng 0'], ['-5', 'âm'], ['150', 'trên 100%']] as const) {
       await value.fill(v);
-      const r = await post();
-      await expect(message()).toBeVisible();
-      note('ma-giam-gia', `mã % giảm ${label} (${v}): HTTP ${r.status} ${r.body}; chữ hiện ra: "${(await message().innerText()).trim()}"`);
+      await expect(submit, `giá trị ${v} khoá nút Tạo mã giảm giá`).toBeDisabled();
+      await expect(message()).toHaveText('Nhập % nguyên từ 1 đến 100.');
+      const r = await adminPost(request, '/admin/coupons', { code: 'W9GIATRI', type: 'PERCENT', value: Number(v), startAt: isoAt(1, 0), endAt: isoAt(365, 0), scope: 'PUBLIC' });
+      note('ma-giam-gia', `mã % giảm ${label} (${v}): form khoá nút; gọi thẳng API: HTTP ${r.status} ${r.body}`);
       expect(r.status, `giá trị ${v} phải bị API chặn`).toBe(400);
-      if (v === '150') {
-        expect((await message().innerText()).trim(), 'W9-01: lời báo "giảm trên 100%" là câu tiếng Việt cho admin, không lộ tên trường kỹ thuật').toBe('Mã giảm theo % chỉ được giảm tối đa 100%.');
-      }
     }
     expect(await mine(), 'không mã nào được ghi từ các giá trị sai').toEqual([]);
     await shot(page, 'ma-giam-gia', 'gia-tri-sai');
