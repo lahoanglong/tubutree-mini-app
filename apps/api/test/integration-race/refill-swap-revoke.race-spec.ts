@@ -271,6 +271,46 @@ describe('Thưởng Refill: chọn đơn và thu hồi khi trả chai (real Post
     expect(await balance(s.user.id)).toBe(0);
   });
 
+  it('Q-T62: căn cứ không gồm chai có yêu cầu trả đang chờ phủ hết số lượng (chỉ chai còn giữ)', async () => {
+    const s = await scenario(1);
+    const b2 = await product('bottle');
+    pairs.set(b2.productId, [...pairs.values()][0]!);
+    const o2 = await createOrder(prisma, { userId: s.user.id, status: 'DELIVERED', createdAt: new Date(Date.now() - 30 * DAY), deliveredAt: new Date(Date.now() - 28 * DAY) });
+    const item2 = await prisma.orderItem.create({ data: { orderId: o2.id, variationId: b2.variationId, productName: 'chai 2', variationName: 'Loại', unitPrice: 100_000, quantity: 1, total: 100_000 } });
+    await returnFor(s.user.id, o2.id, item2.id, 1, 'REQUESTED');
+    await run();
+    const rows = await prisma.refillSwapBasis.findMany({ where: { refillOrderId: s.o1.id } });
+    expect(rows.map((r) => r.bottleOrderItemId)).toEqual([s.bottleItem.id]);
+  });
+
+  it('Q-T62: hai cặp (R1-B1, R2-B2) trong cùng đơn Refill: trả R1 và B2 không còn cặp nào thì thu; trả R1 và B1 thì còn cặp R2-B2, giữ', async () => {
+    for (const [returnBottle, expectRevoked] of [['b2', 1], ['b1', 0]] as const) {
+      const bottle1 = await product('bottle');
+      const bottle2 = await product('bottle');
+      const refill1 = await product('refill');
+      const refill2 = await product('refill');
+      pairs.clear();
+      pairs.set(bottle1.productId, refill1.productId);
+      pairs.set(bottle2.productId, refill2.productId);
+      const user = await createRealUser(prisma, { phone: uniquePhone(), pointsBalance: 0 });
+      userIds.push(user.id);
+      const line = (variationId: string, name: string) => ({ variationId, productName: name, variationName: 'Loại', unitPrice: 100_000, quantity: 1, total: 100_000 });
+      const o0 = await createOrder(prisma, { userId: user.id, status: 'DELIVERED', createdAt: new Date(Date.now() - 40 * DAY), deliveredAt: new Date(Date.now() - 38 * DAY) });
+      const i1 = await prisma.orderItem.create({ data: { orderId: o0.id, ...line(bottle1.variationId, 'chai 1') } });
+      const i2 = await prisma.orderItem.create({ data: { orderId: o0.id, ...line(bottle2.variationId, 'chai 2') } });
+      const o1 = await createOrder(prisma, { userId: user.id, status: 'DELIVERED', createdAt: new Date(Date.now() - 9 * DAY), deliveredAt: new Date(Date.now() - 8 * DAY) });
+      const r1 = await prisma.orderItem.create({ data: { orderId: o1.id, ...line(refill1.variationId, 'refill 1') } });
+      await prisma.orderItem.create({ data: { orderId: o1.id, ...line(refill2.variationId, 'refill 2') } });
+      await run();
+      expect(await prisma.refillSwapBasis.count({ where: { refillOrderId: o1.id } })).toBe(2);
+      await sleep(10);
+      await returnFor(user.id, o1.id, r1.id, 1, 'APPROVED');
+      await returnFor(user.id, o0.id, returnBottle === 'b2' ? i2.id : i1.id, 1, 'APPROVED');
+      expect(await run()).toMatchObject({ revoked: expectRevoked });
+      expect(await balance(user.id)).toBe(expectRevoked ? 0 : 1000);
+    }
+  });
+
   it('Q-T62: thưởng cũ không có căn cứ (phát trước bản này): quét dùng đường cũ và vẫn thu hồi', async () => {
     const s = await scenario(1);
     await run();

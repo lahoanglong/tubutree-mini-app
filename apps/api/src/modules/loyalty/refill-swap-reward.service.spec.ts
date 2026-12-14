@@ -435,6 +435,20 @@ describe('RefillSwapRewardService', () => {
 
       it('dòng đơn chai căn cứ bị xoá cứng (không còn trong truy vấn): coi chưa trả, giữ thưởng', async () => {
         const t = revokeSetup({ basis: BASIS, ownedThen: [{ id: 'obi-1', quantity: 1, returned: 1, orderReturned: false }] });
+        expect(await t.svc.rewardDue(NOW)).toMatchObject({ revoked: 0, failed: 0 });
+      });
+
+      it('hai cặp (r1-b1, r2-b2): trả gói r1 và chai b2 thì không còn cặp nào: thu hồi; trả r1 và b1 thì r2-b2 còn: giữ', async () => {
+        const PAIRS = [{ refillProductId: 'r1', bottleOrderItemId: 'obi-1' }, { refillProductId: 'r2', bottleOrderItemId: 'obi-2' }];
+        const items = [{ id: 'oi1', productId: 'r1', quantity: 1 }, { id: 'oi2', productId: 'r2', quantity: 1 }];
+        const a = revokeSetup({ basis: PAIRS, items, returnedThen: [{ orderItemId: 'oi1', quantity: 1 }], ownedThen: bottleRows({ returned: 0 }, { returned: 1 }) });
+        expect((await a.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(1);
+        const b = revokeSetup({ basis: PAIRS, items, returnedThen: [{ orderItemId: 'oi1', quantity: 1 }], ownedThen: bottleRows({ returned: 1 }, { returned: 0 }) });
+        expect((await b.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(0);
+      });
+
+      it('đơn Refill không còn dòng nào (dữ liệu thiếu): giữ thưởng, không kết luận', async () => {
+        const t = revokeSetup({ basis: BASIS, items: [], ownedThen: bottleRows({ returned: 1 }, { returned: 1 }) });
         expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(0);
       });
 

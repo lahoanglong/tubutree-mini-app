@@ -310,12 +310,17 @@ export class RefillSwapRewardService {
   }
 
   /**
-   * Thưởng có căn cứ ghi lúc thưởng: thu khi đơn Refill được thưởng bị trả hết, hoặc MỌI chai căn cứ đã trả (yêu cầu đã duyệt phủ số lượng dòng, hoặc đơn chai RETURNED có dòng lịch sử).
-   * Không đọc bảng ghép cặp hiện tại nên ẩn/đổi ghép cặp không làm thu nhầm hay bỏ sót. Dòng đơn chai bị xoá cứng coi là chưa trả (giữ thưởng).
+   * Thưởng có căn cứ ghi lúc thưởng. Giữ thưởng khi còn ít nhất một CẶP (gói Refill chưa trả hết, chai căn cứ ghép với gói đó chưa trả); không còn cặp nào thì thu.
+   * Đơn Refill RETURNED thì không còn gói Refill nào. Chai trả = yêu cầu đã duyệt phủ số lượng dòng, hoặc đơn chai RETURNED có dòng lịch sử.
+   * Không đọc bảng ghép cặp hiện tại nên ẩn/đổi ghép cặp không làm thu nhầm hay bỏ sót. Dòng đơn chai bị xoá cứng coi là chưa trả; đơn Refill không còn dòng nào thì giữ (không đủ dữ liệu để kết luận).
    */
   private async basisDecision(r: RewardRow, basis: { refillProductId: string; bottleOrderItemId: string }[]): Promise<'REVOKE' | 'KEEP'> {
     const refill = await this.refillLinesOf(r.orderId, new Set(basis.map((b) => b.refillProductId)), REVOKE_RETURNS);
-    if (refill.lines.length > 0 && (refill.orderReturned || refill.lines.every((l) => (refill.returnedQty.get(l.id) ?? 0) >= l.quantity))) return 'REVOKE';
+    if (refill.lines.length === 0) return 'KEEP';
+    const keptRefill = new Set<string>();
+    if (!refill.orderReturned) {
+      for (const l of refill.lines) if ((refill.returnedQty.get(l.id) ?? 0) < l.quantity) keptRefill.add(l.productId);
+    }
     const ids = [...new Set(basis.map((b) => b.bottleOrderItemId))];
     const items = await this.prisma.$queryRaw<{ id: string; quantity: number; returned: number; orderReturned: boolean }[]>`
       SELECT oi.id, oi.quantity,
@@ -325,11 +330,11 @@ export class RefillSwapRewardService {
         FROM order_items oi
        WHERE oi.id IN (${Prisma.join(ids)})`;
     const byId = new Map(items.map((i) => [i.id, i]));
-    const allReturned = ids.every((id) => {
+    const bottleReturned = (id: string) => {
       const i = byId.get(id);
       return i !== undefined && (i.orderReturned === true || Number(i.returned) >= i.quantity);
-    });
-    return allReturned ? 'REVOKE' : 'KEEP';
+    };
+    return basis.some((b) => keptRefill.has(b.refillProductId) && !bottleReturned(b.bottleOrderItemId)) ? 'KEEP' : 'REVOKE';
   }
 
   private async revokeOne(r: RewardRow, pairs: ReadonlyMap<string, string>): Promise<'REVOKED' | 'KEPT'> {
