@@ -1,4 +1,4 @@
-import { planChodeliSync, toVnd, type ChodeliExistingProduct, type ChodeliPlan, type ChodeliPlanOptions } from './chodeli-plan';
+import { planChodeliSync, swapFeedImage, toVnd, type ChodeliExistingProduct, type ChodeliPlan, type ChodeliPlanOptions } from './chodeli-plan';
 
 const SF = 'sf_chodeli';
 const item = (id: string, over: Record<string, unknown> = {}) => ({
@@ -569,6 +569,30 @@ describe('Q-T10: giá khách lẻ (priceB2c) và ảnh', () => {
     expect(plan(feed(item('a', { imageUrl: X })), [added]).update).toEqual([]);
     const swapped = existingOf('a', { approvalStatus: 'APPROVED', images: ['https://t/better.jpg'], feedImage: X });
     expect(plan(feed(item('a', { imageUrl: X })), [swapped]).update).toEqual([]);
+  });
+
+  it('Q-T53: feed đổi ảnh: chỉ thay đúng ảnh feed cũ tại chỗ, giữ ảnh người thêm trên Tubu', () => {
+    const X = 'https://feed/x.jpg';
+    const Y = 'https://feed/y.jpg';
+    const added = existingOf('a', { approvalStatus: 'APPROVED', images: [X, 'https://t/2.jpg', 'https://t/3.jpg'], feedImage: X });
+    expect(plan(feed(item('a', { imageUrl: Y })), [added]).update[0]?.changes).toEqual({ images: [Y, 'https://t/2.jpg', 'https://t/3.jpg'], feedImage: Y });
+    const middle = existingOf('a', { approvalStatus: 'APPROVED', images: ['https://t/1.jpg', X, 'https://t/3.jpg'], feedImage: X });
+    expect(plan(feed(item('a', { imageUrl: Y })), [middle]).update[0]?.changes.images).toEqual(['https://t/1.jpg', Y, 'https://t/3.jpg']);
+  });
+
+  it('Q-T53: ảnh feed cũ đã bị người thay/gỡ khỏi danh sách: ảnh feed mới thêm vào cuối, không đụng ảnh người đã sắp', () => {
+    const X = 'https://feed/x.jpg';
+    const Y = 'https://feed/y.jpg';
+    const swapped = existingOf('a', { approvalStatus: 'APPROVED', images: ['https://t/better.jpg'], feedImage: X });
+    expect(plan(feed(item('a', { imageUrl: Y })), [swapped]).update[0]?.changes.images).toEqual(['https://t/better.jpg', Y]);
+  });
+
+  describe('swapFeedImage', () => {
+    it('không trùng URL; feed cũ null thì thêm cuối', () => {
+      expect(swapFeedImage(['a', 'b'], 'a', 'b')).toEqual(['b']);
+      expect(swapFeedImage(['a'], null, 'n')).toEqual(['a', 'n']);
+      expect(swapFeedImage([], 'x', 'n')).toEqual(['n']);
+    });
   });
 
   it('Q-T28: món đã duyệt cũ chưa ghi nhận ảnh feed: chỉ ghi nhận mốc, không đụng ảnh hiện có', () => {

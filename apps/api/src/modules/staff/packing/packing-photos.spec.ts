@@ -60,7 +60,11 @@ function setup(opts: { match?: boolean; count?: number; dupe?: Record<string, un
       ]),
     },
   };
-  return { svc: new PackingPhotosService(prisma as never, lookup as never), prisma, lookup };
+  const full = Object.assign(prisma, {
+    $executeRaw: jest.fn(async () => 1),
+    $transaction: jest.fn(async (cb: (t: typeof prisma) => unknown) => cb(full)),
+  });
+  return { svc: new PackingPhotosService(full as never, lookup as never), prisma: full, lookup };
 }
 
 describe('PackingPhotosService', () => {
@@ -120,6 +124,55 @@ describe('PackingPhotosService', () => {
     const url = urlFor('staff-1', 'TT2612050001');
     const { svc } = setup({ dupe: { id: 'OLD', url, createdAt: new Date('2026-12-13T00:30:00Z'), code: 'TT2612050001', staffId: 'staff-1' } });
     expect(await svc.add('staff-1', 'x', url)).toMatchObject({ id: 'OLD', mine: true });
+  });
+
+  it('Q-T53 đua: 14 ảnh tải song song cho một đơn → đúng 10 được lưu, 4 bị 409 (đếm và ghi cùng một khoá theo mã đơn)', async () => {
+    const rows: { url: string; code: string }[] = [];
+    const yieldTick = () => new Promise<void>((r) => setImmediate(r));
+    const lookup = { lookup: jest.fn(async () => ({ result: 'MATCHED', kind: 'ORDER', code: 'TT2612050001' })) };
+    // Khoá tư vấn giả: giao dịch sau chờ giao dịch trước nhả (khi giao dịch kết thúc), như pg_advisory_xact_lock.
+    let tail: Promise<void> = Promise.resolve();
+    const prisma = {
+      $transaction: jest.fn(async (cb: (t: unknown) => unknown) => {
+        const prev = tail;
+        let unlock!: () => void;
+        tail = new Promise<void>((r) => (unlock = r));
+        const tx = {
+          $executeRaw: jest.fn(async () => {
+            await prev;
+          }),
+          packingPhoto: {
+            findUnique: jest.fn(async ({ where }: { where: { url: string } }) => rows.find((r) => r.url === where.url) ?? null),
+            count: jest.fn(async () => {
+              await yieldTick();
+              return rows.length;
+            }),
+            create: jest.fn(async ({ data }: { data: { url: string; code: string } }) => {
+              await yieldTick();
+              rows.push({ url: data.url, code: data.code });
+              return { id: `P${rows.length}`, url: data.url, createdAt: new Date('2026-12-13T01:00:00Z') };
+            }),
+          },
+        };
+        try {
+          return await cb(tx);
+        } finally {
+          unlock();
+        }
+      }),
+    };
+    const svc = new PackingPhotosService(prisma as never, lookup as never);
+    const results = await Promise.allSettled(Array.from({ length: 14 }, (_, i) => svc.add('staff-1', 'x', urlFor('staff-1', 'TT2612050001', `rand${String(i).padStart(2, '0')}abcdefgh.jpg`))));
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(PACKING_MAX_PHOTOS_PER_CODE);
+    expect(results.filter((r) => r.status === 'rejected' && r.reason instanceof ConflictException)).toHaveLength(4);
+    expect(rows).toHaveLength(PACKING_MAX_PHOTOS_PER_CODE);
+  });
+
+  it('Q-T53: gửi lại đúng URL khi đã đủ 10 ảnh: trả dòng cũ, không 409', async () => {
+    const url = urlFor('staff-1', 'TT2612050001');
+    const { svc, prisma } = setup({ count: PACKING_MAX_PHOTOS_PER_CODE, dupe: { id: 'OLD', url, createdAt: new Date('2026-12-13T00:30:00Z'), code: 'TT2612050001', staffId: 'staff-1' } });
+    expect(await svc.add('staff-1', 'x', url)).toMatchObject({ id: 'OLD', mine: true });
+    expect(prisma.packingPhoto.create).not.toHaveBeenCalled();
   });
 
   it('danh sách: không lộ staffId, chỉ cờ mine', async () => {

@@ -336,7 +336,7 @@ export function planChodeliSync(feedInput: unknown, existing: readonly ChodeliEx
       if (!approved) {
         if ((product.images ?? []).join('\n') !== image) changes.images = [image];
       } else if (product.feedImage !== undefined && product.feedImage !== image) {
-        changes.images = [image];
+        changes.images = swapFeedImage(product.images ?? [], product.feedImage, image);
       }
       if (product.feedImage !== image) changes.feedImage = image;
     }
@@ -360,4 +360,14 @@ export function planChodeliSync(feedInput: unknown, existing: readonly ChodeliEx
     plan.deactivate.push(...priceHeld, ...b2cMissing);
   }
   return plan;
+}
+
+/**
+ * Ảnh feed đổi: chỉ thay đúng ảnh feed cũ tại chỗ, giữ mọi ảnh người thêm trên Tubu. Ảnh feed cũ không còn trong danh sách (người đã thay/gỡ)
+ * thì thêm ảnh mới vào cuối, không đụng thứ tự người đã sắp. Không để trùng URL.
+ */
+export function swapFeedImage(current: readonly string[], oldFeed: string | null, next: string): string[] {
+  const at = oldFeed === null ? -1 : current.indexOf(oldFeed);
+  const merged = at >= 0 ? current.map((u, i) => (i === at ? next : u)) : [...current, next];
+  return merged.filter((u, i) => merged.indexOf(u) === i);
 }

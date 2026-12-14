@@ -45,13 +45,21 @@ export class PackingPhotosService {
     const cfg = readReviewUploadConfig();
     if (!cfg) throw new ServiceUnavailableException('Chưa cấu hình lưu ảnh');
     if (!isOwnedPackingUpload(url, { staffId, code, cloudName: cfg.cloudName, secret: cfg.secret })) throw new BadRequestException('Ảnh không hợp lệ');
-    const count = await this.prisma.packingPhoto.count({ where: { code } });
-    if (count >= PACKING_MAX_PHOTOS_PER_CODE) throw new ConflictException(`Mỗi đơn tối đa ${PACKING_MAX_PHOTOS_PER_CODE} ảnh`);
     try {
-      const row = await this.prisma.packingPhoto.create({ data: { code, kind, url, staffId }, select: { id: true, url: true, createdAt: true } });
-      return { id: row.id, url: row.url, createdAt: row.createdAt.toISOString(), mine: true };
+      const row = await this.prisma.$transaction(async (tx) => {
+        // Đếm rồi ghi cùng một khoá theo mã đơn: tải song song không cùng thấy "còn chỗ" và vượt trần.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`packing-photos:${code}`}))`;
+        const same = await tx.packingPhoto.findUnique({ where: { url }, select: { id: true, url: true, createdAt: true, code: true, staffId: true } });
+        // Gửi lại đúng URL đó (mạng chập chờn): coi như đã lưu, trả lại dòng cũ thay vì lỗi hay tính thêm vào trần.
+        if (same && same.code === code) return { ...same, existing: true as const };
+        const count = await tx.packingPhoto.count({ where: { code } });
+        if (count >= PACKING_MAX_PHOTOS_PER_CODE) throw new ConflictException(`Mỗi đơn tối đa ${PACKING_MAX_PHOTOS_PER_CODE} ảnh`);
+        const created = await tx.packingPhoto.create({ data: { code, kind, url, staffId }, select: { id: true, url: true, createdAt: true } });
+        return { ...created, staffId, existing: false as const };
+      });
+      return { id: row.id, url: row.url, createdAt: row.createdAt.toISOString(), mine: row.staffId === staffId };
     } catch (e) {
-      // Gửi lại đúng URL đó (mạng chập chờn): coi như đã lưu, trả lại dòng cũ thay vì lỗi.
+      // Ràng buộc duy nhất của url là lưới cuối nếu có ghi lọt qua khoá.
       if ((e as { code?: string }).code === 'P2002') {
         const existing = await this.prisma.packingPhoto.findUnique({ where: { url }, select: { id: true, url: true, createdAt: true, code: true, staffId: true } });
         if (existing && existing.code === code) return { id: existing.id, url: existing.url, createdAt: existing.createdAt.toISOString(), mine: existing.staffId === staffId };
