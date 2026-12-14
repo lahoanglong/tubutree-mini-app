@@ -3,7 +3,7 @@ import { PrismaModule } from '../../src/prisma/prisma.module';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
 import { RefillSwapRewardService } from '../../src/modules/loyalty/refill-swap-reward.service';
-import { createOrder, createRealUser, deleteItData, randCode, sleep, warmPool } from './helpers';
+import { createOrder, createRealUser, deleteItData, randCode, sleep, uniquePhone, warmPool } from './helpers';
 
 const pairs = new Map<string, string>();
 jest.mock('../../src/modules/catalog/refill/refill-pair-table', () => ({ loadRefillPairTable: jest.fn(async () => new Map(pairs)) }));
@@ -60,7 +60,7 @@ describe('Thưởng Refill: chọn đơn và thu hồi khi trả chai (real Post
     const refill = await product('refill');
     pairs.clear();
     pairs.set(bottle.productId, refill.productId);
-    const user = await createRealUser(prisma, { phone: `09${randCode(8).replace(/\D/g, '1').padEnd(8, '1').slice(0, 8)}`, pointsBalance: 0 });
+    const user = await createRealUser(prisma, { phone: uniquePhone(), pointsBalance: 0 });
     userIds.push(user.id);
     const item = (variationId: string, quantity: number, name: string) => ({ variationId, productName: name, variationName: 'Loại', unitPrice: 100_000, quantity, total: 100_000 * quantity });
     const o0 = await createOrder(prisma, { userId: user.id, status: 'DELIVERED', createdAt: new Date(Date.now() - 40 * DAY), deliveredAt: new Date(Date.now() - 38 * DAY) });
