@@ -174,11 +174,19 @@ test.describe('Trang sản phẩm Mini: bộ tắt khi khách đang ở trang', 
   });
 });
 
+/** Kệ Bán chạy nhất đủ món có ảnh như PROD: dải Câu chuyện (khối `stories`, giữ khung chờ cao 144px) hiện thật thay vì tự ẩn rồi co về 0, nên phép đo chỉ tính phần xê dịch của kệ Combo. */
+const REEL_BEST_SELLERS = {
+  data: [1, 2, 3, 4].map((n) => ({
+    id: `rb-${n}`, slug: `rb-sp-${n}`, brand: 'Tubu', name: `Bán chạy có ảnh ${n}`, thumbnail: `https://img.test/rb-${n}.png`, basePrice: 100_000 + n, salePrice: null, isFeatured: false, inStock: true,
+  })),
+  meta: { page: 1, limit: 6, total: 4 },
+};
+
 /** Mở Trang chủ bằng request gộp `/home` (đường chạy thật), đo CLS; có combo hay không là biến duy nhất giữa hai ca. */
 function mockMergedHomeWith(api: MockApi, combos: unknown[]): void {
   mockDiscovery(api, { returning: true });
   mockMergedHome(api);
-  api.get('/home', { ...HOME_PUBLIC, combos });
+  api.get('/home', { ...HOME_PUBLIC, bestSellers: REEL_BEST_SELLERS, combos });
 }
 
 test.describe('Trang chủ Mini: CLS của kệ Combo tiết kiệm', () => {
