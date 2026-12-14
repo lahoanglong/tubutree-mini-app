@@ -49,7 +49,7 @@ export async function seedMerchantWorld(): Promise<MerchantWorld | null> {
       (
         await prisma.order.create({
           data: {
-            code, userId: buyer.id, type: 'RETAIL', status: 'CONFIRMED', subtotal: 100_000, shippingFee: 20_000, total: 120_000, paymentMethod: method, paymentStatus: method === 'WALLET' ? 'PAID' : 'PENDING',
+            code, userId: buyer.id, type: 'RETAIL', status: 'CONFIRMED', subtotal: 100_000, shippingFee: 20_000, total: 120_000, paymentMethod: method, paymentStatus: method === 'WALLET' ? 'PAID' : 'UNPAID',
             fulfiller: 'MERCHANT', fulfillerStorefrontId: storeId,
             shippingAddress: { recipient: 'Khách T15', phone: '0912345678', province: 'TP. Hồ Chí Minh', district: 'Quận 1', ward: 'Phường Bến Nghé', street: '1 Lê Lợi' },
             items: { create: [{ variationId: variation.id, productName: 'Món thử T15', variationName: '1', unitPrice: 100_000, quantity: 1, total: 100_000 }] },
