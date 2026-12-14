@@ -363,6 +363,23 @@ describe('RefillSwapRewardService', () => {
       expect(t.tx.pointsTransaction.create).not.toHaveBeenCalled();
     });
 
+    it('Q-T58: đơn chuyển RETURNED (lịch sử trạng thái) tính theo mốc: lúc thưởng = thời điểm thưởng, hiện tại = mọi lúc; truy vấn dòng Refill cũng mang mốc', async () => {
+      const t = revokeSetup({});
+      await t.svc.rewardDue(NOW);
+      const calls = t.prisma.$queryRaw.mock.calls as unknown[][];
+      const sql = (c: unknown[]) => (c[0] as readonly string[]).join('?').replace(/\s+/g, ' ');
+      expect(sql(calls[3]!)).toContain(`h."toStatus" = 'RETURNED' AND h."createdAt" <=`);
+      expect(calls[3]!.filter((v) => v instanceof Date)).toContainEqual(REWARD.rewardedAt);
+      expect(sql(calls[2]!)).toContain('order_status_history');
+      expect(calls[2]!.filter((v) => v instanceof Date)).toContainEqual(REWARD.rewardedAt);
+      expect(calls[5]!.filter((v) => v instanceof Date).some((d) => (d as Date).getUTCFullYear() === 9999)).toBe(true);
+    });
+
+    it('Q-T58: đơn Refill đã RETURNED từ trước lúc thưởng (cột orderReturned cả hai mốc): điều kiện lúc thưởng đã sai, không thu', async () => {
+      const t = revokeSetup({ ownedNow: [{ id: 'b1' }], items: [{ id: 'oi1', productId: 'r1', quantity: 1, orderReturned: true }] });
+      expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(0);
+    });
+
     it('lượt quét lỗi không làm hỏng lượt thưởng: đếm failed, không ném', async () => {
       const t = revokeSetup({});
       t.prisma.$transaction.mockRejectedValueOnce(new Error('db down'));

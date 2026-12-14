@@ -125,6 +125,55 @@ describe('Thưởng Refill: chọn đơn và thu hồi khi trả chai (real Post
     expect(await balance(s.user.id)).toBe(0);
   });
 
+  const markReturned = (orderId: string, withHistory: boolean) =>
+    prisma.$transaction([
+      prisma.order.update({ where: { id: orderId }, data: { status: 'RETURNED', reversalEffectsAt: new Date() } }),
+      ...(withHistory ? [prisma.orderStatusHistory.create({ data: { orderId, fromStatus: 'DELIVERED', toStatus: 'RETURNED', actorType: 'PANCAKE', note: 'Pancake: hàng đã hoàn về kho' } })] : []),
+    ]);
+
+  it('Q-T58: đơn chai chuyển RETURNED KHÔNG qua yêu cầu trả (Pancake "Đã hoàn", admin đổi tay) sau khi thưởng: thu hồi đúng một lần', async () => {
+    const s = await scenario(1);
+    await run();
+    expect(await balance(s.user.id)).toBe(1000);
+    await sleep(10);
+    await markReturned(s.o0.id, true);
+    expect(await run()).toMatchObject({ revoked: 1, failed: 0 });
+    expect(await ledger(s.user.id, 'REFILL_SWAP_REVERSED')).toHaveLength(1);
+    expect(await balance(s.user.id)).toBe(0);
+    expect(await run()).toMatchObject({ revoked: 0 });
+    expect(await ledger(s.user.id, 'REFILL_SWAP_REVERSED')).toHaveLength(1);
+  });
+
+  it('Q-T58: chính đơn Refill chuyển RETURNED sau khi thưởng (không qua yêu cầu trả): thu hồi', async () => {
+    const s = await scenario(1);
+    await run();
+    await sleep(10);
+    await markReturned(s.o1.id, true);
+    expect(await run()).toMatchObject({ revoked: 1 });
+    expect(await balance(s.user.id)).toBe(0);
+  });
+
+  it('Q-T58: đơn chai RETURNED nhưng không có dòng lịch sử trạng thái (không chứng minh được trả sau thưởng): giữ thưởng', async () => {
+    const s = await scenario(1);
+    await run();
+    await sleep(10);
+    await markReturned(s.o0.id, false);
+    expect(await run()).toMatchObject({ revoked: 0 });
+    expect(await balance(s.user.id)).toBe(1000);
+  });
+
+  it('Q-T58: đơn chai khác của khách chuyển RETURNED (không phải chai làm căn cứ thưởng) sau thưởng: giữ thưởng khi khách còn chai', async () => {
+    const s = await scenario(1);
+    const other = await createOrder(prisma, { userId: s.user.id, status: 'DELIVERED', createdAt: new Date(Date.now() - 20 * DAY), deliveredAt: new Date(Date.now() - 19 * DAY) });
+    const bottleVar = (await prisma.orderItem.findUniqueOrThrow({ where: { id: s.bottleItem.id } })).variationId;
+    await prisma.orderItem.create({ data: { orderId: other.id, variationId: bottleVar, productName: 'chai', variationName: 'Loại', unitPrice: 100_000, quantity: 1, total: 100_000 } });
+    await run();
+    await sleep(10);
+    await markReturned(other.id, true);
+    expect(await run()).toMatchObject({ revoked: 0 });
+    expect(await balance(s.user.id)).toBe(1000);
+  });
+
   it('yêu cầu trả mới gửi (REQUESTED) hoặc bị từ chối (REJECTED) sau khi thưởng: không thu hồi; sau đó duyệt thì thu', async () => {
     const s = await scenario(1);
     await run();
