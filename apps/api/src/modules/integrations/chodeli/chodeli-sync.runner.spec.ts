@@ -212,14 +212,15 @@ describe('Q-T28: báo admin khi món bị tắt vì giá', () => {
     expect(notify).toHaveBeenCalledTimes(2);
   });
 
-  it('Q-T48: câu dừng lượt không nói "các món còn bán giá cũ" (lý do dừng có thể chỉ là món rời thực đơn)', async () => {
+  it('Q-T48: câu dừng lượt không khẳng định món nào còn bán giá cũ hay còn bán (lý do dừng có thể là món rời thực đơn hoặc món tăng giá)', async () => {
     process.env.CHODELI_BRANCH_CODE = 'HCM';
     const { r, notify } = build();
     jest.spyOn(r, 'run').mockResolvedValue({ ...(base as object), written: { created: 0, updated: 0, deactivated: 0 }, haltedReason: 'TOO_MANY_DEACTIVATIONS', heldOff: [] } as never);
     await r.daily();
     const data = (notify.mock.calls[0] as unknown as [string, string, { summary: string }])[2];
     expect(data.summary).not.toContain('giá cũ');
-    expect(data.summary).toContain('món rời thực đơn vẫn đang bán');
+    expect(data.summary).toContain('quá nhiều món cần tắt');
+    expect(data.summary).not.toContain('vẫn đang bán');
   });
 
   it('Q-T33: lượt dừng vì feed rỗng hoặc dòng không nhận dạng được cũng báo (trước đây im)', async () => {

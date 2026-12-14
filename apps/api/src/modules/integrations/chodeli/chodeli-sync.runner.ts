@@ -107,7 +107,7 @@ export class ChodeliSyncRunner {
       const title = stopped ? 'Thực phẩm: đồng bộ dừng, chưa tắt món nào' : held.length > 0 ? 'Thực phẩm: món bị tắt vì giá' : 'Thực phẩm: giá từ ERP cần xem';
       const skus = held.slice(0, 3).map((h) => h.sku.replace(/^CDL-/, '')).join(', ');
       const parts: string[] = [];
-      if (r.haltedReason === 'TOO_MANY_DEACTIVATIONS') parts.push('quá nhiều món cần tắt; món rời thực đơn vẫn đang bán');
+      if (r.haltedReason === 'TOO_MANY_DEACTIVATIONS') parts.push('quá nhiều món cần tắt nên dừng lượt');
       else if (r.haltedReason === 'EMPTY_FEED') parts.push('thực đơn ERP trống nên dừng lượt');
       else if (r.haltedReason === 'UNIDENTIFIED_ROWS') parts.push('feed có dòng không nhận dạng được nên dừng lượt');
       if (held.length > 0) parts.push(`${held.length} món (${skus}${held.length > 3 ? '…' : ''}) giá ERP tăng quá ngưỡng hoặc thiếu giá lẻ`);

@@ -84,7 +84,7 @@ describe('RefillSwapRewardService', () => {
 
   describe('chai đã trả hoặc đang xin trả không tính là chai khách đang có', () => {
     const sqlOf = (call: unknown[]): string => (call[0] as readonly string[]).join('?').replace(/\s+/g, ' ');
-    const CLAUSE = /(oi0?)\.quantity > COALESCE\(\(SELECT SUM\(rri\.quantity\) FROM return_request_items rri JOIN return_requests rr ON rr\.id = rri\."returnRequestId" WHERE rri\."orderItemId" = \1\.id AND rr\.status::text <> 'REJECTED'\), 0\)/;
+    const CLAUSE = /(oi0?)\.quantity > COALESCE\(\(SELECT SUM\(rri\.quantity\) FROM return_request_items rri JOIN return_requests rr ON rr\.id = rri\."returnRequestId" WHERE rri\."orderItemId" = \1\.id AND rr\.status::text (<> 'REJECTED'|= ANY\(\?\) AND rr\."createdAt" <= \?)\), 0\)/;
 
     it('cả truy vấn chọn đơn lẫn truy vấn "chai đã nhận" loại dòng chai có yêu cầu trả không ở trạng thái REJECTED', async () => {
       const t = setup();
@@ -96,6 +96,8 @@ describe('RefillSwapRewardService', () => {
       expect(candidate.match(CLAUSE)![1]).toBe('oi0');
       expect(owned).toMatch(CLAUSE);
       expect(owned.match(CLAUSE)![1]).toBe('oi');
+      expect(calls[2]).toContainEqual(['REQUESTED', 'APPROVED']);
+      expect(calls[2]).toContainEqual(['DELIVERED']);
     });
 
     it('chai duy nhất của khách đã trả (truy vấn trả rỗng): không thưởng, không đụng số dư', async () => {
@@ -214,19 +216,19 @@ describe('RefillSwapRewardService', () => {
       expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0, revoked: 0 });
     });
 
-    it('truy vấn chai đã nhận so số lượng đã trả với số lượng dòng, và nhận cờ bỏ qua trả hàng', async () => {
+    it('truy vấn chai đã nhận so số lượng đã trả với số lượng dòng (yêu cầu chờ và đã duyệt đều tính lúc xét thưởng)', async () => {
       const t = setup();
       await t.svc.rewardDue(NOW);
       const owned = t.prisma.$queryRaw.mock.calls[2] as unknown[];
-      expect((owned[0] as readonly string[]).join('?').replace(/\s+/g, ' ')).toMatch(/\?\s*OR oi\.quantity > COALESCE\(\(SELECT SUM\(rri\.quantity\)/);
-      expect(owned).toContain(false);
+      expect((owned[0] as readonly string[]).join('?').replace(/\s+/g, ' ')).toMatch(/oi\.quantity > COALESCE\(\(SELECT SUM\(rri\.quantity\)/);
+      expect(owned).toContainEqual(['REQUESTED', 'APPROVED']);
     });
   });
 
   describe('Q-T47: thu hồi thưởng khi trả chai sau khi đã thưởng', () => {
-    const REWARD = { userId: 'u1', delta: 1500, orderId: 'o1', code: 'TT-1', createdAt: new Date('2026-11-20T00:00:00Z') };
+    const REWARD = { userId: 'u1', delta: 1500, orderId: 'o1', code: 'TT-1', createdAt: new Date('2026-11-20T00:00:00Z'), rewardedAt: new Date('2026-12-01T03:15:00Z') };
 
-    function revokeSetup(o: { owned?: unknown[]; ownedThen?: unknown[]; items?: unknown[]; returned?: unknown[]; balance?: number; reversed?: number; ledger?: unknown[]; rewards?: unknown[] }) {
+    function revokeSetup(o: { ownedNow?: unknown[]; ownedThen?: unknown[]; items?: unknown[]; returnedThen?: unknown[]; returnedNow?: unknown[]; balance?: number; reversed?: number; ledger?: unknown[]; rewards?: unknown[] }) {
       const tx = {
         $executeRaw: jest.fn().mockResolvedValue(1),
         $queryRaw: jest.fn().mockResolvedValue([{ pointsBalance: o.balance ?? 5000 }]),
@@ -243,10 +245,11 @@ describe('RefillSwapRewardService', () => {
           .mockResolvedValueOnce([])
           .mockResolvedValueOnce(o.rewards ?? [REWARD])
           .mockResolvedValueOnce(o.items ?? [{ id: 'oi1', productId: 'r1', quantity: 1 }])
-          .mockResolvedValueOnce(o.owned ?? [])
           .mockResolvedValueOnce(o.ownedThen ?? [{ id: 'b1' }])
+          .mockResolvedValueOnce(o.items ?? [{ id: 'oi1', productId: 'r1', quantity: 1 }])
+          .mockResolvedValueOnce(o.ownedNow ?? [])
           .mockResolvedValue([]),
-        returnRequestItem: { findMany: jest.fn().mockResolvedValue(o.returned ?? []) },
+        returnRequestItem: { findMany: jest.fn().mockResolvedValueOnce(o.returnedThen ?? []).mockResolvedValueOnce(o.returnedNow ?? []).mockResolvedValue([]) },
         $transaction: jest.fn(async (cb: (t: typeof tx) => unknown) => cb(tx)),
       };
       const config = { get: jest.fn(async (k: string, fb: unknown) => ({ 'loyalty.refill_swap_points_enabled': true, 'loyalty.refill_swap_points': 1500 } as Record<string, unknown>)[k] ?? fb) };
@@ -263,12 +266,12 @@ describe('RefillSwapRewardService', () => {
     });
 
     it('gói Refill của đơn đã thưởng bị trả hết: thu hồi', async () => {
-      const t = revokeSetup({ owned: [{ id: 'b1' }], returned: [{ orderItemId: 'oi1', quantity: 1 }] });
+      const t = revokeSetup({ ownedNow: [{ id: 'b1' }], returnedNow: [{ orderItemId: 'oi1', quantity: 1 }] });
       expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(1);
     });
 
     it('trả 1 trong 2 chai (còn chai): giữ thưởng', async () => {
-      const t = revokeSetup({ owned: [{ id: 'b1' }] });
+      const t = revokeSetup({ ownedNow: [{ id: 'b1' }] });
       expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(0);
       expect(t.prisma.$transaction).not.toHaveBeenCalled();
     });
@@ -304,6 +307,36 @@ describe('RefillSwapRewardService', () => {
           { id: 'pt0', delta: -1500, expiresAt: null, createdAt: new Date('2026-12-06T00:00:00Z'), reason: 'POINTS_EXPIRED', refType: null, refId: null },
         ],
       });
+      expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(0);
+      expect(t.tx.pointsTransaction.create).not.toHaveBeenCalled();
+    });
+
+    it('lúc thưởng nhận cả đơn chai DELIVERED lẫn RETURNED (trả cả đơn chuyển đơn sang RETURNED); lúc hiện tại chỉ tính yêu cầu ĐÃ DUYỆT', async () => {
+      const t = revokeSetup({});
+      await t.svc.rewardDue(NOW);
+      const calls = t.prisma.$queryRaw.mock.calls as unknown[][];
+      const ownedThen = calls[3]!;
+      const ownedNow = calls[5]!;
+      expect(ownedThen).toContainEqual(['DELIVERED', 'RETURNED']);
+      expect(ownedThen).toContainEqual(['REQUESTED', 'APPROVED']);
+      expect(ownedThen).toContainEqual(REWARD.rewardedAt);
+      expect(ownedNow).toContainEqual(['DELIVERED', 'RETURNED']);
+      expect(ownedNow).toContainEqual(['APPROVED']);
+      expect(t.prisma.returnRequestItem.findMany.mock.calls[0]![0].where.returnRequest).toEqual({ status: { in: ['REQUESTED', 'APPROVED'] }, createdAt: { lte: REWARD.rewardedAt } });
+      expect(t.prisma.returnRequestItem.findMany.mock.calls[1]![0].where.returnRequest).toEqual({ status: { in: ['APPROVED'] } });
+    });
+
+    it('truy vấn lọc trước chỉ lấy yêu cầu đã duyệt, tạo sau dòng thưởng, cùng khách; kiểm dòng thu hồi cũng theo khách', async () => {
+      const t = revokeSetup({});
+      await t.svc.rewardDue(NOW);
+      const sql = ((t.prisma.$queryRaw.mock.calls[1] as unknown[])[0] as readonly string[]).join('?').replace(/\s+/g, ' ');
+      expect(sql).toContain("rr.status::text = 'APPROVED' AND rr.\"createdAt\" > pt.\"createdAt\"");
+      expect(sql).toContain('rv."userId" = pt."userId"');
+      expect(t.tx.pointsTransaction.count).toHaveBeenCalledWith({ where: { userId: 'u1', refType: 'REFILL_SWAP_REVERSED', refId: 'o1' } });
+    });
+
+    it('yêu cầu trả mới gửi chưa duyệt (hiện tại không có yêu cầu đã duyệt): giữ thưởng, không ghi gì', async () => {
+      const t = revokeSetup({ ownedNow: [{ id: 'b1' }] });
       expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(0);
       expect(t.tx.pointsTransaction.create).not.toHaveBeenCalled();
     });
