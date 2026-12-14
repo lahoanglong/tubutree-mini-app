@@ -32,6 +32,14 @@ interface ProbeOptions {
  * dương hoặc 0 là nội dung nằm trên thanh, âm là thanh che nội dung. Trả null khi trang không có thanh dính.
  */
 export async function stickyBarClearance(page: Page): Promise<number | null> {
+  // Thanh đổi cỡ (vùng an toàn đặt sau khi tải) thì `--sticky-bar-h` cập nhật qua ResizeObserver ở khung kế; đợi biến khớp chiều cao thật rồi mới đo.
+  await page
+    .waitForFunction(() => {
+      const bar = document.querySelector('[data-testid="sticky-bar"]');
+      if (!bar) return true;
+      return document.documentElement.style.getPropertyValue('--sticky-bar-h') === `${Math.ceil(bar.getBoundingClientRect().height)}px`;
+    }, undefined, { timeout: 3_000 })
+    .catch(() => undefined);
   await page.evaluate(() => {
     window.scrollTo(0, document.documentElement.scrollHeight);
     for (const el of Array.from(document.querySelectorAll<HTMLElement>('*'))) {
