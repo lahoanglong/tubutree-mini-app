@@ -25,7 +25,7 @@ export const PHOTO_CLAIM_COPY = {
  * nhắn CSKH dùng lại PHONE_CONFIRM_COPY; ở đây chỉ phần nói về số chữ số.
  */
 export const PHONE_FULL_COPY = {
-  label: (channelName: string) => `Nhập đủ số điện thoại người nhận trên đơn ${channelName}`,
+  label: (channelName: string) => `Nhập số điện thoại người nhận trên đơn ${channelName} (đủ 10 số)`,
   /** Gợi ý đã che, ≤ 60 ký tự. */
   hint: (masked: string) => `Gợi ý: số trên đơn có dạng ${masked}`,
   placeholder: '0xxx xxx xxx',

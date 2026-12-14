@@ -286,7 +286,7 @@ test.describe('Web /quet-ma: xác nhận 4 số cuối SĐT người nhận (W46
 
       const dialog = page.getByRole('dialog', { name: 'Xác nhận SĐT nhận hàng' });
       await expect(dialog).toBeVisible();
-      const field = dialog.getByLabel('Nhập đủ số điện thoại người nhận trên đơn Shopee');
+      const field = dialog.getByLabel('Nhập số điện thoại người nhận trên đơn Shopee (đủ 10 số)');
       await expect(field).toBeFocused();
       await expect(field).toHaveAttribute('inputmode', 'numeric');
       await expect(field).toHaveAttribute('pattern', '[0-9]*');
@@ -331,7 +331,7 @@ test.describe('Web /quet-ma: xác nhận 4 số cuối SĐT người nhận (W46
     await page.getByLabel('Hoặc nhập mã vận đơn').fill('LZDVN0123456789');
     await page.getByRole('button', { name: 'Tích điểm', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Xác nhận SĐT nhận hàng' });
-    const field = dialog.getByLabel('Nhập đủ số điện thoại người nhận trên đơn Lazada');
+    const field = dialog.getByLabel('Nhập số điện thoại người nhận trên đơn Lazada (đủ 10 số)');
     await field.fill('0909999921');
     await dialog.getByRole('button', { name: 'Xác nhận & Tích điểm' }).click();
     await expect(dialog.getByRole('alert')).toHaveText(
@@ -394,7 +394,7 @@ test.describe('Web /quet-ma: sai 4 số cuối không tạo dòng "Đang kiểm 
   });
 
   for (const width of [360, 375, 1280] as const) {
-    test(`${width}px: nhập sai rồi đóng hộp, đơn nằm ở "Chờ bạn nhập 4 số cuối"; chạm dòng, sai lần nữa vẫn ở hộp, nhập đúng thì ghi nhận và tích điểm`, async ({ page, api }) => {
+    test(`${width}px: nhập sai rồi đóng hộp, đơn nằm ở "Chờ bạn nhập số điện thoại người nhận"; chạm dòng, sai lần nữa vẫn ở hộp, nhập đúng thì ghi nhận và tích điểm`, async ({ page, api }) => {
       await loggedIn(page, api, '0901234567');
       mockExternalPoints(api, { submit: [required, wrong(2)], retry: [wrong(1), CLAIMED] });
       let claims = { data: [], meta: { page: 1, limit: 10, total: 0 }, searching: [] } as Record<string, unknown>;
@@ -406,7 +406,7 @@ test.describe('Web /quet-ma: sai 4 số cuối không tạo dòng "Đang kiểm 
       await page.getByLabel('Hoặc nhập mã vận đơn').fill('LZDVN0123456789');
       await page.getByRole('button', { name: 'Tích điểm', exact: true }).click();
       const dialog = page.getByRole('dialog', { name: 'Xác nhận SĐT nhận hàng' });
-      const field = dialog.getByLabel('Nhập đủ số điện thoại người nhận trên đơn Lazada');
+      const field = dialog.getByLabel('Nhập số điện thoại người nhận trên đơn Lazada (đủ 10 số)');
       await field.fill('0909999921');
       await dialog.getByRole('button', { name: 'Xác nhận & Tích điểm' }).click();
       await expect(dialog.getByRole('alert')).toHaveText(
@@ -418,10 +418,10 @@ test.describe('Web /quet-ma: sai 4 số cuối không tạo dòng "Đang kiểm 
       claims = { ...claims, needsPhone: [NEEDS_PHONE] };
       await dialog.getByRole('button', { name: 'Đóng' }).click();
       await expect(dialog).toHaveCount(0);
-      await expect(page.getByTestId('claim-later')).toHaveText('Đơn này chưa tích điểm. Có phiếu giao thì chạm đơn ở lịch sử để nhập 4 số cuối.');
+      await expect(page.getByTestId('claim-later')).toHaveText('Đơn này chưa tích điểm. Có phiếu giao thì chạm đơn ở lịch sử để nhập số điện thoại người nhận.');
       const row = page.getByTestId('claim-needs-phone-row');
       await expect(row).toContainText('Lazada');
-      await expect(row).toContainText('Nhập 4 số cuối');
+      await expect(row).toContainText('Nhập số điện thoại');
       await expect(page.getByText('Đang kiểm tra')).toHaveCount(0);
       await noHorizontalScroll(page);
       await shot(page, `web${width}-w59-quet-ma-history-retry`);

@@ -92,8 +92,8 @@ describe('claimStateView / claimDetail / claimResultDetail (Mini và web cùng l
     expect(claimStateView({ state: 'REVERSED', expectedCreditAt: null }).label).toBe('Đã thu hồi');
     expect(claimStateView({ state: 'LAPSED', expectedCreditAt: null }).label).toBe('Hết hạn');
     expect(claimStateView({ state: 'VOIDED', expectedCreditAt: null })).toEqual({ label: 'Đã huỷ', tone: 'danger' });
-    // W59: REVIEW chỉ vì SĐT không hiện "Đang kiểm tra" mà mời khách tự nhập 4 số cuối.
-    expect(claimStateView({ state: 'REVIEW', expectedCreditAt: null, phoneRetry: true })).toEqual({ label: 'Nhập 4 số cuối', tone: 'warning' });
+    // W59: REVIEW chỉ vì SĐT không hiện "Đang kiểm tra" mà mời khách tự nhập số điện thoại người nhận.
+    expect(claimStateView({ state: 'REVIEW', expectedCreditAt: null, phoneRetry: true })).toEqual({ label: 'Nhập số điện thoại', tone: 'warning' });
     expect(claimStateView({ state: 'REVIEW', expectedCreditAt: null })).toEqual({ label: 'Đang kiểm tra', tone: 'warning' });
   });
   it('dòng phụ: ngày cộng hoặc ngày dự kiến', () => {

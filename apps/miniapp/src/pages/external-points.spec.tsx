@@ -1385,13 +1385,13 @@ describe('Trang Tích điểm đơn sàn — W59: không claim REVIEW rác, nh�
     expect(done).not.toHaveTextContent('Điểm Xanh đang chờ cộng');
   });
 
-  it('dòng "Chờ bạn nhập 4 số cuối": chạm mở hộp (không có "Quét đơn khác"), đúng 4 số gửi attemptId và báo đã ghi nhận', async () => {
+  it('dòng "Chờ bạn nhập số điện thoại người nhận": chạm mở hộp (không có "Quét đơn khác"), đúng 4 số gửi attemptId và báo đã ghi nhận', async () => {
     mocks.getMyExternalClaims.mockResolvedValue({ ...EMPTY_LIST, needsPhone: [{ attemptId: 'a1', channel: 'shopee', maskedCode: 'SPX***001', createdAt: '2026-11-28T01:00:00Z' }] });
     mocks.retryExternalClaimPhone.mockResolvedValueOnce({ status: 'CLAIMED', claimId: 'c9', channel: 'shopee', maskedCode: 'SPX***001', points: 700, expectedCreditAt: null, message: 'ok' });
     renderPage();
     const group = await screen.findByTestId('claim-needs-phone');
     expect(group).toHaveTextContent(PHONE_CONFIRM_COPY.retryTitle);
-    expect(group).toHaveTextContent('Nhập 4 số cuối');
+    expect(group).toHaveTextContent('Nhập số điện thoại');
     fireEvent.click(screen.getByTestId('claim-needs-phone-row').querySelector('[role="button"]')!);
     expect(await screen.findByTestId('phone-confirm-sheet')).toHaveTextContent('trên đơn Shopee');
     expect(screen.queryByRole('button', { name: 'Quét đơn khác' })).toBeNull();
@@ -1403,12 +1403,12 @@ describe('Trang Tích điểm đơn sàn — W59: không claim REVIEW rác, nh�
     await waitFor(() => expect(screen.queryByTestId('phone-confirm-sheet')).toBeNull());
   });
 
-  it('claim chờ chỉ vì SĐT: nhãn "Nhập 4 số cuối" thay "Đang kiểm tra", chạm gửi claimId; sai báo lời PO trong hộp', async () => {
+  it('claim chờ chỉ vì SĐT: nhãn "Nhập số điện thoại" thay "Đang kiểm tra", chạm gửi claimId; sai báo lời PO trong hộp', async () => {
     mocks.getMyExternalClaims.mockResolvedValue({ ...EMPTY_LIST, data: [row({ phoneRetry: true }), row({ id: 'c8', maskedCode: 'SPX***888' })], meta: { page: 1, limit: 10, total: 2 } });
     mocks.retryExternalClaimPhone.mockRejectedValueOnce(confirmRejection('PHONE_CONFIRM_WRONG', 403, { channel: 'shopee', remainingAttempts: 2 }));
     renderPage();
     const retryRow = await screen.findByTestId('claim-row-retry');
-    expect(retryRow).toHaveTextContent('Nhập 4 số cuối');
+    expect(retryRow).toHaveTextContent('Nhập số điện thoại');
     expect(retryRow).not.toHaveTextContent('Đang kiểm tra');
     expect(screen.getAllByTestId('claim-row-retry')).toHaveLength(1);
     fireEvent.click(retryRow.querySelector('[role="button"]')!);

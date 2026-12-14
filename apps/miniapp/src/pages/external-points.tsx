@@ -774,7 +774,7 @@ function ClaimForm({ fromCard, channel, initialCode, codeParamRejected }: { from
         }}
         onOther={scanAnother}
         onClose={() => {
-          // Đóng hộp mà chưa khớp (W59): không có claim nào, mã nằm ở lịch sử "Chờ bạn nhập 4 số cuối"; làm mới để dòng đó hiện ra.
+          // Đóng hộp mà chưa khớp (W59): không có claim nào, mã nằm ở lịch sử "Chờ bạn nhập số điện thoại người nhận"; làm mới để dòng đó hiện ra.
           setNotice(confirm?.locked ? PHONE_CONFIRM_COPY.locked : PHONE_CONFIRM_COPY.later);
           setConfirm(null);
           void qc.invalidateQueries({ queryKey: ['external-claims'] });

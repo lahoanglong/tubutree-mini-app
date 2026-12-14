@@ -662,7 +662,7 @@ describe('/quet-ma — xác nhận 4 số cuối SĐT người nhận (W46)', ()
     await typeCode(c);
     const box = sheet()!;
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain(PHONE_CONFIRM_COPY.title);
-    expect(box.textContent).toContain('Nhập đủ số điện thoại người nhận trên đơn Shopee');
+    expect(box.textContent).toContain('Nhập số điện thoại người nhận trên đơn Shopee (đủ 10 số)');
     expect(box.textContent).toContain('Đây là số người nhận ghi trên đơn Shopee, có thể khác số tài khoản của bạn.');
     const field = last4Input()!;
     expect(field.getAttribute('inputmode')).toBe('numeric');
@@ -1194,7 +1194,7 @@ describe('/quet-ma — W59: không claim REVIEW rác, nhập lại 4 số cuối
     expect(done.textContent).not.toContain('Điểm Xanh đang chờ cộng');
   });
 
-  it('dòng "Chờ bạn nhập 4 số cuối": chạm mở hộp (không có "Quét đơn khác"), nhập đúng là gửi attemptId và báo đã ghi nhận', async () => {
+  it('dòng "Chờ bạn nhập số điện thoại người nhận": chạm mở hộp (không có "Quét đơn khác"), nhập đúng là gửi attemptId và báo đã ghi nhận', async () => {
     mocks.list = listWith({ needsPhone: [{ attemptId: 'a1', channel: 'shopee', maskedCode: 'SPX***001', createdAt: '2026-11-28T01:00:00Z' }] });
     mocks.post.mockResolvedValueOnce(claimed({ claimId: 'c9', channel: 'shopee', maskedCode: 'SPX***001', points: 700 }));
     const c = await mount();
@@ -1204,7 +1204,7 @@ describe('/quet-ma — W59: không claim REVIEW rác, nhập lại 4 số cuối
     expect(group.textContent).toContain(COPY.state.needPhone);
     click(group.querySelector('button'));
     await flush(2);
-    expect(sheet()!.textContent).toContain('Nhập đủ số điện thoại người nhận trên đơn Shopee');
+    expect(sheet()!.textContent).toContain('Nhập số điện thoại người nhận trên đơn Shopee (đủ 10 số)');
     expect(buttonByText(sheet()!, PHONE_CONFIRM_COPY.other)).toBeNull();
     await confirmWith('0955555511');
     expect(mocks.post).toHaveBeenCalledWith('/me/external-points/claims/phone-retry', { attemptId: 'a1', recipientPhoneLast4: '0955555511' });
@@ -1214,7 +1214,7 @@ describe('/quet-ma — W59: không claim REVIEW rác, nhập lại 4 số cuối
     expect(done.textContent).toContain('700 Điểm Xanh đang chờ cộng');
   });
 
-  it('claim chờ chỉ vì SĐT (phoneRetry): nhãn "Nhập 4 số cuối" thay "Đang kiểm tra", chạm gửi claimId; sai thì báo trong hộp theo lời PO', async () => {
+  it('claim chờ chỉ vì SĐT (phoneRetry): nhãn "Nhập số điện thoại" thay "Đang kiểm tra", chạm gửi claimId; sai thì báo trong hộp theo lời PO', async () => {
     mocks.list = listWith({ data: [row({ phoneRetry: true }), row({ id: 'c8', maskedCode: 'SPX***888' })], meta: { page: 1, limit: 10, total: 2 } });
     mocks.post.mockRejectedValueOnce(wrong(2));
     const c = await mount();
@@ -1232,14 +1232,14 @@ describe('/quet-ma — W59: không claim REVIEW rác, nhập lại 4 số cuối
 
   it('dòng không còn để nhập lại (409): đóng hộp, báo câu máy chủ, làm mới lịch sử', async () => {
     mocks.list = listWith({ data: [row({ phoneRetry: true })], meta: { page: 1, limit: 10, total: 1 } });
-    mocks.post.mockRejectedValueOnce(new ApiError('Đơn này không còn cần nhập 4 số cuối. Bạn xem trạng thái mới trong lịch sử nhé.', 409, 'PHONE_RETRY_GONE'));
+    mocks.post.mockRejectedValueOnce(new ApiError('Đơn này không còn cần nhập số điện thoại người nhận. Bạn xem trạng thái mới trong lịch sử nhé.', 409, 'PHONE_RETRY_GONE'));
     const c = await mount();
     click(c.querySelector('[data-testid="claim-row-retry"] button'));
     await flush(2);
     const before = historyCalls();
     await confirmWith('0955555511');
     expect(sheet()).toBeNull();
-    expect(c.querySelector('[data-testid="claim-retry-notice"]')?.textContent).toBe('Đơn này không còn cần nhập 4 số cuối. Bạn xem trạng thái mới trong lịch sử nhé.');
+    expect(c.querySelector('[data-testid="claim-retry-notice"]')?.textContent).toBe('Đơn này không còn cần nhập số điện thoại người nhận. Bạn xem trạng thái mới trong lịch sử nhé.');
     expect(historyCalls()).toBeGreaterThan(before);
   });
 });

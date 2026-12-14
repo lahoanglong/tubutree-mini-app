@@ -181,7 +181,7 @@ const errorBody = (e: unknown): unknown => (e as { body?: unknown } | null)?.bod
  * dưới khung: chụp/chọn ảnh và "Nhập mã thủ công" (mở ô nhập mã + nút "Tích điểm"; màn mở với `?code=` thì ô này mở sẵn). Gửi xong là thẻ kết
  * quả và nút mua sắm. Một nút chính tại mỗi lúc: chưa có mã thì "Bật camera quét ngay"; mã đã sẵn thì "Tích điểm"; gửi xong thì nút mua sắm.
  * Đơn có SĐT người nhận khác SĐT tài khoản (PHONE_CONFIRM_REQUIRED): hộp hỏi 4 số cuối SĐT trên đơn rồi gửi lại đúng mã đó. Đóng hộp khi chưa
- * khớp (W59): không có claim nào được tạo, mã nằm ở lịch sử ("Chờ bạn nhập 4 số cuối") để khách quay lại nhập.
+ * khớp (W59): không có claim nào được tạo, mã nằm ở lịch sử ("Chờ bạn nhập số điện thoại người nhận") để khách quay lại nhập.
  */
 export function ClaimForm({
   initialCode,
@@ -462,7 +462,7 @@ export function ClaimForm({
         }}
         onOther={scanAnother}
         onClose={() => {
-          // Đóng hộp mà chưa khớp: lượt hỏi 4 số đã ghi ở máy chủ nên làm mới lịch sử để dòng "Chờ bạn nhập 4 số cuối" hiện ra.
+          // Đóng hộp mà chưa khớp: lượt hỏi 4 số đã ghi ở máy chủ nên làm mới lịch sử để dòng "Chờ bạn nhập số điện thoại người nhận" hiện ra.
           setLater(confirm?.locked ? PHONE_CONFIRM_COPY.locked : guest ? WEB.guestLater : PHONE_CONFIRM_COPY.later);
           setConfirm(null);
           void qc.invalidateQueries({ queryKey: ['external-claims'] });
