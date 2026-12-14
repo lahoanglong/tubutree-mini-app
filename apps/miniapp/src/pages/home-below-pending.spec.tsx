@@ -101,7 +101,17 @@ afterEach(() => {
 });
 
 describe('HomePage — chunk khối dưới màn đầu chưa về', () => {
+  it('kệ Bán chạy không đủ món cho dải Story: chunk treo cũng không giữ khung chờ 144px (giữ rồi co về 0 làm Mua lại và Gợi ý nhảy)', async () => {
+    mocks.fetchActiveFlashSales.mockResolvedValue([]);
+    mocks.fetchPurchasedItems.mockResolvedValue({ items: [], nextCursor: null });
+    renderHome();
+    await settle(1000);
+    expect(document.querySelector('[data-testid="home-stories-wait"]')).toBeNull();
+  });
+
   it('dữ liệu đã về hết mà chunk treo mãi: khung chờ chung vẫn tắt (thẻ sản phẩm không đợi chunk), chunk về sau cũng không bật lại', async () => {
+    const card = (n: number) => ({ id: `p${n}`, slug: `p${n}`, brand: 'Tubu', name: `Món ${n}`, thumbnail: `https://img.test/${n}.png`, basePrice: 50_000, salePrice: null, isFeatured: false, inStock: true, repVariationId: `v${n}` });
+    mocks.fetchProducts.mockResolvedValue({ data: [1, 2, 3, 4].map(card), meta: { page: 1, limit: 6, total: 4 } });
     mocks.fetchActiveFlashSales.mockResolvedValue([]);
     mocks.fetchPurchasedItems.mockResolvedValue({ items: [], nextCursor: null });
     renderHome();

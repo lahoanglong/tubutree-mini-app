@@ -213,6 +213,18 @@ test.describe('Trang chủ Mini: CLS của kệ Combo tiết kiệm', () => {
     expect(cls, `CLS ${cls.toFixed(4)} so với nền ${baseline.toFixed(4)}\n${await shiftLog(page)}`).toBeLessThanOrEqual(baseline + 0.01);
   });
 
+  test('kệ Bán chạy dưới 3 món đủ điều kiện cho dải Câu chuyện: dải không giữ khung chờ rồi co về 0, kệ Combo không nhảy (CLS không tăng quá 0,01 so với nền)', async ({ page, api }) => {
+    mockMergedHomeWith(api, homeCombos());
+    api.get('/home', { ...HOME_PUBLIC, combos: homeCombos() });
+    await trackLayoutShift(page);
+    await page.goto('/');
+    await expect(page.getByRole('region', { name: 'Combo tiết kiệm', exact: true })).toBeVisible({ timeout: 15_000 });
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId('home-stories-wait')).toHaveCount(0);
+    const cls = await readCls(page);
+    expect(cls, `CLS ${cls.toFixed(4)} so với nền ${baseline.toFixed(4)}\n${await shiftLog(page)}`).toBeLessThanOrEqual(baseline + 0.01);
+  });
+
   test('Bán chạy nhất có món của combo (cùng request gộp): kệ không còn món ấy và CLS ≤ 0,02 (món không hiện rồi biến mất: vitest use-home-shelves giữ)', async ({ page, api }) => {
     mockMergedHomeWith(api, homeCombos());
     api.get('/home', {

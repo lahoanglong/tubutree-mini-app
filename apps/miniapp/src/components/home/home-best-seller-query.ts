@@ -1,4 +1,6 @@
+import { useQuery } from '@tanstack/react-query';
 import { bestSellersWithBasis } from '@tubutree/app-core/api/browse';
+import { reelItems } from '@tubutree/app-core/commerce/story-reel';
 import { HOME_BEST_SELLER_LIMIT } from '@tubutree/app-core/home-layout';
 import { fetchProducts } from '../../services/shop-api';
 
@@ -10,3 +12,14 @@ export const homeBestSellerQuery = {
   queryKey: ['products', 'home-best-seller'] as const,
   queryFn: () => bestSellersWithBasis((sort) => fetchProducts({ limit: HOME_BEST_SELLER_LIMIT, sort })),
 };
+
+const REEL_PROBE_STALE_MS = 60_000;
+
+/**
+ * Kệ Bán chạy nhất đã về mà không đủ món cho vòng Câu chuyện (hoặc lỗi): khối `stories` không có gì để vẽ trừ khi đủ video, nên không giữ khung chờ
+ * `HOME_SETTLING_HEIGHTS.stories` (giữ rồi co về 0 làm mọi khối dưới nhảy lên đúng chừng đó). Cùng khoá với `useHomeShelves`, không thêm request.
+ */
+export function useReelUnavailable(): boolean {
+  const best = useQuery({ ...homeBestSellerQuery, staleTime: REEL_PROBE_STALE_MS });
+  return !best.isPending && reelItems(best.data?.data).length === 0;
+}

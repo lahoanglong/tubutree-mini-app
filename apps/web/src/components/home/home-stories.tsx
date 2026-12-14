@@ -5,9 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import type { BestSellersPage } from '@tubutree/app-core/api/browse';
 import { clipLabel, HOME_CLIPS_MIN, playableClips, type ClipCard } from '@tubutree/app-core/api/clips';
-import { markReelSeen, readReelSeen } from '@tubutree/app-core/commerce/story-reel';
+import { markReelSeen, readReelSeen, reelItems } from '@tubutree/app-core/commerce/story-reel';
 import { HOME_SETTLING_HEIGHTS } from '@tubutree/app-core/home-layout';
 import { homeClipsQuery } from '@tubutree/app-core/queries/clips';
+import { homeBestSellerQuery } from '@tubutree/app-core/queries/home';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { StoryReelStrip } from '@/components/mini';
 import { coreHttp } from '@/lib/core-http';
@@ -40,12 +41,14 @@ function HomeClipReel({ clips }: { clips: readonly ClipCard[] }) {
 
 /**
  * Khối `stories` của Trang chủ: đủ video đã đăng (`HOME_CLIPS_MIN`) thì "Video mẹo", không thì vòng Câu chuyện như cũ; vẫn một ô, không thêm khối.
- * Chờ danh sách video thì giữ khung cao đúng khối thật khi có vòng Câu chuyện để thế chỗ (`reserve`), nếu không thì không chiếm chỗ. Lỗi hay API cũ chưa có
+ * Chờ danh sách video thì giữ khung cao đúng khối thật khi có vòng Câu chuyện để thế chỗ (`reserve`, và kệ Bán chạy chưa về hay đủ món), nếu không thì không chiếm chỗ. Lỗi hay API cũ chưa có
  * endpoint thì về vòng Câu chuyện, không thử lại.
  */
 export function HomeStories({ initialBestSellers, reserve = true }: { initialBestSellers?: BestSellersPage; reserve?: boolean }) {
   const q = useQuery({ ...homeClipsQuery(coreHttp), staleTime: STALE_MS, retry: false });
   const clips = useMemo(() => playableClips(q.data ?? []), [q.data]);
-  if (q.isPending) return reserve ? <div aria-hidden data-testid="home-stories-wait" style={{ height: HOME_SETTLING_HEIGHTS.stories }} /> : null;
+  const best = useQuery({ ...homeBestSellerQuery(coreHttp), ...(initialBestSellers ? { initialData: initialBestSellers, staleTime: STALE_MS } : {}) });
+  const reelUnavailable = !best.isPending && reelItems(best.data?.data).length === 0;
+  if (q.isPending) return reserve && !reelUnavailable ? <div aria-hidden data-testid="home-stories-wait" style={{ height: HOME_SETTLING_HEIGHTS.stories }} /> : null;
   return clips.length >= HOME_CLIPS_MIN ? <HomeClipReel clips={clips} /> : <HomeStoryReel initialBestSellers={initialBestSellers} />;
 }
