@@ -64,7 +64,8 @@ const SIZES = [
 
 const MOCK_GAP = /Failed to load resource: the server responded with a status of 404/;
 const OFFLINE_EXTERNAL = /Failed to load resource: net::ERR_BLOCKED_BY_CLIENT/;
-const isLocalUrl = (url: string) => ['localhost', '127.0.0.1'].includes(new URL(url || 'http://localhost').hostname);
+/** Huy hiệu Bộ Công Thương tải từ tên miền gov.vn; harness chặn mọi host ngoài nên request đó luôn báo lỗi. Host ngoài khác vẫn tính là lỗi. */
+const isBctBadgeUrl = (url: string) => /(^|\.)gov\.vn$/.test(new URL(url || 'http://localhost').hostname);
 const IMAGE_PNG = solidPng(150, 60, [47, 107, 79]);
 const isServedImage = (url: URL) => url.pathname === '/api/img' || url.pathname.startsWith('/api/public-image/');
 
@@ -108,7 +109,7 @@ for (const size of SIZES) {
       const consoleErrors: string[] = [];
       page.on('console', (m) => {
         if (m.type() !== 'error' || MOCK_GAP.test(m.text())) return;
-        if (OFFLINE_EXTERNAL.test(m.text()) && !isLocalUrl(m.location().url)) return;
+        if (OFFLINE_EXTERNAL.test(m.text()) && isBctBadgeUrl(m.location().url)) return;
         consoleErrors.push(m.text().slice(0, 240));
       });
       page.on('pageerror', (e) => consoleErrors.push(`pageerror: ${String(e).slice(0, 240)}`));
