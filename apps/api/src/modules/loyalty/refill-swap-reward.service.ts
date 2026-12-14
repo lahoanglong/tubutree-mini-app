@@ -246,7 +246,7 @@ export class RefillSwapRewardService {
            OR EXISTS (
              SELECT 1 FROM order_status_history h2
                JOIN orders o3 ON o3.id = h2."orderId"
-              WHERE o3."userId" = pt."userId" AND o3."createdAt" <= o."createdAt" AND h2."toStatus" = 'RETURNED' AND h2."createdAt" > pt."createdAt"))
+              WHERE o3."userId" = pt."userId" AND o3."createdAt" <= o."createdAt" AND h2."toStatus" = 'RETURNED' AND h2."fromStatus" <> 'RETURNED' AND h2."createdAt" > pt."createdAt"))
        ORDER BY pt."createdAt" ASC
        LIMIT ${REFILL_SWAP_BATCH}`;
     for (const r of rewards) {
