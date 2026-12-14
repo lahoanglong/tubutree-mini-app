@@ -61,6 +61,9 @@ function mockCatalog(api: MockApi) {
   api.get('/search/suggest', [{ slug: 'nuoc-rua-chen', name: 'Nước rửa chén', thumbnail: null, basePrice: 65000 }]);
 }
 
+/** Gian seed của merchant-portal-real-api (Q-T15): công khai, mới cập nhật nhất, nhưng chưa có sản phẩm nên trang không có tab Shop. */
+const MERCHANT_SEED_PREFIX = 'e2e-t15-';
+
 test.describe('Web khách: danh mục /san-pham', () => {
   test('link cũ /?q= chuyển 307 sang /san-pham giữ nguyên query', async ({ page, api }) => {
     mockCatalog(api);
@@ -1161,7 +1164,7 @@ test.describe('Web khách: trang thương hiệu và gian hàng theo khung shop'
 
   test('đầu shop: từ lg bìa và thông tin cùng một hàng (bìa trái, avatar + tên + số liệu phải); điện thoại avatar đè mép bìa', async ({ page, api, request }) => {
     const res = await request.get(`${API_ORIGIN}/api/storefront/public-list`).catch(() => null);
-    const slug = res?.ok() ? ((await res.json()) as { slug: string }[])[0]?.slug : undefined;
+    const slug = res?.ok() ? ((await res.json()) as { slug: string }[]).find((s) => !s.slug.startsWith(MERCHANT_SEED_PREFIX))?.slug : undefined;
     test.skip(!slug, 'DB e2e chưa có gian hàng công khai nào');
     api.post('/auth/refresh', reply(401, { message: 'Chưa đăng nhập' }));
     api.get('/config/public', {});
@@ -1190,7 +1193,7 @@ test.describe('Web khách: trang thương hiệu và gian hàng theo khung shop'
 
   test('gian hàng công khai: h1 tên shop, tab Shop và Sản phẩm, không bậc thấp nhất, không bìa gradient', async ({ page, api, request }) => {
     const res = await request.get(`${API_ORIGIN}/api/storefront/public-list`).catch(() => null);
-    const slug = res?.ok() ? ((await res.json()) as { slug: string }[])[0]?.slug : undefined;
+    const slug = res?.ok() ? ((await res.json()) as { slug: string }[]).find((s) => !s.slug.startsWith(MERCHANT_SEED_PREFIX))?.slug : undefined;
     test.skip(!slug, 'DB e2e chưa có gian hàng công khai nào');
     api.post('/auth/refresh', reply(401, { message: 'Chưa đăng nhập' }));
     api.get('/config/public', {});
