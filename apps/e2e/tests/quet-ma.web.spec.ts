@@ -53,7 +53,7 @@ test.describe('Web /quet-ma: tích điểm đơn sàn trên web (W44)', () => {
   for (const width of WIDTHS) {
     test(`${width}px khách chưa đăng nhập: một nút chính đăng nhập quay lại /quet-ma giữ utm_source và card, lối phụ mở Mini App`, async ({ page, api }) => {
       mockNoSession(api);
-      mockExternalPoints(api);
+      mockExternalPoints(api, { guestEnabled: false, miniLive: true });
       quietShell(api);
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/quet-ma?utm_source=shopee&card=2611&fbclid=x');
@@ -167,7 +167,7 @@ test.describe('Web /quet-ma: tích điểm đơn sàn trên web (W44)', () => {
 
   test('375px tài khoản chưa có SĐT (W45): nhập số ngay trên màn quét, lưu xong hiện khung quét, không còn ghi chú chờ CSKH đối chiếu (W59)', async ({ page, api }) => {
     await loggedIn(page, api, null);
-    mockExternalPoints(api);
+    mockExternalPoints(api, { miniLive: true });
     quietShell(api);
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/quet-ma');
@@ -270,11 +270,11 @@ test.describe('Web /quet-ma: xác nhận 4 số cuối SĐT người nhận (W46
   };
   const required = (channel: string) => ({
     rejectCode: 'PHONE_CONFIRM_REQUIRED', status: 403, message: 'Cần xác nhận 4 số cuối SĐT người nhận trên đơn sàn để tích điểm đơn này.',
-    extra: { channel, requiredDigits: 4 },
+    extra: { channel, requiredDigits: 10 },
   });
 
   for (const width of WIDTHS) {
-    test(`${width}px Shopee: SĐT lệch thì hộp hỏi 4 số cuối, nhập 8326 thì tích điểm, không lộ số nào của SĐT trên đơn`, async ({ page, api }) => {
+    test(`${width}px Shopee: SĐT lệch thì hộp hỏi đủ 10 số, nhập đủ thì tích điểm, không lộ số nào của SĐT trên đơn`, async ({ page, api }) => {
       await loggedIn(page, api, '0901234567');
       mockExternalPoints(api, { submit: [required('shopee'), CLAIMED_SHOPEE] });
       quietShell(api);
@@ -286,11 +286,11 @@ test.describe('Web /quet-ma: xác nhận 4 số cuối SĐT người nhận (W46
 
       const dialog = page.getByRole('dialog', { name: 'Xác nhận SĐT nhận hàng' });
       await expect(dialog).toBeVisible();
-      const field = dialog.getByLabel('Nhập 4 số cuối SĐT nhận hàng trên đơn Shopee');
+      const field = dialog.getByLabel('Nhập đủ số điện thoại người nhận trên đơn Shopee');
       await expect(field).toBeFocused();
       await expect(field).toHaveAttribute('inputmode', 'numeric');
       await expect(field).toHaveAttribute('pattern', '[0-9]*');
-      await expect(field).toHaveAttribute('maxlength', '4');
+      await expect(field).toHaveAttribute('maxlength', '10');
       await expect(dialog).toContainText(
         'Đây là số người nhận ghi trên đơn Shopee, có thể khác số tài khoản của bạn.',
       );
@@ -300,13 +300,13 @@ test.describe('Web /quet-ma: xác nhận 4 số cuối SĐT người nhận (W46
       await noHorizontalScroll(page);
       await shot(page, `web${width}-quet-ma-phone-confirm`);
 
-      await field.fill('8326');
+      await field.fill('0912348326');
       await dialog.getByRole('button', { name: 'Xác nhận & Tích điểm' }).click();
       await expect(dialog).toHaveCount(0);
       await expect(page.getByTestId('claim-result')).toContainText('1.250 Điểm Xanh đang chờ cộng');
       expect(api.callsTo('POST', '/me/external-points/claims').map((c) => c.body)).toEqual([
         { code: 'SPXVN0123456789', via: 'typed' },
-        { code: 'SPXVN0123456789', via: 'typed', recipientPhoneLast4: '8326' },
+        { code: 'SPXVN0123456789', via: 'typed', recipientPhone: '0912348326' },
       ]);
       await shot(page, `web${width}-quet-ma-phone-confirmed`);
     });
@@ -317,10 +317,10 @@ test.describe('Web /quet-ma: xác nhận 4 số cuối SĐT người nhận (W46
     mockExternalPoints(api, {
       submit: [
         required('lazada'),
-        { rejectCode: 'PHONE_CONFIRM_WRONG', status: 403, message: '4 số cuối SĐT người nhận chưa khớp đơn sàn.', extra: { channel: 'lazada', requiredDigits: 4, remainingAttempts: 2 } },
+        { rejectCode: 'PHONE_CONFIRM_WRONG', status: 403, message: '4 số cuối SĐT người nhận chưa khớp đơn sàn.', extra: { channel: 'lazada', requiredDigits: 10, remainingAttempts: 2 } },
         {
           rejectCode: 'PHONE_CONFIRM_LOCKED', status: 429, message: 'Bạn đã nhập sai 4 số cuối SĐT người nhận 3 lần.',
-          extra: { channel: 'lazada', requiredDigits: 4, remainingAttempts: 0 },
+          extra: { channel: 'lazada', requiredDigits: 10, remainingAttempts: 0 },
         },
       ],
     });
@@ -331,18 +331,18 @@ test.describe('Web /quet-ma: xác nhận 4 số cuối SĐT người nhận (W46
     await page.getByLabel('Hoặc nhập mã vận đơn').fill('LZDVN0123456789');
     await page.getByRole('button', { name: 'Tích điểm', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Xác nhận SĐT nhận hàng' });
-    const field = dialog.getByLabel('Nhập 4 số cuối SĐT nhận hàng trên đơn Lazada');
-    await field.fill('9921');
+    const field = dialog.getByLabel('Nhập đủ số điện thoại người nhận trên đơn Lazada');
+    await field.fill('0909999921');
     await dialog.getByRole('button', { name: 'Xác nhận & Tích điểm' }).click();
     await expect(dialog.getByRole('alert')).toHaveText(
-      'Số điện thoại nhận hàng chưa khớp — kiểm tra lại 4 số cuối trên phiếu giao hàng rồi thử lại (còn 2 lượt).',
+      'Số điện thoại chưa khớp đơn. Bạn xem lại số người nhận trên phiếu giao hàng (còn 2 lượt).',
     );
-    await expect(dialog.getByRole('link', { name: 'Nhắn CSKH Tubu' })).toHaveAttribute('href', /zalo\.me\//);
+    await expect(dialog.getByRole('link', { name: 'Nhắn Tubu Tree' })).toHaveAttribute('href', /zalo\.me\//);
     await expect(field).toHaveValue('');
     await shot(page, 'web375-quet-ma-phone-wrong');
-    await field.fill('1111');
+    await field.fill('0901111111');
     await dialog.getByRole('button', { name: 'Xác nhận & Tích điểm' }).click();
-    await expect(dialog.getByRole('alert')).toHaveText('Bạn đã nhập sai 3 lần. Thử lại đơn này sau 24 giờ hoặc nhắn CSKH.');
+    await expect(dialog.getByRole('alert')).toHaveText('Bạn đã nhập sai 3 lần. Thử lại đơn này sau 24 giờ hoặc nhắn Tubu Tree.');
     await expect(field).toBeDisabled();
     await expect(dialog.getByRole('button', { name: 'Xác nhận & Tích điểm' })).toBeDisabled();
     await shot(page, 'web375-quet-ma-phone-locked');
@@ -387,10 +387,10 @@ test.describe('Web /quet-ma: sai 4 số cuối không tạo dòng "Đang kiểm 
   };
   const required = {
     rejectCode: 'PHONE_CONFIRM_REQUIRED', status: 403, message: 'Cần xác nhận 4 số cuối SĐT người nhận trên đơn sàn để tích điểm đơn này.',
-    extra: { channel: 'lazada', requiredDigits: 4 },
+    extra: { channel: 'lazada', requiredDigits: 10 },
   };
   const wrong = (remainingAttempts: number) => ({
-    rejectCode: 'PHONE_CONFIRM_WRONG', status: 403, message: WRONG_MESSAGE, extra: { channel: 'lazada', requiredDigits: 4, remainingAttempts },
+    rejectCode: 'PHONE_CONFIRM_WRONG', status: 403, message: WRONG_MESSAGE, extra: { channel: 'lazada', requiredDigits: 10, remainingAttempts },
   });
 
   for (const width of [360, 375, 1280] as const) {
@@ -406,11 +406,11 @@ test.describe('Web /quet-ma: sai 4 số cuối không tạo dòng "Đang kiểm 
       await page.getByLabel('Hoặc nhập mã vận đơn').fill('LZDVN0123456789');
       await page.getByRole('button', { name: 'Tích điểm', exact: true }).click();
       const dialog = page.getByRole('dialog', { name: 'Xác nhận SĐT nhận hàng' });
-      const field = dialog.getByLabel('Nhập 4 số cuối SĐT nhận hàng trên đơn Lazada');
-      await field.fill('9921');
+      const field = dialog.getByLabel('Nhập đủ số điện thoại người nhận trên đơn Lazada');
+      await field.fill('0909999921');
       await dialog.getByRole('button', { name: 'Xác nhận & Tích điểm' }).click();
       await expect(dialog.getByRole('alert')).toHaveText(
-        'Số điện thoại nhận hàng chưa khớp — kiểm tra lại 4 số cuối trên phiếu giao hàng rồi thử lại (còn 2 lượt).',
+        'Số điện thoại chưa khớp đơn. Bạn xem lại số người nhận trên phiếu giao hàng (còn 2 lượt).',
       );
       await shot(page, `web${width}-w59-quet-ma-wrong`);
 
@@ -428,10 +428,10 @@ test.describe('Web /quet-ma: sai 4 số cuối không tạo dòng "Đang kiểm 
 
       await row.click();
       await expect(dialog).toBeVisible();
-      await field.fill('1111');
+      await field.fill('0901111111');
       await dialog.getByRole('button', { name: 'Xác nhận & Tích điểm' }).click();
       await expect(dialog.getByRole('alert')).toHaveText(
-        'Số điện thoại nhận hàng chưa khớp — kiểm tra lại 4 số cuối trên phiếu giao hàng rồi thử lại (còn 1 lượt).',
+        'Số điện thoại chưa khớp đơn. Bạn xem lại số người nhận trên phiếu giao hàng (còn 1 lượt).',
       );
       claims = {
         data: [
@@ -443,15 +443,15 @@ test.describe('Web /quet-ma: sai 4 số cuối không tạo dòng "Đang kiểm 
         meta: { page: 1, limit: 10, total: 1 },
         searching: [],
       };
-      await field.fill('8326');
+      await field.fill('0912348326');
       await dialog.getByRole('button', { name: 'Xác nhận & Tích điểm' }).click();
       await expect(dialog).toHaveCount(0);
       await expect(page.getByTestId('claim-retry-done')).toContainText('Đã ghi nhận đơn Lazada LZD***789');
       await expect(page.getByTestId('claim-retry-done')).toContainText('640');
       await expect(page.getByTestId('claim-needs-phone-row')).toHaveCount(0);
       expect(api.callsTo('POST', '/me/external-points/claims/phone-retry').map((c) => c.body)).toEqual([
-        { attemptId: 'att-1', recipientPhoneLast4: '1111' },
-        { attemptId: 'att-1', recipientPhoneLast4: '8326' },
+        { attemptId: 'att-1', recipientPhoneLast4: '0901111111' },
+        { attemptId: 'att-1', recipientPhoneLast4: '0912348326' },
       ]);
       await noHorizontalScroll(page);
       await shot(page, `web${width}-w59-quet-ma-retry-done`);

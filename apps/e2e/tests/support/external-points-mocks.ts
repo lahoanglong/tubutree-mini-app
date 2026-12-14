@@ -25,15 +25,17 @@ type SubmitMock = SubmitExternalClaimResponse | ExternalClaimRejectMock;
  */
 export function mockExternalPoints(
   api: MockApi,
-  opts: { enabled?: boolean; claims?: MyExternalClaimsResponse; submit?: SubmitMock | readonly SubmitMock[]; retry?: SubmitMock | readonly SubmitMock[] } = {},
+  opts: { enabled?: boolean; guestEnabled?: boolean; miniLive?: boolean; claims?: MyExternalClaimsResponse; submit?: SubmitMock | readonly SubmitMock[]; retry?: SubmitMock | readonly SubmitMock[] } = {},
 ) {
   api.get(
     '/config/public',
     publicConfig({
+      ...(opts.miniLive !== undefined ? { miniappLiveEnabled: opts.miniLive } : {}),
       loyalty: {
         earnPct: 2,
         marketplaceEarnPct: 1,
         marketplaceClaimEnabled: opts.enabled ?? true,
+        ...(opts.guestEnabled !== undefined ? { marketplaceClaimGuestEnabled: opts.guestEnabled } : {}),
         vndPerPoint: 50,
         vndPerPointRedeem: 1,
         maxRedeemPct: 0.2,
