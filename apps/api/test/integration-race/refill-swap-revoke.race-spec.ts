@@ -174,6 +174,38 @@ describe('Thưởng Refill: chọn đơn và thu hồi khi trả chai (real Post
     expect(await balance(s.user.id)).toBe(1000);
   });
 
+  const rewardedAt = async (userId: string) => (await ledger(userId, 'REFILL_SWAP'))[0]!.createdAt;
+  const historyAt = (orderId: string, at: Date) =>
+    prisma.$transaction([
+      prisma.order.update({ where: { id: orderId }, data: { status: 'RETURNED', reversalEffectsAt: new Date() } }),
+      prisma.orderStatusHistory.create({ data: { orderId, fromStatus: 'DELIVERED', toStatus: 'RETURNED', actorType: 'PANCAKE', createdAt: at } }),
+    ]);
+
+  it('Q-T59 lệch commit: dòng lịch sử RETURNED mang giờ SỚM hơn dòng thưởng vài phút (lượt thưởng đã đọc dữ liệu cũ): vẫn thu hồi', async () => {
+    const s = await scenario(1);
+    await run();
+    await historyAt(s.o0.id, new Date((await rewardedAt(s.user.id)).getTime() - 2 * 60_000));
+    expect(await run()).toMatchObject({ revoked: 1 });
+    expect(await balance(s.user.id)).toBe(0);
+  });
+
+  it('Q-T59 lệch commit: yêu cầu trả đã duyệt tạo sớm hơn dòng thưởng vài phút: vẫn thu hồi', async () => {
+    const s = await scenario(1);
+    await run();
+    const at = new Date((await rewardedAt(s.user.id)).getTime() - 2 * 60_000);
+    await prisma.returnRequest.create({ data: { orderId: s.o0.id, userId: s.user.id, reason: 'IT', status: 'APPROVED', createdAt: at, items: { create: [{ orderItemId: s.bottleItem.id, quantity: 1 }] } } });
+    expect(await run()).toMatchObject({ revoked: 1 });
+    expect(await balance(s.user.id)).toBe(0);
+  });
+
+  it('Q-T59: sự kiện trả hàng cách dòng thưởng quá đệm (30 phút trước) không phải đọc dữ liệu cũ: giữ thưởng', async () => {
+    const s = await scenario(1);
+    await run();
+    await historyAt(s.o0.id, new Date((await rewardedAt(s.user.id)).getTime() - 30 * 60_000));
+    expect(await run()).toMatchObject({ revoked: 0 });
+    expect(await balance(s.user.id)).toBe(1000);
+  });
+
   it('yêu cầu trả mới gửi (REQUESTED) hoặc bị từ chối (REJECTED) sau khi thưởng: không thu hồi; sau đó duyệt thì thu', async () => {
     const s = await scenario(1);
     await run();

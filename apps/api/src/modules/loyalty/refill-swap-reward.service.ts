@@ -20,6 +20,7 @@ import {
   REFILL_SWAP_REF_TYPE,
   REFILL_SWAP_REVERSED_REASON,
   REFILL_SWAP_REVERSED_REF_TYPE,
+  REFILL_SWAP_STALE_READ_MARGIN_SECONDS,
   decideRefillSwap,
   type RefillSwapDecision,
   refillSwapPoints,
@@ -239,14 +240,14 @@ export class RefillSwapRewardService {
          AND (
            EXISTS (
              SELECT 1 FROM return_request_items rri
-             JOIN return_requests rr ON rr.id = rri."returnRequestId" AND rr.status::text = 'APPROVED' AND rr."createdAt" > pt."createdAt"
+             JOIN return_requests rr ON rr.id = rri."returnRequestId" AND rr.status::text = 'APPROVED' AND rr."createdAt" > pt."createdAt" - ${REFILL_SWAP_STALE_READ_MARGIN_SECONDS}::int * interval '1 second'
              JOIN order_items oi2 ON oi2.id = rri."orderItemId"
              JOIN orders o2 ON o2.id = oi2."orderId"
             WHERE o2."userId" = pt."userId" AND o2."createdAt" <= o."createdAt")
            OR EXISTS (
              SELECT 1 FROM order_status_history h2
                JOIN orders o3 ON o3.id = h2."orderId"
-              WHERE o3."userId" = pt."userId" AND o3."createdAt" <= o."createdAt" AND h2."toStatus" = 'RETURNED' AND h2."fromStatus" <> 'RETURNED' AND h2."createdAt" > pt."createdAt"))
+              WHERE o3."userId" = pt."userId" AND o3."createdAt" <= o."createdAt" AND h2."toStatus" = 'RETURNED' AND h2."fromStatus" <> 'RETURNED' AND h2."createdAt" > pt."createdAt" - ${REFILL_SWAP_STALE_READ_MARGIN_SECONDS}::int * interval '1 second'))
        ORDER BY pt."createdAt" ASC
        LIMIT ${REFILL_SWAP_BATCH}`;
     for (const r of rewards) {
@@ -274,8 +275,9 @@ export class RefillSwapRewardService {
   }
 
   private async revokeOne(r: RewardRow, pairs: ReadonlyMap<string, string>): Promise<'REVOKED' | 'KEPT'> {
-    // Điều kiện lúc thưởng: chỉ yêu cầu trả tạo trước dòng thưởng (đổi bảng ghép cặp hay yêu cầu trả đến sau không làm "lúc thưởng" sai đi).
-    const then = await this.decisionAt(r, pairs, { statuses: ['REQUESTED', 'APPROVED'], createdBefore: r.rewardedAt, orderReturnedBy: r.rewardedAt }, REVOKE_ORDER_STATUSES);
+    const seenByReward = new Date(r.rewardedAt.getTime() - REFILL_SWAP_STALE_READ_MARGIN_SECONDS * 1000);
+    // Điều kiện lúc thưởng: chỉ yêu cầu trả tạo trước dòng thưởng (lùi theo đệm lệch commit) (đổi bảng ghép cặp hay yêu cầu trả đến sau không làm "lúc thưởng" sai đi).
+    const then = await this.decisionAt(r, pairs, { statuses: ['REQUESTED', 'APPROVED'], createdBefore: seenByReward, orderReturnedBy: seenByReward }, REVOKE_ORDER_STATUSES);
     if (then !== 'REWARD') return 'KEPT';
     if ((await this.decisionAt(r, pairs, REVOKE_RETURNS, REVOKE_ORDER_STATUSES)) === 'REWARD') return 'KEPT';
 

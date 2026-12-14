@@ -24,6 +24,12 @@ export const REFILL_SWAP_WINDOW_DAYS = 14;
 export const REFILL_SWAP_USER_CAP = 3;
 export const REFILL_SWAP_USER_CAP_DAYS = 30;
 export const REFILL_SWAP_BATCH = 200;
+/**
+ * Đệm cho lệch commit: lượt thưởng đọc dữ liệu cũ khi một giao dịch trả hàng/đổi trạng thái đã ghi dòng nhưng chưa commit (dòng mang giờ lúc ghi, sớm hơn giờ dòng thưởng).
+ * Yêu cầu trả hoặc dòng lịch sử RETURNED trong khoảng này TRƯỚC dòng thưởng vẫn coi là đến SAU thưởng khi quét thu hồi. Dòng thưởng chỉ có thể phát khi đơn còn DELIVERED
+ * và chưa có yêu cầu trả đang mở, nên một sự kiện sát trước lúc thưởng chắc chắn là đọc dữ liệu cũ.
+ */
+export const REFILL_SWAP_STALE_READ_MARGIN_SECONDS = 600;
 
 const DAY_MS = 864e5;
 

@@ -18,6 +18,18 @@ const realConfig = (flags: Record<string, unknown>) => ({
 });
 const REAL_USER = { phone: '0900000001', zaloId: '123456789012', phoneVerifiedAt: null, isBlocked: false };
 
+/** Lời gọi $queryRaw thứ `nth` có câu SQL khớp `re` (dò theo nội dung, không theo số thứ tự lần gọi nên đổi thứ tự truy vấn không làm gãy test). */
+const sqlText = (call: readonly unknown[]): string => (call[0] as readonly string[]).join('?').replace(/\s+/g, ' ');
+const queryCall = (mock: { mock: { calls: unknown[][] } }, re: RegExp, nth = 0): unknown[] => {
+  const hit = mock.mock.calls.filter((c) => re.test(sqlText(c)));
+  if (hit.length <= nth) throw new Error(`không có truy vấn khớp ${re} (lần ${nth})`);
+  return hit[nth]!;
+};
+const OWNED_RE = /SELECT DISTINCT v\."productId" AS id/;
+const CANDIDATE_RE = /SELECT o\.id, o\."userId", o\."createdAt"/;
+const REWARDS_RE = /SELECT pt\."userId", pt\.delta/;
+const LINES_RE = /AS "orderReturned"/;
+
 function setup(o: { flags?: Record<string, unknown>; orders?: unknown[]; items?: unknown[]; owned?: unknown[]; returned?: unknown[]; capCount?: number; user?: unknown; applied?: boolean } = {}) {
   const flags: Record<string, unknown> = { 'loyalty.refill_swap_points_enabled': true, 'loyalty.refill_swap_points': 1500, ...o.flags };
   const tx = {
@@ -112,14 +124,15 @@ describe('RefillSwapRewardService', () => {
       const t = setup();
       await t.svc.rewardDue(NOW);
       const calls = t.prisma.$queryRaw.mock.calls as unknown[][];
-      const candidate = sqlOf(calls[0]!);
-      const owned = sqlOf(calls[2]!);
+      const candidate = sqlOf(queryCall(t.prisma.$queryRaw, CANDIDATE_RE));
+      const ownedCall = queryCall(t.prisma.$queryRaw, OWNED_RE);
+      const owned = sqlOf(ownedCall);
       expect(candidate).toMatch(CLAUSE);
       expect(candidate.match(CLAUSE)![1]).toBe('oi0');
       expect(owned).toMatch(CLAUSE);
       expect(owned.match(CLAUSE)![1]).toBe('oi');
-      expect(calls[2]).toContainEqual(['REQUESTED', 'APPROVED']);
-      expect(calls[2]).toContainEqual(['DELIVERED']);
+      expect(ownedCall).toContainEqual(['REQUESTED', 'APPROVED']);
+      expect(ownedCall).toContainEqual(['DELIVERED']);
     });
 
     it('chai duy nhất của khách đã trả (truy vấn trả rỗng): không thưởng, không đụng số dư', async () => {
@@ -241,7 +254,7 @@ describe('RefillSwapRewardService', () => {
     it('truy vấn chai đã nhận so số lượng đã trả với số lượng dòng (yêu cầu chờ và đã duyệt đều tính lúc xét thưởng)', async () => {
       const t = setup();
       await t.svc.rewardDue(NOW);
-      const owned = t.prisma.$queryRaw.mock.calls[2] as unknown[];
+      const owned = queryCall(t.prisma.$queryRaw, OWNED_RE);
       expect((owned[0] as readonly string[]).join('?').replace(/\s+/g, ' ')).toMatch(/oi\.quantity > COALESCE\(\(SELECT SUM\(rri\.quantity\)/);
       expect(owned).toContainEqual(['REQUESTED', 'APPROVED']);
     });
@@ -336,24 +349,25 @@ describe('RefillSwapRewardService', () => {
     it('lúc thưởng nhận cả đơn chai DELIVERED lẫn RETURNED (trả cả đơn chuyển đơn sang RETURNED); lúc hiện tại chỉ tính yêu cầu ĐÃ DUYỆT', async () => {
       const t = revokeSetup({});
       await t.svc.rewardDue(NOW);
-      const calls = t.prisma.$queryRaw.mock.calls as unknown[][];
-      const ownedThen = calls[3]!;
-      const ownedNow = calls[5]!;
+      const ownedThen = queryCall(t.prisma.$queryRaw, OWNED_RE, 0);
+      const ownedNow = queryCall(t.prisma.$queryRaw, OWNED_RE, 1);
       expect(ownedThen).toContainEqual(['DELIVERED', 'RETURNED']);
       expect(ownedThen).toContainEqual(['REQUESTED', 'APPROVED']);
-      expect(ownedThen).toContainEqual(REWARD.rewardedAt);
+      expect(ownedThen).toContainEqual(new Date(REWARD.rewardedAt.getTime() - 600_000));
       expect(ownedNow).toContainEqual(['DELIVERED', 'RETURNED']);
       expect(ownedNow).toContainEqual(['APPROVED']);
-      expect(t.prisma.returnRequestItem.findMany.mock.calls[0]![0].where.returnRequest).toEqual({ status: { in: ['REQUESTED', 'APPROVED'] }, createdAt: { lte: REWARD.rewardedAt } });
+      expect(t.prisma.returnRequestItem.findMany.mock.calls[0]![0].where.returnRequest).toEqual({ status: { in: ['REQUESTED', 'APPROVED'] }, createdAt: { lte: new Date(REWARD.rewardedAt.getTime() - 600_000) } });
       expect(t.prisma.returnRequestItem.findMany.mock.calls[1]![0].where.returnRequest).toEqual({ status: { in: ['APPROVED'] } });
     });
 
     it('truy vấn lọc trước chỉ lấy yêu cầu đã duyệt, tạo sau dòng thưởng, cùng khách; kiểm dòng thu hồi cũng theo khách', async () => {
       const t = revokeSetup({});
       await t.svc.rewardDue(NOW);
-      const sql = ((t.prisma.$queryRaw.mock.calls[1] as unknown[])[0] as readonly string[]).join('?').replace(/\s+/g, ' ');
-      expect(sql).toContain("rr.status::text = 'APPROVED' AND rr.\"createdAt\" > pt.\"createdAt\"");
+      const sql = sqlText(queryCall(t.prisma.$queryRaw, REWARDS_RE));
+      expect(sql).toContain("rr.status::text = 'APPROVED' AND rr.\"createdAt\" > pt.\"createdAt\" - ?::int * interval '1 second'");
       expect(sql).toContain('rv."userId" = pt."userId"');
+      expect(sql).toContain(`h2."createdAt" > pt."createdAt" - ?::int * interval '1 second'`);
+      expect(queryCall(t.prisma.$queryRaw, REWARDS_RE)).toContain(600);
       expect(t.tx.pointsTransaction.count).toHaveBeenCalledWith({ where: { userId: 'u1', refType: 'REFILL_SWAP_REVERSED', refId: 'o1' } });
     });
 
@@ -366,13 +380,16 @@ describe('RefillSwapRewardService', () => {
     it('Q-T58: đơn chuyển RETURNED (lịch sử trạng thái) tính theo mốc: lúc thưởng = thời điểm thưởng, hiện tại = mọi lúc; truy vấn dòng Refill cũng mang mốc', async () => {
       const t = revokeSetup({});
       await t.svc.rewardDue(NOW);
-      const calls = t.prisma.$queryRaw.mock.calls as unknown[][];
-      const sql = (c: unknown[]) => (c[0] as readonly string[]).join('?').replace(/\s+/g, ' ');
-      expect(sql(calls[3]!)).toContain(`h."toStatus" = 'RETURNED' AND h."createdAt" <=`);
-      expect(calls[3]!.filter((v) => v instanceof Date)).toContainEqual(REWARD.rewardedAt);
-      expect(sql(calls[2]!)).toContain('order_status_history');
-      expect(calls[2]!.filter((v) => v instanceof Date)).toContainEqual(REWARD.rewardedAt);
-      expect(calls[5]!.filter((v) => v instanceof Date).some((d) => (d as Date).getUTCFullYear() === 9999)).toBe(true);
+      const ownedThen = queryCall(t.prisma.$queryRaw, OWNED_RE, 0);
+      const ownedNow = queryCall(t.prisma.$queryRaw, OWNED_RE, 1);
+      const linesThen = queryCall(t.prisma.$queryRaw, LINES_RE, 0);
+      const linesNow = queryCall(t.prisma.$queryRaw, LINES_RE, 1);
+      const seen = new Date(REWARD.rewardedAt.getTime() - 600_000);
+      expect(sqlText(ownedThen)).toContain(`h."toStatus" = 'RETURNED' AND h."createdAt" <=`);
+      expect(ownedThen.filter((v) => v instanceof Date)).toContainEqual(seen);
+      expect(sqlText(linesThen)).toContain('order_status_history');
+      expect(linesThen.filter((v) => v instanceof Date)).toContainEqual(seen);
+      for (const c of [ownedNow, linesNow]) expect(c.filter((v) => v instanceof Date).some((d) => (d as Date).getUTCFullYear() === 9999)).toBe(true);
     });
 
     it('Q-T58: đơn Refill đã RETURNED từ trước lúc thưởng (cột orderReturned cả hai mốc): điều kiện lúc thưởng đã sai, không thu', async () => {
