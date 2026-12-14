@@ -13,7 +13,7 @@ export function foodSyncSummary(r: FoodSyncReport): string {
 }
 
 /**
- * Đồng bộ thực đơn Chợ Deli vào khu thực phẩm (cờ food.sync.enabled, chạy tự động 19:40 mỗi ngày). Nút "Xem thử" không ghi gì; "Chạy đồng bộ" ghi thật
+ * Đồng bộ thực đơn Chợ Deli vào khu thực phẩm (cờ food.sync.enabled; chạy tự động 19:40 mỗi ngày khi bật thêm cờ food.sync.schedule_enabled). Nút "Xem thử" không ghi gì; "Chạy đồng bộ" ghi thật
  * và chỉ chạy khi cờ đang bật. Món mới luôn vào trạng thái chờ duyệt, khách chưa thấy.
  */
 export function FoodSyncCard() {
@@ -27,7 +27,7 @@ export function FoodSyncCard() {
   return (
     <section aria-labelledby="food-sync-title" data-food-sync className="rounded-card border border-stone-200 bg-stone-0 p-4">
       <h2 id="food-sync-title" className="font-display text-sm font-semibold text-stone-900">Đồng bộ thực đơn Chợ Deli</h2>
-      <p className="mt-0.5 text-xs text-stone-600">Khu thực phẩm lấy món, ảnh và giá từ Chợ Deli. Tự chạy lúc 19:40 mỗi ngày khi cờ đồng bộ bật.</p>
+      <p className="mt-0.5 text-xs text-stone-600">Khu thực phẩm lấy món, ảnh và giá từ Chợ Deli. Tự chạy lúc 19:40 mỗi ngày khi cả hai cờ đồng bộ (ghi và lịch tự chạy) đang bật.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" disabled={run.isPending} aria-busy={run.isPending} onClick={() => void go(false)} className={BTN_SECONDARY}>
           Xem thử

@@ -4,7 +4,7 @@ import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { ROLES_KEY } from '../../../common/decorators/roles.decorator';
 import { ChodeliClientError } from './chodeli-client';
 import { ChodeliSyncAdminController } from './chodeli-sync-admin.controller';
-import { CHODELI_SYNC_CRON, ChodeliSyncRunner, toReport } from './chodeli-sync.runner';
+import { B2C_MISSING_ALERT_MIN, CHODELI_SYNC_CRON, ChodeliSyncRunner, toReport } from './chodeli-sync.runner';
 import { ChodeliSyncError, type ChodeliSyncSummary } from './chodeli-sync.service';
 
 const summary = (over: Partial<ChodeliSyncSummary['plan']> = {}): ChodeliSyncSummary => ({
@@ -135,6 +135,7 @@ describe('Q-T28: báo admin khi món bị tắt vì giá', () => {
     );
     expect(rep.heldOff).toEqual([{ sku: 'CDL-a', reason: 'PRICE_JUMP_HELD' }, { sku: 'CDL-b', reason: 'PRICE_B2C_MISSING' }]);
     expect(rep.b2cMissing).toBe(1);
+    expect(rep.priceJump).toBe(1);
     expect(rep.haltedReason).toBe('TOO_MANY_DEACTIVATIONS');
   });
 
@@ -183,6 +184,42 @@ describe('Q-T28: báo admin khi món bị tắt vì giá', () => {
     const data = (notify.mock.calls[0] as unknown as [string, string, { summary: string }])[2];
     expect(data.summary).toContain('40');
     expect(data.summary).toContain('giá lẻ');
+  });
+
+  it('Q-T48: dòng giá lệch quá 5 lần bị từ chối (món vẫn bán giá cũ, không tắt) cũng báo admin, tiêu đề không nói "bị tắt"', async () => {
+    process.env.CHODELI_BRANCH_CODE = 'HCM';
+    const { r, notify } = build();
+    jest.spyOn(r, 'run').mockResolvedValue({ ...(base as object), heldOff: [], priceJump: 12 } as never);
+    await r.daily();
+    expect(notify).toHaveBeenCalledTimes(2);
+    const data = (notify.mock.calls[0] as unknown as [string, string, { title: string; summary: string }])[2];
+    expect(data.title).toBe('Thực phẩm: giá từ ERP cần xem');
+    expect(data.summary).toContain('12 dòng feed bị từ chối vì giá lệch');
+    expect(data.summary).toContain('vẫn bán');
+  });
+
+  it('Q-T48: một vài dòng thiếu giá lẻ (dưới ngưỡng, ví dụ 1 món mới chưa có giá) không gây tin mỗi ngày', async () => {
+    process.env.CHODELI_BRANCH_CODE = 'HCM';
+    for (const n of [1, B2C_MISSING_ALERT_MIN - 1]) {
+      const { r, notify } = build();
+      jest.spyOn(r, 'run').mockResolvedValue({ ...(base as object), heldOff: [], b2cMissing: n } as never);
+      await r.daily();
+      expect(notify).not.toHaveBeenCalled();
+    }
+    const { r, notify } = build();
+    jest.spyOn(r, 'run').mockResolvedValue({ ...(base as object), heldOff: [], b2cMissing: B2C_MISSING_ALERT_MIN } as never);
+    await r.daily();
+    expect(notify).toHaveBeenCalledTimes(2);
+  });
+
+  it('Q-T48: câu dừng lượt không nói "các món còn bán giá cũ" (lý do dừng có thể chỉ là món rời thực đơn)', async () => {
+    process.env.CHODELI_BRANCH_CODE = 'HCM';
+    const { r, notify } = build();
+    jest.spyOn(r, 'run').mockResolvedValue({ ...(base as object), written: { created: 0, updated: 0, deactivated: 0 }, haltedReason: 'TOO_MANY_DEACTIVATIONS', heldOff: [] } as never);
+    await r.daily();
+    const data = (notify.mock.calls[0] as unknown as [string, string, { summary: string }])[2];
+    expect(data.summary).not.toContain('giá cũ');
+    expect(data.summary).toContain('món rời thực đơn vẫn đang bán');
   });
 
   it('Q-T33: lượt dừng vì feed rỗng hoặc dòng không nhận dạng được cũng báo (trước đây im)', async () => {
