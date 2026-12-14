@@ -12,6 +12,9 @@ export const REFILL_SWAP_MAX_POINTS = 20_000;
 /** Ledger: `reason` và `refType` của dòng thưởng (refId = id đơn, có partial unique index). */
 export const REFILL_SWAP_REASON = 'REFILL_SWAP';
 export const REFILL_SWAP_REF_TYPE = 'REFILL_SWAP';
+/** Dòng thu hồi thưởng khi chai (hoặc gói Refill) bị trả sau khi đã thưởng: refType riêng, refId = id đơn đã thưởng, reason `REFILL_SWAP_REVERSED:<mã đơn>`. */
+export const REFILL_SWAP_REVERSED_REF_TYPE = 'REFILL_SWAP_REVERSED';
+export const REFILL_SWAP_REVERSED_REASON = 'REFILL_SWAP_REVERSED';
 
 /** Chờ chừng này ngày sau khi giao: đơn trả hàng thường phát sinh trong những ngày đầu, thưởng không phát cho đơn sắp trả. */
 export const REFILL_SWAP_HOLD_DAYS = 3;

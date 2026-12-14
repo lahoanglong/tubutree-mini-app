@@ -19,6 +19,7 @@ import {
 import { FIRST_ORDER_REFEREE_PREFIX, FIRST_ORDER_REFERRER_PREFIX, FIRST_ORDER_REVOKE_PREFIX } from '../referral/first-order-reasons';
 import { TrackCron } from '../../common/cron-run/track-cron';
 import { CTV_MILESTONE_REF_TYPE, CTV_MILESTONE_REVOKE_REF_TYPE, ctvMilestoneLotKey } from '../affiliate/ctv-milestone-ref';
+import { REFILL_SWAP_REF_TYPE, REFILL_SWAP_REVERSED_REF_TYPE } from './refill-swap-reward.rules';
 import { EXPIRING_POINTS_LOTS, POINTS_LOT_BALANCE_COLUMN, type ExpiringPointsLot } from './points-lot-columns';
 
 const DAY = 864e5;
@@ -205,6 +206,13 @@ const REFERRAL_FIRST_ORDER_RULE: ReversalRule = {
   },
 };
 
+/** Thưởng Refill (refType REFILL_SWAP) và dòng thu hồi khi khách trả chai sau đó (refType REFILL_SWAP_REVERSED): cùng refId = id đơn đã thưởng. */
+export const refillSwapLotKey = (orderId: string): string => `REFILL_SWAP:${orderId}`;
+const REFILL_SWAP_RULE: ReversalRule = {
+  lotKey: (t) => (t.refType === REFILL_SWAP_REF_TYPE && t.refId ? refillSwapLotKey(t.refId) : null),
+  reversedLotKey: (t) => (t.refType === REFILL_SWAP_REVERSED_REF_TYPE && t.refId ? refillSwapLotKey(t.refId) : null),
+};
+
 const REVERSAL_RULES: readonly ReversalRule[] = [
   ORDER_RULE,
   ORDER_PARTIAL_RETURN_RULE,
@@ -215,6 +223,7 @@ const REVERSAL_RULES: readonly ReversalRule[] = [
   EXTERNAL_RULE,
   RECYCLE_RULE,
   CTV_MILESTONE_RULE,
+  REFILL_SWAP_RULE,
 ];
 
 function firstKey(t: PointExpiryTxn, pick: (rule: ReversalRule) => (t: PointExpiryTxn) => string | null): string | null {

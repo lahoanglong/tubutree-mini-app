@@ -31,7 +31,12 @@ export interface ChodeliSyncReport {
   heldOff?: { sku: string; reason: string }[];
   /** Số dòng feed bị từ chối vì thiếu giá lẻ khi feed đã có `priceB2c`: feed null hàng loạt thì không món nào bán được, phải có người biết. */
   b2cMissing?: number;
+  /** Số dòng feed bị từ chối vì giá lệch quá tỉ lệ trần (nghi đổi đơn vị): món giữ giá cũ và vẫn bán, nên phải có người biết. */
+  priceJump?: number;
 }
+
+/** Từ chừng này dòng thiếu giá lẻ trở lên mới báo admin: một món mới chưa có giá lẻ không được gây một tin mỗi ngày. */
+export const B2C_MISSING_ALERT_MIN = 5;
 
 export function toReport(s: ChodeliSyncSummary): ChodeliSyncReport {
   const p = s.plan;
@@ -46,6 +51,7 @@ export function toReport(s: ChodeliSyncSummary): ChodeliSyncReport {
     reject: p.reject.slice(0, LIST_CAP).map((r) => ({ id: r.externalId, reason: r.reason })),
     heldOff: p.heldOff.slice(0, LIST_CAP),
     b2cMissing: p.reject.filter((r) => r.reason === 'PRICE_B2C_MISSING').length,
+    priceJump: p.reject.filter((r) => r.reason === 'PRICE_JUMP').length,
   };
 }
 
@@ -93,18 +99,20 @@ export class ChodeliSyncRunner {
   /** Báo hộp thư admin (một lần mỗi ngày) khi lượt này có món bị tắt/giữ vì giá, lượt bị dừng, hoặc feed thiếu giá lẻ hàng loạt. Không báo được thì chỉ ghi log, không làm hỏng lượt đã ghi. */
   private async alertHeldOff(r: ChodeliSyncReport): Promise<void> {
     const held = r.heldOff ?? [];
-    const b2cMissing = r.b2cMissing ?? 0;
-    if (r.mode !== 'apply' || (held.length === 0 && b2cMissing === 0 && !r.haltedReason)) return;
+    const b2cMissing = (r.b2cMissing ?? 0) >= B2C_MISSING_ALERT_MIN ? (r.b2cMissing ?? 0) : 0;
+    const priceJump = r.priceJump ?? 0;
+    if (r.mode !== 'apply' || (held.length === 0 && b2cMissing === 0 && priceJump === 0 && !r.haltedReason)) return;
     try {
       const stopped = r.haltedReason !== null;
-      const title = stopped ? 'Thực phẩm: đồng bộ dừng, chưa tắt món nào' : 'Thực phẩm: món bị tắt vì giá';
+      const title = stopped ? 'Thực phẩm: đồng bộ dừng, chưa tắt món nào' : held.length > 0 ? 'Thực phẩm: món bị tắt vì giá' : 'Thực phẩm: giá từ ERP cần xem';
       const skus = held.slice(0, 3).map((h) => h.sku.replace(/^CDL-/, '')).join(', ');
       const parts: string[] = [];
-      if (r.haltedReason === 'TOO_MANY_DEACTIVATIONS') parts.push('quá nhiều món cần tắt cùng lúc nên dừng lượt, các món còn bán giá cũ');
+      if (r.haltedReason === 'TOO_MANY_DEACTIVATIONS') parts.push('quá nhiều món cần tắt nên dừng lượt');
       else if (r.haltedReason === 'EMPTY_FEED') parts.push('thực đơn ERP trống nên dừng lượt');
       else if (r.haltedReason === 'UNIDENTIFIED_ROWS') parts.push('feed có dòng không nhận dạng được nên dừng lượt');
       if (held.length > 0) parts.push(`${held.length} món (${skus}${held.length > 3 ? '…' : ''}) giá ERP tăng quá ngưỡng hoặc thiếu giá lẻ`);
       if (b2cMissing > 0) parts.push(`${b2cMissing} dòng feed thiếu giá lẻ`);
+      if (priceJump > 0) parts.push(`${priceJump} dòng feed bị từ chối vì giá lệch quá 5 lần (nghi đổi đơn vị), món giữ giá cũ và vẫn bán`);
       const summary = opsAlertLine({
         name: title,
         detail: parts.join('; '),
@@ -113,7 +121,7 @@ export class ChodeliSyncRunner {
       });
       await notifyAdmins(
         { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
-        { template: 'OPS_HEALTH_ALERT', subject: stopped ? 'đồng bộ thực phẩm dừng' : 'món thực phẩm bị tắt vì giá', dedupeKey: `food-sync-held:${vnDateKey()}`, data: () => ({ title, summary }) },
+        { template: 'OPS_HEALTH_ALERT', subject: stopped ? 'đồng bộ thực phẩm dừng' : held.length > 0 ? 'món thực phẩm bị tắt vì giá' : 'giá thực phẩm từ ERP cần xem', dedupeKey: `food-sync-held:${vnDateKey()}`, data: () => ({ title, summary }) },
       );
     } catch (err) {
       this.logger.warn(`Không báo được admin về món bị tắt vì giá: ${safeErrorText(err)}`);

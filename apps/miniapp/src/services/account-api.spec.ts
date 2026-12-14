@@ -56,6 +56,7 @@ describe('pointsReasonLabel', () => {
     ['GAME_BUY_TREE:TUBU-ABC', 'Góp quỹ trồng cây'],
     // R5-ADMIN-4: cùng bảng nhãn với màn quản trị (apps/web ledger-labels.ts) cho các mã API ghi mà trước đây rơi về nhãn chung hoặc nhãn sai.
     ['RETURN_REVERSED:TUBU2026101538731', 'Thu hồi điểm của đơn trả hàng'],
+    ['REFILL_SWAP_REVERSED:TUBU2026101538731', 'Thu hồi điểm của đơn trả hàng'],
     ['RETURN_REFUND_POINTS:TUBU2026101538731', 'Hoàn lại điểm đã dùng (trả hàng)'],
     ['RETURN_REFUND_CONVERTED:TUBU2026101538731', 'Hoàn lại điểm đã dùng (trả hàng)'],
     ['RETURN_REFUND_MARKETPLACE:TUBU2026101538731', 'Hoàn lại điểm đã dùng (trả hàng)'],

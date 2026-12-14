@@ -41,6 +41,7 @@ const API_REASONS: ReadonlyArray<readonly [reason: string, label: string, detail
   ['ORDER_REDEEM_MARKETPLACE:TUBU2026101546241', 'Dùng điểm khi thanh toán', 'Dùng điểm khi thanh toán · TUBU2026101546241'],
   ['ORDER_REFUND_MARKETPLACE:TUBU2026101546241', 'Hoàn điểm đơn huỷ/trả', 'Hoàn điểm đơn huỷ/trả · TUBU2026101546241'],
   ['RETURN_REVERSED:TUBU2026101538731', 'Thu hồi điểm của đơn trả hàng', 'Thu hồi điểm của đơn trả hàng · TUBU2026101538731'],
+  ['REFILL_SWAP_REVERSED:TUBU2026101538731', 'Thu hồi điểm của đơn trả hàng', 'Thu hồi điểm của đơn trả hàng · TUBU2026101538731'],
   ['RETURN_REFUND_POINTS:TUBU2026101538731', 'Hoàn lại điểm đã dùng (trả hàng)', 'Hoàn lại điểm đã dùng (trả hàng) · TUBU2026101538731'],
   ['RETURN_REFUND_CONVERTED:TUBU2026101538731', 'Hoàn lại điểm đã dùng (trả hàng)', 'Hoàn lại điểm đã dùng (trả hàng) · TUBU2026101538731'],
   ['RETURN_REFUND_MARKETPLACE:TUBU2026101538731', 'Hoàn lại điểm đã dùng (trả hàng)', 'Hoàn lại điểm đã dùng (trả hàng) · TUBU2026101538731'],

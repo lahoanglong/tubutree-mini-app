@@ -51,6 +51,7 @@ const POINTS_REASON_RULES: Record<string, ReasonRule> = {
   LOYALTY_REDEEM_VOUCHER: { label: 'Đổi điểm lấy mã giảm giá' },
   DAILY_CHECKIN: { label: 'Điểm danh hằng ngày', ref: 'day' },
   REFILL_SWAP: { label: 'Châm lại bằng gói Refill' },
+  REFILL_SWAP_REVERSED: RETURN_REVERSED_POINTS,
   POS_OFFLINE_ORDER: { label: 'Tích điểm mua tại cửa hàng' },
   POINTS_EXPIRED: { label: 'Điểm hết hạn' },
   XU_TO_POINTS: { label: 'Chuyển từ xu cũ sang Điểm Xanh' },

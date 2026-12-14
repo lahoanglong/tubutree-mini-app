@@ -57,7 +57,7 @@ describe('RefillSwapRewardService', () => {
 
   it('đơn đủ điều kiện: một dòng điểm lô STANDARD, refType REFILL_SWAP, refId = đơn, có hạn', async () => {
     const t = setup();
-    expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0 });
+    expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0, revoked: 0 });
     const data = (t.tx.pointsTransaction.createManyAndReturn.mock.calls[0] as unknown as [{ data: Array<Record<string, unknown>>; skipDuplicates: boolean }])[0];
     expect(data.skipDuplicates).toBe(true);
     expect(data.data[0]).toMatchObject({ userId: 'u1', delta: 1500, lot: 'STANDARD', reason: 'REFILL_SWAP', refType: 'REFILL_SWAP', refId: 'o1' });
@@ -67,24 +67,24 @@ describe('RefillSwapRewardService', () => {
 
   it('đã có dòng thưởng (hai instance chạy cùng lúc, unique index chặn): không cộng số dư', async () => {
     const t = setup({ applied: false });
-    expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0 });
+    expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0, revoked: 0 });
     expect(t.tx.user.update).not.toHaveBeenCalled();
   });
 
   it('khách chưa nhận chai ghép cặp trước đó: không thưởng', async () => {
     const t = setup({ owned: [] });
-    expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0 });
+    expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0, revoked: 0 });
     expect(t.tx.pointsTransaction.createManyAndReturn).not.toHaveBeenCalled();
   });
 
   it('gói Refill trong đơn đã trả: không thưởng', async () => {
-    const t = setup({ returned: [{ orderItemId: 'oi1' }] });
-    expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0 });
+    const t = setup({ returned: [{ orderItemId: 'oi1', quantity: 1 }] });
+    expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0, revoked: 0 });
   });
 
   describe('chai đã trả hoặc đang xin trả không tính là chai khách đang có', () => {
     const sqlOf = (call: unknown[]): string => (call[0] as readonly string[]).join('?').replace(/\s+/g, ' ');
-    const CLAUSE = /NOT EXISTS \(SELECT 1 FROM return_request_items rri JOIN return_requests rr ON rr\.id = rri\."returnRequestId" WHERE rri\."orderItemId" = (oi0?)\.id AND rr\.status::text <> 'REJECTED'\)/;
+    const CLAUSE = /(oi0?)\.quantity > COALESCE\(\(SELECT SUM\(rri\.quantity\) FROM return_request_items rri JOIN return_requests rr ON rr\.id = rri\."returnRequestId" WHERE rri\."orderItemId" = \1\.id AND rr\.status::text (<> 'REJECTED'|= ANY\(\?\) AND rr\."createdAt" <= \?)\), 0\)/;
 
     it('cả truy vấn chọn đơn lẫn truy vấn "chai đã nhận" loại dòng chai có yêu cầu trả không ở trạng thái REJECTED', async () => {
       const t = setup();
@@ -96,29 +96,31 @@ describe('RefillSwapRewardService', () => {
       expect(candidate.match(CLAUSE)![1]).toBe('oi0');
       expect(owned).toMatch(CLAUSE);
       expect(owned.match(CLAUSE)![1]).toBe('oi');
+      expect(calls[2]).toContainEqual(['REQUESTED', 'APPROVED']);
+      expect(calls[2]).toContainEqual(['DELIVERED']);
     });
 
     it('chai duy nhất của khách đã trả (truy vấn trả rỗng): không thưởng, không đụng số dư', async () => {
       const t = setup({ owned: [] });
-      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0 });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0, revoked: 0 });
       expect(t.tx.user.update).not.toHaveBeenCalled();
     });
 
     it('trả bị từ chối: chai vẫn tính, vẫn thưởng (truy vấn trả về chai)', async () => {
       const t = setup({ owned: [{ id: 'b1' }] });
-      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0 });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0, revoked: 0 });
     });
   });
 
   it('chạm trần 3 lần trong 30 ngày: không thưởng', async () => {
     const t = setup({ capCount: 3 });
-    expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0 });
+    expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0, revoked: 0 });
   });
 
   it('tài khoản khách vãng lai hay bị khoá: không thưởng', async () => {
     for (const user of [null, { ...REAL_USER, isBlocked: true }, { phone: null, zaloId: 'guest_abc', phoneVerifiedAt: null, isBlocked: false }]) {
       const t = setup({ user });
-      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0 });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0, revoked: 0 });
       expect(t.prisma.$transaction).not.toHaveBeenCalled();
     }
   });
@@ -126,7 +128,7 @@ describe('RefillSwapRewardService', () => {
   it('một đơn lỗi không làm hỏng cả lượt: đếm failed, không ném', async () => {
     const t = setup();
     t.prisma.$transaction.mockRejectedValueOnce(new Error('db down'));
-    expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 0, failed: 1 });
+    expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 0, failed: 1, revoked: 0 });
   });
 
   describe('Q-T41: chai/dòng đã trả không được thưởng Refill (ca trả một phần, trả rồi mua lại, khác loại chai)', () => {
@@ -136,36 +138,36 @@ describe('RefillSwapRewardService', () => {
     it('trả MỘT phần: đơn có 2 dòng Refill, trả 1 dòng, dòng còn lại vẫn khớp chai đang có → vẫn thưởng đúng một lần', async () => {
       const t = setup({
         items: [{ id: 'oi1', productId: 'r1', quantity: 1 }, { id: 'oi2', productId: 'r1', quantity: 1 }],
-        returned: [{ orderItemId: 'oi1' }],
+        returned: [{ orderItemId: 'oi1', quantity: 1 }],
       });
-      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0 });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0, revoked: 0 });
       expect(t.tx.pointsTransaction.createManyAndReturn).toHaveBeenCalledTimes(1);
     });
 
     it('trả HẾT mọi dòng Refill của đơn (cả hai dòng): không thưởng, không đụng số dư', async () => {
       const t = setup({
         items: [{ id: 'oi1', productId: 'r1', quantity: 1 }, { id: 'oi2', productId: 'r1', quantity: 1 }],
-        returned: [{ orderItemId: 'oi1' }, { orderItemId: 'oi2' }],
+        returned: [{ orderItemId: 'oi1', quantity: 1 }, { orderItemId: 'oi2', quantity: 1 }],
       });
-      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0 });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0, revoked: 0 });
       expect(t.tx.user.update).not.toHaveBeenCalled();
     });
 
     it('chỉ dòng KHÔNG phải Refill được trả: không ảnh hưởng, vẫn thưởng (chỉ dòng Refill được truy vấn trả)', async () => {
       const t = setup({ items: [{ id: 'oi1', productId: 'r1', quantity: 1 }, { id: 'oiX', productId: 'khac', quantity: 2 }] });
-      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0 });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0, revoked: 0 });
       const arg = (t.prisma.returnRequestItem.findMany.mock.calls[0] as unknown as [{ where: { orderItemId: { in: string[] } } }])[0];
       expect(arg.where.orderItemId.in).toEqual(['oi1']);
     });
 
     it('trả chai cũ rồi MUA LẠI chai cùng loại ở đơn khác (đã giao, trước đơn Refill): chai mới tính, vẫn thưởng', async () => {
       const t = setup({ owned: [{ id: 'b1' }] });
-      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0 });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0, revoked: 0 });
     });
 
     it('trả chai cũ và CHƯA mua lại (truy vấn chai đang có rỗng) rồi châm Refill: không thưởng', async () => {
       const t = setup({ owned: [] });
-      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0 });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0, revoked: 0 });
     });
 
     it('việc loại chai đã trả tính THEO TỪNG DÒNG chai (oi.id), không theo sản phẩm: mua lại cùng sản phẩm không bị loại theo dòng đã trả', async () => {
@@ -182,24 +184,167 @@ describe('RefillSwapRewardService', () => {
     it('khác loại chai: Refill của loại r2 nhưng khách chỉ có chai loại b1 (ghép với r1): không thưởng', async () => {
       pairTable([['b1', 'r1'], ['b2', 'r2']]);
       const t = setup({ items: [{ id: 'oi1', productId: 'r2', quantity: 1 }], owned: [{ id: 'b1' }] });
-      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0 });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0, revoked: 0 });
       expect(t.tx.user.update).not.toHaveBeenCalled();
     });
 
     it('khác loại chai: Refill r2 và khách có chai b2 (đúng cặp): thưởng', async () => {
       pairTable([['b1', 'r1'], ['b2', 'r2']]);
       const t = setup({ items: [{ id: 'oi1', productId: 'r2', quantity: 1 }], owned: [{ id: 'b2' }] });
-      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0 });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0, revoked: 0 });
     });
 
     it('đơn có Refill r1 (đã trả) và r2 (còn): chỉ r2 xét, khách có chai b2 → thưởng; chỉ có b1 (chai của r1) → không', async () => {
       const items = [{ id: 'oi1', productId: 'r1', quantity: 1 }, { id: 'oi2', productId: 'r2', quantity: 1 }];
       pairTable([['b1', 'r1'], ['b2', 'r2']]);
-      const ok = setup({ items, returned: [{ orderItemId: 'oi1' }], owned: [{ id: 'b2' }] });
-      expect(await ok.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0 });
+      const ok = setup({ items, returned: [{ orderItemId: 'oi1', quantity: 1 }], owned: [{ id: 'b2' }] });
+      expect(await ok.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0, revoked: 0 });
       pairTable([['b1', 'r1'], ['b2', 'r2']]);
-      const no = setup({ items, returned: [{ orderItemId: 'oi1' }], owned: [{ id: 'b1' }] });
-      expect(await no.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0 });
+      const no = setup({ items, returned: [{ orderItemId: 'oi1', quantity: 1 }], owned: [{ id: 'b1' }] });
+      expect(await no.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0, revoked: 0 });
+    });
+  });
+
+  describe('Q-T47: trả một phần dòng nhiều chai (theo số lượng)', () => {
+    it('dòng Refill mua 2, trả 1: còn 1 gói, vẫn thưởng', async () => {
+      const t = setup({ items: [{ id: 'oi1', productId: 'r1', quantity: 2 }], returned: [{ orderItemId: 'oi1', quantity: 1 }] });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 1, skipped_orders: 0, failed: 0, revoked: 0 });
+    });
+
+    it('dòng Refill mua 2, trả đủ 2 (hai yêu cầu 1 + 1): không thưởng', async () => {
+      const t = setup({ items: [{ id: 'oi1', productId: 'r1', quantity: 2 }], returned: [{ orderItemId: 'oi1', quantity: 1 }, { orderItemId: 'oi1', quantity: 1 }] });
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 1, failed: 0, revoked: 0 });
+    });
+
+    it('truy vấn chai đã nhận so số lượng đã trả với số lượng dòng (yêu cầu chờ và đã duyệt đều tính lúc xét thưởng)', async () => {
+      const t = setup();
+      await t.svc.rewardDue(NOW);
+      const owned = t.prisma.$queryRaw.mock.calls[2] as unknown[];
+      expect((owned[0] as readonly string[]).join('?').replace(/\s+/g, ' ')).toMatch(/oi\.quantity > COALESCE\(\(SELECT SUM\(rri\.quantity\)/);
+      expect(owned).toContainEqual(['REQUESTED', 'APPROVED']);
+    });
+  });
+
+  describe('Q-T47: thu hồi thưởng khi trả chai sau khi đã thưởng', () => {
+    const REWARD = { userId: 'u1', delta: 1500, orderId: 'o1', code: 'TT-1', createdAt: new Date('2026-11-20T00:00:00Z'), rewardedAt: new Date('2026-12-01T03:15:00Z') };
+
+    function revokeSetup(o: { ownedNow?: unknown[]; ownedThen?: unknown[]; items?: unknown[]; returnedThen?: unknown[]; returnedNow?: unknown[]; balance?: number; reversed?: number; ledger?: unknown[]; rewards?: unknown[] }) {
+      const tx = {
+        $executeRaw: jest.fn().mockResolvedValue(1),
+        $queryRaw: jest.fn().mockResolvedValue([{ pointsBalance: o.balance ?? 5000 }]),
+        pointsTransaction: {
+          count: jest.fn().mockResolvedValue(o.reversed ?? 0),
+          findMany: jest.fn().mockResolvedValue(o.ledger ?? [{ id: 'pt1', delta: 1500, expiresAt: new Date('2027-06-01T00:00:00Z'), createdAt: new Date('2026-12-01T00:00:00Z'), reason: 'REFILL_SWAP', refType: 'REFILL_SWAP', refId: 'o1' }]),
+          create: jest.fn().mockResolvedValue({ id: 'pt2' }),
+        },
+        user: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      };
+      const prisma = {
+        $queryRaw: jest
+          .fn()
+          .mockResolvedValueOnce([])
+          .mockResolvedValueOnce(o.rewards ?? [REWARD])
+          .mockResolvedValueOnce(o.items ?? [{ id: 'oi1', productId: 'r1', quantity: 1 }])
+          .mockResolvedValueOnce(o.ownedThen ?? [{ id: 'b1' }])
+          .mockResolvedValueOnce(o.items ?? [{ id: 'oi1', productId: 'r1', quantity: 1 }])
+          .mockResolvedValueOnce(o.ownedNow ?? [])
+          .mockResolvedValue([]),
+        returnRequestItem: { findMany: jest.fn().mockResolvedValueOnce(o.returnedThen ?? []).mockResolvedValueOnce(o.returnedNow ?? []).mockResolvedValue([]) },
+        $transaction: jest.fn(async (cb: (t: typeof tx) => unknown) => cb(tx)),
+      };
+      const config = { get: jest.fn(async (k: string, fb: unknown) => ({ 'loyalty.refill_swap_points_enabled': true, 'loyalty.refill_swap_points': 1500 } as Record<string, unknown>)[k] ?? fb) };
+      return { svc: new RefillSwapRewardService(prisma as never, config as never), prisma, tx };
+    }
+
+    it('chai ghép cặp bị trả sau khi thưởng: ghi dòng âm REFILL_SWAP_REVERSED đúng số điểm, refId = đơn đã thưởng', async () => {
+      const t = revokeSetup({});
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 0, failed: 0, revoked: 1 });
+      expect(t.tx.user.updateMany).toHaveBeenCalledWith({ where: { id: 'u1', pointsBalance: { gte: 1500 } }, data: { pointsBalance: { decrement: 1500 } } });
+      expect(t.tx.pointsTransaction.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ userId: 'u1', delta: -1500, reason: 'REFILL_SWAP_REVERSED:TT-1', refType: 'REFILL_SWAP_REVERSED', refId: 'o1' }) }),
+      );
+    });
+
+    it('gói Refill của đơn đã thưởng bị trả hết: thu hồi', async () => {
+      const t = revokeSetup({ ownedNow: [{ id: 'b1' }], returnedNow: [{ orderItemId: 'oi1', quantity: 1 }] });
+      expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(1);
+    });
+
+    it('trả 1 trong 2 chai (còn chai): giữ thưởng', async () => {
+      const t = revokeSetup({ ownedNow: [{ id: 'b1' }] });
+      expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(0);
+      expect(t.prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('lúc thưởng đã không đủ điều kiện (không có chai ngay cả khi bỏ qua trả hàng, vd đổi bảng ghép cặp): không thu hồi', async () => {
+      const t = revokeSetup({ ownedThen: [] });
+      expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(0);
+      expect(t.prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('đã có dòng thu hồi (hai lượt cùng lúc): không thu lần hai', async () => {
+      const t = revokeSetup({ reversed: 1 });
+      expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(0);
+      expect(t.tx.pointsTransaction.create).not.toHaveBeenCalled();
+    });
+
+    it('khách đã tiêu gần hết điểm: chỉ thu tối đa bằng số dư, không để âm', async () => {
+      const t = revokeSetup({ balance: 400 });
+      await t.svc.rewardDue(NOW);
+      expect(t.tx.pointsTransaction.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ delta: -400 }) }));
+    });
+
+    it('khách hết điểm (số dư 0): không ghi dòng nào', async () => {
+      const t = revokeSetup({ balance: 0 });
+      expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(0);
+      expect(t.tx.pointsTransaction.create).not.toHaveBeenCalled();
+    });
+
+    it('phần lô thưởng đã hết hạn và bị cron trừ: không thu thêm từ điểm lô khác', async () => {
+      const t = revokeSetup({
+        ledger: [
+          { id: 'pt1', delta: 1500, expiresAt: new Date('2026-12-05T00:00:00Z'), createdAt: new Date('2026-11-01T00:00:00Z'), reason: 'REFILL_SWAP', refType: 'REFILL_SWAP', refId: 'o1' },
+          { id: 'pt0', delta: -1500, expiresAt: null, createdAt: new Date('2026-12-06T00:00:00Z'), reason: 'POINTS_EXPIRED', refType: null, refId: null },
+        ],
+      });
+      expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(0);
+      expect(t.tx.pointsTransaction.create).not.toHaveBeenCalled();
+    });
+
+    it('lúc thưởng nhận cả đơn chai DELIVERED lẫn RETURNED (trả cả đơn chuyển đơn sang RETURNED); lúc hiện tại chỉ tính yêu cầu ĐÃ DUYỆT', async () => {
+      const t = revokeSetup({});
+      await t.svc.rewardDue(NOW);
+      const calls = t.prisma.$queryRaw.mock.calls as unknown[][];
+      const ownedThen = calls[3]!;
+      const ownedNow = calls[5]!;
+      expect(ownedThen).toContainEqual(['DELIVERED', 'RETURNED']);
+      expect(ownedThen).toContainEqual(['REQUESTED', 'APPROVED']);
+      expect(ownedThen).toContainEqual(REWARD.rewardedAt);
+      expect(ownedNow).toContainEqual(['DELIVERED', 'RETURNED']);
+      expect(ownedNow).toContainEqual(['APPROVED']);
+      expect(t.prisma.returnRequestItem.findMany.mock.calls[0]![0].where.returnRequest).toEqual({ status: { in: ['REQUESTED', 'APPROVED'] }, createdAt: { lte: REWARD.rewardedAt } });
+      expect(t.prisma.returnRequestItem.findMany.mock.calls[1]![0].where.returnRequest).toEqual({ status: { in: ['APPROVED'] } });
+    });
+
+    it('truy vấn lọc trước chỉ lấy yêu cầu đã duyệt, tạo sau dòng thưởng, cùng khách; kiểm dòng thu hồi cũng theo khách', async () => {
+      const t = revokeSetup({});
+      await t.svc.rewardDue(NOW);
+      const sql = ((t.prisma.$queryRaw.mock.calls[1] as unknown[])[0] as readonly string[]).join('?').replace(/\s+/g, ' ');
+      expect(sql).toContain("rr.status::text = 'APPROVED' AND rr.\"createdAt\" > pt.\"createdAt\"");
+      expect(sql).toContain('rv."userId" = pt."userId"');
+      expect(t.tx.pointsTransaction.count).toHaveBeenCalledWith({ where: { userId: 'u1', refType: 'REFILL_SWAP_REVERSED', refId: 'o1' } });
+    });
+
+    it('yêu cầu trả mới gửi chưa duyệt (hiện tại không có yêu cầu đã duyệt): giữ thưởng, không ghi gì', async () => {
+      const t = revokeSetup({ ownedNow: [{ id: 'b1' }] });
+      expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(0);
+      expect(t.tx.pointsTransaction.create).not.toHaveBeenCalled();
+    });
+
+    it('lượt quét lỗi không làm hỏng lượt thưởng: đếm failed, không ném', async () => {
+      const t = revokeSetup({});
+      t.prisma.$transaction.mockRejectedValueOnce(new Error('db down'));
+      expect(await t.svc.rewardDue(NOW)).toEqual({ rewarded: 0, skipped_orders: 0, failed: 1, revoked: 0 });
     });
   });
 });
