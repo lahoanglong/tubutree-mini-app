@@ -646,7 +646,7 @@ for (const frame of FRAMES) {
         await edited.getByRole('searchbox', { name: 'Chọn biến thể sản phẩm cho đợt giờ vàng' }).fill(sku);
         await edited.getByRole('option', { name: new RegExp(escapeRe(sku)) }).click();
       };
-      const price = edited.getByRole('spinbutton', { name: 'Giá flash (đ)' });
+      const price = edited.getByRole('textbox', { name: 'Giá flash (đ)' });
       const quota = edited.getByRole('spinbutton', { name: /^Số lượng bán/ });
       const perUser = edited.getByRole('spinbutton', { name: 'Giới hạn mỗi khách' });
       const add = edited.getByRole('button', { name: 'Thêm SP', exact: true });
@@ -672,7 +672,9 @@ for (const frame of FRAMES) {
       };
       await tryAdd(String(VAR1.retail), '10', 'giá bằng giá gốc', /thấp hơn giá đang bán/);
       await tryAdd('5000', '10', 'giảm quá trần', /giảm quá 90%/);
-      await tryAdd('79999.5', '10', 'giá lẻ', /.+/);
+      await paste(price, '79999.5');
+      await paste(quota, '10');
+      await expect(add, 'giá lẻ: nút Thêm khoá').toBeDisabled();
       await shot(page, 'gio-vang', 'form-loi-gia', true);
       await paste(price, '80000');
       await paste(quota, '10');
@@ -803,9 +805,9 @@ for (const frame of FRAMES) {
       const form = page.getByTestId('coupon-create-form');
       const code = form.getByRole('textbox', { name: 'Mã giảm giá', exact: true });
       const type = form.getByRole('combobox', { name: 'Loại mã giảm giá' });
-      const value = form.getByRole('spinbutton', { name: 'Giá trị' });
-      const minOrder = form.getByRole('spinbutton', { name: 'Đơn tối thiểu (đ)' });
-      const maxDiscount = form.getByRole('spinbutton', { name: 'Giảm tối đa (đ)' });
+      const value = form.getByRole('textbox', { name: 'Giá trị' });
+      const minOrder = form.getByRole('textbox', { name: 'Đơn tối thiểu (đ)' });
+      const maxDiscount = form.getByRole('textbox', { name: 'Giảm tối đa (đ)' });
       const usage = form.getByRole('spinbutton', { name: 'Tổng lượt dùng' });
       const perUser = form.getByRole('spinbutton', { name: 'Lượt / khách' });
       const startDay = form.getByRole('textbox', { name: 'Mã giảm giá bắt đầu từ ngày', exact: true });
@@ -868,13 +870,20 @@ for (const frame of FRAMES) {
       await type.selectOption('PERCENT');
       await paste(minOrder, '');
       await paste(usage, '10');
-      await tryBad('% quá 100', async () => { await paste(value, '150'); }, /100/);
-      await tryBad('% bằng 0', async () => { await paste(value, '0'); }, /lớn hơn 0/);
-      await tryBad('% âm', async () => { await paste(value, '-5'); }, /.+/);
+      const tryBlocked = async (why: string, fill: () => Promise<void>, re: RegExp) => {
+        await fill();
+        await expect(submit, `${why}: form khoá nút Tạo`).toBeDisabled();
+        await expect(form.getByRole('alert').filter({ hasText: re }), why).toBeVisible();
+      };
+      const PERCENT_RE = /Nhập % nguyên từ 1 đến 100/;
+      const VND_RE = /Nhập số tiền hợp lệ/;
+      await tryBlocked('% quá 100', async () => { await paste(value, '150'); }, PERCENT_RE);
+      await tryBlocked('% bằng 0', async () => { await paste(value, '0'); }, PERCENT_RE);
+      await tryBlocked('% âm', async () => { await paste(value, '-5'); }, PERCENT_RE);
       await tryBad('% từ 50 không có trần', async () => { await paste(value, '60'); await paste(maxDiscount, ''); }, /Giảm tối đa/);
-      await tryBad('trần giảm âm', async () => { await paste(value, '10'); await paste(maxDiscount, '-1'); }, /không được âm/);
+      await tryBlocked('trần giảm âm', async () => { await paste(value, '10'); await paste(maxDiscount, '-1'); }, VND_RE);
       await tryBad('tổng lượt bằng 0', async () => { await paste(maxDiscount, '20000'); await paste(usage, '0'); }, /từ 1 trở lên/);
-      await tryBad('đơn tối thiểu âm', async () => { await paste(usage, '10'); await paste(minOrder, '-100'); }, /không được âm/);
+      await tryBlocked('đơn tối thiểu âm', async () => { await paste(usage, '10'); await paste(minOrder, '-100'); }, VND_RE);
       await shot(page, 'ma-giam-gia', 'form-loi-may-chu', true);
       await paste(minOrder, '');
       await paste(code, 'E2EW13PCT');
