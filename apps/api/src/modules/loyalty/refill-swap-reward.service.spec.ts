@@ -36,6 +36,8 @@ function setup(o: { flags?: Record<string, unknown>; orders?: unknown[]; items?:
     $executeRaw: jest.fn().mockResolvedValue(1),
     pointsTransaction: { count: jest.fn().mockResolvedValue(o.capCount ?? 0), createManyAndReturn: jest.fn().mockResolvedValue(o.applied === false ? [] : [{ id: 'pt1' }]) },
     user: { update: jest.fn().mockResolvedValue({}) },
+    $queryRaw: jest.fn().mockResolvedValue((o.owned ?? [{ id: 'b1' }]).map((x: { id: string }) => ({ orderId: 'ob-' + x.id, orderItemId: 'obi-' + x.id, productId: x.id }))),
+    refillSwapBasis: { createMany: jest.fn().mockResolvedValue({ count: 1 }) },
   };
   const prisma = {
     $queryRaw: jest
@@ -57,6 +59,7 @@ describe('RefillSwapRewardService', () => {
   beforeEach(() => {
     jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
   });
   afterEach(() => jest.restoreAllMocks());
 
@@ -263,7 +266,7 @@ describe('RefillSwapRewardService', () => {
   describe('Q-T47: thu hồi thưởng khi trả chai sau khi đã thưởng', () => {
     const REWARD = { userId: 'u1', delta: 1500, orderId: 'o1', code: 'TT-1', createdAt: new Date('2026-11-20T00:00:00Z'), rewardedAt: new Date('2026-12-01T03:15:00Z') };
 
-    function revokeSetup(o: { ownedNow?: unknown[]; ownedThen?: unknown[]; items?: unknown[]; returnedThen?: unknown[]; returnedNow?: unknown[]; balance?: number; reversed?: number; ledger?: unknown[]; rewards?: unknown[] }) {
+    function revokeSetup(o: { ownedNow?: unknown[]; ownedThen?: unknown[]; items?: unknown[]; returnedThen?: unknown[]; returnedNow?: unknown[]; balance?: number; reversed?: number; ledger?: unknown[]; rewards?: unknown[]; basis?: unknown[] }) {
       const tx = {
         $executeRaw: jest.fn().mockResolvedValue(1),
         $queryRaw: jest.fn().mockResolvedValue([{ pointsBalance: o.balance ?? 5000 }]),
@@ -285,6 +288,7 @@ describe('RefillSwapRewardService', () => {
           .mockResolvedValueOnce(o.ownedNow ?? [])
           .mockResolvedValue([]),
         returnRequestItem: { findMany: jest.fn().mockResolvedValueOnce(o.returnedThen ?? []).mockResolvedValueOnce(o.returnedNow ?? []).mockResolvedValue([]) },
+        refillSwapBasis: { findMany: jest.fn().mockResolvedValue(o.basis ?? []) },
         $transaction: jest.fn(async (cb: (t: typeof tx) => unknown) => cb(tx)),
       };
       const config = realConfig({ 'loyalty.refill_swap_points_enabled': true, 'loyalty.refill_swap_points': 1500 });
@@ -395,6 +399,49 @@ describe('RefillSwapRewardService', () => {
     it('Q-T58: đơn Refill đã RETURNED từ trước lúc thưởng (cột orderReturned cả hai mốc): điều kiện lúc thưởng đã sai, không thu', async () => {
       const t = revokeSetup({ ownedNow: [{ id: 'b1' }], items: [{ id: 'oi1', productId: 'r1', quantity: 1, orderReturned: true }] });
       expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(0);
+    });
+
+    describe('Q-T62: thưởng có căn cứ ghi sẵn', () => {
+      const BASIS = [{ refillProductId: 'r1', bottleOrderItemId: 'obi-1' }, { refillProductId: 'r1', bottleOrderItemId: 'obi-2' }];
+      const bottleRows = (a: { returned: number; orderReturned?: boolean }, b: { returned: number; orderReturned?: boolean }) => [
+        { id: 'obi-1', quantity: 1, returned: a.returned, orderReturned: a.orderReturned ?? false },
+        { id: 'obi-2', quantity: 1, returned: b.returned, orderReturned: b.orderReturned ?? false },
+      ];
+
+      it('thưởng ghi căn cứ cùng transaction: một dòng căn cứ mỗi chai, trỏ vào dòng điểm', async () => {
+        const t = setup({ owned: [{ id: 'b1' }] });
+        await t.svc.rewardDue(NOW);
+        expect(t.tx.refillSwapBasis.createMany).toHaveBeenCalledWith({
+          data: [{ pointsTransactionId: 'pt1', refillOrderId: 'o1', refillProductId: 'r1', bottleOrderId: 'ob-b1', bottleOrderItemId: 'obi-b1', bottleProductId: 'b1' }],
+        });
+      });
+
+      it('không ghi được căn cứ thì cả khối thưởng thất bại (không có thưởng mồ côi)', async () => {
+        const t = setup({ owned: [{ id: 'b1' }] });
+        t.tx.refillSwapBasis.createMany.mockRejectedValueOnce(new Error('db'));
+        expect(await t.svc.rewardDue(NOW)).toMatchObject({ rewarded: 0, failed: 1 });
+      });
+
+      it('hai chai căn cứ, chỉ một chai trả: giữ thưởng; bảng ghép cặp không được đọc lại', async () => {
+        const t = revokeSetup({ basis: BASIS, ownedThen: bottleRows({ returned: 1 }, { returned: 0 }) });
+        expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(0);
+        expect(t.tx.pointsTransaction.create).not.toHaveBeenCalled();
+      });
+
+      it('mọi chai căn cứ đã trả (một qua yêu cầu trả, một qua đơn RETURNED): thu hồi', async () => {
+        const t = revokeSetup({ basis: BASIS, ownedThen: bottleRows({ returned: 1 }, { returned: 0, orderReturned: true }) });
+        expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(1);
+      });
+
+      it('dòng đơn chai căn cứ bị xoá cứng (không còn trong truy vấn): coi chưa trả, giữ thưởng', async () => {
+        const t = revokeSetup({ basis: BASIS, ownedThen: [{ id: 'obi-1', quantity: 1, returned: 1, orderReturned: false }] });
+        expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(0);
+      });
+
+      it('đơn Refill được thưởng bị trả hết: thu hồi dù chai căn cứ chưa trả', async () => {
+        const t = revokeSetup({ basis: BASIS, items: [{ id: 'oi1', productId: 'r1', quantity: 1, orderReturned: true }], ownedThen: bottleRows({ returned: 0 }, { returned: 0 }) });
+        expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(1);
+      });
     });
 
     it('lượt quét lỗi không làm hỏng lượt thưởng: đếm failed, không ném', async () => {

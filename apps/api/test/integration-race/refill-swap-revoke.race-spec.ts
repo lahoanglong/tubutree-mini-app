@@ -217,6 +217,70 @@ describe('Thưởng Refill: chọn đơn và thu hồi khi trả chai (real Post
     expect(await balance(s.user.id)).toBe(1000);
   });
 
+  it('Q-T62: thưởng ghi căn cứ: một dòng cho chai làm căn cứ, trỏ vào dòng điểm và đơn Refill', async () => {
+    const s = await scenario(1);
+    await run();
+    const [pt] = await ledger(s.user.id, 'REFILL_SWAP');
+    const rows = await prisma.refillSwapBasis.findMany({ where: { refillOrderId: s.o1.id } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ pointsTransactionId: pt!.id, bottleOrderId: s.o0.id, bottleOrderItemId: s.bottleItem.id });
+  });
+
+  async function twoBottles() {
+    const s = await scenario(1);
+    const b1 = [...pairs.keys()][0]!;
+    const refillId = pairs.get(b1)!;
+    const b2 = await product('bottle');
+    pairs.set(b2.productId, refillId);
+    const o2 = await createOrder(prisma, { userId: s.user.id, status: 'DELIVERED', createdAt: new Date(Date.now() - 30 * DAY), deliveredAt: new Date(Date.now() - 28 * DAY) });
+    const item2 = await prisma.orderItem.create({ data: { orderId: o2.id, variationId: b2.variationId, productName: 'chai 2', variationName: 'Loại', unitPrice: 100_000, quantity: 1, total: 100_000 } });
+    await run();
+    expect(await balance(s.user.id)).toBe(1000);
+    expect(await prisma.refillSwapBasis.count({ where: { refillOrderId: s.o1.id } })).toBe(2);
+    await sleep(10);
+    return { ...s, b1, b2, o2, item2 };
+  }
+
+  it('Q-T62: ẩn chai căn cứ B1 khỏi bảng ghép cặp rồi khách trả B2: giữ thưởng (B1 chưa trả; cả hai chai đều là căn cứ, chỉ thu khi trả hết)', async () => {
+    const s = await twoBottles();
+    pairs.delete(s.b1);
+    await returnFor(s.user.id, s.o2.id, s.item2.id, 1, 'APPROVED');
+    expect(await run()).toMatchObject({ revoked: 0 });
+    expect(await balance(s.user.id)).toBe(1000);
+  });
+
+  it('Q-T62: ẩn B1 rồi trả cả B1 và B2 (mọi chai căn cứ): thu hồi một lần, kể cả khi bảng ghép cặp rỗng', async () => {
+    const s = await twoBottles();
+    pairs.clear();
+    await returnFor(s.user.id, s.o0.id, s.bottleItem.id, 1, 'APPROVED');
+    await returnFor(s.user.id, s.o2.id, s.item2.id, 1, 'APPROVED');
+    expect(await run()).toMatchObject({ revoked: 1, failed: 0 });
+    expect(await balance(s.user.id)).toBe(0);
+    expect(await run()).toMatchObject({ revoked: 0 });
+    expect(await ledger(s.user.id, 'REFILL_SWAP_REVERSED')).toHaveLength(1);
+  });
+
+  it('Q-T62: chai căn cứ duy nhất bị ẩn khỏi bảng ghép cặp rồi khách trả chính chai đó: vẫn thu hồi (bản cũ bỏ sót)', async () => {
+    const s = await scenario(1);
+    await run();
+    expect(await balance(s.user.id)).toBe(1000);
+    await sleep(10);
+    pairs.clear();
+    await returnFor(s.user.id, s.o0.id, s.bottleItem.id, 1, 'APPROVED');
+    expect(await run()).toMatchObject({ revoked: 1 });
+    expect(await balance(s.user.id)).toBe(0);
+  });
+
+  it('Q-T62: thưởng cũ không có căn cứ (phát trước bản này): quét dùng đường cũ và vẫn thu hồi', async () => {
+    const s = await scenario(1);
+    await run();
+    await prisma.refillSwapBasis.deleteMany({ where: { refillOrderId: s.o1.id } });
+    await sleep(10);
+    await returnFor(s.user.id, s.o0.id, s.bottleItem.id, 1, 'APPROVED');
+    expect(await run()).toMatchObject({ revoked: 1 });
+    expect(await balance(s.user.id)).toBe(0);
+  });
+
   it('yêu cầu trả mới gửi (REQUESTED) hoặc bị từ chối (REJECTED) sau khi thưởng: không thu hồi; sau đó duyệt thì thu', async () => {
     const s = await scenario(1);
     await run();
