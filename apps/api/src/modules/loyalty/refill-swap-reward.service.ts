@@ -11,18 +11,29 @@ import { loadRefillPairTable } from '../catalog/refill/refill-pair-table';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { applyPointsDelta } from './points-ledger';
 import { pointsExpiryFrom } from './points-expiry-date';
+import { loadPointExpiryTxns, lotRecoverable, refillSwapLotKey } from './loyalty-expiry.service';
 import {
   REFILL_SWAP_BATCH,
   REFILL_SWAP_POINTS_ENABLED_KEY,
   REFILL_SWAP_POINTS_KEY,
   REFILL_SWAP_REASON,
   REFILL_SWAP_REF_TYPE,
+  REFILL_SWAP_REVERSED_REASON,
+  REFILL_SWAP_REVERSED_REF_TYPE,
   decideRefillSwap,
   refillSwapPoints,
   refillSwapWindow,
 } from './refill-swap-reward.rules';
 
-export type RefillSwapRun = { skipped: 'OFF' | 'LOCKED' | 'RUNNING' | 'ERROR' } | { rewarded: number; skipped_orders: number; failed: number };
+export type RefillSwapRun = { skipped: 'OFF' | 'LOCKED' | 'RUNNING' | 'ERROR' } | { rewarded: number; skipped_orders: number; failed: number; revoked: number };
+
+interface RewardRow {
+  userId: string;
+  delta: number;
+  orderId: string;
+  code: string;
+  createdAt: Date;
+}
 
 interface Candidate {
   id: string;
@@ -80,8 +91,8 @@ export class RefillSwapRewardService {
     }
   }
 
-  private async runOnce(now: Date, points: number): Promise<{ rewarded: number; skipped_orders: number; failed: number }> {
-    const stats = { rewarded: 0, skipped_orders: 0, failed: 0 };
+  private async runOnce(now: Date, points: number): Promise<{ rewarded: number; skipped_orders: number; failed: number; revoked: number }> {
+    const stats = { rewarded: 0, skipped_orders: 0, failed: 0, revoked: 0 };
     const pairs = await loadRefillPairTable(this.prisma, this.config);
     if (pairs.size === 0) return stats;
     const returnDays = Number(await this.config?.get<number>('returns.window_days', 7));
@@ -105,8 +116,8 @@ export class RefillSwapRewardService {
            SELECT 1 FROM orders o0 JOIN order_items oi0 ON oi0."orderId" = o0.id JOIN variations v0 ON v0.id = oi0."variationId"
             WHERE o0."userId" = o."userId" AND o0.status::text = 'DELIVERED' AND o0."createdAt" < o."createdAt"
               AND oi0."isGift" = false AND v0."productId" IN (${bottleIds})
-              AND NOT EXISTS (SELECT 1 FROM return_request_items rri JOIN return_requests rr ON rr.id = rri."returnRequestId"
-                               WHERE rri."orderItemId" = oi0.id AND rr.status::text <> 'REJECTED'))
+              AND oi0.quantity > COALESCE((SELECT SUM(rri.quantity) FROM return_request_items rri JOIN return_requests rr ON rr.id = rri."returnRequestId"
+                               WHERE rri."orderItemId" = oi0.id AND rr.status::text <> 'REJECTED'), 0))
        ORDER BY o."deliveredAt" ASC, o.id ASC
        LIMIT ${REFILL_SWAP_BATCH}`;
     for (const o of orders) {
@@ -118,33 +129,55 @@ export class RefillSwapRewardService {
       else if (outcome === 'FAILED') stats.failed++;
       else stats.skipped_orders++;
     }
-    if (orders.length > 0) this.logger.log(`Thưởng Refill: ${orders.length} đơn xét, ${JSON.stringify(stats)}.`);
+    const swept = await this.revokeReturned(now, pairs).catch((err: unknown) => {
+      this.logger.error(`Quét thu hồi thưởng Refill lỗi: ${safeErrorText(err)}`);
+      return { revoked: 0, failed: 1 };
+    });
+    stats.revoked = swept.revoked;
+    stats.failed += swept.failed;
+    if (orders.length > 0 || swept.revoked > 0) this.logger.log(`Thưởng Refill: ${orders.length} đơn xét, ${JSON.stringify(stats)}.`);
     return stats;
   }
 
-  private async rewardOne(o: Candidate, pairs: ReadonlyMap<string, string>, points: number, now: Date): Promise<'REWARDED' | 'SKIPPED' | 'FAILED'> {
-    const refillSet = new Set(pairs.values());
+  private async refillLinesOf(orderId: string, refillSet: ReadonlySet<string>): Promise<{ lines: { id: string; productId: string; quantity: number }[]; returnedQty: Map<string, number> }> {
     const items = await this.prisma.$queryRaw<{ id: string; productId: string; quantity: number }[]>`
       SELECT oi.id, v."productId", oi.quantity
         FROM order_items oi JOIN variations v ON v.id = oi."variationId"
-       WHERE oi."orderId" = ${o.id} AND oi."isGift" = false`;
-    const refillLines = items.filter((i) => refillSet.has(i.productId));
-    const returned = refillLines.length
+       WHERE oi."orderId" = ${orderId} AND oi."isGift" = false`;
+    const lines = items.filter((i) => refillSet.has(i.productId));
+    const returned = lines.length
       ? await this.prisma.returnRequestItem.findMany({
-          where: { orderItemId: { in: refillLines.map((i) => i.id) }, returnRequest: { status: { not: 'REJECTED' } } },
-          select: { orderItemId: true },
+          where: { orderItemId: { in: lines.map((i) => i.id) }, returnRequest: { status: { not: 'REJECTED' } } },
+          select: { orderItemId: true, quantity: true },
         })
       : [];
-    // Chai đã trả hoặc đang xin trả (yêu cầu không bị từ chối) không còn là "chai khách đang có": châm lại vào chai đó không được thưởng.
-    const owned = await this.prisma.$queryRaw<{ id: string }[]>`
+    const returnedQty = new Map<string, number>();
+    for (const r of returned) returnedQty.set(r.orderItemId, (returnedQty.get(r.orderItemId) ?? 0) + r.quantity);
+    return { lines, returnedQty };
+  }
+
+  /**
+   * Id chai khách đã nhận ở đơn giao trước `before` và còn giữ: dòng mua nhiều chai chỉ mất khi số lượng đã trả (yêu cầu không bị từ chối) đạt số lượng của dòng.
+   * `respectReturns = false` bỏ qua mọi yêu cầu trả: dùng để dựng lại điều kiện lúc đã thưởng.
+   */
+  private async ownedBottles(userId: string, before: Date, pairs: ReadonlyMap<string, string>, respectReturns: boolean): Promise<Set<string>> {
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
       SELECT DISTINCT v."productId" AS id
         FROM order_items oi
         JOIN orders o0 ON o0.id = oi."orderId"
         JOIN variations v ON v.id = oi."variationId"
-       WHERE o0."userId" = ${o.userId} AND o0.status::text = 'DELIVERED' AND o0."createdAt" < ${o.createdAt}
+       WHERE o0."userId" = ${userId} AND o0.status::text = 'DELIVERED' AND o0."createdAt" < ${before}
          AND oi."isGift" = false AND v."productId" IN (${Prisma.join([...pairs.keys()])})
-         AND NOT EXISTS (SELECT 1 FROM return_request_items rri JOIN return_requests rr ON rr.id = rri."returnRequestId"
-                          WHERE rri."orderItemId" = oi.id AND rr.status::text <> 'REJECTED')`;
+         AND (${!respectReturns} OR oi.quantity > COALESCE((SELECT SUM(rri.quantity) FROM return_request_items rri JOIN return_requests rr ON rr.id = rri."returnRequestId"
+                          WHERE rri."orderItemId" = oi.id AND rr.status::text <> 'REJECTED'), 0))`;
+    return new Set(rows.map((r) => r.id));
+  }
+
+  private async rewardOne(o: Candidate, pairs: ReadonlyMap<string, string>, points: number, now: Date): Promise<'REWARDED' | 'SKIPPED' | 'FAILED'> {
+    const { lines: refillLines, returnedQty } = await this.refillLinesOf(o.id, new Set(pairs.values()));
+    const keptLines = refillLines.filter((i) => (returnedQty.get(i.id) ?? 0) < i.quantity);
+    // Chai đã trả hoặc đang xin trả (yêu cầu không bị từ chối) không còn là "chai khách đang có": châm lại vào chai đó không được thưởng.
+    const owned = await this.ownedBottles(o.userId, o.createdAt, pairs, true);
     const user = await this.prisma.user.findUnique({ where: { id: o.userId }, select: { phone: true, zaloId: true, phoneVerifiedAt: true, isBlocked: true } });
     if (!user || user.isBlocked || !isRealUser(user)) return 'SKIPPED';
     const expiresAt = pointsExpiryFrom(now, await this.config?.get<unknown>('loyalty.point_expire_months', undefined));
@@ -155,15 +188,76 @@ export class RefillSwapRewardService {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`refill-swap:user:${o.userId}`}))`;
       const inCap = await tx.pointsTransaction.count({ where: { userId: o.userId, refType: REFILL_SWAP_REF_TYPE, createdAt: { gte: capSince } } });
       const decision = decideRefillSwap({
-        refillProductIds: refillLines.filter((i) => !returned.some((r) => r.orderItemId === i.id)).map((i) => i.productId),
-        bottlesOwnedBefore: new Set(owned.map((r) => r.id)),
+        refillProductIds: keptLines.map((i) => i.productId),
+        bottlesOwnedBefore: owned,
         pairs,
-        hasActiveReturn: refillLines.length > 0 && returned.length >= refillLines.length,
+        hasActiveReturn: refillLines.length > 0 && keptLines.length === 0,
         rewardsInCapWindow: inCap,
       });
       if (decision !== 'REWARD') return 'SKIPPED' as const;
       const res = await applyPointsDelta(tx, { userId: o.userId, delta: points, lot: 'STANDARD', reason: REFILL_SWAP_REASON, refType: REFILL_SWAP_REF_TYPE, refId: o.id, expiresAt, skipDuplicates: true });
       return res.applied ? ('REWARDED' as const) : ('SKIPPED' as const);
+    });
+  }
+
+  /**
+   * Thu hồi thưởng đã phát khi sau đó khách trả chai (hoặc gói Refill) làm đơn không còn đủ điều kiện. Chỉ xét thưởng trong cửa sổ trần 30 ngày chưa có dòng thu hồi,
+   * và chỉ thu hồi khi điều kiện lúc thưởng (bỏ qua mọi yêu cầu trả) vẫn đúng còn điều kiện hiện tại (tính cả yêu cầu trả) thì sai: đổi bảng ghép cặp không gây thu hồi.
+   * Thu tối đa bằng phần lô thưởng còn thu hồi được và số dư hiện có; khách đã tiêu hết thì không thu (không để số dư âm).
+   */
+  private async revokeReturned(now: Date, pairs: ReadonlyMap<string, string>): Promise<{ revoked: number; failed: number }> {
+    const out = { revoked: 0, failed: 0 };
+    const capSince = refillSwapWindow(now).capSince;
+    const rewards = await this.prisma.$queryRaw<RewardRow[]>`
+      SELECT pt."userId", pt.delta, pt."refId" AS "orderId", o.code, o."createdAt"
+        FROM points_transactions pt
+        JOIN orders o ON o.id = pt."refId"
+       WHERE pt."refType" = ${REFILL_SWAP_REF_TYPE} AND pt.delta > 0 AND pt."createdAt" >= ${capSince}
+         AND NOT EXISTS (SELECT 1 FROM points_transactions rv WHERE rv."refType" = ${REFILL_SWAP_REVERSED_REF_TYPE} AND rv."refId" = pt."refId")
+         AND EXISTS (
+           SELECT 1 FROM return_request_items rri
+             JOIN return_requests rr ON rr.id = rri."returnRequestId" AND rr.status::text <> 'REJECTED'
+             JOIN order_items oi2 ON oi2.id = rri."orderItemId"
+             JOIN orders o2 ON o2.id = oi2."orderId"
+            WHERE o2."userId" = pt."userId" AND o2."createdAt" <= o."createdAt")
+       ORDER BY pt."createdAt" ASC
+       LIMIT ${REFILL_SWAP_BATCH}`;
+    for (const r of rewards) {
+      try {
+        if ((await this.revokeOne(r, pairs)) === 'REVOKED') out.revoked++;
+      } catch (err) {
+        out.failed++;
+        this.logger.error(`Thu hồi thưởng Refill lỗi (order=${r.orderId}): ${safeErrorText(err)}`);
+      }
+    }
+    return out;
+  }
+
+  private async revokeOne(r: RewardRow, pairs: ReadonlyMap<string, string>): Promise<'REVOKED' | 'KEPT'> {
+    const { lines, returnedQty } = await this.refillLinesOf(r.orderId, new Set(pairs.values()));
+    const keptLines = lines.filter((i) => (returnedQty.get(i.id) ?? 0) < i.quantity);
+    const ownedNow = await this.ownedBottles(r.userId, r.createdAt, pairs, true);
+    const ownedThen = await this.ownedBottles(r.userId, r.createdAt, pairs, false);
+    const then = decideRefillSwap({ refillProductIds: lines.map((i) => i.productId), bottlesOwnedBefore: ownedThen, pairs, hasActiveReturn: false, rewardsInCapWindow: 0 });
+    if (then !== 'REWARD') return 'KEPT';
+    const current = decideRefillSwap({
+      refillProductIds: keptLines.map((i) => i.productId),
+      bottlesOwnedBefore: ownedNow,
+      pairs,
+      hasActiveReturn: lines.length > 0 && keptLines.length === 0,
+      rewardsInCapWindow: 0,
+    });
+    if (current === 'REWARD') return 'KEPT';
+
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`refill-swap:user:${r.userId}`}))`;
+      if ((await tx.pointsTransaction.count({ where: { refType: REFILL_SWAP_REVERSED_REF_TYPE, refId: r.orderId } })) > 0) return 'KEPT' as const;
+      const [u] = await tx.$queryRaw<{ pointsBalance: number }[]>`SELECT "pointsBalance" FROM "users" WHERE "id" = ${r.userId} FOR NO KEY UPDATE`;
+      const recoverable = lotRecoverable(await loadPointExpiryTxns(tx, r.userId), refillSwapLotKey(r.orderId));
+      const take = Math.min(r.delta, recoverable ?? r.delta, Math.max(0, u?.pointsBalance ?? 0));
+      if (take <= 0) return 'KEPT' as const;
+      const res = await applyPointsDelta(tx, { userId: r.userId, delta: -take, lot: 'STANDARD', reason: `${REFILL_SWAP_REVERSED_REASON}:${r.code}`, refType: REFILL_SWAP_REVERSED_REF_TYPE, refId: r.orderId });
+      return res.applied ? ('REVOKED' as const) : ('KEPT' as const);
     });
   }
 }
