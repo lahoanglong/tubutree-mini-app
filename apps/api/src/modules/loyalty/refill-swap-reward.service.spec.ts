@@ -36,7 +36,7 @@ function setup(o: { flags?: Record<string, unknown>; orders?: unknown[]; items?:
     $executeRaw: jest.fn().mockResolvedValue(1),
     pointsTransaction: { count: jest.fn().mockResolvedValue(o.capCount ?? 0), createManyAndReturn: jest.fn().mockResolvedValue(o.applied === false ? [] : [{ id: 'pt1' }]) },
     user: { update: jest.fn().mockResolvedValue({}) },
-    $queryRaw: jest.fn().mockResolvedValue((o.owned ?? [{ id: 'b1' }]).map((x: { id: string }) => ({ orderId: 'ob-' + x.id, orderItemId: 'obi-' + x.id, productId: x.id }))),
+    $queryRaw: jest.fn().mockResolvedValue(((o.owned ?? [{ id: 'b1' }]) as { id: string }[]).map((x) => ({ orderId: 'ob-' + x.id, orderItemId: 'obi-' + x.id, productId: x.id }))),
     refillSwapBasis: { createMany: jest.fn().mockResolvedValue({ count: 1 }) },
   };
   const prisma = {
