@@ -110,7 +110,7 @@ test.describe('ô tìm ở /san-pham sau khi hub thành route riêng', () => {
     await input.fill('xa phong');
     await input.press('Enter');
     await expect(page).toHaveURL(/\/san-pham\?q=xa(\+|%20)phong$/);
-    await page.getByRole('button', { name: 'Xoá từ khoá' }).click();
+    await page.locator('button[aria-label="Xoá từ khoá"]').click();
     await expect(page).toHaveURL(/\/san-pham$/);
     await expect(input).toBeFocused();
     await expect(input).toHaveValue('');

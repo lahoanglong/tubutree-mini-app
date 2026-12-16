@@ -2,9 +2,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), navigate: vi.fn() }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), navigate: vi.fn(), fetchProducts: vi.fn() }));
 vi.mock('zmp-ui', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), useNavigate: () => mocks.navigate }));
 vi.mock('../../services/core-http', () => ({ coreHttp: { get: mocks.get } }));
+vi.mock('../../services/shop-api', () => ({ fetchProducts: mocks.fetchProducts }));
 vi.mock('../../utils/haptic', () => ({ haptic: vi.fn() }));
 vi.mock('./home-story-reel', () => ({ HomeStoryReel: () => <div data-testid="story-reel-stub">Câu chuyện</div> }));
 
@@ -39,9 +40,24 @@ describe('HomeStories (khối stories của Trang chủ Mini)', () => {
 
   it('chờ danh sách video thì giữ khung cao đúng khối thật, chưa vẽ dải nào', () => {
     mocks.get.mockReturnValue(new Promise(() => undefined));
+    mocks.fetchProducts.mockReturnValue(new Promise(() => undefined));
     renderBlock();
     expect(screen.getByTestId('home-stories-wait')).toBeInTheDocument();
     expect(screen.queryByTestId('story-reel-stub')).toBeNull();
+  });
+
+  it('kệ Bán chạy đã về mà không có món nào cho vòng: không giữ khung chờ (giữ rồi co về 0 làm khối dưới nhảy)', async () => {
+    mocks.get.mockReturnValue(new Promise(() => undefined));
+    mocks.fetchProducts.mockResolvedValue({ data: [], meta: { page: 1, limit: 10, total: 0 }, basis: 'days30' });
+    renderBlock();
+    await waitFor(() => expect(screen.queryByTestId('home-stories-wait')).toBeNull());
+  });
+
+  it('kệ Bán chạy lỗi: cũng không giữ khung chờ', async () => {
+    mocks.get.mockReturnValue(new Promise(() => undefined));
+    mocks.fetchProducts.mockRejectedValue(new Error('mạng'));
+    renderBlock();
+    await waitFor(() => expect(screen.queryByTestId('home-stories-wait')).toBeNull());
   });
 
   it('2 video thì vẫn là vòng Câu chuyện', async () => {

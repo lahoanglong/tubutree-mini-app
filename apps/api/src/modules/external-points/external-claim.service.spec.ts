@@ -683,7 +683,7 @@ describe('W59: quét đơn không tạo claim REVIEW rác khi SĐT nhận hàng 
   it('(a) câu báo sai 4 số theo đúng lời PO, không lộ chữ số nào của đơn', async () => {
     const { svc } = build({ config: flagOn, order: relativeOrder() });
     const msg = await messageOf(svc.submit('u1', 'SPXVN0123456789', 'scan', '0000'));
-    expect(msg).toBe('Số điện thoại nhận hàng chưa khớp — kiểm tra lại 4 số cuối trên phiếu giao hàng rồi thử lại.');
+    expect(msg).toBe('Số điện thoại nhận hàng chưa khớp — kiểm tra lại số trên phiếu giao hàng rồi thử lại.');
     expect(msg).not.toMatch(/11|098/);
   });
   it('(a) mã vẫn để trống sau lần sai: quay lại nhập đúng 4 số thì tích được ngay (PENDING khi đơn lộ đủ số; REVIEW khi chỉ so được 2 số cuối, W66)', async () => {

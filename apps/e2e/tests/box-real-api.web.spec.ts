@@ -19,6 +19,7 @@ test.describe('API E2E - Hộp định kỳ (Q-T14)', () => {
 
   test.beforeAll(async ({ request }) => {
     test.skip(!token, 'Cần E2E_API_TOKEN');
+    test.skip(process.env.E2E_BOX_ON !== '1', 'Cờ hộp chỉ bật trong DB tạm khi chạy với E2E_BOX_ON=1');
     ids = await boxVariationIds();
     test.skip(ids.length < 2, 'Cần E2E_BOX_ON=1 và 2 biến thể còn hàng');
     const res = await post(request, '/me/addresses', {

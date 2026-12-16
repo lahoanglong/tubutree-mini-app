@@ -108,12 +108,12 @@ export const REJECT_HTTP: Record<ExternalClaimRejectCode, { status: HttpStatus; 
       'Số điện thoại trên đơn sàn không khớp số điện thoại Zalo bạn đang đăng nhập. Bạn hãy đăng nhập đúng tài khoản Zalo dùng số đã đặt đơn, hoặc liên hệ Tubu Tree nếu bạn đã đổi số.',
   },
   // W46: app bản cũ (chưa có màn nhập 4 số) đọc thẳng câu này.
-  PHONE_CONFIRM_REQUIRED: { status: HttpStatus.FORBIDDEN, message: 'Cần xác nhận 4 số cuối SĐT người nhận trên đơn sàn để tích điểm đơn này.' },
+  PHONE_CONFIRM_REQUIRED: { status: HttpStatus.FORBIDDEN, message: 'Cần xác nhận số điện thoại người nhận trên đơn sàn để tích điểm đơn này.' },
   // W59 (PO 28/11): sai 4 số không tạo claim nào, mã vẫn để trống cho khách quay lại nhập đúng.
-  PHONE_CONFIRM_WRONG: { status: HttpStatus.FORBIDDEN, message: 'Số điện thoại nhận hàng chưa khớp — kiểm tra lại 4 số cuối trên phiếu giao hàng rồi thử lại.' },
+  PHONE_CONFIRM_WRONG: { status: HttpStatus.FORBIDDEN, message: 'Số điện thoại nhận hàng chưa khớp — kiểm tra lại số trên phiếu giao hàng rồi thử lại.' },
   PHONE_CONFIRM_LOCKED: {
     status: HttpStatus.TOO_MANY_REQUESTS,
-    message: 'Bạn đã nhập sai 4 số cuối SĐT người nhận 3 lần. Bạn thử lại đơn này sau 24 giờ hoặc liên hệ Tubu Tree nhé.',
+    message: 'Bạn đã nhập sai số điện thoại người nhận 3 lần. Bạn thử lại đơn này sau 24 giờ hoặc liên hệ Tubu Tree nhé.',
   },
 };
 
@@ -221,7 +221,7 @@ function submittedProps(out: Persisted, orderChannel: string | null, via?: Claim
 
 /** W59: dòng lịch sử hết đường thử lại (đã có người duyệt, đã sang trạng thái khác, không còn của khách): 409 để app làm mới lịch sử. */
 function retryGone(): HttpException {
-  const message = 'Đơn này không còn cần nhập 4 số cuối. Bạn xem trạng thái mới trong lịch sử nhé.';
+  const message = 'Đơn này không còn cần nhập số điện thoại người nhận. Bạn xem trạng thái mới trong lịch sử nhé.';
   return new HttpException({ statusCode: HttpStatus.CONFLICT, error: 'PHONE_RETRY_GONE', code: 'PHONE_RETRY_GONE', message }, HttpStatus.CONFLICT);
 }
 

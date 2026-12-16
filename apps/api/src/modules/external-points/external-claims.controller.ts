@@ -47,7 +47,7 @@ export class ExternalClaimsController {
   @Post('claims/phone-retry')
   @Throttle({ default: { ttl: 60_000, limit: 10 } })
   retryPhone(@CurrentUser('sub') userId: string, @Body() dto: RetryExternalClaimPhoneDto): Promise<SubmitExternalClaimResponse> {
-    if (!dto.claimId === !dto.attemptId) throw new BadRequestException('Cần đúng một dòng lịch sử để nhập lại 4 số cuối.');
+    if (!dto.claimId === !dto.attemptId) throw new BadRequestException('Cần đúng một dòng lịch sử để nhập lại số điện thoại người nhận.');
     return this.claims.retryPhone(userId, { claimId: dto.claimId, attemptId: dto.attemptId }, dto.recipientPhoneLast4);
   }
 

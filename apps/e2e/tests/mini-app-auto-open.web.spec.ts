@@ -18,7 +18,7 @@ test.beforeEach(({}, testInfo) => {
 test.use({ viewport: { width: 375, height: 812 } });
 
 function mockPage(api: MockApi, flagOn: boolean): void {
-  api.get('/config/public', { ...publicConfig(), mobileMiniappRedirectEnabled: flagOn });
+  api.get('/config/public', { ...publicConfig(), mobileMiniappRedirectEnabled: flagOn, miniappLiveEnabled: true });
   // Trang tĩnh: lời gọi phụ (đếm giỏ, gợi ý, sự kiện) không phải đối tượng của spec này.
   api.allowUnmocked('GET /:a', 'GET /:a/:b', 'GET /:a/:b/:c', 'POST /events', 'POST /events/:a', 'POST /events/:a/:b');
 }

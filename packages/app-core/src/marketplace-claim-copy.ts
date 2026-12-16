@@ -36,8 +36,8 @@ export const MARKETPLACE_CLAIM_COPY = {
     waitDelivery: 'Chờ giao hàng',
     waitCredit: 'Chờ cộng điểm',
     review: 'Đang kiểm tra',
-    // W59: claim REVIEW chỉ vì SĐT, khách tự gỡ bằng 4 số cuối (chạm dòng).
-    needPhone: 'Nhập 4 số cuối',
+    // W59: claim REVIEW chỉ vì SĐT, khách tự gỡ bằng số điện thoại người nhận (chạm dòng).
+    needPhone: 'Nhập số điện thoại',
     credited: 'Đã cộng',
     voided: 'Đã huỷ',
     reversed: 'Đã thu hồi',
@@ -62,8 +62,8 @@ export const MARKETPLACE_CLAIM_COPY = {
     ZERO_POINTS: 'Giá trị đơn nhỏ quá nên chưa quy ra được Điểm Xanh.',
     PHONE_MISMATCH:
       'Số điện thoại đơn sàn không khớp số Zalo của bạn. Đăng nhập đúng Zalo đã đặt đơn hoặc liên hệ Tubu.',
-    PHONE_CONFIRM_REQUIRED: 'Bạn xác nhận 4 số cuối SĐT nhận hàng để tích điểm đơn này.',
-    PHONE_CONFIRM_WRONG: '4 số cuối SĐT nhận hàng chưa khớp.',
+    PHONE_CONFIRM_REQUIRED: 'Bạn xác nhận số điện thoại nhận hàng để tích điểm đơn này.',
+    PHONE_CONFIRM_WRONG: 'Số điện thoại nhận hàng chưa khớp.',
     PHONE_CONFIRM_LOCKED: 'Bạn đã nhập sai 3 lần. Thử lại đơn này sau 24 giờ hoặc nhắn Tubu nhé.',
   } satisfies Record<ExternalClaimRejectCode, string>,
 } as const;
@@ -86,9 +86,9 @@ export const PHONE_CONFIRM_COPY = {
   locked: 'Bạn đã nhập sai 3 lần. Thử lại đơn này sau 24 giờ hoặc nhắn Tubu Tree.',
   support: 'Nhắn Tubu Tree',
   /** W59: khách đóng hộp mà chưa xác nhận: mã chưa tích, nằm ở lịch sử chờ nhập lại. */
-  later: 'Đơn này chưa tích điểm. Có phiếu giao thì chạm đơn ở lịch sử để nhập 4 số cuối.',
-  /** W59: nhóm dòng lịch sử chờ khách nhập 4 số cuối (lượt quét dừng ở hộp xác nhận). */
-  retryTitle: 'Chờ bạn nhập 4 số cuối',
+  later: 'Đơn này chưa tích điểm. Có phiếu giao thì chạm đơn ở lịch sử để nhập số điện thoại người nhận.',
+  /** W59: nhóm dòng lịch sử chờ khách nhập số điện thoại người nhận (lượt quét dừng ở hộp xác nhận). */
+  retryTitle: 'Chờ bạn nhập số điện thoại người nhận',
   retryDone: (channelName: string, code: string) => `Đã ghi nhận đơn ${channelName} ${code}`,
 } as const;
 
