@@ -6,6 +6,7 @@ import { isChodeliProduct } from '@tubutree/app-core/food-zone';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { PRIORITY_CARDS, ProductCard } from '@/components/mini/product-card';
+import { ZoneSearch } from '@/components/zone/zone-search';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import type { StorefrontItem } from '@/lib/api';
 
@@ -41,6 +42,7 @@ export function FoodZoneView({ zone, products, now }: { zone: FoodZonePage; prod
       <div className={`${PAGE_WIDE} pt-4`}>
         <ZoneDeliveryNotes lines={[{ foodLine: true }]} labelOnly className="mb-3" />
         <FoodCutoffCountdown cutoff={zone.cutoff} serverNow={now.toISOString()} />
+        <ZoneSearch storefront={zone.slug} zone="food" />
         {products.length === 0 ? (
           <p className="py-10 text-center text-sm text-[var(--fm-leaf)]">{fillWebCopy('foodZone.empty')}</p>
         ) : (

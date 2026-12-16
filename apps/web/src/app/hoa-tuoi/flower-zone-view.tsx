@@ -2,9 +2,10 @@ import { ZoneDeliveryNotes } from '@/components/zone/zone-delivery-notes';
 import Link from 'next/link';
 import { FlowerThumb } from './flower-thumb';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
-import { FLOWER_BADGE_TEXT, FLOWER_DELIVERY_WINDOW, FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
+import { FLOWER_BADGE_TEXT, FLOWER_DELIVERY_WINDOW, FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
 import { FlowerPartnerBadge } from '@/components/flower/flower-partner-badge';
 import { formatVnd } from '@/lib/format-vnd';
+import { ZoneSearch } from '@/components/zone/zone-search';
 import { FlowerOrderFields } from '@/components/flower/flower-order-fields';
 import { ZoneSwitcher } from '@/components/zones/zone-switcher';
 import type { ZoneTab } from '@tubutree/app-core/zone-switcher';
@@ -67,6 +68,8 @@ export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER }: 
         <section className="fz-compose" aria-label="Soạn thiệp và hẹn giờ giao">
           <FlowerOrderFields />
         </section>
+
+        <ZoneSearch storefront={FLOWER_STOREFRONT_SLUG} zone="flower" />
 
         <div className="fz-section-head">
           <h2>{filtered ? flowerFilterLabel(filter) : 'Bộ sưu tập'}</h2>
