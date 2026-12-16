@@ -185,3 +185,22 @@ describe('admin', () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('DTO tạo và sửa sự kiện', () => {
+  const errorsOf = async (cls: new () => object, body: object) => {
+    const { plainToInstance } = await import('class-transformer');
+    const { validate } = await import('class-validator');
+    return (await validate(plainToInstance(cls, body))).map((e) => e.property).sort();
+  };
+
+  it('tạo thiếu đường dẫn, tên, thời gian thì bị chặn', async () => {
+    const { CreateSeasonalEventDto } = await import('./dto/event-wheel.dto');
+    expect(await errorsOf(CreateSeasonalEventDto, {})).toEqual(['endsAt', 'slug', 'startsAt', 'title']);
+  });
+
+  it('sửa: bỏ trường thì qua, gửi null cho trường không nhận null thì bị chặn', async () => {
+    const { UpdateSeasonalEventDto } = await import('./dto/event-wheel.dto');
+    expect(await errorsOf(UpdateSeasonalEventDto, {})).toEqual([]);
+    expect(await errorsOf(UpdateSeasonalEventDto, { title: null, bannerImage: null })).toEqual(['title']);
+  });
+});
