@@ -130,6 +130,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261212160200_tubu_r52_claims_daily_reminder',
   // Bảng packing_photos mới (image cũ không đọc, không ghi), route ghi sau cờ tắt, lock_timeout 5s.
   '20261213233000_packing_photos',
+  // Bảng refill_swap_basis mới (image cũ không đọc, không ghi), khoá ngoại tới bảng points_transactions chỉ khi có dòng mới, lock_timeout 5s.
+  '20261214140000_refill_swap_basis',
 ];
 
 /**

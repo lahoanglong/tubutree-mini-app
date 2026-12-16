@@ -1595,6 +1595,7 @@ model PointsTransaction {
   // CHECK points_transactions_converted_no_expiry (lot <> CONVERTED OR expiresAt IS NULL) chỉ có trong SQL.
   lot       PointsLot @default(STANDARD)
   createdAt DateTime  @default(now())
+  refillSwapBasis RefillSwapBasis[]
 
   @@index([userId])
   @@index([userId, refId])
@@ -5386,6 +5387,24 @@ model PackingPhoto {
 
   @@index([code, createdAt])
   @@map("packing_photos")
+}
+
+/// Chai làm căn cứ của một lần thưởng Refill (mỗi chai một dòng, ghi cùng transaction với dòng điểm REFILL_SWAP). Quét thu hồi chỉ đọc bảng này, không dựng lại từ bảng ghép cặp.
+/// Không khoá ngoại sang orders/order_items: dòng bị xoá cứng thì coi chai chưa trả.
+model RefillSwapBasis {
+  id                  String            @id @default(cuid())
+  pointsTransactionId String
+  pointsTransaction   PointsTransaction @relation(fields: [pointsTransactionId], references: [id], onDelete: Cascade)
+  refillOrderId       String
+  refillProductId     String
+  bottleOrderId       String
+  bottleOrderItemId   String
+  bottleProductId     String
+  createdAt           DateTime          @default(now())
+
+  @@unique([pointsTransactionId, bottleOrderItemId])
+  @@index([refillOrderId])
+  @@map("refill_swap_basis")
 }
 
 model ShortLink {
