@@ -1,7 +1,8 @@
-import { createElement, Fragment, type ReactNode } from 'react';
+import { createElement, Fragment, useState, type ReactNode } from 'react';
 import type { ArticleNode } from '@tubutree/shared-types';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { miniPathForWebHref } from '@tubutree/app-core/content/article-link';
+import { ARTICLE_TOC_CLOSE, ARTICLE_TOC_OPEN, ARTICLE_TOC_TITLE, shouldShowToc, withHeadingIds, type TocItem } from '@tubutree/app-core/content/article-toc';
 import { splitProductTokens } from '@tubutree/app-core/content/article-product-tokens';
 import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import { ProductCard } from '../ui/product-card';
@@ -45,12 +46,40 @@ function renderNodes(nodes: readonly ArticleNode[], keyPrefix: string, onOpenPat
       );
     }
     const props: Record<string, unknown> = { key };
+    if (n.tag === 'h2' && n.attrs.id) props.id = n.attrs.id;
     if (n.tag === 'th' || n.tag === 'td') {
       if (n.attrs.colspan) props.colSpan = Number(n.attrs.colspan);
       if (n.attrs.rowspan) props.rowSpan = Number(n.attrs.rowspan);
     }
     return createElement(n.tag, props, ...children);
   });
+}
+
+/** Mục lục thu gọn mặc định (như web ở điện thoại): chạm tiêu đề để mở, chọn một mục thì cuộn tới đề mục và gập lại. */
+function ArticleToc({ items }: { items: readonly TocItem[] }) {
+  const [open, setOpen] = useState(false);
+  const go = (id: string) => {
+    setOpen(false);
+    document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  };
+  return (
+    <nav aria-label={ARTICLE_TOC_TITLE} className="tubu-guide-toc">
+      <button type="button" className="tubu-guide-toc-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        {open ? ARTICLE_TOC_CLOSE : ARTICLE_TOC_OPEN}
+      </button>
+      {open && (
+        <ol>
+          {items.map((it, i) => (
+            <li key={it.id}>
+              <button type="button" onClick={() => go(it.id)}>
+                {`${i + 1}. ${it.text}`}
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+    </nav>
+  );
 }
 
 /**
@@ -66,9 +95,11 @@ export function MiniArticleBody({
   products: ReadonlyMap<string, ProductCardData>;
   onOpenPath: (miniPath: string) => void;
 }) {
+  const { nodes: withIds, toc } = withHeadingIds(nodes);
   return (
     <div className="tubu-guide-body" data-testid="guide-body">
-      {splitProductTokens(nodes).map((block, i) => {
+      {shouldShowToc(toc) && <ArticleToc items={toc} />}
+      {splitProductTokens(withIds).map((block, i) => {
         if (block.kind === 'nodes') return <Fragment key={i}>{renderNodes(block.nodes, `n${i}.`, onOpenPath)}</Fragment>;
         const product = products.get(block.slug);
         if (!product) return null;

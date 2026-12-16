@@ -73,3 +73,35 @@ describe('MiniArticleBody', () => {
     expect(container.querySelector('script')).toBeNull();
   });
 });
+
+describe('MiniArticleBody: mục lục từ H2', () => {
+  const LONG = '<p>Mở đầu.</p><h2>Chọn nước rửa chén</h2><p>a</p><h3>Cách đọc nhãn</h3><p>b</p><h2>Đổi sang Refill</h2><p>c</p><h2>Cách bảo quản</h2>';
+  const open = () => fireEvent.click(screen.getByRole('button', { name: 'Xem mục lục' }));
+  it('bài có từ 3 đề mục: mục lục thu gọn mặc định, mở ra thấy một nút cho mỗi H2 (H3 không vào)', () => {
+    renderBody(LONG);
+    const nav = screen.getByRole('navigation', { name: 'Mục lục' });
+    expect(nav.querySelectorAll('li')).toHaveLength(0);
+    open();
+    expect(Array.from(nav.querySelectorAll('li button')).map((b) => b.textContent)).toEqual(['1. Chọn nước rửa chén', '2. Đổi sang Refill', '3. Cách bảo quản']);
+  });
+  it('bài ngắn (dưới 3 đề mục): không có mục lục', () => {
+    renderBody('<h2>Một</h2><p>x</p><h2>Hai</h2>');
+    expect(screen.queryByRole('navigation', { name: 'Mục lục' })).toBeNull();
+  });
+  it('bấm một mục: cuộn tới đúng tiêu đề có id tương ứng rồi gập mục lục', () => {
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.id);
+    };
+    renderBody(LONG);
+    open();
+    fireEvent.click(screen.getByRole('button', { name: '2. Đổi sang Refill' }));
+    expect(scrolled).toEqual(['muc-doi-sang-refill']);
+    expect(screen.getByRole('button', { name: 'Xem mục lục' }).getAttribute('aria-expanded')).toBe('false');
+  });
+  it('H2 có id, H3 không có id', () => {
+    const { container } = renderBody(LONG);
+    expect(container.querySelector('h2')!.id).toBe('muc-chon-nuoc-rua-chen');
+    expect(container.querySelector('h3')!.id).toBe('');
+  });
+});
