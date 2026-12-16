@@ -115,6 +115,8 @@ describe('/tai-khoan/thong-bao: khung trang', () => {
     const empty = await mount();
     expect(empty.container.textContent).toContain('Chưa có thông báo nào');
     expect(empty.container.textContent).toContain('Cập nhật đơn hàng và ưu đãi sẽ hiện ở đây.');
+    click(byText(empty.container, 'button', 'Mua sắm ngay')!);
+    expect(mocks.push).toHaveBeenCalledWith('/san-pham');
     expect(headingProblems(empty.container)).toEqual([]);
 
     mocks.get.mockRejectedValue(new Error('boom'));

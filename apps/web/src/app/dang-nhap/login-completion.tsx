@@ -1,5 +1,6 @@
 'use client';
 
+import { Skeleton } from '@/components/ui/skeleton';
 import { AlertCircle } from 'lucide-react';
 import { ui } from '@/lib/guest-ui';
 import { loginHref, takeReturnTo } from '@/lib/return-to';
@@ -44,10 +45,7 @@ export function LoginCompletionScreen({ failure, pendingTitle }: { failure: Logi
         </>
       ) : (
         <>
-          <div
-            aria-hidden="true"
-            className="h-10 w-10 animate-spin rounded-full border-4 border-forest-200 border-t-forest-600"
-          />
+          <Skeleton width={40} height={40} rounded="rounded-full" />
           <h1 className="mt-4 text-base font-normal text-stone-700">
             {pendingTitle ?? 'Đang đăng nhập…'}
           </h1>
