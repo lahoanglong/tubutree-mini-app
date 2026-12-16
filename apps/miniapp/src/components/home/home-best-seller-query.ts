@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { bestSellersWithBasis } from '@tubutree/app-core/api/browse';
-import { reelItems } from '@tubutree/app-core/commerce/story-reel';
+import { countReelEligible, REEL_MIN_ITEMS } from '@tubutree/app-core/commerce/story-reel-eligible';
 import { HOME_BEST_SELLER_LIMIT } from '@tubutree/app-core/home-layout';
 import { fetchProducts } from '../../services/shop-api';
 
@@ -21,5 +21,5 @@ const REEL_PROBE_STALE_MS = 60_000;
  */
 export function useReelUnavailable(): boolean {
   const best = useQuery({ ...homeBestSellerQuery, staleTime: REEL_PROBE_STALE_MS });
-  return !best.isPending && reelItems(best.data?.data).length === 0;
+  return !best.isPending && countReelEligible(best.data?.data) < REEL_MIN_ITEMS;
 }

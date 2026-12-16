@@ -1,5 +1,6 @@
 import { effectiveCatalogBrand, STORY_LIMITS, type AssemblyStep, type ProductStoryConfig } from '@tubutree/shared-types';
 import { fillCopy } from '../shop-copy';
+import { isReelEligible, REEL_MIN_ITEMS } from './story-reel-eligible';
 import { resolveStoryConfig, type StoryProductInput } from './product-story';
 
 /**
@@ -9,7 +10,7 @@ import { resolveStoryConfig, type StoryProductInput } from './product-story';
 
 /** Trần và sàn số vòng: dưới sàn thì dải ẩn hẳn (không để tiêu đề trơ), như luật kệ ở `shelves.ts`. Trần 15 = số món chủ lực cần lên Reel; nguồn là kệ Bán chạy nhất (24 món). */
 export const REEL_MAX_ITEMS = 15;
-export const REEL_MIN_ITEMS = 3;
+export { REEL_MIN_ITEMS };
 
 /**
  * Nhãn chủ lực có ảnh thật, xếp trước trong Reel khi Admin chưa ghim món nào (`isFeatured`). So theo nhãn hiệu lực (`effectiveCatalogBrand`):
@@ -50,7 +51,7 @@ export function reelItems<T extends ReelCandidate>(cards: readonly T[] | null | 
   const seen = new Set<string>();
   const tiers: [T[], T[], T[]] = [[], [], []];
   for (const c of cards ?? []) {
-    if (!c.slug || !c.name.trim() || !c.thumbnail?.trim() || c.inStock === false || (c.fulfiller?.kind ?? 'TUBU') !== 'TUBU' || seen.has(c.slug)) continue;
+    if (!isReelEligible(c) || seen.has(c.slug)) continue;
     seen.add(c.slug);
     tiers[reelRank(c)].push(c);
   }
