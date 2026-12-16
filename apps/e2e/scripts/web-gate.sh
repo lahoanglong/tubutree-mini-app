@@ -115,6 +115,10 @@ export E2E_LOG_DIR="${E2E_LOG_DIR:-$E2E_DIR/server-logs}"
   if [[ "${E2E_ZONES_ON:-}" == "1" ]]; then
     npx tsx -e "require('../e2e/tests/support/zones-db').seedZonesOn().then((ok) => { if (!ok) { console.error('seedZonesOn không ghi được DB tạm'); process.exit(1); } })"
   fi
+  # Q-T67: E2E_WHEEL_ON=1 bật event_wheel.enabled (chỉ DB tạm) cho event-wheel-real-api.web.spec.ts.
+  if [[ "${E2E_WHEEL_ON:-}" == "1" ]]; then
+    npx tsx -e "require('../e2e/tests/support/wheel-db').seedWheelFlagOn().then((ok) => { if (!ok) { console.error('seedWheelFlagOn không ghi được DB tạm'); process.exit(1); } })"
+  fi
   if [[ "${E2E_W176_FLAGS_ON:-}" == "1" ]]; then
     npx tsx -e "require('../e2e/tests/support/w176-flags-db').seedW176FlagsOn().then((ok) => { if (!ok) { console.error('seedW176FlagsOn không ghi được DB tạm'); process.exit(1); } })"
   fi
