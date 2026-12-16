@@ -2,9 +2,10 @@ import { ZoneDeliveryNotes } from '@/components/zone/zone-delivery-notes';
 import Link from 'next/link';
 import { FlowerThumb } from './flower-thumb';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
-import { FLOWER_BADGE_TEXT, FLOWER_DELIVERY_WINDOW } from '@tubutree/app-core/flower-zone';
+import { FLOWER_BADGE_TEXT, FLOWER_DELIVERY_WINDOW, FLOWER_STOREFRONT_SLUG } from '@tubutree/app-core/flower-zone';
 import { FlowerPartnerBadge } from '@/components/flower/flower-partner-badge';
 import { formatVnd } from '@/lib/format-vnd';
+import { ZoneSearch } from '@/components/zone/zone-search';
 import { FlowerOrderFields } from '@/components/flower/flower-order-fields';
 
 /** Cành lá nét mảnh trang trí; không mang thông tin nên ẩn khỏi trình đọc màn hình. */
@@ -59,6 +60,8 @@ export function FlowerZoneView({ products }: { products: ProductCard[] }) {
         <section className="fz-compose" aria-label="Soạn thiệp và hẹn giờ giao">
           <FlowerOrderFields />
         </section>
+
+        <ZoneSearch storefront={FLOWER_STOREFRONT_SLUG} zone="flower" />
 
         <div className="fz-section-head">
           <h2>Bộ sưu tập</h2>
