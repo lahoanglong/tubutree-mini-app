@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { NOEL_ACTIONS as API_ACTIONS, CLIENT_EVENT_RULES } from '../../../../apps/api/src/modules/analytics/event-props';
 import { NOEL_ORNAMENT_SLOTS as API_SLOTS } from '../../../../apps/api/src/modules/analytics/noel-metrics-window';
-import { NOEL_ACTIONS, ornamentActionProps, SHARE_ACTION_PROPS, snowActionProps } from './xmas-track';
+import { NOEL_ACTIONS, ornamentActionProps, SHARE_ACTION_PROPS } from './xmas-track';
+import { snowActionProps } from './xmas-snow-track';
 import { ORNAMENTS, tapOrnament, type OrnamentProgress, type TreeState } from './xmas-tree';
 
 describe('xmas-track', () => {

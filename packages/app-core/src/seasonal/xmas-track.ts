@@ -24,9 +24,4 @@ export function ornamentActionProps(event: TapEvent, id: OrnamentId): NoelAction
   return event === 'locked' ? null : { action: ORNAMENT_ACTION[event], slot: id };
 }
 
-/** `snowOn`: trạng thái SAU khi khách bấm. */
-export function snowActionProps(snowOn: boolean): NoelActionProps {
-  return { action: snowOn ? 'snow_on' : 'snow_off' };
-}
-
 export const SHARE_ACTION_PROPS: NoelActionProps = { action: 'share_tap' };

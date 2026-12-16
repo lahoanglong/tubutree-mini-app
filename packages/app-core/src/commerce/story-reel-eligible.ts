@@ -4,13 +4,9 @@ import type { ReelCandidate } from './story-reel';
 export const REEL_MIN_ITEMS = 3;
 
 /** Món đủ điều kiện lên dải: Tubu giao, còn hàng, có tên, có ảnh. Trùng slug do người gọi loại. */
-export function isReelEligible(c: ReelCandidate): boolean {
-  return Boolean(c.slug) && c.name.trim() !== '' && Boolean(c.thumbnail?.trim()) && c.inStock !== false && (c.fulfiller?.kind ?? 'TUBU') === 'TUBU';
-}
+export const isReelEligible = (c: ReelCandidate): boolean =>
+  !!(c.slug && c.name.trim() && c.thumbnail?.trim() && c.inStock !== false && (c.fulfiller?.kind ?? 'TUBU') === 'TUBU');
 
 /** Số món (không trùng slug) đủ điều kiện, đúng luật lọc của `reelItems`. */
-export function countReelEligible(cards: readonly ReelCandidate[] | null | undefined): number {
-  const seen = new Set<string>();
-  for (const c of cards ?? []) if (isReelEligible(c)) seen.add(c.slug);
-  return seen.size;
-}
+export const countReelEligible = (cards: readonly ReelCandidate[] | null | undefined): number =>
+  new Set((cards ?? []).filter(isReelEligible).map((c) => c.slug)).size;

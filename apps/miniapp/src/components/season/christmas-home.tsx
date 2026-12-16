@@ -8,7 +8,7 @@ import { BURST_FLAKES, GIFT_ART, GIFT_VIEWBOX, TREE_ART, TREE_VIEWBOX, XMAS_ICON
 import { christmasCopy as c } from '@tubutree/app-core/seasonal/christmas-copy';
 import { adventLeadLine, christmasHeroView, giftPreview, heroSeasonRow, readSnowOff, settleOpening, SHAKE_MS, shouldClaim, type GiftPhase, writeSnowOff } from '@tubutree/app-core/seasonal/christmas-hero';
 import { giftOpenProps } from '@tubutree/app-core/seasonal/gift-track';
-import { snowActionProps } from '@tubutree/app-core/seasonal/xmas-track';
+import { snowActionProps } from '@tubutree/app-core/seasonal/xmas-snow-track';
 import { liveRoute } from '@tubutree/app-core/merch/route-fallback';
 import { useCheckIn } from '../../hooks/use-check-in';
 import { useSmartNavigate } from '../../lib/smart-nav';
