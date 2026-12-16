@@ -5,7 +5,7 @@
 # Dùng (từ gốc repo, máy dev chạy qua cổng RAM):
 #   /tmp/run-locked-gate.sh bash scripts/release/pre-submit-check.sh [--only b1,b2] [--skip b1,b2]
 # Các bước (theo thứ tự): typecheck e2e-lint mini-build mini-bundle mini-entry mini-lazy zalo-check preflight go-live jest-api race vitest pw-mini pw-mini-www pw-web
-#   footer-cls pw-web-db
+#   footer-cls pw-web-db pw-web-env pw-skips
 # Biến:
 #   PRE_SUBMIT_OUT                 thư mục log (mặc định /tmp/pre-submit-<sha 8 ký tự>)
 #   MINI_ENV_PRODUCTION            tệp .env.production của Mini (như gói ZMP); bỏ trống thì dùng apps/miniapp/.env.production nếu có. Tệp chép vào chỉ để
@@ -179,7 +179,8 @@ step vitest vitest_all
 # CI=1: Playwright tự mở máy chủ của commit này và báo lỗi khi cổng đã có ai nghe, không dùng lại máy chủ lạ (reuseExistingServer: !CI).
 step pw-mini bash -c "cd apps/e2e && CI=1 E2E_SCOPE=miniapp E2E_MINIAPP_PORT=${PRE_SUBMIT_MINI_PORT:-5613} npx playwright test --project='Zalo Mini App' --workers=$PW_WORKERS --retries=0 --reporter=line --output='$OUT/pw-mini-results'"
 step pw-mini-www bash -c "cd apps/e2e && CI=1 E2E_MINI_WWW_PORT=${PRE_SUBMIT_MINI_WWW_PORT:-5623} npx playwright test -c playwright.mini-www.config.ts --workers=$PW_WORKERS --retries=0 --output='$OUT/pw-mini-www-results'"
-step pw-web bash "$WEB_GATE" --workers="$PW_WORKERS" --retries=0 --reporter=line --output="$OUT/pw-web-results"
+# Báo cáo JSON (cùng lượt, thêm vào reporter line) cho bước pw-skips: Playwright tính ca bỏ qua là "không lỗi", chỉ báo cáo mới cho biết spec nào không chạy và vì sao.
+step pw-web env PLAYWRIGHT_JSON_OUTPUT_NAME="$OUT/pw-web.json" bash "$WEB_GATE" --workers="$PW_WORKERS" --retries=0 --reporter=line,json --output="$OUT/pw-web-results"
 # Số CLS chân trang gọn (footer-cls.web.spec.ts chạy trong pw-web, 6 kiểu đo x 2 project = 12 dòng): in từng trang, đỏ khi thiếu lượt đo hay vượt trần của trang (`max=`). Chỉ đọc log khi pw-web chạy
 # ngay lần này: $OUT theo SHA nên `--only footer-cls` hay `--skip pw-web` sẽ đọc log của lần chạy trước, không đo cây hiện tại.
 if wanted pw-web; then
@@ -189,6 +190,14 @@ else
 fi
 # Trang /don đọc cờ khách vãng lai ở máy chủ: các spec bật cờ thật trong DB tạm chỉ chạy khi một worker (support/guest-checkout-flag.ts).
 step pw-web-db bash "$WEB_GATE" tests/web-guest-checkout.web.spec.ts tests/pre-submit-order-code.web.spec.ts --project='Web Customer' --project='Web Customer Mobile' --workers=1 --retries=0 --reporter=line --output="$OUT/pw-web-db-results"
+# Nhóm b của ca bị bỏ qua (apps/e2e/skip-rules.json: thiếu API giả, cờ/DB tạm, Cloudinary) chạy với đúng môi trường của chúng; pw-web chính bỏ qua các ca này vì Next đọc API thật.
+step pw-web-env env WEB_ENV_OUT="$OUT/web-env" bash apps/e2e/scripts/web-env-gate.sh
+# Đỏ khi nhóm b còn bỏ qua hay chưa có lượt chạy riêng, hay số ca bỏ qua vượt mốc apps/e2e/skip-baseline.json (scripts/release/pw-skip-gate.mjs). Chỉ đọc báo cáo của lần chạy này.
+if wanted pw-web && wanted pw-web-env; then
+  step pw-skips node scripts/release/pw-skip-gate.mjs check "$OUT/pw-web.json" apps/e2e/skip-rules.json apps/e2e/skip-baseline.json "$OUT/web-env/fixture.json" "$OUT/web-env/mss.json" "$OUT/web-env/flags.json"
+else
+  record pw-skips "BỎ QUA" "(pw-web hay pw-web-env không chạy lần này, không đọc báo cáo cũ)"; NOT_RUN=$((NOT_RUN + 1))
+fi
 
 echo | tee -a "$SUMMARY"
 if [ $FAILED -eq 0 ] && [ $NOT_RUN -eq 0 ]; then
