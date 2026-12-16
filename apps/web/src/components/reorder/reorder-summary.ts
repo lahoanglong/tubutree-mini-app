@@ -30,14 +30,18 @@ export function summarizeReorder(res: RepurchaseResponse, lines: ReorderLine[], 
   const problems = res.results
     .filter((r) => r.status !== 'added')
     .map((r) => `${nameOf(r.orderItemId)} (${r.status === 'partial' ? reorderText.partial(r.addedQuantity) : reorderText.reasons[r.reason ?? 'OUT_OF_STOCK']})`);
+  const repriced = res.results
+    .filter((r) => r.priceChange && r.status !== 'skipped')
+    .map((r) => `${nameOf(r.orderItemId)} (${reorderText.priceChange(r.priceChange!.from, r.priceChange!.to)})`);
+  const priceNote = repriced.length > 0 ? `. ${reorderText.priceChanged}: ${repriced.join(', ')}` : '';
   const message =
     addedUnits > 0
       ? problems.length > 0
-        ? `${reorderText.added(addedUnits)}. ${reorderText.notFullyAdded}: ${problems.join(', ')}`
-        : reorderText.added(addedUnits)
+        ? `${reorderText.added(addedUnits)}. ${reorderText.notFullyAdded}: ${problems.join(', ')}${priceNote}`
+        : `${reorderText.added(addedUnits)}${priceNote}`
       : problems.length > 0
         ? `${reorderText.nothingAdded}: ${problems.join(', ')}`
         : reorderText.nothingAdded;
   // Không thêm được đơn vị nào thì luôn là "có vấn đề", kể cả khi server không nêu dòng lỗi.
-  return { addedLines, skippedLines, addedUnits, hasProblems: problems.length > 0 || addedUnits === 0, message };
+  return { addedLines, skippedLines, addedUnits, hasProblems: problems.length > 0 || repriced.length > 0 || addedUnits === 0, message };
 }

@@ -189,6 +189,8 @@ export interface RepurchaseLineResult {
   status: 'added' | 'partial' | 'skipped';
   reason?: RepurchaseSkipReason;
   addedQuantity: number;
+  /** Giá một cái đã đổi so với lúc đặt đơn cũ (đồng): chỉ có ở dòng đã thêm vào giỏ. Giá giỏ vẫn do máy chủ tính lúc thanh toán. */
+  priceChange?: { from: number; to: number };
 }
 export interface RepurchaseInput {
   items?: { orderItemId: string; quantity: number }[];
@@ -783,7 +785,7 @@ export class OrdersService {
     const [variations, cartRow] = await Promise.all([
       this.prisma.variation.findMany({
         where: { id: { in: [...new Set(lines.map((l) => l.variationId))] } },
-        select: { id: true, stock: true, isActive: true, product: { select: { isActive: true, approvalStatus: true } } },
+        select: { id: true, stock: true, retailPrice: true, salePrice: true, isActive: true, product: { select: { isActive: true, approvalStatus: true } } },
       }),
       this.prisma.cart.findUnique({
         where: { userId },
@@ -839,14 +841,17 @@ export class OrdersService {
       });
       pending.forEach((p, i) => {
         const outcome = outcomes[i]!;
+        const v = byId.get(p.variationId)!;
+        const now = v.salePrice ?? v.retailPrice;
+        const priceChange = typeof now === 'number' && now !== p.line.unitPrice ? { priceChange: { from: p.line.unitPrice, to: now } } : {};
         // Lỗi nghiệp vụ của RIÊNG dòng này (tồn kho đổi giữa lúc đọc và ghi, SP vừa bị ẩn) → bỏ qua dòng; lỗi hạ tầng do addItems ném ra.
         if (!outcome.ok) {
           results[p.slot] = { orderItemId: p.line.id, status: 'skipped', reason: outcome.error === 'UNAVAILABLE' ? 'INACTIVE' : 'EXCEEDS_STOCK', addedQuantity: 0 };
           return;
         }
         const added = p.qty + (outcome.toppedUp ?? 0);
-        if (added < p.want) results[p.slot] = { orderItemId: p.line.id, status: 'partial', reason: 'EXCEEDS_STOCK', addedQuantity: added };
-        else if (outcome.toppedUp) results[p.slot] = { orderItemId: p.line.id, status: 'added', addedQuantity: added };
+        if (added < p.want) results[p.slot] = { orderItemId: p.line.id, status: 'partial', reason: 'EXCEEDS_STOCK', addedQuantity: added, ...priceChange };
+        else results[p.slot] = { orderItemId: p.line.id, status: 'added', addedQuantity: added, ...priceChange };
       });
     }
     const cart = toPublicCart(await this.cart.getCart(userId));

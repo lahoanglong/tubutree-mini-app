@@ -1030,6 +1030,8 @@ export interface RepurchaseLineResult {
   status: 'added' | 'partial' | 'skipped';
   reason?: RepurchaseSkipReason;
   addedQuantity: number;
+  /** Giá một cái đã đổi so với lúc đặt đơn cũ (đồng); chỉ có ở dòng đã thêm vào giỏ. */
+  priceChange?: { from: number; to: number };
 }
 export interface RepurchaseResponse {
   cart: CartSummary;

@@ -127,4 +127,14 @@ describe('summarizeReorder: tên sản phẩm lặp trong đơn kèm tên phân 
     expect(summarizeReorder(skipped('b'), twins, []).message).toBe('Chưa thêm được món nào vào giỏ: Nước rửa chén (hết hàng)');
     expect(summarizeReorder(skipped('c'), twins, []).message).toBe('Chưa thêm được món nào vào giỏ: Nước rửa chén (hết hàng)');
   });
+
+  it('giá đã đổi so với đơn cũ → thêm câu "Giá đã đổi" (từ → đến), vẫn tính là có điều cần xem', () => {
+    const s = summarizeReorder(
+      { cart: CART, legacy: false, results: [{ orderItemId: 'a', status: 'added', addedQuantity: 1, priceChange: { from: 50000, to: 60000 } }] },
+      lines,
+      [],
+    );
+    expect(s.hasProblems).toBe(true);
+    expect(s.message).toBe(`Đã thêm 1 món vào giỏ. Giá đã đổi: Nước rửa chén (${(50000).toLocaleString('vi-VN')}đ → ${(60000).toLocaleString('vi-VN')}đ)`);
+  });
 });

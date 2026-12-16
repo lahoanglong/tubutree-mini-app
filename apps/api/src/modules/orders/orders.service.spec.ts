@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ORDER_LIST_SELECT, OrdersService } from './orders.service';
 import { OrderReversalService } from './order-reversal.service';
@@ -1717,8 +1717,8 @@ describe('OrdersService.list — hạn thanh toán trên thẻ đơn (D7-2)', ()
 
 describe('OrdersService.repurchase v2 — mỗi dòng xử lý độc lập (A2-05)', () => {
   const CART = { items: [{ id: 'ci1', fulfiller: { kind: 'TUBU', storefrontId: null, name: 'Tubu Tree' } }], couponCode: null, subtotal: 150000, discount: 0, freeship: false, freeshipThreshold: 200000, itemCount: 3 };
-  const variation = (id: string, stock: number, over: { isActive?: boolean; productActive?: boolean; approval?: string } = {}) => ({
-    id, stock, isActive: over.isActive ?? true,
+  const variation = (id: string, stock: number, over: { isActive?: boolean; productActive?: boolean; approval?: string; retailPrice?: number; salePrice?: number | null } = {}) => ({
+    id, stock, retailPrice: over.retailPrice, salePrice: over.salePrice, isActive: over.isActive ?? true,
     product: { isActive: over.productActive ?? true, approvalStatus: over.approval ?? 'APPROVED' },
   });
 
@@ -1806,6 +1806,31 @@ describe('OrdersService.repurchase v2 — mỗi dòng xử lý độc lập (A2-
     const picked = await svc.repurchase('u1', 'TUBU1', { items: [{ orderItemId: 'i1', quantity: 1 }, { orderItemId: 'g1', quantity: 1 }] });
     expect(addItems.mock.calls[1][1]).toEqual([{ variationId: 'v1', quantity: 1, addSource: 'repurchase' }]);
     expect(picked.results).toEqual([{ orderItemId: 'i1', status: 'added', addedQuantity: 1 }]);
+  });
+
+  it('giá hiện tại khác giá đơn cũ → dòng đã thêm kèm priceChange {from,to}; cùng giá hoặc hết hàng thì không có', async () => {
+    const { svc } = makeRepurchaseService({
+      items: [line('i1', 'v1', 1), line('i2', 'v2', 1), line('i3', 'v3', 1), line('i4', 'v4', 1)],
+      variations: [
+        variation('v1', 10, { retailPrice: 60000 }),
+        variation('v2', 10, { retailPrice: 70000, salePrice: 50000 }),
+        variation('v3', 10, { retailPrice: 70000, salePrice: 45000 }),
+        variation('v4', 0, { retailPrice: 99000 }),
+      ],
+    });
+    const res = await svc.repurchase('u1', 'TUBU1');
+    expect(res.results).toEqual([
+      { orderItemId: 'i1', status: 'added', addedQuantity: 1, priceChange: { from: 50000, to: 60000 } },
+      { orderItemId: 'i2', status: 'added', addedQuantity: 1 },
+      { orderItemId: 'i3', status: 'added', addedQuantity: 1, priceChange: { from: 50000, to: 45000 } },
+      { orderItemId: 'i4', status: 'skipped', reason: 'OUT_OF_STOCK', addedQuantity: 0 },
+    ]);
+  });
+
+  it('đơn của người khác → 404, không đọc tồn, không ghi giỏ', async () => {
+    const { svc, addItems } = makeRepurchaseService({ items: [line('i1', 'v1', 1)], variations: [variation('v1', 10)] });
+    await expect(svc.repurchase('u-khac', 'TUBU1')).rejects.toBeInstanceOf(NotFoundException);
+    expect(addItems).not.toHaveBeenCalled();
   });
 
   it('orderItemId không thuộc đơn → 400 TRƯỚC mọi lần ghi', async () => {
