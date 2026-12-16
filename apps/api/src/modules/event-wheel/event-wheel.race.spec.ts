@@ -1,12 +1,13 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { redeemEventGiftInTx, releaseEventGiftClaims } from './event-wheel-gift';
+import { revokeOrderMissionTickets } from './event-wheel-tickets';
 import { EventWheelService } from './event-wheel.service';
 
 /**
  * Cơ sở dữ liệu giả đủ cho vòng quay: khoá tư vấn giữ tới hết transaction, câu UPDATE có điều kiện và khoá duy nhất là nguyên tử,
  * mọi lời gọi nhường lượt để các transaction chen nhau.
  */
-function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: Record<string, number>; maxPhysical?: number }) {
+function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: Record<string, number>; maxPhysical?: number; stock?: number; delivered?: number; unverified?: string[] }) {
   const now = Date.now();
   const event = {
     id: 'e1',
@@ -40,6 +41,7 @@ function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: R
   }));
   const missions = [
     { code: 'LOGIN_BONUS', title: '', url: null, targetCount: 1, ticketsReward: 3, maxCompletions: 1, sortOrder: 0, isActive: true },
+    { code: 'ORDER_199K', title: '', url: null, targetCount: 1, ticketsReward: 2, maxCompletions: 3, sortOrder: 20, isActive: true },
     { code: 'FOLLOW_SHOPEE_TUBUTREE', title: 'Shopee', url: 'https://s.shopee.vn/x', targetCount: 1, ticketsReward: 1, maxCompletions: 1, sortOrder: 10, isActive: true },
   ];
   const ledger: any[] = [];
@@ -86,15 +88,21 @@ function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: R
     },
     $queryRaw: async () => [{ n: 0 }],
     user: {
-      findUnique: async ({ where }: any) => ({ phone: opts.users[where.id], phoneVerifiedAt: new Date(), zaloId: 'z', isBlocked: false }),
+      findUnique: async ({ where }: any) => ({ phone: opts.users[where.id], phoneVerifiedAt: opts.unverified?.includes(where.id) ? null : new Date(), zaloId: 'z', isBlocked: false }),
       count: async () => 0,
     },
     contentEvent: { count: async () => 0 },
     loyaltyCheckIn: { count: async () => 0 },
-    order: { count: async () => 0 },
+    order: { count: async ({ where }: any) => (where.status === 'DELIVERED' ? (opts.delivered ?? 0) : 99) },
     coupon: { findMany: async () => [] },
-    variation: { findMany: async () => [{ id: 'v1' }] },
-    seasonalEvent: { findUnique: async () => ({ ...event, prizes: prizes.map((p) => ({ ...p })), missions }) },
+    variation: {
+      findMany: async () => ((opts.stock ?? 100) > 0 ? [{ id: 'v1', stock: opts.stock ?? 100 }] : []),
+      findFirst: async () => ((opts.stock ?? 100) > 0 ? { id: 'v1', stock: opts.stock ?? 100 } : null),
+    },
+    seasonalEvent: {
+      findUnique: async () => ({ ...event, prizes: prizes.map((p) => ({ ...p })), missions }),
+      findMany: async () => [{ ...event, missions: missions.filter((m) => m.code === 'ORDER_199K') }],
+    },
     seasonalEventTicketLedger: {
       findFirst: async ({ where }: any) => (await tick(), ledger.find((l) => match(l, where)) ?? null),
       findMany: async ({ where }: any) => ledger.filter((l) => match(l, where)),
@@ -121,6 +129,7 @@ function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: R
     seasonalEventGiftClaim: {
       count: async ({ where }: any) => (await tick(), claims.filter((c) => match(c, where)).length),
       findMany: async ({ where }: any) => claims.filter((c) => match(c, where)),
+      findFirst: async ({ where }: any) => claims.find((c) => match(c, where)) ?? null,
       create: async ({ data }: any) => {
         await tick();
         claims.push({ id: `c${claims.length + 1}`, status: 'AVAILABLE', orderId: null, createdAt: new Date(), ...data });
@@ -152,7 +161,7 @@ function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: R
       data: { eventId: ev.id, userId: ctx.userId, prizeId: prize.id, prizeLabel: prize.label, prizeType: prize.type, milestoneAt: ctx.milestoneAt, requestKey: ctx.requestKey },
     });
     if (prize.type === 'PHYSICAL_GIFT') {
-      await tx.seasonalEventGiftClaim.create({ data: { eventId: ev.id, userId: ctx.userId, phoneHash: ctx.phoneHash, variationId: 'v1', label: prize.label, expiresAt: new Date(now + 86_400_000) } });
+      await tx.seasonalEventGiftClaim.create({ data: { eventId: ev.id, userId: ctx.userId, spinId: spin.id, phoneHash: ctx.phoneHash, variationId: 'v1', label: prize.label, expiresAt: new Date(now + 86_400_000) } });
     }
     return { id: spin.id, prizeId: prize.id, label: prize.label, type: prize.type };
   });
@@ -175,6 +184,19 @@ describe('Vòng quay sự kiện — chạy song song', () => {
     const w = world({ prizes: [{ type: 'POINTS' }], users: { u1: '0901234567', u2: '84901234567' } });
     const out = await Promise.all([w.svc.enter(slug, 'u1'), w.svc.enter(slug, 'u2')]);
     expect(out.map((o) => o.welcome).sort()).toEqual([0, 3]);
+  });
+
+  it('SĐT tự gõ chưa xác minh không chiếm lượt chào mừng của chủ SĐT thật', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: { u1: '0901234567', u2: '0901234567' }, unverified: ['u1'] });
+    const first = await w.svc.enter(slug, 'u1');
+    const second = await w.svc.enter(slug, 'u2');
+    expect([first.welcome, second.welcome]).toEqual([3, 3]);
+  });
+
+  it('tài khoản chưa xác minh SĐT vẫn chỉ nhận lượt chào mừng một lần', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U, unverified: ['u1'] });
+    const out = await Promise.all(Array.from({ length: 5 }, () => w.svc.enter(slug, 'u1')));
+    expect(out.map((o) => o.welcome).sort()).toEqual([0, 0, 0, 0, 3]);
   });
 
   it('1 lượt, 10 lần quay cùng lúc: đúng một lần trúng, số dư không âm', async () => {
@@ -305,5 +327,140 @@ describe('Quà sự kiện — gắn và nhả', () => {
     await redeemEventGiftInTx(w.prisma, 'u1', 'c1', 'o1');
     await releaseEventGiftClaims(w.prisma, { id: 'o1', status: 'DELIVERED' });
     expect(w.claims[0].status).toBe('REDEEMED');
+  });
+});
+
+describe('Kho quà lúc quay', () => {
+  const gift = (stock: number) =>
+    world({
+      prizes: [
+        { type: 'PHYSICAL_GIFT', weight: 1_000_000, totalQuota: 100 },
+        { type: 'POINTS', weight: 1 },
+      ],
+      users: { u1: '0901234567', u2: '0907654321', u3: '0911111111' },
+      tickets: { u1: 1, u2: 1, u3: 1 },
+      stock,
+    });
+
+  it('kho 1, 3 khách quay cùng lúc: chỉ một người ra quà hiện vật, hai người còn lại nhận Điểm Xanh', async () => {
+    for (let round = 0; round < 20; round++) {
+      const w = gift(1);
+      const out = await Promise.all([w.svc.spin(slug, 'u1', 'key-gift-1'), w.svc.spin(slug, 'u2', 'key-gift-2'), w.svc.spin(slug, 'u3', 'key-gift-3')]);
+      expect(out.filter((o) => o.result.type === 'PHYSICAL_GIFT')).toHaveLength(1);
+      expect(w.claims).toHaveLength(1);
+    }
+  });
+
+  it('quà trúng chưa giao đã bằng kho: lượt quay sau không ra múi quà hiện vật', async () => {
+    const w = gift(2);
+    w.claims.push(
+      { id: 'a', userId: 'x1', variationId: 'v1', status: 'AVAILABLE', orderId: null, expiresAt: new Date(Date.now() + 60_000) },
+      { id: 'b', userId: 'x2', variationId: 'v1', status: 'IN_CART', orderId: null, expiresAt: new Date(Date.now() + 60_000) },
+    );
+    const out = await w.svc.spin(slug, 'u1', 'key-gift-4');
+    expect(out.result.type).toBe('POINTS');
+    expect(w.claims).toHaveLength(2);
+  });
+
+  it('quà đã giao hoặc hết hạn không chiếm kho', async () => {
+    const w = gift(1);
+    w.claims.push(
+      { id: 'a', userId: 'x1', variationId: 'v1', status: 'REDEEMED', orderId: 'o1', expiresAt: new Date(Date.now() + 60_000) },
+      { id: 'b', userId: 'x2', variationId: 'v1', status: 'AVAILABLE', orderId: null, expiresAt: new Date(Date.now() - 1) },
+    );
+    const out = await w.svc.spin(slug, 'u1', 'key-gift-5');
+    expect(out.result.type).toBe('PHYSICAL_GIFT');
+  });
+});
+
+describe('Bấm "Nhận quà ngay" khi món quà hết hàng', () => {
+  it('kho 0: 409 và quà vẫn nằm trong túi', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U, stock: 0 });
+    w.claims.push({ id: 'c1', userId: 'u1', variationId: 'v1', status: 'AVAILABLE', orderId: null, expiresAt: new Date(Date.now() + 60_000) });
+    await expect(w.svc.setInCart('u1', 'c1', true)).rejects.toMatchObject({
+      message: 'Quà tạm hết hàng, Tubu giữ quà này trong túi quà cho bạn.',
+    });
+    expect(w.claims[0].status).toBe('AVAILABLE');
+  });
+
+  it('còn hàng: vào giỏ như cũ', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U, stock: 3 });
+    w.claims.push({ id: 'c1', userId: 'u1', variationId: 'v1', status: 'AVAILABLE', orderId: null, expiresAt: new Date(Date.now() + 60_000) });
+    await w.svc.setInCart('u1', 'c1', true);
+    expect(w.claims[0].status).toBe('IN_CART');
+  });
+});
+
+describe('Nhiệm vụ đơn 199k', () => {
+  const orderTickets = (userId: string, ledger: any[]) => ledger.filter((l) => l.userId === userId && l.reason === 'M:ORDER_199K').length;
+
+  it('chỉ đơn đã giao mới cho nhận lượt: đơn mới xác nhận chưa đủ', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U, delivered: 0 });
+    await expect(w.svc.claimMission(slug, 'ORDER_199K', 'u1')).rejects.toBeInstanceOf(BadRequestException);
+    expect(w.tickets('u1')).toBe(0);
+  });
+
+  it('đơn đã giao: nhận 2 lượt, bấm đúp không cộng thêm', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U, delivered: 1 });
+    await Promise.all([w.svc.claimMission(slug, 'ORDER_199K', 'u1'), w.svc.claimMission(slug, 'ORDER_199K', 'u1')]);
+    expect(w.tickets('u1')).toBe(2);
+  });
+
+  const delivered = (w: ReturnType<typeof world>, userId = 'u1') => ({
+    id: 'o1',
+    userId,
+    type: 'RETAIL',
+    placedForCustomer: false,
+    status: 'DELIVERED',
+    subtotal: 250_000,
+    createdAt: new Date(Date.now() - 1000),
+  });
+
+  it('đơn đã giao rồi trả: trừ lượt chưa quay', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U, delivered: 0 });
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:ORDER_199K', idempotencyKey: 'm:e1:u1:ORDER_199K:1', createdAt: new Date() });
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, delivered(w)));
+    expect(w.tickets('u1')).toBe(0);
+  });
+
+  it('lượt đã quay giữ nguyên, số dư không âm', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U, delivered: 0 });
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:ORDER_199K', idempotencyKey: 'm:e1:u1:ORDER_199K:1', createdAt: new Date() });
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: -2, reason: 'SPIN', idempotencyKey: 'spin-a', createdAt: new Date() });
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, delivered(w)));
+    expect(w.tickets('u1')).toBe(0);
+    expect(w.ledger.filter((l) => l.reason === 'SPIN')).toHaveLength(1);
+  });
+
+  it('đã quay một nửa: chỉ trừ phần còn lại', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U, delivered: 0 });
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:ORDER_199K', idempotencyKey: 'm:e1:u1:ORDER_199K:1', createdAt: new Date() });
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: -1, reason: 'SPIN', idempotencyKey: 'spin-a', createdAt: new Date() });
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, delivered(w)));
+    expect(w.tickets('u1')).toBe(0);
+  });
+
+  it('trả đơn gọi lại hai lần chỉ trừ một lần', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U, delivered: 0 });
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:ORDER_199K', idempotencyKey: 'm:e1:u1:ORDER_199K:1', createdAt: new Date() });
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, delivered(w)));
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, delivered(w)));
+    expect(w.tickets('u1')).toBe(0);
+  });
+
+  it('còn đơn đã giao khác đủ điều kiện: không trừ', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U, delivered: 1 });
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:ORDER_199K', idempotencyKey: 'm:e1:u1:ORDER_199K:1', createdAt: new Date() });
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, delivered(w)));
+    expect(w.tickets('u1')).toBe(2);
+  });
+
+  it('đơn dưới ngưỡng, đơn đặt hộ hoặc chưa giao: không đụng tới lượt', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U, delivered: 0 });
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:ORDER_199K', idempotencyKey: 'm:e1:u1:ORDER_199K:1', createdAt: new Date() });
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, { ...delivered(w), placedForCustomer: true }));
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, { ...delivered(w), status: 'CONFIRMED' }));
+    expect(w.tickets('u1')).toBe(2);
+    expect(orderTickets('u1', w.ledger)).toBe(1);
   });
 });

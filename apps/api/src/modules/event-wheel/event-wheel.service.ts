@@ -45,6 +45,7 @@ import {
   welcomeMessage,
   wheelResultLine,
 } from './event-wheel-view';
+import { MISSION_REVOKED, qualifiedOrderWhere } from './event-wheel-tickets';
 
 type Tx = Prisma.TransactionClient;
 type EventRow = SeasonalEvent & { prizes: SeasonalEventPrize[]; missions: SeasonalEventMission[] };
@@ -70,6 +71,7 @@ export const EVENT_WHEEL_MESSAGES = {
   openFirst: 'Bạn bấm "Mở & Follow" trước nhé.',
   tooFast: 'Bạn chờ vài giây sau khi mở kênh rồi nhận lượt nhé.',
   giftGone: 'Món quà này không còn nhận được.',
+  giftOutOfStock: 'Quà tạm hết hàng, Tubu giữ quà này trong túi quà cho bạn.',
 } as const;
 
 const M = EVENT_WHEEL_MESSAGES;
@@ -166,7 +168,10 @@ export class EventWheelService {
                 userId,
                 delta: bonus.ticketsReward,
                 reason: LOGIN_BONUS,
-                idempotencyKey: `login:${event.id}:${who.phoneHash}`,
+                // SĐT tự gõ chưa xác minh không được khoá lượt của chủ SĐT thật: khoá theo tài khoản.
+                idempotencyKey: who.phoneVerified
+                  ? `login:${event.id}:${who.phoneHash}`
+                  : `login:${event.id}:user:${userId}`,
               },
             ],
             skipDuplicates: true,
@@ -223,16 +228,8 @@ export class EventWheelService {
         return { completions: n, progress: n };
       }
       case ORDER_199K: {
-        const n = await this.prisma.order.count({
-          where: {
-            userId,
-            type: 'RETAIL',
-            placedForCustomer: false,
-            status: { in: ['CONFIRMED', 'PACKED', 'SHIPPING', 'DELIVERED'] },
-            subtotal: { gte: event.freeshipThresholdVnd },
-            createdAt: { gte: since, lt: event.endsAt },
-          },
-        });
+        // Chỉ đơn đã giao: đơn mới xác nhận còn huỷ được, huỷ rồi thì lượt đã cộng không lấy lại được.
+        const n = await this.prisma.order.count({ where: qualifiedOrderWhere(userId, event) });
         return { completions: n, progress: n };
       }
       default:
@@ -307,7 +304,11 @@ export class EventWheelService {
     ]);
     const now = Date.now();
     const missions = listed.map((m, i) => {
-      const done = ledger.filter((l) => l.reason === `M:${m.code}`).length;
+      const done = Math.max(
+        0,
+        ledger.filter((l) => l.reason === `M:${m.code}`).length -
+          ledger.filter((l) => l.reason === MISSION_REVOKED(m.code)).length,
+      );
       const started = isFollowCode(m.code)
         ? ledger.find((l) => l.reason === `START:${m.code}`)
         : undefined;
@@ -399,14 +400,21 @@ export class EventWheelService {
     }
     const times = Math.min(completions, mission.maxCompletions);
     if (times < 1) throw new BadRequestException(M.notDone);
+    // Lượt đã bị lấy lại (đơn trả) không tính là đã nhận: đơn đủ điều kiện mới thì nhận được, số thứ tự dòng đi tiếp sau các dòng cũ.
+    const past = await this.prisma.seasonalEventTicketLedger.findMany({
+      where: { eventId: event.id, userId, reason: { in: [`M:${code}`, MISSION_REVOKED(code)] } },
+      select: { reason: true },
+    });
+    const granted = past.filter((r) => r.reason === `M:${code}`).length;
+    const missing = times - (granted - (past.length - granted));
     // Khoá theo số thứ tự lần hoàn thành: bấm đúp hay hai yêu cầu chạy song song chỉ chèn được một dòng cho mỗi lần.
     await this.prisma.seasonalEventTicketLedger.createMany({
-      data: Array.from({ length: times }, (_, i) => ({
+      data: Array.from({ length: Math.max(0, missing) }, (_, i) => ({
         eventId: event.id,
         userId,
         delta: mission.ticketsReward,
         reason: `M:${code}`,
-        idempotencyKey: `m:${event.id}:${userId}:${code}:${i + 1}`,
+        idempotencyKey: `m:${event.id}:${userId}:${code}:${granted + i + 1}`,
       })),
       skipDuplicates: true,
     });
@@ -438,6 +446,7 @@ export class EventWheelService {
       if (!who.phoneVerified || (await this.physicalCapReached(tx, event, userId, who.phoneHash))) {
         pool = pool.filter((p) => p.type !== 'PHYSICAL_GIFT');
       }
+      pool = await this.withinGiftStock(tx, pool);
       const prize = await this.reservePrize(tx, pool);
       if (!prize) throw new ConflictException(M.soldOut);
       await tx.seasonalEventTicketLedger.create({
@@ -524,6 +533,40 @@ export class EventWheelService {
         return !!p.variationId && okVariation.has(p.variationId) && p.totalQuota != null;
       return true;
     });
+  }
+
+  /**
+   * Quà hiện vật chỉ ra múi khi số quà trúng chưa giao (trong túi hoặc trong giỏ, còn hạn) cộng lượt này không vượt tồn kho.
+   * Kho chỉ trừ lúc đặt đơn, nên đếm ở đây; khoá theo từng món (thứ tự cố định) để hai khách cùng giành suất cuối thì một người thua.
+   */
+  private async withinGiftStock(tx: Tx, pool: SeasonalEventPrize[]): Promise<SeasonalEventPrize[]> {
+    const ids = [
+      ...new Set(
+        pool.flatMap((p) => (p.type === 'PHYSICAL_GIFT' && p.variationId ? [p.variationId] : [])),
+      ),
+    ].sort();
+    if (ids.length === 0) return pool;
+    for (const id of ids) await lockKey(tx, `event-wheel:gift-stock:${id}`);
+    const [variations, held] = await Promise.all([
+      tx.variation.findMany({ where: { id: { in: ids } }, select: { id: true, stock: true } }),
+      tx.seasonalEventGiftClaim.findMany({
+        where: {
+          variationId: { in: ids },
+          status: { in: ['AVAILABLE', 'IN_CART'] },
+          expiresAt: { gt: new Date() },
+        },
+        select: { variationId: true },
+      }),
+    ]);
+    const stock = new Map(variations.map((v) => [v.id, v.stock]));
+    const pending = new Map<string, number>();
+    for (const c of held) pending.set(c.variationId, (pending.get(c.variationId) ?? 0) + 1);
+    return pool.filter(
+      (p) =>
+        p.type !== 'PHYSICAL_GIFT' ||
+        (p.variationId != null &&
+          (pending.get(p.variationId) ?? 0) + 1 <= (stock.get(p.variationId) ?? 0)),
+    );
   }
 
   private async physicalCapReached(
@@ -658,6 +701,18 @@ export class EventWheelService {
           data: { status: 'AVAILABLE' },
         });
         return;
+      }
+      const claim = await tx.seasonalEventGiftClaim.findFirst({
+        where: { id: claimId, userId, status: { in: ['AVAILABLE', 'IN_CART'] } },
+        select: { variationId: true },
+      });
+      if (claim) {
+        const inStock = await tx.variation.findFirst({
+          where: { id: claim.variationId, stock: { gt: 0 }, ...SELLABLE_PANCAKE_VARIATION_WHERE },
+          select: { id: true },
+        });
+        // Quà vẫn nằm trong túi: không đổi trạng thái, khách quay lại khi có hàng.
+        if (!inStock) throw new ConflictException(M.giftOutOfStock);
       }
       const { count } = await tx.seasonalEventGiftClaim.updateMany({
         where: {

@@ -221,7 +221,7 @@ export class EventWheelAdminService {
       const v = dto.sku
         ? await this.prisma.variation.findFirst({
             where: { sku: dto.sku, ...SELLABLE_PANCAKE_VARIATION_WHERE },
-            select: { id: true },
+            select: { id: true, stock: true },
           })
         : null;
       if (!v)
@@ -229,6 +229,27 @@ export class EventWheelAdminService {
           'Không tìm thấy phân loại đang bán (kho Tubu giao) với SKU này.',
         );
       variationId = v.id;
+      // Suất còn có thể trúng cộng quà đã trúng mà chưa giao phải nằm trong tồn kho: kho chỉ trừ lúc khách đặt đơn.
+      const [existing, held] = await Promise.all([
+        dto.id
+          ? this.prisma.seasonalEventPrize.findFirst({
+              where: { id: dto.id, eventId },
+              select: { claimedCount: true },
+            })
+          : null,
+        this.prisma.seasonalEventGiftClaim.count({
+          where: {
+            variationId: v.id,
+            status: { in: ['AVAILABLE', 'IN_CART'] },
+            expiresAt: { gt: new Date() },
+          },
+        }),
+      ]);
+      const open = dto.totalQuota - (existing?.claimedCount ?? 0);
+      if (open + held > v.stock)
+        throw new BadRequestException(
+          `Số suất (${dto.totalQuota}) vượt tồn kho: kho còn ${v.stock}, đã có ${held} quà trúng chưa giao. Giảm số suất hoặc nhập thêm hàng trước.`,
+        );
     } else if (dto.type === 'VOUCHER') {
       const c = dto.couponCode
         ? await this.prisma.coupon.findUnique({

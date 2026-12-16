@@ -3,13 +3,14 @@ import { assertFirstOrderInTx, FIRST_ORDER_LOCK, hasPriorOrder, priorOrderWhere 
 
 describe('first-order: khách mới = chưa có đơn nào ngoài đơn đã huỷ', () => {
   it('đếm mọi trạng thái trừ CANCELLED, theo đúng userId', () => {
-    expect(priorOrderWhere('u1')).toEqual({ userId: 'u1', status: { not: 'CANCELLED' } });
+    expect(priorOrderWhere('u1')).toEqual({ userId: 'u1', status: { not: 'CANCELLED' }, NOT: { subtotal: 0, items: { some: { isGift: true } } } });
   });
 
   it('loại các đơn của chính lần đặt đang ghi (id và nhóm tách đơn)', () => {
     expect(priorOrderWhere('u1', { orderIds: ['o1', 'o2'], checkoutGroup: 'DH1' })).toEqual({
       userId: 'u1',
       status: { not: 'CANCELLED' },
+      NOT: { subtotal: 0, items: { some: { isGift: true } } },
       id: { notIn: ['o1', 'o2'] },
       // checkoutGroup NULL phải còn được đếm: `<> 'DH1'` trong SQL bỏ qua dòng NULL.
       OR: [{ checkoutGroup: null }, { checkoutGroup: { not: 'DH1' } }],

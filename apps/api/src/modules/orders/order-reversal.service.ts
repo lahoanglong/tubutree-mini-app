@@ -30,6 +30,7 @@ import { debitLinkRevenue } from '../affiliate/affiliate-link-stats';
 import { hasDealerCreditDebit } from './dealer-credit-debit';
 import { lockRewardedReviewsOfOrder, lockReviewRewardsOfProducts, revokeReviewRewardsForReturn } from '../reviews/review-reward-reversal';
 import { releaseEventGiftClaims } from '../event-wheel/event-wheel-gift';
+import { revokeOrderMissionTickets } from '../event-wheel/event-wheel-tickets';
 
 type OrderWithItems = Order & { items: OrderItem[] };
 
@@ -146,6 +147,8 @@ export class OrderReversalService {
     opts: ReversalOptions = {},
   ): Promise<ReversalResult> {
     if (order.items.some((i) => i.isGift)) await releaseEventGiftClaims(tx, order, { returnedToSender: opts.returnedToSender });
+    // Đơn đã giao bị trả: lượt nhiệm vụ đơn đã cộng chưa quay thì thu lại (chỉ đơn đã giao mới được cộng).
+    await revokeOrderMissionTickets(tx, order);
 
     // Khoá thưởng đánh giá TRƯỚC mọi ghi lên dòng users: xoá/tạo đánh giá lấy khoá này rồi mới tới dòng user.
     const reviewable = canHaveReviewReward(order);

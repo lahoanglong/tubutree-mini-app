@@ -1419,7 +1419,10 @@ export class CheckoutService {
     if ([...results.values()].some((r) => !(r instanceof BadRequestException) && r.freeship)) {
       const groups = groupByFulfiller(cart.items);
       const firstOrderFrom = await firstOrderFreeShipFrom(this.config, this.prisma, userId);
-      const terms = await this.shipmentTerms(groups, groups.map((g) => groupSubtotal(g.lines)), user.tierId, true, firstOrderFrom);
+      // Cùng ngưỡng miễn phí giao của sự kiện như báo giá: kiện đã đủ ngưỡng sự kiện thì phí giao đã 0đ, mã freeship không giảm thêm gì.
+      const eventGift = this.eventGifts ? await this.eventGifts.pending(userId) : null;
+      const eventFrom = eventGift && giftFitsCart(eventGift, cart.items) && groups.some((g) => g.fulfiller.kind === 'TUBU') ? eventGift.freeshipThresholdVnd : null;
+      const terms = await this.shipmentTerms(groups, groups.map((g) => groupSubtotal(g.lines)), user.tierId, true, firstOrderFrom, false, eventFrom);
       freeshipSaved = terms.reduce((s, t) => s + t.freeshipWaived, 0);
       alreadyFreeReason = shipAlreadyFreeReason(terms);
     }

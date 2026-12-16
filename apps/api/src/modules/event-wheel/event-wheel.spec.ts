@@ -250,3 +250,39 @@ describe('DTO tạo và sửa sự kiện', () => {
     expect(await errorsOf(UpdateSeasonalEventDto, { title: null, bannerImage: null })).toEqual(['title']);
   });
 });
+
+describe('Admin: số suất quà hiện vật không vượt tồn kho', () => {
+  const dto = (totalQuota: number) =>
+    ({ label: 'Quà', type: 'PHYSICAL_GIFT', sku: 'SKU1', weight: 1, totalQuota }) as any;
+  const make = (stock: number, held: number, claimedCount = 0) => {
+    const update = jest.fn(async () => ({ count: 1 }));
+    const create = jest.fn(async () => ({}));
+    const prisma: any = {
+      variation: { findFirst: async () => ({ id: 'v1', stock }) },
+      seasonalEventPrize: { findFirst: async () => ({ claimedCount }), updateMany: update, create, count: async () => 0 },
+      seasonalEventGiftClaim: { count: async () => held },
+      seasonalEvent: { findUnique: async () => ({ id: 'e1' }) },
+    };
+    const svc = new EventWheelAdminService(prisma);
+    jest.spyOn(svc as any, 'detail').mockResolvedValue({});
+    return { svc, create, update };
+  };
+
+  it('suất lớn hơn tồn kho: báo rõ kho còn bao nhiêu và không lưu', async () => {
+    const { svc, create } = make(10, 0);
+    await expect(svc.savePrize('e1', dto(100))).rejects.toThrow('Số suất (100) vượt tồn kho: kho còn 10');
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('quà trúng chưa giao cũng chiếm kho', async () => {
+    const { svc } = make(10, 6);
+    await expect(svc.savePrize('e1', { ...dto(5), id: 'p1' })).rejects.toThrow('đã có 6 quà trúng chưa giao');
+  });
+
+  it('suất vừa tồn kho: lưu được; sửa giải đã phát bớt thì chỉ tính phần còn lại', async () => {
+    const ok = make(10, 0);
+    await expect(ok.svc.savePrize('e1', dto(10))).resolves.not.toThrow();
+    const edit = make(10, 0, 90);
+    await expect(edit.svc.savePrize('e1', { ...dto(100), id: 'p1' })).resolves.not.toThrow();
+  });
+});

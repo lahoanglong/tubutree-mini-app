@@ -87,6 +87,9 @@ export const MOVED_TABLES: readonly MovedTable[] = [
   byUser('game_quiz_attempts', 'Lượt đố vui'),
   byUser('mission_progress', 'Nhiệm vụ'),
   byUser('user_season_passes', 'Thẻ mùa'),
+  byUser('seasonal_event_ticket_ledger', 'Lượt quay sự kiện'),
+  byUser('seasonal_event_spins', 'Lần quay sự kiện'),
+  byUser('seasonal_event_gift_claims', 'Quà trúng từ vòng quay sự kiện'),
   byUser('refresh_tokens', 'Phiên đăng nhập', { inPlan: false }),
   {
     table: 'users:merged',
@@ -161,9 +164,6 @@ export const KEPT_TABLES: readonly KeptTable[] = [
   kept('analytics_events', 'Sự kiện thống kê', false),
   kept('content_events', 'Sự kiện Cẩm nang', false),
   kept('mss_cart_events', 'Sự kiện giỏ gửi MSS', false),
-  kept('seasonal_event_ticket_ledger', 'Lượt quay sự kiện'),
-  kept('seasonal_event_spins', 'Lần quay sự kiện'),
-  kept('seasonal_event_gift_claims', 'Quà trúng từ vòng quay sự kiện'),
 ];
 
 export interface SnapshotRow {
