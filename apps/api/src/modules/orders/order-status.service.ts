@@ -416,6 +416,7 @@ export class OrderStatusService {
         const reversalOpts = {
           ...(withholdCod ? { withholdCodRefund: true } : {}),
           ...(withholdPrepaid ? { withholdPrepaidRefund: true } : {}),
+          ...(opts.returnedToSender && order.items?.some((i) => i.isGift) ? { returnedToSender: true } : {}),
           ...(standardPointsExpiresAt ? { standardPointsExpiresAt } : {}),
         };
         reversed =

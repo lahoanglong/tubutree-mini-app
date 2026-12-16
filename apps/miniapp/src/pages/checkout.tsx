@@ -298,7 +298,8 @@ export default function CheckoutPage() {
   const cartReady = rawSelection == null || cart.isSuccess;
   // Chỉ đối chiếu khi giỏ đã về: trước đó danh sách dòng còn rỗng nên lựa chọn nào cũng thành "chết". Lựa chọn chết là mảng rỗng,
   // không bao giờ rơi về cả giỏ (xem màn báo bên dưới).
-  const itemIds = cart.data ? reconcileSelection(rawSelection, cart.data.items.map((it) => it.id)) : undefined;
+  // Giỏ không còn dòng nào thì lựa chọn đã nhớ hết nghĩa; giữ lại sẽ chặn đơn chỉ có quà sự kiện.
+  const itemIds = cart.data?.items.length ? reconcileSelection(rawSelection, cart.data.items.map((it) => it.id)) : undefined;
   const itemIdsKey = itemIds ? itemIds.join(',') : '';
   const selectionDead = !!itemIds && itemIds.length === 0;
 

@@ -36,6 +36,8 @@ type OrderWithItems = Order & { items: OrderItem[] };
 export interface ReversalOptions {
   /** Nơi khách chọn nhận tiền hoàn (D2). Mặc định Ví; chỉ đơn chuyển khoản/ZaloPay/VNPAY/COD đã thu mới về ngân hàng được. */
   destination?: RefundDestination;
+  /** Hàng hoàn về người gửi (bom hàng): quà sự kiện trong đơn không trở lại túi quà. */
+  returnedToSender?: boolean;
   /** false = không cộng lại kho lúc này (trả hàng: chỉ cộng khi admin bấm "Đã nhận hàng về", D3). */
   restock?: boolean;
   /** Yêu cầu trả hàng đang duyệt (lần trả nốt cả đơn) — khoá chống trùng của khoản hoàn ngân hàng. */
@@ -143,7 +145,7 @@ export class OrderReversalService {
     order: OrderWithItems,
     opts: ReversalOptions = {},
   ): Promise<ReversalResult> {
-    if (order.items.some((i) => i.isGift)) await releaseEventGiftClaims(tx, order);
+    if (order.items.some((i) => i.isGift)) await releaseEventGiftClaims(tx, order, { returnedToSender: opts.returnedToSender });
 
     // Khoá thưởng đánh giá TRƯỚC mọi ghi lên dòng users: xoá/tạo đánh giá lấy khoá này rồi mới tới dòng user.
     const reviewable = canHaveReviewReward(order);

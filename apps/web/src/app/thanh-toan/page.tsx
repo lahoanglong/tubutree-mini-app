@@ -232,7 +232,8 @@ export default function CheckoutPage() {
   // chuyển sang tính tiền cả giỏ). Chỉ đối chiếu với giỏ thật khi đã tải xong để không xoá nhầm lựa chọn.
   const [selection, setSelection] = useState(() => recallCheckoutSelection());
   const cartLoaded = !!cartQ.data;
-  const itemIds = cartLoaded ? reconcileSelection(selection, cartQ.data!.items.map((it) => it.id)) : undefined;
+  // Giỏ không còn dòng nào thì lựa chọn đã nhớ hết nghĩa; giữ lại sẽ chặn đơn chỉ có quà sự kiện.
+  const itemIds = cartLoaded && cartQ.data!.items.length > 0 ? reconcileSelection(selection, cartQ.data!.items.map((it) => it.id)) : undefined;
   const itemIdsKey = itemIds ? itemIds.join(',') : '';
   const cartReady = selection == null || cartLoaded;
   const checkoutItems = itemIds ? (cartQ.data?.items ?? []).filter((it) => itemIds.includes(it.id)) : (cartQ.data?.items ?? []);

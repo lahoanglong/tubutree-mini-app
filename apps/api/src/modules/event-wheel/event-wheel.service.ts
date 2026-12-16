@@ -349,7 +349,7 @@ export class EventWheelService {
   private async usablePrizes(tx: Tx, prizes: SeasonalEventPrize[]): Promise<SeasonalEventPrize[]> {
     const couponIds = prizes.flatMap((p) => (p.type === 'VOUCHER' && p.couponId ? [p.couponId] : []));
     const variationIds = prizes.flatMap((p) => (p.type === 'PHYSICAL_GIFT' && p.variationId ? [p.variationId] : []));
-    const coupons = couponIds.length ? await tx.coupon.findMany({ where: { id: { in: couponIds }, isActive: true }, select: { id: true } }) : [];
+    const coupons = couponIds.length ? await tx.coupon.findMany({ where: { id: { in: couponIds } }, select: { id: true } }) : [];
     const variations = variationIds.length
       ? await tx.variation.findMany({ where: { id: { in: variationIds }, stock: { gt: 0 }, ...SELLABLE_PANCAKE_VARIATION_WHERE }, select: { id: true } })
       : [];
@@ -408,6 +408,7 @@ export class EventWheelService {
           minOrder: tpl.minOrder,
           maxDiscount: tpl.maxDiscount,
           applyTo: tpl.applyTo ?? Prisma.DbNull,
+          newCustomerOnly: tpl.newCustomerOnly,
           startAt: now,
           endAt: endOfVnDayAfterDays(now, VOUCHER_VALID_DAYS),
           usageLimit: 1,

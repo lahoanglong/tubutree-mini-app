@@ -964,7 +964,7 @@ export default function CartPage() {
               })}
             </div>
             <CartNudges lines={allItems} swapSlugs={swapSlugs} account />
-            {eventGiftOn && <EventGiftCard cart subtotal={freeshipBase} />}
+            {eventGiftOn && showFreeship && <EventGiftCard cart subtotal={freeshipBase} />}
             {(cart.pendingGiftRedemptions?.length ?? 0) > 0 && <GiftNote />}
             <GiftTrialRow
               summary={giftTrialShown}

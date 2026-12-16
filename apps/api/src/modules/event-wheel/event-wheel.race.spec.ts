@@ -286,6 +286,20 @@ describe('Quà sự kiện — gắn và nhả', () => {
     expect(w.claims[0].status).toBe('CANCELLED');
   });
 
+  it.each(['CONFIRMED', 'PACKED'])('Pancake báo hàng hoàn khi Tubu còn %s: quà không về túi', async (status) => {
+    const w = inCart();
+    await redeemEventGiftInTx(w.prisma, 'u1', 'c1', 'o1');
+    await releaseEventGiftClaims(w.prisma, { id: 'o1', status }, { returnedToSender: true });
+    expect(w.claims[0].status).toBe('CANCELLED');
+  });
+
+  it('mới có mã vận đơn hãng, hàng chưa đi: huỷ thì quà về túi', async () => {
+    const w = inCart();
+    await redeemEventGiftInTx(w.prisma, 'u1', 'c1', 'o1');
+    await releaseEventGiftClaims(w.prisma, { id: 'o1', status: 'PACKED', shippingCode: 'GHN123' });
+    expect(w.claims[0].status).toBe('AVAILABLE');
+  });
+
   it('trả hàng sau khi đã giao: quà giữ REDEEMED', async () => {
     const w = inCart();
     await redeemEventGiftInTx(w.prisma, 'u1', 'c1', 'o1');

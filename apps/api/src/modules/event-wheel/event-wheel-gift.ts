@@ -4,6 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { SELLABLE_PANCAKE_VARIATION_WHERE } from '../cart/sellable';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { EVENT_WHEEL_ENABLED_KEY } from './event-wheel.rules';
+import { cancelHandover, type HandoverFacts } from '../orders/order-transition';
 
 /** Quà sự kiện đang nằm trong giỏ của khách, đủ để báo giá và ghi dòng đơn 0đ. */
 export interface EventGiftLine {
@@ -124,12 +125,14 @@ const BEFORE_HANDOVER: readonly OrderStatus[] = ['PENDING_PAYMENT', 'CONFIRMED',
  */
 export async function releaseEventGiftClaims(
   tx: Prisma.TransactionClient,
-  order: { id: string; status: string; shippedAt?: Date | null },
+  order: { id: string } & HandoverFacts,
   opts: { returnedToSender?: boolean } = {},
 ): Promise<void> {
   if (order.status === 'DELIVERED') return;
   const where = { orderId: order.id, status: 'REDEEMED' as const };
-  if (!(BEFORE_HANDOVER as readonly string[]).includes(order.status) || order.shippedAt || opts.returnedToSender) {
+  // Mã vận đơn một mình chưa phải bàn giao: Pancake cho huỷ đơn kho đã đặt hãng mà hàng chưa đi.
+  const handedOver = opts.returnedToSender || cancelHandover(order, { pancakeReportedCancel: true }) !== null;
+  if (!(BEFORE_HANDOVER as readonly string[]).includes(order.status) || handedOver) {
     await tx.seasonalEventGiftClaim.updateMany({ where, data: { status: 'CANCELLED' } });
     return;
   }
