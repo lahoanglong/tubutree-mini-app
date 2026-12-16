@@ -35,9 +35,12 @@ function mockPdp(api: MockApi, p: PdpProduct): void {
 }
 
 test.describe('Web khách: lightbox ảnh/video đánh giá', () => {
-  const open = async (page: import('@playwright/test').Page, slug: string, index: number) => {
+  const open = async (page: import('@playwright/test').Page, api: MockApi, slug: string, index: number) => {
+    const before = api.callsTo('GET', `/products/${slug}/reviews`).length;
     await page.goto(`/san-pham/${slug}`);
     const section = page.locator('[data-section="pdp-reviews"]');
+    // Khối đánh giá bị dựng lại ~3 lần ở ~300ms đầu (HTML dựng sẵn, khung chờ của chunk lười, khối thật); khung chờ không gọi API nên lời gọi danh sách MỚI là dấu khối thật đã gắn, cuộn sau đó.
+    await expect.poll(() => api.callsTo('GET', `/products/${slug}/reviews`).length, { timeout: 30_000 }).toBeGreaterThan(before);
     await section.scrollIntoViewIfNeeded();
     await expect(section.getByText(REVIEW.comment)).toBeVisible({ timeout: 30_000 });
     await section.getByRole('button', { name: `Xem ảnh đánh giá ${index}` }).click();
@@ -51,7 +54,7 @@ test.describe('Web khách: lightbox ảnh/video đánh giá', () => {
     test.skip(!p, 'DB e2e chưa có sản phẩm nào');
     mockPdp(api, p!);
     await page.setViewportSize({ width: 393, height: 800 });
-    const box = await open(page, p!.slug, 2);
+    const box = await open(page, api, p!.slug, 2);
     const counter = box.locator('[aria-live="polite"]');
     await expect(counter).toHaveText('2 / 3');
     await expect(box.getByText('Lan')).toBeVisible();
@@ -95,7 +98,7 @@ test.describe('Web khách: lightbox ảnh/video đánh giá', () => {
         const s = getComputedStyle(el);
         return { name: s.animationName, duration: s.animationDuration, blur: s.backdropFilter };
       });
-    const box = await open(page, p!.slug, 1);
+    const box = await open(page, api, p!.slug, 1);
     const normal = await anim(box);
     expect(normal.name).toBe('review-lightbox-in');
     expect(normal.duration).toBe('0.22s');
@@ -115,7 +118,7 @@ test.describe('Web khách: lightbox ảnh/video đánh giá', () => {
       test.skip(!p, 'DB e2e chưa có sản phẩm nào');
       mockPdp(api, p!);
       await page.setViewportSize({ width, height: 700 });
-      const box = await open(page, p!.slug, 2);
+      const box = await open(page, api, p!.slug, 2);
       await expect(box.getByRole('button', { name: 'Tệp sau' })).toBeVisible();
       expect(await probeTapTargets(page, { scope: '[data-testid="review-lightbox"]' }), `${width}px: vùng chạm dưới 44px`).toEqual([]);
       const f = await probeLayout(page, { scope: '[data-testid="review-lightbox"]' });

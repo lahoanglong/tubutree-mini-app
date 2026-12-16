@@ -124,8 +124,12 @@ for (const width of NARROW_WIDTHS) {
       test.skip(!product, 'DB e2e chưa có sản phẩm nào');
       await webSignIn(page, api);
       await mockReviewedPdp(api, product!);
+      const reviewCalls = () => api.callsTo('GET', `/products/${product!.slug}/reviews`).length;
+      const before = reviewCalls();
       await page.goto(`/san-pham/${product!.slug}`);
       const section = page.locator('[data-section="pdp-reviews"]');
+      // Khối đánh giá bị dựng lại ~3 lần ở ~300ms đầu (HTML dựng sẵn, khung chờ của chunk lười, khối thật); khung chờ không gọi API nên lời gọi danh sách MỚI là dấu khối thật đã gắn, cuộn sau đó.
+      await expect.poll(reviewCalls, { timeout: 30_000 }).toBeGreaterThan(before);
       await section.scrollIntoViewIfNeeded();
       await expect(section.getByText('Nhận xét r2')).toBeVisible({ timeout: 30_000 });
       await section.getByRole('button', { name: 'Xem thêm đánh giá' }).click();
