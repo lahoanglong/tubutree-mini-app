@@ -30,7 +30,7 @@ const ZONE_RULES: readonly (readonly [RegExp, PendingZone])[] = [
   [/^auth\./, 'Đăng nhập'],
   [/^(web\.guest_|checkout\.|cart\.|commerce\.|orders\.|shipping\.|subscriptions\.)/, 'Giỏ hàng & thanh toán'],
   [/^(catalog\.|seo\.|eco\.|wishlist\.)/, 'Trang sản phẩm & tìm kiếm'],
-  [/^(notify\.|remarketing\.|coupons\.|vouchers\.|brands\.|referral\.)/, 'Thông báo & ưu đãi'],
+  [/^(notify\.|remarketing\.|coupons\.|vouchers\.|brands\.|referral\.|event_wheel\.)/, 'Thông báo & ưu đãi'],
   [/^(admin\.|mss\.|config\.|ops\.|perf\.|web\.|chat\.|storefront\.|community\.|legal\.|me\.|articles\.)/, 'Vận hành & MSS'],
 ];
 

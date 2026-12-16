@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProductCard } from '../api/catalog';
 import type { FlashPriceItem } from '../flash-price';
-import { FBT_PARTNER_MAX, buildFrequentlyBoughtBundle, frequentlyBoughtLines, frequentlyBoughtSummary, pickFbtPartners, type FbtCurrent } from './frequently-bought';
+import { FBT_PARTNER_MAX, buildFrequentlyBoughtBundle, frequentlyBoughtFreeship, frequentlyBoughtLines, frequentlyBoughtSummary, pickFbtPartners, type FbtCurrent } from './frequently-bought';
 
 const NOW = Date.parse('2026-11-08T03:00:00Z');
 
@@ -40,21 +40,22 @@ const flashOn = (n: number, flashPrice: number, over: Partial<FlashPriceItem> = 
 });
 
 describe('buildFrequentlyBoughtBundle', () => {
-  it('món đang xem đứng đầu rồi 2 món bổ trợ theo thứ tự ứng viên; tổng tính khi chọn hết', () => {
-    const b = buildFrequentlyBoughtBundle({ now: NOW, current: current(), candidates: [card(1), card(2), card(3)] })!;
-    expect(FBT_PARTNER_MAX).toBe(2);
+  it('món đang xem đứng đầu rồi 3 món bổ trợ theo thứ tự ứng viên; tổng tính khi chọn hết', () => {
+    const b = buildFrequentlyBoughtBundle({ now: NOW, current: current(), candidates: [card(1), card(2), card(3), card(4)] })!;
+    expect(FBT_PARTNER_MAX).toBe(3);
     expect(b.lines.map((l) => [l.productId, l.isCurrent])).toEqual([
       ['p0', true],
       ['p1', false],
       ['p2', false],
+      ['p3', false],
     ]);
-    expect(b).toMatchObject({ count: 3, bundleTotal: 200_000, bundleOriginalTotal: 200_000, bundleSavings: 0 });
+    expect(b).toMatchObject({ count: 4, bundleTotal: 250_000, bundleOriginalTotal: 250_000, bundleSavings: 0 });
   });
 
-  it('truyền limit nhỏ hơn thì ít món hơn; lớn hơn 2 vẫn chỉ 2', () => {
-    const cs = [card(1), card(2), card(3)];
+  it('truyền limit nhỏ hơn thì ít món hơn; lớn hơn 3 vẫn chỉ 3', () => {
+    const cs = [card(1), card(2), card(3), card(4)];
     expect(buildFrequentlyBoughtBundle({ now: NOW, current: current(), candidates: cs, limit: 1 })!.lines).toHaveLength(2);
-    expect(buildFrequentlyBoughtBundle({ now: NOW, current: current(), candidates: cs, limit: 9 })!.lines).toHaveLength(3);
+    expect(buildFrequentlyBoughtBundle({ now: NOW, current: current(), candidates: cs, limit: 9 })!.lines).toHaveLength(4);
   });
 
   it('loại món đang xem, món hết hàng, món không có phân loại, món đã có trong giỏ và món lặp', () => {
@@ -174,5 +175,46 @@ describe('pickFbtPartners', () => {
 
   it('không ứng viên hợp lệ thì rỗng', () => {
     expect(pickFbtPartners({ now: NOW, currentProductId: 'p0', candidates: [card(0)] })).toEqual([]);
+  });
+});
+
+describe('frequentlyBoughtFreeship', () => {
+  const line = (key: string, price: number, tubu = true) => ({ key, productId: key, slug: key, variationId: key, name: key, thumbnail: null, price, compareAt: null, isCurrent: false, tubu });
+  const lines = [line('a', 65_000), line('b', 40_000), line('c', 30_000), line('shop', 500_000, false)];
+  const pick = (...keys: string[]) => new Set(keys);
+  const cart = (total: number, over: { stock?: number; kind?: string } = {}) => [{ variationId: 'x', total, stock: over.stock ?? 5, fulfiller: { kind: over.kind ?? 'TUBU' } }];
+  const say = (p: Partial<Parameters<typeof frequentlyBoughtFreeship>[0]>) => frequentlyBoughtFreeship({ lines, picked: pick('a', 'b', 'c'), cartLines: [], threshold: 199_000, ...p });
+
+  it('giỏ trống, combo 135k: còn thiếu 64k', () => {
+    expect(say({})).toBe('Thêm combo này, còn 64.000đ nữa là miễn phí giao');
+  });
+  it('giỏ 64k cộng combo 135k: vừa đủ', () => {
+    expect(say({ cartLines: cart(64_000) })).toBe('Thêm combo này là đủ miễn phí giao');
+  });
+  it('bỏ tick một món: tính lại theo phần đang tick', () => {
+    expect(say({ cartLines: cart(64_000), picked: pick('a', 'b') })).toBe('Thêm combo này, còn 30.000đ nữa là miễn phí giao');
+  });
+  it('món gian hàng tự giao không cộng', () => {
+    expect(say({ picked: pick('a', 'shop') })).toBe('Thêm combo này, còn 134.000đ nữa là miễn phí giao');
+    expect(say({ picked: pick('shop') })).toBeNull();
+  });
+  it('dòng giỏ hết hàng hoặc của gian hàng khác không cộng', () => {
+    expect(say({ cartLines: cart(500_000, { stock: 0 }) })).toBe('Thêm combo này, còn 64.000đ nữa là miễn phí giao');
+    expect(say({ cartLines: cart(500_000, { kind: 'MERCHANT' }) })).toBe('Thêm combo này, còn 64.000đ nữa là miễn phí giao');
+  });
+  it('giỏ đã đủ ngưỡng, hoặc máy chủ báo đã miễn phí', () => {
+    expect(say({ cartLines: cart(199_000) })).toBe('Đơn này được miễn phí giao hàng');
+    expect(say({ cartLines: cart(10_000), serverFree: true })).toBe('Đơn này được miễn phí giao hàng');
+  });
+  it('ngưỡng theo hạng thấp hơn', () => {
+    expect(say({ threshold: 99_000 })).toBe('Thêm combo này là đủ miễn phí giao');
+  });
+  it.each([
+    ['chưa biết giỏ', { cartLines: null }],
+    ['chưa biết ngưỡng', { threshold: undefined }],
+    ['ngưỡng 0 (mọi đơn miễn phí)', { threshold: 0 }],
+    ['không tick món nào', { picked: pick() }],
+  ])('im lặng khi %s', (_name, over) => {
+    expect(say(over)).toBeNull();
   });
 });

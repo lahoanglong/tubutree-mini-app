@@ -268,7 +268,7 @@ describe('Freeship đơn đầu (D2-08)', () => {
     const { prisma, findOrder } = db();
     await expect(firstOrderFreeShipFrom(makeConfig(ON), prisma, 'u1')).resolves.toBe(199_000);
     await expect(firstOrderFreeShipFrom(makeConfig({ ...ON, 'shipping.first_order_free_min_subtotal': 0 }), db().prisma, 'u1')).resolves.toBe(0);
-    expect(findOrder.mock.calls[0][0].where).toEqual({ userId: 'u1', status: { not: 'CANCELLED' } });
+    expect(findOrder.mock.calls[0][0].where).toEqual({ userId: 'u1', status: { not: 'CANCELLED' }, NOT: { subtotal: 0, items: { some: { isGift: true } } } });
     await expect(
       firstOrderFreeShipFrom(makeConfig({ ...ON, 'shipping.first_order_free_min_subtotal': 99000 }), db().prisma, 'u1'),
     ).resolves.toBe(99000);

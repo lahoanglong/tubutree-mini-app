@@ -1,4 +1,5 @@
 import type { Logger } from '@nestjs/common';
+import { moveEventWheelRows } from './account-merge-event-wheel';
 import { Prisma, type User } from '@prisma/client';
 import { isLockBusy, LOCK_BUSY_MESSAGE } from '../../common/lock-busy';
 import { applyWalletDelta } from '../wallet/wallet-ledger.service';
@@ -414,6 +415,8 @@ export async function moveAccountRows(tx: Tx, gid: string, tid: string): Promise
       UPDATE "user_season_passes" g SET "userId" = ${tid} WHERE g."userId" = ${gid}
          AND NOT EXISTS (SELECT 1 FROM "user_season_passes" t WHERE t."userId" = ${tid} AND t."seasonId" = g."seasonId")`;
   }
+  // 8) Vòng quay sự kiện: đi theo người, dù hai bên có chơi game hay không.
+  await moveEventWheelRows(tx, gid, tid);
 }
 
 /**

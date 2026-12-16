@@ -1,0 +1,200 @@
+import { GIFT_SHIP_LINES } from './event-wheel-view';
+import { ConflictException, Injectable } from '@nestjs/common';
+import type { OrderStatus, Prisma } from '@prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
+import { SELLABLE_PANCAKE_VARIATION_WHERE } from '../cart/sellable';
+import { SystemConfigService } from '../system-config/system-config.service';
+import { EVENT_WHEEL_ENABLED_KEY } from './event-wheel.rules';
+import { cancelHandover, type HandoverFacts } from '../orders/order-transition';
+
+/** Quà sự kiện đang nằm trong giỏ của khách, đủ để báo giá và ghi dòng đơn 0đ. */
+export interface EventGiftLine {
+  claimId: string;
+  variationId: string;
+  label: string;
+  productName: string;
+  productSlug: string;
+  variationName: string;
+  imageUrl: string | null;
+  expiresAt: Date;
+  freeshipThresholdVnd: number;
+  themeKey: string;
+  /** Phí giao phẳng dưới ngưỡng, để màn nói đúng số tiền được miễn. */
+  stock: number;
+  flatFee: number;
+}
+
+export const EVENT_GIFT_CHANGED = 'EVENT_GIFT_CHANGED';
+
+export function eventGiftChangedError(
+  message = 'Quà tặng sự kiện vừa thay đổi. Bạn tải lại trang thanh toán nhé.',
+): ConflictException {
+  return new ConflictException({
+    statusCode: 409,
+    error: 'Conflict',
+    code: EVENT_GIFT_CHANGED,
+    message,
+  });
+}
+
+/** Phần trả cho khách ở báo giá và giỏ: không lộ id biến thể. */
+export function publicEventGift(g: EventGiftLine) {
+  return {
+    claimId: g.claimId,
+    label: g.label,
+    productName: g.productName,
+    imageUrl: g.imageUrl,
+    expiresAt: g.expiresAt.toISOString(),
+    freeshipThresholdVnd: g.freeshipThresholdVnd,
+    flatFee: g.flatFee,
+    ...GIFT_SHIP_LINES,
+  };
+}
+
+/** Dòng hàng giữ kho trước quà: giỏ đã lấy hết tồn của chính món quà thì không kèm quà, nếu không lần đặt nào cũng 409. */
+export function giftFitsCart(
+  gift: Pick<EventGiftLine, 'variationId' | 'stock'>,
+  items: readonly { variationId: string; quantity: number }[],
+): boolean {
+  const taken = items.reduce((n, l) => (l.variationId === gift.variationId ? n + l.quantity : n), 0);
+  return gift.stock > taken;
+}
+
+const httpsOrNull = (url: string | null | undefined) =>
+  url && /^https:\/\//.test(url) ? url : null;
+
+@Injectable()
+export class EventWheelGiftService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: SystemConfigService,
+  ) {}
+
+  /** Món quà khách đã bấm "Nhận quà ngay", còn hạn, còn bán và còn hàng. Cờ tắt = null. */
+  async pending(userId: string): Promise<EventGiftLine | null> {
+    if ((await this.config.get<unknown>(EVENT_WHEEL_ENABLED_KEY, false)) !== true) return null;
+    const claim = await this.prisma.seasonalEventGiftClaim.findFirst({
+      where: { userId, status: 'IN_CART', expiresAt: { gt: new Date() } },
+      orderBy: { updatedAt: 'desc' },
+    });
+    if (!claim) return null;
+    const [variation, event, flatFee] = await Promise.all([
+      this.prisma.variation.findFirst({
+        where: { id: claim.variationId, stock: { gt: 0 }, ...SELLABLE_PANCAKE_VARIATION_WHERE },
+        select: {
+          name: true,
+          imageUrl: true,
+          stock: true,
+          product: { select: { name: true, slug: true, images: true } },
+        },
+      }),
+      this.prisma.seasonalEvent.findUnique({
+        where: { id: claim.eventId },
+        select: { freeshipThresholdVnd: true, themeKey: true },
+      }),
+      this.config.get<number>('shipping.flat_fee_below_threshold', 19000),
+    ]);
+    if (!variation || !event) return null;
+    return {
+      claimId: claim.id,
+      variationId: claim.variationId,
+      label: claim.label,
+      productName: variation.product.name,
+      productSlug: variation.product.slug,
+      variationName: variation.name,
+      imageUrl: httpsOrNull(variation.imageUrl ?? variation.product.images[0]),
+      expiresAt: claim.expiresAt,
+      freeshipThresholdVnd: event.freeshipThresholdVnd,
+      themeKey: event.themeKey,
+      stock: variation.stock,
+      flatFee,
+    };
+  }
+
+  /** Ba món nhỏ còn hàng để gợi ý mua thêm cho đủ ngưỡng miễn phí giao. */
+  async suggestions(): Promise<
+    { variationId: string; name: string; price: number; imageUrl: string | null }[]
+  > {
+    const rows = await this.prisma.variation.findMany({
+      where: {
+        ...SELLABLE_PANCAKE_VARIATION_WHERE,
+        stock: { gt: 0 },
+        retailPrice: { gte: 15_000, lte: 120_000 },
+      },
+      orderBy: [{ product: { soldApp30d: 'desc' } }, { id: 'asc' }],
+      take: 24,
+      select: {
+        id: true,
+        productId: true,
+        retailPrice: true,
+        salePrice: true,
+        imageUrl: true,
+        product: { select: { name: true, images: true } },
+      },
+    });
+    const seen = new Set<string>();
+    const out: { variationId: string; name: string; price: number; imageUrl: string | null }[] = [];
+    for (const v of rows) {
+      if (seen.has(v.productId)) continue;
+      const price = v.salePrice ?? v.retailPrice;
+      if (price <= 1000) continue;
+      seen.add(v.productId);
+      out.push({
+        variationId: v.id,
+        name: v.product.name,
+        price,
+        imageUrl: httpsOrNull(v.imageUrl ?? v.product.images[0]),
+      });
+      if (out.length === 3) break;
+    }
+    return out;
+  }
+}
+
+/**
+ * Gắn quà vào đơn vừa tạo, TRONG transaction đặt đơn. Điều kiện nằm trong chính câu UPDATE: hai đơn cùng giành một món quà thì chỉ một
+ * câu sửa được dòng, đơn kia ném 409 và rollback cả đơn.
+ */
+export async function redeemEventGiftInTx(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  claimId: string,
+  orderId: string,
+): Promise<void> {
+  const { count } = await tx.seasonalEventGiftClaim.updateMany({
+    where: { id: claimId, userId, status: 'IN_CART', orderId: null, expiresAt: { gt: new Date() } },
+    data: { status: 'REDEEMED', orderId },
+  });
+  if (count !== 1) throw eventGiftChangedError();
+}
+
+const BEFORE_HANDOVER: readonly OrderStatus[] = ['PENDING_PAYMENT', 'CONFIRMED', 'PACKED'];
+
+/**
+ * Trong transaction huỷ/trả đơn. `order` là ảnh chụp TRƯỚC lần lật trạng thái: huỷ khi hàng chưa rời kho thì quà về túi (còn hạn) hoặc hết
+ * hạn; huỷ sau khi đã gửi hay hàng hoàn về người gửi (bom hàng) thì quà mất; trả hàng sau khi đã giao thì giữ REDEEMED.
+ */
+export async function releaseEventGiftClaims(
+  tx: Prisma.TransactionClient,
+  order: { id: string } & HandoverFacts,
+  opts: { returnedToSender?: boolean } = {},
+): Promise<void> {
+  if (order.status === 'DELIVERED') return;
+  const where = { orderId: order.id, status: 'REDEEMED' as const };
+  // Mã vận đơn một mình chưa phải bàn giao: Pancake cho huỷ đơn kho đã đặt hãng mà hàng chưa đi.
+  const handedOver =
+    opts.returnedToSender || cancelHandover(order, { pancakeReportedCancel: true }) !== null;
+  if (!(BEFORE_HANDOVER as readonly string[]).includes(order.status) || handedOver) {
+    await tx.seasonalEventGiftClaim.updateMany({ where, data: { status: 'CANCELLED' } });
+    return;
+  }
+  const now = new Date();
+  await tx.seasonalEventGiftClaim.updateMany({
+    where: { ...where, expiresAt: { gt: now } },
+    data: { status: 'AVAILABLE', orderId: null },
+  });
+  await tx.seasonalEventGiftClaim.updateMany({
+    where: { ...where, expiresAt: { lte: now } },
+    data: { status: 'EXPIRED' },
+  });
+}

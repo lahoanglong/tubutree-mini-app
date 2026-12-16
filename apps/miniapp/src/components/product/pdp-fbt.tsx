@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { frequentlyBoughtLines, frequentlyBoughtSummary, type FbtBundle } from '@tubutree/app-core/commerce/frequently-bought';
+import { frequentlyBoughtFreeship, frequentlyBoughtLines, frequentlyBoughtSummary, type FbtBundle } from '@tubutree/app-core/commerce/frequently-bought';
+import type { GapCartLine } from '@tubutree/app-core/commerce/pdp-view';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { playCartFeedback } from '../../utils/cart-feedback';
 import { FrequentlyBoughtTogether } from '../ui/frequently-bought-together';
@@ -34,7 +35,7 @@ const offKey = (l: { isCurrent: boolean; key: string }) => (l.isCurrent ? CURREN
  * Host Mini App của `FrequentlyBoughtTogether`: giữ phần khách bỏ tick (mặc định chọn hết, nên món mới vào bộ khi đổi phân loại tự được tick), và thêm
  * các món đã chọn bằng một lệnh lô tất cả-hoặc-không (`useBundleAdd`). Bộ (món, giá) do trang dựng bằng `buildFrequentlyBoughtBundle`.
  */
-export function PdpFbt({ bundle }: { bundle: FbtBundle }) {
+export function PdpFbt({ bundle, cartLines, threshold, serverFree }: { bundle: FbtBundle; cartLines?: readonly GapCartLine[] | null; threshold?: number | null; serverFree?: boolean }) {
   const { add, busyId } = useBundleAdd();
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const picked = new Set(bundle.lines.filter((l) => !off.has(offKey(l))).map((l) => l.key));
@@ -57,6 +58,7 @@ export function PdpFbt({ bundle }: { bundle: FbtBundle }) {
       onToggle={toggle}
       onSelectAll={() => setOff(new Set())}
       summary={summary}
+      note={frequentlyBoughtFreeship({ lines: bundle.lines, picked, cartLines, threshold, serverFree })}
       busy={busyId === FBT_ID}
       onAdd={() =>
         add({

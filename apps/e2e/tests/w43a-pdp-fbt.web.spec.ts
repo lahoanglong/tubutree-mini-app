@@ -4,10 +4,9 @@ import { assertProductOnCi, firstProduct, type PdpProduct } from './support/pdp-
 import { refetchStale } from './support/refetch-stale';
 
 /**
- * W43A, web khách: khối "Gợi ý mua kèm hợp vị" ở trang chi tiết, ở 375×812 (project "Web Customer Mobile") và 1440×900 (project "Web Customer").
+ * W43A, web khách: khối "Thường được mua cùng" ở trang chi tiết, ở 375×812 (project "Web Customer Mobile") và 1440×900 (project "Web Customer").
  * Phần server của Next gọi API thật nên spec lấy một sản phẩm có sẵn trong DB e2e (giá món đang xem là giá thật của DB); "Khách thường mua cùng" lấy
- * từ mock sau khi ép trình duyệt hỏi lại (`refetchStale`): trả 5 món, hai món đầu vào khối (Bơ 50.000đ giảm còn 40.000đ, Dâu 30.000đ), ba món sau ở lại dải
- * bên dưới. Không đặt đơn thật. Host phải là localhost (baseURL).
+ * từ mock sau khi ép trình duyệt hỏi lại (`refetchStale`): trả 5 món, ba món đầu vào khối (Bơ 50.000đ giảm còn 40.000đ, Dâu 30.000đ, Mận 35.000đ). Không đặt đơn thật. Host phải là localhost (baseURL).
  */
 const SIZES = [
   { width: 375, height: 812, project: 'Web Customer Mobile' },
@@ -36,7 +35,7 @@ async function expectTouchTarget44(t: Locator): Promise<void> {
   expect(b.height, 'chiều cao vùng chạm').toBeGreaterThanOrEqual(44);
 }
 
-/** Tổng tiền trên nút "Thêm n món vào giỏ · tổng". */
+/** Tổng tiền trên nút "Thêm combo vào giỏ · tổng". */
 async function totalOnButton(page: Page): Promise<number> {
   const text = (await addButton(page).textContent()) ?? '';
   const m = /·\s*([\d.]+)đ/.exec(text);
@@ -90,35 +89,35 @@ async function product(request: Parameters<typeof firstProduct>[0]): Promise<Pdp
 }
 
 for (const size of SIZES) {
-  test.describe(`Web khách ${size.width}×${size.height}: Gợi ý mua kèm hợp vị`, () => {
+  test.describe(`Web khách ${size.width}×${size.height}: Thường được mua cùng`, () => {
     test.use({ viewport: { width: size.width, height: size.height } });
 
     test.beforeEach(async ({}, testInfo) => {
       test.skip(testInfo.project.name !== size.project, `Khổ ${size.width}px kiểm ở project ${size.project}`);
     });
 
-    test('món đang xem + 2 món bổ trợ, chọn hết; mọi dòng và nút từ 44px; không có dải mua kèm thứ hai; không tràn ngang', async ({ page, api, request }) => {
+    test('món đang xem + 3 món bổ trợ, chọn hết; mọi dòng và nút từ 44px; không có dải mua kèm thứ hai; không tràn ngang', async ({ page, api, request }) => {
       const p = (await product(request))!;
       mockPdp(api, p);
       await openPdp(page, api, p);
 
-      await expect(page.getByRole('heading', { level: 2, name: 'Gợi ý mua kèm hợp vị' })).toBeVisible();
-      await expect(rows(page)).toHaveCount(3);
+      await expect(page.getByRole('heading', { level: 2, name: 'Thường được mua cùng' })).toBeVisible();
+      await expect(rows(page)).toHaveCount(4);
       await expect(rows(page).nth(0)).toContainText('Món đang xem');
       await expect(rows(page).nth(1)).toContainText('Bơ sáp');
       await expect(rows(page).nth(1)).toContainText('40.000đ');
       await expect(rows(page).nth(1)).toContainText('50.000đ');
       await expect(rows(page).nth(2)).toContainText('Dâu tây');
-      for (let i = 0; i < 3; i += 1) await expect(rows(page).nth(i).getByRole('checkbox')).toBeChecked();
+      for (let i = 0; i < 4; i += 1) await expect(rows(page).nth(i).getByRole('checkbox')).toBeChecked();
 
       const total = await totalOnButton(page);
-      const current = total - 40_000 - 30_000;
+      const current = total - 40_000 - 30_000 - 35_000;
       expect(current, 'giá món đang xem suy ra từ nút').toBeGreaterThan(0);
       await expect(rows(page).nth(0)).toContainText(vnd(current));
-      await expect(addButton(page)).toHaveText(`Thêm 3 món vào giỏ · ${vnd(total)}`);
+      await expect(addButton(page)).toHaveText(`Thêm combo vào giỏ · ${vnd(total)}`);
       await expect(page.getByTestId('fbt-save')).toContainText('Tiết kiệm 10.000đ');
 
-      for (let i = 0; i < 3; i += 1) {
+      for (let i = 0; i < 4; i += 1) {
         await rows(page).nth(i).scrollIntoViewIfNeeded();
         const b = (await rows(page).nth(i).boundingBox())!;
         expect(b.height, `dòng ${i} cao tối thiểu 64`).toBeGreaterThanOrEqual(64);
@@ -143,10 +142,11 @@ for (const size of SIZES) {
 
       const total = await totalOnButton(page);
       await rows(page).nth(2).getByRole('checkbox').uncheck();
-      await expect(addButton(page)).toHaveText(`Thêm 2 món vào giỏ · ${vnd(total - 30_000)}`);
+      await expect(addButton(page)).toHaveText(`Thêm combo vào giỏ · ${vnd(total - 30_000)}`);
       await expect(page.getByTestId('fbt-save')).toContainText('Tiết kiệm 10.000đ');
       await rows(page).nth(1).getByRole('checkbox').uncheck();
       await expect(page.getByTestId('fbt-save')).toHaveText('');
+      await rows(page).nth(3).getByRole('checkbox').uncheck();
       await rows(page).nth(0).getByRole('checkbox').uncheck();
       await expect(addButton(page)).toHaveText('Chọn món muốn thêm');
       await expect(addButton(page)).toBeDisabled();
@@ -161,13 +161,14 @@ for (const size of SIZES) {
       const currentVariation = (await rows(page).nth(0).getAttribute('data-variation-id'))!;
       await rows(page).nth(2).getByRole('checkbox').uncheck();
       await addButton(page).click();
-      await expect(page.getByTestId('fbt-status')).toHaveText('Đã thêm 2 món vào giỏ');
+      await expect(page.getByTestId('fbt-status')).toHaveText('Đã thêm 3 món vào giỏ');
       const calls = api.callsTo('POST', '/cart/items/batch');
       expect(calls).toHaveLength(1);
       expect(calls[0]!.body).toEqual({
         items: [
           { variationId: currentVariation, quantity: 1 },
           { variationId: 'var-b1', quantity: 1 },
+          { variationId: 'var-b3', quantity: 1 },
         ],
         addSource: 'ctv_sheet',
       });
@@ -206,7 +207,7 @@ for (const size of SIZES) {
       await page.goto(`/san-pham/${p.slug}`);
       await refetchStale(page, api, 'GET', `/products/${p.slug}/bought-together`);
       await expect(fbt(page)).toHaveCount(0);
-      await expect(page.getByRole('heading', { name: 'Gợi ý mua kèm hợp vị' })).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'Thường được mua cùng' })).toHaveCount(0);
       expect(await noHorizontalScroll(page)).toBe(true);
     });
   });

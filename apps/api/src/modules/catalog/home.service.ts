@@ -171,17 +171,25 @@ export class HomeService {
     const rows = await this.prisma.$queryRaw<{ kind: string; key: string; n: number }[]>(Prisma.sql`
       SELECT 'order' AS kind, o.status::text AS key, COUNT(*)::int AS n FROM orders o WHERE o."userId" = ${userId} GROUP BY o.status
       UNION ALL
+      SELECT 'giftonly', o.status::text, COUNT(*)::int FROM orders o
+       WHERE o."userId" = ${userId} AND o.subtotal = 0 AND EXISTS (SELECT 1 FROM order_items i WHERE i."orderId" = o.id AND i."isGift")
+       GROUP BY o.status
+      UNION ALL
       SELECT 'waste', 'open', COUNT(*)::int FROM waste_requests w WHERE w."userId" = ${userId} AND w.status::text IN (${Prisma.join([...WASTE_OPEN_STATUSES])})`);
     const byStatus = new Map<string, number>();
+    const giftOnly = new Map<string, number>();
     let wasteOpen = 0;
     for (const r of rows) {
       if (r.kind === 'order') byStatus.set(r.key, r.n);
+      else if (r.kind === 'giftonly') giftOnly.set(r.key, r.n);
       else wasteOpen = r.n;
     }
     const count = (statuses: readonly string[]) => statuses.reduce((s, st) => s + (byStatus.get(st) ?? 0), 0);
     return {
       hasOrders: count([...byStatus.keys()]) > 0,
-      hasPriorOrder: count([...byStatus.keys()].filter((k) => k !== 'CANCELLED')) > 0,
+      // Cùng định nghĩa với COUNTED_ORDER_WHERE: đơn huỷ và đơn chỉ có quà 0đ không tính là đã mua.
+      hasPriorOrder:
+        [...byStatus].filter(([k]) => k !== 'CANCELLED').reduce((n, [k, v]) => n + v - (giftOnly.get(k) ?? 0), 0) > 0,
       delivered: count(['DELIVERED']),
       wasteOpen,
     };

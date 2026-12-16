@@ -87,8 +87,8 @@ describe('CustomerRetentionService.overview', () => {
     prisma.order!.groupBy!.mockResolvedValue([{ userId: 'a' }]);
     const out = await svc.overview(7, NOW);
     const start = new Date(NOW.getTime() - 7 * 86_400_000);
-    expect(prisma.order!.findMany!.mock.calls[0]![0].where).toEqual({ status: { not: 'CANCELLED' }, createdAt: { gte: start, lte: NOW } });
-    expect(prisma.order!.groupBy!.mock.calls[0]![0].where).toEqual({ status: { not: 'CANCELLED' }, userId: { in: ['a', 'b'] }, createdAt: { lt: start } });
+    expect(prisma.order!.findMany!.mock.calls[0]![0].where).toEqual({ status: { not: 'CANCELLED' }, NOT: { subtotal: 0, items: { some: { isGift: true } } }, createdAt: { gte: start, lte: NOW } });
+    expect(prisma.order!.groupBy!.mock.calls[0]![0].where).toEqual({ status: { not: 'CANCELLED' }, NOT: { subtotal: 0, items: { some: { isGift: true } } }, userId: { in: ['a', 'b'] }, createdAt: { lt: start } });
     expect(out.orders).toMatchObject({ orders: 2, customers: 2, returningCustomers: 1, returningOrdersWithVoucher: 1, newOrders: 1, couponDiscountTotal: 20000 });
   });
 

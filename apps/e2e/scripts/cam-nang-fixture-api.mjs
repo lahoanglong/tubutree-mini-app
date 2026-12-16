@@ -20,6 +20,8 @@ const port = Number(process.env.PORT ?? 3141);
 
 const P = mss.product;
 const CARD = { id: P.id, slug: P.slug, brand: P.brand, name: P.name, thumbnail: null, basePrice: P.basePrice, salePrice: P.salePrice, isFeatured: false, inStock: true, repVariationId: P.variations[0].id };
+// Món gắn vào bài nhưng không có thẻ trong thân bài: chỉ nó nằm ở khối "Mua chính hãng" cuối bài (món đã chèn giữa bài không lặp lại ở đó).
+const EXTRA = { ...CARD, id: `${P.id}-extra`, slug: fx.extraProduct.slug, name: fx.extraProduct.name };
 const FIRST = fx.articles[0];
 // Sản phẩm gắn vào video đánh dấu `withMssProduct`: cùng sản phẩm của trang sản phẩm mẫu.
 const CLIP_PRODUCT = { id: P.id, slug: P.slug, name: P.name, price: P.basePrice, salePrice: P.salePrice, image: null };
@@ -76,7 +78,7 @@ createServer((req, res) => {
   if (path.startsWith('/articles/')) {
     const slug = decodeURIComponent(path.slice('/articles/'.length));
     if (slug !== FIRST.slug) return notFound(res, 'Không tìm thấy bài viết');
-    return send(res, 200, { ...FIRST, ...fx.detail, products: [CARD], related: RELATED });
+    return send(res, 200, { ...FIRST, ...fx.detail, products: [CARD, EXTRA], related: RELATED });
   }
   if (path === '/products' && url.searchParams.has('slugs')) {
     const slugs = (url.searchParams.get('slugs') ?? '').split(',');

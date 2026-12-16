@@ -20,6 +20,7 @@ import { readGreenCornerConfig } from '../reviews/review-green-corner';
 import { GREEN_CORNER_MAX_PHOTOS } from '@tubutree/shared-types';
 import { GIFT_WRAP_ENABLED_KEY } from '@tubutree/shared-types';
 import { FREESHIP_BOOSTER_ENABLED_KEY } from '../catalog/upsell/freeship-upsell';
+import { EVENT_WHEEL_ENABLED_KEY } from '../event-wheel/event-wheel.rules';
 import { RETURN_PACKAGING_NUDGE_KEY } from '../waste-exchange/customer/waste-return-packaging';
 import { WEB_GUEST_CHECKOUT_ENABLED_KEY } from '../checkout/guest/guest-checkout.config';
 import { PERF_RUM_ENABLED_KEY, PERF_RUM_SAMPLE_PCT_DEFAULT, PERF_RUM_SAMPLE_PCT_KEY, normalizeSamplePct } from '../analytics/vitals/vitals-rules';
@@ -174,6 +175,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     referralShareCard,
     greenCorner,
     freeshipBooster,
+    eventWheel,
     giftWrap,
     flashGreenHour,
     returnPackagingNudge,
@@ -262,6 +264,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(REFERRAL_SHARE_CARD_KEY, false),
     readGreenCornerConfig(config),
     config.get<unknown>(FREESHIP_BOOSTER_ENABLED_KEY, false),
+    config.get<unknown>(EVENT_WHEEL_ENABLED_KEY, false),
     config.get<unknown>(GIFT_WRAP_ENABLED_KEY, false),
     config.get<unknown>(FLASH_GREEN_HOUR_KEY, false),
     config.get<unknown>(RETURN_PACKAGING_NUDGE_KEY, false),
@@ -408,6 +411,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     referralShareCardEnabled: referralShareCard === true,
     // Dải "Thêm 1 món nhỏ để đủ Miễn phí giao hàng" ở đầu giỏ đọc `GET /upsell/freeship`; tắt hoặc API cũ thì hai app giữ dải lấy từ kệ Bán chạy nhất.
     freeshipBoosterEnabled: freeshipBooster === true,
+    eventWheelEnabled: eventWheel === true,
     // Ô "Gói quà + thiệp" ở bước thanh toán (miễn phí, lưu vào ghi chú đơn); tắt hoặc API cũ thì không có ô.
     giftWrapEnabled: giftWrap === true,
     // Thẻ đổi rác kèm đơn điền sẵn bao bì của đơn đã giao (`pickup-options.suggestion`, `GET /waste/return-packaging`); tắt hay API cũ thì thẻ như trước.

@@ -261,7 +261,8 @@ test('(5) thẻ Ops "Nội dung từ MSS" ở 360px: số đếm, lần kéo g�
     cronJobs: [],
     problems: [],
   });
-  api.allowUnmocked('GET /admin/mss/order-events', 'GET /admin/customer-refunds');
+  // Thẻ tốc độ của tab Ops (`GET /admin/perf/vitals`) là thẻ khác, ca này chỉ kiểm thẻ "Nội dung từ MSS".
+  api.allowUnmocked('GET /admin/mss/order-events', 'GET /admin/customer-refunds', 'GET /admin/perf/vitals');
   await page.addInitScript(() => {
     try {
       localStorage.setItem('tubu_web_session', '1');

@@ -1,5 +1,6 @@
 import { ERROR_GENERIC } from '@tubutree/app-core/client-copy';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { formatVnd } from './format-vnd';
 
 const numberFormat = new Intl.NumberFormat('vi-VN');
 
@@ -95,6 +96,8 @@ export const reorderText = {
   notFullyAdded: 'Chưa thêm đủ',
   nothingAdded: 'Chưa thêm được món nào vào giỏ',
   partial: (n: number) => `chỉ thêm được ${n}`,
+  priceChanged: 'Giá đã đổi',
+  priceChange: (from: number, to: number) => `${formatVnd(from)} → ${formatVnd(to)}`,
   noSelection: 'Chưa chọn sản phẩm',
   unknownProduct: 'Sản phẩm',
   addedGeneric: 'Đã thêm vào giỏ',

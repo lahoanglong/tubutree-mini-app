@@ -108,7 +108,9 @@ import { useCartRefill } from '../components/refill/use-cart-refill';
 import { CartNudges } from '../components/cart/cart-nudges';
 import { joinVariationLine, variationLabel } from '../utils/variation-label';
 import { SilentBoundary } from '../components/route-shell';
+import { usePublicConfig } from '../hooks/use-public-config';
 
+const EventGiftCard = lazy(() => import('./event-wheel').then((m) => ({ default: m.EventGiftCard })));
 const RepurchaseDueCard = lazy(() => import('../components/refill/repurchase-due-card'));
 
 const UNDO_WINDOW_MS = 3500;
@@ -237,6 +239,7 @@ export default function CartPage() {
   // Khách quay lại app (visibilitychange) sau một lúc vắng: đọc lại giỏ để tồn kho và giá Giờ vàng là số mới, nút "Bỏ món hết hàng và thanh toán"
   // hiện ngay thay vì để khách bấm Thanh toán rồi mới gặp dòng hết hàng. Không đọc khi lệnh sửa giỏ hay mutation khác (quà 0đ) đang bay (cùng luật với web,
   // `cartRefetchOnReturn`). Giỏ đang lỗi thì giữ luật chung của query-client.ts (chỉ đọc lại khi lỗi tạm).
+  const cartPublicConfig = usePublicConfig();
   const cart = useQuery({
     queryKey: cartKeyNow,
     queryFn: getCart,
@@ -620,6 +623,11 @@ export default function CartPage() {
       <DiscontinuedNotice lines={summary.unavailableItems ?? []} onRemove={handleRemoveDiscontinued} />
       {empty ? (
         <>
+          {cartPublicConfig.eventWheelEnabled && (
+            <Suspense fallback={null}>
+              <EventGiftCard cart empty subtotal={0} />
+            </Suspense>
+          )}
           <EmptyState
             art="basket"
             heading={vi.cart.emptyHeading}
@@ -765,6 +773,11 @@ export default function CartPage() {
             <Box px={3}>
               <GiftNote />
             </Box>
+          )}
+          {cartPublicConfig.eventWheelEnabled && showFreeship && (
+            <Suspense fallback={null}>
+              <EventGiftCard cart subtotal={freeshipBase} free={freeship.reached} />
+            </Suspense>
           )}
           {giftTrialShown && (
             <Box px={3}>

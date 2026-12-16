@@ -194,7 +194,9 @@ test.describe('Mini App — Giờ vàng: bấm Nhắc tôi khi chưa đăng nh�
     for (let attempt = 0; attempt < 8; attempt += 1) {
       await remind.click();
       try {
-        await expect.poll(authCalls, { timeout: 1_500 }).toBeGreaterThan(before);
+        // Cú chạm đầu đã mở đăng nhập thì chạm lại sẽ HUỶ nhắc vừa đặt (nút đã thành "Đã đặt nhắc"): máy nặng cho đăng nhập về trễ hơn 1,5 giây
+        // làm vòng này chạm hai lần (lượt gate đỏ: snackbar "Đã bỏ nhắc"). Chỉ chạm lại khi cú chạm thật sự bị bỏ qua, tức không có lời gọi đăng nhập nào.
+        await expect.poll(authCalls, { timeout: 6_000 }).toBeGreaterThan(before);
         return reminded;
       } catch {
         // phiên chưa sẵn sàng, cú chạm bị bỏ qua: chạm lại

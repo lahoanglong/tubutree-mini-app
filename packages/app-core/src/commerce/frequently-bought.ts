@@ -1,14 +1,17 @@
 import type { ProductCard } from '../api/catalog';
 import type { FlashPriceItem } from '../flash-price';
 import { serverNow } from '../server-clock';
+import { fillCopy } from '../shop-copy';
 import { addOneCardPricing } from './add-one-pricing';
+import { vnd } from './money';
+import type { GapCartLine } from './pdp-view';
 
 /**
- * Khối "Gợi ý mua kèm hợp vị" ở trang chi tiết sản phẩm: món đang xem cùng `FBT_PARTNER_MAX` món bổ trợ, tick chọn rồi thêm cả bộ một chạm.
+ * Khối "Thường được mua cùng" ở trang chi tiết sản phẩm: món đang xem cùng `FBT_PARTNER_MAX` món bổ trợ, tick chọn rồi thêm cả bộ một chạm.
  * Mini App và web cùng gọi các hàm này: món được gợi ý, giá và tổng tiền không được lệch giữa hai nền tảng.
  */
 
-export const FBT_PARTNER_MAX = 2;
+export const FBT_PARTNER_MAX = 3;
 
 export interface FbtLine {
   /** Khoá dòng: phân loại sẽ vào giỏ. */
@@ -22,6 +25,8 @@ export interface FbtLine {
   price: number;
   compareAt: number | null;
   isCurrent: boolean;
+  /** Bỏ trống = kho Tubu giao. Chỉ món Tubu giao cộng vào ngưỡng miễn phí giao của Tubu. */
+  tubu?: boolean;
 }
 
 export interface FbtCurrent {
@@ -35,6 +40,8 @@ export interface FbtCurrent {
   price: number;
   compareAt: number | null;
   inStock: boolean;
+  /** Bỏ trống = Tubu giao. */
+  tubu?: boolean;
 }
 
 export interface FbtSummary {
@@ -83,7 +90,7 @@ export function frequentlyBoughtSummary(lines: readonly FbtLine[], picked: Reado
 }
 
 /**
- * Các món bổ trợ: tối đa `limit` (mặc định 2, không quá `FBT_PARTNER_MAX`) món lấy theo thứ tự ứng viên. Loại món đang xem, món hết hàng, món không có phân loại để
+ * Các món bổ trợ: tối đa `limit` (mặc định 3, không quá `FBT_PARTNER_MAX`) món lấy theo thứ tự ứng viên. Loại món đang xem, món hết hàng, món không có phân loại để
  * thêm, món đã có trong giỏ và món lặp. Phân loại thêm theo cùng luật nút thêm nhanh của thẻ (ghim > suất Giờ vàng thắng > đại diện). Không phụ thuộc phân loại
  * khách đang chọn ở trang, nên nơi gọi dùng danh sách này để các dải bên dưới bỏ đúng những món đã nằm trong khối (`pdpShelves`).
  */
@@ -110,6 +117,7 @@ export function pickFbtPartners(params: FbtPartnerParams): FbtLine[] {
       price: pricing.price,
       compareAt: pricing.compareAt,
       isCurrent: false,
+      tubu: (c.fulfiller?.kind ?? 'TUBU') === 'TUBU',
     });
   }
   return partners;
@@ -135,6 +143,7 @@ export function buildFrequentlyBoughtBundle(params: FbtParams & { partners?: rea
       price: current.price,
       compareAt: current.compareAt,
       isCurrent: true,
+      tubu: current.tubu ?? true,
     },
     ...partners,
   ];
@@ -144,4 +153,26 @@ export function buildFrequentlyBoughtBundle(params: FbtParams & { partners?: rea
 /** Dòng giỏ của các món đã chọn: mỗi món một đơn vị (số lượng ở ô Số lượng của trang không đổi theo bộ). */
 export function frequentlyBoughtLines(lines: readonly FbtLine[], picked: ReadonlySet<string>): { variationId: string; quantity: number }[] {
   return lines.filter((l) => picked.has(l.key)).map((l) => ({ variationId: l.variationId, quantity: 1 }));
+}
+
+/**
+ * Câu miễn phí giao của khối: giỏ hiện có (phần Tubu giao, còn hàng) cộng các món Tubu đang tick, so với ngưỡng máy chủ tính cho khách.
+ * null khi chưa biết giỏ hay ngưỡng, hoặc không tick món Tubu nào.
+ */
+export function frequentlyBoughtFreeship(p: {
+  lines: readonly FbtLine[];
+  picked: ReadonlySet<string>;
+  cartLines: readonly GapCartLine[] | null | undefined;
+  threshold: number | null | undefined;
+  serverFree?: boolean;
+}): string | null {
+  const { cartLines, threshold } = p;
+  if (!cartLines || typeof threshold !== 'number' || !(threshold > 0)) return null;
+  const adding = p.lines.filter((l) => l.tubu !== false && p.picked.has(l.key));
+  if (adding.length === 0) return null;
+  const group = cartLines.filter((l) => l.stock > 0 && (l.fulfiller?.kind ?? 'TUBU') === 'TUBU');
+  const before = group.reduce((s, l) => s + l.total, 0);
+  if ((p.serverFree && group.length === cartLines.length) || before >= threshold) return fillCopy('pdp.freeshipFree');
+  const left = threshold - before - adding.reduce((s, l) => s + l.price, 0);
+  return left > 0 ? fillCopy('fbt.freeshipGap', { amount: vnd(left) }) : fillCopy('fbt.freeshipReach');
 }

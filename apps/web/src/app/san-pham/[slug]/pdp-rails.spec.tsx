@@ -15,7 +15,7 @@ vi.mock('@/components/mini/product-rail', () => ({
     </ul>
   ),
 }));
-// Khối "Gợi ý mua kèm hợp vị" có spec riêng (pdp-fbt.spec.tsx); ở đây chỉ cần biết khối nào được chọn.
+// Khối "Thường được mua cùng" có spec riêng (pdp-fbt.spec.tsx); ở đây chỉ cần biết khối nào được chọn.
 vi.mock('./pdp-fbt', () => ({ PdpFbt: () => <div data-testid="fbt-stub" /> }));
 vi.mock('@/components/mini/product-grid', () => ({
   ProductGrid: ({ items }: { items: { id: string; name: string }[] }) => (
@@ -151,12 +151,12 @@ describe('Khối mua kèm duy nhất (PdpAddOnScope + PdpAddOns) và các dải 
     expect(railNames(suggestions(c))).toEqual(['Món b1', 'Món r1']);
   });
 
-  it('không có combo, có bộ "Gợi ý mua kèm hợp vị": khối là bộ đó; dải cuối không lặp 2 món của bộ và không có dải "Khách thường mua cùng"', async () => {
+  it('không có combo, có bộ "Thường được mua cùng": khối là bộ đó; dải cuối không lặp 3 món của bộ và không có dải "Khách thường mua cùng"', async () => {
     const c = await mountPage({ related: [asCard('b1'), asCard('b3'), asCard('r1')] });
     expect(addons(c)).toHaveLength(1);
     expect(addons(c)[0]!.querySelector('[data-testid="fbt-stub"]')).not.toBeNull();
     expect(c.querySelector('[aria-label="Khách thường mua cùng"]')).toBeNull();
-    expect(railNames(suggestions(c))).toEqual(['Món b3', 'Món r1']);
+    expect(railNames(suggestions(c))).toEqual(['Món r1']);
   });
 
   it('không dựng được bộ gợi ý (món đang xem hết hàng): khối là dải "Khách thường mua cùng" đủ món; dải Cùng thương hiệu không lặp các món đó', async () => {

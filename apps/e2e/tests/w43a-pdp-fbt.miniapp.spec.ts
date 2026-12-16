@@ -5,8 +5,8 @@ import { mockPilotProduct, PILOT_PRODUCT, PILOT_SLUG } from './support/pilot-moc
 import { THUMB } from './support/buy-flow-mocks';
 
 /**
- * W43A, Mini App: khối "Gợi ý mua kèm hợp vị" ở trang chi tiết. API mock toàn bộ. Món đang xem 65.000đ (phân loại `var-1`), "Khách thường mua cùng"
- * trả 5 món: hai món đầu vào khối (Bơ 50.000đ giảm còn 40.000đ, Dâu 30.000đ), ba món sau ở lại dải bên dưới. Không đặt đơn thật.
+ * W43A, Mini App: khối "Thường được mua cùng" ở trang chi tiết. API mock toàn bộ. Món đang xem 65.000đ (phân loại `var-1`), "Khách thường mua cùng"
+ * trả 5 món: ba món đầu vào khối (Bơ 50.000đ giảm còn 40.000đ, Dâu 30.000đ, Mận 35.000đ). Không đặt đơn thật.
  */
 const VIEWPORTS = [
   { width: 320, height: 640 },
@@ -55,27 +55,28 @@ async function openPdp(page: Page): Promise<void> {
 }
 
 for (const vp of VIEWPORTS) {
-  test.describe(`Mini App ${vp.width}px: Gợi ý mua kèm hợp vị`, () => {
+  test.describe(`Mini App ${vp.width}px: Thường được mua cùng`, () => {
     test.use({ viewport: vp });
 
-    test('món đang xem + 2 món bổ trợ, chọn hết; mọi dòng và nút từ 44px; không có dải mua kèm thứ hai; không tràn ngang', async ({ page, api }) => {
+    test('món đang xem + 3 món bổ trợ, chọn hết; mọi dòng và nút từ 44px; không có dải mua kèm thứ hai; không tràn ngang', async ({ page, api }) => {
       mockPdp(api);
       await openPdp(page);
 
-      await expect(page.getByRole('heading', { level: 2, name: 'Gợi ý mua kèm hợp vị' })).toBeVisible();
-      await expect(rows(page)).toHaveCount(3);
+      await expect(page.getByRole('heading', { level: 2, name: 'Thường được mua cùng' })).toBeVisible();
+      await expect(rows(page)).toHaveCount(4);
       await expect(rows(page).nth(0)).toHaveAttribute('data-variation-id', 'var-1');
       await expect(rows(page).nth(0)).toContainText('Món đang xem');
       await expect(rows(page).nth(1)).toContainText('Bơ sáp');
       await expect(rows(page).nth(2)).toContainText('Dâu tây');
-      for (let i = 0; i < 3; i += 1) await expect(rows(page).nth(i)).toHaveAttribute('aria-checked', 'true');
-      await expect(addButton(page)).toHaveText('Thêm 3 món vào giỏ · 135.000đ');
+      for (let i = 0; i < 4; i += 1) await expect(rows(page).nth(i)).toHaveAttribute('aria-checked', 'true');
+      await expect(addButton(page)).toHaveText('Thêm combo vào giỏ · 170.000đ');
+      await expect(page.getByTestId('fbt-freeship')).toHaveText('Thêm combo này, còn 30.000đ nữa là miễn phí giao');
       await expect(page.getByTestId('fbt-save')).toHaveText('Tiết kiệm 10.000đ');
 
       const box = (await fbt(page).boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
-      for (let i = 0; i < 3; i += 1) {
+      for (let i = 0; i < 4; i += 1) {
         await rows(page).nth(i).scrollIntoViewIfNeeded();
         await expectTouchTarget44(rows(page).nth(i));
       }
@@ -85,7 +86,7 @@ for (const vp of VIEWPORTS) {
       const title = (await page.getByRole('heading', { level: 1 }).first().boundingBox())!;
       expect(box.y, 'khối nằm dưới thông tin chính').toBeGreaterThan(title.y);
 
-      // Một khối mua kèm duy nhất: khi "Gợi ý mua kèm hợp vị" là nguồn thì không có dải "Khách thường mua cùng" lặp ý bên dưới.
+      // Một khối mua kèm duy nhất: khi "Thường được mua cùng" là nguồn thì không có dải "Khách thường mua cùng" lặp ý bên dưới.
       await expect(page.getByRole('region', { name: 'Khách thường mua cùng' })).toHaveCount(0);
       await expect(page.locator('[data-pdp-block="addons"]')).toHaveCount(1);
       expect(await noHorizontalScroll(page)).toBe(true);
@@ -93,7 +94,7 @@ for (const vp of VIEWPORTS) {
   });
 }
 
-test.describe('Mini App 375px: Gợi ý mua kèm hợp vị, thao tác', () => {
+test.describe('Mini App 375px: Thường được mua cùng, thao tác', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
   test('bỏ tick / tick lại: số món, tổng và dòng tiết kiệm đổi theo, nút không nhảy chỗ; bỏ hết thì nút khoá', async ({ page, api }) => {
@@ -104,16 +105,16 @@ test.describe('Mini App 375px: Gợi ý mua kèm hợp vị, thao tác', () => {
 
     await rows(page).nth(1).click();
     await expect(rows(page).nth(1)).toHaveAttribute('aria-checked', 'false');
-    await expect(addButton(page)).toHaveText('Thêm 2 món vào giỏ · 95.000đ');
+    await expect(addButton(page)).toHaveText('Thêm combo vào giỏ · 130.000đ');
     await expect(page.getByTestId('fbt-save')).toHaveText('');
     const after = (await addButton(page).boundingBox())!;
     expect(Math.abs(after.y - before.y), 'nút bị đẩy khi dòng tiết kiệm đổi').toBeLessThanOrEqual(1);
 
     await rows(page).nth(1).click();
-    await expect(addButton(page)).toHaveText('Thêm 3 món vào giỏ · 135.000đ');
+    await expect(addButton(page)).toHaveText('Thêm combo vào giỏ · 170.000đ');
     await expect(page.getByTestId('fbt-save')).toHaveText('Tiết kiệm 10.000đ');
 
-    for (let i = 0; i < 3; i += 1) await rows(page).nth(i).click();
+    for (let i = 0; i < 4; i += 1) await rows(page).nth(i).click();
     await expect(addButton(page)).toBeDisabled();
     await expect(addButton(page)).toHaveText('Chọn món muốn thêm');
     expect(api.callsTo('POST', '/cart/items/batch')).toHaveLength(0);
@@ -129,12 +130,12 @@ test.describe('Mini App 375px: Gợi ý mua kèm hợp vị, thao tác', () => {
     await expect(rows(page).nth(2)).toHaveAttribute('aria-checked', 'true');
   });
 
-  test('"Thêm 3 món vào giỏ": một lệnh POST /cart/items/batch cho đúng 3 phân loại (mỗi món 1), báo đã thêm, ở lại trang', async ({ page, api }) => {
+  test('"Thêm combo vào giỏ": một lệnh POST /cart/items/batch cho đúng 4 phân loại (mỗi món 1), báo đã thêm, ở lại trang', async ({ page, api }) => {
     mockPdp(api);
     await openPdp(page);
 
     await addButton(page).click();
-    await expect(page.getByText('Đã thêm 3 món vào giỏ').first()).toBeVisible();
+    await expect(page.getByText('Đã thêm 4 món vào giỏ').first()).toBeVisible();
     const calls = api.callsTo('POST', '/cart/items/batch');
     expect(calls).toHaveLength(1);
     expect(calls[0]!.body).toEqual({
@@ -142,6 +143,7 @@ test.describe('Mini App 375px: Gợi ý mua kèm hợp vị, thao tác', () => {
         { variationId: 'var-1', quantity: 1 },
         { variationId: 'var-b1', quantity: 1 },
         { variationId: 'var-b2', quantity: 1 },
+        { variationId: 'var-b3', quantity: 1 },
       ],
       addSource: 'ctv_sheet',
     });
@@ -156,12 +158,13 @@ test.describe('Mini App 375px: Gợi ý mua kèm hợp vị, thao tác', () => {
 
     await rows(page).nth(1).click();
     await addButton(page).click();
-    await expect(page.getByText('Đã thêm 2 món vào giỏ').first()).toBeVisible();
+    await expect(page.getByText('Đã thêm 3 món vào giỏ').first()).toBeVisible();
     const calls = api.callsTo('POST', '/cart/items/batch');
     expect(calls).toHaveLength(1);
     expect((calls[0]!.body as { items: unknown[] }).items).toEqual([
       { variationId: 'var-1', quantity: 1 },
       { variationId: 'var-b2', quantity: 1 },
+      { variationId: 'var-b3', quantity: 1 },
     ]);
   });
 

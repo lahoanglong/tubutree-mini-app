@@ -1068,7 +1068,7 @@ describe('VouchersService.grantWelcomeNow', () => {
     await svc.grantWelcomeNow('u1');
 
     const where = findFirst.mock.calls[0][0].where;
-    expect(where.orders).toEqual({ none: { status: { not: 'CANCELLED' } } });
+    expect(where.orders).toEqual({ none: { status: { not: 'CANCELLED' }, NOT: { subtotal: 0, items: { some: { isGift: true } } } } });
     expect(priorOrderWhere('u1')).toMatchObject(where.orders.none);
   });
 

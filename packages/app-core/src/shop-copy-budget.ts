@@ -838,6 +838,8 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'fbt.pickSpoken': null,
   'fbt.add': 36,
   'fbt.pickHint': 22,
+  'fbt.freeshipReach': 40,
+  'fbt.freeshipGap': 55,
   'fbt.added': 30,
   'fbt.error': 60,
   'fbt.selectAll': 16,
