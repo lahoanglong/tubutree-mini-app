@@ -1571,6 +1571,13 @@
   font-weight: 600;
   color: var(--color-text-price-deal);
 }
+.tubu-fbt-ship {
+  margin: 0 0 8px;
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+  font-weight: 600;
+  color: var(--color-text-brand);
+}
 /* Kết quả thêm cả bộ (web không có thông báo nổi): nằm trong dải trắng ngay dưới nút. */
 .tubu-fbt-status {
   box-sizing: border-box;

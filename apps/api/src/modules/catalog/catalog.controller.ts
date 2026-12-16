@@ -81,8 +81,8 @@ export class CatalogController {
   @Public()
   @PublicCache('CATALOG')
   @Get('products/:slug/bought-together')
-  boughtTogether(@Param('slug') slug: string) {
-    return this.catalog.boughtTogether(slug);
+  boughtTogether(@Param('slug') slug: string, @Query('fill') fill?: string) {
+    return this.catalog.boughtTogether(slug, fill === '1');
   }
 
   // Cờ `catalog.pdp_compare_enabled` tắt thì 404; hai app coi lỗi nào cũng là "không có bảng" và ẩn khối.

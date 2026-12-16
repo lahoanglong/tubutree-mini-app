@@ -39,7 +39,7 @@ export const SHELVES: readonly ShelfSpec[] = [
 
   { id: 'pdp.combos', screen: 'pdp', intent: 'mua nhiều tiết kiệm', layout: 'rail', maxItems: 2, minItems: 1, dedupeRank: null, seeAllRoute: null },
   { id: 'pdp.addons', screen: 'pdp', intent: 'mua kèm', layout: 'line', maxItems: 3, minItems: 1, dedupeRank: null, seeAllRoute: null },
-  // "Gợi ý mua kèm hợp vị" (FrequentlyBoughtTogether): món đang xem + tối đa 2 món bổ trợ tick chọn; hai món này chiếm chỗ của dải "Khách thường mua cùng" bên dưới (`pdpShelves`).
+  // "Thường được mua cùng" (FrequentlyBoughtTogether): món đang xem + tối đa 3 món bổ trợ tick chọn; các món này chiếm chỗ của dải "Khách thường mua cùng" bên dưới (`pdpShelves`).
   { id: 'pdp.frequentlyBought', screen: 'pdp', intent: 'chọn mua cả bộ gợi ý', layout: 'line', maxItems: 2, minItems: 1, dedupeRank: null, seeAllRoute: null },
   { id: 'pdp.boughtTogether', screen: 'pdp', intent: 'khách thường mua cùng', layout: 'rail', maxItems: 6, minItems: 3, dedupeRank: 4, seeAllRoute: null },
   { id: 'pdp.related', screen: 'pdp', intent: 'khám phá', layout: 'feed', maxItems: 20, minItems: 4, dedupeRank: 6, seeAllRoute: null },

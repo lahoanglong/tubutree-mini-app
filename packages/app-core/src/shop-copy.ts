@@ -782,10 +782,12 @@ export const SHOP_COPY: Record<string, string> = {
 
 
   // Khối Gợi ý mua kèm hợp vị ở trang chi tiết sản phẩm (W43A): tick chọn món xem + món bổ trợ, thêm cả bộ một chạm.
-  'fbt.title': 'Gợi ý mua kèm hợp vị',
+  'fbt.title': 'Thường được mua cùng',
+  'fbt.freeshipReach': 'Thêm combo này là đủ miễn phí giao',
+  'fbt.freeshipGap': 'Thêm combo này, còn {amount} nữa là miễn phí giao',
   'fbt.current': 'Món đang xem',
   'fbt.pickSpoken': '{name}, {price}',
-  'fbt.add': 'Thêm {n} món vào giỏ · {total}',
+  'fbt.add': 'Thêm combo vào giỏ · {total}',
   'fbt.pickHint': 'Chọn món muốn thêm',
   'fbt.added': 'Đã thêm {n} món vào giỏ',
   'fbt.selectAll': 'Chọn tất cả',

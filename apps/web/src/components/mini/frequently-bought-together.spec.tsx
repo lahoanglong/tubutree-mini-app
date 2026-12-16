@@ -28,10 +28,17 @@ const addBtn = (c: ParentNode) => c.querySelector<HTMLButtonElement>('[data-test
 const save = (c: ParentNode) => c.querySelector('[data-testid="fbt-save"]')!;
 
 describe('FrequentlyBoughtTogether (web)', () => {
-  it('tiêu đề "Gợi ý mua kèm hợp vị"; món đang xem đứng đầu có nhãn "Món đang xem"; mỗi dòng có tên và giá', () => {
+  it('dòng miễn phí giao chỉ hiện khi có câu', () => {
+    const withNote = mount(<FrequentlyBoughtTogether {...props()} note="Thêm combo này là đủ miễn phí giao" />);
+    expect(withNote.container.querySelector('[data-testid="fbt-freeship"]')?.textContent).toBe('Thêm combo này là đủ miễn phí giao');
+    const without = mount(<FrequentlyBoughtTogether {...props()} />);
+    expect(without.container.querySelector('[data-testid="fbt-freeship"]')).toBeNull();
+  });
+
+  it('tiêu đề "Thường được mua cùng"; món đang xem đứng đầu có nhãn "Món đang xem"; mỗi dòng có tên và giá', () => {
     const { container } = mount(<FrequentlyBoughtTogether {...props()} />);
-    expect(container.querySelector('section[data-testid="fbt"]')?.getAttribute('aria-label')).toBe('Gợi ý mua kèm hợp vị');
-    expect(container.querySelector('h2')?.textContent).toBe('Gợi ý mua kèm hợp vị');
+    expect(container.querySelector('section[data-testid="fbt"]')?.getAttribute('aria-label')).toBe('Thường được mua cùng');
+    expect(container.querySelector('h2')?.textContent).toBe('Thường được mua cùng');
     expect(rows(container).map((r) => r.dataset.variationId)).toEqual(['v0', 'v1', 'v2']);
     expect(rows(container)[0]!.textContent).toContain('Món đang xem');
     expect(rows(container)[0]!.textContent).toContain('Dầu gội bưởi');
@@ -50,10 +57,10 @@ describe('FrequentlyBoughtTogether (web)', () => {
 
   it('nút ghi số món và tổng tiền của các món đã tick; chọn hết thì tổng bằng cả bộ', () => {
     const { container } = mount(<FrequentlyBoughtTogether {...props()} />);
-    expect(addBtn(container).textContent).toBe('Thêm 3 món vào giỏ · 195.000đ');
+    expect(addBtn(container).textContent).toBe('Thêm combo vào giỏ · 195.000đ');
     mount(<FrequentlyBoughtTogether {...props(new Set(['v0', 'v1']))} />);
     const btns = document.querySelectorAll('[data-testid="fbt-add"]');
-    expect(btns[1]!.textContent).toBe('Thêm 2 món vào giỏ · 145.000đ');
+    expect(btns[1]!.textContent).toBe('Thêm combo vào giỏ · 145.000đ');
   });
 
   it('"Tiết kiệm" là phần giá sale/Giờ vàng của các món đã tick; không có thì để trống nhưng vẫn giữ chỗ một dòng', () => {
@@ -98,7 +105,7 @@ describe('FrequentlyBoughtTogether (web)', () => {
       const { container } = mount(<FrequentlyBoughtTogether {...props()} onSelectAll={vi.fn()} />);
       expect(selectAll(container)).toBeNull();
       expect(container.querySelector('.tubu-fbt-head')).toBeNull();
-      expect(container.querySelector('h2')?.textContent).toBe('Gợi ý mua kèm hợp vị');
+      expect(container.querySelector('h2')?.textContent).toBe('Thường được mua cùng');
     });
 
     it('ẩn khi không truyền onSelectAll, kể cả khi đã bỏ tick món', () => {
@@ -112,10 +119,10 @@ describe('FrequentlyBoughtTogether (web)', () => {
       const btn = selectAll(container)!;
       expect(btn.textContent).toBe('Chọn tất cả');
       expect(btn.getAttribute('type')).toBe('button');
-      expect(btn.getAttribute('aria-label')).toBe('Chọn tất cả Gợi ý mua kèm hợp vị');
+      expect(btn.getAttribute('aria-label')).toBe('Chọn tất cả Thường được mua cùng');
       const head = container.querySelector('.tubu-fbt-head')!;
       expect(head.contains(btn)).toBe(true);
-      expect(head.querySelector('h2')?.textContent).toBe('Gợi ý mua kèm hợp vị');
+      expect(head.querySelector('h2')?.textContent).toBe('Thường được mua cùng');
       expect(unnamedControls(container)).toEqual([]);
       // 44px của nút này do mini.css khai (jsdom không đọc CSS): kiểm ở test mini.css bên dưới.
       expect(smallTouchTargets(container).filter((html) => !html.includes('fbt-select-all'))).toEqual([]);
@@ -153,7 +160,7 @@ describe('FrequentlyBoughtTogether (web)', () => {
     const { container } = mount(<FrequentlyBoughtTogether {...props()} />);
     expect(unnamedControls(container)).toEqual([]);
     expect(smallTouchTargets(container)).toEqual([]);
-    expect(container.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe('Gợi ý mua kèm hợp vị');
+    expect(container.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe('Thường được mua cùng');
     for (const r of rows(container)) expect(r.tagName).toBe('LABEL');
     expect(accessibleName(boxes(container)[0]!)).toContain('Dầu gội bưởi');
   });
