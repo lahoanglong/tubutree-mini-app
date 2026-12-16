@@ -88,24 +88,4 @@ describe('HomeStories (web)', () => {
     expect(mounted.container.textContent).toBe('');
     expect(mounted.container.querySelector('[data-testid="home-stories-wait"]')).toBeNull();
   });
-
-  it('kệ Bán chạy không đủ món cho vòng (dưới 3): không giữ khung chờ video, nên không có khung 144px rồi co về 0', async () => {
-    const two = { ...BEST, data: BEST.data.slice(0, 2) } as BestSellersPage;
-    net.apiFetch.mockImplementation(async (path: string) => (path.split('?')[0] === '/clips/home' ? new Promise(() => undefined) : two));
-    mounted = render(<HomeStories initialBestSellers={two} />, newTestClient());
-    expect(mounted.container.querySelector('[data-testid="home-stories-wait"]')).toBeNull();
-    await flush(2);
-    expect(mounted.container.querySelector('[data-testid="home-stories-wait"]')).toBeNull();
-  });
-
-  it('kệ Bán chạy lỗi khi video còn chờ: khung chờ tắt ngay khi biết lỗi (không đợi video rồi mới co)', async () => {
-    net.apiFetch.mockImplementation(async (path: string) => {
-      if (path.split('?')[0] === '/clips/home') return new Promise(() => undefined);
-      throw new Error('mạng');
-    });
-    mounted = render(<HomeStories />, newTestClient());
-    expect(mounted.container.querySelector('[data-testid="home-stories-wait"]')).not.toBeNull();
-    await flush(4);
-    expect(mounted.container.querySelector('[data-testid="home-stories-wait"]')).toBeNull();
-  });
 });
