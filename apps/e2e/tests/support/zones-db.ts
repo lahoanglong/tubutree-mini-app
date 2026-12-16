@@ -7,6 +7,8 @@ import { writableTempDb } from './waste-db';
  * Dùng lại đúng kế hoạch và hàm ghi của script pilot (buildPilotPlan/applyPilotPlan) để thứ tự bật y như lúc mở thật: khai cờ ẩn trước, kích hoạt món sau.
  */
 export const ZONES_E2E_EXCLUDED_WARD = '84_VN7926740';
+/** Mã phường hệ Pancake 2 cấp (tỉnh 84_VN129) bị loại: Thủ Dầu Một, Bình Dương cũ. */
+export const ZONES_E2E_EXCLUDED_WARD_129 = '84_VN129100';
 export const ZONES_E2E_FOOD_SKU = 'CDL-E2E-RAU';
 export const ZONES_E2E_FLOWER_SKU = 'LVEB-e2e-bo-hong';
 export const ZONES_E2E_GOODS_SKU = 'E2E-ZONES-GIA-DUNG';
@@ -29,9 +31,16 @@ export async function seedZonesOn(): Promise<boolean> {
     await applyPilotPlan(prisma, flower, {});
     const foodSf = await prisma.storefront.findUniqueOrThrow({ where: { slug: food.storefront.slug }, select: { id: true } });
     const flowerSf = await prisma.storefront.findUniqueOrThrow({ where: { slug: flower.storefront.slug }, select: { id: true } });
+    // Gian hàng khu cần chủ còn vào được Cổng người bán, nếu không giỏ coi là "ngừng bán" (merchantStoreUnavailableReason).
+    for (const [key, sfId] of [['food', foodSf.id], ['flower', flowerSf.id]] as const) {
+      const sf = await prisma.storefront.findUniqueOrThrow({ where: { id: sfId }, select: { ownerUserId: true } });
+      if (sf.ownerUserId) continue;
+      const owner = await prisma.user.upsert({ where: { id: `e2e-zones-owner-${key}` }, update: {}, create: { id: `e2e-zones-owner-${key}`, role: 'DEALER', fullName: `Chủ gian ${key} e2e`, referralCode: `ZONE${key}`.toUpperCase() } });
+      await prisma.storefront.update({ where: { id: sfId }, data: { ownerUserId: owner.id } });
+    }
     await cfg('zones.enabled', true);
     await cfg('catalog.zone_storefronts', { food: foodSf.id, flower: flowerSf.id }, 'catalog');
-    await cfg('zones.hcm_excluded_wards', [ZONES_E2E_EXCLUDED_WARD]);
+    await cfg('zones.hcm_excluded_wards', [ZONES_E2E_EXCLUDED_WARD, ZONES_E2E_EXCLUDED_WARD_129]);
     await cfg('zones.hcm_only_enabled', true);
     await cfg('zones.cutoff_time', '21:00');
     await applyPilotPlan(prisma, food, { activate: true });
@@ -80,3 +89,15 @@ export const zonesOrdersSince = (since: Date): Promise<{ code: string; fulfiller
   withDb((p) =>
     p.order.findMany({ where: { userId: E2E_USER_ID, createdAt: { gte: since } }, select: { code: true, fulfiller: true, fulfillerStorefrontId: true, shippingAddress: true, paymentMethod: true }, orderBy: { createdAt: 'asc' } }),
   );
+
+/** Điều khoản phí giao đang cấu hình của hai gian hàng khu: phí riêng (null = dùng mặc định) và ngưỡng miễn phí. */
+export const zonesShippingTerms = (): Promise<{ defaultFee: number; food: { fee: number | null; freeFrom: number | null }; flower: { fee: number | null; freeFrom: number | null } }> =>
+  withDb(async (p) => {
+    const num = (v: unknown) => (v == null ? null : Number(v));
+    const sf = async (slug: string) => {
+      const r = await p.storefront.findUniqueOrThrow({ where: { slug }, select: { shippingFee: true, freeShipFrom: true } });
+      return { fee: num(r.shippingFee), freeFrom: num(r.freeShipFrom) };
+    };
+    const def = await p.systemConfig.findUnique({ where: { key: 'merchant.default_shipping_fee' }, select: { value: true } });
+    return { defaultFee: typeof def?.value === 'number' ? def.value : 30_000, food: await sf('cho-deli'), flower: await sf('la-vie-est-belle') };
+  });
