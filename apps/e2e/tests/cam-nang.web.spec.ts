@@ -206,7 +206,8 @@ test.describe('Cẩm nang trên web', () => {
     await page.goto('/cam-nang/bai-khong-ton-tai');
     await expect(page.getByText(NO_CAM_NANG)).toBeVisible();
     await page.getByRole('button', { name: 'Về Cẩm nang' }).click();
-    await expect(page).toHaveURL(/\/cam-nang$/);
+    // `next dev` dịch /cam-nang lần đầu lúc bấm, quá 5 giây mặc định của expect.
+    await expect(page).toHaveURL(/\/cam-nang$/, { timeout: 30_000 });
     await expect(page.getByTestId('article-card').first()).toBeVisible();
   });
 
