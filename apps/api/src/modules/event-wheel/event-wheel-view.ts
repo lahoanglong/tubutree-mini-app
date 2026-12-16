@@ -34,8 +34,9 @@ export function wheelSlices(n: number): { d: string; angle: number }[] {
   }));
 }
 
-export function wheelLabel(label: string): string {
-  return label.length > 15 ? `${label.slice(0, 14)}…` : label;
+/** Tên giải rút gọn cho vừa múi quay; chỉ để vẽ, tên lưu vẫn theo trần của DTO. */
+export function wheelLabel(full: string): string {
+  return full.length > 15 ? `${full.slice(0, 14)}…` : full;
 }
 
 interface MissionFacts {
