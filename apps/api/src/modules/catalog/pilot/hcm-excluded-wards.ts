@@ -1,3 +1,4 @@
+import { isHcmWardCode } from '@tubutree/shared-types';
 import { ZONE_HCM_EXCLUDED_WARDS_KEY, hasValidExcludedWards, normalizeWardCode } from '../zone-storefronts';
 import type { LaunchPlan } from './verticals-launch-plan';
 
@@ -34,10 +35,10 @@ export function planWardList(input: unknown, current: unknown): WardListPlan {
   for (const item of items) {
     const code = normalizeWardCode(item);
     if (!code) {
-      errors.push(`"${item}" không phải mã phường (cần dạng 84_VN7926740: 84_VN + mã tỉnh 79 + mã phường).`);
+      errors.push(`"${item}" không phải mã phường (cần dạng 84_VN7926740 hoặc 84_VN129100: 84_VN + mã tỉnh TP.HCM 79/129 + mã phường).`);
       continue;
     }
-    if (!code.startsWith('84_VN79')) errors.push(`${code}: không thuộc mã tỉnh TP.HCM (84_VN79), không cần loại.`);
+    if (!isHcmWardCode(code)) errors.push(`${code}: không thuộc mã tỉnh TP.HCM (84_VN79 hoặc 84_VN129), không cần loại.`);
     if (seen.has(code)) continue;
     seen.add(code);
     codes.push(code);

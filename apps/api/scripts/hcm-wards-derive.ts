@@ -12,7 +12,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PancakeClient } from '../src/modules/integrations/pancake/pancake.client';
-import { deriveBlockers, deriveExcludedWards, oldProvinceKey, type GeoCommune } from '../src/modules/catalog/pilot/hcm-wards-derive';
+import { deriveBlockers, deriveExcludedWards, hcmNewProvinceId, oldProvinceKey, type GeoCommune } from '../src/modules/catalog/pilot/hcm-wards-derive';
 
 const arg = (name: string): string | undefined => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const has = (name: string) => process.argv.includes(`--${name}`);
@@ -32,7 +32,11 @@ async function main() {
   }
   const result = deriveExcludedWards({ provinces, communesByOldProvince });
   const blockers = deriveBlockers(result, { allowConflicts: has('allow-conflicts') });
-  const catalog = (await client.fetchCommunes('84_VN79')).map((x) => ({ code: x.id, name: x.name }));
+  // Mã tỉnh TP.HCM mới lấy từ new_id của tỉnh cũ tên TP.HCM; thiếu thì dự phòng 84_VN129 (kiểm API thật 16/12). 84_VN79 cũ trả 0 phường.
+  const newProvinceId = hcmNewProvinceId(provinces) ?? '84_VN129';
+  const catalog = (await client.fetchCommunes(newProvinceId)).map((x) => ({ code: x.id, name: x.name }));
+  console.log(`Danh mục phường mới: tỉnh ${newProvinceId}, ${catalog.length} phường/xã.`);
+  if (catalog.length === 0) throw new Error(`Danh mục phường của ${newProvinceId} rỗng: dừng, không ghi gì.`);
   mkdirSync(outDir, { recursive: true });
   writeFileSync(join(outDir, 'danh-muc.json'), JSON.stringify(catalog, null, 2));
   const report = [

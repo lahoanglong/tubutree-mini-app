@@ -18,8 +18,13 @@ export type DeliveryZone = 'food' | 'flower';
 
 export const ZONE_LABEL: Readonly<Record<DeliveryZone, string>> = { food: 'Thực phẩm Chợ Deli', flower: 'Hoa tươi La Vie Est Belle' };
 
-/** Mã tỉnh TP.HCM trong sổ địa chỉ (cũng gặp dạng `84_VN79`). */
+/** Mã tỉnh TP.HCM trong sổ địa chỉ (cũng gặp dạng `84_VN79`). Mã hệ cũ; hệ Pancake 2 cấp dùng `HCM_PROVINCE_CODES`. */
 export const HCM_PROVINCE_CODE = '79';
+/** Mọi mã tỉnh TP.HCM đang gặp: `79` (hệ cũ) và `129` (Pancake 2 cấp sau sáp nhập, kiểm API thật 16/12: `84_VN129`, 168 phường/xã). */
+export const HCM_PROVINCE_CODES: readonly string[] = ['79', '129'];
+const HCM_PROVINCE_RE = new RegExp(`(^|\\D)(${HCM_PROVINCE_CODES.join('|')})$`);
+/** Mã phường (đã chuẩn hoá hay viết tay: hoa/thường, có hoặc không gạch dưới) thuộc mã tỉnh TP.HCM: `84_VN7926740`, `84_VN129100`. */
+export const isHcmWardCode = (code: string | null | undefined): boolean => new RegExp(`^84VN(${HCM_PROVINCE_CODES.join('|')})\\d+$`).test((code ?? '').trim().toUpperCase().replace(/_/g, ''));
 
 /** Giờ chốt đơn Thực phẩm do chủ chốt 09/12 (giờ Việt Nam): đặt trước giờ này giao ngày mai, quá giờ thì cộng thêm một ngày. */
 export const FOOD_CUTOFF_DEFAULT = '21:00';
@@ -55,7 +60,7 @@ export interface HcmAddressInput {
 export function isHcmAddress(a: HcmAddressInput, excludedWards: readonly string[] = []): boolean {
   const code = (a.provinceCode ?? '').trim();
   const provinceOk = code
-    ? new RegExp(`(^|\\D)${HCM_PROVINCE_CODE}$`).test(code)
+    ? HCM_PROVINCE_RE.test(code)
     : /^(thanh pho |tp ?)?(ho chi minh|hcm|hochiminh)( city)?$/.test(fold(a.province)) || fold(a.province) === 'sai gon';
   if (!provinceOk) return false;
   const wardCode = (a.wardCode ?? '').trim();

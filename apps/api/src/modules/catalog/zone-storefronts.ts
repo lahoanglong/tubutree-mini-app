@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { FOOD_PARTNER_BADGE, FULFILLMENT_PARTNER_CHODELI } from '@tubutree/shared-types';
+import { FOOD_PARTNER_BADGE, FULFILLMENT_PARTNER_CHODELI, isHcmWardCode } from '@tubutree/shared-types';
 import { CHODELI_STOREFRONT_ID_KEY } from '../integrations/chodeli/chodeli-flags';
 
 /**
@@ -70,7 +70,7 @@ export const ZONE_JSON_RULES: Record<string, (value: unknown) => string | null> 
     for (const v of value) {
       if (typeof v !== 'string' || v.trim() === '' || v.length > 80) return 'mỗi mục phải là chữ không rỗng, tối đa 80 ký tự';
       // Chuỗi dạng mã (bắt đầu 84_VN) phải đúng mã phường của TP.HCM (84_VN79 + số): sai khuôn thì không khớp phường nào và luật im lặng cho giao.
-      if (/^84_?VN/i.test(v.trim()) && !/^84_?VN_?79_?\d+$/i.test(v.trim())) return `"${v}" không phải mã phường của tỉnh 79 (dạng 84_VN7926740)`;
+      if (/^84_?VN/i.test(v.trim()) && !isHcmWardCode(v)) return `"${v}" không phải mã phường của TP.HCM (dạng 84_VN7926740 hoặc 84_VN129100)`;
     }
     return null;
   },
@@ -146,7 +146,7 @@ export async function foodZoneOf(config: { get<T>(key: string, fallback?: T): Pr
   return { partner: FULFILLMENT_PARTNER_CHODELI, badge: FOOD_PARTNER_BADGE };
 }
 
-const WARD_CODE = /^84VN\d{7,9}$/;
+const WARD_CODE = /^84VN\d{6,9}$/;
 
 /** "84_VN7926740", "84_vn79_26740", " 84VN7926740 " → "84_VN7926740". Mã không đúng dạng (thiếu số, mã tỉnh trơn "84_VN79", chữ lạ) → null. */
 export function normalizeWardCode(raw: unknown): string | null {
@@ -160,6 +160,6 @@ export function normalizeWardCode(raw: unknown): string | null {
  * lớp phụ, còn Bình Dương cũ và Bà Rịa-Vũng Tàu cũ chỉ bị chặn chắc chắn nhờ MÃ phường.
  */
 export function hasValidExcludedWards(value: unknown): boolean {
-  return Array.isArray(value) && value.some((w) => normalizeWardCode(w)?.startsWith('84_VN79') === true);
+  return Array.isArray(value) && value.some((w) => isHcmWardCode(normalizeWardCode(w)) === true);
 }
 

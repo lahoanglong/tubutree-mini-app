@@ -1,7 +1,8 @@
+import { isHcmWardCode } from '@tubutree/shared-types';
 import { normalizeWardCode } from '../zone-storefronts';
 
 /**
- * Suy ra danh sách MÃ phường mới (mã tỉnh 79) thuộc Bình Dương cũ và Bà Rịa-Vũng Tàu cũ từ danh mục địa giới Pancake. Danh mục mới (2 cấp) không cho biết tỉnh cũ, nhưng danh mục CŨ
+ * Suy ra danh sách MÃ phường mới (mã tỉnh TP.HCM: 79 hoặc 129) thuộc Bình Dương cũ và Bà Rịa-Vũng Tàu cũ từ danh mục địa giới Pancake. Danh mục mới (2 cấp) không cho biết tỉnh cũ, nhưng danh mục CŨ
  * liệt kê phường theo tỉnh cũ và mỗi phường cũ mang `new_id` (mã phường mới nó thuộc về). Thuần: nhận dữ liệu đã tải, không gọi mạng; script `scripts/hcm-wards-derive.ts` lo phần tải (chỉ GET đọc).
  *
  * An toàn: phường mới có phường cũ ở CẢ HAI phía (một phía HCM cũ, một phía Bình Dương/Vũng Tàu cũ) là mơ hồ → liệt kê ở `conflicts`, KHÔNG tự đưa vào danh sách loại (không chặn nhầm khách TP.HCM)
@@ -58,12 +59,27 @@ export interface DeriveResult {
   conflicts: { code: string; hcmOld: string[]; otherOld: string[] }[];
   /** Tỉnh cũ cần có mà không tìm thấy trong danh mục (không đoán). */
   missingProvinces: OldProvinceKey[];
-  /** Phường cũ của tỉnh cần loại mà thiếu `new_id` hoặc `new_id` không phải mã 84_VN79…: người duyệt phải xem. */
+  /** Phường cũ của tỉnh cần loại mà thiếu `new_id` hoặc `new_id` không phải mã tỉnh TP.HCM (84_VN79…/84_VN129…): người duyệt phải xem. */
   unmapped: { from: OldProvinceKey; name: string }[];
   counts: Record<OldProvinceKey, number>;
 }
 
-const isHcmNew = (c: string | null) => (c ? c.startsWith('84_VN79') : false);
+const isHcmNew = (c: string | null) => isHcmWardCode(c);
+
+const HCM_PROVINCE_ID_RE = /^84_VN(79|129)$/;
+
+/**
+ * Mã tỉnh TP.HCM MỚI lấy động từ danh sách tỉnh (tỉnh cũ tên TP.HCM mang `new_id` là mã tỉnh mới, ví dụ `84_VN129`), để tải danh mục phường mới.
+ * Thiếu hoặc không đúng dạng mã tỉnh thì null: nơi gọi dùng mã dự phòng đã kiểm API thật 16/12, không đoán.
+ */
+export function hcmNewProvinceId(provinces: readonly GeoProvince[]): string | null {
+  for (const p of provinces) {
+    if (oldProvinceKey(p.name) !== 'hcm') continue;
+    const id = (p.new_id ?? '').trim();
+    if (HCM_PROVINCE_ID_RE.test(id)) return id;
+  }
+  return null;
+}
 
 export function deriveExcludedWards(input: DeriveInput): DeriveResult {
   const oldIds: Partial<Record<OldProvinceKey, string[]>> = {};
@@ -114,7 +130,7 @@ export function deriveBlockers(r: DeriveResult, opts: { allowConflicts?: boolean
   const out: string[] = [];
   if (r.missingProvinces.length > 0) out.push(`Không tìm thấy tỉnh cũ trong danh mục: ${r.missingProvinces.join(', ')} (hoặc không tải được phường của tỉnh đó).`);
   if (r.excluded.length === 0) out.push('Không suy ra được mã phường nào cần loại.');
-  if (r.unmapped.length > 0) out.push(`${r.unmapped.length} phường cũ của Bình Dương/Vũng Tàu thiếu new_id hoặc ngoài mã 84_VN79 (ví dụ: ${r.unmapped.slice(0, 3).map((u) => u.name).join(', ')}): xem tay trước khi nạp.`);
+  if (r.unmapped.length > 0) out.push(`${r.unmapped.length} phường cũ của Bình Dương/Vũng Tàu thiếu new_id hoặc ngoài mã tỉnh TP.HCM 84_VN79/84_VN129 (ví dụ: ${r.unmapped.slice(0, 3).map((u) => u.name).join(', ')}): xem tay trước khi nạp.`);
   if (r.conflicts.length > 0 && !opts.allowConflicts) out.push(`${r.conflicts.length} phường mới gộp từ cả TP.HCM cũ lẫn Bình Dương/Vũng Tàu cũ (ví dụ ${r.conflicts[0]!.code}): không tự loại, người duyệt phải đọc và dùng --allow-conflicts nếu chấp nhận giao các phường đó.`);
   return out;
 }

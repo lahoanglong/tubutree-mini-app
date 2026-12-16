@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { FLOWER_STOREFRONT_SLUG, type ZoneStorefrontReadiness, type ZonesReadinessDto } from '@tubutree/shared-types';
+import { FLOWER_STOREFRONT_SLUG, isHcmWardCode, type ZoneStorefrontReadiness, type ZonesReadinessDto } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ZONES_ENABLED_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_HCM_EXCLUDED_WARDS_KEY, ZONE_HCM_ONLY_ENABLED_KEY, normalizeWardCode } from '../catalog/zone-storefronts';
 import { ZONE_INTERNAL_PREVIEW_KEY, ZONE_INTERNAL_PREVIEW_USERS_KEY } from '../catalog/zone-internal-preview';
@@ -31,7 +31,7 @@ export class ZonesReadinessService {
       this.storefront('food', FOOD_SLUG),
       this.storefront('flower', FLOWER_STOREFRONT_SLUG),
     ]);
-    const validWardCodes = new Set((Array.isArray(wards) ? wards : []).map((w) => normalizeWardCode(w)).filter((c): c is string => c !== null && c.startsWith('84_VN79'))).size;
+    const validWardCodes = new Set((Array.isArray(wards) ? wards : []).map((w) => normalizeWardCode(w)).filter((c): c is string => c !== null && isHcmWardCode(c))).size;
     const hcmOnlyEnabled = hcmOnly !== false;
     const lights = zonesReadinessLights({ validWardCodes, hcmOnlyEnabled, storefronts: [food, flower] });
     return {

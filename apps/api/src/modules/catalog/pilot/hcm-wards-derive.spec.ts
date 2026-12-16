@@ -1,6 +1,6 @@
 import { hasValidExcludedWards } from '../zone-storefronts';
 import { checkWardsAgainstCatalog, planWardList, wardListLaunchPlan } from './hcm-excluded-wards';
-import { deriveBlockers, deriveExcludedWards, oldProvinceKey, type GeoCommune, type GeoProvince } from './hcm-wards-derive';
+import { deriveBlockers, deriveExcludedWards, hcmNewProvinceId, oldProvinceKey, type GeoCommune, type GeoProvince } from './hcm-wards-derive';
 
 const provinces: GeoProvince[] = [
   { id: '79', name: 'Thành phố Hồ Chí Minh', new_id: '84_VN79' },
@@ -85,5 +85,36 @@ describe('đường ống: suy ra → công cụ nạp → cổng hàng rào', (
     const r = deriveExcludedWards({ provinces, communesByOldProvince: full() });
     const hcmNew = new Set(full()['79']!.map((x) => x.new_id));
     expect(r.excluded.every((e) => !hcmNew.has(e.code))).toBe(true);
+  });
+});
+
+describe('mã tỉnh TP.HCM mới 84_VN129 (Pancake 2 cấp, kiểm API thật 16/12)', () => {
+  const p129: GeoProvince[] = [
+    { id: '701', name: 'Thành phố Hồ Chí Minh', new_id: '84_VN129' },
+    { id: '711', name: 'Tỉnh Bình Dương', new_id: '84_VN129' },
+    { id: '717', name: 'Tỉnh Bà Rịa - Vũng Tàu', new_id: '84_VN129' },
+  ];
+  const data129: Record<string, GeoCommune[]> = {
+    '701': [c('a1', 'Phường Bến Nghé', '84_VN129001')],
+    '711': [c('b1', 'Phường Thủ Dầu Một', '84_VN129100'), c('b2', 'Phường Phú Lợi', '84_VN129101')],
+    '717': [c('c1', 'Đặc khu Côn Đảo', '84_VN129136')],
+  };
+  it('hcmNewProvinceId lấy new_id của tỉnh cũ tên TP.HCM; thiếu hoặc lạ thì null (nơi gọi dùng 84_VN129 dự phòng)', () => {
+    expect(hcmNewProvinceId(p129)).toBe('84_VN129');
+    expect(hcmNewProvinceId(provinces)).toBe('84_VN79');
+    expect(hcmNewProvinceId([{ id: '701', name: 'Thành phố Hồ Chí Minh', new_id: null }])).toBeNull();
+    expect(hcmNewProvinceId([{ id: '701', name: 'Thành phố Hồ Chí Minh', new_id: '84_VN01' }])).toBeNull();
+  });
+  it('suy ra phường loại mang mã 84_VN129…, không còn đẩy sang unmapped', () => {
+    const r = deriveExcludedWards({ provinces: p129, communesByOldProvince: data129 });
+    expect(r.excluded.map((e) => e.code)).toEqual(['84_VN129100', '84_VN129101', '84_VN129136']);
+    expect(r.unmapped).toEqual([]);
+    expect(deriveBlockers(r)).toEqual([]);
+  });
+  it('danh sách 129 qua công cụ nạp và là danh sách hợp lệ cho cổng zones.*', () => {
+    const r = deriveExcludedWards({ provinces: p129, communesByOldProvince: data129 });
+    const plan = planWardList(r.excluded.map((e) => e.code), []);
+    expect(plan.errors).toEqual([]);
+    expect(hasValidExcludedWards(plan.codes)).toBe(true);
   });
 });
