@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { loadMoreFailed } from '@tubutree/app-core/client-copy';
+import { EMPTY_SHOP_CTA, loadMoreFailed } from '@tubutree/app-core/client-copy';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
@@ -328,7 +328,7 @@ export default function NotificationsPage() {
       <>
         {reminderCard}
         {cartWaitingCard}
-        <MiniEmptyState art="leaf" heading="Chưa có thông báo nào" body="Cập nhật đơn hàng và ưu đãi sẽ hiện ở đây." />
+        <MiniEmptyState art="leaf" heading="Chưa có thông báo nào" body="Cập nhật đơn hàng và ưu đãi sẽ hiện ở đây." ctaLabel={EMPTY_SHOP_CTA} onCta={() => router.push('/san-pham')} />
       </>,
     );
   }

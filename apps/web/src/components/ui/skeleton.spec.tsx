@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { render, type Rendered } from '@/test-utils/dom';
 import { tileBodyHeight } from '@tubutree/app-core/commerce/tile-metrics';
-import { LineItemSkeleton, ProductCardSkeleton, ProductGridSkeleton, Skeleton } from './skeleton';
+import { AuthWaitSkeleton, LineItemSkeleton, ProductCardSkeleton, ProductGridSkeleton, RowListSkeleton, Skeleton } from './skeleton';
 
 let mounted: Rendered[] = [];
 const mount = (ui: React.ReactElement) => {
@@ -35,5 +35,26 @@ describe('Skeleton', () => {
     // Cùng số đo với thẻ thật (app-core), không phải số riêng của khung chờ.
     expect((card.querySelector('[data-testid="catalog-tile-skeleton-body"]') as HTMLElement).style.height).toBe(`${tileBodyHeight('grid', { brand: true })}px`);
     expect(mount(<LineItemSkeleton />).container.querySelectorAll('[data-skeleton]').length).toBe(4);
+  });
+});
+
+describe('RowListSkeleton và AuthWaitSkeleton', () => {
+  it('RowListSkeleton: vùng status đọc đúng nhãn, đủ số dòng, mỗi khung ẩn khỏi trình đọc', () => {
+    const { container } = mount(<RowListSkeleton label="Đang tải địa chỉ…" count={3} rowHeight={84} />);
+    const root = container.querySelector('[data-testid="row-list-skeleton"]') as HTMLElement;
+    expect(root.getAttribute('role')).toBe('status');
+    expect(root.textContent).toBe('Đang tải địa chỉ…');
+    const rows = root.querySelectorAll('[data-skeleton]');
+    expect(rows.length).toBe(3);
+    expect((rows[0] as HTMLElement).style.height).toBe('84px');
+    expect(rows[0]?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('AuthWaitSkeleton: không còn chữ tải thô, chỉ chữ đọc cho trình đọc màn hình', () => {
+    const { container } = mount(<AuthWaitSkeleton />);
+    const root = container.querySelector('[data-testid="auth-wait-skeleton"]') as HTMLElement;
+    expect(root.getAttribute('role')).toBe('status');
+    expect(root.querySelector('.sr-only')?.textContent).toBe('Đang tải…');
+    expect(root.querySelectorAll('[data-skeleton]').length).toBe(2);
   });
 });

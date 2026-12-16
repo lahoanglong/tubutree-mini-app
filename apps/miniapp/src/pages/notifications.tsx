@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { loadMoreFailed } from '@tubutree/app-core/client-copy';
+import { EMPTY_SHOP_CTA, loadMoreFailed } from '@tubutree/app-core/client-copy';
 import { Page, useNavigate, useSnackbar } from 'zmp-ui';
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { ME_SUMMARY_KEY } from '@tubutree/app-core/api/me-summary';
@@ -565,6 +565,8 @@ export default function NotificationsPage() {
               art="leaf"
               heading="Chưa có thông báo nào"
               body="Cập nhật đơn hàng và ưu đãi sẽ hiện ở đây."
+              ctaLabel={EMPTY_SHOP_CTA}
+              onCta={() => navigate('/browse')}
             />
           </>
         )}
