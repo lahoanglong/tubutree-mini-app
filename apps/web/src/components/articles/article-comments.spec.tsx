@@ -238,6 +238,12 @@ describe('ArticleComments', () => {
     expect(r.container.querySelectorAll('[role="status"]')).toHaveLength(1);
   });
 
+  it('máy chủ chưa trả reactions (lệch nhịp deploy): số 👍 lấy từ likeCount, không hiện 0', async () => {
+    m.fetchComments.mockResolvedValue(page([comment({ likeCount: 5, reactions: undefined })]));
+    await mount();
+    expect(r.container.querySelector('button[data-like="c1"]')!.textContent).toContain('5');
+  });
+
   it('bình luận đã thích từ trước hiện đã bấm', async () => {
     m.fetchMyLikes.mockResolvedValue({ liked: ['c1'] });
     await mount();
