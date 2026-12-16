@@ -44,7 +44,7 @@ const REFERRER_ORDER_SAMPLE = 50;
 export type FirstOrderSkip = 'OFF' | 'NOT_ELIGIBLE' | 'NO_REFERRER' | 'REFERRER_INELIGIBLE' | 'REFEREE_INELIGIBLE' | 'GUEST' | 'ALREADY' | 'NOT_FIRST' | 'CAPPED';
 
 export type FirstOrderOutcome =
-  | { status: 'GRANTED'; referrerId: string; refereeId: string; points: number; voucher?: ReferralVoucherOutcome }
+  | { status: 'GRANTED'; referrerId: string; refereeId: string; points: number; spins?: number; voucher?: ReferralVoucherOutcome }
   | { status: 'BLOCKED'; reason: FirstOrderBlockReason }
   | { status: 'SKIPPED'; reason: FirstOrderSkip };
 
@@ -259,12 +259,22 @@ async function evaluate(deps: FirstOrderDeps, rules: ViralRules, orderId: string
     // Hai dòng cùng có hoặc cùng không: chỉ một dòng mới là sổ lệch, ném để rollback cả hai và lần sau xét lại.
     if (paidReferrer !== paidReferee) throw new Error(`Thưởng đơn đầu cho đơn ${order.id}: chỉ một trong hai dòng ghi được`);
     if (!paidReferrer) return { status: 'SKIPPED', reason: 'ALREADY' };
+    if (rules.spins > 0) {
+      // Cùng tx với điểm: có thưởng thì có lượt quay. Hồ sơ game chưa có (khách chưa mở game) thì tạo rỗng, như spin() khi trúng hạt.
+      for (const userId of [referrerId, refereeId]) {
+        await tx.gameProfile.upsert({
+          where: { userId },
+          update: { bonusSpins: { increment: rules.spins } },
+          create: { userId, bonusSpins: rules.spins, ecoImpact: {} },
+        });
+      }
+    }
     // Voucher vào ví cả hai (cờ growth.referral_voucher_code, mặc định tắt): cùng transaction với điểm; chỉ gắn vào kết quả khi cấu hình có mã.
     if (rules.voucherCode) {
       const voucher = await grantReferralVoucher(tx, rules.voucherCode, now, [referrerId, refereeId]);
-      return { status: 'GRANTED', referrerId, refereeId, points: rules.points, voucher };
+      return { status: 'GRANTED', referrerId, refereeId, points: rules.points, spins: rules.spins, voucher };
     }
-    return { status: 'GRANTED', referrerId, refereeId, points: rules.points };
+    return { status: 'GRANTED', referrerId, refereeId, points: rules.points, spins: rules.spins };
   });
 }
 

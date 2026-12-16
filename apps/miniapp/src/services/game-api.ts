@@ -21,6 +21,8 @@ export interface GameProfile {
   tankCapacity?: number;
   /** Điểm Xanh cho 1 lượt quay (game.spin_buy_cost_points). */
   spinCostPoints?: number;
+  /** Lượt quay tặng còn lại (thưởng giới thiệu). */
+  bonusSpins?: number;
   /** 💧 mỗi lần điểm danh, hứng sương, thưởng ngày 7 của chuỗi, câu đố trả lời sai: hiện trước khi khách bấm. */
   dailyLoginSeeds?: number;
   dewSeeds?: number;

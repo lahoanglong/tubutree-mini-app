@@ -63,6 +63,8 @@ import {
   REFERRAL_FIRST_ORDER_POINTS_KEY,
   REFERRAL_FIRST_ORDER_POINTS_MAX,
   REFERRAL_MONTHLY_CAP_KEY,
+  REFERRAL_SPINS_KEY,
+  REFERRAL_SPINS_MAX,
   REFERRAL_VOUCHER_CODE_KEY,
   REFERRAL_VOUCHER_CODE_RE,
   REFERRAL_MONTHLY_CAP_MAX,
@@ -418,6 +420,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   [REFERRAL_FIRST_ORDER_POINTS_KEY]: (k, v) => assertIntInRange(k, v, 0, REFERRAL_FIRST_ORDER_POINTS_MAX, 'Điểm Xanh'),
   [REFERRAL_FIRST_ORDER_MIN_KEY]: (k, v) => assertIntInRange(k, v, 0, REFERRAL_FIRST_ORDER_MIN_MAX, 'đ'),
   [REFERRAL_MONTHLY_CAP_KEY]: (k, v) => assertIntInRange(k, v, 0, REFERRAL_MONTHLY_CAP_MAX, 'lần/tháng'),
+  [REFERRAL_SPINS_KEY]: (k, v) => assertIntInRange(k, v, 0, REFERRAL_SPINS_MAX, 'lượt quay mỗi bên'),
   // Rỗng = tắt. Mã sai khuôn thì thưởng lặng lẽ bỏ voucher mà admin vẫn thấy "đã lưu": chặn lúc lưu (cùng khuôn mã của brands.follow_voucher_codes).
   [REFERRAL_VOUCHER_CODE_KEY]: (k, v) => {
     if (typeof v !== 'string' || (v.trim() !== '' && !REFERRAL_VOUCHER_CODE_RE.test(v.trim()))) throw fail(k, 'để trống (tắt) hoặc mã 3–40 ký tự, chỉ gồm chữ, số, _ và -.');

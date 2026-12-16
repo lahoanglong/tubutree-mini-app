@@ -634,6 +634,36 @@ describe('GameService.spin', () => {
     (Math.random as jest.Mock).mockRestore();
   });
 
+  describe('lượt quay tặng (thưởng giới thiệu)', () => {
+    const svc = (prisma: PrismaService, loyalty: LoyaltyService) =>
+      new GameService(prisma, makeConfig({ 'game.spin_buy_cost_points': 10, 'game.spin_prizes': PRIZES, 'game.spin_buy_daily_limit': 5 }), analytics, undefined, undefined, undefined, loyalty);
+    afterEach(() => jest.restoreAllMocks());
+
+    it('có lượt tặng: trừ 1 lượt, không trừ Điểm Xanh dù số dư 0, không ghi dòng phí quay', async () => {
+      const prisma = makePrisma();
+      withBalance(prisma, 0);
+      (prisma.$queryRaw as jest.Mock).mockResolvedValue([{ pointsBalance: 0, pointsMarketplaceBalance: 0, bonusSpins: 2 }]);
+      jest.spyOn(Math, 'random').mockReturnValue(0.1);
+      const { loyalty } = loyaltyWithExpiry();
+      await svc(prisma, loyalty).spin('u1');
+      expect(prisma.gameProfile.update).toHaveBeenCalledWith({ where: { userId: 'u1' }, data: { bonusSpins: { decrement: 1 } } });
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
+      const reasons = (prisma.pointsTransaction.create as jest.Mock).mock.calls.map((c) => c[0].data.reason);
+      expect(reasons).not.toContain('GAME_SPIN_COST');
+    });
+
+    it('hết lượt tặng: vẫn trừ Điểm Xanh như cũ', async () => {
+      const prisma = makePrisma();
+      withBalance(prisma, 100);
+      jest.spyOn(Math, 'random').mockReturnValue(0.1);
+      const { loyalty } = loyaltyWithExpiry();
+      await svc(prisma, loyalty).spin('u1');
+      expect(prisma.gameProfile.update).not.toHaveBeenCalled();
+      const reasons = (prisma.pointsTransaction.create as jest.Mock).mock.calls.map((c) => c[0].data.reason);
+      expect(reasons).toContain('GAME_SPIN_COST');
+    });
+  });
+
   // PE-3 (OQ-1): thưởng điểm của vòng quay là Điểm Xanh thường, hết hạn như mọi điểm thưởng khác.
   describe('thưởng POINTS có hạn (PE-3)', () => {
     const spinService = (prisma: PrismaService, loyalty?: LoyaltyService) =>
