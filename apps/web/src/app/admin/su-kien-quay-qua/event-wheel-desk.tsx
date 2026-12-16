@@ -164,8 +164,8 @@ export function EventWheelDesk() {
       <details className={card}>
         <summary className="flex min-h-[44px] items-center text-sm font-semibold">Tạo sự kiện trống</summary>
         <form className="space-y-3 pt-2" onSubmit={submit(async (f) => (await coreHttp.post<EventRow>(`${BASE}/events`, { slug: str(f, 'slug'), title: str(f, 'title'), themeKey: str(f, 'themeKey'), startsAt: iso(f, 'startsAt'), endsAt: iso(f, 'endsAt') })).id)}>
-          <Field label="Tên sự kiện"><input name="title" required className={input} /></Field>
-          <Field label="Đường dẫn (vd tet-2027)"><input name="slug" required className={input} /></Field>
+          <Field label="Tên sự kiện"><input name="title" maxLength={160} required className={input} /></Field>
+          <Field label="Đường dẫn (vd tet-2027)"><input name="slug" maxLength={120} required className={input} /></Field>
           <Field label="Mùa">{themeSelect()}</Field>
           <Field label="Bắt đầu"><input name="startsAt" type="datetime-local" required className={input} /></Field>
           <Field label="Kết thúc"><input name="endsAt" type="datetime-local" required className={input} /></Field>
@@ -214,11 +214,11 @@ export function EventWheelDesk() {
             })}
           >
             <h2 className="text-sm font-semibold">Thông tin sự kiện</h2>
-            <Field label="Tên sự kiện"><input name="title" required defaultValue={detail.title} className={input} /></Field>
-            <Field label={`Đường dẫn: /su-kien/${detail.slug}`}><input name="slug" required defaultValue={detail.slug} className={input} /></Field>
+            <Field label="Tên sự kiện"><input name="title" maxLength={160} required defaultValue={detail.title} className={input} /></Field>
+            <Field label={`Đường dẫn: /su-kien/${detail.slug}`}><input name="slug" maxLength={120} required defaultValue={detail.slug} className={input} /></Field>
             <div className="grid gap-3 md:grid-cols-2">
               <Field label="Mùa">{themeSelect(detail.themeKey)}</Field>
-              <Field label="Màu nền riêng, #rrggbb (để trống = theo mùa)"><input name="color" defaultValue={detail.configJson.color ?? ''} className={input} /></Field>
+              <Field label="Màu nền riêng, #rrggbb (để trống = theo mùa)"><input name="color" maxLength={7} defaultValue={detail.configJson.color ?? ''} className={input} /></Field>
               <Field label="Bắt đầu"><input name="startsAt" type="datetime-local" required defaultValue={toLocal(detail.startsAt)} className={input} /></Field>
               <Field label="Kết thúc"><input name="endsAt" type="datetime-local" required defaultValue={toLocal(detail.endsAt)} className={input} /></Field>
               <Field label="Miễn phí giao từ (đồng)"><input name="freeshipThresholdVnd" type="number" min={0} defaultValue={detail.freeshipThresholdVnd} className={input} /></Field>
@@ -226,7 +226,7 @@ export function EventWheelDesk() {
               <Field label="Quà hiện vật tối đa / SĐT"><input name="maxPhysicalGiftsPerUser" type="number" min={0} defaultValue={detail.maxPhysicalGiftsPerUser} className={input} /></Field>
               <Field label="Mốc rương (số lượt)"><input name="milestones" defaultValue={(detail.configJson.milestones ?? [3, 5]).join(', ')} className={input} /></Field>
             </div>
-            <Field label="Ảnh banner (https)"><input name="bannerImage" defaultValue={detail.bannerImage ?? ''} className={input} /></Field>
+            <Field label="Ảnh banner (https)"><input name="bannerImage" maxLength={500} defaultValue={detail.bannerImage ?? ''} className={input} /></Field>
             <Field label="Thể lệ (mỗi dòng một ý)"><textarea name="rules" rows={5} defaultValue={(detail.configJson.rules ?? []).join('\n')} className={`${input} py-2`} /></Field>
             <label className="flex min-h-[44px] items-center gap-2 text-sm font-semibold">
               <input name="isActive" type="checkbox" defaultChecked={detail.isActive} className="h-5 w-5" /> Bật sự kiện
@@ -260,7 +260,7 @@ export function EventWheelDesk() {
                     });
                   })}
                 >
-                  <Field label="Tên hiện trên vòng quay"><input name="label" required defaultValue={p?.label ?? ''} className={input} /></Field>
+                  <Field label="Tên hiện trên vòng quay"><input name="label" maxLength={120} required defaultValue={p?.label ?? ''} className={input} /></Field>
                   <Field label="Loại">
                     <select name="type" defaultValue={p?.type ?? 'POINTS'} className={input}>
                       {TYPES.map(([k, l]) => (
@@ -269,8 +269,8 @@ export function EventWheelDesk() {
                     </select>
                   </Field>
                   <div className="grid gap-3 md:grid-cols-2">
-                    <Field label="SKU (quà hiện vật)"><input name="sku" defaultValue={p?.sku ?? ''} className={input} /></Field>
-                    <Field label="Mã giảm giá mẫu (voucher)"><input name="couponCode" defaultValue={p?.couponCode ?? ''} className={input} /></Field>
+                    <Field label="SKU (quà hiện vật)"><input name="sku" maxLength={120} defaultValue={p?.sku ?? ''} className={input} /></Field>
+                    <Field label="Mã giảm giá mẫu (voucher)"><input name="couponCode" maxLength={120} defaultValue={p?.couponCode ?? ''} className={input} /></Field>
                     <Field label="Số Điểm Xanh"><input name="pointsAmount" type="number" min={1} defaultValue={p?.pointsAmount ?? ''} className={input} /></Field>
                     <Field label="Trọng số"><input name="weight" type="number" min={0} required defaultValue={p?.weight ?? 1} className={input} /></Field>
                     <Field label="Số suất (trống = không giới hạn)"><input name="totalQuota" type="number" min={0} defaultValue={p?.totalQuota ?? ''} className={input} /></Field>
@@ -307,8 +307,8 @@ export function EventWheelDesk() {
                   })}
                 >
                   {!m && <Field label="Mã (bắt đầu bằng FOLLOW_)"><input name="code" required defaultValue="FOLLOW_" className={input} /></Field>}
-                  <Field label="Tên nhiệm vụ"><input name="title" required defaultValue={m?.title ?? ''} className={input} /></Field>
-                  {(!m || m.code.startsWith('FOLLOW_')) && <Field label="Link kênh (https)"><input name="url" required defaultValue={m?.url ?? ''} className={input} /></Field>}
+                  <Field label="Tên nhiệm vụ"><input name="title" maxLength={160} required defaultValue={m?.title ?? ''} className={input} /></Field>
+                  {(!m || m.code.startsWith('FOLLOW_')) && <Field label="Link kênh (https)"><input name="url" maxLength={500} required defaultValue={m?.url ?? ''} className={input} /></Field>}
                   <div className="grid gap-3 md:grid-cols-2">
                     <Field label="Số lượt thưởng"><input name="ticketsReward" type="number" min={0} defaultValue={m?.ticketsReward ?? 1} className={input} /></Field>
                     <Field label="Thứ tự"><input name="sortOrder" type="number" min={0} defaultValue={m?.sortOrder ?? 155} className={input} /></Field>
@@ -327,8 +327,8 @@ export function EventWheelDesk() {
           <details className={card}>
             <summary className="flex min-h-[44px] items-center text-sm font-semibold">Nhân bản sang mùa khác</summary>
             <form className="space-y-3 pt-2" onSubmit={submit(async (f) => (await coreHttp.post<EventRow>(`${BASE}/events/${detail.id}/clone`, { slug: str(f, 'slug'), title: str(f, 'title'), themeKey: str(f, 'themeKey'), startsAt: iso(f, 'startsAt'), endsAt: iso(f, 'endsAt') })).id)}>
-              <Field label="Tên sự kiện mới"><input name="title" required className={input} /></Field>
-              <Field label="Đường dẫn mới"><input name="slug" required className={input} /></Field>
+              <Field label="Tên sự kiện mới"><input name="title" maxLength={160} required className={input} /></Field>
+              <Field label="Đường dẫn mới"><input name="slug" maxLength={120} required className={input} /></Field>
               <Field label="Mùa">{themeSelect('tet')}</Field>
               <Field label="Bắt đầu"><input name="startsAt" type="datetime-local" required className={input} /></Field>
               <Field label="Kết thúc"><input name="endsAt" type="datetime-local" required className={input} /></Field>
