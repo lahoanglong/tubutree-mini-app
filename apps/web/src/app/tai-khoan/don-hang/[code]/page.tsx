@@ -52,6 +52,7 @@ import { OrderTrack } from '@/components/orders/order-track';
 import { OrderTimelineTracker } from '@/components/orders/order-timeline-tracker';
 import { buildOrderJourney, buildOrderTimelineSteps, formatOrderShareSummary, orderTimelineStamps } from '@tubutree/app-core/commerce/order-timeline';
 import { OrderShipping } from '@/components/orders/order-shipping';
+import { OrderParcels } from '@/components/orders/order-parcels';
 import { OrderRefillShortcut } from '@/components/orders/order-refill-shortcut';
 import { OrderCsatCard } from '@/components/orders/order-csat-card';
 import { FlowerProofCard } from '@/components/orders/flower-proof-card';
@@ -522,24 +523,7 @@ export default function OrderDetailPage() {
           )}
         </p>
       )}
-      {(o.siblings?.length ?? 0) > 0 && (
-        <section aria-label="Đơn cùng lần đặt" className={`mt-3 p-3 text-sm order-6 max-md:mx-4 ${ui.card}`}>
-          <p className="text-[color:var(--color-text-primary)]">Lần đặt này được tách theo nơi giao, các đơn còn lại:</p>
-          <ul className="mt-1 space-y-1">
-            {o.siblings!.map((sb) => (
-              <li key={sb.code} className="flex flex-wrap items-center justify-between gap-2">
-                <span>
-                  <Link href={orderDetailHref(sb.code)} className="inline-flex min-h-11 items-center font-semibold tabular-nums text-[color:var(--color-text-link)] underline">
-                    {sb.code}
-                  </Link>{' '}
-                  · {sb.fulfillerName} giao · {orderStatusLabel(sb.status)}
-                </span>
-                <span className="font-semibold tabular-nums text-[color:var(--color-text-primary)]">{formatVnd(sb.total)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <OrderParcels order={o} now={ctx.now} currentTubuEta={etaLabel} className="mt-3 order-6 max-md:mx-4" />
 
           <div className="order-7 max-md:px-4 max-md:empty:hidden">
             {o.id && showsRefundPanel(o) && <OrderRefunds orderId={o.id} returnRequestIds={new Set(orderReturns.map((r) => r.id))} />}

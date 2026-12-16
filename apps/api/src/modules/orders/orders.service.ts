@@ -3,7 +3,7 @@ import { safeErrorText } from '../../common/prisma-log-safe';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import { Prisma } from '@prisma/client';
-import { exposedStock, overStockTarget, type OrderStatus } from '@tubutree/shared-types';
+import { exposedStock, overStockTarget, parcelOfShippingAddress, type OrderStatus, type ParcelDelivery } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { decodeKeysetCursor, encodeKeysetCursor, KEYSET_ORDER, keysetAfter } from '../../common/keyset-cursor';
 import { paginated, skipTake } from '../../common/pagination';
@@ -114,12 +114,15 @@ export interface SiblingOrderView {
   status: string;
   total: number;
   fulfillerName: string;
+  parcel: ParcelDelivery;
 }
 
 export type OrderView = Omit<OrderListRow, 'items' | BuyerHiddenOrderField> & {
   /** Chỉ màn chi tiết (detailView) kèm trạng thái đánh giá từng dòng; danh sách đơn không có. */
   items: (OrderItemView & Partial<OrderLineReview>)[];
   fulfilment?: OrderFulfilmentView;
+  /** Loại kiện + lịch giao của chính đơn này (chỉ chi tiết đơn). */
+  parcel?: ParcelDelivery;
   /** Các đơn khác cùng lần đặt bị tách theo nơi giao. */
   siblings?: SiblingOrderView[];
   /**
@@ -495,7 +498,8 @@ export class OrdersService {
     fulfillerStorefrontId?: string | null;
     checkoutGroup?: string | null;
     couponCode?: string | null;
-  }): Promise<{ fulfilment: OrderFulfilmentView; siblings: SiblingOrderView[]; groupCouponCode: string | null }> {
+    shippingAddress?: unknown;
+  }): Promise<{ fulfilment: OrderFulfilmentView; parcel: ParcelDelivery; siblings: SiblingOrderView[]; groupCouponCode: string | null }> {
     const nameOf = async (fulfiller: string | null | undefined, storefrontId: string | null | undefined) => {
       if (fulfiller !== 'MERCHANT' || !storefrontId) return { kind: 'TUBU' as const, name: 'Tubu Tree', phone: null };
       const sf = await this.prisma.storefront.findUnique({
@@ -505,7 +509,8 @@ export class OrdersService {
       return { kind: 'MERCHANT' as const, name: sf?.title ?? 'Gian hàng đối tác', phone: sf?.warehousePhone ?? null };
     };
     const fulfilment = await nameOf(order.fulfiller, order.fulfillerStorefrontId);
-    if (!order.checkoutGroup) return { fulfilment, siblings: [], groupCouponCode: null };
+    const parcel = parcelOfShippingAddress(order.shippingAddress);
+    if (!order.checkoutGroup) return { fulfilment, parcel, siblings: [], groupCouponCode: null };
     const rows = await this.prisma.order.findMany({
       where: { checkoutGroup: order.checkoutGroup, userId: order.userId, code: { not: order.code } },
       select: {
@@ -515,17 +520,20 @@ export class OrdersService {
         fulfiller: true,
         fulfillerStorefront: { select: { title: true } },
         couponCode: true,
+        shippingAddress: true,
       },
       orderBy: [{ fulfiller: 'asc' }, { code: 'asc' }],
     });
     return {
       fulfilment,
+      parcel,
       groupCouponCode: order.couponCode ? null : (rows.find((r) => r.couponCode)?.couponCode ?? null),
       siblings: rows.map((r) => ({
         code: r.code,
         status: r.status,
         total: r.total,
         fulfillerName: r.fulfiller === 'MERCHANT' ? (r.fulfillerStorefront?.title ?? 'Gian hàng đối tác') : 'Tubu Tree',
+        parcel: parcelOfShippingAddress(r.shippingAddress),
       })),
     };
   }
