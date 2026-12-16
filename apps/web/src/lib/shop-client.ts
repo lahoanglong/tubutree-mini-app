@@ -128,6 +128,7 @@ export interface AddressDTO {
   isDefault: boolean;
 }
 export interface CheckoutQuote {
+  eventGift?: import('@tubutree/app-core/api/event-wheel').EventGift;
   subtotal: number;
   discount: number;
   /** Mã trong giỏ chưa áp cho đơn này (không giảm, không tiêu lượt). */
@@ -243,6 +244,7 @@ export interface OrderDTO {
 
 /** GET /config/public — chỉ những giá trị vốn đã hiển thị công khai (xem system-config.controller.ts). */
 export interface PublicConfig {
+  eventWheelEnabled?: boolean;
   /** Cờ `checkout.gift_wrap_enabled`: ô "Gói quà + thiệp lời chúc" ở thanh toán (miễn phí). Thiếu khi API cũ → không có ô. */
   giftWrapEnabled?: boolean;
   /** Khu Hoa & Quà tặng (`zones.flower_enabled`): chỉ có khoá khi bật. */
@@ -471,6 +473,7 @@ export const placeOrder = (
     notifyRecipientZalo?: boolean;
     /** Quà tặng dùng thử khách thấy ở thanh toán; `null` = không kèm quà; bỏ trống khi báo giá không có khối quà. */
     giftVariationId?: string | null;
+    eventGiftClaimId?: string;
   } & CheckoutPickupFields,
   idempotencyKey: string,
 ) =>

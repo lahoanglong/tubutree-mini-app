@@ -377,6 +377,7 @@ export interface PublicConfig {
   reviewUploadSigned?: boolean;
   /** Cờ `commerce.freeship_booster_enabled`: dải bù đơn ở đầu giỏ lấy món từ `GET /upsell/freeship`. Thiếu khi API cũ → dải cũ từ kệ Bán chạy nhất. */
   freeshipBoosterEnabled?: boolean;
+  eventWheelEnabled?: boolean;
   /** Cờ `checkout.gift_wrap_enabled`: ô "Gói quà + thiệp" ở thanh toán. Thiếu khi API cũ → không có ô. */
   giftWrapEnabled?: boolean;
   /** Cờ `flashsale.green_hour_enabled`: cùng nghĩa với `PublicConfig.flashGreenHourEnabled` ở app-core. Thiếu khi API cũ → như tắt. */

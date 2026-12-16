@@ -1,0 +1,342 @@
+'use client';
+
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { coreHttp } from '@/lib/core-http';
+import { actionErrorText } from '@/lib/error-text';
+
+const BASE = '/admin/event-wheel';
+const THEMES = [
+  ['christmas', 'Giáng Sinh'],
+  ['tet', 'Tết'],
+  ['womens_day', '8/3, 20/10'],
+  ['custom', 'Khác'],
+] as const;
+const TYPES = [
+  ['PHYSICAL_GIFT', 'Quà hiện vật'],
+  ['VOUCHER', 'Mã giảm giá'],
+  ['POINTS', 'Điểm Xanh'],
+  ['EXTRA_SPIN', 'Thêm lượt quay'],
+] as const;
+
+interface EventRow {
+  id: string;
+  slug: string;
+  title: string;
+  themeKey: string;
+  bannerImage: string | null;
+  startsAt: string;
+  endsAt: string;
+  isActive: boolean;
+  freeshipThresholdVnd: number;
+  giftClaimExpireDays: number;
+  maxPhysicalGiftsPerUser: number;
+  configJson: { color?: string | null; rules?: string[]; milestones?: number[] };
+}
+interface PrizeRow {
+  id: string;
+  label: string;
+  type: string;
+  sku: string | null;
+  stock: number | null;
+  couponCode: string | null;
+  pointsAmount: number | null;
+  weight: number;
+  totalQuota: number | null;
+  claimedCount: number;
+  isMilestoneReward: boolean;
+  milestoneAt: number | null;
+  sortOrder: number;
+  isActive: boolean;
+}
+interface MissionRow {
+  code: string;
+  title: string;
+  url: string | null;
+  targetCount: number;
+  ticketsReward: number;
+  maxCompletions: number;
+  sortOrder: number;
+  isActive: boolean;
+}
+interface Detail extends EventRow {
+  prizes: PrizeRow[];
+  missions: MissionRow[];
+}
+interface Stats {
+  spins: number;
+  players: number;
+  gifts: Record<string, number>;
+  giftOrders: number;
+  giftOrdersOverThreshold: number;
+  attachRate: number | null;
+}
+
+const input = 'min-h-[44px] w-full rounded-lg border border-stone-300 bg-white px-3 text-sm';
+const btn = 'min-h-[44px] rounded-lg bg-forest-700 px-4 text-sm font-semibold text-white disabled:opacity-50';
+const btn2 = 'min-h-[44px] rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold disabled:opacity-50';
+const card = 'rounded-xl border border-stone-200 bg-white p-3';
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="block text-xs font-semibold text-stone-600">
+      {label}
+      <span className="mt-1 block font-normal text-stone-900">{children}</span>
+    </label>
+  );
+}
+
+const toLocal = (iso?: string) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+};
+const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
+const num = (f: FormData, k: string) => (str(f, k) === '' ? undefined : Number(str(f, k)));
+const iso = (f: FormData, k: string) => (str(f, k) ? new Date(str(f, k)).toISOString() : undefined);
+
+export function EventWheelDesk() {
+  const [events, setEvents] = useState<EventRow[] | null>(null);
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [rev, setRev] = useState(0);
+
+  const open = useCallback(async (id: string) => {
+    const [d, s] = await Promise.all([coreHttp.get<Detail>(`${BASE}/events/${id}`), coreHttp.get<Stats>(`${BASE}/events/${id}/stats`)]);
+    setDetail(d);
+    setStats(s);
+    setRev((n) => n + 1);
+  }, []);
+  const reload = useCallback(async () => setEvents(await coreHttp.get<EventRow[]>(`${BASE}/events`)), []);
+  useEffect(() => {
+    reload().catch((e: unknown) => setMessage(actionErrorText(e)));
+  }, [reload]);
+
+  const run = async (work: () => Promise<string | void>, ok = 'Đã lưu.') => {
+    if (busy) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const id = await work();
+      await reload();
+      const target = id || detail?.id;
+      if (target) await open(target);
+      setMessage(ok);
+    } catch (e) {
+      setMessage(actionErrorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const submit = (fn: (f: FormData) => Promise<string | void>) => (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    void run(() => fn(f));
+  };
+
+  const themeSelect = (value?: string) => (
+    <select name="themeKey" defaultValue={value ?? 'christmas'} className={input}>
+      {THEMES.map(([k, l]) => (
+        <option key={k} value={k}>{l}</option>
+      ))}
+    </select>
+  );
+
+  if (!events) return <p role="status" className="text-sm text-stone-600">{message || 'Đang tải…'}</p>;
+  return (
+    <div className="space-y-4">
+      {message && <p role="status" className="rounded-lg bg-stone-100 p-3 text-sm">{message}</p>}
+      <div className="flex flex-wrap gap-2">
+        <select aria-label="Chọn sự kiện" className={input} value={detail?.id ?? ''} onChange={(e) => (e.target.value ? void run(async () => e.target.value, '') : setDetail(null))}>
+          <option value="">Chọn sự kiện…</option>
+          {events.map((ev) => (
+            <option key={ev.id} value={ev.id}>
+              {ev.title} ({ev.isActive ? 'đang bật' : 'đang tắt'})
+            </option>
+          ))}
+        </select>
+        <button type="button" className={btn} disabled={busy} onClick={() => void run(async () => (await coreHttp.post<EventRow>(`${BASE}/seed-christmas`)).id, 'Đã có mẫu Giáng Sinh 2026. Sự kiện đang tắt, bạn xem lại rồi bật.')}>
+          Tạo nhanh mẫu Giáng Sinh 2026
+        </button>
+      </div>
+
+      <details className={card}>
+        <summary className="flex min-h-[44px] items-center text-sm font-semibold">Tạo sự kiện trống</summary>
+        <form className="space-y-3 pt-2" onSubmit={submit(async (f) => (await coreHttp.post<EventRow>(`${BASE}/events`, { slug: str(f, 'slug'), title: str(f, 'title'), themeKey: str(f, 'themeKey'), startsAt: iso(f, 'startsAt'), endsAt: iso(f, 'endsAt') })).id)}>
+          <Field label="Tên sự kiện"><input name="title" required className={input} /></Field>
+          <Field label="Đường dẫn (vd tet-2027)"><input name="slug" required className={input} /></Field>
+          <Field label="Mùa">{themeSelect()}</Field>
+          <Field label="Bắt đầu"><input name="startsAt" type="datetime-local" required className={input} /></Field>
+          <Field label="Kết thúc"><input name="endsAt" type="datetime-local" required className={input} /></Field>
+          <button className={btn} disabled={busy}>Tạo</button>
+        </form>
+      </details>
+
+      {detail && (
+        <div key={rev} className="space-y-4">
+          {stats && (
+            <dl className={`${card} grid grid-cols-2 gap-2 text-sm md:grid-cols-4`}>
+              {[
+                ['Lượt quay', stats.spins],
+                ['Người tham gia', stats.players],
+                ['Quà hiện vật đã trúng', Object.values(stats.gifts).reduce((a, b) => a + b, 0)],
+                ['Đơn quà đạt mức miễn phí giao', stats.attachRate === null ? 'Chưa có đơn' : `${Math.round(stats.attachRate * 100)}% (${stats.giftOrdersOverThreshold}/${stats.giftOrders})`],
+              ].map(([k, v]) => (
+                <div key={k}>
+                  <dt className="text-xs text-stone-600">{k}</dt>
+                  <dd className="font-semibold">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+
+          <form
+            className={`${card} space-y-3`}
+            onSubmit={submit(async (f) => {
+              await coreHttp.patch(`${BASE}/events/${detail.id}`, {
+                title: str(f, 'title'),
+                slug: str(f, 'slug'),
+                themeKey: str(f, 'themeKey'),
+                bannerImage: str(f, 'bannerImage') || null,
+                startsAt: iso(f, 'startsAt'),
+                endsAt: iso(f, 'endsAt'),
+                isActive: f.get('isActive') === 'on',
+                freeshipThresholdVnd: num(f, 'freeshipThresholdVnd'),
+                giftClaimExpireDays: num(f, 'giftClaimExpireDays'),
+                maxPhysicalGiftsPerUser: num(f, 'maxPhysicalGiftsPerUser'),
+                config: {
+                  color: str(f, 'color') || null,
+                  milestones: str(f, 'milestones').split(/[^0-9]+/).filter(Boolean).map(Number),
+                  rules: str(f, 'rules').split('\n').map((r) => r.trim()).filter(Boolean),
+                },
+              });
+            })}
+          >
+            <h2 className="text-sm font-semibold">Thông tin sự kiện</h2>
+            <Field label="Tên sự kiện"><input name="title" required defaultValue={detail.title} className={input} /></Field>
+            <Field label={`Đường dẫn: /su-kien/${detail.slug}`}><input name="slug" required defaultValue={detail.slug} className={input} /></Field>
+            <div className="grid gap-3 md:grid-cols-2">
+              <Field label="Mùa">{themeSelect(detail.themeKey)}</Field>
+              <Field label="Màu nền riêng, #rrggbb (để trống = theo mùa)"><input name="color" defaultValue={detail.configJson.color ?? ''} className={input} /></Field>
+              <Field label="Bắt đầu"><input name="startsAt" type="datetime-local" required defaultValue={toLocal(detail.startsAt)} className={input} /></Field>
+              <Field label="Kết thúc"><input name="endsAt" type="datetime-local" required defaultValue={toLocal(detail.endsAt)} className={input} /></Field>
+              <Field label="Miễn phí giao từ (đồng)"><input name="freeshipThresholdVnd" type="number" min={0} defaultValue={detail.freeshipThresholdVnd} className={input} /></Field>
+              <Field label="Giữ quà trong túi (ngày)"><input name="giftClaimExpireDays" type="number" min={1} defaultValue={detail.giftClaimExpireDays} className={input} /></Field>
+              <Field label="Quà hiện vật tối đa / SĐT"><input name="maxPhysicalGiftsPerUser" type="number" min={0} defaultValue={detail.maxPhysicalGiftsPerUser} className={input} /></Field>
+              <Field label="Mốc rương (số lượt)"><input name="milestones" defaultValue={(detail.configJson.milestones ?? [3, 5]).join(', ')} className={input} /></Field>
+            </div>
+            <Field label="Ảnh banner (https)"><input name="bannerImage" defaultValue={detail.bannerImage ?? ''} className={input} /></Field>
+            <Field label="Thể lệ (mỗi dòng một ý)"><textarea name="rules" rows={5} defaultValue={(detail.configJson.rules ?? []).join('\n')} className={`${input} py-2`} /></Field>
+            <label className="flex min-h-[44px] items-center gap-2 text-sm font-semibold">
+              <input name="isActive" type="checkbox" defaultChecked={detail.isActive} className="h-5 w-5" /> Bật sự kiện
+            </label>
+            <button className={btn} disabled={busy}>Lưu sự kiện</button>
+          </form>
+
+          <section className={`${card} space-y-2`}>
+            <h2 className="text-sm font-semibold">Giải thưởng</h2>
+            {[...detail.prizes, null].map((p) => (
+              <details key={p?.id ?? 'new'} className="rounded-lg border border-stone-200 px-3">
+                <summary className="flex min-h-[44px] items-center text-sm">
+                  {p ? `${p.label} · ${p.claimedCount}/${p.totalQuota ?? '∞'} suất${p.stock !== null ? ` · tồn ${p.stock}` : ''}${p.isActive ? '' : ' · tắt'}` : '+ Thêm giải'}
+                </summary>
+                <form
+                  className="space-y-3 pb-3"
+                  onSubmit={submit(async (f) => {
+                    await coreHttp.put(`${BASE}/events/${detail.id}/prizes`, {
+                      ...(p ? { id: p.id } : {}),
+                      label: str(f, 'label'),
+                      type: str(f, 'type'),
+                      sku: str(f, 'sku') || undefined,
+                      couponCode: str(f, 'couponCode') || undefined,
+                      pointsAmount: num(f, 'pointsAmount'),
+                      weight: num(f, 'weight') ?? 0,
+                      totalQuota: num(f, 'totalQuota') ?? null,
+                      isMilestoneReward: num(f, 'milestoneAt') !== undefined,
+                      milestoneAt: num(f, 'milestoneAt') ?? null,
+                      sortOrder: num(f, 'sortOrder') ?? 0,
+                      isActive: f.get('isActive') === 'on',
+                    });
+                  })}
+                >
+                  <Field label="Tên hiện trên vòng quay"><input name="label" required defaultValue={p?.label ?? ''} className={input} /></Field>
+                  <Field label="Loại">
+                    <select name="type" defaultValue={p?.type ?? 'POINTS'} className={input}>
+                      {TYPES.map(([k, l]) => (
+                        <option key={k} value={k}>{l}</option>
+                      ))}
+                    </select>
+                  </Field>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <Field label="SKU (quà hiện vật)"><input name="sku" defaultValue={p?.sku ?? ''} className={input} /></Field>
+                    <Field label="Mã giảm giá mẫu (voucher)"><input name="couponCode" defaultValue={p?.couponCode ?? ''} className={input} /></Field>
+                    <Field label="Số Điểm Xanh"><input name="pointsAmount" type="number" min={1} defaultValue={p?.pointsAmount ?? ''} className={input} /></Field>
+                    <Field label="Trọng số"><input name="weight" type="number" min={0} required defaultValue={p?.weight ?? 1} className={input} /></Field>
+                    <Field label="Số suất (trống = không giới hạn)"><input name="totalQuota" type="number" min={0} defaultValue={p?.totalQuota ?? ''} className={input} /></Field>
+                    <Field label="Nằm trong rương mốc (trống = trên vòng quay)"><input name="milestoneAt" type="number" min={1} defaultValue={p?.milestoneAt ?? ''} className={input} /></Field>
+                    <Field label="Thứ tự"><input name="sortOrder" type="number" min={0} defaultValue={p?.sortOrder ?? 0} className={input} /></Field>
+                  </div>
+                  <label className="flex min-h-[44px] items-center gap-2 text-sm">
+                    <input name="isActive" type="checkbox" defaultChecked={p?.isActive ?? true} className="h-5 w-5" /> Đang dùng
+                  </label>
+                  <button className={btn} disabled={busy}>Lưu giải</button>
+                </form>
+              </details>
+            ))}
+          </section>
+
+          <section className={`${card} space-y-2`}>
+            <h2 className="text-sm font-semibold">Nhiệm vụ</h2>
+            {[...detail.missions, null].map((m) => (
+              <details key={m?.code ?? 'new'} className="rounded-lg border border-stone-200 px-3">
+                <summary className="flex min-h-[44px] items-center text-sm">{m ? `${m.sortOrder}. ${m.title} · +${m.ticketsReward}${m.isActive ? '' : ' · tắt'}` : '+ Thêm nhiệm vụ kênh'}</summary>
+                <form
+                  className="space-y-3 pb-3"
+                  onSubmit={submit(async (f) => {
+                    await coreHttp.put(`${BASE}/events/${detail.id}/missions`, {
+                      code: m?.code ?? str(f, 'code').toUpperCase(),
+                      title: str(f, 'title'),
+                      url: str(f, 'url') || null,
+                      targetCount: num(f, 'targetCount') ?? 1,
+                      ticketsReward: num(f, 'ticketsReward') ?? 1,
+                      maxCompletions: num(f, 'maxCompletions') ?? 1,
+                      sortOrder: num(f, 'sortOrder') ?? 0,
+                      isActive: f.get('isActive') === 'on',
+                    });
+                  })}
+                >
+                  {!m && <Field label="Mã (bắt đầu bằng FOLLOW_)"><input name="code" required defaultValue="FOLLOW_" className={input} /></Field>}
+                  <Field label="Tên nhiệm vụ"><input name="title" required defaultValue={m?.title ?? ''} className={input} /></Field>
+                  {(!m || m.code.startsWith('FOLLOW_')) && <Field label="Link kênh (https)"><input name="url" required defaultValue={m?.url ?? ''} className={input} /></Field>}
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <Field label="Số lượt thưởng"><input name="ticketsReward" type="number" min={0} defaultValue={m?.ticketsReward ?? 1} className={input} /></Field>
+                    <Field label="Thứ tự"><input name="sortOrder" type="number" min={0} defaultValue={m?.sortOrder ?? 155} className={input} /></Field>
+                    <Field label="Cần làm (lần)"><input name="targetCount" type="number" min={1} defaultValue={m?.targetCount ?? 1} className={input} /></Field>
+                    <Field label="Nhận tối đa (lần)"><input name="maxCompletions" type="number" min={1} defaultValue={m?.maxCompletions ?? 1} className={input} /></Field>
+                  </div>
+                  <label className="flex min-h-[44px] items-center gap-2 text-sm">
+                    <input name="isActive" type="checkbox" defaultChecked={m?.isActive ?? true} className="h-5 w-5" /> Đang dùng
+                  </label>
+                  <button className={btn} disabled={busy}>Lưu nhiệm vụ</button>
+                </form>
+              </details>
+            ))}
+          </section>
+
+          <details className={card}>
+            <summary className="flex min-h-[44px] items-center text-sm font-semibold">Nhân bản sang mùa khác</summary>
+            <form className="space-y-3 pt-2" onSubmit={submit(async (f) => (await coreHttp.post<EventRow>(`${BASE}/events/${detail.id}/clone`, { slug: str(f, 'slug'), title: str(f, 'title'), themeKey: str(f, 'themeKey'), startsAt: iso(f, 'startsAt'), endsAt: iso(f, 'endsAt') })).id)}>
+              <Field label="Tên sự kiện mới"><input name="title" required className={input} /></Field>
+              <Field label="Đường dẫn mới"><input name="slug" required className={input} /></Field>
+              <Field label="Mùa">{themeSelect('tet')}</Field>
+              <Field label="Bắt đầu"><input name="startsAt" type="datetime-local" required className={input} /></Field>
+              <Field label="Kết thúc"><input name="endsAt" type="datetime-local" required className={input} /></Field>
+              <button className={btn2} disabled={busy}>Nhân bản</button>
+            </form>
+          </details>
+        </div>
+      )}
+    </div>
+  );
+}

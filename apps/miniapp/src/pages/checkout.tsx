@@ -1,4 +1,5 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { CART_EVENT_GIFT_KEY, fetchCartEventGift } from '@tubutree/app-core/api/event-wheel';
 import { ZoneDeliveryNotes } from '../components/zone-delivery-notes';
 import type { CheckoutLastStep, CheckoutStep, QuotePendingGiftDTO } from '@tubutree/shared-types';
 import { Page, useNavigate, useLocation, useSnackbar } from 'zmp-ui';
@@ -58,6 +59,7 @@ import { EmptyState, ErrorState } from '../components/ui/empty-state';
 import { useLockedMutation } from '../components/game/use-locked-mutation';
 import { formatVnd } from '../utils/format';
 import { usePublicConfig } from '../hooks/use-public-config';
+import { coreHttp } from '../services/core-http';
 import { validateFlowerOrder, type FlowerOrderInput } from '@tubutree/app-core/flower-zone';
 import { FlowerOrderFields } from '../components/flower-order-fields';
 import { CheckoutTrust } from '../components/checkout/trust-strip';
@@ -112,6 +114,8 @@ import { INPUT_LIMITS } from '../utils/input-limits';
 import { variationLabel } from '../utils/variation-label';
 
 const PREVIOUS_MAYBE_PLACED = 'Đơn trước có thể đã được tạo. Kiểm tra mục Đơn hàng trước khi đặt lại.';
+
+const EventGiftCard = lazy(() => import('../components/event-wheel/gift-card'));
 
 type PlaceBody = Parameters<typeof placeOrder>[0];
 
@@ -323,7 +327,9 @@ export default function CheckoutPage() {
   });
   const trackNudgeShown = useCallback(() => trackRecycleStep('return_nudge_shown', 'PICKUP'), []);
   const trackNudgeApplied = useCallback(() => trackRecycleStep('return_nudge_applied', 'PICKUP'), []);
-  const quoteEnabled = !!addressId && authed && cartReady && cartHasItems && !selectionDead && pickup.ready;
+  const eventGiftQ = useQuery({ queryKey: CART_EVENT_GIFT_KEY, queryFn: () => fetchCartEventGift(coreHttp), enabled: authed && publicConfig.eventWheelEnabled === true });
+  const giftOnly = !cartHasItems && !itemIds && !!eventGiftQ.data?.gift;
+  const quoteEnabled = !!addressId && authed && cartReady && (cartHasItems || giftOnly) && !selectionDead && pickup.ready;
   const quote = useQuery({
     queryKey: ['quote', addressId, pointsToUse, ctvSlug, itemIdsKey, pickup.fieldsKey],
     queryFn: () => checkoutQuote(addressId!, pointsToUse, ctvSlug, itemIds, pickup.fields),
@@ -549,6 +555,7 @@ export default function CheckoutPage() {
         ...(zalo.notifyRecipientZalo ? { notifyRecipientZalo: true } : {}),
         // Quà dùng thử đúng như khách đang thấy: quà vừa đổi mốc hoặc hết thì BE trả 409 thay vì âm thầm đổi quà.
         ...giftTrialPlaceField(quote.data?.giftTrial),
+        ...(quote.data?.eventGift ? { eventGiftClaimId: quote.data.eventGift.claimId } : {}),
       };
       restoredPending.current = false;
       const frozen = unknownAttempt.current;
@@ -823,7 +830,7 @@ export default function CheckoutPage() {
   }
 
   // Giỏ trống (vd mở từ deeplink) → không cho đặt đơn rỗng.
-  if (checkoutItems.length === 0) {
+  if (checkoutItems.length === 0 && !giftOnly) {
     return (
       <Shell>
         <EmptyState
@@ -1095,6 +1102,12 @@ export default function CheckoutPage() {
         </Box>
         ) : null;
       })()}
+
+      {quote.data?.eventGift && (
+        <Suspense fallback={null}>
+          <EventGiftCard subtotal={quote.data.subtotal} />
+        </Suspense>
+      )}
 
       {/* ── Mã giảm giá ── */}
       <Box p={4} mt={2} style={{ background: 'var(--color-bg-surface)' }}>
