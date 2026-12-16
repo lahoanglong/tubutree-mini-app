@@ -2,7 +2,7 @@ import { createElement, Fragment, type CSSProperties, type ReactNode } from 'rea
 import { parseArticleHtml, type ArticleNode, type ArticleTag } from '@tubutree/shared-types';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { splitProductTokens } from '@tubutree/app-core/content/article-product-tokens';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { headingIndex } from '@/lib/article-reader';
 import { ArticleImage } from './article-image';
 import { ArticleProductSlot } from './article-product-slot';
@@ -137,7 +137,7 @@ export function ArticleBody({ html, products, suggested }: { html: string; produ
     return (
       <div data-testid="article-body">
         {auto.map((part, i) =>
-          'nodes' in part ? <Fragment key={i}>{renderNodes(part.nodes, `n${i}.`, idOf)}</Fragment> : <ArticleProductSlot key={i} product={part.product} position={++slot} hint={fillCopy('guide.slotHint')} />,
+          'nodes' in part ? <Fragment key={i}>{renderNodes(part.nodes, `n${i}.`, idOf)}</Fragment> : <ArticleProductSlot key={i} product={part.product} position={++slot} hint={fillWebCopy('guide.slotHint')} />,
         )}
       </div>
     );
