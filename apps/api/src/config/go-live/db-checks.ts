@@ -130,6 +130,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261212160200_tubu_r52_claims_daily_reminder',
   // Bảng packing_photos mới (image cũ không đọc, không ghi), route ghi sau cờ tắt, lock_timeout 5s.
   '20261213233000_packing_photos',
+  // Thêm MỘT cột kind VARCHAR(12) NOT NULL DEFAULT 'like' vào article_comment_likes (bảng nhỏ, cờ bình luận Cẩm nang tắt); image cũ không đọc, không ghi cột này, lock_timeout 5s.
+  '20261216090000_tubu_article_comment_reactions',
 ];
 
 /**
