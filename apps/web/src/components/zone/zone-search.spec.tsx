@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
-import { click, flush, render, type Rendered } from '@/test-utils/dom';
+import { click, render, type Rendered } from '@/test-utils/dom';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get } }));
@@ -21,6 +21,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// flush của test-utils chờ setTimeout thật nên treo dưới giờ giả.
+const flush = async () => {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
+};
 const mount = async (zone: 'food' | 'flower' = 'flower') => {
   const r = render(<ZoneSearch storefront="la-vie-est-belle" zone={zone} />);
   mounted.push(r);
