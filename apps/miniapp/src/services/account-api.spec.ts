@@ -35,6 +35,7 @@ describe('pointsReasonLabel', () => {
     ['ORDER_REFUND_POINTS:TB123', 'Hoàn lại điểm đã dùng'],
     ['POINTS_EXPIRED', 'Điểm hết hạn'],
     ['GAME_SPIN_WIN:p1', 'Phần thưởng Vườn Xanh'],
+    ['GAME_EVENT_WHEEL_WIN:s1', 'Thưởng vòng quay sự kiện'],
     ['SEASONPASS:s1:3:FREE', 'Phần thưởng Vườn Xanh'],
     ['REVIEW:ca-phe', 'Đánh giá sản phẩm'],
     // PD-3: xu đã gộp vào Điểm Xanh — mọi dòng sổ mới của lô quy đổi và nguồn thưởng cũ đều có nhãn riêng.

@@ -1,3 +1,4 @@
+import { formatVndText } from '../../common/format-vnd';
 // Chữ, màu và hình múi của trang quay quà dựng ở máy chủ: web và Mini App đọc chung một nguồn, và gói Mini App (có trần dung lượng) không phải chở phần này.
 import type { SeasonalPrizeType } from '@prisma/client';
 import {
@@ -143,12 +144,15 @@ export function wheelResultLine(type: SeasonalPrizeType): string {
   return 'Điểm Xanh đã cộng vào tài khoản của bạn.';
 }
 
-export function giftShipLines(themeKey: string) {
-  const name = `món quà${themeKey === 'christmas' ? ' Giáng Sinh' : ''} của bạn`;
-  return {
-    freeLine: `Đã MIỄN PHÍ SHIP cho ${name}.`,
-    moreLine: `Mua thêm {0} để được MIỄN PHÍ SHIP {1} cho ${name}!`,
-  };
+export const GIFT_SHIP_LINES = {
+  freeLine: 'Đơn đã được miễn phí giao',
+  moreLine: 'Mua thêm {0} để được miễn phí giao',
+};
+
+/** Thể lệ và tên nhiệm vụ lưu `{nguong}`, `{phi}` thay cho số tiền, để khách luôn đọc đúng mức của sự kiện và phí giao đang cấu hình. */
+export function fillShipText(text: string, thresholdVnd: number, flatFeeVnd: number): string {
+  const vnd = (n: number) => `${formatVndText(n)}`;
+  return text.replaceAll('{nguong}', vnd(thresholdVnd)).replaceAll('{phi}', vnd(flatFeeVnd));
 }
 
 export function presentEvent(themeKey: string, color: string | null) {

@@ -39,6 +39,7 @@ import {
   chestName,
   giftView,
   missionGroups,
+  fillShipText,
   presentEvent,
   presentPrizes,
   welcomeMessage,
@@ -249,6 +250,8 @@ export class EventWheelService {
       labels: chestLabels(at),
     });
     const { colors, ...look } = presentEvent(event.themeKey, cfg.color);
+    const flatFee = await this.config.get<number>('shipping.flat_fee_below_threshold', 19000);
+    const shipText = (t: string) => fillShipText(t, event.freeshipThresholdVnd, flatFee);
     const base = {
       event: {
         slug: event.slug,
@@ -258,7 +261,7 @@ export class EventWheelService {
         ...look,
         bannerImage: event.bannerImage,
         endsAt: event.endsAt.toISOString(),
-        rules: cfg.rules,
+        rules: cfg.rules.map(shipText),
         freeshipThresholdVnd: event.freeshipThresholdVnd,
         giftClaimExpireDays: event.giftClaimExpireDays,
         maxPhysicalGiftsPerUser: event.maxPhysicalGiftsPerUser,
@@ -311,7 +314,7 @@ export class EventWheelService {
       const completions = isFollowCode(m.code) ? (started ? 1 : 0) : progress[i]!.completions;
       return {
         code: m.code,
-        title: m.title,
+        title: shipText(m.title),
         url: m.url,
         reward: m.ticketsReward,
         done,

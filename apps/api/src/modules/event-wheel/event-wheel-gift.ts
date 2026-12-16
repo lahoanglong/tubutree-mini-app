@@ -1,4 +1,4 @@
-import { giftShipLines } from './event-wheel-view';
+import { GIFT_SHIP_LINES } from './event-wheel-view';
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { OrderStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -47,7 +47,7 @@ export function publicEventGift(g: EventGiftLine) {
     expiresAt: g.expiresAt.toISOString(),
     freeshipThresholdVnd: g.freeshipThresholdVnd,
     flatFee: g.flatFee,
-    ...giftShipLines(g.themeKey),
+    ...GIFT_SHIP_LINES,
   };
 }
 

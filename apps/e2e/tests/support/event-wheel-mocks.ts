@@ -30,8 +30,8 @@ export const EVENT_GIFT = {
   expiresAt: '2027-01-01T00:00:00Z',
   freeshipThresholdVnd: 199_000,
   flatFee: 19_000,
-  freeLine: 'Đã MIỄN PHÍ SHIP cho món quà Giáng Sinh của bạn.',
-  moreLine: 'Mua thêm {0} để được MIỄN PHÍ SHIP {1} cho món quà Giáng Sinh của bạn!',
+  freeLine: 'Đơn đã được miễn phí giao',
+  moreLine: 'Mua thêm {0} để được miễn phí giao',
 };
 
 export function mockWheel(api: MockApi): void {

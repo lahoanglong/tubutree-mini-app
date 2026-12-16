@@ -15,9 +15,9 @@ vi.mock('../ui/button', () => ({
 
 import EventGiftCard from './gift-card';
 
-const gift = { claimId: 'c1', label: 'Ly tre', productName: 'Ly tre Pineboo', imageUrl: null, expiresAt: '2026-12-30T00:00:00Z', freeshipThresholdVnd: 199_000, flatFee: 19_000, freeLine: 'Đã MIỄN PHÍ SHIP cho món quà Giáng Sinh của bạn.', moreLine: 'Mua thêm {0} để được MIỄN PHÍ SHIP {1} cho món quà Giáng Sinh của bạn!' };
+const gift = { claimId: 'c1', label: 'Ly tre', productName: 'Ly tre Pineboo', imageUrl: null, expiresAt: '2026-12-30T00:00:00Z', freeshipThresholdVnd: 199_000, flatFee: 19_000, freeLine: 'Đơn đã được miễn phí giao', moreLine: 'Mua thêm {0} để được miễn phí giao' };
 const suggestions = [1, 2, 3].map((n) => ({ variationId: `v${n}`, name: `Món nhỏ ${n}`, price: 30_000, imageUrl: null }));
-const show = (props: { subtotal: number; cart?: boolean; empty?: boolean }) =>
+const show = (props: { subtotal: number; free?: boolean; cart?: boolean; empty?: boolean }) =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <EventGiftCard {...props} />
@@ -35,7 +35,7 @@ describe('Quà 0đ ở giỏ và thanh toán (Mini App)', () => {
   it('giỏ dưới 199k: dòng quà 0đ, câu mua thêm, ba gợi ý một chạm', async () => {
     show({ cart: true, subtotal: 150_000 });
     expect(await screen.findByText('Quà tặng sự kiện · 0đ · số lượng 1')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent(/Mua thêm 49\.000.* để được MIỄN PHÍ SHIP 19\.000.* cho món quà Giáng Sinh của bạn!/);
+    expect(screen.getByRole('status')).toHaveTextContent(/Mua thêm 49\.000.* để được miễn phí giao/);
     const add = screen.getAllByRole('button', { name: 'Thêm' });
     expect(add).toHaveLength(3);
     await act(async () => fireEvent.click(add[0]!));
@@ -44,7 +44,14 @@ describe('Quà 0đ ở giỏ và thanh toán (Mini App)', () => {
 
   it('giỏ từ 199k: báo đã miễn phí giao, không còn gợi ý', async () => {
     show({ cart: true, subtotal: 199_000 });
-    expect(await screen.findByText('Đã MIỄN PHÍ SHIP cho món quà Giáng Sinh của bạn.')).toBeInTheDocument();
+    expect(await screen.findByText('Đơn đã được miễn phí giao')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Thêm' })).toBeNull();
+  });
+
+  it('phí giao đã 0đ (hạng có mức thấp hơn, mã freeship): không mời mua thêm dù tiền hàng dưới mức của sự kiện', async () => {
+    show({ cart: true, subtotal: 150_000, free: true });
+    expect(await screen.findByRole('status')).toHaveTextContent(gift.freeLine);
+    expect(screen.queryByText(/Mua thêm/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Thêm' })).toBeNull();
   });
 

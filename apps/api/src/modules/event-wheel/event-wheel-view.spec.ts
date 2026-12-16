@@ -1,6 +1,7 @@
 import {
   WHEEL_THEMES,
-  giftShipLines,
+  GIFT_SHIP_LINES,
+  fillShipText,
   giftView,
   missionButton,
   missionGroups,
@@ -109,11 +110,21 @@ describe('phần hiển thị của vòng quay sự kiện', () => {
   });
 
   it('mẫu câu phí giao của quà 0đ', () => {
-    expect(giftShipLines('christmas')).toEqual({
-      freeLine: 'Đã MIỄN PHÍ SHIP cho món quà Giáng Sinh của bạn.',
-      moreLine: 'Mua thêm {0} để được MIỄN PHÍ SHIP {1} cho món quà Giáng Sinh của bạn!',
+    expect(GIFT_SHIP_LINES).toEqual({
+      freeLine: 'Đơn đã được miễn phí giao',
+      moreLine: 'Mua thêm {0} để được miễn phí giao',
     });
-    expect(giftShipLines('tet').freeLine).toBe('Đã MIỄN PHÍ SHIP cho món quà của bạn.');
+  });
+
+  it.each([
+    [199_000, 19_000, 'Đơn có quà từ 199.000đ được miễn phí giao. Dưới 199.000đ, phí giao là 19.000đ.'],
+    [250_000, 25_000, 'Đơn có quà từ 250.000đ được miễn phí giao. Dưới 250.000đ, phí giao là 25.000đ.'],
+  ])('thể lệ hiện đúng mức %i và phí %i đang cấu hình', (threshold, fee, expected) => {
+    expect(fillShipText('Đơn có quà từ {nguong} được miễn phí giao. Dưới {nguong}, phí giao là {phi}.', threshold, fee)).toBe(expected);
+  });
+
+  it('tên nhiệm vụ đặt đơn theo mức của sự kiện', () => {
+    expect(fillShipText('Đặt đơn từ {nguong}', 300_000, 19_000)).toBe('Đặt đơn từ 300.000đ');
   });
 
   it.each([

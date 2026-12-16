@@ -24,8 +24,8 @@ describe('vòng quay sự kiện', () => {
 
   it('dòng miễn phí giao của quà 0đ', () => {
     const fmt = (n: number) => `${n}đ`;
-    const gift = { freeshipThresholdVnd: 199_000, flatFee: 19_000, freeLine: 'Đã MIỄN PHÍ SHIP cho món quà Giáng Sinh của bạn.', moreLine: 'Mua thêm {0} để được MIỄN PHÍ SHIP {1} cho món quà Giáng Sinh của bạn!' };
-    expect(giftShipLine(150_000, gift, fmt)).toBe('Mua thêm 49000đ để được MIỄN PHÍ SHIP 19000đ cho món quà Giáng Sinh của bạn!');
-    expect(giftShipLine(199_000, gift, fmt)).toBe('Đã MIỄN PHÍ SHIP cho món quà Giáng Sinh của bạn.');
+    const gift = { freeshipThresholdVnd: 199_000, flatFee: 19_000, freeLine: 'Đơn đã được miễn phí giao', moreLine: 'Mua thêm {0} để được miễn phí giao' };
+    expect(giftShipLine(150_000, gift, fmt)).toBe('Mua thêm 49000đ để được miễn phí giao');
+    expect(giftShipLine(199_000, gift, fmt)).toBe('Đơn đã được miễn phí giao');
   });
 });

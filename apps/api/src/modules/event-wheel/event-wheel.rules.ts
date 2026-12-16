@@ -185,7 +185,7 @@ export const DEFAULT_MISSIONS: readonly MissionSeed[] = [
   },
   {
     code: ORDER_199K,
-    title: 'Đặt đơn từ 199.000đ',
+    title: 'Đặt đơn từ {nguong}',
     url: null,
     targetCount: 1,
     ticketsReward: 2,

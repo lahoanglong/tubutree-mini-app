@@ -776,7 +776,7 @@ export default function CartPage() {
           )}
           {cartPublicConfig.eventWheelEnabled && showFreeship && (
             <Suspense fallback={null}>
-              <EventGiftCard cart subtotal={freeshipBase} />
+              <EventGiftCard cart subtotal={freeshipBase} free={freeship.reached} />
             </Suspense>
           )}
           {giftTrialShown && (

@@ -110,9 +110,9 @@ describe('Trang quay quà (web)', () => {
 });
 
 describe('Quà 0đ ở giỏ và thanh toán (web)', () => {
-  const gift = { claimId: 'c1', label: 'Ly tre', productName: 'Ly tre Pineboo', imageUrl: null, expiresAt: '2026-12-30T00:00:00Z', freeshipThresholdVnd: 199_000, flatFee: 19_000, freeLine: 'Đã MIỄN PHÍ SHIP cho món quà Giáng Sinh của bạn.', moreLine: 'Mua thêm {0} để được MIỄN PHÍ SHIP {1} cho món quà Giáng Sinh của bạn!' };
+  const gift = { claimId: 'c1', label: 'Ly tre', productName: 'Ly tre Pineboo', imageUrl: null, expiresAt: '2026-12-30T00:00:00Z', freeshipThresholdVnd: 199_000, flatFee: 19_000, freeLine: 'Đơn đã được miễn phí giao', moreLine: 'Mua thêm {0} để được miễn phí giao' };
   const suggestions = [1, 2, 3].map((n) => ({ variationId: `v${n}`, name: `Món nhỏ ${n}`, price: 30_000, imageUrl: null }));
-  const show = async (props: { subtotal: number; cart?: boolean; empty?: boolean }) => {
+  const show = async (props: { subtotal: number; free?: boolean; cart?: boolean; empty?: boolean }) => {
     const root = render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <EventGiftCard {...props} />
@@ -127,7 +127,7 @@ describe('Quà 0đ ở giỏ và thanh toán (web)', () => {
   it('dưới 199k: dòng quà 0đ, câu mua thêm, ba gợi ý một chạm', async () => {
     const root = await show({ cart: true, subtotal: 150_000 });
     expect(root.textContent).toContain('Quà tặng sự kiện · 0đ · số lượng 1');
-    expect(root.querySelector('[role=status]')?.textContent).toBe('Mua thêm 49.000đ để được MIỄN PHÍ SHIP 19.000đ cho món quà Giáng Sinh của bạn!');
+    expect(root.querySelector('[role=status]')?.textContent).toBe('Mua thêm 49.000đ để được miễn phí giao');
     const add = [...root.querySelectorAll('button')].filter((b) => b.textContent === 'Thêm');
     expect(add).toHaveLength(3);
     await act(async () => click(add[1]!));
@@ -136,7 +136,14 @@ describe('Quà 0đ ở giỏ và thanh toán (web)', () => {
 
   it('từ 199k: báo đã miễn phí giao, không còn gợi ý', async () => {
     const root = await show({ cart: true, subtotal: 199_000 });
-    expect(root.textContent).toContain('Đã MIỄN PHÍ SHIP cho món quà Giáng Sinh của bạn.');
+    expect(root.textContent).toContain('Đơn đã được miễn phí giao');
+    expect(button(root, 'Thêm')).toBeUndefined();
+  });
+
+  it('phí giao đã 0đ (hạng có mức thấp hơn, mã freeship): không mời mua thêm dù tiền hàng dưới mức của sự kiện', async () => {
+    const root = await show({ cart: true, subtotal: 150_000, free: true });
+    expect(root.querySelector('[role=status]')?.textContent).toBe(gift.freeLine);
+    expect(root.textContent).not.toContain('Mua thêm');
     expect(button(root, 'Thêm')).toBeUndefined();
   });
 

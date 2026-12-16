@@ -48,7 +48,7 @@ test.describe('Vòng quay quà (web)', () => {
     await page.goto('/gio-hang');
     const card = page.getByRole('region', { name: 'Quà tặng sự kiện' }).filter({ visible: true });
     await expect(card).toContainText('Quà tặng sự kiện · 0đ · số lượng 1', { timeout: 30_000 });
-    await expect(card.getByRole('status')).toContainText(/Mua thêm .+ để được MIỄN PHÍ SHIP 19\.000.* cho món quà Giáng Sinh của bạn!/);
+    await expect(card.getByRole('status')).toContainText(/Mua thêm .+ để được miễn phí giao/);
     await expect(card.getByText('Món gợi ý')).toBeVisible();
     const removed = api.waitForCall('POST', '/event-wheel/gifts/c1/cart');
     await card.getByRole('button', { name: 'Bỏ quà' }).click();
@@ -77,7 +77,16 @@ test.describe('Vòng quay quà (web)', () => {
     api.post('/checkout/quote', { ...CHECKOUT_QUOTE, subtotal: 250_000, shipments: mixedShipments(), eventGift: EVENT_GIFT });
     await page.goto('/thanh-toan');
     const line = page.getByRole('region', { name: 'Quà tặng sự kiện' }).filter({ visible: true }).getByRole('status');
-    await expect(line).toContainText(/Mua thêm 49\.000.* để được MIỄN PHÍ SHIP 19\.000/, { timeout: 30_000 });
-    await expect(line).not.toContainText('Đã MIỄN PHÍ SHIP');
+    await expect(line).toContainText(/Mua thêm 49\.000.* để được miễn phí giao/, { timeout: 30_000 });
+    await expect(line).not.toContainText('Đơn đã được miễn phí giao');
+  });
+
+  test('thanh toán kiện Tubu đã 0đ phí giao dù dưới mức của sự kiện: không mời mua thêm', async ({ page, api }) => {
+    await mockWorld(api, page, 'web', FLOW_PLAIN, Promise.resolve());
+    mockEventGift(api);
+    api.post('/checkout/quote', { ...CHECKOUT_QUOTE, subtotal: 250_000, shipments: mixedShipments().map((s) => ({ ...s, shippingFee: 0 })), eventGift: EVENT_GIFT });
+    await page.goto('/thanh-toan');
+    const line = page.getByRole('region', { name: 'Quà tặng sự kiện' }).filter({ visible: true }).getByRole('status');
+    await expect(line).toHaveText('Đơn đã được miễn phí giao', { timeout: 30_000 });
   });
 });

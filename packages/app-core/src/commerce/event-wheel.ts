@@ -23,5 +23,5 @@ export function missionNow(m: WheelMission, elapsedMs: number): { kind: WheelMis
 /** Dòng dưới món quà 0đ ở giỏ và thanh toán: còn thiếu bao nhiêu để miễn phí giao. */
 export function giftShipLine(subtotal: number, gift: Pick<EventGift, 'freeshipThresholdVnd' | 'flatFee' | 'freeLine' | 'moreLine'>, fmt: (vnd: number) => string): string {
   const short = gift.freeshipThresholdVnd - subtotal;
-  return short > 0 ? gift.moreLine.replace('{0}', fmt(short)).replace('{1}', fmt(gift.flatFee)) : gift.freeLine;
+  return short > 0 ? gift.moreLine.replace('{0}', fmt(short)) : gift.freeLine;
 }

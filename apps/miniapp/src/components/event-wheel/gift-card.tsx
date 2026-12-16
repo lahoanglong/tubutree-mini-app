@@ -16,12 +16,15 @@ const sub = { display: 'block', color: 'var(--color-text-secondary)' };
 
 type Props = {
   subtotal: number;
+  /** Phí giao đã 0đ vì lý do khác (hạng, đơn đầu, mã freeship): không mời mua thêm. */
+  free?: boolean;
   /** Giỏ: kèm gợi ý mua thêm và nút bỏ quà. Thanh toán: chỉ dòng quà. */
   cart?: boolean;
   empty?: boolean;
 };
 
-export default function EventGiftCard({ subtotal, cart, empty }: Props) {
+export default function EventGiftCard({ subtotal, free, cart, empty }: Props) {
+  if (free) subtotal = 1 / 0;
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { notify } = useNotify();
