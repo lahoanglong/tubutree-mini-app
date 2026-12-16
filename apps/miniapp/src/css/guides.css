@@ -375,3 +375,48 @@
   flex-direction: column;
   gap: var(--space-stack-md);
 }
+
+/* Mục lục bài dài (Mini): thu gọn mặc định như web, nút ≥44px; tiêu đề có id cách mép trên để neo không dính sát. */
+.tubu-guide-toc {
+  margin: var(--space-stack-md) 0;
+  padding: 0 var(--space-inline-md);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--color-bg-surface);
+}
+.tubu-guide-toc-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.tubu-guide-toc ol {
+  margin: 0;
+  padding: 0 0 var(--space-stack-xs);
+  list-style: none;
+}
+.tubu-guide-toc li button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: var(--color-text-link);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.tubu-guide-body h2[id] {
+  scroll-margin-top: var(--space-stack-md);
+}

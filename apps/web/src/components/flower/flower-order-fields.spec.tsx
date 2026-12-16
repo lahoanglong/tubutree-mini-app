@@ -140,4 +140,19 @@ describe('FlowerOrderFields — chế độ thanh toán', () => {
     await act(async () => { click(chips[1]!); });
     expect(container.querySelector<HTMLTextAreaElement>('textarea')!.value).toContain('khai trương');
   });
+
+  it('ẩn người tặng: ô thứ hai, mặc định tắt, bật thì lưu nháp và báo lên cha', async () => {
+    const onInput = vi.fn();
+    const { container } = render(<FlowerOrderFields mode="checkout" onInput={onInput} />);
+    const boxes = container.querySelectorAll('input[type="checkbox"]');
+    expect(boxes.length).toBe(2);
+    expect((boxes[1] as HTMLInputElement).checked).toBe(false);
+    await act(async () => { click(boxes[1]!); });
+    expect(onInput).toHaveBeenLastCalledWith(expect.objectContaining({ hideSender: true, photoBeforeDelivery: false }));
+  });
+
+  it('nháp cũ có hideSender được đọc lại', () => {
+    window.sessionStorage.setItem(FLOWER_DRAFT_KEY, JSON.stringify({ recipientName: 'Lan', hideSender: true }));
+    expect(readFlowerDraft()).toMatchObject({ hideSender: true });
+  });
 });

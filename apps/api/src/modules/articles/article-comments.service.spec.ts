@@ -26,7 +26,7 @@ function setup(over: { flags?: Record<string, unknown>; user?: Record<string, un
       create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => row({ id: 'new1', ...data })),
       update: jest.fn(async ({ data }: { data: Record<string, unknown> }) => row(data)),
     },
-    articleCommentLike: { findUnique: jest.fn(async () => null), create: jest.fn(async () => ({})), delete: jest.fn(async () => ({})), count: jest.fn(async () => 0), findMany: jest.fn(async () => []) },
+    articleCommentLike: { groupBy: jest.fn(async () => []), update: jest.fn(async () => ({})), findUnique: jest.fn(async () => null), create: jest.fn(async () => ({})), delete: jest.fn(async () => ({})), count: jest.fn(async () => 0), findMany: jest.fn(async () => []) },
     order: { groupBy: jest.fn(async () => []) },
     adminAuditLog: { create: jest.fn(async () => ({ id: 'au1' })) },
     articleCommentReport: { findUnique: jest.fn(async () => null), create: jest.fn(async () => ({})), count: jest.fn(async () => 1), findMany: jest.fn(async () => []), deleteMany: jest.fn(async () => ({ count: 0 })) },
@@ -299,8 +299,8 @@ describe('setLike', () => {
   it('bật: ghi một dòng thích, tăng đếm đúng một, trả số mới', async () => {
     const t = setup();
     t.prisma.articleComment.update.mockResolvedValueOnce({ likeCount: 1 } as never);
-    expect(await t.svc.setLike('u1', 'c1', true)).toEqual({ liked: true, count: 1 });
-    expect(t.prisma.articleCommentLike.create).toHaveBeenCalledWith({ data: { commentId: 'c1', userId: 'u1' } });
+    expect(await t.svc.setLike('u1', 'c1', true)).toEqual({ liked: true, count: 1, kind: 'like' });
+    expect(t.prisma.articleCommentLike.create).toHaveBeenCalledWith({ data: { commentId: 'c1', userId: 'u1', kind: 'like' } });
     expect(t.prisma.articleComment.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'c1' }, data: { likeCount: 1 } }));
   });
 
@@ -308,11 +308,11 @@ describe('setLike', () => {
     const a = setup();
     a.prisma.articleCommentLike.findUnique.mockResolvedValueOnce({ id: 'l1' });
     a.prisma.$queryRaw.mockResolvedValueOnce([{ id: 'c1', userId: 'u2', status: 'PUBLISHED', likeCount: 5, isPinned: false, role: 'CUSTOMER', parentStatus: null, articleStatus: 'PUBLISHED' }]);
-    expect(await a.svc.setLike('u1', 'c1', true)).toEqual({ liked: true, count: 5 });
+    expect(await a.svc.setLike('u1', 'c1', true)).toEqual({ liked: true, count: 5, kind: 'like' });
     expect(a.prisma.articleCommentLike.create).not.toHaveBeenCalled();
     const b = setup();
     b.prisma.$queryRaw.mockResolvedValueOnce([{ id: 'c1', userId: 'u2', status: 'PUBLISHED', likeCount: 5, isPinned: false, role: 'CUSTOMER', parentStatus: null, articleStatus: 'PUBLISHED' }]);
-    expect(await b.svc.setLike('u1', 'c1', false)).toEqual({ liked: false, count: 5 });
+    expect(await b.svc.setLike('u1', 'c1', false)).toEqual({ liked: false, count: 5, kind: null });
     expect(b.prisma.articleCommentLike.delete).not.toHaveBeenCalled();
   });
 
@@ -401,12 +401,49 @@ describe('report', () => {
   });
 });
 
+describe('cảm xúc', () => {
+  const LOCK = [{ id: 'c1', userId: 'u2', status: 'PUBLISHED', likeCount: 4, isPinned: false, role: 'CUSTOMER', parentStatus: null, articleStatus: 'PUBLISHED' }];
+  it('chọn cảm xúc mới: ghi kind, tăng tổng một', async () => {
+    const t = setup();
+    t.prisma.$queryRaw.mockResolvedValueOnce(LOCK);
+    t.prisma.articleComment.update.mockResolvedValueOnce({ likeCount: 5 } as never);
+    expect(await t.svc.setLike('u1', 'c1', true, 'love')).toEqual({ liked: true, count: 5, kind: 'love' });
+    expect(t.prisma.articleCommentLike.create).toHaveBeenCalledWith({ data: { commentId: 'c1', userId: 'u1', kind: 'love' } });
+  });
+  it('đổi cảm xúc: sửa kind, tổng giữ nguyên, không tạo dòng mới', async () => {
+    const t = setup();
+    t.prisma.$queryRaw.mockResolvedValueOnce(LOCK);
+    t.prisma.articleCommentLike.findUnique.mockResolvedValueOnce({ id: 'l1', kind: 'like' });
+    expect(await t.svc.setLike('u1', 'c1', true, 'thanks')).toEqual({ liked: true, count: 4, kind: 'thanks' });
+    expect(t.prisma.articleCommentLike.update).toHaveBeenCalledWith({ where: { id: 'l1' }, data: { kind: 'thanks' } });
+    expect(t.prisma.articleCommentLike.create).not.toHaveBeenCalled();
+    expect(t.prisma.articleComment.update).not.toHaveBeenCalled();
+  });
+  it('cảm xúc lạ: 400, không đụng DB', async () => {
+    const t = setup();
+    await expect(t.svc.setLike('u1', 'c1', true, 'angry' as never)).rejects.toBeInstanceOf(BadRequestException);
+    expect(t.prisma.$transaction).not.toHaveBeenCalled();
+  });
+  it('danh sách trả số cảm xúc theo loại cho cả bình luận gốc lẫn trả lời', async () => {
+    const t = setup();
+    t.prisma.articleComment.findMany.mockResolvedValueOnce([row({ id: 'a', replies: [row({ id: 'r', parentId: 'a' })] })] as never);
+    t.prisma.articleCommentLike.groupBy.mockResolvedValueOnce([
+      { commentId: 'a', kind: 'like', _count: { _all: 2 } },
+      { commentId: 'a', kind: 'love', _count: { _all: 1 } },
+      { commentId: 'r', kind: 'thanks', _count: { _all: 3 } },
+    ] as never);
+    const out = await t.svc.list('bai-hay', {});
+    expect(out.items[0]!.reactions).toEqual({ like: 2, love: 1 });
+    expect(out.items[0]!.replies[0]!.reactions).toEqual({ thanks: 3 });
+  });
+});
+
 describe('mine', () => {
   it('những bình luận của bài mà khách đã thích; chỉ của chính khách', async () => {
     const t = setup();
     t.prisma.articleCommentLike.findMany.mockResolvedValueOnce([{ commentId: 'c1' }, { commentId: 'c2' }]);
     t.prisma.articleComment.findMany.mockResolvedValueOnce([{ id: 'm1' }]);
-    expect(await t.svc.mine('u1', 'bai-hay')).toEqual({ liked: ['c1', 'c2'], own: ['m1'] });
+    expect(await t.svc.mine('u1', 'bai-hay')).toEqual({ liked: ['c1', 'c2'], reactions: { c1: 'like', c2: 'like' }, own: ['m1'] });
     // own: chỉ bình luận ĐANG HIỆN của chính khách trong bài này (để web hiện nút Xoá), không lộ của người khác.
     expect(t.prisma.articleComment.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'u1', article: { slug: 'bai-hay' }, status: 'PUBLISHED' } }));
     expect(t.prisma.articleCommentLike.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'u1', comment: { article: { slug: 'bai-hay' } } } }));

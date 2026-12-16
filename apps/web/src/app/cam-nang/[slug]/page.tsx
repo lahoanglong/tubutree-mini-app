@@ -5,7 +5,7 @@ import { parseArticleHtml } from '@tubutree/shared-types';
 import { fetchProductsBySlugs, type ProductCard } from '@tubutree/app-core/api/catalog';
 import { productTokenSlugs } from '@tubutree/app-core/content/article-product-tokens';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
-import { ArticleBody } from '@/components/articles/article-body';
+import { ArticleBody, autoInsertedSlugs } from '@/components/articles/article-body';
 import { ArticleShare } from '@/components/articles/article-share';
 import { ReadLaterButton } from '@/components/articles/read-later-button';
 import { ArticleMetaPills } from '@/components/articles/article-meta-pills';
@@ -111,7 +111,9 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
   // Món do máy chủ gợi ý theo từ khoá (biên tập chưa gắn) không được gọi là "Mua chính hãng" như món biên tập chọn.
   const isSuggested = a.products.length === 0 && (a.suggestedProducts?.length ?? 0) > 0;
   const shopTitle = isSuggested ? fillCopy('guide.suggestedTitle') : fillCopy('guide.shopTitle');
-  const shopProducts = articleShopProducts(isSuggested ? (a.suggestedProducts ?? []) : a.products, productTokenSlugs(parseArticleHtml(a.bodyHtml)));
+  // Món tự chèn giữa bài chỉ lấy loại còn hàng; khối cuối bài không lặp lại chúng.
+  const inBody = articleShopProducts(a.products);
+  const shopProducts = articleShopProducts(isSuggested ? (a.suggestedProducts ?? []) : a.products, [...productTokenSlugs(parseArticleHtml(a.bodyHtml)), ...autoInsertedSlugs(a.bodyHtml, inBody)]);
   // "Bài liên quan" chỉ khi mọi bài trong danh sách cùng chủ đề với bài này; thiếu bài cùng chủ đề (API bù bằng bài mới nhất) thì gọi là "Bài khác".
   const relatedTitle = a.topic && a.related.length > 0 && a.related.every((r) => r.topic?.slug === a.topic?.slug) ? READER_COPY.relatedTitle : READER_COPY.moreTitle;
   return (
@@ -140,7 +142,7 @@ export default async function GuideArticlePage({ params }: { params: Promise<{ s
           />
         )}
         <ArticleToc headings={articleHeadings(a.bodyHtml)} />
-        <ArticleBody html={a.bodyHtml} products={slotProducts} />
+        <ArticleBody html={a.bodyHtml} products={slotProducts} suggested={inBody} />
         <ArticleFaq items={a.faq ?? []} />
         <ArticleSources items={a.sources ?? []} />
         <p

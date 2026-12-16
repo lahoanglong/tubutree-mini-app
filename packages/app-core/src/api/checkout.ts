@@ -182,6 +182,7 @@ export interface PlaceOrderBody {
     deliverySlot?: string | null;
     deliveryDate?: string | null;
     photoBeforeDelivery?: boolean | null;
+    hideSender?: boolean | null;
   };
   invoiceRequest?: InvoiceRequest;
   referralCode?: string;

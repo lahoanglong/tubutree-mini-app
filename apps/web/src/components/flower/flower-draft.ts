@@ -10,7 +10,7 @@ export function readFlowerDraft(): FlowerOrderInput {
     const v = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
     if (!v || typeof v !== 'object') return {};
     const str = (x: unknown) => (typeof x === 'string' ? x : '');
-    return { cardMessage: str(v.cardMessage), recipientName: str(v.recipientName), recipientPhone: str(v.recipientPhone), deliverySlot: str(v.deliverySlot), deliveryDate: str(v.deliveryDate), photoBeforeDelivery: v.photoBeforeDelivery === true };
+    return { cardMessage: str(v.cardMessage), recipientName: str(v.recipientName), recipientPhone: str(v.recipientPhone), deliverySlot: str(v.deliverySlot), deliveryDate: str(v.deliveryDate), photoBeforeDelivery: v.photoBeforeDelivery === true, hideSender: v.hideSender === true };
   } catch {
     return {};
   }

@@ -53,7 +53,7 @@ describe('maskOrderPhones: đơn hoa (shippingAddress.flower)', () => {
   });
 
   it('composeFlowerNote: dấu « » trong lời chúc đổi thành nháy kép nên không phá khuôn ghi chú', () => {
-    const v = { cardMessage: 'A » B « C', recipientName: 'Lan', recipientPhone: '0912345678', deliverySlot: '10:00-12:00' as const, deliveryDate: '2026-12-08', photoBeforeDelivery: false };
+    const v = { cardMessage: 'A » B « C', recipientName: 'Lan', recipientPhone: '0912345678', deliverySlot: '10:00-12:00' as const, deliveryDate: '2026-12-08', photoBeforeDelivery: false, hideSender: false };
     expect(composeFlowerNote(v)).toContain('thiệp: «A " B " C»');
     expect(hideFlowerCardInNote(composeFlowerNote(v))).not.toContain('A "');
   });

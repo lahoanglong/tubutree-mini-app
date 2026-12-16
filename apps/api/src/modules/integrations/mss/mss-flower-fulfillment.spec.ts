@@ -17,6 +17,7 @@ describe('mssFlowerFulfillment', () => {
       recipient: { name: 'Lan', phone: '0912345678' },
       delivery: { date: '2099-01-02', slot: '16:00-18:00' },
       photoBeforeDelivery: true,
+      hideSender: false,
     });
   });
 

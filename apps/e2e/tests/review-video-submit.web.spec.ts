@@ -51,8 +51,9 @@ async function openForm(page: Page, api: MockApi, slug: string) {
   await seedSession(page);
   await page.goto(`/san-pham/${slug}`);
   const section = page.locator('[data-section="pdp-reviews"]');
-  await section.scrollIntoViewIfNeeded();
+  // Khung chờ cùng data-section bị thay bằng khối thật khi chunk về; khung chờ không gọi API, nên lời gọi can-review là dấu khối thật đã gắn. Cuộn sau đó.
   await expect.poll(() => api.callsTo('GET', `/products/${slug}/reviews/can-review`).length, { timeout: 30_000 }).toBeGreaterThan(0);
+  await section.scrollIntoViewIfNeeded();
   await section.getByRole('button', { name: 'Viết đánh giá' }).first().click();
   const form = page.getByRole('form', { name: 'Viết đánh giá' });
   await expect(form).toBeVisible();

@@ -12,6 +12,9 @@ describe('isHcmAddress', () => {
   it.each([
     [{ provinceCode: '79' }, true],
     [{ provinceCode: '84_VN79' }, true],
+    [{ provinceCode: '84_VN129' }, true], // mã TP.HCM của Pancake 2 cấp (kiểm API thật 16/12)
+    [{ provinceCode: '129' }, true],
+    [{ provinceCode: '1129' }, false],
     [{ provinceCode: '01', province: 'Hồ Chí Minh' }, false], // mã tỉnh thắng tên
     [{ provinceCode: '', province: 'TP. Hồ Chí Minh' }, true],
     [{ provinceCode: '', province: 'TP.HCM' }, true],
@@ -94,6 +97,16 @@ describe('ranh giới TP.HCM cũ (09/12): loại Bình Dương cũ, Bà Rịa-V�
   });
 });
 
+describe('mã tỉnh Pancake 2 cấp 84_VN129 (16/12)', () => {
+  const ward = (wardCode: string, name: string) => ({ provinceCode: '84_VN129', province: 'Thành phố Hồ Chí Minh', wardCode, ward: name });
+  it('phường trong danh sách loại (mã 84_VN129…) bị chặn, phường TP.HCM cũ qua', () => {
+    const excluded = ['84_VN129100', '84_VN129_101'];
+    expect(isHcmAddress(ward('84_VN129100', 'Phường Thủ Dầu Một'), excluded)).toBe(false);
+    expect(isHcmAddress(ward('84_VN129101', 'Phường Phú Lợi'), excluded)).toBe(false);
+    expect(isHcmAddress(ward('84_VN129001', 'Phường Bến Nghé'), excluded)).toBe(true);
+  });
+});
+
 describe('loadZoneHcmPolicy', () => {
   const cfg = (m: Record<string, unknown>) => ({ get: async <T>(k: string, fb?: T): Promise<T> => (k in m ? m[k] : fb) as T });
   it('mặc định BẬT, không loại phường; đọc công tắc và danh sách từ cấu hình; cấu hình hỏng thì vẫn BẬT', async () => {
@@ -132,7 +145,7 @@ describe('mã phường trong danh sách loại (Opus M1)', () => {
   it('khoá cấu hình: mã đúng khuôn tỉnh 79 hoặc tên qua; mã sai khuôn bị từ chối (tránh danh sách im lặng không khớp gì)', () => {
     const rule = ZONE_JSON_RULES['zones.hcm_excluded_wards']!;
     expect(rule(['84_VN7926740', '84_VN79_26740', 'Phường Thủ Dầu Một'])).toBeNull();
-    expect(rule(['84_VN01_26740'])).toContain('không phải mã phường của tỉnh 79');
+    expect(rule(['84_VN01_26740'])).toContain('không phải mã phường của TP.HCM');
     expect(rule(['84_VN79'])).toContain('không phải mã phường');
     expect(rule([''])).not.toBeNull();
     expect(rule('x')).not.toBeNull();

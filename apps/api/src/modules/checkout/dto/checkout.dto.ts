@@ -99,6 +99,7 @@ export class FlowerOrderDto {
   @IsOptional() @IsString() @MaxLength(20) deliverySlot?: string | null;
   @IsOptional() @IsString() @MaxLength(20) deliveryDate?: string | null;
   @IsOptional() @IsBoolean() photoBeforeDelivery?: boolean | null;
+  @IsOptional() @IsBoolean() hideSender?: boolean | null;
 }
 
 export class PlaceOrderDto extends CheckoutPickupFieldsDto {

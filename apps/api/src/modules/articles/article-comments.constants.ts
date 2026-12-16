@@ -34,3 +34,7 @@ export type CommentReportReason = (typeof COMMENT_REPORT_REASONS)[number];
 export type CommentSort = 'new' | 'top';
 export const COMMENT_ADMIN_ACTIONS = ['hide', 'show', 'remove', 'pin', 'unpin'] as const;
 export type CommentAdminAction = (typeof COMMENT_ADMIN_ACTIONS)[number];
+
+/** Cảm xúc của một bình luận. Mỗi khách một cảm xúc cho mỗi bình luận (đổi được); `likeCount` là TỔNG mọi cảm xúc, dùng cho sắp xếp "Hay nhất". */
+export const COMMENT_REACTIONS = ['like', 'love', 'thanks'] as const;
+export type CommentReaction = (typeof COMMENT_REACTIONS)[number];

@@ -17,7 +17,7 @@ const FILTERS: readonly { value: AdminCommentFilter; label: string }[] = [
   { value: 'HIDDEN', label: 'Đã ẩn' },
 ];
 
-const HELD_LABEL: Record<string, string> = { banned: 'Dính từ cấm', link: 'Có link lạ', reports: 'Bị báo', premoderate: 'Duyệt trước' };
+const HELD_LABEL: Record<string, string> = { banned: 'Dính từ cấm', link: 'Có link lạ', reports: 'Bị báo', spam: 'Nghi spam', premoderate: 'Duyệt trước' };
 
 /**
  * Tab "Bình luận" của Cẩm nang: duyệt, ẩn, xoá, ghim bình luận bài viết. Hàng mặc định là "Chờ duyệt" (từ cấm, link lạ, duyệt trước, đủ báo cáo), cũ nhất trước.

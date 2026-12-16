@@ -5,7 +5,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { PublicCache } from '../../common/decorators/public-cache.decorator';
 import { ArticleCommentsService } from './article-comments.service';
-import { ArticleCommentCountsQuery, ArticleCommentListQuery, CreateArticleCommentDto, ReportArticleCommentDto } from './dto/article-comment.dto';
+import { ArticleCommentCountsQuery, ArticleCommentListQuery, CreateArticleCommentDto, ReactArticleCommentDto, ReportArticleCommentDto } from './dto/article-comment.dto';
 
 /**
  * Bình luận bài Cẩm nang (cờ articles.comments_enabled, mặc định TẮT: 404). Đọc công khai; ghi cần đăng nhập tài khoản thật.
@@ -25,8 +25,8 @@ export class ArticleCommentsController {
 
   @Put('comments/:id/like')
   @Throttle({ default: { ttl: 60_000, limit: 30 } })
-  like(@CurrentUser('sub') userId: string, @Param('id') id: string) {
-    return this.comments.setLike(userId, id, true);
+  like(@CurrentUser('sub') userId: string, @Param('id') id: string, @Body() dto: ReactArticleCommentDto) {
+    return this.comments.setLike(userId, id, true, dto?.kind ?? undefined);
   }
 
   @Delete('comments/:id/like')

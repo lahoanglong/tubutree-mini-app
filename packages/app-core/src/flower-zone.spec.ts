@@ -13,7 +13,7 @@ describe('flower-zone', () => {
   it('đủ ô hợp lệ: chuẩn hoá tên, số, lời chúc', () => {
     expect(validateFlowerOrder(GOOD, NOW)).toEqual({
       ok: true,
-      value: { cardMessage: 'Chúc mừng sinh nhật mẹ!', recipientName: 'Nguyễn Thị Lan', recipientPhone: '0912345678', deliverySlot: '10:00-12:00', deliveryDate: '2026-12-08', photoBeforeDelivery: true },
+      value: { cardMessage: 'Chúc mừng sinh nhật mẹ!', recipientName: 'Nguyễn Thị Lan', recipientPhone: '0912345678', deliverySlot: '10:00-12:00', deliveryDate: '2026-12-08', photoBeforeDelivery: true, hideSender: false },
     });
   });
 
@@ -86,6 +86,7 @@ describe('flower-zone', () => {
       recipient: { name: 'Nguyễn Thị Lan', phone: '0912345678' },
       delivery: { date: '2026-12-08', slot: '10:00-12:00' },
       photoBeforeDelivery: true,
+      hideSender: false,
     });
   });
 
@@ -179,5 +180,24 @@ describe('flower-zone: hoả tốc trong ngày ngoài khung 08:00–20:00 (R43, 
 
   it('đặt ngày hôm qua (giờ VN) bị từ chối, không phải lỗi khung giờ', () => {
     expect(validateFlowerOrder(order('10:00-12:00', '2026-12-11'), at('09:00'))).toMatchObject({ ok: false, errors: { deliveryDate: 'Ngày giao không được ở quá khứ.' } });
+  });
+});
+
+describe('ẩn người tặng (hideSender)', () => {
+  const ok = (extra: object) => { const r = validateFlowerOrder({ ...GOOD, ...extra }, NOW); if (!r.ok) throw new Error('x'); return r.value; };
+  it('hideSender mặc định false, bật thì giữ true', () => {
+    expect(ok({}).hideSender).toBe(false);
+    expect(ok({ hideSender: true }).hideSender).toBe(true);
+  });
+  it('ghi chú nói rõ không ghi tên người tặng; không bật thì không nhắc', () => {
+    expect(composeFlowerNote(ok({ hideSender: true }))).toContain('ẩn tên người tặng');
+    expect(composeFlowerNote(ok({}))).not.toContain('ẩn tên');
+  });
+  it('khuôn gửi MSS và dạng lưu mang hideSender, đọc lại đúng; đơn cũ không có khoá là false', () => {
+    const stored = storedFlowerOf(ok({ hideSender: true }));
+    expect(stored.hideSender).toBe(true);
+    expect(parseStoredFlower({ flower: stored })?.hideSender).toBe(true);
+    const { hideSender: _h, ...old } = stored;
+    expect(parseStoredFlower({ flower: old })?.hideSender).toBe(false);
   });
 });

@@ -34,6 +34,8 @@ import { ShopProductsTab } from '../components/shop-page/shop-products-tab';
 import { StorefrontTrustChips } from '../components/shop-page/storefront-trust-chips';
 import { FreshMarketHero } from '../components/shop-page/fresh-market-hero';
 import { ZoneCutoffStrip, ZoneMarketGrid } from '../components/shop-page/zone-market-grid';
+import { ZoneSwitcher } from '../components/shop-page/zone-switcher';
+import { zoneOfSlug } from '@tubutree/app-core/zone-switcher';
 import { usePublicConfig } from '../hooks/use-public-config';
 
 export default function StorefrontViewPage() {
@@ -94,6 +96,7 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
   const tabsRef = useRef<HTMLDivElement>(null);
   const myReferralCode = useAuthStore((s) => s.user?.referralCode);
   const { returnWindowDays, zoneCards, zoneCutoff, foodZone, isSettled: configSettled } = usePublicConfig();
+  const zoneKey = zoneOfSlug({ zoneCards }, sf.slug);
   // Gian hàng khu = slug nằm trong `zoneCards` của cấu hình công khai (cờ tắt thì API không trả, nên mọi gian hàng giữ giao diện cũ).
   const isZone = Boolean(zoneCards?.some((c) => c.slug === sf.slug));
   // Khu thực phẩm có cờ giao diện chợ tươi (zones.food_enabled): API chỉ trả `foodZone` khi cờ bật, cờ tắt thì khu giữ lưới chợ thường.
@@ -182,6 +185,7 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
       ) : isZone ? (
         <div data-zone-body="" data-zone-theme={foodBadge ? 'fresh-market' : undefined} style={{ paddingTop: foodBadge ? undefined : 'var(--space-inset-card)' }}>
           {foodBadge && <FreshMarketHero badge={foodBadge} />}
+          <ZoneSwitcher config={{ zoneCards }} current={zoneKey} />
           <ZoneCutoffStrip cutoff={foodBadge ? zoneCutoff : null} />
           <ZoneMarketGrid products={scopedProducts} badge={foodBadge} />
         </div>

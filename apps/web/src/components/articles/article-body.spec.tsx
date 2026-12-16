@@ -90,3 +90,32 @@ describe('ArticleBody: id cho đề mục (mục lục nhảy tới)', () => {
     expect([...box.querySelectorAll('h2')].map((h) => h.id)).toEqual(articleHeadings(body).map((h) => h.id));
   });
 });
+
+describe('ArticleBody: gợi ý sản phẩm tự nhiên', () => {
+  const sec = (n: number) => `<h2>Mục ${n}</h2><p>Nội dung mục ${n}.</p>`;
+  const LONG = `<p>Mở đầu.</p>${[1, 2, 3, 4, 5, 6].map(sec).join('')}`;
+  const SUG = [card('a', 'Món A'), card('b', 'Món B'), card('c', 'Món C')];
+  const order = (box: HTMLElement) => [...box.querySelector('[data-testid="article-body"]')!.children].map((c) => (c.tagName === 'H2' ? c.textContent : c.getAttribute('data-testid') ?? c.tagName));
+
+  it('bài từ 3 mục, chưa có thẻ nào: chèn 2 thẻ trước mục 3 và mục 5, kèm "Gợi ý hữu ích"', () => {
+    const box = html(<ArticleBody html={LONG} suggested={SUG} />);
+    const o = order(box);
+    expect(o.indexOf('article-product-slot')).toBe(o.indexOf('Mục 3') - 1);
+    expect(o.filter((x) => x === 'article-product-slot')).toHaveLength(2);
+    expect(box.querySelectorAll('[data-testid="article-slot-hint"]')).toHaveLength(2);
+    expect(box.querySelector('[data-testid="article-slot-hint"]')!.textContent).toBe('Gợi ý hữu ích');
+    expect(box.querySelectorAll('a[href^="/san-pham/a"]').length).toBeGreaterThan(0);
+    expect(box.querySelectorAll('a[href^="/san-pham/c"]')).toHaveLength(0);
+  });
+  it('chỉ có 1 sản phẩm gắn kèm: chèn 1 thẻ', () => {
+    const box = html(<ArticleBody html={LONG} suggested={SUG.slice(0, 1)} />);
+    expect(box.querySelectorAll('[data-testid="article-product-slot"]')).toHaveLength(1);
+  });
+  it('bài ngắn (dưới 3 mục), không có sản phẩm, hoặc biên tập đã tự chèn thẻ: không chèn thêm', () => {
+    expect(html(<ArticleBody html={`<p>x</p>${sec(1)}${sec(2)}`} suggested={SUG} />).querySelectorAll('[data-testid="article-product-slot"]')).toHaveLength(0);
+    expect(html(<ArticleBody html={LONG} suggested={[]} />).querySelectorAll('[data-testid="article-product-slot"]')).toHaveLength(0);
+    const box = html(<ArticleBody html={`${LONG}<p>{{product:a}}</p>`} products={new Map([['a', SUG[0]!]])} suggested={SUG} />);
+    expect(box.querySelectorAll('[data-testid="article-product-slot"]')).toHaveLength(1);
+    expect(box.querySelectorAll('[data-testid="article-slot-hint"]')).toHaveLength(0);
+  });
+});

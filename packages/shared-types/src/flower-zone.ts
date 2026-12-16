@@ -13,6 +13,26 @@ export const FLOWER_ZONE_PATH = '/hoa-tuoi';
 export const FLOWER_PRODUCT_SLUG_PREFIX = 'lveb-';
 export const isFlowerProductSlug = (slug: string): boolean => slug.startsWith(FLOWER_PRODUCT_SLUG_PREFIX);
 
+/**
+ * Dịp tặng của khu hoa. `tag` là thẻ sản phẩm (chữ thường, có tiền tố `dip-` để không trùng tên sản phẩm): bộ lọc gọi `/products?q=<tag>` và tìm
+ * theo thẻ khớp nguyên văn (catalog `textMatchSql`). Importer gắn đúng các thẻ này; đổi tại đây là đổi cả hai phía.
+ */
+export const FLOWER_OCCASIONS = [
+  { key: 'sinh-nhat', label: 'Sinh nhật', tag: 'dip-sinh-nhat' },
+  { key: 'khai-truong', label: 'Khai trương', tag: 'dip-khai-truong' },
+  { key: 'tet', label: 'Tết', tag: 'dip-tet' },
+  { key: 'chia-buon', label: 'Chia buồn', tag: 'dip-chia-buon' },
+] as const;
+export type FlowerOccasionKey = (typeof FLOWER_OCCASIONS)[number]['key'];
+
+/** Dịp theo tên hiển thị của importer (`OCCASION_BY_COLLECTION`) và theo tên sản phẩm (nguồn không có bộ sưu tập Tết). */
+export function flowerOccasionTags(displayOccasions: readonly string[], productName: string): string[] {
+  const keys = new Set<string>();
+  for (const o of FLOWER_OCCASIONS) if (displayOccasions.includes(o.label)) keys.add(o.tag);
+  if (/(^|[^\p{L}])t[eế]t([^\p{L}]|$)/iu.test(productName)) keys.add('dip-tet');
+  return [...keys];
+}
+
 export const CARD_MESSAGE_MAX = 200;
 export const RECIPIENT_NAME_MIN = 2;
 export const RECIPIENT_NAME_MAX = 60;
@@ -46,6 +66,8 @@ export interface FlowerOrderInput {
   /** Ngày giao dạng YYYY-MM-DD (giờ Việt Nam). */
   deliveryDate?: string | null;
   photoBeforeDelivery?: boolean | null;
+  /** Không ghi tên người tặng lên thiệp và không nói tên người tặng khi giao. */
+  hideSender?: boolean | null;
 }
 
 export interface FlowerOrderValue {
@@ -55,6 +77,7 @@ export interface FlowerOrderValue {
   deliverySlot: FlowerDeliverySlot;
   deliveryDate: string;
   photoBeforeDelivery: boolean;
+  hideSender: boolean;
 }
 
 export type FlowerOrderField = 'cardMessage' | 'recipientName' | 'recipientPhone' | 'deliverySlot' | 'deliveryDate';
@@ -114,6 +137,7 @@ export function normalizeFlowerInput(input: FlowerOrderInput | null | undefined)
     deliverySlot: slot as FlowerDeliverySlot,
     deliveryDate: date,
     photoBeforeDelivery: input.photoBeforeDelivery === true,
+    hideSender: input.hideSender === true,
   };
 }
 
@@ -151,6 +175,7 @@ export function validateFlowerOrder(input: FlowerOrderInput, now: Date = new Dat
       deliverySlot: slot as FlowerDeliverySlot,
       deliveryDate: date,
       photoBeforeDelivery: input.photoBeforeDelivery === true,
+      hideSender: input.hideSender === true,
     },
   };
 }
@@ -166,6 +191,7 @@ export interface FlowerFulfillmentPayload {
   recipient: { name: string; phone: string };
   delivery: { date: string; slot: FlowerDeliverySlot };
   photoBeforeDelivery: boolean;
+  hideSender: boolean;
 }
 
 export function buildFlowerFulfillmentPayload(orderCode: string, value: FlowerOrderValue): FlowerFulfillmentPayload {
@@ -176,6 +202,7 @@ export function buildFlowerFulfillmentPayload(orderCode: string, value: FlowerOr
     recipient: { name: value.recipientName, phone: value.recipientPhone },
     delivery: { date: value.deliveryDate, slot: value.deliverySlot },
     photoBeforeDelivery: value.photoBeforeDelivery,
+    hideSender: value.hideSender,
   };
 }
 
@@ -190,6 +217,7 @@ export function composeFlowerNote(v: FlowerOrderValue): string {
     `người nhận ${v.recipientName} ${v.recipientPhone}`,
     v.cardMessage ? `thiệp: «${v.cardMessage.replace(/[«»]/g, '"').replace(/\n/g, ' / ')}»` : 'không thiệp',
     v.photoBeforeDelivery ? 'gửi ảnh hoa trước khi giao' : null,
+    v.hideSender ? 'ẩn tên người tặng (không ghi trên thiệp, không nói khi giao)' : null,
   ];
   return parts.filter(Boolean).join('; ');
 }
@@ -219,5 +247,6 @@ export function parseStoredFlower(json: unknown): StoredFlower | null {
     recipient: { name: rec.name, phone: rec.phone },
     delivery: { date: del.date, slot: del.slot as FlowerDeliverySlot },
     photoBeforeDelivery: f.photoBeforeDelivery === true,
+    hideSender: f.hideSender === true,
   };
 }

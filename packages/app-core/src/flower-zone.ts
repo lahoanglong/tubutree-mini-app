@@ -9,6 +9,8 @@ export {
   FLOWER_STOREFRONT_SLUG,
   FLOWER_ZONE_PATH,
   FLOWER_PRODUCT_SLUG_PREFIX,
+  FLOWER_OCCASIONS,
+  flowerOccasionTags,
   isFlowerProductSlug,
   CARD_MESSAGE_MAX,
   RECIPIENT_NAME_MIN,
@@ -29,6 +31,7 @@ export {
   parseStoredFlower,
 } from '@tubutree/shared-types';
 export type {
+  FlowerOccasionKey,
   FlowerDeliverySlot,
   FlowerOrderInput,
   FlowerOrderValue,

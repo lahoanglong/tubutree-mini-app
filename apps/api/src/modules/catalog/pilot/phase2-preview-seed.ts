@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
-import { FLOWER_EXPRESS_CLOSE, FLOWER_EXPRESS_OPEN, FOOD_CUTOFF_DEFAULT, HCM_ALWAYS_EXCLUDED_WARD_NAMES, PRICE_ANOMALY_MAX_VND } from '@tubutree/shared-types';
+import { FLOWER_EXPRESS_CLOSE, FLOWER_EXPRESS_OPEN, FOOD_CUTOFF_DEFAULT, HCM_ALWAYS_EXCLUDED_WARD_NAMES, PRICE_ANOMALY_MAX_VND, isHcmWardCode } from '@tubutree/shared-types';
 import { safeErrorText } from '../../../common/prisma-log-safe';
 import { ZONE_INTERNAL_PREVIEW_KEY, ZONE_INTERNAL_PREVIEW_USERS_KEY } from '../zone-internal-preview';
 import {
@@ -150,12 +150,12 @@ export function phase2Preflight(state: Phase2State, zones: readonly PilotZone[])
     if (c[key] === true) blockers.push(`"${key}" đang BẬT công khai: script thử nghiệm nội bộ dừng, không ghi gì.`);
   }
   const wardsRaw = Array.isArray(c[ZONE_HCM_EXCLUDED_WARDS_KEY]) ? (c[ZONE_HCM_EXCLUDED_WARDS_KEY] as unknown[]) : [];
-  const isHcmCode = (w: unknown) => normalizeWardCode(w)?.startsWith('84_VN79') === true;
+  const isHcmCode = (w: unknown) => isHcmWardCode(normalizeWardCode(w)) === true;
   const validCodes = wardsRaw.filter(isHcmCode).length;
   const invalidEntries = wardsRaw.filter((w) => typeof w === 'string' && /^84_?VN/i.test(w.trim()) && !isHcmCode(w)).map(String);
   const hcmOnly = c[ZONE_HCM_ONLY_ENABLED_KEY] !== false;
   const activationBlockers: string[] = [];
-  if (validCodes === 0) activationBlockers.push(`"${ZONE_HCM_EXCLUDED_WARDS_KEY}" chưa có mã phường 84_VN79… hợp lệ (Bình Dương cũ, Bà Rịa - Vũng Tàu cũ). Nạp bằng scripts/hcm-excluded-wards.ts.`);
+  if (validCodes === 0) activationBlockers.push(`"${ZONE_HCM_EXCLUDED_WARDS_KEY}" chưa có mã phường 84_VN79…/84_VN129… hợp lệ (Bình Dương cũ, Bà Rịa - Vũng Tàu cũ). Nạp bằng scripts/hcm-excluded-wards.ts.`);
   if (!hcmOnly) activationBlockers.push(`"${ZONE_HCM_ONLY_ENABLED_KEY}" đang tắt: hàng rào Chỉ giao TP.HCM không chạy.`);
   if (c[ZONES_ENABLED_KEY] !== true) activationBlockers.push(`"${ZONES_ENABLED_KEY}" chưa bật: danh sách chung chưa ẩn gian hàng khu, món bật sẽ lộ ra danh sách/tìm kiếm.`);
   for (const z of zones) {

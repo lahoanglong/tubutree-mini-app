@@ -52,9 +52,13 @@ test.describe('Web khách: lọc đánh giá theo sao ở máy chủ', () => {
       if (call.query.get('hasVideo') === 'true') return { ...SUMMARY, items: [OLD_VIDEO], nextCursor: null };
       return { ...SUMMARY, items: NEWEST, nextCursor: 'c-moi99' };
     });
+    const reviewCalls = () => api.callsTo('GET', `/products/${p!.slug}/reviews`).length;
+    const before = reviewCalls();
     await page.goto(`/san-pham/${p!.slug}`);
 
     const section = page.locator('[data-section="pdp-reviews"]');
+    // Khối đánh giá bị dựng lại ~3 lần ở ~300ms đầu (HTML dựng sẵn, khung chờ của chunk lười, khối thật); khung chờ không gọi API nên lời gọi danh sách MỚI là dấu khối thật đã gắn, cuộn sau đó.
+    await expect.poll(reviewCalls, { timeout: 30_000 }).toBeGreaterThan(before);
     await section.scrollIntoViewIfNeeded();
     await expect(section.getByRole('heading', { name: 'Đánh giá (128)' })).toBeVisible({ timeout: 15_000 });
     await expect(section.getByText('Nhận xét moi0')).toBeVisible();
@@ -109,9 +113,13 @@ test.describe('Web khách: lọc đánh giá theo sao ở máy chủ', () => {
       if (cursor === 'c-t1-7') return { ...PAGED, items: SECOND, nextCursor: null };
       return { ...PAGED, items: FIRST, nextCursor: 'c-t1-7' };
     });
+    const reviewCalls = () => api.callsTo('GET', `/products/${p!.slug}/reviews`).length;
+    const before = reviewCalls();
     await page.goto(`/san-pham/${p!.slug}`);
 
     const section = page.locator('[data-section="pdp-reviews"]');
+    // Khối đánh giá bị dựng lại ~3 lần ở ~300ms đầu (HTML dựng sẵn, khung chờ của chunk lười, khối thật); khung chờ không gọi API nên lời gọi danh sách MỚI là dấu khối thật đã gắn, cuộn sau đó.
+    await expect.poll(reviewCalls, { timeout: 30_000 }).toBeGreaterThan(before);
     await section.scrollIntoViewIfNeeded();
     await expect(section.getByText('Nhận xét t1-0')).toBeVisible({ timeout: 15_000 });
     const rows = section.locator('li').filter({ hasText: /Nhận xét t\d-\d/ });

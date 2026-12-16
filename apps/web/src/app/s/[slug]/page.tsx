@@ -2,6 +2,10 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { Globe, MapPin, Phone } from 'lucide-react';
 import { sampleShareText } from '@tubutree/app-core/storefront-signup';
+import { getPublicConfig } from '@tubutree/app-core/api/config';
+import { zoneOfSlug, zoneTabsOf } from '@tubutree/app-core/zone-switcher';
+import { createServerHttp } from '@/lib/core-http-server';
+import { ZoneSwitcher } from '@/components/zones/zone-switcher';
 import { getReturnWindowDays, getStorefront } from '@/lib/api';
 import { ogBase, withBrand } from '@/lib/og';
 import { SITE_URL } from '@/lib/site';
@@ -55,6 +59,10 @@ export default async function StorefrontPage({
   const sf = await getStorefront(slug);
   if (!sf) notFound();
   const returnWindowDays = await getReturnWindowDays();
+  // Chỉ gian hàng thuộc một khu mới có thanh chuyển khu; cờ tắt thì cấu hình không trả thẻ khu và trang giữ nguyên.
+  const zoneConfig = await getPublicConfig(createServerHttp({ revalidate })).catch(() => undefined);
+  const zoneTabs = zoneTabsOf(zoneConfig);
+  const zoneKey = zoneOfSlug(zoneConfig, sf.slug);
 
   // Chỉ gian hàng tự giao mới gửi hàng từ kho riêng; gian hàng CTV/nhãn hàng bán hàng kho Tubu, địa chỉ cũ còn lưu không được
   // hiện như "kho xuất hàng" (SELLER-8). Vì vậy kho không đi xuống thân trang client: chỉ khối dựng sẵn bên dưới mới có chữ kho.
@@ -127,6 +135,8 @@ export default async function StorefrontPage({
     <main data-page-bleed className={`${PAGE_WIDE} py-6 max-md:px-0 max-md:py-0 md:py-8 max-md:pb-[calc(90px+var(--safe-bottom))]`}>
       {/* Ghi nhớ gian hàng để đơn đặt sau đó còn ghi nhận hoa hồng CTV + áp combo của gian hàng. */}
       <StorefrontTracker slug={sf.slug} type={sf.type ?? undefined} referralCode={sf.referralCode} />
+
+      {zoneKey !== 'main' && <ZoneSwitcher tabs={zoneTabs} current={zoneKey} />}
 
       <StorefrontBody
         storefront={{

@@ -246,3 +246,15 @@ describe('vòng 4 (Opus): nhãn có chữ số không được hưởng miễn T
     for (const t of ['Cam on shop.Me minh thich lam', 'tuoi xong.To lam roi', 'Cam on Shop.Me ban']) expect([t, prep(t).hold]).toEqual([t, null]);
   });
 });
+
+describe('chữ rác → hold "spam"', () => {
+  it.each(['Haaaaaaaaaa quá', 'mua mua mua mua mua mua ngay', 'BÀI NÀY RẤT TỐT AI CŨNG NÊN ĐỌC NGAY'])('%s', (t) => {
+    expect(prepareCommentBody(t).hold).toBe('spam');
+  });
+  it('bình luận thường và viết hoa ngắn không bị giữ', () => {
+    for (const t of ['Cảm ơn bài viết, rất hữu ích!', 'OK nhé', 'Mình dùng thử rồi, hiệu quả thật sự.']) expect(prepareCommentBody(t).hold).toBeNull();
+  });
+  it('từ cấm và link vẫn đứng trước', () => {
+    expect(prepareCommentBody('xem http://evil.example/x aaaaaaaaaa').hold).toBe('link');
+  });
+});

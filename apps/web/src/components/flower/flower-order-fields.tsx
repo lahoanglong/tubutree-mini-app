@@ -41,10 +41,11 @@ export function FlowerOrderFields({ mode = 'draft', initial, onInput, showErrors
   const [date, setDate] = useState(initial?.deliveryDate ?? '');
   const [slot, setSlot] = useState(initial?.deliverySlot ?? '');
   const [photo, setPhoto] = useState(initial?.photoBeforeDelivery === true);
+  const [hideSender, setHideSender] = useState(initial?.hideSender === true);
   const [submitErrors, setErrors] = useState<Partial<Record<FlowerOrderField, string>>>({});
   const [saved, setSaved] = useState(false);
   const checkout = mode === 'checkout';
-  const input: FlowerOrderInput = { cardMessage: card, recipientName: name, recipientPhone: phone, deliverySlot: slot, deliveryDate: date, photoBeforeDelivery: photo };
+  const input: FlowerOrderInput = { cardMessage: card, recipientName: name, recipientPhone: phone, deliverySlot: slot, deliveryDate: date, photoBeforeDelivery: photo, hideSender };
   const live = validateFlowerOrder(input);
   const errors = checkout ? (showErrors && !live.ok ? live.errors : {}) : submitErrors;
   // Báo cha sau mỗi lần vẽ có đổi ô; cha so sánh giá trị nên không lặp vô hạn.
@@ -58,7 +59,7 @@ export function FlowerOrderFields({ mode = 'draft', initial, onInput, showErrors
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const r = validateFlowerOrder({ cardMessage: card, recipientName: name, recipientPhone: phone, deliverySlot: slot, deliveryDate: date, photoBeforeDelivery: photo });
+    const r = validateFlowerOrder({ cardMessage: card, recipientName: name, recipientPhone: phone, deliverySlot: slot, deliveryDate: date, photoBeforeDelivery: photo, hideSender });
     if (!r.ok) {
       setErrors(r.errors);
       setSaved(false);
@@ -139,6 +140,10 @@ export function FlowerOrderFields({ mode = 'draft', initial, onInput, showErrors
       <label className="fz-check">
         <input type="checkbox" checked={photo} onChange={(e) => { setPhoto(e.target.checked); setSaved(false); report({ photoBeforeDelivery: e.target.checked }); }} />
         <span>Gửi ảnh bó hoa thực tế cho tôi duyệt trước khi giao</span>
+      </label>
+      <label className="fz-check">
+        <input type="checkbox" checked={hideSender} onChange={(e) => { setHideSender(e.target.checked); setSaved(false); report({ hideSender: e.target.checked }); }} />
+        <span>Ẩn tên tôi: không ghi tên người tặng trên thiệp và khi giao</span>
       </label>
 
       {!checkout && <button type="submit" className="fz-submit">Lưu thông tin giao hoa</button>}

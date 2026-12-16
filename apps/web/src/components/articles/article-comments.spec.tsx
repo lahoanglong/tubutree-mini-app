@@ -38,7 +38,7 @@ beforeEach(() => {
   m.fetchComments.mockReset().mockResolvedValue(page([comment()]));
   m.fetchMyLikes.mockReset().mockResolvedValue({ liked: [], own: [] });
   m.postComment.mockReset().mockResolvedValue({ id: 'n1', status: 'PUBLISHED' });
-  m.setCommentLike.mockReset().mockResolvedValue({ liked: true, count: 3 });
+  m.setCommentLike.mockReset().mockResolvedValue({ liked: true, count: 3, kind: 'like' });
   m.reportComment.mockReset().mockResolvedValue({ ok: true });
   m.deleteComment.mockReset().mockResolvedValue({ ok: true });
 });
@@ -83,7 +83,7 @@ describe('ArticleComments', () => {
     expect(r.container.textContent).toContain(C.pinned);
     const reply = r.container.querySelector('[data-testid="comment-reply"]');
     expect(reply!.textContent).toContain('Cảm ơn bạn');
-    expect(reply!.textContent).not.toContain(C.reply);
+    expect(reply!.textContent).toContain(C.reply);
   });
 
   it('khách chưa đăng nhập: có link đăng nhập quay lại đúng trang, không có ô viết, không có nút thích ghi', async () => {
@@ -158,17 +158,41 @@ describe('ArticleComments', () => {
     expect(m.postComment.mock.calls[0]![2]).toEqual({ body: 'Mình cũng thấy vậy', parentId: 'c1' });
   });
 
-  it('thích: gọi PUT, đã thích rồi thì bỏ thích', async () => {
+  it('thích: gọi PUT, bấm lại thì bỏ; số hiện theo loại cảm xúc', async () => {
+    m.fetchComments.mockResolvedValue(page([comment({ reactions: { like: 2 } })]));
     await mount();
-    click(r.container.querySelector('button[data-like="c1"]'));
+    const btn = () => r.container.querySelector('button[data-like="c1"]') as HTMLElement;
+    click(btn());
     await flush();
-    expect(m.setCommentLike).toHaveBeenCalledWith(expect.anything(), 'c1', true);
-    expect((r.container.querySelector('button[data-like="c1"]') as HTMLElement).getAttribute('aria-pressed')).toBe('true');
-    expect(r.container.querySelector('button[data-like="c1"]')!.textContent).toContain('3');
-    m.setCommentLike.mockResolvedValue({ liked: false, count: 2 });
-    click(r.container.querySelector('button[data-like="c1"]'));
+    expect(m.setCommentLike).toHaveBeenCalledWith(expect.anything(), 'c1', true, undefined);
+    expect(btn().getAttribute('aria-pressed')).toBe('true');
+    expect(btn().textContent).toContain('3');
+    m.setCommentLike.mockResolvedValue({ liked: false, count: 2, kind: null });
+    click(btn());
     await flush();
-    expect(m.setCommentLike).toHaveBeenLastCalledWith(expect.anything(), 'c1', false);
+    expect(m.setCommentLike).toHaveBeenLastCalledWith(expect.anything(), 'c1', false, undefined);
+    expect(btn().textContent).toContain('2');
+  });
+
+  it('chọn cảm xúc khác: gửi kind, đổi loại không cộng thêm vào loại cũ', async () => {
+    m.fetchComments.mockResolvedValue(page([comment({ reactions: { like: 2 } })]));
+    m.fetchMyLikes.mockResolvedValue({ liked: ['c1'], reactions: { c1: 'like' } });
+    await mount();
+    m.setCommentLike.mockResolvedValue({ liked: true, count: 2, kind: 'love' });
+    click(r.container.querySelector('button[data-react="c1:love"]'));
+    await flush();
+    expect(m.setCommentLike).toHaveBeenCalledWith(expect.anything(), 'c1', true, 'love');
+    expect(r.container.querySelector('button[data-react="c1:love"]')!.getAttribute('aria-pressed')).toBe('true');
+    expect(r.container.querySelector('button[data-react="c1:love"]')!.textContent).toContain('1');
+    const like = r.container.querySelector('button[data-like="c1"]')!;
+    expect(like.getAttribute('aria-pressed')).toBe('false');
+    expect(like.textContent).toContain('1');
+  });
+
+  it('khách chưa đăng nhập: nút cảm xúc khoá', async () => {
+    m.phase.value = 'guest';
+    await mount();
+    expect((r.container.querySelector('button[data-like="c1"]') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('thích lỗi: lời báo nằm ngay trong bình luận bị lỗi, không ở đầu khối (danh sách dài thì đầu khối ngoài tầm nhìn)', async () => {
@@ -201,7 +225,7 @@ describe('ArticleComments', () => {
     m.fetchComments.mockResolvedValue(page([comment(), comment({ id: 'c2', body: 'Bình luận hai' })]));
     m.postComment.mockResolvedValue({ id: 'n1', status: 'PENDING' });
     await mount();
-    click(r.container.querySelectorAll('[data-testid="comment"]')[1]!.querySelectorAll('button')[1] ?? null);
+    click(byText(r.container.querySelectorAll('[data-testid="comment"]')[1] as HTMLElement, 'button', C.reply));
     await flush();
     typeInto(r.container.querySelector('textarea[data-comment-composer="c2"]'), 'Mình đồng ý');
     await flush();
@@ -214,13 +238,48 @@ describe('ArticleComments', () => {
     expect(r.container.querySelectorAll('[role="status"]')).toHaveLength(1);
   });
 
+  it('máy chủ chưa trả reactions (lệch nhịp deploy): số 👍 lấy từ likeCount, không hiện 0', async () => {
+    m.fetchComments.mockResolvedValue(page([comment({ likeCount: 5, reactions: undefined })]));
+    await mount();
+    expect(r.container.querySelector('button[data-like="c1"]')!.textContent).toContain('5');
+  });
+
   it('bình luận đã thích từ trước hiện đã bấm', async () => {
     m.fetchMyLikes.mockResolvedValue({ liked: ['c1'] });
     await mount();
     expect((r.container.querySelector('button[data-like="c1"]') as HTMLElement).getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('đổi sắp xếp sang Nổi bật: tải lại với sort=top', async () => {
+  it('trả lời một trả lời: nối vào bình luận gốc, kèm @tên', async () => {
+    m.fetchComments.mockResolvedValue(page([comment({ replies: [comment({ id: 'r1', author: 'Lan P.', body: 'Mình cũng vậy' })] })]));
+    await mount();
+    const replyBtns = Array.from(r.container.querySelectorAll('button')).filter((b) => b.textContent === C.reply);
+    expect(replyBtns).toHaveLength(2);
+    click(replyBtns[1]!);
+    await flush();
+    const box = r.container.querySelector('textarea[data-comment-composer="c1"]') as HTMLTextAreaElement;
+    expect(box.value).toBe('@Lan P. ');
+    typeInto(box, '@Lan P. Cảm ơn bạn');
+    await flush();
+    click(byText(r.container, 'button', C.replySubmit));
+    await flush();
+    expect(m.postComment.mock.calls[0]![2]).toEqual({ body: '@Lan P. Cảm ơn bạn', parentId: 'c1' });
+  });
+
+  it('nhiều trả lời: hiện 2 đầu, "Xem thêm" mở hết, "Ẩn bớt" gập lại', async () => {
+    const replies = [1, 2, 3, 4].map((i) => comment({ id: `r${i}`, body: `Trả lời ${i}` }));
+    m.fetchComments.mockResolvedValue(page([comment({ replies })]));
+    await mount();
+    expect(r.container.querySelectorAll('[data-testid="comment-reply"]')).toHaveLength(2);
+    click(byText(r.container, 'button', C.moreReplies(2)));
+    await flush();
+    expect(r.container.querySelectorAll('[data-testid="comment-reply"]')).toHaveLength(4);
+    click(byText(r.container, 'button', C.hideReplies));
+    await flush();
+    expect(r.container.querySelectorAll('[data-testid="comment-reply"]')).toHaveLength(2);
+  });
+
+  it('đổi sắp xếp sang Hay nhất: tải lại với sort=top', async () => {
     m.fetchComments.mockResolvedValue(page([comment(), comment({ id: 'c2' })]));
     await mount();
     click(byText(r.container, 'button', C.sortTop));

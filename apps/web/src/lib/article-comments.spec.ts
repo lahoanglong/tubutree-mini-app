@@ -74,6 +74,8 @@ describe('ghi', () => {
     await setCommentLike(http({ put, delete: del }), 'c1', false);
     expect(put).toHaveBeenCalledWith('/articles/comments/c1/like');
     expect(del).toHaveBeenCalledWith('/articles/comments/c1/like');
+    await setCommentLike(http({ put, delete: del }), 'c1', true, 'love');
+    expect(put).toHaveBeenLastCalledWith('/articles/comments/c1/like', { kind: 'love' });
   });
   it('report gửi lý do', async () => {
     const post = vi.fn().mockResolvedValue({ ok: true });

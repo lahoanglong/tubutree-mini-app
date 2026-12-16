@@ -33,8 +33,11 @@ function mockLoggedIn(api: MockApi, slug: string): void {
 }
 
 const section = (page: import('@playwright/test').Page) => page.locator('[data-section="pdp-reviews"]');
-async function openReviews(page: import('@playwright/test').Page, slug: string) {
+async function openReviews(page: import('@playwright/test').Page, api: MockApi, slug: string) {
+  const before = api.callsTo('GET', `/products/${slug}/reviews`).length;
   await page.goto(`/san-pham/${slug}`);
+  // Khối đánh giá bị dựng lại nhiều lần ở ~300ms đầu (HTML dựng sẵn, khung chờ của chunk lười, rồi khối thật); khung chờ không gọi API, nên lời gọi danh sách MỚI sau lần tải này là dấu khối thật đã gắn (đếm từ mốc trước goto vì spec mở lại trang nhiều lần).
+  await expect.poll(() => api.callsTo('GET', `/products/${slug}/reviews`).length, { timeout: 30_000 }).toBeGreaterThan(before);
   await section(page).scrollIntoViewIfNeeded();
   await expect(section(page).getByText(R_OTHER.comment)).toBeVisible({ timeout: 30_000 });
 }
@@ -44,7 +47,7 @@ test.describe('Web khách: Hữu ích + trả lời của shop (W208)', () => {
     const p = await firstProduct(request);
     test.skip(!p, 'DB e2e chưa có sản phẩm nào');
     mockPdp(api, p!, false);
-    await openReviews(page, p!.slug);
+    await openReviews(page, api, p!.slug);
     await expect(section(page).getByTestId('review-helpful')).toHaveCount(0);
     await expect(section(page).getByTestId('review-shop-reply')).toHaveCount(0);
   });
@@ -61,7 +64,7 @@ test.describe('Web khách: Hữu ích + trả lời của shop (W208)', () => {
     await seedSession(page);
     for (const w of [320, 360, 375, 393]) {
       await page.setViewportSize({ width: w, height: 800 });
-      await openReviews(page, p!.slug);
+      await openReviews(page, api, p!.slug);
       const btn = section(page).getByTestId('review-helpful').first();
       await expect(btn).toHaveText('Hữu ích · 3');
       expect((await btn.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
@@ -84,7 +87,7 @@ test.describe('Web khách: Hữu ích + trả lời của shop (W208)', () => {
     mockPdp(api, p!);
     api.get(`/products/${p!.slug}/reviews/helpful-mine`, { ids: ['r1'] });
     await seedSession(page);
-    await openReviews(page, p!.slug);
+    await openReviews(page, api, p!.slug);
     await expect(section(page).getByTestId('review-helpful').first()).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -96,7 +99,7 @@ test.describe('Web khách: Hữu ích + trả lời của shop (W208)', () => {
     api.get(`/products/${p!.slug}/reviews/helpful-mine`, { ids: [] });
     api.post('/reviews/r1/helpful', reply(429, { message: 'Too many' }));
     await seedSession(page);
-    await openReviews(page, p!.slug);
+    await openReviews(page, api, p!.slug);
     const btn = section(page).getByTestId('review-helpful').first();
     await btn.click();
     await expect(section(page).getByText('Bạn bấm nhanh quá, đợi một chút nhé.')).toBeVisible();
@@ -110,7 +113,7 @@ test.describe('Web khách: Hữu ích + trả lời của shop (W208)', () => {
     mockPdp(api, p!);
     let posted = false;
     api.post('/reviews/r1/helpful', () => ((posted = true), { helpful: true, count: 4 }));
-    await openReviews(page, p!.slug);
+    await openReviews(page, api, p!.slug);
     await section(page).getByTestId('review-helpful').first().click();
     await expect(page).toHaveURL(/dang-nhap|login/, { timeout: 15_000 });
     expect(posted).toBe(false);
@@ -120,7 +123,7 @@ test.describe('Web khách: Hữu ích + trả lời của shop (W208)', () => {
     const p = await firstProduct(request);
     test.skip(!p, 'DB e2e chưa có sản phẩm nào');
     mockPdp(api, p!);
-    await openReviews(page, p!.slug);
+    await openReviews(page, api, p!.slug);
     const block = section(page).getByTestId('review-shop-reply');
     await expect(block).toHaveCount(1);
     await expect(block).toContainText('Tubu Tree');

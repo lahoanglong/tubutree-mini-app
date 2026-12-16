@@ -24,10 +24,12 @@ import {
   COMMENT_PAGE_DEFAULT,
   COMMENT_PAGE_MAX,
   COMMENT_PINNED_MAX,
+  COMMENT_REACTIONS,
   COMMENT_REPLIES_MAX,
   COMMENT_REPORT_AUTO_HOLD,
   COMMENT_REPORT_REASONS,
   type CommentAdminAction,
+  type CommentReaction,
   type CommentSort,
 } from './article-comments.constants';
 
@@ -47,6 +49,8 @@ export interface PublicComment {
   isPinned: boolean;
   /** Chỉ hai giá trị cố định, do máy chủ tính: 'team' (nhân viên/quản trị) và 'purchased' (có đơn đã giao, khi cờ bật). */
   badges: CommentBadge[];
+  /** Số cảm xúc theo loại (chỉ loại có người chọn). `likeCount` là tổng. */
+  reactions: Record<string, number>;
   replies: PublicComment[];
 }
 
@@ -74,7 +78,7 @@ interface CommentRow {
   replies?: CommentRow[];
 }
 
-const toPublic = (r: CommentRow, buyers: ReadonlySet<string>): PublicComment => {
+const toPublic = (r: CommentRow, buyers: ReadonlySet<string>, reactions: ReadonlyMap<string, Record<string, number>> = new Map()): PublicComment => {
   const anonymized = r.user.fullName === ANONYMIZED_NAME;
   return {
   id: r.id,
@@ -84,7 +88,8 @@ const toPublic = (r: CommentRow, buyers: ReadonlySet<string>): PublicComment => 
   likeCount: r.likeCount,
   isPinned: r.isPinned,
   badges: anonymized ? [] : [...(r.user.role === 'STAFF' || r.user.role === 'ADMIN' ? (['team'] as const) : []), ...(buyers.has(r.userId) ? (['purchased'] as const) : [])],
-  replies: (r.replies ?? []).map((x) => toPublic(x, buyers)),
+  reactions: reactions.get(r.id) ?? {},
+  replies: (r.replies ?? []).map((x) => toPublic(x, buyers, reactions)),
   };
 };
 
@@ -152,7 +157,13 @@ export class ArticleCommentsService {
     ]);
     const typed = rows as unknown as CommentRow[];
     const buyers = await this.buyersAmong(typed.flatMap((r) => [r.userId, ...(r.replies ?? []).map((x) => x.userId)]));
-    return { total, topTotal, page, limit, items: typed.map((r) => toPublic(r, buyers)) };
+    const ids = typed.flatMap((c) => [c.id, ...(c.replies ?? []).map((x) => x.id)]);
+    const grouped = ids.length
+      ? await this.prisma.articleCommentLike.groupBy({ by: ['commentId', 'kind'], where: { commentId: { in: ids } }, _count: { _all: true }, orderBy: [{ commentId: 'asc' }, { kind: 'asc' }] })
+      : [];
+    const reactions = new Map<string, Record<string, number>>();
+    for (const g of grouped) reactions.set(g.commentId, { ...(reactions.get(g.commentId) ?? {}), [g.kind]: (g._count as { _all: number })._all });
+    return { total, topTotal, page, limit, items: typed.map((r) => toPublic(r, buyers, reactions)) };
   }
 
   /** Khách có ít nhất một đơn đã giao, trong MỘT truy vấn cho cả trang. Cờ tắt hoặc trang rỗng: không đụng bảng đơn. */
@@ -236,29 +247,35 @@ export class ArticleCommentsService {
     return c;
   }
 
-  async setLike(userId: string, commentId: string, on: boolean): Promise<{ liked: boolean; count: number }> {
+  async setLike(userId: string, commentId: string, on: boolean, kind: CommentReaction = 'like'): Promise<{ liked: boolean; count: number; kind: CommentReaction | null }> {
+    if (!(COMMENT_REACTIONS as readonly string[]).includes(kind)) throw new BadRequestException('Cảm xúc không hợp lệ.');
     await this.assertEnabled();
     return this.prisma.$transaction(async (tx) => {
       await this.assertCanWrite(tx, userId);
       await this.lockActor(tx, userId);
       const c = await this.lockVisible(tx, commentId);
       if (c.userId === userId) throw new ForbiddenException('Bạn không thích bình luận của chính mình được.');
-      const existing = await tx.articleCommentLike.findUnique({ where: { commentId_userId: { commentId, userId } }, select: { id: true } });
+      const existing = await tx.articleCommentLike.findUnique({ where: { commentId_userId: { commentId, userId } }, select: { id: true, kind: true } });
       if (on && !existing) {
         const since = new Date(Date.now() - 24 * 3_600_000);
         if ((await tx.articleCommentLike.count({ where: { userId, createdAt: { gte: since } } })) >= COMMENT_LIKE_DAILY_MAX) {
           throw new HttpException('Bạn bấm nhanh quá, đợi một chút nhé.', HttpStatus.TOO_MANY_REQUESTS);
         }
-        await tx.articleCommentLike.create({ data: { commentId, userId } });
+        await tx.articleCommentLike.create({ data: { commentId, userId, kind } });
         const updated = await tx.articleComment.update({ where: { id: commentId }, data: { likeCount: c.likeCount + 1 }, select: { likeCount: true } });
-        return { liked: true, count: updated.likeCount };
+        return { liked: true, count: updated.likeCount, kind };
+      }
+      if (on && existing && (existing.kind ?? 'like') !== kind) {
+        // Đổi cảm xúc: tổng không đổi (vẫn một người một lượt).
+        await tx.articleCommentLike.update({ where: { id: existing.id }, data: { kind } });
+        return { liked: true, count: c.likeCount, kind };
       }
       if (!on && existing) {
         await tx.articleCommentLike.delete({ where: { id: existing.id } });
         const updated = await tx.articleComment.update({ where: { id: commentId }, data: { likeCount: Math.max(0, c.likeCount - 1) }, select: { likeCount: true } });
-        return { liked: false, count: updated.likeCount };
+        return { liked: false, count: updated.likeCount, kind: null };
       }
-      return { liked: on, count: c.likeCount };
+      return { liked: on, count: c.likeCount, kind: on ? kind : null };
     });
   }
 
@@ -306,14 +323,14 @@ export class ArticleCommentsService {
     });
   }
 
-  /** Những bình luận của bài mà khách đã thích, và bình luận đang hiện của chính khách (web hiện nút Xoá). Riêng cho từng khách nên KHÔNG nằm trong danh sách công khai dùng chung. */
-  async mine(userId: string, slug: string): Promise<{ liked: string[]; own: string[] }> {
+  /** Những bình luận của bài mà khách đã thích (kèm loại cảm xúc), và bình luận đang hiện của chính khách (web hiện nút Xoá). Riêng cho từng khách nên KHÔNG nằm trong danh sách công khai dùng chung. */
+  async mine(userId: string, slug: string): Promise<{ liked: string[]; reactions: Record<string, string>; own: string[] }> {
     await this.assertEnabled();
     const [rows, own] = await Promise.all([
-      this.prisma.articleCommentLike.findMany({ where: { userId, comment: { article: { slug } } }, select: { commentId: true }, take: 500 }),
+      this.prisma.articleCommentLike.findMany({ where: { userId, comment: { article: { slug } } }, select: { commentId: true, kind: true }, take: 500 }),
       this.prisma.articleComment.findMany({ where: { userId, article: { slug }, status: 'PUBLISHED' }, select: { id: true }, take: 500 }),
     ]);
-    return { liked: rows.map((r) => r.commentId), own: own.map((r) => r.id) };
+    return { liked: rows.map((r) => r.commentId), reactions: Object.fromEntries(rows.map((r) => [r.commentId, r.kind ?? 'like'])), own: own.map((r) => r.id) };
   }
 
   // ----- Quản trị (không phụ thuộc cờ) -----

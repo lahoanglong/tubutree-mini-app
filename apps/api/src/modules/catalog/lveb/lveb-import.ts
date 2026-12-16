@@ -1,5 +1,5 @@
 import { safeErrorText } from '../../../common/prisma-log-safe';
-import { FLOWER_PRODUCT_SLUG_PREFIX } from '@tubutree/shared-types';
+import { FLOWER_PRODUCT_SLUG_PREFIX, flowerOccasionTags } from '@tubutree/shared-types';
 import {
   LVEB_ORIGIN,
   occasionsForCollections,
@@ -131,7 +131,7 @@ export function planLvebProducts(products: LvebCrawlResult['products']): { items
       basePrice: p.priceVnd,
       description: p.description || p.name,
       images: p.images,
-      tags: [...new Set([...p.categoryPath, ...occasions])],
+      tags: [...new Set([...p.categoryPath, ...occasions, ...flowerOccasionTags(occasions, p.name)])],
       sourceUrl: p.url,
       fulfillmentPartner: 'LAVIEESTBELLE',
     });

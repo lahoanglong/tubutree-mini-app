@@ -18,7 +18,7 @@ Kiểm ngày 12/12/2026 bằng dry-run trên `apps/api/scripts/pilot-pack/pilot-
 | 10 món Hoa: tên, giá lẻ B2C, mô tả, tồn | Đủ 10/10 trong bản nháp. Giá, tồn là số giả định, chưa duyệt | Chủ La Vie Est Belle xác nhận |
 | Ảnh thật | THIẾU cả 20/20 món: còn ảnh giữ chỗ `example.com`. Script từ chối `--apply` cho tới khi thay | Hai chủ gửi ảnh, ops tải lên https |
 | Chữ "sỉ" trong tên/mô tả | Không còn | Ops |
-| `zones.hcm_excluded_wards` | Chưa nạp trên PROD (cổng chặn bật khu khi rỗng) | Chủ đưa mã phường 84_VN79…, ops nạp bằng `hcm-excluded-wards.ts` |
+| `zones.hcm_excluded_wards` | Chưa nạp trên PROD (cổng chặn bật khu khi rỗng) | Ops suy danh sách bằng `hcm-wards-derive.ts` (chỉ đọc Pancake, cần khoá Pancake) hoặc chủ đưa mã 84_VN79…; nạp bằng `hcm-excluded-wards.ts` kèm `--catalog` (mục 1, bước 1) |
 | `zones.cutoff_time` (Thực phẩm) | ĐÃ CHỐT 21:00 (chủ chốt 13/12). Nạp bằng `--cutoff=21:00` ở bước B | Ops |
 | Chữ pháp lý, điều khoản hàng tươi | Chủ duyệt chữ trước khi mở | Chủ |
 
@@ -28,7 +28,7 @@ Chỉ đi tiếp khi ảnh thật và danh sách phường đều xong (giờ ch
 
 Chạy từ `apps/api`:
 
-1. Nạp phường loại: `npx tsx scripts/hcm-excluded-wards.ts --file=<tệp phường> --out=/tmp/wards.json` (dry-run), rồi thêm `--apply --confirm-db=<nhãn>`.
+1. Nạp phường loại. Có khoá Pancake thì suy danh sách trước (chỉ đọc Pancake, không đụng DB; có blocker thì không ghi `phuong-loai.json`, xem `bao-cao.txt`): `npx tsx scripts/hcm-wards-derive.ts --out-dir=/tmp/hcm-wards`. Rồi nạp: `npx tsx scripts/hcm-excluded-wards.ts --file=/tmp/hcm-wards/phuong-loai.json --catalog=/tmp/hcm-wards/danh-muc.json --out=/tmp/wards.json` (dry-run; vẫn ĐỌC cấu hình trong DB nên cần `DATABASE_URL` của DB thử), rồi thêm `--apply --confirm-db=<nhãn>`. Thiếu `--catalog` thì `--apply` bị từ chối (mã phải đối chiếu được với danh mục phường). Chủ tự đưa danh sách thì dùng tệp của chủ ở `--file=` và xuất danh mục từ Pancake cho `--catalog=`.
 2. Tạo gian hàng và món (món TẮT, gian hàng chưa công khai): `npx tsx scripts/storefront-pilot-seed.ts --zone=food --items=<tệp 10 món>` (dry-run), rồi `--apply --confirm-db=<nhãn>`. Làm tương tự với `--zone=flower`.
 3. Khai `zones.enabled` = true và `catalog.zone_storefronts` = `{"food":"<id>","flower":"<id>"}`. Cờ công khai `zones.food_enabled` và `zones.flower_enabled` vẫn TẮT. Rồi kích hoạt món: `--apply --activate --confirm-db=<nhãn>`. Lệnh này từ chối nếu hai khoá trên chưa khai.
 4. Bật "Chế độ thử nghiệm nội bộ" (`zones.internal_preview_enabled`) ở Admin: chỉ tài khoản trong `zones.internal_preview_user_ids` thấy khu. Đặt thử một đơn Thực phẩm, một đơn Hoa, một giỏ trộn theo kịch bản trong `apps/api/scripts/pilot-pack/README.md`.

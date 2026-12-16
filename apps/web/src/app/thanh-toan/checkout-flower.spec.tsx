@@ -180,7 +180,7 @@ describe('/thanh-toan — đơn hoa', () => {
     await flush(2);
     const body = await place(c);
     expect(body.flower).toEqual({
-      cardMessage: 'Chúc mừng sinh nhật mẹ', recipientName: 'Lan', recipientPhone: '0912345678', deliverySlot: '10:00-12:00', deliveryDate: tomorrow(), photoBeforeDelivery: true,
+      cardMessage: 'Chúc mừng sinh nhật mẹ', recipientName: 'Lan', recipientPhone: '0912345678', deliverySlot: '10:00-12:00', deliveryDate: tomorrow(), photoBeforeDelivery: true, hideSender: false,
     });
   });
 
