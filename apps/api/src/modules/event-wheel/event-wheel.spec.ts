@@ -279,6 +279,13 @@ describe('Admin: số suất quà hiện vật không vượt tồn kho', () => 
     await expect(svc.savePrize('e1', { ...dto(5), id: 'p1' })).rejects.toThrow('đã có 6 quà trúng chưa giao');
   });
 
+  it('thiếu hàng vẫn tắt được giải hoặc đặt trọng số 0', async () => {
+    const off = make(0, 2);
+    await expect(off.svc.savePrize('e1', { ...dto(5), id: 'p1', isActive: false })).resolves.not.toThrow();
+    const zero = make(0, 2);
+    await expect(zero.svc.savePrize('e1', { ...dto(5), id: 'p1', weight: 0 })).resolves.not.toThrow();
+  });
+
   it('suất vừa tồn kho: lưu được; sửa giải đã phát bớt thì chỉ tính phần còn lại', async () => {
     const ok = make(10, 0);
     await expect(ok.svc.savePrize('e1', dto(10))).resolves.not.toThrow();

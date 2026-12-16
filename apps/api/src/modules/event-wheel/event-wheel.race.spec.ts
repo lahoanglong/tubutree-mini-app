@@ -383,6 +383,12 @@ describe('Bấm "Nhận quà ngay" khi món quà hết hàng', () => {
     expect(w.claims[0].status).toBe('AVAILABLE');
   });
 
+  it('quà đã hết hạn: báo quà không còn nhận được, không hứa giữ trong túi', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U, stock: 0 });
+    w.claims.push({ id: 'c1', userId: 'u1', variationId: 'v1', status: 'AVAILABLE', orderId: null, expiresAt: new Date(Date.now() - 1) });
+    await expect(w.svc.setInCart('u1', 'c1', true)).rejects.toMatchObject({ message: 'Món quà này không còn nhận được.' });
+  });
+
   it('còn hàng: vào giỏ như cũ', async () => {
     const w = world({ prizes: [{ type: 'POINTS' }], users: U, stock: 3 });
     w.claims.push({ id: 'c1', userId: 'u1', variationId: 'v1', status: 'AVAILABLE', orderId: null, expiresAt: new Date(Date.now() + 60_000) });

@@ -246,7 +246,9 @@ export class EventWheelAdminService {
         }),
       ]);
       const open = dto.totalQuota - (existing?.claimedCount ?? 0);
-      if (open + held > v.stock)
+      // Tắt giải hoặc trọng số 0 luôn được: thiếu hàng thì admin phải tắt được giải đang phát.
+      const keepsHanding = (dto.isActive ?? true) && dto.weight > 0;
+      if (keepsHanding && open + held > v.stock)
         throw new BadRequestException(
           `Số suất (${dto.totalQuota}) vượt tồn kho: kho còn ${v.stock}, đã có ${held} quà trúng chưa giao. Giảm số suất hoặc nhập thêm hàng trước.`,
         );

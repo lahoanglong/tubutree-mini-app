@@ -703,7 +703,7 @@ export class EventWheelService {
         return;
       }
       const claim = await tx.seasonalEventGiftClaim.findFirst({
-        where: { id: claimId, userId, status: { in: ['AVAILABLE', 'IN_CART'] } },
+        where: { id: claimId, userId, status: { in: ['AVAILABLE', 'IN_CART'] }, expiresAt: { gt: new Date() } },
         select: { variationId: true },
       });
       if (claim) {
