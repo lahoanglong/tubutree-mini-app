@@ -392,6 +392,37 @@ function zalopayChecks(env: Env): CheckResult[] {
   return [pass(G_ZALOPAY, 'env.zalopay', title, 'khoá đã đặt, endpoint không phải sandbox')];
 }
 
+const MIN_CHECKOUT_KEY_LENGTH = 16;
+
+/**
+ * Checkout SDK Zalo (Mini App Pro): cổng chỉ bật khi có cả ZALO_CHECKOUT_PRIVATE_KEY và ZALO_MINIAPP_ID (ZaloCheckoutService.configured).
+ * Thiếu khoá thì Mini App ẩn "Thanh toán qua Zalo" và Zalo không duyệt bản gửi. Chữ ký callback chỉ kiểm được khi Zalo gọi thật, nên ở đây chỉ nhắc URL cần điền.
+ */
+function zaloCheckoutChecks(env: Env): CheckResult[] {
+  const title = 'Checkout SDK Zalo (Private Key)';
+  const id = 'env.zalo.checkout';
+  const callback = 'Callback URL ở Mini App Portal > Thanh toán: https://<api-host>/api/webhooks/zalo-checkout (xem docs/runbooks/zalo-checkout-pro-activation.md).';
+  const key = envValue(env, 'ZALO_CHECKOUT_PRIVATE_KEY');
+  if (!key) {
+    return [
+      warn(
+        G_ZALO,
+        id,
+        title,
+        'ZALO_CHECKOUT_PRIVATE_KEY chưa đặt: cổng Checkout SDK tắt, callback trả "not configured", Mini App ẩn thanh toán qua Zalo',
+        `Zalo chặn duyệt Mini App Pro khi chưa tích hợp thanh toán. Lấy Private Key ở Mini App Portal > Checkout SDK, đặt vào .env rồi tạo lại container api. ${callback}`,
+      ),
+    ];
+  }
+  if (!envValue(env, 'ZALO_MINIAPP_ID')) {
+    return [fail(G_ZALO, id, title, `ZALO_CHECKOUT_PRIVATE_KEY ${describeSecret(key)} nhưng thiếu ZALO_MINIAPP_ID nên cổng vẫn tắt`, 'Đặt ZALO_MINIAPP_ID là ID Mini App (appId ký get-status và callback).')];
+  }
+  if (key.length < MIN_CHECKOUT_KEY_LENGTH) {
+    return [fail(G_ZALO, id, title, `ZALO_CHECKOUT_PRIVATE_KEY ${describeSecret(key)} (cần từ ${MIN_CHECKOUT_KEY_LENGTH} ký tự)`, `Dán lại nguyên Private Key từ Mini App Portal, không cắt, không thêm dấu nháy. ${callback}`)];
+  }
+  return [pass(G_ZALO, id, title, `ZALO_CHECKOUT_PRIVATE_KEY ${describeSecret(key)}; ${callback}`)];
+}
+
 /** Bằng `appId` trong apps/miniapp/app-config.json (spec so khớp); image api không có apps/miniapp nên phải có hằng số. */
 export const PRODUCTION_MINIAPP_ID = '2070857098114207963';
 
@@ -441,6 +472,7 @@ function zaloChecks(env: Env): CheckResult[] {
   } else {
     out.push(pass(G_ZALO, 'env.zalo.oa', zns, 'token truy cập, refresh và OA ID đã đặt'));
   }
+  out.push(...zaloCheckoutChecks(env));
   out.push(zaloOaWebhookRow(env));
   out.push(
     zaloOpenApiKeyRow(env),
