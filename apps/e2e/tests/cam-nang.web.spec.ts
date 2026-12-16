@@ -197,6 +197,7 @@ test.describe('Cẩm nang trên web', () => {
   });
 
   test('chủ đề lạ và bài lạ: 404, trang "không tìm thấy" có lối về Cẩm nang và noindex', async ({ page, api, request, baseURL }) => {
+    test.setTimeout(60_000);
     allowShell(api);
     for (const url of ['/cam-nang/bai-khong-ton-tai', '/cam-nang/chu-de/khong-co']) {
       const res = await request.get(`${baseURL}${url}`);
@@ -205,9 +206,11 @@ test.describe('Cẩm nang trên web', () => {
     }
     await page.goto('/cam-nang/bai-khong-ton-tai');
     await expect(page.getByText(NO_CAM_NANG)).toBeVisible();
-    await page.getByRole('button', { name: 'Về Cẩm nang' }).click();
-    // `next dev` dịch /cam-nang lần đầu lúc bấm, quá 5 giây mặc định của expect.
-    await expect(page).toHaveURL(/\/cam-nang$/, { timeout: 30_000 });
+    // Nút chỉ chạy sau khi React gắn xong (`next dev` gắn chậm): bấm trước đó không làm gì, nên bấm lại tới khi sang được /cam-nang.
+    await expect(async () => {
+      await page.getByRole('button', { name: 'Về Cẩm nang' }).click({ timeout: 2000 });
+      await expect(page).toHaveURL(/\/cam-nang$/, { timeout: 3000 });
+    }).toPass({ timeout: 40_000 });
     await expect(page.getByTestId('article-card').first()).toBeVisible();
   });
 
