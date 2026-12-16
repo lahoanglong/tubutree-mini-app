@@ -1572,7 +1572,7 @@
   color: var(--color-text-price-deal);
 }
 .tubu-fbt-ship {
-  margin: calc(-1 * var(--p-space-1)) 0 var(--p-space-3);
+  margin: 0 0 8px;
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-lh);
   font-weight: 600;

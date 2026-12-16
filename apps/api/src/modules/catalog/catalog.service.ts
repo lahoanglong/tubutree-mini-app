@@ -1221,8 +1221,14 @@ export class CatalogService {
     const [current] = await this.cardsByIds([product.id]);
     // Hàng gian hàng tự giao không cộng vào ngưỡng miễn phí giao của Tubu và đi kiện riêng: không bù.
     if (current?.fulfiller?.kind !== 'TUBU') return [];
+    const zone = zoneExclusionWhere(await this.zoneExcluded());
     const rows = await this.prisma.product.findMany({
-      where: await this.withoutClosedZones(channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, categoryIds: { hasSome: product.categoryIds }, id: { notIn: [product.id, ...taken] } })),
+      where: {
+        AND: [
+          await this.withoutClosedZones(channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, categoryIds: { hasSome: product.categoryIds }, id: { notIn: [product.id, ...taken] } })),
+          ...(zone ? [zone] : []),
+        ],
+      },
       select: CARD_PRODUCT_SELECT,
       orderBy: [{ soldApp: 'desc' }, { id: 'asc' }],
       take: COMBO_FILL_POOL,

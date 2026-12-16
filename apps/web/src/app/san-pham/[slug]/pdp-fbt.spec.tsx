@@ -111,6 +111,15 @@ describe('PdpFbt (web): hiện và ẩn', () => {
     expect(rows(c).map((r) => r.dataset.variationId)).toEqual(['v0a', 'v2', 'v3']);
   });
 
+  it.each([
+    ['món đang xem do gian hàng tự giao: chỉ cộng món Tubu đang tick', false, 'Thêm combo này, còn 949.000đ nữa là miễn phí giao'],
+    ['món đang xem do Tubu giao: cộng cả món đang xem', true, 'Thêm combo này, còn 849.000đ nữa là miễn phí giao'],
+  ])('câu miễn phí giao, %s', async (_name, tubu, text) => {
+    mocks.getCart.mockResolvedValue({ items: [], freeship: false, freeshipThreshold: 999_000 });
+    const c = await mount({ tubu, initialBoughtTogether: [card(1)] });
+    expect(c.querySelector('[data-testid="fbt-freeship"]')?.textContent).toBe(text);
+  });
+
   it('khách chưa đăng nhập vẫn thấy khối (không đòi giỏ)', async () => {
     mocks.phase = 'guest';
     const c = await mount();

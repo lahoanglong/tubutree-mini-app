@@ -34,6 +34,7 @@ describe('CatalogService.boughtTogether(fill)', () => {
     const svc: any = new CatalogService(prisma);
     svc.assertPubliclyOpen = jest.fn();
     svc.withoutClosedZones = jest.fn((w: unknown) => Promise.resolve(w));
+    svc.zoneExcluded = jest.fn().mockResolvedValue([]);
     svc.boughtTogetherCards = jest.fn((list: string[]) => Promise.resolve(list.map((id) => card(id))));
     svc.cardsByIds = jest.fn().mockResolvedValue([card('self', opts.current ?? {})]);
     svc.toCards = jest.fn().mockResolvedValue(opts.pool ?? []);
@@ -51,7 +52,14 @@ describe('CatalogService.boughtTogether(fill)', () => {
     const out = await svc.boughtTogether('s', true);
     expect(ids(out)).toEqual(['b1', 'f1', 'f2']);
     expect(out.map((c: any) => c.fill ?? false)).toEqual([false, true, true]);
-    expect(findMany.mock.calls[0][0].where).toEqual(expect.objectContaining({ categoryIds: { hasSome: ['cat1'] } }));
+    expect(findMany.mock.calls[0][0].where.AND[0]).toEqual(expect.objectContaining({ categoryIds: { hasSome: ['cat1'] } }));
+  });
+
+  it('món bù loại hàng thuộc khu riêng, như danh mục chung', async () => {
+    const { svc, findMany } = setup({ pool: [card('f1')] });
+    svc.zoneExcluded.mockResolvedValue(['khu-thuc-pham']);
+    await svc.boughtTogether('s', true);
+    expect(JSON.stringify(findMany.mock.calls[0][0].where.AND[1])).toContain('khu-thuc-pham');
   });
 
   it('bỏ món bù hết hàng và món gian hàng tự giao', async () => {
