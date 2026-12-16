@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { click, flush, render } from '@/test-utils/dom';
+import { FLOWER_CARD_TEMPLATES } from '@tubutree/app-core/flower-zone';
 import { FLOWER_DRAFT_KEY, FlowerOrderFields } from './flower-order-fields';
 
 const setValue = (el: Element, v: string) => {
@@ -139,5 +140,32 @@ describe('FlowerOrderFields — chế độ thanh toán', () => {
     expect(chips[0]!.getAttribute('aria-pressed')).toBe('true');
     await act(async () => { click(chips[1]!); });
     expect(container.querySelector<HTMLTextAreaElement>('textarea')!.value).toContain('khai trương');
+  });
+
+  it('mẫu lời chúc: bấm chip điền vào thiệp, vẫn sửa được, đếm ký tự theo mẫu', async () => {
+    const { container } = render(<FlowerOrderFields />);
+    const chips = container.querySelectorAll('button[data-card-template]');
+    expect(chips.length).toBeGreaterThanOrEqual(4);
+    await act(async () => { click(chips[0]!); });
+    const ta = container.querySelector('textarea')!;
+    expect(ta.value).toBe(FLOWER_CARD_TEMPLATES[0].text);
+    expect(container.textContent).toContain(`${[...FLOWER_CARD_TEMPLATES[0].text].length}/200`);
+    await act(async () => { setValue(ta, 'Sửa lại'); });
+    expect(ta.value).toBe('Sửa lại');
+  });
+
+  it('ẩn người tặng: ô thứ hai, mặc định tắt, bật thì lưu nháp và báo lên cha', async () => {
+    const onInput = vi.fn();
+    const { container } = render(<FlowerOrderFields mode="checkout" onInput={onInput} />);
+    const boxes = container.querySelectorAll('input[type="checkbox"]');
+    expect(boxes.length).toBe(2);
+    expect((boxes[1] as HTMLInputElement).checked).toBe(false);
+    await act(async () => { click(boxes[1]!); });
+    expect(onInput).toHaveBeenLastCalledWith(expect.objectContaining({ hideSender: true, photoBeforeDelivery: false }));
+  });
+
+  it('nháp cũ có hideSender được đọc lại', () => {
+    window.sessionStorage.setItem(FLOWER_DRAFT_KEY, JSON.stringify({ recipientName: 'Lan', hideSender: true }));
+    expect(readFlowerDraft()).toMatchObject({ hideSender: true });
   });
 });

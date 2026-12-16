@@ -66,6 +66,8 @@ export interface FlowerOrderInput {
   /** Ngày giao dạng YYYY-MM-DD (giờ Việt Nam). */
   deliveryDate?: string | null;
   photoBeforeDelivery?: boolean | null;
+  /** Không ghi tên người tặng lên thiệp và không nói tên người tặng khi giao. */
+  hideSender?: boolean | null;
 }
 
 export interface FlowerOrderValue {
@@ -75,6 +77,7 @@ export interface FlowerOrderValue {
   deliverySlot: FlowerDeliverySlot;
   deliveryDate: string;
   photoBeforeDelivery: boolean;
+  hideSender: boolean;
 }
 
 export type FlowerOrderField = 'cardMessage' | 'recipientName' | 'recipientPhone' | 'deliverySlot' | 'deliveryDate';
@@ -134,6 +137,7 @@ export function normalizeFlowerInput(input: FlowerOrderInput | null | undefined)
     deliverySlot: slot as FlowerDeliverySlot,
     deliveryDate: date,
     photoBeforeDelivery: input.photoBeforeDelivery === true,
+    hideSender: input.hideSender === true,
   };
 }
 
@@ -171,6 +175,7 @@ export function validateFlowerOrder(input: FlowerOrderInput, now: Date = new Dat
       deliverySlot: slot as FlowerDeliverySlot,
       deliveryDate: date,
       photoBeforeDelivery: input.photoBeforeDelivery === true,
+      hideSender: input.hideSender === true,
     },
   };
 }
@@ -186,6 +191,7 @@ export interface FlowerFulfillmentPayload {
   recipient: { name: string; phone: string };
   delivery: { date: string; slot: FlowerDeliverySlot };
   photoBeforeDelivery: boolean;
+  hideSender: boolean;
 }
 
 export function buildFlowerFulfillmentPayload(orderCode: string, value: FlowerOrderValue): FlowerFulfillmentPayload {
@@ -196,6 +202,7 @@ export function buildFlowerFulfillmentPayload(orderCode: string, value: FlowerOr
     recipient: { name: value.recipientName, phone: value.recipientPhone },
     delivery: { date: value.deliveryDate, slot: value.deliverySlot },
     photoBeforeDelivery: value.photoBeforeDelivery,
+    hideSender: value.hideSender,
   };
 }
 
@@ -210,6 +217,7 @@ export function composeFlowerNote(v: FlowerOrderValue): string {
     `người nhận ${v.recipientName} ${v.recipientPhone}`,
     v.cardMessage ? `thiệp: «${v.cardMessage.replace(/[«»]/g, '"').replace(/\n/g, ' / ')}»` : 'không thiệp',
     v.photoBeforeDelivery ? 'gửi ảnh hoa trước khi giao' : null,
+    v.hideSender ? 'ẩn tên người tặng (không ghi trên thiệp, không nói khi giao)' : null,
   ];
   return parts.filter(Boolean).join('; ');
 }
@@ -239,5 +247,6 @@ export function parseStoredFlower(json: unknown): StoredFlower | null {
     recipient: { name: rec.name, phone: rec.phone },
     delivery: { date: del.date, slot: del.slot as FlowerDeliverySlot },
     photoBeforeDelivery: f.photoBeforeDelivery === true,
+    hideSender: f.hideSender === true,
   };
 }
