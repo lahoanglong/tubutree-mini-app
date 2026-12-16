@@ -74,6 +74,7 @@ const POINTS_REASON_RULES: Record<string, ReasonRule> = {
   GAME_BUY_TREE: { label: 'Góp quỹ trồng cây' },
   GAME_SPIN_COST: { label: 'Quay vòng quay may mắn' },
   GAME_SPIN_WIN: GARDEN_REWARD,
+  GAME_EVENT_WHEEL_WIN: { label: 'Thưởng vòng quay sự kiện' },
   SEASONPASS: GARDEN_REWARD,
   MISSION: { label: 'Thưởng nhiệm vụ Vườn Xanh' },
   REVIEW: { label: 'Đánh giá sản phẩm' },

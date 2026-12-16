@@ -12,9 +12,10 @@ import { WasteCatalogModule } from '../waste-exchange/catalog/waste-catalog.modu
 import { WasteCoreModule } from '../waste-exchange/core/waste-core.module';
 import { WasteCustomerModule } from '../waste-exchange/customer/waste-customer.module';
 import { GiftTiersModule } from '../gift-tiers/gift-tiers.module';
+import { EventWheelModule } from '../event-wheel/event-wheel.module';
 
 @Module({
-  imports: [CartModule, PancakeModule, GomdonModule, WalletModule, StorefrontModule, FlashSaleModule, WasteCoreModule, WasteCustomerModule, WasteCatalogModule, GiftTiersModule],
+  imports: [CartModule, PancakeModule, GomdonModule, WalletModule, StorefrontModule, FlashSaleModule, WasteCoreModule, WasteCustomerModule, WasteCatalogModule, GiftTiersModule, EventWheelModule],
   controllers: [CheckoutController],
   providers: [CheckoutService, ShippingEstimateService],
   exports: [CheckoutService],

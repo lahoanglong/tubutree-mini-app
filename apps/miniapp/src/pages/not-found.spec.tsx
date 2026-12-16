@@ -7,6 +7,7 @@ vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   Page: ({ children }: { children: ReactNode }) => <div data-testid="page">{children}</div>,
   useNavigate: () => navigate,
+  useLocation: () => ({ pathname: '/khong-co' }),
 }));
 
 import NotFoundPage from './not-found';

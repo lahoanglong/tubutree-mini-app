@@ -225,6 +225,7 @@ export interface CartSummary {
 }
 
 export interface CheckoutQuote {
+  eventGift?: import('@tubutree/app-core/api/event-wheel').EventGift;
   subtotal: number;
   discount: number;
   /** Mã trong giỏ chưa được áp cho đơn này (không giảm, không tiêu lượt) — câu giải thích cho khách. */
@@ -376,6 +377,7 @@ export interface PublicConfig {
   reviewUploadSigned?: boolean;
   /** Cờ `commerce.freeship_booster_enabled`: dải bù đơn ở đầu giỏ lấy món từ `GET /upsell/freeship`. Thiếu khi API cũ → dải cũ từ kệ Bán chạy nhất. */
   freeshipBoosterEnabled?: boolean;
+  eventWheelEnabled?: boolean;
   /** Cờ `checkout.gift_wrap_enabled`: ô "Gói quà + thiệp" ở thanh toán. Thiếu khi API cũ → không có ô. */
   giftWrapEnabled?: boolean;
   /** Cờ `flashsale.green_hour_enabled`: cùng nghĩa với `PublicConfig.flashGreenHourEnabled` ở app-core. Thiếu khi API cũ → như tắt. */
@@ -730,6 +732,7 @@ export const placeOrder = (
     notifyRecipientZalo?: boolean;
     /** Quà tặng dùng thử khách thấy ở thanh toán; `null` = không kèm quà; bỏ trống khi báo giá không có khối quà. */
     giftVariationId?: string | null;
+    eventGiftClaimId?: string;
     /** Thiệp, người nhận, ngày và khung giao hoa; máy chủ chỉ nhận khi đơn có hoa và cờ khu Hoa bật. */
     flower?: FlowerOrderInput;
   } & CheckoutPickupFields,

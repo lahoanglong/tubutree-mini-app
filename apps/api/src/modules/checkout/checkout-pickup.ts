@@ -11,6 +11,11 @@ import { PICKUP_PAUSED_MESSAGE } from '../waste-exchange/pickup/waste-pickup-att
 import type { CheckoutPickupFieldsDto } from './dto/checkout.dto';
 
 export const PICKUP_GATE_CLOSED = 'Thu kèm đồ tái chế hiện chưa mở, bạn tắt công tắc hoặc tải lại trang nhé.';
+/** Kiện kho Tubu chỉ có quà sự kiện (không dòng hàng nào) không qua được phép kiểm cân nặng thu gom, nên không nhận thu vỏ kèm đơn. */
+export function hasTubuGoods(shipments: readonly { fulfiller: { kind: string }; lineIds: readonly string[] }[]): boolean {
+  return shipments.some((s) => s.fulfiller.kind === 'TUBU' && s.lineIds.length > 0);
+}
+
 export const PICKUP_NEEDS_TUBU =
   'Thu kèm đồ tái chế chỉ đi cùng hàng do Tubu Tree giao. Bạn tắt công tắc thu kèm đồ tái chế hoặc thêm hàng Tubu Tree vào đơn nhé.';
 export const PICKUP_EXCLUSIVE_MESSAGE = 'Chọn một trong hai: phiếu thu đồ tái chế có sẵn hoặc chọn món tái chế ngay trên đơn, không gửi cả hai.';
