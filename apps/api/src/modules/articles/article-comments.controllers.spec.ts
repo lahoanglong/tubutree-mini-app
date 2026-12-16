@@ -78,8 +78,10 @@ describe('ArticleCommentsController: đọc công khai, ghi cần đăng nhập'
     const ctrl = new ArticleCommentsController(svc as unknown as ArticleCommentsService);
     ctrl.counts({ slugs: 'a,b' } as never);
     expect(svc.counts).toHaveBeenCalledWith(['a', 'b']);
-    ctrl.like('u1', 'c1');
-    expect(svc.setLike).toHaveBeenCalledWith('u1', 'c1', true);
+    ctrl.like('u1', 'c1', undefined as never);
+    expect(svc.setLike).toHaveBeenCalledWith('u1', 'c1', true, undefined);
+    ctrl.like('u1', 'c1', { kind: 'love' } as never);
+    expect(svc.setLike).toHaveBeenCalledWith('u1', 'c1', true, 'love');
     ctrl.unlike('u1', 'c1');
     expect(svc.setLike).toHaveBeenCalledWith('u1', 'c1', false);
     ctrl.report('u1', 'c1', { reason: 'spam' } as never);

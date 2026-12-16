@@ -145,7 +145,7 @@ describe('mã phường trong danh sách loại (Opus M1)', () => {
   it('khoá cấu hình: mã đúng khuôn tỉnh 79 hoặc tên qua; mã sai khuôn bị từ chối (tránh danh sách im lặng không khớp gì)', () => {
     const rule = ZONE_JSON_RULES['zones.hcm_excluded_wards']!;
     expect(rule(['84_VN7926740', '84_VN79_26740', 'Phường Thủ Dầu Một'])).toBeNull();
-    expect(rule(['84_VN01_26740'])).toContain('không phải mã phường của tỉnh 79');
+    expect(rule(['84_VN01_26740'])).toContain('không phải mã phường của TP.HCM');
     expect(rule(['84_VN79'])).toContain('không phải mã phường');
     expect(rule([''])).not.toBeNull();
     expect(rule('x')).not.toBeNull();
