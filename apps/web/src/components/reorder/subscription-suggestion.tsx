@@ -100,7 +100,7 @@ export function SuggestedSubscribe({ suggestion, onDone }: { suggestion: Subscri
           <p
             data-surface="inverse"
             {...hold}
-            className="fixed inset-x-3 bottom-6 z-30 mx-auto max-w-md rounded-control bg-[var(--color-bg-inverse)] px-4 py-2 text-sm text-[color:var(--color-text-inverse)]"
+            className="toast-dock fixed inset-x-3 z-30 mx-auto max-w-md rounded-control bg-[var(--color-bg-inverse)] px-4 py-2 text-sm text-[color:var(--color-text-inverse)]"
           >
             {notice}
           </p>
