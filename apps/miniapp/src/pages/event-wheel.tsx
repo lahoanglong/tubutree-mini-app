@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { Page, useNavigate } from 'zmp-ui';
-import { openWebview } from 'zmp-sdk/apis';
 import {
   claimWheelMission,
   enterWheel,
@@ -16,6 +15,8 @@ import {
 } from '@tubutree/app-core/api/event-wheel';
 import * as W from '@tubutree/app-core/commerce/event-wheel';
 import { coreHttp } from '../services/core-http';
+import { isAllowedExternalUrl, openExternal } from '../services/zmp-bridge';
+import { copyText } from '../utils/clipboard';
 import { getErrorMessage } from '../services/api';
 import { useNotify } from '../hooks/use-notify';
 import { useAuthPhase } from '../hooks/use-auth-phase';
@@ -119,9 +120,17 @@ export default function EventWheelPage({ path }: { path: string }) {
     try {
       if (a.kind === 'go') return navigate(GO[a.to]);
       if (a.kind === 'claim') return apply(await claimWheelMission(coreHttp, slug, m.code));
-      if (a.kind !== 'open' || !m.url?.startsWith('https://')) return;
+      if (a.kind !== 'open' || !m.url) return;
+      // Chính sách Zalo cấm Mini App điều hướng ra trang ngoài: kênh ngoài Zalo chỉ chép link. Chép trước khi chờ máy chủ để còn nằm trong lần chạm.
+      const inZalo = isAllowedExternalUrl(m.url);
+      const copied = inZalo ? null : copyText(m.url);
       apply(await startWheelMission(coreHttp, slug, m.code));
-      await openWebview({ url: m.url }).catch(() => notify({ text: 'Chưa mở được liên kết. Bạn tìm kênh trong ứng dụng tương ứng nhé.', type: 'warning' }));
+      if (copied === null) return void (await openExternal(m.url));
+      notify(
+        (await copied)
+          ? { text: 'Đã sao chép link kênh. Bạn dán vào trình duyệt để theo dõi, rồi quay lại nhận lượt.', type: 'success', duration: 5000 }
+          : { text: `Bạn mở ${m.url} trên trình duyệt để theo dõi, rồi quay lại nhận lượt.`, type: 'warning', duration: 8000 },
+      );
     } catch (e) {
       fail(e);
     }
@@ -204,7 +213,7 @@ export default function EventWheelPage({ path }: { path: string }) {
                 <small className={sub}>{W.missionSub(m)}</small>
               </span>
               <Button variant={a.kind === 'claim' ? 'primary' : 'secondary'} disabled={a.kind === 'done' || a.kind === 'wait' || !event.open} onPress={() => act(m, a)}>
-                {a.label}
+                {a.kind === 'open' && m.url && !isAllowedExternalUrl(m.url) ? 'Chép link & Follow' : a.label}
               </Button>
             </div>
           );

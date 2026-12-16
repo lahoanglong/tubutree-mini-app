@@ -2,13 +2,17 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), navigate: vi.fn(), notify: vi.fn(), open: vi.fn() }));
+const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), navigate: vi.fn(), notify: vi.fn(), open: vi.fn(), copy: vi.fn() }));
 vi.mock('zmp-ui', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   Page: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   useNavigate: () => m.navigate,
 }));
-vi.mock('zmp-sdk/apis', () => ({ openWebview: m.open }));
+vi.mock('../services/zmp-bridge', () => ({
+  isAllowedExternalUrl: (url: string) => new URL(url).hostname === 'zalo.me',
+  openExternal: m.open,
+}));
+vi.mock('../utils/clipboard', () => ({ copyText: m.copy }));
 vi.mock('../services/core-http', () => ({ coreHttp: { get: m.get, post: m.post } }));
 vi.mock('../services/api', () => ({ getErrorMessage: (e: Error) => e.message }));
 vi.mock('../hooks/use-notify', () => ({ useNotify: () => ({ notify: m.notify }) }));
@@ -39,6 +43,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.get.mockResolvedValue({ slug: 'christmas-2026' });
   m.open.mockResolvedValue(undefined);
+  m.copy.mockResolvedValue(true);
 });
 afterEach(() => vi.useRealTimers());
 
@@ -91,15 +96,27 @@ describe('Trang quay quà (Mini App)', () => {
     expect(m.post.mock.calls[0]![1]).toEqual(m.post.mock.calls[1]![1]);
   });
 
-  it('nhiệm vụ kênh: bấm Mở & Follow ghi mốc ở máy chủ, mở link, rồi nút chuyển sang chờ', async () => {
+  it('nhiệm vụ kênh ngoài Zalo: không điều hướng ra ngoài, chép link, ghi mốc ở máy chủ, nút chuyển sang chờ', async () => {
     m.post.mockResolvedValue({ ...state(), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
-    const [open] = await screen.findAllByRole('button', { name: 'Mở & Follow' });
+    const [open] = await screen.findAllByRole('button', { name: 'Chép link & Follow' });
     m.post.mockResolvedValue(state({ missions: [mission('FOLLOW_SHOPEE_PINEBOO', 'Follow Shopee Pineboo', { waitMs: 5000 })] }));
     await act(async () => fireEvent.click(open!));
     expect(m.post).toHaveBeenLastCalledWith('/event-wheel/missions/FOLLOW_SHOPEE_PINEBOO/start', { slug: 'christmas-2026' });
-    expect(m.open).toHaveBeenCalledWith({ url: 'https://shopee.vn/pineboo' });
+    expect(m.copy).toHaveBeenCalledWith('https://shopee.vn/pineboo');
+    expect(m.open).not.toHaveBeenCalled();
+    expect(m.notify).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('Đã sao chép link kênh') }));
     expect(await screen.findByRole('button', { name: /Chờ \d giây/ })).toBeDisabled();
+  });
+
+  it('nhiệm vụ kênh Zalo: mở qua cầu nối Zalo, không chép link', async () => {
+    const zalo = mission('FOLLOW_ZALO_OA', 'Quan tâm Zalo OA', { url: 'https://zalo.me/tubutree' });
+    m.post.mockResolvedValue({ ...state({ missions: [zalo] }), welcome: 0 });
+    render(<EventWheelPage path="/quay-qua" />);
+    const open = await screen.findByRole('button', { name: 'Mở & Follow' });
+    await act(async () => void fireEvent.click(open));
+    expect(m.open).toHaveBeenCalledWith('https://zalo.me/tubutree');
+    expect(m.copy).not.toHaveBeenCalled();
   });
 
   it('kênh còn lại nằm trong khối thu gọn', async () => {
