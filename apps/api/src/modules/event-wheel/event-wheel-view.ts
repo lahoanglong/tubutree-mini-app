@@ -1,6 +1,12 @@
 // Chữ, màu và hình múi của trang quay quà dựng ở máy chủ: web và Mini App đọc chung một nguồn, và gói Mini App (có trần dung lượng) không phải chở phần này.
 import type { SeasonalPrizeType } from '@prisma/client';
-import { DAILY_CHECKIN, ORDER_199K, REFER_FRIEND, VIEW_PRODUCTS_3, isFollowCode } from './event-wheel.rules';
+import {
+  DAILY_CHECKIN,
+  ORDER_199K,
+  REFER_FRIEND,
+  VIEW_PRODUCTS_3,
+  isFollowCode,
+} from './event-wheel.rules';
 
 /** Mọi màu đi với chữ trắng đạt tương phản từ 4,5:1 (spec kiểm). */
 export const WHEEL_THEMES: Record<string, readonly [string, string, string]> = {
@@ -61,7 +67,8 @@ const GO: Record<string, { label: string; to: MissionTarget }> = {
 export function missionButton(m: MissionFacts): MissionButton {
   if (m.done >= m.max) return { kind: 'done', label: 'Đã nhận' };
   const claim = { kind: 'claim' as const, label: `Nhận +${m.reward} lượt` };
-  if (isFollowCode(m.code)) return m.waitMs === null ? { kind: 'open', label: 'Mở & Follow' } : claim;
+  if (isFollowCode(m.code))
+    return m.waitMs === null ? { kind: 'open', label: 'Mở & Follow' } : claim;
   if (m.claimable) return claim;
   const go = GO[m.code];
   return go ? { kind: 'go', ...go } : { kind: 'done', label: 'Sắp mở' };

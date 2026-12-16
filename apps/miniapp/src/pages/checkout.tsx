@@ -1106,7 +1106,7 @@ export default function CheckoutPage() {
 
       {quote.data?.eventGift && (
         <Suspense fallback={null}>
-          <EventGiftCard subtotal={quote.data.subtotal} />
+          <EventGiftCard subtotal={quote.data.shipments?.find((s) => s.fulfiller.kind === 'TUBU')?.subtotal ?? quote.data.subtotal} />
         </Suspense>
       )}
 

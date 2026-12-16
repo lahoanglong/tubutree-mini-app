@@ -47,3 +47,9 @@ export function mockEventGift(api: MockApi): void {
   api.get('/config/public', { freeshipThreshold: 200_000, eventWheelEnabled: true });
   api.get('/event-wheel/cart-gift', { gift: EVENT_GIFT, suggestions: [{ variationId: 'v-goi-y', name: 'Món gợi ý', price: 30_000, imageUrl: null }] });
 }
+
+/** Kiện Tubu 150.000đ (chưa đủ 199k) và kiện đối tác 100.000đ: cả giỏ 250.000đ. */
+export const mixedShipments = () => [
+  { key: 'TUBU', fulfiller: { kind: 'TUBU', storefrontId: null, name: 'Tubu Tree' }, itemIds: ['i1'], subtotal: 150_000, discount: 0, shippingFee: 19_000, total: 169_000 },
+  { key: 'shop-1', fulfiller: { kind: 'MERCHANT', storefrontId: 'shop-1', name: 'Gian đối tác' }, itemIds: ['i2'], subtotal: 100_000, discount: 0, shippingFee: 19_000, total: 119_000 },
+];

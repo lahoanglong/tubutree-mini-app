@@ -4,7 +4,7 @@ import { mockWorld } from './support/checkout-states';
 import { FLOW_PLAIN } from './support/checkout-flow-states';
 import { CHECKOUT_QUOTE } from './support/checkout-mocks';
 import { mockFooterCart } from './support/cart-footer-mocks';
-import { EVENT_GIFT, mockEventGift, mockWheel } from './support/event-wheel-mocks';
+import { EVENT_GIFT, mixedShipments, mockEventGift, mockWheel } from './support/event-wheel-mocks';
 import { miniPath, placeWithShortCodes } from './support/pre-submit';
 
 /** Vòng quay quà trên Mini App ở 375px: trang quay (chunk lười qua route `*`), dòng quà 0đ ở giỏ và thanh toán. Chạy cả Vite dev lẫn bản build `www`. */
@@ -60,5 +60,15 @@ test.describe('Vòng quay quà (Mini App)', () => {
     const placed = api.waitForCall('POST', '/checkout/place-order');
     await place.click();
     expect((await placed).body).toMatchObject({ eventGiftClaimId: 'c1' });
+  });
+
+  test('thanh toán giỏ lẫn hàng đối tác: câu phí giao tính theo kiện Tubu, không theo cả giỏ', async ({ page, api }) => {
+    await mockWorld(api, page, 'miniapp', FLOW_PLAIN, Promise.resolve());
+    mockEventGift(api);
+    api.post('/checkout/quote', { ...CHECKOUT_QUOTE, subtotal: 250_000, shipments: mixedShipments(), eventGift: EVENT_GIFT });
+    await page.goto(miniPath('/checkout'));
+    const line = page.getByRole('region', { name: 'Quà tặng sự kiện' }).getByRole('status');
+    await expect(line).toContainText(/Mua thêm 49\.000.* để được MIỄN PHÍ SHIP 19\.000/, { timeout: 30_000 });
+    await expect(line).not.toContainText('Đã MIỄN PHÍ SHIP');
   });
 });

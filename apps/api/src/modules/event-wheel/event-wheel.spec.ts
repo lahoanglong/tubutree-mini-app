@@ -1,4 +1,6 @@
 import { CheckoutService } from '../checkout/checkout.service';
+import { hasTubuGoods } from '../checkout/checkout-pickup';
+import { giftFitsCart } from './event-wheel-gift';
 import { PricingService } from '../pricing/pricing.service';
 import { EventWheelAdminService } from './event-wheel-admin.service';
 import { DEFAULT_MISSIONS, isReadableOnWhiteText, parseEventConfig, phoneHashOf, pickWeighted } from './event-wheel.rules';
@@ -147,6 +149,50 @@ describe('phí giao khi đơn kèm quà sự kiện', () => {
   it('mức miễn phí giao lấy theo sự kiện khi sự kiện đặt thấp hơn mức chung', async () => {
     await expect(feeFor(120_000, 99_000)).resolves.toBe(0);
     await expect(feeFor(120_000, null)).resolves.toBe(19_000);
+  });
+});
+
+describe('quà sự kiện lúc đặt đơn', () => {
+  it.each([
+    ['giỏ trống', [], true],
+    ['giỏ toàn món khác', [{ variationId: 'khac', quantity: 9 }], true],
+    ['cùng món, còn dư một', [{ variationId: 'v1', quantity: 1 }], true],
+    ['cùng món, giỏ lấy hết tồn', [{ variationId: 'v1', quantity: 2 }], false],
+    ['cùng món ở hai dòng, cộng lại lấy hết', [{ variationId: 'v1', quantity: 1 }, { variationId: 'v1', quantity: 1 }], false],
+  ])('tồn 2, %s', (_name, items, fits) => {
+    expect(giftFitsCart({ variationId: 'v1', stock: 2 }, items)).toBe(fits);
+  });
+
+  it.each([
+    ['chỉ có quà', [{ fulfiller: { kind: 'TUBU' }, lineIds: [] }], false],
+    ['chỉ hàng đối tác', [{ fulfiller: { kind: 'MERCHANT' }, lineIds: ['a'] }], false],
+    ['quà và hàng đối tác', [{ fulfiller: { kind: 'TUBU' }, lineIds: [] }, { fulfiller: { kind: 'MERCHANT' }, lineIds: ['a'] }], false],
+    ['có hàng Tubu', [{ fulfiller: { kind: 'TUBU' }, lineIds: ['a'] }], true],
+  ])('thu vỏ kèm đơn, %s', (_name, shipments, ok) => {
+    expect(hasTubuGoods(shipments)).toBe(ok);
+  });
+
+  describe('giữ kho quà trong giao dịch', () => {
+    const svc: any = Object.create(CheckoutService.prototype);
+    const gift = { variationId: 'v1', productName: 'Ly tre', productSlug: 'ly-tre', variationName: 'Ly' };
+    const tx = (found: object | null) => ({
+      variation: {
+        findFirst: jest.fn().mockResolvedValue(found),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      $executeRaw: jest.fn().mockResolvedValue(1),
+    });
+
+    it('món vừa bị tắt bán giữa báo giá và đặt đơn: 409, không trừ kho', async () => {
+      const t = tx(null);
+      await expect(svc.reserveEventGift(t, gift)).rejects.toMatchObject({ status: 409 });
+      expect(t.variation.updateMany).not.toHaveBeenCalled();
+      expect(t.$executeRaw).not.toHaveBeenCalled();
+    });
+
+    it('món còn bán: dòng đơn 0đ, số lượng 1', async () => {
+      await expect(svc.reserveEventGift(tx({ id: 'v1' }), gift)).resolves.toMatchObject({ unitPrice: 0, total: 0, quantity: 1, isGift: true });
+    });
   });
 });
 

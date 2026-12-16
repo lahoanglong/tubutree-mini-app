@@ -92,6 +92,7 @@ import {
   PICKUP_CHANGED_MESSAGE,
   PICKUP_GATE_CLOSED,
   PICKUP_NEEDS_TUBU,
+  hasTubuGoods,
   pausedReason,
   pickupInputOf,
   pickupWeights,
@@ -108,7 +109,7 @@ import { assertVariationsSellable, productDiscontinuedError, SELLABLE_PANCAKE_VA
 import { unpricedCheckoutLine } from '../catalog/price-hygiene';
 import { GiftTrialService } from '../gift-tiers/gift-trial.service';
 import { giftTrialUnavailableError, resolveGiftTrial } from '../gift-tiers/gift-trial';
-import { EventWheelGiftService, eventGiftChangedError, publicEventGift, redeemEventGiftInTx, type EventGiftLine } from '../event-wheel/event-wheel-gift';
+import { giftFitsCart, EventWheelGiftService, eventGiftChangedError, publicEventGift, redeemEventGiftInTx, type EventGiftLine } from '../event-wheel/event-wheel-gift';
 import { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import { classifyOrderError } from '../analytics/order-error-classifier';
 import { applyWalletDelta } from '../wallet/wallet-ledger.service';
@@ -679,7 +680,7 @@ export class CheckoutService {
     }
     // Bưu tá thu gom vỏ đi cùng kiện kho Tubu (vận đơn Gomdon đổi hàng) — không có kiện Tubu thì không ai đi thu.
     const tubuShipment = computed.shipments.find((s) => s.fulfiller.kind === 'TUBU');
-    if (wantsPickup && !tubuShipment) {
+    if (wantsPickup && !hasTubuGoods(computed.shipments)) {
       throw new BadRequestException(PICKUP_NEEDS_TUBU);
     }
     // Cấu hình giữ chỗ của đường tạo phiếu ngay trong đơn đọc NGOÀI tx (compute đã đọc khi cổng mở).
@@ -1293,7 +1294,8 @@ export class CheckoutService {
    * hoặc hết hàng thì `null`. Dòng trả về là dòng đơn 0đ: không có khoản giảm, điểm hay suất Giờ vàng nào gắn vào nó.
    */
   private async reserveEventGift(tx: Prisma.TransactionClient, gift: EventGiftLine) {
-    if (!(await reserveVariationStock(tx, gift.variationId, 1))) throw eventGiftChangedError('Quà tặng sự kiện vừa hết hàng. Bạn tải lại trang thanh toán nhé.');
+    const sellable = await tx.variation.findFirst({ where: { id: gift.variationId, ...SELLABLE_PANCAKE_VARIATION_WHERE }, select: { id: true } });
+    if (!sellable || !(await reserveVariationStock(tx, gift.variationId, 1))) throw eventGiftChangedError('Quà tặng sự kiện vừa hết hàng. Bạn tải lại trang thanh toán nhé.');
     return {
       variationId: gift.variationId,
       productName: `Quà tặng sự kiện: ${gift.productName}`,
@@ -1645,7 +1647,7 @@ export class CheckoutService {
     // Quà đi cùng kiện kho Tubu. Giỏ chỉ có hàng đối tác (hoặc mua ngay món đã hết) không tự mọc thêm một kiện quà tính phí giao riêng.
     const giftOnly = pendingEventGift !== null && cart.items.length === 0 && !itemIds?.length;
     if (giftOnly) groups.push(emptyTubuGroup());
-    const eventGift = pendingEventGift && groups.some((g) => g.fulfiller.kind === 'TUBU') ? pendingEventGift : null;
+    const eventGift = pendingEventGift && giftFitsCart(pendingEventGift, cart.items) && groups.some((g) => g.fulfiller.kind === 'TUBU') ? pendingEventGift : null;
     const redeemBase = pointsRedeemBase(groups, {
       comboPerLine: combo.perLine,
       comboTotal: combo.total,

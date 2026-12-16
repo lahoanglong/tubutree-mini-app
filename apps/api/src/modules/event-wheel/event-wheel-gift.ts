@@ -20,6 +20,7 @@ export interface EventGiftLine {
   freeshipThresholdVnd: number;
   themeKey: string;
   /** Phí giao phẳng dưới ngưỡng, để màn nói đúng số tiền được miễn. */
+  stock: number;
   flatFee: number;
 }
 
@@ -50,6 +51,15 @@ export function publicEventGift(g: EventGiftLine) {
   };
 }
 
+/** Dòng hàng giữ kho trước quà: giỏ đã lấy hết tồn của chính món quà thì không kèm quà, nếu không lần đặt nào cũng 409. */
+export function giftFitsCart(
+  gift: Pick<EventGiftLine, 'variationId' | 'stock'>,
+  items: readonly { variationId: string; quantity: number }[],
+): boolean {
+  const taken = items.reduce((n, l) => (l.variationId === gift.variationId ? n + l.quantity : n), 0);
+  return gift.stock > taken;
+}
+
 const httpsOrNull = (url: string | null | undefined) =>
   url && /^https:\/\//.test(url) ? url : null;
 
@@ -74,6 +84,7 @@ export class EventWheelGiftService {
         select: {
           name: true,
           imageUrl: true,
+          stock: true,
           product: { select: { name: true, slug: true, images: true } },
         },
       }),
@@ -95,6 +106,7 @@ export class EventWheelGiftService {
       expiresAt: claim.expiresAt,
       freeshipThresholdVnd: event.freeshipThresholdVnd,
       themeKey: event.themeKey,
+      stock: variation.stock,
       flatFee,
     };
   }
