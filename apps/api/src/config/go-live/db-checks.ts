@@ -130,7 +130,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261212160200_tubu_r52_claims_daily_reminder',
   // Bảng packing_photos mới (image cũ không đọc, không ghi), route ghi sau cờ tắt, lock_timeout 5s.
   '20261213233000_packing_photos',
-  // Bảng refill_swap_basis mới (image cũ không đọc, không ghi), khoá ngoại tới bảng points_transactions chỉ khi có dòng mới, lock_timeout 5s.
+  // Bảng refill_swap_basis mới (image cũ không đọc, không ghi). Thêm khoá ngoại tới points_transactions giữ khoá SHARE ROW EXCLUSIVE trên bảng đó trong chốc lát
+  // (chặn ghi sổ điểm lúc ấy, đọc không bị chặn); bảng mới rỗng nên không quét dòng cũ. lock_timeout 5s: chờ quá 5s thì migration lỗi, không treo ghi.
   '20261214140000_refill_swap_basis',
   // Thêm MỘT cột kind VARCHAR(12) NOT NULL DEFAULT 'like' vào article_comment_likes (bảng nhỏ, cờ bình luận Cẩm nang tắt); image cũ không đọc, không ghi cột này, lock_timeout 5s.
   '20261216090000_tubu_article_comment_reactions',
