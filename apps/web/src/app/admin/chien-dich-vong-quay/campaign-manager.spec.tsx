@@ -1,0 +1,98 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CampaignManager, sumBasis, type Overview } from './campaign-manager';
+import { click, flush, mockFetch, render, typeInto, type Rendered } from '@/test-utils/dom';
+
+let mounted: Rendered[] = [];
+afterEach(() => {
+  mounted.forEach((m) => m.unmount());
+  mounted = [];
+  vi.unstubAllGlobals();
+});
+
+const DATA: Overview = {
+  event: { id: 'e1', title: 'Giáng Sinh', isActive: true, freeshipThresholdVnd: 199000 },
+  rates: [
+    { id: 'a', label: '50 Điểm Xanh', ratePct: 60, inPool: true, spins: 12 },
+    { id: 'b', label: '100 Điểm Xanh', ratePct: 40, inPool: true, spins: 8 },
+  ],
+  missions: [
+    { code: 'FOLLOW_X', title: 'Follow Shopee', ticketsReward: 1, isActive: true, kind: 'follow', users: 5, times: 5 },
+    { code: 'FOLLOW_Y', title: 'Follow TikTok', ticketsReward: 1, isActive: true, kind: 'follow', users: 2, times: 2 },
+    { code: 'ORDER_199K', title: 'Đơn từ 199k', ticketsReward: 2, isActive: false, kind: 'app', users: 0, times: 0 },
+  ],
+  stats: { spins: 20, players: 9, daily: [{ day: '2026-12-17', spins: 20 }], giftOrders: 4, giftOrdersOverThreshold: 3, upsellRate: 0.75 },
+};
+
+const mount = (extra: Record<string, { status?: number; body: unknown } | ((i?: RequestInit) => { body: unknown })> = {}) => {
+  const m = mockFetch({
+    '/events/e1/campaign': { body: DATA },
+    '/events/e1/rates': extra['/rates'] ?? { body: DATA },
+    '/events/e1/missions-active': extra['/missions-active'] ?? { body: DATA },
+    '/admin/event-wheel/events': { body: [{ id: 'e1', title: 'Giáng Sinh', isActive: true }] },
+  });
+  vi.stubGlobal('fetch', m.fn);
+  const r = render(<CampaignManager />);
+  mounted.push(r);
+  return { r, m };
+};
+const btn = (r: Rendered, text: string) => Array.from(r.container.querySelectorAll('button')).find((b) => b.textContent?.startsWith(text)) as HTMLButtonElement;
+const put = (m: { calls: { url: string; init?: RequestInit }[] }, part: string) => m.calls.find((c) => c.url.includes(part) && c.init?.method === 'PUT');
+
+describe('sumBasis', () => {
+  it('cộng theo 0,01% nên 33,33+33,33+33,34 = 10.000, ô trống tính 0', () => {
+    expect(sumBasis({ a: '33.33', b: '33.33', c: '33.34' })).toBe(10_000);
+    expect(sumBasis({ a: '', b: 'x', c: '50' })).toBe(5_000);
+  });
+});
+
+describe('CampaignManager', () => {
+  it('hiện thống kê: lượt quay, người chơi, tỉ lệ nâng đơn', async () => {
+    const { r } = mount();
+    await flush();
+    const text = r.container.textContent ?? '';
+    expect(text).toContain('Lượt quay');
+    expect(text).toContain('Nâng đơn từ 199.000đ');
+    expect(text).toContain('75%');
+    expect(text).toContain('3/4 đơn');
+  });
+
+  it('lưu tỉ lệ bị khoá khi tổng khác 100, mở khi đủ 100 và gửi đúng body', async () => {
+    const { r, m } = mount();
+    await flush();
+    expect(btn(r, 'Lưu tỉ lệ').disabled).toBe(false);
+    typeInto(r.container.querySelector('#rate-a'), '50');
+    await flush();
+    expect(btn(r, 'Lưu tỉ lệ').disabled).toBe(true);
+    expect(r.container.textContent).toContain('Tổng: 90% (cần 100%)');
+    typeInto(r.container.querySelector('#rate-a'), '55.5');
+    typeInto(r.container.querySelector('#rate-b'), '44.5');
+    await flush();
+    click(btn(r, 'Lưu tỉ lệ'));
+    await flush();
+    expect(JSON.parse(String(put(m, '/rates')?.init?.body))).toEqual({ rates: [{ id: 'a', ratePct: 55.5 }, { id: 'b', ratePct: 44.5 }] });
+    expect(r.container.textContent).toContain('Đã lưu tỉ lệ trúng.');
+  });
+
+  it('chỉ gửi nhiệm vụ đã đổi; Tắt hết áp cho đúng nhóm', async () => {
+    const { r, m } = mount();
+    await flush();
+    expect(btn(r, 'Lưu nhiệm vụ').disabled).toBe(true);
+    click(btn(r, 'Tắt hết'));
+    await flush();
+    click(btn(r, 'Lưu nhiệm vụ'));
+    await flush();
+    expect(JSON.parse(String(put(m, '/missions-active')?.init?.body))).toEqual({
+      items: [{ code: 'FOLLOW_X', isActive: false }, { code: 'FOLLOW_Y', isActive: false }],
+    });
+  });
+
+  it('lỗi từ máy chủ hiện ra, không báo đã lưu', async () => {
+    const { r } = mount({ '/rates': { status: 400, body: { message: 'Tổng tỉ lệ phải đúng 100%' } } });
+    await flush();
+    click(btn(r, 'Lưu tỉ lệ'));
+    await flush();
+    expect(r.container.textContent).not.toContain('Đã lưu tỉ lệ trúng.');
+    expect(r.container.querySelector('[role="status"]')?.textContent).toBeTruthy();
+  });
+});
