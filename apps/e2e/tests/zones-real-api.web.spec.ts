@@ -29,7 +29,10 @@ test.describe('API E2E - mở khu Thực phẩm + Hoa (Q-T8)', () => {
   }
   async function fill(request: APIRequestContext, variationIds: string[]) {
     await clearCart(request);
-    for (const variationId of variationIds) expect((await post(request, '/cart/items', { variationId, quantity: 1 })).status()).toBeLessThan(300);
+    for (const variationId of variationIds) {
+      const res = await post(request, '/cart/items', { variationId, quantity: 1 });
+      expect(res.status(), await res.text()).toBeLessThan(300);
+    }
   }
   async function newAddress(request: APIRequestContext, over: object) {
     const res = await post(request, '/me/addresses', { ...base, ...HCM, ...over });

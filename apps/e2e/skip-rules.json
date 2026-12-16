@@ -1,0 +1,11 @@
+{
+  "comment": "Luật xếp nhóm lý do bỏ qua của pw-web: a = đúng ý, b = thiếu môi trường (phải có bước chạy riêng), c = không rõ. Luật đầu tiên khớp thì thắng; lý do không khớp luật nào là nhóm c.",
+  "rules": [
+    { "group": "b", "kind": "api-gia", "match": "Next không đọc API giả", "runner": "fixture" },
+    { "group": "b", "kind": "co-db-tam", "match": "E2E_[A-Z0-9_]+_ON|Cần E2E_API_TOKEN|DB tạm của web-gate|cần DB tạm|DB e2e chưa có sản phẩm|DB e2e không có món", "runner": "flags" },
+    { "group": "b", "kind": "cloudinary", "match": "Cloudinary", "runner": "flags" },
+    { "group": "a", "kind": "tinh-nang-tat", "match": "đang tắt|CASHBACK_ENABLED|GAME_SOCIAL_ON_WEB|chỉ lượt cờ bật" },
+    { "group": "a", "kind": "cong-cu-chup", "match": "_OUT|_DIR|chụp" },
+    { "group": "a", "kind": "khổ-màn", "match": "khổ|Khổ|project|một lần|điện thoại|máy tính|Chromium|Pixel|từ md|từ lg|lượt" }
+  ]
+}

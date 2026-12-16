@@ -6,12 +6,17 @@ import { writableTempDb } from './waste-db';
  * (`/tet`, Trang chủ) thấy cờ bật từ đầu. Chỉ chạy khi `E2E_W176_FLAGS_ON=1`; chỉ ghi vào DB tạm (`writableTempDb`), không bao giờ DB khác.
  * Mã `TUBU1212` đúng mẫu của campaign-1212-tet.ts để banner `/tet` và khối Trang chủ có mã thật mà hiện.
  */
+/** Hạn của khối 12.12 và đếm ngược /tet mặc định là 12/12/2026: qua hạn API trả "tắt" dù cờ bật, ca kiểm cờ bật hỏng theo lịch. Đặt hạn 30 ngày tới lúc gieo để ca không phụ thuộc ngày chạy. */
+const FUTURE_END = new Date(Date.now() + 30 * 86_400_000).toISOString();
+
 export const W176_FLAGS: readonly { key: string; value: boolean | string; category: string }[] = [
   { key: 'checkout.gift_wrap_enabled', value: true, category: 'checkout' },
   { key: 'campaign.tet_landing_enabled', value: true, category: 'campaign' },
   { key: 'campaign.tet_landing_coupon_code', value: 'TUBU1212', category: 'campaign' },
   { key: 'campaign.sale1212_home_enabled', value: true, category: 'campaign' },
   { key: 'campaign.sale1212_home_coupon_code', value: 'TUBU1212', category: 'campaign' },
+  { key: 'campaign.sale1212_home_ends_at', value: FUTURE_END, category: 'campaign' },
+  { key: 'campaign.tet_landing_countdown_to', value: FUTURE_END, category: 'campaign' },
   { key: 'coupons.claim_expiry_notice_enabled', value: true, category: 'coupons' },
   { key: 'remarketing.cart_abandon_enabled', value: true, category: 'remarketing' },
   { key: 'coupon.abuse_guard_mode', value: 'report', category: 'coupon' },
