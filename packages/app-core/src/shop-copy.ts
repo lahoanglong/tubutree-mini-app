@@ -74,6 +74,23 @@ export const SHOP_COPY: Record<string, string> = {
   'order.timeline.delivered': 'Hoàn tất',
   'order.timeline.cancelled': 'Đã huỷ',
   'order.timeline.returned': 'Đã hoàn trả',
+  // Các kiện của một lần đặt tách theo nơi giao (commerce/parcel-timeline.ts); dùng ở chi tiết đơn Mini App và web
+  'parcel.title': 'Các kiện của lần đặt', // tối đa 28 ký tự
+  'parcel.note': '{n} kiện giao riêng, mỗi kiện có mã và lịch giao riêng.', // tối đa 60
+  'parcel.kind.tubu': 'Kiện Tubu Tree', // tối đa 20
+  'parcel.kind.food': 'Kiện Thực phẩm', // tối đa 20
+  'parcel.kind.flower': 'Kiện Hoa', // tối đa 20
+  'parcel.scope.tubu': 'Giao toàn quốc', // tối đa 20
+  'parcel.scope.food': 'Chỉ giao TP.HCM', // tối đa 20
+  'parcel.scope.flower': 'Chỉ giao TP.HCM', // tối đa 20
+  'parcel.eta.date': 'Dự kiến giao {date}', // tối đa 24
+  'parcel.eta.flowerSlot': 'Giao {date}, khung {slot}', // tối đa 36
+  'parcel.eta.flowerToday': 'Giao hoả tốc trong ngày', // tối đa 28
+  'parcel.eta.done': 'Đã giao xong', // tối đa 16
+  'parcel.here': 'Đang xem', // tối đa 12
+  'parcel.open': 'Xem kiện {code}', // tối đa 24
+  'parcel.support': 'Hỏi về kiện này', // tối đa 20
+  'parcel.supportAria': 'Hỏi Tubu về kiện {code}', // tối đa 36
   // Nút chép thông tin đơn và đoạn tóm tắt khách dán vào Zalo
   'order.copy.button': 'Sao chép thông tin đơn',
   'order.copy.done': 'Đã sao chép',
