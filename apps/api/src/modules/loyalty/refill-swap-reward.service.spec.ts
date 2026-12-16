@@ -447,6 +447,23 @@ describe('RefillSwapRewardService', () => {
         expect((await b.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(0);
       });
 
+      const ONE_BASIS = [{ refillProductId: 'r1', bottleOrderItemId: 'obi-1' }];
+      it('ca A: chai B2 từng có yêu cầu trả bị từ chối nên không vào căn cứ; khách trả B1 (duyệt) nhưng vẫn còn B2 ghép cặp: giữ thưởng', async () => {
+        const t = revokeSetup({ basis: ONE_BASIS, ownedThen: [{ id: 'obi-1', quantity: 1, returned: 1, orderReturned: false }], ownedNow: [{ id: 'b1' }] });
+        expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(0);
+        expect(t.tx.pointsTransaction.create).not.toHaveBeenCalled();
+      });
+
+      it('ca B: chai B2 giao xong sau lúc thưởng nên không vào căn cứ; khách trả B1 nhưng B2 (nay đã giao) còn ghép cặp: giữ thưởng', async () => {
+        const t = revokeSetup({ basis: ONE_BASIS, ownedThen: [{ id: 'obi-1', quantity: 1, returned: 1, orderReturned: false }], ownedNow: [{ id: 'b1' }] });
+        expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(0);
+      });
+
+      it('căn cứ hết chai và hiện tại cũng không còn chai ghép cặp nào (kể cả chai bị ẩn khỏi bảng ghép): vẫn thu theo căn cứ', async () => {
+        const t = revokeSetup({ basis: ONE_BASIS, ownedThen: [{ id: 'obi-1', quantity: 1, returned: 1, orderReturned: false }], ownedNow: [] });
+        expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(1);
+      });
+
       it('đơn Refill không còn dòng nào (dữ liệu thiếu): giữ thưởng, không kết luận', async () => {
         const t = revokeSetup({ basis: BASIS, items: [], ownedThen: bottleRows({ returned: 1 }, { returned: 1 }) });
         expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(0);

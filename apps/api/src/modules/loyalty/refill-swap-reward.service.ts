@@ -341,6 +341,8 @@ export class RefillSwapRewardService {
     const basis = await this.prisma.refillSwapBasis.findMany({ where: { refillOrderId: r.orderId }, select: { refillProductId: true, bottleOrderItemId: true } });
     if (basis.length > 0) {
       if ((await this.basisDecision(r, basis)) === 'KEEP') return 'KEPT';
+      // Căn cứ chỉ ghi chai khách giữ lúc thưởng: chai khác vẫn còn và ghép với gói Refill (yêu cầu trả bị từ chối, đơn chai giao sau lúc thưởng) thì khách vẫn đủ điều kiện, giữ thưởng như bản trước căn cứ.
+      if ((await this.decisionAt(r, pairs, REVOKE_RETURNS, REVOKE_ORDER_STATUSES)) === 'REWARD') return 'KEPT';
       return this.revokeReward(r);
     }
     if (pairs.size === 0) return 'KEPT';

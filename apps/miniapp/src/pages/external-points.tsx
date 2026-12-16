@@ -342,7 +342,7 @@ export function ClaimList() {
       {needsPhone.length > 0 && (
         <div data-testid="claim-needs-phone" style={{ marginBottom: 'var(--space-inline-md)' }}>
           <Text variant="label" tone="secondary" as="div" style={{ marginBottom: 'var(--space-stack-xs)' }}>
-            {PHONE_CONFIRM_COPY.retryTitle}
+            {t.phone4RetryTitle}
           </Text>
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 'var(--space-stack-sm)' }}>
             {needsPhone.map((n) => (
@@ -382,7 +382,7 @@ export function ClaimList() {
       ) : (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
           {data.map((item) => {
-            const view = claimStateView(item);
+            const view = item.state === 'REVIEW' && item.phoneRetry ? { label: t.state.needPhone, tone: 'warning' as const } : claimStateView(item);
             const detail = claimDetail(item);
             const retryable = item.state === 'REVIEW' && item.phoneRetry === true;
             return (
@@ -774,8 +774,8 @@ function ClaimForm({ fromCard, channel, initialCode, codeParamRejected }: { from
         }}
         onOther={scanAnother}
         onClose={() => {
-          // Đóng hộp mà chưa khớp (W59): không có claim nào, mã nằm ở lịch sử "Chờ bạn nhập số điện thoại người nhận"; làm mới để dòng đó hiện ra.
-          setNotice(confirm?.locked ? PHONE_CONFIRM_COPY.locked : PHONE_CONFIRM_COPY.later);
+          // Đóng hộp mà chưa khớp (W59): không có claim nào, mã nằm ở lịch sử "Chờ bạn nhập 4 số cuối"; làm mới để dòng đó hiện ra.
+          setNotice(confirm?.locked ? PHONE_CONFIRM_COPY.locked : t.phone4Later);
           setConfirm(null);
           void qc.invalidateQueries({ queryKey: ['external-claims'] });
         }}
