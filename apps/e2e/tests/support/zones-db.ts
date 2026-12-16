@@ -11,6 +11,9 @@ export const ZONES_E2E_FOOD_SKU = 'CDL-E2E-RAU';
 export const ZONES_E2E_FLOWER_SKU = 'LVEB-e2e-bo-hong';
 export const ZONES_E2E_GOODS_SKU = 'E2E-ZONES-GIA-DUNG';
 
+/** Chủ hợp lệ của hai gian hàng mẫu: Đại lý, không bị khoá, vào được Cổng người bán (nếu thiếu chủ, giỏ từ chối mọi món của khu). Mỗi người chỉ làm chủ một gian hàng (khoá duy nhất ownerUserId), nên mỗi gian hàng một chủ riêng. */
+export const ZONES_E2E_OWNER_IDS = { 'cho-deli': 'e2e-zones-owner-food-00000', 'la-vie-est-belle': 'e2e-zones-owner-flower-000' } as const;
+
 const IMG = 'https://images.e2e-zones.test/p.jpg';
 
 export async function seedZonesOn(): Promise<boolean> {
@@ -29,6 +32,14 @@ export async function seedZonesOn(): Promise<boolean> {
     await applyPilotPlan(prisma, flower, {});
     const foodSf = await prisma.storefront.findUniqueOrThrow({ where: { slug: food.storefront.slug }, select: { id: true } });
     const flowerSf = await prisma.storefront.findUniqueOrThrow({ where: { slug: flower.storefront.slug }, select: { id: true } });
+    for (const [slug, id] of Object.entries(ZONES_E2E_OWNER_IDS)) {
+      await prisma.user.upsert({
+        where: { id },
+        update: { role: 'DEALER', isBlocked: false },
+        create: { id, role: 'DEALER', fullName: `Chủ gian hàng e2e ${slug}`, referralCode: `E2E${id.slice(-8).toUpperCase()}` },
+      });
+      await prisma.storefront.update({ where: { slug }, data: { ownerUserId: id } });
+    }
     await cfg('zones.enabled', true);
     await cfg('catalog.zone_storefronts', { food: foodSf.id, flower: flowerSf.id }, 'catalog');
     await cfg('zones.hcm_excluded_wards', [ZONES_E2E_EXCLUDED_WARD]);
@@ -74,6 +85,12 @@ export const zonesStorefrontIds = (): Promise<{ food: string; flower: string }> 
     const f = await p.storefront.findUniqueOrThrow({ where: { slug: 'cho-deli' }, select: { id: true } });
     const l = await p.storefront.findUniqueOrThrow({ where: { slug: 'la-vie-est-belle' }, select: { id: true } });
     return { food: f.id, flower: l.id };
+  });
+
+/** Gán (hoặc bỏ, null) chủ của một gian hàng khu để thử hành vi khi thiếu chủ. Chỉ DB tạm. */
+export const zonesSetOwner = (slug: string, ownerUserId: string | null): Promise<void> =>
+  withDb(async (p) => {
+    await p.storefront.update({ where: { slug }, data: { ownerUserId } });
   });
 
 export const zonesOrdersSince = (since: Date): Promise<{ code: string; fulfiller: string; fulfillerStorefrontId: string | null; shippingAddress: any; paymentMethod: string }[]> =>

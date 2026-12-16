@@ -464,6 +464,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         lights: [
           { key: 'wards', label: 'Danh sách phường loại trừ', ok: false, detail: 'Chưa có mã phường loại hợp lệ.' },
           { key: 'storefronts', label: 'Gian hàng Thực phẩm và Hoa', ok: false, detail: 'Chưa có gian hàng.' },
+          { key: 'owners', label: 'Gian hàng có chủ vào được Cổng người bán', ok: false, detail: 'Chưa có gian hàng.' },
           { key: 'skus', label: 'Ít nhất 10 SKU mỗi khu', ok: false, detail: 'Chưa có số liệu.' },
           { key: 'checkout', label: 'Checkout đóng an toàn', ok: true, detail: 'Hàng rào đang BẬT.' },
         ],

@@ -1,5 +1,5 @@
 import { test, expect, type APIRequestContext } from '@playwright/test';
-import { ZONES_E2E_EXCLUDED_WARD, ZONES_E2E_FLOWER_SKU, ZONES_E2E_FOOD_SKU, zonesFlagsOf, zonesOrdersSince, zonesStorefrontIds, zonesTubuVariationId, zonesVariationId } from './support/zones-db';
+import { ZONES_E2E_EXCLUDED_WARD, ZONES_E2E_FLOWER_SKU, ZONES_E2E_FOOD_SKU, ZONES_E2E_OWNER_IDS, zonesFlagsOf, zonesOrdersSince, zonesSetOwner, zonesStorefrontIds, zonesTubuVariationId, zonesVariationId } from './support/zones-db';
 
 /**
  * Q-T8, API thật + Postgres tạm (web-gate.sh với E2E_ZONES_ON=1): hai khu Thực phẩm và Hoa với MỌI cờ khu bật.
@@ -22,7 +22,9 @@ test.describe('API E2E - mở khu Thực phẩm + Hoa (Q-T8)', () => {
   let v: { food: string; flower: string; tubu: string };
   let addr: { hcm: string; excluded: string; hanoi: string };
 
-  const post = (request: APIRequestContext, p: string, data: unknown, headers: Record<string, string> = {}) => request.post(`${API}${p}`, { headers: { ...auth, ...headers }, data });
+  // Ca này không thử trần request: các spec khác dùng chung người dùng e2e và `/checkout/place-order` chỉ cho 10 lượt/phút, nên gửi token bypass của gate (web-gate.sh) để lượt đặt đơn không dính 429 do tranh suất.
+  const bypass: Record<string, string> = process.env.THROTTLE_BYPASS_TOKEN ? { 'x-throttle-bypass': process.env.THROTTLE_BYPASS_TOKEN } : {};
+  const post = (request: APIRequestContext, p: string, data: unknown, headers: Record<string, string> = {}) => request.post(`${API}${p}`, { headers: { ...auth, ...bypass, ...headers }, data });
   async function clearCart(request: APIRequestContext) {
     const cart = await (await request.get(`${API}/cart`, { headers: auth })).json();
     for (const it of cart.items ?? []) await request.delete(`${API}/cart/items/${it.id}`, { headers: auth });
@@ -51,6 +53,21 @@ test.describe('API E2E - mở khu Thực phẩm + Hoa (Q-T8)', () => {
       excluded: await newAddress(request, { wardCode: ZONES_E2E_EXCLUDED_WARD, ward: 'Phường Loại Trừ' }),
       hanoi: await newAddress(request, { province: 'Hà Nội', provinceCode: '84_VN01', district: 'Ba Đình', districtCode: '84_VN01001', ward: 'Phường Điện Biên', wardCode: '84_VN0100101' }),
     };
+  });
+
+  test('KHÔNG có chủ: giỏ từ chối món của khu, nói gian hàng đã ngừng bán; có lại chủ thì thêm được', async ({ request }) => {
+    await clearCart(request);
+    try {
+      await zonesSetOwner('cho-deli', null);
+      const denied = await post(request, '/cart/items', { variationId: v.food, quantity: 1 });
+      expect(denied.status()).toBe(400);
+      expect(await denied.text()).toContain('đã ngừng bán');
+    } finally {
+      await zonesSetOwner('cho-deli', ZONES_E2E_OWNER_IDS['cho-deli']);
+      await clearCart(request);
+    }
+    const back = await post(request, '/cart/items', { variationId: v.food, quantity: 1 });
+    expect(back.status(), await back.text()).toBeLessThan(300);
   });
 
   test('cờ khu đều bật và giờ chốt 21:00', async () => {

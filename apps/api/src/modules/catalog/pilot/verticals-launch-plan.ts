@@ -1,6 +1,7 @@
 import { CHODELI_STOREFRONT_ID_KEY } from '../../integrations/chodeli/chodeli-flags';
 import { ZONES_ENABLED_KEY, ZONE_CUTOFF_KEY, ZONE_HCM_EXCLUDED_WARDS_KEY, ZONE_HCM_ONLY_ENABLED_KEY, hasValidExcludedWards, ZONE_FLOWER_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_JSON_RULES, ZONE_STOREFRONTS_KEY } from '../zone-storefronts';
-import { FLOWER_STOREFRONT_SLUG } from '@tubutree/shared-types';
+import { FLOWER_STOREFRONT_SLUG, type ZoneOwnerState } from '@tubutree/shared-types';
+import { ZONE_STOREFRONT_REFS, zoneOwnerProblem } from '../zone-storefront-owner';
 
 /** Slug gian hàng của hai mảng (trùng với PILOT_ZONES của script tạo gian hàng thử nghiệm). */
 export const LAUNCH_STOREFRONT_SLUG = { food: 'cho-deli', flower: FLOWER_STOREFRONT_SLUG } as const;
@@ -16,6 +17,8 @@ export interface LaunchStorefront {
   takenDownAt: string | null;
   /** Số sản phẩm đang bán (đang bật, đã duyệt) của gian hàng. */
   products: number;
+  /** Chủ còn vào được Cổng người bán không (cùng luật với giỏ). */
+  ownerState: ZoneOwnerState;
 }
 
 /** Trạng thái hiện tại đọc từ DB (chỉ đọc): gian hàng theo mảng, giá trị cấu hình hiện có, giờ chốt người vận hành đề xuất. */
@@ -59,6 +62,8 @@ export function planVerticalsLaunch(state: LaunchState, scope: LaunchScope): Lau
     else {
       if (s.takenDownAt) blockers.push(`Gian hàng "${slug}" đang bị gỡ (takenDownAt).`);
       if (s.type !== 'MERCHANT' || !s.isPartner) blockers.push(`Gian hàng "${slug}" phải là đối tác MERCHANT (isPartner).`);
+      const ownerProblem = zoneOwnerProblem(ZONE_STOREFRONT_REFS[z], s.ownerState);
+      if (ownerProblem) blockers.push(ownerProblem);
       if (s.products < 1) blockers.push(`Gian hàng "${slug}" chưa có món nào đang bán.`);
     }
   }

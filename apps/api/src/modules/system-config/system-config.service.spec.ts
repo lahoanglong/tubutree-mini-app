@@ -9,6 +9,8 @@ function makePrisma(opts: {
   findUnique?: jest.Mock;
   upsert?: jest.Mock;
   historyCreate?: jest.Mock;
+  /** Gian hàng khu theo slug cho cổng bật khu; null = chưa có gian hàng; slug không khai = gian hàng sẵn sàng (có chủ Đại lý, không tạm nghỉ). */
+  storefronts?: Record<string, { ordersPausedAt?: Date | null; owner?: { role: string; isBlocked: boolean } | null } | null>;
 }) {
   const findUnique = opts.findUnique ?? jest.fn().mockResolvedValue(opts.existing ?? null);
   const upsert = opts.upsert ?? jest.fn().mockResolvedValue({});
@@ -22,9 +24,16 @@ function makePrisma(opts: {
       return row ? [row] : [];
     }),
     $executeRaw: jest.fn().mockResolvedValue(0),
+    storefront: {
+      findFirst: jest.fn(async ({ where }: { where: { slug: string } }) => {
+        const own = opts.storefronts?.[where.slug];
+        if (own === null) return null;
+        return { ordersPausedAt: null, owner: { role: 'DEALER', isBlocked: false }, ...(own ?? {}) };
+      }),
+    },
   };
   base.$transaction = jest.fn().mockImplementation(async (cb: (tx: unknown) => unknown) => cb(base));
-  return { prisma: base as unknown as PrismaService, findUnique, upsert, historyCreate, queryRaw: base.$queryRaw as jest.Mock, executeRaw: base.$executeRaw as jest.Mock };
+  return { prisma: base as unknown as PrismaService, findUnique, upsert, historyCreate, storefrontFind: (base.storefront as { findFirst: jest.Mock }).findFirst, queryRaw: base.$queryRaw as jest.Mock, executeRaw: base.$executeRaw as jest.Mock };
 }
 
 /**
@@ -1155,3 +1164,72 @@ describe('SystemConfigService.set: cổng hàng rào TP.HCM, vòng Opus R22', ()
   });
 });
 
+describe('SystemConfigService: bật khu Thực phẩm/Hoa chỉ khi gian hàng của khu có chủ còn vào được Cổng người bán', () => {
+  const WARDS = ['84_VN7926740'];
+  const ready = { 'zones.hcm_excluded_wards': WARDS };
+  const store = (cfg: Record<string, unknown>) =>
+    jest.fn().mockImplementation(async ({ where }: { where: { key: string } }) => (where.key in cfg ? { value: cfg[where.key] } : null));
+  const ZONES = [
+    ['zones.food_enabled', 'cho-deli', 'la-vie-est-belle'],
+    ['zones.flower_enabled', 'la-vie-est-belle', 'cho-deli'],
+  ] as const;
+
+  it.each(ZONES)('%s: gian hàng của khu chưa có chủ → từ chối, câu báo nêu gian hàng và việc phải làm, không ghi gì', async (key, slug) => {
+    const { prisma, upsert } = makePrisma({ findUnique: store(ready), storefronts: { [slug]: { owner: null } } });
+    await expect(new SystemConfigService(prisma).set(key, true, 'admin1')).rejects.toThrow(new RegExp(`${slug}.*chưa có chủ.*Gán`, 's'));
+    expect(upsert).not.toHaveBeenCalled();
+  });
+  it.each(ZONES)('%s: chủ bị khoá, chủ sai vai, gian hàng tạm nghỉ, gian hàng chưa có → từ chối', async (key, slug) => {
+    const cases: [Record<string, unknown> | null, RegExp][] = [
+      [{ owner: { role: 'DEALER', isBlocked: true } }, /bị khoá/],
+      [{ owner: { role: 'CUSTOMER', isBlocked: false } }, /Đại lý, Cộng tác viên hoặc Quản trị/],
+      [{ ordersPausedAt: new Date() }, /Tạm nghỉ/],
+      [null, /chưa có gian hàng/],
+    ];
+    for (const [store1, text] of cases) {
+      const { prisma, upsert } = makePrisma({ findUnique: store(ready), storefronts: { [slug]: store1 as never } });
+      await expect(new SystemConfigService(prisma).set(key, true, 'admin1')).rejects.toThrow(text);
+      expect(upsert).not.toHaveBeenCalled();
+    }
+  });
+  it.each(ZONES)('%s: chủ Đại lý, Cộng tác viên hoặc Quản trị còn vào được → bật được', async (key, slug) => {
+    for (const role of ['DEALER', 'AFFILIATE', 'ADMIN']) {
+      const { prisma, upsert } = makePrisma({ findUnique: store(ready), storefronts: { [slug]: { owner: { role, isBlocked: false } } } });
+      await new SystemConfigService(prisma).set(key, true, 'admin1');
+      expect(upsert).toHaveBeenCalledTimes(1);
+    }
+  });
+  it.each(ZONES)('%s: chỉ kiểm gian hàng của CHÍNH khu đó (khu kia chưa có chủ không chặn)', async (key, _slug, other) => {
+    const { prisma, upsert, storefrontFind } = makePrisma({ findUnique: store(ready), storefronts: { [other]: { owner: null } } });
+    await new SystemConfigService(prisma).set(key, true, 'admin1');
+    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(storefrontFind).toHaveBeenCalledTimes(1);
+  });
+  it.each(ZONES)('%s: tắt khu luôn được, kể cả khi gian hàng chưa có chủ (đường lui không bị chặn)', async (key, slug) => {
+    const { prisma, upsert, storefrontFind } = makePrisma({ findUnique: store(ready), storefronts: { [slug]: { owner: null } } });
+    await new SystemConfigService(prisma).set(key, false, 'admin1');
+    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(storefrontFind).not.toHaveBeenCalled();
+  });
+  it('thứ tự câu báo: hàng rào TP.HCM (phường loại) báo trước, rồi mới tới chủ gian hàng', async () => {
+    const { prisma } = makePrisma({ findUnique: store({}), storefronts: { 'cho-deli': { owner: null } } });
+    await expect(new SystemConfigService(prisma).set('zones.food_enabled', true, 'admin1')).rejects.toThrow(/danh sách phường loại/);
+  });
+  it('đường update() (đọc-gộp-ghi) cũng bị chặn như set()', async () => {
+    const { prisma } = makePrisma({ findUnique: store(ready), storefronts: { 'cho-deli': { owner: null } } });
+    await expect(new SystemConfigService(prisma).update('zones.food_enabled', false, () => true, 'admin1')).rejects.toThrow(/chưa có chủ/);
+  });
+  it('zones.enabled = true: cờ khu nào đang bật mà gian hàng chưa sẵn sàng thì chặn (cờ khu bật sẵn từ trước, công tắc chung mới mở)', async () => {
+    const { prisma, upsert } = makePrisma({ findUnique: store({ ...ready, 'zones.flower_enabled': true }), storefronts: { 'la-vie-est-belle': { owner: null } } });
+    await expect(new SystemConfigService(prisma).set('zones.enabled', true, 'admin1')).rejects.toThrow(/la-vie-est-belle.*chưa có chủ/s);
+    expect(upsert).not.toHaveBeenCalled();
+    const ok = makePrisma({ findUnique: store({ ...ready, 'zones.flower_enabled': true }), storefronts: { 'cho-deli': { owner: null } } });
+    await new SystemConfigService(ok.prisma).set('zones.enabled', true, 'admin1');
+    expect(ok.upsert).toHaveBeenCalledTimes(1);
+  });
+  it('khoá khác (zones.cutoff_time) không đọc gian hàng', async () => {
+    const { prisma, storefrontFind } = makePrisma({ findUnique: store(ready), storefronts: { 'cho-deli': { owner: null } } });
+    await new SystemConfigService(prisma).set('zones.cutoff_time', '21:00', 'admin1');
+    expect(storefrontFind).not.toHaveBeenCalled();
+  });
+});
