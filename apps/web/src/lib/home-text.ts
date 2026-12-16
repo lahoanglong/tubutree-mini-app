@@ -95,6 +95,8 @@ export const reorderText = {
   notFullyAdded: 'Chưa thêm đủ',
   nothingAdded: 'Chưa thêm được món nào vào giỏ',
   partial: (n: number) => `chỉ thêm được ${n}`,
+  priceChanged: 'Giá đã đổi',
+  priceChange: (from: number, to: number) => `${from.toLocaleString('vi-VN')}đ → ${to.toLocaleString('vi-VN')}đ`,
   noSelection: 'Chưa chọn sản phẩm',
   unknownProduct: 'Sản phẩm',
   addedGeneric: 'Đã thêm vào giỏ',
