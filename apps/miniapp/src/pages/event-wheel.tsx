@@ -152,7 +152,7 @@ export default function EventWheelPage({ path }: { path: string }) {
             {prizes.map((p) => (
               <g key={p.id}>
                 <path d={p.d} fill={p.fill} stroke="white" />
-                <text transform={`rotate(${p.angle - 90}) translate(91)`} textAnchor="end" dominantBaseline="middle" fill="white" fontSize="8">
+                <text transform={W.wheelLabelPlacement(p.angle).transform} textAnchor={W.wheelLabelPlacement(p.angle).anchor} dominantBaseline="middle" fill="white" fontSize="8">
                   {p.text}
                 </text>
               </g>

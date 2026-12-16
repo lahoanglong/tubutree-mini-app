@@ -25,3 +25,11 @@ export function giftShipLine(subtotal: number, gift: Pick<EventGift, 'freeshipTh
   const short = gift.freeshipThresholdVnd - subtotal;
   return short > 0 ? gift.moreLine.replace('{0}', fmt(short)) : gift.freeLine;
 }
+
+/** Chữ trên múi: dọc bán kính, đầu chữ về phía vành. Múi nửa trái xoay thêm 180° để chữ không lộn đầu. */
+export function wheelLabelPlacement(sliceAngle: number): { transform: string; anchor: 'start' | 'end' } {
+  const a = sliceAngle - 90;
+  return Math.cos((a * Math.PI) / 180) < -1e-9
+    ? { transform: `rotate(${a + 180}) translate(-91)`, anchor: 'start' }
+    : { transform: `rotate(${a}) translate(91)`, anchor: 'end' };
+}

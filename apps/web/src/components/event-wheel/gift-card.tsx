@@ -8,6 +8,7 @@ import { giftShipLine } from '@tubutree/app-core/commerce/event-wheel';
 import { coreHttp } from '@/lib/core-http';
 import { actionErrorText } from '@/lib/error-text';
 import { ui } from '@/lib/guest-ui';
+import { Button } from '@/components/mini';
 import { addToCart, formatVnd } from '@/lib/shop-client';
 
 const row = 'mt-3 flex items-center gap-3';
@@ -44,9 +45,9 @@ export default function EventGiftCard({ subtotal, free, cart, empty }: Props) {
           <small className={sub}>Quà tặng sự kiện · 0đ · số lượng 1</small>
         </span>
         {cart && (
-          <button type="button" className={ui.btnSecondary} onClick={() => run(setWheelGiftInCart(coreHttp, gift.claimId, false))}>
+          <Button variant="ghost" onPress={() => run(setWheelGiftInCart(coreHttp, gift.claimId, false))}>
             Bỏ quà
-          </button>
+          </Button>
         )}
       </div>
       <p role="status" className="mt-2 text-sm text-[color:var(--color-text-primary)]">{giftShipLine(subtotal, gift, formatVnd)}</p>
@@ -58,9 +59,9 @@ export default function EventGiftCard({ subtotal, free, cart, empty }: Props) {
               {s.name}
               <small className={sub}>{formatVnd(s.price)}</small>
             </span>
-            <button type="button" className={ui.btnSecondary} onClick={() => run(addToCart(s.variationId, 1))}>
+            <Button variant="secondary" onPress={() => run(addToCart(s.variationId, 1))}>
               Thêm
-            </button>
+            </Button>
           </div>
         ))}
       {error && <p role="alert" className="mt-2 text-caption text-danger-fg">{error}</p>}
