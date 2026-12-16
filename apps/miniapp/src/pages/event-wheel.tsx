@@ -1,18 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Page, useNavigate } from 'zmp-ui';
-import {
-  claimWheelMission,
-  enterWheel,
-  fetchActiveWheel,
-  openWheelChest,
-  setWheelGiftInCart,
-  spinWheel,
-  startWheelMission,
-  type WheelMission,
-  type WheelOutcome,
-  type WheelResult,
-  type WheelState,
-} from '@tubutree/app-core/api/event-wheel';
+import type { WheelMission, WheelOutcome, WheelResult, WheelState } from '@tubutree/app-core/api/event-wheel';
 import * as W from '@tubutree/app-core/commerce/event-wheel';
 import { coreHttp } from '../services/core-http';
 import { isAllowedExternalUrl, openExternal } from '../services/zmp-bridge';
@@ -25,12 +13,24 @@ import { Button } from '../components/ui/button';
 import { BottomSheet } from '../components/ui/bottom-sheet';
 import { PageHeader } from '../components/ui/page-header';
 
+// Cùng một chunk lười với trang quay: tách riêng thì chunk dưới 2 KB và Rollup nhét nó vào gói đầu.
+export { default as EventGiftCard } from '../components/event-wheel/gift-card';
+
+const at = (slug: string) => `events/${encodeURIComponent(slug)}`;
+const post = <T,>(path: string, body?: unknown) => coreHttp.post<T>(`/event-wheel/${path}`, body);
+const mission = (slug: string, code: string, verb: string) => post<WheelState>(`missions/${encodeURIComponent(code)}/${verb}`, { slug });
+
 const GO = { products: '/browse', checkin: '/loyalty', invite: '/profile' };
-const card = 'mx-4 mt-3 rounded-2xl bg-[var(--color-bg-surface)] p-4';
-const row = 'flex min-h-14 items-center gap-3';
-const sub = 'block text-[color:var(--color-text-secondary)]';
-const h2 = 'm-0';
+// Style viết tay thay cho lớp Tailwind chỉ riêng trang này dùng: lớp mới nào cũng thêm luật vào CSS của gói đầu.
+const card = { margin: '.75rem 1rem 0', borderRadius: '1rem', background: 'var(--color-bg-surface)', padding: '1rem' };
+const row = 'flex items-center gap-3';
+const tall = { minHeight: '3.5rem' };
+const grow = { flex: 1 };
+const sub = { display: 'block', color: 'var(--color-text-secondary)' };
+const h2 = { margin: 0 };
 const summary = 'flex min-h-11 items-center';
+const top3 = { marginTop: '.75rem' };
+const canvas = { background: 'var(--color-bg-canvas)' };
 
 export default function EventWheelPage({ path }: { path: string }) {
   const phase = useAuthPhase();
@@ -55,19 +55,19 @@ export default function EventWheelPage({ path }: { path: string }) {
   useEffect(() => {
     if (phase !== 'authenticated') return;
     const named = path.startsWith('/su-kien/') ? decodeURIComponent(path.slice(9)) : null;
-    (named ? Promise.resolve({ slug: named }) : fetchActiveWheel(coreHttp))
+    (named ? Promise.resolve({ slug: named }) : coreHttp.get<{ slug: string | null }>('/event-wheel/active'))
       .then((r) => {
         if (!r.slug) throw new Error('Hiện chưa có sự kiện quay quà nào.');
-        return enterWheel(coreHttp, r.slug);
+        return post<WheelState & { welcomeText: string }>(`${at(r.slug)}/enter`);
       })
       .then((s) => {
         apply(s);
-        if (s.welcome > 0) notify({ text: W.welcomeMessage(s.welcome, s.event.themeKey), type: 'success', duration: 5000 });
+        if (s.welcomeText) notify({ text: s.welcomeText, type: 'success', duration: 5000 });
       })
       .catch((e: unknown) => setError(e instanceof Error && !('response' in e) ? e.message : getErrorMessage(e)));
   }, [phase, path]);
 
-  const waiting = st?.me?.missions.some((m) => m.waitMs !== null && m.done === 0 && m.waitMs > Date.now() - loadedAt.current);
+  const waiting = st?.me?.groups.some((g) => g.items.some((m) => W.missionNow(m, Date.now() - loadedAt.current).kind === 'wait'));
   useEffect(() => {
     if (!waiting) return;
     const t = setInterval(() => tick((n) => n + 1), 500);
@@ -76,15 +76,14 @@ export default function EventWheelPage({ path }: { path: string }) {
 
   if (phase !== 'authenticated' || !st?.me) {
     return (
-      <Page className="bg-[var(--color-bg-canvas)]">
+      <Page style={canvas}>
         <PageHeader title="Quay quà" />
-        {phase !== 'authenticated' ? <AuthPhaseView phase={phase} /> : <p role="status" className={`${card} text-center`}>{error || 'Đang mở vòng quay…'}</p>}
+        {phase !== 'authenticated' ? <AuthPhaseView phase={phase} /> : <p role="status" className="text-center" style={card}>{error || 'Đang mở vòng quay…'}</p>}
       </Page>
     );
   }
 
   const { me, prizes, event } = st;
-  const theme = W.wheelTheme(event);
   const done = (out: WheelOutcome) => {
     apply(out.state);
     setWin(out.result);
@@ -94,7 +93,7 @@ export default function EventWheelPage({ path }: { path: string }) {
     setBusy(true);
     key.current ??= W.newSpinKey();
     try {
-      const out = await spinWheel(coreHttp, slug, key.current);
+      const out = await post<WheelOutcome>(`${at(slug)}/spin`, { key: key.current });
       key.current = null;
       const i = prizes.findIndex((p) => p.id === out.result.prizeId);
       if (i >= 0) setAngle((a) => W.wheelStopAngle(a, i, prizes.length));
@@ -110,21 +109,21 @@ export default function EventWheelPage({ path }: { path: string }) {
     const gift = me.gifts.find((g) => (g.status === 'AVAILABLE' || g.status === 'IN_CART') && (!label || g.label === label));
     if (!gift) return;
     try {
-      await setWheelGiftInCart(coreHttp, gift.id, true);
+      await post(`gifts/${gift.id}/cart`, { on: true });
       navigate('/cart');
     } catch (e) {
       fail(e);
     }
   };
-  const act = async (m: WheelMission, a: W.MissionAction) => {
+  const act = async (m: WheelMission, a: { kind: string }) => {
     try {
-      if (a.kind === 'go') return navigate(GO[a.to]);
-      if (a.kind === 'claim') return apply(await claimWheelMission(coreHttp, slug, m.code));
+      if (a.kind === 'go') return navigate(GO[m.to!]);
+      if (a.kind === 'claim') return apply(await mission(slug, m.code, 'claim'));
       if (a.kind !== 'open' || !m.url) return;
       // Chính sách Zalo cấm Mini App điều hướng ra trang ngoài: kênh ngoài Zalo chỉ chép link. Chép trước khi chờ máy chủ để còn nằm trong lần chạm.
       const inZalo = isAllowedExternalUrl(m.url);
       const copied = inZalo ? null : copyText(m.url);
-      apply(await startWheelMission(coreHttp, slug, m.code));
+      apply(await mission(slug, m.code, 'start'));
       if (copied === null) return void (await openExternal(m.url));
       notify(
         (await copied)
@@ -139,29 +138,29 @@ export default function EventWheelPage({ path }: { path: string }) {
   const top = st.milestones[st.milestones.length - 1]?.at ?? 0;
   const chest = st.milestones.findIndex((m) => !m.opened && me.spins >= m.at);
   return (
-    <Page className="bg-[var(--color-bg-canvas)] pb-8">
+    <Page style={{ ...canvas, paddingBottom: '2rem' }}>
       <PageHeader title="Quay quà" />
-      <div className="mx-4 mt-3 rounded-2xl p-4 text-center text-white" style={{ background: theme.hero }}>
-        <h2 className={h2}>{event.title}</h2>
-        <div className="relative mx-auto mb-4 mt-5 w-full max-w-72">
+      <div className="text-center" style={{ ...card, color: 'white', background: event.hero }}>
+        <h2 style={h2}>{event.title}</h2>
+        <div className="relative" style={{ margin: '1.25rem auto 1rem', maxWidth: '18rem' }}>
           <svg
             viewBox="-100 -100 200 200"
             aria-hidden="true"
-            className="block w-full will-change-transform motion-reduce:!transition-none"
-            style={{ transform: `rotate(${angle}deg)`, transition: `transform ${W.WHEEL_SPIN_MS}ms ${W.WHEEL_EASING}` }}
+            className="block motion-reduce:!transition-none"
+            style={{ width: '100%', willChange: 'transform', transform: `rotate(${angle}deg)`, transition: `transform ${W.WHEEL_SPIN_MS}ms ${W.WHEEL_EASING}` }}
           >
-            {W.wheelSlices(prizes.length).map((s, i) => (
-              <g key={prizes[i]!.id}>
-                <path d={s.d} fill={theme.colors[i === prizes.length - 1 && i % 3 === 0 ? 1 : i % 3]} stroke="white" />
-                <text transform={`rotate(${s.angle - 90}) translate(91)`} textAnchor="end" dominantBaseline="middle" fill="white" fontSize="8">
-                  {W.wheelLabel(prizes[i]!.label)}
+            {prizes.map((p) => (
+              <g key={p.id}>
+                <path d={p.d} fill={p.fill} stroke="white" />
+                <text transform={`rotate(${p.angle - 90}) translate(91)`} textAnchor="end" dominantBaseline="middle" fill="white" fontSize="8">
+                  {p.text}
                 </text>
               </g>
             ))}
             <circle r="15" fill="white" />
           </svg>
-          <svg viewBox="0 0 20 24" aria-hidden="true" className="absolute -top-2.5 left-1/2 w-6 -translate-x-1/2">
-            <path d="M10 24 0 0h20Z" fill="white" stroke={theme.hero} />
+          <svg viewBox="0 0 20 24" aria-hidden="true" className="absolute" style={{ top: '-.625rem', left: 'calc(50% - .75rem)', width: '1.5rem' }}>
+            <path d="M10 24 0 0h20Z" fill="white" stroke={event.hero} />
           </svg>
         </div>
         <Button variant="secondary" size="lg" fullWidth loading={busy} disabled={!event.open || me.tickets < 1} onPress={spin}>
@@ -169,48 +168,45 @@ export default function EventWheelPage({ path }: { path: string }) {
         </Button>
       </div>
       {top > 0 && (
-        <div className={card}>
+        <div style={card}>
           <strong>Đã quay {me.spins} lượt</strong>
-          <div role="progressbar" aria-valuemin={0} aria-valuemax={top} aria-valuenow={Math.min(me.spins, top)} className="mb-1.5 mt-2.5 h-2 overflow-hidden rounded-full bg-[var(--color-bg-canvas)]">
-            <div className="h-full" style={{ width: `${Math.min(100, (me.spins / top) * 100)}%`, background: theme.colors[1] }} />
+          <div role="progressbar" aria-valuemin={0} aria-valuemax={top} aria-valuenow={Math.min(me.spins, top)} style={{ ...canvas, margin: '.625rem 0 .375rem', height: '.5rem', borderRadius: '.5rem', overflow: 'hidden' }}>
+            <div style={{ height: '100%', width: `${Math.min(100, (me.spins / top) * 100)}%`, background: event.accent }} />
           </div>
-          {st.milestones.map((m, i) => (
-            <small key={m.at} className={sub}>
-              {W.chestName(i, st.milestones.length)}: quay {m.at} lượt{m.opened ? ' · đã mở' : ''}
+          {st.milestones.map((m) => (
+            <small key={m.at} style={sub}>
+              {m.name}: quay {m.at} lượt{m.opened ? ' · đã mở' : ''}
             </small>
           ))}
           {chest >= 0 && (
-            <Button fullWidth className="mt-3" disabled={busy} onPress={() => openWheelChest(coreHttp, slug, st.milestones[chest]!.at).then(done, fail)}>
-              Mở {W.chestName(chest, st.milestones.length)}
+            <Button fullWidth style={top3} disabled={busy} onPress={() => post<WheelOutcome>(`${at(slug)}/chests/${st.milestones[chest]!.at}`).then(done, fail)}>
+              Mở {st.milestones[chest]!.name}
             </Button>
           )}
         </div>
       )}
       {me.gifts.length > 0 && (
-        <div className={card}>
-          <h3 className={h2}>Túi quà của tôi</h3>
-          {me.gifts.map((g) => {
-            const live = g.status === 'AVAILABLE' || g.status === 'IN_CART';
-            return (
-              <div key={g.id} className={row}>
-                <span className="flex-1">
-                  {g.label}
-                  <small className={sub}>{live ? W.giftDaysLeft(g.expiresAt, Date.now()) : W.giftStatusLabel(g.status)}</small>
-                </span>
-                {live && <Button onPress={() => take(g.label)}>{g.status === 'IN_CART' ? 'Xem giỏ' : 'Nhận quà ngay'}</Button>}
-              </div>
-            );
-          })}
+        <div style={card}>
+          <h3 style={h2}>Túi quà của tôi</h3>
+          {me.gifts.map((g) => (
+            <div key={g.id} className={row} style={tall}>
+              <span style={grow}>
+                {g.label}
+                <small style={sub}>{g.sub}</small>
+              </span>
+              {g.live && <Button onPress={() => take(g.label)}>{g.status === 'IN_CART' ? 'Xem giỏ' : 'Nhận quà ngay'}</Button>}
+            </div>
+          ))}
         </div>
       )}
-      {W.missionGroups(me.missions).map((g) => {
+      {me.groups.map((g) => {
         const items = g.items.map((m) => {
-          const a = W.missionAction(m, m.waitMs === null ? null : Math.max(0, m.waitMs - (Date.now() - loadedAt.current)));
+          const a = W.missionNow(m, Date.now() - loadedAt.current);
           return (
-            <div key={m.code} className={row}>
-              <span className="flex-1">
+            <div key={m.code} className={row} style={tall}>
+              <span style={grow}>
                 {m.title}
-                <small className={sub}>{W.missionSub(m)}</small>
+                <small style={sub}>{m.sub}</small>
               </span>
               <Button variant={a.kind === 'claim' ? 'primary' : 'secondary'} disabled={a.kind === 'done' || a.kind === 'wait' || !event.open} onPress={() => act(m, a)}>
                 {a.kind === 'open' && m.url && !isAllowedExternalUrl(m.url) ? 'Chép link & Follow' : a.label}
@@ -219,19 +215,19 @@ export default function EventWheelPage({ path }: { path: string }) {
           );
         });
         return g.collapsed ? (
-          <details key={g.title} className={card}>
+          <details key={g.title} style={card}>
             <summary className={summary}>{g.title}</summary>
             {items}
           </details>
         ) : (
-          <div key={g.title} className={card}>
-            <h3 className={h2}>{g.title}</h3>
+          <div key={g.title} style={card}>
+            <h3 style={h2}>{g.title}</h3>
             {items}
           </div>
         );
       })}
       {event.rules.length > 0 && (
-        <details className={card}>
+        <details style={card}>
           <summary className={summary}>Thể lệ</summary>
           {event.rules.map((r) => (
             <p key={r}>{r}</p>
@@ -242,7 +238,7 @@ export default function EventWheelPage({ path }: { path: string }) {
         open={!!win}
         onClose={() => setWin(null)}
         title={win?.label ?? ''}
-        description={win ? W.wheelResultLine(win.type) : ''}
+        description={win?.line ?? ''}
         footer={
           <Button fullWidth size="lg" onPress={() => (win?.type === 'PHYSICAL_GIFT' ? take(win.label) : setWin(null))}>
             {win?.type === 'PHYSICAL_GIFT' ? 'Nhận quà ngay' : 'Quay tiếp'}

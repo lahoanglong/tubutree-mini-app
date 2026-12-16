@@ -6,14 +6,18 @@ export interface WheelMission {
   code: string;
   title: string;
   url: string | null;
-  reward: number;
-  done: number;
-  max: number;
-  progress: number;
-  target: number;
-  claimable: boolean;
+  sub: string;
+  kind: 'done' | 'claim' | 'open' | 'go';
+  label: string;
+  to?: 'products' | 'checkin' | 'invite';
   /** Nhiệm vụ kênh đã bấm mở: số mili giây còn phải chờ. null = chưa mở (hoặc không phải nhiệm vụ kênh). */
   waitMs: number | null;
+}
+
+export interface WheelMissionGroup {
+  title: string;
+  collapsed: boolean;
+  items: WheelMission[];
 }
 
 export interface WheelGift {
@@ -21,6 +25,8 @@ export interface WheelGift {
   label: string;
   status: 'AVAILABLE' | 'IN_CART' | 'REDEEMED' | 'EXPIRED' | 'CANCELLED';
   expiresAt: string;
+  live: boolean;
+  sub: string;
 }
 
 export interface WheelState {
@@ -29,14 +35,16 @@ export interface WheelState {
     title: string;
     themeKey: string;
     color: string | null;
+    hero: string;
+    accent: string;
     bannerImage: string | null;
     endsAt: string;
     rules: string[];
     open: boolean;
   };
-  prizes: { id: string; label: string; type: WheelPrizeType }[];
-  milestones: { at: number; labels: string[]; opened: boolean }[];
-  me: null | { tickets: number; spins: number; missions: WheelMission[]; gifts: WheelGift[] };
+  prizes: { id: string; label: string; type: WheelPrizeType; d: string; angle: number; text: string; fill: string }[];
+  milestones: { at: number; name: string; labels: string[]; opened: boolean }[];
+  me: null | { tickets: number; spins: number; groups: WheelMissionGroup[]; gifts: WheelGift[] };
 }
 
 export interface WheelResult {
@@ -44,6 +52,7 @@ export interface WheelResult {
   prizeId: string;
   label: string;
   type: WheelPrizeType;
+  line: string;
 }
 
 export interface WheelOutcome {
@@ -58,8 +67,10 @@ export interface EventGift {
   imageUrl: string | null;
   expiresAt: string;
   freeshipThresholdVnd: number;
-  themeKey: string;
   flatFee: number;
+  freeLine: string;
+  /** `{0}` = số tiền còn thiếu, `{1}` = phí giao; app điền bằng cách định dạng tiền của nó. */
+  moreLine: string;
 }
 
 export interface EventGiftSuggestion {
@@ -80,7 +91,7 @@ const at = (slug: string) => `/event-wheel/events/${encodeURIComponent(slug)}`;
 
 export const fetchActiveWheel = (http: HttpClient) => http.get<{ slug: string | null }>('/event-wheel/active');
 export const fetchWheel = (http: HttpClient, slug: string) => http.get<WheelState>(at(slug));
-export const enterWheel = (http: HttpClient, slug: string) => http.post<WheelState & { welcome: number }>(`${at(slug)}/enter`);
+export const enterWheel = (http: HttpClient, slug: string) => http.post<WheelState & { welcomeText: string }>(`${at(slug)}/enter`);
 export const spinWheel = (http: HttpClient, slug: string, key: string) => http.post<WheelOutcome>(`${at(slug)}/spin`, { key });
 export const openWheelChest = (http: HttpClient, slug: string, milestone: number) => http.post<WheelOutcome>(`${at(slug)}/chests/${milestone}`);
 export const startWheelMission = (http: HttpClient, slug: string, code: string) => http.post<WheelState>(`/event-wheel/missions/${encodeURIComponent(code)}/start`, { slug });

@@ -110,7 +110,7 @@ import { joinVariationLine, variationLabel } from '../utils/variation-label';
 import { SilentBoundary } from '../components/route-shell';
 import { usePublicConfig } from '../hooks/use-public-config';
 
-const EventGiftCard = lazy(() => import('../components/event-wheel/gift-card'));
+const EventGiftCard = lazy(() => import('./event-wheel').then((m) => ({ default: m.EventGiftCard })));
 const RepurchaseDueCard = lazy(() => import('../components/refill/repurchase-due-card'));
 
 const UNDO_WINDOW_MS = 3500;

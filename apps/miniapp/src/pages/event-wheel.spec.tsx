@@ -31,12 +31,19 @@ vi.mock('../components/ui/bottom-sheet', () => ({
 
 import EventWheelPage from './event-wheel';
 
-const mission = (code: string, title: string, over: object = {}) => ({ code, title, url: code.startsWith('FOLLOW_') ? 'https://shopee.vn/pineboo' : null, reward: 1, done: 0, max: 1, progress: 0, target: 1, claimable: false, waitMs: null, ...over });
+const mission = (code: string, title: string, over: object = {}) => ({ code, title, url: 'https://shopee.vn/pineboo', sub: '+1 lượt', kind: 'open', label: 'Mở & Follow', waitMs: null, ...over });
+const groups = (shopee: object[], rest: object[] = []) => [
+  { title: 'Shopee · Ưu tiên', collapsed: false, items: shopee },
+  ...(rest.length ? [{ title: 'Xem thêm kênh khác', collapsed: true, items: rest }] : []),
+];
 const state = (me: object = {}) => ({
-  event: { slug: 'christmas-2026', title: 'Vòng quay Giáng Sinh 2026', themeKey: 'christmas', color: null, bannerImage: null, endsAt: '2027-01-01T00:00:00Z', rules: ['Một quà hiện vật mỗi số điện thoại.'], open: true },
-  prizes: [{ id: 'p1', label: '50 Điểm Xanh', type: 'POINTS' }, { id: 'p2', label: 'Ly tre', type: 'PHYSICAL_GIFT' }],
-  milestones: [{ at: 3, labels: [], opened: false }, { at: 5, labels: [], opened: false }],
-  me: { tickets: 3, spins: 0, missions: [mission('FOLLOW_SHOPEE_PINEBOO', 'Follow Shopee Pineboo'), mission('FOLLOW_X_TUBUTREE', 'Follow X')], gifts: [], ...me },
+  event: { slug: 'christmas-2026', title: 'Vòng quay Giáng Sinh 2026', themeKey: 'christmas', color: null, hero: '#8c1c13', accent: '#1f4d35', bannerImage: null, endsAt: '2027-01-01T00:00:00Z', rules: ['Một quà hiện vật mỗi số điện thoại.'], open: true },
+  prizes: [
+    { id: 'p1', label: '50 Điểm Xanh', type: 'POINTS', d: 'M0 0Z', angle: 90, text: '50 Điểm Xanh', fill: '#8c1c13' },
+    { id: 'p2', label: 'Ly tre', type: 'PHYSICAL_GIFT', d: 'M0 0Z', angle: 270, text: 'Ly tre', fill: '#1f4d35' },
+  ],
+  milestones: [{ at: 3, name: 'Rương Bạc', labels: [], opened: false }, { at: 5, name: 'Rương Vàng', labels: [], opened: false }],
+  me: { tickets: 3, spins: 0, groups: groups([mission('FOLLOW_SHOPEE_PINEBOO', 'Follow Shopee Pineboo')], [mission('FOLLOW_X_TUBUTREE', 'Follow X')]), gifts: [], ...me },
 });
 
 beforeEach(() => {
@@ -49,10 +56,10 @@ afterEach(() => vi.useRealTimers());
 
 describe('Trang quay quà (Mini App)', () => {
   it('lần đầu vào: báo 3 lượt chào mừng và nút quay ghi số lượt', async () => {
-    m.post.mockResolvedValue({ ...state(), welcome: 3 });
+    m.post.mockResolvedValue({ ...state(), welcomeText: 'Chào mừng! Bạn nhận ngay 3 lượt quay Giáng Sinh miễn phí' });
     render(<EventWheelPage path="/quay-qua" />);
     expect(await screen.findByRole('button', { name: 'Quay (còn 3 lượt)' })).toBeEnabled();
-    expect(m.post).toHaveBeenCalledWith('/event-wheel/events/christmas-2026/enter');
+    expect(m.post).toHaveBeenCalledWith('/event-wheel/events/christmas-2026/enter', undefined);
     expect(m.notify).toHaveBeenCalledWith(expect.objectContaining({ text: 'Chào mừng! Bạn nhận ngay 3 lượt quay Giáng Sinh miễn phí' }));
   });
 
@@ -100,7 +107,7 @@ describe('Trang quay quà (Mini App)', () => {
     m.post.mockResolvedValue({ ...state(), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
     const [open] = await screen.findAllByRole('button', { name: 'Chép link & Follow' });
-    m.post.mockResolvedValue(state({ missions: [mission('FOLLOW_SHOPEE_PINEBOO', 'Follow Shopee Pineboo', { waitMs: 5000 })] }));
+    m.post.mockResolvedValue(state({ groups: groups([mission('FOLLOW_SHOPEE_PINEBOO', 'Follow Shopee Pineboo', { kind: 'claim', label: 'Nhận +1 lượt', waitMs: 5000 })]) }));
     await act(async () => fireEvent.click(open!));
     expect(m.post).toHaveBeenLastCalledWith('/event-wheel/missions/FOLLOW_SHOPEE_PINEBOO/start', { slug: 'christmas-2026' });
     expect(m.copy).toHaveBeenCalledWith('https://shopee.vn/pineboo');
@@ -111,7 +118,7 @@ describe('Trang quay quà (Mini App)', () => {
 
   it('nhiệm vụ kênh Zalo: mở qua cầu nối Zalo, không chép link', async () => {
     const zalo = mission('FOLLOW_ZALO_OA', 'Quan tâm Zalo OA', { url: 'https://zalo.me/tubutree' });
-    m.post.mockResolvedValue({ ...state({ missions: [zalo] }), welcome: 0 });
+    m.post.mockResolvedValue({ ...state({ groups: groups([zalo]) }), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
     const open = await screen.findByRole('button', { name: 'Mở & Follow' });
     await act(async () => void fireEvent.click(open));
@@ -127,7 +134,7 @@ describe('Trang quay quà (Mini App)', () => {
   });
 
   it('túi quà: còn hạn thì có Nhận quà ngay, bấm đưa vào giỏ', async () => {
-    const gift = { id: 'c1', label: 'Ly tre', status: 'AVAILABLE', expiresAt: new Date(Date.now() + 7 * 86_400_000 + 60_000).toISOString() };
+    const gift = { id: 'c1', label: 'Ly tre', status: 'AVAILABLE', expiresAt: '2027-01-01T00:00:00Z', live: true, sub: 'Còn 7 ngày để nhận' };
     m.post.mockResolvedValue({ ...state({ gifts: [gift] }), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);
     expect(await screen.findByText('Còn 7 ngày để nhận')).toBeInTheDocument();

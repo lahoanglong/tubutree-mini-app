@@ -28,12 +28,15 @@ const render = (ui: React.ReactElement) => {
 };
 const button = (root: ParentNode, text: string) => [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
 
-const mission = () => ({ code: 'FOLLOW_SHOPEE_PINEBOO', title: 'Follow Shopee Pineboo', url: 'https://shopee.vn/pineboo', reward: 1, done: 0, max: 1, progress: 0, target: 1, claimable: false, waitMs: null });
+const mission = () => ({ code: 'FOLLOW_SHOPEE_PINEBOO', title: 'Follow Shopee Pineboo', url: 'https://shopee.vn/pineboo', sub: '+1 lượt', kind: 'open', label: 'Mở & Follow', waitMs: null });
 const state = (me: object = {}) => ({
-  event: { slug: 'christmas-2026', title: 'Vòng quay Giáng Sinh 2026', themeKey: 'christmas', color: null, bannerImage: null, endsAt: '2027-01-01T00:00:00Z', rules: [], open: true },
-  prizes: [{ id: 'p1', label: '50 Điểm Xanh', type: 'POINTS' }, { id: 'p2', label: 'Ly tre', type: 'PHYSICAL_GIFT' }],
-  milestones: [{ at: 3, labels: [], opened: false }, { at: 5, labels: [], opened: false }],
-  me: { tickets: 3, spins: 0, missions: [mission()], gifts: [], ...me },
+  event: { slug: 'christmas-2026', title: 'Vòng quay Giáng Sinh 2026', themeKey: 'christmas', color: null, hero: '#8c1c13', accent: '#1f4d35', bannerImage: null, endsAt: '2027-01-01T00:00:00Z', rules: [], open: true },
+  prizes: [
+    { id: 'p1', label: '50 Điểm Xanh', type: 'POINTS', d: 'M0 0Z', angle: 90, text: '50 Điểm Xanh', fill: '#8c1c13' },
+    { id: 'p2', label: 'Ly tre', type: 'PHYSICAL_GIFT', d: 'M0 0Z', angle: 270, text: 'Ly tre', fill: '#1f4d35' },
+  ],
+  milestones: [{ at: 3, name: 'Rương Bạc', labels: [], opened: false }, { at: 5, name: 'Rương Vàng', labels: [], opened: false }],
+  me: { tickets: 3, spins: 0, groups: [{ title: 'Shopee · Ưu tiên', collapsed: false, items: [mission()] }], gifts: [], ...me },
 });
 
 beforeEach(() => {
@@ -50,7 +53,7 @@ afterEach(() => {
 });
 
 async function openWheel(welcome = 0) {
-  m.post.mockResolvedValue({ ...state(), welcome });
+  m.post.mockResolvedValue({ ...state(), welcomeText: welcome ? `Chào mừng! Bạn nhận ngay ${welcome} lượt quay Giáng Sinh miễn phí` : '' });
   const root = render(<EventWheelView />);
   await flush();
   await flush();
@@ -84,7 +87,7 @@ describe('Trang quay quà (web)', () => {
   it('trúng quà hiện vật: chờ vòng dừng rồi hiện Nhận quà ngay, bấm thì quà vào giỏ', async () => {
     const root = await openWheel();
     vi.useFakeTimers();
-    m.post.mockResolvedValue({ result: { id: 's1', prizeId: 'p2', label: 'Ly tre', type: 'PHYSICAL_GIFT' }, state: state({ tickets: 2, spins: 1, gifts: [{ id: 'c1', label: 'Ly tre', status: 'AVAILABLE', expiresAt: '2027-01-01T00:00:00Z' }] }) });
+    m.post.mockResolvedValue({ result: { id: 's1', prizeId: 'p2', label: 'Ly tre', type: 'PHYSICAL_GIFT' }, state: state({ tickets: 2, spins: 1, gifts: [{ id: 'c1', label: 'Ly tre', status: 'AVAILABLE', expiresAt: '2027-01-01T00:00:00Z', live: true, sub: 'Còn 7 ngày để nhận' }] }) });
     await act(async () => click(button(root, 'Quay (còn 3 lượt)')));
     expect(root.querySelector('[role=dialog]')).toBeNull();
     await act(async () => void vi.advanceTimersByTime(4300));
@@ -107,7 +110,7 @@ describe('Trang quay quà (web)', () => {
 });
 
 describe('Quà 0đ ở giỏ và thanh toán (web)', () => {
-  const gift = { claimId: 'c1', label: 'Ly tre', productName: 'Ly tre Pineboo', imageUrl: null, expiresAt: '2026-12-30T00:00:00Z', freeshipThresholdVnd: 199_000, themeKey: 'christmas', flatFee: 19_000 };
+  const gift = { claimId: 'c1', label: 'Ly tre', productName: 'Ly tre Pineboo', imageUrl: null, expiresAt: '2026-12-30T00:00:00Z', freeshipThresholdVnd: 199_000, flatFee: 19_000, freeLine: 'Đã MIỄN PHÍ SHIP cho món quà Giáng Sinh của bạn.', moreLine: 'Mua thêm {0} để được MIỄN PHÍ SHIP {1} cho món quà Giáng Sinh của bạn!' };
   const suggestions = [1, 2, 3].map((n) => ({ variationId: `v${n}`, name: `Món nhỏ ${n}`, price: 30_000, imageUrl: null }));
   const show = async (props: { subtotal: number; cart?: boolean; empty?: boolean }) => {
     const root = render(

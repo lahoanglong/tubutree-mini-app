@@ -1,5 +1,5 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { CART_EVENT_GIFT_KEY, fetchCartEventGift } from '@tubutree/app-core/api/event-wheel';
+import type { CartEventGift } from '@tubutree/app-core/api/event-wheel';
 import { ZoneDeliveryNotes } from '../components/zone-delivery-notes';
 import type { CheckoutLastStep, CheckoutStep, QuotePendingGiftDTO } from '@tubutree/shared-types';
 import { Page, useNavigate, useLocation, useSnackbar } from 'zmp-ui';
@@ -115,7 +115,7 @@ import { variationLabel } from '../utils/variation-label';
 
 const PREVIOUS_MAYBE_PLACED = 'Đơn trước có thể đã được tạo. Kiểm tra mục Đơn hàng trước khi đặt lại.';
 
-const EventGiftCard = lazy(() => import('../components/event-wheel/gift-card'));
+const EventGiftCard = lazy(() => import('./event-wheel').then((m) => ({ default: m.EventGiftCard })));
 
 type PlaceBody = Parameters<typeof placeOrder>[0];
 
@@ -328,7 +328,7 @@ export default function CheckoutPage() {
   });
   const trackNudgeShown = useCallback(() => trackRecycleStep('return_nudge_shown', 'PICKUP'), []);
   const trackNudgeApplied = useCallback(() => trackRecycleStep('return_nudge_applied', 'PICKUP'), []);
-  const eventGiftQ = useQuery({ queryKey: CART_EVENT_GIFT_KEY, queryFn: () => fetchCartEventGift(coreHttp), enabled: authed && publicConfig.eventWheelEnabled === true });
+  const eventGiftQ = useQuery({ queryKey: ['event-wheel', 'cart-gift'], queryFn: () => coreHttp.get<CartEventGift>('/event-wheel/cart-gift'), enabled: authed && publicConfig.eventWheelEnabled === true });
   const giftOnly = !cartHasItems && !itemIds && !!eventGiftQ.data?.gift;
   const quoteEnabled = !!addressId && authed && cartReady && (cartHasItems || giftOnly) && !selectionDead && pickup.ready;
   const quote = useQuery({

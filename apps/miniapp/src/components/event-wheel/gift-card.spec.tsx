@@ -15,7 +15,7 @@ vi.mock('../ui/button', () => ({
 
 import EventGiftCard from './gift-card';
 
-const gift = { claimId: 'c1', label: 'Ly tre', productName: 'Ly tre Pineboo', imageUrl: null, expiresAt: '2026-12-30T00:00:00Z', freeshipThresholdVnd: 199_000, themeKey: 'christmas', flatFee: 19_000 };
+const gift = { claimId: 'c1', label: 'Ly tre', productName: 'Ly tre Pineboo', imageUrl: null, expiresAt: '2026-12-30T00:00:00Z', freeshipThresholdVnd: 199_000, flatFee: 19_000, freeLine: 'Đã MIỄN PHÍ SHIP cho món quà Giáng Sinh của bạn.', moreLine: 'Mua thêm {0} để được MIỄN PHÍ SHIP {1} cho món quà Giáng Sinh của bạn!' };
 const suggestions = [1, 2, 3].map((n) => ({ variationId: `v${n}`, name: `Món nhỏ ${n}`, price: 30_000, imageUrl: null }));
 const show = (props: { subtotal: number; cart?: boolean; empty?: boolean }) =>
   render(

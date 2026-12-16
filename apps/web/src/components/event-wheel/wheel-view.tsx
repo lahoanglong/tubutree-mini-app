@@ -62,7 +62,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
         const s = await enterWheel(coreHttp, r.slug);
         if (!alive) return;
         apply(s);
-        if (s.welcome > 0) setNotice(W.welcomeMessage(s.welcome, s.event.themeKey));
+        if (s.welcomeText) setNotice(s.welcomeText);
       })
       .catch((e: unknown) => alive && setError(loadErrorText(e)));
     return () => {
@@ -70,7 +70,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
     };
   }, [phase, named]);
 
-  const waiting = st?.me?.missions.some((m) => m.waitMs !== null && m.done === 0 && m.waitMs > Date.now() - loadedAt.current);
+  const waiting = st?.me?.groups.some((g) => g.items.some((m) => W.missionNow(m, Date.now() - loadedAt.current).kind === 'wait'));
   useEffect(() => {
     if (!waiting) return;
     const t = setInterval(() => tick((n) => n + 1), 500);
@@ -96,7 +96,6 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
   }
 
   const { me, prizes, event } = st;
-  const theme = W.wheelTheme(event);
   const done = (out: WheelOutcome) => {
     apply(out.state);
     setWin(out.result);
@@ -130,10 +129,10 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
       fail(e);
     }
   };
-  const act = async (m: WheelMission, a: W.MissionAction) => {
+  const act = async (m: WheelMission, a: { kind: string }) => {
     setNotice('');
     try {
-      if (a.kind === 'go') return router.push(GO[a.to]);
+      if (a.kind === 'go') return router.push(GO[m.to!]);
       if (a.kind === 'claim') return apply(await claimWheelMission(coreHttp, slug, m.code));
       if (a.kind !== 'open' || !m.url?.startsWith('https://')) return;
       // Mở trước khi chờ máy chủ: trình duyệt chặn cửa sổ mới nếu không còn nằm trong lần bấm của khách.
@@ -155,7 +154,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
             {notice}
           </p>
         )}
-        <div className="mt-3 rounded-2xl p-4 text-center text-white" style={{ background: theme.hero }}>
+        <div className="mt-3 rounded-2xl p-4 text-center text-white" style={{ background: event.hero }}>
           <h2 className="font-display text-lg font-semibold">{event.title}</h2>
           <div className="relative mx-auto mb-4 mt-5 w-full max-w-72">
             <svg
@@ -165,18 +164,18 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
               className="block w-full will-change-transform motion-reduce:!transition-none"
               style={{ transform: `rotate(${angle}deg)`, transition: `transform ${W.WHEEL_SPIN_MS}ms ${W.WHEEL_EASING}` }}
             >
-              {W.wheelSlices(prizes.length).map((s, i) => (
-                <g key={prizes[i]!.id}>
-                  <path d={s.d} fill={theme.colors[i === prizes.length - 1 && i % 3 === 0 ? 1 : i % 3]} stroke="white" />
-                  <text transform={`rotate(${s.angle - 90}) translate(91)`} textAnchor="end" dominantBaseline="middle" fill="white" fontSize="8">
-                    {W.wheelLabel(prizes[i]!.label)}
+              {prizes.map((p) => (
+                <g key={p.id}>
+                  <path d={p.d} fill={p.fill} stroke="white" />
+                  <text transform={`rotate(${p.angle - 90}) translate(91)`} textAnchor="end" dominantBaseline="middle" fill="white" fontSize="8">
+                    {p.text}
                   </text>
                 </g>
               ))}
               <circle r="15" fill="white" />
             </svg>
             <svg viewBox="0 0 20 24" aria-hidden="true" className="absolute -top-2.5 left-1/2 w-6 -translate-x-1/2">
-              <path d="M10 24 0 0h20Z" fill="white" stroke={theme.hero} />
+              <path d="M10 24 0 0h20Z" fill="white" stroke={event.hero} />
             </svg>
           </div>
           <button type="button" className={`${ui.btnSecondary} w-full`} disabled={!event.open || me.tickets < 1 || busy} aria-busy={busy || undefined} onClick={spin}>
@@ -187,7 +186,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
           <div role="dialog" aria-modal="true" aria-labelledby="wheel-win" className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center" onClick={() => setWin(null)}>
             <div className="w-full max-w-md rounded-t-2xl bg-[var(--color-bg-surface)] p-5 text-center md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
               <h3 id="wheel-win" className="font-display text-lg font-semibold text-[color:var(--color-text-primary)]">{win.label}</h3>
-              <p className="mt-1 text-sm text-[color:var(--color-text-secondary)]">{W.wheelResultLine(win.type)}</p>
+              <p className="mt-1 text-sm text-[color:var(--color-text-secondary)]">{win.line}</p>
               <button type="button" autoFocus className={`${ui.btnPrimary} mt-4 w-full`} onClick={() => (win.type === 'PHYSICAL_GIFT' ? void take(win.label) : setWin(null))}>
                 {win.type === 'PHYSICAL_GIFT' ? 'Nhận quà ngay' : 'Quay tiếp'}
               </button>
@@ -198,16 +197,16 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
           <div className={card}>
             <strong className={h3}>Đã quay {me.spins} lượt</strong>
             <div role="progressbar" aria-label="Tiến độ mở rương" aria-valuemin={0} aria-valuemax={top} aria-valuenow={Math.min(me.spins, top)} className="mb-1.5 mt-2.5 h-2 overflow-hidden rounded-full bg-[var(--color-bg-canvas)]">
-              <div className="h-full" style={{ width: `${Math.min(100, (me.spins / top) * 100)}%`, background: theme.colors[1] }} />
+              <div className="h-full" style={{ width: `${Math.min(100, (me.spins / top) * 100)}%`, background: event.accent }} />
             </div>
-            {st.milestones.map((m, i) => (
+            {st.milestones.map((m) => (
               <small key={m.at} className={sub}>
-                {W.chestName(i, st.milestones.length)}: quay {m.at} lượt{m.opened ? ' · đã mở' : ''}
+                {m.name}: quay {m.at} lượt{m.opened ? ' · đã mở' : ''}
               </small>
             ))}
             {chest >= 0 && (
               <button type="button" className={`${ui.btnPrimary} mt-3 w-full`} disabled={busy} onClick={() => void openWheelChest(coreHttp, slug, st.milestones[chest]!.at).then(done, fail)}>
-                Mở {W.chestName(chest, st.milestones.length)}
+                Mở {st.milestones[chest]!.name}
               </button>
             )}
           </div>
@@ -215,32 +214,29 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
         {me.gifts.length > 0 && (
           <div className={card}>
             <h3 className={h3}>Túi quà của tôi</h3>
-            {me.gifts.map((g) => {
-              const live = g.status === 'AVAILABLE' || g.status === 'IN_CART';
-              return (
-                <div key={g.id} className={row}>
-                  <span className="flex-1">
-                    {g.label}
-                    <small className={sub}>{live ? W.giftDaysLeft(g.expiresAt, Date.now()) : W.giftStatusLabel(g.status)}</small>
-                  </span>
-                  {live && (
-                    <button type="button" className={ui.btnPrimary} onClick={() => void take(g.label)}>
-                      {g.status === 'IN_CART' ? 'Xem giỏ' : 'Nhận quà ngay'}
-                    </button>
-                  )}
-                </div>
-              );
-            })}
+            {me.gifts.map((g) => (
+              <div key={g.id} className={row}>
+                <span className="flex-1">
+                  {g.label}
+                  <small className={sub}>{g.sub}</small>
+                </span>
+                {g.live && (
+                  <button type="button" className={ui.btnPrimary} onClick={() => void take(g.label)}>
+                    {g.status === 'IN_CART' ? 'Xem giỏ' : 'Nhận quà ngay'}
+                  </button>
+                )}
+              </div>
+            ))}
           </div>
         )}
-        {W.missionGroups(me.missions).map((g) => {
+        {me.groups.map((g) => {
           const items = g.items.map((m) => {
-            const a = W.missionAction(m, m.waitMs === null ? null : Math.max(0, m.waitMs - (Date.now() - loadedAt.current)));
+            const a = W.missionNow(m, Date.now() - loadedAt.current);
             return (
               <div key={m.code} className={row}>
                 <span className="flex-1">
                   {m.title}
-                  <small className={sub}>{W.missionSub(m)}</small>
+                  <small className={sub}>{m.sub}</small>
                 </span>
                 <button type="button" className={a.kind === 'claim' ? ui.btnPrimary : ui.btnSecondary} disabled={a.kind === 'done' || a.kind === 'wait' || !event.open} onClick={() => void act(m, a)}>
                   {a.label}

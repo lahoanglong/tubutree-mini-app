@@ -35,6 +35,15 @@ import {
   phoneHashOf,
   pickWeighted,
 } from './event-wheel.rules';
+import {
+  chestName,
+  giftView,
+  missionGroups,
+  presentEvent,
+  presentPrizes,
+  welcomeMessage,
+  wheelResultLine,
+} from './event-wheel-view';
 
 type Tx = Prisma.TransactionClient;
 type EventRow = SeasonalEvent & { prizes: SeasonalEventPrize[]; missions: SeasonalEventMission[] };
@@ -46,6 +55,7 @@ export interface WheelPrizeResult {
   prizeId: string;
   label: string;
   type: SeasonalPrizeType;
+  line: string;
 }
 
 export const EVENT_WHEEL_MESSAGES = {
@@ -164,7 +174,11 @@ export class EventWheelService {
         });
       }
     }
-    return { ...(await this.stateOf(event, userId)), welcome };
+    return {
+      ...(await this.stateOf(event, userId)),
+      welcome,
+      welcomeText: welcome > 0 ? welcomeMessage(welcome, event.themeKey) : '',
+    };
   }
 
   private async completionsOf(
@@ -229,12 +243,19 @@ export class EventWheelService {
     const cfg = parseEventConfig(event.configJson);
     const chestLabels = (at: number) =>
       event.prizes.filter((p) => p.isMilestoneReward && p.milestoneAt === at).map((p) => p.label);
+    const chest = (at: number, i: number) => ({
+      at,
+      name: chestName(i, cfg.milestones.length),
+      labels: chestLabels(at),
+    });
+    const { colors, ...look } = presentEvent(event.themeKey, cfg.color);
     const base = {
       event: {
         slug: event.slug,
         title: event.title,
         themeKey: event.themeKey,
         color: cfg.color,
+        ...look,
         bannerImage: event.bannerImage,
         endsAt: event.endsAt.toISOString(),
         rules: cfg.rules,
@@ -243,15 +264,18 @@ export class EventWheelService {
         maxPhysicalGiftsPerUser: event.maxPhysicalGiftsPerUser,
         open: this.isOpen(event),
       },
-      prizes: event.prizes
-        .filter((p) => !p.isMilestoneReward && p.weight > 0)
-        .map((p) => ({ id: p.id, label: p.label, type: p.type })),
+      prizes: presentPrizes(
+        event.prizes
+          .filter((p) => !p.isMilestoneReward && p.weight > 0)
+          .map((p) => ({ id: p.id, label: p.label, type: p.type })),
+        colors,
+      ),
     };
     if (!userId) {
       return {
         ...base,
         me: null,
-        milestones: cfg.milestones.map((at) => ({ at, labels: chestLabels(at), opened: false })),
+        milestones: cfg.milestones.map((at, i) => ({ ...chest(at, i), opened: false })),
       };
     }
     const listed = event.missions.filter(
@@ -304,27 +328,27 @@ export class EventWheelService {
     const opened = new Set(spins.map((s) => s.milestoneAt).filter((n): n is number => n !== null));
     return {
       ...base,
-      milestones: cfg.milestones.map((at) => ({
-        at,
-        labels: chestLabels(at),
-        opened: opened.has(at),
-      })),
+      milestones: cfg.milestones.map((at, i) => ({ ...chest(at, i), opened: opened.has(at) })),
       me: {
         tickets: Math.max(
           0,
           ledger.reduce((s, l) => s + l.delta, 0),
         ),
         spins: spins.filter((s) => s.milestoneAt === null).length,
-        missions,
-        gifts: claims.map((c) => ({
-          id: c.id,
-          label: c.label,
-          status:
+        groups: missionGroups(missions),
+        gifts: claims.map((c) => {
+          const status =
             (c.status === 'AVAILABLE' || c.status === 'IN_CART') && c.expiresAt.getTime() <= now
               ? ('EXPIRED' as const)
-              : c.status,
-          expiresAt: c.expiresAt.toISOString(),
-        })),
+              : c.status;
+          return {
+            id: c.id,
+            label: c.label,
+            status,
+            expiresAt: c.expiresAt.toISOString(),
+            ...giftView(status, c.expiresAt, now),
+          };
+        }),
       },
     };
   }
@@ -657,5 +681,11 @@ function resultOf(s: {
   prizeLabel: string;
   prizeType: SeasonalPrizeType;
 }): WheelPrizeResult {
-  return { id: s.id, prizeId: s.prizeId, label: s.prizeLabel, type: s.prizeType };
+  return {
+    id: s.id,
+    prizeId: s.prizeId,
+    label: s.prizeLabel,
+    type: s.prizeType,
+    line: wheelResultLine(s.prizeType),
+  };
 }
