@@ -61,7 +61,7 @@ describe('catalog — hợp đồng gọi API', () => {
       { method: 'get', path: '/brands' },
       { method: 'get', path: '/products/sua-tam/related' },
       { method: 'get', path: '/products/for-you' },
-      { method: 'get', path: '/products/sua-tam/bought-together' },
+      { method: 'get', path: '/products/sua-tam/bought-together?fill=1' },
       { method: 'get', path: '/search/suggest', opts: { query: { q: 'sữa' } } },
       { method: 'get', path: '/categories' },
     ]);

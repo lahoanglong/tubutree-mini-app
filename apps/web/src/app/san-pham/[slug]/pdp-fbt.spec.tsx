@@ -47,7 +47,7 @@ let mounted: Rendered[] = [];
 const mount = async (over: Partial<React.ComponentProps<typeof PdpFbt>> = {}, selected = 'v0a') => {
   const r = render(
     <PdpSelectionProvider initialId={selected}>
-      <PdpFbt productId="p0" slug="sp-0" name="Dầu gội bưởi" thumbnail={null} variations={VARIATIONS} initialBoughtTogether={[card(1), card(2), card(3)]} {...over} />
+      <PdpFbt productId="p0" slug="sp-0" name="Dầu gội bưởi" thumbnail={null} variations={VARIATIONS} initialBoughtTogether={[card(1), card(2)]} {...over} />
     </PdpSelectionProvider>,
   );
   mounted.push(r);
@@ -79,7 +79,7 @@ describe('PdpFbt (web): hiện và ẩn', () => {
     const c = await mount();
     expect(rows(c).map((r) => r.dataset.variationId)).toEqual(['v0a', 'v1', 'v2']);
     expect(boxes(c).every((b) => b.checked)).toBe(true);
-    expect(addBtn(c).textContent).toBe('Thêm 3 món vào giỏ · 200.000đ');
+    expect(addBtn(c).textContent).toBe('Thêm combo vào giỏ · 200.000đ');
   });
 
   it('đổi phân loại ở khối mua: dòng món đang xem theo phân loại mới (giá sale, tiết kiệm), không tải lại bộ', async () => {
@@ -87,7 +87,7 @@ describe('PdpFbt (web): hiện và ẩn', () => {
     expect(rows(c)[0]!.dataset.variationId).toBe('v0b');
     expect(rows(c)[0]!.textContent).toContain('150.000đ');
     expect(c.querySelector('[data-testid="fbt-save"]')?.textContent).toBe('Tiết kiệm 30.000đ');
-    expect(addBtn(c).textContent).toBe('Thêm 3 món vào giỏ · 250.000đ');
+    expect(addBtn(c).textContent).toBe('Thêm combo vào giỏ · 250.000đ');
   });
 
   it('ẩn hẳn: không còn món bổ trợ (rỗng, hết hàng, món đang xem lặp)', async () => {
@@ -107,7 +107,7 @@ describe('PdpFbt (web): hiện và ẩn', () => {
 
   it('món bổ trợ đã có trong giỏ lúc giỏ tải xong thì không gợi ý lại', async () => {
     mocks.getCart.mockResolvedValue({ items: [{ productId: 'p1', variationId: 'v1', quantity: 1 }] });
-    const c = await mount();
+    const c = await mount({ initialBoughtTogether: [card(1), card(2), card(3)] });
     expect(rows(c).map((r) => r.dataset.variationId)).toEqual(['v0a', 'v2', 'v3']);
   });
 
@@ -133,7 +133,7 @@ describe('PdpFbt (web): giá và tên của món đang xem', () => {
     mocks.flash = flashOnCurrent();
     const c = await mount();
     expect(rows(c)[0]!.textContent).toContain('70.000đ');
-    expect(addBtn(c).textContent).toBe('Thêm 3 món vào giỏ · 170.000đ');
+    expect(addBtn(c).textContent).toBe('Thêm combo vào giỏ · 170.000đ');
   });
 
   it('giỏ đã đủ suất (giới hạn 1, giỏ có 1): thêm nữa vượt suất nên giỏ tính giá thường, dòng ghi giá thường', async () => {
@@ -141,7 +141,7 @@ describe('PdpFbt (web): giá và tên của món đang xem', () => {
     mocks.getCart.mockResolvedValue({ items: [{ productId: 'p0', variationId: 'v0a', quantity: 1 }] });
     const c = await mount();
     expect(rows(c)[0]!.textContent).not.toContain('70.000đ');
-    expect(addBtn(c).textContent).toBe('Thêm 3 món vào giỏ · 200.000đ');
+    expect(addBtn(c).textContent).toBe('Thêm combo vào giỏ · 200.000đ');
   });
 
   it('sản phẩm nhiều phân loại: dòng món đang xem ghi kèm phân loại đang chọn, như Mini App', async () => {
@@ -172,7 +172,7 @@ describe('PdpFbt (web): thêm cả bộ', () => {
     const c = await mount();
     click(boxes(c)[1]!);
     await flush(2);
-    expect(addBtn(c).textContent).toBe('Thêm 2 món vào giỏ · 150.000đ');
+    expect(addBtn(c).textContent).toBe('Thêm combo vào giỏ · 150.000đ');
     click(addBtn(c));
     await flush(6);
     expect(mocks.addAll).toHaveBeenCalledWith([
@@ -197,13 +197,13 @@ describe('PdpFbt (web): thêm cả bộ', () => {
     expect(selectAll()).toBeNull();
     click(boxes(c)[1]!);
     await flush(2);
-    expect(addBtn(c).textContent).toBe('Thêm 2 món vào giỏ · 150.000đ');
+    expect(addBtn(c).textContent).toBe('Thêm combo vào giỏ · 150.000đ');
     expect(selectAll()).not.toBeNull();
     click(selectAll()!);
     await flush(2);
     expect(document.activeElement).toBe(addBtn(c));
     expect(boxes(c).map((b) => b.checked)).toEqual([true, true, true]);
-    expect(addBtn(c).textContent).toBe('Thêm 3 món vào giỏ · 200.000đ');
+    expect(addBtn(c).textContent).toBe('Thêm combo vào giỏ · 200.000đ');
     expect(selectAll()).toBeNull();
   });
 
@@ -323,7 +323,7 @@ describe('PdpFbt (web): lệnh lô bị máy chủ từ chối vì trạng thái
       .mockImplementation((filters) => (gateOf ? gateOf(JSON.stringify((filters as { queryKey: unknown }).queryKey)) : (reload ?? Promise.resolve())) as Promise<void>);
     const r = render(
       <PdpSelectionProvider initialId="v0a">
-        <PdpFbt productId="p0" slug="sp-0" name="Dầu gội bưởi" thumbnail={null} variations={VARIATIONS} initialBoughtTogether={[card(1), card(2), card(3)]} />
+        <PdpFbt productId="p0" slug="sp-0" name="Dầu gội bưởi" thumbnail={null} variations={VARIATIONS} initialBoughtTogether={[card(1), card(2)]} />
       </PdpSelectionProvider>,
       qc,
     );

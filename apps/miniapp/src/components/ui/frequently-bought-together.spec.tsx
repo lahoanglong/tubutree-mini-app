@@ -39,10 +39,19 @@ function renderFbt(over: { picked?: string[]; busy?: boolean; onToggle?: (k: str
 }
 
 describe('FrequentlyBoughtTogether (Mini)', () => {
-  it('vùng "Gợi ý mua kèm hợp vị": mỗi món một dòng tick, món đang xem có nhãn "Món đang xem" và đứng đầu', () => {
+  it('dòng miễn phí giao chỉ hiện khi có câu', () => {
+    const picked = new Set(LINES.map((l) => l.key));
+    const props = { lines: LINES, picked, summary: frequentlyBoughtSummary(LINES, picked), onToggle: vi.fn(), onAdd: vi.fn() };
+    const { rerender } = render(<FrequentlyBoughtTogether {...props} note="Thêm combo này là đủ miễn phí giao" />);
+    expect(screen.getByTestId('fbt-freeship')).toHaveTextContent('Thêm combo này là đủ miễn phí giao');
+    rerender(<FrequentlyBoughtTogether {...props} note={null} />);
+    expect(screen.queryByTestId('fbt-freeship')).toBeNull();
+  });
+
+  it('vùng "Thường được mua cùng": mỗi món một dòng tick, món đang xem có nhãn "Món đang xem" và đứng đầu', () => {
     renderFbt();
-    const region = screen.getByRole('region', { name: 'Gợi ý mua kèm hợp vị' });
-    expect(within(region).getByRole('heading', { level: 2, name: 'Gợi ý mua kèm hợp vị' })).toBeInTheDocument();
+    const region = screen.getByRole('region', { name: 'Thường được mua cùng' });
+    expect(within(region).getByRole('heading', { level: 2, name: 'Thường được mua cùng' })).toBeInTheDocument();
     const rows = within(region).getAllByTestId('fbt-row');
     expect(rows.map((r) => r.getAttribute('data-variation-id'))).toEqual(['v0', 'v1', 'v2']);
     expect(within(rows[0]!).getByText('Món đang xem')).toBeInTheDocument();
@@ -81,14 +90,14 @@ describe('FrequentlyBoughtTogether (Mini)', () => {
     const onAdd = vi.fn();
     renderFbt({ onAdd });
     const btn = screen.getByTestId('fbt-add');
-    expect(btn).toHaveTextContent('Thêm 3 món vào giỏ · 190.000đ');
+    expect(btn).toHaveTextContent('Thêm combo vào giỏ · 190.000đ');
     fireEvent.click(btn);
     expect(onAdd).toHaveBeenCalledTimes(1);
   });
 
   it('bỏ tick một món: nút đổi số món và tổng (190.000đ - 50.000đ)', () => {
     renderFbt({ picked: ['v0', 'v2'] });
-    expect(screen.getByTestId('fbt-add')).toHaveTextContent('Thêm 2 món vào giỏ · 140.000đ');
+    expect(screen.getByTestId('fbt-add')).toHaveTextContent('Thêm combo vào giỏ · 140.000đ');
   });
 
   it('dòng "Tiết kiệm" ghi phần giá gạch của các món ĐANG tick (20.000đ), không ghi khi món có giá gạch bị bỏ tick', () => {
@@ -121,7 +130,7 @@ describe('FrequentlyBoughtTogether (Mini)', () => {
       const { container } = renderFbt({ onSelectAll: vi.fn() });
       expect(screen.queryByTestId('fbt-select-all')).toBeNull();
       const head = container.querySelector<HTMLElement>('.tubu-fbt-head')!;
-      expect(within(head).getByRole('heading', { level: 2, name: 'Gợi ý mua kèm hợp vị' })).toBeInTheDocument();
+      expect(within(head).getByRole('heading', { level: 2, name: 'Thường được mua cùng' })).toBeInTheDocument();
     });
 
     it('ẩn khi không truyền onSelectAll, kể cả khi đã bỏ tick món', () => {
@@ -136,9 +145,9 @@ describe('FrequentlyBoughtTogether (Mini)', () => {
       expect(btn.tagName).toBe('BUTTON');
       expect(btn).toHaveAttribute('type', 'button');
       expect(btn).toHaveTextContent('Chọn tất cả');
-      expect(btn).toHaveAttribute('aria-label', 'Chọn tất cả Gợi ý mua kèm hợp vị');
+      expect(btn).toHaveAttribute('aria-label', 'Chọn tất cả Thường được mua cùng');
       const head = container.querySelector('.tubu-fbt-head')!;
-      expect(within(head as HTMLElement).getByRole('heading', { level: 2, name: 'Gợi ý mua kèm hợp vị' })).toBeInTheDocument();
+      expect(within(head as HTMLElement).getByRole('heading', { level: 2, name: 'Thường được mua cùng' })).toBeInTheDocument();
       expect(head).toContainElement(btn);
     });
 

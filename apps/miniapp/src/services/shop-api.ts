@@ -500,7 +500,7 @@ export const fetchForYou = async (query: { seed?: string } = {}): Promise<Produc
   }
 };
 export const fetchBoughtTogether = (slug: string) =>
-  api.get<ProductCard[]>(`/products/${slug}/bought-together`).then((r) => r.data);
+  api.get<ProductCard[]>(`/products/${slug}/bought-together?fill=1`).then((r) => r.data);
 
 export interface ProductSuggestion { slug: string; name: string; thumbnail: string | null; basePrice: number; salePrice?: number | null }
 export const suggestProducts = (q: string) =>

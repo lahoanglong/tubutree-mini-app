@@ -54,7 +54,7 @@ describe('PdpFbt: thêm cả bộ', () => {
   it('bỏ tick một món: lệnh chỉ gồm các món còn tick, theo thứ tự dòng; tổng trên nút đổi theo', async () => {
     renderHost();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Món 1, 50.000đ' }));
-    expect(screen.getByTestId('fbt-add')).toHaveTextContent('Thêm 2 món vào giỏ · 100.000đ');
+    expect(screen.getByTestId('fbt-add')).toHaveTextContent('Thêm combo vào giỏ · 100.000đ');
     fireEvent.click(screen.getByTestId('fbt-add'));
     await waitFor(() => expect(mocks.addAll).toHaveBeenCalledWith([{ variationId: 'v0', quantity: 1 }, { variationId: 'v2', quantity: 1 }]));
     await waitFor(() => expect(mocks.notify).toHaveBeenCalledWith({ type: 'success', text: 'Đã thêm 2 món vào giỏ' }));
@@ -75,11 +75,11 @@ describe('PdpFbt: thêm cả bộ', () => {
     renderHost();
     expect(screen.queryByTestId('fbt-select-all')).toBeNull();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Món 1, 50.000đ' }));
-    expect(screen.getByTestId('fbt-add')).toHaveTextContent('Thêm 2 món vào giỏ · 100.000đ');
+    expect(screen.getByTestId('fbt-add')).toHaveTextContent('Thêm combo vào giỏ · 100.000đ');
     fireEvent.click(screen.getByTestId('fbt-select-all'));
     expect(screen.getByTestId('fbt-add')).toHaveFocus();
     for (const n of [0, 1, 2]) expect(screen.getByRole('checkbox', { name: `Món ${n}, 50.000đ` })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByTestId('fbt-add')).toHaveTextContent('Thêm 3 món vào giỏ · 150.000đ');
+    expect(screen.getByTestId('fbt-add')).toHaveTextContent('Thêm combo vào giỏ · 150.000đ');
     expect(screen.queryByTestId('fbt-select-all')).toBeNull();
   });
 
@@ -107,7 +107,7 @@ describe('PdpFbt: thêm cả bộ', () => {
     expect(screen.getByRole('checkbox', { name: 'Món 9, 50.000đ' })).toHaveAttribute('aria-checked', 'false');
     fireEvent.click(screen.getByTestId('fbt-select-all'));
     expect(screen.getByRole('checkbox', { name: 'Món 9, 50.000đ' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByTestId('fbt-add')).toHaveTextContent('Thêm 3 món vào giỏ · 150.000đ');
+    expect(screen.getByTestId('fbt-add')).toHaveTextContent('Thêm combo vào giỏ · 150.000đ');
   });
 
   it('đang thêm: nút báo bận và bấm lần hai không gửi lệnh thứ hai; xong thì mở lại', async () => {
@@ -152,7 +152,7 @@ describe('PdpFbt: thêm cả bộ', () => {
     rerenderWith(bundleOf([line(9, { name: 'Món 9', isCurrent: true }), line(1), line(2)]));
     expect(screen.getByRole('checkbox', { name: 'Món 9, 50.000đ' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('checkbox', { name: 'Món 1, 50.000đ' })).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByTestId('fbt-add')).toHaveTextContent('Thêm 2 món vào giỏ · 100.000đ');
+    expect(screen.getByTestId('fbt-add')).toHaveTextContent('Thêm combo vào giỏ · 100.000đ');
   });
 });
 
@@ -162,7 +162,7 @@ describe('PdpFbt: món đang xem bỏ tick theo khoá riêng', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Món 0, 50.000đ' }));
     rerenderWith(bundleOf([line(9, { name: 'Món 9', isCurrent: true }), line(1), line(2)]));
     expect(screen.getByRole('checkbox', { name: 'Món 9, 50.000đ' })).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByTestId('fbt-add')).toHaveTextContent('Thêm 2 món vào giỏ · 100.000đ');
+    expect(screen.getByTestId('fbt-add')).toHaveTextContent('Thêm combo vào giỏ · 100.000đ');
   });
 });
 

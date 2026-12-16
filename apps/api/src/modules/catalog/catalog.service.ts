@@ -66,6 +66,8 @@ import {
   type MssEnrichmentPayload,
 } from './mss-enrichment';
 import { MerchShelfReader } from '../merch-shelves/merch-shelf-reader';
+import { freeShipThreshold } from '../pricing/pricing.service';
+import { COMBO_FILL_POOL, COMBO_SUGGESTION_MAX, rankComboFillers } from './combo-suggestions';
 import { prefetch } from '../../common/prefetch';
 import { BEST_SELLERS_SHELF, HOME_FEATURED_SHELF, categoryShelfKey, leadPins, pinFirst } from '../merch-shelves/merch-shelf';
 
@@ -1170,9 +1172,12 @@ export class CatalogService {
     return this.toCards(ids.map((id) => byId.get(id)).filter((p): p is NonNullable<typeof p> => Boolean(p)));
   }
 
-  /** "Thường mua kèm" (§6.12): co-occurrence trên đơn 90 ngày gần nhất. */
-  async boughtTogether(slug: string) {
-    const product = await this.prisma.product.findUnique({ where: { slug }, select: { id: true, storefront: { select: { id: true, slug: true } } } });
+  /**
+   * "Thường mua kèm" (§6.12): co-occurrence trên đơn 90 ngày gần nhất. `fill` bù cho đủ `COMBO_SUGGESTION_MAX` bằng món Tubu giao cùng danh mục
+   * (gắn `fill: true`), cho khối "Thường được mua cùng" của trang chi tiết; không `fill` thì chỉ có món thật sự được mua chung.
+   */
+  async boughtTogether(slug: string, fill = false) {
+    const product = await this.prisma.product.findUnique({ where: { slug }, select: { id: true, categoryIds: true, storefront: { select: { id: true, slug: true } } } });
     if (!product) throw new NotFoundException('Không tìm thấy sản phẩm.');
     await this.assertPubliclyOpen(product.storefront);
     const hit = this.boughtTogetherCache.get(product.id);
@@ -1205,10 +1210,36 @@ export class CatalogService {
       }
       this.boughtTogetherCache.set(product.id, { ids, expiresAt: Date.now() + this.BOUGHT_TOGETHER_TTL_MS });
     }
+    const cards = await this.boughtTogetherCards(ids);
+    if (!fill) return cards;
+    return [...cards, ...(await this.comboFillers(product, cards.map((c) => c.id)))];
+  }
+
+  private async comboFillers(product: { id: string; categoryIds: string[] }, taken: readonly string[]) {
+    const want = COMBO_SUGGESTION_MAX - taken.length;
+    if (want <= 0 || !product.categoryIds?.length) return [];
+    const [current] = await this.cardsByIds([product.id]);
+    // Hàng gian hàng tự giao không cộng vào ngưỡng miễn phí giao của Tubu và đi kiện riêng: không bù.
+    if (current?.fulfiller?.kind !== 'TUBU') return [];
+    const rows = await this.prisma.product.findMany({
+      where: await this.withoutClosedZones(channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, categoryIds: { hasSome: product.categoryIds }, id: { notIn: [product.id, ...taken] } })),
+      select: CARD_PRODUCT_SELECT,
+      orderBy: [{ soldApp: 'desc' }, { id: 'asc' }],
+      take: COMBO_FILL_POOL,
+    });
+    const pool = (await this.toCards(rows)).filter((c) => c.inStock && c.fulfiller?.kind === 'TUBU');
+    if (pool.length === 0) return [];
+    const threshold = this.config ? await freeShipThreshold(this.config, null) : 0;
+    return rankComboFillers(pool, current, threshold)
+      .slice(0, want)
+      .map((c) => ({ ...c, fill: true as const }));
+  }
+
+  private async boughtTogetherCards(ids: readonly string[]) {
     if (ids.length === 0) return [];
     // Người thử nghiệm nội bộ đặt chung hàng khu với hàng Tubu: đơn thật của họ không được kéo hàng khu chưa mở vào thẻ "Thường mua kèm" công khai.
     const products = await this.prisma.product.findMany({
-      where: await this.withoutClosedZones(channelProductWhere({ id: { in: ids }, ...PUBLIC_PRODUCT_WHERE })),
+      where: await this.withoutClosedZones(channelProductWhere({ id: { in: [...ids] }, ...PUBLIC_PRODUCT_WHERE })),
       select: CARD_PRODUCT_SELECT,
     });
     const byId = new Map(products.map((p) => [p.id, p]));

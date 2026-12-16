@@ -27,7 +27,7 @@ type Case = [name: string, make: (h: HttpClient) => Q, key: readonly unknown[], 
 const cases: Case[] = [
   ['product', (h) => catalog.productQuery(h, 'sp'), ['product', 'sp'], '/products/sp'],
   ['related', (h) => catalog.relatedQuery(h, 'sp'), ['related', 'sp'], '/products/sp/related'],
-  ['boughtTogether', (h) => catalog.boughtTogetherQuery(h, 'sp'), ['bought-together', 'sp'], '/products/sp/bought-together'],
+  ['boughtTogether', (h) => catalog.boughtTogetherQuery(h, 'sp'), ['bought-together', 'sp'], '/products/sp/bought-together?fill=1'],
   ['brands', (h) => catalog.brandsQuery(h), ['brands'], '/brands'],
   ['categories', (h) => catalog.categoriesQuery(h), ['categories'], '/categories'],
   ['forYou', (h) => catalog.forYouQuery(h), ['for-you'], '/products/for-you'],

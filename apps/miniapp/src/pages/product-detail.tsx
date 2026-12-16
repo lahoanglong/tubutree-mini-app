@@ -691,7 +691,7 @@ export default function ProductDetailPage() {
     void queryClient.invalidateQueries({ queryKey: ['flash-sales', 'active'] });
   };
 
-  // "Gợi ý mua kèm hợp vị": món đang xem (phân loại đang chọn, đúng giá trang ghi) + 2 món đầu của "Khách thường mua cùng".
+  // "Thường được mua cùng": món đang xem (phân loại đang chọn, đúng giá trang ghi) + 3 món đầu của gợi ý mua chung (đã bù cùng danh mục).
   const fbtCurrentPricing = selected ? addOneVariationPricing(selected, flashList, inCartQuantity(cartLines, selected.id)) : null;
   const fbtPartners = fbtCartIds ? pickFbtPartners({ currentProductId: p.id, candidates: boughtTogether.data, flash: flashList, cartProductIds: fbtCartIds }) : [];
   const fbtBundle = buildFrequentlyBoughtBundle({
@@ -705,6 +705,7 @@ export default function ProductDetailPage() {
       price: fbtCurrentPricing ? fbtCurrentPricing.price : price,
       compareAt: fbtCurrentPricing ? fbtCurrentPricing.compareAt : originalPrice,
       inStock: inStock && !unavailable,
+      tubu: !fromStore,
     },
     candidates: null,
     partners: fbtPartners,
@@ -1299,7 +1300,7 @@ export default function ProductDetailPage() {
       )}
       {addOnSource === 'fbt' && fbtBundle && (
         <div data-pdp-block="addons">
-          <PdpFbt bundle={fbtBundle} />
+          <PdpFbt bundle={fbtBundle} cartLines={status === 'authenticated' ? cart.data?.items : status === 'idle' ? [] : null} threshold={freeshipFrom} serverFree={cart.data?.freeship} />
         </div>
       )}
       {addOnSource === 'bought' && shelves.boughtTogether.length > 0 && (

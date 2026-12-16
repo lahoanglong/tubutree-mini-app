@@ -971,7 +971,7 @@ describe('/san-pham/[slug] — đủ chức năng như Mini App', () => {
     const h2 = Array.from(c.querySelectorAll('h2')).map((h) => h.textContent);
     expect(h2).toEqual(expect.arrayContaining(['Cùng thương hiệu']));
     const addons = c.querySelector('[data-pdp-block="addons"]')!;
-    expect(addons.textContent).toMatch(/Khách thường mua cùng|Gợi ý mua kèm hợp vị/);
+    expect(addons.textContent).toMatch(/Khách thường mua cùng|Thường được mua cùng/);
     expect(c.querySelector('[data-pdp-block="suggestions"]')!.textContent).not.toContain('Khách thường mua cùng');
     expect(h2).not.toContain('Cùng nhà Xanh Việt');
     expect(c.querySelector('[aria-label="Cùng thương hiệu Xanh Việt"]')).not.toBeNull();

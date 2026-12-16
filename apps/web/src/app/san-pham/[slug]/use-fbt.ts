@@ -14,6 +14,11 @@ import { useCartKey } from '@/lib/cart-key';
 import { coreHttp } from '@/lib/core-http';
 import { useFlashAllowance } from '@/lib/use-flash-allowance';
 import { getCart } from '@/lib/shop-client';
+import type { GapCartLine } from '@tubutree/app-core/commerce/pdp-view';
+import { useGuestCartFlag } from '@/lib/guest-cart/flag';
+import { useGuestCartLines } from '@/lib/guest-cart/use-guest-cart';
+import { resolveFreeshipFrom } from '@/lib/pdp-logic';
+import { usePublicConfig } from '@/lib/use-public-config';
 import { useRunningFlash } from '@/lib/use-flash-sales';
 import { joinVariationLine, variationLabel } from '@/lib/variation-label';
 
@@ -43,6 +48,8 @@ export interface FbtHostArgs {
   /** Gian hàng tạm nghỉ/ngừng bán: khách xem được trang nhưng chưa mua được, nên không có bộ. */
   blockedReason?: string | null;
   initialBoughtTogether?: CoreProductCard[];
+  /** Món đang xem do kho Tubu giao; bỏ trống = Tubu. */
+  tubu?: boolean;
 }
 
 /**
@@ -50,11 +57,13 @@ export interface FbtHostArgs {
  * `PdpFbt` (vẽ khối) và `PdpRails` (bỏ đúng các món đó khỏi các dải bên dưới) cùng gọi hook này nên hai nơi luôn khớp: khối không hiện thì dải giữ đủ món.
  * Món đã có trong giỏ lúc giỏ tải xong thì không gợi ý lại, nhưng danh sách đó đóng băng (xem `useFrozenCartProductIds`) để bộ đứng yên sau khi khách thêm. Danh sách đầu do server dựng (khối nằm sẵn trong HTML).
  */
-export function useFbt({ productId, slug, name, thumbnail, variations, blockedReason = null, initialBoughtTogether }: FbtHostArgs): {
+export function useFbt({ productId, slug, name, thumbnail, variations, blockedReason = null, initialBoughtTogether, tubu = true }: FbtHostArgs): {
   bundle: FbtBundle | null;
   claimed: ReadonlySet<string>;
   /** Đã biết giỏ (khách vãng lai, hoặc giỏ của khách đăng nhập đã về): trước đó bộ chưa trừ được món đã có trong giỏ. */
   cartSettled: boolean;
+  /** Nguyên liệu của câu miễn phí giao. Giỏ khách vãng lai có hàng thì `cartLines` null: khối này không tính lại giỏ đó. */
+  ship: { cartLines: readonly GapCartLine[] | null | undefined; threshold: number | null | undefined; serverFree: boolean | undefined };
 } {
   const together = useQuery({ ...boughtTogetherQuery(coreHttp, slug), initialData: initialBoughtTogether, staleTime: FIVE_MIN, retry: 0 });
   const stock = useProductStock(slug).data;
@@ -63,6 +72,14 @@ export function useFbt({ productId, slug, name, thumbnail, variations, blockedRe
   const cart = useQuery({ queryKey: useCartKey(), queryFn: getCart, enabled: phase === 'authenticated' });
   const cartSettled = phase === 'guest' || (phase === 'authenticated' && !cart.isPending);
   const cartProductIds = useFrozenCartProductIds(slug, cart.data?.items, cartSettled);
+  const cfg = usePublicConfig();
+  const guestFlag = useGuestCartFlag();
+  const guestLines = useGuestCartLines();
+  const ship = {
+    cartLines: phase === 'authenticated' ? cart.data?.items : phase === 'guest' && !guestFlag.pending && (!guestFlag.enabled || guestLines.length === 0) ? [] : null,
+    threshold: resolveFreeshipFrom({ phase, cartThreshold: cart.data?.freeshipThreshold, configThreshold: cfg.freeshipThreshold, configLoaded: cfg.isLoaded }),
+    serverFree: cart.data?.freeship,
+  };
   const selectedId = usePdpSelection()?.selectedId;
   const selected = variations.find((v) => v.id === selectedId);
   // Giá của đơn vị vừa thêm theo giỏ HIỆN CÓ (không phải giỏ đóng băng của việc chọn món): vượt suất Giờ vàng của khách thì giỏ tính giá thường cho cả dòng.
@@ -80,9 +97,10 @@ export function useFbt({ productId, slug, name, thumbnail, variations, blockedRe
       price: pricing?.price ?? 0,
       compareAt: pricing?.compareAt ?? null,
       inStock: !blockedReason && (stock?.[selected?.id ?? ''] ?? selected?.stock ?? 0) > 0,
+      tubu,
     },
     candidates: [],
     partners,
   });
-  return { bundle, claimed: new Set(bundle ? partners.map((p) => p.productId) : []), cartSettled };
+  return { bundle, claimed: new Set(bundle ? partners.map((p) => p.productId) : []), cartSettled, ship };
 }

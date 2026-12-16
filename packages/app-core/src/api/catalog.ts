@@ -41,6 +41,8 @@ export interface ProductCard {
   isLoved?: boolean;
   /** Giá đang bán lúc khách lưu yêu thích; chỉ có ở `GET /me/wishlist` khi cờ `wishlist.saved_price_enabled` bật. null = dòng lưu trước khi có mốc. */
   savedPrice?: number | null;
+  /** Chỉ ở `GET /products/:slug/bought-together?fill=1`: món bù cùng danh mục, không phải từ dữ liệu mua chung. */
+  fill?: boolean;
 }
 
 export interface VariationDetail {
@@ -252,7 +254,7 @@ export async function fetchForYou(http: HttpClient, query: { seed?: string } = {
   }
 }
 export const fetchBoughtTogether = (http: HttpClient, slug: string) =>
-  http.get<ProductCard[]>(`/products/${slug}/bought-together`);
+  http.get<ProductCard[]>(`/products/${slug}/bought-together?fill=1`);
 export const suggestProducts = (http: HttpClient, q: string) =>
   http.get<ProductSuggestion[]>('/search/suggest', { query: { q } });
 
