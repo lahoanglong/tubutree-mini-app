@@ -1,6 +1,12 @@
 import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common';
 import { Roles } from '../../common/decorators/roles.decorator';
-import { CloneSeasonalEventDto, CreateSeasonalEventDto, SaveMissionDto, SavePrizeDto, UpdateSeasonalEventDto } from './dto/event-wheel.dto';
+import {
+  CloneSeasonalEventDto,
+  CreateSeasonalEventDto,
+  SaveMissionDto,
+  SavePrizeDto,
+  UpdateSeasonalEventDto,
+} from './dto/event-wheel.dto';
 import { EventWheelAdminService } from './event-wheel-admin.service';
 
 @Roles('ADMIN')

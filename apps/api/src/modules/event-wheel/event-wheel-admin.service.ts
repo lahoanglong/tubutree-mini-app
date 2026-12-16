@@ -1,9 +1,26 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SELLABLE_PANCAKE_VARIATION_WHERE } from '../cart/sellable';
-import type { CloneSeasonalEventDto, CreateSeasonalEventDto, EventConfigDto, SaveMissionDto, SavePrizeDto, UpdateSeasonalEventDto } from './dto/event-wheel.dto';
-import { DEFAULT_MISSIONS, isFollowCode, isReadableOnWhiteText, parseEventConfig } from './event-wheel.rules';
+import type {
+  CloneSeasonalEventDto,
+  CreateSeasonalEventDto,
+  EventConfigDto,
+  SaveMissionDto,
+  SavePrizeDto,
+  UpdateSeasonalEventDto,
+} from './dto/event-wheel.dto';
+import {
+  DEFAULT_MISSIONS,
+  isFollowCode,
+  isReadableOnWhiteText,
+  parseEventConfig,
+} from './event-wheel.rules';
 
 const CHRISTMAS_SLUG = 'christmas-2026';
 
@@ -27,24 +44,45 @@ export class EventWheelAdminService {
     const variationIds = event.prizes.flatMap((p) => (p.variationId ? [p.variationId] : []));
     const couponIds = event.prizes.flatMap((p) => (p.couponId ? [p.couponId] : []));
     const [variations, coupons] = await Promise.all([
-      variationIds.length ? this.prisma.variation.findMany({ where: { id: { in: variationIds } }, select: { id: true, sku: true, stock: true } }) : [],
-      couponIds.length ? this.prisma.coupon.findMany({ where: { id: { in: couponIds } }, select: { id: true, code: true } }) : [],
+      variationIds.length
+        ? this.prisma.variation.findMany({
+            where: { id: { in: variationIds } },
+            select: { id: true, sku: true, stock: true },
+          })
+        : [],
+      couponIds.length
+        ? this.prisma.coupon.findMany({
+            where: { id: { in: couponIds } },
+            select: { id: true, code: true },
+          })
+        : [],
     ]);
     return {
       ...event,
       prizes: event.prizes.map((p) => {
         const v = variations.find((x) => x.id === p.variationId);
-        return { ...p, sku: v?.sku ?? null, stock: v?.stock ?? null, couponCode: coupons.find((c) => c.id === p.couponId)?.code ?? null };
+        return {
+          ...p,
+          sku: v?.sku ?? null,
+          stock: v?.stock ?? null,
+          couponCode: coupons.find((c) => c.id === p.couponId)?.code ?? null,
+        };
       }),
     };
   }
 
   private configJson(dto: EventConfigDto | undefined, current: unknown): Prisma.InputJsonValue {
     if (dto?.color && !isReadableOnWhiteText(dto.color)) {
-      throw new BadRequestException('Màu nền chưa đủ tương phản với chữ trắng (cần từ 4,5:1). Chọn màu đậm hơn.');
+      throw new BadRequestException(
+        'Màu nền chưa đủ tương phản với chữ trắng (cần từ 4,5:1). Chọn màu đậm hơn.',
+      );
     }
     const merged = { ...parseEventConfig(current), ...(dto ?? {}) };
-    return { color: merged.color ?? null, rules: merged.rules, milestones: parseEventConfig(merged).milestones };
+    return {
+      color: merged.color ?? null,
+      rules: merged.rules,
+      milestones: parseEventConfig(merged).milestones,
+    };
   }
 
   private assertWindow(startsAt: Date, endsAt: Date) {
@@ -52,7 +90,8 @@ export class EventWheelAdminService {
   }
 
   private slugTaken(e: unknown): never {
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new ConflictException('Đường dẫn này đã dùng cho sự kiện khác.');
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')
+      throw new ConflictException('Đường dẫn này đã dùng cho sự kiện khác.');
     throw e;
   }
 
@@ -76,14 +115,23 @@ export class EventWheelAdminService {
     this.assertWindow(dto.startsAt ?? current.startsAt, dto.endsAt ?? current.endsAt);
     const { config, ...fields } = dto;
     return this.prisma.seasonalEvent
-      .update({ where: { id }, data: { ...fields, ...(config ? { configJson: this.configJson(config, current.configJson) } : {}) } })
+      .update({
+        where: { id },
+        data: {
+          ...fields,
+          ...(config ? { configJson: this.configJson(config, current.configJson) } : {}),
+        },
+      })
       .catch((e: unknown) => this.slugTaken(e));
   }
 
   /** Nhân bản sang mùa mới: chép giải (suất đã phát về 0) và nhiệm vụ; bản mới luôn tắt để quản trị xem lại trước khi bật. */
   async clone(id: string, dto: CloneSeasonalEventDto) {
     this.assertWindow(dto.startsAt, dto.endsAt);
-    const src = await this.prisma.seasonalEvent.findUnique({ where: { id }, include: { prizes: true, missions: true } });
+    const src = await this.prisma.seasonalEvent.findUnique({
+      where: { id },
+      include: { prizes: true, missions: true },
+    });
     if (!src) throw new NotFoundException('Không tìm thấy sự kiện.');
     return this.prisma.seasonalEvent
       .create({
@@ -98,7 +146,9 @@ export class EventWheelAdminService {
           giftClaimExpireDays: src.giftClaimExpireDays,
           maxPhysicalGiftsPerUser: src.maxPhysicalGiftsPerUser,
           configJson: (src.configJson ?? {}) as Prisma.InputJsonValue,
-          prizes: { create: src.prizes.map(({ id: _id, eventId: _e, claimedCount: _c, ...p }) => p) },
+          prizes: {
+            create: src.prizes.map(({ id: _id, eventId: _e, claimedCount: _c, ...p }) => p),
+          },
           missions: { create: src.missions.map(({ id: _id, eventId: _e, ...m }) => m) },
         },
       })
@@ -107,9 +157,17 @@ export class EventWheelAdminService {
 
   /** Mẫu "Giáng Sinh 2026": nhiệm vụ chuẩn và giải điểm/thêm lượt. Quà vật lý và voucher do quản trị thêm vì cần SKU, mã mẫu thật. Bấm lại trả sự kiện đã có. */
   async seedChristmas() {
-    const existing = await this.prisma.seasonalEvent.findUnique({ where: { slug: CHRISTMAS_SLUG } });
+    const existing = await this.prisma.seasonalEvent.findUnique({
+      where: { slug: CHRISTMAS_SLUG },
+    });
     if (existing) return existing;
-    const points = (label: string, pointsAmount: number, weight: number, sortOrder: number, milestoneAt: number | null = null) => ({
+    const points = (
+      label: string,
+      pointsAmount: number,
+      weight: number,
+      sortOrder: number,
+      milestoneAt: number | null = null,
+    ) => ({
       label,
       type: 'POINTS' as const,
       pointsAmount,
@@ -159,19 +217,34 @@ export class EventWheelAdminService {
     let couponId: string | null = null;
     if (dto.type === 'PHYSICAL_GIFT') {
       if (dto.totalQuota == null) throw new BadRequestException('Quà hiện vật phải có số suất.');
-      const v = dto.sku ? await this.prisma.variation.findFirst({ where: { sku: dto.sku, ...SELLABLE_PANCAKE_VARIATION_WHERE }, select: { id: true } }) : null;
-      if (!v) throw new BadRequestException('Không tìm thấy phân loại đang bán (kho Tubu giao) với SKU này.');
+      const v = dto.sku
+        ? await this.prisma.variation.findFirst({
+            where: { sku: dto.sku, ...SELLABLE_PANCAKE_VARIATION_WHERE },
+            select: { id: true },
+          })
+        : null;
+      if (!v)
+        throw new BadRequestException(
+          'Không tìm thấy phân loại đang bán (kho Tubu giao) với SKU này.',
+        );
       variationId = v.id;
     } else if (dto.type === 'VOUCHER') {
-      const c = dto.couponCode ? await this.prisma.coupon.findUnique({ where: { code: dto.couponCode.trim().toUpperCase() }, select: { id: true } }) : null;
+      const c = dto.couponCode
+        ? await this.prisma.coupon.findUnique({
+            where: { code: dto.couponCode.trim().toUpperCase() },
+            select: { id: true },
+          })
+        : null;
       if (!c) throw new BadRequestException('Không tìm thấy mã giảm giá mẫu với mã này.');
       couponId = c.id;
     } else if (dto.type === 'POINTS' && !dto.pointsAmount) {
       throw new BadRequestException('Giải Điểm Xanh phải có số điểm.');
     }
     if (dto.isMilestoneReward) {
-      if (dto.milestoneAt == null) throw new BadRequestException('Giải trong rương phải chọn mốc số lượt.');
-      if (dto.type !== 'VOUCHER' && dto.type !== 'POINTS') throw new BadRequestException('Rương chỉ chứa Điểm Xanh hoặc mã giảm giá.');
+      if (dto.milestoneAt == null)
+        throw new BadRequestException('Giải trong rương phải chọn mốc số lượt.');
+      if (dto.type !== 'VOUCHER' && dto.type !== 'POINTS')
+        throw new BadRequestException('Rương chỉ chứa Điểm Xanh hoặc mã giảm giá.');
     }
     const data = {
       label: dto.label,
@@ -187,17 +260,27 @@ export class EventWheelAdminService {
       isActive: dto.isActive ?? true,
     };
     if (dto.id) {
-      const { count } = await this.prisma.seasonalEventPrize.updateMany({ where: { id: dto.id, eventId }, data });
+      const { count } = await this.prisma.seasonalEventPrize.updateMany({
+        where: { id: dto.id, eventId },
+        data,
+      });
       if (count !== 1) throw new NotFoundException('Không tìm thấy giải thưởng.');
     } else {
-      if (!(await this.prisma.seasonalEvent.findUnique({ where: { id: eventId }, select: { id: true } }))) throw new NotFoundException('Không tìm thấy sự kiện.');
+      if (
+        !(await this.prisma.seasonalEvent.findUnique({
+          where: { id: eventId },
+          select: { id: true },
+        }))
+      )
+        throw new NotFoundException('Không tìm thấy sự kiện.');
       await this.prisma.seasonalEventPrize.create({ data: { ...data, eventId } });
     }
     return this.detail(eventId);
   }
 
   async saveMission(eventId: string, dto: SaveMissionDto) {
-    if (isFollowCode(dto.code) && !dto.url) throw new BadRequestException('Nhiệm vụ kênh ngoài phải có link.');
+    if (isFollowCode(dto.code) && !dto.url)
+      throw new BadRequestException('Nhiệm vụ kênh ngoài phải có link.');
     const data = {
       title: dto.title,
       url: isFollowCode(dto.code) ? dto.url! : null,
@@ -207,7 +290,13 @@ export class EventWheelAdminService {
       sortOrder: dto.sortOrder ?? 0,
       isActive: dto.isActive ?? true,
     };
-    if (!(await this.prisma.seasonalEvent.findUnique({ where: { id: eventId }, select: { id: true } }))) throw new NotFoundException('Không tìm thấy sự kiện.');
+    if (
+      !(await this.prisma.seasonalEvent.findUnique({
+        where: { id: eventId },
+        select: { id: true },
+      }))
+    )
+      throw new NotFoundException('Không tìm thấy sự kiện.');
     await this.prisma.seasonalEventMission.upsert({
       where: { eventId_code: { eventId, code: dto.code } },
       create: { ...data, eventId, code: dto.code },
@@ -221,8 +310,14 @@ export class EventWheelAdminService {
     if (!event) throw new NotFoundException('Không tìm thấy sự kiện.');
     const [spins, players, claims, orders] = await Promise.all([
       this.prisma.seasonalEventSpin.count({ where: { eventId: id, milestoneAt: null } }),
-      this.prisma.$queryRaw<{ n: number }[]>`SELECT count(DISTINCT "userId")::int AS n FROM "seasonal_event_ticket_ledger" WHERE "eventId" = ${id}`,
-      this.prisma.seasonalEventGiftClaim.groupBy({ by: ['status'], where: { eventId: id }, _count: { _all: true } }),
+      this.prisma.$queryRaw<
+        { n: number }[]
+      >`SELECT count(DISTINCT "userId")::int AS n FROM "seasonal_event_ticket_ledger" WHERE "eventId" = ${id}`,
+      this.prisma.seasonalEventGiftClaim.groupBy({
+        by: ['status'],
+        where: { eventId: id },
+        _count: { _all: true },
+      }),
       this.prisma.$queryRaw<{ total: number; reached: number }[]>`
         SELECT count(*)::int AS total, count(*) FILTER (WHERE o."subtotal" >= ${event.freeshipThresholdVnd})::int AS reached
         FROM "seasonal_event_gift_claims" c JOIN "orders" o ON o."id" = c."orderId"
@@ -233,7 +328,10 @@ export class EventWheelAdminService {
     return {
       spins,
       players: Number(players[0]?.n ?? 0),
-      gifts: Object.fromEntries(claims.map((c) => [c.status, c._count._all])) as Record<string, number>,
+      gifts: Object.fromEntries(claims.map((c) => [c.status, c._count._all])) as Record<
+        string,
+        number
+      >,
       giftOrders: total,
       giftOrdersOverThreshold: reached,
       attachRate: total > 0 ? reached / total : null,

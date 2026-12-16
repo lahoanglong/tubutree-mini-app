@@ -24,8 +24,15 @@ export interface EventGiftLine {
 
 export const EVENT_GIFT_CHANGED = 'EVENT_GIFT_CHANGED';
 
-export function eventGiftChangedError(message = 'Quà tặng sự kiện vừa thay đổi. Bạn tải lại trang thanh toán nhé.'): ConflictException {
-  return new ConflictException({ statusCode: 409, error: 'Conflict', code: EVENT_GIFT_CHANGED, message });
+export function eventGiftChangedError(
+  message = 'Quà tặng sự kiện vừa thay đổi. Bạn tải lại trang thanh toán nhé.',
+): ConflictException {
+  return new ConflictException({
+    statusCode: 409,
+    error: 'Conflict',
+    code: EVENT_GIFT_CHANGED,
+    message,
+  });
 }
 
 /** Phần trả cho khách ở báo giá và giỏ: không lộ id biến thể. */
@@ -42,7 +49,8 @@ export function publicEventGift(g: EventGiftLine) {
   };
 }
 
-const httpsOrNull = (url: string | null | undefined) => (url && /^https:\/\//.test(url) ? url : null);
+const httpsOrNull = (url: string | null | undefined) =>
+  url && /^https:\/\//.test(url) ? url : null;
 
 @Injectable()
 export class EventWheelGiftService {
@@ -62,9 +70,16 @@ export class EventWheelGiftService {
     const [variation, event, flatFee] = await Promise.all([
       this.prisma.variation.findFirst({
         where: { id: claim.variationId, stock: { gt: 0 }, ...SELLABLE_PANCAKE_VARIATION_WHERE },
-        select: { name: true, imageUrl: true, product: { select: { name: true, slug: true, images: true } } },
+        select: {
+          name: true,
+          imageUrl: true,
+          product: { select: { name: true, slug: true, images: true } },
+        },
       }),
-      this.prisma.seasonalEvent.findUnique({ where: { id: claim.eventId }, select: { freeshipThresholdVnd: true, themeKey: true } }),
+      this.prisma.seasonalEvent.findUnique({
+        where: { id: claim.eventId },
+        select: { freeshipThresholdVnd: true, themeKey: true },
+      }),
       this.config.get<number>('shipping.flat_fee_below_threshold', 19000),
     ]);
     if (!variation || !event) return null;
@@ -84,12 +99,25 @@ export class EventWheelGiftService {
   }
 
   /** Ba món nhỏ còn hàng để gợi ý mua thêm cho đủ ngưỡng miễn phí giao. */
-  async suggestions(): Promise<{ variationId: string; name: string; price: number; imageUrl: string | null }[]> {
+  async suggestions(): Promise<
+    { variationId: string; name: string; price: number; imageUrl: string | null }[]
+  > {
     const rows = await this.prisma.variation.findMany({
-      where: { ...SELLABLE_PANCAKE_VARIATION_WHERE, stock: { gt: 0 }, retailPrice: { gte: 15_000, lte: 120_000 } },
+      where: {
+        ...SELLABLE_PANCAKE_VARIATION_WHERE,
+        stock: { gt: 0 },
+        retailPrice: { gte: 15_000, lte: 120_000 },
+      },
       orderBy: [{ product: { soldApp30d: 'desc' } }, { id: 'asc' }],
       take: 24,
-      select: { id: true, productId: true, retailPrice: true, salePrice: true, imageUrl: true, product: { select: { name: true, images: true } } },
+      select: {
+        id: true,
+        productId: true,
+        retailPrice: true,
+        salePrice: true,
+        imageUrl: true,
+        product: { select: { name: true, images: true } },
+      },
     });
     const seen = new Set<string>();
     const out: { variationId: string; name: string; price: number; imageUrl: string | null }[] = [];
@@ -98,7 +126,12 @@ export class EventWheelGiftService {
       const price = v.salePrice ?? v.retailPrice;
       if (price <= 1000) continue;
       seen.add(v.productId);
-      out.push({ variationId: v.id, name: v.product.name, price, imageUrl: httpsOrNull(v.imageUrl ?? v.product.images[0]) });
+      out.push({
+        variationId: v.id,
+        name: v.product.name,
+        price,
+        imageUrl: httpsOrNull(v.imageUrl ?? v.product.images[0]),
+      });
       if (out.length === 3) break;
     }
     return out;
@@ -109,7 +142,12 @@ export class EventWheelGiftService {
  * Gắn quà vào đơn vừa tạo, TRONG transaction đặt đơn. Điều kiện nằm trong chính câu UPDATE: hai đơn cùng giành một món quà thì chỉ một
  * câu sửa được dòng, đơn kia ném 409 và rollback cả đơn.
  */
-export async function redeemEventGiftInTx(tx: Prisma.TransactionClient, userId: string, claimId: string, orderId: string): Promise<void> {
+export async function redeemEventGiftInTx(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  claimId: string,
+  orderId: string,
+): Promise<void> {
   const { count } = await tx.seasonalEventGiftClaim.updateMany({
     where: { id: claimId, userId, status: 'IN_CART', orderId: null, expiresAt: { gt: new Date() } },
     data: { status: 'REDEEMED', orderId },
@@ -131,12 +169,19 @@ export async function releaseEventGiftClaims(
   if (order.status === 'DELIVERED') return;
   const where = { orderId: order.id, status: 'REDEEMED' as const };
   // Mã vận đơn một mình chưa phải bàn giao: Pancake cho huỷ đơn kho đã đặt hãng mà hàng chưa đi.
-  const handedOver = opts.returnedToSender || cancelHandover(order, { pancakeReportedCancel: true }) !== null;
+  const handedOver =
+    opts.returnedToSender || cancelHandover(order, { pancakeReportedCancel: true }) !== null;
   if (!(BEFORE_HANDOVER as readonly string[]).includes(order.status) || handedOver) {
     await tx.seasonalEventGiftClaim.updateMany({ where, data: { status: 'CANCELLED' } });
     return;
   }
   const now = new Date();
-  await tx.seasonalEventGiftClaim.updateMany({ where: { ...where, expiresAt: { gt: now } }, data: { status: 'AVAILABLE', orderId: null } });
-  await tx.seasonalEventGiftClaim.updateMany({ where: { ...where, expiresAt: { lte: now } }, data: { status: 'EXPIRED' } });
+  await tx.seasonalEventGiftClaim.updateMany({
+    where: { ...where, expiresAt: { gt: now } },
+    data: { status: 'AVAILABLE', orderId: null },
+  });
+  await tx.seasonalEventGiftClaim.updateMany({
+    where: { ...where, expiresAt: { lte: now } },
+    data: { status: 'EXPIRED' },
+  });
 }

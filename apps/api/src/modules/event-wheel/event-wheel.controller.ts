@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Header, HttpCode, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  ParseIntPipe,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
@@ -45,21 +55,33 @@ export class EventWheelController {
   @Throttle({ default: { ttl: 60_000, limit: 20 } })
   @HttpCode(200)
   @Post('events/:slug/chests/:at')
-  chest(@Param('slug') slug: string, @Param('at', ParseIntPipe) at: number, @CurrentUser('sub') userId: string) {
+  chest(
+    @Param('slug') slug: string,
+    @Param('at', ParseIntPipe) at: number,
+    @CurrentUser('sub') userId: string,
+  ) {
     return this.wheel.openChest(slug, at, userId);
   }
 
   @Throttle({ default: { ttl: 60_000, limit: 40 } })
   @HttpCode(200)
   @Post('missions/:code/start')
-  startMission(@Param('code') code: string, @CurrentUser('sub') userId: string, @Body() dto: EventSlugDto) {
+  startMission(
+    @Param('code') code: string,
+    @CurrentUser('sub') userId: string,
+    @Body() dto: EventSlugDto,
+  ) {
     return this.wheel.startMission(dto.slug, code, userId);
   }
 
   @Throttle({ default: { ttl: 60_000, limit: 40 } })
   @HttpCode(200)
   @Post('missions/:code/claim')
-  claimMission(@Param('code') code: string, @CurrentUser('sub') userId: string, @Body() dto: EventSlugDto) {
+  claimMission(
+    @Param('code') code: string,
+    @CurrentUser('sub') userId: string,
+    @Body() dto: EventSlugDto,
+  ) {
     return this.wheel.claimMission(dto.slug, code, userId);
   }
 
@@ -75,7 +97,11 @@ export class EventWheelController {
   @Throttle({ default: { ttl: 60_000, limit: 30 } })
   @HttpCode(200)
   @Post('gifts/:id/cart')
-  setInCart(@Param('id') id: string, @CurrentUser('sub') userId: string, @Body() dto: EventGiftCartDto) {
+  setInCart(
+    @Param('id') id: string,
+    @CurrentUser('sub') userId: string,
+    @Body() dto: EventGiftCartDto,
+  ) {
     return this.wheel.setInCart(userId, id, dto.on);
   }
 }
