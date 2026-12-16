@@ -8,7 +8,7 @@ import {
   revokeFirstOrderRewardOnMerge,
   type FirstOrderDeps,
 } from './first-order-reward';
-import { REFERRAL_FIRST_ORDER_POINTS_KEY, REFERRAL_MONTHLY_CAP_KEY, REFERRAL_VIRAL_ENABLED_KEY, REFERRAL_VOUCHER_CODE_KEY } from './viral-config';
+import { REFERRAL_FIRST_ORDER_POINTS_KEY, REFERRAL_MONTHLY_CAP_KEY, REFERRAL_SPINS_KEY, REFERRAL_VIRAL_ENABLED_KEY, REFERRAL_VOUCHER_CODE_KEY } from './viral-config';
 
 const at = new Date('2026-11-19T10:00:00.000Z');
 const expiresAt = new Date('2027-11-19T00:00:00.000Z');
@@ -63,6 +63,7 @@ function setup(w: World = {}) {
     returnRequest: { findMany: jest.fn(async () => []) },
     address: { findMany: jest.fn(async () => w.addresses ?? []) },
     coupon: { findUnique: jest.fn(async () => w.coupon ?? null) },
+    gameProfile: { upsert: jest.fn(async () => ({})) },
     couponClaim: { createMany: jest.fn(async ({ data }: { data: unknown[] }) => ({ count: data.length })) },
     $transaction: jest.fn(),
   };
@@ -80,6 +81,25 @@ function setup(w: World = {}) {
 }
 
 describe('grantFirstOrderReferralReward', () => {
+  it('lượt quay tặng: mỗi bên +1 (mặc định) trong cùng tx với điểm; cấu hình 3 thì +3; 0 thì không đụng hồ sơ game', async () => {
+    const s = setup();
+    await s.run();
+    expect(s.db.gameProfile.upsert).toHaveBeenCalledTimes(2);
+    expect(s.db.gameProfile.upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'r1' }, update: { bonusSpins: { increment: 1 } } }));
+    expect(s.db.gameProfile.upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'f1' }, create: expect.objectContaining({ bonusSpins: 1 }) }));
+    const three = setup({ cfg: { [REFERRAL_SPINS_KEY]: 3 } });
+    expect(await three.run()).toMatchObject({ status: 'GRANTED', spins: 3 });
+    const off = setup({ cfg: { [REFERRAL_SPINS_KEY]: 0 } });
+    await off.run();
+    expect(off.db.gameProfile.upsert).not.toHaveBeenCalled();
+  });
+
+  it('đã thưởng rồi (grant trả false): không cộng thêm lượt quay', async () => {
+    const s = setup({ grant: jest.fn(async () => false) });
+    expect(await s.run()).toEqual({ status: 'SKIPPED', reason: 'ALREADY' });
+    expect(s.db.gameProfile.upsert).not.toHaveBeenCalled();
+  });
+
   it('cờ tắt (hoặc không phải boolean true): không đọc đơn, không cấp', async () => {
     for (const flag of [false, 'true', undefined]) {
       const s = setup({ cfg: { [REFERRAL_VIRAL_ENABLED_KEY]: flag } });
@@ -91,7 +111,7 @@ describe('grantFirstOrderReferralReward', () => {
 
   it('đơn đầu đạt mốc: cả hai bên nhận 100 Điểm Xanh lô thường, khoá theo người được mời, refId là đơn', async () => {
     const s = setup();
-    expect(await s.run()).toEqual({ status: 'GRANTED', referrerId: 'r1', refereeId: 'f1', points: 100 });
+    expect(await s.run()).toEqual({ status: 'GRANTED', referrerId: 'r1', refereeId: 'f1', points: 100, spins: 1 });
     expect(s.grant).toHaveBeenCalledTimes(2);
     expect(s.grant).toHaveBeenCalledWith('r1', 100, `${FIRST_ORDER_REFERRER_PREFIX}f1`, 'REFERRAL', 'o1', expect.anything(), expiresAt);
     expect(s.grant).toHaveBeenCalledWith('f1', 100, `${FIRST_ORDER_REFEREE_PREFIX}f1`, 'REFERRAL', 'o1', expect.anything(), expiresAt);
@@ -101,7 +121,7 @@ describe('grantFirstOrderReferralReward', () => {
 
   it('số điểm cấu hình hỏng thì về mặc định 100; 0 thì tắt thưởng', async () => {
     const bad = setup({ cfg: { [REFERRAL_FIRST_ORDER_POINTS_KEY]: '500' } });
-    expect(await bad.run()).toMatchObject({ status: 'GRANTED', points: 100 });
+    expect(await bad.run()).toMatchObject({ status: 'GRANTED', points: 100, spins: 1 });
     const zero = setup({ cfg: { [REFERRAL_FIRST_ORDER_POINTS_KEY]: 0 } });
     expect(await zero.run()).toEqual({ status: 'SKIPPED', reason: 'OFF' });
   });
@@ -120,7 +140,7 @@ describe('grantFirstOrderReferralReward', () => {
 
   it('mốc 199.000đ tính trên tiền hàng như dòng chữ "mua đơn đầu từ 199k": mã giảm giá kéo tổng trả xuống dưới mốc vẫn thưởng', async () => {
     const s = setup({ order: { subtotal: 199_000, total: 169_000 } });
-    expect(await s.run()).toEqual({ status: 'GRANTED', referrerId: 'r1', refereeId: 'f1', points: 100 });
+    expect(await s.run()).toEqual({ status: 'GRANTED', referrerId: 'r1', refereeId: 'f1', points: 100, spins: 1 });
     const firstQuery = (s.db.order.findMany.mock.calls as unknown as [{ where: Record<string, unknown> }][]).find(([a]) => a.where.userId === 'f1')![0];
     expect(firstQuery.where).toMatchObject({ subtotal: { gte: 199_000 } });
     expect(firstQuery.where).not.toHaveProperty('total');
@@ -213,7 +233,7 @@ describe('grantFirstOrderReferralReward', () => {
 
   it('w10-03 M3: cặp đã bị thu hồi khi gộp phiên khách tự mời trả lại chỗ trong trần tháng, đếm khớp số "đã thưởng" của Trung tâm tăng trưởng', async () => {
     const s = setup({ monthCount: 10, revokedCount: 1 });
-    expect(await s.run()).toEqual({ status: 'GRANTED', referrerId: 'r1', refereeId: 'f1', points: 100 });
+    expect(await s.run()).toEqual({ status: 'GRANTED', referrerId: 'r1', refereeId: 'f1', points: 100, spins: 1 });
     // Cùng cách ghép với firstOrderGuardStats: dòng thu hồi phía người mời của đúng từng bạn đã thưởng trong tháng, ghi kỳ nào cũng tính.
     expect(s.db.pointsTransaction.count).toHaveBeenCalledWith({
       where: { refType: 'REFERRAL', reason: { in: Array.from({ length: 10 }, (_, i) => `${FIRST_ORDER_REVOKE_PREFIX}REFERRER:f${i}`) } },
@@ -277,7 +297,7 @@ describe('grantFirstOrderReferralReward', () => {
       }
       return base(args);
     });
-    expect(await s.run()).toEqual({ status: 'GRANTED', referrerId: 'r2', refereeId: 'f1', points: 100 });
+    expect(await s.run()).toEqual({ status: 'GRANTED', referrerId: 'r2', refereeId: 'f1', points: 100, spins: 1 });
     expect(s.grant).toHaveBeenCalledWith('r2', 100, `${FIRST_ORDER_REFERRER_PREFIX}f1`, 'REFERRAL', 'o1', expect.anything(), expiresAt);
   });
 });
@@ -292,14 +312,14 @@ describe('grantFirstOrderReferralReward — voucher giới thiệu (growth.refer
 
   it('không đặt mã (mặc định): kết quả y như trước, không đọc mã, không ghi dòng nhận nào', async () => {
     const s = setup();
-    expect(await s.run()).toEqual({ status: 'GRANTED', referrerId: 'r1', refereeId: 'f1', points: 100 });
+    expect(await s.run()).toEqual({ status: 'GRANTED', referrerId: 'r1', refereeId: 'f1', points: 100, spins: 1 });
     expect(s.db.coupon.findUnique).not.toHaveBeenCalled();
     expect(s.db.couponClaim.createMany).not.toHaveBeenCalled();
   });
 
   it('có mã CLAIM hợp lệ: điểm VÀ voucher vào ví cả người mời và bạn, cùng transaction', async () => {
     const s = setup({ cfg: { [REFERRAL_VOUCHER_CODE_KEY]: 'banbe' }, coupon: VOUCHER });
-    expect(await s.run()).toEqual({ status: 'GRANTED', referrerId: 'r1', refereeId: 'f1', points: 100, voucher: { status: 'GRANTED', code: 'BANBE', claimed: 2 } });
+    expect(await s.run()).toEqual({ status: 'GRANTED', referrerId: 'r1', refereeId: 'f1', points: 100, spins: 1, voucher: { status: 'GRANTED', code: 'BANBE', claimed: 2 } });
     expect(s.db.coupon.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { code: 'BANBE' } }));
     expect(s.db.couponClaim.createMany).toHaveBeenCalledWith({ data: [{ couponId: 'cp1', userId: 'r1' }, { couponId: 'cp1', userId: 'f1' }], skipDuplicates: true });
     expect(s.grant).toHaveBeenCalledTimes(2);
@@ -307,7 +327,7 @@ describe('grantFirstOrderReferralReward — voucher giới thiệu (growth.refer
 
   it('mã cấu hình sai (không có trong DB): điểm vẫn cấp, voucher bỏ qua, không ném', async () => {
     const s = setup({ cfg: { [REFERRAL_VOUCHER_CODE_KEY]: 'KHONGCO' }, coupon: null });
-    expect(await s.run()).toEqual({ status: 'GRANTED', referrerId: 'r1', refereeId: 'f1', points: 100, voucher: { status: 'SKIPPED', reason: 'NOT_FOUND' } });
+    expect(await s.run()).toEqual({ status: 'GRANTED', referrerId: 'r1', refereeId: 'f1', points: 100, spins: 1, voucher: { status: 'SKIPPED', reason: 'NOT_FOUND' } });
     expect(s.db.couponClaim.createMany).not.toHaveBeenCalled();
   });
 
@@ -364,7 +384,7 @@ describe('grantFirstOrderReferralReward — gộp tài khoản chạy chen', () 
 
   it('gộp xong lúc khoá dòng: xét lại ngay theo tài khoản đích, cả hai nhận thưởng (đơn là đơn đầu của T)', async () => {
     const s = racing(1);
-    expect(await s.run()).toEqual({ status: 'GRANTED', referrerId: 'r1', refereeId: 'T', points: 100 });
+    expect(await s.run()).toEqual({ status: 'GRANTED', referrerId: 'r1', refereeId: 'T', points: 100, spins: 1 });
     expect(s.grant).toHaveBeenCalledTimes(2);
     expect(s.grant).toHaveBeenCalledWith('T', 100, `${FIRST_ORDER_REFEREE_PREFIX}T`, 'REFERRAL', 'o1', expect.anything(), expiresAt);
   });
@@ -374,7 +394,7 @@ describe('grantFirstOrderReferralReward — gộp tài khoản chạy chen', () 
     await expect(s.run()).rejects.toBeInstanceOf(FirstOrderRetryableError);
     expect(s.grant).not.toHaveBeenCalled();
     // Lượt chạy lại của DeliveredEffectsResyncCron: các lần gộp đã xong, đơn thuộc T2.
-    expect(await s.run()).toEqual({ status: 'GRANTED', referrerId: 'r1', refereeId: 'T2', points: 100 });
+    expect(await s.run()).toEqual({ status: 'GRANTED', referrerId: 'r1', refereeId: 'T2', points: 100, spins: 1 });
   });
 
   it('đơn còn nằm ở dòng đã gộp sau khi đọc lại (không phải chạy chen): bỏ qua hẳn, không ném', async () => {
