@@ -30,7 +30,7 @@ export const SHELVES: readonly ShelfSpec[] = [
   { id: 'home.purchased', screen: 'home', intent: 'mua lại', layout: 'rail', maxItems: QUICK_REORDER_MAX, minItems: 1, dedupeRank: 2, seeAllRoute: '/orders' },
   // "Xem tất cả" của Combo tiết kiệm mở trang Bộ quà tặng (đủ 8 combo); Trang chủ web chưa đọc lối này (khối Trang chủ web giữ nguyên HTML).
   { id: 'home.combos', screen: 'home', intent: 'mua nhiều tiết kiệm', layout: 'rail', maxItems: 4, minItems: 2, dedupeRank: 3, seeAllRoute: '/gift-combos' },
-  { id: 'home.bestSellers', screen: 'home', intent: 'xã hội chứng thực', layout: 'rail', maxItems: 10, minItems: 3, dedupeRank: 4, seeAllRoute: '/best-sellers' },
+  { id: 'home.bestSellers', screen: 'home', intent: 'xã hội chứng thực', layout: 'rail', maxItems: 8, minItems: 3, dedupeRank: 4, seeAllRoute: '/best-sellers' },
   // Lưới Gợi ý cuối Trang chủ: trần cứng `SUGGEST_HOME_CAP` (không cuộn vô tận), hết thì nút "Khám phá tất cả" sang /browse.
   { id: 'home.suggest', screen: 'home', intent: 'khám phá', layout: 'feed', maxItems: SUGGEST_HOME_CAP, minItems: 4, dedupeRank: 6, seeAllRoute: '/browse' },
 
