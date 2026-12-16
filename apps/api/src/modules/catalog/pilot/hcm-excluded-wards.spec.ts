@@ -10,11 +10,13 @@ describe('normalizeWardCode', () => {
 });
 
 describe('normalizeWardCode: mã Pancake 2 cấp 84_VN129 (16/12)', () => {
-  it('nhận mã 129 + 3 đến 5 số; từ chối mã 79 thiếu số (84_VN792674) và mã tỉnh trơn 84_VN129', () => {
+  it('nhận mã 129 + 2 hoặc 3 số (như API thật); từ chối mã 79 thiếu số (84_VN792674), mã tỉnh trơn 84_VN129 và đuôi 4 số', () => {
     expect(normalizeWardCode('84_VN129100')).toBe('84_VN129100');
+    expect(normalizeWardCode('84_VN12911')).toBe('84_VN12911');
+    expect(normalizeWardCode('84_VN129143')).toBe('84_VN129143');
     expect(normalizeWardCode(' 84_vn129_100 ')).toBe('84_VN129100');
     expect(normalizeWardCode('84_VN1010001')).toBe('84_VN1010001');
-    for (const bad of ['84_VN129', '84_VN792674', '84_VN1291']) expect(normalizeWardCode(bad)).toBeNull();
+    for (const bad of ['84_VN129', '84_VN792674', '84_VN1291', '84_VN1291100']) expect(normalizeWardCode(bad)).toBeNull();
   });
 });
 
