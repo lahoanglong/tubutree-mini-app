@@ -74,7 +74,7 @@ export function useReorder(source: ReorderSource, opts: UseReorderOptions = {}):
       // Sheet đã đóng rồi mở lại trong lúc chờ: không nhảy sang giỏ làm mất số lượng khách đang chỉnh ở lần mở mới, rơi xuống snackbar có nút "Xem giỏ".
       if (opts.navigateToCart && (v.stillCurrent?.() ?? true)) {
         // Giỏ đã hiện món vừa thêm; chỉ báo khi có món bị bỏ, và ở đầu màn để không che nút Thanh toán.
-        if (summary.hasProblems) openSnackbar({ text: summary.message, type, position: 'top' });
+        if (summary.hasProblems || summary.priceChanged) openSnackbar({ text: summary.message, type: summary.hasProblems ? type : 'warning', position: 'top' });
         navigate('/cart');
         return;
       }

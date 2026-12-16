@@ -817,6 +817,7 @@ export class OrdersService {
       results.push({ orderItemId: line.id, status: 'added', addedQuantity: qty });
     }
 
+    let cartNow: Awaited<ReturnType<CartService['getCart']>> | undefined;
     if (pending.length > 0) {
       // Thêm bù chạy trong CÙNG lần addItems (callback nhận kết quả vòng đầu): lần ghi thứ hai riêng để lại giỏ nửa vời khi lỗi hạ tầng và ghi add_to_cart hai lần.
       // Chỗ mà dòng bị từ chối đã giữ trong inCart nhưng không vào giỏ được trả lại cho dòng sau cùng variation đã bị kẹp nhỏ vì phần đó.
@@ -839,10 +840,15 @@ export class OrdersService {
           return topUps;
         },
       });
+      // Giá hiện tại lấy từ giỏ vừa dựng (đã qua luật Giờ vàng), không tự tính lại từ giá niêm yết.
+      cartNow = await this.cart.getCart(userId);
+      const cartPrice = new Map(
+        ((cartNow as unknown as { items?: { variationId?: string; unitPrice?: number }[] }).items ?? []).map((it) => [it.variationId, it.unitPrice] as const),
+      );
       pending.forEach((p, i) => {
         const outcome = outcomes[i]!;
         const v = byId.get(p.variationId)!;
-        const now = v.salePrice ?? v.retailPrice;
+        const now = cartPrice.get(p.variationId) ?? v.salePrice ?? v.retailPrice;
         const priceChange = typeof now === 'number' && now !== p.line.unitPrice ? { priceChange: { from: p.line.unitPrice, to: now } } : {};
         // Lỗi nghiệp vụ của RIÊNG dòng này (tồn kho đổi giữa lúc đọc và ghi, SP vừa bị ẩn) → bỏ qua dòng; lỗi hạ tầng do addItems ném ra.
         if (!outcome.ok) {
@@ -854,7 +860,7 @@ export class OrdersService {
         else results[p.slot] = { orderItemId: p.line.id, status: 'added', addedQuantity: added, ...priceChange };
       });
     }
-    const cart = toPublicCart(await this.cart.getCart(userId));
+    const cart = toPublicCart(cartNow ?? (await this.cart.getCart(userId)));
     return { ...cart, cart, results };
   }
 }

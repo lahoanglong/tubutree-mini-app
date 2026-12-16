@@ -9,7 +9,7 @@ import { ERROR_NETWORK, NOT_FOUND_TITLE } from '@tubutree/app-core/client-copy';
 import { CART_EMPTY, CART_OUT_OF_STOCK, CART_OVER_STOCK_BLOCKED, cartOutOfStockBlocked } from '@tubutree/app-core/cart-copy';
 import { fillBootCopy } from '@tubutree/app-core/shop-copy-boot';
 import { stockText } from '@tubutree/app-core/commerce/stock-text';
-import { formatNumber } from '../utils/format';
+import { formatNumber, formatVnd } from '../utils/format';
 
 export const vi = {
   common: {
@@ -158,7 +158,7 @@ export const vi = {
     nothingAdded: 'Chưa thêm được món nào vào giỏ',
     partial: (n: number) => `chỉ thêm được ${n}`,
     priceChanged: 'Giá đã đổi',
-    priceChange: (from: number, to: number) => `${from.toLocaleString('vi-VN')}đ → ${to.toLocaleString('vi-VN')}đ`,
+    priceChange: (from: number, to: number) => `${formatVnd(from)} → ${formatVnd(to)}`,
     noSelection: 'Chưa chọn sản phẩm',
     unknownProduct: 'Sản phẩm',
     reasons: {

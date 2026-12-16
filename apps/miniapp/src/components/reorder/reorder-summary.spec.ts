@@ -12,7 +12,7 @@ const lines = [line('a', 'Nước rửa chén'), line('b', 'Xà phòng'), line('
 describe('summarizeReorder', () => {
   it('thêm đủ → "Đã thêm N món vào giỏ"', () => {
     const s = summarizeReorder({ cart: CART, legacy: false, results: [{ orderItemId: 'a', status: 'added', addedQuantity: 2 }] }, lines, []);
-    expect(s).toEqual({ addedLines: 1, skippedLines: 0, addedUnits: 2, hasProblems: false, message: 'Đã thêm 2 món vào giỏ' });
+    expect(s).toEqual({ addedLines: 1, skippedLines: 0, addedUnits: 2, hasProblems: false, priceChanged: false, message: 'Đã thêm 2 món vào giỏ' });
   });
 
   it('có dòng bị bỏ qua / thiếu → nêu tên + lý do tiếng Việt', () => {
@@ -51,12 +51,12 @@ describe('summarizeReorder', () => {
       { key: 'a', variationId: 'v-a', quantity: 2 },
       { key: 'b', variationId: 'v-b', quantity: 1 },
     ]);
-    expect(s).toEqual({ addedLines: 2, skippedLines: 0, addedUnits: 3, hasProblems: false, message: 'Đã thêm vào giỏ' });
+    expect(s).toEqual({ addedLines: 2, skippedLines: 0, addedUnits: 3, hasProblems: false, priceChanged: false, message: 'Đã thêm vào giỏ' });
   });
 
   it('results rỗng (không phải legacy) → không có dấu ":" thừa và vẫn tính là có vấn đề', () => {
     const s = summarizeReorder({ cart: CART, legacy: false, results: [] }, lines, []);
-    expect(s).toEqual({ addedLines: 0, skippedLines: 0, addedUnits: 0, hasProblems: true, message: 'Chưa thêm được món nào vào giỏ' });
+    expect(s).toEqual({ addedLines: 0, skippedLines: 0, addedUnits: 0, hasProblems: true, priceChanged: false, message: 'Chưa thêm được món nào vào giỏ' });
   });
 
   it('dòng "added" nhưng addedQuantity 0 → không thêm được gì, không có ":" thừa', () => {
@@ -128,13 +128,14 @@ describe('summarizeReorder: tên sản phẩm lặp trong đơn kèm tên phân 
     expect(summarizeReorder(skipped('c'), twins, []).message).toBe('Chưa thêm được món nào vào giỏ: Nước rửa chén (hết hàng)');
   });
 
-  it('giá đã đổi so với đơn cũ → thêm câu "Giá đã đổi" (từ → đến), vẫn tính là có điều cần xem', () => {
+  it('giá đã đổi so với đơn cũ → thêm câu "Giá đã đổi" (từ → đến), không chặn nhảy sang giỏ', () => {
     const s = summarizeReorder(
       { cart: CART, legacy: false, results: [{ orderItemId: 'a', status: 'added', addedQuantity: 1, priceChange: { from: 50000, to: 60000 } }] },
       lines,
       [],
     );
-    expect(s.hasProblems).toBe(true);
-    expect(s.message).toBe(`Đã thêm 1 món vào giỏ. Giá đã đổi: Nước rửa chén (${(50000).toLocaleString('vi-VN')}đ → ${(60000).toLocaleString('vi-VN')}đ)`);
+    expect(s.hasProblems).toBe(false);
+    expect(s.priceChanged).toBe(true);
+    expect(s.message).toBe(`Đã thêm 1 món vào giỏ. Giá đã đổi: Nước rửa chén (50.000đ → 60.000đ)`);
   });
 });

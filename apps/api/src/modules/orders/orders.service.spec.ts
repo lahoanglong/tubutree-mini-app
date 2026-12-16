@@ -1827,6 +1827,19 @@ describe('OrdersService.repurchase v2 — mỗi dòng xử lý độc lập (A2-
     ]);
   });
 
+  it('Giờ vàng: so giá với giá giỏ tính (unitPrice trong giỏ), không với giá niêm yết', async () => {
+    const { svc, getCart } = makeRepurchaseService({
+      items: [line('i1', 'v1', 1), line('i2', 'v2', 1)],
+      variations: [variation('v1', 10, { retailPrice: 150000 }), variation('v2', 10, { retailPrice: 150000 })],
+    });
+    getCart.mockResolvedValue({ ...CART, items: [{ ...CART.items[0], variationId: 'v1', unitPrice: 50000 }, { ...CART.items[0], variationId: 'v2', unitPrice: 40000 }] });
+    const res = await svc.repurchase('u1', 'TUBU1');
+    expect(res.results).toEqual([
+      { orderItemId: 'i1', status: 'added', addedQuantity: 1 },
+      { orderItemId: 'i2', status: 'added', addedQuantity: 1, priceChange: { from: 50000, to: 40000 } },
+    ]);
+  });
+
   it('đơn của người khác → 404, không đọc tồn, không ghi giỏ', async () => {
     const { svc, addItems } = makeRepurchaseService({ items: [line('i1', 'v1', 1)], variations: [variation('v1', 10)] });
     await expect(svc.repurchase('u-khac', 'TUBU1')).rejects.toBeInstanceOf(NotFoundException);
