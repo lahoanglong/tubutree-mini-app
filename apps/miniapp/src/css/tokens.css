@@ -845,7 +845,7 @@ html[data-sticky-bar] [data-bottom-nav] {
   --tubu-toast-from: 12px;
   position: fixed;
   left: 50%;
-  bottom: 12px;
+  bottom: calc(12px + var(--safe-bottom));
   z-index: var(--z-toast);
   box-sizing: border-box;
   display: flex;
@@ -861,6 +861,13 @@ html[data-sticky-bar] [data-bottom-nav] {
   line-height: 20px;
   transform: translateX(-50%);
   animation: tubu-toast-in 150ms ease-out;
+}
+/* Toast đáy không nằm dưới chrome đáy: thanh 5 tab cao 60px + vùng an toàn; thanh CTA dính thì theo chiều cao đã đo (thắng thanh 5 tab, như web). */
+html:has([data-bottom-nav]) .tubu-toast[data-position='bottom'] {
+  bottom: calc(60px + 12px + var(--safe-bottom));
+}
+html[data-sticky-bar] .tubu-toast[data-position='bottom'] {
+  bottom: calc(var(--sticky-bar-h, calc(96px + var(--safe-bottom))) + 12px);
 }
 .tubu-toast[data-position='top'] {
   --tubu-toast-from: -12px;
