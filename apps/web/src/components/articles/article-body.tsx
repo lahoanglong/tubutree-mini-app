@@ -112,6 +112,15 @@ function autoSlots(nodes: readonly ArticleNode[], suggested: readonly ProductCar
   return used > 0 ? parts : null;
 }
 
+/** Slug các món `ArticleBody` sẽ tự chèn giữa bài (cùng luật với phần vẽ), để khối "Mua chính hãng" cuối bài không lặp lại chúng. */
+export function autoInsertedSlugs(html: string, suggested: readonly ProductCardData[] | undefined): string[] {
+  if (!suggested || suggested.length === 0) return [];
+  const blocks = splitProductTokens(parseArticleHtml(html));
+  if (!blocks.every((b) => b.kind === 'nodes')) return [];
+  const parts = autoSlots(blocks.flatMap((b) => (b.kind === 'nodes' ? b.nodes : [])), suggested);
+  return (parts ?? []).flatMap((p) => ('product' in p ? [p.product.slug] : []));
+}
+
 /**
  * Thân bài Cẩm nang, vẽ ở máy chủ từ HTML đã lưu. HTML được đọc lại qua `parseArticleHtml` (danh sách thẻ và thuộc tính cho phép) rồi dựng bằng React:
  * chữ và thuộc tính đều được React thoát, không dùng dangerouslySetInnerHTML, nên dù dữ liệu trong DB bị sửa tay cũng không chạy được mã.

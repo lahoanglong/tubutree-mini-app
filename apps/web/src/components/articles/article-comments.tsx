@@ -132,7 +132,8 @@ function ReportForm({ id, onClose }: { id: string; onClose: () => void }) {
 
 /** Số cảm xúc đang hiện của một loại: số máy chủ trả, trừ lượt cũ của chính khách, cộng lượt hiện tại (khách vừa đổi chưa tải lại). */
 const shownCount = (c: PublicComment, kind: CommentReaction, serverMine: CommentReaction | null, mine: CommentReaction | null): number =>
-  Math.max(0, (c.reactions?.[kind] ?? 0) - (serverMine === kind ? 1 : 0) + (mine === kind ? 1 : 0));
+  // Máy chủ chưa trả `reactions` (lệch nhịp deploy, danh sách cũ trong cache): lấy tổng `likeCount` làm số 👍, không hiện 0.
+  Math.max(0, (c.reactions ? (c.reactions[kind] ?? 0) : kind === 'like' ? c.likeCount : 0) - (serverMine === kind ? 1 : 0) + (mine === kind ? 1 : 0));
 
 interface RowProps {
   c: PublicComment;

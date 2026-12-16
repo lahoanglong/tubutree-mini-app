@@ -632,7 +632,7 @@ export class SystemConfigService {
     if (isOpening) {
       if (value !== true) return;
       if (!hasValidExcludedWards(await read(ZONE_HCM_EXCLUDED_WARDS_KEY))) {
-        throw new BadRequestException(`Chưa bật được (${key}): danh sách phường loại (${ZONE_HCM_EXCLUDED_WARDS_KEY}) chưa có mã phường hợp lệ nào (dạng 84_VN79…), các phường Bình Dương cũ và Bà Rịa-Vũng Tàu cũ (mang mã tỉnh TP.HCM) sẽ lọt hàng rào Chỉ giao TP.HCM. Nạp danh sách mã phường rồi bật lại.`);
+        throw new BadRequestException(`Chưa bật được (${key}): danh sách phường loại (${ZONE_HCM_EXCLUDED_WARDS_KEY}) chưa có mã phường hợp lệ nào (dạng 84_VN79… hoặc 84_VN129…), các phường Bình Dương cũ và Bà Rịa-Vũng Tàu cũ (mang mã tỉnh TP.HCM) sẽ lọt hàng rào Chỉ giao TP.HCM. Nạp danh sách mã phường rồi bật lại.`);
       }
       if ((await read(ZONE_HCM_ONLY_ENABLED_KEY)) === false) {
         throw new BadRequestException(`Chưa bật được (${key}): công tắc ${ZONE_HCM_ONLY_ENABLED_KEY} đang TẮT nên hàng hoá khu này sẽ giao được ra ngoài TP.HCM. Bật công tắc đó trước.`);

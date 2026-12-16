@@ -70,7 +70,7 @@ export const ZONE_JSON_RULES: Record<string, (value: unknown) => string | null> 
     for (const v of value) {
       if (typeof v !== 'string' || v.trim() === '' || v.length > 80) return 'mỗi mục phải là chữ không rỗng, tối đa 80 ký tự';
       // Chuỗi dạng mã (bắt đầu 84_VN) phải đúng mã phường của TP.HCM (84_VN79 + số): sai khuôn thì không khớp phường nào và luật im lặng cho giao.
-      if (/^84_?VN/i.test(v.trim()) && !isHcmWardCode(v)) return `"${v}" không phải mã phường của TP.HCM (dạng 84_VN7926740 hoặc 84_VN129100)`;
+      if (/^84_?VN/i.test(v.trim()) && !isHcmWardCode(normalizeWardCode(v))) return `"${v}" không phải mã phường của TP.HCM (dạng 84_VN7926740 hoặc 84_VN129100)`;
     }
     return null;
   },
@@ -146,7 +146,8 @@ export async function foodZoneOf(config: { get<T>(key: string, fallback?: T): Pr
   return { partner: FULFILLMENT_PARTNER_CHODELI, badge: FOOD_PARTNER_BADGE };
 }
 
-const WARD_CODE = /^84VN\d{6,9}$/;
+// Mã phường theo tỉnh: 79 + 5 đến 7 số (hệ cũ, 84_VN7926740), 129 + 3 đến 5 số (Pancake 2 cấp, 84_VN129100); tỉnh khác 7 đến 9 số.
+const WARD_CODE = /^84VN(79\d{5,7}|129\d{3,5}|(?!79|129)\d{7,9})$/;
 
 /** "84_VN7926740", "84_vn79_26740", " 84VN7926740 " → "84_VN7926740". Mã không đúng dạng (thiếu số, mã tỉnh trơn "84_VN79", chữ lạ) → null. */
 export function normalizeWardCode(raw: unknown): string | null {
