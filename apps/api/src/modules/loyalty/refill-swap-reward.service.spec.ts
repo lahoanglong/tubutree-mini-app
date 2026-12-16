@@ -464,6 +464,30 @@ describe('RefillSwapRewardService', () => {
         expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(1);
       });
 
+      it('bảng ghép cặp rỗng (admin ẩn hết sản phẩm ghép cặp): không truy vấn chai hiện có, vẫn thu theo căn cứ', async () => {
+        (jest.requireMock('../catalog/refill/refill-pair-table') as { loadRefillPairTable: jest.Mock }).loadRefillPairTable.mockResolvedValueOnce(new Map());
+        const t = revokeSetup({ basis: ONE_BASIS });
+        // Bảng rỗng thì không có truy vấn chọn đơn thưởng: thứ tự truy vấn là quét thu hồi, dòng Refill, dòng đơn chai căn cứ.
+        t.prisma.$queryRaw.mockReset().mockResolvedValueOnce([REWARD]).mockResolvedValueOnce([{ id: 'oi1', productId: 'r1', quantity: 1 }]).mockResolvedValueOnce([{ id: 'obi-1', quantity: 1, returned: 1, orderReturned: false }]).mockResolvedValue([]);
+        const res = (await t.svc.rewardDue(NOW)) as { revoked: number; failed: number };
+        expect(res).toMatchObject({ revoked: 1, failed: 0 });
+        expect(t.prisma.$queryRaw.mock.calls.filter((c) => OWNED_RE.test(sqlText(c)))).toHaveLength(0);
+      });
+
+      it('hai cặp r1-b1 / r2-b2, trả r1 và b2: còn r2 và chai b1 (b1 chỉ ghép r1): thu, kể cả khi hiện tại khách còn chai b1', async () => {
+        (jest.requireMock('../catalog/refill/refill-pair-table') as { loadRefillPairTable: jest.Mock }).loadRefillPairTable.mockResolvedValueOnce(new Map([['b1', 'r1'], ['b2', 'r2']]));
+        const items = [{ id: 'oi1', productId: 'r1', quantity: 1 }, { id: 'oi2', productId: 'r2', quantity: 1 }];
+        const t = revokeSetup({
+          basis: [{ refillProductId: 'r1', bottleOrderItemId: 'obi-1' }, { refillProductId: 'r2', bottleOrderItemId: 'obi-2' }],
+          items,
+          returnedThen: [{ orderItemId: 'oi1', quantity: 1 }],
+          ownedThen: bottleRows({ returned: 0 }, { returned: 1 }),
+          returnedNow: [{ orderItemId: 'oi1', quantity: 1 }],
+          ownedNow: [{ id: 'b1' }],
+        });
+        expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(1);
+      });
+
       it('đơn Refill không còn dòng nào (dữ liệu thiếu): giữ thưởng, không kết luận', async () => {
         const t = revokeSetup({ basis: BASIS, items: [], ownedThen: bottleRows({ returned: 1 }, { returned: 1 }) });
         expect((await t.svc.rewardDue(NOW) as { revoked: number }).revoked).toBe(0);

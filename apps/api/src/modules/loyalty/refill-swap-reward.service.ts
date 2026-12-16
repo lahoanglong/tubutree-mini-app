@@ -342,7 +342,8 @@ export class RefillSwapRewardService {
     if (basis.length > 0) {
       if ((await this.basisDecision(r, basis)) === 'KEEP') return 'KEPT';
       // Căn cứ chỉ ghi chai khách giữ lúc thưởng: chai khác vẫn còn và ghép với gói Refill (yêu cầu trả bị từ chối, đơn chai giao sau lúc thưởng) thì khách vẫn đủ điều kiện, giữ thưởng như bản trước căn cứ.
-      if ((await this.decisionAt(r, pairs, REVOKE_RETURNS, REVOKE_ORDER_STATUSES)) === 'REWARD') return 'KEPT';
+      // Bảng ghép cặp rỗng (admin ẩn hết sản phẩm ghép cặp): không còn chai nào để giữ thưởng, `ownedBottles` cũng không truy vấn được với danh sách rỗng; vẫn thu theo căn cứ.
+      if (pairs.size > 0 && (await this.decisionAt(r, pairs, REVOKE_RETURNS, REVOKE_ORDER_STATUSES)) === 'REWARD') return 'KEPT';
       return this.revokeReward(r);
     }
     if (pairs.size === 0) return 'KEPT';
