@@ -136,6 +136,9 @@ export class PlaceOrderDto extends CheckoutPickupFieldsDto {
    */
   @IsOptional() @IsString() @MaxLength(64) giftVariationId?: string | null;
 
+  /** Quà vòng quay sự kiện màn thanh toán đang hiển thị. Bắt buộc khi đơn chỉ có quà; lệch với quà đang trong giỏ thì 409 EVENT_GIFT_CHANGED. */
+  @IsOptional() @IsString() @MaxLength(64) eventGiftClaimId?: string | null;
+
   /** Mã giới thiệu CTV (nếu mua qua link chia sẻ). */
   @IsOptional() @Trim() @IsString() @MaxLength(64) referralCode?: string;
 

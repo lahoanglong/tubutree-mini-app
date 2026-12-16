@@ -29,6 +29,7 @@ import { revokeLostCtvMilestones } from '../affiliate/ctv-milestone-revoke';
 import { debitLinkRevenue } from '../affiliate/affiliate-link-stats';
 import { hasDealerCreditDebit } from './dealer-credit-debit';
 import { lockRewardedReviewsOfOrder, lockReviewRewardsOfProducts, revokeReviewRewardsForReturn } from '../reviews/review-reward-reversal';
+import { releaseEventGiftClaims } from '../event-wheel/event-wheel-gift';
 
 type OrderWithItems = Order & { items: OrderItem[] };
 
@@ -142,6 +143,8 @@ export class OrderReversalService {
     order: OrderWithItems,
     opts: ReversalOptions = {},
   ): Promise<ReversalResult> {
+    if (order.items.some((i) => i.isGift)) await releaseEventGiftClaims(tx, order);
+
     // Khoá thưởng đánh giá TRƯỚC mọi ghi lên dòng users: xoá/tạo đánh giá lấy khoá này rồi mới tới dòng user.
     const reviewable = canHaveReviewReward(order);
     if (reviewable) await lockRewardedReviewsOfOrder(tx, order.id, null);

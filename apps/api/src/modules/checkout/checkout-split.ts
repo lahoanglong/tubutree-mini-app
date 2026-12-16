@@ -78,6 +78,12 @@ export function fulfillerOf(v: FulfilmentSource): LineFulfiller {
   return { kind: 'UNAVAILABLE', storefrontId: null, name: '', ownerUserId: null };
 }
 
+/** Kiện kho Tubu chưa có dòng giỏ nào: đơn chỉ gồm quà tặng 0đ. */
+export function emptyTubuGroup<L extends SplitLine>(): FulfilmentGroup<L> {
+  const fulfiller: LineFulfiller = { kind: 'TUBU', storefrontId: null, name: TUBU_FULFILLER_NAME, ownerUserId: null };
+  return { key: fulfillerKey(fulfiller), fulfiller, lines: [] };
+}
+
 export function fulfillerKey(f: LineFulfiller): string {
   return f.kind === 'MERCHANT' ? `MERCHANT:${f.storefrontId}` : f.kind;
 }

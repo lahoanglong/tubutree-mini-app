@@ -1,0 +1,477 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { randomInt } from 'node:crypto';
+import { Prisma, type SeasonalEvent, type SeasonalEventMission, type SeasonalEventPrize, type SeasonalPrizeType } from '@prisma/client';
+import { isRealUser, REAL_USER_WHERE } from '../../common/real-user';
+import { endOfVnDayAfterDays } from '../../common/vn-time';
+import type { Env } from '../../config/env.validation';
+import { PrismaService } from '../../prisma/prisma.service';
+import { SELLABLE_PANCAKE_VARIATION_WHERE } from '../cart/sellable';
+import { gameCouponCode } from '../game/game-coupon-code';
+import { applyPointsDelta } from '../loyalty/points-ledger';
+import { LoyaltyService } from '../loyalty/loyalty.service';
+import { SystemConfigService } from '../system-config/system-config.service';
+import {
+  DAILY_CHECKIN,
+  EVENT_WHEEL_ENABLED_KEY,
+  FOLLOW_MIN_WAIT_MS,
+  LOGIN_BONUS,
+  ORDER_199K,
+  REFER_FRIEND,
+  VIEW_PRODUCTS_3,
+  isFollowCode,
+  parseEventConfig,
+  phoneHashOf,
+  pickWeighted,
+} from './event-wheel.rules';
+
+type Tx = Prisma.TransactionClient;
+type EventRow = SeasonalEvent & { prizes: SeasonalEventPrize[]; missions: SeasonalEventMission[] };
+
+const VOUCHER_VALID_DAYS = 30;
+
+export interface WheelPrizeResult {
+  id: string;
+  prizeId: string;
+  label: string;
+  type: SeasonalPrizeType;
+}
+
+export const EVENT_WHEEL_MESSAGES = {
+  closed: 'Sự kiện chưa mở hoặc đã kết thúc.',
+  needPhone: 'Bạn đăng nhập bằng tài khoản có số điện thoại để tham gia vòng quay nhé.',
+  noTicket: 'Bạn đã hết lượt quay. Làm thêm nhiệm vụ để nhận lượt nhé.',
+  soldOut: 'Quà của vòng quay vừa phát hết. Lượt của bạn chưa bị trừ.',
+  notReached: 'Bạn chưa quay đủ lượt để mở rương này.',
+  chestEmpty: 'Rương này đang được chuẩn bị. Bạn quay lại sau nhé.',
+  notDone: 'Bạn chưa hoàn thành nhiệm vụ này.',
+  openFirst: 'Bạn bấm "Mở & Follow" trước nhé.',
+  tooFast: 'Bạn chờ vài giây sau khi mở kênh rồi nhận lượt nhé.',
+  giftGone: 'Món quà này không còn nhận được.',
+} as const;
+
+const M = EVENT_WHEEL_MESSAGES;
+
+const random01 = () => randomInt(0, 2 ** 32) / 2 ** 32;
+
+/** Chuỗi hoá mọi thao tác ghi của một khách (và của một SĐT) trong tx: số dư lượt và trần quà vật lý đọc sau khoá này. */
+async function lockKey(tx: Tx, key: string): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+}
+
+@Injectable()
+export class EventWheelService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: SystemConfigService,
+    private readonly loyalty: LoyaltyService,
+    private readonly env: ConfigService<Env, true>,
+  ) {}
+
+  private async enabled(): Promise<boolean> {
+    return (await this.config.get<unknown>(EVENT_WHEEL_ENABLED_KEY, false)) === true;
+  }
+
+  private async load(slug: string): Promise<EventRow> {
+    if (!(await this.enabled())) throw new NotFoundException(M.closed);
+    const event = await this.prisma.seasonalEvent.findUnique({
+      where: { slug },
+      include: {
+        prizes: { where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] },
+        missions: { where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }] },
+      },
+    });
+    // Sự kiện nháp (chưa bật) không được lộ giải thưởng hay nhiệm vụ.
+    if (!event || !event.isActive) throw new NotFoundException(M.closed);
+    return event;
+  }
+
+  private isOpen(event: SeasonalEvent, now = new Date()): boolean {
+    return event.isActive && event.startsAt <= now && now < event.endsAt;
+  }
+
+  private async participant(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { phone: true, phoneVerifiedAt: true, zaloId: true, isBlocked: true },
+    });
+    if (!user || user.isBlocked || !user.phone || !isRealUser(user)) throw new BadRequestException(M.needPhone);
+    return { phoneHash: phoneHashOf(user.phone, this.env.get('JWT_ACCESS_SECRET', { infer: true })), phoneVerified: user.phoneVerifiedAt != null };
+  }
+
+  /** Sự kiện đang mở gần nhất, cho lối vào /quay-qua. */
+  async active(): Promise<{ slug: string | null }> {
+    if (!(await this.enabled())) return { slug: null };
+    const now = new Date();
+    const event = await this.prisma.seasonalEvent.findFirst({
+      where: { isActive: true, startsAt: { lte: now }, endsAt: { gt: now } },
+      orderBy: [{ startsAt: 'desc' }, { id: 'asc' }],
+      select: { slug: true },
+    });
+    return { slug: event?.slug ?? null };
+  }
+
+  async view(slug: string, userId: string | null) {
+    return this.stateOf(await this.load(slug), userId);
+  }
+
+  /** Lần khách mở trang khi đã đăng nhập: cấp lượt chào mừng một lần cho mỗi khách và mỗi SĐT trong sự kiện. */
+  async enter(slug: string, userId: string) {
+    const event = await this.load(slug);
+    let welcome = 0;
+    const bonus = event.missions.find((m) => m.code === LOGIN_BONUS);
+    if (bonus && bonus.ticketsReward > 0 && this.isOpen(event)) {
+      const who = await this.participant(userId).catch((e: unknown) => {
+        if (e instanceof BadRequestException) return null;
+        throw e;
+      });
+      if (who) {
+        welcome = await this.prisma.$transaction(async (tx) => {
+          await lockKey(tx, `event-wheel:user:${userId}`);
+          const had = await tx.seasonalEventTicketLedger.findFirst({ where: { eventId: event.id, userId, reason: LOGIN_BONUS }, select: { id: true } });
+          if (had) return 0;
+          const { count } = await tx.seasonalEventTicketLedger.createMany({
+            data: [{ eventId: event.id, userId, delta: bonus.ticketsReward, reason: LOGIN_BONUS, idempotencyKey: `login:${event.id}:${who.phoneHash}` }],
+            skipDuplicates: true,
+          });
+          return count === 1 ? bonus.ticketsReward : 0;
+        });
+      }
+    }
+    return { ...(await this.stateOf(event, userId)), welcome };
+  }
+
+  private async completionsOf(event: EventRow, mission: SeasonalEventMission, userId: string): Promise<{ completions: number; progress: number }> {
+    const since = event.startsAt;
+    switch (mission.code) {
+      case VIEW_PRODUCTS_3: {
+        const [rows, articles] = await Promise.all([
+          this.prisma.$queryRaw<{ n: number }[]>`
+            SELECT count(DISTINCT "props"->>'productSlug')::int AS n FROM "analytics_events"
+            WHERE "userId" = ${userId} AND "eventName" = 'product_viewed' AND "occurredAt" >= ${since} AND "receivedAt" >= ${since}`,
+          this.prisma.contentEvent.count({ where: { userId, kind: 'ARTICLE_VIEW', createdAt: { gte: since } } }),
+        ]);
+        const viewed = Number(rows[0]?.n ?? 0);
+        const done = viewed >= mission.targetCount || articles > 0;
+        return { completions: done ? 1 : 0, progress: done ? mission.targetCount : Math.min(viewed, mission.targetCount) };
+      }
+      case DAILY_CHECKIN: {
+        const n = await this.prisma.loyaltyCheckIn.count({ where: { userId, createdAt: { gte: since, lt: event.endsAt } } });
+        return { completions: n, progress: n };
+      }
+      case REFER_FRIEND: {
+        const n = await this.prisma.user.count({ where: { AND: [{ referredById: userId, createdAt: { gte: since, lt: event.endsAt } }, REAL_USER_WHERE] } });
+        return { completions: n, progress: n };
+      }
+      case ORDER_199K: {
+        const n = await this.prisma.order.count({
+          where: {
+            userId,
+            type: 'RETAIL',
+            placedForCustomer: false,
+            status: { in: ['CONFIRMED', 'PACKED', 'SHIPPING', 'DELIVERED'] },
+            subtotal: { gte: event.freeshipThresholdVnd },
+            createdAt: { gte: since, lt: event.endsAt },
+          },
+        });
+        return { completions: n, progress: n };
+      }
+      default:
+        return { completions: 0, progress: 0 };
+    }
+  }
+
+  private async stateOf(event: EventRow, userId: string | null) {
+    const cfg = parseEventConfig(event.configJson);
+    const chestLabels = (at: number) => event.prizes.filter((p) => p.isMilestoneReward && p.milestoneAt === at).map((p) => p.label);
+    const base = {
+      event: {
+        slug: event.slug,
+        title: event.title,
+        themeKey: event.themeKey,
+        color: cfg.color,
+        bannerImage: event.bannerImage,
+        endsAt: event.endsAt.toISOString(),
+        rules: cfg.rules,
+        freeshipThresholdVnd: event.freeshipThresholdVnd,
+        giftClaimExpireDays: event.giftClaimExpireDays,
+        maxPhysicalGiftsPerUser: event.maxPhysicalGiftsPerUser,
+        open: this.isOpen(event),
+      },
+      prizes: event.prizes.filter((p) => !p.isMilestoneReward && p.weight > 0).map((p) => ({ id: p.id, label: p.label, type: p.type })),
+    };
+    if (!userId) {
+      return { ...base, me: null, milestones: cfg.milestones.map((at) => ({ at, labels: chestLabels(at), opened: false })) };
+    }
+    const listed = event.missions.filter((m) => m.code !== LOGIN_BONUS && (isFollowCode(m.code) ? !!m.url : true));
+    const [ledger, spins, claims, progress] = await Promise.all([
+      this.prisma.seasonalEventTicketLedger.findMany({ where: { eventId: event.id, userId }, select: { delta: true, reason: true, createdAt: true } }),
+      this.prisma.seasonalEventSpin.findMany({ where: { eventId: event.id, userId }, select: { milestoneAt: true } }),
+      this.prisma.seasonalEventGiftClaim.findMany({ where: { eventId: event.id, userId }, orderBy: { createdAt: 'desc' } }),
+      Promise.all(listed.map((m) => (isFollowCode(m.code) ? Promise.resolve({ completions: 0, progress: 0 }) : this.completionsOf(event, m, userId)))),
+    ]);
+    const now = Date.now();
+    const missions = listed.map((m, i) => {
+      const done = ledger.filter((l) => l.reason === `M:${m.code}`).length;
+      const started = isFollowCode(m.code) ? ledger.find((l) => l.reason === `START:${m.code}`) : undefined;
+      const completions = isFollowCode(m.code) ? (started ? 1 : 0) : progress[i]!.completions;
+      return {
+        code: m.code,
+        title: m.title,
+        url: m.url,
+        reward: m.ticketsReward,
+        done,
+        max: m.maxCompletions,
+        progress: Math.min(progress[i]!.progress, m.targetCount * m.maxCompletions),
+        target: m.targetCount,
+        claimable: Math.min(completions, m.maxCompletions) > done,
+        // Số mili giây còn phải chờ tính ở máy chủ, để đồng hồ máy khách lệch không làm sai nút.
+        waitMs: started ? Math.max(0, started.createdAt.getTime() + FOLLOW_MIN_WAIT_MS - now) : null,
+      };
+    });
+    const opened = new Set(spins.map((s) => s.milestoneAt).filter((n): n is number => n !== null));
+    return {
+      ...base,
+      milestones: cfg.milestones.map((at) => ({ at, labels: chestLabels(at), opened: opened.has(at) })),
+      me: {
+        tickets: Math.max(0, ledger.reduce((s, l) => s + l.delta, 0)),
+        spins: spins.filter((s) => s.milestoneAt === null).length,
+        missions,
+        gifts: claims.map((c) => ({
+          id: c.id,
+          label: c.label,
+          status: (c.status === 'AVAILABLE' || c.status === 'IN_CART') && c.expiresAt.getTime() <= now ? ('EXPIRED' as const) : c.status,
+          expiresAt: c.expiresAt.toISOString(),
+        })),
+      },
+    };
+  }
+
+  async startMission(slug: string, code: string, userId: string) {
+    const event = await this.load(slug);
+    if (!this.isOpen(event)) throw new BadRequestException(M.closed);
+    const mission = event.missions.find((m) => m.code === code);
+    if (!mission || !isFollowCode(code) || !mission.url) throw new NotFoundException(M.notDone);
+    await this.participant(userId);
+    // skipDuplicates: bấm lại không dời mốc bắt đầu.
+    await this.prisma.seasonalEventTicketLedger.createMany({
+      data: [{ eventId: event.id, userId, delta: 0, reason: `START:${code}`, idempotencyKey: `start:${event.id}:${userId}:${code}` }],
+      skipDuplicates: true,
+    });
+    return this.stateOf(event, userId);
+  }
+
+  async claimMission(slug: string, code: string, userId: string) {
+    const event = await this.load(slug);
+    if (!this.isOpen(event)) throw new BadRequestException(M.closed);
+    const mission = event.missions.find((m) => m.code === code);
+    if (!mission || code === LOGIN_BONUS) throw new NotFoundException(M.notDone);
+    await this.participant(userId);
+    let completions: number;
+    if (isFollowCode(code)) {
+      const started = await this.prisma.seasonalEventTicketLedger.findFirst({
+        where: { eventId: event.id, userId, reason: `START:${code}` },
+        select: { createdAt: true },
+      });
+      if (!started) throw new BadRequestException(M.openFirst);
+      if (Date.now() - started.createdAt.getTime() < FOLLOW_MIN_WAIT_MS) throw new BadRequestException(M.tooFast);
+      completions = 1;
+    } else {
+      completions = (await this.completionsOf(event, mission, userId)).completions;
+    }
+    const times = Math.min(completions, mission.maxCompletions);
+    if (times < 1) throw new BadRequestException(M.notDone);
+    // Khoá theo số thứ tự lần hoàn thành: bấm đúp hay hai yêu cầu chạy song song chỉ chèn được một dòng cho mỗi lần.
+    await this.prisma.seasonalEventTicketLedger.createMany({
+      data: Array.from({ length: times }, (_, i) => ({
+        eventId: event.id,
+        userId,
+        delta: mission.ticketsReward,
+        reason: `M:${code}`,
+        idempotencyKey: `m:${event.id}:${userId}:${code}:${i + 1}`,
+      })),
+      skipDuplicates: true,
+    });
+    return this.stateOf(event, userId);
+  }
+
+  async spin(slug: string, userId: string, key: string) {
+    const event = await this.load(slug);
+    const requestKey = `spin:${event.id}:${userId}:${key}`;
+    const prior = await this.prisma.seasonalEventSpin.findUnique({ where: { requestKey } });
+    if (prior) return { result: resultOf(prior), state: await this.stateOf(event, userId) };
+    if (!this.isOpen(event)) throw new BadRequestException(M.closed);
+    const who = await this.participant(userId);
+    const pointsExpiresAt = await this.loyalty.pointsExpiresAt(new Date());
+    const result = await this.prisma.$transaction(async (tx) => {
+      await lockKey(tx, `event-wheel:user:${userId}`);
+      await lockKey(tx, `event-wheel:phone:${who.phoneHash}`);
+      const again = await tx.seasonalEventSpin.findUnique({ where: { requestKey } });
+      if (again) return resultOf(again);
+      const balance = await tx.seasonalEventTicketLedger.aggregate({ where: { eventId: event.id, userId }, _sum: { delta: true } });
+      if ((balance._sum.delta ?? 0) < 1) throw new BadRequestException(M.noTicket);
+      let pool = await this.usablePrizes(tx, event.prizes.filter((p) => !p.isMilestoneReward && p.weight > 0));
+      if (!who.phoneVerified || (await this.physicalCapReached(tx, event, userId, who.phoneHash))) {
+        pool = pool.filter((p) => p.type !== 'PHYSICAL_GIFT');
+      }
+      const prize = await this.reservePrize(tx, pool);
+      if (!prize) throw new ConflictException(M.soldOut);
+      await tx.seasonalEventTicketLedger.create({ data: { eventId: event.id, userId, delta: -1, reason: 'SPIN', idempotencyKey: requestKey } });
+      return this.grant(tx, event, prize, { userId, requestKey, milestoneAt: null, phoneHash: who.phoneHash, pointsExpiresAt });
+    });
+    return { result, state: await this.stateOf(event, userId) };
+  }
+
+  async openChest(slug: string, at: number, userId: string) {
+    const event = await this.load(slug);
+    if (!parseEventConfig(event.configJson).milestones.includes(at)) throw new NotFoundException(M.notReached);
+    const who = await this.participant(userId);
+    const pointsExpiresAt = await this.loyalty.pointsExpiresAt(new Date());
+    const result = await this.prisma.$transaction(async (tx) => {
+      await lockKey(tx, `event-wheel:user:${userId}`);
+      const opened = await tx.seasonalEventSpin.findFirst({ where: { eventId: event.id, userId, milestoneAt: at } });
+      if (opened) return resultOf(opened);
+      if (!this.isOpen(event)) throw new BadRequestException(M.closed);
+      const spins = await tx.seasonalEventSpin.count({ where: { eventId: event.id, userId, milestoneAt: null } });
+      if (spins < at) throw new BadRequestException(M.notReached);
+      const pool = await this.usablePrizes(
+        tx,
+        event.prizes.filter((p) => p.isMilestoneReward && p.milestoneAt === at && p.weight > 0 && (p.type === 'VOUCHER' || p.type === 'POINTS')),
+      );
+      const prize = await this.reservePrize(tx, pool);
+      if (!prize) throw new ConflictException(M.chestEmpty);
+      return this.grant(tx, event, prize, { userId, requestKey: `chest:${event.id}:${userId}:${at}`, milestoneAt: at, phoneHash: who.phoneHash, pointsExpiresAt });
+    });
+    return { result, state: await this.stateOf(event, userId) };
+  }
+
+  /** Bỏ giải cấu hình hỏng (voucher mất mã mẫu, điểm không dương, quà thiếu biến thể bán được) trước khi quay, để không trúng rồi mới lỗi. */
+  private async usablePrizes(tx: Tx, prizes: SeasonalEventPrize[]): Promise<SeasonalEventPrize[]> {
+    const couponIds = prizes.flatMap((p) => (p.type === 'VOUCHER' && p.couponId ? [p.couponId] : []));
+    const variationIds = prizes.flatMap((p) => (p.type === 'PHYSICAL_GIFT' && p.variationId ? [p.variationId] : []));
+    const coupons = couponIds.length ? await tx.coupon.findMany({ where: { id: { in: couponIds }, isActive: true }, select: { id: true } }) : [];
+    const variations = variationIds.length
+      ? await tx.variation.findMany({ where: { id: { in: variationIds }, stock: { gt: 0 }, ...SELLABLE_PANCAKE_VARIATION_WHERE }, select: { id: true } })
+      : [];
+    const okCoupon = new Set(coupons.map((c) => c.id));
+    const okVariation = new Set(variations.map((v) => v.id));
+    return prizes.filter((p) => {
+      if (p.type === 'VOUCHER') return !!p.couponId && okCoupon.has(p.couponId);
+      if (p.type === 'POINTS') return (p.pointsAmount ?? 0) > 0;
+      if (p.type === 'PHYSICAL_GIFT') return !!p.variationId && okVariation.has(p.variationId) && p.totalQuota != null;
+      return true;
+    });
+  }
+
+  private async physicalCapReached(tx: Tx, event: SeasonalEvent, userId: string, phoneHash: string): Promise<boolean> {
+    const count = await tx.seasonalEventGiftClaim.count({ where: { eventId: event.id, OR: [{ userId }, { phoneHash }] } });
+    return count >= event.maxPhysicalGiftsPerUser;
+  }
+
+  /**
+   * Chọn giải theo trọng số rồi giữ suất bằng một câu UPDATE có điều kiện: hai khách cùng trúng suất cuối thì chỉ một câu sửa được dòng.
+   * Thua ở quà vật lý thì quay tiếp trong nhóm voucher/điểm.
+   */
+  private async reservePrize(tx: Tx, initial: SeasonalEventPrize[]): Promise<SeasonalEventPrize | null> {
+    let pool = initial;
+    for (;;) {
+      const prize = pickWeighted(pool, random01);
+      if (!prize) return null;
+      const won = await tx.$executeRaw`
+        UPDATE "seasonal_event_prizes" SET "claimedCount" = "claimedCount" + 1
+        WHERE "id" = ${prize.id} AND "isActive" = true AND ("totalQuota" IS NULL OR "claimedCount" < "totalQuota")`;
+      if (won === 1) return prize;
+      pool = pool.filter((p) => p.id !== prize.id);
+      if (prize.type === 'PHYSICAL_GIFT') {
+        const safe = pool.filter((p) => p.type === 'VOUCHER' || p.type === 'POINTS');
+        if (safe.length > 0) pool = safe;
+      }
+    }
+  }
+
+  private async grant(
+    tx: Tx,
+    event: SeasonalEvent,
+    prize: SeasonalEventPrize,
+    ctx: { userId: string; requestKey: string; milestoneAt: number | null; phoneHash: string; pointsExpiresAt: Date },
+  ): Promise<WheelPrizeResult> {
+    const now = new Date();
+    let couponCode: string | null = null;
+    if (prize.type === 'VOUCHER') {
+      const tpl = await tx.coupon.findUniqueOrThrow({ where: { id: prize.couponId! } });
+      couponCode = gameCouponCode('QUA', tpl.value, ctx.userId);
+      await tx.coupon.create({
+        data: {
+          code: couponCode,
+          type: tpl.type,
+          value: tpl.value,
+          minOrder: tpl.minOrder,
+          maxDiscount: tpl.maxDiscount,
+          applyTo: tpl.applyTo ?? Prisma.DbNull,
+          startAt: now,
+          endAt: endOfVnDayAfterDays(now, VOUCHER_VALID_DAYS),
+          usageLimit: 1,
+          perUserLimit: 1,
+          scope: 'USER_GROUP',
+          scopeMeta: { userId: ctx.userId },
+          title: prize.label,
+        },
+      });
+    }
+    const spin = await tx.seasonalEventSpin.create({
+      data: {
+        eventId: event.id,
+        userId: ctx.userId,
+        prizeId: prize.id,
+        prizeLabel: prize.label,
+        prizeType: prize.type,
+        milestoneAt: ctx.milestoneAt,
+        requestKey: ctx.requestKey,
+        couponCode,
+        pointsAmount: prize.type === 'POINTS' ? prize.pointsAmount : null,
+      },
+    });
+    if (prize.type === 'POINTS') {
+      await applyPointsDelta(tx, { userId: ctx.userId, delta: prize.pointsAmount!, lot: 'STANDARD', reason: `GAME_EVENT_WHEEL_WIN:${spin.id}`, refType: 'GAME', expiresAt: ctx.pointsExpiresAt });
+    } else if (prize.type === 'EXTRA_SPIN') {
+      await tx.seasonalEventTicketLedger.create({ data: { eventId: event.id, userId: ctx.userId, delta: 1, reason: 'EXTRA_SPIN', idempotencyKey: `extra:${spin.id}` } });
+    } else if (prize.type === 'PHYSICAL_GIFT') {
+      await tx.seasonalEventGiftClaim.create({
+        data: {
+          eventId: event.id,
+          userId: ctx.userId,
+          spinId: spin.id,
+          prizeId: prize.id,
+          variationId: prize.variationId!,
+          label: prize.label,
+          phoneHash: ctx.phoneHash,
+          expiresAt: endOfVnDayAfterDays(now, event.giftClaimExpireDays),
+        },
+      });
+    }
+    return resultOf(spin);
+  }
+
+  /** Bấm "Nhận quà ngay" (on) hoặc bỏ quà khỏi giỏ. Mỗi lúc chỉ một món quà nằm trong giỏ. */
+  async setInCart(userId: string, claimId: string, on: boolean): Promise<{ ok: true }> {
+    if (!(await this.enabled())) throw new NotFoundException(M.closed);
+    await this.prisma.$transaction(async (tx) => {
+      await lockKey(tx, `event-wheel:user:${userId}`);
+      if (!on) {
+        await tx.seasonalEventGiftClaim.updateMany({ where: { id: claimId, userId, status: 'IN_CART' }, data: { status: 'AVAILABLE' } });
+        return;
+      }
+      const { count } = await tx.seasonalEventGiftClaim.updateMany({
+        where: { id: claimId, userId, status: { in: ['AVAILABLE', 'IN_CART'] }, expiresAt: { gt: new Date() } },
+        data: { status: 'IN_CART' },
+      });
+      if (count !== 1) throw new ConflictException(M.giftGone);
+      await tx.seasonalEventGiftClaim.updateMany({ where: { userId, status: 'IN_CART', id: { not: claimId } }, data: { status: 'AVAILABLE' } });
+    });
+    return { ok: true };
+  }
+}
+
+function resultOf(s: { id: string; prizeId: string; prizeLabel: string; prizeType: SeasonalPrizeType }): WheelPrizeResult {
+  return { id: s.id, prizeId: s.prizeId, label: s.prizeLabel, type: s.prizeType };
+}

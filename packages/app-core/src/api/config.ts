@@ -93,6 +93,8 @@ export interface PublicConfig {
   referralShareCardEnabled?: boolean;
   /** Cờ `commerce.freeship_booster_enabled`: dải bù đơn ở đầu giỏ lấy món từ `GET /upsell/freeship` (cửa sổ 45.000đ). Thiếu khi API cũ → dải cũ từ kệ Bán chạy nhất. */
   freeshipBoosterEnabled?: boolean;
+  /** Vòng quay sự kiện theo mùa (cờ `event_wheel.enabled`). */
+  eventWheelEnabled?: boolean;
   /** Cờ `checkout.gift_wrap_enabled`: ô "Gói quà + thiệp lời chúc" ở bước thanh toán (miễn phí). Thiếu khi API cũ → không có ô. */
   giftWrapEnabled?: boolean;
   /** Cờ `seo.hide_genuine_claim`: bật thì thẻ meta (tiêu đề, mô tả) của web không có chữ "chính hãng". Thiếu khi API cũ → như tắt. */

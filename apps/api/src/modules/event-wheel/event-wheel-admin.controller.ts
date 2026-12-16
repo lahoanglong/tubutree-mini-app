@@ -1,0 +1,55 @@
+import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { CloneSeasonalEventDto, CreateSeasonalEventDto, SaveMissionDto, SavePrizeDto, UpdateSeasonalEventDto } from './dto/event-wheel.dto';
+import { EventWheelAdminService } from './event-wheel-admin.service';
+
+@Roles('ADMIN')
+@Controller('admin/event-wheel')
+export class EventWheelAdminController {
+  constructor(private readonly admin: EventWheelAdminService) {}
+
+  @Get('events')
+  list() {
+    return this.admin.list();
+  }
+
+  @Post('events')
+  create(@Body() dto: CreateSeasonalEventDto) {
+    return this.admin.create(dto);
+  }
+
+  @Post('seed-christmas')
+  seedChristmas() {
+    return this.admin.seedChristmas();
+  }
+
+  @Get('events/:id')
+  detail(@Param('id') id: string) {
+    return this.admin.detail(id);
+  }
+
+  @Patch('events/:id')
+  update(@Param('id') id: string, @Body() dto: UpdateSeasonalEventDto) {
+    return this.admin.update(id, dto);
+  }
+
+  @Post('events/:id/clone')
+  clone(@Param('id') id: string, @Body() dto: CloneSeasonalEventDto) {
+    return this.admin.clone(id, dto);
+  }
+
+  @Put('events/:id/prizes')
+  savePrize(@Param('id') id: string, @Body() dto: SavePrizeDto) {
+    return this.admin.savePrize(id, dto);
+  }
+
+  @Put('events/:id/missions')
+  saveMission(@Param('id') id: string, @Body() dto: SaveMissionDto) {
+    return this.admin.saveMission(id, dto);
+  }
+
+  @Get('events/:id/stats')
+  stats(@Param('id') id: string) {
+    return this.admin.stats(id);
+  }
+}

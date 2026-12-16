@@ -108,6 +108,7 @@ import { assertVariationsSellable, productDiscontinuedError, SELLABLE_PANCAKE_VA
 import { unpricedCheckoutLine } from '../catalog/price-hygiene';
 import { GiftTrialService } from '../gift-tiers/gift-trial.service';
 import { giftTrialUnavailableError, resolveGiftTrial } from '../gift-tiers/gift-trial';
+import { EventWheelGiftService, eventGiftChangedError, publicEventGift, redeemEventGiftInTx, type EventGiftLine } from '../event-wheel/event-wheel-gift';
 import { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import { classifyOrderError } from '../analytics/order-error-classifier';
 import { applyWalletDelta } from '../wallet/wallet-ledger.service';
@@ -136,6 +137,7 @@ import { formatVnDateTime } from '../../common/vn-time';
 import {
   allocateGroupAmounts,
   allocationError,
+  emptyTubuGroup,
   groupByFulfiller,
   PAYMENT_METHOD_NOT_ALLOWED,
   pointsRedeemBase,
@@ -360,6 +362,7 @@ export class CheckoutService {
     @Optional() private readonly returnPackaging?: WasteReturnPackagingService,
     // Optional: spec dựng tay không truyền thì không kiểm dùng mã nhiều tài khoản (như chế độ off).
     @Optional() private readonly couponAbuse?: CouponAbuseGuard,
+    @Optional() private readonly eventGifts?: EventWheelGiftService,
   ) {}
 
   /** Ghi công của lần mua (người giới thiệu, gian hàng) — dùng chung với giỏ, xem attribution.ts. */
@@ -429,8 +432,8 @@ export class CheckoutService {
     // Ghi công (tra "chạm" giới thiệu) và quà chờ gắn đơn không phụ thuộc giỏ: bắt đầu cùng lúc với phần tính giá thay vì nối trước/sau nó.
     const storefrontSlug = guest ? undefined : prefetch(this.resolveAttribution(userId, { storefrontSlug: dto.storefrontSlug }).then(({ storefront }) => storefront?.slug));
     const pendingGiftsRead = this.giftAttach ? prefetch(this.giftAttach.listPending(userId)) : null;
-    const { cart, user, computed } = await this.compute(userId, dto.addressId, dto.pointsToUse, storefrontSlug, dto.itemIds, guest ? null : pickupInput, !!guest, guest ? guest.ipHash : buyerIpHash);
-    if (cart.items.length === 0) throw new BadRequestException('Chưa chọn sản phẩm để thanh toán.');
+    const { cart, user, computed, eventGift } = await this.compute(userId, dto.addressId, dto.pointsToUse, storefrontSlug, dto.itemIds, guest ? null : pickupInput, !!guest, guest ? guest.ipHash : buyerIpHash);
+    if (cart.items.length === 0 && !eventGift) throw new BadRequestException('Chưa chọn sản phẩm để thanh toán.');
     const tubuShipment = computed.shipments.find((s) => s.fulfiller.kind === 'TUBU') ?? null;
     // W179-C (G2): cùng hàm thuần giftAttachDecision cho cả báo giá lẫn đặt đơn (SĐT xác minh Zalo, kiện Tubu >= 99.000đ ròng, tối đa 1 quà/đơn).
     const giftDecision = giftAttachDecision({
@@ -500,6 +503,7 @@ export class CheckoutService {
       giftShortfallVnd: giftDecision.shortfallVnd,
       // Cờ tắt hoặc không còn quà nào còn hàng: không có trường này (màn thanh toán như cũ).
       ...(giftTrial ? { giftTrial } : {}),
+      ...(eventGift ? { eventGift: publicEventGift(eventGift) } : {}),
       total: computed.total,
       pointsEarned: computed.pointsEarned,
       pointsBalance: user.pointsBalance,
@@ -597,7 +601,7 @@ export class CheckoutService {
     const referrerFor = (fulfiller: { ownerUserId: string | null }) =>
       referrerUserId && fulfiller.ownerUserId === referrerUserId ? null : referrerUserId;
 
-    const { cart, user, address, computed, flashLimitKeys } = await this.compute(
+    const { cart, user, address, computed, flashLimitKeys, eventGift } = await this.compute(
       userId,
       dto.addressId,
       dto.pointsToUse,
@@ -607,11 +611,14 @@ export class CheckoutService {
       !!guest,
       guest ? guest.ipHash : buyerIpHash,
     );
-    if (cart.items.length === 0) {
+    // Đơn chỉ có quà phải do khách đặt đích danh: giỏ vừa thành đơn ở lần bấm trước không được sinh thêm một đơn quà.
+    if (cart.items.length === 0 && !(eventGift && dto.eventGiftClaimId === eventGift.claimId)) {
       const recent = await this.recentlyPlacedOrder(userId, dto);
       if (recent) return recent;
+      if (dto.eventGiftClaimId) throw eventGiftChangedError();
       throw new BadRequestException('Chưa chọn sản phẩm để thanh toán.');
     }
+    if (dto.eventGiftClaimId && dto.eventGiftClaimId !== eventGift?.claimId) throw eventGiftChangedError();
     if (dto.giftWrap && !computed.shipments.some((s) => s.fulfiller.kind === 'TUBU')) {
       throw new BadRequestException('Gói quà chưa dùng được cho món của đối tác. Bạn bỏ gói quà để đặt đơn nhé.');
     }
@@ -733,7 +740,7 @@ export class CheckoutService {
         // SP có thể bị gỡ/từ chối giữa lúc tính giá (compute) và lúc ghi đơn — kiểm lại ở đây.
         await assertVariationsSellable(tx, cart.items);
         // Biến thể quà khoá cùng lượt, theo thứ tự id như mọi dòng: giữ kho quà sau vòng dòng hàng không mở chỗ chờ ngược chiều.
-        await lockVariationsInIdOrder(tx, [...cart.items.map((l) => l.variationId), ...(giftPick ? [giftPick.variationId] : [])]);
+        await lockVariationsInIdOrder(tx, [...cart.items.map((l) => l.variationId), ...(giftPick ? [giftPick.variationId] : []), ...(eventGift ? [eventGift.variationId] : [])]);
         // Giữ kho từng dòng tới dòng thiếu hàng đầu tiên, rồi trừ suất giờ vàng của các dòng trước nó một lượt (khoá theo pha,
         // xem consumeQuotas): lỗi báo khách vẫn là lỗi của dòng hỏng sớm nhất như khi làm từng dòng.
         let short = cart.items.length;
@@ -761,6 +768,7 @@ export class CheckoutService {
         // Quà 0đ giữ kho SAU dòng hàng: lỗi của dòng hàng vẫn báo trước. Quà khách đã thấy mà hết thì 409 để chọn lại; app cũ (không vẽ quà) thì bỏ quà.
         const giftLine = giftPick && tubuShipment ? await this.reserveGiftTrial(tx, giftPick.variationId) : null;
         if (giftPick?.strict && !giftLine) throw giftTrialUnavailableError();
+        const eventGiftLine = eventGift && tubuShipment ? await this.reserveEventGift(tx, eventGift) : null;
 
         await this.assertPartnerStoresUnderLock(tx, computed.shipments);
 
@@ -858,12 +866,15 @@ export class CheckoutService {
                       };
                     }),
                     ...(giftLine && shipment === tubuShipment ? [giftLine] : []),
+                    ...(eventGiftLine && shipment === tubuShipment ? [eventGiftLine] : []),
                   ],
                 },
               },
             }),
           );
         }
+
+        if (eventGiftLine) await redeemEventGiftInTx(tx, userId, eventGift!.claimId, created[computed.shipments.indexOf(tubuShipment!)]!.id);
 
         if (pickup) await attachPickupRequest(tx, userId, pickup.id, created[computed.shipments.indexOf(tubuShipment!)]!.id);
 
@@ -1281,6 +1292,23 @@ export class CheckoutService {
    * Giữ 1 đơn vị kho cho quà tặng dùng thử trong tx đặt đơn (biến thể đã khoá cùng lượt với dòng hàng). Quà ngừng bán, không còn kho Tubu giao,
    * hoặc hết hàng thì `null`. Dòng trả về là dòng đơn 0đ: không có khoản giảm, điểm hay suất Giờ vàng nào gắn vào nó.
    */
+  private async reserveEventGift(tx: Prisma.TransactionClient, gift: EventGiftLine) {
+    if (!(await reserveVariationStock(tx, gift.variationId, 1))) throw eventGiftChangedError('Quà tặng sự kiện vừa hết hàng. Bạn tải lại trang thanh toán nhé.');
+    return {
+      variationId: gift.variationId,
+      productName: `Quà tặng sự kiện: ${gift.productName}`,
+      productSlug: gift.productSlug,
+      variationName: gift.variationName,
+      unitPrice: 0,
+      quantity: 1,
+      total: 0,
+      paidTotal: 0,
+      pointsDiscount: 0,
+      flashSaleItemId: null,
+      isGift: true,
+    };
+  }
+
   private async reserveGiftTrial(tx: Prisma.TransactionClient, variationId: string) {
     const v = await tx.variation.findFirst({
       where: { id: variationId, ...SELLABLE_PANCAKE_VARIATION_WHERE },
@@ -1546,7 +1574,10 @@ export class CheckoutService {
     // kết quả vẫn được chờ ở đúng chỗ cũ bên dưới nên phép tính không đổi thứ tự.
     const lockedPointsRead = user.pointsBalance > 0 ? prefetch(this.loyalty.lockedOrderPoints(userId, new Date())) : null;
     const firstOrderFromRead = prefetch(firstOrderFreeShipFrom(this.config, this.prisma, userId));
-    const cart = await this.checkoutLines(userId, itemIds, flashLimitKeys);
+    const [cart, pendingEventGift] = await Promise.all([
+      this.checkoutLines(userId, itemIds, flashLimitKeys),
+      guest || !this.eventGifts ? null : this.eventGifts.pending(userId),
+    ]);
     const couponCode = guest ? null : cart.couponCode;
     // Thực phẩm Chợ Deli và Hoa La Vie Est Belle chỉ giao TP.HCM: chặn ở cả báo giá lẫn đặt đơn (cùng đi qua đây).
     if (cart.items.some((l) => l.flowerLine || l.foodLine)) assertZoneHcmOnly(cart.items, address, await loadZoneHcmPolicy(this.config));
@@ -1611,6 +1642,10 @@ export class CheckoutService {
     // Một kiện cho mỗi nơi giao (docs/2026-10-14-merchant-fulfilment-design.md mục 3). Trần điểm và phép chia về từng dòng đi
     // trên cùng các kiện này (cùng thứ tự dòng) nên dùng đủ trần không làm dòng nào âm.
     const groups = groupByFulfiller(cart.items);
+    // Quà đi cùng kiện kho Tubu. Giỏ chỉ có hàng đối tác (hoặc mua ngay món đã hết) không tự mọc thêm một kiện quà tính phí giao riêng.
+    const giftOnly = pendingEventGift !== null && cart.items.length === 0 && !itemIds?.length;
+    if (giftOnly) groups.push(emptyTubuGroup());
+    const eventGift = pendingEventGift && groups.some((g) => g.fulfiller.kind === 'TUBU') ? pendingEventGift : null;
     const redeemBase = pointsRedeemBase(groups, {
       comboPerLine: combo.perLine,
       comboTotal: combo.total,
@@ -1674,8 +1709,8 @@ export class CheckoutService {
     }
     const firstOrderFrom = await firstOrderFromRead;
     // Đánh giá thu rác kèm đơn TRƯỚC phí giao: phí kiện Tubu về 0 là một phần của số tiền báo giá và đặt đơn cùng dùng.
-    const pickup = pickupInput ? await this.evaluatePickup(userId, address, groups, pickupInput) : null;
-    const terms = await this.shipmentTerms(groups, amounts.map((a) => a.subtotal), user.tierId, freeship, firstOrderFrom, pickup?.freeShip === true);
+    const pickup = pickupInput ? await this.evaluatePickup(userId, address, groups.filter((g) => g.lines.length > 0), pickupInput) : null;
+    const terms = await this.shipmentTerms(groups, amounts.map((a) => a.subtotal), user.tierId, freeship, firstOrderFrom, pickup?.freeShip === true, eventGift?.freeshipThresholdVnd ?? null);
     const firstOrderShipWaived = terms.reduce((s, t) => s + t.firstOrderWaived, 0);
     const recycleShipWaived = terms.reduce((s, t) => s + t.recycleWaived, 0);
     const alreadyFreeReason = shipAlreadyFreeReason(terms);
@@ -1724,6 +1759,7 @@ export class CheckoutService {
       user,
       address,
       flashLimitKeys,
+      eventGift,
       computed: {
         discount,
         couponApplied,
@@ -2014,6 +2050,8 @@ export class CheckoutService {
     firstOrderFrom: number | null = null,
     /** Kiện Tubu được miễn phí giao vì có thu rác kèm đơn đủ điều kiện (bất kể tiền hàng). Kiện đối tác không đổi. */
     recycleFree = false,
+    /** Kiện Tubu kèm quà vòng quay: tiền hàng từ mức này thì miễn phí giao; dưới mức này giữ phí giao thường. */
+    eventFreeFrom: number | null = null,
   ): Promise<ShipmentTerm[]> {
     const merchantIds = groups.flatMap((g) => (g.fulfiller.kind === 'MERCHANT' ? [g.fulfiller.storefrontId] : []));
     const [stores, defaultFee, defaultPct] = merchantIds.length
@@ -2032,7 +2070,8 @@ export class CheckoutService {
       if (g.fulfiller.kind !== 'MERCHANT') {
         const base = await this.pricing.calcShippingFee({ subtotal: subtotals[i]!, tierId });
         // Freeship đơn đầu miễn trước mã freeship: mã chỉ "miễn được" phần còn lại, nên không bị tiêu cho đơn đã miễn phí giao.
-        const fee = firstOrderShippingFee(base, subtotals[i]!, firstOrderFrom);
+        const firstOrderFee = firstOrderShippingFee(base, subtotals[i]!, firstOrderFrom);
+        const fee = eventFreeFrom !== null && subtotals[i]! >= eventFreeFrom ? 0 : firstOrderFee;
         // Ngưỡng chỉ cần khi phí đã 0 từ gốc. Phí dưới ngưỡng cũng có thể cấu hình 0đ, nên chỉ nêu số ngưỡng khi đơn thật sự đạt nó; chưa đạt thì 0 (câu chung).
         let thresholdFree: number | null = null;
         if (base === 0 && this.config) {
@@ -2046,7 +2085,7 @@ export class CheckoutService {
           shippingFee: freeship ? 0 : left,
           commissionPct: null,
           freeshipWaived: freeship ? left : 0,
-          firstOrderWaived: base - fee,
+          firstOrderWaived: base - firstOrderFee,
           thresholdFree,
           partnerFee: 0,
           recycleWaived,

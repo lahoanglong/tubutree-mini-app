@@ -225,6 +225,7 @@ export interface CartSummary {
 }
 
 export interface CheckoutQuote {
+  eventGift?: import('@tubutree/app-core/api/event-wheel').EventGift;
   subtotal: number;
   discount: number;
   /** Mã trong giỏ chưa được áp cho đơn này (không giảm, không tiêu lượt) — câu giải thích cho khách. */
@@ -730,6 +731,7 @@ export const placeOrder = (
     notifyRecipientZalo?: boolean;
     /** Quà tặng dùng thử khách thấy ở thanh toán; `null` = không kèm quà; bỏ trống khi báo giá không có khối quà. */
     giftVariationId?: string | null;
+    eventGiftClaimId?: string;
     /** Thiệp, người nhận, ngày và khung giao hoa; máy chủ chỉ nhận khi đơn có hoa và cờ khu Hoa bật. */
     flower?: FlowerOrderInput;
   } & CheckoutPickupFields,

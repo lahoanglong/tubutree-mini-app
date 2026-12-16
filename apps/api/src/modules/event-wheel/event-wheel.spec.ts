@@ -1,0 +1,187 @@
+import { CheckoutService } from '../checkout/checkout.service';
+import { PricingService } from '../pricing/pricing.service';
+import { EventWheelAdminService } from './event-wheel-admin.service';
+import { DEFAULT_MISSIONS, isReadableOnWhiteText, parseEventConfig, phoneHashOf, pickWeighted } from './event-wheel.rules';
+import { EventWheelService } from './event-wheel.service';
+
+describe('luật vòng quay', () => {
+  it('quay theo trọng số, bỏ giải trọng số 0', () => {
+    const pool = [{ id: 'a', weight: 1 }, { id: 'b', weight: 0 }, { id: 'c', weight: 3 }];
+    expect(pickWeighted(pool, () => 0)?.id).toBe('a');
+    expect(pickWeighted(pool, () => 0.25)?.id).toBe('c');
+    expect(pickWeighted(pool, () => 0.999999)?.id).toBe('c');
+    expect(pickWeighted([{ weight: 0 }], () => 0.5)).toBeNull();
+  });
+
+  it('màu nền chỉ nhận khi chữ trắng đạt 4,5:1', () => {
+    expect(isReadableOnWhiteText('#8b1e1e')).toBe(true);
+    expect(isReadableOnWhiteText('#1f4d35')).toBe(true);
+    expect(isReadableOnWhiteText('#ffd166')).toBe(false);
+    expect(isReadableOnWhiteText('red')).toBe(false);
+    expect(parseEventConfig({ color: '#ffd166' }).color).toBeNull();
+  });
+
+  it('mốc rương mặc định 3 và 5; mốc cấu hình được lọc và xếp tăng', () => {
+    expect(parseEventConfig(null).milestones).toEqual([3, 5]);
+    expect(parseEventConfig({ milestones: [7, 2, 2, -1, 'x'] }).milestones).toEqual([2, 7]);
+  });
+
+  it('cùng một SĐT viết khác nhau ra cùng một khoá', () => {
+    expect(phoneHashOf('0901234567', 's')).toBe(phoneHashOf('84901234567', 's'));
+    expect(phoneHashOf('0901234567', 's')).not.toBe(phoneHashOf('0907654321', 's'));
+  });
+
+  it('15 nhiệm vụ kênh đúng thứ tự và link chủ chốt', () => {
+    const follows = DEFAULT_MISSIONS.filter((m) => m.code.startsWith('FOLLOW_'));
+    expect(follows.map((m) => [m.sortOrder, m.url])).toEqual([
+      [10, 'https://s.shopee.vn/5pzakfZnXC'],
+      [20, 'https://s.shopee.vn/AKS0423NoB'],
+      [30, 'https://shopee.vn/fuwa3e_store'],
+      [40, 'https://shopee.vn/pineboo'],
+      [50, 'https://shopee.vn/sokfarm_mathoadua'],
+      [60, 'https://www.tiktok.com/@tubutree.com'],
+      [70, 'https://www.tiktok.com/@fuwa3e.com'],
+      [80, 'https://www.facebook.com/tubutree'],
+      [90, 'https://zalo.me/v/@tubutree'],
+      [100, 'https://zalo.me/fuwa3e_official'],
+      [110, 'https://www.youtube.com/@tubu_tree'],
+      [120, 'https://www.lazada.vn/shop/tubu-tree'],
+      [130, 'https://s.lazada.vn/s.WHi7I'],
+      [140, 'https://www.instagram.com/tubutree'],
+      [150, 'https://x.com/tubu_tree'],
+    ]);
+    expect(follows.every((m) => m.ticketsReward === 1 && m.maxCompletions === 1)).toBe(true);
+  });
+
+  it('nhiệm vụ trong app: xem +1, điểm danh +1/ngày, mời bạn +2, đơn 199k +2; chào mừng 3 lượt', () => {
+    const by = Object.fromEntries(DEFAULT_MISSIONS.map((m) => [m.code, m]));
+    expect(by.LOGIN_BONUS?.ticketsReward).toBe(3);
+    expect(by.VIEW_PRODUCTS_3).toMatchObject({ ticketsReward: 1, targetCount: 3, sortOrder: 160 });
+    expect(by.DAILY_CHECKIN).toMatchObject({ ticketsReward: 1, sortOrder: 170 });
+    expect(by.REFER_FRIEND).toMatchObject({ ticketsReward: 2, sortOrder: 180 });
+    expect(by.ORDER_199K).toMatchObject({ ticketsReward: 2, sortOrder: 190 });
+  });
+});
+
+describe('cờ và nhiệm vụ', () => {
+  const now = Date.now();
+  const event = {
+    id: 'e1',
+    slug: 'christmas-2026',
+    startsAt: new Date(now - 1000),
+    endsAt: new Date(now + 100_000),
+    isActive: true,
+    configJson: {},
+    prizes: [],
+    missions: [{ code: 'FOLLOW_SHOPEE_TUBUTREE', title: 'x', url: 'https://s.shopee.vn/x', targetCount: 1, ticketsReward: 1, maxCompletions: 1 }],
+  };
+  const make = (flag: unknown, over: Record<string, any> = {}) => {
+    const prisma: any = {
+      seasonalEvent: { findUnique: jest.fn().mockResolvedValue(event), findFirst: jest.fn().mockResolvedValue({ slug: event.slug }) },
+      user: { findUnique: jest.fn().mockResolvedValue({ phone: '0901234567', phoneVerifiedAt: new Date(), zaloId: 'z', isBlocked: false }) },
+      seasonalEventTicketLedger: { findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      seasonalEventSpin: { findMany: jest.fn().mockResolvedValue([]) },
+      seasonalEventGiftClaim: { findMany: jest.fn().mockResolvedValue([]) },
+      ...over,
+    };
+    return { prisma, svc: new EventWheelService(prisma, { get: async () => flag } as any, {} as any, { get: () => 's' } as any) };
+  };
+
+  it.each([false, null, 'true'])('cờ %p: /active trả null và trang sự kiện 404', async (flag) => {
+    const { svc, prisma } = make(flag);
+    await expect(svc.active()).resolves.toEqual({ slug: null });
+    await expect(svc.view(event.slug, null)).rejects.toThrow('Sự kiện chưa mở');
+    expect(prisma.seasonalEvent.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('sự kiện chưa bật (nháp) không lộ ra ngoài', async () => {
+    const { svc } = make(true, { seasonalEvent: { findUnique: jest.fn().mockResolvedValue({ ...event, isActive: false }) } });
+    await expect(svc.view(event.slug, null)).rejects.toThrow('Sự kiện chưa mở');
+  });
+
+  it('chưa bấm Mở & Follow thì không nhận được lượt', async () => {
+    const { svc, prisma } = make(true);
+    await expect(svc.claimMission(event.slug, 'FOLLOW_SHOPEE_TUBUTREE', 'u1')).rejects.toThrow('Mở & Follow');
+    expect(prisma.seasonalEventTicketLedger.createMany).not.toHaveBeenCalled();
+  });
+
+  it('bấm nhận trước 5 giây bị từ chối', async () => {
+    const { svc, prisma } = make(true);
+    prisma.seasonalEventTicketLedger.findFirst.mockResolvedValue({ createdAt: new Date(Date.now() - 3_000) });
+    await expect(svc.claimMission(event.slug, 'FOLLOW_SHOPEE_TUBUTREE', 'u1')).rejects.toThrow('chờ vài giây');
+  });
+
+  it('đủ 5 giây thì cộng lượt với khoá idempotent theo khách và nhiệm vụ', async () => {
+    const { svc, prisma } = make(true);
+    prisma.seasonalEventTicketLedger.findFirst.mockResolvedValue({ createdAt: new Date(Date.now() - 5_100) });
+    await svc.claimMission(event.slug, 'FOLLOW_SHOPEE_TUBUTREE', 'u1');
+    expect(prisma.seasonalEventTicketLedger.createMany).toHaveBeenCalledWith({
+      data: [{ eventId: 'e1', userId: 'u1', delta: 1, reason: 'M:FOLLOW_SHOPEE_TUBUTREE', idempotencyKey: 'm:e1:u1:FOLLOW_SHOPEE_TUBUTREE:1' }],
+      skipDuplicates: true,
+    });
+  });
+
+  it('tài khoản không có SĐT không nhận được lượt', async () => {
+    const { svc } = make(true, { user: { findUnique: jest.fn().mockResolvedValue({ phone: null, phoneVerifiedAt: null, zaloId: 'z', isBlocked: false }) } });
+    await expect(svc.startMission(event.slug, 'FOLLOW_SHOPEE_TUBUTREE', 'u1')).rejects.toThrow('số điện thoại');
+  });
+});
+
+describe('phí giao khi đơn kèm quà sự kiện', () => {
+  const config: any = { get: async (_key: string, fallback: unknown) => fallback };
+  const svc: any = Object.create(CheckoutService.prototype);
+  Object.assign(svc, { pricing: new PricingService(config), config, prisma: {} });
+  const tubu = [{ fulfiller: { kind: 'TUBU', storefrontId: null, name: 'Tubu Tree', ownerUserId: null } }];
+  const feeFor = async (subtotal: number, eventFreeFrom: number | null) => (await svc.shipmentTerms(tubu, [subtotal], null, false, null, false, eventFreeFrom))[0].shippingFee;
+
+  it.each([
+    [0, 19_000],
+    [150_000, 19_000],
+    [198_999, 19_000],
+    [199_000, 0],
+    [350_000, 0],
+  ])('tiền hàng %i: phí %i', async (subtotal, fee) => {
+    await expect(feeFor(subtotal, 199_000)).resolves.toBe(fee);
+  });
+
+  it('mức miễn phí giao lấy theo sự kiện khi sự kiện đặt thấp hơn mức chung', async () => {
+    await expect(feeFor(120_000, 99_000)).resolves.toBe(0);
+    await expect(feeFor(120_000, null)).resolves.toBe(19_000);
+  });
+});
+
+describe('admin', () => {
+  it('nhân bản sang mùa mới: tắt, suất đã phát về 0', async () => {
+    const create = jest.fn().mockResolvedValue({ id: 'e2' });
+    const prisma: any = {
+      seasonalEvent: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'e1',
+          themeKey: 'christmas',
+          freeshipThresholdVnd: 199_000,
+          giftClaimExpireDays: 7,
+          maxPhysicalGiftsPerUser: 1,
+          configJson: {},
+          prizes: [{ id: 'p1', eventId: 'e1', label: 'Quà', type: 'PHYSICAL_GIFT', claimedCount: 9, totalQuota: 10 }],
+          missions: [{ id: 'm1', eventId: 'e1', code: 'DAILY_CHECKIN' }],
+        }),
+        create,
+      },
+    };
+    await new EventWheelAdminService(prisma).clone('e1', { slug: 'tet-2027', title: 'Tết', themeKey: 'tet', startsAt: new Date('2027-01-20'), endsAt: new Date('2027-02-20') });
+    const data = create.mock.calls[0][0].data;
+    expect(data).toMatchObject({ slug: 'tet-2027', themeKey: 'tet', isActive: false });
+    expect(data.prizes.create).toEqual([{ label: 'Quà', type: 'PHYSICAL_GIFT', totalQuota: 10 }]);
+    expect(data.missions.create).toEqual([{ code: 'DAILY_CHECKIN' }]);
+  });
+
+  it('seed Giáng Sinh tạo sự kiện TẮT, slug christmas-2026, bấm lại trả bản đã có', async () => {
+    const create = jest.fn().mockResolvedValue({ id: 'e1' });
+    const findUnique = jest.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'e1' });
+    const svc = new EventWheelAdminService({ seasonalEvent: { findUnique, create } } as any);
+    await svc.seedChristmas();
+    expect(create.mock.calls[0][0].data).toMatchObject({ slug: 'christmas-2026', isActive: false });
+    await svc.seedChristmas();
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+});
