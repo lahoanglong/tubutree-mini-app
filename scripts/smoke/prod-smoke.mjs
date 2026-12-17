@@ -305,6 +305,53 @@ export async function auditPage(context, blocked, url, { waitEmailForm = false }
   return audit;
 }
 
+/**
+ * Chặn ghi ngay trong trang: fetch/XHR/sendBeacon không phải GET/HEAD/OPTIONS không rời trình duyệt và được báo qua `report(method, url)`.
+ * Route của context không thấy yêu cầu `keepalive` phát ra lúc đóng trang khi máy nặng, nên đây là lớp chặn chắc chắn. Hàm phải tự đủ
+ * (không dùng biến ngoài) vì được chép nguyên văn vào init script của trang.
+ */
+export function installWriteBlock(win, report) {
+  const safe = (m) => ['GET', 'HEAD', 'OPTIONS'].indexOf(String(m || 'GET').toUpperCase()) >= 0;
+  const note = (method, url) => {
+    try {
+      if (typeof report === 'function') report(String(method).toUpperCase(), String(url));
+    } catch (e) {
+      /* báo cáo hỏng không được làm trang hỏng theo */
+    }
+  };
+  const realFetch = win.fetch;
+  if (typeof realFetch === 'function') {
+    win.fetch = function (input, init) {
+      const method = (init && init.method) || (input && typeof input === 'object' && input.method) || 'GET';
+      if (safe(method)) return realFetch.apply(this, arguments);
+      note(method, input && typeof input === 'object' && 'url' in input ? input.url : input);
+      return Promise.reject(new TypeError('Failed to fetch'));
+    };
+  }
+  const Xhr = win.XMLHttpRequest;
+  if (Xhr && Xhr.prototype) {
+    const realOpen = Xhr.prototype.open;
+    const realSend = Xhr.prototype.send;
+    Xhr.prototype.open = function (method, url) {
+      this.__smokeMethod = method;
+      this.__smokeUrl = url;
+      return realOpen.apply(this, arguments);
+    };
+    Xhr.prototype.send = function () {
+      if (safe(this.__smokeMethod)) return realSend.apply(this, arguments);
+      note(this.__smokeMethod, this.__smokeUrl);
+      return undefined;
+    };
+  }
+  const nav = win.navigator;
+  if (nav) {
+    nav.sendBeacon = function (url) {
+      note('POST', url);
+      return true;
+    };
+  }
+}
+
 /** Playwright nằm ở apps/e2e (pnpm không đưa lên gốc), nên nạp từ đó. */
 function loadChromium() {
   const req = createRequire(path.join(ROOT, 'apps/e2e/package.json'));
@@ -327,11 +374,14 @@ export async function openBrowser(widths) {
     });
     // Lớp phòng thủ thứ hai ngoài route chặn ghi: web đọc `navigator.doNotTrack` để tắt analytics/vitals, và `sendBeacon` không gửi gì,
     // nên lượt khói không để lại sự kiện giả trên PROD ngay cả khi route bị bỏ qua lúc đóng trang.
+    const blocked = new Set();
+    await context.exposeFunction('__smokeBlockedWrite', (method, url) => {
+      blocked.add(`${method} ${url}`);
+    });
     await context.addInitScript(() => {
       Object.defineProperty(Navigator.prototype, 'doNotTrack', { get: () => '1', configurable: true });
-      Navigator.prototype.sendBeacon = () => true;
     });
-    const blocked = new Set();
+    await context.addInitScript({ content: `(${installWriteBlock.toString()})(window, (m, u) => { if (window.__smokeBlockedWrite) window.__smokeBlockedWrite(m, u); });` });
     await context.route('**/*', (route) => {
       const req = route.request();
       if (SAFE_METHODS.has(req.method())) return route.continue();

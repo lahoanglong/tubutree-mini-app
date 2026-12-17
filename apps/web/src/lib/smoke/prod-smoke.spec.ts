@@ -7,6 +7,7 @@ import {
   isCancelledPrefetch,
   judgeConfig,
   judgePage,
+  installWriteBlock,
   judgeSitemap,
   openBrowser,
   parseArgs,
@@ -293,6 +294,66 @@ describe('prod-smoke: runSmoke với bản giả', () => {
       `2 request hỏng: GET ${gone} net::ERR_ABORTED, tải lại: HTTP 404 | GET ${hung} net::ERR_ABORTED, tải lại: The operation was aborted due to timeout`,
     );
     expect(out.facts.pages).toMatchObject({ total: 10, ok: 9, failed: 2 });
+  });
+});
+
+describe('prod-smoke: chặn ghi ngay trong trang (không phụ thuộc route của trình duyệt)', () => {
+  const setup = () => {
+    const sent: string[] = [];
+    const reported: string[] = [];
+    class Xhr {
+      method = '';
+      url = '';
+      open(method: string, url: string) {
+        this.method = method;
+        this.url = url;
+      }
+      send() {
+        sent.push(`XHR ${this.method} ${this.url}`);
+      }
+    }
+    const win = {
+      fetch: async (input: unknown, init?: { method?: string }) => {
+        const url = typeof input === 'string' ? input : (input as { url: string }).url;
+        sent.push(`fetch ${init?.method ?? (input as { method?: string }).method ?? 'GET'} ${url}`);
+        return { ok: true };
+      },
+      XMLHttpRequest: Xhr,
+      navigator: { sendBeacon: (url: string) => (sent.push(`beacon ${url}`), true) },
+    };
+    installWriteBlock(win, (method: string, url: string) => reported.push(`${method} ${url}`));
+    return { win, sent, reported };
+  };
+
+  it('fetch POST/PUT/DELETE/PATCH (kể cả keepalive và Request) không tới mạng và được báo; GET/HEAD đi qua', async () => {
+    const { win, sent, reported } = setup();
+    await win.fetch('/a', { method: 'POST', keepalive: true } as never).catch(() => undefined);
+    await win.fetch('/b', { method: 'put' } as never).catch(() => undefined);
+    await win.fetch({ url: '/c', method: 'DELETE' } as never).catch(() => undefined);
+    await win.fetch('/d', { method: 'PATCH' } as never).catch(() => undefined);
+    await win.fetch('/e');
+    await win.fetch('/f', { method: 'HEAD' } as never);
+    expect(sent).toEqual(['fetch GET /e', 'fetch HEAD /f']);
+    expect(reported).toEqual(['POST /a', 'PUT /b', 'DELETE /c', 'PATCH /d']);
+  });
+
+  it('XMLHttpRequest ghi không gửi đi; đọc vẫn gửi', () => {
+    const { win, sent, reported } = setup();
+    const w = new win.XMLHttpRequest();
+    w.open('POST', '/x');
+    w.send();
+    const r = new win.XMLHttpRequest();
+    r.open('GET', '/y');
+    r.send();
+    expect(sent).toEqual(['XHR GET /y']);
+    expect(reported).toEqual(['POST /x']);
+  });
+
+  it('sendBeacon không gửi gì, trả true như thật và được báo', () => {
+    const { win, sent, reported } = setup();
+    expect(win.navigator.sendBeacon('/beacon')).toBe(true);
+    expect(sent).toEqual([]);
+    expect(reported).toEqual(['POST /beacon']);
   });
 });
 
