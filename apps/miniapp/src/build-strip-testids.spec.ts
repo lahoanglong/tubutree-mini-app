@@ -20,6 +20,12 @@ describe('stripUnreferencedTestIds', () => {
     expect(stripUnreferencedTestIds(src, r)).toBe('<a data-testid="mini-play-row-quiz" /><b data-testid="daily-row-x" /><c />');
   });
 
+  it('hiểu đúng ba kiểu selector: bắt đầu, kết thúc, chứa; bỏ tiền tố ngắn nhiễu', () => {
+    const r = '[data-testid$="hit-area"] [data-testid*="qr"] x = `s${a}`';
+    const src = '<a data-testid="card-hit-area" /><b data-testid="vietqr-img" /><c data-testid="sale-x" />';
+    expect(stripUnreferencedTestIds(src, r)).toBe('<a data-testid="card-hit-area" /><b data-testid="vietqr-img" /><c />');
+  });
+
   it('không đụng giá trị động', () => {
     const src = '<li data-testid={`row-${id}`} data-testid={id} />';
     expect(stripUnreferencedTestIds(src, ref)).toBe(src);

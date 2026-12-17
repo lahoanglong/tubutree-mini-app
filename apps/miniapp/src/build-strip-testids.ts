@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { Plugin } from 'vite';
 
 /**
- * `data-testid` chỉ để kiểm thử và không hiện cho khách, nhưng mỗi cái nằm nguyên văn trong gói Zalo (~660 cái, ~21 KB). Bản build bỏ mọi `data-testid` tĩnh
+ * `data-testid` chỉ để kiểm thử và không hiện cho khách, nhưng mỗi cái nằm nguyên văn trong gói Zalo (~660 cái, ~21 KB; bản build chỉ bỏ được số không ai tham chiếu). Bản build bỏ mọi `data-testid` tĩnh
  * mà không nơi nào ngoài chính thuộc tính đó nhắc tới giá trị. Chỉ các spec chạy trên bản build mới tính là nơi nhắc (`pre-submit-*.miniapp.spec.ts`,
  * `pre-submit-mini-www.smoke.spec.ts`, `support/` của e2e), cùng `scripts/` và mã đọc thuộc tính bằng chuỗi; các spec pw-mini còn lại chạy trên Vite dev,
  * nơi mọi `data-testid` còn nguyên. Giá trị nào có nơi nhắc, hoặc bắt đầu bằng tiền tố mà spec ghép giá trị sau nó, vẫn giữ nguyên. Giá trị động (`data-testid={...}`) không đụng tới. Dev và vitest không chạy bước này (`apply: 'build'`).
@@ -39,23 +39,31 @@ export function collectReferenceText(repoRoot: string): string {
   return parts.join('\n');
 }
 
-/** Tiền tố mà spec ghép giá trị sau nó (`row-${id}`, `[data-testid^="row-"]`): mọi id bắt đầu bằng tiền tố đó phải giữ. */
-function referencedPrefixes(referenceText: string): string[] {
-  const out = new Set<string>();
-  for (const m of referenceText.matchAll(/([A-Za-z0-9_.:-]+)\$\{/g)) out.add(m[1] as string);
-  for (const m of referenceText.matchAll(/data-testid[\^*]=["']?([A-Za-z0-9_.:-]+)/g)) out.add(m[1] as string);
-  return [...out];
+/** Mẫu mà spec ghép quanh giá trị: tiền tố (`row-${id}`, `^=`), hậu tố (`$=`), chứa (`*=`). Id khớp một mẫu thì giữ. Tiền tố ngắn dưới 4 ký tự là nhiễu (`s${`, `c${`) nên bỏ. */
+interface Patterns { prefixes: string[]; suffixes: string[]; contains: string[] }
+
+function referencedPatterns(referenceText: string): Patterns {
+  const prefixes = new Set<string>();
+  const suffixes = new Set<string>();
+  const contains = new Set<string>();
+  for (const m of referenceText.matchAll(/([A-Za-z0-9_.:-]{4,})\$\{/g)) prefixes.add(m[1] as string);
+  for (const m of referenceText.matchAll(/data-testid\^=["']?([A-Za-z0-9_.:-]+)/g)) prefixes.add(m[1] as string);
+  for (const m of referenceText.matchAll(/data-testid\$=["']?([A-Za-z0-9_.:-]+)/g)) suffixes.add(m[1] as string);
+  for (const m of referenceText.matchAll(/data-testid\*=["']?([A-Za-z0-9_.:-]+)/g)) contains.add(m[1] as string);
+  return { prefixes: [...prefixes], suffixes: [...suffixes], contains: [...contains] };
 }
 
-const prefixKey = new Map<string, string[]>();
+const patternCache = new Map<string, Patterns>();
 
 export function stripUnreferencedTestIds(code: string, referenceText: string): string {
-  let prefixes = prefixKey.get(referenceText);
-  if (!prefixes) {
-    prefixes = referencedPrefixes(referenceText);
-    prefixKey.set(referenceText, prefixes);
+  let pat = patternCache.get(referenceText);
+  if (!pat) {
+    pat = referencedPatterns(referenceText);
+    patternCache.set(referenceText, pat);
   }
-  const keep = (id: string) => referenceText.includes(id) || prefixes.some((p) => id.startsWith(p));
+  const { prefixes, suffixes, contains } = pat;
+  const keep = (id: string) =>
+    referenceText.includes(id) || prefixes.some((p) => id.startsWith(p)) || suffixes.some((x) => id.endsWith(x)) || contains.some((c) => id.includes(c));
   return code.replace(ATTR, (all, a: string | undefined, b: string | undefined) => (keep((a ?? b) as string) ? all : ''));
 }
 
