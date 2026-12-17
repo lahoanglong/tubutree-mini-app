@@ -1190,13 +1190,13 @@ describe('maskPayoutBankInfo — chủ mới không thấy đủ số tài kho�
   const { maskPayoutBankInfo } = jest.requireActual('./merchant-fulfilment.service') as typeof import('./merchant-fulfilment.service');
   const p = (accountNo: unknown) => ({ id: 'p1', bankInfo: { bankName: 'VCB', accountNo, accountName: 'A' } });
   it('số trên phiếu khác số hiện tại của gian hàng: che, chỉ còn 4 số cuối', () => {
-    expect(maskPayoutBankInfo(p('0011223344'), '9988776655').bankInfo).toEqual({ bankName: 'VCB', accountNo: '••••••3344', accountName: 'A' });
+    expect(maskPayoutBankInfo(p('0011223344'), '9988776655').bankInfo).toEqual({ bankName: null, accountNo: '••••••3344', accountName: null });
   });
   it('trùng số hiện tại: giữ nguyên (tài khoản của chính gian hàng)', () => {
     expect(maskPayoutBankInfo(p('0011223344'), '0011223344').bankInfo).toEqual({ bankName: 'VCB', accountNo: '0011223344', accountName: 'A' });
   });
   it('gian hàng chưa có số hiện tại (đã gỡ): che hết phiếu có số; phiếu không có số hay không có bankInfo: giữ nguyên', () => {
-    expect(maskPayoutBankInfo(p('0011223344'), null).bankInfo).toMatchObject({ accountNo: '••••••3344' });
+    expect(maskPayoutBankInfo(p('0011223344'), null).bankInfo).toEqual({ bankName: null, accountNo: '••••••3344', accountName: null });
     expect(maskPayoutBankInfo(p('123'), 'x').bankInfo).toMatchObject({ accountNo: '••••' });
     expect(maskPayoutBankInfo(p(null), 'x').bankInfo).toEqual({ bankName: 'VCB', accountNo: null, accountName: 'A' });
     expect(maskPayoutBankInfo({ id: 'p2' } as { id: string; bankInfo?: unknown }, 'x')).toEqual({ id: 'p2' });

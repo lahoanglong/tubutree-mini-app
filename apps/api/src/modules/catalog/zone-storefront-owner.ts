@@ -38,7 +38,7 @@ export function zoneOwnerProblem(ref: ZoneStorefrontRef, state: ZoneOwnerState):
     case 'ok':
       return null;
     case 'no_owner':
-      return `${who} chưa có chủ nên khách không thêm được món nào vào giỏ. Gán một tài khoản Đại lý, Cộng tác viên hoặc Quản trị làm chủ gian hàng trước khi bật khu.`;
+      return `${who} chưa có chủ nên khách không thêm được món nào vào giỏ. Gán một tài khoản Đại lý hoặc Quản trị làm chủ gian hàng trước khi bật khu.`;
     case 'owner_blocked':
       return `${who} có chủ đang bị khoá nên khách không thêm được món nào vào giỏ. Mở khoá chủ gian hàng hoặc gán chủ khác trước khi bật khu.`;
     case 'owner_role':
