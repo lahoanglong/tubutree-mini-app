@@ -40,7 +40,7 @@ E2E_API_PORT=$FA E2E_WEB_PORT=$FW E2E_MINIAPP_PORT=$FM \
   E2E_W176_FLAGS_ON=1 E2E_ZONES_ON=1 E2E_BOX_ON=1 E2E_W208_FLAGS_ON=1 \
   NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=e2e NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET=e2e \
   PLAYWRIGHT_JSON_OUTPUT_NAME="$OUT/flags.json" \
-  bash "$E2E_DIR/scripts/web-gate.sh" tests/w176-flags-on.web.spec.ts tests/w213-migrated-features.web.spec.ts tests/zones-real-api.web.spec.ts tests/box-real-api.web.spec.ts \
+  bash "$E2E_DIR/scripts/web-gate.sh" tests/w176-flags-on.web.spec.ts tests/w213-migrated-features.web.spec.ts tests/zones-real-api.web.spec.ts tests/zones-geofence-129.web.spec.ts tests/box-real-api.web.spec.ts \
     tests/review-feedback-api.web.spec.ts tests/review-upload-signed.web.spec.ts tests/review-video-submit.web.spec.ts tests/meta-pixel-events.web.spec.ts \
     tests/web-guest-checkout.web.spec.ts tests/pre-submit-order-code.web.spec.ts "${PROJECTS[@]}" --workers=1 --retries=0 --reporter=line,json || RC=1
 
