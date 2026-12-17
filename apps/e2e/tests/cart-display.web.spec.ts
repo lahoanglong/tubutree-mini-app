@@ -51,7 +51,7 @@ test.describe('Giỏ web: Tiết kiệm (P2 #12)', () => {
       await openCart(page, api, { lines: 3, reached: true, combo: 6_000, deals: true }, size);
 
       const saving = visible(page, 'cart-saving');
-      await expect(saving).toHaveText('Tiết kiệm 54k');
+      await expect(saving).toHaveText(name === '375px' ? 'Tiết kiệm 54k' : 'Tiết kiệm 54.000đ');
       // Giá đang bán là <span>; cùng số còn nằm ở ô "thành tiền" (div, chỉ từ md) nên chọn theo thẻ span.
       const dealPrice = page.getByTestId('cart-line').first().locator('span', { hasText: /^33\.000đ$/ }).first();
       const [savingColor, priceColor] = await Promise.all([
