@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GiftTrialSummaryDTO } from '@tubutree/shared-types';
-import { giftTrialPlaceField, giftTrialRowView, giftTrialSheetView, isGiftTrialError } from './gift-trial';
+import { giftTrialCardView, giftTrialPlaceField, giftTrialRowView, giftTrialSheetView, isGiftTrialError } from './gift-trial';
 
 const option = (variationId: string, minOrder: number, unlocked: boolean, extra: Partial<GiftTrialSummaryDTO['options'][number]> = {}) => ({
   variationId,
@@ -100,5 +100,29 @@ describe('isGiftTrialError', () => {
     expect(isGiftTrialError({ code: 'GIFT_TRIAL_UNAVAILABLE' })).toBe(true);
     expect(isGiftTrialError({ code: 'TOTAL_CHANGED' })).toBe(false);
     expect(isGiftTrialError(null)).toBe(false);
+  });
+});
+
+describe('giftTrialCardView', () => {
+  it('quà đang đi cùng đơn thành thẻ: ảnh, nhãn, giá gốc, SL x1, nút Đổi quà, mốc kế', () => {
+    const v = giftTrialCardView(summary({ options: [option('small', 299_000, true, { listPrice: 45_000 }), option('big', 499_000, false)] }));
+    expect(v).toMatchObject({
+      name: 'Khăn giấy tre small · Gói bỏ túi',
+      thumbnail: 'https://img/small.webp',
+      listPrice: 45_000,
+      badge: 'Quà tặng',
+      qty: 'x1',
+      action: 'Đổi quà',
+    });
+    expect(v?.sub).toContain('179.000đ');
+  });
+  it('máy chủ không gửi giá hoặc giá 0 thì listPrice null', () => {
+    expect(giftTrialCardView(summary())?.listPrice).toBeNull();
+    expect(giftTrialCardView(summary({ options: [option('small', 299_000, true, { listPrice: 0 })] }))?.listPrice).toBeNull();
+  });
+  it('đã từ chối, chưa đủ mốc, không có khối quà thì không có thẻ', () => {
+    expect(giftTrialCardView(summary({ declined: true }))).toBeNull();
+    expect(giftTrialCardView(summary({ options: [option('small', 299_000, false)], selectedVariationId: null }))).toBeNull();
+    expect(giftTrialCardView(null)).toBeNull();
   });
 });

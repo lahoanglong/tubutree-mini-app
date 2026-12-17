@@ -42,7 +42,7 @@ describe('GiftTrialRow (Mini)', () => {
   it('đổi quà trong tấm: chọn "Không nhận quà" gọi onChoose(null); quà chưa mở không chọn được', () => {
     const onChoose = vi.fn();
     render(<GiftTrialRow summary={summary()} showLocked={false} onChoose={onChoose} />);
-    expect(screen.getByTestId('gift-trial-row').textContent).toContain('Quà 0đ: Khăn giấy tre nho · Gói bỏ túi');
+    expect(screen.getByTestId('gift-trial-row').textContent).toContain('Khăn giấy tre nho · Gói bỏ túi');
     fireEvent.click(screen.getByTestId('gift-trial-change'));
     const rows = screen.getAllByTestId('gift-trial-option');
     expect(rows.map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
@@ -56,5 +56,18 @@ describe('GiftTrialRow (Mini)', () => {
   it('đang lưu thì nút Đổi khoá', () => {
     render(<GiftTrialRow summary={summary()} showLocked={false} busy onChoose={() => {}} />);
     expect((screen.getByTestId('gift-trial-change') as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('GiftTrialRow thẻ quà (Mini)', () => {
+  it('quà đang đi cùng đơn là thẻ: badge Quà tặng, tên, giá gốc gạch → 0đ, x1, nút Đổi quà', () => {
+    const s = summary();
+    s.options[0] = { ...s.options[0]!, listPrice: 45_000 };
+    render(<GiftTrialRow summary={s} showLocked={false} onChoose={() => {}} />);
+    const row = screen.getByTestId('gift-trial-row');
+    expect(row.textContent).toContain('Quà tặng');
+    expect(row.textContent).toContain('45.000đ');
+    expect(row.textContent).toContain('x1');
+    expect(screen.getByTestId('gift-trial-change').textContent).toBe('Đổi quà');
   });
 });
