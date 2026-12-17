@@ -1054,15 +1054,32 @@ describe('CouponBox — tự áp mã giảm nhiều nhất ở thanh toán', () 
     { code: 'BIG', eligible: false, reason: 'Cần đơn tối thiểu', discount: 999000 },
   ];
   /** Giỏ sống trong bộ nhớ đệm như ở trang thanh toán: áp/gỡ mã ghi vào đó và CouponBox đọc lại `currentCode`. */
-  function Harness({ initial = null, autoApply = true, uid = 'u1', source = null }: { initial?: string | null; autoApply?: boolean; uid?: string; source?: string | null }) {
+  type HarnessProps = { initial?: string | null; autoApply?: boolean; uid?: string; source?: string | null; discount?: number; settled?: boolean; fee?: number | null };
+  function Harness({ initial = null, autoApply = true, uid = 'u1', source = null, discount = 0, settled = false, fee = null }: HarnessProps) {
     const q = useQuery({ queryKey: cartKey(), queryFn: () => null, enabled: false, initialData: { couponCode: initial } as { couponCode: string | null } });
-    return <CouponBox currentCode={q.data?.couponCode ?? null} currentSource={source} subtotal={300000} preview={{ addressId: 'a1' }} autoApply={autoApply} memoryUserId={uid} />;
+    return (
+      <CouponBox currentCode={q.data?.couponCode ?? null} currentSource={source} subtotal={300000} shippingFee={fee} preview={{ addressId: 'a1' }} autoApply={autoApply} memoryUserId={uid} appliedDiscount={discount} quoteSettled={settled} />
+    );
   }
-  const mountHarness = async (props: { initial?: string | null; autoApply?: boolean; uid?: string; source?: string | null } = {}) => {
+  const mountHarness = async (props: HarnessProps = {}) => {
     const r = render(<Harness {...props} />);
     mounted.push(r);
     await flush(10);
     return r.container;
+  };
+  /** Như `mountHarness` nhưng giữ được QueryClient để vẽ lại cùng hộp với báo giá mới (giỏ đổi, mã vẫn giữ). */
+  const mountLive = async (props: HarnessProps = {}) => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const r = render(<Harness {...props} />, qc);
+    mounted.push(r);
+    await flush(10);
+    return {
+      box: r.container,
+      quote: async (next: HarnessProps) => {
+        act(() => r.root.render(<QueryClientProvider client={qc}><Harness {...props} {...next} /></QueryClientProvider>));
+        await flush(4);
+      },
+    };
   };
   const label = (box: HTMLElement) => box.querySelector('[data-testid="coupon-auto-label"]');
   const remove = (box: HTMLElement) => box.querySelector<HTMLButtonElement>('[data-testid="coupon-auto-remove"]');
@@ -1109,7 +1126,7 @@ describe('CouponBox — tự áp mã giảm nhiều nhất ở thanh toán', () 
   });
 
   it('giỏ chưa có mã → áp mã tiết kiệm nhiều nhất, hiện "Đã tự áp" và nút Gỡ', async () => {
-    const box = await mountHarness();
+    const box = await mountHarness({ discount: 43_800, settled: true });
     expect(state.applied).toEqual(['GIAM30']);
     expect(label(box)!.textContent).toBe('Tốt nhất trong 2 mã, tiết kiệm 43.800đ');
     expect(remove(box)!.textContent).toBe('Gỡ');
@@ -1233,9 +1250,63 @@ describe('CouponBox — tự áp mã giảm nhiều nhất ở thanh toán', () 
     await mountHarness();
     mounted.pop()!.unmount();
     state.applied = [];
-    const box = await mountHarness({ initial: 'GIAM30' });
+    const box = await mountHarness({ initial: 'GIAM30', discount: 43_800, settled: true });
     expect(label(box)!.textContent).toBe('Tốt nhất trong 2 mã, tiết kiệm 43.800đ');
     expect(state.applied).toEqual([]);
+  });
+
+  describe('số tiết kiệm của dòng mã tự áp theo báo giá HIỆN TẠI', () => {
+    const NO_NUMBER = 'Tubu đã tự áp mã tốt nhất';
+
+    it('bớt món: báo giá giảm từ 50.000 xuống 20.000 → dòng ghi 20.000đ, không còn 50.000đ', async () => {
+      const live = await mountLive({ discount: 50_000, settled: true });
+      expect(label(live.box)!.textContent).toBe('Tốt nhất trong 2 mã, tiết kiệm 50.000đ');
+      await live.quote({ discount: 20_000, settled: true });
+      expect(label(live.box)!.textContent).toBe('Tốt nhất trong 2 mã, tiết kiệm 20.000đ');
+      expect(label(live.box)!.textContent).not.toContain('50.000');
+      expect(state.applied).toEqual(['GIAM30']);
+    });
+
+    it('thêm món: số tăng theo báo giá', async () => {
+      const live = await mountLive({ discount: 20_000, settled: true });
+      await live.quote({ discount: 65_000, settled: true });
+      expect(label(live.box)!.textContent).toBe('Tốt nhất trong 2 mã, tiết kiệm 65.000đ');
+    });
+
+    it('báo giá đang tính lại (hoặc chưa về) → không ghi số, bỏ luôn "Tốt nhất trong n mã"; về xong ghi lại số mới', async () => {
+      const live = await mountLive({ discount: 50_000, settled: true });
+      await live.quote({ discount: 50_000, settled: false });
+      expect(label(live.box)!.textContent).toBe(NO_NUMBER);
+      await live.quote({ discount: 20_000, settled: true });
+      expect(label(live.box)!.textContent).toBe('Tốt nhất trong 2 mã, tiết kiệm 20.000đ');
+      const cold = await mountLive({ uid: 'u2', discount: 0, settled: false });
+      expect(label(cold.box)!.textContent).toBe(NO_NUMBER);
+    });
+
+    it('báo giá về mà mã giảm 0đ → không ghi số', async () => {
+      const live = await mountLive({ discount: 50_000, settled: true });
+      await live.quote({ discount: 0, settled: true });
+      expect(label(live.box)!.textContent).toBe(NO_NUMBER);
+    });
+
+    it('mã freeship: báo giá không có số giảm riêng cho phí giao nên không ghi số, dù phí giao đổi hay về 0đ', async () => {
+      state.previews.mockResolvedValue([
+        { code: 'GIAM30', eligible: true, discount: 10_000 },
+        { code: 'FS', eligible: true, discount: 0, freeshipSaving: 19_000 },
+      ]);
+      const live = await mountLive({ discount: 0, settled: true, fee: 30_000 });
+      expect(state.applied).toEqual(['FS']);
+      expect(label(live.box)!.textContent).toBe(NO_NUMBER);
+      await live.quote({ discount: 0, settled: true, fee: 15_000 });
+      expect(label(live.box)!.textContent).toBe(NO_NUMBER);
+      await live.quote({ discount: 0, settled: true, fee: 0 });
+      expect(label(live.box)!.textContent).toBe(NO_NUMBER);
+    });
+
+    it('mã khách tự nhập (không do Tubu tự áp) không có dòng này, dù báo giá có số giảm', async () => {
+      const box = await mountHarness({ initial: 'GIAM30', autoApply: false, discount: 43_800, settled: true });
+      expect(label(box)).toBeNull();
+    });
   });
 
   it('gỡ bằng nút "Bỏ chọn" trong bảng rồi chọn lại đúng mã đó bằng tay → không còn nhãn', async () => {

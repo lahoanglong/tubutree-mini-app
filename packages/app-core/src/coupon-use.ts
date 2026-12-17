@@ -118,10 +118,14 @@ export function explainBestCoupon(
   return best ? { code: best.code, saving: saving(best), beaten: candidates.length - 1 } : null;
 }
 
-/** Chữ giải thích dưới dòng mã đã tự áp; không có số (mã tự áp từ nguồn khác, phiên cũ) thì giữ câu chung. */
-export function couponAutoLabel(why: Pick<BestCouponWhy, 'saving' | 'beaten'> | null | undefined): string {
-  if (!why || !(why.saving > 0)) return couponAutoCopy.applied;
-  return fillCopy(why.beaten > 0 ? 'coupon.autoSavedMore' : 'coupon.autoSaved', { x: vnd(why.saving), n: why.beaten + 1 });
+/**
+ * Chữ dưới dòng mã đã tự áp. `saving` là số mã đang giảm THẬT trên báo giá hiện tại (không phải số lúc tự áp: giỏ đổi thì số đổi).
+ * Chưa chắc số (báo giá chưa về, đang tính lại, lỗi, 0đ; mã freeship không có số trên báo giá) thì không ghi số, chỉ nói đã tự áp mã
+ * tốt nhất. `beaten` (số mã bị vượt lúc tự áp) chỉ đi kèm một con số đúng.
+ */
+export function couponAutoLabel(saving: number | null | undefined, beaten = 0): string {
+  if (typeof saving !== 'number' || !Number.isFinite(saving) || !(saving > 0)) return couponAutoCopy.applied;
+  return fillCopy(beaten > 0 ? 'coupon.autoSavedMore' : 'coupon.autoSaved', { x: vnd(saving), n: beaten + 1 });
 }
 
 type MemoryStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -156,20 +160,19 @@ export function autoCouponMemory(storage: MemoryStorage | null | undefined, user
     applied: () => read(appliedKey),
     /** Khách đã gỡ hoặc đổi mã tự áp: không tự áp nữa trong phiên này. */
     off: () => read(offKey) === '1',
-    markApplied: (code: string, why?: Pick<BestCouponWhy, 'saving' | 'beaten'> | null) => {
+    markApplied: (code: string, beaten = 0) => {
       write(appliedKey, code.toUpperCase());
-      write(whyKey, why && why.saving > 0 ? JSON.stringify({ code: code.toUpperCase(), saving: why.saving, beaten: why.beaten }) : null);
+      write(whyKey, beaten > 0 ? JSON.stringify({ code: code.toUpperCase(), beaten }) : null);
     },
-    /** Số tiết kiệm và số mã bị vượt lúc tự áp, chỉ khi còn khớp mã đang được nhớ là tự áp; xem trước biến mất sau khi áp nên phải nhớ lại. */
-    why: (): Pick<BestCouponWhy, 'saving' | 'beaten'> | null => {
+    /** Số mã bị vượt lúc tự áp (0 nếu không nhớ), chỉ khi còn khớp mã đang được nhớ là tự áp; xem trước biến mất sau khi áp nên phải nhớ lại. Số tiền thì lấy từ báo giá hiện tại, không nhớ. */
+    beaten: (): number => {
       const raw = read(whyKey);
-      if (!raw) return null;
+      if (!raw) return 0;
       try {
-        const v = JSON.parse(raw) as Partial<BestCouponWhy>;
-        if (v.code !== read(appliedKey) || typeof v.saving !== 'number' || !(v.saving > 0)) return null;
-        return { saving: v.saving, beaten: typeof v.beaten === 'number' && v.beaten > 0 ? v.beaten : 0 };
+        const v = JSON.parse(raw) as { code?: unknown; beaten?: unknown };
+        return v.code === read(appliedKey) && typeof v.beaten === 'number' && v.beaten > 0 ? v.beaten : 0;
       } catch {
-        return null;
+        return 0;
       }
     },
     /** Khách gỡ hoặc đổi mã: quên mã đã tự áp và không tự áp lại. */

@@ -109,6 +109,7 @@ export function CouponBox({
   actionLabel = 'Chọn mã',
   band = false,
   appliedDiscount = 0,
+  quoteSettled = false,
   autoApply = false,
   memoryUserId,
   sheet = false,
@@ -152,6 +153,8 @@ export function CouponBox({
   band?: boolean;
   /** Số đã giảm bởi mã đang áp; thẻ điện thoại ghi cạnh chip mã như Mini App. */
   appliedDiscount?: number;
+  /** Báo giá của lần đặt đang xem đã về và không đang tính lại: chỉ khi đó `appliedDiscount` mới được ghi thành số ở dòng mã tự áp. */
+  quoteSettled?: boolean;
   /**
    * Thanh toán: tự áp mã giảm nhiều nhất khách đang có, một lần cho mỗi lượt mở màn (khách gỡ rồi thì không áp lại). Chỉ bật
    * khi địa chỉ đã chốt để số xem trước có cả phí giao được miễn. Lỗi thì im lặng.
@@ -236,7 +239,7 @@ export function CouponBox({
 
   const memory = useMemo(() => autoCouponMemory(browserSession(), memoryUserId), [memoryUserId]);
   const [autoCode, setAutoCode] = useState<string | null>(() => memory.applied());
-  const [autoWhy, setAutoWhy] = useState(() => memory.why());
+  const [autoBeaten, setAutoBeaten] = useState(() => memory.beaten());
   const autoSettled = useRef(memory.off());
   // Thay mã TỰ ÁP của giá thành viên bằng mã tốt hơn hẳn: đúng một lần mỗi lần dựng hộp mã (không đổi qua đổi lại).
   const replaceSettled = useRef(false);
@@ -244,7 +247,7 @@ export function CouponBox({
   useEffect(() => {
     autoSettled.current = memory.off();
     setAutoCode(memory.applied());
-    setAutoWhy(memory.why());
+    setAutoBeaten(memory.beaten());
   }, [memory]);
   // Mã trên giỏ khác mã đã tự áp (khách đổi hoặc gỡ ở đâu đó): quên mã tự áp và không tự áp nữa.
   useEffect(() => {
@@ -254,13 +257,13 @@ export function CouponBox({
       if (stored && stored !== currentCode.toUpperCase()) {
         memory.markOff();
         setAutoCode(null);
-        setAutoWhy(null);
+        setAutoBeaten(0);
       }
     } else if (stored) {
       memory.markOff();
       autoSettled.current = true;
       setAutoCode(null);
-      setAutoWhy(null);
+      setAutoBeaten(0);
     }
   }, [currentCode, memory]);
   const cartWrite = useCartWrite();
@@ -324,7 +327,7 @@ export function CouponBox({
       showApplyWarning(null);
       memory.markOff();
       setAutoCode(null);
-      setAutoWhy(null);
+      setAutoBeaten(0);
       return afterChange(cart, cmd);
     },
     onError: (e, _vars, cmd) => {
@@ -340,9 +343,9 @@ export function CouponBox({
     mutationFn: (best: { code: string; saving: number; beaten: number }) => applyCoupon(best.code, true),
     onMutate: () => cartWrite.begin(),
     onSuccess: (cart, best, cmd) => {
-      memory.markApplied(best.code, best);
+      memory.markApplied(best.code, best.beaten);
       setAutoCode(best.code.toUpperCase());
-      setAutoWhy(memory.why());
+      setAutoBeaten(memory.beaten());
       return afterChange(cart, cmd);
     },
     onError: (e, _code, cmd) => {
@@ -694,7 +697,7 @@ export function CouponBox({
       {isAuto && (
         <div className="mt-1 flex items-center justify-between max-md:pl-[46px]">
           <span data-testid="coupon-auto-label" className="text-caption text-success-fg">
-            {couponAutoLabel(autoWhy)}
+            {couponAutoLabel(quoteSettled ? appliedDiscount : null, autoBeaten)}
           </span>
           <button
             type="button"

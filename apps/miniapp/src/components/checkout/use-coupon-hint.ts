@@ -81,20 +81,20 @@ export function useCheckoutCoupon(opts: {
   previewParams: CouponPreviewRequest | undefined;
   previewKey: string;
   onChanged: () => void;
-}): { hint: CouponHint | null; autoCode: string | null; autoWhy: Pick<BestCouponWhy, 'saving' | 'beaten'> | null; busy: boolean; remove: () => void; removing: boolean; forget: () => void } {
+}): { hint: CouponHint | null; autoCode: string | null; autoBeaten: number; busy: boolean; remove: () => void; removing: boolean; forget: () => void } {
   const { enabled, currentCode, onChanged, userId, cartLoaded } = opts;
   const queryClient = useQueryClient();
   const { openSnackbar } = useSnackbar();
   const memory = useMemo(() => autoCouponMemory(browserSession(), userId), [userId]);
   const settled = useRef(memory.off());
   const [applied, setApplied] = useState<string | null>(() => memory.applied());
-  const [why, setWhy] = useState(() => memory.why());
+  const [beaten, setBeaten] = useState(() => memory.beaten());
 
   // Mở nguội thẳng vào màn này thì `userId` về sau lần dựng đầu (hoặc khách đổi tài khoản): đọc lại trí nhớ của khách đó.
   useEffect(() => {
     settled.current = memory.off();
     setApplied(memory.applied());
-    setWhy(memory.why());
+    setBeaten(memory.beaten());
   }, [memory]);
 
   useEffect(() => {
@@ -105,13 +105,13 @@ export function useCheckoutCoupon(opts: {
       if (stored && stored !== currentCode.toUpperCase()) {
         memory.markOff();
         setApplied(null);
-        setWhy(null);
+        setBeaten(0);
       }
     } else if (stored) {
       memory.markOff();
       settled.current = true;
       setApplied(null);
-      setWhy(null);
+      setBeaten(0);
     }
   }, [cartLoaded, currentCode, memory]);
 
@@ -120,9 +120,9 @@ export function useCheckoutCoupon(opts: {
   const applyMut = useMutation({
     mutationFn: (best: BestCouponWhy) => applyCoupon(best.code),
     onSuccess: (cart, best) => {
-      memory.markApplied(best.code, best);
+      memory.markApplied(best.code, best.beaten);
       setApplied(best.code.toUpperCase());
-      setWhy(memory.why());
+      setBeaten(memory.beaten());
       queryClient.setQueryData(cartKey(), cart);
       void queryClient.invalidateQueries({ queryKey: ['quote'] });
       onChanged();
@@ -135,7 +135,7 @@ export function useCheckoutCoupon(opts: {
     onSuccess: (cart) => {
       memory.markOff();
       setApplied(null);
-      setWhy(null);
+      setBeaten(0);
       queryClient.setQueryData(cartKey(), cart);
       void queryClient.invalidateQueries({ queryKey: ['quote'] });
       onChanged();
@@ -157,7 +157,7 @@ export function useCheckoutCoupon(opts: {
   return {
     hint: data ? couponHint(data.previews) : null,
     autoCode: isAuto ? applied : null,
-    autoWhy: isAuto ? why : null,
+    autoBeaten: isAuto ? beaten : 0,
     busy: applyMut.isPending || removeMut.isPending,
     remove: () => removeMut.mutate(),
     removing: removeMut.isPending,

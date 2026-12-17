@@ -40,9 +40,14 @@ const state = vi.hoisted(() => ({
   previewData: [] as unknown[],
   /** Giỏ có thêm một dòng thứ hai (để thanh toán một phần). */
   twoItems: false,
+  /** Giữ riêng báo giá có mã (sau khi áp) để quan sát lúc báo giá đang tính lại. */
+  quoteGate: null as Promise<void> | null,
+  /** Mức giảm của mã trong báo giá, khác số lúc xem trước (giỏ đã đổi sau khi tự áp). */
+  quoteDiscount: null as number | null,
 }));
 const SUBTOTAL = 300000;
 const discountOf = () => (state.couponCode && !state.couponNotice ? 90000 : 0);
+const quoteDiscountOf = () => (state.couponCode && !state.couponNotice && state.quoteDiscount != null ? state.quoteDiscount : discountOf());
 const cartNow = () => ({
   items: [
     { id: 'i1', variationId: 'v1', productName: 'Dầu gội bồ kết', variationName: '500ml', slug: 'dau-goi', thumbnail: null, unitPrice: 150000, quantity: 2, stock: 5, total: SUBTOTAL },
@@ -88,6 +93,7 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
     state.quoteCalls += 1;
     if (state.quoteError) throw state.quoteError;
     if (state.couponCode) await state.gate;
+    if (state.couponCode) await state.quoteGate;
     if (state.zeroQuote) {
       return {
         subtotal: SUBTOTAL, discount: 0, pointsUsed: 300, pointsUsedConverted: 300, pointsDiscount: SUBTOTAL, shippingFee: 0,
@@ -95,8 +101,8 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
       };
     }
     return {
-      subtotal: SUBTOTAL, discount: discountOf(), couponNotice: state.couponNotice, couponShortfall: state.couponShortfall, pointsUsed: 0, pointsDiscount: 0, shippingFee: 30000,
-      total: SUBTOTAL - discountOf() + 30000, pointsEarned: 0, pointsBalance: 0, redeemablePoints: 0,
+      subtotal: SUBTOTAL, discount: quoteDiscountOf(), couponNotice: state.couponNotice, couponShortfall: state.couponShortfall, pointsUsed: 0, pointsDiscount: 0, shippingFee: 30000,
+      total: SUBTOTAL - quoteDiscountOf() + 30000, pointsEarned: 0, pointsBalance: 0, redeemablePoints: 0,
     };
   },
   placeOrder: async (body: Record<string, unknown>) => {
@@ -149,6 +155,8 @@ beforeEach(() => {
   state.previewCalls = [];
   state.previewData = [];
   state.twoItems = false;
+  state.quoteGate = null;
+  state.quoteDiscount = null;
   sessionStorage.clear();
 });
 afterEach(() => {
@@ -392,6 +400,20 @@ describe('/thanh-toan — tự áp mã giảm nhiều nhất', () => {
     await flush(8);
     expect(state.removed).toBe(1);
     expect(container.querySelector('[data-testid="coupon-auto-label"]')).toBeNull();
+  });
+
+  it('báo giá có mã đang tính lại → dòng chỉ ghi "mã tốt nhất", về xong ghi số của báo giá (không phải số lúc xem trước)', async () => {
+    let release!: () => void;
+    state.quoteGate = new Promise<void>((r) => (release = r));
+    state.quoteDiscount = 40000;
+    const { container } = await mount();
+    await settle();
+    await flush(6);
+    expect(state.applied).toEqual(['WELCOME30']);
+    expect(container.querySelector('[data-testid="coupon-auto-label"]')?.textContent).toBe('Tubu đã tự áp mã tốt nhất');
+    release();
+    await flush(8);
+    expect(container.querySelector('[data-testid="coupon-auto-label"]')?.textContent).toBe('Mã tốt nhất, tiết kiệm 40.000đ');
   });
 
   it('"Mua ngay" khi giỏ chỉ có đúng món đó (có itemIds) → không tự áp mã', async () => {
