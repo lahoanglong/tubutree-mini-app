@@ -5,7 +5,6 @@ import { fetchHolidayLanding, type HolidayLanding } from '@tubutree/app-core/api
 import { fetchProducts, type ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { getPublicConfig } from '@tubutree/app-core/api/config';
 import { FLOWER_OCCASIONS, FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
-import { FOOD_GROUPS } from '@tubutree/app-core/zone-filters';
 import { PRIORITY_CARDS, ProductCard } from '@/components/mini/product-card';
 import { ApiUnavailableError, getFoodZonePage } from '@/lib/api';
 import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
@@ -23,7 +22,7 @@ const PATH = '/mua-le';
 const SECTION_LIMIT = 8;
 /** Thẻ dịp Noel của khu hoa (nhân viên gắn hàng loạt trong admin, hoặc importer gắn theo tên): sản phẩm có thẻ này mới lên khối hoa thông. */
 const PINE_TAG = FLOWER_OCCASIONS.find((o) => o.key === 'noel')!.tag;
-const PARTY_TAG = FOOD_GROUPS.find((g) => g.key === 'bua-an-gia-dinh')!.tag;
+const PARTY_TAG = 'nhom-bua-an-gia-dinh';
 
 /**
  * Trang landing mùa lễ (r73), mặc định TẮT: cờ `campaign.holiday_landing_enabled` chưa bật thì trang là 404 và không có trong sitemap.
@@ -77,8 +76,8 @@ export default async function HolidayPage() {
   const http = createServerHttp({ revalidate });
   const [config, foodZone] = await Promise.all([getPublicConfig(http).catch(() => undefined), getFoodZonePage()]);
   const [pine, party] = await Promise.all([
-    config?.flowerZoneEnabled === true ? productsOf({ storefront: FLOWER_STOREFRONT_SLUG, q: PINE_TAG, inStock: 'true' }) : [],
-    foodZone ? productsOf({ storefront: foodZone.slug, q: PARTY_TAG }) : [],
+    config?.flowerZoneEnabled === true ? productsOf({ storefront: FLOWER_STOREFRONT_SLUG, tags: PINE_TAG, inStock: 'true' }) : [],
+    foodZone ? productsOf({ storefront: foodZone.slug, tags: PARTY_TAG }) : [],
   ]);
   const wheel = holiday.wheelEnabled === true;
   const fetchedAt = Date.now();

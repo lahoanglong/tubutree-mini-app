@@ -120,7 +120,7 @@ describe('/mua-le khi cờ bật', () => {
   it('kệ hoa lọc theo đúng thẻ dip-noel của khu hoa', async () => {
     api(ON, { products: { 'la-vie-est-belle': [card('thong-1')], 'an-ngon': [] } });
     renderToStaticMarkup(await HolidayPage());
-    expect(mocks.get).toHaveBeenCalledWith('/products', expect.objectContaining({ query: expect.objectContaining({ storefront: 'la-vie-est-belle', q: 'dip-noel', inStock: 'true' }) }));
+    expect(mocks.get).toHaveBeenCalledWith('/products', expect.objectContaining({ query: expect.objectContaining({ storefront: 'la-vie-est-belle', tags: 'dip-noel', inStock: 'true' }) }));
   });
 
   it('không có mã giảm giá thì không đếm ngược "ưu đãi kết thúc"', async () => {

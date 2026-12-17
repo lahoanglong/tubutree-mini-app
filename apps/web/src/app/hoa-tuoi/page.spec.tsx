@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
+import { flowerFilterQuery } from '@tubutree/app-core/zone-filters';
 import { render as renderInto, type Rendered } from '@/test-utils/dom';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), notFound: vi.fn(() => { throw new Error('NEXT_NOT_FOUND'); }) }));
@@ -63,7 +64,7 @@ describe('/hoa-tuoi', () => {
     serve(522);
     const el = await FlowerZonePage({});
     expect(productCalls()[0]).toEqual({ storefront: 'la-vie-est-belle', limit: 100, page: 1 });
-    expect(productCalls()).toHaveLength(6);
+    expect(productCalls().filter((c) => (c as { limit?: number }).limit === 100)).toHaveLength(6);
     expect(propsOf(el).products).toHaveLength(24);
   });
 
@@ -91,9 +92,9 @@ describe('/hoa-tuoi', () => {
 describe('/hoa-tuoi: chip dịp chỉ hiện khi có món đang bán gắn thẻ', () => {
   const chips = (container: HTMLElement) => [...container.querySelectorAll('[aria-label="Dịp tặng"] a')].map((a) => a.textContent);
   const withTags = (tagged: Record<string, unknown[]>) =>
-    mocks.get.mockImplementation(async (path: string, o?: { query?: { q?: string; inStock?: string } }) => {
+    mocks.get.mockImplementation(async (path: string, o?: { query?: { tags?: string; inStock?: string } }) => {
       if (path === '/config/public') return { flowerZoneEnabled: true };
-      const q = o?.query?.q;
+      const q = o?.query?.tags?.split(',')[0];
       const rows = q ? (tagged[q] ?? []) : [PRODUCT];
       // Máy chủ lọc còn hàng khi trang gửi inStock=true.
       return { data: o?.query?.inStock === 'true' ? rows.filter((p) => (p as { inStock: boolean }).inStock) : rows };
@@ -125,17 +126,18 @@ describe('/hoa-tuoi: chip dịp chỉ hiện khi có món đang bán gắn thẻ
   it('mọi dịp trong FLOWER_OCCASIONS đều được đếm theo thẻ của nó', async () => {
     withTags({});
     await view();
-    for (const o of FLOWER_OCCASIONS) expect(mocks.get).toHaveBeenCalledWith('/products', { query: { storefront: 'la-vie-est-belle', limit: 1, inStock: 'true', q: o.tag } });
+    for (const o of FLOWER_OCCASIONS) expect(mocks.get).toHaveBeenCalledWith('/products', { query: { storefront: 'la-vie-est-belle', limit: 1, inStock: 'true', ...flowerFilterQuery({ occasion: o.key, band: null, kind: null }) } });
   });
   it('dịp đang chọn trên địa chỉ vẫn hiện (để bấm bỏ) dù rỗng', async () => {
     withTags({});
     expect(chips(await view({ dip: 'noel' }))).toEqual(['Noel']);
   });
   it('lỗi khi đếm một dịp: ẩn chip đó, không làm sập trang', async () => {
-    mocks.get.mockImplementation(async (path: string, o?: { query?: { q?: string } }) => {
+    mocks.get.mockImplementation(async (path: string, o?: { query?: { tags?: string } }) => {
       if (path === '/config/public') return { flowerZoneEnabled: true };
-      if (o?.query?.q === 'dip-tet') throw new Error('down');
-      return { data: o?.query?.q === 'dip-sinh-nhat' ? [PRODUCT] : [] };
+      const q = o?.query?.tags?.split(',')[0];
+      if (q === 'dip-tet') throw new Error('down');
+      return { data: q === 'dip-sinh-nhat' ? [PRODUCT] : [] };
     });
     expect(chips(await view())).toEqual(['Sinh nhật']);
   });
