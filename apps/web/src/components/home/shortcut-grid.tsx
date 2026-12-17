@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Apple, BookOpen, ChevronRight, Flower2, FlaskConical, Gift, RefreshCw, Recycle, Sprout, Ticket, Users, Zap, type LucideIcon } from 'lucide-react';
 import type { PublicConfig } from '@tubutree/app-core/api/config';
 import { homeCopy } from '@tubutree/app-core/home-copy';
+import { zoneFreeshipNote } from '@tubutree/app-core/commerce/zone-tabs';
 import { homeRecycleRow, SHORTCUT_TINT_VARS } from '@tubutree/app-core/home-layout';
 import { serviceGridCells, type ServiceCellId } from '@/lib/home-service-grid';
 import { useAuthPhase } from '@/lib/auth-phase';
@@ -42,6 +43,8 @@ export function ShortcutGrid({ initialConfig, flashLive }: { initialConfig?: Pub
   const recycle = homeRecycleRow({ wastePausedWithOpenRequests: wastePaused && recycleOpenRequests });
   const recycleTint = SHORTCUT_TINT_VARS.sage;
   const cells = serviceGridCells(cfg, { gardenDot, flashLive });
+  // Cùng dòng với thanh khu của Mini App: chỉ khi có khu Thực phẩm/Hoa và ngưỡng đã là số thật của máy chủ (bản dựng sẵn ở server cũng tính là thật).
+  const zoneNote = cfg.isLoaded && cells.some((c) => c.id === 'food' || c.id === 'flower') ? zoneFreeshipNote(cfg.freeshipThreshold) : null;
 
   return (
     <section aria-label={homeCopy.shortcuts.title} data-testid="shortcut-grid">
@@ -74,6 +77,11 @@ export function ShortcutGrid({ initialConfig, flashLive }: { initialConfig?: Pub
           );
         })}
       </div>
+      {zoneNote && (
+        <p data-testid="zone-freeship-note" className="text-caption m-0 flex items-center" style={{ minHeight: 'calc(var(--space-inset-page) * 1.5)', color: 'var(--color-text-success)' }}>
+          {zoneNote}
+        </p>
+      )}
     </section>
   );
 }
