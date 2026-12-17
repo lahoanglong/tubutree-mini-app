@@ -9,14 +9,16 @@ export type FakePushRow = {
   cancelConfirmedAt: Date | null;
   cancelResult: string | null;
   updatedAt: Date;
+  createdAt: Date;
 };
 
-type Where = { orderCode?: string | { in: string[] }; cancelRequestedAt?: null; pushState?: string | { not: string }; updatedAt?: { lt: Date } };
-const KNOWN_WHERE = new Set(['orderCode', 'cancelRequestedAt', 'pushState', 'updatedAt']);
+type Where = { orderCode?: string | { in: string[] }; cancelRequestedAt?: null; pushState?: string | { not: string }; updatedAt?: { lt: Date }; cancelConfirmedAt?: null; createdAt?: { gte: Date } };
+const KNOWN_WHERE = new Set(['orderCode', 'cancelRequestedAt', 'cancelConfirmedAt', 'pushState', 'updatedAt', 'createdAt']);
+const KNOWN_FIND = new Set(['where', 'select', 'orderBy', 'take']);
 
 export function fakePushStore(seed: Partial<FakePushRow>[] = []) {
   const rows = new Map<string, FakePushRow>();
-  const blank = (orderCode: string): FakePushRow => ({ orderCode, pushState: 'UNKNOWN', pushAttempts: 0, pushInFlightUntil: null, pushConfirmedAt: null, cancelRequestedAt: null, cancelConfirmedAt: null, cancelResult: null, updatedAt: new Date() });
+  const blank = (orderCode: string): FakePushRow => ({ orderCode, pushState: 'UNKNOWN', pushAttempts: 0, pushInFlightUntil: null, pushConfirmedAt: null, cancelRequestedAt: null, cancelConfirmedAt: null, cancelResult: null, updatedAt: new Date(), createdAt: new Date() });
   for (const s of seed) rows.set(s.orderCode!, { ...blank(s.orderCode!), ...s });
   const apply = (row: FakePushRow, data: Record<string, unknown>) => {
     row.updatedAt = new Date();
@@ -30,6 +32,8 @@ export function fakePushStore(seed: Partial<FakePushRow>[] = []) {
     for (const k of Object.keys(where)) if (!KNOWN_WHERE.has(k)) throw new Error(`fake-store: điều kiện where không hiểu: ${k}`);
     if (where.cancelRequestedAt !== undefined && where.cancelRequestedAt !== null) throw new Error('fake-store: cancelRequestedAt chỉ hiểu null');
     if (where.pushState !== undefined && typeof where.pushState !== 'string' && !('not' in where.pushState)) throw new Error('fake-store: pushState chỉ hiểu chuỗi hoặc {not}');
+    if (where.cancelConfirmedAt === null && r.cancelConfirmedAt !== null) return false;
+    if (where.createdAt && r.createdAt.getTime() < where.createdAt.gte.getTime()) return false;
     if (where.updatedAt && r.updatedAt.getTime() >= where.updatedAt.lt.getTime()) return false;
     const c = where.orderCode;
     if (typeof c === 'string' && r.orderCode !== c) return false;
@@ -42,7 +46,12 @@ export function fakePushStore(seed: Partial<FakePushRow>[] = []) {
   return {
     rows,
     findUnique: jest.fn(async ({ where }: { where: { orderCode: string } }) => rows.get(where.orderCode) ?? null),
-    findMany: jest.fn(async ({ where }: { where: Where }) => [...rows.values()].filter((r) => match(r, where))),
+    findMany: jest.fn(async (args: { where: Where; select?: unknown; orderBy?: { updatedAt: 'asc' | 'desc' }; take?: number }) => {
+      for (const k of Object.keys(args)) if (!KNOWN_FIND.has(k)) throw new Error(`fake-store: tham số findMany không hiểu: ${k}`);
+      let out = [...rows.values()].filter((r) => match(r, args.where));
+      if (args.orderBy) out = out.sort((a, b) => (a.updatedAt.getTime() - b.updatedAt.getTime()) * (args.orderBy!.updatedAt === 'asc' ? 1 : -1));
+      return args.take ? out.slice(0, args.take) : out;
+    }),
     upsert: jest.fn(async ({ where, create, update }: { where: { orderCode: string }; create: Partial<FakePushRow>; update: Record<string, unknown> }) => {
       const existing = rows.get(where.orderCode);
       if (existing) apply(existing, update);

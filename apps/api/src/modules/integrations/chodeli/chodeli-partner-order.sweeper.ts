@@ -147,20 +147,38 @@ export class ChodeliPartnerOrderSweeper {
    */
   private async unknownPass(now: Date): Promise<void> {
     const rows = await this.prisma.partnerOrderPush.findMany({
-      where: { pushState: 'UNKNOWN', updatedAt: { lt: new Date(now.getTime() - CHODELI_PARTNER_ORDER_STUCK_AFTER_MS) } },
-      select: { orderCode: true, cancelRequestedAt: true, cancelConfirmedAt: true, cancelResult: true, pushInFlightUntil: true },
+      where: {
+        pushState: 'UNKNOWN',
+        cancelConfirmedAt: null,
+        updatedAt: { lt: new Date(now.getTime() - CHODELI_PARTNER_ORDER_STUCK_AFTER_MS) },
+        createdAt: { gte: new Date(now.getTime() - CHODELI_PARTNER_ORDER_CANCEL_LOOKBACK_MS) },
+      },
+      select: { orderCode: true, cancelRequestedAt: true, cancelResult: true, pushInFlightUntil: true },
+      orderBy: { updatedAt: 'asc' },
       take: 100,
     });
     for (const r of rows) {
-      if (r.pushInFlightUntil && r.pushInFlightUntil.getTime() > now.getTime()) continue;
-      const wantsCancel = !!r.cancelRequestedAt && !r.cancelConfirmedAt && r.cancelResult !== 'too_late' && r.cancelResult !== 'rejected';
-      if (wantsCancel) {
-        const cancelId = chodeliPartnerOrderCancelJobId(r.orderCode);
-        const job = await this.queue.getJob(cancelId);
-        if (job && (await job.getState()) === 'failed') await job.retry('failed').catch((err: unknown) => this.logger.warn(`Chợ Deli ${r.orderCode}: không chạy lại được job huỷ (${safeErrorText(err)}).`));
-        else await ensureChodeliJob(this.queue, cancelId, () => enqueueChodeliPartnerOrderCancel(this.queue, r.orderCode, new Date(now.getTime() + CHODELI_PARTNER_ORDER_CANCEL_LOOKBACK_MS)));
+      try {
+        if (r.pushInFlightUntil && r.pushInFlightUntil.getTime() > now.getTime()) continue;
+        // ERP đã từ chối lệnh huỷ và Admin đã được báo ở processor: chỉ nút thử lại tay mới gửi lại.
+        if (r.cancelResult === 'too_late' || r.cancelResult === 'rejected') continue;
+        const wantsCancel = !!r.cancelRequestedAt;
+        if (wantsCancel) {
+          const cancelId = chodeliPartnerOrderCancelJobId(r.orderCode);
+          const job = await this.queue.getJob(cancelId);
+          const state = job ? await job.getState() : null;
+          // Job huỷ còn sống: để nó chạy, stuckPass lo báo (tránh hai tin cho một đơn).
+          if (state === 'waiting' || state === 'active' || state === 'delayed') continue;
+          if (job && state === 'failed') {
+            if (isTransientFailure(job.failedReason)) await job.retry('failed').catch((err: unknown) => this.logger.warn(`Chợ Deli ${r.orderCode}: không chạy lại được job huỷ (${safeErrorText(err)}).`));
+          } else {
+            await ensureChodeliJob(this.queue, cancelId, () => enqueueChodeliPartnerOrderCancel(this.queue, r.orderCode, new Date(now.getTime() + CHODELI_PARTNER_ORDER_CANCEL_LOOKBACK_MS)));
+          }
+        }
+        await this.alerts.alert(r.orderCode, 'stuck', wantsCancel ? 'huỷ đơn, chưa rõ ERP đã nhận lệnh tạo hay chưa, đã xếp lại lệnh huỷ' : 'chưa rõ ERP đã nhận lệnh tạo hay chưa, cần kiểm ERP');
+      } catch (err) {
+        this.logger.error(`Chợ Deli ${r.orderCode}: bước nhặt lại đơn chưa rõ lỗi (${safeErrorText(err)}).`);
       }
-      await this.alerts.alert(r.orderCode, 'stuck', wantsCancel ? 'huỷ đơn, chưa rõ ERP đã nhận lệnh tạo hay chưa, đã xếp lại lệnh huỷ' : 'chưa rõ ERP đã nhận lệnh tạo hay chưa, cần kiểm ERP');
     }
   }
 

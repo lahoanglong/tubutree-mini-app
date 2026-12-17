@@ -54,11 +54,11 @@ function world(opts: { status?: string; rows?: Parameters<typeof fakePushStore>[
   });
   const env = () => readChodeliPartnerOrderEnv(ON);
   const sender = new ChodeliPartnerOrderSender(prisma as never, env, doFetch as never);
-  const jobs = new Map<string, { name: string; state: string }>();
+  const jobs = new Map<string, { name: string; state: string; failedReason?: string }>();
   const queue = {
     name: 'chodeli-partner-order',
     add: jest.fn(async (name: string, _data: unknown, o: { jobId: string }) => void jobs.set(o.jobId, { name, state: 'waiting' })),
-    getJob: jest.fn(async (id: string) => (jobs.has(id) ? { getState: async () => jobs.get(id)!.state, remove: async () => void jobs.delete(id), retry: async () => void (jobs.get(id)!.state = 'waiting') } : null)),
+    getJob: jest.fn(async (id: string) => (jobs.has(id) ? { failedReason: jobs.get(id)!.failedReason, getState: async () => jobs.get(id)!.state, remove: async () => void jobs.delete(id), retry: async () => void (jobs.get(id)!.state = 'waiting') } : null)),
     getFailed: jest.fn(async () => []),
     getJobs: jest.fn(async () => []),
   };
@@ -307,7 +307,7 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (hợp đồng v1.2)', ()
   it('đơn UNKNOWN quá 30 phút mà job đã hỏng/mất: bộ quét nhặt lại từ DB, chạy lại job huỷ (bỏ qua hạn), báo Admin', async () => {
     const old = new Date(NOW.getTime() - 40 * 60_000);
     const w = world({ status: 'CANCELLED', rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', cancelRequestedAt: old, updatedAt: old }] });
-    w.jobs.set('cancel-TB1', { name: 'cancel', state: 'failed' });
+    w.jobs.set('cancel-TB1', { name: 'cancel', state: 'failed', failedReason: 'chodeli_http_503' });
     await w.sweeper.sweep(NOW);
     expect(w.jobs.get('cancel-TB1')!.state).toBe('waiting');
     expect(w.alerts.alert).toHaveBeenCalledWith('TB1', 'stuck', expect.stringContaining('chưa rõ'));
@@ -344,7 +344,7 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (hợp đồng v1.2)', ()
     const info = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     const live = world();
     live.erp.tombstones.add('TB1');
-    live.push.rows.set('TB1', { orderCode: 'TB1', pushState: 'UNKNOWN', pushAttempts: 0, pushInFlightUntil: null, pushConfirmedAt: null, cancelRequestedAt: null, cancelConfirmedAt: null, cancelResult: null, updatedAt: new Date() });
+    live.push.rows.set('TB1', { orderCode: 'TB1', pushState: 'UNKNOWN', pushAttempts: 0, pushInFlightUntil: null, pushConfirmedAt: null, cancelRequestedAt: null, cancelConfirmedAt: null, cancelResult: null, updatedAt: new Date(), createdAt: new Date() });
     const claim = live.push.updateMany.getMockImplementation()!;
     live.push.updateMany.mockImplementationOnce(async (a: Parameters<typeof claim>[0]) => {
       const r = await claim(a);
@@ -356,5 +356,25 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (hợp đồng v1.2)', ()
     expect(info).toHaveBeenCalledWith(expect.stringContaining('already_cancelled'));
     err.mockRestore();
     info.mockRestore();
+  });
+
+  it('huỷ đã xong (cancelConfirmedAt) thì unknownPass không báo nữa; đơn ngoài 8 ngày không xét; job huỷ còn sống thì không báo trùng; thứ tự cũ trước, take 100', async () => {
+    const old = new Date(NOW.getTime() - 40 * 60_000);
+    const done = world({ rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', updatedAt: old, cancelRequestedAt: old, cancelConfirmedAt: old, cancelResult: 'unknown_ref' }] });
+    await done.sweeper.sweep(NOW);
+    expect(done.alerts.alert).not.toHaveBeenCalled();
+    const ancient = world({ rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', updatedAt: old, createdAt: new Date(NOW.getTime() - 10 * 24 * 3600_000) }] });
+    await ancient.sweeper.sweep(NOW);
+    expect(ancient.alerts.alert).not.toHaveBeenCalled();
+    const live = world({ status: 'CANCELLED', rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', updatedAt: old, cancelRequestedAt: old }] });
+    live.jobs.set('cancel-TB1', { name: 'cancel', state: 'delayed' });
+    await live.sweeper.sweep(NOW);
+    expect(live.alerts.alert).not.toHaveBeenCalledWith('TB1', 'stuck', expect.stringContaining('chưa rõ'));
+  });
+
+  it('lỗi đọc đơn (DB gián đoạn) thành chodeli_db, không để lỗi Prisma lạ', async () => {
+    const w = world();
+    w.prisma.order.findUnique.mockRejectedValueOnce(new Error('P1001 connection refused'));
+    await expect(w.sender.deliver('TB1')).rejects.toThrow('chodeli_db');
   });
 });

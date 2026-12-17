@@ -249,6 +249,16 @@ export class ChodeliPartnerOrderSender {
 
 
   private async load(code: string): Promise<PartnerOrderSource | null> {
+    try {
+      return await this.loadRaw(code);
+    } catch (err) {
+      if (err instanceof UnrecoverableError) throw err;
+      this.logger.error(`Chợ Deli ${code}: đọc đơn lỗi (${safeErrorText(err)}).`);
+      throw new Error('chodeli_db');
+    }
+  }
+
+  private async loadRaw(code: string): Promise<PartnerOrderSource | null> {
     const o = await this.prisma.order.findUnique({
       where: { code },
       select: {
