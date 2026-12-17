@@ -122,7 +122,7 @@ describe('/gio-hang — thanh dính đáy', () => {
       state.cart = cartOf([line({ unitPrice: 33000, listUnitPrice: 50000, quantity: 2, total: 66000 })], { subtotal: 66000, comboDiscount: 5000 });
       const c = await mount();
       expect(savings(c).length).toBeGreaterThanOrEqual(2);
-      expect(savings(c).map((e) => e.textContent)).toEqual(savings(c).map(() => 'Tiết kiệm 39.000đ'));
+      expect(savings(c).map((e) => e.textContent)).toEqual(['Tiết kiệm 39.000đ', 'Tiết kiệm 39k']);
       expect(bar(c)!.textContent).toContain('Tạm tính (đã giảm)61.000đ');
     });
 
@@ -140,7 +140,7 @@ describe('/gio-hang — thanh dính đáy', () => {
       const c = await mount();
       click(c.querySelector('input[aria-label="Chọn Xà bông để thanh toán"]'));
       await flush(3);
-      expect(savings(c).map((e) => e.textContent)).toEqual(savings(c).map(() => 'Tiết kiệm 17.000đ'));
+      expect(savings(c).map((e) => e.textContent)).toEqual(['Tiết kiệm 17.000đ', 'Tiết kiệm 17k']);
     });
 
     it('màu deal (--color-text-price-deal) như dòng "Tiết kiệm" của PDP, không còn xanh success', async () => {

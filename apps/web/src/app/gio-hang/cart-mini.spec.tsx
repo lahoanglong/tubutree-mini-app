@@ -473,39 +473,18 @@ describe('/gio-hang — chỉ MỘT nút áp mã, ở cuối hàng "Mã giảm g
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(max-width: 767px)', addEventListener: () => {}, removeEventListener: () => {} }));
   const apply = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-testid="cart-voucher-apply-cta"]');
 
-  it('điện thoại: nút "Áp dụng" là nút cuối hàng mã TRONG thanh dính, thay "Chọn mã", gợi ý "N mã · giảm đến X" giữ nguyên; cả màn chỉ một nút áp mã', async () => {
+  it('điện thoại: hàng mã TRONG thanh dính ghi "Giảm 45.000đ ›", không có nút "Áp dụng"', async () => {
     asPhone();
     state.coupons = [GIAM45];
     state.previews = USABLE;
     const c = await mount();
     await settle();
-    const cta = apply(c)!;
-    expect(cta.closest('[data-testid="sticky-bar"]')).not.toBeNull();
-    expect(cta.textContent).toBe('Áp dụng');
-    expect(cta.getAttribute('aria-label')).toBe('Áp dụng ngay mã GIAM45');
-    expect(c.querySelectorAll('[data-testid="cart-voucher-apply-cta"]')).toHaveLength(1);
+    expect(apply(c)).toBeNull();
+    const saving = bar(c).querySelector('[data-testid="coupon-quick-saving"]')!;
+    expect(saving.textContent).toBe('Giảm 45.000đ');
     expect(bar(c).querySelector('[data-testid="coupon-cta"]')).toBeNull();
-    expect(bar(c).textContent).not.toContain('Chọn mã');
-    expect(bar(c).querySelector('[data-testid="coupon-hint"]')!.textContent).toBe('1 mã · giảm đến 45.000đ');
-    expect(c.textContent).not.toContain('Bạn có mã giảm giá');
+    expect(bar(c).querySelector('[data-testid="coupon-hint"]')).toBeNull();
     expect(c.querySelector('[data-testid="cart-voucher-hint"]')).toBeNull();
-  });
-
-  it('điện thoại: nút nằm NGOÀI nút mở bảng (không lồng nút trong nút), vùng chạm 44px, cùng hàng với chữ của hàng', async () => {
-    asPhone();
-    state.coupons = [GIAM45];
-    state.previews = USABLE;
-    const c = await mount();
-    await settle();
-    const cta = apply(c)!;
-    const row = bar(c).querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
-    expect(row.contains(cta)).toBe(false);
-    expect(row.querySelector('button')).toBeNull();
-    expect(row.parentElement).toBe(cta.parentElement);
-    expect(row.className).toMatch(/\bmin-h-11\b/);
-    expect(cta.style.minHeight).toBe('44px');
-    expect(cta.className).toContain('tubu-vhint-cta');
-    expect(c.querySelectorAll('[aria-haspopup="dialog"]')).toHaveLength(1);
   });
 
   it('điện thoại: bấm chữ của hàng vẫn mở bảng chọn mã và KHÔNG áp mã', async () => {

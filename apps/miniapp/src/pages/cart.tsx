@@ -50,7 +50,7 @@ import { LineItemSkeleton } from '../components/ui/skeleton';
 import { EmptyState, ErrorState } from '../components/ui/empty-state';
 import { RecentlyViewedRail } from '../components/catalog/recently-viewed-rail';
 import { SuggestedRail } from '../components/catalog/suggested-rail';
-import { formatVnd } from '../utils/format';
+import { formatVnd, formatVndShort } from '../utils/format';
 import { clampPercent } from '../utils/flash-display';
 import { vi } from '../i18n/vi';
 import { haptic } from '../utils/haptic';
@@ -1193,10 +1193,8 @@ function CouponRow({
   // Chỉ gợi ý khi giỏ chưa có mã: không tự áp, khách bấm "Áp dụng" hoặc chọn ở tấm chọn mã.
   const v = useCartVoucherHint({ currentCode: summary.couponCode, subtotal, productIds, previewParams, previewKey });
   const hint = v.usable;
-  // Có mã đủ điều kiện chưa áp: hành động cuối hàng là "Áp dụng" (một chạm, mã giảm nhiều nhất) thay cho "Chọn mã", và là nút DUY NHẤT áp mã trên màn giỏ.
-  // Bấm phần chữ bên trái vẫn mở tấm chọn mã (nút nằm ngoài vùng bấm đó, không lồng nút trong nút).
+  // Có mã đủ điều kiện chưa áp: cuối hàng ghi "Giảm {số tiền} ›" (mã giảm nhiều nhất); cả hàng là một vùng chạm mở tấm chọn mã, không có nút áp riêng.
   const quick = summary.couponCode ? null : (v.hint?.apply ?? null);
-  const errorId = useId();
 
   return (
     <>
@@ -1264,7 +1262,7 @@ function CouponRow({
                     </Text>
                   )}
                 </Box>
-              ) : hint ? (
+              ) : quick ? null : hint ? (
                 <Text variant="caption" tone="brand" as="div" data-testid="coupon-hint" style={{ minWidth: 0, lineHeight: 'var(--type-label-lh)' }}>
                   {couponHintShort(hint)}
                 </Text>
@@ -1276,37 +1274,20 @@ function CouponRow({
             </Box>
           </Box>
 
-          {!quick && (
-            <Box flex alignItems="center" style={{ gap: 2, flexShrink: 0, whiteSpace: 'nowrap', color: 'var(--color-text-brand)' }}>
-              <Text variant="caption" tone="brand" as="div" data-testid="coupon-cta" style={{ lineHeight: 18 / 13, fontWeight: 500 }}>
-                {summary.couponCode ? 'Thay đổi' : 'Chọn mã'}
-              </Text>
-              <ChevronRight size={16} color="var(--color-text-brand)" aria-hidden />
-            </Box>
-          )}
+          <Box flex alignItems="center" style={{ gap: 2, flexShrink: 0, whiteSpace: 'nowrap', color: 'var(--color-text-brand)' }}>
+            <Text
+              variant="caption"
+              tone={quick ? undefined : 'brand'}
+              as="div"
+              data-testid={quick ? 'coupon-quick-saving' : 'coupon-cta'}
+              style={{ lineHeight: 18 / 13, fontWeight: 500, ...(quick ? { color: 'var(--color-text-price-deal)' } : null) }}
+            >
+              {quick ? fillCopy('cart.voucherHint.rowSaving', { x: formatVnd(quick.saving) }) : summary.couponCode ? 'Thay đổi' : 'Chọn mã'}
+            </Text>
+            <ChevronRight size={16} color="var(--color-text-brand)" aria-hidden />
+          </Box>
         </Box>
-
-        {quick && (
-          <Button
-            variant="secondary"
-            className="tubu-vhint-cta"
-            data-testid="cart-voucher-apply-cta"
-            aria-label={quick.ariaLabel}
-            aria-describedby={v.error ? errorId : undefined}
-            loading={v.applying}
-            onPress={() => v.apply(quick.code)}
-          >
-            {fillCopy('cart.voucherHint.applyCta')}
-          </Button>
-        )}
       </Box>
-      {v.error && (
-        <div id={errorId} role="alert" data-testid="cart-voucher-error">
-          <Text as="div" variant="caption" tone="danger" style={{ lineHeight: 18 / 13 }}>
-            {v.error}
-          </Text>
-        </div>
-      )}
     </>
   );
 }
@@ -1477,7 +1458,7 @@ function StickySummary({
       </span>
       {/* Cùng màu deal với dòng "Tiết kiệm" của PDP (một màu cho mọi khoản giảm giá, DESIGN.md); không có khoản tiết kiệm thì là lời mời xem chi tiết. */}
       <span data-testid={saving > 0 ? 'cart-saving' : 'cart-breakdown-hint'} data-plain={saving > 0 ? undefined : 'true'} className="tubu-cart-total-saving">
-        {saving > 0 ? fillCopy('cart.saving', { x: formatVnd(saving) }) : fillCopy(breakdownOpen ? 'cart.breakdownHide' : 'cart.breakdownShow')}
+        {saving > 0 ? fillCopy('cart.saving', { x: formatVndShort(saving) }) : fillCopy(breakdownOpen ? 'cart.breakdownHide' : 'cart.breakdownShow')}
         <ChevronDown size={14} aria-hidden="true" className="tubu-cart-total-chevron" />
       </span>
     </button>

@@ -250,7 +250,9 @@
       "web": "apps/web/src/components/mini/price-tag.tsx",
       "props": "PriceTagProps",
       "propsDiff": {
-        "webOnly": ["standing"],
+        "webOnly": [
+          "standing"
+        ],
         "reason": "UX-pack: web ẩn giá gạch khi chênh giá bán thường trực (standing) với khách chưa đăng nhập; Mini giữ chính sách gạch cũ và gói Mini đã sát trần nên chưa thêm prop."
       },
       "screens": [
@@ -1317,6 +1319,15 @@
       "props": "QuantityTierStripProps",
       "screens": [
         "/product/:slug",
+        "/cart"
+      ]
+    },
+    {
+      "name": "GiftCard",
+      "miniapp": "apps/miniapp/src/components/ui/gift-card.tsx",
+      "web": "apps/web/src/components/mini/gift-card.tsx",
+      "props": "GiftCardProps",
+      "screens": [
         "/cart"
       ]
     }

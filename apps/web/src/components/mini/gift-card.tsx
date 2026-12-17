@@ -1,0 +1,60 @@
+import type { GiftTrialCardView } from '@tubutree/app-core/commerce/gift-trial';
+import { Text } from './text';
+import { Badge } from './badge';
+import { PriceTag } from './price-tag';
+import { ProductThumb } from './product-thumb';
+
+export interface GiftCardProps {
+  card: GiftTrialCardView;
+  state: string;
+  busy?: boolean;
+  /** Bấm "Đổi quà": nơi gọi mở tấm chọn quà. */
+  onChange: () => void;
+}
+
+/**
+ * Thẻ quà tặng 0đ ở Giỏ, cùng chữ và cùng số đo với `GiftCard` của Mini App: ảnh 64, nhãn "Quà tặng", tên, giá gốc gạch → 0đ, SL x1, nút "Đổi quà".
+ */
+export function GiftCard({ card, state, busy = false, onChange }: GiftCardProps) {
+  return (
+    <div
+      data-testid="gift-trial-row"
+      data-state={state}
+      className="mt-2 flex flex-col gap-1 rounded-card border border-[color:var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-2 tabular-nums"
+    >
+      <div className="flex items-center gap-2">
+        <ProductThumb src={card.thumbnail} alt="" size={64} />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 break-words">
+          <Badge tone="promo" size="sm" className="self-start">
+            {card.badge}
+          </Badge>
+          <Text variant="body-sm" as="span" className="line-clamp-2">
+            {card.name}
+          </Text>
+          <div className="flex items-baseline gap-2">
+            <PriceTag value={0} compareAt={card.listPrice} size="sm" tone="deal" />
+            <Text variant="caption" tone="secondary" as="span">
+              {card.qty}
+            </Text>
+          </div>
+        </div>
+        <button
+          type="button"
+          data-testid="gift-trial-change"
+          aria-haspopup="dialog"
+          disabled={busy}
+          aria-busy={busy || undefined}
+          onClick={onChange}
+          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-end text-[length:var(--type-body-sm-size)] font-semibold text-[color:var(--color-text-brand)] active:opacity-70 disabled:text-[color:var(--color-text-tertiary)]"
+        >
+          {card.action}
+        </button>
+      </div>
+      {card.sub && (
+        <Text variant="caption" tone="secondary" as="span" numeric>
+          {card.sub}
+        </Text>
+      )}
+    </div>
+  );
+}

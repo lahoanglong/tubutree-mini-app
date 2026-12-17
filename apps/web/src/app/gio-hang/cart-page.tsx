@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { AlertTriangle, ChevronDown, Truck, Zap, Trash2, Minus, Plus } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient, useMutationState } from '@tanstack/react-query';
 import { cartSaving, lineCompareAt } from '@tubutree/app-core/commerce/pdp-view';
+import { formatVndShort } from '@/lib/browse-text';
 import { useShowStrikePrice } from '@/lib/use-show-strike-price';
 import { CART_OUT_OF_STOCK, CART_OVER_STOCK_BLOCKED, cartOutOfStockBlocked, cartSoldOutCount } from '@tubutree/app-core/cart-copy';
 import { cartTotalLabel } from '@tubutree/app-core/commerce/cart-total';
@@ -1216,7 +1217,7 @@ export default function CartPage() {
                   </span>
                   {/* Cùng màu deal với dòng "Tiết kiệm" của PDP; không có khoản tiết kiệm thì là lời mời xem chi tiết. */}
                   <span data-testid={saving > 0 ? 'cart-saving' : 'cart-breakdown-hint'} data-plain={saving > 0 ? undefined : 'true'} className="tubu-cart-total-saving">
-                    {saving > 0 ? fillCopy('cart.saving', { x: formatVnd(saving) }) : fillCopy(breakdownOpen ? 'cart.breakdownHide' : 'cart.breakdownShow')}
+                    {saving > 0 ? fillCopy('cart.saving', { x: formatVndShort(saving) }) : fillCopy(breakdownOpen ? 'cart.breakdownHide' : 'cart.breakdownShow')}
                     <ChevronDown size={14} aria-hidden="true" className="tubu-cart-total-chevron" />
                   </span>
                 </button>
@@ -1288,7 +1289,7 @@ function CartCouponBox(props: ComponentProps<typeof CouponBox>) {
     <>
       <CouponBox
         {...props}
-        quickApply={offer ? { ariaLabel: offer.ariaLabel, applying: v.applying, error: v.error, onApply: () => v.apply(offer.code) } : null}
+        quickApply={offer ? { saving: offer.saving, ariaLabel: offer.ariaLabel, applying: v.applying, error: v.error, onApply: () => v.apply(offer.code) } : null}
         applyError={offer ? null : v.error}
       />
       <div aria-live="polite">

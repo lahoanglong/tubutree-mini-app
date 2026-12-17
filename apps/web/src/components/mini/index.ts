@@ -74,6 +74,8 @@ export { StoryReelStrip } from './story-reel-strip';
 export type { StoryReelStripItem, StoryReelStripProps } from './story-reel-strip';
 export { FreeShippingProgressBar } from './free-shipping-progress-bar';
 export type { FreeShippingProgressBarProps } from './free-shipping-progress-bar';
+export { GiftCard } from './gift-card';
+export type { GiftCardProps } from './gift-card';
 export { FreeshipAddonRail } from './freeship-addon-rail';
 export type { FreeshipAddonItem, FreeshipAddonRailProps } from './freeship-addon-rail';
 export { CartVoucherHintStrip } from './cart-voucher-hint-strip';
