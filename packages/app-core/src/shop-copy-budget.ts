@@ -597,8 +597,6 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'checkout.addressPasteFilled': 60,
   'cart.giftNote': 56,
   'coupon.autoApplied': 28,
-  'coupon.autoSaved': 36,
-  'coupon.autoSavedMore': 42,
   'cart.comboTitle': null,
   'cart.comboSaving': 20,
   'cart.comboNeedAll': null,

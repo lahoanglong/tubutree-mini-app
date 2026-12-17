@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { vnd } from './commerce/money';
-import { autoCouponMemory, couponAutoCopy, couponAutoLabel, couponHint, explainBestCoupon, pickBestCoupon, couponHintShort, couponHintText, couponUseCopy, couponUseOutcome, couponUseTarget } from './coupon-use';
+import { autoCouponMemory, couponAutoLabel, explainBestCoupon } from './coupon-auto';
+import { couponAutoCopy, couponHint, pickBestCoupon, couponHintShort, couponHintText, couponUseCopy, couponUseOutcome, couponUseTarget } from './coupon-use';
 
 describe('couponUseTarget', () => {
   it('giỏ có hàng → giỏ; giỏ trống hoặc chưa biết → sản phẩm', () => {
