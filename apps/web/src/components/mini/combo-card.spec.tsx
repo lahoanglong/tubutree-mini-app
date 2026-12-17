@@ -35,7 +35,7 @@ describe('ComboCard (web)', () => {
 
   it('Tiết kiệm và ô "+n" dùng số đều (tabular-nums) như giá', () => {
     mount(<ComboCard {...base} items={items(5)} onAddAll={() => {}} />);
-    const save = Array.from(document.querySelectorAll<HTMLElement>('div')).find((e) => e.textContent === 'Tiết kiệm 36.700đ' && e.children.length === 0)!;
+    const save = q('combo-save')[0]!;
     expect(save.style.fontVariantNumeric).toBe('tabular-nums');
     expect(q('combo-more')[0]!.style.fontVariantNumeric).toBe('tabular-nums');
   });

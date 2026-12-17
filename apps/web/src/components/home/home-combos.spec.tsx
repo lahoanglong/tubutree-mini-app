@@ -38,7 +38,7 @@ const mount = async (ui: React.ReactElement) => {
   return r.container;
 };
 const addAllButtons = (c: HTMLElement) => Array.from(c.querySelectorAll<HTMLButtonElement>('button')).filter((b) => /Thêm cả combo/.test(b.textContent ?? ''));
-const seeItemsButtons = (c: HTMLElement) => Array.from(c.querySelectorAll<HTMLButtonElement>('button')).filter((b) => b.textContent === 'Xem từng món');
+const seeItemsButtons = (c: HTMLElement) => Array.from(c.querySelectorAll<HTMLButtonElement>('button')).filter((b) => b.getAttribute('aria-label') === 'Xem từng món');
 
 beforeEach(() => {
   mocks.addAll.mockReset().mockResolvedValue({});

@@ -33,135 +33,259 @@ export interface ComboCardProps {
 
 /** Tối đa 3 ảnh trong dải; món thứ 4 trở đi gộp thành một ô "+n" (critique-store 3.1b). */
 const MAX_THUMBS = 3;
-/** Số dòng tên món tối đa khi không hiện giá từng món. */
+/** Số tên món tối đa trong danh sách đọc (không hiện ra mắt) khi không có giá từng món. */
 const MAX_LISTED = 3;
-const PLUS: CSSProperties = { color: 'var(--color-text-tertiary)', fontWeight: 600, fontSize: 'var(--type-body-md-size)', lineHeight: 1 };
+const PLUS: CSSProperties = {
+  color: 'var(--color-text-tertiary)',
+  fontWeight: 600,
+  fontSize: 'var(--type-body-md-size)',
+  lineHeight: 1,
+};
 const THUMB = 56;
 /** Nút "Combo tạm hết": nhìn như nút khoá nhưng vẫn là `aria-disabled` (Tab tới được, đọc được tên) thay vì `disabled`. */
-const SOLD_OUT_BUTTON: CSSProperties = { background: 'var(--color-action-primary-bg-disabled)', color: 'var(--color-text-secondary)', cursor: 'default' };
-const ITEM_LINE: CSSProperties = { fontSize: 'var(--type-caption-size)', lineHeight: 'var(--type-caption-lh)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
+const SOLD_OUT_BUTTON: CSSProperties = {
+  background: 'var(--color-action-primary-bg-disabled)',
+  color: 'var(--color-text-secondary)',
+  cursor: 'default',
+};
+const ITEM_LINE: CSSProperties = {
+  fontSize: 'var(--type-caption-size)',
+  lineHeight: 'var(--type-caption-lh)',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
 /** Dòng món có giá: tên co lại (cắt "…"), giá không co; cỡ giá sm cao đúng bằng dòng caption nên thẻ không cao thêm. */
-const PRICED_LINE: CSSProperties = { display: 'flex', alignItems: 'baseline', gap: 'var(--space-inline-sm)' };
+const PRICED_LINE: CSSProperties = {
+  display: 'flex',
+  alignItems: 'baseline',
+  gap: 'var(--space-inline-sm)',
+};
+/** Chỉ cho trình đọc màn hình: tên món nằm trong DOM nhưng không chiếm chỗ (thẻ chỉ có ảnh, tiêu đề, giá, một nút). */
+const SR_ONLY: CSSProperties = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  margin: -1,
+  padding: 0,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+  border: 0,
+};
+const TITLE: CSSProperties = {
+  margin: 0,
+  minWidth: 0,
+  fontFamily: 'var(--font-ui)',
+  fontSize: 'var(--type-body-md-size)',
+  lineHeight: 'var(--type-body-md-lh)',
+  fontWeight: 700,
+  color: 'var(--color-text-primary)',
+  overflow: 'hidden',
+  display: '-webkit-box',
+  WebkitBoxOrient: 'vertical',
+  WebkitLineClamp: 2,
+  overflowWrap: 'anywhere',
+};
+const SAVE_BADGE: CSSProperties = {
+  alignSelf: 'flex-start',
+  padding: '2px 8px',
+  borderRadius: 'var(--radius-pill)',
+  background: 'var(--color-bg-chip)',
+  color: 'var(--color-text-price-deal)',
+  fontSize: 'var(--type-caption-size)',
+  lineHeight: 'var(--type-caption-lh)',
+  fontWeight: 700,
+  fontVariantNumeric: 'tabular-nums',
+};
 
 /**
- * Khối "mua cả bộ" của gian hàng và thương hiệu: dải ảnh nối bằng dấu "+", danh sách tên món, giá cả bộ kèm giá gạch, một nút chính.
- * Không dùng `ProductTile`: món trong combo không phải thẻ để bấm vào từng cái, chỉ là thành phần của bộ. Dải ảnh chỉ trang trí
- * (`aria-hidden`), danh sách tên mới là thông tin. Giá combo ≥ tổng lẻ thì không có dòng "Tiết kiệm" (không bao giờ "0đ" hay số âm) và cũng không nhãn "Combo -n%": không quảng cáo mức giảm mà giá không có.
- * Có món `stock==='out'` thì không thể thêm cả bộ (API từ chối cả lô nếu thiếu một món): nút thành "Combo tạm hết", không gọi
- * `onAddAll`, bỏ dòng "Tiết kiệm" (khoản tiết kiệm không mua được). "Xem từng món" vẫn có để khách chọn món còn hàng.
+ * Khối "mua cả bộ" (Shopee/GrabMart): nhãn "Tiết kiệm …" một chỗ, dải ảnh nối bằng dấu "+", tiêu đề tối đa 2 dòng, một dòng giá combo
+ * kèm giá lẻ gạch, một nút "Thêm cả combo". Tên món vẫn có trong DOM cho trình đọc màn hình (danh sách ẩn), hoặc hiện kèm giá từng
+ * món khi `itemPrices`. Có `onSeeItems` thì cả dải ảnh là nút "Xem từng món" (không thêm nút thứ hai).
+ * Không dùng `ProductTile`: món trong combo không phải thẻ để bấm vào từng cái. Giá combo ≥ tổng lẻ thì không có nhãn tiết kiệm
+ * (không bao giờ "0đ" hay số âm). Có món `stock==='out'` thì không thể thêm cả bộ (API từ chối cả lô): nút thành "Combo tạm hết",
+ * bỏ nhãn tiết kiệm (khoản tiết kiệm không mua được); dải ảnh vẫn bấm được để khách chọn món còn hàng.
  */
-export function ComboCard({ title, items, pct, total, comboTotal, onAddAll, busy = false, onSeeItems, itemPrices = false }: ComboCardProps) {
+export function ComboCard({
+  title,
+  items,
+  pct,
+  total,
+  comboTotal,
+  onAddAll,
+  busy = false,
+  onSeeItems,
+  itemPrices = false,
+}: ComboCardProps) {
   if (items.length === 0) return null;
   const shown = items.slice(0, MAX_THUMBS);
   const extra = items.length - shown.length;
-  const saving = Number.isFinite(total) && Number.isFinite(comboTotal) && total > comboTotal ? total - comboTotal : 0;
+  const saving =
+    Number.isFinite(total) && Number.isFinite(comboTotal) && total > comboTotal
+      ? total - comboTotal
+      : 0;
   const soldOut = items.some((it) => it.stock === 'out');
-  const prices = itemPrices && saving > 0 && !soldOut ? comboItemPrices(items.map((it) => it.price), pct, total, comboTotal) : null;
-  // Danh sách tên tối đa 3 dòng (ô "+n" của dải ảnh đã nói còn bao nhiêu món); chế độ có giá từng món (trang sản phẩm, Bộ quà tặng) giữ đủ để tổng các dòng khớp giá cả bộ.
+  const prices =
+    itemPrices && saving > 0 && !soldOut
+      ? comboItemPrices(
+          items.map((it) => it.price),
+          pct,
+          total,
+          comboTotal,
+        )
+      : null;
   const listed = prices ? items.length : MAX_LISTED;
+  const strip = (
+    <div aria-hidden="true" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      {shown.map((it, i) => (
+        <Fragment key={it.id}>
+          {i > 0 && <span style={PLUS}>+</span>}
+          <span
+            data-testid="combo-thumb"
+            style={{ opacity: it.stock === 'out' ? 0.5 : 1, display: 'inline-flex' }}
+          >
+            <ProductThumb src={it.thumbnail} alt="" size={THUMB} />
+          </span>
+        </Fragment>
+      ))}
+      {extra > 0 && (
+        <>
+          <span style={PLUS}>+</span>
+          <span
+            data-testid="combo-more"
+            style={{
+              flex: '0 0 auto',
+              width: THUMB,
+              height: THUMB,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: 'var(--radius-media)',
+              background: 'var(--color-bg-chip)',
+              color: 'var(--color-text-secondary)',
+              fontWeight: 700,
+              fontSize: 'var(--type-body-md-size)',
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {fillBootCopy('combo.more', { n: extra })}
+          </span>
+        </>
+      )}
+    </div>
+  );
   return (
     <Card variant="outline" padding={12}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <h3
-          style={{
-            margin: 0,
-            minWidth: 0,
-            fontFamily: 'var(--font-ui)',
-            fontSize: 'var(--type-body-md-size)',
-            lineHeight: 'var(--type-body-md-lh)',
-            fontWeight: 700,
-            color: 'var(--color-text-primary)',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {title}
-        </h3>
-      </div>
-
-      <div aria-hidden="true" style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '10px 0' }}>
-        {shown.map((it, i) => (
-          <Fragment key={it.id}>
-            {i > 0 && <span style={PLUS}>+</span>}
-            <span data-testid="combo-thumb" style={{ opacity: it.stock === 'out' ? 0.5 : 1, display: 'inline-flex' }}>
-              <ProductThumb src={it.thumbnail} alt="" size={THUMB} />
-            </span>
-          </Fragment>
-        ))}
-        {extra > 0 && (
-          <>
-            <span style={PLUS}>+</span>
-            <span
-              data-testid="combo-more"
-              style={{ flex: '0 0 auto', width: THUMB, height: THUMB, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 'var(--radius-media)', background: 'var(--color-bg-chip)', color: 'var(--color-text-secondary)', fontWeight: 700, fontSize: 'var(--type-body-md-size)', fontVariantNumeric: 'tabular-nums' }}
-            >
-              {fillBootCopy('combo.more', { n: extra })}
-            </span>
-          </>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {saving > 0 && !soldOut && (
+          <span data-testid="combo-save" style={SAVE_BADGE}>
+            {fillBootCopy('combo.save', { save: vnd(saving) })}
+          </span>
         )}
-      </div>
 
-      <ul aria-label={fillBootCopy('combo.itemsLabel', { n: items.length })} style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-        {items.slice(0, listed).map((it, i) => {
-          const name = it.stockText ? `${it.name} · ${it.stockText}` : it.name;
-          const color = it.stock === 'out' ? 'var(--color-text-tertiary)' : 'var(--color-text-secondary)';
-          const row = prices?.[i];
-          if (!row) {
+        {onSeeItems ? (
+          <button
+            type="button"
+            className="tubu-press"
+            aria-label={fillBootCopy('combo.seeItems')}
+            onClick={onSeeItems}
+            style={{
+              display: 'block',
+              minHeight: 44,
+              padding: 0,
+              border: 'none',
+              background: 'transparent',
+              cursor: 'pointer',
+              textAlign: 'left',
+            }}
+          >
+            {strip}
+          </button>
+        ) : (
+          strip
+        )}
+
+        <h3 style={TITLE}>{title}</h3>
+
+        <ul
+          aria-label={fillBootCopy('combo.itemsLabel', { n: items.length })}
+          style={
+            prices
+              ? {
+                  listStyle: 'none',
+                  margin: 0,
+                  padding: 0,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 2,
+                }
+              : { ...SR_ONLY, listStyle: 'none' }
+          }
+        >
+          {items.slice(0, listed).map((it, i) => {
+            const name = it.stockText ? `${it.name} · ${it.stockText}` : it.name;
+            const color =
+              it.stock === 'out' ? 'var(--color-text-tertiary)' : 'var(--color-text-secondary)';
+            const row = prices?.[i];
+            if (!row) {
+              return (
+                <li key={it.id} style={{ ...ITEM_LINE, color }}>
+                  {name}
+                </li>
+              );
+            }
             return (
-              <li key={it.id} style={{ ...ITEM_LINE, color }}>
-                {name}
+              <li key={it.id} data-testid="combo-item-price" style={{ ...PRICED_LINE, color }}>
+                <span style={{ ...ITEM_LINE, flex: '1 1 auto', minWidth: 0 }}>{name}</span>
+                <PriceTag
+                  value={row.comboPrice ?? row.price}
+                  compareAt={row.comboPrice === null ? undefined : row.price}
+                  size="sm"
+                  tone={row.comboPrice === null ? 'default' : 'deal'}
+                  style={{ flex: '0 0 auto' }}
+                />
               </li>
             );
-          }
-          return (
-            <li key={it.id} data-testid="combo-item-price" style={{ ...PRICED_LINE, color }}>
-              <span style={{ ...ITEM_LINE, flex: '1 1 auto', minWidth: 0 }}>{name}</span>
-              <PriceTag
-                value={row.comboPrice ?? row.price}
-                compareAt={row.comboPrice === null ? undefined : row.price}
-                size="sm"
-                tone={row.comboPrice === null ? 'default' : 'deal'}
-                style={{ flex: '0 0 auto' }}
-              />
-            </li>
-          );
-        })}
-      </ul>
+          })}
+        </ul>
 
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 10, flexWrap: 'wrap', lineHeight: 'var(--type-caption-lh)' }}>
-        <span style={{ fontSize: 'var(--type-caption-size)', color: 'var(--color-text-secondary)' }}>{fillBootCopy('combo.setLabel')}</span>
         {/* Tạm hết: khoản tiết kiệm không mua được nên không gạch giá cũ và không tô màu giảm. */}
-        <PriceTag value={comboTotal} compareAt={soldOut ? undefined : total} size="md" tone={saving > 0 && !soldOut ? 'deal' : 'default'} />
-      </div>
-      {saving > 0 && !soldOut && (
-        <div style={{ marginTop: 2, fontSize: 'var(--type-caption-size)', lineHeight: 'var(--type-caption-lh)', fontWeight: 600, color: 'var(--color-text-price-deal)', fontVariantNumeric: 'tabular-nums' }}>
-          {fillBootCopy('combo.save', { save: vnd(saving) })}
+        <div>
+          <PriceTag
+            value={comboTotal}
+            compareAt={soldOut ? undefined : total}
+            size="md"
+            tone={saving > 0 && !soldOut ? 'deal' : 'default'}
+          />
         </div>
-      )}
 
-      <div style={{ marginTop: 10 }}>
         {soldOut ? (
           // Tên nút kèm tên combo: hai combo cùng hết hàng trên một trang không trùng tên.
-          <Button fullWidth aria-disabled aria-label={fillBootCopy('combo.soldOutSpoken', { title })} style={SOLD_OUT_BUTTON}>
+          <Button
+            fullWidth
+            aria-disabled
+            aria-label={fillBootCopy('combo.soldOutSpoken', { title })}
+            style={{ ...SOLD_OUT_BUTTON, borderRadius: 'var(--radius-pill)' }}
+          >
             {fillBootCopy('combo.soldOut')}
           </Button>
         ) : (
-          <Button fullWidth loading={busy} aria-label={fillBootCopy('combo.addSpoken', { title, n: items.length, price: vnd(comboTotal) })} onPress={onAddAll}>
+          <Button
+            fullWidth
+            loading={busy}
+            aria-label={fillBootCopy('combo.addSpoken', {
+              title,
+              n: items.length,
+              price: vnd(comboTotal),
+            })}
+            onPress={onAddAll}
+            style={{ borderRadius: 'var(--radius-pill)' }}
+          >
             {fillBootCopy('combo.add')}
           </Button>
         )}
       </div>
-      {onSeeItems && (
-        <button
-          type="button"
-          className="tubu-press"
-          onClick={onSeeItems}
-          style={{ display: 'block', width: '100%', minHeight: 44, marginTop: 2, padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit', fontSize: 'var(--type-label-size)', fontWeight: 600, color: 'var(--color-text-brand)' }}
-        >
-          {fillBootCopy('combo.seeItems')}
-        </button>
-      )}
     </Card>
   );
 }
