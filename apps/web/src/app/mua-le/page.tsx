@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { fetchHolidayLanding, type HolidayLanding } from '@tubutree/app-core/api/campaign';
 import { fetchProducts, type ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { getPublicConfig } from '@tubutree/app-core/api/config';
-import { FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
+import { FLOWER_OCCASIONS, FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
 import { FOOD_GROUPS } from '@tubutree/app-core/zone-filters';
 import { PRIORITY_CARDS, ProductCard } from '@/components/mini/product-card';
 import { ApiUnavailableError, getFoodZonePage } from '@/lib/api';
@@ -21,8 +21,8 @@ export const revalidate = 300;
 
 const PATH = '/mua-le';
 const SECTION_LIMIT = 8;
-/** Thẻ sản phẩm Noel (cùng cách khu hoa lọc theo thẻ dịp tặng): sản phẩm phải gắn thẻ này mới lên khối hoa thông. */
-const PINE_TAG = 'dip-noel';
+/** Thẻ dịp Noel của khu hoa (nhân viên gắn hàng loạt trong admin, hoặc importer gắn theo tên): sản phẩm có thẻ này mới lên khối hoa thông. */
+const PINE_TAG = FLOWER_OCCASIONS.find((o) => o.key === 'noel')!.tag;
 const PARTY_TAG = FOOD_GROUPS.find((g) => g.key === 'bua-an-gia-dinh')!.tag;
 
 /**
@@ -86,7 +86,7 @@ export default async function HolidayPage() {
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />}
       <header>
         <h1 className="font-display text-2xl font-semibold text-forest-800">{HOLIDAY_COPY.h1}</h1>
-        <p className="mt-2 text-stone-700">{HOLIDAY_COPY.sub}</p>
+        <p className="mt-2 text-stone-700">{pine.length > 0 ? HOLIDAY_COPY.sub : HOLIDAY_COPY.subNoPine}</p>
       </header>
       {holiday.coupon && holiday.countdownTo && (
         <div className="mt-4">

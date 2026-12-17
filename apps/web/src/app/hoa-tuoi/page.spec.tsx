@@ -77,10 +77,10 @@ describe('/hoa-tuoi: bộ lọc + SEO', () => {
     expect(f.robots).toEqual({ index: false, follow: true });
     expect(String(f.title)).toContain('Tết');
   });
-  it('thanh lọc: 4 dịp + 3 giá là liên kết; chip đang chọn có aria-current, bấm lại để bỏ', () => {
+  it('thanh lọc: 5 dịp + 3 giá là liên kết; chip đang chọn có aria-current, bấm lại để bỏ', () => {
     const { container } = render(<FlowerZoneView products={[]} filter={{ occasion: 'tet', band: null }} />);
     const links = [...container.querySelectorAll('[data-testid="flower-filters"] a')];
-    expect(links.map((a) => a.textContent)).toEqual(['Sinh nhật', 'Khai trương', 'Tết', 'Chia buồn', 'Dưới 500k', '500k – 1tr', 'Trên 1tr', 'Bỏ lọc']);
+    expect(links.map((a) => a.textContent)).toEqual(['Sinh nhật', 'Khai trương', 'Tết', 'Chia buồn', 'Noel', 'Dưới 500k', '500k – 1tr', 'Trên 1tr', 'Bỏ lọc']);
     const tet = links.find((a) => a.textContent === 'Tết')!;
     expect(tet.getAttribute('aria-current')).toBe('true');
     expect(tet.getAttribute('href')).toBe('/hoa-tuoi');

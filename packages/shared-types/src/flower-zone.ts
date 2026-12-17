@@ -22,6 +22,7 @@ export const FLOWER_OCCASIONS = [
   { key: 'khai-truong', label: 'Khai trương', tag: 'dip-khai-truong' },
   { key: 'tet', label: 'Tết', tag: 'dip-tet' },
   { key: 'chia-buon', label: 'Chia buồn', tag: 'dip-chia-buon' },
+  { key: 'noel', label: 'Noel', tag: 'dip-noel' },
 ] as const;
 export type FlowerOccasionKey = (typeof FLOWER_OCCASIONS)[number]['key'];
 
@@ -30,6 +31,7 @@ export function flowerOccasionTags(displayOccasions: readonly string[], productN
   const keys = new Set<string>();
   for (const o of FLOWER_OCCASIONS) if (displayOccasions.includes(o.label)) keys.add(o.tag);
   if (/(^|[^\p{L}])t[eế]t([^\p{L}]|$)/iu.test(productName)) keys.add('dip-tet');
+  if (/(^|[^\p{L}])(noel|giáng sinh|giang sinh)([^\p{L}]|$)/iu.test(productName)) keys.add('dip-noel');
   return [...keys];
 }
 

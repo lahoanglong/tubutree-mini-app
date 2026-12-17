@@ -13,6 +13,8 @@ export const HOLIDAY_COPY = {
   breadcrumb: 'Mùa lễ',
   h1: 'Mùa lễ ấm áp cho cả nhà',
   sub: 'Quay quà, chọn hoa thông Noel, sắm đồ cho bữa tiệc gia đình. Tất cả ở một nơi.',
+  /** Dòng mở đầu khi kệ hoa thông rỗng (chưa có món gắn thẻ Noel): không nhắc hoa. */
+  subNoPine: 'Quay quà, sắm đồ cho bữa tiệc gia đình. Tất cả ở một nơi.',
   wheel: {
     title: 'Vòng quay quà tặng',
     body: 'Dùng điểm để quay, có cơ hội nhận giọt nước, mã giảm giá hoặc điểm thưởng.',

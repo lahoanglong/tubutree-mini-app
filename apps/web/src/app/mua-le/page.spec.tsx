@@ -105,6 +105,23 @@ describe('/mua-le khi cờ bật', () => {
     expect(html).toContain('application/ld+json');
   });
 
+  it('kệ hoa rỗng thì ẩn hẳn cả tiêu đề, kệ thực phẩm vẫn hiện', async () => {
+    api(ON, { products: { 'la-vie-est-belle': [], 'an-ngon': [card('combo-1')] } });
+    const html = renderToStaticMarkup(await HolidayPage());
+    expect(html).not.toContain('data-testid="holiday-pine"');
+    expect(html).not.toContain(HOLIDAY_COPY.pine.title);
+    expect(html).not.toContain(HOLIDAY_COPY.pine.more);
+    expect(html).toContain('data-testid="holiday-party"');
+    expect(html).toContain(HOLIDAY_COPY.subNoPine);
+    expect(html).not.toContain(HOLIDAY_COPY.sub);
+  });
+
+  it('kệ hoa lọc theo đúng thẻ dip-noel của khu hoa', async () => {
+    api(ON, { products: { 'la-vie-est-belle': [card('thong-1')], 'an-ngon': [] } });
+    renderToStaticMarkup(await HolidayPage());
+    expect(mocks.get).toHaveBeenCalledWith('/products', expect.objectContaining({ query: expect.objectContaining({ storefront: 'la-vie-est-belle', q: 'dip-noel' }) }));
+  });
+
   it('không có mã giảm giá thì không đếm ngược "ưu đãi kết thúc"', async () => {
     api({ ...ON, coupon: null });
     const html = renderToStaticMarkup(await HolidayPage());

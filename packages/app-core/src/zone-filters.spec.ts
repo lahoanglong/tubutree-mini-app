@@ -23,6 +23,7 @@ describe('flowerFilterQuery', () => {
     expect(flowerFilterQuery({ occasion: null, band: '500k-1tr' })).toEqual({ minPrice: 500_000, maxPrice: 1_000_000 });
     expect(flowerFilterQuery({ occasion: null, band: 'tren-1tr' })).toEqual({ minPrice: 1_000_001 });
   });
+  it('dịp Noel lọc theo thẻ dip-noel', () => expect(flowerFilterQuery({ occasion: 'noel', band: null })).toEqual({ q: 'dip-noel' }));
   it('kết hợp dịp + giá', () => expect(flowerFilterQuery({ occasion: 'tet', band: 'tren-1tr' })).toEqual({ q: 'dip-tet', minPrice: 1_000_001 }));
 });
 
@@ -74,5 +75,8 @@ describe('flowerOccasionTags (importer)', () => {
     expect(flowerOccasionTags([], 'Hoa Tetra')).toEqual([]);
     expect(flowerOccasionTags([], 'Kệ chia buồn')).toEqual([]);
     expect(flowerOccasionTags(['Chia buồn'], 'Kệ')).toEqual(['dip-chia-buon']);
+    expect(flowerOccasionTags([], 'Vòng thông Noel để bàn')).toEqual(['dip-noel']);
+    expect(flowerOccasionTags([], 'Hoa Giáng Sinh 2026')).toEqual(['dip-noel']);
+    expect(flowerOccasionTags([], 'Hoa Noelle')).toEqual([]);
   });
 });
