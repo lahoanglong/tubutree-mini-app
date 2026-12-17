@@ -30,6 +30,7 @@ const PUBLIC_ROUTES = [
   'GET /campaigns/:slug/products',
   'GET /campaigns/public-slugs',
   'GET /campaigns/sale-1212',
+  'GET /campaigns/holiday-landing',
   'GET /campaigns/tet-landing',
   'GET /cashback/merchants',
   'GET /catalog/refill-pairs',

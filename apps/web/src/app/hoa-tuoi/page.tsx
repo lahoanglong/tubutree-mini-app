@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { fetchProducts } from '@tubutree/app-core/api/catalog';
 import { getPublicConfig } from '@tubutree/app-core/api/config';
 import { zoneTabsOf } from '@tubutree/app-core/zone-switcher';
-import { FLOWER_BADGE_TEXT, FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
+import { FLOWER_BADGE_TEXT, FLOWER_OCCASIONS, FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH, type FlowerOccasionKey } from '@tubutree/app-core/flower-zone';
 import { collectionPageJsonLd, flowerFilterLabel, flowerFilterQuery, isFiltered, parseFlowerFilter, type SearchParamsLike } from '@tubutree/app-core/zone-filters';
 import { countFlowerSubs, filterByFlowerSub } from '@tubutree/app-core/zone-subcategories';
 import { createServerHttp } from '@/lib/core-http-server';
@@ -45,7 +46,16 @@ export default async function FlowerZonePage({ searchParams }: Props) {
   const http = createServerHttp({ revalidate });
   const config = await getPublicConfig(http).catch(() => undefined);
   if (config?.flowerZoneEnabled !== true) notFound();
-  const base = await fetchWholeZoneCatalog(http, { storefront: FLOWER_STOREFRONT_SLUG, ...flowerFilterQuery(filter) });
+  const [base, availableOccasions] = await Promise.all([
+    fetchWholeZoneCatalog(http, { storefront: FLOWER_STOREFRONT_SLUG, ...flowerFilterQuery(filter) }),
+    // Mỗi dịp hỏi riêng "còn món đang bán gắn thẻ này không" (inStock do máy chủ lọc, chỉ cần 1 món), chạy song song với danh sách chính.
+    Promise.all(
+      FLOWER_OCCASIONS.map(async (o) => {
+        const r = await fetchProducts(http, { storefront: FLOWER_STOREFRONT_SLUG, limit: 1, inStock: 'true', ...flowerFilterQuery({ occasion: o.key, band: null, kind: null }) }).catch(() => undefined);
+        return r && r.data.length > 0 ? o.key : null;
+      }),
+    ).then((keys) => keys.filter((k): k is FlowerOccasionKey => k !== null)),
+  ]);
   const counts = countFlowerSubs(base);
   const matched = filterByFlowerSub(base, filter.kind);
   const { slice: products, page: pageNo, pages } = sliceZonePage(matched, wanted, FLOWER_PAGE_SIZE);
@@ -54,7 +64,7 @@ export default async function FlowerZonePage({ searchParams }: Props) {
   return (
     <>
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />}
-      <FlowerZoneView products={products} zoneTabs={zoneTabsOf(config)} filter={filter} total={total} page={pageNo} pages={pages} counts={counts} />
+      <FlowerZoneView products={products} zoneTabs={zoneTabsOf(config)} filter={filter} total={total} page={pageNo} pages={pages} counts={counts} availableOccasions={availableOccasions} />
     </>
   );
 }
