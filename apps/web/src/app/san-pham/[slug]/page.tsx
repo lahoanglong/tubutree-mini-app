@@ -5,7 +5,9 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { AlertCircle, ChevronRight, MapPin } from 'lucide-react';
+import { isChodeliMuaHoSku, isChodeliProduct } from '@tubutree/app-core/food-zone';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { Badge } from '@/components/mini/badge';
 import { fetchArticlesForProduct } from '@tubutree/app-core/api/articles';
 import { fetchProductBundles } from '@tubutree/app-core/api/bundle';
 import { fetchProductQuestions } from '@tubutree/app-core/api/product-questions';
@@ -258,7 +260,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <PdpLayout
           gallery={
             <div data-pdp-block="gallery" className="min-w-0">
-              <ProductGallery images={images} videos={[...(product.videos ?? []), ...(product.youtubeVideos ?? [])]} name={product.name} variationImages={variationImages} pdpSlug={product.slug} />
+              <ProductGallery images={images} videos={[...(product.videos ?? []), ...(product.youtubeVideos ?? [])]} name={product.name} variationImages={variationImages} pdpSlug={product.slug} chodeliFood={isChodeliProduct({ brand: product.brand, sku: product.variations[0]?.sku })} />
+              {product.variations.some((v) => isChodeliMuaHoSku(v.sku)) && (
+                <div className="px-4 pt-2 md:px-0"><Badge tone="info">{fillCopy('pdp.muaHo')}</Badge></div>
+              )}
               {/* Giờ vàng: giá deal nằm ngay dưới ảnh (đồng hồ, đã bán, giới hạn mua); hết giờ thì thanh biến mất, giá thường quay lại. */}
               <PdpFlashBar product={product} />
             </div>

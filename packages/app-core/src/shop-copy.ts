@@ -382,6 +382,8 @@ export const SHOP_COPY: Record<string, string> = {
   'pdp.videoPlayAria': 'Phát video của {name}',
   // Nhãn trên ảnh đầu của thư viện khi sản phẩm có video (tubu-w68-03): chạm thì dải cuộn tới ô video đầu tiên.
   'pdp.videoJump': 'Video',
+  'pdp.realPhoto': 'Ảnh thực tế',
+  'pdp.muaHo': 'Mua hộ (Đặt trước giao D+1 HCM)',
   'pdp.videoFailed': 'Không phát được video này.',
   // Xem ảnh/video đánh giá toàn màn hình (ReviewMediaLightbox): nhãn đọc của nút mở, nút trước/sau, nhãn người mua, nút thêm giỏ ở chân.
   'review.mediaOpenImage': 'Xem ảnh đánh giá {n}',

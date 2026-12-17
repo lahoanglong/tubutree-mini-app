@@ -89,6 +89,7 @@ export default function ProductGallery({
   name,
   variationImages,
   pdpSlug,
+  chodeliFood = false,
 }: {
   images: string[];
   videos?: string[];
@@ -96,13 +97,15 @@ export default function ProductGallery({
   variationImages?: Record<string, string>;
   /** Lần bấm phát video được đếm vào phễu mua (`pdp_action`). */
   pdpSlug?: string;
+  /** Món Thực phẩm Chợ Deli: đúng hai ảnh, ảnh 2 là ảnh thực tế có nhãn (xem `chodeliFoodImages`). */
+  chodeliFood?: boolean;
 }) {
   const [active, setActive] = useState(0);
   const [broken, setBroken] = useState<ReadonlySet<number>>(new Set());
   const trackRef = useRef<HTMLDivElement>(null);
   // Video cẩm nang gắn với món này (nếu có) vào cuối dải; chưa tải xong hay lỗi thì dải như cũ.
   const clipsQ = useQuery({ ...clipsQuery(coreHttp, { product: pdpSlug ?? '', limit: PDP_VIDEOS_MAX }), enabled: !!pdpSlug, staleTime: 5 * 60_000, retry: false });
-  const media = pdpMedia(images, videos, { youtube: true, clips: playableClips(clipsQ.data?.items ?? []) });
+  const media = pdpMedia(images, videos, { youtube: true, clips: playableClips(clipsQ.data?.items ?? []), chodeliFood, realPhotoBadge: fillCopy('pdp.realPhoto') });
   const count = media.length;
   const firstVideo = pdpFirstVideoIndex(media);
   const selection = usePdpSelection();
@@ -182,6 +185,11 @@ export default function ProductGallery({
             </div>
           ))}
         </div>
+        {media[active]?.kind === 'image' && (media[active] as { badge?: string }).badge && (
+          <span data-testid="pdp-photo-badge" className="pointer-events-none absolute bottom-2 left-2 rounded-pill bg-[var(--color-bg-surface)] px-2 py-0.5 text-label font-semibold text-[color:var(--color-text-secondary)] shadow-e1">
+            {(media[active] as { badge?: string }).badge}
+          </span>
+        )}
         {firstVideo > 0 && active < firstVideo && (
           <button type="button" onClick={() => go(firstVideo)} className="tubu-pdp-video-jump" data-testid="pdp-video-jump">
             <Play aria-hidden="true" fill="currentColor" />

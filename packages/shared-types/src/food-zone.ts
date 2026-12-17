@@ -13,6 +13,9 @@ export const isChodeliProduct = (p: { brand?: string | null; sku?: string | null
 
 export const isChodeliSku = (sku: string | null | undefined): boolean => typeof sku === 'string' && sku.startsWith(CHODELI_SKU_PREFIX) && sku.length > CHODELI_SKU_PREFIX.length;
 
+/** Món Mua hộ của Chợ Deli (đặt trước, giao D+1 HCM): SKU `CDL-MH…`, cùng dấu hiệu bộ đồng bộ dùng để gạt Mua hộ khỏi hàng tươi. */
+export const isChodeliMuaHoSku = (sku: string | null | undefined): boolean => isChodeliSku(sku) && /^MH/i.test((sku as string).slice(CHODELI_SKU_PREFIX.length));
+
 export type FulfillmentPartnerOfOrder = typeof FULFILLMENT_PARTNER_CHODELI | 'MIXED' | null;
 
 /**
