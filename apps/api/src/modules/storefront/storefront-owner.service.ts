@@ -1,6 +1,8 @@
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { ModuleRef } from '@nestjs/core';
 import { PrismaService } from '../../prisma/prisma.service';
+import { MerchantFulfilmentService } from '../merchant/merchant-fulfilment.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { safeErrorText } from '../../common/prisma-log-safe';
 import { recordUserAdminEvent } from '../../common/user-admin-events';
@@ -27,6 +29,8 @@ export interface OwnerBlockers {
   unsettledSales: number;
   /** Khoản đảo tiền (đơn bị trả hoặc hoàn, lần trả một phần đã duyệt) chưa lên phiếu. */
   unsettledReversals: number;
+  /** Hàng "Tubu giao hộ" chưa đối soát xong (nằm trên đơn kho Tubu nên không đếm theo đơn của gian hàng): 0 hoặc 1. */
+  consignmentPending: number;
   /** Phiếu đối soát chưa chuyển tiền (kể cả phiếu âm gian hàng còn nợ Tubu). */
   pendingPayouts: number;
   /** Đơn không huỷ của gian hàng: chủ chưa có thì chỉ gán thẳng được khi bằng 0. */
@@ -61,18 +65,26 @@ const num = (v: Count | null | undefined) => Number(v ?? 0);
  * Đếm mọi khoản còn dính tiền/đơn của gian hàng. Gọi TRONG transaction sau khi khoá dòng gian hàng: đơn đang đặt giữ khoá KEY SHARE
  * trên dòng này (assertPartnerStoresInTx) nên lệnh đổi chủ chờ đơn đó ghi xong rồi mới đếm, không bỏ sót đơn mới.
  */
-export async function countOwnerBlockers(db: Pick<Prisma.TransactionClient, '$queryRaw'>, storefrontId: string): Promise<OwnerBlockers> {
+export async function countOwnerBlockers(
+  db: Pick<Prisma.TransactionClient, '$queryRaw'>,
+  storefrontId: string,
+  /** Đếm hàng giao hộ (MerchantFulfilmentService.hasConsignmentPending); thiếu thì không đếm phần này. */
+  consignment?: (storefrontId: string) => Promise<boolean>,
+): Promise<OwnerBlockers> {
   const [o] = await db.$queryRaw<Record<string, Count>[]>`
     SELECT
       count(*) FILTER (WHERE o."status"::text IN ('PENDING_PAYMENT', 'CONFIRMED', 'PACKED', 'SHIPPING')) AS "openOrders",
       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM "return_requests" r WHERE r."orderId" = o."id" AND r."status"::text = 'REQUESTED')) AS "returning",
       count(*) FILTER (WHERE o."status"::text = 'DELIVERED'
-        AND NOT EXISTS (SELECT 1 FROM "merchant_payout_lines" l WHERE l."orderId" = o."id" AND l."kind"::text = 'SALE')) AS "unsettledSales",
+        AND (o."paymentStatus"::text = 'PAID' OR o."paymentMethod"::text = 'COD')
+        AND NOT EXISTS (SELECT 1 FROM "merchant_payout_lines" l WHERE l."orderId" = o."id" AND l."kind"::text = 'SALE' AND l."orderItemId" IS NULL)) AS "unsettledSales",
       count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM "merchant_payout_lines" l WHERE l."orderId" = o."id" AND l."kind"::text = 'REVERSAL' AND l."refKey" = '')
-        AND ((o."status"::text = 'RETURNED' AND EXISTS (SELECT 1 FROM "merchant_payout_lines" l WHERE l."orderId" = o."id" AND l."kind"::text = 'SALE'))
-          OR (o."paymentMethod"::text = 'COD' AND o."paymentStatus"::text = 'REFUNDED'))) AS "wholeReversals",
-      count(*) FILTER (WHERE EXISTS (SELECT 1 FROM "return_requests" r WHERE r."orderId" = o."id" AND r."status"::text = 'APPROVED'
-          AND EXISTS (SELECT 1 FROM "merchant_payout_lines" l WHERE l."orderId" = o."id" AND l."kind"::text = 'SALE')
+        AND o."status"::text = 'RETURNED'
+        AND (EXISTS (SELECT 1 FROM "merchant_payout_lines" l WHERE l."orderId" = o."id" AND l."kind"::text = 'SALE' AND l."orderItemId" IS NULL)
+          OR (o."paymentMethod"::text = 'COD' AND o."paymentStatus"::text = 'REFUNDED' AND o."total" > 0))) AS "wholeReversals",
+      count(*) FILTER (WHERE EXISTS (SELECT 1 FROM "return_requests" r WHERE r."orderId" = o."id" AND r."status"::text = 'APPROVED' AND r."fullReturn" = false
+          AND NOT (r."shippingRefund" <= 0 AND COALESCE((SELECT SUM(oi."total") FROM "return_request_items" ri JOIN "order_items" oi ON oi."id" = ri."orderItemId" WHERE ri."returnRequestId" = r."id"), 0) = 0)
+          AND EXISTS (SELECT 1 FROM "merchant_payout_lines" l WHERE l."orderId" = o."id" AND l."kind"::text = 'SALE' AND l."orderItemId" IS NULL)
           AND NOT EXISTS (SELECT 1 FROM "merchant_payout_lines" l WHERE l."orderId" = o."id" AND l."kind"::text = 'REVERSAL' AND l."refKey" LIKE 'RETURN:' || r."id" || '%'))) AS "partialReversals",
       count(*) FILTER (WHERE o."status"::text <> 'CANCELLED') AS "liveOrders"
     FROM "orders" o WHERE o."fulfillerStorefrontId" = ${storefrontId}`;
@@ -83,24 +95,23 @@ export async function countOwnerBlockers(db: Pick<Prisma.TransactionClient, '$qu
     returning: num(o?.returning),
     unsettledSales: num(o?.unsettledSales),
     unsettledReversals: num(o?.wholeReversals) + num(o?.partialReversals),
+    consignmentPending: consignment && (await consignment(storefrontId)) ? 1 : 0,
     pendingPayouts: num(p?.pending),
     liveOrders: num(o?.liveOrders),
     payouts: num(p?.all),
   };
 }
 
-/** Câu nêu các khoản còn vướng; null khi đổi được. Gian hàng chưa có chủ cũng phải sạch hẳn đơn và phiếu mới gán thẳng được. */
-export function ownerBlockedReason(b: OwnerBlockers, hasOwner: boolean): string | null {
+/** Câu nêu các khoản còn vướng; null khi đổi được. Gian hàng chưa có chủ cũng phải sạch cùng các khoản đó (đơn, khoản chưa lên phiếu, phiếu) mới gán được. */
+export function ownerBlockedReason(b: OwnerBlockers, _hasOwner = true): string | null {
   const parts = [
     b.openOrders > 0 ? `${b.openOrders} đơn chưa giao xong` : '',
     b.returning > 0 ? `${b.returning} đơn đang chờ duyệt trả hàng` : '',
     b.unsettledSales > 0 ? `${b.unsettledSales} đơn đã giao chưa lên phiếu đối soát` : '',
     b.unsettledReversals > 0 ? `${b.unsettledReversals} khoản trả/hoàn chưa trừ vào phiếu` : '',
+    b.consignmentPending > 0 ? 'hàng Tubu giao hộ chưa đối soát xong' : '',
     b.pendingPayouts > 0 ? `${b.pendingPayouts} phiếu đối soát chưa tất toán (kể cả phiếu âm còn nợ Tubu)` : '',
   ].filter(Boolean);
-  if (parts.length === 0 && !hasOwner && (b.liveOrders > 0 || b.payouts > 0)) {
-    return 'Gian hàng chưa có chủ nhưng đã có đơn hoặc phiếu đối soát. Tất toán xong các khoản đó rồi mới giao được, để tiền không về nhầm tài khoản.';
-  }
   if (parts.length === 0) return null;
   return `Chưa giao được cho người khác: gian hàng còn ${parts.join('; ')}. Giao hết đơn, lập phiếu và chuyển tiền cho xong rồi giao lại, vì tiền của các khoản này sẽ về tài khoản ngân hàng của gian hàng mà người mới sửa được.`;
 }
@@ -117,7 +128,14 @@ export class StorefrontOwnerService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() @Inject(NotificationsService) private readonly notifications?: NotificationsService,
+    // Lấy lười qua ModuleRef (strict:false): StorefrontModule không import MerchantModule để tránh vòng module.
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
+
+  private consignmentCounter(db: Prisma.TransactionClient | PrismaService): ((storefrontId: string) => Promise<boolean>) | undefined {
+    const svc = this.moduleRef?.get(MerchantFulfilmentService, { strict: false });
+    return svc ? (id) => svc.hasConsignmentPending(db as Prisma.TransactionClient, id) : undefined;
+  }
 
   async impact(storefrontId: string): Promise<OwnerImpact> {
     const store = await this.prisma.storefront.findUnique({
@@ -128,7 +146,7 @@ export class StorefrontOwnerService {
       },
     });
     if (!store) throw new NotFoundException('Không tìm thấy gian hàng.');
-    const blockers = await countOwnerBlockers(this.prisma, storefrontId);
+    const blockers = await countOwnerBlockers(this.prisma, storefrontId, this.consignmentCounter(this.prisma));
     const hasBank = store.bankName || store.bankAccountNo || store.bankAccountName;
     return {
       storefrontId: store.id,
@@ -162,7 +180,7 @@ export class StorefrontOwnerService {
           }
           if (store.ownerUserId === input.userId) throw new BadRequestException('Người này đã là chủ gian hàng.');
           // Sau khoá dòng gian hàng: đơn đang đặt đã ghi xong hoặc đang chờ khoá này, nên số đếm là số thật tại lúc đổi.
-          const blockedReason = ownerBlockedReason(await countOwnerBlockers(tx, storefrontId), store.ownerUserId !== null);
+          const blockedReason = ownerBlockedReason(await countOwnerBlockers(tx, storefrontId, this.consignmentCounter(tx)));
           if (blockedReason) throw new ConflictException(blockedReason);
           const [user] = await tx.$queryRaw<{ id: string; fullName: string | null; phone: string | null; role: string; isBlocked: boolean }[]>`
             SELECT "id", "fullName", "phone", "role"::text AS "role", "isBlocked" FROM "users" WHERE "id" = ${input.userId} FOR NO KEY UPDATE`;

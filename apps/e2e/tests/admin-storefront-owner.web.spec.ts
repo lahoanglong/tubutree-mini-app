@@ -19,7 +19,7 @@ const ROW = {
   itemCount: 12, publicVisible: false, hiddenReason: null,
 };
 const DETAIL = { ...ROW, headerNote: 'Thực phẩm tươi giao trong ngày', avatarUrl: null, coverUrl: null, subdomain: null, collections: [] };
-const CLEAN = { openOrders: 0, returning: 0, unsettledSales: 0, unsettledReversals: 0, pendingPayouts: 0, liveOrders: 0, payouts: 0 };
+const CLEAN = { openOrders: 0, returning: 0, unsettledSales: 0, unsettledReversals: 0, consignmentPending: 0, pendingPayouts: 0, liveOrders: 0, payouts: 0 };
 const IMPACT = { storefrontId: 'sf1', title: ROW.title, currentOwner: OWNER, blockers: CLEAN, blockedReason: null as string | null, bank: { bankName: 'VCB', accountNoMasked: '••••••3344', accountName: 'CTY CHO DELI' } };
 const NEW_OWNER = { id: 'new', fullName: 'Lan Phương', phone: '0911222333', role: 'DEALER' };
 

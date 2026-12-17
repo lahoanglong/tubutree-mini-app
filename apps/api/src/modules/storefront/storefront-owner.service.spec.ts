@@ -9,7 +9,7 @@ import { countOwnerBlockers, ownerBlockedReason, StorefrontOwnerService, type Ow
 type Store = { id: string; title: string; type: string; isPartner: boolean; ownerUserId: string | null };
 type User = { id: string; fullName: string | null; phone: string | null; role: string; isBlocked: boolean };
 
-const ZERO: OwnerBlockers = { openOrders: 0, returning: 0, unsettledSales: 0, unsettledReversals: 0, pendingPayouts: 0, liveOrders: 0, payouts: 0 };
+const ZERO: OwnerBlockers = { openOrders: 0, returning: 0, unsettledSales: 0, unsettledReversals: 0, consignmentPending: 0, pendingPayouts: 0, liveOrders: 0, payouts: 0 };
 
 /** Dòng đếm mà countOwnerBlockers đọc từ SQL (tên cột trong câu SELECT). */
 function rows(b: OwnerBlockers) {
@@ -19,7 +19,7 @@ function rows(b: OwnerBlockers) {
   };
 }
 
-function setup(over: { store?: Partial<Store> | null; user?: Partial<User> | null; other?: { title: string } | null; blockers?: Partial<OwnerBlockers>; updateError?: unknown } = {}) {
+function setup(over: { store?: Partial<Store> | null; user?: Partial<User> | null; other?: { title: string } | null; blockers?: Partial<OwnerBlockers>; updateError?: unknown; consignment?: boolean } = {}) {
   const calls: string[] = [];
   const sql: string[] = [];
   const store: Store | undefined = over.store === null ? undefined : { id: 's1', title: 'Chợ Deli', type: 'MERCHANT', isPartner: true, ownerUserId: 'old', ...over.store };
@@ -53,7 +53,8 @@ function setup(over: { store?: Partial<Store> | null; user?: Partial<User> | nul
     $transaction: jest.fn(async (cb: (t: unknown) => unknown) => cb(tx)),
   };
   const notify = jest.fn().mockResolvedValue(undefined);
-  const svc = new StorefrontOwnerService(prisma as unknown as PrismaService, { notify } as unknown as NotificationsService);
+  const moduleRef = { get: jest.fn(() => ({ hasConsignmentPending: jest.fn(async () => over.consignment === true) })) };
+  const svc = new StorefrontOwnerService(prisma as unknown as PrismaService, { notify } as unknown as NotificationsService, moduleRef as never);
   return { svc, tx, notify, calls, sql };
 }
 const IN = { userId: 'new', expectedOwnerUserId: 'old' };
@@ -134,12 +135,22 @@ describe('StorefrontOwnerService.changeOwner', () => {
       expect(tx.userAdminEvent.create).not.toHaveBeenCalled();
       expect(notify).not.toHaveBeenCalled();
     });
-    it('lần gán đầu cũng bị chặn khi gian hàng đã có đơn (đếm thật, không suy từ STORE_CLOSED) hoặc từng có phiếu', async () => {
-      for (const blockers of [{ liveOrders: 1 }, { payouts: 1 }, { openOrders: 1, liveOrders: 1 }]) {
+    it('lần gán đầu cũng bị chặn như đổi chủ khi gian hàng có đơn dở, khoản chưa lên phiếu hoặc phiếu chưa tất toán (đếm thật, không suy từ STORE_CLOSED)', async () => {
+      for (const blockers of [{ openOrders: 1, liveOrders: 1 }, { unsettledSales: 1, liveOrders: 1 }, { pendingPayouts: 1, payouts: 1 }]) {
         const { svc, tx } = setup({ store: { ownerUserId: null }, blockers });
         await expect(svc.changeOwner('a', 's1', { userId: 'new', expectedOwnerUserId: null })).rejects.toBeInstanceOf(ConflictException);
         expect(tx.storefront.update).not.toHaveBeenCalled();
       }
+    });
+    it('hàng Tubu giao hộ chưa đối soát (nằm trên đơn kho Tubu) cũng chặn đổi chủ', async () => {
+      const { svc, tx } = setup({ consignment: true });
+      await expect(svc.changeOwner('a', 's1', IN)).rejects.toThrow(/hàng Tubu giao hộ chưa đối soát xong/);
+      expect(tx.storefront.update).not.toHaveBeenCalled();
+    });
+    it('gian hàng chưa có chủ, từng có đơn nhưng đã tất toán hết: gán được (không kẹt vĩnh viễn)', async () => {
+      const { svc, tx } = setup({ store: { ownerUserId: null }, blockers: { liveOrders: 3, payouts: 2 } });
+      await svc.changeOwner('a', 's1', { userId: 'new', expectedOwnerUserId: null });
+      expect(tx.storefront.update).toHaveBeenCalledTimes(1);
     });
     it('đơn đã huỷ và phiếu đã chuyển xong không chặn khi chủ hiện tại có mặt', async () => {
       await expect(setup({ blockers: { liveOrders: 5, payouts: 4 } }).svc.changeOwner('a', 's1', IN)).resolves.toBeDefined();
@@ -163,8 +174,8 @@ describe('ownerBlockedReason / countOwnerBlockers', () => {
     expect(ownerBlockedReason(ZERO, true)).toBeNull();
     expect(ownerBlockedReason(ZERO, false)).toBeNull();
     expect(ownerBlockedReason({ ...ZERO, openOrders: 1, pendingPayouts: 2 }, true)).toMatch(/1 đơn chưa giao xong; 2 phiếu đối soát chưa tất toán/);
-    expect(ownerBlockedReason({ ...ZERO, liveOrders: 1 }, false)).toMatch(/chưa có chủ nhưng đã có đơn hoặc phiếu/);
-    expect(ownerBlockedReason({ ...ZERO, liveOrders: 1 }, true)).toBeNull();
+    expect(ownerBlockedReason({ ...ZERO, liveOrders: 1, payouts: 2 }, false)).toBeNull();
+    expect(ownerBlockedReason({ ...ZERO, consignmentPending: 1 }, true)).toMatch(/hàng Tubu giao hộ/);
   });
   it('đọc số đếm bigint của Postgres thành số', async () => {
     const db = {
@@ -172,7 +183,7 @@ describe('ownerBlockedReason / countOwnerBlockers', () => {
         .mockResolvedValueOnce([{ openOrders: 2n, returning: 0n, unsettledSales: 1n, wholeReversals: 1n, partialReversals: 2n, liveOrders: 9n }])
         .mockResolvedValueOnce([{ pending: 1n, all: 3n }]),
     };
-    expect(await countOwnerBlockers(db as never, 's1')).toEqual({ openOrders: 2, returning: 0, unsettledSales: 1, unsettledReversals: 3, pendingPayouts: 1, liveOrders: 9, payouts: 3 });
+    expect(await countOwnerBlockers(db as never, 's1')).toEqual({ openOrders: 2, returning: 0, unsettledSales: 1, unsettledReversals: 3, consignmentPending: 0, pendingPayouts: 1, liveOrders: 9, payouts: 3 });
   });
 });
 

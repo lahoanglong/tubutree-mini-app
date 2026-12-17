@@ -106,6 +106,7 @@ export interface StorefrontOwnerImpact {
     returning: number;
     unsettledSales: number;
     unsettledReversals: number;
+    consignmentPending: number;
     pendingPayouts: number;
     liveOrders: number;
     payouts: number;

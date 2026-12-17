@@ -140,7 +140,7 @@ describe('StorefrontsTab (D3-02)', () => {
 
     describe('đổi chủ gian hàng đối tác', () => {
       const partner = () => detail({ type: 'MERCHANT', isPartner: true, title: 'Chợ Deli', ownerUserId: 'old', owner: { id: 'old', fullName: 'Hà', phone: '0900000009', role: 'DEALER', isBlocked: false } });
-      const CLEAN = { openOrders: 0, returning: 0, unsettledSales: 0, unsettledReversals: 0, pendingPayouts: 0, liveOrders: 0, payouts: 0 };
+      const CLEAN = { openOrders: 0, returning: 0, unsettledSales: 0, unsettledReversals: 0, consignmentPending: 0, pendingPayouts: 0, liveOrders: 0, payouts: 0 };
       const IMPACT = { storefrontId: 's1', title: 'Chợ Deli', currentOwner: { id: 'old', fullName: 'Hà', phone: '0900000009', role: 'DEALER' }, blockers: CLEAN, blockedReason: null, bank: { bankName: 'VCB', accountNoMasked: '••••••3344', accountName: 'CTY CHO DELI' } };
       const USERS = { body: { data: [{ id: 'new', fullName: 'Lan', phone: '0911222333', role: 'DEALER' }], meta: { page: 1, limit: 8, total: 1 } } };
       const pick = async (drawer: HTMLElement) => {

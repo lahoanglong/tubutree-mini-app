@@ -1309,6 +1309,35 @@ export class MerchantFulfilmentService {
   }
 
   /**
+   * Gian hàng còn hàng "Tubu giao hộ" chưa đối soát xong (chưa lên phiếu, đủ hạn hay chưa, hoặc bị trả mà chưa trừ): cùng điều kiện với
+   * `storesWithPending`, đọc trong `db` (transaction đổi chủ) cho một gian hàng. Hàng giao hộ nằm trên đơn kho Tubu nên không đếm được theo
+   * `fulfillerStorefrontId` của đơn.
+   */
+  async hasConsignmentPending(db: Db, storefrontId: string): Promise<boolean> {
+    const settleFrom = await this.consignmentSettleFrom(db);
+    const rows = await db.$queryRaw<{ id: string }[]>`
+      SELECT lk."storefrontId" AS "id" FROM "merchant_pancake_links" lk
+        JOIN "order_items" oi ON oi."variationId" = lk."variationId"
+        JOIN "orders" o ON o."id" = oi."orderId"
+       WHERE lk."storefrontId" = ${storefrontId} AND ${consignmentPendingSql(Prisma.raw('lk."storefrontId"'), settleFrom)}
+      UNION
+      SELECT p."storefrontId" FROM "merchant_payout_lines" s
+        JOIN "merchant_payouts" p ON p."id" = s."payoutId"
+        JOIN "orders" o ON o."id" = s."orderId"
+       WHERE p."storefrontId" = ${storefrontId} AND s."kind" = 'SALE' AND s."orderItemId" IS NOT NULL AND (
+         (o."status" = 'RETURNED' AND NOT EXISTS (
+            SELECT 1 FROM "merchant_payout_lines" r WHERE r."orderItemId" = s."orderItemId" AND r."kind" = 'REVERSAL' AND r."refKey" = s."refKey"))
+         OR EXISTS (
+            SELECT 1 FROM "return_request_items" ri JOIN "return_requests" rr ON rr."id" = ri."returnRequestId"
+             WHERE ri."orderItemId" = s."orderItemId" AND rr."status" = 'APPROVED' AND rr."fullReturn" = false
+               AND NOT EXISTS (
+                 SELECT 1 FROM "merchant_payout_lines" r
+                  WHERE r."orderItemId" = s."orderItemId" AND r."kind" = 'REVERSAL'
+                    AND r."refKey" = ${RETURN_REF_PREFIX} || rr."id" || ${`:${ITEM_REF_PREFIX}`} || s."orderItemId")))`;
+    return rows.length > 0;
+  }
+
+  /**
    * Tổng quan cho admin: mỗi gian hàng đang bật cờ đối tác, hoặc có đơn tự giao / hàng "Tubu giao hộ" — số đơn đang xử lý, quá hạn, số khoản
    * và số tiền chờ đối soát (kèm số khoản giao hộ), mức phí sàn/phí giao hộ để admin sửa. Bảng kê chỉ dựng cho gian hàng có
    * khoản chờ (storesWithPending), số đơn đang xử lý đếm gộp một lần.

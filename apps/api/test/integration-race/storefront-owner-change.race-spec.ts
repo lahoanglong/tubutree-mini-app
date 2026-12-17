@@ -299,6 +299,18 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
     expect((await owners.impact(s.id)).bank).toEqual({ bankName: 'VCB', accountNoMasked: '••••••8899', accountName: 'CONG TY GIAN HANG' });
   });
 
+  it('KHÔNG KẸT: đơn đã giao nhưng chưa thu tiền (chuyển khoản chưa PAID) và đơn huỷ không bao giờ lên phiếu nên không chặn đổi chủ', async () => {
+    const admin = await user('ADMIN');
+    const oldOwner = await user();
+    const next = await user();
+    const s = await store(oldOwner.id);
+    await buyerOrder(s.id, 'DELIVERED', { deliveredAt: ago(30), deliveredEffectsAt: new Date(), paymentMethod: 'BANK_TRANSFER', paymentStatus: 'UNPAID' });
+    await buyerOrder(s.id, 'CANCELLED');
+    expect((await owners.impact(s.id)).blockedReason).toBeNull();
+    await owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id));
+    expect(await ownerOf(s.id)).toBe(next.id);
+  });
+
   it('CHẶN: đơn bị trả/hoàn chưa trừ vào phiếu và yêu cầu trả hàng đang chờ duyệt cũng chặn đổi chủ', async () => {
     const admin = await user('ADMIN');
     const oldOwner = await user();
