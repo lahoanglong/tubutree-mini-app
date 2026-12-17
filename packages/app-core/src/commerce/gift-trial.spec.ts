@@ -126,3 +126,29 @@ describe('giftTrialCardView', () => {
     expect(giftTrialCardView(null)).toBeNull();
   });
 });
+
+describe('giftTrialCardView: ca giỏ 18/12 (quà 0đ, đơn chỉ có quà, quà hết hàng)', () => {
+  it('quà 0đ: có giá gốc thì gạch giá gốc rồi 0đ; mọi chữ trên thẻ lấy từ shop-copy', () => {
+    const v = giftTrialCardView(summary({ options: [option('small', 299_000, true, { listPrice: 45_000 })], nextMinOrder: null, shortfall: 0 }));
+    expect(v).toMatchObject({ listPrice: 45_000, badge: 'Quà tặng', qty: 'x1', action: 'Đổi quà', sub: null });
+  });
+
+  it('đơn chỉ có quà (tạm tính 0, chưa đủ mốc, chưa chọn): không có thẻ quà, hàng quà ở trạng thái chưa mở', () => {
+    const only = summary({ base: 0, shortfall: 299_000, options: [option('small', 299_000, false)], selectedVariationId: null });
+    expect(giftTrialCardView(only)).toBeNull();
+    expect(giftTrialRowView(only, { showLocked: true })).toMatchObject({ state: 'locked' });
+  });
+
+  it('quà khách đã chọn vừa hết hàng (máy chủ bỏ nó khỏi danh sách): không còn thẻ, hàng quà mời chọn quà khác', () => {
+    const gone = summary({ options: [option('big', 299_000, true)], selectedVariationId: 'small' });
+    expect(giftTrialCardView(gone)).toBeNull();
+    expect(giftTrialRowView(gone, { showLocked: false })).toMatchObject({ state: 'declined' });
+  });
+
+  it('hết sạch quà: không có khối quà, không vẽ gì ở giỏ', () => {
+    const none = summary({ options: [], selectedVariationId: null });
+    expect(giftTrialCardView(none)).toBeNull();
+    expect(giftTrialRowView(none, { showLocked: true })).toBeNull();
+  });
+});
+
