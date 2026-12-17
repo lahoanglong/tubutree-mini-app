@@ -19,7 +19,7 @@ const ROW = {
   itemCount: 12, publicVisible: false, hiddenReason: null,
 };
 const DETAIL = { ...ROW, headerNote: 'Thực phẩm tươi giao trong ngày', avatarUrl: null, coverUrl: null, subdomain: null, collections: [] };
-const CLEAN = { openOrders: 0, returning: 0, unsettledSales: 0, unsettledReversals: 0, consignmentPending: 0, pendingPayouts: 0, liveOrders: 0, payouts: 0 };
+const CLEAN = { openOrders: 0, consignmentOrders: 0, settlementLines: 0, pendingPayouts: 0, pendingReturns: 0, unreceivedReturns: 0, wastePoint: false };
 const IMPACT = { storefrontId: 'sf1', title: ROW.title, currentOwner: OWNER, blockers: CLEAN, blockedReason: null as string | null, bank: { bankName: 'VCB', accountNoMasked: '••••••3344', accountName: 'CTY CHO DELI' } };
 const NEW_OWNER = { id: 'new', fullName: 'Lan Phương', phone: '0911222333', role: 'DEALER' };
 
@@ -72,7 +72,7 @@ for (const width of [375, 1280] as const) {
     });
 
     test('còn đơn và phiếu dở: không mở hộp xác nhận, nêu đúng lý do, không gửi lệnh đổi chủ', async ({ page, api }) => {
-      mockAdmin(api, { ...IMPACT, blockers: { ...CLEAN, openOrders: 3, liveOrders: 3, pendingPayouts: 1, payouts: 1 }, blockedReason: BLOCKED });
+      mockAdmin(api, { ...IMPACT, blockers: { ...CLEAN, openOrders: 3, pendingPayouts: 1 }, blockedReason: BLOCKED });
       await page.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/admin?tab=storefronts');

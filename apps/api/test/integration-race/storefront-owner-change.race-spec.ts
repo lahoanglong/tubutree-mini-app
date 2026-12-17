@@ -416,7 +416,7 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
     expect((await owners.impact(clean.id)).blockers.consignmentOrders).toBe(0);
   });
 
-  it('M3a KHÔNG KẸT: trả một phần chỉ món 0đ (quà tặng, paidTotal 0) không tạo khoản đối soát nên không chặn đổi chủ mãi mãi', async () => {
+  it('M3a KHÔNG KẸT: trả một phần chỉ món có paidTotal = 0 (giá niêm yết còn, khách không trả đồng nào) không tạo khoản đối soát nên không chặn đổi chủ mãi mãi', async () => {
     const admin = await user('ADMIN');
     const oldOwner = await user();
     const next = await user();
@@ -432,17 +432,17 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
     const vid = product.variations[0]!.id;
     const order = await createOrder(prisma, {
       userId: buyer.id, status: 'DELIVERED', deliveredAt: ago(20), createdAt: ago(22), deliveredEffectsAt: new Date(), fulfiller: 'MERCHANT', fulfillerStorefrontId: s.id,
-      merchantCommissionPct: 0.1, paymentMethod: 'WALLET', paymentStatus: 'PAID', subtotal: 100_000, total: 100_000,
+      merchantCommissionPct: 0.1, paymentMethod: 'WALLET', paymentStatus: 'PAID', subtotal: 150_000, total: 100_000,
       items: {
         create: [
           { variationId: vid, productName: 'Hũ', variationName: 'Hũ', unitPrice: 100_000, quantity: 1, total: 100_000, paidTotal: 100_000 },
-          { variationId: vid, productName: 'Quà tặng 0đ', variationName: 'Hũ', unitPrice: 0, quantity: 1, total: 0, paidTotal: 0, isGift: true },
+          { variationId: vid, productName: 'Món trả bằng mã giảm', variationName: 'Hũ', unitPrice: 50_000, quantity: 1, total: 50_000, paidTotal: 0 },
         ],
       },
     });
     const payout = await settlement.createPayout(admin.id, s.id, 'Kỳ cũ');
     await settlement.markPayoutPaid(admin.id, payout.id, 'CK-Z');
-    const freeItem = await prisma.orderItem.findFirstOrThrow({ where: { orderId: order.id, isGift: true } });
+    const freeItem = await prisma.orderItem.findFirstOrThrow({ where: { orderId: order.id, paidTotal: 0 } });
     await prisma.returnRequest.create({
       data: { orderId: order.id, userId: buyer.id, reason: 'Hỏng', status: 'APPROVED', fullReturn: false, shippingRefund: 0, receivedAt: new Date(), reviewedAt: new Date(), items: { create: { orderItemId: freeItem.id, quantity: 1 } } },
     });
