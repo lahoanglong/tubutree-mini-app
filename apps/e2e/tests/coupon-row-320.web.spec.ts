@@ -58,13 +58,13 @@ test.describe('Giỏ web: hàng mã giảm giá ở 320px', () => {
     expect(f.mids['coupon-placeholder']! - f.mids['coupon-label']!, 'lời mời nằm dưới nhãn (xuống dòng)').toBeGreaterThan(8);
   });
 
-  test('có mã dùng được: cuối hàng ghi "Giảm X ›" một dòng, không "…", hàng vẫn 44px, cả hàng là vùng chạm, không còn nút "Áp dụng"', async ({ page, api }) => {
+  test('có mã dùng được: cuối hàng ghi "Có mã giảm X ›" một dòng, không "…", hàng vẫn 44px, cả hàng là vùng chạm, không còn nút "Áp dụng"', async ({ page, api }) => {
     await openCart(page, api, W320, { hint: HINT });
     const f = await rowFacts(page);
     expectRowIntact(f, undefined, { quickApply: true });
-    await expect(page.getByTestId('coupon-quick-saving')).toHaveText('Giảm 50.000đ');
+    await expect(page.getByTestId('coupon-quick-saving')).toHaveText('Có mã giảm 50.000đ');
     await expect(page.getByTestId('cart-voucher-apply-cta')).toHaveCount(0);
-    expect(f.lines['coupon-hint'], 'dòng gợi ý số mã nhường chỗ cho "Giảm X"').toBeUndefined();
+    expect(f.lines['coupon-hint'], 'dòng gợi ý số mã nhường chỗ cho "Có mã giảm X"').toBeUndefined();
     expect(f.rowH, 'cả hàng mã là vùng chạm từ 44px').toBeGreaterThanOrEqual(44);
   });
 

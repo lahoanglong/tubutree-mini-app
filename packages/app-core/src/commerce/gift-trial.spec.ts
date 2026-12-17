@@ -62,6 +62,18 @@ describe('giftTrialRowView', () => {
       action: 'Chọn quà',
     });
   });
+  it('quà đã chọn vừa hết (khách KHÔNG bấm không nhận): nói quà vừa hết và mời chọn quà khác, không nói "không nhận quà"', () => {
+    const gone = summary({ selectedVariationId: null, declined: false, options: [option('big', 299_000, true)] });
+    const v = giftTrialRowView(gone, { showLocked: false });
+    expect(v).toMatchObject({ state: 'gone', label: 'Quà bạn chọn vừa hết, mời bạn chọn quà khác', action: 'Chọn quà' });
+    expect(v!.label).not.toContain('Không nhận');
+  });
+
+  it('chỉ khi khách tự bấm không nhận mới hiện câu không nhận quà', () => {
+    const declined = giftTrialRowView(summary({ declined: true, selectedVariationId: null }), { showLocked: false });
+    expect(declined!.state).toBe('declined');
+    expect(declined!.label).toContain('Không nhận quà');
+  });
 });
 
 describe('giftTrialSheetView', () => {

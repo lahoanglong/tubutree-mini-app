@@ -154,10 +154,12 @@ const USE = {
 const REASON = {
   STORE_PHYSICAL: '"cửa hàng" ở đây là điểm bán/điểm nhận vật lý của đối tác hoặc của khách (Đổi rác, đại lý, sổ điểm), không phải Gian hàng CTV; D2 chưa tách hai nghĩa nên chưa quyết đổi chữ',
   LEGAL: 'văn bản pháp lý (điều khoản, bảo mật, đổi trả, vận chuyển): "chúng tôi" là chủ thể ký trong văn bản, đổi chữ cần chủ duyệt nội dung, không phải chữ giao diện',
+  OWNER_ROW_TEXT: 'chữ hàng mã ở giỏ do chủ chốt 17/12 ("Có mã giảm 45.000đ ›"): hàng đã có nhãn "Mã giảm giá" bên trái nên cuối hàng viết ngắn để không xuống dòng ở 320px; đổi chữ thì bỏ dòng miễn này',
   MEMBER_LABEL: 'nhãn "Giá sau voucher" là chữ trung tính đã qua Opus r6 cho Giá thành viên (cờ pricing.member_price_enabled TẮT, nhãn đổi được bằng pricing.member_price_label); đổi sang "mã giảm giá" cần PO chốt cùng định nghĩa khách cũ (yêu cầu #20) vì chữ còn ở API member-pricing và 5 spec web',
 } as const;
 
 const EXEMPT: Exemption[] = [
+  { file: 'packages/app-core/src/shop-copy.ts', use: 'Mã giảm giá', max: 1, reason: REASON.OWNER_ROW_TEXT },
   { file: 'apps/web/src/lib/member-prices.ts', use: 'Mã giảm giá', max: 1, reason: REASON.MEMBER_LABEL },
   { file: 'apps/miniapp/src/components/waste-point-picker.tsx', use: USE.store, max: 1, reason: REASON.STORE_PHYSICAL },
   { file: 'apps/miniapp/src/services/account-api.ts', use: USE.store, max: 1, reason: REASON.STORE_PHYSICAL },

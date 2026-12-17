@@ -766,6 +766,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'giftTrial.locked': 44,
   'giftTrial.chosen': null,
   'giftTrial.declined': 32,
+  'giftTrial.gone': 44,
   'giftTrial.nextTier': 40,
   'giftTrial.change': 6,
   'giftTrial.badge': 10,

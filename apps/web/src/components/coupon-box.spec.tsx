@@ -751,7 +751,7 @@ describe('CouponBox — nút "Áp dụng" ở cuối hàng mã (quickApply, W166
   });
   const cta = (root: ParentNode) => root.querySelector<HTMLElement>('[data-testid="cart-voucher-apply-cta"]');
 
-  it('thanh dính (sheet): cuối hàng ghi "Giảm 45.000đ ›", không có nút "Áp dụng" riêng, hàng vẫn 44px', async () => {
+  it('thanh dính (sheet): cuối hàng ghi "Có mã giảm 45.000đ ›", không có nút "Áp dụng" riêng, hàng vẫn 44px', async () => {
     state.coupons = [c('GIAM45', { type: 'AMOUNT', value: 45000, maxDiscount: null })];
     state.previews.mockResolvedValue([{ code: 'GIAM45', eligible: true, discount: 45000 }]);
     const quick = quickOf({ saving: 45000 });
@@ -760,7 +760,7 @@ describe('CouponBox — nút "Áp dụng" ở cuối hàng mã (quickApply, W166
     await flush(8);
     const row = r.container.querySelector<HTMLButtonElement>('[data-testid="coupon-row"]')!;
     expect(cta(r.container)).toBeNull();
-    expect(row.querySelector('[data-testid="coupon-quick-saving"]')!.textContent).toBe('Giảm 45.000đ');
+    expect(row.querySelector('[data-testid="coupon-quick-saving"]')!.textContent).toBe('Có mã giảm 45.000đ');
     expect(r.container.querySelector('[data-testid="coupon-cta"]')).toBeNull();
     expect(r.container.querySelector('[data-testid="coupon-hint"]')).toBeNull();
     expect(smallTouchTargets(r.container)).toEqual([]);

@@ -473,7 +473,7 @@ describe('/gio-hang — chỉ MỘT nút áp mã, ở cuối hàng "Mã giảm g
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(max-width: 767px)', addEventListener: () => {}, removeEventListener: () => {} }));
   const apply = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-testid="cart-voucher-apply-cta"]');
 
-  it('điện thoại: hàng mã TRONG thanh dính ghi "Giảm 45.000đ ›", không có nút "Áp dụng"', async () => {
+  it('điện thoại: hàng mã TRONG thanh dính ghi "Có mã giảm 45.000đ ›", không có nút "Áp dụng"', async () => {
     asPhone();
     state.coupons = [GIAM45];
     state.previews = USABLE;
@@ -481,7 +481,7 @@ describe('/gio-hang — chỉ MỘT nút áp mã, ở cuối hàng "Mã giảm g
     await settle();
     expect(apply(c)).toBeNull();
     const saving = bar(c).querySelector('[data-testid="coupon-quick-saving"]')!;
-    expect(saving.textContent).toBe('Giảm 45.000đ');
+    expect(saving.textContent).toBe('Có mã giảm 45.000đ');
     expect(bar(c).querySelector('[data-testid="coupon-cta"]')).toBeNull();
     expect(bar(c).querySelector('[data-testid="coupon-hint"]')).toBeNull();
     expect(c.querySelector('[data-testid="cart-voucher-hint"]')).toBeNull();

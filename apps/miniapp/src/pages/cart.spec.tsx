@@ -1134,7 +1134,7 @@ describe('CartPage: gợi ý mã dùng được ở dòng "Mã giảm giá" (ch�
       preview('BIG', { eligible: false, reason: 'Cần đơn tối thiểu 500.000đ', discount: 100_000 }),
     ]);
     renderPage();
-    expect(await screen.findByText('Giảm 30.000đ')).toBeInTheDocument();
+    expect(await screen.findByText('Có mã giảm 30.000đ')).toBeInTheDocument();
     expect(screen.queryByText('Chọn hoặc nhập mã')).toBeNull();
     expect(mocks.getCouponPreviews).toHaveBeenCalledTimes(1);
     expect(mocks.getCouponPreviews).toHaveBeenCalledWith({ storefrontSlug: undefined, itemIds: undefined });
@@ -2063,7 +2063,7 @@ describe('CartPage: nút "Mua thêm" ở dòng sắp mở khoá mã (W50A)', () 
   });
 });
 
-describe('CartPage: hàng "Mã giảm giá" ở chân dính là thanh mỏng "Giảm X ›", không có nút áp riêng', () => {
+describe('CartPage: hàng "Mã giảm giá" ở chân dính là thanh mỏng "Có mã giảm X ›", không có nút áp riêng', () => {
   const GIAM45 = { id: 'c-giam45', code: 'GIAM45', type: 'AMOUNT', value: 45_000, minOrder: 100_000, maxDiscount: null, endAt: '2030-01-01T00:00:00Z' };
   const USABLE = [{ code: 'GIAM45', eligible: true, discount: 45_000 }];
   const SAP_MO = { code: 'GIAM45', eligible: false, discount: 0, reason: 'Đơn tối thiểu 100.000đ để dùng mã này.', shortfall: 50_000 };
@@ -2076,10 +2076,10 @@ describe('CartPage: hàng "Mã giảm giá" ở chân dính là thanh mỏng "Gi
     mocks.getCouponPreviews.mockResolvedValue(USABLE);
   });
 
-  it('có mã đủ điều kiện chưa áp: cuối hàng ghi "Giảm 45.000đ ›" (màu deal), không còn nút "Áp dụng" và không còn gợi ý giữa hàng', async () => {
+  it('có mã đủ điều kiện chưa áp: cuối hàng ghi "Có mã giảm 45.000đ ›" (màu deal), không còn nút "Áp dụng" và không còn gợi ý giữa hàng', async () => {
     renderPage();
     const saving = await screen.findByTestId('coupon-quick-saving');
-    expect(saving).toHaveTextContent('Giảm 45.000đ');
+    expect(saving).toHaveTextContent('Có mã giảm 45.000đ');
     expect(screen.queryByTestId('cart-voucher-apply-cta')).toBeNull();
     expect(screen.queryByRole('button', { name: /Áp dụng/ })).toBeNull();
     expect(screen.queryByTestId('coupon-cta')).toBeNull();

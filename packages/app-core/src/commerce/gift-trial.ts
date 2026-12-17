@@ -7,7 +7,7 @@ import { vnd } from './money';
  * nào đang chọn; phần này chỉ đọc khối `giftTrial` của giỏ/báo giá.
  */
 export interface GiftTrialRowView {
-  state: 'locked' | 'chosen' | 'declined';
+  state: 'locked' | 'chosen' | 'declined' | 'gone';
   label: string;
   /** Mốc kế tiếp còn quà chưa mở; null khi đã mở hết hoặc đang ở trạng thái chưa đủ mốc (câu chính đã nói số còn thiếu). */
   sub: string | null;
@@ -28,9 +28,9 @@ export function giftTrialRowView(summary: GiftTrialSummaryDTO | null | undefined
   }
   const sub = summary.nextMinOrder !== null && summary.shortfall > 0 ? fillCopy('giftTrial.nextTier', { amount: vnd(summary.shortfall) }) : null;
   const chosen = summary.options.find((o) => o.variationId === summary.selectedVariationId && o.unlocked);
-  if (summary.declined || !chosen) {
-    return { state: 'declined', label: fillCopy('giftTrial.declined'), sub, action: fillCopy('giftTrial.choose') };
-  }
+  // Câu "không nhận quà" chỉ khi khách tự bấm không nhận; quà đã chọn bị hết thì nói quà vừa hết và mời chọn quà khác.
+  if (summary.declined) return { state: 'declined', label: fillCopy('giftTrial.declined'), sub, action: fillCopy('giftTrial.choose') };
+  if (!chosen) return { state: 'gone', label: fillCopy('giftTrial.gone'), sub, action: fillCopy('giftTrial.choose') };
   return {
     state: 'chosen',
     label: fillCopy('giftTrial.chosen', { name: giftTrialName(chosen) }),

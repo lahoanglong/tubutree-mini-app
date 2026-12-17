@@ -87,6 +87,18 @@ test.describe('Web /gio-hang: dòng quà tặng dùng thử 0đ', () => {
     });
   }
 
+  test('quà đã chọn vừa hết (khách không bấm không nhận): nói quà vừa hết, mời chọn quà khác, nút Chọn quà, không có câu không nhận quà', async ({ page, api }) => {
+    await openCart(page, api, 390);
+    const cart = footerCart({ lines: 3, reached: true });
+    api.get('/cart', { ...cart, items: cart.items.map((l) => ({ ...l, weight: 600 })), giftTrial: { ...chosen(360_000), selectedVariationId: null, declined: false, options: [option('gift-ban-chai', 299_000, true)] } });
+    await page.reload();
+    const row = page.getByTestId('gift-trial-row');
+    await expect(row).toContainText('Quà bạn chọn vừa hết, mời bạn chọn quà khác', { timeout: 15_000 });
+    await expect(row).not.toContainText('Không nhận quà');
+    await expect(row.getByTestId('gift-trial-change')).toHaveText('Chọn quà');
+    expect(await pageWidth(page)).toBeLessThanOrEqual(390);
+  });
+
   test('390px: "Đổi" mở tấm chọn, quà chưa mở bị khoá, "Không nhận quà" gửi PUT /cart/gift null', async ({ page, api }) => {
     api.put('/cart/gift', ({ call }) => {
       const variationId = (call.body as { variationId: string | null }).variationId;
