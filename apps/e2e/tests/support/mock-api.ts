@@ -1,7 +1,18 @@
 import { test as base, expect, type Request, type Route } from '@playwright/test';
 import { waitForHydrationAfterGoto } from './hydrate';
 import { captureByPathname, installVisualMode, recordTourUnmocked } from './visual';
-import type { AuthUser, CampaignReadinessDto, CustomerRetentionDto, AdminExternalPhotoClaimListResponse, ExternalClaimFunnel, GoodwillCreditList, LoginResponse, OrderDTO, WasteMeDTO, ZonesReadinessDto } from '@tubutree/shared-types';
+import type {
+  AuthUser,
+  CampaignReadinessDto,
+  CustomerRetentionDto,
+  AdminExternalPhotoClaimListResponse,
+  ExternalClaimFunnel,
+  GoodwillCreditList,
+  LoginResponse,
+  OrderDTO,
+  WasteMeDTO,
+  ZonesReadinessDto,
+} from '@tubutree/shared-types';
 import type { MeProfile, NewCustomerOffer } from '../../../miniapp/src/services/account-api';
 import type { CartSummary, PublicConfig } from '../../../miniapp/src/services/shop-api';
 
@@ -108,7 +119,8 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1', '0.0.0.0'
 export class MockApi {
   private readonly routes: RouteDef[] = [];
   private readonly allowed = new Set<string>();
-  private readonly waiters: { method: string; regex: RegExp; resolve: (c: MockCall) => void }[] = [];
+  private readonly waiters: { method: string; regex: RegExp; resolve: (c: MockCall) => void }[] =
+    [];
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
   /** Độ cụ thể (số đoạn cố định) của route ĐÃ trả lời mỗi lời gọi — để callsTo không đếm nhầm. */
   private readonly servedLiterals = new WeakMap<MockCall, number>();
@@ -140,7 +152,14 @@ export class MockApi {
    */
   fallback(method: string, pattern: string, handler: MockHandler): this {
     const { regex, keys } = compile(pattern);
-    this.routes.unshift({ method: method.toUpperCase(), pattern, regex, keys, literals: literalCount(pattern), handler });
+    this.routes.unshift({
+      method: method.toUpperCase(),
+      pattern,
+      regex,
+      keys,
+      literals: literalCount(pattern),
+      handler,
+    });
     return this;
   }
   post(pattern: string, handler: MockHandler): this {
@@ -173,7 +192,9 @@ export class MockApi {
     const { regex } = compile(pattern);
     const m = method.toUpperCase();
     const literals = literalCount(pattern);
-    return this.calls.filter((c) => c.method === m && regex.test(c.path) && (this.servedLiterals.get(c) ?? 0) <= literals);
+    return this.calls.filter(
+      (c) => c.method === m && regex.test(c.path) && (this.servedLiterals.get(c) ?? 0) <= literals,
+    );
   }
 
   /**
@@ -185,7 +206,12 @@ export class MockApi {
     const m = method.toUpperCase();
     const p = new Promise<MockCall>((resolve, reject) => {
       const timer = setTimeout(
-        () => reject(new Error(`Hết ${timeoutMs}ms mà chưa thấy ${m} ${pattern}. Đã gọi: ${this.describeCalls()}`)),
+        () =>
+          reject(
+            new Error(
+              `Hết ${timeoutMs}ms mà chưa thấy ${m} ${pattern}. Đã gọi: ${this.describeCalls()}`,
+            ),
+          ),
         timeoutMs,
       );
       this.timers.add(timer);
@@ -238,13 +264,25 @@ export class MockApi {
     best.route.keys.forEach((k, idx) => {
       params[k] = decodeURIComponent(best.match[idx + 1] ?? '');
     });
-    const call: MockCall = { method: method.toUpperCase(), path, query: new URLSearchParams(), body: undefined, headers: {} };
-    const out = typeof best.route.handler === 'function' ? await (best.route.handler as HandlerFn)({ call, params, request: undefined as never }) : best.route.handler;
+    const call: MockCall = {
+      method: method.toUpperCase(),
+      path,
+      query: new URLSearchParams(),
+      body: undefined,
+      headers: {},
+    };
+    const out =
+      typeof best.route.handler === 'function'
+        ? await (best.route.handler as HandlerFn)({ call, params, request: undefined as never })
+        : best.route.handler;
     return isReply(out) ? out.json : out;
   }
 
   /** Route khớp method + path: nhiều đoạn cố định nhất, hoà thì đăng ký sau cùng. */
-  private pickRoute(method: string, path: string): { route: RouteDef; match: RegExpExecArray } | undefined {
+  private pickRoute(
+    method: string,
+    path: string,
+  ): { route: RouteDef; match: RegExpExecArray } | undefined {
     let best: { route: RouteDef; match: RegExpExecArray } | undefined;
     for (const r of this.routes) {
       if (r.method !== method) continue;
@@ -288,14 +326,19 @@ export class MockApi {
       });
       let out: unknown;
       try {
-        out = typeof r.handler === 'function' ? await (r.handler as HandlerFn)({ call, params, request }) : r.handler;
+        out =
+          typeof r.handler === 'function'
+            ? await (r.handler as HandlerFn)({ call, params, request })
+            : r.handler;
       } catch (err) {
         // Không throw trong route handler (thành unhandled rejection) — ghi lại để fixture fail rõ ràng.
         this.handlerErrors.push(`${method} ${r.pattern}: ${String(err)}`);
         await route.fulfill({
           status: 500,
           headers: { ...cors, 'content-type': 'application/json' },
-          body: JSON.stringify({ message: `[E2E] mock ${method} ${r.pattern} lỗi: ${String(err)}` }),
+          body: JSON.stringify({
+            message: `[E2E] mock ${method} ${r.pattern} lỗi: ${String(err)}`,
+          }),
         });
         return;
       }
@@ -321,7 +364,11 @@ export class MockApi {
     await route.fulfill({
       status: 404,
       headers: { ...cors, 'content-type': 'application/json; charset=utf-8' },
-      body: JSON.stringify({ statusCode: 404, error: 'E2E_UNMOCKED', message: `[E2E] Chưa mock ${method} ${path}` }),
+      body: JSON.stringify({
+        statusCode: 404,
+        error: 'E2E_UNMOCKED',
+        message: `[E2E] Chưa mock ${method} ${path}`,
+      }),
     });
   }
 }
@@ -394,23 +441,60 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Cờ mới đều tắt như PROD: xuất dữ liệu, tra mã đóng gói và ảnh đóng gói trả 404; danh sách rỗng ở nơi API trả mảng.
       api.fallback('GET', '/me/data-export', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/me/subscriptions/boxes', []);
-      api.fallback('GET', '/staff/packing/lookup', reply(404, { statusCode: 404, message: 'Not Found' }));
-      api.fallback('GET', '/staff/packing/photos', reply(404, { statusCode: 404, message: 'Not Found' }));
+      api.fallback('GET', '/meal-kits', reply(404, { statusCode: 404, message: 'Not Found' }));
+      api.fallback(
+        'GET',
+        '/staff/packing/lookup',
+        reply(404, { statusCode: 404, message: 'Not Found' }),
+      );
+      api.fallback(
+        'GET',
+        '/staff/packing/photos',
+        reply(404, { statusCode: 404, message: 'Not Found' }),
+      );
       api.fallback('GET', '/admin/short-links', []);
       // Vòng quay quà sự kiện: mặc định như PROD khi cờ event_wheel.enabled tắt.
       api.fallback('GET', '/event-wheel/active', { slug: null });
       api.fallback('GET', '/event-wheel/cart-gift', { gift: null, suggestions: [] });
-      api.fallback('GET', '/event-wheel/events/:slug', reply(404, { statusCode: 404, message: 'Not Found' }));
+      api.fallback(
+        'GET',
+        '/event-wheel/events/:slug',
+        reply(404, { statusCode: 404, message: 'Not Found' }),
+      );
       api.fallback('GET', '/admin/event-wheel/events', []);
-      api.fallback('GET', '/admin/event-wheel/events/:id', reply(404, { statusCode: 404, message: 'Not Found' }));
-      api.fallback('GET', '/admin/event-wheel/events/:id/stats', reply(404, { statusCode: 404, message: 'Not Found' }));
-      api.fallback('GET', '/admin/winback-preview', { enabled: false, cap: null, eligible: 0, blockedByCap: false, days: 60, amount: 50000 });
+      api.fallback(
+        'GET',
+        '/admin/event-wheel/events/:id',
+        reply(404, { statusCode: 404, message: 'Not Found' }),
+      );
+      api.fallback(
+        'GET',
+        '/admin/event-wheel/events/:id/stats',
+        reply(404, { statusCode: 404, message: 'Not Found' }),
+      );
+      api.fallback('GET', '/admin/winback-preview', {
+        enabled: false,
+        cap: null,
+        eligible: 0,
+        blockedByCap: false,
+        days: 60,
+        amount: 50000,
+      });
       // Ngăn chi tiết Admin > Gian hàng hỏi số liệu đổi chủ khi bấm "Giao gian hàng": mặc định sạch, không chặn, chưa có chủ và tài khoản.
       api.fallback('GET', '/admin/storefronts/:param/owner-change', {
         storefrontId: '',
         title: '',
         currentOwner: null,
-        blockers: { openOrders: 0, consignmentOrders: 0, settlementLines: 0, activeLinks: 0, pendingPayouts: 0, pendingReturns: 0, unreceivedReturns: 0, wastePoint: false },
+        blockers: {
+          openOrders: 0,
+          consignmentOrders: 0,
+          settlementLines: 0,
+          activeLinks: 0,
+          pendingPayouts: 0,
+          pendingReturns: 0,
+          unreceivedReturns: 0,
+          wastePoint: false,
+        },
         blockedReason: null,
         bank: null,
       });
@@ -427,11 +511,26 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         totalRanked: 0,
         minOrderValue: 100_000,
         rows: [],
-        me: { rank: null, deliveredOrders: 0, prizePoints: 0, ordersToEnter: 1, optIn: false, publicName: null, anonLabel: 'CTV #0000' },
+        me: {
+          rank: null,
+          deliveredOrders: 0,
+          prizePoints: 0,
+          ordersToEnter: 1,
+          optIn: false,
+          publicName: null,
+          anonLabel: 'CTV #0000',
+        },
         prizes: [],
       });
       // Ô KPI đầu tab Đơn hàng (admin) đọc số đếm vận hành ở mọi lần mở tab; spec kiểm ô KPI tự mock số khác 0.
-      api.fallback('GET', '/admin/orders/ops-counts', { guestWeb: 0, guestWebUnmerged: 0, bankTransferPending: 0, bankTransferOverdue: 0, overdueCancelled: 0, ttlHours: 24 });
+      api.fallback('GET', '/admin/orders/ops-counts', {
+        guestWeb: 0,
+        guestWebUnmerged: 0,
+        bankTransferPending: 0,
+        bankTransferOverdue: 0,
+        overdueCancelled: 0,
+        ttlHours: 24,
+      });
       // Trang Hôm nay của ADMIN đọc thẻ "Điều phối hôm nay" ở mọi lần mở /admin; mặc định chưa có đơn, hàng sắp hết hay hoa hồng chờ chi.
       // Thẻ "Vận hành 12.12" cùng trang: mặc định chưa có đơn, combo hay mã gần hết lượt.
       api.fallback('GET', '/admin/dashboard/campaign-ops', {
@@ -457,35 +556,101 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
           other: { count: 0, amount: 0 },
         },
         lowStock: { threshold: 5, count: 0, outOfStock: 0, items: [] },
-        ctvPayouts: { approvedAmount: 0, approvedCtvs: 0, holdingAmount: 0, pendingAmount: 0, withdrawingAmount: 0, autoWalletTransfer: true },
+        ctvPayouts: {
+          approvedAmount: 0,
+          approvedCtvs: 0,
+          holdingAmount: 0,
+          pendingAmount: 0,
+          withdrawingAmount: 0,
+          autoWalletTransfer: true,
+        },
       });
       // Tab Tổng quan chỉ số (admin) đọc thẻ "Sẵn sàng chiến dịch và AI" mỗi lần mở: mặc định chưa tạo mã/combo nào, không có giá lỗi, chưa có khoá AI.
       api.fallback('GET', '/admin/campaign-readiness', {
         generatedAt: '2026-12-02T03:00:00.000Z',
         coupons: [
-          { code: 'TUBU1212', title: 'Mừng 12.12: giảm 50.000đ đơn từ 499.000đ', status: 'missing', startAt: '2026-12-09T17:00:00.000Z', endAt: '2026-12-12T16:59:59.000Z', usedCount: null, usageLimit: null },
-          { code: 'XANH1212', title: 'Mừng 12.12: giảm 12% đơn từ 299.000đ', status: 'missing', startAt: '2026-12-09T17:00:00.000Z', endAt: '2026-12-12T16:59:59.000Z', usedCount: null, usageLimit: null },
+          {
+            code: 'TUBU1212',
+            title: 'Mừng 12.12: giảm 50.000đ đơn từ 499.000đ',
+            status: 'missing',
+            startAt: '2026-12-09T17:00:00.000Z',
+            endAt: '2026-12-12T16:59:59.000Z',
+            usedCount: null,
+            usageLimit: null,
+          },
+          {
+            code: 'XANH1212',
+            title: 'Mừng 12.12: giảm 12% đơn từ 299.000đ',
+            status: 'missing',
+            startAt: '2026-12-09T17:00:00.000Z',
+            endAt: '2026-12-12T16:59:59.000Z',
+            usedCount: null,
+            usageLimit: null,
+          },
         ],
         combos: [
           { title: 'Combo Tết An Khang', pct: 10, status: 'missing', startAt: null, endAt: null },
           { title: 'Combo Tết Sum Vầy', pct: 5, status: 'missing', startAt: null, endAt: null },
           { title: 'Combo Tết Đủ Đầy', pct: 10, status: 'missing', startAt: null, endAt: null },
         ],
-        priceAnomalies: { thresholdVnd: 1000, scanned: 0, flagged: 0, lowPrice: 0, invalidDiscount: 0, customerFacing: 0, publicProductsLowBasePrice: 0 },
-        ai: { enabled: true, selectedProvider: null, providerInUse: null, providerOrder: [], model: null, keyConfigured: false, gatewayInUse: false, available: false },
+        priceAnomalies: {
+          thresholdVnd: 1000,
+          scanned: 0,
+          flagged: 0,
+          lowPrice: 0,
+          invalidDiscount: 0,
+          customerFacing: 0,
+          publicProductsLowBasePrice: 0,
+        },
+        ai: {
+          enabled: true,
+          selectedProvider: null,
+          providerInUse: null,
+          providerOrder: [],
+          model: null,
+          keyConfigured: false,
+          gatewayInUse: false,
+          available: false,
+        },
       } satisfies CampaignReadinessDto);
       // Tab Tổng quan chỉ số (admin) đọc thẻ "Sẵn sàng mở bán Thực phẩm và Hoa" mỗi lần mở: mặc định chưa nạp danh sách phường, chưa có gian hàng.
       api.fallback('GET', '/admin/zones-readiness', {
         generatedAt: '2026-12-09T20:00:00.000Z',
         lights: [
-          { key: 'wards', label: 'Danh sách phường loại trừ', ok: false, detail: 'Chưa có mã phường loại hợp lệ.' },
-          { key: 'storefronts', label: 'Gian hàng Thực phẩm và Hoa', ok: false, detail: 'Chưa có gian hàng.' },
-          { key: 'owners', label: 'Gian hàng có chủ vào được Cổng người bán', ok: false, detail: 'Chưa có gian hàng.' },
+          {
+            key: 'wards',
+            label: 'Danh sách phường loại trừ',
+            ok: false,
+            detail: 'Chưa có mã phường loại hợp lệ.',
+          },
+          {
+            key: 'storefronts',
+            label: 'Gian hàng Thực phẩm và Hoa',
+            ok: false,
+            detail: 'Chưa có gian hàng.',
+          },
+          {
+            key: 'owners',
+            label: 'Gian hàng có chủ vào được Cổng người bán',
+            ok: false,
+            detail: 'Chưa có gian hàng.',
+          },
           { key: 'skus', label: 'Ít nhất 10 SKU mỗi khu', ok: false, detail: 'Chưa có số liệu.' },
-          { key: 'checkout', label: 'Checkout đóng an toàn', ok: true, detail: 'Hàng rào đang BẬT.' },
+          {
+            key: 'checkout',
+            label: 'Checkout đóng an toàn',
+            ok: true,
+            detail: 'Hàng rào đang BẬT.',
+          },
         ],
         ready: false,
-        flags: { zonesEnabled: false, foodEnabled: false, flowerEnabled: false, hcmOnlyEnabled: true, internalPreviewEnabled: false },
+        flags: {
+          zonesEnabled: false,
+          foodEnabled: false,
+          flowerEnabled: false,
+          hcmOnlyEnabled: true,
+          internalPreviewEnabled: false,
+        },
         internalPreviewUserCount: 0,
         excludedWardCount: 0,
         storefronts: [],
@@ -494,9 +659,25 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/admin/customer-retention', {
         generatedAt: '2026-12-08T03:00:00.000Z',
         days: 30,
-        orders: { orders: 0, customers: 0, returningCustomers: 0, returningOrders: 0, returningOrdersWithVoucher: 0, newOrders: 0, newOrdersWithVoucher: 0, couponDiscountTotal: 0, truncated: false },
+        orders: {
+          orders: 0,
+          customers: 0,
+          returningCustomers: 0,
+          returningOrders: 0,
+          returningOrdersWithVoucher: 0,
+          newOrders: 0,
+          newOrdersWithVoucher: 0,
+          couponDiscountTotal: 0,
+          truncated: false,
+        },
         memberPricing: { enabled: false, cartsWithAutoCoupon: 0 },
-        refill: { remindersSent: 0, remindersReordered: 0, wasteCompleted: 0, wasteCompletedCustomers: 0, pointsAwarded: 0 },
+        refill: {
+          remindersSent: 0,
+          remindersReordered: 0,
+          wasteCompleted: 0,
+          wasteCompletedCustomers: 0,
+          pointsAwarded: 0,
+        },
         topVouchers: [],
       } satisfies CustomerRetentionDto);
       // Tab "Kế hoạch nhập hàng" ở /admin/doi-soat-kho?tab=nhap-hang đọc bảng đề xuất mỗi lần mở: mặc định chưa có biến thể nào cần nhập.
@@ -512,7 +693,12 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         truncated: false,
       });
       // Hồ sơ khách của ADMIN (ngăn kéo ở tab Đơn hàng, Người dùng, Chat CSKH) đọc hạn mức "Tặng thiện chí": mặc định chưa tặng lần nào hôm nay.
-      api.fallback('GET', '/admin/users/:id/goodwill-credits', { perGrantMax: 200_000, dailyCap: 1_000_000, dailyUsed: 0, items: [] } satisfies GoodwillCreditList);
+      api.fallback('GET', '/admin/users/:id/goodwill-credits', {
+        perGrantMax: 200_000,
+        dailyCap: 1_000_000,
+        dailyUsed: 0,
+        items: [],
+      } satisfies GoodwillCreditList);
       // Tab Sản phẩm (admin) tra nguồn số đã bán khi gõ từ khoá: mặc định không có sản phẩm khớp.
       api.fallback('GET', '/admin/products/sold-sources', []);
       // Tab Đánh giá (admin) hiện phễu đánh giá: mặc định cờ admin.review_funnel_enabled tắt như PROD (thẻ không vẽ gì).
@@ -524,9 +710,38 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/admin/config', []);
       // Tab Phân tích (admin) có số liệu thì hỏi thêm cohort tháng và phễu theo ngày: mặc định chưa có dòng snapshot nào.
       api.fallback('GET', '/admin/analytics/cohort-repeat', []);
-      api.fallback('GET', '/admin/notification-templates/preview', { items: [], summary: { total: 0, withProblems: 0 } });
-      api.fallback('GET', '/admin/analytics/coupon-abuse', { days: 14, total: 0, truncated: false, blocked: 0, accounts: 0, byCoupon: [], byMatch: { phone: 0, address: 0, both: 0 }, recent: [] });
-      api.fallback('GET', '/admin/pancake-reconcile/catalog-diff', { generatedAt: '2026-12-04T00:00:00.000Z', minDrift: 2, pancakeVariations: 0, webLinked: 0, counts: { withIssues: 0, REMOVED_ON_PANCAKE: 0, MISSING_ON_PANCAKE: 0, PRICE_DIFF: 0, OFF_ON_WEB: 0, MISSING_ON_WEB: 0, STOCK_DIFF: 0, HIDDEN_ON_PANCAKE: 0 }, rows: [], truncated: false });
+      api.fallback('GET', '/admin/notification-templates/preview', {
+        items: [],
+        summary: { total: 0, withProblems: 0 },
+      });
+      api.fallback('GET', '/admin/analytics/coupon-abuse', {
+        days: 14,
+        total: 0,
+        truncated: false,
+        blocked: 0,
+        accounts: 0,
+        byCoupon: [],
+        byMatch: { phone: 0, address: 0, both: 0 },
+        recent: [],
+      });
+      api.fallback('GET', '/admin/pancake-reconcile/catalog-diff', {
+        generatedAt: '2026-12-04T00:00:00.000Z',
+        minDrift: 2,
+        pancakeVariations: 0,
+        webLinked: 0,
+        counts: {
+          withIssues: 0,
+          REMOVED_ON_PANCAKE: 0,
+          MISSING_ON_PANCAKE: 0,
+          PRICE_DIFF: 0,
+          OFF_ON_WEB: 0,
+          MISSING_ON_WEB: 0,
+          STOCK_DIFF: 0,
+          HIDDEN_ON_PANCAKE: 0,
+        },
+        rows: [],
+        truncated: false,
+      });
       api.fallback('GET', '/admin/analytics/funnel-daily', []);
       // Tab Noel (admin) chỉ mở khi `theme.seasonal` = christmas; mặc định mùa tắt nên số liệu rỗng, đủ khối để vẽ không lỗi.
       api.fallback('GET', '/admin/analytics/noel', {
@@ -536,17 +751,55 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         fromDayKey: '2026-10-22',
         toDayKey: '2026-10-28',
         claims: { users: 0, claims: 0, perDay: [], reachedStreak3: 0, reachedStreak7: 0 },
-        advent: { year: 2026, phase: 'before', daysElapsed: 0, requiredDays: 0, opensByDay: [], openedAny: 0, completed: null, completionPct: null },
+        advent: {
+          year: 2026,
+          phase: 'before',
+          daysElapsed: 0,
+          requiredDays: 0,
+          opensByDay: [],
+          openedAny: 0,
+          completed: null,
+          completionPct: null,
+        },
         ornaments: [],
         share: { users: 0, taps: 0 },
         snow: { on: { users: 0, taps: 0 }, off: { users: 0, taps: 0 }, offSharePct: null },
         games: [],
         economy: {
           caps: { miniWaterPerUserDay: 0, miniPointsPerUserDay: 0, miniGlobalPointsPerDay: 0 },
-          current: { fromDayKey: '2026-10-22', toDayKey: '2026-10-28', miniUsers: 0, miniRewardedRounds: 0, miniWater: 0, miniPoints: 0, maxUserWaterInDay: 0, maxUserPointsInDay: 0, maxGlobalPointsInDay: 0, arcadeRewardedRuns: 0, arcadeWater: 0 },
-          previous: { fromDayKey: '2026-10-15', toDayKey: '2026-10-21', miniUsers: 0, miniRewardedRounds: 0, miniWater: 0, miniPoints: 0, maxUserWaterInDay: 0, maxUserPointsInDay: 0, maxGlobalPointsInDay: 0, arcadeRewardedRuns: 0, arcadeWater: 0 },
+          current: {
+            fromDayKey: '2026-10-22',
+            toDayKey: '2026-10-28',
+            miniUsers: 0,
+            miniRewardedRounds: 0,
+            miniWater: 0,
+            miniPoints: 0,
+            maxUserWaterInDay: 0,
+            maxUserPointsInDay: 0,
+            maxGlobalPointsInDay: 0,
+            arcadeRewardedRuns: 0,
+            arcadeWater: 0,
+          },
+          previous: {
+            fromDayKey: '2026-10-15',
+            toDayKey: '2026-10-21',
+            miniUsers: 0,
+            miniRewardedRounds: 0,
+            miniWater: 0,
+            miniPoints: 0,
+            maxUserWaterInDay: 0,
+            maxUserPointsInDay: 0,
+            maxGlobalPointsInDay: 0,
+            arcadeRewardedRuns: 0,
+            arcadeWater: 0,
+          },
         },
-        retention: { cohortFromDayKey: '2026-10-20', cohortToDayKey: '2026-10-26', noel: { userDays: 0, returned: 0, ratePct: null }, other: { userDays: 0, returned: 0, ratePct: null } },
+        retention: {
+          cohortFromDayKey: '2026-10-20',
+          cohortToDayKey: '2026-10-26',
+          noel: { userDays: 0, returned: 0, ratePct: null },
+          other: { userDays: 0, returned: 0, ratePct: null },
+        },
       });
       // Phễu đơn sàn → điểm → mua lại của tab "Tích điểm đơn sàn" (admin): mặc định kỳ 30 ngày chưa có lượt gửi mã nào.
       api.fallback('GET', '/admin/external-claims/funnel', {
@@ -579,31 +832,68 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/campaigns/sale-1212', { enabled: false, endsAt: null, coupon: null });
       // Cẩm nang (chỉ web): mặc định chưa có bài nào như PROD trước khi chuyển bài; bài lạ 404 như bài nháp.
       api.fallback('GET', '/articles', { data: [], meta: { page: 1, limit: 12, total: 0 } });
-      api.fallback('GET', '/articles/:slug', reply(404, { statusCode: 404, message: 'Không tìm thấy bài viết' }));
+      api.fallback(
+        'GET',
+        '/articles/:slug',
+        reply(404, { statusCode: 404, message: 'Không tìm thấy bài viết' }),
+      );
       // Bình luận bài Cẩm nang: cờ articles.comments_enabled TẮT trên PROD, route khách trả 404; danh sách admin rỗng.
-      api.fallback('GET', '/articles/:param/comments', reply(404, { statusCode: 404, message: 'Not Found' }));
-      api.fallback('GET', '/articles/:param/comments/mine', reply(404, { statusCode: 404, message: 'Not Found' }));
-      api.fallback('GET', '/articles/comments/counts', reply(404, { statusCode: 404, message: 'Not Found' }));
-      api.fallback('DELETE', '/articles/comments/:param', reply(404, { statusCode: 404, message: 'Not Found' }));
+      api.fallback(
+        'GET',
+        '/articles/:param/comments',
+        reply(404, { statusCode: 404, message: 'Not Found' }),
+      );
+      api.fallback(
+        'GET',
+        '/articles/:param/comments/mine',
+        reply(404, { statusCode: 404, message: 'Not Found' }),
+      );
+      api.fallback(
+        'GET',
+        '/articles/comments/counts',
+        reply(404, { statusCode: 404, message: 'Not Found' }),
+      );
+      api.fallback(
+        'DELETE',
+        '/articles/comments/:param',
+        reply(404, { statusCode: 404, message: 'Not Found' }),
+      );
       api.fallback('GET', '/admin/article-comments', { page: 1, items: [] });
       // Dải chủ đề của Cẩm nang (web /cam-nang, Mini /guides) tự ẩn khi rỗng: mặc định chưa có chủ đề nào.
       api.fallback('GET', '/articles/topics', []);
       // Chủ đề lạ 404 như chủ đề đã tắt.
-      api.fallback('GET', '/articles/topics/:slug', reply(404, { statusCode: 404, message: 'Không tìm thấy chủ đề' }));
+      api.fallback(
+        'GET',
+        '/articles/topics/:slug',
+        reply(404, { statusCode: 404, message: 'Không tìm thấy chủ đề' }),
+      );
       // Khối "Cẩm nang liên quan" ở trang sản phẩm tự ẩn khi rỗng: mặc định sản phẩm chưa có bài nào.
       api.fallback('GET', '/articles/for-product/:slug', []);
       api.fallback('GET', '/admin/articles', []);
       // Ô "Chủ đề" của form soạn bài và bảng Chủ đề ở /admin/cam-nang: mặc định chưa có chủ đề nào.
       api.fallback('GET', '/admin/article-topics', []);
-      api.fallback('GET', '/admin/articles/:id', reply(404, { statusCode: 404, message: 'Không tìm thấy bài viết' }));
+      api.fallback(
+        'GET',
+        '/admin/articles/:id',
+        reply(404, { statusCode: 404, message: 'Không tìm thấy bài viết' }),
+      );
       // Video mẹo (web /cam-nang/video, Mini /clips, dải Trang chủ, thư viện PDP) tự ẩn khi rỗng: mặc định chưa có video nào như PROD trước khi nhập Shorts; video lạ 404 như video nháp.
       api.fallback('GET', '/admin/clips', []);
-      api.fallback('GET', '/admin/content-stats', { from: '2026-11-02', to: '2026-12-01', items: [], totals: { views: 0, completes: 0, productTaps: 0, addToCarts: 0, orders: 0, revenue: 0 } });
+      api.fallback('GET', '/admin/content-stats', {
+        from: '2026-11-02',
+        to: '2026-12-01',
+        items: [],
+        totals: { views: 0, completes: 0, productTaps: 0, addToCarts: 0, orders: 0, revenue: 0 },
+      });
       // Đo lường Cẩm nang (POST công khai, 204): màn đọc bài/xem video gửi và bỏ qua kết quả.
       api.fallback('POST', '/content-events', replyEmptyBody(204));
       api.fallback('GET', '/clips', { items: [], nextCursor: null });
       api.fallback('GET', '/clips/home', []);
-      api.fallback('GET', '/clips/:id', reply(404, { statusCode: 404, message: 'Không tìm thấy video' }));
+      api.fallback(
+        'GET',
+        '/clips/:id',
+        reply(404, { statusCode: 404, message: 'Không tìm thấy video' }),
+      );
       // Dải "Khách hàng sống xanh" ở Trang chủ chỉ hỏi khi /config/public bật reviewGreenCorner; mặc định như PROD khi cờ reviews.green_corner_enabled tắt.
       api.fallback('GET', '/green-corner', { enabled: false, items: [] });
       // Số suất Giờ vàng khách còn mua được (đã trừ đơn trước) cho nút mua: mặc định chưa có số nào, UI giữ số theo danh sách Giờ vàng như API cũ.
@@ -627,7 +917,11 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Khối Hỏi đáp (PDP): cờ catalog.qa_enabled tắt (mặc định) thì API trả enabled:false và không có câu nào, khối ẩn.
       api.fallback('GET', '/products/:slug/questions', { enabled: false, total: 0, items: [] });
       // Trang sản phẩm: bảng So sánh như trên PROD khi cờ catalog.pdp_compare_enabled tắt (404 → khối ẩn), và khách chưa mua món nào (không có dòng Mua lại).
-      api.fallback('GET', '/products/:slug/compare', reply(404, { statusCode: 404, message: 'Not Found' }));
+      api.fallback(
+        'GET',
+        '/products/:slug/compare',
+        reply(404, { statusCode: 404, message: 'Not Found' }),
+      );
       api.fallback('GET', '/me/purchased-items', { items: [], nextCursor: null });
       // Thẻ Mua lại hàng tiêu hao ở Cá nhân/Tài khoản và giỏ trống (Mini và web): mặc định như PROD khi cờ retention.repurchase_due_card_enabled tắt, không có thẻ.
       api.fallback('GET', '/me/repurchase-due', { item: null });
@@ -653,7 +947,11 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         quizClaimed: false,
       });
       // "Chơi hôm nay" ở Vườn Xanh (Mini App và web, cả khách) hỏi game mini đang bật; mặc định như PROD khi cờ game.mini.enabled tắt: 404, trang giữ bố cục cũ.
-      api.fallback('GET', '/game/mini/today', reply(404, { statusCode: 404, code: 'GAME_DISABLED', message: 'Trò chơi đang tạm tắt' }));
+      api.fallback(
+        'GET',
+        '/game/mini/today',
+        reply(404, { statusCode: 404, code: 'GAME_DISABLED', message: 'Trò chơi đang tạm tắt' }),
+      );
       // Bấm Chơi ở sảnh mini game (Mini App và web, cả khách) xin mã ván; mặc định cấp một mã cố định hết hạn sau 10 phút.
       api.fallback('POST', '/game/arcade-start', {
         runId: 'r1.dew_catcher.1763190000000.e2e.sig',
@@ -686,7 +984,13 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         nextTier: null,
       });
       // Bảng giá đại lý có món trong giỏ hỏi thông tin xuất hoá đơn VAT đã lưu; mặc định chưa lưu và hồ sơ đăng ký trống.
-      api.fallback('GET', '/dealer/invoice-profile', { taxCode: '', companyName: '', address: '', email: '', saved: false });
+      api.fallback('GET', '/dealer/invoice-profile', {
+        taxCode: '',
+        companyName: '',
+        address: '',
+        email: '',
+        saved: false,
+      });
       // Tab Bảng giá của /dai-ly hỏi bản xem trước "Đặt lại đơn tháng trước"; mặc định tháng trước không có đơn nào nên không có nút đặt lại.
       api.fallback('GET', '/dealer/reorder-last-month', {
         month: '10/2026',
@@ -698,25 +1002,47 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         total: 0,
         credit: { limit: 0, debt: 0, available: 0, after: 0 },
         quote: '00000000000000000000000000000000',
-        block: { code: 'NO_ORDERS', message: 'Tháng 10/2026 bạn chưa có đơn sỉ nào đã nhận để đặt lại.' },
+        block: {
+          code: 'NO_ORDERS',
+          message: 'Tháng 10/2026 bạn chưa có đơn sỉ nào đã nhận để đặt lại.',
+        },
       });
       // Lối vào Chọn Chuẩn Xanh (Chơi hôm nay, Tư vấn, Trợ lý đang nghỉ, giỏ trống) hỏi cờ game.matcher_enabled; mặc định tắt như PROD nên màn vẽ như trước.
       api.fallback('GET', '/game/matcher/status', { enabled: false });
       // Bán chạy nhất nuôi dải Story của Trang chủ và dải gợi ý bù đơn của Giỏ; cả hai tự ẩn khi rỗng, nên mọi spec chạm Giỏ hay Trang chủ không phải khai riêng: mặc định không có món nào.
-      api.fallback('GET', '/products', { data: [], meta: { page: 1, limit: 10, total: 0 }, basis: 'days30' });
+      api.fallback('GET', '/products', {
+        data: [],
+        meta: { page: 1, limit: 10, total: 0 },
+        basis: 'days30',
+      });
       // Cá nhân, Trang chủ, thanh đáy và chuông web đọc mọi số đếm từ MỘT lời gọi /me/summary. Mock gộp này dựng từ các mock lẻ mà spec
       // đã khai (số đơn theo tab, đơn đang xử lý, tin chưa đọc, gói định kỳ), nên spec chỉ cần mô tả dữ liệu như trước; mặc định không có gì.
       api.fallback('GET', '/me/notifications/unread-count', { count: 0 });
-      api.fallback('GET', '/me/notifications/promo-consent', { promo: true, confirmedAt: null, source: null, textVersion: null });
+      api.fallback('GET', '/me/notifications/promo-consent', {
+        promo: true,
+        confirmedAt: null,
+        source: null,
+        textVersion: null,
+      });
       api.fallback('GET', '/me/summary', async () => {
-        const counts = ((await api.peek('GET', '/orders/status-counts')) ?? ZERO_ORDER_COUNTS) as typeof ZERO_ORDER_COUNTS;
-        const active = ((await api.peek('GET', '/orders/active-count')) as { count?: number } | undefined)?.count ?? 0;
-        const unread = ((await api.peek('GET', '/me/notifications/unread-count')) as { count?: number } | undefined)?.count ?? 0;
-        const subs = ((await api.peek('GET', '/me/subscriptions')) as { status?: string }[] | undefined) ?? [];
+        const counts = ((await api.peek('GET', '/orders/status-counts')) ??
+          ZERO_ORDER_COUNTS) as typeof ZERO_ORDER_COUNTS;
+        const active =
+          ((await api.peek('GET', '/orders/active-count')) as { count?: number } | undefined)
+            ?.count ?? 0;
+        const unread =
+          (
+            (await api.peek('GET', '/me/notifications/unread-count')) as
+              | { count?: number }
+              | undefined
+          )?.count ?? 0;
+        const subs =
+          ((await api.peek('GET', '/me/subscriptions')) as { status?: string }[] | undefined) ?? [];
         return {
           orders: { ...counts, active },
           unreadNotifications: unread,
-          activeSubscriptions: subs.filter((x) => x.status === 'ACTIVE' || x.status === 'PAUSED').length,
+          activeSubscriptions: subs.filter((x) => x.status === 'ACTIVE' || x.status === 'PAUSED')
+            .length,
         };
       });
       // Màn thanh toán (Mini và web) hỏi máy chủ đã có khoá Checkout SDK chưa; mặc định chưa có nên không hiện "Thanh toán qua Zalo".
@@ -741,7 +1067,10 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
           contentType: 'text/plain',
         });
       }
-      if (testInfo.file.includes('visual-tour') || (testInfo.file.includes('w182-acceptance') && process.env.W182_SHOTS)) {
+      if (
+        testInfo.file.includes('visual-tour') ||
+        (testInfo.file.includes('w182-acceptance') && process.env.W182_SHOTS)
+      ) {
         // Tham quan chỉ chụp ảnh: lời gọi chưa mock được ghi lại để bổ sung mock, không làm đỏ test.
         recordTourUnmocked(testInfo.title, api.unexpectedUnmocked());
         return;
@@ -762,22 +1091,44 @@ export { expect };
  * không có bài. Dùng fallback nên spec đã mock riêng thì thắng.
  */
 export function loyaltyDefaults(api: MockApi): void {
-  api.fallback('GET', '/me/loyalty', { tier: { name: 'Mầm Xanh' }, pointsBalance: 0, pointsConvertedBalance: 0, nextTier: null });
+  api.fallback('GET', '/me/loyalty', {
+    tier: { name: 'Mầm Xanh' },
+    pointsBalance: 0,
+    pointsConvertedBalance: 0,
+    nextTier: null,
+  });
   api.fallback('GET', '/me/daily-check-in', {
     checkedInToday: true,
     streakDays: 1,
     currentCycleDay: 1,
-    rewards: [1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, points: day, claimed: day === 1, isToday: day === 1 })),
+    rewards: [1, 2, 3, 4, 5, 6, 7].map((day) => ({
+      day,
+      points: day,
+      claimed: day === 1,
+      isToday: day === 1,
+    })),
   });
   api.fallback('GET', '/me/coupons', []);
   api.fallback('POST', '/checkout/coupon-previews', { coupons: [] });
-  api.fallback('GET', '/me/referral', { referralCode: 'E2EREF', successCount: 0, earnedPoints: 0, milestones: [], nextMilestone: null });
+  api.fallback('GET', '/me/referral', {
+    referralCode: 'E2EREF',
+    successCount: 0,
+    earnedPoints: 0,
+    milestones: [],
+    nextMilestone: null,
+  });
   api.fallback('GET', '/feed', { posts: [], nextCursor: null });
   api.fallback('GET', '/feed/public-preview', { posts: [] });
 }
 
 const EMPTY_HOME_TODO = { pending: null, shipping: null, processing: null };
-const ZERO_ORDER_COUNTS = { pending_payment: 0, processing: 0, shipping: 0, delivered: 0, closed: 0 };
+const ZERO_ORDER_COUNTS = {
+  pending_payment: 0,
+  processing: 0,
+  shipping: 0,
+  delivered: 0,
+  closed: 0,
+};
 
 /**
  * Mặc định cho lời gọi của vỏ web (AppGates, huy hiệu đơn) chạy ở MỌI trang khi đã đăng nhập, kể cả /admin — Mini App cũng gọi
@@ -786,10 +1137,22 @@ const ZERO_ORDER_COUNTS = { pending_payment: 0, processing: 0, shipping: 0, deli
 function shellDefaults(api: MockApi): void {
   loyaltyDefaults(api);
   api.fallback('GET', '/cart', {
-    items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 200000, itemCount: 0,
+    items: [],
+    couponCode: null,
+    subtotal: 0,
+    discount: 0,
+    freeship: false,
+    freeshipThreshold: 200000,
+    itemCount: 0,
   });
   api.fallback('GET', '/me', {
-    id: 'e2e-shell-user', fullName: null, email: null, avatarUrl: null, dob: null, onboarded: true, segments: [],
+    id: 'e2e-shell-user',
+    fullName: null,
+    email: null,
+    avatarUrl: null,
+    dob: null,
+    onboarded: true,
+    segments: [],
   });
   api.fallback('GET', '/orders/active-count', { count: 0 });
   api.fallback('GET', '/orders/status-counts', ZERO_ORDER_COUNTS);
@@ -813,13 +1176,20 @@ function shellDefaults(api: MockApi): void {
 export function adminShellDefaults(api: MockApi): void {
   api.fallback('GET', '/admin/ops/inbox', { generatedAt: '2026-10-28T03:00:00.000Z', items: [] });
   // Thẻ "Hệ thống cần xem" ở Hôm nay (chỉ ADMIN) hỏi Sức khoẻ; mặc định không có sự cố nên thẻ ẩn.
-  api.fallback('GET', '/admin/ops/health', { generatedAt: '2026-10-28T03:00:00.000Z', problems: [], cronJobs: [] });
+  api.fallback('GET', '/admin/ops/health', {
+    generatedAt: '2026-10-28T03:00:00.000Z',
+    problems: [],
+    cronJobs: [],
+  });
   api.fallback('GET', '/me/loyalty/member-card', { posCreditEnabled: true });
 }
 
 // ─────────────────────────── Dữ liệu mẫu dùng chung ───────────────────────────
 
-export const E2E_TOKENS = { accessToken: 'e2e-access-token', refreshToken: 'e2e-refresh-token' } as const;
+export const E2E_TOKENS = {
+  accessToken: 'e2e-access-token',
+  refreshToken: 'e2e-refresh-token',
+} as const;
 
 export function makeUser(over: Partial<AuthUser> & Pick<AuthUser, 'id'>): AuthUser {
   return {
@@ -901,14 +1271,23 @@ export function mockSession(api: MockApi, user: AuthUser): AuthUser {
   api.fallback('GET', '/cart', emptyCart);
   // Thử nghiệm nội bộ khu Thực phẩm/Hoa: PROD cờ tắt thì mọi người xem nhận không có quyền và không có khu nào.
   api.fallback('GET', '/zones/internal-preview', { eligible: false, zones: [] });
-  api.fallback('GET', '/zones/internal-preview/:param/products', { data: [], page: 1, limit: 24, total: 0, totalPages: 0 });
+  api.fallback('GET', '/zones/internal-preview/:param/products', {
+    data: [],
+    page: 1,
+    limit: 24,
+    total: 0,
+    totalPages: 0,
+  });
   const offer: NewCustomerOffer = { isNewCustomer: false, welcomeVoucher: null };
   api.fallback('GET', '/me/new-customer-offer', offer);
   return user;
 }
 
 /** Cấu hình công khai của Mini App cộng cờ chỉ web đọc (tự mở Mini App trên web điện thoại W42, mời xác minh bằng Zalo W80-01). */
-export type MockPublicConfig = PublicConfig & { mobileMiniappRedirectEnabled?: boolean; zaloLinkPublic?: boolean };
+export type MockPublicConfig = PublicConfig & {
+  mobileMiniappRedirectEnabled?: boolean;
+  zaloLinkPublic?: boolean;
+};
 
 export function publicConfig(over: Partial<MockPublicConfig> = {}): MockPublicConfig {
   return {

@@ -36,6 +36,8 @@ import { WpImageSyncController } from './wp-image-sync.controller';
 import { WpImageSyncService } from './wp-image-sync.service';
 import { FreeshipUpsellController } from './upsell/freeship-upsell.controller';
 import { FreeshipUpsellService } from './upsell/freeship-upsell.service';
+import { MealKitController } from './meal-kit/meal-kit.controller';
+import { MealKitService } from './meal-kit/meal-kit.service';
 import { RefillPairsController } from './refill/refill-pairs.controller';
 import { RefillPairsAdminController } from './refill/refill-pairs-admin.controller';
 import { RefillPairsService } from './refill/refill-pairs.service';
@@ -48,8 +50,8 @@ import { EcoImpactModule } from '../eco-impact/eco-impact.module';
 
 @Module({
   imports: [ImageRegistryModule, FlashSaleModule, OrdersModule, SubscriptionsModule, AiAdvisorModule, EcoImpactModule],
-  controllers: [CatalogController, SearchSynonymsAdminController, HomeController, CategoryAdminController, ProductCategoryAdminController, CategorySuggestionController, ProductAdminController, StoryAssetsController, StoryDraftController, CatalogQualityController, WpImageSyncController, PublicImageController, ImageResizeController, FreeshipUpsellController, RefillPairsController, RefillPairsAdminController],
-  providers: [CatalogService, ProductCompareService, SearchMatchService, SearchPopularService, SearchZeroResultsService, HomeService, CategoryAdminService, ProductCategoryAdminService, CategorySuggestionService, ProductAdminService, StoryAssetsService, StoryDraftService, StoryDraftV2Service, CatalogAuditService, PriceSheetPreviewService, CopyDraftService, CopyApproveService, IngredientEnrichService, SeoEnrichService, WpImageSyncService, PublicImageService, ImageResizeService, FreeshipUpsellService, RefillPairsService],
+  controllers: [CatalogController, SearchSynonymsAdminController, HomeController, CategoryAdminController, ProductCategoryAdminController, CategorySuggestionController, ProductAdminController, StoryAssetsController, StoryDraftController, CatalogQualityController, WpImageSyncController, PublicImageController, ImageResizeController, FreeshipUpsellController, MealKitController, RefillPairsController, RefillPairsAdminController],
+  providers: [CatalogService, ProductCompareService, SearchMatchService, SearchPopularService, SearchZeroResultsService, HomeService, CategoryAdminService, ProductCategoryAdminService, CategorySuggestionService, ProductAdminService, StoryAssetsService, StoryDraftService, StoryDraftV2Service, CatalogAuditService, PriceSheetPreviewService, CopyDraftService, CopyApproveService, IngredientEnrichService, SeoEnrichService, WpImageSyncService, PublicImageService, ImageResizeService, FreeshipUpsellService, MealKitService, RefillPairsService],
   exports: [CatalogService, ImageResizeService, RefillPairsService],
 })
 export class CatalogModule {}

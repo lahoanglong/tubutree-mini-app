@@ -101,6 +101,7 @@ const GET_ON_GLOBAL_ONLY = [
   'GET /storefront/by-host',
   'GET /storefront/public-list',
   'GET /storefront/public/:slug',
+  'GET /meal-kits',
   'GET /upsell/freeship',
   'GET /waste/catalogue',
   'GET /waste/rules',

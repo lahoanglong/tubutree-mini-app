@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({ http: vi.fn(), getFoodZonePage: vi.fn(), notFo
 vi.mock('@/lib/api', () => ({ getFoodZonePage: mocks.getFoodZonePage }));
 vi.mock('@/lib/core-http-server', () => ({ createServerHttp: () => ({ get: mocks.http }) }));
 vi.mock('next/link', () => ({ default: ({ href, rel, children, 'aria-current': current }: { href: string; rel?: string; children: unknown; 'aria-current'?: 'true' }) => <a href={href} rel={rel} aria-current={current}>{children as never}</a> }));
+vi.mock('@/components/food-zone/meal-kit-section', () => ({ MealKitSection: () => null }));
 vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
 vi.mock('@/components/mini/product-card', () => ({ PRIORITY_CARDS: 4, ProductCard: ({ note }: { note?: string }) => <b data-partner-badge="">{note}</b> }));
 

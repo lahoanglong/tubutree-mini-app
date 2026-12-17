@@ -14,6 +14,9 @@ vi.mock('@/components/mini/product-card', () => ({
   ),
 }));
 
+// Khối thực đơn là client (react-query) và có spec riêng.
+vi.mock('./meal-kit-section', () => ({ MealKitSection: () => null }));
+
 import { FoodZoneView } from './food-zone-view';
 
 const doc = (el: ReactElement) => new DOMParser().parseFromString(renderToStaticMarkup(el), 'text/html');
