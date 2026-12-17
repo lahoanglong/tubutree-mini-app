@@ -10,7 +10,7 @@ import { FlowerOrderFields } from '@/components/flower/flower-order-fields';
 import { ZoneSwitcher } from '@/components/zones/zone-switcher';
 import type { ZoneTab } from '@tubutree/app-core/zone-switcher';
 import { FlowerFilterBar } from '@/components/flower/flower-filter-bar';
-import { flowerFilterLabel, isFiltered, type FlowerFilter } from '@tubutree/app-core/zone-filters';
+import { flowerFilterHref, flowerFilterLabel, isFiltered, type FlowerFilter } from '@tubutree/app-core/zone-filters';
 
 /** Cành lá nét mảnh trang trí; không mang thông tin nên ẩn khỏi trình đọc màn hình. */
 function Sprig() {
@@ -31,7 +31,12 @@ function Sprig() {
 
 const NO_FILTER: FlowerFilter = { occasion: null, band: null };
 
-export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER }: { products: ProductCard[]; zoneTabs?: readonly ZoneTab[]; filter?: FlowerFilter }) {
+const pageHref = (filter: FlowerFilter, n: number) => {
+  const base = flowerFilterHref(FLOWER_ZONE_PATH, filter);
+  return n <= 1 ? base : `${base}${base.includes('?') ? '&' : '?'}trang=${n}`;
+};
+
+export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER, total = products.length, page = 1, pages = 1 }: { products: ProductCard[]; zoneTabs?: readonly ZoneTab[]; filter?: FlowerFilter; total?: number; page?: number; pages?: number }) {
   const filtered = isFiltered(filter);
   return (
     <div className="fz-root" data-testid="flower-zone">
@@ -73,7 +78,7 @@ export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER }: 
 
         <div className="fz-section-head">
           <h2>{filtered ? flowerFilterLabel(filter) : 'Bộ sưu tập'}</h2>
-          <span>{products.length > 0 ? `${products.length} thiết kế` : ''}</span>
+          <span>{total > 0 ? `${total} thiết kế` : ''}</span>
         </div>
         <FlowerFilterBar base={FLOWER_ZONE_PATH} filter={filter} />
 
@@ -94,6 +99,14 @@ export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER }: 
               </li>
             ))}
           </ul>
+        )}
+
+        {pages > 1 && (
+          <nav aria-label="Phân trang" data-zone-pager="" className="fz-pager">
+            {page > 1 ? <Link href={pageHref(filter, page - 1)} rel="prev" prefetch={false}>← Trang trước</Link> : <span aria-hidden className="fz-pager-off">← Trang trước</span>}
+            <span>Trang {page}/{pages}</span>
+            {page < pages ? <Link href={pageHref(filter, page + 1)} rel="next" prefetch={false}>Trang sau →</Link> : <span aria-hidden className="fz-pager-off">Trang sau →</span>}
+          </nav>
         )}
 
         <footer className="fz-foot">{FLOWER_BADGE_TEXT}. Đơn hoa do tiệm hoa chuẩn bị và giao; Tubu Tree thu tiền và hỗ trợ sau bán.</footer>

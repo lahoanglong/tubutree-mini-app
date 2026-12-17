@@ -35,7 +35,7 @@ describe('/hoa-tuoi', () => {
   it('cờ bật: tải sản phẩm của gian hàng La Vie Est Belle', async () => {
     mocks.get.mockImplementation(async (path: string) => (path === '/config/public' ? { flowerZoneEnabled: true } : { data: [PRODUCT] }));
     const el = await FlowerZonePage({});
-    expect(mocks.get).toHaveBeenCalledWith('/products', { query: { storefront: 'la-vie-est-belle', limit: 24 } });
+    expect(mocks.get).toHaveBeenCalledWith('/products', { query: { storefront: 'la-vie-est-belle', limit: 24, page: 1 } });
     expect(propsOf(el).products).toHaveLength(1);
   });
 
@@ -47,6 +47,17 @@ describe('/hoa-tuoi', () => {
     const el = await FlowerZonePage({});
     expect(propsOf(el).products).toEqual([]);
   });
+
+  it('522 món: trang 2 gọi API page=2 và truyền tổng/số trang; trang quá số kẹp về trang cuối; trang lọc/trang 2 không có JSON-LD', async () => {
+    mocks.get.mockImplementation(async (path: string) => (path === '/config/public' ? { flowerZoneEnabled: true } : { data: [PRODUCT], meta: { page: 2, limit: 24, total: 522 } }));
+    const el = await FlowerZonePage({ searchParams: Promise.resolve({ trang: '2' }) });
+    expect(mocks.get).toHaveBeenCalledWith('/products', { query: { storefront: 'la-vie-est-belle', limit: 24, page: 2 } });
+    expect(propsOf(el)).toMatchObject({ total: 522, page: 2, pages: 22 });
+    expect((el as { props: { children: unknown[] } }).props.children[0]).toBeNull();
+    mocks.get.mockClear();
+    await FlowerZonePage({ searchParams: Promise.resolve({ trang: '999' }) });
+    expect(mocks.get).toHaveBeenLastCalledWith('/products', { query: { storefront: 'la-vie-est-belle', limit: 24, page: 22 } });
+  });
 });
 
 describe('/hoa-tuoi: bộ lọc + SEO', () => {
@@ -54,19 +65,19 @@ describe('/hoa-tuoi: bộ lọc + SEO', () => {
   it('không lọc: gọi API y như cũ và có CollectionPage JSON-LD', async () => {
     cfg();
     const el = (await FlowerZonePage({ searchParams: Promise.resolve({}) })) as { props: { children: [{ props: { dangerouslySetInnerHTML: { __html: string } } }] } };
-    expect(mocks.get).toHaveBeenCalledWith('/products', { query: { storefront: 'la-vie-est-belle', limit: 24 } });
+    expect(mocks.get).toHaveBeenCalledWith('/products', { query: { storefront: 'la-vie-est-belle', limit: 24, page: 1 } });
     expect(el.props.children[0].props.dangerouslySetInnerHTML.__html).toContain('CollectionPage');
   });
-  it('lọc dịp + giá: q là thẻ dip-*, có minPrice/maxPrice; không JSON-LD CollectionPage ở trang lọc', async () => {
+  it('lọc dịp + giá: tags gồm thẻ dip-* và bộ sưu tập nguồn, có minPrice/maxPrice; không JSON-LD CollectionPage ở trang lọc', async () => {
     cfg();
     const el = (await FlowerZonePage({ searchParams: Promise.resolve({ dip: 'sinh-nhat', gia: 'duoi-500k' }) })) as { props: { children: unknown[] } };
-    expect(mocks.get).toHaveBeenCalledWith('/products', { query: { storefront: 'la-vie-est-belle', limit: 24, q: 'dip-sinh-nhat', maxPrice: 499999 } });
+    expect(mocks.get).toHaveBeenCalledWith('/products', { query: { storefront: 'la-vie-est-belle', limit: 24, page: 1, tags: 'dip-sinh-nhat,bo-hoa,hoa-hong-ecuador,set-hoa-qua', maxPrice: 499999 } });
     expect(el.props.children[0]).toBeFalsy();
   });
   it('giá trị lọc lạ bị bỏ, không đi vào truy vấn', async () => {
     cfg();
     await FlowerZonePage({ searchParams: Promise.resolve({ dip: "x' OR 1=1", gia: '-1' }) });
-    expect(mocks.get).toHaveBeenCalledWith('/products', { query: { storefront: 'la-vie-est-belle', limit: 24 } });
+    expect(mocks.get).toHaveBeenCalledWith('/products', { query: { storefront: 'la-vie-est-belle', limit: 24, page: 1 } });
   });
   it('metadata: gốc có canonical + index; trang lọc noindex, canonical về gốc', async () => {
     const base = await generateMetadata({ searchParams: Promise.resolve({}) });
@@ -120,5 +131,17 @@ describe('FlowerZoneView', () => {
     const { container } = render(<FlowerZoneView products={[]} />);
     expect(container.querySelector('.fz-grid')).toBeNull();
     expect(container.textContent).toContain('đang được cập nhật');
+  });
+
+});
+
+describe('FlowerZoneView phân trang', () => {
+  it('nhiều trang: có liên kết trước/sau giữ bộ lọc; một trang: không có thanh phân trang', () => {
+    const { container } = render(<FlowerZoneView products={[PRODUCT as never]} filter={{ occasion: 'sinh-nhat', band: null }} total={522} page={2} pages={22} />);
+    expect(container.textContent).toContain('522 thiết kế');
+    expect(container.querySelector('a[rel=prev]')?.getAttribute('href')).toBe('/hoa-tuoi?dip=sinh-nhat');
+    expect(container.querySelector('a[rel=next]')?.getAttribute('href')).toBe('/hoa-tuoi?dip=sinh-nhat&trang=3');
+    const one = render(<FlowerZoneView products={[PRODUCT as never]} />);
+    expect(one.container.querySelector('[data-zone-pager]')).toBeNull();
   });
 });

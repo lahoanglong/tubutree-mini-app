@@ -17,18 +17,22 @@ describe('parseFlowerFilter / parseFoodFilter', () => {
 
 describe('flowerFilterQuery', () => {
   it('không lọc: {} (cuộc gọi API giữ nguyên)', () => expect(flowerFilterQuery({ occasion: null, band: null })).toEqual({}));
-  it('dịp → q là thẻ dip-*; không bao giờ là chữ khách gõ', () => expect(flowerFilterQuery({ occasion: 'khai-truong', band: null })).toEqual({ q: 'dip-khai-truong' }));
+  it('dịp → tags: thẻ dip-* kèm bộ sưu tập nguồn thật; không bao giờ là chữ khách gõ', () => {
+    expect(flowerFilterQuery({ occasion: 'khai-truong', band: null })).toEqual({ tags: 'dip-khai-truong,ke-hoa-chuc-mung,hoa-su-kien' });
+    expect(flowerFilterQuery({ occasion: 'chia-buon', band: null })).toEqual({ tags: 'dip-chia-buon,ke-hoa-chia-buon' });
+  });
   it('ba dải giá: biên 500.000 và 1.000.000 thuộc dải giữa, không chồng nhau', () => {
     expect(flowerFilterQuery({ occasion: null, band: 'duoi-500k' })).toEqual({ maxPrice: 499_999 });
     expect(flowerFilterQuery({ occasion: null, band: '500k-1tr' })).toEqual({ minPrice: 500_000, maxPrice: 1_000_000 });
     expect(flowerFilterQuery({ occasion: null, band: 'tren-1tr' })).toEqual({ minPrice: 1_000_001 });
   });
-  it('kết hợp dịp + giá', () => expect(flowerFilterQuery({ occasion: 'tet', band: 'tren-1tr' })).toEqual({ q: 'dip-tet', minPrice: 1_000_001 }));
+  it('kết hợp dịp + giá', () => expect(flowerFilterQuery({ occasion: 'tet', band: 'tren-1tr' })).toEqual({ tags: 'dip-tet', minPrice: 1_000_001 }));
 });
 
 describe('thực phẩm', () => {
-  it('nhóm → q là thẻ nhom-*; không nhóm → {}', () => {
-    expect(foodFilterQuery({ group: 'rau-cu' })).toEqual({ q: 'nhom-rau-cu' });
+  it('nhóm → tags là thẻ danh mục nguồn thật (hoặc); không nhóm → {}', () => {
+    expect(foodFilterQuery({ group: 'rau-cu' })).toEqual({ tags: 'veggie,fruit' });
+    expect(foodFilterQuery({ group: 'thit-ca' })).toEqual({ tags: 'fresh-meat,seafood,egg' });
     expect(foodFilterQuery({ group: null })).toEqual({});
   });
 });

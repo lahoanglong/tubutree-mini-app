@@ -7,6 +7,8 @@ import { writableTempDb } from './waste-db';
  * Dùng lại đúng kế hoạch và hàm ghi của script pilot (buildPilotPlan/applyPilotPlan) để thứ tự bật y như lúc mở thật: khai cờ ẩn trước, kích hoạt món sau.
  */
 export const ZONES_E2E_EXCLUDED_WARD = '84_VN7926740';
+/** Mã phường hệ Pancake 2 cấp (tỉnh 84_VN129) bị loại: Thủ Dầu Một, Bình Dương cũ. */
+export const ZONES_E2E_EXCLUDED_WARD_129 = '84_VN129100';
 export const ZONES_E2E_FOOD_SKU = 'CDL-E2E-RAU';
 export const ZONES_E2E_FLOWER_SKU = 'LVEB-e2e-bo-hong';
 export const ZONES_E2E_GOODS_SKU = 'E2E-ZONES-GIA-DUNG';
@@ -42,18 +44,47 @@ export async function seedZonesOn(): Promise<boolean> {
     }
     await cfg('zones.enabled', true);
     await cfg('catalog.zone_storefronts', { food: foodSf.id, flower: flowerSf.id }, 'catalog');
-    await cfg('zones.hcm_excluded_wards', [ZONES_E2E_EXCLUDED_WARD]);
+    await cfg('zones.hcm_excluded_wards', [ZONES_E2E_EXCLUDED_WARD, ZONES_E2E_EXCLUDED_WARD_129]);
     await cfg('zones.hcm_only_enabled', true);
     await cfg('zones.cutoff_time', '21:00');
     await applyPilotPlan(prisma, food, { activate: true });
     await applyPilotPlan(prisma, flower, { activate: true });
     await prisma.storefront.updateMany({ where: { id: { in: [foodSf.id, flowerSf.id] } }, data: { isPublished: true } });
+    await cfg('food.chodeli_storefront_id', foodSf.id, 'food');
     await cfg('zones.food_enabled', true);
     await cfg('zones.flower_enabled', true);
+    if (process.env.E2E_ZONES_BULK === '1') await seedBulk(prisma, foodSf.id, flowerSf.id);
     const base = await prisma.product.findFirst({ where: { fulfilment: 'TUBU', storefrontId: null, isActive: true, variations: { some: { isActive: true, stock: { gt: 5 } } } }, select: { id: true } });
     return base !== null;
   } finally {
     await prisma.$disconnect();
+  }
+}
+
+/**
+ * Danh mục cỡ thật cho kiểm /thuc-pham và /hoa-tuoi: thẻ đúng như bộ đồng bộ đầy đủ gắn trên PROD (thẻ danh mục nguồn, KHÔNG có `dip-*`/`nhom-*`).
+ * Thực phẩm: 20 veggie + 10 fruit + 15 fresh-meat + 10 seafood + 5 egg + 30 gia-vi + 20 bun-pho + 10 do-uong + 100 không nhóm (gốc nguồn `others`) = 220.
+ * Hoa: bo-hoa 60 (giá 300k–1,2tr) + ke-hoa-chuc-mung 15 + ke-hoa-chia-buon 5 + hoa-su-kien 5 + gio-hoa 15 + 20 nước hoa/nến ngoài dịp = 120.
+ */
+export const BULK_FOOD_TOTAL = 220;
+export const BULK_FOOD_VEG_FRUIT = 30;
+export const BULK_FLOWER_TOTAL = 120;
+export const BULK_FLOWER_CHIA_BUON = 5;
+async function seedBulk(prisma: any, foodSfId: string, flowerSfId: string): Promise<void> {
+  const groups: [string, number][] = [['veggie', 20], ['fruit', 10], ['fresh-meat', 15], ['seafood', 10], ['egg', 5], ['gia-vi-nuoc-cham-xot', 30], ['bun-pho-mi-o-kho', 20], ['bia-tra-ca-phe-o-uong', 10], ['others', 100]];
+  const flowers: [string, number, number][] = [['bo-hoa', 60, 300_000], ['ke-hoa-chuc-mung', 15, 650_000], ['ke-hoa-chia-buon', 5, 900_000], ['hoa-su-kien', 5, 1_500_000], ['gio-hoa', 15, 450_000], ['nuoc-hoa', 20, 2_000_000]];
+  const rows: { zone: 'food' | 'flower'; sf: string; tag: string; i: number; price: number }[] = [];
+  for (const [tag, n] of groups) for (let i = 0; i < n; i++) rows.push({ zone: 'food', sf: foodSfId, tag, i, price: 20_000 + i * 1_000 });
+  for (const [tag, n, base] of flowers) for (let i = 0; i < n; i++) rows.push({ zone: 'flower', sf: flowerSfId, tag, i, price: base + i * 10_000 });
+  for (const r of rows) {
+    const sku = r.zone === 'food' ? `CDL-BULK-${r.tag}-${r.i}` : `LVEB-bulk-${r.tag}-${r.i}`;
+    const slug = r.zone === 'food' ? `cdl-bulk-${r.tag}-${r.i}` : `lveb-bulk-${r.tag}-${r.i}`;
+    const name = `${r.zone === 'food' ? 'Món' : 'Hoa'} ${r.tag} số ${r.i}`;
+    const product = await prisma.product.create({
+      data: { name, slug, brand: r.zone === 'food' ? 'Chợ Deli' : 'La Vie Est Belle', description: `${name} (dữ liệu kiểm thử)`, images: [`${IMG}?${slug}`], thumbnail: `${IMG}?${slug}`, basePrice: r.price, fulfilment: 'MERCHANT', approvalStatus: 'APPROVED', tags: [r.zone === 'food' ? 'thuc-pham-hcm' : 'hoa-tuoi-hcm', r.tag], storefrontId: r.sf, forSegment: [], certifications: [], isActive: true, approvedAt: new Date() },
+      select: { id: true },
+    });
+    await prisma.variation.create({ data: { sku, name, attributes: {}, retailPrice: r.price, stock: 50, productId: product.id } });
   }
 }
 
@@ -97,3 +128,15 @@ export const zonesOrdersSince = (since: Date): Promise<{ code: string; fulfiller
   withDb((p) =>
     p.order.findMany({ where: { userId: E2E_USER_ID, createdAt: { gte: since } }, select: { code: true, fulfiller: true, fulfillerStorefrontId: true, shippingAddress: true, paymentMethod: true }, orderBy: { createdAt: 'asc' } }),
   );
+
+/** Điều khoản phí giao đang cấu hình của hai gian hàng khu: phí riêng (null = dùng mặc định) và ngưỡng miễn phí. */
+export const zonesShippingTerms = (): Promise<{ defaultFee: number; food: { fee: number | null; freeFrom: number | null }; flower: { fee: number | null; freeFrom: number | null } }> =>
+  withDb(async (p) => {
+    const num = (v: unknown) => (v == null ? null : Number(v));
+    const sf = async (slug: string) => {
+      const r = await p.storefront.findUniqueOrThrow({ where: { slug }, select: { shippingFee: true, freeShipFrom: true } });
+      return { fee: num(r.shippingFee), freeFrom: num(r.freeShipFrom) };
+    };
+    const def = await p.systemConfig.findUnique({ where: { key: 'merchant.default_shipping_fee' }, select: { value: true } });
+    return { defaultFee: typeof def?.value === 'number' ? def.value : 30_000, food: await sf('cho-deli'), flower: await sf('la-vie-est-belle') };
+  });
