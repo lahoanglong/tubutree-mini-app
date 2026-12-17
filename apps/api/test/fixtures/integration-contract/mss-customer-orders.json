@@ -10,5 +10,21 @@
     "X-Mss-Timestamp": "1797483600"
   },
   "signed_string": "v2.1797483600.GET.org-1./api/integrations/mss/customer-orders.0901234567",
-  "signature": "v2=e68e17642a8adc731be4c69cbdf73938dc1afdbfe0d2413dc05bb5e7dec456e6"
+  "signature": "v2=e68e17642a8adc731be4c69cbdf73938dc1afdbfe0d2413dc05bb5e7dec456e6",
+  "response_body": {
+    "orders": [
+      {
+        "code": "TB1234567",
+        "status": "SHIPPING",
+        "payment_status": "PAID",
+        "total": 205000,
+        "created_at": "2026-12-16T03:00:00.000Z",
+        "shipping_partner": "BestExpress",
+        "shipping_code": "BE123",
+        "shipping_status": "in_transit",
+        "tracking_link": "https://tracking.example.com/BE123",
+        "admin_url": "https://admin.example.com/admin?tab=orders&q=TB1234567"
+      }
+    ]
+  }
 }

@@ -21,15 +21,20 @@ const order = (items: PartnerOrderSource['items'], over: Partial<PartnerOrderSou
 describe('buildPartnerB2cOrderBody', () => {
   const FOOD = { food: { date: '2026-12-18', cutoff: '21:00', afterCutoff: false } };
 
-  it('đơn toàn hàng Chợ Deli: item_id bỏ CDL-, kind fresh/mua_ho, ngày giao từ máy chủ', () => {
-    const src = order([line('CDL-RAU01'), line('CDL-MH02')]);
+  it('đơn toàn hàng Chợ Deli: item_id = Product.id (bỏ CDL-), kind theo cờ isBuyForMe, ngày giao từ máy chủ', () => {
+    const src = order([line('CDL-cm5rau01a1b2c3d4e5f6g7h8'), line('CDL-cm5gao02a1b2c3d4e5f6g7h8', { isBuyForMe: true })]);
     src.shippingAddress = { ...(src.shippingAddress as object), ...FOOD };
     const body = buildPartnerB2cOrderBody(src)!;
     expect(body.schema).toBe(PARTNER_B2C_ORDER_SCHEMA);
     expect(body.order).toMatchObject({ external_ref: 'TB9', partial: false, created_at: '2026-12-17T01:00:00.000Z', payment: { method: 'COD', status: 'PENDING' }, amounts: { total: 115000, shipping_fee: 15000 } });
     expect(body.order.delivery).toEqual({ date: '2026-12-18', cutoff: '21:00', after_cutoff: false, note: 'Gọi trước khi giao' });
     expect(body.order.recipient).toEqual({ name: 'Lan', phone: '0901234567', address: '1 Lê Lợi, Bến Nghé, Quận 1, TP.HCM' });
-    expect(body.order.lines.map((l) => [l.item_id, l.kind, l.line_total])).toEqual([['RAU01', 'fresh', 100000], ['MH02', 'mua_ho', 100000]]);
+    expect(body.order.lines.map((l) => [l.item_id, l.kind, l.line_total])).toEqual([['cm5rau01a1b2c3d4e5f6g7h8', 'fresh', 100000], ['cm5gao02a1b2c3d4e5f6g7h8', 'mua_ho', 100000]]);
+  });
+
+  it('kind không đoán từ mã: tiền tố MH không đủ; cờ chưa đồng bộ (thiếu/null/false) thì fresh', () => {
+    const kinds = buildPartnerB2cOrderBody(order([line('CDL-MH02'), line('CDL-A', { isBuyForMe: null }), line('CDL-B', { isBuyForMe: false }), line('CDL-C', { isBuyForMe: true })]))!.order.lines.map((l) => l.kind);
+    expect(kinds).toEqual(['fresh', 'fresh', 'fresh', 'mua_ho']);
   });
 
   it('không rò nhãn thương hiệu bên gửi và không gửi dữ liệu thừa', () => {

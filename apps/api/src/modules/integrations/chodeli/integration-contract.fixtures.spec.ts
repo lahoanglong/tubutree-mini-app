@@ -1,10 +1,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { computeMssSignature, computeMssSignatureV2 } from '../mss/mss-signer';
+import { MssCustomerOrdersController } from '../mss/mss-customer-orders.controller';
+import { MssCustomerOrdersService } from '../mss/mss-customer-orders.service';
 import { buildPartnerB2cOrderBody, type PartnerOrderSource } from './chodeli-partner-order.body';
 
 /**
- * Bộ mẫu thử dùng chung (hợp đồng waves/queue/hop-dong-tich-hop-17-12.md mục E): khoá giả `test-secret`, giờ cố định.
+ * Bộ mẫu thử dùng chung (hợp đồng v1.2 waves/queue/hop-dong-tich-hop-17-12.md mục E; mã món = Product.id của ERP, Mua hộ nhận biết bằng cờ isBuyForMe): khoá giả `test-secret`, giờ cố định.
  * Đầu nhận (ERP, MSS) chạy cùng các tệp này. Sinh lại: `WRITE_FIXTURES=1 npx jest integration-contract`.
  */
 const DIR = join(__dirname, '../../../../test/fixtures/integration-contract');
@@ -17,8 +19,8 @@ const base: PartnerOrderSource = {
   shippingAddress: { recipient: 'Lan', phone: '0901234567', street: '1 Lê Lợi', ward: 'Bến Nghé', district: 'Quận 1', province: 'TP.HCM', food: { date: '2026-12-18', cutoff: '21:00', afterCutoff: false } },
   guestPhone: null, user: { fullName: 'Lan', phone: '0901234567' },
   items: [
-    { sku: 'CDL-RAU01', productName: 'Rau muống', variationName: '1kg', unitPrice: 50000, quantity: 2, total: 100000 },
-    { sku: 'CDL-MH02', productName: 'Mua hộ gạo', variationName: '5kg', unitPrice: 90000, quantity: 1, total: 90000 },
+    { sku: 'CDL-cm5rau01a1b2c3d4e5f6g7h8', productName: 'Rau muống', variationName: '1kg', unitPrice: 50000, quantity: 2, total: 100000 },
+    { sku: 'CDL-cm5gao02a1b2c3d4e5f6g7h8', productName: 'Mua hộ gạo', variationName: '5kg', unitPrice: 90000, quantity: 1, total: 90000, isBuyForMe: true },
   ],
 };
 
@@ -49,7 +51,14 @@ function cancelSample() {
 }
 
 const MSS_PATH = '/api/integrations/mss/customer-orders';
-function mssSample() {
+/** Phản hồi mẫu dựng bằng chính controller (không gõ tay), trạng thái dùng mã OrderStatus/PaymentStatus của Prisma, admin_url từ ADMIN_BASE_URL. */
+async function mssResponse() {
+  const row = { code: 'TB1234567', status: 'SHIPPING', paymentStatus: 'PAID', total: 205000, createdAt: new Date('2026-12-16T03:00:00Z'), shippingPartner: 'BestExpress', shippingCode: 'BE123', shippingStatus: 'in_transit', trackingLink: 'https://tracking.example.com/BE123' };
+  const prisma = { user: { findFirst: async () => ({ id: 'u1' }) }, order: { findMany: async () => [row] } };
+  return new MssCustomerOrdersController(new MssCustomerOrdersService(prisma as never, { ADMIN_BASE_URL: 'https://admin.example.com' })).customerOrders('0901234567');
+}
+
+function mssSample(response: unknown) {
   const org = 'org-1';
   const phone = '0901234567';
   return {
@@ -59,10 +68,11 @@ function mssSample() {
     headers: { 'X-Mss-Org-Id': org, 'X-Mss-Customer-Phone': phone, 'X-Mss-Timestamp': String(TS) },
     signed_string: `v2.${TS}.GET.${org}.${MSS_PATH}.${phone}`,
     signature: computeMssSignatureV2(SECRET, TS, { method: 'GET', path: MSS_PATH, idempotencyKey: org }, phone),
+    response_body: response,
   };
 }
 
-const samples = {
+const samples: Record<string, () => object> = {
   'erp-order-fresh.json': () => erpSample('Đơn có hàng tươi và Mua hộ, đặt trước giờ chốt, giao D+1', base),
   'erp-order-mua-ho-after-cutoff.json': () =>
     erpSample('Đơn Mua hộ đặt sau 21:00: giao ngày kia, after_cutoff=true', {
@@ -71,12 +81,17 @@ const samples = {
       items: [base.items[1]!],
     }),
   'erp-cancel.json': cancelSample,
-  'mss-customer-orders.json': mssSample,
 };
+
+let mssBody: unknown;
+beforeAll(async () => {
+  mssBody = await mssResponse();
+  samples['mss-customer-orders.json'] = () => mssSample(mssBody);
+});
 
 describe('bộ mẫu thử hợp đồng tích hợp', () => {
   if (process.env.WRITE_FIXTURES) {
-    it('ghi tệp mẫu', () => {
+    it('ghi tệp mẫu', async () => {
       mkdirSync(DIR, { recursive: true });
       for (const [name, make] of Object.entries(samples)) writeFileSync(join(DIR, name), `${JSON.stringify({ secret: SECRET, timestamp: TS, ...make() }, null, 2)}\n`);
     });

@@ -3,7 +3,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { normalizeVnPhone } from './mss-order-event-types';
 
 export const MSS_CUSTOMER_ORDERS_LIMIT = 5;
-const ZALO_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+export const ADMIN_BASE_URL_ENV = 'ADMIN_BASE_URL';
 
 export interface MssCustomerOrderView {
   code: string;
@@ -15,28 +15,40 @@ export interface MssCustomerOrderView {
   shippingCode: string | null;
   shippingStatus: string | null;
   trackingLink: string | null;
+  /** Link https tới đúng đơn ở trang quản trị; null khi chưa cấu hình `ADMIN_BASE_URL`. */
+  adminUrl: string | null;
 }
 
-export type MssCustomerOrdersQuery = { phone?: string; zaloId?: string };
+/** Gốc tên miền quản trị chỉ từ env (không đoán từ request); không phải https hợp lệ thì không có link. */
+export function adminOrderUrl(code: string, env: Record<string, string | undefined> = process.env): string | null {
+  const raw = env[ADMIN_BASE_URL_ENV]?.trim();
+  if (!raw) return null;
+  try {
+    const base = new URL(raw);
+    if (base.protocol !== 'https:') return null;
+    return `${base.origin}/admin?tab=orders&q=${encodeURIComponent(code)}`;
+  } catch {
+    return null;
+  }
+}
+
+export type MssCustomerOrdersQuery = { phone?: string };
 
 /** Chỉ đọc: tối đa 5 đơn gần nhất của một khách, không trả địa chỉ, tên, dòng hàng hay điểm. */
 @Injectable()
 export class MssCustomerOrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly env: Record<string, string | undefined> = process.env,
+  ) {}
 
   /** null khi tham số không hợp lệ (controller trả 400); mảng rỗng khi không có khách hay đơn. */
   async list(query: MssCustomerOrdersQuery): Promise<MssCustomerOrderView[] | null> {
     const phone = query.phone === undefined ? null : normalizeVnPhone(query.phone);
-    const zaloId = query.phone === undefined && query.zaloId !== undefined && ZALO_ID_RE.test(query.zaloId) ? query.zaloId : null;
-    // Header SĐT đã có mà sai khuôn thì 400, không lùi về zaloId: chữ ký chỉ buộc giá trị header đầu tiên.
-    if (query.phone !== undefined ? phone === null : zaloId === null) return null;
+    if (phone === null) return null;
 
-    const user = await this.prisma.user.findFirst({
-      where: phone !== null ? { phone } : { zaloId: zaloId! },
-      select: { id: true },
-    });
-    const or = [...(user ? [{ userId: user.id }] : []), ...(phone !== null ? [{ guestPhone: phone }] : [])];
-    if (or.length === 0) return [];
+    const user = await this.prisma.user.findFirst({ where: { phone }, select: { id: true } });
+    const or = [...(user ? [{ userId: user.id }] : []), { guestPhone: phone }];
 
     const rows = await this.prisma.order.findMany({
       where: { OR: or },
@@ -54,6 +66,7 @@ export class MssCustomerOrdersService {
       shippingCode: o.shippingCode,
       shippingStatus: o.shippingStatus,
       trackingLink: o.trackingLink,
+      adminUrl: adminOrderUrl(o.code, this.env),
     }));
   }
 }

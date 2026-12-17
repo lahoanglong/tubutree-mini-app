@@ -9,7 +9,6 @@ import { MSS_SIGNATURE_HEADER, MSS_TIMESTAMP_HEADER, MSS_TIMESTAMP_TOLERANCE_SEC
 export const MSS_INTEGRATION_SECRET_ENV = 'MSS_INTEGRATION_SECRET';
 export const MSS_ORG_HEADER = 'x-mss-org-id';
 export const MSS_CUSTOMER_PHONE_HEADER = 'x-mss-customer-phone';
-export const MSS_CUSTOMER_ZALO_HEADER = 'x-mss-customer-zalo-id';
 /** Tổ chức MSS được gọi (phẩy ngăn cách). Trống = không tổ chức nào được gọi. */
 export const MSS_INTEGRATION_ORG_IDS_ENV = 'MSS_INTEGRATION_ORG_IDS';
 const ORG_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -45,9 +44,9 @@ function safeEqual(a: string, b: string): boolean {
 
 /**
  * Cổng cho route chỉ-đọc MSS gọi vào Tubu (`GET /api/integrations/mss/customer-orders`). Một cách, bí mật `MSS_INTEGRATION_SECRET`:
- * HMAC v2: `X-Mss-Timestamp` + `X-Mss-Signature: v2=<hex>` trên `v2.<ts>.GET.<X-Mss-Org-Id>.<đường dẫn>.<SĐT hoặc zaloId trong header>` (công thức
+ * HMAC v2: `X-Mss-Timestamp` + `X-Mss-Signature: v2=<hex>` trên `v2.<ts>.GET.<X-Mss-Org-Id>.<đường dẫn>.<SĐT trong header>` (công thức
  *    `computeMssSignatureV2`: khoá idempotency = mã tổ chức, "thân" = giá trị khách), lệch giờ tối đa 300 giây. Chữ ký buộc tổ chức và khách.
- * Không có đường API key tĩnh (lộ một lần là truy vấn được mọi khách mãi mãi). Bắt buộc `X-Mss-Org-Id` nằm trong `MSS_INTEGRATION_ORG_IDS`. SĐT/zaloId đi trong header, không nằm trên URL (tránh vào log).
+ * Không có đường API key tĩnh (lộ một lần là truy vấn được mọi khách mãi mãi). Bắt buộc `X-Mss-Org-Id` nằm trong `MSS_INTEGRATION_ORG_IDS`. SĐT đi trong header, không nằm trên URL (tránh vào log).
  * Thiếu bí mật thì từ chối mọi yêu cầu. Thân lỗi chung, không nói sai ở đâu.
  */
 @Injectable()
@@ -84,7 +83,7 @@ export class MssIntegrationGuard implements CanActivate {
     if (!ts || !sig) return 'missing_header';
     if (!/^\d{1,12}$/.test(ts) || !/^v2=[0-9a-f]{64}$/i.test(sig.trim())) return 'malformed';
     const path = (req.originalUrl ?? req.url ?? '').split('?')[0]!;
-    const customer = header(req, MSS_CUSTOMER_PHONE_HEADER) ?? header(req, MSS_CUSTOMER_ZALO_HEADER) ?? '';
+    const customer = header(req, MSS_CUSTOMER_PHONE_HEADER) ?? '';
     const expected = computeMssSignatureV2(secret, ts, { method: req.method ?? 'GET', path, idempotencyKey: org }, customer);
     if (!safeEqual(sig.trim().toLowerCase(), expected)) return 'bad_signature';
     if (Math.abs(Math.floor(Date.now() / 1000) - Number(ts)) > MSS_TIMESTAMP_TOLERANCE_SEC) return 'stale_timestamp';

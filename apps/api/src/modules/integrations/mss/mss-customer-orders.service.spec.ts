@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { MssCustomerOrdersController } from './mss-customer-orders.controller';
-import { MSS_CUSTOMER_ORDERS_LIMIT, MssCustomerOrdersService } from './mss-customer-orders.service';
+import { adminOrderUrl, MSS_CUSTOMER_ORDERS_LIMIT, MssCustomerOrdersService } from './mss-customer-orders.service';
 
 const ROW = { code: 'TT1', status: 'SHIPPING', paymentStatus: 'PAID', total: 120000, createdAt: new Date('2026-12-16T03:00:00Z'), shippingPartner: 'BestExpress', shippingCode: 'BE123', shippingStatus: 'in_transit', trackingLink: 'https://t.example/BE123' };
 
@@ -9,6 +9,24 @@ function setup(user: { id: string } | null = { id: 'u1' }, rows: unknown[] = [RO
   const service = new MssCustomerOrdersService(prisma as never);
   return { prisma, service, controller: new MssCustomerOrdersController(service) };
 }
+
+describe('adminOrderUrl', () => {
+  it('ghép từ gốc https trong env, mã đơn được mã hoá; thiếu hoặc không phải https thì null', () => {
+    expect(adminOrderUrl('TB1', { ADMIN_BASE_URL: 'https://admin.example.com/' })).toBe('https://admin.example.com/admin?tab=orders&q=TB1');
+    expect(adminOrderUrl('A B&c', { ADMIN_BASE_URL: 'https://x.example' })).toBe('https://x.example/admin?tab=orders&q=A%20B%26c');
+    expect(adminOrderUrl('TB1', {})).toBeNull();
+    expect(adminOrderUrl('TB1', { ADMIN_BASE_URL: 'http://x.example' })).toBeNull();
+    expect(adminOrderUrl('TB1', { ADMIN_BASE_URL: 'not a url' })).toBeNull();
+  });
+
+  it('controller chỉ thêm admin_url khi có cấu hình', async () => {
+    const prisma = { user: { findFirst: jest.fn().mockResolvedValue({ id: 'u1' }) }, order: { findMany: jest.fn().mockResolvedValue([ROW]) } };
+    const withUrl = new MssCustomerOrdersController(new MssCustomerOrdersService(prisma as never, { ADMIN_BASE_URL: 'https://admin.example.com' }));
+    const without = new MssCustomerOrdersController(new MssCustomerOrdersService(prisma as never, {}));
+    expect((await withUrl.customerOrders('0901234567')).orders[0]).toMatchObject({ admin_url: 'https://admin.example.com/admin?tab=orders&q=TT1' });
+    expect((await without.customerOrders('0901234567')).orders[0]).not.toHaveProperty('admin_url');
+  });
+});
 
 describe('MssCustomerOrdersService', () => {
   it('tra theo SĐT chuẩn hoá, lấy 5 đơn mới nhất, chỉ chọn cột tối thiểu', async () => {
@@ -20,14 +38,14 @@ describe('MssCustomerOrdersService', () => {
     expect(args.orderBy).toEqual({ createdAt: 'desc' });
     expect(args.take).toBe(MSS_CUSTOMER_ORDERS_LIMIT);
     expect(args.select).not.toHaveProperty('shippingAddress');
-    expect(out).toEqual([{ ...ROW, createdAt: '2026-12-16T03:00:00.000Z' }]);
+    expect(out).toEqual([{ ...ROW, createdAt: '2026-12-16T03:00:00.000Z', adminUrl: null }]);
   });
 
-  it('tra theo zaloId, không có khách thì trả mảng rỗng và không đọc đơn', async () => {
-    const { prisma, service } = setup(null);
-    expect(await service.list({ zaloId: 'z_123' })).toEqual([]);
-    expect(prisma.user.findFirst).toHaveBeenCalledWith({ where: { zaloId: 'z_123' }, select: { id: true } });
-    expect(prisma.order.findMany).not.toHaveBeenCalled();
+  it('không có tài khoản thì chỉ tìm đơn khách vãng lai theo SĐT; không bao giờ tra theo zaloId', async () => {
+    const { prisma, service } = setup(null, []);
+    expect(await service.list({ phone: '0901234567' })).toEqual([]);
+    expect(prisma.user.findFirst).toHaveBeenCalledWith({ where: { phone: '0901234567' }, select: { id: true } });
+    expect(JSON.stringify(prisma.user.findFirst.mock.calls)).not.toMatch(/zaloId/);
   });
 
   it('SĐT chưa có tài khoản vẫn tìm đơn khách vãng lai theo guestPhone', async () => {
@@ -40,15 +58,15 @@ describe('MssCustomerOrdersService', () => {
     const { prisma, service } = setup();
     expect(await service.list({})).toBeNull();
     expect(await service.list({ phone: '123' })).toBeNull();
-    expect(await service.list({ zaloId: 'a b;drop' })).toBeNull();
-    expect(await service.list({ phone: 'abc', zaloId: 'z_123' })).toBeNull();
-    expect(await service.list({ phone: '', zaloId: 'z_123' })).toBeNull();
+    expect(await service.list({ phone: 'abc' })).toBeNull();
+    expect(await service.list({ phone: '' })).toBeNull();
+    expect(await service.list({ zaloId: 'z_123' } as never)).toBeNull();
     expect(prisma.user.findFirst).not.toHaveBeenCalled();
   });
 
   it('controller: 400 khi tham số sai, bọc kết quả trong orders', async () => {
     const { controller } = setup();
-    await expect(controller.customerOrders(undefined, undefined)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(controller.customerOrders(undefined)).rejects.toBeInstanceOf(BadRequestException);
     const out = await controller.customerOrders('0901234567');
     expect(out).toEqual({ orders: [{ code: 'TT1', status: 'SHIPPING', payment_status: 'PAID', total: 120000, created_at: '2026-12-16T03:00:00.000Z', shipping_partner: 'BestExpress', shipping_code: 'BE123', shipping_status: 'in_transit', tracking_link: 'https://t.example/BE123' }] });
     expect(JSON.stringify(out)).not.toMatch(/phone|address|0901234567/i);

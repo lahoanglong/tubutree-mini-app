@@ -1,5 +1,4 @@
 import { CHODELI_SKU_PREFIX, isChodeliSku } from '@tubutree/shared-types';
-import { isMuaHoSku } from './chodeli-plan';
 
 /** Hợp đồng /Users/longla/coding/waves/queue/hop-dong-tich-hop-17-12.md mục A: phía ERP gọi là "Đối tác B2C", không giá trị nào mang tên thương hiệu bên này. */
 export const PARTNER_B2C_ORDER_SCHEMA = 'partner_b2c.order.v1';
@@ -17,7 +16,8 @@ export interface PartnerOrderSource {
   shippingAddress: unknown;
   guestPhone: string | null;
   user: { fullName: string | null; phone: string | null } | null;
-  items: { sku: string; productName: string; variationName: string; unitPrice: number; quantity: number; total: number }[];
+  /** `isBuyForMe`: cờ Mua hộ đã đồng bộ từ catalog ERP; chưa đồng bộ (thiếu/null) thì gửi `fresh`, không đoán từ mã. */
+  items: { sku: string; productName: string; variationName: string; unitPrice: number; quantity: number; total: number; isBuyForMe?: boolean | null }[];
 }
 
 export interface PartnerB2cOrderBody {
@@ -87,7 +87,7 @@ export function buildPartnerB2cOrderBody(order: PartnerOrderSource): PartnerB2cO
         quantity: i.quantity,
         unit_price: i.unitPrice,
         line_total: i.total,
-        kind: isMuaHoSku(i.sku) ? 'mua_ho' : 'fresh',
+        kind: i.isBuyForMe === true ? 'mua_ho' : 'fresh',
       })),
     },
   };
