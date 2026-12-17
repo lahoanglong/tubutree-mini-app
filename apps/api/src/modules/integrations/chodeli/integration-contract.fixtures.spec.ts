@@ -79,6 +79,21 @@ function mssSample(response: unknown) {
   };
 }
 
+/** Mẫu v1.3 cho ERP: lệnh huỷ tới TRƯỚC lệnh tạo. Chữ ký/thân lấy từ chính đầu gửi; `expected` là hành vi ERP phải có. */
+function cancelBeforeCreateSample() {
+  const cancel = cancelSample();
+  const create = erpSample('Lệnh tạo tới SAU lệnh huỷ (cùng external_ref, cùng Idempotency-Key = mã đơn)', { ...base, items: [base.items[0]!] });
+  return {
+    description: 'v1.3 huỷ-trước-tạo: gửi `cancel` rồi `create` cho CÙNG external_ref. ERP lưu mốc huỷ ở lệnh huỷ và từ chối tạo.',
+    steps: [
+      { step: 1, request: { headers: cancel.headers, signed_string: cancel.signed_string, signature: cancel.signature, raw_body: cancel.raw_body }, expected: { status: 404, body: { error: 'unknown_ref' }, effect: 'lưu mốc huỷ theo external_ref (giữ ≥ 8 ngày)' } },
+      { step: 2, request: { headers: create.headers, signed_string: create.signed_string, signature: create.signature, raw_body: create.raw_body }, expected: { status: 409, body: { error: 'already_cancelled' }, effect: 'KHÔNG tạo đơn' } },
+      { step: 3, request: 'gửi lại lệnh tạo (Idempotency-Key trùng)', expected: { status: 409, body: { error: 'already_cancelled' } } },
+    ],
+    sender_behaviour: 'đầu gửi coi 404 unknown_ref của lệnh huỷ và 409 already_cancelled của lệnh tạo đều là XONG, không báo Admin',
+  };
+}
+
 const samples: Record<string, () => object | Promise<object>> = {
   'erp-order-fresh.json': () => erpSample('Đơn có hàng tươi và Mua hộ, đặt trước giờ chốt, giao D+1', base),
   'erp-order-mua-ho-after-cutoff.json': () =>
@@ -88,6 +103,7 @@ const samples: Record<string, () => object | Promise<object>> = {
       items: [base.items[1]!],
     }),
   'erp-cancel.json': cancelSample,
+  'erp-cancel-before-create.json': cancelBeforeCreateSample,
   'mss-customer-orders.json': async () => mssSample(await mssResponse()),
 };
 
@@ -107,9 +123,9 @@ describe('bộ mẫu thử hợp đồng tích hợp', () => {
     });
   }
   it('mẫu ERP không mang chữ thương hiệu bên gửi trong header hay giá trị', () => {
-    for (const name of ['erp-order-fresh.json', 'erp-order-mua-ho-after-cutoff.json', 'erp-cancel.json']) {
-      const s = JSON.parse(readFileSync(join(DIR, name), 'utf8')) as { headers: object; raw_body: string };
-      expect(JSON.stringify(s.headers) + s.raw_body).not.toMatch(/tubu/i);
+    for (const name of ['erp-order-fresh.json', 'erp-order-mua-ho-after-cutoff.json', 'erp-cancel.json', 'erp-cancel-before-create.json']) {
+      const s = JSON.parse(readFileSync(join(DIR, name), 'utf8')) as { headers?: object; raw_body?: string };
+      expect(JSON.stringify(s.headers ?? {}) + (s.raw_body ?? '') + (name.includes('before') ? readFileSync(join(DIR, name), 'utf8') : '')).not.toMatch(/tubu/i);
     }
   });
 });

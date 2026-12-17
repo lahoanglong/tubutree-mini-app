@@ -1412,6 +1412,7 @@ model Order {
   @@index([placedForCustomer, createdAt])
   // Màn "Cẩm nang › Hiệu quả" cộng đơn và doanh thu theo nội dung.
   @@index([contentSourceType, contentSourceId])
+  @@index([guestPhone])
   @@map("orders")
 }
 

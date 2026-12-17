@@ -26,7 +26,7 @@ function world(opts: { status?: string; rows?: Parameters<typeof fakePushStore>[
     partnerOrderPush: push,
   };
   // ERP giả: mỗi hành vi được kịch bản hoá cho từng lần gọi.
-  const erp = { created: new Set<string>(), cancelled: new Set<string>(), calls: [] as string[], script: [] as ('ok' | 'timeout_after_create' | 'timeout_before_create' | '404')[] };
+  const erp = { created: new Set<string>(), cancelled: new Set<string>(), tombstones: new Set<string>(), calls: [] as string[], script: [] as ('ok' | 'timeout_after_create' | 'timeout_before_create' | '404')[] };
   const doFetch = jest.fn(async (url: string, init: { headers: Record<string, string> }) => {
     const key = init.headers['Idempotency-Key']!;
     const isCancel = url.endsWith('/cancel');
@@ -38,11 +38,16 @@ function world(opts: { status?: string; rows?: Parameters<typeof fakePushStore>[
         throw Object.assign(new Error('aborted'), { name: 'AbortError' });
       }
       if (step === 'timeout_before_create') throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+      // v1.3: lệnh huỷ tới trước đã để lại mốc huỷ, ERP từ chối tạo.
+      if (erp.tombstones.has(key)) return { status: 409, text: async () => '{"error":"already_cancelled"}' };
       erp.created.add(key);
       return { status: 201 };
     }
     const ref = key.replace('cancel:', '');
-    if (!erp.created.has(ref)) return { status: 404, text: async () => '{"error":"unknown_ref"}' };
+    if (!erp.created.has(ref)) {
+      erp.tombstones.add(ref);
+      return { status: 404, text: async () => '{"error":"unknown_ref"}' };
+    }
     erp.cancelled.add(ref);
     return { status: 200 };
   });
@@ -115,7 +120,7 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (hợp đồng v1.2)', ()
 
   it('lệnh huỷ tới ERP trước lệnh tạo (ERP chưa có đơn): 404 unknown_ref được ghi nhận XONG, không báo lỗi dứt khoát', async () => {
     const w = world({ rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', cancelRequestedAt: new Date() }] });
-    expect(await w.sender.deliverCancel('TB1')).toBe('cancel_unknown_ref_unsure');
+    expect(await w.sender.deliverCancel('TB1')).toBe('cancel_unknown_ref');
     expect(w.push.rows.get('TB1')).toMatchObject({ cancelResult: 'unknown_ref' });
     expect(w.push.rows.get('TB1')!.cancelConfirmedAt).not.toBeNull();
     // ghi xong thì quét không xếp huỷ nữa
@@ -221,14 +226,25 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (hợp đồng v1.2)', ()
     expect(again.push.rows.get('TB1')).toMatchObject({ cancelResult: 'already_cancelled' });
   });
 
-  it('processor: lệnh huỷ ERP chưa có đơn mà lần gửi trước chưa rõ → báo Admin; job tạo đi qua sender.deliver, job huỷ qua deliverCancel', async () => {
+  it('v1.3: lệnh huỷ tới ERP trước, lệnh tạo bay tới sau → ERP trả 409 already_cancelled, đầu gửi coi là XONG (không ném, không báo), ERP không có đơn sống', async () => {
+    const w = world({ rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', cancelRequestedAt: new Date() }] });
+    expect(await w.sender.deliverCancel('TB1')).toBe('cancel_unknown_ref');
+    expect(w.erp.tombstones.has('TB1')).toBe(true);
+    w.push.rows.get('TB1')!.cancelRequestedAt = null; // job tạo đã vượt qua bước kiểm trước khi huỷ được ghi (nhận lượt xong trước)
+    expect(await w.sender.deliver('TB1', 2)).toBe('erp_already_cancelled');
+    expect(w.erp.created.size).toBe(0);
+    expect(w.push.rows.get('TB1')).toMatchObject({ pushState: 'REJECTED', cancelResult: 'already_cancelled' });
+    expect(w.push.rows.get('TB1')!.cancelConfirmedAt).not.toBeNull();
+  });
+
+  it('processor: job tạo đi qua sender.deliver, job huỷ qua deliverCancel; 404 unknown_ref không còn báo Admin', async () => {
     const alerts = { alert: jest.fn().mockResolvedValue(undefined) };
-    const sender = { deliver: jest.fn().mockResolvedValue('sent'), deliverCancel: jest.fn().mockResolvedValue('cancel_unknown_ref_unsure') };
+    const sender = { deliver: jest.fn().mockResolvedValue('sent'), deliverCancel: jest.fn().mockResolvedValue('cancel_unknown_ref') };
     const proc = new ChodeliPartnerOrderProcessor(sender as never, alerts as never);
     await proc.process({ name: 'push', data: { code: 'TB1' }, attemptsMade: 0 } as never);
     expect(sender.deliver).toHaveBeenCalledWith('TB1', 1);
     await proc.process({ name: 'cancel', data: { code: 'TB1' }, attemptsMade: 0 } as never);
     expect(sender.deliverCancel).toHaveBeenCalledWith('TB1', 1);
-    expect(alerts.alert).toHaveBeenCalledWith('TB1', 'rejected', expect.stringContaining('chưa rõ'));
+    expect(alerts.alert).not.toHaveBeenCalled();
   });
 });

@@ -18,9 +18,7 @@ export class ChodeliPartnerOrderProcessor extends WorkerHost {
     const attempt = job.attemptsMade + 1;
     try {
       if (job.name !== CHODELI_PARTNER_ORDER_CANCEL_JOB) return await this.sender.deliver(job.data.code, attempt);
-      const outcome = await this.sender.deliverCancel(job.data.code, attempt);
-      if (outcome === 'cancel_unknown_ref_unsure') await this.alerts.alert(job.data.code, 'rejected', 'huỷ đơn, ERP chưa có đơn nhưng lần gửi trước chưa rõ: kiểm tay xem ERP có tạo đơn sau đó không');
-      return outcome;
+      return await this.sender.deliverCancel(job.data.code, attempt);
     } catch (err) {
       // Lỗi dứt khoát: báo Admin ngay (lỗi tạm do bộ quét báo sau 30 phút).
       if (err instanceof UnrecoverableError) {

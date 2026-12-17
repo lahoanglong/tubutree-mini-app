@@ -18,7 +18,7 @@ export const CHODELI_PARTNER_ORDER_INFLIGHT_GRACE_MS = 5 * 60_000;
 /** ERP chắc chắn chưa tạo đơn: 400/403/404/422 và 3xx, hoặc quá giờ chốt. 409 conflict_payload nghĩa là ERP ĐÃ có đơn nên không nằm trong đây. */
 export const isDefiniteNotCreated = (message: string): boolean => /^chodeli_http_(400|403|404|422|3\d\d)(_|$)/.test(message) || /^chodeli_http_409_past_cutoff$/.test(message);
 
-export type ChodeliPartnerOrderOutcome = 'sent' | 'not_found' | 'nothing_to_send' | 'cancelled_before_send' | 'nothing_to_cancel' | 'cancel_unknown_ref' | 'cancel_unknown_ref_unsure';
+export type ChodeliPartnerOrderOutcome = 'sent' | 'not_found' | 'nothing_to_send' | 'cancelled_before_send' | 'nothing_to_cancel' | 'cancel_unknown_ref' | 'erp_already_cancelled';
 type PostResult = { status: number; reason: string | null };
 type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; redirect: 'manual'; signal: AbortSignal }) => Promise<{ status: number; text?: () => Promise<string> }>;
 
@@ -119,6 +119,12 @@ export class ChodeliPartnerOrderSender {
     try {
       await this.post(env, '', code, code, JSON.stringify(body), attempt);
     } catch (err) {
+      // Hợp đồng v1.3: ERP đã giữ mốc huỷ của mã đơn này (lệnh huỷ tới trước) nên từ chối tạo bằng 409 already_cancelled: xong, không báo lỗi.
+      if (err instanceof UnrecoverableError && err.message === 'chodeli_http_409_already_cancelled') {
+        await this.prisma.partnerOrderPush.update({ where: { orderCode: code }, data: { pushState: 'REJECTED', pushInFlightUntil: null, cancelConfirmedAt: new Date(), cancelResult: 'already_cancelled' } });
+        this.logger.warn(`Chợ Deli ${code}: ERP đã có mốc huỷ cho đơn này, không tạo (xong).`);
+        return 'erp_already_cancelled';
+      }
       // Chắc chắn chưa tạo (4xx dứt khoát) thì REJECTED. Còn lại (timeout, mạng, 5xx, 409 conflict_payload) vẫn UNKNOWN và giữ mốc "đang bay" thêm vài phút: ERP chậm có thể còn đang ghi đơn.
       const definite = err instanceof UnrecoverableError && isDefiniteNotCreated(err.message);
       await this.prisma.partnerOrderPush
@@ -132,7 +138,7 @@ export class ChodeliPartnerOrderSender {
 
   /**
    * Báo ERP huỷ đơn theo mã đơn (hợp đồng v1.2 mục A.2), idempotent (`Idempotency-Key: cancel:<mã>`). Chỉ gửi khi DB nói đã thử gửi lệnh tạo (CONFIRMED hoặc UNKNOWN: lần timeout có thể ERP đã tạo).
-   * 200 cancelled/already_cancelled và 404 unknown_ref (ERP không có đơn) đều là xong và được ghi vào DB; 409 too_late dừng và báo Admin. Lệnh tạo còn đang bay thì chờ (lỗi tạm) để không tới ERP trước lệnh tạo.
+   * 200 cancelled/already_cancelled và 404 unknown_ref (ERP không có đơn, v1.3: ERP giữ mốc huỷ) đều là xong và được ghi vào DB; 409 too_late dừng và báo Admin. Lệnh tạo còn đang bay thì chờ (lỗi tạm) để không tới ERP trước lệnh tạo.
    */
   async deliverCancel(code: string, attempt = 1): Promise<ChodeliPartnerOrderOutcome> {
     const env = this.readEnv();
@@ -158,14 +164,13 @@ export class ChodeliPartnerOrderSender {
       throw err;
     }
     const unknownRef = res.status === 404;
-    // ERP chưa có đơn nhưng lần gửi trước CHƯA RÕ: đơn có thể được ghi sau lệnh huỷ này. Ghi nhận xong theo hợp đồng nhưng báo để người kiểm, tới khi ERP làm mốc huỷ (đề xuất v1.3).
-    const unsure = unknownRef && row.pushState !== 'CONFIRMED';
-    if (unknownRef) this.logger.warn(`Chợ Deli ${code}: ERP không có đơn này (unknown_ref), ghi nhận huỷ xong${unsure ? ' (lần gửi trước chưa rõ, cần kiểm)' : ''}.`);
+    // v1.3: ERP lưu mốc huỷ khi nhận lệnh huỷ cho đơn chưa có và từ chối tạo sau đó (409 already_cancelled), nên 404 unknown_ref là xong.
+    if (unknownRef) this.logger.warn(`Chợ Deli ${code}: ERP chưa có đơn này (unknown_ref), ERP giữ mốc huỷ, ghi nhận huỷ xong.`);
     await this.prisma.partnerOrderPush.update({
       where: { orderCode: code },
       data: { cancelConfirmedAt: new Date(), cancelResult: unknownRef ? 'unknown_ref' : res.reason === 'already_cancelled' ? 'already_cancelled' : 'cancelled', ...(row.cancelRequestedAt ? {} : { cancelRequestedAt: new Date() }) },
     });
-    return unsure ? 'cancel_unknown_ref_unsure' : unknownRef ? 'cancel_unknown_ref' : 'sent';
+    return unknownRef ? 'cancel_unknown_ref' : 'sent';
   }
 
   private async post(env: ChodeliPartnerOrderEnv, suffix: string, code: string, idempotencyKey: string, raw: string, attempt: number, acceptNotFound = false): Promise<PostResult> {
