@@ -577,6 +577,9 @@ describe('chi tiết đơn — mua lại (BUYERWEB-13)', () => {
       expect(container.querySelector('a[href="/gio-hang"]')).not.toBeNull();
     });
     expect(mocks.push).not.toHaveBeenCalled();
+    click(btn(container, 'Mua lại đơn này') ?? container.querySelector('button[aria-busy="true"]')!);
+    await flush(4);
+    expect(mocks.corePost).toHaveBeenCalledTimes(1);
   });
 
   it('bấm đúp: chỉ một yêu cầu, không cộng đôi vào giỏ', async () => {

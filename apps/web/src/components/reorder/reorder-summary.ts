@@ -8,7 +8,7 @@ export interface ReorderSummary {
   skippedLines: number;
   addedUnits: number;
   hasProblems: boolean;
-  /** Có dòng đổi giá: chỉ là ghi chú, không chặn nhảy sang giỏ. */
+  /** Có dòng đổi giá: web giữ khách ở sheet/trang để đọc giá cũ → mới thay vì tự sang giỏ. */
   priceChanged: boolean;
   message: string;
 }
