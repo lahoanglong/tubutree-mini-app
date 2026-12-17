@@ -1,0 +1,16 @@
+{
+  "secret": "test-secret",
+  "timestamp": 1797483600,
+  "description": "Đơn có hàng tươi và Mua hộ, đặt trước giờ chốt, giao D+1",
+  "method": "POST",
+  "path": "/api/integrations/partner-b2c/orders",
+  "headers": {
+    "Content-Type": "application/json",
+    "X-Partner-Key-Id": "b2c-1",
+    "X-Partner-Timestamp": "1797483600",
+    "Idempotency-Key": "TB1234567"
+  },
+  "signed_string": "1797483600.{\"schema\":\"partner_b2c.order.v1\",\"order\":{\"external_ref\":\"TB1234567\",\"created_at\":\"2026-12-17T01:00:00.000Z\",\"partial\":false,\"payment\":{\"method\":\"COD\",\"status\":\"PENDING\"},\"amounts\":{\"subtotal\":190000,\"discount\":0,\"shipping_fee\":15000,\"total\":205000},\"delivery\":{\"date\":\"2026-12-18\",\"cutoff\":\"21:00\",\"after_cutoff\":false,\"note\":\"Gọi trước khi giao\"},\"recipient\":{\"name\":\"Lan\",\"phone\":\"0901234567\",\"address\":\"1 Lê Lợi, Bến Nghé, Quận 1, TP.HCM\"},\"lines\":[{\"item_id\":\"RAU01\",\"name\":\"Rau muống\",\"variation\":\"1kg\",\"quantity\":2,\"unit_price\":50000,\"line_total\":100000,\"kind\":\"fresh\"},{\"item_id\":\"MH02\",\"name\":\"Mua hộ gạo\",\"variation\":\"5kg\",\"quantity\":1,\"unit_price\":90000,\"line_total\":90000,\"kind\":\"mua_ho\"}]}}",
+  "signature": "v1=c5c448e1f2219146659d5e33725ea4797ef29dbc9a3c5fc0665e5ee6f5211baa",
+  "raw_body": "{\"schema\":\"partner_b2c.order.v1\",\"order\":{\"external_ref\":\"TB1234567\",\"created_at\":\"2026-12-17T01:00:00.000Z\",\"partial\":false,\"payment\":{\"method\":\"COD\",\"status\":\"PENDING\"},\"amounts\":{\"subtotal\":190000,\"discount\":0,\"shipping_fee\":15000,\"total\":205000},\"delivery\":{\"date\":\"2026-12-18\",\"cutoff\":\"21:00\",\"after_cutoff\":false,\"note\":\"Gọi trước khi giao\"},\"recipient\":{\"name\":\"Lan\",\"phone\":\"0901234567\",\"address\":\"1 Lê Lợi, Bến Nghé, Quận 1, TP.HCM\"},\"lines\":[{\"item_id\":\"RAU01\",\"name\":\"Rau muống\",\"variation\":\"1kg\",\"quantity\":2,\"unit_price\":50000,\"line_total\":100000,\"kind\":\"fresh\"},{\"item_id\":\"MH02\",\"name\":\"Mua hộ gạo\",\"variation\":\"5kg\",\"quantity\":1,\"unit_price\":90000,\"line_total\":90000,\"kind\":\"mua_ho\"}]}}"
+}

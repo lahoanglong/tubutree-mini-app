@@ -1,0 +1,16 @@
+{
+  "secret": "test-secret",
+  "timestamp": 1797483600,
+  "description": "Đơn Mua hộ đặt sau 21:00: giao ngày kia, after_cutoff=true",
+  "method": "POST",
+  "path": "/api/integrations/partner-b2c/orders",
+  "headers": {
+    "Content-Type": "application/json",
+    "X-Partner-Key-Id": "b2c-1",
+    "X-Partner-Timestamp": "1797483600",
+    "Idempotency-Key": "TB7654321"
+  },
+  "signed_string": "1797483600.{\"schema\":\"partner_b2c.order.v1\",\"order\":{\"external_ref\":\"TB7654321\",\"created_at\":\"2026-12-17T01:00:00.000Z\",\"partial\":false,\"payment\":{\"method\":\"BANK_TRANSFER\",\"status\":\"PAID\"},\"amounts\":{\"subtotal\":90000,\"discount\":0,\"shipping_fee\":0,\"total\":90000},\"delivery\":{\"date\":\"2026-12-19\",\"cutoff\":\"21:00\",\"after_cutoff\":true,\"note\":\"Gọi trước khi giao\"},\"recipient\":{\"name\":\"Lan\",\"phone\":\"0901234567\",\"address\":\"1 Lê Lợi, Bến Nghé, Quận 1, TP.HCM\"},\"lines\":[{\"item_id\":\"MH02\",\"name\":\"Mua hộ gạo\",\"variation\":\"5kg\",\"quantity\":1,\"unit_price\":90000,\"line_total\":90000,\"kind\":\"mua_ho\"}]}}",
+  "signature": "v1=227ef7f02e8a88eebd77fd0c3bec65704df5fc0234e17219dd45a2a88a94666d",
+  "raw_body": "{\"schema\":\"partner_b2c.order.v1\",\"order\":{\"external_ref\":\"TB7654321\",\"created_at\":\"2026-12-17T01:00:00.000Z\",\"partial\":false,\"payment\":{\"method\":\"BANK_TRANSFER\",\"status\":\"PAID\"},\"amounts\":{\"subtotal\":90000,\"discount\":0,\"shipping_fee\":0,\"total\":90000},\"delivery\":{\"date\":\"2026-12-19\",\"cutoff\":\"21:00\",\"after_cutoff\":true,\"note\":\"Gọi trước khi giao\"},\"recipient\":{\"name\":\"Lan\",\"phone\":\"0901234567\",\"address\":\"1 Lê Lợi, Bến Nghé, Quận 1, TP.HCM\"},\"lines\":[{\"item_id\":\"MH02\",\"name\":\"Mua hộ gạo\",\"variation\":\"5kg\",\"quantity\":1,\"unit_price\":90000,\"line_total\":90000,\"kind\":\"mua_ho\"}]}}"
+}

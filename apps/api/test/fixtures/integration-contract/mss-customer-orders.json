@@ -1,0 +1,14 @@
+{
+  "secret": "test-secret",
+  "timestamp": 1797483600,
+  "description": "MSS đọc đơn: SĐT và tổ chức trong header đã ký, không có query",
+  "method": "GET",
+  "path": "/api/integrations/mss/customer-orders",
+  "headers": {
+    "X-Mss-Org-Id": "org-1",
+    "X-Mss-Customer-Phone": "0901234567",
+    "X-Mss-Timestamp": "1797483600"
+  },
+  "signed_string": "v2.1797483600.GET.org-1./api/integrations/mss/customer-orders.0901234567",
+  "signature": "v2=e68e17642a8adc731be4c69cbdf73938dc1afdbfe0d2413dc05bb5e7dec456e6"
+}

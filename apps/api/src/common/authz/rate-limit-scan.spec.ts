@@ -11,6 +11,7 @@ const SKIP_THROTTLE_ALLOWED = [
   'POST /integrations/mss/admin-command/order.confirm_payment',
   'POST /integrations/mss/admin-command/order.staff_note',
   'POST /integrations/mss/admin-command/order.status',
+  'GET /integrations/mss/customer-orders',
   'POST /integrations/mss/catalog-changed',
   'POST /integrations/mss/internal/mss/catalog-sync',
   'POST /integrations/mss/order-event-results',

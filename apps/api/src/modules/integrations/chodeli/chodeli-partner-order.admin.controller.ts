@@ -1,0 +1,44 @@
+import { InjectQueue } from '@nestjs/bullmq';
+import { Controller, Get, NotFoundException, Param, Post } from '@nestjs/common';
+import type { Queue } from 'bullmq';
+import { Roles } from '../../../common/decorators/roles.decorator';
+import { CHODELI_PARTNER_ORDER_QUEUE } from './chodeli-partner-order.queue';
+
+export interface PartnerB2cFailedOrder {
+  externalRef: string;
+  /** Mã lỗi ERP trả hoặc `network`/`timeout`/`http_5xx`: không có SĐT hay địa chỉ. */
+  reason: string;
+  attempts: number;
+  failedAt: string | null;
+}
+
+const MAX_LISTED = 100;
+
+/** ADMIN xem đơn ERP "Đối tác B2C" từ chối hoặc hết lượt thử (hợp đồng mục C.7). Chỉ đọc. */
+@Controller('admin/partner-b2c')
+@Roles('ADMIN')
+export class ChodeliPartnerOrderAdminController {
+  constructor(@InjectQueue(CHODELI_PARTNER_ORDER_QUEUE) private readonly queue: Queue) {}
+
+  @Get('failed-orders')
+  async failedOrders(): Promise<{ orders: PartnerB2cFailedOrder[] }> {
+    const jobs = await this.queue.getFailed(0, MAX_LISTED - 1);
+    return {
+      orders: jobs.map((j) => ({
+        externalRef: String((j.data as { code?: unknown }).code ?? j.id ?? ''),
+        reason: (j.failedReason ?? 'unknown').replace(/^chodeli_(http_)?/, '').slice(0, 80),
+        attempts: j.attemptsMade,
+        failedAt: j.finishedOn ? new Date(j.finishedOn).toISOString() : null,
+      })),
+    };
+  }
+
+  /** Xếp lại tay một đơn đã dừng (sau khi ERP/Admin sửa nguyên nhân). Không có đường nào khác tự xếp lại đơn đã hỏng. */
+  @Post('failed-orders/:code/retry')
+  async retry(@Param('code') code: string): Promise<{ ok: true }> {
+    const job = /^[A-Za-z0-9_-]{1,64}$/.test(code) ? await this.queue.getJob(code) : null;
+    if (!job || (await job.getState()) !== 'failed') throw new NotFoundException({ error: 'not_failed', message: 'not_failed' });
+    await job.retry('failed');
+    return { ok: true };
+  }
+}
