@@ -124,7 +124,7 @@ export function ZoneSearch({ storefront, zone }: { storefront: string; zone: key
       {active && (
         <div className="mt-2" aria-live="polite">
           {failed && <p role="alert" className="text-sm text-danger-fg">Chưa tìm được, bạn thử lại nhé.</p>}
-          {!failed && items && items.length === 0 && <p data-testid="zone-search-empty" className="text-sm text-stone-600">Không thấy món nào khớp "{term}" trong khu này.</p>}
+          {!failed && items && items.length === 0 && <p data-testid="zone-search-empty" className="text-sm text-stone-600">Không thấy món nào khớp &ldquo;{term}&rdquo; trong khu này.</p>}
           {items && items.length > 0 && (
             <ul data-testid="zone-search-results" className="divide-y divide-stone-200 rounded-control border border-stone-200 bg-white">
               {items.map((p) => (
