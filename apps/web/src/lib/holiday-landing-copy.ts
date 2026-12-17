@@ -8,16 +8,18 @@ export const HOLIDAY_COPY_STATUS = 'DRAFT' as const;
 export const HOLIDAY_COPY = {
   /** <title>, tối đa 60 ký tự (hậu tố thương hiệu do layout thêm). */
   metaTitle: 'Mùa lễ Giáng Sinh và Tết: quà và tiệc nhà',
-  /** meta description (và JSON-LD), 100–155 ký tự. Lúc dựng meta chưa biết kệ hoa có hàng nên không nhắc hoa thông; nhắc vòng quay chỉ khi cờ vòng quay bật. */
-  metaDescription: 'Mùa lễ cùng Tubu Tree: vòng quay quà tặng và combo thực phẩm cho bữa tiệc gia đình, giao tại TP.HCM.',
-  metaDescriptionNoWheel: 'Mùa lễ cùng Tubu Tree: combo thực phẩm cho bữa tiệc gia đình, giao tại TP.HCM.',
+  /** meta description (và JSON-LD), 70–155 ký tự. Chỉ nhắc thứ chắc chắn hiện: vòng quay khi cờ bật, kệ thực phẩm khi có món; không nhắc hoa thông. */
+  metaDescription: 'Mùa lễ cùng Tubu Tree: vòng quay quà tặng và thực phẩm tươi cho bữa tiệc gia đình, giao tại TP.HCM.',
+  metaDescriptionNoWheel: 'Mùa lễ cùng Tubu Tree: thực phẩm tươi cho bữa tiệc gia đình, giao tại TP.HCM.',
+  metaDescriptionNoParty: 'Mùa lễ cùng Tubu Tree: vòng quay quà tặng với giọt nước, mã giảm giá và điểm thưởng.',
+  metaDescriptionNeither: 'Mùa lễ Giáng Sinh và Tết cùng Tubu Tree: mua sắm cho cả nhà, giao tại TP.HCM.',
   breadcrumb: 'Mùa lễ',
   h1: 'Mùa lễ ấm áp cho cả nhà',
-  sub: 'Quay quà, chọn hoa thông Noel, sắm đồ cho bữa tiệc gia đình. Tất cả ở một nơi.',
-  /** Dòng mở đầu theo việc trang có gì: kệ hoa có hàng, vòng quay bật. Không bao giờ nhắc thứ không hiện. */
-  subNoPine: 'Quay quà, sắm đồ cho bữa tiệc gia đình. Tất cả ở một nơi.',
-  subNoWheel: 'Chọn hoa thông Noel, sắm đồ cho bữa tiệc gia đình. Tất cả ở một nơi.',
-  subNeither: 'Sắm đồ cho bữa tiệc gia đình. Tất cả ở một nơi.',
+  /** Dòng mở đầu ghép từ các phần đang hiện (vòng quay, kệ hoa có hàng, kệ tiệc có hàng). Không bao giờ nhắc thứ không hiện. */
+  subParts: { wheel: 'quay quà', pine: 'chọn hoa thông Noel', party: 'sắm đồ cho bữa tiệc gia đình' },
+  subOutro: 'Tất cả ở một nơi.',
+  subSingleTail: 'ngay bên dưới.',
+  subNone: 'Chúc cả nhà một mùa lễ ấm áp.',
   wheel: {
     title: 'Vòng quay quà tặng',
     body: 'Dùng điểm để quay, có cơ hội nhận giọt nước, mã giảm giá hoặc điểm thưởng.',
@@ -29,15 +31,28 @@ export const HOLIDAY_COPY = {
     more: 'Xem tất cả hoa',
   },
   party: {
-    title: 'Combo thực phẩm tiệc gia đình',
-    body: 'Thực phẩm tươi và đồ khô sắp sẵn cho bàn tiệc, giao bởi Chợ Deli.',
+    title: 'Thực phẩm tươi cho bữa tiệc gia đình',
+    body: 'Thịt, hải sản, rau củ, trái cây và trứng tươi cho bàn tiệc, giao bởi Chợ Deli.',
     more: 'Xem tất cả thực phẩm',
   },
 } as const;
 
-export function holidaySub(o: { pine: boolean; wheel: boolean }): string {
-  if (o.pine && o.wheel) return HOLIDAY_COPY.sub;
-  if (o.wheel) return HOLIDAY_COPY.subNoPine;
-  if (o.pine) return HOLIDAY_COPY.subNoWheel;
-  return HOLIDAY_COPY.subNeither;
+export function holidaySub(o: { pine: boolean; wheel: boolean; party: boolean }): string {
+  const c = HOLIDAY_COPY;
+  const parts: string[] = [];
+  if (o.wheel) parts.push(c.subParts.wheel);
+  if (o.pine) parts.push(c.subParts.pine);
+  if (o.party) parts.push(c.subParts.party);
+  if (parts.length === 0) return c.subNone;
+  const text = parts.join(', ');
+  const head = text.charAt(0).toUpperCase() + text.slice(1);
+  return parts.length > 1 ? `${head}. ${c.subOutro}` : `${head} ${c.subSingleTail}`;
+}
+
+export function holidayMetaDescription(o: { wheel: boolean; party: boolean }): string {
+  const c = HOLIDAY_COPY;
+  if (o.wheel && o.party) return c.metaDescription;
+  if (o.party) return c.metaDescriptionNoWheel;
+  if (o.wheel) return c.metaDescriptionNoParty;
+  return c.metaDescriptionNeither;
 }

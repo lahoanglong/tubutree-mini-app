@@ -25,7 +25,7 @@ vi.mock('@/components/mini/product-card', () => ({
 
 import { ApiUnavailableError } from '@/lib/api';
 import { ApiNotFoundError } from '@/lib/core-http-server';
-import { HOLIDAY_COPY } from '@/lib/holiday-landing-copy';
+import { HOLIDAY_COPY, holidayMetaDescription, holidaySub } from '@/lib/holiday-landing-copy';
 import HolidayPage, { generateMetadata, revalidate } from './page';
 
 const ON = {
@@ -34,11 +34,20 @@ const ON = {
   countdownTo: '2099-12-25T16:59:59.000Z',
   coupon: { code: 'NOEL2026', type: 'AMOUNT', value: 30_000, minOrder: 299_000, maxDiscount: null, endAt: '2099-12-25T16:59:59.000Z' },
 };
-const card = (slug: string) => ({ id: slug, slug, brand: '', name: slug, thumbnail: null, basePrice: 100_000, salePrice: null, isFeatured: false, inStock: true });
+/** Món giống PROD: không có thẻ dip-noel hay nhom-*, kệ chỉ nhận ra món qua TÊN. */
+const item = (name: string, slug: string, inStock = true) => ({ id: slug, slug, brand: '', name, thumbnail: null, basePrice: 100_000, salePrice: null, isFeatured: false, inStock });
+const THONG = item('Cây thông Noel 1m2 Kết Hoa', 'thong-noel-1m2');
+const HOA_HONG = item('Hoa hồng bó', 'hoa-hong-bo');
+const THIT = item('Thịt ba chỉ heo 500g', 'thit-ba-chi');
+const CA = item('Cá hồi phi lê', 'ca-hoi');
+const NUOC_MAM = item('Nước mắm Nam Ngư 500ml', 'nuoc-mam');
+const FLOWER_SF = 'la-vie-est-belle';
+const FOOD_SF = 'an-ngon';
 
+/** Mô phỏng API PROD: trả cả gian hàng theo `storefront`, bỏ qua mọi tham số lọc khác (không lọc thẻ, không lọc còn hàng). */
 function api(holiday: unknown | Error, opts: { flower?: boolean; food?: boolean; products?: Record<string, unknown[] | Error> } = {}) {
   const { flower = true, food = true, products = {} } = opts;
-  mocks.food.mockResolvedValue(food ? { slug: 'an-ngon', badge: 'Giao bởi Chợ Deli', cutoff: '10:00' } : null);
+  mocks.food.mockResolvedValue(food ? { slug: FOOD_SF, badge: 'Giao bởi Chợ Deli', cutoff: '10:00' } : null);
   mocks.get.mockImplementation(async (path: string, o?: { query?: Record<string, string> }) => {
     if (path === '/campaigns/holiday-landing') {
       if (holiday instanceof Error) throw holiday;
@@ -48,11 +57,14 @@ function api(holiday: unknown | Error, opts: { flower?: boolean; food?: boolean;
     if (path === '/products') {
       const r = products[o?.query?.storefront ?? ''] ?? [];
       if (r instanceof Error) throw r;
-      return { data: r, meta: { page: 1, limit: 8, total: r.length } };
+      return { data: r, meta: { page: 1, limit: 100, total: r.length } };
     }
     throw new Error(`đường dẫn lạ ${path}`);
   });
 }
+
+const shelfHtml = (html: string, id: string) => html.match(new RegExp(`data-testid="${id}".*?</section>`, 's'))?.[0] ?? '';
+const slugsOf = (html: string) => [...html.matchAll(/href="\/san-pham\/([^"]+)"/g)].map((m) => m[1]);
 
 beforeEach(() => {
   mocks.get.mockReset();
@@ -93,34 +105,85 @@ describe('/mua-le khi cờ bật', () => {
     expect(revalidate).toBe(300);
   });
 
-  it('một h1, đếm ngược, banner mã, nút vòng quay và hai kệ sản phẩm', async () => {
-    api(ON, { products: { 'la-vie-est-belle': [card('thong-1')], 'an-ngon': [card('combo-1'), card('combo-2')] } });
+  it('một h1, đếm ngược, banner mã, nút vòng quay và hai kệ nhận ra món theo tên', async () => {
+    api(ON, { products: { [FLOWER_SF]: [THONG, HOA_HONG], [FOOD_SF]: [THIT, CA, NUOC_MAM] } });
     const html = renderToStaticMarkup(await HolidayPage());
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html).toContain('data-testid="tet-countdown"');
     expect(html).toContain('NOEL2026');
     expect(html).toContain('href="/vuon-xanh?tab=games#game-wheel"');
-    expect(html).toContain('data-testid="holiday-pine"');
-    expect(html).toContain('data-testid="holiday-party"');
-    expect(html.match(/data-testid="card"/g)).toHaveLength(3);
+    expect(slugsOf(shelfHtml(html, 'holiday-pine'))).toEqual(['thong-noel-1m2']);
+    expect(slugsOf(shelfHtml(html, 'holiday-party'))).toEqual(['thit-ba-chi', 'ca-hoi']);
+    expect(html).toContain('data-shelf="holidayPine"');
+    expect(html).toContain('data-shelf="holidayParty"');
+    expect(html).toContain(holidaySub({ pine: true, wheel: true, party: true }));
     expect(html).toContain('application/ld+json');
   });
 
-  it('kệ hoa rỗng thì ẩn hẳn cả tiêu đề, kệ thực phẩm vẫn hiện', async () => {
-    api(ON, { products: { 'la-vie-est-belle': [], 'an-ngon': [card('combo-1')] } });
+  it('không lọc theo thẻ: chỉ hỏi cả gian hàng còn bán, rồi chọn theo tên món', async () => {
+    api(ON, { products: { [FLOWER_SF]: [THONG], [FOOD_SF]: [THIT] } });
+    renderToStaticMarkup(await HolidayPage());
+    const calls = mocks.get.mock.calls.filter(([path]) => path === '/products').map(([, o]) => o.query);
+    expect(calls.map((q) => q.storefront).sort()).toEqual([FOOD_SF, FLOWER_SF]);
+    for (const q of calls) {
+      expect(q.inStock).toBe('true');
+      expect(q).not.toHaveProperty('tags');
+    }
+  });
+
+  it('kệ hoa không có món thông: ẩn hẳn, dòng mở đầu không nhắc hoa thông, kệ thực phẩm vẫn hiện', async () => {
+    api(ON, { products: { [FLOWER_SF]: [HOA_HONG], [FOOD_SF]: [THIT] } });
     const html = renderToStaticMarkup(await HolidayPage());
     expect(html).not.toContain('data-testid="holiday-pine"');
     expect(html).not.toContain(HOLIDAY_COPY.pine.title);
     expect(html).not.toContain(HOLIDAY_COPY.pine.more);
+    expect(html).not.toContain('hoa-hong-bo');
     expect(html).toContain('data-testid="holiday-party"');
-    expect(html).toContain(HOLIDAY_COPY.subNoPine);
-    expect(html).not.toContain(HOLIDAY_COPY.sub);
+    expect(html).toContain(holidaySub({ pine: false, wheel: true, party: true }));
+    expect(html).not.toContain('hoa thông');
   });
 
-  it('kệ hoa lọc theo đúng thẻ dip-noel của khu hoa', async () => {
-    api(ON, { products: { 'la-vie-est-belle': [card('thong-1')], 'an-ngon': [] } });
-    renderToStaticMarkup(await HolidayPage());
-    expect(mocks.get).toHaveBeenCalledWith('/products', expect.objectContaining({ query: expect.objectContaining({ storefront: 'la-vie-est-belle', tags: 'dip-noel', inStock: 'true' }) }));
+  it('kệ thực phẩm không có món hợp tiệc: ẩn hẳn, dòng mở đầu và meta không nhắc tiệc', async () => {
+    api(ON, { products: { [FLOWER_SF]: [THONG], [FOOD_SF]: [NUOC_MAM] } });
+    const html = renderToStaticMarkup(await HolidayPage());
+    expect(html).not.toContain('data-testid="holiday-party"');
+    expect(html).not.toContain(HOLIDAY_COPY.party.title);
+    expect(html).not.toContain('nuoc-mam');
+    expect(html).toContain(holidaySub({ pine: true, wheel: true, party: false }));
+    expect(html).not.toContain('bữa tiệc');
+    const m = await generateMetadata();
+    expect(m.description).toBe(HOLIDAY_COPY.metaDescriptionNoParty);
+    expect(m.description).not.toMatch(/tiệc|thực phẩm/i);
+  });
+
+  it('món hết hàng không đếm: kệ chỉ có món hết hàng thì ẩn', async () => {
+    const hetHang = { [FLOWER_SF]: [{ ...THONG, inStock: false }], [FOOD_SF]: [{ ...THIT, inStock: false }, { ...CA, inStock: false }] };
+    api(ON, { products: hetHang });
+    const html = renderToStaticMarkup(await HolidayPage());
+    expect(html).not.toContain('data-testid="holiday-pine"');
+    expect(html).not.toContain('data-testid="holiday-party"');
+    expect(html).not.toContain('data-testid="card"');
+    expect(html).toContain(holidaySub({ pine: false, wheel: true, party: false }));
+    expect((await generateMetadata()).description).toBe(HOLIDAY_COPY.metaDescriptionNoParty);
+  });
+
+  it('món hết hàng nằm lẫn trong kệ thì bị bỏ, món còn hàng giữ', async () => {
+    api(ON, { products: { [FLOWER_SF]: [{ ...THONG, inStock: false, slug: 'thong-het' }, THONG], [FOOD_SF]: [{ ...THIT, inStock: false, slug: 'thit-het' }, CA] } });
+    const html = renderToStaticMarkup(await HolidayPage());
+    expect(slugsOf(shelfHtml(html, 'holiday-pine'))).toEqual(['thong-noel-1m2']);
+    expect(slugsOf(shelfHtml(html, 'holiday-party'))).toEqual(['ca-hoi']);
+  });
+
+  it('mỗi kệ tối đa 8 món; kệ tiệc xen kẽ các nhóm, không dồn vào một nhóm', async () => {
+    const thongs = Array.from({ length: 12 }, (_, i) => item(`Cây thông Noel mẫu ${i + 1}`, `thong-${i + 1}`));
+    const raus = Array.from({ length: 20 }, (_, i) => item(`Rau muống bó ${i + 1}`, `rau-${i + 1}`));
+    api(ON, { products: { [FLOWER_SF]: thongs, [FOOD_SF]: [...raus, THIT, CA, item('Trứng gà ta 10 quả', 'trung'), item('Táo Fuji 1kg', 'tao')] } });
+    const html = renderToStaticMarkup(await HolidayPage());
+    expect(slugsOf(shelfHtml(html, 'holiday-pine'))).toHaveLength(8);
+    const party = slugsOf(shelfHtml(html, 'holiday-party'));
+    expect(party).toHaveLength(8);
+    expect(party.slice(0, 5)).toEqual(['thit-ba-chi', 'ca-hoi', 'rau-1', 'tao', 'trung']);
+    expect(party.slice(5)).toEqual(['rau-2', 'rau-3', 'rau-4']);
   });
 
   it('không có mã giảm giá thì không đếm ngược "ưu đãi kết thúc"', async () => {
@@ -129,52 +192,87 @@ describe('/mua-le khi cờ bật', () => {
     expect(html).not.toContain('data-testid="tet-countdown"');
   });
 
-  it('metadata và JSON-LD dùng câu không nhắc hoa thông', async () => {
-    api(ON, { products: { 'la-vie-est-belle': [card('thong-1')], 'an-ngon': [card('combo-1')] } });
+  it('metadata và JSON-LD chỉ nhắc thứ có thật: vòng quay + thực phẩm, không hoa thông', async () => {
+    api(ON, { products: { [FLOWER_SF]: [THONG], [FOOD_SF]: [THIT] } });
     const m = await generateMetadata();
-    expect(m.description).toBe('Mùa lễ cùng Tubu Tree: vòng quay quà tặng và combo thực phẩm cho bữa tiệc gia đình, giao tại TP.HCM.');
+    expect(m.description).toBe(HOLIDAY_COPY.metaDescription);
     expect(m.description).not.toMatch(/hoa/i);
+    expect(m.description).not.toMatch(/combo/i);
     const html = renderToStaticMarkup(await HolidayPage());
     const ld = html.match(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/s)?.[1] ?? '';
-    expect(ld).toContain('combo thực phẩm cho bữa tiệc gia đình');
+    expect(ld).toContain(HOLIDAY_COPY.metaDescription);
     expect(ld).not.toMatch(/hoa thông/);
   });
 
   describe.each([[undefined], [false]])('cờ vòng quay event_wheel.enabled = %s', (wheelEnabled) => {
     it('không khối vòng quay, không nút, câu mở đầu và meta không nhắc quay quà', async () => {
-      api({ ...ON, wheelEnabled }, { products: { 'la-vie-est-belle': [card('thong-1')], 'an-ngon': [card('combo-1')] } });
+      api({ ...ON, wheelEnabled }, { products: { [FLOWER_SF]: [THONG], [FOOD_SF]: [THIT] } });
       const html = renderToStaticMarkup(await HolidayPage());
       expect(html).not.toContain('data-testid="holiday-wheel"');
       expect(html).not.toContain('game-wheel');
       expect(html).not.toContain(HOLIDAY_COPY.wheel.title);
       expect(html).not.toContain(HOLIDAY_COPY.wheel.cta);
-      expect(html).toContain(HOLIDAY_COPY.subNoWheel);
+      expect(html).toContain(holidaySub({ pine: true, wheel: false, party: true }));
       const m = await generateMetadata();
       expect(m.description).toBe(HOLIDAY_COPY.metaDescriptionNoWheel);
       expect(`${m.description}${html}`).not.toMatch(/quay quà|vòng quay/i);
     });
     it('kệ hoa cũng rỗng: câu mở đầu chỉ nói tiệc gia đình', async () => {
-      api({ ...ON, wheelEnabled }, { products: { 'la-vie-est-belle': [], 'an-ngon': [card('combo-1')] } });
+      api({ ...ON, wheelEnabled }, { products: { [FLOWER_SF]: [HOA_HONG], [FOOD_SF]: [THIT] } });
       const html = renderToStaticMarkup(await HolidayPage());
-      expect(html).toContain(HOLIDAY_COPY.subNeither);
+      expect(html).toContain(holidaySub({ pine: false, wheel: false, party: true }));
+      expect(html).not.toMatch(/hoa thông|quay quà/);
+    });
+    it('không kệ nào có hàng: meta và câu mở đầu trung tính', async () => {
+      api({ ...ON, wheelEnabled });
+      const html = renderToStaticMarkup(await HolidayPage());
+      expect(html).toContain(HOLIDAY_COPY.subNone);
+      expect((await generateMetadata()).description).toBe(HOLIDAY_COPY.metaDescriptionNeither);
     });
   });
 
-  it('kệ rỗng hoặc lỗi thì ẩn kệ đó; vòng quay vẫn còn', async () => {
-    api({ enabled: true, wheelEnabled: true, countdownTo: null, coupon: null }, { products: { 'la-vie-est-belle': new Error('boom'), 'an-ngon': [] } });
+  it('API lỗi: kệ đó ẩn, trang không sập, vòng quay vẫn còn, meta không hứa tiệc', async () => {
+    api({ enabled: true, wheelEnabled: true, countdownTo: null, coupon: null }, { products: { [FLOWER_SF]: new Error('boom'), [FOOD_SF]: new Error('boom') } });
     const html = renderToStaticMarkup(await HolidayPage());
     expect(html).not.toContain('data-testid="holiday-pine"');
     expect(html).not.toContain('data-testid="holiday-party"');
     expect(html).not.toContain('data-testid="tet-countdown"');
     expect(html).not.toContain('data-testid="tet-coupon"');
     expect(html).toContain('data-testid="holiday-wheel"');
+    expect((await generateMetadata()).description).toBe(HOLIDAY_COPY.metaDescriptionNoParty);
+  });
+
+  it('một kệ lỗi, kệ kia vẫn hiện', async () => {
+    api(ON, { products: { [FLOWER_SF]: new Error('boom'), [FOOD_SF]: [THIT] } });
+    const html = renderToStaticMarkup(await HolidayPage());
+    expect(html).not.toContain('data-testid="holiday-pine"');
+    expect(slugsOf(shelfHtml(html, 'holiday-party'))).toEqual(['thit-ba-chi']);
   });
 
   it('khu hoa tắt hoặc khu thực phẩm tắt thì không gọi sản phẩm của khu đó', async () => {
-    api(ON, { flower: false, food: false, products: { 'la-vie-est-belle': [card('a')], 'an-ngon': [card('b')] } });
+    api(ON, { flower: false, food: false, products: { [FLOWER_SF]: [THONG], [FOOD_SF]: [THIT] } });
     const html = renderToStaticMarkup(await HolidayPage());
     expect(html).not.toContain('data-testid="holiday-pine"');
     expect(html).not.toContain('data-testid="holiday-party"');
     expect(mocks.get).not.toHaveBeenCalledWith('/products', expect.anything());
+  });
+
+  it('khu hoa tắt: chỉ gọi gian thực phẩm', async () => {
+    api(ON, { flower: false, products: { [FLOWER_SF]: [THONG], [FOOD_SF]: [THIT] } });
+    const html = renderToStaticMarkup(await HolidayPage());
+    expect(html).not.toContain('data-testid="holiday-pine"');
+    expect(html).toContain('data-testid="holiday-party"');
+    expect(mocks.get.mock.calls.filter(([p]) => p === '/products').every(([, o]) => o.query.storefront === FOOD_SF)).toBe(true);
+  });
+});
+
+describe('meta theo kệ có hàng', () => {
+  it.each([
+    [true, true, HOLIDAY_COPY.metaDescription],
+    [false, true, HOLIDAY_COPY.metaDescriptionNoWheel],
+    [true, false, HOLIDAY_COPY.metaDescriptionNoParty],
+    [false, false, HOLIDAY_COPY.metaDescriptionNeither],
+  ])('wheel=%s party=%s', (wheel, party, text) => {
+    expect(holidayMetaDescription({ wheel, party })).toBe(text);
   });
 });
