@@ -38,6 +38,8 @@ const WORST: Record<string, string> = {
 // Khoá cần giá trị xấu nhất riêng (số tiền rút gọn có thể ghi "999,9tr", dài hơn "999k" dùng chung cho x).
 const WORST_BY_KEY: Record<string, Record<string, string>> = {
   'coupon.hintShort': { x: '9.999.999đ' },
+  'coupon.autoSaved': { x: '9.999.999đ' },
+  'coupon.autoSavedMore': { x: '9.999.999đ' },
   'review.replyTitle': { author: 'Tubu Tree' },
   'order.payBy': { at: '23:59 31/12' },
   'reorder.qtyReduced': { old: '99' },

@@ -47,7 +47,7 @@ import { CART_WAITING_KEY } from '@tubutree/app-core/cart-waiting';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { shippingRowView } from '@tubutree/app-core/checkout-pickup-view';
 import { visibleGifts } from '@tubutree/app-core/checkout-pickup-state';
-import { couponAutoCopy, couponHintText } from '@tubutree/app-core/coupon-use';
+import { couponAutoCopy, couponAutoLabel, couponHintText } from '@tubutree/app-core/coupon-use';
 import { couponNoticeText } from '@tubutree/app-core/coupon-min-order';
 import { CouponRemovedNotice } from '../components/checkout/coupon-removed-notice';
 import { useRemovedCoupon } from '../hooks/use-removed-coupon';
@@ -1177,7 +1177,7 @@ export default function CheckoutPage() {
         {autoCoupon.autoCode && (
           <Box flex alignItems="center" justifyContent="space-between" style={{ marginTop: 4, paddingLeft: 46 }}>
             <Text variant="caption" tone="success" as="div" data-testid="coupon-auto-label" style={{ lineHeight: 18 / 13 }}>
-              {couponAutoCopy.applied}
+              {couponAutoLabel(autoCoupon.autoWhy)}
             </Text>
             <button
               type="button"

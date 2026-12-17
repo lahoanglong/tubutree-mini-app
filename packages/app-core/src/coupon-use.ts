@@ -90,6 +90,21 @@ export function pickBestCoupon(
   previews: readonly CouponPreviewDTO[] | null | undefined,
   wallet: readonly { code: string; endAt?: string | null }[] | null | undefined,
 ): string | null {
+  return explainBestCoupon(previews, wallet)?.code ?? null;
+}
+
+/** Vì sao mã này được tự áp: `saving` là số tiền khách tiết kiệm thật (theo máy chủ), `beaten` là số mã khác cũng dùng được nhưng giảm ít hơn hoặc bằng. */
+export interface BestCouponWhy {
+  code: string;
+  saving: number;
+  beaten: number;
+}
+
+/** Cùng thứ tự với `pickBestCoupon` (nó chỉ lấy `code`), kèm số tiền tiết kiệm và số mã bị vượt để giải thích cho khách. Null khi không mã nào giảm được. */
+export function explainBestCoupon(
+  previews: readonly CouponPreviewDTO[] | null | undefined,
+  wallet: readonly { code: string; endAt?: string | null }[] | null | undefined,
+): BestCouponWhy | null {
   const expiry = new Map((wallet ?? []).map((c) => [c.code.toUpperCase(), c.endAt ? Date.parse(c.endAt) : Infinity]));
   const saving = (p: CouponPreviewDTO) => Math.max(0, p.discount || 0) + Math.max(0, p.freeshipSaving ?? 0);
   const endsAt = (p: CouponPreviewDTO) => {
@@ -99,7 +114,14 @@ export function pickBestCoupon(
   const lost = (p: CouponPreviewDTO) => Math.max(0, (p.cappedFrom ?? 0) - Math.max(0, p.discount || 0));
   const candidates = (previews ?? []).filter((p) => p.eligible && saving(p) > 0);
   candidates.sort((a, b) => saving(b) - saving(a) || lost(a) - lost(b) || endsAt(a) - endsAt(b) || a.code.localeCompare(b.code));
-  return candidates[0]?.code ?? null;
+  const best = candidates[0];
+  return best ? { code: best.code, saving: saving(best), beaten: candidates.length - 1 } : null;
+}
+
+/** Chữ giải thích dưới dòng mã đã tự áp; không có số (mã tự áp từ nguồn khác, phiên cũ) thì giữ câu chung. */
+export function couponAutoLabel(why: Pick<BestCouponWhy, 'saving' | 'beaten'> | null | undefined): string {
+  if (!why || !(why.saving > 0)) return couponAutoCopy.applied;
+  return fillCopy(why.beaten > 0 ? 'coupon.autoSavedMore' : 'coupon.autoSaved', { x: vnd(why.saving), n: why.beaten });
 }
 
 type MemoryStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -113,6 +135,7 @@ export function autoCouponMemory(storage: MemoryStorage | null | undefined, user
   const uid = userId ?? '';
   const appliedKey = `tubu.autocoupon.applied:${uid}`;
   const offKey = `tubu.autocoupon.off:${uid}`;
+  const whyKey = `tubu.autocoupon.why:${uid}`;
   const read = (k: string) => {
     try {
       return storage?.getItem(k) ?? null;
@@ -133,15 +156,32 @@ export function autoCouponMemory(storage: MemoryStorage | null | undefined, user
     applied: () => read(appliedKey),
     /** Khách đã gỡ hoặc đổi mã tự áp: không tự áp nữa trong phiên này. */
     off: () => read(offKey) === '1',
-    markApplied: (code: string) => write(appliedKey, code.toUpperCase()),
+    markApplied: (code: string, why?: Pick<BestCouponWhy, 'saving' | 'beaten'> | null) => {
+      write(appliedKey, code.toUpperCase());
+      write(whyKey, why && why.saving > 0 ? JSON.stringify({ code: code.toUpperCase(), saving: why.saving, beaten: why.beaten }) : null);
+    },
+    /** Số tiết kiệm và số mã bị vượt lúc tự áp, chỉ khi còn khớp mã đang được nhớ là tự áp; xem trước biến mất sau khi áp nên phải nhớ lại. */
+    why: (): Pick<BestCouponWhy, 'saving' | 'beaten'> | null => {
+      const raw = read(whyKey);
+      if (!raw) return null;
+      try {
+        const v = JSON.parse(raw) as Partial<BestCouponWhy>;
+        if (v.code !== read(appliedKey) || typeof v.saving !== 'number' || !(v.saving > 0)) return null;
+        return { saving: v.saving, beaten: typeof v.beaten === 'number' && v.beaten > 0 ? v.beaten : 0 };
+      } catch {
+        return null;
+      }
+    },
     /** Khách gỡ hoặc đổi mã: quên mã đã tự áp và không tự áp lại. */
     markOff: () => {
       write(appliedKey, null);
+      write(whyKey, null);
       write(offKey, '1');
     },
     /** Đặt đơn xong: lượt thanh toán sau bắt đầu lại từ đầu. */
     clear: () => {
       write(appliedKey, null);
+      write(whyKey, null);
       write(offKey, null);
     },
   };

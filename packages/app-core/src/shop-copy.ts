@@ -567,6 +567,9 @@ export const SHOP_COPY: Record<string, string> = {
   'checkout.addressPasteFilled': 'Đã điền từ nội dung bạn dán. Bạn kiểm lại Phường/Xã nhé.',
   'cart.giftNote': '🎁 Quà đổi điểm sẽ tự thêm ở bước thanh toán · 0đ',
   'coupon.autoApplied': 'Tubu đã tự áp mã tốt nhất',
+  // Dòng dưới mã tự áp ở thanh toán (Mini App + web): số tiết kiệm thật theo máy chủ; hơn {n} mã khác khi khách còn mã dùng được.
+  'coupon.autoSaved': 'Mã tốt nhất, tiết kiệm {x}',
+  'coupon.autoSavedMore': 'Mã tốt nhất, tiết kiệm {x}, hơn {n} mã khác',
   // Giỏ gom món của combo (K5): đầu nhóm, nhắc chọn đủ món, hộp báo trước khi bỏ món làm bộ mất giảm. Nút xác nhận không ghi "Xoá" để khỏi lặp nhãn thùng rác.
   'cart.comboTitle': 'Combo: {name}',
   'cart.comboSaving': 'Tiết kiệm {x}',
