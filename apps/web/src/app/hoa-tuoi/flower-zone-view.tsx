@@ -4,6 +4,7 @@ import { FlowerThumb } from './flower-thumb';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
 import { FLOWER_BADGE_TEXT, FLOWER_DELIVERY_WINDOW, FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
 import { FlowerPartnerBadge } from '@/components/flower/flower-partner-badge';
+import { cardMetaLine } from '@tubutree/app-core/commerce/card-meta';
 import { formatVnd } from '@/lib/format-vnd';
 import { ZoneSearch } from '@/components/zone/zone-search';
 import { FlowerOrderFields } from '@/components/flower/flower-order-fields';
@@ -94,6 +95,7 @@ export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER, to
                   </div>
                   <h3 className="fz-name">{p.name}</h3>
                   <span className="fz-price">{formatVnd(p.salePrice ?? p.basePrice)}</span>
+                  {cardMetaLine(p) && <span className="fz-meta">{cardMetaLine(p)}</span>}
                   <FlowerPartnerBadge />
                 </Link>
               </li>

@@ -31,6 +31,7 @@ import {
 import { REVIEW_HELPFUL_ENABLED_KEY, REVIEW_SHOP_REPLY_ENABLED_KEY, SHOP_REPLY_AUTHOR } from './review-feedback';
 import { assessReviewProductMatch, reviewListingOptions } from './review-product-match';
 import { removedImageUrls } from './review-removed-images';
+import { hiddenReviewImages } from './review-image-hide';
 import {
   clipComment,
   photoRewardCapLockKey,
@@ -679,9 +680,13 @@ export class ReviewsService {
       sum += g.rating * g._count._all;
     }
     const appCount = bySource.find((g) => g.source === 'APP')?._count._all ?? 0;
+    // Ảnh bị người loại hay AI chê không phải của sản phẩm: ẩn khỏi cả dải ảnh lẫn từng đánh giá. Giữ chỉ số gốc `i` trong đường dẫn ảnh.
+    const hidden = await hiddenReviewImages(this.prisma, this.config, [...page.map((r) => r.id), ...galleryRows.map((r) => r.id)]);
+    const visibleImages = (r: { id: string; imageVersions: readonly string[] }) =>
+      r.imageVersions.flatMap((entry, i) => (hidden.get(r.id)?.has(entry) ? [] : [{ entry, i }]));
     const mediaGallery = galleryRows
       .flatMap((r) =>
-        r.imageVersions.map((entry, i) => ({
+        visibleImages(r).map(({ entry, i }) => ({
           reviewId: r.id,
           url: reviewImageRefFromVersion(r.id, i, entry),
           rating: r.rating,
@@ -703,7 +708,7 @@ export class ReviewsService {
         id: r.id,
         rating: r.rating,
         comment: r.comment,
-        images: r.imageVersions.map((entry, i) => reviewImageRefFromVersion(r.id, i, entry)),
+        images: visibleImages(r).map(({ entry, i }) => reviewImageRefFromVersion(r.id, i, entry)),
         videoUrl: r.videoUrl,
         createdAt: r.createdAt,
         ecoTags: normalizeEcoTags(r.ecoTags),
@@ -970,7 +975,7 @@ export class ReviewsService {
    * Cả lô ghi trong một transaction rồi tính lại ratingAvg/reviewCount một lượt cho mọi sản phẩm bị chạm (kể cả sản phẩm cũ của dòng
    * vừa đổi sản phẩm).
    */
-  async importExternal(items: readonly ImportExternalReviewItemDto[], now: Date = new Date()): Promise<ImportExternalReviewsResult> {
+  async importExternal(items: readonly ImportExternalReviewItemDto[], now: Date = new Date(), minCommentLength = 0): Promise<ImportExternalReviewsResult> {
     const skipped: ImportExternalReviewsResult['skipped'] = [];
     const slugs = [...new Set(items.flatMap((it) => (it.productSlug ? [it.productSlug] : [])))];
     const skus = [...new Set(items.flatMap((it) => (it.sku ? [it.sku] : [])))];
@@ -994,6 +999,7 @@ export class ReviewsService {
       const skip = (reason: string) => skipped.push({ index, externalReviewId: item.externalReviewId, reason });
       const bySlug = item.productSlug ? productOfSlug.get(item.productSlug) : undefined;
       const bySku = item.sku ? productOfSku.get(item.sku) : undefined;
+      if (minCommentLength > 0 && (item.comment ?? '').trim().length < minCommentLength) return skip(`Bình luận ngắn hơn ${minCommentLength} ký tự, chưa đủ "có tâm" để đưa lên trang sản phẩm.`);
       if (!item.productSlug && !item.sku) return skip('Thiếu productSlug hoặc sku.');
       if (item.productSlug && !bySlug) return skip(`Không có sản phẩm "${item.productSlug}".`);
       if (item.sku && !bySku) return skip(`Không có phân loại mã SKU "${item.sku}".`);

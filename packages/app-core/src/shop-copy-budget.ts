@@ -1048,7 +1048,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'review.galleryOpenAria': null,
   'review.filterMarketplace': 16,
   'review.sourceShop': null,
-  'review.sourceGeneric': 24,
+  'review.sourceGeneric': null,
   'review.variantLabel': null,
   'qtyTier.title': 20,
   'qtyTier.pill': 24,

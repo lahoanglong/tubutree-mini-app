@@ -38,6 +38,7 @@ import { usePressLock } from '@/lib/use-press-lock';
 import { usePopularSearches, useSuggest } from '@/lib/use-suggest';
 import { GRID_PRODUCTS_WITH_FILTER } from '@/lib/product-grid';
 import { PRIORITY_CARDS, ProductGrid, SortBar } from '@/components/mini';
+import { HomeQuickAddProvider } from '@/components/home/home-quick-add';
 import { ListingBreadcrumb, ListingLayout, type BreadcrumbItem } from '@/components/layouts/listing-layout';
 import { ErrorState } from '@/components/ui/error-state';
 import { ProductGridSkeleton } from '@/components/ui/skeleton';
@@ -613,7 +614,9 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
               ) : (
                 <>
                   <div ref={gridRef}>
-                    <ProductGrid items={list} variant="grid" className={GRID_PRODUCTS_WITH_FILTER} priorityCount={PRIORITY_CARDS} shelf={state.q ? 'search' : 'browse'} />
+                    <HomeQuickAddProvider>
+                      <ProductGrid items={list} variant="grid" className={GRID_PRODUCTS_WITH_FILTER} priorityCount={PRIORITY_CARDS} shelf={state.q ? 'search' : 'browse'} />
+                    </HomeQuickAddProvider>
                   </div>
                   {/* Lỗi khi ĐÃ có dữ liệu ("Xem thêm" hoặc làm mới nền thất bại): giữ nguyên danh sách, báo và thử lại tại chỗ. */}
                   {products.isError && (

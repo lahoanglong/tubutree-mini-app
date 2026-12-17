@@ -80,8 +80,8 @@ describe('ReviewsSection (W85: ảnh từ khách đã mua, chip Từ sàn TMĐT,
     );
 
     await waitFor(() => expect(screen.getByTestId('review-media-gallery')).toBeTruthy());
-    expect(screen.getByText('Ảnh từ khách đã mua')).toBeTruthy();
-    expect(screen.getByTestId('review-source-badge').textContent).toBe('Đã mua trên sàn · Tubu Tree Official');
+    expect(screen.getByText('Ảnh thực tế từ khách mua')).toBeTruthy();
+    expect(screen.getByTestId('review-source-badge').textContent).toBe('Đánh giá từ Shopee Mall chính hãng · Tubu Tree Official');
     expect(screen.getByTestId('review-variant-label').textContent).toBe('Phân loại: Chai 500ml');
 
     // Chạm ảnh trong dải mở lightbox toàn màn hình

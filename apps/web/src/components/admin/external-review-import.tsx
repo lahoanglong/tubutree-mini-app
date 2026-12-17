@@ -7,7 +7,7 @@ import { downloadCsvFile, generateSkippedReviewsCsv } from '@/lib/export-csv';
 import { actionErrorText } from '@/lib/admin-error-text';
 import { useConfirm } from './confirm-dialog';
 import { Notice } from './ui';
-import { parseImportItems, skippedRows, type SkippedRow } from './external-review-import-logic';
+import { QUALITY_MIN_COMMENT, parseImportItems, skippedRows, type SkippedRow } from './external-review-import-logic';
 
 interface Totals {
   created: number;
@@ -25,13 +25,14 @@ export function ExternalReviewImport() {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirm();
   const [text, setText] = useState('');
+  const [qualityOnly, setQualityOnly] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [totals, setTotals] = useState<Totals | null>(null);
   const [rows, setRows] = useState<SkippedRow[]>([]);
   const inFlight = useRef(false);
 
   const run = useMutation({
-    mutationFn: (items: ExternalReviewImportItem[]) => importExternalReviews(items),
+    mutationFn: (items: ExternalReviewImportItem[]) => importExternalReviews(items, qualityOnly ? QUALITY_MIN_COMMENT : undefined),
     onSettled: () => {
       inFlight.current = false;
     },
@@ -89,11 +90,16 @@ export function ExternalReviewImport() {
       <summary className="min-h-[44px] cursor-pointer text-sm font-medium text-stone-900 sm:min-h-[32px]">Nhập đánh giá từ sàn</summary>
       <div className="mt-2 space-y-2">
         <Notice>
-          Dán danh sách đánh giá dạng JSON (mỗi dòng cần productSlug hoặc sku). Tin sàn gộp nhiều loại hàng sẽ bị bỏ qua cho tới khi bạn xem ảnh và xác nhận
-          từng dòng.
+          Chỉ nhập đánh giá thật của các gian hàng chính hãng, lấy từ Seller Centre. Dán JSON hoặc CSV (mỗi dòng cần productSlug hoặc sku). Trên trang sản phẩm các dòng này
+          luôn có nhãn nguồn &quot;Đánh giá từ … chính hãng&quot;. Nhập lại cùng mã đánh giá thì cập nhật, không tạo trùng. Tin sàn gộp nhiều loại hàng sẽ bị bỏ qua cho tới khi
+          bạn xem ảnh và xác nhận từng dòng.
         </Notice>
+        <label className="flex min-h-[44px] items-center gap-2 text-sm text-stone-700 sm:min-h-[32px]">
+          <input type="checkbox" checked={qualityOnly} onChange={(e) => setQualityOnly(e.target.checked)} />
+          Chỉ nhận đánh giá có tâm (bình luận từ {QUALITY_MIN_COMMENT} ký tự)
+        </label>
         <label className="block text-sm text-stone-700">
-          Danh sách đánh giá (JSON)
+          Danh sách đánh giá (JSON hoặc CSV)
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}

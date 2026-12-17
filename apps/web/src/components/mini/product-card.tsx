@@ -157,6 +157,7 @@ export function ProductCard({
       hidePrice={hidePrice}
       onOpen={open}
       imageOverlay={overlay}
+      peekSrc={peekSrcOf(product.thumbnail, variant)}
       wishlist={showWishlist && HEART_VARIANTS.has(variant) ? <WishlistHeart productId={product.id} productName={product.name} floating /> : undefined}
     />
   );
@@ -166,6 +167,14 @@ export function ProductCard({
 /** Độ dài tối đa chữ trên nhãn thẻ (ô 2 cột ở 375px còn ~170px): dài hơn thì bỏ phần mã. */
 const MEMBER_CHIP_MAX = 24;
 const MEMBER_LABEL_VARIANTS: ReadonlySet<CardVariant> = new Set(['grid', 'rail-md']);
+
+/** Ảnh thứ hai của món có ảnh tải thẳng (đi qua `/public-image/product/<id>/…`); ảnh ngoài (Cloudinary...) không có chỗ lấy ảnh thứ hai nên không rê đổi ảnh. */
+const PEEK_VARIANTS: ReadonlySet<CardVariant> = new Set(['grid', 'rail-md']);
+function peekSrcOf(thumbnail: string | null, variant: CardVariant): string | undefined {
+  if (!thumbnail || !PEEK_VARIANTS.has(variant)) return undefined;
+  const m = /^(.*\/public-image\/product\/[\w-]+)\/(?:thumb|0)(?:\?.*)?$/.exec(thumbnail);
+  return m ? `${m[1]}/1` : undefined;
+}
 
 const vnd = (n: number) => `${new Intl.NumberFormat('vi-VN').format(n)}đ`;
 
