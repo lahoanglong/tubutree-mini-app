@@ -349,6 +349,35 @@ describe('prod-smoke: chặn ghi ngay trong trang (không phụ thuộc route c�
     expect(reported).toEqual(['POST /x']);
   });
 
+  it('gọi sendBeacon qua Navigator.prototype cũng bị chặn', () => {
+    const sent: string[] = [];
+    const reported: string[] = [];
+    const proto = { sendBeacon: (url: string) => (sent.push(`beacon ${url}`), true) };
+    const win = { navigator: Object.create(proto), Navigator: { prototype: proto } };
+    installWriteBlock(win, (m: string, u: string) => reported.push(`${m} ${u}`));
+    expect(proto.sendBeacon('/via-proto')).toBe(true);
+    expect(sent).toEqual([]);
+    expect(reported).toEqual(['POST /via-proto']);
+  });
+
+  it('iframe sinh ra trong trang (cửa sổ con) cũng bị bọc: fetch ghi trong khung con không tới mạng', async () => {
+    const sent: string[] = [];
+    const reported: string[] = [];
+    const child = { fetch: async (url: string, init?: { method?: string }) => (sent.push(`child ${init?.method ?? 'GET'} ${url}`), { ok: true }) };
+    class Frame {
+      get contentWindow() {
+        return child;
+      }
+    }
+    const win = { HTMLIFrameElement: Frame };
+    installWriteBlock(win, (m: string, u: string) => reported.push(`${m} ${u}`));
+    const w = new Frame().contentWindow as typeof child;
+    await w.fetch('/p', { method: 'POST' }).catch(() => undefined);
+    await w.fetch('/g');
+    expect(sent).toEqual(['child GET /g']);
+    expect(reported).toEqual(['POST /p']);
+  });
+
   it('sendBeacon không gửi gì, trả true như thật và được báo', () => {
     const { win, sent, reported } = setup();
     expect(win.navigator.sendBeacon('/beacon')).toBe(true);

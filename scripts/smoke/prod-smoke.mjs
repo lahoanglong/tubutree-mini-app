@@ -319,36 +319,58 @@ export function installWriteBlock(win, report) {
       /* báo cáo hỏng không được làm trang hỏng theo */
     }
   };
-  const realFetch = win.fetch;
-  if (typeof realFetch === 'function') {
-    win.fetch = function (input, init) {
-      const method = (init && init.method) || (input && typeof input === 'object' && input.method) || 'GET';
-      if (safe(method)) return realFetch.apply(this, arguments);
-      note(method, input && typeof input === 'object' && 'url' in input ? input.url : input);
-      return Promise.reject(new TypeError('Failed to fetch'));
-    };
-  }
-  const Xhr = win.XMLHttpRequest;
-  if (Xhr && Xhr.prototype) {
-    const realOpen = Xhr.prototype.open;
-    const realSend = Xhr.prototype.send;
-    Xhr.prototype.open = function (method, url) {
-      this.__smokeMethod = method;
-      this.__smokeUrl = url;
-      return realOpen.apply(this, arguments);
-    };
-    Xhr.prototype.send = function () {
-      if (safe(this.__smokeMethod)) return realSend.apply(this, arguments);
-      note(this.__smokeMethod, this.__smokeUrl);
-      return undefined;
-    };
-  }
-  const nav = win.navigator;
-  if (nav) {
-    nav.sendBeacon = function (url) {
+  const wrap = (w) => {
+    if (!w || w.__smokeWriteBlock) return;
+    try {
+      w.__smokeWriteBlock = true;
+    } catch (e) {
+      return;
+    }
+    const realFetch = w.fetch;
+    if (typeof realFetch === 'function') {
+      w.fetch = function (input, init) {
+        const method = (init && init.method) || (input && typeof input === 'object' && input.method) || 'GET';
+        if (safe(method)) return realFetch.apply(this, arguments);
+        note(method, input && typeof input === 'object' && 'url' in input ? input.url : input);
+        return Promise.reject(new TypeError('Failed to fetch'));
+      };
+    }
+    const Xhr = w.XMLHttpRequest;
+    if (Xhr && Xhr.prototype) {
+      const realOpen = Xhr.prototype.open;
+      const realSend = Xhr.prototype.send;
+      Xhr.prototype.open = function (method, url) {
+        this.__smokeMethod = method;
+        this.__smokeUrl = url;
+        return realOpen.apply(this, arguments);
+      };
+      Xhr.prototype.send = function () {
+        if (safe(this.__smokeMethod)) return realSend.apply(this, arguments);
+        note(this.__smokeMethod, this.__smokeUrl);
+        return undefined;
+      };
+    }
+    const beacon = function (url) {
       note('POST', url);
       return true;
     };
+    if (w.navigator) w.navigator.sendBeacon = beacon;
+    if (w.Navigator && w.Navigator.prototype) w.Navigator.prototype.sendBeacon = beacon;
+  };
+  wrap(win);
+  // Khung con (vd. iframe about:blank mà thư viện lấy fetch gốc từ đó) cũng phải bị bọc ngay lúc trang đọc contentWindow.
+  const Frame = win.HTMLIFrameElement;
+  const desc = Frame && Frame.prototype && Object.getOwnPropertyDescriptor(Frame.prototype, 'contentWindow');
+  if (desc && typeof desc.get === 'function') {
+    const getter = desc.get;
+    Object.defineProperty(Frame.prototype, 'contentWindow', {
+      configurable: true,
+      get: function () {
+        const cw = getter.call(this);
+        wrap(cw);
+        return cw;
+      },
+    });
   }
 }
 

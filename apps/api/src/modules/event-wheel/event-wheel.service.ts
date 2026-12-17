@@ -192,15 +192,16 @@ export class EventWheelService {
     event: EventRow,
     mission: SeasonalEventMission,
     userId: string,
+    db: Pick<Tx, '$queryRaw' | 'contentEvent' | 'loyaltyCheckIn' | 'user' | 'order'> = this.prisma,
   ): Promise<{ completions: number; progress: number }> {
     const since = event.startsAt;
     switch (mission.code) {
       case VIEW_PRODUCTS_3: {
         const [rows, articles] = await Promise.all([
-          this.prisma.$queryRaw<{ n: number }[]>`
+          db.$queryRaw<{ n: number }[]>`
             SELECT count(DISTINCT "props"->>'productSlug')::int AS n FROM "analytics_events"
             WHERE "userId" = ${userId} AND "eventName" = 'product_viewed' AND "occurredAt" >= ${since} AND "receivedAt" >= ${since}`,
-          this.prisma.contentEvent.count({
+          db.contentEvent.count({
             where: { userId, kind: 'ARTICLE_VIEW', createdAt: { gte: since } },
           }),
         ]);
@@ -212,13 +213,13 @@ export class EventWheelService {
         };
       }
       case DAILY_CHECKIN: {
-        const n = await this.prisma.loyaltyCheckIn.count({
+        const n = await db.loyaltyCheckIn.count({
           where: { userId, createdAt: { gte: since, lt: event.endsAt } },
         });
         return { completions: n, progress: n };
       }
       case REFER_FRIEND: {
-        const n = await this.prisma.user.count({
+        const n = await db.user.count({
           where: {
             AND: [
               { referredById: userId, createdAt: { gte: since, lt: event.endsAt } },
@@ -230,7 +231,7 @@ export class EventWheelService {
       }
       case ORDER_199K: {
         // Chỉ đơn đã giao: đơn mới xác nhận còn huỷ được, huỷ rồi thì lượt đã cộng không lấy lại được.
-        const n = await this.prisma.order.count({ where: qualifiedOrderWhere(userId, event) });
+        const n = await db.order.count({ where: qualifiedOrderWhere(userId, event) });
         return { completions: n, progress: n };
       }
       default:
@@ -401,7 +402,7 @@ export class EventWheelService {
           throw new BadRequestException(M.tooFast);
         completions = 1;
       } else {
-        completions = (await this.completionsOf(event, mission, userId)).completions;
+        completions = (await this.completionsOf(event, mission, userId, tx)).completions;
       }
       const times = Math.min(completions, mission.maxCompletions);
       if (times < 1) throw new BadRequestException(M.notDone);

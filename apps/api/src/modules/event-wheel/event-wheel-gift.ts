@@ -212,17 +212,18 @@ async function refundPrizeSlot(tx: Prisma.TransactionClient, prizeId: string): P
 }
 
 /**
- * Quà trong túi quá hạn mà khách chưa đặt: đổi sang EXPIRED và trả suất (quà chưa rời kho nên không mất gì). Gọi trong transaction
+ * Quà trong túi hoặc đã bỏ vào giỏ quá hạn mà khách chưa đặt (đặt đơn luôn đòi còn hạn): đổi sang EXPIRED và trả suất (quà chưa rời kho nên không mất gì). Gọi trong transaction
  * quay, trước khi giữ suất, để quà hết hạn không chiếm chỗ của khách sau.
  */
 export async function expireLapsedGiftClaims(tx: Prisma.TransactionClient, eventId: string): Promise<void> {
   const lapsed = await tx.seasonalEventGiftClaim.findMany({
-    where: { eventId, status: 'AVAILABLE', expiresAt: { lte: new Date() } },
+    where: { eventId, status: { in: ['AVAILABLE', 'IN_CART'] }, expiresAt: { lte: new Date() } },
     select: { id: true, prizeId: true },
+    orderBy: { id: 'asc' },
   });
   for (const claim of lapsed) {
     const { count } = await tx.seasonalEventGiftClaim.updateMany({
-      where: { id: claim.id, status: 'AVAILABLE' },
+      where: { id: claim.id, status: { in: ['AVAILABLE', 'IN_CART'] } },
       data: { status: 'EXPIRED' },
     });
     if (count === 1) await refundPrizeSlot(tx, claim.prizeId);

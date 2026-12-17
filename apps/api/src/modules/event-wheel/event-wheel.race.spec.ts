@@ -416,6 +416,15 @@ describe('Suất quà vật lý khi quà không tới tay khách', () => {
     expect(w.prizes[0].claimedCount).toBe(1);
   });
 
+  it('quà đã bấm Nhận quà ngay (trong giỏ) mà hết hạn không đặt: cũng trả lại suất', async () => {
+    const w = world({ prizes: gift, users: U, tickets: { u2: 1 } });
+    w.claims.push(lapsed({ status: 'IN_CART' }));
+    const out = await w.svc.spin(slug, 'u2', 'k1');
+    expect(out.result.type).toBe('PHYSICAL_GIFT');
+    expect(w.claims.find((c) => c.id === 'c1')?.status).toBe('EXPIRED');
+    expect(w.prizes[0].claimedCount).toBe(1);
+  });
+
   it('quà còn hạn thì giữ suất: khách sau không trúng được (đã hết)', async () => {
     const w = world({ prizes: gift, users: U, tickets: { u2: 1 } });
     w.claims.push(lapsed({ expiresAt: new Date(Date.now() + 60_000) }));
@@ -498,6 +507,26 @@ describe('Nhiệm vụ đơn 199k', () => {
     release();
     await Promise.all([claim, returned]);
     expect(w.tickets('u1')).toBe(0);
+  });
+
+  it('nhận lượt chỉ giữ một kết nối: trong lúc transaction giữ khoá, đếm nhiệm vụ không mở kết nối thứ hai', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U, delivered: 1 });
+    let open = 0;
+    const whileOpen: number[] = [];
+    const realTx = w.prisma.$transaction;
+    w.prisma.$transaction = async (fn: any) => {
+      open += 1;
+      try {
+        return await realTx(fn);
+      } finally {
+        open -= 1;
+      }
+    };
+    const realCount = w.prisma.order.count;
+    w.prisma.order.count = async (args: any) => (open > 0 && whileOpen.push(open), realCount(args));
+    await w.svc.claimMission(slug, 'ORDER_199K', 'u1');
+    expect(whileOpen).toEqual([]);
+    expect(w.tickets('u1')).toBe(2);
   });
 
   it('lượt đã quay giữ nguyên, số dư không âm', async () => {
