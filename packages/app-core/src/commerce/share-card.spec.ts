@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eventShareCard, productShareCard, sharePriceLine } from './share-card';
+import { productShareCard, sharePriceLine } from './share-card';
 import { SHARE_DESCRIPTION_MAX, SHARE_TITLE_MAX } from './share-offer';
 
 const OFFER = { amount: 30_000, minOrder: 199_000 };
@@ -41,17 +41,5 @@ describe('productShareCard', () => {
   it('tên dài bị cắt ở 100 ký tự, khoảng trắng thừa được gộp', () => {
     expect(productShareCard({ name: 'a'.repeat(300) }).title.length).toBeLessThanOrEqual(SHARE_TITLE_MAX);
     expect(productShareCard({ name: '  Túi   vải \n xanh ' }).title).toBe('Túi vải xanh');
-  });
-});
-
-describe('eventShareCard', () => {
-  it('ưu đãi khách mới đứng đầu mô tả', () => {
-    const c = eventShareCard('Vòng Quay Giáng Sinh', 'Quay nhận quà cùng mình nhé!', { newCustomer: { welcomeVoucher: OFFER } });
-    expect(c.title).toBe('Vòng Quay Giáng Sinh');
-    expect(c.description).toContain('30.000đ');
-    expect(c.description.endsWith('Quay nhận quà cùng mình nhé!')).toBe(true);
-  });
-  it('chưa có số ưu đãi: câu không số, không đoán con số', () => {
-    expect(eventShareCard('T', 'x', null).description).not.toMatch(/\d/);
   });
 });

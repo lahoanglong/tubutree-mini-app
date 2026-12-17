@@ -11,7 +11,7 @@ import { useAuthPhase } from '../hooks/use-auth-phase';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { useAuthStore } from '../store/auth';
 import { withReferral } from '../utils/share-link';
-import { eventShareCard } from '@tubutree/app-core/commerce/share-card';
+import { shareDescription, welcomeOfferOf } from '@tubutree/app-core/commerce/share-offer';
 import { useCouponUse } from '../hooks/use-coupon-use';
 import { ErrorState } from '../components/ui/empty-state';
 import { Skeleton } from '../components/ui/skeleton';
@@ -126,7 +126,7 @@ export default function GamePage() {
   };
   const shareHarvest = () => {
     const t = gameNewbieCopy.harvest;
-    return shareLink({ ...eventShareCard(t.shareTitle, t.shareDescription, publicConfig), path: withReferral('/game', referralCode) }).catch(() => undefined);
+    return shareLink({ title: t.shareTitle, description: shareDescription(t.shareDescription, welcomeOfferOf(publicConfig)), path: withReferral('/game', referralCode) }).catch(() => undefined);
   };
   const nextQuiz = () => {
     if (reveal) setAnsweredIds((prev) => new Set(prev).add(reveal.quizId));

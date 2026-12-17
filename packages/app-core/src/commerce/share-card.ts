@@ -1,6 +1,6 @@
 import { discountView } from '../flash-price';
 import { vnd } from './money';
-import { SHARE_DESCRIPTION_MAX, SHARE_TITLE_MAX, clipShareText, shareDescription, welcomeOfferOf, type WelcomeOffer, type WelcomeOfferSource } from './share-offer';
+import { SHARE_DESCRIPTION_MAX, SHARE_TITLE_MAX, clipShareText, shareDescription, type WelcomeOffer } from './share-offer';
 
 /**
  * Nội dung thẻ chia sẻ Zalo (zmp_deep_link): người nhận thấy ảnh, giá và lý do mở link ngay trên thẻ.
@@ -43,13 +43,5 @@ export function productShareCard(input: ProductShareInput): ShareCard {
   return {
     title: clipShareText(input.name.replace(/\s+/g, ' ').trim(), SHARE_TITLE_MAX),
     description: clipShareText(description, SHARE_DESCRIPTION_MAX),
-  };
-}
-
-/** Thẻ sự kiện/game (Vòng Quay, Vườn Xanh, lời mời): giữ tiêu đề, mô tả mở bằng ưu đãi khách mới để người nhận có lý do bấm. */
-export function eventShareCard(title: string, text: string, publicConfig: WelcomeOfferSource | null | undefined): ShareCard {
-  return {
-    title: clipShareText(title.replace(/\s+/g, ' ').trim(), SHARE_TITLE_MAX),
-    description: shareDescription(text, welcomeOfferOf(publicConfig)),
   };
 }
