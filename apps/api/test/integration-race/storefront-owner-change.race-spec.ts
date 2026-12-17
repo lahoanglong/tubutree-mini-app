@@ -93,6 +93,25 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
     expect(notify).toHaveBeenCalledWith(oldOwner.id, 'STOREFRONT_OWNER_REMOVED', { store: s.title });
   });
 
+  it('ĐỔI chủ sang người thật khi chủ hiện tại là Đại lý KHÔNG có SĐT, không Zalo, gian hàng chưa có đơn, bảng kê, phiếu, tài khoản ngân hàng: đi thẳng, không có gì để chuyển hướng', async () => {
+    const admin = await user('ADMIN');
+    const placeholder = await user('DEALER', { phone: null, zaloId: null });
+    const real = await user('DEALER', { phone: `09${Math.floor(10_000_000 + Math.random() * 89_999_999)}`, phoneVerifiedAt: new Date() });
+    const s = await store(placeholder.id);
+    expect(await owners.impact(s.id)).toMatchObject({
+      blockedReason: null,
+      bank: null,
+      blockers: { openOrders: 0, returning: 0, unsettledSales: 0, unsettledReversals: 0, consignmentPending: 0, pendingPayouts: 0, liveOrders: 0, payouts: 0 },
+    });
+    const r = await owners.changeOwner(admin.id, s.id, input(real.id, placeholder.id));
+    expect(r.owner.id).toBe(real.id);
+    expect(await ownerOf(s.id)).toBe(real.id);
+    const row = await prisma.storefront.findUniqueOrThrow({ where: { id: s.id }, select: { bankName: true, bankAccountNo: true, bankAccountName: true } });
+    expect(row).toEqual({ bankName: null, bankAccountNo: null, bankAccountName: null });
+    expect(notify).toHaveBeenCalledWith(real.id, 'STOREFRONT_OWNER_ASSIGNED', { store: s.title });
+    expect(notify).toHaveBeenCalledWith(placeholder.id, 'STOREFRONT_OWNER_REMOVED', { store: s.title });
+  });
+
   it('gian hàng chưa có chủ: gán được, chỉ một dòng sổ, chỉ báo chủ mới', async () => {
     const admin = await user('ADMIN');
     const next = await user();

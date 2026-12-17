@@ -40,10 +40,6 @@ const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.
 
 for (const width of [375, 1280] as const) {
   test.describe(`admin: giao gian hàng cho người khác ${width}px`, () => {
-    test.beforeEach(({}, testInfo) => {
-      test.skip(testInfo.project.name !== 'Web Customer Mobile', 'Một project đủ: khổ do spec tự đặt');
-    });
-
     test('chọn người, hộp xác nhận nêu đủ tên và tài khoản nhận tiền; xác nhận gửi đúng chủ cũ đã thấy', async ({ page, api }) => {
       mockAdmin(api);
       await page.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
