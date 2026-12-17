@@ -91,6 +91,9 @@ RUN for v in NEXT_PUBLIC_ZALO_OA_ID NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME NEXT_PUBLI
       eval "val=\$$v"; \
       if [ -z "$val" ]; then echo "CANH BAO: $v rong - tinh nang tuong ung tren web se tat." >&2; fi; \
     done
+# Máy 8 GB thì heap mặc định của Node khoảng 2 GB, bước kiểm kiểu của next build vượt mức đó và dừng vì hết bộ nhớ.
+# Biến chỉ nằm ở stage builder: stage runner bên dưới không nhận.
+ENV NODE_OPTIONS=--max-old-space-size=3584
 RUN pnpm --filter @tubutree/web build
 
 # ──────────────────────────────────────────────────────────────
