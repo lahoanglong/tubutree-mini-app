@@ -358,7 +358,7 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (hợp đồng v1.2)', ()
     info.mockRestore();
   });
 
-  it('huỷ đã xong (cancelConfirmedAt) thì unknownPass không báo nữa; đơn ngoài 8 ngày không xét; job huỷ còn sống thì không báo trùng; thứ tự cũ trước, take 100', async () => {
+  it('huỷ đã xong (cancelConfirmedAt) thì unknownPass không báo nữa; đơn ngoài 7 ngày không xét; job huỷ còn sống thì không báo trùng', async () => {
     const old = new Date(NOW.getTime() - 40 * 60_000);
     const done = world({ rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', updatedAt: old, cancelRequestedAt: old, cancelConfirmedAt: old, cancelResult: 'unknown_ref' }] });
     await done.sweeper.sweep(NOW);
@@ -376,5 +376,19 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (hợp đồng v1.2)', ()
     const w = world();
     w.prisma.order.findUnique.mockRejectedValueOnce(new Error('P1001 connection refused'));
     await expect(w.sender.deliver('TB1')).rejects.toThrow('chodeli_db');
+  });
+
+  it('báo xong một lần: dời updatedAt nên phút sau không báo lại; dòng too_late không chiếm chỗ take 100; job huỷ vừa hỏng chờ quãng nghỉ', async () => {
+    const old = new Date(NOW.getTime() - 40 * 60_000);
+    const w = world({ rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', updatedAt: old }] });
+    await w.sweeper.sweep(NOW);
+    expect(w.alerts.alert).toHaveBeenCalledTimes(1);
+    w.alerts.alert.mockClear();
+    await w.sweeper.sweep(new Date(NOW.getTime() + 60_000));
+    expect(w.alerts.alert).not.toHaveBeenCalled();
+    const rows = Array.from({ length: 120 }, (_, i) => ({ orderCode: `X${i}`, pushState: 'UNKNOWN', updatedAt: old, cancelRequestedAt: old, cancelResult: 'too_late' }));
+    const many = world({ rows: [...rows, { orderCode: 'TB1', pushState: 'UNKNOWN', updatedAt: new Date(old.getTime() + 1000) }] });
+    await many.sweeper.sweep(NOW);
+    expect(many.alerts.alert).toHaveBeenCalledWith('TB1', 'stuck', expect.stringContaining('cần kiểm ERP'));
   });
 });

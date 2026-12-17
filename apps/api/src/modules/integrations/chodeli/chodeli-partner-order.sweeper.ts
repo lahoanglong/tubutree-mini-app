@@ -152,6 +152,7 @@ export class ChodeliPartnerOrderSweeper {
         cancelConfirmedAt: null,
         updatedAt: { lt: new Date(now.getTime() - CHODELI_PARTNER_ORDER_STUCK_AFTER_MS) },
         createdAt: { gte: new Date(now.getTime() - CHODELI_PARTNER_ORDER_CANCEL_LOOKBACK_MS) },
+        OR: [{ cancelResult: null }, { cancelResult: { notIn: ['too_late', 'rejected'] } }],
       },
       select: { orderCode: true, cancelRequestedAt: true, cancelResult: true, pushInFlightUntil: true },
       orderBy: { updatedAt: 'asc' },
@@ -170,12 +171,16 @@ export class ChodeliPartnerOrderSweeper {
           // Job huỷ còn sống: để nó chạy, stuckPass lo báo (tránh hai tin cho một đơn).
           if (state === 'waiting' || state === 'active' || state === 'delayed') continue;
           if (job && state === 'failed') {
-            if (isTransientFailure(job.failedReason)) await job.retry('failed').catch((err: unknown) => this.logger.warn(`Chợ Deli ${r.orderCode}: không chạy lại được job huỷ (${safeErrorText(err)}).`));
+            // Giữ quãng nghỉ giữa các lần chạy lại như revivePass: job vừa hỏng thì chờ.
+            if (isTransientFailure(job.failedReason) && (job.finishedOn ?? 0) + CHODELI_PARTNER_ORDER_REVIVE_EVERY_MS <= now.getTime()) await job.retry('failed').catch((err: unknown) => this.logger.warn(`Chợ Deli ${r.orderCode}: không chạy lại được job huỷ (${safeErrorText(err)}).`));
           } else {
             await ensureChodeliJob(this.queue, cancelId, () => enqueueChodeliPartnerOrderCancel(this.queue, r.orderCode, new Date(now.getTime() + CHODELI_PARTNER_ORDER_CANCEL_LOOKBACK_MS)));
           }
         }
-        await this.alerts.alert(r.orderCode, 'stuck', wantsCancel ? 'huỷ đơn, chưa rõ ERP đã nhận lệnh tạo hay chưa, đã xếp lại lệnh huỷ' : 'chưa rõ ERP đã nhận lệnh tạo hay chưa, cần kiểm ERP');
+        if (wantsCancel) await (await this.queue.getJob(chodeliPartnerOrderCancelJobId(r.orderCode)))?.updateData?.({ code: r.orderCode, retryUntil: new Date(now.getTime() + CHODELI_PARTNER_ORDER_CANCEL_LOOKBACK_MS).toISOString(), alerted: true })?.catch?.(() => undefined);
+        await this.alerts.alert(r.orderCode, 'stuck', wantsCancel ? 'huỷ đơn, chưa rõ ERP đã nhận lệnh tạo hay chưa, lệnh huỷ đã được xếp/chạy lại hoặc đang chờ' : 'chưa rõ ERP đã nhận lệnh tạo hay chưa, cần kiểm ERP');
+        // Dời lần xét sau ít nhất 30 phút: không báo và ghi log ERROR mỗi phút cho một đơn.
+        await this.prisma.partnerOrderPush.updateMany({ where: { orderCode: r.orderCode, pushState: 'UNKNOWN' }, data: { updatedAt: now } });
       } catch (err) {
         this.logger.error(`Chợ Deli ${r.orderCode}: bước nhặt lại đơn chưa rõ lỗi (${safeErrorText(err)}).`);
       }

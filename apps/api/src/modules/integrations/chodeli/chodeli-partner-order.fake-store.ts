@@ -12,8 +12,8 @@ export type FakePushRow = {
   createdAt: Date;
 };
 
-type Where = { orderCode?: string | { in: string[] }; cancelRequestedAt?: null; pushState?: string | { not: string }; updatedAt?: { lt: Date }; cancelConfirmedAt?: null; createdAt?: { gte: Date } };
-const KNOWN_WHERE = new Set(['orderCode', 'cancelRequestedAt', 'cancelConfirmedAt', 'pushState', 'updatedAt', 'createdAt']);
+type Where = { orderCode?: string | { in: string[] }; cancelRequestedAt?: null; pushState?: string | { not: string }; updatedAt?: { lt: Date }; cancelConfirmedAt?: null; createdAt?: { gte: Date }; OR?: { cancelResult: null | { notIn: string[] } }[] };
+const KNOWN_WHERE = new Set(['orderCode', 'cancelRequestedAt', 'cancelConfirmedAt', 'pushState', 'updatedAt', 'createdAt', 'OR']);
 const KNOWN_FIND = new Set(['where', 'select', 'orderBy', 'take']);
 
 export function fakePushStore(seed: Partial<FakePushRow>[] = []) {
@@ -32,6 +32,7 @@ export function fakePushStore(seed: Partial<FakePushRow>[] = []) {
     for (const k of Object.keys(where)) if (!KNOWN_WHERE.has(k)) throw new Error(`fake-store: điều kiện where không hiểu: ${k}`);
     if (where.cancelRequestedAt !== undefined && where.cancelRequestedAt !== null) throw new Error('fake-store: cancelRequestedAt chỉ hiểu null');
     if (where.pushState !== undefined && typeof where.pushState !== 'string' && !('not' in where.pushState)) throw new Error('fake-store: pushState chỉ hiểu chuỗi hoặc {not}');
+    if (where.OR && !where.OR.some((c) => (c.cancelResult === null ? r.cancelResult === null : !c.cancelResult.notIn.includes(r.cancelResult ?? '')))) return false;
     if (where.cancelConfirmedAt === null && r.cancelConfirmedAt !== null) return false;
     if (where.createdAt && r.createdAt.getTime() < where.createdAt.gte.getTime()) return false;
     if (where.updatedAt && r.updatedAt.getTime() >= where.updatedAt.lt.getTime()) return false;

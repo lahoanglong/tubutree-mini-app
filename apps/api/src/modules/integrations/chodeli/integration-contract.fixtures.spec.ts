@@ -37,13 +37,13 @@ function erpSample(description: string, order: PartnerOrderSource) {
   };
 }
 
-function cancelSample() {
-  const raw_body = JSON.stringify({ schema: 'partner_b2c.cancel.v1', external_ref: 'TB1234567', reason: 'cancelled' });
+function cancelSample(ref = 'TB1234567') {
+  const raw_body = JSON.stringify({ schema: 'partner_b2c.cancel.v1', external_ref: ref, reason: 'cancelled' });
   return {
     description: 'Huỷ đơn đã đẩy: Idempotency-Key = "cancel:" + external_ref, cùng cách ký',
     method: 'POST',
     path: '/api/integrations/partner-b2c/orders/cancel',
-    headers: { 'Content-Type': 'application/json', 'X-Partner-Key-Id': 'b2c-1', 'X-Partner-Timestamp': String(TS), 'Idempotency-Key': 'cancel:TB1234567' },
+    headers: { 'Content-Type': 'application/json', 'X-Partner-Key-Id': 'b2c-1', 'X-Partner-Timestamp': String(TS), 'Idempotency-Key': `cancel:${ref}` },
     signed_string: `${TS}.${raw_body}`,
     signature: computeMssSignature(SECRET, TS, raw_body),
     raw_body,
@@ -81,8 +81,10 @@ function mssSample(response: unknown) {
 
 /** Mẫu v1.3 cho ERP: lệnh huỷ tới TRƯỚC lệnh tạo. Chữ ký/thân lấy từ chính đầu gửi; `expected` là hành vi ERP phải có. */
 function cancelBeforeCreateSample() {
-  const cancel = cancelSample();
-  const create = erpSample('Lệnh tạo tới SAU lệnh huỷ (cùng external_ref, cùng Idempotency-Key = mã đơn)', { ...base, items: [base.items[0]!], subtotal: 100000, total: 115000 });
+  // Mã riêng: chạy chung DB với các mẫu khác thì ERP không bị lẫn với đơn TB1234567 đã tạo/huỷ ở mẫu trước.
+  const REF = 'TB2345678';
+  const cancel = cancelSample(REF);
+  const create = erpSample('Lệnh tạo tới SAU lệnh huỷ (cùng external_ref, cùng Idempotency-Key = mã đơn)', { ...base, code: REF, items: [base.items[0]!], subtotal: 100000, total: 115000 });
   return {
     description: 'v1.3 huỷ-trước-tạo: gửi `cancel` rồi `create` cho CÙNG external_ref. ERP lưu mốc huỷ ở lệnh huỷ và từ chối tạo.',
     steps: [
