@@ -31,8 +31,7 @@ import { useShareWithFallback } from '../components/share-sheet';
 import { miniAppLink } from '../utils/miniapp-link';
 import { withReferral } from '../utils/share-link';
 import { sharedVariationOf, withShareVariation } from '@tubutree/app-core/commerce/share-variation';
-import { productShareCard } from '@tubutree/app-core/commerce/share-card';
-import { shareThumbnailUrl } from '@tubutree/app-core/commerce/share-thumbnail';
+import { productShareDescription } from '@tubutree/app-core/commerce/share-card';
 import { ReviewsSection, Stars } from '../components/reviews-section';
 import { WishlistHeart } from '../components/wishlist-heart';
 import { SubscribeSheet } from '../components/subscribe-sheet';
@@ -798,13 +797,12 @@ export default function ProductDetailPage() {
       // Món có từ 2 phân loại: link mang phân loại đang chọn để người nhận mở đúng loại.
       const sharedVariation = variations.length > 1 ? selected?.id : null;
       // Tin Zalo nằm lại lâu: không ghi giá Giờ vàng, hết giờ người nhận sẽ thấy giá khác.
-      const shareView = !priceView.isFlash ? priceView : selected ? variationPricing(selected, []) : cardPricing(p, [], serverNow());
-      const card = productShareCard({ name: p.name, price: shareView.price, compareAt: shareView.compareAt, description: shortPlain ?? vi.home.tagline, offer: welcomeOfferOf(config) });
+      const shareView = selected ? variationPricing(selected, []) : cardPricing(p, [], serverNow());
       await shareWithFallback(
         {
-          title: card.title,
-          description: card.description,
-          thumbnail: shareThumbnailUrl(p.thumbnail) ?? undefined,
+          title: p.name,
+          description: productShareDescription(shareView.price, shareView.compareAt, shortPlain ?? vi.home.tagline, welcomeOfferOf(config)),
+          thumbnail: p.thumbnail ?? undefined,
           path: withShareVariation(withReferral(`/product/${p.slug}`, code), sharedVariation),
         },
         withShareVariation(withReferral(miniAppLink(`/product/${p.slug}`), code), sharedVariation),
