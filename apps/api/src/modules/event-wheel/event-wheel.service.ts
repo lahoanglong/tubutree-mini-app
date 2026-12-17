@@ -385,38 +385,43 @@ export class EventWheelService {
     const mission = event.missions.find((m) => m.code === code);
     if (!mission || code === LOGIN_BONUS) throw new NotFoundException(M.notDone);
     await this.participant(userId);
-    let completions: number;
-    if (isFollowCode(code)) {
-      const started = await this.prisma.seasonalEventTicketLedger.findFirst({
-        where: { eventId: event.id, userId, reason: `START:${code}` },
-        select: { createdAt: true },
+    // Đếm đơn, đọc dòng đã nhận và chèn dòng mới chạy dưới cùng khoá người dùng với quay và trả đơn (revokeOrderMissionTickets):
+    // đếm trước khoá thì đơn vừa trả vẫn được đếm và lượt bị cấp lại sau khi đã trừ.
+    await this.prisma.$transaction(async (tx) => {
+      await lockKey(tx, `event-wheel:user:${userId}`);
+      let completions: number;
+      if (isFollowCode(code)) {
+        const started = await tx.seasonalEventTicketLedger.findFirst({
+          where: { eventId: event.id, userId, reason: `START:${code}` },
+          select: { createdAt: true },
+        });
+        if (!started) throw new BadRequestException(M.openFirst);
+        if (Date.now() - started.createdAt.getTime() < FOLLOW_MIN_WAIT_MS)
+          throw new BadRequestException(M.tooFast);
+        completions = 1;
+      } else {
+        completions = (await this.completionsOf(event, mission, userId)).completions;
+      }
+      const times = Math.min(completions, mission.maxCompletions);
+      if (times < 1) throw new BadRequestException(M.notDone);
+      // Lượt đã bị lấy lại (đơn trả) không tính là đã nhận: đơn đủ điều kiện mới thì nhận được, số thứ tự dòng đi tiếp sau các dòng cũ.
+      const past = await tx.seasonalEventTicketLedger.findMany({
+        where: { eventId: event.id, userId, reason: { in: [`M:${code}`, MISSION_REVOKED(code)] } },
+        select: { reason: true },
       });
-      if (!started) throw new BadRequestException(M.openFirst);
-      if (Date.now() - started.createdAt.getTime() < FOLLOW_MIN_WAIT_MS)
-        throw new BadRequestException(M.tooFast);
-      completions = 1;
-    } else {
-      completions = (await this.completionsOf(event, mission, userId)).completions;
-    }
-    const times = Math.min(completions, mission.maxCompletions);
-    if (times < 1) throw new BadRequestException(M.notDone);
-    // Lượt đã bị lấy lại (đơn trả) không tính là đã nhận: đơn đủ điều kiện mới thì nhận được, số thứ tự dòng đi tiếp sau các dòng cũ.
-    const past = await this.prisma.seasonalEventTicketLedger.findMany({
-      where: { eventId: event.id, userId, reason: { in: [`M:${code}`, MISSION_REVOKED(code)] } },
-      select: { reason: true },
-    });
-    const granted = past.filter((r) => r.reason === `M:${code}`).length;
-    const missing = times - (granted - (past.length - granted));
-    // Khoá theo số thứ tự lần hoàn thành: bấm đúp hay hai yêu cầu chạy song song chỉ chèn được một dòng cho mỗi lần.
-    await this.prisma.seasonalEventTicketLedger.createMany({
-      data: Array.from({ length: Math.max(0, missing) }, (_, i) => ({
-        eventId: event.id,
-        userId,
-        delta: mission.ticketsReward,
-        reason: `M:${code}`,
-        idempotencyKey: `m:${event.id}:${userId}:${code}:${granted + i + 1}`,
-      })),
-      skipDuplicates: true,
+      const granted = past.filter((r) => r.reason === `M:${code}`).length;
+      const missing = times - (granted - (past.length - granted));
+      // Khoá theo số thứ tự lần hoàn thành: bấm đúp hay hai yêu cầu chạy song song chỉ chèn được một dòng cho mỗi lần.
+      await tx.seasonalEventTicketLedger.createMany({
+        data: Array.from({ length: Math.max(0, missing) }, (_, i) => ({
+          eventId: event.id,
+          userId,
+          delta: mission.ticketsReward,
+          reason: `M:${code}`,
+          idempotencyKey: `m:${event.id}:${userId}:${code}:${granted + i + 1}`,
+        })),
+        skipDuplicates: true,
+      });
     });
     return this.stateOf(event, userId);
   }

@@ -429,6 +429,37 @@ describe('Nhiệm vụ đơn 199k', () => {
     expect(w.tickets('u1')).toBe(0);
   });
 
+  it('nhận lượt chạy song song với trả đơn: không cấp lại lượt cho đơn vừa trả', async () => {
+    const opts = { prizes: [{ type: 'POINTS' }], users: U, delivered: 1 };
+    const w = world(opts);
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:ORDER_199K', idempotencyKey: 'm:e1:u1:ORDER_199K:1', createdAt: new Date() });
+    // Lần đếm đơn đầu của lượt nhận bị giữ lại (số đếm cũ = 1), trong lúc đó đơn bị trả và lượt bị trừ.
+    const realCount = w.prisma.order.count;
+    let enter!: () => void;
+    const entered = new Promise<void>((r) => (enter = r));
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let first = true;
+    w.prisma.order.count = async (args: any) => {
+      const v = await realCount(args);
+      if (!first) return v;
+      first = false;
+      enter();
+      await gate;
+      return v;
+    };
+    const claim = w.svc.claimMission(slug, 'ORDER_199K', 'u1').catch(() => undefined);
+    await entered;
+    const returned = w.prisma.$transaction(async (tx: any) => {
+      opts.delivered = 0;
+      await revokeOrderMissionTickets(tx, delivered(w));
+    });
+    await new Promise((r) => setTimeout(r, 30));
+    release();
+    await Promise.all([claim, returned]);
+    expect(w.tickets('u1')).toBe(0);
+  });
+
   it('lượt đã quay giữ nguyên, số dư không âm', async () => {
     const w = world({ prizes: [{ type: 'POINTS' }], users: U, delivered: 0 });
     w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:ORDER_199K', idempotencyKey: 'm:e1:u1:ORDER_199K:1', createdAt: new Date() });
