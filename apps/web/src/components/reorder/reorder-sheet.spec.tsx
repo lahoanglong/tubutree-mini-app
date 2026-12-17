@@ -163,6 +163,24 @@ describe('ReorderSheet', () => {
     expect(status.querySelector('a[href="/gio-hang"]')?.textContent).toBe('Xem giỏ');
   });
 
+  it('thêm đủ nhưng giá đã đổi → ở lại, nêu giá cũ → giá mới và có lối "Xem giỏ"; không đóng, không tự sang giỏ', async () => {
+    mocks.post.mockResolvedValueOnce({
+      ...CART,
+      cart: CART,
+      results: [{ orderItemId: 'a', status: 'added', addedQuantity: 2, priceChange: { from: 50000, to: 60000 } }],
+    });
+    const onClose = vi.fn();
+    mount({ target: ORDER, onClose, navigateToCart: true });
+    click(cta());
+    await flush(6);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(mocks.push).not.toHaveBeenCalled();
+    const status = document.querySelector('[role="status"]')!;
+    expect(status.textContent).toContain('Giá đã đổi');
+    expect(status.textContent).toContain('Nước rửa chén');
+    expect(status.querySelector('a[href="/gio-hang"]')?.textContent).toBe('Xem giỏ');
+  });
+
   it('đã thêm một phần rồi: CTA khoá, chạm lần hai không gửi lại (khỏi nhân đôi số lượng dòng đã thêm)', async () => {
     mocks.post.mockResolvedValueOnce({
       ...CART,

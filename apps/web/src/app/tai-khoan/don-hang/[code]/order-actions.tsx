@@ -174,7 +174,7 @@ export function OrderActions({
     void reorder
       .submit(target, picks)
       .then((s) => {
-        if (s.hasProblems) setReorderNotice({ text: s.message, added: s.addedUnits > 0 });
+        if (s.hasProblems || s.priceChanged) setReorderNotice({ text: s.message, added: s.addedUnits > 0 });
       })
       .catch((e: unknown) => setReorderNotice({ text: actionErrorText(e), added: false }))
       .finally(() => {

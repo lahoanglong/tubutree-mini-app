@@ -116,14 +116,15 @@ export function ReorderSheet({ target, source, onClose, onDone, navigateToCart }
     const other = showsOtherTarget();
     if (summary.addedUnits > 0 && !summary.hasProblems) {
       onDone?.(summary);
-      if (!other) onClose();
+      // Giá đã đổi thì giữ sheet để khách đọc giá cũ → mới, như Mini hiện cảnh báo.
+      if (!other && !summary.priceChanged) onClose();
     }
     if (other) {
       // Giỏ đã được tải lại; khách chỉ cần biết món của lần trước đã vào giỏ.
       if (summary.addedUnits > 0) setNotice({ kind: 'problem', text: reorderText.addedEarlier(summary.addedUnits) });
       return;
     }
-    if (summary.addedUnits > 0 && !summary.hasProblems) return;
+    if (summary.addedUnits > 0 && !summary.hasProblems && !summary.priceChanged) return;
     setNotice({ kind: 'problem', text: summary.message });
     if (summary.addedUnits > 0) setPartiallyAdded(true);
     else setFrozenCart(null);
