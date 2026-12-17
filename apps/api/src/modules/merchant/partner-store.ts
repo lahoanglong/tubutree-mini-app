@@ -79,3 +79,19 @@ export async function throwIfOwnerChanged(
   const row = await db.storefront.findUnique({ where: { id: storefrontId }, select: { ownerUserId: true } });
   if (!row || row.ownerUserId !== userId) throw new ConflictException(OWNER_CHANGED_MESSAGE);
 }
+
+/**
+ * Bước trong transaction trước khi ghi sản phẩm tự giao: khoá dòng gian hàng FOR KEY SHARE rồi kiểm LẠI loại/cờ đối tác VÀ chủ. Admin giao gian hàng khác cho
+ * người này (gỡ chủ gian hàng trống của họ) giữ FOR UPDATE cùng dòng: bước này chờ rồi thấy chủ đã đổi, nên sản phẩm không rơi vào gian hàng không chủ.
+ */
+export async function lockSellableStoreRow(
+  tx: { $queryRaw<T>(strings: TemplateStringsArray, ...values: unknown[]): Promise<T> },
+  storeId: string,
+  ownerUserId: string,
+): Promise<{ type: string; isPartner: boolean } | null> {
+  const [store] = await tx.$queryRaw<{ type: string; isPartner: boolean; ownerUserId: string | null }[]>`
+    SELECT "type"::text AS "type", "isPartner", "ownerUserId" FROM "storefronts" WHERE "id" = ${storeId} FOR KEY SHARE`;
+  if (!store) return null;
+  if (store.ownerUserId !== ownerUserId) throw new ConflictException(OWNER_CHANGED_MESSAGE);
+  return store;
+}

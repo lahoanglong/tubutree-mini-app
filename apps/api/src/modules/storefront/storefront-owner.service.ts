@@ -149,8 +149,8 @@ export class StorefrontOwnerService {
         async (tx) => {
           for (const id of lockIds) await lockStoreOwner(tx, id);
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`merchant-payout:${storefrontId}`}))`;
-          const [store] = await tx.$queryRaw<{ id: string; title: string; type: string; isPartner: boolean; ownerUserId: string | null }[]>`
-            SELECT "id", "title", "type"::text AS "type", "isPartner", "ownerUserId" FROM "storefronts" WHERE "id" = ${storefrontId} FOR UPDATE`;
+          const [store] = await tx.$queryRaw<{ id: string; title: string; slug: string; type: string; isPartner: boolean; ownerUserId: string | null }[]>`
+            SELECT "id", "title", "slug", "type"::text AS "type", "isPartner", "ownerUserId" FROM "storefronts" WHERE "id" = ${storefrontId} FOR UPDATE`;
           if (!store) throw new NotFoundException('Không tìm thấy gian hàng.');
           if (store.type !== 'MERCHANT') {
             throw new BadRequestException('Chỉ đổi chủ được gian hàng đối tác (loại MERCHANT). Gian hàng CTV, kể cả CTV đang bật cờ đối tác, và nhãn hàng gắn với người giới thiệu, không đổi chủ ở đây.');
@@ -159,6 +159,14 @@ export class StorefrontOwnerService {
             throw new ConflictException('Chủ gian hàng vừa được người khác đổi. Tải lại màn hình rồi làm lại.');
           }
           if (store.ownerUserId === input.userId) throw new BadRequestException('Người này đã là chủ gian hàng.');
+          // Gian hàng không chủ có slug = mã giới thiệu của một người là gian hàng trống tự tạo ĐÃ GỠ CHỦ, giữ lại cho đúng người đó nhận lại khi mở Cổng người bán:
+          // không giao cho ai khác (link /s/<mã> thành của người lạ, người cũ không mở lại được Cổng vì trùng slug).
+          if (store.ownerUserId === null) {
+            const reservedFor = await tx.user.findFirst({ where: { referralCode: { equals: store.slug, mode: 'insensitive' } }, select: { id: true } });
+            if (reservedFor && reservedFor.id !== input.userId) {
+              throw new ConflictException('Gian hàng này là gian hàng trống đã được gỡ chủ và đang giữ lại cho chính người tạo ra nó (đường dẫn là mã giới thiệu của họ), không giao cho người khác. Chọn gian hàng khác.');
+            }
+          }
           // Sau khoá dòng gian hàng: đơn đang đặt đã ghi xong hoặc đang chờ khoá này, nên số đếm là số thật tại lúc đổi.
           const blockedReason = ownerBlockedReason(await this.merchant().ownerChangeBlockers(tx, storefrontId, store.ownerUserId, cfg));
           if (blockedReason) throw new ConflictException(blockedReason);

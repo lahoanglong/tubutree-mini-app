@@ -11,7 +11,7 @@ type User = { id: string; fullName: string | null; phone: string | null; role: s
 
 const ZERO: OwnerBlockers = { openOrders: 0, consignmentOrders: 0, settlementLines: 0, activeLinks: 0, pendingPayouts: 0, pendingReturns: 0, unreceivedReturns: 0, wastePoint: false };
 
-function setup(over: { store?: Partial<Store> | null; user?: Partial<User> | null; other?: { title: string; slug?: string; isPublished?: boolean; bankAccountNo?: string | null } | null; otherCount?: number; blockers?: Partial<OwnerBlockers>; updateError?: unknown } = {}) {
+function setup(over: { store?: Partial<Store> | null; user?: Partial<User> | null; other?: { title: string; slug?: string; isPublished?: boolean; bankAccountNo?: string | null } | null; otherCount?: number; blockers?: Partial<OwnerBlockers>; updateError?: unknown; reservedFor?: string } = {}) {
   const calls: string[] = [];
   const sql: string[] = [];
   const store: Store | undefined = over.store === null ? undefined : { id: 's1', title: 'Chợ Deli', type: 'MERCHANT', isPartner: true, ownerUserId: 'old', ...over.store };
@@ -41,6 +41,7 @@ function setup(over: { store?: Partial<Store> | null; user?: Partial<User> | nul
     order: { count: jest.fn(async () => 0) },
     merchantPayout: { count: jest.fn(async () => 0) },
     merchantPancakeLink: { count: jest.fn(async () => 0) },
+    user: { findFirst: jest.fn(async () => (over.reservedFor ? { id: over.reservedFor } : null)) },
     userAdminEvent: { create: jest.fn(async () => ({})) },
   };
   const prisma = {
@@ -90,6 +91,16 @@ describe('StorefrontOwnerService.changeOwner', () => {
     // CTV đang bật cờ đối tác (isPartner) vẫn là gian hàng CTV: chặn theo LOẠI, không theo cờ.
     await expect(setup({ store: { type: 'CTV', isPartner: true } }).svc.changeOwner('a', 's1', IN)).rejects.toThrow(/loại MERCHANT/);
   });
+  it('gian hàng không chủ có slug = mã giới thiệu của MỘT NGƯỜI (gian hàng trống đã gỡ chủ) giữ lại cho đúng người đó: giao cho người khác bị 409, giao lại cho chính họ được', async () => {
+    const { svc, tx } = setup({ store: { ownerUserId: null, slug: 'abc123' } as never, reservedFor: 'someone' });
+    await expect(svc.changeOwner('a', 's1', { userId: 'new', expectedOwnerUserId: null })).rejects.toThrow(/giữ lại cho chính người tạo ra nó/);
+    expect(tx.storefront.update).not.toHaveBeenCalled();
+    const own = setup({ store: { ownerUserId: null, slug: 'abc123' } as never, reservedFor: 'new' });
+    await expect(own.svc.changeOwner('a', 's1', { userId: 'new', expectedOwnerUserId: null })).resolves.toBeDefined();
+    const plain = setup({ store: { ownerUserId: null, slug: 'cho-deli' } as never });
+    await expect(plain.svc.changeOwner('a', 's1', { userId: 'new', expectedOwnerUserId: null })).resolves.toBeDefined();
+  });
+
   describe('M4: người nhận đang có gian hàng khác', () => {
     it('gian hàng có dữ liệu (sản phẩm): 409 nêu tên gian hàng và việc cần làm, không ghi gì', async () => {
       const { svc, tx } = setup({ other: { title: 'La Vie' }, otherCount: 2 });

@@ -29,7 +29,7 @@ import {
   type MerchantPancakeCheck,
 } from './merchant-pancake-link';
 import { DEFAULT_IDENTIFIER_COOLDOWN_DAYS } from './merchant-config';
-import { isPartnerStore, lockStoreOwner, storeHasPayouts, throwIfOwnerChanged } from './partner-store';
+import { isPartnerStore, lockSellableStoreRow, lockStoreOwner, storeHasPayouts, throwIfOwnerChanged } from './partner-store';
 import { recordUserAdminEvent } from '../../common/user-admin-events';
 import { isLockBusy, LOCK_BUSY_MESSAGE, throwIfLockBusy } from '../../common/lock-busy';
 import { DEFAULT_STOREFRONT_SUBDOMAIN_ENABLED, isStorefrontSubdomainEnabled, MAX_ITEMS_PER_COLLECTION, withSubdomainFlag } from '../storefront/storefront-config';
@@ -288,8 +288,7 @@ export class MerchantService {
    * users FOR UPDATE nên ta đợi nó xong rồi thấy isBlocked). Thứ tự gian hàng → users như mọi đường khác; đặt đơn không đụng khoá này.
    */
   private async lockSellableStore(tx: Prisma.TransactionClient, storeId: string, ownerUserId: string): Promise<void> {
-    const [store] = await tx.$queryRaw<{ type: string; isPartner: boolean }[]>`
-      SELECT "type"::text AS "type", "isPartner" FROM "storefronts" WHERE "id" = ${storeId} FOR KEY SHARE`;
+    const store = await lockSellableStoreRow(tx, storeId, ownerUserId);
     if (!store || !isPartnerStore(store)) throw new ForbiddenException(CTV_CANNOT_CREATE_PRODUCT);
     const [owner] = await tx.$queryRaw<{ isBlocked: boolean }[]>`SELECT "isBlocked" FROM "users" WHERE "id" = ${ownerUserId} FOR KEY SHARE`;
     if (!owner || owner.isBlocked) throw new ForbiddenException('Tài khoản đã bị khoá hoặc đã xoá, không thể đăng bán sản phẩm.');
@@ -388,7 +387,8 @@ export class MerchantService {
           if (released) {
             return tx.storefront.update({
               where: { id: released.id },
-              data: { ownerUserId: userId, isPartner: fresh.role === 'DEALER' && released.type === 'MERCHANT' ? true : released.isPartner },
+              // Loại và cờ đối tác theo VAI TRÒ HIỆN TẠI (như lúc tạo mới): hạ vai trò xuống CTV trong lúc gian hàng bị gỡ chủ không để lại gian hàng MERCHANT có cờ đối tác.
+              data: { ownerUserId: userId, type: fresh.role === 'DEALER' ? 'MERCHANT' : 'CTV', isPartner: fresh.role === 'DEALER' },
               include: STORE_INCLUDE,
             });
           }

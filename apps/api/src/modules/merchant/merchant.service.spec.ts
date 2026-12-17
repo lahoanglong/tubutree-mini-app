@@ -52,6 +52,15 @@ describe('MerchantService', () => {
         expect(tx.storefront.create).not.toHaveBeenCalled();
         expect(res).toMatchObject({ id: 'e1', ownerUserId: 'u1' });
       });
+      it('nhận lại theo VAI TRÒ HIỆN TẠI: đại lý → MERCHANT + cờ đối tác; đã bị hạ xuống CTV trong lúc gian hàng bị gỡ chủ → CTV, KHÔNG cờ đối tác', async () => {
+        const dealer = setup({ id: 'e1', slug: 'abc123', type: 'CTV', isPartner: false, ownerUserId: null });
+        await dealer.svc.getOrCreateStore('u1');
+        expect(dealer.tx.storefront.update).toHaveBeenCalledWith(expect.objectContaining({ data: { ownerUserId: 'u1', type: 'MERCHANT', isPartner: true } }));
+        const down = setup({ id: 'e1', slug: 'abc123', type: 'MERCHANT', isPartner: true, ownerUserId: null });
+        down.tx.user.findUnique.mockResolvedValue({ role: 'AFFILIATE' });
+        await down.svc.getOrCreateStore('u1');
+        expect(down.tx.storefront.update).toHaveBeenCalledWith(expect.objectContaining({ data: { ownerUserId: 'u1', type: 'CTV', isPartner: false } }));
+      });
     });
 
     describe('đánh dấu danh sách ảnh /img cũ khi bật cờ đối tác', () => {
@@ -573,7 +582,7 @@ describe('MerchantService', () => {
             ...data,
           })),
         },
-        $queryRaw: jest.fn().mockResolvedValue([{ type: 'MERCHANT', isPartner: true }]),
+        $queryRaw: jest.fn().mockResolvedValue([{ type: 'MERCHANT', isPartner: true, ownerUserId: 'u1' }]),
         $transaction: jest.fn().mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma)),
       });
       const svc = new MerchantService(prisma, orderStatus);
@@ -598,7 +607,7 @@ describe('MerchantService', () => {
         storefront: { findFirst: jest.fn().mockResolvedValue(store) },
         storefrontItem: { count: jest.fn().mockResolvedValue(count), create },
         product: { create: jest.fn().mockImplementation(({ data }) => ({ id: 'prod-new', ...data })) },
-        $queryRaw: jest.fn().mockResolvedValue([{ type: 'MERCHANT', isPartner: true }]),
+        $queryRaw: jest.fn().mockResolvedValue([{ type: 'MERCHANT', isPartner: true, ownerUserId: 'u1' }]),
         $transaction: jest.fn().mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma)),
       });
       const svc = new MerchantService(prisma, orderStatus);
@@ -619,7 +628,7 @@ describe('MerchantService', () => {
         storefront: { findFirst: jest.fn().mockResolvedValue(store) },
         storefrontItem: { count: jest.fn(async () => { order.push('count'); return 0; }), aggregate: jest.fn(async () => { order.push('max'); return { _max: { sortOrder: null } }; }), create: jest.fn(async () => { order.push('create'); return {}; }) },
         product: { create: jest.fn().mockImplementation(({ data }) => ({ id: 'prod-new', ...data })) },
-        $queryRaw: jest.fn().mockResolvedValue([{ type: 'MERCHANT', isPartner: true }]),
+        $queryRaw: jest.fn().mockResolvedValue([{ type: 'MERCHANT', isPartner: true, ownerUserId: 'u1' }]),
         $executeRaw: jest.fn(async () => { order.push('lock'); return 1; }),
         $transaction: jest.fn().mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma)),
       });
@@ -636,7 +645,7 @@ describe('MerchantService', () => {
         storefront: { findFirst: jest.fn().mockResolvedValue(store) },
         storefrontItem: { count: jest.fn().mockResolvedValue(0), create: jest.fn().mockResolvedValue({}) },
         product: { create: jest.fn().mockImplementation(({ data }) => ({ id: 'prod-new', ...data })) },
-        $queryRaw: jest.fn().mockResolvedValue([{ type: 'MERCHANT', isPartner: true }]),
+        $queryRaw: jest.fn().mockResolvedValue([{ type: 'MERCHANT', isPartner: true, ownerUserId: 'u1' }]),
         // lần gọi $transaction cuối (gắn bộ) lỗi; các lần trước (tạo sản phẩm) chạy bình thường
         $transaction: jest.fn().mockImplementation((fn: (tx: unknown) => unknown) => {
           txCalls += 1;
