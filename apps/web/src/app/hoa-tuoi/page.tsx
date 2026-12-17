@@ -37,16 +37,17 @@ export default async function FlowerZonePage({ searchParams }: Props) {
   const http = createServerHttp({ revalidate });
   const config = await getPublicConfig(http).catch(() => undefined);
   if (config?.flowerZoneEnabled !== true) notFound();
-  const page = await fetchProducts(http, { storefront: FLOWER_STOREFRONT_SLUG, limit: 24, ...flowerFilterQuery(filter) }).catch(() => undefined);
-  const products = page?.data ?? [];
-  const availableOccasions = (
-    await Promise.all(
+  const [page, availableOccasions] = await Promise.all([
+    fetchProducts(http, { storefront: FLOWER_STOREFRONT_SLUG, limit: 24, ...flowerFilterQuery(filter) }).catch(() => undefined),
+    // Mỗi dịp hỏi riêng "còn món đang bán gắn thẻ này không" (inStock do máy chủ lọc, chỉ cần 1 món), chạy song song với danh sách chính.
+    Promise.all(
       FLOWER_OCCASIONS.map(async (o) => {
-        const r = await fetchProducts(http, { storefront: FLOWER_STOREFRONT_SLUG, limit: 8, q: o.tag }).catch(() => undefined);
-        return r?.data.some((p) => p.inStock) ? o.key : null;
+        const r = await fetchProducts(http, { storefront: FLOWER_STOREFRONT_SLUG, limit: 1, inStock: 'true', q: o.tag }).catch(() => undefined);
+        return r && r.data.length > 0 ? o.key : null;
       }),
-    )
-  ).filter((k): k is FlowerOccasionKey => k !== null);
+    ).then((keys) => keys.filter((k): k is FlowerOccasionKey => k !== null)),
+  ]);
+  const products = page?.data ?? [];
   const ld = isFiltered(filter) ? null : collectionPageJsonLd({ siteUrl: SITE_URL, path: SEO.path, name: SEO.title, description: SEO.description, products });
   return (
     <>

@@ -77,7 +77,7 @@ export default async function HolidayPage() {
   const http = createServerHttp({ revalidate });
   const [config, foodZone] = await Promise.all([getPublicConfig(http).catch(() => undefined), getFoodZonePage()]);
   const [pine, party] = await Promise.all([
-    config?.flowerZoneEnabled === true ? productsOf({ storefront: FLOWER_STOREFRONT_SLUG, q: PINE_TAG }) : [],
+    config?.flowerZoneEnabled === true ? productsOf({ storefront: FLOWER_STOREFRONT_SLUG, q: PINE_TAG, inStock: 'true' }) : [],
     foodZone ? productsOf({ storefront: foodZone.slug, q: PARTY_TAG }) : [],
   ]);
   const wheel = holiday.wheelEnabled === true;

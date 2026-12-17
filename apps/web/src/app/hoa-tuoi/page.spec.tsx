@@ -53,10 +53,12 @@ describe('/hoa-tuoi', () => {
 describe('/hoa-tuoi: chip dịp chỉ hiện khi có món đang bán gắn thẻ', () => {
   const chips = (container: HTMLElement) => [...container.querySelectorAll('[aria-label="Dịp tặng"] a')].map((a) => a.textContent);
   const withTags = (tagged: Record<string, unknown[]>) =>
-    mocks.get.mockImplementation(async (path: string, o?: { query?: { q?: string } }) => {
+    mocks.get.mockImplementation(async (path: string, o?: { query?: { q?: string; inStock?: string } }) => {
       if (path === '/config/public') return { flowerZoneEnabled: true };
       const q = o?.query?.q;
-      return { data: q ? (tagged[q] ?? []) : [PRODUCT] };
+      const rows = q ? (tagged[q] ?? []) : [PRODUCT];
+      // Máy chủ lọc còn hàng khi trang gửi inStock=true.
+      return { data: o?.query?.inStock === 'true' ? rows.filter((p) => (p as { inStock: boolean }).inStock) : rows };
     });
   const mounted: { unmount: () => void }[] = [];
   afterEach(() => mounted.splice(0).forEach((r) => r.unmount()));
@@ -85,7 +87,7 @@ describe('/hoa-tuoi: chip dịp chỉ hiện khi có món đang bán gắn thẻ
   it('mọi dịp trong FLOWER_OCCASIONS đều được đếm theo thẻ của nó', async () => {
     withTags({});
     await view();
-    for (const o of FLOWER_OCCASIONS) expect(mocks.get).toHaveBeenCalledWith('/products', { query: { storefront: 'la-vie-est-belle', limit: 8, q: o.tag } });
+    for (const o of FLOWER_OCCASIONS) expect(mocks.get).toHaveBeenCalledWith('/products', { query: { storefront: 'la-vie-est-belle', limit: 1, inStock: 'true', q: o.tag } });
   });
   it('dịp đang chọn trên địa chỉ vẫn hiện (để bấm bỏ) dù rỗng', async () => {
     withTags({});
