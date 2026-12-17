@@ -206,6 +206,11 @@ describe('shareLink — payload luôn hợp lệ với schema openShareSheet c�
     expect(sent()).toEqual({ title: 'Túi vải', description: 'Mô tả', thumbnail: 'https://cdn.example.com/a.jpg', path: '/product/tui-vai' });
   });
 
+  it('thumbnail dạng //cdn (không giao thức) được nâng lên https thay vì rơi về ảnh mặc định', async () => {
+    await shareLink({ title: 't', description: 'd', thumbnail: '//cdn.example.com/a.jpg', path: '/p' });
+    expect(sent().thumbnail).toBe('https://cdn.example.com/a.jpg');
+  });
+
   it.each([[undefined], [''], ['không phải url'], ['/uploads/a.jpg'], ['javascript:alert(1)']])(
     'thumbnail %p không phải URL http(s): dùng ảnh Open Graph của web, không gửi chuỗi rỗng',
     async (thumbnail) => {

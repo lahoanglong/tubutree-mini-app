@@ -31,6 +31,7 @@ import { useShareWithFallback } from '../components/share-sheet';
 import { miniAppLink } from '../utils/miniapp-link';
 import { withReferral } from '../utils/share-link';
 import { sharedVariationOf, withShareVariation } from '@tubutree/app-core/commerce/share-variation';
+import { productShareCard } from '@tubutree/app-core/commerce/share-card';
 import { ReviewsSection, Stars } from '../components/reviews-section';
 import { WishlistHeart } from '../components/wishlist-heart';
 import { SubscribeSheet } from '../components/subscribe-sheet';
@@ -95,7 +96,7 @@ import { useFlashListExpiry } from '../hooks/use-flash-expiry';
 import { isLowStock, qtyPickMax } from '@tubutree/app-core/commerce/stock-text';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { wantsStoryV2 } from '../components/ui/story-v2-gate';
-import { shareDescription, welcomeOfferOf } from '@tubutree/app-core/commerce/share-offer';
+import { welcomeOfferOf } from '@tubutree/app-core/commerce/share-offer';
 import { useRecordRecentlyViewed } from '../hooks/use-record-recently-viewed';
 import { rememberCheckoutSelection } from '../utils/checkout-selection';
 import { SUBSCRIPTIONS_IN_MINIAPP } from '../utils/features';
@@ -795,10 +796,11 @@ export default function ProductDetailPage() {
       const code = user?.referralCode;
       // Món có từ 2 phân loại: link mang phân loại đang chọn để người nhận mở đúng loại.
       const sharedVariation = variations.length > 1 ? selected?.id : null;
+      const card = productShareCard({ name: p.name, price, compareAt: originalPrice, description: shortPlain ?? vi.home.tagline, offer: welcomeOfferOf(config) });
       await shareWithFallback(
         {
-          title: p.name,
-          description: shareDescription(shortPlain ?? vi.home.tagline, welcomeOfferOf(config)),
+          title: card.title,
+          description: card.description,
           thumbnail: p.thumbnail ?? undefined,
           path: withShareVariation(withReferral(`/product/${p.slug}`, code), sharedVariation),
         },

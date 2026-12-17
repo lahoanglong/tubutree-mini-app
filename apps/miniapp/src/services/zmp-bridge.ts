@@ -16,6 +16,7 @@ import {
 } from 'zmp-sdk/apis';
 import { copyText } from '../utils/clipboard';
 import { WEB_BASE_URL } from '../utils/web-base-url';
+import { shareThumbnailUrl } from '@tubutree/app-core/commerce/share-card';
 
 /**
  * Bọc các API gốc của zmp-sdk: login, share, (pay - Phase 1).
@@ -372,12 +373,7 @@ function clipForShare(text: string, max: number): string {
 }
 
 function shareThumbnail(url: string | undefined): string {
-  try {
-    const { protocol } = new URL(url ?? '');
-    return protocol === 'http:' || protocol === 'https:' ? (url as string) : SHARE_FALLBACK_THUMBNAIL;
-  } catch {
-    return SHARE_FALLBACK_THUMBNAIL;
-  }
+  return shareThumbnailUrl(url) ?? SHARE_FALLBACK_THUMBNAIL;
 }
 
 /** Mở share sheet chia sẻ link sản phẩm (dùng cho Affiliate Phase 3). */

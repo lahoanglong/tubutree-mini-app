@@ -17,6 +17,9 @@ import {
 import { ornamentActionProps, SHARE_ACTION_PROPS } from '@tubutree/app-core/seasonal/xmas-track';
 import { trackEvent } from '../../services/analytics';
 import { shareLink } from '../../services/zmp-bridge';
+import { usePublicConfig } from '../../hooks/use-public-config';
+import { eventShareCard } from '@tubutree/app-core/commerce/share-card';
+import { welcomeOfferOf } from '@tubutree/app-core/commerce/share-offer';
 import { useAuthStore } from '../../store/auth';
 import { browserStorage } from '../../utils/browser-storage';
 import { withReferral } from '../../utils/share-link';
@@ -46,6 +49,7 @@ export default function ChristmasGarden({ progress }: ChristmasGardenProps) {
   const [sharing, setSharing] = useState(false);
   const name = useAuthStore((s) => s.user?.fullName)?.trim() || c.me;
   const referralCode = useAuthStore((s) => s.user?.referralCode);
+  const publicConfig = usePublicConfig();
   const ready = ORNAMENTS.some((id) => slotState(tree, id, progress) === 'ready');
 
   const tap = (id: OrnamentId) => {
@@ -68,7 +72,7 @@ export default function ChristmasGarden({ progress }: ChristmasGardenProps) {
     if (sharing) return;
     setSharing(true);
     trackEvent('noel_action', 'miniapp', SHARE_ACTION_PROPS);
-    shareLink({ title: c.zaloTitle(name), description: c.zaloText(tree.on.length), path: withReferral('/game', referralCode) })
+    shareLink({ ...eventShareCard(c.zaloTitle(name), c.zaloText(tree.on.length), welcomeOfferOf(publicConfig)), path: withReferral('/game', referralCode) })
       .catch(() => undefined)
       .finally(() => setSharing(false));
   };
