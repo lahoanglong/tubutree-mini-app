@@ -45,6 +45,7 @@ vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 import { vi as viText } from '../i18n/vi';
 import { miniAppLink } from '../utils/miniapp-link';
 import ProductDetailPage from './product-detail';
+import { fetchActiveFlashSales } from '../services/shop-api';
 
 const FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true } as const;
 
@@ -53,6 +54,7 @@ describe('ProductDetailPage nút Chia sẻ', () => {
     vi.clearAllMocks();
     mocks.user = undefined;
     mocks.cfg = { data: undefined };
+    vi.mocked(fetchActiveFlashSales).mockResolvedValue([]);
     mocks.fetchProduct.mockResolvedValue({
       id: 'id-a', slug: 'a', brand: 'Tubu', name: 'Sản phẩm a', shortDesc: 'Mô tả ngắn', description: 'Mô tả',
       images: ['https://img/1.jpg'], thumbnail: 'https://img/thumb.jpg', basePrice: 100000, salePrice: 80000,
@@ -78,6 +80,27 @@ describe('ProductDetailPage nút Chia sẻ', () => {
       { title: 'Sản phẩm a', description: '100.000đ. Tubu Tree tặng khách mới mã giảm giá cho đơn đầu. Mô tả ngắn', thumbnail: 'https://img/thumb.jpg', path: '/product/a' },
       miniAppLink('/product/a'),
     );
+  });
+
+  it('đang Giờ vàng: thẻ chia sẻ ghi giá thường, không ghi giá Giờ vàng (tin Zalo nằm lại sau khi đợt hết)', async () => {
+    vi.mocked(fetchActiveFlashSales).mockResolvedValue([
+      { productSlug: 'a', variationId: 'v1', flashPrice: 60000, retailPrice: 100000, salePrice: null, quota: 10, soldCount: 0 },
+    ] as never);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/product/a']} future={FUTURE}>
+          <Routes>
+            <Route path="/product/:slug" element={<ProductDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findAllByText(/60\.000/);
+    fireEvent.click(await screen.findByRole('button', { name: viText.product.share }));
+    const description = mocks.shareWithFallback.mock.calls[0]![0].description as string;
+    expect(description.startsWith('100.000đ. ')).toBe(true);
+    expect(description).not.toContain('60.000');
   });
 
   it('có mã chào mừng ở cấu hình công khai: mô tả thẻ chia sẻ nêu đúng mã 30.000đ cho đơn đầu từ 199k', async () => {

@@ -16,7 +16,6 @@ import {
 } from 'zmp-sdk/apis';
 import { copyText } from '../utils/clipboard';
 import { WEB_BASE_URL } from '../utils/web-base-url';
-import { shareThumbnailUrl } from '@tubutree/app-core/commerce/share-thumbnail';
 
 /**
  * Bọc các API gốc của zmp-sdk: login, share, (pay - Phase 1).
@@ -372,7 +371,9 @@ function clipForShare(text: string, max: number): string {
   return `${lonelyHighSurrogate ? head.slice(0, -1) : head}…`;
 }
 
-function shareThumbnail(url: string | undefined): string {
+/** Nạp khi khách bấm Chia sẻ, không nằm trong gói đầu. */
+async function shareThumbnail(url: string | undefined): Promise<string> {
+  const { shareThumbnailUrl } = await import('@tubutree/app-core/commerce/share-thumbnail');
   return shareThumbnailUrl(url) ?? SHARE_FALLBACK_THUMBNAIL;
 }
 
@@ -383,7 +384,7 @@ export async function shareLink(params: { title: string; description: string; th
     data: {
       title: clipForShare(params.title, SHARE_TITLE_MAX),
       description: clipForShare(params.description, SHARE_DESCRIPTION_MAX),
-      thumbnail: shareThumbnail(params.thumbnail),
+      thumbnail: await shareThumbnail(params.thumbnail),
       path: params.path,
     },
   });
