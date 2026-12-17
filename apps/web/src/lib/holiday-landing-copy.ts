@@ -9,13 +9,13 @@ export const HOLIDAY_COPY = {
   /** <title>, tối đa 60 ký tự (hậu tố thương hiệu do layout thêm). */
   metaTitle: 'Mùa lễ Giáng Sinh và Tết: quà, hoa, tiệc nhà',
   /** meta description, 100–155 ký tự. */
-  metaDescription: 'Mùa lễ cùng Tubu Tree: vòng quay quà tặng, hoa thông Noel tươi và combo thực phẩm cho bữa tiệc gia đình, giao nhanh toàn quốc.',
+  metaDescription: 'Mùa lễ cùng Tubu Tree: vòng quay quà tặng, hoa thông Noel tươi và combo thực phẩm cho bữa tiệc gia đình, giao tại TP.HCM.',
   breadcrumb: 'Mùa lễ',
   h1: 'Mùa lễ ấm áp cho cả nhà',
   sub: 'Quay quà, chọn hoa thông Noel, sắm đồ cho bữa tiệc gia đình. Tất cả ở một nơi.',
   wheel: {
     title: 'Vòng quay quà tặng',
-    body: 'Mỗi lượt quay là một món quà nhỏ: hạt giống, mã giảm giá hoặc điểm thưởng.',
+    body: 'Dùng điểm để quay, có cơ hội nhận giọt nước, mã giảm giá hoặc điểm thưởng.',
     cta: 'Quay quà ngay',
   },
   pine: {

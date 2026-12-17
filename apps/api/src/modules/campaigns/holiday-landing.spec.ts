@@ -42,7 +42,7 @@ describe('readHolidayLanding', () => {
   });
 
   it('bật, chưa đặt mốc: dùng mốc Noel 25/12 23:59:59 giờ VN; mốc hỏng cũng vậy', async () => {
-    for (const raw of [undefined, '', '   ']) {
+    for (const raw of [undefined, '', '   ', 'sắp tới']) {
       const { config, prisma } = make({ [HOLIDAY_LANDING_ENABLED_KEY]: true, ...(raw === undefined ? {} : { [HOLIDAY_LANDING_COUNTDOWN_KEY]: raw }) });
       expect(await readHolidayLanding(config as never, prisma as never, NOW)).toEqual({ enabled: true, countdownTo: HOLIDAY_DEFAULT_COUNTDOWN_TO, coupon: null });
     }

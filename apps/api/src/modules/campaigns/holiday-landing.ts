@@ -21,7 +21,7 @@ export async function readHolidayLanding(config: Pick<SystemConfigService, 'get'
   // Đúng boolean true: chuỗi "true" hay số 1 lặng lẽ thành tắt (cùng quy ước các cờ web khác), admin-config-rules chặn lưu sai kiểu.
   if ((await config.get<unknown>(HOLIDAY_LANDING_ENABLED_KEY, false)) !== true) return OFF;
   const raw = await config.get<unknown>(HOLIDAY_LANDING_COUNTDOWN_KEY, null);
-  const countdownTo = typeof raw === 'string' && raw.trim() !== '' ? tetCountdownOf(raw) : HOLIDAY_DEFAULT_COUNTDOWN_TO;
+  const countdownTo = typeof raw === 'string' && raw.trim() !== '' ? (Number.isNaN(Date.parse(raw)) ? HOLIDAY_DEFAULT_COUNTDOWN_TO : tetCountdownOf(raw)) : HOLIDAY_DEFAULT_COUNTDOWN_TO;
   const coupon = await findBannerCoupon(prisma, await config.get<unknown>(HOLIDAY_LANDING_COUPON_KEY, ''), now);
   return { enabled: true, countdownTo, coupon };
 }

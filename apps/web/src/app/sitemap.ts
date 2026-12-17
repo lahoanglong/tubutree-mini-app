@@ -89,20 +89,20 @@ async function getCampaignSlugs(): Promise<CampaignSlug[]> {
  * Trang /tet chỉ vào sitemap khi cờ landing Tết bật (tubu-w99): tắt hoặc API cũ chưa có endpoint thì không nộp URL (trang là 404). Lỗi tạm ném như
  * các danh sách khác để Next giữ bản sitemap đầy đủ lần trước.
  */
-async function isHolidayLandingOpen(): Promise<boolean> {
-  try {
-    return (await fetchHolidayLanding(createServerHttp({ revalidate })))?.enabled === true;
-  } catch (err) {
-    if (err instanceof ApiNotFoundError || (err instanceof ApiUnavailableError && process.env.NEXT_PHASE === 'phase-production-build')) return false;
-    throw err;
-  }
-}
-
 async function isTetLandingOpen(): Promise<boolean> {
   try {
     return (await fetchTetLanding(createServerHttp({ revalidate })))?.enabled === true;
   } catch (err) {
     // `next build` thường chạy khi API chưa lên: bỏ /tet thay vì làm hỏng build (cùng getListOrEmptyAtBuild).
+    if (err instanceof ApiNotFoundError || (err instanceof ApiUnavailableError && process.env.NEXT_PHASE === 'phase-production-build')) return false;
+    throw err;
+  }
+}
+
+async function isHolidayLandingOpen(): Promise<boolean> {
+  try {
+    return (await fetchHolidayLanding(createServerHttp({ revalidate })))?.enabled === true;
+  } catch (err) {
     if (err instanceof ApiNotFoundError || (err instanceof ApiUnavailableError && process.env.NEXT_PHASE === 'phase-production-build')) return false;
     throw err;
   }

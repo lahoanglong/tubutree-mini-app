@@ -98,11 +98,17 @@ describe('/mua-le khi cờ bật', () => {
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html).toContain('data-testid="tet-countdown"');
     expect(html).toContain('NOEL2026');
-    expect(html).toContain('href="/vuon-xanh#game-wheel"');
+    expect(html).toContain('href="/vuon-xanh?tab=games#game-wheel"');
     expect(html).toContain('data-testid="holiday-pine"');
     expect(html).toContain('data-testid="holiday-party"');
     expect(html.match(/data-testid="card"/g)).toHaveLength(3);
     expect(html).toContain('application/ld+json');
+  });
+
+  it('không có mã giảm giá thì không đếm ngược "ưu đãi kết thúc"', async () => {
+    api({ ...ON, coupon: null });
+    const html = renderToStaticMarkup(await HolidayPage());
+    expect(html).not.toContain('data-testid="tet-countdown"');
   });
 
   it('kệ rỗng hoặc lỗi thì ẩn kệ đó; vòng quay vẫn còn', async () => {
