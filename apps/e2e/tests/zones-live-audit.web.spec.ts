@@ -76,7 +76,7 @@ test.describe('khu Thực phẩm /thuc-pham (cỡ thật)', () => {
     await page.getByRole('link', { name: /^Thịt tươi/ }).click();
     await expect(page).toHaveURL(/nhom=thit-tuoi/);
     await expect(page.locator('[data-zone-market] > li')).toHaveCount(BULK_FOOD_THIT_TUOI);
-    await page.getByRole('link', { name: 'Bỏ lọc' }).click();
+    await page.locator('[data-testid=food-filters]').getByRole('link', { name: 'Tất cả', exact: true }).click();
     await expect(page).toHaveURL(/\/thuc-pham$/);
     await expect(page.locator('[data-zone-market] > li')).toHaveCount(48);
   });
