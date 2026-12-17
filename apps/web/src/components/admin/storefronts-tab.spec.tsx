@@ -228,6 +228,36 @@ describe('StorefrontsTab (D3-02)', () => {
         expect(api.calls.some((c) => c.url.endsWith('/s1/owner') && c.init?.method === 'POST')).toBe(false);
       });
 
+      it('người nhận có gian hàng khác CÓ DỮ LIỆU: không mở hộp xác nhận, nói rõ việc cần làm, không POST', async () => {
+        const { api } = await open([row({ type: 'MERCHANT', isPartner: true })], partner(), {
+          '/admin/storefronts/s1/owner-change': { body: { ...IMPACT, userStore: { title: 'La Vie', releasable: false } } },
+          '/admin/users': USERS,
+        });
+        const drawer = document.body.querySelector('[role="dialog"]') as HTMLElement;
+        await pick(drawer);
+        click(byText(drawer, 'button', 'Giao gian hàng'));
+        await flush();
+        expect(dialog()).toBeNull();
+        expect(drawer.textContent).toContain('đang là chủ gian hàng "La Vie" đang có dữ liệu');
+        expect(drawer.textContent).toContain('chọn người khác, hoặc xử lý gian hàng đó trước');
+        expect(api.calls.some((c) => c.url.endsWith('/s1/owner') && c.init?.method === 'POST')).toBe(false);
+        expect(api.calls.some((c) => c.url.includes('/s1/owner-change?userId=new'))).toBe(true);
+      });
+
+      it('người nhận có gian hàng TRỐNG tự tạo: hộp xác nhận nói gian hàng đó chỉ được gỡ chủ, không xoá gì', async () => {
+        await open([row({ type: 'MERCHANT', isPartner: true })], partner(), {
+          '/admin/storefronts/s1/owner-change': { body: { ...IMPACT, userStore: { title: 'Gian hàng của Lan', releasable: true } } },
+          '/admin/users': USERS,
+        });
+        const drawer = document.body.querySelector('[role="dialog"]') as HTMLElement;
+        await pick(drawer);
+        click(byText(drawer, 'button', 'Giao gian hàng'));
+        await flush();
+        const t = (dialog() as HTMLElement).textContent!;
+        expect(t).toContain('gian hàng trống tự tạo "Gian hàng của Lan"');
+        expect(t).toContain('chỉ được gỡ chủ (không xoá gì');
+      });
+
       it('máy chủ từ chối (409 chủ vừa đổi): lời báo hiện trong ngăn', async () => {
         const { api: _api } = await open([row({ type: 'MERCHANT', isPartner: true })], partner(), {
           '/admin/storefronts/s1/owner-change': { body: IMPACT },

@@ -113,15 +113,18 @@ export interface StorefrontOwnerImpact {
   };
   /** Lý do chưa giao được (null = giao được). Cùng câu mà máy chủ trả khi từ chối. */
   blockedReason: string | null;
+  /** Gian hàng khác của người được chọn: trống tự tạo thì được gỡ chủ khi giao (releasable), còn dữ liệu thì máy chủ từ chối. */
+  userStore?: { title: string; releasable: boolean } | null;
   /** Tài khoản nhận tiền đối soát của gian hàng (số đã che); đổi chủ không đổi tài khoản này. */
   bank: { bankName: string | null; accountNoMasked: string | null; accountName: string | null } | null;
 }
 
-export const getStorefrontOwnerImpact = (id: string) => apiFetch<StorefrontOwnerImpact>(`/admin/storefronts/${id}/owner-change`);
+export const getStorefrontOwnerImpact = (id: string, userId?: string) =>
+  apiFetch<StorefrontOwnerImpact>(`/admin/storefronts/${id}/owner-change${userId ? `?userId=${encodeURIComponent(userId)}` : ''}`);
 
 /** `expectedOwnerUserId`: chủ admin đang thấy (null = chưa có chủ). Lệch thì máy chủ trả 409. */
 export const changeStorefrontOwner = (id: string, body: { userId: string; expectedOwnerUserId: string | null }) =>
-  apiFetch<{ storefrontId: string; owner: { id: string; fullName: string | null; phone: string | null; role: string }; previousOwnerUserId: string | null }>(
+  apiFetch<{ storefrontId: string; owner: { id: string; fullName: string | null; phone: string | null; role: string }; previousOwnerUserId: string | null; releasedStore?: { id: string; title: string } | null }>(
     `/admin/storefronts/${id}/owner`,
     { method: 'POST', body },
   );

@@ -26,6 +26,34 @@ const orderStatus = { setStatus: jest.fn() } as unknown as OrderStatusService;
 
 describe('MerchantService', () => {
   describe('getOrCreateStore', () => {
+    describe('M4: nhận lại gian hàng trống đã bị gỡ chủ khi admin giao họ gian hàng khác', () => {
+      const setup = (released: Record<string, unknown> | null) => {
+        const tx = {
+          user: { findUnique: jest.fn().mockResolvedValue({ role: 'DEALER' }) },
+          storefront: {
+            findFirst: jest.fn().mockResolvedValue(released),
+            update: jest.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => ({ ...released, ...data })),
+            create: jest.fn().mockResolvedValue({ id: 'new-store' }),
+          },
+          $executeRaw: jest.fn().mockResolvedValue(0),
+        };
+        const prisma = {
+          user: { findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'u1', role: 'DEALER', referralCode: 'ABC123', fullName: 'Lan' }) },
+          storefront: { findFirst: jest.fn().mockResolvedValue(null) },
+          $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)),
+        };
+        return { svc: new MerchantService(prisma as unknown as PrismaService, orderStatus), tx };
+      };
+      it('có gian hàng ownerless slug = mã giới thiệu: gán lại chủ cho đúng gian hàng đó, KHÔNG tạo mới (không trùng slug, không mất dữ liệu)', async () => {
+        const { svc, tx } = setup({ id: 'e1', slug: 'abc123', type: 'CTV', isPartner: false, ownerUserId: null });
+        const res = await svc.getOrCreateStore('u1');
+        expect(tx.storefront.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { slug: 'abc123', ownerUserId: null } }));
+        expect(tx.storefront.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'e1' }, data: expect.objectContaining({ ownerUserId: 'u1' }) }));
+        expect(tx.storefront.create).not.toHaveBeenCalled();
+        expect(res).toMatchObject({ id: 'e1', ownerUserId: 'u1' });
+      });
+    });
+
     describe('đánh dấu danh sách ảnh /img cũ khi bật cờ đối tác', () => {
       const CTV_STORE = { id: 's1', ownerUserId: 'u1', type: 'CTV', isPartner: false, title: 'Shop', collections: [] };
       function setup(opts: { store?: Record<string, unknown>; ownerRole?: string } = {}) {

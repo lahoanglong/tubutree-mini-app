@@ -486,6 +486,122 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
     await prisma.storefront.update({ where: { id: s.id, ownerUserId: next.id }, data: { bankAccountNo: '5566778899' } });
   });
 
+  /** Người thật vừa mở /merchant: hệ thống tự tạo gian hàng trống với slug = mã giới thiệu của họ. */
+  async function userWithSelfStore(role: UserRole = 'DEALER') {
+    const u = await user(role);
+    const self = await store(u.id, { type: 'CTV', isPartner: false, slug: u.referralCode.toLowerCase(), title: `Gian hàng của ${u.fullName}` });
+    await prisma.storefrontCollection.create({ data: { storefrontId: self.id, title: 'Sản phẩm nổi bật', sortOrder: 0 } });
+    return { u, self };
+  }
+
+  it('M4: người nhận có gian hàng TRỐNG tự tạo vẫn được giao gian hàng khác — gian hàng trống chỉ bị gỡ chủ, không xoá gì (slug, bộ sưu tập còn nguyên), ghi sổ', async () => {
+    const admin = await user('ADMIN');
+    const oldOwner = await user();
+    const { u, self } = await userWithSelfStore();
+    const s = await store(oldOwner.id);
+    expect((await owners.impact(s.id, u.id)).userStore).toEqual({ title: self.title, releasable: true });
+    const r = await owners.changeOwner(admin.id, s.id, input(u.id, oldOwner.id));
+    expect(r.releasedStore).toEqual({ id: self.id, title: self.title });
+    expect(await ownerOf(s.id)).toBe(u.id);
+    const kept = await prisma.storefront.findUniqueOrThrow({ where: { id: self.id }, include: { collections: true } });
+    expect(kept.ownerUserId).toBeNull();
+    expect(kept.slug).toBe(u.referralCode.toLowerCase());
+    expect(kept.collections).toHaveLength(1);
+    expect(await prisma.userAdminEvent.count({ where: { kind: 'STOREFRONT_OWNER', userId: u.id, reason: `${self.id}:EMPTY_RELEASED` } })).toBe(1);
+  });
+
+  it('M4 CHẶN: gian hàng của người nhận có sản phẩm / đã công khai / có tài khoản ngân hàng / không phải tự tạo (slug khác mã) thì 409, không gỡ gì', async () => {
+    const admin = await user('ADMIN');
+    const oldOwner = await user();
+    const s = await store(oldOwner.id);
+    const withProduct = await userWithSelfStore();
+    await prisma.product.create({ data: { storefrontId: withProduct.self.id, fulfilment: 'MERCHANT', brand: 'IT', slug: `itoc-m4-${randCode(6).toLowerCase()}`, name: 'Hũ', description: 'IT', basePrice: 10_000 } });
+    const published = await userWithSelfStore();
+    await prisma.storefront.update({ where: { id: published.self.id }, data: { isPublished: true } });
+    const withBank = await userWithSelfStore();
+    await prisma.storefront.update({ where: { id: withBank.self.id }, data: { bankAccountNo: '7712345601' } });
+    const foreign = await user();
+    const notSelf = await store(foreign.id, { type: 'CTV', isPartner: false });
+    for (const p of [withProduct.u, published.u, withBank.u, foreign]) {
+      await expect(owners.changeOwner(admin.id, s.id, input(p.id, oldOwner.id))).rejects.toThrow(/đang có dữ liệu/);
+      expect(await ownerOf(s.id)).toBe(oldOwner.id);
+    }
+    expect((await owners.impact(s.id, withProduct.u.id)).userStore).toMatchObject({ releasable: false });
+    expect(await ownerOf(notSelf.id)).toBe(foreign.id);
+    expect(await ownerOf(withProduct.self.id)).toBe(withProduct.u.id);
+  });
+
+  it('M4 ĐUA: hai admin cùng giao HAI gian hàng cho cùng một người (có gian hàng trống): đúng một lệnh thắng, người đó chỉ làm chủ một gian hàng, gian hàng khu của người thắng KHÔNG bị gỡ khi lệnh thua', async () => {
+    for (let round = 0; round < 3; round++) {
+      const [a1, a2, o1, o2] = await Promise.all([user('ADMIN'), user('ADMIN'), user(), user()]);
+      const { u, self } = await userWithSelfStore();
+      const [s1, s2] = [await store(o1.id), await store(o2.id)];
+      const res = await settled([owners.changeOwner(a1.id, s1.id, input(u.id, o1.id)), owners.changeOwner(a2.id, s2.id, input(u.id, o2.id))]);
+      expect(res.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      const bad = res.find((r): r is PromiseRejectedResult => r.status === 'rejected')!;
+      expect(bad.reason).toBeInstanceOf(ConflictException);
+      // Lệnh thua thấy người đó đã làm chủ gian hàng KHÔNG tự tạo (gian hàng vừa nhận): không được gỡ nó.
+      expect(await prisma.storefront.count({ where: { ownerUserId: u.id } })).toBe(1);
+      const owned = await prisma.storefront.findFirstOrThrow({ where: { ownerUserId: u.id } });
+      expect([s1.id, s2.id]).toContain(owned.id);
+      expect(await ownerOf(self.id)).toBeNull();
+    }
+  });
+
+  it('M4 ĐUA: người nhận vừa thêm sản phẩm vào gian hàng trống đúng lúc được giao — sản phẩm không bao giờ mất; hoặc lệnh giao bị từ chối (gian hàng có dữ liệu, người đó vẫn làm chủ) hoặc gian hàng trống gỡ chủ và sản phẩm còn nằm đó', async () => {
+    let released = 0;
+    let refused = 0;
+    for (let round = 0; round < 8; round++) {
+      const admin = await user('ADMIN');
+      const oldOwner = await user();
+      const { u, self } = await userWithSelfStore();
+      const s = await store(oldOwner.id);
+      const slug = `itoc-m4r-${randCode(6).toLowerCase()}`;
+      const [change, add] = await Promise.allSettled([
+        owners.changeOwner(admin.id, s.id, input(u.id, oldOwner.id)),
+        prisma.product.create({ data: { storefrontId: self.id, fulfilment: 'MERCHANT', brand: 'IT', slug, name: 'Hũ', description: 'IT', basePrice: 10_000 } }),
+      ]);
+      expect(add.status).toBe('fulfilled');
+      expect(await prisma.product.count({ where: { slug, storefrontId: self.id } })).toBe(1);
+      expect(await prisma.storefront.count({ where: { ownerUserId: u.id } })).toBe(1);
+      if (change.status === 'fulfilled') {
+        released += 1;
+        expect(await ownerOf(self.id)).toBeNull();
+        expect(await ownerOf(s.id)).toBe(u.id);
+      } else {
+        refused += 1;
+        expect(change.reason).toBeInstanceOf(ConflictException);
+        expect(await ownerOf(self.id)).toBe(u.id);
+        expect(await ownerOf(s.id)).toBe(oldOwner.id);
+      }
+    }
+    expect(released + refused).toBe(8);
+  });
+
+  it('M4 ĐUA (xác định): sản phẩm đang ghi giữ khoá khoá-ngoại của gian hàng trống thì lệnh giao CHỜ rồi thấy sản phẩm và từ chối', async () => {
+    const admin = await user('ADMIN');
+    const oldOwner = await user();
+    const { u, self } = await userWithSelfStore();
+    const s = await store(oldOwner.id);
+    let held!: () => void;
+    const lockTaken = new Promise<void>((r) => (held = r));
+    const adding = prisma.$transaction(
+      async (tx) => {
+        await tx.product.create({ data: { storefrontId: self.id, fulfilment: 'MERCHANT', brand: 'IT', slug: `itoc-m4d-${randCode(6).toLowerCase()}`, name: 'Hũ', description: 'IT', basePrice: 10_000 } });
+        held();
+        await sleep(600);
+      },
+      { timeout: 20_000 },
+    );
+    await lockTaken;
+    const [added, changed] = await Promise.allSettled([adding, owners.changeOwner(admin.id, s.id, input(u.id, oldOwner.id))]);
+    expect(added.status).toBe('fulfilled');
+    expect(changed.status).toBe('rejected');
+    expect((changed as PromiseRejectedResult).reason).toBeInstanceOf(ConflictException);
+    expect(await ownerOf(self.id)).toBe(u.id);
+    expect(await ownerOf(s.id)).toBe(oldOwner.id);
+  });
+
   it('M6: gian hàng CTV, kể cả CTV đang bật cờ đối tác (isPartner), không đổi chủ được: chặn theo LOẠI gian hàng', async () => {
     const admin = await user('ADMIN');
     const owner = await user('AFFILIATE');

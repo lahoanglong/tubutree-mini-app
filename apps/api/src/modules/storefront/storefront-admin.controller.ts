@@ -87,8 +87,8 @@ export class StorefrontAdminController {
 
   /** Số liệu cho hộp xác nhận đổi chủ: chủ hiện tại, số đơn chưa giao xong, phiếu chưa chuyển, tài khoản nhận tiền đối soát (đã che). */
   @Get(':id/owner-change')
-  ownerImpact(@Param('id') id: string) {
-    return this.owner.impact(id);
+  ownerImpact(@Param('id') id: string, @Query('userId') userId?: string) {
+    return this.owner.impact(id, userId || undefined);
   }
 
   /** Giao gian hàng đối tác cho người khác. Đối soát theo gian hàng nên không đổi tài khoản nhận tiền; xem StorefrontOwnerService. */

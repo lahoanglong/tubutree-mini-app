@@ -415,7 +415,7 @@ function StorefrontDrawer({ id, onClose }: { id: string; onClose: () => void }) 
     setOwnerNotice(null);
     let impact;
     try {
-      impact = await getStorefrontOwnerImpact(id);
+      impact = await getStorefrontOwnerImpact(id, newOwner.id);
     } catch (e) {
       acting.current = false;
       setFailure(errorText(e));
@@ -425,6 +425,11 @@ function StorefrontDrawer({ id, onClose }: { id: string; onClose: () => void }) 
     // Còn đơn, khoản chưa lên phiếu hay phiếu chưa tất toán: không mở hộp xác nhận, nói rõ việc phải làm (máy chủ cũng từ chối đúng câu này).
     if (impact.blockedReason) {
       setFailure(impact.blockedReason);
+      return;
+    }
+    // Người nhận đang có gian hàng khác: có dữ liệu thì không giao được (nói rõ), trống tự tạo thì được gỡ chủ khi giao.
+    if (impact.userStore && !impact.userStore.releasable) {
+      setFailure(`${newOwner.label} đang là chủ gian hàng "${impact.userStore.title}" đang có dữ liệu (sản phẩm, đơn, phiếu hoặc tài khoản ngân hàng). Mỗi người chỉ làm chủ một gian hàng: chọn người khác, hoặc xử lý gian hàng đó trước.`);
       return;
     }
     const bank = impact.bank
@@ -439,6 +444,9 @@ function StorefrontDrawer({ id, onClose }: { id: string; onClose: () => void }) 
           ? `Gian hàng không còn đơn hay phiếu đối soát nào dở. Tiền đối soát sẽ chuyển vào tài khoản đang có: ${bank}.`
           : 'Gian hàng không còn đơn hay phiếu đối soát nào dở. Gian hàng chưa có tài khoản ngân hàng: người mới nhập tài khoản ở Cổng người bán trước khi lập phiếu chuyển tiền.',
     ];
+    if (impact.userStore?.releasable) {
+      lines.push(`${newOwner.label} đang có gian hàng trống tự tạo "${impact.userStore.title}": gian hàng đó chỉ được gỡ chủ (không xoá gì, giữ nguyên dữ liệu và đường dẫn), người này nhận lại khi mở Cổng người bán lần sau.`);
+    }
     const ok = await confirm({ title: 'Giao gian hàng cho người khác', message: lines.join('\n'), confirmLabel: 'Giao gian hàng', tone: 'danger' });
     if (!ok) return;
     exclusive(() => changeOwner.mutate({ userId: newOwner.id, expectedOwnerUserId: impact.currentOwner?.id ?? null, label: newOwner.label }));

@@ -382,6 +382,16 @@ export class MerchantService {
           if (fresh?.role !== 'AFFILIATE' && fresh?.role !== 'DEALER' && fresh?.role !== 'ADMIN') {
             throw new ForbiddenException('Chỉ tài khoản đối tác hoặc đại lý mới có quyền mở gian hàng.');
           }
+          // Gian hàng trống của chính người này đã được gỡ chủ khi admin giao họ gian hàng khác (StorefrontOwnerService.changeOwner): nhận lại đúng
+          // gian hàng đó (slug = mã giới thiệu của họ), không tạo mới trùng slug và không mất dữ liệu đã thêm vào đó.
+          const released = await tx.storefront.findFirst({ where: { slug: baseSlug, ownerUserId: null }, include: STORE_INCLUDE });
+          if (released) {
+            return tx.storefront.update({
+              where: { id: released.id },
+              data: { ownerUserId: userId, isPartner: fresh.role === 'DEALER' && released.type === 'MERCHANT' ? true : released.isPartner },
+              include: STORE_INCLUDE,
+            });
+          }
           // Subdomain khởi tạo phải trống ở cả ba cột và không trùng mã giới thiệu của người khác. Slug luôn là mã của chính chủ nên giữ
           // nguyên: chỗ đọc ưu tiên slug nên link /s/<mã> luôn về đúng chủ.
           let subdomain = baseSlug;

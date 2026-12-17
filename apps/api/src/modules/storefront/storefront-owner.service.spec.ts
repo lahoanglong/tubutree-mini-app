@@ -7,15 +7,15 @@ import type { NotificationsService } from '../notifications/notifications.servic
 import { ownerBlockedReason, StorefrontOwnerService, type OwnerBlockers } from './storefront-owner.service';
 
 type Store = { id: string; title: string; type: string; isPartner: boolean; ownerUserId: string | null };
-type User = { id: string; fullName: string | null; phone: string | null; role: string; isBlocked: boolean };
+type User = { id: string; fullName: string | null; phone: string | null; role: string; isBlocked: boolean; referralCode: string | null };
 
 const ZERO: OwnerBlockers = { openOrders: 0, consignmentOrders: 0, settlementLines: 0, activeLinks: 0, pendingPayouts: 0, pendingReturns: 0, unreceivedReturns: 0, wastePoint: false };
 
-function setup(over: { store?: Partial<Store> | null; user?: Partial<User> | null; other?: { title: string } | null; blockers?: Partial<OwnerBlockers>; updateError?: unknown } = {}) {
+function setup(over: { store?: Partial<Store> | null; user?: Partial<User> | null; other?: { title: string; slug?: string; isPublished?: boolean; bankAccountNo?: string | null } | null; otherCount?: number; blockers?: Partial<OwnerBlockers>; updateError?: unknown } = {}) {
   const calls: string[] = [];
   const sql: string[] = [];
   const store: Store | undefined = over.store === null ? undefined : { id: 's1', title: 'Chợ Deli', type: 'MERCHANT', isPartner: true, ownerUserId: 'old', ...over.store };
-  const user: User | undefined = over.user === null ? undefined : { id: 'new', fullName: 'Lan', phone: '0900', role: 'DEALER', isBlocked: false, ...over.user };
+  const user: User | undefined = over.user === null ? undefined : { id: 'new', fullName: 'Lan', phone: '0900', role: 'DEALER', isBlocked: false, referralCode: 'REFCODE1', ...over.user };
   const tx = {
     $executeRaw: jest.fn(async (s: TemplateStringsArray, ...v: unknown[]) => {
       sql.push(s.join('?'));
@@ -28,13 +28,19 @@ function setup(over: { store?: Partial<Store> | null; user?: Partial<User> | nul
       return user ? [user] : [];
     }),
     storefront: {
-      findFirst: jest.fn(async () => over.other ?? null),
+      findFirst: jest.fn(async () => (over.other ? { id: 'e1', slug: 'refcode1', isPublished: false, bankName: null, bankAccountNo: null, bankAccountName: null, ...over.other } : null)),
+      findUnique: jest.fn(async () => (over.other ? { id: 'e1', slug: 'refcode1', ownerUserId: 'new', isPublished: false, bankName: null, bankAccountNo: null, bankAccountName: null, ...over.other } : null)),
       update: jest.fn(async (a: unknown) => {
         calls.push('update');
         if (over.updateError) throw over.updateError;
         return a;
       }),
     },
+    product: { count: jest.fn(async () => over.otherCount ?? 0) },
+    storefrontItem: { count: jest.fn(async () => 0) },
+    order: { count: jest.fn(async () => 0) },
+    merchantPayout: { count: jest.fn(async () => 0) },
+    merchantPancakeLink: { count: jest.fn(async () => 0) },
     userAdminEvent: { create: jest.fn(async () => ({})) },
   };
   const prisma = {
@@ -84,11 +90,28 @@ describe('StorefrontOwnerService.changeOwner', () => {
     // CTV đang bật cờ đối tác (isPartner) vẫn là gian hàng CTV: chặn theo LOẠI, không theo cờ.
     await expect(setup({ store: { type: 'CTV', isPartner: true } }).svc.changeOwner('a', 's1', IN)).rejects.toThrow(/loại MERCHANT/);
   });
-  it('một người một gian hàng: đã làm chủ gian hàng khác thì 409 nêu tên gian hàng đó', async () => {
-    const { svc, tx } = setup({ other: { title: 'La Vie' } });
-    await expect(svc.changeOwner('a', 's1', IN)).rejects.toThrow(/La Vie.*một gian hàng/s);
-    await expect(setup({ other: { title: 'La Vie' } }).svc.changeOwner('a', 's1', IN)).rejects.toBeInstanceOf(ConflictException);
-    expect(tx.storefront.update).not.toHaveBeenCalled();
+  describe('M4: người nhận đang có gian hàng khác', () => {
+    it('gian hàng có dữ liệu (sản phẩm): 409 nêu tên gian hàng và việc cần làm, không ghi gì', async () => {
+      const { svc, tx } = setup({ other: { title: 'La Vie' }, otherCount: 2 });
+      await expect(svc.changeOwner('a', 's1', IN)).rejects.toThrow(/"La Vie" đang có dữ liệu.*người khác/s);
+      expect(tx.storefront.update).not.toHaveBeenCalled();
+    });
+    it('gian hàng KHÔNG phải tự tạo (slug khác mã giới thiệu, vd gian hàng khu đã giao) hoặc đã công khai hoặc có tài khoản ngân hàng: không được gỡ', async () => {
+      for (const other of [{ title: 'Chợ Deli', slug: 'cho-deli' }, { title: 'X', isPublished: true }, { title: 'Y', bankAccountNo: '123' }]) {
+        const { svc, tx } = setup({ other });
+        await expect(svc.changeOwner('a', 's1', IN)).rejects.toBeInstanceOf(ConflictException);
+        expect(tx.storefront.update).not.toHaveBeenCalled();
+      }
+    });
+    it('gian hàng trống tự tạo: chỉ GỠ CHỦ (ownerUserId null, không xoá), ghi sổ, rồi giao gian hàng mới trong cùng transaction', async () => {
+      const { svc, tx, sql } = setup({ other: { title: 'Gian hàng của Lan' } });
+      const r = await svc.changeOwner('a', 's1', IN);
+      expect(r.releasedStore).toEqual({ id: 'e1', title: 'Gian hàng của Lan' });
+      expect(tx.storefront.update).toHaveBeenCalledWith({ where: { id: 'e1', ownerUserId: 'new' }, data: { ownerUserId: null } });
+      expect(tx.storefront.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 's1' } }));
+      expect(tx.userAdminEvent.create).toHaveBeenCalledWith({ data: expect.objectContaining({ userId: 'new', kind: 'STOREFRONT_OWNER', reason: 'e1:EMPTY_RELEASED' }) });
+      expect(sql.filter((t) => /^\s*(DELETE)\b/i.test(t))).toEqual([]);
+    });
   });
   it('khoá duy nhất bắn P2002 (hai lệnh lọt qua kiểm) thành 409 dễ hiểu', async () => {
     const p2002 = new Prisma.PrismaClientKnownRequestError('dup', { code: 'P2002', clientVersion: 'x' });
@@ -162,9 +185,9 @@ describe('StorefrontOwnerService.changeOwner', () => {
 });
 
 describe('ownerBlockedReason', () => {
-  it('sạch → null; còn vướng → câu nêu từng khoản', () => {
+  it('sạch → null; còn vướng → câu nêu từng khoản kèm việc admin cần làm tiếp', () => {
     expect(ownerBlockedReason(ZERO)).toBeNull();
-    expect(ownerBlockedReason({ ...ZERO, openOrders: 1, pendingPayouts: 2 })).toMatch(/1 đơn tự giao chưa giao xong; 2 phiếu đối soát chưa tất toán/);
+    expect(ownerBlockedReason({ ...ZERO, openOrders: 1, pendingPayouts: 2 })).toMatch(/1 đơn tự giao chưa giao xong \(chờ đơn giao xong hoặc huỷ đơn\); 2 phiếu đối soát chưa tất toán.*huỷ phiếu/);
     expect(ownerBlockedReason({ ...ZERO, consignmentOrders: 2 })).toMatch(/2 đơn có hàng Tubu giao hộ/);
   });
 });
@@ -179,7 +202,7 @@ describe('StorefrontOwnerService.impact', () => {
     const r = await mk({ id: 's1', title: 'Chợ Deli', bankName: 'VCB', bankAccountNo: '0011223344', bankAccountName: 'CTY', owner: { id: 'old', fullName: 'Hà', phone: '09', role: 'DEALER' } }, { openOrders: 4, pendingPayouts: 1 }).impact('s1');
     expect(r.currentOwner).toEqual({ id: 'old', fullName: 'Hà', phone: '09', role: 'DEALER' });
     expect(r.blockers).toMatchObject({ openOrders: 4, pendingPayouts: 1 });
-    expect(r.blockedReason).toMatch(/4 đơn tự giao chưa giao xong; 1 phiếu đối soát chưa tất toán/);
+    expect(r.blockedReason).toMatch(/4 đơn tự giao chưa giao xong \(chờ đơn giao xong hoặc huỷ đơn\); 1 phiếu đối soát chưa tất toán/);
     expect(r.bank).toEqual({ bankName: 'VCB', accountNoMasked: '••••••3344', accountName: 'CTY' });
   });
   it('chưa có chủ và sạch: blockedReason null, bank null; không tìm thấy → 404', async () => {
