@@ -76,8 +76,8 @@ test.describe('Web khách: chân dính giỏ ở 375px', () => {
     await expect(bar(page).getByText('Giảm giá combo')).toBeHidden();
     const h = await barHeight(page);
     // Thanh dính của web (dùng chung với Thanh toán, trang sản phẩm) có viền trên 1px và đệm 12px (Mini 10px) nên cao hơn Mini.
-    // Trước G2 combo không vào "Tiết kiệm" nên ca này không có dòng đó (≤180); nay có "Tiết kiệm 6.000đ" dưới số tiền: đo được 196px (Mini 185px, cộng viền/đệm của thanh dùng chung).
-    await expect(bar(page).getByTestId('cart-saving')).toHaveText('Tiết kiệm 6.000đ');
+    // Trước G2 combo không vào "Tiết kiệm" nên ca này không có dòng đó (≤180); nay có "Tiết kiệm 6k" dưới số tiền: đo được 196px (Mini 185px, cộng viền/đệm của thanh dùng chung).
+    await expect(bar(page).getByTestId('cart-saving')).toHaveText('Tiết kiệm 6k');
     expect(h, `chân dính cao ${h}px`).toBeLessThanOrEqual(200);
     const total = (await page.getByTestId('cart-total-value').boundingBox())!;
     const pay = (await payButton(page).boundingBox())!;
