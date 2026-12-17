@@ -10,6 +10,7 @@ import { hoistRepeatedStringsPlugin } from './src/build-hoist-strings';
 import { unaliasModuleNamesPlugin } from './src/build-import-names';
 import { preloadTrim } from './src/build-preload-trim';
 import { shortChunkNamesPlugin } from './src/build-short-chunk-names';
+import { stripTestIdsPlugin } from './src/build-strip-testids';
 import { vendorShimsPlugin } from './src/build-vendor-shims';
 import { pruneUnusedZauiCssPlugin } from './src/build-zaui-prune';
 
@@ -63,6 +64,7 @@ export default defineConfig(({ command, mode }) => {
       pruneUnusedZauiCssPlugin(),
       vendorShimsPlugin(),
       dropDemoStoryPresetsPlugin(),
+      stripTestIdsPlugin(fileURLToPath(new URL('../..', import.meta.url))),
       trim.plugin,
       apiPreconnect(env.VITE_API_BASE_URL),
       hoistRepeatedStringsPlugin(),
