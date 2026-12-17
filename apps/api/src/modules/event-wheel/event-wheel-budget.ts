@@ -3,6 +3,12 @@ import { hasPointsBudget, parseEventConfig } from './event-wheel.rules';
 
 type Db = Pick<Prisma.TransactionClient, 'seasonalEventSpin'>;
 
+/**
+ * Số lần ghi điểm chạy cùng lúc mà ta chấp nhận khi KHÔNG giữ khoá ngân sách. Hồ kết nối mỗi tiến trình API là 20 nên con số này
+ * dư rất nhiều; còn phần trần cách xa hơn MARGIN lần giải điểm lớn nhất thì không thể bị vượt dù mọi lần ghi cùng chen vào.
+ */
+export const CONCURRENT_GRANTS_MARGIN = 200;
+
 /** Điểm Xanh sự kiện đã phát (vòng quay và rương), cả sự kiện hoặc riêng một khách. Nguồn sự thật là bảng lượt quay. */
 export async function pointsGranted(db: Db, eventId: string, userId?: string): Promise<number> {
   const agg = await db.seasonalEventSpin.aggregate({
@@ -46,11 +52,36 @@ export async function pointsBudgetView(
   };
 }
 
+/** Phần điểm còn phát được cho một khách: nhỏ hơn của (trần tổng − đã phát) và (trần khách − khách đã nhận). null = chưa đặt đủ trần. */
+export async function pointsRoom(
+  db: Db & Partial<Pick<Prisma.TransactionClient, 'seasonalEvent'>>,
+  event: { id: string; configJson: unknown },
+  userId: string,
+  fresh = false,
+): Promise<{ room: number; roomTotal: number } | null> {
+  let configJson = event.configJson;
+  if (fresh && db.seasonalEvent) {
+    const row = await db.seasonalEvent.findUnique({ where: { id: event.id }, select: { configJson: true } });
+    if (row) configJson = row.configJson;
+  }
+  const cfg = parseEventConfig(configJson);
+  if (!hasPointsBudget(cfg)) return null;
+  const [usedTotal, usedUser] = await Promise.all([
+    pointsGranted(db, event.id),
+    pointsGranted(db, event.id, userId),
+  ]);
+  const roomTotal = Math.max(0, cfg.pointsTotalCap! - usedTotal);
+  return { room: Math.max(0, Math.min(roomTotal, cfg.pointsPerUserCap! - usedUser)), roomTotal };
+}
+
 /**
  * Bỏ các ô Điểm Xanh vượt phần còn lại của hai trần (tổng sự kiện và mỗi khách); trọng số của ô còn lại tự chia lại vì `pickWeighted` chia theo tổng.
  * Ô điểm nhỏ vẫn vừa phần còn lại thì giữ, nên không bao giờ phát quá trần. Chạm trần mà vòng chỉ còn "Thêm 1 lượt" thì coi như hết quà:
- * nếu không, khách quay mãi một vòng không tốn lượt nào.
- * Gọi trong transaction đã giữ khoá người dùng; khoá ngân sách sự kiện lấy ở đây (sau khoá người dùng, đúng thứ tự mọi đường khác).
+ * nếu không, khách quay mãi một vòng không tốn lượt nào. Sự kiện chưa đặt đủ trần thì không phát điểm và không phát "Thêm 1 lượt".
+ *
+ * Gọi trong transaction đã giữ khoá người dùng (trần mỗi khách được khoá theo đó). Trần tổng cần khoá ngân sách sự kiện, lấy sau khoá người
+ * dùng và trước mọi khoá dòng giải (thứ tự chung của mọi đường): chỉ lấy khi phần trần còn lại sát tới mức vài lần ghi chen nhau có thể vượt;
+ * còn rộng thì bỏ qua để mọi lượt quay không xếp hàng trên một khoá. Trần đọc lại từ DB ngay sau khoá, không dùng bản sự kiện đã nạp trước transaction.
  */
 export async function capPointsPool(
   tx: Prisma.TransactionClient,
@@ -59,15 +90,19 @@ export async function capPointsPool(
   userId: string,
   pool: SeasonalEventPrize[],
 ): Promise<SeasonalEventPrize[]> {
+  if (!hasPointsBudget(parseEventConfig(event.configJson))) {
+    return pool.filter((p) => p.type !== 'POINTS' && p.type !== 'EXTRA_SPIN');
+  }
   if (!pool.some((p) => p.type === 'POINTS')) return pool;
-  const cfg = parseEventConfig(event.configJson);
-  if (!hasPointsBudget(cfg)) return pool.filter((p) => p.type !== 'POINTS' && p.type !== 'EXTRA_SPIN');
-  await lock(`event-wheel:points-budget:${event.id}`);
-  const [usedTotal, usedUser] = await Promise.all([
-    pointsGranted(tx, event.id),
-    pointsGranted(tx, event.id, userId),
-  ]);
-  const room = Math.max(0, Math.min(cfg.pointsTotalCap! - usedTotal, cfg.pointsPerUserCap! - usedUser));
+  const biggest = Math.max(...pool.filter((p) => p.type === 'POINTS').map((p) => p.pointsAmount ?? 0));
+  let r = await pointsRoom(tx, event, userId, true);
+  if (!r) return pool.filter((p) => p.type !== 'POINTS' && p.type !== 'EXTRA_SPIN');
+  if (r.roomTotal < CONCURRENT_GRANTS_MARGIN * biggest) {
+    await lock(`event-wheel:points-budget:${event.id}`);
+    r = await pointsRoom(tx, event, userId, true);
+    if (!r) return pool.filter((p) => p.type !== 'POINTS' && p.type !== 'EXTRA_SPIN');
+  }
+  const room = r.room;
   const kept = pool.filter((p) => p.type !== 'POINTS' || (p.pointsAmount ?? 0) <= room);
   if (kept.length === pool.length) return pool;
   return kept.every((p) => p.type === 'EXTRA_SPIN') ? [] : kept;

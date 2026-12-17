@@ -46,7 +46,7 @@ import {
   wheelResultLine,
 } from './event-wheel-view';
 import { MISSION_REVOKED, qualifiedOrderWhere } from './event-wheel-tickets';
-import { capPointsPool } from './event-wheel-budget';
+import { capPointsPool, pointsRoom } from './event-wheel-budget';
 import { expireLapsedGiftClaims } from './event-wheel-gift';
 
 type Tx = Prisma.TransactionClient;
@@ -242,8 +242,14 @@ export class EventWheelService {
 
   private async stateOf(event: EventRow, userId: string | null) {
     const cfg = parseEventConfig(event.configJson);
+    // Ô điểm vượt phần trần còn lại của khách này không còn trúng được: không vẽ trên vòng và không liệt kê trong rương (khách chưa đăng nhập thấy đủ).
+    const room = userId ? (await pointsRoom(this.prisma, event, userId))?.room : undefined;
+    const fits = (p: SeasonalEventPrize) =>
+      p.type !== 'POINTS' || room === undefined || (p.pointsAmount ?? 0) <= room;
     const chestLabels = (at: number) =>
-      event.prizes.filter((p) => p.isMilestoneReward && p.milestoneAt === at).map((p) => p.label);
+      event.prizes
+        .filter((p) => p.isMilestoneReward && p.milestoneAt === at && fits(p))
+        .map((p) => p.label);
     const chest = (at: number, i: number) => ({
       at,
       name: chestName(i, cfg.milestones.length),
@@ -268,9 +274,12 @@ export class EventWheelService {
         open: this.isOpen(event),
       },
       prizes: presentPrizes(
-        event.prizes
-          .filter((p) => !p.isMilestoneReward && p.weight > 0)
-          .map((p) => ({ id: p.id, label: p.label, type: p.type })),
+        (() => {
+          const wheel = event.prizes.filter((p) => !p.isMilestoneReward && p.weight > 0);
+          // Hết sạch ô thì vẫn vẽ vòng đủ ô, để màn không trống; lượt quay sẽ báo hết quà.
+          const shown = wheel.filter(fits);
+          return (shown.length > 0 ? shown : wheel).map((p) => ({ id: p.id, label: p.label, type: p.type }));
+        })(),
         colors,
       ),
     };
@@ -455,8 +464,9 @@ export class EventWheelService {
         pool = pool.filter((p) => p.type !== 'PHYSICAL_GIFT');
       }
       pool = await this.withinGiftStock(tx, pool);
-      await expireLapsedGiftClaims(tx, event.id);
+      // Khoá ngân sách trước mọi khoá dòng giải (kể cả dòng giải mà expireLapsedGiftClaims trả suất): cùng thứ tự với đường quay còn lại.
       pool = await capPointsPool(tx, (k) => lockKey(tx, k), event, userId, pool);
+      await expireLapsedGiftClaims(tx, event.id);
       const prize = await this.reservePrize(tx, pool);
       if (!prize) throw new ConflictException(M.soldOut);
       await tx.seasonalEventTicketLedger.create({
@@ -609,6 +619,8 @@ export class EventWheelService {
         WHERE "id" = ${prize.id} AND "isActive" = true AND ("totalQuota" IS NULL OR "claimedCount" < "totalQuota")`;
       if (won === 1) return prize;
       pool = pool.filter((p) => p.id !== prize.id);
+      // Còn lại toàn "Thêm 1 lượt" (ô điểm/quà vừa hết suất): quay mãi không tốn lượt nào, coi như hết quà.
+      if (pool.length > 0 && pool.every((p) => p.type === 'EXTRA_SPIN')) return null;
       if (prize.type === 'PHYSICAL_GIFT') {
         const safe = pool.filter((p) => p.type === 'VOUCHER' || p.type === 'POINTS');
         if (safe.length > 0) pool = safe;

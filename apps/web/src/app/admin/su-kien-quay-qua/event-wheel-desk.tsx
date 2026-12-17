@@ -234,8 +234,8 @@ export function EventWheelDesk() {
               <Field label="Miễn phí giao từ (đồng)"><input name="freeshipThresholdVnd" type="number" min={0} defaultValue={detail.freeshipThresholdVnd} className={input} /></Field>
               <Field label="Giữ quà trong túi (ngày)"><input name="giftClaimExpireDays" type="number" min={1} defaultValue={detail.giftClaimExpireDays} className={input} /></Field>
               <Field label="Quà hiện vật tối đa / SĐT"><input name="maxPhysicalGiftsPerUser" type="number" min={0} defaultValue={detail.maxPhysicalGiftsPerUser} className={input} /></Field>
-              <Field label="Trần tổng Điểm Xanh của sự kiện (bắt buộc để bật)"><input name="pointsTotalCap" type="number" min={1} defaultValue={detail.configJson.pointsTotalCap ?? ''} className={input} /></Field>
-              <Field label="Trần Điểm Xanh mỗi khách (bắt buộc để bật)"><input name="pointsPerUserCap" type="number" min={1} defaultValue={detail.configJson.pointsPerUserCap ?? ''} className={input} /></Field>
+              <Field label="Trần tổng Điểm Xanh của sự kiện (bắt buộc để bật; để trống = giữ trần đang lưu)"><input name="pointsTotalCap" type="number" min={1} defaultValue={detail.configJson.pointsTotalCap ?? ''} className={input} /></Field>
+              <Field label="Trần Điểm Xanh mỗi khách (bắt buộc để bật; để trống = giữ trần đang lưu)"><input name="pointsPerUserCap" type="number" min={1} defaultValue={detail.configJson.pointsPerUserCap ?? ''} className={input} /></Field>
               <Field label="Mốc rương (số lượt)"><input name="milestones" defaultValue={(detail.configJson.milestones ?? [3, 5]).join(', ')} className={input} /></Field>
             </div>
             <p className="text-sm" data-testid="points-budget">
@@ -243,6 +243,18 @@ export function EventWheelDesk() {
                 ? 'Chưa đặt trần Điểm Xanh: chưa bật được sự kiện.'
                 : `Điểm Xanh đã phát ${detail.budget.usedTotal.toLocaleString('vi-VN')} / ${detail.budget.totalCap.toLocaleString('vi-VN')}, còn ${(detail.budget.remainingTotal ?? 0).toLocaleString('vi-VN')}. Khách nhận nhiều nhất ${detail.budget.topUserUsed.toLocaleString('vi-VN')} / ${detail.budget.perUserCap.toLocaleString('vi-VN')}. Chạm trần thì ô điểm tự bị bỏ khỏi vòng.`}
             </p>
+            {(() => {
+              const cap = detail.configJson.pointsPerUserCap;
+              if (!cap) return null;
+              const points = detail.prizes.filter((p) => p.type === 'POINTS' && p.isActive);
+              const chests = points.filter((p) => p.isMilestoneReward).reduce((n, p) => n + (p.pointsAmount ?? 0), 0);
+              const wheelMax = Math.max(0, ...points.filter((p) => !p.isMilestoneReward).map((p) => p.pointsAmount ?? 0));
+              return chests + wheelMax > cap ? (
+                <p className="text-sm font-semibold text-red-700" data-testid="points-budget-warning">
+                  Trần mỗi khách ({cap.toLocaleString('vi-VN')}) thấp hơn các rương cộng giải điểm lớn nhất ({(chests + wheelMax).toLocaleString('vi-VN')}): khách quay đủ lượt có thể không mở được rương. Nâng trần hoặc hạ điểm rương.
+                </p>
+              ) : null;
+            })()}
             <Field label="Ảnh banner (https)"><input name="bannerImage" maxLength={500} defaultValue={detail.bannerImage ?? ''} className={input} /></Field>
             <Field label="Thể lệ (mỗi dòng một ý)"><textarea name="rules" rows={5} defaultValue={(detail.configJson.rules ?? []).join('\n')} className={`${input} py-2`} /></Field>
             <label className="flex min-h-[44px] items-center gap-2 text-sm font-semibold">
