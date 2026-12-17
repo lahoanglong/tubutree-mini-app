@@ -79,6 +79,7 @@ interface Stats {
   attachRate: number | null;
 }
 
+const nf = (n: number) => new Intl.NumberFormat('vi-VN').format(n);
 const input = 'min-h-[44px] w-full rounded-lg border border-stone-300 bg-white px-3 text-sm';
 const btn = 'min-h-[44px] rounded-lg bg-forest-700 px-4 text-sm font-semibold text-white disabled:opacity-50';
 const btn2 = 'min-h-[44px] rounded-lg border border-stone-300 bg-white px-4 text-sm font-semibold disabled:opacity-50';
@@ -241,7 +242,7 @@ export function EventWheelDesk() {
             <p className="text-sm" data-testid="points-budget">
               {detail.budget?.totalCap == null || detail.budget.perUserCap == null
                 ? 'Chưa đặt trần Điểm Xanh: chưa bật được sự kiện.'
-                : `Điểm Xanh đã phát ${detail.budget.usedTotal.toLocaleString('vi-VN')} / ${detail.budget.totalCap.toLocaleString('vi-VN')}, còn ${(detail.budget.remainingTotal ?? 0).toLocaleString('vi-VN')}. Khách nhận nhiều nhất ${detail.budget.topUserUsed.toLocaleString('vi-VN')} / ${detail.budget.perUserCap.toLocaleString('vi-VN')}. Chạm trần thì ô điểm tự bị bỏ khỏi vòng.`}
+                : `Điểm Xanh đã phát ${nf(detail.budget.usedTotal)} / ${nf(detail.budget.totalCap)}, còn ${nf(detail.budget.remainingTotal ?? 0)}. Khách nhận nhiều nhất ${nf(detail.budget.topUserUsed)} / ${nf(detail.budget.perUserCap)}. Chạm trần thì ô điểm tự bị bỏ khỏi vòng.`}
             </p>
             {(() => {
               const cap = detail.configJson.pointsPerUserCap;
@@ -251,7 +252,7 @@ export function EventWheelDesk() {
               const wheelMax = Math.max(0, ...points.filter((p) => !p.isMilestoneReward).map((p) => p.pointsAmount ?? 0));
               return chests + wheelMax > cap ? (
                 <p className="text-sm font-semibold text-red-700" data-testid="points-budget-warning">
-                  Trần mỗi khách ({cap.toLocaleString('vi-VN')}) thấp hơn các rương cộng giải điểm lớn nhất ({(chests + wheelMax).toLocaleString('vi-VN')}): khách quay đủ lượt có thể không mở được rương. Nâng trần hoặc hạ điểm rương.
+                  Trần mỗi khách ({nf(cap)}) thấp hơn các rương cộng giải điểm lớn nhất ({nf(chests + wheelMax)}): khách quay đủ lượt có thể không mở được rương. Nâng trần hoặc hạ điểm rương.
                 </p>
               ) : null;
             })()}
