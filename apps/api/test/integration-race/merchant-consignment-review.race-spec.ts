@@ -66,7 +66,7 @@ describe('Đối soát Tubu giao hộ — các chốt sau review (real Postgres)
     const owner = await createUser(prisma, { role: 'DEALER' });
     const tag = randCode(8).toLowerCase();
     const store = await prisma.storefront.create({
-      data: { type: 'MERCHANT', slug: `itcr-${tag}`, title: `Gian hàng ${tag}`, ownerUserId: owner.id, ...terms },
+      data: { bankName: 'VCB', bankAccountNo: '7700112233', bankAccountName: 'GIAN HANG IT', type: 'MERCHANT', slug: `itcr-${tag}`, title: `Gian hàng ${tag}`, ownerUserId: owner.id, ...terms },
     });
     const product = await prisma.product.create({
       data: {

@@ -152,7 +152,7 @@ import {
 } from './checkout-split';
 import { PARTNER_POINTS_NOTE } from '../cart/partner-goods';
 import { DEFAULT_MERCHANT_COMMISSION_PCT, DEFAULT_MERCHANT_SHIPPING_FEE } from '../merchant/merchant-config';
-import { isPartnerStore } from '../merchant/partner-store';
+import { isPartnerStore, merchantOrderRecipient } from '../merchant/partner-store';
 import { forBuyer } from '../orders/buyer-order-fields';
 import { totalChangedError, totalChangedMessage } from './total-changed';
 import { WALLET_SHORT_MESSAGE, walletNegativeMessage } from './wallet-notice';
@@ -1088,7 +1088,8 @@ export class CheckoutService {
       const shipment = computed.shipments[i]!;
       if (shipment.fulfiller.kind === 'MERCHANT') {
         // Đơn đối tác tự giao không đi Pancake: báo chủ gian hàng vào xử lý ở /merchant.
-        const ownerId = shipment.fulfiller.ownerUserId;
+        // Chủ đọc lại SAU khi ghi đơn: admin đổi chủ được lúc gian hàng chưa có đơn, nên chủ lúc tính giá có thể đã cũ.
+        const ownerId = await merchantOrderRecipient(this.prisma, shipment.fulfiller.storefrontId, shipment.fulfiller.ownerUserId);
         if (ownerId) {
           try {
             await this.notifications.notify(ownerId, 'MERCHANT_ORDER_NEW', {

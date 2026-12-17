@@ -19,7 +19,7 @@ const ROW = {
   itemCount: 12, publicVisible: false, hiddenReason: null,
 };
 const DETAIL = { ...ROW, headerNote: 'Thực phẩm tươi giao trong ngày', avatarUrl: null, coverUrl: null, subdomain: null, collections: [] };
-const CLEAN = { openOrders: 0, returning: 0, unsettledSales: 0, unsettledReversals: 0, consignmentPending: 0, pendingPayouts: 0, liveOrders: 0, payouts: 0 };
+const CLEAN = { openOrders: 0, consignmentOrders: 0, settlementLines: 0, activeLinks: 0, pendingPayouts: 0, pendingReturns: 0, unreceivedReturns: 0, wastePoint: false };
 const IMPACT = { storefrontId: 'sf1', title: ROW.title, currentOwner: OWNER, blockers: CLEAN, blockedReason: null as string | null, bank: { bankName: 'VCB', accountNoMasked: '••••••3344', accountName: 'CTY CHO DELI' } };
 const NEW_OWNER = { id: 'new', fullName: 'Lan Phương', phone: '0911222333', role: 'DEALER' };
 
@@ -40,10 +40,6 @@ const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.
 
 for (const width of [375, 1280] as const) {
   test.describe(`admin: giao gian hàng cho người khác ${width}px`, () => {
-    test.beforeEach(({}, testInfo) => {
-      test.skip(testInfo.project.name !== 'Web Customer Mobile', 'Một project đủ: khổ do spec tự đặt');
-    });
-
     test('chọn người, hộp xác nhận nêu đủ tên và tài khoản nhận tiền; xác nhận gửi đúng chủ cũ đã thấy', async ({ page, api }) => {
       mockAdmin(api);
       await page.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
@@ -65,7 +61,7 @@ for (const width of [375, 1280] as const) {
       await expect(box).toContainText('Lan Phương');
       await expect(box).toContainText('không còn đơn hay phiếu đối soát nào dở');
       await expect(box).toContainText('VCB ••••••3344 (CTY CHO DELI)');
-      await expect(box).toContainText('Người mới sửa được tài khoản này');
+      await expect(box).toContainText('sẽ bị XOÁ khi đổi chủ');
       expect(await noOverflow(page)).toBe(true);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/owner-confirm-${width}.png` });
 
@@ -76,7 +72,7 @@ for (const width of [375, 1280] as const) {
     });
 
     test('còn đơn và phiếu dở: không mở hộp xác nhận, nêu đúng lý do, không gửi lệnh đổi chủ', async ({ page, api }) => {
-      mockAdmin(api, { ...IMPACT, blockers: { ...CLEAN, openOrders: 3, liveOrders: 3, pendingPayouts: 1, payouts: 1 }, blockedReason: BLOCKED });
+      mockAdmin(api, { ...IMPACT, blockers: { ...CLEAN, openOrders: 3, pendingPayouts: 1 }, blockedReason: BLOCKED });
       await page.addInitScript(() => window.localStorage.setItem('tubu_web_session', '1'));
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/admin?tab=storefronts');

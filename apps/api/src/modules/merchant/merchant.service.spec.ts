@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { MERCHANT_SELF_SHIP_USE_FULFIL_TAB, MerchantService } from './merchant.service';
 import { ImageRegistryStale } from '../catalog/image-registry-stale';
@@ -244,6 +245,21 @@ describe('MerchantService', () => {
       });
       const svc = new MerchantService(prisma, orderStatus);
       await expect(svc.updateStore('u1', { subdomain: 'organic-tea' })).rejects.toThrow(BadRequestException);
+    });
+
+    it('chủ cũ bấm Lưu đúng lúc admin đổi chủ: ghi kèm điều kiện vẫn là chủ, chủ đã đổi thì 409 và không ghi gì vào gian hàng của chủ mới', async () => {
+      const store = { id: 's1', ownerUserId: 'u1', collections: [], subdomain: null, customDomain: null, title: 'Đại lý' };
+      const update = jest.fn().mockImplementation(({ where }: { where: { ownerUserId?: string } }) => {
+        if (where.ownerUserId !== undefined && where.ownerUserId !== 'u-new') throw new Prisma.PrismaClientKnownRequestError('x', { code: 'P2025', clientVersion: 'x' });
+        return { id: 's1' };
+      });
+      const prisma = makePrisma({
+        user: { findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'u1', role: 'DEALER' }) },
+        storefront: { findFirst: jest.fn().mockResolvedValue(store), update, findUnique: jest.fn().mockResolvedValue({ ownerUserId: 'u-new' }) },
+      });
+      const svc = new MerchantService(prisma, orderStatus);
+      await expect(svc.updateStore('u1', { bankAccountNo: '123456789' } as never)).rejects.toMatchObject({ status: 409 });
+      expect(update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 's1', ownerUserId: 'u1' } }));
     });
 
     it('lưu lại đúng subdomain đang có (cổng luôn gửi kèm): không kiểm từ khoá hay trùng, không ghi lại, vẫn lưu được trường khác', async () => {

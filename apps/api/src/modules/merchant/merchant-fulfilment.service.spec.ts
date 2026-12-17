@@ -367,6 +367,26 @@ describe('MerchantFulfilmentService — phiếu đối soát', () => {
     await expect(svc.createPayout('admin-1', 'sf-a')).rejects.toThrow(ConflictException);
   });
 
+  it('lập phiếu chuyển tiền cho gian hàng khi chưa có tài khoản ngân hàng (vừa đổi chủ xoá tài khoản): 400, không tạo phiếu', async () => {
+    for (const bank of [{}, { bankName: 'VCB', bankAccountNo: null, bankAccountName: 'A' }, { bankName: 'VCB', bankAccountNo: '  ', bankAccountName: 'A' }]) {
+      const { svc, prisma } = build();
+      prisma.storefront.findUnique.mockResolvedValue({ ...STORE, bankName: null, bankAccountNo: null, bankAccountName: null, ...bank });
+      prisma.order.findMany.mockResolvedValueOnce([delivered]).mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+      await expect(svc.createPayout('admin-1', 'sf-a')).rejects.toThrow(/chưa có tài khoản ngân hàng nhận tiền/);
+      expect(prisma.merchantPayout.create).not.toHaveBeenCalled();
+    }
+  });
+
+  it('tài khoản nhận đọc lại TRONG transaction sau khoá phiếu: đổi chủ xoá tài khoản giữa lúc đọc gian hàng và lúc lập phiếu thì phiếu bị chặn, không chụp số cũ', async () => {
+    const { svc, prisma } = build();
+    prisma.storefront.findUnique
+      .mockResolvedValueOnce({ ...STORE, bankName: 'VCB', bankAccountNo: '1', bankAccountName: 'A' }) // đọc ngoài transaction (số cũ)
+      .mockResolvedValueOnce({ bankName: null, bankAccountNo: null, bankAccountName: null }); // đọc trong transaction (đã bị xoá)
+    prisma.order.findMany.mockResolvedValueOnce([delivered]).mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    await expect(svc.createPayout('admin-1', 'sf-a')).rejects.toThrow(/chưa có tài khoản ngân hàng nhận tiền/);
+    expect(prisma.merchantPayout.create).not.toHaveBeenCalled();
+  });
+
   describe('thông báo lập phiếu (R4-PARTNER-5)', () => {
     function created(amount: number, lines: { orderId: string }[]) {
       const b = build();
@@ -902,7 +922,7 @@ describe('Q8: hàng "Tubu giao hộ" vào bảng kê theo từng dòng hàng', (
     b.prisma.orderItem.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce(items('o1'));
     b.prisma.storefront.findUnique
       .mockResolvedValueOnce({ ...STORE, bankName: 'VCB', bankAccountNo: '1', bankAccountName: 'A' })
-      .mockResolvedValue({ commissionPct: new Prisma.Decimal('0.1'), consignmentFeePct: new Prisma.Decimal('0.02'), consignmentFeeFixed: 3_400 });
+      .mockResolvedValue({ commissionPct: new Prisma.Decimal('0.1'), consignmentFeePct: new Prisma.Decimal('0.02'), consignmentFeeFixed: 3_400, bankName: 'VCB', bankAccountNo: '1', bankAccountName: 'A' });
     b.prisma.merchantPayout.create.mockResolvedValue({ id: 'p1', amount: 86_360, lines: [{}] });
     return b;
   }
@@ -1180,13 +1200,13 @@ describe('maskPayoutBankInfo — chủ mới không thấy đủ số tài kho�
   const { maskPayoutBankInfo } = jest.requireActual('./merchant-fulfilment.service') as typeof import('./merchant-fulfilment.service');
   const p = (accountNo: unknown) => ({ id: 'p1', bankInfo: { bankName: 'VCB', accountNo, accountName: 'A' } });
   it('số trên phiếu khác số hiện tại của gian hàng: che, chỉ còn 4 số cuối', () => {
-    expect(maskPayoutBankInfo(p('0011223344'), '9988776655').bankInfo).toEqual({ bankName: 'VCB', accountNo: '••••••3344', accountName: 'A' });
+    expect(maskPayoutBankInfo(p('0011223344'), '9988776655').bankInfo).toEqual({ bankName: null, accountNo: '••••••3344', accountName: null });
   });
   it('trùng số hiện tại: giữ nguyên (tài khoản của chính gian hàng)', () => {
     expect(maskPayoutBankInfo(p('0011223344'), '0011223344').bankInfo).toEqual({ bankName: 'VCB', accountNo: '0011223344', accountName: 'A' });
   });
   it('gian hàng chưa có số hiện tại (đã gỡ): che hết phiếu có số; phiếu không có số hay không có bankInfo: giữ nguyên', () => {
-    expect(maskPayoutBankInfo(p('0011223344'), null).bankInfo).toMatchObject({ accountNo: '••••••3344' });
+    expect(maskPayoutBankInfo(p('0011223344'), null).bankInfo).toEqual({ bankName: null, accountNo: '••••••3344', accountName: null });
     expect(maskPayoutBankInfo(p('123'), 'x').bankInfo).toMatchObject({ accountNo: '••••' });
     expect(maskPayoutBankInfo(p(null), 'x').bankInfo).toEqual({ bankName: 'VCB', accountNo: null, accountName: 'A' });
     expect(maskPayoutBankInfo({ id: 'p2' } as { id: string; bankInfo?: unknown }, 'x')).toEqual({ id: 'p2' });

@@ -103,13 +103,13 @@ export interface StorefrontOwnerImpact {
   /** Các khoản còn dính tiền/đơn của gian hàng. */
   blockers: {
     openOrders: number;
-    returning: number;
-    unsettledSales: number;
-    unsettledReversals: number;
-    consignmentPending: number;
+    consignmentOrders: number;
+    settlementLines: number;
+    activeLinks: number;
     pendingPayouts: number;
-    liveOrders: number;
-    payouts: number;
+    pendingReturns: number;
+    unreceivedReturns: number;
+    wastePoint: boolean;
   };
   /** Lý do chưa giao được (null = giao được). Cùng câu mà máy chủ trả khi từ chối. */
   blockedReason: string | null;

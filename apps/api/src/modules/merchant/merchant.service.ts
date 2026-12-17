@@ -29,7 +29,7 @@ import {
   type MerchantPancakeCheck,
 } from './merchant-pancake-link';
 import { DEFAULT_IDENTIFIER_COOLDOWN_DAYS } from './merchant-config';
-import { isPartnerStore, lockStoreOwner, storeHasPayouts } from './partner-store';
+import { isPartnerStore, lockStoreOwner, storeHasPayouts, throwIfOwnerChanged } from './partner-store';
 import { recordUserAdminEvent } from '../../common/user-admin-events';
 import { isLockBusy, LOCK_BUSY_MESSAGE, throwIfLockBusy } from '../../common/lock-busy';
 import { DEFAULT_STOREFRONT_SUBDOMAIN_ENABLED, isStorefrontSubdomainEnabled, MAX_ITEMS_PER_COLLECTION, withSubdomainFlag } from '../storefront/storefront-config';
@@ -541,7 +541,7 @@ export class MerchantService {
     ];
     if (identifiersToCheck.length > 0) {
       const newTitleLocked = typeof updateData.title === 'string' ? updateData.title : null;
-      const whereLocked = { id: store.id, ...(dto.isPublished ? PUBLISH_WHERE_NOT_TAKEN_DOWN : {}) };
+      const whereLocked = { id: store.id, ownerUserId: userId, ...(dto.isPublished ? PUBLISH_WHERE_NOT_TAKEN_DOWN : {}) };
       try {
         return await this.prisma.$transaction(async (tx) => {
           for (const value of identifiersToCheck) {
@@ -555,6 +555,7 @@ export class MerchantService {
           return updated;
         }).then(written);
       } catch (err) {
+        await throwIfOwnerChanged(this.prisma, err, store.id, userId);
         if (dto.isPublished && isLostToTakeDown(err)) throw takenDownError(null);
         throw err;
       }
@@ -562,7 +563,7 @@ export class MerchantService {
     await recordReleasedIdentifiers(this.prisma, store.id, releasedPrevious, releasedNext);
 
     const newTitle = typeof updateData.title === 'string' ? updateData.title : null;
-    const where = { id: store.id, ...(dto.isPublished ? PUBLISH_WHERE_NOT_TAKEN_DOWN : {}) };
+    const where = { id: store.id, ownerUserId: userId, ...(dto.isPublished ? PUBLISH_WHERE_NOT_TAKEN_DOWN : {}) };
     try {
       if (!newTitle || newTitle === store.title) {
         return written(await this.prisma.storefront.update({ where, data: updateData }));
@@ -574,6 +575,7 @@ export class MerchantService {
       ]);
       return written(updated);
     } catch (err) {
+      await throwIfOwnerChanged(this.prisma, err, store.id, userId);
       if (dto.isPublished && isLostToTakeDown(err)) throw takenDownError(null);
       throw err;
     }

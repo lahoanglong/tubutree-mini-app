@@ -13,6 +13,7 @@ import { MerchantFulfilmentService } from '../../src/modules/merchant/merchant-f
 import { FlashSaleService } from '../../src/modules/flash-sale/flash-sale.service';
 import { CouponsService } from '../../src/modules/coupons/coupons.service';
 import { StorefrontOwnerService } from '../../src/modules/storefront/storefront-owner.service';
+import { merchantOrderRecipient, throwIfOwnerChanged } from '../../src/modules/merchant/partner-store';
 import { createOrder, createUser, randCode, setConfig, warmPool } from './helpers';
 
 const DAY = 86_400_000;
@@ -91,6 +92,52 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
     expect(ev.every((e) => e.actorId === admin.id && e.fromValue === oldOwner.id && e.toValue === next.id)).toBe(true);
     expect(notify).toHaveBeenCalledWith(next.id, 'STOREFRONT_OWNER_ASSIGNED', { store: s.title });
     expect(notify).toHaveBeenCalledWith(oldOwner.id, 'STOREFRONT_OWNER_REMOVED', { store: s.title });
+  });
+
+  it('ĐỔI chủ sang người thật khi chủ hiện tại là Đại lý KHÔNG có SĐT, không Zalo, gian hàng chưa có đơn, bảng kê, phiếu, tài khoản ngân hàng: đi thẳng, không có gì để chuyển hướng', async () => {
+    const admin = await user('ADMIN');
+    const placeholder = await user('DEALER', { phone: null, zaloId: null });
+    const real = await user('DEALER', { phone: `09${Math.floor(10_000_000 + Math.random() * 89_999_999)}`, phoneVerifiedAt: new Date() });
+    const s = await store(placeholder.id);
+    expect(await owners.impact(s.id)).toMatchObject({
+      blockedReason: null,
+      bank: null,
+      blockers: { openOrders: 0, consignmentOrders: 0, settlementLines: 0, activeLinks: 0, pendingPayouts: 0, pendingReturns: 0, unreceivedReturns: 0, wastePoint: false },
+    });
+    const r = await owners.changeOwner(admin.id, s.id, input(real.id, placeholder.id));
+    expect(r.owner.id).toBe(real.id);
+    expect(await ownerOf(s.id)).toBe(real.id);
+    const row = await prisma.storefront.findUniqueOrThrow({ where: { id: s.id }, select: { bankName: true, bankAccountNo: true, bankAccountName: true } });
+    expect(row).toEqual({ bankName: null, bankAccountNo: null, bankAccountName: null });
+    expect(notify).toHaveBeenCalledWith(real.id, 'STOREFRONT_OWNER_ASSIGNED', { store: s.title });
+    expect(notify).toHaveBeenCalledWith(placeholder.id, 'STOREFRONT_OWNER_REMOVED', { store: s.title });
+  });
+
+  it('THÔNG BÁO ĐƠN MỚI: chủ đọc lúc tính giá đã cũ vì admin đổi chủ trước khi đơn ghi → người nhận là chủ HIỆN TẠI; mất chủ thì không báo ai', async () => {
+    const admin = await user('ADMIN');
+    const oldOwner = await user();
+    const next = await user();
+    const s = await store(oldOwner.id);
+    const quoted = oldOwner.id; // chủ trên giỏ lúc tính giá
+    await owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id));
+    expect(await merchantOrderRecipient(prisma, s.id, quoted)).toBe(next.id);
+    // Đua: đổi chủ và đọc người nhận cùng lúc không bao giờ trả chủ đã bị thay quá hai lần đổi.
+    const third = await user();
+    const [res, recipient] = await Promise.all([settled([owners.changeOwner(admin.id, s.id, input(third.id, next.id))]), merchantOrderRecipient(prisma, s.id, quoted)]);
+    expect([next.id, third.id]).toContain(recipient);
+    expect(res).toHaveLength(1);
+    expect(await merchantOrderRecipient(prisma, s.id, quoted)).toBe(await ownerOf(s.id));
+    await prisma.storefront.update({ where: { id: s.id }, data: { ownerUserId: null } });
+    expect(await merchantOrderRecipient(prisma, s.id, quoted)).toBeNull();
+  });
+
+  it('lần gán đầu GIỮ tài khoản ngân hàng admin đã đặt sẵn (chỉ ĐỔI chủ mới xoá)', async () => {
+    const admin = await user('ADMIN');
+    const next = await user();
+    const s = await store(null, { bankName: 'VCB', bankAccountNo: '7712345601', bankAccountName: 'CTY' });
+    await owners.changeOwner(admin.id, s.id, input(next.id, null));
+    const kept = await prisma.storefront.findUniqueOrThrow({ where: { id: s.id }, select: { bankName: true, bankAccountNo: true, bankAccountName: true } });
+    expect(kept).toEqual({ bankName: 'VCB', bankAccountNo: '7712345601', bankAccountName: 'CTY' });
   });
 
   it('gian hàng chưa có chủ: gán được, chỉ một dòng sổ, chỉ báo chủ mới', async () => {
@@ -194,9 +241,9 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
     expect(await owners.impact(s.id)).toMatchObject({ blockedReason: null });
     const shipping = await buyerOrder(s.id, 'SHIPPING');
     expect((await owners.impact(s.id)).blockers.openOrders).toBe(1);
-    await expect(owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id))).rejects.toThrow(/1 đơn chưa giao xong/);
+    await expect(owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id))).rejects.toThrow(/1 đơn tự giao chưa giao xong/);
     await prisma.order.update({ where: { id: shipping.id }, data: { status: 'DELIVERED', deliveredAt: ago(1), deliveredEffectsAt: new Date() } });
-    await expect(owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id))).rejects.toThrow(/1 đơn đã giao chưa lên phiếu/);
+    await expect(owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id))).rejects.toThrow(/1 khoản chờ đối soát chưa lên phiếu/);
     expect(await ownerOf(s.id)).toBe(oldOwner.id);
     expect(notify).not.toHaveBeenCalled();
     expect(await prisma.userAdminEvent.count({ where: { kind: 'STOREFRONT_OWNER', reason: s.id } })).toBe(0);
@@ -207,7 +254,7 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
     const next = await user();
     const withOrder = await store(null);
     await buyerOrder(withOrder.id, 'CONFIRMED');
-    await expect(owners.changeOwner(admin.id, withOrder.id, input(next.id, null))).rejects.toThrow(/chưa có chủ nhưng đã có đơn|chưa giao xong/);
+    await expect(owners.changeOwner(admin.id, withOrder.id, input(next.id, null))).rejects.toThrow(/chưa giao xong/);
     expect(await ownerOf(withOrder.id)).toBeNull();
     const empty = await store(null);
     await owners.changeOwner(admin.id, empty.id, input(next.id, null));
@@ -238,7 +285,7 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
     expect(placed.status).toBe('fulfilled');
     expect(changed.status).toBe('rejected');
     expect((changed as PromiseRejectedResult).reason).toBeInstanceOf(ConflictException);
-    expect(String((changed as PromiseRejectedResult).reason.message)).toMatch(/1 đơn chưa giao xong/);
+    expect(String((changed as PromiseRejectedResult).reason.message)).toMatch(/1 đơn tự giao chưa giao xong/);
     expect(await ownerOf(s.id)).toBe(oldOwner.id);
   });
 
@@ -253,7 +300,7 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
     expect(await ownerOf(s.id)).toBe(next.id);
   });
 
-  it('TIỀN: B sửa tài khoản ngân hàng ngay sau khi nhận gian hàng không lấy được tiền đơn của A: đổi chủ bị chặn tới khi A đã tất toán; sau đó phiếu cũ giữ tài khoản cũ và B không thấy đủ số của A', async () => {
+  it('TIỀN: đổi chủ bị chặn tới khi A tất toán; đổi xong tài khoản bị xoá, chưa nhập thì chưa lập phiếu; B nhập tài khoản của mình thì phiếu cũ của A bị che số và phiếu mới chụp tài khoản của B', async () => {
     const admin = await user('ADMIN');
     const oldOwner = await user();
     const next = await user();
@@ -274,7 +321,7 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
       });
     const sold = await selfShip(20);
     // A đã bán, chưa lập phiếu: đổi chủ phải bị chặn (đường chuyển hướng tiền: B đổi số tài khoản rồi admin lập phiếu).
-    await expect(owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id))).rejects.toThrow(/1 đơn đã giao chưa lên phiếu/);
+    await expect(owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id))).rejects.toThrow(/1 khoản chờ đối soát chưa lên phiếu/);
     expect(await ownerOf(s.id)).toBe(oldOwner.id);
     // Lập phiếu (chụp tài khoản của A) nhưng chưa chuyển tiền: vẫn chặn.
     const payout = await settlement.createPayout(admin.id, s.id, 'Kỳ của A');
@@ -290,13 +337,22 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
     const kept = await prisma.merchantPayout.findUniqueOrThrow({ where: { id: payout.id }, include: { lines: true } });
     expect(kept.bankInfo).toEqual({ bankName: 'VCB', accountNo: '7712345601', accountName: 'CONG TY GIAN HANG' });
     expect(kept.lines.map((l) => l.orderId)).toEqual([sold.id]);
-    // B đổi tài khoản của gian hàng: B xem phiếu cũ của A chỉ thấy 4 số cuối; số mới của B thấy đủ.
-    await prisma.storefront.update({ where: { id: s.id }, data: { bankAccountNo: '5566778899' } });
+    // ĐỔI chủ xoá tài khoản ngân hàng của gian hàng: doanh thu của B không chảy vào tài khoản của A, B chưa nhập thì chưa lập được phiếu.
+    const bare = await prisma.storefront.findUniqueOrThrow({ where: { id: s.id }, select: { bankName: true, bankBin: true, bankAccountNo: true, bankAccountName: true } });
+    expect(bare).toEqual({ bankName: null, bankBin: null, bankAccountNo: null, bankAccountName: null });
+    const fresh = await selfShip(10);
+    await expect(settlement.createPayout(admin.id, s.id, 'Kỳ của B')).rejects.toThrow(/chưa có tài khoản ngân hàng nhận tiền/);
+    expect(await prisma.merchantPayout.count({ where: { storefrontId: s.id, status: 'PENDING' } })).toBe(0);
+    // B nhập tài khoản của mình: phiếu cũ của A chỉ còn 4 số cuối (số khác số hiện tại), số của B thấy đủ; phiếu mới chụp tài khoản của B.
+    await prisma.storefront.update({ where: { id: s.id }, data: { bankName: 'ACB', bankAccountNo: '5566778899', bankAccountName: 'B' } });
     const view = await settlement.myStatement(next.id);
     const shown = view.payouts.find((p) => p.id === payout.id)!;
     expect((shown.bankInfo as { accountNo: string }).accountNo).toBe('••••••5601');
     expect(JSON.stringify(view)).not.toContain('7712345601');
-    expect((await owners.impact(s.id)).bank).toEqual({ bankName: 'VCB', accountNoMasked: '••••••8899', accountName: 'CONG TY GIAN HANG' });
+    const forB = await settlement.createPayout(admin.id, s.id, 'Kỳ của B');
+    expect(forB.lines.map((l) => l.orderId)).toEqual([fresh.id]);
+    expect(forB.bankInfo).toEqual({ bankName: 'ACB', accountNo: '5566778899', accountName: 'B' });
+    expect((await owners.impact(s.id)).bank).toEqual({ bankName: 'ACB', accountNoMasked: '••••••8899', accountName: 'B' });
   });
 
   it('KHÔNG KẸT: đơn đã giao nhưng chưa thu tiền (chuyển khoản chưa PAID) và đơn huỷ không bao giờ lên phiếu nên không chặn đổi chủ', async () => {
@@ -311,6 +367,151 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
     expect(await ownerOf(s.id)).toBe(next.id);
   });
 
+  async function consignmentStore(ownerId: string | null) {
+    const s = await store(ownerId);
+    const tag = randCode(6).toLowerCase();
+    const product = await prisma.product.create({
+      data: {
+        storefrontId: s.id, fulfilment: 'TUBU', brand: 'IT', slug: `itoc-c-${tag}`, name: 'Hàng giao hộ', description: 'IT', basePrice: 50_000,
+        variations: { create: { sku: `ITOC-C-${tag}`, pancakeId: `itoc-c-${tag}`, name: 'Hũ', attributes: {}, retailPrice: 50_000, stock: 30 } },
+      },
+      include: { variations: true },
+    });
+    const variation = product.variations[0]!;
+    await prisma.merchantPancakeLink.create({ data: { storefrontId: s.id, productId: product.id, variationId: variation.id, linkedAt: ago(60) } });
+    return { s, variation };
+  }
+  const consignmentOrder = async (variationId: string, status: 'CONFIRMED' | 'SHIPPING' | 'DELIVERED', over: Record<string, unknown> = {}) => {
+    const buyer = await user('CUSTOMER', { walletBalance: 0 });
+    return createOrder(prisma, {
+      userId: buyer.id, status, fulfiller: 'TUBU', paymentMethod: 'WALLET', paymentStatus: 'PAID', subtotal: 50_000, total: 50_000, createdAt: ago(2),
+      items: { create: { variationId, productName: 'Hàng giao hộ', variationName: 'Hũ', unitPrice: 50_000, quantity: 1, total: 50_000 } },
+      ...over,
+    });
+  };
+
+  it('M1 CHẶN: đơn có hàng Tubu giao hộ đang CONFIRMED hoặc SHIPPING (chưa DELIVERED) chặn đổi chủ — tiền của nó lên phiếu SAU khi đổi sẽ về chủ mới', async () => {
+    for (const status of ['CONFIRMED', 'SHIPPING'] as const) {
+      const admin = await user('ADMIN');
+      const oldOwner = await user();
+      const next = await user();
+      const { s, variation } = await consignmentStore(oldOwner.id);
+      const o = await consignmentOrder(variation.id, status);
+      const imp = await owners.impact(s.id);
+      expect(imp.blockers.consignmentOrders).toBe(1);
+      await expect(owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id))).rejects.toThrow(/1 đơn có hàng Tubu giao hộ chưa bán xong/);
+      expect(await ownerOf(s.id)).toBe(oldOwner.id);
+      expect(o.fulfiller).toBe('TUBU');
+    }
+  });
+
+  it('M1b CHẶN: liên kết hàng Tubu giao hộ còn hiệu lực (chưa có đơn nào) chặn đổi chủ — hàng của chủ cũ còn bán, tiền bán sau về chủ mới; gỡ liên kết thì đổi được', async () => {
+    const admin = await user('ADMIN');
+    const oldOwner = await user();
+    const next = await user();
+    const { s } = await consignmentStore(oldOwner.id);
+    expect((await owners.impact(s.id)).blockers.activeLinks).toBe(1);
+    await expect(owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id))).rejects.toThrow(/1 liên kết hàng Tubu giao hộ còn hiệu lực/);
+    expect(await ownerOf(s.id)).toBe(oldOwner.id);
+    await prisma.merchantPancakeLink.updateMany({ where: { storefrontId: s.id }, data: { unlinkedAt: new Date() } });
+    await owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id));
+    expect(await ownerOf(s.id)).toBe(next.id);
+  });
+
+  it('M1: hàng giao hộ đã giao nhưng chưa lên phiếu cũng chặn; gian hàng không có hàng giao hộ nào thì không bị chặn vì phần này', async () => {
+    const admin = await user('ADMIN');
+    const oldOwner = await user();
+    const next = await user();
+    const { s, variation } = await consignmentStore(oldOwner.id);
+    await consignmentOrder(variation.id, 'DELIVERED', { deliveredAt: ago(1), deliveredEffectsAt: new Date() });
+    await expect(owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id))).rejects.toThrow(/Chưa giao được cho người khác/);
+    const clean = await store(await user().then((u) => u.id));
+    expect((await owners.impact(clean.id)).blockers.consignmentOrders).toBe(0);
+  });
+
+  it('M3a KHÔNG KẸT: trả một phần chỉ món có paidTotal = 0 (giá niêm yết còn, khách không trả đồng nào) không tạo khoản đối soát nên không chặn đổi chủ mãi mãi', async () => {
+    const admin = await user('ADMIN');
+    const oldOwner = await user();
+    const next = await user();
+    const s = await store(oldOwner.id, { bankName: 'VCB', bankAccountNo: '7712345601', bankAccountName: 'CTY' });
+    const buyer = await user('CUSTOMER', { walletBalance: 0 });
+    const product = await prisma.product.create({
+      data: {
+        storefrontId: s.id, fulfilment: 'MERCHANT', brand: 'IT', slug: `itoc-z-${randCode(6).toLowerCase()}`, name: 'Hũ', description: 'IT', basePrice: 100_000,
+        variations: { create: { sku: `ITOC-Z-${randCode(8)}`, pancakeId: `itoc-z-${randCode(8)}`, name: 'Hũ', attributes: {}, retailPrice: 100_000, stock: 40 } },
+      },
+      include: { variations: true },
+    });
+    const vid = product.variations[0]!.id;
+    const order = await createOrder(prisma, {
+      userId: buyer.id, status: 'DELIVERED', deliveredAt: ago(20), createdAt: ago(22), deliveredEffectsAt: new Date(), fulfiller: 'MERCHANT', fulfillerStorefrontId: s.id,
+      merchantCommissionPct: 0.1, paymentMethod: 'WALLET', paymentStatus: 'PAID', subtotal: 150_000, total: 100_000,
+      items: {
+        create: [
+          { variationId: vid, productName: 'Hũ', variationName: 'Hũ', unitPrice: 100_000, quantity: 1, total: 100_000, paidTotal: 100_000 },
+          { variationId: vid, productName: 'Món trả bằng mã giảm', variationName: 'Hũ', unitPrice: 50_000, quantity: 1, total: 50_000, paidTotal: 0 },
+        ],
+      },
+    });
+    const payout = await settlement.createPayout(admin.id, s.id, 'Kỳ cũ');
+    await settlement.markPayoutPaid(admin.id, payout.id, 'CK-Z');
+    const freeItem = await prisma.orderItem.findFirstOrThrow({ where: { orderId: order.id, paidTotal: 0 } });
+    await prisma.returnRequest.create({
+      data: { orderId: order.id, userId: buyer.id, reason: 'Hỏng', status: 'APPROVED', fullReturn: false, shippingRefund: 0, receivedAt: new Date(), reviewedAt: new Date(), items: { create: { orderItemId: freeItem.id, quantity: 1 } } },
+    });
+    expect((await owners.impact(s.id)).blockedReason).toBeNull();
+    await owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id));
+    expect(await ownerOf(s.id)).toBe(next.id);
+  });
+
+  it('M2: chủ cũ bấm Lưu (tìm gian hàng theo chủ rồi ghi theo id) đúng lúc admin đổi chủ — ghi kèm điều kiện vẫn là chủ trượt (P2025 → 409), tài khoản của chủ cũ KHÔNG dính vào gian hàng của chủ mới', async () => {
+    const admin = await user('ADMIN');
+    const oldOwner = await user();
+    const next = await user();
+    const s = await store(oldOwner.id);
+    // Chủ cũ đã tìm thấy gian hàng (ownerUserId = oldOwner) trước khi admin đổi chủ.
+    const found = await prisma.storefront.findFirstOrThrow({ where: { ownerUserId: oldOwner.id } });
+    await owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id));
+    let err: unknown;
+    try {
+      await prisma.storefront.update({ where: { id: found.id, ownerUserId: oldOwner.id }, data: { bankName: 'TCB', bankAccountNo: '9990001112', bankAccountName: 'CHU CU' } });
+    } catch (e) {
+      err = e;
+    }
+    expect((err as { code?: string }).code).toBe('P2025');
+    await expect(throwIfOwnerChanged(prisma, err, s.id, oldOwner.id)).rejects.toMatchObject({ status: 409 });
+    const row = await prisma.storefront.findUniqueOrThrow({ where: { id: s.id }, select: { ownerUserId: true, bankAccountNo: true } });
+    expect(row).toEqual({ ownerUserId: next.id, bankAccountNo: null });
+    // Chủ mới ghi bình thường được.
+    await prisma.storefront.update({ where: { id: s.id, ownerUserId: next.id }, data: { bankAccountNo: '5566778899' } });
+  });
+
+  it('M6: gian hàng CTV, kể cả CTV đang bật cờ đối tác (isPartner), không đổi chủ được: chặn theo LOẠI gian hàng', async () => {
+    const admin = await user('ADMIN');
+    const owner = await user('AFFILIATE');
+    const next = await user();
+    const ctvPartner = await store(owner.id, { type: 'CTV', isPartner: true });
+    await expect(owners.changeOwner(admin.id, ctvPartner.id, input(next.id, owner.id))).rejects.toThrow(/loại MERCHANT/);
+    expect(await ownerOf(ctvPartner.id)).toBe(owner.id);
+  });
+
+  it('M7 CHẶN: chủ hiện tại đứng tên điểm nhận Đổi rác đang hoạt động (OWNER) thì không đổi chủ; điểm tạm dừng thì được', async () => {
+    const admin = await user('ADMIN');
+    const oldOwner = await user();
+    const next = await user();
+    const s = await store(oldOwner.id);
+    const point = await prisma.wastePoint.create({
+      data: { kind: 'PARTNER', name: `Điểm IT ${randCode(4)}`, addressLine: '1 IT', provinceCode: '79', provinceName: 'TP.HCM', communeCode: '00001', communeName: 'P IT', status: 'ACTIVE', monthlyQuotaPoints: 1000 },
+    });
+    await prisma.wastePointStaff.create({ data: { pointId: point.id, userId: oldOwner.id, role: 'OWNER', isActive: true } });
+    expect((await owners.impact(s.id)).blockers.wastePoint).toBe(true);
+    await expect(owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id))).rejects.toThrow(/điểm nhận Đổi rác/);
+    expect(await ownerOf(s.id)).toBe(oldOwner.id);
+    await prisma.wastePoint.update({ where: { id: point.id }, data: { status: 'PAUSED' } });
+    await owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id));
+    expect(await ownerOf(s.id)).toBe(next.id);
+  });
+
   it('CHẶN: đơn bị trả/hoàn chưa trừ vào phiếu và yêu cầu trả hàng đang chờ duyệt cũng chặn đổi chủ', async () => {
     const admin = await user('ADMIN');
     const oldOwner = await user();
@@ -318,10 +519,10 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
     const s = await store(oldOwner.id);
     const delivered = await buyerOrder(s.id, 'DELIVERED', { deliveredAt: ago(1), deliveredEffectsAt: new Date() });
     await prisma.returnRequest.create({ data: { orderId: delivered.id, userId: delivered.userId, reason: 'Hỏng', status: 'REQUESTED' } });
-    expect((await owners.impact(s.id)).blockers.returning).toBe(1);
-    await expect(owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id))).rejects.toThrow(/đang chờ duyệt trả hàng/);
+    expect((await owners.impact(s.id)).blockers.pendingReturns).toBe(1);
+    await expect(owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id))).rejects.toThrow(/yêu cầu trả hàng chờ duyệt/);
     const refunded = await store(await user().then((u) => u.id));
     await buyerOrder(refunded.id, 'RETURNED', { paymentMethod: 'COD', paymentStatus: 'REFUNDED' });
-    expect((await owners.impact(refunded.id)).blockers.unsettledReversals).toBe(1);
+    expect((await owners.impact(refunded.id)).blockers.settlementLines).toBeGreaterThan(0);
   });
 });

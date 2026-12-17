@@ -2604,6 +2604,26 @@ describe('CheckoutService — tách đơn theo nơi giao (D4)', () => {
     expect(notify.mock.calls.filter((c) => c[1] === 'ORDER_CONFIRMED')).toHaveLength(2);
   });
 
+  it('đổi chủ gian hàng giữa lúc tính giá và lúc ghi đơn: báo CHỦ HIỆN TẠI đọc lại sau khi ghi, không báo chủ cũ lúc tính giá', async () => {
+    const { svc, prisma, notifications } = buildSplit();
+    (prisma.storefront as unknown as { findUnique: jest.Mock }).findUnique = jest.fn().mockResolvedValue({ ownerUserId: 'u-new' });
+    await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never);
+    const notify = notifications.notify as jest.Mock;
+    expect(notify).toHaveBeenCalledWith('u-new', 'MERCHANT_ORDER_NEW', expect.objectContaining({ total: expect.any(String) }));
+    expect(notify.mock.calls.filter((c) => c[1] === 'MERCHANT_ORDER_NEW' && c[0] === 'u-a')).toHaveLength(0);
+  });
+
+  it('gian hàng bị mất chủ giữa chừng (ownerUserId null) hoặc đọc chủ lỗi: không báo ai thừa; đọc lỗi thì dùng chủ lúc tính giá', async () => {
+    const none = buildSplit();
+    (none.prisma.storefront as unknown as { findUnique: jest.Mock }).findUnique = jest.fn().mockResolvedValue({ ownerUserId: null });
+    await none.svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never);
+    expect((none.notifications.notify as jest.Mock).mock.calls.filter((c) => c[1] === 'MERCHANT_ORDER_NEW')).toHaveLength(0);
+    const down = buildSplit();
+    (down.prisma.storefront as unknown as { findUnique: jest.Mock }).findUnique = jest.fn().mockRejectedValue(new Error('db'));
+    await down.svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never);
+    expect(down.notifications.notify as jest.Mock).toHaveBeenCalledWith('u-a', 'MERCHANT_ORDER_NEW', expect.anything());
+  });
+
   it('chuyển khoản/ZaloPay bị chặn khi có hàng đối tác tự giao → PAYMENT_METHOD_NOT_ALLOWED, không tạo đơn', async () => {
     const { svc, orderCreate } = buildSplit();
     const err = await svc
