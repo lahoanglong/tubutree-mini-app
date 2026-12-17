@@ -398,6 +398,15 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/staff/packing/photos', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/admin/short-links', []);
       api.fallback('GET', '/admin/winback-preview', { enabled: false, cap: null, eligible: 0, blockedByCap: false, days: 60, amount: 50000 });
+      // Ngăn chi tiết Admin > Gian hàng hỏi số liệu đổi chủ khi bấm "Giao gian hàng": mặc định sạch, không chặn, chưa có chủ và tài khoản.
+      api.fallback('GET', '/admin/storefronts/:param/owner-change', {
+        storefrontId: '',
+        title: '',
+        currentOwner: null,
+        blockers: { openOrders: 0, returning: 0, unsettledSales: 0, unsettledReversals: 0, consignmentPending: 0, pendingPayouts: 0, liveOrders: 0, payouts: 0 },
+        blockedReason: null,
+        bank: null,
+      });
       api.fallback('GET', '/admin/external-claims/funnel-daily', { from: '', to: '', days: [] });
       // Web quản trị đọc quyền tiền lương ở màn Lương; env STAFF_SUPER_ADMIN_PHONES trống thì không hạn chế.
       api.fallback('GET', '/admin/payroll/capabilities', { restricted: false, isSuperAdmin: true });
