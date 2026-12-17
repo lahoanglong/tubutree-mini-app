@@ -62,6 +62,18 @@ const DAY = 24 * HOUR;
  * Hướng tiền của phiếu đối soát: dương Tubu chuyển cho đối tác, âm đối tác nộp lại Tubu (phí sàn trên đơn COD đối tác đã tự thu)
  * — kèm nội dung chuyển khoản theo mã phiếu và hạn nộp của phiếu âm chưa thu (R2-MERCHANT-4).
  */
+/**
+ * Che số tài khoản đã chụp trên phiếu khi nó khác tài khoản hiện tại của gian hàng: phiếu lập trước lúc đổi chủ (hay trước lúc đổi tài khoản)
+ * mang số của người cũ, chủ mới không được thấy đủ số đó. Chưa lưu mốc đổi chủ nên so với số hiện tại: trùng thì là tài khoản của chính gian hàng.
+ */
+export function maskPayoutBankInfo<P extends { bankInfo?: unknown }>(p: P, currentAccountNo: string | null): P {
+  const info = p.bankInfo as { bankName?: unknown; accountNo?: unknown; accountName?: unknown } | null | undefined;
+  const no = info && typeof info === 'object' && typeof info.accountNo === 'string' ? info.accountNo : null;
+  if (!info || no === null || no === currentAccountNo) return p;
+  const masked = no.length > 4 ? `${'•'.repeat(no.length - 4)}${no.slice(-4)}` : '••••';
+  return { ...p, bankInfo: { ...info, accountNo: masked } };
+}
+
 export function payoutView<P extends { id: string; amount: number; status: string; createdAt: Date }>(p: P, dueDays: number) {
   const toTubu = p.amount < 0;
   return {
@@ -1008,11 +1020,12 @@ export class MerchantFulfilmentService {
       this.consignmentExcluded(store.id),
     ]);
     const payouts = [...live, ...cancelled].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    const currentBankAccountNo = (await this.prisma.storefront.findUnique({ where: { id: store.id }, select: { bankAccountNo: true } }))?.bankAccountNo ?? null;
     const statement = isPartnerStore(store) ? fullStatement : { ...fullStatement, ...(await this.openLinesOf(store, fullStatement.lines)), upcoming: [] };
     return {
       ...statement,
       // Id admin lập/chuyển/huỷ phiếu là dữ liệu nội bộ, không trả cho gian hàng.
-      payouts: payouts.map(({ createdBy: _c, paidBy: _p, cancelledBy: _x, ...p }) => payoutView(withLineItems(p), dueDays)),
+      payouts: payouts.map(({ createdBy: _c, paidBy: _p, cancelledBy: _x, ...p }) => payoutView(withLineItems(maskPayoutBankInfo(p, currentBankAccountNo)), dueDays)),
       negativeDueDays: dueDays,
       tubuAccount,
       consignmentExcluded,

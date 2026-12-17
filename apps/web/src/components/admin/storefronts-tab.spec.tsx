@@ -140,7 +140,8 @@ describe('StorefrontsTab (D3-02)', () => {
 
     describe('đổi chủ gian hàng đối tác', () => {
       const partner = () => detail({ type: 'MERCHANT', isPartner: true, title: 'Chợ Deli', ownerUserId: 'old', owner: { id: 'old', fullName: 'Hà', phone: '0900000009', role: 'DEALER', isBlocked: false } });
-      const IMPACT = { storefrontId: 's1', title: 'Chợ Deli', currentOwner: { id: 'old', fullName: 'Hà', phone: '0900000009', role: 'DEALER' }, openOrders: 3, pendingPayouts: 1, bank: { bankName: 'VCB', accountNoMasked: '••••••3344', accountName: 'CTY CHO DELI' } };
+      const CLEAN = { openOrders: 0, returning: 0, unsettledSales: 0, unsettledReversals: 0, pendingPayouts: 0, liveOrders: 0, payouts: 0 };
+      const IMPACT = { storefrontId: 's1', title: 'Chợ Deli', currentOwner: { id: 'old', fullName: 'Hà', phone: '0900000009', role: 'DEALER' }, blockers: CLEAN, blockedReason: null, bank: { bankName: 'VCB', accountNoMasked: '••••••3344', accountName: 'CTY CHO DELI' } };
       const USERS = { body: { data: [{ id: 'new', fullName: 'Lan', phone: '0911222333', role: 'DEALER' }], meta: { page: 1, limit: 8, total: 1 } } };
       const pick = async (drawer: HTMLElement) => {
         typeInto(drawer.querySelector('input[aria-label="Chọn người làm chủ gian hàng"]'), '0911');
@@ -157,10 +158,10 @@ describe('StorefrontsTab (D3-02)', () => {
         expect((document.body.querySelector('[role="dialog"]') as HTMLElement).querySelector('[data-owner-change]')).toBeNull();
       });
 
-      it('chưa chọn người thì nút khoá; chọn rồi bấm: hộp xác nhận nêu tên gian hàng, tên người, số đơn, tài khoản nhận tiền (đã che) rồi POST kèm chủ và số đơn đã thấy', async () => {
+      it('chưa chọn người thì nút khoá; chọn rồi bấm: hộp xác nhận nêu tên gian hàng, tên người, tài khoản nhận tiền (đã che) rồi POST kèm chủ đã thấy', async () => {
         const { api } = await open([row({ type: 'MERCHANT', isPartner: true })], partner(), {
           '/admin/storefronts/s1/owner-change': { body: IMPACT },
-          '/admin/storefronts/s1/owner': { body: { storefrontId: 's1', owner: { id: 'new', fullName: 'Lan', phone: '0911222333', role: 'DEALER' }, previousOwnerUserId: 'old', openOrders: 3 } },
+          '/admin/storefronts/s1/owner': { body: { storefrontId: 's1', owner: { id: 'new', fullName: 'Lan', phone: '0911222333', role: 'DEALER' }, previousOwnerUserId: 'old' } },
           '/admin/users': USERS,
         });
         const drawer = document.body.querySelector('[role="dialog"]') as HTMLElement;
@@ -171,17 +172,16 @@ describe('StorefrontsTab (D3-02)', () => {
         const box = dialog() as HTMLElement;
         expect(box.textContent).toContain('Chợ Deli');
         expect(box.textContent).toContain('Lan');
-        expect(box.textContent).toContain('3 đơn chưa giao xong');
+        expect(box.textContent).toContain('không còn đơn hay phiếu đối soát nào dở');
         expect(box.textContent).toContain('Hà · 0900000009 không còn vào được');
         expect(box.textContent).toContain('VCB ••••••3344 (CTY CHO DELI)');
-        expect(box.textContent).toContain('Đổi chủ không đổi tài khoản này');
-        expect(box.textContent).toContain('1 phiếu chưa chuyển');
+        expect(box.textContent).toContain('Người mới sửa được tài khoản này');
         expect(box.textContent).not.toContain('0011223344');
         expect(api.calls.some((c) => c.url.endsWith('/s1/owner') && c.init?.method === 'POST')).toBe(false);
         click(byText(box, 'button', 'Giao gian hàng'));
         await flush();
         const post = api.calls.find((c) => c.url.endsWith('/s1/owner') && c.init?.method === 'POST')!;
-        expect(JSON.parse(String(post.init?.body))).toEqual({ userId: 'new', expectedOwnerUserId: 'old', expectedOpenOrders: 3 });
+        expect(JSON.parse(String(post.init?.body))).toEqual({ userId: 'new', expectedOwnerUserId: 'old' });
         expect(drawer.textContent).toContain('Đã giao "Chợ Deli" cho');
       });
 
@@ -198,7 +198,7 @@ describe('StorefrontsTab (D3-02)', () => {
 
       it('không có đơn mở và chưa có chủ: hộp xác nhận nói đúng', async () => {
         const { api: _api } = await open([row({ type: 'MERCHANT', isPartner: true })], { ...partner(), ownerUserId: null, owner: null }, {
-          '/admin/storefronts/s1/owner-change': { body: { ...IMPACT, currentOwner: null, openOrders: 0, pendingPayouts: 0, bank: null } },
+          '/admin/storefronts/s1/owner-change': { body: { ...IMPACT, currentOwner: null, bank: null } },
           '/admin/users': USERS,
         });
         const drawer = document.body.querySelector('[role="dialog"]') as HTMLElement;
@@ -206,9 +206,25 @@ describe('StorefrontsTab (D3-02)', () => {
         click(byText(drawer, 'button', 'Giao gian hàng'));
         await flush();
         const t = (dialog() as HTMLElement).textContent!;
-        expect(t).toContain('không có đơn nào chưa giao xong');
+        expect(t).toContain('không còn đơn hay phiếu đối soát nào dở');
         expect(t).toContain('Gian hàng chưa có chủ trước đó');
         expect(t).toContain('chưa có tài khoản nào');
+      });
+
+      it('còn đơn hoặc phiếu dở: không mở hộp xác nhận, hiện đúng lý do, không POST', async () => {
+        const reason = 'Chưa giao được cho người khác: gian hàng còn 2 đơn chưa giao xong; 1 phiếu đối soát chưa tất toán (kể cả phiếu âm còn nợ Tubu).';
+        const { api } = await open([row({ type: 'MERCHANT', isPartner: true })], partner(), {
+          '/admin/storefronts/s1/owner-change': { body: { ...IMPACT, blockers: { ...CLEAN, openOrders: 2, pendingPayouts: 1 }, blockedReason: reason } },
+          '/admin/users': USERS,
+        });
+        const drawer = document.body.querySelector('[role="dialog"]') as HTMLElement;
+        await pick(drawer);
+        click(byText(drawer, 'button', 'Giao gian hàng'));
+        await flush();
+        expect(dialog()).toBeNull();
+        expect(drawer.textContent).toContain('2 đơn chưa giao xong');
+        expect(drawer.textContent).toContain('1 phiếu đối soát chưa tất toán');
+        expect(api.calls.some((c) => c.url.endsWith('/s1/owner') && c.init?.method === 'POST')).toBe(false);
       });
 
       it('máy chủ từ chối (409 chủ vừa đổi): lời báo hiện trong ngăn', async () => {

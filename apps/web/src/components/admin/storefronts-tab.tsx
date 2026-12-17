@@ -351,7 +351,7 @@ function StorefrontDrawer({ id, onClose }: { id: string; onClose: () => void }) 
   const [newOwner, setNewOwner] = useState<PickedItem | null>(null);
   const [ownerNotice, setOwnerNotice] = useState<string | null>(null);
   const changeOwner = useMutation({
-    mutationFn: ({ label: _label, ...body }: { userId: string; expectedOwnerUserId: string | null; expectedOpenOrders: number; label: string }) => changeStorefrontOwner(id, body),
+    mutationFn: ({ label: _label, ...body }: { userId: string; expectedOwnerUserId: string | null; label: string }) => changeStorefrontOwner(id, body),
     onSuccess: (_r, v) => {
       setNewOwner(null);
       setOwnerNotice(`Đã giao "${sf?.title ?? 'gian hàng'}" cho ${v.label}.`);
@@ -422,22 +422,22 @@ function StorefrontDrawer({ id, onClose }: { id: string; onClose: () => void }) 
       return;
     }
     acting.current = false;
+    // Còn đơn, khoản chưa lên phiếu hay phiếu chưa tất toán: không mở hộp xác nhận, nói rõ việc phải làm (máy chủ cũng từ chối đúng câu này).
+    if (impact.blockedReason) {
+      setFailure(impact.blockedReason);
+      return;
+    }
     const bank = impact.bank
       ? `${[impact.bank.bankName, impact.bank.accountNoMasked].filter(Boolean).join(' ')}${impact.bank.accountName ? ` (${impact.bank.accountName})` : ''}`
       : 'chưa có tài khoản nào';
     const lines = [
       `Giao "${sf.title}" cho ${newOwner.label}.`,
-      impact.openOrders > 0
-        ? `Đang có ${impact.openOrders} đơn chưa giao xong: ${newOwner.label} sẽ xử lý tiếp các đơn này.`
-        : 'Hiện không có đơn nào chưa giao xong.',
       impact.currentOwner ? `${ownerName(impact.currentOwner)} không còn vào được gian hàng này ở Cổng người bán.` : 'Gian hàng chưa có chủ trước đó.',
-      `Tiền đối soát (kể cả các đơn đã bán trước khi đổi chủ) vẫn chuyển vào tài khoản của gian hàng: ${bank}. Đổi chủ không đổi tài khoản này${
-        impact.pendingPayouts > 0 ? `; ${impact.pendingPayouts} phiếu chưa chuyển giữ nguyên tài khoản đã ghi trên phiếu` : ''
-      }.`,
+      `Gian hàng không còn đơn hay phiếu đối soát nào dở. Tiền đối soát sau này chuyển vào tài khoản ngân hàng của gian hàng: ${bank}. Người mới sửa được tài khoản này ở Cổng người bán.`,
     ];
     const ok = await confirm({ title: 'Giao gian hàng cho người khác', message: lines.join('\n'), confirmLabel: 'Giao gian hàng', tone: 'danger' });
     if (!ok) return;
-    exclusive(() => changeOwner.mutate({ userId: newOwner.id, expectedOwnerUserId: sf.ownerUserId, expectedOpenOrders: impact.openOrders, label: newOwner.label }));
+    exclusive(() => changeOwner.mutate({ userId: newOwner.id, expectedOwnerUserId: impact.currentOwner?.id ?? null, label: newOwner.label }));
   };
 
   const canChangeOwner = !!sf && (sf.type === 'MERCHANT' || sf.isPartner);
@@ -512,7 +512,7 @@ function StorefrontDrawer({ id, onClose }: { id: string; onClose: () => void }) 
                 <button type="button" onClick={() => void onChangeOwner()} disabled={!newOwner} {...busyAttrs} className={`${BTN_SECONDARY} ${BUSY_CLASS}`}>
                   Giao gian hàng
                 </button>
-                <p className="text-xs text-stone-500">Chỉ giao được cho tài khoản Đại lý, Cộng tác viên hoặc Quản trị, và mỗi người chỉ làm chủ một gian hàng.</p>
+                <p className="text-xs text-stone-500">Chỉ giao được cho tài khoản Đại lý hoặc Quản trị, mỗi người chỉ làm chủ một gian hàng, và chỉ khi gian hàng không còn đơn hay phiếu đối soát dở.</p>
                 {ownerNotice && <Notice tone="success" role="status">{ownerNotice}</Notice>}
               </div>
             )}

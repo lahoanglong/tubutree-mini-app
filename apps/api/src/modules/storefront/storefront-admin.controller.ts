@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsISO8601, IsNotEmpty, IsOptional, IsString, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsIn, IsISO8601, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { Trim } from '../../common/decorators/trim.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -39,8 +39,6 @@ export class ChangeStorefrontOwnerDto {
   @Trim() @IsString() @IsNotEmpty({ message: 'Cần chọn người làm chủ gian hàng.' }) @MaxLength(64) userId!: string;
   /** Chủ admin đang thấy; null khi gian hàng chưa có chủ. Bắt buộc có khoá để hai admin không đè nhau. */
   @ValidateIf((_o, v) => v !== null) @IsString() @MaxLength(64) expectedOwnerUserId!: string | null;
-  /** Số đơn chưa giao xong mà hộp xác nhận đã nêu. */
-  @IsInt() @Min(0) expectedOpenOrders!: number;
 }
 
 /** Admin: kiểm duyệt gian hàng (D3-02). Chỉ ADMIN: gỡ đăng và duyệt là quyết định về nội dung công khai, không thuộc nhóm việc STAFF nào. */
