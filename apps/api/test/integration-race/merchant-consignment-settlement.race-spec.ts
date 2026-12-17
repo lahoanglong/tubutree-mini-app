@@ -77,7 +77,7 @@ describe('Đối soát hàng Tubu giao hộ qua phiếu đối soát (real Postg
     const owner = await createUser(prisma, { role: 'DEALER' });
     const tag = randCode(8).toLowerCase();
     const store = await prisma.storefront.create({
-      data: { type: 'MERCHANT', slug: `itcs-${tag}`, title: `Vườn giao hộ ${tag}`, ownerUserId: owner.id, ...terms },
+      data: { bankName: 'VCB', bankAccountNo: '7700112233', bankAccountName: 'GIAN HANG IT', type: 'MERCHANT', slug: `itcs-${tag}`, title: `Vườn giao hộ ${tag}`, ownerUserId: owner.id, ...terms },
     });
     return { owner, store, tag };
   }

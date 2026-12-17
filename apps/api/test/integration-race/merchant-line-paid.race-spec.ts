@@ -107,7 +107,7 @@ describe('Mã giảm giá gắn sản phẩm Tubu không trừ vào hàng đối
     const owner = await createUser(prisma, { role: 'DEALER' });
     const tag = randCode(8).toLowerCase();
     const store = await prisma.storefront.create({
-      data: { type: 'MERCHANT', slug: `itlp-${tag}`, title: `Vườn ${tag}`, ownerUserId: owner.id, isPublished: true, commissionPct: 0.1, shippingFee: 30_000 },
+      data: { bankName: 'VCB', bankAccountNo: '7700112233', bankAccountName: 'GIAN HANG IT', type: 'MERCHANT', slug: `itlp-${tag}`, title: `Vườn ${tag}`, ownerUserId: owner.id, isPublished: true, commissionPct: 0.1, shippingFee: 30_000 },
     });
     return store;
   }

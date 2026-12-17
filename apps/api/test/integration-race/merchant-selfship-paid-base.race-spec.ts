@@ -80,7 +80,7 @@ describe('Đối soát đơn tự giao theo tiền khách thực trả (real Pos
     const tag = randCode(8).toLowerCase();
     // Phí sàn của gian hàng đã đổi sau khi đặt: đơn giữ mức 10% chốt trên đơn.
     const store = await prisma.storefront.create({
-      data: { type: 'MERCHANT', slug: `itsp-${tag}`, title: `Vườn IT ${tag}`, ownerUserId: owner.id, commissionPct: 0.2 },
+      data: { bankName: 'VCB', bankAccountNo: '7700112233', bankAccountName: 'GIAN HANG IT', type: 'MERCHANT', slug: `itsp-${tag}`, title: `Vườn IT ${tag}`, ownerUserId: owner.id, commissionPct: 0.2 },
     });
     const product = await prisma.product.create({
       data: {
