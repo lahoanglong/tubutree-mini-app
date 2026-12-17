@@ -23,6 +23,9 @@ import { MssOrderEventRecorder } from './mss-order-event.recorder';
 import { MssOrderEventSender } from './mss-order-event.sender';
 import { MssOrderEventsAdminController, MssOrderEventsOpsService } from './mss-order-events.admin';
 import { MssOrderEventsCallbackController } from './mss-order-events.controller';
+import { MssCustomerOrdersController } from './mss-customer-orders.controller';
+import { MssCustomerOrdersService } from './mss-customer-orders.service';
+import { MssIntegrationGuard } from './mss-integration.guard';
 import { MssOrderEventsProcessor } from './mss-order-events.processor';
 import { MssOrderEventReconcileService } from './mss-order-events.reconcile';
 import { MSS_ZNS_HOLD, MssZnsHoldService } from './mss-zns-hold';
@@ -44,8 +47,10 @@ import { MssPointsEventSender } from './mss-points-event.sender';
 @Global()
 @Module({
   imports: [PancakeModule, BullModule.registerQueue({ name: MSS_ORDER_EVENTS_QUEUE }), MssCatalogModule, CatalogSyncModule],
-  controllers: [MssOrderEventsCallbackController, MssOrderEventsAdminController],
+  controllers: [MssOrderEventsCallbackController, MssOrderEventsAdminController, MssCustomerOrdersController],
   providers: [
+    MssCustomerOrdersService,
+    MssIntegrationGuard,
     { provide: MSS_SHARED_STORE, inject: [getQueueToken(QUEUE_PANCAKE_PUSH)], useFactory: (q: Queue) => new BullRedisSharedStore(q) },
     MssFlagsService,
     MssClient,

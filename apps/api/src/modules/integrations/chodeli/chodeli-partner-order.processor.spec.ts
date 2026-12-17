@@ -1,0 +1,34 @@
+import { UnrecoverableError, type Job } from 'bullmq';
+import { ChodeliPartnerOrderProcessor } from './chodeli-partner-order.processor';
+
+const job = (name: string) => ({ name, data: { code: 'TB1' }, attemptsMade: 2 }) as unknown as Job;
+
+function setup() {
+  const sender = { deliver: jest.fn().mockResolvedValue('sent'), deliverCancel: jest.fn().mockResolvedValue('sent') };
+  const alerts = { alert: jest.fn().mockResolvedValue(undefined) };
+  return { sender, alerts, processor: new ChodeliPartnerOrderProcessor(sender as never, alerts as never) };
+}
+
+describe('ChodeliPartnerOrderProcessor', () => {
+  it('chọn gửi hoặc huỷ theo tên job, truyền số lần thử', async () => {
+    const { sender, processor } = setup();
+    await processor.process(job('push'));
+    await processor.process(job('cancel'));
+    expect(sender.deliver).toHaveBeenCalledWith('TB1', 3);
+    expect(sender.deliverCancel).toHaveBeenCalledWith('TB1', 3);
+  });
+
+  it('lỗi dứt khoát: báo Admin ngay (mã lỗi ngắn, không dữ liệu khách) rồi ném lại', async () => {
+    const { sender, alerts, processor } = setup();
+    sender.deliver.mockRejectedValue(new UnrecoverableError('chodeli_http_422_unknown_sku'));
+    await expect(processor.process(job('push'))).rejects.toBeInstanceOf(UnrecoverableError);
+    expect(alerts.alert).toHaveBeenCalledWith('TB1', 'rejected', '422_unknown_sku');
+  });
+
+  it('lỗi tạm: không báo ngay (bộ quét báo sau 30 phút)', async () => {
+    const { sender, alerts, processor } = setup();
+    sender.deliver.mockRejectedValue(new Error('chodeli_network'));
+    await expect(processor.process(job('push'))).rejects.toThrow('chodeli_network');
+    expect(alerts.alert).not.toHaveBeenCalled();
+  });
+});

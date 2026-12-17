@@ -71,6 +71,7 @@ const PUBLIC_ROUTES = [
   'GET /health',
   'GET /home',
   'GET /img',
+  'GET /integrations/mss/customer-orders',
   'GET /loyalty/preview',
   'GET /products',
   'GET /products/:slug',
