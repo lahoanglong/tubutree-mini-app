@@ -29,14 +29,14 @@ function Sprig() {
   );
 }
 
-const NO_FILTER: FlowerFilter = { occasion: null, band: null };
+const NO_FILTER: FlowerFilter = { occasion: null, band: null, kind: null };
 
 const pageHref = (filter: FlowerFilter, n: number) => {
   const base = flowerFilterHref(FLOWER_ZONE_PATH, filter);
   return n <= 1 ? base : `${base}${base.includes('?') ? '&' : '?'}trang=${n}`;
 };
 
-export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER, total = products.length, page = 1, pages = 1 }: { products: ProductCard[]; zoneTabs?: readonly ZoneTab[]; filter?: FlowerFilter; total?: number; page?: number; pages?: number }) {
+export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER, total = products.length, page = 1, pages = 1, counts }: { counts?: Readonly<Record<string, number>>; products: ProductCard[]; zoneTabs?: readonly ZoneTab[]; filter?: FlowerFilter; total?: number; page?: number; pages?: number }) {
   const filtered = isFiltered(filter);
   return (
     <div className="fz-root" data-testid="flower-zone">
@@ -80,7 +80,7 @@ export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER, to
           <h2>{filtered ? flowerFilterLabel(filter) : 'Bộ sưu tập'}</h2>
           <span>{total > 0 ? `${total} thiết kế` : ''}</span>
         </div>
-        <FlowerFilterBar base={FLOWER_ZONE_PATH} filter={filter} />
+        <FlowerFilterBar base={FLOWER_ZONE_PATH} filter={filter} counts={counts} />
 
         {products.length === 0 ? (
           <p className="fz-empty">{filtered ? 'Chưa có mẫu hợp với lựa chọn này. Bạn thử bỏ bớt một bộ lọc nhé.' : 'Bộ sưu tập đang được cập nhật. Bạn quay lại sau ít phút nhé.'}</p>

@@ -159,6 +159,7 @@ const REASON = {
 
 const EXEMPT: Exemption[] = [
   { file: 'apps/web/src/lib/member-prices.ts', use: 'Mã giảm giá', max: 1, reason: REASON.MEMBER_LABEL },
+  { file: 'packages/app-core/src/zone-subcategories.ts', use: 'Thương hiệu', max: 1, reason: 'từ khoá nhận diện sản phẩm: "nhãn" ở đây là quả nhãn (trái cây), không phải nhãn hiệu; khách không đọc chuỗi này' },
   { file: 'apps/miniapp/src/components/waste-point-picker.tsx', use: USE.store, max: 1, reason: REASON.STORE_PHYSICAL },
   { file: 'apps/miniapp/src/services/account-api.ts', use: USE.store, max: 1, reason: REASON.STORE_PHYSICAL },
   { file: 'apps/web/src/components/dealer/dealer-apply.tsx', use: USE.store, max: 1, reason: REASON.STORE_PHYSICAL },

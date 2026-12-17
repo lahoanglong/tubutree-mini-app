@@ -1,15 +1,16 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { fetchProducts } from '@tubutree/app-core/api/catalog';
 import { getPublicConfig } from '@tubutree/app-core/api/config';
 import { zoneTabsOf } from '@tubutree/app-core/zone-switcher';
 import { FLOWER_BADGE_TEXT, FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
 import { collectionPageJsonLd, flowerFilterLabel, flowerFilterQuery, isFiltered, parseFlowerFilter, type SearchParamsLike } from '@tubutree/app-core/zone-filters';
+import { countFlowerSubs, filterByFlowerSub } from '@tubutree/app-core/zone-subcategories';
 import { createServerHttp } from '@/lib/core-http-server';
 import { staticPageMetadata } from '@/lib/page-seo';
 import { jsonLdScript } from '@/lib/product-seo';
 import { SITE_URL } from '@/lib/site';
 import { API_MAX_PAGE, FLOWER_PAGE_SIZE, parsePage } from '@/lib/zone-paging';
+import { fetchWholeZoneCatalog, sliceZonePage } from '@/lib/zone-catalog';
 import { FlowerZoneView } from './flower-zone-view';
 
 export const revalidate = 300;
@@ -44,18 +45,16 @@ export default async function FlowerZonePage({ searchParams }: Props) {
   const http = createServerHttp({ revalidate });
   const config = await getPublicConfig(http).catch(() => undefined);
   if (config?.flowerZoneEnabled !== true) notFound();
-  const get = (p: number) => fetchProducts(http, { storefront: FLOWER_STOREFRONT_SLUG, limit: FLOWER_PAGE_SIZE, page: p, ...flowerFilterQuery(filter) }).catch(() => undefined);
-  let res = await get(wanted);
-  const total = res?.meta?.total ?? res?.data.length ?? 0;
-  const pages = Math.max(1, Math.ceil(total / FLOWER_PAGE_SIZE));
-  const pageNo = Math.min(wanted, pages);
-  if (pageNo !== wanted) res = await get(pageNo);
-  const products = res?.data ?? [];
+  const base = await fetchWholeZoneCatalog(http, { storefront: FLOWER_STOREFRONT_SLUG, ...flowerFilterQuery(filter) });
+  const counts = countFlowerSubs(base);
+  const matched = filterByFlowerSub(base, filter.kind);
+  const { slice: products, page: pageNo, pages } = sliceZonePage(matched, wanted, FLOWER_PAGE_SIZE);
+  const total = matched.length;
   const ld = isFiltered(filter) || pageNo > 1 ? null : collectionPageJsonLd({ siteUrl: SITE_URL, path: SEO.path, name: SEO.title, description: SEO.description, products });
   return (
     <>
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />}
-      <FlowerZoneView products={products} zoneTabs={zoneTabsOf(config)} filter={filter} total={total} page={pageNo} pages={pages} />
+      <FlowerZoneView products={products} zoneTabs={zoneTabsOf(config)} filter={filter} total={total} page={pageNo} pages={pages} counts={counts} />
     </>
   );
 }
