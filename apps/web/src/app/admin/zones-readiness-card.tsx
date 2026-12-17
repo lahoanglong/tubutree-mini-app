@@ -101,13 +101,13 @@ function Body({ d }: { d: ZonesReadinessDto }) {
         ))}
       </ul>
       <PreviewToggle d={d} />
-      <p className="m-0 mt-2 text-xs text-stone-500">Đèn chỉ xem. Bật khu đi qua cổng cấu hình (chặn khi danh sách phường chưa đủ) hoặc lệnh verticals-launch-flags.</p>
+      <p className="m-0 mt-2 text-xs text-stone-500">Đèn chỉ xem. Bật khu đi qua cổng cấu hình (chặn khi danh sách phường chưa đủ hoặc gian hàng của khu chưa có chủ vào được Cổng người bán) hoặc lệnh verticals-launch-flags.</p>
     </div>
   );
 }
 
 /**
- * Thẻ chỉ đọc "Sẵn sàng mở bán Thực phẩm và Hoa" ở trang Tổng quan: bốn đèn Đạt/Chưa đạt (danh sách phường loại trừ, gian hàng food và flower, từ 10 SKU mỗi khu, checkout đóng an toàn)
+ * Thẻ chỉ đọc "Sẵn sàng mở bán Thực phẩm và Hoa" ở trang Tổng quan: năm đèn Đạt/Chưa đạt (danh sách phường loại trừ, gian hàng food và flower, chủ gian hàng vào được Cổng người bán, từ 10 SKU mỗi khu, checkout đóng an toàn)
  * để chủ duyệt bật trong vài giây. Công tắc duy nhất là thử nghiệm nội bộ (không mở cho khách).
  */
 export function ZonesReadinessCard() {
@@ -118,7 +118,7 @@ export function ZonesReadinessCard() {
         Sẵn sàng mở bán Thực phẩm và Hoa
       </h2>
       {q.isLoading ? (
-        <ListSkeleton label="Đang tải điều kiện mở bán" rows={4} className="h-12" />
+        <ListSkeleton label="Đang tải điều kiện mở bán" rows={5} className="h-12" />
       ) : q.isError || !q.data ? (
         <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>
           {`Không tải được điều kiện mở bán. ${loadErrorText(q.error)}`}

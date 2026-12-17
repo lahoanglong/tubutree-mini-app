@@ -819,7 +819,7 @@ describe('admin/page — tab Tổng quan', () => {
     expect(window.location.search).toContain('tab=coupons');
   });
 
-  it('R22 — thẻ "Sẵn sàng mở bán Thực phẩm và Hoa" nằm ở tab Tổng quan, hiện bốn đèn, chỉ GET', async () => {
+  it('R22 — thẻ "Sẵn sàng mở bán Thực phẩm và Hoa" nằm ở tab Tổng quan, hiện năm đèn, chỉ GET', async () => {
     const api = mockFetch({
       '/admin/zones-readiness': {
         body: {
@@ -827,6 +827,7 @@ describe('admin/page — tab Tổng quan', () => {
           lights: [
             { key: 'wards', label: 'Danh sách phường loại trừ', ok: false, detail: 'Chưa có mã phường loại hợp lệ.' },
             { key: 'storefronts', label: 'Gian hàng Thực phẩm và Hoa', ok: true, detail: 'ok' },
+            { key: 'owners', label: 'Gian hàng có chủ vào được Cổng người bán', ok: true, detail: 'ok' },
             { key: 'skus', label: 'Ít nhất 10 SKU mỗi khu', ok: true, detail: 'ok' },
             { key: 'checkout', label: 'Checkout đóng an toàn', ok: true, detail: 'ok' },
           ],
@@ -841,7 +842,7 @@ describe('admin/page — tab Tổng quan', () => {
     const { container } = await mount();
     await waitFor(() => (container.textContent ?? '').includes('Danh sách phường loại trừ'));
     expect(container.textContent).toContain('Sẵn sàng mở bán Thực phẩm và Hoa');
-    expect(container.querySelectorAll('[data-zone-light]')).toHaveLength(4);
+    expect(container.querySelectorAll('[data-zone-light]')).toHaveLength(5);
     expect(container.textContent).toContain('Còn 1 điều kiện chưa đạt');
     expect(api.calls.filter((c) => c.url.includes('/admin/zones-readiness')).every((c) => (c.init?.method ?? 'GET') === 'GET')).toBe(true);
   });

@@ -16,15 +16,16 @@ const sf = (zone: 'food' | 'flower', over: Partial<ZoneStorefrontReadiness> = {}
   isPublished: false,
   skus: 12,
   activeSkus: 0,
+  ownerState: 'ok',
   ...over,
 });
 const okFacts = () => ({ validWardCodes: 40, hcmOnlyEnabled: true, storefronts: [sf('food'), sf('flower')] });
 const light = (f: ReturnType<typeof okFacts>, key: string) => zonesReadinessLights(f).find((l) => l.key === key)!;
 
-describe('zonesReadinessLights (bốn đèn)', () => {
-  it('đủ điều kiện: bốn đèn xanh theo đúng thứ tự, ready', () => {
+describe('zonesReadinessLights (năm đèn)', () => {
+  it('đủ điều kiện: năm đèn xanh theo đúng thứ tự, ready', () => {
     const lights = zonesReadinessLights(okFacts());
-    expect(lights.map((l) => l.key)).toEqual(['wards', 'storefronts', 'skus', 'checkout']);
+    expect(lights.map((l) => l.key)).toEqual(['wards', 'storefronts', 'owners', 'skus', 'checkout']);
     expect(lights.every((l) => l.ok)).toBe(true);
     expect(zonesReady(lights)).toBe(true);
   });
@@ -41,6 +42,31 @@ describe('zonesReadinessLights (bốn đèn)', () => {
     const down = light({ ...okFacts(), storefronts: [sf('food', { usable: false }), sf('flower')] }, 'storefronts');
     expect(down.ok).toBe(false);
     expect(down.detail).toContain('bị gỡ');
+  });
+  it('đèn chủ gian hàng: thiếu chủ, chủ bị khoá, chủ sai vai hoặc tạm nghỉ → đỏ, nêu gian hàng nào và việc phải làm', () => {
+    expect(light(okFacts(), 'owners').ok).toBe(true);
+    const cases = [
+      ['no_owner', /cho-deli.*chưa có chủ/s],
+      ['owner_blocked', /cho-deli.*bị khoá/s],
+      ['owner_role', /cho-deli.*Đại lý, Cộng tác viên hoặc Quản trị/s],
+      ['paused', /cho-deli.*Tạm nghỉ/s],
+    ] as const;
+    for (const [state, text] of cases) {
+      const l = light({ ...okFacts(), storefronts: [sf('food', { ownerState: state }), sf('flower')] }, 'owners');
+      expect(l.ok).toBe(false);
+      expect(l.detail).toMatch(text);
+      expect(l.detail).not.toContain('la-vie-est-belle');
+      expect(zonesReady(zonesReadinessLights({ ...okFacts(), storefronts: [sf('food', { ownerState: state }), sf('flower')] }))).toBe(false);
+    }
+  });
+  it('đèn chủ gian hàng: nêu cả hai gian hàng khi cả hai thiếu chủ (PROD 17/12: cả hai ownerUserId NULL)', () => {
+    const l = light({ ...okFacts(), storefronts: [sf('food', { ownerState: 'no_owner' }), sf('flower', { ownerState: 'no_owner' })] }, 'owners');
+    expect(l.detail).toContain('cho-deli');
+    expect(l.detail).toContain('la-vie-est-belle');
+  });
+  it('đèn chủ gian hàng: gian hàng chưa có thì đèn này cũng đỏ (không báo xanh khi chưa có gian hàng nào để có chủ)', () => {
+    expect(light({ ...okFacts(), storefronts: [sf('food'), sf('flower', { exists: false, usable: false, skus: 0, ownerState: 'no_owner' })] }, 'owners').ok).toBe(false);
+    expect(light({ ...okFacts(), storefronts: [] }, 'owners').ok).toBe(false);
   });
   it('đèn 3: mỗi khu cần >= 10 SKU (đúng 10 xanh, 9 đỏ); nêu số từng khu và số đang bật', () => {
     expect(light({ ...okFacts(), storefronts: [sf('food', { skus: 10 }), sf('flower', { skus: 10, activeSkus: 3 })] }, 'skus').ok).toBe(true);
@@ -61,10 +87,10 @@ describe('zonesReadinessLights (bốn đèn)', () => {
 });
 
 describe('ZonesReadinessService', () => {
-  const build = (cfg: Record<string, unknown>, stores: Record<string, { type?: string; isPartner?: boolean; takenDownAt?: Date | null; isPublished?: boolean; id?: string }>, counts: Record<string, [number, number]> = {}) => {
+  const build = (cfg: Record<string, unknown>, stores: Record<string, { type?: string; isPartner?: boolean; takenDownAt?: Date | null; isPublished?: boolean; id?: string; ordersPausedAt?: Date | null; owner?: { role: string; isBlocked: boolean } | null }>, counts: Record<string, [number, number]> = {}) => {
     const config = { get: jest.fn(async (k: string, fb?: unknown) => (k in cfg ? cfg[k] : fb)) };
     const prisma = {
-      storefront: { findFirst: jest.fn(async ({ where }: { where: { slug: string } }) => (stores[where.slug] ? { id: `id_${where.slug}`, type: 'MERCHANT', isPartner: true, takenDownAt: null, isPublished: false, ...stores[where.slug] } : null)) },
+      storefront: { findFirst: jest.fn(async ({ where }: { where: { slug: string } }) => (stores[where.slug] ? { id: `id_${where.slug}`, type: 'MERCHANT', isPartner: true, takenDownAt: null, isPublished: false, ordersPausedAt: null, owner: { role: 'DEALER', isBlocked: false }, ...stores[where.slug] } : null)) },
       variation: {
         count: jest.fn(async ({ where }: { where: { isActive?: boolean; product: { storefrontId: string } } }) => {
           const slug = where.product.storefrontId.replace('id_', '');
@@ -87,8 +113,8 @@ describe('ZonesReadinessService', () => {
     expect(r.flags).toEqual({ zonesEnabled: true, foodEnabled: true, flowerEnabled: false, hcmOnlyEnabled: true, internalPreviewEnabled: false });
     expect(r.internalPreviewUserCount).toBe(0);
     expect(r.storefronts).toEqual([
-      { zone: 'food', slug: 'cho-deli', exists: true, usable: true, isPublished: true, skus: 12, activeSkus: 12 },
-      { zone: 'flower', slug: 'la-vie-est-belle', exists: true, usable: true, isPublished: false, skus: 11, activeSkus: 0 },
+      { zone: 'food', slug: 'cho-deli', exists: true, usable: true, isPublished: true, skus: 12, activeSkus: 12, ownerState: 'ok' },
+      { zone: 'flower', slug: 'la-vie-est-belle', exists: true, usable: true, isPublished: false, skus: 11, activeSkus: 0, ownerState: 'ok' },
     ]);
     expect(r.ready).toBe(true);
     expect(r.generatedAt).toBe('2026-12-09T20:00:00.000Z');
@@ -103,11 +129,11 @@ describe('ZonesReadinessService', () => {
     expect(b.flags.internalPreviewEnabled).toBe(false);
     expect(b.internalPreviewUserCount).toBe(0);
   });
-  it('PROD hiện tại (chưa có gì): danh sách rỗng, chưa có gian hàng → bốn đèn đỏ trừ checkout, không ready', async () => {
+  it('PROD hiện tại (chưa có gì): danh sách rỗng, chưa có gian hàng → các đèn đỏ trừ checkout, không ready', async () => {
     const { svc, prisma } = build({}, {});
     const r = await svc.overview();
     expect(r.ready).toBe(false);
-    expect(r.lights.map((l) => [l.key, l.ok])).toEqual([['wards', false], ['storefronts', false], ['skus', false], ['checkout', true]]);
+    expect(r.lights.map((l) => [l.key, l.ok])).toEqual([['wards', false], ['storefronts', false], ['owners', false], ['skus', false], ['checkout', true]]);
     expect(prisma.variation.count).not.toHaveBeenCalled();
   });
   it('gian hàng bị gỡ hoặc không phải MERCHANT: usable false', async () => {
@@ -115,6 +141,32 @@ describe('ZonesReadinessService', () => {
     const r = await svc.overview();
     expect(r.storefronts.map((s) => s.usable)).toEqual([false, false]);
     expect(r.lights.find((l) => l.key === 'storefronts')!.ok).toBe(false);
+  });
+  it('PROD 17/12: cả hai gian hàng chưa có chủ (ownerUserId NULL) → ownerState no_owner, đèn owners đỏ, KHÔNG ready dù bốn đèn kia xanh', async () => {
+    const { svc } = build(
+      { 'zones.hcm_excluded_wards': ['84_VN7926740'] },
+      { 'cho-deli': { owner: null }, 'la-vie-est-belle': { owner: null } },
+      { 'cho-deli': [12, 0], 'la-vie-est-belle': [12, 0] },
+    );
+    const r = await svc.overview();
+    expect(r.storefronts.map((s) => s.ownerState)).toEqual(['no_owner', 'no_owner']);
+    expect(r.lights.map((l) => [l.key, l.ok])).toEqual([['wards', true], ['storefronts', true], ['owners', false], ['skus', true], ['checkout', true]]);
+    expect(r.ready).toBe(false);
+  });
+  it('ownerState theo đúng luật của giỏ: chủ bị khoá, chủ sai vai, tạm nghỉ, chủ hợp lệ', async () => {
+    const { svc } = build(
+      { 'zones.hcm_excluded_wards': ['84_VN7926740'] },
+      { 'cho-deli': { owner: { role: 'DEALER', isBlocked: true } }, 'la-vie-est-belle': { owner: { role: 'CUSTOMER', isBlocked: false } } },
+      { 'cho-deli': [12, 0], 'la-vie-est-belle': [12, 0] },
+    );
+    expect((await svc.overview()).storefronts.map((s) => s.ownerState)).toEqual(['owner_blocked', 'owner_role']);
+    const p = build({ 'zones.hcm_excluded_wards': ['84_VN7926740'] }, { 'cho-deli': { ordersPausedAt: new Date() }, 'la-vie-est-belle': {} }, { 'cho-deli': [12, 0], 'la-vie-est-belle': [12, 0] });
+    expect((await p.svc.overview()).storefronts.map((s) => s.ownerState)).toEqual(['paused', 'ok']);
+  });
+  it('đọc gian hàng kèm chủ và giờ tạm nghỉ (cùng trường mà giỏ dùng)', async () => {
+    const { svc, prisma } = build({}, { 'cho-deli': {} });
+    await svc.overview();
+    expect(prisma.storefront.findFirst).toHaveBeenCalledWith(expect.objectContaining({ select: expect.objectContaining({ ordersPausedAt: true, owner: { select: { role: true, isBlocked: true } } }) }));
   });
   it('chỉ đọc: không gọi bất kỳ hàm ghi nào', async () => {
     const { prisma } = build({}, { 'cho-deli': {} });

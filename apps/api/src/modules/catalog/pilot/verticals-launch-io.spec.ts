@@ -2,7 +2,7 @@ import { applyLaunchPlan, readLaunchState } from './verticals-launch-io';
 import { planVerticalsLaunch, type LaunchState } from './verticals-launch-plan';
 
 const state = (): LaunchState => ({
-  storefronts: { food: { id: 'sf_food', slug: 'cho-deli', isPublished: false, isPartner: true, type: 'MERCHANT', takenDownAt: null, products: 5 }, flower: null },
+  storefronts: { food: { id: 'sf_food', slug: 'cho-deli', isPublished: false, isPartner: true, type: 'MERCHANT', takenDownAt: null, products: 5, ownerState: 'ok' }, flower: null },
   config: { 'zones.enabled': false, 'zones.hcm_excluded_wards': ['84_VN7926740'] },
   cutoff: '15:00',
 });
@@ -67,12 +67,12 @@ describe('applyLaunchPlan', () => {
 describe('readLaunchState (chỉ đọc)', () => {
   it('chỉ dùng findFirst/findMany/count, không ghi; ghép gian hàng, số món và các khoá cấu hình', async () => {
     const prisma = {
-      storefront: { findFirst: jest.fn(async ({ where }: { where: { slug: string } }) => (where.slug === 'cho-deli' ? { id: 'sf_food', slug: 'cho-deli', isPublished: true, isPartner: true, type: 'MERCHANT', takenDownAt: null } : null)) },
+      storefront: { findFirst: jest.fn(async ({ where }: { where: { slug: string } }) => (where.slug === 'cho-deli' ? { id: 'sf_food', slug: 'cho-deli', isPublished: true, isPartner: true, type: 'MERCHANT', takenDownAt: null, ordersPausedAt: null, owner: { role: 'DEALER', isBlocked: false } } : null)) },
       product: { count: jest.fn(async () => 7) },
       systemConfig: { findMany: jest.fn(async () => [{ key: 'zones.enabled', value: true }]) },
     };
     const s = await readLaunchState(prisma as never, '15:00');
-    expect(s.storefronts.food).toMatchObject({ id: 'sf_food', products: 7, isPublished: true });
+    expect(s.storefronts.food).toMatchObject({ id: 'sf_food', products: 7, isPublished: true, ownerState: 'ok' });
     expect(s.storefronts.flower).toBeNull();
     expect(s.config).toEqual({ 'zones.enabled': true });
     expect(s.cutoff).toBe('15:00');

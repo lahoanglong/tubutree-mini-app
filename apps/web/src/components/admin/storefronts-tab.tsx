@@ -8,7 +8,9 @@ import {
   STOREFRONT_STATUS_FILTERS,
   STOREFRONT_TYPE_LABELS,
   approveStorefront,
+  changeStorefrontOwner,
   getAdminStorefront,
+  getStorefrontOwnerImpact,
   listAdminStorefronts,
   markStorefrontContentSeen,
   reinstateStorefront,
@@ -21,6 +23,8 @@ import { invalidateInbox, mergeQueuePages, nextPageParam } from '@/lib/admin-cli
 import { useOpsInbox } from './use-ops-inbox';
 import { formatDate, formatDateTime } from '@/lib/format-date';
 import { useConfirm } from './confirm-dialog';
+import { UserPicker } from './user-picker';
+import type { PickedItem } from './search-picker';
 import { SideDrawer } from './side-drawer';
 import { USER_ROLE_LABELS } from './users-list';
 import { BTN_DANGER_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, BTN_XS_SECONDARY, FIELD_CLASS, Notice, TOUCH_H, ToneBadge, chipClass, LoadError, ListSkeleton } from './ui';
@@ -75,6 +79,8 @@ function changedAgainOf(result: AdminStorefrontRow, sentAt?: string | null): Cha
 /** Lời báo tính từ dữ liệu đang hiện: dấu được xoá hay bỏ duyệt ở đâu cũng làm nó tự mất. */
 const showChangedAgain = (row: AdminStorefrontRow, mark: ChangedAgain | null): mark is ChangedAgain =>
   !!mark && mark.id === row.id && changedAfterApproval(row) && new Date(row.contentChangedAt!).getTime() === new Date(mark.at).getTime();
+
+const ownerName = (o: { fullName: string | null; phone: string | null }) => [o.fullName ?? 'Chưa đặt tên', o.phone].filter(Boolean).join(' · ');
 
 function ownerLine(row: AdminStorefrontRow): string {
   if (!row.owner) return 'Không có chủ';
@@ -342,7 +348,19 @@ function StorefrontDrawer({ id, onClose }: { id: string; onClose: () => void }) 
     onError: (e) => onError(e),
     onSettled,
   });
-  const busy = takeDown.isPending || reinstate.isPending || approve.isPending || seen.isPending;
+  const [newOwner, setNewOwner] = useState<PickedItem | null>(null);
+  const [ownerNotice, setOwnerNotice] = useState<string | null>(null);
+  const changeOwner = useMutation({
+    mutationFn: ({ label: _label, ...body }: { userId: string; expectedOwnerUserId: string | null; label: string }) => changeStorefrontOwner(id, body),
+    onSuccess: (_r, v) => {
+      setNewOwner(null);
+      setOwnerNotice(`Đã giao "${sf?.title ?? 'gian hàng'}" cho ${v.label}.`);
+      return refresh();
+    },
+    onError: (e) => onError(e),
+    onSettled,
+  });
+  const busy = takeDown.isPending || reinstate.isPending || approve.isPending || seen.isPending || changeOwner.isPending;
   const busyAttrs = { 'aria-busy': busy || undefined, 'aria-disabled': busy || undefined };
   const exclusive = (run: () => void) => {
     if (acting.current) return;
@@ -390,6 +408,39 @@ function StorefrontDrawer({ id, onClose }: { id: string; onClose: () => void }) 
     }
   };
 
+  const onChangeOwner = async () => {
+    if (!sf || !newOwner || acting.current) return;
+    acting.current = true;
+    setFailure(null);
+    setOwnerNotice(null);
+    let impact;
+    try {
+      impact = await getStorefrontOwnerImpact(id);
+    } catch (e) {
+      acting.current = false;
+      setFailure(errorText(e));
+      return;
+    }
+    acting.current = false;
+    // Còn đơn, khoản chưa lên phiếu hay phiếu chưa tất toán: không mở hộp xác nhận, nói rõ việc phải làm (máy chủ cũng từ chối đúng câu này).
+    if (impact.blockedReason) {
+      setFailure(impact.blockedReason);
+      return;
+    }
+    const bank = impact.bank
+      ? `${[impact.bank.bankName, impact.bank.accountNoMasked].filter(Boolean).join(' ')}${impact.bank.accountName ? ` (${impact.bank.accountName})` : ''}`
+      : 'chưa có tài khoản nào';
+    const lines = [
+      `Giao "${sf.title}" cho ${newOwner.label}.`,
+      impact.currentOwner ? `${ownerName(impact.currentOwner)} không còn vào được gian hàng này ở Cổng người bán.` : 'Gian hàng chưa có chủ trước đó.',
+      `Gian hàng không còn đơn hay phiếu đối soát nào dở. Tiền đối soát sau này chuyển vào tài khoản ngân hàng của gian hàng: ${bank}. Người mới sửa được tài khoản này ở Cổng người bán.`,
+    ];
+    const ok = await confirm({ title: 'Giao gian hàng cho người khác', message: lines.join('\n'), confirmLabel: 'Giao gian hàng', tone: 'danger' });
+    if (!ok) return;
+    exclusive(() => changeOwner.mutate({ userId: newOwner.id, expectedOwnerUserId: impact.currentOwner?.id ?? null, label: newOwner.label }));
+  };
+
+  const canChangeOwner = !!sf && (sf.type === 'MERCHANT' || sf.isPartner);
   const canToggleApproval = !!sf && sf.type === 'CTV' && !sf.isPartner;
 
   return (
@@ -454,6 +505,17 @@ function StorefrontDrawer({ id, onClose }: { id: string; onClose: () => void }) 
               <div><dt className="inline font-medium">Tạo: </dt><dd className="inline">{formatDate(sf.createdAt)}</dd></div>
               {sf.approvedAt && <div><dt className="inline font-medium">Duyệt: </dt><dd className="inline">{formatDateTime(sf.approvedAt)}</dd></div>}
             </dl>
+            {canChangeOwner && (
+              <div className="mt-2 space-y-1.5 border-t border-stone-100 pt-2" data-owner-change>
+                <p className="text-xs font-medium">Giao cho người phụ trách khác</p>
+                <UserPicker value={newOwner} onChange={setNewOwner} label="Chọn người làm chủ gian hàng" className="w-full" />
+                <button type="button" onClick={() => void onChangeOwner()} disabled={!newOwner} {...busyAttrs} className={`${BTN_SECONDARY} ${BUSY_CLASS}`}>
+                  Giao gian hàng
+                </button>
+                <p className="text-xs text-stone-500">Chỉ giao được cho tài khoản Đại lý hoặc Quản trị, mỗi người chỉ làm chủ một gian hàng, và chỉ khi gian hàng không còn đơn hay phiếu đối soát dở.</p>
+                {ownerNotice && <Notice tone="success" role="status">{ownerNotice}</Notice>}
+              </div>
+            )}
             {sf.headerNote && <p className="mt-2 whitespace-pre-line break-words text-sm">{sf.headerNote}</p>}
             <div className="mt-2 flex items-center gap-3">
               {sf.avatarUrl && (

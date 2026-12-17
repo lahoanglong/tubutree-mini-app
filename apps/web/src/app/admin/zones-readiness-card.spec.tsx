@@ -19,6 +19,7 @@ const mount = () => {
 const LIGHTS: ZonesReadinessDto['lights'] = [
   { key: 'wards', label: 'Danh sách phường loại trừ', ok: true, detail: '40 mã phường loại đã nạp.' },
   { key: 'storefronts', label: 'Gian hàng Thực phẩm và Hoa', ok: true, detail: 'Thực phẩm: cho-deli (chưa công khai); Hoa: la-vie-est-belle (chưa công khai).' },
+  { key: 'owners', label: 'Gian hàng có chủ vào được Cổng người bán', ok: true, detail: 'Thực phẩm: cho-deli có chủ; Hoa: la-vie-est-belle có chủ.' },
   { key: 'skus', label: 'Ít nhất 10 SKU mỗi khu', ok: true, detail: 'Thực phẩm 12/10 (0 đang bật), Hoa 11/10 (0 đang bật).' },
   { key: 'checkout', label: 'Checkout đóng an toàn', ok: true, detail: 'Hàng rào Chỉ giao TP.HCM đang BẬT.' },
 ];
@@ -38,12 +39,12 @@ const stub = (over: Partial<ZonesReadinessDto> = {}) => {
 };
 const rows = (r: Rendered) => Array.from(r.container.querySelectorAll<HTMLElement>('[data-zone-light]'));
 
-describe('ZonesReadinessCard (bốn đèn mở bán)', () => {
-  it('đủ điều kiện: bốn đèn Đạt, nhãn "Đủ điều kiện mở bán", thứ tự đúng, chưa bật khu nào', async () => {
+describe('ZonesReadinessCard (năm đèn mở bán)', () => {
+  it('đủ điều kiện: năm đèn Đạt, nhãn "Đủ điều kiện mở bán", thứ tự đúng, chưa bật khu nào', async () => {
     stub();
     const r = mount();
     await flush(10);
-    expect(rows(r).map((x) => x.dataset.zoneLight)).toEqual(['wards', 'storefronts', 'skus', 'checkout']);
+    expect(rows(r).map((x) => x.dataset.zoneLight)).toEqual(['wards', 'storefronts', 'owners', 'skus', 'checkout']);
     expect(rows(r).every((x) => x.dataset.ok === 'true' && x.textContent!.includes('Đạt'))).toBe(true);
     expect(r.container.textContent).toContain('Đủ điều kiện mở bán');
     expect(r.container.textContent).toContain('Hiện chưa bật khu nào cho khách');

@@ -1,6 +1,6 @@
 import { planVerticalsLaunch, type LaunchState } from './verticals-launch-plan';
 
-const sf = (id: string, slug: string, over: Record<string, unknown> = {}) => ({ id, slug, isPublished: false, isPartner: true, type: 'MERCHANT', takenDownAt: null, products: 12, ...over });
+const sf = (id: string, slug: string, over: Record<string, unknown> = {}) => ({ id, slug, isPublished: false, isPartner: true, type: 'MERCHANT', takenDownAt: null, products: 12, ownerState: 'ok' as const, ...over });
 const WARDS = { 'zones.hcm_excluded_wards': ['84_VN7926740'] };
 const base = (over: Partial<LaunchState> = {}): LaunchState => ({
   storefronts: { food: sf('sf_food', 'cho-deli'), flower: sf('sf_flower', 'la-vie-est-belle') },
@@ -77,5 +77,21 @@ describe('planVerticalsLaunch (bật hai mảng Thực phẩm và Hoa)', () => {
     const off = planVerticalsLaunch(base({ config: { 'zones.hcm_only_enabled': false } }), 'food');
     expect(off.blockers.join(' ')).toContain('zones.hcm_only_enabled');
     expect(off.changes).toEqual([]);
+  });
+});
+
+describe('planVerticalsLaunch: gian hàng khu phải có chủ còn vào được Cổng người bán', () => {
+  it('thiếu chủ → blocker nêu gian hàng, không có thay đổi nào (không bật nửa vời)', () => {
+    const p = planVerticalsLaunch(base({ storefronts: { food: sf('sf_food', 'cho-deli', { ownerState: 'no_owner' }), flower: sf('sf_flower', 'la-vie-est-belle') } }), 'both');
+    expect(p.blockers.join(' ')).toMatch(/cho-deli.*chưa có chủ/s);
+    expect(p.changes).toEqual([]);
+  });
+  it('chỉ kiểm gian hàng của mảng được bật', () => {
+    const state = base({ storefronts: { food: sf('sf_food', 'cho-deli', { ownerState: 'no_owner' }), flower: sf('sf_flower', 'la-vie-est-belle') } });
+    expect(planVerticalsLaunch(state, 'flower').blockers).toEqual([]);
+    expect(planVerticalsLaunch(state, 'food').blockers.join(' ')).toContain('cho-deli');
+  });
+  it.each(['owner_blocked', 'owner_role', 'paused'] as const)('%s → blocker', (ownerState) => {
+    expect(planVerticalsLaunch(base({ storefronts: { food: sf('a', 'cho-deli'), flower: sf('b', 'la-vie-est-belle', { ownerState }) } }), 'flower').blockers.length).toBe(1);
   });
 });

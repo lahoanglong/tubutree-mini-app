@@ -5,6 +5,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
  * AFFILIATE_REVOKE: dấu thu hồi quyền CTV đổi giá trị (from/to = ISO của dấu, null khi không có dấu); ghi cả khi vai trò không đổi.
  * SESSIONS_REVOKED: admin cắt mọi phiên đăng nhập mà không khoá (reason = lý do admin, to = số refresh token đã thu hồi).
  * STOREFRONT_PARTNER: admin bật/tắt cờ đối tác của gian hàng do người này làm chủ (reason = id gian hàng).
+ * STOREFRONT_OWNER: admin đổi chủ gian hàng đối tác (from = id chủ cũ hoặc null, to = id chủ mới, reason = id gian hàng); ghi ở cả chủ cũ và chủ mới.
  * ZALO_LINKED: tài khoản Email tự gắn Zalo trên web (from = EMAIL, to = ZALO), hệ thống ghi, actor null.
  * ZALO_LINK_CONFLICT: lượt gắn Zalo bị từ chối vì Zalo đó đã thuộc tài khoản khác; ghi ở cả hai tài khoản, to = id tài khoản bên kia.
  * ACCOUNT_MERGED: admin gộp tài khoản Email vào tài khoản Zalo của ca ZALO_LINK_CONFLICT (W81-04); ghi ở cả hai tài khoản,
@@ -21,6 +22,7 @@ export type UserAdminEventKind =
   | 'BLOCK'
   | 'UNBLOCK'
   | 'STOREFRONT_PARTNER'
+  | 'STOREFRONT_OWNER'
   | 'WALLET_FORFEIT'
   | 'COMMISSION_FORFEIT'
   | 'AFFILIATE_REVOKE'

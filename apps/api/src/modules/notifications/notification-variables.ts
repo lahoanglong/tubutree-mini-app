@@ -126,6 +126,8 @@ export const TEMPLATE_VARIABLES: Readonly<Record<string, readonly string[]>> = {
   MERCHANT_PAYOUT_CANCELLED_TO_TUBU: ['created', 'amount', 'reason'],
   STOREFRONT_TAKEN_DOWN: ['store', 'reason'],
   STOREFRONT_REINSTATED: ['store'],
+  STOREFRONT_OWNER_ASSIGNED: ['store'],
+  STOREFRONT_OWNER_REMOVED: ['store'],
   STOREFRONT_APPROVED: ['store'],
   MERCHANT_RETURN_REQUESTED: ['order_code', 'items', 'reason'],
   ORDER_MERCHANT_DELAYED: ['order_code', 'store', 'step'],

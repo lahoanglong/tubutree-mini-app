@@ -136,6 +136,8 @@ export const NOTIFICATION_DELIVERY: Readonly<Record<string, NotificationDelivery
   MERCHANT_PRODUCT_EDIT_REJECTED: T,
   STOREFRONT_TAKEN_DOWN: T,
   STOREFRONT_REINSTATED: T,
+  STOREFRONT_OWNER_ASSIGNED: T,
+  STOREFRONT_OWNER_REMOVED: T,
   STOREFRONT_APPROVED: T,
   // Quà thiện chí quản trị viên đã ghi sổ (Điểm Xanh / Ví): việc của chính khách, không phải tin kéo khách.
   GOODWILL_POINTS_CREDITED: T,

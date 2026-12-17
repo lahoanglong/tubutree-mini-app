@@ -95,3 +95,33 @@ export const approveStorefront = (id: string, approved: boolean) =>
 /** `seenChangedAt`: mốc đổi admin đang xem; chủ đổi thêm sau mốc đó thì dấu mới được giữ lại. */
 export const markStorefrontContentSeen = (id: string, seenChangedAt?: string | null) =>
   apiFetch<AdminStorefrontRow>(`/admin/storefronts/${id}/content-seen`, { method: 'POST', ...(seenChangedAt ? { body: { seenChangedAt } } : {}) });
+
+export interface StorefrontOwnerImpact {
+  storefrontId: string;
+  title: string;
+  currentOwner: { id: string; fullName: string | null; phone: string | null; role: string } | null;
+  /** Các khoản còn dính tiền/đơn của gian hàng. */
+  blockers: {
+    openOrders: number;
+    returning: number;
+    unsettledSales: number;
+    unsettledReversals: number;
+    consignmentPending: number;
+    pendingPayouts: number;
+    liveOrders: number;
+    payouts: number;
+  };
+  /** Lý do chưa giao được (null = giao được). Cùng câu mà máy chủ trả khi từ chối. */
+  blockedReason: string | null;
+  /** Tài khoản nhận tiền đối soát của gian hàng (số đã che); đổi chủ không đổi tài khoản này. */
+  bank: { bankName: string | null; accountNoMasked: string | null; accountName: string | null } | null;
+}
+
+export const getStorefrontOwnerImpact = (id: string) => apiFetch<StorefrontOwnerImpact>(`/admin/storefronts/${id}/owner-change`);
+
+/** `expectedOwnerUserId`: chủ admin đang thấy (null = chưa có chủ). Lệch thì máy chủ trả 409. */
+export const changeStorefrontOwner = (id: string, body: { userId: string; expectedOwnerUserId: string | null }) =>
+  apiFetch<{ storefrontId: string; owner: { id: string; fullName: string | null; phone: string | null; role: string }; previousOwnerUserId: string | null }>(
+    `/admin/storefronts/${id}/owner`,
+    { method: 'POST', body },
+  );
