@@ -8,6 +8,12 @@ import { AlertTriangle, ChevronDown, Truck, Zap, Trash2, Minus, Plus } from 'luc
 import { useMutation, useQuery, useQueryClient, useMutationState } from '@tanstack/react-query';
 import { cartSaving, lineCompareAt } from '@tubutree/app-core/commerce/pdp-view';
 import { formatVndShort } from '@/lib/browse-text';
+
+/** "Tiết kiệm" gọn kiểu Shopee (39k, 1,5tr); số từ 1 triệu mà không tròn trăm nghìn ("1234k") đọc khó hơn số đầy đủ nên in đủ. */
+const savingLabel = (n: number) => {
+  const short = formatVndShort(n);
+  return /^\d{4,}k$/.test(short) ? formatVnd(n) : short;
+};
 import { useShowStrikePrice } from '@/lib/use-show-strike-price';
 import { CART_OUT_OF_STOCK, CART_OVER_STOCK_BLOCKED, cartOutOfStockBlocked, cartSoldOutCount } from '@tubutree/app-core/cart-copy';
 import { cartTotalLabel } from '@tubutree/app-core/commerce/cart-total';
@@ -1217,7 +1223,7 @@ export default function CartPage() {
                   </span>
                   {/* Cùng màu deal với dòng "Tiết kiệm" của PDP; không có khoản tiết kiệm thì là lời mời xem chi tiết. */}
                   <span data-testid={saving > 0 ? 'cart-saving' : 'cart-breakdown-hint'} data-plain={saving > 0 ? undefined : 'true'} className="tubu-cart-total-saving">
-                    {saving > 0 ? fillCopy('cart.saving', { x: formatVndShort(saving) }) : fillCopy(breakdownOpen ? 'cart.breakdownHide' : 'cart.breakdownShow')}
+                    {saving > 0 ? fillCopy('cart.saving', { x: savingLabel(saving) }) : fillCopy(breakdownOpen ? 'cart.breakdownHide' : 'cart.breakdownShow')}
                     <ChevronDown size={14} aria-hidden="true" className="tubu-cart-total-chevron" />
                   </span>
                 </button>

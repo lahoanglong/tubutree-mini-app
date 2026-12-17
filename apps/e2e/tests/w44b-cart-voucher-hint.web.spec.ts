@@ -73,7 +73,7 @@ for (const size of SIZES) {
       await page.setViewportSize(size);
     });
 
-    test('mã đủ điều kiện chỉ có MỘT nút "Áp dụng" ở hàng mã; dải thân giỏ là thanh mốc duy nhất nhắc mã sắp mở khoá, trên "Chọn tất cả", nút từ 44px, không tràn ngang', async ({ page, api }) => {
+    test('mã đủ điều kiện: dưới md cuối hàng mã ghi "Có thể giảm X ›" (không nút "Áp dụng"), từ md còn MỘT nút "Áp dụng" ở khung tóm tắt; dải thân giỏ là thanh mốc duy nhất nhắc mã sắp mở khoá, trên "Chọn tất cả", nút từ 44px, không tràn ngang', async ({ page, api }) => {
       mockCart(api);
       await openCart(page);
       await expect(strip(page)).toBeVisible();
@@ -85,12 +85,19 @@ for (const size of SIZES) {
       await expect(bar).toHaveAttribute('role', 'progressbar');
       await expect(bar).toHaveAttribute('aria-valuenow', '75');
       await expect(bar).toHaveAttribute('aria-label', 'Đã đạt 75% đơn tối thiểu của mã giảm giá');
-      await expect(cta(page)).toHaveCount(1);
-      await expect(cta(page)).toHaveAccessibleName(`Áp dụng ngay mã ${APPLY_CODE}`);
-      await expect(cta(page)).toHaveText('Áp dụng');
-      await expect(rowHost(page, size.width).getByTestId('cart-voucher-apply-cta')).toHaveCount(1);
-      await expect(page.getByTestId('coupon-cta')).toHaveCount(0);
-      expect(await cta(page).evaluate((el) => !!el.closest('[data-testid="coupon-row"]'))).toBe(false);
+      if (size.width < 768) {
+        // Giỏ chuẩn Shopee (17/12): dưới md không còn nút "Áp dụng"; cuối hàng mã ghi "Có thể giảm X ›", cả hàng là vùng chạm.
+        await expect(cta(page)).toHaveCount(0);
+        await expect(rowHost(page, size.width).getByTestId('coupon-quick-saving')).toHaveText(`Có thể giảm ${APPLY_DISCOUNT.toLocaleString('vi-VN')}đ`);
+        await expect(page.getByTestId('coupon-cta')).toHaveCount(0);
+      } else {
+        await expect(cta(page)).toHaveCount(1);
+        await expect(cta(page)).toHaveAccessibleName(`Áp dụng ngay mã ${APPLY_CODE}`);
+        await expect(cta(page)).toHaveText('Áp dụng');
+        await expect(rowHost(page, size.width).getByTestId('cart-voucher-apply-cta')).toHaveCount(1);
+        await expect(page.getByTestId('coupon-cta')).toHaveCount(0);
+        expect(await cta(page).evaluate((el) => !!el.closest('[data-testid="coupon-row"]'))).toBe(false);
+      }
 
       await expect(page.getByTestId('cart-voucher-hint'), 'không còn dải nhắc mã riêng dưới thanh').toHaveCount(0);
       await expect(page.getByTestId('freeship-progress'), 'một thanh mốc duy nhất').toHaveCount(1);
@@ -100,14 +107,21 @@ for (const size of SIZES) {
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(size.width);
 
-      const b = (await cta(page).boundingBox())!;
-      expect(b.width, 'chiều rộng nút Áp dụng').toBeGreaterThanOrEqual(44);
-      expect(b.height, 'chiều cao nút Áp dụng').toBeGreaterThanOrEqual(44);
-      expect(b.x + b.width).toBeLessThanOrEqual(size.width);
+      if (size.width < 768) {
+        const row = (await couponRow(page).boundingBox())!;
+        expect(row.height, 'cả hàng mã là vùng chạm từ 44px').toBeGreaterThanOrEqual(44);
+        expect(row.x + row.width).toBeLessThanOrEqual(size.width);
+      } else {
+        const b = (await cta(page).boundingBox())!;
+        expect(b.width, 'chiều rộng nút Áp dụng').toBeGreaterThanOrEqual(44);
+        expect(b.height, 'chiều cao nút Áp dụng').toBeGreaterThanOrEqual(44);
+        expect(b.x + b.width).toBeLessThanOrEqual(size.width);
+      }
       expect(await noHorizontalScroll(page)).toBe(true);
     });
 
-    test('một chạm "Áp dụng": gửi đúng một lệnh áp mã GIAM20, nút và dải gợi ý biến mất vì giỏ đã có mã, hàng mã ghi mã, lời "Đã áp dụng mã GIAM20" hiện cho trình đọc màn hình', async ({ page, api }) => {
+    test('một chạm "Áp dụng" (từ md): gửi đúng một lệnh áp mã GIAM20, nút và dải gợi ý biến mất vì giỏ đã có mã, hàng mã ghi mã, lời "Đã áp dụng mã GIAM20" hiện cho trình đọc màn hình', async ({ page, api }) => {
+      test.skip(size.width < 768, 'Giỏ chuẩn Shopee: dưới md không còn nút Áp dụng ở giỏ');
       mockCart(api);
       await openCart(page);
       await expect(cta(page)).toBeVisible();
@@ -124,10 +138,11 @@ for (const size of SIZES) {
       expect(await noHorizontalScroll(page)).toBe(true);
     });
 
-    test('bấm chữ của hàng mã (không phải nút "Áp dụng") mở danh sách chọn mã và KHÔNG gửi lệnh áp mã', async ({ page, api }) => {
+    test('chạm hàng mã mở danh sách chọn mã và KHÔNG tự gửi lệnh áp mã', async ({ page, api }) => {
       mockCart(api);
       await openCart(page);
-      await expect(cta(page)).toBeVisible();
+      if (size.width < 768) await expect(rowHost(page, size.width).getByTestId('coupon-quick-saving')).toBeVisible();
+      else await expect(cta(page)).toBeVisible();
       await couponRow(page).click();
       if (size.width < 768) await expect(page.getByRole('dialog')).toBeVisible();
       else await expect(couponRow(page)).toHaveAttribute('aria-expanded', 'true');
@@ -135,7 +150,8 @@ for (const size of SIZES) {
       expect(await noHorizontalScroll(page)).toBe(true);
     });
 
-    test('áp không được: lời báo của máy chủ hiện ngay dưới hàng mã (role=alert) và gắn với nút, dải nhắc mở khoá còn nguyên, nút bấm lại được', async ({ page, api }) => {
+    test('áp không được (từ md): lời báo của máy chủ hiện ngay dưới hàng mã (role=alert) và gắn với nút, dải nhắc mở khoá còn nguyên, nút bấm lại được', async ({ page, api }) => {
+      test.skip(size.width < 768, 'Giỏ chuẩn Shopee: dưới md không còn nút Áp dụng ở giỏ');
       mockCart(api, { applyError: 'Mã giảm giá đã hết lượt dùng.' });
       await openCart(page);
 

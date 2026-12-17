@@ -51,6 +51,12 @@ import { EmptyState, ErrorState } from '../components/ui/empty-state';
 import { RecentlyViewedRail } from '../components/catalog/recently-viewed-rail';
 import { SuggestedRail } from '../components/catalog/suggested-rail';
 import { formatVnd, formatVndShort } from '../utils/format';
+
+/** "Tiết kiệm" gọn kiểu Shopee (39k, 1,5tr); số từ 1 triệu mà không tròn trăm nghìn ("1234k") đọc khó hơn số đầy đủ nên in đủ. */
+const savingLabel = (n: number) => {
+  const short = formatVndShort(n);
+  return /^\d{4,}k$/.test(short) ? formatVnd(n) : short;
+};
 import { clampPercent } from '../utils/flash-display';
 import { vi } from '../i18n/vi';
 import { haptic } from '../utils/haptic';
@@ -1458,7 +1464,7 @@ function StickySummary({
       </span>
       {/* Cùng màu deal với dòng "Tiết kiệm" của PDP (một màu cho mọi khoản giảm giá, DESIGN.md); không có khoản tiết kiệm thì là lời mời xem chi tiết. */}
       <span data-testid={saving > 0 ? 'cart-saving' : 'cart-breakdown-hint'} data-plain={saving > 0 ? undefined : 'true'} className="tubu-cart-total-saving">
-        {saving > 0 ? fillCopy('cart.saving', { x: formatVndShort(saving) }) : fillCopy(breakdownOpen ? 'cart.breakdownHide' : 'cart.breakdownShow')}
+        {saving > 0 ? fillCopy('cart.saving', { x: savingLabel(saving) }) : fillCopy(breakdownOpen ? 'cart.breakdownHide' : 'cart.breakdownShow')}
         <ChevronDown size={14} aria-hidden="true" className="tubu-cart-total-chevron" />
       </span>
     </button>

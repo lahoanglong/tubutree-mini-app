@@ -60,8 +60,8 @@ test.describe('Giỏ Mini App: chân dính gọn', () => {
     // tubu-w47-01: dòng "Giảm giá combo" gập trong chi tiết tính tiền; chân dính đo ở trạng thái mặc định (gập).
     await expect(bar(page).getByText('Giảm giá combo')).toBeHidden();
     const h = await barHeight(page);
-    // Trước G2 combo không vào "Tiết kiệm" nên ca này không có dòng đó và cao ≤175; nay có dòng "Tiết kiệm 6.000đ" dưới số tiền (khối tổng cao hơn nút ~10px).
-    await expect(page.getByTestId('cart-saving')).toHaveText('Tiết kiệm 6.000đ');
+    // Trước G2 combo không vào "Tiết kiệm" nên ca này không có dòng đó và cao ≤175; nay có dòng "Tiết kiệm 6k" dưới số tiền (khối tổng cao hơn nút ~10px).
+    await expect(page.getByTestId('cart-saving')).toHaveText('Tiết kiệm 6k');
     expect(h, `chân dính cao ${h}px`).toBeLessThanOrEqual(190);
     const total = (await page.getByTestId('cart-total-value').boundingBox())!;
     const pay = (await payButton(page).boundingBox())!;
@@ -121,36 +121,31 @@ test.describe('Giỏ Mini App: chân dính gọn', () => {
     expect(last.y + last.height, `dòng cuối kết thúc ở ${Math.round(last.y + last.height)}px, chân dính bắt đầu ở ${Math.round(top)}px`).toBeLessThanOrEqual(top);
   });
 
-  // Máy hẹp 320px chỉ thử chữ dài nhất (99 mã, số lẻ bảy chữ số).
+  // Giỏ chuẩn Shopee (chủ 17/12 08:43): có mã dùng được thì cuối hàng "Mã giảm giá" ghi "Có thể giảm X ›" và cả hàng là một vùng chạm mở tấm chọn mã,
+  // không còn nút "Áp dụng" riêng. Máy hẹp 320px chỉ thử số dài nhất (số lẻ bảy chữ số).
   for (const [usable, maxSaving, text, width] of [
-    [6, 60_000, '6 mã · giảm đến 60.000đ', 375],
-    [9, 123_456, '9 mã · giảm đến 123.456đ', 375],
-    [99, 1_234_567, '99 mã · giảm đến 1.234.567đ', 375],
-    [99, 1_234_567, '99 mã · giảm đến 1.234.567đ', 320],
+    [6, 60_000, 'Có thể giảm 60.000đ', 375],
+    [9, 123_456, 'Có thể giảm 123.456đ', 375],
+    [99, 1_234_567, 'Có thể giảm 1.234.567đ', 375],
+    [99, 1_234_567, 'Có thể giảm 1.234.567đ', 320],
   ] as const) {
-    test(`${width}px, gợi ý ${usable} mã dùng được, mã tốt nhất giảm ${maxSaving}: hiện đủ "${text}" trên một dòng, không bị cắt "…" (P1 #8)`, async ({ page, api }) => {
+    test(`${width}px, có ${usable} mã dùng được, mã tốt nhất giảm ${maxSaving}: cuối hàng mã ghi "${text}" trên một dòng, cả hàng là vùng chạm, không còn nút Áp dụng`, async ({ page, api }) => {
       mockFooterCart(api, { lines: 3, reached: true, hint: { usable, maxSaving } });
       if (width === 320) await page.setViewportSize({ width: 320, height: 640 });
       await openCart(page);
 
-      const hint = bar(page).getByText(text, { exact: true });
-      await expect(hint).toBeVisible();
-      const fit = await hint.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
-      expect(fit.scroll, `chữ gợi ý cần ${fit.scroll}px, chỗ có ${fit.client}px`).toBeLessThanOrEqual(fit.client);
-      // Số tiền chính xác như ở thanh toán vẫn một dòng, kể cả số lẻ (123.456đ, 1.234.567đ) và 99 mã; hàng mã vẫn 44px nên chân dính không cao thêm.
-      const lines = Math.round((await hint.evaluate((el) => el.getBoundingClientRect().height)) / 16);
-      expect(lines, `gợi ý chiếm ${lines} dòng`).toBeLessThanOrEqual(1);
-      expect(await barHeight(page), 'hàng mã vẫn 44px nên chân dính không cao thêm').toBeLessThanOrEqual(150);
-      // W166: có mã dùng được thì cuối hàng là nút "Áp dụng" (thay "Chọn mã ›"), nút vẫn từ 44px và hàng không cao thêm.
-      const apply = bar(page).getByTestId('cart-voucher-apply-cta');
-      await expect(apply).toHaveText('Áp dụng');
-      await expect(apply).toHaveAccessibleName(/^Áp dụng ngay mã FT\d+$/);
+      const saving = bar(page).getByTestId('coupon-quick-saving');
+      await expect(saving).toHaveText(text);
+      const fit = await saving.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+      expect(fit.scroll, `chữ cần ${fit.scroll}px, chỗ có ${fit.client}px`).toBeLessThanOrEqual(fit.client);
+      const lines = Math.round((await saving.evaluate((el) => el.getBoundingClientRect().height)) / 16);
+      expect(lines, `"${text}" chiếm ${lines} dòng`).toBeLessThanOrEqual(1);
+      await expect(bar(page).getByTestId('cart-voucher-apply-cta')).toHaveCount(0);
       await expect(bar(page).getByText('Chọn mã')).toHaveCount(0);
-      const a = (await apply.boundingBox())!;
-      expect(a.height, 'chiều cao nút Áp dụng').toBeGreaterThanOrEqual(44);
-      expect(a.x + a.width, 'nút Áp dụng nằm trong màn hình').toBeLessThanOrEqual(width);
-      const hintBox = (await hint.boundingBox())!;
-      expect(hintBox.x + hintBox.width, 'gợi ý không đè lên nút Áp dụng').toBeLessThanOrEqual(a.x);
+      expect(await barHeight(page), 'hàng mã vẫn 44px nên chân dính không cao thêm').toBeLessThanOrEqual(150);
+      const row = (await bar(page).getByTestId('coupon-row').boundingBox())!;
+      expect(row.height, 'cả hàng mã là vùng chạm ≥44px').toBeGreaterThanOrEqual(44);
+      expect(row.x + row.width, 'hàng mã nằm trong màn hình').toBeLessThanOrEqual(width);
     });
   }
 
