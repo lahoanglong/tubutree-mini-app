@@ -64,6 +64,7 @@ export class ChodeliPartnerOrderSweeper {
     for (const [name, step] of [
       ['cancel', () => this.cancelPass(ids, now)],
       ['revive', () => this.revivePass(now)],
+      ['unknown', () => this.unknownPass(now)],
       ['stuck', () => this.stuckPass(now)],
     ] as const) {
       try {
@@ -137,6 +138,29 @@ export class ChodeliPartnerOrderSweeper {
       } catch (err) {
         this.logger.error(`Chợ Deli ${o.code}: không xếp được job huỷ (${safeErrorText(err)}).`);
       }
+    }
+  }
+
+  /**
+   * Đơn "chưa rõ" (đã thử gửi mà ERP chưa xác nhận) nằm yên trong DB quá 30 phút: nhặt lại từ DB dù job đã hết lượt hoặc mất khỏi Redis.
+   * Có ý định huỷ chưa xong thì xếp lại/chạy lại job huỷ (bỏ qua hạn xếp lại của job); luôn báo Admin một lần (khử lặp 24 giờ) để người kiểm ERP.
+   */
+  private async unknownPass(now: Date): Promise<void> {
+    const rows = await this.prisma.partnerOrderPush.findMany({
+      where: { pushState: 'UNKNOWN', updatedAt: { lt: new Date(now.getTime() - CHODELI_PARTNER_ORDER_STUCK_AFTER_MS) } },
+      select: { orderCode: true, cancelRequestedAt: true, cancelConfirmedAt: true, cancelResult: true, pushInFlightUntil: true },
+      take: 100,
+    });
+    for (const r of rows) {
+      if (r.pushInFlightUntil && r.pushInFlightUntil.getTime() > now.getTime()) continue;
+      const wantsCancel = !!r.cancelRequestedAt && !r.cancelConfirmedAt && r.cancelResult !== 'too_late' && r.cancelResult !== 'rejected';
+      if (wantsCancel) {
+        const cancelId = chodeliPartnerOrderCancelJobId(r.orderCode);
+        const job = await this.queue.getJob(cancelId);
+        if (job && (await job.getState()) === 'failed') await job.retry('failed').catch((err: unknown) => this.logger.warn(`Chợ Deli ${r.orderCode}: không chạy lại được job huỷ (${safeErrorText(err)}).`));
+        else await ensureChodeliJob(this.queue, cancelId, () => enqueueChodeliPartnerOrderCancel(this.queue, r.orderCode, new Date(now.getTime() + CHODELI_PARTNER_ORDER_CANCEL_LOOKBACK_MS)));
+      }
+      await this.alerts.alert(r.orderCode, 'stuck', wantsCancel ? 'huỷ đơn, chưa rõ ERP đã nhận lệnh tạo hay chưa, đã xếp lại lệnh huỷ' : 'chưa rõ ERP đã nhận lệnh tạo hay chưa, cần kiểm ERP');
     }
   }
 

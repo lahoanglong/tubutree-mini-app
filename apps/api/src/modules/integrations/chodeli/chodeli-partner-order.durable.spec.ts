@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { readChodeliPartnerOrderEnv } from './chodeli-partner-order.config';
 import { fakePushStore } from './chodeli-partner-order.fake-store';
 import { ChodeliPartnerOrderProcessor } from './chodeli-partner-order.processor';
@@ -57,12 +58,13 @@ function world(opts: { status?: string; rows?: Parameters<typeof fakePushStore>[
   const queue = {
     name: 'chodeli-partner-order',
     add: jest.fn(async (name: string, _data: unknown, o: { jobId: string }) => void jobs.set(o.jobId, { name, state: 'waiting' })),
-    getJob: jest.fn(async (id: string) => (jobs.has(id) ? { getState: async () => jobs.get(id)!.state, remove: async () => void jobs.delete(id) } : null)),
+    getJob: jest.fn(async (id: string) => (jobs.has(id) ? { getState: async () => jobs.get(id)!.state, remove: async () => void jobs.delete(id), retry: async () => void (jobs.get(id)!.state = 'waiting') } : null)),
     getFailed: jest.fn(async () => []),
     getJobs: jest.fn(async () => []),
   };
-  const sweeper = new ChodeliPartnerOrderSweeper(prisma as never, queue as never, { alert: jest.fn() } as never, env);
-  return { order, push, prisma, erp, sender, sweeper, queue, jobs };
+  const alerts = { alert: jest.fn().mockResolvedValue(undefined) };
+  const sweeper = new ChodeliPartnerOrderSweeper(prisma as never, queue as never, alerts as never, env);
+  return { order, push, prisma, erp, sender, sweeper, queue, jobs, alerts };
 }
 
 describe('đẩy/huỷ đơn Chợ Deli bền trong DB (hợp đồng v1.2)', () => {
@@ -291,5 +293,68 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (hợp đồng v1.2)', ()
     const w = world();
     w.erp.tombstones.add('TB1');
     await expect(w.sender.deliver('TB1')).rejects.toThrow('already_cancelled_live_order');
+  });
+
+  it('lỗi ghi DB: thành lỗi tạm chodeli_db (job thử lại được), lệnh tạo không tới ERP khi không ghi được trạng thái', async () => {
+    const w = world();
+    w.push.upsert.mockRejectedValueOnce(new Error('P1001 connection refused to 10.0.0.5'));
+    await expect(w.sender.deliver('TB1')).rejects.toThrow('chodeli_db');
+    expect(w.erp.calls).toEqual([]);
+    const { isTransientFailure } = await import('./chodeli-partner-order.queue');
+    expect(isTransientFailure('chodeli_db')).toBe(true);
+  });
+
+  it('đơn UNKNOWN quá 30 phút mà job đã hỏng/mất: bộ quét nhặt lại từ DB, chạy lại job huỷ (bỏ qua hạn), báo Admin', async () => {
+    const old = new Date(NOW.getTime() - 40 * 60_000);
+    const w = world({ status: 'CANCELLED', rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', cancelRequestedAt: old, updatedAt: old }] });
+    w.jobs.set('cancel-TB1', { name: 'cancel', state: 'failed' });
+    await w.sweeper.sweep(NOW);
+    expect(w.jobs.get('cancel-TB1')!.state).toBe('waiting');
+    expect(w.alerts.alert).toHaveBeenCalledWith('TB1', 'stuck', expect.stringContaining('chưa rõ'));
+    w.jobs.clear(); // Redis mất job
+    await w.sweeper.sweep(NOW);
+    expect(w.jobs.get('cancel-TB1')).toBeDefined();
+  });
+
+  it('đơn UNKNOWN chưa huỷ, quá 30 phút: chỉ báo Admin; đang trong cửa sổ "đang bay" hoặc mới đây thì không báo', async () => {
+    const old = new Date(NOW.getTime() - 40 * 60_000);
+    const w = world({ rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', updatedAt: old }] });
+    await w.sweeper.sweep(NOW);
+    expect(w.alerts.alert).toHaveBeenCalledWith('TB1', 'stuck', expect.stringContaining('cần kiểm ERP'));
+    const fresh = world({ rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', updatedAt: new Date(NOW.getTime() - 60_000) }] });
+    await fresh.sweeper.sweep(NOW);
+    expect(fresh.alerts.alert).not.toHaveBeenCalledWith('TB1', 'stuck', expect.stringContaining('chưa rõ'));
+    const flying = world({ rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', updatedAt: old, pushInFlightUntil: new Date(NOW.getTime() + 60_000) }] });
+    await flying.sweeper.sweep(NOW);
+    expect(flying.alerts.alert).not.toHaveBeenCalledWith('TB1', 'stuck', expect.stringContaining('chưa rõ'));
+  });
+
+  it('kho giả báo lỗi khi gặp điều kiện where hoặc giá trị data nó không hiểu', async () => {
+    const w = world({ rows: [{ orderCode: 'TB1' }] });
+    await expect(w.push.findMany({ where: { pushInFlightUntil: null } as never })).rejects.toThrow('không hiểu');
+    await expect(w.push.updateMany({ where: { orderCode: 'TB1', cancelRequestedAt: { not: null } } as never, data: {} })).rejects.toThrow('chỉ hiểu null');
+    await expect(w.push.update({ where: { orderCode: 'TB1' }, data: { pushAttempts: { decrement: 1 } } })).rejects.toThrow();
+  });
+
+  it('409 already_cancelled của lệnh tạo ghi log mức thông tin, không phải ERROR', async () => {
+    const w = world({ status: 'CANCELLED' });
+    w.erp.tombstones.add('TB1');
+    w.push.rows.set('TB1', { ...w.push.rows.get('TB1')!, orderCode: 'TB1' } as never);
+    const err = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const info = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const live = world();
+    live.erp.tombstones.add('TB1');
+    live.push.rows.set('TB1', { orderCode: 'TB1', pushState: 'UNKNOWN', pushAttempts: 0, pushInFlightUntil: null, pushConfirmedAt: null, cancelRequestedAt: null, cancelConfirmedAt: null, cancelResult: null, updatedAt: new Date() });
+    const claim = live.push.updateMany.getMockImplementation()!;
+    live.push.updateMany.mockImplementationOnce(async (a: Parameters<typeof claim>[0]) => {
+      const r = await claim(a);
+      live.push.rows.get('TB1')!.cancelRequestedAt = new Date();
+      return r;
+    });
+    await live.sender.deliver('TB1');
+    expect(err).not.toHaveBeenCalled();
+    expect(info).toHaveBeenCalledWith(expect.stringContaining('already_cancelled'));
+    err.mockRestore();
+    info.mockRestore();
   });
 });

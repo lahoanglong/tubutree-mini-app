@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { UnrecoverableError } from 'bullmq';
 import { PrismaService } from '../../../prisma/prisma.service';
@@ -69,11 +70,25 @@ export class ChodeliPartnerOrderSender {
   private readonly readEnv: () => ChodeliPartnerOrderEnv;
   private readonly doFetch: FetchLike;
 
+  /** Mọi lỗi DB khi ghi trạng thái đẩy đơn thành lỗi tạm `chodeli_db`: job thử lại, bộ quét nhặt lại từ DB, không để lỗi Prisma lạ làm job hỏng im lặng. */
+  private readonly store: PrismaService['partnerOrderPush'];
+
   constructor(
     private readonly prisma: PrismaService,
     @Optional() @Inject(CHODELI_PARTNER_ORDER_ENV_READER) readEnv?: () => ChodeliPartnerOrderEnv,
     @Optional() @Inject(CHODELI_PARTNER_ORDER_FETCH) doFetch?: FetchLike,
   ) {
+    this.store = new Proxy(this.prisma.partnerOrderPush, {
+      get: (target, prop, receiver) => {
+        const v = Reflect.get(target, prop, receiver) as unknown;
+        if (typeof v !== 'function') return v;
+        return (...args: unknown[]) =>
+          (v as (...a: unknown[]) => Promise<unknown>).apply(target, args).catch((err: unknown) => {
+            this.logger.error(`Chợ Deli: ghi/đọc bảng trạng thái đẩy đơn lỗi (${safeErrorText(err)}).`);
+            throw new Error('chodeli_db');
+          });
+      },
+    });
     this.readEnv = readEnv ?? (() => readChodeliPartnerOrderEnv());
     this.doFetch = doFetch ?? ((url, init) => fetch(url, init));
   }
@@ -96,24 +111,24 @@ export class ChodeliPartnerOrderSender {
       return 'nothing_to_send';
     }
 
-    const row = await this.prisma.partnerOrderPush.findUnique({ where: { orderCode: code } });
+    const row = await this.store.findUnique({ where: { orderCode: code } });
     if (row?.pushState === 'CONFIRMED') return 'sent';
     // Đơn đã huỷ (hoặc ý định huỷ đã ghi bền): không gửi lệnh tạo nữa. Nếu lần trước đã thử mà chưa rõ, lệnh huỷ theo mã đơn lo phần còn lại.
     if (order.status === 'CANCELLED' || row?.cancelRequestedAt) {
-      if (row && order.status === 'CANCELLED' && !row.cancelRequestedAt) await this.prisma.partnerOrderPush.update({ where: { orderCode: code }, data: { cancelRequestedAt: new Date() } });
+      if (row && order.status === 'CANCELLED' && !row.cancelRequestedAt) await this.store.update({ where: { orderCode: code }, data: { cancelRequestedAt: new Date() } });
       this.logger.warn(`Chợ Deli ${code}: đơn đã huỷ trước khi gửi xong, không gửi lệnh tạo.`);
       return 'cancelled_before_send';
     }
 
     // Ghi bền TRƯỚC khi POST và nhận lượt có điều kiện (chưa CONFIRMED, chưa có ý định huỷ): huỷ ghi xen giữa thì không POST, từ đây "chưa rõ" khác "chưa từng gửi".
     const holdUntil = new Date(Date.now() + CHODELI_PARTNER_ORDER_TIMEOUT_MS + 5_000);
-    await this.prisma.partnerOrderPush.upsert({ where: { orderCode: code }, create: { orderCode: code, pushState: 'UNKNOWN' }, update: {} });
-    const claimed = await this.prisma.partnerOrderPush.updateMany({
+    await this.store.upsert({ where: { orderCode: code }, create: { orderCode: code, pushState: 'UNKNOWN' }, update: {} });
+    const claimed = await this.store.updateMany({
       where: { orderCode: code, cancelRequestedAt: null, pushState: { not: 'CONFIRMED' } },
       data: { pushState: 'UNKNOWN', pushAttempts: { increment: 1 }, pushInFlightUntil: holdUntil },
     });
     if (claimed.count === 0) {
-      const now = await this.prisma.partnerOrderPush.findUnique({ where: { orderCode: code } });
+      const now = await this.store.findUnique({ where: { orderCode: code } });
       return now?.pushState === 'CONFIRMED' ? 'sent' : 'cancelled_before_send';
     }
     try {
@@ -121,9 +136,9 @@ export class ChodeliPartnerOrderSender {
     } catch (err) {
       // Hợp đồng v1.3: ERP đã giữ mốc huỷ của mã đơn này (lệnh huỷ tới trước) nên từ chối tạo bằng 409 already_cancelled: xong, không báo lỗi.
       if (err instanceof UnrecoverableError && err.message === 'chodeli_http_409_already_cancelled') {
-        await this.prisma.partnerOrderPush.update({ where: { orderCode: code }, data: { pushState: 'REJECTED', pushInFlightUntil: null, cancelConfirmedAt: new Date(), cancelResult: 'already_cancelled' } });
+        await this.store.update({ where: { orderCode: code }, data: { pushState: 'REJECTED', pushInFlightUntil: null, cancelConfirmedAt: new Date(), cancelResult: 'already_cancelled' } });
         // ERP nói đã huỷ mà đơn Tubu còn sống (ERP lỗi hoặc nhân viên ERP huỷ tay): không được im lặng, báo Admin qua lỗi dứt khoát.
-        const fresh = await this.prisma.partnerOrderPush.findUnique({ where: { orderCode: code } });
+        const fresh = await this.store.findUnique({ where: { orderCode: code } });
         if (!fresh?.cancelRequestedAt) throw new UnrecoverableError('chodeli_http_409_already_cancelled_live_order');
         this.logger.warn(`Chợ Deli ${code}: ERP đã có mốc huỷ cho đơn này, không tạo (xong).`);
         return 'erp_already_cancelled';
@@ -137,7 +152,7 @@ export class ChodeliPartnerOrderSender {
         .catch(() => undefined);
       throw err;
     }
-    await this.prisma.partnerOrderPush.update({ where: { orderCode: code }, data: { pushState: 'CONFIRMED', pushConfirmedAt: new Date(), pushInFlightUntil: null } });
+    await this.store.update({ where: { orderCode: code }, data: { pushState: 'CONFIRMED', pushConfirmedAt: new Date(), pushInFlightUntil: null } });
     return 'sent';
   }
 
@@ -151,7 +166,7 @@ export class ChodeliPartnerOrderSender {
       this.logger.warn(`Chợ Deli ${code}: cầu đang tắt hoặc thiếu cấu hình, thử lại sau.`);
       throw new Error('chodeli_disabled');
     }
-    const row = await this.prisma.partnerOrderPush.findUnique({ where: { orderCode: code } });
+    const row = await this.store.findUnique({ where: { orderCode: code } });
     if (!row || row.pushState === 'REJECTED') {
       this.logger.log(`Chợ Deli ${code}: ERP chưa từng nhận đơn, không cần huỷ.`);
       return 'nothing_to_cancel';
@@ -164,7 +179,7 @@ export class ChodeliPartnerOrderSender {
     } catch (err) {
       // ERP từ chối dứt khoát lệnh huỷ (vd 409 too_late): ghi kết quả để bộ quét không báo lại mãi nhưng KHÔNG đóng dấu xong: Admin sửa nguyên nhân rồi bấm thử lại thì lệnh huỷ vẫn đi được.
       if (err instanceof UnrecoverableError) {
-        await this.prisma.partnerOrderPush.update({ where: { orderCode: code }, data: { cancelResult: err.message.startsWith('chodeli_http_409_too_late') ? 'too_late' : 'rejected' } }).catch(() => undefined);
+        await this.store.update({ where: { orderCode: code }, data: { cancelResult: err.message.startsWith('chodeli_http_409_too_late') ? 'too_late' : 'rejected' } }).catch(() => undefined);
       }
       throw err;
     }
@@ -173,7 +188,7 @@ export class ChodeliPartnerOrderSender {
     if (unknownRef && row.pushState === 'CONFIRMED') throw new UnrecoverableError('chodeli_http_404_unknown_ref_after_confirmed');
     // v1.3: ERP lưu mốc huỷ khi nhận lệnh huỷ cho đơn chưa có và từ chối tạo sau đó (409 already_cancelled), nên 404 unknown_ref là xong.
     if (unknownRef) this.logger.warn(`Chợ Deli ${code}: ERP chưa có đơn này (unknown_ref), ERP giữ mốc huỷ, ghi nhận huỷ xong.`);
-    await this.prisma.partnerOrderPush.update({
+    await this.store.update({
       where: { orderCode: code },
       data: { cancelConfirmedAt: new Date(), cancelResult: unknownRef ? 'unknown_ref' : res.reason === 'already_cancelled' ? 'already_cancelled' : 'cancelled', ...(row.cancelRequestedAt ? {} : { cancelRequestedAt: new Date() }) },
     });
@@ -215,6 +230,11 @@ export class ChodeliPartnerOrderSender {
         throw new Error(`chodeli_http_${res.status}`);
       }
       const reason = earlyReason !== undefined ? earlyReason : await reasonOf(res);
+      // 409 already_cancelled của lệnh tạo là kết quả bình thường của v1.3 (ERP giữ mốc huỷ), không phải lỗi.
+      if (!acceptNotFound && res.status === 409 && reason === 'already_cancelled') {
+        this.logger.log(`Chợ Deli ${code}: ERP trả 409 already_cancelled (mốc huỷ v1.3), coi là xong.`);
+        throw new UnrecoverableError('chodeli_http_409_already_cancelled');
+      }
       this.logger.error(`Chợ Deli ${code}: ERP từ chối HTTP ${res.status}${reason ? ` ${reason}` : ''} (lần ${attempt}), dừng, cần xử lý tay.`);
       throw new UnrecoverableError(`chodeli_http_${res.status}${reason ? `_${reason}` : ''}`);
     } catch (err) {

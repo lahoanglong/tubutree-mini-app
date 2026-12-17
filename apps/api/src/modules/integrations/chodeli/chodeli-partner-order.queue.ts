@@ -31,7 +31,7 @@ export function enqueueChodeliPartnerOrderCancel(queue: Queue, code: string, ret
 }
 
 /** Lỗi tạm: bộ quét được xếp lại. Lỗi dứt khoát (4xx, chuyển hướng) thì không. */
-export const isTransientFailure = (failedReason: string | undefined): boolean => /^chodeli_(network|timeout|disabled|inflight|http_(5\d\d|401|408|425|429))$/.test(failedReason ?? '');
+export const isTransientFailure = (failedReason: string | undefined): boolean => /^chodeli_(network|timeout|disabled|inflight|db|http_(5\d\d|401|408|425|429))$/.test(failedReason ?? '');
 
 /**
  * Hạn xếp lại job lỗi tạm: trước giờ chốt của ngày giao (21:00 hôm trước, giờ Việt Nam; `food.date` và `food.cutoff` máy chủ ghi lúc đặt).
