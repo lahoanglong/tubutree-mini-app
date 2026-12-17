@@ -257,7 +257,7 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
     const admin = await user('ADMIN');
     const oldOwner = await user();
     const next = await user();
-    const s = await store(oldOwner.id, { bankName: 'VCB', bankAccountNo: '0011223344', bankAccountName: 'CONG TY GIAN HANG' });
+    const s = await store(oldOwner.id, { bankName: 'VCB', bankAccountNo: '7712345601', bankAccountName: 'CONG TY GIAN HANG' });
     const buyer = await user('CUSTOMER', { walletBalance: 0 });
     const product = await prisma.product.create({
       data: {
@@ -288,14 +288,14 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
     expect(await ownerOf(s.id)).toBe(next.id);
     // Phiếu đã lập không đổi, dòng không đổi.
     const kept = await prisma.merchantPayout.findUniqueOrThrow({ where: { id: payout.id }, include: { lines: true } });
-    expect(kept.bankInfo).toEqual({ bankName: 'VCB', accountNo: '0011223344', accountName: 'CONG TY GIAN HANG' });
+    expect(kept.bankInfo).toEqual({ bankName: 'VCB', accountNo: '7712345601', accountName: 'CONG TY GIAN HANG' });
     expect(kept.lines.map((l) => l.orderId)).toEqual([sold.id]);
     // B đổi tài khoản của gian hàng: B xem phiếu cũ của A chỉ thấy 4 số cuối; số mới của B thấy đủ.
     await prisma.storefront.update({ where: { id: s.id }, data: { bankAccountNo: '5566778899' } });
     const view = await settlement.myStatement(next.id);
     const shown = view.payouts.find((p) => p.id === payout.id)!;
-    expect((shown.bankInfo as { accountNo: string }).accountNo).toBe('••••••3344');
-    expect(JSON.stringify(view)).not.toContain('0011223344');
+    expect((shown.bankInfo as { accountNo: string }).accountNo).toBe('••••••5601');
+    expect(JSON.stringify(view)).not.toContain('7712345601');
     expect((await owners.impact(s.id)).bank).toEqual({ bankName: 'VCB', accountNoMasked: '••••••8899', accountName: 'CONG TY GIAN HANG' });
   });
 
