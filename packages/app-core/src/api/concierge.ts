@@ -26,7 +26,7 @@ export interface MealKitResult {
   baskets: MealKitBasket[];
 }
 export interface FlowerCardResult {
-  text: string;
+  cards: string[];
   source: 'ai' | 'template';
 }
 

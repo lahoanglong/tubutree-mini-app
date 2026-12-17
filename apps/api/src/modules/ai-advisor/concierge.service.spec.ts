@@ -77,16 +77,29 @@ describe('ConciergeService.writeCard', () => {
 
   it('chưa cấu hình LLM → câu mẫu có tên người nhận', async () => {
     const { svc } = make({ llm: { isConfigured: () => false } });
-    expect(await svc.writeCard('u1', input)).toEqual({ text: expect.stringContaining('Mai'), source: 'template' });
+    const r = await svc.writeCard('u1', input);
+    expect(r.source).toBe('template');
+    expect(r.cards).toHaveLength(3);
+    expect(new Set(r.cards).size).toBe(3);
+    expect(r.cards.every((c) => c.includes('Mai'))).toBe(true);
   });
 
   it('LLM trả lời → làm sạch, giữ trong 200 ký tự, source=ai; prompt không rò hướng dẫn vào lời chúc', async () => {
-    const complete = jest.fn().mockResolvedValue('"Chúc Mai sinh nhật thật vui và nhiều niềm vui."');
+    const complete = jest.fn().mockResolvedValue('1. "Chúc Mai sinh nhật thật vui."\n- Tuổi mới thật nhiều niềm vui nhé Mai.\n\n3) Mai luôn khoẻ và hạnh phúc.');
     const { svc } = make({ llm: { isConfigured: () => true, complete } });
     const r = await svc.writeCard('u1', { ...input, note: 'mẹ thích hoa hồng' });
-    expect(r).toEqual({ text: 'Chúc Mai sinh nhật thật vui và nhiều niềm vui.', source: 'ai' });
+    expect(r).toEqual({ cards: ['Chúc Mai sinh nhật thật vui.', 'Tuổi mới thật nhiều niềm vui nhé Mai.', 'Mai luôn khoẻ và hạnh phúc.'], source: 'ai' });
     const sent = complete.mock.calls[0][0] as Array<{ role: string; content: string }>;
     expect(sent[1]!.content).toContain('mẹ thích hoa hồng');
+  });
+
+  it('AI chỉ trả 1 dòng → bù câu mẫu cho đủ 3, không trùng', async () => {
+    const { svc } = make({ llm: { isConfigured: () => true, complete: jest.fn().mockResolvedValue('Chúc Mai vui.') } });
+    const r = await svc.writeCard('u1', input);
+    expect(r.source).toBe('ai');
+    expect(r.cards).toHaveLength(3);
+    expect(new Set(r.cards).size).toBe(3);
+    expect(r.cards[0]).toBe('Chúc Mai vui.');
   });
 
   it('LLM lỗi hoặc trả rỗng → câu mẫu, không ném lỗi', async () => {
