@@ -45,6 +45,7 @@ export function ownerBlockedReason(b: OwnerChangeBlockers): string | null {
   const parts = [
     b.openOrders > 0 ? `${b.openOrders} đơn tự giao chưa giao xong` : '',
     b.consignmentOrders > 0 ? `${b.consignmentOrders} đơn có hàng Tubu giao hộ chưa bán xong` : '',
+    b.activeLinks > 0 ? `${b.activeLinks} liên kết hàng Tubu giao hộ còn hiệu lực (gỡ liên kết trước, vì hàng của chủ cũ còn bán thì tiền bán sau sẽ về chủ mới)` : '',
     b.pendingReturns > 0 ? `${b.pendingReturns} yêu cầu trả hàng chờ duyệt` : '',
     b.unreceivedReturns > 0 ? `${b.unreceivedReturns} yêu cầu trả đã duyệt chưa xác nhận nhận hàng về` : '',
     b.settlementLines > 0 ? `${b.settlementLines} khoản chờ đối soát chưa lên phiếu` : '',
@@ -104,6 +105,8 @@ export class StorefrontOwnerService {
     if (!peek) throw new NotFoundException('Không tìm thấy gian hàng.');
     // Khoá chủ cũ và chủ mới theo id tăng dần (hai lệnh đổi ngược chiều không khoá chéo). Chủ cũ đọc trước khoá chỉ để biết khoá ai; sau khoá đọc lại và so.
     const lockIds = [...new Set([peek.ownerUserId, input.userId].filter((v): v is string => !!v))].sort();
+    // Cấu hình đối soát đọc TRƯỚC khi mở transaction (đọc qua pool chung trong lúc giữ kết nối có thể cạn pool).
+    const cfg = await this.merchant().settlementConfig();
     let result: { store: { title: string }; previousOwnerId: string | null; newOwner: OwnerRef };
     try {
       result = await this.prisma.$transaction(
@@ -121,7 +124,7 @@ export class StorefrontOwnerService {
           }
           if (store.ownerUserId === input.userId) throw new BadRequestException('Người này đã là chủ gian hàng.');
           // Sau khoá dòng gian hàng: đơn đang đặt đã ghi xong hoặc đang chờ khoá này, nên số đếm là số thật tại lúc đổi.
-          const blockedReason = ownerBlockedReason(await this.merchant().ownerChangeBlockers(tx, storefrontId, store.ownerUserId));
+          const blockedReason = ownerBlockedReason(await this.merchant().ownerChangeBlockers(tx, storefrontId, store.ownerUserId, cfg));
           if (blockedReason) throw new ConflictException(blockedReason);
           const [user] = await tx.$queryRaw<{ id: string; fullName: string | null; phone: string | null; role: string; isBlocked: boolean }[]>`
             SELECT "id", "fullName", "phone", "role"::text AS "role", "isBlocked" FROM "users" WHERE "id" = ${input.userId} FOR NO KEY UPDATE`;
@@ -136,9 +139,9 @@ export class StorefrontOwnerService {
           }
           const other = await tx.storefront.findFirst({ where: { ownerUserId: user.id, id: { not: storefrontId } }, select: { title: true } });
           if (other) throw new ConflictException(`Người này đang là chủ gian hàng "${other.title}". Mỗi người chỉ làm chủ một gian hàng.`);
-          // ĐỔI chủ (đã tất toán sạch): xoá tài khoản ngân hàng của gian hàng để doanh thu của người mới không chuyển vào tài khoản của người cũ; người mới
+          // ĐỔI chủ (đã tất toán sạch): xoá tài khoản ngân hàng và kho/hotline của chủ cũ (khách của chủ mới không được gọi nhầm số kho cũ) để doanh thu của người mới không chuyển vào tài khoản của người cũ; người mới
           // nhập tài khoản của mình ở Cổng người bán, lập phiếu bị chặn tới lúc đó. Lần GÁN ĐẦU (chưa có chủ) giữ nguyên tài khoản admin đã đặt sẵn.
-          const clearBank = store.ownerUserId !== null ? { bankName: null, bankBin: null, bankAccountNo: null, bankAccountName: null } : {};
+          const clearBank = store.ownerUserId !== null ? { bankName: null, bankBin: null, bankAccountNo: null, bankAccountName: null, warehouseAddress: null, warehouseCity: null, warehouseDistrict: null, warehouseWard: null, warehousePhone: null } : {};
           await tx.storefront.update({ where: { id: storefrontId }, data: { ownerUserId: user.id, ...clearBank } });
           const reason = storefrontId;
           await recordUserAdminEvent(tx, { userId: user.id, kind: 'STOREFRONT_OWNER', from: store.ownerUserId, to: user.id, reason, actorId: adminId });

@@ -377,6 +377,16 @@ describe('MerchantFulfilmentService — phiếu đối soát', () => {
     }
   });
 
+  it('tài khoản nhận đọc lại TRONG transaction sau khoá phiếu: đổi chủ xoá tài khoản giữa lúc đọc gian hàng và lúc lập phiếu thì phiếu bị chặn, không chụp số cũ', async () => {
+    const { svc, prisma } = build();
+    prisma.storefront.findUnique
+      .mockResolvedValueOnce({ ...STORE, bankName: 'VCB', bankAccountNo: '1', bankAccountName: 'A' }) // đọc ngoài transaction (số cũ)
+      .mockResolvedValueOnce({ bankName: null, bankAccountNo: null, bankAccountName: null }); // đọc trong transaction (đã bị xoá)
+    prisma.order.findMany.mockResolvedValueOnce([delivered]).mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    await expect(svc.createPayout('admin-1', 'sf-a')).rejects.toThrow(/chưa có tài khoản ngân hàng nhận tiền/);
+    expect(prisma.merchantPayout.create).not.toHaveBeenCalled();
+  });
+
   describe('thông báo lập phiếu (R4-PARTNER-5)', () => {
     function created(amount: number, lines: { orderId: string }[]) {
       const b = build();
@@ -912,7 +922,7 @@ describe('Q8: hàng "Tubu giao hộ" vào bảng kê theo từng dòng hàng', (
     b.prisma.orderItem.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce(items('o1'));
     b.prisma.storefront.findUnique
       .mockResolvedValueOnce({ ...STORE, bankName: 'VCB', bankAccountNo: '1', bankAccountName: 'A' })
-      .mockResolvedValue({ commissionPct: new Prisma.Decimal('0.1'), consignmentFeePct: new Prisma.Decimal('0.02'), consignmentFeeFixed: 3_400 });
+      .mockResolvedValue({ commissionPct: new Prisma.Decimal('0.1'), consignmentFeePct: new Prisma.Decimal('0.02'), consignmentFeeFixed: 3_400, bankName: 'VCB', bankAccountNo: '1', bankAccountName: 'A' });
     b.prisma.merchantPayout.create.mockResolvedValue({ id: 'p1', amount: 86_360, lines: [{}] });
     return b;
   }

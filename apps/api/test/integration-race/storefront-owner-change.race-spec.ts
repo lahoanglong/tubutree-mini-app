@@ -102,7 +102,7 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
     expect(await owners.impact(s.id)).toMatchObject({
       blockedReason: null,
       bank: null,
-      blockers: { openOrders: 0, consignmentOrders: 0, settlementLines: 0, pendingPayouts: 0, pendingReturns: 0, unreceivedReturns: 0, wastePoint: false },
+      blockers: { openOrders: 0, consignmentOrders: 0, settlementLines: 0, activeLinks: 0, pendingPayouts: 0, pendingReturns: 0, unreceivedReturns: 0, wastePoint: false },
     });
     const r = await owners.changeOwner(admin.id, s.id, input(real.id, placeholder.id));
     expect(r.owner.id).toBe(real.id);
@@ -403,6 +403,19 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
       expect(await ownerOf(s.id)).toBe(oldOwner.id);
       expect(o.fulfiller).toBe('TUBU');
     }
+  });
+
+  it('M1b CHẶN: liên kết hàng Tubu giao hộ còn hiệu lực (chưa có đơn nào) chặn đổi chủ — hàng của chủ cũ còn bán, tiền bán sau về chủ mới; gỡ liên kết thì đổi được', async () => {
+    const admin = await user('ADMIN');
+    const oldOwner = await user();
+    const next = await user();
+    const { s } = await consignmentStore(oldOwner.id);
+    expect((await owners.impact(s.id)).blockers.activeLinks).toBe(1);
+    await expect(owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id))).rejects.toThrow(/1 liên kết hàng Tubu giao hộ còn hiệu lực/);
+    expect(await ownerOf(s.id)).toBe(oldOwner.id);
+    await prisma.merchantPancakeLink.updateMany({ where: { storefrontId: s.id }, data: { unlinkedAt: new Date() } });
+    await owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id));
+    expect(await ownerOf(s.id)).toBe(next.id);
   });
 
   it('M1: hàng giao hộ đã giao nhưng chưa lên phiếu cũng chặn; gian hàng không có hàng giao hộ nào thì không bị chặn vì phần này', async () => {

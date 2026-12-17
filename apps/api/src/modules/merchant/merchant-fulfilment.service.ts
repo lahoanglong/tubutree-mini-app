@@ -55,6 +55,8 @@ export interface OwnerChangeBlockers {
   openOrders: number;
   consignmentOrders: number;
   settlementLines: number;
+  /** Liên kết hàng Tubu giao hộ còn hiệu lực: hàng của chủ cũ còn bán thì tiền bán sau khi đổi chủ về chủ mới. */
+  activeLinks: number;
   pendingPayouts: number;
   pendingReturns: number;
   unreceivedReturns: number;
@@ -1097,14 +1099,16 @@ export class MerchantFulfilmentService {
             );
           }
           // Phiếu chuyển tiền CHO gian hàng cần tài khoản nhận: đổi chủ xoá tài khoản cũ, người mới phải nhập tài khoản của mình trước. Phiếu âm (gian hàng nộp lại Tubu) không cần.
-          if (total > 0 && !store.bankAccountNo?.trim()) {
+          // Tài khoản đọc lại TRONG transaction sau khoá phiếu: đổi chủ (xoá/đổi tài khoản) chạy cùng khoá này, nên số chụp lên phiếu là số thật lúc lập.
+          const bank = (await tx.storefront.findUnique({ where: { id: store.id }, select: { bankName: true, bankAccountNo: true, bankAccountName: true } })) ?? store;
+          if (total > 0 && !bank.bankAccountNo?.trim()) {
             throw new BadRequestException('Gian hàng chưa có tài khoản ngân hàng nhận tiền. Chủ gian hàng nhập tài khoản ở Cổng người bán rồi mới lập phiếu được.');
           }
           return tx.merchantPayout.create({
             data: {
               storefrontId: store.id,
               amount: total,
-              bankInfo: { bankName: store.bankName, accountNo: store.bankAccountNo, accountName: store.bankAccountName },
+              bankInfo: { bankName: bank.bankName, accountNo: bank.bankAccountNo, accountName: bank.bankAccountName },
               createdBy: adminId,
               note: note?.trim() || null,
               lines: {
@@ -1687,15 +1691,17 @@ export class MerchantFulfilmentService {
   /**
    * Khoản còn dính tiền/đơn của gian hàng khi ĐỔI chủ: cùng nguồn sự thật với thu hồi đại lý (blockerFacts). Đơn tự giao chưa xong, hàng Tubu
    * giao hộ chưa bán xong (kể cả đơn mới CONFIRMED/SHIPPING), khoản chờ đối soát (bảng kê thật, gồm trả một phần/giao hộ), phiếu chưa chuyển,
-   * yêu cầu trả hàng chờ/chưa nhận, điểm nhận Đổi rác đang đứng tên chủ. Không gồm liên kết hàng và sản phẩm đang bán: đổi chủ không buộc gỡ chúng.
+   * yêu cầu trả hàng chờ/chưa nhận, điểm nhận Đổi rác đang đứng tên chủ. Gồm liên kết hàng giao hộ còn hiệu lực (hàng của chủ cũ còn bán thì tiền bán sau về chủ mới); không gồm sản phẩm tự giao đang bán.
    */
-  async ownerChangeBlockers(db: Db, storefrontId: string, ownerUserId: string | null): Promise<OwnerChangeBlockers> {
-    const cfg = await this.settlementConfig();
+  async ownerChangeBlockers(db: Db, storefrontId: string, ownerUserId: string | null, cfgIn?: SettlementConfig): Promise<OwnerChangeBlockers> {
+    // Cấu hình đọc qua pool chung: truyền vào từ ngoài transaction để không cạn pool khi đang giữ kết nối (xem settlementConfig).
+    const cfg = cfgIn ?? (await this.settlementConfig());
     const f = await this.blockerFacts(db, storefrontId, ownerUserId, cfg, true);
     return {
       openOrders: f.openOrders,
       consignmentOrders: f.consignmentOpen.length ? Number(f.consignmentOpen[0]!.n) : 0,
       settlementLines: f.statement.lines.length + f.statement.upcoming.length,
+      activeLinks: f.activeLinks,
       pendingPayouts: f.pendingPayouts,
       pendingReturns: f.pendingReturns,
       unreceivedReturns: f.unreceivedReturns,

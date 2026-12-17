@@ -403,7 +403,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         storefrontId: '',
         title: '',
         currentOwner: null,
-        blockers: { openOrders: 0, consignmentOrders: 0, settlementLines: 0, pendingPayouts: 0, pendingReturns: 0, unreceivedReturns: 0, wastePoint: false },
+        blockers: { openOrders: 0, consignmentOrders: 0, settlementLines: 0, activeLinks: 0, pendingPayouts: 0, pendingReturns: 0, unreceivedReturns: 0, wastePoint: false },
         blockedReason: null,
         bank: null,
       });

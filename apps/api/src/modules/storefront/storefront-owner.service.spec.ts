@@ -9,7 +9,7 @@ import { ownerBlockedReason, StorefrontOwnerService, type OwnerBlockers } from '
 type Store = { id: string; title: string; type: string; isPartner: boolean; ownerUserId: string | null };
 type User = { id: string; fullName: string | null; phone: string | null; role: string; isBlocked: boolean };
 
-const ZERO: OwnerBlockers = { openOrders: 0, consignmentOrders: 0, settlementLines: 0, pendingPayouts: 0, pendingReturns: 0, unreceivedReturns: 0, wastePoint: false };
+const ZERO: OwnerBlockers = { openOrders: 0, consignmentOrders: 0, settlementLines: 0, activeLinks: 0, pendingPayouts: 0, pendingReturns: 0, unreceivedReturns: 0, wastePoint: false };
 
 function setup(over: { store?: Partial<Store> | null; user?: Partial<User> | null; other?: { title: string } | null; blockers?: Partial<OwnerBlockers>; updateError?: unknown } = {}) {
   const calls: string[] = [];
@@ -43,18 +43,18 @@ function setup(over: { store?: Partial<Store> | null; user?: Partial<User> | nul
   };
   const notify = jest.fn().mockResolvedValue(undefined);
   const ownerChangeBlockers = jest.fn(async () => ({ ...ZERO, ...over.blockers }));
-  const moduleRef = { get: jest.fn(() => ({ ownerChangeBlockers })) };
+  const moduleRef = { get: jest.fn(() => ({ ownerChangeBlockers, settlementConfig: jest.fn(async () => ({ holdDays: 7, defaultCommissionPct: 0.1 })) })) };
   const svc = new StorefrontOwnerService(prisma as unknown as PrismaService, { notify } as unknown as NotificationsService, moduleRef as never);
   return { svc, tx, notify, calls, sql, ownerChangeBlockers };
 }
 const IN = { userId: 'new', expectedOwnerUserId: 'old' };
 
 describe('StorefrontOwnerService.changeOwner', () => {
-  it('đổi được khi sạch đơn và phiếu: ghi chủ mới, hai dòng sổ admin, báo cả hai; chỉ đụng cột ownerUserId', async () => {
+  it('đổi được khi sạch đơn và phiếu: ghi chủ mới, xoá tài khoản ngân hàng và kho/hotline của chủ cũ, hai dòng sổ admin, báo cả hai', async () => {
     const { svc, tx, notify } = setup();
     const r = await svc.changeOwner('admin1', 's1', IN);
     expect(r).toMatchObject({ storefrontId: 's1', owner: { id: 'new' }, previousOwnerUserId: 'old' });
-    expect(tx.storefront.update).toHaveBeenCalledWith({ where: { id: 's1' }, data: { ownerUserId: 'new', bankName: null, bankBin: null, bankAccountNo: null, bankAccountName: null } });
+    expect(tx.storefront.update).toHaveBeenCalledWith({ where: { id: 's1' }, data: { ownerUserId: 'new', bankName: null, bankBin: null, bankAccountNo: null, bankAccountName: null, warehouseAddress: null, warehouseCity: null, warehouseDistrict: null, warehouseWard: null, warehousePhone: null } });
     expect(tx.userAdminEvent.create).toHaveBeenCalledTimes(2);
     expect(tx.userAdminEvent.create).toHaveBeenCalledWith({ data: { userId: 'new', kind: 'STOREFRONT_OWNER', fromValue: 'old', toValue: 'new', reason: 's1', actorId: 'admin1' } });
     expect(tx.userAdminEvent.create).toHaveBeenCalledWith({ data: { userId: 'old', kind: 'STOREFRONT_OWNER', fromValue: 'old', toValue: 'new', reason: 's1', actorId: 'admin1' } });
@@ -117,6 +117,7 @@ describe('StorefrontOwnerService.changeOwner', () => {
     it.each<[string, Partial<OwnerBlockers>, RegExp]>([
       ['đơn tự giao chưa giao xong (kể cả đang giao dở)', { openOrders: 2 }, /2 đơn tự giao chưa giao xong/],
       ['đơn có hàng Tubu giao hộ chưa bán xong (kể cả đơn mới CONFIRMED/SHIPPING)', { consignmentOrders: 1 }, /1 đơn có hàng Tubu giao hộ chưa bán xong/],
+      ['liên kết hàng Tubu giao hộ còn hiệu lực (hàng còn bán thì tiền bán sau về chủ mới)', { activeLinks: 2 }, /2 liên kết hàng Tubu giao hộ còn hiệu lực/],
       ['yêu cầu trả hàng chờ duyệt', { pendingReturns: 1 }, /1 yêu cầu trả hàng chờ duyệt/],
       ['yêu cầu trả đã duyệt chưa nhận hàng về', { unreceivedReturns: 1 }, /1 yêu cầu trả đã duyệt chưa xác nhận nhận hàng về/],
       ['khoản chờ đối soát chưa lên phiếu', { settlementLines: 3 }, /3 khoản chờ đối soát chưa lên phiếu/],
@@ -140,7 +141,7 @@ describe('StorefrontOwnerService.changeOwner', () => {
     it('đếm trong cùng transaction, SAU khi khoá dòng gian hàng, với chủ hiện tại', async () => {
       const { svc, ownerChangeBlockers, calls } = setup();
       await svc.changeOwner('a', 's1', IN);
-      expect(ownerChangeBlockers).toHaveBeenCalledWith(expect.anything(), 's1', 'old');
+      expect(ownerChangeBlockers).toHaveBeenCalledWith(expect.anything(), 's1', 'old', { holdDays: 7, defaultCommissionPct: 0.1 });
       expect(calls.indexOf('lock:merchant-payout:s1')).toBeLessThan(calls.indexOf('update'));
     });
     it('không có dịch vụ đối soát để đếm thì từ chối (503), không cho đi', async () => {
