@@ -16,6 +16,7 @@ export const PIXEL_PATHS: readonly string[] = [
   '/thuc-pham',
   '/hoa-tuoi',
   '/tet',
+  '/mua-le',
   '/cam-nang',
   '/chien-dich',
   '/gioi-thieu',

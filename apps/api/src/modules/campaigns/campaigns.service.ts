@@ -5,6 +5,7 @@ import { publicImage } from '../../common/public-image';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CatalogService } from '../catalog/catalog.service';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { readHolidayLanding, type HolidayLandingDTO } from './holiday-landing';
 import { readTetLanding, type TetLandingDTO } from './tet-landing';
 import { readSale1212, type Sale1212DTO } from './sale-1212';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
@@ -67,6 +68,10 @@ export class CampaignsService {
 
   tetLanding(): Promise<TetLandingDTO> {
     return readTetLanding(this.config, this.prisma);
+  }
+
+  holidayLanding(): Promise<HolidayLandingDTO> {
+    return readHolidayLanding(this.config, this.prisma);
   }
 
   sale1212(): Promise<Sale1212DTO> {

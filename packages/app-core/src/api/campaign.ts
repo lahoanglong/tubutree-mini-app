@@ -63,6 +63,12 @@ export interface TetLanding {
 // wave-preflight-ignore mock-api-fallback: chỉ web gọi, và chỉ ở máy chủ dựng trang /tet và sitemap (không có lời gọi phía trình duyệt, không có trong Mini App)
 export const fetchTetLanding = (http: HttpClient) => http.get<TetLanding>('/campaigns/tet-landing', { anonymous: true });
 
+/** Trang landing mùa lễ `/mua-le` (`GET /campaigns/holiday-landing`): cùng dạng với landing Tết, cờ tắt thì chỉ `enabled: false`. Chỉ web đọc. */
+export type HolidayLanding = TetLanding;
+
+// wave-preflight-ignore mock-api-fallback: chỉ web gọi, và chỉ ở máy chủ dựng trang /mua-le và sitemap (không có lời gọi phía trình duyệt, không có trong Mini App)
+export const fetchHolidayLanding = (http: HttpClient) => http.get<HolidayLanding>('/campaigns/holiday-landing', { anonymous: true });
+
 /** Khối 12.12 Trang chủ (`GET /campaigns/sale-1212`, tubu-w140): tắt hoặc quá hạn thì chỉ `enabled: false`. Chỉ gọi khi `PublicConfig.sale1212Enabled`. */
 export interface Sale1212 {
   enabled: boolean;

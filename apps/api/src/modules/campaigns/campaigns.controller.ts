@@ -3,6 +3,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { PublicCache } from '../../common/decorators/public-cache.decorator';
 import { PaginationQuery } from '../../common/pagination';
 import { CampaignsService } from './campaigns.service';
+import { type HolidayLandingDTO } from './holiday-landing';
 import { type TetLandingDTO } from './tet-landing';
 import { type Sale1212DTO } from './sale-1212';
 import { CampaignListQuery } from './dto/campaign-query.dto';
@@ -25,6 +26,14 @@ export class CampaignsController {
   @Get('tet-landing')
   tetLanding(): Promise<TetLandingDTO> {
     return this.campaigns.tetLanding();
+  }
+
+  /** Cờ + mốc đếm ngược + mã banner của trang `/mua-le` (tắt thì không lộ gì). Khai trước `:slug`. */
+  @Public()
+  @PublicCache('CATALOG')
+  @Get('holiday-landing')
+  holidayLanding(): Promise<HolidayLandingDTO> {
+    return this.campaigns.holidayLanding();
   }
 
   /** Khối 12.12 Trang chủ (tubu-w140): cờ + hạn + mã banner; tắt hoặc quá hạn thì chỉ `enabled: false`. Khai trước `:slug`. */
