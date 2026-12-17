@@ -10,7 +10,7 @@ export type FakePushRow = {
   cancelResult: string | null;
 };
 
-type Where = { orderCode?: string | { in: string[] }; cancelRequestedAt?: null };
+type Where = { orderCode?: string | { in: string[] }; cancelRequestedAt?: null; pushState?: { not: string } };
 
 export function fakePushStore(seed: Partial<FakePushRow>[] = []) {
   const rows = new Map<string, FakePushRow>();
@@ -27,6 +27,7 @@ export function fakePushStore(seed: Partial<FakePushRow>[] = []) {
     if (typeof c === 'string' && r.orderCode !== c) return false;
     if (c && typeof c === 'object' && !c.in.includes(r.orderCode)) return false;
     if (where.cancelRequestedAt === null && r.cancelRequestedAt !== null) return false;
+    if (where.pushState && r.pushState === where.pushState.not) return false;
     return true;
   };
   return {

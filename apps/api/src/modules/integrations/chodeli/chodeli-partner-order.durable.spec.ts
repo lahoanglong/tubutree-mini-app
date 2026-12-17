@@ -1,5 +1,6 @@
 import { readChodeliPartnerOrderEnv } from './chodeli-partner-order.config';
 import { fakePushStore } from './chodeli-partner-order.fake-store';
+import { ChodeliPartnerOrderProcessor } from './chodeli-partner-order.processor';
 import { ChodeliPartnerOrderSender } from './chodeli-partner-order.sender';
 import { ChodeliPartnerOrderSweeper } from './chodeli-partner-order.sweeper';
 
@@ -81,7 +82,11 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (hợp đồng v1.2)', ()
     expect(w.push.rows.get('TB1')!.cancelRequestedAt).not.toBeNull();
     expect(w.jobs.get('TB1')).toBeDefined();
     expect(w.jobs.get('cancel-TB1')).toBeDefined();
-    w.push.rows.get('TB1')!.pushInFlightUntil = null;
+    // ERP chậm có thể còn đang ghi đơn: lệnh huỷ chờ hết thời gian ân hạn, không đi ngay sau timeout.
+    expect(w.push.rows.get('TB1')!.pushInFlightUntil!.getTime()).toBeGreaterThan(Date.now() + 4 * 60_000);
+    await expect(w.sender.deliverCancel('TB1')).rejects.toThrow('chodeli_inflight');
+    expect(w.erp.calls).toEqual(['TB1']);
+    w.push.rows.get('TB1')!.pushInFlightUntil = new Date(Date.now() - 1);
     expect(await w.sender.deliverCancel('TB1')).toBe('sent');
     expect(w.erp.cancelled.has('TB1')).toBe(true);
     expect(w.push.rows.get('TB1')).toMatchObject({ cancelResult: 'cancelled' });
@@ -97,7 +102,7 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (hợp đồng v1.2)', ()
     expect(await w.sender.deliver('TB1', 2)).toBe('cancelled_before_send');
     expect(w.erp.calls.length).toBe(creates);
     expect(w.push.rows.get('TB1')!.cancelRequestedAt).not.toBeNull();
-    w.push.rows.get('TB1')!.pushInFlightUntil = null;
+    w.push.rows.get('TB1')!.pushInFlightUntil = new Date(Date.now() - 1);
     await w.sender.deliverCancel('TB1');
     expect(w.erp.cancelled.has('TB1')).toBe(true);
   });
@@ -110,7 +115,7 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (hợp đồng v1.2)', ()
 
   it('lệnh huỷ tới ERP trước lệnh tạo (ERP chưa có đơn): 404 unknown_ref được ghi nhận XONG, không báo lỗi dứt khoát', async () => {
     const w = world({ rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', cancelRequestedAt: new Date() }] });
-    expect(await w.sender.deliverCancel('TB1')).toBe('cancel_unknown_ref');
+    expect(await w.sender.deliverCancel('TB1')).toBe('cancel_unknown_ref_unsure');
     expect(w.push.rows.get('TB1')).toMatchObject({ cancelResult: 'unknown_ref' });
     expect(w.push.rows.get('TB1')!.cancelConfirmedAt).not.toBeNull();
     // ghi xong thì quét không xếp huỷ nữa
@@ -161,5 +166,69 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (hợp đồng v1.2)', ()
     w.jobs.set('TB1', { name: 'push', state: 'active' });
     await w.sweeper.sweep(NOW);
     expect(w.queue.add).not.toHaveBeenCalled();
+  });
+
+  it('huỷ ghi xen giữa lúc job gửi đã đọc dòng và lúc nhận lượt: lệnh tạo KHÔNG tới ERP (nhận lượt có điều kiện)', async () => {
+    const w = world({ rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', pushAttempts: 1 }] });
+    const row = w.push.rows.get('TB1')!;
+    const realFind = w.push.findUnique.getMockImplementation()!;
+    w.push.findUnique.mockImplementationOnce(async (a: { where: { orderCode: string } }) => {
+      const stale = { ...(await realFind(a))! };
+      row.cancelRequestedAt = new Date(); // sweeper ghi ý định huỷ ngay sau khi job gửi đọc dòng
+      return stale;
+    });
+    expect(await w.sender.deliver('TB1', 2)).toBe('cancelled_before_send');
+    expect(w.erp.calls).toEqual([]);
+  });
+
+  it('409 conflict_payload nghĩa là ERP ĐÃ có đơn: giữ UNKNOWN (không REJECTED) nên huỷ sau đó vẫn gửi', async () => {
+    const w = world();
+    const send = new ChodeliPartnerOrderSender(w.prisma as never, () => readChodeliPartnerOrderEnv(ON), (async () => ({ status: 409, text: async () => '{"error":"conflict_payload"}' })) as never);
+    await expect(send.deliver('TB1')).rejects.toThrow('chodeli_http_409_conflict_payload');
+    expect(w.push.rows.get('TB1')).toMatchObject({ pushState: 'UNKNOWN' });
+    w.push.rows.get('TB1')!.pushInFlightUntil = null;
+    w.order.status = 'CANCELLED';
+    await w.sweeper.sweep(NOW);
+    expect(w.jobs.get('cancel-TB1')).toBeDefined();
+  });
+
+  it('Admin thử lại đơn đang REJECTED rồi timeout-đã-tạo: dòng trở lại UNKNOWN, huỷ sau đó vẫn gửi', async () => {
+    const w = world({ rows: [{ orderCode: 'TB1', pushState: 'REJECTED' }] });
+    w.erp.script.push('timeout_after_create');
+    await expect(w.sender.deliver('TB1')).rejects.toThrow('chodeli_timeout');
+    expect(w.push.rows.get('TB1')).toMatchObject({ pushState: 'UNKNOWN' });
+  });
+
+  it('huỷ sau giờ chốt kèm ERP lỗi lâu: job huỷ có hạn xếp lại 7 ngày (không dừng ở giờ chốt), job hỏng lỗi tạm được xếp lại', async () => {
+    const w = world({ status: 'CANCELLED', rows: [{ orderCode: 'TB1', pushState: 'CONFIRMED' }] });
+    const late = new Date('2026-12-17T16:00:00Z'); // sau 21:00 giờ VN của hôm trước ngày giao
+    await w.sweeper.sweep(late);
+    const data = w.queue.add.mock.calls.find((c) => c[0] === 'cancel')![1] as { retryUntil: string };
+    expect(Date.parse(data.retryUntil)).toBe(late.getTime() + 7 * 24 * 3600_000);
+  });
+
+  it('ERP trả 409 too_late cho lệnh huỷ: DB ghi kết quả cuối, bộ quét không xếp huỷ lại; ERP 200 already_cancelled ghi đúng', async () => {
+    const w = world({ rows: [{ orderCode: 'TB1', pushState: 'CONFIRMED', cancelRequestedAt: new Date() }] });
+    const tooLate = new ChodeliPartnerOrderSender(w.prisma as never, () => readChodeliPartnerOrderEnv(ON), (async () => ({ status: 409, text: async () => '{"error":"too_late"}' })) as never);
+    await expect(tooLate.deliverCancel('TB1')).rejects.toThrow('chodeli_http_409_too_late');
+    expect(w.push.rows.get('TB1')).toMatchObject({ cancelResult: 'too_late' });
+    w.order.status = 'CANCELLED';
+    await w.sweeper.sweep(NOW);
+    expect(w.queue.add).not.toHaveBeenCalled();
+    const again = world({ rows: [{ orderCode: 'TB1', pushState: 'CONFIRMED', cancelRequestedAt: new Date() }] });
+    const already = new ChodeliPartnerOrderSender(again.prisma as never, () => readChodeliPartnerOrderEnv(ON), (async () => ({ status: 200, text: async () => '{"status":"already_cancelled"}' })) as never);
+    await already.deliverCancel('TB1');
+    expect(again.push.rows.get('TB1')).toMatchObject({ cancelResult: 'already_cancelled' });
+  });
+
+  it('processor: lệnh huỷ ERP chưa có đơn mà lần gửi trước chưa rõ → báo Admin; job tạo đi qua sender.deliver, job huỷ qua deliverCancel', async () => {
+    const alerts = { alert: jest.fn().mockResolvedValue(undefined) };
+    const sender = { deliver: jest.fn().mockResolvedValue('sent'), deliverCancel: jest.fn().mockResolvedValue('cancel_unknown_ref_unsure') };
+    const proc = new ChodeliPartnerOrderProcessor(sender as never, alerts as never);
+    await proc.process({ name: 'push', data: { code: 'TB1' }, attemptsMade: 0 } as never);
+    expect(sender.deliver).toHaveBeenCalledWith('TB1', 1);
+    await proc.process({ name: 'cancel', data: { code: 'TB1' }, attemptsMade: 0 } as never);
+    expect(sender.deliverCancel).toHaveBeenCalledWith('TB1', 1);
+    expect(alerts.alert).toHaveBeenCalledWith('TB1', 'rejected', expect.stringContaining('chưa rõ'));
   });
 });

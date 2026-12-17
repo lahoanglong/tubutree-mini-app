@@ -132,7 +132,7 @@ export class ChodeliPartnerOrderSweeper {
       if (!row || row.pushState === 'REJECTED' || row.cancelConfirmedAt) continue;
       try {
         if (!row.cancelRequestedAt) await this.prisma.partnerOrderPush.updateMany({ where: { orderCode: o.code, cancelRequestedAt: null }, data: { cancelRequestedAt: now } });
-        await ensureChodeliJob(this.queue, chodeliPartnerOrderCancelJobId(o.code), () => enqueueChodeliPartnerOrderCancel(this.queue, o.code, retryUntilOf(o)));
+        await ensureChodeliJob(this.queue, chodeliPartnerOrderCancelJobId(o.code), () => enqueueChodeliPartnerOrderCancel(this.queue, o.code, new Date(now.getTime() + CHODELI_PARTNER_ORDER_CANCEL_LOOKBACK_MS)));
       } catch (err) {
         this.logger.error(`Chợ Deli ${o.code}: không xếp được job huỷ (${safeErrorText(err)}).`);
       }
@@ -156,7 +156,7 @@ export class ChodeliPartnerOrderSweeper {
       if (data.alerted || j.timestamp + CHODELI_PARTNER_ORDER_STUCK_AFTER_MS > now.getTime()) continue;
       // Hỏng dứt khoát đã được báo ngay lúc dừng.
       if (j.failedReason && !isTransientFailure(j.failedReason)) continue;
-      await this.alerts.alert(data.code, 'stuck', j.failedReason ? j.failedReason.replace(/^chodeli_(http_)?/, '').slice(0, 60) : 'đang chờ gửi');
+      await this.alerts.alert(data.code, 'stuck', `${j.name === 'cancel' ? 'huỷ đơn, ' : ''}${j.failedReason ? j.failedReason.replace(/^chodeli_(http_)?/, '').slice(0, 60) : 'đang chờ gửi'}`);
       await j.updateData({ ...data, alerted: true }).catch(() => undefined);
     }
   }

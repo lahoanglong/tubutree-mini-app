@@ -136,7 +136,7 @@ describe('ChodeliPartnerOrderSender', () => {
       const rows = [{ orderCode: 'TT9', pushState: 'UNKNOWN' }];
       const mk = (status: number, text = '') => setup(ON, ORDER, jest.fn().mockResolvedValue({ status, text: async () => text }), rows);
       const notFound = mk(404, '{"error":"unknown_ref"}');
-      expect(await notFound.sender.deliverCancel('TT9')).toBe('cancel_unknown_ref');
+      expect(await notFound.sender.deliverCancel('TT9')).toBe('cancel_unknown_ref_unsure');
       expect(notFound.prisma.partnerOrderPush.rows.get('TT9')).toMatchObject({ cancelResult: 'unknown_ref' });
       await expect(mk(409, '{"error":"too_late"}').sender.deliverCancel('TT9')).rejects.toThrow('chodeli_http_409_too_late');
       await expect(mk(503).sender.deliverCancel('TT9')).rejects.not.toBeInstanceOf(UnrecoverableError);
