@@ -46,6 +46,8 @@ import {
   wheelResultLine,
 } from './event-wheel-view';
 import { MISSION_REVOKED, qualifiedOrderWhere } from './event-wheel-tickets';
+import { capPointsPool, pointsRoom } from './event-wheel-budget';
+import { expireLapsedGiftClaims } from './event-wheel-gift';
 
 type Tx = Prisma.TransactionClient;
 type EventRow = SeasonalEvent & { prizes: SeasonalEventPrize[]; missions: SeasonalEventMission[] };
@@ -191,15 +193,16 @@ export class EventWheelService {
     event: EventRow,
     mission: SeasonalEventMission,
     userId: string,
+    db: Pick<Tx, '$queryRaw' | 'contentEvent' | 'loyaltyCheckIn' | 'user' | 'order'> = this.prisma,
   ): Promise<{ completions: number; progress: number }> {
     const since = event.startsAt;
     switch (mission.code) {
       case VIEW_PRODUCTS_3: {
         const [rows, articles] = await Promise.all([
-          this.prisma.$queryRaw<{ n: number }[]>`
+          db.$queryRaw<{ n: number }[]>`
             SELECT count(DISTINCT "props"->>'productSlug')::int AS n FROM "analytics_events"
             WHERE "userId" = ${userId} AND "eventName" = 'product_viewed' AND "occurredAt" >= ${since} AND "receivedAt" >= ${since}`,
-          this.prisma.contentEvent.count({
+          db.contentEvent.count({
             where: { userId, kind: 'ARTICLE_VIEW', createdAt: { gte: since } },
           }),
         ]);
@@ -211,13 +214,13 @@ export class EventWheelService {
         };
       }
       case DAILY_CHECKIN: {
-        const n = await this.prisma.loyaltyCheckIn.count({
+        const n = await db.loyaltyCheckIn.count({
           where: { userId, createdAt: { gte: since, lt: event.endsAt } },
         });
         return { completions: n, progress: n };
       }
       case REFER_FRIEND: {
-        const n = await this.prisma.user.count({
+        const n = await db.user.count({
           where: {
             AND: [
               { referredById: userId, createdAt: { gte: since, lt: event.endsAt } },
@@ -229,7 +232,7 @@ export class EventWheelService {
       }
       case ORDER_199K: {
         // Chỉ đơn đã giao: đơn mới xác nhận còn huỷ được, huỷ rồi thì lượt đã cộng không lấy lại được.
-        const n = await this.prisma.order.count({ where: qualifiedOrderWhere(userId, event) });
+        const n = await db.order.count({ where: qualifiedOrderWhere(userId, event) });
         return { completions: n, progress: n };
       }
       default:
@@ -239,8 +242,14 @@ export class EventWheelService {
 
   private async stateOf(event: EventRow, userId: string | null) {
     const cfg = parseEventConfig(event.configJson);
+    // Ô điểm vượt phần trần còn lại của khách này không còn trúng được: không vẽ trên vòng và không liệt kê trong rương (khách chưa đăng nhập thấy đủ).
+    const room = userId ? (await pointsRoom(this.prisma, event, userId))?.room : undefined;
+    const fits = (p: SeasonalEventPrize) =>
+      p.type !== 'POINTS' || room === undefined || (p.pointsAmount ?? 0) <= room;
     const chestLabels = (at: number) =>
-      event.prizes.filter((p) => p.isMilestoneReward && p.milestoneAt === at).map((p) => p.label);
+      event.prizes
+        .filter((p) => p.isMilestoneReward && p.milestoneAt === at && fits(p))
+        .map((p) => p.label);
     const chest = (at: number, i: number) => ({
       at,
       name: chestName(i, cfg.milestones.length),
@@ -265,9 +274,12 @@ export class EventWheelService {
         open: this.isOpen(event),
       },
       prizes: presentPrizes(
-        event.prizes
-          .filter((p) => !p.isMilestoneReward && p.weight > 0)
-          .map((p) => ({ id: p.id, label: p.label, type: p.type })),
+        (() => {
+          const wheel = event.prizes.filter((p) => !p.isMilestoneReward && p.weight > 0);
+          // Hết sạch ô thì vẫn vẽ vòng đủ ô, để màn không trống; lượt quay sẽ báo hết quà.
+          const shown = wheel.filter(fits);
+          return (shown.length > 0 ? shown : wheel).map((p) => ({ id: p.id, label: p.label, type: p.type }));
+        })(),
         colors,
       ),
     };
@@ -385,38 +397,43 @@ export class EventWheelService {
     const mission = event.missions.find((m) => m.code === code);
     if (!mission || code === LOGIN_BONUS) throw new NotFoundException(M.notDone);
     await this.participant(userId);
-    let completions: number;
-    if (isFollowCode(code)) {
-      const started = await this.prisma.seasonalEventTicketLedger.findFirst({
-        where: { eventId: event.id, userId, reason: `START:${code}` },
-        select: { createdAt: true },
+    // Đếm đơn, đọc dòng đã nhận và chèn dòng mới chạy dưới cùng khoá người dùng với quay và trả đơn (revokeOrderMissionTickets):
+    // đếm trước khoá thì đơn vừa trả vẫn được đếm và lượt bị cấp lại sau khi đã trừ.
+    await this.prisma.$transaction(async (tx) => {
+      await lockKey(tx, `event-wheel:user:${userId}`);
+      let completions: number;
+      if (isFollowCode(code)) {
+        const started = await tx.seasonalEventTicketLedger.findFirst({
+          where: { eventId: event.id, userId, reason: `START:${code}` },
+          select: { createdAt: true },
+        });
+        if (!started) throw new BadRequestException(M.openFirst);
+        if (Date.now() - started.createdAt.getTime() < FOLLOW_MIN_WAIT_MS)
+          throw new BadRequestException(M.tooFast);
+        completions = 1;
+      } else {
+        completions = (await this.completionsOf(event, mission, userId, tx)).completions;
+      }
+      const times = Math.min(completions, mission.maxCompletions);
+      if (times < 1) throw new BadRequestException(M.notDone);
+      // Lượt đã bị lấy lại (đơn trả) không tính là đã nhận: đơn đủ điều kiện mới thì nhận được, số thứ tự dòng đi tiếp sau các dòng cũ.
+      const past = await tx.seasonalEventTicketLedger.findMany({
+        where: { eventId: event.id, userId, reason: { in: [`M:${code}`, MISSION_REVOKED(code)] } },
+        select: { reason: true },
       });
-      if (!started) throw new BadRequestException(M.openFirst);
-      if (Date.now() - started.createdAt.getTime() < FOLLOW_MIN_WAIT_MS)
-        throw new BadRequestException(M.tooFast);
-      completions = 1;
-    } else {
-      completions = (await this.completionsOf(event, mission, userId)).completions;
-    }
-    const times = Math.min(completions, mission.maxCompletions);
-    if (times < 1) throw new BadRequestException(M.notDone);
-    // Lượt đã bị lấy lại (đơn trả) không tính là đã nhận: đơn đủ điều kiện mới thì nhận được, số thứ tự dòng đi tiếp sau các dòng cũ.
-    const past = await this.prisma.seasonalEventTicketLedger.findMany({
-      where: { eventId: event.id, userId, reason: { in: [`M:${code}`, MISSION_REVOKED(code)] } },
-      select: { reason: true },
-    });
-    const granted = past.filter((r) => r.reason === `M:${code}`).length;
-    const missing = times - (granted - (past.length - granted));
-    // Khoá theo số thứ tự lần hoàn thành: bấm đúp hay hai yêu cầu chạy song song chỉ chèn được một dòng cho mỗi lần.
-    await this.prisma.seasonalEventTicketLedger.createMany({
-      data: Array.from({ length: Math.max(0, missing) }, (_, i) => ({
-        eventId: event.id,
-        userId,
-        delta: mission.ticketsReward,
-        reason: `M:${code}`,
-        idempotencyKey: `m:${event.id}:${userId}:${code}:${granted + i + 1}`,
-      })),
-      skipDuplicates: true,
+      const granted = past.filter((r) => r.reason === `M:${code}`).length;
+      const missing = times - (granted - (past.length - granted));
+      // Khoá theo số thứ tự lần hoàn thành: bấm đúp hay hai yêu cầu chạy song song chỉ chèn được một dòng cho mỗi lần.
+      await tx.seasonalEventTicketLedger.createMany({
+        data: Array.from({ length: Math.max(0, missing) }, (_, i) => ({
+          eventId: event.id,
+          userId,
+          delta: mission.ticketsReward,
+          reason: `M:${code}`,
+          idempotencyKey: `m:${event.id}:${userId}:${code}:${granted + i + 1}`,
+        })),
+        skipDuplicates: true,
+      });
     });
     return this.stateOf(event, userId);
   }
@@ -447,6 +464,9 @@ export class EventWheelService {
         pool = pool.filter((p) => p.type !== 'PHYSICAL_GIFT');
       }
       pool = await this.withinGiftStock(tx, pool);
+      // Khoá ngân sách trước mọi khoá dòng giải (kể cả dòng giải mà expireLapsedGiftClaims trả suất): cùng thứ tự với đường quay còn lại.
+      pool = await capPointsPool(tx, (k) => lockKey(tx, k), event, userId, pool);
+      await expireLapsedGiftClaims(tx, event.id);
       const prize = await this.reservePrize(tx, pool);
       if (!prize) throw new ConflictException(M.soldOut);
       await tx.seasonalEventTicketLedger.create({
@@ -480,7 +500,7 @@ export class EventWheelService {
         where: { eventId: event.id, userId, milestoneAt: null },
       });
       if (spins < at) throw new BadRequestException(M.notReached);
-      const pool = await this.usablePrizes(
+      let pool = await this.usablePrizes(
         tx,
         event.prizes.filter(
           (p) =>
@@ -490,6 +510,7 @@ export class EventWheelService {
             (p.type === 'VOUCHER' || p.type === 'POINTS'),
         ),
       );
+      pool = await capPointsPool(tx, (k) => lockKey(tx, k), event, userId, pool);
       const prize = await this.reservePrize(tx, pool);
       if (!prize) throw new ConflictException(M.chestEmpty);
       return this.grant(tx, event, prize, {
@@ -598,6 +619,8 @@ export class EventWheelService {
         WHERE "id" = ${prize.id} AND "isActive" = true AND ("totalQuota" IS NULL OR "claimedCount" < "totalQuota")`;
       if (won === 1) return prize;
       pool = pool.filter((p) => p.id !== prize.id);
+      // Còn lại toàn "Thêm 1 lượt" (ô điểm/quà vừa hết suất): quay mãi không tốn lượt nào, coi như hết quà.
+      if (pool.length > 0 && pool.every((p) => p.type === 'EXTRA_SPIN')) return null;
       if (prize.type === 'PHYSICAL_GIFT') {
         const safe = pool.filter((p) => p.type === 'VOUCHER' || p.type === 'POINTS');
         if (safe.length > 0) pool = safe;

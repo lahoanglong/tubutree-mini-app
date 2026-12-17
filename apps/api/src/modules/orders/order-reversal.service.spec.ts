@@ -136,8 +136,8 @@ describe('OrderReversalService', () => {
       paymentStatus: 'UNPAID',
       items: [{ id: 'g1', variationId: 'vg', quantity: 1, flashSaleItemId: null, backorderedQty: 0, isGift: true }],
     });
-    const tx = makeTx(order) as unknown as MockTx & { seasonalEventGiftClaim: { updateMany: jest.Mock } };
-    tx.seasonalEventGiftClaim = { updateMany: jest.fn().mockResolvedValue({ count: 1 }) };
+    const tx = makeTx(order) as unknown as MockTx & { seasonalEventGiftClaim: { updateMany: jest.Mock; findMany: jest.Mock } };
+    tx.seasonalEventGiftClaim = { updateMany: jest.fn().mockResolvedValue({ count: 1 }), findMany: jest.fn().mockResolvedValue([]) };
     await service.reverseFinancials(tx as never, order, {});
     expect(tx.$executeRaw).toHaveBeenCalled();
     expect(tx.seasonalEventGiftClaim.updateMany).toHaveBeenCalledWith(

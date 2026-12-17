@@ -84,8 +84,10 @@ describe('cờ và nhiệm vụ', () => {
       seasonalEventTicketLedger: { findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn().mockResolvedValue({ count: 1 }) },
       seasonalEventSpin: { findMany: jest.fn().mockResolvedValue([]) },
       seasonalEventGiftClaim: { findMany: jest.fn().mockResolvedValue([]) },
+      $executeRaw: jest.fn().mockResolvedValue(1),
       ...over,
     };
+    prisma.$transaction = async (fn: (tx: any) => Promise<unknown>) => fn(prisma);
     return { prisma, svc: new EventWheelService(prisma, { get: async () => flag } as any, {} as any, { get: () => 's' } as any) };
   };
 

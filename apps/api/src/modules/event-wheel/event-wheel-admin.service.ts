@@ -20,7 +20,10 @@ import {
   isFollowCode,
   isReadableOnWhiteText,
   parseEventConfig,
+  BUDGET_REQUIRED,
+  hasPointsBudget,
 } from './event-wheel.rules';
+import { pointsBudgetView } from './event-wheel-budget';
 
 const CHRISTMAS_SLUG = 'christmas-2026';
 
@@ -59,6 +62,7 @@ export class EventWheelAdminService {
     ]);
     return {
       ...event,
+      budget: await pointsBudgetView(this.prisma, event.id, event.configJson),
       prizes: event.prizes.map((p) => {
         const v = variations.find((x) => x.id === p.variationId);
         return {
@@ -82,6 +86,8 @@ export class EventWheelAdminService {
       color: merged.color ?? null,
       rules: merged.rules,
       milestones: parseEventConfig(merged).milestones,
+      pointsTotalCap: parseEventConfig(merged).pointsTotalCap,
+      pointsPerUserCap: parseEventConfig(merged).pointsPerUserCap,
     };
   }
 
@@ -98,6 +104,8 @@ export class EventWheelAdminService {
   async create(dto: CreateSeasonalEventDto) {
     this.assertWindow(dto.startsAt, dto.endsAt);
     const { config, ...fields } = dto;
+    if (fields.isActive && !hasPointsBudget(parseEventConfig(this.configJson(config, {}))))
+      throw new BadRequestException(BUDGET_REQUIRED);
     return this.prisma.seasonalEvent
       .create({
         data: {
@@ -114,6 +122,10 @@ export class EventWheelAdminService {
     if (!current) throw new NotFoundException('Không tìm thấy sự kiện.');
     this.assertWindow(dto.startsAt ?? current.startsAt, dto.endsAt ?? current.endsAt);
     const { config, ...fields } = dto;
+    if (fields.isActive ?? current.isActive) {
+      const nextCfg = config ? this.configJson(config, current.configJson) : current.configJson;
+      if (!hasPointsBudget(parseEventConfig(nextCfg))) throw new BadRequestException(BUDGET_REQUIRED);
+    }
     return this.prisma.seasonalEvent
       .update({
         where: { id },
