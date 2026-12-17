@@ -95,3 +95,24 @@ export const approveStorefront = (id: string, approved: boolean) =>
 /** `seenChangedAt`: mốc đổi admin đang xem; chủ đổi thêm sau mốc đó thì dấu mới được giữ lại. */
 export const markStorefrontContentSeen = (id: string, seenChangedAt?: string | null) =>
   apiFetch<AdminStorefrontRow>(`/admin/storefronts/${id}/content-seen`, { method: 'POST', ...(seenChangedAt ? { body: { seenChangedAt } } : {}) });
+
+export interface StorefrontOwnerImpact {
+  storefrontId: string;
+  title: string;
+  currentOwner: { id: string; fullName: string | null; phone: string | null; role: string } | null;
+  /** Đơn chưa giao xong: chủ mới xử lý tiếp. */
+  openOrders: number;
+  /** Phiếu đối soát chưa chuyển tiền. */
+  pendingPayouts: number;
+  /** Tài khoản nhận tiền đối soát của gian hàng (số đã che); đổi chủ không đổi tài khoản này. */
+  bank: { bankName: string | null; accountNoMasked: string | null; accountName: string | null } | null;
+}
+
+export const getStorefrontOwnerImpact = (id: string) => apiFetch<StorefrontOwnerImpact>(`/admin/storefronts/${id}/owner-change`);
+
+/** `expectedOwnerUserId`: chủ admin đang thấy (null = chưa có chủ); `expectedOpenOrders`: số đơn hộp xác nhận đã nêu. Lệch thì máy chủ trả 409. */
+export const changeStorefrontOwner = (id: string, body: { userId: string; expectedOwnerUserId: string | null; expectedOpenOrders: number }) =>
+  apiFetch<{ storefrontId: string; owner: { id: string; fullName: string | null; phone: string | null; role: string }; previousOwnerUserId: string | null; openOrders: number }>(
+    `/admin/storefronts/${id}/owner`,
+    { method: 'POST', body },
+  );
