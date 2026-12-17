@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { BULK_FLOWER_CHIA_BUON, BULK_FOOD_RAU_CU } from './support/zones-db';
+import { BULK_FLOWER_CHIA_BUON, BULK_FOOD_RAU_CU, BULK_FOOD_THIT_TUOI } from './support/zones-db';
 
 /**
  * Kiểm chứng khu Thực phẩm + Hoa sau khi mở công khai (DB tạm cỡ thật: web-gate.sh với E2E_ZONES_ON=1 E2E_ZONES_BULK=1; thẻ đúng như hàng đã đồng bộ lên PROD).
