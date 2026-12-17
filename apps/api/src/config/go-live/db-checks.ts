@@ -135,6 +135,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261214140000_refill_swap_basis',
   // Thêm MỘT cột kind VARCHAR(12) NOT NULL DEFAULT 'like' vào article_comment_likes (bảng nhỏ, cờ bình luận Cẩm nang tắt); image cũ không đọc, không ghi cột này, lock_timeout 5s.
   '20261216090000_tubu_article_comment_reactions',
+  // Bảng partner_order_pushes mới (trạng thái bền đẩy/huỷ đơn Chợ Deli sang ERP; cờ tắt), không khoá ngoại, không đụng orders; image cũ không đọc, không ghi; lock_timeout 5s.
+  '20261217200000_partner_order_pushes',
 ];
 
 /**

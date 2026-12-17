@@ -31,7 +31,7 @@ export function enqueueChodeliPartnerOrderCancel(queue: Queue, code: string, ret
 }
 
 /** Lỗi tạm: bộ quét được xếp lại. Lỗi dứt khoát (4xx, chuyển hướng) thì không. */
-export const isTransientFailure = (failedReason: string | undefined): boolean => /^chodeli_(network|timeout|disabled|http_(5\d\d|401|408|425|429))$/.test(failedReason ?? '');
+export const isTransientFailure = (failedReason: string | undefined): boolean => /^chodeli_(network|timeout|disabled|inflight|http_(5\d\d|401|408|425|429))$/.test(failedReason ?? '');
 
 /**
  * Hạn xếp lại job lỗi tạm: trước giờ chốt của ngày giao (21:00 hôm trước, giờ Việt Nam; `food.date` và `food.cutoff` máy chủ ghi lúc đặt).
@@ -45,4 +45,19 @@ export function retryUntilOf(order: { createdAt: Date; shippingAddress: unknown 
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];
   const [h, min] = cut.split(':').map(Number) as [number, number];
   return new Date(Date.UTC(y, m - 1, d - 1, h - 7, min));
+}
+
+/**
+ * Xếp job theo DB làm chuẩn (Redis chỉ là hàng đợi): job còn sống (chờ/trễ/đang chạy/hỏng chờ bộ quét xếp lại) thì giữ; job đã `completed` mà DB vẫn nói chưa xong
+ * (ghi DB hụt sau khi ERP đã nhận) hoặc job đã bị mất khỏi Redis thì xếp lại. Gửi lặp an toàn vì ERP idempotent theo `Idempotency-Key`.
+ */
+export async function ensureChodeliJob(queue: Queue, jobId: string, add: () => Promise<void>): Promise<boolean> {
+  const job = await queue.getJob(jobId);
+  if (job) {
+    const state = await job.getState();
+    if (state !== 'completed') return false;
+    await job.remove().catch(() => undefined);
+  }
+  await add();
+  return true;
 }

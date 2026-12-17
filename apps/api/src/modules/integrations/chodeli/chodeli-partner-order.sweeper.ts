@@ -11,7 +11,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { ChodeliPartnerOrderAlertService } from './chodeli-partner-order.alert.service';
 import { isPushableOrderCode } from './chodeli-partner-order.body';
 import { readChodeliPartnerOrderEnv, type ChodeliPartnerOrderEnv } from './chodeli-partner-order.config';
-import { CHODELI_PARTNER_ORDER_QUEUE, enqueueChodeliPartnerOrder, enqueueChodeliPartnerOrderCancel, isTransientFailure, retryUntilOf, type ChodeliPartnerOrderJobData } from './chodeli-partner-order.queue';
+import { CHODELI_PARTNER_ORDER_QUEUE, chodeliPartnerOrderCancelJobId, chodeliPartnerOrderJobId, enqueueChodeliPartnerOrder, enqueueChodeliPartnerOrderCancel, ensureChodeliJob, isTransientFailure, retryUntilOf, type ChodeliPartnerOrderJobData } from './chodeli-partner-order.queue';
 import { CHODELI_PARTNER_ORDER_ENV_READER } from './chodeli-partner-order.sender';
 
 /** Đơn tạo trước mốc này không được quét: tránh đẩy ồ ạt đơn cũ khi vừa bật cờ. */
@@ -35,7 +35,7 @@ interface SweptOrder {
 }
 
 /**
- * Mỗi phút (hợp đồng v1.1): (1) xếp job gửi cho đơn có dòng Chợ Deli (SKU `CDL-`) vừa xác nhận; (2) xếp job huỷ cho đơn đã đẩy rồi bị huỷ (đơn chưa đẩy thì gỡ job);
+ * Mỗi phút (hợp đồng v1.1): (1) xếp job gửi cho đơn có dòng Chợ Deli (SKU `CDL-`) vừa xác nhận; (2) ghi bền ý định huỷ và xếp job huỷ cho đơn đã thử gửi (CONFIRMED hoặc chưa rõ) rồi bị huỷ, tới khi ERP xác nhận; trạng thái đọc từ bảng `partner_order_pushes`, không từ job Redis;
  * (3) xếp lại job lỗi tạm đã hết lượt, cách nhau 15 phút, tới trước giờ chốt ngày giao; (4) báo Admin đơn chưa đẩy được sau 30 phút. Không đụng các điểm tạo đơn:
  * job idempotent theo mã đơn nên quét lặp không gửi lặp. Cờ tắt thì thoát ngay, không đọc DB.
  */
@@ -96,13 +96,23 @@ export class ChodeliPartnerOrderSweeper {
     return out;
   }
 
+  /** Đọc trạng thái bền theo mã đơn (DB là nguồn sự thật, Redis chỉ là hàng đợi). */
+  private async rowsOf(codes: string[]): Promise<Map<string, { pushState: string; cancelRequestedAt: Date | null; cancelConfirmedAt: Date | null }>> {
+    if (codes.length === 0) return new Map();
+    const rows = await this.prisma.partnerOrderPush.findMany({ where: { orderCode: { in: codes } }, select: { orderCode: true, pushState: true, cancelRequestedAt: true, cancelConfirmedAt: true } });
+    return new Map(rows.map((r) => [r.orderCode, r]));
+  }
+
+  /** Đơn chưa được ERP xác nhận (không có dòng DB, hoặc CONFIRMED chưa có) thì bảo đảm có job; đơn đã CONFIRMED trong DB không xếp lại dù Redis đã mất job. */
   private async pushPass(ids: string[], now: Date): Promise<number> {
     const orders = await this.ordersIn(ids, CHODELI_PARTNER_ORDER_STATUSES, new Date(now.getTime() - CHODELI_PARTNER_ORDER_LOOKBACK_MS));
+    const rows = await this.rowsOf(orders.map((o) => o.code));
     let queued = 0;
     for (const o of orders) {
+      const row = rows.get(o.code);
+      if (row?.pushState === 'CONFIRMED' || row?.pushState === 'REJECTED' || row?.cancelRequestedAt) continue;
       try {
-        await enqueueChodeliPartnerOrder(this.queue, o.code, retryUntilOf(o));
-        queued += 1;
+        if (await ensureChodeliJob(this.queue, chodeliPartnerOrderJobId(o.code), () => enqueueChodeliPartnerOrder(this.queue, o.code, retryUntilOf(o)))) queued += 1;
       } catch (err) {
         this.logger.error(`Chợ Deli ${o.code}: không xếp được job (${safeErrorText(err)}).`);
       }
@@ -110,20 +120,21 @@ export class ChodeliPartnerOrderSweeper {
     return queued;
   }
 
+  /**
+   * Đơn đã huỷ: nếu DB nói đã thử gửi lệnh tạo (CONFIRMED, hoặc UNKNOWN: timeout/5xx có thể ERP đã tạo) thì ghi bền ý định huỷ rồi bảo đảm có job huỷ cho tới khi ERP xác nhận.
+   * KHÔNG gỡ job gửi: lệnh tạo tự dừng khi thấy đơn đã huỷ, và chưa rõ ERP đã nhận hay chưa. Chưa từng thử gửi (không có dòng DB) thì ERP không biết đơn, không cần làm gì.
+   */
   private async cancelPass(ids: string[], now: Date): Promise<void> {
     const orders = await this.ordersIn(ids, ['CANCELLED'], new Date(now.getTime() - CHODELI_PARTNER_ORDER_CANCEL_LOOKBACK_MS));
+    const rows = await this.rowsOf(orders.map((o) => o.code));
     for (const o of orders) {
-      const push = await this.queue.getJob(o.code);
-      if (!push) continue; // chưa từng đẩy: ERP không biết đơn này
-      if ((await push.getState()) === 'completed') {
-        try {
-          await enqueueChodeliPartnerOrderCancel(this.queue, o.code, retryUntilOf(o));
-        } catch (err) {
-          this.logger.error(`Chợ Deli ${o.code}: không xếp được job huỷ (${safeErrorText(err)}).`);
-        }
-      } else {
-        // Đang chờ/trễ/hỏng: đơn đã huỷ nên đừng để nó tới ERP muộn. Job đang chạy dở không gỡ được (ERP có thể đã nhận): vòng quét sau thấy completed thì huỷ.
-        await push.remove().catch(() => undefined);
+      const row = rows.get(o.code);
+      if (!row || row.pushState === 'REJECTED' || row.cancelConfirmedAt) continue;
+      try {
+        if (!row.cancelRequestedAt) await this.prisma.partnerOrderPush.updateMany({ where: { orderCode: o.code, cancelRequestedAt: null }, data: { cancelRequestedAt: now } });
+        await ensureChodeliJob(this.queue, chodeliPartnerOrderCancelJobId(o.code), () => enqueueChodeliPartnerOrderCancel(this.queue, o.code, retryUntilOf(o)));
+      } catch (err) {
+        this.logger.error(`Chợ Deli ${o.code}: không xếp được job huỷ (${safeErrorText(err)}).`);
       }
     }
   }

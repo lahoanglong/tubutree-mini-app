@@ -14,7 +14,8 @@ const KEY_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
 export const partnerKeyId = (env: NodeJS.ProcessEnv = process.env): string => (KEY_ID_RE.test(env.PARTNER_B2C_ORDER_WEBHOOK_KEY_ID?.trim() ?? '') ? env.PARTNER_B2C_ORDER_WEBHOOK_KEY_ID!.trim() : PARTNER_B2C_KEY_ID);
 export const CHODELI_PARTNER_ORDER_TIMEOUT_MS = 10_000;
 
-export type ChodeliPartnerOrderOutcome = 'sent' | 'not_found' | 'nothing_to_send';
+export type ChodeliPartnerOrderOutcome = 'sent' | 'not_found' | 'nothing_to_send' | 'cancelled_before_send' | 'nothing_to_cancel' | 'cancel_unknown_ref';
+type PostResult = { status: number; reason: string | null };
 type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; redirect: 'manual'; signal: AbortSignal }) => Promise<{ status: number; text?: () => Promise<string> }>;
 
 /** Mã HTTP đáng thử lại: lỗi máy chủ, hết hạn, quá tần suất, 401 (có thể lệch giờ máy; hợp đồng mục A). Các 4xx còn lại là ERP từ chối dứt khoát. */
@@ -80,22 +81,58 @@ export class ChodeliPartnerOrderSender {
       return 'nothing_to_send';
     }
 
-    await this.post(env, '', code, code, JSON.stringify(body), attempt);
+    const row = await this.prisma.partnerOrderPush.findUnique({ where: { orderCode: code } });
+    if (row?.pushState === 'CONFIRMED') return 'sent';
+    // Đơn đã huỷ (hoặc ý định huỷ đã ghi bền): không gửi lệnh tạo nữa. Nếu lần trước đã thử mà chưa rõ, lệnh huỷ theo mã đơn lo phần còn lại.
+    if (order.status === 'CANCELLED' || row?.cancelRequestedAt) {
+      if (row && order.status === 'CANCELLED' && !row.cancelRequestedAt) await this.prisma.partnerOrderPush.update({ where: { orderCode: code }, data: { cancelRequestedAt: new Date() } });
+      this.logger.warn(`Chợ Deli ${code}: đơn đã huỷ trước khi gửi xong, không gửi lệnh tạo.`);
+      return 'cancelled_before_send';
+    }
+
+    // Ghi bền TRƯỚC khi POST: từ đây "chưa rõ" (ERP có thể đã tạo) khác với "chưa từng gửi".
+    await this.prisma.partnerOrderPush.upsert({
+      where: { orderCode: code },
+      create: { orderCode: code, pushState: 'UNKNOWN', pushAttempts: 1, pushInFlightUntil: new Date(Date.now() + CHODELI_PARTNER_ORDER_TIMEOUT_MS + 5_000) },
+      update: { pushAttempts: { increment: 1 }, pushInFlightUntil: new Date(Date.now() + CHODELI_PARTNER_ORDER_TIMEOUT_MS + 5_000) },
+    });
+    try {
+      await this.post(env, '', code, code, JSON.stringify(body), attempt);
+    } catch (err) {
+      // 4xx dứt khoát: ERP chắc chắn chưa tạo. Lỗi tạm (timeout, mạng, 5xx) giữ UNKNOWN.
+      const definite = err instanceof UnrecoverableError;
+      await this.prisma.partnerOrderPush.update({ where: { orderCode: code }, data: { pushInFlightUntil: null, ...(definite ? { pushState: 'REJECTED' } : {}) } }).catch(() => undefined);
+      throw err;
+    }
+    await this.prisma.partnerOrderPush.update({ where: { orderCode: code }, data: { pushState: 'CONFIRMED', pushConfirmedAt: new Date(), pushInFlightUntil: null } });
     return 'sent';
   }
 
-  /** Báo ERP huỷ đơn đã đẩy (hợp đồng v1.1 mục A.2). 200 cancelled/already_cancelled là xong; 404 unknown_ref, 409 too_late dừng và báo Admin. */
-  async deliverCancel(code: string, attempt = 1): Promise<'sent'> {
+  /**
+   * Báo ERP huỷ đơn theo mã đơn (hợp đồng v1.2 mục A.2), idempotent (`Idempotency-Key: cancel:<mã>`). Chỉ gửi khi DB nói đã thử gửi lệnh tạo (CONFIRMED hoặc UNKNOWN: lần timeout có thể ERP đã tạo).
+   * 200 cancelled/already_cancelled và 404 unknown_ref (ERP không có đơn) đều là xong và được ghi vào DB; 409 too_late dừng và báo Admin. Lệnh tạo còn đang bay thì chờ (lỗi tạm) để không tới ERP trước lệnh tạo.
+   */
+  async deliverCancel(code: string, attempt = 1): Promise<ChodeliPartnerOrderOutcome> {
     const env = this.readEnv();
     if (!env.active || !env.url || !env.secret) {
       this.logger.warn(`Chợ Deli ${code}: cầu đang tắt hoặc thiếu cấu hình, thử lại sau.`);
       throw new Error('chodeli_disabled');
     }
-    await this.post(env, '/cancel', code, `cancel:${code}`, JSON.stringify({ schema: PARTNER_B2C_CANCEL_SCHEMA, external_ref: code, reason: 'cancelled' }), attempt);
-    return 'sent';
+    const row = await this.prisma.partnerOrderPush.findUnique({ where: { orderCode: code } });
+    if (!row || row.pushState === 'REJECTED') {
+      this.logger.log(`Chợ Deli ${code}: ERP chưa từng nhận đơn, không cần huỷ.`);
+      return 'nothing_to_cancel';
+    }
+    if (row.cancelConfirmedAt) return 'sent';
+    if (row.pushInFlightUntil && row.pushInFlightUntil.getTime() > Date.now()) throw new Error('chodeli_inflight');
+    const res = await this.post(env, '/cancel', code, `cancel:${code}`, JSON.stringify({ schema: PARTNER_B2C_CANCEL_SCHEMA, external_ref: code, reason: 'cancelled' }), attempt, true);
+    const unknownRef = res.status === 404;
+    if (unknownRef) this.logger.warn(`Chợ Deli ${code}: ERP không có đơn này (unknown_ref), ghi nhận huỷ xong.`);
+    await this.prisma.partnerOrderPush.update({ where: { orderCode: code }, data: { cancelConfirmedAt: new Date(), cancelResult: unknownRef ? 'unknown_ref' : 'cancelled', ...(row.cancelRequestedAt ? {} : { cancelRequestedAt: new Date() }) } });
+    return unknownRef ? 'cancel_unknown_ref' : 'sent';
   }
 
-  private async post(env: ChodeliPartnerOrderEnv, suffix: string, code: string, idempotencyKey: string, raw: string, attempt: number): Promise<void> {
+  private async post(env: ChodeliPartnerOrderEnv, suffix: string, code: string, idempotencyKey: string, raw: string, attempt: number, acceptNotFound = false): Promise<PostResult> {
     const url = suffix ? `${env.url!.replace(/\/+$/, '')}${suffix}` : env.url!;
     const ts = Math.floor(Date.now() / 1000);
     const started = Date.now();
@@ -114,8 +151,9 @@ export class ChodeliPartnerOrderSender {
       if (res.status >= 200 && res.status < 300) {
         const warnings = await warningCountOf(res);
         this.logger.log(`Chợ Deli ${code}: đã ${op} (HTTP ${res.status}, ${ms} ms, lần ${attempt}${warnings > 0 ? `, ERP cảnh báo ${warnings} dòng lệch giá cần nhân viên kiểm` : ''}).`);
-        return;
+        return { status: res.status, reason: null };
       }
+      if (acceptNotFound && res.status === 404) return { status: 404, reason: 'unknown_ref' };
       if (res.status >= 300 && res.status < 400) {
         this.logger.error(`Chợ Deli ${code}: ERP chuyển hướng HTTP ${res.status}, dừng (không theo chuyển hướng), cần xử lý tay.`);
         throw new UnrecoverableError(`chodeli_http_${res.status}`);
@@ -143,6 +181,7 @@ export class ChodeliPartnerOrderSender {
       where: { code },
       select: {
         code: true,
+        status: true,
         paymentMethod: true,
         paymentStatus: true,
         subtotal: true,

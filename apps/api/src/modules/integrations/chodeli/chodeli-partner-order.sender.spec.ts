@@ -2,6 +2,7 @@ import { UnrecoverableError } from 'bullmq';
 import { readChodeliPartnerOrderEnv } from './chodeli-partner-order.config';
 import { ChodeliPartnerOrderSender, isRetryableStatus, partnerKeyId } from './chodeli-partner-order.sender';
 import { computeMssSignature } from '../mss/mss-signer';
+import { fakePushStore } from './chodeli-partner-order.fake-store';
 
 const SECRET = 'chodeli-secret-not-for-prod-0123456789';
 const ON = { NODE_ENV: 'production', PARTNER_B2C_ORDER_WEBHOOK_ENABLED: 'true', PARTNER_B2C_ORDER_WEBHOOK_URL: 'https://erp.example.test/hook', PARTNER_B2C_ORDER_WEBHOOK_SECRET: SECRET };
@@ -12,8 +13,8 @@ const ORDER = {
   items: [{ variationId: 'v1', productName: 'Rau', variationName: '1kg', unitPrice: 50000, quantity: 2, total: 100000 }],
 };
 
-function setup(env: Record<string, string> = ON, order: unknown = ORDER, fetchImpl?: jest.Mock) {
-  const prisma = { order: { findUnique: jest.fn().mockResolvedValue(order) }, variation: { findMany: jest.fn().mockResolvedValue([{ id: 'v1', sku: 'CDL-RAU01' }]) } };
+function setup(env: Record<string, string> = ON, order: unknown = ORDER, fetchImpl?: jest.Mock, pushRows: Parameters<typeof fakePushStore>[0] = []) {
+  const prisma = { partnerOrderPush: fakePushStore(pushRows), order: { findUnique: jest.fn().mockResolvedValue(order) }, variation: { findMany: jest.fn().mockResolvedValue([{ id: 'v1', sku: 'CDL-RAU01' }]) } };
   const doFetch = fetchImpl ?? jest.fn().mockResolvedValue({ status: 200 });
   const sender = new ChodeliPartnerOrderSender(prisma as never, () => readChodeliPartnerOrderEnv(env), doFetch as never);
   return { prisma, doFetch, sender };
@@ -83,8 +84,8 @@ describe('ChodeliPartnerOrderSender', () => {
     jest.useFakeTimers();
     try {
       jest.setSystemTime(new Date('2026-12-17T02:00:00Z'));
-      const { doFetch, sender } = setup();
-      await sender.deliver('TT9');
+      const { doFetch, sender } = setup(ON, ORDER, jest.fn().mockResolvedValueOnce({ status: 503 }).mockResolvedValue({ status: 200 }));
+      await expect(sender.deliver('TT9')).rejects.toThrow('chodeli_http_503');
       jest.setSystemTime(new Date('2026-12-17T02:00:30Z'));
       await sender.deliver('TT9', 2);
       const [a, b] = doFetch.mock.calls.map((c) => c[1].headers as Record<string, string>);
@@ -93,6 +94,12 @@ describe('ChodeliPartnerOrderSender', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('đơn đã CONFIRMED trong DB: không gửi lại dù job được xếp lại', async () => {
+    const { doFetch, sender } = setup(ON, ORDER, undefined, [{ orderCode: 'TT9', pushState: 'CONFIRMED' }]);
+    expect(await sender.deliver('TT9')).toBe('sent');
+    expect(doFetch).not.toHaveBeenCalled();
   });
 
   it('201 kèm warnings price_mismatch vẫn là thành công (hợp đồng v1.1)', async () => {
@@ -115,7 +122,7 @@ describe('ChodeliPartnerOrderSender', () => {
 
   describe('huỷ đơn', () => {
     it('POST <URL>/cancel, Idempotency-Key cancel:<mã>, ký cùng cách, thân partner_b2c.cancel.v1', async () => {
-      const { doFetch, sender, prisma } = setup();
+      const { doFetch, sender, prisma } = setup(ON, ORDER, undefined, [{ orderCode: 'TT9', pushState: 'CONFIRMED' }]);
       expect(await sender.deliverCancel('TT9')).toBe('sent');
       const [url, init] = doFetch.mock.calls[0]!;
       expect(url).toBe('https://erp.example.test/hook/cancel');
@@ -125,11 +132,20 @@ describe('ChodeliPartnerOrderSender', () => {
       expect(prisma.order.findUnique).not.toHaveBeenCalled();
     });
 
-    it('404 unknown_ref và 409 too_late: dừng dứt khoát kèm mã lỗi; 503: thử lại', async () => {
-      const mk = (status: number, text = '') => setup(ON, ORDER, jest.fn().mockResolvedValue({ status, text: async () => text })).sender;
-      await expect(mk(404, '{"error":"unknown_ref"}').deliverCancel('TT9')).rejects.toThrow('chodeli_http_404_unknown_ref');
-      await expect(mk(409, '{"error":"too_late"}').deliverCancel('TT9')).rejects.toThrow('chodeli_http_409_too_late');
-      await expect(mk(503).deliverCancel('TT9')).rejects.not.toBeInstanceOf(UnrecoverableError);
+    it('404 unknown_ref là xong (ghi DB); 409 too_late dừng dứt khoát kèm mã lỗi; 503: thử lại', async () => {
+      const rows = [{ orderCode: 'TT9', pushState: 'UNKNOWN' }];
+      const mk = (status: number, text = '') => setup(ON, ORDER, jest.fn().mockResolvedValue({ status, text: async () => text }), rows);
+      const notFound = mk(404, '{"error":"unknown_ref"}');
+      expect(await notFound.sender.deliverCancel('TT9')).toBe('cancel_unknown_ref');
+      expect(notFound.prisma.partnerOrderPush.rows.get('TT9')).toMatchObject({ cancelResult: 'unknown_ref' });
+      await expect(mk(409, '{"error":"too_late"}').sender.deliverCancel('TT9')).rejects.toThrow('chodeli_http_409_too_late');
+      await expect(mk(503).sender.deliverCancel('TT9')).rejects.not.toBeInstanceOf(UnrecoverableError);
+    });
+
+    it('chưa từng thử gửi (không có dòng DB) thì không gọi ERP', async () => {
+      const { doFetch, sender } = setup();
+      expect(await sender.deliverCancel('TT9')).toBe('nothing_to_cancel');
+      expect(doFetch).not.toHaveBeenCalled();
     });
   });
 

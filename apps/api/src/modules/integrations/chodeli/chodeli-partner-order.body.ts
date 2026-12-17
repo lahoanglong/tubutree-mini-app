@@ -5,6 +5,8 @@ export const PARTNER_B2C_ORDER_SCHEMA = 'partner_b2c.order.v1';
 
 export interface PartnerOrderSource {
   code: string;
+  /** Trạng thái đơn (để đầu gửi không gửi lệnh tạo cho đơn đã huỷ); body không dùng. */
+  status?: string;
   paymentMethod: string;
   paymentStatus: string;
   subtotal: number;

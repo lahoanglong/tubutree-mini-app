@@ -1,3 +1,4 @@
+import { fakePushStore } from './chodeli-partner-order.fake-store';
 import { readChodeliPartnerOrderEnv } from './chodeli-partner-order.config';
 import { CHODELI_PARTNER_ORDER_JOB_OPTIONS, chodeliPartnerOrderCancelJobId, chodeliPartnerOrderJobId, retryUntilOf } from './chodeli-partner-order.queue';
 import { CHODELI_PARTNER_ORDER_LOOKBACK_MS, CHODELI_PARTNER_ORDER_STATUSES, ChodeliPartnerOrderSweeper } from './chodeli-partner-order.sweeper';
@@ -7,8 +8,9 @@ const NOW = new Date('2026-12-17T08:00:00Z');
 const FOOD = { food: { date: '2026-12-18', cutoff: '21:00', afterCutoff: false } };
 const order = (code: string) => ({ order: { code, createdAt: new Date('2026-12-17T01:00:00Z'), shippingAddress: FOOD } });
 
-function setup(opts: { env?: Record<string, string>; push?: string[]; cancelled?: string[]; variations?: { id: string }[]; jobs?: Record<string, unknown>; failed?: unknown[]; live?: unknown[] } = {}) {
+function setup(opts: { env?: Record<string, string>; push?: string[]; cancelled?: string[]; variations?: { id: string }[]; jobs?: Record<string, unknown>; failed?: unknown[]; live?: unknown[]; rows?: Parameters<typeof fakePushStore>[0] } = {}) {
   const prisma = {
+    partnerOrderPush: fakePushStore(opts.rows),
     variation: { findMany: jest.fn().mockResolvedValue(opts.variations ?? [{ id: 'v1' }]) },
     orderItem: {
       findMany: jest.fn().mockImplementation(({ where }: { where: { order: { status: { in: string[] } } } }) =>
@@ -80,18 +82,19 @@ describe('ChodeliPartnerOrderSweeper', () => {
   });
 
   describe('huỷ', () => {
-    it('đơn đã đẩy xong rồi bị huỷ: xếp job huỷ cancel-<mã>', async () => {
-      const { queue, sweeper } = setup({ push: [], cancelled: ['TB9'], jobs: { TB9: { getState: async () => 'completed', remove: jest.fn() } } });
+    it('đơn đã gửi (DB CONFIRMED) rồi bị huỷ: ghi ý định huỷ và xếp job huỷ cancel-<mã>', async () => {
+      const { queue, prisma, sweeper } = setup({ push: [], cancelled: ['TB9'], rows: [{ orderCode: 'TB9', pushState: 'CONFIRMED' }] });
       await sweeper.sweep(NOW);
+      expect(prisma.partnerOrderPush.rows.get('TB9')!.cancelRequestedAt).toEqual(NOW);
       expect(queue.add).toHaveBeenCalledWith('cancel', expect.objectContaining({ code: 'TB9' }), expect.objectContaining({ jobId: chodeliPartnerOrderCancelJobId('TB9') }));
     });
 
-    it('đơn chưa từng đẩy: không báo ERP; job đang chờ hoặc hỏng thì gỡ', async () => {
+    it('đơn chưa từng thử gửi (không có dòng DB): không báo ERP và không đụng job gửi', async () => {
       const remove = jest.fn().mockResolvedValue(undefined);
       const { queue, sweeper } = setup({ push: [], cancelled: ['TB8', 'TB7'], jobs: { TB7: { getState: async () => 'delayed', remove } } });
       await sweeper.sweep(NOW);
       expect(queue.add).not.toHaveBeenCalled();
-      expect(remove).toHaveBeenCalledTimes(1);
+      expect(remove).not.toHaveBeenCalled();
     });
   });
 
