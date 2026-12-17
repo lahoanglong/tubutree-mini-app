@@ -488,7 +488,7 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
     const next = await user();
     const s = await store(oldOwner.id);
     const point = await prisma.wastePoint.create({
-      data: { kind: 'PARTNER', name: `Điểm IT ${randCode(4)}`, addressLine: '1 IT', provinceCode: '79', provinceName: 'TP.HCM', communeCode: '00001', communeName: 'P IT', status: 'ACTIVE' },
+      data: { kind: 'PARTNER', name: `Điểm IT ${randCode(4)}`, addressLine: '1 IT', provinceCode: '79', provinceName: 'TP.HCM', communeCode: '00001', communeName: 'P IT', status: 'ACTIVE', monthlyQuotaPoints: 1000 },
     });
     await prisma.wastePointStaff.create({ data: { pointId: point.id, userId: oldOwner.id, role: 'OWNER', isActive: true } });
     expect((await owners.impact(s.id)).blockers.wastePoint).toBe(true);
@@ -507,7 +507,7 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
     const delivered = await buyerOrder(s.id, 'DELIVERED', { deliveredAt: ago(1), deliveredEffectsAt: new Date() });
     await prisma.returnRequest.create({ data: { orderId: delivered.id, userId: delivered.userId, reason: 'Hỏng', status: 'REQUESTED' } });
     expect((await owners.impact(s.id)).blockers.pendingReturns).toBe(1);
-    await expect(owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id))).rejects.toThrow(/đang chờ duyệt trả hàng/);
+    await expect(owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id))).rejects.toThrow(/yêu cầu trả hàng chờ duyệt/);
     const refunded = await store(await user().then((u) => u.id));
     await buyerOrder(refunded.id, 'RETURNED', { paymentMethod: 'COD', paymentStatus: 'REFUNDED' });
     expect((await owners.impact(refunded.id)).blockers.settlementLines).toBeGreaterThan(0);
