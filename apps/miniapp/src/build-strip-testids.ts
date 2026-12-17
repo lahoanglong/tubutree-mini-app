@@ -4,10 +4,12 @@ import type { Plugin } from 'vite';
 
 /**
  * `data-testid` chỉ để kiểm thử và không hiện cho khách, nhưng mỗi cái nằm nguyên văn trong gói Zalo (~660 cái, ~21 KB). Bản build bỏ mọi `data-testid` tĩnh
- * mà không tệp nào ngoài chính thuộc tính đó nhắc tới giá trị: spec e2e (kể cả bản build chạy như web), script CI, hoặc mã đọc thuộc tính bằng chuỗi.
- * Giá trị nào có nơi nhắc vẫn giữ nguyên. Giá trị động (`data-testid={...}`) không đụng tới. Dev và vitest không chạy bước này (`apply: 'build'`).
+ * mà không nơi nào ngoài chính thuộc tính đó nhắc tới giá trị. Chỉ các spec chạy trên bản build mới tính là nơi nhắc (`pre-submit-*.miniapp.spec.ts`,
+ * `pre-submit-mini-www.smoke.spec.ts`, `support/` của e2e), cùng `scripts/` và mã đọc thuộc tính bằng chuỗi; các spec pw-mini còn lại chạy trên Vite dev,
+ * nơi mọi `data-testid` còn nguyên. Giá trị nào có nơi nhắc, hoặc bắt đầu bằng tiền tố mà spec ghép giá trị sau nó, vẫn giữ nguyên. Giá trị động (`data-testid={...}`) không đụng tới. Dev và vitest không chạy bước này (`apply: 'build'`).
  */
 const ATTR = /[ \t\r\n]data-testid=(?:"([^"\n]+)"|\{'([^'\n]+)'\})(?=[ \t\r\n/>])/g;
+const BUILT_APP_SPEC = /[\\/](?:pre-submit-[^\\/]*\.miniapp\.spec\.ts|pre-submit-mini-www\.smoke\.spec\.ts|support[\\/][^\\/]+)$/;
 const SKIP_DIR = new Set(['node_modules', 'dist', '.next', '.turbo', 'test-results', 'playwright-report', '.git', '.worktrees']);
 
 function walk(dir: string, out: string[]): void {
@@ -28,6 +30,7 @@ export function collectReferenceText(repoRoot: string): string {
   const parts: string[] = [];
   for (const f of files) {
     if (/build-strip-testids\.ts$/.test(f)) continue;
+    if (/[\\/]apps[\\/]e2e[\\/]/.test(f) && !BUILT_APP_SPEC.test(f)) continue;
     if (/[\\/](?:apps[\\/]miniapp|packages[\\/]app-core)[\\/]src[\\/].*\.(?:spec|test)\.tsx?$/.test(f)) continue;
     // Trong mã nguồn Mini, chính thuộc tính tĩnh không tính là "có nơi nhắc"; chỉ các cách dùng khác (selector, so sánh chuỗi) mới tính.
     const text = fs.readFileSync(f, 'utf8');
