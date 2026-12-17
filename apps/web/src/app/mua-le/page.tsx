@@ -9,7 +9,7 @@ import { FOOD_GROUPS } from '@tubutree/app-core/zone-filters';
 import { PRIORITY_CARDS, ProductCard } from '@/components/mini/product-card';
 import { ApiUnavailableError, getFoodZonePage } from '@/lib/api';
 import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
-import { HOLIDAY_COPY } from '@/lib/holiday-landing-copy';
+import { HOLIDAY_COPY, holidaySub } from '@/lib/holiday-landing-copy';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { jsonLdScript } from '@/lib/product-seo';
 import { browseCollectionJsonLd, withBrowseSocial } from '@/lib/seo/browse-structured-data';
@@ -45,10 +45,12 @@ async function loadHoliday(): Promise<HolidayLanding | null> {
 const productsOf = (query: Record<string, string | number>): Promise<ProductCardData[]> =>
   fetchProducts(createServerHttp({ revalidate }), { ...query, limit: SECTION_LIMIT }).then((p) => p.data, () => []);
 
+const descriptionOf = (t: HolidayLanding): string => (t.wheelEnabled === true ? HOLIDAY_COPY.metaDescription : HOLIDAY_COPY.metaDescriptionNoWheel);
+
 export async function generateMetadata(): Promise<Metadata> {
   const t = await loadHoliday();
   if (!t) return { robots: { index: false, follow: false } };
-  return withBrowseSocial({ title: HOLIDAY_COPY.metaTitle, description: HOLIDAY_COPY.metaDescription, alternates: { canonical: PATH } });
+  return withBrowseSocial({ title: HOLIDAY_COPY.metaTitle, description: descriptionOf(t), alternates: { canonical: PATH } });
 }
 
 function Shelf({ id, title, body, products, moreHref, moreLabel }: { id: string; title: string; body: string; products: ProductCardData[]; moreHref: string; moreLabel: string }) {
@@ -78,15 +80,16 @@ export default async function HolidayPage() {
     config?.flowerZoneEnabled === true ? productsOf({ storefront: FLOWER_STOREFRONT_SLUG, q: PINE_TAG }) : [],
     foodZone ? productsOf({ storefront: foodZone.slug, q: PARTY_TAG }) : [],
   ]);
+  const wheel = holiday.wheelEnabled === true;
   const fetchedAt = Date.now();
-  const meta: Metadata = { title: HOLIDAY_COPY.metaTitle, description: HOLIDAY_COPY.metaDescription, alternates: { canonical: PATH } };
+  const meta: Metadata = { title: HOLIDAY_COPY.metaTitle, description: descriptionOf(holiday), alternates: { canonical: PATH } };
   const ld = browseCollectionJsonLd(meta, [{ name: 'Trang chủ', href: '/' }, { name: HOLIDAY_COPY.breadcrumb }], [...pine, ...party]);
   return (
     <main className={`${PAGE_WIDE} py-6`}>
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />}
       <header>
         <h1 className="font-display text-2xl font-semibold text-forest-800">{HOLIDAY_COPY.h1}</h1>
-        <p className="mt-2 text-stone-700">{pine.length > 0 ? HOLIDAY_COPY.sub : HOLIDAY_COPY.subNoPine}</p>
+        <p className="mt-2 text-stone-700">{holidaySub({ pine: pine.length > 0, wheel })}</p>
       </header>
       {holiday.coupon && holiday.countdownTo && (
         <div className="mt-4">
@@ -94,11 +97,13 @@ export default async function HolidayPage() {
         </div>
       )}
       {holiday.coupon && <TetCouponBanner coupon={holiday.coupon} />}
-      <section data-testid="holiday-wheel" aria-labelledby="holiday-wheel-h" className="mt-6 rounded-card border border-forest-200 bg-forest-50 p-4">
-        <h2 id="holiday-wheel-h" className="font-display text-xl font-semibold text-forest-800">{HOLIDAY_COPY.wheel.title}</h2>
-        <p className="mt-1 text-stone-700">{HOLIDAY_COPY.wheel.body}</p>
-        <Link href="/vuon-xanh?tab=games#game-wheel" className={`${ui.btnPrimary} mt-3 inline-block w-full text-center md:w-auto`}>{HOLIDAY_COPY.wheel.cta}</Link>
-      </section>
+      {wheel && (
+        <section data-testid="holiday-wheel" aria-labelledby="holiday-wheel-h" className="mt-6 rounded-card border border-forest-200 bg-forest-50 p-4">
+          <h2 id="holiday-wheel-h" className="font-display text-xl font-semibold text-forest-800">{HOLIDAY_COPY.wheel.title}</h2>
+          <p className="mt-1 text-stone-700">{HOLIDAY_COPY.wheel.body}</p>
+          <Link href="/vuon-xanh?tab=games#game-wheel" className={`${ui.btnPrimary} mt-3 inline-block w-full text-center md:w-auto`}>{HOLIDAY_COPY.wheel.cta}</Link>
+        </section>
+      )}
       <Shelf id="holiday-pine" title={HOLIDAY_COPY.pine.title} body={HOLIDAY_COPY.pine.body} products={pine} moreHref={FLOWER_ZONE_PATH} moreLabel={HOLIDAY_COPY.pine.more} />
       <Shelf id="holiday-party" title={HOLIDAY_COPY.party.title} body={HOLIDAY_COPY.party.body} products={party} moreHref="/thuc-pham" moreLabel={HOLIDAY_COPY.party.more} />
     </main>

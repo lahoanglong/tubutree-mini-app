@@ -2,7 +2,7 @@ import { ZoneDeliveryNotes } from '@/components/zone/zone-delivery-notes';
 import Link from 'next/link';
 import { FlowerThumb } from './flower-thumb';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
-import { FLOWER_BADGE_TEXT, FLOWER_DELIVERY_WINDOW, FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
+import { FLOWER_BADGE_TEXT, FLOWER_DELIVERY_WINDOW, FLOWER_ZONE_PATH, type FlowerOccasionKey } from '@tubutree/app-core/flower-zone';
 import { FlowerPartnerBadge } from '@/components/flower/flower-partner-badge';
 import { formatVnd } from '@/lib/format-vnd';
 import { FlowerOrderFields } from '@/components/flower/flower-order-fields';
@@ -30,7 +30,7 @@ function Sprig() {
 
 const NO_FILTER: FlowerFilter = { occasion: null, band: null };
 
-export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER }: { products: ProductCard[]; zoneTabs?: readonly ZoneTab[]; filter?: FlowerFilter }) {
+export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER, availableOccasions }: { products: ProductCard[]; zoneTabs?: readonly ZoneTab[]; filter?: FlowerFilter; availableOccasions?: readonly FlowerOccasionKey[] }) {
   const filtered = isFiltered(filter);
   return (
     <div className="fz-root" data-testid="flower-zone">
@@ -72,7 +72,7 @@ export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER }: 
           <h2>{filtered ? flowerFilterLabel(filter) : 'Bộ sưu tập'}</h2>
           <span>{products.length > 0 ? `${products.length} thiết kế` : ''}</span>
         </div>
-        <FlowerFilterBar base={FLOWER_ZONE_PATH} filter={filter} />
+        <FlowerFilterBar base={FLOWER_ZONE_PATH} filter={filter} availableOccasions={availableOccasions} />
 
         {products.length === 0 ? (
           <p className="fz-empty">{filtered ? 'Chưa có mẫu hợp với lựa chọn này. Bạn thử bỏ bớt một bộ lọc nhé.' : 'Bộ sưu tập đang được cập nhật. Bạn quay lại sau ít phút nhé.'}</p>

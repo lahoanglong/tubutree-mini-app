@@ -4,6 +4,7 @@ import {
   HOLIDAY_LANDING_COUPON_KEY,
   HOLIDAY_LANDING_ENABLED_KEY,
   HOLIDAY_LANDING_RULES,
+  HOLIDAY_WHEEL_FLAG_KEY,
   readHolidayLanding,
 } from './holiday-landing';
 
@@ -36,7 +37,7 @@ describe('readHolidayLanding', () => {
   it('mặc định tắt: khoá chưa có hoặc không phải boolean true thì không lộ ngày, mã, và không đọc mã giảm giá', async () => {
     for (const cfg of [{}, { [HOLIDAY_LANDING_ENABLED_KEY]: false }, { [HOLIDAY_LANDING_ENABLED_KEY]: 'true' }, { [HOLIDAY_LANDING_ENABLED_KEY]: 1 }]) {
       const { config, prisma } = make({ ...cfg, [HOLIDAY_LANDING_COUPON_KEY]: 'NOEL2026' }, live);
-      expect(await readHolidayLanding(config as never, prisma as never, NOW)).toEqual({ enabled: false, countdownTo: null, coupon: null });
+      expect(await readHolidayLanding(config as never, prisma as never, NOW)).toEqual({ enabled: false, countdownTo: null, coupon: null, wheelEnabled: false });
       expect(prisma.coupon.findUnique).not.toHaveBeenCalled();
     }
   });
@@ -44,9 +45,16 @@ describe('readHolidayLanding', () => {
   it('bật, chưa đặt mốc: dùng mốc Noel 25/12 23:59:59 giờ VN; mốc hỏng cũng vậy', async () => {
     for (const raw of [undefined, '', '   ', 'sắp tới']) {
       const { config, prisma } = make({ [HOLIDAY_LANDING_ENABLED_KEY]: true, ...(raw === undefined ? {} : { [HOLIDAY_LANDING_COUNTDOWN_KEY]: raw }) });
-      expect(await readHolidayLanding(config as never, prisma as never, NOW)).toEqual({ enabled: true, countdownTo: HOLIDAY_DEFAULT_COUNTDOWN_TO, coupon: null });
+      expect(await readHolidayLanding(config as never, prisma as never, NOW)).toEqual({ enabled: true, countdownTo: HOLIDAY_DEFAULT_COUNTDOWN_TO, coupon: null, wheelEnabled: false });
     }
     expect(HOLIDAY_DEFAULT_COUNTDOWN_TO).toBe('2026-12-25T16:59:59.000Z');
+  });
+
+  it('wheelEnabled chỉ true khi event_wheel.enabled là boolean true', async () => {
+    for (const [v, want] of [[undefined, false], [false, false], ['true', false], [1, false], [true, true]] as const) {
+      const { config, prisma } = make({ [HOLIDAY_LANDING_ENABLED_KEY]: true, ...(v === undefined ? {} : { [HOLIDAY_WHEEL_FLAG_KEY]: v }) });
+      expect((await readHolidayLanding(config as never, prisma as never, NOW)).wheelEnabled).toBe(want);
+    }
   });
 
   it('bật, mốc do admin đặt giữ nguyên, mã đủ điều kiện lên banner', async () => {

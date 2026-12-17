@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { fetchProducts } from '@tubutree/app-core/api/catalog';
 import { getPublicConfig } from '@tubutree/app-core/api/config';
 import { zoneTabsOf } from '@tubutree/app-core/zone-switcher';
-import { FLOWER_BADGE_TEXT, FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
+import { FLOWER_BADGE_TEXT, FLOWER_OCCASIONS, FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH, type FlowerOccasionKey } from '@tubutree/app-core/flower-zone';
 import { collectionPageJsonLd, flowerFilterLabel, flowerFilterQuery, isFiltered, parseFlowerFilter, type SearchParamsLike } from '@tubutree/app-core/zone-filters';
 import { createServerHttp } from '@/lib/core-http-server';
 import { staticPageMetadata } from '@/lib/page-seo';
@@ -39,11 +39,19 @@ export default async function FlowerZonePage({ searchParams }: Props) {
   if (config?.flowerZoneEnabled !== true) notFound();
   const page = await fetchProducts(http, { storefront: FLOWER_STOREFRONT_SLUG, limit: 24, ...flowerFilterQuery(filter) }).catch(() => undefined);
   const products = page?.data ?? [];
+  const availableOccasions = (
+    await Promise.all(
+      FLOWER_OCCASIONS.map(async (o) => {
+        const r = await fetchProducts(http, { storefront: FLOWER_STOREFRONT_SLUG, limit: 8, q: o.tag }).catch(() => undefined);
+        return r?.data.some((p) => p.inStock) ? o.key : null;
+      }),
+    )
+  ).filter((k): k is FlowerOccasionKey => k !== null);
   const ld = isFiltered(filter) ? null : collectionPageJsonLd({ siteUrl: SITE_URL, path: SEO.path, name: SEO.title, description: SEO.description, products });
   return (
     <>
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />}
-      <FlowerZoneView products={products} zoneTabs={zoneTabsOf(config)} filter={filter} />
+      <FlowerZoneView products={products} zoneTabs={zoneTabsOf(config)} filter={filter} availableOccasions={availableOccasions} />
     </>
   );
 }

@@ -13,9 +13,12 @@ export const HOLIDAY_LANDING_COUPON_KEY = 'campaign.holiday_landing_coupon_code'
 /** 25/12/2026 23:59:59 giờ Việt Nam (UTC+7), mốc đếm ngược khi admin chưa đặt. */
 export const HOLIDAY_DEFAULT_COUNTDOWN_TO = '2026-12-25T16:59:59.000Z';
 
-export type HolidayLandingDTO = TetLandingDTO;
+/** Cờ Vòng Quay Mùa Lễ (cùng khoá với module event-wheel). Trang chỉ nhắc và mời quay quà khi cờ này đúng boolean true; chưa có khoá thì coi là tắt. */
+export const HOLIDAY_WHEEL_FLAG_KEY = 'event_wheel.enabled';
 
-const OFF: HolidayLandingDTO = { enabled: false, countdownTo: null, coupon: null };
+export type HolidayLandingDTO = TetLandingDTO & { wheelEnabled: boolean };
+
+const OFF: HolidayLandingDTO = { enabled: false, countdownTo: null, coupon: null, wheelEnabled: false };
 
 export async function readHolidayLanding(config: Pick<SystemConfigService, 'get'>, prisma: Pick<PrismaService, 'coupon'>, now: Date = new Date()): Promise<HolidayLandingDTO> {
   // Đúng boolean true: chuỗi "true" hay số 1 lặng lẽ thành tắt (cùng quy ước các cờ web khác), admin-config-rules chặn lưu sai kiểu.
@@ -23,7 +26,8 @@ export async function readHolidayLanding(config: Pick<SystemConfigService, 'get'
   const raw = await config.get<unknown>(HOLIDAY_LANDING_COUNTDOWN_KEY, null);
   const countdownTo = typeof raw === 'string' && raw.trim() !== '' ? (Number.isNaN(Date.parse(raw)) ? HOLIDAY_DEFAULT_COUNTDOWN_TO : tetCountdownOf(raw)) : HOLIDAY_DEFAULT_COUNTDOWN_TO;
   const coupon = await findBannerCoupon(prisma, await config.get<unknown>(HOLIDAY_LANDING_COUPON_KEY, ''), now);
-  return { enabled: true, countdownTo, coupon };
+  const wheelEnabled = (await config.get<unknown>(HOLIDAY_WHEEL_FLAG_KEY, false)) === true;
+  return { enabled: true, countdownTo, coupon, wheelEnabled };
 }
 
 /** Luật ghi của ba khoá (SystemConfigService.JSON_RULES), cùng luật với landing Tết. */

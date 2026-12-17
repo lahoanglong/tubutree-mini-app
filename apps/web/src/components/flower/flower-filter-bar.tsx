@@ -1,28 +1,32 @@
 import Link from 'next/link';
-import { FLOWER_OCCASIONS } from '@tubutree/app-core/flower-zone';
+import { FLOWER_OCCASIONS, type FlowerOccasionKey } from '@tubutree/app-core/flower-zone';
 import { FLOWER_PRICE_BANDS, flowerFilterHref, isFiltered, type FlowerFilter } from '@tubutree/app-core/zone-filters';
 
 /**
  * Bộ lọc khu hoa: dịp tặng và tầm giá. Chỉ là liên kết (máy chủ render, không JS): mỗi lựa chọn là một địa chỉ `?dip=…&gia=…`, bấm lại
  * lựa chọn đang chọn thì bỏ lọc. Kiểu dáng `.fz-filters` ở flower-zone.css (màu Editorial Floral).
  */
-export function FlowerFilterBar({ base, filter }: { base: string; filter: FlowerFilter }) {
+export function FlowerFilterBar({ base, filter, availableOccasions }: { base: string; filter: FlowerFilter; availableOccasions?: readonly FlowerOccasionKey[] }) {
+  // Chip dịp chỉ hiện khi dữ liệu có ít nhất một món đang bán gắn thẻ dịp đó (trang đếm, không bật tay); dịp đang chọn luôn hiện để bấm bỏ được. Thiếu danh sách = hiện hết.
+  const occasions = FLOWER_OCCASIONS.filter((o) => !availableOccasions || availableOccasions.includes(o.key) || filter.occasion === o.key);
   const toggleOcc = (key: FlowerFilter['occasion']): FlowerFilter => ({ ...filter, occasion: filter.occasion === key ? null : key });
   const toggleBand = (key: string): FlowerFilter => ({ ...filter, band: filter.band === key ? null : key });
   return (
     <section className="fz-filters" aria-label="Lọc hoa" data-testid="flower-filters">
-      <nav aria-label="Dịp tặng">
-        <span className="fz-filters-label">Dịp tặng</span>
-        <ul>
-          {FLOWER_OCCASIONS.map((o) => (
-            <li key={o.key}>
-              <Link href={flowerFilterHref(base, toggleOcc(o.key))} aria-current={filter.occasion === o.key ? 'true' : undefined} className="fz-filter-chip" prefetch={false}>
-                {o.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      {occasions.length > 0 && (
+        <nav aria-label="Dịp tặng">
+          <span className="fz-filters-label">Dịp tặng</span>
+          <ul>
+            {occasions.map((o) => (
+              <li key={o.key}>
+                <Link href={flowerFilterHref(base, toggleOcc(o.key))} aria-current={filter.occasion === o.key ? 'true' : undefined} className="fz-filter-chip" prefetch={false}>
+                  {o.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
       <nav aria-label="Tầm giá">
         <span className="fz-filters-label">Tầm giá</span>
         <ul>

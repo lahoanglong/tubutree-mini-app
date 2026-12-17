@@ -30,6 +30,7 @@ import HolidayPage, { generateMetadata, revalidate } from './page';
 
 const ON = {
   enabled: true,
+  wheelEnabled: true,
   countdownTo: '2099-12-25T16:59:59.000Z',
   coupon: { code: 'NOEL2026', type: 'AMOUNT', value: 30_000, minOrder: 299_000, maxDiscount: null, endAt: '2099-12-25T16:59:59.000Z' },
 };
@@ -128,8 +129,39 @@ describe('/mua-le khi cờ bật', () => {
     expect(html).not.toContain('data-testid="tet-countdown"');
   });
 
+  it('metadata và JSON-LD dùng câu không nhắc hoa thông', async () => {
+    api(ON, { products: { 'la-vie-est-belle': [card('thong-1')], 'an-ngon': [card('combo-1')] } });
+    const m = await generateMetadata();
+    expect(m.description).toBe('Mùa lễ cùng Tubu Tree: vòng quay quà tặng và combo thực phẩm cho bữa tiệc gia đình, giao tại TP.HCM.');
+    expect(m.description).not.toMatch(/hoa/i);
+    const html = renderToStaticMarkup(await HolidayPage());
+    const ld = html.match(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/s)?.[1] ?? '';
+    expect(ld).toContain('combo thực phẩm cho bữa tiệc gia đình');
+    expect(ld).not.toMatch(/hoa thông/);
+  });
+
+  describe.each([[undefined], [false]])('cờ vòng quay event_wheel.enabled = %s', (wheelEnabled) => {
+    it('không khối vòng quay, không nút, câu mở đầu và meta không nhắc quay quà', async () => {
+      api({ ...ON, wheelEnabled }, { products: { 'la-vie-est-belle': [card('thong-1')], 'an-ngon': [card('combo-1')] } });
+      const html = renderToStaticMarkup(await HolidayPage());
+      expect(html).not.toContain('data-testid="holiday-wheel"');
+      expect(html).not.toContain('game-wheel');
+      expect(html).not.toContain(HOLIDAY_COPY.wheel.title);
+      expect(html).not.toContain(HOLIDAY_COPY.wheel.cta);
+      expect(html).toContain(HOLIDAY_COPY.subNoWheel);
+      const m = await generateMetadata();
+      expect(m.description).toBe(HOLIDAY_COPY.metaDescriptionNoWheel);
+      expect(`${m.description}${html}`).not.toMatch(/quay quà|vòng quay/i);
+    });
+    it('kệ hoa cũng rỗng: câu mở đầu chỉ nói tiệc gia đình', async () => {
+      api({ ...ON, wheelEnabled }, { products: { 'la-vie-est-belle': [], 'an-ngon': [card('combo-1')] } });
+      const html = renderToStaticMarkup(await HolidayPage());
+      expect(html).toContain(HOLIDAY_COPY.subNeither);
+    });
+  });
+
   it('kệ rỗng hoặc lỗi thì ẩn kệ đó; vòng quay vẫn còn', async () => {
-    api({ enabled: true, countdownTo: null, coupon: null }, { products: { 'la-vie-est-belle': new Error('boom'), 'an-ngon': [] } });
+    api({ enabled: true, wheelEnabled: true, countdownTo: null, coupon: null }, { products: { 'la-vie-est-belle': new Error('boom'), 'an-ngon': [] } });
     const html = renderToStaticMarkup(await HolidayPage());
     expect(html).not.toContain('data-testid="holiday-pine"');
     expect(html).not.toContain('data-testid="holiday-party"');
