@@ -15,3 +15,6 @@ export function readFlowerDraft(): FlowerOrderInput {
     return {};
   }
 }
+
+/** Trợ lý viết thiệp gửi lời chúc qua sự kiện này; ô lời chúc của form đặt hoa lắng nghe và điền vào. */
+export const FLOWER_CARD_EVENT = 'tubu:flower-card';

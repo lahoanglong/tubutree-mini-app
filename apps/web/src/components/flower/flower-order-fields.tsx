@@ -1,7 +1,7 @@
 'use client';
 
 import { FlowerCardPreview } from './flower-card-preview';
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import {
   CARD_MESSAGE_MAX,
   FLOWER_CARD_TEMPLATES,
@@ -14,7 +14,7 @@ import {
 } from '@tubutree/app-core/flower-zone';
 import './flower-zone.css';
 
-import { FLOWER_DRAFT_KEY } from './flower-draft';
+import { FLOWER_CARD_EVENT, FLOWER_DRAFT_KEY } from './flower-draft';
 
 export { FLOWER_DRAFT_KEY, readFlowerDraft } from './flower-draft';
 
@@ -50,6 +50,17 @@ export function FlowerOrderFields({ mode = 'draft', initial, onInput, showErrors
   const errors = checkout ? (showErrors && !live.ok ? live.errors : {}) : submitErrors;
   // Báo cha sau mỗi lần vẽ có đổi ô; cha so sánh giá trị nên không lặp vô hạn.
   const report = (patch: Partial<FlowerOrderInput>) => onInput?.({ ...input, ...patch });
+
+  // Trợ lý viết thiệp ở đầu trang điền lời chúc vào đây; ở thanh toán ô này do cha giữ nên không nghe.
+  useEffect(() => {
+    if (checkout) return;
+    const onCard = (e: Event) => {
+      const text = (e as CustomEvent<string>).detail;
+      if (typeof text === 'string') { setCard(text); setSaved(false); }
+    };
+    window.addEventListener(FLOWER_CARD_EVENT, onCard);
+    return () => window.removeEventListener(FLOWER_CARD_EVENT, onCard);
+  }, [checkout]);
 
   const length = [...card].length;
   // Hoả tốc trong ngày: chọn hôm nay thì chỉ còn các khung bắt đầu sau ít nhất 2 giờ; hết khung thì mời chọn ngày mai.
