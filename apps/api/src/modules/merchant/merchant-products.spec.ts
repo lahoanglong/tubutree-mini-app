@@ -48,7 +48,7 @@ function build(opts: { role?: string; store?: Record<string, unknown>; pancakeRo
     variation: { findFirst: jest.fn().mockResolvedValue(opts.pancakeRow === undefined ? PANCAKE_ROW : opts.pancakeRow) },
     product: { create: productCreate },
     storefrontItem: { count: jest.fn(), create: jest.fn() },
-    $queryRaw: jest.fn().mockResolvedValue([{ type: (opts.store ?? MERCHANT_STORE).type, isPartner: false }]),
+    $queryRaw: jest.fn().mockResolvedValue([{ type: (opts.store ?? MERCHANT_STORE).type, isPartner: false, ownerUserId: 'u1' }]),
     $transaction: jest.fn(),
   };
   prisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma));
@@ -59,6 +59,13 @@ function build(opts: { role?: string; store?: Record<string, unknown>; pancakeRo
 const BASE = { name: 'Mật ong', description: 'Mật ong rừng U Minh', basePrice: 200_000 };
 
 describe('MerchantService — ảnh mới vào danh sách ảnh được đổi cỡ (R-182)', () => {
+  it('gian hàng vừa bị gỡ chủ (admin giao người này gian hàng khác) giữa lúc mở form và lúc lưu: 409, KHÔNG tạo sản phẩm vào gian hàng không chủ', async () => {
+    const { svc, prisma, productCreate } = build();
+    prisma.$queryRaw.mockResolvedValue([{ type: 'MERCHANT', isPartner: true, ownerUserId: null }]);
+    await expect(svc.createProduct('u1', BASE)).rejects.toMatchObject({ status: 409 });
+    expect(productCreate).not.toHaveBeenCalled();
+  });
+
   it('đăng sản phẩm có ảnh → đánh dấu danh sách cũ', async () => {
     const { prisma, notify } = build();
     const stale = { markStale: jest.fn() };
@@ -92,14 +99,14 @@ describe('MerchantService — đăng sản phẩm (SELLER-1, D4)', () => {
 
   it('cờ đối tác bị tắt giữa lúc kiểm và lúc chèn (đọc lại dưới khoá dòng gian hàng): từ chối, không tạo sản phẩm', async () => {
     const { svc, prisma, productCreate } = build();
-    prisma.$queryRaw.mockResolvedValue([{ type: 'CTV', isPartner: false }]);
+    prisma.$queryRaw.mockResolvedValue([{ type: 'CTV', isPartner: false, ownerUserId: 'u1' }]);
     await expect(svc.createProduct('u1', BASE)).rejects.toThrow(new ForbiddenException(CTV_CANNOT_CREATE_PRODUCT));
     expect(productCreate).not.toHaveBeenCalled();
   });
 
   it('chủ đã bị khoá/ẩn danh (đọc dưới khoá users): từ chối, không tạo sản phẩm', async () => {
     const { svc, prisma, productCreate } = build();
-    prisma.$queryRaw.mockResolvedValueOnce([{ type: 'MERCHANT', isPartner: true }]).mockResolvedValueOnce([{ isBlocked: true }]);
+    prisma.$queryRaw.mockResolvedValueOnce([{ type: 'MERCHANT', isPartner: true, ownerUserId: 'u1' }]).mockResolvedValueOnce([{ isBlocked: true }]);
     await expect(svc.createProduct('u1', BASE)).rejects.toThrow(ForbiddenException);
     expect(productCreate).not.toHaveBeenCalled();
   });

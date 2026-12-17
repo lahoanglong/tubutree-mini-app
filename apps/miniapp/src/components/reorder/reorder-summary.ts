@@ -8,6 +8,8 @@ export interface ReorderSummary {
   skippedLines: number;
   addedUnits: number;
   hasProblems: boolean;
+  /** Có dòng đổi giá: chỉ là ghi chú, không chặn nhảy sang giỏ. */
+  priceChanged: boolean;
   message: string;
 }
 
@@ -15,7 +17,7 @@ export interface ReorderSummary {
 export function summarizeReorder(res: RepurchaseResponse, lines: ReorderLine[], selections: ReorderSelection[]): ReorderSummary {
   if (res.legacy) {
     const units = selections.reduce((s, x) => s + x.quantity, 0);
-    return { addedLines: selections.length, skippedLines: 0, addedUnits: units, hasProblems: false, message: vi.reorder.addedGeneric };
+    return { addedLines: selections.length, skippedLines: 0, addedUnits: units, hasProblems: false, priceChanged: false, message: vi.reorder.addedGeneric };
   }
   // Cùng tên sản phẩm lặp lại trong đơn (khác phân loại) → kèm tên phân loại để biết dòng nào bị bỏ.
   const nameOf = (key: string) => {
@@ -30,14 +32,18 @@ export function summarizeReorder(res: RepurchaseResponse, lines: ReorderLine[], 
   const problems = res.results
     .filter((r) => r.status !== 'added')
     .map((r) => `${nameOf(r.orderItemId)} (${r.status === 'partial' ? vi.reorder.partial(r.addedQuantity) : vi.reorder.reasons[r.reason ?? 'OUT_OF_STOCK']})`);
+  const repriced = res.results
+    .filter((r) => r.priceChange && r.status !== 'skipped')
+    .map((r) => `${nameOf(r.orderItemId)} (${vi.reorder.priceChange(r.priceChange!.from, r.priceChange!.to)})`);
+  const priceNote = repriced.length > 0 ? `. ${vi.reorder.priceChanged}: ${repriced.join(', ')}` : '';
   const message =
     addedUnits > 0
       ? problems.length > 0
-        ? `${vi.reorder.added(addedUnits)}. ${vi.reorder.notFullyAdded}: ${problems.join(', ')}`
-        : vi.reorder.added(addedUnits)
+        ? `${vi.reorder.added(addedUnits)}. ${vi.reorder.notFullyAdded}: ${problems.join(', ')}${priceNote}`
+        : `${vi.reorder.added(addedUnits)}${priceNote}`
       : problems.length > 0
         ? `${vi.reorder.nothingAdded}: ${problems.join(', ')}`
         : vi.reorder.nothingAdded;
   // Không thêm được đơn vị nào thì luôn là "có vấn đề", kể cả khi server không nêu dòng lỗi.
-  return { addedLines, skippedLines, addedUnits, hasProblems: problems.length > 0 || addedUnits === 0, message };
+  return { addedLines, skippedLines, addedUnits, hasProblems: problems.length > 0 || addedUnits === 0, priceChanged: repriced.length > 0, message };
 }

@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { MERCHANT_SELF_SHIP_USE_FULFIL_TAB, MerchantService } from './merchant.service';
 import { ImageRegistryStale } from '../catalog/image-registry-stale';
@@ -25,6 +26,43 @@ const orderStatus = { setStatus: jest.fn() } as unknown as OrderStatusService;
 
 describe('MerchantService', () => {
   describe('getOrCreateStore', () => {
+    describe('M4: nhận lại gian hàng trống đã bị gỡ chủ khi admin giao họ gian hàng khác', () => {
+      const setup = (released: Record<string, unknown> | null) => {
+        const tx = {
+          user: { findUnique: jest.fn().mockResolvedValue({ role: 'DEALER' }) },
+          storefront: {
+            findFirst: jest.fn().mockResolvedValue(released),
+            update: jest.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => ({ ...released, ...data })),
+            create: jest.fn().mockResolvedValue({ id: 'new-store' }),
+          },
+          $executeRaw: jest.fn().mockResolvedValue(0),
+        };
+        const prisma = {
+          user: { findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'u1', role: 'DEALER', referralCode: 'ABC123', fullName: 'Lan' }) },
+          storefront: { findFirst: jest.fn().mockResolvedValue(null) },
+          $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)),
+        };
+        return { svc: new MerchantService(prisma as unknown as PrismaService, orderStatus), tx };
+      };
+      it('có gian hàng ownerless slug = mã giới thiệu: gán lại chủ cho đúng gian hàng đó, KHÔNG tạo mới (không trùng slug, không mất dữ liệu)', async () => {
+        const { svc, tx } = setup({ id: 'e1', slug: 'abc123', type: 'CTV', isPartner: false, ownerUserId: null });
+        const res = await svc.getOrCreateStore('u1');
+        expect(tx.storefront.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { slug: 'abc123', ownerUserId: null } }));
+        expect(tx.storefront.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'e1' }, data: expect.objectContaining({ ownerUserId: 'u1' }) }));
+        expect(tx.storefront.create).not.toHaveBeenCalled();
+        expect(res).toMatchObject({ id: 'e1', ownerUserId: 'u1' });
+      });
+      it('nhận lại theo VAI TRÒ HIỆN TẠI: đại lý → MERCHANT + cờ đối tác; đã bị hạ xuống CTV trong lúc gian hàng bị gỡ chủ → CTV, KHÔNG cờ đối tác', async () => {
+        const dealer = setup({ id: 'e1', slug: 'abc123', type: 'CTV', isPartner: false, ownerUserId: null });
+        await dealer.svc.getOrCreateStore('u1');
+        expect(dealer.tx.storefront.update).toHaveBeenCalledWith(expect.objectContaining({ data: { ownerUserId: 'u1', type: 'MERCHANT', isPartner: true } }));
+        const down = setup({ id: 'e1', slug: 'abc123', type: 'MERCHANT', isPartner: true, ownerUserId: null });
+        down.tx.user.findUnique.mockResolvedValue({ role: 'AFFILIATE' });
+        await down.svc.getOrCreateStore('u1');
+        expect(down.tx.storefront.update).toHaveBeenCalledWith(expect.objectContaining({ data: { ownerUserId: 'u1', type: 'CTV', isPartner: false } }));
+      });
+    });
+
     describe('đánh dấu danh sách ảnh /img cũ khi bật cờ đối tác', () => {
       const CTV_STORE = { id: 's1', ownerUserId: 'u1', type: 'CTV', isPartner: false, title: 'Shop', collections: [] };
       function setup(opts: { store?: Record<string, unknown>; ownerRole?: string } = {}) {
@@ -244,6 +282,21 @@ describe('MerchantService', () => {
       });
       const svc = new MerchantService(prisma, orderStatus);
       await expect(svc.updateStore('u1', { subdomain: 'organic-tea' })).rejects.toThrow(BadRequestException);
+    });
+
+    it('chủ cũ bấm Lưu đúng lúc admin đổi chủ: ghi kèm điều kiện vẫn là chủ, chủ đã đổi thì 409 và không ghi gì vào gian hàng của chủ mới', async () => {
+      const store = { id: 's1', ownerUserId: 'u1', collections: [], subdomain: null, customDomain: null, title: 'Đại lý' };
+      const update = jest.fn().mockImplementation(({ where }: { where: { ownerUserId?: string } }) => {
+        if (where.ownerUserId !== undefined && where.ownerUserId !== 'u-new') throw new Prisma.PrismaClientKnownRequestError('x', { code: 'P2025', clientVersion: 'x' });
+        return { id: 's1' };
+      });
+      const prisma = makePrisma({
+        user: { findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'u1', role: 'DEALER' }) },
+        storefront: { findFirst: jest.fn().mockResolvedValue(store), update, findUnique: jest.fn().mockResolvedValue({ ownerUserId: 'u-new' }) },
+      });
+      const svc = new MerchantService(prisma, orderStatus);
+      await expect(svc.updateStore('u1', { bankAccountNo: '123456789' } as never)).rejects.toMatchObject({ status: 409 });
+      expect(update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 's1', ownerUserId: 'u1' } }));
     });
 
     it('lưu lại đúng subdomain đang có (cổng luôn gửi kèm): không kiểm từ khoá hay trùng, không ghi lại, vẫn lưu được trường khác', async () => {
@@ -529,7 +582,7 @@ describe('MerchantService', () => {
             ...data,
           })),
         },
-        $queryRaw: jest.fn().mockResolvedValue([{ type: 'MERCHANT', isPartner: true }]),
+        $queryRaw: jest.fn().mockResolvedValue([{ type: 'MERCHANT', isPartner: true, ownerUserId: 'u1' }]),
         $transaction: jest.fn().mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma)),
       });
       const svc = new MerchantService(prisma, orderStatus);
@@ -554,7 +607,7 @@ describe('MerchantService', () => {
         storefront: { findFirst: jest.fn().mockResolvedValue(store) },
         storefrontItem: { count: jest.fn().mockResolvedValue(count), create },
         product: { create: jest.fn().mockImplementation(({ data }) => ({ id: 'prod-new', ...data })) },
-        $queryRaw: jest.fn().mockResolvedValue([{ type: 'MERCHANT', isPartner: true }]),
+        $queryRaw: jest.fn().mockResolvedValue([{ type: 'MERCHANT', isPartner: true, ownerUserId: 'u1' }]),
         $transaction: jest.fn().mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma)),
       });
       const svc = new MerchantService(prisma, orderStatus);
@@ -575,7 +628,7 @@ describe('MerchantService', () => {
         storefront: { findFirst: jest.fn().mockResolvedValue(store) },
         storefrontItem: { count: jest.fn(async () => { order.push('count'); return 0; }), aggregate: jest.fn(async () => { order.push('max'); return { _max: { sortOrder: null } }; }), create: jest.fn(async () => { order.push('create'); return {}; }) },
         product: { create: jest.fn().mockImplementation(({ data }) => ({ id: 'prod-new', ...data })) },
-        $queryRaw: jest.fn().mockResolvedValue([{ type: 'MERCHANT', isPartner: true }]),
+        $queryRaw: jest.fn().mockResolvedValue([{ type: 'MERCHANT', isPartner: true, ownerUserId: 'u1' }]),
         $executeRaw: jest.fn(async () => { order.push('lock'); return 1; }),
         $transaction: jest.fn().mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma)),
       });
@@ -592,7 +645,7 @@ describe('MerchantService', () => {
         storefront: { findFirst: jest.fn().mockResolvedValue(store) },
         storefrontItem: { count: jest.fn().mockResolvedValue(0), create: jest.fn().mockResolvedValue({}) },
         product: { create: jest.fn().mockImplementation(({ data }) => ({ id: 'prod-new', ...data })) },
-        $queryRaw: jest.fn().mockResolvedValue([{ type: 'MERCHANT', isPartner: true }]),
+        $queryRaw: jest.fn().mockResolvedValue([{ type: 'MERCHANT', isPartner: true, ownerUserId: 'u1' }]),
         // lần gọi $transaction cuối (gắn bộ) lỗi; các lần trước (tạo sản phẩm) chạy bình thường
         $transaction: jest.fn().mockImplementation((fn: (tx: unknown) => unknown) => {
           txCalls += 1;

@@ -25,6 +25,8 @@ export interface FrequentlyBoughtTogetherProps {
   onAdd: () => void;
   /** Tick lại cả bộ một chạm. Nút "Chọn tất cả" chỉ hiện khi có hàm này và khách đã bỏ tick ít nhất một món. */
   onSelectAll?: () => void;
+  /** Câu miễn phí giao của các món đang tick (`frequentlyBoughtFreeship`); trống thì không vẽ dòng. */
+  note?: string | null;
 }
 
 function FbtRow({ line, on, onToggle }: { line: FbtLine; on: boolean; onToggle: () => void }) {
@@ -63,7 +65,7 @@ function FbtRow({ line, on, onToggle }: { line: FbtLine; on: boolean; onToggle: 
  * Chỉ vẽ: chọn món, giá và tổng là việc của `buildFrequentlyBoughtBundle` / `frequentlyBoughtSummary` ở app-core (dùng chung với Mini App). Không có
  * khuyến mãi riêng của bộ nên dòng "Tiết kiệm" chỉ là phần Giờ vàng và giá bán đã giảm của từng món, và để trống khi không có (vẫn giữ chỗ một dòng).
  */
-export function FrequentlyBoughtTogether({ lines, picked, onToggle, summary, busy = false, onAdd, onSelectAll }: FrequentlyBoughtTogetherProps) {
+export function FrequentlyBoughtTogether({ lines, picked, onToggle, summary, busy = false, onAdd, onSelectAll, note }: FrequentlyBoughtTogetherProps) {
   const root = useRef<HTMLElement>(null);
   const refocus = useRef(false);
   const showSelectAll = onSelectAll !== undefined && picked.size < lines.length;
@@ -105,6 +107,11 @@ export function FrequentlyBoughtTogether({ lines, picked, onToggle, summary, bus
       <div data-testid="fbt-save" aria-live="polite" className="tubu-fbt-save">
         {summary.count > 0 && summary.bundleSavings > 0 ? fillCopy('combo.save', { save: vnd(summary.bundleSavings) }) : null}
       </div>
+      {note && (
+        <p data-testid="fbt-freeship" aria-live="polite" className="tubu-fbt-ship">
+          {note}
+        </p>
+      )}
       <Button fullWidth data-testid="fbt-add" variant="primary" loading={busy} disabled={summary.count === 0} onPress={onAdd}>
         {summary.count > 0 ? fillCopy('fbt.add', { n: summary.count, total: vnd(summary.bundleTotal) }) : fillCopy('fbt.pickHint')}
       </Button>

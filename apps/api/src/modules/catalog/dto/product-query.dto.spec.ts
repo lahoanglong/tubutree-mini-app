@@ -77,4 +77,12 @@ describe('ProductQuery (dự án 4b)', () => {
       expect(((await asQuery({})) as ProductQuery).seed).toBeUndefined();
     });
   });
+
+  it('tags: danh sách thẻ chữ thường cách nhau dấu phẩy; thẻ có chữ hoa/khoảng trắng/ký tự lạ hoặc quá 12 thẻ bị từ chối', async () => {
+    await expect(asQuery({ tags: 'veggie,fruit' })).resolves.toMatchObject({ tags: 'veggie,fruit' });
+    await expect(asQuery({ tags: 'Veggie' })).rejects.toThrow();
+    await expect(asQuery({ tags: "a;drop" })).rejects.toThrow();
+    await expect(asQuery({ tags: 'a,' })).rejects.toThrow();
+    await expect(asQuery({ tags: Array.from({ length: 13 }, (_, i) => `t${i}`).join(',') })).rejects.toThrow();
+  });
 });

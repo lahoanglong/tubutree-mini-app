@@ -1,10 +1,16 @@
 import { useState } from 'react';
 import type { GiftTrialSummaryDTO, QuotePendingGiftDTO } from '@tubutree/shared-types';
 import { giftSectionView } from '@tubutree/app-core/checkout-pickup-view';
-import { giftTrialRowView, giftTrialSheetView, type GiftTrialSheetOption } from '@tubutree/app-core/commerce/gift-trial';
+import {
+  giftTrialCardView,
+  giftTrialRowView,
+  giftTrialSheetView,
+  type GiftTrialSheetOption,
+} from '@tubutree/app-core/commerce/gift-trial';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { BottomSheet } from '../ui/bottom-sheet';
 import { Checkbox, Radio } from '../ui/form';
+import { GiftCard } from '../ui/gift-card';
 import { rowKeyboardProps } from '../ui/row-keyboard';
 import { Text } from '../ui/text';
 import { haptic } from '../../utils/haptic';
@@ -25,11 +31,20 @@ interface GiftRowsProps {
  * Quà hiện vật 0đ đi kèm đơn: mỗi quà một dòng, từ 3 quà trở lên gộp một dòng mở tấm nhỏ. Mặc định quà đi cùng đơn;
  * ô "Để đơn sau" chỉ là lối bỏ, không phải nút hành động của màn.
  */
-export function GiftRows({ gifts, excluded, onToggle, shortfallVnd = 0, onVerifyPhone, verifyingPhone = false }: GiftRowsProps) {
+export function GiftRows({
+  gifts,
+  excluded,
+  onToggle,
+  shortfallVnd = 0,
+  onVerifyPhone,
+  verifyingPhone = false,
+}: GiftRowsProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const view = giftSectionView(gifts, excluded, shortfallVnd);
   if (view.layout === 'none') return null;
-  const needsPhone = new Set(gifts.filter((g) => g.blockedReason === 'PHONE_NOT_VERIFIED').map((g) => g.id));
+  const needsPhone = new Set(
+    gifts.filter((g) => g.blockedReason === 'PHONE_NOT_VERIFIED').map((g) => g.id),
+  );
 
   const rows = view.rows.map((row) => (
     <div key={row.id} className="tubu-gift-row" data-testid="checkout-gift-row">
@@ -53,7 +68,15 @@ export function GiftRows({ gifts, excluded, onToggle, shortfallVnd = 0, onVerify
               haptic('light');
               onVerifyPhone();
             }}
-            style={{ alignSelf: 'flex-start', background: 'none', border: 0, padding: 0, color: 'var(--color-text-brand)', fontWeight: 600, fontSize: 'var(--type-caption-size)' }}
+            style={{
+              alignSelf: 'flex-start',
+              background: 'none',
+              border: 0,
+              padding: 0,
+              color: 'var(--color-text-brand)',
+              fontWeight: 600,
+              fontSize: 'var(--type-caption-size)',
+            }}
           >
             {fillCopy('checkout.gift.verifyPhone')}
           </button>
@@ -76,8 +99,14 @@ export function GiftRows({ gifts, excluded, onToggle, shortfallVnd = 0, onVerify
   return (
     <>
       <div className="tubu-gift-row">
-        <button type="button" className="tubu-gift-merged tubu-press" onClick={() => setSheetOpen(true)}>
-          <Text variant="body-sm" as="span">{view.mergedLabel}</Text>
+        <button
+          type="button"
+          className="tubu-gift-merged tubu-press"
+          onClick={() => setSheetOpen(true)}
+        >
+          <Text variant="body-sm" as="span">
+            {view.mergedLabel}
+          </Text>
         </button>
       </div>
       <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} title={view.sheetTitle}>
@@ -91,7 +120,9 @@ export function GiftRows({ gifts, excluded, onToggle, shortfallVnd = 0, onVerify
 export function GiftNote() {
   return (
     <div className="tubu-gift-note" data-testid="cart-gift-note">
-      <Text variant="caption" tone="secondary">{fillCopy('cart.giftNote')}</Text>
+      <Text variant="caption" tone="secondary">
+        {fillCopy('cart.giftNote')}
+      </Text>
     </div>
   );
 }
@@ -114,36 +145,42 @@ export function GiftTrialRow({ summary, showLocked, onChoose, busy = false }: Gi
   const view = giftTrialRowView(summary, { showLocked });
   if (!view || !summary) return null;
   const sheet = giftTrialSheetView(summary);
+  const card = giftTrialCardView(summary);
+  const open_ = () => {
+    haptic('light');
+    setOpen(true);
+  };
   return (
     <>
-      <div className="tubu-gift-row" data-testid="gift-trial-row" data-state={view.state}>
-        <div className="tubu-gift-col">
-          <Text variant="body-sm" as="span" numeric className="tubu-gift-trial-label">
-            {view.label}
-          </Text>
-          {view.sub && (
-            <Text variant="caption" tone="secondary" as="span" numeric>
-              {view.sub}
+      {card ? (
+        <GiftCard card={card} state={view.state} busy={busy} onChange={open_} />
+      ) : (
+        <div className="tubu-gift-row" data-testid="gift-trial-row" data-state={view.state}>
+          <div className="tubu-gift-col">
+            <Text variant="body-sm" as="span" numeric className="tubu-gift-trial-label">
+              {view.label}
             </Text>
+            {view.sub && (
+              <Text variant="caption" tone="secondary" as="span" numeric>
+                {view.sub}
+              </Text>
+            )}
+          </div>
+          {view.action && (
+            <button
+              type="button"
+              className="tubu-press tubu-hit-44 tubu-gift-trial-action"
+              data-testid="gift-trial-change"
+              aria-haspopup="dialog"
+              disabled={busy}
+              aria-busy={busy || undefined}
+              onClick={open_}
+            >
+              {view.action}
+            </button>
           )}
         </div>
-        {view.action && (
-          <button
-            type="button"
-            className="tubu-press tubu-hit-44 tubu-gift-trial-action"
-            data-testid="gift-trial-change"
-            aria-haspopup="dialog"
-            disabled={busy}
-            aria-busy={busy || undefined}
-            onClick={() => {
-              haptic('light');
-              setOpen(true);
-            }}
-          >
-            {view.action}
-          </button>
-        )}
-      </div>
+      )}
       <BottomSheet open={open} onClose={() => setOpen(false)} title={sheet.title}>
         <div role="radiogroup" aria-label={sheet.title}>
           {sheet.options.map((o) => (
@@ -158,7 +195,13 @@ export function GiftTrialRow({ summary, showLocked, onChoose, busy = false }: Gi
           ))}
         </div>
         {sheet.footer && (
-          <Text variant="caption" tone="secondary" as="p" numeric className="tubu-gift-trial-footer">
+          <Text
+            variant="caption"
+            tone="secondary"
+            as="p"
+            numeric
+            className="tubu-gift-trial-footer"
+          >
             {sheet.footer}
           </Text>
         )}
@@ -167,7 +210,13 @@ export function GiftTrialRow({ summary, showLocked, onChoose, busy = false }: Gi
   );
 }
 
-function GiftTrialOptionRow({ option, onSelect }: { option: GiftTrialSheetOption; onSelect: () => void }) {
+function GiftTrialOptionRow({
+  option,
+  onSelect,
+}: {
+  option: GiftTrialSheetOption;
+  onSelect: () => void;
+}) {
   return (
     <div
       role="radio"
@@ -185,7 +234,13 @@ function GiftTrialOptionRow({ option, onSelect }: { option: GiftTrialSheetOption
       {/* Chấm tròn chỉ để nhìn: chọn nằm ở onClick của hàng (role=radio). */}
       <Radio checked={option.checked} disabled={option.disabled} onChange={() => {}} />
       <div className="tubu-gift-col" data-dim={option.disabled ? 'true' : undefined}>
-        <Text variant="body-sm" as="span" numeric className="tubu-gift-trial-label" style={option.checked ? { fontWeight: 600 } : undefined}>
+        <Text
+          variant="body-sm"
+          as="span"
+          numeric
+          className="tubu-gift-trial-label"
+          style={option.checked ? { fontWeight: 600 } : undefined}
+        >
           {option.title}
         </Text>
         <Text variant="caption" tone={option.disabled ? 'tertiary' : 'secondary'} as="span" numeric>

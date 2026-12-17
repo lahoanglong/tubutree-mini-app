@@ -62,7 +62,7 @@ export function useReorder(opts: UseReorderOptions = {}): UseReorder {
     onSuccess: (summary, v) => {
       // Giỏ trong phản hồi không kèm gian hàng (không có combo): tải lại giỏ thay vì ghi số cũ vào cache.
       void qc.invalidateQueries({ queryKey: ['cart'] });
-      if (opts.navigateToCart && summary.addedUnits > 0 && !summary.hasProblems && (v.stillCurrent?.() ?? true)) router.push('/gio-hang');
+      if (opts.navigateToCart && summary.addedUnits > 0 && !summary.hasProblems && !summary.priceChanged && (v.stillCurrent?.() ?? true)) router.push('/gio-hang');
     },
     // Máy chủ từ chối (400/404/409/422: món hết hàng, ngừng bán, đơn không còn): giữ `inFlight` và `isPending` tới khi giỏ, danh sách đã mua và đơn làm mới về
     // (tối đa `settleWithin`), như `useReorder` của Mini App. Mất mạng, quá hạn, 401, 5xx nhả ngay để khách thử lại.

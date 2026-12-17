@@ -40,6 +40,8 @@ type MockTx = {
   dealerCreditLedger: { findFirst: jest.Mock; create: jest.Mock };
   orderItem: { update: jest.Mock };
   $queryRaw: jest.Mock;
+  /** Sự kiện vòng quay đang mở cho nhiệm vụ đơn; mặc định không có. */
+  seasonalEvent: { findMany: jest.Mock };
 };
 
 /**
@@ -77,6 +79,7 @@ function makeTx(order: unknown, dbPaymentStatus?: string): MockTx {
     $executeRaw: jest.fn().mockResolvedValue(1),
     dealerCreditLedger: { findFirst: jest.fn().mockResolvedValue(null), create: jest.fn().mockResolvedValue({}) },
     orderItem: { update: jest.fn().mockResolvedValue({}) },
+    seasonalEvent: { findMany: jest.fn().mockResolvedValue([]) },
     // Đọc lại backorderedQty dưới khoá dòng (FOR UPDATE) — mặc định DB = ảnh chụp.
     $queryRaw: jest.fn(async () =>
       ((order as { items?: { id: string; backorderedQty: number }[] }).items ?? []).map((i) => ({
@@ -124,6 +127,35 @@ describe('OrderReversalService', () => {
       ],
     }).compile();
     service = module.get(OrderReversalService);
+  });
+
+  it('huỷ đơn có dòng quà sự kiện: hoàn 1 tồn kho cho dòng quà và nhả quà về túi', async () => {
+    const order = makeOrder({
+      status: 'CONFIRMED',
+      paymentMethod: 'COD',
+      paymentStatus: 'UNPAID',
+      items: [{ id: 'g1', variationId: 'vg', quantity: 1, flashSaleItemId: null, backorderedQty: 0, isGift: true }],
+    });
+    const tx = makeTx(order) as unknown as MockTx & { seasonalEventGiftClaim: { updateMany: jest.Mock; findMany: jest.Mock } };
+    tx.seasonalEventGiftClaim = { updateMany: jest.fn().mockResolvedValue({ count: 1 }), findMany: jest.fn().mockResolvedValue([]) };
+    await service.reverseFinancials(tx as never, order, {});
+    expect(tx.$executeRaw).toHaveBeenCalled();
+    expect(tx.seasonalEventGiftClaim.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { status: 'AVAILABLE', orderId: null } }),
+    );
+  });
+
+  it('đơn đã giao đủ ngưỡng bị trả: thu lại lượt nhiệm vụ đơn; đơn chưa giao thì không đụng tới sổ lượt', async () => {
+    const base = { type: 'RETAIL', placedForCustomer: false, subtotal: 250000, createdAt: new Date() };
+    const delivered = makeOrder({ ...base, status: 'DELIVERED' });
+    const txD = makeTx(delivered) as unknown as MockTx;
+    await service.reverseFinancials(txD as never, delivered);
+    expect(txD.seasonalEvent.findMany).toHaveBeenCalledTimes(1);
+
+    const pending = makeOrder({ ...base, status: 'CONFIRMED', paymentMethod: 'COD', paymentStatus: 'UNPAID' });
+    const txP = makeTx(pending) as unknown as MockTx;
+    await service.reverseFinancials(txP as never, pending);
+    expect(txP.seasonalEvent.findMany).not.toHaveBeenCalled();
   });
 
   it('hoàn ví cho đơn WALLET đã PAID và restock từng dòng', async () => {

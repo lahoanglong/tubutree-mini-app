@@ -397,7 +397,23 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/staff/packing/lookup', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/staff/packing/photos', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/admin/short-links', []);
+      // Vòng quay quà sự kiện: mặc định như PROD khi cờ event_wheel.enabled tắt.
+      api.fallback('GET', '/event-wheel/active', { slug: null });
+      api.fallback('GET', '/event-wheel/cart-gift', { gift: null, suggestions: [] });
+      api.fallback('GET', '/event-wheel/events/:slug', reply(404, { statusCode: 404, message: 'Not Found' }));
+      api.fallback('GET', '/admin/event-wheel/events', []);
+      api.fallback('GET', '/admin/event-wheel/events/:id', reply(404, { statusCode: 404, message: 'Not Found' }));
+      api.fallback('GET', '/admin/event-wheel/events/:id/stats', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/admin/winback-preview', { enabled: false, cap: null, eligible: 0, blockedByCap: false, days: 60, amount: 50000 });
+      // Ngăn chi tiết Admin > Gian hàng hỏi số liệu đổi chủ khi bấm "Giao gian hàng": mặc định sạch, không chặn, chưa có chủ và tài khoản.
+      api.fallback('GET', '/admin/storefronts/:param/owner-change', {
+        storefrontId: '',
+        title: '',
+        currentOwner: null,
+        blockers: { openOrders: 0, consignmentOrders: 0, settlementLines: 0, activeLinks: 0, pendingPayouts: 0, pendingReturns: 0, unreceivedReturns: 0, wastePoint: false },
+        blockedReason: null,
+        bank: null,
+      });
       api.fallback('GET', '/admin/external-claims/funnel-daily', { from: '', to: '', days: [] });
       // Web quản trị đọc quyền tiền lương ở màn Lương; env STAFF_SUPER_ADMIN_PHONES trống thì không hạn chế.
       api.fallback('GET', '/admin/payroll/capabilities', { restricted: false, isSuperAdmin: true });
@@ -464,6 +480,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         lights: [
           { key: 'wards', label: 'Danh sách phường loại trừ', ok: false, detail: 'Chưa có mã phường loại hợp lệ.' },
           { key: 'storefronts', label: 'Gian hàng Thực phẩm và Hoa', ok: false, detail: 'Chưa có gian hàng.' },
+          { key: 'owners', label: 'Gian hàng có chủ vào được Cổng người bán', ok: false, detail: 'Chưa có gian hàng.' },
           { key: 'skus', label: 'Ít nhất 10 SKU mỗi khu', ok: false, detail: 'Chưa có số liệu.' },
           { key: 'checkout', label: 'Checkout đóng an toàn', ok: true, detail: 'Hàng rào đang BẬT.' },
         ],

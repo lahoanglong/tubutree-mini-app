@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SHOP_COPY } from './shop-copy';
-import { foodZonePageOf, b2bPackGrams, FOOD_PARTNER_BADGE, fulfillmentPartnerOfSkus, imageHygiene, isChodeliProduct, isChodeliSku, retailPacks, stripB2bWords } from './food-zone';
+import { foodZonePageOf, b2bPackGrams, FOOD_PARTNER_BADGE, fulfillmentPartnerOfSkus, imageHygiene, isChodeliMuaHoSku, isChodeliProduct, isChodeliSku, retailPacks, stripB2bWords } from './food-zone';
 
 describe('đối tác giao', () => {
   it('nhãn đúng chữ PO chốt', () => expect(FOOD_PARTNER_BADGE).toBe('Giao bởi Chợ Deli'));
@@ -115,5 +115,13 @@ describe('foodZonePageOf', () => {
   it('giờ chốt sai dạng thì bỏ; nhãn rỗng thì dùng nhãn chuẩn', () => {
     expect(foodZonePageOf({ ...ON, zoneCutoff: '25:00' })?.cutoff).toBeNull();
     expect(foodZonePageOf({ ...ON, foodZone: { partner: 'CHODELI', badge: ' ' } })?.badge).toBe('Giao bởi Chợ Deli');
+  });
+});
+
+describe('isChodeliMuaHoSku', () => {
+  it('SKU CDL-MH… là Mua hộ, hàng tươi CDL-… và SKU lạ thì không', () => {
+    expect(isChodeliMuaHoSku('CDL-MH001')).toBe(true);
+    expect(isChodeliMuaHoSku('CDL-mh-so-02')).toBe(true);
+    for (const s of ['CDL-CA-CHUA', 'CDL-', 'MH001', '', null, undefined]) expect(isChodeliMuaHoSku(s)).toBe(false);
   });
 });

@@ -79,6 +79,8 @@ export const COUPON_MUTATION_KEY = ['cart-coupon'] as const;
 
 /** Mời áp mã đã đủ điều kiện ở giỏ: hàng mã chuyển nút cuối hàng từ "Chọn mã ›" sang "Áp dụng" (một chạm). Trang chứa giữ lệnh áp, khoá chạm đúp và lời báo lỗi (`useCartVoucherHint`). */
 export interface CouponQuickApply {
+  /** Số tiền mã giảm cho giỏ đang chọn; hàng mã ghi "Giảm {số}". */
+  saving?: number;
   /** Tên truy cập của nút, nêu mã sẽ được áp. */
   ariaLabel: string;
   applying: boolean;
@@ -519,7 +521,7 @@ export function CouponBox({
                   </span>
                 )}
               </span>
-            ) : (
+            ) : quick?.saving ? null : (
               <span
                 data-testid={hint ? 'coupon-hint' : 'coupon-placeholder'}
                 className={`min-w-0 text-caption font-normal ${
@@ -531,14 +533,14 @@ export function CouponBox({
             )}
           </span>
         </span>
-        {!quick && (
-          <span data-testid="coupon-cta" className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap text-caption font-medium text-[color:var(--color-text-brand)]">
-            {currentCode ? 'Thay đổi' : actionLabel}
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </span>
-        )}
+        <span
+          data-testid={quick?.saving ? 'coupon-quick-saving' : 'coupon-cta'}
+          className={`inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap text-caption font-medium ${quick?.saving ? 'text-[color:var(--color-text-price-deal)]' : 'text-[color:var(--color-text-brand)]'}`}
+        >
+          {quick?.saving ? fillCopy('cart.voucherHint.rowSaving', { x: formatVnd(quick.saving) }) : currentCode ? 'Thay đổi' : actionLabel}
+          <ChevronRight className="h-4 w-4 text-[color:var(--color-text-brand)]" aria-hidden="true" />
+        </span>
       </button>
-      {quickButton}
     </div>
   );
 

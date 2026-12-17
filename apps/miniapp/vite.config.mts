@@ -10,6 +10,7 @@ import { hoistRepeatedStringsPlugin } from './src/build-hoist-strings';
 import { unaliasModuleNamesPlugin } from './src/build-import-names';
 import { preloadTrim } from './src/build-preload-trim';
 import { shortChunkNamesPlugin } from './src/build-short-chunk-names';
+import { stripTestIdsPlugin } from './src/build-strip-testids';
 import { vendorShimsPlugin } from './src/build-vendor-shims';
 import { pruneUnusedZauiCssPlugin } from './src/build-zaui-prune';
 
@@ -63,6 +64,7 @@ export default defineConfig(({ command, mode }) => {
       pruneUnusedZauiCssPlugin(),
       vendorShimsPlugin(),
       dropDemoStoryPresetsPlugin(),
+      stripTestIdsPlugin(fileURLToPath(new URL('../..', import.meta.url))),
       trim.plugin,
       apiPreconnect(env.VITE_API_BASE_URL),
       hoistRepeatedStringsPlugin(),
@@ -96,7 +98,7 @@ export default defineConfig(({ command, mode }) => {
       // không hỗ trợ modulepreload (WebKit trước iOS 17) thì hàm preload của Vite tự dùng rel="preload" as="script", phụ thuộc vẫn tải song song.
       modulePreload: { polyfill: false, resolveDependencies: trim.resolveDependencies },
       minify: 'terser',
-      terserOptions: { ecma: 2020, module: true, compress: { passes: 8, pure_getters: true, keep_fargs: false, unsafe_arrows: true, unsafe_methods: true, hoist_props: true }, format: { comments: false } },
+      terserOptions: { ecma: 2020, module: true, compress: { drop_console: ['log'], passes: 8, pure_getters: true, keep_fargs: false, unsafe_arrows: true, unsafe_methods: true, hoist_props: true }, format: { comments: false } },
       rollupOptions: {
         treeshake: { moduleSideEffects: (id) => !PURE_LAZY_MODULES.test(id) },
         output: {

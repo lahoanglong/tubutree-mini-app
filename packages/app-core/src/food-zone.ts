@@ -10,6 +10,7 @@ export {
   FULFILLMENT_PARTNER_CHODELI,
   fulfillmentPartnerOfSkus,
   imageHygiene,
+  isChodeliMuaHoSku,
   isChodeliProduct,
   isChodeliSku,
   isWholePackUnit,

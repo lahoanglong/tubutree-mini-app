@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { frequentlyBoughtLines, frequentlyBoughtSummary } from '@tubutree/app-core/commerce/frequently-bought';
+import { frequentlyBoughtFreeship, frequentlyBoughtLines, frequentlyBoughtSummary } from '@tubutree/app-core/commerce/frequently-bought';
 import { boughtTogetherQuery } from '@tubutree/app-core/queries/catalog';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { FrequentlyBoughtTogether } from '@/components/mini/frequently-bought-together';
@@ -22,7 +22,7 @@ const CURRENT = 'current';
  * vùng `role="status"` dưới khối (lời lỗi nghiệp vụ của máy chủ cũng ở đây).
  */
 export function PdpFbt(props: FbtHostArgs) {
-  const { bundle } = useFbt(props);
+  const { bundle, ship } = useFbt(props);
   const { add, busyId, result } = useBundleAdd([boughtTogetherQuery(coreHttp, props.slug).queryKey, productStockKey(props.slug)]);
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const root = useRef<HTMLDivElement>(null);
@@ -50,6 +50,7 @@ export function PdpFbt(props: FbtHostArgs) {
         onToggle={toggle}
         onSelectAll={() => setOff(new Set())}
         summary={summary}
+        note={frequentlyBoughtFreeship({ lines, picked, ...ship })}
         busy={busyId === FBT_ID}
         onAdd={() =>
           add({

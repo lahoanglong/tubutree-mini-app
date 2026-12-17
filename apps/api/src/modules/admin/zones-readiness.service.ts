@@ -4,12 +4,13 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { ZONES_ENABLED_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_HCM_EXCLUDED_WARDS_KEY, ZONE_HCM_ONLY_ENABLED_KEY, normalizeWardCode } from '../catalog/zone-storefronts';
 import { ZONE_INTERNAL_PREVIEW_KEY, ZONE_INTERNAL_PREVIEW_USERS_KEY } from '../catalog/zone-internal-preview';
 import { SystemConfigService } from '../system-config/system-config.service';
+import { zoneOwnerState } from '../catalog/zone-storefront-owner';
 import { zonesReadinessLights, zonesReady } from './zones-readiness';
 
 const FOOD_SLUG = 'cho-deli';
 
 /**
- * Thẻ "Sẵn sàng mở bán Thực phẩm/Hoa" của admin: bốn đèn. CHỈ ĐỌC (không ghi cấu hình, không bật khu). Đọc cấu hình trực tiếp qua `SystemConfigService.get` (cache 60 giây như mọi nơi
+ * Thẻ "Sẵn sàng mở bán Thực phẩm/Hoa" của admin: năm đèn. CHỈ ĐỌC (không ghi cấu hình, không bật khu). Đọc cấu hình trực tiếp qua `SystemConfigService.get` (cache 60 giây như mọi nơi
  * đọc cờ), gian hàng theo slug như `verticals-launch-io`, SKU là phân loại của sản phẩm thuộc gian hàng đã duyệt.
  */
 @Injectable()
@@ -46,13 +47,13 @@ export class ZonesReadinessService {
   }
 
   private async storefront(zone: 'food' | 'flower', slug: string): Promise<ZoneStorefrontReadiness> {
-    const s = await this.prisma.storefront.findFirst({ where: { slug }, select: { id: true, isPublished: true, isPartner: true, type: true, takenDownAt: true } });
-    if (!s) return { zone, slug, exists: false, usable: false, isPublished: false, skus: 0, activeSkus: 0 };
+    const s = await this.prisma.storefront.findFirst({ where: { slug }, select: { id: true, isPublished: true, isPartner: true, type: true, takenDownAt: true, ordersPausedAt: true, owner: { select: { role: true, isBlocked: true } } } });
+    if (!s) return { zone, slug, exists: false, usable: false, isPublished: false, skus: 0, activeSkus: 0, ownerState: 'no_owner' };
     const where = { product: { storefrontId: s.id, approvalStatus: 'APPROVED' as const } };
     const [skus, activeSkus] = await Promise.all([
       this.prisma.variation.count({ where }),
       this.prisma.variation.count({ where: { isActive: true, product: { ...where.product, isActive: true } } }),
     ]);
-    return { zone, slug, exists: true, usable: s.type === 'MERCHANT' && s.isPartner === true && !s.takenDownAt, isPublished: s.isPublished, skus, activeSkus };
+    return { zone, slug, exists: true, usable: s.type === 'MERCHANT' && s.isPartner === true && !s.takenDownAt, isPublished: s.isPublished, skus, activeSkus, ownerState: zoneOwnerState(s) };
   }
 }

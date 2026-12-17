@@ -5447,3 +5447,142 @@ model ShortLink {
   @@index([expiresAt])
   @@map("short_links")
 }
+
+/// Vòng Quay Mùa Lễ (cờ event_wheel.enabled, mặc định tắt). Một dòng = một mùa: Giáng Sinh, Tết, 8/3... tạo từ trang quản trị.
+model SeasonalEvent {
+  id                      String                 @id @default(cuid())
+  slug                    String                 @unique
+  title                   String
+  /// christmas | tet | womens_day | custom
+  themeKey                String                 @default("custom")
+  bannerImage             String?
+  startsAt                DateTime
+  endsAt                  DateTime
+  isActive                Boolean                @default(false)
+  freeshipThresholdVnd    Int                    @default(199000)
+  giftClaimExpireDays     Int                    @default(7)
+  maxPhysicalGiftsPerUser Int                    @default(1)
+  /// { color?: "#rrggbb", rules?: string[], milestones?: number[] }
+  configJson              Json                   @default("{}")
+  createdAt               DateTime               @default(now())
+  updatedAt               DateTime               @updatedAt
+  prizes                  SeasonalEventPrize[]
+  missions                SeasonalEventMission[]
+
+  @@index([isActive, startsAt, endsAt])
+  @@map("seasonal_events")
+}
+
+enum SeasonalPrizeType {
+  PHYSICAL_GIFT
+  VOUCHER
+  POINTS
+  EXTRA_SPIN
+}
+
+model SeasonalEventPrize {
+  id                String            @id @default(cuid())
+  eventId           String
+  event             SeasonalEvent     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  label             String
+  type              SeasonalPrizeType
+  /// Chỉ PHYSICAL_GIFT: biến thể thật giao kèm đơn với giá 0đ.
+  variationId       String?
+  /// Chỉ VOUCHER: mã mẫu, mỗi lần trúng cấp một mã riêng chép điều kiện từ mẫu.
+  couponId          String?
+  pointsAmount      Int?
+  weight            Int               @default(0)
+  /// null = không giới hạn suất.
+  totalQuota        Int?
+  claimedCount      Int               @default(0)
+  isMilestoneReward Boolean           @default(false)
+  /// Số lượt đã quay để mở rương chứa giải này; chỉ dùng khi isMilestoneReward.
+  milestoneAt       Int?
+  sortOrder         Int               @default(0)
+  isActive          Boolean           @default(true)
+
+  @@index([eventId, sortOrder])
+  @@map("seasonal_event_prizes")
+}
+
+model SeasonalEventMission {
+  id             String        @id @default(cuid())
+  eventId        String
+  event          SeasonalEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  /// LOGIN_BONUS | VIEW_PRODUCTS_3 | DAILY_CHECKIN | REFER_FRIEND | ORDER_199K | FOLLOW_* (mở link ngoài)
+  code           String
+  title          String
+  url            String?
+  targetCount    Int           @default(1)
+  ticketsReward  Int           @default(1)
+  maxCompletions Int           @default(1)
+  sortOrder      Int           @default(0)
+  isActive       Boolean       @default(true)
+
+  @@unique([eventId, code])
+  @@map("seasonal_event_missions")
+}
+
+/// Sổ lượt quay: dòng dương = cấp lượt, -1 = tiêu lượt, 0 = mốc bấm "Mở & Follow" (createdAt là lúc bắt đầu).
+model SeasonalEventTicketLedger {
+  id             String   @id @default(cuid())
+  eventId        String
+  userId         String
+  delta          Int
+  reason         String
+  idempotencyKey String   @unique
+  createdAt      DateTime @default(now())
+
+  @@index([eventId, userId])
+  @@index([userId])
+  @@map("seasonal_event_ticket_ledger")
+}
+
+model SeasonalEventSpin {
+  id           String            @id @default(cuid())
+  eventId      String
+  userId       String
+  prizeId      String
+  prizeLabel   String
+  prizeType    SeasonalPrizeType
+  /// null = lượt quay thường; có số = rương mốc (một lần mỗi khách mỗi mốc).
+  milestoneAt  Int?
+  requestKey   String            @unique
+  couponCode   String?
+  pointsAmount Int?
+  createdAt    DateTime          @default(now())
+
+  @@unique([eventId, userId, milestoneAt])
+  @@index([userId])
+  @@map("seasonal_event_spins")
+}
+
+enum SeasonalGiftClaimStatus {
+  AVAILABLE
+  IN_CART
+  REDEEMED
+  EXPIRED
+  CANCELLED
+}
+
+model SeasonalEventGiftClaim {
+  id          String                  @id @default(cuid())
+  eventId     String
+  userId      String
+  spinId      String                  @unique
+  prizeId     String
+  variationId String
+  label       String
+  status      SeasonalGiftClaimStatus @default(AVAILABLE)
+  /// HMAC của SĐT đã xác minh lúc trúng: chặn nhận nhiều quà vật lý bằng nhiều tài khoản.
+  phoneHash   String
+  expiresAt   DateTime
+  orderId     String?
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+
+  @@index([userId, status])
+  @@index([eventId, phoneHash])
+  @@index([orderId])
+  @@map("seasonal_event_gift_claims")
+}

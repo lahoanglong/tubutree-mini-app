@@ -566,6 +566,22 @@ describe('chi tiết đơn — mua lại (BUYERWEB-13)', () => {
     });
   });
 
+  it('một chạm, thêm đủ nhưng giá đã đổi: ở lại trang, nêu giá cũ → mới và có lối "Xem giỏ", không tự sang giỏ', async () => {
+    mocks.order = delivered;
+    mocks.corePost.mockResolvedValue({ cart: CART, results: [{ orderItemId: 'i1', status: 'added', addedQuantity: 2, priceChange: { from: 150000, to: 170000 } }] });
+    const { container } = await mount();
+    click(btn(container, 'Mua lại đơn này')!);
+    await settled(() => {
+      expect(mocks.corePost).toHaveBeenCalled();
+      expect(container.textContent).toContain('Giá đã đổi');
+      expect(container.querySelector('a[href="/gio-hang"]')).not.toBeNull();
+    });
+    expect(mocks.push).not.toHaveBeenCalled();
+    click(btn(container, 'Mua lại đơn này') ?? container.querySelector('button[aria-busy="true"]')!);
+    await flush(4);
+    expect(mocks.corePost).toHaveBeenCalledTimes(1);
+  });
+
   it('bấm đúp: chỉ một yêu cầu, không cộng đôi vào giỏ', async () => {
     mocks.order = delivered;
     let release!: (v: unknown) => void;

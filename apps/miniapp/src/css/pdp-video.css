@@ -76,3 +76,13 @@
   height: 14px;
 }
 .tubu-pdp-video-jump:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+
+/* Nhãn "Ảnh thực tế" nằm góc dưới trái ảnh của món Thực phẩm Chợ Deli, trên hàng chấm trang. */
+.tubu-pdp-photo-badge {
+  position: absolute;
+  left: var(--space-inline-md);
+  bottom: calc(var(--space-inline-md) + var(--space-inline-md));
+  pointer-events: none;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--elevation-1);
+}

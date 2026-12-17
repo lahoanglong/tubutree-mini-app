@@ -6,42 +6,50 @@ import {
 
 describe('parseFlowerFilter / parseFoodFilter', () => {
   it('chỉ nhận khoá trong danh sách trắng; giá trị lạ, mảng, thiếu → null', () => {
-    expect(parseFlowerFilter({ dip: 'sinh-nhat', gia: 'duoi-500k' })).toEqual({ occasion: 'sinh-nhat', band: 'duoi-500k' });
-    expect(parseFlowerFilter({ dip: ['tet', 'x'], gia: 'x; DROP' })).toEqual({ occasion: 'tet', band: null });
-    expect(parseFlowerFilter({ dip: '__proto__' })).toEqual({ occasion: null, band: null });
-    expect(parseFlowerFilter(undefined)).toEqual({ occasion: null, band: null });
-    expect(parseFoodFilter({ nhom: 'thit-ca' })).toEqual({ group: 'thit-ca' });
+    expect(parseFlowerFilter({ dip: 'sinh-nhat', gia: 'duoi-500k' })).toEqual({ occasion: 'sinh-nhat', band: 'duoi-500k', kind: null });
+    expect(parseFlowerFilter({ dip: ['tet', 'x'], gia: 'x; DROP' })).toEqual({ occasion: 'tet', band: null, kind: null });
+    expect(parseFlowerFilter({ loai: 'gio-hoa' })).toEqual({ occasion: null, band: null, kind: 'gio-hoa' });
+    expect(parseFlowerFilter({ loai: 'nuoc-hoa' }).kind).toBeNull();
+    expect(parseFlowerFilter({ dip: '__proto__' })).toEqual({ occasion: null, band: null, kind: null });
+    expect(parseFlowerFilter(undefined)).toEqual({ occasion: null, band: null, kind: null });
+    expect(parseFoodFilter({ nhom: 'hai-san' })).toEqual({ group: 'hai-san' });
+    expect(parseFoodFilter({ nhom: 'thit-ca' })).toEqual({ group: null });
     expect(parseFoodFilter({ nhom: 'rau' })).toEqual({ group: null });
   });
 });
 
 describe('flowerFilterQuery', () => {
-  it('không lọc: {} (cuộc gọi API giữ nguyên)', () => expect(flowerFilterQuery({ occasion: null, band: null })).toEqual({}));
-  it('dịp → q là thẻ dip-*; không bao giờ là chữ khách gõ', () => expect(flowerFilterQuery({ occasion: 'khai-truong', band: null })).toEqual({ q: 'dip-khai-truong' }));
-  it('ba dải giá: biên 500.000 và 1.000.000 thuộc dải giữa, không chồng nhau', () => {
-    expect(flowerFilterQuery({ occasion: null, band: 'duoi-500k' })).toEqual({ maxPrice: 499_999 });
-    expect(flowerFilterQuery({ occasion: null, band: '500k-1tr' })).toEqual({ minPrice: 500_000, maxPrice: 1_000_000 });
-    expect(flowerFilterQuery({ occasion: null, band: 'tren-1tr' })).toEqual({ minPrice: 1_000_001 });
+  it('không lọc: {} (cuộc gọi API giữ nguyên)', () => expect(flowerFilterQuery({ occasion: null, band: null, kind: null })).toEqual({}));
+  it('dịp → tags: thẻ dip-* kèm bộ sưu tập nguồn thật; không bao giờ là chữ khách gõ', () => {
+    expect(flowerFilterQuery({ occasion: 'khai-truong', band: null, kind: null })).toEqual({ tags: 'dip-khai-truong,ke-hoa-chuc-mung,hoa-su-kien' });
+    expect(flowerFilterQuery({ occasion: 'chia-buon', band: null, kind: null })).toEqual({ tags: 'dip-chia-buon,ke-hoa-chia-buon' });
   });
-  it('kết hợp dịp + giá', () => expect(flowerFilterQuery({ occasion: 'tet', band: 'tren-1tr' })).toEqual({ q: 'dip-tet', minPrice: 1_000_001 }));
+  it('ba dải giá: biên 500.000 và 1.000.000 thuộc dải giữa, không chồng nhau', () => {
+    expect(flowerFilterQuery({ occasion: null, band: 'duoi-500k', kind: null })).toEqual({ maxPrice: 499_999 });
+    expect(flowerFilterQuery({ occasion: null, band: '500k-1tr', kind: null })).toEqual({ minPrice: 500_000, maxPrice: 1_000_000 });
+    expect(flowerFilterQuery({ occasion: null, band: 'tren-1tr', kind: null })).toEqual({ minPrice: 1_000_001 });
+  });
+  it('kết hợp dịp + giá', () => expect(flowerFilterQuery({ occasion: 'tet', band: 'tren-1tr', kind: null })).toEqual({ tags: 'dip-tet', minPrice: 1_000_001 }));
 });
 
 describe('thực phẩm', () => {
-  it('nhóm → q là thẻ nhom-*; không nhóm → {}', () => {
-    expect(foodFilterQuery({ group: 'rau-cu' })).toEqual({ q: 'nhom-rau-cu' });
+  it('nhóm lọc trên danh sách đã tải: không thêm tham số API', () => {
+    expect(foodFilterQuery({ group: 'rau-cu' })).toEqual({});
     expect(foodFilterQuery({ group: null })).toEqual({});
   });
 });
 
 describe('href / nhãn', () => {
   it('đường dẫn gọn, bỏ khoá rỗng', () => {
-    expect(flowerFilterHref('/hoa-tuoi', { occasion: null, band: null })).toBe('/hoa-tuoi');
-    expect(flowerFilterHref('/hoa-tuoi', { occasion: 'tet', band: '500k-1tr' })).toBe('/hoa-tuoi?dip=tet&gia=500k-1tr');
-    expect(foodFilterHref('/thuc-pham', { group: 'do-kho' })).toBe('/thuc-pham?nhom=do-kho');
-    expect(isFiltered({ occasion: null, band: null })).toBe(false);
+    expect(flowerFilterHref('/hoa-tuoi', { occasion: null, band: null, kind: null })).toBe('/hoa-tuoi');
+    expect(flowerFilterHref('/hoa-tuoi', { occasion: 'tet', band: '500k-1tr', kind: null })).toBe('/hoa-tuoi?dip=tet&gia=500k-1tr');
+    expect(foodFilterHref('/thuc-pham', { group: 'trai-cay' })).toBe('/thuc-pham?nhom=trai-cay')
+    expect(flowerFilterHref('/hoa-tuoi', { occasion: null, band: null, kind: 'lan-ho-diep' })).toBe('/hoa-tuoi?loai=lan-ho-diep');
+    expect(isFiltered({ occasion: null, band: null, kind: null })).toBe(false);
     expect(isFiltered({ group: 'rau-cu' })).toBe(true);
   });
-  it('nhãn lọc', () => expect(flowerFilterLabel({ occasion: 'sinh-nhat', band: 'duoi-500k' })).toBe('Sinh nhật · Dưới 500k'));
+  it('nhãn lọc', () => expect(flowerFilterLabel({ occasion: 'sinh-nhat', band: 'duoi-500k', kind: null })).toBe('Sinh nhật · Dưới 500k'));
+  it('nhãn lọc có hình thức đứng đầu', () => expect(flowerFilterLabel({ occasion: 'tet', band: null, kind: 'gio-hoa' })).toBe('Giỏ hoa · Tết'));
 });
 
 describe('collectionPageJsonLd', () => {

@@ -56,7 +56,6 @@ export const SHOP_COPY: Record<string, string> = {
   'stats.productsSpoken': '{n} sản phẩm',
   'stats.ratingSpoken': '{avg} sao',
   'stats.soldSpoken': 'Đã bán hơn {n}',
-  'brand.title': 'Thương hiệu',
 
 
   // Chi tiết đơn (commerce/order-tracking.ts)
@@ -65,8 +64,6 @@ export const SHOP_COPY: Record<string, string> = {
   'order.step.PACKED': 'Đang đóng gói',
   'order.step.SHIPPING': 'Đang giao',
   'order.step.DELIVERED': 'Giao thành công',
-  'order.timeline.more': 'Xem thêm {n} mốc',
-  'order.timeline.less': 'Thu gọn',
   'order.timeline.done': 'đã qua',
   'order.timeline.current': 'hiện tại',
   // Thanh tiến trình 4 bước (commerce/order-timeline.ts)
@@ -306,7 +303,6 @@ export const SHOP_COPY: Record<string, string> = {
   'offers.codesCollapse': 'Thu gọn',
 
   // Combo và mua kèm
-  'combo.rule': 'Mua {n} giảm {pct}%',
   'combo.total': 'Tổng {price} · Tiết kiệm {save}',
   'addon.condition': 'Chỉ khi mua cùng {name}',
   'addon.add': 'Thêm {n} món vào giỏ',
@@ -382,6 +378,8 @@ export const SHOP_COPY: Record<string, string> = {
   'pdp.videoPlayAria': 'Phát video của {name}',
   // Nhãn trên ảnh đầu của thư viện khi sản phẩm có video (tubu-w68-03): chạm thì dải cuộn tới ô video đầu tiên.
   'pdp.videoJump': 'Video',
+  'pdp.realPhoto': 'Ảnh thực tế',
+  'pdp.muaHo': 'Mua hộ (Đặt trước giao D+1 HCM)',
   'pdp.videoFailed': 'Không phát được video này.',
   // Xem ảnh/video đánh giá toàn màn hình (ReviewMediaLightbox): nhãn đọc của nút mở, nút trước/sau, nhãn người mua, nút thêm giỏ ở chân.
   'review.mediaOpenImage': 'Xem ảnh đánh giá {n}',
@@ -651,7 +649,6 @@ export const SHOP_COPY: Record<string, string> = {
   'shop.noteMore': 'Xem thêm',
   'shop.noteLess': 'Thu gọn',
   'shop.readStory': 'Đọc câu chuyện',
-  'shop.loginForCombo': 'Đăng nhập để thêm combo vào giỏ nhé',
   'shop.learnStore': 'Muốn có gian hàng như thế này? Tìm hiểu thêm',
   'shop.tierBadge': 'CTV {name}',
   'shop.tierHint': 'Huy hiệu chưa tải',
@@ -722,8 +719,12 @@ export const SHOP_COPY: Record<string, string> = {
   'giftTrial.locked': '🎁 Thêm {amount} để nhận quà dùng thử 0đ',
   'giftTrial.chosen': '🎁 Quà 0đ: {name}',
   'giftTrial.declined': '🎁 Không nhận quà dùng thử 0đ',
+  'giftTrial.gone': 'Quà bạn chọn vừa hết, mời bạn chọn quà khác',
   'giftTrial.nextTier': 'Thêm {amount} để mở thêm quà',
   'giftTrial.change': 'Đổi',
+  'giftTrial.badge': 'Quà tặng',
+  'giftTrial.swap': 'Đổi quà',
+  'giftTrial.qty': 'x1',
   'giftTrial.choose': 'Chọn quà',
   'giftTrial.sheetTitle': 'Chọn quà tặng 0đ',
   'giftTrial.lockedOption': 'Đơn từ {amount}',
@@ -772,6 +773,7 @@ export const SHOP_COPY: Record<string, string> = {
   'freeship.shopMoreAriaTubu': 'Mua thêm: còn thiếu {price} để được Miễn phí giao hàng cho phần hàng Tubu Tree giao',
   'cart.voucherHint.apply': '🎟️ Bạn có mã giảm giá {amount} đủ điều kiện',
   'cart.voucherHint.applyCta': 'Áp dụng',
+  'cart.voucherHint.rowSaving': 'Có thể giảm {x}',
   'cart.voucherHint.applyAria': 'Áp dụng ngay mã {code}',
   'cart.voucherHint.applied': 'Đã áp dụng mã {code}',
   'cart.voucherHint.unlockAmount': '🔥 Mua thêm {price} để mở khoá mã giảm giá {amount}',
@@ -782,10 +784,12 @@ export const SHOP_COPY: Record<string, string> = {
 
 
   // Khối Gợi ý mua kèm hợp vị ở trang chi tiết sản phẩm (W43A): tick chọn món xem + món bổ trợ, thêm cả bộ một chạm.
-  'fbt.title': 'Gợi ý mua kèm hợp vị',
+  'fbt.title': 'Thường được mua cùng',
+  'fbt.freeshipReach': 'Thêm combo này là đủ miễn phí giao',
+  'fbt.freeshipGap': 'Thêm combo này, còn {amount} nữa là miễn phí giao',
   'fbt.current': 'Món đang xem',
   'fbt.pickSpoken': '{name}, {price}',
-  'fbt.add': 'Thêm {n} món vào giỏ · {total}',
+  'fbt.add': 'Thêm combo vào giỏ · {total}',
   'fbt.pickHint': 'Chọn món muốn thêm',
   'fbt.added': 'Đã thêm {n} món vào giỏ',
   'fbt.selectAll': 'Chọn tất cả',

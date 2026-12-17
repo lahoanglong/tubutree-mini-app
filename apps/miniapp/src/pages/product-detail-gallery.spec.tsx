@@ -81,3 +81,40 @@ describe('Gallery: video cẩm nang gắn vào sản phẩm', () => {
     expect(screen.queryByTestId('pdp-video')).toBeNull();
   });
 });
+
+describe('Gallery: vuốt quá mép và alt (thư viện ảnh)', () => {
+  const IMAGES = ['https://img.test/a.jpg', 'https://img.test/b.jpg', 'https://img.test/c.jpg'];
+  const widthOf = (el: Element) => (el as HTMLElement).style.width;
+
+  function scrollTo(track: HTMLElement, left: number, clientWidth: number) {
+    Object.defineProperty(track, 'clientWidth', { configurable: true, value: clientWidth });
+    Object.defineProperty(track, 'scrollLeft', { configurable: true, writable: true, value: left });
+    fireEvent.scroll(track);
+  }
+
+  it('iOS kéo nảy quá mép đầu (scrollLeft âm): chấm đầu vẫn là chấm đang chọn', () => {
+    const { container } = render(<Gallery images={IMAGES} alt="Tiêu" />);
+    scrollTo(screen.getByRole('region', { name: 'Ảnh sản phẩm' }), -300, 375);
+    const dots = container.querySelectorAll('[aria-hidden] > span');
+    expect(widthOf(dots[0]!)).toBe('16px');
+  });
+
+  it('kéo nảy quá mép cuối: chấm cuối vẫn là chấm đang chọn', () => {
+    const { container } = render(<Gallery images={IMAGES} alt="Tiêu" />);
+    scrollTo(screen.getByRole('region', { name: 'Ảnh sản phẩm' }), 3 * 375, 375);
+    const dots = container.querySelectorAll('[aria-hidden] > span');
+    expect(widthOf(dots[2]!)).toBe('16px');
+  });
+
+  it('vùng cuộn đang ẩn (clientWidth 0): không đặt chỉ số NaN', () => {
+    const { container } = render(<Gallery images={IMAGES} alt="Tiêu" />);
+    scrollTo(screen.getByRole('region', { name: 'Ảnh sản phẩm' }), 0, 0);
+    const dots = container.querySelectorAll('[aria-hidden] > span');
+    expect(widthOf(dots[0]!)).toBe('16px');
+  });
+
+  it('một ảnh duy nhất: alt là tên sản phẩm, không có số thứ tự', () => {
+    render(<Gallery images={[IMAGES[0]!]} alt="Tiêu" />);
+    expect(screen.getByAltText('Tiêu')).toBeInTheDocument();
+  });
+});

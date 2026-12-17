@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { FoodCutoffCountdown } from '@/components/zone/food-cutoff-countdown';
 import { ZoneDeliveryNotes } from '@/components/zone/zone-delivery-notes';
 import type { FoodZonePage } from '@tubutree/app-core/food-zone';
@@ -6,6 +7,7 @@ import { isChodeliProduct } from '@tubutree/app-core/food-zone';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { PRIORITY_CARDS, ProductCard } from '@/components/mini/product-card';
+import { ZoneSearch } from '@/components/zone/zone-search';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import type { StorefrontItem } from '@/lib/api';
 
@@ -22,7 +24,7 @@ const toCard = (p: Product): ProductCardData => ({
  * Trang khu Thực phẩm B2C trên web: cùng giao diện chợ tươi, cùng chữ và nhãn "Giao bởi Chợ Deli" như Mini App (fresh-market.css ↔ globals.css `[data-zone-theme]`).
  * Server component: khung trang không hook; thẻ món là `ProductCard` dùng chung (nhãn đối tác đi qua `note`). `now` do trang truyền để dải giờ chốt kiểm thử được; trang dựng lại mỗi 5 phút nên dải có thể lệch tới chừng đó.
  */
-export function FoodZoneView({ zone, products, now }: { zone: FoodZonePage; products: readonly Product[]; now: Date }) {
+export function FoodZoneView({ zone, products, now, filterBar, emptyText }: { zone: FoodZonePage; products: readonly Product[]; now: Date; filterBar?: ReactNode; emptyText?: string }) {
   return (
     <div data-zone-theme="fresh-market" className="bg-[var(--fm-cream)] pb-6">
       <header data-fresh-market-hero="" className="border-b-2 border-dashed border-[var(--fm-leaf-soft)] bg-[radial-gradient(circle_at_92%_-20%,var(--fm-leaf-soft)_0_42%,transparent_43%)] py-6 text-[var(--fm-leaf)]">
@@ -41,8 +43,10 @@ export function FoodZoneView({ zone, products, now }: { zone: FoodZonePage; prod
       <div className={`${PAGE_WIDE} pt-4`}>
         <ZoneDeliveryNotes lines={[{ foodLine: true }]} labelOnly className="mb-3" />
         <FoodCutoffCountdown cutoff={zone.cutoff} serverNow={now.toISOString()} />
+        <ZoneSearch storefront={zone.slug} zone="food" />
+        {filterBar}
         {products.length === 0 ? (
-          <p className="py-10 text-center text-sm text-[var(--fm-leaf)]">{fillWebCopy('foodZone.empty')}</p>
+          <p className="py-10 text-center text-sm text-[var(--fm-leaf)]">{emptyText ?? fillWebCopy('foodZone.empty')}</p>
         ) : (
           <ul data-zone-market="" role="list" className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-4">
             {products.map((p, i) => (

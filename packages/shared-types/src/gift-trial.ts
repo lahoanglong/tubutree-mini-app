@@ -17,6 +17,8 @@ export interface GiftTrialOptionDTO {
   variationName: string;
   slug: string;
   thumbnail: string | null;
+  /** Giá niêm yết của quà (đồng) để thẻ quà ở giỏ gạch ngang trước "0đ"; thiếu thì thẻ chỉ ghi 0đ. */
+  listPrice?: number | null;
   /** Tạm tính hàng Tubu Tree giao tối thiểu để chọn quà này (đồng). */
   minOrder: number;
   /** Tạm tính hiện tại đã đủ mốc của quà này. */

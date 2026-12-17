@@ -69,7 +69,7 @@ describe('Huỷ phiếu đối soát giữ dấu vết và báo gian hàng (real
     const owner = await createUser(prisma, { role: 'DEALER' });
     const tag = randCode(8).toLowerCase();
     const store = await prisma.storefront.create({
-      data: { type: 'MERCHANT', slug: `itpc-${tag}`, title: `Gian hàng ${tag}`, ownerUserId: owner.id, commissionPct: 0.1 },
+      data: { bankName: 'VCB', bankAccountNo: '7700112233', bankAccountName: 'GIAN HANG IT', type: 'MERCHANT', slug: `itpc-${tag}`, title: `Gian hàng ${tag}`, ownerUserId: owner.id, commissionPct: 0.1 },
     });
     const product = await prisma.product.create({
       data: {

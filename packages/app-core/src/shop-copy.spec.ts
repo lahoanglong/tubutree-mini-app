@@ -125,7 +125,6 @@ describe('SHOP_COPY', () => {
     expect(SHOP_COPY['badge.featured']).toBe('Tubu chọn');
     expect(SHOP_COPY['coupon.title']).toBe('Mã giảm giá');
     expect(SHOP_COPY['coupon.rowInvite']).toBe('Chọn hoặc nhập mã');
-    expect(SHOP_COPY['brand.title']).toBe('Thương hiệu');
     expect(SHOP_COPY['stock.out']).toBe('Tạm hết hàng');
     expect(SHOP_COPY['stock.discontinued']).toBe('Ngừng bán');
     expect(fillCopy('flash.endsIn', { t: '02:05:33' })).toBe('Kết thúc sau 02:05:33');
@@ -191,7 +190,6 @@ describe('chữ của bộ thành phần section-kit', () => {
     expect(fillCopy('sort.filter')).toBe('Lọc');
     expect(fillCopy('sort.filterCount', { n: 2 })).toBe('Lọc (2)');
     expect(fillCopy('sort.filterSpoken', { n: 2 })).toBe('Lọc, 2 bộ lọc đang bật');
-    expect(fillCopy('combo.badge', { pct: 10 })).toBe('Combo -10%');
     expect(fillCopy('combo.setLabel')).toBe('Mua cả bộ');
     expect(fillCopy('combo.save', { save: '36.700đ' })).toBe('Tiết kiệm 36.700đ');
     expect(fillCopy('combo.addSpoken', { title: 'Bếp xanh', n: 3, price: '337.300đ' })).toBe('Thêm cả combo Bếp xanh, 3 món, 337.300đ');
@@ -209,7 +207,6 @@ describe('chữ của bộ thành phần section-kit', () => {
 
 describe('fillCopy', () => {
   it('thay mọi lần xuất hiện của một biến', () => {
-    expect(fillCopy('combo.rule', { n: 2, pct: 5 })).toBe('Mua 2 giảm 5%');
     expect(fillCopy('flash.endsIn', { t: '1' })).toBe('Kết thúc sau 1');
   });
 

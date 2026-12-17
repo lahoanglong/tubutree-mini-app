@@ -7,7 +7,7 @@ import { youtubeVideoId } from '../video-url';
  * trái mục 4.1 chính sách kiểm duyệt Mini App.
  */
 export type PdpMediaItem =
-  | { kind: 'image'; src: string }
+  | { kind: 'image'; src: string; /** Nhãn nhỏ trên ảnh (vd "Ảnh thực tế"); thiếu = không nhãn. */ badge?: string }
   | { kind: 'video'; src: string; poster: string | null }
   | { kind: 'youtube'; id: string; src: string; poster: string | null };
 
@@ -15,6 +15,15 @@ export type PdpMediaItem =
 export const PDP_VIDEOS_MAX = 6;
 
 const HTTP_URL = /^https?:\/\//i;
+
+/**
+ * Thư viện ảnh món Thực phẩm Chợ Deli: đúng hai ảnh theo thứ tự, ảnh 1 là ảnh thương mại đóng logo Chợ Deli, ảnh 2 là ảnh thực tế ở kho ERP (có nhãn "Ảnh thực tế").
+ * Máy chủ giữ ảnh theo thứ tự đó trong `images`; món mới chỉ có một ảnh thì thư viện một ảnh, không nhãn. Ảnh thừa bị bỏ để khách không gặp ảnh lạc đề.
+ */
+export function chodeliFoodImages(images: readonly string[]): string[] {
+  return [...new Set(images.filter((u) => typeof u === 'string' && u.trim() !== ''))].slice(0, 2);
+}
+
 
 /**
  * Video hợp lệ để phát: URL http(s), bỏ trùng và mục không phải chuỗi. `javascript:`/`data:` không bao giờ vào thẻ video. `http:` nâng thành `https:`:
@@ -58,7 +67,12 @@ export interface PdpClipMedia {
  * trước tệp video vì đó là video chủ chọn trong admin; tệp video đồng bộ từ Pancake theo sau, rồi video cẩm nang (`clips`, mới nhất trước, poster
  * là ảnh bìa riêng của clip). Tổng số ô video không quá `PDP_VIDEOS_MAX`; clip trùng địa chỉ với video đã có thì bỏ bản sau.
  */
-export function pdpMedia(images: readonly string[], videos: readonly unknown[] | null | undefined, opts: { youtube?: boolean; clips?: readonly PdpClipMedia[] } = {}): PdpMediaItem[] {
+export function pdpMedia(
+  images: readonly string[],
+  videos: readonly unknown[] | null | undefined,
+  opts: { youtube?: boolean; clips?: readonly PdpClipMedia[]; chodeliFood?: boolean; realPhotoBadge?: string } = {},
+): PdpMediaItem[] {
+  if (opts.chodeliFood) images = chodeliFoodImages(images);
   const poster = images[0] ?? null;
   const yt = opts.youtube ? pdpYoutubeIds(videos).map((id): PdpMediaItem => ({ kind: 'youtube', id, src: `youtube:${id}`, poster })) : [];
   const files = pdpVideoUrls(videos).map((src): PdpMediaItem => ({ kind: 'video', src, poster }));
@@ -70,7 +84,8 @@ export function pdpMedia(images: readonly string[], videos: readonly unknown[] |
     seen.add(src);
     clipItems.push({ kind: 'video', src, poster: HTTP_URL.test(c.posterUrl) ? c.posterUrl : poster });
   }
-  return [...images.map((src): PdpMediaItem => ({ kind: 'image', src })), ...[...yt, ...files, ...clipItems].slice(0, PDP_VIDEOS_MAX)];
+  const realBadge = opts.chodeliFood && images.length === 2 ? opts.realPhotoBadge : undefined;
+  return [...images.map((src, i): PdpMediaItem => (i === 1 && realBadge ? { kind: 'image', src, badge: realBadge } : { kind: 'image', src })), ...[...yt, ...files, ...clipItems].slice(0, PDP_VIDEOS_MAX)];
 }
 
 /** Vị trí ô video đầu tiên (YouTube hay tệp), -1 khi không có: nhãn "Video" trên ảnh đầu nhảy tới đó. */

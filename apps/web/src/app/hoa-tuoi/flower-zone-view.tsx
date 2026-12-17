@@ -2,14 +2,15 @@ import { ZoneDeliveryNotes } from '@/components/zone/zone-delivery-notes';
 import Link from 'next/link';
 import { FlowerThumb } from './flower-thumb';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
-import { FLOWER_BADGE_TEXT, FLOWER_DELIVERY_WINDOW, FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
+import { FLOWER_BADGE_TEXT, FLOWER_DELIVERY_WINDOW, FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
 import { FlowerPartnerBadge } from '@/components/flower/flower-partner-badge';
 import { formatVnd } from '@/lib/format-vnd';
+import { ZoneSearch } from '@/components/zone/zone-search';
 import { FlowerOrderFields } from '@/components/flower/flower-order-fields';
 import { ZoneSwitcher } from '@/components/zones/zone-switcher';
 import type { ZoneTab } from '@tubutree/app-core/zone-switcher';
 import { FlowerFilterBar } from '@/components/flower/flower-filter-bar';
-import { flowerFilterLabel, isFiltered, type FlowerFilter } from '@tubutree/app-core/zone-filters';
+import { flowerFilterHref, flowerFilterLabel, isFiltered, type FlowerFilter } from '@tubutree/app-core/zone-filters';
 
 /** Cành lá nét mảnh trang trí; không mang thông tin nên ẩn khỏi trình đọc màn hình. */
 function Sprig() {
@@ -28,9 +29,14 @@ function Sprig() {
   );
 }
 
-const NO_FILTER: FlowerFilter = { occasion: null, band: null };
+const NO_FILTER: FlowerFilter = { occasion: null, band: null, kind: null };
 
-export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER }: { products: ProductCard[]; zoneTabs?: readonly ZoneTab[]; filter?: FlowerFilter }) {
+const pageHref = (filter: FlowerFilter, n: number) => {
+  const base = flowerFilterHref(FLOWER_ZONE_PATH, filter);
+  return n <= 1 ? base : `${base}${base.includes('?') ? '&' : '?'}trang=${n}`;
+};
+
+export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER, total = products.length, page = 1, pages = 1, counts }: { counts?: Readonly<Record<string, number>>; products: ProductCard[]; zoneTabs?: readonly ZoneTab[]; filter?: FlowerFilter; total?: number; page?: number; pages?: number }) {
   const filtered = isFiltered(filter);
   return (
     <div className="fz-root" data-testid="flower-zone">
@@ -68,11 +74,13 @@ export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER }: 
           <FlowerOrderFields />
         </section>
 
+        <ZoneSearch storefront={FLOWER_STOREFRONT_SLUG} zone="flower" />
+
         <div className="fz-section-head">
           <h2>{filtered ? flowerFilterLabel(filter) : 'Bộ sưu tập'}</h2>
-          <span>{products.length > 0 ? `${products.length} thiết kế` : ''}</span>
+          <span>{total > 0 ? `${total} thiết kế` : ''}</span>
         </div>
-        <FlowerFilterBar base={FLOWER_ZONE_PATH} filter={filter} />
+        <FlowerFilterBar base={FLOWER_ZONE_PATH} filter={filter} counts={counts} />
 
         {products.length === 0 ? (
           <p className="fz-empty">{filtered ? 'Chưa có mẫu hợp với lựa chọn này. Bạn thử bỏ bớt một bộ lọc nhé.' : 'Bộ sưu tập đang được cập nhật. Bạn quay lại sau ít phút nhé.'}</p>
@@ -91,6 +99,14 @@ export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER }: 
               </li>
             ))}
           </ul>
+        )}
+
+        {pages > 1 && (
+          <nav aria-label="Phân trang" data-zone-pager="" className="fz-pager">
+            {page > 1 ? <Link href={pageHref(filter, page - 1)} rel="prev" prefetch={false}>← Trang trước</Link> : <span aria-hidden className="fz-pager-off">← Trang trước</span>}
+            <span>Trang {page}/{pages}</span>
+            {page < pages ? <Link href={pageHref(filter, page + 1)} rel="next" prefetch={false}>Trang sau →</Link> : <span aria-hidden className="fz-pager-off">Trang sau →</span>}
+          </nav>
         )}
 
         <footer className="fz-foot">{FLOWER_BADGE_TEXT}. Đơn hoa do tiệm hoa chuẩn bị và giao; Tubu Tree thu tiền và hỗ trợ sau bán.</footer>

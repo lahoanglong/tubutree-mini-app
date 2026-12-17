@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render } from '@/test-utils/dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient } from '@tanstack/react-query';
+import { render as renderInto, type Rendered } from '@/test-utils/dom';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), notFound: vi.fn(() => { throw new Error('NEXT_NOT_FOUND'); }) }));
 vi.mock('@/lib/core-http-server', () => ({ createServerHttp: () => ({ get: mocks.get }) }));
@@ -12,9 +13,34 @@ import { FlowerZoneView } from './flower-zone-view';
 const propsOf = (el: unknown) => (el as { props: { children: { props: { products: unknown[] } }[] } }).props.children[1]!.props;
 const PRODUCT = { id: 'p1', slug: 'lveb-rose', brand: 'La Vie Est Belle', name: 'Ceryneian Stem', thumbnail: 'https://cdn.lavieestbelle.vn/media/images/products/102026/a.jpg', basePrice: 6000000, salePrice: null, isFeatured: false, inStock: true };
 
+/** Máy chủ giả: danh mục `n` món (tên lấy từ `nameOf`), trả đúng `page`/`limit` như API thật; ghi lại mọi truy vấn. */
+const serve = (n: number, nameOf: (i: number) => string = (i) => `Bó hoa số ${i}`) => mocks.get.mockImplementation(async (path: string, o?: { query?: { page?: number; limit?: number } }) => {
+  if (path === '/config/public') return { flowerZoneEnabled: true };
+  const page = o?.query?.page ?? 1; const limit = o?.query?.limit ?? 20; const from = (page - 1) * limit;
+  return { data: Array.from({ length: Math.max(0, Math.min(limit, n - from)) }, (_, i) => ({ ...PRODUCT, id: `p${from + i}`, slug: `p${from + i}`, name: nameOf(from + i) })), meta: { page, limit, total: n } };
+});
+const productCalls = () => mocks.get.mock.calls.filter((c) => c[0] === '/products').map((c) => (c[1] as { query: Record<string, unknown> }).query);
+
+// Thẻ ghi chú giao hàng đọc cấu hình công khai bằng useQuery: nếu không gỡ cây và xoá bộ nhớ đệm, lượt nạp (và hẹn giờ thông báo của query) chạy tiếp
+// sau khi môi trường jsdom đã bị gỡ và báo "window is not defined" ở lượt chạy khác.
+const mounted: Rendered[] = [];
+let client: QueryClient;
+const render = (ui: Parameters<typeof renderInto>[0]) => {
+  const r = renderInto(ui, client);
+  mounted.push(r);
+  return r;
+};
+
 beforeEach(() => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   mocks.get.mockReset();
   mocks.notFound.mockClear();
+});
+
+afterEach(async () => {
+  for (const r of mounted.splice(0)) r.unmount();
+  await client.cancelQueries();
+  client.clear();
 });
 
 describe('/hoa-tuoi', () => {
@@ -32,11 +58,12 @@ describe('/hoa-tuoi', () => {
     expect(mocks.notFound).toHaveBeenCalledTimes(3);
   });
 
-  it('cờ bật: tải sản phẩm của gian hàng La Vie Est Belle', async () => {
-    mocks.get.mockImplementation(async (path: string) => (path === '/config/public' ? { flowerZoneEnabled: true } : { data: [PRODUCT] }));
+  it('cờ bật: đọc cả danh mục La Vie Est Belle theo trang 100 món, chỉ dựng 24 thẻ', async () => {
+    serve(522);
     const el = await FlowerZonePage({});
-    expect(mocks.get).toHaveBeenCalledWith('/products', { query: { storefront: 'la-vie-est-belle', limit: 24 } });
-    expect(propsOf(el).products).toHaveLength(1);
+    expect(productCalls()[0]).toEqual({ storefront: 'la-vie-est-belle', limit: 100, page: 1 });
+    expect(productCalls()).toHaveLength(6);
+    expect(propsOf(el).products).toHaveLength(24);
   });
 
   it('cờ bật nhưng danh sách lỗi: vẫn hiện trang với bộ sưu tập rỗng, không 404', async () => {
@@ -47,26 +74,52 @@ describe('/hoa-tuoi', () => {
     const el = await FlowerZonePage({});
     expect(propsOf(el).products).toEqual([]);
   });
+
+  it('522 món: trang 2 cắt đúng 24 món kế tiếp, truyền tổng/số trang; trang quá số kẹp về trang cuối; trang 2 không có JSON-LD', async () => {
+    serve(522);
+    const el = await FlowerZonePage({ searchParams: Promise.resolve({ trang: '2' }) });
+    expect(propsOf(el)).toMatchObject({ total: 522, page: 2, pages: 22 });
+    expect((propsOf(el).products as { id: string }[])[0]!.id).toBe('p24');
+    expect((el as { props: { children: unknown[] } }).props.children[0]).toBeNull();
+    const last = await FlowerZonePage({ searchParams: Promise.resolve({ trang: '999' }) });
+    expect(propsOf(last)).toMatchObject({ page: 22, pages: 22 });
+    expect(propsOf(last).products).toHaveLength(522 - 21 * 24);
+  });
 });
 
 describe('/hoa-tuoi: bộ lọc + SEO', () => {
-  const cfg = () => mocks.get.mockImplementation(async (path: string) => (path === '/config/public' ? { flowerZoneEnabled: true } : { data: [PRODUCT] }));
-  it('không lọc: gọi API y như cũ và có CollectionPage JSON-LD', async () => {
-    cfg();
+  it('không lọc: có CollectionPage JSON-LD', async () => {
+    serve(30);
     const el = (await FlowerZonePage({ searchParams: Promise.resolve({}) })) as { props: { children: [{ props: { dangerouslySetInnerHTML: { __html: string } } }] } };
-    expect(mocks.get).toHaveBeenCalledWith('/products', { query: { storefront: 'la-vie-est-belle', limit: 24 } });
+    expect(productCalls()[0]).toEqual({ storefront: 'la-vie-est-belle', limit: 100, page: 1 });
     expect(el.props.children[0].props.dangerouslySetInnerHTML.__html).toContain('CollectionPage');
   });
-  it('lọc dịp + giá: q là thẻ dip-*, có minPrice/maxPrice; không JSON-LD CollectionPage ở trang lọc', async () => {
-    cfg();
+  it('lọc dịp + giá: tags gồm thẻ dip-* và bộ sưu tập nguồn, có maxPrice; không JSON-LD CollectionPage ở trang lọc', async () => {
+    serve(30);
     const el = (await FlowerZonePage({ searchParams: Promise.resolve({ dip: 'sinh-nhat', gia: 'duoi-500k' }) })) as { props: { children: unknown[] } };
-    expect(mocks.get).toHaveBeenCalledWith('/products', { query: { storefront: 'la-vie-est-belle', limit: 24, q: 'dip-sinh-nhat', maxPrice: 499999 } });
+    expect(productCalls()[0]).toEqual({ storefront: 'la-vie-est-belle', limit: 100, page: 1, tags: 'dip-sinh-nhat,bo-hoa,hoa-hong-ecuador,set-hoa-qua', maxPrice: 499999 });
     expect(el.props.children[0]).toBeFalsy();
   });
   it('giá trị lọc lạ bị bỏ, không đi vào truy vấn', async () => {
-    cfg();
-    await FlowerZonePage({ searchParams: Promise.resolve({ dip: "x' OR 1=1", gia: '-1' }) });
-    expect(mocks.get).toHaveBeenCalledWith('/products', { query: { storefront: 'la-vie-est-belle', limit: 24 } });
+    serve(30);
+    await FlowerZonePage({ searchParams: Promise.resolve({ dip: "x' OR 1=1", gia: '-1', loai: 'khong-co' }) });
+    expect(productCalls()[0]).toEqual({ storefront: 'la-vie-est-belle', limit: 100, page: 1 });
+  });
+  it('lọc loại hoa trên TOÀN danh mục: 300 món, 90 giỏ hoa rải khắp các trang; trang 1 và 4 của nhóm đều đúng; số món mỗi loại khớp', async () => {
+    const nameOf = (i: number) => (i % 10 < 3 ? `Giỏ hoa mẫu ${i}` : i % 10 < 5 ? `Lan hồ điệp ${i}` : `Bó hoa mẫu ${i}`);
+    serve(300, nameOf);
+    const p1 = await FlowerZonePage({ searchParams: Promise.resolve({ loai: 'gio-hoa' }) });
+    expect(propsOf(p1)).toMatchObject({ total: 90, page: 1, pages: 4 });
+    expect((propsOf(p1).products as { name: string }[]).every((p) => p.name.startsWith('Giỏ hoa'))).toBe(true);
+    expect(propsOf(p1).products).toHaveLength(24);
+    expect((propsOf(p1) as unknown as { counts: Record<string, number> }).counts).toMatchObject({ 'gio-hoa': 90, 'lan-ho-diep': 60, 'bo-hoa': 150 });
+    const p4 = await FlowerZonePage({ searchParams: Promise.resolve({ loai: 'gio-hoa', trang: '4' }) });
+    expect(propsOf(p4).products).toHaveLength(90 - 3 * 24);
+    expect((propsOf(p4).products as { name: string }[]).every((p) => p.name.startsWith('Giỏ hoa'))).toBe(true);
+  });
+  it('lọc loại hoa mà danh sách lỗi: trang rỗng, không sập', async () => {
+    mocks.get.mockImplementation(async (path: string) => { if (path === '/config/public') return { flowerZoneEnabled: true }; throw new Error('down'); });
+    expect(propsOf(await FlowerZonePage({ searchParams: Promise.resolve({ loai: 'bo-hoa' }) })).products).toEqual([]);
   });
   it('metadata: gốc có canonical + index; trang lọc noindex, canonical về gốc', async () => {
     const base = await generateMetadata({ searchParams: Promise.resolve({}) });
@@ -77,10 +130,10 @@ describe('/hoa-tuoi: bộ lọc + SEO', () => {
     expect(f.robots).toEqual({ index: false, follow: true });
     expect(String(f.title)).toContain('Tết');
   });
-  it('thanh lọc: 4 dịp + 3 giá là liên kết; chip đang chọn có aria-current, bấm lại để bỏ', () => {
-    const { container } = render(<FlowerZoneView products={[]} filter={{ occasion: 'tet', band: null }} />);
+  it('thanh lọc: 5 loại hoa + 4 dịp + 3 giá là liên kết; chip đang chọn có aria-current, bấm lại để bỏ', () => {
+    const { container } = render(<FlowerZoneView products={[]} filter={{ occasion: 'tet', band: null, kind: null }} />);
     const links = [...container.querySelectorAll('[data-testid="flower-filters"] a')];
-    expect(links.map((a) => a.textContent)).toEqual(['Sinh nhật', 'Khai trương', 'Tết', 'Chia buồn', 'Dưới 500k', '500k – 1tr', 'Trên 1tr', 'Bỏ lọc']);
+    expect(links.map((a) => a.textContent)).toEqual(['Lan hồ điệp', 'Thông Noel', 'Kệ chúc mừng', 'Giỏ hoa', 'Bó hoa', 'Sinh nhật', 'Khai trương', 'Tết', 'Chia buồn', 'Dưới 500k', '500k – 1tr', 'Trên 1tr', 'Bỏ lọc']);
     const tet = links.find((a) => a.textContent === 'Tết')!;
     expect(tet.getAttribute('aria-current')).toBe('true');
     expect(tet.getAttribute('href')).toBe('/hoa-tuoi');
@@ -120,5 +173,17 @@ describe('FlowerZoneView', () => {
     const { container } = render(<FlowerZoneView products={[]} />);
     expect(container.querySelector('.fz-grid')).toBeNull();
     expect(container.textContent).toContain('đang được cập nhật');
+  });
+
+});
+
+describe('FlowerZoneView phân trang', () => {
+  it('nhiều trang: có liên kết trước/sau giữ bộ lọc; một trang: không có thanh phân trang', () => {
+    const { container } = render(<FlowerZoneView products={[PRODUCT as never]} filter={{ occasion: 'sinh-nhat', band: null, kind: null }} total={522} page={2} pages={22} />);
+    expect(container.textContent).toContain('522 thiết kế');
+    expect(container.querySelector('a[rel=prev]')?.getAttribute('href')).toBe('/hoa-tuoi?dip=sinh-nhat');
+    expect(container.querySelector('a[rel=next]')?.getAttribute('href')).toBe('/hoa-tuoi?dip=sinh-nhat&trang=3');
+    const one = render(<FlowerZoneView products={[PRODUCT as never]} />);
+    expect(one.container.querySelector('[data-zone-pager]')).toBeNull();
   });
 });

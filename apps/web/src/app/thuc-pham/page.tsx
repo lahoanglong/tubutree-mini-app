@@ -1,41 +1,63 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
+import { countFoodSubs, filterByFoodSub } from '@tubutree/app-core/zone-subcategories';
+import { foodFilterHref, foodFilterLabel, isFiltered, parseFoodFilter, type FoodFilter, type SearchParamsLike } from '@tubutree/app-core/zone-filters';
+import { createServerHttp } from '@/lib/core-http-server';
+import { API_MAX_PAGE, FOOD_PAGE_SIZE, parsePage } from '@/lib/zone-paging';
+import { fetchWholeZoneCatalog, sliceZonePage } from '@/lib/zone-catalog';
+import { FoodFilterBar } from '@/components/food-zone/food-filter-bar';
 import { FoodZoneView } from '@/components/food-zone/food-zone-view';
-import { getFoodZonePage, getStorefront, type StorefrontItem } from '@/lib/api';
+import { getFoodZonePage, type StorefrontItem } from '@/lib/api';
 
 export const revalidate = 300;
 
+type Props = { searchParams?: Promise<SearchParamsLike> };
+
+const pageHref = (n: number, filter: FoodFilter) => {
+  const base = foodFilterHref('/thuc-pham', filter);
+  return n <= 1 ? base : `${base}${base.includes('?') ? '&' : '?'}trang=${n}`;
+};
+
 /** Trang chỉ có khi cờ zones.food_enabled bật: cờ tắt thì không title, không index (trang 404). */
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   if (!(await getFoodZonePage())) return { robots: { index: false, follow: false } };
-  return { title: fillWebCopy('foodZone.metaTitle'), description: fillWebCopy('foodZone.metaDescription'), alternates: { canonical: '/thuc-pham' } };
+  const sp = await searchParams;
+  const filter = parseFoodFilter(sp);
+  const page = parsePage(sp?.trang);
+  if (isFiltered(filter)) return { title: `${fillWebCopy('foodZone.metaTitle')}: ${foodFilterLabel(filter)}`, description: fillWebCopy('foodZone.metaDescription'), alternates: { canonical: '/thuc-pham' }, robots: { index: false, follow: true } };
+  return { title: fillWebCopy('foodZone.metaTitle'), description: fillWebCopy('foodZone.metaDescription'), alternates: { canonical: pageHref(page, filter) } };
 }
 
 type Product = StorefrontItem['product'];
 
-/** Mọi món của các bộ sưu tập, mỗi sản phẩm một lần (món nằm ở hai bộ sưu tập vẫn một thẻ). */
-function uniqueProducts(collections: { items: StorefrontItem[] }[]): Product[] {
-  const seen = new Set<string>();
-  const out: Product[] = [];
-  for (const c of collections) {
-    for (const it of c.items) {
-      if (it.product.inStock === false || seen.has(it.product.id)) continue;
-      seen.add(it.product.id);
-      out.push(it.product);
-    }
-  }
-  return out;
+/**
+ * Một trang món của gian hàng khu. Đọc cả danh mục còn hàng (cache 5 phút) để nhóm con (đoán từ tên món) và số món mỗi nhóm đúng trên TOÀN BỘ danh mục,
+ * rồi mới cắt 48 món cho trang đang mở: HTML và DOM chỉ có 48 thẻ, nhưng lọc và đếm không bị giới hạn ở trang đó.
+ */
+async function pageOf(slug: string, filter: FoodFilter, wanted: number) {
+  const all = await fetchWholeZoneCatalog(createServerHttp({ revalidate }), { storefront: slug, inStock: 'true' });
+  const { slice, page, pages } = sliceZonePage(filterByFoodSub(all, filter.group), wanted, FOOD_PAGE_SIZE);
+  return { products: slice as unknown as Product[], page, pages, counts: countFoodSubs(all) };
 }
 
-export default async function FoodZonePage() {
+export default async function FoodZonePage({ searchParams }: Props) {
   const zone = await getFoodZonePage();
   if (!zone) notFound();
-  const sf = await getStorefront(zone.slug);
-  if (!sf) notFound();
+  const sp = await searchParams;
+  const filter = parseFoodFilter(sp);
+  const { products, page, pages, counts } = await pageOf(zone.slug, filter, Math.min(parsePage(sp?.trang), API_MAX_PAGE));
   return (
     <main>
-      <FoodZoneView zone={zone} products={uniqueProducts(sf.collections ?? [])} now={new Date()} />
+      <FoodZoneView zone={zone} products={products} now={new Date()} filterBar={<FoodFilterBar base="/thuc-pham" filter={filter} counts={counts} />} emptyText={isFiltered(filter) ? fillWebCopy('foodZone.emptyFiltered') : undefined} />
+      {pages > 1 && (
+        <nav aria-label="Phân trang" data-zone-pager="" className="flex items-center justify-center gap-4 bg-[var(--fm-cream)] pb-8 text-sm font-semibold text-[var(--fm-leaf)]">
+          {page > 1 ? <Link href={pageHref(page - 1, filter)} rel="prev">← Trang trước</Link> : <span aria-hidden className="opacity-40">← Trang trước</span>}
+          <span>Trang {page}/{pages}</span>
+          {page < pages ? <Link href={pageHref(page + 1, filter)} rel="next">Trang sau →</Link> : <span aria-hidden className="opacity-40">Trang sau →</span>}
+        </nav>
+      )}
     </main>
   );
 }

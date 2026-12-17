@@ -568,6 +568,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Dải gợi ý về lại món lấy từ kệ Bán chạy nhất như trước (trong vòng khoảng 5 phút). Không dữ liệu nào bị xoá.',
   },
   {
+    key: 'event_wheel.enabled',
+    label: 'Vòng quay quà sự kiện theo mùa',
+    description: 'Trang /quay-qua và /su-kien/<đường-dẫn> (Mini App và web): khách quay nhận Điểm Xanh, mã giảm giá hoặc quà hiện vật 0đ giao kèm đơn. Sự kiện, giải và nhiệm vụ cấu hình ở trang Sự kiện quay quà.',
+    fallback: false,
+    onWarning: 'Sự kiện đang bật và trong thời gian chạy sẽ mở cho khách ngay. Kiểm trước số suất quà hiện vật, tồn kho quà và mã giảm giá mẫu: quà hiện vật là hàng thật xuất kho.',
+    offWarning: 'Trang vòng quay đóng, quà trong Túi quà tạm không gắn được vào đơn mới. Lượt quay, quà đã trúng và đơn đã đặt không bị xoá.',
+  },
+  {
     key: 'checkout.gift_wrap_enabled',
     label: 'Gói quà + thiệp lời chúc ở thanh toán',
     description: 'Thanh toán (Mini App và web) có một ô "Gói quà + thiệp lời chúc": khách tick, gõ tối đa 200 ký tự lời chúc (hoặc để trống để gói quà không thiệp). Miễn phí, không đổi tổng tiền. Lựa chọn nằm ở dòng đầu ghi chú đơn và in kèm phiếu soạn hàng.',

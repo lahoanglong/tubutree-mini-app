@@ -1,5 +1,5 @@
 import { test, expect, type APIRequestContext } from '@playwright/test';
-import { ZONES_E2E_EXCLUDED_WARD, ZONES_E2E_FLOWER_SKU, ZONES_E2E_FOOD_SKU, zonesFlagsOf, zonesOrdersSince, zonesStorefrontIds, zonesTubuVariationId, zonesVariationId } from './support/zones-db';
+import { ZONES_E2E_EXCLUDED_WARD, ZONES_E2E_EXCLUDED_WARD_129, ZONES_E2E_FLOWER_SKU, ZONES_E2E_FOOD_SKU, ZONES_E2E_OWNER_IDS, zonesFlagsOf, zonesOrdersSince, zonesSetOwner, zonesStorefrontIds, zonesTubuVariationId, zonesVariationId } from './support/zones-db';
 
 /**
  * Q-T8, API thật + Postgres tạm (web-gate.sh với E2E_ZONES_ON=1): hai khu Thực phẩm và Hoa với MỌI cờ khu bật.
@@ -17,19 +17,24 @@ const FLOWER = { cardMessage: 'Chúc mừng', recipientName: 'Người nhận', 
 
 test.describe.configure({ mode: 'serial' });
 test.describe('API E2E - mở khu Thực phẩm + Hoa (Q-T8)', () => {
-  const started = new Date(Date.now() - 5000);
+  let started: Date;
   let ids: { food: string; flower: string };
   let v: { food: string; flower: string; tubu: string };
   let addr: { hcm: string; excluded: string; hanoi: string };
 
-  const post = (request: APIRequestContext, p: string, data: unknown, headers: Record<string, string> = {}) => request.post(`${API}${p}`, { headers: { ...auth, ...headers }, data });
+  // Ca này không thử trần request: các spec khác dùng chung người dùng e2e và `/checkout/place-order` chỉ cho 10 lượt/phút, nên gửi token bypass của gate (web-gate.sh) để lượt đặt đơn không dính 429 do tranh suất.
+  const bypass: Record<string, string> = process.env.THROTTLE_BYPASS_TOKEN ? { 'x-throttle-bypass': process.env.THROTTLE_BYPASS_TOKEN } : {};
+  const post = (request: APIRequestContext, p: string, data: unknown, headers: Record<string, string> = {}) => request.post(`${API}${p}`, { headers: { ...auth, ...bypass, ...headers }, data });
   async function clearCart(request: APIRequestContext) {
     const cart = await (await request.get(`${API}/cart`, { headers: auth })).json();
     for (const it of cart.items ?? []) await request.delete(`${API}/cart/items/${it.id}`, { headers: auth });
   }
   async function fill(request: APIRequestContext, variationIds: string[]) {
     await clearCart(request);
-    for (const variationId of variationIds) expect((await post(request, '/cart/items', { variationId, quantity: 1 })).status()).toBeLessThan(300);
+    for (const variationId of variationIds) {
+      const res = await post(request, '/cart/items', { variationId, quantity: 1 });
+      expect(res.status(), await res.text()).toBeLessThan(300);
+    }
   }
   async function newAddress(request: APIRequestContext, over: object) {
     const res = await post(request, '/me/addresses', { ...base, ...HCM, ...over });
@@ -39,6 +44,7 @@ test.describe('API E2E - mở khu Thực phẩm + Hoa (Q-T8)', () => {
 
   test.beforeAll(async ({ request }) => {
     test.skip(!token, 'Cần E2E_API_TOKEN');
+    started = new Date();
     const [food, flower, tubu] = await Promise.all([zonesVariationId(ZONES_E2E_FOOD_SKU), zonesVariationId(ZONES_E2E_FLOWER_SKU), zonesTubuVariationId()]);
     test.skip(!food || !flower || !tubu, 'Cần E2E_ZONES_ON=1 (web-gate.sh)');
     v = { food: food!, flower: flower!, tubu: tubu! };
@@ -50,10 +56,25 @@ test.describe('API E2E - mở khu Thực phẩm + Hoa (Q-T8)', () => {
     };
   });
 
+  test('KHÔNG có chủ: giỏ từ chối món của khu, nói gian hàng đã ngừng bán; có lại chủ thì thêm được', async ({ request }) => {
+    await clearCart(request);
+    try {
+      await zonesSetOwner('cho-deli', null);
+      const denied = await post(request, '/cart/items', { variationId: v.food, quantity: 1 });
+      expect(denied.status()).toBe(400);
+      expect(await denied.text()).toContain('đã ngừng bán');
+    } finally {
+      await zonesSetOwner('cho-deli', ZONES_E2E_OWNER_IDS['cho-deli']);
+      await clearCart(request);
+    }
+    const back = await post(request, '/cart/items', { variationId: v.food, quantity: 1 });
+    expect(back.status(), await back.text()).toBeLessThan(300);
+  });
+
   test('cờ khu đều bật và giờ chốt 21:00', async () => {
     const f = await zonesFlagsOf();
     expect(f).toMatchObject({ 'zones.enabled': true, 'zones.food_enabled': true, 'zones.flower_enabled': true, 'zones.cutoff_time': '21:00', 'zones.hcm_only_enabled': true });
-    expect(f['zones.hcm_excluded_wards']).toEqual([ZONES_E2E_EXCLUDED_WARD]);
+    expect(f['zones.hcm_excluded_wards']).toEqual([ZONES_E2E_EXCLUDED_WARD, ZONES_E2E_EXCLUDED_WARD_129]);
   });
 
   test('món của hai khu xem được qua trang chi tiết công khai', async ({ request }) => {

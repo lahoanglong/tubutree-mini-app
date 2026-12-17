@@ -129,6 +129,8 @@ function build(
     /** Quà tặng dùng thử 0đ (GiftTrialService); thiếu = tính năng không nạp, như cờ tắt. */
     giftTrial?: unknown;
     returnPackaging?: { forAddress: jest.Mock };
+    /** Quà vòng quay đang nằm trong giỏ (EventWheelGiftService.pending). */
+    eventGifts?: { pending: jest.Mock };
   } = {},
 ) {
   const total = opts.total ?? 100;
@@ -303,6 +305,8 @@ function build(
     undefined,
     opts.giftTrial as never,
     opts.returnPackaging as never,
+    undefined,
+    opts.eventGifts as never,
   );
   return { svc, prisma, updateMany, orderCreate, executeRaw, total, combo, cart, coupons, flashSale, pancake, gomdon, pricing, loyalty, analytics, affiliate, notifications, wasteHold, wasteRequests, giftAttach };
 }
@@ -1986,6 +1990,28 @@ describe('CheckoutService — trần giảm gộp voucher + Điểm Xanh ≤ 20%
     ]);
   });
 
+  it('xem trước mã freeship: giỏ đã đủ ngưỡng miễn phí giao của sự kiện thì mã không "tiết kiệm" 19.000đ và không được tự áp', async () => {
+    const eventGifts = {
+      pending: jest.fn().mockResolvedValue({
+        claimId: 'c1', variationId: 'vg', label: 'Quà', productName: 'Q', productSlug: 'q', variationName: 'V', imageUrl: null,
+        expiresAt: new Date(Date.now() + 86_400_000), freeshipThresholdVnd: 100_000, themeKey: 'christmas', stock: 5, flatFee: 19_000,
+      }),
+    };
+    const { svc, coupons, loyalty } = build({ cartData: cartOf(150_000, null), pricing: realPricing(), eventGifts });
+    (loyalty as unknown as { getAvailableCoupons: jest.Mock }).getAvailableCoupons = jest.fn().mockResolvedValue([{ code: 'SHIPFREE' }]);
+    (coupons as unknown as { previewMany: jest.Mock }).previewMany = jest.fn().mockResolvedValue(new Map([['SHIPFREE', { discount: 0, freeship: true }]]));
+    const res = await svc.couponPreviews('u1', {} as never, { assumeShipping: true });
+    expect(res.coupons[0]).toMatchObject({ code: 'SHIPFREE', eligible: false, freeshipSaving: 0 });
+  });
+
+  it('cùng giỏ nhưng không có quà sự kiện: mã freeship vẫn tiết kiệm phí giao như cũ', async () => {
+    const { svc, coupons, loyalty } = build({ cartData: cartOf(150_000, null), pricing: realPricing() });
+    (loyalty as unknown as { getAvailableCoupons: jest.Mock }).getAvailableCoupons = jest.fn().mockResolvedValue([{ code: 'SHIPFREE' }]);
+    (coupons as unknown as { previewMany: jest.Mock }).previewMany = jest.fn().mockResolvedValue(new Map([['SHIPFREE', { discount: 0, freeship: true }]]));
+    const res = await svc.couponPreviews('u1', {} as never, { assumeShipping: true });
+    expect(res.coupons[0]).toMatchObject({ code: 'SHIPFREE', eligible: true, freeshipSaving: 19_000 });
+  });
+
   it('trần 0% với giỏ có hàng Giờ vàng → câu lý do không kèm ngoặc "hàng Giờ vàng … điều kiện của mã" (không liên quan trần)', async () => {
     const zero = { get: async <T>(k: string, fb?: T): Promise<T> => (k === 'loyalty.max_redeem_pct' ? (0 as T) : (fb as T)) };
     const cart = {
@@ -2576,6 +2602,26 @@ describe('CheckoutService — tách đơn theo nơi giao (D4)', () => {
     const notify = notifications.notify as jest.Mock;
     expect(notify).toHaveBeenCalledWith('u-a', 'MERCHANT_ORDER_NEW', expect.objectContaining({ total: expect.any(String) }));
     expect(notify.mock.calls.filter((c) => c[1] === 'ORDER_CONFIRMED')).toHaveLength(2);
+  });
+
+  it('đổi chủ gian hàng giữa lúc tính giá và lúc ghi đơn: báo CHỦ HIỆN TẠI đọc lại sau khi ghi, không báo chủ cũ lúc tính giá', async () => {
+    const { svc, prisma, notifications } = buildSplit();
+    (prisma.storefront as unknown as { findUnique: jest.Mock }).findUnique = jest.fn().mockResolvedValue({ ownerUserId: 'u-new' });
+    await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never);
+    const notify = notifications.notify as jest.Mock;
+    expect(notify).toHaveBeenCalledWith('u-new', 'MERCHANT_ORDER_NEW', expect.objectContaining({ total: expect.any(String) }));
+    expect(notify.mock.calls.filter((c) => c[1] === 'MERCHANT_ORDER_NEW' && c[0] === 'u-a')).toHaveLength(0);
+  });
+
+  it('gian hàng bị mất chủ giữa chừng (ownerUserId null) hoặc đọc chủ lỗi: không báo ai thừa; đọc lỗi thì dùng chủ lúc tính giá', async () => {
+    const none = buildSplit();
+    (none.prisma.storefront as unknown as { findUnique: jest.Mock }).findUnique = jest.fn().mockResolvedValue({ ownerUserId: null });
+    await none.svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never);
+    expect((none.notifications.notify as jest.Mock).mock.calls.filter((c) => c[1] === 'MERCHANT_ORDER_NEW')).toHaveLength(0);
+    const down = buildSplit();
+    (down.prisma.storefront as unknown as { findUnique: jest.Mock }).findUnique = jest.fn().mockRejectedValue(new Error('db'));
+    await down.svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never);
+    expect(down.notifications.notify as jest.Mock).toHaveBeenCalledWith('u-a', 'MERCHANT_ORDER_NEW', expect.anything());
   });
 
   it('chuyển khoản/ZaloPay bị chặn khi có hàng đối tác tự giao → PAYMENT_METHOD_NOT_ALLOWED, không tạo đơn', async () => {
@@ -4254,5 +4300,52 @@ describe('CheckoutService: quà tặng dùng thử 0đ theo mốc (commerce.gift
     await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', giftVariationId: null } as never);
     expect((orderCreate.mock.calls[0]![0].data.items.create as unknown[]).length).toBe(1);
     expect(executeRaw.mock.calls.some((c: unknown[]) => c.includes('g1'))).toBe(false);
+  });
+});
+
+
+describe('CheckoutService.placeOrder — quà vòng quay (cờ tắt/bật, đơn chỉ quà)', () => {
+  const GIFT = {
+    claimId: 'c1', variationId: 'vg', label: 'Quà', productName: 'Khăn tre', productSlug: 'khan-tre', variationName: 'V', imageUrl: null,
+    expiresAt: new Date(Date.now() + 86_400_000), freeshipThresholdVnd: 199_000, themeKey: 'christmas', stock: 5, flatFee: 19_000,
+  };
+  const body = (extra: Record<string, unknown> = {}) => ({ addressId: 'addr1', paymentMethod: 'COD', ...extra }) as never;
+
+  it('cờ tắt (không có quà đang chờ) mà khách gửi eventGiftClaimId: 409 EVENT_GIFT_CHANGED, không tạo đơn, không trừ kho', async () => {
+    const eventGifts = { pending: jest.fn().mockResolvedValue(null) };
+    const { svc, orderCreate, executeRaw } = build({ eventGifts });
+    await expect(svc.placeOrder('u1', body({ eventGiftClaimId: 'c1' }))).rejects.toMatchObject({ response: { code: 'EVENT_GIFT_CHANGED' } });
+    expect(orderCreate).not.toHaveBeenCalled();
+    expect(executeRaw).not.toHaveBeenCalled();
+  });
+
+  it('cờ tắt và không gửi eventGiftClaimId: đơn thường, không dòng quà', async () => {
+    const eventGifts = { pending: jest.fn().mockResolvedValue(null) };
+    const { svc, orderCreate } = build({ eventGifts });
+    await svc.placeOrder('u1', body());
+    const items = orderCreate.mock.calls[0][0].data.items.create as { isGift?: boolean }[];
+    expect(items.some((i) => i.isGift)).toBe(false);
+  });
+
+  it('giỏ rỗng, khách đặt đích danh quà: một đơn 0đ có đúng một dòng quà, giữ 1 tồn kho', async () => {
+    const eventGifts = { pending: jest.fn().mockResolvedValue(GIFT) };
+    const { svc, prisma, orderCreate, executeRaw } = build({ eventGifts, cartData: { ...CART, items: [], subtotal: 0 } });
+    const claimUpdate = jest.fn().mockResolvedValue({ count: 1 });
+    (prisma as unknown as { seasonalEventGiftClaim: unknown }).seasonalEventGiftClaim = { updateMany: claimUpdate };
+    await svc.placeOrder('u1', body({ eventGiftClaimId: 'c1' }));
+    expect(claimUpdate).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'REDEEMED' }) }));
+    const data = orderCreate.mock.calls[0][0].data;
+    const items = data.items.create as { isGift?: boolean; unitPrice: number; quantity: number; variationId: string }[];
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ isGift: true, unitPrice: 0, quantity: 1, variationId: 'vg' });
+    expect(data.subtotal).toBe(0);
+    expect(executeRaw).toHaveBeenCalled();
+  });
+
+  it('giỏ rỗng và không đặt đích danh quà: 400, không sinh đơn quà', async () => {
+    const eventGifts = { pending: jest.fn().mockResolvedValue(GIFT) };
+    const { svc, orderCreate } = build({ eventGifts, cartData: { ...CART, items: [], subtotal: 0 } });
+    await expect(svc.placeOrder('u1', body())).rejects.toBeDefined();
+    expect(orderCreate).not.toHaveBeenCalled();
   });
 });

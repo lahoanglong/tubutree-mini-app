@@ -64,6 +64,10 @@ export class ProductQuery extends PaginationQuery {
   @IsOptional() @IsString() @MaxLength(64) @Matches(/^[A-Za-z0-9_-]+$/)
   storefront?: string;
 
+  /** Thẻ sản phẩm, cách nhau dấu phẩy (tối đa 12, chữ thường/số/gạch): món có BẤT KỲ thẻ nào trong danh sách. Khu Hoa/Thực phẩm lọc theo thẻ bộ sưu tập nguồn. */
+  @IsOptional() @IsString() @MaxLength(400) @Matches(/^[a-z0-9-]+(,[a-z0-9-]+)*$/) @MaxCsvItems(12)
+  tags?: string;
+
   /** Ngày VN `YYYYMMDD`: xoay thứ tự mặc định (không `sort`, không `q`) ổn định trong ngày. Bỏ qua khi khách đã chọn cách sắp. */
   @IsOptional() @IsString() @Matches(SEED_PATTERN)
   seed?: string;

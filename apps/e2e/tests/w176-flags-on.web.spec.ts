@@ -126,7 +126,8 @@ test.describe('W176: bật cờ mới rồi chạy luồng mua (API thật)', ()
     for (const it of cart.body?.items ?? []) await call(request, token, 'delete', `/cart/items/${it.id}`);
   }
 
-  test.beforeEach(() => {
+  test.beforeEach(({}, testInfo) => {
+    test.skip(testInfo.project.name !== 'Web Customer Mobile', 'một project là đủ: dữ liệu thử chỉ gieo ở project Web Customer Mobile');
     test.skip(!prisma || !variation || !addressId, 'cần DB tạm của web-gate.sh, sản phẩm tồn đủ và địa chỉ thử');
   });
 

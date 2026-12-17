@@ -92,7 +92,15 @@ describe('pdpShelves', () => {
     for (const list of [out.boughtTogether, out.brand, out.feed]) expect(list.map((x) => x.id)).not.toContain('cur');
   });
 
-  it('món đã nằm trong khối "Gợi ý mua kèm hợp vị" (claimed) không lặp ở bất kỳ dải nào', () => {
+  it('món bù (fill) của khối combo không lọt vào dải "Khách thường mua cùng"', () => {
+    const bought = [{ id: 'b1' }, { id: 'b2' }, { id: 'b3' }, { id: 'f1', fill: true }, { id: 'f2', fill: true }];
+    const out = pdpShelves({ currentId: 'self', boughtTogether: bought, brand: [], feed: [] });
+    expect(out.boughtTogether.map((x) => x.id)).not.toContain('f1');
+    expect(out.boughtTogether.map((x) => x.id)).not.toContain('f2');
+    expect(pdpShelves({ currentId: 'self', boughtTogether: bought.slice(3), brand: [], feed: [] }).boughtTogether).toEqual([]);
+  });
+
+  it('món đã nằm trong khối "Thường được mua cùng" (claimed) không lặp ở bất kỳ dải nào', () => {
     const out = pdpShelves({
       currentId: 'cur',
       claimed: new Set(['b0', 'x', 'f0']),

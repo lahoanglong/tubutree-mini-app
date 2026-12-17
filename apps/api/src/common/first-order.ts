@@ -15,8 +15,15 @@ export interface OwnCheckout {
   checkoutGroup?: string | null;
 }
 
-/** Đơn được tính là "đã mua" của một khách: mọi đơn ngoài đơn huỷ. Dùng chung cho mọi nơi định nghĩa khách mới, kể cả lọc theo quan hệ `orders`. */
-export const COUNTED_ORDER_WHERE: Prisma.OrderWhereInput = { status: { not: 'CANCELLED' } };
+/**
+ * Đơn được tính là "đã mua" của một khách: mọi đơn ngoài đơn huỷ và đơn chỉ có quà sự kiện (tiền hàng 0đ). Khách mới trúng quà rồi
+ * đặt đơn quà vẫn giữ mã khách mới và miễn phí giao đơn đầu cho đơn mua thật. Dùng chung cho mọi nơi định nghĩa khách mới, kể cả
+ * lọc theo quan hệ `orders`. Khoá `NOT` (không phải `OR`) để không đè điều kiện của priorOrderWhere.
+ */
+export const COUNTED_ORDER_WHERE: Prisma.OrderWhereInput = {
+  status: { not: 'CANCELLED' },
+  NOT: { subtotal: 0, items: { some: { isGift: true } } },
+};
 
 export function priorOrderWhere(userId: string, own: OwnCheckout = {}): Prisma.OrderWhereInput {
   return {

@@ -484,6 +484,8 @@ export class AccountDeletionService {
   }
 
   private async anonymize(tx: Db, userId: string, requestId: string, now: Date) {
+    // Mã giới thiệu TRƯỚC khi bị thay bằng mã xoá bên dưới: gian hàng trống đã gỡ chủ của người này nhận diện bằng slug = mã này.
+    const refCode = (await tx.user.findUnique({ where: { id: userId }, select: { referralCode: true } }))?.referralCode;
     await tx.user.update({
       where: { id: userId },
       data: {
@@ -534,8 +536,9 @@ export class AccountDeletionService {
       where: { userId },
       data: { ownerName: ANONYMIZED_NAME, phone: '', address: '', cccdFrontUrl: '', cccdBackUrl: '', storeFrontUrl: null },
     });
+    // Gồm gian hàng trống tự tạo đã bị admin GỠ CHỦ khi giao họ gian hàng khác (không chủ, slug = mã giới thiệu của họ): vẫn mang tên, ảnh, kho của người này.
     await tx.storefront.updateMany({
-      where: { ownerUserId: userId },
+      where: { OR: [{ ownerUserId: userId }, ...(refCode ? [{ ownerUserId: null, slug: { equals: refCode, mode: 'insensitive' as const } }] : [])] },
       data: {
         isPublished: false,
         title: ANONYMIZED_NAME,

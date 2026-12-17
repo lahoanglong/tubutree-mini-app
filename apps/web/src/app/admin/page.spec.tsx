@@ -819,7 +819,7 @@ describe('admin/page — tab Tổng quan', () => {
     expect(window.location.search).toContain('tab=coupons');
   });
 
-  it('R22 — thẻ "Sẵn sàng mở bán Thực phẩm và Hoa" nằm ở tab Tổng quan, hiện bốn đèn, chỉ GET', async () => {
+  it('R22 — thẻ "Sẵn sàng mở bán Thực phẩm và Hoa" nằm ở tab Tổng quan, hiện năm đèn, chỉ GET', async () => {
     const api = mockFetch({
       '/admin/zones-readiness': {
         body: {
@@ -827,6 +827,7 @@ describe('admin/page — tab Tổng quan', () => {
           lights: [
             { key: 'wards', label: 'Danh sách phường loại trừ', ok: false, detail: 'Chưa có mã phường loại hợp lệ.' },
             { key: 'storefronts', label: 'Gian hàng Thực phẩm và Hoa', ok: true, detail: 'ok' },
+            { key: 'owners', label: 'Gian hàng có chủ vào được Cổng người bán', ok: true, detail: 'ok' },
             { key: 'skus', label: 'Ít nhất 10 SKU mỗi khu', ok: true, detail: 'ok' },
             { key: 'checkout', label: 'Checkout đóng an toàn', ok: true, detail: 'ok' },
           ],
@@ -841,7 +842,7 @@ describe('admin/page — tab Tổng quan', () => {
     const { container } = await mount();
     await waitFor(() => (container.textContent ?? '').includes('Danh sách phường loại trừ'));
     expect(container.textContent).toContain('Sẵn sàng mở bán Thực phẩm và Hoa');
-    expect(container.querySelectorAll('[data-zone-light]')).toHaveLength(4);
+    expect(container.querySelectorAll('[data-zone-light]')).toHaveLength(5);
     expect(container.textContent).toContain('Còn 1 điều kiện chưa đạt');
     expect(api.calls.filter((c) => c.url.includes('/admin/zones-readiness')).every((c) => (c.init?.method ?? 'GET') === 'GET')).toBe(true);
   });
@@ -5037,18 +5038,19 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(container.querySelector('nav[aria-label="Mục quản trị"]')!.textContent).not.toContain('Bổ sung ảnh hàng loạt');
   });
 
-  it('quản trị viên có lối vào bốn trang riêng "Sự thật xanh", "Từ khoá tìm kiếm", "Cẩm nang" và "Link rút gọn" cuối nhóm Nội dung: liên kết đúng trang, đủ 44px, bấm không đổi tab', async () => {
+  it('quản trị viên có lối vào năm trang riêng "Sự thật xanh", "Từ khoá tìm kiếm", "Cẩm nang", "Sự kiện quay quà" và "Link rút gọn" cuối nhóm Nội dung: liên kết đúng trang, đủ 44px, bấm không đổi tab', async () => {
     window.history.replaceState(null, '', '/admin?tab=orders');
     const api = mockFetch({});
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = await mount();
     const group = container.querySelector('nav[aria-label="Mục quản trị"] [role="group"][aria-label="Nội dung"]')!;
     const rows = [...group.querySelectorAll('li')].map((li) => navLabel(li));
-    expect(rows.slice(-4)).toEqual(['Sự thật xanh', 'Từ khoá tìm kiếm', 'Cẩm nang', 'Link rút gọn']);
+    expect(rows.slice(-5)).toEqual(['Sự thật xanh', 'Từ khoá tìm kiếm', 'Cẩm nang', 'Sự kiện quay quà', 'Link rút gọn']);
     for (const [key, href] of [
       ['ecoFacts', '/admin/su-that-xanh'],
       ['searchTerms', '/admin/tu-khoa-tim'],
       ['guide', '/admin/cam-nang'],
+      ['eventWheel', '/admin/su-kien-quay-qua'],
       ['shortLinks', '/admin/link-ngan'],
     ] as const) {
       const a = group.querySelector<HTMLAnchorElement>(`a[data-nav-item="${key}"]`)!;

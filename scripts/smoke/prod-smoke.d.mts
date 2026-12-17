@@ -78,5 +78,7 @@ export function recheckAbortedStatic(
 ): Promise<void>;
 export function get(url: string, accept: string): Promise<FetchResult>;
 export function probeZmp(run?: (cmd: string, args: string[], opts: object) => { error?: unknown; status: number | null; stdout?: string | Buffer }): string;
+/** Chặn ghi trong trang (fetch/XHR/sendBeacon); `win` là window hoặc đối tượng giống window. */
+export function installWriteBlock(win: any, report: (method: string, url: string) => void): void;
 export function openBrowser(widths: number[]): Promise<SmokeBrowser>;
 export function runSmoke(opts: SmokeOptions, deps?: SmokeDeps): Promise<SmokeOutcome>;

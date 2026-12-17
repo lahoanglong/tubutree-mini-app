@@ -2,9 +2,14 @@
 
 import { useId, useRef, useState } from 'react';
 import type { GiftTrialSummaryDTO } from '@tubutree/shared-types';
-import { giftTrialRowView, giftTrialSheetView, type GiftTrialSheetOption } from '@tubutree/app-core/commerce/gift-trial';
+import {
+  giftTrialCardView,
+  giftTrialRowView,
+  giftTrialSheetView,
+  type GiftTrialSheetOption,
+} from '@tubutree/app-core/commerce/gift-trial';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
-import { Text } from '@/components/mini';
+import { GiftCard, Text } from '@/components/mini';
 import { BottomSheetLazy as BottomSheet } from '@/components/mini/bottom-sheet-lazy';
 import { miniRadio, miniRadioGutter } from '@/components/order-mobile/mobile-ui';
 
@@ -12,7 +17,9 @@ import { miniRadio, miniRadioGutter } from '@/components/order-mobile/mobile-ui'
 export function GiftNote() {
   return (
     <p data-testid="cart-gift-note" className="mt-2 flex min-h-11 items-center tabular-nums">
-      <Text variant="caption" tone="secondary">{fillCopy('cart.giftNote')}</Text>
+      <Text variant="caption" tone="secondary">
+        {fillCopy('cart.giftNote')}
+      </Text>
     </p>
   );
 }
@@ -39,33 +46,42 @@ export function GiftTrialRow({ summary, showLocked, onChoose, busy = false }: Gi
   const view = giftTrialRowView(summary, { showLocked });
   if (!view || !summary) return null;
   const sheet = giftTrialSheetView(summary);
+  const card = giftTrialCardView(summary);
   return (
     <>
-      <div data-testid="gift-trial-row" data-state={view.state} className="mt-2 flex min-h-11 items-center justify-between gap-3 tabular-nums">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5 break-words">
-          <Text variant="body-sm" as="span" numeric className="line-clamp-2">
-            {view.label}
-          </Text>
-          {view.sub && (
-            <Text variant="caption" tone="secondary" as="span" numeric>
-              {view.sub}
+      {card ? (
+        <GiftCard card={card} state={view.state} busy={busy} onChange={() => setOpen(true)} />
+      ) : (
+        <div
+          data-testid="gift-trial-row"
+          data-state={view.state}
+          className="mt-2 flex min-h-11 items-center justify-between gap-3 tabular-nums"
+        >
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5 break-words">
+            <Text variant="body-sm" as="span" numeric className="line-clamp-2">
+              {view.label}
             </Text>
+            {view.sub && (
+              <Text variant="caption" tone="secondary" as="span" numeric>
+                {view.sub}
+              </Text>
+            )}
+          </div>
+          {view.action && (
+            <button
+              type="button"
+              data-testid="gift-trial-change"
+              aria-haspopup="dialog"
+              disabled={busy}
+              aria-busy={busy || undefined}
+              onClick={() => setOpen(true)}
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-end text-[length:var(--type-body-sm-size)] font-semibold text-[color:var(--color-text-brand)] active:opacity-70 disabled:text-[color:var(--color-text-tertiary)]"
+            >
+              {view.action}
+            </button>
           )}
         </div>
-        {view.action && (
-          <button
-            type="button"
-            data-testid="gift-trial-change"
-            aria-haspopup="dialog"
-            disabled={busy}
-            aria-busy={busy || undefined}
-            onClick={() => setOpen(true)}
-            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-end text-[length:var(--type-body-sm-size)] font-semibold text-[color:var(--color-text-brand)] active:opacity-70 disabled:text-[color:var(--color-text-tertiary)]"
-          >
-            {view.action}
-          </button>
-        )}
-      </div>
+      )}
       <BottomSheet open={open} onClose={() => setOpen(false)} title={sheet.title}>
         <div
           role="radiogroup"
@@ -100,7 +116,15 @@ export function GiftTrialRow({ summary, showLocked, onChoose, busy = false }: Gi
   );
 }
 
-function GiftTrialOptionRow({ name, option, onSelect }: { name: string; option: GiftTrialSheetOption; onSelect: () => void }) {
+function GiftTrialOptionRow({
+  name,
+  option,
+  onSelect,
+}: {
+  name: string;
+  option: GiftTrialSheetOption;
+  onSelect: () => void;
+}) {
   return (
     <label
       data-testid="gift-trial-option"
@@ -116,8 +140,15 @@ function GiftTrialOptionRow({ name, option, onSelect }: { name: string; option: 
         }}
         className={`${miniRadio} ${miniRadioGutter}`}
       />
-      <span className={`flex min-w-0 flex-1 flex-col gap-0.5 ${option.disabled ? 'opacity-60' : ''}`}>
-        <Text variant="body-sm" as="span" numeric className={`line-clamp-2 ${option.checked ? 'font-semibold' : ''}`}>
+      <span
+        className={`flex min-w-0 flex-1 flex-col gap-0.5 ${option.disabled ? 'opacity-60' : ''}`}
+      >
+        <Text
+          variant="body-sm"
+          as="span"
+          numeric
+          className={`line-clamp-2 ${option.checked ? 'font-semibold' : ''}`}
+        >
           {option.title}
         </Text>
         <Text variant="caption" tone={option.disabled ? 'tertiary' : 'secondary'} as="span" numeric>

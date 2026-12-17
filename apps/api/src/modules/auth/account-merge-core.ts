@@ -1,4 +1,5 @@
 import type { Logger } from '@nestjs/common';
+import { moveEventWheelRows } from './account-merge-event-wheel';
 import { Prisma, type User } from '@prisma/client';
 import { isLockBusy, LOCK_BUSY_MESSAGE } from '../../common/lock-busy';
 import { applyWalletDelta } from '../wallet/wallet-ledger.service';
@@ -80,6 +81,9 @@ export async function lockMergeRows(tx: Tx, gid: string, tid: string): Promise<v
   // này là chờ ngược chiều (40P01). Giữ cả hai khoá tới hết giao dịch để một lượt đăng ký song song không chen vào giữa lúc kiểm dòng chờ của đích
   // và lúc chuyển ở moveAccountRows (khoá duy nhất một phần vẫn là chốt cuối).
   for (const id of [gid, tid].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`restock-sub:${id}`}))`;
+  // Khoá người dùng của vòng quay (cùng khoá với quay, nhận lượt, trả đơn), theo thứ tự id: một lượt quay đang chạy trên tài khoản nguồn
+  // không được chen giữa lúc gộp tính phần lượt chào mừng chưa dùng và lúc chuyển sổ. Lấy trước khoá dòng users, cùng chiều với đường quay (khoá vòng quay rồi mới chạm users).
+  for (const id of [gid, tid].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`event-wheel:user:${id}`}, 0))`;
   // Thứ tự khoá như đường đảo tiền (yêu cầu trả → đơn → suất giờ vàng → users): khoá dòng khách trước rồi mới chuyển
   // đơn/yêu cầu trả thì đảo chiều với lần duyệt đang giữ yêu cầu + đơn và chờ ví/điểm của khách ⇒ 40P01 (UAT R6-SYNC-2).
   await tx.$queryRaw`SELECT "id" FROM "return_requests" WHERE "userId" = ${gid} ORDER BY "id" FOR NO KEY UPDATE`;
@@ -414,6 +418,8 @@ export async function moveAccountRows(tx: Tx, gid: string, tid: string): Promise
       UPDATE "user_season_passes" g SET "userId" = ${tid} WHERE g."userId" = ${gid}
          AND NOT EXISTS (SELECT 1 FROM "user_season_passes" t WHERE t."userId" = ${tid} AND t."seasonId" = g."seasonId")`;
   }
+  // 8) Vòng quay sự kiện: đi theo người, dù hai bên có chơi game hay không.
+  await moveEventWheelRows(tx, gid, tid);
 }
 
 /**

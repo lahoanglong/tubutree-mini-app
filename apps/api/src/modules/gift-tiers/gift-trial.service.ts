@@ -50,7 +50,7 @@ export class GiftTrialService {
     const rows = await db.variation.findMany({
       // Mini App đang ẩn nhóm hàng hạn chế thì không đưa quà thuộc nhóm đó (giỏ rơi về quà khác như khi quà hết).
       where: channelAnd<Prisma.VariationWhereInput>({ id: { in: [...variationIds] }, ...GIFT_TRIAL_VARIATION_WHERE }, (p) => ({ product: p })),
-      select: { id: true, name: true, stock: true, productId: true, product: { select: { name: true, slug: true, thumbnail: true } } },
+      select: { id: true, name: true, stock: true, productId: true, retailPrice: true, salePrice: true, product: { select: { name: true, slug: true, thumbnail: true } } },
     });
     return new Map(
       rows.filter((v) => v.stock >= 1 + (cartDemand.get(v.id) ?? 0)).map((v) => [
@@ -61,6 +61,7 @@ export class GiftTrialService {
           variationName: v.name,
           slug: v.product.slug,
           thumbnail: publicImage('product', v.productId, 'thumb', v.product.thumbnail),
+          listPrice: v.salePrice ?? v.retailPrice,
         },
       ]),
     );

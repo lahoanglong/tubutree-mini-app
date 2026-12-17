@@ -166,7 +166,8 @@ export function OrderActions({
   if (!primary && !showsReturns && !cancelError && !cancel.isSuccess && !returnError && !reorderNotice) return null;
   const returnMore = orderReturns.some((r) => r.status === 'APPROVED');
   const reorderAll = () => {
-    if (reorderTap.current) return;
+    // Đã thêm vào giỏ mà khách còn ở trang (giá đổi hoặc thiếu món): khoá chạm lại để không cộng đôi.
+    if (reorderTap.current || reorderNotice?.added) return;
     reorderTap.current = true;
     setReorderNotice(null);
     const target = orderReorderTarget({ code: o.code, items: o.items as OrderItemView[] });
@@ -174,7 +175,7 @@ export function OrderActions({
     void reorder
       .submit(target, picks)
       .then((s) => {
-        if (s.hasProblems) setReorderNotice({ text: s.message, added: s.addedUnits > 0 });
+        if (s.hasProblems || s.priceChanged) setReorderNotice({ text: s.message, added: s.addedUnits > 0 });
       })
       .catch((e: unknown) => setReorderNotice({ text: actionErrorText(e), added: false }))
       .finally(() => {
@@ -295,7 +296,7 @@ export function OrderActions({
           </div>
         </div>
       ) : (
-        shownPlan.primary && <OrderActionBar plan={shownPlan} returnMore={returnMore} note={note} busy={cancel.isPending || reorder.isPending} onAction={onAction} focusRef={barFocusRef} />
+        shownPlan.primary && <OrderActionBar plan={shownPlan} returnMore={returnMore} note={note} busy={cancel.isPending || reorder.isPending || !!reorderNotice?.added} onAction={onAction} focusRef={barFocusRef} />
       )}
 
       {isPhone && (

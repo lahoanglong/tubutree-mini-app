@@ -10,6 +10,7 @@ import { COMMUNITY_LINK_KEYS, communityUrlProblem } from './community-links';
 import { spinPrizeProblem } from './spin-prizes';
 import { bannedKeywordsProblem } from '../feed/content-filter';
 import { commissionPctOf, freezeDefaultCommissionChange, MERCHANT_COMMISSION_KEY } from '../merchant/merchant-terms-history';
+import { BUDGET_REQUIRED, EVENT_WHEEL_ENABLED_KEY, hasPointsBudget, parseEventConfig } from '../event-wheel/event-wheel.rules';
 import { parseConsignmentSettleFrom } from '../merchant/merchant-config';
 import { COMMISSION_ELIGIBLE_ROLES_KEY, eligibleRolesProblem } from '../affiliate/commission-eligibility';
 import { PANCAKE_CATEGORY_MAP_KEY, categoryMapProblem } from '../integrations/pancake/pancake-category-map';
@@ -24,6 +25,7 @@ import { CHECKOUT_TRUST_STRIP_KEY } from './checkout-trust-strip';
 import { MSS_CONFIG_RANGES, MSS_JSON_RULES } from '../integrations/mss/mss-flag-keys';
 import { ADMIN_ORDERS_BANNER_JSON_RULES } from './admin-orders-banner';
 import { META_PIXEL_ID_KEY, META_PIXEL_ID_RE } from './meta-pixel';
+import { ZONE_FLAG_STOREFRONT, zoneMissingStorefrontProblem, zoneOwnerProblem, zoneOwnerState } from '../catalog/zone-storefront-owner';
 import { ZONE_INTERNAL_PREVIEW_RULES } from '../catalog/zone-internal-preview';
 import { ZONES_ENABLED_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_HCM_EXCLUDED_WARDS_KEY, ZONE_HCM_ONLY_ENABLED_KEY, ZONE_JSON_RULES, hasValidExcludedWards } from '../catalog/zone-storefronts';
 import { CHODELI_CONFIG_RANGES, CHODELI_JSON_RULES } from '../integrations/chodeli/chodeli-flags';
@@ -615,6 +617,16 @@ export class SystemConfigService {
     }
   }
 
+  /** Không bật vòng quay khi còn sự kiện đang bật mà chưa đặt đủ hai trần Điểm Xanh: điểm phát ra sẽ không có đáy. */
+  private async assertEventWheelBudget(key: string, value: unknown, tx: Prisma.TransactionClient): Promise<void> {
+    if (key !== EVENT_WHEEL_ENABLED_KEY || value !== true) return;
+    const active = await tx.seasonalEvent.findMany({ where: { isActive: true }, select: { title: true, configJson: true } });
+    const missing = active.filter((e) => !hasPointsBudget(parseEventConfig(e.configJson)));
+    if (missing.length > 0) {
+      throw new BadRequestException(`Chưa bật được vòng quay: ${missing.map((e) => `"${e.title}"`).join(', ')} chưa đặt trần Điểm Xanh. ${BUDGET_REQUIRED}`);
+    }
+  }
+
   /** Khoá dính tới hàng rào TP.HCM: chạm vào là phải qua cổng `assertZoneLaunchReady` (dưới khoá advisory chung). */
   private static isZoneGateKey(key: string): boolean {
     return key === ZONES_ENABLED_KEY || key === ZONE_FOOD_ENABLED_KEY || key === ZONE_FLOWER_ENABLED_KEY || key === ZONE_HCM_EXCLUDED_WARDS_KEY || key === ZONE_HCM_ONLY_ENABLED_KEY;
@@ -624,9 +636,9 @@ export class SystemConfigService {
    * Khu Thực phẩm/Hoa chỉ giao TP.HCM cũ. Mã tỉnh 79 sau sáp nhập còn gồm Bình Dương cũ và Bà Rịa-Vũng Tàu cũ; hàng rào chặn hai nơi đó nhờ danh sách MÃ phường `zones.hcm_excluded_wards`
    * (Côn Đảo luôn bị loại trong code). Danh sách không có mã phường 84_VN79… hợp lệ nào = các phường đó LỌT. Nên: không bật `zones.enabled`, `zones.food_enabled`, `zones.flower_enabled` khi
    * danh sách chưa đủ hay công tắc `zones.hcm_only_enabled` đang tắt; và khi một trong ba đang bật thì không xoá danh sách hay tắt công tắc. `read` đọc thẳng DB trong CÙNG giao dịch với lần ghi,
-   * dưới khoá advisory chung của nhóm khoá này (không qua cache 60 giây): hai admin ghi song song (một bật khu, một xoá danh sách) chạy nối tiếp nên không lách cổng.
+   * dưới khoá advisory chung của nhóm khoá này (không qua cache 60 giây): hai admin ghi song song (một bật khu, một xoá danh sách) chạy nối tiếp nên không lách cổng. Bật cờ khu Thực phẩm/Hoa còn đọc gian hàng của khu (chủ, tạm nghỉ) trong cùng giao dịch.
    */
-  private async assertZoneLaunchReady(key: string, value: unknown, read: (otherKey: string) => Promise<unknown>): Promise<void> {
+  private async assertZoneLaunchReady(key: string, value: unknown, read: (otherKey: string) => Promise<unknown>, tx: Prisma.TransactionClient): Promise<void> {
     if (!SystemConfigService.isZoneGateKey(key)) return;
     const isOpening = key === ZONES_ENABLED_KEY || key === ZONE_FOOD_ENABLED_KEY || key === ZONE_FLOWER_ENABLED_KEY;
     if (isOpening) {
@@ -636,6 +648,17 @@ export class SystemConfigService {
       }
       if ((await read(ZONE_HCM_ONLY_ENABLED_KEY)) === false) {
         throw new BadRequestException(`Chưa bật được (${key}): công tắc ${ZONE_HCM_ONLY_ENABLED_KEY} đang TẮT nên hàng hoá khu này sẽ giao được ra ngoài TP.HCM. Bật công tắc đó trước.`);
+      }
+      // Gian hàng của khu phải có chủ còn vào được Cổng người bán, nếu không giỏ từ chối mọi món (cùng luật `merchantStoreUnavailableReason`).
+      // Bật cờ khu: kiểm khu đó. Bật công tắc chung: kiểm mọi khu có cờ đang bật sẵn (cờ khu bật từ trước nhưng công tắc chung đang tắt).
+      const flags = key === ZONES_ENABLED_KEY ? Object.keys(ZONE_FLAG_STOREFRONT) : [key];
+      for (const flag of flags) {
+        if (key === ZONES_ENABLED_KEY && (await read(flag)) !== true) continue;
+        const ref = ZONE_FLAG_STOREFRONT[flag];
+        if (!ref) continue;
+        const sf = await tx.storefront.findFirst({ where: { slug: ref.slug }, select: { ordersPausedAt: true, owner: { select: { role: true, isBlocked: true } } } });
+        const problem = sf ? zoneOwnerProblem(ref, zoneOwnerState(sf)) : zoneMissingStorefrontProblem(ref);
+        if (problem) throw new BadRequestException(`Chưa bật được (${key}): ${problem}`);
       }
       return;
     }
@@ -672,8 +695,9 @@ export class SystemConfigService {
     await this.prisma.$transaction(async (tx) => {
       if (SystemConfigService.isZoneGateKey(key)) {
         await SystemConfigService.lockZoneGate(tx);
-        if (!unset) await this.assertZoneLaunchReady(key, value, SystemConfigService.readInTx(tx));
+        if (!unset) await this.assertZoneLaunchReady(key, value, SystemConfigService.readInTx(tx), tx);
       }
+      if (!unset) await this.assertEventWheelBudget(key, value, tx);
       const stored = unset ? Prisma.JsonNull : (value as Prisma.InputJsonValue);
       const created = await tx.systemConfig.createMany({ data: [{ key, value: stored, category: categoryOf(key), updatedBy: changedBy }], skipDuplicates: true });
       const [locked] = await tx.$queryRaw<{ value: Prisma.JsonValue }[]>`SELECT "value" FROM system_configs WHERE "key" = ${key} FOR UPDATE`;
@@ -706,7 +730,8 @@ export class SystemConfigService {
       // So sâu, không theo thứ tự khoá: jsonb trả object với khoá đã sắp lại.
       if (created.count === 0 && locked && isDeepStrictEqual(JSON.parse(JSON.stringify(v)), locked.value)) return { value: v, wrote: false };
       const unset = await this.checkValue(key, v);
-      if (!unset && SystemConfigService.isZoneGateKey(key)) await this.assertZoneLaunchReady(key, v, SystemConfigService.readInTx(tx));
+      if (!unset && SystemConfigService.isZoneGateKey(key)) await this.assertZoneLaunchReady(key, v, SystemConfigService.readInTx(tx), tx);
+      if (!unset) await this.assertEventWheelBudget(key, v, tx);
       await this.writeInTx(tx, key, v, unset, changedBy, created.count > 0 ? null : (locked ?? null));
       return { value: v, wrote: true };
     });

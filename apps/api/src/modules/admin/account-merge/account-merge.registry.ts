@@ -87,6 +87,9 @@ export const MOVED_TABLES: readonly MovedTable[] = [
   byUser('game_quiz_attempts', 'Lượt đố vui'),
   byUser('mission_progress', 'Nhiệm vụ'),
   byUser('user_season_passes', 'Thẻ mùa'),
+  byUser('seasonal_event_ticket_ledger', 'Lượt quay sự kiện'),
+  byUser('seasonal_event_spins', 'Lần quay sự kiện'),
+  byUser('seasonal_event_gift_claims', 'Quà trúng từ vòng quay sự kiện'),
   byUser('refresh_tokens', 'Phiên đăng nhập', { inPlan: false }),
   {
     table: 'users:merged',

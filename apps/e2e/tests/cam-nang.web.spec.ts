@@ -5,7 +5,7 @@ import { expect, test, type MockApi } from './support/mock-api';
 
 /**
  * tubu-w76-01, web khách (project "Web Customer" 1280px và "Web Customer Mobile" 412px): Cẩm nang.
- * - /cam-nang: lưới chủ đề (chủ đề chưa có bài không có ô) + danh sách bài, "Xem thêm" tải trang hai;
+ * - /cam-nang: hàng pill chủ đề (chủ đề chưa có bài không có pill) + danh sách bài, "Xem thêm" tải trang hai;
  * - /cam-nang/:slug: người viết, thẻ sản phẩm giữa bài, Câu hỏi thường gặp (`<details>`), nguồn (nofollow), lời lưu ý, "Bài khác";
  * - /cam-nang/chu-de/:slug: chỉ bài của chủ đề; chủ đề lạ và bài lạ ra trang "không tìm thấy" noindex;
  * - /san-pham/:slug: khối "Cẩm nang liên quan" khi sản phẩm có bài gắn.
@@ -20,6 +20,7 @@ interface Article {
 }
 interface Fixture {
   topic: { slug: string; name: string; intro: string };
+  extraProduct: { slug: string; name: string };
   emptyTopic: { slug: string; name: string };
   articles: Article[];
   page2: Article[];
@@ -67,15 +68,18 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('Cẩm nang trên web', () => {
-  test('danh sách: một h1, chủ đề có bài thành ô (chủ đề rỗng thì không), mỗi bài một thẻ link; chạm thẻ mở bài; không tràn ngang', async ({ page, api }) => {
+  test('danh sách: một h1, chủ đề có bài thành pill (chủ đề rỗng thì không), mỗi bài một thẻ link; chạm thẻ mở bài; không tràn ngang', async ({ page, api }) => {
     allowShell(api);
     await page.goto('/cam-nang');
     await expect(page.getByRole('heading', { level: 1, name: 'Cẩm nang' })).toHaveCount(1);
-    const tiles = page.getByTestId('guide-topic-tile');
-    await expect(tiles).toHaveCount(1);
-    await expect(tiles.first()).toContainText(fx.topic.name);
-    await expect(tiles.first()).toContainText('2 bài');
-    await expect(tiles.first()).toHaveAttribute('href', `/cam-nang/chu-de/${fx.topic.slug}`);
+    // Hàng pill: "Tất cả" đang chọn rồi từng chủ đề có bài kèm số bài (chủ đề rỗng không có pill).
+    await expect(page.getByTestId('guide-topics').locator('[aria-current="page"]')).toHaveText('Tất cả');
+    const pills = page.getByTestId('guide-topic-pill');
+    await expect(pills).toHaveCount(1);
+    await expect(pills.first()).toContainText(fx.topic.name);
+    await expect(pills.first()).toContainText('2');
+    await expect(pills.first()).toHaveAttribute('href', `/cam-nang/chu-de/${fx.topic.slug}`);
+    await expect(page.getByText(fx.emptyTopic.name)).toHaveCount(0);
 
     const cards = page.getByTestId('article-card');
     await expect(cards).toHaveCount(3);
@@ -153,7 +157,9 @@ test.describe('Cẩm nang trên web', () => {
     await expect(page.getByTestId('article-disclaimer')).toHaveText('Bài viết chỉ để tham khảo, không thay lời khuyên của bác sĩ.');
     const shop = page.getByTestId('article-products');
     await expect(shop.getByRole('heading', { level: 2, name: 'Mua chính hãng tại Tubu Tree' })).toBeVisible();
-    await expect(shop).toContainText(pdp.product.name);
+    // Khối cuối bài chỉ có món chưa chèn giữa bài: món có thẻ trong thân bài không lặp lại ở đây.
+    await expect(shop).toContainText(fx.extraProduct.name);
+    await expect(shop).not.toContainText(pdp.product.name);
 
     const related = page.getByTestId('article-related');
     await expect(related.getByTestId('article-card')).toHaveCount(2);
@@ -175,10 +181,10 @@ test.describe('Cẩm nang trên web', () => {
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', new RegExp(`/cam-nang/${A1.slug}$`));
   });
 
-  test('chủ đề: chỉ bài của chủ đề, có lời giới thiệu; chạm ô chủ đề từ danh sách mở trang chủ đề', async ({ page, api }) => {
+  test('chủ đề: chỉ bài của chủ đề, có lời giới thiệu; chạm pill chủ đề từ danh sách mở trang chủ đề', async ({ page, api }) => {
     allowShell(api);
     await page.goto('/cam-nang');
-    await page.getByTestId('guide-topic-tile').first().click();
+    await page.getByTestId('guide-topic-pill').first().click();
     await expect(page).toHaveURL(new RegExp(`/cam-nang/chu-de/${fx.topic.slug}$`));
     await expect(page.getByRole('heading', { level: 1, name: fx.topic.name })).toHaveCount(1);
     await expect(page.getByText(fx.topic.intro)).toBeVisible();
@@ -191,6 +197,7 @@ test.describe('Cẩm nang trên web', () => {
   });
 
   test('chủ đề lạ và bài lạ: 404, trang "không tìm thấy" có lối về Cẩm nang và noindex', async ({ page, api, request, baseURL }) => {
+    test.setTimeout(60_000);
     allowShell(api);
     for (const url of ['/cam-nang/bai-khong-ton-tai', '/cam-nang/chu-de/khong-co']) {
       const res = await request.get(`${baseURL}${url}`);
@@ -199,8 +206,11 @@ test.describe('Cẩm nang trên web', () => {
     }
     await page.goto('/cam-nang/bai-khong-ton-tai');
     await expect(page.getByText(NO_CAM_NANG)).toBeVisible();
-    await page.getByRole('button', { name: 'Về Cẩm nang' }).click();
-    await expect(page).toHaveURL(/\/cam-nang$/);
+    // Nút chỉ chạy sau khi React gắn xong (`next dev` gắn chậm): bấm trước đó không làm gì, nên bấm lại tới khi sang được /cam-nang.
+    await expect(async () => {
+      await page.getByRole('button', { name: 'Về Cẩm nang' }).click({ timeout: 2000 });
+      await expect(page).toHaveURL(/\/cam-nang$/, { timeout: 3000 });
+    }).toPass({ timeout: 40_000 });
     await expect(page.getByTestId('article-card').first()).toBeVisible();
   });
 

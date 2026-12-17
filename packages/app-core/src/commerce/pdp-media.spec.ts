@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PDP_VIDEOS_MAX, pdpFirstVideoIndex, pdpHasVideo, pdpMedia, pdpMediaIndexOfImage, pdpVideoUrls, pdpYoutubeIds } from './pdp-media';
+import { chodeliFoodImages, PDP_VIDEOS_MAX, pdpFirstVideoIndex, pdpHasVideo, pdpMedia, pdpMediaIndexOfImage, pdpVideoUrls, pdpYoutubeIds } from './pdp-media';
 
 describe('pdpVideoUrls', () => {
   it('chỉ nhận http(s), bỏ trùng, bỏ mục không phải chuỗi và scheme nguy hiểm', () => {
@@ -117,5 +117,20 @@ describe('YouTube trong thư viện', () => {
     expect(pdpHasVideo([yt], { youtube: true })).toBe(true);
     expect(pdpFirstVideoIndex(pdpMedia(['https://i/a.jpg', 'https://i/b.jpg'], [yt], { youtube: true }))).toBe(2);
     expect(pdpFirstVideoIndex(pdpMedia(['https://i/a.jpg'], []))).toBe(-1);
+  });
+});
+
+describe('thư viện ảnh món Thực phẩm Chợ Deli', () => {
+  it('chỉ giữ hai ảnh đầu, bỏ ảnh trùng và rỗng', () => {
+    expect(chodeliFoodImages(['a', 'a', '', 'b', 'c'])).toEqual(['a', 'b']);
+    expect(chodeliFoodImages([])).toEqual([]);
+  });
+  it('ảnh 1 là ảnh thương mại không nhãn, ảnh 2 là ảnh thực tế có nhãn', () => {
+    const m = pdpMedia(['logo', 'kho', 'thừa'], [], { chodeliFood: true, realPhotoBadge: 'Ảnh thực tế' });
+    expect(m).toEqual([{ kind: 'image', src: 'logo' }, { kind: 'image', src: 'kho', badge: 'Ảnh thực tế' }]);
+  });
+  it('món chỉ có một ảnh thì không nhãn; món thường không bị cắt ảnh hay gắn nhãn', () => {
+    expect(pdpMedia(['logo'], [], { chodeliFood: true, realPhotoBadge: 'Ảnh thực tế' })).toEqual([{ kind: 'image', src: 'logo' }]);
+    expect(pdpMedia(['a', 'b', 'c'], [], { realPhotoBadge: 'Ảnh thực tế' })).toHaveLength(3);
   });
 });

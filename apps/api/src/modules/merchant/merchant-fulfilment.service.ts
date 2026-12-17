@@ -50,6 +50,19 @@ import { recordUserAdminEvent } from '../../common/user-admin-events';
 
 type Db = Prisma.TransactionClient;
 
+/** Khoản chặn đổi chủ gian hàng (ownerChangeBlockers). */
+export interface OwnerChangeBlockers {
+  openOrders: number;
+  consignmentOrders: number;
+  settlementLines: number;
+  /** Liên kết hàng Tubu giao hộ còn hiệu lực: hàng của chủ cũ còn bán thì tiền bán sau khi đổi chủ về chủ mới. */
+  activeLinks: number;
+  pendingPayouts: number;
+  pendingReturns: number;
+  unreceivedReturns: number;
+  wastePoint: boolean;
+}
+
 export interface SettlementConfig {
   holdDays: number;
   defaultCommissionPct: number;
@@ -62,6 +75,19 @@ const DAY = 24 * HOUR;
  * Hướng tiền của phiếu đối soát: dương Tubu chuyển cho đối tác, âm đối tác nộp lại Tubu (phí sàn trên đơn COD đối tác đã tự thu)
  * — kèm nội dung chuyển khoản theo mã phiếu và hạn nộp của phiếu âm chưa thu (R2-MERCHANT-4).
  */
+/**
+ * Che tài khoản đã chụp trên phiếu (số, tên ngân hàng, tên chủ tài khoản) khi số khác tài khoản hiện tại của gian hàng: phiếu lập trước lúc đổi chủ (hay trước lúc đổi tài khoản)
+ * mang số của người cũ, chủ mới không được thấy đủ số đó. Chưa lưu mốc đổi chủ nên so với số hiện tại: trùng thì là tài khoản của chính gian hàng.
+ */
+export function maskPayoutBankInfo<P extends { bankInfo?: unknown }>(p: P, currentAccountNo: string | null): P {
+  const info = p.bankInfo as { bankName?: unknown; accountNo?: unknown; accountName?: unknown } | null | undefined;
+  const no = info && typeof info === 'object' && typeof info.accountNo === 'string' ? info.accountNo : null;
+  if (!info || no === null || no === currentAccountNo) return p;
+  const masked = no.length > 4 ? `${'•'.repeat(no.length - 4)}${no.slice(-4)}` : '••••';
+  // Tên ngân hàng và tên chủ tài khoản cũng là thông tin của người cũ: bỏ đi, chỉ giữ 4 số cuối để đối chiếu.
+  return { ...p, bankInfo: { ...info, bankName: null, accountNo: masked, accountName: null } };
+}
+
 export function payoutView<P extends { id: string; amount: number; status: string; createdAt: Date }>(p: P, dueDays: number) {
   const toTubu = p.amount < 0;
   return {
@@ -1008,11 +1034,12 @@ export class MerchantFulfilmentService {
       this.consignmentExcluded(store.id),
     ]);
     const payouts = [...live, ...cancelled].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    const currentBankAccountNo = (await this.prisma.storefront.findUnique({ where: { id: store.id }, select: { bankAccountNo: true } }))?.bankAccountNo ?? null;
     const statement = isPartnerStore(store) ? fullStatement : { ...fullStatement, ...(await this.openLinesOf(store, fullStatement.lines)), upcoming: [] };
     return {
       ...statement,
       // Id admin lập/chuyển/huỷ phiếu là dữ liệu nội bộ, không trả cho gian hàng.
-      payouts: payouts.map(({ createdBy: _c, paidBy: _p, cancelledBy: _x, ...p }) => payoutView(withLineItems(p), dueDays)),
+      payouts: payouts.map(({ createdBy: _c, paidBy: _p, cancelledBy: _x, ...p }) => payoutView(withLineItems(maskPayoutBankInfo(p, currentBankAccountNo)), dueDays)),
       negativeDueDays: dueDays,
       tubuAccount,
       consignmentExcluded,
@@ -1071,11 +1098,17 @@ export class MerchantFulfilmentService {
               `Số tiền chờ đối soát vừa thay đổi (${expectedTotal.toLocaleString('vi-VN')}đ → ${total.toLocaleString('vi-VN')}đ). Tải lại bảng kê rồi lập phiếu.`,
             );
           }
+          // Phiếu chuyển tiền CHO gian hàng cần tài khoản nhận: đổi chủ xoá tài khoản cũ, người mới phải nhập tài khoản của mình trước. Phiếu âm (gian hàng nộp lại Tubu) không cần.
+          // Tài khoản đọc lại TRONG transaction sau khoá phiếu: đổi chủ (xoá/đổi tài khoản) chạy cùng khoá này, nên số chụp lên phiếu là số thật lúc lập.
+          const bank = (await tx.storefront.findUnique({ where: { id: store.id }, select: { bankName: true, bankAccountNo: true, bankAccountName: true } })) ?? store;
+          if (total > 0 && !bank.bankAccountNo?.trim()) {
+            throw new BadRequestException('Gian hàng chưa có tài khoản ngân hàng nhận tiền. Chủ gian hàng nhập tài khoản ở Cổng người bán rồi mới lập phiếu được.');
+          }
           return tx.merchantPayout.create({
             data: {
               storefrontId: store.id,
               amount: total,
-              bankInfo: { bankName: store.bankName, accountNo: store.bankAccountNo, accountName: store.bankAccountName },
+              bankInfo: { bankName: bank.bankName, accountNo: bank.bankAccountNo, accountName: bank.bankAccountName },
               createdBy: adminId,
               note: note?.trim() || null,
               lines: {
@@ -1582,13 +1615,13 @@ export class MerchantFulfilmentService {
     return `chủ gian hàng đang là chủ ${n} điểm nhận Đổi rác đang hoạt động (tạm dừng điểm hoặc đổi chủ điểm trước)`;
   }
 
-  private async partnerBlockers(
+  private async blockerFacts(
     tx: Db,
     storefrontId: string,
     ownerUserId: string | null,
     cfg: SettlementConfig,
     ownerLosingDealer = false,
-  ): Promise<string[]> {
+  ) {
     const store = Prisma.sql`${storefrontId}`;
     const settleFrom = await this.consignmentSettleFrom(tx);
     const count = (q: Promise<{ n: bigint }[]>) => q.then((r) => Number(r[0]?.n ?? 0));
@@ -1623,8 +1656,20 @@ export class MerchantFulfilmentService {
            WHERE rr."status" = 'APPROVED' AND rr."receivedAt" IS NULL AND o."fulfillerStorefrontId" = ${storefrontId}`),
         tx.product.count({ where: { storefrontId, fulfilment: 'MERCHANT', isActive: true } }),
       ]);
-    const settleLines = statement.lines.length + statement.upcoming.length;
     const wastePoint = await this.wastePointBlocker(tx, storefrontId, ownerUserId, ownerLosingDealer);
+    return { owner, openOrders, consignmentOpen, statement, pendingPayouts, activeLinks, pendingReturns, unreceivedReturns, ownProducts, wastePoint };
+  }
+
+  private async partnerBlockers(
+    tx: Db,
+    storefrontId: string,
+    ownerUserId: string | null,
+    cfg: SettlementConfig,
+    ownerLosingDealer = false,
+  ): Promise<string[]> {
+    const { owner, openOrders, consignmentOpen, statement, pendingPayouts, activeLinks, pendingReturns, unreceivedReturns, ownProducts, wastePoint } =
+      await this.blockerFacts(tx, storefrontId, ownerUserId, cfg, ownerLosingDealer);
+    const settleLines = statement.lines.length + statement.upcoming.length;
     return [
       wastePoint,
       owner?.role === 'DEALER' ? 'chủ gian hàng vẫn là đại lý (đổi vai trò trước, nếu không cờ tự bật lại)' : null,
@@ -1641,6 +1686,27 @@ export class MerchantFulfilmentService {
       unreceivedReturns ? `${unreceivedReturns} yêu cầu trả đã duyệt chưa xác nhận nhận hàng` : null,
       ownProducts ? `${ownProducts} sản phẩm tự giao đang bán` : null,
     ].filter((b): b is string => b !== null);
+  }
+
+  /**
+   * Khoản còn dính tiền/đơn của gian hàng khi ĐỔI chủ: cùng nguồn sự thật với thu hồi đại lý (blockerFacts). Đơn tự giao chưa xong, hàng Tubu
+   * giao hộ chưa bán xong (kể cả đơn mới CONFIRMED/SHIPPING), khoản chờ đối soát (bảng kê thật, gồm trả một phần/giao hộ), phiếu chưa chuyển,
+   * yêu cầu trả hàng chờ/chưa nhận, điểm nhận Đổi rác đang đứng tên chủ. Gồm liên kết hàng giao hộ còn hiệu lực (hàng của chủ cũ còn bán thì tiền bán sau về chủ mới); không gồm sản phẩm tự giao đang bán.
+   */
+  async ownerChangeBlockers(db: Db, storefrontId: string, ownerUserId: string | null, cfgIn?: SettlementConfig): Promise<OwnerChangeBlockers> {
+    // Cấu hình đọc qua pool chung: truyền vào từ ngoài transaction để không cạn pool khi đang giữ kết nối (xem settlementConfig).
+    const cfg = cfgIn ?? (await this.settlementConfig());
+    const f = await this.blockerFacts(db, storefrontId, ownerUserId, cfg, true);
+    return {
+      openOrders: f.openOrders,
+      consignmentOrders: f.consignmentOpen.length ? Number(f.consignmentOpen[0]!.n) : 0,
+      settlementLines: f.statement.lines.length + f.statement.upcoming.length,
+      activeLinks: f.activeLinks,
+      pendingPayouts: f.pendingPayouts,
+      pendingReturns: f.pendingReturns,
+      unreceivedReturns: f.unreceivedReturns,
+      wastePoint: f.wastePoint !== null,
+    };
   }
 
   /**

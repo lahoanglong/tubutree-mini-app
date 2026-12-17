@@ -7,6 +7,13 @@ import { useRouter } from 'next/navigation';
 import { AlertTriangle, ChevronDown, Truck, Zap, Trash2, Minus, Plus } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient, useMutationState } from '@tanstack/react-query';
 import { cartSaving, lineCompareAt } from '@tubutree/app-core/commerce/pdp-view';
+import { formatVndShort } from '@/lib/browse-text';
+
+/** "Tiết kiệm" gọn kiểu Shopee (39k, 1,5tr); số từ 1 triệu mà không tròn trăm nghìn ("1234k") đọc khó hơn số đầy đủ nên in đủ. */
+const savingLabel = (n: number) => {
+  const short = formatVndShort(n);
+  return /^\d{4,}k$/.test(short) ? formatVnd(n) : short;
+};
 import { useShowStrikePrice } from '@/lib/use-show-strike-price';
 import { CART_OUT_OF_STOCK, CART_OVER_STOCK_BLOCKED, cartOutOfStockBlocked, cartSoldOutCount } from '@tubutree/app-core/cart-copy';
 import { cartTotalLabel } from '@tubutree/app-core/commerce/cart-total';
@@ -26,7 +33,7 @@ import { couponNoticeText } from '@tubutree/app-core/coupon-min-order';
 import { useRemovedCoupon } from '@/lib/use-removed-coupon';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { useMediaQuery } from '@/lib/use-media-query';
-import { addToCart, getAddresses, getCart, getCartSelection, updateCartItem, removeCartItem, setCartGift, formatVnd, type CartLine } from '@/lib/shop-client';
+import { addToCart, getAddresses, getCart, getPublicConfig, getCartSelection, updateCartItem, removeCartItem, setCartGift, formatVnd, type CartLine } from '@/lib/shop-client';
 import { CartShipTo } from '@/components/cart/cart-ship-to';
 import { ZoneDeliveryNotes } from '@/components/zone/zone-delivery-notes';
 import { cartShipToView, defaultShipAddress } from '@tubutree/app-core/commerce/cart-ship-to';
@@ -116,6 +123,7 @@ const EmptyCart = dynamic(() => import('./empty-cart'), {
 const GuestCartView = dynamic(() => import('./guest-cart-view').then((m) => m.GuestCartView), { loading: () => <CartSkeleton /> });
 
 // Liên kết Refill cho khách mua chai lần đầu và gợi ý giao định kỳ: chunk riêng, nằm dưới các dòng giỏ nên tải muộn không xô nội dung đang xem.
+const EventGiftCard = dynamic(() => import('@/components/event-wheel/gift-card'), { ssr: false });
 const CartNudges = dynamic(() => import('./cart-nudges').then((m) => m.CartNudges), { ssr: false });
 
 // Lưới của giỏ có dòng và của khung chờ dùng chung một chuỗi lớp, nên khung chờ không nhảy khi giỏ về (một cột tới md, từ lg cột tóm tắt 360px).
@@ -201,6 +209,8 @@ export default function CartPage() {
   const cartKeyNow = useCartKey();
   // Quay lại tab sau một lúc vắng: đọc lại giỏ để tồn kho và giá Giờ vàng là số mới (QueryClient của web tắt focus mặc định). Cùng luật với Mini App.
   // Giỏ đang lỗi thì giữ mặc định của web (không tự đọc lại); còn lệnh ghi nào bay (sổ `useCartWrite` hay mutation khác như quà 0đ) thì không đọc.
+  const configQ = useQuery({ queryKey: ['public-config'], queryFn: getPublicConfig, staleTime: 5 * 60_000 });
+  const eventGiftOn = phase === 'authenticated' && configQ.data?.eventWheelEnabled === true;
   const cartQ = useQuery({
     queryKey: cartKeyNow,
     queryFn: getCart,
@@ -864,7 +874,10 @@ export default function CartPage() {
       ) : cartQ.isError && !cart ? (
         <ErrorState message={loadErrorText(cartQ.error)} onRetry={() => cartQ.refetch()} />
       ) : !cart || cart.items.length === 0 ? (
-        <EmptyCart />
+        <>
+          {eventGiftOn && <EventGiftCard cart empty subtotal={0} />}
+          <EmptyCart />
+        </>
       ) : (
         <div className={CART_GRID}>
           <div className="min-w-0">
@@ -958,6 +971,7 @@ export default function CartPage() {
               })}
             </div>
             <CartNudges lines={allItems} swapSlugs={swapSlugs} account />
+            {eventGiftOn && showFreeship && <EventGiftCard cart subtotal={freeshipBase} free={freeship?.reached} />}
             {(cart.pendingGiftRedemptions?.length ?? 0) > 0 && <GiftNote />}
             <GiftTrialRow
               summary={giftTrialShown}
@@ -1209,7 +1223,7 @@ export default function CartPage() {
                   </span>
                   {/* Cùng màu deal với dòng "Tiết kiệm" của PDP; không có khoản tiết kiệm thì là lời mời xem chi tiết. */}
                   <span data-testid={saving > 0 ? 'cart-saving' : 'cart-breakdown-hint'} data-plain={saving > 0 ? undefined : 'true'} className="tubu-cart-total-saving">
-                    {saving > 0 ? fillCopy('cart.saving', { x: formatVnd(saving) }) : fillCopy(breakdownOpen ? 'cart.breakdownHide' : 'cart.breakdownShow')}
+                    {saving > 0 ? fillCopy('cart.saving', { x: savingLabel(saving) }) : fillCopy(breakdownOpen ? 'cart.breakdownHide' : 'cart.breakdownShow')}
                     <ChevronDown size={14} aria-hidden="true" className="tubu-cart-total-chevron" />
                   </span>
                 </button>
@@ -1281,7 +1295,7 @@ function CartCouponBox(props: ComponentProps<typeof CouponBox>) {
     <>
       <CouponBox
         {...props}
-        quickApply={offer ? { ariaLabel: offer.ariaLabel, applying: v.applying, error: v.error, onApply: () => v.apply(offer.code) } : null}
+        quickApply={offer ? { saving: offer.saving, ariaLabel: offer.ariaLabel, applying: v.applying, error: v.error, onApply: () => v.apply(offer.code) } : null}
         applyError={offer ? null : v.error}
       />
       <div aria-live="polite">

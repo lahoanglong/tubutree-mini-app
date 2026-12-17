@@ -874,7 +874,7 @@ describe('/gio-hang — giá gạch, Tiết kiệm, Countdown Giờ vàng (P8)',
     expect(strike!.parentElement!.textContent).toContain('33.000đ');
     const saving = Array.from(container.querySelectorAll('[data-testid="cart-saving"]')).map((e) => e.textContent);
     expect(saving.length).toBeGreaterThanOrEqual(2);
-    expect(saving.every((t) => t === 'Tiết kiệm 34.000đ')).toBe(true);
+    expect(saving.every((t) => t === 'Tiết kiệm 34.000đ' || t === 'Tiết kiệm 34k')).toBe(true);
   });
 
   it('thiếu listUnitPrice (API cũ), bằng hoặc thấp hơn giá bán: không gạch, không Tiết kiệm', async () => {

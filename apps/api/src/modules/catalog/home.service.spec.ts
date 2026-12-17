@@ -275,7 +275,7 @@ describe('HomeService.getForUser — yêu cầu đổi rác đang mở', () => {
     expect(r.wasteOpenRequestCount).toBe(2);
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
     const [sql] = prisma.$queryRaw.mock.calls[0] as [{ values: unknown[] }];
-    expect(sql.values).toEqual(['u1', 'u1', 'OPEN', 'IN_TRANSIT', 'RECEIVED']);
+    expect(sql.values).toEqual(['u1', 'u1', 'u1', 'OPEN', 'IN_TRANSIT', 'RECEIVED']);
   });
 
   it('câu đếm lỗi: các khối rơi về đường gọi thẳng từng dịch vụ như trước, không khối nào thành null', async () => {

@@ -1,6 +1,7 @@
 import { ZONE_READINESS_MIN_SKUS, type ZoneLight, type ZoneStorefrontReadiness } from '@tubutree/shared-types';
+import { zoneMissingStorefrontProblem, zoneOwnerProblem, ZONE_STOREFRONT_REFS } from '../catalog/zone-storefront-owner';
 
-/** Dữ liệu đã đọc, đủ để dựng bốn đèn (thuần: không đọc DB, đồng hồ hay mạng). */
+/** Dữ liệu đã đọc, đủ để dựng năm đèn (thuần: không đọc DB, đồng hồ hay mạng). */
 export interface ZonesReadinessFacts {
   validWardCodes: number;
   hcmOnlyEnabled: boolean;
@@ -10,11 +11,12 @@ export interface ZonesReadinessFacts {
 const ZONE_NAME = { food: 'Thực phẩm', flower: 'Hoa' } as const;
 
 /**
- * Bốn đèn theo yêu cầu chủ:
+ * Năm đèn theo yêu cầu chủ:
  *  1. Danh sách phường loại: có ít nhất một mã 84_VN79… hợp lệ (không thì Bình Dương/Vũng Tàu cũ lọt hàng rào, và checkout ĐÓNG đơn Thực phẩm/Hoa).
  *  2. Gian hàng food và flower: có, là đối tác chưa bị gỡ.
- *  3. Ít nhất `ZONE_READINESS_MIN_SKUS` SKU mỗi khu (kể cả món còn tắt chờ kích hoạt).
- *  4. Checkout đóng an toàn: công tắc `zones.hcm_only_enabled` không tắt (tắt là hàng khu giao được ra ngoài TP.HCM).
+ *  3. Gian hàng mỗi khu có chủ còn vào được Cổng người bán (cùng luật `merchantStoreUnavailableReason` với giỏ): thiếu chủ thì khách không thêm được món nào vào giỏ.
+ *  4. Ít nhất `ZONE_READINESS_MIN_SKUS` SKU mỗi khu (kể cả món còn tắt chờ kích hoạt).
+ *  5. Checkout đóng an toàn: công tắc `zones.hcm_only_enabled` không tắt (tắt là hàng khu giao được ra ngoài TP.HCM).
  */
 export function zonesReadinessLights(f: ZonesReadinessFacts): ZoneLight[] {
   const wardsOk = f.validWardCodes > 0;
@@ -22,6 +24,8 @@ export function zonesReadinessLights(f: ZonesReadinessFacts): ZoneLight[] {
   const missing = sf.filter((s) => !s.exists).map((s) => `${s.slug} (${ZONE_NAME[s.zone]})`);
   const unusable = sf.filter((s) => s.exists && !s.usable).map((s) => `${s.slug} (bị gỡ hoặc không phải đối tác)`);
   const storefrontsOk = sf.length > 0 && missing.length === 0 && unusable.length === 0;
+  const ownerProblems = sf.map((s) => (s.exists ? zoneOwnerProblem(ZONE_STOREFRONT_REFS[s.zone], s.ownerState) : zoneMissingStorefrontProblem(ZONE_STOREFRONT_REFS[s.zone]))).filter((p): p is string => p !== null);
+  const ownersOk = sf.length > 0 && ownerProblems.length === 0;
   const skuText = sf.map((s) => `${ZONE_NAME[s.zone]} ${s.skus}/${ZONE_READINESS_MIN_SKUS}${s.skus > 0 ? ` (${s.activeSkus} đang bật)` : ''}`).join(', ');
   const skusOk = sf.length > 0 && sf.every((s) => s.exists && s.skus >= ZONE_READINESS_MIN_SKUS);
   return [
@@ -40,6 +44,12 @@ export function zonesReadinessLights(f: ZonesReadinessFacts): ZoneLight[] {
       detail: storefrontsOk
         ? sf.map((s) => `${ZONE_NAME[s.zone]}: ${s.slug}${s.isPublished ? ' (đã công khai)' : ' (chưa công khai)'}`).join('; ') + '.'
         : [missing.length ? `Chưa có gian hàng: ${missing.join(', ')}.` : '', unusable.length ? `Không dùng được: ${unusable.join(', ')}.` : '', 'Tạo bằng scripts/storefront-pilot-seed.ts.'].filter(Boolean).join(' '),
+    },
+    {
+      key: 'owners',
+      label: 'Gian hàng có chủ vào được Cổng người bán',
+      ok: ownersOk,
+      detail: ownersOk ? sf.map((s) => `${ZONE_NAME[s.zone]}: ${s.slug} có chủ`).join('; ') + '.' : sf.length === 0 ? 'Chưa có số liệu gian hàng.' : ownerProblems.join(' '),
     },
     {
       key: 'skus',

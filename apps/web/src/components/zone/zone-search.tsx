@@ -1,0 +1,144 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { Search, History, TrendingUp, X } from 'lucide-react';
+import { fetchProducts, type ProductCard } from '@tubutree/app-core/api/catalog';
+import { coreHttp } from '@/lib/core-http';
+import { clearRecentSearches, pushRecentSearch, readRecentSearches } from '@/lib/recent-searches';
+import { formatVnd } from '@/lib/format-vnd';
+
+/** Gợi ý phổ biến theo khu (chữ tay, không gọi API): bấm là tìm luôn. */
+export const ZONE_POPULAR_TERMS = {
+  food: ['rau củ', 'thịt', 'trái cây', 'cá tươi'],
+  flower: ['hoa hồng', 'bó hoa', 'hoa sinh nhật', 'giỏ hoa'],
+} as const;
+
+export const ZONE_SEARCH_MIN = 2;
+const DEBOUNCE_MS = 300;
+
+/**
+ * Ô tìm trong một khu (Thực phẩm tươi, Hoa tươi): chỉ tìm trong gian hàng của khu (`storefront`), vì hàng khu bị ẩn khỏi tìm kiếm chung.
+ * Gõ không dấu, gõ sai chính tả, từ đồng nghĩa do API xử lý (cùng đường `/products?q=` với tìm kiếm chung). Từ khoá gần đây dùng chung khoá lưu với ô tìm của cửa hàng.
+ */
+export function ZoneSearch({ storefront, zone }: { storefront: string; zone: keyof typeof ZONE_POPULAR_TERMS }) {
+  const [q, setQ] = useState('');
+  const [recent, setRecent] = useState<string[]>([]);
+  const [items, setItems] = useState<ProductCard[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const seq = useRef(0);
+  const term = q.trim();
+  const active = term.length >= ZONE_SEARCH_MIN;
+
+  useEffect(() => setRecent(readRecentSearches()), []);
+
+  useEffect(() => {
+    if (!active) {
+      seq.current += 1;
+      setItems(null);
+      setFailed(false);
+      return;
+    }
+    const mine = ++seq.current;
+    const t = setTimeout(() => {
+      fetchProducts(coreHttp, { storefront, q: term, limit: 8 })
+        .then((page) => {
+          if (seq.current !== mine) return;
+          setItems(page.data);
+          setFailed(false);
+        })
+        .catch(() => {
+          if (seq.current !== mine) return;
+          setItems(null);
+          setFailed(true);
+        });
+    }, DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [active, term, storefront]);
+
+  const remember = (t: string) => setRecent(pushRecentSearch(t));
+
+  return (
+    <section aria-label="Tìm trong khu" data-testid="zone-search" className="my-3">
+      <form
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (active) remember(term);
+        }}
+        className="flex min-h-11 items-center gap-2 rounded-control border border-stone-300 bg-white px-3"
+      >
+        <Search className="h-4 w-4 shrink-0 text-stone-500" aria-hidden="true" />
+        <input
+          type="search"
+          inputMode="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          maxLength={100}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Tìm trong khu, gõ không dấu cũng được"
+          aria-label="Tìm trong khu"
+          className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none"
+        />
+        {q && (
+          <button type="button" aria-label="Xoá ô tìm" onClick={() => setQ('')} className="p-1 text-stone-500">
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
+      </form>
+
+      {!active && (
+        <div className="mt-2 space-y-2" data-testid="zone-search-hints">
+          {recent.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <History className="h-3.5 w-3.5 text-stone-500" aria-hidden="true" />
+              {recent.map((r) => (
+                <button key={r} type="button" onClick={() => setQ(r)} data-kind="recent" className="rounded-pill bg-stone-100 px-2.5 py-1 text-xs text-stone-800">
+                  {r}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  clearRecentSearches();
+                  setRecent([]);
+                }}
+                className="px-1 text-xs text-stone-600 underline"
+              >
+                Xoá lịch sử
+              </button>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <TrendingUp className="h-3.5 w-3.5 text-stone-500" aria-hidden="true" />
+            {ZONE_POPULAR_TERMS[zone].map((p) => (
+              <button key={p} type="button" onClick={() => setQ(p)} data-kind="popular" className="rounded-pill bg-stone-100 px-2.5 py-1 text-xs text-stone-800">
+                {p}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {active && (
+        <div className="mt-2" aria-live="polite">
+          {failed && <p role="alert" className="text-sm text-danger-fg">Chưa tìm được, bạn thử lại nhé.</p>}
+          {!failed && items && items.length === 0 && <p data-testid="zone-search-empty" className="text-sm text-stone-600">Không thấy món nào khớp &ldquo;{term}&rdquo; trong khu này.</p>}
+          {items && items.length > 0 && (
+            <ul data-testid="zone-search-results" className="divide-y divide-stone-200 rounded-control border border-stone-200 bg-white">
+              {items.map((p) => (
+                <li key={p.id}>
+                  <Link href={`/san-pham/${p.slug}`} onClick={() => remember(term)} className="flex min-h-11 items-center justify-between gap-3 px-3 py-2 text-sm">
+                    <span className="min-w-0 break-words font-medium text-stone-900">{p.name}</span>
+                    <span className="shrink-0 tabular-nums text-stone-700">{formatVnd(p.salePrice ?? p.basePrice)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

@@ -33,7 +33,7 @@ test.describe('Giỏ Mini App: Tiết kiệm (P2 #12)', () => {
     await openCart(page, api, { lines: 3, reached: true, combo: 6_000, deals: true });
 
     const saving = page.getByTestId('cart-saving');
-    await expect(saving).toHaveText('Tiết kiệm 54.000đ');
+    await expect(saving).toHaveText('Tiết kiệm 54k');
     const dealPrice = page.getByTestId('cart-line').first().getByText('33.000đ', { exact: true });
     const [savingColor, priceColor] = await Promise.all([
       saving.evaluate((el) => getComputedStyle(el).color),

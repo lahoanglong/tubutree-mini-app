@@ -1,3 +1,4 @@
+import { ConflictException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 
 /**
@@ -42,3 +43,55 @@ export async function storeHasPayouts(db: { merchantPayout: { count(args: { wher
  * CUSTOMER ↔ AFFILIATE đụng tới; cờ theo vai trò thì tắt khi chủ được đặt về CUSTOMER/AFFILIATE.
  */
 export const ADMIN_TOGGLE_MARK = ':ADMIN_TOGGLE';
+
+/**
+ * Người nhận thông báo đơn mới của gian hàng đối tác: chủ HIỆN TẠI đọc lại sau khi đơn đã ghi, không dùng chủ lúc tính giá. Admin đổi chủ được
+ * khi gian hàng chưa có đơn nào, nên chủ đọc từ trước lúc ghi đơn có thể đã bị thay: báo chủ cũ thì chủ mới không biết có đơn. Đọc lỗi thì dùng
+ * chủ lúc tính giá (thông báo là nỗ lực tốt nhất); gian hàng mất chủ giữa chừng thì không báo ai.
+ */
+export async function merchantOrderRecipient(
+  db: { storefront: { findUnique(args: { where: { id: string }; select: { ownerUserId: true } }): Promise<{ ownerUserId: string | null } | null> } },
+  storefrontId: string,
+  quotedOwnerUserId: string | null,
+): Promise<string | null> {
+  try {
+    const row = await db.storefront.findUnique({ where: { id: storefrontId }, select: { ownerUserId: true } });
+    return row ? row.ownerUserId : quotedOwnerUserId;
+  } catch {
+    return quotedOwnerUserId;
+  }
+}
+
+export const OWNER_CHANGED_MESSAGE = 'Gian hàng vừa được giao cho người khác nên thay đổi của bạn không được lưu. Tải lại rồi kiểm tra.';
+
+/**
+ * Ghi gian hàng kèm điều kiện `ownerUserId` (chủ tìm ra lúc đầu): admin đổi chủ giữa lúc chủ cũ bấm Lưu thì lệnh ghi trượt (P2025) thay vì
+ * dính thông tin (tài khoản ngân hàng, kho, ảnh) của chủ cũ vào gian hàng của chủ mới. Gọi trong catch: trượt vì đổi chủ thì ném 409, còn lại
+ * ném lại lỗi gốc.
+ */
+export async function throwIfOwnerChanged(
+  db: { storefront: { findUnique(args: { where: { id: string }; select: { ownerUserId: true } }): Promise<{ ownerUserId: string | null } | null> } },
+  err: unknown,
+  storefrontId: string,
+  userId: string,
+): Promise<void> {
+  if (!(typeof err === 'object' && err !== null && (err as { code?: string }).code === 'P2025')) return;
+  const row = await db.storefront.findUnique({ where: { id: storefrontId }, select: { ownerUserId: true } });
+  if (!row || row.ownerUserId !== userId) throw new ConflictException(OWNER_CHANGED_MESSAGE);
+}
+
+/**
+ * Bước trong transaction trước khi ghi sản phẩm tự giao: khoá dòng gian hàng FOR KEY SHARE rồi kiểm LẠI loại/cờ đối tác VÀ chủ. Admin giao gian hàng khác cho
+ * người này (gỡ chủ gian hàng trống của họ) giữ FOR UPDATE cùng dòng: bước này chờ rồi thấy chủ đã đổi, nên sản phẩm không rơi vào gian hàng không chủ.
+ */
+export async function lockSellableStoreRow(
+  tx: { $queryRaw<T>(strings: TemplateStringsArray, ...values: unknown[]): Promise<T> },
+  storeId: string,
+  ownerUserId: string,
+): Promise<{ type: string; isPartner: boolean } | null> {
+  const [store] = await tx.$queryRaw<{ type: string; isPartner: boolean; ownerUserId: string | null }[]>`
+    SELECT "type"::text AS "type", "isPartner", "ownerUserId" FROM "storefronts" WHERE "id" = ${storeId} FOR KEY SHARE`;
+  if (!store) return null;
+  if (store.ownerUserId !== ownerUserId) throw new ConflictException(OWNER_CHANGED_MESSAGE);
+  return store;
+}

@@ -46,6 +46,8 @@ const PUBLIC_ROUTES = [
   'GET /config/legal/:loai',
   'GET /config/public',
   'GET /coupons/collectable',
+  'GET /event-wheel/active',
+  'GET /event-wheel/events/:slug',
   'GET /faqs',
   'GET /feed/posts/:id/images/:index',
   'GET /feed/public-preview',

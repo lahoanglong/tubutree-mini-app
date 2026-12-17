@@ -55,6 +55,8 @@ export interface SplitOrderDTO {
 }
 
 export interface CheckoutQuote {
+  /** Quà vòng quay sự kiện giao kèm lần đặt này với giá 0đ. */
+  eventGift?: import('./event-wheel').EventGift;
   subtotal: number;
   discount: number;
   /** Mã trong giỏ chưa được áp cho đơn này (không giảm, không tiêu lượt) — câu giải thích cho khách. */
@@ -164,6 +166,7 @@ export interface InvoiceRequest {
   email: string;
 }
 export interface PlaceOrderBody {
+  eventGiftClaimId?: string;
   addressId: string;
   paymentMethod: string;
   pointsToUse?: number;

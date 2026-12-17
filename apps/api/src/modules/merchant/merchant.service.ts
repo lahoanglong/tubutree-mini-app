@@ -29,7 +29,7 @@ import {
   type MerchantPancakeCheck,
 } from './merchant-pancake-link';
 import { DEFAULT_IDENTIFIER_COOLDOWN_DAYS } from './merchant-config';
-import { isPartnerStore, lockStoreOwner, storeHasPayouts } from './partner-store';
+import { isPartnerStore, lockSellableStoreRow, lockStoreOwner, storeHasPayouts, throwIfOwnerChanged } from './partner-store';
 import { recordUserAdminEvent } from '../../common/user-admin-events';
 import { isLockBusy, LOCK_BUSY_MESSAGE, throwIfLockBusy } from '../../common/lock-busy';
 import { DEFAULT_STOREFRONT_SUBDOMAIN_ENABLED, isStorefrontSubdomainEnabled, MAX_ITEMS_PER_COLLECTION, withSubdomainFlag } from '../storefront/storefront-config';
@@ -288,8 +288,7 @@ export class MerchantService {
    * users FOR UPDATE nên ta đợi nó xong rồi thấy isBlocked). Thứ tự gian hàng → users như mọi đường khác; đặt đơn không đụng khoá này.
    */
   private async lockSellableStore(tx: Prisma.TransactionClient, storeId: string, ownerUserId: string): Promise<void> {
-    const [store] = await tx.$queryRaw<{ type: string; isPartner: boolean }[]>`
-      SELECT "type"::text AS "type", "isPartner" FROM "storefronts" WHERE "id" = ${storeId} FOR KEY SHARE`;
+    const store = await lockSellableStoreRow(tx, storeId, ownerUserId);
     if (!store || !isPartnerStore(store)) throw new ForbiddenException(CTV_CANNOT_CREATE_PRODUCT);
     const [owner] = await tx.$queryRaw<{ isBlocked: boolean }[]>`SELECT "isBlocked" FROM "users" WHERE "id" = ${ownerUserId} FOR KEY SHARE`;
     if (!owner || owner.isBlocked) throw new ForbiddenException('Tài khoản đã bị khoá hoặc đã xoá, không thể đăng bán sản phẩm.');
@@ -381,6 +380,17 @@ export class MerchantService {
           const fresh = await tx.user.findUnique({ where: { id: userId }, select: { role: true } });
           if (fresh?.role !== 'AFFILIATE' && fresh?.role !== 'DEALER' && fresh?.role !== 'ADMIN') {
             throw new ForbiddenException('Chỉ tài khoản đối tác hoặc đại lý mới có quyền mở gian hàng.');
+          }
+          // Gian hàng trống của chính người này đã được gỡ chủ khi admin giao họ gian hàng khác (StorefrontOwnerService.changeOwner): nhận lại đúng
+          // gian hàng đó (slug = mã giới thiệu của họ), không tạo mới trùng slug và không mất dữ liệu đã thêm vào đó.
+          const released = await tx.storefront.findFirst({ where: { slug: baseSlug, ownerUserId: null }, include: STORE_INCLUDE });
+          if (released) {
+            return tx.storefront.update({
+              where: { id: released.id },
+              // Loại và cờ đối tác theo VAI TRÒ HIỆN TẠI (như lúc tạo mới): hạ vai trò xuống CTV trong lúc gian hàng bị gỡ chủ không để lại gian hàng MERCHANT có cờ đối tác.
+              data: { ownerUserId: userId, type: fresh.role === 'DEALER' ? 'MERCHANT' : 'CTV', isPartner: fresh.role === 'DEALER' },
+              include: STORE_INCLUDE,
+            });
           }
           // Subdomain khởi tạo phải trống ở cả ba cột và không trùng mã giới thiệu của người khác. Slug luôn là mã của chính chủ nên giữ
           // nguyên: chỗ đọc ưu tiên slug nên link /s/<mã> luôn về đúng chủ.
@@ -541,7 +551,7 @@ export class MerchantService {
     ];
     if (identifiersToCheck.length > 0) {
       const newTitleLocked = typeof updateData.title === 'string' ? updateData.title : null;
-      const whereLocked = { id: store.id, ...(dto.isPublished ? PUBLISH_WHERE_NOT_TAKEN_DOWN : {}) };
+      const whereLocked = { id: store.id, ownerUserId: userId, ...(dto.isPublished ? PUBLISH_WHERE_NOT_TAKEN_DOWN : {}) };
       try {
         return await this.prisma.$transaction(async (tx) => {
           for (const value of identifiersToCheck) {
@@ -555,6 +565,7 @@ export class MerchantService {
           return updated;
         }).then(written);
       } catch (err) {
+        await throwIfOwnerChanged(this.prisma, err, store.id, userId);
         if (dto.isPublished && isLostToTakeDown(err)) throw takenDownError(null);
         throw err;
       }
@@ -562,7 +573,7 @@ export class MerchantService {
     await recordReleasedIdentifiers(this.prisma, store.id, releasedPrevious, releasedNext);
 
     const newTitle = typeof updateData.title === 'string' ? updateData.title : null;
-    const where = { id: store.id, ...(dto.isPublished ? PUBLISH_WHERE_NOT_TAKEN_DOWN : {}) };
+    const where = { id: store.id, ownerUserId: userId, ...(dto.isPublished ? PUBLISH_WHERE_NOT_TAKEN_DOWN : {}) };
     try {
       if (!newTitle || newTitle === store.title) {
         return written(await this.prisma.storefront.update({ where, data: updateData }));
@@ -574,6 +585,7 @@ export class MerchantService {
       ]);
       return written(updated);
     } catch (err) {
+      await throwIfOwnerChanged(this.prisma, err, store.id, userId);
       if (dto.isPublished && isLostToTakeDown(err)) throw takenDownError(null);
       throw err;
     }

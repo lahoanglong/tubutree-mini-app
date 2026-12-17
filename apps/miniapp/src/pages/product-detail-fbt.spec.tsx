@@ -58,7 +58,7 @@ const product = (over: Record<string, unknown> = {}) => ({
 const card = (n: number, over: Record<string, unknown> = {}) => ({
   id: `p${n}`, slug: `sp-${n}`, brand: 'Tubu', name: `Món ${n}`, thumbnail: null, basePrice: 50_000, salePrice: null, isFeatured: false, inStock: true, repVariationId: `v${n}`, ...over,
 });
-const CARDS = [1, 2, 3, 4, 5].map((n) => card(n));
+const CARDS = [1, 2].map((n) => card(n));
 
 function renderPdp() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -77,7 +77,7 @@ const railNames = () => {
   return rail ? Array.from(rail.querySelectorAll('.tubu-tile-link')).map((a) => a.textContent ?? '') : [];
 };
 
-describe('ProductDetailPage: Gợi ý mua kèm hợp vị (W43A)', () => {
+describe('ProductDetailPage: Thường được mua cùng (W43A)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.auth.status = 'idle';
@@ -94,7 +94,7 @@ describe('ProductDetailPage: Gợi ý mua kèm hợp vị (W43A)', () => {
     const rows = within(fbt).getAllByTestId('fbt-row');
     expect(rows.map((r) => r.getAttribute('data-variation-id'))).toEqual(['v0', 'v1', 'v2']);
     expect(within(rows[0]!).getByText('Món đang xem')).toBeInTheDocument();
-    expect(within(fbt).getByTestId('fbt-add')).toHaveTextContent('Thêm 3 món vào giỏ · 175.000đ');
+    expect(within(fbt).getByTestId('fbt-add')).toHaveTextContent('Thêm combo vào giỏ · 175.000đ');
   });
 
   it('một nguồn mua kèm duy nhất: có khối hợp vị thì không vẽ thêm dải "Khách thường mua cùng" (dù còn đủ 3 món)', async () => {
@@ -138,6 +138,7 @@ describe('ProductDetailPage: Gợi ý mua kèm hợp vị (W43A)', () => {
 
   it('món đang xem hết hàng: khối không hiện và dải "Khách thường mua cùng" giữ đủ món (khối không chiếm món nào)', async () => {
     mocks.fetchProduct.mockResolvedValue(product({ variations: [{ id: 'v0', sku: 'S0', name: 'Mặc định', attributes: {}, retailPrice: 75_000, salePrice: null, stock: 0 }] }));
+    mocks.fetchBoughtTogether.mockResolvedValue([1, 2, 3, 4, 5].map((n) => card(n)));
     renderPdp();
     await screen.findByText('Xà phòng sả chanh');
     await waitFor(() => expect(railNames().length).toBeGreaterThan(0));
@@ -182,7 +183,7 @@ describe('ProductDetailPage: Gợi ý mua kèm hợp vị (W43A)', () => {
     ]);
     renderPdp();
     const fbt = await screen.findByTestId('fbt');
-    await waitFor(() => expect(within(fbt).getByTestId('fbt-add')).toHaveTextContent('Thêm 3 món vào giỏ · 155.000đ'));
+    await waitFor(() => expect(within(fbt).getByTestId('fbt-add')).toHaveTextContent('Thêm combo vào giỏ · 155.000đ'));
     expect(within(fbt).getAllByTestId('fbt-row').map((r) => r.getAttribute('data-variation-id'))).toEqual(['v0', 'v1-flash', 'v2']);
   });
 
@@ -196,7 +197,7 @@ describe('ProductDetailPage: Gợi ý mua kèm hợp vị (W43A)', () => {
       mocks.fetchFlash.mockResolvedValue([flashOnCurrent]);
       renderPdp();
       const fbt = await screen.findByTestId('fbt');
-      await waitFor(() => expect(within(fbt).getByTestId('fbt-add')).toHaveTextContent('Thêm 3 món vào giỏ · 160.000đ'));
+      await waitFor(() => expect(within(fbt).getByTestId('fbt-add')).toHaveTextContent('Thêm combo vào giỏ · 160.000đ'));
     });
 
     it('giỏ đã đủ suất (giới hạn 1, giỏ có 1): thêm nữa vượt suất nên giỏ tính giá thường, dòng ghi giá thường', async () => {
@@ -205,7 +206,7 @@ describe('ProductDetailPage: Gợi ý mua kèm hợp vị (W43A)', () => {
       mocks.getCart.mockResolvedValue({ items: [{ id: 'l0', variationId: 'v0', productId: 'p0', quantity: 1 }], itemCount: 1 });
       renderPdp();
       const fbt = await screen.findByTestId('fbt');
-      await waitFor(() => expect(within(fbt).getByTestId('fbt-add')).toHaveTextContent('Thêm 3 món vào giỏ · 175.000đ'));
+      await waitFor(() => expect(within(fbt).getByTestId('fbt-add')).toHaveTextContent('Thêm combo vào giỏ · 175.000đ'));
     });
   });
 

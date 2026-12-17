@@ -54,6 +54,7 @@ import { couponNoticeText } from '@tubutree/app-core/coupon-min-order';
 import { useRemovedCoupon } from '@/lib/use-removed-coupon';
 import { checkoutLineProblems, priceChangedActions, priceChanges, type LineFix, type PriceLineInput } from '@tubutree/app-core/commerce/checkout-issues';
 import { giftTrialPlaceField } from '@tubutree/app-core/commerce/gift-trial';
+import { CART_EVENT_GIFT_KEY, fetchCartEventGift } from '@tubutree/app-core/api/event-wheel';
 import { clearContentTouch, contentSourceField } from '@tubutree/app-core/content/content-touch';
 import { checkoutEtaLabel, etaSchedule, placedOrderKinds } from '@tubutree/app-core/shipping-eta';
 import { checkoutPointsOffer, convertedPointsLine, formatCount, idlePointsLabel, lockedPointsLabel, marketplacePointsLine, pointsCapState, zeroTotalNote, type CheckoutPointsOffer } from '@/lib/checkout-points';
@@ -119,6 +120,7 @@ import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 // Form đặt hàng không đăng nhập chỉ hiện cho khách chưa đăng nhập khi cờ web.guest_checkout_enabled bật: tách khỏi JS tải lần đầu của trang
 // (khách đã đăng nhập không bao giờ cần). Khung chờ là RouteSkeleton như lúc chờ phiên đăng nhập và chờ cấu hình.
 // Ô giao hoa chỉ hiện khi giỏ có hoa: tải riêng để khỏi nằm trong JS tải đầu của mọi đơn.
+const EventGiftCard = dynamic(() => import('@/components/event-wheel/gift-card'), { ssr: false });
 const FlowerOrderFields = dynamic(() => import('@/components/flower/flower-order-fields').then((m) => m.FlowerOrderFields), {
   ssr: false,
   loading: () => <div aria-hidden="true" className="h-52" />,
@@ -232,7 +234,8 @@ export default function CheckoutPage() {
   // chuyển sang tính tiền cả giỏ). Chỉ đối chiếu với giỏ thật khi đã tải xong để không xoá nhầm lựa chọn.
   const [selection, setSelection] = useState(() => recallCheckoutSelection());
   const cartLoaded = !!cartQ.data;
-  const itemIds = cartLoaded ? reconcileSelection(selection, cartQ.data!.items.map((it) => it.id)) : undefined;
+  // Giỏ không còn dòng nào thì lựa chọn đã nhớ hết nghĩa; giữ lại sẽ chặn đơn chỉ có quà sự kiện.
+  const itemIds = cartLoaded && cartQ.data!.items.length > 0 ? reconcileSelection(selection, cartQ.data!.items.map((it) => it.id)) : undefined;
   const itemIdsKey = itemIds ? itemIds.join(',') : '';
   const cartReady = selection == null || cartLoaded;
   const checkoutItems = itemIds ? (cartQ.data?.items ?? []).filter((it) => itemIds.includes(it.id)) : (cartQ.data?.items ?? []);
@@ -319,11 +322,13 @@ export default function CheckoutPage() {
   });
   const trackNudgeShown = useCallback(() => trackRecycleStep('return_nudge_shown', 'PICKUP'), []);
   const trackNudgeApplied = useCallback(() => trackRecycleStep('return_nudge_applied', 'PICKUP'), []);
+  const eventGiftQ = useQuery({ queryKey: CART_EVENT_GIFT_KEY, queryFn: () => fetchCartEventGift(coreHttp), enabled: phase === 'authenticated' && configQ.data?.eventWheelEnabled === true });
+  const giftOnly = cartEmpty && !itemIds && (cartQ.data?.items.length ?? 0) === 0 && !!eventGiftQ.data?.gift;
   const quoteQ = useQuery({
     queryKey: ['quote', addressId, ctvSlug, usePoints, itemIdsKey, pickup.fieldsKey],
     queryFn: () => checkoutQuote(addressId!, usePoints ? usablePoints : 0, ctvSlug, itemIds, pickup.fields),
     // Chờ giỏ tải xong: địa chỉ có thể về trước, lúc đó chưa biết giỏ có trống không và báo giá giỏ trống bị 400.
-    enabled: !!addressId && phase === 'authenticated' && cartLoaded && cartReady && !cartEmpty && pickup.ready,
+    enabled: !!addressId && phase === 'authenticated' && cartLoaded && cartReady && (!cartEmpty || giftOnly) && pickup.ready,
     // Đổi địa chỉ: giữ báo giá cũ trên màn (mờ phí giao và tổng, khoá Đặt hàng) tới khi báo giá mới về, để tổng không nhảy về "…" rồi nhảy lại.
     // Chỉ khi các lựa chọn khác giữ nguyên; lỗi báo giá thì TanStack bỏ dữ liệu giữ chỗ và màn hiện dòng lỗi có Thử lại.
     placeholderData: (prev, prevQuery) =>
@@ -491,6 +496,7 @@ export default function CheckoutPage() {
         ...(zalo.notifyRecipientZalo ? { notifyRecipientZalo: true } : {}),
         // Quà dùng thử đúng như khách đang thấy: quà vừa đổi mốc hoặc hết thì BE trả 409 thay vì âm thầm đổi quà.
         ...giftTrialPlaceField(quote?.giftTrial),
+        ...(quote?.eventGift ? { eventGiftClaimId: quote.eventGift.claimId } : {}),
       };
       const frozen = unknownAttempt.current;
       if (frozen) {
@@ -819,7 +825,7 @@ export default function CheckoutPage() {
     );
   }
 
-  if (cartEmpty) {
+  if (cartEmpty && !giftOnly) {
     return (
       <Shell>
         <EmptyState art="basket" heading={CART_EMPTY.heading} body={CART_EMPTY.body} ctaLabel={CART_EMPTY.cta} onCta={() => router.replace('/san-pham')} />
@@ -1234,6 +1240,7 @@ export default function CheckoutPage() {
             shortfallVnd={quote?.giftShortfallVnd ?? 0}
             disabled={place.isPending}
           />
+          {quote?.eventGift && <EventGiftCard subtotal={quote.shipments?.find((s) => s.fulfiller.kind === 'TUBU')?.subtotal ?? quote.subtotal} free={quote.shipments?.find((s) => s.fulfiller.kind === 'TUBU')?.shippingFee === 0} />}
           <GiftTrialRow
             summary={quote?.giftTrial}
             showLocked={false}

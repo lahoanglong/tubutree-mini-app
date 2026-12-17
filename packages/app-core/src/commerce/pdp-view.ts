@@ -122,7 +122,9 @@ export function pdpShelves<T extends { id: string }>(i: { currentId: string; bou
   // Dải phụ chỉ là gợi ý: API trả sai dạng (không phải mảng) thì dải đó rỗng, không được làm sập cả trang sản phẩm khi vẽ.
   // `claimed`: món đã nằm trong khối "Gợi ý mua kèm hợp vị" (`pickFbtPartners`) ngay trên các dải này, nên không lặp lại ở dải nào.
   const notCurrent = (list: unknown) => (Array.isArray(list) ? (list as T[]).filter((x) => x.id !== i.currentId && !i.claimed?.has(x.id)) : []);
-  const [together] = applyShelfDedupe([{ id: 'pdp.boughtTogether', items: notCurrent(i.boughtTogether) }]);
+  // Món bù (`fill`) chỉ dành cho khối combo: dải "Khách thường mua cùng" là lời khẳng định từ dữ liệu đơn hàng.
+  const bought = notCurrent(i.boughtTogether).filter((x) => !(x as { fill?: boolean }).fill);
+  const [together] = applyShelfDedupe([{ id: 'pdp.boughtTogether', items: bought }]);
   const togetherIds = new Set(together!.items.map((x) => x.id));
   const brand = notCurrent(i.brand)
     .filter((x) => !togetherIds.has(x.id))
