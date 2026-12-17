@@ -115,7 +115,7 @@ describe('ChristmasGarden (Mini): Cây Thông Noel Tự Trang Trí', () => {
     fireEvent.click(cta);
     fireEvent.click(cta);
     expect(mocks.shareLink).toHaveBeenCalledTimes(1);
-    expect(mocks.shareLink).toHaveBeenCalledWith({ title: c.zaloTitle('Lan'), description: expect.stringMatching(new RegExp(`^Tubu Tree tặng khách mới mã 30\\.000đ.*${c.zaloText(1)}$`)), path: expect.stringMatching(/^\/game\?.*LAN01/) });
+    expect(mocks.shareLink).toHaveBeenCalledWith({ title: c.zaloTitle('Lan'), description: `${c.zaloText(1)} Tubu Tree tặng khách mới mã 30.000đ cho đơn đầu từ 199k.`, path: expect.stringMatching(/^\/game\?.*LAN01/) });
     await act(async () => resolve());
   });
 
