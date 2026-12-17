@@ -55,7 +55,14 @@ const MSS_PATH = '/api/integrations/mss/customer-orders';
 async function mssResponse() {
   const row = { code: 'TB1234567', status: 'SHIPPING', paymentStatus: 'PAID', total: 205000, createdAt: new Date('2026-12-16T03:00:00Z'), shippingPartner: 'BestExpress', shippingCode: 'BE123', shippingStatus: 'in_transit', trackingLink: 'https://tracking.example.com/BE123' };
   const prisma = { user: { findFirst: async () => ({ id: 'u1' }) }, order: { findMany: async () => [row] } };
-  return new MssCustomerOrdersController(new MssCustomerOrdersService(prisma as never, { ADMIN_BASE_URL: 'https://admin.example.com' })).customerOrders('0901234567');
+  const prev = process.env.ADMIN_BASE_URL;
+  process.env.ADMIN_BASE_URL = 'https://admin.example.com';
+  try {
+    return await new MssCustomerOrdersController(new MssCustomerOrdersService(prisma as never)).customerOrders('0901234567');
+  } finally {
+    if (prev === undefined) delete process.env.ADMIN_BASE_URL;
+    else process.env.ADMIN_BASE_URL = prev;
+  }
 }
 
 function mssSample(response: unknown) {
@@ -72,7 +79,7 @@ function mssSample(response: unknown) {
   };
 }
 
-const samples: Record<string, () => object> = {
+const samples: Record<string, () => object | Promise<object>> = {
   'erp-order-fresh.json': () => erpSample('Đơn có hàng tươi và Mua hộ, đặt trước giờ chốt, giao D+1', base),
   'erp-order-mua-ho-after-cutoff.json': () =>
     erpSample('Đơn Mua hộ đặt sau 21:00: giao ngày kia, after_cutoff=true', {
@@ -81,27 +88,22 @@ const samples: Record<string, () => object> = {
       items: [base.items[1]!],
     }),
   'erp-cancel.json': cancelSample,
+  'mss-customer-orders.json': async () => mssSample(await mssResponse()),
 };
-
-let mssBody: unknown;
-beforeAll(async () => {
-  mssBody = await mssResponse();
-  samples['mss-customer-orders.json'] = () => mssSample(mssBody);
-});
 
 describe('bộ mẫu thử hợp đồng tích hợp', () => {
   if (process.env.WRITE_FIXTURES) {
     it('ghi tệp mẫu', async () => {
       mkdirSync(DIR, { recursive: true });
-      for (const [name, make] of Object.entries(samples)) writeFileSync(join(DIR, name), `${JSON.stringify({ secret: SECRET, timestamp: TS, ...make() }, null, 2)}\n`);
+      for (const [name, make] of Object.entries(samples)) writeFileSync(join(DIR, name), `${JSON.stringify({ secret: SECRET, timestamp: TS, ...(await make()) }, null, 2)}\n`);
     });
     return;
   }
   for (const [name, make] of Object.entries(samples)) {
-    it(`${name} khớp đầu gửi từng byte`, () => {
+    it(`${name} khớp đầu gửi từng byte`, async () => {
       expect(existsSync(join(DIR, name))).toBe(true);
       const onDisk = JSON.parse(readFileSync(join(DIR, name), 'utf8'));
-      expect(onDisk).toEqual({ secret: SECRET, timestamp: TS, ...make() });
+      expect(onDisk).toEqual({ secret: SECRET, timestamp: TS, ...(await make()) });
     });
   }
   it('mẫu ERP không mang chữ thương hiệu bên gửi trong header hay giá trị', () => {

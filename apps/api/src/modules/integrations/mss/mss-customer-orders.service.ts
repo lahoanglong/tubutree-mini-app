@@ -37,10 +37,7 @@ export type MssCustomerOrdersQuery = { phone?: string };
 /** Chỉ đọc: tối đa 5 đơn gần nhất của một khách, không trả địa chỉ, tên, dòng hàng hay điểm. */
 @Injectable()
 export class MssCustomerOrdersService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly env: Record<string, string | undefined> = process.env,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   /** null khi tham số không hợp lệ (controller trả 400); mảng rỗng khi không có khách hay đơn. */
   async list(query: MssCustomerOrdersQuery): Promise<MssCustomerOrderView[] | null> {
@@ -66,7 +63,7 @@ export class MssCustomerOrdersService {
       shippingCode: o.shippingCode,
       shippingStatus: o.shippingStatus,
       trackingLink: o.trackingLink,
-      adminUrl: adminOrderUrl(o.code, this.env),
+      adminUrl: adminOrderUrl(o.code),
     }));
   }
 }

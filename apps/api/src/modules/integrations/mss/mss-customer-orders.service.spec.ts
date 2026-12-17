@@ -20,11 +20,25 @@ describe('adminOrderUrl', () => {
   });
 
   it('controller chỉ thêm admin_url khi có cấu hình', async () => {
-    const prisma = { user: { findFirst: jest.fn().mockResolvedValue({ id: 'u1' }) }, order: { findMany: jest.fn().mockResolvedValue([ROW]) } };
-    const withUrl = new MssCustomerOrdersController(new MssCustomerOrdersService(prisma as never, { ADMIN_BASE_URL: 'https://admin.example.com' }));
-    const without = new MssCustomerOrdersController(new MssCustomerOrdersService(prisma as never, {}));
-    expect((await withUrl.customerOrders('0901234567')).orders[0]).toMatchObject({ admin_url: 'https://admin.example.com/admin?tab=orders&q=TT1' });
-    expect((await without.customerOrders('0901234567')).orders[0]).not.toHaveProperty('admin_url');
+    const prev = process.env.ADMIN_BASE_URL;
+    try {
+      process.env.ADMIN_BASE_URL = 'https://admin.example.com';
+      expect((await setup().controller.customerOrders('0901234567')).orders[0]).toMatchObject({ admin_url: 'https://admin.example.com/admin?tab=orders&q=TT1' });
+      delete process.env.ADMIN_BASE_URL;
+      expect((await setup().controller.customerOrders('0901234567')).orders[0]).not.toHaveProperty('admin_url');
+    } finally {
+      if (prev === undefined) delete process.env.ADMIN_BASE_URL;
+      else process.env.ADMIN_BASE_URL = prev;
+    }
+  });
+});
+
+describe('MssCustomerOrdersService (DI)', () => {
+  it('Nest dựng được service: constructor chỉ có phụ thuộc Nest resolve được', async () => {
+    const { Test } = await import('@nestjs/testing');
+    const { PrismaService } = await import('../../../prisma/prisma.service');
+    const mod = await Test.createTestingModule({ providers: [MssCustomerOrdersService, { provide: PrismaService, useValue: {} }] }).compile();
+    expect(mod.get(MssCustomerOrdersService)).toBeInstanceOf(MssCustomerOrdersService);
   });
 });
 
