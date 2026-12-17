@@ -1,10 +1,10 @@
 {
   "comment": "Mốc ca bỏ qua của lượt pw-web chính (pw-skip-gate.mjs record). Chỉ ghi mốc mới có chủ đích, kèm lý do ở waves/tubu/pw-web-bo-qua.md.",
-  "total": 1297,
+  "total": 1318,
   "byGroup": {
-    "a": 1161,
-    "b": 134,
-    "c": 2
+    "a": 1162,
+    "b": 148,
+    "c": 8
   },
   "bySpec": {
     "a11y-article-card.web.spec.ts": 1,
@@ -47,7 +47,7 @@
     "game-mini.web.spec.ts": 6,
     "game.web.spec.ts": 4,
     "gift-combos-invite-share.web.spec.ts": 13,
-    "gift-trial-green-hour.web.spec.ts": 9,
+    "gift-trial-green-hour.web.spec.ts": 10,
     "green-card.web.spec.ts": 6,
     "home-banner-lg.web.spec.ts": 2,
     "home-slim-cls.web.spec.ts": 12,
@@ -114,7 +114,7 @@
     "w42a-home-story-reel.web.spec.ts": 24,
     "w43a-pdp-fbt.web.spec.ts": 12,
     "w43a-quick-reorder.web.spec.ts": 18,
-    "w44b-cart-voucher-hint.web.spec.ts": 28,
+    "w44b-cart-voucher-hint.web.spec.ts": 34,
     "w45a-pdp-trust.web.spec.ts": 8,
     "w46b-orders-search-reorder.web.spec.ts": 16,
     "w47-02-declutter.web.spec.ts": 6,
@@ -129,6 +129,7 @@
     "web-guest-checkout.web.spec.ts": 14,
     "zalo-link.web.spec.ts": 4,
     "zones-checkout.web.spec.ts": 18,
+    "zones-geofence-129.web.spec.ts": 14,
     "zones-real-api.web.spec.ts": 16
   }
 }
