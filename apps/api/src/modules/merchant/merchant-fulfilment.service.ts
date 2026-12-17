@@ -1084,6 +1084,10 @@ export class MerchantFulfilmentService {
               `Số tiền chờ đối soát vừa thay đổi (${expectedTotal.toLocaleString('vi-VN')}đ → ${total.toLocaleString('vi-VN')}đ). Tải lại bảng kê rồi lập phiếu.`,
             );
           }
+          // Phiếu chuyển tiền CHO gian hàng cần tài khoản nhận: đổi chủ xoá tài khoản cũ, người mới phải nhập tài khoản của mình trước. Phiếu âm (gian hàng nộp lại Tubu) không cần.
+          if (total > 0 && !store.bankAccountNo?.trim()) {
+            throw new BadRequestException('Gian hàng chưa có tài khoản ngân hàng nhận tiền. Chủ gian hàng nhập tài khoản ở Cổng người bán rồi mới lập phiếu được.');
+          }
           return tx.merchantPayout.create({
             data: {
               storefrontId: store.id,

@@ -433,7 +433,11 @@ function StorefrontDrawer({ id, onClose }: { id: string; onClose: () => void }) 
     const lines = [
       `Giao "${sf.title}" cho ${newOwner.label}.`,
       impact.currentOwner ? `${ownerName(impact.currentOwner)} không còn vào được gian hàng này ở Cổng người bán.` : 'Gian hàng chưa có chủ trước đó.',
-      `Gian hàng không còn đơn hay phiếu đối soát nào dở. Tiền đối soát sau này chuyển vào tài khoản ngân hàng của gian hàng: ${bank}. Người mới sửa được tài khoản này ở Cổng người bán.`,
+      impact.currentOwner
+        ? `Gian hàng không còn đơn hay phiếu đối soát nào dở. Tài khoản ngân hàng đang gắn với gian hàng (${bank}) sẽ bị XOÁ khi đổi chủ: ${newOwner.label} nhập tài khoản của mình ở Cổng người bán, tới lúc đó chưa lập được phiếu chuyển tiền.`
+        : impact.bank
+          ? `Gian hàng không còn đơn hay phiếu đối soát nào dở. Tiền đối soát sẽ chuyển vào tài khoản đang có: ${bank}.`
+          : 'Gian hàng không còn đơn hay phiếu đối soát nào dở. Gian hàng chưa có tài khoản ngân hàng: người mới nhập tài khoản ở Cổng người bán trước khi lập phiếu chuyển tiền.',
     ];
     const ok = await confirm({ title: 'Giao gian hàng cho người khác', message: lines.join('\n'), confirmLabel: 'Giao gian hàng', tone: 'danger' });
     if (!ok) return;

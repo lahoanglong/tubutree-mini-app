@@ -112,6 +112,15 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
     expect(notify).toHaveBeenCalledWith(placeholder.id, 'STOREFRONT_OWNER_REMOVED', { store: s.title });
   });
 
+  it('lần gán đầu GIỮ tài khoản ngân hàng admin đã đặt sẵn (chỉ ĐỔI chủ mới xoá)', async () => {
+    const admin = await user('ADMIN');
+    const next = await user();
+    const s = await store(null, { bankName: 'VCB', bankAccountNo: '7712345601', bankAccountName: 'CTY' });
+    await owners.changeOwner(admin.id, s.id, input(next.id, null));
+    const kept = await prisma.storefront.findUniqueOrThrow({ where: { id: s.id }, select: { bankName: true, bankAccountNo: true, bankAccountName: true } });
+    expect(kept).toEqual({ bankName: 'VCB', bankAccountNo: '7712345601', bankAccountName: 'CTY' });
+  });
+
   it('gian hàng chưa có chủ: gán được, chỉ một dòng sổ, chỉ báo chủ mới', async () => {
     const admin = await user('ADMIN');
     const next = await user();
@@ -272,7 +281,7 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
     expect(await ownerOf(s.id)).toBe(next.id);
   });
 
-  it('TIỀN: B sửa tài khoản ngân hàng ngay sau khi nhận gian hàng không lấy được tiền đơn của A: đổi chủ bị chặn tới khi A đã tất toán; sau đó phiếu cũ giữ tài khoản cũ và B không thấy đủ số của A', async () => {
+  it('TIỀN: đổi chủ bị chặn tới khi A tất toán; đổi xong tài khoản bị xoá, chưa nhập thì chưa lập phiếu; B nhập tài khoản của mình thì phiếu cũ của A bị che số và phiếu mới chụp tài khoản của B', async () => {
     const admin = await user('ADMIN');
     const oldOwner = await user();
     const next = await user();
@@ -309,13 +318,22 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
     const kept = await prisma.merchantPayout.findUniqueOrThrow({ where: { id: payout.id }, include: { lines: true } });
     expect(kept.bankInfo).toEqual({ bankName: 'VCB', accountNo: '7712345601', accountName: 'CONG TY GIAN HANG' });
     expect(kept.lines.map((l) => l.orderId)).toEqual([sold.id]);
-    // B đổi tài khoản của gian hàng: B xem phiếu cũ của A chỉ thấy 4 số cuối; số mới của B thấy đủ.
-    await prisma.storefront.update({ where: { id: s.id }, data: { bankAccountNo: '5566778899' } });
+    // ĐỔI chủ xoá tài khoản ngân hàng của gian hàng: doanh thu của B không chảy vào tài khoản của A, B chưa nhập thì chưa lập được phiếu.
+    const bare = await prisma.storefront.findUniqueOrThrow({ where: { id: s.id }, select: { bankName: true, bankBin: true, bankAccountNo: true, bankAccountName: true } });
+    expect(bare).toEqual({ bankName: null, bankBin: null, bankAccountNo: null, bankAccountName: null });
+    const fresh = await selfShip(10);
+    await expect(settlement.createPayout(admin.id, s.id, 'Kỳ của B')).rejects.toThrow(/chưa có tài khoản ngân hàng nhận tiền/);
+    expect(await prisma.merchantPayout.count({ where: { storefrontId: s.id, status: 'PENDING' } })).toBe(0);
+    // B nhập tài khoản của mình: phiếu cũ của A chỉ còn 4 số cuối (số khác số hiện tại), số của B thấy đủ; phiếu mới chụp tài khoản của B.
+    await prisma.storefront.update({ where: { id: s.id }, data: { bankName: 'ACB', bankAccountNo: '5566778899', bankAccountName: 'B' } });
     const view = await settlement.myStatement(next.id);
     const shown = view.payouts.find((p) => p.id === payout.id)!;
     expect((shown.bankInfo as { accountNo: string }).accountNo).toBe('••••••5601');
     expect(JSON.stringify(view)).not.toContain('7712345601');
-    expect((await owners.impact(s.id)).bank).toEqual({ bankName: 'VCB', accountNoMasked: '••••••8899', accountName: 'CONG TY GIAN HANG' });
+    const forB = await settlement.createPayout(admin.id, s.id, 'Kỳ của B');
+    expect(forB.lines.map((l) => l.orderId)).toEqual([fresh.id]);
+    expect(forB.bankInfo).toEqual({ bankName: 'ACB', accountNo: '5566778899', accountName: 'B' });
+    expect((await owners.impact(s.id)).bank).toEqual({ bankName: 'ACB', accountNoMasked: '••••••8899', accountName: 'B' });
   });
 
   it('KHÔNG KẸT: đơn đã giao nhưng chưa thu tiền (chuyển khoản chưa PAID) và đơn huỷ không bao giờ lên phiếu nên không chặn đổi chủ', async () => {

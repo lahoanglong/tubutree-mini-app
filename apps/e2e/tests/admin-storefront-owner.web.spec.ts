@@ -61,7 +61,7 @@ for (const width of [375, 1280] as const) {
       await expect(box).toContainText('Lan Phương');
       await expect(box).toContainText('không còn đơn hay phiếu đối soát nào dở');
       await expect(box).toContainText('VCB ••••••3344 (CTY CHO DELI)');
-      await expect(box).toContainText('Người mới sửa được tài khoản này');
+      await expect(box).toContainText('sẽ bị XOÁ khi đổi chủ');
       expect(await noOverflow(page)).toBe(true);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/owner-confirm-${width}.png` });
 

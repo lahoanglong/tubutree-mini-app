@@ -175,7 +175,8 @@ describe('StorefrontsTab (D3-02)', () => {
         expect(box.textContent).toContain('không còn đơn hay phiếu đối soát nào dở');
         expect(box.textContent).toContain('Hà · 0900000009 không còn vào được');
         expect(box.textContent).toContain('VCB ••••••3344 (CTY CHO DELI)');
-        expect(box.textContent).toContain('Người mới sửa được tài khoản này');
+        expect(box.textContent).toContain('sẽ bị XOÁ khi đổi chủ');
+        expect(box.textContent).toContain('chưa lập được phiếu chuyển tiền');
         expect(box.textContent).not.toContain('0011223344');
         expect(api.calls.some((c) => c.url.endsWith('/s1/owner') && c.init?.method === 'POST')).toBe(false);
         click(byText(box, 'button', 'Giao gian hàng'));
@@ -208,7 +209,7 @@ describe('StorefrontsTab (D3-02)', () => {
         const t = (dialog() as HTMLElement).textContent!;
         expect(t).toContain('không còn đơn hay phiếu đối soát nào dở');
         expect(t).toContain('Gian hàng chưa có chủ trước đó');
-        expect(t).toContain('chưa có tài khoản nào');
+        expect(t).toContain('Gian hàng chưa có tài khoản ngân hàng');
       });
 
       it('còn đơn hoặc phiếu dở: không mở hộp xác nhận, hiện đúng lý do, không POST', async () => {

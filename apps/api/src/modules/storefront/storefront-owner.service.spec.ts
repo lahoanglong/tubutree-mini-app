@@ -64,7 +64,7 @@ describe('StorefrontOwnerService.changeOwner', () => {
     const { svc, tx, notify } = setup();
     const r = await svc.changeOwner('admin1', 's1', IN);
     expect(r).toMatchObject({ storefrontId: 's1', owner: { id: 'new' }, previousOwnerUserId: 'old' });
-    expect(tx.storefront.update).toHaveBeenCalledWith({ where: { id: 's1' }, data: { ownerUserId: 'new' } });
+    expect(tx.storefront.update).toHaveBeenCalledWith({ where: { id: 's1' }, data: { ownerUserId: 'new', bankName: null, bankBin: null, bankAccountNo: null, bankAccountName: null } });
     expect(tx.userAdminEvent.create).toHaveBeenCalledTimes(2);
     expect(tx.userAdminEvent.create).toHaveBeenCalledWith({ data: { userId: 'new', kind: 'STOREFRONT_OWNER', fromValue: 'old', toValue: 'new', reason: 's1', actorId: 'admin1' } });
     expect(tx.userAdminEvent.create).toHaveBeenCalledWith({ data: { userId: 'old', kind: 'STOREFRONT_OWNER', fromValue: 'old', toValue: 'new', reason: 's1', actorId: 'admin1' } });
@@ -108,9 +108,10 @@ describe('StorefrontOwnerService.changeOwner', () => {
     expect(tx.storefront.update).not.toHaveBeenCalled();
     expect(notify).not.toHaveBeenCalled();
   });
-  it('lần gán đầu (chưa có chủ) và gian hàng sạch đơn, sạch phiếu: gán được, một dòng sổ, chỉ báo chủ mới', async () => {
+  it('lần gán đầu (chưa có chủ) và gian hàng sạch đơn, sạch phiếu: gán được, một dòng sổ, chỉ báo chủ mới; GIỮ tài khoản ngân hàng admin đã đặt', async () => {
     const { svc, tx, notify } = setup({ store: { ownerUserId: null } });
     await svc.changeOwner('a', 's1', { userId: 'new', expectedOwnerUserId: null });
+    expect(tx.storefront.update).toHaveBeenCalledWith({ where: { id: 's1' }, data: { ownerUserId: 'new' } });
     expect(tx.userAdminEvent.create).toHaveBeenCalledTimes(1);
     expect(notify).toHaveBeenCalledTimes(1);
   });
@@ -157,7 +158,7 @@ describe('StorefrontOwnerService.changeOwner', () => {
     });
   });
 
-  it('không đụng tiền: chỉ ĐỌC đơn, dòng đối soát, phiếu; câu ghi duy nhất là khoá tư vấn và cập nhật ownerUserId', async () => {
+  it('không đụng phiếu, dòng đối soát, đơn: chỉ ĐỌC chúng; câu ghi duy nhất là khoá tư vấn và cập nhật gian hàng (chủ + xoá tài khoản ngân hàng)', async () => {
     const { svc, tx, sql } = setup();
     await svc.changeOwner('a', 's1', IN);
     const writes = sql.filter((t) => /^\s*(UPDATE|INSERT|DELETE)\b/i.test(t));
@@ -165,7 +166,7 @@ describe('StorefrontOwnerService.changeOwner', () => {
     expect(sql.some((t) => t.includes('FROM "orders"'))).toBe(true);
     expect(sql.some((t) => t.includes('FROM "merchant_payouts"'))).toBe(true);
     expect(tx.storefront.update).toHaveBeenCalledTimes(1);
-    expect(tx.storefront.update).toHaveBeenCalledWith({ where: { id: 's1' }, data: { ownerUserId: 'new' } });
+    expect(tx.storefront.update).toHaveBeenCalledWith({ where: { id: 's1' }, data: { ownerUserId: 'new', bankName: null, bankBin: null, bankAccountNo: null, bankAccountName: null } });
   });
 });
 

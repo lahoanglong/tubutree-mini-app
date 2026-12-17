@@ -195,7 +195,10 @@ export class StorefrontOwnerService {
           }
           const other = await tx.storefront.findFirst({ where: { ownerUserId: user.id, id: { not: storefrontId } }, select: { title: true } });
           if (other) throw new ConflictException(`Người này đang là chủ gian hàng "${other.title}". Mỗi người chỉ làm chủ một gian hàng.`);
-          await tx.storefront.update({ where: { id: storefrontId }, data: { ownerUserId: user.id } });
+          // ĐỔI chủ (đã tất toán sạch): xoá tài khoản ngân hàng của gian hàng để doanh thu của người mới không chuyển vào tài khoản của người cũ; người mới
+          // nhập tài khoản của mình ở Cổng người bán, lập phiếu bị chặn tới lúc đó. Lần GÁN ĐẦU (chưa có chủ) giữ nguyên tài khoản admin đã đặt sẵn.
+          const clearBank = store.ownerUserId !== null ? { bankName: null, bankBin: null, bankAccountNo: null, bankAccountName: null } : {};
+          await tx.storefront.update({ where: { id: storefrontId }, data: { ownerUserId: user.id, ...clearBank } });
           const reason = storefrontId;
           await recordUserAdminEvent(tx, { userId: user.id, kind: 'STOREFRONT_OWNER', from: store.ownerUserId, to: user.id, reason, actorId: adminId });
           if (store.ownerUserId) {

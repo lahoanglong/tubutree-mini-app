@@ -367,6 +367,16 @@ describe('MerchantFulfilmentService — phiếu đối soát', () => {
     await expect(svc.createPayout('admin-1', 'sf-a')).rejects.toThrow(ConflictException);
   });
 
+  it('lập phiếu chuyển tiền cho gian hàng khi chưa có tài khoản ngân hàng (vừa đổi chủ xoá tài khoản): 400, không tạo phiếu', async () => {
+    for (const bank of [{}, { bankName: 'VCB', bankAccountNo: null, bankAccountName: 'A' }, { bankName: 'VCB', bankAccountNo: '  ', bankAccountName: 'A' }]) {
+      const { svc, prisma } = build();
+      prisma.storefront.findUnique.mockResolvedValue({ ...STORE, bankName: null, bankAccountNo: null, bankAccountName: null, ...bank });
+      prisma.order.findMany.mockResolvedValueOnce([delivered]).mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+      await expect(svc.createPayout('admin-1', 'sf-a')).rejects.toThrow(/chưa có tài khoản ngân hàng nhận tiền/);
+      expect(prisma.merchantPayout.create).not.toHaveBeenCalled();
+    }
+  });
+
   describe('thông báo lập phiếu (R4-PARTNER-5)', () => {
     function created(amount: number, lines: { orderId: string }[]) {
       const b = build();
