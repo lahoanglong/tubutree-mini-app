@@ -1,5 +1,5 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { Controller, Get, NotFoundException, Param, Post } from '@nestjs/common';
+import { ConflictException, Controller, Get, NotFoundException, Param, Post } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { CHODELI_PARTNER_ORDER_QUEUE } from './chodeli-partner-order.queue';
@@ -41,7 +41,10 @@ export class ChodeliPartnerOrderAdminController {
     let job = valid ? await this.queue.getJob(`cancel-${code}`) : null;
     if (valid && (!job || (await job.getState()) !== 'failed')) job = await this.queue.getJob(code);
     if (!job || (await job.getState()) !== 'failed') throw new NotFoundException({ error: 'not_failed', message: 'not_failed' });
-    await job.retry('failed');
+    // Job vừa được bộ quét chạy lại giữa lúc kiểm và lúc thử: báo 409 thay vì 500.
+    await job.retry('failed').catch(() => {
+      throw new ConflictException({ error: 'not_failed', message: 'not_failed' });
+    });
     return { ok: true };
   }
 }

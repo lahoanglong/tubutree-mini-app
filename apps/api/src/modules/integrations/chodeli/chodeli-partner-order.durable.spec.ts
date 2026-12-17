@@ -54,11 +54,11 @@ function world(opts: { status?: string; rows?: Parameters<typeof fakePushStore>[
   });
   const env = () => readChodeliPartnerOrderEnv(ON);
   const sender = new ChodeliPartnerOrderSender(prisma as never, env, doFetch as never);
-  const jobs = new Map<string, { name: string; state: string; failedReason?: string }>();
+  const jobs = new Map<string, { name: string; state: string; failedReason?: string; finishedOn?: number; data?: Record<string, unknown> }>();
   const queue = {
     name: 'chodeli-partner-order',
     add: jest.fn(async (name: string, _data: unknown, o: { jobId: string }) => void jobs.set(o.jobId, { name, state: 'waiting' })),
-    getJob: jest.fn(async (id: string) => (jobs.has(id) ? { failedReason: jobs.get(id)!.failedReason, getState: async () => jobs.get(id)!.state, remove: async () => void jobs.delete(id), retry: async () => void (jobs.get(id)!.state = 'waiting') } : null)),
+    getJob: jest.fn(async (id: string) => (jobs.has(id) ? { failedReason: jobs.get(id)!.failedReason, finishedOn: jobs.get(id)!.finishedOn, data: jobs.get(id)!.data ?? { code: 'TB1' }, updateData: async (d: Record<string, unknown>) => void (jobs.get(id)!.data = d), getState: async () => jobs.get(id)!.state, remove: async () => void jobs.delete(id), retry: async () => void (jobs.get(id)!.state = 'waiting') } : null)),
     getFailed: jest.fn(async () => []),
     getJobs: jest.fn(async () => []),
   };
@@ -307,7 +307,7 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (hợp đồng v1.2)', ()
   it('đơn UNKNOWN quá 30 phút mà job đã hỏng/mất: bộ quét nhặt lại từ DB, chạy lại job huỷ (bỏ qua hạn), báo Admin', async () => {
     const old = new Date(NOW.getTime() - 40 * 60_000);
     const w = world({ status: 'CANCELLED', rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', cancelRequestedAt: old, updatedAt: old }] });
-    w.jobs.set('cancel-TB1', { name: 'cancel', state: 'failed', failedReason: 'chodeli_http_503' });
+    w.jobs.set('cancel-TB1', { name: 'cancel', state: 'failed', failedReason: 'chodeli_http_503', finishedOn: old.getTime() });
     await w.sweeper.sweep(NOW);
     expect(w.jobs.get('cancel-TB1')!.state).toBe('waiting');
     expect(w.alerts.alert).toHaveBeenCalledWith('TB1', 'stuck', expect.stringContaining('chưa rõ'));
@@ -390,5 +390,28 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (hợp đồng v1.2)', ()
     const many = world({ rows: [...rows, { orderCode: 'TB1', pushState: 'UNKNOWN', updatedAt: new Date(old.getTime() + 1000) }] });
     await many.sweeper.sweep(NOW);
     expect(many.alerts.alert).toHaveBeenCalledWith('TB1', 'stuck', expect.stringContaining('cần kiểm ERP'));
+  });
+
+  it('job huỷ hỏng lỗi tạm vừa mới hỏng thì nghỉ (không chạy lại); đã nghỉ đủ thì chạy lại và đánh dấu alerted giữ nguyên retryUntil', async () => {
+    const old = new Date(NOW.getTime() - 40 * 60_000);
+    const w = world({ status: 'CANCELLED', rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', cancelRequestedAt: old, updatedAt: old }] });
+    w.jobs.set('cancel-TB1', { name: 'cancel', state: 'failed', failedReason: 'chodeli_http_503', finishedOn: NOW.getTime() - 60_000, data: { code: 'TB1', retryUntil: '2026-12-30T00:00:00.000Z' } });
+    await w.sweeper.sweep(NOW);
+    expect(w.jobs.get('cancel-TB1')!.state).toBe('failed');
+    expect(w.alerts.alert).toHaveBeenCalledWith('TB1', 'stuck', expect.stringContaining('đang nghỉ'));
+    const w2 = world({ status: 'CANCELLED', rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', cancelRequestedAt: old, updatedAt: old }] });
+    w2.jobs.set('cancel-TB1', { name: 'cancel', state: 'failed', failedReason: 'chodeli_http_503', finishedOn: NOW.getTime() - 20 * 60_000, data: { code: 'TB1', retryUntil: '2026-12-30T00:00:00.000Z' } });
+    await w2.sweeper.sweep(NOW);
+    expect(w2.jobs.get('cancel-TB1')!.state).toBe('waiting');
+    expect(w2.jobs.get('cancel-TB1')!.data).toEqual({ code: 'TB1', retryUntil: '2026-12-30T00:00:00.000Z', alerted: true });
+  });
+
+  it('job huỷ hỏng dứt khoát mà DB chưa ghi kết quả: ghi bù rejected, không báo "đã xếp lại", lần quét sau không nhặt nữa', async () => {
+    const old = new Date(NOW.getTime() - 40 * 60_000);
+    const w = world({ status: 'CANCELLED', rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', cancelRequestedAt: old, updatedAt: old }] });
+    w.jobs.set('cancel-TB1', { name: 'cancel', state: 'failed', failedReason: 'chodeli_http_409_too_late', finishedOn: old.getTime() });
+    await w.sweeper.sweep(NOW);
+    expect(w.push.rows.get('TB1')).toMatchObject({ cancelResult: 'rejected' });
+    expect(w.alerts.alert).not.toHaveBeenCalledWith('TB1', 'stuck', expect.stringContaining('xếp lại'));
   });
 });
