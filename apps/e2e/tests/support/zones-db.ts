@@ -63,21 +63,21 @@ export async function seedZonesOn(): Promise<boolean> {
 
 /**
  * Danh mục cỡ thật cho kiểm /thuc-pham và /hoa-tuoi: thẻ đúng như bộ đồng bộ đầy đủ gắn trên PROD (thẻ danh mục nguồn, KHÔNG có `dip-*`/`nhom-*`).
- * Thực phẩm: 20 veggie + 10 fruit + 15 fresh-meat + 10 seafood + 5 egg + 30 gia-vi + 20 bun-pho + 10 do-uong + 100 không nhóm (gốc nguồn `others`) = 220.
- * Hoa: bo-hoa 60 (giá 300k–1,2tr) + ke-hoa-chuc-mung 15 + ke-hoa-chia-buon 5 + hoa-su-kien 5 + gio-hoa 15 + 20 nước hoa/nến ngoài dịp = 120.
+ * Thực phẩm: 20 veggie + 10 fruit + 15 fresh-meat + 10 seafood + 5 egg + 30 gia-vi + 20 bun-pho + 10 do-uong + 673 không nhóm (gốc nguồn `others`) = 793 (đúng số món khu Thực phẩm trên PROD).
+ * Hoa: bo-hoa 577 (giá 300k–890k, lặp mỗi 60 món) + ke-hoa-chuc-mung 15 + ke-hoa-chia-buon 5 + hoa-su-kien 5 + gio-hoa 15 + 20 nước hoa/nến ngoài dịp = 637 (đúng số mẫu khu Hoa trên PROD).
  */
-export const BULK_FOOD_TOTAL = 220;
+export const BULK_FOOD_TOTAL = 793;
 /** Nhóm con khu Thực phẩm đoán từ tên món (r72): tên hạt giống mang từ khoá thật của từng nhóm. */
 export const BULK_FOOD_RAU_CU = 20;
 export const BULK_FOOD_THIT_TUOI = 15;
-export const BULK_FLOWER_TOTAL = 120;
+export const BULK_FLOWER_TOTAL = 637;
 export const BULK_FLOWER_CHIA_BUON = 5;
 async function seedBulk(prisma: any, foodSfId: string, flowerSfId: string): Promise<void> {
-  const groups: [string, number][] = [['veggie', 20], ['fruit', 10], ['fresh-meat', 15], ['seafood', 10], ['egg', 5], ['gia-vi-nuoc-cham-xot', 30], ['bun-pho-mi-o-kho', 20], ['bia-tra-ca-phe-o-uong', 10], ['others', 100]];
-  const flowers: [string, number, number][] = [['bo-hoa', 60, 300_000], ['ke-hoa-chuc-mung', 15, 650_000], ['ke-hoa-chia-buon', 5, 900_000], ['hoa-su-kien', 5, 1_500_000], ['gio-hoa', 15, 450_000], ['nuoc-hoa', 20, 2_000_000]];
+  const groups: [string, number][] = [['veggie', 20], ['fruit', 10], ['fresh-meat', 15], ['seafood', 10], ['egg', 5], ['gia-vi-nuoc-cham-xot', 30], ['bun-pho-mi-o-kho', 20], ['bia-tra-ca-phe-o-uong', 10], ['others', 673]];
+  const flowers: [string, number, number][] = [['bo-hoa', 577, 300_000], ['ke-hoa-chuc-mung', 15, 650_000], ['ke-hoa-chia-buon', 5, 900_000], ['hoa-su-kien', 5, 1_500_000], ['gio-hoa', 15, 450_000], ['nuoc-hoa', 20, 2_000_000]];
   const rows: { zone: 'food' | 'flower'; sf: string; tag: string; i: number; price: number }[] = [];
   for (const [tag, n] of groups) for (let i = 0; i < n; i++) rows.push({ zone: 'food', sf: foodSfId, tag, i, price: 20_000 + i * 1_000 });
-  for (const [tag, n, base] of flowers) for (let i = 0; i < n; i++) rows.push({ zone: 'flower', sf: flowerSfId, tag, i, price: base + i * 10_000 });
+  for (const [tag, n, base] of flowers) for (let i = 0; i < n; i++) rows.push({ zone: 'flower', sf: flowerSfId, tag, i, price: base + (i % 60) * 10_000 });
   for (const r of rows) {
     const sku = r.zone === 'food' ? `CDL-BULK-${r.tag}-${r.i}` : `LVEB-bulk-${r.tag}-${r.i}`;
     const slug = r.zone === 'food' ? `cdl-bulk-${r.tag}-${r.i}` : `lveb-bulk-${r.tag}-${r.i}`;

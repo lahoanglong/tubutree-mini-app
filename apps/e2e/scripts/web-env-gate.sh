@@ -44,5 +44,11 @@ E2E_API_PORT=$FA E2E_WEB_PORT=$FW E2E_MINIAPP_PORT=$FM \
     tests/review-feedback-api.web.spec.ts tests/review-upload-signed.web.spec.ts tests/review-video-submit.web.spec.ts tests/meta-pixel-events.web.spec.ts \
     tests/web-guest-checkout.web.spec.ts tests/pre-submit-order-code.web.spec.ts "${PROJECTS[@]}" --workers=1 --retries=0 --reporter=line,json || RC=1
 
-echo "web-env-gate: báo cáo ở $OUT (fixture.json, mss.json, flags.json), rc=$RC"
+# Soát khu Thực phẩm (793 món) + Hoa (637 mẫu) cỡ thật trên DB tạm có danh mục đúng số PROD; spec này bị ẩn khỏi lượt web thường (playwright.config.ts) nên phải chạy ở đây.
+BA=$(free_port 3221); BW=$(free_port $((BA + 1)) "$BA"); BM=$(free_port $((BW + 1)) "$BA" "$BW")
+E2E_API_PORT=$BA E2E_WEB_PORT=$BW E2E_MINIAPP_PORT=$BM E2E_ZONES_ON=1 E2E_ZONES_BULK=1 \
+  PLAYWRIGHT_JSON_OUTPUT_NAME="$OUT/bulk.json" \
+  bash "$E2E_DIR/scripts/web-gate.sh" tests/zones-live-audit.web.spec.ts "${PROJECTS[@]}" --workers=1 --retries=0 --reporter=line,json || RC=1
+
+echo "web-env-gate: báo cáo ở $OUT (fixture.json, mss.json, flags.json, bulk.json), rc=$RC"
 exit $RC
