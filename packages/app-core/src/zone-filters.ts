@@ -7,6 +7,17 @@ import { FLOWER_OCCASIONS, type FlowerOccasionKey } from './flower-zone';
 export type SearchParamsLike = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
 
+/**
+ * Thẻ thật trên hàng đã nhập: bộ đồng bộ đầy đủ chỉ gắn thẻ theo bộ sưu tập nguồn (`bo-hoa`, `ke-hoa-chia-buon`…), không gắn `dip-*`.
+ * Mỗi dịp lọc theo thẻ `dip-*` (importer) HOẶC các bộ sưu tập nguồn tương ứng (cùng bảng `OCCASION_BY_COLLECTION` của importer).
+ */
+const FLOWER_OCCASION_SOURCE_TAGS: Record<FlowerOccasionKey, readonly string[]> = {
+  'sinh-nhat': ['bo-hoa', 'hoa-hong-ecuador', 'set-hoa-qua'],
+  'khai-truong': ['ke-hoa-chuc-mung', 'hoa-su-kien'],
+  tet: [],
+  'chia-buon': ['ke-hoa-chia-buon'],
+};
+
 export interface PriceBand {
   key: string;
   label: string;
@@ -22,14 +33,13 @@ export const FLOWER_PRICE_BANDS: readonly PriceBand[] = [
 ];
 
 /**
- * Nhóm thực phẩm. Lọc theo thẻ sản phẩm `nhom-<key>` (cùng cách khu hoa lọc theo thẻ dịp tặng); sản phẩm Chợ Deli phải được gắn thẻ này
- * thì mới lọc được. Chưa gắn thì nhóm trả rỗng và trang hiện câu "chưa có món".
+ * Nhóm thực phẩm. Lọc theo thẻ danh mục nguồn Chợ Deli đã gắn khi đồng bộ (`veggie`, `fresh-meat`…); mỗi nhóm là "hoặc" của các thẻ.
  */
 export const FOOD_GROUPS = [
-  { key: 'rau-cu', label: 'Rau củ', tag: 'nhom-rau-cu' },
-  { key: 'thit-ca', label: 'Thịt cá', tag: 'nhom-thit-ca' },
-  { key: 'do-kho', label: 'Đồ khô', tag: 'nhom-do-kho' },
-  { key: 'bua-an-gia-dinh', label: 'Bữa ăn gia đình', tag: 'nhom-bua-an-gia-dinh' },
+  { key: 'rau-cu', label: 'Rau củ quả', tags: ['veggie', 'fruit'] },
+  { key: 'thit-ca', label: 'Thịt, cá, trứng', tags: ['fresh-meat', 'seafood', 'egg'] },
+  { key: 'do-kho', label: 'Đồ khô, gia vị', tags: ['bun-pho-mi-o-kho', 'gia-vi-nuoc-cham-xot', 'dau-an-mo', 'o-hop-bo-sua-che-bien'] },
+  { key: 'do-uong', label: 'Đồ uống', tags: ['bia-tra-ca-phe-o-uong'] },
 ] as const;
 export type FoodGroupKey = (typeof FOOD_GROUPS)[number]['key'];
 
@@ -54,11 +64,11 @@ export function parseFoodFilter(sp: SearchParamsLike | undefined): FoodFilter {
   return { group: FOOD_GROUPS.find((g) => g.key === nhom)?.key ?? null };
 }
 
-/** Tham số `/products` thêm vào khi có bộ lọc; không lọc gì thì {} (cuộc gọi y như trước). */
+/** Tham số `/products` thêm vào khi có bộ lọc; không lọc gì thì {} (cuộc gọi y như trước). Thẻ đi qua `tags` (hoặc), không qua ô tìm chữ. */
 export function flowerFilterQuery(f: FlowerFilter): Record<string, string | number> {
   const q: Record<string, string | number> = {};
   const occ = FLOWER_OCCASIONS.find((o) => o.key === f.occasion);
-  if (occ) q.q = occ.tag;
+  if (occ) q.tags = [occ.tag, ...FLOWER_OCCASION_SOURCE_TAGS[occ.key]].join(',');
   const band = FLOWER_PRICE_BANDS.find((b) => b.key === f.band);
   if (band?.minPrice !== undefined) q.minPrice = band.minPrice;
   if (band?.maxPrice !== undefined) q.maxPrice = band.maxPrice;
@@ -66,7 +76,7 @@ export function flowerFilterQuery(f: FlowerFilter): Record<string, string | numb
 }
 export function foodFilterQuery(f: FoodFilter): Record<string, string | number> {
   const g = FOOD_GROUPS.find((x) => x.key === f.group);
-  return g ? { q: g.tag } : {};
+  return g ? { tags: g.tags.join(',') } : {};
 }
 
 const href = (base: string, params: Record<string, string | null | undefined>): string => {

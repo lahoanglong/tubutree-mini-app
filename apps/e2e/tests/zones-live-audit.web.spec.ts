@@ -1,0 +1,160 @@
+import { test, expect, type Page } from '@playwright/test';
+import { BULK_FLOWER_CHIA_BUON, BULK_FOOD_VEG_FRUIT } from './support/zones-db';
+
+/**
+ * Kiểm chứng khu Thực phẩm + Hoa sau khi mở công khai (DB tạm cỡ thật: web-gate.sh với E2E_ZONES_ON=1 E2E_ZONES_BULK=1; thẻ đúng như hàng đã đồng bộ lên PROD).
+ * Trang web thật qua trình duyệt: ảnh tải được, lọc danh mục/dịp/giá ra đúng số món, phân trang, không tràn ngang, ô bấm đủ lớn, mọi thẻ dẫn tới trang món.
+ */
+const API = `http://localhost:${process.env.E2E_API_PORT}/api`;
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+
+async function total(request: import('@playwright/test').APIRequestContext, qs: string): Promise<number> {
+  const res = await request.get(`${API}/products?limit=1&${qs}`);
+  expect(res.status(), qs).toBe(200);
+  return (await res.json()).meta.total as number;
+}
+
+async function stubImages(page: Page) {
+  await page.route('https://images.e2e-zones.test/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
+}
+
+/** Đợi mọi ảnh trong vùng đã quyết xong (tải được hoặc lỗi) rồi trả ảnh hỏng. Cuộn hết trang để ảnh lazy được tải. */
+async function brokenImages(page: Page, scope: string): Promise<string[]> {
+  await page.evaluate(async () => {
+    for (let y = 0; y < document.body.scrollHeight; y += 600) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 40)); }
+    window.scrollTo(0, 0);
+  });
+  await expect.poll(() => page.evaluate((sel) => [...document.querySelectorAll<HTMLImageElement>(`${sel} img`)].every((i) => i.complete), scope), { timeout: 15_000 }).toBe(true);
+  return page.evaluate((sel) => [...document.querySelectorAll<HTMLImageElement>(`${sel} img`)].filter((i) => i.naturalWidth === 0).map((i) => i.currentSrc || i.src), scope);
+}
+
+const noHScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+
+test.describe('khu Thực phẩm /thuc-pham (cỡ thật)', () => {
+  test.beforeEach(async ({ page }) => stubImages(page));
+
+  test('trang 1: 48 thẻ, ảnh tải đủ, không tràn ngang, có phân trang và nhãn Chợ Deli', async ({ page }, info) => {
+    const res = await page.goto('/thuc-pham');
+    expect(res?.status()).toBe(200);
+    const cards = page.locator('[data-zone-market] > li');
+    await expect(cards).toHaveCount(48);
+    expect(await brokenImages(page, '[data-zone-market]')).toEqual([]);
+    expect(await noHScroll(page)).toBe(true);
+    await expect(page.locator('[data-partner-badge]').first()).toContainText('Chợ Deli');
+    await expect(page.locator('[data-zone-pager]')).toContainText(/Trang 1\/\d+/);
+    await expect(page.locator('body')).toContainText('TP.HCM');
+    await page.screenshot({ path: info.outputPath('thuc-pham-p1.png'), fullPage: false });
+  });
+
+  test('phân trang: trang sau có món khác, trang quá số kẹp về trang cuối, ?trang lạ về trang 1', async ({ page }) => {
+    await page.goto('/thuc-pham');
+    const first = await page.locator('[data-zone-market] a[href^="/san-pham/"]').first().getAttribute('href');
+    await page.locator('[data-zone-pager] a[rel=next]').click();
+    await expect(page).toHaveURL(/trang=2/);
+    expect(await page.locator('[data-zone-market] a[href^="/san-pham/"]').first().getAttribute('href')).not.toBe(first);
+    await page.goto('/thuc-pham?trang=9999');
+    const m = (await page.locator('[data-zone-pager]').textContent())!.match(/Trang (\d+)\/(\d+)/)!;
+    expect(m[1]).toBe(m[2]);
+    await page.goto('/thuc-pham?trang=abc');
+    await expect(page.locator('[data-zone-pager]')).toContainText(/Trang 1\//);
+  });
+
+  test('lọc nhóm: chip đổi URL, số món khớp API theo thẻ, ảnh tải, bỏ lọc quay về danh sách đủ', async ({ page, request }, info) => {
+    await page.goto('/thuc-pham');
+    const chips = page.locator('[data-testid=food-filters] a');
+    expect(await chips.count()).toBeGreaterThanOrEqual(4);
+    for (const box of await chips.all()) expect((await box.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+    await page.getByRole('link', { name: 'Rau củ quả' }).click();
+    await expect(page).toHaveURL(/nhom=rau-cu/);
+    const expected = await total(request, 'storefront=cho-deli&inStock=true&tags=veggie,fruit');
+    expect(expected).toBe(BULK_FOOD_VEG_FRUIT);
+    await expect(page.locator('[data-zone-market] > li')).toHaveCount(Math.min(48, expected));
+    expect(await brokenImages(page, '[data-zone-market]')).toEqual([]);
+    await expect(page.locator('[data-testid=food-filters] a[aria-current=true]')).toHaveText('Rau củ quả');
+    expect(await page.locator('head meta[name=robots]').getAttribute('content')).toContain('noindex');
+    await page.screenshot({ path: info.outputPath('thuc-pham-loc-rau-cu.png') });
+    await page.getByRole('link', { name: 'Thịt, cá, trứng' }).click();
+    await expect(page).toHaveURL(/nhom=thit-ca/);
+    await expect(page.locator('[data-zone-market] > li')).toHaveCount(30);
+    await page.getByRole('link', { name: 'Bỏ lọc' }).click();
+    await expect(page).toHaveURL(/\/thuc-pham$/);
+    await expect(page.locator('[data-zone-market] > li')).toHaveCount(48);
+  });
+
+  test('nhóm lạ trong URL bị bỏ (không lọc, không lỗi)', async ({ page }) => {
+    const res = await page.goto('/thuc-pham?nhom=<script>');
+    expect(res?.status()).toBe(200);
+    await expect(page.locator('[data-zone-market] > li')).toHaveCount(48);
+  });
+
+  test('mỗi thẻ dẫn tới trang món mở được và có nút mua', async ({ page }) => {
+    await page.goto('/thuc-pham');
+    const href = await page.locator('[data-zone-market] a[href^="/san-pham/"]').nth(3).getAttribute('href');
+    const res = await page.goto(href!);
+    expect(res?.status()).toBe(200);
+    await expect(page.getByRole('button', { name: /giỏ|mua/i }).first()).toBeVisible();
+  });
+});
+
+test.describe('khu Hoa /hoa-tuoi (cỡ thật)', () => {
+  test.beforeEach(async ({ page }) => stubImages(page));
+
+  test('trang 1: 24 thẻ, tổng khớp API, ảnh tải đủ, không tràn ngang, có phân trang', async ({ page, request }, info) => {
+    const res = await page.goto('/hoa-tuoi');
+    expect(res?.status()).toBe(200);
+    const all = await total(request, 'storefront=la-vie-est-belle');
+    await expect(page.locator('.fz-grid > li')).toHaveCount(24);
+    await expect(page.locator('.fz-section-head')).toContainText(`${all} thiết kế`);
+    expect(await brokenImages(page, '.fz-grid')).toEqual([]);
+    expect(await noHScroll(page)).toBe(true);
+    await expect(page.locator('[data-zone-pager]')).toContainText(`Trang 1/${Math.ceil(all / 24)}`);
+    await page.screenshot({ path: info.outputPath('hoa-tuoi-p1.png') });
+  });
+
+  test('phân trang: trang 2 có hoa khác; trang quá số kẹp về cuối', async ({ page }) => {
+    await page.goto('/hoa-tuoi');
+    const first = await page.locator('.fz-grid a').first().getAttribute('href');
+    await page.locator('[data-zone-pager] a[rel=next]').click();
+    await expect(page).toHaveURL(/trang=2/);
+    expect(await page.locator('.fz-grid a').first().getAttribute('href')).not.toBe(first);
+    await page.goto('/hoa-tuoi?trang=9999');
+    const m = (await page.locator('[data-zone-pager]').textContent())!.match(/Trang (\d+)\/(\d+)/)!;
+    expect(m[1]).toBe(m[2]);
+  });
+
+  test('lọc dịp: chọn Sinh nhật / Khai trương / Chia buồn ra món (thẻ bộ sưu tập nguồn), Tết trống có lời rõ', async ({ page, request }) => {
+    await page.goto('/hoa-tuoi');
+    await page.getByRole('link', { name: 'Chia buồn' }).click();
+    await expect(page).toHaveURL(/dip=chia-buon/);
+    await expect(page.locator('.fz-grid > li')).toHaveCount(BULK_FLOWER_CHIA_BUON);
+    expect(await brokenImages(page, '.fz-grid')).toEqual([]);
+    expect(await page.locator('head meta[name=robots]').getAttribute('content')).toContain('noindex');
+    const sn = await total(request, 'storefront=la-vie-est-belle&tags=dip-sinh-nhat,bo-hoa,hoa-hong-ecuador,set-hoa-qua');
+    expect(sn).toBeGreaterThan(0);
+    await page.goto('/hoa-tuoi?dip=sinh-nhat');
+    await expect(page.locator('.fz-grid > li')).toHaveCount(Math.min(24, sn));
+    await page.goto('/hoa-tuoi?dip=khai-truong');
+    await expect(page.locator('.fz-grid > li').first()).toBeVisible();
+    await page.goto('/hoa-tuoi?dip=tet');
+    await expect(page.locator('.fz-empty')).toContainText('Chưa có mẫu');
+    await expect(page.locator('[data-testid=flower-filters]')).toBeVisible();
+  });
+
+  test('lọc tầm giá: mọi thẻ trong dải; kết hợp dịp + giá; bỏ lọc', async ({ page }) => {
+    await page.goto('/hoa-tuoi?gia=duoi-500k');
+    const prices = (await page.locator('.fz-grid .fz-price').allTextContents()).map((t) => Number(t.replace(/\D/g, '')));
+    expect(prices.length).toBeGreaterThan(0);
+    for (const p of prices) expect(p).toBeLessThan(500_000);
+    await page.goto('/hoa-tuoi?dip=sinh-nhat&gia=tren-1tr');
+    for (const t of await page.locator('.fz-grid .fz-price').allTextContents()) expect(Number(t.replace(/\D/g, ''))).toBeGreaterThan(1_000_000);
+    await page.getByRole('link', { name: 'Bỏ lọc' }).click();
+    await expect(page).toHaveURL(/\/hoa-tuoi$/);
+  });
+
+  test('ô lọc và nút phân trang đủ lớn để chạm; thẻ dẫn tới trang món mở được', async ({ page }) => {
+    await page.goto('/hoa-tuoi');
+    for (const chip of await page.locator('.fz-filter-chip').all()) expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+    const href = await page.locator('.fz-grid a').nth(2).getAttribute('href');
+    expect((await page.goto(href!))?.status()).toBe(200);
+  });
+});

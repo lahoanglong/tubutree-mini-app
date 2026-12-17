@@ -1,65 +1,64 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { fetchProducts } from '@tubutree/app-core/api/catalog';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
+import { foodFilterHref, foodFilterLabel, foodFilterQuery, isFiltered, parseFoodFilter, type FoodFilter, type SearchParamsLike } from '@tubutree/app-core/zone-filters';
+import { createServerHttp } from '@/lib/core-http-server';
+import { API_MAX_PAGE, FOOD_PAGE_SIZE, parsePage } from '@/lib/zone-paging';
+import { FoodFilterBar } from '@/components/food-zone/food-filter-bar';
 import { FoodZoneView } from '@/components/food-zone/food-zone-view';
-import { getFoodZonePage, getStorefront, type StorefrontItem } from '@/lib/api';
+import { getFoodZonePage, type StorefrontItem } from '@/lib/api';
 
 export const revalidate = 300;
 
-/** Khu có hàng trăm món: mỗi trang chỉ dựng 48 thẻ (HTML, DOM và ảnh tải đầu nhỏ lại, LCP nhanh hơn); các món còn lại ở `?trang=N`. */
-export const FOOD_PAGE_SIZE = 48;
+type Props = { searchParams?: Promise<SearchParamsLike> };
 
-type Props = { searchParams?: Promise<{ trang?: string | string[] }> };
-
-/** `?trang=` lạ (chữ, âm, 0, mảng) về trang 1; trang vượt số trang có thật được kẹp ở nơi gọi. */
-export function parsePage(raw: string | string[] | undefined): number {
-  const n = Number(Array.isArray(raw) ? raw[0] : raw);
-  return Number.isInteger(n) && n >= 1 ? n : 1;
-}
-
-const pageHref = (n: number) => (n <= 1 ? '/thuc-pham' : `/thuc-pham?trang=${n}`);
+const pageHref = (n: number, filter: FoodFilter) => {
+  const base = foodFilterHref('/thuc-pham', filter);
+  return n <= 1 ? base : `${base}${base.includes('?') ? '&' : '?'}trang=${n}`;
+};
 
 /** Trang chỉ có khi cờ zones.food_enabled bật: cờ tắt thì không title, không index (trang 404). */
-export async function generateMetadata({ searchParams }: Props = {}): Promise<Metadata> {
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   if (!(await getFoodZonePage())) return { robots: { index: false, follow: false } };
-  const page = parsePage((await searchParams)?.trang);
-  return { title: fillWebCopy('foodZone.metaTitle'), description: fillWebCopy('foodZone.metaDescription'), alternates: { canonical: pageHref(page) } };
+  const sp = await searchParams;
+  const filter = parseFoodFilter(sp);
+  const page = parsePage(sp?.trang);
+  if (isFiltered(filter)) return { title: `${fillWebCopy('foodZone.metaTitle')}: ${foodFilterLabel(filter)}`, description: fillWebCopy('foodZone.metaDescription'), alternates: { canonical: '/thuc-pham' }, robots: { index: false, follow: true } };
+  return { title: fillWebCopy('foodZone.metaTitle'), description: fillWebCopy('foodZone.metaDescription'), alternates: { canonical: pageHref(page, filter) } };
 }
 
 type Product = StorefrontItem['product'];
 
-/** Mọi món của các bộ sưu tập, mỗi sản phẩm một lần (món nằm ở hai bộ sưu tập vẫn một thẻ). */
-function uniqueProducts(collections: { items: StorefrontItem[] }[]): Product[] {
-  const seen = new Set<string>();
-  const out: Product[] = [];
-  for (const c of collections) {
-    for (const it of c.items) {
-      if (it.product.inStock === false || seen.has(it.product.id)) continue;
-      seen.add(it.product.id);
-      out.push(it.product);
-    }
-  }
-  return out;
+/**
+ * Một trang món của gian hàng khu, lọc nhóm nếu có: API lọc theo thẻ, còn hàng, phân trang (không kéo cả gian hàng 800 món về, không phụ thuộc bộ sưu tập).
+ * Trang vượt số trang thật được kẹp về trang cuối.
+ */
+async function pageOf(slug: string, filter: FoodFilter, wanted: number): Promise<{ products: Product[]; page: number; pages: number }> {
+  const http = createServerHttp({ revalidate });
+  const get = (page: number) => fetchProducts(http, { storefront: slug, limit: FOOD_PAGE_SIZE, page, inStock: 'true', ...foodFilterQuery(filter) }).catch(() => undefined);
+  let res = await get(wanted);
+  const pages = Math.max(1, Math.ceil((res?.meta?.total ?? 0) / FOOD_PAGE_SIZE));
+  const page = Math.min(wanted, pages);
+  if (page !== wanted) res = await get(page);
+  return { products: (res?.data ?? []) as unknown as Product[], page, pages };
 }
 
-export default async function FoodZonePage({ searchParams }: Props = {}) {
+export default async function FoodZonePage({ searchParams }: Props) {
   const zone = await getFoodZonePage();
   if (!zone) notFound();
-  const sf = await getStorefront(zone.slug);
-  if (!sf) notFound();
-  const all = uniqueProducts(sf.collections ?? []);
-  const pages = Math.max(1, Math.ceil(all.length / FOOD_PAGE_SIZE));
-  const page = Math.min(parsePage((await searchParams)?.trang), pages);
-  const products = all.slice((page - 1) * FOOD_PAGE_SIZE, page * FOOD_PAGE_SIZE);
+  const sp = await searchParams;
+  const filter = parseFoodFilter(sp);
+  const { products, page, pages } = await pageOf(zone.slug, filter, Math.min(parsePage(sp?.trang), API_MAX_PAGE));
   return (
     <main>
-      <FoodZoneView zone={zone} products={products} now={new Date()} />
+      <FoodZoneView zone={zone} products={products} now={new Date()} filterBar={<FoodFilterBar base="/thuc-pham" filter={filter} />} emptyText={isFiltered(filter) ? fillWebCopy('foodZone.emptyFiltered') : undefined} />
       {pages > 1 && (
         <nav aria-label="Phân trang" data-zone-pager="" className="flex items-center justify-center gap-4 bg-[var(--fm-cream)] pb-8 text-sm font-semibold text-[var(--fm-leaf)]">
-          {page > 1 ? <Link href={pageHref(page - 1)} rel="prev">← Trang trước</Link> : <span aria-hidden className="opacity-40">← Trang trước</span>}
+          {page > 1 ? <Link href={pageHref(page - 1, filter)} rel="prev">← Trang trước</Link> : <span aria-hidden className="opacity-40">← Trang trước</span>}
           <span>Trang {page}/{pages}</span>
-          {page < pages ? <Link href={pageHref(page + 1)} rel="next">Trang sau →</Link> : <span aria-hidden className="opacity-40">Trang sau →</span>}
+          {page < pages ? <Link href={pageHref(page + 1, filter)} rel="next">Trang sau →</Link> : <span aria-hidden className="opacity-40">Trang sau →</span>}
         </nav>
       )}
     </main>

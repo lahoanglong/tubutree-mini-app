@@ -67,6 +67,7 @@ export const WEB_ONLY_COPY: Record<string, string> = {
   'foodZone.metaTitle': 'Thực phẩm Chợ Deli',
   'foodZone.metaDescription': 'Rau củ, thịt cá cho bữa cơm nhà. Đặt và thanh toán trên Tubu Tree, Chợ Deli giao hàng.',
   'foodZone.empty': 'Món mới đang về, bạn quay lại sau nhé.',
+  'foodZone.emptyFiltered': 'Nhóm này chưa có món. Bạn thử nhóm khác nhé.',
   'foodCheckout.separate': 'Thực phẩm do Chợ Deli giao riêng, tách khỏi đồ gia dụng. Mỗi nơi giao có phí và giờ nhận riêng.',
   'foodCheckout.cold': 'Nhận hàng xong, cho món cần lạnh vào tủ mát hoặc tủ đông sớm.',
 };
@@ -140,6 +141,7 @@ export const WEB_ONLY_COPY_MAX: Record<string, number | null> = {
   'foodZone.metaTitle': 20,
   'foodZone.metaDescription': null,
   'foodZone.empty': 40,
+  'foodZone.emptyFiltered': 50,
   'foodCheckout.separate': null,
   'foodCheckout.cold': null,
 };

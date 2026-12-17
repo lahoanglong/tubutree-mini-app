@@ -348,7 +348,7 @@ export class CatalogService {
    * `category:<slug>` khi lọc danh mục), và `best_seller_30d` (`best_sellers`, cả khi đã đủ số bán). Bộ lọc giá và còn hàng vẫn áp lên món ghim ở bước ghép.
    */
   private async merchPlan(query: ProductQuery): Promise<MerchPlan | null> {
-    if (query.q?.trim() || query.slugs !== undefined || query.brand || query.segment || query.minRating != null) return null;
+    if (query.q?.trim() || query.tags || query.slugs !== undefined || query.brand || query.segment || query.minRating != null) return null;
     if (query.sort !== undefined && query.sort !== 'best_seller_30d') return null;
     if (!(await this.merch.enabled())) return null;
     if (query.sort === 'best_seller_30d') {
@@ -755,6 +755,7 @@ export class CatalogService {
       else where.categoryIds = match;
     }
     if (segment) where.forSegment = { has: segment };
+    if (query.tags) and.push({ tags: { hasSome: query.tags.split(',') } });
     const text = await this.textWhere(query.q, Boolean(relevance) && !query.sort, (query.page ?? 1) > 1);
     if (text) and.push(text.where);
     if (text?.ids) relevance?.push(text.ids);
