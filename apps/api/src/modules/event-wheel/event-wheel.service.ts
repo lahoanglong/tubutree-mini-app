@@ -46,6 +46,7 @@ import {
   wheelResultLine,
 } from './event-wheel-view';
 import { MISSION_REVOKED, qualifiedOrderWhere } from './event-wheel-tickets';
+import { capPointsPool } from './event-wheel-budget';
 import { expireLapsedGiftClaims } from './event-wheel-gift';
 
 type Tx = Prisma.TransactionClient;
@@ -455,6 +456,7 @@ export class EventWheelService {
       }
       pool = await this.withinGiftStock(tx, pool);
       await expireLapsedGiftClaims(tx, event.id);
+      pool = await capPointsPool(tx, (k) => lockKey(tx, k), event, userId, pool);
       const prize = await this.reservePrize(tx, pool);
       if (!prize) throw new ConflictException(M.soldOut);
       await tx.seasonalEventTicketLedger.create({
@@ -488,7 +490,7 @@ export class EventWheelService {
         where: { eventId: event.id, userId, milestoneAt: null },
       });
       if (spins < at) throw new BadRequestException(M.notReached);
-      const pool = await this.usablePrizes(
+      let pool = await this.usablePrizes(
         tx,
         event.prizes.filter(
           (p) =>
@@ -498,6 +500,7 @@ export class EventWheelService {
             (p.type === 'VOUCHER' || p.type === 'POINTS'),
         ),
       );
+      pool = await capPointsPool(tx, (k) => lockKey(tx, k), event, userId, pool);
       const prize = await this.reservePrize(tx, pool);
       if (!prize) throw new ConflictException(M.chestEmpty);
       return this.grant(tx, event, prize, {

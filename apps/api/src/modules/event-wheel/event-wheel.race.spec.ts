@@ -7,7 +7,7 @@ import { EventWheelService } from './event-wheel.service';
  * Cơ sở dữ liệu giả đủ cho vòng quay: khoá tư vấn giữ tới hết transaction, câu UPDATE có điều kiện và khoá duy nhất là nguyên tử,
  * mọi lời gọi nhường lượt để các transaction chen nhau.
  */
-function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: Record<string, number>; maxPhysical?: number; stock?: number; delivered?: number; unverified?: string[] }) {
+function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: Record<string, number>; maxPhysical?: number; budget?: { total: number; perUser: number } | null; stock?: number; delivered?: number; unverified?: string[] }) {
   const now = Date.now();
   const event = {
     id: 'e1',
@@ -21,7 +21,7 @@ function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: R
     freeshipThresholdVnd: 199_000,
     giftClaimExpireDays: 7,
     maxPhysicalGiftsPerUser: opts.maxPhysical ?? 1,
-    configJson: { milestones: [3, 5] },
+    configJson: opts.budget === null ? { milestones: [3, 5] } : { milestones: [3, 5], pointsTotalCap: opts.budget?.total ?? 1_000_000_000, pointsPerUserCap: opts.budget?.perUser ?? 1_000_000_000 },
   };
   const prizes = opts.prizes.map((p, i) => ({
     id: `p${i}`,
@@ -122,6 +122,7 @@ function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: R
       findFirst: async ({ where }: any) => spins.find((s) => match(s, where)) ?? null,
       findMany: async ({ where }: any) => spins.filter((s) => match(s, where)),
       count: async ({ where }: any) => spins.filter((s) => match(s, where)).length,
+      aggregate: async ({ where }: any) => (await tick(), { _sum: { pointsAmount: spins.filter((s) => match(s, where)).reduce((n, s) => n + (s.pointsAmount ?? 0), 0) } }),
       create: async ({ data }: any) => {
         await tick();
         if (spins.some((s) => s.requestKey === data.requestKey)) throw new Error('unique');
@@ -162,7 +163,7 @@ function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: R
   jest.spyOn(svc as any, 'grant').mockImplementation(async (...args: any[]) => {
     const [tx, ev, prize, ctx] = args;
     const spin = await tx.seasonalEventSpin.create({
-      data: { eventId: ev.id, userId: ctx.userId, prizeId: prize.id, prizeLabel: prize.label, prizeType: prize.type, milestoneAt: ctx.milestoneAt, requestKey: ctx.requestKey },
+      data: { eventId: ev.id, userId: ctx.userId, prizeId: prize.id, prizeLabel: prize.label, prizeType: prize.type, milestoneAt: ctx.milestoneAt, requestKey: ctx.requestKey, pointsAmount: prize.type === 'POINTS' ? prize.pointsAmount : null },
     });
     if (prize.type === 'PHYSICAL_GIFT') {
       await tx.seasonalEventGiftClaim.create({ data: { eventId: ev.id, userId: ctx.userId, spinId: spin.id, phoneHash: ctx.phoneHash, variationId: 'v1', label: prize.label, expiresAt: new Date(now + 86_400_000) } });
@@ -568,5 +569,76 @@ describe('Nhiệm vụ đơn 199k', () => {
     await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, { ...delivered(w), status: 'CONFIRMED' }));
     expect(w.tickets('u1')).toBe(2);
     expect(orderTickets('u1', w.ledger)).toBe(1);
+  });
+});
+
+describe('Trần Điểm Xanh của sự kiện', () => {
+  const pts = (n: number, extra: object = {}) => ({ type: 'POINTS', pointsAmount: n, ...extra });
+  const pointsOf = (w: ReturnType<typeof world>) => w.spins.reduce((n: number, x: any) => n + (x.pointsAmount ?? 0), 0);
+
+  it('nhiều khách quay cùng lúc sát trần tổng: tổng điểm phát ra không vượt trần, lượt không phát được thì không bị trừ', async () => {
+    const users: Record<string, string> = {};
+    const tickets: Record<string, number> = {};
+    for (let i = 0; i < 8; i++) {
+      users[`u${i}`] = `09012345${String(10 + i)}`;
+      tickets[`u${i}`] = 3;
+    }
+    const w = world({ prizes: [pts(10)], users, tickets, budget: { total: 100, perUser: 1000 } });
+    const out = await Promise.allSettled(
+      Object.keys(users).flatMap((u, i) => [0, 1, 2].map((n) => w.svc.spin(slug, u, `k${i}-${n}`))),
+    );
+    expect(pointsOf(w)).toBe(100);
+    expect(out.filter((o) => o.status === 'fulfilled')).toHaveLength(10);
+    const spent = Object.keys(users).reduce((n, u) => n + (3 - w.tickets(u)), 0);
+    expect(spent).toBe(10);
+    for (const o of out) if (o.status === 'rejected') expect((o.reason as Error).message).toMatch(/phát hết/);
+  });
+
+  it('trần mỗi khách: quá phần còn lại thì ô điểm bị bỏ, hết ô báo hết quà và không trừ lượt', async () => {
+    const w = world({ prizes: [pts(10)], users: U, tickets: { u1: 5 }, budget: { total: 10_000, perUser: 25 } });
+    await w.svc.spin(slug, 'u1', 'a');
+    await w.svc.spin(slug, 'u1', 'b');
+    await expect(w.svc.spin(slug, 'u1', 'c')).rejects.toThrow(/phát hết/);
+    expect(w.tickets('u1')).toBe(3);
+    expect(pointsOf(w)).toBe(20);
+  });
+
+  it('chạm trần mỗi khách của người này không chặn khách khác', async () => {
+    const w = world({ prizes: [pts(10)], users: U, tickets: { u1: 5, u2: 5 }, budget: { total: 10_000, perUser: 10 } });
+    await w.svc.spin(slug, 'u1', 'a');
+    await expect(w.svc.spin(slug, 'u1', 'b')).rejects.toThrow(/phát hết/);
+    await expect(w.svc.spin(slug, 'u2', 'a')).resolves.toBeDefined();
+  });
+
+  it('ô điểm lớn vượt phần còn lại bị bỏ, ô nhỏ còn vừa vẫn trúng (không bao giờ vượt trần)', async () => {
+    const w = world({ prizes: [pts(50, { id: 'big' }), pts(10, { id: 'small' })], users: U, tickets: { u1: 30 }, budget: { total: 10_000, perUser: 60 } });
+    for (let i = 0; i < 30; i++) await w.svc.spin(slug, 'u1', `k${i}`).catch(() => undefined);
+    expect(pointsOf(w)).toBeLessThanOrEqual(60);
+    expect(w.spins.filter((x: any) => x.pointsAmount === 50).length).toBeLessThanOrEqual(1);
+  });
+
+  it('chạm trần mà vòng chỉ còn "Thêm 1 lượt": coi như hết quà, không quay mãi miễn phí', async () => {
+    const w = world({ prizes: [pts(10), { type: 'EXTRA_SPIN' }], users: U, tickets: { u1: 1 }, budget: { total: 10, perUser: 10 } });
+    w.spins.push({ id: 'x', eventId: 'e1', userId: 'u2', prizeType: 'POINTS', pointsAmount: 10, requestKey: 'seed' });
+    await expect(w.svc.spin(slug, 'u1', 'a')).rejects.toThrow(/phát hết/);
+    expect(w.tickets('u1')).toBe(1);
+  });
+
+  it('sự kiện chưa đặt trần: không phát điểm (vòng chỉ có điểm thì báo hết quà, lượt không trừ)', async () => {
+    const w = world({ prizes: [pts(10)], users: U, tickets: { u1: 1 }, budget: null });
+    await expect(w.svc.spin(slug, 'u1', 'a')).rejects.toThrow(/phát hết/);
+    expect(w.tickets('u1')).toBe(1);
+  });
+
+  it('rương điểm cũng tính vào trần', async () => {
+    const w = world({
+      prizes: [pts(10), pts(300, { isMilestoneReward: true, milestoneAt: 3 })],
+      users: U,
+      tickets: { u1: 5 },
+      budget: { total: 10_000, perUser: 100 },
+    });
+    for (const k of ['a', 'b', 'c']) await w.svc.spin(slug, 'u1', k);
+    await expect(w.svc.openChest(slug, 3, 'u1')).rejects.toThrow(/chuẩn bị/);
+    expect(pointsOf(w)).toBe(30);
   });
 });

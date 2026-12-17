@@ -10,6 +10,7 @@ import { COMMUNITY_LINK_KEYS, communityUrlProblem } from './community-links';
 import { spinPrizeProblem } from './spin-prizes';
 import { bannedKeywordsProblem } from '../feed/content-filter';
 import { commissionPctOf, freezeDefaultCommissionChange, MERCHANT_COMMISSION_KEY } from '../merchant/merchant-terms-history';
+import { BUDGET_REQUIRED, EVENT_WHEEL_ENABLED_KEY, hasPointsBudget, parseEventConfig } from '../event-wheel/event-wheel.rules';
 import { parseConsignmentSettleFrom } from '../merchant/merchant-config';
 import { COMMISSION_ELIGIBLE_ROLES_KEY, eligibleRolesProblem } from '../affiliate/commission-eligibility';
 import { PANCAKE_CATEGORY_MAP_KEY, categoryMapProblem } from '../integrations/pancake/pancake-category-map';
@@ -616,6 +617,16 @@ export class SystemConfigService {
     }
   }
 
+  /** Không bật vòng quay khi còn sự kiện đang bật mà chưa đặt đủ hai trần Điểm Xanh: điểm phát ra sẽ không có đáy. */
+  private async assertEventWheelBudget(key: string, value: unknown, tx: Prisma.TransactionClient): Promise<void> {
+    if (key !== EVENT_WHEEL_ENABLED_KEY || value !== true) return;
+    const active = await tx.seasonalEvent.findMany({ where: { isActive: true }, select: { title: true, configJson: true } });
+    const missing = active.filter((e) => !hasPointsBudget(parseEventConfig(e.configJson)));
+    if (missing.length > 0) {
+      throw new BadRequestException(`Chưa bật được vòng quay: ${missing.map((e) => `"${e.title}"`).join(', ')} chưa đặt trần Điểm Xanh. ${BUDGET_REQUIRED}`);
+    }
+  }
+
   /** Khoá dính tới hàng rào TP.HCM: chạm vào là phải qua cổng `assertZoneLaunchReady` (dưới khoá advisory chung). */
   private static isZoneGateKey(key: string): boolean {
     return key === ZONES_ENABLED_KEY || key === ZONE_FOOD_ENABLED_KEY || key === ZONE_FLOWER_ENABLED_KEY || key === ZONE_HCM_EXCLUDED_WARDS_KEY || key === ZONE_HCM_ONLY_ENABLED_KEY;
@@ -686,6 +697,7 @@ export class SystemConfigService {
         await SystemConfigService.lockZoneGate(tx);
         if (!unset) await this.assertZoneLaunchReady(key, value, SystemConfigService.readInTx(tx), tx);
       }
+      if (!unset) await this.assertEventWheelBudget(key, value, tx);
       const stored = unset ? Prisma.JsonNull : (value as Prisma.InputJsonValue);
       const created = await tx.systemConfig.createMany({ data: [{ key, value: stored, category: categoryOf(key), updatedBy: changedBy }], skipDuplicates: true });
       const [locked] = await tx.$queryRaw<{ value: Prisma.JsonValue }[]>`SELECT "value" FROM system_configs WHERE "key" = ${key} FOR UPDATE`;
@@ -719,6 +731,7 @@ export class SystemConfigService {
       if (created.count === 0 && locked && isDeepStrictEqual(JSON.parse(JSON.stringify(v)), locked.value)) return { value: v, wrote: false };
       const unset = await this.checkValue(key, v);
       if (!unset && SystemConfigService.isZoneGateKey(key)) await this.assertZoneLaunchReady(key, v, SystemConfigService.readInTx(tx), tx);
+      if (!unset) await this.assertEventWheelBudget(key, v, tx);
       await this.writeInTx(tx, key, v, unset, changedBy, created.count > 0 ? null : (locked ?? null));
       return { value: v, wrote: true };
     });

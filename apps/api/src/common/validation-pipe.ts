@@ -13,6 +13,8 @@ export const FIELD_LABELS: Record<string, string> = {
   eventGiftClaimId: 'Quà sự kiện',
   freeshipThresholdVnd: 'Mức miễn phí giao',
   giftClaimExpireDays: 'Số ngày giữ quà',
+  pointsTotalCap: 'Trần tổng Điểm Xanh của sự kiện',
+  pointsPerUserCap: 'Trần Điểm Xanh mỗi khách',
   isMilestoneReward: 'Giải trong rương',
   maxCompletions: 'Số lần nhận tối đa',
   maxPhysicalGiftsPerUser: 'Số quà hiện vật tối đa',

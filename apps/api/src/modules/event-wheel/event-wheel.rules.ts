@@ -19,6 +19,24 @@ export interface EventWheelConfig {
   color: string | null;
   rules: string[];
   milestones: number[];
+  /** Trần tổng Điểm Xanh phát ra cho cả sự kiện (vòng quay và rương). null = chưa đặt: sự kiện không được bật. */
+  pointsTotalCap: number | null;
+  /** Trần Điểm Xanh một khách nhận được trong sự kiện. null = chưa đặt. */
+  pointsPerUserCap: number | null;
+}
+
+export const BUDGET_REQUIRED =
+  'Chưa đặt trần Điểm Xanh. Điền "Trần tổng Điểm Xanh của sự kiện" và "Trần Điểm Xanh mỗi khách" rồi lưu, sau đó mới bật.';
+
+export const POINTS_CAP_MAX = 1_000_000_000;
+
+function capOf(v: unknown): number | null {
+  return Number.isInteger(v) && (v as number) > 0 && (v as number) <= POINTS_CAP_MAX ? (v as number) : null;
+}
+
+/** Cả hai trần phải có thì sự kiện mới được bật và mới quay được. */
+export function hasPointsBudget(cfg: EventWheelConfig): boolean {
+  return cfg.pointsTotalCap !== null && cfg.pointsPerUserCap !== null;
 }
 
 export function parseEventConfig(raw: unknown): EventWheelConfig {
@@ -38,6 +56,8 @@ export function parseEventConfig(raw: unknown): EventWheelConfig {
       ? o.rules.filter((r): r is string => typeof r === 'string' && r.trim() !== '')
       : [],
     milestones,
+    pointsTotalCap: capOf(o.pointsTotalCap),
+    pointsPerUserCap: capOf(o.pointsPerUserCap),
   };
 }
 

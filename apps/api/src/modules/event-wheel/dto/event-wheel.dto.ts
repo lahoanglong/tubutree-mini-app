@@ -51,6 +51,8 @@ export class EventConfigDto {
   @Min(1, { each: true })
   @Max(1000, { each: true })
   milestones?: number[];
+  @OptionalNotNull() @IsInt() @Min(1) @Max(1_000_000_000) pointsTotalCap?: number;
+  @OptionalNotNull() @IsInt() @Min(1) @Max(1_000_000_000) pointsPerUserCap?: number;
 }
 
 class SeasonalEventFieldsDto {
