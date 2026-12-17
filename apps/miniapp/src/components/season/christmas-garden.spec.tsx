@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('../../utils/sfx', () => ({ sfx: { play: (cue: string) => mocks.play(cue) } }));
 vi.mock('../../services/zmp-bridge', () => ({ shareLink: mocks.shareLink }));
+vi.mock('../../hooks/use-public-config', () => ({ usePublicConfig: () => ({ newCustomer: { welcomeVoucher: { amount: 30000, minOrder: 199000 } } }) }));
 vi.mock('../../store/auth', () => ({ useAuthStore: (sel: (s: { user: typeof mocks.user }) => unknown) => sel({ user: mocks.user }) }));
 vi.mock('../ui/bottom-sheet', () => ({
   BottomSheet: ({ open, title, footer, children }: { open: boolean; title: string; footer?: ReactNode; children: ReactNode }) =>
@@ -114,7 +115,7 @@ describe('ChristmasGarden (Mini): Cây Thông Noel Tự Trang Trí', () => {
     fireEvent.click(cta);
     fireEvent.click(cta);
     expect(mocks.shareLink).toHaveBeenCalledTimes(1);
-    expect(mocks.shareLink).toHaveBeenCalledWith({ title: c.zaloTitle('Lan'), description: c.zaloText(1), path: expect.stringMatching(/^\/game\?.*LAN01/) });
+    expect(mocks.shareLink).toHaveBeenCalledWith({ title: c.zaloTitle('Lan'), description: expect.stringMatching(new RegExp(`^Tubu Tree tặng khách mới mã 30\\.000đ.*${c.zaloText(1)}$`)), path: expect.stringMatching(/^\/game\?.*LAN01/) });
     await act(async () => resolve());
   });
 

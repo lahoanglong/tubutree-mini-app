@@ -45,7 +45,7 @@ describe('productShareCard', () => {
 
 describe('eventShareCard', () => {
   it('ưu đãi khách mới đứng đầu mô tả', () => {
-    const c = eventShareCard('Vòng Quay Giáng Sinh', 'Quay nhận quà cùng mình nhé!', OFFER);
+    const c = eventShareCard('Vòng Quay Giáng Sinh', 'Quay nhận quà cùng mình nhé!', { newCustomer: { welcomeVoucher: OFFER } });
     expect(c.title).toBe('Vòng Quay Giáng Sinh');
     expect(c.description).toContain('30.000đ');
     expect(c.description.endsWith('Quay nhận quà cùng mình nhé!')).toBe(true);
