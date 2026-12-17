@@ -25,17 +25,10 @@ import { formatDateTime } from '@/lib/format-date';
 import { smtpErrorSummary } from '@/lib/ops-email-error';
 import { useConfirm } from './confirm-dialog';
 import { PANCAKE_FORBIDDEN_GUIDE, pancakeStaleGuideText } from './pancake-sync';
-import {
-  BTN_DANGER_OUTLINE,
-  BTN_SECONDARY,
-  BTN_XS_SECONDARY,
-  Notice,
-  ScrollRegion,
-  LoadError,
-  ToneBadge,
-} from './ui';
+import { BTN_DANGER_OUTLINE, BTN_SECONDARY, BTN_XS_SECONDARY, Notice, ScrollRegion, LoadError, ToneBadge } from './ui';
 import { actionErrorText } from '@/lib/admin-error-text';
 import { failingCronJobs, recomputeSoldMessage } from './ops-health-crons';
+import { PartnerB2cFailedOrdersCard } from './partner-b2c-failed-orders';
 import { SoldExternalPanel } from './sold-external-panel';
 import {
   formatVital,
@@ -77,11 +70,7 @@ const VITAL_RATING_TEXT: Record<ClientVitalsRow['rating'], string> = {
   poor: 'text-danger-fg',
 };
 
-const VITAL_RATING_LABEL: Record<ClientVitalsRow['rating'], string> = {
-  good: 'tốt',
-  'needs-improvement': 'cần cải thiện',
-  poor: 'kém',
-};
+const VITAL_RATING_LABEL: Record<ClientVitalsRow['rating'], string> = { good: 'tốt', 'needs-improvement': 'cần cải thiện', poor: 'kém' };
 
 const pct = (n: number, total: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
 
@@ -92,8 +81,7 @@ function VitalCell({ row }: { row?: ClientVitalsRow }) {
     <td className="whitespace-nowrap px-3 py-2 align-top">
       {row.enoughSamples ? (
         <b className={`block font-semibold tabular-nums ${VITAL_RATING_TEXT[row.rating]}`}>
-          {formatVital(row.name, row.p75)}{' '}
-          <span className="font-normal">({VITAL_RATING_LABEL[row.rating]})</span>
+          {formatVital(row.name, row.p75)} <span className="font-normal">({VITAL_RATING_LABEL[row.rating]})</span>
         </b>
       ) : (
         <span className="block tabular-nums text-stone-500">
@@ -113,57 +101,36 @@ function VitalCell({ row }: { row?: ClientVitalsRow }) {
  */
 function ClientVitalsCard() {
   const [days, setDays] = useState<7 | 28>(7);
-  const q = useQuery({
-    queryKey: ['admin', 'perf-vitals', days],
-    queryFn: () => getClientVitals(days),
-    staleTime: 5 * 60_000,
-  });
+  const q = useQuery({ queryKey: ['admin', 'perf-vitals', days], queryFn: () => getClientVitals(days), staleTime: 5 * 60_000 });
   const lines = q.data ? pivotClientVitals(q.data.rows) : [];
   const columns = VITAL_COLUMNS.filter((name) => lines.some((l) => l.cells[name]));
   return (
-    <section
-      aria-label="Tốc độ trên máy khách"
-      className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card"
-    >
+    <section aria-label="Tốc độ trên máy khách" className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-display text-sm font-semibold text-stone-900">Tốc độ trên máy khách</h3>
         <div role="group" aria-label="Khoảng thời gian" className="inline-flex gap-1">
           {([7, 28] as const).map((d) => (
-            <button
-              key={d}
-              type="button"
-              aria-pressed={days === d}
-              onClick={() => setDays(d)}
-              className={`${BTN_XS_SECONDARY} ${days === d ? 'border-stone-900 font-semibold text-stone-900' : ''}`}
-            >
+            <button key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)} className={`${BTN_XS_SECONDARY} ${days === d ? 'border-stone-900 font-semibold text-stone-900' : ''}`}>
               {d} ngày
             </button>
           ))}
         </div>
       </div>
       <p className="mt-1 text-xs text-stone-500">
-        Giá trị p75 (3/4 lượt xem nhanh hơn số này) đo trên máy khách thật, theo mẫu route và bề
-        rộng màn hình. Dưới {q.data?.minSamples ?? 50} mẫu thì chưa đủ để kết luận.
+        Giá trị p75 (3/4 lượt xem nhanh hơn số này) đo trên máy khách thật, theo mẫu route và bề rộng màn hình. Dưới {q.data?.minSamples ?? 50} mẫu thì chưa đủ để kết luận.
       </p>
       {q.isLoading && <p className="mt-2 text-sm text-stone-500">Đang tải số đo…</p>}
       {/* Không dùng LoadError (role="alert"): thẻ này chỉ để xem, lỗi tải nó không phải sự cố vận hành. */}
       {q.isError && (
         <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-stone-600">
           Không tải được số đo tốc độ.
-          <button
-            type="button"
-            disabled={q.isFetching}
-            onClick={() => void q.refetch()}
-            className={BTN_XS_SECONDARY}
-          >
+          <button type="button" disabled={q.isFetching} onClick={() => void q.refetch()} className={BTN_XS_SECONDARY}>
             Thử lại
           </button>
         </p>
       )}
       {q.data && lines.length === 0 && (
-        <p className="mt-2 text-sm text-stone-600">
-          Chưa có số đo trong {days} ngày qua. Số đo chỉ được gửi khi cờ perf.rum_enabled đang bật.
-        </p>
+        <p className="mt-2 text-sm text-stone-600">Chưa có số đo trong {days} ngày qua. Số đo chỉ được gửi khi cờ perf.rum_enabled đang bật.</p>
       )}
       {lines.length > 0 && (
         <>
@@ -184,16 +151,9 @@ function ClientVitalsCard() {
                   <tr key={l.key} className="border-t border-stone-100">
                     <td className="px-3 py-2 align-top">
                       <span className="block font-medium text-stone-900">
-                        {l.platform === 'web' ? 'Web' : 'Mini App'} ·{' '}
-                        {l.route === '*' ? (
-                          'Mọi trang'
-                        ) : (
-                          <span className="break-all font-mono text-xs">{l.route}</span>
-                        )}
+                        {l.platform === 'web' ? 'Web' : 'Mini App'} · {l.route === '*' ? 'Mọi trang' : <span className="break-all font-mono text-xs">{l.route}</span>}
                       </span>
-                      <span className="block text-xs text-stone-500">
-                        {viewportLabel(l.viewport)}
-                      </span>
+                      <span className="block text-xs text-stone-500">{viewportLabel(l.viewport)}</span>
                     </td>
                     {columns.map((name) => (
                       <VitalCell key={name} row={l.cells[name]} />
@@ -203,9 +163,7 @@ function ClientVitalsCard() {
               </tbody>
             </table>
           </ScrollRegion>
-          <p className="mt-2 text-[11px] text-stone-500">
-            {columns.map(thresholdText).join(' · ')}
-          </p>
+          <p className="mt-2 text-[11px] text-stone-500">{columns.map(thresholdText).join(' · ')}</p>
         </>
       )}
     </section>
@@ -232,41 +190,26 @@ const STUCK_KIND_HINT: Record<string, string> = {
   DATA: 'Thiếu dữ liệu đơn: sửa thông tin người nhận rồi bấm "Đẩy lại Pancake".',
   REJECTED: 'Pancake từ chối dữ liệu đơn: sửa theo lỗi rồi bấm "Đẩy lại Pancake".',
   CONFIG: 'Khoá API Pancake sai hoặc hết hạn: báo kỹ thuật, đừng đẩy lại từng đơn.',
-  CONFIG_RECHECK:
-    'Khoá API đã đẩy được đơn khác: hệ thống tự thử lại đơn này; lại bị từ chối thì là lỗi riêng của đơn.',
+  CONFIG_RECHECK: 'Khoá API đã đẩy được đơn khác: hệ thống tự thử lại đơn này; lại bị từ chối thì là lỗi riêng của đơn.',
   TRANSIENT: 'Pancake tạm lỗi: hệ thống tự thử lại.',
 };
 
 function stuckHint(o: OpsStuckOrder): string | undefined {
   if (o.pancakePushStatus === 'STALE') return pancakeStaleGuideText(o);
-  if (o.pancakeErrorKind === 'REJECTED' && isPancakeForbiddenError(o.pancakeSyncError))
-    return PANCAKE_FORBIDDEN_GUIDE;
+  if (o.pancakeErrorKind === 'REJECTED' && isPancakeForbiddenError(o.pancakeSyncError)) return PANCAKE_FORBIDDEN_GUIDE;
   return o.pancakeErrorKind ? STUCK_KIND_HINT[o.pancakeErrorKind] : undefined;
 }
 
 /** Số tồn tuyệt đối đã cũ: chạy lại sẽ đè tồn kho mới hơn (hồi sinh hàng đã bán) — API cũng từ chối. */
-const isStaleStockEvent = (e: OpsWebhookEvent) =>
-  e.source === 'pancake' && e.eventType === 'variation.stock_changed';
+const isStaleStockEvent = (e: OpsWebhookEvent) => e.source === 'pancake' && e.eventType === 'variation.stock_changed';
 
-const OPEN_ORDER_BTN =
-  'min-h-[44px] text-xs font-medium text-forest-700 hover:underline sm:min-h-0';
+const OPEN_ORDER_BTN = 'min-h-[44px] text-xs font-medium text-forest-700 hover:underline sm:min-h-0';
 
 type Act = (run: () => Promise<{ message?: string } | unknown>, ok: string) => void;
 
-function Card({
-  title,
-  children,
-  after,
-}: {
-  title: string;
-  children: ReactNode;
-  after?: ReactNode;
-}) {
+function Card({ title, children, after }: { title: string; children: ReactNode; after?: ReactNode }) {
   return (
-    <section
-      aria-label={title}
-      className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card"
-    >
+    <section aria-label={title} className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">
       <h3 className="font-display text-sm font-semibold text-stone-900">{title}</h3>
       <dl className="mt-2 space-y-1 text-sm">{children}</dl>
       {after}
@@ -295,41 +238,30 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'AffiliateService.approveDueCommissions': 'Duyệt hoa hồng cộng tác viên khi hết thời gian giữ',
   'AffiliateService.dailyWalletTransfer': 'Chuyển hoa hồng vào Ví (8:00)',
   'AnalyticsAggregationService.runNightly': 'Tính số liệu giữ chân khách mỗi đêm',
-  'CashbackService.settleConfirmed':
-    'Chuyển hoàn tiền sàn ngoài đã xác nhận vào Ví khi hết thời gian giữ',
-  'CashbackService.reconcile':
-    'Kéo giao dịch hoàn tiền sàn ngoài về đối chiếu (bắt tin báo bị rớt)',
+  'CashbackService.settleConfirmed': 'Chuyển hoàn tiền sàn ngoài đã xác nhận vào Ví khi hết thời gian giữ',
+  'CashbackService.reconcile': 'Kéo giao dịch hoàn tiền sàn ngoài về đối chiếu (bắt tin báo bị rớt)',
   'CatalogService.recomputeSoldCron': 'Tính lại số đã bán của sản phẩm',
   'content-events.prune': 'Dọn sự kiện xem bài và video Cẩm nang quá 180 ngày',
-  'game-action-keys.prune':
-    'Dọn khoá chống gửi trùng của game (quay thưởng, vé giữ lửa) quá 30 ngày',
+  'game-action-keys.prune': 'Dọn khoá chống gửi trùng của game (quay thưởng, vé giữ lửa) quá 30 ngày',
   'coupons.cleanup-personal-expired': 'Dọn mã giảm giá cá nhân đã hết hạn lâu và chưa dùng',
   'data-retention.cleanup': 'Dọn nhật ký và dữ liệu cũ quá thời hạn lưu',
   'DealerBackorderService.reconcile': 'Lấp hàng cho đơn đại lý đặt chờ khi có tồn kho',
   'DealerCron.payoutQuarterly': 'Trả thưởng đại lý cho quý vừa kết thúc (ngày 10 đầu quý)',
   'DealerCron.topUpQuarterly': 'Trả bù thưởng quý cho đại lý',
-  'chodeli.food-sync':
-    'Đồng bộ thực đơn Chợ Deli vào khu thực phẩm (19:40, cần cờ food.sync.schedule_enabled và food.sync.enabled, mặc định tắt)',
-  'external-claims.daily-reminder':
-    'Nhắc admin và CSKH việc tích điểm đơn sàn đang chờ duyệt (9:00, cờ ops.external_claims_daily_reminder_enabled, mặc định bật)',
-  'ExternalClaimCron.everyThirtyMinutes':
-    'Ghép mã tích điểm đơn ngoài app (kể cả đơn gửi qua chat) và cộng điểm đến hạn',
+  'chodeli.food-sync': 'Đồng bộ thực đơn Chợ Deli vào khu thực phẩm (19:40, cần cờ food.sync.schedule_enabled và food.sync.enabled, mặc định tắt)',
+  'ChodeliPartnerOrderSweeper.sweep': 'Đẩy đơn Thực phẩm và Mua hộ sang ERP Chợ Deli: mỗi phút (chỉ chạy khi cờ bật)',
+  'external-claims.daily-reminder': 'Nhắc admin và CSKH việc tích điểm đơn sàn đang chờ duyệt (9:00, cờ ops.external_claims_daily_reminder_enabled, mặc định bật)',
+  'ExternalClaimCron.everyThirtyMinutes': 'Ghép mã tích điểm đơn ngoài app (kể cả đơn gửi qua chat) và cộng điểm đến hạn',
   'ExternalClaimCron.pollFallback': 'Kéo dự phòng đơn ngoài app từ Pancake',
   'FlashSaleService.notifyStartedFlashSales': 'Báo khách đã nhắc khi giờ vàng bắt đầu',
   'FlashSaleService.notifyHiddenFlashItems': 'Báo admin suất giờ vàng bị ẩn vì giá đổi',
-  'FlashSaleService.notifyWishlistOfStartedSales':
-    'Báo khách đã thả tim sản phẩm khi sản phẩm vào giờ vàng',
+  'FlashSaleService.notifyWishlistOfStartedSales': 'Báo khách đã thả tim sản phẩm khi sản phẩm vào giờ vàng',
   'RestockAlertsDispatcher.dispatchRestocked': 'Báo khách đã bấm "Báo tôi khi có hàng" khi hàng về',
   'GameReminderService.sendDailyReminders': 'Nhắc khách điểm danh và tưới cây mỗi ngày',
-  'BadgesService.grantNightly':
-    'Trao huy hiệu khách đã đạt (cờ engagement.badges_enabled, không gửi tin)',
+  'BadgesService.grantNightly': 'Trao huy hiệu khách đã đạt (cờ engagement.badges_enabled, không gửi tin)',
   'GroupBuyCron.sweep': 'Đánh dấu nhóm mua chung hết hạn là không thành',
-  'GomdonReconcileService.reconcile':
-    'Đối chiếu Gomdon: chạy lại tin báo, tạo và huỷ vận đơn bị kẹt',
-  'ChodeliPartnerOrderSweeper.sweep':
-    'Đẩy đơn Thực phẩm và Mua hộ sang ERP Chợ Deli: mỗi phút (chỉ chạy khi cờ bật)',
-  'GomdonWasteReconcileService.reconcile':
-    'Đối chiếu vận đơn thu gom rác tận nhà: xếp lại việc tạo vận đơn bị kẹt',
+  'GomdonReconcileService.reconcile': 'Đối chiếu Gomdon: chạy lại tin báo, tạo và huỷ vận đơn bị kẹt',
+  'GomdonWasteReconcileService.reconcile': 'Đối chiếu vận đơn thu gom rác tận nhà: xếp lại việc tạo vận đơn bị kẹt',
   'pancake.events-reconcile': 'Cứu tin báo từ Pancake bị kẹt',
   'PancakePushReconcileService.reconcile': 'Đẩy lại đơn chưa sang được Pancake',
   'PancakeSyncService.scheduledSync': 'Đồng bộ danh mục Pancake (15 phút một lần)',
@@ -339,58 +271,42 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'ZaloOaTokenCron.refresh': 'Làm mới khoá kết nối Zalo OA khi sắp hết hạn',
   'zalo-oa.events-reconcile': 'Cứu tin khách nhắn vào Zalo OA bị kẹt',
   'LifecycleService.sendReorderReminders': 'Nhắc khách mua lại',
-  'RefillReminderService.sendDue':
-    'Nhắc khách đổi sang gói Refill 21 ngày sau khi nhận chai (cờ retention.refill_21d_reminder_enabled)',
-  'RefillSwapRewardService.rewardDue':
-    'Thưởng Điểm Xanh cho khách châm lại bằng gói Refill (cờ loyalty.refill_swap_points_enabled)',
+  'RefillReminderService.sendDue': 'Nhắc khách đổi sang gói Refill 21 ngày sau khi nhận chai (cờ retention.refill_21d_reminder_enabled)',
+  'RefillSwapRewardService.rewardDue': 'Thưởng Điểm Xanh cho khách châm lại bằng gói Refill (cờ loyalty.refill_swap_points_enabled)',
   'RemarketingService.sendCartAbandonReminders': 'Nhắc khách có giỏ hàng bỏ quên',
   'RemarketingService.sendVoucherExpiryReminders': 'Nhắc khách mã giảm giá sắp hết hạn',
   'CouponClaimExpiryService.sendClaimExpiryNotices': 'Nhắc mã đã lưu sắp hết hạn (chỉ trong app)',
-  'ViewedPriceNoticeService.sendNotices':
-    'Báo giá món khách chỉ xem, đang giảm giá (chỉ trong app)',
-  'BrandFollowDigestService.sendDigests':
-    'Bản tin nhãn khách theo dõi: món mới, đang giảm giá (chỉ trong app)',
-  'ReviewHelpfulService.reconcile':
-    'Đối soát số lượt "Hữu ích" của đánh giá (Chủ nhật 03:30; sửa số lệch)',
+  'ViewedPriceNoticeService.sendNotices': 'Báo giá món khách chỉ xem, đang giảm giá (chỉ trong app)',
+  'BrandFollowDigestService.sendDigests': 'Bản tin nhãn khách theo dõi: món mới, đang giảm giá (chỉ trong app)',
+  'ReviewHelpfulService.reconcile': 'Đối soát số lượt "Hữu ích" của đánh giá (Chủ nhật 03:30; sửa số lệch)',
   'ReviewInviteService.sendReviewInvites': 'Mời khách đánh giá (10 giờ và 19 giờ)',
   'LoyaltyExpiryService.expirePoints': 'Thu hồi điểm đã hết hạn',
   'LoyaltyExpiryService.remindExpiringPoints': 'Nhắc khách điểm sắp hết hạn',
   'LoyaltyCron.recalcTiers': 'Tính lại hạng thành viên',
   'TierDropNoticeService.runDaily': 'Báo trước khi hạ hạng',
-  'CampaignAlertService.check':
-    'Cảnh báo 12.12 vào thông báo admin (cờ admin.campaign_alert_enabled, mặc định tắt)',
+  'CampaignAlertService.check': 'Cảnh báo 12.12 vào thông báo admin (cờ admin.campaign_alert_enabled, mặc định tắt)',
   'MssHealthService.poll': 'Dò sức khoẻ MSS (chỉ khi có cờ MSS bật)',
   'MssOrderEventReconcileService.sweep': 'Gửi bù tin đơn MSS bị sót và chạy đường lui ZNS',
   'MssOrderEventReconcileService.reconcile': 'Hỏi MSS kết quả tin đơn đã nhận quá 15 phút',
-  'MssOrderMirrorSender.tick':
-    'Gửi bản sao đơn Tubu sang MSS (cờ mss.order_mirror_enabled, mỗi phút)',
-  'MssOrderMirrorReconciler.tick':
-    'Quét bù bản sao đơn MSS: đơn đổi lúc cờ tắt hoặc mất lần ghi (cờ mss.order_mirror_enabled, 5 phút)',
-  'MssCartEventSender.tick':
-    'Gửi giỏ bỏ quên sang MSS nhắc qua Zalo (cờ mss.cart_abandoned_zalo_enabled), dọn dòng quá 30 ngày',
+  'MssOrderMirrorSender.tick': 'Gửi bản sao đơn Tubu sang MSS (cờ mss.order_mirror_enabled, mỗi phút)',
+  'MssOrderMirrorReconciler.tick': 'Quét bù bản sao đơn MSS: đơn đổi lúc cờ tắt hoặc mất lần ghi (cờ mss.order_mirror_enabled, 5 phút)',
+  'MssCartEventSender.tick': 'Gửi giỏ bỏ quên sang MSS nhắc qua Zalo (cờ mss.cart_abandoned_zalo_enabled), dọn dòng quá 30 ngày',
   'MssCatalogCron.incremental': 'Kéo nội dung MSS theo mốc, 30 phút (chỉ khi cờ bật)',
   'MssCatalogCron.full': 'Kéo toàn bộ nội dung MSS lúc 02:40 (chỉ khi cờ bật)',
   'merchant.sla-reminder': 'Nhắc đối tác các đơn tự giao quá hạn (có báo khách)',
   'ops.daily-digest': 'Gửi email bản tin sáng cho chủ shop (8:00, gửi bù tới 10:30 nếu lỗi)',
   'ops.health-alert': 'Kiểm tra sức khoẻ hệ thống và báo động',
-  'ops.ledger-drift':
-    'Đối soát số dư Điểm Xanh và Ví Tubu với sổ cái mỗi đêm (chỉ báo lệch, không tự sửa)',
-  'orders.delivered-effects-resync':
-    'Chạy lại việc sau giao (cộng điểm, khoá hoa hồng, thưởng giới thiệu) cho đơn bị sót',
+  'ops.ledger-drift': 'Đối soát số dư Điểm Xanh và Ví Tubu với sổ cái mỗi đêm (chỉ báo lệch, không tự sửa)',
+  'orders.delivered-effects-resync': 'Chạy lại việc sau giao (cộng điểm, khoá hoa hồng, thưởng giới thiệu) cho đơn bị sót',
   'orders.pending-payment-expiry': 'Huỷ đơn quá hạn thanh toán',
-  'orders.reversal-effects-resync':
-    'Chạy lại phần đảo sau huỷ hoặc trả đơn (đảo điểm, thu hồi hoa hồng, lệnh huỷ Pancake) cho đơn bị sót',
+  'orders.reversal-effects-resync': 'Chạy lại phần đảo sau huỷ hoặc trả đơn (đảo điểm, thu hồi hoa hồng, lệnh huỷ Pancake) cho đơn bị sót',
   'AttendanceJob.sweep': 'Đóng ca chấm công đã quá giờ hết ca',
-  'PayrollJob.nightly':
-    'Tính lại lương tháng hiện tại lúc 0 giờ 30 mỗi đêm (cả tháng trước trong 3 ngày đầu tháng)',
-  'StorefrontReminderService.remindTrendingProducts':
-    'Nhắc cộng tác viên thêm sản phẩm nổi bật vào gian hàng (9 giờ thứ Hai)',
+  'PayrollJob.nightly': 'Tính lại lương tháng hiện tại lúc 0 giờ 30 mỗi đêm (cả tháng trước trong 3 ngày đầu tháng)',
+  'StorefrontReminderService.remindTrendingProducts': 'Nhắc cộng tác viên thêm sản phẩm nổi bật vào gian hàng (9 giờ thứ Hai)',
   'SubscriptionsService.processDue': 'Tạo đơn kỳ cho gói định kỳ đến hạn',
-  'SubscriptionBoxesService.processDueBoxes':
-    'Tạo MỘT đơn nhiều món cho mỗi hộp định kỳ đến hạn (3 giờ sáng; cờ subscriptions.box_enabled)',
+  'SubscriptionBoxesService.processDueBoxes': 'Tạo MỘT đơn nhiều món cho mỗi hộp định kỳ đến hạn (3 giờ sáng; cờ subscriptions.box_enabled)',
   'SubscriptionUpcomingService.nudgeUpcoming': 'Nhắc khách hôm trước kỳ giao gói định kỳ',
-  'BridgeHealthCron.everyMinute':
-    'Kiểm tra cầu nối chat Zalo, báo khi mất kết nối, gửi lại tin chưa chuyển',
+  'BridgeHealthCron.everyMinute': 'Kiểm tra cầu nối chat Zalo, báo khi mất kết nối, gửi lại tin chưa chuyển',
   'VouchersService.welcomeVouchers': 'Tặng mã chào mừng cho khách mới chưa có đơn',
   'VouchersService.birthdayVouchers': 'Tặng mã sinh nhật',
   'VouchersService.winbackVouchers': 'Tặng mã cho khách hơn 60 ngày chưa đặt đơn',
@@ -401,24 +317,14 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'waste.fee-unpaid': 'Đóng phiếu lấy rác tận nhà quá hạn chuyển khoản phí',
   'waste.gift-expiry': 'Huỷ quà đổi rác quá hạn nhận, hoàn điểm và báo khách',
   'waste.pickup-sweep': 'Quét bù yêu cầu thu gom rác còn mở khi đơn đã giao, huỷ hoặc trả',
-  'ZnsStuckLogCron.sweepStuckZnsLogs':
-    'Đóng tin ZNS kẹt chờ gửi hoặc chờ gửi lại quá 1 giờ: ghi nốt tin đã gửi, đánh dấu ca chưa rõ cần đối soát tay',
-  'ZnsStuckLogCron.expireStaleRetryingZnsLogs':
-    'Đóng tin ZNS chờ gửi lại quá 24 giờ thành thất bại, ca đang chờ đối soát tay thì báo Sentry',
+  'ZnsStuckLogCron.sweepStuckZnsLogs': 'Đóng tin ZNS kẹt chờ gửi hoặc chờ gửi lại quá 1 giờ: ghi nốt tin đã gửi, đánh dấu ca chưa rõ cần đối soát tay',
+  'ZnsStuckLogCron.expireStaleRetryingZnsLogs': 'Đóng tin ZNS chờ gửi lại quá 24 giờ thành thất bại, ca đang chờ đối soát tay thì báo Sentry',
 };
 
-export function OpsHealthTab({
-  onOpenOrder,
-  isAdmin = true,
-}: {
-  onOpenOrder?: (code: string) => void;
-  isAdmin?: boolean;
-}) {
+export function OpsHealthTab({ onOpenOrder, isAdmin = true }: { onOpenOrder?: (code: string) => void; isAdmin?: boolean }) {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirm();
-  const [msg, setMsg] = useState<{ tone: 'success' | 'warning' | 'danger'; text: string } | null>(
-    null,
-  );
+  const [msg, setMsg] = useState<{ tone: 'success' | 'warning' | 'danger'; text: string } | null>(null);
   const q = useQuery({ queryKey: OPS_HEALTH_KEY, queryFn: getOpsHealth, refetchInterval: 60_000 });
   const done = (text: string) => {
     setMsg({ tone: 'success', text });
@@ -456,10 +362,7 @@ export function OpsHealthTab({
     retryStuckPancakePushes(orders.map((o) => o.id))
       .then((r) => {
         // Có đơn bị từ chối thì không báo xanh: vàng khi còn đơn được xếp lệnh, đỏ khi không đơn nào.
-        setMsg({
-          tone: r.skipped === 0 ? 'success' : r.queued > 0 ? 'warning' : 'danger',
-          text: r.message,
-        });
+        setMsg({ tone: r.skipped === 0 ? 'success' : r.queued > 0 ? 'warning' : 'danger', text: r.message });
         void qc.invalidateQueries({ queryKey: OPS_HEALTH_KEY });
       })
       .catch(fail)
@@ -485,10 +388,7 @@ export function OpsHealthTab({
   };
   const sync = useMutation({
     mutationFn: (withStock: boolean) => runPancakeSync(withStock),
-    onSuccess: (r) =>
-      done(
-        `Đã đồng bộ ${r.synced} sản phẩm từ Pancake${r.stockOverwritten ? ' (đã ghi đè tồn kho)' : ''}.`,
-      ),
+    onSuccess: (r) => done(`Đã đồng bộ ${r.synced} sản phẩm từ Pancake${r.stockOverwritten ? ' (đã ghi đè tồn kho)' : ''}.`),
     onError: fail,
   });
   const recompute = useMutation({
@@ -509,21 +409,14 @@ export function OpsHealthTab({
           }
         : {
             title: 'Đồng bộ danh mục Pancake ngay?',
-            message:
-              'Lấy lại toàn bộ sản phẩm từ Pancake (tên, giá, biến thể). Tồn kho cập nhật theo chênh lệch như lượt tự động.',
+            message: 'Lấy lại toàn bộ sản phẩm từ Pancake (tên, giá, biến thể). Tồn kho cập nhật theo chênh lệch như lượt tự động.',
             confirmLabel: 'Đồng bộ',
           },
     );
     if (ok) sync.mutate(withStock);
   };
   const askRecompute = async () => {
-    if (
-      await confirm({
-        title: 'Tính lại số đã bán?',
-        message: 'Đếm lại "đã bán" của mọi sản phẩm từ đơn đã giao.',
-        confirmLabel: 'Tính lại',
-      })
-    ) {
+    if (await confirm({ title: 'Tính lại số đã bán?', message: 'Đếm lại "đã bán" của mọi sản phẩm từ đơn đã giao.', confirmLabel: 'Tính lại' })) {
       recompute.mutate();
     }
   };
@@ -533,21 +426,13 @@ export function OpsHealthTab({
       {dialog}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-lg font-semibold text-stone-900">Sức khoẻ hệ thống</h2>
-        <button
-          type="button"
-          onClick={() => void q.refetch()}
-          className={`${BTN_SECONDARY} inline-flex items-center gap-1.5`}
-        >
+        <button type="button" onClick={() => void q.refetch()} className={`${BTN_SECONDARY} inline-flex items-center gap-1.5`}>
           <RefreshCw aria-hidden="true" className="h-4 w-4" />
           Làm mới
         </button>
       </div>
       {q.isLoading && <p className="text-sm text-stone-500">Đang kiểm tra…</p>}
-      {q.isError && (
-        <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>
-          Không tải được tình trạng hệ thống.
-        </LoadError>
-      )}
+      {q.isError && <LoadError onRetry={() => void q.refetch()} retrying={q.isFetching}>Không tải được tình trạng hệ thống.</LoadError>}
       {msg && (
         <div ref={msgRef}>
           <Notice tone={msg.tone} role={msg.tone === 'danger' ? 'alert' : 'status'}>
@@ -561,48 +446,27 @@ export function OpsHealthTab({
           onOpenOrder={onOpenOrder}
           canTestEmail={isAdmin}
           busy={busy}
-          onRetry={(e) =>
-            act(
-              () => retryOpsWebhookEvent(e.source, e.id),
-              'Đã đưa sự kiện vào hàng đợi xử lý lại.',
-            )
-          }
+          onRetry={(e) => act(() => retryOpsWebhookEvent(e.source, e.id), 'Đã đưa sự kiện vào hàng đợi xử lý lại.')}
           onDismiss={(e) => void askDismiss(e)}
           onCloseAlert={(id, code) => void askCloseAlert(id, code)}
           onRetryPush={(orders) => void askRetryPush(orders)}
         />
       )}
 
+      {isAdmin && <PartnerB2cFailedOrdersCard />}
+
       {isAdmin && <ClientVitalsCard />}
 
-      <section
-        aria-label="Công cụ vận hành"
-        className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card"
-      >
+      <section aria-label="Công cụ vận hành" className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">
         <h3 className="font-display text-sm font-semibold text-stone-900">Công cụ vận hành</h3>
         <div className="mt-2 flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={sync.isPending}
-            onClick={() => void askSync(false)}
-            className={BTN_SECONDARY}
-          >
+          <button type="button" disabled={sync.isPending} onClick={() => void askSync(false)} className={BTN_SECONDARY}>
             {sync.isPending ? 'Đang đồng bộ…' : 'Đồng bộ danh mục Pancake'}
           </button>
-          <button
-            type="button"
-            disabled={sync.isPending}
-            onClick={() => void askSync(true)}
-            className={BTN_DANGER_OUTLINE}
-          >
+          <button type="button" disabled={sync.isPending} onClick={() => void askSync(true)} className={BTN_DANGER_OUTLINE}>
             Đồng bộ + ghi đè tồn kho
           </button>
-          <button
-            type="button"
-            disabled={recompute.isPending}
-            onClick={() => void askRecompute()}
-            className={BTN_SECONDARY}
-          >
+          <button type="button" disabled={recompute.isPending} onClick={() => void askRecompute()} className={BTN_SECONDARY}>
             {recompute.isPending ? 'Đang tính…' : 'Tính lại số đã bán'}
           </button>
         </div>
@@ -612,11 +476,7 @@ export function OpsHealthTab({
   );
 }
 
-const EMAIL_STATE_LABELS = {
-  DISABLED: 'Chưa bật',
-  READY: 'Đang bật',
-  MISCONFIGURED: 'Cấu hình chưa đủ',
-} as const;
+const EMAIL_STATE_LABELS = { DISABLED: 'Chưa bật', READY: 'Đang bật', MISCONFIGURED: 'Cấu hình chưa đủ' } as const;
 
 const TEST_EMAIL_THROTTLED = 'Đã bấm gửi thử quá nhiều lần. Chờ khoảng một phút rồi thử lại.';
 const TEST_EMAIL_FAILED = 'Gửi email thử không thành công';
@@ -633,14 +493,8 @@ function describeTestFailure(e: unknown): TestOutcome {
   if (!(e instanceof Error)) return { ok: false, text: 'Gửi email thử lỗi.' };
   const withHint = /^Gửi email thử lỗi — (.+?) Chi tiết: (.+)$/s.exec(e.message);
   const plain = /^Gửi email thử lỗi: (.+)$/s.exec(e.message);
-  if (withHint)
-    return {
-      ok: false,
-      text: TEST_EMAIL_FAILED,
-      smtpCause: smtpErrorSummary({ hint: withHint[1], raw: withHint[2] }),
-    };
-  if (plain)
-    return { ok: false, text: TEST_EMAIL_FAILED, smtpCause: smtpErrorSummary({ raw: plain[1] }) };
+  if (withHint) return { ok: false, text: TEST_EMAIL_FAILED, smtpCause: smtpErrorSummary({ hint: withHint[1], raw: withHint[2] }) };
+  if (plain) return { ok: false, text: TEST_EMAIL_FAILED, smtpCause: smtpErrorSummary({ raw: plain[1] }) };
   return { ok: false, text: actionErrorText(e) };
 }
 
@@ -691,12 +545,7 @@ function EmailChannelCard({ email, canTest }: { email: OpsEmailChannel; canTest:
     sendingRef.current = false;
     setSending(false);
     if (outcome.smtpCause) {
-      setResult({
-        ok: false,
-        text: shownOnCard
-          ? `${outcome.text}. Nguyên nhân ở dòng lỗi phía trên.`
-          : `${outcome.text}: ${outcome.smtpCause}`,
-      });
+      setResult({ ok: false, text: shownOnCard ? `${outcome.text}. Nguyên nhân ở dòng lỗi phía trên.` : `${outcome.text}: ${outcome.smtpCause}` });
     } else {
       setResult({ ok: outcome.ok, text: outcome.text });
     }
@@ -708,10 +557,7 @@ function EmailChannelCard({ email, canTest }: { email: OpsEmailChannel; canTest:
       after={
         <div className="mt-1 space-y-1">
           {email.state === 'DISABLED' && (
-            <p className="text-xs text-stone-500">
-              Muốn nhận báo động qua email, nhờ người quản trị máy chủ đặt OPS_ALERT_EMAIL_TO,
-              SMTP_HOST và SMTP_FROM.
-            </p>
+            <p className="text-xs text-stone-500">Muốn nhận báo động qua email, nhờ người quản trị máy chủ đặt OPS_ALERT_EMAIL_TO, SMTP_HOST và SMTP_FROM.</p>
           )}
           {email.issues.map((issue) => (
             <p key={issue} className="break-words text-xs text-danger-fg">
@@ -721,17 +567,11 @@ function EmailChannelCard({ email, canTest }: { email: OpsEmailChannel; canTest:
           {failing && (
             <div className="space-y-0.5">
               <p className="break-words text-xs font-medium text-danger-fg">
-                {smtpErrorSummary({
-                  kind: email.lastErrorKind,
-                  hint: email.lastErrorHint,
-                  raw: email.lastError,
-                })}
+                {smtpErrorSummary({ kind: email.lastErrorKind, hint: email.lastErrorHint, raw: email.lastError })}
               </p>
               {email.lastError && (
                 <details className="text-xs text-stone-600">
-                  <summary className="flex min-h-[44px] cursor-pointer items-center hover:underline sm:min-h-0">
-                    Chi tiết kỹ thuật
-                  </summary>
+                  <summary className="flex min-h-[44px] cursor-pointer items-center hover:underline sm:min-h-0">Chi tiết kỹ thuật</summary>
                   <p className="break-words pb-1 font-mono text-stone-600">{email.lastError}</p>
                 </details>
               )}
@@ -739,13 +579,7 @@ function EmailChannelCard({ email, canTest }: { email: OpsEmailChannel; canTest:
           )}
           {canTest && email.state === 'READY' && (
             <div className="pt-1">
-              <button
-                type="button"
-                disabled={sending}
-                aria-busy={sending}
-                onClick={() => void askTest()}
-                className={BTN_XS_SECONDARY}
-              >
+              <button type="button" disabled={sending} aria-busy={sending} onClick={() => void askTest()} className={BTN_XS_SECONDARY}>
                 {sending ? 'Đang gửi…' : 'Gửi email thử'}
               </button>
             </div>
@@ -759,22 +593,12 @@ function EmailChannelCard({ email, canTest }: { email: OpsEmailChannel; canTest:
         </div>
       }
     >
-      <Row
-        label="Trạng thái"
-        value={EMAIL_STATE_LABELS[email.state]}
-        warn={email.state === 'MISCONFIGURED'}
-      />
+      <Row label="Trạng thái" value={EMAIL_STATE_LABELS[email.state]} warn={email.state === 'MISCONFIGURED'} />
       {email.state === 'READY' && <Row label="Người nhận" value={`${email.recipients} địa chỉ`} />}
       {email.state === 'READY' && (
         <Row
           label="Lần gửi gần nhất"
-          value={
-            failing
-              ? `Lỗi ${ago(email.lastErrorAt)}`
-              : email.lastOkAt
-                ? `OK ${ago(email.lastOkAt)}`
-                : 'chưa gửi'
-          }
+          value={failing ? `Lỗi ${ago(email.lastErrorAt)}` : email.lastOkAt ? `OK ${ago(email.lastOkAt)}` : 'chưa gửi'}
           warn={failing}
         />
       )}
@@ -788,8 +612,7 @@ const WEBHOOK_STATE_LABELS = { DISABLED: 'Chưa bật', READY: 'Đang bật' } a
 function webhookErrorSummary(w: OpsWebhookChannel): string {
   const hint = w.lastErrorHint?.trim();
   if (hint) return hint;
-  if (w.lastErrorKind === 'PERMANENT')
-    return 'Hook báo động bị từ chối hẳn. Kiểm tra OPS_ALERT_WEBHOOK_URL.';
+  if (w.lastErrorKind === 'PERMANENT') return 'Hook báo động bị từ chối hẳn. Kiểm tra OPS_ALERT_WEBHOOK_URL.';
   return 'Hook báo động tạm thời chưa nhận được. Hệ thống tự gửi lại ở lượt kiểm sau (5 phút).';
 }
 
@@ -805,21 +628,14 @@ function WebhookChannelCard({ webhook }: { webhook: OpsWebhookChannel }) {
       after={
         <div className="mt-1 space-y-1">
           {webhook.state === 'DISABLED' && (
-            <p className="text-xs text-stone-500">
-              Chưa nối kênh nhận báo động (Slack hoặc Zalo). Nhờ người cài đặt hệ thống nối giúp để
-              nhận báo khi hệ thống gặp sự cố.
-            </p>
+            <p className="text-xs text-stone-500">Chưa nối kênh nhận báo động (Slack hoặc Zalo). Nhờ người cài đặt hệ thống nối giúp để nhận báo khi hệ thống gặp sự cố.</p>
           )}
           {failing && (
             <div className="space-y-0.5">
-              <p className="break-words text-xs font-medium text-danger-fg">
-                {webhookErrorSummary(webhook)}
-              </p>
+              <p className="break-words text-xs font-medium text-danger-fg">{webhookErrorSummary(webhook)}</p>
               {webhook.lastError && (
                 <details className="text-xs text-stone-600">
-                  <summary className="flex min-h-[44px] cursor-pointer items-center hover:underline sm:min-h-0">
-                    Chi tiết kỹ thuật
-                  </summary>
+                  <summary className="flex min-h-[44px] cursor-pointer items-center hover:underline sm:min-h-0">Chi tiết kỹ thuật</summary>
                   <p className="break-words pb-1 font-mono text-stone-600">{webhook.lastError}</p>
                 </details>
               )}
@@ -832,13 +648,7 @@ function WebhookChannelCard({ webhook }: { webhook: OpsWebhookChannel }) {
       {webhook.state === 'READY' && (
         <Row
           label="Lần gửi gần nhất"
-          value={
-            failing
-              ? `Lỗi ${ago(webhook.lastErrorAt)}`
-              : webhook.lastOkAt
-                ? `OK ${ago(webhook.lastOkAt)}`
-                : 'chưa gửi'
-          }
+          value={failing ? `Lỗi ${ago(webhook.lastErrorAt)}` : webhook.lastOkAt ? `OK ${ago(webhook.lastOkAt)}` : 'chưa gửi'}
           warn={failing}
         />
       )}
@@ -848,10 +658,7 @@ function WebhookChannelCard({ webhook }: { webhook: OpsWebhookChannel }) {
 
 function ListSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section
-      aria-label={title}
-      className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card"
-    >
+    <section aria-label={title} className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">
       <h3 className="font-display text-sm font-semibold text-stone-900">{title}</h3>
       <ul className="mt-2 divide-y divide-stone-100 text-sm">{children}</ul>
     </section>
@@ -879,8 +686,7 @@ function HealthBody({
 }) {
   const t = h.thresholds;
   const events = [...h.pancake.failedEvents, ...h.gomdon.failedEvents];
-  const eventsTotal =
-    h.pancake.webhookFailedOpen + h.pancake.webhookStuck + h.gomdon.webhookFailedOpen;
+  const eventsTotal = h.pancake.webhookFailedOpen + h.pancake.webhookStuck + h.gomdon.webhookFailedOpen;
   const openOrder = (code: string) =>
     onOpenOrder ? (
       <button type="button" onClick={() => onOpenOrder(code)} className={OPEN_ORDER_BTN}>
@@ -895,11 +701,7 @@ function HealthBody({
   return (
     <>
       {failingCrons.length > 0 && (
-        <div
-          role="alert"
-          aria-label="Việc nền đang lỗi"
-          className="rounded-card border border-warning-fg bg-warning-bg px-4 py-3 text-sm text-warning-fg"
-        >
+        <div role="alert" aria-label="Việc nền đang lỗi" className="rounded-card border border-warning-fg bg-warning-bg px-4 py-3 text-sm text-warning-fg">
           <p className="flex items-center gap-1.5 font-semibold">
             <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0" />
             {failingCrons.length} việc tự chạy nền đang lỗi
@@ -909,9 +711,7 @@ function HealthBody({
               <li key={j.job} className="min-w-0">
                 <b className="block">{cronTitle(j.job)}</b>
                 <span className="block break-words text-xs">
-                  {j.lastError ?? cronOutcomeLabel(j)} ·{' '}
-                  {formatDateTime(j.lastErrorAt ?? j.lastFinishedAt)} · lỗi liên tiếp{' '}
-                  {j.consecutiveFailures}
+                  {j.lastError ?? cronOutcomeLabel(j)} · {formatDateTime(j.lastErrorAt ?? j.lastFinishedAt)} · lỗi liên tiếp {j.consecutiveFailures}
                 </span>
               </li>
             ))}
@@ -919,14 +719,10 @@ function HealthBody({
         </div>
       )}
       {h.problems.length > 0 ? (
-        <div
-          role="alert"
-          className="rounded-card border border-danger-fg bg-danger-bg px-4 py-3 text-sm text-danger-fg"
-        >
+        <div role="alert" className="rounded-card border border-danger-fg bg-danger-bg px-4 py-3 text-sm text-danger-fg">
           <p className="flex items-center gap-1.5 font-semibold">
             <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0" />
-            {h.problems.length} sự cố đang vượt ngưỡng (admin được báo in-app, nhắc lại sau{' '}
-            {t.repeatHours} giờ)
+            {h.problems.length} sự cố đang vượt ngưỡng (admin được báo in-app, nhắc lại sau {t.repeatHours} giờ)
           </p>
           <ul className="mt-1 list-disc space-y-0.5 pl-6">
             {h.problems.map((p) => (
@@ -944,90 +740,38 @@ function HealthBody({
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <Card
           title="Pancake"
-          after={
-            h.pancake.catalog.lastError && (
-              <p className="mt-1 break-words text-xs text-stone-500">
-                Lỗi gần nhất: {h.pancake.catalog.lastError}
-              </p>
-            )
-          }
+          after={h.pancake.catalog.lastError && <p className="mt-1 break-words text-xs text-stone-500">Lỗi gần nhất: {h.pancake.catalog.lastError}</p>}
         >
-          <Row
-            label="Cấu hình"
-            value={h.pancake.configured ? 'Đã cấu hình' : 'Chưa cấu hình'}
-            warn={!h.pancake.configured}
-          />
+          <Row label="Cấu hình" value={h.pancake.configured ? 'Đã cấu hình' : 'Chưa cấu hình'} warn={!h.pancake.configured} />
           <Row label="Đẩy đơn thành công gần nhất" value={ago(h.pancake.lastPushOkAt)} />
           <Row label="Nhận tin báo gần nhất" value={ago(h.pancake.lastWebhookAt)} />
           <Row label="Xử lý tin báo gần nhất" value={ago(h.pancake.lastWebhookProcessedAt)} />
-          <Row
-            label="Tin báo lỗi chưa xử lý"
-            value={h.pancake.webhookFailedOpen}
-            warn={h.pancake.webhookFailedOpen > 0}
-          />
-          <Row
-            label="Tin báo kẹt chưa xử lý"
-            value={h.pancake.webhookStuck}
-            warn={h.pancake.webhookStuck > 0}
-          />
+          <Row label="Tin báo lỗi chưa xử lý" value={h.pancake.webhookFailedOpen} warn={h.pancake.webhookFailedOpen > 0} />
+          <Row label="Tin báo kẹt chưa xử lý" value={h.pancake.webhookStuck} warn={h.pancake.webhookStuck > 0} />
           <Row label="Đơn chưa lên Pancake" value={h.pancake.unsynced} />
           {h.pancake.pushErrors && (
             <>
-              <Row
-                label="Chờ đẩy, Pancake tạm lỗi (tự thử lại)"
-                value={h.pancake.pushErrors.transient}
-              />
-              <Row
-                label="Lỗi vĩnh viễn: thiếu dữ liệu hoặc Pancake từ chối (cần sửa đơn)"
-                value={h.pancake.pushErrors.data + h.pancake.pushErrors.rejected}
-                warn={h.pancake.pushErrors.data + h.pancake.pushErrors.rejected > 0}
-              />
-              <Row
-                label="Lỗi khoá API Pancake (báo kỹ thuật)"
-                value={h.pancake.pushErrors.config}
-                warn={h.pancake.pushErrors.config > 0}
-              />
-              <Row
-                label="Chờ thử lại sau khi khoá đã đẩy được đơn khác"
-                value={h.pancake.pushErrors.configRecheck ?? 0}
-              />
+              <Row label="Chờ đẩy, Pancake tạm lỗi (tự thử lại)" value={h.pancake.pushErrors.transient} />
+              <Row label="Lỗi vĩnh viễn: thiếu dữ liệu hoặc Pancake từ chối (cần sửa đơn)" value={h.pancake.pushErrors.data + h.pancake.pushErrors.rejected} warn={h.pancake.pushErrors.data + h.pancake.pushErrors.rejected > 0} />
+              <Row label="Lỗi khoá API Pancake (báo kỹ thuật)" value={h.pancake.pushErrors.config} warn={h.pancake.pushErrors.config > 0} />
+              <Row label="Chờ thử lại sau khi khoá đã đẩy được đơn khác" value={h.pancake.pushErrors.configRecheck ?? 0} />
             </>
           )}
-          <Row
-            label={`Đơn kẹt quá ${t.unsyncedMinutes} phút`}
-            value={h.pancake.stuck}
-            warn={h.pancake.stuck >= t.stuckOrders}
-          />
-          <Row
-            label="Đơn cần xử lý theo Pancake"
-            value={h.pancake.attention}
-            warn={h.pancake.attention > 0}
-          />
+          <Row label={`Đơn kẹt quá ${t.unsyncedMinutes} phút`} value={h.pancake.stuck} warn={h.pancake.stuck >= t.stuckOrders} />
+          <Row label="Đơn cần xử lý theo Pancake" value={h.pancake.attention} warn={h.pancake.attention > 0} />
           <Row
             label="Đồng bộ danh mục"
             value={
-              h.pancake.catalog.lastErrorAt &&
-              (!h.pancake.catalog.lastOkAt ||
-                h.pancake.catalog.lastErrorAt > h.pancake.catalog.lastOkAt)
+              h.pancake.catalog.lastErrorAt && (!h.pancake.catalog.lastOkAt || h.pancake.catalog.lastErrorAt > h.pancake.catalog.lastOkAt)
                 ? `Lỗi ${ago(h.pancake.catalog.lastErrorAt)}`
                 : `OK ${ago(h.pancake.catalog.lastOkAt)}${h.pancake.catalog.detail?.count !== undefined ? ` · ${h.pancake.catalog.detail.count} SP` : ''}`
             }
-            warn={
-              !!h.pancake.catalog.lastErrorAt &&
-              (!h.pancake.catalog.lastOkAt ||
-                h.pancake.catalog.lastErrorAt > h.pancake.catalog.lastOkAt)
-            }
+            warn={!!h.pancake.catalog.lastErrorAt && (!h.pancake.catalog.lastOkAt || h.pancake.catalog.lastErrorAt > h.pancake.catalog.lastOkAt)}
           />
         </Card>
         <Card
           title="Gomdon (thu kèm rác)"
-          after={
-            h.gomdon.connection?.lastError && (
-              <p className="mt-1 break-words text-xs text-stone-500">
-                Lỗi gần nhất: {h.gomdon.connection.lastError}
-              </p>
-            )
-          }
+          after={h.gomdon.connection?.lastError && <p className="mt-1 break-words text-xs text-stone-500">Lỗi gần nhất: {h.gomdon.connection.lastError}</p>}
         >
           <Row label="Cấu hình" value={h.gomdon.configured ? 'Đã cấu hình' : 'Chưa cấu hình'} />
           <Row
@@ -1044,51 +788,24 @@ function HealthBody({
             warn={h.gomdon.credentialsRejected || gomdonLoginError}
           />
           <Row label="Nhận tin báo gần nhất" value={ago(h.gomdon.lastWebhookAt)} />
-          <Row
-            label="Tin báo lỗi chưa xử lý"
-            value={h.gomdon.webhookFailedOpen}
-            warn={h.gomdon.webhookFailedOpen > 0}
-          />
-          <Row
-            label={`Đơn thu gom chờ vận đơn quá ${t.gomdonBacklogMinutes} phút`}
-            value={h.gomdon.backlog}
-            warn={h.gomdon.backlog > 0}
-          />
-          <Row
-            label="Báo động chưa đóng"
-            value={h.gomdon.openAlerts}
-            warn={h.gomdon.openAlerts > 0}
-          />
-          <Row
-            label="Đơn cần xử lý thu gom"
-            value={h.gomdon.attention}
-            warn={h.gomdon.attention > 0}
-          />
+          <Row label="Tin báo lỗi chưa xử lý" value={h.gomdon.webhookFailedOpen} warn={h.gomdon.webhookFailedOpen > 0} />
+          <Row label={`Đơn thu gom chờ vận đơn quá ${t.gomdonBacklogMinutes} phút`} value={h.gomdon.backlog} warn={h.gomdon.backlog > 0} />
+          <Row label="Báo động chưa đóng" value={h.gomdon.openAlerts} warn={h.gomdon.openAlerts > 0} />
+          <Row label="Đơn cần xử lý thu gom" value={h.gomdon.attention} warn={h.gomdon.attention > 0} />
         </Card>
         {h.zns && (
           <Card
             title="Tin ZNS"
-            after={
-              h.zns.topError && (
-                <p className="mt-1 break-words text-xs text-stone-500">
-                  Lỗi gặp nhiều nhất: {h.zns.topError}
-                </p>
-              )
-            }
+            after={h.zns.topError && <p className="mt-1 break-words text-xs text-stone-500">Lỗi gặp nhiều nhất: {h.zns.topError}</p>}
           >
             <Row label="Tin gửi hỏng trong 24 giờ" value={h.zns.failed24h} warn={znsProblem} />
           </Card>
         )}
-        {h.alertChannels?.email && (
-          <EmailChannelCard email={h.alertChannels.email} canTest={canTestEmail} />
-        )}
+        {h.alertChannels?.email && <EmailChannelCard email={h.alertChannels.email} canTest={canTestEmail} />}
         {h.alertChannels?.webhook && <WebhookChannelCard webhook={h.alertChannels.webhook} />}
       </div>
 
-      <section
-        aria-label="Hàng đợi"
-        className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card"
-      >
+      <section aria-label="Hàng đợi" className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">
         <h3 className="font-display text-sm font-semibold text-stone-900">Hàng đợi xử lý nền</h3>
         {!h.queues.ok ? (
           <p className="mt-2 text-sm text-danger-fg">Không đọc được hàng đợi: {h.queues.error}</p>
@@ -1112,11 +829,7 @@ function HealthBody({
                     <td className="px-3 py-2">{r.waiting}</td>
                     <td className="px-3 py-2">{r.active}</td>
                     <td className="px-3 py-2">{r.delayed}</td>
-                    <td
-                      className={`px-3 py-2 ${r.failedLastHour >= t.queueFailed1h ? 'font-semibold text-danger-fg' : ''}`}
-                    >
-                      {r.failedLastHour}
-                    </td>
+                    <td className={`px-3 py-2 ${r.failedLastHour >= t.queueFailed1h ? 'font-semibold text-danger-fg' : ''}`}>{r.failedLastHour}</td>
                     <td className="px-3 py-2 text-stone-500">{r.failed}</td>
                   </tr>
                 ))}
@@ -1127,33 +840,17 @@ function HealthBody({
       </section>
 
       {h.cronJobs && h.cronJobs.length > 0 && (
-        <section
-          aria-label="Tác vụ nền"
-          className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card"
-        >
+        <section aria-label="Tác vụ nền" className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">
           <h3 className="font-display text-sm font-semibold text-stone-900">Việc tự chạy nền</h3>
-          <ul
-            aria-label="Việc tự chạy nền (khổ hẹp)"
-            data-testid="cron-cards"
-            className="mt-2 divide-y divide-stone-100 text-sm sm:hidden"
-          >
+          <ul aria-label="Việc tự chạy nền (khổ hẹp)" data-testid="cron-cards" className="mt-2 divide-y divide-stone-100 text-sm sm:hidden">
             {[...h.cronJobs]
-              .sort(
-                (a, b) =>
-                  b.consecutiveFailures - a.consecutiveFailures || a.job.localeCompare(b.job),
-              )
+              .sort((a, b) => b.consecutiveFailures - a.consecutiveFailures || a.job.localeCompare(b.job))
               .map((j) => (
                 <li key={j.job} className="py-2">
                   <b className="block text-stone-900">{cronTitle(j.job)}</b>
-                  <span
-                    className={`block text-xs ${j.lastOutcome === 'ERRORS' || j.lastOutcome === 'THREW' ? 'text-danger-fg' : 'text-stone-600'}`}
-                  >
-                    {cronOutcomeLabel(j)}
-                  </span>
+                  <span className={`block text-xs ${j.lastOutcome === 'ERRORS' || j.lastOutcome === 'THREW' ? 'text-danger-fg' : 'text-stone-600'}`}>{cronOutcomeLabel(j)}</span>
                   {j.lastError && (
-                    <span
-                      className={`block break-words text-xs ${j.consecutiveFailures > 0 ? 'text-danger-fg' : 'text-stone-500'}`}
-                    >
+                    <span className={`block break-words text-xs ${j.consecutiveFailures > 0 ? 'text-danger-fg' : 'text-stone-500'}`}>
                       {formatDateTime(j.lastErrorAt ?? j.lastFinishedAt)} · {j.lastError}
                     </span>
                   )}
@@ -1174,34 +871,23 @@ function HealthBody({
               </thead>
               <tbody>
                 {[...h.cronJobs]
-                  .sort(
-                    (a, b) =>
-                      b.consecutiveFailures - a.consecutiveFailures || a.job.localeCompare(b.job),
-                  )
+                  .sort((a, b) => b.consecutiveFailures - a.consecutiveFailures || a.job.localeCompare(b.job))
                   .map((j) => (
                     <tr key={j.job} className="border-t border-stone-100 align-top">
                       <td className="px-3 py-2 font-medium text-stone-900">
                         {CRON_JOB_LABELS[j.job] ? (
                           <>
                             {CRON_JOB_LABELS[j.job]}
-                            <span className="block break-all font-mono text-[11px] font-normal text-stone-500">
-                              {j.job}
-                            </span>
+                            <span className="block break-all font-mono text-[11px] font-normal text-stone-500">{j.job}</span>
                           </>
                         ) : (
                           <span className="break-all">{j.job}</span>
                         )}
                       </td>
-                      <td
-                        className={`px-3 py-2 ${j.lastOutcome === 'ERRORS' || j.lastOutcome === 'THREW' ? 'text-danger-fg' : 'text-stone-600'}`}
-                      >
-                        {cronOutcomeLabel(j)}
-                      </td>
+                      <td className={`px-3 py-2 ${j.lastOutcome === 'ERRORS' || j.lastOutcome === 'THREW' ? 'text-danger-fg' : 'text-stone-600'}`}>{cronOutcomeLabel(j)}</td>
                       <td className="px-3 py-2 text-xs text-stone-500">
                         {j.lastOutcome === 'SKIPPED' ? (
-                          <span className="block">
-                            Bỏ qua lúc {formatDateTime(j.lastFinishedAt)}
-                          </span>
+                          <span className="block">Bỏ qua lúc {formatDateTime(j.lastFinishedAt)}</span>
                         ) : (
                           <>
                             <span className="block">Bắt đầu {formatDateTime(j.lastStartedAt)}</span>
@@ -1213,24 +899,14 @@ function HealthBody({
                       <td className="px-3 py-2">
                         {j.lastError ? (
                           <>
-                            <span className="block text-xs text-stone-500">
-                              {formatDateTime(j.lastErrorAt ?? j.lastFinishedAt)}
-                            </span>
-                            <span
-                              className={`block break-words text-xs ${j.consecutiveFailures > 0 ? 'text-danger-fg' : 'text-stone-500'}`}
-                            >
-                              {j.lastError}
-                            </span>
+                            <span className="block text-xs text-stone-500">{formatDateTime(j.lastErrorAt ?? j.lastFinishedAt)}</span>
+                            <span className={`block break-words text-xs ${j.consecutiveFailures > 0 ? 'text-danger-fg' : 'text-stone-500'}`}>{j.lastError}</span>
                           </>
                         ) : (
                           <span className="text-stone-500">chưa có</span>
                         )}
                       </td>
-                      <td
-                        className={`px-3 py-2 ${j.consecutiveFailures > 0 ? 'font-semibold text-danger-fg' : 'text-stone-500'}`}
-                      >
-                        {j.consecutiveFailures}
-                      </td>
+                      <td className={`px-3 py-2 ${j.consecutiveFailures > 0 ? 'font-semibold text-danger-fg' : 'text-stone-500'}`}>{j.consecutiveFailures}</td>
                     </tr>
                   ))}
               </tbody>
@@ -1242,23 +918,15 @@ function HealthBody({
       {events.length > 0 && (
         <ListSection title="Tin báo lỗi cần xử lý">
           {events.map((e) => (
-            <li
-              key={`${e.source}-${e.id}`}
-              className="flex flex-wrap items-center justify-between gap-2 py-2"
-            >
+            <li key={`${e.source}-${e.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span className="min-w-0">
-                <span className="text-xs font-medium text-stone-500">
-                  {e.source === 'pancake' ? 'Pancake' : 'Gomdon'} ·{' '}
-                </span>
+                <span className="text-xs font-medium text-stone-500">{e.source === 'pancake' ? 'Pancake' : 'Gomdon'} · </span>
                 <b className="text-stone-900">{e.orderRef ?? 'Không rõ đơn'}</b>
                 <span className="text-xs text-stone-500">
                   {' '}
-                  · {e.eventType} · {e.status === 'FAILED' ? 'lỗi' : 'kẹt chưa xử lý'} ·{' '}
-                  {e.attempts} lần thử · nhận {formatDateTime(e.receivedAt)}
+                  · {e.eventType} · {e.status === 'FAILED' ? 'lỗi' : 'kẹt chưa xử lý'} · {e.attempts} lần thử · nhận {formatDateTime(e.receivedAt)}
                 </span>
-                {e.error && (
-                  <span className="block break-words text-xs text-danger-fg">{e.error}</span>
-                )}
+                {e.error && <span className="block break-words text-xs text-danger-fg">{e.error}</span>}
                 {isStaleStockEvent(e) && (
                   <span className="block text-xs text-stone-500">
                     Tồn kho cũ không chạy lại được — chạy Đồng bộ danh mục Pancake rồi bấm Đã xử lý.
@@ -1267,21 +935,11 @@ function HealthBody({
               </span>
               <span className="flex flex-wrap items-center gap-2">
                 {!isStaleStockEvent(e) && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => onRetry(e)}
-                    className={BTN_XS_SECONDARY}
-                  >
+                  <button type="button" disabled={busy} onClick={() => onRetry(e)} className={BTN_XS_SECONDARY}>
                     Chạy lại
                   </button>
                 )}
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => onDismiss(e)}
-                  className={BTN_XS_SECONDARY}
-                >
+                <button type="button" disabled={busy} onClick={() => onDismiss(e)} className={BTN_XS_SECONDARY}>
                   Đã xử lý
                 </button>
                 {e.orderRef && !e.orderRef.startsWith('#') && openOrder(e.orderRef)}
@@ -1289,8 +947,7 @@ function HealthBody({
             </li>
           ))}
           <li className="py-2 text-xs text-stone-500">
-            Tổng {eventsTotal} sự kiện. Chạy lại khi đã sửa nguyên nhân; Đã xử lý khi đã chỉnh tay
-            đơn cho đúng trạng thái.
+            Tổng {eventsTotal} sự kiện. Chạy lại khi đã sửa nguyên nhân; Đã xử lý khi đã chỉnh tay đơn cho đúng trạng thái.
           </li>
         </ListSection>
       )}
@@ -1301,26 +958,14 @@ function HealthBody({
             <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span className="min-w-0">
                 <b className="text-stone-900">{o.code}</b>
-                {o.pancakeAttentionAt && (
-                  <span className="text-xs text-stone-500">
-                    {' '}
-                    · từ {formatDateTime(o.pancakeAttentionAt)}
-                  </span>
-                )}
-                {o.pancakeAttention && (
-                  <span className="block break-words text-xs text-danger-fg">
-                    {o.pancakeAttention}
-                  </span>
-                )}
+                {o.pancakeAttentionAt && <span className="text-xs text-stone-500"> · từ {formatDateTime(o.pancakeAttentionAt)}</span>}
+                {o.pancakeAttention && <span className="block break-words text-xs text-danger-fg">{o.pancakeAttention}</span>}
               </span>
               {openOrder(o.code)}
             </li>
           ))}
           {h.pancake.attention > h.pancake.attentionOrders.length && (
-            <li className="py-2 text-xs text-stone-500">
-              Còn {h.pancake.attention - h.pancake.attentionOrders.length} đơn khác ở bộ lọc “Cần xử
-              lý Pancake”.
-            </li>
+            <li className="py-2 text-xs text-stone-500">Còn {h.pancake.attention - h.pancake.attentionOrders.length} đơn khác ở bộ lọc “Cần xử lý Pancake”.</li>
           )}
         </ListSection>
       )}
@@ -1335,12 +980,7 @@ function HealthBody({
                 <span className="block break-words text-xs text-danger-fg">{a.message}</span>
               </span>
               <span className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => onCloseAlert(a.id, a.orderCode)}
-                  className={BTN_XS_SECONDARY}
-                >
+                <button type="button" disabled={busy} onClick={() => onCloseAlert(a.id, a.orderCode)} className={BTN_XS_SECONDARY}>
                   Đóng báo động
                 </button>
                 {openOrder(a.orderCode)}
@@ -1358,39 +998,25 @@ function HealthBody({
                 <b className="text-stone-900">{o.code}</b>
                 <span className="text-xs text-stone-500">
                   {' '}
-                  · đặt {formatDateTime(o.createdAt)} ·{' '}
-                  {o.gomdonStatus === 'CREATING' ? 'đang tạo vận đơn' : 'chưa tạo được vận đơn'}
+                  · đặt {formatDateTime(o.createdAt)} · {o.gomdonStatus === 'CREATING' ? 'đang tạo vận đơn' : 'chưa tạo được vận đơn'}
                 </span>
               </span>
               {openOrder(o.code)}
             </li>
           ))}
           <li className="py-2 text-xs text-stone-500">
-            Hệ thống tự thử lại; quá 60 phút đơn được đẩy sang kho kèm ghi chú tạo vận đơn tay. Kiểm
-            kết nối Gomdon ở thẻ trên.
+            Hệ thống tự thử lại; quá 60 phút đơn được đẩy sang kho kèm ghi chú tạo vận đơn tay. Kiểm kết nối Gomdon ở thẻ trên.
           </li>
         </ListSection>
       )}
 
       {h.orders && h.orders.deliveredEffectsOrders.length > 0 && (
-        <ListSection
-          title={`Đơn đã giao chưa xong việc sau giao (${h.orders.deliveredEffectsPending})`}
-        >
+        <ListSection title={`Đơn đã giao chưa xong việc sau giao (${h.orders.deliveredEffectsPending})`}>
           {h.orders.deliveredEffectsOrders.map((o) => (
-            <li
-              key={o.id}
-              className="flex flex-wrap items-center justify-between gap-2 py-2"
-              data-delivered-effects={o.code}
-              data-stale={o.stale ? 'true' : undefined}
-            >
+            <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2" data-delivered-effects={o.code} data-stale={o.stale ? 'true' : undefined}>
               <span className="min-w-0">
                 <b className="text-stone-900">{o.code}</b>
-                {o.deliveredAt && (
-                  <span className="text-xs text-stone-500">
-                    {' '}
-                    · giao {formatDateTime(o.deliveredAt)}
-                  </span>
-                )}
+                {o.deliveredAt && <span className="text-xs text-stone-500"> · giao {formatDateTime(o.deliveredAt)}</span>}
                 {o.stale && (
                   <span className="ml-1.5 inline-block align-middle">
                     <ToneBadge tone="warning">Không tự chạy lại</ToneBadge>
@@ -1410,26 +1036,14 @@ function HealthBody({
       )}
 
       {h.pancake.stuckOrders.length > 0 && (
-        <section
-          aria-label="Đơn kẹt"
-          className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card"
-        >
+        <section aria-label="Đơn kẹt" className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-sm font-semibold text-stone-900">
               Đơn kẹt chưa lên Pancake ({h.pancake.stuck}
-              {h.pancake.stuck > h.pancake.stuckOrders.length
-                ? `, hiện ${h.pancake.stuckOrders.length} cũ nhất`
-                : ''}
-              )
+              {h.pancake.stuck > h.pancake.stuckOrders.length ? `, hiện ${h.pancake.stuckOrders.length} cũ nhất` : ''})
             </h3>
             {retryable.length > 1 && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => onRetryPush(retryable)}
-                className={`${BTN_XS_SECONDARY} inline-flex items-center gap-1`}
-                data-retry-all
-              >
+              <button type="button" disabled={busy} onClick={() => onRetryPush(retryable)} className={`${BTN_XS_SECONDARY} inline-flex items-center gap-1`} data-retry-all>
                 <RefreshCw aria-hidden="true" className="h-3 w-3" />
                 Đẩy lại {retryable.length} đơn tạm lỗi
               </button>
@@ -1440,22 +1054,9 @@ function HealthBody({
               <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="min-w-0">
                   <b className="text-stone-900">{o.code}</b>
-                  <span className="text-xs text-stone-500">
-                    {' '}
-                    · đặt {formatDateTime(o.createdAt)} ·{' '}
-                    {PUSH_STATUS_LABELS[o.pancakePushStatus ?? ''] ??
-                      o.pancakePushStatus ??
-                      'chưa đẩy'}{' '}
-                    · {o.pancakePushAttempts} lần thử
-                  </span>
-                  {stuckHint(o) && (
-                    <span className="block text-xs font-medium text-stone-700">{stuckHint(o)}</span>
-                  )}
-                  {o.pancakeSyncError && (
-                    <span className="block break-words text-xs text-danger-fg">
-                      {o.pancakeSyncError}
-                    </span>
-                  )}
+                  <span className="text-xs text-stone-500"> · đặt {formatDateTime(o.createdAt)} · {PUSH_STATUS_LABELS[o.pancakePushStatus ?? ''] ?? o.pancakePushStatus ?? 'chưa đẩy'} · {o.pancakePushAttempts} lần thử</span>
+                  {stuckHint(o) && <span className="block text-xs font-medium text-stone-700">{stuckHint(o)}</span>}
+                  {o.pancakeSyncError && <span className="block break-words text-xs text-danger-fg">{o.pancakeSyncError}</span>}
                 </span>
                 <span className="flex shrink-0 items-center gap-3">
                   {o.bulkRetry === true && (

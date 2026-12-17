@@ -78,6 +78,7 @@ const SUMMARY = (days: number) => ({
 const mount = async (isAdmin = true) => {
   const api = mockFetch({
     '/admin/ops/health': { body: HEALTH },
+    '/admin/partner-b2c/failed-orders': { body: { orders: [] } },
     '/admin/perf/vitals?days=28': { body: SUMMARY(28) },
     '/admin/perf/vitals?days=7': { body: SUMMARY(7) },
   });
@@ -90,7 +91,7 @@ const mount = async (isAdmin = true) => {
 
 describe('OpsHealthTab — Tốc độ trên máy khách', () => {
   it('lỗi tải số đo không thành báo động của trang Sức khoẻ, có nút Thử lại', async () => {
-    const api = mockFetch({ '/admin/ops/health': { body: HEALTH } });
+    const api = mockFetch({ '/admin/ops/health': { body: HEALTH }, '/admin/partner-b2c/failed-orders': { body: { orders: [] } } });
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const r = render(<OpsHealthTab />);
     mounted.push(r);
@@ -136,7 +137,7 @@ describe('OpsHealthTab — Tốc độ trên máy khách', () => {
   });
 
   it('chưa có số đo: ghi rõ cờ perf.rum_enabled; nhân viên không phải admin thì không gọi API số đo', async () => {
-    const empty = mockFetch({ '/admin/ops/health': { body: HEALTH }, '/admin/perf/vitals': { body: { ...SUMMARY(7), rows: [] } } });
+    const empty = mockFetch({ '/admin/ops/health': { body: HEALTH }, '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/perf/vitals': { body: { ...SUMMARY(7), rows: [] } } });
     vi.stubGlobal('fetch', vi.fn(empty.fn));
     const r = render(<OpsHealthTab />);
     mounted.push(r);

@@ -1462,6 +1462,8 @@ model PartnerOrderPush {
   cancelConfirmedAt DateTime?
   /// cancelled | already_cancelled | unknown_ref (ERP không có đơn: coi là xong)
   cancelResult      String?   @db.VarChar(20)
+  /// Admin bấm "đã kiểm tay": bộ quét không nhặt lại hay báo đơn này nữa.
+  ackedAt           DateTime?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 

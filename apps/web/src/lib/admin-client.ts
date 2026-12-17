@@ -2524,6 +2524,20 @@ export interface OpsHealth {
 }
 export const getOpsHealth = () => apiFetch<OpsHealth>('/admin/ops/health');
 
+/** Một dòng ở màn "Đơn ERP bị từ chối" (ChodeliPartnerOrderAdminController). Chỉ mã đơn và mã lỗi ngắn, không SĐT hay địa chỉ. */
+export interface PartnerB2cFailedOrder {
+  externalRef: string;
+  kind: 'tao' | 'huy' | 'chua_ro';
+  reason: string;
+  attempts: number;
+  failedAt: string | null;
+}
+export const getPartnerB2cFailedOrders = () => apiFetch<{ orders: PartnerB2cFailedOrder[] }>('/admin/partner-b2c/failed-orders');
+export const retryPartnerB2cOrder = (code: string) =>
+  apiFetch<{ ok: true }>(`/admin/partner-b2c/failed-orders/${encodeURIComponent(code)}/retry`, { method: 'POST', body: {} });
+export const ackPartnerB2cOrder = (code: string) =>
+  apiFetch<{ ok: true }>(`/admin/partner-b2c/failed-orders/${encodeURIComponent(code)}/ack`, { method: 'POST', body: {} });
+
 /** Một dòng outbox tin đơn gửi MSS (MssOrderEventRow ở apps/api/src/modules/integrations/mss/mss-order-events.admin.ts). SĐT đã che. */
 export interface MssOrderEventRow {
   eventId: string;

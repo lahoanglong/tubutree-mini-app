@@ -5,7 +5,7 @@ import type { OrderStatus } from '@prisma/client';
 import type { Queue } from 'bullmq';
 import { CHODELI_SKU_PREFIX } from '@tubutree/shared-types';
 import { CRON_TZ } from '../../../common/cron-tz';
-import { TrackCron } from '../../../common/cron-run/track-cron';
+import { markCronSkipped, TrackCron } from '../../../common/cron-run/track-cron';
 import { safeErrorText } from '../../../common/prisma-log-safe';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { ChodeliPartnerOrderAlertService } from './chodeli-partner-order.alert.service';
@@ -53,10 +53,29 @@ export class ChodeliPartnerOrderSweeper {
     this.readEnv = readEnv ?? (() => readChodeliPartnerOrderEnv());
   }
 
+  private running = false;
+
   @Cron('0 * * * * *', { timeZone: CRON_TZ })
   @TrackCron({ alertAfter: 5 })
   async sweep(now: Date = new Date()): Promise<number> {
-    if (!this.readEnv().active) return 0;
+    if (!this.readEnv().active) {
+      markCronSkipped('NOT_CONFIGURED');
+      return 0;
+    }
+    // Một lượt quét có thể quá 60 giây khi ERP chậm: không chạy chồng (chồng sẽ báo Admin hai lần).
+    if (this.running) {
+      markCronSkipped('LOCKED');
+      return 0;
+    }
+    this.running = true;
+    try {
+      return await this.sweepOnce(now);
+    } finally {
+      this.running = false;
+    }
+  }
+
+  private async sweepOnce(now: Date): Promise<number> {
     const variations = await this.prisma.variation.findMany({ where: { sku: { startsWith: CHODELI_SKU_PREFIX } }, select: { id: true } });
     if (variations.length === 0) return 0;
     const ids = variations.map((v) => v.id);
@@ -150,6 +169,7 @@ export class ChodeliPartnerOrderSweeper {
       where: {
         pushState: 'UNKNOWN',
         cancelConfirmedAt: null,
+        ackedAt: null,
         updatedAt: { lt: new Date(now.getTime() - CHODELI_PARTNER_ORDER_STUCK_AFTER_MS) },
         createdAt: { gte: new Date(now.getTime() - CHODELI_PARTNER_ORDER_CANCEL_LOOKBACK_MS) },
         OR: [{ cancelResult: null }, { cancelResult: { notIn: ['too_late', 'rejected'] } }],

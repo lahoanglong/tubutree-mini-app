@@ -80,7 +80,7 @@ const HEALTH = {
 
 describe('OpsHealthTab (PLATFORM-5, ADMINOPS-17)', () => {
   it('hiện sự cố vượt ngưỡng, mốc Pancake/Gomdon, bảng hàng đợi và đơn kẹt; mở đơn kẹt theo mã', async () => {
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body: HEALTH } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: HEALTH } }).fn));
     const onOpenOrder = vi.fn();
     const c = await mount(<OpsHealthTab onOpenOrder={onOpenOrder} />);
     const alert = c.querySelector('[role="alert"]')!;
@@ -104,7 +104,7 @@ describe('OpsHealthTab (PLATFORM-5, ADMINOPS-17)', () => {
       pancake: { ...HEALTH.pancake, catalog: { ...HEALTH.pancake.catalog, lastError: 'catalog 502' } },
       gomdon: { ...HEALTH.gomdon, connection: { ...HEALTH.gomdon.connection, lastError: 'login 401' } },
     };
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body: sick } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: sick } }).fn));
     const c = await mount(<OpsHealthTab onOpenOrder={vi.fn()} />);
     expect(c.textContent).toContain('Lỗi gần nhất: catalog 502');
     expect(c.textContent).toContain('Lỗi gần nhất: login 401');
@@ -114,6 +114,7 @@ describe('OpsHealthTab (PLATFORM-5, ADMINOPS-17)', () => {
 
   it('nút đồng bộ Pancake / ghi đè tồn kho / tính lại số đã bán qua hộp xác nhận rồi gọi đúng API', async () => {
     const api = mockFetch({
+      '/admin/partner-b2c/failed-orders': { body: { orders: [] } },
       '/admin/ops/health': { body: { ...HEALTH, problems: [] } },
       '/admin/pancake/sync': { body: { synced: 12, stockOverwritten: false } },
       '/admin/products/recompute-sold': { body: { updated: 7, zeroed: 2, scanned: 10 } },
@@ -148,6 +149,7 @@ describe('OpsHealthTab (PLATFORM-5, ADMINOPS-17)', () => {
 
   it('tính lại số đã bán khi không có gì đổi: báo số đã đúng, không hiện "0 sản phẩm" như job hỏng', async () => {
     const api = mockFetch({
+      '/admin/partner-b2c/failed-orders': { body: { orders: [] } },
       '/admin/ops/health': { body: { ...HEALTH, problems: [] } },
       '/admin/products/recompute-sold': { body: { updated: 0, zeroed: 0, scanned: 12 } },
     });
@@ -162,7 +164,7 @@ describe('OpsHealthTab (PLATFORM-5, ADMINOPS-17)', () => {
   });
 
   it('Redis không phản hồi: bảng hàng đợi đổi thành thông báo lỗi', async () => {
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body: { ...HEALTH, queues: { ok: false, error: 'Redis không phản hồi sau 2000ms' } } } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: { ...HEALTH, queues: { ok: false, error: 'Redis không phản hồi sau 2000ms' } } } }).fn));
     const c = await mount(<OpsHealthTab />);
     expect(c.textContent).toContain('Không đọc được hàng đợi: Redis không phản hồi sau 2000ms');
   });
@@ -214,7 +216,7 @@ describe('OpsHealthTab — việc cụ thể cần xử lý (R2-PLATFORM-1, R2-A
         stuckOrders: [{ ...HEALTH.pancake.stuckOrders[0]!, pancakeErrorKind: 'REJECTED' }],
       },
     };
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body: health } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: health } }).fn));
     const c = await mount(<OpsHealthTab onOpenOrder={vi.fn()} />);
     const pancake = c.querySelector('section[aria-label="Pancake"]')!;
     expect(pancake.textContent).toContain('Chờ đẩy, Pancake tạm lỗi (tự thử lại)3');
@@ -236,7 +238,7 @@ describe('OpsHealthTab — việc cụ thể cần xử lý (R2-PLATFORM-1, R2-A
         ],
       },
     };
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body: health } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: health } }).fn));
     const c = await mount(<OpsHealthTab onOpenOrder={vi.fn()} />);
     const text = c.querySelector('section[aria-label="Đơn kẹt"]')!.textContent!;
     expect(text).toContain('Khoá API đã đẩy được đơn khác: hệ thống tự thử lại đơn này');
@@ -255,7 +257,7 @@ describe('OpsHealthTab — việc cụ thể cần xử lý (R2-PLATFORM-1, R2-A
         stuckOrders: [{ ...base, id: 's3', code: 'TUBUSTALE', pancakePushStatus: 'STALE', pancakeErrorKind: 'REJECTED', pancakeSyncError: `${PANCAKE_FORBIDDEN_ERROR_PREFIX}Pancake trả 403` }],
       },
     };
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body: health } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: health } }).fn));
     const c = await mount(<OpsHealthTab onOpenOrder={vi.fn()} />);
     const text = c.querySelector('section[aria-label="Đơn kẹt"]')!.textContent!;
     expect(text).toContain('đã ngừng tự đẩy');
@@ -278,7 +280,7 @@ describe('OpsHealthTab — việc cụ thể cần xử lý (R2-PLATFORM-1, R2-A
         ],
       },
     };
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body: health } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: health } }).fn));
     const c = await mount(<OpsHealthTab onOpenOrder={vi.fn()} />);
     const rows = Array.from(c.querySelectorAll('section[aria-label="Đơn kẹt"] li')).map((li) => li.textContent ?? '');
     const row = (code: string) => rows.find((r) => r.includes(code))!;
@@ -293,13 +295,13 @@ describe('OpsHealthTab — việc cụ thể cần xử lý (R2-PLATFORM-1, R2-A
   });
 
   it('API cũ chưa trả pushErrors thì không hiện dòng loại lỗi', async () => {
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body: HEALTH } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: HEALTH } }).fn));
     const c = await mount(<OpsHealthTab onOpenOrder={vi.fn()} />);
     expect(c.querySelector('section[aria-label="Pancake"]')!.textContent).not.toContain('Lỗi khoá API Pancake');
   });
 
   it('liệt kê webhook lỗi (mã đơn, loại sự kiện, số lần thử, lỗi), đơn cần sửa tay Pancake, báo động Gomdon, đơn thu gom chờ vận đơn', async () => {
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body: ISSUES } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: ISSUES } }).fn));
     const onOpenOrder = vi.fn();
     const c = await mount(<OpsHealthTab onOpenOrder={onOpenOrder} />);
     const hooks = c.querySelector('section[aria-label="Tin báo lỗi cần xử lý"]')!;
@@ -328,7 +330,7 @@ describe('OpsHealthTab — việc cụ thể cần xử lý (R2-PLATFORM-1, R2-A
       ...HEALTH,
       orders: { deliveredEffectsPending: 3, deliveredEffectsStale: 1, deliveredEffectsOrders: [{ id: 'o9', code: 'TUBU2026101399999', deliveredAt: '2026-10-13T02:00:00.000Z' }] },
     };
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body: withOrders } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: withOrders } }).fn));
     const onOpenOrder = vi.fn();
     const c = await mount(<OpsHealthTab onOpenOrder={onOpenOrder} />);
     const sec = c.querySelector('section[aria-label="Đơn đã giao chưa xong việc sau giao (3)"]')!;
@@ -339,13 +341,14 @@ describe('OpsHealthTab — việc cụ thể cần xử lý (R2-PLATFORM-1, R2-A
 
     mounted.forEach((m) => m.unmount());
     mounted = [];
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body: HEALTH } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: HEALTH } }).fn));
     const old = await mount(<OpsHealthTab onOpenOrder={onOpenOrder} />);
     expect(old.textContent).not.toContain('chưa xong việc sau giao');
   });
 
   it('Chạy lại / Đã xử lý (qua xác nhận) / Đóng báo động gọi đúng API', async () => {
     const api = mockFetch({
+      '/admin/partner-b2c/failed-orders': { body: { orders: [] } },
       '/admin/ops/health': { body: ISSUES },
       '/admin/ops/webhook-events/pancake/evt1/retry': { body: { ok: true, message: 'Đã đưa sự kiện vào hàng đợi xử lý lại.' } },
       '/admin/ops/webhook-events/gomdon/g1/dismiss': { body: { ok: true, message: 'Đã đánh dấu đã xử lý.' } },
@@ -386,7 +389,7 @@ describe('OpsHealthTab — webhook tồn kho Pancake không chạy lại', () =>
         ],
       },
     };
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body: STOCK } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: STOCK } }).fn));
     const c = await mount(<OpsHealthTab />);
     const hooks = c.querySelector('section[aria-label="Tin báo lỗi cần xử lý"]')!;
     const labels = [...hooks.querySelectorAll('button')].map((b) => b.textContent);
@@ -415,7 +418,7 @@ describe('OpsHealthTab — kênh email báo động (R8)', () => {
     ...over,
   });
   const card = async (channels: unknown) => {
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body: { ...HEALTH, alertChannels: channels } } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: { ...HEALTH, alertChannels: channels } } }).fn));
     const c = await mount(<OpsHealthTab />);
     return { c, section: c.querySelector('section[aria-label="Báo động qua email"]') as HTMLElement | null };
   };
@@ -490,7 +493,7 @@ describe('OpsHealthTab — tác vụ nền (cron_runs)', () => {
   ];
 
   it('liệt kê job, lần thành công cuối, lỗi cuối và số lần lỗi liên tiếp; job đang lỗi tô đỏ', async () => {
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body: { ...HEALTH, cronJobs: JOBS } } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: { ...HEALTH, cronJobs: JOBS } } }).fn));
     const c = await mount(<OpsHealthTab />);
     const section = c.querySelector('section[aria-label="Tác vụ nền"]');
     expect(section).not.toBeNull();
@@ -517,7 +520,7 @@ describe('OpsHealthTab — tác vụ nền (cron_runs)', () => {
   });
 
   it('API cũ hoặc chưa có dòng nào: không hiện mục', async () => {
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body: HEALTH } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: HEALTH } }).fn));
     const c = await mount(<OpsHealthTab />);
     expect(c.querySelector('section[aria-label="Tác vụ nền"]')).toBeNull();
   });
@@ -529,7 +532,7 @@ describe('OpsHealthTab — việc nền lỗi không được báo xanh (QTUI-01
   const clean = { ...HEALTH, problems: [] };
 
   it('không có sự cố mà cron đang lỗi → không hiện "Mọi chỉ số trong ngưỡng", có cảnh báo tên dễ đọc, lỗi gần nhất và giờ, nằm trên các thẻ', async () => {
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body: { ...clean, cronJobs: [OK_JOB, BAD_JOB] } } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: { ...clean, cronJobs: [OK_JOB, BAD_JOB] } } }).fn));
     const c = await mount(<OpsHealthTab />);
     expect(c.textContent).not.toContain('Mọi chỉ số trong ngưỡng');
     const alert = c.querySelector('[role="alert"]')!;
@@ -543,14 +546,14 @@ describe('OpsHealthTab — việc nền lỗi không được báo xanh (QTUI-01
   });
 
   it('mọi việc nền OK và không sự cố → vẫn báo xanh', async () => {
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body: { ...clean, cronJobs: [OK_JOB] } } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: { ...clean, cronJobs: [OK_JOB] } } }).fn));
     const c = await mount(<OpsHealthTab />);
     expect(c.textContent).toContain('Mọi chỉ số trong ngưỡng');
     expect(c.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('khổ 375: bảng việc nền có dạng thẻ (tên, kết quả, lỗi gần nhất) chỉ hiện dưới sm, bảng ẩn dưới sm', async () => {
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body: { ...clean, cronJobs: [OK_JOB, BAD_JOB] } } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: { ...clean, cronJobs: [OK_JOB, BAD_JOB] } } }).fn));
     const c = await mount(<OpsHealthTab />);
     const cards = c.querySelector('[data-testid="cron-cards"]')!;
     expect(cards.className).toContain('sm:hidden');
@@ -564,7 +567,7 @@ describe('OpsHealthTab — việc nền lỗi không được báo xanh (QTUI-01
   it('thẻ Tin ZNS hiện số tin hỏng 24 giờ và lỗi gặp nhiều nhất; tô đỏ khi vượt ngưỡng', async () => {
     const zns = { failed24h: 8, topError: 'ZNS lỗi -124: token hết hạn' };
     const body = { ...HEALTH, zns, problems: [{ key: 'zns.failed', message: '8 tin ZNS gửi hỏng trong 24 giờ qua' }] };
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body } }).fn));
     const c = await mount(<OpsHealthTab />);
     const card = c.querySelector('section[aria-label="Tin ZNS"]')!;
     expect(card.textContent).toContain('Tin gửi hỏng trong 24 giờ8');
@@ -585,7 +588,7 @@ describe('OpsHealthTab — kênh webhook báo động (R6-ADMIN-4)', () => {
     ...over,
   });
   const card = async (w: unknown) => {
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body: { ...HEALTH, alertChannels: { email: EMAIL, webhook: w } } } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: { ...HEALTH, alertChannels: { email: EMAIL, webhook: w } } } }).fn));
     const c = await mount(<OpsHealthTab />);
     return c.querySelector('section[aria-label="Báo động tự động"]') as HTMLElement | null;
   };
@@ -647,6 +650,7 @@ describe('OpsHealthTab — lỗi email vĩnh viễn và nút Gửi email thử (
         'fetch',
         vi.fn(
           mockFetch({
+            '/admin/partner-b2c/failed-orders': { body: { orders: [] } },
             '/admin/ops/health': {
               body: health({
                 ...READY,
@@ -673,6 +677,7 @@ describe('OpsHealthTab — lỗi email vĩnh viễn và nút Gửi email thử (
         'fetch',
         vi.fn(
           mockFetch({
+            '/admin/partner-b2c/failed-orders': { body: { orders: [] } },
             '/admin/ops/health': {
               body: health({
                 ...READY,
@@ -701,7 +706,7 @@ describe('OpsHealthTab — lỗi email vĩnh viễn và nút Gửi email thử (
     it('R5-ADMIN-3: lỗi mạng tiếng Anh được dịch, chuỗi gốc chỉ nằm trong Chi tiết kỹ thuật', async () => {
       vi.stubGlobal(
         'fetch',
-        vi.fn(mockFetch({ '/admin/ops/health': { body: health({ ...READY, lastErrorAt: '2026-10-14T02:30:00.000Z', lastError: 'ETIMEDOUT: Greeting never received', lastErrorKind: 'TRANSIENT' }) } }).fn),
+        vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: health({ ...READY, lastErrorAt: '2026-10-14T02:30:00.000Z', lastError: 'ETIMEDOUT: Greeting never received', lastErrorKind: 'TRANSIENT' }) } }).fn),
       );
       const c = await mount(<OpsHealthTab />);
       const card = cardOf(c);
@@ -716,7 +721,7 @@ describe('OpsHealthTab — lỗi email vĩnh viễn và nút Gửi email thử (
       const hint = 'Máy chủ SMTP từ chối vĩnh viễn — kiểm tra OPS_ALERT_EMAIL_TO, SMTP_FROM và quyền gửi của tài khoản.';
       vi.stubGlobal(
         'fetch',
-        vi.fn(mockFetch({ '/admin/ops/health': { body: health({ ...READY, lastErrorAt: '2026-10-14T02:30:00.000Z', lastError: 'EENVELOPE: 550 5.1.1 User unknown', lastErrorKind: 'PERMANENT', lastErrorHint: hint }) } }).fn),
+        vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: health({ ...READY, lastErrorAt: '2026-10-14T02:30:00.000Z', lastError: 'EENVELOPE: 550 5.1.1 User unknown', lastErrorKind: 'PERMANENT', lastErrorHint: hint }) } }).fn),
       );
       const c = await mount(<OpsHealthTab />);
       expect(cardOf(c).textContent).toContain('OPS_ALERT_EMAIL_TO, SMTP_FROM');
@@ -725,7 +730,7 @@ describe('OpsHealthTab — lỗi email vĩnh viễn và nút Gửi email thử (
     it('lỗi tạm thời: chỉ có dòng lỗi gần nhất, không có lời chỉ sửa cấu hình', async () => {
       vi.stubGlobal(
         'fetch',
-        vi.fn(mockFetch({ '/admin/ops/health': { body: health({ ...READY, lastErrorAt: '2026-10-14T02:30:00.000Z', lastError: 'ETIMEDOUT', lastErrorKind: 'TRANSIENT' }) } }).fn),
+        vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: health({ ...READY, lastErrorAt: '2026-10-14T02:30:00.000Z', lastError: 'ETIMEDOUT', lastErrorKind: 'TRANSIENT' }) } }).fn),
       );
       const c = await mount(<OpsHealthTab />);
       expect(cardOf(c).textContent).toContain('Hết thời gian chờ máy chủ SMTP');
@@ -738,6 +743,7 @@ describe('OpsHealthTab — lỗi email vĩnh viễn và nút Gửi email thử (
         'fetch',
         vi.fn(
           mockFetch({
+            '/admin/partner-b2c/failed-orders': { body: { orders: [] } },
             '/admin/ops/health': {
               body: health({ ...READY, lastOkAt: '2026-10-14T03:00:00.000Z', lastErrorAt: '2026-10-14T02:30:00.000Z', lastError: 'EAUTH: 535', lastErrorKind: 'AUTH', lastErrorHint: AUTH_HINT }),
             },
@@ -752,7 +758,7 @@ describe('OpsHealthTab — lỗi email vĩnh viễn và nút Gửi email thử (
 
     it('API cũ chưa có lastErrorKind/lastErrorHint: vẫn hiện lỗi gần nhất như trước', async () => {
       const { lastErrorKind: _k, lastErrorHint: _h, ...old } = READY;
-      vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body: health({ ...old, lastErrorAt: '2026-10-14T02:30:00.000Z', lastError: 'EAUTH: 535' }) } }).fn));
+      vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: health({ ...old, lastErrorAt: '2026-10-14T02:30:00.000Z', lastError: 'EAUTH: 535' }) } }).fn));
       const c = await mount(<OpsHealthTab />);
       expect(cardOf(c).textContent).toContain('sai tài khoản hoặc mật khẩu SMTP');
       expect(cardOf(c).querySelector('details')?.textContent).toContain('EAUTH: 535');
@@ -761,7 +767,7 @@ describe('OpsHealthTab — lỗi email vĩnh viễn và nút Gửi email thử (
 
   describe('nút Gửi email thử', () => {
     const mountReady = async (extra: Parameters<typeof mockFetch>[0] = {}, props: { isAdmin?: boolean } = {}, email: Record<string, unknown> = READY) => {
-      const api = mockFetch({ '/admin/ops/health': { body: health(email) }, ...extra });
+      const api = mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: health(email) }, ...extra });
       vi.stubGlobal('fetch', vi.fn(api.fn));
       const c = await mount(<OpsHealthTab {...props} />);
       return { api, c };
@@ -914,7 +920,7 @@ describe('OpsHealthTab — lỗi email vĩnh viễn và nút Gửi email thử (
     });
 
     it('mất mạng: báo lỗi mạng, nút dùng lại được', async () => {
-      const api = mockFetch({ '/admin/ops/health': { body: health(READY) } });
+      const api = mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: health(READY) } });
       vi.stubGlobal(
         'fetch',
         vi.fn(async (url: string, init?: RequestInit) => {
@@ -934,7 +940,7 @@ describe('OpsHealthTab — lỗi email vĩnh viễn và nút Gửi email thử (
     it('khoá nút và đổi chữ "Đang gửi…" trong lúc gửi; bấm thêm không gửi lần hai', async () => {
       let release!: () => void;
       const gate = new Promise<void>((r) => (release = r));
-      const api = mockFetch({ '/admin/ops/health': { body: health(READY) } });
+      const api = mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: health(READY) } });
       let posts = 0;
       vi.stubGlobal(
         'fetch',
@@ -1099,6 +1105,7 @@ describe('OpsHealthTab — đẩy lại đơn tạm lỗi và đơn giao quá c�
 
   it('chỉ đơn API đánh dấu bulkRetry có nút "Đẩy lại"; một chạm gọi API với đúng một id, không hỏi', async () => {
     const api = mockFetch({
+      '/admin/partner-b2c/failed-orders': { body: { orders: [] } },
       '/admin/ops/health': { body: health([stuck('o1', 'TB-1'), stuck('o2', 'TB-DATA', { pancakeErrorKind: 'DATA', bulkRetry: false })]) },
       '/admin/pancake/orders/push-retry': { body: { ok: true, queued: 1, skipped: 0, results: [{ id: 'o1', ok: true, message: 'x' }], message: 'Đã xếp lệnh đẩy 1/1 đơn sang Pancake.' } },
     });
@@ -1118,6 +1125,7 @@ describe('OpsHealthTab — đẩy lại đơn tạm lỗi và đơn giao quá c�
 
   it('từ 2 đơn đủ điều kiện: nút "Đẩy lại N đơn tạm lỗi" hỏi trước; huỷ thì không gọi; đồng ý thì gửi đúng các id đủ điều kiện', async () => {
     const api = mockFetch({
+      '/admin/partner-b2c/failed-orders': { body: { orders: [] } },
       '/admin/ops/health': { body: health([stuck('o1', 'TB-1'), stuck('o2', 'TB-STALE', { pancakePushStatus: 'STALE', bulkRetry: false }), stuck('o3', 'TB-3', { pancakeErrorKind: 'CONFIG_RECHECK' })]) },
       '/admin/pancake/orders/push-retry': {
         body: { ok: true, queued: 0, skipped: 2, results: [], message: 'Không đơn nào được xếp lệnh đẩy. Đơn TB-1 đang được đẩy sang Pancake.' },
@@ -1144,7 +1152,7 @@ describe('OpsHealthTab — đẩy lại đơn tạm lỗi và đơn giao quá c�
   });
 
   it('API cũ chưa trả bulkRetry: không hiện nút đẩy lại nào', async () => {
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body: health([{ ...HEALTH.pancake.stuckOrders[0]! }]) } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: health([{ ...HEALTH.pancake.stuckOrders[0]! }]) } }).fn));
     const c = await mount(<OpsHealthTab onOpenOrder={vi.fn()} />);
     expect(c.querySelector('[data-retry-one], [data-retry-all]')).toBeNull();
   });
@@ -1158,7 +1166,7 @@ describe('OpsHealthTab — đẩy lại đơn tạm lỗi và đơn giao quá c�
         { id: 'd2', code: 'TB-NEW', deliveredAt: '2026-10-13T03:00:00.000Z', stale: false },
       ],
     };
-    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/ops/health': { body: health([], orders) } }).fn));
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/partner-b2c/failed-orders': { body: { orders: [] } }, '/admin/ops/health': { body: health([], orders) } }).fn));
     const onOpenOrder = vi.fn();
     const c = await mount(<OpsHealthTab onOpenOrder={onOpenOrder} />);
     const old = c.querySelector('[data-delivered-effects="TB-OLD"]')!;

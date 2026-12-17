@@ -10,15 +10,16 @@ export type FakePushRow = {
   cancelResult: string | null;
   updatedAt: Date;
   createdAt: Date;
+  ackedAt: Date | null;
 };
 
-type Where = { orderCode?: string | { in: string[] }; cancelRequestedAt?: null; pushState?: string | { not: string }; updatedAt?: { lt: Date }; cancelConfirmedAt?: null; createdAt?: { gte: Date }; cancelResult?: null; OR?: { cancelResult: null | { notIn: string[] } }[] };
-const KNOWN_WHERE = new Set(['orderCode', 'cancelRequestedAt', 'cancelConfirmedAt', 'pushState', 'updatedAt', 'createdAt', 'OR', 'cancelResult']);
+type Where = { orderCode?: string | { in: string[] }; cancelRequestedAt?: null; pushState?: string | { not: string }; updatedAt?: { lt: Date }; cancelConfirmedAt?: null; createdAt?: { gte: Date }; cancelResult?: null; ackedAt?: null; OR?: { cancelResult: null | { notIn: string[] } }[] };
+const KNOWN_WHERE = new Set(['orderCode', 'cancelRequestedAt', 'cancelConfirmedAt', 'pushState', 'updatedAt', 'createdAt', 'OR', 'cancelResult', 'ackedAt']);
 const KNOWN_FIND = new Set(['where', 'select', 'orderBy', 'take']);
 
 export function fakePushStore(seed: Partial<FakePushRow>[] = []) {
   const rows = new Map<string, FakePushRow>();
-  const blank = (orderCode: string): FakePushRow => ({ orderCode, pushState: 'UNKNOWN', pushAttempts: 0, pushInFlightUntil: null, pushConfirmedAt: null, cancelRequestedAt: null, cancelConfirmedAt: null, cancelResult: null, updatedAt: new Date(), createdAt: new Date() });
+  const blank = (orderCode: string): FakePushRow => ({ orderCode, pushState: 'UNKNOWN', pushAttempts: 0, pushInFlightUntil: null, pushConfirmedAt: null, cancelRequestedAt: null, cancelConfirmedAt: null, cancelResult: null, updatedAt: new Date(), createdAt: new Date(), ackedAt: null });
   for (const s of seed) rows.set(s.orderCode!, { ...blank(s.orderCode!), ...s });
   const apply = (row: FakePushRow, data: Record<string, unknown>) => {
     row.updatedAt = new Date();
@@ -33,6 +34,7 @@ export function fakePushStore(seed: Partial<FakePushRow>[] = []) {
     if (where.cancelRequestedAt !== undefined && where.cancelRequestedAt !== null) throw new Error('fake-store: cancelRequestedAt chỉ hiểu null');
     if (where.pushState !== undefined && typeof where.pushState !== 'string' && !('not' in where.pushState)) throw new Error('fake-store: pushState chỉ hiểu chuỗi hoặc {not}');
     if (where.OR && !where.OR.some((c) => (c.cancelResult === null ? r.cancelResult === null : !c.cancelResult.notIn.includes(r.cancelResult ?? '')))) return false;
+    if (where.ackedAt === null && r.ackedAt !== null) return false;
     if (where.cancelResult !== undefined && where.cancelResult !== null) throw new Error('fake-store: cancelResult chỉ hiểu null');
     if (where.cancelResult === null && r.cancelResult !== null) return false;
     if (where.cancelConfirmedAt === null && r.cancelConfirmedAt !== null) return false;
