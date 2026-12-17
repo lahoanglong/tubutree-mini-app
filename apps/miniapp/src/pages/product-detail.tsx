@@ -116,6 +116,7 @@ import { ecoFactLines } from '@tubutree/app-core/eco/fact-lines';
 import { PriceTag } from '../components/ui/price-tag';
 import { PointsEarnLine } from '../components/product/points-earn-line';
 import { Badge } from '../components/ui/badge';
+import { isChodeliMuaHoSku, isChodeliProduct } from '@tubutree/app-core/food-zone';
 import { Icon } from '../components/ui/icon';
 import { ProductRail } from '../components/ui/product-rail';
 import { rowKeyboardProps } from '../components/ui/row-keyboard';
@@ -933,7 +934,12 @@ export default function ProductDetailPage() {
       <ShopTopBar title={p.name} threshold={PDP_TITLE_BAR_FROM} />
       <div data-pdp-block="gallery">
         {/* `selectedId` chỉ có sau khi khách tự chọn phân loại (chỉ có từ 2 phân loại): lúc mở trang (phân loại mặc định) thư viện không nhảy, ảnh đầu vẫn là ảnh LCP. */}
-        <Gallery key={p.slug} images={p.images.length > 0 ? p.images : p.thumbnail ? [p.thumbnail] : []} videos={p.videos} clips={playableClips(clipsQ.data?.items ?? [])} alt={p.name} focusSrc={selectedId && variations.length > 1 ? selected?.imageUrl : null} />
+        <Gallery key={p.slug} images={p.images.length > 0 ? p.images : p.thumbnail ? [p.thumbnail] : []} videos={p.videos} clips={playableClips(clipsQ.data?.items ?? [])} alt={p.name} focusSrc={selectedId && variations.length > 1 ? selected?.imageUrl : null} chodeliFood={isChodeliProduct({ brand: p.brand, sku: variations[0]?.sku })} />
+        {variations.some((v) => isChodeliMuaHoSku(v.sku)) && (
+          <Box px={4} pt={2} style={{ background: 'var(--color-bg-surface)' }}>
+            <Badge tone="info" size="sm">{fillCopy('pdp.muaHo')}</Badge>
+          </Box>
+        )}
         {flashItem && priceView.isFlash && !refillActive && (
           <FlashPriceBar
             price={price}
@@ -1631,11 +1637,11 @@ export function GallerySlide({ src, alt, eager }: { src: string; alt: string; ea
 }
 
 /** Carousel ảnh và video scroll-snap + dots — không cần lib ngoài. `focusSrc`: ảnh của phân loại khách vừa chọn, cuộn tới ô ảnh đó. */
-export function Gallery({ images, videos, clips, alt, focusSrc }: { images: string[]; videos?: string[]; clips?: readonly PdpClipMedia[]; alt: string; focusSrc?: string | null }) {
+export function Gallery({ images, videos, clips, alt, focusSrc, chodeliFood = false }: { images: string[]; videos?: string[]; clips?: readonly PdpClipMedia[]; alt: string; focusSrc?: string | null; chodeliFood?: boolean }) {
   const [index, setIndex] = useState(0);
   // Ảnh không bấm được nên vùng cuộn phải tự focus được khi tràn, nếu không bàn phím không lật ảnh được (axe scrollable-region-focusable).
   const track = useScrollHints<HTMLDivElement>();
-  const media = pdpMedia(images, videos, { clips });
+  const media = pdpMedia(images, videos, { clips, chodeliFood, realPhotoBadge: fillCopy('pdp.realPhoto') });
   const firstVideo = pdpFirstVideoIndex(media);
   const jumpTo = pdpMediaIndexOfImage(media, focusSrc);
   const trackEl = track.ref;
@@ -1702,6 +1708,11 @@ export function Gallery({ images, videos, clips, alt, focusSrc }: { images: stri
           ),
         )}
       </div>
+      {media[index]?.kind === 'image' && (media[index] as { badge?: string }).badge && (
+        <span data-testid="pdp-photo-badge" className="tubu-pdp-photo-badge">
+          <Badge tone="neutral" size="sm">{(media[index] as { badge?: string }).badge}</Badge>
+        </span>
+      )}
       {firstVideo > 0 && index < firstVideo && (
         <button type="button" onClick={() => goTo(firstVideo)} className="tubu-pdp-video-jump" data-testid="pdp-video-jump">
           <Play aria-hidden="true" fill="currentColor" />
