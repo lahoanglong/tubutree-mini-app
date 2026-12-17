@@ -36,7 +36,9 @@ export class ChodeliPartnerOrderAdminController {
   /** Xếp lại tay một đơn đã dừng (sau khi ERP/Admin sửa nguyên nhân). Không có đường nào khác tự xếp lại đơn đã hỏng. */
   @Post('failed-orders/:code/retry')
   async retry(@Param('code') code: string): Promise<{ ok: true }> {
-    const job = /^[A-Za-z0-9_-]{1,64}$/.test(code) ? await this.queue.getJob(code) : null;
+    const valid = /^[A-Za-z0-9_-]{1,64}$/.test(code);
+    let job = valid ? await this.queue.getJob(code) : null;
+    if (valid && (!job || (await job.getState()) !== 'failed')) job = await this.queue.getJob(`cancel-${code}`);
     if (!job || (await job.getState()) !== 'failed') throw new NotFoundException({ error: 'not_failed', message: 'not_failed' });
     await job.retry('failed');
     return { ok: true };

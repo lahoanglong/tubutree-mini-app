@@ -122,11 +122,16 @@ export class ChodeliPartnerOrderSender {
       // Hợp đồng v1.3: ERP đã giữ mốc huỷ của mã đơn này (lệnh huỷ tới trước) nên từ chối tạo bằng 409 already_cancelled: xong, không báo lỗi.
       if (err instanceof UnrecoverableError && err.message === 'chodeli_http_409_already_cancelled') {
         await this.prisma.partnerOrderPush.update({ where: { orderCode: code }, data: { pushState: 'REJECTED', pushInFlightUntil: null, cancelConfirmedAt: new Date(), cancelResult: 'already_cancelled' } });
+        // ERP nói đã huỷ mà đơn Tubu còn sống (ERP lỗi hoặc nhân viên ERP huỷ tay): không được im lặng, báo Admin qua lỗi dứt khoát.
+        const fresh = await this.prisma.partnerOrderPush.findUnique({ where: { orderCode: code } });
+        if (!fresh?.cancelRequestedAt) throw new UnrecoverableError('chodeli_http_409_already_cancelled_live_order');
         this.logger.warn(`Chợ Deli ${code}: ERP đã có mốc huỷ cho đơn này, không tạo (xong).`);
         return 'erp_already_cancelled';
       }
       // Chắc chắn chưa tạo (4xx dứt khoát) thì REJECTED. Còn lại (timeout, mạng, 5xx, 409 conflict_payload) vẫn UNKNOWN và giữ mốc "đang bay" thêm vài phút: ERP chậm có thể còn đang ghi đơn.
-      const definite = err instanceof UnrecoverableError && isDefiniteNotCreated(err.message);
+      // Lần trước đã "chưa rõ" thì một lần từ chối dứt khoát KHÔNG xoá được nghi vấn ERP đã tạo từ lần trước: giữ UNKNOWN.
+      const earlierUnknown = row?.pushState === 'UNKNOWN' && row.pushAttempts > 0;
+      const definite = err instanceof UnrecoverableError && isDefiniteNotCreated(err.message) && !earlierUnknown;
       await this.prisma.partnerOrderPush
         .update({ where: { orderCode: code }, data: definite ? { pushState: 'REJECTED', pushInFlightUntil: null } : { pushInFlightUntil: new Date(Date.now() + CHODELI_PARTNER_ORDER_INFLIGHT_GRACE_MS) } })
         .catch(() => undefined);
@@ -157,13 +162,15 @@ export class ChodeliPartnerOrderSender {
     try {
       res = await this.post(env, '/cancel', code, `cancel:${code}`, JSON.stringify({ schema: PARTNER_B2C_CANCEL_SCHEMA, external_ref: code, reason: 'cancelled' }), attempt, true);
     } catch (err) {
-      // ERP từ chối dứt khoát lệnh huỷ (vd 409 too_late): ghi kết quả cuối để bộ quét không gửi và báo lại mãi; Admin đã được báo ở processor.
+      // ERP từ chối dứt khoát lệnh huỷ (vd 409 too_late): ghi kết quả để bộ quét không báo lại mãi nhưng KHÔNG đóng dấu xong: Admin sửa nguyên nhân rồi bấm thử lại thì lệnh huỷ vẫn đi được.
       if (err instanceof UnrecoverableError) {
-        await this.prisma.partnerOrderPush.update({ where: { orderCode: code }, data: { cancelConfirmedAt: new Date(), cancelResult: err.message.startsWith('chodeli_http_409_too_late') ? 'too_late' : 'rejected' } }).catch(() => undefined);
+        await this.prisma.partnerOrderPush.update({ where: { orderCode: code }, data: { cancelResult: err.message.startsWith('chodeli_http_409_too_late') ? 'too_late' : 'rejected' } }).catch(() => undefined);
       }
       throw err;
     }
     const unknownRef = res.status === 404;
+    // ERP từng trả 201 cho đơn này mà nay nói không có: bất thường, không ghi "xong".
+    if (unknownRef && row.pushState === 'CONFIRMED') throw new UnrecoverableError('chodeli_http_404_unknown_ref_after_confirmed');
     // v1.3: ERP lưu mốc huỷ khi nhận lệnh huỷ cho đơn chưa có và từ chối tạo sau đó (409 already_cancelled), nên 404 unknown_ref là xong.
     if (unknownRef) this.logger.warn(`Chợ Deli ${code}: ERP chưa có đơn này (unknown_ref), ERP giữ mốc huỷ, ghi nhận huỷ xong.`);
     await this.prisma.partnerOrderPush.update({
@@ -196,7 +203,9 @@ export class ChodeliPartnerOrderSender {
         this.logger.log(`Chợ Deli ${code}: đã ${op} (HTTP ${res.status}, ${ms} ms, lần ${attempt}${warnings > 0 ? `, ERP cảnh báo ${warnings} dòng lệch giá cần nhân viên kiểm` : ''}).`);
         return { status: res.status, reason: okStatus };
       }
-      if (acceptNotFound && res.status === 404) return { status: 404, reason: 'unknown_ref' };
+      // Thân phản hồi chỉ đọc được một lần: đọc mã lỗi một chỗ rồi dùng lại.
+      const earlyReason = acceptNotFound && res.status === 404 ? await reasonOf(res) : undefined;
+      if (earlyReason === 'unknown_ref') return { status: 404, reason: 'unknown_ref' };
       if (res.status >= 300 && res.status < 400) {
         this.logger.error(`Chợ Deli ${code}: ERP chuyển hướng HTTP ${res.status}, dừng (không theo chuyển hướng), cần xử lý tay.`);
         throw new UnrecoverableError(`chodeli_http_${res.status}`);
@@ -205,7 +214,7 @@ export class ChodeliPartnerOrderSender {
         this.logger.warn(`Chợ Deli ${code}: HTTP ${res.status} (${ms} ms, lần ${attempt}), sẽ thử lại.`);
         throw new Error(`chodeli_http_${res.status}`);
       }
-      const reason = await reasonOf(res);
+      const reason = earlyReason !== undefined ? earlyReason : await reasonOf(res);
       this.logger.error(`Chợ Deli ${code}: ERP từ chối HTTP ${res.status}${reason ? ` ${reason}` : ''} (lần ${attempt}), dừng, cần xử lý tay.`);
       throw new UnrecoverableError(`chodeli_http_${res.status}${reason ? `_${reason}` : ''}`);
     } catch (err) {

@@ -82,7 +82,7 @@ function mssSample(response: unknown) {
 /** Mẫu v1.3 cho ERP: lệnh huỷ tới TRƯỚC lệnh tạo. Chữ ký/thân lấy từ chính đầu gửi; `expected` là hành vi ERP phải có. */
 function cancelBeforeCreateSample() {
   const cancel = cancelSample();
-  const create = erpSample('Lệnh tạo tới SAU lệnh huỷ (cùng external_ref, cùng Idempotency-Key = mã đơn)', { ...base, items: [base.items[0]!] });
+  const create = erpSample('Lệnh tạo tới SAU lệnh huỷ (cùng external_ref, cùng Idempotency-Key = mã đơn)', { ...base, items: [base.items[0]!], subtotal: 100000, total: 115000 });
   return {
     description: 'v1.3 huỷ-trước-tạo: gửi `cancel` rồi `create` cho CÙNG external_ref. ERP lưu mốc huỷ ở lệnh huỷ và từ chối tạo.',
     steps: [

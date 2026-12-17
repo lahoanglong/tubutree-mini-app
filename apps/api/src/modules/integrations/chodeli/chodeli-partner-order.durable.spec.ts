@@ -230,7 +230,13 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (hợp đồng v1.2)', ()
     const w = world({ rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', cancelRequestedAt: new Date() }] });
     expect(await w.sender.deliverCancel('TB1')).toBe('cancel_unknown_ref');
     expect(w.erp.tombstones.has('TB1')).toBe(true);
-    w.push.rows.get('TB1')!.cancelRequestedAt = null; // job tạo đã vượt qua bước kiểm trước khi huỷ được ghi (nhận lượt xong trước)
+    w.push.rows.get('TB1')!.cancelRequestedAt = null; // job tạo nhận lượt xong trước khi huỷ được ghi
+    const realClaim = w.push.updateMany.getMockImplementation()!;
+    w.push.updateMany.mockImplementationOnce(async (a: Parameters<typeof realClaim>[0]) => {
+      const r = await realClaim(a);
+      w.push.rows.get('TB1')!.cancelRequestedAt = new Date(); // khách huỷ đúng lúc lệnh tạo đang bay
+      return r;
+    });
     expect(await w.sender.deliver('TB1', 2)).toBe('erp_already_cancelled');
     expect(w.erp.created.size).toBe(0);
     expect(w.push.rows.get('TB1')).toMatchObject({ pushState: 'REJECTED', cancelResult: 'already_cancelled' });
@@ -246,5 +252,44 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (hợp đồng v1.2)', ()
     await proc.process({ name: 'cancel', data: { code: 'TB1' }, attemptsMade: 0 } as never);
     expect(sender.deliverCancel).toHaveBeenCalledWith('TB1', 1);
     expect(alerts.alert).not.toHaveBeenCalled();
+  });
+
+  it('lần 1 timeout-đã-tạo, lần 2 bị 403 từ chối: vẫn UNKNOWN, khách huỷ thì lệnh huỷ vẫn tới ERP', async () => {
+    const w = world();
+    w.erp.script.push('timeout_after_create');
+    await expect(w.sender.deliver('TB1')).rejects.toThrow('chodeli_timeout');
+    const refuse = new ChodeliPartnerOrderSender(w.prisma as never, () => readChodeliPartnerOrderEnv(ON), (async () => ({ status: 403, text: async () => '{"error":"forbidden"}' })) as never);
+    await expect(refuse.deliver('TB1', 2)).rejects.toThrow('chodeli_http_403_forbidden');
+    expect(w.push.rows.get('TB1')).toMatchObject({ pushState: 'UNKNOWN' });
+    w.push.rows.get('TB1')!.pushInFlightUntil = new Date(Date.now() - 1);
+    w.push.rows.get('TB1')!.cancelRequestedAt = new Date();
+    expect(await w.sender.deliverCancel('TB1')).toBe('sent');
+    expect(w.erp.cancelled.has('TB1')).toBe(true);
+  });
+
+  it('lệnh huỷ nhận 404 KHÔNG có unknown_ref (route sai/proxy): không ghi xong, ném lỗi dứt khoát; đơn CONFIRMED mà nhận unknown_ref cũng ném', async () => {
+    const w = world({ rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', cancelRequestedAt: new Date() }] });
+    const html = new ChodeliPartnerOrderSender(w.prisma as never, () => readChodeliPartnerOrderEnv(ON), (async () => ({ status: 404, text: async () => '<html>Not Found</html>' })) as never);
+    await expect(html.deliverCancel('TB1')).rejects.toThrow('chodeli_http_404');
+    expect(w.push.rows.get('TB1')!.cancelConfirmedAt ?? null).toBeNull();
+    const c = world({ rows: [{ orderCode: 'TB2', pushState: 'CONFIRMED', cancelRequestedAt: new Date() }] });
+    const unk = new ChodeliPartnerOrderSender(c.prisma as never, () => readChodeliPartnerOrderEnv(ON), (async () => ({ status: 404, text: async () => '{"error":"unknown_ref"}' })) as never);
+    await expect(unk.deliverCancel('TB2')).rejects.toThrow('unknown_ref_after_confirmed');
+  });
+
+  it('lệnh huỷ bị ERP từ chối (302): không đóng dấu xong, thử lại sau khi sửa nguyên nhân vẫn gửi được', async () => {
+    const w = world({ rows: [{ orderCode: 'TB1', pushState: 'CONFIRMED', cancelRequestedAt: new Date() }] });
+    const redirect = new ChodeliPartnerOrderSender(w.prisma as never, () => readChodeliPartnerOrderEnv(ON), (async () => ({ status: 302, text: async () => '' })) as never);
+    w.erp.created.add('TB1');
+    await expect(redirect.deliverCancel('TB1')).rejects.toThrow('chodeli_http_302');
+    expect(w.push.rows.get('TB1')!.cancelConfirmedAt ?? null).toBeNull();
+    expect(await w.sender.deliverCancel('TB1')).toBe('sent');
+    expect(w.erp.cancelled.has('TB1')).toBe(true);
+  });
+
+  it('ERP nói already_cancelled cho đơn Tubu còn sống: ghi nhận nhưng ném lỗi dứt khoát để báo Admin', async () => {
+    const w = world();
+    w.erp.tombstones.add('TB1');
+    await expect(w.sender.deliver('TB1')).rejects.toThrow('already_cancelled_live_order');
   });
 });

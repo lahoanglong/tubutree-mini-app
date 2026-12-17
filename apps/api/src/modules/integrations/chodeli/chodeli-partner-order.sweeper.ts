@@ -97,9 +97,9 @@ export class ChodeliPartnerOrderSweeper {
   }
 
   /** Đọc trạng thái bền theo mã đơn (DB là nguồn sự thật, Redis chỉ là hàng đợi). */
-  private async rowsOf(codes: string[]): Promise<Map<string, { pushState: string; cancelRequestedAt: Date | null; cancelConfirmedAt: Date | null }>> {
+  private async rowsOf(codes: string[]): Promise<Map<string, { pushState: string; cancelRequestedAt: Date | null; cancelConfirmedAt: Date | null; cancelResult: string | null }>> {
     if (codes.length === 0) return new Map();
-    const rows = await this.prisma.partnerOrderPush.findMany({ where: { orderCode: { in: codes } }, select: { orderCode: true, pushState: true, cancelRequestedAt: true, cancelConfirmedAt: true } });
+    const rows = await this.prisma.partnerOrderPush.findMany({ where: { orderCode: { in: codes } }, select: { orderCode: true, pushState: true, cancelRequestedAt: true, cancelConfirmedAt: true, cancelResult: true } });
     return new Map(rows.map((r) => [r.orderCode, r]));
   }
 
@@ -129,7 +129,8 @@ export class ChodeliPartnerOrderSweeper {
     const rows = await this.rowsOf(orders.map((o) => o.code));
     for (const o of orders) {
       const row = rows.get(o.code);
-      if (!row || row.pushState === 'REJECTED' || row.cancelConfirmedAt) continue;
+      // too_late/rejected: ERP đã từ chối lệnh huỷ và Admin đã được báo; chỉ nút thử lại tay mới gửi lại.
+      if (!row || row.pushState === 'REJECTED' || row.cancelConfirmedAt || row.cancelResult === 'too_late' || row.cancelResult === 'rejected') continue;
       try {
         if (!row.cancelRequestedAt) await this.prisma.partnerOrderPush.updateMany({ where: { orderCode: o.code, cancelRequestedAt: null }, data: { cancelRequestedAt: now } });
         await ensureChodeliJob(this.queue, chodeliPartnerOrderCancelJobId(o.code), () => enqueueChodeliPartnerOrderCancel(this.queue, o.code, new Date(now.getTime() + CHODELI_PARTNER_ORDER_CANCEL_LOOKBACK_MS)));
