@@ -31,7 +31,6 @@ import { useShareWithFallback } from '../components/share-sheet';
 import { miniAppLink } from '../utils/miniapp-link';
 import { withReferral } from '../utils/share-link';
 import { sharedVariationOf, withShareVariation } from '@tubutree/app-core/commerce/share-variation';
-import { productShareDescription } from '@tubutree/app-core/commerce/share-card';
 import { ReviewsSection, Stars } from '../components/reviews-section';
 import { WishlistHeart } from '../components/wishlist-heart';
 import { SubscribeSheet } from '../components/subscribe-sheet';
@@ -96,7 +95,7 @@ import { useFlashListExpiry } from '../hooks/use-flash-expiry';
 import { isLowStock, qtyPickMax } from '@tubutree/app-core/commerce/stock-text';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { wantsStoryV2 } from '../components/ui/story-v2-gate';
-import { welcomeOfferOf } from '@tubutree/app-core/commerce/share-offer';
+import { shareDescription, welcomeOfferOf } from '@tubutree/app-core/commerce/share-offer';
 import { useRecordRecentlyViewed } from '../hooks/use-record-recently-viewed';
 import { rememberCheckoutSelection } from '../utils/checkout-selection';
 import { SUBSCRIPTIONS_IN_MINIAPP } from '../utils/features';
@@ -798,11 +797,12 @@ export default function ProductDetailPage() {
       const sharedVariation = variations.length > 1 ? selected?.id : null;
       // Tin Zalo nằm lại lâu: không ghi giá Giờ vàng, hết giờ người nhận sẽ thấy giá khác.
       const shareView = selected ? variationPricing(selected, []) : cardPricing(p, [], serverNow());
+      const lead = shareView.price > 0 ? `${formatVnd(shareView.price)}${shareView.compareAt ? ` (giảm ${shareView.salePct}%, giá cũ ${formatVnd(shareView.compareAt)})` : ''}. ` : '';
       await shareWithFallback(
         {
           title: p.name,
-          description: productShareDescription(shareView.price, shareView.compareAt, shortPlain ?? vi.home.tagline, welcomeOfferOf(config)),
-          thumbnail: p.thumbnail ?? undefined,
+          description: lead + shareDescription(shortPlain ?? vi.home.tagline, welcomeOfferOf(config), 400 - lead.length),
+          thumbnail: p.thumbnail?.replace(/^\/\//, 'https://'),
           path: withShareVariation(withReferral(`/product/${p.slug}`, code), sharedVariation),
         },
         withShareVariation(withReferral(miniAppLink(`/product/${p.slug}`), code), sharedVariation),

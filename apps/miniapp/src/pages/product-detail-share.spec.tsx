@@ -82,6 +82,52 @@ describe('ProductDetailPage nút Chia sẻ', () => {
     );
   });
 
+  it('ảnh dạng //cdn (không giao thức): thẻ chia sẻ nhận https, không rơi về ảnh mặc định', async () => {
+    mocks.fetchProduct.mockResolvedValue({
+      id: 'id-a', slug: 'a', brand: 'Tubu', name: 'Sản phẩm a', shortDesc: 'Mô tả ngắn', description: 'Mô tả',
+      images: ['//cdn.example.com/1.jpg'], thumbnail: '//cdn.example.com/thumb.jpg', basePrice: 100000, salePrice: 80000,
+      certifications: [], ingredients: null, sold: 0,
+      variations: [{ id: 'v1', sku: 'S', name: 'Mặc định', attributes: {}, retailPrice: 100000, salePrice: null, stock: 5 }],
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/product/a']} future={FUTURE}>
+          <Routes>
+            <Route path="/product/:slug" element={<ProductDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: viText.product.share }));
+    expect(mocks.shareWithFallback.mock.calls[0]![0].thumbnail).toBe('https://cdn.example.com/thumb.jpg');
+  });
+
+  it('mô tả sản phẩm rất dài: giá và ưu đãi còn nguyên đầu thẻ, tổng không quá 400 ký tự', async () => {
+    mocks.cfg = { newCustomer: { welcomeVoucher: { amount: 30000, minOrder: 199000 } } };
+    mocks.fetchProduct.mockResolvedValue({
+      id: 'id-a', slug: 'a', brand: 'Tubu', name: 'Sản phẩm a', shortDesc: 'x'.repeat(2000), description: 'Mô tả',
+      images: ['https://img/1.jpg'], thumbnail: 'https://img/thumb.jpg', basePrice: 100000, salePrice: 80000,
+      certifications: [], ingredients: null, sold: 0,
+      variations: [{ id: 'v1', sku: 'S', name: 'Mặc định', attributes: {}, retailPrice: 100000, salePrice: 80000, stock: 5 }],
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/product/a']} future={FUTURE}>
+          <Routes>
+            <Route path="/product/:slug" element={<ProductDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: viText.product.share }));
+    const description = mocks.shareWithFallback.mock.calls[0]![0].description as string;
+    expect(description.startsWith('80.000đ (giảm 20%, giá cũ 100.000đ). Tubu Tree tặng khách mới mã 30.000đ cho đơn đầu từ 199k. ')).toBe(true);
+    expect(description.length).toBeLessThanOrEqual(400);
+    expect(description.endsWith('…')).toBe(true);
+  });
+
   it('đang Giờ vàng: thẻ chia sẻ ghi giá thường, không ghi giá Giờ vàng (tin Zalo nằm lại sau khi đợt hết)', async () => {
     vi.mocked(fetchActiveFlashSales).mockResolvedValue([
       { productSlug: 'a', variationId: 'v1', flashPrice: 60000, retailPrice: 100000, salePrice: null, quota: 10, soldCount: 0 },
