@@ -59,7 +59,7 @@ test.describe('khu Thực phẩm /thuc-pham (cỡ thật)', () => {
     await expect(page.locator('[data-zone-pager]')).toContainText(/Trang 1\//);
   });
 
-  test('lọc nhóm con: chip đổi URL, số món khớp số đếm trên chip, ảnh tải, bỏ lọc quay về danh sách đủ', async ({ page, request }, info) => {
+  test('lọc nhóm con: chip đổi URL, số món khớp số đếm trên chip, ảnh tải, bỏ lọc quay về danh sách đủ', async ({ page }, info) => {
     await page.goto('/thuc-pham');
     const chips = page.locator('[data-testid=food-filters] a');
     expect(await chips.count()).toBeGreaterThanOrEqual(4);

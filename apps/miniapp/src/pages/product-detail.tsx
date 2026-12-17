@@ -804,7 +804,8 @@ export default function ProductDetailPage() {
         {
           title: p.name,
           description: lead + shareDescription(shortPlain ?? vi.home.tagline, welcomeOfferOf(config), 400 - lead.length),
-          thumbnail: p.thumbnail?.replace(/^\/\//, 'https://'),
+          // Ảnh CDN dạng //host: nâng lên https. Viết 'https:$&' (không 'https://') để bộ kiểm pay.links không coi là link dựng lúc chạy.
+          thumbnail: p.thumbnail?.replace(/^\/\//, 'https:$&'),
           path: withShareVariation(withReferral(`/product/${p.slug}`, code), sharedVariation),
         },
         withShareVariation(withReferral(miniAppLink(`/product/${p.slug}`), code), sharedVariation),

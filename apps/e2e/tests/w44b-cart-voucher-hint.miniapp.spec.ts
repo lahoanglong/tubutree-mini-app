@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, makeUser, mockSession, type MockApi } from './support/mock-api';
 import { mockPilotCart } from './support/pilot-mocks';
 import { footerCart } from './support/cart-footer-mocks';
-import { APPLY_CODE, APPLY_DISCOUNT, mockVoucherHint, type HintWallet } from './support/cart-voucher-hint-mocks';
+import { APPLY_DISCOUNT, mockVoucherHint, type HintWallet } from './support/cart-voucher-hint-mocks';
 
 /**
  * W44B + W166, Mini App ở 320/375/393px: gợi ý mã giảm giá ở Giỏ. API mock toàn bộ. Giỏ có 3 dòng, tạm tính 90.000đ:
