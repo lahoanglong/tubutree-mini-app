@@ -63,7 +63,12 @@ test.describe('Quà tặng dùng thử 0đ ở Giỏ Mini App', () => {
     }));
     await page.goto('/cart');
     const row = page.getByTestId('gift-trial-row');
-    await expect(row).toContainText('Quà 0đ: Khăn giấy tre bỏ túi · Gói dùng thử', { timeout: 15_000 });
+    // Giỏ chuẩn Shopee (chủ 17/12 08:43): quà 0đ là một thẻ hàng như món thường (nhãn "Quà tặng", tên, giá 0đ, x1, nút "Đổi quà").
+    await expect(row).toContainText('Khăn giấy tre bỏ túi · Gói dùng thử', { timeout: 15_000 });
+    await expect(row).toContainText('Quà tặng');
+    await expect(row).toContainText('0đ');
+    await expect(row).toContainText('x1');
+    await expect(row.getByTestId('gift-trial-change')).toHaveText('Đổi quà');
     await expect(row).toContainText('Thêm 139.000đ để mở thêm quà');
     const change = row.getByTestId('gift-trial-change');
     // Vùng chạm của nút chữ giãn tới 44px bằng ::after của `tubu-hit-44`, không phải chiều cao hộp chữ.
@@ -98,7 +103,7 @@ test.describe('Quà tặng dùng thử 0đ ở Thanh toán Mini App', () => {
     api.post('/checkout/quote', { ...CHECKOUT_QUOTE, giftTrial: chosen(330_000) });
     await page.goto('/checkout');
     const row = page.getByTestId('gift-trial-row');
-    await expect(row).toContainText('Quà 0đ: Khăn giấy tre bỏ túi', { timeout: 15_000 });
+    await expect(row).toContainText('Khăn giấy tre bỏ túi', { timeout: 15_000 });
     await row.scrollIntoViewIfNeeded();
     await shot(page, 'checkout-gift');
     await page.getByRole('button', { name: /^Đặt hàng/ }).last().click();
