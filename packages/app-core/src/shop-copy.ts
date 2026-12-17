@@ -56,7 +56,6 @@ export const SHOP_COPY: Record<string, string> = {
   'stats.productsSpoken': '{n} sản phẩm',
   'stats.ratingSpoken': '{avg} sao',
   'stats.soldSpoken': 'Đã bán hơn {n}',
-  'brand.title': 'Thương hiệu',
 
 
   // Chi tiết đơn (commerce/order-tracking.ts)
@@ -65,8 +64,6 @@ export const SHOP_COPY: Record<string, string> = {
   'order.step.PACKED': 'Đang đóng gói',
   'order.step.SHIPPING': 'Đang giao',
   'order.step.DELIVERED': 'Giao thành công',
-  'order.timeline.more': 'Xem thêm {n} mốc',
-  'order.timeline.less': 'Thu gọn',
   'order.timeline.done': 'đã qua',
   'order.timeline.current': 'hiện tại',
   // Thanh tiến trình 4 bước (commerce/order-timeline.ts)
@@ -306,7 +303,6 @@ export const SHOP_COPY: Record<string, string> = {
   'offers.codesCollapse': 'Thu gọn',
 
   // Combo và mua kèm
-  'combo.rule': 'Mua {n} giảm {pct}%',
   'combo.total': 'Tổng {price} · Tiết kiệm {save}',
   'addon.condition': 'Chỉ khi mua cùng {name}',
   'addon.add': 'Thêm {n} món vào giỏ',
@@ -653,7 +649,6 @@ export const SHOP_COPY: Record<string, string> = {
   'shop.noteMore': 'Xem thêm',
   'shop.noteLess': 'Thu gọn',
   'shop.readStory': 'Đọc câu chuyện',
-  'shop.loginForCombo': 'Đăng nhập để thêm combo vào giỏ nhé',
   'shop.learnStore': 'Muốn có gian hàng như thế này? Tìm hiểu thêm',
   'shop.tierBadge': 'CTV {name}',
   'shop.tierHint': 'Huy hiệu chưa tải',

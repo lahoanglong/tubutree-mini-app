@@ -103,7 +103,6 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'stats.soldSpoken': null,
   'stats.followers': 10,
   'stats.followersSpoken': null,
-  'brand.title': 12,
 
   // Đồng hồ (countdown.ts)
   'time.days': 16,
@@ -118,8 +117,6 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'order.step.PACKED': 15,
   'order.step.SHIPPING': 10,
   'order.step.DELIVERED': 15,
-  'order.timeline.more': 15,
-  'order.timeline.less': 10,
   'order.timeline.done': 10,
   'order.timeline.current': 10,
   'order.timeline.barLabel': 20,
@@ -360,7 +357,6 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'offers.codesCollapse': 12,
 
   // Combo và mua kèm
-  'combo.rule': 20,
   'combo.total': null,
   'combo.add': null,
   'combo.tileTag': 9,
@@ -666,7 +662,6 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'search.bestInStock': 18,
   'search.askTubu': 34,
   'search.clearFilters': 10,
-  'combo.badge': 12,
   'combo.setLabel': 10,
   'combo.save': 18,
   'combo.addSpoken': null,
@@ -699,7 +694,6 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'shop.readStory': 16,
   'shop.comboAdded': null,
   'shop.comboError': null,
-  'shop.loginForCombo': null,
   'shop.learnStore': null,
   'shop.tierBadge': null,
   'shop.tierHint': 20,

@@ -98,7 +98,6 @@ export const BOOT_COPY = {
   'section.seeAll': 'Xem tất cả',
   'section.seeAllSpoken': 'Xem tất cả {title}',
   'section.seeAllCount': 'Tất cả ({n})',
-  'combo.badge': 'Combo -{pct}%',
   'combo.setLabel': 'Mua cả bộ',
   'combo.save': 'Tiết kiệm {save}',
   'combo.addSpoken': 'Thêm cả combo {title}, {n} món, {price}',
