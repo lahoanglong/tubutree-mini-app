@@ -386,7 +386,7 @@ describe('/thanh-toan — tự áp mã giảm nhiều nhất', () => {
     await settle();
     await flush(6);
     expect(state.applied).toEqual(['WELCOME30']);
-    expect(container.querySelector('[data-testid="coupon-auto-label"]')?.textContent).toBe('Tubu đã tự áp mã tốt nhất');
+    expect(container.querySelector('[data-testid="coupon-auto-label"]')?.textContent).toBe('Mã tốt nhất, tiết kiệm 90.000đ');
     expect(sessionStorage.getItem('tubu.autocoupon.applied:u')).toBe('WELCOME30');
     click(container.querySelector('[data-testid="coupon-auto-remove"]'));
     await flush(8);

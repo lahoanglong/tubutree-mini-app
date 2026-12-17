@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { vnd } from './commerce/money';
-import { autoCouponMemory, couponAutoCopy, couponHint, pickBestCoupon, couponHintShort, couponHintText, couponUseCopy, couponUseOutcome, couponUseTarget } from './coupon-use';
+import { autoCouponMemory, couponAutoCopy, couponAutoLabel, couponHint, explainBestCoupon, pickBestCoupon, couponHintShort, couponHintText, couponUseCopy, couponUseOutcome, couponUseTarget } from './coupon-use';
 
 describe('couponUseTarget', () => {
   it('giỏ có hàng → giỏ; giỏ trống hoặc chưa biết → sản phẩm', () => {
@@ -183,5 +183,70 @@ describe('autoCouponMemory', () => {
       expect(a.applied()).toBeNull();
       expect(a.off()).toBe(false);
     }
+  });
+});
+
+describe('explainBestCoupon', () => {
+  const pv = (code: string, discount: number, extra: Partial<{ eligible: boolean; freeshipSaving: number }> = {}) => ({ code, eligible: true, discount, ...extra });
+
+  it('cùng mã với pickBestCoupon, kèm số tiền tiết kiệm gồm cả phí giao được miễn và số mã bị vượt', () => {
+    const previews = [pv('A', 20_000), pv('B', 10_000, { freeshipSaving: 25_000 }), pv('C', 30_000)];
+    expect(explainBestCoupon(previews, [])).toEqual({ code: 'B', saving: 35_000, beaten: 2 });
+    expect(explainBestCoupon(previews, [])?.code).toBe(pickBestCoupon(previews, []));
+  });
+
+  it('mã không dùng được hoặc không giảm không tính vào số mã bị vượt', () => {
+    expect(explainBestCoupon([pv('A', 50_000), pv('B', 90_000, { eligible: false }), pv('C', 0)], [])).toEqual({ code: 'A', saving: 50_000, beaten: 0 });
+  });
+
+  it('chỉ một mã dùng được thì beaten = 0; không mã nào thì null', () => {
+    expect(explainBestCoupon([pv('A', 5_000)], null)).toEqual({ code: 'A', saving: 5_000, beaten: 0 });
+    expect(explainBestCoupon([pv('A', 0)], [])).toBeNull();
+    expect(explainBestCoupon(undefined, undefined)).toBeNull();
+  });
+});
+
+describe('couponAutoLabel', () => {
+  it('có số tiết kiệm thì nói số đó; có mã bị vượt thì nói thêm', () => {
+    expect(couponAutoLabel({ saving: 35_000, beaten: 0 })).toBe(`Mã tốt nhất, tiết kiệm ${vnd(35_000)}`);
+    expect(couponAutoLabel({ saving: 35_000, beaten: 2 })).toBe(`Tốt nhất trong 3 mã, tiết kiệm ${vnd(35_000)}`);
+  });
+
+  it('không có số (phiên cũ, mã tự áp nguồn khác) thì giữ câu chung', () => {
+    expect(couponAutoLabel(null)).toBe(couponAutoCopy.applied);
+    expect(couponAutoLabel({ saving: 0, beaten: 3 })).toBe(couponAutoCopy.applied);
+  });
+});
+
+describe('autoCouponMemory.why', () => {
+  const fake = () => {
+    const m = new Map<string, string>();
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), raw: m };
+  };
+
+  it('nhớ số tiết kiệm cùng mã tự áp, tách theo khách, xoá khi gỡ hoặc đặt đơn xong', () => {
+    const st = fake();
+    const a = autoCouponMemory(st, 'u1');
+    a.markApplied('big', { saving: 35_000, beaten: 2 });
+    expect(autoCouponMemory(st, 'u1').why()).toEqual({ saving: 35_000, beaten: 2 });
+    expect(autoCouponMemory(st, 'u2').why()).toBeNull();
+    a.markOff();
+    expect(a.why()).toBeNull();
+    a.markApplied('big', { saving: 1_000, beaten: 0 });
+    a.clear();
+    expect(a.why()).toBeNull();
+  });
+
+  it('áp lại không kèm số thì xoá số cũ; dữ liệu hỏng hoặc lệch mã thì bỏ qua', () => {
+    const st = fake();
+    const a = autoCouponMemory(st, 'u1');
+    a.markApplied('A', { saving: 9_000, beaten: 1 });
+    a.markApplied('B');
+    expect(a.why()).toBeNull();
+    st.setItem('tubu.autocoupon.why:u1', '{bad');
+    expect(a.why()).toBeNull();
+    a.markApplied('A', { saving: 9_000, beaten: 1 });
+    st.setItem('tubu.autocoupon.applied:u1', 'OTHER');
+    expect(a.why()).toBeNull();
   });
 });

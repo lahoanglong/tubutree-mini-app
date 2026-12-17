@@ -2499,7 +2499,7 @@ describe('CheckoutPage: tự áp mã giảm nhiều nhất, gợi ý khi chưa �
 
   it('giỏ chưa có mã, có mã dùng được → áp mã giảm nhiều nhất (hỏi kèm địa chỉ), hiện "Đã tự áp" và nút Gỡ', async () => {
     renderPage();
-    expect(await screen.findByTestId('coupon-auto-label')).toHaveTextContent('Tubu đã tự áp mã tốt nhất');
+    expect(await screen.findByTestId('coupon-auto-label')).toHaveTextContent(/^(Mã tốt nhất|Tốt nhất trong \d+ mã), tiết kiệm [\d.]+đ/);
     expect(mocks.applyCoupon).toHaveBeenCalledTimes(1);
     expect(mocks.applyCoupon).toHaveBeenCalledWith('WELCOME30');
     expect(mocks.getCouponPreviews).toHaveBeenCalledWith({ addressId: 'a1', storefrontSlug: undefined, itemIds: undefined });
@@ -2593,7 +2593,8 @@ describe('CheckoutPage: tự áp mã giảm nhiều nhất, gợi ý khi chưa �
     mocks.applyCoupon.mockClear();
     mocks.getCart.mockResolvedValue(APPLIED);
     renderPage();
-    expect(await screen.findByTestId('coupon-auto-label')).toHaveTextContent('Tubu đã tự áp mã tốt nhất');
+    // Số tiết kiệm được nhớ theo phiên: tải lại không mất lời giải thích.
+    expect(await screen.findByTestId('coupon-auto-label')).toHaveTextContent('Tốt nhất trong 2 mã, tiết kiệm 30.000đ');
     expect(mocks.applyCoupon).not.toHaveBeenCalled();
   });
 

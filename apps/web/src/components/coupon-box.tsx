@@ -23,7 +23,7 @@ import { ErrorState } from '@/components/ui/error-state';
 import { VoucherPicker } from '@/components/mini/voucher-picker';
 import { ui } from '@/lib/guest-ui';
 import { MD_DOWN, useMediaQuery } from '@/lib/use-media-query';
-import { autoCouponMemory, couponAutoCopy, couponHint, couponHintShort, couponHintText, pickBestCoupon } from '@tubutree/app-core/coupon-use';
+import { autoCouponMemory, couponAutoCopy, couponAutoLabel, couponHint, couponHintShort, couponHintText, explainBestCoupon } from '@tubutree/app-core/coupon-use';
 import { couponMinOrderCopy } from '@tubutree/app-core/coupon-min-order';
 import { autoCouponName } from '@/lib/coupon-name';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
@@ -236,6 +236,7 @@ export function CouponBox({
 
   const memory = useMemo(() => autoCouponMemory(browserSession(), memoryUserId), [memoryUserId]);
   const [autoCode, setAutoCode] = useState<string | null>(() => memory.applied());
+  const [autoWhy, setAutoWhy] = useState(() => memory.why());
   const autoSettled = useRef(memory.off());
   // Thay mã TỰ ÁP của giá thành viên bằng mã tốt hơn hẳn: đúng một lần mỗi lần dựng hộp mã (không đổi qua đổi lại).
   const replaceSettled = useRef(false);
@@ -243,6 +244,7 @@ export function CouponBox({
   useEffect(() => {
     autoSettled.current = memory.off();
     setAutoCode(memory.applied());
+    setAutoWhy(memory.why());
   }, [memory]);
   // Mã trên giỏ khác mã đã tự áp (khách đổi hoặc gỡ ở đâu đó): quên mã tự áp và không tự áp nữa.
   useEffect(() => {
@@ -252,11 +254,13 @@ export function CouponBox({
       if (stored && stored !== currentCode.toUpperCase()) {
         memory.markOff();
         setAutoCode(null);
+        setAutoWhy(null);
       }
     } else if (stored) {
       memory.markOff();
       autoSettled.current = true;
       setAutoCode(null);
+      setAutoWhy(null);
     }
   }, [currentCode, memory]);
   const cartWrite = useCartWrite();
@@ -320,6 +324,7 @@ export function CouponBox({
       showApplyWarning(null);
       memory.markOff();
       setAutoCode(null);
+      setAutoWhy(null);
       return afterChange(cart, cmd);
     },
     onError: (e, _vars, cmd) => {
@@ -332,11 +337,12 @@ export function CouponBox({
   });
   const autoApplyMut = useMutation({
     mutationKey: COUPON_MUTATION_KEY,
-    mutationFn: (c: string) => applyCoupon(c, true),
+    mutationFn: (best: { code: string; saving: number; beaten: number }) => applyCoupon(best.code, true),
     onMutate: () => cartWrite.begin(),
-    onSuccess: (cart, appliedCode, cmd) => {
-      memory.markApplied(appliedCode);
-      setAutoCode(appliedCode.toUpperCase());
+    onSuccess: (cart, best, cmd) => {
+      memory.markApplied(best.code, best);
+      setAutoCode(best.code.toUpperCase());
+      setAutoWhy(memory.why());
       return afterChange(cart, cmd);
     },
     onError: (e, _code, cmd) => {
@@ -364,7 +370,8 @@ export function CouponBox({
   useEffect(() => {
     if (!autoApply || !memoryUserId || (currentCode && !replaceableAuto) || !previewTrusted || couponMutating > 0) return;
     if (replaceableAuto ? replaceSettled.current : autoSettled.current) return;
-    const best = pickBestCoupon(previewsQ.data, couponsQ.data);
+    const bestWhy = explainBestCoupon(previewsQ.data, couponsQ.data);
+    const best = bestWhy?.code ?? null;
     if (replaceableAuto) {
       // Chỉ thay khi mã khác tiết kiệm LỚN HƠN HẲN mã tự áp hiện tại (không đổi qua đổi lại vì hoà).
       const saving = (code: string) => {
@@ -372,11 +379,11 @@ export function CouponBox({
         return p ? Math.max(0, p.discount || 0) + Math.max(0, p.freeshipSaving ?? 0) : 0;
       };
       replaceSettled.current = true;
-      if (best && best.toUpperCase() !== currentCode!.toUpperCase() && saving(best) > saving(currentCode!)) autoMutate(best);
+      if (bestWhy && best!.toUpperCase() !== currentCode!.toUpperCase() && saving(best!) > saving(currentCode!)) autoMutate(bestWhy);
       return;
     }
     autoSettled.current = true;
-    if (best) autoMutate(best);
+    if (bestWhy) autoMutate(bestWhy);
   }, [autoApply, memoryUserId, memory, currentCode, replaceableAuto, previewTrusted, previewsQ.data, couponsQ.data, autoMutate, couponMutating]);
   const isAuto = !!autoCode && currentCode?.toUpperCase() === autoCode;
   const panelAria = inSheet ? ({ 'aria-haspopup': 'dialog' } as const) : ({ 'aria-expanded': open, 'aria-controls': 'coupon-panel' } as const);
@@ -687,7 +694,7 @@ export function CouponBox({
       {isAuto && (
         <div className="mt-1 flex items-center justify-between max-md:pl-[46px]">
           <span data-testid="coupon-auto-label" className="text-caption text-success-fg">
-            {couponAutoCopy.applied}
+            {couponAutoLabel(autoWhy)}
           </span>
           <button
             type="button"
