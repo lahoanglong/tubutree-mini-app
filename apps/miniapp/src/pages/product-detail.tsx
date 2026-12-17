@@ -796,7 +796,9 @@ export default function ProductDetailPage() {
       const code = user?.referralCode;
       // Món có từ 2 phân loại: link mang phân loại đang chọn để người nhận mở đúng loại.
       const sharedVariation = variations.length > 1 ? selected?.id : null;
-      const card = productShareCard({ name: p.name, price, compareAt: originalPrice, description: shortPlain ?? vi.home.tagline, offer: welcomeOfferOf(config) });
+      // Tin Zalo nằm lại lâu: không ghi giá Giờ vàng, hết giờ người nhận sẽ thấy giá khác.
+      const shareView = !priceView.isFlash ? priceView : selected ? variationPricing(selected, []) : cardPricing(p, [], serverNow());
+      const card = productShareCard({ name: p.name, price: shareView.price, compareAt: shareView.compareAt, description: shortPlain ?? vi.home.tagline, offer: welcomeOfferOf(config) });
       await shareWithFallback(
         {
           title: card.title,

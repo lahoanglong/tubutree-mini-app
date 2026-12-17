@@ -1,3 +1,4 @@
+import { discountView } from '../flash-price';
 import { vnd } from './money';
 import { SHARE_DESCRIPTION_MAX, SHARE_TITLE_MAX, clipShareText, shareDescription, welcomeOfferOf, type WelcomeOffer, type WelcomeOfferSource } from './share-offer';
 
@@ -5,6 +6,8 @@ import { SHARE_DESCRIPTION_MAX, SHARE_TITLE_MAX, clipShareText, shareDescription
  * Nội dung thẻ chia sẻ Zalo (zmp_deep_link): người nhận thấy ảnh, giá và lý do mở link ngay trên thẻ.
  * Hàm thuần, hai app dùng chung; `shareLink` của Mini App vẫn cắt lần cuối theo giới hạn của zmp-sdk.
  */
+
+export { shareThumbnailUrl } from './share-thumbnail';
 
 export interface ProductShareInput {
   name: string;
@@ -27,9 +30,8 @@ const isPrice = (n: unknown): n is number => typeof n === 'number' && Number.isF
 /** "129.000đ" hoặc "129.000đ (giảm 19%, giá cũ 160.000đ)"; rỗng khi chưa có giá hợp lệ. */
 export function sharePriceLine(price: number | null | undefined, compareAt: number | null | undefined): string {
   if (!isPrice(price)) return '';
-  if (!isPrice(compareAt) || compareAt <= price) return vnd(price);
-  const pct = Math.round((1 - price / compareAt) * 100);
-  return pct >= 1 ? `${vnd(price)} (giảm ${pct}%, giá cũ ${vnd(compareAt)})` : vnd(price);
+  const d = discountView(price, compareAt);
+  return d.compareAt ? `${vnd(price)} (giảm ${d.salePct}%, giá cũ ${vnd(d.compareAt)})` : vnd(price);
 }
 
 /**
@@ -52,20 +54,4 @@ export function eventShareCard(title: string, text: string, publicConfig: Welcom
     title: clipShareText(title.replace(/\s+/g, ' ').trim(), SHARE_TITLE_MAX),
     description: shareDescription(text, welcomeOfferOf(publicConfig)),
   };
-}
-
-/**
- * Ảnh thẻ phải là URL tuyệt đối http(s). Chấp nhận `//cdn...` (thêm https) và bỏ khoảng trắng thừa;
- * mọi thứ khác (đường dẫn tương đối, data:, rỗng) trả null để nơi gọi dùng ảnh mặc định.
- */
-export function shareThumbnailUrl(raw: string | null | undefined): string | null {
-  const s = raw?.trim();
-  if (!s) return null;
-  const abs = s.startsWith('//') ? `https:${s}` : s;
-  try {
-    const { protocol } = new URL(abs);
-    return protocol === 'http:' || protocol === 'https:' ? abs : null;
-  } catch {
-    return null;
-  }
 }

@@ -12,7 +12,8 @@ describe('sharePriceLine', () => {
     expect(sharePriceLine(129_000, 129_000)).toBe('129.000đ');
     expect(sharePriceLine(129_000, 100_000)).toBe('129.000đ');
   });
-  it('giảm dưới 1% không nói "giảm 0%"', () => expect(sharePriceLine(99_999, 100_000)).toBe('99.999đ'));
+  it('giảm dưới 1% vẫn khớp huy hiệu trang: giảm 1%, không bao giờ 0%', () => expect(sharePriceLine(99_999, 100_000)).toBe('99.999đ (giảm 1%, giá cũ 100.000đ)'));
+  it('giảm gần 100% bị kẹp 99% như huy hiệu trang', () => expect(sharePriceLine(1_000, 300_000)).toBe('1.000đ (giảm 99%, giá cũ 300.000đ)'));
   it.each([0, -5, NaN, Infinity, null, undefined])('giá %p không hợp lệ: rỗng, không in 0đ', (p) =>
     expect(sharePriceLine(p as number, 100_000)).toBe(''),
   );
@@ -57,6 +58,7 @@ describe('eventShareCard', () => {
 
 describe('shareThumbnailUrl', () => {
   it('giữ URL http(s), bỏ khoảng trắng', () => expect(shareThumbnailUrl(' https://cdn.x/a.jpg ')).toBe('https://cdn.x/a.jpg'));
+  it('khoảng trắng trong đường dẫn được mã hoá', () => expect(shareThumbnailUrl('https://cdn.x/a b.jpg')).toBe('https://cdn.x/a%20b.jpg'));
   it('//cdn thành https', () => expect(shareThumbnailUrl('//cdn.x/a.jpg')).toBe('https://cdn.x/a.jpg'));
   it.each(['', '   ', null, undefined, '/uploads/a.jpg', 'data:image/png;base64,AA', 'javascript:alert(1)', 'not a url'])(
     '%p: null để dùng ảnh mặc định',

@@ -16,7 +16,7 @@ import {
 } from 'zmp-sdk/apis';
 import { copyText } from '../utils/clipboard';
 import { WEB_BASE_URL } from '../utils/web-base-url';
-import { shareThumbnailUrl } from '@tubutree/app-core/commerce/share-card';
+import { shareThumbnailUrl } from '@tubutree/app-core/commerce/share-thumbnail';
 
 /**
  * Bọc các API gốc của zmp-sdk: login, share, (pay - Phase 1).
