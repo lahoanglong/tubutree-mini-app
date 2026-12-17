@@ -11,7 +11,7 @@ describe('gộp tài khoản: vòng quay sự kiện', () => {
     }
   });
 
-  it('bỏ lượt chào mừng của nguồn khi đích đã có, rồi mới chuyển sổ lượt, lần quay và quà', async () => {
+  it('lượt chào mừng của nguồn khi đích đã có: chỉ bỏ phần CHƯA dùng, phần đã quay vẫn tính, rồi mới chuyển sổ lượt, lần quay và quà', async () => {
     const sql: string[] = [];
     const values: unknown[][] = [];
     const tx: any = {
@@ -22,15 +22,18 @@ describe('gộp tài khoản: vòng quay sự kiện', () => {
       },
     };
     await moveEventWheelRows(tx, 'src', 'dst');
-    expect(sql).toHaveLength(4);
-    expect(sql[0]).toMatch(/^DELETE FROM "seasonal_event_ticket_ledger"/);
+    expect(sql).toHaveLength(5);
+    expect(sql[0]).toMatch(/^UPDATE "seasonal_event_ticket_ledger" g SET delta = g\.delta - LEAST\(g\.delta, GREATEST\(/);
     expect(sql[0]).toContain("reason = 'LOGIN_BONUS'");
     expect(sql[0]).toContain('EXISTS');
-    expect(sql[1]).toMatch(/^UPDATE "seasonal_event_ticket_ledger" SET "userId" = \?/);
-    expect(sql[2]).toMatch(/^UPDATE "seasonal_event_spins"/);
-    expect(sql[2]).toContain('NOT (g."milestoneAt" IS NOT NULL AND EXISTS');
-    expect(sql[3]).toMatch(/^UPDATE "seasonal_event_gift_claims" SET "userId" = \?/);
-    expect(values[0]).toEqual(['src', 'dst']);
-    expect(values[1]).toEqual(['dst', 'src']);
+    expect(sql[0]).toContain('SUM(delta)');
+    expect(sql[0]).not.toMatch(/DELETE/);
+    expect(sql[1]).toMatch(/^DELETE FROM "seasonal_event_ticket_ledger"/);
+    expect(sql[1]).toContain('delta = 0');
+    expect(sql[2]).toMatch(/^UPDATE "seasonal_event_ticket_ledger" SET "userId" = \?/);
+    expect(sql[3]).toMatch(/^UPDATE "seasonal_event_spins"/);
+    expect(sql[3]).toContain('NOT (g."milestoneAt" IS NOT NULL AND EXISTS');
+    expect(sql[4]).toMatch(/^UPDATE "seasonal_event_gift_claims" SET "userId" = \?/);
+    expect(values[2]).toEqual(['dst', 'src']);
   });
 });
