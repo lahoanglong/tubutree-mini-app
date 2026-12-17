@@ -46,6 +46,7 @@ import {
   wheelResultLine,
 } from './event-wheel-view';
 import { MISSION_REVOKED, qualifiedOrderWhere } from './event-wheel-tickets';
+import { expireLapsedGiftClaims } from './event-wheel-gift';
 
 type Tx = Prisma.TransactionClient;
 type EventRow = SeasonalEvent & { prizes: SeasonalEventPrize[]; missions: SeasonalEventMission[] };
@@ -452,6 +453,7 @@ export class EventWheelService {
         pool = pool.filter((p) => p.type !== 'PHYSICAL_GIFT');
       }
       pool = await this.withinGiftStock(tx, pool);
+      await expireLapsedGiftClaims(tx, event.id);
       const prize = await this.reservePrize(tx, pool);
       if (!prize) throw new ConflictException(M.soldOut);
       await tx.seasonalEventTicketLedger.create({

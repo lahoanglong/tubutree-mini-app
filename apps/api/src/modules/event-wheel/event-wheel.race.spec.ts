@@ -82,6 +82,10 @@ function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: R
         return 1;
       }
       const p = prizes.find((x) => x.id === values[0]);
+      if (strings.join('').includes('GREATEST')) {
+        if (p) p.claimedCount = Math.max(0, p.claimedCount - 1);
+        return p ? 1 : 0;
+      }
       if (!p || !p.isActive || (p.totalQuota !== null && p.claimedCount >= p.totalQuota)) return 0;
       p.claimedCount += 1;
       return 1;
@@ -394,6 +398,42 @@ describe('Bấm "Nhận quà ngay" khi món quà hết hàng', () => {
     w.claims.push({ id: 'c1', userId: 'u1', variationId: 'v1', status: 'AVAILABLE', orderId: null, expiresAt: new Date(Date.now() + 60_000) });
     await w.svc.setInCart('u1', 'c1', true);
     expect(w.claims[0].status).toBe('IN_CART');
+  });
+});
+
+describe('Suất quà vật lý khi quà không tới tay khách', () => {
+  const gift = [{ type: 'PHYSICAL_GIFT', weight: 1_000_000, totalQuota: 1, claimedCount: 1 }];
+  const lapsed = (over: Record<string, unknown> = {}) => ({
+    id: 'c1', eventId: 'e1', userId: 'u1', prizeId: 'p0', variationId: 'v1', status: 'AVAILABLE', orderId: null, expiresAt: new Date(Date.now() - 1000), ...over,
+  });
+
+  it('quà trong túi đã hết hạn chưa nhận: trả lại suất, khách sau trúng được quà đó', async () => {
+    const w = world({ prizes: gift, users: U, tickets: { u2: 1 } });
+    w.claims.push(lapsed());
+    const out = await w.svc.spin(slug, 'u2', 'k1');
+    expect(out.result.type).toBe('PHYSICAL_GIFT');
+    expect(w.claims.find((c) => c.id === 'c1')?.status).toBe('EXPIRED');
+    expect(w.prizes[0].claimedCount).toBe(1);
+  });
+
+  it('quà còn hạn thì giữ suất: khách sau không trúng được (đã hết)', async () => {
+    const w = world({ prizes: gift, users: U, tickets: { u2: 1 } });
+    w.claims.push(lapsed({ expiresAt: new Date(Date.now() + 60_000) }));
+    await expect(w.svc.spin(slug, 'u2', 'k1')).rejects.toBeInstanceOf(ConflictException);
+    expect(w.prizes[0].claimedCount).toBe(1);
+  });
+
+  it('quà trong đơn huỷ trước khi gửi mà đã hết hạn: trả lại suất; huỷ sau khi gửi thì quà mất, không trả', async () => {
+    const before = world({ prizes: gift, users: U });
+    before.claims.push(lapsed({ status: 'REDEEMED', orderId: 'o1' }));
+    await before.prisma.$transaction((tx: any) => releaseEventGiftClaims(tx, { id: 'o1', status: 'CONFIRMED' } as any));
+    expect(before.claims[0].status).toBe('EXPIRED');
+    expect(before.prizes[0].claimedCount).toBe(0);
+    const shipped = world({ prizes: gift, users: U });
+    shipped.claims.push(lapsed({ status: 'REDEEMED', orderId: 'o1' }));
+    await shipped.prisma.$transaction((tx: any) => releaseEventGiftClaims(tx, { id: 'o1', status: 'SHIPPED' } as any));
+    expect(shipped.claims[0].status).toBe('CANCELLED');
+    expect(shipped.prizes[0].claimedCount).toBe(1);
   });
 });
 
