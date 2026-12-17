@@ -96,25 +96,25 @@ describe('Gallery: vuốt quá mép và alt (thư viện ảnh)', () => {
     const { container } = render(<Gallery images={IMAGES} alt="Tiêu" />);
     scrollTo(screen.getByRole('region', { name: 'Ảnh sản phẩm' }), -300, 375);
     const dots = container.querySelectorAll('[aria-hidden] > span');
-    expect(widthOf(dots[0])).toBe('16px');
+    expect(widthOf(dots[0]!)).toBe('16px');
   });
 
   it('kéo nảy quá mép cuối: chấm cuối vẫn là chấm đang chọn', () => {
     const { container } = render(<Gallery images={IMAGES} alt="Tiêu" />);
     scrollTo(screen.getByRole('region', { name: 'Ảnh sản phẩm' }), 3 * 375, 375);
     const dots = container.querySelectorAll('[aria-hidden] > span');
-    expect(widthOf(dots[2])).toBe('16px');
+    expect(widthOf(dots[2]!)).toBe('16px');
   });
 
   it('vùng cuộn đang ẩn (clientWidth 0): không đặt chỉ số NaN', () => {
     const { container } = render(<Gallery images={IMAGES} alt="Tiêu" />);
     scrollTo(screen.getByRole('region', { name: 'Ảnh sản phẩm' }), 0, 0);
     const dots = container.querySelectorAll('[aria-hidden] > span');
-    expect(widthOf(dots[0])).toBe('16px');
+    expect(widthOf(dots[0]!)).toBe('16px');
   });
 
   it('một ảnh duy nhất: alt là tên sản phẩm, không có số thứ tự', () => {
-    render(<Gallery images={[IMAGES[0]]} alt="Tiêu" />);
+    render(<Gallery images={[IMAGES[0]!]} alt="Tiêu" />);
     expect(screen.getByAltText('Tiêu')).toBeInTheDocument();
   });
 });
