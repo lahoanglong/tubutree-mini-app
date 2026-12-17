@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render } from '@/test-utils/dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient } from '@tanstack/react-query';
+import { render as renderInto, type Rendered } from '@/test-utils/dom';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), notFound: vi.fn(() => { throw new Error('NEXT_NOT_FOUND'); }) }));
 vi.mock('@/lib/core-http-server', () => ({ createServerHttp: () => ({ get: mocks.get }) }));
@@ -20,9 +21,26 @@ const serve = (n: number, nameOf: (i: number) => string = (i) => `Bó hoa số $
 });
 const productCalls = () => mocks.get.mock.calls.filter((c) => c[0] === '/products').map((c) => (c[1] as { query: Record<string, unknown> }).query);
 
+// Thẻ ghi chú giao hàng đọc cấu hình công khai bằng useQuery: nếu không gỡ cây và xoá bộ nhớ đệm, lượt nạp (và hẹn giờ thông báo của query) chạy tiếp
+// sau khi môi trường jsdom đã bị gỡ và báo "window is not defined" ở lượt chạy khác.
+const mounted: Rendered[] = [];
+let client: QueryClient;
+const render = (ui: Parameters<typeof renderInto>[0]) => {
+  const r = renderInto(ui, client);
+  mounted.push(r);
+  return r;
+};
+
 beforeEach(() => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   mocks.get.mockReset();
   mocks.notFound.mockClear();
+});
+
+afterEach(async () => {
+  for (const r of mounted.splice(0)) r.unmount();
+  await client.cancelQueries();
+  client.clear();
 });
 
 describe('/hoa-tuoi', () => {
