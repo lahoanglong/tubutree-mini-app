@@ -67,7 +67,9 @@ export async function seedZonesOn(): Promise<boolean> {
  * Hoa: bo-hoa 60 (giá 300k–1,2tr) + ke-hoa-chuc-mung 15 + ke-hoa-chia-buon 5 + hoa-su-kien 5 + gio-hoa 15 + 20 nước hoa/nến ngoài dịp = 120.
  */
 export const BULK_FOOD_TOTAL = 220;
-export const BULK_FOOD_VEG_FRUIT = 30;
+/** Nhóm con khu Thực phẩm đoán từ tên món (r72): tên hạt giống mang từ khoá thật của từng nhóm. */
+export const BULK_FOOD_RAU_CU = 20;
+export const BULK_FOOD_THIT_TUOI = 15;
 export const BULK_FLOWER_TOTAL = 120;
 export const BULK_FLOWER_CHIA_BUON = 5;
 async function seedBulk(prisma: any, foodSfId: string, flowerSfId: string): Promise<void> {
@@ -79,7 +81,8 @@ async function seedBulk(prisma: any, foodSfId: string, flowerSfId: string): Prom
   for (const r of rows) {
     const sku = r.zone === 'food' ? `CDL-BULK-${r.tag}-${r.i}` : `LVEB-bulk-${r.tag}-${r.i}`;
     const slug = r.zone === 'food' ? `cdl-bulk-${r.tag}-${r.i}` : `lveb-bulk-${r.tag}-${r.i}`;
-    const name = `${r.zone === 'food' ? 'Món' : 'Hoa'} ${r.tag} số ${r.i}`;
+    const FOOD_NAME: Record<string, string> = { veggie: 'Rau cải', fruit: 'Táo', 'fresh-meat': 'Thịt heo', seafood: 'Cá basa', egg: 'Trứng gà' };
+    const name = `${r.zone === 'food' ? (FOOD_NAME[r.tag] ?? 'Món') : 'Hoa'} ${r.tag} số ${r.i}`;
     const product = await prisma.product.create({
       data: { name, slug, brand: r.zone === 'food' ? 'Chợ Deli' : 'La Vie Est Belle', description: `${name} (dữ liệu kiểm thử)`, images: [`${IMG}?${slug}`], thumbnail: `${IMG}?${slug}`, basePrice: r.price, fulfilment: 'MERCHANT', approvalStatus: 'APPROVED', tags: [r.zone === 'food' ? 'thuc-pham-hcm' : 'hoa-tuoi-hcm', r.tag], storefrontId: r.sf, forSegment: [], certifications: [], isActive: true, approvedAt: new Date() },
       select: { id: true },

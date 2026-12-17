@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { BULK_FLOWER_CHIA_BUON, BULK_FOOD_VEG_FRUIT } from './support/zones-db';
+import { BULK_FLOWER_CHIA_BUON, BULK_FOOD_RAU_CU } from './support/zones-db';
 
 /**
  * Kiểm chứng khu Thực phẩm + Hoa sau khi mở công khai (DB tạm cỡ thật: web-gate.sh với E2E_ZONES_ON=1 E2E_ZONES_BULK=1; thẻ đúng như hàng đã đồng bộ lên PROD).
@@ -59,23 +59,23 @@ test.describe('khu Thực phẩm /thuc-pham (cỡ thật)', () => {
     await expect(page.locator('[data-zone-pager]')).toContainText(/Trang 1\//);
   });
 
-  test('lọc nhóm: chip đổi URL, số món khớp API theo thẻ, ảnh tải, bỏ lọc quay về danh sách đủ', async ({ page, request }, info) => {
+  test('lọc nhóm con: chip đổi URL, số món khớp số đếm trên chip, ảnh tải, bỏ lọc quay về danh sách đủ', async ({ page, request }, info) => {
     await page.goto('/thuc-pham');
     const chips = page.locator('[data-testid=food-filters] a');
     expect(await chips.count()).toBeGreaterThanOrEqual(4);
     for (const box of await chips.all()) expect((await box.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
-    await page.getByRole('link', { name: 'Rau củ quả' }).click();
+    await expect(page.getByRole('link', { name: `Rau củ (${BULK_FOOD_RAU_CU})` })).toBeVisible();
+    await page.getByRole('link', { name: /^Rau củ/ }).click();
     await expect(page).toHaveURL(/nhom=rau-cu/);
-    const expected = await total(request, 'storefront=cho-deli&inStock=true&tags=veggie,fruit');
-    expect(expected).toBe(BULK_FOOD_VEG_FRUIT);
+    const expected = BULK_FOOD_RAU_CU;
     await expect(page.locator('[data-zone-market] > li')).toHaveCount(Math.min(48, expected));
     expect(await brokenImages(page, '[data-zone-market]')).toEqual([]);
-    await expect(page.locator('[data-testid=food-filters] a[aria-current=true]')).toHaveText('Rau củ quả');
+    await expect(page.locator('[data-testid=food-filters] a[aria-current=true]')).toHaveText(`Rau củ (${BULK_FOOD_RAU_CU})`);
     expect(await page.locator('head meta[name=robots]').getAttribute('content')).toContain('noindex');
     await page.screenshot({ path: info.outputPath('thuc-pham-loc-rau-cu.png') });
-    await page.getByRole('link', { name: 'Thịt, cá, trứng' }).click();
-    await expect(page).toHaveURL(/nhom=thit-ca/);
-    await expect(page.locator('[data-zone-market] > li')).toHaveCount(30);
+    await page.getByRole('link', { name: /^Thịt tươi/ }).click();
+    await expect(page).toHaveURL(/nhom=thit-tuoi/);
+    await expect(page.locator('[data-zone-market] > li')).toHaveCount(BULK_FOOD_THIT_TUOI);
     await page.getByRole('link', { name: 'Bỏ lọc' }).click();
     await expect(page).toHaveURL(/\/thuc-pham$/);
     await expect(page.locator('[data-zone-market] > li')).toHaveCount(48);
