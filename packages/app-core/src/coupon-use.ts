@@ -121,7 +121,7 @@ export function explainBestCoupon(
 /** Chữ giải thích dưới dòng mã đã tự áp; không có số (mã tự áp từ nguồn khác, phiên cũ) thì giữ câu chung. */
 export function couponAutoLabel(why: Pick<BestCouponWhy, 'saving' | 'beaten'> | null | undefined): string {
   if (!why || !(why.saving > 0)) return couponAutoCopy.applied;
-  return fillCopy(why.beaten > 0 ? 'coupon.autoSavedMore' : 'coupon.autoSaved', { x: vnd(why.saving), n: why.beaten });
+  return fillCopy(why.beaten > 0 ? 'coupon.autoSavedMore' : 'coupon.autoSaved', { x: vnd(why.saving), n: why.beaten + 1 });
 }
 
 type MemoryStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;

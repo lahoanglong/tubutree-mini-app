@@ -209,7 +209,7 @@ describe('explainBestCoupon', () => {
 describe('couponAutoLabel', () => {
   it('có số tiết kiệm thì nói số đó; có mã bị vượt thì nói thêm', () => {
     expect(couponAutoLabel({ saving: 35_000, beaten: 0 })).toBe(`Mã tốt nhất, tiết kiệm ${vnd(35_000)}`);
-    expect(couponAutoLabel({ saving: 35_000, beaten: 2 })).toBe(`Mã tốt nhất, tiết kiệm ${vnd(35_000)}, hơn 2 mã khác`);
+    expect(couponAutoLabel({ saving: 35_000, beaten: 2 })).toBe(`Tốt nhất trong 3 mã, tiết kiệm ${vnd(35_000)}`);
   });
 
   it('không có số (phiên cũ, mã tự áp nguồn khác) thì giữ câu chung', () => {

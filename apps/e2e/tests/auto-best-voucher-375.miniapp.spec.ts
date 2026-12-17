@@ -3,7 +3,7 @@ import { test, expect, makeUser, mockSession } from './support/mock-api';
 import { CHECKOUT_ADDRESS, CHECKOUT_CART, CHECKOUT_QUOTE } from './support/checkout-mocks';
 
 /**
- * Mini App 375px, thanh toán: mã tự áp nói số tiền tiết kiệm và số mã bị vượt; dòng nằm trọn trong màn hình, không đè nút "Gỡ".
+ * Mini App 375px, thanh toán: mã tự áp nói số tiền tiết kiệm và số mã bị vượt; dòng nằm trọn một hàng trong màn hình, không đè nút "Gỡ".
  * API mock toàn bộ. Ảnh ghi vào SHOT_DIR khi có biến môi trường.
  */
 test.use({ viewport: { width: 375, height: 812 } });
@@ -37,9 +37,10 @@ test('mã tự áp: "Mã tốt nhất, tiết kiệm {x}, hơn {n} mã khác" tr
 
   await page.goto('/checkout');
   const label = page.getByTestId('coupon-auto-label');
-  await expect(label).toHaveText('Mã tốt nhất, tiết kiệm 30.000đ, hơn 2 mã khác', { timeout: 20_000 });
+  await expect(label).toHaveText('Tốt nhất trong 3 mã, tiết kiệm 30.000đ', { timeout: 20_000 });
   expect(code).toBe('GIAM30K');
   const [l, r] = await Promise.all([label.boundingBox(), page.getByTestId('coupon-auto-remove').boundingBox()]);
+  expect(l!.height).toBeLessThanOrEqual(20); // một dòng: không làm hàng mã giảm giá cao thêm
   expect(l!.x).toBeGreaterThanOrEqual(0);
   expect(l!.x + l!.width).toBeLessThanOrEqual(r!.x + 1);
   expect(r!.x + r!.width).toBeLessThanOrEqual(375);
