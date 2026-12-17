@@ -13,6 +13,7 @@ import { MerchantFulfilmentService } from '../../src/modules/merchant/merchant-f
 import { FlashSaleService } from '../../src/modules/flash-sale/flash-sale.service';
 import { CouponsService } from '../../src/modules/coupons/coupons.service';
 import { StorefrontOwnerService } from '../../src/modules/storefront/storefront-owner.service';
+import { merchantOrderRecipient } from '../../src/modules/merchant/partner-store';
 import { createOrder, createUser, randCode, setConfig, warmPool } from './helpers';
 
 const DAY = 86_400_000;
@@ -110,6 +111,24 @@ describe('Đổi chủ gian hàng đối tác (real Postgres)', () => {
     expect(row).toEqual({ bankName: null, bankAccountNo: null, bankAccountName: null });
     expect(notify).toHaveBeenCalledWith(real.id, 'STOREFRONT_OWNER_ASSIGNED', { store: s.title });
     expect(notify).toHaveBeenCalledWith(placeholder.id, 'STOREFRONT_OWNER_REMOVED', { store: s.title });
+  });
+
+  it('THÔNG BÁO ĐƠN MỚI: chủ đọc lúc tính giá đã cũ vì admin đổi chủ trước khi đơn ghi → người nhận là chủ HIỆN TẠI; mất chủ thì không báo ai', async () => {
+    const admin = await user('ADMIN');
+    const oldOwner = await user();
+    const next = await user();
+    const s = await store(oldOwner.id);
+    const quoted = oldOwner.id; // chủ trên giỏ lúc tính giá
+    await owners.changeOwner(admin.id, s.id, input(next.id, oldOwner.id));
+    expect(await merchantOrderRecipient(prisma, s.id, quoted)).toBe(next.id);
+    // Đua: đổi chủ và đọc người nhận cùng lúc không bao giờ trả chủ đã bị thay quá hai lần đổi.
+    const third = await user();
+    const [res, recipient] = await Promise.all([settled([owners.changeOwner(admin.id, s.id, input(third.id, next.id))]), merchantOrderRecipient(prisma, s.id, quoted)]);
+    expect([next.id, third.id]).toContain(recipient);
+    expect(res).toHaveLength(1);
+    expect(await merchantOrderRecipient(prisma, s.id, quoted)).toBe(await ownerOf(s.id));
+    await prisma.storefront.update({ where: { id: s.id }, data: { ownerUserId: null } });
+    expect(await merchantOrderRecipient(prisma, s.id, quoted)).toBeNull();
   });
 
   it('lần gán đầu GIỮ tài khoản ngân hàng admin đã đặt sẵn (chỉ ĐỔI chủ mới xoá)', async () => {

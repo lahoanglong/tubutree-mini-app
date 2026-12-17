@@ -12,7 +12,7 @@ import { normalizeSubdomain, assertIdentifierAvailable, recordReleasedIdentifier
 import { findByIdentifierPriority } from './resolve-storefront';
 import { isPartnerOwnedProduct, partnerGoodsError } from '../cart/partner-goods';
 import { MIN_COMBO_PRODUCTS } from './combo.service';
-import { isPartnerStore } from '../merchant/partner-store';
+import { isPartnerStore, throwIfOwnerChanged } from '../merchant/partner-store';
 import { decodeServedImage } from '../../common/served-image';
 import { cardPrices, pinnedCardPrices } from '../catalog/variation-order';
 import { publicDisplayName } from '../../common/mask-name';
@@ -242,15 +242,27 @@ export class StorefrontService {
     Object.assign(data, contentChangedPatch(sf, data));
     if (dto.subdomain && dto.subdomain !== sf.subdomain) {
       const sub = dto.subdomain;
-      const saved = await this.prisma.$transaction(async (tx) => {
-        await assertIdentifierAvailable(tx, sub, sf.id, undefined, sf.ownerUserId);
-        await recordReleasedIdentifiers(tx, sf.id, [sf.subdomain], [sub]);
-        return tx.storefront.update({ where: { id: sf.id }, data });
-      });
+      let saved;
+      try {
+        saved = await this.prisma.$transaction(async (tx) => {
+          await assertIdentifierAvailable(tx, sub, sf.id, undefined, sf.ownerUserId);
+          await recordReleasedIdentifiers(tx, sf.id, [sf.subdomain], [sub]);
+          return tx.storefront.update({ where: { id: sf.id, ownerUserId: userId }, data });
+        });
+      } catch (err) {
+        await throwIfOwnerChanged(this.prisma, err, sf.id, userId);
+        throw err;
+      }
       this.markImagesStale(dto, sf);
       return saved;
     }
-    const saved = await this.prisma.storefront.update({ where: { id: sf.id }, data });
+    let saved;
+    try {
+      saved = await this.prisma.storefront.update({ where: { id: sf.id, ownerUserId: userId }, data });
+    } catch (err) {
+      await throwIfOwnerChanged(this.prisma, err, sf.id, userId);
+      throw err;
+    }
     this.markImagesStale(dto, sf);
     return saved;
   }

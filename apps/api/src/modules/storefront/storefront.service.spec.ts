@@ -235,6 +235,28 @@ describe('StorefrontService.updateMine: danh sách ảnh của /img', () => {
   });
 });
 
+describe('StorefrontService.updateMine: chủ cũ bấm Lưu đúng lúc admin đổi chủ', () => {
+  const store = { id: 's1', ownerUserId: 'old', subdomain: null, avatarUrl: null, coverUrl: null };
+  const setup = (ownerNow: string | null) => {
+    const update = jest.fn(async ({ where }: { where: { id: string; ownerUserId?: string } }) => {
+      // Như Postgres: điều kiện ownerUserId không khớp dòng hiện tại thì không có dòng nào để ghi.
+      if (where.ownerUserId !== undefined && where.ownerUserId !== ownerNow) throw new Prisma.PrismaClientKnownRequestError('x', { code: 'P2025', clientVersion: 'x' });
+      return { id: 's1' };
+    });
+    const prisma = makePrisma({ storefront: { findFirst: jest.fn().mockResolvedValue(store), update, findUnique: jest.fn().mockResolvedValue({ ownerUserId: ownerNow }) } });
+    return { svc: new StorefrontService(prisma, config, affiliate, new ImageRegistryStale()), update };
+  };
+  it('ghi kèm điều kiện vẫn là chủ: chủ đã đổi thì 409, không ghi gì vào gian hàng của chủ mới', async () => {
+    const { svc, update } = setup('new');
+    await expect(svc.updateMine('old', { bankAccountNo: '123456789' } as never)).rejects.toMatchObject({ status: 409 });
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 's1', ownerUserId: 'old' } }));
+  });
+  it('chủ không đổi thì ghi bình thường', async () => {
+    const { svc } = setup('old');
+    await expect(svc.updateMine('old', { title: 'Shop mới' })).resolves.toBeDefined();
+  });
+});
+
 describe('StorefrontService.updateMine/publishMine', () => {
   it('cập nhật title/note/theme', async () => {
     const prisma = makePrisma({ storefront: { findFirst: jest.fn(), update: jest.fn() } });
@@ -243,7 +265,7 @@ describe('StorefrontService.updateMine/publishMine', () => {
     const svc = new StorefrontService(prisma, config, affiliate);
     const r = await svc.updateMine('u1', { title: 'Shop Linh', headerNote: 'xin chào', theme: 'leaf-orange' });
     expect(r.title).toBe('Shop Linh');
-    expect(prisma.storefront.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 's1' } }));
+    expect(prisma.storefront.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 's1', ownerUserId: 'u1' } }));
   });
 
   // P0-1 (docs/2026-09-08-review-progress.md): trước đây chỉ kiểm trùng subdomain-với-subdomain
