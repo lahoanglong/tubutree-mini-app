@@ -154,7 +154,7 @@ describe('giftTrialCardView: ca giỏ 18/12 (quà 0đ, đơn chỉ có quà, qu�
   it('quà khách đã chọn vừa hết hàng (máy chủ bỏ nó khỏi danh sách): không còn thẻ, hàng quà mời chọn quà khác', () => {
     const gone = summary({ options: [option('big', 299_000, true)], selectedVariationId: 'small' });
     expect(giftTrialCardView(gone)).toBeNull();
-    expect(giftTrialRowView(gone, { showLocked: false })).toMatchObject({ state: 'declined' });
+    expect(giftTrialRowView(gone, { showLocked: false })).toMatchObject({ state: 'gone' });
   });
 
   it('hết sạch quà: không có khối quà, không vẽ gì ở giỏ', () => {

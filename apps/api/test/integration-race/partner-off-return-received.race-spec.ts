@@ -69,7 +69,7 @@ describe('Nhận hàng trả về sau khi gian hàng tắt cờ đối tác (rea
     const owner = await createUser(prisma, { role: 'AFFILIATE' });
     const tag = randCode(8).toLowerCase();
     const store = await prisma.storefront.create({
-      data: { type: 'CTV', isPartner: opts.isPartner, slug: `itpo-${tag}`, title: `Vườn IT ${tag}`, ownerUserId: owner.id, commissionPct: 0.15 },
+      data: { bankName: 'VCB', bankAccountNo: '7700112233', bankAccountName: 'GIAN HANG IT', type: 'CTV', isPartner: opts.isPartner, slug: `itpo-${tag}`, title: `Vườn IT ${tag}`, ownerUserId: owner.id, commissionPct: 0.15 },
     });
     const product = await prisma.product.create({
       data: {
@@ -199,7 +199,7 @@ describe('Nhận hàng trả về sau khi gian hàng tắt cờ đối tác (rea
     const owner = await createUser(prisma, { role: 'CUSTOMER' });
     const tag = randCode(8).toLowerCase();
     const store = await prisma.storefront.create({
-      data: { type: 'CTV', isPartner: true, slug: `itgh-${tag}`, title: `Vườn giao hộ ${tag}`, ownerUserId: owner.id, commissionPct: 0.1, consignmentFeePct: 0.02, consignmentFeeFixed: 3_400 },
+      data: { bankName: 'VCB', bankAccountNo: '7700112233', bankAccountName: 'GIAN HANG IT', type: 'CTV', isPartner: true, slug: `itgh-${tag}`, title: `Vườn giao hộ ${tag}`, ownerUserId: owner.id, commissionPct: 0.1, consignmentFeePct: 0.02, consignmentFeeFixed: 3_400 },
     });
     const product = await prisma.product.create({
       data: {
