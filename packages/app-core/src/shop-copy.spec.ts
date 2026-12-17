@@ -98,10 +98,8 @@ describe('SHOP_COPY', () => {
   });
 
   it('không chữ nào dính thuật ngữ cấm hay dấu chấm than', () => {
-    // Chữ chủ chốt 17/12 cho hàng mã ở giỏ ("Có mã giảm 45.000đ ›"): hàng đã có nhãn "Mã giảm giá" bên trái nên cuối hàng viết ngắn (miễn ở terminology.spec.ts, OWNER_ROW_TEXT).
-    const OWNER_TEXT = new Set(['cart.voucherHint.rowSaving']);
     for (const [key, text] of Object.entries(ALL_COPY)) {
-      if (!OWNER_TEXT.has(key)) expect(hit(text), key).toEqual([]);
+      expect(hit(text), key).toEqual([]);
       expect(text, key).not.toContain('!');
     }
   });

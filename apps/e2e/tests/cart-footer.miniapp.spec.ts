@@ -121,13 +121,13 @@ test.describe('Giỏ Mini App: chân dính gọn', () => {
     expect(last.y + last.height, `dòng cuối kết thúc ở ${Math.round(last.y + last.height)}px, chân dính bắt đầu ở ${Math.round(top)}px`).toBeLessThanOrEqual(top);
   });
 
-  // Giỏ chuẩn Shopee (chủ 17/12 08:43): có mã dùng được thì cuối hàng "Mã giảm giá" ghi "Có mã giảm X ›" và cả hàng là một vùng chạm mở tấm chọn mã,
+  // Giỏ chuẩn Shopee (chủ 17/12 08:43): có mã dùng được thì cuối hàng "Mã giảm giá" ghi "Có thể giảm X ›" và cả hàng là một vùng chạm mở tấm chọn mã,
   // không còn nút "Áp dụng" riêng. Máy hẹp 320px chỉ thử số dài nhất (số lẻ bảy chữ số).
   for (const [usable, maxSaving, text, width] of [
-    [6, 60_000, 'Có mã giảm 60.000đ', 375],
-    [9, 123_456, 'Có mã giảm 123.456đ', 375],
-    [99, 1_234_567, 'Có mã giảm 1.234.567đ', 375],
-    [99, 1_234_567, 'Có mã giảm 1.234.567đ', 320],
+    [6, 60_000, 'Có thể giảm 60.000đ', 375],
+    [9, 123_456, 'Có thể giảm 123.456đ', 375],
+    [99, 1_234_567, 'Có thể giảm 1.234.567đ', 375],
+    [99, 1_234_567, 'Có thể giảm 1.234.567đ', 320],
   ] as const) {
     test(`${width}px, có ${usable} mã dùng được, mã tốt nhất giảm ${maxSaving}: cuối hàng mã ghi "${text}" trên một dòng, cả hàng là vùng chạm, không còn nút Áp dụng`, async ({ page, api }) => {
       mockFooterCart(api, { lines: 3, reached: true, hint: { usable, maxSaving } });

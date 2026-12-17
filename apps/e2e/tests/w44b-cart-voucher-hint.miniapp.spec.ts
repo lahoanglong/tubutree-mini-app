@@ -7,7 +7,7 @@ import { APPLY_CODE, APPLY_DISCOUNT, mockVoucherHint, type HintWallet } from './
 /**
  * W44B + W166, Mini App ở 320/375/393px: gợi ý mã giảm giá ở Giỏ. API mock toàn bộ. Giỏ có 3 dòng, tạm tính 90.000đ:
  * GIAM20 đủ điều kiện (giảm 20.000đ), GIAM80 đòi đơn tối thiểu 120.000đ nên còn thiếu 30.000đ (thanh đạt 75%).
- * Giỏ chuẩn Shopee (17/12): không còn nút "Áp dụng"; có mã dùng được thì cuối hàng "Mã giảm giá" ghi "Có mã giảm X ›" và chạm cả hàng mở tấm chọn mã. Dải dưới thanh Miễn phí giao hàng chỉ còn
+ * Giỏ chuẩn Shopee (17/12): không còn nút "Áp dụng"; có mã dùng được thì cuối hàng "Mã giảm giá" ghi "Có thể giảm X ›" và chạm cả hàng mở tấm chọn mã. Dải dưới thanh Miễn phí giao hàng chỉ còn
  * dòng nhắc mã sắp mở khoá, không còn câu "Bạn có mã giảm giá … đủ điều kiện". Từ tubu-w47-01 giỏ chỉ có MỘT thanh mốc: mã GIAM80 còn thiếu 30.000đ gần
  * hơn mốc Miễn phí giao hàng (còn thiếu 110.000đ) nên chính thanh `freeship-progress` nói mã (`data-goal="voucher"`), không còn dải nhắc riêng bên dưới.
  * Không đặt đơn thật.
@@ -45,7 +45,7 @@ for (const vp of VIEWPORTS) {
   test.describe(`Mini App ${vp.width}px: Giỏ, gợi ý mã giảm giá`, () => {
     test.use({ viewport: vp });
 
-    test('mã đủ điều kiện: cuối hàng mã ghi "Có mã giảm 20.000đ ›" (không nút "Áp dụng"); dải thân giỏ là thanh mốc duy nhất nhắc mã sắp mở khoá, trên "Chọn tất cả", hàng mã từ 44px, không tràn ngang', async ({ page, api }) => {
+    test('mã đủ điều kiện: cuối hàng mã ghi "Có thể giảm 20.000đ ›" (không nút "Áp dụng"); dải thân giỏ là thanh mốc duy nhất nhắc mã sắp mở khoá, trên "Chọn tất cả", hàng mã từ 44px, không tràn ngang', async ({ page, api }) => {
       mockCart(api);
       await openCart(page);
       await expect(strip(page)).toBeVisible();
@@ -58,7 +58,7 @@ for (const vp of VIEWPORTS) {
       await expect(bar).toHaveAttribute('aria-valuenow', '75');
       await expect(bar).toHaveAttribute('aria-label', 'Đã đạt 75% đơn tối thiểu của mã giảm giá');
       await expect(cta(page), 'giỏ chuẩn Shopee: không còn nút Áp dụng riêng').toHaveCount(0);
-      await expect(stickyRow(page).getByTestId('coupon-quick-saving')).toHaveText(`Có mã giảm ${APPLY_DISCOUNT.toLocaleString('vi-VN')}đ`);
+      await expect(stickyRow(page).getByTestId('coupon-quick-saving')).toHaveText(`Có thể giảm ${APPLY_DISCOUNT.toLocaleString('vi-VN')}đ`);
       await expect(page.getByTestId('coupon-cta')).toHaveCount(0);
 
       await expect(page.getByTestId('cart-voucher-hint'), 'không còn dải nhắc mã riêng dưới thanh').toHaveCount(0);
