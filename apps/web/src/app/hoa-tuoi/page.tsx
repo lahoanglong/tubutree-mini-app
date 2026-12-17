@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { fetchProducts } from '@tubutree/app-core/api/catalog';
+import { fetchProducts, type ProductCard } from '@tubutree/app-core/api/catalog';
 import { getPublicConfig } from '@tubutree/app-core/api/config';
 import { zoneTabsOf } from '@tubutree/app-core/zone-switcher';
 import { FLOWER_BADGE_TEXT, FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
 import { collectionPageJsonLd, flowerFilterLabel, flowerFilterQuery, isFiltered, parseFlowerFilter, type SearchParamsLike } from '@tubutree/app-core/zone-filters';
+import { filterByFlowerSub } from '@tubutree/app-core/zone-subcategories';
 import { createServerHttp } from '@/lib/core-http-server';
 import { staticPageMetadata } from '@/lib/page-seo';
 import { jsonLdScript } from '@/lib/product-seo';
@@ -18,6 +19,18 @@ const SEO = {
   title: 'Hoa & Quà tặng',
   description: `Đặt hoa tươi, viết lời chúc in thiệp, hẹn giờ giao trên Tubu Tree. ${FLOWER_BADGE_TEXT}.`,
 };
+
+const KIND_PAGE_SIZE = 50;
+const KIND_MAX_PAGES = 12;
+
+/** Hình thức hoa đoán từ tên món nên phải thấy cả khu (hơn 500 món): đọc từng trang 50 món, tối đa 12 trang; trang lỗi bỏ qua, không làm sập trang. */
+async function fetchAllPages(http: ReturnType<typeof createServerHttp>, query: Record<string, string | number>): Promise<ProductCard[]> {
+  const first = await fetchProducts(http, { ...query, limit: KIND_PAGE_SIZE, page: 1 }).catch(() => undefined);
+  if (!first) return [];
+  const pages = Math.min(KIND_MAX_PAGES, Math.ceil((first.meta?.total ?? first.data.length) / KIND_PAGE_SIZE));
+  const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => fetchProducts(http, { ...query, limit: KIND_PAGE_SIZE, page: i + 2 }).then((r) => r.data).catch(() => [] as ProductCard[])));
+  return [...first.data, ...rest.flat()];
+}
 
 type Props = { searchParams?: Promise<SearchParamsLike> };
 
@@ -37,8 +50,8 @@ export default async function FlowerZonePage({ searchParams }: Props) {
   const http = createServerHttp({ revalidate });
   const config = await getPublicConfig(http).catch(() => undefined);
   if (config?.flowerZoneEnabled !== true) notFound();
-  const page = await fetchProducts(http, { storefront: FLOWER_STOREFRONT_SLUG, limit: 24, ...flowerFilterQuery(filter) }).catch(() => undefined);
-  const products = page?.data ?? [];
+  const query = { storefront: FLOWER_STOREFRONT_SLUG, ...flowerFilterQuery(filter) };
+  const products = filter.kind ? filterByFlowerSub(await fetchAllPages(http, query), filter.kind) : ((await fetchProducts(http, { ...query, limit: 24 }).catch(() => undefined))?.data ?? []);
   const ld = isFiltered(filter) ? null : collectionPageJsonLd({ siteUrl: SITE_URL, path: SEO.path, name: SEO.title, description: SEO.description, products });
   return (
     <>

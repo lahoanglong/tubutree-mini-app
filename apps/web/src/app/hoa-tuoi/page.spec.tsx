@@ -68,6 +68,23 @@ describe('/hoa-tuoi: bộ lọc + SEO', () => {
     await FlowerZonePage({ searchParams: Promise.resolve({ dip: "x' OR 1=1", gia: '-1' }) });
     expect(mocks.get).toHaveBeenCalledWith('/products', { query: { storefront: 'la-vie-est-belle', limit: 24 } });
   });
+  it('lọc loại hoa: đọc hết các trang 50 món rồi lọc theo tên; chỉ món đúng loại', async () => {
+    const mk = (id: string, name: string) => ({ ...PRODUCT, id, slug: id, name });
+    mocks.get.mockImplementation(async (path: string, opts?: { query?: { page?: number } }) => {
+      if (path === '/config/public') return { flowerZoneEnabled: true };
+      const page = opts?.query?.page ?? 1;
+      return { data: page === 1 ? [mk('a', 'Giỏ hoa hồng'), mk('b', 'Bó hoa tulip')] : [mk('c', 'Giỏ hoa hướng dương')], meta: { page, limit: 50, total: 120 } };
+    });
+    const el = await FlowerZonePage({ searchParams: Promise.resolve({ loai: 'gio-hoa' }) });
+    const pages = mocks.get.mock.calls.filter((c) => c[0] === '/products').map((c) => (c[1] as { query: { page: number; limit: number } }).query);
+    expect(pages.map((q) => q.page).sort()).toEqual([1, 2, 3]);
+    expect(pages.every((q) => q.limit === 50)).toBe(true);
+    expect((propsOf(el).products as { id: string }[]).map((p) => p.id)).toEqual(['a', 'c', 'c']);
+  });
+  it('lọc loại hoa mà trang đầu lỗi: trang rỗng, không sập', async () => {
+    mocks.get.mockImplementation(async (path: string) => { if (path === '/config/public') return { flowerZoneEnabled: true }; throw new Error('down'); });
+    expect(propsOf(await FlowerZonePage({ searchParams: Promise.resolve({ loai: 'bo-hoa' }) })).products).toEqual([]);
+  });
   it('metadata: gốc có canonical + index; trang lọc noindex, canonical về gốc', async () => {
     const base = await generateMetadata({ searchParams: Promise.resolve({}) });
     expect(base.alternates?.canonical).toBe('/hoa-tuoi');
@@ -77,10 +94,10 @@ describe('/hoa-tuoi: bộ lọc + SEO', () => {
     expect(f.robots).toEqual({ index: false, follow: true });
     expect(String(f.title)).toContain('Tết');
   });
-  it('thanh lọc: 4 dịp + 3 giá là liên kết; chip đang chọn có aria-current, bấm lại để bỏ', () => {
-    const { container } = render(<FlowerZoneView products={[]} filter={{ occasion: 'tet', band: null }} />);
+  it('thanh lọc: 5 loại hoa + 4 dịp + 3 giá là liên kết; chip đang chọn có aria-current, bấm lại để bỏ', () => {
+    const { container } = render(<FlowerZoneView products={[]} filter={{ occasion: 'tet', band: null, kind: null }} />);
     const links = [...container.querySelectorAll('[data-testid="flower-filters"] a')];
-    expect(links.map((a) => a.textContent)).toEqual(['Sinh nhật', 'Khai trương', 'Tết', 'Chia buồn', 'Dưới 500k', '500k – 1tr', 'Trên 1tr', 'Bỏ lọc']);
+    expect(links.map((a) => a.textContent)).toEqual(['Lan hồ điệp', 'Thông Noel', 'Kệ chúc mừng', 'Giỏ hoa', 'Bó hoa', 'Sinh nhật', 'Khai trương', 'Tết', 'Chia buồn', 'Dưới 500k', '500k – 1tr', 'Trên 1tr', 'Bỏ lọc']);
     const tet = links.find((a) => a.textContent === 'Tết')!;
     expect(tet.getAttribute('aria-current')).toBe('true');
     expect(tet.getAttribute('href')).toBe('/hoa-tuoi');

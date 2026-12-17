@@ -62,4 +62,23 @@ describe('FoodZoneView (/thuc-pham)', () => {
     expect(container.querySelector('[data-fresh-market-hero]')).not.toBeNull();
     expect(container.querySelector('[data-zone-market]')).toBeNull();
   });
+
+  it('thanh chip: Tất cả + 5 danh mục con, có số món; chip đang chọn có aria-current, bấm lại để bỏ lọc', () => {
+    const items = [P('a', 'Cà chua 500g', 9500), P('b', 'Cá hồi 300g', 99000), P('c', 'Trứng gà 10 quả', 35000), P('d', 'Muối biển', 5000)];
+    const container = doc(<FoodZoneView zone={zone} products={items} now={new Date()} filter={{ group: 'hai-san' }} />);
+    const links = Array.from(container.querySelectorAll('[data-testid="food-filters"] a'));
+    expect(links.map((a) => a.textContent)).toEqual(['Tất cả', 'Trứng (1)', 'Hải sản (1)', 'Thịt tươi (0)', 'Trái cây (0)', 'Rau củ (1)']);
+    const on = container.querySelector('[data-testid="food-filters"] [aria-current="true"]')!;
+    expect(on.textContent).toBe('Hải sản (1)');
+    expect(on.getAttribute('href')).toBe('/thuc-pham');
+    expect(links[1]!.getAttribute('href')).toBe('/thuc-pham?nhom=trung');
+    expect(Array.from(container.querySelectorAll('[data-card]')).map((c) => c.firstChild!.textContent)).toEqual(['Cá hồi 300g|99000||true']);
+  });
+
+  it('nhóm không có món: câu riêng của nhóm, vẫn còn thanh chip để đổi mục', () => {
+    const container = doc(<FoodZoneView zone={zone} products={products} now={new Date()} filter={{ group: 'trai-cay' }} />);
+    expect(container.querySelector('[data-zone-market]')).toBeNull();
+    expect(container.body.textContent).toContain('Chưa có món trái cây hôm nay');
+    expect(container.querySelector('[data-testid="food-filters"]')).not.toBeNull();
+  });
 });

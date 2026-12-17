@@ -28,7 +28,7 @@ function Sprig() {
   );
 }
 
-const NO_FILTER: FlowerFilter = { occasion: null, band: null };
+const NO_FILTER: FlowerFilter = { occasion: null, band: null, kind: null };
 
 export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER }: { products: ProductCard[]; zoneTabs?: readonly ZoneTab[]; filter?: FlowerFilter }) {
   const filtered = isFiltered(filter);

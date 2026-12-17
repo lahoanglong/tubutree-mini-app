@@ -1,16 +1,29 @@
 import Link from 'next/link';
 import { FLOWER_OCCASIONS } from '@tubutree/app-core/flower-zone';
-import { FLOWER_PRICE_BANDS, flowerFilterHref, isFiltered, type FlowerFilter } from '@tubutree/app-core/zone-filters';
+import { FLOWER_KINDS, FLOWER_PRICE_BANDS, flowerFilterHref, isFiltered, type FlowerFilter } from '@tubutree/app-core/zone-filters';
 
 /**
- * Bộ lọc khu hoa: dịp tặng và tầm giá. Chỉ là liên kết (máy chủ render, không JS): mỗi lựa chọn là một địa chỉ `?dip=…&gia=…`, bấm lại
+ * Bộ lọc khu hoa: loại hoa (bó, giỏ, lan hồ điệp, kệ, thông Noel), dịp tặng và tầm giá. Chỉ là liên kết (máy chủ render, không JS): mỗi lựa chọn là một địa chỉ `?loai=…&dip=…&gia=…`, bấm lại
  * lựa chọn đang chọn thì bỏ lọc. Kiểu dáng `.fz-filters` ở flower-zone.css (màu Editorial Floral).
  */
 export function FlowerFilterBar({ base, filter }: { base: string; filter: FlowerFilter }) {
+  const toggleKind = (key: FlowerFilter['kind']): FlowerFilter => ({ ...filter, kind: filter.kind === key ? null : key });
   const toggleOcc = (key: FlowerFilter['occasion']): FlowerFilter => ({ ...filter, occasion: filter.occasion === key ? null : key });
   const toggleBand = (key: string): FlowerFilter => ({ ...filter, band: filter.band === key ? null : key });
   return (
     <section className="fz-filters" aria-label="Lọc hoa" data-testid="flower-filters">
+      <nav aria-label="Loại hoa">
+        <span className="fz-filters-label">Loại hoa</span>
+        <ul>
+          {FLOWER_KINDS.map((k) => (
+            <li key={k.key}>
+              <Link href={flowerFilterHref(base, toggleKind(k.key))} aria-current={filter.kind === k.key ? 'true' : undefined} className="fz-filter-chip" prefetch={false}>
+                {k.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
       <nav aria-label="Dịp tặng">
         <span className="fz-filters-label">Dịp tặng</span>
         <ul>

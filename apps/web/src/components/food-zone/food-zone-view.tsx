@@ -5,6 +5,9 @@ import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import { isChodeliProduct } from '@tubutree/app-core/food-zone';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
+import { FoodFilterBar } from '@/components/food-zone/food-filter-bar';
+import { countFoodSubs, filterByFoodSub } from '@tubutree/app-core/zone-subcategories';
+import { foodFilterLabel, type FoodFilter } from '@tubutree/app-core/zone-filters';
 import { PRIORITY_CARDS, ProductCard } from '@/components/mini/product-card';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import type { StorefrontItem } from '@/lib/api';
@@ -22,7 +25,11 @@ const toCard = (p: Product): ProductCardData => ({
  * Trang khu Thực phẩm B2C trên web: cùng giao diện chợ tươi, cùng chữ và nhãn "Giao bởi Chợ Deli" như Mini App (fresh-market.css ↔ globals.css `[data-zone-theme]`).
  * Server component: khung trang không hook; thẻ món là `ProductCard` dùng chung (nhãn đối tác đi qua `note`). `now` do trang truyền để dải giờ chốt kiểm thử được; trang dựng lại mỗi 5 phút nên dải có thể lệch tới chừng đó.
  */
-export function FoodZoneView({ zone, products, now }: { zone: FoodZonePage; products: readonly Product[]; now: Date }) {
+const NO_FILTER: FoodFilter = { group: null };
+
+export function FoodZoneView({ zone, products: all, now, filter = NO_FILTER }: { zone: FoodZonePage; products: readonly Product[]; now: Date; filter?: FoodFilter }) {
+  const products = filterByFoodSub(all, filter.group);
+  const counts = countFoodSubs(all);
   return (
     <div data-zone-theme="fresh-market" className="bg-[var(--fm-cream)] pb-6">
       <header data-fresh-market-hero="" className="border-b-2 border-dashed border-[var(--fm-leaf-soft)] bg-[radial-gradient(circle_at_92%_-20%,var(--fm-leaf-soft)_0_42%,transparent_43%)] py-6 text-[var(--fm-leaf)]">
@@ -41,8 +48,9 @@ export function FoodZoneView({ zone, products, now }: { zone: FoodZonePage; prod
       <div className={`${PAGE_WIDE} pt-4`}>
         <ZoneDeliveryNotes lines={[{ foodLine: true }]} labelOnly className="mb-3" />
         <FoodCutoffCountdown cutoff={zone.cutoff} serverNow={now.toISOString()} />
+        <FoodFilterBar base="/thuc-pham" filter={filter} counts={counts} />
         {products.length === 0 ? (
-          <p className="py-10 text-center text-sm text-[var(--fm-leaf)]">{fillWebCopy('foodZone.empty')}</p>
+          <p className="py-10 text-center text-sm text-[var(--fm-leaf)]">{filter.group ? `Chưa có món ${foodFilterLabel(filter).toLowerCase()} hôm nay. Bạn xem mục khác nhé.` : fillWebCopy('foodZone.empty')}</p>
         ) : (
           <ul data-zone-market="" role="list" className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-4">
             {products.map((p, i) => (

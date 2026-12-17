@@ -41,4 +41,21 @@ describe('/thuc-pham', () => {
     expect(meta.description).toBe(fillWebCopy('foodZone.metaDescription'));
     expect(`${String(meta.title)} ${String(meta.description)}`).not.toMatch(/tươi|chọn lọc|đóng gói/iu);
   });
+
+  it('?nhom=hai-san: chỉ món hải sản, noindex + canonical về /thuc-pham; nhóm lạ bị bỏ', async () => {
+    mocks.getFoodZonePage.mockResolvedValue(ZONE);
+    const named = (id: string, name: string) => ({ id: `i${id}`, product: { id, slug: id, name, basePrice: 10000, inStock: true } });
+    mocks.getStorefront.mockResolvedValue({ collections: [{ id: 'c', title: 'A', items: [named('a', 'Cá hồi 300g'), named('b', 'Cà chua 500g'), named('c', 'Tôm sú 500g')] }] });
+    const doc = (el: unknown) => new DOMParser().parseFromString(renderToStaticMarkup(el as never), 'text/html');
+    const filtered = doc(await FoodZonePage({ searchParams: Promise.resolve({ nhom: 'hai-san' }) }));
+    expect(filtered.querySelectorAll('[data-zone-market] li')).toHaveLength(2);
+    expect(filtered.querySelector('[data-testid="food-filters"] [aria-current="true"]')!.textContent).toContain('Hải sản');
+    const unknown = doc(await FoodZonePage({ searchParams: Promise.resolve({ nhom: "x' OR 1=1" }) }));
+    expect(unknown.querySelectorAll('[data-zone-market] li')).toHaveLength(3);
+    const meta = await generateMetadata({ searchParams: Promise.resolve({ nhom: 'hai-san' }) });
+    expect(meta.robots).toEqual({ index: false, follow: true });
+    expect(meta.alternates).toEqual({ canonical: '/thuc-pham' });
+    expect(String(meta.title)).toContain('Hải sản');
+    expect((await generateMetadata({ searchParams: Promise.resolve({}) })).robots).toBeUndefined();
+  });
 });
