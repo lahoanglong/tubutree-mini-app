@@ -7,8 +7,6 @@ import { SHARE_DESCRIPTION_MAX, SHARE_TITLE_MAX, clipShareText, shareDescription
  * Hàm thuần, hai app dùng chung; `shareLink` của Mini App vẫn cắt lần cuối theo giới hạn của zmp-sdk.
  */
 
-export { shareThumbnailUrl } from './share-thumbnail';
-
 export interface ProductShareInput {
   name: string;
   /** Giá đang bán (đồng); không phải số dương hữu hạn thì bỏ dòng giá, không in "0đ". */

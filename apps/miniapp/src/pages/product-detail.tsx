@@ -32,6 +32,7 @@ import { miniAppLink } from '../utils/miniapp-link';
 import { withReferral } from '../utils/share-link';
 import { sharedVariationOf, withShareVariation } from '@tubutree/app-core/commerce/share-variation';
 import { productShareCard } from '@tubutree/app-core/commerce/share-card';
+import { shareThumbnailUrl } from '@tubutree/app-core/commerce/share-thumbnail';
 import { ReviewsSection, Stars } from '../components/reviews-section';
 import { WishlistHeart } from '../components/wishlist-heart';
 import { SubscribeSheet } from '../components/subscribe-sheet';
@@ -803,7 +804,7 @@ export default function ProductDetailPage() {
         {
           title: card.title,
           description: card.description,
-          thumbnail: p.thumbnail ?? undefined,
+          thumbnail: shareThumbnailUrl(p.thumbnail) ?? undefined,
           path: withShareVariation(withReferral(`/product/${p.slug}`, code), sharedVariation),
         },
         withShareVariation(withReferral(miniAppLink(`/product/${p.slug}`), code), sharedVariation),

@@ -371,10 +371,13 @@ function clipForShare(text: string, max: number): string {
   return `${lonelyHighSurrogate ? head.slice(0, -1) : head}…`;
 }
 
-/** Nạp khi khách bấm Chia sẻ, không nằm trong gói đầu. */
-async function shareThumbnail(url: string | undefined): Promise<string> {
-  const { shareThumbnailUrl } = await import('@tubutree/app-core/commerce/share-thumbnail');
-  return shareThumbnailUrl(url) ?? SHARE_FALLBACK_THUMBNAIL;
+function shareThumbnail(url: string | undefined): string {
+  try {
+    const { protocol } = new URL(url ?? '');
+    return protocol === 'http:' || protocol === 'https:' ? (url as string) : SHARE_FALLBACK_THUMBNAIL;
+  } catch {
+    return SHARE_FALLBACK_THUMBNAIL;
+  }
 }
 
 /** Mở share sheet chia sẻ link sản phẩm (dùng cho Affiliate Phase 3). */
@@ -384,7 +387,7 @@ export async function shareLink(params: { title: string; description: string; th
     data: {
       title: clipForShare(params.title, SHARE_TITLE_MAX),
       description: clipForShare(params.description, SHARE_DESCRIPTION_MAX),
-      thumbnail: await shareThumbnail(params.thumbnail),
+      thumbnail: shareThumbnail(params.thumbnail),
       path: params.path,
     },
   });

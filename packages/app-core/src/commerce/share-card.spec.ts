@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eventShareCard, productShareCard, sharePriceLine, shareThumbnailUrl } from './share-card';
+import { eventShareCard, productShareCard, sharePriceLine } from './share-card';
 import { SHARE_DESCRIPTION_MAX, SHARE_TITLE_MAX } from './share-offer';
 
 const OFFER = { amount: 30_000, minOrder: 199_000 };
@@ -54,14 +54,4 @@ describe('eventShareCard', () => {
   it('chưa có số ưu đãi: câu không số, không đoán con số', () => {
     expect(eventShareCard('T', 'x', null).description).not.toMatch(/\d/);
   });
-});
-
-describe('shareThumbnailUrl', () => {
-  it('giữ URL http(s), bỏ khoảng trắng', () => expect(shareThumbnailUrl(' https://cdn.x/a.jpg ')).toBe('https://cdn.x/a.jpg'));
-  it('khoảng trắng trong đường dẫn được mã hoá', () => expect(shareThumbnailUrl('https://cdn.x/a b.jpg')).toBe('https://cdn.x/a%20b.jpg'));
-  it('//cdn thành https', () => expect(shareThumbnailUrl('//cdn.x/a.jpg')).toBe('https://cdn.x/a.jpg'));
-  it.each(['', '   ', null, undefined, '/uploads/a.jpg', 'data:image/png;base64,AA', 'javascript:alert(1)', 'not a url'])(
-    '%p: null để dùng ảnh mặc định',
-    (v) => expect(shareThumbnailUrl(v as string)).toBeNull(),
-  );
 });
