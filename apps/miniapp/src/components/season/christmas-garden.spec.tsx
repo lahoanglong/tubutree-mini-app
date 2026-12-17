@@ -6,10 +6,12 @@ import { XMAS_TREE_KEY, xmasTreeCopy as c, type OrnamentProgress } from '@tubutr
 const mocks = vi.hoisted(() => ({
   play: vi.fn(),
   shareLink: vi.fn(() => Promise.resolve()),
+  cfg: { newCustomer: { welcomeVoucher: { amount: 30000, minOrder: 199000 } } } as object,
   user: { fullName: 'Lan', referralCode: 'LAN01' } as { fullName?: string; referralCode?: string } | null,
 }));
 vi.mock('../../utils/sfx', () => ({ sfx: { play: (cue: string) => mocks.play(cue) } }));
 vi.mock('../../services/zmp-bridge', () => ({ shareLink: mocks.shareLink }));
+vi.mock('../../hooks/use-public-config', () => ({ usePublicConfig: () => mocks.cfg }));
 vi.mock('../../store/auth', () => ({ useAuthStore: (sel: (s: { user: typeof mocks.user }) => unknown) => sel({ user: mocks.user }) }));
 vi.mock('../ui/bottom-sheet', () => ({
   BottomSheet: ({ open, title, footer, children }: { open: boolean; title: string; footer?: ReactNode; children: ReactNode }) =>
@@ -33,6 +35,7 @@ beforeEach(() => {
   mocks.play.mockClear();
   mocks.shareLink.mockClear();
   mocks.user = { fullName: 'Lan', referralCode: 'LAN01' };
+  mocks.cfg = { newCustomer: { welcomeVoucher: { amount: 30000, minOrder: 199000 } } };
 });
 
 describe('ChristmasGarden (Mini): Cây Thông Noel Tự Trang Trí', () => {
@@ -114,8 +117,21 @@ describe('ChristmasGarden (Mini): Cây Thông Noel Tự Trang Trí', () => {
     fireEvent.click(cta);
     fireEvent.click(cta);
     expect(mocks.shareLink).toHaveBeenCalledTimes(1);
-    expect(mocks.shareLink).toHaveBeenCalledWith({ title: c.zaloTitle('Lan'), description: c.zaloText(1), path: expect.stringMatching(/^\/game\?.*LAN01/) });
+    expect(mocks.shareLink).toHaveBeenCalledWith({ title: c.zaloTitle('Lan'), description: `${c.zaloText(1)} Tubu Tree tặng khách mới mã 30.000đ cho đơn đầu từ 199k.`, path: expect.stringMatching(/^\/game\?.*LAN01/) });
     await act(async () => resolve());
+  });
+
+  it('Gửi qua Zalo khi chưa có số ưu đãi: câu mời đứng trước, câu ưu đãi không số đứng sau', () => {
+    mocks.cfg = {};
+    localStorage.setItem(XMAS_TREE_KEY, JSON.stringify({ u: ['star'], on: ['star'] }));
+    renderGarden();
+    openTray();
+    fireEvent.click(screen.getByRole('button', { name: c.shareCta }));
+    const description = (mocks.shareLink.mock.calls[0] as unknown as [{ description: string }])[0].description;
+    expect(description.startsWith(c.zaloText(1))).toBe(true);
+    expect(description.endsWith('.')).toBe(true);
+    expect(description).not.toMatch(/\d+\.\d{3}đ/);
+    expect(description).not.toContain('..');
   });
 
   it('hồ sơ chưa có tên: thiệp ghi "Mình"; shareLink lỗi thì nút mở lại, không ném', async () => {
