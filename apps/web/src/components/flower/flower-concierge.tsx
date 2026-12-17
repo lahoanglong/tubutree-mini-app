@@ -1,0 +1,161 @@
+'use client';
+
+import Link from 'next/link';
+import { useId, useState } from 'react';
+import { FLOWER_OCCASIONS } from '@tubutree/app-core/flower-zone';
+import { FLOWER_BUDGETS, pickFlowers, writeFlowerCard, type ConciergeOccasion, type ConciergeProduct, type ConciergeTone, type FlowerCardResult } from '@tubutree/app-core/api/concierge';
+import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
+import { coreHttp } from '@/lib/core-http';
+import { ApiError } from '@/lib/client-api';
+import { formatVnd } from '@/lib/format-vnd';
+import { loginHref } from '@/lib/return-to';
+import { FlowerThumb } from '@/app/hoa-tuoi/flower-thumb';
+import { FLOWER_CARD_EVENT } from './flower-draft';
+import './flower-zone.css';
+
+const TONES: readonly { key: ConciergeTone; label: string }[] = [
+  { key: 'am-ap', label: 'Ấm áp' },
+  { key: 'vui', label: 'Vui tươi' },
+  { key: 'trang-trong', label: 'Trang trọng' },
+];
+
+/** 401 = chưa đăng nhập: mời đăng nhập thay vì báo lỗi chung. */
+const errorKind = (e: unknown): 'signIn' | 'error' => (e instanceof ApiError && e.status === 401 ? 'signIn' : 'error');
+
+/**
+ * AI tư vấn chọn hoa theo dịp + ngân sách và viết thiệp, đặt ngay trên trang /hoa-tuoi. Chọn mẫu do máy chủ tính trên hàng thật còn tồn;
+ * AI chỉ viết lời chúc (hỏng hay chưa bật thì ra câu mẫu). Lời chúc đi vào ô thiệp của form đặt hoa qua sự kiện, không tự đặt đơn.
+ */
+export function FlowerConcierge() {
+  const id = useId();
+  const [occasion, setOccasion] = useState<ConciergeOccasion>('sinh-nhat');
+  const [budget, setBudget] = useState<number>(FLOWER_BUDGETS[1]);
+  const [picks, setPicks] = useState<{ products: ConciergeProduct[]; overBudget: boolean } | null>(null);
+  const [tone, setTone] = useState<ConciergeTone>('am-ap');
+  const [recipient, setRecipient] = useState('');
+  const [note, setNote] = useState('');
+  const [card, setCard] = useState<FlowerCardResult | null>(null);
+  const [used, setUsed] = useState(false);
+  const [busy, setBusy] = useState<'pick' | 'card' | null>(null);
+  const [error, setError] = useState<'signIn' | 'error' | null>(null);
+
+  async function onPick() {
+    setBusy('pick');
+    setError(null);
+    try {
+      setPicks(await pickFlowers(coreHttp, occasion, budget));
+    } catch (e) {
+      setError(errorKind(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function onCard() {
+    setBusy('card');
+    setError(null);
+    setUsed(false);
+    try {
+      setCard(await writeFlowerCard(coreHttp, { occasion, tone, ...(recipient.trim() && { recipient: recipient.trim() }), ...(note.trim() && { note: note.trim() }) }));
+    } catch (e) {
+      setError(errorKind(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function useCard() {
+    if (!card) return;
+    window.dispatchEvent(new CustomEvent(FLOWER_CARD_EVENT, { detail: card.text }));
+    setUsed(true);
+  }
+
+  return (
+    <section className="fz-compose" aria-label={fillWebCopy('concierge.flowerTitle')} data-testid="flower-concierge">
+      <h2>{fillWebCopy('concierge.flowerTitle')}</h2>
+      <p>{fillWebCopy('concierge.flowerSub')}</p>
+
+      <div className="fz-field">
+        <span id={`${id}-occ`}>Dịp tặng</span>
+        <div className="fz-chips" role="group" aria-labelledby={`${id}-occ`}>
+          {FLOWER_OCCASIONS.map((o) => (
+            <button key={o.key} type="button" className={`fz-chip ${occasion === o.key ? 'is-on' : ''}`} aria-pressed={occasion === o.key} onClick={() => setOccasion(o.key)}>
+              {o.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="fz-field">
+        <span id={`${id}-bud`}>Ngân sách</span>
+        <div className="fz-chips" role="group" aria-labelledby={`${id}-bud`}>
+          {FLOWER_BUDGETS.map((b) => (
+            <button key={b} type="button" className={`fz-chip ${budget === b ? 'is-on' : ''}`} aria-pressed={budget === b} onClick={() => setBudget(b)}>
+              {formatVnd(b)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <button type="button" className="fz-chip is-on" disabled={busy !== null} onClick={onPick}>
+        {busy === 'pick' ? '…' : fillWebCopy('concierge.flowerGo')}
+      </button>
+
+      {picks && (
+        <div data-testid="flower-concierge-picks">
+          {picks.products.length === 0 ? (
+            <p className="fz-empty">{fillWebCopy('concierge.flowerEmpty')}</p>
+          ) : (
+            <>
+              <ul className="fz-grid">
+                {picks.products.map((p) => (
+                  <li key={p.id}>
+                    <Link className="fz-card" href={`/san-pham/${p.slug}`}>
+                      <div className="fz-frame">{p.thumbnail && <FlowerThumb src={p.thumbnail} alt={p.name} />}</div>
+                      <h3 className="fz-name">{p.name}</h3>
+                      <span className="fz-price">{formatVnd(p.price)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {picks.overBudget && <p role="note">{fillWebCopy('concierge.flowerOver')}</p>}
+            </>
+          )}
+        </div>
+      )}
+
+      <h3>{fillWebCopy('concierge.cardTitle')}</h3>
+      <div className="fz-chips" role="group" aria-label="Giọng văn">
+        {TONES.map((t) => (
+          <button key={t.key} type="button" className={`fz-chip ${tone === t.key ? 'is-on' : ''}`} aria-pressed={tone === t.key} onClick={() => setTone(t.key)}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div className="fz-field">
+        <label htmlFor={`${id}-to`}>{fillWebCopy('concierge.cardRecipient')}</label>
+        <input id={`${id}-to`} type="text" maxLength={60} value={recipient} onChange={(e) => setRecipient(e.target.value)} />
+      </div>
+      <div className="fz-field">
+        <label htmlFor={`${id}-note`}>{fillWebCopy('concierge.cardNote')}</label>
+        <input id={`${id}-note`} type="text" maxLength={120} value={note} onChange={(e) => setNote(e.target.value)} />
+      </div>
+      <button type="button" className="fz-chip is-on" disabled={busy !== null} onClick={onCard}>
+        {busy === 'card' ? '…' : fillWebCopy('concierge.cardGo')}
+      </button>
+      {card && (
+        <div data-testid="flower-concierge-card">
+          <blockquote>{card.text}</blockquote>
+          {card.source === 'template' && <p role="note">{fillWebCopy('concierge.cardTemplate')}</p>}
+          <button type="button" className="fz-chip" onClick={useCard}>{fillWebCopy('concierge.cardUse')}</button>
+          {used && <p role="status">{fillWebCopy('concierge.cardUsed')}</p>}
+        </div>
+      )}
+
+      {error === 'signIn' && (
+        <p role="alert">
+          {fillWebCopy('concierge.signIn')} <Link href={loginHref('/hoa-tuoi')}>Đăng nhập</Link>
+        </p>
+      )}
+      {error === 'error' && <p role="alert">{fillWebCopy('concierge.error')}</p>}
+    </section>
+  );
+}

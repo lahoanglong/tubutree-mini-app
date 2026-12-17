@@ -1,0 +1,108 @@
+import { NotFoundException } from '@nestjs/common';
+import type { PrismaService } from '../../prisma/prisma.service';
+import type { SystemConfigService } from '../system-config/system-config.service';
+import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
+import { ConciergeService } from './concierge.service';
+import type { LlmClient } from './llm.client';
+
+const product = (id: string, name: string, price: number, stockVars = [{ id: `v-${id}`, retailPrice: price, salePrice: null as number | null }]) => ({
+  id,
+  name,
+  slug: id,
+  thumbnail: null,
+  tags: [],
+  variations: stockVars,
+});
+
+function make(opts: { rows?: unknown[]; cfg?: Record<string, unknown>; llm?: Partial<LlmClient> | null }) {
+  const findMany = jest.fn().mockResolvedValue(opts.rows ?? []);
+  const cfg: Record<string, unknown> = { 'zones.enabled': true, 'zones.flower_enabled': true, 'zones.food_enabled': true, 'catalog.zone_storefronts': { flower: 'sf-f', food: 'sf-d' }, ...opts.cfg };
+  const config = { get: jest.fn(async (k: string, fb?: unknown) => (k in cfg ? cfg[k] : fb)) } as unknown as SystemConfigService;
+  const svc = new ConciergeService({ product: { findMany } } as unknown as PrismaService, config, opts.llm === null ? undefined : (opts.llm as LlmClient));
+  return { svc, findMany };
+}
+
+describe('ConciergeService.pickFlowers', () => {
+  it('chỉ đọc hàng công khai của gian hàng hoa, lọc theo thẻ dịp, chỉ phân loại còn tồn', async () => {
+    const { svc, findMany } = make({ rows: [product('a', 'Bó hồng', 450_000)] });
+    const r = await svc.pickFlowers('sinh-nhat', 500_000);
+    const arg = findMany.mock.calls[0][0];
+    expect(arg.where).toMatchObject({ ...PUBLIC_PRODUCT_WHERE, storefrontId: { in: ['sf-f'] }, tags: { hasSome: ['dip-sinh-nhat', 'bo-hoa', 'hoa-hong-ecuador', 'set-hoa-qua'] } });
+    expect(arg.select.variations.where.stock).toEqual({ gt: 0 });
+    expect(r.products).toEqual([{ id: 'a', name: 'Bó hồng', slug: 'a', thumbnail: null, price: 450_000, variationId: 'v-a' }]);
+  });
+
+  it('lấy giá khuyến mãi thấp nhất của phân loại còn tồn; sản phẩm hết phân loại bị bỏ', async () => {
+    const { svc } = make({
+      rows: [
+        product('a', 'Bó hồng', 0, [{ id: 'v1', retailPrice: 500_000, salePrice: 400_000 }, { id: 'v2', retailPrice: 450_000, salePrice: null }]),
+        product('b', 'Bó cúc', 0, []),
+      ],
+    });
+    const r = await svc.pickFlowers('sinh-nhat', 450_000);
+    expect(r.products.map((p) => [p.id, p.price, p.variationId])).toEqual([['a', 400_000, 'v1']]);
+  });
+
+  it.each([
+    ['cờ khu hoa tắt', { 'zones.flower_enabled': false }],
+    ['khu chưa bật', { 'zones.enabled': false }],
+    ['chưa gắn gian hàng', { 'catalog.zone_storefronts': {} }],
+  ])('%s → 404, không chạm DB', async (_n, cfg) => {
+    const { svc, findMany } = make({ cfg });
+    await expect(svc.pickFlowers('tet', 500_000)).rejects.toBeInstanceOf(NotFoundException);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('ConciergeService.mealKit', () => {
+  it('dựng giỏ từ món còn hàng của gian hàng thực phẩm và trả variationId để thêm giỏ', async () => {
+    const { svc, findMany } = make({
+      rows: [product('p', 'Thịt ba chỉ heo', 90_000), product('v1', 'Rau muống', 30_000), product('v2', 'Cà chua', 40_000), product('x', 'Chuối', 40_000)],
+    });
+    const r = await svc.mealKit(200_000);
+    expect(findMany.mock.calls[0][0].where.storefrontId).toEqual({ in: ['sf-d'] });
+    expect(r.baskets).toHaveLength(1);
+    expect(r.baskets[0]!.freeship).toBe(true);
+    expect(r.baskets[0]!.items.map((i) => i.variationId)).toEqual(['v-p', 'v-v1', 'v-v2', 'v-x']);
+  });
+
+  it('khu thực phẩm tắt → 404', async () => {
+    const { svc } = make({ cfg: { 'zones.food_enabled': false } });
+    await expect(svc.mealKit(200_000)).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe('ConciergeService.writeCard', () => {
+  const input = { occasion: 'sinh-nhat' as const, recipient: 'Mai', tone: 'am-ap' as const };
+
+  it('chưa cấu hình LLM → câu mẫu có tên người nhận', async () => {
+    const { svc } = make({ llm: { isConfigured: () => false } });
+    expect(await svc.writeCard('u1', input)).toEqual({ text: expect.stringContaining('Mai'), source: 'template' });
+  });
+
+  it('LLM trả lời → làm sạch, giữ trong 200 ký tự, source=ai; prompt không rò hướng dẫn vào lời chúc', async () => {
+    const complete = jest.fn().mockResolvedValue('"Chúc Mai sinh nhật thật vui và nhiều niềm vui."');
+    const { svc } = make({ llm: { isConfigured: () => true, complete } });
+    const r = await svc.writeCard('u1', { ...input, note: 'mẹ thích hoa hồng' });
+    expect(r).toEqual({ text: 'Chúc Mai sinh nhật thật vui và nhiều niềm vui.', source: 'ai' });
+    const sent = complete.mock.calls[0][0] as Array<{ role: string; content: string }>;
+    expect(sent[1]!.content).toContain('mẹ thích hoa hồng');
+  });
+
+  it('LLM lỗi hoặc trả rỗng → câu mẫu, không ném lỗi', async () => {
+    const bad = make({ llm: { isConfigured: () => true, complete: jest.fn().mockRejectedValue(new Error('x')) } });
+    expect((await bad.svc.writeCard('u1', input)).source).toBe('template');
+    const empty = make({ llm: { isConfigured: () => true, complete: jest.fn().mockResolvedValue('  ') } });
+    expect((await empty.svc.writeCard('u1', input)).source).toBe('template');
+  });
+
+  it('quá 15 lượt AI mỗi giờ → câu mẫu, không gọi LLM thêm', async () => {
+    const complete = jest.fn().mockResolvedValue('Chúc vui.');
+    const { svc } = make({ llm: { isConfigured: () => true, complete } });
+    for (let i = 0; i < 15; i++) await svc.writeCard('u1', input);
+    expect(complete).toHaveBeenCalledTimes(15);
+    expect((await svc.writeCard('u1', input)).source).toBe('template');
+    expect(complete).toHaveBeenCalledTimes(15);
+    expect((await svc.writeCard('u2', input)).source).toBe('ai');
+  });
+});

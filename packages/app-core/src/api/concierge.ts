@@ -1,0 +1,41 @@
+import type { HttpClient } from '../http';
+
+export type ConciergeOccasion = 'sinh-nhat' | 'khai-truong' | 'tet' | 'chia-buon';
+export type ConciergeTone = 'am-ap' | 'vui' | 'trang-trong';
+
+export interface ConciergeProduct {
+  id: string;
+  name: string;
+  slug: string;
+  thumbnail: string | null;
+  price: number;
+  /** Phân loại còn hàng rẻ nhất: thêm vào giỏ bằng id này. */
+  variationId: string;
+}
+export interface FlowerPickResult {
+  products: ConciergeProduct[];
+  overBudget: boolean;
+}
+export interface MealKitBasket {
+  items: ConciergeProduct[];
+  total: number;
+  freeship: boolean;
+  freeshipGap: number;
+}
+export interface MealKitResult {
+  baskets: MealKitBasket[];
+}
+export interface FlowerCardResult {
+  text: string;
+  source: 'ai' | 'template';
+}
+
+/** Ngân sách bữa cơm theo yêu cầu sản phẩm: 150k-250k, máy chủ cũng kiểm lại. */
+export const MEALKIT_BUDGETS = [150_000, 199_000, 250_000] as const;
+export const FLOWER_BUDGETS = [300_000, 500_000, 800_000, 1_200_000] as const;
+
+export const pickFlowers = (http: HttpClient, occasion: ConciergeOccasion, budget: number) =>
+  http.post<FlowerPickResult>('/ai-advisor/flower-pick', { occasion, budget });
+export const suggestMealKit = (http: HttpClient, budget: number) => http.post<MealKitResult>('/ai-advisor/meal-kit', { budget });
+export const writeFlowerCard = (http: HttpClient, input: { occasion: ConciergeOccasion; tone: ConciergeTone; recipient?: string; note?: string }) =>
+  http.post<FlowerCardResult>('/ai-advisor/flower-card', input);

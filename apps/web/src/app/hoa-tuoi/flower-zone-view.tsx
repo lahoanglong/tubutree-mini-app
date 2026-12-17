@@ -7,6 +7,7 @@ import { FlowerPartnerBadge } from '@/components/flower/flower-partner-badge';
 import { formatVnd } from '@/lib/format-vnd';
 import { ZoneSearch } from '@/components/zone/zone-search';
 import { FlowerOrderFields } from '@/components/flower/flower-order-fields';
+import { FlowerConcierge } from '@/components/flower/flower-concierge';
 import { ZoneSwitcher } from '@/components/zones/zone-switcher';
 import type { ZoneTab } from '@tubutree/app-core/zone-switcher';
 import { FlowerFilterBar } from '@/components/flower/flower-filter-bar';
@@ -69,6 +70,8 @@ export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER, to
             Tuỳ chọn: tiệm gửi ảnh bó hoa thực tế để bạn duyệt.
           </li>
         </ul>
+
+        <FlowerConcierge />
 
         <section className="fz-compose" aria-label="Soạn thiệp và hẹn giờ giao">
           <FlowerOrderFields />
