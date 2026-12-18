@@ -2,10 +2,12 @@
  * ERP Chợ Deli (danh mục B2C, chỉ hàng Mua hộ) → gian hàng Thực phẩm Tubu. DRY-RUN mặc định: in việc sẽ tạo, sửa, tắt và không ghi gì.
  *
  *   pnpm --filter @tubutree/api chodeli:muaho-sync -- --branch=HCM            # dry run
- *   pnpm --filter @tubutree/api chodeli:muaho-sync -- --branch=HCM --apply    # ghi; bị từ chối khi food.sync.enabled hoặc food.muaho.enabled tắt
+ *   pnpm --filter @tubutree/api chodeli:muaho-sync -- --branch=HCM --apply    # ghi; bị từ chối khi food.sync.enabled hoặc food.muaho.enabled tắt,
+ *                                                                              # hoặc cầu đẩy đơn ERP (PARTNER_B2C_ORDER_WEBHOOK_*) tắt
  *
  * Cần CHODELI_BASE_URL (ERP chỉ bị đọc, GET /api/public/b2c-catalog). Gian hàng đích = system_configs food.chodeli_storefront_id.
- * Mã thoát: 0 xong, 3 xong nhưng chưa sạch (dòng bị từ chối, việc tắt bị giữ, chữ/ảnh người sửa trên Tubu khác ERP), 2 bị từ chối, 1 lỗi khác.
+ * Mã thoát: 0 xong, 3 xong nhưng chưa sạch (dòng bị từ chối, việc tắt bị giữ, chữ/ảnh người sửa trên Tubu khác ERP, chữ ERP vướng bộ chặn tuyên bố),
+ * 2 bị từ chối, 1 lỗi khác.
  * DB không phải máy này cần --allow-remote; mọi --apply cần --confirm-db=<user@host:port/db> đúng nhãn đích.
  */
 import { PrismaClient } from '@prisma/client';
@@ -65,7 +67,7 @@ async function main(): Promise<number> {
       `Gian hàng ${s.storefrontId} | tồn cho món mới: ${s.stockForNew} | bỏ qua ${p.skippedStandard} dòng hàng thường (đi đồng bộ thực đơn)`,
     );
     console.log(
-      `Tạo ${p.create.length} | sửa ${p.update.length} | tắt ${p.deactivate.length} | từ chối ${p.reject.length} | đang tắt giữ nguyên ${p.heldInactive.length} | sửa tay trên Tubu ${p.editedOnTubu.length}`,
+      `Tạo ${p.create.length} | sửa ${p.update.length} | tắt ${p.deactivate.length} | từ chối ${p.reject.length} | đang tắt giữ nguyên ${p.heldInactive.length} | sửa tay trên Tubu ${p.editedOnTubu.length} | vướng chữ ${p.claimsBlocked.length}`,
     );
     if (p.haltedReason) console.log(`CHÚ Ý: không tắt món nào vì ${p.haltedReason}`);
     for (const c of p.create)
@@ -79,6 +81,10 @@ async function main(): Promise<number> {
     for (const d of p.deactivate) console.log(`  - ${d.sku} (${d.reason})`);
     for (const e of p.editedOnTubu)
       console.log(`  ? ${e.sku} giữ bản sửa trên Tubu: ${e.fields.join(', ')}`);
+    for (const b of p.claimsBlocked)
+      console.log(
+        `  # ${b.sku} ${b.action === 'PENDING_REVIEW' ? 'tạo ở trạng thái chờ duyệt' : 'giữ chữ cũ'}: ${b.claims.join(', ')}`,
+      );
     for (const r of p.reject)
       console.log(
         `  ! ${r.externalId ?? '(không có mã)'} ${r.reason}${r.detail ? ` ${r.detail}` : ''}`,
@@ -88,9 +94,14 @@ async function main(): Promise<number> {
         ? `Đã ghi: tạo ${s.written.created}, sửa ${s.written.updated}, tắt ${s.written.deactivated}`
         : 'Dry-run: chưa ghi gì.',
     );
-    if (p.reject.length > 0 || p.haltedReason || p.editedOnTubu.length > 0) {
+    if (
+      p.reject.length > 0 ||
+      p.haltedReason ||
+      p.editedOnTubu.length > 0 ||
+      p.claimsBlocked.length > 0
+    ) {
       console.error(
-        `CHÚ Ý: ${p.reject.length} dòng bị từ chối, ${p.editedOnTubu.length} món có chữ/ảnh sửa tay khác ERP${p.haltedReason ? `, việc tắt món bị giữ (${p.haltedReason})` : ''}. Kiểm tra trước khi coi là xong.`,
+        `CHÚ Ý: ${p.reject.length} dòng bị từ chối, ${p.editedOnTubu.length} món có chữ/ảnh sửa tay khác ERP, ${p.claimsBlocked.length} món có chữ ERP vướng bộ chặn tuyên bố${p.haltedReason ? `, việc tắt món bị giữ (${p.haltedReason})` : ''}. Kiểm tra trước khi coi là xong.`,
       );
       return 3;
     }

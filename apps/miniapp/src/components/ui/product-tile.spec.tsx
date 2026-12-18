@@ -248,6 +248,34 @@ describe('ProductTile: nhãn, hết hàng, hạng', () => {
     expect(screen.getByRole('button', { name: 'Serum Bã Trầu' })).not.toHaveAccessibleDescription(/Hạng/);
   });
 
+  it('ảnh minh hoạ: thẻ rộng ghi "Hình minh hoạ", thẻ hẹp ghi ngắn "Minh hoạ"; ảnh thật thì không có chú thích', () => {
+    for (const variant of VARIANTS) {
+      const shown = render(<ProductTile view={viewOf({ illustrative: true }, variant)} variant={variant} href="/p" />);
+      const wide = variant === 'grid' || variant === 'rail-md';
+      expect(shown.container.querySelector('[data-ds-part="image-caption"]')?.textContent).toBe(wide ? 'Hình minh hoạ' : 'Minh hoạ');
+      shown.unmount();
+      const real = render(<ProductTile view={viewOf({}, variant)} variant={variant} href="/p" />);
+      expect(real.container.querySelector('[data-ds-part="image-caption"]')).toBeNull();
+      real.unmount();
+    }
+  });
+
+  it('chú thích minh hoạ không đè nhãn khác: thẻ dòng là dải ngang đáy ảnh 64px; thẻ hạng có nhãn giảm (góc trái dưới) thì sang góc phải', () => {
+    const caption = (view: ProductCardView, variant: CardVariant) => {
+      const { container, unmount } = render(<ProductTile view={view} variant={variant} href="/p" />);
+      const el = container.querySelector('[data-ds-part="image-caption"]') as HTMLElement;
+      const out = { left: el.style.left, right: el.style.right, bottom: el.style.bottom, radius: (el.firstElementChild as HTMLElement).style.borderRadius };
+      unmount();
+      return out;
+    };
+    expect(caption(viewOf({ illustrative: true }, 'line'), 'line')).toEqual({ left: '0px', right: '0px', bottom: '0px', radius: '0px' });
+    expect(caption(viewOf({ illustrative: true, basePrice: 52_000, salePrice: 39_000 }, 'rank', { rank: 2 }), 'rank')).toMatchObject({
+      left: '',
+      right: 'var(--space-inline-sm)',
+    });
+    expect(caption(viewOf({ illustrative: true }, 'rank', { rank: 2 }), 'rank')).toMatchObject({ left: 'var(--space-inline-sm)', right: '' });
+  });
+
   it('hạng top 3 dùng màu hạng riêng, từ 4 dùng màu hạng thường, thiếu rank thì không ruy-băng', () => {
     const one = render(<ProductTile view={viewOf({}, 'rank', { rank: 1 })} variant="rank" href="/p" />);
     expect((one.container.querySelector('[data-ds-part="rank"]') as HTMLElement).style.background).toBe('var(--color-rank-1-bg)');

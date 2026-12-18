@@ -61,7 +61,7 @@ export interface ProductCardView {
   imageBadge: CardBadge | null;
   /** Một nhãn đứng đầu dòng tên: combo > Đặt trước > Tubu chọn > Được yêu thích > Mới > nhãn xanh có nguồn > Miễn phí giao hàng. */
   label: CardBadge | null;
-  /** Chú thích góc trái dưới ảnh ("Hình minh hoạ") khi ảnh đầu là ảnh sản phẩm tương đương; chỉ thẻ có chỗ (lưới, kệ vừa). Optional để fixture của gói khác vẫn biên dịch. */
+  /** Chú thích trên ảnh khi ảnh đầu là ảnh sản phẩm tương đương: "Hình minh hoạ" ở thẻ lưới và kệ vừa, "Minh hoạ" ở thẻ hẹp. Optional để fixture của gói khác vẫn biên dịch. */
   imageCaption?: string | null;
   meta: string | null;
   /** Bản gọn của `meta` (chỉ "Đã bán 8,2k+") cho thẻ quá hẹp; thẻ chọn bản vừa chỗ theo bề rộng ô meta. Optional để fixture của gói khác vẫn biên dịch. */
@@ -75,7 +75,7 @@ export interface ProductCardView {
 
 // Khe nhãn theo biến thể (design-system B2–B3): thẻ hẹp không đủ chỗ cho nhãn, thẻ Giờ vàng chỉ mang nhãn Giờ vàng,
 // thẻ hạng để tile vẽ ruy-băng hạng nên không thêm nhãn đầu tên, dòng 56px không có nhãn.
-/** Thẻ có chỗ cho chú thích ảnh ở góc trái dưới: thẻ hạng đặt nhãn giảm giá ở đó, thẻ hẹp và dòng 56px không đủ chỗ. */
+/** Thẻ đủ chỗ cho chú thích ảnh đầy đủ; thẻ hẹp, thẻ hạng và dòng 56px mang bản ngắn: ảnh tương đương không bao giờ hiện mà thiếu nhãn. */
 const CAPTION_VARIANTS: ReadonlySet<CardVariant> = new Set(['grid', 'rail-md']);
 
 const SLOTS: Record<
@@ -168,8 +168,8 @@ export function productCardView(input: ProductCardInput): ProductCardView {
     imageBadge,
     label,
     imageCaption:
-      p.illustrative === true && CAPTION_VARIANTS.has(variant)
-        ? fillTileCopy('image.illustrative')
+      p.illustrative === true
+        ? fillTileCopy(CAPTION_VARIANTS.has(variant) ? 'image.illustrative' : 'image.illustrativeShort')
         : null,
     meta: cardMetaLine(p),
     metaCompact: cardMetaCompact(p),

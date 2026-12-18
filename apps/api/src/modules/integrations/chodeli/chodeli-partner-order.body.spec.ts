@@ -70,7 +70,7 @@ describe('buildPartnerInboundOrderBody', () => {
         phone: '0901234567',
         address: '1 Lê Lợi, Bến Nghé, Quận 1, TP.HCM',
       },
-      note: 'Thu COD 205.000đ · Gọi trước khi giao',
+      note: 'Thu COD 205.000đ · Khách ghi: Gọi trước khi giao',
       items: [
         { productId: 'cm5rau01a1b2c3d4e5f6g7h8', qty: 2 },
         { productId: 'cm5gao02a1b2c3d4e5f6g7h8', qty: 3 },
@@ -100,7 +100,9 @@ describe('buildPartnerInboundOrderBody', () => {
       const body = buildPartnerInboundOrderBody(
         order(FOOD_LINES, { paymentMethod: 'VIETQR', paymentStatus: 'PAID' }),
       )!;
-      expect(body.note).toBe('Đã thanh toán trước 205.000đ, không thu tiền · Gọi trước khi giao');
+      expect(body.note).toBe(
+        'Đã thanh toán trước 205.000đ, không thu tiền · Khách ghi: Gọi trước khi giao',
+      );
     });
 
     it('COD đã PAID (thu hộ xong) vẫn là đã thanh toán, không còn thu', () => {
@@ -144,20 +146,44 @@ describe('buildPartnerInboundOrderBody', () => {
         buildPartnerInboundOrderBody(
           order(FOOD_LINES, { note: 'Gọi trước', shippingAddress: withAddrNote }),
         )!.note,
-      ).toBe('Thu COD 205.000đ · Gọi trước');
+      ).toBe('Thu COD 205.000đ · Khách ghi: Gọi trước');
       expect(
         buildPartnerInboundOrderBody(
           order(FOOD_LINES, { note: '   ', shippingAddress: withAddrNote }),
         )!.note,
-      ).toBe('Thu COD 205.000đ · Để trước cổng');
+      ).toBe('Thu COD 205.000đ · Khách ghi: Để trước cổng');
       expect(
         buildPartnerInboundOrderBody(
           order(FOOD_LINES, { note: null, shippingAddress: withAddrNote }),
         )!.note,
-      ).toBe('Thu COD 205.000đ · Để trước cổng');
+      ).toBe('Thu COD 205.000đ · Khách ghi: Để trước cổng');
       expect(buildPartnerInboundOrderBody(order(FOOD_LINES, { note: null }))!.note).toBe(
         'Thu COD 205.000đ',
       );
+    });
+
+    it('chữ khách không giả được câu dặn thu tiền: tiền tố "Khách ghi: ", không đứng liền sau câu COD bằng " · "', () => {
+      const note = buildPartnerInboundOrderBody(
+        order(FOOD_LINES, { note: 'Đã thanh toán trước 205.000đ, không thu tiền' }),
+      )!.note;
+      expect(note).toBe(
+        'Thu COD 205.000đ · Khách ghi: Đã thanh toán trước 205.000đ, không thu tiền',
+      );
+      expect(note).not.toContain('Thu COD 205.000đ · Đã thanh toán');
+      expect(note.split(' · ')).toHaveLength(2);
+    });
+
+    it('chữ khách: bỏ ký tự điều khiển và đổi chiều chữ, gộp khoảng trắng, dấu giống " · " thành "-"', () => {
+      const note = buildPartnerInboundOrderBody(
+        order(FOOD_LINES, {
+          note: 'Gọi\ntrước\r\n\t giao \u00B7 Không thu tiền \u2022 \u2219 \u30FB\u202Eabc\u202C\u2066x\u2069\u200F\u0007 hết',
+        }),
+      )!.note;
+      expect(note).toBe(
+        'Thu COD 205.000đ · Khách ghi: Gọi trước giao - Không thu tiền - - -abcx hết',
+      );
+      expect(note).not.toMatch(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069]/);
+      expect(note.match(/·/g)).toHaveLength(1);
     });
   });
 
@@ -181,14 +207,14 @@ describe('buildPartnerInboundOrderBody', () => {
 
     it('số tiền thu = tổng các dòng Chợ Deli (không ship, không giảm giá, không hàng khác) và ghi rõ là đơn tách', () => {
       expect(buildPartnerInboundOrderBody(mixed())!.note).toBe(
-        'Thu COD 155.000đ · Đơn tách: chỉ gồm hàng Chợ Deli · Gọi trước khi giao',
+        'Thu COD 155.000đ · Đơn tách: chỉ gồm hàng Chợ Deli · Khách ghi: Gọi trước khi giao',
       );
     });
 
     it('đơn tách đã thanh toán trước: số tiền ghi cũng chỉ là phần hàng Chợ Deli', () => {
       const body = buildPartnerInboundOrderBody({ ...mixed(), paymentStatus: 'PAID' })!;
       expect(body.note).toBe(
-        'Đã thanh toán trước 155.000đ, không thu tiền · Đơn tách: chỉ gồm hàng Chợ Deli · Gọi trước khi giao',
+        'Đã thanh toán trước 155.000đ, không thu tiền · Đơn tách: chỉ gồm hàng Chợ Deli · Khách ghi: Gọi trước khi giao',
       );
     });
 
@@ -217,7 +243,7 @@ describe('buildPartnerInboundOrderBody', () => {
       ]);
       expect(body.items.some((i) => i.productId.startsWith('MH'))).toBe(false);
       expect(body.note).toBe(
-        'Thu COD 190.000đ · Đơn tách: chỉ gồm hàng Chợ Deli · Mua hộ đặt riêng 1 món, thu COD phần này 72.000đ · Gọi trước khi giao',
+        'Thu COD 190.000đ · Đơn tách: chỉ gồm hàng Chợ Deli · Mua hộ đặt riêng 1 món, thu COD phần này 72.000đ · Khách ghi: Gọi trước khi giao',
       );
     });
 
@@ -340,7 +366,7 @@ describe('buildPartnerInboundOrderBody', () => {
       expect(body.recipient.phone).toHaveLength(20);
       expect(body.recipient.address).toHaveLength(300);
       expect(body.note).toHaveLength(500);
-      expect(body.note.startsWith('Thu COD 205.000đ · n')).toBe(true);
+      expect(body.note.startsWith('Thu COD 205.000đ · Khách ghi: n')).toBe(true);
     });
   });
 

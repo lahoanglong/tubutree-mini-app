@@ -140,8 +140,10 @@ describe('nhãn đứng đầu tên', () => {
       view({ product: product({ illustrative }), variant }).imageCaption;
     expect(caption('grid', true)).toBe('Hình minh hoạ');
     expect(caption('rail-md', true)).toBe('Hình minh hoạ');
-    expect(caption('rank', true)).toBeNull();
-    expect(caption('line', true)).toBeNull();
+    for (const narrow of ['rail-sm', 'rank', 'flash', 'line'] as const) {
+      expect(caption(narrow, true)).toBe('Minh hoạ');
+      expect(caption(narrow)).toBeNull();
+    }
     expect(caption('grid')).toBeNull();
   });
 

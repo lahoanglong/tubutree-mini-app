@@ -1,4 +1,5 @@
 import { planMuaHoSync, muaHoSkuOf, type MuaHoExisting } from './chodeli-muaho-plan';
+import { ChodeliMuaHoSyncService } from './chodeli-muaho-sync.service';
 
 const IMG = 'https://erp.example/api/products/image/k1';
 const REAL = 'https://erp.example/api/products/image/k2';
@@ -128,7 +129,7 @@ describe('planMuaHoSync', () => {
     expect(plan.editedOnTubu).toEqual([]);
   });
 
-  it('người đã sửa trên Tubu: giữ bản Tubu, báo editedOnTubu; ảnh thật người thay thì tắt nhãn Hình minh hoạ', () => {
+  it('người đã sửa trên Tubu: giữ bản Tubu, báo editedOnTubu; lượt không ghi ảnh thì không đổi nhãn Hình minh hoạ', () => {
     const mine = existing('CDL-MH-X1', {
       name: 'Bánh phở tự đặt',
       images: ['https://cdn.tubu/real.jpg'],
@@ -136,8 +137,85 @@ describe('planMuaHoSync', () => {
     const plan = planMuaHoSync(feed([item('X1', { name: 'Bánh phở Bắc' })]), [mine], opts);
     expect(plan.update[0]!.changes.name).toBeUndefined();
     expect(plan.update[0]!.changes.images).toBeUndefined();
-    expect(plan.update[0]!.changes.illustrative).toBe(false);
+    expect(plan.update[0]!.changes.illustrative).toBeUndefined();
     expect(plan.editedOnTubu).toEqual([{ sku: 'CDL-MH-X1', fields: ['name', 'images'] }]);
+  });
+
+  describe('cờ Hình minh hoạ chỉ đổi khi lượt này ghi ảnh', () => {
+    it('ERP có ảnh thật mới nhưng Tubu giữ ảnh người sửa (ảnh minh hoạ cũ vẫn đứng đầu): không gỡ cờ', () => {
+      const mine = existing('CDL-MH-X1', { images: [IMG], feed: { name: 'Bánh phở X1', description: 'Bánh phở tươi', images: [REAL] } });
+      const plan = planMuaHoSync(
+        feed([item('X1', { name: 'Bánh phở X1', imageUrl: 'https://erp.example/new', images: ['https://erp.example/new'], isIllustrativeImage: false })]),
+        [mine],
+        opts,
+      );
+      expect(plan.update[0]!.changes.images).toBeUndefined();
+      expect(plan.update[0]!.changes.illustrative).toBeUndefined();
+    });
+
+    it('ERP ghi ảnh mới nhưng ảnh đầu vẫn là ảnh minh hoạ cũ: giữ cờ; ảnh đầu đổi thì gỡ; ERP bật cờ thì bật', () => {
+      const keepFirst = planMuaHoSync(
+        feed([item('X1', { name: 'Bánh phở X1', images: [IMG, 'https://erp.example/k3'], isIllustrativeImage: false })]),
+        [existing('CDL-MH-X1')],
+        opts,
+      );
+      expect(keepFirst.update[0]!.changes.images).toEqual([IMG, 'https://erp.example/k3']);
+      expect(keepFirst.update[0]!.changes.illustrative).toBeUndefined();
+      const newFirst = planMuaHoSync(
+        feed([item('X1', { name: 'Bánh phở X1', imageUrl: REAL, images: [REAL], isIllustrativeImage: false })]),
+        [existing('CDL-MH-X1')],
+        opts,
+      );
+      expect(newFirst.update[0]!.changes).toMatchObject({ images: [REAL], illustrative: false });
+      const turnOn = planMuaHoSync(
+        feed([item('X1', { name: 'Bánh phở X1', imageUrl: REAL, images: [REAL] })]),
+        [existing('CDL-MH-X1', { imageIllustrative: false })],
+        opts,
+      );
+      expect(turnOn.update[0]!.changes).toMatchObject({ images: [REAL], illustrative: true });
+    });
+  });
+
+  describe('chữ ERP qua bộ chặn tuyên bố (strict)', () => {
+    it('món mới vướng: vẫn lập món nhưng mang danh sách vướng, ghi lý do chờ duyệt', () => {
+      const plan = planMuaHoSync(
+        feed([item('X1', { name: 'Bánh phở chữa bệnh' }), item('X2')]),
+        [],
+        opts,
+      );
+      expect(plan.create.map((c) => [c.sku, c.claims.length > 0])).toEqual([
+        ['CDL-MH-X1', true],
+        ['CDL-MH-X2', false],
+      ]);
+      expect(plan.claimsBlocked).toEqual([
+        { sku: 'CDL-MH-X1', claims: expect.arrayContaining([expect.any(String)]), action: 'PENDING_REVIEW' },
+      ]);
+    });
+
+    it('món đã có, ERP đổi chữ vướng: không ghi chữ, giữ dấu ERP cũ, ghi lý do; giá vẫn ghi', () => {
+      const plan = planMuaHoSync(
+        feed([item('X1', { name: 'Bánh phở X1', shortDescription: 'Thải độc gan', price: 53000 })]),
+        [existing('CDL-MH-X1')],
+        opts,
+      );
+      const u = plan.update[0]!;
+      expect(u.changes.description).toBeUndefined();
+      expect(u.changes.name).toBeUndefined();
+      expect(u.changes.price).toBe(53000);
+      expect(u.feed).toMatchObject({ name: 'Bánh phở X1', description: 'Bánh phở tươi' });
+      expect(plan.claimsBlocked).toEqual([
+        { sku: 'CDL-MH-X1', claims: expect.arrayContaining([expect.any(String)]), action: 'TEXT_KEPT' },
+      ]);
+    });
+
+    it('chữ không đổi thì không kiểm lại (món cũ đã duyệt không bị báo mỗi đêm)', () => {
+      const plan = planMuaHoSync(
+        feed([item('X1', { name: 'Bánh phở X1', shortDescription: 'Bánh phở tươi' })]),
+        [existing('CDL-MH-X1', { description: 'Bánh phở tươi' })],
+        opts,
+      );
+      expect(plan.claimsBlocked).toEqual([]);
+    });
   });
 
   it('món cũ chưa có dấu ERP: không ghi đè chữ, chỉ ghi dấu lần này', () => {
@@ -244,5 +322,111 @@ describe('planMuaHoSync', () => {
     );
     expect(plan.haltedReason).toBeNull();
     expect(plan.deactivate.map((d) => d.reason)).toEqual(ids.map(() => 'PRICE_JUMP_HELD'));
+  });
+});
+
+describe('ChodeliMuaHoSyncService', () => {
+  const STAMP = new Date('2026-12-17T00:00:00Z');
+  const row = (sku: string) => ({
+    id: `p-${sku}`,
+    isActive: true,
+    updatedAt: STAMP,
+    name: 'Bánh phở X1',
+    description: 'Bánh phở tươi',
+    images: [IMG, REAL],
+    imageIllustrative: true,
+    basePrice: 52000,
+    salePrice: null,
+    variations: [
+      {
+        id: `v-${sku}`,
+        sku,
+        name: '1 kg',
+        retailPrice: 52000,
+        salePrice: null,
+        isActive: true,
+        attributes: {
+          chodeliBranch: 'HCM',
+          muaHoFeed: { name: 'Bánh phở X1', description: 'Bánh phở tươi', images: [IMG, REAL] },
+        },
+      },
+    ],
+  });
+
+  function make(items: unknown[], opts: { bridge?: boolean; rows?: unknown[] } = {}) {
+    const values: Record<string, unknown> = {
+      'food.chodeli_storefront_id': 'sf1',
+      'food.sync.enabled': true,
+      'food.muaho.enabled': true,
+      'food.chodeli.default_stock': 5,
+    };
+    const config = { get: jest.fn(async (key: string, fb?: unknown) => (key in values ? values[key] : fb)) };
+    const tx = {
+      systemConfig: {
+        findMany: jest.fn(async () => [
+          { key: 'food.sync.enabled', value: true },
+          { key: 'food.muaho.enabled', value: true },
+        ]),
+      },
+      $executeRaw: jest.fn(async () => 0),
+      product: {
+        findMany: jest.fn(async () => []),
+        create: jest.fn(async () => ({})),
+        updateMany: jest.fn(async () => ({ count: 1 })),
+      },
+      variation: { updateMany: jest.fn(async () => ({ count: 1 })) },
+      adminAuditLog: { create: jest.fn(async () => ({})) },
+    };
+    const prisma = {
+      storefront: { findUnique: jest.fn(async () => ({ type: 'MERCHANT', isPartner: true })) },
+      product: { findMany: jest.fn(async () => opts.rows ?? []) },
+      variation: { findMany: jest.fn(async () => []) },
+      $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
+    };
+    const client = { fetchB2cCatalog: jest.fn(async () => feed(items)) };
+    const svc = new ChodeliMuaHoSyncService(
+      prisma as never,
+      config as never,
+      client as never,
+      () => opts.bridge ?? true,
+    );
+    return { svc, tx, client };
+  }
+
+  it('cầu đẩy đơn ERP tắt: --apply bị từ chối trước khi đọc ERP (đơn Mua hộ sẽ không ai được báo); dry-run vẫn chạy', async () => {
+    const off = make([item('X1')], { bridge: false });
+    await expect(off.svc.run({ apply: true, branchCode: 'HCM' })).rejects.toMatchObject({
+      code: 'sync_disabled',
+      message: expect.stringContaining('cầu đẩy đơn ERP đang tắt'),
+    });
+    expect(off.client.fetchB2cCatalog).not.toHaveBeenCalled();
+    expect(off.tx.product.create).not.toHaveBeenCalled();
+    const dry = await off.svc.run({ apply: false, branchCode: 'HCM' });
+    expect(dry.plan.create.map((c) => c.sku)).toEqual(['CDL-MH-X1']);
+  });
+
+  it('món mới có chữ vướng bộ chặn tuyên bố: tạo ở trạng thái chờ duyệt; món sạch thì đã duyệt', async () => {
+    const { svc, tx } = make([item('X1', { name: 'Bánh phở chữa bệnh' }), item('X2')]);
+    await svc.run({ apply: true, branchCode: 'HCM' });
+    const created = tx.product.create.mock.calls.map(
+      (c) => (c as unknown as [{ data: { name: string; approvalStatus: string } }])[0].data,
+    );
+    expect(created.map((d) => [d.name, d.approvalStatus])).toEqual([
+      ['Bánh phở chữa bệnh', 'PENDING_REVIEW'],
+      ['Bánh phở X2', 'APPROVED'],
+    ]);
+  });
+
+  it('ảnh ERP bị lọc hết lúc ghi: không ghi ảnh, cũng không ghi cờ minh hoạ (ảnh cũ vẫn hiện)', async () => {
+    const bad = 'https://u:p@erp.example/k9';
+    const { svc, tx } = make(
+      [item('X1', { imageUrl: bad, images: [bad], isIllustrativeImage: false })],
+      { rows: [row('CDL-MH-X1')] },
+    );
+    const s = await svc.run({ apply: true, branchCode: 'HCM' });
+    expect(s.plan.update[0]!.changes).toMatchObject({ images: [bad], illustrative: false });
+    const data = (tx.product.updateMany.mock.calls[0] as unknown as [{ data: Record<string, unknown> }])[0].data;
+    expect(data).not.toHaveProperty('images');
+    expect(data).not.toHaveProperty('imageIllustrative');
   });
 });

@@ -1115,6 +1115,31 @@ describe('StorefrontService.getPublicBySlug', () => {
     expect(JSON.stringify(r)).not.toContain('sf-doi-tac');
   });
 
+  it('thẻ trong bộ sưu tập mang cờ ảnh minh hoạ và hàng đặt trước như thẻ catalog; món thường không có hai khoá này', async () => {
+    const item = (id: string, over: Record<string, unknown>) => ({
+      id: `i-${id}`, note: null, variationId: null, isHidden: false,
+      product: {
+        id, name: `SP ${id}`, slug: id, thumbnail: null, brand: 'B', basePrice: 52_000, salePrice: null, ratingAvg: 0, reviewCount: 0,
+        isActive: true, affiliateBlocked: false, soldExternal: 0, soldApp: 0, approvalStatus: 'APPROVED', storefrontId: null, ...over,
+      },
+    });
+    const prisma = makePrisma({
+      storefront: { findFirst: jest.fn().mockResolvedValue({
+        id: 's1', slug: 'ctv', title: 'Shop', isPublished: true, type: 'CTV', ownerUserId: 'u9', owner: { referralCode: 'ABCD1234' },
+        collections: [{ id: 'c1', title: 'Gợi ý', kind: 'NORMAL', layout: 'GRID', comboDiscountPct: null, items: [
+          item('mh', { imageIllustrative: true, variations: [{ id: 'a', sku: 'CDL-MH-cm5x', retailPrice: 52_000, salePrice: null, stock: 3 }] }),
+          item('pl', { imageIllustrative: false, variations: [{ id: 'b', sku: 'FW-01', retailPrice: 52_000, salePrice: null, stock: 3 }] }),
+        ] }],
+      }) },
+    });
+    const r = await new StorefrontService(prisma, config, affiliate).getPublicBySlug('ctv');
+    const [mh, plain] = r.collections[0]!.items.map((i) => i.product as unknown as Record<string, unknown>);
+    expect(mh).toMatchObject({ illustrative: true, preorder: true });
+    expect(mh).not.toHaveProperty('imageIllustrative');
+    expect(plain).not.toHaveProperty('illustrative');
+    expect(plain).not.toHaveProperty('preorder');
+  });
+
   it('Q8 review vòng 3 S4: combo còn dưới 2 sản phẩm được giảm (bỏ hàng của gian hàng đối tác) → không còn mức giảm combo để hiện; combo đủ 2 sản phẩm vẫn giữ', async () => {
     const item = (id: string, storefrontId: string | null) => ({
       id: `i-${id}`, note: null, variationId: null, isHidden: false,

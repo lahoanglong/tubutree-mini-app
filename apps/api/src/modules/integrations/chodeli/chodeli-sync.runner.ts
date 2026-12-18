@@ -123,7 +123,7 @@ export class ChodeliSyncRunner {
       const s = await service.run({ apply: true, branchCode: this.branchCode() });
       const p = s.plan;
       this.logger.log(
-        `chodeli mua-ho sync: tạo ${s.written.created}, sửa ${s.written.updated}, tắt ${s.written.deactivated}, từ chối ${p.reject.length}, sửa tay ${p.editedOnTubu.length}${p.haltedReason ? `, dừng tắt (${p.haltedReason})` : ''}`,
+        `chodeli mua-ho sync: tạo ${s.written.created}, sửa ${s.written.updated}, tắt ${s.written.deactivated}, từ chối ${p.reject.length}, sửa tay ${p.editedOnTubu.length}, vướng chữ ${p.claimsBlocked.length}${p.claimsBlocked.length > 0 ? ` (${p.claimsBlocked.slice(0, 5).map((b) => `${b.sku}:${b.action}`).join(', ')})` : ''}${p.haltedReason ? `, dừng tắt (${p.haltedReason})` : ''}`,
       );
       const held = p.deactivate.filter((d) => d.reason === 'PRICE_JUMP_HELD').map((d) => d.sku);
       const jumps = p.reject.filter((r) => r.reason === 'PRICE_JUMP').length;

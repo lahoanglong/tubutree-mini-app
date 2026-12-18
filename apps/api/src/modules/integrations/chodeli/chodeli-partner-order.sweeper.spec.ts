@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { fakePushStore } from './chodeli-partner-order.fake-store';
 import { readChodeliPartnerOrderEnv } from './chodeli-partner-order.config';
 import { CHODELI_PARTNER_ORDER_JOB_OPTIONS, chodeliPartnerOrderCancelJobId, chodeliPartnerOrderJobId, retryUntilOf } from './chodeli-partner-order.queue';
@@ -6,15 +7,21 @@ import { CHODELI_PARTNER_ORDER_LOOKBACK_MS, CHODELI_PARTNER_ORDER_STATUSES, Chod
 const ON = { NODE_ENV: 'production', PARTNER_B2C_ORDER_WEBHOOK_ENABLED: 'true', PARTNER_B2C_ORDER_WEBHOOK_URL: 'https://erp.example.test/api/partner/orders/inbound', PARTNER_B2C_ORDER_WEBHOOK_SECRET: 'partner-secret-not-for-prod-0123456789' };
 const NOW = new Date('2026-12-17T08:00:00Z');
 const FOOD = { food: { date: '2026-12-18', cutoff: '21:00', afterCutoff: false } };
-const order = (code: string) => ({ order: { code, createdAt: new Date('2026-12-17T01:00:00Z'), shippingAddress: FOOD } });
+const SF = 'sf-chodeli';
+/** Mỗi đơn một dòng, biến thể `v-<mã>`; SKU dòng lấy từ `skus[mã]`, mặc định hàng tươi. */
+const order = (code: string) => ({ code, createdAt: new Date('2026-12-17T01:00:00Z'), shippingAddress: FOOD, items: [{ variationId: `v-${code}` }] });
 
-function setup(opts: { env?: Record<string, string>; push?: string[]; cancelled?: string[]; variations?: { id: string }[]; jobs?: Record<string, unknown>; failed?: unknown[]; live?: unknown[]; rows?: Parameters<typeof fakePushStore>[0] } = {}) {
+function setup(opts: { env?: Record<string, string>; push?: string[]; cancelled?: string[]; storefront?: string; skus?: Record<string, string>; alerted?: string[]; jobs?: Record<string, unknown>; failed?: unknown[]; live?: unknown[]; rows?: Parameters<typeof fakePushStore>[0] } = {}) {
   const prisma = {
     partnerOrderPush: fakePushStore(opts.rows),
-    variation: { findMany: jest.fn().mockResolvedValue(opts.variations ?? [{ id: 'v1' }]) },
-    orderItem: {
-      findMany: jest.fn().mockImplementation(({ where }: { where: { order: { status: { in: string[] } } } }) =>
-        Promise.resolve((where.order.status.in[0] === 'CANCELLED' ? (opts.cancelled ?? []) : (opts.push ?? ['TB1', 'TB2'])).map(order))),
+    systemConfig: { findUnique: jest.fn().mockResolvedValue({ value: opts.storefront ?? SF }) },
+    order: {
+      findMany: jest.fn().mockImplementation(({ where }: { where: { status: { in: string[] } } }) =>
+        Promise.resolve((where.status.in[0] === 'CANCELLED' ? (opts.cancelled ?? []) : (opts.push ?? ['TB1', 'TB2'])).map(order))),
+    },
+    variation: {
+      findMany: jest.fn().mockImplementation(({ where }: { where: { id: { in: string[] } } }) =>
+        Promise.resolve(where.id.in.map((id) => ({ id, sku: opts.skus?.[id.slice(2)] ?? 'CDL-RAU01' })))),
     },
   };
   const queue = {
@@ -24,7 +31,10 @@ function setup(opts: { env?: Record<string, string>; push?: string[]; cancelled?
     getFailed: jest.fn().mockResolvedValue(opts.failed ?? []),
     getJobs: jest.fn().mockResolvedValue(opts.live ?? []),
   };
-  const alerts = { alert: jest.fn().mockResolvedValue(undefined) };
+  const alerts = {
+    alert: jest.fn().mockResolvedValue(undefined),
+    alerted: jest.fn(async (code: string, kind: string) => (opts.alerted ?? []).includes(`${code}:${kind}`)),
+  };
   return { prisma, queue, alerts, sweeper: new ChodeliPartnerOrderSweeper(prisma as never, queue as never, alerts as never, () => readChodeliPartnerOrderEnv(opts.env ?? ON)) };
 }
 
@@ -32,8 +42,24 @@ describe('ChodeliPartnerOrderSweeper', () => {
   it('cờ tắt: không đọc DB, không xếp job', async () => {
     const { prisma, queue, sweeper } = setup({ env: { ...ON, PARTNER_B2C_ORDER_WEBHOOK_ENABLED: 'false' } });
     expect(await sweeper.sweep(NOW)).toBe(0);
-    expect(prisma.variation.findMany).not.toHaveBeenCalled();
+    expect(prisma.systemConfig.findUnique).not.toHaveBeenCalled();
+    expect(prisma.order.findMany).not.toHaveBeenCalled();
     expect(queue.add).not.toHaveBeenCalled();
+  });
+
+  it('cờ bật mà khoá có khoảng trắng thừa: không chạy, log lỗi nói rõ một lần (không mỗi phút), không in khoá', async () => {
+    const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    try {
+      const { prisma, sweeper } = setup({ env: { ...ON, PARTNER_B2C_ORDER_WEBHOOK_SECRET: ` ${ON.PARTNER_B2C_ORDER_WEBHOOK_SECRET}` } });
+      expect(await sweeper.sweep(NOW)).toBe(0);
+      expect(await sweeper.sweep(NOW)).toBe(0);
+      expect(prisma.order.findMany).not.toHaveBeenCalled();
+      const lines = error.mock.calls.map((c) => String(c[0]));
+      expect(lines.filter((l) => l.includes('khoảng trắng thừa'))).toHaveLength(1);
+      expect(lines.join('\n')).not.toContain(ON.PARTNER_B2C_ORDER_WEBHOOK_SECRET);
+    } finally {
+      error.mockRestore();
+    }
   });
 
   it('xếp mỗi đơn một job, jobId = mã đơn, retry 8 lần, retryUntil = 21:00 hôm trước ngày giao', async () => {
@@ -43,29 +69,70 @@ describe('ChodeliPartnerOrderSweeper', () => {
     expect(CHODELI_PARTNER_ORDER_JOB_OPTIONS.attempts).toBe(8);
   });
 
-  it('chỉ quét đơn 48 giờ gần nhất, trạng thái CONFIRMED/PACKED, có dòng CDL-', async () => {
+  it('chọn đơn theo gian hàng Chợ Deli giao (hợp đồng C.6), không theo SKU CDL-: 48 giờ gần nhất, CONFIRMED/PACKED', async () => {
     const { prisma, sweeper } = setup();
     await sweeper.sweep(NOW);
-    expect(prisma.variation.findMany.mock.calls[0]![0].where).toEqual({ sku: { startsWith: 'CDL-' } });
-    const where = prisma.orderItem.findMany.mock.calls[0]![0].where;
-    expect(where.variationId).toEqual({ in: ['v1'] });
-    expect(where.order.status).toEqual({ in: [...CHODELI_PARTNER_ORDER_STATUSES] });
-    expect(where.order.createdAt.gte).toEqual(new Date(NOW.getTime() - CHODELI_PARTNER_ORDER_LOOKBACK_MS));
+    expect(prisma.systemConfig.findUnique.mock.calls[0]![0].where).toEqual({ key: 'food.chodeli_storefront_id' });
+    const where = prisma.order.findMany.mock.calls[0]![0].where;
+    expect(where).toEqual({
+      fulfiller: 'MERCHANT',
+      fulfillerStorefrontId: SF,
+      status: { in: [...CHODELI_PARTNER_ORDER_STATUSES] },
+      createdAt: { gte: new Date(NOW.getTime() - CHODELI_PARTNER_ORDER_LOOKBACK_MS) },
+    });
+    expect(JSON.stringify(prisma.order.findMany.mock.calls)).not.toContain('CDL-');
   });
 
-  it('không có biến thể Chợ Deli thì không quét đơn', async () => {
-    const { prisma, sweeper } = setup({ variations: [] });
+  it('chưa đặt gian hàng Chợ Deli thì không quét đơn', async () => {
+    const { prisma, queue, sweeper } = setup({ storefront: '' });
     expect(await sweeper.sweep(NOW)).toBe(0);
-    expect(prisma.orderItem.findMany).not.toHaveBeenCalled();
+    expect(prisma.order.findMany).not.toHaveBeenCalled();
+    expect(queue.add).not.toHaveBeenCalled();
   });
 
   it('phân trang: hơn 100 đơn thì đơn mới vẫn được xếp', async () => {
     const many = Array.from({ length: 100 }, (_, i) => `TB${i}`);
     const { prisma, queue, sweeper } = setup();
-    prisma.orderItem.findMany.mockReset();
-    prisma.orderItem.findMany.mockImplementation(({ skip }: { skip: number }) => Promise.resolve((skip === 0 ? many : ['TBNEW']).map(order)));
+    prisma.order.findMany.mockReset();
+    prisma.order.findMany.mockImplementation(({ skip, where }: { skip: number; where: { status: { in: string[] } } }) =>
+      Promise.resolve(where.status.in[0] === 'CANCELLED' ? [] : (skip === 0 ? many : ['TBNEW']).map(order)));
     expect(await sweeper.sweep(NOW)).toBe(101);
     expect(queue.add.mock.calls.map((c) => c[2].jobId)).toContain('TBNEW');
+  });
+
+  describe('đơn chỉ có Mua hộ', () => {
+    it('đã báo KAM đặt tay và không còn dòng gửi được ERP: không xếp lại mỗi phút', async () => {
+      const { queue, alerts, sweeper } = setup({ push: ['TB1', 'TB2'], skus: { TB1: 'CDL-MH-x' }, alerted: ['TB1:muaho_manual'] });
+      expect(await sweeper.sweep(NOW)).toBe(1);
+      expect(queue.add.mock.calls.map((c) => c[2].jobId)).toEqual(['TB2']);
+      expect(alerts.alerted).toHaveBeenCalledWith('TB1', 'muaho_manual');
+      expect(alerts.alerted).not.toHaveBeenCalledWith('TB2', 'muaho_manual');
+    });
+
+    it('chưa báo thì vẫn xếp (lần gửi đó báo KAM); đơn có hàng tươi thì luôn xếp dù đã báo Mua hộ', async () => {
+      const notYet = setup({ push: ['TB1'], skus: { TB1: 'CDL-MH-x' } });
+      expect(await notYet.sweeper.sweep(NOW)).toBe(1);
+      const fresh = setup({ push: ['TB1'], alerted: ['TB1:muaho_manual'] });
+      expect(await fresh.sweeper.sweep(NOW)).toBe(1);
+    });
+  });
+
+  describe('huỷ đơn có Mua hộ', () => {
+    it('KAM đã được báo đặt tay: báo huỷ phần Mua hộ (tin một lần), kể cả khi ERP chưa từng nhận đơn', async () => {
+      const { alerts, queue, sweeper } = setup({ push: [], cancelled: ['TB9'], skus: { TB9: 'CDL-MH-cm5x' }, alerted: ['TB9:muaho_manual'] });
+      await sweeper.sweep(NOW);
+      expect(alerts.alert).toHaveBeenCalledWith('TB9', 'muaho_cancel', '1 món (MH-cm5x)');
+      expect(queue.add).not.toHaveBeenCalled();
+    });
+
+    it('chưa từng báo đặt tay, hoặc đơn không có Mua hộ: không báo huỷ Mua hộ', async () => {
+      const never = setup({ push: [], cancelled: ['TB9'], skus: { TB9: 'CDL-MH-cm5x' } });
+      await never.sweeper.sweep(NOW);
+      expect(never.alerts.alert).not.toHaveBeenCalledWith('TB9', 'muaho_cancel', expect.anything());
+      const fresh = setup({ push: [], cancelled: ['TB9'], alerted: ['TB9:muaho_manual'] });
+      await fresh.sweeper.sweep(NOW);
+      expect(fresh.alerts.alert).not.toHaveBeenCalled();
+    });
   });
 
   it('mã đơn cũ có chữ TUBU không xếp, ghi log lỗi', async () => {

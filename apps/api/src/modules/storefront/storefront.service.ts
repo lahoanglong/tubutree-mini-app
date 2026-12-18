@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { throwIfLockBusy } from '../../common/lock-busy';
 import { Prisma } from '@prisma/client';
+import { isPreorderVariations } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { AffiliateService } from '../affiliate/affiliate.service';
@@ -347,6 +348,7 @@ export class StorefrontService {
                     id: true, name: true, thumbnail: true,
                     basePrice: true, salePrice: true, ratingAvg: true, reviewCount: true, isActive: true,
                     affiliateBlocked: true, soldExternal: true, soldApp: true, approvalStatus: true, storefrontId: true, createdAt: true,
+                    imageIllustrative: true,
                     ...RESTRICTION_FACTS_SELECT,
                     mssEnrichment: channelMssFactsSelect(),
                     // Chỉ để tính inStock (audit A4-06: lưới gian hàng chưa từng biết SP hết hàng
@@ -421,6 +423,8 @@ export class StorefrontService {
               sold: i.product.soldExternal + i.product.soldApp,
               inStock: (i.product.variations ?? []).some((v) => v.stock > 0),
               createdAt: i.product.createdAt?.toISOString(),
+              ...(i.product.imageIllustrative === true ? { illustrative: true } : {}),
+              ...(isPreorderVariations(i.product.variations ?? []) ? { preorder: true } : {}),
             },
           })),
         };

@@ -86,6 +86,16 @@ function rankBackground(rank: number, plain: boolean): { background: string; col
   return { background: 'var(--color-rank-n-bg)', color: 'var(--color-rank-n-fg)' };
 }
 
+/** Ảnh 64px của thẻ dòng không chứa được nhãn có lề: chú thích thành dải chữ ngang đáy ảnh. */
+const LINE_CAPTION_BADGE: CSSProperties = { display: 'block', textAlign: 'center', borderRadius: 0, padding: '1px 0' };
+
+/** Chỗ chú thích "minh hoạ" trên ảnh: góc trái dưới; thẻ hạng có nhãn giảm ở đúng góc đó thì sang góc phải; thẻ dòng là dải đáy ảnh. */
+function captionPlace(variant: CardVariant, hasImageBadge: boolean): CSSProperties {
+  if (variant === 'line') return { left: 0, right: 0, bottom: 0 };
+  if (variant === 'rank' && hasImageBadge) return { right: 'var(--space-inline-sm)', bottom: 'var(--space-stack-sm)' };
+  return { left: 'var(--space-inline-sm)', bottom: 'var(--space-stack-sm)' };
+}
+
 /**
  * Thẻ sản phẩm duy nhất của web (6 biến thể), cùng số đo với Mini App. Chỉ vẽ `ProductCardView` của app-core: giá, nhãn, meta, chữ đọc
  * đã quyết ở đó. Thân thẻ cao cố định theo `tileBodyHeight` (tên 2 dòng, giá neo đáy, meta một dòng giữ chỗ cả khi trống) nên thẻ cùng
@@ -151,7 +161,7 @@ export function ProductTile({
   );
 
   const showRank = !isLine && variant === 'rank' && view.rank !== null;
-  const imageCaption = isLine ? null : (view.imageCaption ?? null);
+  const imageCaption = view.imageCaption ?? null;
   const hasOverlay = showRank || (imageBadge && !isLine) || imageCaption || out;
 
   return (
@@ -245,15 +255,8 @@ export function ProductTile({
               </div>
             )}
             {imageCaption && (
-              <div
-                data-ds-part="image-caption"
-                style={{
-                  position: 'absolute',
-                  left: 'var(--space-inline-sm)',
-                  bottom: 'var(--space-stack-sm)',
-                }}
-              >
-                <Badge tone="neutral" size="sm">
+              <div data-ds-part="image-caption" style={{ position: 'absolute', ...captionPlace(variant, Boolean(imageBadge)) }}>
+                <Badge tone="neutral" size="sm" style={isLine ? LINE_CAPTION_BADGE : undefined}>
                   {imageCaption}
                 </Badge>
               </div>

@@ -8,10 +8,11 @@ import { PARTNER_INBOUND_PATH } from './chodeli-partner-order.body';
  * - `PARTNER_B2C_ORDER_WEBHOOK_URL`: URL đầy đủ của route có sẵn trên ERP, `https://<ERP>/api/partner/orders/inbound` (không query); ngoài production cho phép `http://localhost`.
  *   Đường dẫn khác (kể cả đường `/api/integrations/partner-b2c/orders` của hợp đồng cũ) là `invalid`: cầu không chạy thay vì gửi vào route không tồn tại.
  * - `PARTNER_B2C_ORDER_WEBHOOK_SECRET`: khoá HMAC-SHA256, tối thiểu 32 ký tự, cùng giá trị với `PARTNER_INBOUND_SECRET` của ERP.
+ *   Có khoảng trắng ở đầu/cuối là `padded`: ERP ký bằng đúng chuỗi trong env của nó, không cắt, nên cắt ở đây chỉ đổi lỗi cấu hình thành vòng 401.
  */
 export const CHODELI_PARTNER_ORDER_SECRET_MIN_LENGTH = 32;
 
-export type ChodeliPartnerOrderEnvState = 'ok' | 'missing' | 'invalid';
+export type ChodeliPartnerOrderEnvState = 'ok' | 'missing' | 'invalid' | 'padded';
 
 export interface ChodeliPartnerOrderEnv {
   /** Cờ bật và đủ URL + khoá hợp lệ: cron được xếp job, worker được gọi ra. */
@@ -43,9 +44,12 @@ export function readChodeliPartnerOrderEnv(
 ): ChodeliPartnerOrderEnv {
   const flagOn = env.PARTNER_B2C_ORDER_WEBHOOK_ENABLED?.trim() === 'true';
   const rawUrl = env.PARTNER_B2C_ORDER_WEBHOOK_URL?.trim() ?? '';
-  const rawSecret = env.PARTNER_B2C_ORDER_WEBHOOK_SECRET?.trim() ?? '';
+  const fullSecret = env.PARTNER_B2C_ORDER_WEBHOOK_SECRET ?? '';
+  const rawSecret = fullSecret.trim();
+  const padded = rawSecret !== '' && rawSecret !== fullSecret;
   const url = rawUrl ? parseUrl(rawUrl, env.NODE_ENV) : null;
-  const secret = rawSecret.length >= CHODELI_PARTNER_ORDER_SECRET_MIN_LENGTH ? rawSecret : null;
+  const secret =
+    !padded && rawSecret.length >= CHODELI_PARTNER_ORDER_SECRET_MIN_LENGTH ? rawSecret : null;
   return {
     active: flagOn && url !== null && secret !== null,
     flagOn,
@@ -53,7 +57,28 @@ export function readChodeliPartnerOrderEnv(
     secret,
     status: {
       URL: !rawUrl ? 'missing' : url ? 'ok' : 'invalid',
-      SECRET: !rawSecret ? 'missing' : secret ? 'ok' : 'invalid',
+      SECRET: !rawSecret ? 'missing' : padded ? 'padded' : secret ? 'ok' : 'invalid',
     },
   };
+}
+
+const SECRET_PROBLEM: Record<Exclude<ChodeliPartnerOrderEnvState, 'ok'>, string> = {
+  missing: 'thiếu khoá PARTNER_B2C_ORDER_WEBHOOK_SECRET',
+  invalid: `khoá PARTNER_B2C_ORDER_WEBHOOK_SECRET ngắn hơn ${CHODELI_PARTNER_ORDER_SECRET_MIN_LENGTH} ký tự`,
+  padded: 'khoá PARTNER_B2C_ORDER_WEBHOOK_SECRET có khoảng trắng thừa ở đầu hoặc cuối',
+};
+const URL_PROBLEM: Record<Exclude<ChodeliPartnerOrderEnvState, 'ok'>, string> = {
+  missing: 'thiếu PARTNER_B2C_ORDER_WEBHOOK_URL',
+  invalid: `PARTNER_B2C_ORDER_WEBHOOK_URL sai (cần https://<ERP>${PARTNER_INBOUND_PATH})`,
+  padded: 'PARTNER_B2C_ORDER_WEBHOOK_URL sai',
+};
+
+/** Câu nói rõ vì sao cầu không chạy dù cờ bật (cho log và màn sẵn sàng); null khi cờ tắt hoặc cấu hình đủ. Không chứa giá trị khoá. */
+export function chodeliPartnerOrderEnvProblem(env: ChodeliPartnerOrderEnv): string | null {
+  if (!env.flagOn || env.active) return null;
+  const parts = [
+    env.status.URL === 'ok' ? null : URL_PROBLEM[env.status.URL],
+    env.status.SECRET === 'ok' ? null : SECRET_PROBLEM[env.status.SECRET],
+  ].filter((p): p is string => p !== null);
+  return parts.length > 0 ? parts.join('; ') : null;
 }

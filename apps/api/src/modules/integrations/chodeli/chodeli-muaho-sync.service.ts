@@ -17,6 +17,7 @@ import {
   type MuaHoFeedMark,
   type MuaHoPlan,
 } from './chodeli-muaho-plan';
+import { readChodeliPartnerOrderEnv } from './chodeli-partner-order.config';
 import {
   CHODELI_BRAND,
   ChodeliSyncError,
@@ -68,14 +69,16 @@ function slugCandidates(erpId: string): string[] {
 
 /**
  * Danh mục B2C của ERP (chỉ dòng Mua hộ) → gian hàng Thực phẩm Tubu. Dry-run mặc định, không ghi gì; `apply` cần cờ `food.sync.enabled` (cờ ghi của
- * đồng bộ thực phẩm) VÀ cờ riêng `food.muaho.enabled` (mặc định tắt), bị từ chối TRƯỚC khi đọc ERP hay ghi. ERP chỉ bị ĐỌC (GET).
- * Món tạo ra ở trạng thái đã duyệt: ERP đã có bước duyệt riêng (nhân viên bật B2C, ảnh thương mại, rào giá Mua hộ), Tubu không bắt duyệt lần hai.
+ * đồng bộ thực phẩm) VÀ cờ riêng `food.muaho.enabled` (mặc định tắt) VÀ cầu đẩy đơn ERP đang chạy, bị từ chối TRƯỚC khi đọc ERP hay ghi. ERP chỉ bị ĐỌC (GET).
+ * Món tạo ra ở trạng thái đã duyệt (ERP đã có bước duyệt riêng: nhân viên bật B2C, ảnh thương mại, rào giá Mua hộ), trừ khi tên/mô tả vướng bộ chặn
+ * tuyên bố: khi đó món chờ duyệt.
  */
 export class ChodeliMuaHoSyncService {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly config: ChodeliConfigReader,
     private readonly client: ChodeliMenuClient,
+    private readonly bridgeActive: () => boolean = () => readChodeliPartnerOrderEnv().active,
   ) {}
 
   async run(opts: { apply: boolean; branchCode: string }): Promise<MuaHoSyncSummary> {
@@ -89,6 +92,12 @@ export class ChodeliMuaHoSyncService {
       for (const key of [FOOD_SYNC_ENABLED_KEY, FOOD_MUAHO_ENABLED_KEY])
         if (!isOn(await this.config.get<unknown>(key, false)))
           throw new ChodeliSyncError('sync_disabled', `${key} đang tắt: --apply bị từ chối`);
+    // Tin báo KAM đặt tay Mua hộ đi qua bộ quét của cầu đẩy đơn, mà bộ quét chỉ chạy khi cầu bật: cầu tắt thì món bán ra không ai được báo.
+    if (opts.apply && !this.bridgeActive())
+      throw new ChodeliSyncError(
+        'sync_disabled',
+        'cầu đẩy đơn ERP đang tắt hoặc thiếu cấu hình (PARTNER_B2C_ORDER_WEBHOOK_*): đơn Mua hộ sẽ không ai được báo để đặt tay, --apply bị từ chối',
+      );
     const sf = await this.prisma.storefront.findUnique({
       where: { id: storefrontId },
       select: { type: true, isPartner: true },
@@ -249,7 +258,7 @@ export class ChodeliMuaHoSyncService {
         data: {
           storefrontId,
           fulfilment: 'MERCHANT',
-          approvalStatus: 'APPROVED',
+          approvalStatus: c.claims.length > 0 ? 'PENDING_REVIEW' : 'APPROVED',
           brand: CHODELI_BRAND,
           slug,
           name: c.name,
@@ -290,14 +299,16 @@ export class ChodeliMuaHoSyncService {
       const c = u.changes;
       if (c.name !== undefined) productData.name = c.name;
       if (c.description !== undefined) productData.description = c.description;
+      // Cờ minh hoạ tả ảnh đầu: ảnh ERP bị lọc hết thì ảnh cũ vẫn hiện, cờ không được đổi theo ảnh không ghi.
       if (c.images !== undefined) {
         const imgs = safeImages(c.images);
         if (imgs.length > 0) {
           productData.images = imgs;
           productData.thumbnail = imgs[0];
+          if (c.illustrative !== undefined)
+            productData.imageIllustrative = c.illustrative && imgs[0] === c.images[0];
         }
       }
-      if (c.illustrative !== undefined) productData.imageIllustrative = c.illustrative;
       if (c.price !== undefined) {
         productData.basePrice = c.price;
         variationData.retailPrice = c.price;

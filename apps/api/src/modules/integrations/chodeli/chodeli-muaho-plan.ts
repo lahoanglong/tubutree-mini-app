@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CHODELI_MUA_HO_SKU_PREFIX } from '@tubutree/shared-types';
+import { CHODELI_MUA_HO_SKU_PREFIX, claimsIn } from '@tubutree/shared-types';
 import { CHODELI_ID, cleanText } from './chodeli-feed.schema';
 import { toVnd } from './chodeli-plan';
 
@@ -15,7 +15,10 @@ import { toVnd } from './chodeli-plan';
  *   Sửa tay thì giữ và báo (`editedOnTubu`), không ghi đè mỗi đêm.
  * - Giá: như bộ thực đơn. Lệch quá 5 lần là nghi lỗi đơn vị (từ chối, giữ giá cũ); lệch quá 30% thì giữ lại cho người xem, và nếu là giá TĂNG
  *   thì tắt món (bán giá cũ thấp hơn là lỗ mỗi đơn).
- * - "Hình minh hoạ": cờ ERP chỉ đúng khi ảnh đầu trên Tubu vẫn là ảnh ERP gửi; người đã thay ảnh thật thì nhãn tự tắt.
+ * - Chữ ERP lên thẳng trang khách nên qua bộ chặn tuyên bố (`claimsIn` strict): món mới vướng thì tạo ở trạng thái chờ duyệt, món đã có thì giữ chữ
+ *   đang có và báo (`claimsBlocked`).
+ * - "Hình minh hoạ": cờ tả ảnh đầu đang hiện, nên chỉ đổi theo ERP khi lượt này ghi ảnh ERP lên Tubu. Lượt không ghi ảnh (người đã sửa ảnh,
+ *   ERP không gửi ảnh) thì cờ giữ nguyên; ảnh đầu sau khi ghi vẫn là ảnh đầu cũ thì không gỡ nhãn.
  * - Món biến mất khỏi danh mục thì tắt (có dấu giữ để tự bật lại khi quay về), có trần chống tắt hàng loạt khi ERP trả lệch.
  */
 
@@ -91,6 +94,8 @@ export interface MuaHoCreate {
   images: string[];
   illustrative: boolean;
   feed: MuaHoFeedMark;
+  /** Tuyên bố bị chặn tìm thấy trong tên + mô tả ERP; có thì món tạo ở trạng thái chờ duyệt. */
+  claims: string[];
 }
 
 export interface MuaHoUpdate {
@@ -133,6 +138,8 @@ export interface MuaHoPlan {
   reject: { externalId: string | null; reason: MuaHoRejectReason; detail?: string }[];
   /** Tên/mô tả/ảnh người đã sửa trên Tubu khác ERP: giữ bản Tubu, báo để người quyết. */
   editedOnTubu: { sku: string; fields: ('name' | 'description' | 'images')[] }[];
+  /** Tên/mô tả ERP vướng bộ chặn tuyên bố: món mới chờ duyệt (`PENDING_REVIEW`), món đã có giữ chữ cũ (`TEXT_KEPT`). */
+  claimsBlocked: { sku: string; claims: string[]; action: 'PENDING_REVIEW' | 'TEXT_KEPT' }[];
   /** Món đang tắt mà không do bộ đồng bộ tắt: người đã tắt, giữ nguyên. */
   heldInactive: string[];
   /** Số dòng hàng thường (không phải Mua hộ) đã bỏ qua: đi bộ đồng bộ thực đơn DAILY. */
@@ -214,14 +221,18 @@ function planExisting(
   const edited: ('name' | 'description' | 'images')[] = [];
   // Trường do ERP sở hữu khi bản trên Tubu vẫn đúng bản ERP lần trước; khác là người đã sửa, giữ nguyên.
   const ours = (k: 'name' | 'description') => mine.feed !== null && mine[k] === mine.feed[k];
-  if (mine.name !== mark.name) {
-    if (ours('name')) changes.name = mark.name;
-    else edited.push('name');
-  }
-  if (mine.description !== mark.description) {
-    if (ours('description')) changes.description = mark.description;
-    else edited.push('description');
-  }
+  const textChanged = (['name', 'description'] as const).filter((k) => mine[k] !== mark[k]);
+  for (const k of textChanged) if (!ours(k)) edited.push(k);
+  const writable = textChanged.filter(ours);
+  const claims =
+    writable.length > 0 ? claimsIn(`${mark.name} ${mark.description}`, 'strict') : [];
+  if (claims.length > 0) plan.claimsBlocked.push({ sku, claims, action: 'TEXT_KEPT' });
+  else for (const k of writable) changes[k] = mark[k];
+  // Chữ bị giữ thì dấu ERP cũng giữ bản cũ: chữ trên Tubu vẫn là "của ERP", đêm ERP sửa chữ sẽ được ghi thay vì bị coi là người sửa.
+  const recorded: MuaHoFeedMark =
+    claims.length > 0 && mine.feed !== null
+      ? { ...mark, name: mine.feed.name, description: mine.feed.description }
+      : mark;
   let finalImages = mine.images;
   if (images.length > 0 && !sameList(mine.images, images)) {
     if (mine.feed !== null && sameList(mine.images, mine.feed.images)) {
@@ -229,9 +240,12 @@ function planExisting(
       finalImages = images;
     } else edited.push('images');
   }
-  const illustrate =
-    item.isIllustrativeImage === true && images.length > 0 && finalImages[0] === images[0];
-  if (illustrate !== mine.imageIllustrative) changes.illustrative = illustrate;
+  if (changes.images !== undefined) {
+    const illustrate = item.isIllustrativeImage === true;
+    if (illustrate && !mine.imageIllustrative) changes.illustrative = true;
+    else if (!illustrate && mine.imageIllustrative && finalImages[0] !== mine.images[0])
+      changes.illustrative = false;
+  }
   const priceChanged = mine.basePrice !== price || mine.retailPrice !== price;
   if (priceChanged) changes.price = price;
   const variationName = `1 ${item.unit}`;
@@ -241,16 +255,16 @@ function planExisting(
   if (edited.length) plan.editedOnTubu.push({ sku, fields: edited });
   const markChanged =
     mine.feed === null ||
-    mine.feed.name !== mark.name ||
-    mine.feed.description !== mark.description ||
-    !sameList(mine.feed.images, mark.images);
+    mine.feed.name !== recorded.name ||
+    mine.feed.description !== recorded.description ||
+    !sameList(mine.feed.images, recorded.images);
   if (Object.keys(changes).length > 0 || markChanged) {
     plan.update.push({
       productId: mine.productId,
       variationId: mine.variationId,
       sku,
       changes,
-      feed: mark,
+      feed: recorded,
       ...(priceChanged ? { priceLog: { from: old, to: price } } : {}),
     });
   }
@@ -270,6 +284,7 @@ export function planMuaHoSync(
     deactivate: [],
     reject: [],
     editedOnTubu: [],
+    claimsBlocked: [],
     heldInactive: [],
     skippedStandard: 0,
     haltedReason: null,
@@ -322,6 +337,8 @@ export function planMuaHoSync(
     }
     const images = httpsImages(item);
     const mark: MuaHoFeedMark = { name: item.name, description: descriptionOf(item), images };
+    const claims = claimsIn(`${mark.name} ${mark.description}`, 'strict');
+    if (claims.length > 0) plan.claimsBlocked.push({ sku, claims, action: 'PENDING_REVIEW' });
     plan.create.push({
       externalId: item.sku,
       sku,
@@ -334,6 +351,7 @@ export function planMuaHoSync(
       images,
       illustrative: item.isIllustrativeImage === true && images.length > 0,
       feed: mark,
+      claims,
     });
   }
 

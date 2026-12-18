@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { PRICE_ANOMALY_MAX_VND, WISHLIST_SAVED_PRICE_ENABLED_KEY } from '@tubutree/shared-types';
+import { PRICE_ANOMALY_MAX_VND, WISHLIST_SAVED_PRICE_ENABLED_KEY, isPreorderVariations } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
@@ -64,6 +64,8 @@ export class WishlistService {
         reviewCount: p.reviewCount,
         sold: (p.soldExternal ?? 0) + (p.soldApp ?? 0),
         createdAt: p.createdAt?.toISOString(),
+        ...(p.imageIllustrative === true ? { illustrative: true } : {}),
+        ...(isPreorderVariations(p.variations) ? { preorder: true } : {}),
         // Giá lúc lưu (null ở dòng lưu trước khi có cột, không điền ngược). Chỉ trả khi cờ bật, và chỉ khi thẻ hôm nay vẫn đại diện bằng ĐÚNG phân loại
         // đã lưu: không thì hai giá thuộc hai phân loại khác nhau (vd. thêm cỡ nhỏ rẻ hơn) và nhãn "giảm" sẽ nói sai.
         ...(withSaved ? { savedPrice: savedFor(p) } : {}),

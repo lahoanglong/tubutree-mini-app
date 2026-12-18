@@ -106,6 +106,26 @@ describe('WishlistService.list', () => {
     const result = await new WishlistService(prisma, cfg()).list('user1');
     expect(result[0]).toMatchObject({ basePrice: 180000, salePrice: 159000 });
   });
+
+  it('thẻ yêu thích mang cờ ảnh minh hoạ và hàng đặt trước như thẻ catalog; món thường không có hai khoá này', async () => {
+    const prisma = {
+      wishlist: { findMany: jest.fn().mockResolvedValue([{ productId: 'p1' }, { productId: 'p2' }]) },
+      product: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            ...product('p1'),
+            imageIllustrative: true,
+            variations: [{ id: 'v1', sku: 'CDL-MH-cm5x', retailPrice: 52000, salePrice: null, stock: 5 }],
+          },
+          { ...product('p2'), imageIllustrative: false },
+        ]),
+      },
+    } as unknown as PrismaService;
+    const [mh, plain] = await new WishlistService(prisma, cfg()).list('user1');
+    expect(mh).toMatchObject({ illustrative: true, preorder: true });
+    expect(plain).not.toHaveProperty('illustrative');
+    expect(plain).not.toHaveProperty('preorder');
+  });
 });
 
 describe('WishlistService.ids', () => {

@@ -1,4 +1,7 @@
-import { readChodeliPartnerOrderEnv } from './chodeli-partner-order.config';
+import {
+  chodeliPartnerOrderEnvProblem,
+  readChodeliPartnerOrderEnv,
+} from './chodeli-partner-order.config';
 
 const SECRET = 'chodeli-secret-not-for-prod-0123456789';
 const base = {
@@ -61,6 +64,27 @@ describe('readChodeliPartnerOrderEnv', () => {
       active: true,
       url: 'https://erp.example.test/api/partner/orders/inbound',
     });
+  });
+
+  it('khoá có khoảng trắng đầu/cuối: không cắt im lặng (ERP ký bằng đúng chuỗi của nó), cầu không chạy và nói rõ lý do', () => {
+    const on = { ...base, PARTNER_B2C_ORDER_WEBHOOK_ENABLED: 'true' };
+    for (const padded of [` ${SECRET}`, `${SECRET}\n`, `\t${SECRET} `]) {
+      const env = readChodeliPartnerOrderEnv({ ...on, PARTNER_B2C_ORDER_WEBHOOK_SECRET: padded });
+      expect(env).toMatchObject({ active: false, secret: null, status: { SECRET: 'padded' } });
+      expect(chodeliPartnerOrderEnvProblem(env)).toBe(
+        'khoá PARTNER_B2C_ORDER_WEBHOOK_SECRET có khoảng trắng thừa ở đầu hoặc cuối',
+      );
+      expect(chodeliPartnerOrderEnvProblem(env)).not.toContain(SECRET);
+    }
+    expect(readChodeliPartnerOrderEnv({ ...on, PARTNER_B2C_ORDER_WEBHOOK_SECRET: '   ' })).toMatchObject(
+      { active: false, status: { SECRET: 'missing' } },
+    );
+    expect(chodeliPartnerOrderEnvProblem(readChodeliPartnerOrderEnv(on))).toBeNull();
+    expect(
+      chodeliPartnerOrderEnvProblem(
+        readChodeliPartnerOrderEnv({ ...base, PARTNER_B2C_ORDER_WEBHOOK_SECRET: ` ${SECRET}` }),
+      ),
+    ).toBeNull();
   });
 
   it('http://localhost chỉ được ngoài production', () => {

@@ -16,6 +16,7 @@ export const TILE_COPY = {
   'badge.freeship': 'Miễn phí giao hàng',
   'badge.preorder': 'Đặt trước',
   'image.illustrative': 'Hình minh hoạ',
+  'image.illustrativeShort': 'Minh hoạ',
   'badge.flashSpoken': 'Giờ vàng giảm {pct}%',
   'badge.discountSpoken': 'Giảm {pct}%',
   'stock.out': 'Tạm hết hàng',

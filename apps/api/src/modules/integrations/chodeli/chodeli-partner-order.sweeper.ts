@@ -3,7 +3,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import type { OrderStatus } from '@prisma/client';
 import type { Queue } from 'bullmq';
-import { CHODELI_SKU_PREFIX } from '@tubutree/shared-types';
+import { isChodeliMuaHoSku, isChodeliSku } from '@tubutree/shared-types';
 import { CRON_TZ } from '../../../common/cron-tz';
 import { markCronSkipped, TrackCron } from '../../../common/cron-run/track-cron';
 import { safeErrorText } from '../../../common/prisma-log-safe';
@@ -11,6 +11,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { ChodeliPartnerOrderAlertService } from './chodeli-partner-order.alert.service';
 import { isPushableOrderCode } from './chodeli-partner-order.body';
 import {
+  chodeliPartnerOrderEnvProblem,
   readChodeliPartnerOrderEnv,
   type ChodeliPartnerOrderEnv,
 } from './chodeli-partner-order.config';
@@ -25,7 +26,11 @@ import {
   retryUntilOf,
   type ChodeliPartnerOrderJobData,
 } from './chodeli-partner-order.queue';
-import { CHODELI_PARTNER_ORDER_ENV_READER } from './chodeli-partner-order.sender';
+import {
+  CHODELI_PARTNER_ORDER_ENV_READER,
+  muaHoDetail,
+  readChodeliStorefrontId,
+} from './chodeli-partner-order.sender';
 
 /** Đơn tạo trước mốc này không được quét: tránh đẩy ồ ạt đơn cũ khi vừa bật cờ. */
 export const CHODELI_PARTNER_ORDER_LOOKBACK_MS = 48 * 3600_000;
@@ -45,10 +50,16 @@ interface SweptOrder {
   code: string;
   createdAt: Date;
   shippingAddress: unknown;
+  /** SKU từng dòng ('' khi biến thể đã mất). */
+  skus: string[];
 }
 
+/** Dòng route ERP nhận: hàng `CDL-` của bảng giá ngày, không phải Mua hộ. */
+const sendable = (sku: string): boolean => isChodeliSku(sku) && !isChodeliMuaHoSku(sku);
+
 /**
- * Mỗi phút (hợp đồng v2.0): (1) xếp job gửi cho đơn có dòng Chợ Deli (SKU `CDL-`) vừa xác nhận; (2) ghi bền ý định huỷ và xếp job huỷ cho đơn đã thử gửi (CONFIRMED hoặc chưa rõ) rồi bị huỷ;
+ * Mỗi phút (hợp đồng v2.0): (1) xếp job gửi cho đơn do gian hàng Chợ Deli giao (`fulfillerStorefrontId` = `food.chodeli_storefront_id`, hợp đồng C.6) vừa xác nhận;
+ * (2) ghi bền ý định huỷ và xếp job huỷ cho đơn đã thử gửi (CONFIRMED hoặc chưa rõ) rồi bị huỷ, và báo KAM huỷ phần Mua hộ đã được báo đặt tay;
  * ERP không có lệnh huỷ qua API nên job huỷ báo Admin từ chối nháp trên ERP (một lần), trạng thái đọc từ bảng `partner_order_pushes`, không từ job Redis;
  * (3) xếp lại job lỗi tạm đã hết lượt, cách nhau 15 phút, tới trước giờ chốt ngày giao; (4) báo Admin đơn chưa đẩy được sau 30 phút. Không đụng các điểm tạo đơn:
  * job idempotent theo mã đơn nên quét lặp không gửi lặp. Cờ tắt thì thoát ngay, không đọc DB.
@@ -68,11 +79,21 @@ export class ChodeliPartnerOrderSweeper {
   }
 
   private running = false;
+  private configProblem: string | null = null;
+
+  /** Cờ bật mà cấu hình hỏng: ghi log lỗi một lần mỗi khi lý do đổi, không mỗi phút. */
+  private noteConfig(problem: string | null): void {
+    if (problem && problem !== this.configProblem)
+      this.logger.error(`Chợ Deli: cầu đẩy đơn không chạy: ${problem}.`);
+    this.configProblem = problem;
+  }
 
   @Cron('0 * * * * *', { timeZone: CRON_TZ })
   @TrackCron({ alertAfter: 5 })
   async sweep(now: Date = new Date()): Promise<number> {
-    if (!this.readEnv().active) {
+    const env = this.readEnv();
+    if (!env.active) {
+      this.noteConfig(chodeliPartnerOrderEnvProblem(env));
       markCronSkipped('NOT_CONFIGURED');
       return 0;
     }
@@ -90,15 +111,16 @@ export class ChodeliPartnerOrderSweeper {
   }
 
   private async sweepOnce(now: Date): Promise<number> {
-    const variations = await this.prisma.variation.findMany({
-      where: { sku: { startsWith: CHODELI_SKU_PREFIX } },
-      select: { id: true },
-    });
-    if (variations.length === 0) return 0;
-    const ids = variations.map((v) => v.id);
-    const queued = await this.pushPass(ids, now);
+    const storefrontId = await readChodeliStorefrontId(this.prisma);
+    if (!storefrontId) {
+      this.noteConfig('food.chodeli_storefront_id chưa đặt, không biết đơn nào của gian hàng Chợ Deli');
+      markCronSkipped('NOT_CONFIGURED');
+      return 0;
+    }
+    this.noteConfig(null);
+    const queued = await this.pushPass(storefrontId, now);
     for (const [name, step] of [
-      ['cancel', () => this.cancelPass(ids, now)],
+      ['cancel', () => this.cancelPass(storefrontId, now)],
       ['revive', () => this.revivePass(now)],
       ['unknown', () => this.unknownPass(now)],
       ['stuck', () => this.stuckPass(now)],
@@ -112,27 +134,38 @@ export class ChodeliPartnerOrderSweeper {
     return queued;
   }
 
-  /** Phân trang hết cửa sổ: đơn đã gửi vẫn ở CONFIRMED/PACKED nên chỉ lấy 100 đơn cũ nhất sẽ bỏ đói đơn mới. Xếp lặp an toàn (jobId = mã đơn). */
+  /**
+   * Đơn do gian hàng Chợ Deli giao (hợp đồng C.6), không chọn theo SKU: đơn gian Chợ Deli lẫn món khác vẫn được nhặt để bước gửi từ chối và báo Admin,
+   * còn dòng `CDL-` nằm trong kiện Tubu thì không bao giờ tới ERP. Phân trang hết cửa sổ: đơn đã gửi vẫn ở CONFIRMED/PACKED nên chỉ lấy 100 đơn cũ
+   * nhất sẽ bỏ đói đơn mới. Xếp lặp an toàn (jobId = mã đơn).
+   */
   private async ordersIn(
-    ids: string[],
+    storefrontId: string,
     status: readonly OrderStatus[],
     since: Date,
   ): Promise<SweptOrder[]> {
-    const out: SweptOrder[] = [];
+    const found: { code: string; createdAt: Date; shippingAddress: unknown; ids: string[] }[] = [];
     for (let page = 0; page < CHODELI_PARTNER_ORDER_MAX_PAGES; page++) {
-      const rows = await this.prisma.orderItem.findMany({
+      const rows = await this.prisma.order.findMany({
         where: {
-          variationId: { in: ids },
-          order: { createdAt: { gte: since }, status: { in: [...status] } },
+          fulfiller: 'MERCHANT',
+          fulfillerStorefrontId: storefrontId,
+          createdAt: { gte: since },
+          status: { in: [...status] },
         },
-        distinct: ['orderId'],
-        orderBy: { order: { createdAt: 'asc' } },
+        orderBy: { createdAt: 'asc' },
         skip: page * CHODELI_PARTNER_ORDER_SWEEP_LIMIT,
         take: CHODELI_PARTNER_ORDER_SWEEP_LIMIT,
-        select: { order: { select: { code: true, createdAt: true, shippingAddress: true } } },
+        select: {
+          code: true,
+          createdAt: true,
+          shippingAddress: true,
+          items: { select: { variationId: true } },
+        },
       });
-      for (const { order } of rows) {
-        if (isPushableOrderCode(order.code)) out.push(order);
+      for (const { items, ...order } of rows) {
+        if (isPushableOrderCode(order.code))
+          found.push({ ...order, ids: items.map((i) => i.variationId) });
         else
           this.logger.error(
             `Chợ Deli ${order.code}: mã đơn có chữ thương hiệu bên gửi nên không đẩy được, cần xử lý tay.`,
@@ -140,7 +173,21 @@ export class ChodeliPartnerOrderSweeper {
       }
       if (rows.length < CHODELI_PARTNER_ORDER_SWEEP_LIMIT) break;
     }
-    return out;
+    const ids = [...new Set(found.flatMap((o) => o.ids))];
+    const skuOf = new Map(
+      ids.length === 0
+        ? []
+        : (
+            await this.prisma.variation.findMany({
+              where: { id: { in: ids } },
+              select: { id: true, sku: true },
+            })
+          ).map((v) => [v.id, v.sku] as const),
+    );
+    return found.map(({ ids: lineIds, ...o }) => ({
+      ...o,
+      skus: lineIds.map((id) => skuOf.get(id) ?? ''),
+    }));
   }
 
   /** Đọc trạng thái bền theo mã đơn (DB là nguồn sự thật, Redis chỉ là hàng đợi). */
@@ -174,9 +221,9 @@ export class ChodeliPartnerOrderSweeper {
   }
 
   /** Đơn chưa được ERP xác nhận (không có dòng DB, hoặc CONFIRMED chưa có) thì bảo đảm có job; đơn đã CONFIRMED trong DB không xếp lại dù Redis đã mất job. */
-  private async pushPass(ids: string[], now: Date): Promise<number> {
+  private async pushPass(storefrontId: string, now: Date): Promise<number> {
     const orders = await this.ordersIn(
-      ids,
+      storefrontId,
       CHODELI_PARTNER_ORDER_STATUSES,
       new Date(now.getTime() - CHODELI_PARTNER_ORDER_LOOKBACK_MS),
     );
@@ -193,6 +240,9 @@ export class ChodeliPartnerOrderSweeper {
       )
         continue;
       try {
+        // Không còn dòng nào gửi được ERP (chỉ có Mua hộ) và KAM đã được báo: job xong ở lần trước, xếp lại chỉ chạy lại vô ích mỗi phút.
+        if (!o.skus.some(sendable) && (await this.alerts.alerted(o.code, 'muaho_manual')))
+          continue;
         if (
           await ensureChodeliJob(this.queue, chodeliPartnerOrderJobId(o.code), () =>
             enqueueChodeliPartnerOrder(this.queue, o.code, retryUntilOf(o)),
@@ -210,15 +260,28 @@ export class ChodeliPartnerOrderSweeper {
    * Đơn đã huỷ: nếu DB nói đã thử gửi lệnh tạo (CONFIRMED, hoặc UNKNOWN: timeout/5xx có thể ERP đã tạo) thì ghi bền ý định huỷ rồi bảo đảm có job huỷ (job đó báo Admin từ chối nháp trên ERP).
    * KHÔNG gỡ job gửi: lệnh tạo tự dừng khi thấy đơn đã huỷ, và chưa rõ ERP đã nhận hay chưa. Chưa từng thử gửi (không có dòng DB) thì ERP không biết đơn, không cần làm gì.
    */
-  private async cancelPass(ids: string[], now: Date): Promise<void> {
+  private async cancelPass(storefrontId: string, now: Date): Promise<void> {
     const orders = await this.ordersIn(
-      ids,
+      storefrontId,
       ['CANCELLED'],
       new Date(now.getTime() - CHODELI_PARTNER_ORDER_CANCEL_LOOKBACK_MS),
     );
     const rows = await this.rowsOf(orders.map((o) => o.code));
     for (const o of orders) {
       const row = rows.get(o.code);
+      // KAM đã được báo đặt tay phần Mua hộ: báo huỷ một lần (tin một lần, không lặp mỗi phút), kể cả khi ERP chưa từng nhận đơn.
+      const muaHo = o.skus.filter(isChodeliMuaHoSku);
+      if (muaHo.length > 0)
+        try {
+          if (await this.alerts.alerted(o.code, 'muaho_manual'))
+            await this.alerts.alert(
+              o.code,
+              'muaho_cancel',
+              muaHoDetail(muaHo.map((sku) => ({ sku }))),
+            );
+        } catch (err) {
+          this.logger.error(`Chợ Deli ${o.code}: không báo được huỷ Mua hộ (${safeErrorText(err)}).`);
+        }
       // manual/rejected: Admin đã được báo phải từ chối nháp trên ERP (ERP không có lệnh huỷ qua API); không báo lại mỗi phút.
       // Kiểm tay chỉ dừng lệnh huỷ khi Admin bấm SAU khi đã có ý định huỷ (tức là kiểm chính lệnh huỷ hỏng). Kiểm tay lệnh tạo rồi khách mới huỷ thì ERP vẫn phải được báo.
       const cancelAcked = Boolean(

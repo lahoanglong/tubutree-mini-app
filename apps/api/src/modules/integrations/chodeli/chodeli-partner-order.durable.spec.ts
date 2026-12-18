@@ -36,6 +36,8 @@ function world(
   const order = {
     code: 'TB1',
     status: opts.status ?? 'CONFIRMED',
+    fulfiller: 'MERCHANT',
+    fulfillerStorefrontId: 'sf-chodeli',
     paymentMethod: 'COD',
     paymentStatus: 'PENDING',
     subtotal: 100000,
@@ -60,27 +62,25 @@ function world(
   };
   const push = fakePushStore(opts.rows);
   const prisma = {
-    order: { findUnique: jest.fn(async () => order) },
-    variation: {
-      findMany: jest.fn(async ({ where }: { where: { sku?: unknown; id?: unknown } }) =>
-        where.sku ? [{ id: 'v1' }] : [{ id: 'v1', sku: 'CDL-cm5rau01' }],
-      ),
-    },
-    orderItem: {
-      findMany: jest.fn(async ({ where }: { where: { order: { status: { in: string[] } } } }) =>
-        where.order.status.in.includes(order.status)
+    order: {
+      findUnique: jest.fn(async () => order),
+      findMany: jest.fn(async ({ where }: { where: { status: { in: string[] } } }) =>
+        where.status.in.includes(order.status)
           ? [
               {
-                order: {
-                  code: 'TB1',
-                  createdAt: order.createdAt,
-                  shippingAddress: order.shippingAddress,
-                },
+                code: 'TB1',
+                createdAt: order.createdAt,
+                shippingAddress: order.shippingAddress,
+                items: [{ variationId: 'v1' }],
               },
             ]
           : [],
       ),
     },
+    variation: {
+      findMany: jest.fn(async (_args: unknown) => [{ id: 'v1', sku: 'CDL-cm5rau01' }]),
+    },
+    systemConfig: { findUnique: jest.fn(async () => ({ value: 'sf-chodeli' })) },
     partnerOrderPush: push,
   };
   // ERP giả: kiểm chữ ký, ngày giao, rồi ghi nháp theo mã đơn (cùng nội dung = 200 duplicate, khác nội dung = 409 PAYLOAD_MISMATCH). Mỗi hành vi được kịch bản hoá cho từng lần gọi.
@@ -167,7 +167,10 @@ function world(
     getFailed: jest.fn(async () => []),
     getJobs: jest.fn(async () => []),
   };
-  const alerts = { alert: jest.fn().mockResolvedValue(undefined) };
+  const alerts = {
+    alert: jest.fn().mockResolvedValue(undefined),
+    alerted: jest.fn().mockResolvedValue(false),
+  };
   const sweeper = new ChodeliPartnerOrderSweeper(
     prisma as never,
     queue as never,
@@ -864,7 +867,7 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (route inbound có sẵn 
       w.prisma.variation.findMany.mockImplementationOnce(
         (() =>
           new Promise((resolve) => {
-            release = () => resolve([{ id: 'v1' }]);
+            release = () => resolve([{ id: 'v1', sku: 'CDL-cm5rau01' }]);
           })) as never,
       );
       const first = w.sweeper.sweep(NOW);

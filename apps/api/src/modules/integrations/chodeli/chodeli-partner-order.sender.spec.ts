@@ -22,10 +22,14 @@ const ON = {
 };
 const PHONE = '0901234567';
 const STREET = '1 Lê Lợi';
+const SF = 'sf-chodeli';
+const SF_CONFIG = { findUnique: jest.fn().mockResolvedValue({ value: SF }) };
 
 const ORDER = {
   code: 'TT9',
   status: 'CONFIRMED',
+  fulfiller: 'MERCHANT',
+  fulfillerStorefrontId: SF,
   note: null,
   paymentMethod: 'COD',
   paymentStatus: 'PENDING',
@@ -62,16 +66,19 @@ function setup(
     partnerOrderPush: fakePushStore(pushRows),
     order: { findUnique: jest.fn().mockResolvedValue(order) },
     variation: { findMany: jest.fn().mockResolvedValue([{ id: 'v1', sku: 'CDL-RAU01' }]) },
+    systemConfig: SF_CONFIG,
   };
   const doFetch =
     fetchImpl ??
     jest.fn().mockResolvedValue({ status: 201, text: async () => '{"ok":true,"duplicate":false}' });
+  const alerts = { alert: jest.fn().mockResolvedValue(undefined) };
   const sender = new ChodeliPartnerOrderSender(
     prisma as never,
     () => readChodeliPartnerOrderEnv(env),
     doFetch as never,
+    alerts as never,
   );
-  return { prisma, doFetch, sender, row: () => prisma.partnerOrderPush.rows.get('TT9') };
+  return { prisma, doFetch, sender, alerts, row: () => prisma.partnerOrderPush.rows.get('TT9') };
 }
 
 function captureLogs() {
@@ -103,12 +110,36 @@ describe('ChodeliPartnerOrderSender', () => {
             'https://erp.example.test/api/integrations/partner-b2c/orders',
         },
       ],
-    ])('%s: ném lỗi tạm để thử lại sau, không đọc DB, không gọi ra ngoài', async (_label, env) => {
+      ['khoá có khoảng trắng thừa', { ...ON, PARTNER_B2C_ORDER_WEBHOOK_SECRET: ` ${SECRET}` }],
+    ])('%s: ném lỗi tạm để thử lại sau, không đụng bảng đẩy đơn, không gọi ra ngoài', async (_label, env) => {
       const { prisma, doFetch, sender } = setup(env);
       await expect(sender.deliver('TT9')).rejects.toThrow('chodeli_disabled');
       await expect(sender.deliverCancel('TT9')).rejects.toThrow('chodeli_disabled');
-      expect(prisma.order.findUnique).not.toHaveBeenCalled();
       expect(prisma.partnerOrderPush.findUnique).not.toHaveBeenCalled();
+      expect(prisma.partnerOrderPush.upsert).not.toHaveBeenCalled();
+      expect(doFetch).not.toHaveBeenCalled();
+    });
+
+    it('khoá có khoảng trắng thừa: log nói rõ lý do, không in khoá', async () => {
+      const logs = captureLogs();
+      try {
+        const { sender } = setup({ ...ON, PARTNER_B2C_ORDER_WEBHOOK_SECRET: `${SECRET} ` });
+        await expect(sender.deliver('TT9')).rejects.toThrow('chodeli_disabled');
+        expect(logs.text()).toContain('khoảng trắng thừa');
+        expect(logs.text()).not.toContain(SECRET);
+      } finally {
+        logs.restore();
+      }
+    });
+
+    it('cầu tắt mà đơn có Mua hộ: vẫn báo KAM đặt tay trước khi dừng (tin Mua hộ không phụ thuộc cầu ERP)', async () => {
+      const { prisma, alerts, doFetch, sender } = setup({
+        ...ON,
+        PARTNER_B2C_ORDER_WEBHOOK_ENABLED: 'false',
+      });
+      prisma.variation.findMany.mockResolvedValue([{ id: 'v1', sku: 'CDL-MH-cm5x' }]);
+      await expect(sender.deliver('TT9')).rejects.toThrow('chodeli_disabled');
+      expect(alerts.alert).toHaveBeenCalledWith('TT9', 'muaho_manual', '1 món (MH-cm5x)');
       expect(doFetch).not.toHaveBeenCalled();
     });
   });
@@ -202,6 +233,7 @@ describe('ChodeliPartnerOrderSender', () => {
         partnerOrderPush: store,
         order: { findUnique: jest.fn().mockResolvedValue(ORDER) },
         variation: { findMany: jest.fn().mockResolvedValue([{ id: 'v1', sku: 'CDL-RAU01' }]) },
+        systemConfig: SF_CONFIG,
       };
       let seen:
         | { pushState: string; pushAttempts: number; pushInFlightUntil: Date | null }
@@ -239,6 +271,7 @@ describe('ChodeliPartnerOrderSender', () => {
           partnerOrderPush: fakePushStore([]),
           order: { findUnique: jest.fn().mockResolvedValue(order) },
           variation: { findMany: jest.fn().mockResolvedValue([{ id: 'v1', sku: 'CDL-MH-cm5x' }]) },
+          systemConfig: SF_CONFIG,
         };
         const alerts = { alert: jest.fn().mockResolvedValue(undefined) };
         const doFetch = jest.fn();
@@ -259,12 +292,42 @@ describe('ChodeliPartnerOrderSender', () => {
       expect(cancelled.alerts.alert).not.toHaveBeenCalled();
     });
 
-    it('đơn không có dòng Chợ Deli: nothing_to_send', async () => {
-      const { doFetch, sender, prisma } = setup(ON, ORDER);
-      prisma.variation.findMany.mockResolvedValue([{ id: 'v1', sku: 'TUBU-1' }]);
-      expect(await sender.deliver('TT9')).toBe('nothing_to_send');
+    it('đơn gian hàng Chợ Deli có món không mang mã Chợ Deli: không gửi nửa đơn, ghi REJECTED, báo Admin', async () => {
+      const mixed = {
+        ...ORDER,
+        items: [
+          ...ORDER.items,
+          { ...ORDER.items[0]!, variationId: 'v2', productName: 'Nước giặt', total: 50000 },
+        ],
+      };
+      const { doFetch, sender, prisma, alerts, row } = setup(ON, mixed);
+      prisma.variation.findMany.mockResolvedValue([
+        { id: 'v1', sku: 'CDL-RAU01' },
+        { id: 'v2', sku: 'FW-NUOCGIAT-01' },
+      ]);
+      expect(await sender.deliver('TT9')).toBe('refused');
       expect(doFetch).not.toHaveBeenCalled();
-      expect(prisma.partnerOrderPush.rows.size).toBe(0);
+      expect(row()).toMatchObject({ pushState: 'REJECTED', pushAttempts: 0 });
+      expect(alerts.alert).toHaveBeenCalledWith(
+        'TT9',
+        'mixed_lines',
+        '1 món không có mã Chợ Deli, không gửi nửa đơn',
+      );
+      expect(await sender.deliverCancel('TT9')).toBe('nothing_to_cancel');
+    });
+
+    it('đơn không do gian hàng Chợ Deli giao (dòng CDL- trong kiện Tubu, gian khác, chưa đặt gian): không gửi, không ghi DB', async () => {
+      for (const [order, sf] of [
+        [{ ...ORDER, fulfiller: 'TUBU', fulfillerStorefrontId: null }, SF],
+        [{ ...ORDER, fulfillerStorefrontId: 'sf-khac' }, SF],
+        [ORDER, ''],
+      ] as const) {
+        const { doFetch, sender, prisma } = setup(ON, order);
+        prisma.systemConfig = { findUnique: jest.fn().mockResolvedValue({ value: sf }) };
+        expect(await sender.deliver('TT9')).toBe('nothing_to_send');
+        expect(doFetch).not.toHaveBeenCalled();
+        expect(prisma.partnerOrderPush.rows.size).toBe(0);
+      }
     });
 
     it('mã đơn có chữ thương hiệu: nothing_to_send, không gửi', async () => {

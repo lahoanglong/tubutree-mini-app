@@ -248,6 +248,26 @@ describe('ProductTile: nhãn, hết hàng, hạng', () => {
     expect(described(c)).not.toContain('Hạng');
   });
 
+  it('ảnh minh hoạ: thẻ rộng ghi "Hình minh hoạ", thẻ hẹp ghi ngắn "Minh hoạ"; ảnh thật thì không có chú thích', () => {
+    for (const variant of VARIANTS) {
+      const c = tile(viewOf({ illustrative: true }, variant), variant);
+      const wide = variant === 'grid' || variant === 'rail-md';
+      expect(part(c, 'image-caption')?.textContent).toBe(wide ? 'Hình minh hoạ' : 'Minh hoạ');
+      expect(part(tile(viewOf({}, variant), variant), 'image-caption')).toBeNull();
+    }
+  });
+
+  it('chú thích minh hoạ không đè nhãn khác: thẻ dòng là dải ngang đáy ảnh 64px; thẻ hạng có nhãn giảm (góc trái dưới) thì sang góc phải', () => {
+    const line = part(tile(viewOf({ illustrative: true }, 'line'), 'line'), 'image-caption')!;
+    expect([line.style.left, line.style.right, line.style.bottom]).toEqual(['0px', '0px', '0px']);
+    expect((line.firstElementChild as HTMLElement).style.borderRadius).toBe('0px');
+    const rankSale = part(tile(viewOf({ illustrative: true, basePrice: 52_000, salePrice: 39_000 }, 'rank', { rank: 2 }), 'rank'), 'image-caption')!;
+    expect(rankSale.style.right).toBe('var(--space-inline-sm)');
+    expect(rankSale.style.left).toBe('');
+    const rankPlainPrice = part(tile(viewOf({ illustrative: true }, 'rank', { rank: 2 }), 'rank'), 'image-caption')!;
+    expect(rankPlainPrice.style.left).toBe('var(--space-inline-sm)');
+  });
+
   it('hạng top 3 dùng màu hạng riêng, từ 4 dùng màu hạng thường, thiếu rank thì không ruy-băng', () => {
     expect(part(tile(viewOf({}, 'rank', { rank: 1 }), 'rank'), 'rank')!.style.background).toBe('var(--color-rank-1-bg)');
     expect(part(tile(viewOf({}, 'rank', { rank: 4 }), 'rank'), 'rank')!.style.background).toBe('var(--color-rank-n-bg)');

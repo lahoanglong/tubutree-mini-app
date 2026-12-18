@@ -5,11 +5,13 @@ import { UnrecoverableError } from 'bullmq';
 import { isChodeliMuaHoSku, isChodeliSku } from '@tubutree/shared-types';
 import { ChodeliPartnerOrderAlertService } from './chodeli-partner-order.alert.service';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { CHODELI_STOREFRONT_ID_KEY } from './chodeli-flags';
 import {
   buildPartnerInboundOrderBody,
   type PartnerOrderSource,
 } from './chodeli-partner-order.body';
 import {
+  chodeliPartnerOrderEnvProblem,
   readChodeliPartnerOrderEnv,
   type ChodeliPartnerOrderEnv,
 } from './chodeli-partner-order.config';
@@ -36,8 +38,21 @@ export type ChodeliPartnerOrderOutcome =
   | 'sent'
   | 'not_found'
   | 'nothing_to_send'
+  | 'refused'
   | 'cancelled_before_send'
   | 'nothing_to_cancel';
+
+/** Gian hàng nhận hàng Chợ Deli (`food.chodeli_storefront_id`); chưa đặt thì null và không đơn nào được đẩy. */
+export async function readChodeliStorefrontId(
+  prisma: Pick<PrismaService, 'systemConfig'>,
+): Promise<string | null> {
+  const row = await prisma.systemConfig.findUnique({
+    where: { key: CHODELI_STOREFRONT_ID_KEY },
+    select: { value: true },
+  });
+  const v = row?.value;
+  return typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
+}
 type FetchLike = (
   url: string,
   init: {
@@ -52,6 +67,13 @@ type FetchLike = (
 /** Mã HTTP đáng thử lại: lỗi máy chủ, hết hạn, quá tần suất (ERP giới hạn 120 lần/phút/IP), 401 (khoá hai đầu đang đặt lệch). Các 4xx còn lại là ERP từ chối dứt khoát. */
 export const isRetryableStatus = (status: number): boolean =>
   status >= 500 || status === 401 || status === 408 || status === 425 || status === 429;
+
+/** "2 món (MH-a, MH-b)": số món và tối đa 3 mã ERP, không tên hàng hay dữ liệu khách. */
+export const muaHoDetail = (lines: readonly { sku: string }[]): string =>
+  `${lines.length} món (${lines
+    .slice(0, 3)
+    .map((i) => i.sku.replace(/^CDL-/, ''))
+    .join(', ')}${lines.length > 3 ? '…' : ''})`;
 
 /** `sha256=<hex HMAC-SHA256 của đúng byte thân gửi đi>`, khớp `signPartnerBody` của ERP. */
 export const signPartnerInboundBody = (secret: string, rawBody: string): string =>
@@ -112,28 +134,31 @@ export class ChodeliPartnerOrderSender {
   }
 
   async deliver(code: string, attempt = 1): Promise<ChodeliPartnerOrderOutcome> {
-    const env = this.readEnv();
-    if (!env.active || !env.url || !env.secret) {
-      // Ném để job thử lại sau khi bật cờ lại: hoàn tất job ở đây sẽ giữ jobId và đơn không bao giờ được xếp lại.
-      this.logger.warn(`Chợ Deli ${code}: cầu đang tắt hoặc thiếu cấu hình, thử lại sau.`);
-      throw new Error('chodeli_disabled');
-    }
     const order = await this.load(code);
     if (!order) {
       this.logger.warn(`Chợ Deli ${code}: không tìm thấy đơn.`);
       return 'not_found';
     }
-    // Mua hộ không đi qua route ERP (hợp đồng v2.0): báo admin để KAM đặt tay, kể cả khi đơn chỉ có Mua hộ và không có gì để gửi. Khử lặp theo đơn.
+    // Mua hộ không đi qua route ERP (hợp đồng v2.0): báo admin để KAM đặt tay, kể cả khi đơn chỉ có Mua hộ và không có gì để gửi.
+    // Đứng trước chốt cờ cầu: món Mua hộ bán được khi cầu tắt thì KAM vẫn phải biết. Một lần mỗi đơn.
     const muaHo = order.items.filter((i) => isChodeliMuaHoSku(i.sku));
     if (muaHo.length > 0 && order.status !== 'CANCELLED' && this.alerts)
-      await this.alerts.alert(
-        code,
-        'muaho_manual',
-        `${muaHo.length} món (${muaHo
-          .slice(0, 3)
-          .map((i) => i.sku.replace(/^CDL-/, ''))
-          .join(', ')}${muaHo.length > 3 ? '…' : ''})`,
+      await this.alerts.alert(code, 'muaho_manual', muaHoDetail(muaHo));
+    const env = this.readEnv();
+    if (!env.active || !env.url || !env.secret) {
+      // Ném để job thử lại sau khi bật cờ lại: hoàn tất job ở đây sẽ giữ jobId và đơn không bao giờ được xếp lại.
+      const problem = chodeliPartnerOrderEnvProblem(env);
+      this.logger.warn(
+        `Chợ Deli ${code}: cầu đang tắt hoặc thiếu cấu hình${problem ? ` (${problem})` : ''}, thử lại sau.`,
       );
+      throw new Error('chodeli_disabled');
+    }
+    if (!(await this.ofChodeliStorefront(order))) {
+      this.logger.warn(`Chợ Deli ${code}: không phải đơn của gian hàng Chợ Deli, không gửi.`);
+      return 'nothing_to_send';
+    }
+    const foreign = order.items.filter((i) => !isChodeliSku(i.sku)).length;
+    if (foreign > 0 && order.status !== 'CANCELLED') return this.refuseMixed(code, foreign);
     const body = buildPartnerInboundOrderBody(order);
     if (!body) {
       this.logger.warn(
@@ -293,6 +318,43 @@ export class ChodeliPartnerOrderSender {
     }
   }
 
+  /** Hợp đồng C.6: chỉ đơn do gian hàng Chợ Deli giao. Dòng `CDL-` nằm trong kiện Tubu thì kho Tubu giao, gửi sang ERP là giao hai lần. */
+  private async ofChodeliStorefront(order: PartnerOrderSource): Promise<boolean> {
+    let storefrontId: string | null;
+    try {
+      storefrontId = await readChodeliStorefrontId(this.prisma);
+    } catch (err) {
+      this.logger.error(`Chợ Deli ${order.code}: đọc gian hàng Chợ Deli lỗi (${safeErrorText(err)}).`);
+      throw new Error('chodeli_db');
+    }
+    return (
+      storefrontId !== null &&
+      order.fulfiller === 'MERCHANT' &&
+      order.fulfillerStorefrontId === storefrontId
+    );
+  }
+
+  /**
+   * Đơn gian hàng Chợ Deli lẫn món không mang mã Chợ Deli: không gửi nửa đơn (ERP thu thiếu tiền, mất món). Ghi REJECTED để bộ quét thôi xếp lại
+   * và việc huỷ biết ERP chưa từng nhận; dòng đã có (từng thử gửi) thì giữ nguyên. Báo Admin xử lý tay.
+   */
+  private async refuseMixed(code: string, foreign: number): Promise<ChodeliPartnerOrderOutcome> {
+    await this.store.upsert({
+      where: { orderCode: code },
+      create: { orderCode: code, pushState: 'REJECTED' },
+      update: {},
+    });
+    this.logger.error(
+      `Chợ Deli ${code}: đơn gian hàng Chợ Deli có ${foreign} món không mang mã Chợ Deli, không gửi nửa đơn, cần xử lý tay.`,
+    );
+    await this.alerts?.alert(
+      code,
+      'mixed_lines',
+      `${foreign} món không có mã Chợ Deli, không gửi nửa đơn`,
+    );
+    return 'refused';
+  }
+
   private async load(code: string): Promise<PartnerOrderSource | null> {
     try {
       return await this.loadRaw(code);
@@ -319,6 +381,8 @@ export class ChodeliPartnerOrderSender {
         note: true,
         shippingAddress: true,
         guestPhone: true,
+        fulfiller: true,
+        fulfillerStorefrontId: true,
         user: { select: { fullName: true, phone: true } },
         items: {
           select: {
