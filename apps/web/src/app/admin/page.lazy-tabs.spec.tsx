@@ -231,12 +231,13 @@ describe('admin/page — tab tải lười (F5)', () => {
   it('page.tsx chỉ là khung: mọi tab dựng trong trang đều khai bằng next/dynamic, không còn tab viết thẳng trong tệp', () => {
     const src = readFileSync(resolve(__dirname, 'page.tsx'), 'utf8');
     const lazy = new Set([...src.matchAll(/^const (\w+) = (?:dynamic|lazyTab)\(/gm)].map((m) => m[1]!));
-    const rendered = [...src.matchAll(/\{active === '\w+'[^<\n]*<(\w+)/g)].map((m) => m[1]!);
+    const rendered = [...src.matchAll(/\{active === '\w+'[^<]*?<(\w+)/g)].map((m) => m[1]!);
     expect(rendered.length).toBeGreaterThan(50);
     // Trang mặc định, dải báo MSS (không import, không gọi API) và hai khối tài khoản đứng quanh danh sách người dùng là phần của khung.
     const shell = new Set(['OpsInboxTab', 'OrdersMssBanner', 'AccountDeletionPanel', 'AccountMergePanel']);
     expect(rendered.filter((c) => !lazy.has(c) && !shell.has(c))).toEqual([]);
-    expect(src).not.toMatch(/^function \w+Tab\(/m);
+    expect([...src.matchAll(/^(?:export default )?function (\w+)/gm)].map((m) => m[1])).toEqual(['AdminPage']);
+    expect(src).not.toMatch(/^const [A-Z]\w*Tab = (?!lazyTab\()/m);
     expect(src.split('\n').length).toBeLessThan(600);
   });
 
@@ -252,6 +253,7 @@ describe('admin/page — tab tải lười (F5)', () => {
       );
     });
     const item = (label: string) => [...host.querySelectorAll<HTMLButtonElement>('nav[aria-label="Mục quản trị"] button')].find((b) => b.textContent?.trim() === label)!;
+    // Mỗi bản giả chỉ ghi tên một lần cho cả tệp: ca đứng trước không được mở hai tab này, nếu không ca này đỏ vì lý do khác.
     loaded.length = 0;
     await act(async () => {
       item('Mã giảm giá').dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
