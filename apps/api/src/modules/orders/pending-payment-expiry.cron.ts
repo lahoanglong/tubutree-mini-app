@@ -9,7 +9,12 @@ import { formatVnd } from './refund-destination';
 import { OrderStatusService } from './order-status.service';
 import { PREPAID_METHODS } from './order-transition';
 import { CRON_TZ } from '../../common/cron-tz';
-import { readDealerPendingPaymentTtlHours, readPendingPaymentTtlHours } from './pending-payment-ttl';
+import {
+  FLASH_HOLD_BANK_TRANSFER_GRACE_MS,
+  FLASH_HOLD_GATEWAY_GRACE_MS,
+  readDealerPendingPaymentTtlHours,
+  readPendingPaymentTtlHours,
+} from './pending-payment-ttl';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { pendingPaymentCancelOpts } from './pending-payment-cancel';
 import { paymentUnlinkedHoldOverWhere } from './pending-payment-hold';
@@ -116,7 +121,20 @@ export class PendingPaymentExpiryCron {
             paymentMethod: { in: [...PREPAID_METHODS] },
             autoCancelBlockedAt: null,
             paymentHoldUntil: { lte: now },
-            AND: [paymentUnlinkedHoldOverWhere(now)],
+            AND: [
+              paymentUnlinkedHoldOverWhere(now),
+              // Chuyển khoản ghép qua Pancake có thể trễ: chỉ huỷ sau hạn giữ hàng + ân hạn (khách vẫn thấy hạn gốc, sớm hơn).
+              {
+                OR: [
+                  { paymentMethod: { not: 'BANK_TRANSFER' } },
+                  { paymentHoldUntil: { lte: new Date(now.getTime() - FLASH_HOLD_BANK_TRANSFER_GRACE_MS) } },
+                ],
+              },
+              // Đã chuyển một phần: để lượt 24 giờ và người vận hành xử lý (như MSS rescue bỏ qua 'partially_paid').
+              { OR: [{ pancakePaidReported: null }, { pancakePaidReported: 0 }] },
+              // Khách đang trả dở qua cổng (lệnh chưa xong mở gần đây): chờ callback, lệnh mới đã bị chặn sau hạn giữ hàng.
+              { paymentAttempts: { none: { resolvedAt: null, createdAt: { gt: new Date(now.getTime() - FLASH_HOLD_GATEWAY_GRACE_MS) } } } },
+            ],
           },
           select: { id: true, code: true, type: true, paymentMethod: true, _count: { select: { paymentAttempts: true } } },
           orderBy: { paymentHoldUntil: 'asc' },

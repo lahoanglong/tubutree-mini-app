@@ -47,6 +47,23 @@ export async function readFlashHoldMinutes(systemConfig: Pick<SystemConfigServic
   return Math.min(MAX_FLASH_HOLD_MINUTES, Math.max(MIN_FLASH_HOLD_MINUTES, Math.round(raw)));
 }
 
+/**
+ * Lệnh cổng (ZaloPay/VNPay) sống tối đa 15 phút: lượt huỷ theo hạn giữ hàng chừa đơn có lệnh chưa xong mở trong chừng này phút,
+ * để khách đang trả dở không bị huỷ ngay trước khi callback về.
+ */
+export const FLASH_HOLD_GATEWAY_GRACE_MS = 20 * 60_000;
+/**
+ * Chuyển khoản được ghép qua Pancake, lượt đối soát dự phòng chạy 10–15 phút: đơn chuyển khoản chỉ bị huỷ sau hạn giữ hàng cộng
+ * chừng này. Khách vẫn thấy hạn giữ hàng gốc (sớm hơn), nên khoảng ân hạn chỉ làm khách an toàn hơn.
+ */
+export const FLASH_HOLD_BANK_TRANSFER_GRACE_MS = 30 * 60_000;
+export const FLASH_HOLD_OVER_MESSAGE = 'Đơn Giờ vàng đã quá hạn giữ hàng, không mở thanh toán mới được nữa. Bạn đặt lại giúp Tubu nhé.';
+
+/** Đơn đã quá hạn giữ hàng Giờ vàng: không mở lệnh thanh toán mới (khách mở lệnh liên tục sẽ giữ suất mãi). */
+export function isFlashHoldOver(order: { paymentHoldUntil?: Date | null }, now: Date = new Date()): boolean {
+  return !!order.paymentHoldUntil && order.paymentHoldUntil.getTime() <= now.getTime();
+}
+
 /** TTL đơn đại lý "Trả trước" (SELLER-7). */
 export function readDealerPendingPaymentTtlHours(systemConfig: Pick<SystemConfigService, 'get'>): Promise<number> {
   return readPendingPaymentTtlHours(systemConfig, DEALER_PENDING_PAYMENT_TTL_KEY, DEFAULT_DEALER_PENDING_PAYMENT_TTL_HOURS);

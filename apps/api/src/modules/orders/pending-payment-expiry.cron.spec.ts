@@ -216,8 +216,15 @@ describe('PendingPaymentExpiryCron: hạn giữ hàng ngắn của đơn Giờ v
     const where = prisma.order.findMany.mock.calls[0][0].where;
     expect(where).toMatchObject({ status: 'PENDING_PAYMENT', paymentStatus: 'UNPAID', autoCancelBlockedAt: null, paymentHoldUntil: { lte: NOW } });
     expect(where.paymentMethod.in).not.toContain('COD');
-    // Khoản chuyển khoản đang chờ gắn vào đơn (paymentUnlinkedAt) chưa quá hạn chờ thì không huỷ: cùng luật an toàn tiền với lượt 10 phút.
-    expect(where.AND).toHaveLength(1);
+    const and = where.AND as Record<string, unknown>[];
+    // Chuyển khoản: chỉ huỷ sau hạn giữ hàng + 30 phút ân hạn ghép tiền Pancake; cổng khác huỷ đúng hạn.
+    expect(and).toContainEqual({
+      OR: [{ paymentMethod: { not: 'BANK_TRANSFER' } }, { paymentHoldUntil: { lte: new Date(NOW.getTime() - 30 * 60_000) } }],
+    });
+    // Đã chuyển một phần: không tự huỷ sau 15 phút, để lượt 24 giờ và người vận hành xử lý.
+    expect(and).toContainEqual({ OR: [{ pancakePaidReported: null }, { pancakePaidReported: 0 }] });
+    // Khách đang trả dở qua cổng: lệnh chưa xong mở trong 20 phút gần đây thì chờ callback.
+    expect(and).toContainEqual({ paymentAttempts: { none: { resolvedAt: null, createdAt: { gt: new Date(NOW.getTime() - 20 * 60_000) } } } });
   });
 
   it('huỷ qua đường huỷ chuẩn: onlyIfUnpaid + expectedStatus, lý do ghi rõ Giờ vàng', async () => {

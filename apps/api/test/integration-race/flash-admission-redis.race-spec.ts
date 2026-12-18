@@ -51,11 +51,17 @@ const url = process.env.TEST_REDIS_URL;
     await queue.close();
   });
 
-  it('chưa có vé: INIT; nạp vé kèm TTL rồi trừ; hết vé thì SOLD_OUT', async () => {
+  it('chưa có vé: INIT; nạp vé kèm TTL rồi trừ; hết vé mà còn lượt đang giữ thì BUSY, các lượt xong hết thì SOLD_OUT', async () => {
     const id = item();
     expect(await store.acquire(input(id))).toBe('INIT');
-    expect(await store.acquire(input(id, { init: 2 }))).toBe('OK');
-    expect(await store.acquire(input(id))).toBe('OK');
+    const a = input(id, { init: 2 });
+    const b = input(id);
+    expect(await store.acquire(a)).toBe('OK');
+    expect(await store.acquire(b)).toBe('OK');
+    // Hai lượt kia có thể hỏng và trả vé: khách sau thử lại, chưa báo hết suất.
+    expect(await store.acquire(input(id))).toBe('BUSY');
+    await store.release(id, 1, a.ticket, false);
+    await store.release(id, 1, b.ticket, false);
     expect(await store.acquire(input(id))).toBe('SOLD_OUT');
     const c = await queue.client;
     const ttl = await c.pttl(`tubu:flash:adm:${id}:t`);
@@ -65,16 +71,25 @@ const url = process.env.TEST_REDIS_URL;
 
   it('nạp vé là SET một lần: hai lượt cùng nạp không cộng dồn', async () => {
     const id = item();
-    expect(await store.acquire(input(id, { init: 1 }))).toBe('OK');
+    const first = input(id, { init: 1 });
+    expect(await store.acquire(first)).toBe('OK');
+    await store.release(id, 1, first.ticket, false);
     expect(await store.acquire(input(id, { init: 1 }))).toBe('SOLD_OUT');
   });
 
   it('50 lượt chạy chồng tranh 7 vé: đúng 7 lượt vào', async () => {
     const id = item();
-    await store.acquire(input(id, { init: 7, qty: 0 }));
-    const results = await Promise.all(Array.from({ length: 50 }, () => store.acquire(input(id, { init: 7 }))));
+    const prime = input(id, { init: 7, qty: 0 });
+    await store.acquire(prime);
+    await store.release(id, 0, prime.ticket, false);
+    const inputs = Array.from({ length: 50 }, () => input(id, { init: 7 }));
+    const results = await Promise.all(inputs.map((i) => store.acquire(i)));
     expect(results.filter((r) => r === 'OK')).toHaveLength(7);
-    expect(results.filter((r) => r === 'SOLD_OUT')).toHaveLength(43);
+    // 7 lượt vào còn đang giữ: 43 lượt còn lại thử lại, chưa ai bị báo hết suất.
+    expect(results.filter((r) => r === 'BUSY')).toHaveLength(43);
+    // 7 lượt thành đơn (không trả vé): giờ mới là hết suất thật.
+    await Promise.all(inputs.filter((_, k) => results[k] === 'OK').map((i) => store.release(id, 1, i.ticket, false)));
+    expect(await store.acquire(input(id))).toBe('SOLD_OUT');
   });
 
   it('trần lượt cùng lúc: đủ chỗ thì BUSY và không trừ vé; trả chỗ thì vào được; chỗ quá hạn tự bị dọn', async () => {

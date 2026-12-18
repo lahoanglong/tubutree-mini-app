@@ -33,8 +33,11 @@ export const MAX_FLASH_ADMISSION_CAP = 200;
 export const TOKEN_TTL_MS = 5_000;
 /** Dài hơn hạn chờ + hạn chạy của giao dịch đặt đơn (10 + 15 giây): lượt còn chạy không bị coi là đã xong. */
 export const LEASE_MS = 30_000;
-/** Redis không trả trong chừng này thì cho qua: cổng không được làm chậm đặt hàng. */
-const STORE_TIMEOUT_MS = 250;
+/**
+ * Redis không trả trong chừng này thì cho qua: cổng không được làm chậm đặt hàng. Không đặt quá sát: lúc tải cao event loop trễ cả
+ * trăm ms, hạn quá ngắn biến lượt Redis bình thường thành "lỗi" và lượt đó đi thẳng xuống DB không qua trần.
+ */
+const STORE_TIMEOUT_MS = 500;
 
 export const FLASH_ADMISSION_STORE = Symbol('FLASH_ADMISSION_STORE');
 
@@ -71,10 +74,14 @@ if not t then
   redis.call('SET', KEYS[1], ARGV[7], 'PX', ARGV[6])
   t = ARGV[7]
 end
-if tonumber(t) < tonumber(ARGV[1]) then return 'SOLD_OUT' end
 redis.call('ZREMRANGEBYSCORE', KEYS[2], '-inf', ARGV[3])
+local inflight = redis.call('ZCARD', KEYS[2])
+if tonumber(t) < tonumber(ARGV[1]) then
+  if inflight > 0 then return 'BUSY' end
+  return 'SOLD_OUT'
+end
 local cap = tonumber(ARGV[5])
-if cap > 0 and redis.call('ZCARD', KEYS[2]) >= cap then return 'BUSY' end
+if cap > 0 and inflight >= cap then return 'BUSY' end
 redis.call('ZADD', KEYS[2], tonumber(ARGV[3]) + tonumber(ARGV[4]), ARGV[2])
 redis.call('PEXPIRE', KEYS[2], ARGV[4])
 redis.call('DECRBY', KEYS[1], ARGV[1])
@@ -133,9 +140,9 @@ export class MemoryFlashAdmissionStore implements FlashAdmissionStore {
       t = { value: i.init, expiresAt: this.clock() + i.tokenTtlMs };
       this.tokens.set(i.itemId, t);
     }
-    if (t.value < i.qty) return 'SOLD_OUT';
     const leases = this.leases.get(i.itemId) ?? new Map<string, number>();
     for (const [ticket, until] of leases) if (until <= i.nowMs) leases.delete(ticket);
+    if (t.value < i.qty) return leases.size > 0 ? 'BUSY' : 'SOLD_OUT';
     if (i.cap > 0 && leases.size >= i.cap) return 'BUSY';
     leases.set(i.ticket, i.nowMs + i.leaseMs);
     this.leases.set(i.itemId, leases);
@@ -173,6 +180,7 @@ const WARN_EVERY_MS = 60_000;
 export class FlashAdmissionService {
   private readonly logger = new Logger(FlashAdmissionService.name);
   private lastWarnAt = 0;
+  private readonly remainingReads = new Map<string, Promise<number>>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -224,7 +232,10 @@ export class FlashAdmissionService {
         return res === 'SOLD_OUT' ? { kind: 'sold_out', flashSaleItemId: itemId } : { kind: 'busy', flashSaleItemId: itemId };
       }
     } catch (err) {
-      await giveBackAll();
+      // Lệnh bị cắt vì quá hạn vẫn có thể chạy trên Redis sau đó (giữ chỗ + trừ vé mà không ai trả): trả cho MỌI suất của lượt, kể cả
+      // suất đang dở. RELEASE chỉ cộng vé khi gỡ được đúng chỗ của vé này, nên trả thừa vô hại; cùng kết nối nên chạy sau lệnh xin.
+      // Chạy nền: Redis đang chậm, không bắt khách chờ thêm.
+      for (const [itemId, qty] of byItem) void store.release(itemId, qty, ticket, true).catch(() => undefined);
       this.warn(`Cổng Giờ vàng lỗi, cho đi thẳng xuống DB: ${safeErrorText(err)}`);
       return PASS_THROUGH;
     }
@@ -248,9 +259,16 @@ export class FlashAdmissionService {
     };
   }
 
-  private async remaining(itemId: string): Promise<number> {
-    const item = await this.prisma.flashSaleItem.findUnique({ where: { id: itemId }, select: { quota: true, soldCount: true } });
-    return item ? Math.max(0, item.quota - item.soldCount) : 0;
+  /** Vé hết hạn thì cả loạt request cùng lúc nhận INIT: gom thành một lượt đọc DB mỗi tiến trình, không chiếm cả pool. */
+  private remaining(itemId: string): Promise<number> {
+    const running = this.remainingReads.get(itemId);
+    if (running) return running;
+    const read = this.prisma.flashSaleItem
+      .findUnique({ where: { id: itemId }, select: { quota: true, soldCount: true } })
+      .then((item) => (item ? Math.max(0, item.quota - item.soldCount) : 0))
+      .finally(() => this.remainingReads.delete(itemId));
+    this.remainingReads.set(itemId, read);
+    return read;
   }
 
   private warn(message: string): void {

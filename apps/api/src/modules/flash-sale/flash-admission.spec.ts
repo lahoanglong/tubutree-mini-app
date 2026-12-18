@@ -30,9 +30,35 @@ describe('FlashAdmissionService', () => {
     expect((await svc.admit([line('i1')])).kind).toBe('admitted');
     expect((await svc.admit([line('i1')])).kind).toBe('admitted');
     expect(prisma.flashSaleItem.findUnique).toHaveBeenCalledTimes(1);
-    // Còn 2 suất, đã giữ 2: lượt thứ ba bị chặn ngay, không chạm DB.
-    expect(await svc.admit([line('i1')])).toEqual({ kind: 'sold_out', flashSaleItemId: 'i1' });
+    // Còn 2 suất, 2 lượt đang giữ (chưa xong): lượt thứ ba chờ thử lại (BUSY), chưa báo hết suất vì hai lượt kia có thể hỏng và
+    // trả vé. Không chạm DB.
+    expect(await svc.admit([line('i1')])).toEqual({ kind: 'busy', flashSaleItemId: 'i1' });
     expect(prisma.flashSaleItem.findUnique).toHaveBeenCalledTimes(1);
+  });
+
+  it('hết vé và không còn lượt nào đang chạy: báo hết suất', async () => {
+    const { svc } = setup({ quota: 1 });
+    const a = await svc.admit([line('i1')]);
+    if (a.kind !== 'admitted') throw new Error('phải vào được');
+    await a.settle(true);
+    expect(await svc.admit([line('i1')])).toEqual({ kind: 'sold_out', flashSaleItemId: 'i1' });
+  });
+
+  it('nhiều lượt cùng lúc khi chưa có vé: một lượt đọc DB', async () => {
+    const { svc, prisma } = setup({ quota: 50 });
+    await Promise.all(Array.from({ length: 10 }, () => svc.admit([line('i1')])));
+    expect(prisma.flashSaleItem.findUnique).toHaveBeenCalledTimes(1);
+  });
+
+  it('kho lỗi giữa chừng (quá hạn): trả chỗ cho MỌI suất của lượt, kể cả suất đang dở', async () => {
+    const store = new MemoryFlashAdmissionStore();
+    const release = jest.spyOn(store, 'release');
+    jest.spyOn(store, 'acquire').mockResolvedValueOnce('OK').mockRejectedValueOnce(new Error('timeout'));
+    const svc = new FlashAdmissionService({ flashSaleItem: { findUnique: jest.fn() } } as never, undefined, store);
+    const res = await svc.admit([line('a'), line('b')]);
+    expect(res.kind).toBe('admitted');
+    await new Promise((r) => setImmediate(r));
+    expect(release.mock.calls.map((c) => [c[0], c[3]]).sort()).toEqual([['a', true], ['b', true]]);
   });
 
   it('lượt không thành đơn trả lại vé; lượt thành đơn giữ vé', async () => {

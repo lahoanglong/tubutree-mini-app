@@ -97,6 +97,19 @@ describe('MssPaymentRescueService.handleOverdue (hợp đồng W4-02)', () => {
     expect(setStatus).not.toHaveBeenCalled();
   });
 
+  it('đơn Giờ vàng chuyển khoản: chưa qua hạn giữ hàng + 30 phút ân hạn thì not_due; qua rồi thì huỷ với ghi chú Giờ vàng', async () => {
+    const hold = new Date(CREATED.getTime() + 15 * 60_000);
+    const early = setup(pending({ paymentHoldUntil: hold }));
+    await expect(early.svc.handleOverdue('C', new Date(hold.getTime() + 10 * 60_000))).resolves.toEqual({
+      outcome: 'not_due',
+      deadline: new Date(hold.getTime() + 30 * 60_000).toISOString(),
+    });
+    expect(early.setStatus).not.toHaveBeenCalled();
+    const due = setup(pending({ paymentHoldUntil: hold }));
+    await expect(due.svc.handleOverdue('C', new Date(hold.getTime() + 31 * 60_000))).resolves.toEqual({ outcome: 'cancelled' });
+    expect(due.setStatus).toHaveBeenCalledWith('o1', 'CANCELLED', expect.objectContaining({ note: expect.stringContaining('Giờ vàng') }));
+  });
+
   it('đơn đã huỷ (MSS gửi lại, hay cron đã huỷ trước): already_cancelled, không gọi lại đường huỷ', async () => {
     const { svc, setStatus } = setup(pending({ status: 'CANCELLED' }));
     await expect(svc.handleOverdue('C', AFTER_24H)).resolves.toEqual({ outcome: 'already_cancelled' });
