@@ -361,7 +361,6 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
 
   // Combo và mua kèm
   'combo.total': null,
-  'combo.add': null,
   'combo.tileTag': 9,
   // Chữ của P15, không có trong ux-copy mục C: tiêu đề theo 01-thiet-ke §3 (PDP), nút theo review/a11y.md B7 ("Thêm {n} món vào giỏ", dài hơn "Thêm"
   // vì có số món). Số ký tự là số đo thực của chữ ở trường hợp xấu nhất (n = 3), không phải con số của ux-copy.
@@ -378,7 +377,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'addon.title': 18,
   'addon.condition': null,
   // Hai nút Mua kèm giữ trần 20/16 (không về 8): nút này rộng suốt hàng và mang số món đã chọn ("Thêm 3 món vào giỏ"), không phải "nút nhỏ" của ux-copy B7
-  // mà trần 8 dành cho; ux-copy mục C không có dòng cho nút rộng suốt hàng, và `combo.add` cùng loại cũng không đặt trần.
+  // mà trần 8 dành cho; ux-copy mục C không có dòng cho nút rộng suốt hàng.
   'addon.add': 20,
   'addon.added': 16,
   'addon.pickHint': 24,

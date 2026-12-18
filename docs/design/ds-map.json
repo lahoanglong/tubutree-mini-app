@@ -1089,7 +1089,13 @@
       "web": "apps/web/src/components/home/green-play-hub.tsx",
       "screens": [
         "/"
-      ]
+      ],
+      "propsDiff": {
+        "webOnly": [
+          "quiz"
+        ],
+        "reason": "web: khối tải lười, thẻ đố dựng ở chunk Trang chủ để webpack không chép trùng mô-đun dùng chung vào JS tải lần đầu của trang khác; Mini tự dựng bên trong"
+      }
     },
     {
       "name": "GardenHero",

@@ -76,7 +76,6 @@ export const BOOT_COPY = {
   'offers.tabDeals': 'Săn mã',
   'offers.tabWallet': 'Mã của tôi',
   'offers.tabRewards': 'Đổi quà',
-  'combo.add': 'Thêm cả combo',
   'combo.pdpTitle': 'Combo ưu đãi',
   'combo.homeTitle': 'Combo tiết kiệm',
   'addon.title': 'Mua kèm giá tốt',
