@@ -1067,6 +1067,35 @@ describe('SubscriptionsService.skipCycle', () => {
     const { svc, update } = makeSkip({ id: 's1', userId: 'u1', status: 'ACTIVE', intervalWeeks: 4, retryCount: 2, nextRunAt: SHOWN });
     await svc.skipCycle('u1', 's1', SHOWN.toISOString());
     expect(update.mock.calls[0][0].data.retryCount).toBe(0);
+    // Gói hàng Tubu: vẫn cộng nhịp từ nextRunAt đang có.
+    expect((update.mock.calls[0][0].data.nextRunAt as Date).getTime()).toBe(SHOWN.getTime() + 4 * 7 * 864e5);
+  });
+
+  describe('gói chương trình đang thử lại', () => {
+    beforeEach(() => {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'queueMicrotask'] });
+    });
+    afterEach(() => jest.useRealTimers());
+
+    it('hẹn 20/12, đang thử lại (nextRunAt 21/12, retryCount 1) → kỳ sau = 20/12 + nhịp, giữ thứ giao, retryCount 0', async () => {
+      jest.setSystemTime(new Date('2026-12-20T10:00:00+07:00'));
+      const retrying = new Date('2026-12-21T00:00:00+07:00');
+      const { svc, update } = makeSkip({ id: 's1', userId: 'u1', status: 'ACTIVE', program: 'food', intervalWeeks: 1, retryCount: 1, nextRunAt: retrying });
+      await svc.skipCycle('u1', 's1', retrying.toISOString());
+      const { data } = update.mock.calls[0][0];
+      expect((data.nextRunAt as Date).toISOString()).toBe(new Date('2026-12-27T00:00:00+07:00').toISOString());
+      expect(data.retryCount).toBe(0);
+    });
+
+    it('ngày hẹn + nhịp đã qua → sàn 0h ngày mai giờ VN', async () => {
+      jest.setSystemTime(new Date('2026-12-17T10:00:00+07:00'));
+      const retrying = new Date('2026-12-18T00:00:00+07:00');
+      const { svc, update } = makeSkip({ id: 's1', userId: 'u1', status: 'ACTIVE', program: 'food', intervalWeeks: 1, retryCount: 8, nextRunAt: retrying });
+      await svc.skipCycle('u1', 's1', retrying.toISOString());
+      const { data } = update.mock.calls[0][0];
+      expect((data.nextRunAt as Date).toISOString()).toBe(new Date('2026-12-18T00:00:00+07:00').toISOString());
+      expect(data.retryCount).toBe(0);
+    });
   });
 
   it('không tìm thấy lịch → NotFound', async () => {

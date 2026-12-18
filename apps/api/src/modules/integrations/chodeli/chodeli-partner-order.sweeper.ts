@@ -62,7 +62,8 @@ const sendable = (sku: string): boolean => isChodeliSku(sku) && !isChodeliMuaHoS
  * (2) ghi bền ý định huỷ và xếp job huỷ cho đơn đã thử gửi (CONFIRMED hoặc chưa rõ) rồi bị huỷ, và báo KAM huỷ phần Mua hộ đã được báo đặt tay;
  * ERP không có lệnh huỷ qua API nên job huỷ báo Admin từ chối nháp trên ERP (một lần), trạng thái đọc từ bảng `partner_order_pushes`, không từ job Redis;
  * (3) xếp lại job lỗi tạm đã hết lượt, cách nhau 15 phút, tới trước giờ chốt ngày giao; (4) báo Admin đơn chưa đẩy được sau 30 phút. Không đụng các điểm tạo đơn:
- * job idempotent theo mã đơn nên quét lặp không gửi lặp. Cờ tắt thì thoát ngay, không đọc DB.
+ * job idempotent theo mã đơn nên quét lặp không gửi lặp. Cầu không chạy (cờ tắt hay cấu hình hỏng) thì chỉ chạy lượt báo Mua hộ (`muaHoOnlyPass`):
+ * không xếp job, không ghi `partner_order_pushes`, không gọi ERP.
  */
 @Injectable()
 export class ChodeliPartnerOrderSweeper {
@@ -80,6 +81,7 @@ export class ChodeliPartnerOrderSweeper {
 
   private running = false;
   private configProblem: string | null = null;
+  private muaHoBlindWarned = false;
 
   /** Cờ bật mà cấu hình hỏng: ghi log lỗi một lần mỗi khi lý do đổi, không mỗi phút. */
   private noteConfig(problem: string | null): void {
@@ -92,11 +94,7 @@ export class ChodeliPartnerOrderSweeper {
   @TrackCron({ alertAfter: 5 })
   async sweep(now: Date = new Date()): Promise<number> {
     const env = this.readEnv();
-    if (!env.active) {
-      this.noteConfig(chodeliPartnerOrderEnvProblem(env));
-      markCronSkipped('NOT_CONFIGURED');
-      return 0;
-    }
+    if (!env.active) this.noteConfig(chodeliPartnerOrderEnvProblem(env));
     // Một lượt quét có thể quá 60 giây khi ERP chậm: không chạy chồng (chồng sẽ báo Admin hai lần).
     if (this.running) {
       markCronSkipped('LOCKED');
@@ -104,9 +102,81 @@ export class ChodeliPartnerOrderSweeper {
     }
     this.running = true;
     try {
-      return await this.sweepOnce(now);
+      if (env.active) return await this.sweepOnce(now);
+      markCronSkipped('NOT_CONFIGURED');
+      await this.muaHoOnlyPass(now);
+      return 0;
     } finally {
       this.running = false;
+    }
+  }
+
+  /**
+   * Cầu không chạy thì không job nào được xếp, nên tin báo KAM đặt tay Mua hộ ở bước gửi không bao giờ tới: lượt này báo thẳng qua bộ báo (tin một lần
+   * mỗi đơn), cùng cửa sổ và cùng cách chọn đơn với pushPass/cancelPass. Không xếp job, không ghi `partner_order_pushes`.
+   */
+  private async muaHoOnlyPass(now: Date): Promise<void> {
+    const storefrontId = await readChodeliStorefrontId(this.prisma);
+    if (!storefrontId) {
+      if (!this.muaHoBlindWarned)
+        this.logger.warn(
+          'Chợ Deli: cầu đẩy đơn không chạy và chưa đặt food.chodeli_storefront_id: đơn có hàng Mua hộ không được báo KAM đặt tay.',
+        );
+      this.muaHoBlindWarned = true;
+      return;
+    }
+    this.muaHoBlindWarned = false;
+    for (const [name, step] of [
+      ['muaho', () => this.muaHoManualPass(storefrontId, now)],
+      ['muaho-cancel', () => this.muaHoCancelPass(storefrontId, now)],
+    ] as const) {
+      try {
+        await step();
+      } catch (err) {
+        this.logger.error(`Chợ Deli bước quét ${name} lỗi: ${safeErrorText(err)}`);
+      }
+    }
+  }
+
+  private async muaHoManualPass(storefrontId: string, now: Date): Promise<void> {
+    const orders = await this.ordersIn(
+      storefrontId,
+      CHODELI_PARTNER_ORDER_STATUSES,
+      new Date(now.getTime() - CHODELI_PARTNER_ORDER_LOOKBACK_MS),
+    );
+    for (const o of orders) {
+      const muaHo = o.skus.filter(isChodeliMuaHoSku);
+      if (muaHo.length === 0) continue;
+      try {
+        await this.alerts.alert(o.code, 'muaho_manual', muaHoDetail(muaHo.map((sku) => ({ sku }))));
+      } catch (err) {
+        this.logger.error(`Chợ Deli ${o.code}: không báo được đặt tay Mua hộ (${safeErrorText(err)}).`);
+      }
+    }
+  }
+
+  private async muaHoCancelPass(storefrontId: string, now: Date): Promise<void> {
+    const orders = await this.ordersIn(
+      storefrontId,
+      ['CANCELLED'],
+      new Date(now.getTime() - CHODELI_PARTNER_ORDER_CANCEL_LOOKBACK_MS),
+    );
+    for (const o of orders) await this.alertMuaHoCancel(o);
+  }
+
+  /** KAM đã được báo đặt tay phần Mua hộ: báo huỷ một lần (tin một lần, không lặp mỗi phút), kể cả khi ERP chưa từng nhận đơn. */
+  private async alertMuaHoCancel(o: SweptOrder): Promise<void> {
+    const muaHo = o.skus.filter(isChodeliMuaHoSku);
+    if (muaHo.length === 0) return;
+    try {
+      if (await this.alerts.alerted(o.code, 'muaho_manual'))
+        await this.alerts.alert(
+          o.code,
+          'muaho_cancel',
+          muaHoDetail(muaHo.map((sku) => ({ sku }))),
+        );
+    } catch (err) {
+      this.logger.error(`Chợ Deli ${o.code}: không báo được huỷ Mua hộ (${safeErrorText(err)}).`);
     }
   }
 
@@ -269,19 +339,7 @@ export class ChodeliPartnerOrderSweeper {
     const rows = await this.rowsOf(orders.map((o) => o.code));
     for (const o of orders) {
       const row = rows.get(o.code);
-      // KAM đã được báo đặt tay phần Mua hộ: báo huỷ một lần (tin một lần, không lặp mỗi phút), kể cả khi ERP chưa từng nhận đơn.
-      const muaHo = o.skus.filter(isChodeliMuaHoSku);
-      if (muaHo.length > 0)
-        try {
-          if (await this.alerts.alerted(o.code, 'muaho_manual'))
-            await this.alerts.alert(
-              o.code,
-              'muaho_cancel',
-              muaHoDetail(muaHo.map((sku) => ({ sku }))),
-            );
-        } catch (err) {
-          this.logger.error(`Chợ Deli ${o.code}: không báo được huỷ Mua hộ (${safeErrorText(err)}).`);
-        }
+      await this.alertMuaHoCancel(o);
       // manual/rejected: Admin đã được báo phải từ chối nháp trên ERP (ERP không có lệnh huỷ qua API); không báo lại mỗi phút.
       // Kiểm tay chỉ dừng lệnh huỷ khi Admin bấm SAU khi đã có ý định huỷ (tức là kiểm chính lệnh huỷ hỏng). Kiểm tay lệnh tạo rồi khách mới huỷ thì ERP vẫn phải được báo.
       const cancelAcked = Boolean(

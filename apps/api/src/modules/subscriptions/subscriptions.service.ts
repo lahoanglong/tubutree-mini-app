@@ -1118,7 +1118,11 @@ export class SubscriptionsService {
       if (sub.boxId) throw new BadRequestException(BOXED_MESSAGE);
       if (sub.status !== 'ACTIVE') throw new BadRequestException('Chỉ bỏ qua kỳ khi lịch đang chạy.');
       if (expected && sub.nextRunAt.getTime() !== expected.getTime()) throw new ConflictException(SCHEDULE_CHANGED_MESSAGE);
-      return tx.subscription.update({ where: { id }, data: { nextRunAt: this.addWeeks(sub.nextRunAt, sub.intervalWeeks), retryCount: 0 } });
+      // Gói chương trình đang thử lại có nextRunAt đã dời khỏi ngày hẹn: cộng nhịp từ đó thì lệch thứ giao mọi kỳ sau, nên tính từ ngày hẹn như cron.
+      const nextRunAt = this.programOfRow(sub)
+        ? programNextRunAt(sub, new Date())
+        : this.addWeeks(sub.nextRunAt, sub.intervalWeeks);
+      return tx.subscription.update({ where: { id }, data: { nextRunAt, retryCount: 0 } });
     });
   }
 

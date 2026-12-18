@@ -139,8 +139,9 @@ export class ChodeliPartnerOrderSender {
       this.logger.warn(`Chợ Deli ${code}: không tìm thấy đơn.`);
       return 'not_found';
     }
-    // Mua hộ không đi qua route ERP (hợp đồng v2.0): báo admin để KAM đặt tay, kể cả khi đơn chỉ có Mua hộ và không có gì để gửi.
-    // Đứng trước chốt cờ cầu: món Mua hộ bán được khi cầu tắt thì KAM vẫn phải biết. Một lần mỗi đơn.
+    // Mua hộ không đi qua route ERP (hợp đồng v2.0): báo admin để KAM đặt tay, kể cả khi đơn chỉ có Mua hộ và không có gì để gửi. Một lần mỗi đơn.
+    // Đứng trước chốt cờ cầu cho job đã xếp lúc cầu còn chạy mà tới lượt khi cầu đã tắt. Cầu không chạy thì không có job mới: đơn mới do lượt
+    // báo Mua hộ của bộ quét (`muaHoOnlyPass`) báo.
     const muaHo = order.items.filter((i) => isChodeliMuaHoSku(i.sku));
     if (muaHo.length > 0 && order.status !== 'CANCELLED' && this.alerts)
       await this.alerts.alert(code, 'muaho_manual', muaHoDetail(muaHo));
@@ -383,6 +384,7 @@ export class ChodeliPartnerOrderSender {
         guestPhone: true,
         fulfiller: true,
         fulfillerStorefrontId: true,
+        source: true,
         user: { select: { fullName: true, phone: true } },
         items: {
           select: {

@@ -39,21 +39,70 @@ function setup(opts: { env?: Record<string, string>; push?: string[]; cancelled?
 }
 
 describe('ChodeliPartnerOrderSweeper', () => {
-  it('cờ tắt: không đọc DB, không xếp job', async () => {
-    const { prisma, queue, sweeper } = setup({ env: { ...ON, PARTNER_B2C_ORDER_WEBHOOK_ENABLED: 'false' } });
+  it('cờ tắt: không xếp job, không ghi partner_order_pushes, không gửi ERP', async () => {
+    const { prisma, queue, alerts, sweeper } = setup({ env: { ...ON, PARTNER_B2C_ORDER_WEBHOOK_ENABLED: 'false' } });
     expect(await sweeper.sweep(NOW)).toBe(0);
-    expect(prisma.systemConfig.findUnique).not.toHaveBeenCalled();
-    expect(prisma.order.findMany).not.toHaveBeenCalled();
     expect(queue.add).not.toHaveBeenCalled();
+    expect(prisma.partnerOrderPush.upsert).not.toHaveBeenCalled();
+    expect(prisma.partnerOrderPush.rows.size).toBe(0);
+    expect(alerts.alert).not.toHaveBeenCalled();
   });
 
-  it('cờ bật mà khoá có khoảng trắng thừa: không chạy, log lỗi nói rõ một lần (không mỗi phút), không in khoá', async () => {
+  describe('cầu không chạy: lượt riêng chỉ báo Mua hộ', () => {
+    const OFF = { ...ON, PARTNER_B2C_ORDER_WEBHOOK_ENABLED: 'false' };
+    const PADDED = { ...ON, PARTNER_B2C_ORDER_WEBHOOK_SECRET: ` ${ON.PARTNER_B2C_ORDER_WEBHOOK_SECRET}` };
+
+    it.each([
+      ['cờ tắt', OFF],
+      ['khoá có khoảng trắng thừa', PADDED],
+    ])('%s: đơn đã xác nhận có Mua hộ được báo KAM đặt tay; không xếp job, không ghi partner_order_pushes', async (_n, env) => {
+      const { prisma, queue, alerts, sweeper } = setup({ env, push: ['TB1', 'TB2'], skus: { TB1: 'CDL-MH-x' } });
+      expect(await sweeper.sweep(NOW)).toBe(0);
+      expect(alerts.alert).toHaveBeenCalledTimes(1);
+      expect(alerts.alert).toHaveBeenCalledWith('TB1', 'muaho_manual', '1 món (MH-x)');
+      expect(queue.add).not.toHaveBeenCalled();
+      expect(prisma.partnerOrderPush.upsert).not.toHaveBeenCalled();
+      expect(prisma.partnerOrderPush.rows.size).toBe(0);
+      const where = prisma.order.findMany.mock.calls[0]![0].where;
+      expect(where).toEqual({
+        fulfiller: 'MERCHANT',
+        fulfillerStorefrontId: SF,
+        status: { in: [...CHODELI_PARTNER_ORDER_STATUSES] },
+        createdAt: { gte: new Date(NOW.getTime() - CHODELI_PARTNER_ORDER_LOOKBACK_MS) },
+      });
+    });
+
+    it('đơn đã huỷ: không báo đặt tay; KAM đã được báo thì báo huỷ phần Mua hộ', async () => {
+      const { alerts, queue, sweeper } = setup({ env: OFF, push: [], cancelled: ['TB9', 'TB8'], skus: { TB9: 'CDL-MH-cm5x', TB8: 'CDL-MH-y' }, alerted: ['TB9:muaho_manual'] });
+      await sweeper.sweep(NOW);
+      expect(alerts.alert.mock.calls).toEqual([['TB9', 'muaho_cancel', '1 món (MH-cm5x)']]);
+      expect(queue.add).not.toHaveBeenCalled();
+    });
+
+    it('chưa đặt gian hàng Chợ Deli: không quét đơn, cảnh báo rõ một lần (không mỗi phút)', async () => {
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      try {
+        const { prisma, alerts, sweeper } = setup({ env: OFF, storefront: '', skus: { TB1: 'CDL-MH-x' } });
+        expect(await sweeper.sweep(NOW)).toBe(0);
+        expect(await sweeper.sweep(NOW)).toBe(0);
+        expect(prisma.order.findMany).not.toHaveBeenCalled();
+        expect(alerts.alert).not.toHaveBeenCalled();
+        const lines = warn.mock.calls.map((c) => String(c[0])).filter((l) => l.includes('food.chodeli_storefront_id'));
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toContain('Mua hộ');
+      } finally {
+        warn.mockRestore();
+      }
+    });
+  });
+
+  it('cờ bật mà khoá có khoảng trắng thừa: không xếp job, log lỗi nói rõ một lần (không mỗi phút), không in khoá', async () => {
     const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     try {
-      const { prisma, sweeper } = setup({ env: { ...ON, PARTNER_B2C_ORDER_WEBHOOK_SECRET: ` ${ON.PARTNER_B2C_ORDER_WEBHOOK_SECRET}` } });
+      const { queue, sweeper } = setup({ env: { ...ON, PARTNER_B2C_ORDER_WEBHOOK_SECRET: ` ${ON.PARTNER_B2C_ORDER_WEBHOOK_SECRET}` } });
       expect(await sweeper.sweep(NOW)).toBe(0);
       expect(await sweeper.sweep(NOW)).toBe(0);
-      expect(prisma.order.findMany).not.toHaveBeenCalled();
+      expect(queue.add).not.toHaveBeenCalled();
       const lines = error.mock.calls.map((c) => String(c[0]));
       expect(lines.filter((l) => l.includes('khoảng trắng thừa'))).toHaveLength(1);
       expect(lines.join('\n')).not.toContain(ON.PARTNER_B2C_ORDER_WEBHOOK_SECRET);

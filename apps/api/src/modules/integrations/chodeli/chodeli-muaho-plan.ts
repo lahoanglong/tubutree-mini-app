@@ -17,8 +17,9 @@ import { toVnd } from './chodeli-plan';
  *   thì tắt món (bán giá cũ thấp hơn là lỗ mỗi đơn).
  * - Chữ ERP lên thẳng trang khách nên qua bộ chặn tuyên bố (`claimsIn` strict): món mới vướng thì tạo ở trạng thái chờ duyệt, món đã có thì giữ chữ
  *   đang có và báo (`claimsBlocked`).
- * - "Hình minh hoạ": cờ tả ảnh đầu đang hiện, nên chỉ đổi theo ERP khi lượt này ghi ảnh ERP lên Tubu. Lượt không ghi ảnh (người đã sửa ảnh,
- *   ERP không gửi ảnh) thì cờ giữ nguyên; ảnh đầu sau khi ghi vẫn là ảnh đầu cũ thì không gỡ nhãn.
+ * - "Hình minh hoạ": cờ tả ảnh đầu đang hiện. ERP nói minh hoạ và ảnh đầu trên Tubu (sau lượt này) là ảnh ERP đầu thì bật, kể cả khi lượt này không
+ *   ghi ảnh. Chỉ gỡ khi lượt này ghi ảnh ERP lên Tubu và ảnh đầu đổi; lượt không ghi ảnh (người đã sửa ảnh, ERP không gửi ảnh) hay ảnh đầu vẫn là
+ *   ảnh đầu cũ thì không gỡ nhãn.
  * - Món biến mất khỏi danh mục thì tắt (có dấu giữ để tự bật lại khi quay về), có trần chống tắt hàng loạt khi ERP trả lệch.
  */
 
@@ -240,12 +241,16 @@ function planExisting(
       finalImages = images;
     } else edited.push('images');
   }
-  if (changes.images !== undefined) {
-    const illustrate = item.isIllustrativeImage === true;
-    if (illustrate && !mine.imageIllustrative) changes.illustrative = true;
-    else if (!illustrate && mine.imageIllustrative && finalImages[0] !== mine.images[0])
-      changes.illustrative = false;
-  }
+  const illustrate = item.isIllustrativeImage === true;
+  if (illustrate && !mine.imageIllustrative && images.length > 0 && finalImages[0] === images[0])
+    changes.illustrative = true;
+  else if (
+    changes.images !== undefined &&
+    !illustrate &&
+    mine.imageIllustrative &&
+    finalImages[0] !== mine.images[0]
+  )
+    changes.illustrative = false;
   const priceChanged = mine.basePrice !== price || mine.retailPrice !== price;
   if (priceChanged) changes.price = price;
   const variationName = `1 ${item.unit}`;

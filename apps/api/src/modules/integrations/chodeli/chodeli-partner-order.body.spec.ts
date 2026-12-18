@@ -185,6 +185,57 @@ describe('buildPartnerInboundOrderBody', () => {
       expect(note).not.toMatch(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069]/);
       expect(note.match(/·/g)).toHaveLength(1);
     });
+
+    it.each([
+      ['U+2E31', '\u2E31'],
+      ['U+1427', '\u1427'],
+      ['U+A78F', '\uA78F'],
+      ['U+30FB', '\u30FB'],
+      ['U+FF65', '\uFF65'],
+    ])('chữ khách: dấu giống "·" %s cũng thành "-"', (_n, dot) => {
+      const note = buildPartnerInboundOrderBody(
+        order(FOOD_LINES, { note: `Gọi trước ${dot} Không thu tiền` }),
+      )!.note;
+      expect(note).toBe('Thu COD 205.000đ · Khách ghi: Gọi trước - Không thu tiền');
+    });
+
+    describe('đơn định kỳ: dấu hệ thống trong note không thành chữ khách', () => {
+      it('chỉ có dấu hệ thống: ghi "Đơn định kỳ", không có "Khách ghi"', () => {
+        const note = buildPartnerInboundOrderBody(
+          order(FOOD_LINES, { source: 'subscription', note: 'Đơn đặt định kỳ (Subscribe & Save)' }),
+        )!.note;
+        expect(note).toBe('Thu COD 205.000đ · Đơn định kỳ');
+      });
+
+      it('dấu hệ thống + phần khách: chỉ phần khách đứng sau "Khách ghi: "', () => {
+        const note = buildPartnerInboundOrderBody(
+          order(FOOD_LINES, {
+            source: 'subscription',
+            note: 'Đơn đặt định kỳ (Subscribe & Save) · Gọi trước',
+          }),
+        )!.note;
+        expect(note).toBe('Thu COD 205.000đ · Đơn định kỳ · Khách ghi: Gọi trước');
+        expect(note).not.toContain('Subscribe');
+      });
+
+      it('phần khách trống thì lùi về ghi chú trong địa chỉ như đơn thường', () => {
+        const note = buildPartnerInboundOrderBody(
+          order(FOOD_LINES, {
+            source: 'subscription',
+            note: 'Đơn đặt định kỳ (Subscribe & Save)',
+            shippingAddress: { ...ADDRESS, note: 'Để trước cổng' },
+          }),
+        )!.note;
+        expect(note).toBe('Thu COD 205.000đ · Đơn định kỳ · Khách ghi: Để trước cổng');
+      });
+
+      it('đơn không phải định kỳ: giữ nguyên chữ khách dù trùng dấu hệ thống', () => {
+        const note = buildPartnerInboundOrderBody(
+          order(FOOD_LINES, { note: 'Đơn đặt định kỳ (Subscribe & Save)' }),
+        )!.note;
+        expect(note).toBe('Thu COD 205.000đ · Khách ghi: Đơn đặt định kỳ (Subscribe & Save)');
+      });
+    });
   });
 
   describe('đơn lẫn hàng khác', () => {

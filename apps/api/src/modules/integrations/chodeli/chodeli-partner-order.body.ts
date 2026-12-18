@@ -1,4 +1,5 @@
 import { CHODELI_SKU_PREFIX, isChodeliMuaHoSku, isChodeliSku } from '@tubutree/shared-types';
+import { subscriptionCustomerPart } from '../../subscriptions/subscription-note';
 
 /**
  * Thân lệnh tạo đơn gửi route có sẵn của ERP `POST /api/partner/orders/inbound` (hợp đồng /Users/longla/coding/waves/queue/hop-dong-tich-hop-17-12.md mục A, v2.0).
@@ -19,6 +20,8 @@ export interface PartnerOrderSource {
   /** Nơi giao cả đơn (`MERCHANT` + gian hàng Chợ Deli mới được đẩy, hợp đồng C.6); body không dùng. */
   fulfiller?: string;
   fulfillerStorefrontId?: string | null;
+  /** `subscription`: `note` mở đầu bằng dấu hệ thống của đơn định kỳ, chỉ phần sau dấu là chữ khách. */
+  source?: string | null;
   paymentMethod: string;
   paymentStatus: string;
   subtotal: number;
@@ -60,7 +63,7 @@ function str(v: unknown, max: number): string | null {
 
 const CONTROL_CHARS = /[\u0000-\u001F\u007F-\u009F\u2028\u2029]/g;
 const BIDI_AND_INVISIBLE = /[\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
-const SEPARATOR_LOOKALIKES = /[\u00B7\u0387\u2022\u2027\u2219\u22C5\u30FB\uFF65]/g;
+const SEPARATOR_LOOKALIKES = /[\u00B7\u0387\u1427\u2022\u2027\u2219\u22C5\u2E31\u30FB\uA78F\uFF65]/g;
 
 /**
  * Chữ khách tự gõ đi vào cùng ô `note` với câu thu tiền mà tài xế đọc: bỏ ký tự điều khiển (xuống dòng giả dòng mới) và ký tự đổi chiều chữ,
@@ -138,9 +141,13 @@ export function buildPartnerInboundOrderBody(
     muaHo > 0 && onlyChodeli && order.paymentStatus !== 'PAID' && order.paymentMethod === 'COD'
       ? Math.max(0, order.total - amount)
       : 0;
-  const said = customerText(order.note, NOTE_MAX) ?? customerText(addr.note, NOTE_MAX);
+  const subscription = order.source === 'subscription';
+  const said =
+    customerText(subscription ? subscriptionCustomerPart(order.note) : order.note, NOTE_MAX) ??
+    customerText(addr.note, NOTE_MAX);
   const note = [
     paymentNote(order, amount),
+    subscription ? 'Đơn định kỳ' : null,
     partial ? 'Đơn tách: chỉ gồm hàng Chợ Deli' : null,
     muaHo > 0
       ? `Mua hộ đặt riêng ${muaHo} món${muaHoDue > 0 ? `, thu COD phần này ${formatVnd(muaHoDue)}` : ''}`

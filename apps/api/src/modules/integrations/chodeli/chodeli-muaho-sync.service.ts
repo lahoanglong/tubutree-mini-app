@@ -92,11 +92,11 @@ export class ChodeliMuaHoSyncService {
       for (const key of [FOOD_SYNC_ENABLED_KEY, FOOD_MUAHO_ENABLED_KEY])
         if (!isOn(await this.config.get<unknown>(key, false)))
           throw new ChodeliSyncError('sync_disabled', `${key} đang tắt: --apply bị từ chối`);
-    // Tin báo KAM đặt tay Mua hộ đi qua bộ quét của cầu đẩy đơn, mà bộ quét chỉ chạy khi cầu bật: cầu tắt thì món bán ra không ai được báo.
+    // Cầu tắt thì bộ quét vẫn báo KAM món Mua hộ, nhưng hàng Chợ Deli thường của cùng đơn không sang ERP: chưa mở bán thêm món khi cầu chưa chạy.
     if (opts.apply && !this.bridgeActive())
       throw new ChodeliSyncError(
         'sync_disabled',
-        'cầu đẩy đơn ERP đang tắt hoặc thiếu cấu hình (PARTNER_B2C_ORDER_WEBHOOK_*): đơn Mua hộ sẽ không ai được báo để đặt tay, --apply bị từ chối',
+        'cầu đẩy đơn ERP đang tắt hoặc thiếu cấu hình (PARTNER_B2C_ORDER_WEBHOOK_*): chưa tạo hay cập nhật món Mua hộ khi cầu chưa chạy, --apply bị từ chối',
       );
     const sf = await this.prisma.storefront.findUnique({
       where: { id: storefrontId },
@@ -308,7 +308,7 @@ export class ChodeliMuaHoSyncService {
           if (c.illustrative !== undefined)
             productData.imageIllustrative = c.illustrative && imgs[0] === c.images[0];
         }
-      }
+      } else if (c.illustrative !== undefined) productData.imageIllustrative = c.illustrative;
       if (c.price !== undefined) {
         productData.basePrice = c.price;
         variationData.retailPrice = c.price;

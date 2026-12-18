@@ -141,7 +141,7 @@ describe('planMuaHoSync', () => {
     expect(plan.editedOnTubu).toEqual([{ sku: 'CDL-MH-X1', fields: ['name', 'images'] }]);
   });
 
-  describe('cờ Hình minh hoạ chỉ đổi khi lượt này ghi ảnh', () => {
+  describe('cờ Hình minh hoạ theo ảnh đầu: chỉ gỡ khi lượt này ghi ảnh', () => {
     it('ERP có ảnh thật mới nhưng Tubu giữ ảnh người sửa (ảnh minh hoạ cũ vẫn đứng đầu): không gỡ cờ', () => {
       const mine = existing('CDL-MH-X1', { images: [IMG], feed: { name: 'Bánh phở X1', description: 'Bánh phở tươi', images: [REAL] } });
       const plan = planMuaHoSync(
@@ -173,6 +173,44 @@ describe('planMuaHoSync', () => {
         opts,
       );
       expect(turnOn.update[0]!.changes).toMatchObject({ images: [REAL], illustrative: true });
+    });
+
+    it('ảnh ERP giữ nguyên mà ERP bật cờ minh hoạ: bật cờ dù lượt này không ghi ảnh', () => {
+      const plan = planMuaHoSync(
+        feed([item('X1', { name: 'Bánh phở X1' })]),
+        [existing('CDL-MH-X1', { imageIllustrative: false })],
+        opts,
+      );
+      expect(plan.update[0]!.changes.images).toBeUndefined();
+      expect(plan.update[0]!.changes.illustrative).toBe(true);
+    });
+
+    it('người sửa ảnh nhưng ảnh đầu vẫn là ảnh ERP đầu: ERP bật cờ thì bật', () => {
+      const mine = existing('CDL-MH-X1', {
+        imageIllustrative: false,
+        images: [IMG, 'https://cdn.tubu/them.jpg'],
+      });
+      const plan = planMuaHoSync(feed([item('X1', { name: 'Bánh phở X1' })]), [mine], opts);
+      expect(plan.update[0]!.changes.images).toBeUndefined();
+      expect(plan.update[0]!.changes.illustrative).toBe(true);
+    });
+
+    it('ảnh đầu là ảnh người tự thêm: ERP bật cờ cũng không bật', () => {
+      const mine = existing('CDL-MH-X1', {
+        imageIllustrative: false,
+        images: ['https://cdn.tubu/real.jpg', IMG],
+      });
+      const plan = planMuaHoSync(feed([item('X1', { name: 'Bánh phở X1' })]), [mine], opts);
+      expect(plan.update[0]?.changes.illustrative).toBeUndefined();
+    });
+
+    it('ảnh giữ nguyên mà ERP tắt cờ: không gỡ cờ khi lượt này không ghi ảnh', () => {
+      const plan = planMuaHoSync(
+        feed([item('X1', { name: 'Bánh phở X1', isIllustrativeImage: false })]),
+        [existing('CDL-MH-X1')],
+        opts,
+      );
+      expect(plan.update).toEqual([]);
     });
   });
 
@@ -393,7 +431,7 @@ describe('ChodeliMuaHoSyncService', () => {
     return { svc, tx, client };
   }
 
-  it('cầu đẩy đơn ERP tắt: --apply bị từ chối trước khi đọc ERP (đơn Mua hộ sẽ không ai được báo); dry-run vẫn chạy', async () => {
+  it('cầu đẩy đơn ERP tắt: --apply bị từ chối trước khi đọc ERP (chưa mở bán thêm món khi hàng thường chưa sang ERP); dry-run vẫn chạy', async () => {
     const off = make([item('X1')], { bridge: false });
     await expect(off.svc.run({ apply: true, branchCode: 'HCM' })).rejects.toMatchObject({
       code: 'sync_disabled',
@@ -428,5 +466,15 @@ describe('ChodeliMuaHoSyncService', () => {
     const data = (tx.product.updateMany.mock.calls[0] as unknown as [{ data: Record<string, unknown> }])[0].data;
     expect(data).not.toHaveProperty('images');
     expect(data).not.toHaveProperty('imageIllustrative');
+  });
+
+  it('ảnh giữ nguyên mà ERP bật cờ minh hoạ: ghi cờ, không ghi ảnh', async () => {
+    const { svc, tx } = make([item('X1', { name: 'Bánh phở X1' })], {
+      rows: [{ ...row('CDL-MH-X1'), imageIllustrative: false }],
+    });
+    await svc.run({ apply: true, branchCode: 'HCM' });
+    const data = (tx.product.updateMany.mock.calls[0] as unknown as [{ data: Record<string, unknown> }])[0].data;
+    expect(data).toMatchObject({ imageIllustrative: true });
+    expect(data).not.toHaveProperty('images');
   });
 });
