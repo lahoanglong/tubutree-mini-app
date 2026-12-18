@@ -131,6 +131,8 @@ function build(
     returnPackaging?: { forAddress: jest.Mock };
     /** Quà vòng quay đang nằm trong giỏ (EventWheelGiftService.pending). */
     eventGifts?: { pending: jest.Mock };
+    /** Cổng vào Giờ vàng (flash-admission.ts); không truyền thì không có cổng như trước. */
+    flashAdmission?: { admit: jest.Mock };
   } = {},
 ) {
   const total = opts.total ?? 100;
@@ -307,6 +309,7 @@ function build(
     opts.returnPackaging as never,
     undefined,
     opts.eventGifts as never,
+    opts.flashAdmission as never,
   );
   return { svc, prisma, updateMany, orderCreate, executeRaw, total, combo, cart, coupons, flashSale, pancake, gomdon, pricing, loyalty, analytics, affiliate, notifications, wasteHold, wasteRequests, giftAttach };
 }
@@ -1588,6 +1591,79 @@ describe('CheckoutService — flash-sale server-authoritative (Task 5)', () => {
     expect((err as BadRequestException).getResponse()).toMatchObject({ code: 'FLASH_LIMIT', limit: 5, message: expect.stringContaining('chỉ áp cho 5 sản phẩm') });
     expect(flashSale.overLimitError).toHaveBeenCalledWith(prisma, 'fi1');
     expect(orderCreate).not.toHaveBeenCalled();
+  });
+
+  describe('cổng vào Giờ vàng (flash-admission)', () => {
+    const tx = (prisma: unknown) => (prisma as { $transaction: jest.Mock }).$transaction;
+
+    it('cổng báo hết suất: PRICE_CHANGED như DB, KHÔNG mở giao dịch', async () => {
+      const flashAdmission = { admit: jest.fn().mockResolvedValue({ kind: 'sold_out', flashSaleItemId: 'fi1' }) };
+      const { svc, prisma, orderCreate } = build({ cartData: flashCart(flashLine('i1', 'fi1', 2)), stockCount: 1, flashAdmission });
+      await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never)).rejects.toThrow('PRICE_CHANGED');
+      expect(flashAdmission.admit).toHaveBeenCalledWith([{ flashSaleItemId: 'fi1', quantity: 2 }]);
+      expect(tx(prisma)).not.toHaveBeenCalled();
+      expect(orderCreate).not.toHaveBeenCalled();
+    });
+
+    it('cổng báo đông: 503 "thử lại" như thua tranh khoá, KHÔNG mở giao dịch', async () => {
+      const flashAdmission = { admit: jest.fn().mockResolvedValue({ kind: 'busy', flashSaleItemId: 'fi1' }) };
+      const { svc, prisma } = build({ cartData: flashCart(flashLine('i1', 'fi1')), stockCount: 1, flashAdmission });
+      await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never)).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(tx(prisma)).not.toHaveBeenCalled();
+    });
+
+    it('vào được và đặt xong: settle(placed = true)', async () => {
+      const settle = jest.fn().mockResolvedValue(undefined);
+      const flashAdmission = { admit: jest.fn().mockResolvedValue({ kind: 'admitted', settle }) };
+      const { svc } = build({ cartData: flashCart(flashLine('i1', 'fi1')), stockCount: 1, flashAdmission });
+      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never);
+      expect(settle).toHaveBeenCalledWith(true, []);
+    });
+
+    it('vào được nhưng DB báo hết suất: settle(false) kèm suất đó để cổng nạp lại vé từ DB', async () => {
+      const settle = jest.fn().mockResolvedValue(undefined);
+      const flashAdmission = { admit: jest.fn().mockResolvedValue({ kind: 'admitted', settle }) };
+      const flashSale = flashWith(jest.fn().mockResolvedValue(['SOLD_OUT']));
+      const { svc } = build({ cartData: flashCart(flashLine('i1', 'fi1')), stockCount: 1, flashSale, flashAdmission });
+      await expect(svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never)).rejects.toThrow('PRICE_CHANGED');
+      expect(settle).toHaveBeenCalledWith(false, ['fi1']);
+    });
+
+    it('giỏ không có dòng Giờ vàng: không xin cổng', async () => {
+      const flashAdmission = { admit: jest.fn() };
+      const { svc } = build({ stockCount: 1, flashAdmission });
+      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never);
+      expect(flashAdmission.admit).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('hạn giữ hàng ngắn của đơn Giờ vàng (paymentHoldUntil)', () => {
+    const cfgWith = (values: Record<string, unknown>) => ({ get: jest.fn(async (k: string, fb?: unknown) => (k in values ? values[k] : fb)) });
+
+    it('chuyển khoản + có suất Giờ vàng: giữ hàng 15 phút (mặc định)', async () => {
+      const before = Date.now();
+      const { svc, orderCreate } = build({ cartData: flashCart(flashLine('i1', 'fi1')), stockCount: 1, systemConfig: cfgWith({}) });
+      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'BANK_TRANSFER' } as never);
+      const data = orderCreate.mock.calls[0][0].data;
+      expect(data.status).toBe('PENDING_PAYMENT');
+      const hold = (data.paymentHoldUntil as Date).getTime();
+      expect(hold).toBeGreaterThanOrEqual(before + 15 * 60_000);
+      expect(hold).toBeLessThanOrEqual(Date.now() + 15 * 60_000);
+    });
+
+    it('COD (CONFIRMED ngay), giỏ không có suất, hay admin tắt (0): không đặt hạn giữ hàng', async () => {
+      const cod = build({ cartData: flashCart(flashLine('i1', 'fi1')), stockCount: 1, systemConfig: cfgWith({}) });
+      await cod.svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD' } as never);
+      expect(cod.orderCreate.mock.calls[0][0].data.paymentHoldUntil).toBeNull();
+
+      const plain = build({ stockCount: 1, systemConfig: cfgWith({}) });
+      await plain.svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'BANK_TRANSFER' } as never);
+      expect(plain.orderCreate.mock.calls[0][0].data.paymentHoldUntil).toBeNull();
+
+      const off = build({ cartData: flashCart(flashLine('i1', 'fi1')), stockCount: 1, systemConfig: cfgWith({ 'orders.flash_hold_minutes': 0 }) });
+      await off.svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'BANK_TRANSFER' } as never);
+      expect(off.orderCreate.mock.calls[0][0].data.paymentHoldUntil).toBeNull();
+    });
   });
 
   it('lỗi hạ tầng khác khi trừ suất → log rồi PRICE_CHANGED như trước', async () => {

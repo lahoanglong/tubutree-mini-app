@@ -1331,6 +1331,9 @@ model Order {
   /// Lúc hệ thống thử tự huỷ (hết hạn thanh toán) mà đơn đã bàn giao vận chuyển — D1 không cho huỷ nữa. Cron hết hạn bỏ qua
   /// đơn này (không thử lại, không nhắc lại mỗi lượt); người vận hành xử lý theo lời nhắc ở "Cần xử lý Pancake".
   autoCancelBlockedAt     DateTime?
+  /// Hạn giữ hàng ngắn của đơn trả trước có suất Giờ vàng (đặt lúc tạo đơn = giờ đặt + orders.flash_hold_minutes, cho mọi đơn cùng
+  /// lần đặt). Quá hạn mà còn PENDING_PAYMENT/UNPAID thì cron tự huỷ (trả tồn + suất). NULL = hạn thường (orders.pending_payment_ttl_hours).
+  paymentHoldUntil        DateTime?
   /// Số tiền chuyển khoản (cộng dồn) Pancake báo đã nhận khi đơn còn chưa đủ tiền — đơn bị huỷ thì hoàn đúng số này.
   pancakePaidReported     Int?
   /// Số tin MSS đã (hoặc có thể đã) nhắc khách chuyển khoản, đọc từ khối payment_rescue của webhook order-status (hợp đồng W4-02).

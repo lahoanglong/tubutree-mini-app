@@ -30,6 +30,8 @@ import { runExclusive } from '../../common/cron-leader/run-exclusive';
 export { PAYMENT_UNLINKED_HOLD_HOURS } from './pending-payment-hold';
 const BATCH_SIZE = 200;
 const LOCK_KEY = 'cron:orders.pending_payment_expiry';
+/** Khoá riêng cho lượt quét hạn giữ hàng Giờ vàng: chạy mỗi phút, không đợi lượt 10 phút (có thể dài khi nhắc nhiều đơn). */
+const FLASH_HOLD_LOCK_KEY = 'cron:orders.flash_hold_expiry';
 
 /** Nhắc chuyển khoản khi đơn còn chừng này giờ trước hạn tự huỷ (một lần mỗi đơn). */
 export const PAYMENT_REMINDER_LEAD_HOURS = 2;
@@ -58,6 +60,7 @@ export type ExpireResult = { skipped: 'RUNNING' | 'LOCKED' } | { scanned: number
 export class PendingPaymentExpiryCron {
   private readonly logger = new Logger(PendingPaymentExpiryCron.name);
   private running = false;
+  private flashRunning = false;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -79,6 +82,52 @@ export class PendingPaymentExpiryCron {
       if ('scanned' in res && res.reminded) this.logger.log(`Nhắc chuyển khoản trước hạn: ${res.reminded} đơn.`);
     } catch (err) {
       this.logger.error(`Cron huỷ đơn quá hạn thanh toán lỗi: ${safeErrorText(err)}`);
+    }
+  }
+
+  /**
+   * Đơn trả trước có suất Giờ vàng quá hạn giữ hàng (`paymentHoldUntil`, mặc định 15 phút sau khi đặt) mà chưa trả: huỷ qua đúng đường
+   * huỷ chuẩn như lượt 10 phút (trả tồn, suất Giờ vàng, mã giảm giá, điểm; báo khách ORDER_PAYMENT_EXPIRED). Chạy mỗi phút để suất trả về
+   * kịp bán trong khung Giờ vàng. Cùng điều kiện an toàn tiền: chỉ đơn UNPAID, bỏ đơn đã bàn giao vận chuyển và đơn có khoản chuyển
+   * khoản đang chờ gắn (paymentUnlinkedHoldOverWhere).
+   */
+  @Cron('30 * * * * *', { name: 'orders.flash-hold-expiry', timeZone: CRON_TZ })
+  @TrackCron({ alertAfter: 5 })
+  async handleFlashHoldCron(): Promise<void> {
+    try {
+      const res = await this.expireFlashHolds();
+      if ('scanned' in res && res.scanned > 0) {
+        this.logger.log(`Huỷ đơn Giờ vàng quá hạn giữ hàng: quét ${res.scanned}, huỷ ${res.cancelled}, lỗi ${res.failed}.`);
+      }
+    } catch (err) {
+      this.logger.error(`Cron huỷ đơn Giờ vàng quá hạn giữ hàng lỗi: ${safeErrorText(err)}`);
+    }
+  }
+
+  async expireFlashHolds(now: Date = new Date()): Promise<ExpireResult> {
+    if (this.flashRunning) { markCronSkipped('RUNNING'); return { skipped: 'RUNNING' }; }
+    this.flashRunning = true;
+    try {
+      const run = await runExclusive(this.prisma, FLASH_HOLD_LOCK_KEY, async () => {
+        const stale = await this.prisma.order.findMany({
+          where: {
+            status: 'PENDING_PAYMENT',
+            paymentStatus: 'UNPAID',
+            paymentMethod: { in: [...PREPAID_METHODS] },
+            autoCancelBlockedAt: null,
+            paymentHoldUntil: { lte: now },
+            AND: [paymentUnlinkedHoldOverWhere(now)],
+          },
+          select: { id: true, code: true, type: true, paymentMethod: true, _count: { select: { paymentAttempts: true } } },
+          orderBy: { paymentHoldUntil: 'asc' },
+          take: BATCH_SIZE,
+        });
+        return this.cancelRows(stale, () => 'Tự huỷ: quá hạn giữ hàng Giờ vàng chưa thanh toán');
+      });
+      if (!run.acquired) { markCronSkipped('LOCKED'); return { skipped: 'LOCKED' as const }; }
+      return run.value;
+    } finally {
+      this.flashRunning = false;
     }
   }
 
@@ -129,7 +178,14 @@ export class PendingPaymentExpiryCron {
       orderBy: { createdAt: 'asc' },
       take: BATCH_SIZE,
     });
+    return this.cancelRows(stale, (o) => `Tự huỷ: quá ${o.type === 'DEALER' ? dealerTtlHours : ttlHours} giờ chưa thanh toán`);
+  }
 
+  /** Huỷ từng đơn qua đường huỷ chuẩn (guard onlyIfUnpaid); lỗi một đơn không chặn các đơn sau. */
+  private async cancelRows(
+    stale: readonly { id: string; code: string; type: string; paymentMethod: string; _count?: { paymentAttempts: number } }[],
+    reasonOf: (o: { type: string }) => string,
+  ): Promise<{ scanned: number; cancelled: number; failed: number }> {
     let cancelled = 0;
     let failed = 0;
     for (const o of stale) {
@@ -140,7 +196,7 @@ export class PendingPaymentExpiryCron {
           o.id,
           'CANCELLED',
           pendingPaymentCancelOpts(
-            `Tự huỷ: quá ${o.type === 'DEALER' ? dealerTtlHours : ttlHours} giờ chưa thanh toán${
+            `${reasonOf(o)}${
               gatewayAttempted ? ` — đã mở lệnh ${o.paymentMethod}: đối chiếu ${o.paymentMethod}, đã trừ tiền thì hoàn thủ công` : ''
             }`,
           ),
@@ -184,6 +240,8 @@ export class PendingPaymentExpiryCron {
         autoCancelBlockedAt: null,
         paymentUnlinkedAt: null,
         guestTokenHash: null,
+        // Đơn Giờ vàng có hạn giữ ngắn riêng (lượt flash-hold huỷ trong vài chục phút): tin nhắc theo hạn 24 giờ sẽ ghi sai hạn.
+        paymentHoldUntil: null,
         OR: [{ pancakePaidReported: null }, { pancakePaidReported: 0 }],
         createdAt: { gt: expiredBefore, lte: remindFrom },
         // MSS đang giữ hoặc đã gửi tin đặt đơn như bạn bè: luồng nhắc của MSS lo phần nhắc, Tubu không gửi tin thứ hai cho cùng đơn.

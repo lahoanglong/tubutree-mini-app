@@ -98,6 +98,7 @@ export class MssPaymentRescueService {
         paymentMethod: true,
         createdAt: true,
         autoCancelBlockedAt: true,
+        paymentHoldUntil: true,
         paymentUnlinkedAt: true,
         pancakePaidReported: true,
       },

@@ -1,13 +1,18 @@
 import {
   DEALER_PENDING_PAYMENT_TTL_KEY,
   DEFAULT_DEALER_PENDING_PAYMENT_TTL_HOURS,
+  DEFAULT_FLASH_HOLD_MINUTES,
   DEFAULT_PENDING_PAYMENT_TTL_HOURS,
+  FLASH_HOLD_MINUTES_KEY,
+  MAX_FLASH_HOLD_MINUTES,
   MAX_TTL_HOURS,
+  MIN_FLASH_HOLD_MINUTES,
   MIN_TTL_HOURS,
   PENDING_PAYMENT_TTL_KEY,
   pendingPaymentDeadline,
   pendingPaymentDeadlines,
   readDealerPendingPaymentTtlHours,
+  readFlashHoldMinutes,
   readPendingPaymentTtlHours,
   type PaymentDeadlineFacts,
 } from './pending-payment-ttl';
@@ -72,6 +77,40 @@ describe('pendingPaymentDeadline', () => {
 
   it('autoCancelBlockedAt = null vẫn có hạn', async () => {
     expect(await pendingPaymentDeadline(facts({ autoCancelBlockedAt: null }), cfg({}))).toBe('2026-12-02T00:00:00.000Z');
+  });
+
+  it('đơn Giờ vàng: hạn là mốc SỚM hơn giữa hạn giữ hàng và hạn thường (đúng mốc cron flash-hold huỷ)', async () => {
+    expect(await pendingPaymentDeadline(facts({ paymentHoldUntil: new Date('2026-12-01T00:15:00.000Z') }), cfg({}))).toBe('2026-12-01T00:15:00.000Z');
+    expect(await pendingPaymentDeadline(facts({ paymentHoldUntil: '2026-12-01T00:15:00.000Z' }), cfg({}))).toBe('2026-12-01T00:15:00.000Z');
+    // Admin hạ hạn thường xuống dưới hạn giữ hàng: hạn thường thắng (cron 10 phút cũng huỷ theo mốc đó).
+    expect(await pendingPaymentDeadline(facts({ paymentHoldUntil: new Date('2026-12-01T05:00:00.000Z') }), cfg({ [PENDING_PAYMENT_TTL_KEY]: 1 }))).toBe('2026-12-01T01:00:00.000Z');
+    expect(await pendingPaymentDeadline(facts({ paymentHoldUntil: null }), cfg({}))).toBe('2026-12-02T00:00:00.000Z');
+  });
+
+  it('đơn Giờ vàng đã thôi tự huỷ (bàn giao) hay đã trả tiền thì không có hạn, dù còn paymentHoldUntil', async () => {
+    const hold = new Date('2026-12-01T00:15:00.000Z');
+    expect(await pendingPaymentDeadline(facts({ paymentHoldUntil: hold, autoCancelBlockedAt: new Date() }), cfg({}))).toBeNull();
+    expect(await pendingPaymentDeadline(facts({ paymentHoldUntil: hold, paymentStatus: 'PAID' }), cfg({}))).toBeNull();
+  });
+});
+
+describe('readFlashHoldMinutes: 0 = tắt, còn lại kẹp [5, 240] phút', () => {
+  it('hằng số và tên khoá ghim nguyên văn', () => {
+    expect([DEFAULT_FLASH_HOLD_MINUTES, MIN_FLASH_HOLD_MINUTES, MAX_FLASH_HOLD_MINUTES]).toEqual([15, 5, 240]);
+    expect(FLASH_HOLD_MINUTES_KEY).toBe('orders.flash_hold_minutes');
+  });
+  it('thiếu cấu hình hay đọc lỗi → 15; 0 → tắt', async () => {
+    expect(await readFlashHoldMinutes(undefined)).toBe(15);
+    expect(await readFlashHoldMinutes(cfg({}))).toBe(15);
+    expect(await readFlashHoldMinutes({ get: jest.fn().mockRejectedValue(new Error('db')) } as never)).toBe(15);
+    expect(await readFlashHoldMinutes(cfg({ [FLASH_HOLD_MINUTES_KEY]: 0 }))).toBe(0);
+  });
+  it('kẹp biên, làm tròn; sai kiểu → mặc định', async () => {
+    expect(await readFlashHoldMinutes(cfg({ [FLASH_HOLD_MINUTES_KEY]: 1 }))).toBe(5);
+    expect(await readFlashHoldMinutes(cfg({ [FLASH_HOLD_MINUTES_KEY]: -3 }))).toBe(5);
+    expect(await readFlashHoldMinutes(cfg({ [FLASH_HOLD_MINUTES_KEY]: 30.4 }))).toBe(30);
+    expect(await readFlashHoldMinutes(cfg({ [FLASH_HOLD_MINUTES_KEY]: 9999 }))).toBe(240);
+    for (const v of ['20', null, Number.NaN, true]) expect(await readFlashHoldMinutes(cfg({ [FLASH_HOLD_MINUTES_KEY]: v }))).toBe(15);
   });
 });
 

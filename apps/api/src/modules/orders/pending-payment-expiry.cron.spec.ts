@@ -203,6 +203,55 @@ describe('PendingPaymentExpiryCron (C-024)', () => {
   });
 });
 
+describe('PendingPaymentExpiryCron: hạn giữ hàng ngắn của đơn Giờ vàng (orders.flash-hold-expiry)', () => {
+  it('@Cron mỗi phút, theo giờ Việt Nam, tên khớp nhãn trang Sức khoẻ hệ thống', () => {
+    const meta = Reflect.getMetadata(SCHEDULE_CRON_OPTIONS, PendingPaymentExpiryCron.prototype.handleFlashHoldCron);
+    expect(meta).toMatchObject({ name: 'orders.flash-hold-expiry', timeZone: 'Asia/Ho_Chi_Minh' });
+  });
+
+  it('chỉ quét đơn trả trước UNPAID còn PENDING_PAYMENT đã quá paymentHoldUntil, bỏ đơn đã bàn giao, khoá lease riêng', async () => {
+    const { cron, prisma } = make();
+    await cron.expireFlashHolds(NOW);
+    expect(runExclusive).toHaveBeenCalledWith(expect.anything(), 'cron:orders.flash_hold_expiry', expect.any(Function));
+    const where = prisma.order.findMany.mock.calls[0][0].where;
+    expect(where).toMatchObject({ status: 'PENDING_PAYMENT', paymentStatus: 'UNPAID', autoCancelBlockedAt: null, paymentHoldUntil: { lte: NOW } });
+    expect(where.paymentMethod.in).not.toContain('COD');
+    // Khoản chuyển khoản đang chờ gắn vào đơn (paymentUnlinkedAt) chưa quá hạn chờ thì không huỷ: cùng luật an toàn tiền với lượt 10 phút.
+    expect(where.AND).toHaveLength(1);
+  });
+
+  it('huỷ qua đường huỷ chuẩn: onlyIfUnpaid + expectedStatus, lý do ghi rõ Giờ vàng', async () => {
+    const { cron, orderStatus } = make({ orders: [{ id: 'f1', code: 'TB1', type: 'RETAIL', paymentMethod: 'BANK_TRANSFER' }] });
+    const res = await cron.expireFlashHolds(NOW);
+    expect(res).toEqual({ scanned: 1, cancelled: 1, failed: 0 });
+    expect(orderStatus.setStatus).toHaveBeenCalledWith(
+      'f1',
+      'CANCELLED',
+      expect.objectContaining({ onlyIfUnpaid: true, expectedStatus: 'PENDING_PAYMENT', notifyEvent: 'ORDER_PAYMENT_EXPIRED', note: expect.stringContaining('Giờ vàng') }),
+    );
+  });
+
+  it('lỗi một đơn không chặn đơn sau; không giữ được lease thì bỏ lượt', async () => {
+    const { cron, orderStatus } = make({
+      orders: [
+        { id: 'a', code: 'A', type: 'RETAIL', paymentMethod: 'BANK_TRANSFER' },
+        { id: 'b', code: 'B', type: 'RETAIL', paymentMethod: 'ZALOPAY' },
+      ],
+    });
+    orderStatus.setStatus.mockRejectedValueOnce(new Error('boom'));
+    expect(await cron.expireFlashHolds(NOW)).toEqual({ scanned: 2, cancelled: 1, failed: 1 });
+    const locked = make({ locked: false });
+    expect(await locked.cron.expireFlashHolds(NOW)).toEqual({ skipped: 'LOCKED' });
+    expect(locked.prisma.order.findMany).not.toHaveBeenCalled();
+  });
+
+  it('handleFlashHoldCron nuốt lỗi (cron không được làm sập tiến trình)', async () => {
+    const { cron } = make();
+    (runExclusive as jest.Mock).mockRejectedValueOnce(new Error('pool exhausted'));
+    await expect(cron.handleFlashHoldCron()).resolves.toBeUndefined();
+  });
+});
+
 describe('PendingPaymentExpiryCron: nhắc chuyển khoản ~2 giờ trước hạn tự huỷ', () => {
   function makeWithNotify(opts: { due?: unknown[]; template?: boolean; ttl?: number; remindedKeys?: string[] } = {}) {
     (runExclusive as jest.Mock).mockImplementation(holdsLease(true));
