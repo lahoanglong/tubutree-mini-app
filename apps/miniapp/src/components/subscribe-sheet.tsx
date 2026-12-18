@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
 import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';
+import {
+  programCostText,
+  programCycleQuote,
+  programGroupNote,
+  selfServeCopy,
+  type ProgramShipping,
+} from '@tubutree/app-core/subscription-self-serve';
 import type { SubscribeProgram, SubscribeProgramOffer } from '@tubutree/app-core/api/subscriptions';
 import { useNavigate, useSnackbar } from 'zmp-ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -44,6 +51,8 @@ export function SubscribeSheet({
   quantity,
   initialWeeks = 4,
   offer,
+  unitPrice,
+  shipping,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -53,9 +62,16 @@ export function SubscribeSheet({
   initialWeeks?: number;
   /** Chương trình Đặt định kỳ của gian hàng đối tác (Thực phẩm, Hoa): nhịp, % và cách trả theo chương trình; không có = hàng Tubu. */
   offer?: (SubscribeProgramOffer & { program: SubscribeProgram }) | null;
+  /** Gói chương trình: giá một món (giá bán, không theo Giờ vàng, như đơn kỳ) và phí giao gian hàng để hiện tiền mỗi kỳ. */
+  unitPrice?: number;
+  shipping?: ProgramShipping | null;
 }) {
   const t = viSubscriptions;
   const L = offer ? t.partner : t;
+  const quote =
+    offer && unitPrice !== undefined
+      ? programCycleQuote({ unitPrice, quantity, pct: offer.pct, shipping })
+      : null;
   const { openSnackbar } = useSnackbar();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -170,7 +186,22 @@ export function SubscribeSheet({
       }
     >
       <SectionLabel>{t.intervalLabel}</SectionLabel>
-      <IntervalPicker value={chosenWeeks} onChange={setWeeks} disabled={busy} partnerWeeks={offer?.weeks} />
+      <IntervalPicker
+        value={chosenWeeks}
+        onChange={setWeeks}
+        disabled={busy}
+        partnerWeeks={offer?.weeks}
+      />
+      {offer && quote && (
+        <div style={{ marginTop: 4 }}>
+          <Text variant="body-sm" as="p" numeric style={{ fontWeight: 600 }}>
+            {selfServeCopy('programPerCycle', { cost: programCostText(quote.goods, quote.fee) })}
+          </Text>
+          <Text variant="caption" tone="tertiary" as="p">
+            {programGroupNote(offer.program)}
+          </Text>
+        </div>
+      )}
 
       <SectionLabel>{L.startLabel}</SectionLabel>
       <div role="group" aria-label={L.startLabel} style={{ display: 'flex', gap: 8, padding: '4px 0' }}>

@@ -119,6 +119,27 @@ describe('SubscriptionsPanel: gói đối tác', () => {
     expect(screen.queryByText(/Mỗi 1 tuần/)).toBeNull();
   });
 
+  it('U1: API trả phí giao một đơn kỳ → thẻ nói tiền hàng + phí giao; phí 0 → miễn phí giao', async () => {
+    mocks.getSubscriptions.mockResolvedValue([
+      { ...FOOD, cycleShippingFee: 30000 },
+      { ...FLOWER, cycleShippingFee: 0 },
+    ]);
+    renderPanel();
+    expect(await screen.findByText('Mỗi tuần · 76.000đ + 30.000đ phí giao')).toBeInTheDocument();
+    expect(screen.getByText('2 tuần/lần · 73.600đ, miễn phí giao')).toBeInTheDocument();
+  });
+
+  it('U7: gói chương trình tạm dừng vì món rời chương trình → câu riêng, không nói "không có giảm giá định kỳ"', async () => {
+    mocks.getSubscriptions.mockResolvedValue([
+      { ...FOOD, status: 'PAUSED', pausedReason: 'partner_goods' },
+    ]);
+    renderPanel();
+    expect(
+      await screen.findByText('Sản phẩm không còn trong chương trình định kỳ'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/không có giảm giá định kỳ/)).toBeNull();
+  });
+
   it('gói Hoa: dòng giao kèm khung giờ', async () => {
     mocks.getSubscriptions.mockResolvedValue([FLOWER]);
     renderPanel();

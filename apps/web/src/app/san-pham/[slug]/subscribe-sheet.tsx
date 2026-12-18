@@ -27,7 +27,20 @@ import { ui } from '@/lib/guest-ui';
 import { usePublicConfig } from '@/lib/use-public-config';
 import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
-import { addressText, formatVnDate, isStartDateAllowed, startDateRange, subscriptionWalletBlockedReason } from '@/lib/subscription-options';
+import {
+  programCostText,
+  programCycleQuote,
+  programGroupNote,
+  selfServeCopy,
+  type ProgramShipping,
+} from '@tubutree/app-core/subscription-self-serve';
+import {
+  addressText,
+  formatVnDate,
+  isStartDateAllowed,
+  startDateRange,
+  subscriptionWalletBlockedReason,
+} from '@/lib/subscription-options';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
 import { useRovingGroup } from '@/lib/use-roving-group';
 
@@ -89,6 +102,8 @@ export function SubscribeSheet({
   quantity,
   initialWeeks,
   offer,
+  unitPrice,
+  shipping,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -99,7 +114,14 @@ export function SubscribeSheet({
   initialWeeks?: number;
   /** Gói chương trình đối tác: nhịp, % và loại (hoa có thêm khung giờ, lời chúc) lấy từ đây; thiếu thì hàng Tubu như trước. */
   offer?: SubscribeProgramOffer | null;
+  /** Gói chương trình: giá một món (giá bán, không theo Giờ vàng, như đơn kỳ) và phí giao gian hàng để hiện tiền mỗi kỳ. */
+  unitPrice?: number;
+  shipping?: ProgramShipping | null;
 }) {
+  const quote =
+    offer && unitPrice !== undefined
+      ? programCycleQuote({ unitPrice, quantity, pct: offer.pct, shipping })
+      : null;
   const router = useRouter();
   const qc = useQueryClient();
   const payGroup = useRovingGroup();
@@ -257,6 +279,19 @@ export function SubscribeSheet({
           </Chip>
         ))}
       </div>
+      {offer && quote && (
+        <div className="mt-1">
+          <p
+            data-testid="subscribe-program-cost"
+            className="text-sm font-semibold tabular-nums text-[color:var(--color-text-primary)]"
+          >
+            {selfServeCopy('programPerCycle', { cost: programCostText(quote.goods, quote.fee) })}
+          </p>
+          <p className="text-xs text-[color:var(--color-text-secondary)]">
+            {programGroupNote(offer.program)}
+          </p>
+        </div>
+      )}
 
       {offer ? (
         <div className="mt-4">

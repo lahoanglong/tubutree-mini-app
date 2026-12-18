@@ -12,7 +12,15 @@ import {
   skipSubscriptionCycle,
   type SubscriptionDTO,
 } from '../services/subscriptions-api';
-import { canActOnCycle, nextTierText, runNowConfirmBody, runNowDoneText, selfServeCopy, skipDoneText } from '@tubutree/app-core/subscription-self-serve';
+import {
+  canActOnCycle,
+  nextTierText,
+  programCostText,
+  runNowConfirmBody,
+  runNowDoneText,
+  selfServeCopy,
+  skipDoneText,
+} from '@tubutree/app-core/subscription-self-serve';
 import { subscriptionCycleView } from '../utils/subscription-price';
 import { subscriptionPauseView, SUBSCRIPTION_PAUSED_GENERIC } from '@tubutree/app-core/subscription-pause-copy';
 import { getAddresses } from '../services/shop-api';
@@ -329,7 +337,12 @@ function SubscriptionCard({
 }) {
   const cycle = subscriptionCycleView(s);
   // Gói không chạy nói rõ vì sao và cách chạy lại; không biết lý do (gói dừng từ trước, API cũ) thì chỉ dòng chung.
-  const pause = s.status === 'ACTIVE' ? null : subscriptionPauseView(s.pausedReason);
+  const pause = s.status === 'ACTIVE' ? null : subscriptionPauseView(s.pausedReason, s.program);
+  // Gói chương trình: mỗi đơn kỳ tính phí giao của gian hàng, nên thẻ nói cả phí; API cũ chưa trả phí thì chỉ tiền hàng như trước.
+  const programCost =
+    typeof s.cycleShippingFee === 'number'
+      ? programCostText(cycle.goods, s.cycleShippingFee)
+      : formatVnd(cycle.goods);
   return (
     <Card padding={12}>
       <div style={{ display: 'flex', gap: 12 }}>
@@ -342,7 +355,9 @@ function SubscriptionCard({
             {joinDetailParts([variationLabel(s.variationName), `SL ${s.quantity}`])}
           </Text>
           <Text variant="caption" tone="brand" as="div" numeric style={{ fontWeight: 600 }}>
-            {s.program ? `${subscriptionIntervalLabel(s.intervalWeeks)} · ${formatVnd(cycle.goods)}` : viSubscriptions.perCycle(s.intervalWeeks, formatVnd(cycle.goods))}
+            {s.program
+              ? `${subscriptionIntervalLabel(s.intervalWeeks)} · ${programCost}`
+              : viSubscriptions.perCycle(s.intervalWeeks, formatVnd(cycle.goods))}
           </Text>
           {cycle.discount > 0 && (
             <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>

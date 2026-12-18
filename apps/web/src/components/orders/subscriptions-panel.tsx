@@ -12,7 +12,15 @@ import {
   subscriptionIntervalLabel,
   type SubscriptionDTO,
 } from '@tubutree/app-core/api/subscriptions';
-import { canActOnCycle, nextTierText, runNowConfirmBody, runNowDoneText, selfServeCopy, skipDoneText } from '@tubutree/app-core/subscription-self-serve';
+import {
+  canActOnCycle,
+  nextTierText,
+  programCostText,
+  runNowConfirmBody,
+  runNowDoneText,
+  selfServeCopy,
+  skipDoneText,
+} from '@tubutree/app-core/subscription-self-serve';
 import { subscriptionsQuery } from '@tubutree/app-core/queries/subscriptions';
 import { subscriptionPauseView, SUBSCRIPTION_PAUSED_GENERIC } from '@tubutree/app-core/subscription-pause-copy';
 import { addressesQuery } from '@tubutree/app-core/queries/checkout';
@@ -400,7 +408,12 @@ function SubscriptionCard({
 }) {
   const cycle = subscriptionCycleView(s);
   // Gói không chạy nói rõ vì sao và cách chạy lại; không biết lý do (gói dừng từ trước, API cũ) thì chỉ dòng chung.
-  const pause = s.status === 'ACTIVE' ? null : subscriptionPauseView(s.pausedReason);
+  const pause = s.status === 'ACTIVE' ? null : subscriptionPauseView(s.pausedReason, s.program);
+  // Gói chương trình: mỗi đơn kỳ tính phí giao của gian hàng, nên thẻ nói cả phí; API cũ chưa trả phí thì chỉ tiền hàng như trước.
+  const cost =
+    s.program && typeof s.cycleShippingFee === 'number'
+      ? programCostText(cycle.goods, s.cycleShippingFee)
+      : formatVnd(cycle.goods);
   return (
     <li className={`p-3 ${ui.card} ${mini.card}`}>
       <div className="flex gap-3">
@@ -409,8 +422,10 @@ function SubscriptionCard({
         </div>
         <div className="min-w-0 flex-1">
           <div className="text-sm font-semibold text-stone-900">{s.productName}</div>
-          <div className="text-xs text-stone-600 tabular-nums">{joinDetailParts([variationLabel(s.variationName), `SL ${s.quantity}`])}</div>
-          <div className="text-xs font-semibold text-forest-700 tabular-nums">{`${s.program ? subscriptionIntervalLabel(s.intervalWeeks) : `Mỗi ${s.intervalWeeks} tuần`} · ${formatVnd(cycle.goods)}`}</div>
+          <div className="text-xs text-stone-600 tabular-nums">
+            {joinDetailParts([variationLabel(s.variationName), `SL ${s.quantity}`])}
+          </div>
+          <div className="text-xs font-semibold text-forest-700 tabular-nums">{`${s.program ? subscriptionIntervalLabel(s.intervalWeeks) : `Mỗi ${s.intervalWeeks} tuần`} · ${cost}`}</div>
           {cycle.discount > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
               <s className="text-xs text-stone-600 tabular-nums">{formatVnd(cycle.subtotal)}</s>

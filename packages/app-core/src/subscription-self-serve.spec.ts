@@ -6,6 +6,9 @@ import {
   dayKeyText,
   isRescheduleDateAllowed,
   nextTierText,
+  programCostText,
+  programCycleQuote,
+  programGroupNote,
   rescheduleOptions,
   rescheduleRange,
   runNowConfirmBody,
@@ -15,17 +18,83 @@ import {
   skipDoneText,
   type SubscriptionSelfServeCopyKey,
 } from './subscription-self-serve';
+import { FORBIDDEN_TERMS } from './shop-copy';
 
 /** 23h40 ngày 20/10/2026 giờ VN (16:40 UTC): ngày VN khác ngày UTC chỉ khi qua 17h UTC, chọn giờ sát nửa đêm VN để bắt lệch múi giờ. */
 const NOW = new Date('2026-10-20T16:40:00.000Z');
 
 describe('chữ tự phục vụ gói định kỳ', () => {
   it('trần độ dài sau khi điền giá trị xấu nhất', () => {
-    const vars = { date: '30/12/2026', code: 'TUBUSUB0123456789', n: 99, pct: 99, max: 90, name: 'x' };
+    const vars = {
+      date: '30/12/2026',
+      code: 'TUBUSUB0123456789',
+      n: 99,
+      pct: 99,
+      max: 90,
+      name: 'x',
+      goods: '9.999.999đ',
+      fee: '9.999.999đ',
+      cost: programCostText(9_999_999, 9_999_999),
+    };
     for (const key of Object.keys(SUBSCRIPTION_SELF_SERVE_COPY) as SubscriptionSelfServeCopyKey[]) {
       const max = SUBSCRIPTION_SELF_SERVE_MAX[key];
       if (max !== null) expect(selfServeCopy(key, vars).length, key).toBeLessThanOrEqual(max);
     }
+  });
+
+  it('không câu nào dính thuật ngữ cấm', () => {
+    for (const text of Object.values(SUBSCRIPTION_SELF_SERVE_COPY)) {
+      for (const t of FORBIDDEN_TERMS)
+        expect(text, `"${text}" → "${t.use}"`).not.toMatch(t.pattern);
+    }
+  });
+});
+
+describe('tiền một kỳ gói chương trình đối tác (U1)', () => {
+  const store = { shippingFee: 30_000, freeShipFrom: 300_000 };
+
+  it('cùng công thức đơn kỳ máy chủ: 35.000đ giảm 5% = 33.250đ, phí giao gian hàng', () => {
+    expect(
+      programCycleQuote({ unitPrice: 35_000, quantity: 1, pct: 0.05, shipping: store }),
+    ).toEqual({ goods: 33_250, fee: 30_000 });
+    expect(programCostText(33_250, 30_000)).toBe('33.250đ + 30.000đ phí giao');
+    expect(selfServeCopy('programPerCycle', { cost: programCostText(33_250, 30_000) })).toBe(
+      'Mỗi kỳ: 33.250đ + 30.000đ phí giao',
+    );
+  });
+
+  it('tiền hàng TRƯỚC giảm đạt ngưỡng thì miễn phí giao; gian hàng không có ngưỡng thì luôn tính phí', () => {
+    expect(
+      programCycleQuote({ unitPrice: 30_000, quantity: 10, pct: 0.05, shipping: store }),
+    ).toEqual({ goods: 285_000, fee: 0 });
+    expect(programCostText(285_000, 0)).toBe('285.000đ, miễn phí giao');
+    expect(
+      programCycleQuote({
+        unitPrice: 30_000,
+        quantity: 10,
+        pct: 0.05,
+        shipping: { shippingFee: 25_000, freeShipFrom: null },
+      })?.fee,
+    ).toBe(25_000);
+  });
+
+  it('thiếu phí giao (không phải hàng gian hàng tự giao) thì null, không đoán số', () => {
+    expect(
+      programCycleQuote({ unitPrice: 35_000, quantity: 1, pct: 0.05, shipping: null }),
+    ).toBeNull();
+    expect(
+      programCycleQuote({
+        unitPrice: 35_000,
+        quantity: 1,
+        pct: 0.05,
+        shipping: { shippingFee: null, freeShipFrom: null },
+      }),
+    ).toBeNull();
+  });
+
+  it('câu gộp đơn: hoa nói thêm khung giờ và lời chúc', () => {
+    expect(programGroupNote('food')).toContain('chỉ tính phí giao một lần');
+    expect(programGroupNote('flower')).toContain('khung giờ, lời chúc');
   });
 });
 

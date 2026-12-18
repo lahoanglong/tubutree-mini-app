@@ -53,13 +53,27 @@ const flower: SubscribeProgramOffer & { program: SubscribeProgram } = {
   weeks: [1, 2, 4],
 };
 
-function renderSheet(offer: (SubscribeProgramOffer & { program: SubscribeProgram }) | null) {
+function renderSheet(
+  offer: (SubscribeProgramOffer & { program: SubscribeProgram }) | null,
+  money?: {
+    unitPrice: number;
+    shipping: { shippingFee: number | null; freeShipFrom: number | null } | null;
+  },
+) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   render(
     <QueryClientProvider client={qc}>
-      <SubscribeSheet visible onClose={vi.fn()} variationId="v1" quantity={2} offer={offer} />
+      <SubscribeSheet
+        visible
+        onClose={vi.fn()}
+        variationId="v1"
+        quantity={2}
+        offer={offer}
+        unitPrice={money?.unitPrice}
+        shipping={money?.shipping}
+      />
     </QueryClientProvider>,
   );
 }
@@ -187,6 +201,30 @@ describe('SubscribeSheet: gói đối tác (Thực phẩm, Hoa)', () => {
         cardMessage: 'Chúc mẹ khoẻ',
       }),
     );
+  });
+
+  it('U1: gói chương trình hiện tiền hàng + phí giao mỗi kỳ theo phí gian hàng, kèm câu gộp đơn', async () => {
+    renderSheet(food, { unitPrice: 35000, shipping: { shippingFee: 30000, freeShipFrom: 300000 } });
+    await ready();
+    // 2 × 35.000đ = 70.000đ, giảm 5% = 66.500đ; chưa tới ngưỡng 300.000đ nên tính phí giao 30.000đ.
+    expect(screen.getByText('Mỗi kỳ: 66.500đ + 30.000đ phí giao')).toBeInTheDocument();
+    expect(screen.getByText(/gộp một đơn, chỉ tính phí giao một lần/)).toBeInTheDocument();
+  });
+
+  it('U1: tiền hàng trước giảm đạt ngưỡng của gian hàng → miễn phí giao; hoa nói thêm khung giờ, lời chúc', async () => {
+    renderSheet(flower, {
+      unitPrice: 150000,
+      shipping: { shippingFee: 30000, freeShipFrom: 300000 },
+    });
+    await ready();
+    expect(screen.getByText('Mỗi kỳ: 276.000đ, miễn phí giao')).toBeInTheDocument();
+    expect(screen.getByText(/khung giờ, lời chúc/)).toBeInTheDocument();
+  });
+
+  it('U1: thiếu phí giao gian hàng hay thiếu giá thì không hiện dòng tiền (không đoán số)', async () => {
+    renderSheet(food, { unitPrice: 35000, shipping: null });
+    await ready();
+    expect(screen.queryByText(/^Mỗi kỳ:/)).not.toBeInTheDocument();
   });
 
   it('hàng Tubu (không có offer): giữ nhịp 4/6/8/10, 3 cách trả, không khung giờ, body như cũ', async () => {

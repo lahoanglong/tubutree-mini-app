@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   fetchProduct: vi.fn(),
   programs: undefined as Record<string, { pct: number; weeks: number[] }> | undefined,
   sheetOffer: vi.fn(),
+  sheetMoney: vi.fn(),
 }));
 vi.mock('../utils/features', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -51,8 +52,9 @@ vi.mock('../hooks/use-public-config', () => ({
 vi.mock('../components/reviews-section', () => ({ ReviewsSection: () => null, Stars: () => null }));
 vi.mock('../components/wishlist-heart', () => ({ WishlistHeart: () => null }));
 vi.mock('../components/subscribe-sheet', () => ({
-  SubscribeSheet: (p: { offer?: unknown }) => {
+  SubscribeSheet: (p: { offer?: unknown; unitPrice?: number; shipping?: unknown }) => {
     mocks.sheetOffer(p.offer);
+    mocks.sheetMoney({ unitPrice: p.unitPrice, shipping: p.shipping });
     return null;
   },
 }));
@@ -136,6 +138,8 @@ describe('ProductDetailPage: Đặt định kỳ của gian hàng đối tác', 
       pct: 0.05,
       weeks: [1, 2, 4],
     });
+    // U1: tấm nhận giá món và phí giao của gian hàng để hiện tiền hàng + phí giao mỗi kỳ.
+    expect(mocks.sheetMoney).toHaveBeenLastCalledWith({ unitPrice: 75_000, shipping: MERCHANT });
   });
 
   it('hàng Hoa (subscribeProgram flower): chế độ Định kỳ 8% và tấm đặt biết đây là gói hoa', async () => {

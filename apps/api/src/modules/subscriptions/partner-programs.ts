@@ -147,6 +147,43 @@ export function deliveryOfRunAt(nextRunAt: Date): string {
   return addDaysKey(vnDateKey(nextRunAt), PROGRAM_LEAD_DAYS);
 }
 
+/**
+ * Ngày lên đơn ĐÃ HẸN (YYYY-MM-DD giờ VN) của kỳ đang chạy. Mỗi lượt thử lại dời `nextRunAt` sang hôm sau và giữ `retryCount` bằng số ngày đã dời
+ * (`retryOrSkipCycle`), nên lùi lại đúng chừng ấy ngày là ra ngày đã hẹn.
+ */
+export function programScheduledRunKey(row: { nextRunAt: Date; retryCount: number }): string {
+  return addDaysKey(vnDateKey(row.nextRunAt), -Math.max(0, row.retryCount));
+}
+
+/**
+ * Kỳ kế của gói chương trình lúc cron nhận kỳ: ngày đã hẹn + nhịp, sàn là 0h VN ngày mai. Tính từ ngày chạy thật thì một lần thử lại
+ * (gian hàng nghỉ một hôm, API sập lúc 03:00) dời thứ giao của mọi kỳ sau.
+ */
+export function programNextRunAt(
+  row: { nextRunAt: Date; retryCount: number; intervalWeeks: number },
+  claimBase: Date,
+): Date {
+  const next = new Date(
+    `${addDaysKey(programScheduledRunKey(row), 7 * row.intervalWeeks)}T00:00:00+07:00`,
+  );
+  const floor = new Date(`${addDaysKey(vnDateKey(claimBase), 1)}T00:00:00+07:00`);
+  return next < floor ? floor : next;
+}
+
+/**
+ * Phí giao một đơn kỳ của gói chương trình, như kiện đối tác ở checkout (shipmentTerms): phí gian hàng tự đặt (chưa đặt thì phí mặc định đối tác),
+ * miễn khi tiền hàng trước giảm đạt ngưỡng của gian hàng. Một nguồn cho đơn kỳ lẫn số thẻ gói hiện.
+ */
+export function programShippingFee(
+  store: { shippingFee: number | null; freeShipFrom: number | null },
+  defaultFee: number,
+  subtotal: number,
+): number {
+  return store.freeShipFrom != null && subtotal >= store.freeShipFrom
+    ? 0
+    : (store.shippingFee ?? defaultFee);
+}
+
 export function isFlowerSlot(v: unknown): v is (typeof FLOWER_DELIVERY_SLOTS)[number] {
   return typeof v === 'string' && (FLOWER_DELIVERY_SLOTS as readonly string[]).includes(v);
 }

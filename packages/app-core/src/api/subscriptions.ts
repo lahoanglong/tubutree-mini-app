@@ -40,6 +40,11 @@ export interface SubscriptionDTO {
   cycleSubtotal?: number;
   cycleDiscount?: number;
   cycleGoods?: number;
+  /**
+   * Gói chương trình: phí giao của một đơn kỳ chỉ có gói này (cùng hàm đơn kỳ dùng); đơn gom nhiều gói cùng gian hàng tính một lần. Null với hàng Tubu.
+   * Optional: API cũ chưa trả.
+   */
+  cycleShippingFee?: number | null;
   /** Cùng một giá trị trên mọi gói của khách; null khi đã ở bậc cao nhất hay không có gói đang chạy. Optional: API cũ chưa trả. */
   nextTier?: SubscriptionNextTier | null;
   /** 'food' (Chợ Deli) | 'flower' (La Vie Est Belle) = gói chương trình đối tác; null/thiếu = hàng Tubu. */

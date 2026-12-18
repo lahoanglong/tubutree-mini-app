@@ -25,6 +25,7 @@ export function PdpBuyModeStrip({
   refill,
   retailOnly,
   subscribeProgram,
+  programShipping,
   refillExtra,
   refillAsChip = false,
 }: {
@@ -39,6 +40,8 @@ export function PdpBuyModeStrip({
    * vẫn có nút "Định kỳ" với % của chương trình; đang tắt hay không có thì như trước (ẩn).
    */
   subscribeProgram?: SubscribeProgram | null;
+  /** Phí giao của gian hàng tự giao, để tấm Đặt định kỳ của gói chương trình hiện tiền hàng + phí giao mỗi kỳ. */
+  programShipping?: Parameters<typeof PdpSubscribeRow>[0]['programShipping'];
   /** Lối sang trang mọi gói Refill (thành phần máy chủ), ngay dưới dải khi có nút Túi Refill. */
   refillExtra?: ReactNode;
   /**
@@ -74,7 +77,15 @@ export function PdpBuyModeStrip({
     <>
       <PdpBuyModes modes={modes} mode={mode} onModeChange={setPicked}>
         {mode === 'refill' && refill && <PdpRefillOfferBlock view={refill} trackShown={false} />}
-        {mode === 'subscribe' && <PdpSubscribeRow slug={slug} variations={variations} initialConfig={initialConfig} subscribeProgram={retailOnly ? subscribeProgram : null} />}
+        {mode === 'subscribe' && (
+          <PdpSubscribeRow
+            slug={slug}
+            variations={variations}
+            initialConfig={initialConfig}
+            subscribeProgram={retailOnly ? subscribeProgram : null}
+            programShipping={programShipping}
+          />
+        )}
       </PdpBuyModes>
       {/* Ngoài phần theo chế độ: link nội bộ có sẵn trong HTML máy chủ dựng (dựng trang luôn là "Mua lẻ"), không đợi khách chọn Túi Refill. */}
       {(refillShown || chipShown) && refillExtra}

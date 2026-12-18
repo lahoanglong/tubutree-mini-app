@@ -827,6 +827,52 @@ describe('SubscribeSheet: gói chương trình đối tác (Thực phẩm, Hoa)'
     expect(unnamedControls(body())).toEqual([]);
   });
 
+  it('U1: có giá món và phí gian hàng thì hiện tiền hàng + phí giao mỗi kỳ và câu gộp đơn; thiếu phí thì không hiện số', async () => {
+    const r = render(
+      <SubscribeSheet
+        visible
+        onClose={onClose}
+        onNotice={onNotice}
+        variationId="v1"
+        quantity={2}
+        offer={FOOD}
+        unitPrice={35000}
+        shipping={{ shippingFee: 30000, freeShipFrom: 300000 }}
+      />,
+    );
+    mounted.push(r);
+    await flush();
+    expect(body().querySelector('[data-testid="subscribe-program-cost"]')?.textContent).toBe(
+      'Mỗi kỳ: 66.500đ + 30.000đ phí giao',
+    );
+    expect(body().textContent).toContain('chỉ tính phí giao một lần');
+    r.unmount();
+    mounted = mounted.filter((m) => m !== r);
+    const flower = render(
+      <SubscribeSheet
+        visible
+        onClose={onClose}
+        onNotice={onNotice}
+        variationId="v1"
+        quantity={2}
+        offer={FLOWER}
+        unitPrice={150000}
+        shipping={{ shippingFee: 30000, freeShipFrom: 300000 }}
+      />,
+    );
+    mounted.push(flower);
+    await flush();
+    expect(body().querySelector('[data-testid="subscribe-program-cost"]')?.textContent).toBe(
+      'Mỗi kỳ: 276.000đ, miễn phí giao',
+    );
+    expect(body().textContent).toContain('khung giờ, lời chúc');
+    flower.unmount();
+    mounted = mounted.filter((m) => m !== flower);
+    mountProgram(FOOD);
+    await flush();
+    expect(body().querySelector('[data-testid="subscribe-program-cost"]')).toBeNull();
+  });
+
   it('Thực phẩm: ô "Giao lần đầu" mặc định ngày sớm nhất (mai, trước giờ chốt), tối đa 60 ngày; cách trả chỉ COD và Ví', async () => {
     mountProgram(FOOD);
     await flush();

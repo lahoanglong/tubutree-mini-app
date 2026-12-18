@@ -27,10 +27,25 @@ const COPY: Record<SubscriptionPauseReason, SubscriptionPauseView> = {
   cod_limit: { title: 'Đơn kỳ vượt hạn mức thanh toán khi nhận hàng', hint: 'Bấm Sửa giảm số lượng hoặc đổi sang Ví/chuyển khoản, rồi bấm Tiếp tục.' },
 };
 
-const isKnown = (reason: string): reason is SubscriptionPauseReason => Object.prototype.hasOwnProperty.call(COPY, reason);
+/**
+ * Gói chương trình đối tác (Thực phẩm, Hoa) dừng cùng mã `partner_goods` khi món rời chương trình hoặc gian hàng thôi tự giao;
+ * câu chung ở trên ("không có giảm giá định kỳ") sai với gói đó vì chính chương trình là đặt định kỳ hàng đối tác.
+ */
+const PROGRAM_PARTNER_GOODS: SubscriptionPauseView = {
+  title: 'Sản phẩm không còn trong chương trình định kỳ',
+  hint: 'Gian hàng không còn giao sản phẩm này theo định kỳ. Bạn có thể huỷ gói rồi chọn món khác.',
+};
 
-/** Chữ cho gói PAUSED. `reason` null/undefined/lạ → dòng chung, không gợi ý. */
-export function subscriptionPauseView(reason: string | null | undefined): SubscriptionPauseView {
+const isKnown = (reason: string): reason is SubscriptionPauseReason =>
+  Object.prototype.hasOwnProperty.call(COPY, reason);
+
+/** Chữ cho gói PAUSED. `reason` null/undefined/lạ → dòng chung, không gợi ý. `program` = trường `program` của gói (null/thiếu = hàng Tubu). */
+export function subscriptionPauseView(
+  reason: string | null | undefined,
+  program?: string | null,
+): SubscriptionPauseView {
+  if (reason === 'partner_goods' && (program === 'food' || program === 'flower'))
+    return PROGRAM_PARTNER_GOODS;
   if (typeof reason === 'string' && isKnown(reason)) return COPY[reason];
   return { title: SUBSCRIPTION_PAUSED_GENERIC, hint: '' };
 }

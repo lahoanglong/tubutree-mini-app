@@ -14,6 +14,7 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { productTrustStrip, type ProductTrustStripView } from '@tubutree/app-core/commerce/product-trust-strip';
 import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';
 import { programOfferFor, type SubscribeProgram } from '@tubutree/app-core/api/subscriptions';
+import type { ProgramShipping } from '@tubutree/app-core/subscription-self-serve';
 import { createGroupBuy } from '@tubutree/app-core/api/groupbuy';
 import { affiliateMeQuery } from '@tubutree/app-core/queries/affiliate';
 import { couponsQuery } from '@tubutree/app-core/queries/loyalty';
@@ -360,6 +361,9 @@ export function PdpSold({ text, product, slot }: { text: string; product: { vari
 interface PdpVariation {
   id: string;
   stock: number;
+  /** Giá để tấm Đặt định kỳ của gói chương trình tính tiền mỗi kỳ (như đơn kỳ: giá bán, không theo Giờ vàng); thiếu thì tấm không hiện dòng tiền. */
+  retailPrice?: number;
+  salePrice?: number | null;
 }
 
 /**
@@ -414,12 +418,15 @@ export function PdpSubscribeRow({
   variations,
   initialConfig,
   subscribeProgram,
+  programShipping,
 }: {
   slug: string;
   variations: PdpVariation[];
   initialConfig?: PublicConfig;
   /** Chương trình Đặt định kỳ mà món thuộc (`subscribeProgram` của trang chi tiết); thiếu = hàng Tubu. */
   subscribeProgram?: SubscribeProgram | null;
+  /** Phí giao của gian hàng tự giao (`fulfiller` MERCHANT): tấm hiện tiền hàng + phí giao mỗi kỳ của gói chương trình. */
+  programShipping?: ProgramShipping | null;
 }) {
   const router = useRouter();
   const phase = useAuthPhase();
@@ -480,6 +487,12 @@ export function PdpSubscribeRow({
           variationId={selected.id}
           quantity={Math.min(quantity, qtyPickMax(stock))}
           offer={offer}
+          unitPrice={
+            selected.retailPrice === undefined
+              ? undefined
+              : (selected.salePrice ?? selected.retailPrice)
+          }
+          shipping={programShipping}
         />
       )}
     </div>

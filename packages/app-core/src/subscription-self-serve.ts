@@ -1,6 +1,11 @@
 import { floorMoneyByRate } from '@tubutree/shared-types';
 import { fillTemplate } from './copy-template';
-import { RESCHEDULE_MAX_DAYS_AHEAD, type SubscriptionDTO, type SubscriptionFirstOrder } from './api/subscriptions';
+import { vnd } from './commerce/money';
+import {
+  RESCHEDULE_MAX_DAYS_AHEAD,
+  type SubscriptionDTO,
+  type SubscriptionFirstOrder,
+} from './api/subscriptions';
 
 /**
  * Chữ của các thao tác tự phục vụ trên gói định kỳ (Mini App và web cùng dùng): bỏ qua kỳ này ngay trên thẻ, "Đặt kỳ này ngay",
@@ -22,6 +27,13 @@ export const SUBSCRIPTION_SELF_SERVE_COPY = {
   rescheduleHint: 'Chọn một ngày từ mai tới {max} ngày tới.',
   rescheduleNext: 'Kỳ tới giao ngày {date}',
   tierPill: 'Thêm {n} gói định kỳ để được giảm {pct}%',
+  programCost: '{goods} + {fee} phí giao',
+  programCostFreeShip: '{goods}, miễn phí giao',
+  programPerCycle: 'Mỗi kỳ: {cost}',
+  programGroupNote:
+    'Gói cùng gian hàng, địa chỉ, ngày giao và cách trả được gộp một đơn, chỉ tính phí giao một lần.',
+  programGroupNoteFlower:
+    'Gói hoa cùng ngày giao, khung giờ, lời chúc, địa chỉ và cách trả được gộp một đơn, chỉ tính phí giao một lần.',
 } as const;
 
 export type SubscriptionSelfServeCopyKey = keyof typeof SUBSCRIPTION_SELF_SERVE_COPY;
@@ -43,6 +55,11 @@ export const SUBSCRIPTION_SELF_SERVE_MAX: Record<SubscriptionSelfServeCopyKey, n
   rescheduleHint: 44,
   rescheduleNext: 32,
   tierPill: 44,
+  programCost: 36,
+  programCostFreeShip: 28,
+  programPerCycle: 44,
+  programGroupNote: 100,
+  programGroupNoteFlower: 110,
 };
 
 export function selfServeCopy(key: SubscriptionSelfServeCopyKey, vars: Record<string, string | number> = {}): string {
@@ -138,6 +155,51 @@ export function subscriptionCycleView(
   const goods = s.cycleGoods ?? Math.max(0, subtotal - discount);
   return { subtotal, discount, goods, savePct: Math.round(s.effectiveDiscountPct * 100) };
 }
+
+/** Phí giao gian hàng đối tác (trường `fulfiller` của trang chi tiết): phí đã gồm phí mặc định khi gian hàng chưa đặt; ngưỡng null = không miễn. */
+export interface ProgramShipping {
+  shippingFee: number | null;
+  freeShipFrom: number | null;
+}
+
+/**
+ * Tiền một kỳ của gói chương trình đối tác khi gói đứng riêng một đơn: cùng công thức đơn kỳ của máy chủ (giảm làm tròn xuống đồng,
+ * miễn phí giao khi tiền hàng TRƯỚC giảm đạt ngưỡng). Thiếu phí giao thì null: không đoán số.
+ */
+export function programCycleQuote(input: {
+  unitPrice: number;
+  quantity: number;
+  pct: number;
+  shipping: ProgramShipping | null | undefined;
+}): {
+  goods: number;
+  fee: number;
+} | null {
+  const { unitPrice, quantity, pct, shipping } = input;
+  if (
+    !shipping ||
+    typeof shipping.shippingFee !== 'number' ||
+    !(unitPrice >= 0) ||
+    !(quantity >= 1)
+  )
+    return null;
+  const subtotal = unitPrice * quantity;
+  const goods = Math.max(0, subtotal - floorMoneyByRate(subtotal, pct));
+  const fee =
+    shipping.freeShipFrom != null && subtotal >= shipping.freeShipFrom ? 0 : shipping.shippingFee;
+  return { goods, fee };
+}
+
+/** "33.250đ + 30.000đ phí giao" hoặc "350.000đ, miễn phí giao". */
+export function programCostText(goods: number, fee: number): string {
+  return fee > 0
+    ? selfServeCopy('programCost', { goods: vnd(goods), fee: vnd(fee) })
+    : selfServeCopy('programCostFreeShip', { goods: vnd(goods) });
+}
+
+/** Câu báo gộp đơn của gói chương trình: gói hoa gộp thêm điều kiện khung giờ và lời chúc (một đơn chỉ có một khung, một thiệp). */
+export const programGroupNote = (program: 'food' | 'flower'): string =>
+  selfServeCopy(program === 'flower' ? 'programGroupNoteFlower' : 'programGroupNote');
 
 /** Bỏ qua kỳ và "Đặt kỳ này ngay" chỉ cho gói đang chạy (API trả 400 với gói khác). */
 export const canActOnCycle = (sub: Pick<SubscriptionDTO, 'status'>): boolean => sub.status === 'ACTIVE';

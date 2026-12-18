@@ -355,6 +355,37 @@ describe('SubscriptionsPanel', () => {
     expect(cards[4]!.textContent).toContain('Bấm Tiếp tục khi muốn Tubu giao lại.');
   });
 
+  it('U1 + U7: gói chương trình nói tiền hàng + phí giao mỗi kỳ; dừng vì món rời chương trình thì câu riêng; gói Tubu như cũ', async () => {
+    const program = {
+      ...SUB,
+      intervalWeeks: 1,
+      effectiveDiscountPct: 0.05,
+      program: 'food',
+      nextDeliveryDate: '2026-10-16',
+    };
+    subs = [
+      { ...program, id: 'p1', cycleShippingFee: 30000 },
+      { ...program, id: 'p2', quantity: 10, cycleShippingFee: 0 },
+      {
+        ...program,
+        id: 'p3',
+        status: 'PAUSED',
+        pausedReason: 'partner_goods',
+        cycleShippingFee: 30000,
+      },
+      { ...SUB, id: 't1', status: 'PAUSED', pausedReason: 'partner_goods', cycleShippingFee: null },
+    ];
+    const c = await mount();
+    const cards = [...c.querySelectorAll('li')];
+    expect(cards[0]!.textContent).toContain('Mỗi tuần · 152.000đ + 30.000đ phí giao');
+    expect(cards[1]!.textContent).toContain('Mỗi tuần · 760.000đ, miễn phí giao');
+    expect(cards[2]!.textContent).toContain('Sản phẩm không còn trong chương trình định kỳ');
+    expect(cards[2]!.textContent).not.toContain('không có giảm giá định kỳ');
+    expect(cards[3]!.textContent).toContain('Mỗi 4 tuần · 137.600đ');
+    expect(cards[3]!.textContent).not.toContain('phí giao');
+    expect(cards[3]!.textContent).toContain('Sản phẩm không đặt định kỳ được nữa');
+  });
+
   it('W140: danh sách gói là lưới 1 cột ở điện thoại, 2 cột từ md để thẻ không dãn hết khung desktop', async () => {
     const c = await mount();
     const ul = c.querySelector('ul')!;

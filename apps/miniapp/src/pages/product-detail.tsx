@@ -1471,6 +1471,8 @@ export default function ProductDetailPage() {
           variationId={selected.id}
           quantity={quantity}
           offer={programOffer}
+          unitPrice={selected.salePrice ?? selected.retailPrice}
+          shipping={merchant}
         />
       )}
 

@@ -47,6 +47,28 @@ describe('subscriptionPauseView', () => {
     expect(subscriptionPauseView('inactive_product').hint).not.toContain('Tiếp tục');
     expect(subscriptionPauseView('partner_goods').hint).not.toContain('Tiếp tục');
   });
+
+  it.each([['food'], ['flower']])(
+    'gói chương trình %s dừng vì partner_goods: câu riêng, không nói "không có giảm giá định kỳ"',
+    (program) => {
+      const v = subscriptionPauseView('partner_goods', program);
+      expect(v.title).toBe('Sản phẩm không còn trong chương trình định kỳ');
+      expect(v.hint).not.toContain('giảm giá định kỳ');
+      expect(v.hint).not.toContain('Tiếp tục');
+      expect(v.title.length).toBeLessThanOrEqual(SUBSCRIPTION_PAUSE_MAX.title);
+      expect(v.hint.length).toBeLessThanOrEqual(SUBSCRIPTION_PAUSE_MAX.hint);
+      for (const text of [v.title, v.hint]) {
+        for (const t of FORBIDDEN_TERMS)
+          expect(text, `"${text}" dính thuật ngữ cấm → dùng "${t.use}"`).not.toMatch(t.pattern);
+      }
+      expect(subscriptionPauseView('partner_goods', null)).toEqual(
+        subscriptionPauseView('partner_goods'),
+      );
+      expect(subscriptionPauseView('invalid_address', program)).toEqual(
+        subscriptionPauseView('invalid_address'),
+      );
+    },
+  );
 });
 
 describe('subscriptionPauseAdminView', () => {

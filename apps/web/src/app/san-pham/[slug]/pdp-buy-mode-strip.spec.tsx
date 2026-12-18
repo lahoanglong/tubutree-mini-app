@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   getProductStock: vi.fn(),
   config: { subscribeDiscountPct: 0.12, isLoaded: true } as Record<string, unknown>,
   sheetOffer: null as unknown,
+  sheetMoney: null as unknown,
 }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => mocks.phase }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
@@ -20,8 +21,14 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
 vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => mocks.config }));
 vi.mock('@/lib/analytics', () => ({ trackWebEvent: vi.fn() }));
 vi.mock('./subscribe-sheet', () => ({
-  SubscribeSheet: (p: { visible: boolean; offer?: unknown }) => {
+  SubscribeSheet: (p: {
+    visible: boolean;
+    offer?: unknown;
+    unitPrice?: number;
+    shipping?: unknown;
+  }) => {
     mocks.sheetOffer = p.offer;
+    mocks.sheetMoney = { unitPrice: p.unitPrice, shipping: p.shipping };
     return p.visible ? <div data-testid="sub-sheet" /> : null;
   },
 }));
@@ -80,6 +87,24 @@ describe('PdpBuyModeStrip: hàng gian hàng đối tác', () => {
     await flush();
     expect(container.ownerDocument.querySelector('[data-testid="sub-sheet"]')).not.toBeNull();
     expect(mocks.sheetOffer).toEqual({ program: 'food', pct: 0.05, weeks: [1, 2, 4] });
+  });
+
+  it('U1: tấm nhận giá bán của phân loại đang chọn và phí giao gian hàng để hiện tiền hàng + phí giao mỗi kỳ', async () => {
+    mocks.config = { ...mocks.config, subscribePrograms: FOOD };
+    const shipping = { shippingFee: 30000, freeShipFrom: 300000 };
+    const { container } = mount({
+      subscribeProgram: 'food',
+      programShipping: shipping,
+      variations: [
+        { id: 'v1', stock: 0, retailPrice: 40000, salePrice: null },
+        { id: 'v2', stock: 4, retailPrice: 40000, salePrice: 35000 },
+      ],
+    });
+    await flush();
+    click(modeButton(container)!);
+    click(container.querySelector<HTMLButtonElement>('[data-testid="pdp-subscribe-open"]')!);
+    await flush();
+    expect(mocks.sheetMoney).toEqual({ unitPrice: 35000, shipping });
   });
 
   it('chương trình Hoa đang mở: nút nói % của Hoa, không lẫn % của Thực phẩm', async () => {

@@ -1,7 +1,7 @@
 import { safeErrorText } from '../../common/prisma-log-safe';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import type { Order, Prisma } from '@prisma/client';
+import type { Address, Order, Prisma } from '@prisma/client';
 import { floorMoneyByRateChecked } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SystemConfigService } from '../system-config/system-config.service';
@@ -27,8 +27,12 @@ import {
 } from '../orders/pending-payment-expiry.cron';
 import { CRON_TZ } from '../../common/cron-tz';
 import { generateUniqueOrderCode } from '../../common/order-code';
-import { formatVnDate, startOfVnDay, vnDateKey } from '../../common/vn-time';
-import { isPartnerOwnedVariation, partnerGoodsError, partnerGoodsMessage } from '../cart/partner-goods';
+import { formatVnDate, startOfVnDay, vnDateKey, vnDaysBetween } from '../../common/vn-time';
+import {
+  isPartnerOwnedVariation,
+  partnerGoodsError,
+  partnerGoodsMessage,
+} from '../cart/partner-goods';
 import { overStockText } from '../cart/cart.stock-message';
 import { TrackCron } from '../../common/cron-run/track-cron';
 import { publicImage } from '../../common/public-image';
@@ -65,7 +69,10 @@ import {
   programDeliveryDate,
   programFoodPayload,
   isSubscribeProgram,
+  programNextRunAt,
   programOfStorefrontSlug,
+  programScheduledRunKey,
+  programShippingFee,
   runAtOfDelivery,
   type ProgramSettings,
   type SubscribeProgram,
@@ -91,6 +98,12 @@ const PROGRAM_STORE_PAUSED_MESSAGE = 'Gian hàng đang tạm nghỉ, bạn đặ
 const PROGRAM_FLOWER_CLOSED_MESSAGE = 'Khu hoa chưa mở, chưa đặt hoa định kỳ được.';
 const PROGRAM_CLOSED_MESSAGE = 'Đặt định kỳ của gian hàng này đang tạm ngưng, bạn thử lại sau nhé.';
 const PROGRAM_ZONE_UPDATING_MESSAGE = 'Khu giao đang cập nhật, bạn thử lại sau nhé.';
+/**
+ * Gói chương trình mà món không còn thuộc chương trình (món sang gian hàng khác, gian hàng thôi tự giao). Gói này vốn được đặt định kỳ hợp lệ,
+ * nên không dùng câu "hàng gian hàng đối tác không đặt định kỳ được" của hàng đối tác ngoài chương trình.
+ */
+const programItemGoneMessage = (productName: string): string =>
+  `Sản phẩm "${productName}" không còn trong chương trình đặt định kỳ của gian hàng`;
 
 const intervalText = (weeks: number): string =>
   weeks === 1 ? 'mỗi tuần' : weeks === 4 ? 'mỗi tháng' : `${weeks} tuần một lần`;
@@ -163,10 +176,20 @@ interface UpdateSubInput {
 export class SubscriptionOutOfStockError extends Error {}
 /** Địa chỉ của gói đã mất/không còn thuộc khách lúc sinh đơn kỳ. */
 export class SubscriptionAddressError extends Error {}
-/** Sản phẩm của gói đã thành hàng của gian hàng đối tác: không có giảm giá định kỳ, gói tạm dừng. */
+/**
+ * Sản phẩm của gói đã thành hàng của gian hàng đối tác: không có giảm giá định kỳ, gói tạm dừng. `inProgram`: gói chương trình mà món đã rời
+ * chương trình; vẫn tạm dừng (mã `partner_goods`) nhưng câu báo nói đúng chuyện đó.
+ */
 export class SubscriptionPartnerGoodsError extends Error {
-  constructor(readonly productName: string) {
-    super(partnerGoodsMessage('SUBSCRIPTION', productName));
+  constructor(
+    readonly productName: string,
+    readonly inProgram = false,
+  ) {
+    super(
+      inProgram
+        ? programItemGoneMessage(productName)
+        : partnerGoodsMessage('SUBSCRIPTION', productName),
+    );
   }
 }
 /** Ví Tubu không đủ trả đơn kỳ: không sinh đơn nợ, gói tạm dừng. */
@@ -326,6 +349,58 @@ export interface PlacedCycleOrder {
   order: Order;
   userId: string;
 }
+
+/** Một kỳ cron đã nhận (đã dời `nextRunAt`) của một gói. */
+interface ClaimedCycle {
+  sub: {
+    id: string;
+    userId: string;
+    retryCount: number;
+    intervalWeeks: number;
+    /** Gói chương trình: ngày lên đơn đã hẹn của kỳ này (YYYY-MM-DD giờ VN), để lượt thử lại giữ đúng thứ giao. */
+    scheduledKey?: string;
+  };
+  /** `nextRunAt` lúc nhận kỳ: phần khoá idempotency của đơn kỳ. */
+  cycleAt: Date;
+  /** Kỳ kế bước nhận kỳ đã ghi. */
+  nextRunAt: Date;
+  /** Gói chương trình: khoá gom đơn lúc nhận kỳ (`programGroupKey`). */
+  groupKey?: string;
+}
+
+/**
+ * Các gói chương trình gom chung một đơn kỳ khi cùng khách, cùng chương trình (một chương trình một gian hàng), cùng địa chỉ, cùng cách trả và
+ * cùng khung giờ, lời chúc (đơn hoa chỉ có một thiệp). Cùng đến hạn trong một lượt cron nên cùng ngày giao.
+ */
+function programGroupKey(
+  r: Pick<
+    LockedSubRow,
+    'userId' | 'program' | 'addressId' | 'paymentMethod' | 'deliverySlot' | 'cardMessage'
+  >,
+): string {
+  return JSON.stringify([
+    r.userId,
+    r.program,
+    r.addressId,
+    r.paymentMethod,
+    r.deliverySlot ?? null,
+    r.cardMessage ?? null,
+  ]);
+}
+
+/** Lỗi chỉ của một gói trong đơn gom: gói đó ra khỏi đơn và chạy riêng như trước (tạm dừng, thử lại), các gói còn lại vẫn có đơn. */
+function isMemberCycleError(err: unknown): boolean {
+  return (
+    isProductDiscontinuedError(err) ||
+    err instanceof SubscriptionPartnerGoodsError ||
+    err instanceof SubscriptionOutOfStockError ||
+    err instanceof SubscriptionCycleHoldError ||
+    err instanceof SubscriptionAddressError
+  );
+}
+
+const cycleIdempotencyKey = (subId: string, cycleAt: Date): string =>
+  `subscription:${subId}:${cycleAt.toISOString()}`;
 
 /**
  * Subscribe & Save (Build Spec §6.14.4): đặt định kỳ 4/6/8/10 tuần.
@@ -491,8 +566,12 @@ export class SubscriptionsService {
     if (err instanceof SubscriptionWalletShortError) {
       return new BadRequestException(`Số dư Ví Tubu không đủ để thanh toán ${orderLabel}, hãy nạp thêm hoặc chọn cách trả khác.`);
     }
-    if (err instanceof SubscriptionAddressError) return new BadRequestException('Địa chỉ không hợp lệ.');
-    if (err instanceof SubscriptionPartnerGoodsError) return partnerGoodsError('SUBSCRIPTION', err.productName);
+    if (err instanceof SubscriptionAddressError)
+      return new BadRequestException('Địa chỉ không hợp lệ.');
+    if (err instanceof SubscriptionPartnerGoodsError)
+      return err.inProgram
+        ? new BadRequestException(`${err.message}.`)
+        : partnerGoodsError('SUBSCRIPTION', err.productName);
     if (err instanceof SubscriptionCycleHoldError) return new BadRequestException(err.message);
     if (err instanceof SubscriptionCodLimitError) {
       return new BadRequestException(
@@ -801,15 +880,28 @@ export class SubscriptionsService {
     const lastOrderIds = subs.flatMap((s) => (s.lastOrderId ? [s.lastOrderId] : []));
     // Bậc giảm chỉ tính gói hàng Tubu; gói chương trình đối tác giữ % đã chốt lúc đăng ký.
     const hasActive = subs.some((s) => s.status === 'ACTIVE' && !s.program);
-    const [variations, tier, lastOrders] = await Promise.all([
+    const hasProgram = subs.some((s) => isSubscribeProgram(s.program));
+    const [variations, tier, lastOrders, defaultShippingFee] = await Promise.all([
       this.prisma.variation.findMany({
         where: { id: { in: subs.map((s) => s.variationId) } },
-        include: { product: { select: { name: true, thumbnail: true, slug: true } } },
+        include: {
+          product: {
+            select: {
+              name: true,
+              thumbnail: true,
+              slug: true,
+              storefront: { select: { shippingFee: true, freeShipFrom: true } },
+            },
+          },
+        },
       }),
       this.discountTierStatus(userId, this.prisma, { floorCount: hasActive ? 1 : 0 }),
       lastOrderIds.length > 0
         ? this.prisma.order.findMany({ where: { id: { in: lastOrderIds } }, select: { id: true, createdAt: true } })
         : Promise.resolve([]),
+      hasProgram
+        ? this.config.get<number>('merchant.default_shipping_fee', DEFAULT_MERCHANT_SHIPPING_FEE)
+        : Promise.resolve(DEFAULT_MERCHANT_SHIPPING_FEE),
     ]);
     const vmap = new Map(variations.map((v) => [v.id, v]));
     const lastOrderAt = new Map(lastOrders.map((o) => [o.id, o.createdAt]));
@@ -820,6 +912,8 @@ export class SubscriptionsService {
       const v = vmap.get(s.variationId);
       const program = s.program ?? null;
       const pct = program ? Number(s.discountPct ?? 0) : effectiveDiscountPct;
+      const amounts = cycleAmountsView(v ? (v.salePrice ?? v.retailPrice) : 0, s.quantity, pct);
+      const store = v?.product.storefront;
       return {
         id: s.id,
         boxId: s.boxId ?? null,
@@ -848,7 +942,15 @@ export class SubscriptionsService {
         effectiveDiscountPct: pct,
         /** Bậc giảm kế tiếp (cùng một giá trị trên mọi gói hàng Tubu của khách): còn thiếu bao nhiêu gói đang chạy và % của bậc đó. */
         nextTier: program ? null : nextTier,
-        ...cycleAmountsView(v ? (v.salePrice ?? v.retailPrice) : 0, s.quantity, pct),
+        ...amounts,
+        /**
+         * Gói chương trình: phí giao của một đơn kỳ chỉ có gói này, cùng hàm đơn kỳ dùng (gian hàng đặt phí, miễn từ ngưỡng). Đơn kỳ gom các gói cùng
+         * gian hàng, địa chỉ, ngày giao, cách trả thì cả đơn tính một lần. Null với hàng Tubu (phí theo đơn Tubu) hoặc khi không đọc được gian hàng.
+         */
+        cycleShippingFee:
+          program && store
+            ? programShippingFee(store, defaultShippingFee, amounts.cycleSubtotal)
+            : null,
       };
     });
   }
@@ -1037,7 +1139,10 @@ export class SubscriptionsService {
         if (!sub || sub.userId !== userId) throw new NotFoundException('Không tìm thấy lịch đặt định kỳ.');
         if (sub.boxId) throw new BadRequestException(BOXED_MESSAGE);
         if (sub.status !== 'ACTIVE') throw new BadRequestException(RUN_NOW_INACTIVE_MESSAGE);
-        const today = await tx.order.findFirst({ where: { subscriptionId: id, createdAt: { gte: cycleAt } }, select: { id: true } });
+        const today = await tx.order.findFirst({
+          where: this.orderedSinceWhere(sub, cycleAt),
+          select: { id: true },
+        });
         if (today) throw new ConflictException(RUN_NOW_TODAY_MESSAGE);
         // nextRunAt không sau cycleAt thì placeCycleOrder tính kỳ kế = 0h VN hôm nay + chu kỳ (nhánh đơn đầu giao ngay).
         await tx.subscription.update({ where: { id }, data: { nextRunAt: cycleAt, retryCount: 0 } });
@@ -1086,17 +1191,28 @@ export class SubscriptionsService {
           take: DUE_PAGE_SIZE,
         });
         for (const sub of due) {
-          let claim: Awaited<ReturnType<typeof this.claimDue>>;
+          let claims: ClaimedCycle[] | null;
           try {
-            claim = await this.claimDue(sub, claimBase);
+            claims = await this.claimDue(sub, claimBase, dueBefore);
           } catch (err) {
             // Chờ khoá quá hạn tx (khách đang giữ dòng gói), DB chập chờn: bỏ gói này đêm nay, các gói sau vẫn chạy.
             this.logger.error(`Subscription ${sub.id} claim lỗi: ${safeErrorText(err)}`);
             continue;
           }
-          if (!claim) continue; // instance khác đã claim, hoặc khách vừa đổi lịch/trạng thái
+          if (!claims) continue; // instance khác đã claim, hoặc khách vừa đổi lịch/trạng thái
           try {
-            if (await this.runCycle(claim.sub, sub.nextRunAt, claim.nextRunAt, claimBase)) created++;
+            if (claims.length > 1) {
+              created += await this.runProgramGroup(claims, claimBase);
+            } else if (
+              await this.runCycle(
+                claims[0]!.sub,
+                claims[0]!.cycleAt,
+                claims[0]!.nextRunAt,
+                claimBase,
+              )
+            ) {
+              created++;
+            }
           } catch (err) {
             this.logger.error(`Subscription ${sub.id} lỗi: ${safeErrorText(err)}`);
           }
@@ -1113,25 +1229,352 @@ export class SubscriptionsService {
    * CLAIM một kỳ đến hạn: dời nextRunAt TRƯỚC khi tạo đơn, chỉ khi gói còn ACTIVE và nextRunAt vẫn là bản lúc quét, nên nhiều instance cron
    * không ra đơn trùng. Khoá dòng gói (FOR UPDATE) trước bước so-và-dời, cùng thứ tự khoá với sửa/bỏ qua/đặt ngay: chu kỳ và lượt thử lại
    * đọc từ bản đang khoá chứ không từ bản quét (trang 200 gói xử lý tuần tự, khách có thể đổi chu kỳ giữa lúc quét và lúc tới lượt).
+   * Gói chương trình: kỳ kế = ngày đã hẹn + nhịp (`programNextRunAt`), và nhận luôn các gói cùng nhóm gom đơn đang đến hạn (`programGroupKey`),
+   * khoá theo thứ tự id, mỗi gói vẫn dời có điều kiện như trên nên mỗi kỳ chỉ được nhận một lần. Trả các kỳ đã nhận, gói quét được đứng đầu.
    */
   private async claimDue(
     scanned: { id: string; nextRunAt: Date },
     claimBase: Date,
-  ): Promise<{
-    sub: { id: string; userId: string; retryCount: number; intervalWeeks: number };
-    nextRunAt: Date;
-  } | null> {
+    dueBefore: Date,
+  ): Promise<ClaimedCycle[] | null> {
     return this.prisma.$transaction(async (tx) => {
       const row = await this.lockSubscription(tx, scanned.id);
       if (!row || row.status !== 'ACTIVE') return null;
-      const nextRunAt = this.addWeeks(claimBase, row.intervalWeeks);
+      const program = this.programOfRow(row);
+      const nextOf = (r: LockedSubRow): Date =>
+        program ? programNextRunAt(r, claimBase) : this.addWeeks(claimBase, r.intervalWeeks);
+      const view = (r: LockedSubRow, cycleAt: Date, nextRunAt: Date): ClaimedCycle => ({
+        sub: {
+          id: r.id,
+          userId: r.userId,
+          retryCount: r.retryCount,
+          intervalWeeks: r.intervalWeeks,
+          ...(program ? { scheduledKey: programScheduledRunKey(r) } : {}),
+        },
+        cycleAt,
+        nextRunAt,
+        ...(program ? { groupKey: programGroupKey(r) } : {}),
+      });
+      const nextRunAt = nextOf(row);
       const claimed = await tx.subscription.updateMany({
         where: { id: scanned.id, status: 'ACTIVE', nextRunAt: scanned.nextRunAt },
         data: { nextRunAt },
       });
       if (claimed.count === 0) return null;
-      return { sub: { id: row.id, userId: row.userId, retryCount: row.retryCount, intervalWeeks: row.intervalWeeks }, nextRunAt };
+      const out = [view(row, scanned.nextRunAt, nextRunAt)];
+      if (!program || row.boxId) return out;
+      const key = programGroupKey(row);
+      const mates = await tx.subscription.findMany({
+        where: {
+          userId: row.userId,
+          program: row.program,
+          addressId: row.addressId,
+          paymentMethod: row.paymentMethod,
+          deliverySlot: row.deliverySlot,
+          cardMessage: row.cardMessage,
+          status: 'ACTIVE',
+          boxId: null,
+          nextRunAt: { lt: dueBefore },
+          id: { not: row.id },
+        },
+        select: { id: true },
+        orderBy: { id: 'asc' },
+      });
+      for (const { id } of mates) {
+        if (id === row.id) continue;
+        const m = await this.lockSubscription(tx, id);
+        if (
+          !m ||
+          m.status !== 'ACTIVE' ||
+          m.boxId ||
+          m.nextRunAt >= dueBefore ||
+          programGroupKey(m) !== key
+        )
+          continue;
+        const next = nextOf(m);
+        const res = await tx.subscription.updateMany({
+          where: { id, status: 'ACTIVE', nextRunAt: m.nextRunAt },
+          data: { nextRunAt: next },
+        });
+        if (res.count > 0) out.push(view(m, m.nextRunAt, next));
+      }
+      return out;
     });
+  }
+
+  /**
+   * Nhiều gói chương trình cùng nhóm đến hạn: MỘT đơn kỳ, một phí giao, Ví trừ một lần. Gói nào lỗi riêng (hết hàng, ngừng bán, rời chương trình…)
+   * ra khỏi đơn và chạy riêng như trước. Không ghi được đơn gom (Ví thiếu cho cả đơn, vượt hạn mức COD, DB chập chờn): tx rollback, mọi gói chạy
+   * riêng như trước; đơn gom lỡ đã ghi thì `placeCycleOrder` thấy qua `lastOrderId` và không ra đơn thứ hai. Trả số đơn mới.
+   */
+  private async runProgramGroup(claims: ClaimedCycle[], orderedSince: Date): Promise<number> {
+    let res: { placed: PlacedCycleOrder | null; asides: ClaimedCycle[] };
+    try {
+      const code = await generateUniqueOrderCode(this.prisma, 'SUBSCRIPTION');
+      res = await this.prisma.$transaction((tx) =>
+        this.placeProgramGroupOrder(tx, claims, code, orderedSince),
+      );
+    } catch (err) {
+      this.logger.warn(
+        `Đơn gom gói ${claims.map((c) => c.sub.id).join(',')} không ghi được, chạy từng gói: ${safeErrorText(err)}`,
+      );
+      res = { placed: null, asides: claims };
+    }
+    let created = 0;
+    if (res.placed) {
+      await this.afterOrderPlaced(res.placed);
+      created++;
+    }
+    for (const c of res.asides) {
+      try {
+        if (await this.runCycle(c.sub, c.cycleAt, c.nextRunAt, orderedSince)) created++;
+      } catch (err) {
+        this.logger.error(`Subscription ${c.sub.id} lỗi: ${safeErrorText(err)}`);
+      }
+    }
+    return created;
+  }
+
+  /**
+   * Ghi đơn gom trong tx của caller, dưới khoá FOR UPDATE từng gói (thứ tự id). Gói không còn ACTIVE thì thôi (như `placeCycleOrder` trả null);
+   * gói vừa đổi địa chỉ/cách trả/khung giờ hay gặp lỗi riêng thì vào `asides` để chạy riêng. Mỗi dòng giá theo % đã chốt của gói đó; phí giao
+   * tính một lần trên tiền hàng cả đơn (trước giảm); COD kiểm hạn mức và Ví trừ trên TỔNG. Khoá idempotency là khoá kỳ của gói đầu trong đơn.
+   */
+  private async placeProgramGroupOrder(
+    tx: Prisma.TransactionClient,
+    claims: ClaimedCycle[],
+    code: string,
+    orderedSince: Date,
+  ): Promise<{ placed: PlacedCycleOrder | null; asides: ClaimedCycle[] }> {
+    const asides: ClaimedCycle[] = [];
+    type Plan = Awaited<ReturnType<typeof this.programCyclePlan>>;
+    const lines: {
+      claim: ClaimedCycle;
+      sub: LockedSubRow;
+      plan: Plan;
+      variation: { id: string; name: string; product: { name: string; slug: string } };
+      unitPrice: number;
+    }[] = [];
+    let addr: Address | null = null;
+    for (const c of [...claims].sort((a, b) =>
+      a.sub.id < b.sub.id ? -1 : a.sub.id > b.sub.id ? 1 : 0,
+    )) {
+      const sub = await this.lockSubscription(tx, c.sub.id);
+      if (!sub || sub.status !== 'ACTIVE') continue;
+      const program = this.programOfRow(sub);
+      if (!program || sub.boxId || programGroupKey(sub) !== c.groupKey) {
+        asides.push(c);
+        continue;
+      }
+      if (
+        await tx.order.findFirst({
+          where: this.orderedSinceWhere(sub, orderedSince),
+          select: { id: true },
+        })
+      )
+        continue;
+      try {
+        const variation = await tx.variation.findUnique({
+          where: { id: sub.variationId },
+          include: {
+            product: {
+              select: {
+                name: true,
+                slug: true,
+                isActive: true,
+                approvalStatus: true,
+                fulfilment: true,
+                storefrontId: true,
+                storefront: { select: PROGRAM_STOREFRONT_SELECT },
+              },
+            },
+          },
+        });
+        if (!variation || !isSellableVariation(variation))
+          throw productDiscontinuedError(variation?.product.name);
+        if (!isPartnerOwnedVariation(variation))
+          throw new SubscriptionPartnerGoodsError(variation.product.name, true);
+        addr ??= await tx.address.findUnique({ where: { id: sub.addressId } });
+        if (!addr || addr.userId !== sub.userId)
+          throw new SubscriptionAddressError('invalid address');
+        const plan = await this.programCyclePlan(program, sub, variation, addr);
+        if (lines.length > 0 && plan.storefrontId !== lines[0]!.plan.storefrontId) {
+          asides.push(c);
+          continue;
+        }
+        await assertVariationsSellable(
+          tx,
+          [{ variationId: variation.id, productName: variation.product.name }],
+          { pancakeOnly: false },
+        );
+        if (!(await reserveVariationStock(tx, variation.id, sub.quantity))) {
+          throw new SubscriptionOutOfStockError(
+            `Sản phẩm "${variation.product.name}" không đủ tồn kho cho đơn định kỳ.`,
+          );
+        }
+        lines.push({
+          claim: c,
+          sub,
+          plan,
+          variation,
+          unitPrice: variation.salePrice ?? variation.retailPrice,
+        });
+      } catch (err) {
+        if (!isMemberCycleError(err)) throw err;
+        asides.push(c);
+      }
+    }
+    if (lines.length === 0 || !addr) return { placed: null, asides };
+
+    const lead = lines[0]!;
+    const userId = lead.sub.userId;
+    let subtotal = 0;
+    let discount = 0;
+    let goods = 0;
+    const priced = lines.map((l) => {
+      const amt = subscriptionCycleAmounts(l.unitPrice, l.sub.quantity, l.plan.discountPct);
+      subtotal += amt.subtotal;
+      discount += amt.discount;
+      goods += amt.goods;
+      return { l, amt };
+    });
+    const shippingFee = lead.plan.shippingFee(subtotal);
+    const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
+    const multiplier = await this.loyalty.getTierMultiplier(user.tierId);
+    const pointsEarned = await this.pricing.calcPointsEarned(goods, multiplier);
+    const total = goods + shippingFee;
+    const method = lead.sub.paymentMethod;
+    const paid = method === 'WALLET';
+    if (method === 'COD' && total > SUBSCRIPTION_COD_MAX)
+      throw new SubscriptionCodLimitError('cod limit');
+    const address: Prisma.JsonObject = {
+      recipient: addr.recipient,
+      phone: addr.phone,
+      province: addr.province,
+      district: addr.district,
+      ward: addr.ward,
+      street: addr.street,
+      provinceCode: addr.provinceCode,
+      districtCode: addr.districtCode,
+      wardCode: addr.wardCode,
+    };
+    const order = await tx.order.create({
+      data: {
+        code,
+        idempotencyKey: cycleIdempotencyKey(lead.sub.id, lead.claim.cycleAt),
+        userId,
+        type: 'RETAIL',
+        status: method === 'BANK_TRANSFER' ? 'PENDING_PAYMENT' : 'CONFIRMED',
+        subtotal,
+        discount,
+        shippingFee,
+        total,
+        pointsEarned,
+        paymentMethod: method,
+        paymentStatus: paid ? 'PAID' : 'UNPAID',
+        paidAt: paid ? new Date() : null,
+        shippingAddress: { ...address, ...lead.plan.zone },
+        note: lead.plan.flower
+          ? composeSubscriptionNote(composeFlowerNote(lead.plan.flower))
+          : SUBSCRIPTION_ORDER_NOTE,
+        source: 'subscription',
+        platform: 'system',
+        // Đơn chỉ mang một subscriptionId; các gói còn lại trỏ về đơn qua lastOrderId (orderedSinceWhere đọc cả hai).
+        subscriptionId: lead.sub.id,
+        fulfiller: 'MERCHANT',
+        fulfillerStorefrontId: lead.plan.storefrontId,
+        merchantCommissionPct: lead.plan.commissionPct,
+        items: {
+          create: priced.map(({ l, amt }) => ({
+            variationId: l.variation.id,
+            productName: l.variation.product.name,
+            productSlug: l.variation.product.slug,
+            variationName: l.variation.name,
+            unitPrice: l.unitPrice,
+            quantity: l.sub.quantity,
+            total: amt.subtotal,
+          })),
+        },
+      },
+    });
+    if (method === 'WALLET' && total > 0) {
+      try {
+        await this.walletLedger.applyDelta(tx, {
+          userId,
+          delta: -total,
+          type: 'ORDER_PAY',
+          refType: 'ORDER',
+          refId: order.id,
+          reason: `Thanh toán đơn định kỳ ${code}`,
+          insufficientMessage: WALLET_SHORT_MESSAGE,
+        });
+      } catch (err) {
+        if (err instanceof BadRequestException)
+          throw new SubscriptionWalletShortError(WALLET_SHORT_MESSAGE);
+        throw err;
+      }
+    }
+    const subscriptionIds = lines.map((l) => l.sub.id);
+    await this.analytics.record(tx, {
+      eventName: 'order_placed',
+      userId,
+      platform: 'system',
+      props: {
+        orderId: order.id,
+        orderSource: 'subscription',
+        subscriptionId: lead.sub.id,
+        subscriptionIds,
+        total,
+        paymentMethod: method,
+      },
+    });
+    if (paid) {
+      await this.analytics.record(tx, {
+        eventName: 'order_paid',
+        userId,
+        platform: 'system',
+        props: { orderId: order.id, method, amount: total, secsFromPlaced: 0 },
+      });
+    }
+    for (const l of lines) {
+      await this.analytics.record(tx, {
+        eventName: 'subscription_changed',
+        userId,
+        platform: 'system',
+        props: { subscriptionId: l.sub.id, action: 'order_created', orderId: order.id },
+      });
+      const after = await tx.subscription.update({
+        where: { id: l.sub.id },
+        data: { lastOrderId: order.id, retryCount: 0 },
+        select: { nextRunAt: true, intervalWeeks: true },
+      });
+      // Như placeCycleOrder: khách đổi chu kỳ chen giữa bước nhận kỳ và bước khoá dòng thì tính lại kỳ kế từ ngày giao của đơn vừa ghi.
+      if (
+        after.nextRunAt.getTime() <= l.claim.cycleAt.getTime() ||
+        after.intervalWeeks !== l.claim.sub.intervalWeeks
+      ) {
+        await tx.subscription.update({
+          where: { id: l.sub.id },
+          data: {
+            nextRunAt: runAtOfDelivery(addDaysKey(l.plan.deliveryDate, 7 * after.intervalWeeks)),
+          },
+        });
+      }
+    }
+    return { placed: { order, userId }, asides };
+  }
+
+  /**
+   * Đơn kỳ của gói đã ghi từ `since`. Đơn gom nhiều gói chương trình chỉ mang `subscriptionId` của một gói, nên gói chương trình xét thêm đơn
+   * `lastOrderId` của chính nó.
+   */
+  private orderedSinceWhere(
+    sub: Pick<LockedSubRow, 'id' | 'program' | 'lastOrderId'>,
+    since: Date,
+  ): Prisma.OrderWhereInput {
+    return this.programOfRow(sub) && sub.lastOrderId
+      ? { createdAt: { gte: since }, OR: [{ subscriptionId: sub.id }, { id: sub.lastOrderId }] }
+      : { subscriptionId: sub.id, createdAt: { gte: since } };
   }
 
   /**
@@ -1139,7 +1582,13 @@ export class SubscriptionsService {
    * claim đã ghi; bật lại lịch giữ nguyên ngày đó nên tin tạm dừng nói rõ kỳ này không giao và ngày kỳ kế tiếp.
    */
   private async runCycle(
-    sub: { id: string; userId: string; retryCount?: number; intervalWeeks?: number },
+    sub: {
+      id: string;
+      userId: string;
+      retryCount?: number;
+      intervalWeeks?: number;
+      scheduledKey?: string;
+    },
     cycleAt: Date,
     nextRunAt: Date,
     orderedSince?: Date,
@@ -1189,7 +1638,7 @@ export class SubscriptionsService {
       // đến sau đó, khi đó không thử lại kẻo đẻ đơn thứ hai.
       this.logger.error(`Subscription ${sub.id} lỗi: ${safeErrorText(err)}`);
       const written = await this.prisma.order.findUnique({
-        where: { idempotencyKey: `subscription:${sub.id}:${cycleAt.toISOString()}` },
+        where: { idempotencyKey: cycleIdempotencyKey(sub.id, cycleAt) },
         select: { id: true },
       });
       if (!written) await this.retryOrSkipCycle(sub, nextRunAt, 'Hệ thống đang bận', 'transient_error');
@@ -1206,7 +1655,7 @@ export class SubscriptionsService {
    * claim — và báo ngày kỳ kế tiếp.
    */
   private async retryOrSkipCycle(
-    sub: { id: string; userId: string; retryCount?: number },
+    sub: { id: string; userId: string; retryCount?: number; scheduledKey?: string },
     nextCycleAt: Date,
     reason: string,
     reasonCode: string,
@@ -1216,9 +1665,14 @@ export class SubscriptionsService {
     let retry: string | null;
     if (attempt < maxRetries) {
       const retryAt = new Date(`${vnDateKey(new Date(Date.now() + 864e5))}T00:00:00+07:00`);
+      // Gói chương trình: retryCount phải bằng số ngày từ ngày đã hẹn tới ngày thử lại (`programScheduledRunKey` lùi đúng chừng ấy). Đêm nào cron
+      // không chạy thì ngày thử lại cách hơn một ngày, nên ghi đúng số ngày thay vì cộng một.
+      const days = sub.scheduledKey
+        ? vnDaysBetween(new Date(`${sub.scheduledKey}T00:00:00+07:00`), retryAt)
+        : attempt + 1;
       await this.prisma.subscription.updateMany({
         where: { id: sub.id, status: 'ACTIVE' },
-        data: { nextRunAt: retryAt, retryCount: { increment: 1 } },
+        data: { nextRunAt: retryAt, retryCount: days === attempt + 1 ? { increment: 1 } : days },
       });
       retry = attempt === 0 ? 'Lịch vẫn giữ, Tubu sẽ tự thử lại vào ngày mai.' : null;
     } else {
@@ -1262,7 +1716,14 @@ export class SubscriptionsService {
     if (!sub || sub.status !== 'ACTIVE') return null;
     // Cron đã claim (dời nextRunAt) nhưng chưa khoá dòng thì khách bấm "Đặt kỳ này ngay" chen vào và ra đơn với khoá idempotency của
     // 0h hôm nay, khác khoá kỳ cron đang cầm: đơn của khách đã là đơn kỳ này, cron không ra đơn thứ hai (run-now cũng chặn chiều ngược lại).
-    if (orderedSince && (await tx.order.findFirst({ where: { subscriptionId: subId, createdAt: { gte: orderedSince } }, select: { id: true } }))) return null;
+    if (
+      orderedSince &&
+      (await tx.order.findFirst({
+        where: this.orderedSinceWhere(sub, orderedSince),
+        select: { id: true },
+      }))
+    )
+      return null;
     const variation = await tx.variation.findUnique({
       where: { id: sub.variationId },
       include: {
@@ -1277,7 +1738,7 @@ export class SubscriptionsService {
     const program = this.programOfRow(sub);
     // Hàng Tubu đã thành hàng đối tác (hoặc ngược lại, gói chương trình mà món không còn ở gian hàng đó): không giảm theo luật nào, tạm dừng.
     if (isPartnerOwnedVariation(variation) !== (program !== null)) {
-      throw new SubscriptionPartnerGoodsError(variation.product.name);
+      throw new SubscriptionPartnerGoodsError(variation.product.name, program !== null);
     }
     const addr = await tx.address.findUnique({ where: { id: sub.addressId } });
     if (!addr || addr.userId !== sub.userId) throw new SubscriptionAddressError('invalid address');
@@ -1327,7 +1788,7 @@ export class SubscriptionsService {
     const order = await tx.order.create({
       data: {
         code,
-        idempotencyKey: `subscription:${sub.id}:${cycleAt.toISOString()}`,
+        idempotencyKey: cycleIdempotencyKey(sub.id, cycleAt),
         userId: sub.userId,
         type: 'RETAIL',
         // Chuyển khoản đi đúng luồng đơn trả trước: chờ tiền, quá hạn thì cron huỷ đơn tự hoàn kho.
@@ -1690,14 +2151,18 @@ export class SubscriptionsService {
   ) {
     const store = variation.product.storefront;
     if (!store || programOfStorefrontSlug(store.slug) !== program)
-      throw new SubscriptionPartnerGoodsError(variation.product.name);
+      throw new SubscriptionPartnerGoodsError(variation.product.name, true);
     if (!(await this.openProgramOf(store.slug)))
       throw new SubscriptionCycleHoldError(PROGRAM_CLOSED_MESSAGE, 'Đặt định kỳ đang tạm ngưng', 'program_closed');
     const f = fulfillerOf(variation);
     if (f.kind !== 'MERCHANT') {
       if (f.kind === 'UNAVAILABLE' && f.reason === 'STORE_PAUSED')
-        throw new SubscriptionCycleHoldError(PROGRAM_STORE_PAUSED_MESSAGE, 'Gian hàng tạm nghỉ', 'store_paused');
-      throw new SubscriptionPartnerGoodsError(variation.product.name);
+        throw new SubscriptionCycleHoldError(
+          PROGRAM_STORE_PAUSED_MESSAGE,
+          'Gian hàng tạm nghỉ',
+          'store_paused',
+        );
+      throw new SubscriptionPartnerGoodsError(variation.product.name, true);
     }
     if (program === 'flower' && (await this.config.get<unknown>(FLOWER_ZONE_FLAG, false)) !== true)
       throw new SubscriptionCycleHoldError(PROGRAM_FLOWER_CLOSED_MESSAGE, 'Khu hoa đang tạm đóng', 'program_closed');
@@ -1743,11 +2208,7 @@ export class SubscriptionsService {
       discountPct: Number(sub.discountPct ?? 0),
       storefrontId: f.storefrontId,
       commissionPct: store.commissionPct != null ? Number(store.commissionPct) : defaultPct,
-      // Như kiện đối tác ở checkout (shipmentTerms): phí gian hàng tự đặt, miễn khi tiền hàng (trước giảm) đạt ngưỡng của gian hàng.
-      shippingFee: (subtotal: number) =>
-        store.freeShipFrom != null && subtotal >= store.freeShipFrom
-          ? 0
-          : (store.shippingFee ?? defaultFee),
+      shippingFee: (subtotal: number) => programShippingFee(store, defaultFee, subtotal),
       zone,
       flower,
       deliveryDate,

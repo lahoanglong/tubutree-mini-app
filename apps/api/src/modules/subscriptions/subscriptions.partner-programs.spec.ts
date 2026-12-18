@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { FLOWER_STOREFRONT_SLUG } from '@tubutree/shared-types';
 import { SubscriptionsService } from './subscriptions.service';
 import {
@@ -6,14 +7,17 @@ import {
   monthlyRecurring,
   parsePrograms,
   programDeliveryDate,
+  programNextRunAt,
   programOfStorefrontSlug,
+  programScheduledRunKey,
   programSettingsError,
+  programShippingFee,
   runAtOfDelivery,
 } from './partner-programs';
 import { buildMrrReport } from './subscription-mrr.service';
 import { publicSubscribePrograms } from '../system-config/public-config';
 import { SUBSCRIPTION_ORDER_NOTE } from './subscription-note';
-import { vnDateKey } from '../../common/vn-time';
+import { startOfVnDay, vnDateKey } from '../../common/vn-time';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 import type { PricingService } from '../pricing/pricing.service';
@@ -77,6 +81,45 @@ describe('partner-programs (luật thuần)', () => {
     expect(run.toISOString()).toBe(new Date('2026-12-19T00:00:00+07:00').toISOString());
     expect(deliveryOfRunAt(run)).toBe('2026-12-20');
     expect(addDaysKey('2026-12-31', 1)).toBe('2027-01-01');
+  });
+
+  it('U2: kỳ kế = ngày lên đơn đã hẹn (lùi retryCount ngày) + nhịp, sàn 0h VN ngày mai', () => {
+    const vn = (s: string) => new Date(`${s}T00:00:00+07:00`);
+    // Hẹn lên đơn thứ Năm 24/12 (giao thứ Sáu); thử lại một lần nên nextRunAt đang là 25/12, retryCount 1.
+    expect(programScheduledRunKey({ nextRunAt: vn('2026-12-25'), retryCount: 1 })).toBe(
+      '2026-12-24',
+    );
+    expect(
+      programNextRunAt(
+        { nextRunAt: vn('2026-12-25'), retryCount: 1, intervalWeeks: 1 },
+        vn('2026-12-25'),
+      ).toISOString(),
+    ).toBe(vn('2026-12-31').toISOString());
+    expect(
+      programNextRunAt(
+        { nextRunAt: vn('2026-12-24'), retryCount: 0, intervalWeeks: 2 },
+        vn('2026-12-25'),
+      ).toISOString(),
+    ).toBe(vn('2027-01-07').toISOString());
+    // Trễ quá một nhịp (API sập nhiều ngày): không hẹn lại vào hôm nay hay quá khứ.
+    expect(
+      programNextRunAt(
+        { nextRunAt: vn('2026-12-24'), retryCount: 0, intervalWeeks: 1 },
+        vn('2027-01-02'),
+      ).toISOString(),
+    ).toBe(vn('2027-01-03').toISOString());
+  });
+
+  it('U1: phí giao một đơn kỳ: phí gian hàng, chưa đặt thì phí mặc định, miễn từ ngưỡng tiền hàng trước giảm', () => {
+    expect(
+      programShippingFee({ shippingFee: 30_000, freeShipFrom: 300_000 }, 25_000, 105_000),
+    ).toBe(30_000);
+    expect(
+      programShippingFee({ shippingFee: 30_000, freeShipFrom: 300_000 }, 25_000, 300_000),
+    ).toBe(0);
+    expect(programShippingFee({ shippingFee: null, freeShipFrom: null }, 25_000, 9_999_999)).toBe(
+      25_000,
+    );
   });
 
   it('MRR một gói: tiền hàng mỗi kỳ × 52/12 ÷ chu kỳ, làm tròn đồng; số lạ thì 0', () => {
@@ -457,6 +500,13 @@ describe('SubscriptionsService — tạo gói chương trình đối tác', () =
 });
 
 describe('SubscriptionsService — đơn kỳ của gói chương trình đối tác (cron 03:00)', () => {
+  // Ngày giao mai phụ thuộc giờ chốt 21:00: chạy bằng giờ máy thật thì sau 21:00 các ca lệch một ngày.
+  beforeEach(() => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'queueMicrotask'] });
+    jest.setSystemTime(new Date('2026-12-18T03:00:00+07:00'));
+  });
+  afterEach(() => jest.useRealTimers());
+
   it('Thực phẩm: đơn đối tác tự giao như đơn ở giỏ, giảm 5% đã chốt, phí giao của gian hàng, ngày giao mai trong shippingAddress.food', async () => {
     const { svc, orderCreate, enqueuePush, notify, variationFindMany } = makeSvc();
     await svc.processDue();
@@ -569,7 +619,7 @@ describe('SubscriptionsService — đơn kỳ của gói chương trình đối 
   });
 
   it('món đã rời gian hàng của chương trình → tạm dừng gói (partner_goods), không ra đơn', async () => {
-    const { svc, orderCreate, updateMany, prisma } = makeSvc();
+    const { svc, orderCreate, updateMany, prisma, notify } = makeSvc();
     const v = await (prisma.variation.findUnique as jest.Mock)();
     (prisma.variation.findUnique as jest.Mock).mockResolvedValue({
       ...v,
@@ -581,6 +631,23 @@ describe('SubscriptionsService — đơn kỳ của gói chương trình đối 
       where: { id: 's1', status: 'ACTIVE' },
       data: { status: 'PAUSED', pausedReason: 'partner_goods' },
     });
+    // U7: gói chương trình nhận câu riêng, không nhận câu "hàng gian hàng đối tác không đặt định kỳ được".
+    const paused = notify.mock.calls.find((c) => c[1] === 'SUBSCRIPTION_PAUSED');
+    expect(paused?.[2].reason).toBe(
+      'Sản phẩm "Rau muống" không còn trong chương trình đặt định kỳ của gian hàng',
+    );
+    expect(paused?.[2].reason).not.toContain('không đặt định kỳ được');
+  });
+
+  it('U7: gian hàng thôi tự giao (chủ bị khoá) → câu riêng của chương trình; "Đặt kỳ này ngay" cũng báo câu đó', async () => {
+    const cron = makeSvc({ ownerBlocked: true });
+    await cron.svc.processDue();
+    const paused = cron.notify.mock.calls.find((c) => c[1] === 'SUBSCRIPTION_PAUSED');
+    expect(paused?.[2].reason).toContain('không còn trong chương trình đặt định kỳ của gian hàng');
+    const now = makeSvc({ ownerBlocked: true });
+    await expect(now.svc.runNow('u1', 's1')).rejects.toThrow(
+      'Sản phẩm "Rau muống" không còn trong chương trình đặt định kỳ của gian hàng.',
+    );
   });
 
   it('gian hàng tạm nghỉ → giữ lịch, hẹn thử lại 0h mai (không tạm dừng gói)', async () => {
@@ -598,7 +665,7 @@ describe('SubscriptionsService — đơn kỳ của gói chương trình đối 
   });
 
   it('gói hàng Tubu mà món đã sang gian hàng đối tác (không có chương trình trên gói) → tạm dừng như trước', async () => {
-    const { svc, orderCreate, updateMany } = makeSvc({
+    const { svc, orderCreate, updateMany, notify } = makeSvc({
       lockedRow: { program: null, discountPct: null },
     });
     await svc.processDue();
@@ -607,6 +674,8 @@ describe('SubscriptionsService — đơn kỳ của gói chương trình đối 
       where: { id: 's1', status: 'ACTIVE' },
       data: { status: 'PAUSED', pausedReason: 'partner_goods' },
     });
+    const paused = notify.mock.calls.find((c) => c[1] === 'SUBSCRIPTION_PAUSED');
+    expect(paused?.[2].reason).toContain('không đặt định kỳ được');
   });
 });
 
@@ -686,6 +755,443 @@ describe('SubscriptionsService — sửa gói chương trình', () => {
       cardMessage: null, nextRunAt: new Date(),
     });
     await expect(svc.create('u1', foodDto({ deliverySlot: '16:00-18:00' }))).rejects.toMatchObject({ status: 409 });
+  });
+});
+
+describe('SubscriptionsService — thẻ gói chương trình có phí giao (U1)', () => {
+  it('cycleShippingFee: gói chương trình = phí một đơn kỳ theo gian hàng, miễn từ ngưỡng; hàng Tubu null', async () => {
+    const { svc, prisma } = makeSvc();
+    const base = {
+      userId: 'u1',
+      addressId: 'a1',
+      intervalWeeks: 1,
+      status: 'ACTIVE',
+      nextRunAt: new Date(),
+      paymentMethod: 'WALLET',
+      lastOrderId: null,
+    };
+    (prisma.subscription.findMany as jest.Mock).mockResolvedValueOnce([
+      { ...base, id: 's1', variationId: 'v1', quantity: 1, program: 'food', discountPct: 0.05 },
+      { ...base, id: 's2', variationId: 'v1', quantity: 10, program: 'food', discountPct: 0.05 },
+      { ...base, id: 's3', variationId: 'v1', quantity: 1, program: null, discountPct: null },
+    ]);
+    (prisma.variation.findMany as jest.Mock).mockResolvedValueOnce([
+      {
+        id: 'v1',
+        name: '1kg',
+        productId: 'p1',
+        salePrice: null,
+        retailPrice: 35_000,
+        product: {
+          name: 'Rau muống',
+          thumbnail: null,
+          slug: 'cdl-rau',
+          storefront: { shippingFee: 30_000, freeShipFrom: 300_000 },
+        },
+      },
+    ]);
+    const [one, ten, tubu] = await svc.list('u1');
+    expect(one).toMatchObject({ cycleGoods: 33_250, cycleShippingFee: 30_000 });
+    expect(ten).toMatchObject({ cycleSubtotal: 350_000, cycleShippingFee: 0 });
+    expect(tubu).toMatchObject({ cycleShippingFee: null });
+  });
+});
+
+describe('SubscriptionsService — gom đơn kỳ cùng gian hàng (U1) và giữ thứ giao (U2)', () => {
+  afterEach(() => jest.useRealTimers());
+
+  type Row = {
+    id: string;
+    userId: string;
+    variationId: string;
+    quantity: number;
+    addressId: string;
+    status: string;
+    paymentMethod: string;
+    intervalWeeks: number;
+    nextRunAt: Date;
+    lastOrderId: string | null;
+    retryCount: number;
+    boxId: string | null;
+    program: string | null;
+    discountPct: number | null;
+    deliverySlot: string | null;
+    cardMessage: string | null;
+    pausedReason: string | null;
+  };
+  type Ord = Record<string, unknown> & { id: string; createdAt: Date };
+  const ADDRESS = {
+    id: 'a1',
+    userId: 'u1',
+    recipient: 'Lan Anh',
+    phone: '0901234567',
+    province: 'TP. Hồ Chí Minh',
+    district: 'Quận 1',
+    ward: 'Bến Nghé',
+    street: '1 Lê Lợi',
+    provinceCode: '79',
+    districtCode: '760',
+    wardCode: '26734',
+  };
+
+  /** CSDL nhỏ trong bộ nhớ: tx rollback thật (gói, đơn, Ví quay về như trước), để thấy đúng số đơn và số tiền Ví bị trừ. */
+  function makeWorld(o: {
+    rows: Partial<Row>[];
+    walletBalance?: number;
+    outOfStock?: string[];
+    storePaused?: boolean;
+  }) {
+    const store = {
+      slug: 'cho-deli',
+      title: 'Chợ Deli',
+      ownerUserId: 'owner1',
+      type: 'MERCHANT',
+      isPartner: true,
+      ordersPausedAt: o.storePaused ? new Date() : (null as Date | null),
+      shippingFee: 30_000,
+      freeShipFrom: 300_000,
+      commissionPct: 0.1,
+      owner: { role: 'DEALER', isBlocked: false },
+    };
+    const variation = (id: string) => ({
+      id,
+      name: 'Gói 500g',
+      pancakeId: null,
+      isActive: true,
+      stock: 50,
+      salePrice: null,
+      retailPrice: 35_000,
+      productId: `p-${id}`,
+      product: {
+        name: `Món ${id}`,
+        slug: `cdl-${id}`,
+        isActive: true,
+        approvalStatus: 'APPROVED',
+        fulfilment: 'MERCHANT',
+        storefrontId: 'sf1',
+        storefront: store,
+      },
+    });
+    let rows: Row[] = o.rows.map((r, i) => ({
+      id: `s${i + 1}`,
+      userId: 'u1',
+      variationId: `v${i + 1}`,
+      quantity: 1,
+      addressId: 'a1',
+      status: 'ACTIVE',
+      paymentMethod: 'WALLET',
+      intervalWeeks: 1,
+      nextRunAt: startOfVnDay(),
+      lastOrderId: null,
+      retryCount: 0,
+      boxId: null,
+      program: 'food',
+      discountPct: 0.05,
+      deliverySlot: null,
+      cardMessage: null,
+      pausedReason: null,
+      ...r,
+    }));
+    let orders: Ord[] = [];
+    let balance = o.walletBalance ?? 1_000_000;
+    let ledger: number[] = [];
+    const row = (id: string) => rows.find((r) => r.id === id);
+    const apply = (r: Row, data: Record<string, unknown>) => {
+      for (const [k, v] of Object.entries(data)) {
+        if (k === 'retryCount' && v && typeof v === 'object')
+          r.retryCount += (v as { increment: number }).increment;
+        else (r as unknown as Record<string, unknown>)[k] = v;
+      }
+    };
+    const matches = (ord: Ord, w: Record<string, unknown>): boolean => {
+      if (Array.isArray(w.OR) && !w.OR.some((x) => matches(ord, x as Record<string, unknown>)))
+        return false;
+      for (const k of ['id', 'code', 'subscriptionId', 'idempotencyKey'])
+        if (w[k] !== undefined && ord[k] !== w[k]) return false;
+      const gte = (w.createdAt as { gte?: Date } | undefined)?.gte;
+      return !(gte && ord.createdAt < gte);
+    };
+    const prisma: Record<string, unknown> = {
+      $queryRaw: jest.fn(async (_sql: TemplateStringsArray, id: string) =>
+        row(id) ? [{ ...row(id)! }] : [],
+      ),
+      $executeRaw: jest.fn(async (_sql: TemplateStringsArray, ...vals: unknown[]) =>
+        vals.some((v) => (o.outOfStock ?? []).includes(v as string)) ? 0 : 1,
+      ),
+      $transaction: jest.fn(async (cb: (tx: unknown) => unknown) => {
+        const snap = {
+          rows: rows.map((r) => ({ ...r })),
+          orders: [...orders],
+          balance,
+          ledger: [...ledger],
+        };
+        try {
+          return await cb(prisma);
+        } catch (e) {
+          ({ rows, orders, balance, ledger } = snap);
+          throw e;
+        }
+      }),
+      subscription: {
+        findMany: jest.fn(
+          async ({ where: w }: { where: Record<string, unknown> & { nextRunAt: { lt: Date } } }) =>
+            rows
+              .filter(
+                (r) => r.status === w.status && r.boxId === null && r.nextRunAt < w.nextRunAt.lt,
+              )
+              .filter((r) =>
+                w.userId === undefined
+                  ? true
+                  : r.userId === w.userId &&
+                    r.program === w.program &&
+                    r.addressId === w.addressId &&
+                    r.paymentMethod === w.paymentMethod &&
+                    r.deliverySlot === w.deliverySlot &&
+                    r.cardMessage === w.cardMessage &&
+                    r.id !== (w.id as { not: string }).not,
+              )
+              .sort(
+                (a, b) => a.nextRunAt.getTime() - b.nextRunAt.getTime() || a.id.localeCompare(b.id),
+              )
+              .map((r) => ({ ...r })),
+        ),
+        updateMany: jest.fn(
+          async ({
+            where,
+            data,
+          }: {
+            where: { id: string; status?: string; nextRunAt?: Date };
+            data: Record<string, unknown>;
+          }) => {
+            const r = row(where.id);
+            if (
+              !r ||
+              (where.status && r.status !== where.status) ||
+              (where.nextRunAt && r.nextRunAt.getTime() !== where.nextRunAt.getTime())
+            )
+              return { count: 0 };
+            apply(r, data);
+            return { count: 1 };
+          },
+        ),
+        update: jest.fn(
+          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+            apply(row(where.id)!, data);
+            return { ...row(where.id)! };
+          },
+        ),
+        findUniqueOrThrow: jest.fn(async ({ where }: { where: { id: string } }) => ({
+          ...row(where.id)!,
+        })),
+        count: jest.fn(async () => 0),
+      },
+      variation: {
+        findUnique: jest.fn(async ({ where }: { where: { id: string } }) => variation(where.id)),
+        findMany: jest.fn(async ({ where }: { where: { id: { in: string[] } } }) =>
+          where.id.in.map((id) => ({ id })),
+        ),
+      },
+      address: { findUnique: jest.fn(async () => ADDRESS) },
+      user: { findUniqueOrThrow: jest.fn(async () => ({ id: 'u1', tierId: null })) },
+      order: {
+        create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
+          if (orders.some((x) => x.idempotencyKey === data.idempotencyKey)) {
+            throw Object.assign(new Error('Unique constraint'), {
+              code: 'P2002',
+              meta: { target: ['idempotencyKey'] },
+            });
+          }
+          const ord: Ord = {
+            fulfiller: 'TUBU',
+            fulfillerStorefrontId: null,
+            ...data,
+            id: `o${orders.length + 1}`,
+            createdAt: new Date(),
+          };
+          orders.push(ord);
+          return ord;
+        }),
+        findFirst: jest.fn(
+          async ({ where }: { where: Record<string, unknown> }) =>
+            orders.find((x) => matches(x, where)) ?? null,
+        ),
+        findUnique: jest.fn(
+          async ({ where }: { where: Record<string, unknown> }) =>
+            orders.find((x) => matches(x, where)) ?? null,
+        ),
+        findMany: jest.fn(async () => []),
+      },
+      storefront: { findUnique: jest.fn(async () => ({ ownerUserId: 'owner1' })) },
+    };
+    const cfg: Record<string, unknown> = {
+      'subscribe.partner_programs': ON,
+      'zones.flower_enabled': true,
+      'zones.hcm_only_enabled': false,
+    };
+    const config = {
+      get: async <T>(k: string, fb?: T): Promise<T> => (k in cfg ? (cfg[k] as T) : (fb as T)),
+    } as unknown as SystemConfigService;
+    const notify = jest.fn().mockResolvedValue(undefined);
+    const applyDelta = jest.fn(
+      async (_tx: unknown, a: { delta: number; insufficientMessage: string }) => {
+        if (balance + a.delta < 0) throw new BadRequestException(a.insufficientMessage);
+        balance += a.delta;
+        ledger.push(a.delta);
+        return { applied: true };
+      },
+    );
+    const svc = new SubscriptionsService(
+      prisma as unknown as PrismaService,
+      config,
+      {
+        calcShippingFee: jest.fn().mockResolvedValue(15_000),
+        calcPointsEarned: jest.fn().mockResolvedValue(0),
+      } as unknown as PricingService,
+      { getTierMultiplier: jest.fn().mockResolvedValue(1) } as unknown as LoyaltyService,
+      { notify, notifySafe: notify } as unknown as NotificationsService,
+      { enqueuePush: jest.fn() } as unknown as PancakeOrderService,
+      { record: jest.fn(), recordBestEffort: jest.fn() } as unknown as AnalyticsEventsService,
+      { applyDelta } as unknown as WalletLedgerService,
+    );
+    return {
+      svc,
+      store,
+      notify,
+      rows: () => rows,
+      orders: () => orders,
+      walletDebits: () => ledger,
+    };
+  }
+
+  const at = (vn: string) => new Date(`${vn}+07:00`);
+  const fakeNow = (vn: string) => {
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'queueMicrotask'],
+    });
+    jest.setSystemTime(at(vn));
+  };
+
+  it('3 món Chợ Deli 35.000đ mỗi tuần trả Ví, cùng địa chỉ, cùng ngày: MỘT đơn 3 dòng, một phí giao, Ví trừ một lần 129.750đ', async () => {
+    fakeNow('2026-12-18T03:00:00');
+    const w = makeWorld({ rows: [{}, {}, {}] });
+    await w.svc.processDue();
+    expect(w.orders()).toHaveLength(1);
+    const order = w.orders()[0]!;
+    expect(order).toMatchObject({
+      subtotal: 105_000,
+      discount: 5_250,
+      shippingFee: 30_000,
+      total: 129_750,
+      paymentMethod: 'WALLET',
+      paymentStatus: 'PAID',
+      fulfiller: 'MERCHANT',
+      fulfillerStorefrontId: 'sf1',
+      subscriptionId: 's1',
+      idempotencyKey: `subscription:s1:${startOfVnDay().toISOString()}`,
+    });
+    expect((order.items as { create: unknown[] }).create).toHaveLength(3);
+    expect((order.shippingAddress as { food: { date: string } }).food.date).toBe(tomorrowKey());
+    expect(w.walletDebits()).toEqual([-129_750]);
+    // Mọi gói trỏ về cùng đơn và đã sang kỳ tuần sau.
+    for (const r of w.rows()) {
+      expect(r.lastOrderId).toBe(order.id);
+      expect(r.nextRunAt.toISOString()).toBe(
+        new Date(`${addDaysKey(vnDateKey(), 7)}T00:00:00+07:00`).toISOString(),
+      );
+    }
+    expect(w.notify.mock.calls.filter((c) => c[1] === 'SUBSCRIPTION_ORDER')).toHaveLength(1);
+    expect(w.notify.mock.calls.filter((c) => c[1] === 'MERCHANT_ORDER_NEW')).toHaveLength(1);
+  });
+
+  it('chạy lại cron trong đêm không ra thêm đơn, không trừ Ví thêm; "Đặt kỳ này ngay" ở gói không mang subscriptionId của đơn → 409', async () => {
+    const w = makeWorld({ rows: [{}, {}, {}] });
+    await w.svc.processDue();
+    await w.svc.processDue();
+    expect(w.orders()).toHaveLength(1);
+    expect(w.walletDebits()).toEqual([-129_750]);
+    await expect(w.svc.runNow('u1', 's2')).rejects.toMatchObject({ status: 409 });
+    expect(w.orders()).toHaveLength(1);
+  });
+
+  it('một món hết hàng: hai món còn lại vẫn chung một đơn; món hết hàng chạy riêng, hẹn thử lại, không ra đơn thứ hai', async () => {
+    const w = makeWorld({ rows: [{}, {}, {}], outOfStock: ['v2'] });
+    await w.svc.processDue();
+    expect(w.orders()).toHaveLength(1);
+    expect(w.orders()[0]).toMatchObject({ subtotal: 70_000, shippingFee: 30_000, total: 96_500 });
+    expect(w.walletDebits()).toEqual([-96_500]);
+    const s2 = w.rows().find((r) => r.id === 's2')!;
+    expect(s2.lastOrderId).toBeNull();
+    expect(s2.retryCount).toBe(1);
+    expect(vnDateKey(s2.nextRunAt)).toBe(tomorrowKey());
+  });
+
+  it('khác cách trả thì không gom: gói COD ra đơn riêng như cũ, hai gói Ví chung một đơn', async () => {
+    const w = makeWorld({ rows: [{}, {}, { paymentMethod: 'COD' }] });
+    await w.svc.processDue();
+    const totals = w
+      .orders()
+      .map((x) => [x.paymentMethod, x.total, (x.items as { create: unknown[] }).create.length]);
+    expect(totals).toEqual(
+      expect.arrayContaining([
+        ['WALLET', 96_500, 2],
+        ['COD', 63_250, 1],
+      ]),
+    );
+    expect(w.orders()).toHaveLength(2);
+    expect(w.walletDebits()).toEqual([-96_500]);
+  });
+
+  it('Ví không đủ cho cả đơn gom: không có đơn gom nửa vời, mỗi gói chạy riêng như trước (gói nào Ví còn đủ thì có đơn, gói còn lại tạm dừng)', async () => {
+    const w = makeWorld({ rows: [{}, {}, {}], walletBalance: 100_000 });
+    await w.svc.processDue();
+    expect(w.orders().map((x) => x.total)).toEqual([63_250]);
+    expect(w.walletDebits()).toEqual([-63_250]);
+    expect(
+      w
+        .rows()
+        .filter((r) => r.status === 'PAUSED')
+        .map((r) => r.pausedReason),
+    ).toEqual(['insufficient_wallet', 'insufficient_wallet']);
+  });
+
+  it('U2: giao thứ Sáu, gian hàng nghỉ đúng hôm lên đơn nên thử lại hôm sau: kỳ sau vẫn giao thứ Sáu', async () => {
+    // Thứ Năm 24/12/2026 lên đơn để giao thứ Sáu 25/12.
+    fakeNow('2026-12-24T03:00:00');
+    const w = makeWorld({ rows: [{ nextRunAt: at('2026-12-24T00:00:00') }], storePaused: true });
+    await w.svc.processDue();
+    expect(w.orders()).toHaveLength(0);
+    expect(w.rows()[0]).toMatchObject({ retryCount: 1 });
+    expect(vnDateKey(w.rows()[0]!.nextRunAt)).toBe('2026-12-25');
+    w.store.ordersPausedAt = null;
+    jest.setSystemTime(at('2026-12-25T03:00:00'));
+    await w.svc.processDue();
+    expect(w.orders()).toHaveLength(1);
+    const next = w.rows()[0]!.nextRunAt;
+    expect(next.toISOString()).toBe(at('2026-12-31T00:00:00').toISOString());
+    expect(deliveryOfRunAt(next)).toBe('2027-01-01');
+    expect(new Date('2027-01-01T00:00:00Z').getUTCDay()).toBe(
+      new Date('2026-12-25T00:00:00Z').getUTCDay(),
+    );
+  });
+
+  it('U2: API sập lúc 03:00 ngày lên đơn, chạy bù hôm sau: kỳ sau theo ngày đã hẹn, không theo ngày chạy bù', async () => {
+    fakeNow('2026-12-25T03:00:00');
+    const w = makeWorld({ rows: [{ nextRunAt: at('2026-12-24T00:00:00'), intervalWeeks: 2 }] });
+    await w.svc.processDue();
+    expect(w.orders()).toHaveLength(1);
+    expect(w.rows()[0]!.nextRunAt.toISOString()).toBe(at('2027-01-07T00:00:00').toISOString());
+  });
+
+  it('U2: cron không chạy một đêm giữa hai lượt thử lại: retryCount ghi đúng số ngày, kỳ sau vẫn đúng thứ', async () => {
+    fakeNow('2026-12-24T03:00:00');
+    const w = makeWorld({ rows: [{ nextRunAt: at('2026-12-24T00:00:00') }], storePaused: true });
+    await w.svc.processDue();
+    // Đêm 25/12 API sập; 26/12 chạy lại, gian hàng vẫn nghỉ.
+    jest.setSystemTime(at('2026-12-26T03:00:00'));
+    await w.svc.processDue();
+    expect(w.rows()[0]).toMatchObject({ retryCount: 3 });
+    expect(vnDateKey(w.rows()[0]!.nextRunAt)).toBe('2026-12-27');
+    expect(programScheduledRunKey(w.rows()[0]!)).toBe('2026-12-24');
   });
 });
 
