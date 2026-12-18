@@ -59,6 +59,7 @@ const APPROVED_LOADED_KEYS = [
     'catalog.loved_min_reviews',
     'catalog.loved_min_sold',
     'catalog.pancake_ignore_zero_stock',
+    'catalog.pdp_eco_swap_enabled',
     'catalog.pdp_nature_compare_enabled',
     'catalog.unit_price_enabled',
     'chat.enabled',

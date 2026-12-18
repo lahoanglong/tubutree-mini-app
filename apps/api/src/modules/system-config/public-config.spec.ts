@@ -199,6 +199,14 @@ describe('buildPublicConfig — greenStarterQuizEnabled', () => {
   });
 });
 
+describe('buildPublicConfig — pdpEcoSwapEnabled', () => {
+  it('mặc định tắt; chỉ boolean true thật mới bật', async () => {
+    expect((await build({})).pdpEcoSwapEnabled).toBe(false);
+    expect((await build({ 'catalog.pdp_eco_swap_enabled': true })).pdpEcoSwapEnabled).toBe(true);
+    for (const v of ['true', 1, null]) expect((await build({ 'catalog.pdp_eco_swap_enabled': v })).pdpEcoSwapEnabled).toBe(false);
+  });
+});
+
 describe('buildPublicConfig — pdpNatureCompareEnabled', () => {
   it('mặc định tắt; chỉ boolean true thật mới bật', async () => {
     expect((await build({})).pdpNatureCompareEnabled).toBe(false);

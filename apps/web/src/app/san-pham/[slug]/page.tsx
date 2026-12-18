@@ -398,12 +398,14 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               </div>
 
               {/* Điểm nổi bật: tối đa 3 dòng gộp mô tả ngắn, Điểm cộng xanh, chứng nhận (`pdpHighlights`). */}
-              <div className="empty:hidden md:[&>.tubu-highlights]:px-0">
+              <div className="empty:hidden md:[&>.tubu-highlights]:px-0 md:[&>.tubu-eco-swap]:px-0">
                 <PdpHighlightsBlock
                   benefit={showShortDesc ? shortDesc : null}
                   certifications={product.certifications}
                   ecoFacts={(product as { ecoFacts?: unknown }).ecoFacts}
                   productSlug={product.slug}
+                  ecoSwapEnabled={publicConfig?.pdpEcoSwapEnabled === true}
+                  ingredients={product.ingredients}
                 />
               </div>
             </div>
