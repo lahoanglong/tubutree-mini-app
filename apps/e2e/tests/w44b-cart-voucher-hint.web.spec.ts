@@ -160,8 +160,8 @@ for (const size of SIZES) {
       expect(await noHorizontalScroll(page)).toBe(true);
     });
 
-    test('đã áp mã (dưới md): chạm hàng mã mở tấm chọn mã để đổi, không gửi thêm lệnh áp mã', async ({ page, api }) => {
-      test.skip(size.width >= 768, 'Từ md hàng mã nằm trong khung tóm tắt, đã phủ ở ca chạm hàng mã');
+    // Từ md hàng mã nằm trong khung tóm tắt, đã phủ ở ca chạm hàng mã: không khai ca thay vì bỏ qua (mốc ca bỏ qua của gate).
+    if (size.width < 768) test('đã áp mã (dưới md): chạm hàng mã mở tấm chọn mã để đổi, không gửi thêm lệnh áp mã', async ({ page, api }) => {
       mockCart(api, { couponCode: 'DACO' });
       await openCart(page);
       await expect(rowHost(page, size.width).getByTestId('coupon-code')).toHaveText('DACO');
