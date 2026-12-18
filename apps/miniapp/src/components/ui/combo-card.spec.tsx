@@ -23,7 +23,7 @@ describe('ComboCard', () => {
     expect(screen.queryByText(/Combo -/)).toBeNull();
     expect(screen.getByText('Tiết kiệm 36.700đ')).toBeVisible();
     const btn = screen.getByRole('button', { name: 'Thêm cả combo Combo giặt sạch, 3 món, 337.300đ' });
-    expect(btn).toHaveTextContent('+ Chọn');
+    expect(btn).toHaveTextContent('+ Thêm');
     expect(screen.getByTestId('combo-save')).toHaveTextContent('-10%');
     fireEvent.click(btn);
     expect(onAddAll).toHaveBeenCalledTimes(1);

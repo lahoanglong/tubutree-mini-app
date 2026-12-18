@@ -50,7 +50,7 @@ test.describe('Combo, Vườn Xanh, Chi tiết sản phẩm (Mini 375px)', () =>
     mockTourWorld(api, user);
   });
 
-  test('Combo tiết kiệm: thẻ cao bằng nhau, hàng giá và nút "+ Chọn" thẳng đáy, thẻ thấp hơn 230px', async ({ page, api }) => {
+  test('Combo tiết kiệm: thẻ cao bằng nhau, hàng giá và nút "+ Thêm" thẳng đáy, thẻ thấp hơn 230px', async ({ page, api }) => {
     api.get('/home', { ...HOME_PUBLIC, combos: COMBOS });
     await page.goto('/');
     const rail = page.getByTestId('home-combos');
@@ -77,7 +77,7 @@ test.describe('Combo, Vườn Xanh, Chi tiết sản phẩm (Mini 375px)', () =>
       expect(b.buttonInside && b.noOverlap, JSON.stringify(b)).toBe(true);
     }
     expect(boxes[0]!.cardH).toBeLessThan(230);
-    await expect(rail.getByRole('button', { name: /^Thêm cả combo Combo bếp xanh/ })).toHaveText('+ Chọn');
+    await expect(rail.getByRole('button', { name: /^Thêm cả combo Combo bếp xanh/ })).toHaveText('+ Thêm');
     await shot(rail, 'combo-rail');
   });
 

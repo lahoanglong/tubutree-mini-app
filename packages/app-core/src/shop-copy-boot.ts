@@ -76,7 +76,6 @@ export const BOOT_COPY = {
   'offers.tabDeals': 'Săn mã',
   'offers.tabWallet': 'Mã của tôi',
   'offers.tabRewards': 'Đổi quà',
-  'combo.add': 'Thêm cả combo',
   'combo.pdpTitle': 'Combo ưu đãi',
   'combo.homeTitle': 'Combo tiết kiệm',
   'addon.title': 'Mua kèm giá tốt',
@@ -109,7 +108,7 @@ export const BOOT_COPY = {
   // Thẻ combo gọn: nhãn phần trăm dán góc ảnh, dòng phụ tóm tắt món, nút ở hàng giá (tên đọc vẫn là 'combo.addSpoken').
   'combo.saveBadge': '-{pct}%',
   'combo.summary': '{n} món · {names}',
-  'combo.pick': '+ Chọn',
+  'combo.pick': '+ Thêm',
   // Trang shop (gian hàng CTV, thương hiệu)
   'shop.tabShop': 'Shop',
   'shop.tabProducts': 'Sản phẩm',

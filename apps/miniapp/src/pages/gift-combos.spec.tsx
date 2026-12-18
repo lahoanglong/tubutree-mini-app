@@ -41,7 +41,7 @@ function renderPage() {
     </QueryClientProvider>,
   );
 }
-// Chữ hiện ra trên nút là "+ Chọn"; nút thêm cả bộ tìm theo tên đọc "Thêm cả combo …".
+// Chữ hiện ra trên nút là "+ Thêm"; nút thêm cả bộ tìm theo tên đọc "Thêm cả combo …".
 const addAllButtons = () => screen.getAllByRole('button', { name: /^Thêm cả combo/ });
 
 beforeEach(() => {

@@ -74,7 +74,7 @@ const SR_ONLY: CSSProperties = {
   border: 0,
 };
 /** Thẻ cao bằng ô của kệ (kệ kéo giãn mọi ô theo thẻ cao nhất): lưới một ô làm lớp đệm của Card giãn theo, thân thẻ cột flex đẩy hàng giá xuống đáy. */
-// Cột `minmax(0, 1fr)`: cột `auto` sẽ giãn theo dòng tóm tắt không xuống dòng và đẩy nút "+ Chọn" ra ngoài mép thẻ.
+// Cột `minmax(0, 1fr)`: cột `auto` sẽ giãn theo dòng tóm tắt không xuống dòng và đẩy nút "+ Thêm" ra ngoài mép thẻ.
 const CARD: CSSProperties = { height: '100%', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' };
 const BODY: CSSProperties = {
   height: '100%',
@@ -128,7 +128,7 @@ const PICK_BUTTON: CSSProperties = {
 
 /**
  * Khối "mua cả bộ" (Shopee/GrabMart), gọn để kệ ngang không dài: dải ảnh nhỏ nối bằng dấu "+" kèm nhãn "-n%" dán góc ảnh đầu, tiêu đề tối đa
- * 2 dòng, một dòng phụ tóm tắt món ("3 món · A, B, C"), rồi một hàng ở ĐÁY thẻ: giá combo (kèm giá lẻ gạch) bên trái, nút "+ Chọn" bên phải.
+ * 2 dòng, một dòng phụ tóm tắt món ("3 món · A, B, C"), rồi một hàng ở ĐÁY thẻ: giá combo (kèm giá lẻ gạch) bên trái, nút "+ Thêm" bên phải.
  * Thẻ giãn đủ chiều cao ô nên mọi thẻ trong kệ bằng nhau và hàng giá thẳng hàng. `itemPrices` (trang sản phẩm, Bộ quà tặng) thay dòng phụ bằng
  * từng dòng món kèm giá trong bộ. Có `onSeeItems` thì cả dải ảnh là nút "Xem từng món" (không thêm nút thứ hai).
  * Không dùng `ProductTile`: món trong combo không phải thẻ để bấm vào từng cái. Giá combo ≥ tổng lẻ thì không có nhãn tiết kiệm
