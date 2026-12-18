@@ -2165,7 +2165,7 @@ export class SubscriptionsService {
     // Giá trị hỏng (vd. còn % cũ ngoài 3–5%) làm cả hai chương trình TẮT: ghi log một lần mỗi lỗi để vận hành thấy, không im lặng.
     const err = raw === null || raw === undefined ? null : programSettingsError(raw);
     if (err && err !== this.programsConfigError)
-      this.logger.warn(`${PARTNER_PROGRAMS_KEY} không hợp lệ, hai chương trình đối tác coi như TẮT: ${err}`);
+      this.logger.warn(`${PARTNER_PROGRAMS_KEY} không hợp lệ, hai chương trình đối tác coi như TẮT: ${safeErrorText(err)}`);
     this.programsConfigError = err;
     return parsePrograms(raw);
   }
