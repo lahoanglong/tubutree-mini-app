@@ -30,7 +30,8 @@ function parseUrl(raw: string, nodeEnv: string | undefined): string | null {
     return null;
   }
   if (url.username || url.password || url.hash || url.search) return null;
-  if (url.pathname.replace(/\/+$/, '') !== PARTNER_INBOUND_PATH) return null;
+  // So đúng từng ký tự: dấu `/` cuối làm Next.js của ERP trả 308, đầu gửi coi 3xx là từ chối dứt khoát và mọi đơn bị REJECTED.
+  if (url.pathname !== PARTNER_INBOUND_PATH) return null;
   const localHttp =
     url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
   if (url.protocol !== 'https:' && !(localHttp && nodeEnv !== 'production')) return null;

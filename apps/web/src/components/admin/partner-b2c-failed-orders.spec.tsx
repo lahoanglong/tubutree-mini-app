@@ -43,6 +43,8 @@ describe('PartnerB2cFailedOrdersCard', () => {
     expect(rows[0]!.textContent).toContain('Gửi đơn');
     expect(rows[1]!.textContent).toContain('Huỷ đơn');
     expect(Array.from(rows[2]!.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Đã kiểm tay']);
+    // Huỷ tay (ERP không có lệnh huỷ qua API): Thử lại chỉ báo lại, nên chỉ còn nút Đã kiểm tay.
+    expect(Array.from(rows[1]!.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Đã kiểm tay']);
     expect(Array.from(rows[0]!.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Thử lại', 'Đã kiểm tay']);
   });
 

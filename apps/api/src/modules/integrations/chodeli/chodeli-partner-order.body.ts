@@ -87,9 +87,10 @@ export function buildPartnerInboundOrderBody(
   if (!isPushableOrderCode(order.code)) return null;
   const lines = order.items.filter((i) => isChodeliSku(i.sku));
   if (lines.length === 0) return null;
-  // Đơn cũ lẫn hàng khác: chỉ gửi dòng Chợ Deli, và chỉ thu phần tiền của các dòng đó (không phí ship, không giảm giá).
+  // Đơn cũ lẫn hàng khác: chỉ gửi dòng Chợ Deli và chỉ thu phần tiền của các dòng đó (không phí ship), nhưng không bao giờ quá tổng khách phải trả:
+  // giảm giá cấp đơn (mã, điểm) có thể làm tổng đơn nhỏ hơn tổng các dòng này.
   const partial = lines.length !== order.items.length;
-  const amount = partial ? lines.reduce((n, i) => n + i.total, 0) : order.total;
+  const amount = partial ? Math.min(lines.reduce((n, i) => n + i.total, 0), order.total) : order.total;
   const addr =
     order.shippingAddress &&
     typeof order.shippingAddress === 'object' &&

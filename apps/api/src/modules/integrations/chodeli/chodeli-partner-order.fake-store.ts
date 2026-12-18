@@ -20,7 +20,8 @@ const KNOWN_FIND = new Set(['where', 'select', 'orderBy', 'take']);
 export function fakePushStore(seed: Partial<FakePushRow>[] = []) {
   const rows = new Map<string, FakePushRow>();
   const blank = (orderCode: string): FakePushRow => ({ orderCode, pushState: 'UNKNOWN', pushAttempts: 0, pushInFlightUntil: null, pushConfirmedAt: null, cancelRequestedAt: null, cancelConfirmedAt: null, cancelResult: null, updatedAt: new Date(), createdAt: new Date(), ackedAt: null });
-  for (const s of seed) rows.set(s.orderCode!, { ...blank(s.orderCode!), ...s });
+  // Dòng gieo sẵn là dòng đã nhận lượt POST ít nhất một lần (pushAttempts 0 chỉ có giữa upsert và lúc nhận lượt); muốn ca đó thì gieo rõ pushAttempts: 0.
+  for (const s of seed) rows.set(s.orderCode!, { ...blank(s.orderCode!), pushAttempts: 1, ...s });
   const apply = (row: FakePushRow, data: Record<string, unknown>) => {
     row.updatedAt = new Date();
     for (const [k, v] of Object.entries(data)) {

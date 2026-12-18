@@ -3,31 +3,81 @@ import { Logger } from '@nestjs/common';
 import { UnrecoverableError } from 'bullmq';
 import { readChodeliPartnerOrderEnv } from './chodeli-partner-order.config';
 import { fakePushStore } from './chodeli-partner-order.fake-store';
-import { CHODELI_CANCEL_MANUAL, ChodeliPartnerOrderSender, isDefiniteNotCreated, isRetryableStatus, PARTNER_SIGNATURE_HEADER, signPartnerInboundBody } from './chodeli-partner-order.sender';
+import {
+  CHODELI_CANCEL_MANUAL,
+  ChodeliPartnerOrderSender,
+  isDefiniteNotCreated,
+  isRetryableStatus,
+  PARTNER_SIGNATURE_HEADER,
+  signPartnerInboundBody,
+} from './chodeli-partner-order.sender';
 
 const SECRET = 'chodeli-secret-not-for-prod-0123456789';
 const URL_ON = 'https://erp.example.test/api/partner/orders/inbound';
-const ON = { NODE_ENV: 'production', PARTNER_B2C_ORDER_WEBHOOK_ENABLED: 'true', PARTNER_B2C_ORDER_WEBHOOK_URL: URL_ON, PARTNER_B2C_ORDER_WEBHOOK_SECRET: SECRET };
+const ON = {
+  NODE_ENV: 'production',
+  PARTNER_B2C_ORDER_WEBHOOK_ENABLED: 'true',
+  PARTNER_B2C_ORDER_WEBHOOK_URL: URL_ON,
+  PARTNER_B2C_ORDER_WEBHOOK_SECRET: SECRET,
+};
 const PHONE = '0901234567';
 const STREET = '1 Lê Lợi';
 
 const ORDER = {
-  code: 'TT9', status: 'CONFIRMED', note: null, paymentMethod: 'COD', paymentStatus: 'PENDING', subtotal: 100000, discount: 0, shippingFee: 0, total: 100000,
-  createdAt: new Date('2026-12-17T01:00:00Z'), shippingAddress: { recipient: 'Lan', phone: PHONE, street: STREET, food: { date: '2026-12-18' } }, guestPhone: null, user: { fullName: 'Lan', phone: null },
-  items: [{ variationId: 'v1', productName: 'Rau', variationName: '1kg', unitPrice: 50000, quantity: 2, total: 100000 }],
+  code: 'TT9',
+  status: 'CONFIRMED',
+  note: null,
+  paymentMethod: 'COD',
+  paymentStatus: 'PENDING',
+  subtotal: 100000,
+  discount: 0,
+  shippingFee: 0,
+  total: 100000,
+  createdAt: new Date('2026-12-17T01:00:00Z'),
+  shippingAddress: { recipient: 'Lan', phone: PHONE, street: STREET, food: { date: '2026-12-18' } },
+  guestPhone: null,
+  user: { fullName: 'Lan', phone: null },
+  items: [
+    {
+      variationId: 'v1',
+      productName: 'Rau',
+      variationName: '1kg',
+      unitPrice: 50000,
+      quantity: 2,
+      total: 100000,
+    },
+  ],
 };
 
-const reply = (status: number, text = '') => jest.fn().mockResolvedValue({ status, text: async () => text });
+const reply = (status: number, text = '') =>
+  jest.fn().mockResolvedValue({ status, text: async () => text });
 
-function setup(env: Record<string, string> = ON, order: unknown = ORDER, fetchImpl?: jest.Mock, pushRows: Parameters<typeof fakePushStore>[0] = []) {
-  const prisma = { partnerOrderPush: fakePushStore(pushRows), order: { findUnique: jest.fn().mockResolvedValue(order) }, variation: { findMany: jest.fn().mockResolvedValue([{ id: 'v1', sku: 'CDL-RAU01' }]) } };
-  const doFetch = fetchImpl ?? jest.fn().mockResolvedValue({ status: 201, text: async () => '{"ok":true,"duplicate":false}' });
-  const sender = new ChodeliPartnerOrderSender(prisma as never, () => readChodeliPartnerOrderEnv(env), doFetch as never);
+function setup(
+  env: Record<string, string> = ON,
+  order: unknown = ORDER,
+  fetchImpl?: jest.Mock,
+  pushRows: Parameters<typeof fakePushStore>[0] = [],
+) {
+  const prisma = {
+    partnerOrderPush: fakePushStore(pushRows),
+    order: { findUnique: jest.fn().mockResolvedValue(order) },
+    variation: { findMany: jest.fn().mockResolvedValue([{ id: 'v1', sku: 'CDL-RAU01' }]) },
+  };
+  const doFetch =
+    fetchImpl ??
+    jest.fn().mockResolvedValue({ status: 201, text: async () => '{"ok":true,"duplicate":false}' });
+  const sender = new ChodeliPartnerOrderSender(
+    prisma as never,
+    () => readChodeliPartnerOrderEnv(env),
+    doFetch as never,
+  );
   return { prisma, doFetch, sender, row: () => prisma.partnerOrderPush.rows.get('TT9') };
 }
 
 function captureLogs() {
-  const spies = (['log', 'warn', 'error', 'debug', 'verbose'] as const).map((m) => jest.spyOn(Logger.prototype, m).mockImplementation(() => undefined));
+  const spies = (['log', 'warn', 'error', 'debug', 'verbose'] as const).map((m) =>
+    jest.spyOn(Logger.prototype, m).mockImplementation(() => undefined),
+  );
   return {
     text: () => spies.flatMap((s) => s.mock.calls.map((c) => String(c[0]))).join('\n'),
     restore: () => spies.forEach((s) => s.mockRestore()),
@@ -45,7 +95,14 @@ describe('ChodeliPartnerOrderSender', () => {
       ['cờ tắt', { ...ON, PARTNER_B2C_ORDER_WEBHOOK_ENABLED: 'false' }],
       ['thiếu khoá', { ...ON, PARTNER_B2C_ORDER_WEBHOOK_SECRET: '' }],
       ['khoá quá ngắn', { ...ON, PARTNER_B2C_ORDER_WEBHOOK_SECRET: 'short' }],
-      ['URL sai đường dẫn (hợp đồng cũ)', { ...ON, PARTNER_B2C_ORDER_WEBHOOK_URL: 'https://erp.example.test/api/integrations/partner-b2c/orders' }],
+      [
+        'URL sai đường dẫn (hợp đồng cũ)',
+        {
+          ...ON,
+          PARTNER_B2C_ORDER_WEBHOOK_URL:
+            'https://erp.example.test/api/integrations/partner-b2c/orders',
+        },
+      ],
     ])('%s: ném lỗi tạm để thử lại sau, không đọc DB, không gọi ra ngoài', async (_label, env) => {
       const { prisma, doFetch, sender } = setup(env);
       await expect(sender.deliver('TT9')).rejects.toThrow('chodeli_disabled');
@@ -67,7 +124,10 @@ describe('ChodeliPartnerOrderSender', () => {
       expect(init.method).toBe('POST');
       expect(init.redirect).toBe('manual');
       expect(init.signal).toBeInstanceOf(AbortSignal);
-      expect(init.headers).toEqual({ 'Content-Type': 'application/json', 'x-partner-signature': signPartnerInboundBody(SECRET, init.body) });
+      expect(init.headers).toEqual({
+        'Content-Type': 'application/json',
+        'x-partner-signature': signPartnerInboundBody(SECRET, init.body),
+      });
     });
 
     it('không có Idempotency-Key, mã khoá, giờ gửi hay chữ ký kiểu cũ trong header', async () => {
@@ -85,12 +145,16 @@ describe('ChodeliPartnerOrderSender', () => {
       const [, init] = doFetch.mock.calls[0]!;
       const expected = `sha256=${createHmac('sha256', SECRET).update(init.body, 'utf8').digest('hex')}`;
       expect(init.headers['x-partner-signature']).toBe(expected);
-      expect(signPartnerInboundBody('khoá khác 0123456789012345678901', init.body)).not.toBe(expected);
+      expect(signPartnerInboundBody('khoá khác 0123456789012345678901', init.body)).not.toBe(
+        expected,
+      );
       expect(signPartnerInboundBody(SECRET, `${init.body} `)).not.toBe(expected);
     });
 
     it('signPartnerInboundBody ra đúng vector đã biết', () => {
-      expect(signPartnerInboundBody(SECRET, '{"a":1}')).toBe('sha256=9f72c3dbd7c10deab0d10cf270dd36dc550412216fd6a8a7c2267f4b92092dd1');
+      expect(signPartnerInboundBody(SECRET, '{"a":1}')).toBe(
+        'sha256=9f72c3dbd7c10deab0d10cf270dd36dc550412216fd6a8a7c2267f4b92092dd1',
+      );
     });
 
     it('thân gửi đi là JSON khuôn ERP: mã đơn, chi nhánh, ngày, khung giờ, người nhận, ghi chú thu tiền, mã món + số lượng', async () => {
@@ -111,11 +175,20 @@ describe('ChodeliPartnerOrderSender', () => {
       jest.useFakeTimers();
       try {
         jest.setSystemTime(new Date('2026-12-17T02:00:00Z'));
-        const { doFetch, sender } = setup(ON, ORDER, jest.fn().mockResolvedValueOnce({ status: 503 }).mockResolvedValue({ status: 200, text: async () => '{"ok":true,"duplicate":true}' }));
+        const { doFetch, sender } = setup(
+          ON,
+          ORDER,
+          jest
+            .fn()
+            .mockResolvedValueOnce({ status: 503 })
+            .mockResolvedValue({ status: 200, text: async () => '{"ok":true,"duplicate":true}' }),
+        );
         await expect(sender.deliver('TT9')).rejects.toThrow('chodeli_http_503');
         jest.setSystemTime(new Date('2026-12-17T02:00:30Z'));
         expect(await sender.deliver('TT9', 2)).toBe('sent');
-        const [a, b] = doFetch.mock.calls.map((c) => c[1] as { body: string; headers: Record<string, string> });
+        const [a, b] = doFetch.mock.calls.map(
+          (c) => c[1] as { body: string; headers: Record<string, string> },
+        );
         expect(b!.body).toBe(a!.body);
         expect(b!.headers).toEqual(a!.headers);
       } finally {
@@ -125,17 +198,30 @@ describe('ChodeliPartnerOrderSender', () => {
 
     it('ghi bền TRƯỚC khi POST: lúc ERP nhận, dòng DB đã UNKNOWN, lần thử 1, mốc đang bay còn hiệu lực; xong thì CONFIRMED', async () => {
       const store = fakePushStore([]);
-      const prisma = { partnerOrderPush: store, order: { findUnique: jest.fn().mockResolvedValue(ORDER) }, variation: { findMany: jest.fn().mockResolvedValue([{ id: 'v1', sku: 'CDL-RAU01' }]) } };
-      let seen: { pushState: string; pushAttempts: number; pushInFlightUntil: Date | null } | undefined;
+      const prisma = {
+        partnerOrderPush: store,
+        order: { findUnique: jest.fn().mockResolvedValue(ORDER) },
+        variation: { findMany: jest.fn().mockResolvedValue([{ id: 'v1', sku: 'CDL-RAU01' }]) },
+      };
+      let seen:
+        | { pushState: string; pushAttempts: number; pushInFlightUntil: Date | null }
+        | undefined;
       const probe = jest.fn(async () => {
         seen = { ...store.rows.get('TT9')! };
         return { status: 201, text: async () => '{"ok":true}' };
       });
-      const sender = new ChodeliPartnerOrderSender(prisma as never, () => readChodeliPartnerOrderEnv(ON), probe as never);
+      const sender = new ChodeliPartnerOrderSender(
+        prisma as never,
+        () => readChodeliPartnerOrderEnv(ON),
+        probe as never,
+      );
       await sender.deliver('TT9');
       expect(seen).toMatchObject({ pushState: 'UNKNOWN', pushAttempts: 1 });
       expect(seen!.pushInFlightUntil!.getTime()).toBeGreaterThan(Date.now());
-      expect(store.rows.get('TT9')).toMatchObject({ pushState: 'CONFIRMED', pushInFlightUntil: null });
+      expect(store.rows.get('TT9')).toMatchObject({
+        pushState: 'CONFIRMED',
+        pushInFlightUntil: null,
+      });
     });
   });
 
@@ -162,7 +248,9 @@ describe('ChodeliPartnerOrderSender', () => {
     });
 
     it('đơn đã CONFIRMED trong DB: không gửi lại dù job được xếp lại', async () => {
-      const { doFetch, sender } = setup(ON, ORDER, undefined, [{ orderCode: 'TT9', pushState: 'CONFIRMED' }]);
+      const { doFetch, sender } = setup(ON, ORDER, undefined, [
+        { orderCode: 'TT9', pushState: 'CONFIRMED' },
+      ]);
       expect(await sender.deliver('TT9')).toBe('sent');
       expect(doFetch).not.toHaveBeenCalled();
     });
@@ -177,7 +265,9 @@ describe('ChodeliPartnerOrderSender', () => {
     });
 
     it('đơn CANCELLED mà lần trước đã thử (UNKNOWN): không gửi, ghi ý định huỷ bền một lần', async () => {
-      const { doFetch, sender, row } = setup(ON, { ...ORDER, status: 'CANCELLED' }, undefined, [{ orderCode: 'TT9', pushState: 'UNKNOWN', pushAttempts: 1 }]);
+      const { doFetch, sender, row } = setup(ON, { ...ORDER, status: 'CANCELLED' }, undefined, [
+        { orderCode: 'TT9', pushState: 'UNKNOWN', pushAttempts: 1 },
+      ]);
       expect(await sender.deliver('TT9', 2)).toBe('cancelled_before_send');
       expect(doFetch).not.toHaveBeenCalled();
       expect(row()!.cancelRequestedAt).toBeInstanceOf(Date);
@@ -185,13 +275,17 @@ describe('ChodeliPartnerOrderSender', () => {
     });
 
     it('ý định huỷ đã ghi trong DB (dù đơn còn CONFIRMED): không gửi lệnh tạo', async () => {
-      const { doFetch, sender } = setup(ON, ORDER, undefined, [{ orderCode: 'TT9', pushState: 'UNKNOWN', cancelRequestedAt: new Date() }]);
+      const { doFetch, sender } = setup(ON, ORDER, undefined, [
+        { orderCode: 'TT9', pushState: 'UNKNOWN', cancelRequestedAt: new Date() },
+      ]);
       expect(await sender.deliver('TT9', 2)).toBe('cancelled_before_send');
       expect(doFetch).not.toHaveBeenCalled();
     });
 
     it('đã CONFIRMED thì thắng ý định huỷ: trả sent, việc huỷ do deliverCancel lo', async () => {
-      const { doFetch, sender } = setup(ON, { ...ORDER, status: 'CANCELLED' }, undefined, [{ orderCode: 'TT9', pushState: 'CONFIRMED' }]);
+      const { doFetch, sender } = setup(ON, { ...ORDER, status: 'CANCELLED' }, undefined, [
+        { orderCode: 'TT9', pushState: 'CONFIRMED' },
+      ]);
       expect(await sender.deliver('TT9')).toBe('sent');
       expect(doFetch).not.toHaveBeenCalled();
     });
@@ -199,14 +293,32 @@ describe('ChodeliPartnerOrderSender', () => {
 
   describe('ERP nhận đơn', () => {
     it('201 lần đầu: sent, dòng DB CONFIRMED, gỡ mốc đang bay', async () => {
-      const { sender, row } = setup(ON, ORDER, reply(201, '{"ok":true,"draftId":"d1","draftStatus":"PENDING","externalOrderId":"TT9","duplicate":false,"subtotal":100000,"itemCount":1}'));
+      const { sender, row } = setup(
+        ON,
+        ORDER,
+        reply(
+          201,
+          '{"ok":true,"draftId":"d1","draftStatus":"PENDING","externalOrderId":"TT9","duplicate":false,"subtotal":100000,"itemCount":1}',
+        ),
+      );
       expect(await sender.deliver('TT9')).toBe('sent');
-      expect(row()).toMatchObject({ pushState: 'CONFIRMED', pushAttempts: 1, pushInFlightUntil: null });
+      expect(row()).toMatchObject({
+        pushState: 'CONFIRMED',
+        pushAttempts: 1,
+        pushInFlightUntil: null,
+      });
       expect(row()!.pushConfirmedAt).toBeInstanceOf(Date);
     });
 
     it('200 duplicate (gửi lại cùng mã đơn và cùng nội dung): cũng là sent và CONFIRMED', async () => {
-      const { sender, row } = setup(ON, ORDER, reply(200, '{"ok":true,"draftId":"d1","draftStatus":"PENDING","externalOrderId":"TT9","duplicate":true,"subtotal":100000,"itemCount":1}'));
+      const { sender, row } = setup(
+        ON,
+        ORDER,
+        reply(
+          200,
+          '{"ok":true,"draftId":"d1","draftStatus":"PENDING","externalOrderId":"TT9","duplicate":true,"subtotal":100000,"itemCount":1}',
+        ),
+      );
       expect(await sender.deliver('TT9')).toBe('sent');
       expect(row()).toMatchObject({ pushState: 'CONFIRMED', pushInFlightUntil: null });
     });
@@ -220,13 +332,21 @@ describe('ChodeliPartnerOrderSender', () => {
     it('ERP tính tổng khác giá đã bán: vẫn thành công, ghi log nhắc KAM kiểm giá', async () => {
       const logs = captureLogs();
       try {
-        const { sender } = setup(ON, ORDER, reply(201, '{"ok":true,"duplicate":false,"subtotal":104000}'));
+        const { sender } = setup(
+          ON,
+          ORDER,
+          reply(201, '{"ok":true,"duplicate":false,"subtotal":104000}'),
+        );
         expect(await sender.deliver('TT9')).toBe('sent');
         expect(logs.text()).toMatch(/ERP tính 104000 khác giá đã bán 100000.*KAM kiểm giá/);
         logs.restore();
         const same = captureLogs();
         try {
-          expect(await setup(ON, ORDER, reply(201, '{"ok":true,"subtotal":100000}')).sender.deliver('TT9')).toBe('sent');
+          expect(
+            await setup(ON, ORDER, reply(201, '{"ok":true,"subtotal":100000}')).sender.deliver(
+              'TT9',
+            ),
+          ).toBe('sent');
           expect(same.text()).not.toMatch(/KAM kiểm giá/);
         } finally {
           same.restore();
@@ -244,22 +364,40 @@ describe('ChodeliPartnerOrderSender', () => {
       [400, '{"error":"Invalid input","code":"VALIDATION"}', 'chodeli_http_400_validation'],
       [400, '{"error":"Invalid JSON","code":"INVALID_JSON"}', 'chodeli_http_400_invalid_json'],
       [400, '', 'chodeli_http_400'],
-      [404, '{"error":"Branch not found","code":"BRANCH_NOT_FOUND"}', 'chodeli_http_404_branch_not_found'],
+      [
+        404,
+        '{"error":"Branch not found","code":"BRANCH_NOT_FOUND"}',
+        'chodeli_http_404_branch_not_found',
+      ],
       [404, '<html>Not Found</html>', 'chodeli_http_404'],
       [413, '{"error":"Payload too large","code":"TOO_LARGE"}', 'chodeli_http_413_too_large'],
-      [409, '{"error":"Item unavailable","code":"ITEM_UNAVAILABLE"}', 'chodeli_http_409_item_unavailable'],
-    ])('HTTP %i (%s): dừng dứt khoát %s, dòng DB REJECTED (chắc chắn ERP chưa tạo)', async (status, text, message) => {
-      const { sender, doFetch, row } = setup(ON, ORDER, reply(status, text));
-      const err = await sender.deliver('TT9').catch((e: unknown) => e);
-      expect(err).toBeInstanceOf(UnrecoverableError);
-      expect((err as Error).message).toBe(message);
-      expect(isDefiniteNotCreated(message)).toBe(true);
-      expect(row()).toMatchObject({ pushState: 'REJECTED', pushInFlightUntil: null });
-      expect(doFetch).toHaveBeenCalledTimes(1);
-    });
+      [
+        409,
+        '{"error":"Item unavailable","code":"ITEM_UNAVAILABLE"}',
+        'chodeli_http_409_item_unavailable',
+      ],
+    ])(
+      'HTTP %i (%s): dừng dứt khoát %s, dòng DB REJECTED (chắc chắn ERP chưa tạo)',
+      async (status, text, message) => {
+        const { sender, doFetch, row } = setup(ON, ORDER, reply(status, text));
+        const err = await sender.deliver('TT9').catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(UnrecoverableError);
+        expect((err as Error).message).toBe(message);
+        expect(isDefiniteNotCreated(message)).toBe(true);
+        expect(row()).toMatchObject({ pushState: 'REJECTED', pushInFlightUntil: null });
+        expect(doFetch).toHaveBeenCalledTimes(1);
+      },
+    );
 
     it('409 PAYLOAD_MISMATCH: ERP ĐÃ có nháp mang mã đơn này nhưng nội dung khác: dừng dứt khoát nhưng dòng DB giữ UNKNOWN', async () => {
-      const { sender, row } = setup(ON, ORDER, reply(409, '{"error":"Order already exists with different content","code":"PAYLOAD_MISMATCH"}'));
+      const { sender, row } = setup(
+        ON,
+        ORDER,
+        reply(
+          409,
+          '{"error":"Order already exists with different content","code":"PAYLOAD_MISMATCH"}',
+        ),
+      );
       const err = await sender.deliver('TT9').catch((e: unknown) => e);
       expect(err).toBeInstanceOf(UnrecoverableError);
       expect((err as Error).message).toBe('chodeli_http_409_payload_mismatch');
@@ -273,13 +411,16 @@ describe('ChodeliPartnerOrderSender', () => {
       expect(row()!.pushState).toBe('UNKNOWN');
     });
 
-    it.each([403, 422])('HTTP %i (không nằm trong bảng ERP): vẫn dừng dứt khoát nhưng không dám kết luận chưa tạo, giữ UNKNOWN', async (status) => {
-      const { sender, row } = setup(ON, ORDER, reply(status, '{"error":"x","code":"FORBIDDEN"}'));
-      const err = await sender.deliver('TT9').catch((e: unknown) => e);
-      expect(err).toBeInstanceOf(UnrecoverableError);
-      expect((err as Error).message).toBe(`chodeli_http_${status}_forbidden`);
-      expect(row()!.pushState).toBe('UNKNOWN');
-    });
+    it.each([403, 422])(
+      'HTTP %i (không nằm trong bảng ERP): vẫn dừng dứt khoát nhưng không dám kết luận chưa tạo, giữ UNKNOWN',
+      async (status) => {
+        const { sender, row } = setup(ON, ORDER, reply(status, '{"error":"x","code":"FORBIDDEN"}'));
+        const err = await sender.deliver('TT9').catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(UnrecoverableError);
+        expect((err as Error).message).toBe(`chodeli_http_${status}_forbidden`);
+        expect(row()!.pushState).toBe('UNKNOWN');
+      },
+    );
 
     it.each([
       [500, ''],
@@ -289,33 +430,57 @@ describe('ChodeliPartnerOrderSender', () => {
       [408, ''],
       [425, ''],
       [429, '{"error":"Too many requests","code":"RATE_LIMITED"}'],
-    ])('HTTP %i: lỗi tạm, ném lỗi thường để BullMQ thử lại, dòng DB giữ UNKNOWN và mốc đang bay vài phút', async (status, text) => {
-      const { sender, row } = setup(ON, ORDER, reply(status, text));
-      const err = await sender.deliver('TT9').catch((e: unknown) => e);
-      expect(err).toBeInstanceOf(Error);
-      expect(err).not.toBeInstanceOf(UnrecoverableError);
-      expect((err as Error).message).toBe(`chodeli_http_${status}`);
-      expect(isDefiniteNotCreated((err as Error).message)).toBe(false);
-      expect(row()!.pushState).toBe('UNKNOWN');
-      expect(row()!.pushInFlightUntil!.getTime()).toBeGreaterThan(Date.now() + 4 * 60_000);
-    });
+    ])(
+      'HTTP %i: lỗi tạm, ném lỗi thường để BullMQ thử lại, dòng DB giữ UNKNOWN và mốc đang bay vài phút',
+      async (status, text) => {
+        const { sender, row } = setup(ON, ORDER, reply(status, text));
+        const err = await sender.deliver('TT9').catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(Error);
+        expect(err).not.toBeInstanceOf(UnrecoverableError);
+        expect((err as Error).message).toBe(`chodeli_http_${status}`);
+        expect(isDefiniteNotCreated((err as Error).message)).toBe(false);
+        expect(row()!.pushState).toBe('UNKNOWN');
+        expect(row()!.pushInFlightUntil!.getTime()).toBeGreaterThan(Date.now() + 4 * 60_000);
+      },
+    );
 
     it('lý do lấy từ trường `code` (chữ thường); văn bản tự do ở `error` không bao giờ vào thông điệp lỗi', async () => {
-      const withBody = (status: number, text: string) => setup(ON, ORDER, reply(status, text)).sender;
-      await expect(withBody(400, `{"error":"Lan ${PHONE} ${STREET} sai","code":"VALIDATION"}`).deliver('TT9')).rejects.toThrow(/^chodeli_http_400_validation$/);
-      await expect(withBody(409, `{"error":"Lan ${PHONE} sai"}`).deliver('TT9')).rejects.toThrow(/^chodeli_http_409$/);
-      await expect(withBody(400, `{"error":"item_unavailable"}`).deliver('TT9')).rejects.toThrow(/^chodeli_http_400$/);
-      await expect(withBody(400, 'không phải json').deliver('TT9')).rejects.toThrow(/^chodeli_http_400$/);
+      const withBody = (status: number, text: string) =>
+        setup(ON, ORDER, reply(status, text)).sender;
+      await expect(
+        withBody(400, `{"error":"Lan ${PHONE} ${STREET} sai","code":"VALIDATION"}`).deliver('TT9'),
+      ).rejects.toThrow(/^chodeli_http_400_validation$/);
+      await expect(withBody(409, `{"error":"Lan ${PHONE} sai"}`).deliver('TT9')).rejects.toThrow(
+        /^chodeli_http_409$/,
+      );
+      await expect(withBody(400, `{"error":"item_unavailable"}`).deliver('TT9')).rejects.toThrow(
+        /^chodeli_http_400$/,
+      );
+      await expect(withBody(400, 'không phải json').deliver('TT9')).rejects.toThrow(
+        /^chodeli_http_400$/,
+      );
       await expect(withBody(400, '[]').deliver('TT9')).rejects.toThrow(/^chodeli_http_400$/);
     });
 
-    it.each([['validation'], ['Validation'], ['VALIDATION ERROR'], [`VALID ${PHONE}`], ['1VALIDATION'], ['A'.repeat(41)], ['']])('trường `code` sai khuôn (%j) thì bỏ, không đưa vào thông điệp', async (code) => {
+    it.each([
+      ['validation'],
+      ['Validation'],
+      ['VALIDATION ERROR'],
+      [`VALID ${PHONE}`],
+      ['1VALIDATION'],
+      ['A'.repeat(41)],
+      [''],
+    ])('trường `code` sai khuôn (%j) thì bỏ, không đưa vào thông điệp', async (code) => {
       const { sender } = setup(ON, ORDER, reply(400, JSON.stringify({ error: 'x', code })));
       await expect(sender.deliver('TT9')).rejects.toThrow(/^chodeli_http_400$/);
     });
 
     it('lỗi mạng và quá hạn đều là lỗi tạm, không rò nội dung lỗi gốc', async () => {
-      const net = setup(ON, ORDER, jest.fn().mockRejectedValue(new Error(`ECONNREFUSED 10.0.0.1 ${PHONE}`)));
+      const net = setup(
+        ON,
+        ORDER,
+        jest.fn().mockRejectedValue(new Error(`ECONNREFUSED 10.0.0.1 ${PHONE}`)),
+      );
       const netErr = await net.sender.deliver('TT9').catch((e: unknown) => e);
       expect(netErr).not.toBeInstanceOf(UnrecoverableError);
       expect((netErr as Error).message).toBe('chodeli_network');
@@ -338,7 +503,9 @@ describe('ChodeliPartnerOrderSender', () => {
 
     it('lỗi đọc DB khi ghi trạng thái: chodeli_db (lỗi tạm), lệnh tạo không tới ERP', async () => {
       const { doFetch, sender, prisma } = setup();
-      prisma.partnerOrderPush.upsert.mockRejectedValueOnce(new Error('P1001 connection refused 10.0.0.5'));
+      prisma.partnerOrderPush.upsert.mockRejectedValueOnce(
+        new Error('P1001 connection refused 10.0.0.5'),
+      );
       await expect(sender.deliver('TT9')).rejects.toThrow(/^chodeli_db$/);
       expect(doFetch).not.toHaveBeenCalled();
     });
@@ -350,10 +517,41 @@ describe('ChodeliPartnerOrderSender', () => {
   });
 
   it('isDefiniteNotCreated: chỉ các lỗi chắc chắn ERP chưa ghi đơn', () => {
-    expect(['chodeli_http_400', 'chodeli_http_400_validation', 'chodeli_http_400_invalid_json', 'chodeli_http_404', 'chodeli_http_404_branch_not_found', 'chodeli_http_409_item_unavailable', 'chodeli_http_413_too_large', 'chodeli_http_413', 'chodeli_http_302', 'chodeli_http_307'].every(isDefiniteNotCreated)).toBe(true);
-    expect(['chodeli_http_409_payload_mismatch', 'chodeli_http_409', 'chodeli_http_500', 'chodeli_http_503', 'chodeli_http_401', 'chodeli_http_429', 'chodeli_http_403', 'chodeli_http_422', 'chodeli_timeout', 'chodeli_network', 'chodeli_db', 'chodeli_disabled', 'chodeli_cancel_manual'].some(isDefiniteNotCreated)).toBe(false);
+    expect(
+      [
+        'chodeli_http_400',
+        'chodeli_http_400_validation',
+        'chodeli_http_400_invalid_json',
+        'chodeli_http_404',
+        'chodeli_http_404_branch_not_found',
+        'chodeli_http_409_item_unavailable',
+        'chodeli_http_413_too_large',
+        'chodeli_http_413',
+        'chodeli_http_302',
+        'chodeli_http_307',
+      ].every(isDefiniteNotCreated),
+    ).toBe(true);
+    expect(
+      [
+        'chodeli_http_409_payload_mismatch',
+        'chodeli_http_409',
+        'chodeli_http_500',
+        'chodeli_http_503',
+        'chodeli_http_401',
+        'chodeli_http_429',
+        'chodeli_http_403',
+        'chodeli_http_422',
+        'chodeli_timeout',
+        'chodeli_network',
+        'chodeli_db',
+        'chodeli_disabled',
+        'chodeli_cancel_manual',
+      ].some(isDefiniteNotCreated),
+    ).toBe(false);
     // Không nhầm 4000/4040 hay 3000 với 400/404/3xx.
-    expect(['chodeli_http_4000', 'chodeli_http_4040', 'chodeli_http_3000'].some(isDefiniteNotCreated)).toBe(false);
+    expect(
+      ['chodeli_http_4000', 'chodeli_http_4040', 'chodeli_http_3000'].some(isDefiniteNotCreated),
+    ).toBe(false);
   });
 
   it('log không bao giờ chứa SĐT hay địa chỉ (cả khi ERP trả văn bản tự do có chúng, hoặc lỗi gốc nhắc tới chúng)', async () => {
@@ -371,14 +569,23 @@ describe('ChodeliPartnerOrderSender', () => {
         reply(401, `{"error":"${PHONE}"}`),
         reply(429, free),
         jest.fn().mockRejectedValue(new Error(`ECONNRESET ${PHONE} ${STREET}`)),
-        jest.fn().mockRejectedValue(Object.assign(new Error(`aborted ${PHONE}`), { name: 'AbortError' })),
+        jest
+          .fn()
+          .mockRejectedValue(Object.assign(new Error(`aborted ${PHONE}`), { name: 'AbortError' })),
       ];
-      for (const fetchImpl of runs) await setup(ON, ORDER, fetchImpl).sender.deliver('TT9').catch(() => undefined);
+      for (const fetchImpl of runs)
+        await setup(ON, ORDER, fetchImpl)
+          .sender.deliver('TT9')
+          .catch(() => undefined);
       const dbDown = setup();
-      dbDown.prisma.partnerOrderPush.upsert.mockRejectedValueOnce(new Error('P1001 connection refused 10.0.0.5'));
+      dbDown.prisma.partnerOrderPush.upsert.mockRejectedValueOnce(
+        new Error('P1001 connection refused 10.0.0.5'),
+      );
       await dbDown.sender.deliver('TT9').catch(() => undefined);
       const orderDown = setup();
-      orderDown.prisma.order.findUnique.mockRejectedValueOnce(new Error('P1001 connection refused 10.0.0.5'));
+      orderDown.prisma.order.findUnique.mockRejectedValueOnce(
+        new Error('P1001 connection refused 10.0.0.5'),
+      );
       await orderDown.sender.deliver('TT9').catch(() => undefined);
       const cancel = setup(ON, ORDER, undefined, [{ orderCode: 'TT9', pushState: 'CONFIRMED' }]);
       await cancel.sender.deliverCancel('TT9').catch(() => undefined);
@@ -404,21 +611,49 @@ describe('ChodeliPartnerOrderSender', () => {
     });
 
     it('ERP đã từ chối dứt khoát (REJECTED): nothing_to_cancel, không gọi ERP, dòng giữ nguyên', async () => {
-      const { doFetch, sender, row } = setup(ON, ORDER, undefined, [{ orderCode: 'TT9', pushState: 'REJECTED' }]);
+      const { doFetch, sender, row } = setup(ON, ORDER, undefined, [
+        { orderCode: 'TT9', pushState: 'REJECTED' },
+      ]);
       expect(await sender.deliverCancel('TT9')).toBe('nothing_to_cancel');
       expect(doFetch).not.toHaveBeenCalled();
-      expect(row()).toMatchObject({ pushState: 'REJECTED', cancelResult: null, cancelRequestedAt: null });
+      expect(row()).toMatchObject({
+        pushState: 'REJECTED',
+        cancelResult: null,
+        cancelRequestedAt: null,
+      });
+    });
+
+    it('dòng có nhưng chưa nhận lượt POST nào (pushAttempts 0): nothing_to_cancel, không báo Admin huỷ tay', async () => {
+      const { doFetch, sender, row } = setup(ON, ORDER, undefined, [
+        { orderCode: 'TT9', pushState: 'UNKNOWN', pushAttempts: 0 },
+      ]);
+      expect(await sender.deliverCancel('TT9')).toBe('nothing_to_cancel');
+      expect(doFetch).not.toHaveBeenCalled();
+      expect(row()).toMatchObject({ cancelResult: null });
     });
 
     it('huỷ đã xong (cancelConfirmedAt): sent, không ghi thêm', async () => {
-      const { doFetch, sender, prisma } = setup(ON, ORDER, undefined, [{ orderCode: 'TT9', pushState: 'CONFIRMED', cancelRequestedAt: new Date(), cancelConfirmedAt: new Date() }]);
+      const { doFetch, sender, prisma } = setup(ON, ORDER, undefined, [
+        {
+          orderCode: 'TT9',
+          pushState: 'CONFIRMED',
+          cancelRequestedAt: new Date(),
+          cancelConfirmedAt: new Date(),
+        },
+      ]);
       expect(await sender.deliverCancel('TT9')).toBe('sent');
       expect(doFetch).not.toHaveBeenCalled();
       expect(prisma.partnerOrderPush.update).not.toHaveBeenCalled();
     });
 
     it('lệnh tạo còn đang bay: lỗi tạm chodeli_inflight (không dứt khoát), không ghi gì, không gọi mạng', async () => {
-      const { doFetch, sender, row } = setup(ON, ORDER, undefined, [{ orderCode: 'TT9', pushState: 'UNKNOWN', pushInFlightUntil: new Date(Date.now() + 60_000) }]);
+      const { doFetch, sender, row } = setup(ON, ORDER, undefined, [
+        {
+          orderCode: 'TT9',
+          pushState: 'UNKNOWN',
+          pushInFlightUntil: new Date(Date.now() + 60_000),
+        },
+      ]);
       const err = await sender.deliverCancel('TT9').catch((e: unknown) => e);
       expect(err).toBeInstanceOf(Error);
       expect(err).not.toBeInstanceOf(UnrecoverableError);
@@ -427,21 +662,33 @@ describe('ChodeliPartnerOrderSender', () => {
       expect(doFetch).not.toHaveBeenCalled();
     });
 
-    it.each(['CONFIRMED', 'UNKNOWN'])('đơn %s rồi bị huỷ: ghi cancelResult manual + ý định huỷ, ném UnrecoverableError(chodeli_cancel_manual), không gọi mạng', async (pushState) => {
-      const fetchImpl = NEVER();
-      const { sender, row, prisma } = setup(ON, ORDER, fetchImpl, [{ orderCode: 'TT9', pushState }]);
-      const err = await sender.deliverCancel('TT9').catch((e: unknown) => e);
-      expect(err).toBeInstanceOf(UnrecoverableError);
-      expect((err as Error).message).toBe(CHODELI_CANCEL_MANUAL);
-      expect(row()).toMatchObject({ pushState, cancelResult: 'manual', cancelConfirmedAt: null });
-      expect(row()!.cancelRequestedAt).toBeInstanceOf(Date);
-      expect(fetchImpl).not.toHaveBeenCalled();
-      expect(prisma.order.findUnique).not.toHaveBeenCalled();
-    });
+    it.each(['CONFIRMED', 'UNKNOWN'])(
+      'đơn %s rồi bị huỷ: ghi cancelResult manual + ý định huỷ, ném UnrecoverableError(chodeli_cancel_manual), không gọi mạng',
+      async (pushState) => {
+        const fetchImpl = NEVER();
+        const { sender, row, prisma } = setup(ON, ORDER, fetchImpl, [
+          { orderCode: 'TT9', pushState },
+        ]);
+        const err = await sender.deliverCancel('TT9').catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(UnrecoverableError);
+        expect((err as Error).message).toBe(CHODELI_CANCEL_MANUAL);
+        expect(row()).toMatchObject({ pushState, cancelResult: 'manual', cancelConfirmedAt: null });
+        expect(row()!.cancelRequestedAt).toBeInstanceOf(Date);
+        expect(fetchImpl).not.toHaveBeenCalled();
+        expect(prisma.order.findUnique).not.toHaveBeenCalled();
+      },
+    );
 
     it('đã có ý định huỷ từ trước thì giữ nguyên mốc giờ; mốc đang bay đã qua thì không chặn', async () => {
       const requested = new Date('2026-12-17T03:00:00Z');
-      const { sender, row } = setup(ON, ORDER, NEVER(), [{ orderCode: 'TT9', pushState: 'UNKNOWN', cancelRequestedAt: requested, pushInFlightUntil: new Date(Date.now() - 1) }]);
+      const { sender, row } = setup(ON, ORDER, NEVER(), [
+        {
+          orderCode: 'TT9',
+          pushState: 'UNKNOWN',
+          cancelRequestedAt: requested,
+          pushInFlightUntil: new Date(Date.now() - 1),
+        },
+      ]);
       await expect(sender.deliverCancel('TT9')).rejects.toThrow(CHODELI_CANCEL_MANUAL);
       expect(row()!.cancelRequestedAt).toBe(requested);
       expect(row()!.cancelResult).toBe('manual');
@@ -450,7 +697,9 @@ describe('ChodeliPartnerOrderSender', () => {
     it('log nói rõ cần từ chối nháp trên ERP', async () => {
       const logs = captureLogs();
       try {
-        const { sender } = setup(ON, ORDER, NEVER(), [{ orderCode: 'TT9', pushState: 'CONFIRMED' }]);
+        const { sender } = setup(ON, ORDER, NEVER(), [
+          { orderCode: 'TT9', pushState: 'CONFIRMED' },
+        ]);
         await sender.deliverCancel('TT9').catch(() => undefined);
         expect(logs.text()).toMatch(/TT9.*từ chối nháp đơn trên ERP/);
       } finally {
@@ -459,7 +708,9 @@ describe('ChodeliPartnerOrderSender', () => {
     });
 
     it('lỗi ghi DB khi đánh dấu huỷ tay: chodeli_db (lỗi tạm, thử lại được), chưa kết luận gì', async () => {
-      const { sender, prisma } = setup(ON, ORDER, NEVER(), [{ orderCode: 'TT9', pushState: 'CONFIRMED' }]);
+      const { sender, prisma } = setup(ON, ORDER, NEVER(), [
+        { orderCode: 'TT9', pushState: 'CONFIRMED' },
+      ]);
       prisma.partnerOrderPush.update.mockRejectedValueOnce(new Error('P1001'));
       const err = await sender.deliverCancel('TT9').catch((e: unknown) => e);
       expect(err).not.toBeInstanceOf(UnrecoverableError);

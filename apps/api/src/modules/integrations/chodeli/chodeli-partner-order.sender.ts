@@ -197,7 +197,8 @@ export class ChodeliPartnerOrderSender {
       throw new Error('chodeli_disabled');
     }
     const row = await this.store.findUnique({ where: { orderCode: code } });
-    if (!row || row.pushState === 'REJECTED') {
+    // pushAttempts = 0: dòng đã tạo nhưng chưa nhận được lượt POST (huỷ chen giữa, lỗi DB), ERP chưa từng nghe về đơn này.
+    if (!row || row.pushState === 'REJECTED' || row.pushAttempts === 0) {
       this.logger.log(`Chợ Deli ${code}: ERP chưa từng nhận đơn, không cần huỷ.`);
       return 'nothing_to_cancel';
     }

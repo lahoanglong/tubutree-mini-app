@@ -129,7 +129,7 @@ export function PartnerB2cFailedOrdersCard() {
                 </p>
               </div>
               <div className="flex gap-2">
-                {o.kind !== 'chua_ro' && (
+                {o.kind !== 'chua_ro' && o.reason !== 'cancel_manual' && (
                   <button
                     type="button"
                     disabled={busy}

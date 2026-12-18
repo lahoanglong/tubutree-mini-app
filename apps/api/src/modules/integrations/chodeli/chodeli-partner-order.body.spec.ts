@@ -192,6 +192,11 @@ describe('buildPartnerInboundOrderBody', () => {
       );
     });
 
+    it('giảm giá cấp đơn làm tổng đơn nhỏ hơn phần hàng Chợ Deli: không bao giờ bảo tài xế thu quá số khách phải trả', () => {
+      const body = buildPartnerInboundOrderBody({ ...mixed(), total: 120000 })!;
+      expect(body.note.startsWith('Thu COD 120.000đ · Đơn tách')).toBe(true);
+    });
+
     it('đơn toàn hàng Chợ Deli thì không ghi "Đơn tách" và dùng đúng tổng đơn (có phí ship)', () => {
       const body = buildPartnerInboundOrderBody(order(FOOD_LINES))!;
       expect(body.note).not.toContain('Đơn tách');
