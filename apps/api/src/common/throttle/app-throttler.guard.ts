@@ -23,10 +23,6 @@ export { THROTTLE_BYPASS_HEADER } from './throttle.config';
 /** Trần đếm theo SĐT khách gõ vào: khoá của nó nói về chủ SĐT (có thể là người khác), không chỉ về người đang gọi. */
 const PHONE_KEYED_THROTTLERS: ReadonlySet<string> = new Set(['lookupPhone']);
 
-/** Tiền tố `zaloId` của tài khoản khách tự tạo theo deviceId (auth.service loginAsGuest, common/real-user.ts). */
-const GUEST_ZALO_PREFIX = 'guest_';
-const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
-
 /**
  * Throttle toàn cục theo Q-22: khoá đếm là userId khi có JWT hợp lệ, IP khi chưa; request SSR
  * của web mang token nội bộ chỉ chịu trần riêng `ssr` (xem throttle.config.ts).
@@ -52,12 +48,8 @@ export class AppThrottlerGuard extends ThrottlerGuard {
     // Tiền tố `u:` cũng giữ khoá khác với UserThrottlerGuard của ai-advisor (tracker = sub trần),
     // nếu trùng thì hai guard cùng cộng vào một khoá và route đó chỉ còn nửa giới hạn.
     if (req.user?.sub) return `u:${req.user.sub}`;
-    const bearer = this.bearerIdentity(req);
-    // Tài khoản khách (`guest_<deviceId>`) ai cũng tự tạo được hàng loạt qua /auth/guest, nên trên route @Public có GHI nó không được là một danh
-    // tính riêng: xoay N token khách sẽ nhân N lần mọi trần chống dò (tích điểm đơn sàn, đặt đơn vãng lai…). Lệnh ghi của khách đếm theo IP như
-    // người chưa đăng nhập. Lệnh đọc vẫn đếm theo tài khoản, để nhiều máy Mini App chung một IP nhà mạng không ăn chung suất duyệt hàng.
-    if (bearer && !(bearer.guest && !READ_METHODS.has(req.method))) return `u:${bearer.sub}`;
-    return `ip:${throttleIpTracker(req)}`;
+    const sub = this.subFromBearer(req);
+    return sub ? `u:${sub}` : `ip:${throttleIpTracker(req)}`;
   }
 
   /**
@@ -110,13 +102,12 @@ export class AppThrottlerGuard extends ThrottlerGuard {
   }
 
   /** Route @Public không qua JwtAuthGuard, nên tự xác minh Bearer (nếu có) để đếm theo user. */
-  private bearerIdentity(req: Request): { sub: string; guest: boolean } | undefined {
+  private subFromBearer(req: Request): string | undefined {
     const auth = req.headers?.authorization;
     if (typeof auth !== 'string' || !auth.startsWith('Bearer ')) return undefined;
     try {
-      const payload = this.jwt.verify<{ sub?: unknown; zaloId?: unknown }>(auth.slice(7).trim(), { secret: this.accessSecret });
-      if (typeof payload.sub !== 'string' || payload.sub.length === 0) return undefined;
-      return { sub: payload.sub, guest: typeof payload.zaloId === 'string' && payload.zaloId.startsWith(GUEST_ZALO_PREFIX) };
+      const payload = this.jwt.verify<{ sub?: unknown }>(auth.slice(7).trim(), { secret: this.accessSecret });
+      return typeof payload.sub === 'string' && payload.sub.length > 0 ? payload.sub : undefined;
     } catch {
       return undefined;
     }

@@ -2,6 +2,7 @@ import { Controller, Get, Header, Injectable, Logger, NotFoundException, Optiona
 import { ModuleRef } from '@nestjs/core';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../../../common/decorators/public.decorator';
+import { anonymousIpTracker } from '../../../../common/throttle/throttle.config';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { CatalogService } from '../../../catalog/catalog.service';
 import type { MssEnrichmentPayload } from '../../../catalog/mss-enrichment';
@@ -93,7 +94,7 @@ export class MssPreviewController {
   constructor(private readonly preview: MssPreviewService) {}
 
   @Public()
-  @Throttle({ default: { ttl: 60_000, limit: 60 } })
+  @Throttle({ default: { ttl: 60_000, limit: 60, getTracker: anonymousIpTracker } })
   @Get('product')
   @Header('Cache-Control', 'no-store')
   @Header('X-Robots-Tag', 'noindex, nofollow')
