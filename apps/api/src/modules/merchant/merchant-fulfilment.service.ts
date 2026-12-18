@@ -9,7 +9,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { Prisma, type MerchantPayoutStatus } from '@prisma/client';
-import type { OrderStatus } from '@tubutree/shared-types';
+import { FLOWER_STOREFRONT_SLUG, type OrderStatus } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
 import { paginated, skipTake } from '../../common/pagination';
 import { formatVnDate } from '../../common/vn-time';
@@ -433,7 +433,7 @@ export class MerchantFulfilmentService {
   private async merchantStore(userId: string) {
     const store = await this.prisma.storefront.findFirst({
       where: { ownerUserId: userId },
-      select: { id: true, type: true, isPartner: true, title: true, ownerUserId: true },
+      select: { id: true, slug: true, type: true, isPartner: true, title: true, ownerUserId: true },
     });
     if (!store || !isPartnerStore(store)) {
       throw new ForbiddenException('Chỉ gian hàng đối tác tự giao hàng mới có đơn cần giao.');
@@ -494,7 +494,8 @@ export class MerchantFulfilmentService {
     ]);
     const counts = Object.fromEntries(grouped.map((g) => [g.status, g._count._all]));
     const data = rows.map((o) => ({ ...o, sla: slaStateOf(o, sla, now) }));
-    return { ...paginated(data, page, limit, total), counts, slaConfig: sla };
+    // `flowerProof`: gian hàng Hoa mới có khối "Ảnh bó hoa" ở thẻ đơn (modules/flower-proof).
+    return { ...paginated(data, page, limit, total), counts, slaConfig: sla, flowerProof: store.slug === FLOWER_STOREFRONT_SLUG };
   }
 
   private async ownOrder(userId: string, orderId: string) {

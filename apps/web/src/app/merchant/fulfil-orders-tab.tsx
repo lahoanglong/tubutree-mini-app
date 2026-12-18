@@ -36,6 +36,7 @@ import { actionErrorText } from '@/lib/error-text';
 import { settleWithin } from '@/lib/settle-within';
 import { isStaleWriteRejection, reloadWhenStale } from '@/lib/stale-write-rejection';
 import { safeHttpUrl } from '@/lib/order-view';
+import { FlowerProofPanel } from './flower-proof-panel';
 
 const FILTERS: { k: FulfilStatus | ''; label: string }[] = [
   { k: 'CONFIRMED', label: 'Chờ xử lý' },
@@ -125,7 +126,7 @@ export function FulfilOrdersTab() {
       )}
       <div className="space-y-3">
         {orders.map((o) => (
-          <FulfilOrderCard key={o.id} order={o} onNotice={setNotice} />
+          <FulfilOrderCard key={o.id} order={o} onNotice={setNotice} flowerProof={q.data?.flowerProof === true} />
         ))}
       </div>
 
@@ -151,7 +152,7 @@ type Panel = 'ship' | 'cancel' | 'fail' | null;
 /** Nút đang chạy báo bận bằng aria-disabled thay `disabled` DOM: Chromium thả focus về body khi nút đang giữ focus bị disabled. */
 const BUSY_CLASS = 'aria-disabled:opacity-50';
 
-export function FulfilOrderCard({ order: o, onNotice }: { order: FulfilOrder; onNotice?: (text: string | null) => void }) {
+export function FulfilOrderCard({ order: o, onNotice, flowerProof = false }: { order: FulfilOrder; onNotice?: (text: string | null) => void; flowerProof?: boolean }) {
   const qc = useQueryClient();
   const [panel, setPanel] = useState<Panel>(null);
   const [carrier, setCarrier] = useState('');
@@ -362,6 +363,8 @@ export function FulfilOrderCard({ order: o, onNotice }: { order: FulfilOrder; on
           </button>
         </form>
       )}
+
+      {flowerProof && o.status !== 'CANCELLED' && o.status !== 'RETURNED' && <FlowerProofPanel orderId={o.id} canUpload={canCancel} />}
 
       {error && (
         <p role="alert" className="mt-2 text-xs text-danger-fg">

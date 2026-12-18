@@ -1182,6 +1182,7 @@ enum InvoiceStatus {
 }
 
 model Order {
+  flowerProofs            OrderFlowerProof[]
   id                      String                @id @default(cuid())
   code                    String                @unique
   idempotencyKey          String?               @unique // chống double-submit place-order (§12.1)
@@ -5396,6 +5397,25 @@ model OrderGiftCardUse {
   @@unique([orderId, cardId])
   @@index([cardId])
   @@map("order_gift_card_uses")
+}
+
+/// Ảnh bó hoa thật do gian hàng Hoa tải lên trước khi giao (flower-proof). Khách duyệt hoặc góp ý trên ảnh MỚI NHẤT của đơn.
+model OrderFlowerProof {
+  id           String    @id @default(cuid())
+  orderId      String
+  order        Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// URL Cloudinary do chính chủ gian hàng tải bằng chữ ký của họ (isOwnedFlowerProofUpload).
+  url          String    @unique
+  note         String?
+  uploadedById String
+  /// APPROVED | CHANGE_REQUEST (CHECK ở migration); null = khách chưa trả lời.
+  decision     String?
+  feedback     String?
+  decidedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([orderId, createdAt])
+  @@map("order_flower_proofs")
 }
 
 /// Link rút gọn `tubutree.com/t/<code>` (W340). Chỉ lưu đích đã qua allowlist host; KHÔNG lưu dữ liệu khách (SĐT, tên, email).

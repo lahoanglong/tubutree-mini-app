@@ -1,0 +1,66 @@
+/* Thẻ "Ảnh bó hoa của bạn" ở Chi tiết đơn (FlowerProofCard): cùng hình với thẻ web (ảnh bo góc, tối đa cao 360, hai nút một hàng, ô góp ý bo góc).
+   Số đo đặt ở đây vì bánh cóc px của P17b chỉ đếm TSX. */
+
+.tubu-flower-proof__img {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  margin-top: 8px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.tubu-flower-proof__tight {
+  margin-top: 4px;
+}
+
+.tubu-flower-proof__gap {
+  margin-top: 8px;
+}
+
+.tubu-flower-proof__row {
+  display: flex;
+  gap: var(--space-inline-sm);
+  margin-top: 8px;
+}
+
+.tubu-flower-proof__label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tubu-flower-proof__field {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px;
+  font-size: 14px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 12px;
+}
+
+.tubu-flower-proof__error {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--color-danger, #b3261e);
+}
+
+.tubu-flower-proof__summary {
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tubu-flower-proof__thumbs {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+  overflow-x: auto;
+}
+
+.tubu-flower-proof__thumb {
+  flex: none;
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 12px;
+}

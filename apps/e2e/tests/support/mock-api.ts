@@ -621,6 +621,9 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/products/facets', { facets: [] });
       // Thẻ nhắc đánh giá trong hộp thông báo: cờ reviews.reminder_card_enabled tắt như trên PROD → không có thẻ.
       api.fallback('GET', '/me/review-reminder', { card: null });
+      // Ảnh bó hoa thật ở Chi tiết đơn (đơn gian hàng đối tác tự giao) và khối ảnh ở thẻ đơn của gian hàng Hoa: chưa có ảnh nào như trên PROD.
+      api.fallback('GET', '/orders/:code/flower-proof', { proofs: [], canDecide: false });
+      api.fallback('GET', '/merchant/fulfil-orders/:id/flower-proof', []);
       // Thẻ giỏ đang chờ trong hộp thông báo: cờ cart.waiting_card_enabled tắt như trên PROD → không có thẻ.
       api.fallback('GET', '/cart/waiting', { card: null });
       api.fallback('GET', '/products/:slug/bundles', { combos: [], addons: [] });

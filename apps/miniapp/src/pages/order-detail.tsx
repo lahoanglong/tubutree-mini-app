@@ -58,6 +58,7 @@ import { OrderShipping } from '../components/orders/order-shipping';
 import { CodSwitchAction } from '../components/orders/cod-switch-action';
 import { OrderRefillShortcut } from '../components/orders/order-refill-shortcut';
 import { OrderCsatCard } from '../components/orders/order-csat-card';
+import { FlowerProofCard } from '../components/orders/flower-proof-card';
 import { refillFirstOn } from '@tubutree/app-core/refill/refill-api';
 import { refillLandingQuery } from '@tubutree/app-core/refill/refill-landing';
 import { OrderActionBar } from '../components/orders/order-action-bar';
@@ -505,6 +506,7 @@ export default function OrderDetailPage() {
           )}
         </OrderShipping>
       </Box>
+      <FlowerProofCard order={o} />
       {editOpen && canEditOrder(o) && (
         <Suspense fallback={null}>
           <OrderEditSheet
