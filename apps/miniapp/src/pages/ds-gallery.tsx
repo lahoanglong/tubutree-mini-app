@@ -110,7 +110,7 @@ const GALLERY_HIGHLIGHTS = pdpHighlights({
 });
 const GALLERY_HIGHLIGHTS_SHORT = pdpHighlights({ benefit: 'Sạch dịu nhẹ', certifications: [], eco: [] });
 const GALLERY_ECO_SWAP = ecoSwapView({
-  ecoFacts: [{ kind: 'PLASTIC_AVOIDED', variationId: null, valueGrams: 1180, baselineText: 'so với 20 chai 500ml cùng loại', label: null, co2Grams: null, sourceUrl: 'https://tubutree.com/tiet-kiem-refill' }],
+  ecoFacts: [{ kind: 'PLASTIC_AVOIDED', variationId: null, valueGrams: 1180, baselineText: 'so với 20 chai 500ml cùng loại', label: null, sourceUrl: 'https://tubutree.com/tiet-kiem-refill' }],
   variationId: null,
   ingredients: [{ name: 'Chiết xuất bồ hòn', benefit: 'Tạo bọt tự nhiên' }, { name: 'Glycerin thực vật', benefit: 'Giữ ẩm cho da tay' }, { name: 'Nước' }],
 })!;

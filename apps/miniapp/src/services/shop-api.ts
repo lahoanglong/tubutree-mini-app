@@ -402,6 +402,8 @@ export interface PublicConfig {
   storyV2Enabled?: boolean;
   /** Cờ `shipping.pdp_eta_enabled`: cùng nghĩa với `PublicConfig.pdpEtaEnabled` ở app-core. Thiếu khi API cũ → tắt. */
   pdpEtaEnabled?: boolean;
+  /** Cờ `catalog.pdp_eco_swap_enabled`: cùng nghĩa với `PublicConfig.pdpEcoSwapEnabled` ở app-core. API chỉ trả khoá khi bật; thiếu → tắt. */
+  pdpEcoSwapEnabled?: boolean;
   /** Lịch kho của ngày nhận dự kiến: cùng nghĩa với `PublicConfig.deliverySchedule` ở app-core. Thiếu khi API cũ → dùng `shippingEta`. */
   deliverySchedule?: DeliverySchedule;
   /** Cờ `growth.referral_viral_enabled`: cùng nghĩa với `PublicConfig.referralViralEnabled` ở app-core. Thiếu khi API cũ → tắt. */
