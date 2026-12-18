@@ -7,6 +7,7 @@ import {
   MATCHER_ENTRIES,
   MINIAPP_AUTO_OPEN_RESULTS,
   MINIAPP_SMARTBAR_ACTIONS,
+  isCheckoutZonesProp,
   isShareableSearchTerm,
   ORDER_ZALO_FRIEND_FROM,
   PDP_ACTIONS,
@@ -108,7 +109,8 @@ export const CLIENT_EVENT_RULES: Record<ClientEventName, EventRule> = {
     },
   },
   checkout_started: {
-    props: { entry: oneOf(CHECKOUT_ENTRIES), itemCount: COUNT, subtotal: VND, isSubset: bool },
+    // `zones`: các khu có hàng trong lần thanh toán (`household+food`), cho phễu theo khu; chỉ tên khu cố định, không mang món hay tiền.
+    props: { entry: oneOf(CHECKOUT_ENTRIES), itemCount: COUNT, subtotal: VND, isSubset: bool, zones: isCheckoutZonesProp },
   },
   notification_opened: { props: { notificationId: ID, templateCode: str(/^[A-Za-z0-9_.-]{1,64}$/) } },
   reorder_clicked: { props: { source: TOKEN, orderCode: ID, variationId: ID } },

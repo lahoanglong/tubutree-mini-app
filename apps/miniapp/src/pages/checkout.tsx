@@ -1,7 +1,7 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { CartEventGift } from '@tubutree/app-core/api/event-wheel';
 import { ZoneDeliveryNotes } from '../components/zone-delivery-notes';
-import type { CheckoutLastStep, CheckoutStep, QuotePendingGiftDTO } from '@tubutree/shared-types';
+import { checkoutZonesProp, type CheckoutLastStep, type CheckoutStep, type QuotePendingGiftDTO } from '@tubutree/shared-types';
 import { Page, useNavigate, useLocation, useSnackbar } from 'zmp-ui';
 import { Box } from '../components/ui/box';
 import { useSmartNavigate } from '../lib/smart-nav';
@@ -499,21 +499,26 @@ export default function CheckoutPage() {
   // Khoá đồng bộ "Thử lại" báo giá: lỗi báo giá giữ nguyên dòng báo trong lúc tải lại nên khách không thấy gì xảy ra và chạm tiếp,
   // mà báo giá đã có số cũ thì mỗi `refetch()` huỷ lần trước rồi hỏi lại.
   const quoteRetrying = useRef(false);
-  // `checkout_started` một lần cho báo giá thành công đầu tiên (báo giá chạy lại khi đổi địa chỉ/mã không phát thêm).
+  // `checkout_started` một lần cho báo giá thành công đầu tiên (báo giá chạy lại khi đổi địa chỉ/mã không phát thêm). Chờ báo giá đang tải lại xong:
+  // số trong bộ đệm là của giỏ/địa chỉ cũ, mà lần hỏi lại có thể bị máy chủ từ chối (vd giỏ vừa thêm Thực phẩm, địa chỉ ngoài TP.HCM).
+  const quoteFresh = quote.isSuccess && !quote.isFetching && !quote.isPlaceholderData;
   useEffect(() => {
     const f = funnel.current;
-    if (!quote.isSuccess || f.started) return;
+    if (!quoteFresh || f.started) return;
     f.started = true;
     // Nơi bấm (Giỏ, Mua ngay, Giờ vàng) ghi dấu ngay trước khi chuyển trang; không có dấu (tải lại trang) thì suy từ lựa chọn còn nhớ.
     const entry = takeCheckoutEntry();
+    // `zones`: khu có hàng trong lần thanh toán, cho phễu theo khu của Admin. Báo giá thành công nghĩa là địa chỉ đã qua hàng rào chỉ giao TP.HCM.
+    const zones = checkoutZonesProp(checkoutItems);
     trackEvent('checkout_started', 'miniapp', {
       entry: entry !== 'unknown' ? entry : itemIds ? 'cart_subset' : 'cart',
       itemCount: itemIds?.length ?? cart.data?.items.length ?? 0,
+      ...(zones ? { zones } : {}),
     });
     // Báo giá cần địa chỉ: đây là lần đầu đơn có địa chỉ (chọn sẵn, hoặc khách vừa lưu địa chỉ đầu tiên) và lần đầu khách thấy phí giao.
     funnelStep('address_saved', 0);
     funnelStep('shipping_quote_shown', 1);
-  }, [quote.isSuccess]);
+  }, [quoteFresh]);
   useEffect(() => {
     const f = funnel.current;
     return () => {

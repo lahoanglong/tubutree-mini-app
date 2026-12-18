@@ -281,6 +281,7 @@ const OpsHealthTab = dynamic(() => import('@/components/admin/ops-health-tab').t
 const CampaignReadinessCard = dynamic(() => import('./campaign-readiness-card').then((m) => m.CampaignReadinessCard));
 const CustomerRetentionCard = dynamic(() => import('./customer-retention-card').then((m) => m.CustomerRetentionCard));
 const ZonesReadinessCard = dynamic(() => import('./zones-readiness-card').then((m) => m.ZonesReadinessCard));
+const ZoneCheckoutFunnelCard = dynamic(() => import('./zone-checkout-funnel-card').then((m) => m.ZoneCheckoutFunnelCard));
 const MssConnectionCard = dynamic(() => import('./mss-connection-card').then((m) => m.MssConnectionCard));
 const MssOrderEventsCard = dynamic(() => import('./mss-order-events-card').then((m) => m.MssOrderEventsCard));
 const MssCatalogCard = dynamic(() => import('./mss-catalog-card').then((m) => m.MssCatalogCard));
@@ -1466,6 +1467,7 @@ function DashboardTab({
 
       <CampaignReadinessCard onOpen={onSelectTab} />
       <ZonesReadinessCard />
+      <ZoneCheckoutFunnelCard />
       <CustomerRetentionCard onOpen={onSelectTab} />
 
       {/* Recent Orders Section */}

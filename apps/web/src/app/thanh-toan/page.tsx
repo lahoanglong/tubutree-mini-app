@@ -10,7 +10,7 @@ import { Sprout } from 'lucide-react';
 import { useQuery, useMutation, useMutationState, useQueryClient, useIsMutating } from '@tanstack/react-query';
 import { WASTE_QUERY_KEYS } from '@tubutree/app-core/api/waste';
 import { PICKUP_ATTACH_409_RE } from '@tubutree/app-core/pickup-attach-409';
-import { ZONE_HCM_ONLY_CODE, type QuotePendingGiftDTO } from '@tubutree/shared-types';
+import { ZONE_HCM_ONLY_CODE, checkoutZonesProp, type QuotePendingGiftDTO } from '@tubutree/shared-types';
 import { ZoneAddressHint } from '@/components/zone/zone-address-hint';
 import { ZoneDeliveryNotes } from '@/components/zone/zone-delivery-notes';
 import { useAuth } from '@/lib/auth-context';
@@ -356,7 +356,9 @@ export default function CheckoutPage() {
   // Refetch lỗi vẫn giữ `data` của lần trước (React Query v5): không coi đó là báo giá hiện hành, nếu không
   // khách thấy số cũ trong khi server đã tính theo mã mới và nút Đặt hàng vẫn bật.
   const quote = quoteQ.isError ? undefined : quoteQ.data;
-  const funnel = useCheckoutFunnel({ quoteReady: quoteQ.isSuccess, itemCount: checkoutItems.length, addressId, lines: checkoutItems, value: quote?.total });
+  // Báo giá vừa được máy chủ xác nhận (không phải số trong bộ đệm đang tải lại, hay số giữ chỗ của địa chỉ trước).
+  const quoteFresh = quoteQ.isSuccess && !quoteQ.isFetching && !quoteQ.isPlaceholderData;
+  const funnel = useCheckoutFunnel({ quoteReady: quoteFresh, itemCount: checkoutItems.length, addressId, lines: checkoutItems, value: quote?.total, zones: checkoutZonesProp(checkoutItems) });
   // Giỏ có hàng của gian hàng đối tác: Điểm Xanh chỉ trả cho hàng Tubu (trần của đơn + câu giải thích; giỏ chỉ hàng đối tác thì tắt).
   const partnerPoints = pointsCapState(quote, usablePoints);
   const convertedLine = convertedPointsLine(pointsOffer, partnerPoints);
