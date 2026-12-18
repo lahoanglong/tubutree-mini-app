@@ -69,6 +69,11 @@ export interface FbtPartnerParams {
   cartProductIds?: ReadonlySet<string>;
   now?: number;
   limit?: number;
+  /**
+   * Món đang xem do Tubu Tree giao (true) hay gian hàng tự giao như Thực phẩm/Hoa (false). Có thì món cùng nơi giao đứng trước (giữ thứ tự gợi ý trong từng nhóm):
+   * chỉ món cùng kiện mới cộng vào mốc miễn phí giao của kiện đó, món kiện khác thành một kiện và một phí giao riêng. Bỏ trống: giữ nguyên thứ tự.
+   */
+  currentTubu?: boolean;
 }
 
 export interface FbtParams extends Omit<FbtPartnerParams, 'currentProductId'> {
@@ -76,7 +81,10 @@ export interface FbtParams extends Omit<FbtPartnerParams, 'currentProductId'> {
 }
 
 /** Tổng của các dòng trong `picked` (`FbtLine.key`). */
-export function frequentlyBoughtSummary(lines: readonly FbtLine[], picked: ReadonlySet<string>): FbtSummary {
+export function frequentlyBoughtSummary(
+  lines: readonly FbtLine[],
+  picked: ReadonlySet<string>,
+): FbtSummary {
   let count = 0;
   let bundleTotal = 0;
   let bundleOriginalTotal = 0;
@@ -86,7 +94,12 @@ export function frequentlyBoughtSummary(lines: readonly FbtLine[], picked: Reado
     bundleTotal += l.price;
     bundleOriginalTotal += Math.max(l.price, l.compareAt ?? l.price);
   }
-  return { count, bundleTotal, bundleOriginalTotal, bundleSavings: bundleOriginalTotal - bundleTotal };
+  return {
+    count,
+    bundleTotal,
+    bundleOriginalTotal,
+    bundleSavings: bundleOriginalTotal - bundleTotal,
+  };
 }
 
 /**
@@ -100,7 +113,14 @@ export function pickFbtPartners(params: FbtPartnerParams): FbtLine[] {
   const limit = Math.max(0, Math.min(params.limit ?? FBT_PARTNER_MAX, FBT_PARTNER_MAX));
   const seen = new Set<string>([params.currentProductId]);
   const partners: FbtLine[] = [];
-  for (const c of Array.isArray(params.candidates) ? params.candidates : []) {
+  const list = Array.isArray(params.candidates) ? params.candidates : [];
+  const isTubu = (c: ProductCard) => (c.fulfiller?.kind ?? 'TUBU') === 'TUBU';
+  const want = params.currentTubu;
+  const ordered =
+    want === undefined
+      ? list
+      : [...list.filter((c) => isTubu(c) === want), ...list.filter((c) => isTubu(c) !== want)];
+  for (const c of ordered) {
     if (partners.length >= limit) break;
     if (!c.inStock || seen.has(c.id) || params.cartProductIds?.has(c.id)) continue;
     const pricing = addOneCardPricing(c, flash, now);
@@ -117,7 +137,7 @@ export function pickFbtPartners(params: FbtPartnerParams): FbtLine[] {
       price: pricing.price,
       compareAt: pricing.compareAt,
       isCurrent: false,
-      tubu: (c.fulfiller?.kind ?? 'TUBU') === 'TUBU',
+      tubu: isTubu(c),
     });
   }
   return partners;
@@ -127,10 +147,13 @@ export function pickFbtPartners(params: FbtPartnerParams): FbtLine[] {
  * Bộ gợi ý: món đang xem + các món bổ trợ của `pickFbtPartners`. Trả null khi món đang xem hết hàng hoặc chưa có phân loại, hay không còn món bổ trợ nào
  * (khối ẩn hẳn). Tổng tính khi chọn hết. `partners` có thì dùng thay vì chọn lại (nơi gọi đã chọn để chống trùng các dải khác).
  */
-export function buildFrequentlyBoughtBundle(params: FbtParams & { partners?: readonly FbtLine[] }): FbtBundle | null {
+export function buildFrequentlyBoughtBundle(
+  params: FbtParams & { partners?: readonly FbtLine[] },
+): FbtBundle | null {
   const { current } = params;
   if (!current.inStock || !current.variationId || !(current.price > 0)) return null;
-  const partners = params.partners ?? pickFbtPartners({ ...params, currentProductId: current.productId });
+  const partners =
+    params.partners ?? pickFbtPartners({ ...params, currentProductId: current.productId });
   if (partners.length === 0) return null;
   const lines: FbtLine[] = [
     {
@@ -151,8 +174,13 @@ export function buildFrequentlyBoughtBundle(params: FbtParams & { partners?: rea
 }
 
 /** Dòng giỏ của các món đã chọn: mỗi món một đơn vị (số lượng ở ô Số lượng của trang không đổi theo bộ). */
-export function frequentlyBoughtLines(lines: readonly FbtLine[], picked: ReadonlySet<string>): { variationId: string; quantity: number }[] {
-  return lines.filter((l) => picked.has(l.key)).map((l) => ({ variationId: l.variationId, quantity: 1 }));
+export function frequentlyBoughtLines(
+  lines: readonly FbtLine[],
+  picked: ReadonlySet<string>,
+): { variationId: string; quantity: number }[] {
+  return lines
+    .filter((l) => picked.has(l.key))
+    .map((l) => ({ variationId: l.variationId, quantity: 1 }));
 }
 
 /**
@@ -172,7 +200,10 @@ export function frequentlyBoughtFreeship(p: {
   if (adding.length === 0) return null;
   const group = cartLines.filter((l) => l.stock > 0 && (l.fulfiller?.kind ?? 'TUBU') === 'TUBU');
   const before = group.reduce((s, l) => s + l.total, 0);
-  if ((p.serverFree && group.length === cartLines.length) || before >= threshold) return fillCopy('pdp.freeshipFree');
+  if ((p.serverFree && group.length === cartLines.length) || before >= threshold)
+    return fillCopy('pdp.freeshipFree');
   const left = threshold - before - adding.reduce((s, l) => s + l.price, 0);
-  return left > 0 ? fillCopy('fbt.freeshipGap', { amount: vnd(left) }) : fillCopy('fbt.freeshipReach');
+  return left > 0
+    ? fillCopy('fbt.freeshipGap', { amount: vnd(left) })
+    : fillCopy('fbt.freeshipReach');
 }

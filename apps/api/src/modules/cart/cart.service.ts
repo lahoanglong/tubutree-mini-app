@@ -1,19 +1,58 @@
-import { BadRequestException, Injectable, NotFoundException, Optional, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  Optional,
+  Logger,
+} from '@nestjs/common';
 import { COUPON_SOURCE_MEMBER_AUTO } from './coupon-source';
 import type { Prisma } from '@prisma/client';
-import { CART_WAITING_ENABLED_KEY, FLOWER_STOREFRONT_SLUG, cartLineStock, isChodeliProduct, strikePrice, type QuantityTier } from '@tubutree/shared-types';
-import { applyQuantityTiers, effectiveQuantityTiers, loadDefaultQuantityTiers } from '../pricing/quantity-tiers';
+import {
+  CART_WAITING_ENABLED_KEY,
+  FLOWER_STOREFRONT_SLUG,
+  cartLineStock,
+  isChodeliProduct,
+  strikePrice,
+  type QuantityTier,
+} from '@tubutree/shared-types';
+import {
+  applyQuantityTiers,
+  effectiveQuantityTiers,
+  loadDefaultQuantityTiers,
+} from '../pricing/quantity-tiers';
 import { PrismaService } from '../../prisma/prisma.service';
-import { CouponMinOrderError, CouponsService, normalizeCouponCode, type CouponUserFacts } from '../coupons/coupons.service';
+import {
+  CouponMinOrderError,
+  CouponsService,
+  normalizeCouponCode,
+  type CouponUserFacts,
+} from '../coupons/coupons.service';
 import { CouponClaimService } from '../coupons/coupon-claim.service';
 import { SystemConfigService } from '../system-config/system-config.service';
-import { calcTierDiscount, firstOrderFreeShipFrom, freeShipThreshold, tierDiscountPctOf } from '../pricing/pricing.service';
-import { combinedRedeemCap, COUPON_CAP_ZERO_REASON, couponCapNote, loadRedeemPct } from '../pricing/redeem-cap';
+import {
+  calcTierDiscount,
+  firstOrderFreeShipFrom,
+  freeShipThreshold,
+  tierDiscountPctOf,
+} from '../pricing/pricing.service';
+import {
+  combinedRedeemCap,
+  COUPON_CAP_ZERO_REASON,
+  couponCapNote,
+  loadRedeemPct,
+} from '../pricing/redeem-cap';
 import { FlashSaleService } from '../flash-sale/flash-sale.service';
 import { priceFlashLine } from '../flash-sale/flash-line-price';
 import { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import { ComboService, goodsAfterComboOf, type ComboGroup } from '../storefront/combo.service';
-import { applyGreenBox, comboKeyIds, greenBoxLineOf, greenBoxSummary, loadGreenBoxSettings, yieldGreenBoxToCoupon } from '../bundles/green-box';
+import {
+  applyGreenBox,
+  comboKeyIds,
+  greenBoxLineOf,
+  greenBoxSummary,
+  loadGreenBoxSettings,
+  yieldGreenBoxToCoupon,
+} from '../bundles/green-box';
 import type { CartComboGroup } from '@tubutree/shared-types';
 import { CHODELI_STOREFRONT_ID_KEY } from '../integrations/chodeli/chodeli-flags';
 import { resolvePublishedStorefront } from '../storefront/resolve-storefront';
@@ -27,6 +66,8 @@ import { batchStockMessage, cartBatchRejected } from './cart.batch-error';
 import { overStockText } from './cart.stock-message';
 import { isSellableVariation, productDiscontinuedError } from './sellable';
 import { isPartnerOwnedVariation } from './partner-goods';
+import { zoneFreeShipFrom } from './zone-free-ship';
+import { DEFAULT_MERCHANT_SHIPPING_FEE } from '../merchant/merchant-config';
 import {
   COUPON_ZERO_DISCOUNT_REASON,
   couponFlashExcludedNotice,
@@ -35,7 +76,11 @@ import {
   couponRejectReason,
   couponRejectedWithFlash,
 } from '../coupons/coupon-notice';
-import { fulfillerOf, merchantStoreUnavailableReason, storeUnavailableOnAddMessage } from '../checkout/checkout-split';
+import {
+  fulfillerOf,
+  merchantStoreUnavailableReason,
+  storeUnavailableOnAddMessage,
+} from '../checkout/checkout-split';
 import { isPartnerStore } from '../merchant/partner-store';
 import { publicImage } from '../../common/public-image';
 import { safeErrorText } from '../../common/prisma-log-safe';
@@ -48,7 +93,13 @@ const ADD_ITEM_INCLUDE = {
       name: true,
       fulfilment: true,
       storefront: {
-        select: { title: true, type: true, ordersPausedAt: true, isPartner: true, owner: { select: { role: true, isBlocked: true } } },
+        select: {
+          title: true,
+          type: true,
+          ordersPausedAt: true,
+          isPartner: true,
+          owner: { select: { role: true, isBlocked: true } },
+        },
       },
     },
   },
@@ -91,6 +142,8 @@ const CART_ITEM_SELECT = {
               type: true,
               ordersPausedAt: true,
               isPartner: true,
+              shippingFee: true,
+              freeShipFrom: true,
               owner: { select: { role: true, isBlocked: true } },
             },
           },
@@ -101,7 +154,9 @@ const CART_ITEM_SELECT = {
 } satisfies Prisma.CartItemSelect;
 
 type AddableVariation = Prisma.VariationGetPayload<{ include: typeof ADD_ITEM_INCLUDE }>;
-export type AddItemsOutcome = { ok: true; toppedUp?: number } | { ok: false; error: 'UNAVAILABLE' | 'STOCK' };
+export type AddItemsOutcome =
+  | { ok: true; toppedUp?: number }
+  | { ok: false; error: 'UNAVAILABLE' | 'STOCK' };
 
 @Injectable()
 export class CartService {
@@ -140,7 +195,9 @@ export class CartService {
    */
   async attributedSlug(userId: string, storefrontSlug?: string): Promise<string | undefined> {
     if (!this.affiliate) return storefrontSlug;
-    const { storefront } = await resolveAttribution(this.prisma, this.affiliate, userId, { storefrontSlug });
+    const { storefront } = await resolveAttribution(this.prisma, this.affiliate, userId, {
+      storefrontSlug,
+    });
     return storefront?.slug;
   }
 
@@ -151,7 +208,10 @@ export class CartService {
    */
   async getCart(userId: string, storefrontSlug?: string | null) {
     // Ghi công (tra "chạm" giới thiệu) chạy song song với lúc đọc giỏ; giá giỏ chỉ cần gian hàng ở bước combo.
-    return this.priceCart(userId, storefrontSlug === null ? undefined : prefetch(this.attributedSlug(userId, storefrontSlug)));
+    return this.priceCart(
+      userId,
+      storefrontSlug === null ? undefined : prefetch(this.attributedSlug(userId, storefrontSlug)),
+    );
   }
 
   /**
@@ -172,8 +232,14 @@ export class CartService {
     userId: string,
     /** Khoá giới hạn Giờ vàng phụ của người mua chưa xác thực (flash-buyer-keys.ts); rỗng với khách thật. */
     flashLimitKeys: readonly string[] = [],
-  ): Promise<Omit<Awaited<ReturnType<CartService['getCart']>>, 'tierDiscount' | 'freeshipThreshold'>> {
-    const { tierDiscount: _tier, freeshipThreshold: _threshold, ...priced } = await this.priceCart(userId, undefined, undefined, true, flashLimitKeys);
+  ): Promise<
+    Omit<Awaited<ReturnType<CartService['getCart']>>, 'tierDiscount' | 'freeshipThreshold'>
+  > {
+    const {
+      tierDiscount: _tier,
+      freeshipThreshold: _threshold,
+      ...priced
+    } = await this.priceCart(userId, undefined, undefined, true, flashLimitKeys);
     return priced;
   }
 
@@ -193,10 +259,24 @@ export class CartService {
       this.prisma.cart.findUnique({
         where: { userId },
         include: {
-          user: forCheckout ? false : { select: { tierId: true, phone: true, phoneVerifiedAt: true, zaloId: true, _count: { select: { orders: { where: COUNTED_ORDER_WHERE } } } } },
+          user: forCheckout
+            ? false
+            : {
+                select: {
+                  tierId: true,
+                  phone: true,
+                  phoneVerifiedAt: true,
+                  zaloId: true,
+                  _count: { select: { orders: { where: COUNTED_ORDER_WHERE } } },
+                },
+              },
         },
       }),
-      this.prisma.cartItem.findMany({ where: { cart: { userId } }, orderBy: { id: 'asc' }, select: CART_ITEM_SELECT }),
+      this.prisma.cartItem.findMany({
+        where: { cart: { userId } },
+        orderBy: { id: 'asc' },
+        select: CART_ITEM_SELECT,
+      }),
     ]);
     const found = cartRow ? { ...cartRow, items: cartItems } : null;
     const cart =
@@ -207,13 +287,28 @@ export class CartService {
         items: [],
         user: forCheckout
           ? null
-          : await this.prisma.user.findUnique({ where: { id: userId }, select: { tierId: true, phone: true, phoneVerifiedAt: true, zaloId: true, _count: { select: { orders: { where: COUNTED_ORDER_WHERE } } } } }),
+          : await this.prisma.user.findUnique({
+              where: { id: userId },
+              select: {
+                tierId: true,
+                phone: true,
+                phoneVerifiedAt: true,
+                zaloId: true,
+                _count: { select: { orders: { where: COUNTED_ORDER_WHERE } } },
+              },
+            }),
       } as unknown as NonNullable<typeof found>);
     const cartId = cart.id;
     const cartUser =
       (
         cart as {
-          user?: { tierId: string | null; phone: string | null; phoneVerifiedAt: Date | null; zaloId: string | null; _count?: { orders: number } } | null;
+          user?: {
+            tierId: string | null;
+            phone: string | null;
+            phoneVerifiedAt: Date | null;
+            zaloId: string | null;
+            _count?: { orders: number };
+          } | null;
         }
       ).user ?? null;
     // Giỏ đã đọc khách (SĐT, Zalo, số đơn đã mua) nên xét mã không đọc lại hai thứ này.
@@ -238,7 +333,12 @@ export class CartService {
         productName: it.variation.product.name,
         variationName: it.variation.name,
         slug: it.variation.product.slug,
-        thumbnail: publicImage('product', it.variation.productId, 'thumb', it.variation.product.thumbnail),
+        thumbnail: publicImage(
+          'product',
+          it.variation.productId,
+          'thumb',
+          it.variation.product.thumbnail,
+        ),
         quantity: it.quantity,
       }));
 
@@ -254,12 +354,27 @@ export class CartService {
       flashLimitKeys,
     );
     const selectedSellable = selection ? sellable.filter((it) => selection.has(it.id)) : sellable;
-    const defaultQuantityTiers = selectedSellable.some((it) => it.variation.product.quantityTiers == null)
+    const defaultQuantityTiers = selectedSellable.some(
+      (it) => it.variation.product.quantityTiers == null,
+    )
       ? await loadDefaultQuantityTiers(this.config)
       : [];
     // Gian hàng nhận hàng Chợ Deli (cấu hình `food.chodeli_storefront_id`): hàng chủ gian hàng tự thêm qua cổng đối tác mang SKU MCH- và thương hiệu = tên gian hàng,
     // nên không nhận ra bằng SKU/thương hiệu mà phải theo gian hàng thật, như dòng hoa.
-    const chodeliStorefrontId = selectedSellable.some((it) => it.variation.product.storefrontId) ? await this.config.get<unknown>(CHODELI_STOREFRONT_ID_KEY, '') : '';
+    const chodeliStorefrontId = selectedSellable.some((it) => it.variation.product.storefrontId)
+      ? await this.config.get<unknown>(CHODELI_STOREFRONT_ID_KEY, '')
+      : '';
+    // Phí mặc định chỉ đọc khi có gian hàng đặt mốc miễn phí giao mà để trống phí riêng (cùng luật phí kiện lúc đặt).
+    const defaultMerchantFee = selectedSellable.some(
+      (it) =>
+        it.variation.product.storefront?.freeShipFrom != null &&
+        it.variation.product.storefront.shippingFee == null,
+    )
+      ? ((await this.config.get<number>(
+          'merchant.default_shipping_fee',
+          DEFAULT_MERCHANT_SHIPPING_FEE,
+        )) ?? DEFAULT_MERCHANT_SHIPPING_FEE)
+      : DEFAULT_MERCHANT_SHIPPING_FEE;
     const rawLines = selectedSellable.map((it) => {
       const { unitPrice, flash, flashLimitNotice } = priceFlashLine(
         it.variation.salePrice ?? it.variation.retailPrice,
@@ -268,6 +383,10 @@ export class CartService {
       );
       const quantityTiers = effectiveQuantityTiers(it.variation.product, defaultQuantityTiers);
       const fulfiller = fulfillerOf(it.variation);
+      const zoneMark =
+        fulfiller.kind === 'MERCHANT'
+          ? zoneFreeShipFrom(it.variation.product.storefront, defaultMerchantFee)
+          : null;
       return {
         id: it.id,
         variationId: it.variationId,
@@ -276,11 +395,20 @@ export class CartService {
         productName: it.variation.product.name,
         variationName: it.variation.name,
         slug: it.variation.product.slug,
-        thumbnail: publicImage('product', it.variation.productId, 'thumb', it.variation.product.thumbnail),
+        thumbnail: publicImage(
+          'product',
+          it.variation.productId,
+          'thumb',
+          it.variation.product.thumbnail,
+        ),
         unitPrice,
         // Giá gạch theo đúng luật của thẻ, trang Giờ vàng và PDP (strikePrice): Giờ vàng thắng thì gạch giá đang bán, còn lại gạch giá niêm yết. FE gạch giá và
         // tính "Tiết kiệm" khi lớn hơn unitPrice (bằng nhau thì không vẽ gì). Chỉ là số hiển thị: không số tiền nào của giỏ đọc trường này.
-        listUnitPrice: strikePrice({ retailPrice: it.variation.retailPrice, salePrice: it.variation.salePrice, flashPrice: flash?.flashPrice }),
+        listUnitPrice: strikePrice({
+          retailPrice: it.variation.retailPrice,
+          salePrice: it.variation.salePrice,
+          flashPrice: flash?.flashPrice,
+        }),
         quantity: it.quantity,
         // Không gửi tồn thật trên LOW_STOCK_NOTICE nhưng giữ `quantity > stock` đúng khi dòng vượt tồn (xem cartLineStock).
         stock: cartLineStock(it.variation.stock, it.quantity),
@@ -289,25 +417,42 @@ export class CartService {
         isFlash: !!flash,
         flashSaleItemId: flash?.itemId ?? null,
         flashEndAt: flash?.endAt ?? null,
-        soldPct: flash ? (flash.quota > 0 ? Math.round((flash.soldCount / flash.quota) * 100) : 0) : null,
+        soldPct: flash
+          ? flash.quota > 0
+            ? Math.round((flash.soldCount / flash.quota) * 100)
+            : 0
+          : null,
         flashLimitNotice,
         // Nơi giao (docs/2026-10-14-merchant-fulfilment-design.md mục 3): giỏ chia nhóm theo đây, checkout tách đơn theo đây.
         fulfiller,
         // Hàng của gian hàng đối tác: checkout không cho trả bằng Điểm Xanh (partner-goods.ts).
         partnerOwned: isPartnerOwnedVariation(it.variation),
         // Dòng hoa theo GIAN HÀNG thật (cùng luật checkout `resolveFlowerShipment`), để web hiện ô giao hoa đúng dòng; không đoán theo slug sản phẩm.
-        ...(fulfiller.kind === 'MERCHANT' && it.variation.product.storefront?.slug === FLOWER_STOREFRONT_SLUG ? { flowerLine: true as const } : {}),
+        ...(fulfiller.kind === 'MERCHANT' &&
+        it.variation.product.storefront?.slug === FLOWER_STOREFRONT_SLUG
+          ? { flowerLine: true as const }
+          : {}),
         // Dòng Thực phẩm Chợ Deli (SKU CDL- hoặc thương hiệu Chodeli): checkout chỉ giao TP.HCM. Máy chủ gắn, không tin client.
         ...(isChodeliProduct({ brand: it.variation.product.brand, sku: it.variation.sku }) ||
-        (typeof chodeliStorefrontId === 'string' && chodeliStorefrontId !== '' && it.variation.product.storefrontId === chodeliStorefrontId)
+        (typeof chodeliStorefrontId === 'string' &&
+          chodeliStorefrontId !== '' &&
+          it.variation.product.storefrontId === chodeliStorefrontId)
           ? { foodLine: true as const }
           : {}),
+        // Mốc miễn phí giao của kiện gian hàng tự giao (Giỏ gợi ý món cùng gian hàng khi kiện còn thiếu ít). Chỉ có khi gian hàng đặt mốc và kiện có mất phí.
+        ...(zoneMark !== null ? { zoneFreeShipFrom: zoneMark } : {}),
         ...(quantityTiers.length > 0 ? { quantityTiers } : {}),
       };
     });
     const subtotal = rawLines.reduce((s, l) => s + l.total, 0);
     // Coupon base LOẠI flash item (giá flash là giá cuối, không stack coupon) và TRỪ combo (+ mua nhiều giảm sâu + Hộp Xanh) → giảm hiển thị khớp checkout.
-    const { combo, greenBox, quantityTier, goodsAfterCombo: couponBase, couponLines } = await this.couponBaseAfterCombo(rawLines, userId, await storefrontSlug, {
+    const {
+      combo,
+      greenBox,
+      quantityTier,
+      goodsAfterCombo: couponBase,
+      couponLines,
+    } = await this.couponBaseAfterCombo(rawLines, userId, await storefrontSlug, {
       code: cart.couponCode,
       userFacts,
     });
@@ -333,19 +478,30 @@ export class CartService {
     const redeemCap = combinedRedeemCap(subtotal, redeemPct);
     let couponCapNoteText: string | null = null;
     const applyCoupon = async (code: string) => {
-      const r = await this.coupons.validateAndCompute(code, userId, couponBase, couponLines, userFacts);
+      const r = await this.coupons.validateAndCompute(
+        code,
+        userId,
+        couponBase,
+        couponLines,
+        userFacts,
+      );
       // Coupon PERCENT không tự giới hạn ở subtotal khi value>100% và không set maxDiscount
       // (coupons.service.ts) — checkout đã clamp bằng Math.min(..., goodsAfterCombo), cart
       // trước đây thiếu clamp này nên có thể hiển thị discount > couponBase.
       const full = Math.min(r.discount, couponBase);
       discount = Math.min(full, redeemCap);
       freeship = r.freeship;
-      couponCapNoteText = discount > 0 && discount < full ? couponCapNote(discount, redeemPct) : null;
+      couponCapNoteText =
+        discount > 0 && discount < full ? couponCapNote(discount, redeemPct) : null;
       if (lines.length > 0 && discount === 0 && !freeship) {
         couponNotice =
           full > 0
             ? couponNotAppliedNotice(COUPON_CAP_ZERO_REASON, false, false)
-            : couponNotAppliedNotice(COUPON_ZERO_DISCOUNT_REASON, lines.some((l) => l.isFlash), hasCombo);
+            : couponNotAppliedNotice(
+                COUPON_ZERO_DISCOUNT_REASON,
+                lines.some((l) => l.isFlash),
+                hasCombo,
+              );
       } else if (discount > 0 && lines.some((l) => l.isFlash)) {
         couponNotice = couponFlashExcludedNotice(couponBase);
       }
@@ -363,7 +519,11 @@ export class CartService {
           // Phần chọn không đạt mã: báo như báo giá (giảm 0đ kèm lý do), không đụng tới mã của cả giỏ.
           discount = 0;
           freeship = false;
-          couponNotice = couponNotAppliedNotice(couponRejectReason(err, lines), lines.some((l) => l.isFlash), hasCombo);
+          couponNotice = couponNotAppliedNotice(
+            couponRejectReason(err, lines),
+            lines.some((l) => l.isFlash),
+            hasCombo,
+          );
           couponShortfall = couponShortfallOf(err);
         } else {
           // Có thể flash tạm thời kéo couponBase xuống dưới minOrder. Nếu coupon vẫn hợp lệ trên
@@ -373,20 +533,38 @@ export class CartService {
             await this.coupons.validateAndCompute(couponCode, userId, subtotal, lines, userFacts);
             discount = 0;
             freeship = false;
-            couponNotice = couponNotAppliedNotice(couponRejectReason(err, lines), lines.some((l) => l.isFlash), hasCombo);
+            couponNotice = couponNotAppliedNotice(
+              couponRejectReason(err, lines),
+              lines.some((l) => l.isFlash),
+              hasCombo,
+            );
             couponShortfall = couponShortfallOf(err);
           } catch (err2) {
             if (!(err2 instanceof BadRequestException)) throw err2;
             // Chỉ gỡ đúng mã đã đọc: giữa lúc đọc và ghi, tab khác có thể đã áp mã mới — không được xoá nhầm mã đó.
-            const cleared = await this.prisma.cart.updateMany({ where: { id: cartId, couponCode }, data: { couponCode: null } });
+            const cleared = await this.prisma.cart.updateMany({
+              where: { id: cartId, couponCode },
+              data: { couponCode: null },
+            });
             if (cleared.count > 0) {
               // Mã chỉ dùng lại được khi phần hàng tính mã (loại Giờ vàng, trừ combo) đạt mức: số thiếu lấy từ lần xét trên phần đó (`err`), không phải trên cả giỏ (`err2`).
-              const short = err2 instanceof CouponMinOrderError ? couponShortfallOf(err) : undefined;
-              couponRemoved = { code: couponCode, reason: err2.message, ...(short !== undefined ? { shortfall: short } : {}) };
+              const short =
+                err2 instanceof CouponMinOrderError ? couponShortfallOf(err) : undefined;
+              couponRemoved = {
+                code: couponCode,
+                reason: err2.message,
+                ...(short !== undefined ? { shortfall: short } : {}),
+              };
               couponCode = null;
             } else {
               // Tab khác vừa áp mã mới: trả mã đó cùng mức giảm của chính nó (tính một lần, không gỡ, không lặp lại), để mã và số giảm khớp nhau.
-              couponCode = (await this.prisma.cart.findUnique({ where: { id: cartId }, select: { couponCode: true } }))?.couponCode ?? null;
+              couponCode =
+                (
+                  await this.prisma.cart.findUnique({
+                    where: { id: cartId },
+                    select: { couponCode: true },
+                  })
+                )?.couponCode ?? null;
               discount = 0;
               freeship = false;
               couponNotice = null;
@@ -395,7 +573,11 @@ export class CartService {
                   await applyCoupon(couponCode);
                 } catch (err3) {
                   if (!(err3 instanceof BadRequestException)) throw err3;
-                  couponNotice = couponNotAppliedNotice(couponRejectReason(err3, lines), lines.some((l) => l.isFlash), hasCombo);
+                  couponNotice = couponNotAppliedNotice(
+                    couponRejectReason(err3, lines),
+                    lines.some((l) => l.isFlash),
+                    hasCombo,
+                  );
                   couponShortfall = couponShortfallOf(err3);
                 }
               }
@@ -411,12 +593,21 @@ export class CartService {
     if (!forCheckout) {
       // Giảm theo hạng đặt SAU combo và mã, trên phần còn lại, đúng thứ tự và cách làm tròn của checkout (combo → mã → hạng).
       const tierId = cartUser?.tierId;
-      tierDiscount = calcTierDiscount(Math.max(0, couponBase - discount), await tierDiscountPctOf(this.prisma, tierId));
+      tierDiscount = calcTierDiscount(
+        Math.max(0, couponBase - discount),
+        await tierDiscountPctOf(this.prisma, tierId),
+      );
 
       // Ngưỡng freeship theo hạng của khách — cùng ngưỡng checkout tính phí giao kho Tubu — để FE hiển thị tiến độ.
       const tierThreshold = await freeShipThreshold(this.config, tierId);
-      const firstOrderFrom = await firstOrderFreeShipFrom(this.config, this.prisma, userId, userFacts);
-      freeshipThreshold = firstOrderFrom != null ? Math.min(tierThreshold, firstOrderFrom) : tierThreshold;
+      const firstOrderFrom = await firstOrderFreeShipFrom(
+        this.config,
+        this.prisma,
+        userId,
+        userFacts,
+      );
+      freeshipThreshold =
+        firstOrderFrom != null ? Math.min(tierThreshold, firstOrderFrom) : tierThreshold;
     }
 
     return {
@@ -431,7 +622,9 @@ export class CartService {
       comboDiscount: combo.total,
       comboGroups: comboGroupsOf(combo.groups, lines),
       // Cờ commerce.green_box_enabled tắt thì không có hai trường này (giỏ giống hệt trước). Bật: `comboDiscount` đã gồm `greenBoxDiscount`.
-      ...(greenBox ? { greenBoxDiscount: greenBox.total, greenBox: greenBoxSummary(greenBox) } : {}),
+      ...(greenBox
+        ? { greenBoxDiscount: greenBox.total, greenBox: greenBoxSummary(greenBox) }
+        : {}),
       // Mua nhiều giảm sâu (W85): nằm TRONG `comboDiscount` (cùng đường tiền với combo/Hộp Xanh). Không dòng nào có bậc: bỏ khoá.
       ...(hasQuantityTiers ? { quantityTierDiscount: quantityTier.total } : {}),
       discount,
@@ -467,20 +660,50 @@ export class CartService {
     coupon?: { code: string | null | undefined; userFacts?: CouponUserFacts },
   ) {
     const nonFlash = lines.filter((l) => !l.isFlash);
-    const storefront = storefrontSlug ? await resolvePublishedStorefront(this.prisma, await loadPublicVisibility(this.config), storefrontSlug) : null;
+    const storefront = storefrontSlug
+      ? await resolvePublishedStorefront(
+          this.prisma,
+          await loadPublicVisibility(this.config),
+          storefrontSlug,
+        )
+      : null;
     const match = await this.combo.computeWithGroups(
       storefront?.slug ?? null,
-      nonFlash.map((l) => ({ variationId: l.variationId, productId: l.productId, total: l.total, quantity: l.quantity })),
+      nonFlash.map((l) => ({
+        variationId: l.variationId,
+        productId: l.productId,
+        total: l.total,
+        quantity: l.quantity,
+      })),
       userId,
     );
     const { combo: withQtyTier, quantityTier } = applyQuantityTiers(match, nonFlash);
     // Hộp Xanh đi sau combo và Mua nhiều giảm sâu trên chính các dòng không flash, cùng hàm với báo giá/đặt đơn (checkout.service `couponBase`).
-    const { combo, greenBox } = applyGreenBox(withQtyTier, nonFlash.map(greenBoxLineOf), await loadGreenBoxSettings(this.config), comboKeyIds(match.groups));
+    const { combo, greenBox } = applyGreenBox(
+      withQtyTier,
+      nonFlash.map(greenBoxLineOf),
+      await loadGreenBoxSettings(this.config),
+      comboKeyIds(match.groups),
+    );
     const withBox = { combo, greenBox, quantityTier, ...goodsAfterComboOf(nonFlash, combo) };
     const code = coupon?.code;
     if (!greenBox?.total || !code) return withBox;
-    return yieldGreenBoxToCoupon(withBox, { combo: withQtyTier, greenBox: null, quantityTier, ...goodsAfterComboOf(nonFlash, withQtyTier) }, (b) =>
-      this.coupons.validateAndCompute(code, userId, b.goodsAfterCombo, b.couponLines, coupon.userFacts),
+    return yieldGreenBoxToCoupon(
+      withBox,
+      {
+        combo: withQtyTier,
+        greenBox: null,
+        quantityTier,
+        ...goodsAfterComboOf(nonFlash, withQtyTier),
+      },
+      (b) =>
+        this.coupons.validateAndCompute(
+          code,
+          userId,
+          b.goodsAfterCombo,
+          b.couponLines,
+          coupon.userFacts,
+        ),
     );
   }
 
@@ -494,9 +717,12 @@ export class CartService {
     }
     // Gian hàng tạm nghỉ/ngừng bán: báo ngay thay vì để khách bỏ hàng vào giỏ rồi mới bị chặn lúc đặt (R3-MERCHANT-3).
     const store = variation.product.fulfilment === 'MERCHANT' ? variation.product.storefront : null;
-    const storeReason = store && isPartnerStore(store) ? merchantStoreUnavailableReason(store) : null;
+    const storeReason =
+      store && isPartnerStore(store) ? merchantStoreUnavailableReason(store) : null;
     if (store && storeReason) {
-      throw new BadRequestException(storeUnavailableOnAddMessage(variation.product.name, store.title, storeReason));
+      throw new BadRequestException(
+        storeUnavailableOnAddMessage(variation.product.name, store.title, storeReason),
+      );
     }
     return variation;
   }
@@ -508,7 +734,9 @@ export class CartService {
     }
     // Trần mỗi món: máy chủ chặn từ lúc cộng dồn, không để dòng giỏ vượt MAX_ITEM_QUANTITY rồi mới hỏng ở thanh toán.
     if (currentQty + addQty > MAX_ITEM_QUANTITY) {
-      throw new BadRequestException(`Mỗi món chỉ có tối đa ${MAX_ITEM_QUANTITY} sản phẩm trong giỏ.`);
+      throw new BadRequestException(
+        `Mỗi món chỉ có tối đa ${MAX_ITEM_QUANTITY} sản phẩm trong giỏ.`,
+      );
     }
   }
 
@@ -570,8 +798,14 @@ export class CartService {
     const cartId = await this.ensureCart(userId);
     const variationIds = [...new Set(lines.map((l) => l.variationId))];
     const [variations, existing] = await Promise.all([
-      this.prisma.variation.findMany({ where: { id: { in: variationIds } }, include: ADD_ITEM_INCLUDE }),
-      this.prisma.cartItem.findMany({ where: { cartId, variationId: { in: variationIds } }, select: { variationId: true, quantity: true } }),
+      this.prisma.variation.findMany({
+        where: { id: { in: variationIds } },
+        include: ADD_ITEM_INCLUDE,
+      }),
+      this.prisma.cartItem.findMany({
+        where: { cartId, variationId: { in: variationIds } },
+        select: { variationId: true, quantity: true },
+      }),
     ]);
     const byId = new Map(variations.map((v) => [v.id, v]));
     const qtyInCart = new Map(existing.map((e) => [e.variationId, e.quantity]));
@@ -582,8 +816,14 @@ export class CartService {
       try {
         this.assertStock(this.assertSellable(byId.get(line.variationId)), current, line.quantity);
       } catch (err) {
-        if (err instanceof NotFoundException) { outcomes.push({ ok: false, error: 'UNAVAILABLE' }); continue; }
-        if (err instanceof BadRequestException) { outcomes.push({ ok: false, error: 'STOCK' }); continue; }
+        if (err instanceof NotFoundException) {
+          outcomes.push({ ok: false, error: 'UNAVAILABLE' });
+          continue;
+        }
+        if (err instanceof BadRequestException) {
+          outcomes.push({ ok: false, error: 'STOCK' });
+          continue;
+        }
         throw err;
       }
       qtyInCart.set(line.variationId, current + line.quantity);
@@ -597,7 +837,11 @@ export class CartService {
         if (!base || extra.quantity <= 0) continue;
         const current = qtyInCart.get(base.line.variationId) ?? 0;
         try {
-          this.assertStock(this.assertSellable(byId.get(base.line.variationId)), current, extra.quantity);
+          this.assertStock(
+            this.assertSellable(byId.get(base.line.variationId)),
+            current,
+            extra.quantity,
+          );
         } catch (err) {
           if (err instanceof NotFoundException || err instanceof BadRequestException) continue;
           throw err;
@@ -605,11 +849,20 @@ export class CartService {
         qtyInCart.set(base.line.variationId, current + extra.quantity);
         base.quantity += extra.quantity;
         const prev = outcomes[base.index];
-        outcomes[base.index] = { ok: true, toppedUp: (prev?.ok ? (prev.toppedUp ?? 0) : 0) + extra.quantity };
+        outcomes[base.index] = {
+          ok: true,
+          toppedUp: (prev?.ok ? (prev.toppedUp ?? 0) : 0) + extra.quantity,
+        };
       }
     }
     // Hai lượt mua lại song song của cùng khách khoá các dòng giỏ theo thứ tự upsert: cùng thứ tự variationId thì chỉ chờ nhau, không khoá chéo (deadlock).
-    const byVariation = [...accepted].sort((a, b) => (a.line.variationId < b.line.variationId ? -1 : a.line.variationId > b.line.variationId ? 1 : 0));
+    const byVariation = [...accepted].sort((a, b) =>
+      a.line.variationId < b.line.variationId
+        ? -1
+        : a.line.variationId > b.line.variationId
+          ? 1
+          : 0,
+    );
     await this.prisma.$transaction(async (tx) => {
       await this.touchCart(tx, cartId);
       for (const { line, quantity } of byVariation) {
@@ -642,20 +895,34 @@ export class CartService {
    * món này" rồi cộng dồn vượt tồn. Dòng trùng variationId được gộp để tồn tính trên tổng; upsert theo thứ tự variationId để hai
    * batch khác thứ tự dòng khoá hàng cùng thứ tự (không khoá chéo).
    */
-  async addItemsBatch(userId: string, lines: { variationId: string; quantity: number }[], addSource: string | undefined, storefrontSlug?: string) {
+  async addItemsBatch(
+    userId: string,
+    lines: { variationId: string; quantity: number }[],
+    addSource: string | undefined,
+    storefrontSlug?: string,
+  ) {
     const merged = new Map<string, number>();
     for (const l of lines) merged.set(l.variationId, (merged.get(l.variationId) ?? 0) + l.quantity);
     // DTO chỉ chặn từng dòng ≤ 999; dòng trùng được gộp nên trần phải tính lại trên tổng, nếu không 20 dòng × 999 ghi một dòng giỏ 19.980.
     for (const quantity of merged.values()) {
-      if (quantity > MAX_ITEM_QUANTITY) throw new BadRequestException(`Mỗi món chỉ thêm tối đa ${MAX_ITEM_QUANTITY} sản phẩm một lần.`);
+      if (quantity > MAX_ITEM_QUANTITY)
+        throw new BadRequestException(
+          `Mỗi món chỉ thêm tối đa ${MAX_ITEM_QUANTITY} sản phẩm một lần.`,
+        );
     }
     if (merged.size > 0) {
       const cartId = await this.ensureCart(userId);
       const variationIds = [...merged.keys()];
       await this.prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT "id" FROM "carts" WHERE "id" = ${cartId} FOR NO KEY UPDATE`;
-        const variations = await tx.variation.findMany({ where: { id: { in: variationIds } }, include: ADD_ITEM_INCLUDE });
-        const existing = await tx.cartItem.findMany({ where: { cartId, variationId: { in: variationIds } }, select: { variationId: true, quantity: true } });
+        const variations = await tx.variation.findMany({
+          where: { id: { in: variationIds } },
+          include: ADD_ITEM_INCLUDE,
+        });
+        const existing = await tx.cartItem.findMany({
+          where: { cartId, variationId: { in: variationIds } },
+          select: { variationId: true, quantity: true },
+        });
         const byId = new Map(variations.map((v) => [v.id, v]));
         const qtyInCart = new Map(existing.map((e) => [e.variationId, e.quantity]));
         for (const [variationId, quantity] of merged) {
@@ -667,13 +934,21 @@ export class CartService {
           } catch (err) {
             if (err instanceof NotFoundException || err instanceof BadRequestException) {
               // Món còn tên mà bị NotFound là ngừng bán/chưa duyệt: nêu tên để khách biết món nào (FE web chỉ giữ `message`). Thiếu biến thể thì không có tên để nêu.
-              const message = err instanceof NotFoundException && productName !== null ? `${productName} đã ngừng bán.` : err.message;
+              const message =
+                err instanceof NotFoundException && productName !== null
+                  ? `${productName} đã ngừng bán.`
+                  : err.message;
               throw cartBatchRejected({ reason: 'UNAVAILABLE', variationId, productName, message });
             }
             throw err;
           }
           if ((qtyInCart.get(variationId) ?? 0) + quantity > sellable.stock) {
-            throw cartBatchRejected({ reason: 'STOCK', variationId, productName, message: batchStockMessage(sellable.product.name, sellable.stock) });
+            throw cartBatchRejected({
+              reason: 'STOCK',
+              variationId,
+              productName,
+              message: batchStockMessage(sellable.product.name, sellable.stock),
+            });
           }
         }
         const byVariation = [...merged].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
@@ -706,7 +981,8 @@ export class CartService {
       where: { id: itemId },
       include: { variation: true },
     });
-    if (!item || item.cartId !== cartId) throw new NotFoundException('Không tìm thấy mục giỏ hàng.');
+    if (!item || item.cartId !== cartId)
+      throw new NotFoundException('Không tìm thấy mục giỏ hàng.');
     if (quantity === 0) {
       await this.prisma.cartItem.delete({ where: { id: itemId } });
     } else {
@@ -735,7 +1011,10 @@ export class CartService {
    * gọi TRƯỚC khi ghi dòng giỏ: cùng thứ tự khoá (giỏ rồi tới dòng) với lệnh đặt đơn (khoá giỏ rồi xoá dòng), nên không có vòng chờ nhau. Giỏ đã bị gộp tài
    * khoản xoá giữa chừng (P2025) thì bỏ qua: không còn giỏ để đánh dấu.
    */
-  private async touchCart(db: Pick<Prisma.TransactionClient, 'cart'>, cartId: string): Promise<void> {
+  private async touchCart(
+    db: Pick<Prisma.TransactionClient, 'cart'>,
+    cartId: string,
+  ): Promise<void> {
     // Chỉ khi chủ bật thẻ "giỏ đang chờ": chạm giỏ làm nhắc giỏ bỏ quên có thể gửi lại sau mỗi lần khách thêm món (tin trong app không có trần tần suất),
     // nên cờ tắt thì giữ hành vi cũ (giỏ chỉ nhắc một lần).
     if ((await this.config.get<boolean>(CART_WAITING_ENABLED_KEY, false)) !== true) return;
@@ -747,13 +1026,18 @@ export class CartService {
   }
 
   /** Xoá nhiều dòng (dùng sau khi đặt đơn checkout TẬP CON — chỉ dọn món đã mua, giữ phần còn lại). */
-  async removeItems(userId: string, itemIds: string[], db: Prisma.TransactionClient = this.prisma): Promise<void> {
+  async removeItems(
+    userId: string,
+    itemIds: string[],
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<void> {
     if (itemIds.length === 0) return;
     const cart = await db.cart.findUnique({ where: { userId } });
     if (!cart) return;
     await db.cartItem.deleteMany({ where: { cartId: cart.id, id: { in: itemIds } } });
     // Đặt xong MỘT PHẦN giỏ cũng mở lại việc tự áp mã cho các lần thêm sau (OFF chỉ thuộc về lần giỏ trước).
-    if (cart.couponSource === 'OFF') await db.cart.update({ where: { id: cart.id }, data: { couponSource: null } });
+    if (cart.couponSource === 'OFF')
+      await db.cart.update({ where: { id: cart.id }, data: { couponSource: null } });
   }
 
   /**
@@ -780,21 +1064,39 @@ export class CartService {
     const normalized = normalizeCouponCode(code);
     // Mã in trên thẻ hộp hàng (CLAIM) gõ tay ở giỏ: nhận vào ví trước, không thì mã ẩn bị xét như mã của người khác.
     await this.claims?.claimHiddenForCart(userId, normalized);
-    const { combo, greenBox, goodsAfterCombo: couponBase, couponLines } = await this.couponBaseAfterCombo(cart.items, userId, slug, { code: normalized });
+    const {
+      combo,
+      greenBox,
+      goodsAfterCombo: couponBase,
+      couponLines,
+    } = await this.couponBaseAfterCombo(cart.items, userId, slug, { code: normalized });
     const hasCombo = combo.total - (greenBox?.total ?? 0) > 0;
     try {
       await this.coupons.validateAndCompute(normalized, userId, couponBase, couponLines);
     } catch (err) {
       // Combo chỉ áp khi giỏ đủ bộ sản phẩm của nó: mua một phần giỏ ("Mua ngay", bỏ chọn món) phần hàng tính mã có thể CAO hơn cả giỏ.
       // Mã chỉ hụt đơn tối thiểu vì combo (trước combo vẫn đạt) thì giữ lại, giỏ báo giảm 0đ kèm lời báo như mã đang giữ.
-      if (err instanceof CouponMinOrderError && hasCombo && (await this.meetsMinOrderBeforeCombo(normalized, userId, cart.items))) {
-        await this.prisma.cart.upsert({ where: { userId }, update: { couponCode: normalized, couponSource: auto ? 'AUTO' : null }, create: { userId, couponCode: normalized, couponSource: auto ? 'AUTO' : null } });
+      if (
+        err instanceof CouponMinOrderError &&
+        hasCombo &&
+        (await this.meetsMinOrderBeforeCombo(normalized, userId, cart.items))
+      ) {
+        await this.prisma.cart.upsert({
+          where: { userId },
+          update: { couponCode: normalized, couponSource: auto ? 'AUTO' : null },
+          create: { userId, couponCode: normalized, couponSource: auto ? 'AUTO' : null },
+        });
         return this.priceCart(userId, slug);
       }
-      if (err instanceof CouponMinOrderError && (await this.meetsMinOrderWithFlash(normalized, userId, cart, hasCombo))) {
+      if (
+        err instanceof CouponMinOrderError &&
+        (await this.meetsMinOrderWithFlash(normalized, userId, cart, hasCombo))
+      ) {
         if (hasCombo) {
           const hasFlash = cart.items.some((l) => l.isFlash);
-          throw new BadRequestException(couponNotAppliedNotice(couponRejectReason(err, cart.items), hasFlash, true));
+          throw new BadRequestException(
+            couponNotAppliedNotice(couponRejectReason(err, cart.items), hasFlash, true),
+          );
         }
         throw new BadRequestException(couponRejectedWithFlash(err.message, err.base));
       }
@@ -804,7 +1106,11 @@ export class CartService {
       }
       throw err;
     }
-    await this.prisma.cart.upsert({ where: { userId }, update: { couponCode: normalized, couponSource: auto ? 'AUTO' : null }, create: { userId, couponCode: normalized, couponSource: auto ? 'AUTO' : null } });
+    await this.prisma.cart.upsert({
+      where: { userId },
+      update: { couponCode: normalized, couponSource: auto ? 'AUTO' : null },
+      create: { userId, couponCode: normalized, couponSource: auto ? 'AUTO' : null },
+    });
     return this.priceCart(userId, slug);
   }
 
@@ -814,9 +1120,16 @@ export class CartService {
     userId: string,
     items: { productId: string; total: number; isFlash: boolean }[],
   ): Promise<boolean> {
-    const nonFlash = items.filter((l) => !l.isFlash).map((l) => ({ productId: l.productId, total: l.total }));
+    const nonFlash = items
+      .filter((l) => !l.isFlash)
+      .map((l) => ({ productId: l.productId, total: l.total }));
     try {
-      await this.coupons.validateAndCompute(code, userId, nonFlash.reduce((s, l) => s + l.total, 0), nonFlash);
+      await this.coupons.validateAndCompute(
+        code,
+        userId,
+        nonFlash.reduce((s, l) => s + l.total, 0),
+        nonFlash,
+      );
       return true;
     } catch (err) {
       if (err instanceof BadRequestException) return false;
@@ -833,7 +1146,12 @@ export class CartService {
   ): Promise<boolean> {
     if (!hasCombo && !cart.items.some((l) => l.isFlash)) return false;
     try {
-      await this.coupons.validateAndCompute(code, userId, cart.subtotal, cart.items.map((l) => ({ productId: l.productId, total: l.total })));
+      await this.coupons.validateAndCompute(
+        code,
+        userId,
+        cart.subtotal,
+        cart.items.map((l) => ({ productId: l.productId, total: l.total })),
+      );
       return true;
     } catch (err) {
       if (err instanceof BadRequestException) return false;
@@ -859,23 +1177,49 @@ export class CartService {
   }
 
   /** Ô mã và các dòng giỏ, đủ để quyết có tự áp mã hay không. */
-  async autoCouponState(userId: string): Promise<{ code: string | null; source: string | null; lines: { productId: string; variationId: string }[] }> {
+  async autoCouponState(
+    userId: string,
+  ): Promise<{
+    code: string | null;
+    source: string | null;
+    lines: { productId: string; variationId: string }[];
+  }> {
     const [cart, items] = await Promise.all([
-      this.prisma.cart.findUnique({ where: { userId }, select: { couponCode: true, couponSource: true } }),
-      this.prisma.cartItem.findMany({ where: { cart: { userId } }, select: { variationId: true, variation: { select: { productId: true } } } }),
+      this.prisma.cart.findUnique({
+        where: { userId },
+        select: { couponCode: true, couponSource: true },
+      }),
+      this.prisma.cartItem.findMany({
+        where: { cart: { userId } },
+        select: { variationId: true, variation: { select: { productId: true } } },
+      }),
     ]);
-    return { code: cart?.couponCode ?? null, source: cart?.couponSource ?? null, lines: items.map((i) => ({ productId: i.variation.productId, variationId: i.variationId })) };
+    return {
+      code: cart?.couponCode ?? null,
+      source: cart?.couponSource ?? null,
+      lines: items.map((i) => ({ productId: i.variation.productId, variationId: i.variationId })),
+    };
   }
 
   /** Ghi mã tự áp CHỈ khi ô mã vẫn y như lúc đã đọc: khách vừa chọn hoặc gỡ mã ở tab khác thì thôi. */
   /** Trả ô mã về trống CHỈ khi nó vẫn đang là đúng mã do móc thành viên ghi (MEMBER_AUTO) như đã đọc. Mã web tự chọn (AUTO), mã khách chọn, mã khác vừa ghi: không đụng. */
   async clearAutoCoupon(userId: string, previous: { code: string | null }): Promise<boolean> {
-    const r = await this.prisma.cart.updateMany({ where: { userId, couponCode: previous.code, couponSource: COUPON_SOURCE_MEMBER_AUTO }, data: { couponCode: null, couponSource: null } });
+    const r = await this.prisma.cart.updateMany({
+      where: { userId, couponCode: previous.code, couponSource: COUPON_SOURCE_MEMBER_AUTO },
+      data: { couponCode: null, couponSource: null },
+    });
     return r.count > 0;
   }
 
-  async setAutoCoupon(userId: string, code: string, previous: { code: string | null; source: string | null }): Promise<boolean> {
-    const r = await this.prisma.cart.updateMany({ where: { userId, couponCode: previous.code, couponSource: previous.source }, data: { couponCode: code, couponSource: COUPON_SOURCE_MEMBER_AUTO } });
+  async setAutoCoupon(
+    userId: string,
+    code: string,
+    previous: { code: string | null; source: string | null },
+  ): Promise<boolean> {
+    const r = await this.prisma.cart.updateMany({
+      where: { userId, couponCode: previous.code, couponSource: previous.source },
+      data: { couponCode: code, couponSource: COUPON_SOURCE_MEMBER_AUTO },
+    });
     return r.count > 0;
   }
 
@@ -885,12 +1229,24 @@ export class CartService {
     // tác lẽ ra vô hại (không có coupon nào để gỡ). updateMany no-op an toàn khi 0 dòng khớp.
     // Gỡ mã TỰ ÁP = khách không muốn nó: ghi 'OFF' để không áp lại. Gỡ mã khách tự chọn thì nguồn về NULL. 'OFF' chỉ xuất hiện sau khi khách gỡ một mã đã được TỰ ÁP (máy chủ hoặc thanh toán web tự áp, kể cả khi cờ giá thành viên tắt); 'OFF' được mở lại sau lần đặt đơn kế tiếp.
     // SQL: `NOT (couponSource = 'OFF')` và `{ not: 'OFF' }` đều KHÔNG khớp dòng có couponSource NULL (giỏ cũ, mã khách chọn, mã Mini), nên NULL phải được liệt kê rõ.
-    await this.prisma.cart.updateMany({ where: { userId, couponSource: 'AUTO' }, data: { couponCode: null, couponSource: 'OFF' } });
+    await this.prisma.cart.updateMany({
+      where: { userId, couponSource: 'AUTO' },
+      data: { couponCode: null, couponSource: 'OFF' },
+    });
     // Mã do móc giá thành viên tự áp cũng là mã tự áp: gỡ thì ghi OFF để không áp lại.
-    await this.prisma.cart.updateMany({ where: { userId, couponSource: COUPON_SOURCE_MEMBER_AUTO }, data: { couponCode: null, couponSource: 'OFF' } });
-    await this.prisma.cart.updateMany({ where: { userId, OR: [{ couponSource: null }, { couponSource: { not: 'OFF' } }] }, data: { couponCode: null, couponSource: null } });
+    await this.prisma.cart.updateMany({
+      where: { userId, couponSource: COUPON_SOURCE_MEMBER_AUTO },
+      data: { couponCode: null, couponSource: 'OFF' },
+    });
+    await this.prisma.cart.updateMany({
+      where: { userId, OR: [{ couponSource: null }, { couponSource: { not: 'OFF' } }] },
+      data: { couponCode: null, couponSource: null },
+    });
     // Còn mã mà nguồn là 'OFF' (trạng thái do API cũ để lại khi triển khai/quay lui): vẫn phải bỏ được mã, giữ nguyên 'OFF'.
-    await this.prisma.cart.updateMany({ where: { userId, couponCode: { not: null } }, data: { couponCode: null } });
+    await this.prisma.cart.updateMany({
+      where: { userId, couponCode: { not: null } },
+      data: { couponCode: null },
+    });
     return this.getCart(userId, storefrontSlug);
   }
 
@@ -898,11 +1254,18 @@ export class CartService {
    * Dọn giỏ sau khi đặt CẢ giỏ: chỉ xoá các dòng đã vào đơn (không xoá cả giỏ) vì giỏ có thể nhận dòng mới sau lần đọc của
    * checkout (gộp phiên khách chuyển giỏ khách sang, thêm vào giỏ ở tab khác); bỏ mã giảm giá như trước.
    */
-  async clearOrdered(userId: string, itemIds: string[], db: Prisma.TransactionClient = this.prisma): Promise<void> {
+  async clearOrdered(
+    userId: string,
+    itemIds: string[],
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<void> {
     const cart = await db.cart.findUnique({ where: { userId } });
     if (!cart) return;
     await db.cartItem.deleteMany({ where: { cartId: cart.id, id: { in: itemIds } } });
-    await db.cart.update({ where: { id: cart.id }, data: { couponCode: null, couponSource: null } });
+    await db.cart.update({
+      where: { id: cart.id },
+      data: { couponCode: null, couponSource: null },
+    });
   }
 }
 
@@ -910,11 +1273,25 @@ export class CartService {
  * Nhóm combo của giỏ cho client: đổi `variationId` của nhóm (do ComboService chia từ chính lần khớp tính `comboDiscount`) sang id dòng giỏ, theo thứ tự dòng.
  * Nhóm không còn dòng nào (giá trị lệch giữa hai lần đọc) bị bỏ; ComboService cũ không trả `groups` thì rỗng. Chỉ để hiển thị, không số tiền nào đọc nó.
  */
-function comboGroupsOf(groups: ComboGroup[] | undefined, lines: { id: string; variationId: string }[]): CartComboGroup[] {
-  const idsOf = (variationIds: string[]) => lines.filter((l) => variationIds.includes(l.variationId)).map((l) => l.id);
+function comboGroupsOf(
+  groups: ComboGroup[] | undefined,
+  lines: { id: string; variationId: string }[],
+): CartComboGroup[] {
+  const idsOf = (variationIds: string[]) =>
+    lines.filter((l) => variationIds.includes(l.variationId)).map((l) => l.id);
   return (groups ?? []).flatMap((g) => {
     const lineIds = idsOf(g.variationIds);
-    return lineIds.length === 0 ? [] : [{ id: g.id, kind: g.kind, title: g.title, discount: g.discount, lineIds, keyLineIds: idsOf(g.keyVariationIds) }];
+    return lineIds.length === 0
+      ? []
+      : [
+          {
+            id: g.id,
+            kind: g.kind,
+            title: g.title,
+            discount: g.discount,
+            lineIds,
+            keyLineIds: idsOf(g.keyVariationIds),
+          },
+        ];
   });
 }
-

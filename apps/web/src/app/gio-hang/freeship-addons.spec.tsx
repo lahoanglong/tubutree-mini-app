@@ -24,9 +24,18 @@ const state = vi.hoisted(() => ({
   upsellError: false,
   upsellCalls: [] as unknown[],
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: state.push, replace: vi.fn() }), usePathname: () => '/gio-hang' }));
-vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => null, useAuth: () => ({ user: { id: 'u' }, status: 'authenticated', initialized: true }) }));
-vi.mock('@/lib/use-flash-sales', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/use-flash-sales')>()), useActiveFlashSales: () => [] }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: state.push, replace: vi.fn() }),
+  usePathname: () => '/gio-hang',
+}));
+vi.mock('@/lib/auth-context', () => ({
+  useOptionalAuth: () => null,
+  useAuth: () => ({ user: { id: 'u' }, status: 'authenticated', initialized: true }),
+}));
+vi.mock('@/lib/use-flash-sales', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/use-flash-sales')>()),
+  useActiveFlashSales: () => [],
+}));
 vi.mock('@/lib/core-http', () => ({
   coreHttp: {
     get: async (path: string, opts?: { query?: unknown }) => {
@@ -68,17 +77,48 @@ vi.mock('@/lib/shop-client', async (importOriginal) => ({
 import CartPage from './cart-page';
 
 const line = (over: Record<string, unknown> = {}) => ({
-  id: 'i1', variationId: 'v-line', productName: 'Serum dưỡng ẩm', variationName: '30ml', slug: 'serum', thumbnail: null,
-  unitPrice: 289000, quantity: 1, stock: 9, total: 289000, ...over,
+  id: 'i1',
+  variationId: 'v-line',
+  productName: 'Serum dưỡng ẩm',
+  variationName: '30ml',
+  slug: 'serum',
+  thumbnail: null,
+  unitPrice: 289000,
+  quantity: 1,
+  stock: 9,
+  total: 289000,
+  ...over,
 });
 const cartOf = (items: unknown[], over: Record<string, unknown> = {}) => {
   const subtotal = (items as { total: number }[]).reduce((s, it) => s + it.total, 0);
-  return { items, couponCode: null, subtotal, discount: 0, freeship: subtotal >= 340000, freeshipThreshold: 340000, itemCount: items.length, ...over };
+  return {
+    items,
+    couponCode: null,
+    subtotal,
+    discount: 0,
+    freeship: subtotal >= 340000,
+    freeshipThreshold: 340000,
+    itemCount: items.length,
+    ...over,
+  };
 };
 const card = (slug: string, price: number, over: Record<string, unknown> = {}) => ({
-  id: slug, slug, brand: 'Tubu', name: `Món ${slug}`, thumbnail: null, basePrice: price, salePrice: null, isFeatured: false, inStock: true, repVariationId: `v-${slug}`, ...over,
+  id: slug,
+  slug,
+  brand: 'Tubu',
+  name: `Món ${slug}`,
+  thumbnail: null,
+  basePrice: price,
+  salePrice: null,
+  isFeatured: false,
+  inStock: true,
+  repVariationId: `v-${slug}`,
+  ...over,
 });
-const best = (cards: unknown[]) => ({ data: cards, meta: { page: 1, limit: 10, total: cards.length } });
+const best = (cards: unknown[]) => ({
+  data: cards,
+  meta: { page: 1, limit: 10, total: cards.length },
+});
 // Còn thiếu 51.000 (giỏ 289.000, mốc 340.000): món 60.000 đóng được khoảng thiếu (xếp đầu), 30.000 và 10.000 là món gần đủ (đắt trước), 100.000 vượt cửa sổ 25.000 nên bị loại.
 const BEST = best([card('a', 30000), card('b', 10000), card('c', 60000), card('d', 100000)]);
 
@@ -89,7 +129,8 @@ const mount = async () => {
   return mounted.container;
 };
 const q = (c: ParentNode, id: string) => c.querySelector<HTMLElement>(`[data-testid="${id}"]`);
-const qa = (c: ParentNode, id: string) => Array.from(c.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`));
+const qa = (c: ParentNode, id: string) =>
+  Array.from(c.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`));
 const slugs = (c: ParentNode) => qa(c, 'freeship-addon').map((e) => e.dataset.slug);
 
 beforeEach(() => {
@@ -123,7 +164,9 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
     const selectAll = c.querySelector('input[aria-label="Chọn tất cả sản phẩm"]')!;
     expect(bar.compareDocumentPosition(rail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(rail.compareDocumentPosition(selectAll) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(q(c, 'cart-freeship')!.contains(bar) && q(c, 'cart-freeship')!.contains(rail)).toBe(true);
+    expect(q(c, 'cart-freeship')!.contains(bar) && q(c, 'cart-freeship')!.contains(rail)).toBe(
+      true,
+    );
     expect(qa(c, 'freeship-progress')).toHaveLength(1);
   });
 
@@ -135,7 +178,11 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
     expect(pending).not.toBeNull();
     expect(pending.getAttribute('aria-hidden')).toBe('true');
     expect(q(c, 'cart-freeship')!.contains(pending)).toBe(true);
-    expect(pending.compareDocumentPosition(c.querySelector('input[aria-label="Chọn tất cả sản phẩm"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      pending.compareDocumentPosition(
+        c.querySelector('input[aria-label="Chọn tất cả sản phẩm"]')!,
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     // Khung chờ là đúng dòng gập 44px của dải (w47-01), cùng chữ: dải về không làm danh sách nhảy.
     expect(pending.textContent).toBe('Gợi ý thêm để được Miễn phí giao hàng');
     expect(pending.querySelector('.tubu-addon-toggle')).not.toBeNull();
@@ -165,8 +212,17 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
   });
 
   it('món đã có trong giỏ (theo slug hoặc phân loại) không được gợi ý lại', async () => {
-    state.cart = cartOf([line(), line({ id: 'i2', slug: 'a', variationId: 'v-a', total: 1, unitPrice: 1 })], { freeship: false, subtotal: 289000 });
-    state.best = best([card('a', 30000), card('b', 10000), card('c', 60000), card('e', 20000, { slug: 'e2', repVariationId: 'v-line' }), card('f', 5000)]);
+    state.cart = cartOf(
+      [line(), line({ id: 'i2', slug: 'a', variationId: 'v-a', total: 1, unitPrice: 1 })],
+      { freeship: false, subtotal: 289000 },
+    );
+    state.best = best([
+      card('a', 30000),
+      card('b', 10000),
+      card('c', 60000),
+      card('e', 20000, { slug: 'e2', repVariationId: 'v-line' }),
+      card('f', 5000),
+    ]);
     const c = await mount();
     expect(slugs(c)).toEqual(['c', 'b']);
   });
@@ -192,11 +248,24 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
     const c = await mount();
     const a = qa(c, 'freeship-addon').find((e) => e.dataset.slug === 'a')!;
     expect(a.textContent).toContain('24.000đ');
-    expect(a.querySelector('[data-testid="freeship-add"]')!.getAttribute('aria-label')).toBe('Thêm Món a vào giỏ, 24.000đ');
+    expect(a.querySelector('[data-testid="freeship-add"]')!.getAttribute('aria-label')).toBe(
+      'Thêm Món a vào giỏ, 24.000đ',
+    );
   });
 
   it('một chạm "+ Thêm": đúng phân loại, số lượng 1, giỏ cập nhật theo máy chủ, thanh đổi mức, món vừa thêm rời dải', async () => {
-    state.add = async () => cartOf([line(), line({ id: 'i2', slug: 'a', variationId: 'v-a', productName: 'Món a', unitPrice: 30000, total: 30000 })]);
+    state.add = async () =>
+      cartOf([
+        line(),
+        line({
+          id: 'i2',
+          slug: 'a',
+          variationId: 'v-a',
+          productName: 'Món a',
+          unitPrice: 30000,
+          total: 30000,
+        }),
+      ]);
     const c = await mount();
     expect(q(c, 'freeship-fill')!.style.width).toBe('85%');
     click(qa(c, 'freeship-add')[1]!);
@@ -220,7 +289,14 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
     click(qa(c, 'freeship-add')[0]!);
     await flush(2);
     expect(state.addCalls).toHaveLength(1);
-    await act(async () => done(cartOf([line(), line({ id: 'i2', slug: 'c', variationId: 'v-c', total: 60000, unitPrice: 60000 })])));
+    await act(async () =>
+      done(
+        cartOf([
+          line(),
+          line({ id: 'i2', slug: 'c', variationId: 'v-c', total: 60000, unitPrice: 60000 }),
+        ]),
+      ),
+    );
     await flush(4);
     expect(state.addCalls).toHaveLength(1);
   });
@@ -244,7 +320,10 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
     await flush(2);
     click(qa(c, 'freeship-add')[1]!);
     await flush(2);
-    expect(state.addCalls).toEqual([['v-c', 1], ['v-a', 1]]);
+    expect(state.addCalls).toEqual([
+      ['v-c', 1],
+      ['v-a', 1],
+    ]);
     // Lệnh sau cùng là món "a": khoá theo lệnh sau cùng sẽ mở nhầm món "c" đang bay.
     click(qa(c, 'freeship-add')[0]!);
     await flush(2);
@@ -254,8 +333,22 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
   it('hai lệnh chồng nhau mà phản hồi về lệch thứ tự: giỏ được tải lại từ máy chủ, không để phản hồi cũ ghi đè', async () => {
     const calls: ((v: unknown) => void)[] = [];
     state.add = () => new Promise((r) => calls.push(r));
-    const lineC = line({ id: 'i2', slug: 'c', variationId: 'v-c', productName: 'Món c', unitPrice: 60000, total: 60000 });
-    const lineA = line({ id: 'i3', slug: 'a', variationId: 'v-a', productName: 'Món a', unitPrice: 30000, total: 30000 });
+    const lineC = line({
+      id: 'i2',
+      slug: 'c',
+      variationId: 'v-c',
+      productName: 'Món c',
+      unitPrice: 60000,
+      total: 60000,
+    });
+    const lineA = line({
+      id: 'i3',
+      slug: 'a',
+      variationId: 'v-a',
+      productName: 'Món a',
+      unitPrice: 30000,
+      total: 30000,
+    });
     const c = await mount();
     click(qa(c, 'freeship-add')[0]!);
     await flush(2);
@@ -282,15 +375,42 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
     await act(async () => calls[0]!(state.cart));
     await flush(6);
     // `getCart` vẫn trả giỏ 1 dòng: thấy 2 dòng nghĩa là giỏ lấy từ phản hồi chứ không phải tải lại.
-    state.add = async () => cartOf([line(), line({ id: 'i9', slug: 'f', variationId: 'v-f', productName: 'Món f', unitPrice: 5000, total: 5000 })]);
+    state.add = async () =>
+      cartOf([
+        line(),
+        line({
+          id: 'i9',
+          slug: 'f',
+          variationId: 'v-f',
+          productName: 'Món f',
+          unitPrice: 5000,
+          total: 5000,
+        }),
+      ]);
     click(qa(c, 'freeship-add')[0]!);
     await flush(6);
     expect(qa(c, 'cart-line')).toHaveLength(2);
   });
 
   describe('giỏ đang tải lại sau lệnh chồng nhau (lần tải lại bị giữ)', () => {
-    const lineC = () => line({ id: 'i2', slug: 'c', variationId: 'v-c', productName: 'Món c', unitPrice: 60000, total: 60000 });
-    const lineA = () => line({ id: 'i3', slug: 'a', variationId: 'v-a', productName: 'Món a', unitPrice: 30000, total: 30000 });
+    const lineC = () =>
+      line({
+        id: 'i2',
+        slug: 'c',
+        variationId: 'v-c',
+        productName: 'Món c',
+        unitPrice: 60000,
+        total: 60000,
+      });
+    const lineA = () =>
+      line({
+        id: 'i3',
+        slug: 'a',
+        variationId: 'v-a',
+        productName: 'Món a',
+        unitPrice: 30000,
+        total: 30000,
+      });
     const overlapAndHoldReload = async () => {
       const calls: ((v: unknown) => void)[] = [];
       state.add = () => new Promise((r) => calls.push(r));
@@ -307,7 +427,10 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
       });
       return { c, calls, after, open };
     };
-    const addBtn = (c: ParentNode, slug: string) => qa(c, 'freeship-addon').find((e) => e.dataset.slug === slug)!.querySelector<HTMLElement>('[data-testid="freeship-add"]')!;
+    const addBtn = (c: ParentNode, slug: string) =>
+      qa(c, 'freeship-addon')
+        .find((e) => e.dataset.slug === slug)!
+        .querySelector<HTMLElement>('[data-testid="freeship-add"]')!;
 
     it('món hoàn tất SAU CÙNG: chạm lại món đó khi giỏ mới chưa về không thêm lần hai; giỏ về thì món rời dải', async () => {
       const { c, calls, after, open } = await overlapAndHoldReload();
@@ -317,7 +440,10 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
       expect(slugs(c)).toContain('c');
       click(addBtn(c, 'c'));
       await flush(4);
-      expect(state.addCalls).toEqual([['v-c', 1], ['v-a', 1]]);
+      expect(state.addCalls).toEqual([
+        ['v-c', 1],
+        ['v-a', 1],
+      ]);
       await act(async () => open());
       await flush(6);
       expect(slugs(c)).not.toContain('c');
@@ -331,7 +457,10 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
       await flush(4);
       click(addBtn(c, 'a'));
       await flush(4);
-      expect(state.addCalls).toEqual([['v-c', 1], ['v-a', 1]]);
+      expect(state.addCalls).toEqual([
+        ['v-c', 1],
+        ['v-a', 1],
+      ]);
       await act(async () => open());
       await flush(6);
       expect(slugs(c)).not.toContain('a');
@@ -362,7 +491,9 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
     await act(async () => calls[1]!.ok(state.cart));
     await act(async () => calls[0]!.fail(new Error('Món c vừa hết hàng')));
     await flush(4);
-    expect(c.querySelector('[data-testid="cart-freeship"] [role="alert"]')?.textContent).toContain('Món c vừa hết hàng');
+    expect(c.querySelector('[data-testid="cart-freeship"] [role="alert"]')?.textContent).toContain(
+      'Món c vừa hết hàng',
+    );
   });
 
   it('lỗi thì nhả khoá: bấm lại đúng món đó gửi lệnh thứ hai, lời báo cũ mất', async () => {
@@ -381,7 +512,18 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
   });
 
   it('đạt ngưỡng sau khi thêm: thanh chuyển sang chúc mừng (không còn thanh), dải thu lại', async () => {
-    state.add = async () => cartOf([line(), line({ id: 'i2', slug: 'c', variationId: 'v-c', productName: 'Món c', unitPrice: 60000, total: 60000 })]);
+    state.add = async () =>
+      cartOf([
+        line(),
+        line({
+          id: 'i2',
+          slug: 'c',
+          variationId: 'v-c',
+          productName: 'Món c',
+          unitPrice: 60000,
+          total: 60000,
+        }),
+      ]);
     const c = await mount();
     expect(q(c, 'freeship-progress')!.dataset.reached).toBe('false');
     click(qa(c, 'freeship-add')[0]!);
@@ -420,7 +562,9 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
     const cta = q(c, 'freeship-shop-more-cta')!;
     expect(q(c, 'freeship-progress')!.contains(cta)).toBe(true);
     expect(cta.textContent).toBe('Mua thêm');
-    expect(cta.getAttribute('aria-label')).toBe('Mua thêm: còn thiếu 51.000đ để được Miễn phí giao hàng');
+    expect(cta.getAttribute('aria-label')).toBe(
+      'Mua thêm: còn thiếu 51.000đ để được Miễn phí giao hàng',
+    );
     expect(state.push).not.toHaveBeenCalled();
     click(cta);
     expect(state.push).toHaveBeenCalledTimes(1);
@@ -436,7 +580,18 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
   });
 
   it('W51B thêm món bù đơn tới khi đạt ngưỡng: nút "Mua thêm" biến mất cùng thanh', async () => {
-    state.add = async () => cartOf([line(), line({ id: 'i2', slug: 'c', variationId: 'v-c', productName: 'Món c', unitPrice: 60000, total: 60000 })]);
+    state.add = async () =>
+      cartOf([
+        line(),
+        line({
+          id: 'i2',
+          slug: 'c',
+          variationId: 'v-c',
+          productName: 'Món c',
+          unitPrice: 60000,
+          total: 60000,
+        }),
+      ]);
     const c = await mount();
     expect(q(c, 'freeship-shop-more-cta')).not.toBeNull();
     click(qa(c, 'freeship-add')[0]!);
@@ -456,18 +611,33 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
   it('có hàng gian hàng tự giao: thanh chỉ tính phần Tubu giao và nói rõ điều đó', async () => {
     state.cart = cartOf(
       [
-        line({ id: 't1', total: 289000, fulfiller: { kind: 'TUBU', storefrontId: null, name: 'Tubu Tree' } }),
-        line({ id: 'm1', slug: 'mat-ong', variationId: 'v-mo', total: 400000, unitPrice: 400000, fulfiller: { kind: 'MERCHANT', storefrontId: 'sf1', name: 'Mật ong Linh' } }),
+        line({
+          id: 't1',
+          total: 289000,
+          fulfiller: { kind: 'TUBU', storefrontId: null, name: 'Tubu Tree' },
+        }),
+        line({
+          id: 'm1',
+          slug: 'mat-ong',
+          variationId: 'v-mo',
+          total: 400000,
+          unitPrice: 400000,
+          fulfiller: { kind: 'MERCHANT', storefrontId: 'sf1', name: 'Mật ong Linh' },
+        }),
       ],
       { freeship: false },
     );
     const c = await mount();
-    expect(q(c, 'freeship-progress')!.textContent).toContain('Mua thêm 51.000đ để được Miễn phí giao hàng cho phần hàng Tubu Tree giao');
+    expect(q(c, 'freeship-progress')!.textContent).toContain(
+      'Mua thêm 51.000đ để được Miễn phí giao hàng cho phần hàng Tubu Tree giao',
+    );
   });
 
   it('gợi ý bỏ qua món do gian hàng tự giao hoặc tạm nghỉ', async () => {
     state.best = best([
-      card('a', 30000, { fulfiller: { kind: 'MERCHANT', name: 'Linh', shippingFee: null, freeShipFrom: null } }),
+      card('a', 30000, {
+        fulfiller: { kind: 'MERCHANT', name: 'Linh', shippingFee: null, freeShipFrom: null },
+      }),
       card('b', 10000),
       card('c', 60000),
       card('f', 5000),
@@ -485,33 +655,40 @@ describe('/gio-hang — thêm món bù đơn bị từ chối: tải lại rồi
     });
     return { open: () => open() };
   };
-  const addOf = (c: ParentNode, slug: string) => qa(c, 'freeship-addon').find((e) => e.dataset.slug === slug)!.querySelector<HTMLElement>('[data-testid="freeship-add"]')!;
-  const alertText = (c: ParentNode) => c.querySelector('[data-testid="cart-freeship"] [role="alert"]')?.textContent ?? '';
+  const addOf = (c: ParentNode, slug: string) =>
+    qa(c, 'freeship-addon')
+      .find((e) => e.dataset.slug === slug)!
+      .querySelector<HTMLElement>('[data-testid="freeship-add"]')!;
+  const alertText = (c: ParentNode) =>
+    c.querySelector('[data-testid="cart-freeship"] [role="alert"]')?.textContent ?? '';
 
-  it.each([400, 404, 409, 422])('%i: lời lỗi hiện ngay, giỏ và kệ Bán chạy được tải lại, nút giữ bận tới khi giỏ về; chạm lần hai không gửi', async (status) => {
-    state.add = async () => {
-      throw new ApiError('Món c vừa hết hàng.', status);
-    };
-    const c = await mount();
-    const carts = state.cartGets;
-    const bests = state.bestGets;
-    const gate = holdCart();
-    click(addOf(c, 'c'));
-    await flush(6);
-    expect(alertText(c)).toBe('Món c vừa hết hàng.');
-    expect(state.cartGets).toBe(carts + 1);
-    expect(state.bestGets).toBe(bests + 1);
-    expect(addOf(c, 'c').getAttribute('aria-busy')).toBe('true');
-    expect((addOf(c, 'c') as HTMLButtonElement).disabled).toBe(false);
-    await act(async () => {
-      addOf(c, 'c').click();
-      addOf(c, 'c').click();
-    });
-    expect(state.addCalls).toEqual([['v-c', 1]]);
-    gate.open();
-    await flush(8);
-    expect(addOf(c, 'c').hasAttribute('aria-busy')).toBe(false);
-  });
+  it.each([400, 404, 409, 422])(
+    '%i: lời lỗi hiện ngay, giỏ và kệ Bán chạy được tải lại, nút giữ bận tới khi giỏ về; chạm lần hai không gửi',
+    async (status) => {
+      state.add = async () => {
+        throw new ApiError('Món c vừa hết hàng.', status);
+      };
+      const c = await mount();
+      const carts = state.cartGets;
+      const bests = state.bestGets;
+      const gate = holdCart();
+      click(addOf(c, 'c'));
+      await flush(6);
+      expect(alertText(c)).toBe('Món c vừa hết hàng.');
+      expect(state.cartGets).toBe(carts + 1);
+      expect(state.bestGets).toBe(bests + 1);
+      expect(addOf(c, 'c').getAttribute('aria-busy')).toBe('true');
+      expect((addOf(c, 'c') as HTMLButtonElement).disabled).toBe(false);
+      await act(async () => {
+        addOf(c, 'c').click();
+        addOf(c, 'c').click();
+      });
+      expect(state.addCalls).toEqual([['v-c', 1]]);
+      gate.open();
+      await flush(8);
+      expect(addOf(c, 'c').hasAttribute('aria-busy')).toBe(false);
+    },
+  );
 
   it('bị từ chối vì món hết hàng: kệ Bán chạy tải lại nên món đó rời dải', async () => {
     state.add = async () => {
@@ -519,7 +696,13 @@ describe('/gio-hang — thêm món bù đơn bị từ chối: tải lại rồi
     };
     const c = await mount();
     expect(slugs(c)).toContain('c');
-    state.best = best([card('a', 30000), card('b', 10000), card('c', 60000, { inStock: false }), card('d', 100000), card('e', 20000)]);
+    state.best = best([
+      card('a', 30000),
+      card('b', 10000),
+      card('c', 60000, { inStock: false }),
+      card('d', 100000),
+      card('e', 20000),
+    ]);
     click(addOf(c, 'c'));
     await flush(8);
     expect(slugs(c)).not.toContain('c');
@@ -620,15 +803,26 @@ describe('/gio-hang — thêm món bù đơn bị từ chối: tải lại rồi
 
 describe('/gio-hang — món bù freeship bị từ chối rồi rời dải: lời lỗi vẫn đọc được, không hiện lại như bóng ma', () => {
   const mountWithClient = async () => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
     mounted = render(<CartPage />, client);
     await flush(8);
     return { c: mounted.container, client };
   };
-  const addOf = (c: ParentNode, slug: string) => qa(c, 'freeship-addon').find((e) => e.dataset.slug === slug)!.querySelector<HTMLElement>('[data-testid="freeship-add"]')!;
-  const alerts = () => Array.from(document.querySelectorAll('[role="alert"]')).map((e) => e.textContent ?? '');
+  const addOf = (c: ParentNode, slug: string) =>
+    qa(c, 'freeship-addon')
+      .find((e) => e.dataset.slug === slug)!
+      .querySelector<HTMLElement>('[data-testid="freeship-add"]')!;
+  const alerts = () =>
+    Array.from(document.querySelectorAll('[role="alert"]')).map((e) => e.textContent ?? '');
   // Kệ tải lại sau khi c hết hàng chỉ còn a đủ điều kiện (b cũng vừa hết): dải rơi dưới mức tối thiểu 2 món và biến mất.
-  const soldOutC = best([card('a', 30000), card('b', 10000, { inStock: false }), card('c', 60000, { inStock: false }), card('d', 100000)]);
+  const soldOutC = best([
+    card('a', 30000),
+    card('b', 10000, { inStock: false }),
+    card('c', 60000, { inStock: false }),
+    card('d', 100000),
+  ]);
 
   it('món duy nhất đủ điều kiện bị từ chối vì hết hàng, kệ tải lại làm dải biến mất: lời lỗi vẫn hiện một mình', async () => {
     state.add = async () => {
@@ -675,9 +869,14 @@ describe('/gio-hang — món bù freeship bị từ chối rồi rời dải: l�
 });
 
 describe('/gio-hang — món bù freeship tải lại giỏ khi lệnh đổi số lượng dòng còn bay', () => {
-  const addOf = (c: ParentNode, slug: string) => qa(c, 'freeship-addon').find((e) => e.dataset.slug === slug)!.querySelector<HTMLElement>('[data-testid="freeship-add"]')!;
-  const plus = (c: ParentNode) => c.querySelector<HTMLElement>('[aria-label="Tăng số lượng Serum dưỡng ẩm"]')!;
-  const qtyText = (c: ParentNode) => c.querySelector('[data-testid="cart-line"] [aria-live="polite"]')!.textContent;
+  const addOf = (c: ParentNode, slug: string) =>
+    qa(c, 'freeship-addon')
+      .find((e) => e.dataset.slug === slug)!
+      .querySelector<HTMLElement>('[data-testid="freeship-add"]')!;
+  const plus = (c: ParentNode) =>
+    c.querySelector<HTMLElement>('[aria-label="Tăng số lượng Serum dưỡng ẩm"]')!;
+  const qtyText = (c: ParentNode) =>
+    c.querySelector('[data-testid="cart-line"] [aria-live="polite"]')!.textContent;
   const heldLineOp = () => {
     let done!: (cart: unknown) => void;
     state.update = () => new Promise((resolve) => (done = resolve));
@@ -766,11 +965,16 @@ describe('/gio-hang — món bù freeship tải lại giỏ khi lệnh đổi s�
   });
 });
 
-
 describe('/gio-hang — dải "Thêm 1 món nhỏ để đủ Miễn phí giao hàng" (tubu-w3-02, cờ commerce.freeship_booster_enabled)', () => {
   const on = { freeshipThreshold: 340000, freeshipBoosterEnabled: true };
   // Còn thiếu 51.000 (giỏ 289.000, mốc 340.000): cửa sổ mới tới 96.000.
-  const UPSELL = [card('hot', 90000), card('close', 55000), card('over', 96001), card('cheap', 30000), card('serum', 40000)];
+  const UPSELL = [
+    card('hot', 90000),
+    card('close', 55000),
+    card('over', 96001),
+    card('cheap', 30000),
+    card('serum', 40000),
+  ];
 
   it('cờ bật: hỏi /upsell/freeship đúng số còn thiếu và slug trong giỏ, không hỏi kệ Bán chạy; giữ thứ tự máy chủ, cửa sổ 45.000', async () => {
     state.config = on;
@@ -778,7 +982,9 @@ describe('/gio-hang — dải "Thêm 1 món nhỏ để đủ Miễn phí giao h
     const c = await mount();
     expect(state.upsellCalls).toEqual([{ gap: 51000, exclude: 'serum' }]);
     expect(state.bestGets).toBe(0);
-    expect(q(c, 'freeship-addons')!.getAttribute('aria-label')).toBe('Gợi ý mua thêm cho đủ Miễn phí giao hàng');
+    expect(q(c, 'freeship-addons')!.getAttribute('aria-label')).toBe(
+      'Gợi ý mua thêm cho đủ Miễn phí giao hàng',
+    );
     // "hot" (90.000) đứng trước "close" (55.000) vì máy chủ xếp bán chạy trước; 96.001 vượt cửa sổ; "serum" đã trong giỏ.
     expect(slugs(c)).toEqual(['hot', 'close']);
   });
@@ -787,7 +993,9 @@ describe('/gio-hang — dải "Thêm 1 món nhỏ để đủ Miễn phí giao h
     state.config = { freeshipThreshold: 340000, freeshipBoosterEnabled: false };
     const c = await mount();
     expect(state.upsellCalls).toEqual([]);
-    expect(q(c, 'freeship-addons')!.getAttribute('aria-label')).toBe('Gợi ý mua thêm cho đủ Miễn phí giao hàng');
+    expect(q(c, 'freeship-addons')!.getAttribute('aria-label')).toBe(
+      'Gợi ý mua thêm cho đủ Miễn phí giao hàng',
+    );
     expect(slugs(c)).toEqual(['c', 'a']);
   });
 
@@ -796,7 +1004,9 @@ describe('/gio-hang — dải "Thêm 1 món nhỏ để đủ Miễn phí giao h
     state.upsellError = true;
     const c = await mount();
     expect(state.upsellCalls).toHaveLength(1);
-    expect(q(c, 'freeship-addons')!.getAttribute('aria-label')).toBe('Gợi ý mua thêm cho đủ Miễn phí giao hàng');
+    expect(q(c, 'freeship-addons')!.getAttribute('aria-label')).toBe(
+      'Gợi ý mua thêm cho đủ Miễn phí giao hàng',
+    );
     expect(slugs(c)).toEqual(['c', 'a']);
     expect(q(c, 'freeship-progress')!.textContent).toContain('Mua thêm 51.000đ');
     expect(q(c, 'sticky-bar')!.querySelector('a[href="/thanh-toan"]')).not.toBeNull();
@@ -805,7 +1015,18 @@ describe('/gio-hang — dải "Thêm 1 món nhỏ để đủ Miễn phí giao h
   it('một chạm "+ Thêm" đủ mốc: thanh chuyển sang câu chúc mừng và dải đầu giỏ chạy hiệu ứng mừng một lần; dải gợi ý biến mất', async () => {
     state.config = on;
     state.upsell = UPSELL;
-    state.add = async () => cartOf([line(), line({ id: 'i2', slug: 'hot', variationId: 'v-hot', productName: 'Món hot', unitPrice: 90000, total: 90000 })]);
+    state.add = async () =>
+      cartOf([
+        line(),
+        line({
+          id: 'i2',
+          slug: 'hot',
+          variationId: 'v-hot',
+          productName: 'Món hot',
+          unitPrice: 90000,
+          total: 90000,
+        }),
+      ]);
     const c = await mount();
     expect(q(c, 'cart-freeship')!.hasAttribute('data-celebrate')).toBe(false);
     click(qa(c, 'freeship-add')[0]!);
@@ -826,9 +1047,78 @@ describe('/gio-hang — dải "Thêm 1 món nhỏ để đủ Miễn phí giao h
   });
 });
 
+describe('/gio-hang — dải mua thêm nhắm kiện Thực phẩm/Hoa gần mốc miễn phí giao của gian hàng', () => {
+  const on = { freeshipThreshold: 340000, freeshipBoosterEnabled: true };
+  const shop = {
+    fulfiller: { kind: 'MERCHANT', name: 'Chợ Deli', shippingFee: 25000, freeShipFrom: 200000 },
+  };
+  const food = (over: Record<string, unknown> = {}) =>
+    line({
+      slug: 'rau',
+      variationId: 'v-rau',
+      productName: 'Rau muống',
+      unitPrice: 170000,
+      total: 170000,
+      fulfiller: { kind: 'MERCHANT', storefrontId: 'sf-food', name: 'Chợ Deli' },
+      foodLine: true,
+      zoneFreeShipFrom: 200000,
+      ...over,
+    });
+
+  it('giỏ chỉ có Thực phẩm còn thiếu 30.000: không có thanh Tubu, dải đứng riêng nói số còn thiếu, hỏi /upsell/freeship kèm zone, chỉ món gian hàng tự giao', async () => {
+    state.config = on;
+    state.cart = cartOf([food()]);
+    state.upsell = [card('cu', 32000, shop), card('tubu', 35000), card('hanh', 15000, shop)];
+    const c = await mount();
+    expect(q(c, 'cart-freeship')).toBeNull();
+    expect(state.upsellCalls).toEqual([{ gap: 30000, exclude: 'rau', zone: 'food', storefront: 'sf-food' }]);
+    expect(state.bestGets).toBe(0);
+    expect(q(c, 'freeship-addons')!.getAttribute('data-stage')).toBe('zone');
+    expect(q(c, 'freeship-addons-toggle')!.textContent).toBe(
+      'Thêm 30.000đ Thực phẩm để được Miễn phí giao hàng',
+    );
+    expect(slugs(c)).toEqual(['cu', 'hanh']);
+  });
+
+  it('giỏ có cả hàng Tubu (còn xa mốc) và kiện Thực phẩm gần mốc: kiện khu không đủ món thì dải lùi về mốc Tubu Tree, không mất dải', async () => {
+    state.config = on;
+    state.cart = cartOf([line({ unitPrice: 100000, total: 100000 }), food()]);
+    state.upsell = [card('cu', 32000, shop), card('kem', 90000)];
+    const c = await mount();
+    await flush(8);
+    expect(state.upsellCalls[0]).toEqual({ gap: 30000, exclude: 'rau,serum', zone: 'food', storefront: 'sf-food' });
+    expect(state.upsellCalls.at(-1)).toEqual({ gap: 240000, exclude: 'rau,serum' });
+    expect(q(c, 'freeship-addons')?.getAttribute('data-stage') ?? null).not.toBe('zone');
+  });
+
+  it('cờ tắt: không nhắm kiện khu, giỏ chỉ có Thực phẩm thì không có dải và không hỏi kệ Bán chạy cho kiện khu', async () => {
+    state.config = { freeshipThreshold: 340000, freeshipBoosterEnabled: false };
+    state.cart = cartOf([food()]);
+    const c = await mount();
+    expect(q(c, 'freeship-addons')).toBeNull();
+    expect(state.upsellCalls).toEqual([]);
+  });
+
+  it('kiện Thực phẩm còn thiếu hơn 80.000 hay gian hàng không đặt mốc: không có dải', async () => {
+    state.config = on;
+    state.cart = cartOf([food({ unitPrice: 100000, total: 100000 })]);
+    const c = await mount();
+    expect(q(c, 'freeship-addons')).toBeNull();
+    expect(state.upsellCalls).toEqual([]);
+  });
+});
+
 describe('/gio-hang — dải mua thêm nhắm quà dùng thử 0đ sau khi đã Miễn phí giao hàng (tubu-w7-02)', () => {
   const on = { freeshipThreshold: 199000, freeshipBoosterEnabled: true };
-  const option = (unlocked: boolean) => ({ variationId: 'v-fuwa', productName: 'Fuwa3e', variationName: '100ml', slug: 'fuwa', thumbnail: null, minOrder: 340000, unlocked });
+  const option = (unlocked: boolean) => ({
+    variationId: 'v-fuwa',
+    productName: 'Fuwa3e',
+    variationName: '100ml',
+    slug: 'fuwa',
+    thumbnail: null,
+    minOrder: 340000,
+    unlocked,
+  });
   const gift = (base: number) => ({
     base,
     minOrder: 340000,
@@ -839,7 +1129,12 @@ describe('/gio-hang — dải mua thêm nhắm quà dùng thử 0đ sau khi đã
     declined: false,
   });
   // Giỏ 289.000 đã qua mốc giao hàng 199.000, còn thiếu 51.000 tới quà 340.000 (mốc đọc từ khối quà của máy chủ). "fuwa" là chính món quà nên không được gợi ý.
-  const UPSELL = [card('hot', 90000), card('close', 55000), card('fuwa', 52000), card('cheap', 30000)];
+  const UPSELL = [
+    card('hot', 90000),
+    card('close', 55000),
+    card('fuwa', 52000),
+    card('cheap', 30000),
+  ];
   const giftCart = (items: unknown[]) => {
     const subtotal = (items as { total: number }[]).reduce((s, it) => s + it.total, 0);
     return cartOf(items, { freeship: true, freeshipThreshold: 199000, giftTrial: gift(subtotal) });
@@ -873,11 +1168,25 @@ describe('/gio-hang — dải mua thêm nhắm quà dùng thử 0đ sau khi đã
     state.config = on;
     state.upsell = UPSELL;
     state.cart = giftCart([line()]);
-    const added = giftCart([line(), line({ id: 'i2', slug: 'close', variationId: 'v-close', productName: 'Món close', unitPrice: 55000, total: 55000 })]);
+    const added = giftCart([
+      line(),
+      line({
+        id: 'i2',
+        slug: 'close',
+        variationId: 'v-close',
+        productName: 'Món close',
+        unitPrice: 55000,
+        total: 55000,
+      }),
+    ]);
     state.add = async () => added;
     const c = await mount();
     const gets = state.cartGets;
-    click(qa(c, 'freeship-addon').find((e) => e.dataset.slug === 'close')!.querySelector<HTMLElement>('[data-testid="freeship-add"]')!);
+    click(
+      qa(c, 'freeship-addon')
+        .find((e) => e.dataset.slug === 'close')!
+        .querySelector<HTMLElement>('[data-testid="freeship-add"]')!,
+    );
     await flush(8);
     expect(state.addCalls).toEqual([['v-close', 1]]);
     expect(q(c, 'freeship-addons')).toBeNull();
@@ -889,7 +1198,11 @@ describe('/gio-hang — dải mua thêm nhắm quà dùng thử 0đ sau khi đã
   it('khách đã chọn không nhận quà, hay giỏ không có khối quà: đã Miễn phí giao hàng thì không còn dải', async () => {
     state.config = on;
     state.upsell = UPSELL;
-    state.cart = cartOf([line()], { freeship: true, freeshipThreshold: 199000, giftTrial: { ...gift(289000), declined: true } });
+    state.cart = cartOf([line()], {
+      freeship: true,
+      freeshipThreshold: 199000,
+      giftTrial: { ...gift(289000), declined: true },
+    });
     let c = await mount();
     expect(q(c, 'freeship-addons')).toBeNull();
     mounted?.unmount();

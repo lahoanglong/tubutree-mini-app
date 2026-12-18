@@ -1,11 +1,33 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { Page, useNavigate, useParams, useLocation } from 'zmp-ui';
 import { Box } from '../components/ui/box';
 import { Text } from '../components/ui/text';
 import { useSmartNavigate } from '../lib/smart-nav';
 import { announce, useNotify } from '../hooks/use-notify';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Play, Repeat, ChevronRight, ShoppingCart, Share2, Users, Truck, Megaphone, Check, MessageCircle, Ticket, MapPin } from 'lucide-react';
+import {
+  Play,
+  Repeat,
+  ChevronRight,
+  ShoppingCart,
+  Share2,
+  Users,
+  Truck,
+  Megaphone,
+  Check,
+  MessageCircle,
+  Ticket,
+  MapPin,
+} from 'lucide-react';
 import { PRODUCT_NOT_FOUND } from '@tubutree/app-core/client-copy';
 import {
   fetchProduct,
@@ -21,7 +43,12 @@ import {
   type VariationDetail,
   type FlashSaleActiveItem,
 } from '../services/shop-api';
-import { getErrorMessage, getLoadErrorMessage, isNotFoundError, isStaleStateError } from '../services/api';
+import {
+  getErrorMessage,
+  getLoadErrorMessage,
+  isNotFoundError,
+  isStaleStateError,
+} from '../services/api';
 import { getCoupons } from '../services/account-api';
 import type { LegalSlug } from '../services/legal-api';
 import { createGroupBuy } from '../services/groupbuy-api';
@@ -62,10 +89,19 @@ import { StorefrontContextBar } from '../components/storefront-context-bar';
 import { PDP_TITLE_BAR_FROM, ShopTopBar } from '../components/ui/shop-top-bar';
 import { useLoginWithNotice } from '../components/ui/auth-gate';
 import { serverNow } from '../utils/server-clock';
-import { cardPricing, defaultVariationFor, isFlashRunning, pickDefaultVariation, variationPricing } from '@tubutree/app-core/flash-price';
+import {
+  cardPricing,
+  defaultVariationFor,
+  isFlashRunning,
+  pickDefaultVariation,
+  variationPricing,
+} from '@tubutree/app-core/flash-price';
 import { couponUseCopy, couponUseOutcome } from '@tubutree/app-core/coupon-use';
 import { addOneVariationPricing } from '@tubutree/app-core/commerce/add-one-pricing';
-import { buildFrequentlyBoughtBundle, pickFbtPartners } from '@tubutree/app-core/commerce/frequently-bought';
+import {
+  buildFrequentlyBoughtBundle,
+  pickFbtPartners,
+} from '@tubutree/app-core/commerce/frequently-bought';
 import { pdpEtaText, pdpFreeshipGap, pdpShelves } from '@tubutree/app-core/commerce/pdp-view';
 import { variationUnitPrices } from '@tubutree/app-core/commerce/unit-price';
 import { UnitPriceLine } from '../components/pdp-decision/unit-price-line';
@@ -73,13 +109,23 @@ import { productTrustStrip } from '@tubutree/app-core/commerce/product-trust-str
 import { formatRating } from '@tubutree/app-core/commerce/card-meta';
 import { offerAmount } from '@tubutree/app-core/commerce/voucher-picker';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
-import { PDP_VIDEOS_MAX, pdpFirstVideoIndex, pdpHasVideo, pdpMedia, pdpMediaIndexOfImage, type PdpClipMedia } from '@tubutree/app-core/commerce/pdp-media';
+import {
+  PDP_VIDEOS_MAX,
+  pdpFirstVideoIndex,
+  pdpHasVideo,
+  pdpMedia,
+  pdpMediaIndexOfImage,
+  type PdpClipMedia,
+} from '@tubutree/app-core/commerce/pdp-media';
 import { playableClips } from '@tubutree/app-core/api/clips';
 import { clipsQuery } from '@tubutree/app-core/queries/clips';
 import { PdpVideoSlide } from '../components/product/pdp-video-slide';
 import { PdpRestockButton, useRestockStatus } from '../components/product/pdp-restock-button';
 import { hasOwnStory, resolveStoryConfig } from '@tubutree/app-core/commerce/product-story';
-import { needsVariationPicker, shouldOpenVariationPicker } from '@tubutree/app-core/variation-picker';
+import {
+  needsVariationPicker,
+  shouldOpenVariationPicker,
+} from '@tubutree/app-core/variation-picker';
 import {
   pdpAddOnSource,
   pdpRebuy,
@@ -89,7 +135,11 @@ import {
   type PdpAddOnSource,
 } from '@tubutree/app-core/commerce/pdp-info';
 import { hasHtmlTags, parseRichText, richTextPlain } from '@tubutree/app-core/rich-text';
-import { inCartQuantity, lineNote, variationLinePreview } from '@tubutree/app-core/commerce/flash-line';
+import {
+  inCartQuantity,
+  lineNote,
+  variationLinePreview,
+} from '@tubutree/app-core/commerce/flash-line';
 import { useFlashAllowance, useFlashAllowanceKnown } from '../hooks/use-flash-allowance';
 import { useFlashListExpiry } from '../hooks/use-flash-expiry';
 import { isLowStock, qtyPickMax } from '@tubutree/app-core/commerce/stock-text';
@@ -110,7 +160,11 @@ import { StickyActionBar } from '../components/ui/sticky-action-bar';
 import { SectionTitle } from '../components/ui/section-title';
 import { PdpHighlights } from '../components/product/pdp-highlights';
 import { PdpBuyModes } from '../components/product/pdp-buy-modes';
-import { pdpBuyModeOrRetail, pdpBuyModes, type PdpBuyModeKey } from '@tubutree/app-core/commerce/pdp-buy-modes';
+import {
+  pdpBuyModeOrRetail,
+  pdpBuyModes,
+  type PdpBuyModeKey,
+} from '@tubutree/app-core/commerce/pdp-buy-modes';
 import { pdpDescriptionLead, pdpHighlights } from '@tubutree/app-core/commerce/pdp-highlights';
 import { ecoFactLines } from '@tubutree/app-core/eco/fact-lines';
 import { PriceTag } from '../components/ui/price-tag';
@@ -138,17 +192,33 @@ import { PdpQa } from '../components/product/pdp-qa';
 import { PdpRebuyRow } from '../components/product/pdp-rebuy';
 import { PdpRefillOffer } from '../components/product/pdp-refill-offer';
 import { refillFirstOn, refillVariantUiOn } from '@tubutree/app-core/refill/refill-api';
-import { packFlashLine, pdpRefillVariantChip, refillBottleOfVariation } from '@tubutree/app-core/refill/refill-variant-chip';
-import { pdpRefillOffer, refillCardView, refillFlashLine, refillPairQuery, type PdpRefillOfferView } from '@tubutree/app-core/refill/refill-saving';
+import {
+  packFlashLine,
+  pdpRefillVariantChip,
+  refillBottleOfVariation,
+} from '@tubutree/app-core/refill/refill-variant-chip';
+import {
+  pdpRefillOffer,
+  refillCardView,
+  refillFlashLine,
+  refillPairQuery,
+  type PdpRefillOfferView,
+} from '@tubutree/app-core/refill/refill-saving';
 import { coreHttp } from '../services/core-http';
 import { PdpDescription, PdpIngredients } from '../components/product/pdp-info-blocks';
 import { PdpOriginGuide } from '../components/product/pdp-origin-guide';
 import { ListRow } from '../components/ui/list-row';
 
 // Cảnh câu chuyện kéo theo sprite, CSS và ảnh: nạp lười để gói đầu của trang không phải gánh khi khách không mở tới.
-const ProductStoryShowcase = lazy(() => import('../components/ui/product-story-showcase').then((m) => ({ default: m.ProductStoryShowcase })));
+const ProductStoryShowcase = lazy(() =>
+  import('../components/ui/product-story-showcase').then((m) => ({
+    default: m.ProductStoryShowcase,
+  })),
+);
 // Cảnh câu chuyện v2 (cờ product_story.v2_enabled): chunk riêng, chỉ tải khi `wantsStoryV2` đúng.
-const StoryScenesV2 = lazy(() => import('../components/ui/story-scenes-v2').then((m) => ({ default: m.StoryScenesV2 })));
+const StoryScenesV2 = lazy(() =>
+  import('../components/ui/story-scenes-v2').then((m) => ({ default: m.StoryScenesV2 })),
+);
 
 type CartLines = readonly { variationId: string; quantity: number }[] | undefined;
 
@@ -162,7 +232,9 @@ const PDP_TITLE = 'Chi tiết sản phẩm';
 function merchantShippingLine(fee: number, freeShipFrom: number | null): string {
   if (fee <= 0) return 'Gian hàng miễn phí giao hàng';
   const base = `Phí vận chuyển ${formatVnd(fee)}`;
-  return freeShipFrom != null ? `${base}, miễn phí cho đơn của gian hàng từ ${formatVnd(freeShipFrom)}` : base;
+  return freeShipFrom != null
+    ? `${base}, miễn phí cho đơn của gian hàng từ ${formatVnd(freeShipFrom)}`
+    : base;
 }
 
 /**
@@ -201,9 +273,13 @@ export default function ProductDetailPage() {
   // (lưới, gợi ý tìm, bài cộng đồng, deep link) mở phân loại mà thẻ đã ghi giá (`defaultVariationFor`). Chỉ khách bấm chọn mới
   // là `selectedId`. Trang hiện ngay với phân loại đại diện; khi danh sách Giờ vàng về thì chốt lại một lần, không đổi lại khi đợt hết giờ lúc khách đang xem.
   const location = useLocation();
-  const navState = location.state as
-    | { variationId?: string; pinnedVariationId?: string; listSource?: string; reviewOrderId?: string; applyCoupon?: string }
-    | null;
+  const navState = location.state as {
+    variationId?: string;
+    pinnedVariationId?: string;
+    listSource?: string;
+    reviewOrderId?: string;
+    applyCoupon?: string;
+  } | null;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Bảng đóng có hiệu ứng ~200ms nên nút xác nhận còn bấm được: khoá đồng bộ để bấm đúp không thêm giỏ hai lần hay gọi login hai lần.
   const confirming = useRef(false);
@@ -309,7 +385,10 @@ export default function ProductDetailPage() {
   });
   // Cặp Refill công khai của chai này (thẻ "Chọn túi Refill … tiết kiệm …", tubu-w13-01): hỏi cho mọi khách khi cờ bật; cờ tắt thì máy chủ trả `{}`.
   const pdpProductId = product.data?.id ?? '';
-  const refillPairQ = useQuery({ ...refillPairQuery(coreHttp, pdpProductId), enabled: refillFirstOn(config) && pdpProductId !== '' });
+  const refillPairQ = useQuery({
+    ...refillPairQuery(coreHttp, pdpProductId),
+    enabled: refillFirstOn(config) && pdpProductId !== '',
+  });
   // Câu chuyện chỉ khi có cấu hình riêng đang bật; khối không lặp ảnh đầu thư viện ngay phía trên. Ghi nhớ theo dữ liệu để khối không dựng lại cảnh mỗi lần trang vẽ.
   const storyProduct = useMemo(() => {
     const d = product.data;
@@ -341,28 +420,58 @@ export default function ProductDetailPage() {
     const sharedId = variations.length > 1 ? sharedVariationOf(location.search, variations) : null;
     const entry =
       variations.find((v) => v.id === sharedId) ??
-      variations.find((v) => v.id === navState?.variationId && v.stock > 0 && variationPricing(v, flashNow).isFlash) ??
+      variations.find(
+        (v) =>
+          v.id === navState?.variationId && v.stock > 0 && variationPricing(v, flashNow).isFlash,
+      ) ??
       variations.find((v) => v.id === navState?.pinnedVariationId && v.stock > 0);
-    autoPick.current = { slug: slug ?? '', id: (entry ?? defaultVariationFor({ slug: product.data.slug }, variations, flashNow, serverNow()))?.id ?? null };
+    autoPick.current = {
+      slug: slug ?? '',
+      id:
+        (
+          entry ??
+          defaultVariationFor({ slug: product.data.slug }, variations, flashNow, serverNow())
+        )?.id ?? null,
+    };
   }
   const auto = autoPick.current;
   const autoId = auto && auto.slug === slug ? auto.id : null;
   const selected = useMemo(
-    () => variations.find((v) => v.id === selectedId) ?? variations.find((v) => v.id === autoId) ?? pickDefaultVariation(variations),
+    () =>
+      variations.find((v) => v.id === selectedId) ??
+      variations.find((v) => v.id === autoId) ??
+      pickDefaultVariation(variations),
     [selectedId, autoId, variations],
   );
   // Cờ báo hàng về bật thì chip phân loại hết hàng chọn được, để khách đăng ký đúng phân loại mình cần (cùng cache với nút ở thanh mua).
-  const restockOn = useRestockStatus(product.data?.id, variations.some((v) => v.stock <= 0)).data?.enabled === true;
+  const restockOn =
+    useRestockStatus(
+      product.data?.id,
+      variations.some((v) => v.stock <= 0),
+    ).data?.enabled === true;
 
   // Số suất Giờ vàng khách còn mua được (đã trừ các đơn trước): một request cho các suất của sản phẩm này, chỉ khi đã đăng nhập; chỉ nút, tổng và ghi chú đọc nó.
   // Cả suất của gói Refill đã ghép: nút thêm gói và giá đầu trang theo suất còn lại của khách cho phân loại gói (hết suất thì giá thường như máy chủ tính).
   const refillPackVariationId = refillPairQ.data?.[pdpProductId]?.variationId;
-  const flashWithAllowance = useFlashAllowance(flashQ.data, refillPackVariationId ? [...variations.map((v) => v.id), refillPackVariationId] : variations.map((v) => v.id));
+  const flashWithAllowance = useFlashAllowance(
+    flashQ.data,
+    refillPackVariationId
+      ? [...variations.map((v) => v.id), refillPackVariationId]
+      : variations.map((v) => v.id),
+  );
   // Suất Giờ vàng của gói cho thẻ gói (đường không chip): thẻ ghi giá Giờ vàng chỉ khi thêm 1 gói còn vừa suất và đã biết suất.
-  const packFlashWithAllowance = useFlashAllowance(flashQ.data, refillPackVariationId ? [refillPackVariationId] : []);
-  const packAllowanceKnown = useFlashAllowanceKnown(flashQ.data, refillPackVariationId ? [refillPackVariationId] : []);
+  const packFlashWithAllowance = useFlashAllowance(
+    flashQ.data,
+    refillPackVariationId ? [refillPackVariationId] : [],
+  );
+  const packAllowanceKnown = useFlashAllowanceKnown(
+    flashQ.data,
+    refillPackVariationId ? [refillPackVariationId] : [],
+  );
   // Flash sale đang chạy cho ĐÚNG phân loại đang chọn (BE re-resolve giá thật lúc thêm giỏ/checkout).
-  const flashItem = selected ? runningFlash(flashQ.data).find((f) => f.variationId === selected.id) : undefined;
+  const flashItem = selected
+    ? runningFlash(flashQ.data).find((f) => f.variationId === selected.id)
+    : undefined;
 
   // Đổi phân loại → kẹp lại số lượng theo trần nút + của phân loại mới (chỉ phụ thuộc id/stock, không phải ref).
   useEffect(() => {
@@ -411,29 +520,47 @@ export default function ProductDetailPage() {
   const groupCouponTried = useRef(false);
   const applyGroupCoupon = async (
     cart: CartSummary,
-  ): Promise<{ cart: CartSummary; note: { text: string; ok: boolean } | null; couponRejected?: boolean }> => {
+  ): Promise<{
+    cart: CartSummary;
+    note: { text: string; ok: boolean } | null;
+    couponRejected?: boolean;
+  }> => {
     if (!groupCoupon || groupCouponTried.current) return { cart, note: null };
     groupCouponTried.current = true;
     try {
       const next = await applyCoupon(groupCoupon);
       void queryClient.invalidateQueries({ queryKey: ['quote'] });
       const outcome = couponUseOutcome(cart.couponCode, groupCoupon, next);
-      return { cart: next, note: outcome.kind === 'ok' ? { text: `Đã áp mã ${groupCoupon}`, ok: true } : { text: outcome.text, ok: outcome.kind === 'switched' } };
+      return {
+        cart: next,
+        note:
+          outcome.kind === 'ok'
+            ? { text: `Đã áp mã ${groupCoupon}`, ok: true }
+            : { text: outcome.text, ok: outcome.kind === 'switched' },
+      };
     } catch (e) {
-      return { cart, note: { text: couponUseCopy.notApplied(getErrorMessage(e)), ok: false }, couponRejected: isStaleStateError(e) };
+      return {
+        cart,
+        note: { text: couponUseCopy.notApplied(getErrorMessage(e)), ok: false },
+        couponRejected: isStaleStateError(e),
+      };
     }
   };
   // Đã thử áp thì gỡ mã khỏi state của mục lịch sử (như `reviewOrderId`): quay lại trang không áp lại một mã khách có thể đã bỏ chọn ở giỏ.
   const dropGroupCouponState = () => {
     const rest: Record<string, unknown> = { ...navState };
     delete rest.applyCoupon;
-    navigate(`${location.pathname}${location.search}${location.hash}`, { replace: true, state: rest });
+    navigate(`${location.pathname}${location.search}${location.hash}`, {
+      replace: true,
+      state: rest,
+    });
   };
 
   const releaseCartWrite = () => {
     cartWrite.current = false;
   };
-  const pdpAction = (action: PdpAction) => trackEvent('pdp_action', 'miniapp', { action, productSlug: product.data?.slug ?? slug });
+  const pdpAction = (action: PdpAction) =>
+    trackEvent('pdp_action', 'miniapp', { action, productSlug: product.data?.slug ?? slug });
   // Đếm thêm giỏ/Mua ngay ở đây (sau khoá ghi giỏ): chạm đúp hay lối vào thứ hai của cùng một nút không thành hai lần bấm.
   // `null`: lệnh ghi giỏ không phải của sản phẩm đang xem (thẻ gói Refill), không đếm vào thêm giỏ của trang này.
   const writeCart = (action: PdpAction | null, run: () => void) => {
@@ -449,13 +576,18 @@ export default function ProductDetailPage() {
    */
   const holdUntilFresh = (error: unknown, keys: readonly (readonly unknown[])[]) => {
     if (!isStaleStateError(error)) return undefined;
-    return settleWithin(Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey }))));
+    return settleWithin(
+      Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
+    );
   };
 
   const addMutation = useLockedMutation({
     // `source` chỉ để nút Mua lại / "+ Thêm" của thẻ Refill biết lệnh đang chạy là của nó (vòng chờ trên đúng nút); máy chủ không nhận trường này.
-    mutationFn: async (input: { variation: Pick<VariationDetail, 'id'>; qty: number; source?: 'rebuy' | 'refill' }) =>
-      applyGroupCoupon(await addToCart(input.variation.id, input.qty)),
+    mutationFn: async (input: {
+      variation: Pick<VariationDetail, 'id'>;
+      qty: number;
+      source?: 'rebuy' | 'refill';
+    }) => applyGroupCoupon(await addToCart(input.variation.id, input.qty)),
     onSuccess: ({ cart: updatedCart, note, couponRejected }, input) => {
       queryClient.setQueryData(cartKey(), updatedCart);
       haptic('medium');
@@ -472,16 +604,30 @@ export default function ProductDetailPage() {
       }
       if (note) dropGroupCouponState();
       // Không có ghi chú thì nút đã xác nhận bằng mắt; thanh thông báo chỉ còn khi có điều cần nói thêm (mã mua chung). Người dùng đọc màn hình vẫn nghe.
-      if (note) notify({ text: `${vi.product.added} · ${note.text}`, type: note.ok ? 'success' : 'warning', duration: 3200, position: 'top' });
+      if (note)
+        notify({
+          text: `${vi.product.added} · ${note.text}`,
+          type: note.ok ? 'success' : 'warning',
+          duration: 3200,
+          position: 'top',
+        });
       else announce('status', vi.product.added);
       // Thêm giỏ đã xong nhưng máy chủ từ chối mã mua chung (hết hạn, đã dùng): làm mới danh sách mã rồi mới nhả nút, kẻo ô ưu đãi còn hiện mã đã chết.
       if (!couponRejected) return undefined;
-      return settleWithin(Promise.all([queryClient.invalidateQueries({ queryKey: ['coupons'] }), queryClient.invalidateQueries({ queryKey: ['quote'] })]));
+      return settleWithin(
+        Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['coupons'] }),
+          queryClient.invalidateQueries({ queryKey: ['quote'] }),
+        ]),
+      );
     },
     onError: (e: unknown, input) => {
       notify({ text: getErrorMessage(e), type: 'error' });
       // Thẻ Refill bị từ chối (gói vừa hết hàng, đổi giá): tải lại cặp của chai, không tải lại chai.
-      return holdUntilFresh(e, [input.source === 'refill' ? ['refill-pairs', 'public', pdpProductId] : ['product', slug], ['cart']]);
+      return holdUntilFresh(e, [
+        input.source === 'refill' ? ['refill-pairs', 'public', pdpProductId] : ['product', slug],
+        ['cart'],
+      ]);
     },
     onSettled: releaseCartWrite,
   });
@@ -489,7 +635,9 @@ export default function ProductDetailPage() {
   // "Mua ngay": thêm vào giỏ rồi tới thẳng checkout (giảm 2 chạm so với thêm-giỏ→mở-giỏ→checkout).
   const buyNowMutation = useLockedMutation({
     mutationFn: async (input: { variation: VariationDetail; qty: number }) => {
-      const { cart: updatedCart, note } = await applyGroupCoupon(await addToCart(input.variation.id, input.qty));
+      const { cart: updatedCart, note } = await applyGroupCoupon(
+        await addToCart(input.variation.id, input.qty),
+      );
       return { updatedCart, note, variationId: input.variation.id };
     },
     onMutate: () => setBuyFreeze({ lines: cart.data?.items }),
@@ -549,12 +697,19 @@ export default function ProductDetailPage() {
         <h1 style={SR_ONLY}>{PDP_TITLE}</h1>
         {isNotFoundError(product.error) ? (
           <>
-            <ErrorState message={PRODUCT_NOT_FOUND} onRetry={() => undefined} onHome={() => goSmart('/')} />
+            <ErrorState
+              message={PRODUCT_NOT_FOUND}
+              onRetry={() => undefined}
+              onHome={() => goSmart('/')}
+            />
             {/* Khách từ link sàn/CTV vào sản phẩm đã gỡ: cho họ chỗ đi tiếp thay vì ngõ cụt. */}
             <SuggestedRail listSource="pdp_not_found" />
           </>
         ) : (
-          <ErrorState message={getLoadErrorMessage(product.error)} onRetry={() => product.refetch()} />
+          <ErrorState
+            message={getLoadErrorMessage(product.error)}
+            onRetry={() => product.refetch()}
+          />
         )}
       </Page>
     );
@@ -562,15 +717,27 @@ export default function ProductDetailPage() {
 
   const p = product.data;
   const originLink = pdpOriginLink(p.brand);
-  const pdpCoupons = (couponsQ.data ?? []).filter((c) => !c.products || c.products.some((x) => x.id === p?.id));
+  const pdpCoupons = (couponsQ.data ?? []).filter(
+    (c) => !c.products || c.products.some((x) => x.id === p?.id),
+  );
   const flashList = runningFlash(flashWithAllowance);
-  const priceView = selected ? variationPricing(selected, flashList) : cardPricing(p, flashList, serverNow());
+  const priceView = selected
+    ? variationPricing(selected, flashList)
+    : cardPricing(p, flashList, serverNow());
   const price = priceView.price;
   // Tiền theo luật máy chủ: quá giới hạn Giờ vàng mỗi khách thì cả dòng giỏ (số có sẵn + số thêm) tính giá thường, không phải qty × giá Giờ vàng.
   // "Mua ngay" chọn cả dòng giỏ của phân loại nên ghi `lineTotal`; điểm tích giữ `total` (phần đang chọn thêm). Giỏ chưa tải hay lỗi thì coi là rỗng.
   const line = selected
     ? variationLinePreview(selected, flashList, quantity, inCartQuantity(cartLines, selected.id))
-    : { total: price * quantity, lineTotal: price * quantity, lineQuantity: quantity, inCart: 0, overLimit: false, allowance: null, allowanceBy: null };
+    : {
+        total: price * quantity,
+        lineTotal: price * quantity,
+        lineQuantity: quantity,
+        inCart: 0,
+        overLimit: false,
+        allowance: null,
+        allowanceBy: null,
+      };
   // Một câu dưới ô Số lượng: mất giá Giờ vàng, hoặc giỏ đã có sẵn nên "Mua ngay" thanh toán cả dòng (nút ghi cả dòng, khách thấy số lớn hơn qty × đơn giá).
   const overLimitText = lineNote(line, quantity, true);
   // Giữ chỗ 2 dòng caption từ lần vẽ đầu khi khách đã đăng nhập đang xem Giờ vàng: câu hết suất chỉ biết sau GET /flash-sales/me/allowance (về muộn 1–3 s) và không được đẩy phần dưới.
@@ -586,7 +753,11 @@ export default function ProductDetailPage() {
   // Ngưỡng freeship theo hạng của khách (cùng nguồn với giỏ hàng); khách chưa đăng nhập mới dùng ngưỡng chung. Đang đăng nhập
   // hoặc giỏ chưa về thì chưa hứa số nào để khỏi hiện ngưỡng chung rồi đổi.
   const freeshipFrom =
-    status === 'authenticated' ? cart.data?.freeshipThreshold : status === 'loading' || !config.isLoaded ? undefined : config.freeshipThreshold;
+    status === 'authenticated'
+      ? cart.data?.freeshipThreshold
+      : status === 'loading' || !config.isLoaded
+        ? undefined
+        : config.freeshipThreshold;
   // Hàng gian hàng tự giao (D4): kiện riêng theo phí của gian hàng, không đi định kỳ/mua chung (kho Tubu không giao).
   const merchant = p.fulfiller?.kind === 'MERCHANT' ? p.fulfiller : null;
   // Gian hàng tạm nghỉ/ngừng bán (R3-MERCHANT-3): xem được trang nhưng chưa mua được; không phải hàng Tubu nên cũng không có
@@ -594,15 +765,24 @@ export default function ProductDetailPage() {
   const unavailable = p.fulfiller?.kind === 'UNAVAILABLE' ? p.fulfiller : null;
   const fromStore = merchant ?? unavailable;
   // Cờ catalog.unit_price_enabled / shipping.pdp_eta_enabled: logic ở app-core (unit-price.ts, pdp-view.ts), trang chỉ gắn chỗ vẽ.
-  const units = config.unitPriceEnabled === true ? variationUnitPrices(variations, flashList, p.name, selected?.id) : null;
+  const units =
+    config.unitPriceEnabled === true
+      ? variationUnitPrices(variations, flashList, p.name, selected?.id)
+      : null;
   const decideShip = config.pdpEtaEnabled === true && !unavailable;
-  const etaText = decideShip ? pdpEtaText(config.shippingEta, p.fulfiller?.kind, inStock, undefined, config.deliverySchedule) : null;
+  const etaText = decideShip
+    ? pdpEtaText(config.shippingEta, p.fulfiller?.kind, inStock, undefined, config.deliverySchedule)
+    : null;
   // Mini chỉ có giỏ khi đã đăng nhập: khách chưa đăng nhập giỏ rỗng; đang khôi phục phiên hay lỗi thì chưa biết giỏ, giữ câu tĩnh.
   const gapText =
     decideShip && selected
       ? pdpFreeshipGap({
           lines: status === 'authenticated' ? cart.data?.items : status === 'idle' ? [] : null,
-          threshold: merchant ? (merchant.shippingFee ? merchant.freeShipFrom : null) : freeshipFrom,
+          threshold: merchant
+            ? merchant.shippingFee
+              ? merchant.freeShipFrom
+              : null
+            : freeshipFrom,
           serverFree: cart.data?.freeship,
           variationId: selected.id,
           lineTotal: inStock ? line.lineTotal : null,
@@ -693,13 +873,27 @@ export default function ProductDetailPage() {
   };
 
   // "Thường được mua cùng": món đang xem (phân loại đang chọn, đúng giá trang ghi) + 3 món đầu của gợi ý mua chung (đã bù cùng danh mục).
-  const fbtCurrentPricing = selected ? addOneVariationPricing(selected, flashList, inCartQuantity(cartLines, selected.id)) : null;
-  const fbtPartners = fbtCartIds ? pickFbtPartners({ currentProductId: p.id, candidates: boughtTogether.data, flash: flashList, cartProductIds: fbtCartIds }) : [];
+  const fbtCurrentPricing = selected
+    ? addOneVariationPricing(selected, flashList, inCartQuantity(cartLines, selected.id))
+    : null;
+  // Món cùng kiện với món đang xem đứng trước: Thực phẩm/Hoa gợi ý hàng cùng gian hàng để cộng vào đúng mốc miễn phí giao của kiện đó.
+  const fbtPartners = fbtCartIds
+    ? pickFbtPartners({
+        currentProductId: p.id,
+        candidates: boughtTogether.data,
+        flash: flashList,
+        cartProductIds: fbtCartIds,
+        currentTubu: !fromStore,
+      })
+    : [];
   const fbtBundle = buildFrequentlyBoughtBundle({
     current: {
       productId: p.id,
       slug: p.slug,
-      name: selected && variations.length > 1 ? joinVariationLine(p.name, variationLabel(selected.name, variations.length)) : p.name,
+      name:
+        selected && variations.length > 1
+          ? joinVariationLine(p.name, variationLabel(selected.name, variations.length))
+          : p.name,
       thumbnail: p.thumbnail ?? null,
       variationId: selected?.id ?? null,
       // Giá của đơn vị vừa thêm theo giỏ hiện có: vượt suất Giờ vàng (đã dùng hết, hoặc giỏ đã đủ suất) thì giỏ tính giá thường cho cả dòng, nên khối không ghi giá Giờ vàng.
@@ -714,9 +908,21 @@ export default function ProductDetailPage() {
   const boughtCandidates = fbtCartIds ? (boughtTogether.data ?? []) : [];
   // Một khối mua kèm duy nhất. Nguồn chốt một lần mỗi sản phẩm, khi bộ, giỏ (món đã có không được gợi ý), "Khách thường mua cùng" và Giờ vàng đều đã về:
   // bộ hết giờ lúc khách đang xem thì PdpBundles tự ghi "Đã kết thúc" tại chỗ, khối không đổi sang nguồn khác dưới tay khách.
-  if ((!addOnLatch.current || addOnLatch.current.slug !== slug) && !bundlesQ.isPending && fbtCartIds !== null && !boughtTogether.isPending && !flashQ.isPending) {
-    const bought = pdpShelves({ currentId: p.id, boughtTogether: boughtCandidates, brand: [], feed: [] }).boughtTogether.length > 0;
-    const source = pdpAddOnSource({ bundles: hasLiveBundles(bundlesQ.data, serverNow()), fbt: !!fbtBundle, bought });
+  if (
+    (!addOnLatch.current || addOnLatch.current.slug !== slug) &&
+    !bundlesQ.isPending &&
+    fbtCartIds !== null &&
+    !boughtTogether.isPending &&
+    !flashQ.isPending
+  ) {
+    const bought =
+      pdpShelves({ currentId: p.id, boughtTogether: boughtCandidates, brand: [], feed: [] })
+        .boughtTogether.length > 0;
+    const source = pdpAddOnSource({
+      bundles: hasLiveBundles(bundlesQ.data, serverNow()),
+      fbt: !!fbtBundle,
+      bought,
+    });
     // Chưa có nguồn nào thì chưa chốt (chưa có khối để nhảy): dữ liệu về muộn vẫn hiện được, như web.
     if (source) addOnLatch.current = { slug, source };
   }
@@ -728,47 +934,105 @@ export default function ProductDetailPage() {
     boughtTogether: addOnSource === 'bought' ? boughtCandidates : [],
     brand: related.data ?? [],
     feed: feed.data ?? [],
-    claimed: addOnSource === 'fbt' && fbtBundle ? new Set(fbtPartners.map((l) => l.productId)) : undefined,
+    claimed:
+      addOnSource === 'fbt' && fbtBundle ? new Set(fbtPartners.map((l) => l.productId)) : undefined,
   });
 
   // Mô tả ngắn có thể là HTML từ Pancake: chỉ lấy chữ, không bao giờ hiện thẻ.
-  const shortPlain = p.shortDesc && hasHtmlTags(p.shortDesc) ? richTextPlain(parseRichText(p.shortDesc)) : p.shortDesc;
+  const shortPlain =
+    p.shortDesc && hasHtmlTags(p.shortDesc)
+      ? richTextPlain(parseRichText(p.shortDesc))
+      : p.shortDesc;
   // Mô tả ngắn trùng nguyên văn mô tả dài thì khách đọc hai lần: chỉ giữ ở mục Mô tả.
-  const benefitText = shortPlain && p.shortDesc!.trim() !== (p.description ?? '').trim() ? shortPlain.trim() || null : null;
+  const benefitText =
+    shortPlain && p.shortDesc!.trim() !== (p.description ?? '').trim()
+      ? shortPlain.trim() || null
+      : null;
 
   const subPct = subscribePct(config.subscribeDiscountPct);
   const purchasedItems = purchasedQ.data?.items;
-  const rebuy = status === 'authenticated' && !unavailable ? pdpRebuy(Array.isArray(purchasedItems) ? purchasedItems : null, p.id, variations) : null;
+  const rebuy =
+    status === 'authenticated' && !unavailable
+      ? pdpRebuy(Array.isArray(purchasedItems) ? purchasedItems : null, p.id, variations)
+      : null;
   const rebuyVariation = rebuy ? variations.find((v) => v.id === rebuy.variationId) : undefined;
-  const bottleOnFlash = runningFlash(flashQ.data).some((f) => variations.some((v) => v.id === f.variationId));
+  const bottleOnFlash = runningFlash(flashQ.data).some((f) =>
+    variations.some((v) => v.id === f.variationId),
+  );
   // Thẻ gói Refill cho mọi khách (tubu-w13-01); gian hàng tạm nghỉ thì không mời mua gì trên trang này.
   const refillPair = refillPairQ.data?.[p.id];
-  const packLine = refillPair ? packFlashLine(refillPair, flashList, inCartQuantity(cartLines, refillPair.variationId)) : null;
+  const packLine = refillPair
+    ? packFlashLine(refillPair, flashList, inCartQuantity(cartLines, refillPair.variationId))
+    : null;
   const packFlashPrice = packLine?.price ?? undefined;
-  const packRunningPrice = refillPair ? runningFlash(flashQ.data).find((f) => f.variationId === refillPair.variationId)?.flashPrice : undefined;
-  const refillBase = unavailable ? null : pdpRefillOffer({ name: p.name, price: p.salePrice ?? p.basePrice }, refillPair, { flash: bottleOnFlash, packFlashPrice: packRunningPrice });
+  const packRunningPrice = refillPair
+    ? runningFlash(flashQ.data).find((f) => f.variationId === refillPair.variationId)?.flashPrice
+    : undefined;
+  const refillBase = unavailable
+    ? null
+    : pdpRefillOffer({ name: p.name, price: p.salePrice ?? p.basePrice }, refillPair, {
+        flash: bottleOnFlash,
+        packFlashPrice: packRunningPrice,
+      });
   // Giá Giờ vàng chỉ khi biết cả giỏ và suất của khách (đang tải, lỗi hoặc phiên chưa rõ = chưa biết). Giỏ đã biết mà suất chưa: ghi trường hợp xấu nhất khi giỏ đã có gói (cả dòng về giá thường).
   // Giỏ chưa biết (đang tải hoặc lỗi): thẻ ghi giá thường, có thể thấp hơn số tiền thật nếu giỏ đã có gói; chỉ xảy ra khi truy vấn giỏ lỗi hoặc chưa về.
   const refillCartKnown = status === 'authenticated' ? cart.isSuccess : status === 'idle';
-  const refillAllowanceKnown = packAllowanceKnown && (status === 'authenticated' || status === 'idle');
-  const refillLine = refillBase && refillCartKnown ? refillFlashLine(refillBase, runningFlash(packFlashWithAllowance), inCartQuantity(cartLines, refillBase.variationId), refillAllowanceKnown) : null;
-  const refillOffer = refillBase ? refillCardView(refillBase, refillAllowanceKnown ? (refillLine?.price ?? null) : null, refillLine?.over ?? null) : null;
+  const refillAllowanceKnown =
+    packAllowanceKnown && (status === 'authenticated' || status === 'idle');
+  const refillLine =
+    refillBase && refillCartKnown
+      ? refillFlashLine(
+          refillBase,
+          runningFlash(packFlashWithAllowance),
+          inCartQuantity(cartLines, refillBase.variationId),
+          refillAllowanceKnown,
+        )
+      : null;
+  const refillOffer = refillBase
+    ? refillCardView(
+        refillBase,
+        refillAllowanceKnown ? (refillLine?.price ?? null) : null,
+        refillLine?.over ?? null,
+      )
+    : null;
   // Chip Refill chung hàng chọn phân loại (W353, cần cả cờ cặp Refill và `catalog.refill_variant_ui_enabled`): gói vẫn là sản phẩm riêng (giỏ, đơn như cũ); số tiết kiệm so với phân loại ĐANG CHỌN.
   // Gói hết hàng hay gian hàng tạm nghỉ thì không chip. Chọn chip: giá, nút mua và các khối của chai (Số lượng, Giờ vàng, điểm, mã giảm giá, Định kỳ) chuyển sang gói.
   const refillAsChip = refillFirstOn(config) && refillVariantUiOn(config);
   const refillChip =
     refillAsChip && !unavailable && refillPair?.inStock
-      ? pdpRefillVariantChip(refillBottleOfVariation(p.name, selected, selected ? (selected.salePrice ?? selected.retailPrice) : (p.salePrice ?? p.basePrice)), refillPair, {
-          flash: priceView.isFlash,
-          packFlashPrice,
-        })
+      ? pdpRefillVariantChip(
+          refillBottleOfVariation(
+            p.name,
+            selected,
+            selected ? (selected.salePrice ?? selected.retailPrice) : (p.salePrice ?? p.basePrice),
+          ),
+          refillPair,
+          {
+            flash: priceView.isFlash,
+            packFlashPrice,
+          },
+        )
       : null;
-  const refillActive = refillChip !== null && selected !== undefined && refillPickedFor === selected.id;
-  const buyModes = pdpBuyModes({ refill: refillOffer, hideRefill: refillAsChip, subscribe: SUBSCRIPTIONS_IN_MINIAPP && !!selected && inStock && !retailOnly && !refillActive, subscribePct: subPct });
+  const refillActive =
+    refillChip !== null && selected !== undefined && refillPickedFor === selected.id;
+  const buyModes = pdpBuyModes({
+    refill: refillOffer,
+    hideRefill: refillAsChip,
+    subscribe: SUBSCRIPTIONS_IN_MINIAPP && !!selected && inStock && !retailOnly && !refillActive,
+    subscribePct: subPct,
+  });
   const activeMode = pdpBuyModeOrRetail(buyModes, buyMode);
-  const highlights = pdpHighlights({ benefit: benefitText, certifications: p.certifications, eco: ecoFactLines((p as { ecoFacts?: unknown }).ecoFacts, selected?.id) });
+  const highlights = pdpHighlights({
+    benefit: benefitText,
+    certifications: p.certifications,
+    eco: ecoFactLines((p as { ecoFacts?: unknown }).ecoFacts, selected?.id),
+  });
   const descriptionLead = pdpDescriptionLead(benefitText);
-  const hasDetails = (p.ingredients?.length ?? 0) > 0 || originView !== null || hasDescription || descriptionLead !== null;
+  const hasDetails =
+    (p.ingredients?.length ?? 0) > 0 ||
+    originView !== null ||
+    hasDescription ||
+    descriptionLead !== null;
   // Một chạm thêm đúng phân loại lần trước, số lượng 1, qua cùng khoá ghi giỏ và cùng phản hồi "Đã thêm" của nút Thêm vào giỏ. Không đổi phân loại đang xem.
   const handleRebuy = (variation: VariationDetail) => {
     haptic('light');
@@ -782,11 +1046,16 @@ export default function ProductDetailPage() {
       if (useAuthStore.getState().status !== 'authenticated') return;
     }
     haptic('light');
-    writeCart(null, () => addMutation.mutate({ variation: { id: view.variationId }, qty: 1, source: 'refill' }));
+    writeCart(null, () =>
+      addMutation.mutate({ variation: { id: view.variationId }, qty: 1, source: 'refill' }),
+    );
   };
 
   // PO A3 (23/11/2026): cấu hình chưa về thì trụ đổi trả vẫn đứng sẵn (hứa chung), dải không nhảy khi /config/public về; chỉ 0 ngày mới bỏ trụ.
-  const trustView = productTrustStrip({ fulfillerKind: p.fulfiller?.kind, returnWindowDays: config.returnWindowDays });
+  const trustView = productTrustStrip({
+    fulfillerKind: p.fulfiller?.kind,
+    returnWindowDays: config.returnWindowDays,
+  });
 
   const handleShare = async () => {
     if (sharing.current) return;
@@ -799,11 +1068,20 @@ export default function ProductDetailPage() {
       const sharedVariation = variations.length > 1 ? selected?.id : null;
       // Tin Zalo nằm lại lâu: không ghi giá Giờ vàng, hết giờ người nhận sẽ thấy giá khác.
       const shareView = selected ? variationPricing(selected, []) : cardPricing(p, [], serverNow());
-      const lead = shareView.price > 0 ? `${formatVnd(shareView.price)}${shareView.compareAt ? ` (giảm ${shareView.salePct}%, giá cũ ${formatVnd(shareView.compareAt)})` : ''}. ` : '';
+      const lead =
+        shareView.price > 0
+          ? `${formatVnd(shareView.price)}${shareView.compareAt ? ` (giảm ${shareView.salePct}%, giá cũ ${formatVnd(shareView.compareAt)})` : ''}. `
+          : '';
       await shareWithFallback(
         {
           title: p.name,
-          description: lead + shareDescription(shortPlain ?? vi.home.tagline, welcomeOfferOf(config), 400 - lead.length),
+          description:
+            lead +
+            shareDescription(
+              shortPlain ?? vi.home.tagline,
+              welcomeOfferOf(config),
+              400 - lead.length,
+            ),
           // Ảnh CDN dạng //host: nâng lên https. Viết 'https:$&' (không 'https://') để bộ kiểm pay.links không coi là link dựng lúc chạy.
           thumbnail: p.thumbnail?.replace(/^\/\//, 'https:$&'),
           path: withShareVariation(withReferral(`/product/${p.slug}`, code), sharedVariation),
@@ -832,40 +1110,90 @@ export default function ProductDetailPage() {
         {merchant.name} tự giao
       </div>,
     );
-    if (merchant.shippingFee != null) shippingLines.push(<div key="fee">{merchantShippingLine(merchant.shippingFee, merchant.freeShipFrom)}</div>);
+    if (merchant.shippingFee != null)
+      shippingLines.push(
+        <div key="fee">{merchantShippingLine(merchant.shippingFee, merchant.freeShipFrom)}</div>,
+      );
     // Gian hàng có ngưỡng: trong lúc giỏ đang về thì giữ chỗ một dòng ẩn để câu còn thiếu điền vào, không chèn dòng mới đẩy phần dưới (giống web).
     const reserveGap =
-      decideShip && Boolean(merchant.shippingFee) && Boolean(merchant.freeShipFrom) && inStock && (status === 'loading' || (status === 'authenticated' && cart.isPending));
+      decideShip &&
+      Boolean(merchant.shippingFee) &&
+      Boolean(merchant.freeShipFrom) &&
+      inStock &&
+      (status === 'loading' || (status === 'authenticated' && cart.isPending));
     if (gapText || reserveGap) {
       shippingLines.push(
-        <div key="gap" data-testid={gapText ? 'pdp-freeship-gap' : undefined} aria-hidden={gapText ? undefined : true} style={gapText ? undefined : { visibility: 'hidden' }}>
+        <div
+          key="gap"
+          data-testid={gapText ? 'pdp-freeship-gap' : undefined}
+          aria-hidden={gapText ? undefined : true}
+          style={gapText ? undefined : { visibility: 'hidden' }}
+        >
           {gapText ?? '\u00a0'}
         </div>,
       );
     }
-    shippingNotes.push(<div key="cod">Thanh toán khi nhận hàng (COD) hoặc bằng Ví Tubu, không nhận chuyển khoản hay ZaloPay.</div>);
-    shippingNotes.push(<div key="retail">Hàng gian hàng tự giao chỉ bán theo giá lẻ, không dùng Điểm Xanh, chưa đặt định kỳ hay mua chung được.</div>);
+    shippingNotes.push(
+      <div key="cod">
+        Thanh toán khi nhận hàng (COD) hoặc bằng Ví Tubu, không nhận chuyển khoản hay ZaloPay.
+      </div>,
+    );
+    shippingNotes.push(
+      <div key="retail">
+        Hàng gian hàng tự giao chỉ bán theo giá lẻ, không dùng Điểm Xanh, chưa đặt định kỳ hay mua
+        chung được.
+      </div>,
+    );
   }
   if (unavailable) {
     shippingNotes.push(
-      <div key="unavailable" role="status" style={{ color: 'var(--color-status-warning-fg)', fontWeight: 600 }}>
-        {unavailable.reason === 'STORE_PAUSED' ? `${unavailable.name} đang tạm nghỉ, chưa nhận đơn.` : `${unavailable.name} đã ngừng bán trên Tubu Tree.`}
+      <div
+        key="unavailable"
+        role="status"
+        style={{ color: 'var(--color-status-warning-fg)', fontWeight: 600 }}
+      >
+        {unavailable.reason === 'STORE_PAUSED'
+          ? `${unavailable.name} đang tạm nghỉ, chưa nhận đơn.`
+          : `${unavailable.name} đã ngừng bán trên Tubu Tree.`}
       </div>,
     );
   }
   if (!fromStore && p.partnerOwned) {
-    shippingNotes.push(<div key="partner">Hàng của gian hàng đối tác chỉ bán theo giá lẻ, không dùng Điểm Xanh, chưa đặt định kỳ hay mua chung được.</div>);
-  }
-  // Badge freeship ở nơi ra quyết định mua (trước đây chỉ có ở giỏ).
-  if (etaText) shippingLines.push(<div key="eta" data-testid="pdp-eta" style={{ fontVariantNumeric: 'tabular-nums' }}>{etaText}</div>);
-  if (!fromStore && freeshipFrom != null) {
-    shippingLines.push(
-      <div key="freeship" data-testid={gapText ? 'pdp-freeship-gap' : undefined} style={{ color: 'var(--color-text-brand)', fontWeight: 600 }}>
-        {gapText ?? (freeshipFrom > 0 ? vi.product.freeshipFrom(formatVnd(freeshipFrom)) : vi.product.freeshipAll)}
+    shippingNotes.push(
+      <div key="partner">
+        Hàng của gian hàng đối tác chỉ bán theo giá lẻ, không dùng Điểm Xanh, chưa đặt định kỳ hay
+        mua chung được.
       </div>,
     );
   }
-  const infoRows: { key: string; icon: ReactNode; title: string; subtitle: ReactNode; onPress?: () => void }[] = [];
+  // Badge freeship ở nơi ra quyết định mua (trước đây chỉ có ở giỏ).
+  if (etaText)
+    shippingLines.push(
+      <div key="eta" data-testid="pdp-eta" style={{ fontVariantNumeric: 'tabular-nums' }}>
+        {etaText}
+      </div>,
+    );
+  if (!fromStore && freeshipFrom != null) {
+    shippingLines.push(
+      <div
+        key="freeship"
+        data-testid={gapText ? 'pdp-freeship-gap' : undefined}
+        style={{ color: 'var(--color-text-brand)', fontWeight: 600 }}
+      >
+        {gapText ??
+          (freeshipFrom > 0
+            ? vi.product.freeshipFrom(formatVnd(freeshipFrom))
+            : vi.product.freeshipAll)}
+      </div>,
+    );
+  }
+  const infoRows: {
+    key: string;
+    icon: ReactNode;
+    title: string;
+    subtitle: ReactNode;
+    onPress?: () => void;
+  }[] = [];
   // Chip Refill đang chọn: mã giảm giá này là của chai, không áp cho gói nên ẩn.
   if (pdpCoupons.length > 0 && !refillActive) {
     infoRows.push({
@@ -891,7 +1219,12 @@ export default function ProductDetailPage() {
   const promiseButtons: ReactNode[] = [];
   if (!trustView) {
     promiseButtons.push(
-      <Button key="policy" variant="ghost" onPress={() => setPolicySlug('van-chuyen')} style={{ minWidth: 0 }}>
+      <Button
+        key="policy"
+        variant="ghost"
+        onPress={() => setPolicySlug('van-chuyen')}
+        style={{ minWidth: 0 }}
+      >
         {POLICY_TITLES['van-chuyen']}
       </Button>,
     );
@@ -932,17 +1265,32 @@ export default function ProductDetailPage() {
   }
 
   return (
-    <Page className="page page-bleed" style={{ background: 'var(--color-bg-canvas)', paddingBottom: 'calc(var(--sticky-bar-h, 96px) + var(--space-stack-sm))' }}>
-
+    <Page
+      className="page page-bleed"
+      style={{
+        background: 'var(--color-bg-canvas)',
+        paddingBottom: 'calc(var(--sticky-bar-h, 96px) + var(--space-stack-sm))',
+      }}
+    >
       <StorefrontContextBar />
       {/* Cuộn qua ảnh và tên: thanh đầu mang tên sản phẩm rút gọn, không để dải 56px trống. Giỏ đã có ở thanh mua dính đáy. */}
       <ShopTopBar title={p.name} threshold={PDP_TITLE_BAR_FROM} />
       <div data-pdp-block="gallery">
         {/* `selectedId` chỉ có sau khi khách tự chọn phân loại (chỉ có từ 2 phân loại): lúc mở trang (phân loại mặc định) thư viện không nhảy, ảnh đầu vẫn là ảnh LCP. */}
-        <Gallery key={p.slug} images={p.images.length > 0 ? p.images : p.thumbnail ? [p.thumbnail] : []} videos={p.videos} clips={playableClips(clipsQ.data?.items ?? [])} alt={p.name} focusSrc={selectedId && variations.length > 1 ? selected?.imageUrl : null} chodeliFood={isChodeliProduct({ brand: p.brand, sku: variations[0]?.sku })} />
+        <Gallery
+          key={p.slug}
+          images={p.images.length > 0 ? p.images : p.thumbnail ? [p.thumbnail] : []}
+          videos={p.videos}
+          clips={playableClips(clipsQ.data?.items ?? [])}
+          alt={p.name}
+          focusSrc={selectedId && variations.length > 1 ? selected?.imageUrl : null}
+          chodeliFood={isChodeliProduct({ brand: p.brand, sku: variations[0]?.sku })}
+        />
         {variations.some((v) => isChodeliMuaHoSku(v.sku)) && (
           <Box px={4} pt={2} style={{ background: 'var(--color-bg-surface)' }}>
-            <Badge tone="info" size="sm">{fillCopy('pdp.muaHo')}</Badge>
+            <Badge tone="info" size="sm">
+              {fillCopy('pdp.muaHo')}
+            </Badge>
           </Box>
         )}
         {flashItem && priceView.isFlash && !refillActive && (
@@ -964,39 +1312,67 @@ export default function ProductDetailPage() {
         {/* flex-start: nhãn và xuất xứ có thể thành hai dòng; Tim/Chia sẻ đứng cùng hàng với dòng nhãn, không lơ lửng giữa hai dòng. */}
         <Box flex alignItems="flex-start" style={{ gap: 6 }}>
           {/* Nhãn và chip xuất xứ xuống dòng trong nhóm này (flexWrap, minWidth 0) để cụm Tim/Chia sẻ bên phải không bị đẩy tràn ở 320px. */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 'var(--space-inline-md)', minWidth: 0 }}>
-          {/* Lọc theo tên nhãn đúng như catalog (p.brand), không phải slug: API so khớp chính xác tên. */}
-          <button
-            type="button"
-            className="tubu-press"
-            aria-label={brandBrowseLabel(p.brand)}
-            onClick={() => navigate(brandBrowsePath(p.brand))}
-            style={LINK_BUTTON_STYLE}
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              columnGap: 'var(--space-inline-md)',
+              minWidth: 0,
+            }}
           >
-            <span
-              aria-hidden
-              style={{ width: 8, height: 8, borderRadius: '50%', background: brandAccent(p.brand) }}
-            />
-            <Text variant="caption" tone="secondary" style={{ fontWeight: 600 }}>
-              {p.brand}
-            </Text>
-            <Icon icon={ChevronRight} size="sm" tone="muted" />
-          </button>
-          {originLink && (
+            {/* Lọc theo tên nhãn đúng như catalog (p.brand), không phải slug: API so khớp chính xác tên. */}
             <button
               type="button"
               className="tubu-press"
-              data-testid="pdp-origin-link"
-              aria-label={originLink.ariaLabel}
-              onClick={() => navigate(`/brand-story?brand=${encodeURIComponent(originLink.id)}`)}
-              style={{ ...LINK_BUTTON_STYLE, minWidth: 0, maxWidth: '100%' }}
+              aria-label={brandBrowseLabel(p.brand)}
+              onClick={() => navigate(brandBrowsePath(p.brand))}
+              style={LINK_BUTTON_STYLE}
             >
-              <MapPin size={14} color="var(--color-text-brand)" aria-hidden style={{ flex: 'none' }} />
-              <Text variant="caption" tone="secondary" style={{ display: 'block', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {originLink.label}
+              <span
+                aria-hidden
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: '50%',
+                  background: brandAccent(p.brand),
+                }}
+              />
+              <Text variant="caption" tone="secondary" style={{ fontWeight: 600 }}>
+                {p.brand}
               </Text>
+              <Icon icon={ChevronRight} size="sm" tone="muted" />
             </button>
-          )}
+            {originLink && (
+              <button
+                type="button"
+                className="tubu-press"
+                data-testid="pdp-origin-link"
+                aria-label={originLink.ariaLabel}
+                onClick={() => navigate(`/brand-story?brand=${encodeURIComponent(originLink.id)}`)}
+                style={{ ...LINK_BUTTON_STYLE, minWidth: 0, maxWidth: '100%' }}
+              >
+                <MapPin
+                  size={14}
+                  color="var(--color-text-brand)"
+                  aria-hidden
+                  style={{ flex: 'none' }}
+                />
+                <Text
+                  variant="caption"
+                  tone="secondary"
+                  style={{
+                    display: 'block',
+                    minWidth: 0,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {originLink.label}
+                </Text>
+              </button>
+            )}
           </div>
           <Box style={{ marginLeft: 'auto', flexShrink: 0 }}>
             <WishlistHeart productId={p.id} size={22} onLike={() => pdpAction('wishlist_add')} />
@@ -1035,7 +1411,11 @@ export default function ProductDetailPage() {
               </>
             )}
             {priceView.isFlash && !refillActive && soldText && (
-              <Text variant="caption" tone="tertiary" style={{ marginLeft: ratingData ? 'auto' : 0 }}>
+              <Text
+                variant="caption"
+                tone="tertiary"
+                style={{ marginLeft: ratingData ? 'auto' : 0 }}
+              >
                 {soldText}
               </Text>
             )}
@@ -1043,17 +1423,37 @@ export default function ProductDetailPage() {
         )}
 
         {refillActive && refillChip && (
-          <Box data-testid="pdp-refill-price" flex alignItems="baseline" style={{ gap: 'var(--space-inline-sm)', rowGap: 'var(--space-stack-xs)', flexWrap: 'wrap', marginTop: 'var(--space-stack-sm)' }}>
+          <Box
+            data-testid="pdp-refill-price"
+            flex
+            alignItems="baseline"
+            style={{
+              gap: 'var(--space-inline-sm)',
+              rowGap: 'var(--space-stack-xs)',
+              flexWrap: 'wrap',
+              marginTop: 'var(--space-stack-sm)',
+            }}
+          >
             <PriceTag value={refillChip.price} size="xl" tone="default" />
           </Box>
         )}
         {refillActive && refillChip?.saveLine && (
-          <Text variant="caption" tone="secondary" as="div" data-testid="pdp-refill-save-line" style={{ marginTop: 'var(--space-stack-xs)' }}>
+          <Text
+            variant="caption"
+            tone="secondary"
+            as="div"
+            data-testid="pdp-refill-save-line"
+            style={{ marginTop: 'var(--space-stack-xs)' }}
+          >
             {refillChip.saveLine}
           </Text>
         )}
         {refillActive && packLine?.note && (
-          <div role="status" data-testid="pdp-refill-flash-note" style={{ marginTop: 'var(--space-stack-xs)' }}>
+          <div
+            role="status"
+            data-testid="pdp-refill-flash-note"
+            style={{ marginTop: 'var(--space-stack-xs)' }}
+          >
             <Text variant="caption" tone="secondary" as="div">
               {packLine.note}
             </Text>
@@ -1062,15 +1462,28 @@ export default function ProductDetailPage() {
 
         {!priceView.isFlash && !refillActive && (
           // wrap: ở 320px giá + giá gốc + nhãn % + "Đã bán" không vừa một hàng, giá gốc bị cắt "320.0…" và mất số đã bán.
-          <Box flex alignItems="baseline" style={{ gap: 8, rowGap: 'var(--space-stack-xs)', flexWrap: 'wrap', marginTop: 8 }}>
-            <PriceTag value={price} compareAt={originalPrice} size="xl" tone={originalPrice ? 'deal' : 'default'} />
+          <Box
+            flex
+            alignItems="baseline"
+            style={{ gap: 8, rowGap: 'var(--space-stack-xs)', flexWrap: 'wrap', marginTop: 8 }}
+          >
+            <PriceTag
+              value={price}
+              compareAt={originalPrice}
+              size="xl"
+              tone={originalPrice ? 'deal' : 'default'}
+            />
             {flashPct > 0 && (
               <Badge tone="promo" size="sm">
                 -{flashPct}%
               </Badge>
             )}
             {soldText && (
-              <Text variant="caption" tone="tertiary" style={{ marginLeft: 'auto', whiteSpace: 'nowrap' }}>
+              <Text
+                variant="caption"
+                tone="tertiary"
+                style={{ marginLeft: 'auto', whiteSpace: 'nowrap' }}
+              >
                 {soldText}
               </Text>
             )}
@@ -1093,22 +1506,38 @@ export default function ProductDetailPage() {
 
         {units && !refillActive && <UnitPriceLine text={units.line} />}
 
-        {!refillActive && <PointsEarnLine goods={line.total} authStatus={status} tierId={user?.tierId} />}
+        {!refillActive && (
+          <PointsEarnLine goods={line.total} authStatus={status} tierId={user?.tierId} />
+        )}
 
         {inStock && !unavailable && !refillActive && (
-          <Text variant="caption" tone={lowStock ? 'warning' : 'secondary'} as="div" data-testid={lowStock ? 'pdp-low-stock' : 'pdp-stock-label'} style={{ marginTop: 4 }}>
+          <Text
+            variant="caption"
+            tone={lowStock ? 'warning' : 'secondary'}
+            as="div"
+            data-testid={lowStock ? 'pdp-low-stock' : 'pdp-stock-label'}
+            style={{ marginTop: 4 }}
+          >
             {vi.product.lowStock(selected!.stock)}
           </Text>
         )}
       </Box>
 
       {/* ── Chip phân loại, Số lượng và lưu ý Giờ vàng liền nhau. Không có dòng "Phân loại ›": chip đã nêu đủ tên, giá, hết hàng ── */}
-      <div data-pdp-block="variations" style={{ marginTop: 'var(--space-stack-sm)', background: 'var(--color-bg-surface)' }}>
+      <div
+        data-pdp-block="variations"
+        style={{ marginTop: 'var(--space-stack-sm)', background: 'var(--color-bg-surface)' }}
+      >
         {(variations.length > 1 || (refillChip && selected)) && (
           <div
             role="group"
             aria-label="Phân loại nhanh"
-            style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: 'var(--space-inset-page) var(--space-inset-page) 0' }}
+            style={{
+              display: 'flex',
+              gap: 8,
+              flexWrap: 'wrap',
+              padding: 'var(--space-inset-page) var(--space-inset-page) 0',
+            }}
           >
             {variations.map((v) => (
               <VariationChip
@@ -1142,44 +1571,46 @@ export default function ProductDetailPage() {
           </div>
         )}
         {!refillActive && (
-        <Box p={4} flex alignItems="center" justifyContent="space-between">
-          <Text variant="body-sm" style={{ fontWeight: 600 }}>
-            {vi.product.quantity}
-          </Text>
-          <QuantitySelector
-            value={quantity}
-            max={qtyPickMax(selected?.stock ?? 0)}
-            onChange={(n) => {
-              haptic('light');
-              setQuantity(n);
-            }}
-          />
-        </Box>
+          <Box p={4} flex alignItems="center" justifyContent="space-between">
+            <Text variant="body-sm" style={{ fontWeight: 600 }}>
+              {vi.product.quantity}
+            </Text>
+            <QuantitySelector
+              value={quantity}
+              max={qtyPickMax(selected?.stock ?? 0)}
+              onChange={(n) => {
+                haptic('light');
+                setQuantity(n);
+              }}
+            />
+          </Box>
         )}
         {/* Mua quá giới hạn Giờ vàng mỗi khách (máy chủ tính cả dòng giá thường) hoặc giỏ đã có sẵn phân loại này (Mua ngay thanh toán cả dòng): nói trước ở đây, nút Mua ngay đã ghi đúng số đó. Chỉ đẩy phần bên dưới, không dịch ô Số lượng. */}
         {!refillActive && (
-        <div
-          role="status"
-          data-section="pdp-flash-limit"
-          style={{
-            minHeight: reserveFlashNote ? 'calc(var(--type-caption-size) * var(--type-caption-lh) * 2 + var(--space-inset-card) + 1px)' : undefined,
-          }}
-        >
-          {overLimitText && (
-            <p
-              style={{
-                margin: 0,
-                // Ngang bằng dải Số lượng ngay trên (Box p={4} = 16px) và phoneBandPad của web; dưới 12px như max-md:pb-3 của web.
-                padding: '0 var(--space-inset-page) var(--space-inset-card)',
-                fontSize: 'var(--type-caption-size)',
-                lineHeight: 'var(--type-caption-lh)',
-                color: 'var(--color-text-secondary)',
-              }}
-            >
-              {overLimitText}
-            </p>
-          )}
-        </div>
+          <div
+            role="status"
+            data-section="pdp-flash-limit"
+            style={{
+              minHeight: reserveFlashNote
+                ? 'calc(var(--type-caption-size) * var(--type-caption-lh) * 2 + var(--space-inset-card) + 1px)'
+                : undefined,
+            }}
+          >
+            {overLimitText && (
+              <p
+                style={{
+                  margin: 0,
+                  // Ngang bằng dải Số lượng ngay trên (Box p={4} = 16px) và phoneBandPad của web; dưới 12px như max-md:pb-3 của web.
+                  padding: '0 var(--space-inset-page) var(--space-inset-card)',
+                  fontSize: 'var(--type-caption-size)',
+                  lineHeight: 'var(--type-caption-lh)',
+                  color: 'var(--color-text-secondary)',
+                }}
+              >
+                {overLimitText}
+              </p>
+            )}
+          </div>
         )}
       </div>
 
@@ -1220,19 +1651,30 @@ export default function ProductDetailPage() {
               }}
             >
               <Repeat size={18} aria-hidden="true" />
-              <span className="tubu-buy-mode-action-text">{subPct ? fillCopy('pdp.subscribeSave', { pct: subPct }) : fillCopy('pdp.subscribeSaveNoPct')}</span>
+              <span className="tubu-buy-mode-action-text">
+                {subPct
+                  ? fillCopy('pdp.subscribeSave', { pct: subPct })
+                  : fillCopy('pdp.subscribeSaveNoPct')}
+              </span>
               <ChevronRight size={18} aria-hidden="true" />
             </button>
           )}
         </PdpBuyModes>
       )}
-      {buyModes?.some((m) => m.key === 'refill') && refillOffer && <RefillShownTracker productId={refillOffer.productId} />}
+      {buyModes?.some((m) => m.key === 'refill') && refillOffer && (
+        <RefillShownTracker productId={refillOffer.productId} />
+      )}
       {/* Chip Refill thay nút Refill của dải: lượt hiện chip đếm một lần mỗi sản phẩm, cùng nguồn `pdp` như thẻ cũ. */}
       {refillChip && selected && <RefillShownTracker productId={refillChip.productId} />}
 
       {/* ── Ưu đãi, Vận chuyển › và lưu ý giao hàng ── */}
       {(infoRows.length > 0 || shippingNotes.length > 0) && (
-        <Box data-pdp-block="shipping" px={4} mt={2} style={{ background: 'var(--color-bg-surface)' }}>
+        <Box
+          data-pdp-block="shipping"
+          px={4}
+          mt={2}
+          style={{ background: 'var(--color-bg-surface)' }}
+        >
           {infoRows.map((row, i) => (
             <ListRow
               key={row.key}
@@ -1241,15 +1683,24 @@ export default function ProductDetailPage() {
               subtitle={row.subtitle}
               trailing={row.onPress ? 'chevron' : undefined}
               onPress={row.onPress}
-              style={i < infoRows.length - 1 ? { boxShadow: 'inset 0 -1px 0 var(--color-border-subtle)' } : undefined}
+              style={
+                i < infoRows.length - 1
+                  ? { boxShadow: 'inset 0 -1px 0 var(--color-border-subtle)' }
+                  : undefined
+              }
             />
           ))}
           {shippingNotes.length > 0 && (
             <div
               data-testid="pdp-shipping-notes"
               style={{
-                display: 'flex', flexDirection: 'column', gap: 4, padding: '4px 0 12px',
-                fontSize: 'var(--type-caption-size)', lineHeight: 'var(--type-caption-lh)', color: 'var(--color-text-tertiary)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+                padding: '4px 0 12px',
+                fontSize: 'var(--type-caption-size)',
+                lineHeight: 'var(--type-caption-lh)',
+                color: 'var(--color-text-tertiary)',
               }}
             >
               {shippingNotes}
@@ -1263,13 +1714,22 @@ export default function ProductDetailPage() {
 
       {/* ── Chi tiết sản phẩm: Thành phần, Nguồn gốc & cách dùng, Mô tả chi tiết là các dòng gập sẵn trong một dải ── */}
       {hasDetails && (
-        <section data-pdp-group="details" aria-labelledby="pdp-details-title" className="tubu-pdp-details">
+        <section
+          data-pdp-group="details"
+          aria-labelledby="pdp-details-title"
+          className="tubu-pdp-details"
+        >
           <h2 id="pdp-details-title" className="tubu-pdp-details-title">
             {fillCopy('pdp.details')}
           </h2>
           {p.ingredients && p.ingredients.length > 0 && <PdpIngredients items={p.ingredients} />}
-          <PdpOriginGuide view={originView} onOpenMap={(id) => navigate(`/brand-story?brand=${encodeURIComponent(id)}`)} />
-          {(hasDescription || descriptionLead) && <PdpDescription text={p.description} lead={descriptionLead} />}
+          <PdpOriginGuide
+            view={originView}
+            onOpenMap={(id) => navigate(`/brand-story?brand=${encodeURIComponent(id)}`)}
+          />
+          {(hasDescription || descriptionLead) && (
+            <PdpDescription text={p.description} lead={descriptionLead} />
+          )}
         </section>
       )}
 
@@ -1293,14 +1753,28 @@ export default function ProductDetailPage() {
       {wantsStoryV2(config.storyV2Enabled, p.storyConfig) && (
         <div data-pdp-block="story-v2">
           <Suspense fallback={null}>
-            <StoryScenesV2 config={p.storyConfig} ecoFacts={(p as { ecoFacts?: unknown }).ecoFacts} brand={null} variationId={selected?.id} shownEcoKinds={highlights.flatMap((r) => (r.kind === 'eco' ? [r.ecoKind] : []))} />
+            <StoryScenesV2
+              config={p.storyConfig}
+              ecoFacts={(p as { ecoFacts?: unknown }).ecoFacts}
+              brand={null}
+              variationId={selected?.id}
+              shownEcoKinds={highlights.flatMap((r) => (r.kind === 'eco' ? [r.ecoKind] : []))}
+            />
           </Suspense>
         </div>
       )}
 
       {/* ── Một khối mua kèm: Combo/Mua kèm giá tốt, hoặc Gợi ý mua kèm hợp vị, hoặc dải Khách thường mua cùng (§6.12; tên cũ "Thường mua kèm" nhường chữ "mua kèm" cho ưu đãi giảm giá) ── */}
       <div style={{ padding: '0 var(--space-inset-page) var(--space-inset-card)' }}>
-        <ZoneDeliveryNotes lines={[productZoneFlags({ slug: p.slug, brand: p.brand, skus: p.variations.map((v) => v.sku) })]} />
+        <ZoneDeliveryNotes
+          lines={[
+            productZoneFlags({
+              slug: p.slug,
+              brand: p.brand,
+              skus: p.variations.map((v) => v.sku),
+            }),
+          ]}
+        />
       </div>
 
       {addOnSource === 'bundles' && slug && (
@@ -1310,7 +1784,14 @@ export default function ProductDetailPage() {
       )}
       {addOnSource === 'fbt' && fbtBundle && (
         <div data-pdp-block="addons">
-          <PdpFbt bundle={fbtBundle} cartLines={status === 'authenticated' ? cart.data?.items : status === 'idle' ? [] : null} threshold={freeshipFrom} serverFree={cart.data?.freeship} />
+          <PdpFbt
+            bundle={fbtBundle}
+            cartLines={
+              status === 'authenticated' ? cart.data?.items : status === 'idle' ? [] : null
+            }
+            threshold={freeshipFrom}
+            serverFree={cart.data?.freeship}
+          />
         </div>
       )}
       {addOnSource === 'bought' && shelves.boughtTogether.length > 0 && (
@@ -1319,7 +1800,11 @@ export default function ProductDetailPage() {
             <ShoppingCart size={18} color="var(--color-text-primary)" strokeWidth={1.9} />
             <SectionTitle block>{fillCopy('pdp.boughtTogether')}</SectionTitle>
           </Box>
-          <ProductRail label={fillCopy('pdp.boughtTogether')} variant="rail-md" items={shelves.boughtTogether} />
+          <ProductRail
+            label={fillCopy('pdp.boughtTogether')}
+            variant="rail-md"
+            items={shelves.boughtTogether}
+          />
         </div>
       )}
 
@@ -1334,7 +1819,10 @@ export default function ProductDetailPage() {
               // Thay đúng mục lịch sử hiện tại, giữ mọi trạng thái điều hướng khác (from, variationId, listSource).
               const rest: Record<string, unknown> = { ...navState };
               delete rest.reviewOrderId;
-              navigate(`${location.pathname}${location.search}${location.hash}`, { replace: true, state: rest });
+              navigate(`${location.pathname}${location.search}${location.hash}`, {
+                replace: true,
+                state: rest,
+              });
             }}
           />
         </div>
@@ -1354,7 +1842,9 @@ export default function ProductDetailPage() {
               flexDirection: 'column',
               gap: 'var(--space-stack-sm)',
               // Nối liền nền của dải cam kết ngay trên; hàng gian hàng tự giao không có dải nên khối tự có lề trên.
-              ...(trustView ? { padding: '0 var(--space-inset-page) var(--space-inset-page)' } : { marginTop: 'var(--space-stack-sm)', padding: 'var(--space-inset-page)' }),
+              ...(trustView
+                ? { padding: '0 var(--space-inset-page) var(--space-inset-page)' }
+                : { marginTop: 'var(--space-stack-sm)', padding: 'var(--space-inset-page)' }),
               background: 'var(--color-bg-surface)',
             }}
           >
@@ -1389,7 +1879,16 @@ export default function ProductDetailPage() {
               opacity: groupBuyMutation.isPending ? 0.6 : 1,
             }}
           >
-            <Box style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--color-bg-subtle)', display: 'grid', placeItems: 'center' }}>
+            <Box
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: '50%',
+                background: 'var(--color-bg-subtle)',
+                display: 'grid',
+                placeItems: 'center',
+              }}
+            >
               <Users size={20} color="var(--color-text-brand)" strokeWidth={2} />
             </Box>
             <Box style={{ flex: 1 }}>
@@ -1416,9 +1915,23 @@ export default function ProductDetailPage() {
               haptic('light');
               setShowContentKit(true);
             }}
-            style={{ background: 'var(--color-bg-surface)', display: 'flex', alignItems: 'center', gap: 12 }}
+            style={{
+              background: 'var(--color-bg-surface)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+            }}
           >
-            <Box style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--color-action-secondary-bg)', display: 'grid', placeItems: 'center' }}>
+            <Box
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: '50%',
+                background: 'var(--color-action-secondary-bg)',
+                display: 'grid',
+                placeItems: 'center',
+              }}
+            >
               <Megaphone size={20} color="var(--color-text-brand)" strokeWidth={2} />
             </Box>
             <Box style={{ flex: 1 }}>
@@ -1442,7 +1955,11 @@ export default function ProductDetailPage() {
               <Box pt={4} pb={2} px={4}>
                 <SectionTitle block>{fillCopy('pdp.brandShelf')}</SectionTitle>
               </Box>
-              <ProductRail label={fillCopy('pdp.brandShelfLabel', { brand: p.brand })} variant="rail-md" items={shelves.brand} />
+              <ProductRail
+                label={fillCopy('pdp.brandShelfLabel', { brand: p.brand })}
+                variant="rail-md"
+                items={shelves.brand}
+              />
             </>
           )}
           <PdpFeed items={shelves.feed} />
@@ -1486,7 +2003,11 @@ export default function ProductDetailPage() {
                     setRefillPickedFor(bottleId);
                     setSheetMode(null);
                     // Nút đã mở bảng bị gỡ (nút thêm gói thay vào): đưa focus tới nút thêm gói, không để rơi về đầu trang.
-                    requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="pdp-refill-add"]')?.focus());
+                    requestAnimationFrame(() =>
+                      document
+                        .querySelector<HTMLElement>('[data-testid="pdp-refill-add"]')
+                        ?.focus(),
+                    );
                   },
                 }
               : null
@@ -1497,7 +2018,13 @@ export default function ProductDetailPage() {
 
       <PolicySheet slug={policySlug} onClose={() => setPolicySlug(null)} />
 
-      <PdpOffersSheet open={offersOpen} onClose={() => setOffersOpen(false)} coupons={pdpCoupons} amount={offerAmount(price, quantity, priceView.isFlash)} onCopy={copyCoupon} />
+      <PdpOffersSheet
+        open={offersOpen}
+        onClose={() => setOffersOpen(false)}
+        coupons={pdpCoupons}
+        amount={offerAmount(price, quantity, priceView.isFlash)}
+        onCopy={copyCoupon}
+      />
 
       {slug && (
         <ContentKitSheet
@@ -1566,7 +2093,10 @@ export default function ProductDetailPage() {
                 style={{ flex: 1 }}
               >
                 {justAdded ? (
-                  <span className="tubu-pop" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <span
+                    className="tubu-pop"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  >
                     <Check size={16} strokeWidth={2.25} aria-hidden="true" />
                     {vi.product.addedShort}
                   </span>
@@ -1600,8 +2130,15 @@ export default function ProductDetailPage() {
 
 /** Nút chữ trần cạnh tên sản phẩm (tên nhãn, chip xuất xứ): vùng chạm cao 44px, không nền, không viền. */
 const LINK_BUTTON_STYLE: CSSProperties = {
-  display: 'flex', alignItems: 'center', gap: 6, minHeight: 44, padding: 0,
-  background: 'none', border: 'none', cursor: 'pointer', font: 'inherit',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 6,
+  minHeight: 44,
+  padding: 0,
+  background: 'none',
+  border: 'none',
+  cursor: 'pointer',
+  font: 'inherit',
 };
 
 /** Tên sản phẩm: Inter 18/600 (title-md) — đậm và lớn hơn tiêu đề mục (title-sm) nhưng vẫn dưới giá (24/700).
@@ -1630,31 +2167,79 @@ const GALLERY_IMAGE_WIDTH = 480;
 export function GallerySlide({ src, alt, eager }: { src: string; alt: string; eager: boolean }) {
   const [failed, setFailed] = useState(false);
   const { img, fallBack } = useSizedImage(src, GALLERY_IMAGE_WIDTH);
-  const frame = { width: '100%', aspectRatio: '1 / 1', flex: '0 0 100%', scrollSnapAlign: 'center', display: 'block' } as const;
+  const frame = {
+    width: '100%',
+    aspectRatio: '1 / 1',
+    flex: '0 0 100%',
+    scrollSnapAlign: 'center',
+    display: 'block',
+  } as const;
   if (failed || !img) {
     return (
-      <div data-testid="gallery-fallback" style={{ ...frame, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-bg-subtle)' }}>
+      <div
+        data-testid="gallery-fallback"
+        style={{
+          ...frame,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: 'var(--color-bg-subtle)',
+        }}
+      >
         <LeafGlyph size={72} />
       </div>
     );
   }
-  return <img src={img.src} srcSet={img.srcSet} alt={alt} width={GALLERY_IMAGE_WIDTH} height={GALLERY_IMAGE_WIDTH} loading={eager ? 'eager' : 'lazy'} decoding={eager ? 'auto' : 'async'} onError={() => fallBack() || setFailed(true)} style={{ ...frame, objectFit: 'cover' }} />;
+  return (
+    <img
+      src={img.src}
+      srcSet={img.srcSet}
+      alt={alt}
+      width={GALLERY_IMAGE_WIDTH}
+      height={GALLERY_IMAGE_WIDTH}
+      loading={eager ? 'eager' : 'lazy'}
+      decoding={eager ? 'auto' : 'async'}
+      onError={() => fallBack() || setFailed(true)}
+      style={{ ...frame, objectFit: 'cover' }}
+    />
+  );
 }
 
 /** Carousel ảnh và video scroll-snap + dots — không cần lib ngoài. `focusSrc`: ảnh của phân loại khách vừa chọn, cuộn tới ô ảnh đó. */
-export function Gallery({ images, videos, clips, alt, focusSrc, chodeliFood = false }: { images: string[]; videos?: string[]; clips?: readonly PdpClipMedia[]; alt: string; focusSrc?: string | null; chodeliFood?: boolean }) {
+export function Gallery({
+  images,
+  videos,
+  clips,
+  alt,
+  focusSrc,
+  chodeliFood = false,
+}: {
+  images: string[];
+  videos?: string[];
+  clips?: readonly PdpClipMedia[];
+  alt: string;
+  focusSrc?: string | null;
+  chodeliFood?: boolean;
+}) {
   const [index, setIndex] = useState(0);
   // Ảnh không bấm được nên vùng cuộn phải tự focus được khi tràn, nếu không bàn phím không lật ảnh được (axe scrollable-region-focusable).
   const track = useScrollHints<HTMLDivElement>();
-  const media = pdpMedia(images, videos, { clips, chodeliFood, realPhotoBadge: fillCopy('pdp.realPhoto') });
+  const media = pdpMedia(images, videos, {
+    clips,
+    chodeliFood,
+    realPhotoBadge: fillCopy('pdp.realPhoto'),
+  });
   const firstVideo = pdpFirstVideoIndex(media);
   const jumpTo = pdpMediaIndexOfImage(media, focusSrc);
   const trackEl = track.ref;
   useEffect(() => {
     const el = trackEl.current;
     if (jumpTo < 0 || !el || el.clientWidth === 0) return;
-    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (typeof el.scrollTo === 'function') el.scrollTo({ left: jumpTo * el.clientWidth, behavior: reduce ? 'auto' : 'smooth' });
+    const reduce =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (typeof el.scrollTo === 'function')
+      el.scrollTo({ left: jumpTo * el.clientWidth, behavior: reduce ? 'auto' : 'smooth' });
     else el.scrollLeft = jumpTo * el.clientWidth;
   }, [jumpTo, focusSrc, trackEl]);
 
@@ -1677,8 +2262,11 @@ export function Gallery({ images, videos, clips, alt, focusSrc, chodeliFood = fa
   const goTo = (to: number) => {
     const el = track.ref.current;
     if (!el) return;
-    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (typeof el.scrollTo === 'function') el.scrollTo({ left: to * el.clientWidth, behavior: reduce ? 'auto' : 'smooth' });
+    const reduce =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (typeof el.scrollTo === 'function')
+      el.scrollTo({ left: to * el.clientWidth, behavior: reduce ? 'auto' : 'smooth' });
     else el.scrollLeft = to * el.clientWidth;
     setIndex(to);
   };
@@ -1708,19 +2296,37 @@ export function Gallery({ images, videos, clips, alt, focusSrc, chodeliFood = fa
       >
         {media.map((m, i) =>
           m.kind === 'video' ? (
-            <PdpVideoSlide key={`video:${m.src}`} src={m.src} poster={m.poster} name={alt} active={i === index} />
+            <PdpVideoSlide
+              key={`video:${m.src}`}
+              src={m.src}
+              poster={m.poster}
+              name={alt}
+              active={i === index}
+            />
           ) : (
-            <GallerySlide key={m.src} src={m.src} alt={media.length > 1 ? `${alt} — ảnh ${i + 1}` : alt} eager={i === 0} />
+            <GallerySlide
+              key={m.src}
+              src={m.src}
+              alt={media.length > 1 ? `${alt} — ảnh ${i + 1}` : alt}
+              eager={i === 0}
+            />
           ),
         )}
       </div>
       {media[index]?.kind === 'image' && (media[index] as { badge?: string }).badge && (
         <span data-testid="pdp-photo-badge" className="tubu-pdp-photo-badge">
-          <Badge tone="neutral" size="sm">{(media[index] as { badge?: string }).badge}</Badge>
+          <Badge tone="neutral" size="sm">
+            {(media[index] as { badge?: string }).badge}
+          </Badge>
         </span>
       )}
       {firstVideo > 0 && index < firstVideo && (
-        <button type="button" onClick={() => goTo(firstVideo)} className="tubu-pdp-video-jump" data-testid="pdp-video-jump">
+        <button
+          type="button"
+          onClick={() => goTo(firstVideo)}
+          className="tubu-pdp-video-jump"
+          data-testid="pdp-video-jump"
+        >
           <Play aria-hidden="true" fill="currentColor" />
           {fillCopy('pdp.videoJump')}
         </button>
@@ -1745,7 +2351,8 @@ export function Gallery({ images, videos, clips, alt, focusSrc, chodeliFood = fa
                 width: i === index ? 16 : 6,
                 height: 6,
                 borderRadius: 'var(--radius-pill)',
-                background: i === index ? 'var(--color-action-primary-bg)' : 'var(--color-media-dot-idle)',
+                background:
+                  i === index ? 'var(--color-action-primary-bg)' : 'var(--color-media-dot-idle)',
                 transition: 'width var(--dur-base) var(--ease-out)',
                 boxShadow: 'var(--elevation-1)',
               }}
@@ -1767,7 +2374,15 @@ function PdpSkeleton() {
     <Page style={{ background: 'var(--color-bg-canvas)' }}>
       <h1 style={SR_ONLY}>{PDP_TITLE}</h1>
       <Skeleton height="auto" radius="0" style={{ aspectRatio: '1 / 1' }} />
-      <Box p={4} style={{ background: 'var(--color-bg-surface)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <Box
+        p={4}
+        style={{
+          background: 'var(--color-bg-surface)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 10,
+        }}
+      >
         <Skeleton width={70} height={12} />
         <Skeleton width="85%" height={18} />
         <Skeleton width={120} height={24} />

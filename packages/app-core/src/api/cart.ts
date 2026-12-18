@@ -1,4 +1,9 @@
-import type { CartComboGroup, GiftTrialSummaryDTO, PendingGiftRedemptionDTO, QuantityTier } from '@tubutree/shared-types';
+import type {
+  CartComboGroup,
+  GiftTrialSummaryDTO,
+  PendingGiftRedemptionDTO,
+  QuantityTier,
+} from '@tubutree/shared-types';
 import type { HttpClient, RequestOptions } from '../http';
 import type { RemovedCoupon } from '../coupon-min-order';
 
@@ -35,6 +40,8 @@ export interface CartLine {
   flowerLine?: boolean;
   /** Dòng Thực phẩm Chợ Deli: chỉ giao TP.HCM, đặt hôm nay giao ngày mai. Chỉ có khi đúng là hàng Chợ Deli. */
   foodLine?: boolean;
+  /** Mốc miễn phí giao (đồng) của kiện gian hàng tự giao chứa dòng này; chỉ có khi gian hàng đặt mốc và kiện có mất phí. API cũ chưa trả → không gợi ý theo kiện. */
+  zoneFreeShipFrom?: number;
   /** Bậc "Mua nhiều giảm sâu" của dòng (chỉ hàng Tubu có cấu hình bậc). */
   quantityTiers?: QuantityTier[];
   /** Số tiền dòng này được giảm từ bậc mua nhiều (0 nếu chưa đủ bậc hoặc đang Giờ vàng). */
@@ -98,7 +105,15 @@ export interface CartSummary {
   giftTrial?: GiftTrialSummaryDTO;
 }
 
-export type AddToCartSource = 'pdp' | 'buy_now' | 'repurchase' | 'wishlist' | 'ctv_sheet' | 'reorder_notification' | 'repurchase_due' | 'search_suggest';
+export type AddToCartSource =
+  | 'pdp'
+  | 'buy_now'
+  | 'repurchase'
+  | 'wishlist'
+  | 'ctv_sheet'
+  | 'reorder_notification'
+  | 'repurchase_due'
+  | 'search_suggest';
 
 /**
  * Gian hàng CTV đang ghi công (cùng slug màn thanh toán gửi cho báo giá): máy chủ trừ combo của gian hàng đó trong giỏ, để số giảm
@@ -108,12 +123,29 @@ export type AddToCartSource = 'pdp' | 'buy_now' | 'repurchase' | 'wishlist' | 'c
 function cartOpts(storefrontSlug: string | null | undefined): RequestOptions | undefined {
   return storefrontSlug ? { query: { storefrontSlug } } : undefined;
 }
-export const getCart = (http: HttpClient, storefrontSlug?: string | null) => http.get<CartSummary>('/cart', cartOpts(storefrontSlug));
+export const getCart = (http: HttpClient, storefrontSlug?: string | null) =>
+  http.get<CartSummary>('/cart', cartOpts(storefrontSlug));
 /** Giá của MỘT PHẦN giỏ (các dòng đang chọn): combo, mã và hạng tính trên đúng phần đó, cùng số báo giá thanh toán trừ. Chỉ đọc. */
-export const getCartSelection = (http: HttpClient, itemIds: string[], storefrontSlug?: string | null) =>
-  http.get<CartSummary>('/cart', { query: { ...cartOpts(storefrontSlug)?.query, itemIds: itemIds.join(',') } });
-export const addToCart = (http: HttpClient, variationId: string, quantity: number, addSource?: AddToCartSource, storefrontSlug?: string | null) =>
-  http.post<CartSummary>('/cart/items', { variationId, quantity, ...(addSource ? { addSource } : {}) }, cartOpts(storefrontSlug));
+export const getCartSelection = (
+  http: HttpClient,
+  itemIds: string[],
+  storefrontSlug?: string | null,
+) =>
+  http.get<CartSummary>('/cart', {
+    query: { ...cartOpts(storefrontSlug)?.query, itemIds: itemIds.join(',') },
+  });
+export const addToCart = (
+  http: HttpClient,
+  variationId: string,
+  quantity: number,
+  addSource?: AddToCartSource,
+  storefrontSlug?: string | null,
+) =>
+  http.post<CartSummary>(
+    '/cart/items',
+    { variationId, quantity, ...(addSource ? { addSource } : {}) },
+    cartOpts(storefrontSlug),
+  );
 /** Mã lỗi API trả khi một món làm cả lô hỏng (hết hàng, ngừng bán): thân lỗi có `reason: 'UNAVAILABLE' | 'STOCK'` và `variationId`; giỏ không đổi. */
 export { CART_BATCH_REJECTED } from '@tubutree/shared-types';
 /** Thêm nhiều món một lượt ("Thêm cả combo"): một transaction, một món lỗi thì không món nào vào giỏ. */
@@ -123,8 +155,12 @@ export const addCartItemsBatch = (
   addSource: AddToCartSource,
   storefrontSlug?: string | null,
 ) => http.post<CartSummary>('/cart/items/batch', { items, addSource }, cartOpts(storefrontSlug));
-export const updateCartItem = (http: HttpClient, id: string, quantity: number, storefrontSlug?: string | null) =>
-  http.patch<CartSummary>(`/cart/items/${id}`, { quantity }, cartOpts(storefrontSlug));
+export const updateCartItem = (
+  http: HttpClient,
+  id: string,
+  quantity: number,
+  storefrontSlug?: string | null,
+) => http.patch<CartSummary>(`/cart/items/${id}`, { quantity }, cartOpts(storefrontSlug));
 export const removeCartItem = (http: HttpClient, id: string, storefrontSlug?: string | null) =>
   http.delete<CartSummary>(`/cart/items/${id}`, cartOpts(storefrontSlug));
 export const applyCoupon = (http: HttpClient, code: string, storefrontSlug?: string | null) =>
@@ -135,9 +171,16 @@ export const removeCoupon = (http: HttpClient, storefrontSlug?: string | null) =
  * Chọn quà tặng dùng thử 0đ (`null` = "Không nhận quà"). Trả giỏ đã tính lại; `itemIds` = giỏ đang chọn một phần, để số và quà trả về
  * khớp phần khách đang đặt.
  */
-export const setCartGift = (http: HttpClient, variationId: string | null, storefrontSlug?: string | null, itemIds?: string[]) =>
+export const setCartGift = (
+  http: HttpClient,
+  variationId: string | null,
+  storefrontSlug?: string | null,
+  itemIds?: string[],
+) =>
   http.put<CartSummary>(
     '/cart/gift',
     { variationId },
-    itemIds && itemIds.length > 0 ? { query: { ...cartOpts(storefrontSlug)?.query, itemIds: itemIds.join(',') } } : cartOpts(storefrontSlug),
+    itemIds && itemIds.length > 0
+      ? { query: { ...cartOpts(storefrontSlug)?.query, itemIds: itemIds.join(',') } }
+      : cartOpts(storefrontSlug),
   );

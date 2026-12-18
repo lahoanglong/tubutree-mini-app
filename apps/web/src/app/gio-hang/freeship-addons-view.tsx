@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useMutationState, useQueryClient } from '@tanstack/react-query';
+import { aovZoneKey } from '@tubutree/app-core/cart/aov-upsell';
 import { FreeshipAddonRail, type FreeshipAddonItem } from '@/components/mini';
 import { FREESHIP_UPSELL_QUERY_PREFIX, type useFreeshipBoosterCards } from '@/components/cart/freeship-booster/use-freeship-booster-cards';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
@@ -24,7 +25,7 @@ export interface FreeshipAddonsViewProps extends FreeshipAddonsProps {
 }
 
 /** Phần vẽ và thêm món của `FreeshipAddons` (chunk tải sau): chọn món, thêm một chạm, lời lỗi, báo Giỏ dải có hiện không. */
-export function FreeshipAddonsView({ goal, lines, exclude, onShownChange, source, pricing }: FreeshipAddonsViewProps) {
+export function FreeshipAddonsView({ goal, lines, exclude, onShownChange, onZoneEmpty, source, pricing }: FreeshipAddonsViewProps) {
   const qc = useQueryClient();
   // Lỗi nhớ riêng (không đọc `mutation.error`): lỗi của món bay trước sẽ mất nếu lệnh sau cùng thuộc món khác và thành công.
   const [error, setError] = useState<{ value: unknown } | null>(null);
@@ -70,6 +71,10 @@ export function FreeshipAddonsView({ goal, lines, exclude, onShownChange, source
     onShownChange(shown);
     return () => onShownChange(false);
   }, [shown, onShownChange]);
+  const emptyZoneKey = goal.stage === 'zone' && shown === false ? aovZoneKey(goal) : null;
+  useEffect(() => {
+    if (emptyZoneKey) onZoneEmpty?.(emptyZoneKey);
+  }, [emptyZoneKey, onZoneEmpty]);
 
   if (railGone && !error) return source.pending ? <FreeshipAddonsPending title={freeshipAddonsToggleLabel(goal)} /> : null;
   return (
