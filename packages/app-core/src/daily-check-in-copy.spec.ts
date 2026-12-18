@@ -18,6 +18,11 @@ describe('checkInSuccessText', () => {
   it('cả hai phần: "+N Điểm Xanh · +M giọt nước"', () => {
     expect(checkInSuccessText(res({}))).toBe('+1.000 Điểm Xanh · +10 giọt nước');
   });
+  it('quà Ngày 7: lượt quay đứng ngay sau Điểm Xanh; không có lượt thì không nhắc', () => {
+    const day7 = { ...pts, cycleDay: 7, pointsEarned: 2200, wheelSpins: 1 };
+    expect(checkInSuccessText(res({ points: day7 }))).toBe('+2.200 Điểm Xanh · +1 lượt quay · +10 giọt nước');
+    expect(checkInSuccessText(res({ points: { ...day7, wheelSpins: 0 } }))).toBe('+2.200 Điểm Xanh · +10 giọt nước');
+  });
   it('bên đã xong từ trước không nhắc lại', () => {
     expect(checkInSuccessText(res({ points: null }))).toBe('+10 giọt nước');
     expect(checkInSuccessText(res({ water: null }))).toBe('+1.000 Điểm Xanh');

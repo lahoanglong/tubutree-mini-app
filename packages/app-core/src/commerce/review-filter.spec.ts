@@ -293,8 +293,15 @@ describe('phân trang: trang đầu + các trang tải thêm', () => {
     );
     expect(filtered.map((x) => x.id)).toEqual(['b', 'c']);
     expect(reviewSourceBadge({ source: 'APP', sourceShopName: null })).toBeNull();
-    expect(reviewSourceBadge({ source: 'SHOPEE', sourceShopName: 'Tubu Tree Official' })).toBe('Đánh giá từ Shopee Mall chính hãng · Tubu Tree Official');
+    expect(reviewSourceBadge({ source: 'SHOPEE', sourceShopName: 'Tubu Tree Official' })).toBe('Đánh giá từ Shopee chính hãng · Tubu Tree Official');
     expect(reviewSourceBadge({ source: 'TIKTOK', sourceShopName: null })).toBe('Đánh giá từ TikTok Shop chính hãng');
+    expect(reviewSourceBadge({ source: 'LAZADA', sourceShopName: 'Fuwa3e Vietnam' })).toBe('Đánh giá từ Lazada chính hãng · Fuwa3e Vietnam');
+    expect(reviewSourceBadge({ source: 'TIKI', sourceShopName: ' ' })).toBe('Đánh giá từ Tiki chính hãng');
+    expect(reviewSourceBadge({ source: 'OTHER', sourceShopName: null })).toBe('Đánh giá từ sàn TMĐT chính hãng');
+    // Không khẳng định gian hàng là Mall: chỉ gọi đúng tên sàn.
+    for (const source of ['SHOPEE', 'LAZADA', 'TIKTOK', 'TIKI', 'OTHER']) {
+      expect(reviewSourceBadge({ source, sourceShopName: 'X' })).not.toMatch(/mall/i);
+    }
   });
 });
 

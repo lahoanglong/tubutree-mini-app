@@ -37,6 +37,7 @@ function waterIncludes(w: NonNullable<CheckInResult['water']>): string {
 export function checkInSuccessText(r: CheckInResult): string {
   const parts: string[] = [];
   if (r.points && r.points.pointsEarned > 0) parts.push(`+${num(r.points.pointsEarned)} Điểm Xanh`);
+  if (r.points?.wheelSpins) parts.push(`+${num(r.points.wheelSpins)} lượt quay`);
   if (r.water && r.water.seedsEarned > 0) parts.push(`+${num(r.water.seedsEarned)} giọt nước${waterIncludes(r.water)}`);
   if (r.water?.streakFrozeUsed) parts.push('đã dùng vé giữ lửa');
   let text: string;

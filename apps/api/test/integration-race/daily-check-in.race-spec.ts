@@ -7,6 +7,7 @@ import { LoyaltyService } from '../../src/modules/loyalty/loyalty.service';
 import { GameEconomyService } from '../../src/modules/game/game-economy.service';
 import type { SeasonPassService } from '../../src/modules/game/season-pass.service';
 import { DailyCheckInService } from '../../src/modules/daily-check-in/daily-check-in.service';
+import { CHECKIN_DAY7_GIFT } from '../../src/modules/event-wheel/checkin-day7';
 import { createRealUser, createUser, randCode, setConfig, warmPool } from './helpers';
 
 /**
@@ -237,11 +238,11 @@ describe('DailyCheckInService race (real Postgres)', () => {
       expect(r.points).toMatchObject({ cycleDay: 1, pointsEarned: 1000 });
     });
 
-    it('chuỗi 7 rồi sang vòng mới: ngày 7 nhận 2.000 + thưởng mốc nước, hôm sau là ngày 1', async () => {
+    it('chuỗi 7 rồi sang vòng mới: ngày 7 nhận 2.000 + 200 quà Ngày 7 + thưởng mốc nước, hôm sau là ngày 1', async () => {
       const user = await createRealUser(prisma, { pointsBalance: 0 });
       await seedStreak(user.id, 1, 6);
       const d7 = await svc.run(user.id);
-      expect(d7.points).toMatchObject({ cycleDay: 7, pointsEarned: 2000 });
+      expect(d7.points).toMatchObject({ cycleDay: 7, pointsEarned: 2000 + CHECKIN_DAY7_GIFT.points });
       expect(d7.water!.seedsEarned).toBeGreaterThan(DAILY_WATER);
       // Dời "hôm nay" thành hôm qua để mô phỏng ngày kế tiếp.
       await prisma.gameProfile.update({ where: { userId: user.id }, data: { lastCheckInAt: new Date(Date.now() - DAYMS) } });

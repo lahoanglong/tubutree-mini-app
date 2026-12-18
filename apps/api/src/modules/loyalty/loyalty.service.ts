@@ -27,6 +27,8 @@ import { couponProductIds } from '../coupons/coupons.service';
 import { isRealUser, isSignedInUser, pointsBlockedFor, REAL_USER_REQUIRED_MSG } from '../../common/real-user';
 import { voucherCode } from '../vouchers/voucher-code';
 import { projectCheckIn, streakCycleDay } from '../game/checkin-streak';
+import { CHECKIN_DAY7_GIFT, grantCheckInDay7Spins } from '../event-wheel/checkin-day7';
+import { EVENT_WHEEL_ENABLED_KEY } from '../event-wheel/event-wheel.rules';
 import { decideTier } from './tier-policy';
 import { DEFAULT_POINT_EXPIRE_MONTHS, normalizePointExpireMonths, pointsExpiryFrom } from './points-expiry-date';
 import { POS_ORDER_TOTAL_HARD_MAX } from './dto/loyalty-staff.dto';
@@ -1489,11 +1491,11 @@ export class LoyaltyService {
       currentCycleDay,
       streakDay: currentCycleDay,
       /** Điểm của ô hôm nay: đã nhận (nếu đã điểm danh) hoặc sẽ nhận khi bấm. Khách vãng lai không nhận điểm nên luôn 0. */
-      todayPoints: pointsBlocked ? 0 : (table[currentCycleDay - 1] ?? 0),
+      todayPoints: pointsBlocked ? 0 : checkInDayPoints(table, currentCycleDay),
       ...(pointsBlocked ? { pointsBlocked } : {}),
-      rewards: table.map((points, idx) => ({
+      rewards: table.map((_, idx) => ({
         day: idx + 1,
-        points,
+        points: checkInDayPoints(table, idx + 1),
         claimed: checkedInToday ? idx + 1 <= currentCycleDay : idx + 1 < currentCycleDay,
         isToday: idx + 1 === currentCycleDay,
       })),
@@ -1526,8 +1528,10 @@ export class LoyaltyService {
     const table = await this.getCheckInPointsTable();
     const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, zaloId: true } });
     const pointsBlocked = pointsBlockedFor(owner);
-    const points = pointsBlocked ? 0 : (table[cycleDay - 1] ?? 0);
+    const points = pointsBlocked ? 0 : checkInDayPoints(table, cycleDay);
     const expiresAt = await this.pointsExpiresAt(now);
+    // Lượt quay Ngày 7 chỉ khi Vòng quay đang bật: cờ tắt thì khách không quay được, không hứa lượt.
+    const giveSpin = cycleDay === 7 && !pointsBlocked && (await this.config.get<unknown>(EVENT_WHEEL_ENABLED_KEY, false)) === true;
 
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -1556,6 +1560,8 @@ export class LoyaltyService {
           totalPoints = u.pointsBalance;
         }
 
+        const wheelSpins = giveSpin ? await grantCheckInDay7Spins(tx, userId, today, now) : 0;
+
         // Task 9: điểm danh xong → engagement_action, atomic CÙNG tx (analytics optional — xem
         // ghi chú constructor).
         await this.analytics?.record(tx, {
@@ -1571,10 +1577,8 @@ export class LoyaltyService {
           streakDays,
           pointsEarned: points,
           totalPoints,
-          message:
-            points > 0
-              ? `Điểm danh Ngày ${cycleDay} thành công! Nhận +${formatPoints(points)} Điểm Xanh.`
-              : `Điểm danh Ngày ${cycleDay} thành công!`,
+          ...(wheelSpins > 0 ? { wheelSpins } : {}),
+          message: checkInMessage(cycleDay, points, wheelSpins),
           ...(pointsBlocked ? { pointsBlocked } : {}),
         };
       });
@@ -1938,6 +1942,17 @@ function inChunks<T>(items: readonly T[]): T[][] {
  * Điểm chỉ tiêu được khi mua (tối đa loyalty.max_redeem_pct giá trị đơn, voucher có minOrder).
  */
 export const DEFAULT_CHECKIN_POINTS: readonly number[] = Object.freeze([1000, 1000, 1000, 1000, 1000, 1000, 2000]);
+/** Điểm của ngày `day` (1..7): ô Ngày 7 cộng thêm quà Ngày 7 trên giá trị bảng. */
+function checkInDayPoints(table: readonly number[], day: number): number {
+  const base = table[day - 1] ?? 0;
+  return day === 7 ? base + CHECKIN_DAY7_GIFT.points : base;
+}
+
+function checkInMessage(cycleDay: number, points: number, wheelSpins: number): string {
+  const gifts = [points > 0 ? `+${formatPoints(points)} Điểm Xanh` : '', wheelSpins > 0 ? `${wheelSpins} lượt quay Vòng quay sự kiện` : ''].filter(Boolean);
+  return gifts.length > 0 ? `Điểm danh Ngày ${cycleDay} thành công! Nhận ${gifts.join(' và ')}.` : `Điểm danh Ngày ${cycleDay} thành công!`;
+}
+
 /** Trần cứng cho 1 ô điểm danh dù admin cấu hình gì. */
 const CHECKIN_MAX_POINTS_PER_DAY = 100_000;
 const CHECKIN_ALREADY_MESSAGE = 'Hôm nay bạn đã điểm danh nhận điểm rồi 🌿';

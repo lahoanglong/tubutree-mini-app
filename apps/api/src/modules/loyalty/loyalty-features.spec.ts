@@ -11,6 +11,7 @@ import { LoyaltyService, DEFAULT_CHECKIN_POINTS } from './loyalty.service';
 import { REAL_USER_REQUIRED_MSG } from '../../common/real-user';
 import { WASTE_SEED_GIFTS } from '../waste-exchange/waste-seed-data';
 import type { PrismaService } from '../../prisma/prisma.service';
+import { CHECKIN_DAY7_GIFT } from '../event-wheel/checkin-day7';
 import type { SystemConfigService } from '../system-config/system-config.service';
 
 
@@ -1007,7 +1008,8 @@ describe('LoyaltyService — tính năng CNV Loyalty Parity', () => {
       expect(status.todayPoints).toBe(4);
       expect(status.rewards.map((r) => r.claimed)).toEqual([true, true, true, false, false, false, false]);
       expect(status.rewards.findIndex((r) => r.isToday)).toBe(3);
-      expect(status.rewards.map((r) => r.points)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+      // Ô Ngày 7 = giá trị bảng + quà Ngày 7 (CHECKIN_DAY7_GIFT.points).
+      expect(status.rewards.map((r) => r.points)).toEqual([1, 2, 3, 4, 5, 6, 7 + CHECKIN_DAY7_GIFT.points]);
     });
 
     it('status: chuỗi hôm qua là 14 (ngày 7 của vòng 2) → vòng mới, hôm nay là N1, chưa ô nào "đã nhận"', async () => {
@@ -1081,7 +1083,7 @@ describe('LoyaltyService — tính năng CNV Loyalty Parity', () => {
       for (const bad of [[1, 2], 'abc', [1, 1, 1, 1, 1, 1, -5], [1, 1, 1, 1, 1, 1, 100_001], [1, 1, 1, 1.5, 1, 1, 1]]) {
         const status = await new LoyaltyService(statusPrisma(null, null), makeConfig({ 'loyalty.checkin_points': bad }))
           .getDailyCheckInStatus('u1');
-        expect(status.rewards.map((r) => r.points)).toEqual(DEFAULT_CHECKIN_POINTS);
+        expect(status.rewards.map((r) => r.points)).toEqual(DEFAULT_CHECKIN_POINTS.map((p, i) => (i === 6 ? p + CHECKIN_DAY7_GIFT.points : p)));
       }
     });
 

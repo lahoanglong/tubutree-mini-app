@@ -184,6 +184,8 @@ export interface PointsCheckInPart {
   message: string;
   /** Như `CheckInStatusResponse.pointsBlocked`: lần điểm danh này không cộng Điểm Xanh vì tài khoản là khách vãng lai. */
   pointsBlocked?: PointsBlocked;
+  /** Lượt Vòng quay sự kiện vừa cộng (quà Ngày 7, chỉ khi có sự kiện đang mở). Không có = 0. */
+  wheelSpins?: number;
 }
 
 /** Phần giọt nước của lần điểm danh. */

@@ -69,7 +69,7 @@ describe('ProductReviews (W85: ảnh từ khách đã mua, chip Từ sàn TMĐT,
 
     expect(r.container.querySelector('[data-testid="review-media-gallery"]')).not.toBeNull();
     expect(r.container.textContent).toContain('Ảnh thực tế từ khách mua');
-    expect(r.container.querySelector('[data-testid="review-source-badge"]')?.textContent).toBe('Đánh giá từ Shopee Mall chính hãng · Tubu Tree Official');
+    expect(r.container.querySelector('[data-testid="review-source-badge"]')?.textContent).toBe('Đánh giá từ Shopee chính hãng · Tubu Tree Official');
     expect(r.container.querySelector('[data-testid="review-variant-label"]')?.textContent).toBe('Phân loại: Chai 500ml');
 
     const chipBtn = Array.from(r.container.querySelectorAll('button')).find((b) => b.textContent?.includes('Từ sàn TMĐT'))!;

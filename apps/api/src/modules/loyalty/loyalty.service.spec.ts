@@ -1937,6 +1937,57 @@ describe('LoyaltyService.dailyCheckIn — Task 9 analytics (engagement_action)',
   });
 });
 
+describe('LoyaltyService.dailyCheckIn: quà Ngày 7 (200 Điểm Xanh + 1 lượt quay)', () => {
+  const yesterday = () => new Date(Date.now() - 864e5);
+  function world(flag: unknown) {
+    const tx = {
+      loyaltyCheckIn: { create: jest.fn().mockResolvedValue({}) },
+      pointsTransaction: { create: jest.fn().mockResolvedValue({}) },
+      user: { update: jest.fn().mockResolvedValue({ pointsBalance: 2200 }), findUniqueOrThrow: jest.fn() },
+      seasonalEvent: { findMany: jest.fn().mockResolvedValue([{ id: 'ev1' }]) },
+      seasonalEventTicketLedger: { createMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    };
+    const prisma = {
+      loyaltyCheckIn: { findFirst: jest.fn().mockResolvedValue(null) },
+      gameProfile: { findUnique: jest.fn().mockResolvedValue({ lastCheckInAt: yesterday(), streakDays: 6, streakFreezes: 0 }) },
+      user: { findUnique: jest.fn().mockResolvedValue({ zaloId: 'zalo-u1', phone: null }) },
+      $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)),
+    } as unknown as PrismaService;
+    const config = {
+      get: async <T>(k: string, fb?: T): Promise<T> => (k === 'event_wheel.enabled' ? (flag as T) : (fb as T)),
+    } as unknown as SystemConfigService;
+    return { tx, svc: new LoyaltyService(prisma, config) };
+  }
+
+  it('Vòng quay bật: cộng 2.000 + 200 Điểm Xanh, ghi 1 lượt với khoá theo sự kiện + khách + ngày', async () => {
+    const { tx, svc } = world(true);
+    const r = await svc.dailyCheckIn('u1');
+    expect(r).toMatchObject({ cycleDay: 7, pointsEarned: 2200, wheelSpins: 1 });
+    expect(r.message).toBe('Điểm danh Ngày 7 thành công! Nhận +2.200 Điểm Xanh và 1 lượt quay Vòng quay sự kiện.');
+    expect(tx.pointsTransaction.create).toHaveBeenCalledWith({ data: expect.objectContaining({ delta: 2200, reason: 'DAILY_CHECKIN:DAY_7' }) });
+    expect(tx.seasonalEventTicketLedger.createMany).toHaveBeenCalledWith({
+      data: [{ eventId: 'ev1', userId: 'u1', delta: 1, reason: 'CHECKIN_DAY7', idempotencyKey: `checkin7:ev1:u1:${vnDateKey()}` }],
+      skipDuplicates: true,
+    });
+  });
+
+  it('Vòng quay tắt: vẫn cộng 200 Điểm Xanh, không đọc sự kiện, không hứa lượt quay', async () => {
+    const { tx, svc } = world(false);
+    const r = await svc.dailyCheckIn('u1');
+    expect(r).toMatchObject({ cycleDay: 7, pointsEarned: 2200 });
+    expect(r).not.toHaveProperty('wheelSpins');
+    expect(r.message).toBe('Điểm danh Ngày 7 thành công! Nhận +2.200 Điểm Xanh.');
+    expect(tx.seasonalEvent.findMany).not.toHaveBeenCalled();
+  });
+
+  it('lượt đã ghi từ trước (createMany bỏ qua trùng): không báo thêm lượt', async () => {
+    const { tx, svc } = world(true);
+    tx.seasonalEventTicketLedger.createMany.mockResolvedValue({ count: 0 });
+    const r = await svc.dailyCheckIn('u1');
+    expect(r).not.toHaveProperty('wheelSpins');
+  });
+});
+
 // D2-07b: khối "Quà khách mới" ở Trang chủ chỉ hiện cho khách chưa có đơn theo đúng định nghĩa đơn đầu (common/first-order.ts).
 describe('LoyaltyService.getNewCustomerOffer', () => {
   const welcome = { ...coupon('WELCOME-ME', 'USER_GROUP', { userId: 'me' }), value: 30000, minOrder: 199000 };
