@@ -64,6 +64,7 @@ import {
   deliveryOfRunAt,
   isFlowerSlot,
   parsePrograms,
+  programSettingsError,
   PARTNER_PROGRAMS_KEY,
   PROGRAM_INTERVAL_WEEKS,
   programDeliveryDate,
@@ -924,13 +925,28 @@ export class SubscriptionsService {
     const effectiveDiscountPct = tier.pct;
     // Chỉ khi có gói đang chạy: khách chỉ còn gói tạm dừng thì bật lại một gói là có bậc, câu "thêm 1 gói" sẽ sai.
     const nextTier = hasActive ? nextDiscountTier(tier.tiers, tier.activeCount, tier.pct) : null;
+    const stageOf = (s: (typeof subs)[number]) => {
+      const storefrontId = vmap.get(s.variationId)?.product.storefrontId ?? null;
+      return s.program && storefrontId
+        ? programLineStage(history, s.id, storefrontId, s.intervalWeeks)
+        : null;
+    };
+    // Máy chủ tặng điểm chào gói cho đơn chương trình đầu tiên ra ở gian hàng: chỉ hứa ở gói đang chạy lên đơn sớm nhất.
+    const welcomeSub = new Map<string, { id: string; at: Date }>();
+    for (const s of subs) {
+      const storefrontId = vmap.get(s.variationId)?.product.storefrontId;
+      if (!storefrontId || s.status !== 'ACTIVE' || !stageOf(s)?.welcomePct) continue;
+      const cur = welcomeSub.get(storefrontId);
+      if (!cur || s.nextRunAt < cur.at) welcomeSub.set(storefrontId, { id: s.id, at: s.nextRunAt });
+    }
     return subs.map((s) => {
       const v = vmap.get(s.variationId);
       const program = s.program ?? null;
       const storefrontId = v?.product.storefrontId ?? null;
-      const stage =
-        program && storefrontId
-          ? programLineStage(history, s.id, storefrontId, s.intervalWeeks)
+      const stage = stageOf(s);
+      const welcomePct =
+        stage?.welcomePct && storefrontId && welcomeSub.get(storefrontId)?.id === s.id
+          ? stage.welcomePct
           : null;
       const programPct = program ? Number(s.discountPct ?? 0) : null;
       const pct = program ? (stage?.discounted ? (programPct ?? 0) : 0) : effectiveDiscountPct;
@@ -969,8 +985,8 @@ export class SubscriptionsService {
         discountActive: stage ? stage.discounted : null,
         /** Gói chương trình: đã có đơn kỳ nào chưa (kỳ tới là đơn đầu nguyên giá, hay chờ đơn trước giao xong). Hàng Tubu: null. */
         programOrdered: stage ? stage.ordered : null,
-        /** % Điểm Xanh tặng ở kỳ tới (đơn đầu, khách chưa nhận lần nào ở gian hàng này); null khi không tặng. */
-        welcomePointsPct: stage?.welcomePct ?? null,
+        /** % Điểm Xanh tặng ở kỳ tới (đơn đầu, khách chưa nhận lần nào ở gian hàng này, gói lên đơn sớm nhất ở đó); null khi không tặng. */
+        welcomePointsPct: welcomePct,
         /** Bậc giảm kế tiếp (cùng một giá trị trên mọi gói hàng Tubu của khách): còn thiếu bao nhiêu gói đang chạy và % của bậc đó. */
         nextTier: program ? null : nextTier,
         ...amounts,
@@ -1391,10 +1407,15 @@ export class SubscriptionsService {
       unitPrice: number;
     }[] = [];
     let addr: Address | null = null;
-    for (const c of [...claims].sort((a, b) =>
+    // Cùng thứ tự khoá với đơn một gói (dòng gói, rồi khoá khách, rồi tồn kho): khoá đủ các gói trước khi giữ món nào.
+    const sorted = [...claims].sort((a, b) =>
       a.sub.id < b.sub.id ? -1 : a.sub.id > b.sub.id ? 1 : 0,
-    )) {
-      const sub = await this.lockSubscription(tx, c.sub.id);
+    );
+    const lockedRows = new Map<string, LockedSubRow | null>();
+    for (const c of sorted) lockedRows.set(c.sub.id, await this.lockSubscription(tx, c.sub.id));
+    if (sorted[0]) await this.lockProgramWelcome(tx, sorted[0].sub.userId);
+    for (const c of sorted) {
+      const sub = lockedRows.get(c.sub.id) ?? null;
       if (!sub || sub.status !== 'ACTIVE') continue;
       const program = this.programOfRow(sub);
       if (!program || sub.boxId || programGroupKey(sub) !== c.groupKey) {
@@ -2040,7 +2061,7 @@ export class SubscriptionsService {
       quantity: number;
     }[],
   ): Promise<{ rows: ReturnType<typeof subscriptionCycleAmounts>[]; welcomePoints: number }> {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`subscribe-welcome:${userId}:${storefrontId}`}))`;
+    await this.lockProgramWelcome(tx, userId);
     const history = await this.programHistory(tx, userId, [storefrontId]);
     const vndPerPoint = await this.vndPerPoint();
     let welcomePoints = 0;
@@ -2055,14 +2076,29 @@ export class SubscriptionsService {
   }
 
   /**
-   * Phiếu đăng ký hỏi trước khi hứa điểm chào gói: true = khách chưa có đơn định kỳ nào ở gian hàng của chương trình, gói mới sẽ được tặng.
-   * Chương trình chưa có gian hàng thì false (không hứa).
+   * Khoá theo khách tới hết tx (khoá lại trong cùng tx không chờ). Đơn một gói và đơn gom đều khoá TRƯỚC khi giữ tồn kho, cùng một thứ tự,
+   * để hai đường không chờ nhau.
+   */
+  private async lockProgramWelcome(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`subscribe-welcome:${userId}`}))`;
+  }
+
+  /**
+   * Phiếu đăng ký hỏi trước khi hứa điểm chào gói: true = khách chưa có đơn định kỳ nào ở gian hàng của chương trình và chưa có gói nào của
+   * chương trình đang chạy / tạm dừng (gói đó có thể lên đơn trước và nhận điểm), gói mới sẽ được tặng. Chương trình chưa có gian hàng thì
+   * false (không hứa).
    */
   async programWelcome(userId: string): Promise<Record<SubscribeProgram, boolean>> {
-    const stores = await this.prisma.storefront.findMany({
-      where: { slug: { in: SUBSCRIBE_PROGRAMS.map((p) => PROGRAM_STOREFRONT_SLUG[p]) } },
-      select: { id: true, slug: true },
-    });
+    const [stores, live] = await Promise.all([
+      this.prisma.storefront.findMany({
+        where: { slug: { in: SUBSCRIBE_PROGRAMS.map((p) => PROGRAM_STOREFRONT_SLUG[p]) } },
+        select: { id: true, slug: true },
+      }),
+      this.prisma.subscription.findMany({
+        where: { userId, program: { not: null }, status: { in: ['ACTIVE', 'PAUSED'] } },
+        select: { program: true },
+      }),
+    ]);
     const history = await this.programHistory(
       this.prisma,
       userId,
@@ -2070,7 +2106,7 @@ export class SubscriptionsService {
     );
     const eligible = (p: SubscribeProgram) => {
       const sf = stores.find((s) => s.slug === PROGRAM_STOREFRONT_SLUG[p]);
-      return !!sf && !programWelcomeTaken(history, sf.id);
+      return !!sf && !live.some((s) => s.program === p) && !programWelcomeTaken(history, sf.id);
     };
     return { food: eligible('food'), flower: eligible('flower') };
   }
@@ -2125,8 +2161,15 @@ export class SubscriptionsService {
 
   /** Cấu hình hai chương trình đối tác (đọc qua cache 60 giây của SystemConfigService). */
   async programs(): Promise<Record<SubscribeProgram, ProgramSettings>> {
-    return parsePrograms(await this.config.get<unknown>(PARTNER_PROGRAMS_KEY, null));
+    const raw = await this.config.get<unknown>(PARTNER_PROGRAMS_KEY, null);
+    // Giá trị hỏng (vd. còn % cũ ngoài 3–5%) làm cả hai chương trình TẮT: ghi log một lần mỗi lỗi để vận hành thấy, không im lặng.
+    const err = raw === null || raw === undefined ? null : programSettingsError(raw);
+    if (err && err !== this.programsConfigError)
+      this.logger.warn(`${PARTNER_PROGRAMS_KEY} không hợp lệ, hai chương trình đối tác coi như TẮT: ${err}`);
+    this.programsConfigError = err;
+    return parsePrograms(raw);
   }
+  private programsConfigError: string | null = null;
 
   /** Chương trình ĐANG MỞ của gian hàng có slug này; null khi gian hàng không thuộc chương trình nào hoặc chương trình đang tắt. */
   private async openProgramOf(

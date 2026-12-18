@@ -218,13 +218,13 @@ export interface ProgramHistoryOrder {
 }
 
 /**
- * Đơn đã qua lúc khách tự huỷ được (orders.service: CONFIRMED, PACKED còn huỷ được). Chỉ đơn ở các trạng thái này mới mở giảm cho
- * kỳ sau: đặt gói, nhận đơn 2 có giảm rồi huỷ đơn 1 thì không còn lối.
+ * Chỉ đơn đã giao thành công mới mở giảm cho kỳ sau. Đơn còn huỷ được (CONFIRMED, PACKED do khách; SHIPPING do gian hàng bấm "Giao không
+ * thành công") thì chưa: đặt gói, nhận đơn 2 có giảm rồi huỷ / từ chối nhận đơn 1 thì không còn lối.
  */
-export const PROGRAM_UNLOCK_STATUSES: readonly string[] = ['SHIPPING', 'DELIVERED'];
+export const PROGRAM_UNLOCK_STATUSES: readonly string[] = ['DELIVERED'];
 
 /**
- * Kỳ này của gói tính thế nào (chủ chốt 18/12, U3): gói đã có đơn đang giao / đã giao thì giảm % đã chốt; chưa có thì nguyên giá,
+ * Kỳ này của gói tính thế nào (chủ chốt 18/12, U3): gói đã có đơn giao thành công thì giảm % đã chốt; chưa có thì nguyên giá,
  * và tặng Điểm Xanh chào gói khi khách chưa từng có đơn định kỳ nào ở gian hàng này (mỗi khách một lần mỗi chương trình,
  * huỷ gói đăng ký lại không nhận lần hai, đơn đầu đã trả hàng cũng tính là đã nhận). `history` đã lọc bỏ đơn huỷ.
  * `ordered`: gói đã có đơn nào chưa (thẻ gói nói "đơn đầu nguyên giá" hay "chờ đơn trước giao xong").

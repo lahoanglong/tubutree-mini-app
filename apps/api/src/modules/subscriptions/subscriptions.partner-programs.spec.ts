@@ -1334,12 +1334,27 @@ describe('SubscriptionsService — gom đơn kỳ cùng gian hàng (U1) và gi�
       (c[0] as string[]).join('?').includes('pg_advisory_xact_lock'),
     );
     expect(lock).toBeGreaterThanOrEqual(0);
-    expect(exec.mock.calls[lock]!.slice(1)).toEqual(['subscribe-welcome:u1:sf1']);
+    expect(exec.mock.calls[lock]!.slice(1)).toEqual(['subscribe-welcome:u1']);
     const findMany = (w.prisma.order as { findMany: jest.Mock }).findMany;
     const hist = findMany.mock.calls.findIndex((c) => c[0]?.where?.source === 'subscription');
     expect(exec.mock.invocationCallOrder[lock]!).toBeLessThan(
       findMany.mock.invocationCallOrder[hist]!,
     );
+  });
+
+  // Đơn lẻ khoá khách rồi mới giữ kho; đơn gom phải cùng thứ tự, không thì đơn gom (giữ kho món X, chờ khoá khách) và "Đặt kỳ này ngay"
+  // (giữ khoá khách, chờ món X) chờ nhau, Postgres huỷ một bên.
+  it('đơn gom khoá theo khách TRƯỚC khi giữ tồn kho, cùng thứ tự với đơn một gói', async () => {
+    fakeNow('2026-12-18T03:00:00');
+    const w = makeWorld({ rows: [{}, {}] });
+    await w.svc.processDue();
+    const exec = w.prisma.$executeRaw as jest.Mock;
+    const sql = (i: number) => (exec.mock.calls[i]![0] as string[]).join('?');
+    const lock = exec.mock.calls.findIndex((_c, i) => sql(i).includes('pg_advisory_xact_lock'));
+    const reserve = exec.mock.calls.findIndex((_c, i) => sql(i).includes('"reservedStock"'));
+    expect(lock).toBeGreaterThanOrEqual(0);
+    expect(reserve).toBeGreaterThanOrEqual(0);
+    expect(lock).toBeLessThan(reserve);
   });
 });
 
@@ -1400,25 +1415,25 @@ describe('SubscriptionsService — đơn 1 nguyên giá, tặng Điểm Xanh; t�
       (c[0] as string[]).join('?').includes('pg_advisory_xact_lock'),
     );
     expect(i).toBeGreaterThanOrEqual(0);
-    expect(exec.mock.calls[i]!.slice(1)).toEqual(['subscribe-welcome:u1:sf1']);
+    expect(exec.mock.calls[i]!.slice(1)).toEqual(['subscribe-welcome:u1']);
     const hist = orderFindMany.mock.calls.findIndex((c) => c[0]?.where?.source === 'subscription');
     expect(exec.mock.invocationCallOrder[i]!).toBeLessThan(
       orderFindMany.mock.invocationCallOrder[hist]!,
     );
   });
 
-  it('từ đơn 2 (đơn trước của gói đang giao hoặc đã giao): giảm % gian hàng đã chốt, không tặng điểm', async () => {
-    for (const status of ['SHIPPING', 'DELIVERED']) {
-      const { svc, orderCreate } = makeSvc({ history: [histOrder('s1', status)] });
-      await svc.processDue();
-      const data = orderCreate.mock.calls[0][0].data;
-      expect(data).toMatchObject({ discount: 10_000, total: 210_000, pointsEarned: 0 });
-      expect(data.items.create[0]).toMatchObject({ subscriptionId: 's1', paidTotal: 190_000 });
-    }
+  it('từ đơn 2 (đơn trước của gói đã giao thành công): giảm % gian hàng đã chốt, không tặng điểm', async () => {
+    const { svc, orderCreate } = makeSvc({ history: [histOrder('s1', 'DELIVERED')] });
+    await svc.processDue();
+    const data = orderCreate.mock.calls[0][0].data;
+    expect(data).toMatchObject({ discount: 10_000, total: 210_000, pointsEarned: 0 });
+    expect(data.items.create[0]).toMatchObject({ subscriptionId: 's1', paidTotal: 190_000 });
   });
 
-  it('đơn đầu còn huỷ được (CONFIRMED/PACKED): kỳ sau chưa giảm, không tặng điểm lần hai', async () => {
-    for (const status of ['CONFIRMED', 'PACKED']) {
+  // Đơn đang giao vẫn có thể thành huỷ (gian hàng bấm "Giao không thành công"): đặt kỳ này ngay lúc đơn 1 đang giao, rồi từ chối
+  // nhận đơn 1, thì gói có đơn giảm mà chưa từng trả nguyên giá.
+  it('đơn đầu chưa giao xong (CONFIRMED/PACKED/SHIPPING): kỳ sau chưa giảm, không tặng điểm lần hai', async () => {
+    for (const status of ['CONFIRMED', 'PACKED', 'SHIPPING']) {
       const { svc, orderCreate } = makeSvc({ history: [histOrder('s1', status)] });
       await svc.processDue();
       expect(orderCreate.mock.calls[0][0].data).toMatchObject({
@@ -1450,7 +1465,7 @@ describe('SubscriptionsService — đơn 1 nguyên giá, tặng Điểm Xanh; t�
 });
 
 describe('SubscriptionsService — thẻ gói và phiếu đăng ký theo luật đơn 1 / từ đơn 2', () => {
-  function listCtx(history: HistoryRow[]) {
+  function listCtx(history: HistoryRow[], more: Record<string, unknown>[] = []) {
     const ctx = makeSvc({ history });
     const sub = {
       id: 's1',
@@ -1472,7 +1487,10 @@ describe('SubscriptionsService — thẻ gói và phiếu đăng ký theo luật
       pausedReason: null,
       createdAt: new Date(),
     };
-    (ctx.prisma.subscription.findMany as jest.Mock).mockResolvedValue([sub]);
+    (ctx.prisma.subscription.findMany as jest.Mock).mockResolvedValue([
+      sub,
+      ...more.map((m) => ({ ...sub, ...m })),
+    ]);
     (ctx.prisma.variation.findMany as jest.Mock).mockResolvedValue([
       {
         id: 'v1',
@@ -1532,15 +1550,34 @@ describe('SubscriptionsService — thẻ gói và phiếu đăng ký theo luật
     });
   });
 
-  it('phiếu đăng ký hỏi trước khi hứa điểm: chỉ chương trình khách chưa có đơn ở gian hàng mới được tặng', async () => {
-    for (const [history, food] of [
-      [[], true],
-      [[histOrder('s0', 'RETURNED')], false],
+  // Máy chủ tặng điểm cho đơn chương trình đầu tiên ra ở gian hàng, nên chỉ gói sẽ lên đơn sớm nhất được hứa; gói tạm dừng không lên đơn.
+  it('hai gói cùng gian hàng chưa có đơn: chỉ gói lên đơn sớm nhất được hứa điểm chào gói', async () => {
+    const day = 864e5;
+    const rows = await listCtx(
+      [],
+      [
+        { id: 's2', nextRunAt: new Date(Date.now() + 3 * day) },
+        { id: 's0', status: 'PAUSED', nextRunAt: new Date(Date.now() - day) },
+      ],
+    ).svc.list('u1');
+    expect(rows.map((r) => [r.id, r.welcomePointsPct])).toEqual([
+      ['s1', 0.05],
+      ['s2', null],
+      ['s0', null],
+    ]);
+  });
+
+  it('phiếu đăng ký hỏi trước khi hứa điểm: chỉ chương trình khách chưa có đơn ở gian hàng, chưa có gói đang chờ đơn đầu, mới được tặng', async () => {
+    for (const [history, subs, food] of [
+      [[], [], true],
+      [[histOrder('s0', 'RETURNED')], [], false],
+      [[], [{ program: 'food' }], false],
     ] as const) {
       const { svc, prisma } = makeSvc({ history: [...history] });
       (prisma as unknown as { storefront: Record<string, jest.Mock> }).storefront.findMany = jest
         .fn()
         .mockResolvedValue([{ id: 'sf1', slug: 'cho-deli' }]);
+      (prisma.subscription.findMany as jest.Mock).mockResolvedValue([...subs]);
       // Gian hàng hoa chưa có trong DB: không hứa điểm.
       await expect(svc.programWelcome('u1')).resolves.toEqual({ food, flower: false });
     }
