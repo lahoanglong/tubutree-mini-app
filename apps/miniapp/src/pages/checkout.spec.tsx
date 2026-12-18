@@ -1041,13 +1041,13 @@ describe('CheckoutPage — dòng hàng và chip mã (K2)', () => {
     mocks.getLoyalty.mockResolvedValue({ pointsBalance: 0 });
   });
 
-  it('tên sản phẩm tối đa hai dòng, phân loại ở dòng riêng ngay sau tên', async () => {
+  it('tên sản phẩm tối đa hai dòng, phân loại ghép với đơn giá × SL ở dòng chú thích ngay sau tên', async () => {
     mocks.getCart.mockResolvedValue({ ...CART, items: [{ ...CART.items[0]!, productName: LONG, variationName: 'Can 5 lít hương chanh' }] });
     renderPage();
     const name = await screen.findByText(LONG);
     expect(name.style.getPropertyValue('-webkit-line-clamp')).toBe('2');
     expect(name.style.whiteSpace).not.toBe('nowrap');
-    const variation = screen.getByText('Can 5 lít hương chanh');
+    const variation = screen.getByText('Can 5 lít hương chanh · 50.000đ × 1');
     expect(variation).not.toBe(name);
     expect(variation.contains(name) || name.contains(variation)).toBe(false);
     expect(name.compareDocumentPosition(variation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -1410,15 +1410,21 @@ describe('CheckoutPage — tách đơn theo nơi giao (D4)', () => {
     mocks.getLoyalty.mockResolvedValue({ pointsBalance: 0 });
   });
 
-  it('món chia theo nơi giao kèm phí giao từng kiện; báo sẽ thành 2 đơn riêng', async () => {
+  it('món chia theo nơi giao kèm phí giao từng kiện; đầu kiện ghi tên nơi giao, "2 kiện giao riêng" cạnh "Sản phẩm (n)" thay câu giải thích tách đơn', async () => {
     renderPage();
     const tubu = await screen.findByRole('region', { name: 'Tubu Tree giao' });
     const shop = screen.getByRole('region', { name: 'Mật ong Linh giao' });
+    expect(within(tubu).getByTestId('parcel-head')).toHaveTextContent('Tubu Tree');
+    expect(within(shop).getByRole('heading', { level: 2, name: 'Mật ong Linh' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Mật ong Linh giao$/ })).toBeNull();
     expect(tubu.textContent).toContain('Xà bông thảo mộc');
     expect(tubu.textContent).toMatch(/Phí vận chuyển\s*20\.000đ/);
     expect(shop.textContent).toContain('Mật ong rừng');
     expect(shop.textContent).toMatch(/Phí vận chuyển\s*25\.000đ/);
-    expect(screen.getByText(/sẽ thành 2 đơn riêng/)).toBeInTheDocument();
+    expect(screen.getByTestId('parcel-summary')).toHaveTextContent('2 kiện giao riêng');
+    expect(screen.getByTestId('parcel-summary').parentElement).toHaveTextContent(/^Sản phẩm \(\d+\)/);
+    expect(screen.queryByText(/sẽ thành 2 đơn riêng/)).toBeNull();
+    expect(screen.queryByTestId('zone-delivery-notes')).toBeNull();
   });
 
   it('chuyển khoản bị máy chủ khoá: dòng bị vô hiệu kèm đúng lý do; đặt hàng gửi COD', async () => {
@@ -1432,13 +1438,15 @@ describe('CheckoutPage — tách đơn theo nơi giao (D4)', () => {
     expect(body.paymentMethod).toBe('COD');
   });
 
-  it('R5-CHECKOUT-4: giỏ chỉ hàng gian hàng tự giao (một kiện) → nói gian hàng nào giao, không nói "1 nơi giao… 1 đơn riêng"', async () => {
+  it('R5-CHECKOUT-4: giỏ chỉ hàng gian hàng tự giao (một kiện) → đầu kiện nói gian hàng nào giao, không có "1 kiện giao riêng" và không nói "1 nơi giao… 1 đơn riêng"', async () => {
     mocks.getCart.mockResolvedValue({ ...SPLIT_CART, items: [SPLIT_CART.items[1]!], subtotal: 200_000 });
     mocks.checkoutQuote.mockResolvedValue({ ...SPLIT_QUOTE, subtotal: 200_000, shippingFee: 25_000, total: 225_000, shipments: [SPLIT_QUOTE.shipments[1]!] });
     renderPage();
     const shop = await screen.findByRole('region', { name: 'Mật ong Linh giao' });
     expect(shop.textContent).toContain('Mật ong rừng');
-    expect(screen.getByText('Đơn này do Mật ong Linh giao, phí giao theo gian hàng.')).toBeInTheDocument();
+    expect(within(shop).getByTestId('parcel-head')).toHaveTextContent('Mật ong Linh');
+    expect(screen.queryByTestId('parcel-summary')).toBeNull();
+    expect(screen.queryByText(/Đơn này do Mật ong Linh giao/)).toBeNull();
     expect(screen.queryByText(/nơi giao nên sẽ thành/)).toBeNull();
   });
 
@@ -4116,22 +4124,22 @@ describe('CheckoutPage — phân loại không có tên (86/154 phân loại tr�
     return texts;
   };
 
-  it('có tên: dòng phân loại hiện giữa tên sản phẩm và dòng giá × SL', async () => {
+  it('có tên: phân loại ghép với đơn giá × SL trên một dòng chú thích ngay sau tên sản phẩm', async () => {
     const named = await columnTexts('Sả');
-    expect(named.slice(0, 3)).toEqual(['Xà bông thảo mộc', 'Sả', '50.000đ × 1']);
+    expect(named.slice(0, 2)).toEqual(['Xà bông thảo mộc', 'Sả · 50.000đ × 1']);
   });
 
-  it('tên trống, toàn khoảng trắng hay null: không dựng dòng phân loại (cột chữ ít đúng một khối)', async () => {
+  it('tên trống, toàn khoảng trắng hay null: dòng chú thích chỉ còn "đơn giá × SL", không có dấu "·" thừa; cột chữ giữ nguyên số khối', async () => {
     const named = await columnTexts('Sả');
     for (const name of ['', '   ', null]) {
       const blank = await columnTexts(name);
-      expect(blank).toHaveLength(named.length - 1);
+      expect(blank).toHaveLength(named.length);
       expect(blank.slice(0, 2)).toEqual(['Xà bông thảo mộc', '50.000đ × 1']);
     }
   });
 
   it('tên phân loại dạng đối tượng { name } (đã đọc được từ trước) vẫn hiện; đối tượng không có name thì ẩn', async () => {
-    expect((await columnTexts({ name: 'Sả' }))[1]).toBe('Sả');
+    expect((await columnTexts({ name: 'Sả' }))[1]).toBe('Sả · 50.000đ × 1');
     expect((await columnTexts({ name: '' }))[1]).toBe('50.000đ × 1');
     expect((await columnTexts({}))[1]).toBe('50.000đ × 1');
   });

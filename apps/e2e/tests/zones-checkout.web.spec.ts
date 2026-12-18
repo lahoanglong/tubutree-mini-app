@@ -6,7 +6,7 @@ import { CHECKOUT_ADDRESS } from './support/checkout-mocks';
 
 /**
  * R43: màn /thanh-toan của web với giỏ trộn Gia dụng + Thực phẩm + Hoa ở 360px và 768px.
- * Kiểm: kiện nào mang lịch giao nào (D+1 chỉ Thực phẩm, hoả tốc chỉ Hoa), trước/sau giờ chốt 21:00 giờ Việt Nam,
+ * Kiểm: kiện nào mang lịch giao nào (badge ở đầu kiện: "Mai giao · chốt 21:00" chỉ Thực phẩm, hoả tốc chỉ Hoa), trước/sau giờ chốt 21:00 giờ Việt Nam,
  * địa chỉ ngoài TP.HCM bị chặn bằng lời rõ và một chạm đặt riêng Gia dụng, chuyển khoản bị khoá còn COD/Ví dùng được,
  * ngoài giờ hoả tốc. Mọi lời gọi API đều là mock: đây là kiểm giao diện thật trong trình duyệt, KHÔNG thay cho spec máy chủ
  * (checkout.service.spec.ts, zone-delivery-rules.spec.ts, order-reversal.service.spec.ts).
@@ -78,7 +78,8 @@ async function open(page: Page, api: MockApi, width: 360 | 768, opts: { now: Dat
 }
 
 const vis = (page: Page, id: string) => page.getByTestId(id).locator('visible=true');
-const notes = (page: Page) => vis(page, 'parcel-note').allInnerTexts();
+// Đầu kiện: tên nơi giao + tối đa hai badge; innerText ngăn tên và từng badge bằng xuống dòng.
+const heads = (page: Page) => vis(page, 'parcel-head').allInnerTexts();
 const noHScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
 for (const width of [360, 768] as const) {
@@ -87,38 +88,41 @@ for (const width of [360, 768] as const) {
       test.skip(testInfo.project.name !== 'Web Customer Mobile', 'Một project đủ: khổ do spec tự đặt');
     });
 
-    test('giỏ trộn: ba kiện, D+1 chỉ gắn Thực phẩm, hoả tốc chỉ gắn Hoa, Gia dụng giao toàn quốc', async ({ page, api }) => {
+    test('giỏ trộn: ba kiện, đầu kiện ghi tên nơi giao, "Mai giao" chỉ gắn Thực phẩm, hoả tốc chỉ gắn Hoa, Gia dụng giao toàn quốc', async ({ page, api }) => {
       await open(page, api, width, { now: VN('10') });
-      for (const name of ['Tubu Tree giao', 'Giao bởi Chợ Deli', 'Giao bởi La Vie Est Belle']) await expect(page.getByText(name).locator('visible=true').first()).toBeVisible();
-      await expect(page.getByText('sẽ thành 3 đơn riêng').locator('visible=true')).toBeVisible();
-      const all = await notes(page);
+      const all = await heads(page);
       expect(all).toHaveLength(3);
+      const tubu = all.find((t) => t.startsWith('Tubu Tree'))!;
+      const food = all.find((t) => t.startsWith('Chợ Deli'))!;
+      const flower = all.find((t) => t.startsWith('La Vie Est Belle'))!;
+      expect(tubu).toContain('Giao toàn quốc');
+      expect(tubu).not.toContain('Chỉ TP.HCM');
       expect(all.filter((t) => /Giao toàn quốc/.test(t))).toHaveLength(1);
-      expect(all.filter((t) => /Giao ngày mai \(13\/12\)/.test(t))).toHaveLength(1);
-      expect(all.filter((t) => /hoả tốc trong ngày/.test(t))).toHaveLength(1);
-      const food = all.find((t) => /ngày mai/.test(t))!;
-      const flower = all.find((t) => /hoả tốc/.test(t))!;
-      expect(food).toContain('Chỉ giao TP.HCM');
-      expect(food).not.toMatch(/hoả tốc/);
-      expect(flower).toContain('Chỉ giao TP.HCM');
-      expect(flower).not.toMatch(/ngày mai|ngày kia/);
+      expect(food).toContain('Mai giao · chốt 21:00');
+      expect(food).toContain('Chỉ TP.HCM');
+      expect(food).not.toMatch(/Hoả tốc/);
+      expect(flower).toContain('Hoả tốc 2–4 giờ');
+      expect(flower).toContain('Chỉ TP.HCM');
+      expect(flower).not.toMatch(/Mai giao|Giao ngày/);
+      await expect(page.getByText('3 kiện giao riêng').locator('visible=true')).toBeVisible();
+      await expect(page.getByText('sẽ thành 3 đơn riêng')).toHaveCount(0);
+      await expect(page.getByTestId('zone-delivery-notes')).toHaveCount(0);
       await noHScroll(page);
     });
 
-    test('trước giờ chốt 21:00 (20:59 giờ VN) giao ngày mai; từ 21:00 giao ngày kia', async ({ page, api }) => {
+    test('trước giờ chốt 21:00 (20:59 giờ VN) ghi "Mai giao · chốt 21:00"; từ 21:00 ghi "Giao ngày 14/12"', async ({ page, api }) => {
       await open(page, api, width, { now: VN('20', '59') });
-      expect((await notes(page)).some((t) => /Giao ngày mai \(13\/12\)/.test(t))).toBe(true);
+      expect((await heads(page)).some((t) => /Mai giao · chốt 21:00/.test(t))).toBe(true);
       await page.clock.setFixedTime(VN('21', '00'));
       await page.reload();
-      await expect(vis(page, 'parcel-note').first()).toBeVisible();
-      const after = await notes(page);
-      expect(after.some((t) => /Giao ngày kia \(14\/12\)/.test(t))).toBe(true);
-      expect(after.some((t) => /ngày mai/.test(t))).toBe(false);
+      await expect(vis(page, 'parcel-head').first()).toBeVisible();
+      await expect.poll(async () => (await heads(page)).some((t) => /Giao ngày 14\/12/.test(t))).toBe(true);
+      expect((await heads(page)).some((t) => /Mai giao/.test(t))).toBe(false);
     });
 
     test('múi giờ máy khách không đổi ngày giao: 21:30 giờ VN (14:30Z) vẫn là sau giờ chốt', async ({ page, api }) => {
       await open(page, api, width, { now: new Date('2026-12-12T14:30:00Z') });
-      expect((await notes(page)).some((t) => /Giao ngày kia \(14\/12\)/.test(t))).toBe(true);
+      await expect.poll(async () => (await heads(page)).some((t) => /Giao ngày 14\/12/.test(t))).toBe(true);
     });
 
     test('chuyển khoản bị khoá kèm lý do; COD và Ví dùng được; đặt bằng Ví gửi đủ ô hoa', async ({ page, api }) => {
@@ -199,7 +203,8 @@ for (const width of [360, 768] as const) {
 
     test('giỏ chỉ Gia dụng: không vẽ nhãn khu, không ô thiệp hoa, chuyển khoản dùng được', async ({ page, api }) => {
       await open(page, api, width, { now: VN('10'), items: [TUBU_LINE], shipments: [THREE_SHIPMENTS[0]!] });
-      await expect(page.getByTestId('parcel-note')).toHaveCount(0);
+      await expect(page.getByTestId('parcel-head')).toHaveCount(0);
+      await expect(page.getByTestId('parcel-summary')).toHaveCount(0);
       await expect(page.getByTestId('zone-delivery-notes')).toHaveCount(0);
       await expect(page.locator('[data-flower-fields]')).toHaveCount(0);
       await expect(page.getByLabel('Chuyển khoản ngân hàng')).toBeEnabled();

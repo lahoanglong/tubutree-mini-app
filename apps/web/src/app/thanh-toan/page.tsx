@@ -12,7 +12,7 @@ import { WASTE_QUERY_KEYS } from '@tubutree/app-core/api/waste';
 import { PICKUP_ATTACH_409_RE } from '@tubutree/app-core/pickup-attach-409';
 import { ZONE_HCM_ONLY_CODE, type QuotePendingGiftDTO } from '@tubutree/shared-types';
 import { ZoneAddressHint } from '@/components/zone/zone-address-hint';
-import { ZoneDeliveryNotes } from '@/components/zone/zone-delivery-notes';
+import { parcelSummary } from '@tubutree/app-core/commerce/parcel-badges';
 import { useAuth } from '@/lib/auth-context';
 import { rememberActiveOrder } from '@tubutree/app-core/home-todo-rows';
 import { browserStorage } from '@/lib/recently-viewed';
@@ -99,7 +99,6 @@ import { InlineRetry } from './inline-retry';
 import { InvoiceSection } from './invoice-section';
 import { ErrorState } from '@/components/ui/error-state';
 import { EMPTY_INVOICE, loadSavedInvoice, saveInvoice } from '@/lib/saved-invoice';
-import { shipmentsNote } from '@/lib/shipments';
 import { useCartKey } from '@/lib/cart-key';
 import { createOrderKeyRing } from '@/lib/order-key-ring';
 import { isOutcomeUnknown } from '@/lib/checkout-waste';
@@ -383,7 +382,8 @@ export default function CheckoutPage() {
   const paymentToSend = zeroNote ? 'COD' : payment;
   const shipments = quote?.shipments ?? [];
   const split = shipments.length > 1 || shipments.some((s) => s.fulfiller.kind === 'MERCHANT');
-  const splitNote = shipmentsNote(shipments);
+  // Đơn tách kiện: "{n} kiện giao riêng" cạnh "Sản phẩm (n)"; tên và lịch giao từng kiện nằm ở badge đầu kiện.
+  const splitNote = split ? parcelSummary(shipments.length) : null;
   const tubuShipment = shipments.find((s) => s.fulfiller.kind === 'TUBU');
   const tubuShippingFee = quote ? (tubuShipment ? tubuShipment.shippingFee : shipments.length === 0 ? quote.shippingFee : 0) : undefined;
   const shipRow = quote ? shippingRowView(quote) : null;
@@ -1103,9 +1103,6 @@ export default function CheckoutPage() {
               </div>
             )}
           </section>
-
-          {/* Giỏ tách kiện: lịch giao nằm ngay đầu từng kiện (ParcelZoneNote), không lặp khối riêng. */}
-          {!split && <ZoneDeliveryNotes lines={checkoutItems} className="order-6 md:order-none" />}
 
           {hasFlowerLines && (
             <section data-flower-fields data-mini-block="flower" className={`${MINI_BAND} order-7 md:order-none`}>

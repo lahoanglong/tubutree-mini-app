@@ -336,14 +336,16 @@ describe('/gio-hang — tên dài không làm vỡ bố cục 390px (BUYERWEB-11
 });
 
 describe('/gio-hang — chia theo nơi giao (D4)', () => {
-  it('giỏ toàn hàng Tubu: không có tiêu đề nơi giao (giữ giao diện cũ)', async () => {
+  it('giỏ toàn hàng Tubu: không có đầu kiện (một kiện Tubu không badge) và không dòng "N kiện giao riêng"', async () => {
     state.cart = cartOf([line({ fulfiller: { kind: 'TUBU', storefrontId: null, name: 'Tubu Tree' } })]);
     const { container } = await mount();
     expect(container.querySelector('section h2')).toBeNull();
+    expect(container.querySelector('[data-testid="parcel-head"]')).toBeNull();
+    expect(container.querySelector('[data-testid="parcel-summary"]')).toBeNull();
     expect(container.textContent).not.toContain('nhiều nơi giao');
   });
 
-  it('có hàng gian hàng tự giao: mỗi nơi giao một nhóm (Tubu trước), báo tách đơn, freeship chỉ cho phần Tubu', async () => {
+  it('có hàng gian hàng tự giao: mỗi nơi giao một nhóm (Tubu trước) với đầu kiện ghi tên nơi giao, "2 kiện giao riêng" cạnh "Chọn tất cả", freeship chỉ cho phần Tubu', async () => {
     state.cart = cartOf([
       line({ id: 'm1', productName: 'Mật ong rừng', fulfiller: { kind: 'MERCHANT', storefrontId: 'sf1', name: 'Mật ong Linh' } }),
       line({ id: 't1', productName: 'Dầu gội bồ kết', fulfiller: { kind: 'TUBU', storefrontId: null, name: 'Tubu Tree' } }),
@@ -353,9 +355,14 @@ describe('/gio-hang — chia theo nơi giao (D4)', () => {
     expect(sections.map((s) => s.getAttribute('aria-label'))).toEqual(['Tubu Tree giao', 'Mật ong Linh giao']);
     expect(sections[0]!.textContent).toContain('Dầu gội bồ kết');
     expect(sections[1]!.textContent).toContain('Mật ong rừng');
-    expect(container.textContent).toContain('mỗi nơi giao thành một đơn riêng');
+    expect(Array.from(container.querySelectorAll('[data-testid="parcel-head"] h2')).map((h) => h.textContent)).toEqual(['Tubu Tree', 'Mật ong Linh']);
+    const summary = container.querySelector('[data-testid="parcel-summary"]')!;
+    expect(summary.textContent).toBe('2 kiện giao riêng');
+    expect(summary.parentElement!.textContent).toContain('Chọn tất cả');
+    expect(container.textContent).not.toContain('mỗi nơi giao thành một đơn riêng');
+    expect(container.querySelector('[data-testid="zone-delivery-notes"]')).toBeNull();
     const freeship = container.querySelector<HTMLElement>('[data-testid="freeship-progress"]')!;
-    expect(freeship.textContent).toContain('Miễn phí giao hàng cho phần hàng Tubu Tree giao');
+    expect(freeship.textContent).toContain('Thêm 200.000đ hàng Tubu để Miễn phí giao hàng');
     expect(container.querySelectorAll('[data-testid="freeship-progress"]')).toHaveLength(1);
     expect(container.querySelector('[data-testid="sticky-bar"]')!.textContent).not.toContain('Miễn phí giao hàng');
   });
@@ -369,7 +376,7 @@ describe('/gio-hang — chia theo nơi giao (D4)', () => {
       subtotal: 600000,
     };
     const { container } = await mount();
-    expect(container.textContent).toMatch(/Mua thêm\s*200\.000/);
+    expect(container.textContent).toMatch(/Thêm\s*200\.000đ hàng Tubu để Miễn phí giao hàng/);
   });
 
   it('chỉ có hàng gian hàng tự giao: không hiện lời mời mua thêm để được miễn phí giao hàng', async () => {

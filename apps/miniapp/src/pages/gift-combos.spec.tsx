@@ -121,7 +121,7 @@ describe('GiftCombosPage (Mini App)', () => {
     await screen.findByTestId('gift-combos-list');
     fireEvent.click(addAllButtons()[1]!);
     const cues = screen.getAllByTestId('gift-combos-cue');
-    await waitFor(() => expect(cues[1]!.textContent).toBe('Mua thêm 49.000đ để được Miễn phí giao hàng 🚚'));
+    await waitFor(() => expect(cues[1]!.textContent).toBe('Mua thêm 49.000đ để được Miễn phí giao hàng'));
     expect(cues[0]!.textContent).toBe('');
     expect(cues[1]!.getAttribute('role')).toBe('status');
   });

@@ -1,6 +1,8 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { CartEventGift } from '@tubutree/app-core/api/event-wheel';
-import { ZoneDeliveryNotes } from '../components/zone-delivery-notes';
+import { ParcelHeader } from '../components/cart/parcel-header';
+import { parcelSummary } from '@tubutree/app-core/commerce/parcel-badges';
+import { zonesInCart } from '@tubutree/shared-types';
 import type { CheckoutLastStep, CheckoutStep, QuotePendingGiftDTO } from '@tubutree/shared-types';
 import { Page, useNavigate, useLocation, useSnackbar } from 'zmp-ui';
 import { Box } from '../components/ui/box';
@@ -9,7 +11,7 @@ import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/
 import { Ticket, ChevronRight, Sprout, AlertCircle } from 'lucide-react';
 import { getAddresses, getCart, checkoutQuote, placeOrder, removeCartItem, setCartGift, updateCartItem, type PlacedOrder } from '../services/shop-api';
 import { cartPreviewKey, cartProductIds } from '../utils/coupon-scope';
-import { fulfillerLabel, shipmentsNote } from '../utils/shipments';
+import { fulfillerLabel, groupByFulfiller } from '../utils/shipments';
 import { getWallet, getLoyalty } from '../services/account-api';
 import { getErrorCode, getErrorMessage, getLoadErrorMessage, isOutcomeUnknown, isStaleStateError } from '../services/api';
 import { isHttpError } from '../services/http';
@@ -887,7 +889,6 @@ export default function CheckoutPage() {
   // Mỗi nơi giao thành một đơn riêng (D4): chia danh sách món và phí giao theo kiện máy chủ báo.
   const shipments = quote.data?.shipments ?? [];
   const split = shipments.length > 1 || shipments.some((sh) => sh.fulfiller.kind === 'MERCHANT');
-  const splitNote = shipmentsNote(shipments);
   const tubuShipment = shipments.find((sh) => sh.fulfiller.kind === 'TUBU');
   const tubuShippingFee = quote.data ? (tubuShipment ? tubuShipment.shippingFee : shipments.length === 0 ? quote.data.shippingFee : 0) : undefined;
   const shipRow = quote.data ? shippingRowView(quote.data) : null;
@@ -968,7 +969,6 @@ export default function CheckoutPage() {
         aria-describedby={placeAttempted && !addressId ? 'checkout-address-error' : undefined}
         style={{ outline: 'none' }}
       >
-        <ZoneDeliveryNotes lines={checkoutItems} />
         <AddressSection
           addresses={addresses.data ?? []}
           selectedId={addressId}
@@ -997,37 +997,37 @@ export default function CheckoutPage() {
         const shownCount = shownItems.reduce((s, it) => s + it.quantity, 0);
         return shownItems.length > 0 ? (
         <Box p={4} mt={2} style={{ background: 'var(--color-bg-surface)' }}>
-          <Text variant="body-sm" as="div" style={{ lineHeight: 18 / 14, fontWeight: 500, marginBottom: 10 }}>
-            Sản phẩm ({shownCount})
-          </Text>
-          {splitNote && (
-            <Text variant="caption" tone="secondary" as="div" style={{ lineHeight: 18 / 13, marginBottom: 10 }}>
-              {splitNote}
+          {/* "Sản phẩm (n)" và số kiện cùng một dòng; lịch giao từng kiện nằm ở badge đầu kiện (thay câu giải thích tách đơn và hộp lịch giao). */}
+          <Box flex alignItems="center" justifyContent="space-between" style={{ gap: 8, marginBottom: 10 }}>
+            <Text variant="body-sm" as="div" style={{ lineHeight: 18 / 14, fontWeight: 500 }}>
+              Sản phẩm ({shownCount})
             </Text>
-          )}
+            {split && parcelSummary(shipments.length) && (
+              <Text variant="caption" tone="secondary" as="span" data-testid="parcel-summary">
+                {parcelSummary(shipments.length)}
+              </Text>
+            )}
+          </Box>
           {(split
-            ? shipments.map((sh) => ({ key: sh.key, shipment: sh, items: shownItems.filter((it) => sh.itemIds.includes(it.id)) }))
-            : [{ key: 'all', shipment: null, items: shownItems }]
-          ).map((grp) => (
+            ? shipments.map((sh) => ({ key: sh.key, shipment: sh, fulfiller: sh.fulfiller, items: shownItems.filter((it) => sh.itemIds.includes(it.id)) }))
+            : // Chưa có báo giá (hay một kiện Tubu): nhóm theo nơi giao của dòng giỏ để kiện Thực phẩm/Hoa có badge lịch giao ngay từ đầu.
+              groupByFulfiller(shownItems).map((g) => ({ key: g.key, shipment: null, fulfiller: g.fulfiller, items: g.items }))
+          ).map((grp, _i, all) => (
           <section
             key={grp.key}
             aria-label={grp.shipment ? fulfillerLabel(grp.shipment.fulfiller) : 'Sản phẩm trong đơn'}
-            style={{ marginBottom: grp.shipment ? 12 : 0 }}
+            style={{ marginBottom: all.length > 1 ? 12 : 0 }}
           >
-          {grp.shipment && (
-            <Text variant="body-sm" as="div" style={{ lineHeight: 18 / 14, fontWeight: 500, marginBottom: 8 }}>
-              {fulfillerLabel(grp.shipment.fulfiller)}
-            </Text>
-          )}
+          <ParcelHeader spaced fulfiller={grp.fulfiller} lines={grp.items} groups={all.length} cartHasZone={zonesInCart(shownItems).length > 0} />
           <Box flex flexDirection="column" style={{ gap: 12 }}>
             {grp.items.map((it) => (
               <Box key={it.id} flex alignItems="center" style={{ gap: 10 }}>
                 <ProductThumb src={it.thumbnail} alt={it.productName} size={48} />
                 <Box style={{ flex: 1, minWidth: 0 }}>
                   <Text variant="body-sm" as="div" style={{ lineHeight: 18 / 14, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>{it.productName}</Text>
-                  <LineVariationNote name={it.variationName} />
+                  {/* Phân loại và đơn giá × số lượng chung một dòng chú thích. */}
                   <Text variant="caption" tone="tertiary" as="div" style={{ lineHeight: 18 / 13, fontVariantNumeric: 'tabular-nums' }}>
-                    {formatVnd(it.unitPrice)} × {it.quantity}
+                    {lineMeta(it.variationName, `${formatVnd(it.unitPrice)} × ${it.quantity}`)}
                   </Text>
                   {lineProblems[it.id] && (
                     <Box data-testid="checkout-line-problem" role="alert" mt={1} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
@@ -1772,13 +1772,9 @@ export default function CheckoutPage() {
 }
 
 /** Tên phân loại của dòng đơn có thể là đối tượng `{ name }` (mã cũ đọc cả dạng này); kiểu khai báo là chuỗi nên đọc qua `unknown`. */
-function LineVariationNote({ name }: { name: unknown }) {
+function lineMeta(name: unknown, qty: string): string {
   const label = variationLabel(typeof name === 'object' && name !== null ? (name as { name?: string }).name : (name as string | null | undefined));
-  return label ? (
-    <Text variant="caption" tone="tertiary" as="div" style={{ lineHeight: 18 / 13 }}>
-      {label}
-    </Text>
-  ) : null;
+  return label ? `${label} · ${qty}` : qty;
 }
 
 function Shell({ children }: { children: React.ReactNode }) {

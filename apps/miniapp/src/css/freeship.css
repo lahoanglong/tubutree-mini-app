@@ -2,13 +2,10 @@
 
 .tubu-freeship {
   box-sizing: border-box;
-  /* Chưa đạt: cao tối thiểu một dòng chữ + thanh. Đạt ngưỡng thì co thành dòng gọn (luật data-reached bên dưới). */
-  min-height: 56px;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: var(--space-stack-sm);
-  padding: var(--space-inline-md);
+  gap: var(--space-stack-xs);
+  padding: var(--space-inline-sm) var(--space-inline-md);
   background: var(--color-bg-surface);
   border-radius: var(--radius-card);
   box-shadow: var(--elevation-1);
@@ -17,6 +14,21 @@
 .tubu-freeship[data-reached='true'] {
   background: var(--color-status-success-bg);
   box-shadow: none;
+}
+/* Chưa đạt mà có "Mua thêm": một nút trong suốt phủ cả dải (chữ + › + thanh), dải cao từ 44px, không còn nút riêng chiếm nửa dòng. */
+.tubu-freeship[data-cta='true'] {
+  position: relative;
+  min-height: 44px;
+}
+.tubu-freeship-hit {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
 }
 .tubu-freeship-text {
   margin: 0;
@@ -28,60 +40,44 @@
 .tubu-freeship[data-reached='true'] .tubu-freeship-text {
   color: var(--color-text-success);
 }
-/* Có nút "Mua thêm" (chưa đạt): dòng chữ và nút chung một hàng; khối cao tối thiểu bằng hàng nút 44px + thanh. */
-.tubu-freeship[data-cta='true'] {
-  min-height: calc(44px + var(--space-stack-sm) + 6px + 2 * var(--space-inline-md));
-}
-/* Đạt ngưỡng: chỉ còn một dòng chúc mừng (không thanh, không nút) nên thu về dòng gọn 36px (8 + 20 + 8), không giữ chiều cao của trạng thái chưa đạt. Đặt SAU luật data-cta để thắng cùng độ ưu tiên. */
-.tubu-freeship[data-reached='true'] {
-  min-height: 0;
-  padding-block: var(--space-inline-sm);
-}
 .tubu-freeship-head {
   display: flex;
   align-items: center;
-  gap: var(--space-inline-md);
+  gap: var(--space-inline-xs);
 }
 .tubu-freeship-head .tubu-freeship-text {
   flex: 1 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.tubu-freeship-cta.zaui-btn {
+.tubu-freeship-chevron {
   flex: 0 0 auto;
-  min-width: 0;
-  height: 44px;
-  padding: 0 var(--space-inline-md);
-  font-variant-numeric: inherit;
+  color: var(--color-text-brand);
+}
+.tubu-freeship-rail {
+  position: relative;
+  display: block;
 }
 .tubu-freeship-track {
-  height: 6px;
+  display: block;
+  height: 4px;
   overflow: hidden;
   border-radius: var(--radius-pill);
   background: var(--color-track);
 }
 .tubu-freeship-fill {
   position: relative;
+  display: block;
   height: 100%;
   overflow: hidden;
   border-radius: var(--radius-pill);
   background: linear-gradient(90deg, var(--color-progress-fill-from), var(--color-action-primary-bg));
   transition: width var(--dur-slow) var(--ease-out);
 }
-/* Thanh hai mốc (tubu-w13-01, `giftThreshold`): sau khi đạt Miễn phí giao hàng mà chưa đủ mốc quà, khối giữ nền thẻ và đệm đủ (không co về dòng chúc mừng)
-   vì thanh và nhãn mốc vẫn còn. Đặt SAU luật data-reached để thắng. */
+/* Đã Miễn phí giao hàng mà chưa đủ mốc quà (tubu-w13-01, `giftThreshold`): thanh còn chạy tới mốc quà nên khối giữ nền thẻ. Đặt SAU luật data-reached để thắng. */
 .tubu-freeship[data-reached='true'][data-gift='locked'] {
   background: var(--color-bg-surface);
   box-shadow: var(--elevation-1);
-  padding-block: var(--space-inline-md);
-}
-.tubu-freeship-meter {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-stack-xs);
-}
-.tubu-freeship-rail {
-  position: relative;
 }
 /* Vạch mốc Miễn phí giao hàng: khe cùng màu nền thẻ cắt ngang thanh, vị trí theo tỉ lệ hai mốc (style left). */
 .tubu-freeship-mark {
@@ -91,36 +87,6 @@
   width: 3px;
   transform: translateX(-50%);
   background: var(--color-bg-surface);
-}
-/* Hai nhãn mốc dưới thanh: trái là Miễn phí giao hàng, phải là Quà dùng thử. Khổ hẹp (320) không đủ một dòng thì nhãn quà xuống dòng và vẫn bám phải. */
-.tubu-freeship-legend {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0 var(--space-inline-sm);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--color-text-secondary);
-  font-size: var(--type-label-size);
-  line-height: var(--type-label-lh);
-  font-weight: var(--type-caption-weight);
-  font-variant-numeric: tabular-nums;
-}
-.tubu-freeship-milestone {
-  white-space: nowrap;
-}
-.tubu-freeship-milestone:last-child {
-  margin-left: auto;
-}
-.tubu-freeship-milestone[data-reached='true'] {
-  color: var(--color-text-success);
-  font-weight: var(--type-label-weight);
-}
-.tubu-freeship-milestone[data-reached='true']::before {
-  /* Dòng đầu cho webview cũ không hiểu chữ thay thế; dòng sau giấu dấu với trình đọc màn hình (câu chúc mừng đầu khối đã nói). */
-  content: '✓ ';
-  content: '✓ ' / '';
 }
 /* Ánh sáng chạy ngang phần đã đầy: chỉ transform nên không kích hoạt layout. */
 .tubu-freeship-fill::after {

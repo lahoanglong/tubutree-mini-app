@@ -105,13 +105,13 @@ test.describe('Web khách: chân dính giỏ ở 375px', () => {
     expect(await barHeight(page)).toBeLessThanOrEqual(215);
   });
 
-  // Giỏ chuẩn Shopee (chủ 17/12 08:43), như Mini App: có mã dùng được thì cuối hàng "Mã giảm giá" ghi "Có thể giảm X ›", cả hàng là vùng chạm,
+  // Giỏ chuẩn Shopee (chủ 17/12 08:43), như Mini App: có mã dùng được thì cuối hàng "Mã giảm giá" ghi "Áp dụng giảm X", cả hàng là vùng chạm áp mã,
   // không còn nút "Áp dụng" (web từ md vẫn giữ nút ở khung tóm tắt). Máy hẹp 320px chỉ thử số dài nhất (số lẻ bảy chữ số).
   for (const [usable, maxSaving, text, width] of [
-    [6, 60_000, 'Có thể giảm 60.000đ', 375],
-    [9, 123_456, 'Có thể giảm 123.456đ', 375],
-    [99, 1_234_567, 'Có thể giảm 1.234.567đ', 375],
-    [99, 1_234_567, 'Có thể giảm 1.234.567đ', 320],
+    [6, 60_000, 'Áp dụng giảm 60.000đ', 375],
+    [9, 123_456, 'Áp dụng giảm 123.456đ', 375],
+    [99, 1_234_567, 'Áp dụng giảm 1.234.567đ', 375],
+    [99, 1_234_567, 'Áp dụng giảm 1.234.567đ', 320],
   ] as const) {
     test(`${width}px, có ${usable} mã dùng được, mã tốt nhất giảm ${maxSaving}: cuối hàng mã ghi "${text}" trên một dòng, không còn nút Áp dụng`, async ({ page, api }) => {
       await openCart(page, api, { lines: 3, reached: true, hint: { usable, maxSaving } }, { width, height: width === 320 ? 640 : 812 });

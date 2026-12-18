@@ -93,7 +93,7 @@ export function FlowerOrderFields({ mode = 'draft', initial, onInput, showErrors
       <fieldset className="fz-lock" disabled={disabled}>
       <div className="fz-form-head">
         <h2 id={`${id}-h`}>{checkout ? 'Thiệp & giờ giao hoa' : 'Soạn thiệp & hẹn giờ giao'}</h2>
-        <p>{checkout ? 'Tiệm hoa dùng đúng các dòng này khi làm thiệp và giao hoa.' : 'Điền trước lời chúc và thông tin người nhận. Tiệm hoa dùng đúng các dòng này khi làm thiệp và giao hoa.'}</p>
+        {!checkout && <p>Điền trước lời chúc và thông tin người nhận. Tiệm hoa dùng đúng các dòng này khi làm thiệp và giao hoa.</p>}
       </div>
 
       <div className="fz-field">

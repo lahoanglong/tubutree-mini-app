@@ -11,12 +11,13 @@ const APPLY = {
   saving: 45_000,
   text: '🎟️ Bạn có mã giảm giá 45.000đ đủ điều kiện',
   ariaLabel: 'Áp dụng ngay mã GIAM45',
+  rowAria: 'Mã giảm giá, áp dụng giảm 45.000đ với mã GIAM45',
 };
 const UNLOCK = {
   code: 'GIAM80',
   missing: 30_000,
   pct: 90,
-  text: '🔥 Mua thêm 30.000đ để mở khoá mã giảm giá 80.000đ',
+  text: 'Mua thêm 30.000đ để mở mã giảm giá 80.000đ',
   barAria: 'Đã đạt 90% đơn tối thiểu của mã giảm giá',
 };
 const both: CartVoucherHint = { apply: APPLY, unlock: UNLOCK };
@@ -59,7 +60,7 @@ describe('CartVoucherHintStrip (Mini)', () => {
     render(<CartVoucherHintStrip hint={{ apply: null, unlock: UNLOCK }} />);
     const row = screen.getByTestId('cart-voucher-unlock');
     expect(row).toHaveAttribute('data-kind', 'unlock');
-    expect(within(row).getByText('🔥 Mua thêm 30.000đ để mở khoá mã giảm giá 80.000đ')).toBeInTheDocument();
+    expect(within(row).getByText('Mua thêm 30.000đ để mở mã giảm giá 80.000đ')).toBeInTheDocument();
     const bar = screen.getByRole('progressbar');
     expect(bar).toBe(screen.getByTestId('cart-voucher-unlock-bar'));
     expect(bar).toHaveAttribute('aria-valuenow', '90');

@@ -167,9 +167,6 @@ export function ReferralCodeBox({ linkedCode, appliedCode, onApplied, disabled =
             <Text variant="body-sm" as="span" style={{ display: 'block', fontWeight: 600 }}>
               Mã người giới thiệu
             </Text>
-            <Text variant="caption" tone="tertiary" as="span" style={{ display: 'block', marginTop: 2 }}>
-              Có người giới thiệu Tubu cho bạn? Nhập mã của họ
-            </Text>
           </span>
         </span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0, marginLeft: 8 }}>

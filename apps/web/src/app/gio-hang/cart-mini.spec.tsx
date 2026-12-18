@@ -108,15 +108,16 @@ describe('/gio-hang — dòng "Thành tiền" như Mini App (544c9ad7, 7edb9c02)
   it('lệnh PATCH số lượng của dòng đang chạy: ẩn "Thành tiền" cho tới khi máy chủ trả số mới', async () => {
     let done!: (v: unknown) => void;
     state.update = () => new Promise((r) => (done = r));
-    state.cart = cartOf([line({ quantity: 2, total: 578000 })]);
+    // Máy chủ tính thấp hơn đơn giá × SL (một món hết suất Giờ vàng): lệch nên dòng "Thành tiền" hiện.
+    state.cart = cartOf([line({ quantity: 2, total: 560000 })]);
     const c = await mount();
     expect(thanhTien(c)).toHaveLength(1);
     click(c.querySelector('button[aria-label="Tăng số lượng Serum dưỡng ẩm"]'));
     await flush(2);
     expect(thanhTien(c)).toHaveLength(0);
-    done(cartOf([line({ quantity: 3, total: 867000 })], { subtotal: 867000 }));
+    done(cartOf([line({ quantity: 3, total: 850000 })], { subtotal: 850000 }));
     await flush(4);
-    expect(thanhTien(c).map((e) => e.textContent)).toEqual(['Thành tiền 867.000đ']);
+    expect(thanhTien(c).map((e) => e.textContent)).toEqual(['Thành tiền 850.000đ']);
   });
 });
 
@@ -134,7 +135,7 @@ describe('/gio-hang — thẻ mã giảm giá như Mini App', () => {
 describe('/gio-hang — thanh dính đáy như Mini App', () => {
   it('đủ freeship: chúc mừng ở đầu giỏ (không còn ở chân dính), tạm tính (chưa gồm phí giao hàng, không ghi "đã giảm" khi chưa có giảm), một nút "Thanh toán (2)", không có Tổng cộng', async () => {
     const c = await mount();
-    expect(freeship(c).textContent).toBe('🎉 Đơn hàng đã được Miễn phí giao hàng');
+    expect(freeship(c).textContent).toBe('Đơn hàng đã được Miễn phí giao hàng');
     const b = bar(c).textContent!;
     expect(b).not.toContain('Miễn phí giao hàng');
     expect(b).toContain('Tạm tính');
@@ -153,14 +154,14 @@ describe('/gio-hang — thanh dính đáy như Mini App', () => {
       { subtotal: 678000, freeship: false },
     );
     const c = await mount();
-    expect(freeship(c).textContent).toBe('🎉 Phần hàng Tubu Tree giao đã được Miễn phí giao hàng');
+    expect(freeship(c).textContent).toBe('Hàng Tubu Tree đã được Miễn phí giao hàng');
     expect(bar(c).textContent).not.toContain('Miễn phí giao hàng');
   });
 
   it('chưa đủ freeship: câu mời mua thêm kèm thanh tiến độ theo phần trăm ở đầu giỏ, không ở chân dính', async () => {
     state.cart = cartOf([line({ quantity: 1, total: 289000 })], { subtotal: 289000, freeship: false });
     const c = await mount();
-    expect(freeship(c).textContent).toContain('Mua thêm 211.000đ để được Miễn phí giao hàng 🚚');
+    expect(freeship(c).textContent).toContain('Mua thêm 211.000đ để được Miễn phí giao hàng');
     expect(bar(c).querySelector('[data-testid="freeship-bar"]')).toBeNull();
     const fill = freeship(c).querySelector<HTMLElement>('[data-testid="freeship-fill"]')!;
     expect(fill.style.width).toBe('57%');
@@ -180,7 +181,7 @@ describe('/gio-hang — thanh dính đáy như Mini App', () => {
     const c = await mount();
     click(c.querySelector('input[aria-label="Chọn tất cả sản phẩm"]'));
     await flush(3);
-    expect(freeship(c).textContent).toContain('Mua thêm 500.000đ để được Miễn phí giao hàng 🚚');
+    expect(freeship(c).textContent).toContain('Mua thêm 500.000đ để được Miễn phí giao hàng');
     expect(bar(c).textContent).not.toContain('Mua thêm');
   });
 
@@ -388,14 +389,14 @@ describe('/gio-hang — khổ điện thoại xếp như Mini App', () => {
   });
 
   it('dòng hàng: nhãn Giờ vàng + đếm ngược trước giá; giá + bộ đếm cùng hàng; Thành tiền sau cùng; thùng rác ở góc trên phải', async () => {
-    state.cart = cartOf([line({ unitPrice: 79000, isFlash: true, flashEndAt: new Date(Date.now() + 3_600_000).toISOString(), quantity: 2, total: 158000 })]);
+    state.cart = cartOf([line({ unitPrice: 79000, isFlash: true, flashEndAt: new Date(Date.now() + 3_600_000).toISOString(), quantity: 2, total: 150000 })]);
     const c = await mount();
     const lineEl = c.querySelector<HTMLElement>('[data-testid="cart-line"]')!;
     expect(lineEl.className).toMatch(/\bmax-md:relative\b/);
     const order = (el: Element | null) => Number(/max-md:order-(\d)/.exec(el?.className ?? '')?.[1] ?? 0);
     const badgeRow = lineEl.querySelector('[data-testid="cart-flash-badge"]')!.parentElement!;
     const priceRow = Array.from(lineEl.querySelectorAll('div')).find((d) => /max-md:order-3/.test(d.className) && d.textContent!.includes('79.000đ'))!;
-    const totalRow = Array.from(lineEl.querySelectorAll('div')).find((d) => d.textContent === 'Thành tiền 158.000đ')!;
+    const totalRow = Array.from(lineEl.querySelectorAll('div')).find((d) => d.textContent === 'Thành tiền 150.000đ')!;
     expect(order(badgeRow)).toBeLessThan(order(priceRow));
     expect(order(priceRow)).toBeLessThan(order(totalRow));
     expect(badgeRow.textContent).toContain('Giờ vàng');
@@ -430,7 +431,8 @@ describe('/gio-hang — nút "Mua thêm" ở dòng sắp mở khoá mã (W50A)',
     expect(c.querySelectorAll('[data-testid="freeship-progress"]')).toHaveLength(1);
     expect(c.querySelector('[data-testid="cart-voucher-hint"]')).toBeNull();
     const cta = c.querySelector<HTMLElement>('[data-testid="freeship-progress"] [data-testid="freeship-shop-more-cta"]');
-    expect(cta?.textContent).toBe('Mua thêm');
+    expect(cta?.childNodes).toHaveLength(0);
+    expect(cta?.getAttribute('aria-label')).toMatch(/^Mua thêm: Mua thêm .* để mở mã giảm giá/);
     click(cta);
     expect(state.push).toHaveBeenCalledTimes(1);
     expect(state.push).toHaveBeenCalledWith('/');
@@ -473,7 +475,7 @@ describe('/gio-hang — chỉ MỘT nút áp mã, ở cuối hàng "Mã giảm g
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(max-width: 767px)', addEventListener: () => {}, removeEventListener: () => {} }));
   const apply = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-testid="cart-voucher-apply-cta"]');
 
-  it('điện thoại: hàng mã TRONG thanh dính ghi "Có thể giảm 45.000đ ›", không có nút "Áp dụng"', async () => {
+  it('điện thoại: hàng mã TRONG thanh dính ghi "Áp dụng giảm 45.000đ" (không mũi tên), không có nút "Áp dụng" riêng, tên truy cập nêu số giảm và mã', async () => {
     asPhone();
     state.coupons = [GIAM45];
     state.previews = USABLE;
@@ -481,13 +483,15 @@ describe('/gio-hang — chỉ MỘT nút áp mã, ở cuối hàng "Mã giảm g
     await settle();
     expect(apply(c)).toBeNull();
     const saving = bar(c).querySelector('[data-testid="coupon-quick-saving"]')!;
-    expect(saving.textContent).toBe('Có thể giảm 45.000đ');
+    expect(saving.textContent).toBe('Áp dụng giảm 45.000đ');
+    expect(saving.querySelector('svg')).toBeNull();
+    expect(bar(c).querySelector('[data-testid="coupon-row"]')!.getAttribute('aria-label')).toBe('Mã giảm giá, áp dụng giảm 45.000đ với mã GIAM45');
     expect(bar(c).querySelector('[data-testid="coupon-cta"]')).toBeNull();
     expect(bar(c).querySelector('[data-testid="coupon-hint"]')).toBeNull();
     expect(c.querySelector('[data-testid="cart-voucher-hint"]')).toBeNull();
   });
 
-  it('điện thoại: bấm chữ của hàng vẫn mở bảng chọn mã và KHÔNG áp mã', async () => {
+  it('điện thoại: chạm cả hàng áp luôn mã giảm nhiều nhất bằng đúng một lệnh áp mã, không mở bảng chọn mã', async () => {
     asPhone();
     state.coupons = [GIAM45];
     state.previews = USABLE;
@@ -498,7 +502,25 @@ describe('/gio-hang — chỉ MỘT nút áp mã, ở cuối hàng "Mã giảm g
     };
     const c = await mount();
     await settle();
-    click(bar(c).querySelector('button[aria-haspopup="dialog"]'));
+    click(bar(c).querySelector('[data-testid="coupon-row"]'));
+    await flush(3);
+    expect(asked).toEqual(['GIAM45']);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('điện thoại: đã có mã thì chạm hàng mở bảng chọn mã để đổi và KHÔNG áp mã', async () => {
+    asPhone();
+    state.coupons = [GIAM45];
+    state.previews = USABLE;
+    state.cart = cartOf([line({ quantity: 2, total: 578000 })], { couponCode: 'GIAM45', discount: 45000 });
+    const asked: string[] = [];
+    state.apply = async (code) => {
+      asked.push(code);
+      return state.cart;
+    };
+    const c = await mount();
+    await settle();
+    click(bar(c).querySelector('[data-testid="coupon-row"]'));
     await flush(3);
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
     expect(asked).toEqual([]);

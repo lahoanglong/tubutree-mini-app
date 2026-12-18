@@ -35,7 +35,9 @@ import { useAuthPhase } from '@/lib/auth-phase';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { addToCart, getAddresses, getCart, getPublicConfig, getCartSelection, updateCartItem, removeCartItem, setCartGift, formatVnd, type CartLine } from '@/lib/shop-client';
 import { CartShipTo } from '@/components/cart/cart-ship-to';
-import { ZoneDeliveryNotes } from '@/components/zone/zone-delivery-notes';
+import { ParcelHeader } from '@/components/cart/parcel-header';
+import { parcelSummary } from '@tubutree/app-core/commerce/parcel-badges';
+import { zonesInCart } from '@tubutree/shared-types';
 import { cartShipToView, defaultShipAddress } from '@tubutree/app-core/commerce/cart-ship-to';
 import { peekCheckoutDraft } from '@tubutree/app-core/commerce/checkout-draft';
 import { useAuth } from '@/lib/auth-context';
@@ -43,7 +45,7 @@ import { CouponBox, couponPreviewKey, couponProductIds, PREVIEW_DEBOUNCE_MS, use
 import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/login-required';
 import { StickyActionBar } from '@/components/sticky-action-bar';
 import { ui, uiBar } from '@/lib/guest-ui';
-import { foodGroupNote, fulfillerLabel, groupByFulfiller, showFulfillerHeaders, tubuSubtotal } from '@/lib/shipments';
+import { fulfillerLabel, groupByFulfiller, showFulfillerHeaders, tubuSubtotal } from '@/lib/shipments';
 import { rememberCheckoutSelection } from '@/lib/checkout-selection';
 import { markCheckoutEntry, trackPurchase } from '@/lib/analytics';
 import { subtotalBucket } from '@tubutree/shared-types';
@@ -715,8 +717,9 @@ export default function CartPage() {
               )}
             </div>
           )}
-          {/* Số của máy chủ (it.total): máy chủ có thể tính lại giá cả dòng (flash hết suất). Ẩn khi lệnh đổi số lượng của dòng còn bay, vì lúc đó số chưa phải của máy chủ. Từ md đã có cột tổng bên phải. */}
-          {it.quantity > 1 && !qtyPending && (
+          {/* Thành tiền chỉ khi số máy chủ (it.total) khác đơn giá × số lượng (Giờ vàng hết suất giữa chừng); còn lại là dòng thừa. Ẩn khi lệnh đổi số lượng
+              của dòng còn bay, vì lúc đó số chưa phải của máy chủ. Từ md đã có cột tổng bên phải. */}
+          {it.quantity > 1 && !qtyPending && it.total !== it.unitPrice * it.quantity && (
             <div className="basis-full text-caption tabular-nums text-stone-600 max-md:order-4 max-md:mt-0.5 md:hidden">Thành tiền {formatVnd(it.total)}</div>
           )}
           {it.flashLimitNotice && <p className="mt-1 basis-full text-caption font-medium text-warning-fg max-md:order-2">{it.flashLimitNotice}</p>}
@@ -832,6 +835,32 @@ export default function CartPage() {
     previewKey: couponPreviewKey(pricingLines),
   };
 
+  // Quà 0đ đi cùng kiện Tubu Tree: nằm ngay dưới món của kiện đó như một dòng hàng; giỏ không có kiện Tubu thì đứng sau các kiện như cũ.
+  const giftGroupKey = groups.find((g) => g.fulfiller.kind === 'TUBU')?.key ?? null;
+  const cartHasZone = zonesInCart(allItems).length > 0;
+  const giftCard = (
+    <GiftTrialRow
+      summary={giftTrialShown}
+      showLocked={giftLockedShown}
+      busy={giftChoice.isPending}
+      onChoose={(variationId) => {
+        if (giftChoice.isPending) return;
+        // Cùng phần có giá với ô quà đang hiện: quà hiện theo phần chọn thì phải đọc lại phần chọn, không thì ô quà giữ lựa chọn cũ.
+        giftChoice.mutate({ variationId, itemIds: pricingAll ? undefined : pricingLines.map((it) => it.id), sig: settledSubsetSig });
+      }}
+    />
+  );
+  // Lời báo đổi quà thất bại đi liền ô quà, ở đâu ô quà nằm (trong kiện Tubu Tree hay sau các kiện).
+  const giftRow = (
+    <>
+      {giftCard}
+      {giftChoice.isError && (
+        <p role="alert" className="mt-1 text-caption text-danger-fg">
+          {actionErrorText(giftChoice.error) || fillCopy('giftTrial.saveFailed')}
+        </p>
+      )}
+    </>
+  );
   return (
     <Shell>
       {mergeNote && (
@@ -882,7 +911,6 @@ export default function CartPage() {
         <div className={CART_GRID}>
           <div className="min-w-0">
             <CartShipTo view={cartShipToView({ pending: addrQ.isPending, area: defaultShipAddress(addrQ.data, draftAddressId) })} href="/tai-khoan/dia-chi" />
-            <ZoneDeliveryNotes lines={cart.items} className="mb-3" />
             {showFreeship && freeship && (
               <CartUnlockSlot testId="cart-freeship" className="mb-3 max-md:mb-2" level={cartUnlockLevel(freeship.reached, greenBox?.tier?.minItems)}>
                 {greenBoxView ? (
@@ -917,6 +945,11 @@ export default function CartPage() {
                 <CheckMark />
               </span>
               Chọn tất cả
+              {withHeaders && parcelSummary(groups.length) && (
+                <span data-testid="parcel-summary" className="ml-auto text-caption font-normal text-[color:var(--color-text-secondary)]">
+                  {parcelSummary(groups.length)}
+                </span>
+              )}
             </label>
             {selectionPriceFailed && (
               <div key={selectionQ.errorUpdateCount} role="alert" data-testid="cart-selection-error" className="mb-1 flex items-center justify-between gap-2 md:mb-3">
@@ -933,11 +966,6 @@ export default function CartPage() {
                 </button>
               </div>
             )}
-            {withHeaders && (
-              <p className="mb-3 text-caption text-stone-600 max-md:mb-1">
-                Giỏ có hàng do nhiều nơi giao: mỗi nơi giao thành một đơn riêng, có phí giao riêng.
-              </p>
-            )}
             <div className="space-y-3">
               {groups.map((g) => {
                 // Các món cùng bộ combo gom dưới một đầu nhóm; món lẻ vẽ như cũ phía dưới. API cũ không có nhóm thì mọi món là món lẻ.
@@ -947,25 +975,16 @@ export default function CartPage() {
                   <section
                     key={g.key}
                     aria-label={withHeaders ? fulfillerLabel(g.fulfiller) : 'Sản phẩm trong giỏ'}
-                    className={`divide-y divide-stone-200 ${ui.card} md:overflow-hidden max-md:space-y-2.5 max-md:divide-y-0 max-md:border-0 max-md:bg-transparent max-md:shadow-none`}
+                    className={`tubu-cart-group divide-y divide-stone-200 ${ui.card} md:overflow-hidden max-md:space-y-2.5 max-md:divide-y-0 max-md:border-0 max-md:bg-transparent max-md:shadow-none`}
                   >
-                    {withHeaders && (
-                      <h2 className="flex items-center gap-2 px-3 py-2 text-sm font-semibold text-stone-900 max-md:px-0">
-                        <Truck className="h-4 w-4 text-forest-600" aria-hidden="true" />
-                        {fulfillerLabel(g.fulfiller)}
-                      </h2>
-                    )}
-                    {withHeaders && foodGroupNote(g.fulfiller, groups.length) && (
-                      <p className="px-0 pb-2 text-caption text-[color:var(--color-text-secondary)] md:px-3" data-testid="food-group-note">
-                        {foodGroupNote(g.fulfiller, groups.length)?.join(' ')}
-                      </p>
-                    )}
+                    <ParcelHeader className="px-3 py-2 max-md:px-0 max-md:py-0" fulfiller={g.fulfiller} lines={g.items} groups={groups.length} cartHasZone={cartHasZone} />
                     {blocks.map((block) => (
                       <CartComboBlock key={block.group.id} block={block} headingAs={withHeaders ? 'h3' : 'h2'}>
                         {block.lines.map(renderLine)}
                       </CartComboBlock>
                     ))}
                     {loose.map(renderLine)}
+                    {g.key === giftGroupKey && giftRow}
                   </section>
                 );
               })}
@@ -973,21 +992,7 @@ export default function CartPage() {
             <CartNudges lines={allItems} swapSlugs={swapSlugs} account />
             {eventGiftOn && showFreeship && <EventGiftCard cart subtotal={freeshipBase} free={freeship?.reached} />}
             {(cart.pendingGiftRedemptions?.length ?? 0) > 0 && <GiftNote />}
-            <GiftTrialRow
-              summary={giftTrialShown}
-              showLocked={giftLockedShown}
-              busy={giftChoice.isPending}
-              onChoose={(variationId) => {
-                if (giftChoice.isPending) return;
-                // Cùng phần có giá với ô quà đang hiện: quà hiện theo phần chọn thì phải đọc lại phần chọn, không thì ô quà giữ lựa chọn cũ.
-                giftChoice.mutate({ variationId, itemIds: pricingAll ? undefined : pricingLines.map((it) => it.id), sig: settledSubsetSig });
-              }}
-            />
-            {giftChoice.isError && (
-              <p role="alert" className="mt-1 text-caption text-danger-fg">
-                {actionErrorText(giftChoice.error) || fillCopy('giftTrial.saveFailed')}
-              </p>
-            )}
+            {giftGroupKey === null && giftRow}
           </div>
 
           {/* Giỏ chưa có dòng nào trước tổng (không giảm, không phí giao): khung từ md mở đầu bằng khối mã giảm giá, bỏ vạch kẻ + khoảng trống của nó. */}
@@ -1295,7 +1300,7 @@ function CartCouponBox(props: ComponentProps<typeof CouponBox>) {
     <>
       <CouponBox
         {...props}
-        quickApply={offer ? { saving: offer.saving, ariaLabel: offer.ariaLabel, applying: v.applying, error: v.error, onApply: () => v.apply(offer.code) } : null}
+        quickApply={offer ? { saving: offer.saving, ariaLabel: offer.ariaLabel, rowAriaLabel: offer.rowAria, applying: v.applying, error: v.error, onApply: () => v.apply(offer.code) } : null}
         applyError={offer ? null : v.error}
       />
       <div aria-live="polite">

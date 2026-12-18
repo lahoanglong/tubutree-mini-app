@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flush, render, type Rendered } from '@/test-utils/dom';
 
-// Phân loại không đặt tên (86/154 phân loại trên PROD): cả hai danh sách hàng của màn thanh toán không dựng chữ phân loại trống, không treo dấu " · " trước "×SL".
+// Phân loại không đặt tên (86/154 phân loại trên PROD): cả hai danh sách hàng của màn thanh toán không dựng chữ phân loại trống, không treo dấu " · " trước "×SL" hay trước đơn giá.
 
 const mocks = vi.hoisted(() => ({ variationName: 'Can 5 lít' as string | null }));
 
@@ -46,13 +46,13 @@ const phoneCaptions = (c: HTMLElement) =>
   Array.from(c.querySelectorAll<HTMLElement>('section[aria-label="Sản phẩm sẽ mua"] div.text-caption')).map((d) => d.textContent);
 
 describe('/thanh-toan — phân loại không có tên', () => {
-  it('có tên: khung Đơn hàng ghi "phân loại · ×SL", danh sách điện thoại có dòng phân loại riêng', async () => {
+  it('có tên: khung Đơn hàng ghi "phân loại · ×SL", danh sách điện thoại ghép phân loại với đơn giá × SL trên một dòng', async () => {
     const c = await mount();
     expect(wideCaption(c)).toBe('Can 5 lít · ×2');
-    expect(phoneCaptions(c)).toEqual(['Can 5 lít', '10.000đ × 2']);
+    expect(phoneCaptions(c)).toEqual(['Can 5 lít · 10.000đ × 2']);
   });
 
-  it('tên trống, toàn khoảng trắng hay null: chỉ "×SL" (không " · " treo) và không dòng phân loại trống ở danh sách điện thoại', async () => {
+  it('tên trống, toàn khoảng trắng hay null: chỉ "×SL" (không " · " treo) và danh sách điện thoại chỉ còn "đơn giá × SL" (không dấu " · " treo)', async () => {
     for (const name of ['', '   ', null]) {
       mocks.variationName = name;
       const c = await mount();

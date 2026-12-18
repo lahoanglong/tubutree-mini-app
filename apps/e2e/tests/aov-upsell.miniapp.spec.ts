@@ -75,21 +75,19 @@ async function expectRailFits(page: Page, width: number) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth), 'không tràn ngang').toBeLessThanOrEqual(width);
 }
 
-/** Thanh hai mốc (tubu-w13-01): vạch mốc Miễn phí giao hàng, hai nhãn mốc số đều nằm trọn trong khổ, mốc đầu đạt đúng theo giỏ. */
+/** Thanh tới quà (tubu-w13-01): chỉ còn vạch mốc Miễn phí giao hàng trên thanh, các mốc đọc ở nhãn của thanh (không còn hàng nhãn dưới thanh); thanh và vạch nằm trọn trong khổ, mốc đầu đạt đúng theo giỏ. */
 async function expectTwoMilestones(page: Page, width: number, freeshipReached: boolean) {
   const bar = page.getByTestId('freeship-progress');
   await expect(bar).toHaveAttribute('data-gift', 'locked');
+  await expect(bar).toHaveAttribute('data-reached', freeshipReached ? 'true' : 'false');
+  await expect(bar.getByTestId('freeship-milestone')).toHaveCount(0);
   await expect(bar.getByTestId('freeship-mark')).toHaveCount(1);
-  const marks = bar.getByTestId('freeship-milestone');
-  await expect(marks).toHaveCount(2);
-  await expect(marks.nth(0)).toHaveAttribute('data-reached', freeshipReached ? 'true' : 'false');
-  await expect(marks.nth(1)).toHaveAttribute('data-reached', 'false');
-  await expect(marks.nth(0)).toContainText('200.000đ Miễn phí giao hàng');
-  await expect(marks.nth(1)).toContainText('300.000đ Quà dùng thử');
-  expect(await bar.getByTestId('freeship-milestones').evaluate((el) => getComputedStyle(el).fontVariantNumeric)).toContain('tabular-nums');
-  for (const box of await marks.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right))) {
-    expect(box, 'nhãn mốc không tràn khổ').toBeLessThanOrEqual(width);
-  }
+  await expect(bar.getByRole('progressbar')).toHaveAttribute('aria-label', /^Đã đạt \d+% chặng tới Quà dùng thử, mốc Miễn phí giao hàng ở 200\.000đ$/);
+  const track = (await bar.getByRole('progressbar').boundingBox())!;
+  const mark = (await bar.getByTestId('freeship-mark').boundingBox())!;
+  expect(track.x + track.width, 'thanh không tràn khổ').toBeLessThanOrEqual(width);
+  expect(mark.x, 'vạch mốc nằm trên thanh').toBeGreaterThanOrEqual(track.x - 1);
+  expect(mark.x + mark.width, 'vạch mốc nằm trên thanh').toBeLessThanOrEqual(track.x + track.width + 1);
 }
 
 test.describe('Mini App Giỏ: dải mua thêm món nhỏ chạm mốc (tubu-w7-02)', () => {

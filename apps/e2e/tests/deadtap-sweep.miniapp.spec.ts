@@ -3,6 +3,7 @@ import { test, mockSession, type MockApi } from './support/mock-api';
 import { contrastIssues } from './support/axe';
 import { blockedControls, scrollToEnd } from './support/deadtap';
 import { blockedInDialog } from './support/deadtap-dialog';
+import { footerCart } from './support/cart-footer-mocks';
 import { tourEntries } from './support/tour';
 import { mockTourWorld, tourUser } from './support/tour-world';
 
@@ -87,6 +88,8 @@ for (const width of [320, 375] as const) {
 
     test('sheet Chọn mã giảm giá của Giỏ: mọi nút trong sheet chạm được, chữ đủ tương phản', async ({ page, api }) => {
       await prepare(page, api, ['/cart']);
+      // Giỏ đã có mã thì chạm hàng mã mở sheet; chưa có mã mà ví có mã dùng được thì chạm hàng là áp luôn mã tốt nhất.
+      api.get('/cart', footerCart({ lines: 2, reached: false, coupon: { code: 'DACO', discount: 5_000 } }));
       await page.goto('/cart');
       const row = page.getByTestId('coupon-row');
       await expect(row).toBeVisible({ timeout: 15_000 });

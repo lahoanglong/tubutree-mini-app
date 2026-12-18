@@ -46,10 +46,7 @@ export function FlowerOrderFields({ value, onChange, showErrors = false, disable
 
   return (
     <Box p={4} mt={2} data-ds="checkout-flower" data-flower-fields style={{ background: 'var(--color-bg-surface)' }}>
-      <Text variant="body-sm" as="div" style={{ fontWeight: 600 }}>Thiệp & giờ giao hoa</Text>
-      <Text variant="caption" tone="secondary" as="div" style={{ marginBottom: 'var(--space-stack-sm)' }}>
-        Tiệm hoa dùng đúng các dòng này khi làm thiệp và giao hoa.
-      </Text>
+      <Text variant="body-sm" as="div" style={{ fontWeight: 600, marginBottom: 'var(--space-stack-sm)' }}>Thiệp & giờ giao hoa</Text>
 
       <div role="group" aria-label="Câu chúc có sẵn" style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-stack-xs)' }}>
         {FLOWER_CARD_TEMPLATES.map((t) => (

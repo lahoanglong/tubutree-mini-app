@@ -1,6 +1,5 @@
 import { FLOWER_BADGE_TEXT } from '@tubutree/app-core/flower-zone';
 import { FOOD_PARTNER_BADGE } from '@tubutree/shared-types';
-import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 import type { LineFulfiller } from './shop-client';
 
 export interface FulfillerGroup<T> {
@@ -45,33 +44,12 @@ export function zonePartnerBadge(name: string): string | null {
   return null;
 }
 
-/**
- * Câu dưới đầu nhóm Chợ Deli: nhắc bảo quản lạnh, và (chỉ khi giỏ có từ 2 nhóm nơi giao trở lên) nói nhóm này giao riêng khỏi nhóm khác.
- * Giỏ chỉ có hàng Chợ Deli thì không có "nhóm khác" để tách. Nhóm khác null.
- */
-export function foodGroupNote(f: LineFulfiller, groupCount: number): string[] | null {
-  if (f.kind !== 'MERCHANT' || zonePartnerBadge(f.name) !== FOOD_PARTNER_BADGE) return null;
-  return groupCount >= 2 ? [fillWebCopy('foodCheckout.separate'), fillWebCopy('foodCheckout.cold')] : [fillWebCopy('foodCheckout.cold')];
-}
-
 export function fulfillerLabel(f: LineFulfiller): string {
   if (f.kind === 'TUBU') return 'Tubu Tree giao';
   if (f.kind === 'MERCHANT') return zonePartnerBadge(f.name) ?? `${f.name} giao`;
   if (f.reason === 'STORE_PAUSED' && f.name) return `${f.name} đang tạm nghỉ, chưa nhận đơn`;
   if (f.reason === 'STORE_CLOSED' && f.name) return `${f.name} đã ngừng bán`;
   return 'Không giao được';
-}
-
-/**
- * Câu dưới danh sách món ở màn thanh toán theo các kiện báo giá trả về (D4): nhiều nơi giao thì nói lần đặt thành mấy đơn riêng;
- * một kiện của gian hàng đối tác thì nói gian hàng nào giao; một kiện Tubu (hoặc chưa có báo giá) thì không cần câu nào.
- */
-export function shipmentsNote(shipments: readonly { fulfiller: LineFulfiller }[]): string | null {
-  if (shipments.length > 1) {
-    return `Hàng do ${shipments.length} nơi giao nên sẽ thành ${shipments.length} đơn riêng, mỗi đơn có phí giao và mã đơn riêng.`;
-  }
-  const only = shipments[0]?.fulfiller;
-  return only?.kind === 'MERCHANT' ? `Đơn này do ${only.name} giao, phí giao theo gian hàng.` : null;
 }
 
 /** Tiền hàng phần kho Tubu giao — ngưỡng miễn phí vận chuyển chỉ tính trên phần này (hàng gian hàng tự giao có phí riêng). */

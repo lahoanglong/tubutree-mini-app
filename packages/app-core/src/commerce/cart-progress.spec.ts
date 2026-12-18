@@ -22,7 +22,7 @@ describe('computeCartThresholdProgress: hai mốc 199.000đ Miễn phí giao hà
     expect(p.done).toBe(false);
     expect(p.freeship).toEqual(expect.objectContaining({ reached: false, remaining: 199_000, threshold: 199_000 }));
     expect(p.gift).toEqual(expect.objectContaining({ reached: false, remaining: 299_000, threshold: 299_000, at: 100 }));
-    expect(p.headline).toBe('Mua thêm 199.000đ để được Miễn phí giao hàng 🚚');
+    expect(p.headline).toBe('Mua thêm 199.000đ để được Miễn phí giao hàng');
   });
 
   it('198.999đ: còn đúng 1đ, thanh chưa chạm vạch mốc đầu (199/299 = 66,55% → vạch ở 66,5%)', () => {
@@ -32,7 +32,7 @@ describe('computeCartThresholdProgress: hai mốc 199.000đ Miễn phí giao hà
     expect(p.freeship.at).toBe(66.5);
     expect(p.pct).toBe(66);
     expect(p.pct).toBeLessThan(p.freeship.at);
-    expect(p.headline).toBe('Mua thêm 1đ để được Miễn phí giao hàng 🚚');
+    expect(p.headline).toBe('Mua thêm 1đ để được Miễn phí giao hàng');
   });
 
   it('199.000đ: đạt Miễn phí giao hàng, mốc kế là quà; câu đầu chỉ chúc mừng (số còn thiếu tới quà do dải mua thêm nói, không nói hai lần)', () => {
@@ -42,7 +42,7 @@ describe('computeCartThresholdProgress: hai mốc 199.000đ Miễn phí giao hà
     expect(p.next).toBe('gift');
     expect(p.done).toBe(false);
     expect(p.pct).toBe(66);
-    expect(p.headline).toBe('🎉 Đơn hàng đã được Miễn phí giao hàng');
+    expect(p.headline).toBe('Đơn hàng đã được Miễn phí giao hàng');
     expect(p.headline).not.toContain('100.000đ');
   });
 
@@ -99,9 +99,9 @@ describe('computeCartThresholdProgress: hai mốc 199.000đ Miễn phí giao hà
 
   it('giỏ có hàng gian hàng tự giao: câu nói rõ phần Tubu Tree giao', () => {
     expect(computeCartThresholdProgress(100_000, { ...T, tubuOnly: true }).headline).toBe(
-      'Mua thêm 99.000đ để được Miễn phí giao hàng cho phần hàng Tubu Tree giao 🚚',
+      'Thêm 99.000đ hàng Tubu để Miễn phí giao hàng',
     );
-    expect(computeCartThresholdProgress(200_000, { ...T, tubuOnly: true }).headline).toBe('🎉 Phần hàng Tubu Tree giao đã được Miễn phí giao hàng');
+    expect(computeCartThresholdProgress(200_000, { ...T, tubuOnly: true }).headline).toBe('Hàng Tubu Tree đã được Miễn phí giao hàng');
   });
 
   it('tiền hàng âm, NaN hay ngưỡng 0: không vỡ, ngưỡng 0 nghĩa là đơn nào cũng được miễn phí', () => {

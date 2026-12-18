@@ -1185,39 +1185,25 @@
 /* ── Thanh tiến độ Miễn phí giao hàng ở đầu Giỏ (W42A, FreeShippingProgressBar): chưa đạt thì cao tối thiểu bằng hai dòng chữ + thanh; đạt rồi co thành một dòng gọn
    (xem luật data-reached bên dưới); phần đã đầy có vệt sáng chạy nhẹ, tắt khi khách chọn giảm chuyển động. ── */
 .tubu-freeship {
-  box-sizing: border-box; padding: var(--space-inset-card); border-radius: var(--radius-card); background: var(--color-bg-surface); box-shadow: var(--elevation-1);
-  min-height: calc(2 * var(--type-caption-size) * var(--type-caption-lh) + var(--p-space-3) + 6px + 2 * var(--space-inset-card));
-  font-variant-numeric: tabular-nums;
+  box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-stack-xs); padding: var(--space-inline-sm) var(--space-inline-md);
+  border-radius: var(--radius-card); background: var(--color-bg-surface); box-shadow: var(--elevation-1); font-variant-numeric: tabular-nums;
 }
 .tubu-freeship[data-reached='true'] { background: var(--color-status-success-bg); box-shadow: none; }
 .tubu-freeship-text { margin: 0; color: var(--color-text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-lh); font-weight: var(--type-label-weight); }
 .tubu-freeship[data-reached='true'] .tubu-freeship-text { color: var(--color-text-success); }
-.tubu-freeship-track { height: 6px; margin-top: var(--p-space-3); border-radius: var(--radius-pill); background: var(--color-track); overflow: hidden; }
-/* Có nút "Mua thêm" (chưa đạt): dòng chữ và nút chung một hàng; khối cao tối thiểu bằng hàng nút 44px + thanh, như Mini. */
-.tubu-freeship[data-cta='true'] { min-height: calc(44px + var(--p-space-3) + 6px + 2 * var(--space-inset-card)); }
-/* Đạt ngưỡng: chỉ còn một dòng chúc mừng (không thanh, không nút) nên thu về dòng gọn 36px (8 + 20 + 8), không giữ chiều cao của trạng thái chưa đạt, như Mini. Đặt SAU luật data-cta để thắng cùng độ ưu tiên. */
-.tubu-freeship[data-reached='true'] { min-height: 0; padding-block: var(--space-inline-sm); }
-.tubu-freeship-head { display: flex; align-items: center; gap: var(--space-inline-md); }
+/* Gọn kiểu sàn, cùng số đo với apps/miniapp/src/css/freeship.css: một dòng chữ + thanh 4px; chưa đạt mà có "Mua thêm" thì một nút trong suốt phủ cả dải, dải cao từ 44px. */
+.tubu-freeship[data-cta='true'] { position: relative; min-height: 44px; }
+.tubu-freeship-hit { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; }
+.tubu-freeship-head { display: flex; align-items: center; gap: var(--space-inline-xs); }
 .tubu-freeship-head .tubu-freeship-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.tubu-freeship-cta.zaui-btn { flex: 0 0 auto; min-width: 0; height: 44px; padding: 0 var(--space-inline-md); font-variant-numeric: inherit; }
-/* Thanh hai mốc (tubu-w13-01, `giftThreshold`), cùng số đo với apps/miniapp/src/css/freeship.css: đã Miễn phí giao hàng mà chưa đủ mốc quà thì khối giữ nền thẻ và đệm
-   đủ (thanh và nhãn mốc vẫn còn). Vạch mốc giao hàng là khe màu nền thẻ cắt ngang thanh; khổ 320 thiếu chỗ thì nhãn quà xuống dòng và vẫn bám phải. */
-.tubu-freeship[data-reached='true'][data-gift='locked'] { background: var(--color-bg-surface); box-shadow: var(--elevation-1); padding-block: var(--space-inset-card); }
-.tubu-freeship-meter { display: flex; flex-direction: column; gap: var(--space-stack-xs); margin-top: var(--p-space-3); }
-.tubu-freeship-meter .tubu-freeship-track { margin-top: 0; }
-.tubu-freeship-rail { position: relative; }
+.tubu-freeship-chevron { flex: 0 0 auto; color: var(--color-text-brand); }
+.tubu-freeship-rail { position: relative; display: block; }
+.tubu-freeship-track { display: block; height: 4px; border-radius: var(--radius-pill); background: var(--color-track); overflow: hidden; }
+/* Đã Miễn phí giao hàng mà chưa đủ mốc quà (tubu-w13-01): thanh còn chạy tới mốc quà nên khối giữ nền thẻ. Vạch mốc giao hàng là khe màu nền thẻ cắt ngang thanh. */
+.tubu-freeship[data-reached='true'][data-gift='locked'] { background: var(--color-bg-surface); box-shadow: var(--elevation-1); }
 .tubu-freeship-mark { position: absolute; top: 0; bottom: 0; width: 3px; transform: translateX(-50%); background: var(--color-bg-surface); }
-.tubu-freeship-legend {
-  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-inline-sm); margin: 0; padding: 0; list-style: none;
-  color: var(--color-text-secondary); font-size: var(--type-label-size); line-height: var(--type-label-lh); font-weight: var(--type-caption-weight); font-variant-numeric: tabular-nums;
-}
-.tubu-freeship-milestone { white-space: nowrap; }
-.tubu-freeship-milestone:last-child { margin-left: auto; }
-.tubu-freeship-milestone[data-reached='true'] { color: var(--color-text-success); font-weight: var(--type-label-weight); }
-/* Dòng đầu cho trình duyệt cũ không hiểu chữ thay thế; dòng sau giấu dấu với trình đọc màn hình (câu chúc mừng đầu khối đã nói). */
-.tubu-freeship-milestone[data-reached='true']::before { content: '✓ '; content: '✓ ' / ''; }
 .tubu-freeship-fill {
-  position: relative; height: 100%; border-radius: var(--radius-pill); overflow: hidden;
+  position: relative; display: block; height: 100%; border-radius: var(--radius-pill); overflow: hidden;
   background: linear-gradient(90deg, var(--color-progress-fill-from), var(--color-action-primary-bg));
   transition: width var(--dur-slow) var(--ease-out);
 }
@@ -3089,4 +3075,20 @@ button.tubu-qty-tier-nudge:focus-visible {
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
   font: inherit;
+}
+
+/* Quà 0đ nằm trong kiện Tubu Tree như một dòng hàng (cùng Mini App `parcel.css`): khổ điện thoại cùng nền, bóng, đệm với thẻ món, ảnh thẳng cột ảnh món;
+   từ md là một hàng trong khung kiện (khung đã có viền và vạch chia). */
+.tubu-cart-group .tubu-gift-card {
+  margin-top: 0;
+  padding: var(--space-inline-md);
+  padding-left: calc(var(--space-inline-md) + 36px);
+  border: 0;
+  box-shadow: var(--elevation-1);
+}
+@media (min-width: 768px) {
+  .tubu-cart-group .tubu-gift-card {
+    border-radius: 0;
+    box-shadow: none;
+  }
 }

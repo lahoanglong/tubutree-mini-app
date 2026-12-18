@@ -112,7 +112,6 @@ export function ReferralCodeBox({
           <Tile />
           <span className="min-w-0">
             <span className="block text-sm font-semibold text-stone-900">Mã người giới thiệu</span>
-            <span className="block text-caption text-stone-600">Có người giới thiệu Tubu cho bạn? Nhập mã của họ</span>
           </span>
         </span>
         <span className="flex flex-none items-center gap-0.5 text-caption font-bold text-forest-700">

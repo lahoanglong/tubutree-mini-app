@@ -114,7 +114,7 @@ const gift = (minOrder: number, o: Record<string, unknown> = {}) =>
 
 describe('comboAddedCue (câu mốc sau "Thêm cả combo")', () => {
   it('chưa đủ Miễn phí giao hàng: số còn thiếu đọc từ giỏ vừa trả về', () => {
-    expect(comboAddedCue(cart())).toEqual({ kind: 'freeship', text: 'Mua thêm 49.000đ để được Miễn phí giao hàng 🚚' });
+    expect(comboAddedCue(cart())).toEqual({ kind: 'freeship', text: 'Mua thêm 49.000đ để được Miễn phí giao hàng' });
   });
 
   it('đủ Miễn phí giao hàng, còn mốc quà: số còn thiếu tới quà dùng thử 0đ', () => {
@@ -123,26 +123,26 @@ describe('comboAddedCue (câu mốc sau "Thêm cả combo")', () => {
 
   it('đủ cả hai mốc, hay không có mốc quà (cờ tắt, khách không nhận quà): câu chúc mừng', () => {
     expect(comboAddedCue(cart({ lines: [{ total: 320_000 }], giftTrial: gift(299_000) }))).toEqual({ kind: 'done', text: GIFT_COMBOS_COPY.cueAllReached });
-    expect(comboAddedCue(cart({ lines: [{ total: 220_000 }] }))).toEqual({ kind: 'done', text: '🎉 Đơn hàng đã được Miễn phí giao hàng' });
+    expect(comboAddedCue(cart({ lines: [{ total: 220_000 }] }))).toEqual({ kind: 'done', text: 'Đơn hàng đã được Miễn phí giao hàng' });
     expect(comboAddedCue(cart({ lines: [{ total: 220_000 }], giftTrial: gift(299_000, { declined: true }) }))?.kind).toBe('done');
   });
 
   it('dòng hết hàng không tính; cờ freeship của máy chủ chỉ tin khi không có dòng hết hàng', () => {
     const c = cart({ lines: [{ total: 150_000 }, { total: 100_000, stock: 0 }], freeship: true });
-    expect(comboAddedCue(c)).toEqual({ kind: 'freeship', text: 'Mua thêm 49.000đ để được Miễn phí giao hàng 🚚' });
+    expect(comboAddedCue(c)).toEqual({ kind: 'freeship', text: 'Mua thêm 49.000đ để được Miễn phí giao hàng' });
     expect(comboAddedCue(cart({ freeship: true }))?.kind).toBe('done');
   });
 
   it('giỏ có hàng gian hàng tự giao: chỉ tính phần Tubu Tree giao, câu nói rõ', () => {
     const merchant = { kind: 'MERCHANT', storefrontId: 'sf', name: 'Shop' } as const;
     const c = cart({ lines: [{ total: 120_000 }, { total: 200_000, fulfiller: merchant }], freeship: true });
-    expect(comboAddedCue(c)).toEqual({ kind: 'freeship', text: 'Mua thêm 79.000đ để được Miễn phí giao hàng cho phần hàng Tubu Tree giao 🚚' });
+    expect(comboAddedCue(c)).toEqual({ kind: 'freeship', text: 'Thêm 79.000đ hàng Tubu để Miễn phí giao hàng' });
   });
 
   it('giỏ có hàng gian hàng tự giao, phần Tubu Tree đạt cả hai mốc: câu nói phần Tubu Tree giao, không nói cả đơn được miễn phí giao', () => {
     const merchant = { kind: 'MERCHANT', storefrontId: 'sf', name: 'Shop' } as const;
     const c = cart({ lines: [{ total: 320_000 }, { total: 200_000, fulfiller: merchant }], giftTrial: gift(299_000) });
-    expect(comboAddedCue(c)).toEqual({ kind: 'done', text: '🎉 Phần hàng Tubu Tree giao đã được Miễn phí giao hàng' });
+    expect(comboAddedCue(c)).toEqual({ kind: 'done', text: 'Hàng Tubu Tree đã được Miễn phí giao hàng' });
   });
 
   it('giỏ hỏng hay thiếu ngưỡng: không nói gì', () => {

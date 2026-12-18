@@ -91,7 +91,7 @@ for (const vp of [
       await expect(strip).toContainText('Hộp Xanh đang giảm 3%. Thêm 1 món nữa giảm 5%');
       await expect(strip).toHaveAttribute('data-reached', 'false');
       await expect(page.getByTestId('freeship-progress')).toHaveCount(0);
-      await expect(page.getByTestId('green-box-marks')).toHaveText('Mốc 3 · 5 · 7 món');
+      await expect(page.getByTestId('green-box-marks'), 'dòng mốc riêng đã bỏ, mốc đọc ở nhãn của thanh').toHaveCount(0);
       const bar = strip.getByRole('progressbar');
       await expect(bar).toHaveAttribute('aria-valuenow', '57');
       await expect(bar).toHaveAttribute('aria-label', 'Mốc 3 · 5 · 7 món');

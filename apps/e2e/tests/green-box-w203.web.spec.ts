@@ -99,8 +99,9 @@ test.describe('w2-03 Hộp Xanh web', () => {
     const strip = page.getByTestId('green-box-progress');
     await expect(strip).toContainText('Hộp Xanh đang giảm 3%. Thêm 1 món nữa giảm 5%', { timeout: 20_000 });
     await expect(page.getByTestId('freeship-progress')).toHaveCount(0);
-    await expect(page.getByTestId('green-box-marks')).toHaveText('Mốc 3 · 5 · 7 món');
+    await expect(page.getByTestId('green-box-marks'), 'dòng mốc riêng đã bỏ, mốc đọc ở nhãn của thanh').toHaveCount(0);
     await expect(strip.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '57');
+    await expect(strip.getByRole('progressbar')).toHaveAttribute('aria-label', 'Mốc 3 · 5 · 7 món');
     // tubu-w47-01: ở điện thoại dòng Hộp Xanh nằm trong chi tiết tính tiền gập của chân dính; chạm khối tổng mới hiện.
     const total = page.getByTestId('cart-total-toggle');
     if (page.viewportSize()!.width < 768) await total.click();

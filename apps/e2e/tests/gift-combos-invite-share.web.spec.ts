@@ -133,7 +133,7 @@ for (const width of [320, 375]) {
       await list.getByRole('button', { name: /^Thêm cả combo Combo khởi đầu bếp xanh/ }).click();
       const cue = page.getByTestId('gift-combos-cue').first();
       await expect(cue).toContainText('Đã thêm cả combo vào giỏ');
-      await expect(cue).toContainText('Mua thêm 49.000đ để được Miễn phí giao hàng 🚚');
+      await expect(cue).toContainText('Mua thêm 49.000đ để được Miễn phí giao hàng');
       await expect(page.getByTestId('gift-combos-cue').nth(1)).toHaveText('');
       await expectNoHorizontalOverflow(page);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/web-${width}-bo-qua-tang-added.png` });

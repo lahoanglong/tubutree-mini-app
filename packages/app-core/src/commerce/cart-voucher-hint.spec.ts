@@ -32,7 +32,7 @@ const ctx = (previews: Map<string, CouponPreviewDTO>, over: Partial<PickerContex
 describe('cartVoucherHint: mã dùng được (apply)', () => {
   it('chọn mã giảm nhiều nhất theo số máy chủ, ghi đúng số đó, kèm mã thật để áp', () => {
     const h = cartVoucherHint([c('SMALL'), c('BIG', { value: 5_000 })], ctx(map(usable('SMALL', 20_000), usable('BIG', 45_000))));
-    expect(h.apply).toMatchObject({ code: 'BIG', saving: 45_000, text: '🎟️ Bạn có mã giảm giá 45.000đ đủ điều kiện', ariaLabel: 'Áp dụng ngay mã BIG' });
+    expect(h.apply).toMatchObject({ code: 'BIG', saving: 45_000, text: '🎟️ Bạn có mã giảm giá 45.000đ đủ điều kiện', ariaLabel: 'Áp dụng ngay mã BIG', rowAria: 'Mã giảm giá, áp dụng giảm 45.000đ với mã BIG' });
     expect(h.unlock).toBeNull();
   });
 
@@ -61,6 +61,7 @@ describe('cartVoucherHint: mã dùng được (apply)', () => {
   it('mã tự cấp có tên thân thiện: hiện tên, vẫn gửi mã thật', () => {
     const h = cartVoucherHint([c('MILESTONE5-u1')], ctx(map(usable('MILESTONE5-u1', 10_000)), { displayCode: () => 'Quà mốc 5 đơn' }));
     expect(h.apply).toMatchObject({ code: 'MILESTONE5-u1', label: 'Quà mốc 5 đơn', ariaLabel: 'Áp dụng ngay mã Quà mốc 5 đơn' });
+    expect(h.apply?.rowAria).toMatch(/^Mã giảm giá, áp dụng giảm .+ với mã Quà mốc 5 đơn$/);
   });
 });
 
@@ -68,17 +69,17 @@ describe('cartVoucherHint: mã sắp mở khoá (unlock)', () => {
   it('mã giảm tiền: nói số còn thiếu của máy chủ và mức giảm của mã; thanh = phần đã đạt của đơn tối thiểu', () => {
     const h = cartVoucherHint([c('MID', { value: 40_000, minOrder: 300_000 })], ctx(map(short('MID', 50_000))));
     expect(h.apply).toBeNull();
-    expect(h.unlock).toMatchObject({ code: 'MID', missing: 50_000, pct: 83, text: '🔥 Mua thêm 50.000đ để mở khoá mã giảm giá 40.000đ', barAria: 'Đã đạt 83% đơn tối thiểu của mã giảm giá' });
+    expect(h.unlock).toMatchObject({ code: 'MID', missing: 50_000, pct: 83, text: 'Mua thêm 50.000đ để mở mã giảm giá 40.000đ', barAria: 'Đã đạt 83% đơn tối thiểu của mã giảm giá' });
   });
 
   it('mã giảm theo %: nói %, không bịa số tiền (số tiền phụ thuộc giỏ cuối cùng)', () => {
     const h = cartVoucherHint([c('P10', { type: 'PERCENT', value: 10, maxDiscount: 60_000, minOrder: 300_000 })], ctx(map(short('P10', 50_000))));
-    expect(h.unlock?.text).toBe('🔥 Mua thêm 50.000đ để mở khoá mã giảm giá 10%');
+    expect(h.unlock?.text).toBe('Mua thêm 50.000đ để mở mã giảm giá 10%');
   });
 
   it('mã freeship: nói Miễn phí giao hàng, không nói số tiền', () => {
     const h = cartVoucherHint([c('SHIP', { type: 'FREESHIP', value: 0, minOrder: 300_000 })], ctx(map(short('SHIP', 50_000))));
-    expect(h.unlock?.text).toBe('🔥 Mua thêm 50.000đ để mở khoá mã Miễn phí giao hàng');
+    expect(h.unlock?.text).toBe('Mua thêm 50.000đ để mở mã Miễn phí giao hàng');
   });
 
   it('chỉ tin số `shortfall` của máy chủ: thiếu số đó (API cũ) thì không nhắc, dù tạm tính phía máy đoán được', () => {
@@ -140,10 +141,10 @@ describe('cartVoucherHint: mã sắp mở khoá (unlock)', () => {
   it('mã % có trần đã chạm ngay tại đơn tối thiểu: nói số trần thay vì %; trần chưa chạm thì vẫn nói %', () => {
     // 10% của 300k = 30k >= trần 20k: giảm chắc chắn 20k, nói 20.000đ.
     const capped = cartVoucherHint([c('P10', { type: 'PERCENT', value: 10, maxDiscount: 20_000, minOrder: 300_000 })], ctx(map(short('P10', 50_000))));
-    expect(capped.unlock?.text).toBe('🔥 Mua thêm 50.000đ để mở khoá mã giảm giá 20.000đ');
+    expect(capped.unlock?.text).toBe('Mua thêm 50.000đ để mở mã giảm giá 20.000đ');
     // 10% của 300k = 30k < trần 50k: mua thêm giảm thêm nên nói %.
     const open = cartVoucherHint([c('P10', { type: 'PERCENT', value: 10, maxDiscount: 50_000, minOrder: 300_000 })], ctx(map(short('P10', 50_000))));
-    expect(open.unlock?.text).toBe('🔥 Mua thêm 50.000đ để mở khoá mã giảm giá 10%');
+    expect(open.unlock?.text).toBe('Mua thêm 50.000đ để mở mã giảm giá 10%');
   });
 
   it('có thể có cả hai: apply và unlock cùng lúc', () => {

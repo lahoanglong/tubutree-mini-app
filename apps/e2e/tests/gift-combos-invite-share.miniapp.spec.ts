@@ -97,7 +97,7 @@ for (const width of [320, 375]) {
       await expect(list).not.toContainText('Combo -14%');
       await list.getByRole('button', { name: /^Thêm cả combo Combo khởi đầu bếp xanh/ }).click();
       const cues = page.getByTestId('gift-combos-cue');
-      await expect(cues.first()).toHaveText('Mua thêm 49.000đ để được Miễn phí giao hàng 🚚');
+      await expect(cues.first()).toHaveText('Mua thêm 49.000đ để được Miễn phí giao hàng');
       await expect(cues.nth(1)).toHaveText('');
       await expect(page.getByText('Đã thêm cả combo vào giỏ').first()).toBeVisible();
       await expectNoHorizontalOverflow(page);

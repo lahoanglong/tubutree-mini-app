@@ -24,6 +24,8 @@ export interface CartVoucherApply {
   saving: number;
   text: string;
   ariaLabel: string;
+  /** Tên truy cập của cả hàng "Mã giảm giá" khi chạm là áp: mở đầu bằng chữ đang hiện, kèm số tiền giảm và tên mã. */
+  rowAria: string;
 }
 
 export interface CartVoucherUnlock {
@@ -109,6 +111,7 @@ export function cartVoucherHint(coupons: readonly CouponDTO[], ctx: PickerContex
       saving,
       text: fillCopy('cart.voucherHint.apply', { amount: vnd(saving) }),
       ariaLabel: fillCopy('cart.voucherHint.applyAria', { code: label }),
+      rowAria: fillCopy('cart.voucherHint.rowAria', { x: vnd(saving), code: label }),
     };
   }
 
