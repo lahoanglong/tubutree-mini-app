@@ -5,6 +5,7 @@ import { apiBlob, apiDownload, apiFetch } from './client-api';
 import { vnDateKey } from './week';
 import type { GomdonAlertView } from './recycling';
 import type { SubscriptionPauseReason } from '@tubutree/app-core/subscription-pause-copy';
+import type { SubscriptionMrrReport } from '@tubutree/app-core/api/subscriptions';
 import type {
   AdminGiftRedemptionRowDTO, AdminWasteGiftDTO, AdminWasteItemDTO, AdminWastePointDTO, AdminWastePointQuery,
   AdminWasteRequestQuery, AdminWasteRequestRowDTO, GiftRedemptionDTO, GiftRedemptionsQuery,
@@ -2163,6 +2164,9 @@ export const listAdminSubscriptions = (page = 1, status?: SubscriptionStatus, li
   if (pausedReason) params.set('pausedReason', pausedReason);
   return apiFetch<Page<AdminSubscription>>(`/admin/subscriptions?${params.toString()}`);
 };
+
+/** Doanh thu lặp lại mỗi tháng của gói định kỳ theo nhóm (Refill, Thực phẩm, Hoa). Chỉ ADMIN. */
+export const getAdminSubscriptionMrr = () => apiFetch<SubscriptionMrrReport>('/admin/subscriptions/mrr');
 
 // ── Xuất CSV đầy đủ (ADMINOPS-12): API ghi dần mọi dòng khớp bộ lọc, không giới hạn ở trang đang xem ──
 export interface OrderExportFilter {

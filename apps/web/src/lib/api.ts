@@ -133,6 +133,8 @@ export interface ProductDetail {
   fulfiller?: ProductFulfiller;
   /** Hàng của gian hàng đối tác (tự giao hoặc Tubu giao hộ): chỉ bán giá lẻ, không dùng Điểm Xanh. API cũ chưa trả → hàng Tubu. */
   partnerOwned?: boolean;
+  /** Gian hàng tự giao thuộc chương trình Đặt định kỳ đối tác; mời đặt khi `subscribePrograms` của cấu hình công khai có chương trình này. API cũ chưa trả. */
+  subscribeProgram?: 'food' | 'flower';
 }
 
 export interface ProductFulfiller {

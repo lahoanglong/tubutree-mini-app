@@ -55,6 +55,7 @@ let patchGate: Promise<void> | null = null;
 /** Thân trả lời riêng theo `METHOD /path` (mặc định mọi lệnh ghi trả SUB). */
 let replies: Record<string, unknown> = {};
 let hangAddresses = false;
+let cfgExtra: Record<string, unknown> = {};
 let addrGate: Promise<void> | null = null;
 const ADDRESS_LOAD_ERROR_TEXT = 'Máy chủ đang bận, thử lại nhé.';
 
@@ -84,7 +85,7 @@ function stubApi() {
       }
       if (method === 'GET' && path === '/me/addresses') return json([ADDR('a1', '1 Lê Lợi'), ADDR('a2', '9 Hai Bà Trưng')]);
       if (method === 'GET' && path === '/me/wallet') return json({ walletBalance: 50000 });
-      if (method === 'GET' && path === '/config/public') return json({ subscribeDiscountPct: 0.12 });
+      if (method === 'GET' && path === '/config/public') return json({ subscribeDiscountPct: 0.12, ...cfgExtra });
       if (`${method} ${path}` in replies) return json(replies[`${method} ${path}`]);
       return json(SUB);
     }),
@@ -113,6 +114,7 @@ beforeEach(() => {
   patchGate = null;
   replies = {};
   hangAddresses = false;
+  cfgExtra = {};
   addrGate = null;
   stubApi();
 });
@@ -1613,5 +1615,263 @@ describe('SubscriptionEditSheet (web): dời ngày giao kỳ tới (+7 / +14 / c
     expect(subscriptionPatch(SUB_R as never, { ...next, nextRunDate: '2026-10-20' }, true, now)).toEqual({});
     expect(subscriptionPatch(SUB_R as never, { ...next, nextRunDate: '2027-01-19' }, true, now)).toEqual({});
     expect(subscriptionPatch(SUB_R as never, { ...next, nextRunDate: '2026-11-14' }, false, now)).toEqual({});
+  });
+});
+
+describe('SubscriptionsPanel: gói chương trình đối tác (Thực phẩm, Hoa)', () => {
+  // 2026-10-20 là thứ Ba; ngày giao 26/10 là thứ Hai, đơn lên 25/10 (0h VN = 17h UTC ngày 24).
+  const FOOD_SUB = {
+    ...SUB, id: 'f1', program: 'food', intervalWeeks: 1, effectiveDiscountPct: 0.05, productName: 'Giỏ rau củ', variationName: 'Rau củ tươi 3kg',
+    nextRunAt: '2026-10-24T17:00:00.000Z', nextDeliveryDate: '2026-10-26', lastOrderAt: '2026-10-18T03:00:00.000Z', deliverySlot: null, cardMessage: null, nextTier: null,
+  };
+  const FLOWER_SUB = {
+    ...FOOD_SUB, id: 'h1', program: 'flower', intervalWeeks: 2, effectiveDiscountPct: 0.08, productName: 'Hoa tươi định kỳ', variationName: 'Bó vừa',
+    deliverySlot: '08:00-10:00', cardMessage: 'Chúc mẹ khoẻ',
+  };
+  const TUBU_R = { ...SUB, lastOrderAt: '2026-10-10T03:00:00.000Z' };
+  const dateInput = () => document.body.querySelector('input[type="date"]') as HTMLInputElement | null;
+  const chips = (label: string) => Array.from(document.body.querySelectorAll(`[role="group"][aria-label="${label}"] button`)).map((b) => b.textContent);
+  const payLabels = () => Array.from(document.body.querySelectorAll('[role="radiogroup"][aria-label="Thanh toán mỗi kỳ"] label')).map((l) => l.textContent ?? '');
+  const sentPatch = (id: string) => sent('PATCH', `/me/subscriptions/${id}`)[0]!.body;
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-20T05:00:00.000Z') });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('thẻ gói thực phẩm: nhịp "Mỗi tuần", dòng "Giao thứ, ngày/tháng" thay "Lần kế", % của gói trên thẻ', async () => {
+    subs = [FOOD_SUB];
+    const c = await mount();
+    expect(c.textContent).toContain('Mỗi tuần · ');
+    expect(c.textContent).toContain('Giao Thứ Hai, 26/10');
+    expect(c.textContent).not.toContain('Lần kế');
+    expect(c.textContent).toContain('Tiết kiệm 5%');
+  });
+
+  it('thẻ gói hoa: dòng giao kèm khung giờ; nhịp 2 tuần và 4 tuần đọc "2 tuần/lần", "Mỗi tháng"', async () => {
+    subs = [FLOWER_SUB, { ...FLOWER_SUB, id: 'h2', intervalWeeks: 4, addressId: 'a2' }];
+    const c = await mount();
+    expect(c.textContent).toContain('Giao Thứ Hai, 26/10 · 08:00–10:00');
+    expect(c.textContent).toContain('2 tuần/lần · ');
+    expect(c.textContent).toContain('Mỗi tháng · ');
+  });
+
+  it('API cũ không trả nextDeliveryDate: ngày giao là ngày giờ VN của nextRunAt', async () => {
+    const { nextDeliveryDate: _drop, ...old } = FOOD_SUB;
+    subs = [{ ...old, nextRunAt: '2026-10-25T17:00:00.000Z' }];
+    const c = await mount();
+    expect(c.textContent).toContain('Giao Thứ Hai, 26/10');
+  });
+
+  it('dòng giới thiệu và "Đang giảm" chỉ nói về hàng Tubu, không lấy % của gói đối tác đứng đầu danh sách', async () => {
+    subs = [FOOD_SUB, TUBU_R];
+    const c = await mount();
+    expect(c.textContent).toContain('Đang giảm 14% cho đơn định kỳ');
+    expect(c.textContent).toContain('tiết kiệm 14% mỗi đơn');
+    subs = [FOOD_SUB];
+    const only = await mount();
+    expect(only.textContent).not.toContain('Đang giảm 5%');
+    expect(only.textContent).toContain('tiết kiệm 12% mỗi đơn');
+  });
+
+  it('thao tác một chạm ngay trên thẻ: Tạm dừng, Bỏ qua kỳ này, Đổi ngày', async () => {
+    subs = [FOOD_SUB];
+    const c = await mount();
+    const li = document.querySelector('li') as HTMLElement;
+    const cycle = li.querySelector('[data-testid="subscription-cycle-actions"]') as HTMLElement;
+    expect(btn('Tạm dừng', li)).toBeTruthy();
+    expect(btn('Bỏ qua kỳ này', cycle)).toBeTruthy();
+    expect(btn('Đổi ngày', cycle)).toBeTruthy();
+    expect(unnamedControls(cycle)).toEqual([]);
+    expect(smallTouchTargets(cycle)).toEqual([]);
+    click(btn('Tạm dừng', c));
+    await flush(6);
+    expect(sent('POST', '/me/subscriptions/f1/status')[0]!.body).toEqual({ status: 'PAUSED' });
+  });
+
+  it('"Bỏ qua kỳ này" báo ngày giao kỳ kế (không phải ngày lên đơn)', async () => {
+    subs = [FOOD_SUB];
+    replies['POST /me/subscriptions/f1/skip'] = { ...FOOD_SUB, nextRunAt: '2026-10-31T17:00:00.000Z', nextDeliveryDate: '2026-11-02' };
+    const c = await mount();
+    click(btn('Bỏ qua kỳ này', c));
+    await flush(8);
+    expect(sent('POST', '/me/subscriptions/f1/skip')[0]!.body).toEqual({ expectedNextRunAt: FOOD_SUB.nextRunAt });
+    expect(c.textContent).toContain('Đã bỏ qua kỳ này, lần kế 02/11/2026');
+  });
+
+  it('"Đổi ngày" mở sheet Sửa với ô ngày giao từ hôm nay + 2; chọn ngày giao 02/11 gửi nextDeliveryDate = 02/11 kèm expectedNextRunAt, không có nextRunDate', async () => {
+    subs = [FOOD_SUB];
+    const c = await mount();
+    click(btn('Đổi ngày', c));
+    await flush(6);
+    expect(document.body.textContent).toContain('Sửa gói định kỳ');
+    expect(dateInput()!.min).toBe('2026-10-22');
+    expect(dateInput()!.max).toBe('2027-01-19');
+    expect(document.body.textContent).toContain('Chọn ngày giao từ 22/10/2026 tới 19/01/2027.');
+    typeInto(dateInput(), '2026-11-02');
+    expect(document.body.textContent).toContain('Kỳ tới giao ngày 02/11/2026');
+    click(btn('Lưu thay đổi'));
+    await flush(8);
+    expect(sentPatch('f1')).toEqual({ nextDeliveryDate: '2026-11-02', expectedNextRunAt: FOOD_SUB.nextRunAt });
+    expect(sentPatch('f1')).not.toHaveProperty('nextRunDate');
+  });
+
+  it('ngày giao hôm nay + 1 không chọn được (từ ngày kia): không vào PATCH, không lưu được', async () => {
+    subs = [FOOD_SUB];
+    const c = await mount();
+    click(btn('Đổi ngày', c));
+    await flush(6);
+    typeInto(dateInput(), '2026-10-21');
+    expect(document.body.textContent).not.toContain('Kỳ tới giao ngày');
+    expect(btn('Lưu thay đổi').disabled).toBe(true);
+    typeInto(dateInput(), '2026-10-22');
+    expect(btn('Lưu thay đổi').disabled).toBe(false);
+    click(btn('Lưu thay đổi'));
+    await flush(8);
+    expect(sentPatch('f1')).toEqual({ nextDeliveryDate: '2026-10-22', expectedNextRunAt: FOOD_SUB.nextRunAt });
+  });
+
+  it('bước +7 / +14 tính từ ngày GIAO hiện có (26/10 → 02/11 và 09/11), gửi nextDeliveryDate', async () => {
+    subs = [FOOD_SUB];
+    const c = await mount();
+    click(btn('Sửa', c));
+    await flush(6);
+    const group = document.body.querySelector('[data-testid="subscription-reschedule"]') as HTMLElement;
+    click(btn('+14 ngày', group));
+    expect(document.body.textContent).toContain('Kỳ tới giao ngày 09/11/2026');
+    click(btn('Lưu thay đổi'));
+    await flush(8);
+    expect(sentPatch('f1')).toEqual({ nextDeliveryDate: '2026-11-09', expectedNextRunAt: FOOD_SUB.nextRunAt });
+  });
+
+  it('sửa chu kỳ gói đối tác: chỉ nhịp chương trình đang mở, không có 4/6/8/10 tuần', async () => {
+    cfgExtra = { subscribePrograms: { food: { pct: 0.05, weeks: [1, 2] } } };
+    subs = [FOOD_SUB];
+    const c = await mount();
+    click(btn('Sửa', c));
+    await flush(6);
+    expect(chips('Chu kỳ giao')).toEqual(['Mỗi tuần', '2 tuần/lần']);
+    click(btn('2 tuần/lần'));
+    click(btn('Lưu thay đổi'));
+    await flush(8);
+    expect(sentPatch('f1')).toEqual({ intervalWeeks: 2 });
+  });
+
+  it('nhịp hiện tại vừa bị chủ tắt vẫn còn trong danh sách chip để không mất lựa chọn đang chạy', async () => {
+    cfgExtra = { subscribePrograms: { food: { pct: 0.05, weeks: [1, 2] } } };
+    subs = [{ ...FOOD_SUB, intervalWeeks: 4 }];
+    const c = await mount();
+    click(btn('Sửa', c));
+    await flush(6);
+    expect(chips('Chu kỳ giao')).toEqual(['Mỗi tuần', '2 tuần/lần', 'Mỗi tháng']);
+    expect(btn('Mỗi tháng').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('chương trình đã tắt: giữ nhịp hiện tại, không có hàng chọn chu kỳ', async () => {
+    subs = [FOOD_SUB];
+    const c = await mount();
+    click(btn('Sửa', c));
+    await flush(6);
+    expect(chips('Chu kỳ giao')).toEqual([]);
+    expect(document.body.textContent).not.toContain('Chu kỳ giao');
+  });
+
+  it('cách trả của gói đối tác chỉ COD và Ví Tubu; hàng Tubu vẫn có chuyển khoản', async () => {
+    subs = [FOOD_SUB];
+    const c = await mount();
+    click(btn('Sửa', c));
+    await flush(6);
+    expect(payLabels()).toHaveLength(2);
+    expect(document.body.textContent).not.toContain('Chuyển khoản ngân hàng');
+    mounted.pop()!.unmount();
+    subs = [TUBU_R];
+    const t = await mount();
+    click(btn('Sửa', t));
+    await flush(6);
+    expect(payLabels()).toHaveLength(3);
+  });
+
+  it('gói hoa: sửa khung giờ và lời chúc, PATCH chỉ có trường đã đổi', async () => {
+    subs = [FLOWER_SUB];
+    const c = await mount();
+    click(btn('Sửa', c));
+    await flush(6);
+    expect(btn('08:00–10:00', document.body).getAttribute('aria-pressed')).toBe('true');
+    const wish = document.body.querySelector('input[type="text"]') as HTMLInputElement;
+    expect(wish.value).toBe('Chúc mẹ khoẻ');
+    expect(wish.maxLength).toBe(200);
+    expect(btn('Lưu thay đổi').disabled).toBe(true);
+    click(btn('10:00–12:00'));
+    click(btn('Lưu thay đổi'));
+    await flush(8);
+    expect(sentPatch('h1')).toEqual({ deliverySlot: '10:00-12:00' });
+  });
+
+  it('gói hoa: xoá lời chúc gửi cardMessage null, đổi lời chúc gửi chuỗi đã cắt khoảng trắng', async () => {
+    subs = [FLOWER_SUB];
+    const c = await mount();
+    click(btn('Sửa', c));
+    await flush(6);
+    const input = () => document.body.querySelector('input[type="text"]') as HTMLInputElement;
+    typeInto(input(), '   ');
+    click(btn('Lưu thay đổi'));
+    await flush(8);
+    expect(sentPatch('h1')).toEqual({ cardMessage: null });
+    click(btn('Sửa', c));
+    await flush(6);
+    typeInto(input(), '  Chúc bà vui khoẻ  ');
+    click(btn('Lưu thay đổi'));
+    await flush(8);
+    expect(sent('PATCH', '/me/subscriptions/h1')[1]!.body).toEqual({ cardMessage: 'Chúc bà vui khoẻ' });
+  });
+
+  it('gói thực phẩm không có khung giờ và lời chúc trong sheet Sửa', async () => {
+    subs = [FOOD_SUB];
+    const c = await mount();
+    click(btn('Sửa', c));
+    await flush(6);
+    expect(chips('Khung giờ giao')).toEqual([]);
+    expect(document.body.querySelector('input[type="text"]')).toBeNull();
+  });
+
+  it('đổi chu kỳ gói đối tác: "Lần giao kế tiếp" là ngày giao (ngày lên đơn + 1)', async () => {
+    cfgExtra = { subscribePrograms: { food: { pct: 0.05, weeks: [1, 2, 4] } } };
+    subs = [{ ...FOOD_SUB, lastOrderAt: '2026-10-19T03:00:00.000Z' }];
+    const c = await mount();
+    click(btn('Sửa', c));
+    await flush(6);
+    click(btn('Mỗi tháng'));
+    // Đơn gần nhất 19/10 + 4 tuần = 16/11 lên đơn, giao 17/11.
+    expect(document.body.textContent).toContain('Lần giao kế tiếp: 17/11/2026');
+  });
+
+  it('"Đổi ngày" chỉ có khi API trả lastOrderAt (API cũ chưa nhận dời ngày)', async () => {
+    subs = [SUB];
+    const c = await mount();
+    expect(btn('Đổi ngày', c)).toBeUndefined();
+    subs = [TUBU_R];
+    const t = await mount();
+    expect(btn('Đổi ngày', t)).toBeTruthy();
+  });
+
+  it('subscriptionPatch: gói đối tác gửi nextDeliveryDate trong khoảng từ hôm nay + 2, hàng Tubu vẫn gửi nextRunDate', () => {
+    const now = new Date('2026-10-20T05:00:00.000Z');
+    const base = { quantity: 2, addressId: 'a1', paymentMethod: 'COD' as const, intervalWeeks: 1 };
+    const sub = { ...FOOD_SUB, addressId: 'a1', quantity: 2 };
+    expect(subscriptionPatch(sub as never, { ...base, nextDeliveryDate: '2026-10-22' }, true, now)).toEqual({ nextDeliveryDate: '2026-10-22', expectedNextRunAt: FOOD_SUB.nextRunAt });
+    expect(subscriptionPatch(sub as never, { ...base, nextDeliveryDate: '2026-10-21' }, true, now)).toEqual({});
+    expect(subscriptionPatch(sub as never, { ...base, nextDeliveryDate: '2027-01-20' }, true, now)).toEqual({});
+    expect(subscriptionPatch(sub as never, { ...base, nextDeliveryDate: '2026-10-22' }, false, now)).toEqual({});
+    expect(subscriptionPatch(TUBU_R as never, { ...base, intervalWeeks: 4, nextRunDate: '2026-11-14' }, true, now)).toEqual({ nextRunDate: '2026-11-14', expectedNextRunAt: TUBU_R.nextRunAt });
+  });
+
+  it('subscriptionPatch: khung giờ và lời chúc chỉ gửi khi đổi; lời chúc rỗng là null', () => {
+    const now = new Date('2026-10-20T05:00:00.000Z');
+    const base = { quantity: 2, addressId: 'a1', paymentMethod: 'COD' as const, intervalWeeks: 2 };
+    const sub = { ...FLOWER_SUB, addressId: 'a1', quantity: 2 };
+    expect(subscriptionPatch(sub as never, { ...base, deliverySlot: '08:00-10:00', cardMessage: 'Chúc mẹ khoẻ' }, true, now)).toEqual({});
+    expect(subscriptionPatch(sub as never, { ...base, deliverySlot: '12:00-14:00', cardMessage: 'Chúc mẹ khoẻ' }, true, now)).toEqual({ deliverySlot: '12:00-14:00' });
+    expect(subscriptionPatch(sub as never, { ...base, deliverySlot: null, cardMessage: '' }, true, now)).toEqual({ cardMessage: null });
+    expect(subscriptionPatch({ ...sub, cardMessage: null } as never, { ...base, deliverySlot: '08:00-10:00', cardMessage: '  ' }, true, now)).toEqual({});
+    expect(subscriptionPatch(sub as never, base, true, now)).toEqual({});
   });
 });

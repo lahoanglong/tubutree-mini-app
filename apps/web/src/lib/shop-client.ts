@@ -3,6 +3,7 @@
 import type { CancelReasonBody } from '@tubutree/app-core/cancel-reasons';
 import type { ContentTouch } from '@tubutree/app-core/content/content-touch';
 import type { DeliverySchedule } from '@tubutree/app-core/api/config';
+import type { SubscribePrograms } from '@tubutree/app-core/api/subscriptions';
 import type {
   CartComboGroup,
   CheckoutPickupFields,
@@ -265,6 +266,8 @@ export interface PublicConfig {
   deliverySchedule?: DeliverySchedule;
   /** Cờ `checkout.trust_strip_enabled`: dải cam kết ở thanh toán (cùng nghĩa với app-core). Thiếu khi API cũ → tắt. */
   checkoutTrustStrip?: boolean;
+  /** Đặt định kỳ gian hàng đối tác đang mở (Thực phẩm, Hoa); thiếu hoặc rỗng = không chương trình nào mở. */
+  subscribePrograms?: SubscribePrograms;
   support?: { hotline: string | null };
 }
 export const getPublicConfig = () => apiFetch<PublicConfig>('/config/public', { auth: false });

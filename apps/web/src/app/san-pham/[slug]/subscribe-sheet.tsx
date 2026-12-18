@@ -7,8 +7,11 @@ import {
   MAX_START_DAYS_AHEAD,
   SUBSCRIPTION_PAYMENT_METHODS,
   createSubscription,
+  subscriptionIntervalLabel,
+  type programOfferFor,
   type SubscriptionPaymentMethod,
 } from '@tubutree/app-core/api/subscriptions';
+import { CARD_MESSAGE_MAX, FLOWER_DELIVERY_SLOTS, foodDeliveryFor } from '@tubutree/shared-types';
 import { Sheet } from '@/components/ui/sheet';
 import { Field } from '@/components/ui/field';
 import { LineItemSkeleton } from '@/components/ui/skeleton';
@@ -29,6 +32,11 @@ import { actionErrorText, loadErrorText } from '@/lib/error-text';
 import { useRovingGroup } from '@/lib/use-roving-group';
 
 const INTERVALS = [4, 6, 8, 10];
+/** Gói chương trình đối tác không nhận chuyển khoản (khớp API): đơn kỳ tự đặt, khách không ở đó để chuyển. */
+const PROGRAM_PAY_METHODS: readonly SubscriptionPaymentMethod[] = ['COD', 'WALLET'];
+
+/** Lời mời của chương trình đối tác đang mở cho sản phẩm này (`programOfferFor`); không truyền = hàng Tubu. */
+export type SubscribeProgramOffer = NonNullable<ReturnType<typeof programOfferFor>>;
 
 const PAY_LABEL: Record<SubscriptionPaymentMethod, string> = {
   COD: 'Thanh toán khi nhận hàng (COD)',
@@ -80,6 +88,7 @@ export function SubscribeSheet({
   variationId,
   quantity,
   initialWeeks,
+  offer,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -88,18 +97,26 @@ export function SubscribeSheet({
   quantity: number;
   /** Chu kỳ chọn sẵn (gợi ý theo nhịp mua thật); không truyền thì 4 tuần như trước. */
   initialWeeks?: number;
+  /** Gói chương trình đối tác: nhịp, % và loại (hoa có thêm khung giờ, lời chúc) lấy từ đây; thiếu thì hàng Tubu như trước. */
+  offer?: SubscribeProgramOffer | null;
 }) {
   const router = useRouter();
   const qc = useQueryClient();
   const payGroup = useRovingGroup();
   const addrGroup = useRovingGroup();
-  const [weeks, setWeeks] = useState(initialWeeks ?? 4);
+  const [weeks, setWeeks] = useState(() => (offer ? (offer.weeks.includes(initialWeeks ?? 0) ? (initialWeeks as number) : offer.weeks[0]!) : (initialWeeks ?? 4)));
   const [startMode, setStartMode] = useState<'now' | 'date'>('now');
   const [startDate, setStartDate] = useState('');
   const [payment, setPayment] = useState<SubscriptionPaymentMethod>('COD');
   const [addressId, setAddressId] = useState<string | undefined>();
+  const [slot, setSlot] = useState<string | null>(null);
+  const [card, setCard] = useState('');
   const cfg = usePublicConfig();
-  const discountPct = subscribePct(cfg.isLoaded ? cfg.subscribeDiscountPct : null);
+  const discountPct = offer ? subscribePct(offer.pct) : subscribePct(cfg.isLoaded ? cfg.subscribeDiscountPct : null);
+  const isFlower = offer?.program === 'flower';
+  const payMethods = offer ? PROGRAM_PAY_METHODS : SUBSCRIPTION_PAYMENT_METHODS;
+  // Chủ vừa tắt nhịp đang chọn (cấu hình tải lại khi sheet mở): về nhịp đầu còn mở thay vì gửi nhịp máy chủ sẽ từ chối.
+  const sendWeeks = offer && !offer.weeks.includes(weeks) ? offer.weeks[0]! : weeks;
   const addrQ = useQuery({ queryKey: ['addresses'], queryFn: getAddresses, enabled: visible });
   const walletQ = useQuery({ queryKey: ['wallet'], queryFn: getWallet, enabled: visible });
   // Truy vấn lỗi mà chưa có dữ liệu bị react-query đặt về pending lúc tải lại và xoá lỗi; giữ vùng lỗi + nút Thử lại đứng yên
@@ -119,11 +136,14 @@ export function SubscribeSheet({
   }, [addressId, defaultAddr, addrQ.isSuccess, addrQ.data]);
 
   const range = startDateRange();
-  const dateOk = startMode === 'now' || isStartDateAllowed(startDate);
-  const dateError =
-    startMode === 'date' && startDate !== '' && !dateOk
-      ? `Ngày bắt đầu phải từ ngày mai tới ${MAX_START_DAYS_AHEAD} ngày tới.`
-      : undefined;
+  // Gói chương trình: ngày GIAO kỳ đầu, sớm nhất theo giờ chốt thực phẩm (hoa giao mai). Bỏ trống hoặc đúng ngày sớm nhất thì không gửi `startDate`
+  // để máy chủ tự chốt (qua giờ chốt giữa chừng thì ngày đoán ở đây lệch và bị từ chối 400).
+  const earliest = offer?.program === 'food' ? foodDeliveryFor(new Date(), cfg.zoneCutoff ?? null).date : range.min;
+  const programDateOk = startDate === '' || (/^\d{4}-\d{2}-\d{2}$/.test(startDate) && startDate >= earliest && startDate <= range.max);
+  const dateOk = offer ? programDateOk : startMode === 'now' || isStartDateAllowed(startDate);
+  const chosenStart = offer ? (startDate !== '' && startDate !== earliest ? startDate : null) : startMode === 'date' ? startDate : null;
+  const dateError = !dateOk && startDate !== '' ? (offer ? `Chọn ngày giao từ ${formatVnDate(earliest)} tới ${MAX_START_DAYS_AHEAD} ngày tới.` : `Ngày bắt đầu phải từ ngày mai tới ${MAX_START_DAYS_AHEAD} ngày tới.`) : undefined;
+  const slotMissing = isFlower && slot === null;
 
   // Lời lỗi ở state riêng: `create.isError` chỉ bật sau khi `onError` (tải lại, tới 4 giây) xong, mà lời báo phải hiện ngay.
   const [createError, setCreateError] = useState<{ value: unknown } | null>(null);
@@ -132,10 +152,11 @@ export function SubscribeSheet({
       createSubscription(coreHttp, {
         variationId,
         quantity,
-        intervalWeeks: weeks,
+        intervalWeeks: sendWeeks,
         addressId: addressId!,
         paymentMethod: payment,
-        ...(startMode === 'date' ? { startDate } : {}),
+        ...(chosenStart ? { startDate: chosenStart } : {}),
+        ...(isFlower && slot ? { deliverySlot: slot, ...(card.trim() ? { cardMessage: card.trim() } : {}) } : {}),
       }),
     onMutate: () => setCreateError(null),
     onSuccess: (sub) => {
@@ -155,9 +176,9 @@ export function SubscribeSheet({
       onNotice(
         first
           ? `Đã tạo lịch định kỳ và đơn đầu ${first.code} 🌿`
-          : startMode === 'now'
+          : chosenStart === null
             ? 'Bạn đã có lịch định kỳ này rồi, xem ở mục Định kỳ trong Đơn hàng 🌿'
-            : `Đã tạo lịch định kỳ, đơn đầu giao từ ${formatVnDate(startDate)} 🌿`,
+            : `Đã tạo lịch định kỳ, đơn đầu giao từ ${formatVnDate(chosenStart)} 🌿`,
       );
     },
     // Máy khác vừa tạo gói trùng (409), địa chỉ không còn (400/404), Ví vừa hết tiền (400): gói, địa chỉ và số dư Ví trên sheet đang cũ, bấm lại chỉ nhận đúng lỗi đó.
@@ -214,11 +235,11 @@ export function SubscribeSheet({
             <button
               type="button"
               className={`${ui.btnPrimary} w-full`}
-              disabled={!addressId || !dateOk || (payment === 'WALLET' && walletBlocked !== null)}
+              disabled={!addressId || !dateOk || slotMissing || (payment === 'WALLET' && walletBlocked !== null)}
               aria-busy={busy || undefined}
               aria-disabled={busy || undefined}
               onClick={() => {
-                if (busy || !addressId || !dateOk) return;
+                if (busy || !addressId || !dateOk || slotMissing) return;
                 create.mutate();
               }}
             >
@@ -230,51 +251,95 @@ export function SubscribeSheet({
     >
       <SectionLabel>Chu kỳ giao</SectionLabel>
       <div role="group" aria-label="Chu kỳ giao" className="flex flex-wrap gap-2 py-1">
-        {INTERVALS.map((w) => (
-          <Chip key={w} selected={weeks === w} disabled={busy} onPress={() => setWeeks(w)}>
-            {w} tuần
+        {(offer ? offer.weeks : INTERVALS).map((w) => (
+          <Chip key={w} selected={sendWeeks === w} disabled={busy} onPress={() => setWeeks(w)}>
+            {offer ? subscriptionIntervalLabel(w) : `${w} tuần`}
           </Chip>
         ))}
       </div>
 
-      <SectionLabel>Đơn đầu tiên</SectionLabel>
-      <div role="group" aria-label="Đơn đầu tiên" className="flex gap-2 py-1">
-        <Chip selected={startMode === 'now'} disabled={busy} onPress={() => setStartMode('now')}>
-          Giao ngay
-        </Chip>
-        <Chip
-          selected={startMode === 'date'}
-          disabled={busy}
-          onPress={() => {
-            setStartMode('date');
-            if (!startDate) setStartDate(range.min);
-          }}
-        >
-          Chọn ngày
-        </Chip>
-      </div>
-      {startMode === 'now' ? (
-        <p className="mt-1 text-xs text-stone-600">Tubu tạo đơn đầu ngay khi bạn xác nhận.</p>
-      ) : (
-        <div className="mt-2">
-          <Field label="Ngày bắt đầu giao" error={dateError}>
+      {offer ? (
+        <div className="mt-4">
+          <Field label="Giao lần đầu" error={dateError}>
             <input
               type="date"
-              value={startDate}
-              min={range.min}
+              value={startDate || earliest}
+              min={earliest}
               max={range.max}
               disabled={busy}
               onChange={(e) => setStartDate(e.target.value)}
               className={dateError ? ui.fieldError : ui.field}
             />
           </Field>
-          {!dateError && <p className="mt-1 text-xs tabular-nums text-stone-600">Chọn một ngày trong vòng {MAX_START_DAYS_AHEAD} ngày tới.</p>}
+          {!dateError && <p className="mt-1 text-xs tabular-nums text-[color:var(--color-text-secondary)]">Sớm nhất {formatVnDate(earliest)}, chọn trong {MAX_START_DAYS_AHEAD} ngày tới.</p>}
         </div>
+      ) : (
+        <>
+          <SectionLabel>Đơn đầu tiên</SectionLabel>
+          <div role="group" aria-label="Đơn đầu tiên" className="flex gap-2 py-1">
+            <Chip selected={startMode === 'now'} disabled={busy} onPress={() => setStartMode('now')}>
+              Giao ngay
+            </Chip>
+            <Chip
+              selected={startMode === 'date'}
+              disabled={busy}
+              onPress={() => {
+                setStartMode('date');
+                if (!startDate) setStartDate(range.min);
+              }}
+            >
+              Chọn ngày
+            </Chip>
+          </div>
+          {startMode === 'now' ? (
+            <p className="mt-1 text-xs text-stone-600">Tubu tạo đơn đầu ngay khi bạn xác nhận.</p>
+          ) : (
+            <div className="mt-2">
+              <Field label="Ngày bắt đầu giao" error={dateError}>
+                <input
+                  type="date"
+                  value={startDate}
+                  min={range.min}
+                  max={range.max}
+                  disabled={busy}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className={dateError ? ui.fieldError : ui.field}
+                />
+              </Field>
+              {!dateError && <p className="mt-1 text-xs tabular-nums text-stone-600">Chọn một ngày trong vòng {MAX_START_DAYS_AHEAD} ngày tới.</p>}
+            </div>
+          )}
+        </>
+      )}
+
+      {isFlower && (
+        <>
+          <SectionLabel>Khung giờ giao</SectionLabel>
+          <div role="group" aria-label="Khung giờ giao" className="flex flex-wrap gap-2 py-1">
+            {FLOWER_DELIVERY_SLOTS.map((s) => (
+              <Chip key={s} selected={slot === s} disabled={busy} onPress={() => setSlot(s)}>
+                {s.replace('-', '–')}
+              </Chip>
+            ))}
+          </div>
+          <div className="mt-3">
+            <Field label="Lời chúc trên thiệp (không bắt buộc)">
+              <input
+                type="text"
+                value={card}
+                maxLength={CARD_MESSAGE_MAX}
+                disabled={busy}
+                onChange={(e) => setCard(e.target.value)}
+                className={ui.field}
+              />
+            </Field>
+          </div>
+        </>
       )}
 
       <SectionLabel>Thanh toán mỗi kỳ</SectionLabel>
       <div ref={payGroup.ref} onKeyDown={payGroup.onKeyDown} role="radiogroup" aria-label="Thanh toán mỗi kỳ">
-        {SUBSCRIPTION_PAYMENT_METHODS.map((m) => (
+        {payMethods.map((m) => (
           <RadioRow
             key={m}
             checked={payment === m}
@@ -287,6 +352,7 @@ export function SubscribeSheet({
       </div>
 
       <SectionLabel>Giao tới</SectionLabel>
+      {isFlower && <p className="text-xs text-[color:var(--color-text-secondary)]">Hoa giao cho người nhận ở địa chỉ này.</p>}
       {addrFailed || addrWaiting ? (
         <div role="alert" className="flex flex-wrap items-center gap-2 py-1">
           <p className={`min-w-0 flex-1 ${ui.error}`}>{addrFailed ? loadErrorText(addrQ.error) : addrRetrying}</p>

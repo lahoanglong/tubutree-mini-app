@@ -13,11 +13,14 @@ const mount = (ui: Parameters<typeof render>[0]) => {
 afterEach(() => {
   mounted.forEach((m) => m.unmount());
   mounted = [];
+  mrrReply = { status: 404, body: { message: 'Không tìm thấy' } };
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 type Reply = { status?: number; body: unknown };
+// Dải MRR của tab Gói định kỳ gọi thêm một đường riêng: ra ngoài `calls` để các ca danh sách đếm đúng lệnh, mặc định lỗi (dải ẩn).
+let mrrReply: Reply = { status: 404, body: { message: 'Không tìm thấy' } };
 function stub(handler: (url: string, init?: RequestInit) => Reply) {
   const calls: { url: string; init?: RequestInit }[] = [];
   vi.stubGlobal(
@@ -25,6 +28,9 @@ function stub(handler: (url: string, init?: RequestInit) => Reply) {
     vi.fn(async (url: string, init?: RequestInit) => {
       if (url.includes('/admin/reports/review-funnel')) {
         return new Response(JSON.stringify({ enabled: false }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url.includes('/admin/subscriptions/mrr')) {
+        return new Response(JSON.stringify(mrrReply.body), { status: mrrReply.status ?? 200, headers: { 'Content-Type': 'application/json' } });
       }
       calls.push({ url, init });
       const r = handler(url, init);
@@ -706,5 +712,83 @@ describe('Tiêu đề tab (D7-27)', () => {
     const { container } = mount(<SubscriptionsTab />);
     await flush();
     expect(Array.from(container.querySelectorAll('h2')).map((h) => h.textContent)).toEqual(['Gói định kỳ']);
+  });
+});
+
+describe('SubscriptionsTab: dải MRR', () => {
+  const REPORT = {
+    generatedAt: '2026-12-18T03:00:00.000Z',
+    totalMrr: 5_250_000,
+    totalActive: 41,
+    rows: [
+      { group: 'refill', active: 30, paused: 2, mrr: 3_600_000, new30d: 4, cancelled30d: 1 },
+      { group: 'food', active: 8, paused: 0, mrr: 1_100_000, new30d: 3, cancelled30d: 0 },
+      { group: 'flower', active: 3, paused: 1, mrr: 550_000, new30d: 2, cancelled30d: 1 },
+    ],
+  };
+  const strip = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-testid="subscriptions-mrr"]');
+  const tile = (c: HTMLElement, group: string) => c.querySelector<HTMLElement>(`[data-group="${group}"]`)?.textContent ?? '';
+
+  it('một dải ở đầu tab, trước ghi chú và bộ lọc: "MRR tổng · n gói đang chạy" và ba ô Refill / Thực phẩm / Hoa', async () => {
+    mrrReply = { body: REPORT };
+    stub(() => ({ body: page([SUB]) }));
+    const { container } = mount(<SubscriptionsTab />);
+    await flush();
+    const s = strip(container)!;
+    expect(s.firstElementChild!.textContent).toBe('MRR 5.250.000đ · 41 gói đang chạy');
+    expect(Array.from(s.querySelectorAll('li')).map((li) => li.getAttribute('data-group'))).toEqual(['refill', 'food', 'flower']);
+    expect(tile(container, 'refill')).toBe('Refill3.600.000đ30 đang chạyMới 4 · Huỷ 1');
+    expect(tile(container, 'food')).toBe('Thực phẩm1.100.000đ8 đang chạyMới 3 · Huỷ 0');
+    expect(tile(container, 'flower')).toBe('Hoa550.000đ3 đang chạyMới 2 · Huỷ 1');
+    expect(container.querySelector('h2')!.nextElementSibling).toBe(s);
+    expect(s.querySelector('button')).toBeNull();
+  });
+
+  it('thiếu một nhóm trong báo cáo: ô đó hiện 0, vẫn đủ ba ô', async () => {
+    mrrReply = { body: { ...REPORT, rows: [REPORT.rows[0]] } };
+    stub(() => ({ body: page([SUB]) }));
+    const { container } = mount(<SubscriptionsTab />);
+    await flush();
+    expect(tile(container, 'flower')).toBe('Hoa0đ0 đang chạyMới 0 · Huỷ 0');
+    expect(container.querySelectorAll('[data-group]')).toHaveLength(3);
+  });
+
+  it('tải MRR lỗi: ẩn dải, không có cảnh báo, danh sách vẫn hiện', async () => {
+    mrrReply = { status: 500, body: { message: 'Lỗi máy chủ' } };
+    stub(() => ({ body: page([SUB]) }));
+    const { container } = mount(<SubscriptionsTab />);
+    await flush();
+    expect(strip(container)).toBeNull();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(container.textContent).toContain('Nguyễn An · 0900000001');
+  });
+
+  it('máy chủ trả sai dạng (API cũ): ẩn dải', async () => {
+    mrrReply = { body: { rows: 'x' } };
+    stub(() => ({ body: page([SUB]) }));
+    const { container } = mount(<SubscriptionsTab />);
+    await flush();
+    expect(strip(container)).toBeNull();
+  });
+
+  it('danh sách lỗi thì dải vẫn hiện, và ngược lại không chặn nhau', async () => {
+    mrrReply = { body: REPORT };
+    stub(() => ({ status: 500, body: { message: 'Lỗi máy chủ' } }));
+    const { container } = mount(<SubscriptionsTab />);
+    await flush();
+    expect(strip(container)).not.toBeNull();
+    expect(container.querySelector('[role="alert"]')!.textContent).toContain('Lỗi máy chủ');
+  });
+
+  it('gọi đúng đường /admin/subscriptions/mrr một lần, đổi bộ lọc không gọi lại', async () => {
+    mrrReply = { body: REPORT };
+    stub(() => ({ body: page([SUB]) }));
+    const fetchSpy = globalThis.fetch as unknown as ReturnType<typeof vi.fn>;
+    const { container } = mount(<SubscriptionsTab />);
+    await flush();
+    click(byText(container, 'button[role="tab"]', 'Tạm dừng'));
+    await flush();
+    const mrrCalls = fetchSpy.mock.calls.filter((c) => String(c[0]).includes('/admin/subscriptions/mrr'));
+    expect(mrrCalls).toHaveLength(1);
   });
 });

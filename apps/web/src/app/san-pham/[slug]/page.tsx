@@ -221,6 +221,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         initialConfig={publicConfig}
         refill={shownRefill}
         retailOnly={retailOnly}
+        subscribeProgram={unavailableText ? null : (product.subscribeProgram ?? null)}
         refillAsChip={refillAsChip}
         refillExtra={shownRefill ? <PdpRefillLandingLink entry={refillEntryLink()} /> : null}
       />
