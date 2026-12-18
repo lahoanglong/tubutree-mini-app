@@ -52,6 +52,7 @@ export const viSubscriptions = {
   createdExisting: 'Bạn đã có lịch này rồi, xem ở tab Định kỳ trong Đơn hàng 🌿',
   createdAwaitTransfer: (code: string) => `Đã tạo đơn đầu ${code}, bạn chuyển khoản để Tubu giao nhé`,
   edit: 'Sửa',
+  reschedule: 'Đổi ngày',
   editTitle: 'Sửa gói định kỳ',
   quantityLabel: 'Số lượng mỗi kỳ',
   intervalNextRun: (date: string) => `Lần giao kế tiếp: ${date}`,
@@ -60,4 +61,14 @@ export const viSubscriptions = {
   saved: 'Đã cập nhật gói định kỳ',
   payLine: (method: string) => `Thanh toán: ${method}`,
   addressLine: (text: string) => `Giao tới: ${text}`,
+  partner: {
+    startLabel: 'Giao lần đầu',
+    startNow: 'Sớm nhất',
+    startNowHint: 'Giao sớm nhất có thể, thường là ngày mai.',
+    startDateLabel: 'Ngày giao',
+    startDateInvalid: (max: number) => `Ngày giao phải từ ngày mai tới ${max} ngày tới.`,
+    slotLabel: 'Khung giờ giao',
+    cardLabel: 'Lời chúc in thiệp (không bắt buộc)',
+    deliverOn: (day: string, slot?: string | null) => (slot ? `Giao ${day} · ${slot}` : `Giao ${day}`),
+  },
 } as const;

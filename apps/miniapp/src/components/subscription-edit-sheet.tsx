@@ -1,5 +1,10 @@
 import { useState } from 'react';
-import { RESCHEDULE_MAX_DAYS_AHEAD, type SubscriptionPatch } from '@tubutree/app-core/api/subscriptions';
+import {
+  programOfferFor,
+  RESCHEDULE_MAX_DAYS_AHEAD,
+  subscriptionDeliveryDate,
+  type SubscriptionPatch,
+} from '@tubutree/app-core/api/subscriptions';
 import { dayKeyText, isRescheduleDateAllowed, rescheduleOptions, rescheduleRange, selfServeCopy } from '@tubutree/app-core/subscription-self-serve';
 import { useSnackbar } from 'zmp-ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -18,6 +23,7 @@ import { joinVariationLine, variationLabel } from '../utils/variation-label';
 import { vi } from '../i18n/vi';
 import { viSubscriptions } from '../i18n/vi-subscriptions';
 import { useSyncedDraft } from '../hooks/use-synced-draft';
+import { usePublicConfig } from '../hooks/use-public-config';
 import { useLockedMutation } from './game/use-locked-mutation';
 import { BottomSheet } from './ui/bottom-sheet';
 import { Button } from './ui/button';
@@ -27,21 +33,43 @@ import { LineItemSkeleton } from './ui/skeleton';
 import { Text } from './ui/text';
 import {
   AddressPicker,
+  FlowerExtras,
   formatVnDate,
   IntervalPicker,
   nextRunAfterIntervalChange,
+  PARTNER_PAYMENT_METHODS,
   PaymentMethodPicker,
   SectionLabel,
+  shiftDay,
   vnDateOf,
 } from './subscription-options';
 
 /** Trần ở client chỉ để nút + không chạy vô hạn; còn hàng hay không do API kiểm khi sinh đơn kỳ. */
 const MAX_QTY = 99;
 
-/** Chỉ gửi trường đã đổi: PATCH trống không làm gì, và đổi địa chỉ là bước API kiểm trùng gói. Ngày giao kỳ tới chỉ gửi khi nằm trong khoảng API nhận. */
+/** Ngày GIAO được dời của gói đối tác: từ ngày kia tới hết `RESCHEDULE_MAX_DAYS_AHEAD` ngày. */
+function deliveryRange(now: Date = new Date()): { min: string; max: string } {
+  const r = rescheduleRange(now);
+  return { min: shiftDay(r.min, 1), max: r.max };
+}
+
+/**
+ * Chỉ gửi trường đã đổi: PATCH trống không làm gì, và đổi địa chỉ là bước API kiểm trùng gói. Ngày giao kỳ tới chỉ gửi khi nằm trong khoảng API nhận.
+ * Hàng Tubu dời bằng `nextRunDate`; gói đối tác dời bằng `nextDeliveryDate` (máy chủ tự lùi một ngày ra ngày lên đơn, không nhận `nextRunDate`).
+ */
 export function subscriptionPatch(
-  sub: Pick<SubscriptionDTO, 'quantity' | 'addressId' | 'paymentMethod' | 'intervalWeeks'> & { nextRunAt?: string },
-  next: { quantity: number; addressId: string | undefined; paymentMethod: SubscriptionPaymentMethod; intervalWeeks: number; nextRunDate?: string | null },
+  sub: Pick<SubscriptionDTO, 'quantity' | 'addressId' | 'paymentMethod' | 'intervalWeeks' | 'deliverySlot' | 'cardMessage'> & { nextRunAt?: string },
+  next: {
+    quantity: number;
+    addressId: string | undefined;
+    paymentMethod: SubscriptionPaymentMethod;
+    intervalWeeks: number;
+    nextRunDate?: string | null;
+    nextDeliveryDate?: string | null;
+    /** Chỉ gói Hoa; lời chúc rỗng = bỏ lời chúc. */
+    deliverySlot?: string;
+    cardMessage?: string;
+  },
   now: Date = new Date(),
 ) {
   const patch: SubscriptionPatch = {};
@@ -49,30 +77,42 @@ export function subscriptionPatch(
   if (next.addressId && next.addressId !== sub.addressId) patch.addressId = next.addressId;
   if (next.paymentMethod !== (sub.paymentMethod ?? 'COD')) patch.paymentMethod = next.paymentMethod;
   if (next.intervalWeeks !== sub.intervalWeeks) patch.intervalWeeks = next.intervalWeeks;
+  if (next.deliverySlot && next.deliverySlot !== (sub.deliverySlot ?? '')) patch.deliverySlot = next.deliverySlot;
+  if (next.cardMessage !== undefined && next.cardMessage.trim() !== (sub.cardMessage ?? '')) patch.cardMessage = next.cardMessage.trim() || null;
+  const delivery = next.nextDeliveryDate;
+  const range = deliveryRange(now);
   if (next.nextRunDate && isRescheduleDateAllowed(next.nextRunDate, now)) {
     patch.nextRunDate = next.nextRunDate;
+    patch.expectedNextRunAt = sub.nextRunAt;
+  } else if (delivery && /^\d{4}-\d{2}-\d{2}$/.test(delivery) && delivery >= range.min && delivery <= range.max) {
+    patch.nextDeliveryDate = delivery;
     patch.expectedNextRunAt = sub.nextRunAt;
   }
   return patch;
 }
 
-type EditForm = { quantity: number; weeks: number; addressId: string; payment: SubscriptionPaymentMethod };
-const EDIT_EMPTY: EditForm = { quantity: 1, weeks: 1, addressId: '', payment: 'COD' };
+type EditForm = { quantity: number; weeks: number; addressId: string; payment: SubscriptionPaymentMethod; slot: string; card: string };
+const EDIT_EMPTY: EditForm = { quantity: 1, weeks: 1, addressId: '', payment: 'COD', slot: '', card: '' };
 const toEditForm = (sub: SubscriptionDTO): EditForm => ({
   quantity: sub.quantity,
   weeks: sub.intervalWeeks,
   addressId: sub.addressId ?? '',
   payment: sub.paymentMethod ?? 'COD',
+  slot: sub.deliverySlot ?? '',
+  card: sub.cardMessage ?? '',
 });
 
-/** Sửa số lượng / chu kỳ / địa chỉ / cách trả của gói đang chạy hoặc tạm dừng (C-015). Mount khi mở để state lấy từ gói đang chọn. */
-export function SubscriptionEditSheet({ sub, onClose }: { sub: SubscriptionDTO; onClose: () => void }) {
+/** Sửa số lượng / chu kỳ / địa chỉ / cách trả của gói đang chạy hoặc tạm dừng (C-015). Mount khi mở để state lấy từ gói đang chọn. `startPicking`: mở sẵn ô chọn ngày (nút "Đổi ngày" trên thẻ). */
+export function SubscriptionEditSheet({ sub, onClose, startPicking = false }: { sub: SubscriptionDTO; onClose: () => void; startPicking?: boolean }) {
   const t = viSubscriptions;
   const { openSnackbar } = useSnackbar();
   const qc = useQueryClient();
   // `sub` là gói SỐNG của cha (danh sách `subscriptions`): danh sách tải lại lúc sheet còn mở thì lựa chọn chưa chạm đổi theo, lựa chọn khách đã đổi giữ nguyên.
   const draft = useSyncedDraft(EDIT_EMPTY, toEditForm(sub), true);
-  const { quantity, weeks, addressId, payment } = draft.values;
+  const { quantity, weeks, addressId, payment, slot, card } = draft.values;
+  const program = sub.program ?? null;
+  const cfg = usePublicConfig();
+  const partnerWeeks = program ? (programOfferFor(cfg.subscribePrograms, program)?.weeks ?? [1, 2, 4]) : undefined;
   const addrQ = useQuery({ queryKey: ['addresses'], queryFn: getAddresses });
   const walletQ = useQuery({ queryKey: ['wallet'], queryFn: getWallet });
   // Truy vấn lỗi mà chưa có dữ liệu bị react-query đặt về pending lúc tải lại và xoá lỗi; giữ vùng lỗi + nút Thử lại đứng yên
@@ -82,19 +122,29 @@ export function SubscriptionEditSheet({ sub, onClose }: { sub: SubscriptionDTO; 
   const addrWaiting = addrRetrying !== null && addrQ.isPending;
   // Ngày giao kỳ tới khách chọn ('yyyy-mm-dd' giờ VN), null = giữ lịch. `picking`: đang mở ô chọn ngày.
   const [runDate, setRunDate] = useState<string | null>(null);
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState(startPicking);
   // "Lần kế" lúc mở sheet: +7/+14 và ngày gửi kèm (`expectedNextRunAt`) tính từ đây, không theo `sub` sống. Danh sách tải lại nền qua 03:00
   // (cron vừa ra đơn kỳ đó) mà lấy ngày mới thì máy chủ nhận ngày khách chọn theo lịch cũ thành ngày giao kỳ SAU, thêm một đơn. Lịch đã đổi thì
   // máy chủ trả 409 không mã và sheet đóng sau khi danh sách mới về (isTargetGoneError bên dưới).
   const [shownRunAt] = useState(sub.nextRunAt);
   const shownSub = { ...sub, nextRunAt: shownRunAt };
 
-  const patch = subscriptionPatch(shownSub, { quantity, addressId, paymentMethod: payment, intervalWeeks: weeks, nextRunDate: runDate });
-  const nextRun = nextRunAfterIntervalChange(shownSub, weeks);
+  const patch = subscriptionPatch(shownSub, {
+    quantity,
+    addressId,
+    paymentMethod: payment,
+    intervalWeeks: weeks,
+    ...(program ? { nextDeliveryDate: runDate } : { nextRunDate: runDate }),
+    ...(program === 'flower' ? { deliverySlot: slot, cardMessage: card } : {}),
+  });
+  // Gói đối tác: khách đọc và chọn NGÀY GIAO (máy chủ tự suy ngày lên đơn), nên không tự tính ngày giao mới khi đổi nhịp.
+  const nextRun = program ? null : nextRunAfterIntervalChange(shownSub, weeks);
+  const [shownDelivery] = useState(() => subscriptionDeliveryDate(sub));
   const dirty = Object.keys(patch).length > 0;
   // +7/+14 ngày tính từ ngày giao kỳ tới đang thấy (kể cả ngày mới do đổi chu kỳ); ngày chọn thắng ngày do đổi chu kỳ ở máy chủ.
-  const steps = rescheduleOptions(nextRun ? nextRun.toISOString() : shownRunAt);
-  const range = rescheduleRange();
+  const steps = rescheduleOptions(program ? `${shownDelivery}T00:00:00+07:00` : nextRun ? nextRun.toISOString() : shownRunAt);
+  const range = program ? deliveryRange() : rescheduleRange();
+  const picked = patch.nextDeliveryDate ?? patch.nextRunDate;
 
   const save = useLockedMutation({
     mutationFn: () => updateSubscription(sub.id, patch),
@@ -150,6 +200,7 @@ export function SubscriptionEditSheet({ sub, onClose }: { sub: SubscriptionDTO; 
 
       <SectionLabel>{t.intervalLabel}</SectionLabel>
       <IntervalPicker
+        partnerWeeks={partnerWeeks}
         value={weeks}
         onChange={(w) => {
           draft.set('weeks', w);
@@ -158,12 +209,12 @@ export function SubscriptionEditSheet({ sub, onClose }: { sub: SubscriptionDTO; 
         }}
         disabled={save.isPending}
       />
-      {nextRun && !patch.nextRunDate && (
+      {nextRun && !picked && (
         <Text variant="caption" tone="tertiary" as="div" numeric>
           {t.intervalNextRun(formatVnDate(vnDateOf(nextRun)))}
         </Text>
       )}
-      {sub.status === 'PAUSED' && weeks !== sub.intervalWeeks && (
+      {sub.status === 'PAUSED' && !program && weeks !== sub.intervalWeeks && (
         <Text variant="caption" tone="tertiary" as="div">
           {t.intervalPausedHint}
         </Text>
@@ -211,16 +262,26 @@ export function SubscriptionEditSheet({ sub, onClose }: { sub: SubscriptionDTO; 
             />
           )}
           {/* Ô ngày giới hạn min/max; ngày ngoài khoảng không vào PATCH nên câu gợi ý ở lại tới khi chọn được ngày hợp lệ. */}
-          {(patch.nextRunDate || picking) && (
+          {(picked || picking) && (
             <Text variant="caption" tone="tertiary" as="div" numeric>
-              {patch.nextRunDate ? selfServeCopy('rescheduleNext', { date: dayKeyText(patch.nextRunDate) }) : selfServeCopy('rescheduleHint', { max: RESCHEDULE_MAX_DAYS_AHEAD })}
+              {picked ? selfServeCopy('rescheduleNext', { date: dayKeyText(picked) }) : selfServeCopy('rescheduleHint', { max: RESCHEDULE_MAX_DAYS_AHEAD })}
             </Text>
           )}
         </>
       )}
 
+      {program === 'flower' && (
+        <FlowerExtras slot={slot} card={card} onSlot={(v) => draft.set('slot', v)} onCard={(v) => draft.set('card', v)} disabled={save.isPending} />
+      )}
+
       <SectionLabel>{t.paymentLabel}</SectionLabel>
-      <PaymentMethodPicker value={payment} onChange={(p) => draft.set('payment', p)} walletBalance={walletQ.data?.walletBalance} disabled={save.isPending} />
+      <PaymentMethodPicker
+        value={payment}
+        onChange={(p) => draft.set('payment', p)}
+        walletBalance={walletQ.data?.walletBalance}
+        disabled={save.isPending}
+        methods={program ? PARTNER_PAYMENT_METHODS : undefined}
+      />
 
       <SectionLabel>{t.addressLabel}</SectionLabel>
       {addrFailed || addrWaiting ? (
