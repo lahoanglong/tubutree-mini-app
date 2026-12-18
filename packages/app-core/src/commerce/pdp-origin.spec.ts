@@ -108,46 +108,37 @@ describe('descriptionGuide', () => {
 });
 
 describe('pdpOriginView', () => {
-  it('đủ dữ liệu: tiêu đề Nguồn gốc & cách dùng, gợi ý tỉnh, bốn dòng theo thứ tự, lối bản đồ khi đầu trang chưa có chip', () => {
+  it('đủ dữ liệu: ba dòng Đến từ, Cách dùng, Bảo quản theo thứ tự, lối bản đồ khi đầu trang chưa có chip', () => {
     const v = pdpOriginView(
       { brand: SHELL, name: 'Nước giặt Fuwa3e 2L', description: 'Cách dùng: 1 nắp cho 4kg đồ.\nBảo quản: nơi khô ráo.' },
       { originChip: false },
     );
     expect(v).toEqual({
-      title: 'Nguồn gốc & cách dùng',
-      hint: 'Thanh Hóa',
       rows: [
         { key: 'origin', label: 'Đến từ', lines: ['Fuwa3e · Thanh Hóa'] },
         { key: 'usage', label: 'Cách dùng', lines: ['1 nắp cho 4kg đồ.'] },
         { key: 'storage', label: 'Bảo quản', lines: ['Nơi khô ráo.'] },
-        { key: 'lot', label: 'Hạn dùng, số lô', lines: ['In trên bao bì sản phẩm'] },
       ],
       map: { id: 'fuwa3e', spoken: 'Xem Fuwa3e ở Thanh Hóa trên bản đồ' },
     });
   });
 
-  it('chip xuất xứ đầu trang đã trỏ bản đồ: không thêm lối thứ hai; nhãn mượn nhà máy ghi "Nhà máy"; tiêu đề chỉ nói phần khối có', () => {
+  it('chip xuất xứ đầu trang đã trỏ bản đồ: không thêm lối thứ hai; nhãn mượn nhà máy ghi "Nhà máy"; chỉ có dòng Đến từ khi mô tả không viết gì thêm', () => {
     const v = pdpOriginView({ brand: 'Pineboo', name: 'Bọt tắm Pineboo', description: '' }, { originChip: true })!;
     expect(v.map).toBeNull();
-    expect(v.title).toBe('Nguồn gốc & hạn dùng');
-    expect(v.rows).toEqual([
-      { key: 'origin', label: 'Đến từ', lines: ['Nhà máy Fuwa3e · Thanh Hóa'] },
-      { key: 'lot', label: 'Hạn dùng, số lô', lines: ['In trên bao bì sản phẩm'] },
-    ]);
+    expect(v.rows).toEqual([{ key: 'origin', label: 'Đến từ', lines: ['Nhà máy Fuwa3e · Thanh Hóa'] }]);
     const stored = pdpOriginView({ brand: 'Pineboo', name: 'Bọt tắm Pineboo', description: 'Bảo quản nơi khô ráo.' }, { originChip: true })!;
-    expect(stored.title).toBe('Nguồn gốc & bảo quản');
+    expect(stored.rows.map((r) => r.key)).toEqual(['origin', 'storage']);
   });
 
-  it('không rõ xuất xứ: tiêu đề theo phần có, không gợi ý tỉnh, không lối bản đồ', () => {
+  it('không rõ xuất xứ: chỉ có dòng mô tả đã viết, không lối bản đồ', () => {
     const usage = pdpOriginView({ brand: SHELL, name: 'Túi vải', description: 'HDSD: giặt tay.' }, { originChip: false })!;
-    expect(usage.title).toBe('Cách dùng & hạn dùng');
-    expect(usage.hint).toBeNull();
+    expect(usage.rows.map((r) => r.key)).toEqual(['usage']);
     expect(usage.map).toBeNull();
     const storage = pdpOriginView({ brand: SHELL, name: 'Túi vải', description: 'Bảo quản nơi khô ráo' }, { originChip: false })!;
-    expect(storage.title).toBe('Bảo quản & hạn dùng');
-    expect(storage.rows.map((r) => r.key)).toEqual(['storage', 'lot']);
+    expect(storage.rows.map((r) => r.key)).toEqual(['storage']);
     const both = pdpOriginView({ brand: SHELL, name: 'Túi vải', description: 'HDSD: giặt tay.\nBảo quản nơi khô ráo' }, { originChip: false })!;
-    expect(both.title).toBe('Cách dùng & bảo quản');
+    expect(both.rows.map((r) => r.key)).toEqual(['usage', 'storage']);
   });
 
   it('không xuất xứ, không cách dùng, không bảo quản: không có khối', () => {
@@ -157,7 +148,7 @@ describe('pdpOriginView', () => {
 });
 
 describe('PDP_ORIGIN_COPY', () => {
-  // Giá trị dài nhất của bảng nhãn: tiêu đề, gợi ý tỉnh và câu đọc vẫn trong ngân sách.
+  // Giá trị dài nhất của bảng nhãn: dòng Đến từ và câu đọc vẫn trong ngân sách.
   const longestProvince = BRAND_ORIGINS.map((o) => o.province).sort((a, b) => b.length - a.length)[0]!;
   const longestBrand = BRAND_ORIGINS.map((o) => o.brand).sort((a, b) => b.length - a.length)[0]!;
   it('không thuật ngữ cấm, không tuyên bố, không vượt ngân sách', () => {

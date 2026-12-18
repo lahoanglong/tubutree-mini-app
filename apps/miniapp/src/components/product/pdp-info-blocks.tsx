@@ -1,6 +1,5 @@
 import { Fragment, useId, useMemo, useState, type CSSProperties } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { DESCRIPTION_SECTION_KEYS, DESCRIPTION_SECTION_TITLES, parseDescriptionSections } from '@tubutree/shared-types';
 import { pdpDescriptionFolds, pdpSpecsCopy } from '@tubutree/app-core/commerce/pdp-quick-specs';
 import { parseRichText, type RichBlock, type RichInline } from '@tubutree/app-core/rich-text';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -58,6 +57,10 @@ export function PdpIngredients({ items }: { items: readonly PdpIngredient[] }) {
   );
 }
 
+// Mô tả 5 mục (`composeDescriptionSections` ở shared-types): đề mục `## …`, mỗi cặp Hỏi đáp là một đoạn "Hỏi: …" xuống dòng "Đáp: …".
+const SECTIONED = /^##\s/m;
+const FAQ_PAIR = /^Hỏi\s*:\s*([^\n]+)\nĐáp\s*:\s*([\s\S]+)$/i;
+
 function Inlines({ items }: { items: readonly RichInline[] }) {
   return (
     <>
@@ -94,9 +97,19 @@ function RichTextView({ blocks }: { blocks: readonly RichBlock[] }) {
             </h3>
           );
         }
+        // Cặp "Hỏi: …/Đáp: …" của mô tả 5 mục: câu hỏi đậm, câu đáp màu phụ, bỏ chữ "Hỏi:"/"Đáp:" như mục Hỏi đáp của web (`pdp-sections.tsx`).
+        const qa = b.inlines.length === 1 ? FAQ_PAIR.exec(b.inlines[0]!.text) : null;
         return (
           <p key={i} style={{ margin }}>
-            <Inlines items={b.inlines} />
+            {qa ? (
+              <>
+                <strong style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>{qa[1]}</strong>
+                {'\n'}
+                {qa[2]}
+              </>
+            ) : (
+              <Inlines items={b.inlines} />
+            )}
           </p>
         );
       })}
@@ -106,50 +119,29 @@ function RichTextView({ blocks }: { blocks: readonly RichBlock[] }) {
 
 /**
  * "Mô tả chi tiết" của khối Chi tiết sản phẩm, MỞ SẴN: chuỗi từ Pancake/WordPress có thể là HTML; đọc qua `parseRichText` rồi vẽ như chữ nên không bao giờ hiện
- * thẻ dạng chữ. Mô tả chuẩn 5 mục (`parseDescriptionSections`) vẽ thành 5 tiểu mục có tiêu đề. Mô tả dài (`pdpDescriptionFolds`) gập bớt ở chừng 6–7 dòng kèm nút
+ * thẻ dạng chữ. Mô tả chuẩn 5 mục vẽ cũng qua `parseRichText`: dòng `## <mục>` thành tiêu đề, cặp Hỏi/Đáp thành câu hỏi đậm và câu đáp, nhìn như 5 tiểu mục
+ * của web mà gói Mini không phải mang bộ đọc 5 mục (`parseDescriptionSections`). Mô tả dài (`pdpDescriptionFolds`) gập bớt ở chừng 6–7 dòng kèm nút
  * Xem thêm/Thu gọn; chữ đang gập vẫn ở trong cây. Cùng số đo với bản web (`pdp-sections.tsx`).
  */
 export function PdpDescription({ text, lead }: { text: string | null | undefined; lead?: string | null }) {
   const titleId = useId();
   const bodyId = useId();
   const [open, setOpen] = useState(false);
-  const sections = useMemo(() => parseDescriptionSections(text), [text]);
   // `lead`: mô tả ngắn nhiều ý (`pdpDescriptionLead`), đoạn đầu để phần Điểm nổi bật cắt bớt vẫn đọc được đủ. Mô tả 5 mục đã có Điểm nổi bật riêng.
-  const blocks = useMemo<RichBlock[]>(() => [...(lead ? [{ kind: 'p' as const, inlines: [{ text: lead }] }] : []), ...parseRichText(text)], [lead, text]);
-  const items = sections ? DESCRIPTION_SECTION_KEYS.filter((k) => (k === 'faq' ? sections.faq.length > 0 : sections[k].length > 0)) : [];
-  if (sections ? items.length === 0 : blocks.length === 0) return null;
-  const folds = pdpDescriptionFolds(sections ? [text ?? ''] : [lead ?? '', text ?? '']);
+  const sectioned = SECTIONED.test(text ?? '');
+  const head = sectioned ? null : lead;
+  const blocks = useMemo<RichBlock[]>(() => [...(head ? [{ kind: 'p' as const, inlines: [{ text: head }] }] : []), ...parseRichText(text)], [head, text]);
+  if (blocks.length === 0) return null;
+  const folds = pdpDescriptionFolds([head ?? '', text ?? '']);
   return (
     <section data-pdp-block="description" data-testid="pdp-description" aria-labelledby={titleId} className="tubu-pdp-desc">
       <h3 id={titleId} className="tubu-pdp-subtitle">
         {fillCopy('pdp.descriptionRow')}
       </h3>
       <div id={bodyId} data-testid="pdp-description-body" className="tubu-pdp-desc-fold" data-folded={folds && !open ? '' : undefined}>
-        {sections ? (
-          items.map((k) => (
-            <div key={k} data-testid={`pdp-desc-${k}`} className="tubu-pdp-desc-sec">
-              <h4 className="tubu-pdp-desc-sec-title">{DESCRIPTION_SECTION_TITLES[k]}</h4>
-              {k === 'faq' ? (
-                <dl className="tubu-pdp-faq">
-                  {sections.faq.map((f, i) => (
-                    <div key={i}>
-                      <dt>{f.q}</dt>
-                      <dd>{f.a}</dd>
-                    </div>
-                  ))}
-                </dl>
-              ) : (
-                <div style={{ whiteSpace: 'pre-line' }}>
-                  <RichTextView blocks={parseRichText(sections[k])} />
-                </div>
-              )}
-            </div>
-          ))
-        ) : (
-          <div style={{ whiteSpace: 'pre-line' }}>
-            <RichTextView blocks={blocks} />
-          </div>
-        )}
+        <div style={{ whiteSpace: 'pre-line' }}>
+          <RichTextView blocks={blocks} />
+        </div>
       </div>
       {folds && (
         <button

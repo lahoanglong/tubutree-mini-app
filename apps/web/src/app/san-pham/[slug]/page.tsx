@@ -198,7 +198,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const quickSpecs = pdpQuickSpecs({ product, originView, fulfillerKind: product.fulfiller?.kind, foodCutoff: publicConfig?.zoneCutoff });
   const hasDetails = hasIngredients || hasDescription || descriptionLead !== null || quickSpecs.specs.length > 0 || quickSpecs.usage !== null;
   const hasCompare = compareRows(compare) !== null;
-  // Hỏi–đáp chỉ từ chữ đang có trên trang: Thành phần, dòng Cách dùng của khối Nguồn gốc & cách dùng, thẻ gói Refill. Gian hàng chưa nhận đơn thì
+  // Hỏi–đáp chỉ từ chữ đang có trên trang: Thành phần, dòng Cách dùng của Chi tiết sản phẩm, thẻ gói Refill. Gian hàng chưa nhận đơn thì
   // thẻ gói Refill không vẽ, nên câu hỏi và liên kết Refill cũng không có (không nêu số tiết kiệm mà trang không hiện).
   // Cờ chip bật (W301b): số tiết kiệm chỉ do chip nêu, theo phân loại đang chọn; hỏi–đáp và liên kết ở đây giữ câu hỏi và lối sang gói nhưng không nêu số (một nguồn số).
   const shownRefill = unavailableText ? null : refillAsChip && refillOffer ? { ...refillOffer, comparison: null } : refillOffer?.atFlash ? { ...refillOffer, comparison: null } : refillOffer;

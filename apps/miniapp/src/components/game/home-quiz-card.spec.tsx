@@ -128,11 +128,11 @@ afterEach(() => {
 });
 
 describe('HomeQuizCard: thẻ mời (tĩnh)', () => {
-  it('vùng có tên theo h2, có mô tả, quà và nút Bắt đầu có tên đọc màn hình; chưa gọi API nào, chưa dựng sheet', () => {
+  it('vùng có tên theo h3 của hàng, có quà và nút Bắt đầu có tên đọc màn hình; chưa gọi API nào, chưa dựng sheet', () => {
     renderCard();
     const region = screen.getByRole('region', { name: 'Chẩn đoán tổ ấm' });
-    expect(within(region).getByRole('heading', { level: 2, name: 'Chẩn đoán tổ ấm' })).toBeInTheDocument();
-    expect(within(region).getByText(fillCopy('homeQuiz.card.sub'))).toBeInTheDocument();
+    expect(region).toHaveClass('tubu-hqz-row');
+    expect(within(region).getByRole('heading', { level: 3, name: 'Chẩn đoán tổ ấm' })).toBeInTheDocument();
     expect(within(region).getByText(fillCopy('homeQuiz.card.reward'))).toBeInTheDocument();
     expect(within(region).getByRole('button', { name: 'Bắt đầu Chẩn đoán tổ ấm' })).toHaveTextContent('Bắt đầu');
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -199,7 +199,6 @@ describe('HomeQuizCard: dòng quà trên thẻ', () => {
     expect(await screen.findByText(CLAIMED)).toBeInTheDocument();
     expect(mocks.arcadeStatus).not.toHaveBeenCalled();
     expect(screen.queryByText(REWARD)).toBeNull();
-    expect(screen.getByText(fillCopy('homeQuiz.card.sub'))).toBeInTheDocument();
   });
 
   it('Vườn Xanh: ArcadeHub nạp cùng khoá sau khi thẻ đã dựng thì thẻ đổi dòng phụ theo cache', async () => {

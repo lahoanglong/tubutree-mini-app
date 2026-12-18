@@ -845,7 +845,6 @@ export const SHOP_COPY: Record<string, string> = {
   // Cộng đồng: khung hướng dẫn ở cột phụ bên phải trang web từ lg (`app/cong-dong/feed-shell.tsx`); điện thoại và Mini App không có cột này.
   // Chẩn đoán tổ ấm (W164): thẻ ở Trang chủ, sheet ba câu, kết quả. Câu hỏi ghép khoá `homeQuiz.<id>.title` và `homeQuiz.<id>.<đáp án>` (xem `arcade/home-quiz.ts`).
   'homeQuiz.card.title': 'Chẩn đoán tổ ấm',
-  'homeQuiz.card.sub': '30 giây, gợi ý bộ sản phẩm hợp nhà bạn',
   'homeQuiz.card.cta': 'Bắt đầu',
   'homeQuiz.card.reward': 'Lần đầu hoàn thành có quà Giọt nước',
   'homeQuiz.step': 'Câu {n}/{m}',

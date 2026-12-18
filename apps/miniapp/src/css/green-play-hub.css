@@ -1,10 +1,9 @@
 /*
  * Khối "Vườn Xanh" của Trang chủ (GreenPlayHub) và hàng Chẩn đoán tổ ấm trong khối. Nền xanh thực vật như đầu Trang chủ, mặt trong trắng bo góc,
  * chấm chuỗi 7 ngày, 5 ô game có hình. Số đo đặt ở đây và đi qua token. Bản web: apps/web/src/components/home/green-play-hub.css (giữ giống hệt).
+ * Khai báo trùng nhau gom chung một luật nhiều bộ chọn: Zalo cân tổng dung lượng thô của gói Mini.
  */
 .tubu-gph {
-  position: relative;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: var(--space-stack-sm);
@@ -14,62 +13,72 @@
   border-radius: var(--radius-card);
   background: linear-gradient(160deg, var(--color-action-secondary-bg) 0%, var(--color-bg-subtle) 100%);
 }
-/* Một chiếc lá mờ góc phải làm nền có chiều sâu, không thành mảng màu phẳng. */
-.tubu-gph::before {
-  content: '';
-  position: absolute;
-  top: -36px;
-  right: -28px;
-  width: 120px;
-  height: 120px;
-  border-radius: 0 100% 0 100%;
-  background: var(--color-action-primary-bg);
-  opacity: 0.07;
-  transform: rotate(18deg);
-  pointer-events: none;
-}
-.tubu-gph > * {
-  position: relative;
-}
-.tubu-gph-head {
+.tubu-gph-head,
+.tubu-gph-streak-top,
+.tubu-gph-day7,
+.tubu-hqz-row {
   display: flex;
   align-items: center;
   gap: var(--space-inline-sm);
 }
-.tubu-gph-mark {
-  flex: 0 0 auto;
-  display: inline-flex;
+.tubu-gph-mark,
+.tubu-hqz-row-icon,
+.tubu-gph-dot,
+.tubu-gph-game-art {
+  display: flex;
   align-items: center;
   justify-content: center;
+}
+.tubu-gph-mark,
+.tubu-hqz-row-icon,
+.tubu-gph-day7 > svg {
+  flex: 0 0 auto;
+}
+.tubu-gph-mark {
   width: 36px;
   height: 36px;
   border-radius: var(--radius-pill);
   background: var(--color-action-primary-bg);
   color: var(--color-action-primary-fg);
 }
-.tubu-gph-head-text {
+.tubu-gph-head-text,
+.tubu-hqz-row-text {
   min-width: 0;
 }
-.tubu-gph-title {
+.tubu-gph-title,
+.tubu-gph-sub,
+.tubu-hqz-row-title,
+.tubu-hqz-row-sub {
   margin: 0;
+}
+.tubu-gph-title {
   color: var(--color-text-primary);
   font-size: var(--type-title-sm-size);
   line-height: var(--type-title-sm-lh);
   font-weight: 700;
 }
-.tubu-gph-sub {
-  margin: 0;
-  color: var(--color-text-secondary);
+.tubu-gph-sub,
+.tubu-gph-streak-count,
+.tubu-gph-day7,
+.tubu-hqz-row-sub,
+.tubu-gph-game-name {
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-lh);
 }
-.tubu-gph-panel {
+.tubu-gph-sub,
+.tubu-hqz-row-sub {
+  color: var(--color-text-secondary);
+}
+.tubu-gph-panel,
+.tubu-hqz-row {
   box-sizing: border-box;
-  width: 100%;
-  border: 0;
   border-radius: var(--radius-media);
   background: var(--color-bg-surface);
   box-shadow: var(--elevation-1);
+}
+.tubu-gph-panel {
+  width: 100%;
+  border: 0;
 }
 /* Dải chuỗi: một nút vào vườn (tên đọc đủ ở aria-label), chấm và dòng quà chỉ để nhìn. */
 .tubu-gph-streak {
@@ -78,42 +87,45 @@
   gap: var(--space-stack-sm);
   margin: 0;
   padding: var(--space-inset-card);
-  font: inherit;
   text-align: left;
+}
+.tubu-gph-streak,
+.tubu-gph-game {
   color: var(--color-text-primary);
+  font: inherit;
   cursor: pointer;
 }
 .tubu-gph-streak-top {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: var(--space-inline-sm);
 }
-.tubu-gph-streak-title {
+.tubu-gph-streak-title,
+.tubu-hqz-row-title {
+  color: var(--color-text-primary);
   font-size: var(--type-body-sm-size);
   line-height: var(--type-body-sm-lh);
   font-weight: 700;
+}
+.tubu-gph-streak-count,
+.tubu-gph-dot {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 .tubu-gph-streak-count {
   display: inline-flex;
   align-items: center;
   gap: var(--space-inline-xs);
   color: var(--color-text-brand);
-  font-size: var(--type-caption-size);
-  line-height: var(--type-caption-lh);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.tubu-gph-dots {
+.tubu-gph-dots,
+.tubu-gph-games {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: var(--space-inline-sm);
 }
+.tubu-gph-dots {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
 .tubu-gph-dot {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   aspect-ratio: 1;
   max-width: 36px;
   justify-self: center;
@@ -123,8 +135,6 @@
   color: var(--color-text-secondary);
   font-size: var(--type-caption-size);
   line-height: 1;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 .tubu-gph-dot[data-state='done'] {
   background: var(--color-action-primary-bg);
@@ -140,33 +150,18 @@
   color: var(--clay-700);
 }
 .tubu-gph-day7 {
-  display: flex;
-  align-items: center;
   gap: var(--space-inline-xs);
   color: var(--color-text-primary);
-  font-size: var(--type-caption-size);
-  line-height: var(--type-caption-lh);
   font-weight: 600;
 }
 .tubu-gph-day7 > svg {
-  flex: 0 0 auto;
   color: var(--clay-700);
 }
-/* Hàng Chẩn đoán tổ ấm (HomeQuizCard variant="row"). */
+/* Hàng Chẩn đoán tổ ấm (HomeQuizCard). */
 .tubu-hqz-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-inline-sm);
   padding: var(--space-inline-sm) var(--space-inset-card);
-  border-radius: var(--radius-media);
-  background: var(--color-bg-surface);
-  box-shadow: var(--elevation-1);
 }
 .tubu-hqz-row-icon {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 40px;
   height: 40px;
   border-radius: var(--radius-media);
@@ -175,29 +170,16 @@
 }
 .tubu-hqz-row-text {
   flex: 1 1 auto;
-  min-width: 0;
 }
-.tubu-hqz-row-title {
-  margin: 0;
-  color: var(--color-text-primary);
-  font-size: var(--type-body-sm-size);
-  line-height: var(--type-body-sm-lh);
-  font-weight: 700;
-}
-.tubu-hqz-row-sub {
+.tubu-hqz-row-sub,
+.tubu-gph-game-name {
   display: -webkit-box;
-  margin: 0;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  color: var(--color-text-secondary);
-  font-size: var(--type-caption-size);
-  line-height: var(--type-caption-lh);
 }
 .tubu-gph-games {
-  display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--space-inline-sm);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -213,15 +195,9 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--color-text-primary);
-  font: inherit;
   text-decoration: none;
-  cursor: pointer;
 }
 .tubu-gph-game-art {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   width: 100%;
   max-width: 56px;
   aspect-ratio: 1;
@@ -248,33 +224,9 @@
   width: 70%;
   height: 70%;
   filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--color-text-primary) 20%, transparent));
-  animation: tubu-gph-bob 3.4s ease-in-out infinite;
-}
-.tubu-gph-games > li:nth-child(2n) .tubu-hub-art-svg {
-  animation-delay: -1.7s;
-}
-@keyframes tubu-gph-bob {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-3px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tubu-gph-game-art .tubu-hub-art-svg {
-    animation: none;
-  }
 }
 .tubu-gph-game-name {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
   text-align: center;
-  font-size: var(--type-caption-size);
-  line-height: var(--type-caption-lh);
   font-weight: 600;
   overflow-wrap: anywhere;
 }

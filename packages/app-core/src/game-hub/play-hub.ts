@@ -16,13 +16,6 @@ export const PLAY_HUB_COPY = {
   streakGuest: '7 ngày liền có quà',
   day7: 'Ngày 7: +{points} Điểm Xanh + {spins} lượt quay',
   day7NoSpin: 'Ngày 7: +{points} Điểm Xanh',
-  checkIn: 'Điểm danh',
-  checkedIn: 'Đã điểm danh',
-  checkInSpoken: 'Điểm danh hôm nay',
-  dotDone: 'Ngày {day}: đã điểm danh',
-  dotToday: 'Ngày {day}: hôm nay',
-  dotNext: 'Ngày {day}: chưa tới',
-  dotGift: 'Ngày {day}: quà lớn',
   gamesLabel: 'Trò chơi nhận Điểm Xanh',
   seeAllSpoken: 'Mở Vườn Xanh',
 } as const;
@@ -38,13 +31,6 @@ export const PLAY_HUB_COPY_MAX: Record<PlayHubCopyKey, number> = {
   streakGuest: 22,
   day7: 46,
   day7NoSpin: 30,
-  checkIn: 12,
-  checkedIn: 14,
-  checkInSpoken: 24,
-  dotDone: 30,
-  dotToday: 24,
-  dotNext: 24,
-  dotGift: 24,
   gamesLabel: 26,
   seeAllSpoken: 16,
 };
@@ -60,7 +46,6 @@ export interface StreakDot {
   state: StreakDotState;
   /** Ô Ngày 7 (quà lớn). */
   gift: boolean;
-  spoken: string;
 }
 
 export interface StreakView {
@@ -75,7 +60,8 @@ const clampDay = (n: unknown): number => (typeof n === 'number' && Number.isFini
 
 /**
  * Bảy chấm của chuỗi: ngày đã qua của vòng là "done", ô hôm nay là "today" (đã điểm danh thì cũng "done"), còn lại "next". Ô hôm nay lấy
- * `streakDay` (API mới) hoặc `currentCycleDay`. Chưa có trạng thái thì bảy chấm "next" và `done` null.
+ * `streakDay` (API mới) hoặc `currentCycleDay`. Chưa có trạng thái thì bảy chấm "next" và `done` null. Chấm không có chữ đọc riêng: chúng nằm
+ * trong nút của dải chuỗi, tên nút đã đọc đủ tiến độ và quà.
  */
 export function playHubStreak(status: Pick<CheckInStatusResponse, 'checkedInToday' | 'currentCycleDay' | 'streakDay'> | null | undefined): StreakView {
   const today = status ? clampDay(status.streakDay ?? status.currentCycleDay) : 0;
@@ -83,9 +69,7 @@ export function playHubStreak(status: Pick<CheckInStatusResponse, 'checkedInToda
   const dots: StreakDot[] = Array.from({ length: DAYS }, (_, i) => {
     const day = i + 1;
     const state: StreakDotState = !status ? 'next' : day < today || (day === today && checked) ? 'done' : day === today ? 'today' : 'next';
-    const gift = day === DAYS;
-    const key: PlayHubCopyKey = state === 'done' ? 'dotDone' : state === 'today' ? 'dotToday' : gift ? 'dotGift' : 'dotNext';
-    return { day, state, gift, spoken: playHubCopy(key, { day }) };
+    return { day, state, gift: day === DAYS };
   });
   return { dots, done: status ? dots.filter((d) => d.state === 'done').length : null, checkedInToday: checked };
 }

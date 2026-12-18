@@ -69,7 +69,7 @@ export interface PdpFaqItem {
 interface FaqInput {
   name: string;
   ingredients?: readonly { name: string; percentage?: string | null }[] | null;
-  /** Các câu của dòng Cách dùng (`pdpOriginView(...).rows` khoá `usage`): đúng chữ khối "Nguồn gốc & cách dùng" đang hiện. */
+  /** Các câu của dòng Cách dùng (`pdpOriginView(...).rows` khoá `usage`): đúng chữ dòng Cách dùng đang hiện ở khối Chi tiết sản phẩm. */
   usage?: readonly string[] | null;
   /** Thẻ gói Refill của trang (`pdpRefillOffer`): null khi chai chưa ghép hoặc gói hết hàng. */
   refill?: Pick<PdpRefillOfferView, 'name' | 'comparison'> | null;

@@ -52,7 +52,7 @@ export function GreenPlayHub() {
         </span>
         <span aria-hidden="true" className="tubu-gph-dots">
           {streak.dots.map((d) => (
-            <span key={d.day} title={d.spoken} className="tubu-gph-dot" data-state={d.state} data-gift={d.gift || undefined}>
+            <span key={d.day} className="tubu-gph-dot" data-state={d.state} data-gift={d.gift || undefined}>
               {d.state === 'done' ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : d.gift ? <Gift size={14} strokeWidth={2.25} aria-hidden="true" /> : <span aria-hidden="true">{d.day}</span>}
             </span>
           ))}
@@ -65,7 +65,7 @@ export function GreenPlayHub() {
         )}
       </Link>
 
-      <HomeQuizCard variant="row" />
+      <HomeQuizCard />
 
       <ul aria-label={playHubCopy('gamesLabel')} className="tubu-gph-games">
         {PLAY_HUB_GAMES.map((g) => (

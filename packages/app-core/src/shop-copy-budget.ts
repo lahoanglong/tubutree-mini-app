@@ -944,7 +944,6 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'arcade.pending.saved': 28,
   // Chẩn đoán tổ ấm (W164)
   'homeQuiz.card.title': 17,
-  'homeQuiz.card.sub': 42,
   'homeQuiz.card.cta': 7,
   'homeQuiz.card.reward': 38,
   'homeQuiz.step': 9,

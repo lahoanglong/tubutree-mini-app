@@ -24,13 +24,12 @@ describe('playHubStreak', () => {
     const v = playHubStreak(null);
     expect(v.dots.map((d) => d.state)).toEqual(Array(7).fill('next'));
     expect(v.done).toBeNull();
-    expect(v.dots[6]).toMatchObject({ gift: true, spoken: 'Ngày 7: quà lớn' });
+    expect(v.dots[6]).toMatchObject({ day: 7, gift: true });
   });
   it('ngày 3 chưa điểm danh: 2 chấm xong, chấm 3 là hôm nay', () => {
     const v = playHubStreak({ checkedInToday: false, currentCycleDay: 3 });
     expect(v.dots.map((d) => d.state)).toEqual(['done', 'done', 'today', 'next', 'next', 'next', 'next']);
     expect(v.done).toBe(2);
-    expect(v.dots[2]!.spoken).toBe('Ngày 3: hôm nay');
   });
   it('ngày 3 đã điểm danh: 3 chấm xong; `streakDay` thắng `currentCycleDay`', () => {
     const v = playHubStreak({ checkedInToday: true, currentCycleDay: 1, streakDay: 3 });

@@ -397,7 +397,7 @@ export default function ProductDetailPage() {
     const d = product.data;
     return d && hasOwnStory(d) ? storyProductWithoutLead(d, resolveStoryConfig(d)) : null;
   }, [product.data]);
-  // Khối Nguồn gốc & cách dùng đọc lại mô tả (parseRichText): ghi nhớ theo dữ liệu, không đọc lại mỗi lần chọn phân loại hay đổi số lượng.
+  // Dòng Đến từ, Cách dùng, Bảo quản đọc lại mô tả (parseRichText): ghi nhớ theo dữ liệu, không đọc lại mỗi lần chọn phân loại hay đổi số lượng.
   const originView = useMemo(() => {
     const d = product.data;
     return d ? pdpOriginView(d, { originChip: pdpOriginLink(d.brand) !== null }) : null;
