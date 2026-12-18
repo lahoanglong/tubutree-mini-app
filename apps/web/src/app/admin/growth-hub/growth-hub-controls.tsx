@@ -1,5 +1,5 @@
-import { CHECKIN_DAY7_GIFT } from '@tubutree/shared-types';
 'use client';
+import { CHECKIN_DAY7_GIFT } from '@tubutree/shared-types';
 
 import { useId, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
