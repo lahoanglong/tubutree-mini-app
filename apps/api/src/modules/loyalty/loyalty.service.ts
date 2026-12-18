@@ -1526,12 +1526,19 @@ export class LoyaltyService {
     const streak = await this.sharedStreak(userId, now);
     const { cycleDay, streakDays } = streak;
     const table = await this.getCheckInPointsTable();
-    const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, zaloId: true } });
+    const owner = await this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, zaloId: true, isBlocked: true } });
     const pointsBlocked = pointsBlockedFor(owner);
     const points = pointsBlocked ? 0 : checkInDayPoints(table, cycleDay);
     const expiresAt = await this.pointsExpiresAt(now);
-    // Lượt quay Ngày 7 chỉ khi Vòng quay đang bật: cờ tắt thì khách không quay được, không hứa lượt.
-    const giveSpin = cycleDay === 7 && !pointsBlocked && (await this.config.get<unknown>(EVENT_WHEEL_ENABLED_KEY, false)) === true;
+    // Lượt quay Ngày 7: chỉ khi ô Ngày 7 còn trả điểm, Vòng quay đang bật và khách quay được (cùng điều kiện có SĐT, không bị khoá
+    // với EventWheelService.participant); thiếu điều kiện nào thì không hứa lượt.
+    const giveSpin =
+      cycleDay === 7 &&
+      !pointsBlocked &&
+      (table[6] ?? 0) > 0 &&
+      !!owner?.phone &&
+      !owner.isBlocked &&
+      (await this.config.get<unknown>(EVENT_WHEEL_ENABLED_KEY, false)) === true;
 
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -1942,10 +1949,10 @@ function inChunks<T>(items: readonly T[]): T[][] {
  * Điểm chỉ tiêu được khi mua (tối đa loyalty.max_redeem_pct giá trị đơn, voucher có minOrder).
  */
 export const DEFAULT_CHECKIN_POINTS: readonly number[] = Object.freeze([1000, 1000, 1000, 1000, 1000, 1000, 2000]);
-/** Điểm của ngày `day` (1..7): ô Ngày 7 cộng thêm quà Ngày 7 trên giá trị bảng. */
+/** Điểm của ngày `day` (1..7): ô Ngày 7 khác 0 thì cộng thêm quà Ngày 7, vẫn dưới trần cứng một ô. */
 function checkInDayPoints(table: readonly number[], day: number): number {
   const base = table[day - 1] ?? 0;
-  return day === 7 ? base + CHECKIN_DAY7_GIFT.points : base;
+  return day === 7 && base > 0 ? Math.min(base + CHECKIN_DAY7_GIFT.points, CHECKIN_MAX_POINTS_PER_DAY) : base;
 }
 
 function checkInMessage(cycleDay: number, points: number, wheelSpins: number): string {

@@ -1,3 +1,4 @@
+import { CHECKIN_DAY7_GIFT } from '@tubutree/shared-types';
 import { formatVnNumber } from '@tubutree/app-core/number-format';
 import type { ConfigRow } from '@/lib/admin-client';
 import { FEATURE_FLAGS } from '@/lib/admin-feature-flags';
@@ -417,5 +418,7 @@ export function choiceValue(rows: ConfigRow[] | undefined, item: GrowthChoice): 
 export function checkinWeekTotal(rows: ConfigRow[] | undefined): number | null {
   const v = findRow(rows, CHECKIN_POINTS_KEY)?.value;
   if (!Array.isArray(v) || v.length !== 7 || !v.every((x) => typeof x === 'number')) return null;
-  return (v as number[]).reduce((s, x) => s + x, 0);
+  // Ô Ngày 7 khác 0 thì khách nhận thêm quà Ngày 7 (API: checkInDayPoints), tổng phải khớp số thực trả.
+  const day7Gift = (v[6] as number) > 0 ? CHECKIN_DAY7_GIFT.points : 0;
+  return (v as number[]).reduce((s, x) => s + x, 0) + day7Gift;
 }

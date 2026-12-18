@@ -1,12 +1,9 @@
 import type { Prisma } from '@prisma/client';
+import { CHECKIN_DAY7_GIFT } from '@tubutree/shared-types';
 
 type Tx = Prisma.TransactionClient;
 
-/**
- * Quà Ngày 7 của chuỗi điểm danh 7 ngày (chủ chốt 18/12): cộng THÊM 200 Điểm Xanh vào ô Ngày 7 của bảng `loyalty.checkin_points`
- * và 1 lượt quay cho mỗi Vòng quay sự kiện đang mở. Khách vãng lai không nhận cả hai, cùng luật với Điểm Xanh điểm danh.
- */
-export const CHECKIN_DAY7_GIFT = Object.freeze({ points: 200, wheelSpins: 1 });
+export { CHECKIN_DAY7_GIFT };
 
 export const CHECKIN_DAY7_REASON = 'CHECKIN_DAY7';
 

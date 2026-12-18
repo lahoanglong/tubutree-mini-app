@@ -349,7 +349,8 @@ describe('GrowthHubTab', () => {
     await flush(8);
     const r = row(container, 'loyalty.checkin_points');
     expect(r.textContent).toContain('Luôn bật');
-    expect(r.textContent).toContain('tổng 140 Điểm Xanh mỗi tuần');
+    expect(r.textContent).toContain('tổng 340 Điểm Xanh mỗi tuần');
+    expect(r.textContent).toContain('Ngày 7 cộng thêm 200 Điểm Xanh và 1 lượt Vòng quay sự kiện');
     click([...r.querySelectorAll('button')].find((b) => b.textContent?.includes('Sửa bảng điểm'))!);
     expect(onOpenConfig).toHaveBeenCalledTimes(1);
   });

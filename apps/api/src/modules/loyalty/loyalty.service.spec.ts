@@ -1939,22 +1939,29 @@ describe('LoyaltyService.dailyCheckIn — Task 9 analytics (engagement_action)',
 
 describe('LoyaltyService.dailyCheckIn: quà Ngày 7 (200 Điểm Xanh + 1 lượt quay)', () => {
   const yesterday = () => new Date(Date.now() - 864e5);
-  function world(flag: unknown) {
+  function world(flag: unknown, opts: { phone?: string | null; isBlocked?: boolean; table?: number[] } = {}) {
     const tx = {
       loyaltyCheckIn: { create: jest.fn().mockResolvedValue({}) },
       pointsTransaction: { create: jest.fn().mockResolvedValue({}) },
-      user: { update: jest.fn().mockResolvedValue({ pointsBalance: 2200 }), findUniqueOrThrow: jest.fn() },
+      user: { update: jest.fn().mockResolvedValue({ pointsBalance: 2200 }), findUniqueOrThrow: jest.fn().mockResolvedValue({ pointsBalance: 0 }) },
       seasonalEvent: { findMany: jest.fn().mockResolvedValue([{ id: 'ev1' }]) },
       seasonalEventTicketLedger: { createMany: jest.fn().mockResolvedValue({ count: 1 }) },
     };
     const prisma = {
       loyaltyCheckIn: { findFirst: jest.fn().mockResolvedValue(null) },
       gameProfile: { findUnique: jest.fn().mockResolvedValue({ lastCheckInAt: yesterday(), streakDays: 6, streakFreezes: 0 }) },
-      user: { findUnique: jest.fn().mockResolvedValue({ zaloId: 'zalo-u1', phone: null }) },
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          zaloId: 'zalo-u1',
+          phone: opts.phone === undefined ? '0901234567' : opts.phone,
+          isBlocked: opts.isBlocked ?? false,
+        }),
+      },
       $transaction: jest.fn((cb: (t: unknown) => unknown) => cb(tx)),
     } as unknown as PrismaService;
     const config = {
-      get: async <T>(k: string, fb?: T): Promise<T> => (k === 'event_wheel.enabled' ? (flag as T) : (fb as T)),
+      get: async <T>(k: string, fb?: T): Promise<T> =>
+        k === 'event_wheel.enabled' ? (flag as T) : k === 'loyalty.checkin_points' && opts.table ? (opts.table as T) : (fb as T),
     } as unknown as SystemConfigService;
     return { tx, svc: new LoyaltyService(prisma, config) };
   }
@@ -1978,6 +1985,31 @@ describe('LoyaltyService.dailyCheckIn: quà Ngày 7 (200 Điểm Xanh + 1 lượ
     expect(r).not.toHaveProperty('wheelSpins');
     expect(r.message).toBe('Điểm danh Ngày 7 thành công! Nhận +2.200 Điểm Xanh.');
     expect(tx.seasonalEvent.findMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['chưa có SĐT', { phone: null }],
+    ['tài khoản bị khoá', { isBlocked: true }],
+  ])('%s: vẫn cộng 200 Điểm Xanh nhưng không hứa lượt quay (đường quay sẽ từ chối)', async (_n, opts) => {
+    const { tx, svc } = world(true, opts);
+    const r = await svc.dailyCheckIn('u1');
+    expect(r).toMatchObject({ pointsEarned: 2200 });
+    expect(r).not.toHaveProperty('wheelSpins');
+    expect(tx.seasonalEvent.findMany).not.toHaveBeenCalled();
+  });
+
+  it('admin tắt điểm danh (cả 7 ô = 0): Ngày 7 không có quà, không lượt quay', async () => {
+    const { tx, svc } = world(true, { table: [0, 0, 0, 0, 0, 0, 0] });
+    const r = await svc.dailyCheckIn('u1');
+    expect(r).toMatchObject({ cycleDay: 7, pointsEarned: 0 });
+    expect(r).not.toHaveProperty('wheelSpins');
+    expect(tx.pointsTransaction.create).not.toHaveBeenCalled();
+    expect(tx.seasonalEvent.findMany).not.toHaveBeenCalled();
+  });
+
+  it('ô Ngày 7 sát trần 100.000: quà không đẩy vượt trần một ô', async () => {
+    const { svc } = world(false, { table: [1, 1, 1, 1, 1, 1, 100_000] });
+    await expect(svc.dailyCheckIn('u1')).resolves.toMatchObject({ pointsEarned: 100_000 });
   });
 
   it('lượt đã ghi từ trước (createMany bỏ qua trùng): không báo thêm lượt', async () => {

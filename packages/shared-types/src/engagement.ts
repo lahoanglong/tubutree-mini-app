@@ -101,3 +101,9 @@ export interface BadgesResponse {
   enabled: boolean;
   badges: BadgeItem[];
 }
+
+/**
+ * Quà Ngày 7 của chuỗi điểm danh 7 ngày (chủ chốt 18/12): cộng THÊM vào ô Ngày 7 của `loyalty.checkin_points` và 1 lượt cho mỗi
+ * Vòng quay sự kiện đang mở. Ô Ngày 7 đặt 0 (admin tắt điểm danh) thì không có quà.
+ */
+export const CHECKIN_DAY7_GIFT = Object.freeze({ points: 200, wheelSpins: 1 });

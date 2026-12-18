@@ -187,7 +187,9 @@ describe('đọc giá trị đang chạy', () => {
   });
 
   it('tổng điểm danh 7 ngày; bảng hỏng thì null', () => {
-    expect(checkinWeekTotal(rows({ 'loyalty.checkin_points': [10, 10, 10, 20, 20, 20, 50] }))).toBe(140);
+    // Ô Ngày 7 khác 0: cộng thêm quà Ngày 7 (200) như API thực trả; ô Ngày 7 = 0 thì không có quà.
+    expect(checkinWeekTotal(rows({ 'loyalty.checkin_points': [10, 10, 10, 20, 20, 20, 50] }))).toBe(340);
+    expect(checkinWeekTotal(rows({ 'loyalty.checkin_points': [0, 0, 0, 0, 0, 0, 0] }))).toBe(0);
     expect(checkinWeekTotal(rows({ 'loyalty.checkin_points': [10, 10] }))).toBeNull();
     expect(checkinWeekTotal([])).toBeNull();
   });

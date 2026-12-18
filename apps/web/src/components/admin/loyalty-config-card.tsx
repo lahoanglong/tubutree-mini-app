@@ -1,4 +1,5 @@
 'use client';
+import { CHECKIN_DAY7_GIFT } from '@tubutree/shared-types';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -185,7 +186,7 @@ export function LoyaltyConfigCard({ rows }: { rows: ConfigRow[] | undefined }) {
         }}
       >
         <div>
-          <div className="text-xs font-semibold uppercase text-stone-500">Điểm danh 7 ngày (điểm mỗi ngày, 0–100.000)</div>
+          <div className="text-xs font-semibold uppercase text-stone-500">Điểm danh 7 ngày (điểm mỗi ngày, 0–100.000; N7 khác 0 thì khách nhận thêm {CHECKIN_DAY7_GIFT.points})</div>
           <div className="mt-1 grid grid-cols-7 gap-1.5">
             {form.checkin.map((v, i) => (
               <label key={i} className="text-center text-[11px] text-stone-500">

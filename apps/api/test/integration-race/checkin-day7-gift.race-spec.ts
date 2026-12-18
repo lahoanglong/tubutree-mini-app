@@ -73,11 +73,12 @@ describe('Điểm danh Ngày 7: 200 Điểm Xanh + 1 lượt quay (real Postgres
     });
   }
 
+  const randDigits = (n: number) => Array.from({ length: n }, () => Math.floor(Math.random() * 10)).join('');
   const ledger = (userId: string) =>
     prisma.seasonalEventTicketLedger.findMany({ where: { userId, eventId: { in: eventIds } }, orderBy: { createdAt: 'asc' } });
 
   it.each([1, 5])('%d lời bấm đồng thời ở Ngày 7: +2.200 Điểm Xanh một lần, đúng 1 lượt quay ở sự kiện đang mở', async (n) => {
-    const user = await createRealUser(prisma, { pointsBalance: 0 });
+    const user = await createRealUser(prisma, { pointsBalance: 0, phone: `09${randDigits(8)}` });
     await onDay(7, user.id);
     const status = await svc.status(user.id);
     expect(status.streakDay).toBe(7);

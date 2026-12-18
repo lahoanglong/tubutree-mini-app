@@ -1,3 +1,4 @@
+import { CHECKIN_DAY7_GIFT } from '@tubutree/shared-types';
 'use client';
 
 import { useId, useState } from 'react';
@@ -206,7 +207,7 @@ function CheckinRow({ item, rows, onOpenConfig }: { item: GrowthCheckin; rows: C
         </div>
         <p className="mt-0.5 text-xs leading-relaxed text-stone-600">
           Nút điểm danh ở Vườn Xanh cộng 💧 và Điểm Xanh theo bảng 7 ngày
-          {total !== null ? `, hiện tổng ${formatVnNumber(total)} Điểm Xanh mỗi tuần cho mỗi khách.` : '.'} Muốn ngừng cộng điểm thì đặt cả 7 ô về 0.
+          {total !== null ? `, hiện tổng ${formatVnNumber(total)} Điểm Xanh mỗi tuần cho mỗi khách.` : '.'} Ngày 7 cộng thêm {formatVnNumber(CHECKIN_DAY7_GIFT.points)} Điểm Xanh và {CHECKIN_DAY7_GIFT.wheelSpins} lượt Vòng quay sự kiện (khi đang bật). Muốn ngừng cộng điểm thì đặt cả 7 ô về 0.
         </p>
         {onOpenConfig && (
           <button type="button" onClick={onOpenConfig} className={`${BTN_LINK} mt-1 text-xs`}>
