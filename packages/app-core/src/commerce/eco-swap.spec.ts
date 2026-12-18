@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PublicEcoFact } from '../eco/facts';
 import { FORBIDDEN_TERMS } from '../shop-copy';
 import { claimsIn } from './copy-claims-guard';
-import { ECO_SWAP_COPY, ECO_SWAP_COPY_MAX, ECO_SWAP_INGREDIENTS_MAX, ecoSwapCopy, ecoSwapShown, ecoSwapView, type EcoSwapCopyKey } from './eco-swap';
+import { ECO_SWAP_COPY, ECO_SWAP_COPY_MAX, ECO_SWAP_INGREDIENTS_MAX, ecoKindsShownBySwap, ecoLinesBesideSwap, ecoSwapCopy, ecoSwapShown, ecoSwapView, type EcoSwapCopyKey } from './eco-swap';
 
 const plastic = (over: Partial<PublicEcoFact> = {}): PublicEcoFact => ({
   kind: 'PLASTIC_AVOIDED',
@@ -38,6 +38,19 @@ describe('ecoSwapView: số nhựa chỉ từ sự thật Giảm nhựa đã duy
     expect(ecoSwapView({ ecoFacts: [plastic({ baselineText: 'so với 1200 chai 500ml' })], variationId: null })?.bottles).toBe('≈ 1.200 chai nhựa');
   });
 
+  it.each([
+    ['so với 1.200 chai 500ml', '≈ 1.200 chai nhựa'],
+    ['so với 12000 chai', '≈ 12.000 chai nhựa'],
+    ['20 chai 500ml cùng loại', '≈ 20 chai nhựa'],
+    ['so với 1,5 chai 1 lít', null],
+    ['so với 1.5 chai', null],
+    ['so với 20-30 chai', null],
+    ['so với chai 500ml', null],
+    ['so với 3 chải cọ', null],
+  ])('số chai chỉ đọc số nguyên đứng ngay trước "chai": %s → %s', (baselineText, bottles) => {
+    expect(ecoSwapView({ ecoFacts: [plastic({ baselineText })], variationId: null })?.bottles ?? null).toBe(bottles);
+  });
+
   it('dòng của đúng phân loại thắng dòng cả sản phẩm; phân loại khác không lẫn sang', () => {
     const facts = [plastic({ valueGrams: 120, baselineText: 'so với 2 chai 500ml' }), plastic({ variationId: 'v10', valueGrams: 1240 })];
     expect(ecoSwapView({ ecoFacts: facts, variationId: 'v10' })).toMatchObject({ saved: 'Bớt ~1,2 kg nhựa mỗi món', bottles: '≈ 20 chai nhựa' });
@@ -58,6 +71,21 @@ describe('ecoSwapView: số nhựa chỉ từ sự thật Giảm nhựa đã duy
       [plastic({ sourceUrl: 'không phải link' })],
     ];
     for (const ecoFacts of none) expect(ecoSwapView({ ecoFacts, variationId: null })).toBeNull();
+  });
+});
+
+describe('thẻ hiện thì Điểm nổi bật và dải câu chuyện không nhắc lại lượng nhựa', () => {
+  const lines = [{ kind: 'REFILL_PACK' }, { kind: 'PLASTIC_AVOIDED' }, { kind: 'RETURNABLE_PACKAGING' }];
+  const swap = ecoSwapView({ ecoFacts: [plastic()], variationId: null })!;
+
+  it('có thẻ: dòng Giảm nhựa rời danh sách, thẻ tính là đã nói loại đó', () => {
+    expect(ecoLinesBesideSwap(lines, swap).map((l) => l.kind)).toEqual(['REFILL_PACK', 'RETURNABLE_PACKAGING']);
+    expect(ecoKindsShownBySwap(swap)).toEqual(['PLASTIC_AVOIDED']);
+  });
+
+  it('không có thẻ (cờ tắt, món không có sự thật): danh sách giữ nguyên', () => {
+    expect(ecoLinesBesideSwap(lines, null)).toEqual(lines);
+    expect(ecoKindsShownBySwap(null)).toEqual([]);
   });
 });
 
@@ -89,6 +117,25 @@ describe('ecoSwapView: thành phần chính là chữ admin nhập, không thêm
   it('ghi chú có tuyên bố y tế bị bỏ, tên thành phần vẫn giữ; thẻ không tự viết thêm chữ nào', () => {
     const v = view([{ name: 'Tinh dầu tràm', benefit: 'Kháng khuẩn, trị hăm cho bé' }]);
     expect(v.ingredients).toEqual([{ name: 'Tinh dầu tràm', note: null }]);
+  });
+
+  it('ghi chú có tuyên bố cần giấy tờ ("an toàn", "lành tính", "100%") chỉ còn tên và không được đẩy lên đầu', () => {
+    const v = view([
+      { name: 'Bồ hòn', benefit: 'An toàn cho da bé, lành tính' },
+      { name: 'Enzyme vỏ dứa', benefit: 'Làm sạch dầu mỡ' },
+    ]);
+    expect(v.ingredients).toEqual([
+      { name: 'Enzyme vỏ dứa', note: 'Làm sạch dầu mỡ' },
+      { name: 'Bồ hòn', note: null },
+    ]);
+  });
+
+  it('dòng thành phần dự phòng do mã suy ra (fromFallback) không lên thẻ', () => {
+    const v = view([
+      { name: 'Enzyme lên men từ vỏ dứa', benefit: 'Theo chữ in trên bao bì', fromFallback: true },
+      { name: 'Nước', fromFallback: true },
+    ]);
+    expect(v).toMatchObject({ ingredients: [], moreIngredients: 0 });
   });
 
   it('bỏ dòng không tên và tên trùng, gập khoảng trắng, cắt ghi chú dài bằng "…"', () => {
