@@ -91,14 +91,17 @@ export function playHubStreak(status: Pick<CheckInStatusResponse, 'checkedInToda
 }
 
 /**
- * Dòng quà Ngày 7. Lượt quay chỉ hứa khi Vòng quay sự kiện đang bật (máy chủ chỉ cộng lượt khi có sự kiện mở); ô Ngày 7 của bảng điểm danh
- * đặt 0 (admin tắt điểm danh) thì không có quà nên không có dòng.
+ * Dòng quà Ngày 7, chỉ theo số máy chủ trả: điểm là ô Ngày 7 của `rewards` (đã gồm quà Ngày 7), lượt quay là `day7WheelSpins` (máy chủ chỉ
+ * cộng khi khách có SĐT, không bị khoá, Vòng quay bật và có sự kiện mở). Chưa có trạng thái (khách chưa đăng nhập, đang tải), khách vãng lai
+ * (không nhận điểm) hay ô Ngày 7 bằng 0 thì không có dòng: không hứa số giả.
  */
-export function playHubDay7Line(input: { gift: { points: number; wheelSpins: number }; wheelOn: boolean; day7Points?: number | null }): string | null {
-  if (input.day7Points === 0 || input.gift.points <= 0) return null;
-  return input.wheelOn && input.gift.wheelSpins > 0
-    ? playHubCopy('day7', { points: input.gift.points.toLocaleString('vi-VN'), spins: input.gift.wheelSpins })
-    : playHubCopy('day7NoSpin', { points: input.gift.points.toLocaleString('vi-VN') });
+export function playHubDay7Line(status: Pick<CheckInStatusResponse, 'rewards' | 'pointsBlocked' | 'day7WheelSpins'> | null | undefined): string | null {
+  if (!status || status.pointsBlocked) return null;
+  const points = status.rewards?.find((r) => r.day === 7)?.points ?? 0;
+  if (points <= 0) return null;
+  const spins = status.day7WheelSpins ?? 0;
+  const shown = points.toLocaleString('vi-VN');
+  return spins > 0 ? playHubCopy('day7', { points: shown, spins }) : playHubCopy('day7NoSpin', { points: shown });
 }
 
 /**

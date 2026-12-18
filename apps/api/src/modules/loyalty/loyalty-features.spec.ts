@@ -1073,6 +1073,26 @@ describe('LoyaltyService — tính năng CNV Loyalty Parity', () => {
       await expect(new LoyaltyService(prisma, makeConfig()).dailyCheckIn('u1')).rejects.toThrow(BadRequestException);
     });
 
+    it('status day7WheelSpins: chỉ hứa lượt quay khi có SĐT, không bị khoá, Vòng quay bật VÀ có sự kiện đang mở', async () => {
+      const withEvents = (open: number, owner: Row) => {
+        const p = statusPrisma(null, null, owner) as unknown as Record<string, unknown>;
+        p.seasonalEvent = { count: jest.fn().mockResolvedValue(open) };
+        return p as unknown as PrismaService;
+      };
+      const wheelOn = makeConfig({ 'event_wheel.enabled': true });
+      const phone = { zaloId: 'zalo-u1', phone: '0900000001', isBlocked: false };
+      expect((await new LoyaltyService(withEvents(1, phone), wheelOn).getDailyCheckInStatus('u1')).day7WheelSpins).toBe(CHECKIN_DAY7_GIFT.wheelSpins);
+      // Cờ bật nhưng sự kiện đã đóng: máy chủ không cộng lượt nên không hứa.
+      expect((await new LoyaltyService(withEvents(0, phone), wheelOn).getDailyCheckInStatus('u1')).day7WheelSpins).toBe(0);
+      // Tài khoản web Email/Google chưa có SĐT, hoặc bị khoá.
+      expect((await new LoyaltyService(withEvents(1, { zaloId: 'zalo-u1', phone: null }), wheelOn).getDailyCheckInStatus('u1')).day7WheelSpins).toBe(0);
+      expect((await new LoyaltyService(withEvents(1, { ...phone, isBlocked: true }), wheelOn).getDailyCheckInStatus('u1')).day7WheelSpins).toBe(0);
+      // Cờ tắt.
+      expect((await new LoyaltyService(withEvents(1, phone), makeConfig()).getDailyCheckInStatus('u1')).day7WheelSpins).toBe(0);
+      // Khách vãng lai (pointsBlocked; có SĐT thì đã là tài khoản thật nên không có ca vãng lai có SĐT).
+      expect((await new LoyaltyService(withEvents(1, { zaloId: 'guest_h_abc', phone: null, isBlocked: false }), wheelOn).getDailyCheckInStatus('u1')).day7WheelSpins).toBe(0);
+    });
+
     it('status: khách chưa có hồ sơ Vườn → ngày 1, chuỗi 0', async () => {
       const status = await new LoyaltyService(statusPrisma(null, null), makeConfig()).getDailyCheckInStatus('u1');
       expect(status.currentCycleDay).toBe(1);

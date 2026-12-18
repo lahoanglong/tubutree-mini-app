@@ -1,10 +1,8 @@
 import { Check, ChevronRight, Gift, Sprout } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'zmp-ui';
-import { CHECKIN_DAY7_GIFT } from '@tubutree/shared-types';
 import { PLAY_HUB_GAMES, playHubCopy, playHubDay7Line, playHubGameTitle, playHubStreak } from '@tubutree/app-core/game-hub/play-hub';
 import { miniPlayPath } from '@tubutree/app-core/game-mini/format';
-import { usePublicConfig } from '../../hooks/use-public-config';
 import { getDailyCheckInStatus } from '../../services/account-api';
 import { useAuthStore } from '../../store/auth';
 import { haptic } from '../../utils/haptic';
@@ -23,11 +21,10 @@ const GARDEN = '/game';
 export function GreenPlayHub() {
   const navigate = useNavigate();
   const authed = useAuthStore((s) => s.status === 'authenticated');
-  const wheelOn = usePublicConfig().eventWheelEnabled === true;
   const status = useQuery({ queryKey: ['loyalty-checkin'], queryFn: getDailyCheckInStatus, enabled: authed, staleTime: 60_000 });
   const data = authed ? status.data : undefined;
   const streak = playHubStreak(data);
-  const day7 = playHubDay7Line({ gift: CHECKIN_DAY7_GIFT, wheelOn, day7Points: data?.rewards?.find((r) => r.day === 7)?.points ?? null });
+  const day7 = playHubDay7Line(data);
   const go = (to: string) => {
     haptic('light');
     navigate(to);

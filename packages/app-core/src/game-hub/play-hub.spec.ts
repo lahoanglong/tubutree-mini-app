@@ -44,14 +44,20 @@ describe('playHubStreak', () => {
 });
 
 describe('playHubDay7Line', () => {
-  it('Vòng quay bật: hứa cả điểm và lượt quay (số từ CHECKIN_DAY7_GIFT)', () => {
-    expect(playHubDay7Line({ gift: CHECKIN_DAY7_GIFT, wheelOn: true })).toBe('Ngày 7: +200 Điểm Xanh + 1 lượt quay');
+  const rewards = (day7: number) => Array.from({ length: 7 }, (_, i) => ({ day: i + 1, points: i === 6 ? day7 : 1000, claimed: false, isToday: i === 0 }));
+  it('số điểm là ô Ngày 7 máy chủ trả (đã gồm quà Ngày 7), không phải riêng phần quà', () => {
+    expect(playHubDay7Line({ rewards: rewards(2000 + CHECKIN_DAY7_GIFT.points), day7WheelSpins: 0 })).toBe('Ngày 7: +2.200 Điểm Xanh');
   });
-  it('Vòng quay tắt: không hứa lượt quay', () => {
-    expect(playHubDay7Line({ gift: CHECKIN_DAY7_GIFT, wheelOn: false })).toBe('Ngày 7: +200 Điểm Xanh');
+  it('chỉ hứa lượt quay khi máy chủ báo Ngày 7 sẽ cộng lượt (day7WheelSpins > 0)', () => {
+    expect(playHubDay7Line({ rewards: rewards(2200), day7WheelSpins: 1 })).toBe('Ngày 7: +2.200 Điểm Xanh + 1 lượt quay');
+    // API cũ chưa trả trường: không hứa lượt.
+    expect(playHubDay7Line({ rewards: rewards(2200) })).toBe('Ngày 7: +2.200 Điểm Xanh');
   });
-  it('ô Ngày 7 = 0 (admin tắt điểm danh): không có dòng quà', () => {
-    expect(playHubDay7Line({ gift: CHECKIN_DAY7_GIFT, wheelOn: true, day7Points: 0 })).toBeNull();
+  it('khách vãng lai (không nhận điểm), chưa có trạng thái hay ô Ngày 7 = 0: không có dòng quà', () => {
+    expect(playHubDay7Line({ rewards: rewards(2200), pointsBlocked: 'GUEST', day7WheelSpins: 1 })).toBeNull();
+    expect(playHubDay7Line(null)).toBeNull();
+    expect(playHubDay7Line(undefined)).toBeNull();
+    expect(playHubDay7Line({ rewards: rewards(0), day7WheelSpins: 1 })).toBeNull();
   });
 });
 

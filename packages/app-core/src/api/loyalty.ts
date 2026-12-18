@@ -172,6 +172,8 @@ export interface CheckInStatusResponse {
   tankFull?: boolean;
   /** Ngày giờ VN ('YYYY-MM-DD', tăng dần) đã điểm danh trong 31 ngày gần nhất: lịch quà 12 ngày mùa lễ tô ô đã nhận. Optional: API cũ chưa trả → chỉ biết hôm nay. */
   checkInDays?: string[];
+  /** Lượt Vòng quay sự kiện mà Ngày 7 sẽ cộng nếu điểm danh lúc này (có SĐT, không bị khoá, Vòng quay bật, có sự kiện mở). Optional: API cũ chưa trả → không hứa lượt. */
+  day7WheelSpins?: number;
 }
 
 /** Phần Điểm Xanh của lần điểm danh. */

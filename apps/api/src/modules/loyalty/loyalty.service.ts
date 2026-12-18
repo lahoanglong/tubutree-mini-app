@@ -1478,10 +1478,11 @@ export class LoyaltyService {
       this.getCheckInPointsTable(),
       this.todayCheckIn(userId, today),
       this.sharedStreak(userId, now),
-      this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, zaloId: true } }),
+      this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true, zaloId: true, isBlocked: true } }),
     ]);
     const pointsBlocked = pointsBlockedFor(owner);
     const checkedInToday = !!doneRow;
+    const day7WheelSpins = await this.day7WheelSpinsFor(table, pointsBlocked, owner, now);
     // Điểm danh Điểm Xanh hôm nay đã xong nhưng nước chưa: ngày hôm nay vẫn là ngày của chuỗi nước kế tiếp.
     const currentCycleDay = streak.cycleDay;
 
@@ -1499,7 +1500,24 @@ export class LoyaltyService {
         claimed: checkedInToday ? idx + 1 <= currentCycleDay : idx + 1 < currentCycleDay,
         isToday: idx + 1 === currentCycleDay,
       })),
+      day7WheelSpins,
     };
+  }
+
+  /**
+   * Lượt quay mà Ngày 7 sẽ cộng nếu điểm danh lúc này: cùng điều kiện `giveSpin` của dailyCheckIn, cộng thêm phải có sự kiện đang mở
+   * (grantCheckInDay7Spins không cộng gì khi không có). Màn hình chỉ hứa lượt quay khi số này > 0.
+   */
+  private async day7WheelSpinsFor(
+    table: readonly number[],
+    pointsBlocked: 'GUEST' | undefined,
+    owner: { phone: string | null; isBlocked: boolean } | null,
+    now: Date,
+  ): Promise<number> {
+    if (pointsBlocked || (table[6] ?? 0) <= 0 || !owner?.phone || owner.isBlocked) return 0;
+    if ((await this.config.get<unknown>(EVENT_WHEEL_ENABLED_KEY, false)) !== true) return 0;
+    const open = await this.prisma.seasonalEvent.count({ where: { isActive: true, startsAt: { lte: now }, endsAt: { gt: now } } });
+    return open > 0 ? CHECKIN_DAY7_GIFT.wheelSpins : 0;
   }
 
   /**

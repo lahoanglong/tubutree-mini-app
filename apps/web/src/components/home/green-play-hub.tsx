@@ -4,7 +4,6 @@
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { Check, ChevronRight, Gift, Sprout } from 'lucide-react';
-import { CHECKIN_DAY7_GIFT } from '@tubutree/shared-types';
 import { PLAY_HUB_GAMES, playHubCopy, playHubDay7Line, playHubGameTitle, playHubStreak } from '@tubutree/app-core/game-hub/play-hub';
 import { miniPlayPath } from '@tubutree/app-core/game-mini/format';
 import { checkInQuery } from '@tubutree/app-core/queries/loyalty';
@@ -12,7 +11,6 @@ import { HomeQuizCard } from '@/components/game/home-quiz-card';
 import { HubArtIcon } from '@/components/game/hub-art';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
-import { usePublicConfig } from '@/lib/use-public-config';
 
 const GARDEN = '/vuon-xanh';
 
@@ -24,11 +22,10 @@ const GARDEN = '/vuon-xanh';
  */
 export function GreenPlayHub() {
   const authed = useAuthPhase() === 'authenticated';
-  const wheelOn = usePublicConfig().eventWheelEnabled === true;
   const status = useQuery({ ...checkInQuery(coreHttp), enabled: authed, staleTime: 60_000 });
   const data = authed ? status.data : undefined;
   const streak = playHubStreak(data);
-  const day7 = playHubDay7Line({ gift: CHECKIN_DAY7_GIFT, wheelOn, day7Points: data?.rewards?.find((r) => r.day === 7)?.points ?? null });
+  const day7 = playHubDay7Line(data);
   const title = playHubCopy('title');
   const count = streak.done === null ? playHubCopy('streakGuest') : playHubCopy('streakCount', { n: streak.done });
   // Cả dải là MỘT lối vào vườn: chấm và dòng quà chỉ để nhìn, tên lối đọc đủ tiến độ và quà.
