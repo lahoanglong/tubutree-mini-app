@@ -15,6 +15,7 @@ import { MssOrderEventRecorder } from '../integrations/mss/mss-order-event.recor
 import { WASTE_OPEN_STATUSES } from '../waste-exchange/waste.constants';
 import { CatalogService } from './catalog.service';
 import { channelCacheKey } from '../../common/client-channel';
+import { SwrCache } from '../../common/cache/swr-cache';
 import { vnDateSeed } from './catalog-seed';
 import type { ProductQuery } from './dto/product-query.dto';
 
@@ -29,6 +30,9 @@ export const HOME_BEST_SELLER_LIMIT = 24;
 export const HOME_COMBOS_LIMIT = 4;
 
 const PUBLIC_TTL_MS = 20_000;
+// Quá 20 giây vẫn trả bản đang có ngay và dựng lại ở nền: lượt dựng gộp 8 khối không bao giờ nằm trên đường chờ của khách
+// (Giờ vàng, Vòng quay kéo khách vào Trang chủ cùng lúc). Bản cũ hơn 60 giây thì chờ dựng.
+const PUBLIC_STALE_MS = 60_000;
 // Flash sale: quota giảm theo từng đơn và giờ vàng bắt đầu/kết thúc đúng mốc nên không được tươi kém
 // endpoint lẻ /flash-sales/active (header LIVE 5s/10s) — cache RAM chỉ đủ để gom request đồng thời.
 const FLASH_TTL_MS = 3_000;
@@ -56,8 +60,16 @@ const newSlot = <T>(): Slot<T> => ({ value: null, inflight: null });
 @Injectable()
 export class HomeService {
   private readonly logger = new Logger(HomeService.name);
-  // Một slot mỗi kênh (`channelCacheKey`): Mini App đang ẩn nhóm hàng hạn chế không được nhận bản dựng cho web, kể cả lượt dựng đang bay.
-  private readonly staticSlots = new Map<string, Slot<HomeStatic>>();
+  // Một khoá mỗi kênh (`channelCacheKey`): Mini App đang ẩn nhóm hàng hạn chế không được nhận bản dựng cho web, kể cả lượt dựng đang bay.
+  // Bản có khối lỗi (null) không thay bản đủ đang có; chưa có bản đủ thì chỉ nhớ 3 giây.
+  private readonly staticCache = new SwrCache<HomeStatic>({
+    name: 'home-static',
+    freshMs: PUBLIC_TTL_MS,
+    staleMs: PUBLIC_STALE_MS,
+    maxEntries: 4,
+    isDegraded: (data) => Object.values(data).some((v) => v === null),
+    degradedFreshMs: PUBLIC_DEGRADED_TTL_MS,
+  });
   // Tăng mỗi lần làm mới tay: lượt dựng đang bay lúc đó không được ghi bản cũ trở lại slot.
   private epoch = 0;
   private readonly flashSlots = new Map<string, Slot<Block<HomePublic['flashActive']>>>();
@@ -113,7 +125,7 @@ export class HomeService {
    */
   async getPublic(now: number = Date.now()): Promise<HomePublic> {
     const [stat, flashActive] = await Promise.all([
-      this.cached(this.slotOf(this.staticSlots), now, PUBLIC_TTL_MS, () => this.buildStatic()),
+      this.staticCache.get(channelCacheKey(), () => this.buildStatic(), now),
       this.cached(this.slotOf(this.flashSlots), now, FLASH_TTL_MS, () => this.block('flashActive', () => this.flashSale.listActive())),
     ]);
     return { ...stat, flashActive: this.withServerNow(flashActive, now) };
@@ -128,8 +140,7 @@ export class HomeService {
 
   /** Bỏ phần tĩnh đã nhớ (danh mục, nhãn...) để lần gọi kế tiếp dựng lại; admin đổi cây danh mục gọi hàm này. */
   invalidateStatic(): void {
-    this.epoch++;
-    this.staticSlots.clear();
+    this.staticCache.invalidate();
   }
 
   private async cached<T>(slot: Slot<T>, now: number, ttlMs: number, build: () => Promise<T>): Promise<T> {

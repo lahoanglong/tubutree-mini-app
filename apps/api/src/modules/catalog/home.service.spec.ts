@@ -78,6 +78,18 @@ describe('HomeService.getPublic', () => {
     expect(catalog.categories).toHaveBeenCalledTimes(2);
   });
 
+  it('quá 20s: trả bản đang có ngay (không chờ lượt dựng), lượt dựng ở nền xong thì lần sau thấy bản mới', async () => {
+    const { svc, catalog } = setup();
+    await svc.getPublic(1000);
+    let release!: (v: unknown) => void;
+    catalog.categories.mockReturnValueOnce(new Promise((r) => { release = r; }));
+    const stale = await svc.getPublic(1000 + 21_000);
+    expect(stale.categories).toEqual([{ id: 'c1' }]);
+    release([{ id: 'c9' }]);
+    await new Promise((r) => setImmediate(r));
+    expect((await svc.getPublic(1000 + 21_500)).categories).toEqual([{ id: 'c9' }]);
+  });
+
   it('invalidateStatic: lần gọi kế tiếp dựng lại khối danh mục dù cache 20s còn hạn', async () => {
     const { svc, catalog } = setup();
     await svc.getPublic(1000);
@@ -251,7 +263,12 @@ describe('HomeService — số liệu cho khối Quà khách mới', () => {
       newCustomer: { welcomeVoucher: { amount: 30000, minOrder: 199000 }, firstOrderFreeShip: { enabled: true, minSubtotal: 199000 } },
     });
     config.get.mockRejectedValue(new Error('db down'));
-    const degraded = await svc.getPublic(1000 + 30_000);
+    // Trong hạn dùng tạm: lượt dựng lại ở nền ra bản thiếu khối, bản đủ đang có được giữ.
+    expect((await svc.getPublic(1000 + 30_000)).publicConfig).not.toBeNull();
+    await new Promise((r) => setImmediate(r));
+    expect((await svc.getPublic(1000 + 31_000)).publicConfig).not.toBeNull();
+    // Quá hạn dùng tạm (60 giây): chờ dựng, khối lỗi thành null như trước, các khối khác còn nguyên.
+    const degraded = await svc.getPublic(1000 + 61_000);
     expect(degraded.publicConfig).toBeNull();
     expect(degraded.bestSellers).not.toBeNull();
   });

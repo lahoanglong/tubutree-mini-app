@@ -6,6 +6,8 @@ import { Type } from 'class-transformer';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { PublicCache } from '../../common/decorators/public-cache.decorator';
+import { SwrCache } from '../../common/cache/swr-cache';
+import { channelCacheKey } from '../../common/client-channel';
 import { StorefrontService } from './storefront.service';
 import { StorefrontQuestService } from './storefront-quest.service';
 import { OptionalNotNull } from '../../common/decorators/optional-not-null.decorator';
@@ -72,6 +74,18 @@ export class PickerQuery {
 
 @Controller('storefront')
 export class StorefrontController {
+  /**
+   * Trang gian hàng công khai (khu Thực phẩm `/s/cho-deli`, khu Hoa, gian CTV) trong RAM: tươi 10 giây, dùng tạm tới 30 giây trong
+   * lúc dựng lại ở nền, khớp `PUBLIC_CACHE.CATALOG`. Khoá theo chuỗi tra cứu đã hạ chữ + kênh (Mini App có thể ẩn nhóm hàng). Chủ gian
+   * hàng sửa hay tạm nghỉ thì khách thấy chậm tối đa 30 giây; đặt hàng vẫn kiểm gian hàng còn nhận đơn trong giao dịch.
+   */
+  private readonly publicCache = new SwrCache<Awaited<ReturnType<StorefrontService['getPublicBySlug']>>>({
+    name: 'storefront-public',
+    freshMs: 10_000,
+    staleMs: 30_000,
+    maxEntries: 300,
+  });
+
   constructor(
     private readonly svc: StorefrontService,
     private readonly quests: StorefrontQuestService,
@@ -100,7 +114,9 @@ export class StorefrontController {
   @Post('me/quests/:code/claim') claimQuest(@CurrentUser('sub') uid: string, @Param('code') code: string) { return this.quests.claimQuest(uid, code); }
 
   // Không đọc người gọi nên cache chung được; `publicView` là thứ web SSR/ISR và miniapp gọi ở mọi lượt mở trang gian hàng.
-  @Public() @PublicCache('CATALOG') @Get('public/:slug') publicView(@Param('slug') slug: string) { return this.svc.getPublicBySlug(slug); }
+  @Public() @PublicCache('CATALOG') @Get('public/:slug') publicView(@Param('slug') slug: string) {
+    return this.publicCache.get(`${channelCacheKey()}|${String(slug).trim().toLowerCase()}`, () => this.svc.getPublicBySlug(slug));
+  }
   // Chưa dùng: web chỉ xử lý subdomain (middleware.ts), chưa có đường dẫn tên miền riêng nào gọi route này. Giữ cùng cột customDomain.
   @Public() @PublicCache('CATALOG') @Get('by-host') byHost(@Query('host') host: string) { return this.svc.getPublicByHost(host); }
 

@@ -1,6 +1,8 @@
-import { Controller, Get, Header, Inject, Param, Query, Res, UseGuards } from '@nestjs/common';
+import { Controller, Get, Header, Inject, NotFoundException, Param, Query, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { withProductCopyFallback, type JwtPayload } from '@tubutree/shared-types';
+import { SwrCache, stableQueryKey } from '../../common/cache/swr-cache';
+import { channelCacheKey } from '../../common/client-channel';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { PublicCache, markPrivateResponse } from '../../common/decorators/public-cache.decorator';
@@ -16,9 +18,43 @@ import { SearchPopularService } from './search-popular.service';
 
 // Không còn @Public() ở class — mỗi route public tự khai báo, để route
 // /products/for-you (cá nhân hoá) bắt buộc JWT theo JwtAuthGuard mặc định.
+type PublicDetail = ReturnType<typeof toPublicProductDetail>;
+
+/**
+ * Trang sản phẩm và danh sách sản phẩm công khai trong RAM (SwrCache): tươi 10 giây, dùng tạm tới 30 giây trong lúc dựng lại ở
+ * nền, khớp `PUBLIC_CACHE.CATALOG` (15/30 giây). Giá/tồn hiển thị cũ tối đa vài chục giây; đặt hàng luôn kiểm lại giá, tồn và suất
+ * Giờ vàng trong giao dịch nên bản cũ không bán được thứ đã hết. Khoá kèm kênh (`channelCacheKey`) vì Mini App có thể ẩn nhóm hàng.
+ */
+const PUBLIC_READ_FRESH_MS = 10_000;
+const PUBLIC_READ_STALE_MS = 30_000;
+
+/** Bản công khai của một trang sản phẩm thuộc khu chưa mở: không bao giờ vào cache chung (xem `detail`). */
+class InternalPreviewOnly extends NotFoundException {}
+
 @Controller()
 export class CatalogController {
-  constructor(private readonly catalog: CatalogService) {}
+  private readonly detailCache = new SwrCache<PublicDetail>({
+    name: 'pdp',
+    freshMs: PUBLIC_READ_FRESH_MS,
+    staleMs: PUBLIC_READ_STALE_MS,
+    maxEntries: 400,
+  });
+  private readonly listCache = new SwrCache<Awaited<ReturnType<CatalogService['list']>>>({
+    name: 'products',
+    freshMs: PUBLIC_READ_FRESH_MS,
+    staleMs: PUBLIC_READ_STALE_MS,
+    maxEntries: 400,
+  });
+
+  constructor(private readonly catalog: CatalogService) {
+    // Admin lưu kệ đổi thứ tự danh sách ngay: bỏ bản đã nhớ như khối Trang chủ. Spec dựng controller với service giả không có hàm này.
+    if (typeof catalog.onMerchShelvesChanged === 'function') {
+      catalog.onMerchShelvesChanged(() => {
+        this.listCache.invalidate();
+        this.detailCache.invalidate();
+      });
+    }
+  }
 
   // Tiêm qua thuộc tính để chữ ký constructor giữ một tham số: nhiều spec dựng controller trực tiếp chỉ với CatalogService.
   @Inject(ProductCompareService) private readonly productCompare!: ProductCompareService;
@@ -41,7 +77,7 @@ export class CatalogController {
   @PublicCache('CATALOG')
   @Get('products')
   list(@Query() query: ProductQuery) {
-    return this.catalog.list(query);
+    return this.listCache.get(`${channelCacheKey()}|${stableQueryKey(query)}`, () => this.catalog.list(query));
   }
 
   // Đặt TRƯỚC ':slug' để không bị route param nuốt mất "facets".
@@ -65,10 +101,25 @@ export class CatalogController {
   @PublicCache('CATALOG')
   @Get('products/:slug')
   async detail(@Param('slug') slug: string, @CurrentUser() user?: JwtPayload, @Res({ passthrough: true }) res?: Response) {
-    const product = await this.catalog.getBySlug(slug, { viewer: user ?? null });
+    // Bản công khai (người xem null) giống nhau cho mọi khách, kể cả khách đã đăng nhập, nên đi cache chung. Người xem chỉ đổi kết quả
+    // ở hàng khu chưa mở: bản công khai báo 404, khi đó người đăng nhập đi tiếp đường riêng không cache để người thử nghiệm xem được.
+    try {
+      return await this.detailCache.get(`${channelCacheKey()}|${slug}`, async () => {
+        const product = await this.catalog.getBySlug(slug, { viewer: null });
+        if ('internalPreviewOnly' in product && product.internalPreviewOnly) throw new InternalPreviewOnly('Không tìm thấy sản phẩm.');
+        return this.toDetail(product);
+      });
+    } catch (err) {
+      if (!(err instanceof NotFoundException) || !user) throw err;
+    }
+    const product = await this.catalog.getBySlug(slug, { viewer: user });
     if ('internalPreviewOnly' in product && product.internalPreviewOnly && res) markPrivateResponse(res);
-    // Chữ dự phòng (mô tả/thành phần cho slug trong bảng) gắn ở máy chủ: Mini App không còn mang bảng 14 KB này trong gói (giá trị trong DB vẫn thắng).
-    return withProductCopyFallback(toPublicProductDetail(product) as Parameters<typeof withProductCopyFallback>[0]) as ReturnType<typeof toPublicProductDetail>;
+    return this.toDetail(product);
+  }
+
+  // Chữ dự phòng (mô tả/thành phần cho slug trong bảng) gắn ở máy chủ: Mini App không còn mang bảng 14 KB này trong gói (giá trị trong DB vẫn thắng).
+  private toDetail(product: Awaited<ReturnType<CatalogService['getBySlug']>>): PublicDetail {
+    return withProductCopyFallback(toPublicProductDetail(product) as Parameters<typeof withProductCopyFallback>[0]) as PublicDetail;
   }
 
   @Public()
