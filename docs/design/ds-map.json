@@ -1084,6 +1084,14 @@
       ]
     },
     {
+      "name": "GreenPlayHub",
+      "miniapp": "apps/miniapp/src/components/home/green-play-hub.tsx",
+      "web": "apps/web/src/components/home/green-play-hub.tsx",
+      "screens": [
+        "/"
+      ]
+    },
+    {
       "name": "GardenHero",
       "miniapp": "apps/miniapp/src/components/game/garden-hero.tsx",
       "web": "apps/web/src/components/game/garden-hero.tsx",
@@ -1233,6 +1241,20 @@
       "miniapp": "apps/miniapp/src/components/product/pdp-detail-row.tsx",
       "web": "apps/web/src/components/mini/pdp-detail-row.tsx",
       "props": "PdpDetailRowProps",
+      "screens": [
+        "/product/:slug"
+      ]
+    },
+    {
+      "name": "PdpQuickSpecs",
+      "miniapp": "apps/miniapp/src/components/product/pdp-quick-specs.tsx",
+      "web": "apps/web/src/app/san-pham/[slug]/pdp-quick-specs.tsx",
+      "propsDiff": {
+        "miniOnly": [
+          "onOpenMap"
+        ],
+        "reason": "web mở bản đồ nhãn bằng liên kết thật tới /cau-chuyen (thành phần máy chủ, công cụ tìm kiếm đi theo được); Mini điều hướng bằng router"
+      },
       "screens": [
         "/product/:slug"
       ]

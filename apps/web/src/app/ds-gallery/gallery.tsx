@@ -33,6 +33,33 @@ import { GardenHero } from '@/components/game/garden-hero';
 import { SoundToggle } from '@/components/game/sound-toggle';
 import { TierMedallion } from '@/components/loyalty/tier-medallion';
 import { WasteRulesSheet, WasteStepStrip } from '@/components/recycle/waste-steps';
+import { GreenPlayHub } from '@/components/home/green-play-hub';
+import { pdpQuickSpecs } from '@tubutree/app-core/commerce/pdp-quick-specs';
+import { pdpOriginView } from '@tubutree/app-core/commerce/pdp-origin';
+import { PdpQuickSpecs } from '../san-pham/[slug]/pdp-quick-specs';
+import { PdpDescription } from '../san-pham/[slug]/pdp-sections';
+
+const GALLERY_DESCRIPTION = [
+  '## Điểm nổi bật',
+  'Chiết xuất bồ hòn và vỏ bưởi, dịu nhẹ với da tay, không mùi hắc. Phân huỷ sinh học, an toàn cho bể phốt và nguồn nước sinh hoạt.',
+  '## Thành phần & Chứng nhận an toàn',
+  'Nước, chiết xuất bồ hòn, tinh dầu vỏ bưởi, muối khoáng. Không paraben, không SLS.',
+  '## Hướng dẫn sử dụng',
+  'Pha 1 nắp với 5 lít nước. Dùng cho chén bát, bình sữa, rau củ quả. Rửa lại bằng nước sạch.',
+  '## Bảo quản & Giao hàng',
+  'Bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp. Giao toàn quốc, đóng gói chống tràn.',
+  '## Câu hỏi thường gặp',
+  'Hỏi: Có dùng được cho bình sữa không?',
+  'Đáp: Có, rửa lại kỹ bằng nước sạch.',
+].join('\n');
+const GALLERY_SPEC_PRODUCT = {
+  slug: 'nuoc-rua-chen-bo-hon',
+  brand: 'Tubu Tree',
+  name: 'Nước rửa chén bồ hòn vỏ bưởi',
+  description: GALLERY_DESCRIPTION,
+  variations: [{ name: 'Chai 500ml' }, { name: 'Túi Refill 1L' }],
+};
+const GALLERY_SPECS = pdpQuickSpecs({ product: GALLERY_SPEC_PRODUCT, originView: pdpOriginView(GALLERY_SPEC_PRODUCT, { originChip: true }), fulfillerKind: 'TUBU' });
 import { BannerCarousel, CartVoucherHintStrip, ComboCard, Countdown, FlashSoldBar, Heading, FreeShippingProgressBar, FreeshipAddonRail, FrequentlyBoughtTogether, ProductStoryShowcase, ProductTrustStrip, QuantityTierStrip, QuickReorderStrip, Section, SectionHeader, SortBar, StoryReelStrip, Text, VoucherPicker, VoucherTicket } from '@/components/mini';
 
 const GALLERY_REEL_ITEMS = [
@@ -367,6 +394,22 @@ export function DsGallery() {
           </Variant>
           <Variant label="đang thêm vào giỏ (busy)">
             <ComboCard title="Combo giặt sạch" items={GALLERY_COMBO_ITEMS.slice(0, 3)} pct={10} total={three.total} comboTotal={three.comboTotal} onAddAll={noop} busy />
+          </Variant>
+        </Group>
+
+        <Group name="green-play-hub">
+          <Variant label="khách chưa đăng nhập: 7 chấm trống, quà Ngày 7, Chẩn đoán tổ ấm, 5 game">
+            <GreenPlayHub />
+          </Variant>
+        </Group>
+
+        <Group name="pdp-quick-specs">
+          <Variant label="hàng Tubu: Sống xanh, 4 ô thông số, Cách dùng, mô tả 5 mục gập kèm Xem thêm">
+            <section data-pdp-group="details" className="tubu-pdp-details">
+              <h2 className="tubu-pdp-details-title">Chi tiết sản phẩm</h2>
+              <PdpQuickSpecs view={GALLERY_SPECS} map={null} />
+              <PdpDescription source={GALLERY_DESCRIPTION} />
+            </section>
           </Variant>
         </Group>
 

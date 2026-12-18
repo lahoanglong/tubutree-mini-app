@@ -40,7 +40,8 @@ const mount = async (initial?: GiftLanding) => {
   await flush(8);
   return r.container;
 };
-const addAllButtons = (c: HTMLElement) => Array.from(c.querySelectorAll<HTMLButtonElement>('button')).filter((b) => /Thêm cả combo/.test(b.textContent ?? ''));
+// Chữ hiện ra trên nút là "+ Chọn"; nút thêm cả bộ tìm theo tên đọc "Thêm cả combo …".
+const addAllButtons = (c: HTMLElement) => Array.from(c.querySelectorAll<HTMLButtonElement>('button')).filter((b) => /^Thêm cả combo/.test(b.getAttribute('aria-label') ?? ''));
 
 beforeEach(() => {
   mocks.get.mockReset().mockImplementation(async (path: string) => {

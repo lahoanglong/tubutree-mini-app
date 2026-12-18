@@ -48,7 +48,7 @@ import { ShortcutGrid } from './shortcut-grid';
 import { SuggestFeed } from './suggest-feed';
 // Ba khối dưới màn đầu (Game, kệ theo mảng, Cẩm nang) chỉ dựng khi khách cuộn gần tới, nên mã của chúng tải lười, không nằm trong JS lần đầu của Trang chủ.
 const HomeGuides = dynamic(() => import('./home-guides').then((m) => m.HomeGuides));
-const HomeGameRow = dynamic(() => import('./home-game-row').then((m) => m.HomeGameRow));
+const GreenPlayHub = dynamic(() => import('./green-play-hub').then((m) => m.GreenPlayHub));
 const HomeVerticalShelves = dynamic(() => import('./home-vertical-shelves').then((m) => m.HomeVerticalShelves));
 import { useHomeTodoQueries } from './todo-strip';
 import { HomeSettlingSkeleton } from './home-settling';
@@ -57,7 +57,6 @@ import { useHomeSettling, useStartedAsNew } from './use-home-settling';
 import { useHomeCustomerKind } from './use-home-customer-kind';
 import { useHomeShelves } from './use-home-shelves';
 import { HomeBlockTracker } from '@/components/analytics/home-block-tracker';
-import { HomeQuizCard } from '@/components/game/home-quiz-card';
 import { DeferUntilNear } from './defer-until-near';
 import type { HomeInitial } from './home-view';
 
@@ -255,10 +254,9 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
   const moreShelves = (
     <div key="more-shelves" data-testid="home-more-shelves">
       <DeferUntilNear placeholderStyle={MORE_SHELVES_PLACEHOLDER} rootMargin="0px">
-        {/* Khối Game: Quiz đoán nhanh nhận Điểm Xanh (trước đây chỉ chen trong lưới Gợi ý vài ngày) rồi lối vào thẳng Đố Xanh, Eco Merge, Băng chuyền, Basket; điểm danh và Vườn Xanh ở lưới 8 icon phía trên. */}
-        <div data-testid="home-game-block" style={{ marginTop: 'var(--space-block)' }}>
-          <HomeQuizCard />
-          <HomeGameRow />
+        {/* Khối Vườn Xanh (như Mini App): chuỗi điểm danh 7 ngày và quà Ngày 7, Chẩn đoán tổ ấm, 5 game có hình, trong một khối nền xanh. */}
+        <div data-testid="home-game-block">
+          <GreenPlayHub />
         </div>
         <HomeVerticalShelves />
         <HomeGuides />

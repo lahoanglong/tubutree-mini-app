@@ -1,6 +1,10 @@
-import { Fragment, useMemo, type CSSProperties } from 'react';
+import { Fragment, useId, useMemo, useState, type CSSProperties } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { DESCRIPTION_SECTION_KEYS, DESCRIPTION_SECTION_TITLES, parseDescriptionSections } from '@tubutree/shared-types';
+import { pdpDescriptionFolds, pdpSpecsCopy } from '@tubutree/app-core/commerce/pdp-quick-specs';
 import { parseRichText, type RichBlock, type RichInline } from '@tubutree/app-core/rich-text';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { haptic } from '../../utils/haptic';
 import { Badge } from '../ui/badge';
 import { Text } from '../ui/text';
 import { PdpDetailRow } from './pdp-detail-row';
@@ -101,18 +105,68 @@ function RichTextView({ blocks }: { blocks: readonly RichBlock[] }) {
 }
 
 /**
- * Dòng "Mô tả chi tiết" của dải Chi tiết sản phẩm: chuỗi từ Pancake/WordPress có thể là HTML; đọc qua `parseRichText` rồi vẽ như chữ nên không bao giờ hiện thẻ
- * dạng chữ. Gập sẵn; mở ra là đủ mô tả (không còn thu gọn 4 dòng bên trong).
+ * "Mô tả chi tiết" của khối Chi tiết sản phẩm, MỞ SẴN: chuỗi từ Pancake/WordPress có thể là HTML; đọc qua `parseRichText` rồi vẽ như chữ nên không bao giờ hiện
+ * thẻ dạng chữ. Mô tả chuẩn 5 mục (`parseDescriptionSections`) vẽ thành 5 tiểu mục có tiêu đề. Mô tả dài (`pdpDescriptionFolds`) gập bớt ở chừng 6–7 dòng kèm nút
+ * Xem thêm/Thu gọn; chữ đang gập vẫn ở trong cây. Cùng số đo với bản web (`pdp-sections.tsx`).
  */
 export function PdpDescription({ text, lead }: { text: string | null | undefined; lead?: string | null }) {
-  // `lead`: mô tả ngắn nhiều ý (`pdpDescriptionLead`), đoạn đầu để phần Điểm nổi bật cắt bớt vẫn đọc được đủ.
+  const titleId = useId();
+  const bodyId = useId();
+  const [open, setOpen] = useState(false);
+  const sections = useMemo(() => parseDescriptionSections(text), [text]);
+  // `lead`: mô tả ngắn nhiều ý (`pdpDescriptionLead`), đoạn đầu để phần Điểm nổi bật cắt bớt vẫn đọc được đủ. Mô tả 5 mục đã có Điểm nổi bật riêng.
   const blocks = useMemo<RichBlock[]>(() => [...(lead ? [{ kind: 'p' as const, inlines: [{ text: lead }] }] : []), ...parseRichText(text)], [lead, text]);
-  if (blocks.length === 0) return null;
+  const items = sections ? DESCRIPTION_SECTION_KEYS.filter((k) => (k === 'faq' ? sections.faq.length > 0 : sections[k].length > 0)) : [];
+  if (sections ? items.length === 0 : blocks.length === 0) return null;
+  const folds = pdpDescriptionFolds(sections ? [text ?? ''] : [lead ?? '', text ?? '']);
   return (
-    <PdpDetailRow block="description" title={fillCopy('pdp.descriptionRow')}>
-      <div data-testid="pdp-description-body" style={{ whiteSpace: 'pre-line' }}>
-        <RichTextView blocks={blocks} />
+    <section data-pdp-block="description" data-testid="pdp-description" aria-labelledby={titleId} className="tubu-pdp-desc">
+      <h3 id={titleId} className="tubu-pdp-subtitle">
+        {fillCopy('pdp.descriptionRow')}
+      </h3>
+      <div id={bodyId} data-testid="pdp-description-body" className="tubu-pdp-desc-fold" data-folded={folds && !open ? '' : undefined}>
+        {sections ? (
+          items.map((k) => (
+            <div key={k} data-testid={`pdp-desc-${k}`} className="tubu-pdp-desc-sec">
+              <h4 className="tubu-pdp-desc-sec-title">{DESCRIPTION_SECTION_TITLES[k]}</h4>
+              {k === 'faq' ? (
+                <dl className="tubu-pdp-faq">
+                  {sections.faq.map((f, i) => (
+                    <div key={i}>
+                      <dt>{f.q}</dt>
+                      <dd>{f.a}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <div style={{ whiteSpace: 'pre-line' }}>
+                  <RichTextView blocks={parseRichText(sections[k])} />
+                </div>
+              )}
+            </div>
+          ))
+        ) : (
+          <div style={{ whiteSpace: 'pre-line' }}>
+            <RichTextView blocks={blocks} />
+          </div>
+        )}
       </div>
-    </PdpDetailRow>
+      {folds && (
+        <button
+          type="button"
+          data-testid="pdp-description-toggle"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          className="tubu-pdp-more tubu-press"
+          onClick={() => {
+            haptic('light');
+            setOpen((o) => !o);
+          }}
+        >
+          {pdpSpecsCopy(open ? 'less' : 'more')}
+          <ChevronDown size={16} aria-hidden="true" className="tubu-pdp-more-chevron" />
+        </button>
+      )}
+    </section>
   );
 }

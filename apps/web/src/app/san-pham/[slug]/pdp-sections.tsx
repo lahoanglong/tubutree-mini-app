@@ -1,9 +1,10 @@
 'use client';
 
-import { Fragment, useMemo, type ReactNode } from 'react';
+import { Fragment, useId, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronDown, Star } from 'lucide-react';
-import { DESCRIPTION_SECTION_KEYS, DESCRIPTION_SECTION_TITLES, parseDescriptionSections, type DescriptionSections } from '@tubutree/shared-types';
+import { DESCRIPTION_SECTION_KEYS, DESCRIPTION_SECTION_TITLES, parseDescriptionSections } from '@tubutree/shared-types';
+import { pdpDescriptionFolds, pdpSpecsCopy } from '@tubutree/app-core/commerce/pdp-quick-specs';
 import type { PublicConfig } from '@tubutree/app-core/api/config';
 import { formatRating } from '@tubutree/app-core/commerce/card-meta';
 import { LEGAL_PAGES } from '@tubutree/app-core/legal';
@@ -148,47 +149,37 @@ function RichBlockView({ block }: { block: RichBlock }) {
 }
 
 /**
- * Dòng "Mô tả chi tiết" của dải Chi tiết sản phẩm (w47-01): chuỗi của Pancake/WordPress có thể là HTML; `parseRichText` (app-core) đọc theo danh sách thẻ
- * cho phép thành đoạn, tiêu đề, danh sách, chữ đậm/nghiêng và trang vẽ như chữ (không `innerHTML`), nên thẻ không bao giờ hiện thành chữ. Gập sẵn; toàn
- * bộ chữ vẫn nằm trong HTML để công cụ tìm kiếm đọc được.
+ * "Mô tả chi tiết" của khối Chi tiết sản phẩm, MỞ SẴN, cùng số đo với `PdpDescription` của Mini App: chuỗi của Pancake/WordPress có thể là HTML;
+ * `parseRichText` (app-core) đọc theo danh sách thẻ cho phép và trang vẽ như chữ (không `innerHTML`), nên thẻ không bao giờ hiện thành chữ. Mô tả chuẩn
+ * 5 mục (`parseDescriptionSections`) vẽ thành 5 tiểu mục có tiêu đề. Mô tả dài (`pdpDescriptionFolds`) gập bớt ở chừng 6–7 dòng kèm nút Xem thêm/Thu gọn;
+ * toàn bộ chữ vẫn nằm trong HTML để công cụ tìm kiếm đọc được.
  */
 export function PdpDescription({ source, lead }: { source: string | null | undefined; lead?: string | null }) {
-  // `lead`: mô tả ngắn nhiều ý (`pdpDescriptionLead`), đoạn đầu để phần Điểm nổi bật cắt bớt vẫn đọc được đủ.
-  const blocks = useMemo<RichBlock[]>(() => [...(lead ? [{ kind: 'p' as const, inlines: [{ text: lead }] }] : []), ...parseRichText(source)], [lead, source]);
+  const titleId = useId();
+  const bodyId = useId();
+  const [open, setOpen] = useState(false);
   const sections = useMemo(() => parseDescriptionSections(source), [source]);
-  if (sections) return <PdpDescriptionSections sections={sections} />;
-  if (blocks.length === 0) return null;
+  // `lead`: mô tả ngắn nhiều ý (`pdpDescriptionLead`), đoạn đầu để phần Điểm nổi bật cắt bớt vẫn đọc được đủ. Mô tả 5 mục đã có Điểm nổi bật riêng.
+  const blocks = useMemo<RichBlock[]>(() => [...(lead ? [{ kind: 'p' as const, inlines: [{ text: lead }] }] : []), ...parseRichText(source)], [lead, source]);
+  const items = sections ? DESCRIPTION_SECTION_KEYS.filter((k) => (k === 'faq' ? sections.faq.length > 0 : sections[k].length > 0)) : [];
+  if (sections ? items.length === 0 : blocks.length === 0) return null;
+  const folds = pdpDescriptionFolds(sections ? [source ?? ''] : [lead ?? '', source ?? '']);
   return (
-    <PdpDetailRow block="description" title={fillCopy('pdp.descriptionRow')}>
-      <div data-testid="pdp-description-body" className="flex flex-col gap-2 whitespace-pre-line break-words">
-        {blocks.map((b, i) => (
-          <RichBlockView key={i} block={b} />
-        ))}
-      </div>
-    </PdpDetailRow>
-  );
-}
-
-/** Mô tả chuẩn 5 mục (`parseDescriptionSections`): mỗi mục là một khối gập, Điểm nổi bật mở sẵn; mục rỗng không vẽ. Chữ vẫn nằm trong HTML cho công cụ tìm kiếm. */
-function PdpDescriptionSections({ sections }: { sections: DescriptionSections }) {
-  const items = DESCRIPTION_SECTION_KEYS.filter((k) => (k === 'faq' ? sections.faq.length > 0 : sections[k].length > 0));
-  if (items.length === 0) return null;
-  return (
-    <PdpDetailRow block="description" title={fillCopy('pdp.descriptionRow')}>
-      <div data-testid="pdp-description-body" className="flex flex-col">
-        {items.map((k) => (
-          <details key={k} data-testid={`pdp-desc-${k}`} open={k === 'highlights'} className="tubu-pdp-desc-item">
-            <summary className="tubu-pdp-desc-summary tubu-press">
-              <span>{DESCRIPTION_SECTION_TITLES[k]}</span>
-              <ChevronDown size={16} aria-hidden="true" className="tubu-pdp-desc-chevron" />
-            </summary>
-            <div className="tubu-pdp-desc-body">
+    <section data-pdp-block="description" data-testid="pdp-description" aria-labelledby={titleId} className="tubu-pdp-desc">
+      <h3 id={titleId} className="tubu-pdp-subtitle">
+        {fillCopy('pdp.descriptionRow')}
+      </h3>
+      <div id={bodyId} data-testid="pdp-description-body" className="tubu-pdp-desc-fold" data-folded={folds && !open ? '' : undefined}>
+        {sections ? (
+          items.map((k) => (
+            <div key={k} data-testid={`pdp-desc-${k}`}>
+              <h4 className="tubu-pdp-desc-sec-title">{DESCRIPTION_SECTION_TITLES[k]}</h4>
               {k === 'faq' ? (
-                <dl className="flex flex-col gap-2">
+                <dl className="tubu-pdp-faq">
                   {sections.faq.map((f, i) => (
                     <div key={i}>
-                      <dt className="font-medium text-[color:var(--color-text-primary)]">{f.q}</dt>
-                      <dd className="m-0">{f.a}</dd>
+                      <dt>{f.q}</dt>
+                      <dd>{f.a}</dd>
                     </div>
                   ))}
                 </dl>
@@ -200,9 +191,28 @@ function PdpDescriptionSections({ sections }: { sections: DescriptionSections })
                 </div>
               )}
             </div>
-          </details>
-        ))}
+          ))
+        ) : (
+          <div className="flex flex-col gap-2 whitespace-pre-line break-words">
+            {blocks.map((b, i) => (
+              <RichBlockView key={i} block={b} />
+            ))}
+          </div>
+        )}
       </div>
-    </PdpDetailRow>
+      {folds && (
+        <button
+          type="button"
+          data-testid="pdp-description-toggle"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          className="tubu-pdp-more tubu-press"
+          onClick={() => setOpen((o) => !o)}
+        >
+          {pdpSpecsCopy(open ? 'less' : 'more')}
+          <ChevronDown size={16} aria-hidden="true" className="tubu-pdp-more-chevron" />
+        </button>
+      )}
+    </section>
   );
 }

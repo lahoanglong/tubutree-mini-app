@@ -176,12 +176,174 @@
   font-weight: var(--type-label-weight);
 }
 
-/* ── Chi tiết sản phẩm (PdpDetailRow): một dải trắng, các dòng gập sẵn ngăn bằng đường kẻ. ── */
+/* ── Chi tiết sản phẩm: một thẻ trắng bo góc (16px) mở sẵn, mép thẻ thẳng lề nội dung phía trên (16px); bên trong: cam kết theo vùng, lưới thông số
+   hai cột có icon, Cách dùng, Mô tả (gập bớt kèm Xem thêm/Thu gọn), dòng gập Thành phần. ── */
 .tubu-pdp-details {
   box-sizing: border-box;
-  margin-top: var(--space-stack-sm);
-  padding: 0 var(--space-inset-page);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack-sm);
+  margin: var(--space-stack-sm) var(--space-inset-page) 0;
+  padding: 0 var(--space-inset-page) var(--space-inline-sm);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
   background: var(--color-bg-surface);
+}
+.tubu-pdp-promise {
+  display: flex;
+  align-items: center;
+  gap: var(--space-inline-sm);
+  margin: 0;
+  padding: var(--space-inline-sm) var(--space-inset-card);
+  border-radius: var(--radius-media);
+  background: var(--color-action-secondary-bg);
+  color: var(--color-action-secondary-fg);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+  font-weight: 600;
+}
+.tubu-pdp-promise > svg {
+  flex: 0 0 auto;
+}
+.tubu-pdp-promise[data-tone='food'],
+.tubu-pdp-promise[data-tone='flower'] {
+  background: color-mix(in srgb, var(--honey-500) 16%, var(--color-bg-surface));
+  color: var(--clay-700);
+}
+.tubu-pdp-specs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-inline-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tubu-pdp-spec {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-inline-sm);
+  min-width: 0;
+  padding: var(--space-inline-sm);
+  border-radius: var(--radius-media);
+  background: var(--color-bg-canvas);
+}
+.tubu-pdp-spec-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-control);
+  background: var(--color-action-secondary-bg);
+  color: var(--color-text-brand);
+}
+.tubu-pdp-spec-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tubu-pdp-spec-label {
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+.tubu-pdp-spec-value {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--color-text-primary);
+  font-size: var(--type-body-sm-size);
+  line-height: var(--type-body-sm-lh);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.tubu-pdp-spec-link {
+  width: fit-content;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-brand);
+  font: inherit;
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+  font-weight: 600;
+  cursor: pointer;
+}
+.tubu-pdp-subtitle {
+  margin: 0 0 var(--space-stack-xs);
+  color: var(--color-text-primary);
+  font-size: var(--type-body-sm-size);
+  line-height: var(--type-body-sm-lh);
+  font-weight: 700;
+}
+.tubu-pdp-usage,
+.tubu-pdp-desc {
+  color: var(--color-text-secondary);
+  font-size: var(--type-body-sm-size);
+  line-height: var(--type-body-sm-lh);
+  overflow-wrap: anywhere;
+}
+.tubu-pdp-usage-list {
+  margin: 0;
+  padding-left: var(--space-inset-page);
+}
+.tubu-pdp-usage-line {
+  margin: 0;
+}
+.tubu-pdp-desc-fold {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack-sm);
+}
+/* Mô tả dài gập ở ~6–7 dòng, mờ dần ở mép dưới; chữ vẫn nằm trong cây (web: trong HTML cho công cụ tìm kiếm). */
+.tubu-pdp-desc-fold[data-folded] {
+  max-height: 168px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, black 60%, transparent);
+  mask-image: linear-gradient(to bottom, black 60%, transparent);
+}
+.tubu-pdp-desc-sec-title {
+  margin: 0 0 var(--space-inline-xs);
+  color: var(--color-text-primary);
+  font-size: var(--type-body-sm-size);
+  line-height: var(--type-body-sm-lh);
+  font-weight: 600;
+}
+.tubu-pdp-faq {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack-sm);
+  margin: 0;
+}
+.tubu-pdp-faq dt {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+.tubu-pdp-faq dd {
+  margin: 0;
+}
+.tubu-pdp-more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-inline-xs);
+  width: fit-content;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-brand);
+  font: inherit;
+  font-size: var(--type-body-sm-size);
+  font-weight: 600;
+  cursor: pointer;
+}
+.tubu-pdp-more[aria-expanded='true'] .tubu-pdp-more-chevron {
+  transform: rotate(180deg);
 }
 .tubu-pdp-details-title {
   display: flex;

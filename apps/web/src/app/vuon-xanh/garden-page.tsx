@@ -168,7 +168,7 @@ function GameBody() {
   const [rulesOpen, setRulesOpen] = useState(false);
   const { data: loyalty } = useQuery(loyaltyQuery(coreHttp));
   // Nút điểm danh của Vườn theo trạng thái GỘP (Điểm Xanh + giọt nước): còn bấm được tới khi cả hai phần xong, để lần lỗi một phần bấm lại được.
-  // staleTime như mọi nơi khác dùng chung khoá này (use-check-in, home-game-row, nút chấm đáy): mount lại sau khi nạp lười không gọi GET /me/daily-check-in lần hai; điểm danh xong vẫn tải lại nhờ invalidateQueries.
+  // staleTime như mọi nơi khác dùng chung khoá này (use-check-in, green-play-hub, nút chấm đáy): mount lại sau khi nạp lười không gọi GET /me/daily-check-in lần hai; điểm danh xong vẫn tải lại nhờ invalidateQueries.
   const checkInStatusQ = useQuery({ ...checkInQuery(coreHttp), staleTime: 60_000 });
   const miniToday = useMiniToday(true);
   // Đố Xanh có thể tắt riêng trong khi Đúng Thùng vẫn bật: khối đố vui cũ chỉ nhường chỗ khi chính Đố Xanh đang mở.

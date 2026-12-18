@@ -41,7 +41,8 @@ function renderPage() {
     </QueryClientProvider>,
   );
 }
-const addAllButtons = () => screen.getAllByRole('button').filter((b) => /Thêm cả combo/.test(b.textContent ?? ''));
+// Chữ hiện ra trên nút là "+ Chọn"; nút thêm cả bộ tìm theo tên đọc "Thêm cả combo …".
+const addAllButtons = () => screen.getAllByRole('button', { name: /^Thêm cả combo/ });
 
 beforeEach(() => {
   vi.clearAllMocks();

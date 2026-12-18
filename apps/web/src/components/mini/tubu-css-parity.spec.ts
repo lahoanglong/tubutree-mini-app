@@ -112,6 +112,8 @@ const ALLOWED: Record<string, string> = {
   '.tubu-refill-offer | background': 'Web: ở trang chi tiết thẻ nằm trong dải chọn cách mua (`.tubu-buy-modes`) đã tô --color-bg-surface nên không tô lại; Mini thẻ tự là dải trắng.',
   // Gợi ý mua kèm.
   '.tubu-fbt-name | color': 'Mini kế thừa --color-text-primary từ body (tokens.css), web đặt rõ.',
+  // Thẻ Chi tiết sản phẩm mở sẵn: lối "Xem trên bản đồ".
+  '.tubu-pdp-spec-link | background': 'Web vẽ lối này bằng <a> (không có nền mặc định); Mini vẽ bằng <button> nên CSS phải ghi `transparent`.',
 };
 
 describe('tubu-css-parity: .tubu-* dùng chung giữa web và Mini App', () => {

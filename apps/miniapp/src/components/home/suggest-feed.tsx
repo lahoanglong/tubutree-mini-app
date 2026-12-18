@@ -14,6 +14,7 @@ import { Button } from '../ui/button';
 import { SectionHeader } from '../ui/section-header';
 import { HomeBlockError } from './home-block-error';
 import { SuggestGrid } from './suggest-grid';
+import { GreenPlayHub } from './green-play-hub';
 import { HomeGuides } from './home-guides';
 
 export interface SuggestFeedProps {
@@ -101,6 +102,8 @@ export function SuggestFeed({ exclude, interleave }: SuggestFeedProps) {
           </div>
         </>
       )}
+      {/* Như web: khối Vườn Xanh (chuỗi điểm danh, Chẩn đoán tổ ấm, 5 game) đứng sau lưới Gợi ý, trên Cẩm nang. */}
+      {near && <GreenPlayHub />}
       {near && <HomeGuides />}
     </section>
   );

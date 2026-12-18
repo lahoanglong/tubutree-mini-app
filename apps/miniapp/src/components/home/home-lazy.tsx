@@ -1,5 +1,5 @@
 import { Component, useEffect, useState, useSyncExternalStore, type ComponentProps, type ErrorInfo, type ReactNode } from 'react';
-import { HOME_SETTLING_HEIGHTS, purchasedSkeletonHeight, readPurchasedHint, type HomeInterleaveCard } from '@tubutree/app-core/home-layout';
+import { HOME_SETTLING_HEIGHTS, purchasedSkeletonHeight, readPurchasedHint } from '@tubutree/app-core/home-layout';
 import { PURCHASED_RAIL_LIMIT, usePurchasedItems } from '../../hooks/use-purchased-items';
 import { isChunkError } from '../../utils/chunk-error';
 import { browserStorage } from '../../utils/browser-storage';
@@ -131,11 +131,9 @@ export const HomeSale1212 = (p: ComponentProps<Below['Sale1212Block']>) => (
 export const HomeBestSellerRail = (p: ComponentProps<typeof BestSellerRail>) => <BestSellerRail {...p} />;
 /**
  * Thẻ chen của lưới Gợi ý (W47): dải "Khách hàng sống xanh" là dải bằng chứng xã hội duy nhất của Trang chủ, đứng đó mỗi ngày khi Góc Sống Xanh bật và đủ
- * đánh giá ảnh đã duyệt; không đủ thì thẻ của ngày (Chẩn đoán tổ ấm hoặc Cộng đồng, `homeInterleaveCard`).
+ * đánh giá ảnh đã duyệt; không đủ thì thẻ Cộng đồng (như web). Chẩn đoán tổ ấm nay ở hẳn khối Vườn Xanh dưới lưới (`GreenPlayHub`), không chen lưới nữa.
  */
-export const HomeInterleave = ({ fallback }: { fallback: HomeInterleaveCard }) => (
-  <Block>{(m) => <m.GreenCornerStrip fallback={fallback === 'quiz' ? <m.HomeQuiz /> : <m.CommunityPreview />} />}</Block>
-);
+export const HomeInterleave = () => <Block>{(m) => <m.GreenCornerStrip fallback={<m.CommunityPreview />} />}</Block>;
 export const HomeScrollRestoration = (p: ComponentProps<Below['HomeScrollRestoration']>) => <Block>{(m) => <m.HomeScrollRestoration {...p} />}</Block>;
 export const HomeSuggestFeed = (p: ComponentProps<Below['SuggestFeed']>) => <Block>{(m) => <m.SuggestFeed {...p} />}</Block>;
 // Dải Story hoặc "Video mẹo" (dưới màn đầu) cao đúng `HOME_SETTLING_HEIGHTS.stories` cả lúc chờ lẫn lúc có dữ liệu: khung giữ chỗ cùng chiều cao nên Mua lại và lưới Gợi ý không nhảy khi chunk về.

@@ -47,7 +47,6 @@ import {
   HOME_CONTEXT_HEIGHT,
   homeContextBlockName,
   homeContextVariant,
-  homeInterleaveCard,
   homeRenderOrder,
   homeTodoCount,
   readBannerHint,
@@ -55,10 +54,8 @@ import {
   writeFlashHint,
   type HomeRenderBlock,
 } from '@tubutree/app-core/home-layout';
-import { vnDateSeed } from '@tubutree/app-core/home-suggest';
 import { haptic } from '../utils/haptic';
 import { browserStorage } from '../utils/browser-storage';
-import { serverNow } from '../utils/server-clock';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { noteMiniRum, type MiniRum } from '../lib/vitals/mini-vitals';
 
@@ -138,7 +135,7 @@ export default function HomePage() {
   }, [flashSettledEmpty]);
 
   // Thẻ chen trong lưới Gợi ý: dải "Khách hàng sống xanh", không đủ đánh giá ảnh thì thẻ luân phiên theo ngày Việt Nam (cùng hạt giống ngày với lưới).
-  const interleave = useMemo(() => <HomeInterleave fallback={homeInterleaveCard(vnDateSeed(serverNow()))} />, []);
+  const interleave = useMemo(() => <HomeInterleave />, []);
 
   // Quay lại từ PDP/danh mục về đúng chỗ đã cuộn (zmp Page gỡ trang cũ nên không tự giữ). Chỉ khôi phục khi các khối cao đã có dữ liệu thật, nếu không trang còn ngắn và vị trí bị kẹp.
   const scrollReady = !settling && !restoring && !categories.isLoading && !shelves.bestSellerQuery.isLoading;
