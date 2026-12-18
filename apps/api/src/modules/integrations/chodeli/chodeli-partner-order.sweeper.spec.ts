@@ -99,11 +99,25 @@ describe('ChodeliPartnerOrderSweeper', () => {
       expect(queue.add.mock.calls[0]![1]).toEqual(expect.objectContaining({ code: 'TB9' }));
     });
 
-    it('Admin kiểm tay SAU khi đã có ý định huỷ (kiểm chính lệnh huỷ hỏng): không xếp lại job huỷ', async () => {
+    it('Admin kiểm tay lệnh TẠO SAU khi khách đã huỷ (job huỷ đang hỏng): lệnh huỷ vẫn được xếp lại cho tới khi ERP xác nhận', async () => {
       const requested = new Date('2026-12-17T06:00:00Z');
       const { queue, sweeper } = setup({ push: [], cancelled: ['TB9'], rows: [{ orderCode: 'TB9', pushState: 'CONFIRMED', cancelRequestedAt: requested, ackedAt: ACKED }] });
       await sweeper.sweep(NOW);
+      expect(queue.add).toHaveBeenCalledWith('cancel', expect.objectContaining({ code: 'TB9' }), expect.objectContaining({ jobId: chodeliPartnerOrderCancelJobId('TB9') }));
+    });
+
+    it('Admin kiểm tay lệnh HUỶ sau ý định huỷ (cancelAckedAt): không xếp lại job huỷ', async () => {
+      const requested = new Date('2026-12-17T06:00:00Z');
+      const { queue, sweeper } = setup({ push: [], cancelled: ['TB9'], rows: [{ orderCode: 'TB9', pushState: 'CONFIRMED', cancelRequestedAt: requested, cancelAckedAt: ACKED }] });
+      await sweeper.sweep(NOW);
       expect(queue.add).not.toHaveBeenCalled();
+    });
+
+    it('kiểm tay lệnh huỷ CŨ hơn ý định huỷ hiện tại không chặn lệnh huỷ', async () => {
+      const requested = new Date('2026-12-17T08:00:00Z');
+      const { queue, sweeper } = setup({ push: [], cancelled: ['TB9'], rows: [{ orderCode: 'TB9', pushState: 'CONFIRMED', cancelRequestedAt: requested, cancelAckedAt: ACKED }] });
+      await sweeper.sweep(NOW);
+      expect(queue.add).toHaveBeenCalledWith('cancel', expect.objectContaining({ code: 'TB9' }), expect.anything());
     });
   });
 

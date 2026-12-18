@@ -47,18 +47,45 @@ describe('ChodeliPartnerOrderAdminController', () => {
     expect(stub.partnerOrderPush.findMany.mock.calls[0]![0].where).toMatchObject({ pushState: 'UNKNOWN', ackedAt: null });
   });
 
-  it('đã kiểm tay: ghi ackedAt, gỡ job hỏng của đơn, 404 khi không có gì để đóng, mã sai bị từ chối', async () => {
-    const createJob = { getState: jest.fn().mockResolvedValue('failed'), remove: jest.fn().mockResolvedValue(undefined) };
-    const live = { getState: jest.fn().mockResolvedValue('waiting'), remove: jest.fn() };
-    const queue = { getJob: jest.fn(async (id: string) => (id === 'TB1' ? createJob : id === 'cancel-TB1' ? live : null)) };
+  const failedJob = () => ({ getState: jest.fn().mockResolvedValue('failed'), remove: jest.fn().mockResolvedValue(undefined) });
+
+  it('đã kiểm tay lệnh tạo: chỉ ghi ackedAt, chỉ gỡ job tạo hỏng; job huỷ hỏng giữ nguyên để lệnh huỷ còn tới ERP', async () => {
+    const createJob = failedJob();
+    const cancelJob = failedJob();
+    const queue = { getJob: jest.fn(async (id: string) => (id === 'TB1' ? createJob : id === 'cancel-TB1' ? cancelJob : null)) };
     const stub = { partnerOrderPush: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) } };
     const ctl = new ChodeliPartnerOrderAdminController(queue as never, stub as never);
-    await expect(ctl.ack('TB1')).resolves.toEqual({ ok: true });
+    await expect(ctl.ack('TB1', { kind: 'tao' })).resolves.toEqual({ ok: true });
     expect(stub.partnerOrderPush.updateMany).toHaveBeenCalledWith({ where: { orderCode: 'TB1' }, data: { ackedAt: expect.any(Date) } });
     expect(createJob.remove).toHaveBeenCalled();
+    expect(cancelJob.remove).not.toHaveBeenCalled();
+    await ctl.ack('TB1', { kind: 'chua_ro' });
+    expect(stub.partnerOrderPush.updateMany).toHaveBeenLastCalledWith({ where: { orderCode: 'TB1' }, data: { ackedAt: expect.any(Date) } });
+    expect(cancelJob.remove).not.toHaveBeenCalled();
+  });
+
+  it('đã kiểm tay lệnh huỷ: ghi cancelAckedAt cùng ackedAt và gỡ cả job huỷ lẫn job tạo hỏng', async () => {
+    const createJob = failedJob();
+    const cancelJob = failedJob();
+    const queue = { getJob: jest.fn(async (id: string) => (id === 'TB1' ? createJob : id === 'cancel-TB1' ? cancelJob : null)) };
+    const stub = { partnerOrderPush: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) } };
+    await new ChodeliPartnerOrderAdminController(queue as never, stub as never).ack('TB1', { kind: 'huy' });
+    const data = stub.partnerOrderPush.updateMany.mock.calls[0]![0].data;
+    expect(data).toEqual({ ackedAt: expect.any(Date), cancelAckedAt: expect.any(Date) });
+    expect(data.cancelAckedAt).toBe(data.ackedAt);
+    expect(cancelJob.remove).toHaveBeenCalled();
+    expect(createJob.remove).toHaveBeenCalled();
+  });
+
+  it('đã kiểm tay: job còn sống không bị gỡ, 404 khi không có gì để đóng, mã sai bị từ chối', async () => {
+    const live = { getState: jest.fn().mockResolvedValue('waiting'), remove: jest.fn() };
+    const queue = { getJob: jest.fn(async (id: string) => (id === 'cancel-TB1' ? live : null)) };
+    const stub = { partnerOrderPush: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) } };
+    const ctl = new ChodeliPartnerOrderAdminController(queue as never, stub as never);
+    await ctl.ack('TB1', { kind: 'huy' });
     expect(live.remove).not.toHaveBeenCalled();
     stub.partnerOrderPush.updateMany.mockResolvedValue({ count: 0 });
-    await expect(ctl.ack('TB404')).rejects.toThrow('not_found');
-    await expect(ctl.ack('../x y')).rejects.toThrow('not_found');
+    await expect(ctl.ack('TB404', { kind: 'tao' })).rejects.toThrow('not_found');
+    await expect(ctl.ack('../x y', { kind: 'tao' })).rejects.toThrow('not_found');
   });
 });

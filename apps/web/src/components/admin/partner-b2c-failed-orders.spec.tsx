@@ -17,10 +17,12 @@ const ORDERS = [
 ];
 
 async function open(body: unknown = { orders: ORDERS }) {
-  const calls: { url: string; method: string }[] = [];
+  const calls: { url: string; method: string; body?: unknown }[] = [];
+  const sent = (init?: RequestInit) => (typeof init?.body === 'string' ? JSON.parse(init.body) : undefined);
   const api = mockFetch({
     '/admin/partner-b2c/failed-orders/TB1/retry': (init) => (calls.push({ url: 'TB1/retry', method: init?.method ?? 'GET' }), { body: { ok: true } }),
-    '/admin/partner-b2c/failed-orders/TB3/ack': (init) => (calls.push({ url: 'TB3/ack', method: init?.method ?? 'GET' }), { body: { ok: true } }),
+    '/admin/partner-b2c/failed-orders/TB3/ack': (init) => (calls.push({ url: 'TB3/ack', method: init?.method ?? 'GET', body: sent(init) }), { body: { ok: true } }),
+    '/admin/partner-b2c/failed-orders/TB2/ack': (init) => (calls.push({ url: 'TB2/ack', method: init?.method ?? 'GET', body: sent(init) }), { body: { ok: true } }),
     '/admin/partner-b2c/failed-orders': { body },
   });
   vi.stubGlobal('fetch', vi.fn(api.fn));
@@ -62,7 +64,16 @@ describe('PartnerB2cFailedOrdersCard', () => {
     expect(document.body.textContent).toContain('Đã kiểm tay đơn TB3?');
     answerConfirm(true);
     await flush();
-    expect(calls).toEqual([{ url: 'TB3/ack', method: 'POST' }]);
+    expect(calls).toEqual([{ url: 'TB3/ack', method: 'POST', body: { kind: 'chua_ro' } }]);
+  });
+
+  it('Đã kiểm tay trên dòng "Huỷ đơn" gửi kind huy (chỉ dòng huỷ mới dừng lệnh huỷ)', async () => {
+    const { r, calls } = await open();
+    click(byText(r.container.querySelectorAll('li')[1] as HTMLElement, 'button', 'Đã kiểm tay'));
+    await flush();
+    answerConfirm(true);
+    await flush();
+    expect(calls).toEqual([{ url: 'TB2/ack', method: 'POST', body: { kind: 'huy' } }]);
   });
 
   it('danh sách trống thì báo không có đơn nào', async () => {

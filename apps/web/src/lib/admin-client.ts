@@ -2536,8 +2536,9 @@ export interface PartnerB2cFailedOrder {
 export const getPartnerB2cFailedOrders = () => apiFetch<{ orders: PartnerB2cFailedOrder[] }>('/admin/partner-b2c/failed-orders');
 export const retryPartnerB2cOrder = (code: string) =>
   apiFetch<{ ok: true }>(`/admin/partner-b2c/failed-orders/${encodeURIComponent(code)}/retry`, { method: 'POST', body: {} });
-export const ackPartnerB2cOrder = (code: string) =>
-  apiFetch<{ ok: true }>(`/admin/partner-b2c/failed-orders/${encodeURIComponent(code)}/ack`, { method: 'POST', body: {} });
+/** `kind` là loại việc của dòng đã bấm: kiểm tay lệnh tạo không dừng lệnh huỷ của cùng đơn. */
+export const ackPartnerB2cOrder = ({ code, kind }: { code: string; kind: PartnerB2cFailedOrder['kind'] }) =>
+  apiFetch<{ ok: true }>(`/admin/partner-b2c/failed-orders/${encodeURIComponent(code)}/ack`, { method: 'POST', body: { kind } });
 
 /** Một dòng outbox tin đơn gửi MSS (MssOrderEventRow ở apps/api/src/modules/integrations/mss/mss-order-events.admin.ts). SĐT đã che. */
 export interface MssOrderEventRow {

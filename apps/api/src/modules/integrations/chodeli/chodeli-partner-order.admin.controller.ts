@@ -1,6 +1,7 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { ConflictException, Controller, Get, NotFoundException, Param, Post } from '@nestjs/common';
+import { Body, ConflictException, Controller, Get, NotFoundException, Param, Post } from '@nestjs/common';
 import type { Queue } from 'bullmq';
+import { IsIn } from 'class-validator';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CHODELI_PARTNER_ORDER_QUEUE } from './chodeli-partner-order.queue';
@@ -13,6 +14,13 @@ export interface PartnerB2cFailedOrder {
   reason: string;
   attempts: number;
   failedAt: string | null;
+}
+
+const FAILED_KINDS = ['tao', 'huy', 'chua_ro'] as const;
+
+/** Loại việc của dòng Admin bấm "Đã kiểm tay" (cùng `kind` của danh sách): mỗi loại chỉ tắt đường của nó. */
+class AckFailedOrderDto {
+  @IsIn(FAILED_KINDS) kind!: PartnerB2cFailedOrder['kind'];
 }
 
 const MAX_LISTED = 100;
@@ -71,16 +79,19 @@ export class ChodeliPartnerOrderAdminController {
   }
 
   /**
-   * "Đã kiểm tay": Admin đã xem ERP và tự xử lý. Ghi `ackedAt` (bộ quét không nhặt lại, không báo nữa) và gỡ các job hỏng của đơn khỏi danh sách.
-   * Không gửi gì sang ERP.
+   * "Đã kiểm tay": Admin đã xem ERP và tự xử lý đúng việc của dòng đã bấm. Không gửi gì sang ERP.
+   * - `tao`/`chua_ro`: ghi `ackedAt` (thôi gửi lại lệnh tạo, thôi báo "chưa rõ") và gỡ job tạo hỏng. Lệnh huỷ vẫn chạy: khách huỷ thì ERP vẫn phải được báo.
+   * - `huy`: ghi `cancelAckedAt` và `ackedAt` (đơn đã huỷ thì lệnh tạo cũng hết việc), gỡ cả job huỷ lẫn job tạo hỏng.
    */
   @Post('failed-orders/:code/ack')
-  async ack(@Param('code') code: string): Promise<{ ok: true }> {
+  async ack(@Param('code') code: string, @Body() dto: AckFailedOrderDto): Promise<{ ok: true }> {
     if (!CODE_RE.test(code)) throw new NotFoundException({ error: 'not_found', message: 'not_found' });
-    // Luôn ghi lại mốc giờ: bộ quét so `ackedAt` với `cancelRequestedAt`, nên lần kiểm tay thứ hai (cho lệnh huỷ hỏng sau khi đã kiểm lệnh tạo) phải mới hơn ý định huỷ.
-    const updated = await this.prisma.partnerOrderPush.updateMany({ where: { orderCode: code }, data: { ackedAt: new Date() } });
+    const now = new Date();
+    // Luôn ghi mốc mới: bộ quét chỉ dừng lệnh huỷ khi `cancelAckedAt` mới hơn ý định huỷ, nên kiểm tay lại sau một ý định huỷ mới phải đè mốc cũ.
+    const data = dto.kind === 'huy' ? { ackedAt: now, cancelAckedAt: now } : { ackedAt: now };
+    const updated = await this.prisma.partnerOrderPush.updateMany({ where: { orderCode: code }, data });
     let removed = 0;
-    for (const id of [code, `cancel-${code}`]) {
+    for (const id of dto.kind === 'huy' ? [code, `cancel-${code}`] : [code]) {
       const job = await this.queue.getJob(id);
       if (job && (await job.getState()) === 'failed') {
         await job.remove().catch(() => undefined);

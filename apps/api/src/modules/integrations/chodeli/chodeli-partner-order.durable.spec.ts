@@ -344,7 +344,7 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (hợp đồng v1.2)', ()
     const info = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     const live = world();
     live.erp.tombstones.add('TB1');
-    live.push.rows.set('TB1', { orderCode: 'TB1', pushState: 'UNKNOWN', pushAttempts: 0, pushInFlightUntil: null, pushConfirmedAt: null, cancelRequestedAt: null, cancelConfirmedAt: null, cancelResult: null, updatedAt: new Date(), createdAt: new Date(), ackedAt: null });
+    live.push.rows.set('TB1', { orderCode: 'TB1', pushState: 'UNKNOWN', pushAttempts: 0, pushInFlightUntil: null, pushConfirmedAt: null, cancelRequestedAt: null, cancelConfirmedAt: null, cancelResult: null, updatedAt: new Date(), createdAt: new Date(), ackedAt: null, cancelAckedAt: null });
     const claim = live.push.updateMany.getMockImplementation()!;
     live.push.updateMany.mockImplementationOnce(async (a: Parameters<typeof claim>[0]) => {
       const r = await claim(a);

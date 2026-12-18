@@ -117,9 +117,14 @@ export class ChodeliPartnerOrderSweeper {
   }
 
   /** Đọc trạng thái bền theo mã đơn (DB là nguồn sự thật, Redis chỉ là hàng đợi). */
-  private async rowsOf(codes: string[]): Promise<Map<string, { pushState: string; cancelRequestedAt: Date | null; cancelConfirmedAt: Date | null; cancelResult: string | null; ackedAt: Date | null }>> {
+  private async rowsOf(
+    codes: string[],
+  ): Promise<Map<string, { pushState: string; cancelRequestedAt: Date | null; cancelConfirmedAt: Date | null; cancelResult: string | null; ackedAt: Date | null; cancelAckedAt: Date | null }>> {
     if (codes.length === 0) return new Map();
-    const rows = await this.prisma.partnerOrderPush.findMany({ where: { orderCode: { in: codes } }, select: { orderCode: true, pushState: true, cancelRequestedAt: true, cancelConfirmedAt: true, cancelResult: true, ackedAt: true } });
+    const rows = await this.prisma.partnerOrderPush.findMany({
+      where: { orderCode: { in: codes } },
+      select: { orderCode: true, pushState: true, cancelRequestedAt: true, cancelConfirmedAt: true, cancelResult: true, ackedAt: true, cancelAckedAt: true },
+    });
     return new Map(rows.map((r) => [r.orderCode, r]));
   }
 
@@ -151,8 +156,8 @@ export class ChodeliPartnerOrderSweeper {
     for (const o of orders) {
       const row = rows.get(o.code);
       // too_late/rejected: ERP đã từ chối lệnh huỷ và Admin đã được báo; chỉ nút thử lại tay mới gửi lại.
-      // Kiểm tay chỉ dừng lệnh huỷ khi Admin bấm SAU khi đã có ý định huỷ (tức là kiểm chính lệnh huỷ hỏng). Kiểm tay lệnh tạo rồi khách mới huỷ thì ERP vẫn phải được báo.
-      const cancelAcked = Boolean(row?.ackedAt && row.cancelRequestedAt && row.ackedAt >= row.cancelRequestedAt);
+      // Chỉ "đã kiểm tay" của lệnh huỷ dừng lệnh huỷ, và chỉ khi bấm sau ý định huỷ. Kiểm tay lệnh tạo (ackedAt), trước hay sau khi khách huỷ, không chặn: ERP vẫn phải được báo huỷ.
+      const cancelAcked = Boolean(row?.cancelAckedAt && row.cancelRequestedAt && row.cancelAckedAt >= row.cancelRequestedAt);
       if (!row || cancelAcked || row.pushState === 'REJECTED' || row.cancelConfirmedAt || row.cancelResult === 'too_late' || row.cancelResult === 'rejected') continue;
       try {
         if (!row.cancelRequestedAt) await this.prisma.partnerOrderPush.updateMany({ where: { orderCode: o.code, cancelRequestedAt: null }, data: { cancelRequestedAt: now } });

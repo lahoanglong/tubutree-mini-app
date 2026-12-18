@@ -144,6 +144,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261218000000_partner_order_pushes_acked_at',
   // Bảng order_flower_proofs mới (ảnh bó hoa thật trước giao), khoá ngoại tới orders có cascade; image cũ không đọc, không ghi bảng này.
   '20261218090000_order_flower_proofs',
+  // Thêm cột cancelAckedAt (nullable) vào partner_order_pushes: "đã kiểm tay" lệnh huỷ tách khỏi lệnh tạo; image cũ không đọc/ghi cột này.
+  '20261219040000_partner_order_pushes_cancel_acked_at',
 ];
 
 /**

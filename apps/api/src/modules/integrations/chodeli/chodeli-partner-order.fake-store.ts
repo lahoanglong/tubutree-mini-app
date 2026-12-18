@@ -11,6 +11,7 @@ export type FakePushRow = {
   updatedAt: Date;
   createdAt: Date;
   ackedAt: Date | null;
+  cancelAckedAt: Date | null;
 };
 
 type Where = { orderCode?: string | { in: string[] }; cancelRequestedAt?: null; pushState?: string | { not: string }; updatedAt?: { lt: Date }; cancelConfirmedAt?: null; createdAt?: { gte: Date }; cancelResult?: null; ackedAt?: null; OR?: { cancelResult: null | { notIn: string[] } }[] };
@@ -19,7 +20,7 @@ const KNOWN_FIND = new Set(['where', 'select', 'orderBy', 'take']);
 
 export function fakePushStore(seed: Partial<FakePushRow>[] = []) {
   const rows = new Map<string, FakePushRow>();
-  const blank = (orderCode: string): FakePushRow => ({ orderCode, pushState: 'UNKNOWN', pushAttempts: 0, pushInFlightUntil: null, pushConfirmedAt: null, cancelRequestedAt: null, cancelConfirmedAt: null, cancelResult: null, updatedAt: new Date(), createdAt: new Date(), ackedAt: null });
+  const blank = (orderCode: string): FakePushRow => ({ orderCode, pushState: 'UNKNOWN', pushAttempts: 0, pushInFlightUntil: null, pushConfirmedAt: null, cancelRequestedAt: null, cancelConfirmedAt: null, cancelResult: null, updatedAt: new Date(), createdAt: new Date(), ackedAt: null, cancelAckedAt: null });
   for (const s of seed) rows.set(s.orderCode!, { ...blank(s.orderCode!), ...s });
   const apply = (row: FakePushRow, data: Record<string, unknown>) => {
     row.updatedAt = new Date();
