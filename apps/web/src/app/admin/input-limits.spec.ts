@@ -153,7 +153,7 @@ describe('ô gõ chữ ở màn quản trị khớp trần DTO (L4-03)', () => {
   });
 
   it('ô SĐT của form Cấp / đổi vai trò nhận số dán dạng "+84 912 345 678" mà không bị cắt', () => {
-    const phone = found.find((f) => f.key === 'app/admin/page.tsx::phone');
+    const phone = found.find((f) => f.key === 'app/admin/_tabs/users-tab.tsx::phone');
     expect(typeof phone?.maxLength === 'number' && phone.maxLength >= '+84 912 345 678'.length).toBe(true);
   });
 

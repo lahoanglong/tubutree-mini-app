@@ -101,6 +101,7 @@ function NavList<K extends string>({
   groups,
   active,
   onSelect,
+  onIntent,
   badge,
   open,
   onToggle,
@@ -108,6 +109,7 @@ function NavList<K extends string>({
   groups: NavGroup<K>[];
   active: K;
   onSelect: (k: K) => void;
+  onIntent?: (k: K) => void;
   badge?: (k: K) => ReactNode;
   open: string[];
   onToggle: (label: string) => void;
@@ -180,6 +182,8 @@ function NavList<K extends string>({
                       type="button"
                       aria-current={active === t.k && owns ? 'page' : undefined}
                       onClick={() => onSelect(t.k)}
+                      onPointerEnter={onIntent && (() => onIntent(t.k))}
+                      onFocus={onIntent && (() => onIntent(t.k))}
                       className={`${ITEM_CLASS} ${active === t.k && owns ? ITEM_ACTIVE : ITEM_IDLE}`}
                     >
                       {t.label}
@@ -201,12 +205,15 @@ export function AdminNav<K extends string>({
   groups,
   active,
   onSelect,
+  onIntent,
   badge,
   summaryBadge,
 }: {
   groups: NavGroup<K>[];
   active: K;
   onSelect: (k: K) => void;
+  /** Người dùng sắp bấm mục này (rê chuột, chạm, focus bàn phím): trang dùng để tải trước mã của tab. */
+  onIntent?: (k: K) => void;
   badge?: (k: K) => ReactNode;
   /** Điện thoại: một huy hiệu tổng cạnh nút "Đổi mục" (thay cho huy hiệu từng mục) khi ngăn kéo đang đóng. */
   summaryBadge?: ReactNode;
@@ -233,7 +240,7 @@ export function AdminNav<K extends string>({
       </a>
       <nav aria-label="Mục quản trị" data-admin-nav-part className="hidden w-60 shrink-0 lg:block">
         <div ref={listRef} className="sticky top-[calc(var(--portal-header-h,4rem)+1rem)] max-h-[calc(100dvh-var(--portal-header-h,4rem)-2rem)] overflow-y-auto rounded-card border border-stone-200 bg-stone-0 p-2 shadow-card">
-          <NavList groups={groups} active={active} onSelect={onSelect} badge={badge} open={nav.open} onToggle={nav.toggle} />
+          <NavList groups={groups} active={active} onSelect={onSelect} onIntent={onIntent} badge={badge} open={nav.open} onToggle={nav.toggle} />
         </div>
       </nav>
       <div data-admin-nav-part className="sticky z-30 -mx-4 border-b border-stone-200 bg-stone-50 px-4 py-2 lg:hidden" style={{ top: 'var(--portal-header-h, calc(4rem + env(safe-area-inset-top, 0px)))' }}>
@@ -260,6 +267,7 @@ export function AdminNav<K extends string>({
             <NavList
               groups={groups}
               active={active}
+              onIntent={onIntent}
               badge={badge}
               open={nav.open}
               onToggle={nav.toggle}

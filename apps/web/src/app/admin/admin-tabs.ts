@@ -1,0 +1,353 @@
+'use client';
+
+import { type InboxKey, type StaffPermission } from '@/lib/admin-client';
+import { CASHBACK_ENABLED } from '@tubutree/app-core/features';
+import { type NavGroup, type NavItem } from '@/components/admin/admin-nav';
+import type { WasteSeed } from '@/components/admin/waste-tab';
+
+export type Tab =
+  | 'inbox'
+  | 'opsHealth'
+  | 'waste'
+  | 'attendance'
+  | 'staffRoster'
+  | 'shiftApproval'
+  | 'payroll'
+  | 'dashboard'
+  | 'dealers'
+  | 'dealerClaims'
+  | 'dealerAccounts'
+  | 'dealerPrices'
+  | 'commissionRates'
+  | 'productCategories'
+  | 'engagement'
+  | 'community'
+  | 'supportChat'
+  | 'payouts'
+  | 'customerRefunds'
+  | 'orders'
+  | 'externalOrders'
+  | 'externalClaims'
+  | 'returns'
+  | 'users'
+  | 'config'
+  | 'coupons'
+  | 'brands'
+  | 'flashSales'
+  | 'campaigns'
+  | 'bundles'
+  | 'faqs'
+  | 'contentKit'
+  | 'academy'
+  | 'quickReplies'
+  | 'notificationTemplates'
+  | 'merchantProducts'
+  | 'storefronts'
+  | 'merchantFulfilment'
+  | 'cashback'
+  | 'posCredits'
+  | 'reviews'
+  | 'subscriptions'
+  | 'analytics'
+  | 'launchWatch'
+  | 'noel'
+  | 'growth'
+  | 'catalogQuality'
+  | 'merchShelves'
+  | 'refillPairs'
+  | 'reports';
+
+/** Từ khoá của mục Cấu hình: chủ gõ theo cách gọi hằng ngày ("bật tắt", "cờ", "win-back"...) cũng ra mục này. */
+const CONFIG_KEYWORDS = 'cài đặt bật tắt tính năng cờ flag win-back winback zalo đăng nhập điểm xanh thông tin cửa hàng luật đối tác hoa hồng tham số json kỹ thuật cấu hình';
+
+/**
+ * Mục quản trị theo nhóm việc (ADMINOPS-13): trước đây là một dải 24 tab cuộn ngang. Khoá `k` giữ nguyên để link cũ
+ * (`/admin?tab=orders&pancake=attention`...) vẫn mở đúng chỗ.
+ */
+const NAV_GROUPS: NavGroup<Tab>[] = [
+  {
+    label: 'Hay dùng',
+    quick: true,
+    items: [
+      { k: 'inbox', label: 'Hôm nay', total: true },
+      { k: 'orders', label: 'Đơn hàng' },
+      { k: 'productCategories', label: 'Sản phẩm' },
+      { k: 'users', label: 'Người dùng' },
+      { k: 'supportChat', label: 'Chat CSKH' },
+      { k: 'community', label: 'Cộng đồng' },
+      { k: 'coupons', label: 'Mã giảm giá' },
+      { k: 'waste', label: 'Đổi rác' },
+      { k: 'storefronts', label: 'Gian hàng' },
+      { k: 'merchantProducts', label: 'Duyệt SP đối tác' },
+      { k: 'dealers', label: 'Đại lý' },
+    ],
+  },
+  {
+    label: 'Tổng quan',
+    items: [
+      { k: 'dashboard', label: 'Tổng quan chỉ số' },
+      { k: 'growth', label: 'Trung tâm tăng trưởng', keywords: 'phễu chuyển đổi quay lại mua lần 2 game công tắc game ghép cặp đoán xuất xứ giỏ đúng việc chọn chuẩn xanh căn bếp không nhựa điểm danh trần điểm xanh hộ chiếu xanh mời bạn mss zalo banner miễn phí giao quà tặng 0đ' },
+      { k: 'analytics', label: 'Giữ chân khách & chỉ số chính' },
+      { k: 'launchWatch', label: 'Theo dõi 72h sau launch', keywords: 'launch phễu đổi rác gian lận đơn thứ hai 72 giờ' },
+      { k: 'noel', label: 'Noel', keywords: 'noel giáng sinh cây thông tuyết lịch quà trang trí thiệp quay lại hôm sau game thưởng' },
+      { k: 'reports', label: 'Báo cáo' },
+    ],
+  },
+  {
+    label: 'Bán hàng',
+    items: [
+      { k: 'productCategories', label: 'Sản phẩm', keywords: 'ảnh mô tả sửa sản phẩm danh mục ẩn hiện nổi bật' },
+      { k: 'catalogQuality', label: 'Kiểm tra catalog', keywords: 'chất lượng catalog thiếu ảnh ảnh lệch tên mô tả trống pancake kiểm tra csv tồn kho giả biến thể giá 0 mô tả AI thống kê AI tư vấn' },
+      { k: 'merchShelves', label: 'Xếp kệ', keywords: 'ghim món đầu kệ trang chủ bán chạy danh mục gợi ý hôm nay tubu chọn cho bạn sắp xếp nổi bật lối vào trống' },
+      { k: 'refillPairs', label: 'Cặp Refill', keywords: 'refill túi can đổi chai ghép cặp mua lại món quen giỏ dung tích 10L' },
+      { k: 'orders', label: 'Đơn hàng' },
+      { k: 'externalOrders', label: 'Đơn ngoài app' },
+      { k: 'returns', label: 'Đổi / Trả' },
+      { k: 'customerRefunds', label: 'Hoàn tiền khách' },
+      ...(CASHBACK_ENABLED ? [{ k: 'cashback' as const, label: 'Hoàn tiền sàn ngoài' }] : []),
+      { k: 'subscriptions', label: 'Gói định kỳ' },
+    ],
+  },
+  {
+    label: 'Khách hàng',
+    items: [
+      { k: 'users', label: 'Người dùng' },
+      { k: 'reviews', label: 'Đánh giá' },
+      { k: 'community', label: 'Cộng đồng' },
+      { k: 'supportChat', label: 'Chat CSKH' },
+      { k: 'quickReplies', label: 'CSKH mẫu tin nhanh' },
+    ],
+  },
+  {
+    label: 'Khuyến mãi và điểm',
+    items: [
+      { k: 'coupons', label: 'Mã giảm giá' },
+      { k: 'flashSales', label: 'Giờ vàng' },
+      { k: 'posCredits', label: 'Tích điểm tại quầy', keywords: 'điểm xanh sổ quầy thu ngân cộng điểm cửa hàng pos' },
+      { k: 'externalClaims', label: 'Tích điểm đơn sàn', keywords: 'điểm xanh shopee lazada tiktok sàn ảnh đơn khách gửi duyệt ảnh đơn' },
+      { k: 'campaigns', label: 'Chiến dịch' },
+      { k: 'bundles', label: 'Combo và mua kèm' },
+    ],
+  },
+  {
+    label: 'Đổi rác và game',
+    items: [
+      { k: 'waste', label: 'Đổi rác' },
+      { k: 'engagement', label: 'Nhiệm vụ' },
+    ],
+  },
+  {
+    label: 'Đại lý và đối tác',
+    items: [
+      { k: 'dealers', label: 'Đại lý' },
+      { k: 'dealerClaims', label: 'Thưởng đại lý' },
+      { k: 'dealerAccounts', label: 'Đại lý & công nợ' },
+      { k: 'dealerPrices', label: 'Lịch sử giá đại lý' },
+      { k: 'commissionRates', label: 'Hoa hồng & giá sỉ' },
+      { k: 'payouts', label: 'Thuế TNCN hoa hồng' },
+      { k: 'merchantProducts', label: 'Duyệt SP đối tác' },
+      { k: 'merchantFulfilment', label: 'Đơn đối tác & đối soát' },
+      { k: 'storefronts', label: 'Gian hàng' },
+      { k: 'brands', label: 'Nhãn hàng' },
+    ],
+  },
+  {
+    label: 'Nội dung',
+    items: [
+      { k: 'faqs', label: 'Câu hỏi thường gặp' },
+      { k: 'contentKit', label: 'Bộ nội dung CTV' },
+      { k: 'academy', label: 'Học viện CTV' },
+      { k: 'notificationTemplates', label: 'Mẫu thông báo', keywords: 'zns zalo mã mẫu tin nhắn thông báo template' },
+    ],
+  },
+  {
+    label: 'Nhân sự',
+    items: [
+      { k: 'staffRoster', label: 'Nhân sự & quyền', keywords: 'nhân viên phân quyền nhóm quyền cskh kho marketing kế toán gán quyền vai trò' },
+      { k: 'shiftApproval', label: 'Duyệt ca' },
+      { k: 'payroll', label: 'Lương' },
+      { k: 'attendance', label: 'Chấm công' },
+    ],
+  },
+  {
+    label: 'Cài đặt',
+    items: [
+      { k: 'config', label: 'Cấu hình', keywords: CONFIG_KEYWORDS },
+      { k: 'opsHealth', label: 'Sức khoẻ hệ thống', keywords: 'sức khoẻ hệ thống lỗi cron zalo mss pancake kết nối chậm cảnh báo giám sát trạng thái' },
+    ],
+  },
+];
+export const TABS = NAV_GROUPS.flatMap((g) => g.items);
+export const DEFAULT_TAB: Tab = 'inbox';
+
+/** Mục menu dẫn sang trang riêng, không phải tab: nên không nằm trong `Tab`, `NAV_GROUPS` hay `STAFF_TABS` mà chỉ gắn vào menu của ADMIN (xem `adminNavGroups`). */
+type AdminPageKey = 'catalogWpImages' | 'ecoFacts' | 'searchTerms' | 'guide' | 'goLive' | 'stockReconcile' | 'restockPlan' | 'packingDesk' | 'shortLinks' | 'eventWheel' | 'campaignWatch';
+type NavKey = Tab | AdminPageKey;
+const ADMIN_PAGE_KEYS: ReadonlySet<NavKey> = new Set<AdminPageKey>(['catalogWpImages', 'ecoFacts', 'searchTerms', 'guide', 'goLive', 'stockReconcile', 'restockPlan', 'packingDesk', 'shortLinks', 'eventWheel', 'campaignWatch']);
+/** Trang riêng có API mở thêm cho một nhóm nhân viên (`@AllowStaff`): nhân viên có nhóm đó cũng thấy lối vào, miễn mục neo nằm trong menu của họ. */
+type AdminPageLink = NavItem<NavKey> & { staff?: StaffPermission };
+export const isTabKey = (k: NavKey): k is Tab => !ADMIN_PAGE_KEYS.has(k);
+
+/**
+ * Trang riêng chỉ ADMIN mở được (API của chúng chỉ nhận ADMIN), xếp ngay sau mục tab neo: bổ sung ảnh dưới "Kiểm tra catalog" (API ảnh WordPress),
+ * Sự thật xanh, Từ khoá tìm kiếm và Cẩm nang cuối nhóm Nội dung (`admin/eco-facts`, `admin/search-synonyms`, `admin/articles`), Bảng kiểm Giờ G ngay sau "Sức khoẻ hệ thống" (`admin/golive`).
+ * Cẩm nang có `staff: 'MARKETING'`: nhân viên nhóm đó soạn và gửi duyệt, chỉ ADMIN đăng.
+ */
+const ADMIN_PAGE_LINKS: Partial<Record<Tab, AdminPageLink[]>> = {
+  catalogQuality: [
+    {
+      k: 'catalogWpImages',
+      label: 'Bổ sung ảnh hàng loạt',
+      href: '/admin/catalog-wp-images',
+      keywords: 'ảnh sản phẩm thiếu ảnh kéo thả dán ảnh duyệt ảnh wordpress tubutree.com tải ảnh đại diện',
+    },
+  ],
+  notificationTemplates: [
+    {
+      k: 'ecoFacts',
+      label: 'Sự thật xanh',
+      href: '/admin/su-that-xanh',
+      keywords: 'sự thật xanh nhãn xanh bao bì nhựa gram can refill trả vỏ nguồn giấy tờ hộ chiếu xanh eco facts điểm cộng xanh',
+    },
+    {
+      k: 'searchTerms',
+      label: 'Từ khoá tìm kiếm',
+      href: '/admin/tu-khoa-tim',
+      keywords: 'từ khoá tìm kiếm từ đồng nghĩa ô tìm gõ sai tìm phổ biến cụm dự phòng synonym',
+    },
+    {
+      k: 'guide',
+      label: 'Cẩm nang',
+      href: '/admin/cam-nang',
+      staff: 'MARKETING',
+      keywords: 'cẩm nang bài viết blog seo mẹo hướng dẫn quà tết đăng bài nháp tubutree.com/cam-nang',
+    },
+    {
+      k: 'eventWheel',
+      label: 'Sự kiện quay quà',
+      href: '/admin/su-kien-quay-qua',
+      keywords: 'sự kiện quay quà vòng quay giáng sinh noel tết 8/3 20/10 túi quà nhiệm vụ follow',
+    },
+    {
+      k: 'shortLinks',
+      label: 'Link rút gọn',
+      href: '/admin/link-ngan',
+      keywords: 'link rút gọn tubutree.com/t mã qr rút gọn đường dẫn gửi tin thu hồi link utm',
+    },
+  ],
+  returns: [
+    {
+      k: 'stockReconcile',
+      label: 'Đối soát tồn Pancake',
+      href: '/admin/doi-soat-kho',
+      staff: 'KHO',
+      keywords: 'đối soát tồn kho pancake lệch tồn âm tồn chưa gắn pancake biến thể sku đồng bộ kho',
+    },
+    {
+      k: 'restockPlan',
+      label: 'Kế hoạch nhập hàng',
+      href: '/admin/doi-soat-kho?tab=nhap-hang',
+      staff: 'KHO',
+      keywords: 'kế hoạch nhập hàng đặt hàng nhà cung cấp ncc sắp hết hàng tốc độ bán đủ bán báo hàng về chuông khách chờ file csv',
+    },
+    {
+      k: 'packingDesk',
+      label: 'Quét đóng gói',
+      href: '/admin/dong-goi',
+      staff: 'KHO',
+      keywords: 'quét đóng gói quét mã đơn mã vận đơn chụp ảnh gói hàng kho đóng hàng tra mã',
+    },
+  ],
+  opsHealth: [
+    {
+      k: 'goLive',
+      label: 'Bảng kiểm Giờ G',
+      href: '/admin/gio-g',
+      keywords: 'giờ g go-live mở bán sẵn sàng đơn thử pilot dọn đơn thử kịch bản migration hmac zns pancake gomdon bộ công thương',
+    },
+    {
+      k: 'campaignWatch',
+      label: 'Theo dõi 12.12',
+      href: '/admin/theo-doi-1212',
+      keywords: 'theo dõi 12.12 chiến dịch đơn theo giờ thanh toán lỗi món bán nhiều hàng sắp hết lỗi khách người trực',
+    },
+  ],
+};
+
+/** Menu theo quyền: chỉ mục `allowed` mở được; ADMIN (và nhân viên có nhóm `staff` của link) có thêm lối vào các trang riêng của `ADMIN_PAGE_LINKS` ngay sau mục neo. */
+export function adminNavGroups(allowed: ReadonlySet<Tab>, isAdmin: boolean, perms: readonly string[] = []): NavGroup<NavKey>[] {
+  const pageLinks = (k: Tab): NavItem<NavKey>[] =>
+    (ADMIN_PAGE_LINKS[k] ?? []).filter((l) => isAdmin || (l.staff !== undefined && perms.includes(l.staff)));
+  // ADMIN: "Cấu hình" (Bật/tắt tính năng...) lên nhóm "Hay dùng" ngay sau "Hôm nay", để khỏi mở nhóm "Cài đặt" gập ở cuối menu. Nhân viên không đổi.
+  const configShortcut = NAV_GROUPS.flatMap((g) => g.items).find((i) => i.k === 'config');
+  return NAV_GROUPS.map((g) => {
+    const items = g.items.filter((i) => allowed.has(i.k)).flatMap((i): NavItem<NavKey>[] => [i, ...pageLinks(i.k)]);
+    if (isAdmin && g.quick && configShortcut && allowed.has('config')) items.splice(Math.min(1, items.length), 0, configShortcut);
+    return { ...g, items };
+  }).filter((g) => g.items.length > 0);
+}
+
+/**
+ * Mục nhân viên (STAFF) mở được theo nhóm việc — khớp các route @AllowStaff ở API (staff-permissions.matrix.spec.ts);
+ * mọi nhân viên đều mở được tab Đổi rác (hàng đợi kho, màn đếm và quà chờ nhận; route /admin/waste/requests và /admin/waste/gift-redemptions mở cho STAFF, spec 16.2).
+ */
+const STAFF_TABS: Record<'BASE' | StaffPermission, Tab[]> = {
+  BASE: ['waste'],
+  CSKH: ['inbox', 'orders', 'externalOrders', 'externalClaims', 'returns', 'users', 'quickReplies', 'community', 'supportChat'],
+  KHO: ['inbox', 'orders', 'returns'],
+  MARKETING: ['inbox', 'reports', 'community', 'coupons', 'flashSales', 'campaigns', 'bundles', 'merchShelves', 'refillPairs', 'faqs', 'contentKit', 'academy', 'notificationTemplates'],
+  KE_TOAN: ['inbox', 'orders', 'externalClaims', 'reports', 'merchantFulfilment', 'customerRefunds', 'cashback', 'dealerClaims', 'dealerAccounts', 'payouts'],
+};
+export type WasteInboxKey =
+  | 'wasteToCount'
+  | 'wasteUnmatched'
+  | 'wasteBlockedPending'
+  | 'wastePointsPending'
+  | 'wastePerksPending'
+  | 'wasteTransitOverdue'
+  | 'wasteGiftOverdue'
+  | 'wasteOrderMismatch';
+export const WASTE_INBOX_SEEDS: Record<WasteInboxKey, Omit<WasteSeed, 'n'>> = {
+  wasteToCount: { section: 'requests', preset: 'toCount' },
+  wasteUnmatched: { section: 'requests', preset: 'unmatched' },
+  wasteBlockedPending: { section: 'requests', preset: 'customerBlocked' },
+  wastePointsPending: { section: 'points', preset: 'pending' },
+  wastePerksPending: { section: 'points', preset: 'perk' },
+  wasteTransitOverdue: { section: 'requests', preset: 'transitOverdue' },
+  wasteGiftOverdue: { section: 'gifts', preset: 'overdue' },
+  wasteOrderMismatch: { section: 'requests', preset: 'orderMismatch' },
+};
+export const isWasteInboxKey = (k: InboxKey): k is WasteInboxKey => k in WASTE_INBOX_SEEDS;
+
+export function staffTabs(perms: readonly string[]): Set<Tab> {
+  const out = new Set<Tab>(STAFF_TABS.BASE);
+  for (const p of perms) for (const t of STAFF_TABS[p as StaffPermission] ?? []) out.add(t);
+  return out;
+}
+
+export const TAB_KEYS = new Set<Tab>(TABS.map((t) => t.k));
+const ALL_TABS: ReadonlySet<Tab> = TAB_KEYS;
+const ALL_TABS_WITHOUT_NOEL: ReadonlySet<Tab> = new Set([...TAB_KEYS].filter((k) => k !== 'noel'));
+
+/**
+ * Tab Noel chỉ có khi giao diện mùa đang là Noel (`theme.seasonal`, cùng khoá nhóm "Giao diện theo mùa" ở Trung tâm tăng trưởng). Đọc
+ * `seasonalTheme` của cấu hình công khai (vài trăm byte, Trang chủ đã tải sẵn) chứ không tải cả bảng cấu hình admin chỉ để biết một khoá.
+ */
+type NoelTabState = 'on' | 'off' | 'loading';
+export function noelTabState(isAdmin: boolean, loading: boolean, seasonalTheme: string | undefined): NoelTabState {
+  if (!isAdmin) return 'off';
+  if (loading) return 'loading';
+  return seasonalTheme === 'christmas' ? 'on' : 'off';
+}
+/**
+ * Tab ADMIN được mở. Đang tải cấu hình thì Noel vẫn được mở (link `?tab=noel` không bị đá về tab đầu và ghi đè URL) nhưng chưa vào menu (`forMenu`):
+ * tải xong mà mùa không phải Noel thì tab biến mất.
+ */
+export function adminTabs(noel: NoelTabState, forMenu = false): ReadonlySet<Tab> {
+  return noel === 'on' || (noel === 'loading' && !forMenu) ? ALL_TABS : ALL_TABS_WITHOUT_NOEL;
+}
+
+/** Tab đầu tiên (theo thứ tự thanh bên) mà người xem được phép mở; nơi rơi về khi URL xin tab bị cấm. */
+export function firstAllowedTab(allowed: ReadonlySet<Tab>): Tab {
+  return TABS.find((t) => allowed.has(t.k))?.k ?? DEFAULT_TAB;
+}
