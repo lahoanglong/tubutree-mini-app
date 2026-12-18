@@ -21,7 +21,33 @@ export const isDefiniteNotCreated = (message: string): boolean => /^chodeli_http
 
 export type ChodeliPartnerOrderOutcome = 'sent' | 'not_found' | 'nothing_to_send' | 'cancelled_before_send' | 'nothing_to_cancel' | 'cancel_unknown_ref' | 'erp_already_cancelled';
 type PostResult = { status: number; reason: string | null };
-type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; redirect: 'manual'; signal: AbortSignal }) => Promise<{ status: number; text?: () => Promise<string> }>;
+type ResponseLike = { status: number; text?: () => Promise<string>; body?: { getReader?: () => { read(): Promise<{ done: boolean; value?: Uint8Array }>; cancel(): Promise<unknown> } } | null };
+type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; redirect: 'manual'; signal: AbortSignal }) => Promise<ResponseLike>;
+/** Thân trả lời hợp đồng mục A chỉ vài trăm byte. Quá trần này thì bỏ không đọc tiếp: ERP hỏng không được bơm dữ liệu vào bộ nhớ API trong 10 giây chờ. */
+export const CHODELI_PARTNER_ORDER_MAX_RESPONSE_BYTES = 64 * 1024;
+
+/** Thân trả lời, tối đa `CHODELI_PARTNER_ORDER_MAX_RESPONSE_BYTES`; quá trần hoặc không đọc được thì chuỗi rỗng (mã lỗi ngắn coi như không có). */
+async function cappedText(res: ResponseLike): Promise<string> {
+  try {
+    const reader = res.body?.getReader?.();
+    if (!reader) return ((await res.text?.()) ?? '').slice(0, CHODELI_PARTNER_ORDER_MAX_RESPONSE_BYTES);
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done || !value) break;
+      size += value.byteLength;
+      if (size > CHODELI_PARTNER_ORDER_MAX_RESPONSE_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        return '';
+      }
+      chunks.push(value);
+    }
+    return Buffer.concat(chunks).toString('utf8');
+  } catch {
+    return '';
+  }
+}
 
 /** Mã HTTP đáng thử lại: lỗi máy chủ, hết hạn, quá tần suất, 401 (có thể lệch giờ máy; hợp đồng mục A). Các 4xx còn lại là ERP từ chối dứt khoát. */
 export const isRetryableStatus = (status: number): boolean => status >= 500 || status === 401 || status === 408 || status === 425 || status === 429;
@@ -49,9 +75,9 @@ function statusIn(text: string): string | null {
 }
 
 /** Mã lỗi ngắn ERP trả (`{"error":"price_mismatch"}`); chỉ nhận chuỗi dạng mã, không nhận văn bản tự do (không để lọt SĐT/địa chỉ vào log). */
-async function reasonOf(res: { text?: () => Promise<string> }): Promise<string | null> {
+async function reasonOf(res: ResponseLike): Promise<string | null> {
   try {
-    const parsed: unknown = JSON.parse((await res.text?.()) ?? '');
+    const parsed: unknown = JSON.parse(await cappedText(res));
     const e = parsed && typeof parsed === 'object' ? (parsed as { error?: unknown }).error : null;
     return typeof e === 'string' && /^[a-z][a-z0-9_]{0,39}$/.test(e) ? e : null;
   } catch {
@@ -212,7 +238,7 @@ export class ChodeliPartnerOrderSender {
       const ms = Date.now() - started;
       const op = suffix ? 'huỷ' : 'gửi';
       if (res.status >= 200 && res.status < 300) {
-        const bodyText = (await res.text?.().catch(() => '')) ?? '';
+        const bodyText = await cappedText(res);
         const warnings = warningCountIn(bodyText);
         const okStatus = statusIn(bodyText);
         this.logger.log(`Chợ Deli ${code}: đã ${op} (HTTP ${res.status}, ${ms} ms, lần ${attempt}${warnings > 0 ? `, ERP cảnh báo ${warnings} dòng lệch giá cần nhân viên kiểm` : ''}).`);

@@ -20,6 +20,10 @@ describe('readChodeliPartnerOrderEnv', () => {
     expect(readChodeliPartnerOrderEnv({ ...on, PARTNER_B2C_ORDER_WEBHOOK_URL: undefined })).toMatchObject({ active: false, status: { URL: 'missing', SECRET: 'ok' } });
     expect(readChodeliPartnerOrderEnv({ ...on, PARTNER_B2C_ORDER_WEBHOOK_URL: 'http://erp.example.test/hook' })).toMatchObject({ active: false, status: { URL: 'invalid' } });
     expect(readChodeliPartnerOrderEnv({ ...on, PARTNER_B2C_ORDER_WEBHOOK_URL: 'https://u:p@erp.example.test/' }).active).toBe(false);
+    // URL huỷ = URL này + `/cancel`: query hay fragment sẽ nuốt hậu tố và đưa lệnh huỷ tới cổng tạo đơn.
+    expect(readChodeliPartnerOrderEnv({ ...on, PARTNER_B2C_ORDER_WEBHOOK_URL: 'https://erp.example.test/orders?t=1' })).toMatchObject({ active: false, status: { URL: 'invalid' } });
+    expect(readChodeliPartnerOrderEnv({ ...on, PARTNER_B2C_ORDER_WEBHOOK_URL: 'https://erp.example.test/orders#x' }).active).toBe(false);
+    expect(readChodeliPartnerOrderEnv({ ...on, PARTNER_B2C_ORDER_WEBHOOK_URL: 'https://erp.example.test/orders?' }).active).toBe(false);
     expect(readChodeliPartnerOrderEnv({ ...on, PARTNER_B2C_ORDER_WEBHOOK_SECRET: 'short' })).toMatchObject({ active: false, status: { SECRET: 'invalid' } });
   });
 

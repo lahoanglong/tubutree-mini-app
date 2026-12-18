@@ -549,6 +549,46 @@ describe('Nhiệm vụ đơn 199k', () => {
     expect(w.tickets('u1')).toBe(0);
   });
 
+  it('mua, quay hết, trả, mua đơn mới: KHÔNG cấp lại lượt (vòng mua rồi trả không cho lượt quay vô hạn)', async () => {
+    const opts = { prizes: [{ type: 'POINTS' }], users: U, delivered: 1 };
+    const w = world(opts);
+    for (let round = 0; round < 3; round += 1) {
+      opts.delivered = 1;
+      await w.svc.claimMission(slug, 'ORDER_199K', 'u1').catch(() => undefined);
+      const have = w.tickets('u1');
+      if (have > 0) w.ledger.push({ eventId: 'e1', userId: 'u1', delta: -have, reason: 'SPIN', idempotencyKey: `spin-${round}`, createdAt: new Date() });
+      opts.delivered = 0;
+      await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, { ...delivered(w), id: `o${round}` }));
+    }
+    expect(w.ledger.filter((l) => l.reason === 'M:ORDER_199K')).toHaveLength(1);
+    expect(w.ledger.filter((l) => l.reason === 'SPIN').reduce((n, l) => n - l.delta, 0)).toBe(2);
+    expect(w.tickets('u1')).toBe(0);
+  });
+
+  it('quay một nửa rồi trả, mua đơn mới: chỉ bù đúng lượt đã bị lấy lại, tổng lượt bằng khách không trả đơn nào', async () => {
+    const opts = { prizes: [{ type: 'POINTS' }], users: U, delivered: 0 };
+    const w = world(opts);
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:ORDER_199K', idempotencyKey: 'm:e1:u1:ORDER_199K:1', createdAt: new Date() });
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: -1, reason: 'SPIN', idempotencyKey: 'spin-a', createdAt: new Date() });
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, delivered(w)));
+    opts.delivered = 1;
+    await w.svc.claimMission(slug, 'ORDER_199K', 'u1');
+    expect(w.tickets('u1')).toBe(1);
+    await w.svc.claimMission(slug, 'ORDER_199K', 'u1').catch(() => undefined);
+    expect(w.tickets('u1')).toBe(1);
+  });
+
+  it('trả đơn khi CHƯA quay rồi mua đơn mới: lượt đã về trọn nên đơn mới nhận lại được', async () => {
+    const opts = { prizes: [{ type: 'POINTS' }], users: U, delivered: 0 };
+    const w = world(opts);
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:ORDER_199K', idempotencyKey: 'm:e1:u1:ORDER_199K:1', createdAt: new Date() });
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, delivered(w)));
+    expect(w.tickets('u1')).toBe(0);
+    opts.delivered = 1;
+    await w.svc.claimMission(slug, 'ORDER_199K', 'u1');
+    expect(w.tickets('u1')).toBe(2);
+  });
+
   it('trả đơn gọi lại hai lần chỉ trừ một lần', async () => {
     const w = world({ prizes: [{ type: 'POINTS' }], users: U, delivered: 0 });
     w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:ORDER_199K', idempotencyKey: 'm:e1:u1:ORDER_199K:1', createdAt: new Date() });

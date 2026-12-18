@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { computeMssSignature, computeMssSignatureV2 } from '../mss/mss-signer';
 import { MssCustomerOrdersController } from '../mss/mss-customer-orders.controller';
 import { MssCustomerOrdersService } from '../mss/mss-customer-orders.service';
+import { MssReadGate } from '../mss/mss-read-gate';
 import { buildPartnerB2cOrderBody, type PartnerOrderSource } from './chodeli-partner-order.body';
 
 /**
@@ -54,11 +55,12 @@ const MSS_PATH = '/api/integrations/mss/customer-orders';
 /** Phản hồi mẫu dựng bằng chính controller (không gõ tay), trạng thái dùng mã OrderStatus/PaymentStatus của Prisma, admin_url từ ADMIN_BASE_URL. */
 async function mssResponse() {
   const row = { code: 'TB1234567', status: 'SHIPPING', paymentStatus: 'PAID', total: 205000, createdAt: new Date('2026-12-16T03:00:00Z'), shippingPartner: 'BestExpress', shippingCode: 'BE123', shippingStatus: 'in_transit', trackingLink: 'https://tracking.example.com/BE123' };
-  const prisma = { user: { findFirst: async () => ({ id: 'u1' }) }, order: { findMany: async () => [row] } };
+  const tx = { $executeRawUnsafe: async () => 0, user: { findFirst: async () => ({ id: 'u1' }) }, order: { findMany: async (args: { where: { userId?: string } }) => (args.where.userId ? [row] : []) } };
+  const prisma = { $transaction: (fn: (t: typeof tx) => Promise<unknown>) => fn(tx) };
   const prev = process.env.ADMIN_BASE_URL;
   process.env.ADMIN_BASE_URL = 'https://admin.example.com';
   try {
-    return await new MssCustomerOrdersController(new MssCustomerOrdersService(prisma as never)).customerOrders('0901234567');
+    return await new MssCustomerOrdersController(new MssCustomerOrdersService(prisma as never), new MssReadGate()).customerOrders('0901234567', 'org-1', { setHeader: () => undefined });
   } finally {
     if (prev === undefined) delete process.env.ADMIN_BASE_URL;
     else process.env.ADMIN_BASE_URL = prev;

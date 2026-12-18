@@ -108,6 +108,21 @@ describe('ChodeliPartnerOrderSender', () => {
     expect(await sender.deliver('TT9')).toBe('sent');
   });
 
+  it('thân trả lời quá 64 KiB bị bỏ, không đọc hết vào bộ nhớ: mã lỗi coi như không có, phân loại theo mã HTTP vẫn đúng', async () => {
+    const chunk = new Uint8Array(16 * 1024).fill(0x61);
+    let reads = 0;
+    const cancel = jest.fn().mockResolvedValue(undefined);
+    const endless = { getReader: () => ({ read: async () => ({ done: false, value: (reads += 1) && chunk }), cancel }) };
+    const { sender } = setup(ON, ORDER, jest.fn().mockResolvedValue({ status: 422, body: endless, text: async () => { throw new Error('không được gọi text() khi có luồng'); } }));
+    await expect(sender.deliver('TB1')).rejects.toThrow(/^chodeli_http_422$/);
+    expect(reads).toBe(5);
+    expect(cancel).toHaveBeenCalledTimes(1);
+
+    const small = (text: string) => ({ getReader: () => { let sent = false; return { read: async () => (sent ? { done: true } : ((sent = true), { done: false, value: new TextEncoder().encode(text) })), cancel }; } });
+    const ok = setup(ON, ORDER, jest.fn().mockResolvedValue({ status: 422, body: small('{"error":"unknown_sku"}') })).sender;
+    await expect(ok.deliver('TB1')).rejects.toThrow(/^chodeli_http_422_unknown_sku$/);
+  });
+
   it('3xx: không theo chuyển hướng, dừng dứt khoát', async () => {
     const { doFetch, sender } = setup(ON, ORDER, jest.fn().mockResolvedValue({ status: 307 }));
     await expect(sender.deliver('TT9')).rejects.toBeInstanceOf(UnrecoverableError);

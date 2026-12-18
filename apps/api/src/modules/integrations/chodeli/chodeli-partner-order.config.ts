@@ -26,7 +26,9 @@ function parseUrl(raw: string, nodeEnv: string | undefined): string | null {
   } catch {
     return null;
   }
-  if (url.username || url.password || url.hash) return null;
+  // Query cũng bị từ chối: URL huỷ là URL này + `/cancel`, có query thì hậu tố rơi vào query và lệnh huỷ tới nhầm cổng tạo đơn.
+  // `url.search` rỗng với dấu `?` trần ở cuối, nên kiểm cả chuỗi gốc.
+  if (url.username || url.password || url.hash || url.search || raw.includes('?')) return null;
   const localHttp = url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
   if (url.protocol !== 'https:' && !(localHttp && nodeEnv !== 'production')) return null;
   return url.toString();

@@ -68,6 +68,8 @@ const PUBLIC_ROUTES = [
   'GET /group-buy',
   'GET /group-buy/:id',
   'GET /health',
+  // Không JWT nhưng bắt buộc header x-health-token khớp HEALTH_DEEP_TOKEN; chưa đặt biến thì 404.
+  'GET /health/deep',
   'GET /home',
   'GET /img',
   'GET /integrations/mss/customer-orders',
