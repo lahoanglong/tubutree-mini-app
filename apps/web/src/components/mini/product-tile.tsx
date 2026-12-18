@@ -62,6 +62,7 @@ const BADGE_TONE: Record<CardBadge['kind'], BadgeTone> = {
   flash: 'flash',
   discount: 'promo',
   combo: 'brand',
+  preorder: 'info',
   featured: 'verified',
   loved: 'verified',
   new: 'brand',
@@ -150,7 +151,8 @@ export function ProductTile({
   );
 
   const showRank = !isLine && variant === 'rank' && view.rank !== null;
-  const hasOverlay = showRank || (imageBadge && !isLine) || out;
+  const imageCaption = isLine ? null : (view.imageCaption ?? null);
+  const hasOverlay = showRank || (imageBadge && !isLine) || imageCaption || out;
 
   return (
     <div
@@ -239,6 +241,20 @@ export function ProductTile({
                   ) : (
                     imageBadge.text
                   )}
+                </Badge>
+              </div>
+            )}
+            {imageCaption && (
+              <div
+                data-ds-part="image-caption"
+                style={{
+                  position: 'absolute',
+                  left: 'var(--space-inline-sm)',
+                  bottom: 'var(--space-stack-sm)',
+                }}
+              >
+                <Badge tone="neutral" size="sm">
+                  {imageCaption}
                 </Badge>
               </div>
             )}

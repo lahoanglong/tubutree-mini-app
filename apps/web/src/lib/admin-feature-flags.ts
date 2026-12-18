@@ -401,6 +401,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Lịch tự chạy 19:40 dừng. Vẫn chạy tay được khi "Đồng bộ thực đơn Chodeli" còn bật.',
   },
   {
+    key: 'food.muaho.enabled',
+    label: 'Đồng bộ hàng Mua hộ Chợ Deli (đặt trước)',
+    description: 'Cho đồng bộ hàng Mua hộ từ danh mục B2C của Chợ Deli vào khu Thực phẩm, có nhãn "Đặt trước". Cần cả "Đồng bộ thực đơn Chodeli" bật. Đơn có món Mua hộ chưa gửi được sang ERP: hộp thư admin báo để KAM đặt tay.',
+    fallback: false,
+    onWarning: 'Lệnh đồng bộ và lượt 19:40 sẽ tạo, sửa và tắt món Mua hộ theo ERP. Món mới có tồn theo "food.chodeli.default_stock" (0 thì chưa bán được). Mỗi đơn có món Mua hộ cần KAM đặt tay với Chợ Deli.',
+    offWarning: 'Không đồng bộ Mua hộ nữa. Món đã tạo giữ nguyên.',
+  },
+  {
     key: 'zones.flower_enabled',
     label: 'Khu Hoa & Quà tặng (Giao bởi La Vie Est Belle)',
     description: 'Mở trang /hoa-tuoi (web) với giao diện riêng và nhãn "Giao bởi La Vie Est Belle - Flower & Gift". Khách điền lời chúc in thiệp, người nhận, khung giờ giao khi mua hoa. Tắt (mặc định) thì trang trả 404 và cấu hình công khai không đổi.',

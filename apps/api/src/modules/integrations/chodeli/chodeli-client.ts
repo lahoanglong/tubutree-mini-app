@@ -1,5 +1,5 @@
 /**
- * Read-only client for Chodeli's public storefront-menu. It has ONE method and sends GET only: there is no way to write to Chodeli from here.
+ * Read-only client for Chodeli's public storefront-menu and B2C catalog. It sends GET only: there is no way to write to Chodeli from here.
  * The fetch implementation is injected so a spec can prove the method and URL without the network.
  */
 export type ChodeliFetch = (url: string, init: { method: 'GET'; headers: Record<string, string>; signal: AbortSignal; redirect: 'error' }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
@@ -27,10 +27,27 @@ export class ChodeliMenuClient {
 
   /** The raw feed body. Shape is judged by planChodeliSync (a broken answer throws there, it never reads as an empty menu). */
   async fetchMenu(branchCode: string): Promise<unknown> {
+    return this.getJson('/api/public/storefront-menu', branchCode);
+  }
+
+  /** Danh mục B2C đã duyệt trên ERP (ảnh thương mại, mô tả, `catalogType`, `isIllustrativeImage`); bộ đồng bộ Mua hộ chỉ lấy dòng `MUA_HO`. */
+  async fetchB2cCatalog(branchCode: string): Promise<unknown> {
+    return this.getJson('/api/public/b2c-catalog', branchCode);
+  }
+
+  private async getJson(
+    path: '/api/public/storefront-menu' | '/api/public/b2c-catalog',
+    branchCode: string,
+  ): Promise<unknown> {
     const base = (this.baseUrl ?? '').trim().replace(/\/+$/, '');
-    if (!/^https:\/\//.test(base) && !/^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(base)) throw new ChodeliClientError('not_configured', 'CHODELI_BASE_URL chưa đặt, hoặc không phải https (http chỉ cho localhost)');
-    if (!BRANCH.test(branchCode)) throw new ChodeliClientError('bad_branch', 'mã chi nhánh không hợp lệ');
-    const url = `${base}/api/public/storefront-menu?branch=${encodeURIComponent(branchCode)}`;
+    if (!/^https:\/\//.test(base) && !/^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(base))
+      throw new ChodeliClientError(
+        'not_configured',
+        'CHODELI_BASE_URL chưa đặt, hoặc không phải https (http chỉ cho localhost)',
+      );
+    if (!BRANCH.test(branchCode))
+      throw new ChodeliClientError('bad_branch', 'mã chi nhánh không hợp lệ');
+    const url = `${base}${path}?branch=${encodeURIComponent(branchCode)}`;
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), this.timeoutMs);
     try {

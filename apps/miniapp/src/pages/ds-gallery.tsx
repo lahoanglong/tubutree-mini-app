@@ -1,7 +1,19 @@
 import { useState, type ReactNode } from 'react';
 import { Page } from 'zmp-ui';
 import { Truck } from 'lucide-react';
-import { GALLERY_ADVENT, GALLERY_STORY_PRODUCTS, GALLERY_COMBO_ITEMS, GALLERY_PICKER_ROWS, GALLERY_SLIDES, GALLERY_SORT_OPTIONS, GALLERY_VOUCHERS, galleryCombo, galleryEnd, type GalleryVoucher } from '@tubutree/app-core/commerce/ds-gallery-data';
+import {
+  GALLERY_ADVENT,
+  GALLERY_STORY_PRODUCTS,
+  GALLERY_COMBO_ITEMS,
+  GALLERY_PICKER_ROWS,
+  GALLERY_QUICK_SPECS,
+  GALLERY_SLIDES,
+  GALLERY_SORT_OPTIONS,
+  GALLERY_VOUCHERS,
+  galleryCombo,
+  galleryEnd,
+  type GalleryVoucher,
+} from '@tubutree/app-core/commerce/ds-gallery-data';
 import { BannerCarousel } from '../components/ui/banner-carousel';
 import { ComboCard } from '../components/ui/combo-card';
 import { ProductStoryShowcase } from '../components/ui/product-story-showcase';
@@ -32,6 +44,7 @@ import { OrderTrackingPill } from '../components/orders/order-tracking-pill';
 import { StorefrontTrustChips } from '../components/shop-page/storefront-trust-chips';
 import { PdpBuyModes } from '../components/product/pdp-buy-modes';
 import { PdpHighlights } from '../components/product/pdp-highlights';
+import { PdpQuickSpecs } from '../components/product/pdp-quick-specs';
 import { PdpDetailRow } from '../components/product/pdp-detail-row';
 import { PointsToggleRow } from '../components/checkout/points-toggle-row';
 import { AdventGreenStrip, ChristmasHomeHero } from '../components/season/christmas-home';
@@ -466,6 +479,14 @@ export default function DsGalleryPage() {
           <Variant label="một dòng lợi ích">
             <PdpHighlights rows={GALLERY_HIGHLIGHTS_SHORT} productSlug="ds-gallery" />
           </Variant>
+        </Group>
+
+        <Group name="pdp-quick-specs">
+          {GALLERY_QUICK_SPECS.map((g) => (
+            <Variant key={g.label} label={g.label}>
+              <PdpQuickSpecs view={g.view} />
+            </Variant>
+          ))}
         </Group>
 
         <Group name="pdp-detail-row">

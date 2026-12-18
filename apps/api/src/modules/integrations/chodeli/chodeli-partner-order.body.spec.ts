@@ -204,6 +204,43 @@ describe('buildPartnerInboundOrderBody', () => {
     });
   });
 
+  describe('hàng Mua hộ (CDL-MH-…)', () => {
+    const MH = line('CDL-MH-cm5banhpho01a1b2c3d4e5', { quantity: 1, total: 52000 });
+    const withMuaHo = (extra: Parameters<typeof order>[1] = {}) =>
+      order([...FOOD_LINES, MH], { total: 262000, ...extra });
+
+    it('không gửi dòng Mua hộ (route ERP v2.0 trả 409 cả đơn); COD ghi rõ phần tiền còn lại thuộc lượt giao Mua hộ', () => {
+      const body = buildPartnerInboundOrderBody(withMuaHo())!;
+      expect(body.items).toEqual([
+        { productId: 'cm5rau01a1b2c3d4e5f6g7h8', qty: 2 },
+        { productId: 'cm5gao02a1b2c3d4e5f6g7h8', qty: 3 },
+      ]);
+      expect(body.items.some((i) => i.productId.startsWith('MH'))).toBe(false);
+      expect(body.note).toBe(
+        'Thu COD 190.000đ · Đơn tách: chỉ gồm hàng Chợ Deli · Mua hộ đặt riêng 1 món, thu COD phần này 72.000đ · Gọi trước khi giao',
+      );
+    });
+
+    it('mã giảm giá làm tổng thấp hơn: phần Mua hộ là đúng số khách còn nợ; đã trả trước hay lẫn hàng Tubu thì không ghi số', () => {
+      expect(buildPartnerInboundOrderBody(withMuaHo({ total: 202000 }))!.note).toContain(
+        'thu COD phần này 12.000đ',
+      );
+      expect(buildPartnerInboundOrderBody(withMuaHo({ paymentStatus: 'PAID' }))!.note).toContain(
+        'Mua hộ đặt riêng 1 món ·',
+      );
+      const mixed = order([...FOOD_LINES, MH, line('TUBU-001', { total: 50000 })], {
+        total: 312000,
+      });
+      expect(buildPartnerInboundOrderBody(mixed)!.note).toContain('Mua hộ đặt riêng 1 món ·');
+    });
+
+    it('đơn chỉ có Mua hộ thì không có gì để gửi ERP', () => {
+      expect(
+        buildPartnerInboundOrderBody(order([line('CDL-MH-cm5banhpho01a1b2c3d4e5')])),
+      ).toBeNull();
+    });
+  });
+
   describe('ngày giao', () => {
     const dateOf = (shippingAddress: unknown) =>
       buildPartnerInboundOrderBody(order(FOOD_LINES, { shippingAddress }))!.deliveryDate;

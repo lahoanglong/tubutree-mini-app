@@ -1,6 +1,7 @@
 import { resolveServedMedia } from '@tubutree/app-core/served-media';
 import { withProductCopyFallback } from '@tubutree/app-core/commerce/product-copy-fallback';
 import { foodZonePageOf, type FoodZonePage } from '@tubutree/app-core/food-zone';
+import type { PublicQuickSpecs } from '@tubutree/shared-types';
 import { formatVnd } from './format-vnd';
 import { DEFAULT_LEGAL_VARS, isBctNoticeUrl, legalDeliveryOf, type LegalVars } from './legal';
 // API_BASE_URL (server-runtime, ưu tiên) cho phép đổi endpoint khi deploy mà không rebuild;
@@ -133,6 +134,10 @@ export interface ProductDetail {
   fulfiller?: ProductFulfiller;
   /** Hàng của gian hàng đối tác (tự giao hoặc Tubu giao hộ): chỉ bán giá lẻ, không dùng Điểm Xanh. API cũ chưa trả → hàng Tubu. */
   partnerOwned?: boolean;
+  /** Thông số nhanh Thực phẩm/Hoa (API đã bỏ nguồn); `pdpQuickSpecsView` vẫn đọc lại qua `parseQuickSpecs`. */
+  quickSpecs?: PublicQuickSpecs | null;
+  /** Ảnh đầu là ảnh sản phẩm tương đương: thư viện ảnh ghi "Hình minh hoạ". */
+  imageIllustrative?: boolean;
 }
 
 export interface ProductFulfiller {
@@ -317,6 +322,10 @@ export interface StorefrontItem {
     /** Phân loại đại diện / CTV ghim: "Thêm cả combo" cần một variationId cho mỗi món. */
     repVariationId?: string;
     pinnedVariationId?: string;
+    /** Món đặt trước (Mua hộ Chợ Deli): thẻ ghi "Đặt trước". */
+    preorder?: boolean;
+    /** Ảnh đầu là ảnh tương đương: thẻ ghi "Hình minh hoạ". */
+    illustrative?: boolean;
   };
 }
 

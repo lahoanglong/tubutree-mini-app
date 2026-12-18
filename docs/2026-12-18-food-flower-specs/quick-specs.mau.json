@@ -1,0 +1,32 @@
+{
+  "items": [
+    {
+      "slug": "lveb-<slug-bo-hoa>",
+      "quickSpecs": {
+        "kind": "flower",
+        "mainFlowers": ["<hoa chính, tối đa 4>"],
+        "accentFlowers": ["<hoa phụ>"],
+        "tones": ["<tông màu>"],
+        "size": "<Cao .. cm · rộng .. cm>",
+        "occasions": ["Sinh nhật"],
+        "meaning": "<ý nghĩa bó hoa, tối đa 280 ký tự, chép đúng bài đăng>",
+        "care": "<cách dưỡng hoa tươi lâu, tối đa 280 ký tự>",
+        "source": { "channel": "facebook", "url": "https://www.facebook.com/<bài đăng chính chủ>" }
+      }
+    },
+    {
+      "sku": "CDL-MH-<mã món ERP>",
+      "quickSpecs": {
+        "kind": "food",
+        "origin": "<nơi trồng/nuôi, vd Đà Lạt>",
+        "pack": "<quy cách, vd Túi 500 g>",
+        "storage": "cold",
+        "storageNote": "<câu bảo quản ngắn>",
+        "shelfLife": "<hạn dùng, vd 5 ngày>",
+        "dishes": ["<món gợi ý, tối đa 4>"],
+        "source": { "channel": "erp" }
+      },
+      "imageIllustrative": true
+    }
+  ]
+}

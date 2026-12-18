@@ -144,6 +144,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261218000000_partner_order_pushes_acked_at',
   // Bảng order_flower_proofs mới (ảnh bó hoa thật trước giao), khoá ngoại tới orders có cascade; image cũ không đọc, không ghi bảng này.
   '20261218090000_order_flower_proofs',
+  // Thêm 2 cột vào products: quickSpecs JSONB (rỗng được) và imageIllustrative BOOLEAN DEFAULT false (hằng, không viết lại bảng); image cũ không đọc, không ghi; lock_timeout 5s.
+  '20261218170000_product_quick_specs',
 ];
 
 /**

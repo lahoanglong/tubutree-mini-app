@@ -50,6 +50,8 @@ import { ProductViewTracker } from './product-view-tracker';
 import { PdpChatButton, PdpContentKitRow, PdpCoupons, PdpFlashBar, PdpFreeship, PdpGroupBuyRow, PdpLowStock, PdpPointsEarn, PdpQuantityTiers, PdpShippingRow, PdpSold } from './pdp-extras';
 import { PdpBuyModeStrip } from './pdp-buy-mode-strip';
 import { PdpHighlightsBlock } from './pdp-highlights-block';
+import { pdpQuickSpecsView } from '@tubutree/app-core/commerce/pdp-quick-specs';
+import { PdpQuickSpecs } from '@/components/mini/pdp-quick-specs';
 import { PdpAddOns, PdpAddOnScope } from './pdp-addons';
 import { PdpBundles } from './pdp-bundles';
 import { compareRows } from './compare-view';
@@ -159,6 +161,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const unavailableText = pdpUnavailableText(product);
   const originLink = pdpOriginLink(product.brand);
   const originView = pdpOriginView(product, { originChip: originLink !== null });
+  const quickSpecsView = pdpQuickSpecsView(product, { foodCutoff: publicConfig?.zoneCutoff });
   const partnerNote = unavailableText ? null : pdpPartnerNote(product);
   const fulfillerIsTubu = fulfillerText === 'Tubu Tree giao hàng';
   const retailOnly = isRetailOnly(product);
@@ -260,7 +263,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <PdpLayout
           gallery={
             <div data-pdp-block="gallery" className="min-w-0">
-              <ProductGallery images={images} videos={[...(product.videos ?? []), ...(product.youtubeVideos ?? [])]} name={product.name} variationImages={variationImages} pdpSlug={product.slug} chodeliFood={isChodeliProduct({ brand: product.brand, sku: product.variations[0]?.sku })} />
+              <ProductGallery images={images} videos={[...(product.videos ?? []), ...(product.youtubeVideos ?? [])]} name={product.name} variationImages={variationImages} pdpSlug={product.slug} chodeliFood={isChodeliProduct({ brand: product.brand, sku: product.variations[0]?.sku })} illustrative={product.imageIllustrative === true} />
               {product.variations.some((v) => isChodeliMuaHoSku(v.sku)) && (
                 <div className="px-4 pt-2 md:px-0"><Badge tone="info">{fillCopy('pdp.muaHo')}</Badge></div>
               )}
@@ -401,6 +404,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   ecoFacts={(product as { ecoFacts?: unknown }).ecoFacts}
                   productSlug={product.slug}
                 />
+              </div>
+              {/* Thông số nhanh: chỉ Thực phẩm Chợ Deli và Hoa La Vie Est Belle (`pdpQuickSpecsView`). */}
+              <div className="empty:hidden md:[&>.tubu-specs]:px-0">
+                <PdpQuickSpecs view={quickSpecsView} />
               </div>
             </div>
           }

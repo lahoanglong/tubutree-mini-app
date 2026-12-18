@@ -1,7 +1,9 @@
 import { useNavigate } from 'zmp-ui';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
+import { fillTileCopy } from '@tubutree/app-core/commerce/tile-copy';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { unitOfName } from '@tubutree/app-core/zone-market';
+import { Badge } from './badge';
 import { formatVnd } from '../../utils/format';
 import { haptic } from '../../utils/haptic';
 import { ProductImage } from './product-image';
@@ -18,7 +20,7 @@ export function ZoneMarketCard({ product, badge }: { product: ProductCard; badge
       <button
         type="button"
         className="tubu-press"
-        aria-label={unit ? fillCopy('zone.priceSpoken', { name: product.name, price: priceText, unit }) : `${product.name}, ${priceText}`}
+        aria-label={`${product.preorder === true ? `${fillTileCopy('badge.preorder')} ` : ''}${unit ? fillCopy('zone.priceSpoken', { name: product.name, price: priceText, unit }) : `${product.name}, ${priceText}`}`}
         onClick={() => {
           haptic('light');
           navigate(`/product/${encodeURIComponent(product.slug)}`);
@@ -28,6 +30,35 @@ export function ZoneMarketCard({ product, badge }: { product: ProductCard; badge
         {/* Khung vuông 1:1 giữ chỗ trước khi ảnh về; ảnh hiện trọn (contain), không cắt. */}
         <div data-market-image="" style={{ position: 'relative', width: '100%', aspectRatio: '1 / 1', overflow: 'hidden', borderRadius: 'var(--radius-control)', background: 'var(--color-bg-media)' }}>
           <ProductImage src={product.thumbnail} brand={product.brand} fit="contain" />
+          {product.preorder === true && (
+            <span
+              data-ds-part="label"
+              style={{
+                position: 'absolute',
+                left: 'var(--space-inline-sm)',
+                top: 'var(--space-stack-sm)',
+              }}
+            >
+              <Badge tone="info" size="sm">
+                {fillTileCopy('badge.preorder')}
+              </Badge>
+            </span>
+          )}
+          {product.illustrative === true && (
+            <span
+              data-ds-part="image-caption"
+              aria-hidden
+              style={{
+                position: 'absolute',
+                left: 'var(--space-inline-sm)',
+                bottom: 'var(--space-stack-sm)',
+              }}
+            >
+              <Badge tone="neutral" size="sm">
+                {fillTileCopy('image.illustrative')}
+              </Badge>
+            </span>
+          )}
         </div>
         <Text variant="body-md" as="div" style={{ marginTop: 'calc(var(--space-stack-xs) * 1.5)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', minHeight: '2.8em' }}>{product.name}</Text>
         <div data-market-price="" style={{ display: 'flex', alignItems: 'baseline', gap: 'var(--space-stack-xs)', flexWrap: 'wrap' }}>

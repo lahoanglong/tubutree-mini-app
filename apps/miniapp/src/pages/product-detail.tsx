@@ -50,6 +50,7 @@ import { QuantitySelector } from '../components/ui/quantity-selector';
 import { brandAccent, brandBrowseLabel, brandBrowsePath } from '../utils/brands';
 import { pdpOriginLink } from '../utils/brand-origins';
 import { pdpOriginView } from '@tubutree/app-core/commerce/pdp-origin';
+import { pdpQuickSpecsView } from '@tubutree/app-core/commerce/pdp-quick-specs';
 import { formatVnd, formatSold } from '../utils/format';
 import { soldPercent } from '../utils/flash-display';
 import { vi } from '../i18n/vi';
@@ -143,6 +144,7 @@ import { pdpRefillOffer, refillCardView, refillFlashLine, refillPairQuery, type 
 import { coreHttp } from '../services/core-http';
 import { PdpDescription, PdpIngredients } from '../components/product/pdp-info-blocks';
 import { PdpOriginGuide } from '../components/product/pdp-origin-guide';
+import { PdpQuickSpecs } from '../components/product/pdp-quick-specs';
 import { ListRow } from '../components/ui/list-row';
 
 // Cảnh câu chuyện kéo theo sprite, CSS và ảnh: nạp lười để gói đầu của trang không phải gánh khi khách không mở tới.
@@ -320,6 +322,11 @@ export default function ProductDetailPage() {
     const d = product.data;
     return d ? pdpOriginView(d, { originChip: pdpOriginLink(d.brand) !== null }) : null;
   }, [product.data]);
+  const quickSpecsView = useMemo(
+    () =>
+      product.data ? pdpQuickSpecsView(product.data, { foodCutoff: config.zoneCutoff }) : null,
+    [product.data, config.zoneCutoff],
+  );
   const hasDescription = useMemo(() => {
     const text = product.data?.description;
     return !!text && parseRichText(text).length > 0;
@@ -939,7 +946,16 @@ export default function ProductDetailPage() {
       <ShopTopBar title={p.name} threshold={PDP_TITLE_BAR_FROM} />
       <div data-pdp-block="gallery">
         {/* `selectedId` chỉ có sau khi khách tự chọn phân loại (chỉ có từ 2 phân loại): lúc mở trang (phân loại mặc định) thư viện không nhảy, ảnh đầu vẫn là ảnh LCP. */}
-        <Gallery key={p.slug} images={p.images.length > 0 ? p.images : p.thumbnail ? [p.thumbnail] : []} videos={p.videos} clips={playableClips(clipsQ.data?.items ?? [])} alt={p.name} focusSrc={selectedId && variations.length > 1 ? selected?.imageUrl : null} chodeliFood={isChodeliProduct({ brand: p.brand, sku: variations[0]?.sku })} />
+        <Gallery
+          key={p.slug}
+          images={p.images.length > 0 ? p.images : p.thumbnail ? [p.thumbnail] : []}
+          videos={p.videos}
+          clips={playableClips(clipsQ.data?.items ?? [])}
+          alt={p.name}
+          focusSrc={selectedId && variations.length > 1 ? selected?.imageUrl : null}
+          chodeliFood={isChodeliProduct({ brand: p.brand, sku: variations[0]?.sku })}
+          illustrative={p.imageIllustrative === true}
+        />
         {variations.some((v) => isChodeliMuaHoSku(v.sku)) && (
           <Box px={4} pt={2} style={{ background: 'var(--color-bg-surface)' }}>
             <Badge tone="info" size="sm">{fillCopy('pdp.muaHo')}</Badge>
@@ -1260,6 +1276,9 @@ export default function ProductDetailPage() {
 
       {/* ── Điểm nổi bật: tối đa 3 dòng gộp mô tả ngắn, Điểm cộng xanh, chứng nhận ── */}
       <PdpHighlights rows={highlights} productSlug={p.slug} />
+
+      {/* ── Thông số nhanh: chỉ Thực phẩm Chợ Deli và Hoa La Vie Est Belle ── */}
+      <PdpQuickSpecs view={quickSpecsView} />
 
       {/* ── Chi tiết sản phẩm: Thành phần, Nguồn gốc & cách dùng, Mô tả chi tiết là các dòng gập sẵn trong một dải ── */}
       {hasDetails && (
@@ -1642,11 +1661,33 @@ export function GallerySlide({ src, alt, eager }: { src: string; alt: string; ea
 }
 
 /** Carousel ảnh và video scroll-snap + dots — không cần lib ngoài. `focusSrc`: ảnh của phân loại khách vừa chọn, cuộn tới ô ảnh đó. */
-export function Gallery({ images, videos, clips, alt, focusSrc, chodeliFood = false }: { images: string[]; videos?: string[]; clips?: readonly PdpClipMedia[]; alt: string; focusSrc?: string | null; chodeliFood?: boolean }) {
+export function Gallery({
+  images,
+  videos,
+  clips,
+  alt,
+  focusSrc,
+  chodeliFood = false,
+  illustrative = false,
+}: {
+  images: string[];
+  videos?: string[];
+  clips?: readonly PdpClipMedia[];
+  alt: string;
+  focusSrc?: string | null;
+  chodeliFood?: boolean;
+  /** Ảnh đầu là ảnh sản phẩm tương đương (`imageIllustrative`): ghi "Hình minh hoạ" trên ảnh đó. */
+  illustrative?: boolean;
+}) {
   const [index, setIndex] = useState(0);
   // Ảnh không bấm được nên vùng cuộn phải tự focus được khi tràn, nếu không bàn phím không lật ảnh được (axe scrollable-region-focusable).
   const track = useScrollHints<HTMLDivElement>();
-  const media = pdpMedia(images, videos, { clips, chodeliFood, realPhotoBadge: fillCopy('pdp.realPhoto') });
+  const media = pdpMedia(images, videos, {
+    clips,
+    chodeliFood,
+    realPhotoBadge: fillCopy('pdp.realPhoto'),
+    ...(illustrative ? { illustrativeBadge: fillCopy('image.illustrative') } : {}),
+  });
   const firstVideo = pdpFirstVideoIndex(media);
   const jumpTo = pdpMediaIndexOfImage(media, focusSrc);
   const trackEl = track.ref;

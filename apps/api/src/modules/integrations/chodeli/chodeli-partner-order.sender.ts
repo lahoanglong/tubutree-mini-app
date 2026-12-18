@@ -2,7 +2,8 @@ import { safeErrorText } from '../../../common/prisma-log-safe';
 import { createHmac } from 'node:crypto';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { UnrecoverableError } from 'bullmq';
-import { isChodeliSku } from '@tubutree/shared-types';
+import { isChodeliMuaHoSku, isChodeliSku } from '@tubutree/shared-types';
+import { ChodeliPartnerOrderAlertService } from './chodeli-partner-order.alert.service';
 import { PrismaService } from '../../../prisma/prisma.service';
 import {
   buildPartnerInboundOrderBody,
@@ -91,6 +92,7 @@ export class ChodeliPartnerOrderSender {
     private readonly prisma: PrismaService,
     @Optional() @Inject(CHODELI_PARTNER_ORDER_ENV_READER) readEnv?: () => ChodeliPartnerOrderEnv,
     @Optional() @Inject(CHODELI_PARTNER_ORDER_FETCH) doFetch?: FetchLike,
+    @Optional() private readonly alerts?: ChodeliPartnerOrderAlertService,
   ) {
     this.store = new Proxy(this.prisma.partnerOrderPush, {
       get: (target, prop, receiver) => {
@@ -121,6 +123,17 @@ export class ChodeliPartnerOrderSender {
       this.logger.warn(`Chợ Deli ${code}: không tìm thấy đơn.`);
       return 'not_found';
     }
+    // Mua hộ không đi qua route ERP (hợp đồng v2.0): báo admin để KAM đặt tay, kể cả khi đơn chỉ có Mua hộ và không có gì để gửi. Khử lặp theo đơn.
+    const muaHo = order.items.filter((i) => isChodeliMuaHoSku(i.sku));
+    if (muaHo.length > 0 && order.status !== 'CANCELLED' && this.alerts)
+      await this.alerts.alert(
+        code,
+        'muaho_manual',
+        `${muaHo.length} món (${muaHo
+          .slice(0, 3)
+          .map((i) => i.sku.replace(/^CDL-/, ''))
+          .join(', ')}${muaHo.length > 3 ? '…' : ''})`,
+      );
     const body = buildPartnerInboundOrderBody(order);
     if (!body) {
       this.logger.warn(
@@ -158,7 +171,7 @@ export class ChodeliPartnerOrderSender {
       return now?.pushState === 'CONFIRMED' ? 'sent' : 'cancelled_before_send';
     }
     const soldTotal = order.items
-      .filter((i) => isChodeliSku(i.sku))
+      .filter((i) => isChodeliSku(i.sku) && !isChodeliMuaHoSku(i.sku))
       .reduce((n, i) => n + i.total, 0);
     try {
       await this.post(env, code, JSON.stringify(body), attempt, soldTotal);

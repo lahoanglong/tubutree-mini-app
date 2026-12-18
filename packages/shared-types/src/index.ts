@@ -55,3 +55,4 @@ export * from './food-zone';
 export * from './flower-zone';
 export * from './zone-delivery';
 export * from './product-description';
+export * from './quick-specs';

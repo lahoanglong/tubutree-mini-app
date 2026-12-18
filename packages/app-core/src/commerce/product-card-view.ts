@@ -7,7 +7,16 @@ import { vnd } from './money';
 import { fillTileCopy, type TileCopyKey } from './tile-copy';
 
 export type CardVariant = 'grid' | 'rail-sm' | 'rail-md' | 'flash' | 'rank' | 'line';
-export type CardBadgeKind = 'flash' | 'discount' | 'combo' | 'featured' | 'loved' | 'new' | 'eco' | 'freeship';
+export type CardBadgeKind =
+  | 'flash'
+  | 'discount'
+  | 'combo'
+  | 'preorder'
+  | 'featured'
+  | 'loved'
+  | 'new'
+  | 'eco'
+  | 'freeship';
 export interface CardBadge {
   kind: CardBadgeKind;
   text: string;
@@ -50,8 +59,10 @@ export interface ProductCardView {
   isDeal: boolean;
   /** Khe A trên ảnh: Giờ vàng -x% hoặc -x%, tối đa một. */
   imageBadge: CardBadge | null;
-  /** Một nhãn đứng đầu dòng tên: combo > Tubu chọn > Được yêu thích > Mới > nhãn xanh có nguồn > Miễn phí giao hàng. */
+  /** Một nhãn đứng đầu dòng tên: combo > Đặt trước > Tubu chọn > Được yêu thích > Mới > nhãn xanh có nguồn > Miễn phí giao hàng. */
   label: CardBadge | null;
+  /** Chú thích góc trái dưới ảnh ("Hình minh hoạ") khi ảnh đầu là ảnh sản phẩm tương đương; chỉ thẻ có chỗ (lưới, kệ vừa). Optional để fixture của gói khác vẫn biên dịch. */
+  imageCaption?: string | null;
   meta: string | null;
   /** Bản gọn của `meta` (chỉ "Đã bán 8,2k+") cho thẻ quá hẹp; thẻ chọn bản vừa chỗ theo bề rộng ô meta. Optional để fixture của gói khác vẫn biên dịch. */
   metaCompact?: string | null;
@@ -64,7 +75,13 @@ export interface ProductCardView {
 
 // Khe nhãn theo biến thể (design-system B2–B3): thẻ hẹp không đủ chỗ cho nhãn, thẻ Giờ vàng chỉ mang nhãn Giờ vàng,
 // thẻ hạng để tile vẽ ruy-băng hạng nên không thêm nhãn đầu tên, dòng 56px không có nhãn.
-const SLOTS: Record<CardVariant, { image: 'any' | 'flash' | false; label: boolean; brand: boolean }> = {
+/** Thẻ có chỗ cho chú thích ảnh ở góc trái dưới: thẻ hạng đặt nhãn giảm giá ở đó, thẻ hẹp và dòng 56px không đủ chỗ. */
+const CAPTION_VARIANTS: ReadonlySet<CardVariant> = new Set(['grid', 'rail-md']);
+
+const SLOTS: Record<
+  CardVariant,
+  { image: 'any' | 'flash' | false; label: boolean; brand: boolean }
+> = {
   grid: { image: 'any', label: true, brand: true },
   'rail-md': { image: 'any', label: true, brand: true },
   'rail-sm': { image: false, label: false, brand: false },
@@ -107,6 +124,8 @@ function labelOf(input: ProductCardInput, price: number): CardBadge | null {
   if (!SLOTS[input.variant].label) return null;
   const p = input.product;
   if (input.inCombo) return plain('combo', 'combo.tileTag');
+  // Đặt trước đổi kỳ vọng giao hàng của khách nên đứng trước mọi nhãn bán hàng.
+  if (p.preorder === true) return plain('preorder', 'badge.preorder');
   if (p.isFeatured) return plain('featured', 'badge.featured');
   if (p.isLoved) return plain('loved', 'badge.loved');
   if (isNewProduct(p.createdAt, input.now, input.launchDate)) return plain('new', 'badge.new');
@@ -148,6 +167,10 @@ export function productCardView(input: ProductCardInput): ProductCardView {
     isDeal: pricing.isFlash || pricing.salePct > 0,
     imageBadge,
     label,
+    imageCaption:
+      p.illustrative === true && CAPTION_VARIANTS.has(variant)
+        ? fillTileCopy('image.illustrative')
+        : null,
     meta: cardMetaLine(p),
     metaCompact: cardMetaCompact(p),
     stock: inStock ? 'in' : 'out',

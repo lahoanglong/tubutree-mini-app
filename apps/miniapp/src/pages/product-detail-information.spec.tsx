@@ -162,7 +162,8 @@ describe('ProductDetailPage — sắp xếp thông tin trang sản phẩm (tubu-
     renderPdp();
     await screen.findByRole('heading', { level: 1, name: 'Xà phòng sả chanh' });
     await screen.findByTestId('product-story');
-    await waitFor(() => expect(blockKeys()).toEqual([...PDP_BLOCK_ORDER]));
+    // Thông số nhanh chỉ có ở Thực phẩm Chợ Deli và Hoa; món mẫu là hàng gia dụng nên không có khối đó.
+    await waitFor(() => expect(blockKeys()).toEqual(PDP_BLOCK_ORDER.filter((b) => b !== 'specs')));
   });
 
   describe('Nguồn gốc & cách dùng (w27-03)', () => {

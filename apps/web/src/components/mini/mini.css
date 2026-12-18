@@ -2308,6 +2308,45 @@ body:has([data-back-bar]):has([data-page-bleed]) {
   font-weight: var(--type-label-weight);
 }
 
+/* ── Thông số nhanh Thực phẩm/Hoa (PdpQuickSpecs): lưới hai cột nhãn trên, giá trị dưới; giá trị dài chiếm cả hàng. ── */
+.tubu-specs {
+  box-sizing: border-box;
+  margin-top: var(--space-stack-sm);
+  padding: 0 var(--space-inset-page) var(--space-inset-card);
+  background: var(--color-bg-surface);
+}
+.tubu-specs-title {
+  display: flex;
+  align-items: center;
+  min-height: var(--section-header-h);
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--type-title-sm-size);
+  line-height: var(--type-title-sm-lh);
+  font-weight: 700;
+}
+.tubu-specs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-stack-sm) var(--space-inline-md);
+  margin: 0;
+}
+.tubu-specs-cell { min-width: 0; }
+.tubu-specs-cell[data-wide] { grid-column: 1 / -1; }
+.tubu-specs-label {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-lh);
+}
+.tubu-specs-value {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--type-body-sm-size);
+  line-height: var(--type-body-sm-lh);
+  overflow-wrap: anywhere;
+}
+
 /* ── Chi tiết sản phẩm (PdpDetailRow): một dải trắng, các dòng gập sẵn ngăn bằng đường kẻ. ── */
 .tubu-pdp-details {
   box-sizing: border-box;

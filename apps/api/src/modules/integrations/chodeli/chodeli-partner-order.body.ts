@@ -1,4 +1,4 @@
-import { CHODELI_SKU_PREFIX, isChodeliSku } from '@tubutree/shared-types';
+import { CHODELI_SKU_PREFIX, isChodeliMuaHoSku, isChodeliSku } from '@tubutree/shared-types';
 
 /**
  * Thân lệnh tạo đơn gửi route có sẵn của ERP `POST /api/partner/orders/inbound` (hợp đồng /Users/longla/coding/waves/queue/hop-dong-tich-hop-17-12.md mục A, v2.0).
@@ -85,7 +85,10 @@ export function buildPartnerInboundOrderBody(
   order: PartnerOrderSource,
 ): PartnerInboundOrderBody | null {
   if (!isPushableOrderCode(order.code)) return null;
-  const lines = order.items.filter((i) => isChodeliSku(i.sku));
+  // Mua hộ (`CDL-MH…`) không nằm trong bảng giá DAILY: route ERP v2.0 trả 409 ITEM_UNAVAILABLE cho CẢ đơn nếu gửi kèm (hợp đồng mục C1).
+  // Chỉ gửi hàng tươi; KAM đặt phần Mua hộ tay, ghi chú báo số món.
+  const muaHo = order.items.filter((i) => isChodeliMuaHoSku(i.sku)).length;
+  const lines = order.items.filter((i) => isChodeliSku(i.sku) && !isChodeliMuaHoSku(i.sku));
   if (lines.length === 0) return null;
   // Đơn cũ lẫn hàng khác: chỉ gửi dòng Chợ Deli và chỉ thu phần tiền của các dòng đó (không phí ship), nhưng không bao giờ quá tổng khách phải trả:
   // giảm giá cấp đơn (mã, điểm) có thể làm tổng đơn nhỏ hơn tổng các dòng này.
@@ -107,9 +110,18 @@ export function buildPartnerInboundOrderBody(
       ? (addr.food as Record<string, unknown>)
       : {};
   const date = str(food.date, 10);
+  // Đơn chỉ gồm hàng tươi + Mua hộ và thu COD: phần khách còn trả (Mua hộ, phí giao, trừ giảm giá) thuộc lượt KAM giao Mua hộ, ghi rõ số để không ai thu thiếu hay thu hai lần.
+  const onlyChodeli = order.items.every((i) => isChodeliSku(i.sku));
+  const muaHoDue =
+    muaHo > 0 && onlyChodeli && order.paymentStatus !== 'PAID' && order.paymentMethod === 'COD'
+      ? Math.max(0, order.total - amount)
+      : 0;
   const note = [
     paymentNote(order, amount),
     partial ? 'Đơn tách: chỉ gồm hàng Chợ Deli' : null,
+    muaHo > 0
+      ? `Mua hộ đặt riêng ${muaHo} món${muaHoDue > 0 ? `, thu COD phần này ${formatVnd(muaHoDue)}` : ''}`
+      : null,
     str(order.note, NOTE_MAX) ?? str(addr.note, NOTE_MAX),
   ]
     .filter(Boolean)

@@ -22,6 +22,7 @@ import type {
   PendingGiftRedemptionDTO,
   PickupOptionsResponse,
   ProductStoryConfig,
+  PublicQuickSpecs,
   QuantityTier,
   QuotePendingGiftDTO,
   ShippingFeeWaivedReason,
@@ -99,6 +100,10 @@ export interface ProductDetail {
   storyConfig?: ProductStoryConfig | null;
   /** Bậc giảm giá mua nhiều; rỗng hoặc thiếu khi không áp dụng. */
   quantityTiers?: QuantityTier[];
+  /** Thông số nhanh Thực phẩm/Hoa (API đã bỏ nguồn); `pdpQuickSpecsView` vẫn đọc lại qua `parseQuickSpecs`. */
+  quickSpecs?: PublicQuickSpecs | null;
+  /** Ảnh đầu là ảnh sản phẩm tương đương: thư viện ảnh ghi "Hình minh hoạ". */
+  imageIllustrative?: boolean;
 }
 
 export interface ProductFulfiller {

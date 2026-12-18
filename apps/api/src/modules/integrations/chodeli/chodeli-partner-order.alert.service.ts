@@ -9,12 +9,14 @@ const TEMPLATE = 'OPS_PANCAKE_ALERT';
 const MAX_RECIPIENTS = 20;
 
 /** cancel_manual: khách huỷ đơn đã gửi ERP; ERP không có lệnh huỷ qua API nên Admin từ chối nháp đơn trên ERP. */
-export type PartnerAlertKind = 'rejected' | 'stuck' | 'cancel_manual';
+/** muaho_manual: đơn có món Mua hộ, route ERP v2.0 chưa nhận loại hàng này nên KAM đặt tay phần đó với Chợ Deli. */
+export type PartnerAlertKind = 'rejected' | 'stuck' | 'cancel_manual' | 'muaho_manual';
 
 const LEAD: Record<PartnerAlertKind, string> = {
   rejected: 'ERP Chợ Deli từ chối',
   stuck: 'Chưa đẩy được sang ERP Chợ Deli sau 30 phút',
   cancel_manual: 'Khách đã huỷ đơn đã gửi ERP Chợ Deli',
+  muaho_manual: 'Hàng Mua hộ chưa gửi được sang ERP Chợ Deli, KAM đặt tay',
 };
 
 /**

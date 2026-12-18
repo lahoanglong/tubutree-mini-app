@@ -37,7 +37,9 @@
     "clips:import": "tsx scripts/import-shorts.ts",
     "go-live:check": "tsx scripts/go-live-check.ts",
     "chodeli:sync": "tsx src/modules/integrations/chodeli/chodeli-sync.cli.ts",
-    "chodeli:b2c": "tsx src/modules/integrations/chodeli/chodeli-b2c.cli.ts"
+    "chodeli:b2c": "tsx src/modules/integrations/chodeli/chodeli-b2c.cli.ts",
+    "chodeli:muaho-sync": "tsx src/modules/integrations/chodeli/chodeli-muaho-sync.cli.ts",
+    "catalog:quick-specs": "tsx src/modules/catalog/quick-specs-import.cli.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

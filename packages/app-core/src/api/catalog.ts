@@ -1,4 +1,4 @@
-import type { ProductStoryConfig, QuantityTier } from '@tubutree/shared-types';
+import type { ProductStoryConfig, PublicQuickSpecs, QuantityTier } from '@tubutree/shared-types';
 import type { HttpClient } from '../http';
 import { errorStatus } from './error-status';
 
@@ -43,6 +43,10 @@ export interface ProductCard {
   savedPrice?: number | null;
   /** Chỉ ở `GET /products/:slug/bought-together?fill=1`: món bù cùng danh mục, không phải từ dữ liệu mua chung. */
   fill?: boolean;
+  /** Món đặt trước (Mua hộ Chợ Deli); API chỉ gửi khoá khi đúng. */
+  preorder?: boolean;
+  /** Ảnh đầu là ảnh sản phẩm tương đương: thẻ ghi "Hình minh hoạ". API chỉ gửi khoá khi đúng. */
+  illustrative?: boolean;
 }
 
 export interface VariationDetail {
@@ -84,6 +88,10 @@ export interface ProductDetail {
   fulfiller?: ProductFulfiller;
   /** Hàng của gian hàng đối tác (tự giao hoặc Tubu giao hộ): chỉ bán giá lẻ, không định kỳ/mua chung. API cũ chưa trả → hàng Tubu. */
   partnerOwned?: boolean;
+  /** Thông số nhanh Thực phẩm/Hoa đã làm sạch (không có nguồn); null hoặc thiếu khi chưa nhập. */
+  quickSpecs?: PublicQuickSpecs | null;
+  /** Ảnh đầu là ảnh sản phẩm tương đương: thư viện ảnh ghi "Hình minh hoạ". */
+  imageIllustrative?: boolean;
 }
 
 export interface ProductFulfiller {

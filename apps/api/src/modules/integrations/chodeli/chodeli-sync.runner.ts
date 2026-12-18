@@ -10,8 +10,18 @@ import { OPS_NOTICE_MAX, opsAlertLine } from '../../ops/ops-alert-line';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { SystemConfigService } from '../../system-config/system-config.service';
 import { ChodeliMenuClient } from './chodeli-client';
-import { FOOD_SYNC_ENABLED_KEY, FOOD_SYNC_SCHEDULE_KEY, isOn } from './chodeli-flags';
-import { ChodeliSyncError, ChodeliSyncService, type ChodeliSyncSummary } from './chodeli-sync.service';
+import {
+  FOOD_MUAHO_ENABLED_KEY,
+  FOOD_SYNC_ENABLED_KEY,
+  FOOD_SYNC_SCHEDULE_KEY,
+  isOn,
+} from './chodeli-flags';
+import { ChodeliMuaHoSyncService } from './chodeli-muaho-sync.service';
+import {
+  ChodeliSyncError,
+  ChodeliSyncService,
+  type ChodeliSyncSummary,
+} from './chodeli-sync.service';
 
 /** 19:40 giờ VN: sau 19:30, lúc ERP Chợ Deli đã có giá mới trong ngày. Chạy lại cũng an toàn: lượt không đổi gì thì không ghi gì. */
 export const CHODELI_SYNC_CRON = '0 40 19 * * *';
@@ -93,6 +103,71 @@ export class ChodeliSyncRunner {
     } catch (err) {
       this.logger.error(`chodeli sync lỗi: ${safeErrorText(err)}`);
       throw err;
+    } finally {
+      await this.runMuaHo();
+    }
+  }
+
+  /**
+   * Hàng Mua hộ đi sau thực đơn, cùng khoá gian hàng, thêm cờ riêng `food.muaho.enabled` (mặc định tắt). Lỗi ở đây không ném: thực đơn (nguồn giá của
+   * đơn) không bao giờ hỏng theo; thay vào đó báo hộp thư admin như lượt thực đơn.
+   */
+  private async runMuaHo(): Promise<void> {
+    if (!isOn(await this.config.get<unknown>(FOOD_MUAHO_ENABLED_KEY, false))) return;
+    try {
+      const service = new ChodeliMuaHoSyncService(
+        this.prisma,
+        { get: <T>(k: string, fb?: T) => this.config.get<T>(k, fb as T) },
+        new ChodeliMenuClient(process.env.CHODELI_BASE_URL),
+      );
+      const s = await service.run({ apply: true, branchCode: this.branchCode() });
+      const p = s.plan;
+      this.logger.log(
+        `chodeli mua-ho sync: tạo ${s.written.created}, sửa ${s.written.updated}, tắt ${s.written.deactivated}, từ chối ${p.reject.length}, sửa tay ${p.editedOnTubu.length}${p.haltedReason ? `, dừng tắt (${p.haltedReason})` : ''}`,
+      );
+      const held = p.deactivate.filter((d) => d.reason === 'PRICE_JUMP_HELD').map((d) => d.sku);
+      const jumps = p.reject.filter((r) => r.reason === 'PRICE_JUMP').length;
+      const parts: string[] = [];
+      if (p.haltedReason === 'TOO_MANY_DEACTIVATIONS')
+        parts.push('quá nhiều món rời danh mục nên chưa tắt món nào');
+      else if (p.haltedReason === 'EMPTY_FEED')
+        parts.push('danh mục Mua hộ ERP trống nên chưa tắt món nào');
+      if (held.length > 0)
+        parts.push(
+          `${held.length} món (${held
+            .slice(0, 3)
+            .map((s) => s.replace(/^CDL-/, ''))
+            .join(', ')}${held.length > 3 ? '…' : ''}) tắt vì ERP tăng giá quá ngưỡng`,
+        );
+      if (jumps > 0)
+        parts.push(`${jumps} dòng giá lệch quá 5 lần bị bỏ, món giữ giá cũ và vẫn bán`);
+      if (parts.length > 0) await this.alertMuaHo(parts.join('; '));
+    } catch (err) {
+      this.logger.error(`chodeli mua-ho sync lỗi: ${safeErrorText(err)}`);
+      await this.alertMuaHo(`lượt đồng bộ lỗi, chưa ghi gì (${safeErrorText(err).slice(0, 80)})`);
+    }
+  }
+
+  private async alertMuaHo(detail: string): Promise<void> {
+    try {
+      const title = 'Mua hộ: đồng bộ cần xem';
+      const summary = opsAlertLine({
+        name: title,
+        detail,
+        where: 'Admin › Đồng bộ thực đơn Chợ Deli',
+        max: OPS_NOTICE_MAX - title.length - 2,
+      });
+      await notifyAdmins(
+        { prisma: this.prisma, notifications: this.notifications, logger: this.logger },
+        {
+          template: 'OPS_HEALTH_ALERT',
+          subject: 'đồng bộ Mua hộ cần xem',
+          dedupeKey: `food-muaho-sync:${vnDateKey()}`,
+          data: () => ({ title, summary }),
+        },
+      );
+    } catch (err) {
+      this.logger.warn(`Không báo được admin về đồng bộ Mua hộ: ${safeErrorText(err)}`);
     }
   }
 

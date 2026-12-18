@@ -5,7 +5,19 @@ import { useState, type ReactNode } from 'react';
 import { Truck } from 'lucide-react';
 import { frequentlyBoughtSummary, type FbtLine } from '@tubutree/app-core/commerce/frequently-bought';
 import type { QuickReorderItem } from '@tubutree/app-core/commerce/quick-reorder';
-import { GALLERY_ADVENT, GALLERY_STORY_PRODUCTS, GALLERY_COMBO_ITEMS, GALLERY_PICKER_ROWS, GALLERY_SLIDES, GALLERY_SORT_OPTIONS, GALLERY_VOUCHERS, galleryCombo, galleryEnd, type GalleryVoucher } from '@tubutree/app-core/commerce/ds-gallery-data';
+import {
+  GALLERY_ADVENT,
+  GALLERY_STORY_PRODUCTS,
+  GALLERY_COMBO_ITEMS,
+  GALLERY_PICKER_ROWS,
+  GALLERY_QUICK_SPECS,
+  GALLERY_SLIDES,
+  GALLERY_SORT_OPTIONS,
+  GALLERY_VOUCHERS,
+  galleryCombo,
+  galleryEnd,
+  type GalleryVoucher,
+} from '@tubutree/app-core/commerce/ds-gallery-data';
 import { cartComboBlocks } from '@tubutree/app-core/commerce/cart-combo';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { CartComboBlock } from '@/components/cart-combo-block';
@@ -17,6 +29,7 @@ import { OrderTrackingPill } from '@/components/orders/order-tracking-pill';
 import { StorefrontTrustChips } from '@/components/shop-page/storefront-trust-chips';
 import { PdpBuyModes } from '@/components/mini/pdp-buy-modes';
 import { PdpHighlights } from '@/components/mini/pdp-highlights';
+import { PdpQuickSpecs } from '@/components/mini/pdp-quick-specs';
 import { PdpDetailRow } from '@/components/mini/pdp-detail-row';
 import { PointsToggleRow } from '@/components/mini/points-toggle-row';
 import { AdventGreenStrip, ChristmasHomeHero } from '@/components/home/season/christmas-home';
@@ -462,6 +475,14 @@ export function DsGallery() {
           <Variant label="một dòng lợi ích">
             <PdpHighlights rows={GALLERY_HIGHLIGHTS_SHORT} productSlug="ds-gallery" />
           </Variant>
+        </Group>
+
+        <Group name="pdp-quick-specs">
+          {GALLERY_QUICK_SPECS.map((g) => (
+            <Variant key={g.label} label={g.label}>
+              <PdpQuickSpecs view={g.view} />
+            </Variant>
+          ))}
         </Group>
 
         <Group name="pdp-detail-row">

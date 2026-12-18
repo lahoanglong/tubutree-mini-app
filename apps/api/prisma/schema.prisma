@@ -547,6 +547,11 @@ model Product {
   /// Bậc "Mua nhiều giảm sâu": [{ "minQty": 2, "discountPct": 5 }, ...] (kiểm bằng parseQuantityTiers của shared-types). NULL = dùng
   /// `pricing.default_quantity_tiers` (chỉ hàng Tubu, không hàng gian hàng đối tác); [] = sản phẩm này không giảm theo số lượng.
   quantityTiers    Json?
+  /// Thông số nhanh của trang sản phẩm Thực phẩm/Hoa (khuôn `QuickSpecs` của shared-types, đọc bằng `parseQuickSpecs`). NULL = chưa có dữ liệu thật:
+  /// trang chỉ hiện các dòng suy từ luật khu, không bịa thông số.
+  quickSpecs       Json?
+  /// Ảnh đầu (`images[0]`) là ảnh sản phẩm tương đương, chưa phải ảnh thật của món: thẻ và trang sản phẩm ghi "Hình minh hoạ" trên ảnh đó.
+  imageIllustrative Boolean              @default(false)
   variations       Variation[]
   reviews          Review[]
   groupBuys        GroupBuy[]

@@ -80,6 +80,8 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'badge.featured': 10,
   'badge.loved': 14,
   'badge.freeship': 18,
+  'badge.preorder': 10,
+  'image.illustrative': 14,
   'badge.flashSpoken': null,
   'badge.discountSpoken': null,
   'stock.out': 12,

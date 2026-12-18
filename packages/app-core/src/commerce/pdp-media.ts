@@ -70,7 +70,13 @@ export interface PdpClipMedia {
 export function pdpMedia(
   images: readonly string[],
   videos: readonly unknown[] | null | undefined,
-  opts: { youtube?: boolean; clips?: readonly PdpClipMedia[]; chodeliFood?: boolean; realPhotoBadge?: string } = {},
+  opts: {
+    youtube?: boolean;
+    clips?: readonly PdpClipMedia[];
+    chodeliFood?: boolean;
+    realPhotoBadge?: string;
+    illustrativeBadge?: string;
+  } = {},
 ): PdpMediaItem[] {
   if (opts.chodeliFood) images = chodeliFoodImages(images);
   const poster = images[0] ?? null;
@@ -85,7 +91,17 @@ export function pdpMedia(
     clipItems.push({ kind: 'video', src, poster: HTTP_URL.test(c.posterUrl) ? c.posterUrl : poster });
   }
   const realBadge = opts.chodeliFood && images.length === 2 ? opts.realPhotoBadge : undefined;
-  return [...images.map((src, i): PdpMediaItem => (i === 1 && realBadge ? { kind: 'image', src, badge: realBadge } : { kind: 'image', src })), ...[...yt, ...files, ...clipItems].slice(0, PDP_VIDEOS_MAX)];
+  // Ảnh đầu là ảnh sản phẩm tương đương (`imageIllustrative`): nói rõ ngay trên ảnh, khách không tưởng đó là hàng sẽ nhận.
+  // Món có ảnh minh hoạ thì ảnh thứ hai cũng chưa chắc là ảnh kho: không nói "Ảnh thực tế".
+  const badgeAt = (i: number): string | undefined =>
+    i === 0 ? opts.illustrativeBadge : i === 1 && !opts.illustrativeBadge ? realBadge : undefined;
+  return [
+    ...images.map((src, i): PdpMediaItem => {
+      const badge = badgeAt(i);
+      return badge ? { kind: 'image', src, badge } : { kind: 'image', src };
+    }),
+    ...[...yt, ...files, ...clipItems].slice(0, PDP_VIDEOS_MAX),
+  ];
 }
 
 /** Vị trí ô video đầu tiên (YouTube hay tệp), -1 khi không có: nhãn "Video" trên ảnh đầu nhảy tới đó. */

@@ -1082,8 +1082,11 @@ describe('/san-pham/[slug] — bố cục máy tính và khối mới (P8)', () 
     api.refillPairs = { p1: REFILL_PAIR };
     const c = await mount();
     await flush(8);
-    const blocks = Array.from(c.querySelectorAll('[data-pdp-block]')).map((el) => el.getAttribute('data-pdp-block'));
-    expect(blocks).toEqual([...PDP_BLOCK_ORDER]);
+    const blocks = Array.from(c.querySelectorAll('[data-pdp-block]')).map((el) =>
+      el.getAttribute('data-pdp-block'),
+    );
+    // Thông số nhanh chỉ có ở Thực phẩm Chợ Deli và Hoa; món mẫu là hàng gia dụng nên không có khối đó.
+    expect(blocks).toEqual(PDP_BLOCK_ORDER.filter((b) => b !== 'specs'));
   });
 
   it('chai đã ghép gói Refill: link sang trang mọi gói Refill có ngay khi dựng (chưa chọn chế độ, cho SEO), chỉ hiện từ md; chọn "Túi Refill" thì thẻ nằm trước link; chai chưa ghép thì không có', async () => {
