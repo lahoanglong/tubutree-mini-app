@@ -22,6 +22,48 @@ export async function readPendingPaymentTtlHours(
   return Math.min(MAX_TTL_HOURS, Math.max(MIN_TTL_HOURS, n));
 }
 
+/**
+ * Hạn giữ hàng (phút) của đơn trả trước có suất Giờ vàng: suất rất ít mà khách đặt rồi bỏ không trả thì suất bị khoá cả ngày, khách
+ * khác thấy "hết suất". 0 = tắt (đơn Giờ vàng chờ như đơn thường). Đặt lúc tạo đơn vào `orders.paymentHoldUntil`, nên đổi cấu hình
+ * chỉ áp cho đơn đặt sau đó.
+ */
+export const FLASH_HOLD_MINUTES_KEY = 'orders.flash_hold_minutes';
+export const DEFAULT_FLASH_HOLD_MINUTES = 15;
+// Sàn 5 phút: đủ cho khách mở app ngân hàng chuyển khoản hoặc qua cổng ví; trần 4 giờ: dài hơn thì dùng hạn thường.
+export const MIN_FLASH_HOLD_MINUTES = 5;
+export const MAX_FLASH_HOLD_MINUTES = 240;
+
+/** Đọc FLASH_HOLD_MINUTES_KEY: 0 là tắt, số khác kẹp trong [MIN, MAX], sai kiểu hay đọc lỗi thì mặc định. */
+export async function readFlashHoldMinutes(systemConfig: Pick<SystemConfigService, 'get'> | undefined): Promise<number> {
+  if (!systemConfig) return DEFAULT_FLASH_HOLD_MINUTES;
+  let raw: unknown;
+  try {
+    raw = await systemConfig.get<unknown>(FLASH_HOLD_MINUTES_KEY, DEFAULT_FLASH_HOLD_MINUTES);
+  } catch {
+    return DEFAULT_FLASH_HOLD_MINUTES;
+  }
+  if (raw === 0) return 0;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return DEFAULT_FLASH_HOLD_MINUTES;
+  return Math.min(MAX_FLASH_HOLD_MINUTES, Math.max(MIN_FLASH_HOLD_MINUTES, Math.round(raw)));
+}
+
+/**
+ * Lệnh cổng (ZaloPay/VNPay) sống tối đa 15 phút: lượt huỷ theo hạn giữ hàng chừa đơn có lệnh chưa xong mở trong chừng này phút,
+ * để khách đang trả dở không bị huỷ ngay trước khi callback về.
+ */
+export const FLASH_HOLD_GATEWAY_GRACE_MS = 20 * 60_000;
+/**
+ * Chuyển khoản được ghép qua Pancake, lượt đối soát dự phòng chạy 10–15 phút: đơn chuyển khoản chỉ bị huỷ sau hạn giữ hàng cộng
+ * chừng này. Khách vẫn thấy hạn giữ hàng gốc (sớm hơn), nên khoảng ân hạn chỉ làm khách an toàn hơn.
+ */
+export const FLASH_HOLD_BANK_TRANSFER_GRACE_MS = 30 * 60_000;
+export const FLASH_HOLD_OVER_MESSAGE = 'Đơn Giờ vàng đã quá hạn giữ hàng, không mở thanh toán mới được nữa. Bạn đặt lại giúp Tubu nhé.';
+
+/** Đơn đã quá hạn giữ hàng Giờ vàng: không mở lệnh thanh toán mới (khách mở lệnh liên tục sẽ giữ suất mãi). */
+export function isFlashHoldOver(order: { paymentHoldUntil?: Date | null }, now: Date = new Date()): boolean {
+  return !!order.paymentHoldUntil && order.paymentHoldUntil.getTime() <= now.getTime();
+}
+
 /** TTL đơn đại lý "Trả trước" (SELLER-7). */
 export function readDealerPendingPaymentTtlHours(systemConfig: Pick<SystemConfigService, 'get'>): Promise<number> {
   return readPendingPaymentTtlHours(systemConfig, DEALER_PENDING_PAYMENT_TTL_KEY, DEFAULT_DEALER_PENDING_PAYMENT_TTL_HOURS);
@@ -34,6 +76,8 @@ export interface PaymentDeadlineFacts {
   paymentMethod: string;
   createdAt: Date | string;
   autoCancelBlockedAt?: Date | string | null;
+  /** Hạn giữ hàng ngắn của đơn Giờ vàng; có thì hạn là mốc sớm hơn giữa hạn này và hạn thường. */
+  paymentHoldUntil?: Date | string | null;
 }
 
 /**
@@ -51,7 +95,9 @@ export async function pendingPaymentDeadline(
   if (order.autoCancelBlockedAt) return null;
   const hours =
     order.type === 'DEALER' ? await readDealerPendingPaymentTtlHours(systemConfig) : await readPendingPaymentTtlHours(systemConfig);
-  return new Date(new Date(order.createdAt).getTime() + hours * 3_600_000).toISOString();
+  const ttlAt = new Date(order.createdAt).getTime() + hours * 3_600_000;
+  const holdAt = order.paymentHoldUntil ? new Date(order.paymentHoldUntil).getTime() : Number.NaN;
+  return new Date(Number.isFinite(holdAt) ? Math.min(ttlAt, holdAt) : ttlAt).toISOString();
 }
 
 /**

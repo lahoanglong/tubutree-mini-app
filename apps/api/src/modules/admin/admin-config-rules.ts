@@ -1,6 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { PACKING_PHOTOS_ENABLED_KEY } from '../system-config/packing-photos';
 import { MAX_TTL_HOURS, MIN_TTL_HOURS, PENDING_PAYMENT_TTL_KEY } from '../orders/pending-payment-expiry.cron';
+import { FLASH_HOLD_MINUTES_KEY, MAX_FLASH_HOLD_MINUTES, MIN_FLASH_HOLD_MINUTES } from '../orders/pending-payment-ttl';
+import { FLASH_ADMISSION_CAP_KEY, FLASH_ADMISSION_ENABLED_KEY, MAX_FLASH_ADMISSION_CAP } from '../flash-sale/flash-admission';
 import { STAFF_PERMISSIONS } from '../../common/staff-permissions';
 import { QA_CUSTOMER_ANSWERS_KEY, QA_EXPERT_GROUPS_KEY } from '../feed/product-questions.service';
 import { deadConfigKeyReason } from '../system-config/dead-config-keys';
@@ -291,6 +293,10 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'loyalty.pos_staff_daily_points_cap': (k, v) => assertIntInRange(k, v, 1, POS_POINTS_CAP_MAX, 'điểm'),
   'loyalty.pos_member_daily_points_cap': (k, v) => assertIntInRange(k, v, 1, POS_POINTS_CAP_MAX, 'điểm'),
   [PENDING_PAYMENT_TTL_KEY]: (k, v) => assertIntInRange(k, v, MIN_TTL_HOURS, MAX_TTL_HOURS, 'giờ'),
+  // 0 = tắt (đơn Giờ vàng chờ như đơn thường); khác 0 thì trong [5, 240] phút, khớp readFlashHoldMinutes.
+  [FLASH_HOLD_MINUTES_KEY]: (k, v) => (v === 0 ? undefined : assertIntInRange(k, v, MIN_FLASH_HOLD_MINUTES, MAX_FLASH_HOLD_MINUTES, 'phút (hoặc 0 để tắt)')),
+  [FLASH_ADMISSION_ENABLED_KEY]: assertBoolean,
+  [FLASH_ADMISSION_CAP_KEY]: (k, v) => assertIntInRange(k, v, 0, MAX_FLASH_ADMISSION_CAP, 'lượt (0 = không giới hạn)'),
   [STAFF_COUPON_MAX_PERCENT_KEY]: (k, v) => assertIntInRange(k, v, 1, 100, '%'),
   [STAFF_COUPON_MAX_AMOUNT_KEY]: (k, v) => assertIntInRange(k, v, 1000, 100_000_000, 'đ'),
   [STAFF_COUPON_MAX_USAGE_KEY]: (k, v) => assertIntInRange(k, v, 1, 100_000, 'lượt'),

@@ -25,6 +25,7 @@ import { overwriteAttentionKeepingMoneyCheck } from '../pancake/pancake-attentio
 import { PancakeSyncHooks } from '../pancake/pancake-sync-hooks';
 import { OPS_PAYMENT_TEMPLATE, flagRefundAttention, recordLatePaymentRefund, recordOverpaymentRefund } from '../../orders/refund-queue';
 import { formatVnd } from '../../orders/refund-destination';
+import { FLASH_HOLD_OVER_MESSAGE, isFlashHoldOver } from '../../orders/pending-payment-ttl';
 import { notifyAdmins } from '../../../common/notify-admins';
 import { MssOrderEventRecorder } from '../mss/mss-order-event.recorder';
 import type { Order } from '@prisma/client';
@@ -105,6 +106,7 @@ export class ZalopayService {
     if (order.status !== 'PENDING_PAYMENT') {
       throw new BadRequestException('Đơn không còn ở trạng thái chờ thanh toán.');
     }
+    if (isFlashHoldOver(order)) throw new BadRequestException(FLASH_HOLD_OVER_MESSAGE);
     await this.settleOpenAttempts(order.id);
 
     const appTime = Date.now();

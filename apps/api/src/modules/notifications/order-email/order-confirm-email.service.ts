@@ -149,6 +149,7 @@ export class OrderConfirmEmailService {
             status: true,
             type: true,
             autoCancelBlockedAt: true,
+            paymentHoldUntil: true,
             createdAt: true,
             userId: true,
             guestTokenHash: true,
@@ -238,6 +239,7 @@ export class OrderConfirmEmailService {
       type: string;
       createdAt: Date;
       autoCancelBlockedAt: Date | null;
+      paymentHoldUntil?: Date | null;
       guestTokenHash: string | null;
       total: number;
       paymentMethod: string;

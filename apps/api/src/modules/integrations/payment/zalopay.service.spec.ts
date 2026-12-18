@@ -546,6 +546,8 @@ describe('ZalopayService.createPayment — chỉ đơn ZaloPay đang chờ thanh
     ['đơn COD', { paymentMethod: 'COD', status: 'CONFIRMED' }],
     ['đơn chuyển khoản', { paymentMethod: 'BANK_TRANSFER' }],
     ['đơn đã thanh toán', { paymentStatus: 'PAID' }],
+    // Mở lệnh mới liên tục sẽ giữ suất Giờ vàng mãi (cron giữ hàng chừa đơn có lệnh cổng đang mở).
+    ['đơn Giờ vàng đã quá hạn giữ hàng', { paymentHoldUntil: new Date(Date.now() - 1_000) }],
   ])('%s → 400, không gọi ZaloPay, không ghi lần thử', async (_label, over) => {
     const { svc, prisma } = setup({ ...base, ...over });
     await expect(svc.createPayment('u1', 'TUBU1')).rejects.toThrow(BadRequestException);

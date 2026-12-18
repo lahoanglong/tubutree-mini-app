@@ -7,6 +7,7 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { FLASH_HOLD_OVER_MESSAGE, isFlashHoldOver } from '../../orders/pending-payment-ttl';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import { createHmac, randomBytes } from 'node:crypto';
@@ -107,6 +108,7 @@ export class ZaloCheckoutService {
     if (order.paymentStatus === 'PAID') throw new BadRequestException('Đơn đã thanh toán.');
     if (order.paymentMethod !== 'ZALOPAY') throw new BadRequestException('Đơn này không chọn thanh toán qua Zalo.');
     if (order.status !== 'PENDING_PAYMENT') throw new BadRequestException('Đơn không còn ở trạng thái chờ thanh toán.');
+    if (isFlashHoldOver(order)) throw new BadRequestException(FLASH_HOLD_OVER_MESSAGE);
     await this.settleOpenAttempts(order.id);
 
     const appTransId = `zc_${order.code}_${randomBytes(3).toString('hex')}`;

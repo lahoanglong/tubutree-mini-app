@@ -299,6 +299,7 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'ops.ledger-drift': 'Đối soát số dư Điểm Xanh và Ví Tubu với sổ cái mỗi đêm (chỉ báo lệch, không tự sửa)',
   'orders.delivered-effects-resync': 'Chạy lại việc sau giao (cộng điểm, khoá hoa hồng, thưởng giới thiệu) cho đơn bị sót',
   'orders.pending-payment-expiry': 'Huỷ đơn quá hạn thanh toán',
+  'orders.flash-hold-expiry': 'Huỷ đơn Giờ vàng quá hạn giữ hàng',
   'orders.reversal-effects-resync': 'Chạy lại phần đảo sau huỷ hoặc trả đơn (đảo điểm, thu hồi hoa hồng, lệnh huỷ Pancake) cho đơn bị sót',
   'AttendanceJob.sweep': 'Đóng ca chấm công đã quá giờ hết ca',
   'PayrollJob.nightly': 'Tính lại lương tháng hiện tại lúc 0 giờ 30 mỗi đêm (cả tháng trước trong 3 ngày đầu tháng)',

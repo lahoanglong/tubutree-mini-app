@@ -6,7 +6,7 @@ import { MSS_PAYMENT_RESCUE_CANCEL_KEY } from '../integrations/mss/mss-flag-keys
 import { OrderStatusService, type SetStatusOutcome } from './order-status.service';
 import { CancelAfterHandoverError } from './order-transition';
 import { pendingPaymentCancelOpts } from './pending-payment-cancel';
-import { pendingPaymentDeadline } from './pending-payment-ttl';
+import { FLASH_HOLD_BANK_TRANSFER_GRACE_MS, pendingPaymentDeadline } from './pending-payment-ttl';
 
 /** Lý do không huỷ một đơn MSS báo quá hạn; trả về cho MSS (200) và ghi log, không đổi gì trên đơn. */
 export type PaymentRescueSkipReason =
@@ -98,6 +98,7 @@ export class MssPaymentRescueService {
         paymentMethod: true,
         createdAt: true,
         autoCancelBlockedAt: true,
+        paymentHoldUntil: true,
         paymentUnlinkedAt: true,
         pancakePaidReported: true,
       },
@@ -111,14 +112,21 @@ export class MssPaymentRescueService {
     if (order.paymentUnlinkedAt) return skipped('payment_unlinked');
     // Khách đã chuyển một phần: cần người liên hệ khách chuyển thêm hay hoàn, không tự huỷ theo tin của MSS.
     if ((order.pancakePaidReported ?? 0) > 0) return skipped('partially_paid');
-    const deadline = await pendingPaymentDeadline(order, this.config);
-    if (!deadline) return skipped('auto_cancel_blocked');
+    const shown = await pendingPaymentDeadline(order, this.config);
+    if (!shown) return skipped('auto_cancel_blocked');
+    // Đơn Giờ vàng chuyển khoản: huỷ cùng mốc với cron giữ hàng (hạn giữ hàng + ân hạn ghép tiền Pancake), không sớm hơn.
+    const flashHold = !!order.paymentHoldUntil && new Date(shown).getTime() === order.paymentHoldUntil.getTime();
+    const deadline =
+      flashHold && order.paymentMethod === 'BANK_TRANSFER'
+        ? new Date(order.paymentHoldUntil!.getTime() + FLASH_HOLD_BANK_TRANSFER_GRACE_MS).toISOString()
+        : shown;
     if (now.getTime() < new Date(deadline).getTime()) return { outcome: 'not_due', deadline };
 
-    const hours = Math.round((new Date(deadline).getTime() - order.createdAt.getTime()) / 3_600_000);
+    const hours = Math.round((new Date(shown).getTime() - order.createdAt.getTime()) / 3_600_000);
+    const note = flashHold ? 'Tự động huỷ do quá hạn giữ hàng Giờ vàng chưa chuyển khoản' : overdueCancelNote(hours);
     const outcome: SetStatusOutcome = { flipped: false, heldReasons: [] };
     try {
-      const after = await this.orderStatus.setStatus(order.id, 'CANCELLED', { ...pendingPaymentCancelOpts(overdueCancelNote(hours)), outcome });
+      const after = await this.orderStatus.setStatus(order.id, 'CANCELLED', { ...pendingPaymentCancelOpts(note), outcome });
       if (outcome.flipped) return { outcome: 'cancelled' };
       return after.status === 'CANCELLED' ? { outcome: 'already_cancelled' } : skipped('raced');
     } catch (err) {

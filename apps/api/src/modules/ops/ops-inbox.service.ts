@@ -20,7 +20,7 @@ import {
 } from '../admin/admin-order-filter';
 import { OPEN_CUSTOMER_REFUND_STATUSES } from '../orders/refund-queue';
 import { countUnansweredQuestions, DEFAULT_UNANSWERED_ALERT_HOURS, UNANSWERED_ALERT_HOURS_KEY, unansweredCutoff } from '../feed/community-unanswered';
-import { readDealerPendingPaymentTtlHours, readPendingPaymentTtlHours } from '../orders/pending-payment-ttl';
+import { FLASH_HOLD_BANK_TRANSFER_GRACE_MS, readDealerPendingPaymentTtlHours, readPendingPaymentTtlHours } from '../orders/pending-payment-ttl';
 import { isStorefrontApprovalRequired, STOREFRONT_PENDING_APPROVAL_WHERE } from '../storefront/storefront-config';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { externalPointsAttentionParts } from '../external-points/external-points-attention';
@@ -334,10 +334,20 @@ export class OpsInboxService {
     readTtl: (config: SystemConfigService) => Promise<number>,
     now: Date,
   ): Promise<number | undefined> {
-    const oldest = await this.prisma.order.findFirst({ where: { ...where, autoCancelBlockedAt: null }, orderBy: { createdAt: 'asc' }, select: { createdAt: true } });
+    const [oldest, flash] = await Promise.all([
+      this.prisma.order.findFirst({ where: { ...where, autoCancelBlockedAt: null }, orderBy: { createdAt: 'asc' }, select: { createdAt: true } }),
+      // Đơn Giờ vàng giữ hàng ngắn: có thể bị huỷ trước cả đơn cũ nhất, kế toán cần thấy để ưu tiên.
+      this.prisma.order.findFirst({
+        where: { ...where, autoCancelBlockedAt: null, paymentHoldUntil: { not: null } },
+        orderBy: { paymentHoldUntil: 'asc' },
+        select: { paymentHoldUntil: true },
+      }),
+    ]);
     if (!oldest || !this.config) return undefined;
     const ttl = await readTtl(this.config);
-    return Math.max(0, Math.ceil((oldest.createdAt.getTime() + ttl * 3_600_000 - now.getTime()) / 3_600_000));
+    let dueAt = oldest.createdAt.getTime() + ttl * 3_600_000;
+    if (flash?.paymentHoldUntil) dueAt = Math.min(dueAt, flash.paymentHoldUntil.getTime() + FLASH_HOLD_BANK_TRANSFER_GRACE_MS);
+    return Math.max(0, Math.ceil((dueAt - now.getTime()) / 3_600_000));
   }
 
   async counts(viewer: InboxViewer, now = new Date()): Promise<InboxResult> {

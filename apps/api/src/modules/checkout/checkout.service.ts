@@ -81,6 +81,7 @@ import {
 } from '../flash-sale/flash-sale.service';
 import { buyerFlashLimitKeys, writableFlashKeys } from '../flash-sale/flash-buyer-keys';
 import { isLockBusy, LOCK_BUSY_MESSAGE } from '../../common/lock-busy';
+import { FlashAdmissionService } from '../flash-sale/flash-admission';
 import { formatPoints } from '../../common/format-points';
 import { formatVndText } from '../../common/format-vnd';
 import { CouponPreviewDto, PickupOptionsQueryDto, PlaceOrderDto, QuoteDto } from './dto/checkout.dto';
@@ -131,7 +132,7 @@ import { GeoService } from '../integrations/pancake/geo.service';
 import { assertDeliverableAddress } from '../integrations/pancake/address-geo';
 import { SystemConfigService } from '../system-config/system-config.service';
 import { orderEditHistoryWhere } from '../orders/order-customer-edit';
-import { readPendingPaymentTtlHours } from '../orders/pending-payment-ttl';
+import { readFlashHoldMinutes, readPendingPaymentTtlHours } from '../orders/pending-payment-ttl';
 import { formatVnd } from '../orders/refund-destination';
 import { standardPointsUsed } from '../orders/points-used-split';
 import { formatVnDateTime } from '../../common/vn-time';
@@ -364,7 +365,27 @@ export class CheckoutService {
     // Optional: spec dựng tay không truyền thì không kiểm dùng mã nhiều tài khoản (như chế độ off).
     @Optional() private readonly couponAbuse?: CouponAbuseGuard,
     @Optional() private readonly eventGifts?: EventWheelGiftService,
+    // Optional: spec dựng tay không truyền thì không có cổng, đặt hàng đi thẳng xuống DB như trước.
+    @Optional() private readonly flashAdmission?: FlashAdmissionService,
   ) {}
+
+  /**
+   * Xin cổng vào Giờ vàng cho các dòng có suất của lượt đặt. Bị chặn thì ném đúng lỗi mà giao dịch sẽ ném: hết suất → PRICE_CHANGED
+   * (app hỏi lại giá như khi suất vừa hết), đông → 503 "thử lại sau ít giây" (app gửi lại cùng Idempotency-Key).
+   */
+  private async admitFlashLines(items: readonly { flashSaleItemId?: string | null; quantity: number }[]): Promise<{ settle(placed: boolean, soldOut?: readonly string[]): Promise<void> }> {
+    const none = { settle: async () => undefined };
+    if (!this.flashAdmission) return none;
+    const lines = items.flatMap((l) => (l.flashSaleItemId ? [{ flashSaleItemId: l.flashSaleItemId, quantity: l.quantity }] : []));
+    if (lines.length === 0) return none;
+    const verdict = await this.flashAdmission.admit(lines);
+    if (verdict.kind === 'admitted') return verdict;
+    if (verdict.kind === 'sold_out') {
+      this.logger.warn(`Cổng Giờ vàng: hết suất flashSaleItemId=${verdict.flashSaleItemId}, không mở giao dịch`);
+      throw new BadRequestException('PRICE_CHANGED');
+    }
+    throw new ServiceUnavailableException(LOCK_BUSY_MESSAGE);
+  }
 
   /** Ghi công của lần mua (người giới thiệu, gian hàng) — dùng chung với giỏ, xem attribution.ts. */
   private resolveAttribution(userId: string, input: { referralCode?: string; storefrontSlug?: string | null }) {
@@ -710,7 +731,16 @@ export class CheckoutService {
     // null khi không tiêu điểm thường: nhánh trừ điểm trong tx chỉ chạy khi windowDays khác null (kiểu của lockedOrderPoints
     // bắt buộc có số trong tx).
     const windowDays = usedStandard > 0 ? await this.loyalty.returnWindowDays() : null;
+    // Đơn trả trước có suất Giờ vàng chỉ giữ hàng ngắn (mặc định 15 phút) thay vì 24 giờ: bỏ không trả thì cron trả tồn + suất cho khách
+    // khác. Áp cho MỌI đơn của lần đặt (tách theo nơi giao vẫn thanh toán cùng nhau). Đọc ngoài tx như windowDays.
+    const holdMinutes = status === 'PENDING_PAYMENT' && cart.items.some((l) => l.flashSaleItemId) ? await readFlashHoldMinutes(this.config) : 0;
+    const paymentHoldUntil = holdMinutes > 0 ? new Date(Date.now() + holdMinutes * 60_000) : null;
 
+    // Cổng vào Giờ vàng (flash-admission.ts): hết suất thì trả như DB trả (PRICE_CHANGED), đông quá thì 503 "thử lại", đều TRƯỚC khi
+    // mở giao dịch giữ một kết nối pool. Lần gửi lại cùng Idempotency-Key đã trả đơn cũ từ đầu hàm nên không tốn vé.
+    const flashPass = await this.admitFlashLines(cart.items);
+    let flashPlaced = false;
+    const flashSoldOut: string[] = [];
     let orders: Awaited<ReturnType<typeof this.prisma.order.create>>[];
     try {
       orders = await this.prisma.$transaction(async (tx) => {
@@ -761,6 +791,7 @@ export class CheckoutService {
           // (không âm thầm tính giá flash đã hết).
           if (outcomes[failed] === 'OVER_LIMIT') throw await this.flashSale.overLimitError(tx, flashLines[failed]!.flashSaleItemId);
           this.logger.warn(`consumeQuotas hết suất cho đơn ${code}, flashSaleItemId=${flashLines[failed]!.flashSaleItemId}`);
+          flashSoldOut.push(flashLines[failed]!.flashSaleItemId);
           throw new BadRequestException('PRICE_CHANGED');
         }
         if (short < cart.items.length) {
@@ -787,6 +818,7 @@ export class CheckoutService {
                 userId,
                 type: 'RETAIL',
                 status,
+                paymentHoldUntil,
                 subtotal: shipment.subtotal,
                 // P0 A3-05: gồm cả tierDiscount (giảm hạng tự động) — 4 nguồn giảm giá đã tách riêng
                 // (combo/coupon/hạng/điểm) đều cộng vào cùng 1 cột Order.discount để hiển thị/đối soát.
@@ -1057,6 +1089,7 @@ export class CheckoutService {
         await this.mssOrderEvents?.onOrdersPlaced(tx, created, dto.orderZaloConsent);
         return created;
       }, { ...ORDER_PLACE_TRANSACTION_OPTIONS });
+      flashPlaced = true;
     } catch (err) {
       // Cùng Idempotency-Key gửi chồng: lần đến sau hoặc ăn unique-violation (P2002), hoặc chờ khoá giỏ rồi thấy giỏ đã
       // thành đơn. Trả lại đơn mà lần thắng đã tạo. Khách vãng lai còn một đường nữa: lần đến sau chờ khoá trần SĐT/IP rồi đếm cả đơn
@@ -1079,6 +1112,9 @@ export class CheckoutService {
         throw new ServiceUnavailableException(LOCK_BUSY_MESSAGE);
       }
       throw err;
+    } finally {
+      // Không chờ: trả chỗ/vé là việc của cổng, lỗi ở đó tự hết hạn và không được làm chậm phản hồi đặt hàng.
+      void flashPass.settle(flashPlaced, flashSoldOut);
     }
 
     for (const o of orders) await touchOrderMirror(o.id);
@@ -1134,10 +1170,12 @@ export class CheckoutService {
         if (order.status === 'PENDING_PAYMENT') {
           // Đơn trả trước chưa có tiền: "đã xác nhận" làm khách tưởng xong và không chuyển khoản (BUYERMINI-8).
           const hours = await readPendingPaymentTtlHours(this.config ?? DEFAULT_TTL_CONFIG);
+          const ttlAt = (order.createdAt ?? new Date()).getTime() + hours * 3_600_000;
+          const holdAt = order.paymentHoldUntil ? order.paymentHoldUntil.getTime() : ttlAt;
           await this.notifications.notify(userId, 'ORDER_AWAITING_PAYMENT', {
             order_code: order.code,
             amount: formatVnd(order.total),
-            deadline: formatVnDateTime(new Date((order.createdAt ?? new Date()).getTime() + hours * 3_600_000)),
+            deadline: formatVnDateTime(new Date(Math.min(ttlAt, holdAt))),
           });
         } else {
           await this.notifications.notify(userId, 'ORDER_CONFIRMED', orderConfirmedData(order));
