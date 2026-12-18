@@ -36,8 +36,6 @@ export interface ComboCardProps {
 
 /** Tối đa 3 ảnh trong dải; món thứ 4 trở đi gộp thành một ô "+n" (critique-store 3.1b). */
 const MAX_THUMBS = 3;
-/** Số tên món tối đa trong danh sách đọc (không hiện ra mắt) khi không có giá từng món. */
-const MAX_LISTED = 3;
 const PLUS: CSSProperties = {
   color: 'var(--color-text-tertiary)',
   fontWeight: 600,
@@ -138,7 +136,6 @@ export function ComboCard({
           comboTotal,
         )
       : null;
-  const listed = prices ? items.length : MAX_LISTED;
   const strip = (
     <div aria-hidden="true" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
       {shown.map((it, i) => (
@@ -226,7 +223,8 @@ export function ComboCard({
               : { ...SR_ONLY, listStyle: 'none' }
           }
         >
-          {items.slice(0, listed).map((it, i) => {
+          {/* Đọc đủ n món như nhãn "Gồm {n} món" của danh sách, kể cả khi danh sách chỉ dành cho máy đọc. */}
+          {items.map((it, i) => {
             const name = it.stockText ? `${it.name} · ${it.stockText}` : it.name;
             const color =
               it.stock === 'out' ? 'var(--color-text-tertiary)' : 'var(--color-text-secondary)';
