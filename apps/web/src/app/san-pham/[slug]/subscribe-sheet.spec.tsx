@@ -67,6 +67,8 @@ beforeEach(() => {
   onNotice.mockReset();
   mocks.push.mockReset();
   mocks.http.post.mockReset();
+  // GET /me/subscriptions/program-welcome: khách chưa có đơn định kỳ nào ở gian hàng đối tác.
+  mocks.http.get.mockReset().mockResolvedValue({ food: true, flower: true });
   mocks.getAddresses.mockReset().mockResolvedValue([ADDR('a1', false, '1 Lê Lợi'), ADDR('a2', true, '9 Hai Bà Trưng')]);
   mocks.getWallet.mockReset().mockResolvedValue({ walletBalance: 300000 });
 });
@@ -804,9 +806,12 @@ describe('SubscribeSheet: địa chỉ đang chọn không còn sau khi tải l�
 
 describe('SubscribeSheet: gói chương trình đối tác (Thực phẩm, Hoa)', () => {
   const FOOD = { program: 'food' as const, pct: 0.05, weeks: [1, 2, 4] };
-  const FLOWER = { program: 'flower' as const, pct: 0.08, weeks: [2, 4] };
-  const mountProgram = (offer: typeof FOOD | typeof FLOWER) => {
-    const r = render(<SubscribeSheet visible onClose={onClose} onNotice={onNotice} variationId="v1" quantity={2} offer={offer} />);
+  const FLOWER = { program: 'flower' as const, pct: 0.04, weeks: [2, 4] };
+  const mountProgram = (
+    offer: typeof FOOD | typeof FLOWER,
+    price?: { unitPrice: number; shipping: { shippingFee: number | null; freeShipFrom: number | null } },
+  ) => {
+    const r = render(<SubscribeSheet visible onClose={onClose} onNotice={onNotice} variationId="v1" quantity={2} offer={offer} {...price} />);
     mounted.push(r);
     return r;
   };
@@ -819,12 +824,36 @@ describe('SubscribeSheet: gói chương trình đối tác (Thực phẩm, Hoa)'
   it('Thực phẩm: tiêu đề theo % chương trình, chip nhịp chỉ gồm nhịp chương trình mở, không còn chip Giao ngay / Chọn ngày', async () => {
     mountProgram(FOOD);
     await flush();
-    expect(body().textContent).toContain('Đặt định kỳ — tiết kiệm 5%');
+    // Chủ chốt 18/12: đơn đầu nguyên giá, giảm từ đơn 2; tiêu đề không hứa giảm ngay.
+    expect(body().textContent).toContain('Đặt định kỳ — giảm 5% từ đơn 2');
     const chips = Array.from(body().querySelectorAll('[role="group"][aria-label="Chu kỳ giao"] button')).map((b) => b.textContent);
     expect(chips).toEqual(['Mỗi tuần', '2 tuần/lần', 'Mỗi tháng']);
     expect(byText(body(), 'button', 'Giao ngay')).toBeFalsy();
     expect(byText(body(), 'button', 'Chọn ngày')).toBeFalsy();
     expect(unnamedControls(body())).toEqual([]);
+    expect(body().querySelector('[data-testid="subscribe-program-lines"]')).toBeNull();
+  });
+
+  it('có giá và phí gian hàng: hai dòng tiền như Mini App; chọn Mỗi tháng thì điểm tặng 8%', async () => {
+    mountProgram(FOOD, { unitPrice: 100_000, shipping: { shippingFee: 20_000, freeShipFrom: 300_000 } });
+    await flush();
+    const lines = () => body().querySelector('[data-testid="subscribe-program-lines"]')?.textContent ?? '';
+    expect(lines()).toContain('Đơn đầu: 200.000đ + 20.000đ phí giao');
+    expect(lines()).toContain('tặng 10.000 Điểm Xanh');
+    expect(lines()).toContain('Từ đơn 2: 190.000');
+    click(byText(body(), 'button', 'Mỗi tháng'));
+    await flush();
+    expect(lines()).toContain('tặng 16.000 Điểm Xanh');
+    expect(mocks.http.get).toHaveBeenCalledWith('/me/subscriptions/program-welcome');
+  });
+
+  it('khách đã có đơn định kỳ ở gian hàng: phiếu không hứa điểm chào gói (máy chủ không tặng lại)', async () => {
+    mocks.http.get.mockResolvedValue({ food: false, flower: true });
+    mountProgram(FOOD, { unitPrice: 100_000, shipping: { shippingFee: 20_000, freeShipFrom: 300_000 } });
+    await flush();
+    const lines = body().querySelector('[data-testid="subscribe-program-lines"]')?.textContent ?? '';
+    expect(lines).toContain('Đơn đầu: 200.000');
+    expect(lines).not.toContain('Điểm Xanh');
   });
 
   it('U1: có giá món và phí gian hàng thì hiện tiền hàng + phí giao mỗi kỳ và câu gộp đơn; thiếu phí thì không hiện số', async () => {
@@ -842,9 +871,11 @@ describe('SubscribeSheet: gói chương trình đối tác (Thực phẩm, Hoa)'
     );
     mounted.push(r);
     await flush();
-    expect(body().querySelector('[data-testid="subscribe-program-cost"]')?.textContent).toBe(
-      'Mỗi kỳ: 66.500đ + 30.000đ phí giao',
+    // 2 × 35.000đ = 70.000đ; từ đơn 2 giảm 5% = 66.500đ; chưa tới ngưỡng 300.000đ nên tính phí giao 30.000đ.
+    expect(body().querySelector('[data-testid="subscribe-program-lines"]')?.textContent).toContain(
+      'Đơn đầu: 70.000đ + 30.000đ phí giao · tặng 3.500 Điểm Xanh',
     );
+    expect(body().textContent).toContain('Từ đơn 2: 66.500đ + 30.000đ phí giao, giảm 5%');
     expect(body().textContent).toContain('chỉ tính phí giao một lần');
     r.unmount();
     mounted = mounted.filter((m) => m !== r);
@@ -862,15 +893,14 @@ describe('SubscribeSheet: gói chương trình đối tác (Thực phẩm, Hoa)'
     );
     mounted.push(flower);
     await flush();
-    expect(body().querySelector('[data-testid="subscribe-program-cost"]')?.textContent).toBe(
-      'Mỗi kỳ: 276.000đ, miễn phí giao',
-    );
+    // Hoa giảm 4% từ đơn 2: 300.000đ → 288.000đ; tiền hàng trước giảm đạt ngưỡng nên miễn phí giao.
+    expect(body().textContent).toContain('Từ đơn 2: 288.000đ, miễn phí giao, giảm 4%');
     expect(body().textContent).toContain('khung giờ, lời chúc');
     flower.unmount();
     mounted = mounted.filter((m) => m !== flower);
     mountProgram(FOOD);
     await flush();
-    expect(body().querySelector('[data-testid="subscribe-program-cost"]')).toBeNull();
+    expect(body().querySelector('[data-testid="subscribe-program-lines"]')).toBeNull();
   });
 
   it('Thực phẩm: ô "Giao lần đầu" mặc định ngày sớm nhất (mai, trước giờ chốt), tối đa 60 ngày; cách trả chỉ COD và Ví', async () => {
@@ -946,7 +976,7 @@ describe('SubscribeSheet: gói chương trình đối tác (Thực phẩm, Hoa)'
   it('Hoa: nhịp theo chương trình, sáu chip khung giờ và ô lời chúc tối đa 200 ký tự; Thực phẩm không có hai phần này', async () => {
     mountProgram(FLOWER);
     await flush();
-    expect(body().textContent).toContain('Đặt định kỳ — tiết kiệm 8%');
+    expect(body().textContent).toContain('Đặt định kỳ — giảm 4% từ đơn 2');
     const chips = Array.from(body().querySelectorAll('[role="group"][aria-label="Chu kỳ giao"] button')).map((b) => b.textContent);
     expect(chips).toEqual(['2 tuần/lần', 'Mỗi tháng']);
     expect(slotChips().map((b) => b.textContent)).toEqual(['08:00–10:00', '10:00–12:00', '12:00–14:00', '14:00–16:00', '16:00–18:00', '18:00–20:00']);

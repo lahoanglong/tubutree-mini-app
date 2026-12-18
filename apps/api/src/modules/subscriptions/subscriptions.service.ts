@@ -69,11 +69,16 @@ import {
   programDeliveryDate,
   programFoodPayload,
   isSubscribeProgram,
+  programLineStage,
   programNextRunAt,
   programOfStorefrontSlug,
   programScheduledRunKey,
   programShippingFee,
+  programWelcomeTaken,
+  PROGRAM_STOREFRONT_SLUG,
   runAtOfDelivery,
+  SUBSCRIBE_PROGRAMS,
+  type ProgramHistoryOrder,
   type ProgramSettings,
   type SubscribeProgram,
 } from './partner-programs';
@@ -890,6 +895,7 @@ export class SubscriptionsService {
               name: true,
               thumbnail: true,
               slug: true,
+              storefrontId: true,
               storefront: { select: { shippingFee: true, freeShipFrom: true } },
             },
           },
@@ -904,6 +910,16 @@ export class SubscriptionsService {
         : Promise.resolve(DEFAULT_MERCHANT_SHIPPING_FEE),
     ]);
     const vmap = new Map(variations.map((v) => [v.id, v]));
+    const programStores = [
+      ...new Set(
+        subs.flatMap((s) => {
+          const sf = s.program ? vmap.get(s.variationId)?.product.storefrontId : null;
+          return sf ? [sf] : [];
+        }),
+      ),
+    ];
+    // Một truy vấn cho mọi gói chương trình: thẻ nói đúng điều cron sẽ làm ở kỳ tới (nguyên giá + điểm chào gói, hay đã giảm).
+    const history = await this.programHistory(this.prisma, userId, programStores);
     const lastOrderAt = new Map(lastOrders.map((o) => [o.id, o.createdAt]));
     const effectiveDiscountPct = tier.pct;
     // Chỉ khi có gói đang chạy: khách chỉ còn gói tạm dừng thì bật lại một gói là có bậc, câu "thêm 1 gói" sẽ sai.
@@ -911,7 +927,13 @@ export class SubscriptionsService {
     return subs.map((s) => {
       const v = vmap.get(s.variationId);
       const program = s.program ?? null;
-      const pct = program ? Number(s.discountPct ?? 0) : effectiveDiscountPct;
+      const storefrontId = v?.product.storefrontId ?? null;
+      const stage =
+        program && storefrontId
+          ? programLineStage(history, s.id, storefrontId, s.intervalWeeks)
+          : null;
+      const programPct = program ? Number(s.discountPct ?? 0) : null;
+      const pct = program ? (stage?.discounted ? (programPct ?? 0) : 0) : effectiveDiscountPct;
       const amounts = cycleAmountsView(v ? (v.salePrice ?? v.retailPrice) : 0, s.quantity, pct);
       const store = v?.product.storefront;
       return {
@@ -939,7 +961,16 @@ export class SubscriptionsService {
         thumbnail: v ? publicImage('product', v.productId, 'thumb', v.product.thumbnail) : null,
         slug: v?.product.slug ?? null,
         unitPrice: v ? (v.salePrice ?? v.retailPrice) : 0,
+        /** % giảm của kỳ tới. Gói chương trình: 0 tới khi gói có đơn đang giao / đã giao (đơn 1 nguyên giá). */
         effectiveDiscountPct: pct,
+        /** Gói chương trình: % giảm đã chốt, áp từ đơn thứ hai. Hàng Tubu: null. */
+        programDiscountPct: programPct,
+        /** Gói chương trình: kỳ tới đã được giảm chưa. Hàng Tubu: null. */
+        discountActive: stage ? stage.discounted : null,
+        /** Gói chương trình: đã có đơn kỳ nào chưa (kỳ tới là đơn đầu nguyên giá, hay chờ đơn trước giao xong). Hàng Tubu: null. */
+        programOrdered: stage ? stage.ordered : null,
+        /** % Điểm Xanh tặng ở kỳ tới (đơn đầu, khách chưa nhận lần nào ở gian hàng này); null khi không tặng. */
+        welcomePointsPct: stage?.welcomePct ?? null,
         /** Bậc giảm kế tiếp (cùng một giá trị trên mọi gói hàng Tubu của khách): còn thiếu bao nhiêu gói đang chạy và % của bậc đó. */
         nextTier: program ? null : nextTier,
         ...amounts,
@@ -1432,11 +1463,23 @@ export class SubscriptionsService {
 
     const lead = lines[0]!;
     const userId = lead.sub.userId;
+    const prices = await this.programLinePrices(
+      tx,
+      userId,
+      lead.plan.storefrontId,
+      lines.map((l) => ({
+        subId: l.sub.id,
+        intervalWeeks: l.sub.intervalWeeks,
+        discountPct: l.plan.discountPct,
+        unitPrice: l.unitPrice,
+        quantity: l.sub.quantity,
+      })),
+    );
     let subtotal = 0;
     let discount = 0;
     let goods = 0;
-    const priced = lines.map((l) => {
-      const amt = subscriptionCycleAmounts(l.unitPrice, l.sub.quantity, l.plan.discountPct);
+    const priced = lines.map((l, i) => {
+      const amt = prices.rows[i]!;
       subtotal += amt.subtotal;
       discount += amt.discount;
       goods += amt.goods;
@@ -1445,7 +1488,9 @@ export class SubscriptionsService {
     const shippingFee = lead.plan.shippingFee(subtotal);
     const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
     const multiplier = await this.loyalty.getTierMultiplier(user.tierId);
-    const pointsEarned = await this.pricing.calcPointsEarned(goods, multiplier);
+    // Điểm chào gói nằm trong pointsEarned: chỉ cộng khi đơn giao thành công, huỷ/trả thì không có hoặc bị thu hồi.
+    const pointsEarned =
+      (await this.pricing.calcPointsEarned(goods, multiplier)) + prices.welcomePoints;
     const total = goods + shippingFee;
     const method = lead.sub.paymentMethod;
     const paid = method === 'WALLET';
@@ -1483,7 +1528,7 @@ export class SubscriptionsService {
           : SUBSCRIPTION_ORDER_NOTE,
         source: 'subscription',
         platform: 'system',
-        // Đơn chỉ mang một subscriptionId; các gói còn lại trỏ về đơn qua lastOrderId (orderedSinceWhere đọc cả hai).
+        // Đơn chỉ mang một subscriptionId; các gói còn lại trỏ về đơn qua lastOrderId (orderedSinceWhere đọc cả hai) và qua dòng hàng.
         subscriptionId: lead.sub.id,
         fulfiller: 'MERCHANT',
         fulfillerStorefrontId: lead.plan.storefrontId,
@@ -1497,6 +1542,10 @@ export class SubscriptionsService {
             unitPrice: l.unitPrice,
             quantity: l.sub.quantity,
             total: amt.subtotal,
+            // Đơn gom có dòng giảm, dòng nguyên giá: hoàn tiền / đối soát đọc paidTotal từng dòng, chia theo tỉ lệ sẽ lệch.
+            paidTotal: amt.goods,
+            // Mốc đơn theo gói: lịch sử đơn của từng gói (đơn 1 hay từ đơn 2) đọc gói ở dòng hàng.
+            subscriptionId: l.sub.id,
           })),
         },
       },
@@ -1761,15 +1810,26 @@ export class SubscriptionsService {
 
     const unitPrice = variation.salePrice ?? variation.retailPrice;
     const partner = program ? await this.programCyclePlan(program, sub, variation, addr) : null;
-    const discountPct = partner
-      ? partner.discountPct
-      : await this.effectiveDiscountPct(sub.userId, tx, { selfId: sub.id });
-    const { subtotal, discount, goods } = subscriptionCycleAmounts(unitPrice, sub.quantity, discountPct);
+    const line = { subId: sub.id, intervalWeeks: sub.intervalWeeks, unitPrice, quantity: sub.quantity };
+    const programPrices = partner
+      ? await this.programLinePrices(tx, sub.userId, partner.storefrontId, [
+          { ...line, discountPct: partner.discountPct },
+        ])
+      : null;
+    const { subtotal, discount, goods } =
+      programPrices?.rows[0] ??
+      subscriptionCycleAmounts(
+        unitPrice,
+        sub.quantity,
+        await this.effectiveDiscountPct(sub.userId, tx, { selfId: sub.id }),
+      );
     const shippingFee = partner
       ? partner.shippingFee(subtotal)
       : await this.pricing.calcShippingFee({ subtotal, tierId: user.tierId });
     const multiplier = await this.loyalty.getTierMultiplier(user.tierId);
-    const pointsEarned = await this.pricing.calcPointsEarned(goods, multiplier);
+    // Điểm chào gói nằm trong pointsEarned: chỉ cộng khi đơn giao thành công, huỷ/trả thì không có hoặc bị thu hồi.
+    const pointsEarned =
+      (await this.pricing.calcPointsEarned(goods, multiplier)) + (programPrices?.welcomePoints ?? 0);
     const total = goods + shippingFee;
     const method = sub.paymentMethod;
     const paid = method === 'WALLET';
@@ -1832,6 +1892,8 @@ export class SubscriptionsService {
               unitPrice,
               quantity: sub.quantity,
               total: subtotal,
+              ...(partner ? { paidTotal: goods } : {}),
+              subscriptionId: sub.id,
             },
           ],
         },
@@ -1959,6 +2021,91 @@ export class SubscriptionsService {
              "program", "discountPct"::float8 AS "discountPct", "deliverySlot", "cardMessage"
       FROM "subscriptions" WHERE "id" = ${id} FOR UPDATE`;
     return rows[0] ?? null;
+  }
+
+  /**
+   * Luật chủ 18/12 (U3) cho các dòng của một đơn kỳ chương trình: dòng của gói đã có đơn đang giao / đã giao thì giảm % đã chốt, còn lại
+   * nguyên giá; đơn đầu của khách ở gian hàng được tặng Điểm Xanh chào gói theo nhịp. Khoá theo khách + gian hàng tới hết tx TRƯỚC khi đọc
+   * lịch sử: hai đơn đầu ghi song song (hai lượt cron, cron và "Đặt kỳ này ngay", tạo hai gói cùng lúc) đều thấy lịch sử rỗng và cùng nhận điểm.
+   */
+  private async programLinePrices(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    storefrontId: string,
+    lines: readonly {
+      subId: string;
+      intervalWeeks: number;
+      discountPct: number;
+      unitPrice: number;
+      quantity: number;
+    }[],
+  ): Promise<{ rows: ReturnType<typeof subscriptionCycleAmounts>[]; welcomePoints: number }> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`subscribe-welcome:${userId}:${storefrontId}`}))`;
+    const history = await this.programHistory(tx, userId, [storefrontId]);
+    const vndPerPoint = await this.vndPerPoint();
+    let welcomePoints = 0;
+    const rows = lines.map((l) => {
+      const stage = programLineStage(history, l.subId, storefrontId, l.intervalWeeks);
+      const amt = subscriptionCycleAmounts(l.unitPrice, l.quantity, stage.discounted ? l.discountPct : 0);
+      if (stage.welcomePct)
+        welcomePoints += Math.floor(floorMoneyByRateChecked(amt.subtotal, stage.welcomePct) / vndPerPoint);
+      return amt;
+    });
+    return { rows, welcomePoints };
+  }
+
+  /**
+   * Phiếu đăng ký hỏi trước khi hứa điểm chào gói: true = khách chưa có đơn định kỳ nào ở gian hàng của chương trình, gói mới sẽ được tặng.
+   * Chương trình chưa có gian hàng thì false (không hứa).
+   */
+  async programWelcome(userId: string): Promise<Record<SubscribeProgram, boolean>> {
+    const stores = await this.prisma.storefront.findMany({
+      where: { slug: { in: SUBSCRIBE_PROGRAMS.map((p) => PROGRAM_STOREFRONT_SLUG[p]) } },
+      select: { id: true, slug: true },
+    });
+    const history = await this.programHistory(
+      this.prisma,
+      userId,
+      stores.map((s) => s.id),
+    );
+    const eligible = (p: SubscribeProgram) => {
+      const sf = stores.find((s) => s.slug === PROGRAM_STOREFRONT_SLUG[p]);
+      return !!sf && !programWelcomeTaken(history, sf.id);
+    };
+    return { food: eligible('food'), flower: eligible('flower') };
+  }
+
+  /**
+   * Đơn định kỳ chưa huỷ của khách ở các gian hàng này (kể cả đơn đã trả hàng), kèm gói của từng dòng: nền của luật đơn 1 nguyên giá /
+   * từ đơn 2 giảm (programLineStage). Đơn gom chỉ mang một `subscriptionId`, gói còn lại đọc ở dòng hàng.
+   */
+  private programHistory(
+    db: Prisma.TransactionClient,
+    userId: string,
+    storefrontIds: string[],
+  ): Promise<ProgramHistoryOrder[]> {
+    if (storefrontIds.length === 0) return Promise.resolve([]);
+    return db.order.findMany({
+      where: {
+        userId,
+        source: 'subscription',
+        fulfillerStorefrontId: { in: storefrontIds },
+        status: { not: 'CANCELLED' },
+      },
+      select: {
+        status: true,
+        subscriptionId: true,
+        fulfillerStorefrontId: true,
+        items: { select: { subscriptionId: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 500,
+    });
+  }
+
+  private async vndPerPoint(): Promise<number> {
+    const raw = await this.config.get<number>('loyalty.vnd_per_point_redeem', 1);
+    return typeof raw === 'number' && Number.isFinite(raw) && raw >= 1 ? raw : 1;
   }
 
   /** Không truyền chương trình = hàng Tubu / hộp định kỳ (4/6/8/10 tuần). Gói chương trình: chỉ các nhịp chủ mở cho chương trình đó. */

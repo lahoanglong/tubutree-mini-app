@@ -46,8 +46,14 @@ export class SeasonPassService {
     // Order.subscriptionId là cột chuỗi, không có quan hệ Prisma với Subscription.
     const subs = await db.subscription.findMany({ where: { userId, status: 'ACTIVE' }, select: { id: true } });
     if (subs.length === 0) return false;
+    const ids = subs.map((x) => x.id);
+    // Gói đi theo đơn gom của gói khác (cùng gian hàng, cùng ngày) chỉ có mặt ở dòng hàng.
     const delivered = await db.order.count({
-      where: { userId, subscriptionId: { in: subs.map((x) => x.id) }, status: 'DELIVERED' },
+      where: {
+        userId,
+        status: 'DELIVERED',
+        OR: [{ subscriptionId: { in: ids } }, { items: { some: { subscriptionId: { in: ids } } } }],
+      },
     });
     return delivered > 0;
   }

@@ -249,6 +249,16 @@ describe('SeasonPassService.claim', () => {
     expect((p.userSeasonPass.updateMany as jest.Mock).mock.calls[0][0].data).toEqual({ claimedPremium: { push: 0 } });
   });
 
+  it('gói chỉ từng được giao qua đơn gom của gói khác (dòng hàng mang mã gói) vẫn mở Cao cấp', async () => {
+    const p = premiumReady();
+    const { svc } = svcWith(p, makeConfig({ 'seasonpass.tiers': TIERS }));
+    await svc.claim('u1', 0, 'premium');
+    expect((p.order.count as jest.Mock).mock.calls[0][0].where).toMatchObject({
+      status: 'DELIVERED',
+      OR: [{ subscriptionId: { in: ['sub1'] } }, { items: { some: { subscriptionId: { in: ['sub1'] } } } }],
+    });
+  });
+
   describe('khách vãng lai (không phải user thật)', () => {
     const guest = { zaloId: 'guest_h_abc', phone: null };
 

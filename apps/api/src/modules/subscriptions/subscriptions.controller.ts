@@ -66,6 +66,12 @@ export class SubscriptionsController {
     return this.subs.suggestions(userId);
   }
 
+  /** Gói chương trình mới có được tặng Điểm Xanh chào gói không, theo từng chương trình (phiếu đăng ký chỉ hứa khi true). Khai trước các route `:id`. */
+  @Get('program-welcome')
+  programWelcome(@CurrentUser('sub') userId: string) {
+    return this.subs.programWelcome(userId);
+  }
+
   @Post()
   create(@CurrentUser('sub') userId: string, @Body() dto: CreateSubDto) {
     return this.subs.create(userId, dto);

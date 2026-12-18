@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   getAddresses: vi.fn(),
   getWallet: vi.fn(),
   createSubscription: vi.fn(),
+  getProgramWelcome: vi.fn(),
 }));
 vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -22,6 +23,7 @@ vi.mock('../services/account-api', () => ({ getWallet: mocks.getWallet }));
 vi.mock('../services/subscriptions-api', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   createSubscription: mocks.createSubscription,
+  getProgramWelcome: mocks.getProgramWelcome,
 }));
 vi.mock('../utils/haptic', () => ({ haptic: vi.fn() }));
 
@@ -91,13 +93,15 @@ describe('SubscribeSheet: gói đối tác (Thực phẩm, Hoa)', () => {
     mocks.getAddresses.mockResolvedValue([ADDR]);
     mocks.getWallet.mockResolvedValue({ walletBalance: 300000 });
     mocks.createSubscription.mockResolvedValue(CREATED);
+    mocks.getProgramWelcome.mockResolvedValue({ food: true, flower: true });
   });
   afterEach(() => vi.useRealTimers());
 
   it('Thực phẩm: tiêu đề theo % chương trình, chip nhịp chỉ theo tuần chủ mở, chỉ COD và Ví, không khung giờ hay lời chúc', async () => {
     renderSheet(food);
     await ready();
-    expect(screen.getByText('Đặt định kỳ — tiết kiệm 5%')).toBeInTheDocument();
+    // Chủ chốt 18/12: đơn đầu nguyên giá, giảm từ đơn 2; tiêu đề không hứa giảm ngay.
+    expect(screen.getByText('Đặt định kỳ — giảm 5% từ đơn 2')).toBeInTheDocument();
     const weeks = within(screen.getByRole('group', { name: 'Chu kỳ giao' })).getAllByRole('button');
     expect(weeks.map((b) => b.textContent)).toEqual(['Mỗi tuần', '2 tuần/lần']);
     expect(weeks[0]).toHaveAttribute('aria-pressed', 'true');
@@ -108,6 +112,28 @@ describe('SubscribeSheet: gói đối tác (Thực phẩm, Hoa)', () => {
     ]);
     expect(screen.queryByRole('group', { name: 'Khung giờ giao' })).toBeNull();
     expect(screen.queryByLabelText('Lời chúc in thiệp (không bắt buộc)')).toBeNull();
+    // Không có giá (lối mở cũ) thì không đoán tiền.
+    expect(screen.queryByTestId('subscribe-program-lines')).toBeNull();
+  });
+
+  it('có giá và phí gian hàng: hai dòng tiền đơn đầu (nguyên giá + phí giao, điểm tặng theo nhịp) và từ đơn 2 (đã giảm)', async () => {
+    renderSheet(food, { unitPrice: 100_000, shipping: { shippingFee: 20_000, freeShipFrom: 300_000 } });
+    await ready();
+    const lines = screen.getByTestId('subscribe-program-lines');
+    expect(lines.textContent).toContain('Đơn đầu: 200.000đ + 20.000đ phí giao');
+    await waitFor(() => expect(lines.textContent).toContain('tặng 10.000 Điểm Xanh'));
+    expect(lines.textContent).toContain('Từ đơn 2: 190.000');
+    expect(lines.textContent).toContain('giảm 5%');
+  });
+
+  it('khách đã có đơn định kỳ ở gian hàng: phiếu không hứa điểm chào gói (máy chủ không tặng lại)', async () => {
+    mocks.getProgramWelcome.mockResolvedValue({ food: false, flower: true });
+    renderSheet(food, { unitPrice: 100_000, shipping: { shippingFee: 20_000, freeShipFrom: 300_000 } });
+    await ready();
+    await waitFor(() => expect(mocks.getProgramWelcome).toHaveBeenCalled());
+    const lines = screen.getByTestId('subscribe-program-lines');
+    expect(lines.textContent).toContain('Đơn đầu: 200.000');
+    expect(lines.textContent).not.toContain('Điểm Xanh');
   });
 
   it('Thực phẩm: mặc định sớm nhất và nhịp đầu của chương trình (4 tuần mặc định không thuộc chương trình) → body không có startDate, không có trường hoa', async () => {
@@ -203,11 +229,16 @@ describe('SubscribeSheet: gói đối tác (Thực phẩm, Hoa)', () => {
     );
   });
 
-  it('U1: gói chương trình hiện tiền hàng + phí giao mỗi kỳ theo phí gian hàng, kèm câu gộp đơn', async () => {
+  it('U1: gói chương trình hiện tiền hàng + phí giao theo phí gian hàng, kèm câu gộp đơn', async () => {
     renderSheet(food, { unitPrice: 35000, shipping: { shippingFee: 30000, freeShipFrom: 300000 } });
     await ready();
-    // 2 × 35.000đ = 70.000đ, giảm 5% = 66.500đ; chưa tới ngưỡng 300.000đ nên tính phí giao 30.000đ.
-    expect(screen.getByText('Mỗi kỳ: 66.500đ + 30.000đ phí giao')).toBeInTheDocument();
+    // 2 × 35.000đ = 70.000đ; từ đơn 2 giảm 5% = 66.500đ; chưa tới ngưỡng 300.000đ nên tính phí giao 30.000đ.
+    await waitFor(() =>
+      expect(
+        screen.getByText('Đơn đầu: 70.000đ + 30.000đ phí giao · tặng 3.500 Điểm Xanh'),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByText('Từ đơn 2: 66.500đ + 30.000đ phí giao, giảm 5%')).toBeInTheDocument();
     expect(screen.getByText(/gộp một đơn, chỉ tính phí giao một lần/)).toBeInTheDocument();
   });
 
@@ -217,14 +248,14 @@ describe('SubscribeSheet: gói đối tác (Thực phẩm, Hoa)', () => {
       shipping: { shippingFee: 30000, freeShipFrom: 300000 },
     });
     await ready();
-    expect(screen.getByText('Mỗi kỳ: 276.000đ, miễn phí giao')).toBeInTheDocument();
+    expect(screen.getByText('Từ đơn 2: 276.000đ, miễn phí giao, giảm 8%')).toBeInTheDocument();
     expect(screen.getByText(/khung giờ, lời chúc/)).toBeInTheDocument();
   });
 
   it('U1: thiếu phí giao gian hàng hay thiếu giá thì không hiện dòng tiền (không đoán số)', async () => {
     renderSheet(food, { unitPrice: 35000, shipping: null });
     await ready();
-    expect(screen.queryByText(/^Mỗi kỳ:/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('subscribe-program-lines')).toBeNull();
   });
 
   it('hàng Tubu (không có offer): giữ nhịp 4/6/8/10, 3 cách trả, không khung giờ, body như cũ', async () => {

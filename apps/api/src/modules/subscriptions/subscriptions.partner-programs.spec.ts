@@ -29,16 +29,19 @@ import type { WalletLedgerService } from '../wallet/wallet-ledger.service';
 
 const ON = {
   food: { enabled: true, discountPct: 0.05, intervalWeeks: [1, 2, 4] },
-  flower: { enabled: true, discountPct: 0.08, intervalWeeks: [1, 2, 4] },
+  flower: { enabled: true, discountPct: 0.04, intervalWeeks: [1, 2, 4] },
 };
 const tomorrowKey = () => addDaysKey(vnDateKey(), 1);
 
 describe('partner-programs (luật thuần)', () => {
-  it('cấu hình: nhận đúng khuôn, từ chối chương trình lạ, % ngoài 0–15%, nhịp ngoài 1/2/4 hoặc lặp', () => {
+  it('cấu hình: nhận đúng khuôn, từ chối chương trình lạ, % gian hàng ngoài 3–5% (chủ chốt 18/12), nhịp ngoài 1/2/4 hoặc lặp', () => {
     expect(programSettingsError(ON)).toBeNull();
     expect(programSettingsError({ food: { enabled: true } })).toBeNull();
+    expect(programSettingsError({ food: { discountPct: 0.03 } })).toBeNull();
     expect(programSettingsError({ gift: {} })).toMatch('gift');
     expect(programSettingsError({ food: { discountPct: 0.2 } })).toMatch('discountPct');
+    expect(programSettingsError({ flower: { discountPct: 0.08 } })).toMatch('discountPct');
+    expect(programSettingsError({ food: { discountPct: 0.02 } })).toMatch('discountPct');
     expect(programSettingsError({ food: { discountPct: -0.01 } })).toMatch('discountPct');
     expect(programSettingsError({ food: { discountPct: 0 } })).toMatch('discountPct');
     expect(programSettingsError({ flower: { intervalWeeks: [3] } })).toMatch('intervalWeeks');
@@ -48,10 +51,10 @@ describe('partner-programs (luật thuần)', () => {
     expect(programSettingsError([])).not.toBeNull();
   });
 
-  it('đọc lúc chạy: thiếu khoá thì cả hai TẮT với mặc định 5% / 8%; giá trị hỏng cũng TẮT, không giảm theo số đoán', () => {
+  it('đọc lúc chạy: thiếu khoá thì cả hai TẮT với mặc định 5% / 5%; giá trị hỏng cũng TẮT, không giảm theo số đoán', () => {
     const def = parsePrograms(null);
     expect(def.food).toEqual({ enabled: false, discountPct: 0.05, intervalWeeks: [1, 2, 4] });
-    expect(def.flower).toEqual({ enabled: false, discountPct: 0.08, intervalWeeks: [1, 2, 4] });
+    expect(def.flower).toEqual({ enabled: false, discountPct: 0.05, intervalWeeks: [1, 2, 4] });
     const broken = parsePrograms({ food: { enabled: true, discountPct: 9 } });
     expect(broken.food.enabled).toBe(false);
     expect(broken.flower.enabled).toBe(false);
@@ -176,7 +179,22 @@ type Opts = {
   commissionPct?: number | null;
   lockedRow?: Record<string, unknown>;
   quantity?: number;
+  /** Đơn định kỳ chưa huỷ của khách ở gian hàng chương trình. Mặc định: đơn đầu của s1 đã giao (kỳ này là "từ đơn 2"). */
+  history?: HistoryRow[];
 };
+
+type HistoryRow = {
+  status: string;
+  subscriptionId: string | null;
+  fulfillerStorefrontId: string;
+  items: { subscriptionId: string | null }[];
+};
+const histOrder = (subId: string, status = 'DELIVERED', lines: string[] = [subId]): HistoryRow => ({
+  status,
+  subscriptionId: subId,
+  fulfillerStorefrontId: 'sf1',
+  items: lines.map((subscriptionId) => ({ subscriptionId })),
+});
 
 function makeSvc(opts: Opts = {}) {
   const slug = opts.slug ?? 'cho-deli';
@@ -256,11 +274,17 @@ function makeSvc(opts: Opts = {}) {
     retryCount: 0,
     boxId: null,
     program: slug === 'cho-deli' ? 'food' : 'flower',
-    discountPct: slug === 'cho-deli' ? 0.05 : 0.08,
+    discountPct: slug === 'cho-deli' ? 0.05 : 0.04,
     deliverySlot: slug === 'cho-deli' ? null : '10:00-12:00',
     cardMessage: slug === 'cho-deli' ? null : 'Chúc mừng sinh nhật',
     ...opts.lockedRow,
   };
+  const history = opts.history ?? [histOrder('s1')];
+  const orderFindMany = jest
+    .fn()
+    .mockImplementation(async (args?: { where?: { source?: string } }) =>
+      args?.where?.source === 'subscription' ? history : [],
+    );
   const prisma = {
     variation: { findUnique: jest.fn().mockResolvedValue(variation), findMany: variationFindMany },
     address: {
@@ -293,7 +317,7 @@ function makeSvc(opts: Opts = {}) {
       create: orderCreate,
       findUnique: jest.fn().mockResolvedValue(null),
       findFirst: jest.fn().mockResolvedValue(null),
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: orderFindMany,
     },
     storefront: { findUnique: jest.fn().mockResolvedValue({ ownerUserId: 'owner1' }) },
     $executeRaw: jest.fn().mockResolvedValue(1),
@@ -342,6 +366,7 @@ function makeSvc(opts: Opts = {}) {
     prisma,
     subCreate,
     orderCreate,
+    orderFindMany,
     updateMany,
     notify,
     enqueuePush,
@@ -474,14 +499,14 @@ describe('SubscriptionsService — tạo gói chương trình đối tác', () =
     );
   });
 
-  it('Hoa Tươi Định Kỳ: bắt buộc khung giờ; lưu khung giờ + lời chúc đã làm sạch; % 8', async () => {
+  it('Hoa Tươi Định Kỳ: bắt buộc khung giờ; lưu khung giờ + lời chúc đã làm sạch; % theo cấu hình gian hàng (4)', async () => {
     const miss = makeSvc({ slug: FLOWER_STOREFRONT_SLUG });
     await expect(miss.svc.create('u1', foodDto())).rejects.toThrow('khung giờ');
     const ok = makeSvc({ slug: FLOWER_STOREFRONT_SLUG });
     await ok.svc.create('u1', foodDto({ deliverySlot: '16:00-18:00', cardMessage: '  Yêu em  ' }));
     expect(ok.subCreate.mock.calls[0][0].data).toMatchObject({
       program: 'flower',
-      discountPct: 0.08,
+      discountPct: 0.04,
       deliverySlot: '16:00-18:00',
       cardMessage: 'Yêu em',
     });
@@ -568,7 +593,7 @@ describe('SubscriptionsService — đơn kỳ của gói chương trình đối 
     const { svc, orderCreate } = makeSvc({ slug: FLOWER_STOREFRONT_SLUG });
     await svc.processDue();
     const data = orderCreate.mock.calls[0][0].data;
-    expect(data.discount).toBe(16_000);
+    expect(data.discount).toBe(8_000);
     expect(data.shippingAddress.flower).toMatchObject({
       recipient: { name: 'Lan Anh', phone: '0901234567' },
       delivery: { date: tomorrowKey(), slot: '10:00-12:00' },
@@ -786,6 +811,7 @@ describe('SubscriptionsService — thẻ gói chương trình có phí giao (U1)
           name: 'Rau muống',
           thumbnail: null,
           slug: 'cdl-rau',
+          storefrontId: 'sf1',
           storefront: { shippingFee: 30_000, freeShipFrom: 300_000 },
         },
       },
@@ -840,6 +866,8 @@ describe('SubscriptionsService — gom đơn kỳ cùng gian hàng (U1) và gi�
     walletBalance?: number;
     outOfStock?: string[];
     storePaused?: boolean;
+    /** Gói đã có đơn kỳ trước đã giao (kỳ này là "từ đơn 2"), mỗi gói một đơn riêng. */
+    delivered?: string[];
   }) {
     const store = {
       slug: 'cho-deli',
@@ -893,6 +921,15 @@ describe('SubscriptionsService — gom đơn kỳ cùng gian hàng (U1) và gi�
       ...r,
     }));
     let orders: Ord[] = [];
+    const preset: Ord[] = (o.delivered ?? []).map((subId) => ({
+      id: `old-${subId}`,
+      createdAt: new Date('2026-12-01T00:00:00Z'),
+      userId: 'u1',
+      status: 'DELIVERED',
+      subscriptionId: subId,
+      fulfillerStorefrontId: 'sf1',
+      items: { create: [{ subscriptionId: subId }] },
+    }));
     let balance = o.walletBalance ?? 1_000_000;
     let ledger: number[] = [];
     const row = (id: string) => rows.find((r) => r.id === id);
@@ -1019,7 +1056,25 @@ describe('SubscriptionsService — gom đơn kỳ cùng gian hàng (U1) và gi�
           async ({ where }: { where: Record<string, unknown> }) =>
             orders.find((x) => matches(x, where)) ?? null,
         ),
-        findMany: jest.fn(async () => []),
+        findMany: jest.fn(async ({ where: w }: { where: Record<string, unknown> }) => {
+          if (w.source !== 'subscription') return [];
+          const stores = (w.fulfillerStorefrontId as { in: string[] }).in;
+          return [...preset, ...orders]
+            .filter(
+              (x) =>
+                x.userId === w.userId &&
+                x.status !== 'CANCELLED' &&
+                stores.includes(x.fulfillerStorefrontId as string),
+            )
+            .map((x) => ({
+              status: x.status,
+              subscriptionId: x.subscriptionId ?? null,
+              fulfillerStorefrontId: x.fulfillerStorefrontId,
+              items: ((x.items as { create: { subscriptionId?: string }[] }).create ?? []).map(
+                (i) => ({ subscriptionId: i.subscriptionId ?? null }),
+              ),
+            }));
+        }),
       },
       storefront: { findUnique: jest.fn(async () => ({ ownerUserId: 'owner1' })) },
     };
@@ -1055,6 +1110,7 @@ describe('SubscriptionsService — gom đơn kỳ cùng gian hàng (U1) và gi�
     );
     return {
       svc,
+      prisma,
       store,
       notify,
       rows: () => rows,
@@ -1063,6 +1119,7 @@ describe('SubscriptionsService — gom đơn kỳ cùng gian hàng (U1) và gi�
     };
   }
 
+  const ALL3 = ['s1', 's2', 's3'];
   const at = (vn: string) => new Date(`${vn}+07:00`);
   const fakeNow = (vn: string) => {
     jest.useFakeTimers({
@@ -1073,7 +1130,7 @@ describe('SubscriptionsService — gom đơn kỳ cùng gian hàng (U1) và gi�
 
   it('3 món Chợ Deli 35.000đ mỗi tuần trả Ví, cùng địa chỉ, cùng ngày: MỘT đơn 3 dòng, một phí giao, Ví trừ một lần 129.750đ', async () => {
     fakeNow('2026-12-18T03:00:00');
-    const w = makeWorld({ rows: [{}, {}, {}] });
+    const w = makeWorld({ rows: [{}, {}, {}], delivered: ALL3 });
     await w.svc.processDue();
     expect(w.orders()).toHaveLength(1);
     const order = w.orders()[0]!;
@@ -1104,7 +1161,7 @@ describe('SubscriptionsService — gom đơn kỳ cùng gian hàng (U1) và gi�
   });
 
   it('chạy lại cron trong đêm không ra thêm đơn, không trừ Ví thêm; "Đặt kỳ này ngay" ở gói không mang subscriptionId của đơn → 409', async () => {
-    const w = makeWorld({ rows: [{}, {}, {}] });
+    const w = makeWorld({ rows: [{}, {}, {}], delivered: ALL3 });
     await w.svc.processDue();
     await w.svc.processDue();
     expect(w.orders()).toHaveLength(1);
@@ -1114,7 +1171,7 @@ describe('SubscriptionsService — gom đơn kỳ cùng gian hàng (U1) và gi�
   });
 
   it('một món hết hàng: hai món còn lại vẫn chung một đơn; món hết hàng chạy riêng, hẹn thử lại, không ra đơn thứ hai', async () => {
-    const w = makeWorld({ rows: [{}, {}, {}], outOfStock: ['v2'] });
+    const w = makeWorld({ rows: [{}, {}, {}], outOfStock: ['v2'], delivered: ALL3 });
     await w.svc.processDue();
     expect(w.orders()).toHaveLength(1);
     expect(w.orders()[0]).toMatchObject({ subtotal: 70_000, shippingFee: 30_000, total: 96_500 });
@@ -1126,7 +1183,7 @@ describe('SubscriptionsService — gom đơn kỳ cùng gian hàng (U1) và gi�
   });
 
   it('khác cách trả thì không gom: gói COD ra đơn riêng như cũ, hai gói Ví chung một đơn', async () => {
-    const w = makeWorld({ rows: [{}, {}, { paymentMethod: 'COD' }] });
+    const w = makeWorld({ rows: [{}, {}, { paymentMethod: 'COD' }], delivered: ALL3 });
     await w.svc.processDue();
     const totals = w
       .orders()
@@ -1142,7 +1199,7 @@ describe('SubscriptionsService — gom đơn kỳ cùng gian hàng (U1) và gi�
   });
 
   it('Ví không đủ cho cả đơn gom: không có đơn gom nửa vời, mỗi gói chạy riêng như trước (gói nào Ví còn đủ thì có đơn, gói còn lại tạm dừng)', async () => {
-    const w = makeWorld({ rows: [{}, {}, {}], walletBalance: 100_000 });
+    const w = makeWorld({ rows: [{}, {}, {}], walletBalance: 100_000, delivered: ALL3 });
     await w.svc.processDue();
     expect(w.orders().map((x) => x.total)).toEqual([63_250]);
     expect(w.walletDebits()).toEqual([-63_250]);
@@ -1192,6 +1249,301 @@ describe('SubscriptionsService — gom đơn kỳ cùng gian hàng (U1) và gi�
     expect(w.rows()[0]).toMatchObject({ retryCount: 3 });
     expect(vnDateKey(w.rows()[0]!.nextRunAt)).toBe('2026-12-27');
     expect(programScheduledRunKey(w.rows()[0]!)).toBe('2026-12-24');
+  });
+
+  // Chủ chốt 18/12 20:53 (OWNER-DECISIONS mục 1, U3) trên đơn gom.
+  type Line = { subscriptionId?: string; paidTotal?: number };
+  const linesOf = (ord: Ord) => (ord.items as { create: Line[] }).create;
+
+  it('U3 mốc đơn theo gói: tuần 1 ba gói mới chung một đơn nguyên giá + Điểm Xanh 5%; đơn giao xong thì tuần 2 cả ba dòng đều giảm, kể cả hai gói không phải gói chính của đơn', async () => {
+    fakeNow('2026-12-18T03:00:00');
+    const w = makeWorld({ rows: [{}, {}, {}] });
+    await w.svc.processDue();
+    expect(w.orders()).toHaveLength(1);
+    const first = w.orders()[0]!;
+    expect(first).toMatchObject({
+      subtotal: 105_000,
+      discount: 0,
+      shippingFee: 30_000,
+      total: 135_000,
+      pointsEarned: 5_250,
+      subscriptionId: 's1',
+    });
+    // Mỗi dòng mang gói của nó: đơn chỉ có một subscriptionId (gói chính).
+    expect(linesOf(first).map((l) => l.subscriptionId)).toEqual(['s1', 's2', 's3']);
+    first.status = 'DELIVERED';
+    jest.setSystemTime(at('2026-12-25T03:00:00'));
+    await w.svc.processDue();
+    expect(w.orders()).toHaveLength(2);
+    expect(w.orders()[1]).toMatchObject({
+      subtotal: 105_000,
+      discount: 5_250,
+      total: 129_750,
+      pointsEarned: 0,
+    });
+  });
+
+  it('U3 đặt rồi huỷ đơn đầu: kỳ sau vẫn là đơn đầu, nguyên giá, không được giảm', async () => {
+    fakeNow('2026-12-18T03:00:00');
+    const w = makeWorld({ rows: [{}] });
+    await w.svc.processDue();
+    w.orders()[0]!.status = 'CANCELLED';
+    jest.setSystemTime(at('2026-12-25T03:00:00'));
+    await w.svc.processDue();
+    expect(w.orders()).toHaveLength(2);
+    expect(w.orders()[1]).toMatchObject({ subtotal: 35_000, discount: 0, total: 65_000 });
+  });
+
+  it('U3 đơn đầu chưa giao (còn huỷ được): kỳ sau chưa giảm, cũng không tặng điểm lần hai', async () => {
+    fakeNow('2026-12-18T03:00:00');
+    const w = makeWorld({ rows: [{}] });
+    await w.svc.processDue();
+    expect(w.orders()[0]).toMatchObject({ status: 'CONFIRMED', pointsEarned: 1_750 });
+    jest.setSystemTime(at('2026-12-25T03:00:00'));
+    await w.svc.processDue();
+    expect(w.orders()[1]).toMatchObject({ discount: 0, total: 65_000, pointsEarned: 0 });
+  });
+
+  it('U3 paidTotal từng dòng: đơn gom có dòng giảm (gói cũ) và dòng nguyên giá (gói mới), mỗi dòng ghi đúng tiền khách trả', async () => {
+    fakeNow('2026-12-18T03:00:00');
+    const w = makeWorld({ rows: [{}, {}, {}], delivered: ['s1'] });
+    await w.svc.processDue();
+    const ord = w.orders()[0]!;
+    expect(ord).toMatchObject({ subtotal: 105_000, discount: 1_750, total: 133_250, pointsEarned: 0 });
+    expect(linesOf(ord).map((l) => [l.subscriptionId, l.paidTotal])).toEqual([
+      ['s1', 33_250],
+      ['s2', 35_000],
+      ['s3', 35_000],
+    ]);
+  });
+
+  it('U3 chống tặng điểm hai lần: hai gói mới không gom được (khác cách trả) ra hai đơn cùng đêm, chỉ đơn đầu có Điểm Xanh chào gói', async () => {
+    fakeNow('2026-12-18T03:00:00');
+    const w = makeWorld({ rows: [{}, { paymentMethod: 'COD' }] });
+    await w.svc.processDue();
+    expect(w.orders()).toHaveLength(2);
+    expect(w.orders().map((x) => x.pointsEarned)).toEqual([1_750, 0]);
+  });
+
+  it('U3 chống tặng điểm hai lần: khoá theo khách + gian hàng TRƯỚC khi đọc lịch sử đơn, ở cả đơn gom', async () => {
+    fakeNow('2026-12-18T03:00:00');
+    const w = makeWorld({ rows: [{}, {}] });
+    await w.svc.processDue();
+    const exec = w.prisma.$executeRaw as jest.Mock;
+    const lock = exec.mock.calls.findIndex((c) =>
+      (c[0] as string[]).join('?').includes('pg_advisory_xact_lock'),
+    );
+    expect(lock).toBeGreaterThanOrEqual(0);
+    expect(exec.mock.calls[lock]!.slice(1)).toEqual(['subscribe-welcome:u1:sf1']);
+    const findMany = (w.prisma.order as { findMany: jest.Mock }).findMany;
+    const hist = findMany.mock.calls.findIndex((c) => c[0]?.where?.source === 'subscription');
+    expect(exec.mock.invocationCallOrder[lock]!).toBeLessThan(
+      findMany.mock.invocationCallOrder[hist]!,
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Chủ chốt 18/12 20:53 (OWNER-DECISIONS mục 1, U3): đơn 1 nguyên giá + Điểm Xanh chào gói, từ đơn 2 mới giảm. Đơn kỳ một gói.
+
+describe('SubscriptionsService — đơn 1 nguyên giá, tặng Điểm Xanh; từ đơn 2 giảm theo gian hàng', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'queueMicrotask'],
+    });
+    jest.setSystemTime(new Date('2026-12-18T03:00:00+07:00'));
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('đơn đầu của gói: nguyên giá, Điểm Xanh chào gói 5% tiền hàng (giao mỗi tuần) nằm trong pointsEarned, mỗi dòng ghi gói và tiền khách trả', async () => {
+    const { svc, orderCreate } = makeSvc({ history: [] });
+    await svc.processDue();
+    const data = orderCreate.mock.calls[0][0].data;
+    expect(data).toMatchObject({ subtotal: 200_000, discount: 0, shippingFee: 20_000, total: 220_000 });
+    // pointsEarned chỉ được cộng khi đơn DELIVERED (LoyaltyService.creditOrderPoints) và bị thu hồi khi huỷ/trả.
+    expect(data.pointsEarned).toBe(10_000);
+    expect(data.items.create[0]).toMatchObject({ subscriptionId: 's1', paidTotal: 200_000 });
+  });
+
+  it('giao mỗi tháng: Điểm Xanh chào gói 8% tiền hàng', async () => {
+    const { svc, orderCreate } = makeSvc({ history: [], lockedRow: { intervalWeeks: 4 } });
+    await svc.processDue();
+    expect(orderCreate.mock.calls[0][0].data).toMatchObject({ discount: 0, pointsEarned: 16_000 });
+  });
+
+  it('khách đã có đơn chương trình này từ gói khác: đơn đầu gói mới vẫn nguyên giá, không tặng điểm lần nữa', async () => {
+    const { svc, orderCreate, orderFindMany } = makeSvc({ history: [histOrder('s0')] });
+    await svc.processDue();
+    expect(orderCreate.mock.calls[0][0].data).toMatchObject({ discount: 0, pointsEarned: 0 });
+    const q = orderFindMany.mock.calls
+      .map((c) => c[0]?.where)
+      .find((w) => w?.source === 'subscription');
+    expect(q).toMatchObject({
+      userId: 'u1',
+      fulfillerStorefrontId: { in: ['sf1'] },
+      // Đơn đầu đã giao rồi trả hàng vẫn tính là đã nhận điểm chào gói.
+      status: { not: 'CANCELLED' },
+    });
+  });
+
+  it('đơn đầu đã giao rồi trả hàng: kỳ sau không mở giảm, cũng không tặng điểm lần hai', async () => {
+    const { svc, orderCreate } = makeSvc({ history: [histOrder('s1', 'RETURNED')] });
+    await svc.processDue();
+    expect(orderCreate.mock.calls[0][0].data).toMatchObject({ discount: 0, pointsEarned: 0 });
+  });
+
+  it('khoá theo khách + gian hàng trước khi đọc lịch sử: hai đơn đầu ghi song song không cùng nhận điểm chào gói', async () => {
+    const { svc, prisma, orderFindMany } = makeSvc({ history: [] });
+    await svc.processDue();
+    const exec = prisma.$executeRaw as jest.Mock;
+    const i = exec.mock.calls.findIndex((c) =>
+      (c[0] as string[]).join('?').includes('pg_advisory_xact_lock'),
+    );
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(exec.mock.calls[i]!.slice(1)).toEqual(['subscribe-welcome:u1:sf1']);
+    const hist = orderFindMany.mock.calls.findIndex((c) => c[0]?.where?.source === 'subscription');
+    expect(exec.mock.invocationCallOrder[i]!).toBeLessThan(
+      orderFindMany.mock.invocationCallOrder[hist]!,
+    );
+  });
+
+  it('từ đơn 2 (đơn trước của gói đang giao hoặc đã giao): giảm % gian hàng đã chốt, không tặng điểm', async () => {
+    for (const status of ['SHIPPING', 'DELIVERED']) {
+      const { svc, orderCreate } = makeSvc({ history: [histOrder('s1', status)] });
+      await svc.processDue();
+      const data = orderCreate.mock.calls[0][0].data;
+      expect(data).toMatchObject({ discount: 10_000, total: 210_000, pointsEarned: 0 });
+      expect(data.items.create[0]).toMatchObject({ subscriptionId: 's1', paidTotal: 190_000 });
+    }
+  });
+
+  it('đơn đầu còn huỷ được (CONFIRMED/PACKED): kỳ sau chưa giảm, không tặng điểm lần hai', async () => {
+    for (const status of ['CONFIRMED', 'PACKED']) {
+      const { svc, orderCreate } = makeSvc({ history: [histOrder('s1', status)] });
+      await svc.processDue();
+      expect(orderCreate.mock.calls[0][0].data).toMatchObject({
+        discount: 0,
+        total: 220_000,
+        pointsEarned: 0,
+      });
+    }
+  });
+
+  it('mốc đơn theo gói: đơn trước của gói nằm trong đơn gom của gói khác (theo dòng hàng) vẫn tính là đã giao', async () => {
+    const { svc, orderCreate } = makeSvc({ history: [histOrder('s9', 'DELIVERED', ['s9', 's1'])] });
+    await svc.processDue();
+    expect(orderCreate.mock.calls[0][0].data).toMatchObject({ discount: 10_000 });
+  });
+
+  it('đặt gói rồi huỷ gói, đặt lại: gói mới không còn được giảm ở đơn đầu và không được tặng điểm lần nữa', async () => {
+    jest.setSystemTime(new Date('2026-12-21T10:00:00+07:00'));
+    // Gói cũ s0 đã huỷ (đơn đầu của nó đã giao): gói mới s1 chưa có đơn → nguyên giá; đơn chương trình cũ còn đó → không tặng điểm.
+    const { svc, orderCreate } = makeSvc({ history: [histOrder('s0')] });
+    await svc.create('u1', foodDto({ startDate: undefined }));
+    expect(orderCreate.mock.calls[0][0].data).toMatchObject({
+      subtotal: 200_000,
+      discount: 0,
+      total: 220_000,
+      pointsEarned: 0,
+    });
+  });
+});
+
+describe('SubscriptionsService — thẻ gói và phiếu đăng ký theo luật đơn 1 / từ đơn 2', () => {
+  function listCtx(history: HistoryRow[]) {
+    const ctx = makeSvc({ history });
+    const sub = {
+      id: 's1',
+      userId: 'u1',
+      variationId: 'v1',
+      quantity: 2,
+      addressId: 'a1',
+      status: 'ACTIVE',
+      paymentMethod: 'COD',
+      intervalWeeks: 1,
+      nextRunAt: new Date(Date.now() + 864e5),
+      lastOrderId: null,
+      retryCount: 0,
+      boxId: null,
+      program: 'food',
+      discountPct: 0.05,
+      deliverySlot: null,
+      cardMessage: null,
+      pausedReason: null,
+      createdAt: new Date(),
+    };
+    (ctx.prisma.subscription.findMany as jest.Mock).mockResolvedValue([sub]);
+    (ctx.prisma.variation.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: 'v1',
+        productId: 'p1',
+        name: '1kg',
+        salePrice: null,
+        retailPrice: 100_000,
+        product: {
+          name: 'Rau muống',
+          thumbnail: null,
+          slug: 'cdl-rau',
+          storefrontId: 'sf1',
+          storefront: { shippingFee: 20_000, freeShipFrom: 300_000 },
+        },
+      },
+    ]);
+    return ctx;
+  }
+
+  it('gói chưa có đơn giao: kỳ tới nguyên giá, có % điểm chào gói, % giảm từ đơn 2, phí giao của gian hàng', async () => {
+    const [row] = await listCtx([]).svc.list('u1');
+    expect(row).toMatchObject({
+      discountActive: false,
+      effectiveDiscountPct: 0,
+      programDiscountPct: 0.05,
+      welcomePointsPct: 0.05,
+      programOrdered: false,
+      cycleGoods: 200_000,
+      cycleShippingFee: 20_000,
+    });
+  });
+
+  it('đơn đầu đã đặt, chưa giao: kỳ tới chưa giảm, không còn điểm chào gói', async () => {
+    const [row] = await listCtx([histOrder('s1', 'CONFIRMED')]).svc.list('u1');
+    expect(row).toMatchObject({
+      discountActive: false,
+      effectiveDiscountPct: 0,
+      welcomePointsPct: null,
+      cycleGoods: 200_000,
+      programOrdered: true,
+    });
+  });
+
+  it('gói chưa có đơn nào, khách đã nhận điểm chào gói ở gian hàng: kỳ tới là đơn đầu nguyên giá, không điểm', async () => {
+    const [row] = await listCtx([histOrder('s0')]).svc.list('u1');
+    expect(row).toMatchObject({ discountActive: false, welcomePointsPct: null, programOrdered: false });
+  });
+
+  it('gói đã có đơn giao: kỳ tới đã giảm, không còn điểm chào gói', async () => {
+    const [row] = await listCtx([histOrder('s1')]).svc.list('u1');
+    expect(row).toMatchObject({
+      discountActive: true,
+      effectiveDiscountPct: 0.05,
+      welcomePointsPct: null,
+      cycleGoods: 190_000,
+      cycleShippingFee: 20_000,
+    });
+  });
+
+  it('phiếu đăng ký hỏi trước khi hứa điểm: chỉ chương trình khách chưa có đơn ở gian hàng mới được tặng', async () => {
+    for (const [history, food] of [
+      [[], true],
+      [[histOrder('s0', 'RETURNED')], false],
+    ] as const) {
+      const { svc, prisma } = makeSvc({ history: [...history] });
+      (prisma as unknown as { storefront: Record<string, jest.Mock> }).storefront.findMany = jest
+        .fn()
+        .mockResolvedValue([{ id: 'sf1', slug: 'cho-deli' }]);
+      // Gian hàng hoa chưa có trong DB: không hứa điểm.
+      await expect(svc.programWelcome('u1')).resolves.toEqual({ food, flower: false });
+    }
   });
 });
 

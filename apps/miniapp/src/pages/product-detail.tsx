@@ -73,6 +73,7 @@ import { productTrustStrip } from '@tubutree/app-core/commerce/product-trust-str
 import { formatRating } from '@tubutree/app-core/commerce/card-meta';
 import { offerAmount } from '@tubutree/app-core/commerce/voucher-picker';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { programCtaText } from '@tubutree/app-core/subscription-self-serve';
 import { PDP_VIDEOS_MAX, pdpFirstVideoIndex, pdpHasVideo, pdpMedia, pdpMediaIndexOfImage, type PdpClipMedia } from '@tubutree/app-core/commerce/pdp-media';
 import { playableClips } from '@tubutree/app-core/api/clips';
 import { programOfferFor } from '@tubutree/app-core/api/subscriptions';
@@ -1235,7 +1236,9 @@ export default function ProductDetailPage() {
               }}
             >
               <Repeat size={18} aria-hidden="true" />
-              <span className="tubu-buy-mode-action-text">{subPct ? fillCopy('pdp.subscribeSave', { pct: subPct }) : fillCopy('pdp.subscribeSaveNoPct')}</span>
+              <span className="tubu-buy-mode-action-text">
+                {programOffer ? programCtaText(programOffer.pct) : subPct ? fillCopy('pdp.subscribeSave', { pct: subPct }) : fillCopy('pdp.subscribeSaveNoPct')}
+              </span>
               <ChevronRight size={18} aria-hidden="true" />
             </button>
           )}
