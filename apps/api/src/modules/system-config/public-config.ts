@@ -48,6 +48,7 @@ import { ADMIN_MSS_ORDERS_URL_KEY, ADMIN_ORDERS_MOVED_BANNER_KEY, httpsUrlOrNull
 export const WEB_NAV_LABELS_V2_KEY = 'web.nav_labels_v2_enabled';
 /** Cờ ẩn chữ "chính hãng" khỏi thẻ meta của web (mặc định tắt). Chỉ boolean true thật mới bật. */
 export const SEO_HIDE_GENUINE_CLAIM_KEY = 'seo.hide_genuine_claim';
+import { PARTNER_PROGRAMS_KEY, parsePrograms, SUBSCRIBE_PROGRAMS, type SubscribeProgram } from '../subscriptions/partner-programs';
 import { SEASONAL_THEME_FALLBACK, SEASONAL_THEME_KEY, normalizeSeasonalTheme } from './seasonal-theme';
 
 /** Cờ Mini nén ảnh đánh giá dự phòng tới dưới trần API (mặc định tắt). */
@@ -318,6 +319,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(PHONE_LINK_ENABLED_KEY, false).catch(() => false),
   ]);
   const zaloGate = orderZaloGate?.();
+  const subscribePrograms = publicSubscribePrograms(await config.get<unknown>(PARTNER_PROGRAMS_KEY, null).catch(() => null));
   // Đọc lỗi thì pixel tắt, phần còn lại của cấu hình công khai vẫn trả.
   const metaPixelId = metaPixelIdOf(await config.get<unknown>(META_PIXEL_ID_KEY, META_PIXEL_ID_DEFAULT).catch(() => ''));
   return {
@@ -326,6 +328,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Phí giao cố định của phần hàng Tubu Tree giao chưa đạt ngưỡng miễn phí (cùng khoá và mặc định với pricing.service); JSON-LD sản phẩm của web đọc số này. Giá trị hỏng thì mặc định.
     shippingFlatFee: typeof flatShippingFee === 'number' && Number.isFinite(flatShippingFee) && flatShippingFee >= 0 ? flatShippingFee : FLAT_SHIPPING_FEE_DEFAULT,
     subscribeDiscountPct,
+    // Đặt định kỳ gian hàng đối tác đang mở: { food?: {pct, weeks}, flower?: {pct, weeks} }. Chương trình tắt thì không có khoá, nên trang sản phẩm không mời.
+    subscribePrograms,
     // Luật Ví ×1,5 đã bỏ: rút hoa hồng về Ví Tubu là 1:1 (affiliate.service). Giữ trường (cố định 1) để miniapp
     // đã phát hành không vỡ kiểu dữ liệu; không đọc khoá affiliate.tubu_wallet_multiplier còn sót trong DB.
     affiliateWalletMultiplier: 1,
@@ -497,3 +501,11 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
 }
 
 export type PublicConfigDTO = Awaited<ReturnType<typeof buildPublicConfig>>;
+
+/** Phần công khai của `subscribe.partner_programs`: chỉ chương trình đang mở, chỉ % và nhịp giao (không lộ cờ hay tham số khác). */
+export function publicSubscribePrograms(raw: unknown): Partial<Record<SubscribeProgram, { pct: number; weeks: number[] }>> {
+  const programs = parsePrograms(raw);
+  const out: Partial<Record<SubscribeProgram, { pct: number; weeks: number[] }>> = {};
+  for (const p of SUBSCRIBE_PROGRAMS) if (programs[p].enabled) out[p] = { pct: programs[p].discountPct, weeks: programs[p].intervalWeeks };
+  return out;
+}

@@ -3,7 +3,15 @@
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { runSubscriptionNow, setSubscriptionStatus, skipSubscriptionCycle, type SubscriptionDTO } from '@tubutree/app-core/api/subscriptions';
+import {
+  programOfferFor,
+  runSubscriptionNow,
+  setSubscriptionStatus,
+  skipSubscriptionCycle,
+  subscriptionDeliveryDate,
+  subscriptionIntervalLabel,
+  type SubscriptionDTO,
+} from '@tubutree/app-core/api/subscriptions';
 import { canActOnCycle, nextTierText, runNowConfirmBody, runNowDoneText, selfServeCopy, skipDoneText } from '@tubutree/app-core/subscription-self-serve';
 import { subscriptionsQuery } from '@tubutree/app-core/queries/subscriptions';
 import { subscriptionPauseView, SUBSCRIPTION_PAUSED_GENERIC } from '@tubutree/app-core/subscription-pause-copy';
@@ -26,6 +34,7 @@ import { mini, miniGhostDanger } from '@/components/order-mobile/mobile-ui';
 import { subscriptionCycleView } from './subscription-price';
 import { SubscriptionEditSheet } from './subscription-edit-sheet';
 import { PAY_SHORT, addressText } from './subscription-options';
+import { deliveryDayText } from '@/lib/subscription-options';
 import { ProductThumb } from '@/components/mini';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
 import { joinDetailParts, variationLabel } from '@/lib/variation-label';
@@ -54,17 +63,22 @@ export function SubscriptionsPanel() {
   const subsQ = useQuery({ ...subscriptionsQuery(coreHttp), enabled: authed });
   const cfgQ = useQuery({ ...publicConfigQuery(coreHttp), staleTime: 5 * 60_000 });
   const subs = subsQ.data ?? [];
+  // Dòng giới thiệu và bậc giảm nói về hàng Tubu (thang bậc theo số gói); % của gói đối tác nằm riêng trên từng thẻ.
+  const tubuSubs = subs.filter((s) => !s.program);
   // % thực tế đang áp (thang bậc) thắng % cấu hình chung khi đã có lịch.
-  const subscribePct = Math.round((subs[0]?.effectiveDiscountPct ?? cfgQ.data?.subscribeDiscountPct ?? FALLBACK_DISCOUNT_PCT) * 100);
+  const subscribePct = Math.round((tubuSubs[0]?.effectiveDiscountPct ?? cfgQ.data?.subscribeDiscountPct ?? FALLBACK_DISCOUNT_PCT) * 100);
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   // "Lần kế" của thẻ lúc mở sheet giữ chân: sheet không hiện ngày, danh sách tải lại nền qua 03:00 thì `targetSub` đã sang kỳ sau và skip sẽ bỏ nhầm kỳ đó.
   const cancelShownRunAt = useRef<string | null>(null);
   const [editTarget, setEditTarget] = useState<string | null>(null);
+  // Mở sheet Sửa từ nút "Đổi ngày" của thẻ thì ô chọn ngày mở sẵn.
+  const [editPicking, setEditPicking] = useState(false);
   const [runNowTarget, setRunNowTarget] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [rejected, setRejected] = useState<string | null>(null);
   // Gợi ý định kỳ chỉ khi khách chưa có gói nào đang chạy hay tạm dừng.
-  const noOpenSub = subsQ.isSuccess && !subs.some((s) => s.status !== 'CANCELLED');
+  // Gợi ý đặt định kỳ là hàng Tubu: gói Thực phẩm/Hoa không làm mất gợi ý.
+  const noOpenSub = subsQ.isSuccess && !tubuSubs.some((s) => s.status !== 'CANCELLED');
   const { suggestion, discountFraction } = useSubscriptionSuggestion(noOpenSub);
   const [subscribeTo, setSubscribeTo] = useState<SubscriptionSuggestion | null>(null);
   // Nhiều gói cùng SP chỉ khác nhau ở địa chỉ, nên thẻ phải hiện địa chỉ để khách phân biệt.
@@ -116,7 +130,7 @@ export function SubscriptionsPanel() {
       setRejected(null);
     },
     onSuccess: (sub) => {
-      setNotice(skipDoneText(sub?.nextRunAt));
+      setNotice(skipDoneText(sub?.program ? `${subscriptionDeliveryDate(sub)}T00:00:00+07:00` : sub?.nextRunAt));
       setCancelTarget(null);
       return settleWithin(qc.invalidateQueries({ queryKey: ['subscriptions'] }));
     },
@@ -154,7 +168,7 @@ export function SubscriptionsPanel() {
   const runNowSub = subs.find((s) => s.id === runNowTarget) ?? null;
   const pending = statusMut.isPending ? statusMut.variables?.status : undefined;
   const sheetBusy = statusMut.isPending || skipMut.isPending || runNowMut.isPending;
-  const tierText = nextTierText(subs);
+  const tierText = nextTierText(tubuSubs);
   const changeFromSheet = (status: SubStatus) => {
     if (!cancelTarget) return;
     exclusive(() => statusMut.mutate({ id: cancelTarget, status, from: 'sheet' }));
@@ -177,8 +191,8 @@ export function SubscriptionsPanel() {
             ? `Tự đặt lại món bạn hay dùng, tiết kiệm ${subscribePct}% mỗi đơn, huỷ lúc nào cũng được.`
             : 'Tự đặt lại món bạn hay dùng, huỷ lúc nào cũng được.'}
         </p>
-        {subs[0] && subs[0].effectiveDiscountPct > 0 && (
-          <p className="mt-1 text-xs font-medium text-forest-700 tabular-nums">{`Đang giảm ${Math.round(subs[0].effectiveDiscountPct * 100)}% cho đơn định kỳ`}</p>
+        {tubuSubs[0] && tubuSubs[0].effectiveDiscountPct > 0 && (
+          <p className="mt-1 text-xs font-medium text-forest-700 tabular-nums">{`Đang giảm ${Math.round(tubuSubs[0].effectiveDiscountPct * 100)}% cho đơn định kỳ`}</p>
         )}
         {tierText && (
           <div data-testid="subscription-next-tier" className="mt-1.5">
@@ -225,6 +239,12 @@ export function SubscriptionsPanel() {
               address={s.addressId ? addressById.get(s.addressId) : undefined}
               onEdit={() => {
                 if (acting.current || subsQ.isFetching) return;
+                setEditPicking(false);
+                setEditTarget(s.id);
+              }}
+              onReschedule={() => {
+                if (acting.current || subsQ.isFetching) return;
+                setEditPicking(true);
                 setEditTarget(s.id);
               }}
               onToggle={() => exclusive(() => statusMut.mutate({ id: s.id, status: s.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE', from: 'card' }))}
@@ -258,6 +278,8 @@ export function SubscriptionsPanel() {
         <SubscriptionEditSheet
           key={editSub.id}
           sub={editSub}
+          programWeeks={editSub.program ? (programOfferFor(cfgQ.data?.subscribePrograms, editSub.program)?.weeks ?? null) : null}
+          startPicking={editPicking}
           onClose={() => {
             setRejected(null);
             setEditTarget(null);
@@ -339,6 +361,12 @@ export function SubscriptionsPanel() {
   );
 }
 
+/** "Giao Thứ Bảy, 19/12" (gói hoa thêm khung giờ). */
+function deliveryLine(s: SubscriptionDTO): string {
+  const day = `Giao ${deliveryDayText(subscriptionDeliveryDate(s))}`;
+  return s.program === 'flower' && s.deliverySlot ? `${day} · ${s.deliverySlot.replace('-', '–')}` : day;
+}
+
 function SubscriptionCard({
   sub: s,
   busy,
@@ -351,6 +379,7 @@ function SubscriptionCard({
   onCancel,
   onSkip,
   onRunNow,
+  onReschedule,
 }: {
   sub: SubscriptionDTO;
   busy: boolean;
@@ -358,6 +387,8 @@ function SubscriptionCard({
   skipping: boolean;
   onSkip: () => void;
   onRunNow: () => void;
+  /** Mở sheet Sửa với ô chọn ngày giao kỳ tới đã mở. */
+  onReschedule: () => void;
   /** Chính thẻ này đang đổi Tạm dừng/Tiếp tục bằng nút trên thẻ (không tính lệnh gửi từ sheet): nút đó giữ aria-busy thay vì `disabled` để không mất focus. */
   toggling: boolean;
   /** Danh sách đang tải lại: "Sửa" chờ, kẻo mở sheet trên số liệu cũ (vừa lưu 3 mà form hiện 2, lần lưu sau ghi đè về 2). */
@@ -379,7 +410,7 @@ function SubscriptionCard({
         <div className="min-w-0 flex-1">
           <div className="text-sm font-semibold text-stone-900">{s.productName}</div>
           <div className="text-xs text-stone-600 tabular-nums">{joinDetailParts([variationLabel(s.variationName), `SL ${s.quantity}`])}</div>
-          <div className="text-xs font-semibold text-forest-700 tabular-nums">{`Mỗi ${s.intervalWeeks} tuần · ${formatVnd(cycle.goods)}`}</div>
+          <div className="text-xs font-semibold text-forest-700 tabular-nums">{`${s.program ? subscriptionIntervalLabel(s.intervalWeeks) : `Mỗi ${s.intervalWeeks} tuần`} · ${formatVnd(cycle.goods)}`}</div>
           {cycle.discount > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
               <s className="text-xs text-stone-600 tabular-nums">{formatVnd(cycle.subtotal)}</s>
@@ -394,7 +425,7 @@ function SubscriptionCard({
         </Badge>
       </div>
       <div className={`mt-2.5 text-xs text-stone-700 tabular-nums ${pause && pause.title !== SUBSCRIPTION_PAUSED_GENERIC ? 'font-semibold' : ''}`}>
-        {pause ? pause.title : s.nextRunAt ? `Lần kế: ${formatDate(s.nextRunAt)}` : 'Đang lên lịch'}
+        {pause ? pause.title : s.program ? deliveryLine(s) : s.nextRunAt ? `Lần kế: ${formatDate(s.nextRunAt)}` : 'Đang lên lịch'}
       </div>
       {pause?.hint && <p className="mt-0.5 text-xs text-stone-600">{pause.hint}</p>}
       {canActOnCycle(s) && (
@@ -422,6 +453,19 @@ function SubscriptionCard({
           >
             {selfServeCopy('runNow')}
           </button>
+          {'lastOrderAt' in s && (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-disabled={busy || refreshing || undefined}
+              onClick={() => {
+                if (!busy && !refreshing) onReschedule();
+              }}
+              className={CYCLE_BTN}
+            >
+              Đổi ngày
+            </button>
+          )}
         </div>
       )}
       <div className="mt-2 flex flex-wrap gap-2">

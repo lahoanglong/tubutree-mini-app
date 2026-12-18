@@ -68,6 +68,29 @@ describe('SubscriptionUpcomingService (nhắc 09:00 hôm trước kỳ giao)', (
     expect(notifySafe).not.toHaveBeenCalled();
   });
 
+  it('gói Thực phẩm/Hoa (hàng đối tác có chương trình): vẫn nhắc, ghi rõ ngày giao (sau ngày lên đơn một ngày)', async () => {
+    const { svc, notifySafe } = setup({
+      subs: [
+        [{ id: 's1', userId: 'u1', variationId: 'v1', nextRunAt: tomorrowVn, program: 'food' }],
+      ],
+      variations: [
+        { ...VARIATION, product: { ...VARIATION.product, name: 'Rau muống', storefrontId: 'sf1' } },
+      ],
+    });
+    await expect(svc.nudgeUpcoming(now)).resolves.toMatchObject({
+      due: 1,
+      sent: 1,
+      notSellable: 0,
+    });
+    expect(notifySafe).toHaveBeenCalledWith(
+      'u1',
+      'SUBSCRIPTION_UPCOMING',
+      { product: 'Rau muống (giao 26/11/2026)', date: '25/11/2026' },
+      { dedupeKey: 'sub_upcoming:s1:2026-11-25' },
+      'sub=s1',
+    );
+  });
+
   it('DB chưa có mẫu tin (chưa chạy seed:reference): không quét, không gửi câu trung tính', async () => {
     const { svc, findMany, notifySafe } = setup({ template: false });
     await expect(svc.nudgeUpcoming(now)).resolves.toEqual({ skipped: 'NO_TEMPLATE' });

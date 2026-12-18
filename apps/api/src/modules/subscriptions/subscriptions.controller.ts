@@ -3,9 +3,10 @@ import { IsIn, IsInt, IsISO8601, IsOptional, IsString, Matches, Max, MaxLength, 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { CursorPageQuery } from '../../common/cursor-page-query.dto';
 import { clampTake } from '../../common/pagination';
+import { FLOWER_DELIVERY_SLOTS } from '@tubutree/shared-types';
 import {
+  ANY_SUBSCRIPTION_INTERVAL_WEEKS,
   MAX_SUBSCRIPTION_QUANTITY,
-  SUBSCRIPTION_INTERVAL_WEEKS,
   SUBSCRIPTION_PAYMENT_METHODS,
   SubscriptionsService,
   type SubscriptionPaymentMethod,
@@ -15,21 +16,32 @@ import { OptionalNotNull } from '../../common/decorators/optional-not-null.decor
 export class CreateSubDto {
   @IsString() @MaxLength(64) variationId!: string;
   @IsInt() @Min(1) @Max(MAX_SUBSCRIPTION_QUANTITY) quantity!: number;
-  @IsIn(SUBSCRIPTION_INTERVAL_WEEKS) intervalWeeks!: number;
+  /** Hàng Tubu 4/6/8/10; gói Thực phẩm/Hoa 1/2/4 theo chương trình (dịch vụ kiểm theo loại gói). */
+  @IsIn(ANY_SUBSCRIPTION_INTERVAL_WEEKS) intervalWeeks!: number;
   @IsString() addressId!: string;
-  /** YYYY-MM-DD giờ Việt Nam; bỏ trống = giao đơn đầu ngay. */
+  /** YYYY-MM-DD giờ Việt Nam; bỏ trống = giao đơn đầu ngay. Gói Thực phẩm/Hoa: ngày giao kỳ đầu. */
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) startDate?: string;
   @IsOptional() @IsIn(SUBSCRIPTION_PAYMENT_METHODS) paymentMethod?: SubscriptionPaymentMethod;
+  /** Chỉ gói Hoa: khung giờ giao. */
+  @IsOptional() @IsIn(FLOWER_DELIVERY_SLOTS) deliverySlot?: string;
+  /** Chỉ gói Hoa: lời chúc in thiệp mỗi kỳ (dịch vụ kiểm ≤ 200 ký tự sau khi bỏ ký tự ẩn). */
+  @IsOptional() @IsString() @MaxLength(800) cardMessage?: string | null;
 }
 export class UpdateSubDto {
   @OptionalNotNull() @IsInt() @Min(1) @Max(MAX_SUBSCRIPTION_QUANTITY) quantity?: number;
   @OptionalNotNull() @IsString() addressId?: string;
-  @OptionalNotNull() @IsIn(SUBSCRIPTION_INTERVAL_WEEKS) intervalWeeks?: number;
+  @OptionalNotNull() @IsIn(ANY_SUBSCRIPTION_INTERVAL_WEEKS) intervalWeeks?: number;
   @OptionalNotNull() @IsIn(SUBSCRIPTION_PAYMENT_METHODS) paymentMethod?: SubscriptionPaymentMethod;
   /** Dời ngày giao kỳ tới: YYYY-MM-DD giờ Việt Nam, từ ngày mai tới `RESCHEDULE_MAX_DAYS_AHEAD` ngày tới. */
   @OptionalNotNull() @Matches(/^\d{4}-\d{2}-\d{2}$/) nextRunDate?: string;
-  /** `nextRunAt` của gói như màn hình đang hiện; bắt buộc khi gửi `nextRunDate`. Lệch bản trong DB (cron vừa ra đơn kỳ) thì 409. */
+  /** Gói Thực phẩm/Hoa: dời theo ngày GIAO (YYYY-MM-DD giờ Việt Nam, từ ngày kia), thay cho `nextRunDate`. */
+  @OptionalNotNull() @Matches(/^\d{4}-\d{2}-\d{2}$/) nextDeliveryDate?: string;
+  /** `nextRunAt` của gói như màn hình đang hiện; bắt buộc khi gửi `nextRunDate`/`nextDeliveryDate`. Lệch bản trong DB (cron vừa ra đơn kỳ) thì 409. */
   @OptionalNotNull() @IsISO8601({ strict: true }) expectedNextRunAt?: string;
+  /** Chỉ gói Hoa. */
+  @OptionalNotNull() @IsIn(FLOWER_DELIVERY_SLOTS) deliverySlot?: string;
+  /** Chỉ gói Hoa; null hoặc chuỗi rỗng = bỏ lời chúc. */
+  @IsOptional() @IsString() @MaxLength(800) cardMessage?: string | null;
 }
 export class SkipSubDto {
   /** `nextRunAt` của gói như thẻ đang hiện. Lệch bản trong DB (cron 03:00 vừa ra đơn kỳ đó) thì 409, không bỏ qua kỳ sau. Thiếu (ZMP cũ không gửi thân) thì bỏ kỳ đang có. */

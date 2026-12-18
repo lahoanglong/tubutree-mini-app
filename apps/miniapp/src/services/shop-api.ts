@@ -2,6 +2,7 @@ import type { CancelReasonBody } from '@tubutree/app-core/cancel-reasons';
 import type { FlowerOrderInput } from '@tubutree/app-core/flower-zone';
 import type { ContentTouch } from '@tubutree/app-core/content/content-touch';
 import type { DeliverySchedule } from '@tubutree/app-core/api/config';
+import type { SubscribeProgram, SubscribePrograms } from '@tubutree/app-core/api/subscriptions';
 import { flashAllowancePath } from '@tubutree/app-core/api/flash-allowance';
 import { normalizeSuggestMeta, type BrandCount, type SuggestMeta } from '@tubutree/app-core/api/catalog';
 import { api, getAccessToken } from './api';
@@ -95,6 +96,8 @@ export interface ProductDetail {
   fulfiller?: ProductFulfiller;
   /** Hàng của gian hàng đối tác (tự giao hoặc Tubu giao hộ): chỉ bán giá lẻ, không định kỳ/mua chung. API cũ chưa trả → hàng Tubu. */
   partnerOwned?: boolean;
+  /** Gian hàng tự giao thuộc chương trình Đặt định kỳ đối tác; mời đặt khi `subscribePrograms` của cấu hình công khai có chương trình này. API cũ chưa trả. */
+  subscribeProgram?: SubscribeProgram;
   /** Câu chuyện sản phẩm do Admin Story Studio lưu; `resolveStoryConfig` và `reelDisabled` đọc nó (cùng kiểu với `ProductDetail` của app-core). */
   storyConfig?: ProductStoryConfig | null;
   /** Bậc giảm giá mua nhiều; rỗng hoặc thiếu khi không áp dụng. */
@@ -307,6 +310,8 @@ export interface PublicConfig {
   freeshipThreshold: number;
   /** Tỉ lệ giảm khi đặt định kỳ, dạng phân số (0.12 = 12%). */
   subscribeDiscountPct: number;
+  /** Đặt định kỳ của gian hàng đối tác đang mở (Thực phẩm Chợ Deli, Hoa La Vie Est Belle); thiếu khi chưa chương trình nào mở hoặc API cũ. */
+  subscribePrograms?: SubscribePrograms;
   /** Hệ số khi CTV nhận hoa hồng về Ví Tubu (×1.5). */
   affiliateWalletMultiplier: number;
   /** Thuế TNCN khấu trừ khi chuyển hoa hồng vào Ví: `pct` (phân số) áp cho tổng hoa hồng chuyển trong tháng VN khi tổng từ `threshold`; thiếu khi API cũ. */

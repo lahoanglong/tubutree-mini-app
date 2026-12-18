@@ -1,4 +1,5 @@
 import { MAX_START_DAYS_AHEAD, type SubscriptionDTO } from '@tubutree/app-core/api/subscriptions';
+import { rescheduleRange } from '@tubutree/app-core/subscription-self-serve';
 import { walletNegativeCheckoutReason } from '@tubutree/app-core/wallet-rules';
 import { formatVnd } from './format-vnd';
 
@@ -65,4 +66,29 @@ export function addressText(a: { street: string; ward: string; district: string 
  */
 export function subscriptionWalletBlockedReason(walletBalance: number | undefined): string | null {
   return walletBalance !== undefined && walletBalance < 0 ? walletNegativeCheckoutReason(formatVnd(-walletBalance)) : null;
+}
+
+const WEEKDAYS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'] as const;
+
+/** "2026-12-19" thành "Thứ Bảy, 19/12" (đọc ngày lịch, không qua múi giờ máy). */
+export function deliveryDayText(day: string): string {
+  const [, m, d] = day.split('-');
+  return `${WEEKDAYS[new Date(`${day}T00:00:00Z`).getUTCDay()]}, ${d}/${m}`;
+}
+
+const addDaysToKey = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+
+/**
+ * Ngày GIAO chọn được của gói đối tác (`nextDeliveryDate`). Máy chủ lùi một ngày ra ngày lên đơn, mà ngày lên đơn nhận từ mai tới `RESCHEDULE_MAX_DAYS_AHEAD`
+ * ngày tới, nên ngày giao là từ hôm nay + 2 tới hôm nay + `RESCHEDULE_MAX_DAYS_AHEAD` + 1.
+ */
+export function programDeliveryRange(now: Date = new Date()): { min: string; max: string } {
+  const run = rescheduleRange(now);
+  return { min: addDaysToKey(run.min, 1), max: addDaysToKey(run.max, 1) };
+}
+
+/** Đúng dạng 'yyyy-mm-dd' và trong khoảng ngày giao của gói đối tác. */
+export function isProgramDeliveryAllowed(day: string, now: Date = new Date()): boolean {
+  const { min, max } = programDeliveryRange(now);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= min && day <= max;
 }

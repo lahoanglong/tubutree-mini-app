@@ -53,6 +53,7 @@ import {
 } from '../external-points/external-claim.config';
 import { PANCAKE_STAFF_NOTE_ENABLED_KEY } from '../integrations/pancake/pancake-staff-note';
 import { GOODWILL_OA_ENABLED_KEY } from '../loyalty/goodwill-oa-switch';
+import { PARTNER_PROGRAMS_KEY, programSettingsError } from '../subscriptions/partner-programs';
 import { CHAT_ORDER_EARN_PCT_KEY, CHAT_ORDER_POINTS_ENABLED_KEY, CHAT_ORDER_REQUIRE_CARRIER_KEY, PANCAKE_STAFF_MAP_KEY, staffMapProblem } from '../external-points/external-chat.config';
 
 const DISPLAY_NAME_MAX = 100;
@@ -442,6 +443,8 @@ export class SystemConfigService {
       }
       return null;
     },
+    // Đặt định kỳ gian hàng đối tác (Chợ Deli, La Vie Est Belle): % giảm 0–15%, nhịp 1/2/4 tuần. Giá trị hỏng ghi vào thì chương trình tự tắt, nên chặn ngay lúc lưu.
+    [PARTNER_PROGRAMS_KEY]: (value) => programSettingsError(value),
     'subscribe.discount_tiers': (value) => {
       if (!Array.isArray(value)) return 'phải là mảng bậc [{ minActive, pct }]';
       for (const t of value as Record<string, unknown>[]) {

@@ -246,6 +246,7 @@ export const FIELD_LABELS: Record<string, string> = {
   monthlyVolumeEstimate: 'Sản lượng ước tính mỗi tháng',
   name: 'Tên',
   nextRunDate: 'Ngày giao kỳ tới',
+  nextDeliveryDate: 'Ngày giao kỳ tới',
   notes: 'Ghi chú',
   openingHours: 'Giờ mở cửa',
   optInCodes: 'Đơn tự chọn dọn',

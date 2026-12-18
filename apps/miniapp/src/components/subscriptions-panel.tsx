@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';
+import { subscriptionDeliveryDate, subscriptionIntervalLabel } from '@tubutree/app-core/api/subscriptions';
 import { useSnackbar } from 'zmp-ui';
 import { useSmartNavigate } from '../lib/smart-nav';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -33,7 +34,7 @@ import { LineItemSkeleton } from './ui/skeleton';
 import { Text } from './ui/text';
 import { useLockedMutation } from './game/use-locked-mutation';
 import { SubscriptionEditSheet } from './subscription-edit-sheet';
-import { addressText } from './subscription-options';
+import { addressText, deliveryDayText, slotText } from './subscription-options';
 import { ProductThumb } from './ui/product-thumb';
 import type { SubscriptionSuggestion } from '@tubutree/app-core/commerce/green-box';
 import { hasLiveSubscription } from '../hooks/use-has-subscription';
@@ -56,15 +57,19 @@ export function SubscriptionsPanel({ showIntro = true }: { showIntro?: boolean }
   const subsQ = useQuery({ queryKey: ['subscriptions'], queryFn: getSubscriptions, enabled: authed });
   const cfg = usePublicConfig();
   const subs = subsQ.data ?? [];
+  // Thang bậc giảm chỉ của hàng Tubu: gói đối tác có % riêng của chương trình, không đại diện cho dòng đầu danh sách.
+  const tubuSubs = subs.filter((s) => !s.program);
   // % thực tế đang áp (thang bậc) thắng % cấu hình chung khi đã có lịch.
-  const introPct = subscribePct(subs[0]?.effectiveDiscountPct ?? (cfg.isLoaded ? cfg.subscribeDiscountPct : null));
+  const introPct = subscribePct(tubuSubs[0]?.effectiveDiscountPct ?? (cfg.isLoaded ? cfg.subscribeDiscountPct : null));
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   // "Lần kế" của thẻ lúc mở sheet giữ chân: sheet không hiện ngày, danh sách tải lại nền qua 03:00 thì `targetSub` đã sang kỳ sau và skip sẽ bỏ nhầm kỳ đó.
   const cancelShownRunAt = useRef<string | null>(null);
   const [editTarget, setEditTarget] = useState<string | null>(null);
+  // Mở sheet Sửa từ nút "Đổi ngày" của thẻ thì ô chọn ngày mở sẵn.
+  const [editPicking, setEditPicking] = useState(false);
   const [runNowTarget, setRunNowTarget] = useState<string | null>(null);
-  // Gợi ý định kỳ chỉ khi khách chưa có gói nào đang chạy hay tạm dừng.
-  const { suggestion, discountFraction } = useSubscriptionSuggestion(subsQ.isSuccess && !hasLiveSubscription(subs));
+  // Gợi ý định kỳ chỉ khi khách chưa có gói nào đang chạy hay tạm dừng; gói Thực phẩm/Hoa không làm mất gợi ý hàng Tubu.
+  const { suggestion, discountFraction } = useSubscriptionSuggestion(subsQ.isSuccess && !hasLiveSubscription(tubuSubs));
   const [subscribeTo, setSubscribeTo] = useState<SubscriptionSuggestion | null>(null);
   // Nhiều gói cùng SP chỉ khác nhau ở địa chỉ, nên thẻ phải hiện địa chỉ để khách phân biệt.
   const addrQ = useQuery({ queryKey: ['addresses'], queryFn: getAddresses, enabled: authed && subs.length > 0 });
@@ -110,9 +115,10 @@ export function SubscriptionsPanel({ showIntro = true }: { showIntro?: boolean }
     onSettled: releaseActing,
     // Gửi kèm "Lần kế" thẻ đang hiện: cron 03:00 vừa ra đơn kỳ đó thì máy chủ trả 409 và danh sách tải lại, không lặng lẽ bỏ qua kỳ sau.
     mutationFn: ({ id, expectedNextRunAt }: { id: string; expectedNextRunAt: string }) => skipSubscriptionCycle(id, expectedNextRunAt),
-    onSuccess: (sub) => {
+    onSuccess: (sub, { id }) => {
       haptic('light');
-      openSnackbar({ text: skipDoneText(sub?.nextRunAt), type: 'success' });
+      // Gói đối tác: `nextRunAt` là ngày lên đơn, khách đọc ngày giao; lời báo không nêu ngày, thẻ hiện ngày giao mới sau khi danh sách tải lại.
+      openSnackbar({ text: skipDoneText(subs.find((x) => x.id === id)?.program ? null : sub?.nextRunAt), type: 'success' });
       setCancelTarget(null);
       return settleWithin(qc.invalidateQueries({ queryKey: ['subscriptions'] }));
     },
@@ -143,7 +149,7 @@ export function SubscriptionsPanel({ showIntro = true }: { showIntro?: boolean }
   const runNowSub = subs.find((s) => s.id === runNowTarget) ?? null;
   const pending = statusMut.isPending ? statusMut.variables?.status : undefined;
   const sheetBusy = statusMut.isPending || skipMut.isPending || runNowMut.isPending;
-  const tierText = nextTierText(subs);
+  const tierText = nextTierText(tubuSubs);
   const changeFromSheet = (status: SubStatus) => {
     if (!cancelTarget) return;
     exclusive(() => statusMut.mutate({ id: cancelTarget, status }));
@@ -157,9 +163,9 @@ export function SubscriptionsPanel({ showIntro = true }: { showIntro?: boolean }
             {viSubscriptions.intro(introPct)}
           </Text>
         )}
-        {subs[0] && subs[0].effectiveDiscountPct > 0 && (
+        {tubuSubs[0] && tubuSubs[0].effectiveDiscountPct > 0 && (
           <Text variant="caption" tone="brand" as="p" numeric style={{ marginTop: showIntro && introPct != null ? 4 : 0 }}>
-            {viSubscriptions.discountLine(Math.round(subs[0].effectiveDiscountPct * 100))}
+            {viSubscriptions.discountLine(Math.round(tubuSubs[0].effectiveDiscountPct * 100))}
           </Text>
         )}
         {tierText && (
@@ -194,6 +200,12 @@ export function SubscriptionsPanel({ showIntro = true }: { showIntro?: boolean }
             address={s.addressId ? addressById.get(s.addressId) : undefined}
             onEdit={() => {
               if (subsQ.isFetching) return;
+              setEditPicking(false);
+              setEditTarget(s.id);
+            }}
+            onReschedule={() => {
+              if (acting.current || subsQ.isFetching) return;
+              setEditPicking(true);
               setEditTarget(s.id);
             }}
             onToggle={() => exclusive(() => statusMut.mutate({ id: s.id, status: s.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE' }))}
@@ -220,7 +232,7 @@ export function SubscriptionsPanel({ showIntro = true }: { showIntro?: boolean }
         />
       )}
 
-      {editSub && <SubscriptionEditSheet key={editSub.id} sub={editSub} onClose={() => setEditTarget(null)} />}
+      {editSub && <SubscriptionEditSheet key={editSub.id} sub={editSub} startPicking={editPicking} onClose={() => setEditTarget(null)} />}
 
       {runNowSub && (
         <ConfirmSheet
@@ -293,6 +305,7 @@ function SubscriptionCard({
   refreshing,
   address,
   onEdit,
+  onReschedule,
   onToggle,
   onCancel,
   onSkip,
@@ -310,6 +323,7 @@ function SubscriptionCard({
   refreshing: boolean;
   address?: Parameters<typeof addressText>[0];
   onEdit: () => void;
+  onReschedule: () => void;
   onToggle: () => void;
   onCancel: () => void;
 }) {
@@ -328,7 +342,7 @@ function SubscriptionCard({
             {joinDetailParts([variationLabel(s.variationName), `SL ${s.quantity}`])}
           </Text>
           <Text variant="caption" tone="brand" as="div" numeric style={{ fontWeight: 600 }}>
-            {viSubscriptions.perCycle(s.intervalWeeks, formatVnd(cycle.goods))}
+            {s.program ? `${subscriptionIntervalLabel(s.intervalWeeks)} · ${formatVnd(cycle.goods)}` : viSubscriptions.perCycle(s.intervalWeeks, formatVnd(cycle.goods))}
           </Text>
           {cycle.discount > 0 && (
             <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
@@ -360,7 +374,13 @@ function SubscriptionCard({
         numeric
         style={{ marginTop: 10, fontWeight: pause && pause.title !== SUBSCRIPTION_PAUSED_GENERIC ? 600 : undefined }}
       >
-        {pause ? pause.title : s.nextRunAt ? viSubscriptions.nextRun(formatDate(s.nextRunAt)) : viSubscriptions.scheduling}
+        {pause
+          ? pause.title
+          : s.nextRunAt
+            ? s.program
+              ? viSubscriptions.partner.deliverOn(deliveryDayText(subscriptionDeliveryDate(s)), s.deliverySlot && slotText(s.deliverySlot))
+              : viSubscriptions.nextRun(formatDate(s.nextRunAt))
+            : viSubscriptions.scheduling}
       </Text>
       {pause?.hint && (
         <Text variant="caption" tone="tertiary" as="div">
@@ -368,13 +388,16 @@ function SubscriptionCard({
         </Text>
       )}
       {canActOnCycle(s) && (
-        // Hai việc của kỳ tới, ngay dưới ngày "Lần kế": nút ghost gọn, không thêm nút chính.
+        // Ba việc của kỳ tới, ngay dưới ngày "Lần kế": nút ghost gọn, không thêm nút chính. "Đổi ngày" mở sheet Sửa với ô chọn ngày mở sẵn.
         <div data-testid="subscription-cycle-actions" style={{ display: 'flex', flexWrap: 'wrap', columnGap: 'var(--space-inline-md)' }}>
           <Button variant="ghost" loading={skipping} disabled={(busy || refreshing) && !skipping} onPress={onSkip}>
             {selfServeCopy('skip')}
           </Button>
           <Button variant="ghost" aria-haspopup="dialog" disabled={busy || refreshing} onPress={onRunNow}>
             {selfServeCopy('runNow')}
+          </Button>
+          <Button variant="ghost" aria-haspopup="dialog" disabled={busy || refreshing} onPress={onReschedule}>
+            {viSubscriptions.reschedule}
           </Button>
         </div>
       )}

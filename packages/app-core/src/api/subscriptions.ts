@@ -42,6 +42,53 @@ export interface SubscriptionDTO {
   cycleGoods?: number;
   /** Cùng một giá trị trên mọi gói của khách; null khi đã ở bậc cao nhất hay không có gói đang chạy. Optional: API cũ chưa trả. */
   nextTier?: SubscriptionNextTier | null;
+  /** 'food' (Chợ Deli) | 'flower' (La Vie Est Belle) = gói chương trình đối tác; null/thiếu = hàng Tubu. */
+  program?: SubscribeProgram | null;
+  /** Ngày giao kỳ tới YYYY-MM-DD giờ VN (gói đối tác lên đơn trước một ngày). Optional: API cũ chưa trả, khi đó ngày giao = ngày của `nextRunAt`. */
+  nextDeliveryDate?: string;
+  /** Gói Hoa: khung giờ giao và lời chúc in thiệp mỗi kỳ. */
+  deliverySlot?: string | null;
+  cardMessage?: string | null;
+}
+
+/** Chương trình Đặt định kỳ của gian hàng đối tác (khớp `subscriptions/partner-programs.ts` của API). */
+export type SubscribeProgram = 'food' | 'flower';
+export interface SubscribeProgramOffer {
+  /** Phân số 0..0.15 (0.05 = 5%). */
+  pct: number;
+  /** Nhịp giao (tuần) chủ mở, tăng dần, lấy từ 1/2/4. */
+  weeks: number[];
+}
+/** `subscribePrograms` của cấu hình công khai: chỉ có chương trình đang mở. */
+export type SubscribePrograms = Partial<Record<SubscribeProgram, SubscribeProgramOffer>>;
+
+
+/**
+ * Lời mời Đặt định kỳ cho sản phẩm thuộc chương trình `program` (trường `subscribeProgram` của trang chi tiết): null khi sản phẩm không thuộc
+ * chương trình, chương trình đang tắt, hoặc cấu hình gửi về sai kiểu (không mời theo số đoán).
+ */
+export function programOfferFor(
+  programs: unknown,
+  program: SubscribeProgram | null | undefined,
+): ({ program: SubscribeProgram } & SubscribeProgramOffer) | null {
+  if ((program !== 'food' && program !== 'flower') || !programs || typeof programs !== 'object') return null;
+  const o = (programs as Record<string, unknown>)[program] as Partial<SubscribeProgramOffer> | undefined;
+  if (!o || typeof o.pct !== 'number' || !(o.pct > 0 && o.pct < 1) || !Array.isArray(o.weeks)) return null;
+  const weeks = o.weeks.filter((w): w is number => Number.isInteger(w) && w > 0);
+  return weeks.length > 0 ? { program, pct: o.pct, weeks } : null;
+}
+
+/** Nhãn nhịp giao ngắn cho chip và thẻ gói: "Mỗi tuần", "2 tuần/lần", "Mỗi tháng". */
+export function subscriptionIntervalLabel(weeks: number): string {
+  if (weeks === 1) return 'Mỗi tuần';
+  if (weeks === 4) return 'Mỗi tháng';
+  return `${weeks} tuần/lần`;
+}
+
+/** Ngày giao kỳ tới của một gói (YYYY-MM-DD giờ VN): trường API, hoặc ngày của `nextRunAt` với API cũ. */
+export function subscriptionDeliveryDate(sub: Pick<SubscriptionDTO, 'nextRunAt' | 'nextDeliveryDate'>): string {
+  if (sub.nextDeliveryDate) return sub.nextDeliveryDate;
+  return new Date(new Date(sub.nextRunAt).getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
 }
 
 export interface SubscriptionFirstOrder {
@@ -59,7 +106,7 @@ export type RunNowSubscription = Pick<SubscriptionDTO, 'id' | 'status' | 'nextRu
 
 /**
  * Trường PATCH của gói: chỉ gửi trường đã đổi. `nextRunDate` là YYYY-MM-DD giờ Việt Nam, từ ngày mai tới `RESCHEDULE_MAX_DAYS_AHEAD` ngày.
- * Gửi `nextRunDate` thì phải kèm `expectedNextRunAt` = `nextRunAt` đang hiện: cron đã ra đơn kỳ đó thì API trả 409 thay vì giao thêm một đơn.
+ * Gửi `nextRunDate`/`nextDeliveryDate` thì phải kèm `expectedNextRunAt` = `nextRunAt` đang hiện: cron đã ra đơn kỳ đó thì API trả 409 thay vì giao thêm một đơn.
  */
 export interface SubscriptionPatch {
   quantity?: number;
@@ -67,7 +114,28 @@ export interface SubscriptionPatch {
   paymentMethod?: SubscriptionPaymentMethod;
   intervalWeeks?: number;
   nextRunDate?: string;
+  /** Gói Thực phẩm/Hoa dời theo ngày GIAO (YYYY-MM-DD, từ ngày kia), thay cho `nextRunDate`; máy chủ tự lùi một ngày ra ngày lên đơn. */
+  nextDeliveryDate?: string;
   expectedNextRunAt?: string;
+  /** Chỉ gói Hoa. `cardMessage` null = bỏ lời chúc. */
+  deliverySlot?: string;
+  cardMessage?: string | null;
+}
+
+/** `GET /admin/subscriptions/mrr` (chỉ ADMIN): doanh thu lặp lại mỗi tháng theo nhóm, tiền hàng sau giảm, không gồm phí giao. */
+export interface SubscriptionMrrRow {
+  group: 'refill' | SubscribeProgram;
+  active: number;
+  paused: number;
+  mrr: number;
+  new30d: number;
+  cancelled30d: number;
+}
+export interface SubscriptionMrrReport {
+  generatedAt: string;
+  rows: SubscriptionMrrRow[];
+  totalMrr: number;
+  totalActive: number;
 }
 
 export const getSubscriptions = (http: HttpClient) => http.get<SubscriptionDTO[]>('/me/subscriptions');
@@ -82,9 +150,12 @@ export const createSubscription = (
     quantity: number;
     intervalWeeks: number;
     addressId: string;
-    /** YYYY-MM-DD giờ Việt Nam; bỏ trống = giao đơn đầu ngay. */
+    /** YYYY-MM-DD giờ Việt Nam; bỏ trống = giao đơn đầu ngay. Gói chương trình đối tác: NGÀY GIAO kỳ đầu (bỏ trống = sớm nhất). */
     startDate?: string;
     paymentMethod: SubscriptionPaymentMethod;
+    /** Chỉ gói Hoa: khung giờ giao (bắt buộc) và lời chúc in thiệp mỗi kỳ. */
+    deliverySlot?: string;
+    cardMessage?: string;
   },
 ) => http.post<CreatedSubscription>('/me/subscriptions', data);
 

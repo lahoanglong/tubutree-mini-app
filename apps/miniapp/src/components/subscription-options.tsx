@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { walletNegativeCheckoutReason } from '@tubutree/app-core/wallet-rules';
+import { subscriptionIntervalLabel } from '@tubutree/app-core/api/subscriptions';
+import { CARD_MESSAGE_MAX, FLOWER_DELIVERY_SLOTS } from '@tubutree/app-core/flower-zone';
 import type { AddressDTO } from '../services/shop-api';
 import {
   MAX_START_DAYS_AHEAD,
@@ -12,6 +14,7 @@ import { haptic } from '../utils/haptic';
 import { viSubscriptions } from '../i18n/vi-subscriptions';
 import { Chip } from './ui/chip';
 import { Radio } from './ui/form';
+import { Input } from './ui/input';
 import { rowKeyboardProps } from './ui/row-keyboard';
 import { Text } from './ui/text';
 
@@ -35,6 +38,9 @@ export function isStartDateAllowed(date: string, now: Date = new Date()): boolea
   const { min, max } = startDateRange(now);
   return date >= min && date <= max;
 }
+
+/** Gói đối tác chỉ trả COD hoặc Ví (khớp `PROGRAM_PAYMENT_METHODS` của API). */
+export const PARTNER_PAYMENT_METHODS: readonly SubscriptionPaymentMethod[] = ['COD', 'WALLET'];
 
 /** Chu kỳ giao hợp lệ (tuần), khớp SUBSCRIPTION_INTERVAL_WEEKS của API. */
 export const SUBSCRIPTION_INTERVAL_WEEKS = [4, 6, 8, 10] as const;
@@ -62,16 +68,35 @@ export function nextRunAfterIntervalChange(
   return due < earliest ? earliest : due;
 }
 
-export function IntervalPicker({ value, onChange, disabled = false }: { value: number; onChange: (weeks: number) => void; disabled?: boolean }) {
+function ChipRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-label={label} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: '4px 0' }}>
+      {children}
+    </div>
+  );
+}
+
+/** `partnerWeeks`: nhịp của gói đối tác (1/2/4 tuần, chủ mở), nhãn "Mỗi tuần"; không có thì nhịp hàng Tubu. */
+export function IntervalPicker({
+  value,
+  onChange,
+  disabled = false,
+  partnerWeeks,
+}: {
+  value: number;
+  onChange: (weeks: number) => void;
+  disabled?: boolean;
+  partnerWeeks?: readonly number[];
+}) {
   const t = viSubscriptions;
   return (
-    <div role="group" aria-label={t.intervalLabel} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: '4px 0' }}>
-      {SUBSCRIPTION_INTERVAL_WEEKS.map((w) => (
+    <ChipRow label={t.intervalLabel}>
+      {(partnerWeeks ?? SUBSCRIPTION_INTERVAL_WEEKS).map((w) => (
         <Chip key={w} selected={value === w} disabled={disabled} onPress={() => onChange(w)}>
-          {t.intervalOption(w)}
+          {partnerWeeks ? subscriptionIntervalLabel(w) : t.intervalOption(w)}
         </Chip>
       ))}
-    </div>
+    </ChipRow>
   );
 }
 
@@ -80,6 +105,20 @@ export function formatVnDate(date: string): string {
   const [y, m, d] = date.split('-');
   return `${d}/${m}/${y}`;
 }
+
+/** 'yyyy-mm-dd' cộng n ngày (tính trên ngày lịch). */
+export const shiftDay = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+
+const WEEKDAY = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+
+/** "2026-12-24" thành "T4, 24/12" (thứ theo ngày lịch, không qua múi giờ máy). */
+export function deliveryDayText(day: string): string {
+  const [, m, d] = day.split('-');
+  return `${WEEKDAY[new Date(`${day}T00:00:00Z`).getUTCDay()]}, ${d}/${m}`;
+}
+
+/** "10:00-12:00" thành "10:00 – 12:00", như màn thanh toán hoa. */
+export const slotText = (slot: string): string => slot.replace('-', ' – ');
 
 export function addressText(a: Pick<AddressDTO, 'street' | 'ward' | 'district'>): string {
   return [a.street, a.ward, a.district].filter(Boolean).join(', ');
@@ -141,11 +180,14 @@ export function PaymentMethodPicker({
   onChange,
   walletBalance,
   disabled = false,
+  methods = SUBSCRIPTION_PAYMENT_METHODS,
 }: {
   value: SubscriptionPaymentMethod;
   onChange: (m: SubscriptionPaymentMethod) => void;
   walletBalance?: number;
   disabled?: boolean;
+  /** Gói đối tác chỉ nhận COD và Ví. */
+  methods?: readonly SubscriptionPaymentMethod[];
 }) {
   const t = viSubscriptions;
   const walletBlocked = subscriptionWalletBlockedReason(walletBalance);
@@ -154,7 +196,7 @@ export function PaymentMethodPicker({
   const hint = (m: SubscriptionPaymentMethod) => (m === 'WALLET' && walletBlocked ? walletBlocked : value === m ? t.payHint[m] : undefined);
   return (
     <div role="radiogroup" aria-label={t.paymentLabel}>
-      {SUBSCRIPTION_PAYMENT_METHODS.map((m) => (
+      {methods.map((m) => (
         <RadioRow
           key={m}
           checked={value === m}
@@ -200,5 +242,36 @@ export function SectionLabel({ children }: { children: ReactNode }) {
     <Text variant="body-sm" as="div" style={{ fontWeight: 600, marginTop: 16, marginBottom: 4 }}>
       {children}
     </Text>
+  );
+}
+
+/** Gói Hoa: khung giờ giao (bắt buộc) và lời chúc in thiệp một dòng (không bắt buộc). */
+export function FlowerExtras({
+  slot,
+  card,
+  onSlot,
+  onCard,
+  disabled = false,
+}: {
+  slot: string;
+  card: string;
+  onSlot: (slot: string) => void;
+  onCard: (card: string) => void;
+  disabled?: boolean;
+}) {
+  const t = viSubscriptions.partner;
+  return (
+    <>
+      <SectionLabel>{t.slotLabel}</SectionLabel>
+      <ChipRow label={t.slotLabel}>
+        {FLOWER_DELIVERY_SLOTS.map((s) => (
+          <Chip key={s} selected={slot === s} disabled={disabled} onPress={() => onSlot(s)}>
+            {slotText(s)}
+          </Chip>
+        ))}
+      </ChipRow>
+      <SectionLabel>{t.cardLabel}</SectionLabel>
+      <Input aria-label={t.cardLabel} value={card} maxLength={CARD_MESSAGE_MAX} disabled={disabled} onChange={(e) => onCard(e.target.value)} />
+    </>
   );
 }

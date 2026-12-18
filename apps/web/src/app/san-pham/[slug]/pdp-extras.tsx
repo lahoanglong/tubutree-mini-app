@@ -13,6 +13,7 @@ import { serverNow } from '@tubutree/app-core/server-clock';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { productTrustStrip, type ProductTrustStripView } from '@tubutree/app-core/commerce/product-trust-strip';
 import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';
+import { programOfferFor, type SubscribeProgram } from '@tubutree/app-core/api/subscriptions';
 import { createGroupBuy } from '@tubutree/app-core/api/groupbuy';
 import { affiliateMeQuery } from '@tubutree/app-core/queries/affiliate';
 import { couponsQuery } from '@tubutree/app-core/queries/loyalty';
@@ -390,14 +391,16 @@ export function PdpLowStock({ slug, variations }: { slug: string; variations: { 
  * Đặt định kỳ dùng được cho phân loại đang chọn (còn hàng) và phần trăm đọc từ cấu hình, cho nút "Định kỳ" của dải chọn cách mua (`PdpBuyModeStrip`).
  * Tải cấu hình ở trình duyệt lỗi thì giữ số máy chủ đã dựng trong HTML (như dải cam kết), không đổi câu giữa chừng.
  */
-export function usePdpSubscribeOffer(slug: string, variations: PdpVariation[], initialConfig?: PublicConfig) {
+export function usePdpSubscribeOffer(slug: string, variations: PdpVariation[], initialConfig?: PublicConfig, subscribeProgram?: SubscribeProgram | null) {
   const cfg = usePublicConfig(initialConfig);
-  const pct = subscribePct(cfg.isLoaded ? cfg.subscribeDiscountPct : initialConfig?.subscribeDiscountPct);
+  // Hàng gian hàng đối tác: chỉ mời khi chương trình của gian hàng đó đang mở; % là của chương trình, không phải thang bậc hàng Tubu.
+  const offer = programOfferFor(cfg.isLoaded ? cfg.subscribePrograms : initialConfig?.subscribePrograms, subscribeProgram);
+  const pct = offer ? subscribePct(offer.pct) : subscribePct(cfg.isLoaded ? cfg.subscribeDiscountPct : initialConfig?.subscribeDiscountPct);
   const sel = usePdpSelection();
   const stockQ = useProductStock(slug);
   const selected = variations.find((v) => v.id === sel?.selectedId);
   const stock = selected ? (stockQ.data?.[selected.id] ?? selected.stock) : 0;
-  return { pct, selected: stock > 0 ? selected : undefined, stock, quantity: sel?.quantity ?? 1 };
+  return { pct, offer, selected: stock > 0 ? selected : undefined, stock, quantity: sel?.quantity ?? 1 };
 }
 
 /** Khách vừa đăng nhập quay lại từ nút Đặt định kỳ (`?tiep=dinh-ky`): dải chọn cách mua chọn sẵn "Định kỳ" để dòng dưới đây tự mở tấm. */
@@ -406,10 +409,21 @@ export function subscribeResumeRequested(): boolean {
 }
 
 /** Dòng chi tiết của chế độ "Định kỳ" trong dải chọn cách mua (w47-01): một nút mở tấm Đặt định kỳ (khách chưa đăng nhập thì sang đăng nhập rồi quay lại). */
-export function PdpSubscribeRow({ slug, variations, initialConfig }: { slug: string; variations: PdpVariation[]; initialConfig?: PublicConfig }) {
+export function PdpSubscribeRow({
+  slug,
+  variations,
+  initialConfig,
+  subscribeProgram,
+}: {
+  slug: string;
+  variations: PdpVariation[];
+  initialConfig?: PublicConfig;
+  /** Chương trình Đặt định kỳ mà món thuộc (`subscribeProgram` của trang chi tiết); thiếu = hàng Tubu. */
+  subscribeProgram?: SubscribeProgram | null;
+}) {
   const router = useRouter();
   const phase = useAuthPhase();
-  const { pct, selected, stock, quantity } = usePdpSubscribeOffer(slug, variations, initialConfig);
+  const { pct, offer, selected, stock, quantity } = usePdpSubscribeOffer(slug, variations, initialConfig, subscribeProgram);
   const [open, setOpen] = useState(false);
   const everOpen = useEverOpen(open);
   const [notice, setNotice] = useState<string | null>(null);
@@ -465,6 +479,7 @@ export function PdpSubscribeRow({ slug, variations, initialConfig }: { slug: str
           onNotice={setNotice}
           variationId={selected.id}
           quantity={Math.min(quantity, qtyPickMax(stock))}
+          offer={offer}
         />
       )}
     </div>

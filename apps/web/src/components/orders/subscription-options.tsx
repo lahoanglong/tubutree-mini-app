@@ -54,18 +54,21 @@ export function PaymentMethodPicker({
   onChange,
   walletBalance,
   disabled = false,
+  methods = SUBSCRIPTION_PAYMENT_METHODS,
 }: {
   value: SubscriptionPaymentMethod;
   onChange: (m: SubscriptionPaymentMethod) => void;
   walletBalance?: number;
   disabled?: boolean;
+  /** Cách trả được mời; gói chương trình đối tác chỉ COD và Ví. */
+  methods?: readonly SubscriptionPaymentMethod[];
 }) {
   const walletBlocked = subscriptionWalletBlockedReason(walletBalance);
   const label = (m: SubscriptionPaymentMethod) => (m === 'WALLET' && walletBalance !== undefined ? `Ví Tubu (${formatVnd(walletBalance)})` : PAY_LABEL[m]);
   const hint = (m: SubscriptionPaymentMethod) => (m === 'WALLET' && walletBlocked ? walletBlocked : value === m ? PAY_HINT[m] : undefined);
   return (
     <div role="radiogroup" aria-label="Thanh toán mỗi kỳ">
-      {SUBSCRIPTION_PAYMENT_METHODS.map((m) => (
+      {methods.map((m) => (
         <RadioRow
           key={m}
           name="sub-pay"

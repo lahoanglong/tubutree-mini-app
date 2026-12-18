@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';
+import type { SubscribeProgram, SubscribeProgramOffer } from '@tubutree/app-core/api/subscriptions';
 import { useNavigate, useSnackbar } from 'zmp-ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getAddresses } from '../services/shop-api';
@@ -25,9 +26,11 @@ import { LineItemSkeleton } from './ui/skeleton';
 import { Text } from './ui/text';
 import {
   AddressPicker,
+  FlowerExtras,
   formatVnDate,
   IntervalPicker,
   isStartDateAllowed,
+  PARTNER_PAYMENT_METHODS,
   PaymentMethodPicker,
   subscriptionWalletBlockedReason,
   SectionLabel,
@@ -40,6 +43,7 @@ export function SubscribeSheet({
   variationId,
   quantity,
   initialWeeks = 4,
+  offer,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -47,18 +51,26 @@ export function SubscribeSheet({
   quantity: number;
   /** Chu kỳ chọn sẵn khi sheet dựng (gợi ý theo nhịp mua chọn sẵn nhịp đó). */
   initialWeeks?: number;
+  /** Chương trình Đặt định kỳ của gian hàng đối tác (Thực phẩm, Hoa): nhịp, % và cách trả theo chương trình; không có = hàng Tubu. */
+  offer?: (SubscribeProgramOffer & { program: SubscribeProgram }) | null;
 }) {
   const t = viSubscriptions;
+  const L = offer ? t.partner : t;
   const { openSnackbar } = useSnackbar();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [weeks, setWeeks] = useState(initialWeeks);
+  const [weeks, setWeeks] = useState<number | undefined>();
   const [startMode, setStartMode] = useState<'now' | 'date'>('now');
   const [startDate, setStartDate] = useState('');
   const [payment, setPayment] = useState<SubscriptionPaymentMethod>('COD');
   const [addressId, setAddressId] = useState<string | undefined>();
+  const [slot, setSlot] = useState('');
+  const [card, setCard] = useState('');
   const cfg = usePublicConfig();
-  const discountPct = cfg.isLoaded ? subscribePct(cfg.subscribeDiscountPct) : null;
+  const discountPct = offer ? subscribePct(offer.pct) : cfg.isLoaded ? subscribePct(cfg.subscribeDiscountPct) : null;
+  // Gói đối tác chọn sẵn nhịp ngắn nhất chủ mở; nhịp đã chọn mà chủ vừa đóng thì về nhịp đó.
+  const chosenWeeks = weeks !== undefined && (!offer || offer.weeks.includes(weeks)) ? weeks : (offer?.weeks[0] ?? initialWeeks);
+  const needSlot = offer?.program === 'flower';
   const addrQ = useQuery({ queryKey: ['addresses'], queryFn: getAddresses, enabled: visible });
   const walletQ = useQuery({ queryKey: ['wallet'], queryFn: getWallet, enabled: visible });
   // Truy vấn lỗi mà chưa có dữ liệu bị react-query đặt về pending lúc tải lại và xoá lỗi; giữ vùng lỗi + nút Thử lại đứng yên
@@ -77,7 +89,7 @@ export function SubscribeSheet({
 
   const range = startDateRange();
   const dateOk = startMode === 'now' || isStartDateAllowed(startDate);
-  const dateError = startMode === 'date' && startDate !== '' && !dateOk ? t.startDateInvalid(MAX_START_DAYS_AHEAD) : undefined;
+  const dateError = startMode === 'date' && startDate !== '' && !dateOk ? L.startDateInvalid(MAX_START_DAYS_AHEAD) : undefined;
 
   // Payload dựng ở onPress (closure của lần render vừa commit) rồi truyền vào mutate: mutationFn trong options chỉ
   // được cập nhật ở effect, chạm ngay khi địa chỉ mặc định vừa hiện có thể gửi addressId cũ (undefined).
@@ -138,16 +150,17 @@ export function SubscribeSheet({
           <Button
             fullWidth
             loading={create.isPending}
-            disabled={!addressId || !dateOk || (payment === 'WALLET' && subscriptionWalletBlockedReason(walletQ.data?.walletBalance) !== null)}
+            disabled={!addressId || !dateOk || (needSlot && !slot) || (payment === 'WALLET' && subscriptionWalletBlockedReason(walletQ.data?.walletBalance) !== null)}
             onPress={() => {
-              if (!addressId) return;
+              if (!addressId || (needSlot && !slot)) return;
               create.mutate({
                 variationId,
                 quantity,
-                intervalWeeks: weeks,
+                intervalWeeks: chosenWeeks,
                 addressId,
                 paymentMethod: payment,
                 ...(startMode === 'date' ? { startDate } : {}),
+                ...(needSlot ? { deliverySlot: slot, ...(card.trim() ? { cardMessage: card.trim() } : {}) } : {}),
               });
             }}
           >
@@ -157,12 +170,12 @@ export function SubscribeSheet({
       }
     >
       <SectionLabel>{t.intervalLabel}</SectionLabel>
-      <IntervalPicker value={weeks} onChange={setWeeks} disabled={busy} />
+      <IntervalPicker value={chosenWeeks} onChange={setWeeks} disabled={busy} partnerWeeks={offer?.weeks} />
 
-      <SectionLabel>{t.startLabel}</SectionLabel>
-      <div role="group" aria-label={t.startLabel} style={{ display: 'flex', gap: 8, padding: '4px 0' }}>
+      <SectionLabel>{L.startLabel}</SectionLabel>
+      <div role="group" aria-label={L.startLabel} style={{ display: 'flex', gap: 8, padding: '4px 0' }}>
         <Chip selected={startMode === 'now'} disabled={busy} onPress={() => setStartMode('now')}>
-          {t.startNow}
+          {L.startNow}
         </Chip>
         <Chip
           selected={startMode === 'date'}
@@ -177,11 +190,11 @@ export function SubscribeSheet({
       </div>
       {startMode === 'now' ? (
         <Text variant="caption" tone="tertiary" as="p" style={{ marginTop: 4 }}>
-          {t.startNowHint}
+          {L.startNowHint}
         </Text>
       ) : (
         <div style={{ marginTop: 8 }}>
-          <Field label={t.startDateLabel} error={dateError}>
+          <Field label={L.startDateLabel} error={dateError}>
             <input
               type="date"
               value={startDate}
@@ -211,8 +224,16 @@ export function SubscribeSheet({
         </div>
       )}
 
+      {needSlot && <FlowerExtras slot={slot} card={card} onSlot={setSlot} onCard={setCard} disabled={busy} />}
+
       <SectionLabel>{t.paymentLabel}</SectionLabel>
-      <PaymentMethodPicker value={payment} onChange={setPayment} walletBalance={walletQ.data?.walletBalance} disabled={busy} />
+      <PaymentMethodPicker
+        value={payment}
+        onChange={setPayment}
+        walletBalance={walletQ.data?.walletBalance}
+        disabled={busy}
+        methods={offer ? PARTNER_PAYMENT_METHODS : undefined}
+      />
 
       <SectionLabel>{t.addressLabel}</SectionLabel>
       {addrFailed || addrWaiting ? (

@@ -8,11 +8,16 @@ import { walletNegativeCheckoutReason } from '@tubutree/app-core/wallet-rules';
 import {
   AddressPicker,
   addressText,
+  deliveryDayText,
+  FlowerExtras,
   formatVnDate,
   IntervalPicker,
   isStartDateAllowed,
   nextRunAfterIntervalChange,
+  PARTNER_PAYMENT_METHODS,
   PaymentMethodPicker,
+  shiftDay,
+  slotText,
   startDateRange,
   subscriptionWalletBlockedReason,
   vnDateOf,
@@ -196,5 +201,47 @@ describe('nextRunAfterIntervalChange: cùng luật với API (Q22)', () => {
   it('không tính được: cùng chu kỳ, hoặc API cũ chưa trả lastOrderAt', () => {
     expect(nextRunAfterIntervalChange(sub, 4, now)).toBeNull();
     expect(nextRunAfterIntervalChange({ ...sub, lastOrderAt: undefined }, 6, now)).toBeNull();
+  });
+});
+
+describe('gói đối tác: ngày giao, khung giờ, nhịp, cách trả', () => {
+  it('deliveryDayText ghép thứ và dd/MM theo ngày lịch', () => {
+    expect(deliveryDayText('2026-10-28')).toBe('T4, 28/10');
+    expect(deliveryDayText('2026-11-01')).toBe('CN, 01/11');
+    expect(deliveryDayText('2026-12-26')).toBe('T7, 26/12');
+  });
+
+  it('slotText và shiftDay', () => {
+    expect(slotText('10:00-12:00')).toBe('10:00 – 12:00');
+    expect(shiftDay('2026-10-31', 1)).toBe('2026-11-01');
+    expect(shiftDay('2026-12-31', 1)).toBe('2027-01-01');
+  });
+
+  it('IntervalPicker có partnerWeeks: chỉ các tuần đó, nhãn "Mỗi tuần"/"2 tuần/lần"/"Mỗi tháng"', () => {
+    const onChange = vi.fn();
+    render(<IntervalPicker value={2} onChange={onChange} partnerWeeks={[1, 2, 4]} />);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Mỗi tuần', '2 tuần/lần', 'Mỗi tháng']);
+    expect(screen.getByRole('button', { name: '2 tuần/lần' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Mỗi tháng' }));
+    expect(onChange).toHaveBeenCalledWith(4);
+  });
+
+  it('PaymentMethodPicker có methods: chỉ COD và Ví', () => {
+    render(<PaymentMethodPicker value="COD" onChange={vi.fn()} methods={PARTNER_PAYMENT_METHODS} />);
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.queryByRole('radio', { name: /Chuyển khoản/ })).toBeNull();
+  });
+
+  it('FlowerExtras: sáu khung giờ, chọn khung gọi onSlot, lời chúc có trần 200 ký tự', () => {
+    const onSlot = vi.fn();
+    const onCard = vi.fn();
+    render(<FlowerExtras slot="" card="" onSlot={onSlot} onCard={onCard} />);
+    expect(screen.getAllByRole('button')).toHaveLength(6);
+    fireEvent.click(screen.getByRole('button', { name: '18:00 – 20:00' }));
+    expect(onSlot).toHaveBeenCalledWith('18:00-20:00');
+    const card = screen.getByLabelText('Lời chúc in thiệp (không bắt buộc)') as HTMLInputElement;
+    expect(card.maxLength).toBe(200);
+    fireEvent.change(card, { target: { value: 'Chúc mừng' } });
+    expect(onCard).toHaveBeenCalledWith('Chúc mừng');
   });
 });

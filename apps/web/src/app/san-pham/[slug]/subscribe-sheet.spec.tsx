@@ -801,3 +801,174 @@ describe('SubscribeSheet: địa chỉ đang chọn không còn sau khi tải l�
   });
 });
 
+
+describe('SubscribeSheet: gói chương trình đối tác (Thực phẩm, Hoa)', () => {
+  const FOOD = { program: 'food' as const, pct: 0.05, weeks: [1, 2, 4] };
+  const FLOWER = { program: 'flower' as const, pct: 0.08, weeks: [2, 4] };
+  const mountProgram = (offer: typeof FOOD | typeof FLOWER) => {
+    const r = render(<SubscribeSheet visible onClose={onClose} onNotice={onNotice} variationId="v1" quantity={2} offer={offer} />);
+    mounted.push(r);
+    return r;
+  };
+  const dateInput = () => body().querySelector('input[type="date"]') as HTMLInputElement;
+  const cardInput = () => body().querySelector('input[type="text"]') as HTMLInputElement;
+  const slotChips = () => Array.from(body().querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="Khung giờ giao"] button'));
+  const payLabels = () => Array.from(document.querySelectorAll('[role="radiogroup"][aria-label="Thanh toán mỗi kỳ"] [role="radio"]')).map((e) => e.textContent ?? '');
+  const alertText = () => body().querySelector('[role="alert"]')?.textContent ?? '';
+
+  it('Thực phẩm: tiêu đề theo % chương trình, chip nhịp chỉ gồm nhịp chương trình mở, không còn chip Giao ngay / Chọn ngày', async () => {
+    mountProgram(FOOD);
+    await flush();
+    expect(body().textContent).toContain('Đặt định kỳ — tiết kiệm 5%');
+    const chips = Array.from(body().querySelectorAll('[role="group"][aria-label="Chu kỳ giao"] button')).map((b) => b.textContent);
+    expect(chips).toEqual(['Mỗi tuần', '2 tuần/lần', 'Mỗi tháng']);
+    expect(byText(body(), 'button', 'Giao ngay')).toBeFalsy();
+    expect(byText(body(), 'button', 'Chọn ngày')).toBeFalsy();
+    expect(unnamedControls(body())).toEqual([]);
+  });
+
+  it('Thực phẩm: ô "Giao lần đầu" mặc định ngày sớm nhất (mai, trước giờ chốt), tối đa 60 ngày; cách trả chỉ COD và Ví', async () => {
+    mountProgram(FOOD);
+    await flush();
+    expect(dateInput().labels?.[0]?.textContent).toBe('Giao lần đầu');
+    expect(dateInput().value).toBe('2026-10-11');
+    expect(dateInput().min).toBe('2026-10-11');
+    expect(dateInput().max).toBe('2026-12-09');
+    const pay = payLabels();
+    expect(pay).toHaveLength(2);
+    expect(pay[0]).toContain('Thanh toán khi nhận hàng (COD)');
+    expect(pay[1]).toContain('Ví Tubu (300.000đ)');
+  });
+
+  it('Thực phẩm sau giờ chốt 21:00 giờ VN: ngày sớm nhất là ngày kia', async () => {
+    vi.setSystemTime(new Date('2026-10-10T15:00:00Z'));
+    mountProgram(FOOD);
+    await flush();
+    expect(dateInput().value).toBe('2026-10-12');
+    expect(dateInput().min).toBe('2026-10-12');
+  });
+
+  it('Thực phẩm mặc định: nhịp đầu của chương trình, không gửi startDate (máy chủ tự chốt ngày sớm nhất), không gửi khung giờ hay lời chúc', async () => {
+    mocks.http.post.mockResolvedValue({ ...SUB, firstOrder: { id: 'o1', code: 'TB-7', status: 'PENDING', paymentMethod: 'COD', total: 95000 } });
+    mountProgram(FOOD);
+    await flush();
+    click(create());
+    await flush();
+    expect(mocks.http.post).toHaveBeenCalledWith('/me/subscriptions', { variationId: 'v1', quantity: 2, intervalWeeks: 1, addressId: 'a2', paymentMethod: 'COD' });
+    expect(onNotice).toHaveBeenCalledWith(expect.stringContaining('TB-7'));
+  });
+
+  it('Thực phẩm chọn Mỗi tháng + ngày giao 20/10 + Ví: gửi intervalWeeks 4, startDate là ngày giao, paymentMethod WALLET', async () => {
+    mocks.http.post.mockResolvedValue({ ...SUB, firstOrder: null });
+    mountProgram(FOOD);
+    await flush();
+    click(byText(body(), 'button', 'Mỗi tháng'));
+    typeInto(dateInput(), '2026-10-20');
+    click(radio(/Ví Tubu \(300\.000đ\)/));
+    click(create());
+    await flush();
+    expect(mocks.http.post).toHaveBeenCalledWith('/me/subscriptions', {
+      variationId: 'v1', quantity: 2, intervalWeeks: 4, addressId: 'a2', paymentMethod: 'WALLET', startDate: '2026-10-20',
+    });
+    expect(onNotice).toHaveBeenCalledWith(expect.stringContaining('20/10/2026'));
+  });
+
+  it('chọn lại đúng ngày sớm nhất thì vẫn không gửi startDate', async () => {
+    mocks.http.post.mockResolvedValue({ ...SUB, firstOrder: null });
+    mountProgram(FOOD);
+    await flush();
+    typeInto(dateInput(), '2026-10-20');
+    typeInto(dateInput(), '2026-10-11');
+    click(create());
+    await flush();
+    expect(mocks.http.post.mock.calls[0]![1]).not.toHaveProperty('startDate');
+  });
+
+  it('ngày giao sớm hơn ngày sớm nhất hoặc quá 60 ngày: báo lỗi và khoá nút tạo', async () => {
+    mountProgram(FOOD);
+    await flush();
+    typeInto(dateInput(), '2026-10-10');
+    expect(body().textContent).toContain('Chọn ngày giao từ 11/10/2026 tới 60 ngày tới.');
+    expect(create().disabled).toBe(true);
+    typeInto(dateInput(), '2026-12-10');
+    expect(create().disabled).toBe(true);
+    typeInto(dateInput(), '2026-12-09');
+    expect(create().disabled).toBe(false);
+    expect(mocks.http.post).not.toHaveBeenCalled();
+  });
+
+  it('Hoa: nhịp theo chương trình, sáu chip khung giờ và ô lời chúc tối đa 200 ký tự; Thực phẩm không có hai phần này', async () => {
+    mountProgram(FLOWER);
+    await flush();
+    expect(body().textContent).toContain('Đặt định kỳ — tiết kiệm 8%');
+    const chips = Array.from(body().querySelectorAll('[role="group"][aria-label="Chu kỳ giao"] button')).map((b) => b.textContent);
+    expect(chips).toEqual(['2 tuần/lần', 'Mỗi tháng']);
+    expect(slotChips().map((b) => b.textContent)).toEqual(['08:00–10:00', '10:00–12:00', '12:00–14:00', '14:00–16:00', '16:00–18:00', '18:00–20:00']);
+    expect(cardInput().maxLength).toBe(200);
+    expect(unnamedControls(body())).toEqual([]);
+    mounted.pop()!.unmount();
+    mountProgram(FOOD);
+    await flush();
+    expect(slotChips()).toHaveLength(0);
+    expect(cardInput()).toBeNull();
+  });
+
+  it('Hoa thiếu khung giờ: khoá nút tạo, chạm cũng không gửi; chọn khung giờ thì mở', async () => {
+    mocks.http.post.mockResolvedValue({ ...SUB, firstOrder: null });
+    mountProgram(FLOWER);
+    await flush();
+    expect(create().disabled).toBe(true);
+    click(create());
+    await flush();
+    expect(mocks.http.post).not.toHaveBeenCalled();
+    click(slotChips()[1]!);
+    expect(slotChips()[1]!.getAttribute('aria-pressed')).toBe('true');
+    expect(create().disabled).toBe(false);
+  });
+
+  it('Hoa: gửi deliverySlot và cardMessage (bỏ khoảng trắng hai đầu), nhịp đầu 2 tuần', async () => {
+    mocks.http.post.mockResolvedValue({ ...SUB, firstOrder: null });
+    mountProgram(FLOWER);
+    await flush();
+    click(slotChips()[1]!);
+    typeInto(cardInput(), '  Chúc mẹ khoẻ  ');
+    click(create());
+    await flush();
+    expect(mocks.http.post).toHaveBeenCalledWith('/me/subscriptions', {
+      variationId: 'v1', quantity: 2, intervalWeeks: 2, addressId: 'a2', paymentMethod: 'COD', deliverySlot: '10:00-12:00', cardMessage: 'Chúc mẹ khoẻ',
+    });
+  });
+
+  it('Hoa không có lời chúc: chỉ gửi deliverySlot, không gửi cardMessage rỗng', async () => {
+    mocks.http.post.mockResolvedValue({ ...SUB, firstOrder: null });
+    mountProgram(FLOWER);
+    await flush();
+    click(slotChips()[0]!);
+    typeInto(cardInput(), '   ');
+    click(create());
+    await flush();
+    const sent = mocks.http.post.mock.calls[0]![1] as Record<string, unknown>;
+    expect(sent.deliverySlot).toBe('08:00-10:00');
+    expect(sent).not.toHaveProperty('cardMessage');
+  });
+
+  it('API trả 400: lời của API hiện nguyên văn và sheet vẫn mở', async () => {
+    mocks.http.post.mockRejectedValue(new ApiError('Ngày giao sớm nhất là 12/10/2026, bạn chọn lại nhé.', 400));
+    mountProgram(FOOD);
+    await flush();
+    click(create());
+    await flush();
+    expect(alertText()).toBe('Ngày giao sớm nhất là 12/10/2026, bạn chọn lại nhé.');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('không truyền offer thì hàng Tubu như cũ: chip 4/6/8/10 tuần, Giao ngay / Chọn ngày, ba cách trả, không khung giờ', async () => {
+    mount();
+    await flush();
+    const chips = Array.from(body().querySelectorAll('[role="group"][aria-label="Chu kỳ giao"] button')).map((b) => b.textContent);
+    expect(chips).toEqual(['4 tuần', '6 tuần', '8 tuần', '10 tuần']);
+    expect(byText(body(), 'button', 'Giao ngay')).toBeTruthy();
+    expect(payLabels()).toHaveLength(3);
+    expect(slotChips()).toHaveLength(0);
+  });
+});

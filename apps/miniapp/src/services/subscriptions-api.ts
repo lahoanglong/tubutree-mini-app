@@ -1,4 +1,4 @@
-import type { RunNowSubscription, SubscriptionNextTier, SubscriptionPatch } from '@tubutree/app-core/api/subscriptions';
+import type { RunNowSubscription, SubscribeProgram, SubscriptionNextTier, SubscriptionPatch } from '@tubutree/app-core/api/subscriptions';
 import { api, isHttpError } from './api';
 import { takeMeBlock } from './home-feed';
 
@@ -35,6 +35,13 @@ export interface SubscriptionDTO {
   cycleGoods?: number;
   /** Bậc giảm kế tiếp (cùng giá trị trên mọi gói); null khi đã ở bậc cao nhất hay không có gói đang chạy. Optional: API cũ chưa trả. */
   nextTier?: SubscriptionNextTier | null;
+  /** 'food' | 'flower' = gói chương trình đối tác; null/thiếu = hàng Tubu. */
+  program?: SubscribeProgram | null;
+  /** Ngày giao kỳ tới YYYY-MM-DD giờ VN (gói đối tác lên đơn trước một ngày). API cũ chưa trả. */
+  nextDeliveryDate?: string;
+  /** Gói Hoa: khung giờ giao và lời chúc in thiệp. */
+  deliverySlot?: string | null;
+  cardMessage?: string | null;
 }
 
 export interface SubscriptionFirstOrder {
@@ -62,9 +69,12 @@ export const createSubscription = (data: {
   quantity: number;
   intervalWeeks: number;
   addressId: string;
-  /** YYYY-MM-DD giờ Việt Nam; bỏ trống = giao đơn đầu ngay. */
+  /** YYYY-MM-DD giờ Việt Nam; bỏ trống = giao đơn đầu ngay. Gói đối tác: ngày GIAO kỳ đầu, bỏ trống = sớm nhất. */
   startDate?: string;
   paymentMethod: SubscriptionPaymentMethod;
+  /** Chỉ gói Hoa: khung giờ giao (bắt buộc) và lời chúc in thiệp. */
+  deliverySlot?: string;
+  cardMessage?: string;
 }) => api.post<CreatedSubscription>('/me/subscriptions', data).then((r) => r.data);
 
 export const updateSubscription = (id: string, data: SubscriptionPatch) => api.patch<SubscriptionDTO>(`/me/subscriptions/${id}`, data).then((r) => r.data);

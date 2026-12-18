@@ -75,6 +75,7 @@ import { offerAmount } from '@tubutree/app-core/commerce/voucher-picker';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { PDP_VIDEOS_MAX, pdpFirstVideoIndex, pdpHasVideo, pdpMedia, pdpMediaIndexOfImage, type PdpClipMedia } from '@tubutree/app-core/commerce/pdp-media';
 import { playableClips } from '@tubutree/app-core/api/clips';
+import { programOfferFor } from '@tubutree/app-core/api/subscriptions';
 import { clipsQuery } from '@tubutree/app-core/queries/clips';
 import { PdpVideoSlide } from '../components/product/pdp-video-slide';
 import { PdpRestockButton, useRestockStatus } from '../components/product/pdp-restock-button';
@@ -610,6 +611,7 @@ export default function ProductDetailPage() {
         })
       : null;
   const retailOnly = isRetailOnly(p);
+  const programOffer = unavailable ? null : programOfferFor(config.subscribePrograms, p.subscribeProgram);
   // Thêm giỏ và Mua ngay chung một khoá ghi giỏ nên nút kia bị bỏ qua khi một nút đang chạy: báo bằng aria-disabled (không `disabled`, để nút đang giữ focus không rớt focus).
   // Giá trị tường minh thắng giá trị Button suy từ loading/disabled, nên phải gộp cả `!selected` vào đây.
   const cartWriting = addMutation.isPending || buyNowMutation.isPending;
@@ -736,7 +738,7 @@ export default function ProductDetailPage() {
   // Mô tả ngắn trùng nguyên văn mô tả dài thì khách đọc hai lần: chỉ giữ ở mục Mô tả.
   const benefitText = shortPlain && p.shortDesc!.trim() !== (p.description ?? '').trim() ? shortPlain.trim() || null : null;
 
-  const subPct = subscribePct(config.subscribeDiscountPct);
+  const subPct = programOffer ? subscribePct(programOffer.pct) : subscribePct(config.subscribeDiscountPct);
   const purchasedItems = purchasedQ.data?.items;
   const rebuy = status === 'authenticated' && !unavailable ? pdpRebuy(Array.isArray(purchasedItems) ? purchasedItems : null, p.id, variations) : null;
   const rebuyVariation = rebuy ? variations.find((v) => v.id === rebuy.variationId) : undefined;
@@ -764,7 +766,7 @@ export default function ProductDetailPage() {
         })
       : null;
   const refillActive = refillChip !== null && selected !== undefined && refillPickedFor === selected.id;
-  const buyModes = pdpBuyModes({ refill: refillOffer, hideRefill: refillAsChip, subscribe: SUBSCRIPTIONS_IN_MINIAPP && !!selected && inStock && !retailOnly && !refillActive, subscribePct: subPct });
+  const buyModes = pdpBuyModes({ refill: refillOffer, hideRefill: refillAsChip, subscribe: SUBSCRIPTIONS_IN_MINIAPP && !!selected && inStock && (programOffer !== null || !retailOnly) && !refillActive, subscribePct: subPct });
   const activeMode = pdpBuyModeOrRetail(buyModes, buyMode);
   const highlights = pdpHighlights({ benefit: benefitText, certifications: p.certifications, eco: ecoFactLines((p as { ecoFacts?: unknown }).ecoFacts, selected?.id) });
   const descriptionLead = pdpDescriptionLead(benefitText);
@@ -826,6 +828,8 @@ export default function ProductDetailPage() {
       </div>,
     );
   }
+  const retailNote = (who: string) =>
+    programOffer ? `${who} không dùng Điểm Xanh, chưa mua chung được.` : `${who} chỉ bán theo giá lẻ, không dùng Điểm Xanh, chưa đặt định kỳ hay mua chung được.`;
   if (merchant) {
     shippingLines.push(
       <div key="store-name" style={{ color: 'var(--color-text-brand)', fontWeight: 600 }}>
@@ -844,7 +848,7 @@ export default function ProductDetailPage() {
       );
     }
     shippingNotes.push(<div key="cod">Thanh toán khi nhận hàng (COD) hoặc bằng Ví Tubu, không nhận chuyển khoản hay ZaloPay.</div>);
-    shippingNotes.push(<div key="retail">Hàng gian hàng tự giao chỉ bán theo giá lẻ, không dùng Điểm Xanh, chưa đặt định kỳ hay mua chung được.</div>);
+    shippingNotes.push(<div key="retail">{retailNote('Hàng gian hàng tự giao')}</div>);
   }
   if (unavailable) {
     shippingNotes.push(
@@ -854,7 +858,7 @@ export default function ProductDetailPage() {
     );
   }
   if (!fromStore && p.partnerOwned) {
-    shippingNotes.push(<div key="partner">Hàng của gian hàng đối tác chỉ bán theo giá lẻ, không dùng Điểm Xanh, chưa đặt định kỳ hay mua chung được.</div>);
+    shippingNotes.push(<div key="partner">{retailNote('Hàng của gian hàng đối tác')}</div>);
   }
   // Badge freeship ở nơi ra quyết định mua (trước đây chỉ có ở giỏ).
   if (etaText) shippingLines.push(<div key="eta" data-testid="pdp-eta" style={{ fontVariantNumeric: 'tabular-nums' }}>{etaText}</div>);
@@ -1455,6 +1459,7 @@ export default function ProductDetailPage() {
           onClose={() => setShowSubscribe(false)}
           variationId={selected.id}
           quantity={quantity}
+          offer={programOffer}
         />
       )}
 

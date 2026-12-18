@@ -887,7 +887,7 @@ describe('SubscriptionsService.effectiveDiscountPct', () => {
 describe('SubscriptionsService.effectiveDiscountPct: chỉ đếm gói thật (Q10, W556d)', () => {
   const tiers = [{ minActive: 1, pct: 0.12 }, { minActive: 3, pct: 0.14 }, { minActive: 5, pct: 0.15 }];
   const DAY = 86_400_000;
-  type Row = { id: string; userId: string; status: string; lastOrderId: string | null; createdAt: Date; nextRunAt: Date };
+  type Row = { id: string; userId: string; status: string; lastOrderId: string | null; createdAt: Date; nextRunAt: Date; program: string | null };
   type Ord = { id: string; userId: string; subscriptionId: string | null; createdAt: Date; status?: string };
 
   // Bộ khớp tối thiểu cho đúng các dạng where mà service dùng: bằng nhau, { gte: Date }, { in: [] }, OR.
@@ -925,6 +925,7 @@ describe('SubscriptionsService.effectiveDiscountPct: chỉ đếm gói thật (Q
   const old = () => new Date(Date.now() - 200 * DAY);
   const sub = (id: string, over: Partial<Row> = {}): Row => ({
     id,
+    program: null,
     userId: 'u1',
     status: 'ACTIVE',
     lastOrderId: null,
@@ -987,6 +988,16 @@ describe('SubscriptionsService.effectiveDiscountPct: chỉ đếm gói thật (Q
       sub('d', { lastOrderId: 'o4' }),
     ];
     const orders = [ord('o1', 5), ord('o2', 5), ord('o3', 5), ord('o4', 5)];
+    await expect(makeSvc(rows, orders).effectiveDiscountPct('u1')).resolves.toBe(0.12);
+  });
+
+  it('gói Thực phẩm/Hoa (giảm riêng đã chốt) không đẩy bậc giảm hàng Tubu', async () => {
+    const rows = [
+      sub('a', { lastOrderId: 'o1', program: 'food' }),
+      sub('b', { lastOrderId: 'o2', program: 'flower' }),
+      sub('c', { lastOrderId: 'o3' }),
+    ];
+    const orders = [ord('o1', 5), ord('o2', 5), ord('o3', 5)];
     await expect(makeSvc(rows, orders).effectiveDiscountPct('u1')).resolves.toBe(0.12);
   });
 
