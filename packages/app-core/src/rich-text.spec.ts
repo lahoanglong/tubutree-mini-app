@@ -26,6 +26,20 @@ describe('parseRichText: chữ thường', () => {
   });
 });
 
+describe('parseRichText: mô tả 5 mục (## đề mục)', () => {
+  it('dòng "## <mục>" thành khối tiêu đề, không hiện dấu ## cho khách; phần dưới giữ là đoạn', () => {
+    expect(parseRichText('## Điểm nổi bật\n• Sạch nhanh\n• Dịu tay\n\n## Câu hỏi thường gặp\nHỏi: Dùng cho bé được không?\nĐáp: Xem nhãn.')).toEqual([
+      { kind: 'h', inlines: [{ text: 'Điểm nổi bật' }] },
+      { kind: 'p', inlines: [{ text: '• Sạch nhanh\n• Dịu tay' }] },
+      { kind: 'h', inlines: [{ text: 'Câu hỏi thường gặp' }] },
+      { kind: 'p', inlines: [{ text: 'Hỏi: Dùng cho bé được không?\nĐáp: Xem nhãn.' }] },
+    ]);
+  });
+  it('dấu # giữa câu: giữ nguyên là chữ thường', () => {
+    expect(parseRichText('Mã #12 ## không phải đề mục')).toEqual([{ kind: 'p', inlines: [{ text: 'Mã #12 ## không phải đề mục' }] }]);
+  });
+});
+
 describe('parseRichText: HTML', () => {
   it('đoạn, đậm, nghiêng, xuống dòng', () => {
     expect(parseRichText('<p>Nước rửa <strong>an toàn</strong><br>cho <em>bé</em></p><p>Đoạn 2</p>')).toEqual([

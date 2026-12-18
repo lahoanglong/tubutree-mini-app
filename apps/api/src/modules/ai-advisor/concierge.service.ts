@@ -17,6 +17,7 @@ import {
   type CardTone,
   type MealKitBasket,
   type PickCandidate,
+  AI_CONCIERGE_ENABLED_KEY,
 } from './concierge-picker';
 
 const CANDIDATES = 400;
@@ -34,6 +35,7 @@ const OCCASION_TEXT: Record<FlowerOccasionKey, string> = {
   'khai-truong': 'khai trương',
   tet: 'Tết',
   'chia-buon': 'chia buồn',
+  noel: 'Giáng sinh',
 };
 
 export interface ConciergeProduct {
@@ -89,6 +91,8 @@ export class ConciergeService {
   }
 
   async writeCard(userId: string, input: { occasion: FlowerOccasionKey; recipient?: string; tone: CardTone; note?: string }): Promise<FlowerCardResult> {
+    // Cùng cổng với chọn hoa: khu Hoa hay trợ lý đang tắt thì 404, không gọi LLM cho một tính năng khách không thấy.
+    await this.zoneStorefronts('flower', ZONE_FLOWER_ENABLED_KEY);
     const template = (): FlowerCardResult => ({ cards: fallbackCards(input.occasion, input.recipient), source: 'template' });
     if (!this.llm?.isConfigured() || !this.allowCard(userId)) return template();
     const messages: ChatMessage[] = [
@@ -137,13 +141,14 @@ export class ConciergeService {
 
   /** Khu đóng (cờ tắt hoặc chưa gắn gian hàng) thì 404 như trang khu, không lộ hàng chưa mở bán. */
   private async zoneStorefronts(zone: 'flower' | 'food', flagKey: string): Promise<string[]> {
-    const [zonesOn, flagOn, map] = await Promise.all([
+    const [conciergeOn, zonesOn, flagOn, map] = await Promise.all([
+      this.config.get<unknown>(AI_CONCIERGE_ENABLED_KEY, false),
       this.config.get<unknown>(ZONES_ENABLED_KEY, false),
       this.config.get<unknown>(flagKey, false),
       this.config.get<unknown>(ZONE_STOREFRONTS_KEY, {}),
     ]);
     const ids = zoneIdsOfZone(map, zone);
-    if (zonesOn !== true || flagOn !== true || ids.length === 0) throw new NotFoundException('Khu này chưa mở.');
+    if (conciergeOn !== true || zonesOn !== true || flagOn !== true || ids.length === 0) throw new NotFoundException('Khu này chưa mở.');
     return ids;
   }
 

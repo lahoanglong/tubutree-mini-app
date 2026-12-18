@@ -51,7 +51,7 @@ export default async function FoodZonePage({ searchParams }: Props) {
   const { products, page, pages, counts } = await pageOf(zone.slug, filter, Math.min(parsePage(sp?.trang), API_MAX_PAGE));
   return (
     <main>
-      <FoodZoneView zone={zone} products={products} now={new Date()} concierge={<MealKitConcierge />} filterBar={<FoodFilterBar base="/thuc-pham" filter={filter} counts={counts} />} emptyText={isFiltered(filter) ? fillWebCopy('foodZone.emptyFiltered') : undefined} />
+      <FoodZoneView zone={zone} products={products} now={new Date()} concierge={zone.aiConcierge ? <MealKitConcierge /> : undefined} filterBar={<FoodFilterBar base="/thuc-pham" filter={filter} counts={counts} />} emptyText={isFiltered(filter) ? fillWebCopy('foodZone.emptyFiltered') : undefined} />
       {pages > 1 && (
         <nav aria-label="Phân trang" data-zone-pager="" className="flex items-center justify-center gap-4 bg-[var(--fm-cream)] pb-8 text-sm font-semibold text-[var(--fm-leaf)]">
           {page > 1 ? <Link href={pageHref(page - 1, filter)} rel="prev">← Trang trước</Link> : <span aria-hidden className="opacity-40">← Trang trước</span>}

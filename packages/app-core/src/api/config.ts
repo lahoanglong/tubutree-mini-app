@@ -113,6 +113,8 @@ export interface PublicConfig {
   storyV2Enabled?: boolean;
   /** Khu Hoa & Quà tặng (`zones.flower_enabled`): chỉ có khoá khi bật. Thiếu = tắt. */
   flowerZoneEnabled?: boolean;
+  /** Trợ lý chọn hoa + viết thiệp (/hoa-tuoi) và giỏ bữa cơm (/thuc-pham), cờ `zones.ai_concierge_enabled`: chỉ có khoá khi bật. Thiếu = tắt. */
+  aiConciergeEnabled?: boolean;
   /** Cờ `shipping.pdp_eta_enabled`: trang chi tiết hiện "Nhận dự kiến …" và câu còn thiếu để miễn phí giao hàng. Thiếu khi API cũ → tắt. */
   pdpEtaEnabled?: boolean;
   /** Cờ `catalog.pdp_nature_compare_enabled`: web hiện bảng "Enzyme tự nhiên so với hoá chất tổng hợp" ở trang chi tiết (chữ chờ duyệt). Thiếu khi API cũ → tắt. */

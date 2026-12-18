@@ -98,13 +98,30 @@ function tidy(inlines: RichInline[]): RichInline[] {
   return out;
 }
 
+/**
+ * Chữ thường thành đoạn. Dòng `## <mục>` (mô tả 5 mục, `product-description.ts` ở shared-types) thành khối tiêu đề riêng để nơi chưa vẽ khối gập
+ * (Mini App) không hiện dấu "##" ra cho khách.
+ */
 function plainBlocks(input: string): RichBlock[] {
-  return input
-    .replace(/\r\n?/g, '\n')
-    .split(/\n[ \t]*\n+/)
-    .map((para) => para.replace(/^\s+|\s+$/g, ''))
-    .filter((para) => para.length > 0)
-    .map((text) => ({ kind: 'p' as const, inlines: [{ text }] }));
+  const out: RichBlock[] = [];
+  for (const para of input.replace(/\r\n?/g, '\n').split(/\n[ \t]*\n+/)) {
+    let lines: string[] = [];
+    const flush = () => {
+      const text = lines.join('\n').replace(/^\s+|\s+$/g, '');
+      if (text.length > 0) out.push({ kind: 'p', inlines: [{ text }] });
+      lines = [];
+    };
+    for (const line of para.split('\n')) {
+      const heading = /^##\s+(.+?)\s*$/.exec(line);
+      if (!heading) lines.push(line);
+      else {
+        flush();
+        out.push({ kind: 'h', inlines: [{ text: heading[1]! }] });
+      }
+    }
+    flush();
+  }
+  return out;
 }
 
 /** Đọc mô tả (HTML hoặc chữ thường) thành các khối an toàn để vẽ. */

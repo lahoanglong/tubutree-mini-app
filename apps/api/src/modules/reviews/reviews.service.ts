@@ -1159,16 +1159,20 @@ export class ReviewsService {
         product: { select: { id: true, slug: true, name: true } },
       },
     });
+    // Cùng luật ẩn ảnh với trang sản phẩm: ảnh bị loại không lên Trang chủ; đánh giá không còn ảnh nào hiện được thì nhường chỗ cho đánh giá khác của món.
+    const hidden = await hiddenReviewImages(this.prisma, this.config, rows.map((r) => r.id));
     const seen = new Set<string>();
     const items: GreenCornerResponse['items'] = [];
     for (const r of rows) {
       if (seen.has(r.product.id)) continue;
+      const shown = r.imageVersions.findIndex((entry) => !hidden.get(r.id)?.has(entry));
+      if (shown < 0) continue;
       seen.add(r.product.id);
       items.push({
         id: r.id,
         rating: r.rating,
         comment: clipComment(r.comment),
-        image: reviewImageRefFromVersion(r.id, 0, r.imageVersions[0]!),
+        image: reviewImageRefFromVersion(r.id, shown, r.imageVersions[shown]!),
         author: reviewAuthorName(r),
         ecoTags: normalizeEcoTags(r.ecoTags),
         product: { slug: r.product.slug, name: r.product.name },

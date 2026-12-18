@@ -1,5 +1,5 @@
 import { parseDescriptionSections } from '@tubutree/shared-types';
-import { ingredientNames, planDescriptionSync, type DescriptionSyncRow } from './description-sync-plan';
+import { ingredientNames, isChilledName, planDescriptionSync, type DescriptionSyncRow } from './description-sync-plan';
 
 const row = (o: Partial<DescriptionSyncRow>): DescriptionSyncRow => ({
   id: 'p1', name: 'Nước rửa chén', brand: 'Fuwa3e', description: '<p>Sạch dầu mỡ</p>', shortDesc: null, ingredients: ['Chiết xuất bồ hòn'],
@@ -33,6 +33,11 @@ describe('planDescriptionSync', () => {
     const s = parseDescriptionSections(p.changes[0]!.after)!;
     expect(s.storage).toContain('0–4°C');
     expect(s.ingredients).toContain('bao bì');
+  });
+  it('isChilledName: chỉ hàng tươi; hàng gia dụng, mỹ phẩm, hàng khô có chữ thực phẩm trong tên thì không', () => {
+    for (const fresh of ['Thịt ba chỉ heo', 'Cá hồi phi lê', 'Rau muống', 'Bó hoa hồng', 'Sữa tươi thanh trùng', 'Củ cải trắng']) expect([fresh, isChilledName(fresh)]).toEqual([fresh, true]);
+    for (const dry of ['Sữa tắm bồ kết', 'Nước rửa rau củ quả', 'Nến thơm hương hoa nhài', 'Nước giặt của mẹ', 'Viên rửa chén hiệu quả cao', 'Cá cơm sấy khô', 'Bột rau má', 'Cải thìa giống'])
+      expect([dry, isChilledName(dry)]).toEqual([dry, false]);
   });
   it('ingredientNames đọc mảng chữ và mảng {name}', () => {
     expect(ingredientNames(['A', { name: 'B' }, 3, null])).toEqual(['A', 'B']);

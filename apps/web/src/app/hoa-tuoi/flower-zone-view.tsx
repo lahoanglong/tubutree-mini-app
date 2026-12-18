@@ -38,7 +38,7 @@ const pageHref = (filter: FlowerFilter, n: number) => {
   return n <= 1 ? base : `${base}${base.includes('?') ? '&' : '?'}trang=${n}`;
 };
 
-export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER, total = products.length, page = 1, pages = 1, counts, availableOccasions }: { availableOccasions?: readonly FlowerOccasionKey[]; counts?: Readonly<Record<string, number>>; products: ProductCard[]; zoneTabs?: readonly ZoneTab[]; filter?: FlowerFilter; total?: number; page?: number; pages?: number }) {
+export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER, total = products.length, page = 1, pages = 1, counts, availableOccasions, concierge = false }: { availableOccasions?: readonly FlowerOccasionKey[]; counts?: Readonly<Record<string, number>>; products: ProductCard[]; zoneTabs?: readonly ZoneTab[]; filter?: FlowerFilter; total?: number; page?: number; pages?: number; /** Cờ `zones.ai_concierge_enabled`: vẽ khối Trợ lý chọn hoa. */ concierge?: boolean }) {
   const filtered = isFiltered(filter);
   return (
     <div className="fz-root" data-testid="flower-zone">
@@ -72,7 +72,7 @@ export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER, to
           </li>
         </ul>
 
-        <FlowerConcierge />
+        {concierge && <FlowerConcierge />}
 
         <section className="fz-compose" aria-label="Soạn thiệp và hẹn giờ giao">
           <FlowerOrderFields />

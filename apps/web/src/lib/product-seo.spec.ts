@@ -40,6 +40,7 @@ describe('galleryImages — ảnh sản phẩm cho thư viện ảnh và og:imag
 describe('plainText — mô tả sản phẩm đã làm sạch HTML (BUYERWEB-17)', () => {
   it('văn bản thường giữ nguyên, xuống dòng giữ nguyên', () => {
     expect(plainText('Dòng 1\nDòng 2')).toBe('Dòng 1\nDòng 2');
+    expect(plainText('## Điểm nổi bật\n• Sạch nhanh\n\n## Hướng dẫn sử dụng\nPha loãng.')).toBe('Điểm nổi bật\n• Sạch nhanh\n\nHướng dẫn sử dụng\nPha loãng.');
   });
 
   it('thẻ khối thành xuống dòng, <li> thành gạch đầu dòng, thẻ khác bị bỏ', () => {

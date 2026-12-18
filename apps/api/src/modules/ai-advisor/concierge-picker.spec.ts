@@ -1,3 +1,4 @@
+import { FLOWER_OCCASIONS } from '@tubutree/shared-types';
 import {
   FREESHIP_THRESHOLD,
   buildMealKits,
@@ -112,7 +113,8 @@ describe('thiệp', () => {
   });
 
   it('fallbackCards trả đúng 3 câu khác nhau cho mọi dịp; parseCards tách dòng, bỏ số thứ tự và trùng', () => {
-    for (const o of ['sinh-nhat', 'khai-truong', 'tet', 'chia-buon'] as const) expect(new Set(fallbackCards(o, 'An')).size).toBe(3);
+    // Duyệt theo FLOWER_OCCASIONS: dịp mới thêm ở bộ lọc /hoa-tuoi (như Noel) mà thiếu câu mẫu thì đỏ ở đây.
+    for (const o of FLOWER_OCCASIONS) expect(new Set(fallbackCards(o.key, 'An')).size).toBe(3);
     expect(parseCards('1. A\n2) A\n- B\n\nC\nD', 200)).toEqual(['A', 'B', 'C']);
   });
 

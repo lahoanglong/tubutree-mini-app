@@ -2,7 +2,9 @@ import { NotFoundException } from '@nestjs/common';
 import type { PrismaService } from '../../prisma/prisma.service';
 import { channelProductWhere, isChannelVisible } from '../catalog/miniapp-restricted';
 import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
+import { hiddenReviewImages } from '../reviews/review-image-hide';
 import { reviewAuthorName, reviewImageRefFromVersion } from '../reviews/reviews.service';
+import type { SystemConfigService } from '../system-config/system-config.service';
 
 /** Số đánh giá mới nhất hiện trên trang nhãn (có lời nhận xét thật). */
 export const BRAND_REVIEWS_SHOWN = 6;
@@ -27,7 +29,11 @@ export interface BrandReviewsView {
  * Đánh giá của nhãn (tubu-w141): gộp đánh giá đang hiện của các sản phẩm công khai thuộc nhãn. Chỉ dữ liệu thật: không chọn riêng đánh giá tốt (mới nhất trước,
  * mọi số sao), không thêm đánh giá, tên người viết rút gọn như trang sản phẩm. Nhãn chưa đăng hay bị ẩn ở kênh thì 404 như `getPublicBySlug`.
  */
-export async function getBrandReviews(prisma: Pick<PrismaService, 'brand' | 'product' | 'review'>, slug: string): Promise<BrandReviewsView> {
+export async function getBrandReviews(
+  prisma: Pick<PrismaService, 'brand' | 'product' | 'review' | 'reviewImageAssessment'>,
+  slug: string,
+  config?: Pick<SystemConfigService, 'get'>,
+): Promise<BrandReviewsView> {
   const brand = await prisma.brand.findFirst({ where: { slug, isPublished: true } });
   if (!brand || !isChannelVisible({ brand: brand.name })) throw new NotFoundException('Thương hiệu không tồn tại hoặc chưa đăng.');
   const products = await prisma.product.findMany({ where: channelProductWhere({ brandId: brand.id, ...PUBLIC_PRODUCT_WHERE }), select: { id: true } });
@@ -64,15 +70,18 @@ export async function getBrandReviews(prisma: Pick<PrismaService, 'brand' | 'pro
     sum += g.rating * g._count._all;
   }
   // Bỏ nhận xét chỉ có khoảng trắng; lấy BRAND_REVIEWS_SHOWN đầu (đã mới nhất trước).
-  const items = rows
-    .filter((r) => (r.comment ?? '').trim().length > 0)
-    .slice(0, BRAND_REVIEWS_SHOWN)
+  const shown = rows.filter((r) => (r.comment ?? '').trim().length > 0).slice(0, BRAND_REVIEWS_SHOWN);
+  // Cùng luật ẩn ảnh với trang sản phẩm (cờ tắt hoặc không có config thì không đọc gì). Giữ chỉ số gốc `i` trong đường dẫn ảnh.
+  const hidden = await hiddenReviewImages(prisma, config, shown.map((r) => r.id));
+  const items = shown
     .map((r) => ({
       id: r.id,
       rating: r.rating,
       comment: (r.comment ?? '').trim(),
       author: reviewAuthorName(r),
-      images: r.imageVersions.slice(0, 3).map((entry, i) => reviewImageRefFromVersion(r.id, i, entry)),
+      images: r.imageVersions
+        .flatMap((entry, i) => (hidden.get(r.id)?.has(entry) ? [] : [reviewImageRefFromVersion(r.id, i, entry)]))
+        .slice(0, 3),
       createdAt: r.createdAt.toISOString(),
       product: { name: r.product.name, slug: r.product.slug },
     }));

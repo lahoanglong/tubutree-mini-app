@@ -64,7 +64,7 @@ export default async function FlowerZonePage({ searchParams }: Props) {
   return (
     <>
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />}
-      <FlowerZoneView products={products} zoneTabs={zoneTabsOf(config)} filter={filter} total={total} page={pageNo} pages={pages} counts={counts} availableOccasions={availableOccasions} />
+      <FlowerZoneView products={products} zoneTabs={zoneTabsOf(config)} filter={filter} total={total} page={pageNo} pages={pages} counts={counts} availableOccasions={availableOccasions} concierge={config.aiConciergeEnabled === true} />
     </>
   );
 }

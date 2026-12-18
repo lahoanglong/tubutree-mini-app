@@ -27,7 +27,11 @@ const OCCASION_SOURCE_TAGS: Record<FlowerOccasionKey, readonly string[]> = {
   'khai-truong': ['ke-hoa-chuc-mung', 'hoa-su-kien'],
   tet: [],
   'chia-buon': ['ke-hoa-chia-buon'],
+  noel: [],
 };
+
+/** Hai khối trợ lý (chọn hoa + viết thiệp ở /hoa-tuoi, giỏ bữa cơm ở /thuc-pham): mặc định TẮT, chữ chờ PO duyệt. Tắt thì ba endpoint trả 404 và web không vẽ khối. */
+export const AI_CONCIERGE_ENABLED_KEY = 'zones.ai_concierge_enabled';
 
 export const isFlowerOccasion = (v: string): v is FlowerOccasionKey => FLOWER_OCCASIONS.some((o) => o.key === v);
 
@@ -163,6 +167,11 @@ const CARD_OPENERS: Record<FlowerOccasionKey, readonly string[]> = {
     'Xin chia buồn cùng gia đình{to}. Mong mọi người sớm vững lòng và có thêm sức mạnh.',
     'Xin gửi{to} lời chia buồn sâu sắc. Cầu mong người đã khuất được yên nghỉ.',
     'Thành kính phân ưu cùng gia đình{to}. Mong gia quyến sớm nguôi ngoai nỗi đau.',
+  ],
+  noel: [
+    'Giáng sinh an lành{to}! Chúc bạn một mùa lễ ấm áp bên người thân.',
+    'Chúc{to} một mùa Noel thật vui, nhiều tiếng cười và bình an.',
+    'Gửi{to} bó hoa mùa Giáng sinh cùng lời chúc năm mới nhiều niềm vui.',
   ],
 };
 

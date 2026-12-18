@@ -620,6 +620,15 @@ describe('buildPublicConfig — flowerZoneEnabled (zones.flower_enabled)', () =>
   });
 });
 
+describe('buildPublicConfig — aiConciergeEnabled (zones.ai_concierge_enabled)', () => {
+  it('tắt hay thiếu (mặc định): không có khoá, web không vẽ khối trợ lý', async () => {
+    for (const v of [undefined, false, 'true', 1, null]) expect('aiConciergeEnabled' in (await build(v === undefined ? {} : { 'zones.ai_concierge_enabled': v }))).toBe(false);
+  });
+  it('chỉ boolean true thật mới thêm khoá', async () => {
+    expect((await build({ 'zones.ai_concierge_enabled': true })).aiConciergeEnabled).toBe(true);
+  });
+});
+
 describe('buildPublicConfig — miniappLiveEnabled (tubu-r49, miniapp.live_enabled)', () => {
   it('chưa có dòng: false (Mini App chưa Live, web ẩn link mở Mini App); chỉ boolean true thật mới bật', async () => {
     expect((await build({})).miniappLiveEnabled).toBe(false);

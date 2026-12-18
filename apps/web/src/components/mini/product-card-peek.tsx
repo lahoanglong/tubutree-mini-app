@@ -13,7 +13,8 @@ export function CardPeek({ src }: { src: string }) {
   const [broken, setBroken] = useState(false);
 
   useEffect(() => {
-    const frame = host.current?.parentElement;
+    // Nghe trên cả thẻ: liên kết phủ kín thẻ (`.tubu-tile-link::after`) nằm trên khung ảnh nên chuột không bao giờ "vào" khung ảnh.
+    const frame = host.current?.closest<HTMLElement>('[data-ds="product-tile"]') ?? host.current?.parentElement;
     if (!frame) return;
     const enter = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return;

@@ -41,6 +41,16 @@ describe('getBrandReviews (tubu-w141)', () => {
     expect(out.items[0]!.author.length).toBeGreaterThan(0);
   });
 
+  it('ảnh đã bị loại (người loại hoặc AI chê) không hiện ở trang nhãn; đường dẫn ảnh còn lại giữ chỉ số gốc; cờ tắt thì không ẩn', async () => {
+    const rows = [rv('r1', 5, 'Hàng tốt', { imageVersions: ['k0', 'k1', 'k2'] })];
+    const prisma = { ...make({ groups: [{ rating: 5, _count: { _all: 1 } }], rows }), reviewImageAssessment: { findMany: jest.fn().mockResolvedValue([{ reviewId: 'r1', imageKey: 'k0' }]) } };
+    const on = { get: jest.fn(async (k: string, fb?: unknown) => (k === 'reviews.ai_image_suggest_enabled' ? true : fb)) };
+    const shown = await getBrandReviews(prisma as never, 'fuwa3e', on as never);
+    const all = await getBrandReviews(prisma as never, 'fuwa3e');
+    expect(all.items[0]!.images).toHaveLength(3);
+    expect(shown.items[0]!.images).toEqual(all.items[0]!.images.slice(1));
+  });
+
   it('không có sản phẩm công khai hoặc chưa có đánh giá: số 0, danh sách rỗng, không bịa', async () => {
     const none = await getBrandReviews(make({ products: [] }) as never, 'fuwa3e');
     expect(none).toEqual({ average: 0, count: 0, distribution: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 }, items: [] });

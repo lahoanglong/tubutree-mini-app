@@ -515,10 +515,13 @@ export async function getReturnWindowDays(): Promise<number | undefined> {
  * Khu Thực phẩm "Giao bởi Chợ Deli" cho trang /thuc-pham: null khi cờ zones.food_enabled (hoặc zones.enabled) tắt, khu chưa có gian hàng mở được, hay API lỗi.
  * Cùng nguồn `/config/public` với Mini App nên hai nền tảng bật/tắt cùng lúc. Lỗi API đọc là "tắt" (trang 404 tạm) chứ không ném: ISR giữ bản trước.
  */
-export async function getFoodZonePage(): Promise<FoodZonePage | null> {
+export async function getFoodZonePage(): Promise<(FoodZonePage & { /** Cờ `zones.ai_concierge_enabled`: vẽ khối giỏ bữa cơm. */ aiConcierge?: boolean }) | null> {
   try {
     const res = await fetch(`${BASE}/config/public`, serverInit({ revalidate: 300 }));
-    return res.ok ? foodZonePageOf(await res.json()) : null;
+    if (!res.ok) return null;
+    const json = (await res.json()) as { aiConciergeEnabled?: unknown };
+    const page = foodZonePageOf(json);
+    return page ? { ...page, aiConcierge: json.aiConciergeEnabled === true } : null;
   } catch {
     return null;
   }

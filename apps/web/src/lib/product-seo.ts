@@ -29,6 +29,8 @@ const ENTITY: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', 
 export function plainText(html: string | null | undefined): string {
   if (!html) return '';
   const text = html
+    // Đề mục `## <mục>` của mô tả 5 mục: bỏ dấu "##" để meta description và JSON-LD không mang ký hiệu soạn thảo.
+    .replace(/^##[ \t]+/gm, '')
     .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
     .replace(/<li\b[^>]*>/gi, '\u0001')
     .replace(/<br\s*\/?>|<\/(?:p|div|li|h[1-6]|tr)\s*>/gi, '\n')

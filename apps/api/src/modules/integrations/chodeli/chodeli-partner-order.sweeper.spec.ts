@@ -81,6 +81,24 @@ describe('ChodeliPartnerOrderSweeper', () => {
     expect(queue.add).toHaveBeenCalledTimes(2);
   });
 
+  describe('đã kiểm tay (ackedAt)', () => {
+    const ACKED = new Date('2026-12-17T07:00:00Z');
+
+    it('đơn Admin đã kiểm tay: không xếp lại job gửi dù job hỏng đã bị gỡ khỏi hàng đợi', async () => {
+      const { queue, sweeper } = setup({ push: ['TB1', 'TB2'], rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', ackedAt: ACKED }] });
+      expect(await sweeper.sweep(NOW)).toBe(1);
+      expect(queue.add).toHaveBeenCalledTimes(1);
+      expect(queue.add.mock.calls[0]![1]).toEqual(expect.objectContaining({ code: 'TB2' }));
+    });
+
+    it('đơn đã huỷ mà Admin đã kiểm tay: không ghi ý định huỷ, không xếp job huỷ', async () => {
+      const { queue, prisma, sweeper } = setup({ push: [], cancelled: ['TB9'], rows: [{ orderCode: 'TB9', pushState: 'CONFIRMED', ackedAt: ACKED }] });
+      await sweeper.sweep(NOW);
+      expect(prisma.partnerOrderPush.rows.get('TB9')!.cancelRequestedAt).toBeNull();
+      expect(queue.add).not.toHaveBeenCalled();
+    });
+  });
+
   describe('huỷ', () => {
     it('đơn đã gửi (DB CONFIRMED) rồi bị huỷ: ghi ý định huỷ và xếp job huỷ cancel-<mã>', async () => {
       const { queue, prisma, sweeper } = setup({ push: [], cancelled: ['TB9'], rows: [{ orderCode: 'TB9', pushState: 'CONFIRMED' }] });

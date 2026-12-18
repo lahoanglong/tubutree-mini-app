@@ -16,7 +16,7 @@ const product = (id: string, name: string, price: number, stockVars = [{ id: `v-
 
 function make(opts: { rows?: unknown[]; cfg?: Record<string, unknown>; llm?: Partial<LlmClient> | null }) {
   const findMany = jest.fn().mockResolvedValue(opts.rows ?? []);
-  const cfg: Record<string, unknown> = { 'zones.enabled': true, 'zones.flower_enabled': true, 'zones.food_enabled': true, 'catalog.zone_storefronts': { flower: 'sf-f', food: 'sf-d' }, ...opts.cfg };
+  const cfg: Record<string, unknown> = { 'zones.ai_concierge_enabled': true, 'zones.enabled': true, 'zones.flower_enabled': true, 'zones.food_enabled': true, 'catalog.zone_storefronts': { flower: 'sf-f', food: 'sf-d' }, ...opts.cfg };
   const config = { get: jest.fn(async (k: string, fb?: unknown) => (k in cfg ? cfg[k] : fb)) } as unknown as SystemConfigService;
   const svc = new ConciergeService({ product: { findMany } } as unknown as PrismaService, config, opts.llm === null ? undefined : (opts.llm as LlmClient));
   return { svc, findMany };
@@ -44,6 +44,7 @@ describe('ConciergeService.pickFlowers', () => {
   });
 
   it.each([
+    ['cờ trợ lý tắt (mặc định)', { 'zones.ai_concierge_enabled': false }],
     ['cờ khu hoa tắt', { 'zones.flower_enabled': false }],
     ['khu chưa bật', { 'zones.enabled': false }],
     ['chưa gắn gian hàng', { 'catalog.zone_storefronts': {} }],

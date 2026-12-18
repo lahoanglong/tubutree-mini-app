@@ -1,6 +1,8 @@
+import type { FlowerOccasionKey } from '@tubutree/shared-types';
 import type { HttpClient } from '../http';
 
-export type ConciergeOccasion = 'sinh-nhat' | 'khai-truong' | 'tet' | 'chia-buon';
+/** Cùng tập dịp với bộ lọc /hoa-tuoi: thêm dịp ở `FLOWER_OCCASIONS` thì máy chủ (bảng câu mẫu, thẻ nguồn) báo lỗi kiểu nếu chưa theo. */
+export type ConciergeOccasion = FlowerOccasionKey;
 export type ConciergeTone = 'am-ap' | 'vui' | 'trang-trong';
 
 export interface ConciergeProduct {

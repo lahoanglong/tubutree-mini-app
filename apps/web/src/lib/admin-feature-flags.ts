@@ -409,6 +409,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Trang /hoa-tuoi ẩn (404). Đơn hoa đã đặt không đổi.',
   },
   {
+    key: 'zones.ai_concierge_enabled',
+    label: 'Trợ lý chọn hoa, viết thiệp và giỏ bữa cơm (web)',
+    description: 'Trang /hoa-tuoi hiện khối "Trợ lý chọn hoa" (gợi ý 3 mẫu theo dịp và ngân sách, viết 3 lời chúc để khách chọn); trang /thuc-pham hiện khối "Bữa cơm gia đình 1 chạm". Khách phải đăng nhập mới dùng được. Tắt (mặc định) thì hai trang như cũ và ba endpoint trợ lý trả 404.',
+    fallback: false,
+    onWarning: 'Chỉ bật sau khi PO duyệt chữ của hai khối và câu miễn phí giao ở giỏ bữa cơm đã khớp phí giao thật của gian hàng thực phẩm. Mỗi lượt viết thiệp gọi AI một lần (tối đa 15 lượt mỗi giờ mỗi khách).',
+    offWarning: 'Hai khối biến mất khỏi /hoa-tuoi và /thuc-pham trong vòng khoảng 5 phút. Giỏ và đơn đã có không đổi.',
+  },
+  {
     key: 'orders.timeline_v2_enabled',
     label: 'Một dòng thời gian ở chi tiết đơn',
     description: 'Chi tiết đơn (Mini App và web) gộp thanh tiến trình và khối hành trình thành một: 4 bước kèm giờ, ngày giao dự kiến, mốc hãng vận chuyển gập dưới "Đang giao hàng", dòng "Đã báo qua Zalo" khi tin hành trình đã tới khách.',

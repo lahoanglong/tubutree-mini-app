@@ -5,6 +5,7 @@ import { PublicCache } from '../../common/decorators/public-cache.decorator';
 import { BrandService } from './brand.service';
 import { getBrandReviews } from './brand-reviews';
 import { PrismaService } from '../../prisma/prisma.service';
+import { SystemConfigService } from '../system-config/system-config.service';
 import { BrandSalesQueryDto, PromotionDto, UpdateOwnedBrandDto, UpdatePromotionDto } from './dto/brand.dto';
 
 @Controller('brand')
@@ -12,6 +13,7 @@ export class BrandController {
   constructor(
     private readonly svc: BrandService,
     private readonly prisma: PrismaService,
+    private readonly config: SystemConfigService,
   ) {}
 
   @Public()
@@ -26,7 +28,7 @@ export class BrandController {
   @PublicCache('CATALOG')
   @Get('public/:slug/reviews')
   publicReviews(@Param('slug') slug: string) {
-    return getBrandReviews(this.prisma, slug);
+    return getBrandReviews(this.prisma, slug, this.config);
   }
 
   // Cần đăng nhập: chỉ AFFILIATE nhận %HH; khách thường eligible=false.

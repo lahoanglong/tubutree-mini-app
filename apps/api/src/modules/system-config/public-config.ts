@@ -40,6 +40,7 @@ import { emailLoginConfigured, googleLoginConfigured, phoneLinkConfigured, phone
 import { PHONE_LINK_ENABLED_KEY } from './phone-link-enabled';
 import { STORY_V2_FLAG } from '@tubutree/shared-types';
 import { ZONE_FLOWER_ENABLED_KEY } from '../catalog/zone-storefronts';
+import { AI_CONCIERGE_ENABLED_KEY } from '../ai-advisor/concierge-picker';
 import { SALE_1212_ENABLED_KEY } from '../campaigns/sale-1212';
 
 import { ADMIN_MSS_ORDERS_URL_KEY, ADMIN_ORDERS_MOVED_BANNER_KEY, httpsUrlOrNull } from './admin-orders-banner';
@@ -209,6 +210,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     seoHideGenuineClaim,
     storyV2,
     flowerZone,
+    aiConcierge,
     reviewUploadSignedFlag,
     articleCommentsFlag,
     checkoutTrustStrip,
@@ -304,6 +306,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(STORY_V2_FLAG, false),
     // Khu Hoa & Quà tặng: đọc lỗi thì tắt, phần còn lại của cấu hình công khai vẫn trả.
     config.get<unknown>(ZONE_FLOWER_ENABLED_KEY, false).catch(() => false),
+    config.get<unknown>(AI_CONCIERGE_ENABLED_KEY, false).catch(() => false),
     // Đọc lỗi thì để undefined (không nói "tắt"): client giữ cách cũ là xin chữ ký, tránh kẹt "false" trong cache CDN/react-query khi máy chủ đang bắt buộc chữ ký.
     config.get<unknown>(REVIEW_UPLOAD_SIGNED_ENABLED_KEY, false).catch(() => undefined),
     // Bình luận bài Cẩm nang (L12-20): đọc lỗi thì coi là tắt; web chỉ gọi API bình luận khi cờ này bật nên cờ tắt không sinh request 404 trên mọi trang bài.
@@ -483,6 +486,8 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     ...(articleCommentsFlag === true ? { articleCommentsEnabled: true as const } : {}),
     // Khu Hoa & Quà tặng (zones.flower_enabled): chỉ thêm khoá khi bật, nên cờ tắt thì cấu hình công khai không đổi một byte.
     ...(flowerZone === true ? { flowerZoneEnabled: true as const } : {}),
+    // Trợ lý chọn hoa / giỏ bữa cơm (web): chỉ có khoá khi bật, như khu Hoa.
+    ...(aiConcierge === true ? { aiConciergeEnabled: true as const } : {}),
     // Cờ tải có chữ ký VÀ đủ khoá Cloudinary (đúng điều kiện API ký trả enabled:true). `false` thì client bỏ hẳn lệnh xin chữ ký (không tốn lượt 20/giờ, không phụ thuộc API
     // lúc tải); API cũ không trả thì client giữ cách cũ (xin chữ ký).
     reviewUploadSigned: reviewUploadSignedFlag === undefined ? undefined : reviewUploadSignedFlag === true && readReviewUploadConfig() !== null,

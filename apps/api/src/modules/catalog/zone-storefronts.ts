@@ -56,6 +56,8 @@ export const ZONE_JSON_RULES: Record<string, (value: unknown) => string | null> 
   [ZONES_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
   [ZONE_FOOD_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
   [ZONE_FLOWER_ENABLED_KEY]: (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
+  // Khoá của `AI_CONCIERGE_ENABLED_KEY` (ai-advisor/concierge-picker.ts), viết chữ ở đây để catalog không nhập ngược mô-đun ai-advisor.
+  'zones.ai_concierge_enabled': (value) => (typeof value === 'boolean' ? null : 'phải là true hoặc false'),
   [ZONE_STOREFRONTS_KEY]: (value) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return 'phải là đối tượng {"food": "<mã gian hàng>", "gifts": "<mã gian hàng>"}';
     for (const [k, v] of Object.entries(value)) {
