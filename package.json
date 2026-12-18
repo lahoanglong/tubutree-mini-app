@@ -14,6 +14,7 @@
     "perf:mini": "node scripts/perf/measure-mini.mjs",
     "lint:parity": "node scripts/check-platform-parity.mjs && node scripts/check-ds-parity.mjs && node scripts/uiux/ds-ratchet.mjs",
     "check:zalo-review": "node scripts/zalo-review/check-submission.mjs",
+    "check:zalo-pro": "node scripts/zalo-review/check-pro-readiness.mjs",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:ci": "turbo run test --filter=!@tubutree/e2e",
