@@ -1,3 +1,4 @@
+import { isWeakPhoneConfirm } from './external-claim.rules';
 import {
   orderPhoneMatch,
   parseOrderPhoneForMatch,
@@ -196,9 +197,17 @@ describe('R52: nhập đủ 10 số SĐT người nhận + gợi ý đã che', (
     expect(recipientPhoneMatchesOrder('4526', full)).toBe(false);
     expect(recipientPhoneMatchesOrder('abc', shopee)).toBe(false);
   });
-  it('số chữ số được so: đầy đủ 10, Shopee 2', () => {
-    expect(recipientPhoneVerifiedDigits(full)).toBe(10);
-    expect(recipientPhoneVerifiedDigits(shopee)).toBe(2);
+  it('số chữ số khách tự chứng minh = số được so trừ số gợi ý đã lộ: đầy đủ 6, Shopee 0, đầu số + 2 số cuối chỉ còn 1', () => {
+    expect(recipientPhoneVerifiedDigits(full)).toBe(6);
+    expect(recipientPhoneVerifiedDigits(shopee)).toBe(0);
+    // `098*****26`: gợi ý `09•• ••• •26` đã cho 4 trong 5 số được so, người chỉ có mã đơn đoán số thứ ba trúng 1/10.
+    expect(recipientPhoneVerifiedDigits(lead)).toBe(1);
+    expect(recipientPhoneVerifiedDigits({ phone: null, phoneMask: null })).toBe(0);
+  });
+  it('đơn che `098*****26`: nhập đủ 10 số đúng vẫn là xác nhận yếu (chờ CSKH), số đầy đủ thì không', () => {
+    expect(isWeakPhoneConfirm(recipientPhoneVerifiedDigits(lead))).toBe(true);
+    expect(isWeakPhoneConfirm(recipientPhoneVerifiedDigits(shopee))).toBe(true);
+    expect(isWeakPhoneConfirm(recipientPhoneVerifiedDigits(full))).toBe(false);
   });
   it('gợi ý chỉ lộ tối đa 2 số đầu + 2 số cuối, không bao giờ cả số', () => {
     expect(recipientPhoneHint(full)).toBe('09•• ••• •26');

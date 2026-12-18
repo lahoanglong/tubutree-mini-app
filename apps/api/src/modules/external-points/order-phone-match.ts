@@ -153,9 +153,15 @@ export function recipientPhoneMatchesOrder(fullPhone: string, order: { phone: st
   return phoneMatchesOrderMask(typed, orderPattern(order)) === 'MATCH';
 }
 
-/** R52: số chữ số SĐT đơn thật sự được so khi khách nhập đủ 10 số (số đầy đủ: 10). */
+/**
+ * R52: số chữ số SĐT đơn mà khách TỰ chứng minh khi nhập đủ 10 số, tức số chữ số được so trừ đi các số gợi ý che (`recipientPhoneHint`) đã lộ
+ * cho chính người nhập. Đơn `098*****26` so 5 số nhưng gợi ý đã cho 4, người chỉ có mã đơn đoán số còn lại trúng 1/10: phải vào REVIEW như đơn
+ * chỉ hiện 2 số cuối. Số đầy đủ: 10 − 4 = 6.
+ */
 export function recipientPhoneVerifiedDigits(order: { phone: string | null; phoneMask?: string | null }): number {
-  return Math.min(RECIPIENT_FULL_DIGITS, visibleDigits(orderPattern(order)));
+  const compared = Math.min(RECIPIENT_FULL_DIGITS, visibleDigits(orderPattern(order)));
+  const hinted = (recipientPhoneHint(order) ?? '').replace(/\D/g, '').length;
+  return Math.max(0, compared - hinted);
 }
 
 const HINT_DOT = '•';
