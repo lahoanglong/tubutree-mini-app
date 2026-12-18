@@ -405,6 +405,12 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/admin/event-wheel/events/:id', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/admin/event-wheel/events/:id/stats', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/admin/winback-preview', { enabled: false, cap: null, eligible: 0, blockedByCap: false, days: 60, amount: 50000 });
+      api.fallback('GET', '/admin/subscriptions/mrr', {
+        generatedAt: '2026-12-18T00:00:00.000Z',
+        rows: ['refill', 'food', 'flower'].map((group) => ({ group, active: 0, paused: 0, mrr: 0, new30d: 0, cancelled30d: 0 })),
+        totalMrr: 0,
+        totalActive: 0,
+      });
       // Ngăn chi tiết Admin > Gian hàng hỏi số liệu đổi chủ khi bấm "Giao gian hàng": mặc định sạch, không chặn, chưa có chủ và tài khoản.
       api.fallback('GET', '/admin/storefronts/:param/owner-change', {
         storefrontId: '',

@@ -570,7 +570,7 @@ export class SubscriptionsService {
       return new BadRequestException('Địa chỉ không hợp lệ.');
     if (err instanceof SubscriptionPartnerGoodsError)
       return err.inProgram
-        ? new BadRequestException(`${err.message}.`)
+        ? new BadRequestException(`${programItemGoneMessage(err.productName)}.`)
         : partnerGoodsError('SUBSCRIPTION', err.productName);
     if (err instanceof SubscriptionCycleHoldError) return new BadRequestException(err.message);
     if (err instanceof SubscriptionCodLimitError) {

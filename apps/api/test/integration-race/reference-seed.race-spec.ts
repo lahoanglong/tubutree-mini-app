@@ -370,6 +370,7 @@ describe('seed-reference trên DB trống sau migrate deploy (real Postgres)', (
         'admin.mss_orders_url',
         'packing.photos_enabled',
         'me.data_export_enabled',
+        'subscribe.partner_programs',
       ];
       // So theo tên trước (lỗi chỉ ra đúng khoá lệch), rồi mới so số đếm.
       expect((await configKeys()).filter((k) => !keysBefore.has(k)).sort()).toEqual([...extraKeys].sort());

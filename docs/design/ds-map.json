@@ -1237,15 +1237,6 @@
       ]
     },
     {
-      "name": "PdpQuickSpecs",
-      "miniapp": "apps/miniapp/src/components/product/pdp-quick-specs.tsx",
-      "web": "apps/web/src/components/mini/pdp-quick-specs.tsx",
-      "props": "PdpQuickSpecsProps",
-      "screens": [
-        "/product/:slug"
-      ]
-    },
-    {
       "name": "PdpDetailRow",
       "miniapp": "apps/miniapp/src/components/product/pdp-detail-row.tsx",
       "web": "apps/web/src/components/mini/pdp-detail-row.tsx",

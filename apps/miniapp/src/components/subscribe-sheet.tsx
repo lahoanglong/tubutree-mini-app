@@ -193,7 +193,7 @@ export function SubscribeSheet({
         partnerWeeks={offer?.weeks}
       />
       {offer && quote && (
-        <div style={{ marginTop: 4 }}>
+        <div style={{ marginTop: 'var(--space-stack-xs)' }}>
           <Text variant="body-sm" as="p" numeric style={{ fontWeight: 600 }}>
             {selfServeCopy('programPerCycle', { cost: programCostText(quote.goods, quote.fee) })}
           </Text>
