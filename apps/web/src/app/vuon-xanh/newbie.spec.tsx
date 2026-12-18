@@ -49,6 +49,8 @@ vi.mock('@/lib/core-http', () => ({
   },
 }));
 
+// Trang tải hộp mừng thu hoạch bằng import() sau khi dựng: nạp sẵn mô-đun để hộp có mặt trong đúng số nhịp flush của các ca thu hoạch.
+import '@/components/game/harvest-celebration';
 import GamePage from './garden-page';
 
 const todayIso = () => new Date().toISOString();
