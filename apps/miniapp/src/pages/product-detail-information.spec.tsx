@@ -153,7 +153,7 @@ describe('ProductDetailPage — sắp xếp thông tin trang sản phẩm (tubu-
     mocks.authStatus = 'authenticated';
   });
 
-  it('đủ dữ liệu: mọi khối có mặt, mỗi khối một lần, đúng thứ tự PDP_BLOCK_ORDER', async () => {
+  it('đủ dữ liệu: mọi khối có mặt, mỗi khối một lần, đúng thứ tự (PDP_BLOCK_ORDER, Mô tả trước Thành phần trong thẻ Chi tiết)', async () => {
     mocks.refillFirst = true;
     mocks.fetchRefillPair.mockResolvedValue({
       p1: { productId: 'p-refill', slug: 'refill-xa-phong', name: 'Túi Refill Xà phòng sả chanh 5L', thumbnail: null, variationId: 'v-refill', price: 390_000, compareAt: null, sizeLabel: '5L', inStock: true, tubu: true },
@@ -163,52 +163,53 @@ describe('ProductDetailPage — sắp xếp thông tin trang sản phẩm (tubu-
     await screen.findByRole('heading', { level: 1, name: 'Xà phòng sả chanh' });
     await screen.findByTestId('product-story');
     await waitFor(() => expect(blockKeys()).toEqual([...PDP_BLOCK_ORDER]));
+    expect(block('origin')).toBeNull();
   });
 
-  describe('Nguồn gốc & cách dùng (w27-03)', () => {
-    it('nhãn vỏ "Tubu Tree": nơi làm ra theo tên, câu chủ hàng viết trong mô tả; gập sẵn (ẩn thật), chạm dòng tiêu đề mở; lối bản đồ mở câu chuyện nhãn', async () => {
+  describe('Thông số nhanh & cách dùng trong thẻ Chi tiết sản phẩm (w27-03)', () => {
+    it('nhãn vỏ "Tubu Tree": thẻ mở sẵn (không nút gập); ô Đến từ nêu nơi làm ra theo tên kèm lối bản đồ trong chính ô, Bảo quản/Hạn dùng/Giao hàng và Cách dùng theo câu chủ hàng viết', async () => {
       mocks.fetchProduct.mockResolvedValue(
         product({ brand: 'Tubu Tree', name: 'Nước giặt Fuwa3e 2L', description: '<p><strong>Hướng dẫn sử dụng:</strong> 1 nắp cho 4kg đồ.</p><p>Bảo quản nơi khô ráo.</p>' }),
       );
       renderPdp();
-      const toggle = await screen.findByTestId('pdp-origin-toggle');
-      const guide = block('origin')!;
-      expect(toggle.getAttribute('aria-expanded')).toBe('false');
-      expect(toggle.textContent).toBe('Nguồn gốc & cách dùngThanh Hóa');
-      // `hidden` chỉ ẩn khi không có `display` viết tay đè lên: phần thân gập không mang style riêng.
-      const list = guide.querySelector('dl')!;
-      const body = list.parentElement!;
-      expect(body.hidden).toBe(true);
-      expect(body.style.display).toBe('');
-      fireEvent.click(toggle);
-      expect(toggle.getAttribute('aria-expanded')).toBe('true');
-      expect(body.hidden).toBe(false);
-      expect(list.style.display).toBe('flex');
-      const rowText = (key: string) => guide.querySelector(`[data-testid="pdp-origin-${key}"]`)?.textContent;
-      expect(rowText('origin')).toBe('Đến từFuwa3e · Thanh HóaXem trên bản đồ');
-      expect(rowText('usage')).toBe('Cách dùng1 nắp cho 4kg đồ.');
-      expect(rowText('storage')).toBe('Bảo quảnNơi khô ráo.');
-      expect(rowText('lot')).toBe('Hạn dùng, số lôIn trên bao bì sản phẩm');
-      const map = screen.getByTestId('pdp-origin-map');
+      const specs = await screen.findByTestId('pdp-specs');
+      const details = specs.closest<HTMLElement>('[data-pdp-group="details"]')!;
+      expect(details).not.toBeNull();
+      expect(screen.queryByTestId('pdp-origin-toggle')).toBeNull();
+      expect(specs.closest('[hidden]')).toBeNull();
+      const cell = (key: string) => screen.getByTestId(`pdp-spec-${key}`);
+      expect(cell('origin').textContent).toBe('Đến từFuwa3e · Thanh HóaXem trên bản đồ');
+      expect(cell('storage').textContent).toBe('Bảo quảnNơi khô ráo.');
+      expect(cell('lot').textContent).toBe('Hạn dùngIn trên bao bì');
+      expect(cell('delivery').textContent).toBe('Khung giaoGiao toàn quốc');
+      expect(screen.getByTestId('pdp-promise').textContent).toBe('Sống xanh · Hàng chọn lọc, nguồn gốc rõ ràng');
+      const usage = screen.getByTestId('pdp-usage');
+      expect(usage.closest('[hidden]')).toBeNull();
+      expect(usage.textContent).toBe('Cách dùng1 nắp cho 4kg đồ.');
+      const map = within(cell('origin')).getByTestId('pdp-origin-map');
       expect(map.getAttribute('aria-label')).toBe('Xem Fuwa3e ở Thanh Hóa trên bản đồ');
-      expect(map.parentElement!.tagName).toBe('DD');
-      for (const row of guide.querySelectorAll('dl > div')) expect([...row.children].map((el) => el.tagName)).toEqual(['DT', 'DD']);
+      expect(screen.getAllByTestId('pdp-origin-map')).toHaveLength(1);
       fireEvent.click(map);
       expect(mocks.navigate).toHaveBeenCalledWith('/brand-story?brand=fuwa3e');
     });
 
-    it('chip xuất xứ đầu trang đã có (Pineboo): khối không thêm lối bản đồ thứ hai', async () => {
+    it('chip xuất xứ đầu trang đã có (Pineboo): ô Đến từ vẫn ghi nhà máy nhưng không thêm lối bản đồ thứ hai', async () => {
       mocks.fetchProduct.mockResolvedValue(product({ brand: 'Pineboo', name: 'Xịt tràm cho bé Pineboo 150ml' }));
       renderPdp();
       await screen.findByTestId('pdp-origin-link');
-      const guide = await screen.findByTestId('pdp-origin');
-      expect(guide.querySelector('[data-testid="pdp-origin-origin"]')!.textContent).toBe('Đến từNhà máy Fuwa3e · Thanh Hóa');
+      const origin = await screen.findByTestId('pdp-spec-origin');
+      expect(origin.textContent).toBe('Đến từNhà máy Fuwa3e · Thanh Hóa');
       expect(screen.queryByTestId('pdp-origin-map')).toBeNull();
     });
 
-    it('không rõ nơi làm ra, mô tả không có cách dùng hay bảo quản: không có khối', async () => {
+    it('không rõ nơi làm ra, mô tả không có cách dùng hay bảo quản: không có ô Đến từ, Bảo quản, lối bản đồ hay khối Cách dùng', async () => {
       renderPdp();
       await screen.findByRole('heading', { level: 1, name: 'Xà phòng sả chanh' });
+      await screen.findByTestId('pdp-specs');
+      expect(screen.queryByTestId('pdp-spec-origin')).toBeNull();
+      expect(screen.queryByTestId('pdp-spec-storage')).toBeNull();
+      expect(screen.queryByTestId('pdp-origin-map')).toBeNull();
+      expect(screen.queryByTestId('pdp-usage')).toBeNull();
       expect(block('origin')).toBeNull();
     });
   });
@@ -414,26 +415,47 @@ describe('ProductDetailPage — sắp xếp thông tin trang sản phẩm (tubu-
     expect(block('modes')!.textContent).not.toMatch(/\d+%/);
   });
 
-  it('mô tả HTML (<p>, <strong>, <ul>): dòng "Mô tả chi tiết" gập sẵn, mở ra đọc thành chữ, không hiện thẻ dạng chữ', async () => {
+  it('mô tả HTML (<p>, <strong>, <ul>): mục "Mô tả chi tiết" mở sẵn, đọc thành chữ, không hiện thẻ dạng chữ; mô tả ngắn thì không có nút Xem thêm', async () => {
     renderPdp();
     const body = await screen.findByTestId('pdp-description-body');
-    expect(body.closest('[hidden]')).not.toBeNull();
-    fireEvent.click(screen.getByTestId('pdp-description-toggle'));
+    expect(screen.getByRole('heading', { level: 3, name: 'Mô tả chi tiết' })).toBeInTheDocument();
     expect(body.closest('[hidden]')).toBeNull();
+    expect(body).not.toHaveAttribute('data-folded');
+    expect(screen.queryByTestId('pdp-description-toggle')).toBeNull();
     expect(body.textContent).not.toMatch(/<\/?(p|strong|ul|li)>/);
     expect(document.body.textContent).not.toContain('<p>');
     expect(within(body).getByText('rửa').tagName).toBe('STRONG');
     expect(within(body).getByRole('listitem')).toHaveTextContent('Không mùi hắc');
   });
 
-  it('mô tả ngắn 4 ý (Điểm nổi bật chỉ 3 dòng): đủ 4 ý ở đầu dòng "Mô tả chi tiết"; một ý thì không lặp', async () => {
+  it('mô tả dài (hơn 420 ký tự): gập bớt kèm nút "Xem thêm", chạm mở "Thu gọn" (aria-expanded); chữ vẫn nằm trong cây khi đang gập', async () => {
+    const long = `<p>${'Nước rửa chén lên men từ enzyme dứa, sạch dầu mỡ mà dịu với da tay. '.repeat(8)}</p>`;
+    mocks.fetchProduct.mockResolvedValue(product({ description: long }));
+    renderPdp();
+    const body = await screen.findByTestId('pdp-description-body');
+    const toggle = screen.getByTestId('pdp-description-toggle');
+    expect(body).toHaveAttribute('data-folded');
+    expect(body.closest('[hidden]')).toBeNull();
+    expect(body.textContent).toContain('Nước rửa chén lên men từ enzyme dứa');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle.textContent).toBe('Xem thêm');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle.textContent).toBe('Thu gọn');
+    expect(body).not.toHaveAttribute('data-folded');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(body).toHaveAttribute('data-folded');
+  });
+
+  it('mô tả ngắn 4 ý (Điểm nổi bật chỉ 3 dòng): đủ 4 ý ở đầu mục "Mô tả chi tiết"; một ý thì không lặp', async () => {
     const short = 'Sạch dầu mỡ. Không hại da tay. Hương sả chanh. Bọt mịn.';
     mocks.fetchProduct.mockResolvedValue(product({ shortDesc: short, certifications: [] }));
     const first = renderPdp();
     await screen.findByRole('heading', { level: 1, name: 'Xà phòng sả chanh' });
     expect(block('benefits')!.querySelectorAll('li')).toHaveLength(3);
     const body = screen.getByTestId('pdp-description-body');
-    expect(body.firstElementChild!.textContent).toBe(short);
+    expect(body.querySelector('p')!.textContent).toBe(short);
     first.unmount();
 
     mocks.fetchProduct.mockResolvedValue(product());

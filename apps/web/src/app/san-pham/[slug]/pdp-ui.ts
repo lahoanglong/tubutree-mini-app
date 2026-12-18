@@ -1,7 +1,7 @@
 import { phoneBand } from '@/lib/phone-ui';
 
 /**
- * Lớp chung của các khối trang sản phẩm. Module thường (không `'use client'`) để cả khối máy chủ (`pdp-origin-guide.tsx`) lẫn khối trình duyệt
+ * Lớp chung của các khối trang sản phẩm. Module thường (không `'use client'`) để cả khối máy chủ (`pdp-quick-specs.tsx`) lẫn khối trình duyệt
  * (`pdp-sections.tsx` xuất lại) cùng đọc: hằng của module `'use client'` nhập vào thành phần máy chủ chỉ là tham chiếu máy khách, không phải chuỗi.
  */
 

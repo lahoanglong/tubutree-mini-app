@@ -3,6 +3,7 @@
 import { useId, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useQuery } from '@tanstack/react-query';
+import { HouseHeart } from 'lucide-react';
 import type { HomeQuizResult } from '@tubutree/app-core/api/game';
 import { gameArcadeStatusQuery } from '@tubutree/app-core/queries/game';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
@@ -22,7 +23,7 @@ const ALREADY_CLAIMED: HomeQuizResult = { granted: 0, alreadyClaimed: true, tota
  * (`invisible`, vẫn chiếm chỗ) để không hiện lời hứa rồi đổi, và thẻ không đổi chiều cao.
  * Sheet ba câu và danh sách sản phẩm chỉ nạp và chỉ gọi mạng khi khách bấm "Bắt đầu".
  */
-export function HomeQuizCard() {
+export function HomeQuizCard({ variant = 'card' }: { variant?: 'card' | 'row' } = {}) {
   const titleId = useId();
   const authed = useAuthPhase() === 'authenticated';
   const status = useQuery({ ...gameArcadeStatusQuery(coreHttp), enabled: false });
@@ -32,6 +33,28 @@ export function HomeQuizCard() {
   const [claimed, setClaimed] = useState<HomeQuizResult | null>(null);
   // Vừa nhận (hay máy chủ báo đã nhận) trong sheet thì thẻ đổi dòng quà ngay, không đợi lượt nạp lại trạng thái.
   const isClaimed = serverClaimed || (authed && claimed !== null);
+  const cta = `${fillCopy('homeQuiz.card.cta')} ${fillCopy('homeQuiz.card.title')}`;
+  const sheet = open && <HomeQuizSheet onClose={() => setOpen(false)} claimed={claimed ?? (serverClaimed ? ALREADY_CLAIMED : null)} onClaimed={setClaimed} />;
+  // Một hàng trong khối Vườn Xanh của Trang chủ: biểu tượng, tên và dòng quà, nút Bắt đầu cùng hàng (như Mini App).
+  if (variant === 'row') {
+    return (
+      <section aria-labelledby={titleId} data-testid="home-quiz-card" className="tubu-hqz-row">
+        <span className="tubu-hqz-row-icon" aria-hidden="true">
+          <HouseHeart size={20} strokeWidth={2} />
+        </span>
+        <div className="tubu-hqz-row-text">
+          <h3 id={titleId} className="tubu-hqz-row-title">
+            {fillCopy('homeQuiz.card.title')}
+          </h3>
+          <p className={`tubu-hqz-row-sub${rewardHidden ? ' invisible' : ''}`}>{fillCopy(isClaimed ? 'homeQuiz.result.claimed' : 'homeQuiz.card.reward')}</p>
+        </div>
+        <Button aria-label={cta} onPress={() => setOpen(true)} style={{ flex: '0 0 auto', borderRadius: 'var(--radius-pill)', paddingInline: 'var(--space-inline-md)' }}>
+          {fillCopy('homeQuiz.card.cta')}
+        </Button>
+        {sheet}
+      </section>
+    );
+  }
   return (
     <section aria-labelledby={titleId} data-testid="home-quiz-card">
       <Card variant="flat" padding={16}>
@@ -47,12 +70,12 @@ export function HomeQuizCard() {
               {fillCopy(isClaimed ? 'homeQuiz.result.claimed' : 'homeQuiz.card.reward')}
             </Text>
           </div>
-          <Button className="flex-none" aria-label={`${fillCopy('homeQuiz.card.cta')} ${fillCopy('homeQuiz.card.title')}`} onPress={() => setOpen(true)}>
+          <Button className="flex-none" aria-label={cta} onPress={() => setOpen(true)}>
             {fillCopy('homeQuiz.card.cta')}
           </Button>
         </div>
       </Card>
-      {open && <HomeQuizSheet onClose={() => setOpen(false)} claimed={claimed ?? (serverClaimed ? ALREADY_CLAIMED : null)} onClaimed={setClaimed} />}
+      {sheet}
     </section>
   );
 }

@@ -104,6 +104,7 @@ vi.mock('@/lib/reviews-client', async (importOriginal) => ({
 import { PDP_BLOCK_ORDER } from '@tubutree/app-core/commerce/pdp-info';
 import ProductPage, { generateMetadata } from './page';
 
+
 const PRODUCT = {
   id: 'p1', slug: 'dau-goi-bo-ket', brand: 'Xanh Việt', name: 'Dầu gội bồ kết', shortDesc: 'Sạch dịu nhẹ',
   description: '<p>Thành phần</p><ul><li>Bồ kết</li><li>Gừng</li></ul>', images: ['https://cdn/a.jpg', 'https://cdn/b.jpg', 'https://cdn/c.jpg'],
@@ -218,10 +219,11 @@ describe('/san-pham/[slug] — tên nhãn dẫn sang trang nhãn hàng (BUYERWEB
   });
 });
 
-describe('/san-pham/[slug] — khối Nguồn gốc & cách dùng (w27-03)', () => {
-  const guideOf = (c: HTMLElement) => c.querySelector<HTMLElement>('section[data-testid="pdp-origin"]');
+describe('/san-pham/[slug] — thông số nhanh & cách dùng trong thẻ Chi tiết sản phẩm (w27-03)', () => {
+  const specsOf = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-testid="pdp-specs"]');
+  const cellOf = (c: HTMLElement, key: string) => c.querySelector<HTMLElement>(`[data-testid="pdp-spec-${key}"]`);
 
-  it('nhãn vỏ "Tubu Tree": nơi làm ra theo tên, câu chủ hàng viết trong mô tả; gập sẵn, chữ vẫn trong HTML; một lối bản đồ nằm trong dd', async () => {
+  it('nhãn vỏ "Tubu Tree": thẻ mở sẵn, ô Đến từ nêu nơi làm ra theo tên kèm một lối bản đồ trong chính ô, Bảo quản/Hạn dùng và Cách dùng theo câu chủ hàng viết; chữ nằm trong HTML', async () => {
     api.product = {
       ...PRODUCT,
       brand: 'Tubu Tree',
@@ -229,45 +231,42 @@ describe('/san-pham/[slug] — khối Nguồn gốc & cách dùng (w27-03)', () 
       description: '<p>Nước giặt enzyme.</p><p><strong>Hướng dẫn sử dụng:</strong> 1 nắp cho 4kg đồ.</p><p>Bảo quản nơi khô ráo, tránh ánh nắng.</p>',
     };
     const c = await mount();
-    const guide = guideOf(c)!;
-    expect(guide).not.toBeNull();
-    expect(guide.getAttribute('data-pdp-block')).toBe('origin');
-    // Dòng gập trong dải "Chi tiết sản phẩm" (PdpDetailRow, w47-01): gập sẵn, thân ẩn nhưng chữ vẫn trong HTML.
-    expect(guide.closest('[data-pdp-group="details"]')).not.toBeNull();
-    const toggle = guide.querySelector<HTMLButtonElement>('[data-testid="pdp-origin-toggle"]')!;
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(toggle.textContent).toBe('Nguồn gốc & cách dùngThanh Hóa');
-    expect(toggle.className).toContain('tubu-pdp-detail-toggle');
-    expect(guide.querySelector<HTMLElement>(`#${CSS.escape(toggle.getAttribute('aria-controls')!)}`)!.hidden).toBe(true);
-    const rowText = (key: string) => guide.querySelector(`[data-testid="pdp-origin-${key}"]`)?.textContent;
-    expect(rowText('origin')).toBe('Đến từFuwa3e · Thanh HóaXem trên bản đồ');
-    expect(rowText('usage')).toBe('Cách dùng1 nắp cho 4kg đồ.');
-    expect(rowText('storage')).toBe('Bảo quảnNơi khô ráo, tránh ánh nắng.');
-    expect(rowText('lot')).toBe('Hạn dùng, số lôIn trên bao bì sản phẩm');
-    const map = guide.querySelector<HTMLAnchorElement>('a[data-testid="pdp-origin-map"]')!;
+    const specs = specsOf(c)!;
+    expect(specs).not.toBeNull();
+    expect(specs.closest('[data-pdp-group="details"]')).not.toBeNull();
+    expect(specs.closest('[hidden]')).toBeNull();
+    expect(c.querySelector('[data-testid="pdp-origin-toggle"]')).toBeNull();
+    expect(c.querySelector('[data-pdp-block="origin"]')).toBeNull();
+    expect(cellOf(c, 'origin')!.textContent).toBe('Đến từFuwa3e · Thanh HóaXem trên bản đồ');
+    expect(cellOf(c, 'storage')!.textContent).toBe('Bảo quảnNơi khô ráo, tránh ánh nắng.');
+    expect(cellOf(c, 'lot')!.textContent).toBe('Hạn dùngIn trên bao bì');
+    const usage = c.querySelector<HTMLElement>('[data-testid="pdp-usage"]')!;
+    expect(usage.closest('[hidden]')).toBeNull();
+    expect(usage.textContent).toBe('Cách dùng1 nắp cho 4kg đồ.');
+    const map = cellOf(c, 'origin')!.querySelector<HTMLAnchorElement>('a[data-testid="pdp-origin-map"]')!;
     expect(map.getAttribute('href')).toBe('/cau-chuyen?brand=fuwa3e');
     expect(map.getAttribute('aria-label')).toBe('Xem Fuwa3e ở Thanh Hóa trên bản đồ');
     expect(map.className).toContain('tubu-hit-44');
-    // dl chỉ chứa nhóm div > dt/dd (axe only-dlitems): lối bản đồ nằm trong dd.
-    expect(map.parentElement!.tagName).toBe('DD');
-    for (const row of guide.querySelectorAll('dl > div')) expect([...row.children].map((el) => el.tagName)).toEqual(['DT', 'DD']);
+    expect(c.querySelectorAll('[data-testid="pdp-origin-map"]')).toHaveLength(1);
     expect(c.querySelector('[data-testid="pdp-origin-link"]')).toBeNull();
   });
 
-  it('chip xuất xứ đầu trang đã có (Pineboo): khối không thêm lối bản đồ thứ hai, ghi "Nhà máy Fuwa3e"', async () => {
+  it('chip xuất xứ đầu trang đã có (Pineboo): ô Đến từ ghi "Nhà máy Fuwa3e" nhưng không thêm lối bản đồ thứ hai', async () => {
     api.product = { ...PRODUCT, brand: 'Pineboo', name: 'Xịt tràm cho bé Pineboo 150ml' };
     const c = await mount();
     expect(c.querySelector('[data-testid="pdp-origin-link"]')).not.toBeNull();
-    const guide = guideOf(c)!;
-    expect(guide.querySelector('[data-testid="pdp-origin-origin"]')!.textContent).toBe('Đến từNhà máy Fuwa3e · Thanh Hóa');
-    expect(guide.querySelector('[data-testid="pdp-origin-map"]')).toBeNull();
+    expect(cellOf(c, 'origin')!.textContent).toBe('Đến từNhà máy Fuwa3e · Thanh Hóa');
+    expect(c.querySelector('[data-testid="pdp-origin-map"]')).toBeNull();
     expect(c.querySelectorAll('a[href="/cau-chuyen?brand=fuwa3e"]')).toHaveLength(1);
   });
 
-  it('không rõ nơi làm ra, mô tả không có cách dùng hay bảo quản: không có khối', async () => {
+  it('không rõ nơi làm ra, mô tả không có cách dùng hay bảo quản: không có ô Đến từ, Bảo quản, lối bản đồ hay khối Cách dùng', async () => {
     api.product = PRODUCT;
     const c = await mount();
-    expect(guideOf(c)).toBeNull();
+    expect(cellOf(c, 'origin')).toBeNull();
+    expect(cellOf(c, 'storage')).toBeNull();
+    expect(c.querySelector('[data-testid="pdp-origin-map"]')).toBeNull();
+    expect(c.querySelector('[data-testid="pdp-usage"]')).toBeNull();
     expect(c.querySelector('[data-pdp-block="origin"]')).toBeNull();
   });
 });
@@ -374,12 +373,12 @@ describe('/san-pham/[slug] — kiểu Mini App ở điện thoại', () => {
     expect(q('pdp-certs').firstElementChild!.className).toBe('tubu-highlights-cert');
   });
 
-  it('mô tả ngắn 4 ý (Điểm nổi bật chỉ 3 dòng): đủ 4 ý ở đầu dòng "Mô tả chi tiết"; một ý thì không lặp', async () => {
+  it('mô tả ngắn 4 ý (Điểm nổi bật chỉ 3 dòng): đủ 4 ý ở đầu mục "Mô tả chi tiết"; một ý thì không lặp', async () => {
     const short = 'Sạch dầu mỡ. Không hại da tay. Hương sả chanh. Bọt mịn.';
     api.product = { ...PRODUCT_TUBU, shortDesc: short, certifications: [] };
     const c = await mount();
     expect(c.querySelectorAll('[data-pdp-block="benefits"] li')).toHaveLength(3);
-    expect(c.querySelector('[data-testid="pdp-description-body"]')!.firstElementChild!.textContent).toBe(short);
+    expect(c.querySelector('[data-testid="pdp-description-body"]')!.querySelector('p')!.textContent).toBe(short);
     api.product = PRODUCT_TUBU;
     const c2 = await mount();
     expect(c2.querySelector('[data-testid="pdp-description-body"]')!.textContent).not.toContain('Sạch dịu nhẹ');
@@ -582,7 +581,10 @@ describe('/san-pham/[slug] — thư viện ảnh (BUYERWEB-17)', () => {
   it('mô tả HTML của đối tác vẽ thành đoạn và danh sách thật, không lộ thẻ thành chữ', async () => {
     const c = await mount();
     const section = c.querySelector('[data-pdp-block="description"]')!;
-    expect(section.querySelector('[data-testid="pdp-description-toggle"]')!.textContent).toBe('Mô tả chi tiết');
+    // Mục mở sẵn: tiêu đề h3 thay dòng gập; mô tả ngắn không có nút Xem thêm.
+    expect(section.querySelector('h3')!.textContent).toBe('Mô tả chi tiết');
+    expect(section.querySelector('[data-testid="pdp-description-toggle"]')).toBeNull();
+    expect(section.querySelector('[data-testid="pdp-description-body"]')!.hasAttribute('data-folded')).toBe(false);
     expect(section.textContent).toContain('Thành phần');
     expect(Array.from(section.querySelectorAll('ul li')).map((li) => li.textContent)).toEqual(['Bồ kết', 'Gừng']);
     expect(section.textContent).not.toMatch(/<\/?[a-z]+/i);
@@ -946,14 +948,18 @@ describe('/san-pham/[slug] — đủ chức năng như Mini App', () => {
     }
   });
 
-  it('có mục Thành phần, dải cam kết và mô tả; không còn danh sách "Cam kết Tubu" lặp dải cam kết; không có thành phần thì không có mục Thành phần', async () => {
+  it('có mô tả mở sẵn, mục Thành phần gập ở cuối thẻ Chi tiết và dải cam kết; không còn danh sách "Cam kết Tubu" lặp dải cam kết; không có thành phần thì không có mục Thành phần', async () => {
     api.product = { ...PRODUCT, ingredients: [{ name: 'Bồ kết', percentage: '30%' }] };
     const c = await mount();
     const h2 = Array.from(c.querySelectorAll('h2')).map((h) => h.textContent);
     expect(h2).toContain('Chi tiết sản phẩm');
     expect(h2).not.toContain('Cam kết Tubu');
     const details = c.querySelector('[data-pdp-group="details"]')!;
-    expect(Array.from(details.querySelectorAll('[aria-expanded]')).map((b) => b.querySelector('.tubu-pdp-detail-title')!.textContent)).toEqual(['Thành phần', 'Mô tả chi tiết']);
+    // Chỉ Thành phần còn là dòng gập; Mô tả mở sẵn (mô tả ngắn nên không có nút Xem thêm).
+    expect(Array.from(details.querySelectorAll('[aria-expanded]')).map((b) => b.querySelector('.tubu-pdp-detail-title')!.textContent)).toEqual(['Thành phần']);
+    const description = details.querySelector('[data-pdp-block="description"]')!;
+    expect(description.querySelector('h3')!.textContent).toBe('Mô tả chi tiết');
+    expect(details.querySelector('[data-pdp-block="ingredients"]')!.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     const promises = c.querySelector('[data-pdp-block="promises"]')!;
     expect(promises.querySelector('[data-testid="product-trust-strip"]')).not.toBeNull();
     // Khối cam kết không thêm lối chính sách vận chuyển riêng (w47-01): lối đó ở dòng "Vận chuyển ›".
@@ -1060,7 +1066,7 @@ describe('/san-pham/[slug] — bố cục máy tính và khối mới (P8)', () 
     expect(row.querySelector('svg')).not.toBeNull();
   });
 
-  it('thứ tự khối theo PDP_BLOCK_ORDER (chung với Mini App), mỗi gốc khối có data-pdp-block, đủ mọi khối khi có dữ liệu', async () => {
+  it('thứ tự khối theo PDP_BLOCK_ORDER (chung với Mini App; Mô tả trước Thành phần trong thẻ Chi tiết), mỗi gốc khối có data-pdp-block, đủ mọi khối khi có dữ liệu', async () => {
     api.auth = { status: 'authenticated', initialized: true, sessionUnavailable: false, user: { id: 'u1', fullName: 'Lan An' } };
     api.purchased = [PURCHASED];
     api.product = {
@@ -1084,6 +1090,7 @@ describe('/san-pham/[slug] — bố cục máy tính và khối mới (P8)', () 
     await flush(8);
     const blocks = Array.from(c.querySelectorAll('[data-pdp-block]')).map((el) => el.getAttribute('data-pdp-block'));
     expect(blocks).toEqual([...PDP_BLOCK_ORDER]);
+    expect(blocks).not.toContain('origin');
   });
 
   it('chai đã ghép gói Refill: link sang trang mọi gói Refill có ngay khi dựng (chưa chọn chế độ, cho SEO), chỉ hiện từ md; chọn "Túi Refill" thì thẻ nằm trước link; chai chưa ghép thì không có', async () => {
@@ -1379,9 +1386,9 @@ describe('/san-pham/[slug] — khối Hỏi nhanh · Cùng danh mục · Bản R
       'Dầu gội bồ kết có bản Refill không?',
     ]);
     expect(hub.querySelector('[data-testid="pdp-faq-ingredients"] p')!.textContent).toBe('Thành phần: Bồ kết (5%), Gừng.');
-    // Câu trả lời Cách dùng là đúng chữ dòng Cách dùng của khối Nguồn gốc & cách dùng.
+    // Câu trả lời Cách dùng là đúng chữ mục Cách dùng của thẻ Chi tiết sản phẩm.
     expect(hub.querySelector('[data-testid="pdp-faq-usage"] p')!.textContent).toBe('Thoa lên tóc ướt, xả sạch.');
-    expect(c.querySelector('[data-testid="pdp-origin-usage"] dd')!.textContent).toBe('Thoa lên tóc ướt, xả sạch.');
+    expect(c.querySelector('[data-testid="pdp-usage"] p')!.textContent).toBe('Thoa lên tóc ướt, xả sạch.');
     // Cùng danh mục: danh mục sâu nhất, mỗi mục của vệt một liên kết; bỏ món đang xem và món đã ở dải Cùng thương hiệu.
     const trail = Array.from(hub.querySelectorAll<HTMLAnchorElement>('[data-testid="pdp-category-trail"] a')).map((a) => [a.textContent, a.getAttribute('href')]);
     expect(trail).toEqual([['Nhà cửa', '/san-pham?category=c-nha'], ['Gội & xả', '/san-pham?category=c-goi']]);

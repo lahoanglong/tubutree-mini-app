@@ -139,11 +139,13 @@ describe('PdpPromises', () => {
 
 describe('PdpDescription', () => {
   const body = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-testid="pdp-description-body"]')!;
-  it('dòng gập "Mô tả chi tiết": gập sẵn, chữ vẫn nằm trong DOM; không còn nút Xem thêm', () => {
+  it('mục "Mô tả chi tiết" mở sẵn: tiêu đề h3, chữ hiện ngay; mô tả ngắn không gập và không có nút Xem thêm', () => {
     const { container } = mount(<PdpDescription source="Ngắn gọn" />);
     expect(container.querySelector('[data-pdp-block="description"]')).not.toBeNull();
-    expect(toggleOf(container, 'description').textContent).toBe('Mô tả chi tiết');
-    expect(bodyOf(container, 'description').hidden).toBe(true);
+    expect(container.querySelector('h3')!.textContent).toBe('Mô tả chi tiết');
+    expect(container.querySelector('[data-testid="pdp-description-toggle"]')).toBeNull();
+    expect(body(container).closest('[hidden]')).toBeNull();
+    expect(body(container).hasAttribute('data-folded')).toBe(false);
     expect(container.textContent).toContain('Ngắn gọn');
     expect(byText(container, 'button', /Xem thêm|Thu gọn/)).toBeNull();
   });
@@ -163,14 +165,23 @@ describe('PdpDescription', () => {
     expect(mount(<PdpDescription source="<p> </p>" />).container.innerHTML).toBe('');
     expect(mount(<PdpDescription source={null} />).container.innerHTML).toBe('');
   });
-  it('mô tả dài: bấm dòng thì mở đủ, aria-expanded đổi; vùng chạm 44px, nút có tên', () => {
+  it('mô tả dài: gập bớt (chữ vẫn đủ trong HTML) kèm nút "Xem thêm"; bấm thì mở đủ thành "Thu gọn", aria-expanded đổi; vùng chạm 44px, nút có tên', () => {
     const text = 'Chữ dài '.repeat(60);
     const { container } = mount(<PdpDescription source={text} />);
     expect(body(container).textContent).toBe(text.trim());
     const toggle = toggleOf(container, 'description');
+    expect(toggle.textContent).toBe('Xem thêm');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.getAttribute('aria-controls')).toBe(body(container).id);
+    expect(body(container).hasAttribute('data-folded')).toBe(true);
     click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(bodyOf(container, 'description').hidden).toBe(false);
+    expect(toggle.textContent).toBe('Thu gọn');
+    expect(body(container).hasAttribute('data-folded')).toBe(false);
+    expect(body(container).textContent).toBe(text.trim());
+    click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(body(container).hasAttribute('data-folded')).toBe(true);
     expect(smallTouchTargets(container)).toEqual([]);
     expect(unnamedControls(container)).toEqual([]);
   });
@@ -226,18 +237,16 @@ describe('PdpRails', () => {
 });
 
 describe('khối nửa dưới là dải trắng cách nhau 8px ở điện thoại (như Mini App)', () => {
-  it('Cam kết là dải riêng; Thành phần và Mô tả là dòng gập trong dải "Chi tiết sản phẩm" (lớp CSS dùng chung với Mini App)', () => {
+  it('Cam kết là dải riêng; trong dải "Chi tiết sản phẩm" Thành phần là dòng gập, Mô tả là mục mở sẵn (lớp CSS dùng chung với Mini App)', () => {
     const promises = mount(<PdpPromises fulfillerKind="TUBU" />).container.querySelector('[data-section="pdp-promises"]')!;
     expect(promises.className).toContain('max-md:mt-2');
     expect(promises.className).toContain('max-md:bg-[var(--color-bg-surface)]');
     expect(promises.className).toContain('max-md:p-4');
-    for (const el of [
-      mount(<PdpIngredients ingredients={[{ name: 'Gừng' }]} />).container.querySelector('section'),
-      mount(<PdpDescription source="Ngắn gọn" />).container.querySelector('section'),
-    ]) {
-      expect(el!.className).toBe('tubu-pdp-detail');
-      expect(el!.querySelector('h2')).toBeNull();
-    }
+    const ingredients = mount(<PdpIngredients ingredients={[{ name: 'Gừng' }]} />).container.querySelector('section')!;
+    expect(ingredients.className).toBe('tubu-pdp-detail');
+    const description = mount(<PdpDescription source="Ngắn gọn" />).container.querySelector('section')!;
+    expect(description.className).toBe('tubu-pdp-desc');
+    for (const el of [ingredients, description]) expect(el.querySelector('h2')).toBeNull();
   });
 });
 

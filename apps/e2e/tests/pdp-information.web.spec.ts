@@ -95,7 +95,7 @@ for (const vp of SIZES) {
       const tops = blocks.map((b) => b.top);
       expect(tops, `khối xếp chồng theo thứ tự ${keys.join(',')}`).toEqual([...tops].sort((a, b) => a - b));
     }
-    const checked = vp.width < 768 ? keys : keys.filter((k) => PDP_BLOCK_ORDER.indexOf(k as never) >= PDP_BLOCK_ORDER.indexOf('ingredients'));
+    const checked = vp.width < 768 ? keys : keys.filter((k) => PDP_BLOCK_ORDER.indexOf(k as never) >= PDP_BLOCK_ORDER.indexOf('description'));
     expect(checked, 'thứ tự khối').toEqual(PDP_BLOCK_ORDER.filter((k) => checked.includes(k)));
 
     expect(await noHorizontalScroll(page)).toBe(true);

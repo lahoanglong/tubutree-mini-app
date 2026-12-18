@@ -23,7 +23,8 @@ describe('ComboCard', () => {
     expect(screen.queryByText(/Combo -/)).toBeNull();
     expect(screen.getByText('Tiết kiệm 36.700đ')).toBeVisible();
     const btn = screen.getByRole('button', { name: 'Thêm cả combo Combo giặt sạch, 3 món, 337.300đ' });
-    expect(btn).toHaveTextContent('Thêm cả combo');
+    expect(btn).toHaveTextContent('+ Chọn');
+    expect(screen.getByTestId('combo-save')).toHaveTextContent('-10%');
     fireEvent.click(btn);
     expect(onAddAll).toHaveBeenCalledTimes(1);
   });
@@ -34,14 +35,14 @@ describe('ComboCard', () => {
     expect(screen.getByText('374.000đ')).toBeVisible();
   });
 
-  it('Tiết kiệm màu giá giảm (--color-text-price-deal)', () => {
+  it('nhãn tiết kiệm màu giá giảm (--color-text-price-deal)', () => {
     render(<ComboCard {...base} items={items(3)} onAddAll={() => {}} />);
-    expect(screen.getByText('Tiết kiệm 36.700đ').style.color).toBe('var(--color-text-price-deal)');
+    expect(screen.getByTestId('combo-save').style.color).toBe('var(--color-text-price-deal)');
   });
 
   it('Tiết kiệm và ô "+n" dùng số đều (tabular-nums) như giá', () => {
     render(<ComboCard {...base} items={items(5)} onAddAll={() => {}} />);
-    expect(screen.getByText('Tiết kiệm 36.700đ').style.fontVariantNumeric).toBe('tabular-nums');
+    expect(screen.getByTestId('combo-save').style.fontVariantNumeric).toBe('tabular-nums');
     expect(screen.getByTestId('combo-more').style.fontVariantNumeric).toBe('tabular-nums');
   });
 
@@ -235,5 +236,23 @@ describe('ComboCard', () => {
       expect(rows(MOUNT(<ComboCard {...exact} items={out} itemPrices onAddAll={() => {}} />))).toHaveLength(0);
       expect(rows(MOUNT(<ComboCard {...exact} total={300_000} items={priced} itemPrices onAddAll={() => {}} />))).toHaveLength(0);
     });
+  });
+  it('thẻ gọn: dòng tóm tắt "n món · tên", giá và nút cùng hàng đáy, thẻ giãn đủ chiều cao ô (kệ thẳng hàng)', () => {
+    render(<ComboCard {...base} items={items(3)} onAddAll={() => {}} />);
+    const summary = document.querySelector<HTMLElement>('[data-testid="combo-summary"]')!;
+    expect(summary.textContent).toBe('3 món · Sản phẩm số 1, Sản phẩm số 2, Sản phẩm số 3');
+    expect(summary.style.whiteSpace).toBe('nowrap');
+    const foot = document.querySelector<HTMLElement>('[data-testid="combo-foot"]')!;
+    expect(foot.style.marginTop).toBe('auto');
+    expect(foot.querySelector('button')).not.toBeNull();
+    expect(foot.textContent).toContain('337.300đ');
+    const card = foot.parentElement!.parentElement!.parentElement!;
+    expect(card.style.height).toBe('100%');
+  });
+
+  it('itemPrices: không dòng tóm tắt (đã có từng dòng món kèm giá)', () => {
+    render(<ComboCard {...base} total={300000} comboTotal={270000} items={items(3)} itemPrices onAddAll={() => {}} />);
+    expect(document.querySelector('[data-testid="combo-summary"]')).toBeNull();
+    expect(document.querySelectorAll('[data-testid="combo-item-price"]').length).toBe(3);
   });
 });

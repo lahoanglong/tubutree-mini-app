@@ -2,6 +2,7 @@
 @import '@tubutree/design-tokens/src/tokens.css';
 @import '../components/mini/mini.css';
 @import '../components/game/game-hub.css';
+@import '../components/home/green-play-hub.css';
 @import '../components/loyalty/member-polish.css';
 @import '../components/recycle/waste-steps.css';
 

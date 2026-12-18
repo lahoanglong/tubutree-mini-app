@@ -1,0 +1,68 @@
+import Link from 'next/link';
+import { CalendarClock, Carrot, Flower2, Leaf, MapPin, Package, Thermometer, Truck, type LucideIcon } from 'lucide-react';
+import { pdpOriginCopy, type PdpOriginView } from '@tubutree/app-core/commerce/pdp-origin';
+import { pdpSpecsCopy, type PdpPromiseTone, type PdpQuickSpecsView, type PdpSpecKey } from '@tubutree/app-core/commerce/pdp-quick-specs';
+
+const SPEC_ICON: Record<PdpSpecKey, LucideIcon> = { origin: MapPin, pack: Package, storage: Thermometer, lot: CalendarClock, delivery: Truck };
+const PROMISE_ICON: Record<PdpPromiseTone, LucideIcon> = { green: Leaf, food: Carrot, flower: Flower2 };
+
+/**
+ * Phần đầu của khối "Chi tiết sản phẩm" mở sẵn (`pdpQuickSpecs` của app-core), cùng số đo với `PdpQuickSpecs` của Mini App: huy hiệu cam kết theo vùng,
+ * lưới thông số nhanh hai cột có icon, rồi Cách dùng. Ô Đến từ kèm lối bản đồ khi đầu trang chưa có chip xuất xứ (`map`). Thành phần máy chủ: chữ nằm sẵn
+ * trong HTML.
+ */
+export function PdpQuickSpecs({ view, map }: { view: PdpQuickSpecsView; map: PdpOriginView['map'] }) {
+  const PromiseIcon = view.promise ? PROMISE_ICON[view.promise.tone] : null;
+  return (
+    <>
+      {view.promise && PromiseIcon && (
+        <p className="tubu-pdp-promise" data-tone={view.promise.tone} data-testid="pdp-promise">
+          <PromiseIcon size={16} strokeWidth={2} aria-hidden="true" />
+          <span>{view.promise.text}</span>
+        </p>
+      )}
+      {view.specs.length > 0 && (
+        <ul role="list" aria-label={pdpSpecsCopy('specsAria')} className="tubu-pdp-specs" data-testid="pdp-specs">
+          {view.specs.map((s) => {
+            const SpecIcon = SPEC_ICON[s.key];
+            return (
+              <li key={s.key} className="tubu-pdp-spec" data-testid={`pdp-spec-${s.key}`}>
+                <span className="tubu-pdp-spec-icon" aria-hidden="true">
+                  <SpecIcon size={16} strokeWidth={2} />
+                </span>
+                <span className="tubu-pdp-spec-text">
+                  <span className="tubu-pdp-spec-label">{s.label}</span>
+                  <span className="tubu-pdp-spec-value">{s.value}</span>
+                  {s.key === 'origin' && map && (
+                    <Link
+                      href={`/cau-chuyen?brand=${encodeURIComponent(map.id)}`}
+                      data-testid="pdp-origin-map"
+                      aria-label={map.spoken}
+                      className="tubu-pdp-spec-link tubu-press tubu-hit-44"
+                    >
+                      {pdpOriginCopy('map')}
+                    </Link>
+                  )}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {view.usage && (
+        <div className="tubu-pdp-usage" data-testid="pdp-usage">
+          <h3 className="tubu-pdp-subtitle">{pdpSpecsCopy('usage')}</h3>
+          {view.usage.length > 1 ? (
+            <ul className="tubu-pdp-usage-list">
+              {view.usage.map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="tubu-pdp-usage-line">{view.usage[0]}</p>
+          )}
+        </div>
+      )}
+    </>
+  );
+}

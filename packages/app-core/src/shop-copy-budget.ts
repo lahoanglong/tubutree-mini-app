@@ -670,6 +670,9 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'combo.itemsLabel': 12,
   'combo.more': 4,
   'combo.soldOutSpoken': null,
+  'combo.saveBadge': 5,
+  'combo.summary': null,
+  'combo.pick': 7,
 
   // Trang shop (gian hàng CTV, thương hiệu)
   'shop.tabShop': 8,

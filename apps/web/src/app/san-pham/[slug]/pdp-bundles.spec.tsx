@@ -46,6 +46,10 @@ const mount = async (initial: ProductBundles | undefined, name: string | null = 
 };
 const buttonText = (c: HTMLElement, text: RegExp | string) =>
   Array.from(c.querySelectorAll<HTMLButtonElement>('button')).find((b) => (typeof text === 'string' ? b.textContent === text : text.test(b.textContent ?? '')));
+// Chữ hiện ra trên nút combo là "+ Chọn"; nút thêm cả bộ tìm theo tên đọc "Thêm cả combo …".
+const comboAddButtons = (c: HTMLElement) =>
+  Array.from(c.querySelectorAll<HTMLButtonElement>('button')).filter((b) => /^Thêm cả combo/.test(b.getAttribute('aria-label') ?? ''));
+const comboAdd = (c: HTMLElement) => comboAddButtons(c)[0];
 const rows = (c: HTMLElement) => Array.from(c.querySelectorAll<HTMLInputElement>('[data-testid="addon-row"] input[type="checkbox"]'));
 
 const ONE_COMBO = [combo('c1', [item('a'), item('b')])];
@@ -107,7 +111,7 @@ describe('PdpBundles (web): dữ liệu server của trang ISR có thể cũ t�
     const body = section.querySelector('[data-testid="bundle-ended"]')!;
     expect(body.hasAttribute('inert')).toBe(true);
     expect(body.getAttribute('aria-hidden')).toBe('true');
-    click(buttonText(c, /Thêm cả combo/)!);
+    click(comboAdd(c)!);
     await flush();
     expect(mocks.addAll).not.toHaveBeenCalled();
   });
@@ -293,7 +297,7 @@ describe('PdpBundles (web): Combo ưu đãi', () => {
 
   it('"Thêm cả combo": một lệnh với mỗi món một đơn vị, báo thành công trong vùng role=status', async () => {
     const c = await mount({ combos: ONE_COMBO, addons: [] });
-    click(buttonText(c, /Thêm cả combo/)!);
+    click(comboAdd(c)!);
     await flush();
     expect(mocks.addAll).toHaveBeenCalledTimes(1);
     expect(mocks.addAll).toHaveBeenCalledWith([{ variationId: 'v-a', quantity: 1 }, { variationId: 'v-b', quantity: 1 }]);
@@ -303,7 +307,7 @@ describe('PdpBundles (web): Combo ưu đãi', () => {
   it('khách chưa đăng nhập: chuyển sang đăng nhập kèm đường quay lại, không gọi giỏ', async () => {
     mocks.phase = 'guest';
     const c = await mount({ combos: ONE_COMBO, addons: [] });
-    click(buttonText(c, /Thêm cả combo/)!);
+    click(comboAdd(c)!);
     await flush();
     expect(mocks.addAll).not.toHaveBeenCalled();
     expect(mocks.push).toHaveBeenCalledWith(expect.stringContaining('/dang-nhap'));
@@ -315,7 +319,7 @@ describe('PdpBundles (web): Combo ưu đãi', () => {
     mocks.phase = 'guest';
     mocks.get.mockResolvedValue({ webGuestCartEnabled: true });
     const c = await mount({ combos: ONE_COMBO, addons: [] });
-    click(buttonText(c, /Thêm cả combo/)!);
+    click(comboAdd(c)!);
     await flush();
     expect(mocks.addAll).not.toHaveBeenCalled();
     expect(mocks.push).not.toHaveBeenCalled();
@@ -330,7 +334,7 @@ describe('PdpBundles (web): Combo ưu đãi', () => {
     mocks.phase = 'guest';
     mocks.get.mockResolvedValue({ webGuestCartEnabled: true });
     const c = await mount({ combos: ONE_COMBO, addons: [] });
-    const add = buttonText(c, /Thêm cả combo/)!;
+    const add = comboAdd(c)!;
     click(add);
     click(add);
     await flush();
@@ -342,7 +346,7 @@ describe('PdpBundles (web): Combo ưu đãi', () => {
     mocks.get.mockResolvedValue({ webGuestCartEnabled: true });
     for (let i = 0; i < GUEST_CART_MAX_LINES; i += 1) addGuestLine({ variationId: `full-${i}`, slug: `full-${i}`, quantity: 1 });
     const c = await mount({ combos: ONE_COMBO, addons: [] });
-    click(buttonText(c, /Thêm cả combo/)!);
+    click(comboAdd(c)!);
     await flush();
     expect(mocks.push).not.toHaveBeenCalled();
     expect(readGuestCart()).toHaveLength(GUEST_CART_MAX_LINES);
@@ -354,14 +358,14 @@ describe('PdpBundles (web): Combo ưu đãi', () => {
     let release!: (v: unknown) => void;
     mocks.get.mockImplementation(() => new Promise((r) => (release = r)));
     const c = await mount({ combos: ONE_COMBO, addons: [] });
-    const add = buttonText(c, /Thêm cả combo/)!;
+    const add = comboAdd(c)!;
     click(add);
     await flush();
-    expect(buttonText(c, /Thêm cả combo/)!.getAttribute('aria-busy')).toBe('true');
+    expect(comboAdd(c)!.getAttribute('aria-busy')).toBe('true');
     expect(mocks.push).not.toHaveBeenCalled();
     release({ webGuestCartEnabled: true });
     await flush();
-    expect(buttonText(c, /Thêm cả combo/)!.getAttribute('aria-busy')).toBeNull();
+    expect(comboAdd(c)!.getAttribute('aria-busy')).toBeNull();
     expect(readGuestCart()).toHaveLength(2);
   });
 
@@ -369,7 +373,7 @@ describe('PdpBundles (web): Combo ưu đãi', () => {
     mocks.phase = phase;
     mocks.get.mockResolvedValue({ webGuestCartEnabled: true });
     const c = await mount({ combos: ONE_COMBO, addons: [] });
-    click(buttonText(c, /Thêm cả combo/)!);
+    click(comboAdd(c)!);
     await flush();
     expect(mocks.addAll).not.toHaveBeenCalled();
     expect(readGuestCart()).toHaveLength(2);
@@ -381,7 +385,7 @@ describe('PdpBundles (web): Combo ưu đãi', () => {
     localStorage.setItem('tubu_web_session', '1');
     mocks.get.mockResolvedValue({ webGuestCartEnabled: true });
     const c = await mount({ combos: ONE_COMBO, addons: [] });
-    click(buttonText(c, /Thêm cả combo/)!);
+    click(comboAdd(c)!);
     await flush();
     expect(mocks.addAll).toHaveBeenCalledTimes(1);
     expect(readGuestCart()).toHaveLength(0);
@@ -391,11 +395,11 @@ describe('PdpBundles (web): Combo ưu đãi', () => {
   it('lỗi nghiệp vụ 4xx đọc thẳng lời máy chủ; lỗi khác dùng câu cố định (giỏ không đổi)', async () => {
     mocks.addAll.mockRejectedValueOnce(new ApiError('Sản phẩm Sản phẩm b đã hết hàng', 409));
     const c = await mount({ combos: ONE_COMBO, addons: [] });
-    click(buttonText(c, /Thêm cả combo/)!);
+    click(comboAdd(c)!);
     await flush();
     expect(c.querySelector('[role="status"]')!.textContent).toBe('Sản phẩm Sản phẩm b đã hết hàng');
     mocks.addAll.mockRejectedValueOnce(new Error('mạng'));
-    click(buttonText(c, /Thêm cả combo/)!);
+    click(comboAdd(c)!);
     await flush();
     expect(c.querySelector('[role="status"]')!.textContent).toContain('giỏ vẫn như cũ');
   });
@@ -647,8 +651,7 @@ describe('PdpBundles (web): khoá chạm đúp "Thêm cả combo" và "Thêm n m
     });
     return { promise, resolve };
   };
-  const comboButtons = (c: HTMLElement) =>
-    Array.from(c.querySelectorAll<HTMLButtonElement>('button')).filter((b) => /^Thêm cả combo/.test(b.textContent ?? ''));
+  const comboButtons = comboAddButtons;
   // Hai cú bấm trong CÙNG một act: React chưa vẽ lại giữa chúng nên `busyId` (state) vẫn trống ở cả hai.
   const twice = (a: HTMLElement, b: HTMLElement = a) =>
     act(() => {
@@ -742,17 +745,17 @@ describe('PdpBundles (web): lệnh lô bị máy chủ từ chối vì trạng t
     const reload = new Promise<void>((r) => (release = r));
     mocks.addAll.mockRejectedValue(new ApiError('Sản phẩm đã hết hàng', status));
     const { c, invalidate } = await setup(reload);
-    click(buttonText(c, /Thêm cả combo/)!);
+    click(comboAdd(c)!);
     await flush(6);
     expect(keysOf(invalidate)).toEqual([JSON.stringify(['bundles', 'product', 'sp-anchor'])]);
     expect(mocks.addAll).toHaveBeenCalledTimes(1);
-    click(buttonText(c, /Thêm cả combo/)!);
+    click(comboAdd(c)!);
     await flush(4);
     expect(mocks.addAll).toHaveBeenCalledTimes(1);
     await act(async () => release());
     await flush(6);
     mocks.addAll.mockResolvedValue({});
-    click(buttonText(c, /Thêm cả combo/)!);
+    click(comboAdd(c)!);
     await flush(6);
     expect(mocks.addAll).toHaveBeenCalledTimes(2);
   });
@@ -760,11 +763,11 @@ describe('PdpBundles (web): lệnh lô bị máy chủ từ chối vì trạng t
   it.each([401, 500, 503])('HTTP %i (lỗi tạm): không tải lại, nhả khoá ngay', async (status) => {
     mocks.addAll.mockRejectedValue(new ApiError('Máy chủ bận', status));
     const { c, invalidate } = await setup(new Promise<void>(() => undefined));
-    click(buttonText(c, /Thêm cả combo/)!);
+    click(comboAdd(c)!);
     await flush(6);
     expect(invalidate).not.toHaveBeenCalled();
     mocks.addAll.mockResolvedValue({});
-    click(buttonText(c, /Thêm cả combo/)!);
+    click(comboAdd(c)!);
     await flush(6);
     expect(mocks.addAll).toHaveBeenCalledTimes(2);
   });

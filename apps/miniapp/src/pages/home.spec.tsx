@@ -75,7 +75,7 @@ vi.mock('../components/home/member-card', () => ({
 vi.mock('../components/home/todo-strip', () => ({ TodoStrip: () => null, useHomeTodoQueries: () => ({ loading: false, pending: false, remembered: false, todoQ: { data: undefined } }) }));
 vi.mock('../components/home/shortcut-grid', () => ({ ShortcutGrid: () => <section aria-label="Lối tắt" /> }));
 vi.mock('../components/home/community-preview', () => ({ CommunityPreview: () => <section aria-label="Cộng đồng" /> }));
-// Lưới Gợi ý thật có test riêng; ở đây chỉ cần thấy Trang chủ truyền xuống đúng thẻ chen (Chẩn đoán tổ ấm hoặc Cộng đồng).
+// Lưới Gợi ý thật có test riêng; ở đây chỉ cần thấy Trang chủ truyền xuống đúng thẻ chen (dải Khách hàng sống xanh, không đủ đánh giá ảnh thì thẻ Cộng đồng).
 vi.mock('../components/home/suggest-feed', () => ({
   SuggestFeed: ({ interleave }: { interleave?: ReactNode }) => <section aria-label="Gợi ý cho bạn">{interleave}</section>,
 }));
@@ -198,21 +198,17 @@ describe('HomePage (phương án A, 9 khối)', () => {
     expect(blockOrder()).not.toContain('community');
   });
 
-  it('Chẩn đoán tổ ấm / Cộng đồng là thẻ chen của lưới Gợi ý, luân phiên theo ngày Việt Nam: ngày chẵn Chẩn đoán (thẻ tĩnh có h2), ngày lẻ Cộng đồng', async () => {
+  it('thẻ chen của lưới Gợi ý luôn là dải Khách hàng sống xanh (không đủ đánh giá ảnh thì thẻ Cộng đồng), không đổi theo ngày chẵn lẻ; Chẩn đoán tổ ấm không chen lưới nữa', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
-      vi.setSystemTime(new Date('2026-11-18T05:00:00.000Z'));
-      const even = renderHome();
-      const suggest = await screen.findByRole('region', { name: 'Gợi ý cho bạn' });
-      expect(await within(suggest).findByRole('heading', { level: 2, name: 'Chẩn đoán tổ ấm' })).toBeInTheDocument();
-      expect(within(suggest).queryByRole('region', { name: 'Cộng đồng' })).toBeNull();
-      even.unmount();
-
-      vi.setSystemTime(new Date('2026-11-19T05:00:00.000Z'));
-      renderHome();
-      const odd = await screen.findByRole('region', { name: 'Gợi ý cho bạn' });
-      expect(await within(odd).findByRole('region', { name: 'Cộng đồng' })).toBeInTheDocument();
-      expect(within(odd).queryByRole('heading', { level: 2, name: 'Chẩn đoán tổ ấm' })).toBeNull();
+      for (const day of ['2026-11-18T05:00:00.000Z', '2026-11-19T05:00:00.000Z']) {
+        vi.setSystemTime(new Date(day));
+        const view = renderHome();
+        const suggest = await screen.findByRole('region', { name: 'Gợi ý cho bạn' });
+        expect(await within(suggest).findByRole('region', { name: 'Cộng đồng' })).toBeInTheDocument();
+        expect(within(suggest).queryByRole('heading', { level: 2, name: 'Chẩn đoán tổ ấm' })).toBeNull();
+        view.unmount();
+      }
     } finally {
       vi.useRealTimers();
     }

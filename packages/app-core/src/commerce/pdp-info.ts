@@ -13,10 +13,10 @@ export const PDP_BLOCK_ORDER = [
   'modes', // MỘT dải chọn cách mua (`pdpBuyModes`): Mua lẻ / Túi Refill / Định kỳ; chỉ chế độ đang chọn mới có một dòng chi tiết bên dưới
   'shipping', // Ưu đãi, Vận chuyển, lưu ý
   'benefits', // Điểm nổi bật (`pdpHighlights`): tối đa 3 dòng gộp Điểm cộng xanh, mô tả ngắn, chứng nhận
-  // Ba khối sau nằm chung một dải "Chi tiết sản phẩm" (`data-pdp-group="details"`), mỗi khối là một dòng gập sẵn.
-  'ingredients',
-  'origin', // "Nguồn gốc & cách dùng": xuất xứ, cách dùng/bảo quản chủ hàng viết trong mô tả, hạn dùng/số lô (`pdpOriginView`)
+  // Hai khối sau nằm trong thẻ "Chi tiết sản phẩm" (`data-pdp-group="details"`), sau phần thông số nhanh mở sẵn (`pdpQuickSpecs`, không phải
+  // khối riêng): Mô tả mở sẵn rồi dòng gập Thành phần.
   'description',
+  'ingredients',
   'story', // chỉ khi sản phẩm có câu chuyện riêng được bật
   'addons', // MỘT khối mua kèm: combo thật > FBT > khách thường mua cùng
   'reviews',

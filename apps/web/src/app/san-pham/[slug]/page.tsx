@@ -62,7 +62,8 @@ import { PdpLayout } from '@/components/layouts/pdp-layout';
 import { PdpLinkHub } from './pdp-link-hub';
 import { PdpDescription, PdpIngredients, PdpPromises, PdpRating, PdpRefillLandingLink } from './pdp-sections';
 import { PdpStory } from './pdp-story';
-import { PdpOriginGuide } from './pdp-origin-guide';
+import { PdpQuickSpecs } from './pdp-quick-specs';
+import { pdpQuickSpecs } from '@tubutree/app-core/commerce/pdp-quick-specs';
 import { PdpQa } from './pdp-qa';
 import { pdpOriginView } from '@tubutree/app-core/commerce/pdp-origin';
 import BackLink from '@/components/back-link';
@@ -194,7 +195,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const hasIngredients = (product.ingredients ?? []).length > 0;
   const hasDescription = parseRichText(product.description).length > 0;
   const descriptionLead = pdpDescriptionLead(showShortDesc ? shortDesc : null);
-  const hasDetails = hasIngredients || hasDescription || descriptionLead !== null || originView !== null;
+  const quickSpecs = pdpQuickSpecs({ product, originView, fulfillerKind: product.fulfiller?.kind, foodCutoff: publicConfig?.zoneCutoff });
+  const hasDetails = hasIngredients || hasDescription || descriptionLead !== null || quickSpecs.specs.length > 0 || quickSpecs.usage !== null;
   const hasCompare = compareRows(compare) !== null;
   // Hỏi–đáp chỉ từ chữ đang có trên trang: Thành phần, dòng Cách dùng của khối Nguồn gốc & cách dùng, thẻ gói Refill. Gian hàng chưa nhận đơn thì
   // thẻ gói Refill không vẽ, nên câu hỏi và liên kết Refill cũng không có (không nêu số tiết kiệm mà trang không hiện).
@@ -408,16 +410,16 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           below={
             // Gốc khối nằm trong khung lưới `empty:hidden`: khối tự ẩn (trả null) thì ô lưới cũng không chiếm chỗ.
             <div data-testid="pdp-below-cols" className="min-w-0 lg:grid lg:grid-flow-row-dense lg:grid-cols-2 lg:items-start lg:gap-x-8">
-              {/* Chi tiết sản phẩm: Thành phần, Nguồn gốc & cách dùng, Mô tả chi tiết là các dòng gập sẵn trong một dải (cả hàng ở lg). */}
+              {/* Chi tiết sản phẩm: một thẻ bo góc mở sẵn (cam kết theo vùng, thông số nhanh, Cách dùng, Mô tả có Xem thêm/Thu gọn), Thành phần là dòng gập cuối; cả hàng ở lg. */}
               {hasDetails && (
-                <div className="min-w-0 md:mt-8 md:[&>.tubu-pdp-details]:px-0 lg:col-span-2">
+                <div className="min-w-0 md:mt-8 md:[&>.tubu-pdp-details]:mx-0 lg:col-span-2">
                   <section data-pdp-group="details" aria-labelledby="pdp-details-title" className="tubu-pdp-details">
                     <h2 id="pdp-details-title" className="tubu-pdp-details-title">
                       {fillCopy('pdp.details')}
                     </h2>
-                    <PdpIngredients ingredients={product.ingredients} />
-                    <PdpOriginGuide view={originView} />
+                    <PdpQuickSpecs view={quickSpecs} map={originView?.map ?? null} />
                     <PdpDescription source={product.description} lead={descriptionLead} />
+                    <PdpIngredients ingredients={product.ingredients} />
                   </section>
                 </div>
               )}

@@ -106,6 +106,10 @@ export const BOOT_COPY = {
   'combo.itemsLabel': 'Gồm {n} món',
   'combo.more': '+{n}',
   'combo.soldOutSpoken': 'Combo tạm hết: {title}',
+  // Thẻ combo gọn: nhãn phần trăm dán góc ảnh, dòng phụ tóm tắt món, nút ở hàng giá (tên đọc vẫn là 'combo.addSpoken').
+  'combo.saveBadge': '-{pct}%',
+  'combo.summary': '{n} món · {names}',
+  'combo.pick': '+ Chọn',
   // Trang shop (gian hàng CTV, thương hiệu)
   'shop.tabShop': 'Shop',
   'shop.tabProducts': 'Sản phẩm',
