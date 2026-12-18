@@ -14,6 +14,9 @@ vi.mock('@/components/mini/product-card', () => ({
   ),
 }));
 
+// Nút ＋ cần router và giỏ; spec này chỉ kiểm dữ liệu trang đưa cho thẻ.
+vi.mock('@/components/home/home-quick-add', () => ({ HomeQuickAddProvider: ({ children }: { children: unknown }) => <>{children as never}</> }));
+
 import { FoodZoneView } from './food-zone-view';
 
 const doc = (el: ReactElement) => new DOMParser().parseFromString(renderToStaticMarkup(el), 'text/html');

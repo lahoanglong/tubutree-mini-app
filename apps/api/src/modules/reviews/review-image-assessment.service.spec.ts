@@ -104,7 +104,7 @@ describe('lỗi khoá ngoại và danh sách', () => {
   });
 });
 
-describe('đường đọc công khai không đổi (hành vi thật, không grep)', () => {
+describe('đường đọc công khai: cờ tắt không đọc bảng đánh giá ảnh, cờ bật chỉ đọc để ẩn ảnh, không rò trường AI (hành vi thật, không grep)', () => {
   const T = new Date('2026-12-01T00:00:00.000Z');
   const row = (id: string, over: Record<string, unknown> = {}) => ({
     id, rating: 5, comment: 'tốt', videoUrl: null, createdAt: T, ecoTags: [], imageVersions: ['k1'], source: 'APP', sourceShopName: null, variantLabel: null, externalReviewedAt: null,
@@ -116,8 +116,10 @@ describe('đường đọc công khai không đổi (hành vi thật, không gre
   async function listPublic(flagOn: boolean) {
     const { ReviewsService } = await import('./reviews.service');
     const findMany = jest.fn().mockResolvedValue([leaky('r1'), leaky('r2')]);
-    // Bảng đánh giá AI bị cấm đụng tới ở đường công khai: truy cập là ném.
-    const forbidden = new Proxy({}, { get: () => () => { throw new Error('đường công khai không được đọc review_image_assessments'); } });
+    // Cờ tắt: bảng đánh giá AI bị cấm đụng tới, truy cập là ném. Cờ bật: chỉ được hỏi danh sách ảnh cần ẩn (không trả gì ra payload).
+    const forbidden = flagOn
+      ? { findMany: jest.fn().mockResolvedValue([]) }
+      : new Proxy({}, { get: () => () => { throw new Error('cờ tắt: đường công khai không được đọc review_image_assessments'); } });
     const prisma = {
       product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1' }) },
       review: { findMany, groupBy: jest.fn().mockResolvedValue([{ rating: 5, source: 'APP', _count: { _all: 2 } }]), count: jest.fn().mockResolvedValue(2) },
@@ -128,7 +130,7 @@ describe('đường đọc công khai không đổi (hành vi thật, không gre
     return { result: await svc.listByProduct('tinh-dau'), findMany };
   }
 
-  it.each([[false], [true]])('cờ AI gợi ý = %s: kết quả công khai không có trường đánh giá AI, không đọc bảng mới, select không kéo quan hệ mới', async (flagOn) => {
+  it.each([[false], [true]])('cờ AI gợi ý = %s: kết quả công khai không có trường đánh giá AI, select không kéo quan hệ mới', async (flagOn) => {
     const { result, findMany } = await listPublic(flagOn);
     const json = JSON.stringify(result);
     expect(json).not.toMatch(/aiVerdict|aiReason|aiModel|decision|imageAssessments|assessed|NEEDS_REVIEW|claude-x|Ảnh mờ/);

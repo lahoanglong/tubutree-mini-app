@@ -480,9 +480,10 @@
         "miniOnly": [
           "navState"
         ],
-        "reason": "state điều hướng của Mini (listSource thành product_viewed.listSource, variationId suất Giờ vàng, phân loại ghim); web không có listSource hay navState ở bất kỳ đâu; `sizes` của srcset w theo cột lưới web; Mini chạy một khổ",
+        "reason": "state điều hướng của Mini (listSource thành product_viewed.listSource, variationId suất Giờ vàng, phân loại ghim); web không có listSource hay navState ở bất kỳ đâu; `sizes` của srcset w theo cột lưới web; `peekSrc` (ảnh thứ hai khi chuột rê) cần con trỏ chuột, Mini chỉ chạm; Mini chạy một khổ",
         "webOnly": [
-          "imageSizes"
+          "imageSizes",
+          "peekSrc"
         ]
       },
       "screens": [

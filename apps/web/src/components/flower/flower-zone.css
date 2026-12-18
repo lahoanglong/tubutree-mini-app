@@ -46,6 +46,7 @@
 .fz-frame::after { content: ''; position: absolute; inset: 0.5rem; border: 1px solid var(--fz-hair); pointer-events: none; }
 .fz-frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .fz-name { margin: 0.75rem 0 0.125rem; font-family: var(--fz-serif); font-size: 1rem; line-height: 1.25; }
+.fz-meta { font-size: 0.75rem; color: var(--color-text-secondary); }
 .fz-price { font-size: 0.8125rem; color: var(--fz-rose); letter-spacing: 0.02em; }
 .fz-card:focus-visible { outline: 2px solid var(--fz-botanical); outline-offset: 4px; }
 .fz-card:hover .fz-name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }

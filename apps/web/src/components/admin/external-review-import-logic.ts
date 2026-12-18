@@ -5,9 +5,68 @@ export const IMPORT_MAX_ITEMS = 500;
 
 export type ParsedImport = { ok: true; items: ExternalReviewImportItem[] } | { ok: false; error: string };
 
-/** Chữ admin dán vào: mảng JSON, hoặc `{ "items": [...] }`. Kiểm hình dạng ở máy chủ, ở đây chỉ chặn lỗi hiển nhiên. */
+/** Bình luận tối thiểu để tính là đánh giá "có tâm" (ô tích mặc định bật ở màn nhập). */
+export const QUALITY_MIN_COMMENT = 40;
+
+/** Cột CSV từ file xuất của Seller Centre (đổi tên cột về các tên này trước khi dán); `images` ngăn bằng dấu | hoặc xuống dòng. */
+const CSV_TEXT_COLUMNS = ['productSlug', 'sku', 'source', 'sourceShopName', 'externalReviewId', 'externalAuthorName', 'comment', 'variantLabel', 'externalOrderSn', 'externalReviewedAt'] as const;
+
+/** CSV chuẩn RFC 4180: ô trong ngoặc kép có thể chứa dấu phẩy, xuống dòng và "" (một dấu ngoặc kép). Dòng trống bị bỏ. */
+export function parseCsvRows(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+  const src = text.replace(/^\uFEFF/, '');
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i]!;
+    if (quoted) {
+      if (ch === '"') {
+        if (src[i + 1] === '"') {
+          cell += '"';
+          i++;
+        } else quoted = false;
+      } else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') {
+      row.push(cell);
+      cell = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && src[i + 1] === '\n') i++;
+      row.push(cell);
+      cell = '';
+      if (row.some((c) => c.trim() !== '')) rows.push(row);
+      row = [];
+    } else cell += ch;
+  }
+  row.push(cell);
+  if (row.some((c) => c.trim() !== '')) rows.push(row);
+  return rows;
+}
+
+function csvToItems(text: string): ParsedImport {
+  const [head, ...body] = parseCsvRows(text);
+  if (!head || body.length === 0) return { ok: false, error: 'CSV cần dòng tiêu đề và ít nhất 1 dòng đánh giá.' };
+  const cols = head.map((h) => h.trim());
+  for (const need of ['source', 'sourceShopName', 'externalReviewId', 'rating']) {
+    if (!cols.includes(need)) return { ok: false, error: `CSV thiếu cột "${need}". Cột cần có: source, sourceShopName, externalReviewId, rating, comment, và productSlug hoặc sku.` };
+  }
+  const items = body.map((cells) => {
+    const get = (name: string) => (cells[cols.indexOf(name)] ?? '').trim();
+    const item: Record<string, unknown> = { rating: Number(get('rating')), externalAuthorName: get('externalAuthorName'), comment: get('comment') };
+    for (const k of CSV_TEXT_COLUMNS) if (k !== 'comment' && k !== 'externalAuthorName' && get(k)) item[k] = get(k);
+    const images = get('images').split(/[|\s]+/).filter(Boolean);
+    if (images.length > 0) item.images = images;
+    return item as unknown as ExternalReviewImportItem;
+  });
+  if (items.length > IMPORT_MAX_ITEMS) return { ok: false, error: `Mỗi lần nhập tối đa ${IMPORT_MAX_ITEMS} đánh giá. Tách thành nhiều lần.` };
+  return { ok: true, items };
+}
+
+/** Chữ admin dán vào: CSV (dòng tiêu đề, không bắt đầu bằng [ hay {), mảng JSON, hoặc `{ "items": [...] }`. Kiểm hình dạng ở máy chủ, ở đây chỉ chặn lỗi hiển nhiên. */
 export function parseImportItems(text: string): ParsedImport {
-  if (!text.trim()) return { ok: false, error: 'Dán danh sách đánh giá (JSON) trước khi nhập.' };
+  if (!text.trim()) return { ok: false, error: 'Dán danh sách đánh giá (JSON hoặc CSV) trước khi nhập.' };
+  if (!/^[\s\uFEFF]*[[{]/.test(text)) return csvToItems(text);
   let data: unknown;
   try {
     data = JSON.parse(text);

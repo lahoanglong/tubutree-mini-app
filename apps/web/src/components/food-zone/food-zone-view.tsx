@@ -7,6 +7,7 @@ import { isChodeliProduct } from '@tubutree/app-core/food-zone';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { PRIORITY_CARDS, ProductCard } from '@/components/mini/product-card';
+import { HomeQuickAddProvider } from '@/components/home/home-quick-add';
 import { ZoneSearch } from '@/components/zone/zone-search';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import type { StorefrontItem } from '@/lib/api';
@@ -48,6 +49,7 @@ export function FoodZoneView({ zone, products, now, filterBar, emptyText }: { zo
         {products.length === 0 ? (
           <p className="py-10 text-center text-sm text-[var(--fm-leaf)]">{emptyText ?? fillWebCopy('foodZone.empty')}</p>
         ) : (
+          <HomeQuickAddProvider>
           <ul data-zone-market="" role="list" className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-4">
             {products.map((p, i) => (
               <li key={p.id} className="min-w-0">
@@ -55,6 +57,7 @@ export function FoodZoneView({ zone, products, now, filterBar, emptyText }: { zo
               </li>
             ))}
           </ul>
+          </HomeQuickAddProvider>
         )}
       </div>
     </div>

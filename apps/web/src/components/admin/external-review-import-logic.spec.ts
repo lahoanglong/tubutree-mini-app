@@ -65,3 +65,36 @@ describe('generateSkippedReviewsCsv', () => {
     expect(line.startsWith('1,e1,giat-cam')).toBe(true);
   });
 });
+
+describe('parseImportItems: CSV từ Seller Centre', () => {
+  const head = 'productSlug,source,sourceShopName,externalReviewId,externalAuthorName,rating,comment,images,variantLabel';
+
+  it('đọc ô có dấu phẩy, xuống dòng và "" trong ngoặc kép, tách ảnh bằng |', () => {
+    const csv = `${head}\r\ngiat-cam,SHOPEE,Tubu Official,r1,a***b,5,"Thơm, dịu\nvà ""rất"" đã",https://x/1.jpg|https://x/2.jpg,Lavender\n`;
+    const r = parseImportItems(csv);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.items).toEqual([
+      {
+        productSlug: 'giat-cam',
+        source: 'SHOPEE',
+        sourceShopName: 'Tubu Official',
+        externalReviewId: 'r1',
+        externalAuthorName: 'a***b',
+        rating: 5,
+        comment: 'Thơm, dịu\nvà "rất" đã',
+        images: ['https://x/1.jpg', 'https://x/2.jpg'],
+        variantLabel: 'Lavender',
+      },
+    ]);
+  });
+
+  it('thiếu cột bắt buộc thì báo tên cột; chỉ có tiêu đề thì báo thiếu dòng', () => {
+    expect(parseImportItems('productSlug,rating\nx,5')).toEqual({ ok: false, error: expect.stringContaining('"source"') });
+    expect(parseImportItems(head)).toEqual({ ok: false, error: expect.stringContaining('ít nhất 1 dòng') });
+  });
+
+  it('JSON vẫn đi đường cũ', () => {
+    expect(parseImportItems('[{"rating":5}]').ok).toBe(true);
+  });
+});

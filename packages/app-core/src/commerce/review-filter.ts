@@ -94,14 +94,17 @@ export function filterReviews<T extends ReviewLike>(items: readonly T[], key: Re
   });
 }
 
+const SOURCE_PLATFORM: Readonly<Record<string, string>> = { SHOPEE: 'Shopee Mall', LAZADA: 'Lazada Mall', TIKTOK: 'TikTok Shop', TIKI: 'Tiki' };
+
 /**
  * Huy hiệu nguồn sàn TMĐT cho đánh giá nhập từ sàn (null với đánh giá viết trong app).
- * Hiển thị tên gian hàng chính hãng nếu có ("Đã mua trên sàn · Tubu Tree Official"), ngược lại "Đã mua trên sàn TMĐT".
+ * Nói rõ đây là đánh giá nhập từ gian hàng chính hãng trên sàn, không phải khách viết trong app: "Đánh giá từ Shopee Mall chính hãng · Tubu Tree Official" (thiếu tên gian hàng thì bỏ phần sau dấu chấm).
  */
 export function reviewSourceBadge(r: { source?: string; sourceShopName?: string | null }): string | null {
   if (!r.source || r.source === 'APP') return null;
   const shop = r.sourceShopName?.trim();
-  return shop ? fillCopy('review.sourceShop', { shop }) : fillCopy('review.sourceGeneric');
+  const platform = SOURCE_PLATFORM[r.source] ?? 'sàn TMĐT';
+  return shop ? fillCopy('review.sourceShop', { platform, shop }) : fillCopy('review.sourceGeneric', { platform });
 }
 
 /**

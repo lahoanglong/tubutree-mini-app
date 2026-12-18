@@ -2089,6 +2089,7 @@ export interface ExternalReviewImportItem {
   comment: string;
   images?: string[];
   variantLabel?: string;
+  externalOrderSn?: string;
   confirmProductMatch?: boolean;
   externalReviewedAt?: string;
 }
@@ -2106,8 +2107,8 @@ export interface ExternalReviewImportResult {
   verifiedBuyers?: number;
 }
 /** Nhập đánh giá từ sàn (chỉ ADMIN). Nhập lại cùng mã là cập nhật. Dòng bị chặn trả kèm lý do trong `skipped`. */
-export const importExternalReviews = (items: ExternalReviewImportItem[]) =>
-  apiFetch<ExternalReviewImportResult>('/admin/reviews/import-external', { method: 'POST', body: { items } });
+export const importExternalReviews = (items: ExternalReviewImportItem[], minCommentLength?: number) =>
+  apiFetch<ExternalReviewImportResult>('/admin/reviews/import-external', { method: 'POST', body: minCommentLength ? { items, minCommentLength } : { items } });
 /** Route của module reviews (không nằm dưới /admin): BE tự tính lại điểm sao của sản phẩm sau khi ẩn/hiện. */
 /** Tạo/sửa câu trả lời của shop dưới đánh giá (W208, cờ reviews.shop_reply_enabled; tắt thì 404). Chỉ ADMIN. */
 export const putShopReply = (id: string, text: string) =>
@@ -2523,6 +2524,20 @@ export interface OpsHealth {
   problems: { key: string; message: string }[];
 }
 export const getOpsHealth = () => apiFetch<OpsHealth>('/admin/ops/health');
+
+/** Một dòng ở màn "Đơn ERP bị từ chối" (ChodeliPartnerOrderAdminController). Chỉ mã đơn và mã lỗi ngắn, không SĐT hay địa chỉ. */
+export interface PartnerB2cFailedOrder {
+  externalRef: string;
+  kind: 'tao' | 'huy' | 'chua_ro';
+  reason: string;
+  attempts: number;
+  failedAt: string | null;
+}
+export const getPartnerB2cFailedOrders = () => apiFetch<{ orders: PartnerB2cFailedOrder[] }>('/admin/partner-b2c/failed-orders');
+export const retryPartnerB2cOrder = (code: string) =>
+  apiFetch<{ ok: true }>(`/admin/partner-b2c/failed-orders/${encodeURIComponent(code)}/retry`, { method: 'POST', body: {} });
+export const ackPartnerB2cOrder = (code: string) =>
+  apiFetch<{ ok: true }>(`/admin/partner-b2c/failed-orders/${encodeURIComponent(code)}/ack`, { method: 'POST', body: {} });
 
 /** Một dòng outbox tin đơn gửi MSS (MssOrderEventRow ở apps/api/src/modules/integrations/mss/mss-order-events.admin.ts). SĐT đã che. */
 export interface MssOrderEventRow {

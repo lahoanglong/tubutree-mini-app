@@ -785,6 +785,8 @@ const ZERO_ORDER_COUNTS = { pending_payment: 0, processing: 0, shipping: 0, deli
  */
 function shellDefaults(api: MockApi): void {
   loyaltyDefaults(api);
+  // Thẻ "Đơn ERP bị từ chối" ở Sức khoẻ hệ thống (chỉ ADMIN): mặc định không có đơn nào.
+  api.fallback('GET', '/admin/partner-b2c/failed-orders', { orders: [] });
   api.fallback('GET', '/cart', {
     items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 200000, itemCount: 0,
   });

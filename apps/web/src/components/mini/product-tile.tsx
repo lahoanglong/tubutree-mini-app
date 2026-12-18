@@ -12,6 +12,7 @@ import { Badge, type BadgeTone } from './badge';
 import { Button } from './button';
 import { PriceTag } from './price-tag';
 import { ProductImage } from './product-image';
+import { CardPeek } from './product-card-peek';
 import { STRETCHED_LINK_CLASS } from './stretched-link';
 import { Text } from './text';
 
@@ -41,6 +42,8 @@ export interface ProductTileProps {
   wishlist?: ReactNode;
   /** Nút nổi trên ảnh (giỏ nhanh): góc phải dưới vùng ảnh, trên lớp phủ của liên kết tên; caller chỉ đưa nút. */
   imageOverlay?: ReactNode;
+  /** Ảnh thứ hai chỉ tải khi chuột rê vào thẻ (máy có chuột); thiếu thì thẻ như cũ. */
+  peekSrc?: string;
   /** Phần cuối thẻ (thanh % đã bán, nút nhắc). Nơi gọi truyền `footerHeight` để thân thẻ giữ chiều cao cố định. */
   footer?: ReactNode;
   footerHeight?: number;
@@ -105,6 +108,7 @@ export function ProductTile({
   imageSizes,
   wishlist,
   imageOverlay,
+  peekSrc,
   footer,
   footerHeight,
   dimMedia,
@@ -193,6 +197,7 @@ export function ProductTile({
           size={isLine ? undefined : 400}
           priority={priority}
         />
+        {peekSrc && !isLine && <CardPeek src={peekSrc} />}
         {/* Lớp chữ trên ảnh chỉ dựng khi có gì để vẽ: thẻ thường không mang thêm một nút rỗng (Trang chủ điện thoại giữ dưới 1.200 nút DOM). */}
         {hasOverlay && (
           <div aria-hidden>

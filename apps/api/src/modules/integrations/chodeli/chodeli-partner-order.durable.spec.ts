@@ -344,7 +344,7 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (hợp đồng v1.2)', ()
     const info = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     const live = world();
     live.erp.tombstones.add('TB1');
-    live.push.rows.set('TB1', { orderCode: 'TB1', pushState: 'UNKNOWN', pushAttempts: 0, pushInFlightUntil: null, pushConfirmedAt: null, cancelRequestedAt: null, cancelConfirmedAt: null, cancelResult: null, updatedAt: new Date(), createdAt: new Date() });
+    live.push.rows.set('TB1', { orderCode: 'TB1', pushState: 'UNKNOWN', pushAttempts: 0, pushInFlightUntil: null, pushConfirmedAt: null, cancelRequestedAt: null, cancelConfirmedAt: null, cancelResult: null, updatedAt: new Date(), createdAt: new Date(), ackedAt: null });
     const claim = live.push.updateMany.getMockImplementation()!;
     live.push.updateMany.mockImplementationOnce(async (a: Parameters<typeof claim>[0]) => {
       const r = await claim(a);
@@ -413,5 +413,26 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (hợp đồng v1.2)', ()
     await w.sweeper.sweep(NOW);
     expect(w.push.rows.get('TB1')).toMatchObject({ cancelResult: 'rejected' });
     expect(w.alerts.alert).not.toHaveBeenCalledWith('TB1', 'stuck', expect.stringContaining('xếp lại'));
+  });
+
+  it('đơn UNKNOWN đã "kiểm tay" (ackedAt) thì bộ quét không nhặt, không báo', async () => {
+    const old = new Date(NOW.getTime() - 40 * 60_000);
+    const w = world({ rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', updatedAt: old, ackedAt: old }] });
+    await w.sweeper.sweep(NOW);
+    expect(w.alerts.alert).not.toHaveBeenCalled();
+  });
+
+  it('bộ quét không chạy chồng: lượt thứ hai khi lượt đầu còn dở thoát ngay, không báo hai lần', async () => {
+    const old = new Date(NOW.getTime() - 40 * 60_000);
+    const w = world({ rows: [{ orderCode: 'TB1', pushState: 'UNKNOWN', updatedAt: old }] });
+    let release!: () => void;
+    w.prisma.variation.findMany.mockImplementationOnce((() => new Promise((resolve) => { release = () => resolve([{ id: 'v1' }]); })) as never);
+    const first = w.sweeper.sweep(NOW);
+    expect(await w.sweeper.sweep(NOW)).toBe(0);
+    release();
+    await first;
+    expect(w.alerts.alert).toHaveBeenCalledTimes(1);
+    await w.sweeper.sweep(new Date(NOW.getTime() + 31 * 60_000));
+    expect(w.prisma.variation.findMany).toHaveBeenCalledTimes(2);
   });
 });

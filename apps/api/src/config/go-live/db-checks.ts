@@ -140,6 +140,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261217200000_partner_order_pushes',
   // Một câu CREATE INDEX CONCURRENTLY IF NOT EXISTS trên orders(guestPhone) cho cầu MSS đọc đơn; không khoá ghi, image cũ không dùng chỉ mục.
   '20261217203000_orders_guest_phone_index',
+  // Thêm cột ackedAt (nullable) vào partner_order_pushes cho nút "đã kiểm tay"; image cũ không đọc/ghi bảng này.
+  '20261218000000_partner_order_pushes_acked_at',
 ];
 
 /**

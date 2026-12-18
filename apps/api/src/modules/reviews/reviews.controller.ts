@@ -190,7 +190,7 @@ export class ReviewsController {
   @Roles('ADMIN')
   @Post('admin/reviews/import-external')
   importExternal(@Body() dto: ImportExternalReviewsDto) {
-    return this.reviews.importExternal(dto.items);
+    return this.reviews.importExternal(dto.items, new Date(), dto.minCommentLength);
   }
 
   /** Dải "Khách hàng sống xanh cùng TubuTree" ở Trang chủ: đánh giá ảnh đã duyệt. Cờ tắt thì `enabled: false`. */

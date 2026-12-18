@@ -907,11 +907,11 @@ export const SHOP_COPY: Record<string, string> = {
   // Thẻ thành viên số (sheet mã QR): mã thành viên không đổi theo thời gian nên ảnh chụp màn hình quét được khi máy mất mạng ở quầy.
   'loyalty.cardOfflineHint': 'Mất mạng ở quầy? Chụp sẵn thẻ này, mã không đổi nên vẫn quét được.',
   // Đánh giá có nguồn sàn TMĐT & dải ảnh từ khách đã mua (W85).
-  'review.galleryTitle': 'Ảnh từ khách đã mua',
+  'review.galleryTitle': 'Ảnh thực tế từ khách mua',
   'review.galleryOpenAria': 'Xem ảnh đánh giá của {author}',
   'review.filterMarketplace': 'Từ sàn TMĐT',
-  'review.sourceShop': 'Đã mua trên sàn · {shop}',
-  'review.sourceGeneric': 'Đã mua trên sàn TMĐT',
+  'review.sourceShop': 'Đánh giá từ {platform} chính hãng · {shop}',
+  'review.sourceGeneric': 'Đánh giá từ {platform} chính hãng',
   'review.variantLabel': 'Phân loại: {variant}',
   // Mua nhiều giảm sâu: bậc giảm theo số lượng ở PDP, giỏ và thanh toán (W85).
   'qtyTier.title': 'Mua nhiều giảm sâu',

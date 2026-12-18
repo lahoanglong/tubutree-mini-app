@@ -128,4 +128,6 @@ export class ImportExternalReviewsDto {
   @ValidateNested({ each: true })
   @Type(() => ImportExternalReviewItemDto)
   items!: ImportExternalReviewItemDto[];
+  /** Bỏ dòng có bình luận ngắn hơn số ký tự này ("có tâm"); thiếu hoặc 0 = nhận mọi dòng như trước. */
+  @IsOptional() @IsInt() @Min(0) @Max(2000) minCommentLength?: number;
 }

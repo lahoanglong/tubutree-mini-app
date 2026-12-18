@@ -293,8 +293,8 @@ describe('phân trang: trang đầu + các trang tải thêm', () => {
     );
     expect(filtered.map((x) => x.id)).toEqual(['b', 'c']);
     expect(reviewSourceBadge({ source: 'APP', sourceShopName: null })).toBeNull();
-    expect(reviewSourceBadge({ source: 'SHOPEE', sourceShopName: 'Tubu Tree Official' })).toBe('Đã mua trên sàn · Tubu Tree Official');
-    expect(reviewSourceBadge({ source: 'TIKTOK', sourceShopName: null })).toBe('Đã mua trên sàn TMĐT');
+    expect(reviewSourceBadge({ source: 'SHOPEE', sourceShopName: 'Tubu Tree Official' })).toBe('Đánh giá từ Shopee Mall chính hãng · Tubu Tree Official');
+    expect(reviewSourceBadge({ source: 'TIKTOK', sourceShopName: null })).toBe('Đánh giá từ TikTok Shop chính hãng');
   });
 });
 
