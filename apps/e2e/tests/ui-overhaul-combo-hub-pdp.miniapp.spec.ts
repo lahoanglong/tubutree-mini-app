@@ -81,14 +81,18 @@ test.describe('Combo, Vườn Xanh, Chi tiết sản phẩm (Mini 375px)', () =>
     await shot(rail, 'combo-rail');
   });
 
-  test('Vườn Xanh: 7 chấm (2 xong, hôm nay ngày 3), quà Ngày 7, Chẩn đoán tổ ấm một lần, 5 trò chơi, lối vào chạm >= 44px', async ({ page }) => {
+  test('Vườn Xanh: 7 chấm (2 xong, hôm nay ngày 3), quà Ngày 7, Chẩn đoán tổ ấm một lần, 5 trò chơi, lối vào chạm >= 44px', async ({ page, api }) => {
+    api.get('/me/daily-check-in', {
+      checkedInToday: false, streakDays: 2, currentCycleDay: 3, todayPoints: 3, day7WheelSpins: 1,
+      rewards: [1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, points: day === 7 ? 200 : day, claimed: day < 3, isToday: day === 3 })),
+    });
     await page.goto('/');
     const hub = page.getByTestId('green-play-hub');
     await hub.scrollIntoViewIfNeeded({ timeout: 20_000 });
     await expect(hub.locator('.tubu-gph-dot')).toHaveCount(7);
     await expect(hub.locator('.tubu-gph-dot[data-state="done"]')).toHaveCount(2);
     await expect(hub.locator('.tubu-gph-dot[data-state="today"]')).toHaveCount(1);
-    await expect(hub.getByTestId('green-play-day7')).toContainText('Ngày 7: +200 Điểm Xanh');
+    await expect(hub.getByTestId('green-play-day7')).toContainText('Ngày 7: +200 Điểm Xanh + 1 lượt quay');
     await expect(hub.getByTestId('home-quiz-card')).toBeVisible();
     await expect(page.getByTestId('home-quiz-card')).toHaveCount(1);
     const games = hub.locator('[data-game-link]');
@@ -117,7 +121,7 @@ test.describe('Combo, Vườn Xanh, Chi tiết sản phẩm (Mini 375px)', () =>
     await expect(card.getByTestId('pdp-promise')).toContainText('Sống xanh');
     const specs = card.getByTestId('pdp-specs').locator('li');
     await expect(card.getByTestId('pdp-spec-pack')).toContainText('Chai 500ml · Túi Refill 1L');
-    const tops = await specs.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    const tops = await specs.evaluateAll((els) => els.filter((e) => !e.hasAttribute('data-wide')).map((e) => Math.round(e.getBoundingClientRect().top)));
     expect(tops.length).toBeGreaterThanOrEqual(2);
     expect(tops[0]).toBe(tops[1]);
     for (const k of ['highlights', 'ingredients', 'usage', 'storage', 'faq']) await expect(card.getByTestId(`pdp-desc-${k}`)).toBeAttached();

@@ -4,6 +4,7 @@ import { assertSeededOnCi } from './support/a11y-db';
 import { contrastIssues } from './support/axe';
 import { blockedControls, scrollToEnd } from './support/deadtap';
 import { blockedInDialog } from './support/deadtap-dialog';
+import { footerCart } from './support/cart-footer-mocks';
 import { solidPng } from './support/noise-png';
 import { seedTourPublicData } from './support/tour-db';
 import { tourEntries } from './support/tour';
@@ -149,6 +150,8 @@ for (const width of [320, 375] as const) {
 
     test('sheet mã giảm giá của Giỏ: mọi nút trong sheet chạm được, chữ đủ tương phản', async ({ page, api }) => {
       await prepare(page, api, ['/cart']);
+      // Giỏ đã có mã thì chạm hàng mã mở sheet; chưa có mã mà ví có mã dùng được thì chạm hàng là áp luôn mã tốt nhất.
+      api.get('/cart', footerCart({ lines: 2, reached: false, coupon: { code: 'DACO', discount: 5_000 } }));
       await page.goto(entryOf('/cart').web);
       const row = page.locator('[data-testid="coupon-row"]:visible').first();
       await expect(row).toBeVisible({ timeout: 15_000 });
