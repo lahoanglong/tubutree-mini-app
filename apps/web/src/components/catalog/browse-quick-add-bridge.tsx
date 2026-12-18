@@ -4,6 +4,9 @@ import { useContext, useEffect } from 'react';
 import { HomeQuickAddProvider } from '@/components/home/home-quick-add';
 import { ProductCardQuickAddContext, type ProductCardQuickAdd } from '@/components/mini/product-card-quick-add';
 
+/** Tiền tố khoá của lưới Danh mục (`browseQuery`: `['products', 'browse', urlKey]`): tồn cũ bị từ chối thì làm mới mọi trang lọc trong cache. */
+const BROWSE_STALE_KEY = ['products', 'browse'] as const;
+
 function Relay({ onChange }: { onChange: (api: ProductCardQuickAdd) => void }) {
   const api = useContext(ProductCardQuickAddContext);
   useEffect(() => {
@@ -14,11 +17,11 @@ function Relay({ onChange }: { onChange: (api: ProductCardQuickAdd) => void }) {
 
 /**
  * Phần nạp trễ của nút ＋ ở lưới Danh mục: dùng nguyên `HomeQuickAddProvider` (cùng luật với Trang chủ) nhưng không bọc lưới, chỉ chuyển `add`/`busyId`
- * ra ngoài qua `onChange`. Tách tệp riêng để `home-quick-add` giữ nguyên: sửa mô-đun đó từng làm webpack chia lại chunk và Trang chủ vượt ngân sách JS.
+ * ra ngoài qua `onChange`. Tách tệp riêng để chunk Trang chủ không gánh thêm mô-đun: lần 18/12 thêm cầu nối vào `home-quick-add` làm Trang chủ vượt ngân sách JS.
  */
 export default function BrowseQuickAddBridge({ onChange }: { onChange: (api: ProductCardQuickAdd) => void }) {
   return (
-    <HomeQuickAddProvider>
+    <HomeQuickAddProvider staleKey={BROWSE_STALE_KEY}>
       <Relay onChange={onChange} />
     </HomeQuickAddProvider>
   );

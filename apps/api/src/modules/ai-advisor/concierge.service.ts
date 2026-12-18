@@ -97,16 +97,17 @@ export class ConciergeService {
 
   /**
    * Mốc miễn phí giao của từng kiện, theo đúng luật phí ở checkout (`shipmentTerms`): kiện gian hàng đối tác miễn phí khi tiền hàng đạt `freeShipFrom`
-   * của gian hàng (trống = không miễn phí); kiện kho Tubu theo mốc chung `shipping.free_threshold`. Không tính ưu đãi riêng theo hạng hay đơn đầu.
+   * của gian hàng (trống = không miễn phí), gian hàng đặt phí giao 0 thì luôn miễn phí (mốc 0); kiện kho Tubu theo mốc chung `shipping.free_threshold`.
+   * Không tính ưu đãi riêng theo hạng hay đơn đầu.
    */
   private async freeshipByParcel(rows: readonly PickCandidate[]): Promise<Map<string, number | null>> {
     const out = new Map<string, number | null>();
     const merchantIds = [...new Set(rows.flatMap((r) => (r.parcel?.startsWith(MERCHANT_PARCEL) ? [r.parcel.slice(MERCHANT_PARCEL.length)] : [])))];
     const [stores, tubuFrom] = await Promise.all([
-      merchantIds.length > 0 ? this.prisma.storefront.findMany({ where: { id: { in: merchantIds } }, select: { id: true, freeShipFrom: true } }) : [],
+      merchantIds.length > 0 ? this.prisma.storefront.findMany({ where: { id: { in: merchantIds } }, select: { id: true, freeShipFrom: true, shippingFee: true } }) : [],
       rows.some((r) => r.parcel === TUBU_PARCEL) ? freeShipThreshold(this.config, null) : null,
     ]);
-    for (const s of stores) out.set(`${MERCHANT_PARCEL}${s.id}`, s.freeShipFrom ?? null);
+    for (const s of stores) out.set(`${MERCHANT_PARCEL}${s.id}`, s.shippingFee === 0 ? 0 : (s.freeShipFrom ?? null));
     out.set(TUBU_PARCEL, tubuFrom);
     return out;
   }

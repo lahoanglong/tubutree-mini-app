@@ -41,6 +41,7 @@ export async function fullyHiddenPhotoReviews(
   const rows = await prisma.reviewImageAssessment.findMany({
     where: { review: { productId, isVisible: true }, OR: HIDDEN_WHERE },
     select: { reviewId: true, imageKey: true },
+    orderBy: [{ reviewId: 'asc' }, { imageKey: 'asc' }],
     take: FULLY_HIDDEN_SCAN,
   });
   if (rows.length === 0) return [];

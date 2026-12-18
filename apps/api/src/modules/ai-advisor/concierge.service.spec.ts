@@ -14,7 +14,7 @@ const product = (id: string, name: string, price: number, stockVars = [{ id: `v-
   variations: stockVars,
 });
 
-function make(opts: { rows?: unknown[]; cfg?: Record<string, unknown>; llm?: Partial<LlmClient> | null; stores?: { id: string; freeShipFrom: number | null }[] }) {
+function make(opts: { rows?: unknown[]; cfg?: Record<string, unknown>; llm?: Partial<LlmClient> | null; stores?: { id: string; freeShipFrom: number | null; shippingFee?: number | null }[] }) {
   const findMany = jest.fn().mockResolvedValue(opts.rows ?? []);
   const storeFind = jest.fn().mockResolvedValue(opts.stores ?? []);
   const cfg: Record<string, unknown> = { 'zones.ai_concierge_enabled': true, 'zones.enabled': true, 'zones.flower_enabled': true, 'zones.food_enabled': true, 'catalog.zone_storefronts': { flower: 'sf-f', food: 'sf-d' }, ...opts.cfg };
@@ -81,10 +81,16 @@ describe('ConciergeService.mealKit', () => {
     const rows = [shopItem('p', 'Thịt ba chỉ heo', 90_000), shopItem('v1', 'Rau muống', 30_000), shopItem('v2', 'Cà chua', 40_000)];
     const withFrom = make({ rows, stores: [{ id: 'sf-d', freeShipFrom: 300_000 }] });
     const a = await withFrom.svc.mealKit(200_000);
-    expect(withFrom.storeFind).toHaveBeenCalledWith({ where: { id: { in: ['sf-d'] } }, select: { id: true, freeShipFrom: true } });
+    expect(withFrom.storeFind).toHaveBeenCalledWith({ where: { id: { in: ['sf-d'] } }, select: { id: true, freeShipFrom: true, shippingFee: true } });
     expect(a.baskets[0]).toMatchObject({ freeshipFrom: 300_000, freeship: false, freeshipGap: 300_000 - a.baskets[0]!.total });
     const noFrom = await make({ rows, stores: [{ id: 'sf-d', freeShipFrom: null }] }).svc.mealKit(200_000);
     expect(noFrom.baskets[0]).toMatchObject({ freeshipFrom: null, freeship: false, freeshipGap: 0 });
+  });
+
+  it('gian hàng đặt phí giao 0 → giỏ luôn miễn phí giao, không báo "còn thiếu" theo freeShipFrom', async () => {
+    const rows = [shopItem('p', 'Thịt ba chỉ heo', 90_000), shopItem('v1', 'Rau muống', 30_000), shopItem('v2', 'Cà chua', 40_000)];
+    const r = await make({ rows, stores: [{ id: 'sf-d', freeShipFrom: 300_000, shippingFee: 0 }] }).svc.mealKit(200_000);
+    expect(r.baskets[0]).toMatchObject({ freeshipFrom: 0, freeship: true, freeshipGap: 0 });
   });
 
   it('khu thực phẩm tắt → 404', async () => {

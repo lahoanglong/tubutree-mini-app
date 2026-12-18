@@ -91,6 +91,17 @@ describe('BrowseQuickAdd: nút ＋ của lưới Danh mục, đường giỏ nha
     expect(mounts).toBe(1);
   });
 
+  it('trong lúc tải: thẻ vừa chạm báo bận, chạm thêm thẻ khác bị bỏ qua, chỉ cú đầu được phát lại', async () => {
+    await act(async () => {
+      const [a, b] = [...host.querySelectorAll('button')];
+      a!.click();
+      expect(a!.getAttribute('data-busy')).toBe('false');
+      b!.click();
+    });
+    await flush();
+    expect(realAdd.mock.calls.map((c) => (c[0] as ProductCard).id)).toEqual(['a']);
+  });
+
   it('nút của món đang thêm báo bận theo đường giỏ nhanh thật', async () => {
     busyId = 'a';
     await tap('a');
