@@ -98,6 +98,8 @@ const PUBLIC_ROUTES = [
   'GET /waste/rules',
   'GET /waste/warehouses',
   'POST /affiliate/click',
+  'POST /ai-advisor/flower-pick',
+  'POST /ai-advisor/meal-kit',
   'POST /auth/email-otp/request',
   'POST /auth/email-otp/verify',
   'POST /auth/google/callback',

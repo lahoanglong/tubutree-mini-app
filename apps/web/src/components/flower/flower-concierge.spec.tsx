@@ -51,6 +51,19 @@ describe('FlowerConcierge', () => {
     expect(container.querySelector('[role="alert"] a')?.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fhoa-tuoi');
   });
 
+  it('gập sẵn: chỉ dòng tiêu đề; lời mời đăng nhập của "Viết lời chúc" nằm ngay dưới nút đó, không ở cuối khối', async () => {
+    post.mockRejectedValue(new ApiError('x', 401));
+    const { container } = render(<FlowerConcierge />);
+    const fold = container.querySelector('details[data-testid="flower-concierge"]') as HTMLDetailsElement;
+    expect(fold.open).toBe(false);
+    expect(fold.querySelector('summary')?.textContent).toBe('Trợ lý chọn hoa');
+    const cardBtn = byText(container, 'Viết lời chúc');
+    await act(async () => { click(cardBtn); });
+    await flush();
+    expect(cardBtn.nextElementSibling?.getAttribute('role')).toBe('alert');
+    expect(cardBtn.nextElementSibling?.querySelector('a')?.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fhoa-tuoi');
+  });
+
   it('lỗi khác → câu báo chung, không lộ chi tiết', async () => {
     post.mockRejectedValue(new Error('boom'));
     const { container } = render(<FlowerConcierge />);

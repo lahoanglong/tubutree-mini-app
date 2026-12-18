@@ -13,9 +13,24 @@ import { formatVnd } from '@/lib/format-vnd';
 import { loginHref } from '@/lib/return-to';
 import { PAGE_WIDE } from '@/lib/page-frame';
 
+type ErrorKind = 'signIn' | 'error' | 'add';
+
+/** Lỗi đặt ngay dưới nút vừa bấm (gợi ý hoặc "Thêm cả bộ" của đúng giỏ), để trên điện thoại khách thấy ngay. */
+function MealKitError({ kind }: { kind: ErrorKind }) {
+  if (kind === 'signIn') {
+    return (
+      <p role="alert" className="mt-2 text-sm">
+        {fillWebCopy('concierge.signIn')} <Link href={loginHref('/thuc-pham')} className="underline">Đăng nhập</Link>
+      </p>
+    );
+  }
+  return <p role="alert" className="mt-2 text-sm">{fillWebCopy(kind === 'add' ? 'concierge.mealAddFail' : 'concierge.error')}</p>;
+}
+
 /**
- * Gợi ý bữa cơm gia đình 1 chạm trên /thuc-pham: chọn ngân sách 150k-250k, máy chủ ghép 1 đạm + rau củ còn hàng sao cho tổng ≤ ngân sách và
- * ưu tiên đạt miễn phí giao (199k). "Thêm cả bộ" đi qua `POST /cart/items/batch`: một món hết hàng thì không món nào vào giỏ.
+ * Gợi ý bữa cơm gia đình 1 chạm trên /thuc-pham, gập sẵn thành một dòng: chọn ngân sách 150k-250k, máy chủ ghép 1 đạm + rau củ còn hàng của cùng một
+ * kiện giao sao cho tổng ≤ ngân sách, ưu tiên đạt mốc miễn phí giao của chính kiện đó (gian hàng không đặt mốc thì không nói gì về miễn phí giao).
+ * Khách chưa đăng nhập xem được gợi ý; "Thêm cả bộ" đi qua `POST /cart/items/batch` (cần đăng nhập): một món hết hàng thì không món nào vào giỏ.
  */
 export function MealKitConcierge() {
   // Đọc ngữ cảnh trực tiếp thay vì useQueryClient: trang này dựng ở máy chủ và spec trang không có provider; thiếu provider thì chỉ bỏ bước cập nhật giỏ trong cache.
@@ -24,7 +39,7 @@ export function MealKitConcierge() {
   const [result, setResult] = useState<MealKitResult | null>(null);
   const [busy, setBusy] = useState<'suggest' | number | null>(null);
   const [added, setAdded] = useState<number | null>(null);
-  const [error, setError] = useState<'signIn' | 'error' | 'add' | null>(null);
+  const [error, setError] = useState<{ at: 'suggest' | number; kind: ErrorKind } | null>(null);
 
   async function onSuggest() {
     setBusy('suggest');
@@ -33,7 +48,7 @@ export function MealKitConcierge() {
     try {
       setResult(await suggestMealKit(coreHttp, budget));
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 401 ? 'signIn' : 'error');
+      setError({ at: 'suggest', kind: e instanceof ApiError && e.status === 401 ? 'signIn' : 'error' });
     } finally {
       setBusy(null);
     }
@@ -45,19 +60,21 @@ export function MealKitConcierge() {
     setBusy(index);
     setError(null);
     try {
-      const cart = await addCartItemsBatch(coreHttp, basket.items.map((i) => ({ variationId: i.variationId, quantity: 1 })), 'pdp');
+      const cart = await addCartItemsBatch(coreHttp, basket.items.map((i) => ({ variationId: i.variationId, quantity: 1 })), 'meal_kit');
       qc?.setQueryData(cartKey(), cart);
       setAdded(index);
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 401 ? 'signIn' : 'add');
+      setError({ at: index, kind: e instanceof ApiError && e.status === 401 ? 'signIn' : 'add' });
     } finally {
       setBusy(null);
     }
   }
 
   return (
-    <section className={`${PAGE_WIDE} mb-4 rounded-lg border border-[var(--fm-leaf-soft)] bg-white p-4 text-[var(--fm-leaf)]`} aria-label={fillWebCopy('concierge.mealTitle')} data-testid="meal-kit-concierge">
-      <h2 className="text-lg font-extrabold">{fillWebCopy('concierge.mealTitle')}</h2>
+    <details className={`${PAGE_WIDE} mb-4 rounded-lg border border-[var(--fm-leaf-soft)] bg-white px-4 py-1 text-[var(--fm-leaf)] open:pb-4`} aria-label={fillWebCopy('concierge.mealTitle')} data-testid="meal-kit-concierge">
+      <summary className="min-h-11 cursor-pointer content-center">
+        <h2 className="inline text-base font-extrabold">{fillWebCopy('concierge.mealTitle')}</h2>
+      </summary>
       <p className="mt-1 text-sm">{fillWebCopy('concierge.mealSub')}</p>
       <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Ngân sách bữa cơm">
         {MEALKIT_BUDGETS.map((b) => (
@@ -75,6 +92,7 @@ export function MealKitConcierge() {
       <button type="button" disabled={busy !== null} onClick={onSuggest} className="mt-3 min-h-11 rounded-md bg-[var(--fm-leaf)] px-4 text-sm font-bold text-white disabled:opacity-60">
         {busy === 'suggest' ? '…' : fillWebCopy('concierge.mealGo')}
       </button>
+      {error?.at === 'suggest' && <MealKitError kind={error.kind} />}
 
       {result && result.baskets.length === 0 && <p className="mt-3 text-sm">{fillWebCopy('concierge.mealEmpty')}</p>}
       {result?.baskets.map((b, i) => (
@@ -88,23 +106,18 @@ export function MealKitConcierge() {
             ))}
           </ul>
           <p className="mt-2 text-sm font-bold">{fillWebCopy('concierge.mealTotal', { total: formatVnd(b.total) })}</p>
-          <p className="text-xs" data-testid="meal-kit-freeship">
-            {b.freeship ? fillWebCopy('concierge.mealFree') : fillWebCopy('concierge.mealGap', { gap: formatVnd(b.freeshipGap) })}
-          </p>
+          {b.freeshipFrom !== null && (
+            <p className="text-xs" data-testid="meal-kit-freeship">
+              {b.freeship ? fillWebCopy('concierge.mealFree') : fillWebCopy('concierge.mealGap', { gap: formatVnd(b.freeshipGap) })}
+            </p>
+          )}
           <button type="button" disabled={busy !== null} onClick={() => onAdd(i)} className="mt-2 min-h-11 rounded-md bg-[var(--fm-carrot)] px-4 text-sm font-bold text-white disabled:opacity-60">
             {busy === i ? '…' : fillWebCopy('concierge.mealAdd')}
           </button>
           {added === i && <p role="status" className="mt-1 text-xs">{fillWebCopy('concierge.mealAdded')} <Link href="/gio-hang" className="underline">Xem giỏ</Link></p>}
+          {error?.at === i && <MealKitError kind={error.kind} />}
         </article>
       ))}
-
-      {error === 'signIn' && (
-        <p role="alert" className="mt-3 text-sm">
-          {fillWebCopy('concierge.signIn')} <Link href={loginHref('/thuc-pham')} className="underline">Đăng nhập</Link>
-        </p>
-      )}
-      {error === 'error' && <p role="alert" className="mt-3 text-sm">{fillWebCopy('concierge.error')}</p>}
-      {error === 'add' && <p role="alert" className="mt-3 text-sm">{fillWebCopy('concierge.mealAddFail')}</p>}
-    </section>
+    </details>
   );
 }

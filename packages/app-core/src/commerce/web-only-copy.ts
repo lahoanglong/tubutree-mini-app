@@ -85,7 +85,7 @@ export const WEB_ONLY_COPY: Record<string, string> = {
   'concierge.cardUsed': 'Đã điền vào ô lời chúc bên dưới.',
   'concierge.cardTemplate': 'Đây là câu chúc mẫu, bạn sửa lại cho hợp nhé.',
   'concierge.mealTitle': 'Bữa cơm gia đình 1 chạm',
-  'concierge.mealSub': 'Chọn ngân sách, mình ghép sẵn đạm và rau củ còn hàng. Từ 199.000đ được miễn phí giao.',
+  'concierge.mealSub': 'Chọn ngân sách, mình ghép sẵn đạm và rau củ còn hàng.',
   'concierge.mealGo': 'Gợi ý thực đơn',
   'concierge.mealEmpty': 'Chưa ghép được giỏ còn hàng trong ngân sách này. Bạn thử mức cao hơn nhé.',
   'concierge.mealFree': 'Đủ miễn phí giao hàng',

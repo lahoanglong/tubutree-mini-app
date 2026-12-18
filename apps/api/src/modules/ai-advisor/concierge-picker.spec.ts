@@ -1,6 +1,5 @@
 import { FLOWER_OCCASIONS } from '@tubutree/shared-types';
 import {
-  FREESHIP_THRESHOLD,
   buildMealKits,
   cleanCard,
   fallbackCard,
@@ -64,8 +63,11 @@ describe('buildMealKits', () => {
     c('big', 'Thịt bò Wagyu', 900_000),
   ];
 
+  const FROM = 199_000;
+  const at199 = () => FROM;
+
   it('mọi giỏ không vượt ngân sách và có 1 đạm đứng đầu', () => {
-    const kits = buildMealKits(pantry, 200_000);
+    const kits = buildMealKits(pantry, 200_000, at199);
     expect(kits.length).toBeGreaterThan(0);
     for (const k of kits) {
       expect(k.total).toBeLessThanOrEqual(200_000);
@@ -75,33 +77,48 @@ describe('buildMealKits', () => {
     }
   });
 
-  it('ưu tiên giỏ đạt freeship 199k và rẻ nhất trong số đó', () => {
-    const first = buildMealKits(pantry, 250_000)[0]!;
+  it('ưu tiên giỏ đạt mốc miễn phí giao của kiện và rẻ nhất trong số đó', () => {
+    const first = buildMealKits(pantry, 250_000, at199)[0]!;
     expect(first.freeship).toBe(true);
-    expect(first.total).toBeGreaterThanOrEqual(FREESHIP_THRESHOLD);
+    expect(first.freeshipFrom).toBe(FROM);
+    expect(first.total).toBeGreaterThanOrEqual(FROM);
     expect(first.freeshipGap).toBe(0);
   });
 
   it('hai giỏ trả về khác món đạm nhau', () => {
-    const kits = buildMealKits(pantry, 250_000);
+    const kits = buildMealKits(pantry, 250_000, at199);
     expect(kits).toHaveLength(2);
     expect(kits[0]!.items[0]!.id).not.toBe(kits[1]!.items[0]!.id);
   });
 
-  it('ngân sách dưới 199k: lấy giỏ gần ngân sách nhất và báo số còn thiếu tới freeship', () => {
-    const k = buildMealKits(pantry, 160_000)[0]!;
+  it('chưa tới mốc: lấy giỏ gần ngân sách nhất và báo số còn thiếu theo mốc của kiện', () => {
+    const k = buildMealKits(pantry, 160_000, at199)[0]!;
     expect(k.freeship).toBe(false);
     expect(k.total).toBeLessThanOrEqual(160_000);
-    expect(k.freeshipGap).toBe(FREESHIP_THRESHOLD - k.total);
+    expect(k.freeshipGap).toBe(FROM - k.total);
+  });
+
+  it('kiện không có mốc miễn phí giao (gian hàng chưa đặt): không hứa miễn phí giao, không báo số còn thiếu', () => {
+    for (const k of buildMealKits(pantry, 250_000, () => null)) {
+      expect(k).toMatchObject({ freeshipFrom: null, freeship: false, freeshipGap: 0 });
+    }
+  });
+
+  it('mỗi giỏ chỉ gồm món của một kiện, mốc theo đúng kiện đó', () => {
+    const shop = (x: PickCandidate, parcel: string) => ({ ...x, parcel });
+    const mixed = [shop(c('p1', 'Thịt ba chỉ heo 500g', 120_000), 'MERCHANT:a'), shop(c('v1', 'Rau muống bó', 20_000), 'MERCHANT:a'), shop(c('p2', 'Cá basa phi lê', 70_000), 'MERCHANT:b'), shop(c('v2', 'Cà chua 500g', 25_000), 'MERCHANT:b')];
+    const kits = buildMealKits(mixed, 250_000, (p) => (p === 'MERCHANT:a' ? 100_000 : null));
+    expect(kits.map((k) => k.items.map((i) => i.id))).toEqual([['p1', 'v1'], ['p2', 'v2']]);
+    expect(kits.map((k) => [k.freeshipFrom, k.freeship])).toEqual([[100_000, true], [null, false]]);
   });
 
   it('thiếu đạm hoặc rau thì không dựng giỏ', () => {
-    expect(buildMealKits([c('v1', 'Rau muống', 20_000)], 200_000)).toEqual([]);
+    expect(buildMealKits([c('v1', 'Rau muống', 20_000)], 200_000, at199)).toEqual([]);
   });
 
   it('xác định: cùng đầu vào cho cùng kết quả dù đảo thứ tự', () => {
-    const a = buildMealKits(pantry, 230_000).map((k) => k.items.map((i) => i.id));
-    const b = buildMealKits([...pantry].reverse(), 230_000).map((k) => k.items.map((i) => i.id));
+    const a = buildMealKits(pantry, 230_000, at199).map((k) => k.items.map((i) => i.id));
+    const b = buildMealKits([...pantry].reverse(), 230_000, at199).map((k) => k.items.map((i) => i.id));
     expect(b).toEqual(a);
   });
 });

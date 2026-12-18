@@ -19,12 +19,26 @@ const TONES: readonly { key: ConciergeTone; label: string }[] = [
   { key: 'trang-trong', label: 'Trang trọng' },
 ];
 
+type ErrorKind = 'signIn' | 'error';
+
 /** 401 = chưa đăng nhập: mời đăng nhập thay vì báo lỗi chung. */
-const errorKind = (e: unknown): 'signIn' | 'error' => (e instanceof ApiError && e.status === 401 ? 'signIn' : 'error');
+const errorKind = (e: unknown): ErrorKind => (e instanceof ApiError && e.status === 401 ? 'signIn' : 'error');
+
+/** Lỗi đặt ngay dưới nút vừa bấm: đặt cuối khối thì trên điện thoại nó nằm ngoài màn hình và khách tưởng bấm không ăn. */
+function ConciergeError({ kind }: { kind: ErrorKind }) {
+  return kind === 'signIn' ? (
+    <p role="alert">
+      {fillWebCopy('concierge.signIn')} <Link href={loginHref('/hoa-tuoi')}>Đăng nhập</Link>
+    </p>
+  ) : (
+    <p role="alert">{fillWebCopy('concierge.error')}</p>
+  );
+}
 
 /**
- * AI tư vấn chọn hoa theo dịp + ngân sách và viết thiệp, đặt ngay trên trang /hoa-tuoi. Chọn mẫu do máy chủ tính trên hàng thật còn tồn;
- * AI chỉ viết lời chúc (hỏng hay chưa bật thì ra câu mẫu). Lời chúc đi vào ô thiệp của form đặt hoa qua sự kiện, không tự đặt đơn.
+ * AI tư vấn chọn hoa theo dịp + ngân sách và viết thiệp, đặt trên trang /hoa-tuoi, gập sẵn thành một dòng để lưới hoa không bị đẩy xuống.
+ * Chọn mẫu do máy chủ tính trên hàng thật còn tồn, khách chưa đăng nhập cũng xem được; AI chỉ viết lời chúc (cần đăng nhập; hỏng hay chưa bật thì ra
+ * câu mẫu). Lời chúc đi vào ô thiệp của form đặt hoa qua sự kiện, không tự đặt đơn.
  */
 export function FlowerConcierge() {
   const id = useId();
@@ -37,7 +51,7 @@ export function FlowerConcierge() {
   const [card, setCard] = useState<FlowerCardResult | null>(null);
   const [used, setUsed] = useState(false);
   const [busy, setBusy] = useState<'pick' | 'card' | null>(null);
-  const [error, setError] = useState<'signIn' | 'error' | null>(null);
+  const [error, setError] = useState<{ at: 'pick' | 'card'; kind: ErrorKind } | null>(null);
 
   async function onPick() {
     setBusy('pick');
@@ -45,7 +59,7 @@ export function FlowerConcierge() {
     try {
       setPicks(await pickFlowers(coreHttp, occasion, budget));
     } catch (e) {
-      setError(errorKind(e));
+      setError({ at: 'pick', kind: errorKind(e) });
     } finally {
       setBusy(null);
     }
@@ -58,7 +72,7 @@ export function FlowerConcierge() {
     try {
       setCard(await writeFlowerCard(coreHttp, { occasion, tone, ...(recipient.trim() && { recipient: recipient.trim() }), ...(note.trim() && { note: note.trim() }) }));
     } catch (e) {
-      setError(errorKind(e));
+      setError({ at: 'card', kind: errorKind(e) });
     } finally {
       setBusy(null);
     }
@@ -70,8 +84,10 @@ export function FlowerConcierge() {
   }
 
   return (
-    <section className="fz-compose" aria-label={fillWebCopy('concierge.flowerTitle')} data-testid="flower-concierge">
-      <h2>{fillWebCopy('concierge.flowerTitle')}</h2>
+    <details className="fz-compose fz-fold" aria-label={fillWebCopy('concierge.flowerTitle')} data-testid="flower-concierge">
+      <summary>
+        <h2>{fillWebCopy('concierge.flowerTitle')}</h2>
+      </summary>
       <p>{fillWebCopy('concierge.flowerSub')}</p>
 
       <div className="fz-field">
@@ -97,6 +113,7 @@ export function FlowerConcierge() {
       <button type="button" className="fz-chip is-on" disabled={busy !== null} onClick={onPick}>
         {busy === 'pick' ? '…' : fillWebCopy('concierge.flowerGo')}
       </button>
+      {error?.at === 'pick' && <ConciergeError kind={error.kind} />}
 
       {picks && (
         <div data-testid="flower-concierge-picks">
@@ -140,6 +157,7 @@ export function FlowerConcierge() {
       <button type="button" className="fz-chip is-on" disabled={busy !== null} onClick={onCard}>
         {busy === 'card' ? '…' : fillWebCopy('concierge.cardGo')}
       </button>
+      {error?.at === 'card' && <ConciergeError kind={error.kind} />}
       {card && (
         <div data-testid="flower-concierge-card">
           {card.source === 'template' && <p role="note">{fillWebCopy('concierge.cardTemplate')}</p>}
@@ -155,12 +173,6 @@ export function FlowerConcierge() {
         </div>
       )}
 
-      {error === 'signIn' && (
-        <p role="alert">
-          {fillWebCopy('concierge.signIn')} <Link href={loginHref('/hoa-tuoi')}>Đăng nhập</Link>
-        </p>
-      )}
-      {error === 'error' && <p role="alert">{fillWebCopy('concierge.error')}</p>}
-    </section>
+    </details>
   );
 }
