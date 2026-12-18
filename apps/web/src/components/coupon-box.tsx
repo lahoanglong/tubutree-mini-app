@@ -83,6 +83,8 @@ export interface CouponQuickApply {
   saving?: number;
   /** Tên truy cập của nút, nêu mã sẽ được áp. */
   ariaLabel: string;
+  /** Tên truy cập của cả hàng mã ở thanh dính khi chạm là áp (mở đầu bằng "Mã giảm giá" đang hiện). */
+  rowAriaLabel?: string;
   applying: boolean;
   /** Lời báo áp không được; hiện ngay dưới hàng, nút được mô tả bằng nó. */
   error: string | null;
@@ -496,10 +498,14 @@ export function CouponBox({
     <div className="flex min-h-11 w-full items-center gap-2 shadow-[inset_0_-1px_0_var(--color-border-subtle)]">
       <button
         type="button"
-        onClick={togglePanel}
-        aria-haspopup="dialog"
+        // Một chạm: có mã dùng được mà giỏ chưa áp thì áp luôn mã giảm nhiều nhất (như Mini App); còn lại mở bảng chọn mã.
+        onClick={quick?.saving ? () => !quick.applying && quick.onApply() : togglePanel}
+        aria-haspopup={quick?.saving ? undefined : 'dialog'}
+        aria-label={quick?.saving ? (quick.rowAriaLabel ?? quick.ariaLabel) : undefined}
+        aria-busy={quick?.saving && quick.applying ? true : undefined}
+        aria-describedby={quick?.saving && quick.error ? quickErrorId : undefined}
         data-testid="coupon-row"
-        className="tubu-press flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 text-left"
+        className="tubu-press flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 text-left aria-busy:opacity-60"
       >
         <span className="flex min-w-0 flex-1 items-center gap-2">
           {/* `.tubu-coupon-row-icon` ẩn dưới 360px (mini.css, như Mini App): nhường chỗ cho dòng gợi ý dài nhất nằm trên một dòng cạnh nút "Áp dụng". */}
@@ -538,7 +544,7 @@ export function CouponBox({
           className={`inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap text-caption font-medium ${quick?.saving ? 'text-[color:var(--color-text-price-deal)]' : 'text-[color:var(--color-text-brand)]'}`}
         >
           {quick?.saving ? fillCopy('cart.voucherHint.rowSaving', { x: formatVnd(quick.saving) }) : currentCode ? 'Thay đổi' : actionLabel}
-          <ChevronRight className="h-4 w-4 text-[color:var(--color-text-brand)]" aria-hidden="true" />
+          {!quick?.saving && <ChevronRight className="h-4 w-4 text-[color:var(--color-text-brand)]" aria-hidden="true" />}
         </span>
       </button>
     </div>

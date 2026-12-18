@@ -60,7 +60,7 @@ export async function rowFacts(page: Page, rowTestId = 'coupon-row'): Promise<Ro
 
 /**
  * Hàng còn nguyên: cao ≤`maxH` (mặc định 44px, hàng ở chân dính giỏ), không chữ nào bị cắt, không phần tử nào tràn, trang không tràn ngang, nút và nhãn một dòng.
- * `quickApply`: có mã dùng được thì cuối hàng ghi "Giảm X ›" (`coupon-quick-saving`, giỏ chuẩn Shopee 17/12), không còn `coupon-cta` và không có nút "Áp dụng".
+ * `quickApply`: có mã dùng được thì cuối hàng ghi "Áp dụng giảm X" (`coupon-quick-saving`, không mũi tên; chạm cả hàng là áp mã), không còn `coupon-cta` và không có nút "Áp dụng".
  */
 export function expectRowIntact(f: RowFacts, maxH = 44.5, opts: { quickApply?: boolean } = {}): void {
   expect(f.rowH, `hàng mã cao ${f.rowH}px`).toBeLessThanOrEqual(maxH);
@@ -69,7 +69,7 @@ export function expectRowIntact(f: RowFacts, maxH = 44.5, opts: { quickApply?: b
   expect(f.pageOverflow, 'trang tràn ngang').toBe(false);
   if (opts.quickApply) {
     expect(f.lines['coupon-cta'], 'có mã dùng được thì hàng không còn "Chọn mã ›"').toBeUndefined();
-    expect(f.lines['coupon-quick-saving'], '"Giảm X" một dòng').toBe(1);
+    expect(f.lines['coupon-quick-saving'], '"Áp dụng giảm X" một dòng').toBe(1);
   }
   else expect(f.lines['coupon-cta'], 'nút "Chọn mã" / "Thay đổi" một dòng').toBe(1);
   expect(f.lines['coupon-label'], 'nhãn "Mã giảm giá" một dòng').toBe(1);

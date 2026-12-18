@@ -20,7 +20,7 @@ export function GiftCard({ card, state, busy = false, onChange }: GiftCardProps)
     <div
       data-testid="gift-trial-row"
       data-state={state}
-      className="mt-2 flex flex-col gap-1 rounded-card border border-[color:var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-2 tabular-nums"
+      className="tubu-gift-card mt-2 flex flex-col gap-1 rounded-card border border-[color:var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-2 tabular-nums"
     >
       <div className="flex items-center gap-2">
         <ProductThumb src={card.thumbnail} alt="" size={64} />

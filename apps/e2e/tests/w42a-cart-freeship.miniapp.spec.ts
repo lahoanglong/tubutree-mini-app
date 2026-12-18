@@ -121,6 +121,12 @@ for (const vp of VIEWPORTS) {
       expect(selectAll.y).toBeLessThan(line.y);
       expect(top.x).toBeGreaterThanOrEqual(0);
       expect(top.x + top.width).toBeLessThanOrEqual(vp.width);
+      // Nút "Mua thêm" trong suốt phủ đúng cả dải: vùng chạm cao ≥44px, thanh vẫn là phần tử riêng ở trong dải (không bị nút nuốt vai trò).
+      const hit = (await page.getByTestId('freeship-shop-more-cta').boundingBox())!;
+      expect(hit.height, 'vùng chạm cả dải cao ≥44px').toBeGreaterThanOrEqual(44);
+      expect(Math.abs(hit.x - top.x) + Math.abs(hit.y - top.y) + Math.abs(hit.width - top.width) + Math.abs(hit.height - top.height), 'nút phủ khít dải').toBeLessThanOrEqual(2);
+      expect(await page.getByTestId('freeship-shop-more-cta').evaluate((el) => !!el.querySelector('[role="progressbar"], [role="status"]'))).toBe(false);
+      expect((await bar.boundingBox())!.height, 'thanh mảnh 4px').toBeLessThanOrEqual(4.5);
 
       const sticky = page.getByTestId('sticky-bar');
       await expect(sticky).toBeVisible();
@@ -176,7 +182,7 @@ for (const vp of VIEWPORTS) {
       mockCart(api);
       await openCart(page);
       const before = (await progress(page).boundingBox())!.height;
-      expect(before).toBeGreaterThanOrEqual(56);
+      expect(before, 'dải chưa đạt là vùng chạm "Mua thêm" cao ≥44px').toBeGreaterThanOrEqual(44);
 
       await expandRail(page);
       await addButton(page, 'Mận').click();
@@ -184,13 +190,13 @@ for (const vp of VIEWPORTS) {
       await addButton(page, 'Bơ').click();
 
       await expect(progress(page)).toHaveAttribute('data-reached', 'true');
-      await expect(progress(page)).toContainText('🎉 Đơn hàng đã được Miễn phí giao hàng');
+      await expect(progress(page)).toContainText('Đơn hàng đã được Miễn phí giao hàng');
       await expect(page.getByRole('progressbar')).toHaveCount(0);
       await expect(page.getByTestId('freeship-addons')).toHaveCount(0);
       expect(api.callsTo('POST', '/cart/items')).toHaveLength(2);
 
       const after = (await progress(page).boundingBox())!;
-      expect(after.height, 'dòng chúc mừng đã gọn, không giữ chiều cao 56px của khối chưa đạt').toBeLessThanOrEqual(40);
+      expect(after.height, 'dòng chúc mừng đã gọn, không giữ chiều cao vùng chạm 44px của khối chưa đạt').toBeLessThanOrEqual(40);
       expect(after.height, 'dòng chúc mừng vẫn đủ một dòng chữ').toBeGreaterThan(20);
       expect(after.x + after.width).toBeLessThanOrEqual(vp.width);
       expect(await noHorizontalScroll(page)).toBe(true);

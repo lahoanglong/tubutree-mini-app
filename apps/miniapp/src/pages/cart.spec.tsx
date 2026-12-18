@@ -351,8 +351,8 @@ describe('CartPage — vượt tồn kho (BUYERMINI-18) và suất giờ vàng (
       mocks.getCart.mockResolvedValue(summary({ items: [OOS, BUYABLE], subtotal: 233_000, itemCount: 3 }));
       renderPage();
       await screen.findByText('Cobote bột giặt');
-      expect(screen.getByText('Mua thêm 125.000đ để được Miễn phí giao hàng 🚚')).toBeInTheDocument();
-      expect(screen.queryByText('🎉 Đơn hàng đã được Miễn phí giao hàng')).toBeNull();
+      expect(screen.getByText('Mua thêm 125.000đ để được Miễn phí giao hàng')).toBeInTheDocument();
+      expect(screen.queryByText('Đơn hàng đã được Miễn phí giao hàng')).toBeNull();
       const subtotalRow = within(screen.getByTestId('cart-breakdown')).getByText('Tạm tính').parentElement;
       expect(subtotalRow).toHaveTextContent('75.000đ');
       expect(subtotalRow).not.toHaveTextContent('233.000đ');
@@ -576,23 +576,29 @@ describe('CartPage — chia theo nơi giao (D4)', () => {
     vi.clearAllMocks();
   });
 
-  it('giỏ toàn hàng Tubu: không có tiêu đề nơi giao, ngưỡng miễn phí giao hàng như cũ', async () => {
+  it('giỏ toàn hàng Tubu: không có đầu kiện (một kiện Tubu không badge), không dòng "N kiện", ngưỡng miễn phí giao hàng như cũ', async () => {
     mocks.getCart.mockResolvedValue(summary({ items: [{ ...OK_LINE, fulfiller: TUBU }] }));
     renderPage();
     await screen.findByText('Xà bông thảo mộc');
-    expect(screen.queryByRole('heading', { level: 2, name: 'Tubu Tree giao' })).toBeNull();
-    expect(screen.getByText('Mua thêm 150.000đ để được Miễn phí giao hàng 🚚')).toBeInTheDocument();
+    expect(screen.queryByTestId('parcel-head')).toBeNull();
+    expect(screen.queryByTestId('parcel-summary')).toBeNull();
+    expect(screen.queryByRole('heading', { level: 2, name: /Tubu Tree/ })).toBeNull();
+    expect(screen.getByText('Mua thêm 150.000đ để được Miễn phí giao hàng')).toBeInTheDocument();
   });
 
-  it('có hàng gian hàng tự giao: mỗi nơi giao một nhóm (Tubu trước), báo tách đơn; ngưỡng miễn phí giao hàng chỉ tính phần Tubu', async () => {
+  it('có hàng gian hàng tự giao: mỗi nơi giao một nhóm (Tubu trước) với đầu kiện ghi tên nơi giao, dòng "2 kiện giao riêng" cạnh "Chọn tất cả" thay câu giải thích; ngưỡng miễn phí giao hàng chỉ tính phần Tubu', async () => {
     mocks.getCart.mockResolvedValue(summary({ items: [HONEY, { ...OK_LINE, fulfiller: TUBU }], subtotal: 200_000, freeship: true }));
     renderPage();
     await screen.findByText('Mật ong rừng');
     const sections = screen.getAllByRole('region');
     expect(sections.map((s) => s.getAttribute('aria-label'))).toEqual(['Tubu Tree giao', 'Mật ong Linh giao']);
-    expect(screen.getByRole('heading', { level: 2, name: 'Mật ong Linh giao' })).toBeInTheDocument();
-    expect(screen.getByText(/mỗi nơi giao thành một đơn riêng/)).toBeInTheDocument();
-    expect(screen.getByText('Mua thêm 150.000đ để được Miễn phí giao hàng cho phần hàng Tubu Tree giao 🚚')).toBeInTheDocument();
+    expect(screen.getAllByTestId('parcel-head').map((h) => within(h).getByRole('heading', { level: 2 }).textContent)).toEqual(['Tubu Tree', 'Mật ong Linh']);
+    expect(screen.queryByRole('heading', { level: 2, name: 'Mật ong Linh giao' })).toBeNull();
+    expect(screen.getByTestId('parcel-summary')).toHaveTextContent('2 kiện giao riêng');
+    expect(screen.getByTestId('parcel-summary').parentElement).toContainElement(screen.getByText('Chọn tất cả'));
+    expect(screen.queryByText(/mỗi nơi giao thành một đơn riêng/)).toBeNull();
+    expect(screen.queryByTestId('zone-delivery-notes')).toBeNull();
+    expect(screen.getByText('Thêm 150.000đ hàng Tubu để Miễn phí giao hàng')).toBeInTheDocument();
   });
 
   it('bỏ chọn món gian hàng tự giao: tiến độ miễn phí giao tính trên phần đang chọn như web, không còn nói "phần hàng Tubu Tree giao" (tubu-w137)', async () => {
@@ -600,7 +606,7 @@ describe('CartPage — chia theo nơi giao (D4)', () => {
     renderPage();
     await screen.findByText('Mật ong rừng');
     fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn Mật ong rừng' }));
-    expect(await screen.findByText(/Mua thêm .* để được Miễn phí giao hàng 🚚/)).toBeInTheDocument();
+    expect(await screen.findByText(/Mua thêm .* để được Miễn phí giao hàng/)).toBeInTheDocument();
     expect(screen.queryByText(/cho phần hàng Tubu Tree giao/)).toBeNull();
   });
 
@@ -926,22 +932,25 @@ describe('CartPage — thành tiền dòng khi SL > 1 (D6-10)', () => {
     mocks.fetchProducts.mockResolvedValue({ data: [], meta: { page: 1, limit: 4, total: 0 } });
   });
 
-  it('dòng SL 3, giá 95.000đ → có "Thành tiền" 285.000đ; SL 1 thì không có dòng thành tiền', async () => {
+  it('dòng SL 3, giá 95.000đ mà máy chủ tính 270.000đ (Giờ vàng hết suất giữa chừng) → có "Thành tiền" 270.000đ; SL 3 tính đủ đơn giá × SL hay SL 1 thì không có dòng thành tiền', async () => {
     mocks.getCart.mockResolvedValue(
       summary({
         items: [
-          { ...OK_LINE, id: 'ci-3', productName: 'Nước rửa chén', unitPrice: 95_000, quantity: 3, total: 285_000 },
+          { ...OK_LINE, id: 'ci-3', productName: 'Nước rửa chén', unitPrice: 95_000, quantity: 3, total: 270_000 },
+          { ...OK_LINE, id: 'ci-eq', variationId: 'v-eq', productName: 'Xà bông đủ giá', unitPrice: 50_000, quantity: 3, total: 150_000 },
           { ...OK_LINE, id: 'ci-1', variationId: 'v-1', productName: 'Xà bông lẻ', unitPrice: 50_000, quantity: 1, total: 50_000 },
         ],
-        subtotal: 335_000,
-        itemCount: 4,
+        subtotal: 470_000,
+        itemCount: 7,
       }),
     );
     renderPage();
     await screen.findByText('Nước rửa chén');
     const line = screen.getByText('Nước rửa chén').closest('[data-testid="cart-line"]') as HTMLElement;
     expect(line.textContent).toContain('Thành tiền');
-    expect(line.textContent).toContain('285.000đ');
+    expect(line.textContent).toContain('270.000đ');
+    const equal = screen.getByText('Xà bông đủ giá').closest('[data-testid="cart-line"]') as HTMLElement;
+    expect(equal.textContent).not.toContain('Thành tiền');
     const single = screen.getByText('Xà bông lẻ').closest('[data-testid="cart-line"]') as HTMLElement;
     expect(single.textContent).not.toContain('Thành tiền');
   });
@@ -949,14 +958,14 @@ describe('CartPage — thành tiền dòng khi SL > 1 (D6-10)', () => {
   it('bấm + (SL local lệch SL server) → ẩn dòng thành tiền, không hiện số tự nhân khi server có thể tính lại giá', async () => {
     mocks.getCart.mockResolvedValue(
       summary({
-        items: [{ ...OK_LINE, id: 'ci-f', productName: 'Hàng flash', unitPrice: 50_000, quantity: 2, total: 100_000 }],
-        subtotal: 100_000,
+        items: [{ ...OK_LINE, id: 'ci-f', productName: 'Hàng flash', unitPrice: 50_000, quantity: 2, total: 90_000 }],
+        subtotal: 90_000,
         itemCount: 2,
       }),
     );
     renderPage();
     await screen.findByText('Hàng flash');
-    expect(screen.getByText(/Thành tiền/)).toHaveTextContent('100.000đ');
+    expect(screen.getByText(/Thành tiền/)).toHaveTextContent('90.000đ');
     fireEvent.click(screen.getByLabelText('Tăng số lượng'));
     expect(screen.queryByText(/Thành tiền/)).toBeNull();
     expect(screen.queryByText(/150\.000đ/)).toBeNull();
@@ -965,10 +974,11 @@ describe('CartPage — thành tiền dòng khi SL > 1 (D6-10)', () => {
   it('PATCH đang bay (đã qua debounce 380ms, optimistic đã nhân sẵn) → vẫn ẩn dòng thành tiền, chỉ hiện lại khi server trả', async () => {
     let resolvePatch: (v: unknown) => void = () => {};
     mocks.updateCartItem.mockReturnValue(new Promise((r) => { resolvePatch = r; }));
-    const flash = { ...OK_LINE, id: 'ci-f', productName: 'Hàng flash', unitPrice: 50_000, quantity: 2, total: 100_000 };
-    mocks.getCart.mockResolvedValue(summary({ items: [flash], subtotal: 100_000, itemCount: 2 }));
+    const flash = { ...OK_LINE, id: 'ci-f', productName: 'Hàng flash', unitPrice: 50_000, quantity: 2, total: 90_000 };
+    mocks.getCart.mockResolvedValue(summary({ items: [flash], subtotal: 90_000, itemCount: 2 }));
     renderPage();
     await screen.findByText('Hàng flash');
+    expect(screen.getByText(/Thành tiền/)).toHaveTextContent('90.000đ');
     fireEvent.click(screen.getByLabelText('Tăng số lượng'));
     await waitFor(() => expect(mocks.updateCartItem).toHaveBeenCalledWith('ci-f', 3), { timeout: 2_000 });
     expect(screen.queryByText(/Thành tiền/)).toBeNull();
@@ -1126,7 +1136,7 @@ describe('CartPage: gợi ý mã dùng được ở dòng "Mã giảm giá" (ch�
     expect(code.style.overflow).not.toBe('hidden');
   });
 
-  it('giỏ chưa có mã, có mã dùng được → "N mã · giảm đến X" (bản ngắn, vừa một dòng), hỏi đúng tham số, không gọi áp mã', async () => {
+  it('giỏ chưa có mã, có mã dùng được → cuối hàng ghi "Áp dụng giảm X" của mã giảm nhiều nhất (vừa một dòng), hỏi đúng tham số, chưa gọi áp mã khi chưa chạm', async () => {
     mocks.getCart.mockResolvedValue(summary({}));
     mocks.getCouponPreviews.mockResolvedValue([
       preview('WELCOME30', { discount: 30_000 }),
@@ -1134,7 +1144,7 @@ describe('CartPage: gợi ý mã dùng được ở dòng "Mã giảm giá" (ch�
       preview('BIG', { eligible: false, reason: 'Cần đơn tối thiểu 500.000đ', discount: 100_000 }),
     ]);
     renderPage();
-    expect(await screen.findByText('Có thể giảm 30.000đ')).toBeInTheDocument();
+    expect(await screen.findByText('Áp dụng giảm 30.000đ')).toBeInTheDocument();
     expect(screen.queryByText('Chọn hoặc nhập mã')).toBeNull();
     expect(mocks.getCouponPreviews).toHaveBeenCalledTimes(1);
     expect(mocks.getCouponPreviews).toHaveBeenCalledWith({ storefrontSlug: undefined, itemIds: undefined });
@@ -1269,7 +1279,7 @@ describe('CartPage: giá gạch, Tiết kiệm, Countdown Giờ vàng, chân dí
     await screen.findByText('Xà bông thảo mộc');
     const block = screen.getByTestId('freeship-progress');
     expect(block).toHaveAttribute('data-reached', 'false');
-    expect(within(block).getByText('Mua thêm 150.000đ để được Miễn phí giao hàng 🚚')).toBeInTheDocument();
+    expect(within(block).getByText('Mua thêm 150.000đ để được Miễn phí giao hàng')).toBeInTheDocument();
     const barEl = within(block).getByTestId('freeship-bar');
     expect(barEl).toHaveAttribute('role', 'progressbar');
     expect(barEl).toHaveAttribute('aria-valuenow', '25');
@@ -1285,7 +1295,7 @@ describe('CartPage: giá gạch, Tiết kiệm, Countdown Giờ vàng, chân dí
     await screen.findByText('Xà bông thảo mộc');
     const reached = screen.getByTestId('freeship-progress');
     expect(reached).toHaveAttribute('data-reached', 'true');
-    expect(within(reached).getByText('🎉 Đơn hàng đã được Miễn phí giao hàng')).toBeInTheDocument();
+    expect(within(reached).getByText('Đơn hàng đã được Miễn phí giao hàng')).toBeInTheDocument();
     expect(screen.queryByTestId('freeship-bar')).toBeNull();
     expect(screen.queryByTestId('freeship-addons')).toBeNull();
   });
@@ -1296,7 +1306,8 @@ describe('CartPage: giá gạch, Tiết kiệm, Countdown Giờ vàng, chân dí
     await screen.findByText('Xà bông thảo mộc');
     const block = screen.getByTestId('freeship-progress');
     const cta = within(block).getByRole('button', { name: 'Mua thêm: còn thiếu 150.000đ để được Miễn phí giao hàng' });
-    expect(cta).toHaveTextContent('Mua thêm');
+    expect(cta).toBeEmptyDOMElement();
+    expect(within(block).getByRole('status')).toHaveTextContent('Mua thêm 150.000đ để được Miễn phí giao hàng');
     mocks.navigate.mockClear();
     fireEvent.click(cta);
     expect(mocks.navigate).toHaveBeenCalledTimes(1);
@@ -1801,9 +1812,9 @@ describe('CartPage: thanh Miễn phí giao hàng và dải gợi ý bù đơn (W
     mocks.fetchProducts.mockResolvedValue(PAGE([...CARDS(), best(9, 'Món E', 30_000), best(10, 'Món G', 20_000)]));
     renderPage();
     await openAddons();
-    expect(barText()).toBe('Mua thêm 100.000đ để được Miễn phí giao hàng 🚚');
+    expect(barText()).toBe('Mua thêm 100.000đ để được Miễn phí giao hàng');
     fireEvent.click(addBtn('Món D'));
-    await waitFor(() => expect(barText()).toBe('Mua thêm 10.000đ để được Miễn phí giao hàng 🚚'));
+    await waitFor(() => expect(barText()).toBe('Mua thêm 10.000đ để được Miễn phí giao hàng'));
     expect(mocks.addToCart).toHaveBeenCalledTimes(1);
     expect(mocks.addToCart).toHaveBeenCalledWith('vb4', 1);
     expect(screen.getByTestId('freeship-bar')).toHaveAttribute('aria-valuenow', '95');
@@ -1852,7 +1863,7 @@ describe('CartPage: thanh Miễn phí giao hàng và dải gợi ý bù đơn (W
     expect(screen.getByTestId('cart-unlock')).not.toHaveAttribute('data-celebrate');
     fireEvent.click(addBtn('Món A'));
     await waitFor(() => expect(screen.getByTestId('freeship-progress')).toHaveAttribute('data-reached', 'true'));
-    expect(barText()).toBe('🎉 Đơn hàng đã được Miễn phí giao hàng');
+    expect(barText()).toBe('Đơn hàng đã được Miễn phí giao hàng');
     expect(screen.getByTestId('cart-unlock')).toHaveAttribute('data-celebrate', 'true');
     expect(screen.queryByTestId('freeship-bar')).toBeNull();
     expect(screen.queryByTestId('freeship-addons')).toBeNull();
@@ -1865,7 +1876,7 @@ describe('CartPage: thanh Miễn phí giao hàng và dải gợi ý bù đơn (W
     await openAddons();
     fireEvent.click(addBtn('Món D'));
     await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' })));
-    await waitFor(() => expect(barText()).toBe('Mua thêm 100.000đ để được Miễn phí giao hàng 🚚'));
+    await waitFor(() => expect(barText()).toBe('Mua thêm 100.000đ để được Miễn phí giao hàng'));
     expect(addBtn('Món D')).toBeEnabled();
     expect(addBtn('Món D')).not.toHaveAttribute('aria-busy');
     expect(addBtn('Món D')).not.toHaveAttribute('aria-disabled');
@@ -1913,9 +1924,9 @@ describe('CartPage: thanh Miễn phí giao hàng và dải gợi ý bù đơn (W
     mocks.getCart.mockResolvedValue(summary({ items: [OK_LINE, second], subtotal: 70_000, itemCount: 2 }));
     renderPage();
     await openAddons();
-    expect(barText()).toBe('Mua thêm 130.000đ để được Miễn phí giao hàng 🚚');
+    expect(barText()).toBe('Mua thêm 130.000đ để được Miễn phí giao hàng');
     fireEvent.click(screen.getByRole('checkbox', { name: 'Chọn Dầu gội' }));
-    await waitFor(() => expect(barText()).toBe('Mua thêm 150.000đ để được Miễn phí giao hàng 🚚'));
+    await waitFor(() => expect(barText()).toBe('Mua thêm 150.000đ để được Miễn phí giao hàng'));
   });
 
   it('giỏ chưa tải xong: chưa có thanh lẫn dải gợi ý', async () => {
@@ -2032,7 +2043,8 @@ describe('CartPage: nút "Mua thêm" ở dòng sắp mở khoá mã (W50A)', () 
     expect(screen.queryByTestId('cart-voucher-hint')).toBeNull();
     expect(screen.getAllByRole('button', { name: /^Mua thêm/ })).toHaveLength(1);
     const cta = within(bar).getByTestId('freeship-shop-more-cta');
-    expect(cta.textContent).toBe('Mua thêm');
+    expect(cta).toHaveAccessibleName(/^Mua thêm: Mua thêm .* để mở mã giảm giá/);
+    expect(cta).toBeEmptyDOMElement();
     fireEvent.click(cta);
     expect(mocks.navigate).toHaveBeenCalledTimes(1);
     expect(mocks.navigate).toHaveBeenCalledWith('/');
@@ -2049,7 +2061,7 @@ describe('CartPage: nút "Mua thêm" ở dòng sắp mở khoá mã (W50A)', () 
     expect(screen.queryByTestId('freeship-progress')).toBeNull();
   });
 
-  it('chỉ có mã dùng được, không có dòng sắp mở khoá: thân giỏ không có dải nào (không còn "Áp dụng ngay" ở thân) và không có nút "Mua thêm"; hàng mã chân dính ghi "Giảm X ›"', async () => {
+  it('chỉ có mã dùng được, không có dòng sắp mở khoá: thân giỏ không có dải nào (không còn "Áp dụng ngay" ở thân) và không có nút "Mua thêm"; hàng mã chân dính ghi "Áp dụng giảm X"', async () => {
     mocks.getCart.mockResolvedValue(summary({}));
     mocks.getCoupons.mockResolvedValue([GIAM45]);
     mocks.getCouponPreviews.mockResolvedValue([{ code: 'GIAM45', eligible: true, discount: 45_000 }]);
@@ -2063,11 +2075,12 @@ describe('CartPage: nút "Mua thêm" ở dòng sắp mở khoá mã (W50A)', () 
   });
 });
 
-describe('CartPage: hàng "Mã giảm giá" ở chân dính là thanh mỏng "Có thể giảm X ›", không có nút áp riêng', () => {
+describe('CartPage: hàng "Mã giảm giá" ở chân dính: có mã dùng được thì "Áp dụng giảm X" và chạm cả hàng là áp luôn mã, không nút áp riêng', () => {
   const GIAM45 = { id: 'c-giam45', code: 'GIAM45', type: 'AMOUNT', value: 45_000, minOrder: 100_000, maxDiscount: null, endAt: '2030-01-01T00:00:00Z' };
   const USABLE = [{ code: 'GIAM45', eligible: true, discount: 45_000 }];
   const SAP_MO = { code: 'GIAM45', eligible: false, discount: 0, reason: 'Đơn tối thiểu 100.000đ để dùng mã này.', shortfall: 50_000 };
   const applied = () => summary({ couponCode: 'GIAM45', discount: 45_000 });
+  const rowButton = () => screen.getByTestId('coupon-row');
   beforeEach(() => {
     vi.clearAllMocks();
     useStorefrontContext.getState().clear();
@@ -2076,41 +2089,80 @@ describe('CartPage: hàng "Mã giảm giá" ở chân dính là thanh mỏng "C�
     mocks.getCouponPreviews.mockResolvedValue(USABLE);
   });
 
-  it('có mã đủ điều kiện chưa áp: cuối hàng ghi "Có thể giảm 45.000đ ›" (màu deal), không còn nút "Áp dụng" và không còn gợi ý giữa hàng', async () => {
+  it('có mã đủ điều kiện chưa áp: cuối hàng ghi "Áp dụng giảm 45.000đ" (màu deal, không mũi tên), không còn nút "Áp dụng" riêng và không còn gợi ý giữa hàng; tên truy cập của hàng nêu số giảm và mã', async () => {
     renderPage();
     const saving = await screen.findByTestId('coupon-quick-saving');
-    expect(saving).toHaveTextContent('Có thể giảm 45.000đ');
+    expect(saving).toHaveTextContent('Áp dụng giảm 45.000đ');
+    expect(saving.parentElement!.querySelector('svg')).toBeNull();
     expect(screen.queryByTestId('cart-voucher-apply-cta')).toBeNull();
-    expect(screen.queryByRole('button', { name: /Áp dụng/ })).toBeNull();
     expect(screen.queryByTestId('coupon-cta')).toBeNull();
     expect(screen.queryByTestId('coupon-hint')).toBeNull();
     expect(screen.getByTestId('coupon-label')).toHaveTextContent('Mã giảm giá');
-    expect(screen.getByTestId('coupon-row').style.minHeight).toBe('44px');
+    expect(rowButton().style.minHeight).toBe('44px');
+    expect(rowButton()).toHaveAccessibleName('Mã giảm giá, áp dụng giảm 45.000đ với mã GIAM45');
+    expect(rowButton()).not.toHaveAttribute('aria-busy');
   });
 
-  it('chạm cả hàng mở tấm chọn mã và KHÔNG tự áp mã', async () => {
+  it('chạm cả hàng áp luôn mã giảm nhiều nhất bằng đúng một lệnh áp mã, không mở tấm chọn mã; xong thì hàng ghi mã đã áp', async () => {
+    mocks.applyCoupon.mockResolvedValue(applied());
     renderPage();
     await screen.findByTestId('coupon-quick-saving');
-    fireEvent.click(screen.getByTestId('coupon-row'));
-    await waitFor(() => expect(mocks.voucherProps.at(-1)).toMatchObject({ visible: true }));
-    expect(mocks.applyCoupon).not.toHaveBeenCalled();
+    fireEvent.click(rowButton());
+    await waitFor(() => expect(mocks.applyCoupon).toHaveBeenCalledWith('GIAM45'));
+    expect(mocks.applyCoupon).toHaveBeenCalledTimes(1);
+    expect(await screen.findByTestId('coupon-code')).toHaveTextContent('GIAM45');
+    expect(screen.queryByTestId('coupon-quick-saving')).toBeNull();
+    expect(mocks.voucherProps.at(-1)?.visible ?? false).toBe(false);
   });
 
-  it('chỉ có mã sắp mở khoá (chưa đủ điều kiện): hàng giữ "Chọn mã ›", không có "Giảm X"; "Mua thêm" của dải mở khoá vẫn có', async () => {
+  it('đang áp: hàng aria-busy và mờ đi, chạm tiếp không gửi thêm lệnh', async () => {
+    let finish!: (v: unknown) => void;
+    mocks.applyCoupon.mockReturnValue(new Promise((r) => { finish = r; }));
+    renderPage();
+    await screen.findByTestId('coupon-quick-saving');
+    fireEvent.click(rowButton());
+    await waitFor(() => expect(rowButton()).toHaveAttribute('aria-busy', 'true'));
+    expect(rowButton().style.opacity).toBe('0.6');
+    fireEvent.click(rowButton());
+    expect(mocks.applyCoupon).toHaveBeenCalledTimes(1);
+    await act(async () => finish(applied()));
+    expect(await screen.findByTestId('coupon-code')).toHaveTextContent('GIAM45');
+  });
+
+  it('áp không được: lời báo của máy chủ hiện ngay dưới hàng (role=alert), tấm chọn mã không mở, hàng còn nguyên để chạm lại', async () => {
+    mocks.applyCoupon.mockRejectedValue(new HttpError('Mã giảm giá đã hết lượt dùng.', undefined, { status: 422, data: { message: 'Mã giảm giá đã hết lượt dùng.' }, headers: {} }));
+    renderPage();
+    await screen.findByTestId('coupon-quick-saving');
+    fireEvent.click(rowButton());
+    const alert = await screen.findByTestId('cart-voucher-error');
+    expect(alert).toHaveAttribute('role', 'alert');
+    expect(alert).toHaveTextContent('Mã giảm giá đã hết lượt dùng.');
+    expect(rowButton()).not.toHaveAttribute('aria-busy');
+    expect(screen.getByTestId('coupon-quick-saving')).toHaveTextContent('Áp dụng giảm 45.000đ');
+    expect(mocks.voucherProps.at(-1)?.visible ?? false).toBe(false);
+  });
+
+  it('chỉ có mã sắp mở khoá (chưa đủ điều kiện): hàng giữ "Chọn mã ›" và chạm vẫn mở tấm chọn mã, không có "Áp dụng giảm X"; "Mua thêm" của dải mở khoá vẫn có', async () => {
     mocks.getCouponPreviews.mockResolvedValue([SAP_MO]);
     renderPage();
     await screen.findByTestId('cart-voucher-unlock');
     expect(within(screen.getByTestId('freeship-progress')).getByTestId('freeship-shop-more-cta')).toBeInTheDocument();
     expect(screen.getByTestId('coupon-cta').textContent).toBe('Chọn mã');
     expect(screen.queryByTestId('coupon-quick-saving')).toBeNull();
+    fireEvent.click(rowButton());
+    await waitFor(() => expect(mocks.voucherProps.at(-1)).toMatchObject({ visible: true }));
+    expect(mocks.applyCoupon).not.toHaveBeenCalled();
   });
 
-  it('giỏ đã có mã: hàng ghi mã và "Thay đổi", không có "Giảm X"', async () => {
+  it('giỏ đã có mã: hàng ghi mã và "Thay đổi", không có "Áp dụng giảm X", chạm mở tấm chọn mã để đổi', async () => {
     mocks.getCart.mockResolvedValue(applied());
     renderPage();
     expect(await screen.findByTestId('coupon-code')).toHaveTextContent('GIAM45');
     expect(screen.getByTestId('coupon-cta').textContent).toBe('Thay đổi');
     expect(screen.queryByTestId('coupon-quick-saving')).toBeNull();
+    fireEvent.click(rowButton());
+    await waitFor(() => expect(mocks.voucherProps.at(-1)).toMatchObject({ visible: true }));
+    expect(mocks.applyCoupon).not.toHaveBeenCalled();
   });
 });
 
@@ -2612,10 +2664,11 @@ describe('CartPage: máy chủ từ chối thì giữ khoá tới khi giỏ làm
   });
 
   describe('đổi số lượng (không có khoá riêng: cờ đang gửi của dòng giữ tới khi giỏ về)', () => {
-    const TWO_UNITS = { ...OK_LINE, quantity: 2, total: 100_000 };
+    // Máy chủ tính 90.000đ cho 2 món giá 50.000đ (một món hết suất Giờ vàng): lệch đơn giá × SL nên dòng "Thành tiền" hiện.
+    const TWO_UNITS = { ...OK_LINE, quantity: 2, total: 90_000 };
 
     it('bị từ chối 409: giỏ hoàn lại nhưng "Thành tiền" (số tự nhân) chưa hiện lại cho tới khi giỏ thật về', async () => {
-      mocks.getCart.mockResolvedValue(summary({ items: [TWO_UNITS], subtotal: 100_000, itemCount: 2 }));
+      mocks.getCart.mockResolvedValue(summary({ items: [TWO_UNITS], subtotal: 90_000, itemCount: 2 }));
       mocks.updateCartItem.mockImplementationOnce(() => rejectLater(serverError('Giỏ vừa có thay đổi, bạn thử lại nhé', 409)));
       const refresh = deferred();
       const invalidate = renderLive(() => refresh.promise);
@@ -2633,7 +2686,7 @@ describe('CartPage: máy chủ từ chối thì giữ khoá tới khi giỏ làm
     });
 
     it('bị từ chối 503: không giữ cờ chờ, "Thành tiền" hiện lại ngay sau khi hoàn lại; chỉ tải lại một lần như trước', async () => {
-      mocks.getCart.mockResolvedValue(summary({ items: [TWO_UNITS], subtotal: 100_000, itemCount: 2 }));
+      mocks.getCart.mockResolvedValue(summary({ items: [TWO_UNITS], subtotal: 90_000, itemCount: 2 }));
       mocks.updateCartItem.mockImplementationOnce(() => rejectLater(serverError('Service Unavailable', 503)));
       const invalidate = renderLive(() => new Promise(() => undefined));
       await screen.findByText('Xà bông thảo mộc');

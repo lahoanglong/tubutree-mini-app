@@ -63,24 +63,30 @@ afterEach(() => {
 });
 
 describe('/thanh-toan — tách đơn theo nơi giao (D4)', () => {
-  it('tóm tắt chia theo nơi giao kèm phí giao từng kiện; báo sẽ thành 2 đơn', async () => {
+  it('tóm tắt chia theo nơi giao kèm phí giao từng kiện; đầu kiện ghi tên nơi giao, "2 kiện giao riêng" cạnh "Sản phẩm (n)" thay câu giải thích tách đơn', async () => {
     const r = await mount();
     const region = r.container.querySelector('[aria-label="Sản phẩm trong đơn"]')!;
-    expect(region.textContent).toContain('Tubu Tree giao');
-    expect(region.textContent).toContain('Mật ong Linh giao');
+    const heads = Array.from(region.querySelectorAll('[data-testid="parcel-head"]')).map((h) => h.textContent);
+    expect(heads).toEqual([expect.stringContaining('Tubu Tree'), expect.stringContaining('Mật ong Linh')]);
+    expect(region.textContent).not.toContain('Tubu Tree giao');
+    expect(region.textContent).not.toContain('Mật ong Linh giao');
     expect(region.textContent).toMatch(/Phí vận chuyển\s*30\.000/);
     expect(region.textContent).toMatch(/Phí vận chuyển\s*25\.000/);
-    expect(r.container.textContent).toContain('sẽ thành 2 đơn riêng');
+    const summary = r.container.querySelector('[data-testid="parcel-summary"]')!;
+    expect(summary.textContent).toBe('2 kiện giao riêng');
+    expect(summary.parentElement!.textContent).toMatch(/Sản phẩm \(\d+\)/);
+    expect(r.container.textContent).not.toContain('sẽ thành 2 đơn riêng');
   });
 
-  it('R5-CHECKOUT-4: giỏ chỉ hàng gian hàng tự giao (một kiện) → nói gian hàng nào giao, không nói "1 nơi giao… 1 đơn riêng"', async () => {
+  it('R5-CHECKOUT-4: giỏ chỉ hàng gian hàng tự giao (một kiện) → đầu kiện nói gian hàng nào giao, không có "1 kiện giao riêng" và không nói "1 nơi giao… 1 đơn riêng"', async () => {
     m.cart.mockResolvedValue({ ...CART, items: [SHOP_LINE], subtotal: 200000, itemCount: 1 });
     m.quote.mockResolvedValue({ ...QUOTE, subtotal: 200000, shippingFee: 25000, total: 225000, shipments: [QUOTE.shipments[1]] });
     const r = await mount();
     const region = r.container.querySelector('[aria-label="Sản phẩm trong đơn"]')!;
-    expect(region.textContent).toContain('Mật ong Linh giao');
+    expect(region.querySelector('[data-testid="parcel-head"]')!.textContent).toContain('Mật ong Linh');
     expect(region.textContent).toContain('Mật ong rừng');
-    expect(r.container.textContent).toContain('Đơn này do Mật ong Linh giao, phí giao theo gian hàng.');
+    expect(r.container.querySelector('[data-testid="parcel-summary"]')).toBeNull();
+    expect(r.container.textContent).not.toContain('Đơn này do Mật ong Linh giao');
     expect(r.container.textContent).not.toContain('nơi giao nên sẽ thành');
   });
 
@@ -104,7 +110,7 @@ describe('/thanh-toan — tách đơn theo nơi giao (D4)', () => {
     await flush(10);
     expect(m.placeOrder.mock.calls[0]![0]).toMatchObject({ paymentMethod: 'BANK_TRANSFER' });
     const region = r.container.querySelector('[aria-label="Sản phẩm trong đơn"]')!;
-    expect(region.textContent).toContain('Mật ong Linh giao');
+    expect(region.querySelector('[data-testid="parcel-head"]')!.textContent).toContain('Mật ong Linh');
     expect(region.textContent).toContain('Mật ong rừng');
     expect(region.textContent).not.toContain('Dầu gội');
   });

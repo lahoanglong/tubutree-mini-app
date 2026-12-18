@@ -123,6 +123,13 @@ function cssOverlayHitClasses(): ReadonlySet<string> {
   for (const m of css.matchAll(/(?:^|\n)\.([\w-]+)::after\s*\{([^}]*)\}/g)) {
     if (/(?:^|[;\s])position:\s*absolute\b/.test(m[2]!) && /(?:^|[;\s])inset:\s*0\b/.test(m[2]!)) found.add(m[1]!);
   }
+  // Nút trong suốt phủ cả dải Miễn phí giao hàng (`.tubu-freeship-hit`): tự `position: absolute; inset: 0` trong dải `.tubu-freeship[data-cta='true']`
+  // cao tối thiểu 44px, nên vùng chạm là cả dải. Cần cả hai luật: bỏ min-height của dải thì nút phủ một dải thấp và kiểm này đỏ.
+  const miniCss = readFileSync(resolve(__dirname, '../components/mini/mini.css'), 'utf8');
+  const stripRule = /\.tubu-freeship\[data-cta='true'\]\s*\{([^}]*)\}/.exec(miniCss);
+  const stripMin = stripRule ? /(?:^|[;\s])min-height:\s*(\d+)px/.exec(stripRule[1]!) : null;
+  const hitRule = /(?:^|\n)\.tubu-freeship-hit\s*\{([^}]*)\}/.exec(miniCss);
+  if (stripMin && Number(stripMin[1]) >= 44 && hitRule && /(?:^|[;\s])position:\s*absolute\b/.test(hitRule[1]!) && /(?:^|[;\s])inset:\s*0\b/.test(hitRule[1]!)) found.add('tubu-freeship-hit');
   overlayHitClasses = found;
   return found;
 }

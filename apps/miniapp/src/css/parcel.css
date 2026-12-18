@@ -1,0 +1,30 @@
+/* Đầu kiện ở Giỏ và Thanh toán (ParcelHeader): tên nơi giao + badge lịch giao một dòng, máy hẹp xuống tối đa hai dòng. */
+.tubu-parcel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-inline-xs) var(--space-inline-sm);
+  min-height: 24px;
+}
+.tubu-parcel-name {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--type-body-sm-size);
+  line-height: var(--type-body-sm-lh);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.tubu-parcel-name[data-blocked='true'] {
+  color: var(--color-text-warning);
+}
+/* Quà 0đ nằm trong kiện Tubu Tree như một dòng hàng: cùng nền, bóng, đệm với thẻ món; ảnh thẳng cột ảnh món (đệm trái = ô chọn 24 + khoảng 12). */
+.tubu-cart-group .tubu-gift-card {
+  margin-top: 0;
+  padding: var(--space-inline-md);
+  padding-left: calc(var(--space-inline-md) + 36px);
+  border: 0;
+  box-shadow: var(--elevation-1);
+}
+.tubu-parcel-head[data-spaced='true'] {
+  margin-bottom: var(--space-stack-sm);
+}

@@ -126,6 +126,12 @@ for (const vp of VIEWPORTS) {
       const line = (await page.getByTestId('cart-line').first().boundingBox())!;
       expect(top.y).toBeLessThan(selectAll.y);
       expect(selectAll.y).toBeLessThan(line.y);
+      // Nút "Mua thêm" trong suốt phủ đúng cả dải: vùng chạm cao ≥44px, thanh vẫn là phần tử riêng ở trong dải (không bị nút nuốt vai trò).
+      const hit = (await page.getByTestId('freeship-shop-more-cta').boundingBox())!;
+      expect(hit.height, 'vùng chạm cả dải cao ≥44px').toBeGreaterThanOrEqual(44);
+      expect(Math.abs(hit.x - top.x) + Math.abs(hit.y - top.y) + Math.abs(hit.width - top.width) + Math.abs(hit.height - top.height), 'nút phủ khít dải').toBeLessThanOrEqual(2);
+      expect(await page.getByTestId('freeship-shop-more-cta').evaluate((el) => !!el.querySelector('[role="progressbar"], [role="status"]'))).toBe(false);
+      expect((await bar.boundingBox())!.height, 'thanh mảnh 4px').toBeLessThanOrEqual(4.5);
 
       await expect(page.getByTestId('freeship-addons')).toBeVisible();
       await expect(page.getByTestId('freeship-add').first()).toBeHidden();
@@ -169,10 +175,10 @@ for (const vp of VIEWPORTS) {
       expect((await third).body).toMatchObject({ variationId: 'v-oi', quantity: 1 });
       expect(shop.lines()).toHaveLength(4);
       await expect(progress(page)).toHaveAttribute('data-reached', 'true');
-      await expect(progress(page)).toHaveText('🎉 Đơn hàng đã được Miễn phí giao hàng');
+      await expect(progress(page)).toHaveText('Đơn hàng đã được Miễn phí giao hàng');
       await expect(page.getByTestId('freeship-bar')).toHaveCount(0);
       await expect(page.getByTestId('freeship-addons')).toHaveCount(0);
-      // W166: dòng chúc mừng gọn một dòng như Mini App, không giữ chiều cao 56px của khối chưa đạt.
+      // W166: dòng chúc mừng gọn một dòng như Mini App, không giữ chiều cao vùng chạm 44px của khối chưa đạt.
       const reached = (await progress(page).boundingBox())!;
       expect(reached.height, 'dòng chúc mừng cao ≤40px').toBeLessThanOrEqual(40);
       expect(reached.height, 'dòng chúc mừng vẫn đủ một dòng chữ').toBeGreaterThan(20);

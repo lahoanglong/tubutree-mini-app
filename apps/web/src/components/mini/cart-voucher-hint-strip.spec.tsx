@@ -13,12 +13,13 @@ const APPLY = {
   saving: 45_000,
   text: '🎟️ Bạn có mã giảm giá 45.000đ đủ điều kiện',
   ariaLabel: 'Áp dụng ngay mã GIAM45',
+  rowAria: 'Mã giảm giá, áp dụng giảm 45.000đ với mã GIAM45',
 };
 const UNLOCK = {
   code: 'GIAM80',
   missing: 30_000,
   pct: 90,
-  text: '🔥 Mua thêm 30.000đ để mở khoá mã giảm giá 80.000đ',
+  text: 'Mua thêm 30.000đ để mở mã giảm giá 80.000đ',
   barAria: 'Đã đạt 90% đơn tối thiểu của mã giảm giá',
 };
 const both: CartVoucherHint = { apply: APPLY, unlock: UNLOCK };
@@ -59,7 +60,7 @@ describe('CartVoucherHintStrip (web)', () => {
   it('mã sắp mở khoá: dòng nhắc đúng chữ, thanh progressbar đúng mức (min 0, max 100) và tên truy cập; không có nút', () => {
     const { container } = mount(<CartVoucherHintStrip hint={{ apply: null, unlock: UNLOCK }} />);
     expect(q(container, 'cart-voucher-unlock')!.dataset.kind).toBe('unlock');
-    expect(q(container, 'cart-voucher-unlock')!.textContent).toContain('🔥 Mua thêm 30.000đ để mở khoá mã giảm giá 80.000đ');
+    expect(q(container, 'cart-voucher-unlock')!.textContent).toContain('Mua thêm 30.000đ để mở mã giảm giá 80.000đ');
     const bar = q(container, 'cart-voucher-unlock-bar')!;
     expect(bar.getAttribute('role')).toBe('progressbar');
     expect(bar.getAttribute('aria-valuenow')).toBe('90');

@@ -23,6 +23,7 @@ import { AdventGreenStrip, ChristmasHomeHero } from '@/components/home/season/ch
 import { TetHomeHero } from '@/components/home/season/tet-home';
 import { GiftAiSheet } from '@/components/gift/gift-ai-sheet';
 import { CartShipTo } from '@/components/cart/cart-ship-to';
+import { ParcelHeader } from '@/components/cart/parcel-header';
 import { cartShipToView } from '@tubutree/app-core/commerce/cart-ship-to';
 import { OrderConsent } from '@/components/order-consent';
 import { pdpBuyModes } from '@tubutree/app-core/commerce/pdp-buy-modes';
@@ -42,8 +43,8 @@ const GALLERY_REEL_ITEMS = [
   { slug: 'nuoc-rua-chen', name: 'Nước rửa chén sinh học', thumbnail: null, seen: false },
 ];
 const GALLERY_VOUCHER_HINT: CartVoucherHint = {
-  apply: { code: 'GIAM45', label: 'GIAM45', saving: 45_000, text: '🎟️ Bạn có mã giảm giá 45.000đ đủ điều kiện', ariaLabel: 'Áp dụng ngay mã GIAM45' },
-  unlock: { code: 'GIAM80', missing: 30_000, pct: 90, text: '🔥 Mua thêm 30.000đ để mở khoá mã giảm giá 80.000đ', barAria: 'Đã đạt 90% đơn tối thiểu của mã giảm giá' },
+  apply: { code: 'GIAM45', label: 'GIAM45', saving: 45_000, text: '🎟️ Bạn có mã giảm giá 45.000đ đủ điều kiện', ariaLabel: 'Áp dụng ngay mã GIAM45', rowAria: 'Mã giảm giá, áp dụng giảm 45.000đ với mã GIAM45' },
+  unlock: { code: 'GIAM80', missing: 30_000, pct: 90, text: 'Mua thêm 30.000đ để mở mã giảm giá 80.000đ', barAria: 'Đã đạt 90% đơn tối thiểu của mã giảm giá' },
 };
 const GALLERY_REFILL_OFFER = {
   productId: 'p-refill', slug: 'refill-nuoc-rua-chen-10l', name: 'Túi Refill nước rửa chén 10L', thumbnail: null, variationId: 'v-refill',
@@ -598,6 +599,21 @@ export function DsGallery() {
           </Variant>
           <Variant label="chưa có địa chỉ">
             <CartShipTo view={cartShipToView({ pending: false, area: null })} href="/tai-khoan/dia-chi" />
+          </Variant>
+        </Group>
+
+        <Group name="parcel-header">
+          <Variant label="Tubu Tree trong giỏ có kiện khu">
+            <ParcelHeader fulfiller={{ kind: 'TUBU' }} lines={[]} groups={3} cartHasZone />
+          </Variant>
+          <Variant label="Chợ Deli">
+            <ParcelHeader fulfiller={{ kind: 'MERCHANT', name: 'Chợ Deli' }} lines={[{ foodLine: true }]} groups={3} cartHasZone />
+          </Variant>
+          <Variant label="La Vie Est Belle">
+            <ParcelHeader fulfiller={{ kind: 'MERCHANT', name: 'La Vie Est Belle' }} lines={[{ flowerLine: true }]} groups={3} cartHasZone />
+          </Variant>
+          <Variant label="gian hàng tạm nghỉ">
+            <ParcelHeader fulfiller={{ kind: 'UNAVAILABLE', reason: 'STORE_PAUSED', name: 'Fuwa3e' }} lines={[]} groups={2} cartHasZone={false} />
           </Variant>
         </Group>
 

@@ -132,7 +132,7 @@ describe('GiftCombosView (/bo-qua-tang)', () => {
     const c = await mount(landing());
     click(addAllButtons(c)[0]!);
     await flush();
-    expect(cues(c)[0]!.textContent).toBe('Đã thêm cả combo vào giỏMua thêm 49.000đ để được Miễn phí giao hàng 🚚');
+    expect(cues(c)[0]!.textContent).toBe('Đã thêm cả combo vào giỏMua thêm 49.000đ để được Miễn phí giao hàng');
     const giftTrial = { base: 220_000, minOrder: 299_000, nextMinOrder: 299_000, shortfall: 79_000, options: [{ variationId: 'g1' }], selectedVariationId: null, declined: false };
     mocks.addAll.mockResolvedValueOnce({ items: [{ stock: 5, total: 220_000 }], freeship: true, freeshipThreshold: 199_000, giftTrial });
     click(addAllButtons(c)[1]!);

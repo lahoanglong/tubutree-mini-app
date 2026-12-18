@@ -387,7 +387,7 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
     click(qa(c, 'freeship-add')[0]!);
     await flush(6);
     expect(q(c, 'freeship-progress')!.dataset.reached).toBe('true');
-    expect(q(c, 'freeship-progress')!.textContent).toBe('🎉 Đơn hàng đã được Miễn phí giao hàng');
+    expect(q(c, 'freeship-progress')!.textContent).toBe('Đơn hàng đã được Miễn phí giao hàng');
     expect(q(c, 'freeship-bar')).toBeNull();
     expect(q(c, 'freeship-addons')).toBeNull();
   });
@@ -415,11 +415,12 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
     expect(state.addCalls).toHaveLength(0);
   });
 
-  it('W51B chưa đạt ngưỡng: nút "Mua thêm" nằm trong thanh, tên truy cập nêu số còn thiếu, bấm đưa về Trang chủ', async () => {
+  it('W51B chưa đạt ngưỡng: nút "Mua thêm" trong suốt phủ cả thanh, tên truy cập nêu số còn thiếu, bấm đưa về Trang chủ', async () => {
     const c = await mount();
     const cta = q(c, 'freeship-shop-more-cta')!;
     expect(q(c, 'freeship-progress')!.contains(cta)).toBe(true);
-    expect(cta.textContent).toBe('Mua thêm');
+    expect(cta.childNodes).toHaveLength(0);
+    expect(q(c, 'freeship-progress')!.querySelector('[role="status"]')!.textContent).toMatch(/^Mua thêm 51\.000đ/);
     expect(cta.getAttribute('aria-label')).toBe('Mua thêm: còn thiếu 51.000đ để được Miễn phí giao hàng');
     expect(state.push).not.toHaveBeenCalled();
     click(cta);
@@ -462,7 +463,7 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
       { freeship: false },
     );
     const c = await mount();
-    expect(q(c, 'freeship-progress')!.textContent).toContain('Mua thêm 51.000đ để được Miễn phí giao hàng cho phần hàng Tubu Tree giao');
+    expect(q(c, 'freeship-progress')!.textContent).toContain('Thêm 51.000đ hàng Tubu để Miễn phí giao hàng');
   });
 
   it('gợi ý bỏ qua món do gian hàng tự giao hoặc tạm nghỉ', async () => {

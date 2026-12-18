@@ -1,14 +1,15 @@
 'use client';
 
-import { ParcelZoneNote } from '@/components/zone/parcel-zone-note';
-import { useState } from 'react';
+import { ParcelHeader } from '@/components/cart/parcel-header';
+import { zonesInCart } from '@tubutree/shared-types';
+import { Fragment, useState } from 'react';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { collapseCheckoutLines } from '@tubutree/app-core/commerce/checkout-display';
 import type { LineAction, LineProblem } from '@tubutree/app-core/commerce/checkout-issues';
 import { WaivedShippingValue } from '@/components/checkout/pickup-section';
 import { ProductThumb } from '@/components/mini';
 import { formatVnd, type CartLine } from '@/lib/shop-client';
-import { foodGroupNote, fulfillerLabel } from '@/lib/shipments';
+import { fulfillerLabel, groupByFulfiller } from '@/lib/shipments';
 import { ui } from '@/lib/guest-ui';
 import { variationLabel } from '@/lib/variation-label';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
@@ -21,7 +22,7 @@ import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 /** Đang tính lại báo giá: giữ số cũ nhưng mờ đi. */
 export const RECALC_DIM = 'opacity-50';
 
-export type CheckoutLineView = Pick<CartLine, 'id' | 'productName' | 'variationName' | 'quantity' | 'unitPrice' | 'total' | 'thumbnail'> & Partial<Pick<CartLine, 'flowerLine' | 'foodLine'>>;
+export type CheckoutLineView = Pick<CartLine, 'id' | 'productName' | 'variationName' | 'quantity' | 'unitPrice' | 'total' | 'thumbnail'> & Partial<Pick<CartLine, 'flowerLine' | 'foodLine' | 'fulfiller'>>;
 
 /** Không có dòng lỗi nào (thanh toán không đăng nhập: giỏ lỗi thì máy chủ trả lỗi chung). */
 export const NO_LINE_FIX: LineFixView = { problems: {}, pendingIds: [], errorFor: null, errorText: null, onFix: () => undefined };
@@ -45,14 +46,14 @@ export function DesktopLines({ items, shipments, fix }: { items: CheckoutLineVie
   const [expanded, setExpanded] = useState(false);
   // Dòng lỗi nằm sau chỗ gập thì khách thấy nút đặt bị khoá mà không thấy lý do: có dòng lỗi thì mở hết.
   const { shown, hiddenCount, hiddenTotal } = collapseCheckoutLines(items, expanded || Object.keys(fix.problems).length > 0);
+  const parcelCount = groupByFulfiller(items).length;
+  const cartHasZone = zonesInCart(items).length > 0;
   return (
     <div role="region" aria-label="Sản phẩm trong đơn" className="mt-2 hidden space-y-1 text-sm md:block">
       {shipments
         ? shipments.map((sh) => (
             <div key={sh.key} className="space-y-1 border-b border-[var(--color-border-subtle)] pb-2 last:border-b-0">
-              <p className="text-caption font-semibold text-[color:var(--color-text-primary)]">{fulfillerLabel(sh.fulfiller)}</p>
-              <ParcelZoneNote lines={items.filter((it) => sh.itemIds.includes(it.id))} nationwide={items.some((it) => it.flowerLine || it.foodLine)} className="text-caption text-[color:var(--color-text-secondary)]" />
-              {foodGroupNote(sh.fulfiller, shipments.length) && <p className="text-caption text-[color:var(--color-text-secondary)]" data-testid="food-group-note">{foodGroupNote(sh.fulfiller, shipments.length)?.join(' ')}</p>}
+              <ParcelHeader as="h3" fulfiller={sh.fulfiller} lines={items.filter((it) => sh.itemIds.includes(it.id))} groups={shipments.length} cartHasZone={cartHasZone} />
               {items
                 .filter((it) => sh.itemIds.includes(it.id))
                 .map((it) => (
@@ -68,7 +69,15 @@ export function DesktopLines({ items, shipments, fix }: { items: CheckoutLineVie
               </div>
             </div>
           ))
-        : shown.map((it) => <LineRow key={it.id} item={it} fix={fix} />)}
+        : // Chưa có báo giá (hay báo giá lỗi, ví dụ địa chỉ ngoài TP.HCM): vẫn nhóm theo nơi giao để kiện Thực phẩm/Hoa giữ badge "Chỉ TP.HCM".
+          groupByFulfiller(shown).map((g) => (
+            <Fragment key={g.key}>
+              <ParcelHeader as="h3" fulfiller={g.fulfiller} lines={g.items} groups={parcelCount} cartHasZone={cartHasZone} />
+              {g.items.map((it) => (
+                <LineRow key={it.id} item={it} fix={fix} />
+              ))}
+            </Fragment>
+          ))}
       {!shipments && (hiddenCount > 0 || expanded) && (
         <button
           type="button"
@@ -84,9 +93,9 @@ export function DesktopLines({ items, shipments, fix }: { items: CheckoutLineVie
   );
 }
 
-function LineVariationNote({ name }: { name: string }) {
+function lineMeta(name: string, qty: string): string {
   const label = variationLabel(name);
-  return label ? <div className="text-caption text-[color:var(--color-text-tertiary)]">{label}</div> : null;
+  return label ? `${label} · ${qty}` : qty;
 }
 
 function LineRow({ item, fix }: { item: CheckoutLineView; fix: LineFixView }) {
@@ -157,29 +166,30 @@ export function MobileItems({
   if (items.length === 0) return null;
   const count = items.reduce((sum, it) => sum + it.quantity, 0);
   const groups = shipments
-    ? shipments.map((sh) => ({ key: sh.key, shipment: sh, lines: items.filter((it) => sh.itemIds.includes(it.id)) }))
-    : [{ key: 'all', shipment: null, lines: items }];
+    ? shipments.map((sh) => ({ key: sh.key, shipment: sh, fulfiller: sh.fulfiller, lines: items.filter((it) => sh.itemIds.includes(it.id)) }))
+    : // Chưa có báo giá (hay một kiện Tubu): nhóm theo nơi giao của dòng giỏ để kiện Thực phẩm/Hoa có badge lịch giao ngay từ đầu.
+      groupByFulfiller(items).map((g) => ({ key: g.key, shipment: null, fulfiller: g.fulfiller, lines: g.items }));
+  const cartHasZone = zonesInCart(items).length > 0;
   return (
     <div className="md:hidden">
-      <h2 className="font-ui text-sm font-semibold leading-5">Sản phẩm ({count})</h2>
-      {splitNote && <p className="mt-2.5 text-caption text-[color:var(--color-text-secondary)]">{splitNote}</p>}
+      {/* "Sản phẩm (n)" và số kiện cùng một dòng; lịch giao từng kiện nằm ở badge đầu kiện. */}
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-ui text-sm font-semibold leading-5">Sản phẩm ({count})</h2>
+        {splitNote && <span data-testid="parcel-summary" className="text-caption text-[color:var(--color-text-secondary)]">{splitNote}</span>}
+      </div>
       <div className="mt-2.5 space-y-3">
         {groups.map((g) => (
           <section key={g.key} aria-label={g.shipment ? fulfillerLabel(g.shipment.fulfiller) : 'Sản phẩm sẽ mua'}>
-            {g.shipment && <p className={`text-sm font-semibold ${items.some((it) => it.flowerLine || it.foodLine) ? '' : 'mb-2'}`}>{fulfillerLabel(g.shipment.fulfiller)}</p>}
-            {g.shipment && <ParcelZoneNote lines={g.lines} nationwide={items.some((it) => it.flowerLine || it.foodLine)} className="mb-2 text-caption text-[color:var(--color-text-secondary)]" />}
-            {g.shipment && foodGroupNote(g.shipment.fulfiller, groups.length) && (
-              <p className="mb-2 text-caption text-[color:var(--color-text-secondary)]" data-testid="food-group-note">{foodGroupNote(g.shipment.fulfiller, groups.length)?.join(' ')}</p>
-            )}
+            <ParcelHeader spaced fulfiller={g.fulfiller} lines={g.lines} groups={groups.length} cartHasZone={cartHasZone} />
             <div className="space-y-3">
               {g.lines.map((it) => (
                 <div key={it.id} className="flex items-center gap-2.5">
                   <ProductThumb src={it.thumbnail} alt={it.productName} size={48} />
                   <div className="min-w-0 flex-1">
                     <div className="line-clamp-2 text-sm">{it.productName}</div>
-                    <LineVariationNote name={it.variationName} />
+                    {/* Phân loại và đơn giá × số lượng chung một dòng chú thích (cùng Mini App). */}
                     <div className="text-caption tabular-nums text-[color:var(--color-text-tertiary)]">
-                      {formatVnd(it.unitPrice)} × {it.quantity}
+                      {lineMeta(it.variationName, `${formatVnd(it.unitPrice)} × ${it.quantity}`)}
                     </div>
                     <LineProblemNote id={it.id} fix={fix} />
                   </div>

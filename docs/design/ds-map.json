@@ -1331,6 +1331,17 @@
         "/cart"
       ]
     }
+ ,
+    {
+      "name": "ParcelHeader",
+      "miniapp": "apps/miniapp/src/components/cart/parcel-header.tsx",
+      "web": "apps/web/src/components/cart/parcel-header.tsx",
+      "props": "ParcelHeaderProps",
+      "screens": [
+        "/cart",
+        "/checkout"
+      ]
+    }
   ],
   "webOnly": [
     {

@@ -106,7 +106,6 @@ const ALLOWED: Record<string, string> = {
   '.tubu-reel-skel-label | width': 'Web: ô nhãn rộng bằng vòng, thanh chờ bên trong 75% x 12px căn giữa; Mini vẽ thanh chờ 56px trực tiếp.',
   '.tubu-reel-skel-label | height': 'Xem .tubu-reel-skel-label | width: web giữ ô 32px bằng nhãn thật cho khỏi nhảy.',
   // Thanh Miễn phí giao hàng.
-  '.tubu-freeship | min-height': 'Web chừa chỗ hai dòng chữ + thanh (chú thích mini.css), Mini chừa một dòng + thanh (56px). Chủ chưa quyết giữ bên nào: nêu ở báo cáo W142C.',
   // Thẻ gói Refill ở trang chi tiết (tubu-w13-01, w47-01): web để nền cho dải chứa thẻ (dải chọn cách mua `.tubu-buy-modes` đã tô nền trắng), Mini tự tô.
   '.tubu-buy-mode-tag | white-space': 'Web cho nhãn tiết kiệm xuống dòng để không mất số ở 375px (809b40065); Mini chưa đổi vì gói này không đổi Mini.',
   '.tubu-refill-offer | background': 'Web: ở trang chi tiết thẻ nằm trong dải chọn cách mua (`.tubu-buy-modes`) đã tô --color-bg-surface nên không tô lại; Mini thẻ tự là dải trắng.',

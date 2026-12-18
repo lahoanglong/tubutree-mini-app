@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ZoneDeliveryNotes } from '../components/zone-delivery-notes';
 import { Page, useNavigate, useSnackbar } from 'zmp-ui';
 import { Box } from '../components/ui/box';
 import { useSmartNavigate } from '../lib/smart-nav';
@@ -86,7 +85,7 @@ import { Button } from '../components/ui/button';
 import { useLockedMutation } from '../components/game/use-locked-mutation';
 import { rowKeyboardProps } from '../components/ui/row-keyboard';
 import { PriceTag } from '../components/ui/price-tag';
-import { Heading, Text } from '../components/ui/text';
+import { Text } from '../components/ui/text';
 import { fulfillerLabel, groupByFulfiller, showFulfillerHeaders, tubuSubtotal } from '../utils/shipments';
 import { cartKey, useCartKey } from '../services/cart-key';
 import { useNotify } from '../hooks/use-notify';
@@ -112,6 +111,9 @@ import { refillSavingBadge } from '@tubutree/app-core/refill/refill-saving';
 import { RefillSwapLink } from '../components/refill/refill-swap-link';
 import { useCartRefill } from '../components/refill/use-cart-refill';
 import { CartNudges } from '../components/cart/cart-nudges';
+import { ParcelHeader } from '../components/cart/parcel-header';
+import { parcelSummary } from '@tubutree/app-core/commerce/parcel-badges';
+import { zonesInCart } from '@tubutree/shared-types';
 import { joinVariationLine, variationLabel } from '../utils/variation-label';
 import { SilentBoundary } from '../components/route-shell';
 import { usePublicConfig } from '../hooks/use-public-config';
@@ -622,6 +624,22 @@ export default function CartPage() {
     startCheckout(selectedItems);
   };
 
+  // Quà 0đ đi cùng kiện Tubu Tree: nằm ngay dưới món của kiện đó như một dòng hàng; giỏ không có kiện Tubu thì đứng sau các kiện như cũ.
+  const giftGroupKey = groups.find((g) => g.fulfiller.kind === 'TUBU')?.key ?? null;
+  const cartHasZone = zonesInCart(summary.items).length > 0;
+  const giftRow = giftTrialShown ? (
+    <GiftTrialRow
+      summary={giftTrialShown}
+      showLocked={giftLockedShown}
+      busy={giftChoice.isPending}
+      onChoose={(variationId) => {
+        if (giftChoice.isPending) return;
+        // Cùng phần có giá với ô quà đang hiện: quà hiện theo phần chọn thì phải đọc lại phần chọn, không thì ô quà giữ lựa chọn cũ.
+        giftChoice.mutate({ variationId, itemIds: pricingAll ? undefined : pricingLines.map((l) => l.id), sig: settledSubsetSig });
+      }}
+    />
+  ) : null;
+
   return (
     <Page style={{ background: 'var(--color-bg-canvas)', paddingBottom: 'calc(var(--sticky-bar-h, 150px) + 16px)' }}>
       <PageHeader title="Giỏ hàng" />
@@ -701,9 +719,14 @@ export default function CartPage() {
               previewKey={previewSelection?.key ?? ''}
             />
           )}
-          {/* Chọn tất cả */}
-          <Box px={3} pt={2}>
+          {/* Chọn tất cả + số kiện trên cùng một dòng: thay câu giải thích tách đơn. */}
+          <Box px={3} pt={2} flex alignItems="center" justifyContent="space-between" style={{ gap: 8 }}>
             <Checkbox checked={allSelected} onChange={toggleAll} label="Chọn tất cả" />
+            {withHeaders && parcelSummary(groups.length) && (
+              <Text variant="caption" tone="secondary" as="span" data-testid="parcel-summary">
+                {parcelSummary(groups.length)}
+              </Text>
+            )}
           </Box>
           {selectionPriceFailed && (
             <div
@@ -721,16 +744,6 @@ export default function CartPage() {
               </Button>
             </div>
           )}
-          {withHeaders && (
-            <Box px={3} pt={2}>
-              <Text variant="caption" tone="secondary" as="div" style={{ lineHeight: 18 / 13 }}>
-                Giỏ có hàng do nhiều nơi giao: mỗi nơi giao thành một đơn riêng, có phí giao riêng.
-              </Text>
-            </Box>
-          )}
-          <div style={{ padding: '0 var(--space-inset-page) var(--space-inset-card)' }}>
-            <ZoneDeliveryNotes lines={summary.items} />
-          </div>
           {groups.map((g) => {
             // Các món cùng bộ combo gom dưới một đầu nhóm; món lẻ vẽ như cũ phía dưới. API cũ không có nhóm thì mọi món là món lẻ.
             const comboWaiting = comboSavingPending({ editing: summary.comboPending, partial: subsetSig !== null, priced: priced !== null });
@@ -754,18 +767,15 @@ export default function CartPage() {
             };
             return (
               <section key={g.key} aria-label={withHeaders ? fulfillerLabel(g.fulfiller) : 'Sản phẩm trong giỏ'}>
-                {withHeaders && (
-                  <Heading variant="title-sm" as="h2" font="ui" style={{ padding: '12px 12px 0' }}>
-                    {fulfillerLabel(g.fulfiller)}
-                  </Heading>
-                )}
-                <Box p={3} pt={2} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <Box p={3} pt={2} className="tubu-cart-group" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <ParcelHeader fulfiller={g.fulfiller} lines={g.items} groups={groups.length} cartHasZone={cartHasZone} />
                   {blocks.map((block) => (
                     <CartComboBlock key={block.group.id} block={block} headingAs={withHeaders ? 'h3' : 'h2'}>
                       {block.lines.map(renderLine)}
                     </CartComboBlock>
                   ))}
                   {loose.map(renderLine)}
+                  {g.key === giftGroupKey && giftRow}
                 </Box>
               </section>
             );
@@ -785,20 +795,7 @@ export default function CartPage() {
               <EventGiftCard cart subtotal={freeshipBase} free={freeship.reached} />
             </Suspense>
           )}
-          {giftTrialShown && (
-            <Box px={3}>
-              <GiftTrialRow
-                summary={giftTrialShown}
-                showLocked={giftLockedShown}
-                busy={giftChoice.isPending}
-                onChoose={(variationId) => {
-                  if (giftChoice.isPending) return;
-                  // Cùng phần có giá với ô quà đang hiện: quà hiện theo phần chọn thì phải đọc lại phần chọn, không thì ô quà giữ lựa chọn cũ.
-                  giftChoice.mutate({ variationId, itemIds: pricingAll ? undefined : pricingLines.map((l) => l.id), sig: settledSubsetSig });
-                }}
-              />
-            </Box>
-          )}
+          {giftRow && giftGroupKey === null && <Box px={3}>{giftRow}</Box>}
         </>
       )}
 
@@ -1144,8 +1141,9 @@ function CartLineRow({
             onChange={(q) => setLocalQty(q < localQty && line.quantity > line.stock ? Math.min(q, overStockTarget(line.stock)) : q)}
           />
         </Box>
-        {/* Số của server (line.total): máy chủ có thể tính lại giá cả dòng (flash hết suất). Ẩn khi SL chưa khớp server (chờ debounce) và khi PATCH còn bay (số lúc đó do client tự nhân). */}
-        {line.quantity > 1 && localQty === line.quantity && !pending && (
+        {/* Thành tiền chỉ khi số máy chủ khác đơn giá × số lượng (Giờ vàng hết suất giữa chừng: vài món giá thường); còn lại khách tự thấy, bỏ dòng thừa.
+            Ẩn khi SL chưa khớp máy chủ (chờ debounce) và khi PATCH còn bay (số lúc đó do client tự nhân). */}
+        {line.quantity > 1 && localQty === line.quantity && !pending && line.total !== line.unitPrice * line.quantity && (
           <Text variant="caption" tone="secondary" as="div" style={{ lineHeight: 18 / 13, display: 'block', fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
             Thành tiền {formatVnd(line.total)}
           </Text>
@@ -1196,10 +1194,11 @@ function CouponRow({
   /** Mở tấm chọn mã (do trang giữ, ngoài chân dính). */
   onOpen: () => void;
 }) {
-  // Chỉ gợi ý khi giỏ chưa có mã: không tự áp, khách bấm "Áp dụng" hoặc chọn ở tấm chọn mã.
+  // Chỉ gợi ý khi giỏ chưa có mã: không tự áp lúc mở giỏ, khách chạm hàng mã để áp mã tốt nhất hoặc chọn ở tấm chọn mã.
   const v = useCartVoucherHint({ currentCode: summary.couponCode, subtotal, productIds, previewParams, previewKey });
   const hint = v.usable;
-  // Có mã đủ điều kiện chưa áp: cuối hàng ghi "Giảm {số tiền} ›" (mã giảm nhiều nhất); cả hàng là một vùng chạm mở tấm chọn mã, không có nút áp riêng.
+  // Có mã đủ điều kiện chưa áp: cuối hàng ghi "Áp dụng giảm {số tiền}" (mã giảm nhiều nhất) và chạm cả hàng là áp luôn mã đó (một chạm);
+  // đã có mã hoặc chưa có mã dùng được thì chạm mở tấm chọn mã. Mỗi trạng thái một hành động, không nút phụ.
   const quick = summary.couponCode ? null : (v.hint?.apply ?? null);
 
   return (
@@ -1219,8 +1218,15 @@ function CouponRow({
           role="button"
           data-testid="coupon-row"
           {...rowKeyboardProps()}
+          aria-busy={v.applying || undefined}
+          aria-label={quick ? quick.rowAria : undefined}
           onClick={() => {
             haptic('light');
+            // Một chạm: có mã dùng được mà giỏ chưa áp thì áp luôn mã giảm nhiều nhất; còn lại mở tấm chọn mã.
+            if (quick) {
+              if (!v.applying) v.apply(quick.code);
+              return;
+            }
             onOpen();
           }}
           style={{
@@ -1233,6 +1239,7 @@ function CouponRow({
             justifyContent: 'space-between',
             gap: 8,
             cursor: 'pointer',
+            opacity: v.applying ? 0.6 : undefined,
           }}
         >
           <Box flex alignItems="center" style={{ gap: 8, minWidth: 0, flex: 1 }}>
@@ -1290,10 +1297,17 @@ function CouponRow({
             >
               {quick ? fillCopy('cart.voucherHint.rowSaving', { x: formatVnd(quick.saving) }) : summary.couponCode ? 'Thay đổi' : 'Chọn mã'}
             </Text>
-            <ChevronRight size={16} color="var(--color-text-brand)" aria-hidden />
+            {!quick && <ChevronRight size={16} color="var(--color-text-brand)" aria-hidden />}
           </Box>
         </Box>
       </Box>
+      {v.error && (
+        <div role="alert" data-testid="cart-voucher-error">
+          <Text variant="caption" tone="danger" as="div" style={{ lineHeight: 18 / 13 }}>
+            {v.error}
+          </Text>
+        </div>
+      )}
     </>
   );
 }
@@ -1302,14 +1316,15 @@ function CouponRow({
 const COMPACT_ROW = { padding: 0 } as const;
 
 /**
- * Dải Hộp Xanh ở đầu giỏ, thay chỗ dải Miễn phí giao hàng khi đã đạt ngưỡng (một dải tại một thời điểm). Dùng chung khung `tubu-freeship` nên đổi dải
- * không đổi chiều cao. "Ghép thêm" mở trang ghép `/green-box` (cùng web `/hop-xanh`). Bậc cao nhất: một dòng xác nhận, không thanh, không nút.
+ * Dải Hộp Xanh ở đầu giỏ, thay chỗ dải Miễn phí giao hàng khi đã đạt ngưỡng (một dải tại một thời điểm). Cùng khung `tubu-freeship` và cùng kiểu gọn:
+ * một dòng chữ + thanh mảnh, cả dải là một vùng chạm mở trang ghép `/green-box` (cùng web `/hop-xanh`); các mốc đọc ở nhãn của thanh.
+ * Bậc cao nhất: một dòng xác nhận, không thanh, không bấm.
  */
 function GreenBoxStrip({ view, onMore }: { view: GreenBoxProgressView; onMore: () => void }) {
   const label = (
-    <p role="status" aria-live="polite" aria-atomic="true" className="tubu-freeship-text">
+    <span role="status" aria-live="polite" aria-atomic="true" className="tubu-freeship-text">
       {view.text}
-    </p>
+    </span>
   );
   if (view.done) {
     return (
@@ -1320,25 +1335,17 @@ function GreenBoxStrip({ view, onMore }: { view: GreenBoxProgressView; onMore: (
   }
   return (
     <div data-testid="green-box-progress" data-reached="false" data-cta="true" className="tubu-freeship">
-      <div className="tubu-freeship-head">
+      <span className="tubu-freeship-head">
         {label}
-        <Button variant="secondary" className="tubu-freeship-cta" data-testid="green-box-more-cta" aria-label={greenBoxWebCopy('ctaAria')} onPress={onMore}>
-          {greenBoxWebCopy('cta')}
-        </Button>
-      </div>
-      <div
-        role="progressbar"
-        aria-label={view.marksText}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={view.pct}
-        className="tubu-freeship-track"
-      >
-        <div className="tubu-freeship-fill" style={{ width: `${view.pct}%` }} />
-      </div>
-      <p className="tubu-freeship-text" data-testid="green-box-marks">
-        {view.marksText}
-      </p>
+        <ChevronRight size={16} aria-hidden="true" className="tubu-freeship-chevron" />
+      </span>
+      <span className="tubu-freeship-rail">
+        <span role="progressbar" aria-label={view.marksText} aria-valuemin={0} aria-valuemax={100} aria-valuenow={view.pct} className="tubu-freeship-track">
+          <span className="tubu-freeship-fill" style={{ width: `${view.pct}%` }} />
+        </span>
+      </span>
+      {/* Nút phủ cả dải, đứng cạnh chữ và thanh (cùng FreeShippingProgressBar): thanh giữ vai trò progressbar, chữ vẫn là vùng status. */}
+      <button type="button" className="tubu-freeship-hit" data-testid="green-box-more-cta" aria-label={greenBoxWebCopy('ctaAria')} onClick={onMore} />
     </div>
   );
 }
