@@ -14,7 +14,7 @@ export const PDP_BLOCK_ORDER = [
   'shipping', // Ưu đãi, Vận chuyển, lưu ý
   'benefits', // Điểm nổi bật (`pdpHighlights`): tối đa 3 dòng gộp Điểm cộng xanh, mô tả ngắn, chứng nhận
   // Hai khối sau nằm trong thẻ "Chi tiết sản phẩm" (`data-pdp-group="details"`), sau phần thông số nhanh mở sẵn (`pdpQuickSpecs`, không phải
-  // khối riêng): Mô tả mở sẵn rồi dòng gập Thành phần.
+  // khối riêng; Thực phẩm/Hoa có `quickSpecs` cũng vẽ ở đây): Mô tả mở sẵn rồi dòng gập Thành phần.
   'description',
   'ingredients',
   'story', // chỉ khi sản phẩm có câu chuyện riêng được bật

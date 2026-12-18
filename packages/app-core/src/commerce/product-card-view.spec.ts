@@ -127,6 +127,24 @@ describe('nhãn đứng đầu tên', () => {
     expect(labelOf({})).toBeNull();
   });
 
+  it('Đặt trước (Mua hộ) đứng sau combo, trước mọi nhãn bán hàng; "Hình minh hoạ" chỉ trên thẻ lưới và kệ vừa', () => {
+    expect(labelOf({ preorder: true, isFeatured: true, ...NEW }, { inCombo: true })?.kind).toBe(
+      'combo',
+    );
+    expect(labelOf({ preorder: true, isFeatured: true, ...NEW })).toEqual({
+      kind: 'preorder',
+      text: 'Đặt trước',
+      spoken: 'Đặt trước',
+    });
+    const caption = (variant: ProductCardInput['variant'], illustrative?: boolean) =>
+      view({ product: product({ illustrative }), variant }).imageCaption;
+    expect(caption('grid', true)).toBe('Hình minh hoạ');
+    expect(caption('rail-md', true)).toBe('Hình minh hoạ');
+    expect(caption('rank', true)).toBeNull();
+    expect(caption('line', true)).toBeNull();
+    expect(caption('grid')).toBeNull();
+  });
+
   it('Miễn phí giao hàng chỉ khi Tubu giao và giá hiển thị đạt ngưỡng', () => {
     const free = (p: Partial<ProductCard>, threshold: number | null | undefined) =>
       view({ product: product({ basePrice: 200_000, ...p }), freeShipThreshold: threshold }).label?.kind === 'freeship';

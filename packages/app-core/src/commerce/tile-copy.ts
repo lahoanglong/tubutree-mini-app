@@ -14,6 +14,8 @@ export const TILE_COPY = {
   'badge.featured': 'Tubu chọn',
   'badge.loved': 'Được yêu thích',
   'badge.freeship': 'Miễn phí giao hàng',
+  'badge.preorder': 'Đặt trước',
+  'image.illustrative': 'Hình minh hoạ',
   'badge.flashSpoken': 'Giờ vàng giảm {pct}%',
   'badge.discountSpoken': 'Giảm {pct}%',
   'stock.out': 'Tạm hết hàng',

@@ -233,6 +233,32 @@ describe('ChodeliPartnerOrderSender', () => {
       expect(prisma.partnerOrderPush.rows.size).toBe(0);
     });
 
+    it('đơn có Mua hộ: báo admin để KAM đặt tay (kể cả khi chỉ có Mua hộ và không gửi gì), đơn huỷ thì không báo', async () => {
+      const make = (order: unknown) => {
+        const prisma = {
+          partnerOrderPush: fakePushStore([]),
+          order: { findUnique: jest.fn().mockResolvedValue(order) },
+          variation: { findMany: jest.fn().mockResolvedValue([{ id: 'v1', sku: 'CDL-MH-cm5x' }]) },
+        };
+        const alerts = { alert: jest.fn().mockResolvedValue(undefined) };
+        const doFetch = jest.fn();
+        const sender = new ChodeliPartnerOrderSender(
+          prisma as never,
+          () => readChodeliPartnerOrderEnv(ON),
+          doFetch as never,
+          alerts as never,
+        );
+        return { sender, alerts, doFetch };
+      };
+      const live = make(ORDER);
+      expect(await live.sender.deliver('TT9')).toBe('nothing_to_send');
+      expect(live.alerts.alert).toHaveBeenCalledWith('TT9', 'muaho_manual', '1 món (MH-cm5x)');
+      expect(live.doFetch).not.toHaveBeenCalled();
+      const cancelled = make({ ...ORDER, status: 'CANCELLED' });
+      await cancelled.sender.deliver('TT9');
+      expect(cancelled.alerts.alert).not.toHaveBeenCalled();
+    });
+
     it('đơn không có dòng Chợ Deli: nothing_to_send', async () => {
       const { doFetch, sender, prisma } = setup(ON, ORDER);
       prisma.variation.findMany.mockResolvedValue([{ id: 'v1', sku: 'TUBU-1' }]);

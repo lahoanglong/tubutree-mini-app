@@ -148,6 +148,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261218100000_tubu_order_payment_hold_until',
   // Bốn cột NULL mới trên subscriptions (program, discountPct, deliverySlot, cardMessage) và hai CHECK thêm NOT VALID rồi VALIDATE; gói cũ giữ NULL, image cũ không đọc, không ghi.
   '20261218130000_subscribe_save_partner_programs',
+  // Thêm 2 cột vào products: quickSpecs JSONB (rỗng được) và imageIllustrative BOOLEAN DEFAULT false (hằng, không viết lại bảng); image cũ không đọc, không ghi; lock_timeout 5s.
+  '20261218170000_product_quick_specs',
 ];
 
 /**

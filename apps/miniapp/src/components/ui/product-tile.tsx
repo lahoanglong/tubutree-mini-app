@@ -57,6 +57,7 @@ const BADGE_TONE: Record<CardBadge['kind'], BadgeTone> = {
   flash: 'flash',
   discount: 'promo',
   combo: 'brand',
+  preorder: 'info',
   featured: 'verified',
   loved: 'verified',
   new: 'brand',
@@ -220,6 +221,20 @@ export function ProductTile({
               style={{ position: 'absolute', left: 8, ...(variant === 'rank' ? { bottom: 8 } : { top: 8 }) }}
             >
               {badgeNode}
+            </div>
+          )}
+          {view.imageCaption && !isLine && (
+            <div
+              data-ds-part="image-caption"
+              style={{
+                position: 'absolute',
+                left: 'var(--space-inline-sm)',
+                bottom: 'var(--space-stack-sm)',
+              }}
+            >
+              <Badge tone="neutral" size="sm">
+                {view.imageCaption}
+              </Badge>
             </div>
           )}
           {out && (

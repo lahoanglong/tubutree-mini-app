@@ -295,7 +295,29 @@ describe('ChodeliMenuClient (chỉ GET)', () => {
     expect(init.method).toBe('GET');
     expect(init.redirect).toBe('error');
     expect(init).not.toHaveProperty('body');
-    expect(Object.getOwnPropertyNames(ChodeliMenuClient.prototype).sort()).toEqual(['constructor', 'fetchMenu']);
+    // Mọi phương thức đều là đọc (GET): thêm phương thức mới phải thêm vào đây có chủ ý.
+    expect(Object.getOwnPropertyNames(ChodeliMenuClient.prototype).sort()).toEqual([
+      'constructor',
+      'fetchB2cCatalog',
+      'fetchMenu',
+      'getJson',
+    ]);
+  });
+
+  it('danh mục B2C (hàng Mua hộ) cũng chỉ là GET tới /api/public/b2c-catalog?branch=', async () => {
+    const f = jest
+      .fn<ReturnType<ChodeliFetch>, Parameters<ChodeliFetch>>()
+      .mockResolvedValue(ok({ b: 1 }));
+    expect(
+      await new ChodeliMenuClient('https://chodeli.example', f).fetchB2cCatalog('HCM'),
+    ).toEqual({ b: 1 });
+    const [url, init] = f.mock.calls[0]!;
+    expect(url).toBe('https://chodeli.example/api/public/b2c-catalog?branch=HCM');
+    expect(init).toMatchObject({ method: 'GET', redirect: 'error' });
+    expect(init).not.toHaveProperty('body');
+    await expect(
+      new ChodeliMenuClient('https://x.test', f).fetchB2cCatalog('../x'),
+    ).rejects.toMatchObject({ kind: 'bad_branch' });
   });
 
   it('thiếu CHODELI_BASE_URL, mã nhánh lạ, HTTP lỗi, JSON hỏng, mạng lỗi, quá giờ', async () => {

@@ -118,12 +118,13 @@ describe('pdpRebuy', () => {
 });
 
 describe('PDP_BLOCK_ORDER', () => {
-  it('Mua lại rồi một dải cách mua; Mô tả rồi Thành phần liền nhau ngay sau Điểm nổi bật (thẻ Chi tiết sản phẩm, không còn khối Nguồn gốc riêng); một khối mua kèm trước Đánh giá', () => {
+  it('Mua lại rồi một dải cách mua; Mô tả rồi Thành phần liền nhau ngay sau Điểm nổi bật (thẻ Chi tiết sản phẩm, không còn khối Nguồn gốc hay Thông số nhanh riêng); một khối mua kèm trước Đánh giá', () => {
     const at = (k: (typeof PDP_BLOCK_ORDER)[number]) => PDP_BLOCK_ORDER.indexOf(k);
     expect(at('modes')).toBe(at('rebuy') + 1);
     expect(at('description')).toBe(at('benefits') + 1);
     expect(at('ingredients')).toBe(at('description') + 1);
     expect(PDP_BLOCK_ORDER as readonly string[]).not.toContain('origin');
+    expect(PDP_BLOCK_ORDER as readonly string[]).not.toContain('specs');
     expect(PDP_BLOCK_ORDER).not.toContain('refill');
     expect(PDP_BLOCK_ORDER).not.toContain('subscribe');
     expect(at('addons')).toBeLessThan(at('reviews'));

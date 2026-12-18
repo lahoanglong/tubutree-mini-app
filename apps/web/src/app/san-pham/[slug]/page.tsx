@@ -263,7 +263,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <PdpLayout
           gallery={
             <div data-pdp-block="gallery" className="min-w-0">
-              <ProductGallery images={images} videos={[...(product.videos ?? []), ...(product.youtubeVideos ?? [])]} name={product.name} variationImages={variationImages} pdpSlug={product.slug} chodeliFood={isChodeliProduct({ brand: product.brand, sku: product.variations[0]?.sku })} />
+              <ProductGallery images={images} videos={[...(product.videos ?? []), ...(product.youtubeVideos ?? [])]} name={product.name} variationImages={variationImages} pdpSlug={product.slug} chodeliFood={isChodeliProduct({ brand: product.brand, sku: product.variations[0]?.sku })} illustrative={product.imageIllustrative === true} />
               {product.variations.some((v) => isChodeliMuaHoSku(v.sku)) && (
                 <div className="px-4 pt-2 md:px-0"><Badge tone="info">{fillCopy('pdp.muaHo')}</Badge></div>
               )}

@@ -1,4 +1,4 @@
-import { youtubeVideoId } from '@tubutree/shared-types';
+import { toPublicQuickSpecs, youtubeVideoId } from '@tubutree/shared-types';
 
 /**
  * Trường của Product trả cho GET /products/:slug (@Public). Whitelist, không blacklist: cột nội bộ thêm sau này (mã liên kết
@@ -33,6 +33,9 @@ const PUBLIC_PRODUCT_DETAIL_KEYS = [
   'variations',
   'reviews',
   'quantityTiers',
+  // Đọc lại bằng `toPublicQuickSpecs` ở dưới: chỉ khuôn sạch ra khách, bỏ dấu vết nhập liệu (`source`).
+  'quickSpecs',
+  'imageIllustrative',
   // Chỉ có khi cờ eco.product_badges_enabled bật; catalog.service đã lọc còn sự thật ĐÃ DUYỆT, bỏ ghi chú nguồn nội bộ.
   'ecoFacts',
 ] as const;
@@ -64,6 +67,7 @@ export function toPublicProductDetail<T extends object>(product: T): Partial<T> 
   const out: Record<string, unknown> = {};
   for (const k of PUBLIC_PRODUCT_DETAIL_KEYS) if (k in src) out[k] = src[k];
   if ('storyConfig' in out) out.storyConfig = withoutStoryRightsNotes(out.storyConfig);
+  if ('quickSpecs' in out) out.quickSpecs = toPublicQuickSpecs(out.quickSpecs);
   // Link YouTube (admin nhập, tubu-w68-03) đi trường riêng: bản Mini App đã phát hành đưa mọi URL trong `videos` vào thẻ <video>, nên link YouTube nằm
   // trong `videos` thành ô video không phát được. Bản mới (web) ghép lại hai trường; Mini App không nhúng YouTube.
   if (Array.isArray(out.videos)) {

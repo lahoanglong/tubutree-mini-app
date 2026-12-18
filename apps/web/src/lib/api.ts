@@ -1,6 +1,7 @@
 import { resolveServedMedia } from '@tubutree/app-core/served-media';
 import { withProductCopyFallback } from '@tubutree/app-core/commerce/product-copy-fallback';
 import { foodZonePageOf, type FoodZonePage } from '@tubutree/app-core/food-zone';
+import type { PublicQuickSpecs } from '@tubutree/shared-types';
 import { formatVnd } from './format-vnd';
 import { DEFAULT_LEGAL_VARS, isBctNoticeUrl, legalDeliveryOf, type LegalVars } from './legal';
 // API_BASE_URL (server-runtime, ưu tiên) cho phép đổi endpoint khi deploy mà không rebuild;
@@ -135,6 +136,10 @@ export interface ProductDetail {
   partnerOwned?: boolean;
   /** Gian hàng tự giao thuộc chương trình Đặt định kỳ đối tác; mời đặt khi `subscribePrograms` của cấu hình công khai có chương trình này. API cũ chưa trả. */
   subscribeProgram?: 'food' | 'flower';
+  /** Thông số nhanh Thực phẩm/Hoa (API đã bỏ nguồn); `pdpQuickSpecs` vẫn đọc lại qua `parseQuickSpecs`. */
+  quickSpecs?: PublicQuickSpecs | null;
+  /** Ảnh đầu là ảnh sản phẩm tương đương: thư viện ảnh ghi "Hình minh hoạ". */
+  imageIllustrative?: boolean;
 }
 
 export interface ProductFulfiller {
@@ -319,6 +324,10 @@ export interface StorefrontItem {
     /** Phân loại đại diện / CTV ghim: "Thêm cả combo" cần một variationId cho mỗi món. */
     repVariationId?: string;
     pinnedVariationId?: string;
+    /** Món đặt trước (Mua hộ Chợ Deli): thẻ ghi "Đặt trước". */
+    preorder?: boolean;
+    /** Ảnh đầu là ảnh tương đương: thẻ ghi "Hình minh hoạ". */
+    illustrative?: boolean;
   };
 }
 

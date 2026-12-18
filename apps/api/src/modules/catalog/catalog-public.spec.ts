@@ -147,3 +147,35 @@ describe('storyConfig công khai: ghi chú quyền dùng không ra khách', () =
     expect(toPublicProductDetail({ id: 'p', storyConfig: v1 }).storyConfig).toBe(v1);
   });
 });
+
+describe('toPublicProductDetail: thông số nhanh (quickSpecs)', () => {
+  it('trả khuôn sạch, bỏ dấu vết nhập liệu `source`, giữ cờ Hình minh hoạ', () => {
+    const quickSpecs = {
+      v: 1,
+      kind: 'flower',
+      mainFlowers: ['Hồng Ecuador', ' '],
+      tones: ['Hồng pastel'],
+      source: { channel: 'facebook', url: 'https://www.facebook.com/x/posts/1' },
+      internal: 'x',
+    };
+    const out = toPublicProductDetail({ id: 'p', quickSpecs, imageIllustrative: true });
+    expect(out.quickSpecs).toEqual({
+      v: 1,
+      kind: 'flower',
+      mainFlowers: ['Hồng Ecuador'],
+      tones: ['Hồng pastel'],
+    });
+    expect(JSON.stringify(out)).not.toContain('facebook.com');
+    expect(out.imageIllustrative).toBe(true);
+  });
+
+  it('Json hỏng hay sai phiên bản ra null, không làm hỏng trang', () => {
+    expect(
+      toPublicProductDetail({ id: 'p', quickSpecs: { v: 9, kind: 'food', origin: 'x' } })
+        .quickSpecs,
+    ).toBeNull();
+    expect(toPublicProductDetail({ id: 'p', quickSpecs: 'chuỗi' }).quickSpecs).toBeNull();
+    expect(toPublicProductDetail({ id: 'p', quickSpecs: null }).quickSpecs).toBeNull();
+    expect('quickSpecs' in toPublicProductDetail({ id: 'p' })).toBe(false);
+  });
+});

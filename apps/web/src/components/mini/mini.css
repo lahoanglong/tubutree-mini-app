@@ -2295,7 +2295,7 @@ body:has([data-back-bar]):has([data-page-bleed]) {
 }
 
 /* ── Chi tiết sản phẩm: một thẻ trắng bo góc (16px) mở sẵn, mép thẻ thẳng lề nội dung phía trên (16px); bên trong: cam kết theo vùng, lưới thông số
-   hai cột có icon, Cách dùng, Mô tả (gập bớt kèm Xem thêm/Thu gọn), dòng gập Thành phần. Nguồn: apps/miniapp/src/css/declutter.css (cùng số đo). ── */
+   hai cột có icon (ô giá trị dài chiếm cả hàng), Cách dùng, Mô tả (gập bớt kèm Xem thêm/Thu gọn), dòng gập Thành phần. Nguồn: apps/miniapp/src/css/declutter.css (cùng số đo). ── */
 .tubu-pdp-details {
   box-sizing: border-box;
   display: flex;
@@ -2345,6 +2345,7 @@ body:has([data-back-bar]):has([data-page-bleed]) {
   border-radius: var(--radius-media);
   background: var(--color-bg-canvas);
 }
+.tubu-pdp-spec[data-wide] { grid-column: 1 / -1; }
 .tubu-pdp-spec-icon {
   flex: 0 0 auto;
   display: inline-flex;

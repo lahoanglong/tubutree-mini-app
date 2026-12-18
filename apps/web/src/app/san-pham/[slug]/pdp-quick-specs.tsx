@@ -3,7 +3,22 @@ import { CalendarClock, Carrot, Flower2, Leaf, MapPin, Package, Thermometer, Tru
 import { pdpOriginCopy, type PdpOriginView } from '@tubutree/app-core/commerce/pdp-origin';
 import { pdpSpecsCopy, type PdpPromiseTone, type PdpQuickSpecsView, type PdpSpecKey } from '@tubutree/app-core/commerce/pdp-quick-specs';
 
-const SPEC_ICON: Record<PdpSpecKey, LucideIcon> = { origin: MapPin, pack: Package, storage: Thermometer, lot: CalendarClock, delivery: Truck };
+// Cùng bảng icon với Mini App: ô của số liệu Thực phẩm/Hoa dùng lại bộ icon sẵn có.
+const SPEC_ICON: Record<PdpSpecKey, LucideIcon> = {
+  origin: MapPin,
+  pack: Package,
+  storage: Thermometer,
+  lot: CalendarClock,
+  dishes: Carrot,
+  mainFlowers: Flower2,
+  accentFlowers: Flower2,
+  tones: Flower2,
+  size: Package,
+  occasions: CalendarClock,
+  meaning: Leaf,
+  care: Thermometer,
+  delivery: Truck,
+};
 const PROMISE_ICON: Record<PdpPromiseTone, LucideIcon> = { green: Leaf, food: Carrot, flower: Flower2 };
 
 /**
@@ -26,7 +41,7 @@ export function PdpQuickSpecs({ view, map }: { view: PdpQuickSpecsView; map: Pdp
           {view.specs.map((s) => {
             const SpecIcon = SPEC_ICON[s.key];
             return (
-              <li key={s.key} className="tubu-pdp-spec" data-testid={`pdp-spec-${s.key}`}>
+              <li key={s.key} className="tubu-pdp-spec" data-testid={`pdp-spec-${s.key}`} data-wide={s.wide ? '' : undefined}>
                 <span className="tubu-pdp-spec-icon" aria-hidden="true">
                   <SpecIcon size={16} strokeWidth={2} />
                 </span>

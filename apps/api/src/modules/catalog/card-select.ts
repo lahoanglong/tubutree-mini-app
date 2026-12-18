@@ -24,6 +24,8 @@ export const CARD_SELECT = {
   createdAt: true,
   fulfilment: true,
   storefrontId: true,
+  /** Một boolean: thẻ ghi "Hình minh hoạ" trên ảnh đầu khi ảnh là ảnh sản phẩm tương đương. */
+  imageIllustrative: true,
 } satisfies Prisma.ProductSelect;
 
 /** Thẻ kèm phân loại đang bán (không có `dealerPrices` và cột nội bộ) theo thứ tự giá để chọn phân loại đại diện. */

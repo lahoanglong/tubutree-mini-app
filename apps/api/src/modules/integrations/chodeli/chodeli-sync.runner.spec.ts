@@ -118,12 +118,37 @@ describe('Q-T28: báo admin khi món bị tắt vì giá', () => {
   });
   const base = { mode: 'apply', written: { created: 0, updated: 0, deactivated: 1 }, planned: {}, haltedReason: null, create: [], update: [], deactivate: [], reject: [] } as never;
 
-  function build() {
+  function build(muaHo = false) {
     const notify = jest.fn(async () => undefined);
-    const prisma = { user: { findMany: jest.fn(async () => [{ id: 'admin1' }, { id: 'admin2' }]) } };
-    const r = new ChodeliSyncRunner(prisma as never, { get: jest.fn(async () => true) } as never, { notify } as never);
+    const prisma = {
+      user: { findMany: jest.fn(async () => [{ id: 'admin1' }, { id: 'admin2' }]) },
+    };
+    // Mọi cờ bật trừ cờ Mua hộ (mặc định tắt): các ca dưới chỉ xét lượt thực đơn.
+    const get = jest.fn(async (key: string) => (key === 'food.muaho.enabled' ? muaHo : true));
+    const r = new ChodeliSyncRunner(prisma as never, { get } as never, { notify } as never);
     return { r, notify, prisma };
   }
+
+  it('Mua hộ: cờ tắt thì không chạy; cờ bật mà lượt lỗi thì báo admin (không ném, thực đơn không hỏng theo)', async () => {
+    process.env.CHODELI_BRANCH_CODE = 'HCM';
+    const off = build(false);
+    jest.spyOn(off.r, 'run').mockResolvedValue({ ...(base as object) } as never);
+    await off.r.daily();
+    expect(off.notify).not.toHaveBeenCalled();
+    const on = build(true);
+    jest.spyOn(on.r, 'run').mockResolvedValue({ ...(base as object) } as never);
+    await expect(on.r.daily()).resolves.toBeUndefined();
+    expect(on.notify).toHaveBeenCalledTimes(2);
+    const [, template, data, opts] = on.notify.mock.calls[0] as unknown as [
+      string,
+      string,
+      { summary: string },
+      { dedupeKey: string },
+    ];
+    expect(template).toBe('OPS_HEALTH_ALERT');
+    expect(data.summary).toContain('lỗi');
+    expect(opts.dedupeKey).toMatch(/^food-muaho-sync:/);
+  });
 
   it('toReport: heldOff lấy từ plan.heldOff (cả khi lượt dừng và không tắt món nào); b2cMissing đếm dòng PRICE_B2C_MISSING', () => {
     const rep = toReport(

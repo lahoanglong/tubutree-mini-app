@@ -1,25 +1,52 @@
-import { FLOWER_EXPRESS_CLOSE, FLOWER_EXPRESS_OPEN, FLOWER_LEAD_HOURS, FOOD_CUTOFF_DEFAULT, productZoneFlags, ZONE_PROMISE_COPY } from '@tubutree/shared-types';
+import {
+  FLOWER_EXPRESS_CLOSE,
+  FLOWER_EXPRESS_OPEN,
+  FLOWER_LEAD_HOURS,
+  FOOD_CUTOFF_DEFAULT,
+  isPreorderVariations,
+  parseQuickSpecs,
+  productZoneFlags,
+  ZONE_PROMISE_COPY,
+  type FoodStorageKind,
+  type QuickSpecs,
+} from '@tubutree/shared-types';
 import { fillTemplate } from '../copy-template';
 import type { PdpOriginView } from './pdp-origin';
 
 /**
  * Khối "Chi tiết sản phẩm" mở sẵn của trang sản phẩm (Mini App và web, THUẦN): một huy hiệu cam kết theo vùng, lưới thông số nhanh hai cột
- * (Đến từ, Quy cách, Bảo quản, Hạn dùng, Khung giao) và cờ "mô tả dài" để gập bớt mô tả có nút Xem thêm/Thu gọn. Chỉ đọc dữ liệu đã có, không bịa:
- * ô nào không có nguồn thì không có ô.
- * - Đến từ: dòng Đến từ của `pdpOriginView` (nhãn hàng và tỉnh). Nhãn ô là "Đến từ" chứ không "Xuất xứ": bộ chặn tuyên bố coi "xuất xứ" là
- *   điều cần giấy tờ (xem `pdp-origin.ts`).
- * - Quy cách: tên các phân loại thật (tối đa 3), bỏ tên mặc định.
- * - Bảo quản: câu đầu chủ hàng viết trong mô tả.
- * - Hạn dùng: in trên bao bì (không có cột nào trong DB); hoa tươi không có ô này.
- * - Khung giao: Thực phẩm Chợ Deli nay đặt mai giao, Hoa tươi giao trong ngày theo khung giờ, cả hai chỉ TP.HCM; hàng Tubu giao toàn quốc;
- *   hàng gian hàng tự giao không có ô (gian hàng tự hẹn).
+ * và cờ "mô tả dài" để gập bớt mô tả có nút Xem thêm/Thu gọn. Một vỏ, một hàm cho mọi sản phẩm; không có khối "Thông số nhanh" riêng.
+ * Chỉ đọc dữ liệu đã có, không bịa: ô nào không có nguồn thì không có ô.
+ *
+ * Nguồn của lưới:
+ * - Thực phẩm Chợ Deli và Hoa La Vie Est Belle có `quickSpecs` đúng khu (cột JSONB đã kiểm dạng bằng `parseQuickSpecs`): dùng số liệu cấu trúc.
+ *   Thực phẩm: Đến từ, Quy cách, Bảo quản, Hạn dùng, Gợi ý món. Hoa: Hoa chính, Hoa phụ, Tông màu, Kích thước, Dịp tặng, Ý nghĩa, Giữ hoa tươi.
+ * - Còn lại (hàng Tubu, hoặc Thực phẩm/Hoa chưa nhập số liệu): đoán từ dữ liệu sẵn có. Đến từ là dòng Đến từ của `pdpOriginView`; Quy cách là tên
+ *   các phân loại thật (tối đa 3); Bảo quản là câu đầu chủ hàng viết trong mô tả; Hạn dùng "In trên bao bì" chỉ khi có khối nguồn gốc, không cho Hoa.
+ * - Ô cuối là Khung giao, chữ lấy từ `zone-promise-copy` (một nguồn cho cả app): Thực phẩm nay đặt mai giao, Hoa hoả tốc theo khung giờ, cả hai
+ *   chỉ TP.HCM; hàng Tubu giao toàn quốc; hàng gian hàng tự giao không có ô. Món Mua hộ đặt trước bỏ ô giao và huy hiệu "Nay đặt, mai giao"
+ *   vì nhãn Mua hộ dưới ảnh đã nói lịch thật.
+ * Nhãn ô là "Đến từ" chứ không "Xuất xứ": bộ chặn tuyên bố coi "xuất xứ" là điều cần giấy tờ (xem `pdp-origin.ts`).
+ * Hoa không có ô "Duyệt ảnh": huy hiệu cam kết của Hoa đã nói điều đó, một lời hứa không nói hai lần trên một màn.
  */
 export const PDP_SPECS_COPY = {
   origin: 'Đến từ',
   pack: 'Quy cách',
   storage: 'Bảo quản',
+  storageCold: 'Ngăn mát tủ lạnh',
+  storageCool: 'Nơi thoáng mát',
+  storageFrozen: 'Ngăn đá',
+  storageDry: 'Nơi khô ráo',
   lot: 'Hạn dùng',
   lotValue: 'In trên bao bì',
+  dishes: 'Gợi ý món',
+  mainFlowers: 'Hoa chính',
+  accentFlowers: 'Hoa phụ',
+  tones: 'Tông màu',
+  size: 'Kích thước',
+  occasions: 'Dịp tặng',
+  meaning: 'Ý nghĩa',
+  care: 'Giữ hoa tươi',
   delivery: 'Khung giao',
   deliveryFood: ZONE_PROMISE_COPY.foodLong,
   deliveryFlower: ZONE_PROMISE_COPY.flowerLong,
@@ -35,13 +62,25 @@ export const PDP_SPECS_COPY = {
 
 export type PdpSpecsCopyKey = keyof typeof PDP_SPECS_COPY;
 
-/** Ngân sách độ dài sau khi điền mẫu ("21:00", "08:00"): ô lưới rộng ~150px ở 375px, huy hiệu một dòng ở 360px. */
+/** Ngân sách độ dài sau khi điền mẫu ("21:00", "08:00", 2): nhãn ô không xuống dòng ở 360px, huy hiệu một dòng ở 360px. */
 export const PDP_SPECS_COPY_MAX: Record<PdpSpecsCopyKey, number> = {
   origin: 10,
   pack: 10,
   storage: 10,
+  storageCold: 20,
+  storageCool: 20,
+  storageFrozen: 20,
+  storageDry: 20,
   lot: 10,
   lotValue: 16,
+  dishes: 12,
+  mainFlowers: 12,
+  accentFlowers: 12,
+  tones: 12,
+  size: 12,
+  occasions: 12,
+  meaning: 12,
+  care: 12,
   delivery: 12,
   deliveryFood: 44,
   deliveryFlower: 40,
@@ -59,11 +98,26 @@ export function pdpSpecsCopy(key: PdpSpecsCopyKey, vars: Record<string, string |
   return fillTemplate(PDP_SPECS_COPY[key], vars, key);
 }
 
-export type PdpSpecKey = 'origin' | 'pack' | 'storage' | 'lot' | 'delivery';
+export type PdpSpecKey =
+  | 'origin'
+  | 'pack'
+  | 'storage'
+  | 'lot'
+  | 'dishes'
+  | 'mainFlowers'
+  | 'accentFlowers'
+  | 'tones'
+  | 'size'
+  | 'occasions'
+  | 'meaning'
+  | 'care'
+  | 'delivery';
 export interface PdpSpecCell {
   key: PdpSpecKey;
   label: string;
   value: string;
+  /** Giá trị dài (câu): chiếm cả hàng của lưới hai cột thay vì một ô. */
+  wide: boolean;
 }
 export type PdpPromiseTone = 'green' | 'food' | 'flower';
 export interface PdpPromise {
@@ -72,11 +126,18 @@ export interface PdpPromise {
 }
 
 export interface PdpQuickSpecsInput {
-  product: { slug: string; brand?: string | null; name: string; variations: readonly { sku?: string | null; name?: string | null }[] };
+  product: {
+    slug: string;
+    brand?: string | null;
+    name: string;
+    variations: readonly { sku?: string | null; name?: string | null }[];
+    /** Thông số cấu trúc Thực phẩm/Hoa (`products.quickSpecs`); đọc lại qua `parseQuickSpecs` vì API cũ hay bản ghi tay có thể sai dạng. */
+    quickSpecs?: unknown;
+  };
   originView: PdpOriginView | null;
   /** `fulfiller.kind`; thiếu (API cũ) coi như hàng Tubu. */
   fulfillerKind: string | null | undefined;
-  /** Giờ chốt Thực phẩm từ cấu hình công khai (`zoneCutoff`); thiếu thì giờ mặc định. */
+  /** Giờ chốt Thực phẩm từ cấu hình công khai (`zoneCutoff`); thiếu hay sai dạng thì giờ mặc định. */
   foodCutoff?: string | null;
 }
 
@@ -90,6 +151,17 @@ export interface PdpQuickSpecsView {
 const DEFAULT_VARIATION = /^(m[ặa]c [đd][ịi]nh|default|ti[êe]u chu[ẩa]n|standard|-)$/i;
 const MAX_PACK = 3;
 const STORAGE_CHARS = 80;
+/** Giá trị dài hơn ngưỡng này (ký tự) thì chiếm cả hàng của lưới hai cột; ngắn hơn thì đứng một ô. */
+const CELL_MAX = 24;
+
+const STORAGE_KEY: Record<FoodStorageKind, PdpSpecsCopyKey> = {
+  cold: 'storageCold',
+  cool: 'storageCool',
+  frozen: 'storageFrozen',
+  dry: 'storageDry',
+};
+
+const join = (xs: readonly string[] | undefined): string | null => (xs && xs.length > 0 ? xs.join(', ') : null);
 
 function packValue(product: PdpQuickSpecsInput['product']): string | null {
   const name = product.name.trim().toLowerCase();
@@ -113,42 +185,77 @@ function clipStorage(text: string): string {
   return `${(space > STORAGE_CHARS / 2 ? cut.slice(0, space) : cut).replace(/[\s,.;:–-]+$/, '')}…`;
 }
 
+/** Giờ chốt Thực phẩm từ cấu hình công khai; sai dạng thì giờ mặc định của khu. */
+function cutoffOf(raw: string | null | undefined): string {
+  return typeof raw === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(raw) ? raw : FOOD_CUTOFF_DEFAULT;
+}
+
 export function pdpQuickSpecs(input: PdpQuickSpecsInput): PdpQuickSpecsView {
   const { product, originView } = input;
   const zone = productZoneFlags({ slug: product.slug, brand: product.brand, skus: product.variations.map((v) => v.sku) });
   const merchant = input.fulfillerKind === 'MERCHANT' || input.fulfillerKind === 'UNAVAILABLE';
   // Gian hàng tạm nghỉ/ngừng bán: trang đã báo "chưa nhận đơn", nên không hứa khung giao hay cam kết vùng nào, kể cả hàng Hoa/Thực phẩm.
   const unavailable = input.fulfillerKind === 'UNAVAILABLE';
+  const preorder = zone.foodLine && isPreorderVariations(product.variations.map((v) => ({ sku: v.sku })));
+  const parsed: QuickSpecs | null = parseQuickSpecs(product.quickSpecs);
+  const food = zone.foodLine && parsed?.kind === 'food' ? parsed : null;
+  const flower = zone.flowerLine && parsed?.kind === 'flower' ? parsed : null;
   const row = (key: 'origin' | 'usage' | 'storage') => originView?.rows.find((r) => r.key === key)?.lines ?? null;
+
   const specs: PdpSpecCell[] = [];
-  const origin = row('origin')?.[0];
-  if (origin) specs.push({ key: 'origin', label: pdpSpecsCopy('origin'), value: origin });
-  const pack = packValue(product);
-  if (pack) specs.push({ key: 'pack', label: pdpSpecsCopy('pack'), value: pack });
-  const storage = row('storage')?.[0];
-  if (storage) specs.push({ key: 'storage', label: pdpSpecsCopy('storage'), value: clipStorage(storage) });
+  const add = (key: PdpSpecKey, value: string | null | undefined, wide = false) => {
+    if (!value) return;
+    specs.push({ key, label: pdpSpecsCopy(key), value, wide: wide || [...value].length > CELL_MAX });
+  };
   // "Hạn dùng: In trên bao bì" chỉ khi sản phẩm có khối nguồn gốc (xuất xứ/cách dùng/bảo quản viết trong mô tả), như dòng hạn dùng của
   // `pdpOriginView` trước đây: bình giữ nhiệt, túi vải… không có hạn dùng.
-  if (originView && !zone.flowerLine) specs.push({ key: 'lot', label: pdpSpecsCopy('lot'), value: pdpSpecsCopy('lotValue') });
-  const delivery = unavailable
-    ? null
-    : zone.flowerLine
-    ? pdpSpecsCopy('deliveryFlower', { lead: FLOWER_LEAD_HOURS, open: FLOWER_EXPRESS_OPEN, close: FLOWER_EXPRESS_CLOSE })
-    : zone.foodLine
-      ? pdpSpecsCopy('deliveryFood', { cutoff: input.foodCutoff || FOOD_CUTOFF_DEFAULT })
-      : merchant
-        ? null
-        : pdpSpecsCopy('deliveryTubu');
-  if (delivery) specs.push({ key: 'delivery', label: pdpSpecsCopy('delivery'), value: delivery });
-  const promise: PdpPromise | null = unavailable
-    ? null
-    : zone.flowerLine
-    ? { tone: 'flower', text: pdpSpecsCopy('promiseFlower') }
-    : zone.foodLine
-      ? { tone: 'food', text: pdpSpecsCopy('promiseFood') }
-      : merchant
-        ? null
-        : { tone: 'green', text: pdpSpecsCopy('promiseGreen') };
+  const guessedLot = originView && !zone.flowerLine ? pdpSpecsCopy('lotValue') : null;
+
+  if (food) {
+    add('origin', food.origin);
+    add('pack', food.pack);
+    const storage = food.storage ? pdpSpecsCopy(STORAGE_KEY[food.storage]) : null;
+    add('storage', storage && food.storageNote ? `${storage} · ${food.storageNote}` : (storage ?? food.storageNote));
+    add('lot', food.shelfLife ?? guessedLot);
+    add('dishes', join(food.dishes));
+  } else if (flower) {
+    add('mainFlowers', join(flower.mainFlowers));
+    add('accentFlowers', join(flower.accentFlowers));
+    add('tones', join(flower.tones));
+    add('size', flower.size);
+    add('occasions', join(flower.occasions));
+    add('meaning', flower.meaning, true);
+    add('care', flower.care, true);
+  } else {
+    add('origin', row('origin')?.[0]);
+    add('pack', packValue(product));
+    const storage = row('storage')?.[0];
+    add('storage', storage ? clipStorage(storage) : null);
+    add('lot', guessedLot);
+  }
+
+  const delivery =
+    unavailable || preorder
+      ? null
+      : zone.flowerLine
+        ? pdpSpecsCopy('deliveryFlower', { lead: FLOWER_LEAD_HOURS, open: FLOWER_EXPRESS_OPEN, close: FLOWER_EXPRESS_CLOSE })
+        : zone.foodLine
+          ? pdpSpecsCopy('deliveryFood', { cutoff: cutoffOf(input.foodCutoff) })
+          : merchant
+            ? null
+            : pdpSpecsCopy('deliveryTubu');
+  add('delivery', delivery);
+
+  const promise: PdpPromise | null =
+    unavailable || preorder
+      ? null
+      : zone.flowerLine
+        ? { tone: 'flower', text: pdpSpecsCopy('promiseFlower') }
+        : zone.foodLine
+          ? { tone: 'food', text: pdpSpecsCopy('promiseFood') }
+          : merchant
+            ? null
+            : { tone: 'green', text: pdpSpecsCopy('promiseGreen') };
   return { promise, specs, usage: row('usage') };
 }
 

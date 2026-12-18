@@ -90,6 +90,7 @@ export default function ProductGallery({
   variationImages,
   pdpSlug,
   chodeliFood = false,
+  illustrative = false,
 }: {
   images: string[];
   videos?: string[];
@@ -99,13 +100,26 @@ export default function ProductGallery({
   pdpSlug?: string;
   /** Món Thực phẩm Chợ Deli: đúng hai ảnh, ảnh 2 là ảnh thực tế có nhãn (xem `chodeliFoodImages`). */
   chodeliFood?: boolean;
+  /** Ảnh đầu là ảnh sản phẩm tương đương (`imageIllustrative`): ghi "Hình minh hoạ" trên ảnh đó. */
+  illustrative?: boolean;
 }) {
   const [active, setActive] = useState(0);
   const [broken, setBroken] = useState<ReadonlySet<number>>(new Set());
   const trackRef = useRef<HTMLDivElement>(null);
   // Video cẩm nang gắn với món này (nếu có) vào cuối dải; chưa tải xong hay lỗi thì dải như cũ.
-  const clipsQ = useQuery({ ...clipsQuery(coreHttp, { product: pdpSlug ?? '', limit: PDP_VIDEOS_MAX }), enabled: !!pdpSlug, staleTime: 5 * 60_000, retry: false });
-  const media = pdpMedia(images, videos, { youtube: true, clips: playableClips(clipsQ.data?.items ?? []), chodeliFood, realPhotoBadge: fillCopy('pdp.realPhoto') });
+  const clipsQ = useQuery({
+    ...clipsQuery(coreHttp, { product: pdpSlug ?? '', limit: PDP_VIDEOS_MAX }),
+    enabled: !!pdpSlug,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const media = pdpMedia(images, videos, {
+    youtube: true,
+    clips: playableClips(clipsQ.data?.items ?? []),
+    chodeliFood,
+    realPhotoBadge: fillCopy('pdp.realPhoto'),
+    ...(illustrative ? { illustrativeBadge: fillCopy('image.illustrative') } : {}),
+  });
   const count = media.length;
   const firstVideo = pdpFirstVideoIndex(media);
   const selection = usePdpSelection();

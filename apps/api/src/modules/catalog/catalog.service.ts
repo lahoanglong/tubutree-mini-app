@@ -6,6 +6,7 @@ import {
   INFERRABLE_CATALOG_BRANDS,
   inferCatalogBrandFromTitle,
   isGenericCatalogBrand,
+  isPreorderVariations,
   type JwtPayload, PRODUCT_SLUGS_LIST_MAX, FLOWER_STOREFRONT_SLUG, PRODUCT_FACETS, parseFacetList, productFacetKeys, type ProductFacetKeys, type ProductFacetKind } from '@tubutree/shared-types';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
@@ -203,6 +204,8 @@ type CardRow = {
   createdAt?: Date;
   fulfilment?: string;
   storefrontId?: string | null;
+  /** Thiếu (đường dựng thẻ tự chọn cột, mẫu cũ) thì coi như ảnh thật: không ghi nhãn thay vì đoán. */
+  imageIllustrative?: boolean;
   variations: { id: string; sku: string; retailPrice: number; salePrice: number | null; stock: number }[];
 };
 
@@ -287,6 +290,8 @@ export class CatalogService {
     ingredients: true,
     storyConfig: true,
     quantityTiers: true,
+    quickSpecs: true,
+    imageIllustrative: true,
     certifications: true,
     storefrontId: true,
     approvalStatus: true,
@@ -1666,6 +1671,9 @@ export class CatalogService {
           isLoved: isLoved({ ratingAvg: p.ratingAvg, reviewCount: p.reviewCount, sold }, loved),
           fulfiller: await this.fulfillerOf(p.fulfilment ?? 'TUBU', p.storefrontId ? (stores.get(p.storefrontId) ?? null) : null),
           ...(ecoFacts ? { ecoFacts } : {}),
+          // Khoá chỉ có khi đúng: thẻ thường không nặng thêm byte nào.
+          ...(p.imageIllustrative === true ? { illustrative: true } : {}),
+          ...(isPreorderVariations(p.variations) ? { preorder: true } : {}),
         };
       }),
     );

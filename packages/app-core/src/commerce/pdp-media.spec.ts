@@ -133,4 +133,19 @@ describe('thư viện ảnh món Thực phẩm Chợ Deli', () => {
     expect(pdpMedia(['logo'], [], { chodeliFood: true, realPhotoBadge: 'Ảnh thực tế' })).toEqual([{ kind: 'image', src: 'logo' }]);
     expect(pdpMedia(['a', 'b', 'c'], [], { realPhotoBadge: 'Ảnh thực tế' })).toHaveLength(3);
   });
+  it('ảnh đầu là ảnh tương đương: nhãn "Hình minh hoạ" chỉ trên ảnh đầu, ảnh thứ hai không được gọi là ảnh thực tế', () => {
+    expect(pdpMedia(['mh'], [], { chodeliFood: true, illustrativeBadge: 'Hình minh hoạ' })).toEqual(
+      [{ kind: 'image', src: 'mh', badge: 'Hình minh hoạ' }],
+    );
+    expect(
+      pdpMedia(['mh', 'kho'], [], {
+        chodeliFood: true,
+        realPhotoBadge: 'Ảnh thực tế',
+        illustrativeBadge: 'Hình minh hoạ',
+      }),
+    ).toEqual([
+      { kind: 'image', src: 'mh', badge: 'Hình minh hoạ' },
+      { kind: 'image', src: 'kho' },
+    ]);
+  });
 });

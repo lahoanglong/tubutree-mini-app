@@ -16,6 +16,13 @@ export const isChodeliSku = (sku: string | null | undefined): boolean => typeof 
 /** Món Mua hộ của Chợ Deli (đặt trước, giao D+1 HCM): SKU `CDL-MH…`, cùng dấu hiệu bộ đồng bộ dùng để gạt Mua hộ khỏi hàng tươi. */
 export const isChodeliMuaHoSku = (sku: string | null | undefined): boolean => isChodeliSku(sku) && /^MH/i.test((sku as string).slice(CHODELI_SKU_PREFIX.length));
 
+/** Mã món Mua hộ trên Tubu: `CDL-MH-<mã sản phẩm ERP>`. Tiền tố `MH-` làm `isChodeliMuaHoSku` nhận ra món, mã ERP (cuid) giữ nguyên phía sau. */
+export const CHODELI_MUA_HO_SKU_PREFIX = `${CHODELI_SKU_PREFIX}MH-`;
+
+/** Sản phẩm là món đặt trước (Mua hộ): mọi phân loại đang bán đều là Mua hộ. Không có phân loại thì không phải. */
+export const isPreorderVariations = (variations: readonly { sku: string | null | undefined }[]): boolean =>
+  variations.length > 0 && variations.every((v) => isChodeliMuaHoSku(v.sku));
+
 export type FulfillmentPartnerOfOrder = typeof FULFILLMENT_PARTNER_CHODELI | 'MIXED' | null;
 
 /**

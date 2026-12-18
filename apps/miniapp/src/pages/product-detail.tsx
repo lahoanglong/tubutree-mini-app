@@ -945,7 +945,16 @@ export default function ProductDetailPage() {
       <ShopTopBar title={p.name} threshold={PDP_TITLE_BAR_FROM} />
       <div data-pdp-block="gallery">
         {/* `selectedId` chỉ có sau khi khách tự chọn phân loại (chỉ có từ 2 phân loại): lúc mở trang (phân loại mặc định) thư viện không nhảy, ảnh đầu vẫn là ảnh LCP. */}
-        <Gallery key={p.slug} images={p.images.length > 0 ? p.images : p.thumbnail ? [p.thumbnail] : []} videos={p.videos} clips={playableClips(clipsQ.data?.items ?? [])} alt={p.name} focusSrc={selectedId && variations.length > 1 ? selected?.imageUrl : null} chodeliFood={isChodeliProduct({ brand: p.brand, sku: variations[0]?.sku })} />
+        <Gallery
+          key={p.slug}
+          images={p.images.length > 0 ? p.images : p.thumbnail ? [p.thumbnail] : []}
+          videos={p.videos}
+          clips={playableClips(clipsQ.data?.items ?? [])}
+          alt={p.name}
+          focusSrc={selectedId && variations.length > 1 ? selected?.imageUrl : null}
+          chodeliFood={isChodeliProduct({ brand: p.brand, sku: variations[0]?.sku })}
+          illustrative={p.imageIllustrative === true}
+        />
         {variations.some((v) => isChodeliMuaHoSku(v.sku)) && (
           <Box px={4} pt={2} style={{ background: 'var(--color-bg-surface)' }}>
             <Badge tone="info" size="sm">{fillCopy('pdp.muaHo')}</Badge>
@@ -1649,11 +1658,33 @@ export function GallerySlide({ src, alt, eager }: { src: string; alt: string; ea
 }
 
 /** Carousel ảnh và video scroll-snap + dots — không cần lib ngoài. `focusSrc`: ảnh của phân loại khách vừa chọn, cuộn tới ô ảnh đó. */
-export function Gallery({ images, videos, clips, alt, focusSrc, chodeliFood = false }: { images: string[]; videos?: string[]; clips?: readonly PdpClipMedia[]; alt: string; focusSrc?: string | null; chodeliFood?: boolean }) {
+export function Gallery({
+  images,
+  videos,
+  clips,
+  alt,
+  focusSrc,
+  chodeliFood = false,
+  illustrative = false,
+}: {
+  images: string[];
+  videos?: string[];
+  clips?: readonly PdpClipMedia[];
+  alt: string;
+  focusSrc?: string | null;
+  chodeliFood?: boolean;
+  /** Ảnh đầu là ảnh sản phẩm tương đương (`imageIllustrative`): ghi "Hình minh hoạ" trên ảnh đó. */
+  illustrative?: boolean;
+}) {
   const [index, setIndex] = useState(0);
   // Ảnh không bấm được nên vùng cuộn phải tự focus được khi tràn, nếu không bàn phím không lật ảnh được (axe scrollable-region-focusable).
   const track = useScrollHints<HTMLDivElement>();
-  const media = pdpMedia(images, videos, { clips, chodeliFood, realPhotoBadge: fillCopy('pdp.realPhoto') });
+  const media = pdpMedia(images, videos, {
+    clips,
+    chodeliFood,
+    realPhotoBadge: fillCopy('pdp.realPhoto'),
+    ...(illustrative ? { illustrativeBadge: fillCopy('image.illustrative') } : {}),
+  });
   const firstVideo = pdpFirstVideoIndex(media);
   const jumpTo = pdpMediaIndexOfImage(media, focusSrc);
   const trackEl = track.ref;

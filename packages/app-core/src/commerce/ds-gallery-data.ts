@@ -4,6 +4,7 @@ import { productCardView, type ProductCardView } from './product-card-view';
 import { pickerRows, type PickerRow } from './voucher-picker';
 import { voucherView, type VoucherFlags, type VoucherView } from './voucher';
 import { adventTileClock, adventView, type AdventView } from '../seasonal/advent';
+import { pdpQuickSpecs, type PdpQuickSpecsView } from './pdp-quick-specs';
 
 /**
  * Dữ liệu giả cho trang `/ds-gallery` (chỉ bản dev của Mini App và web). Cả hai app đọc cùng file này nên hai bản gallery
@@ -169,3 +170,44 @@ export const GALLERY_ADVENT: readonly { label: string; view: AdventView; clock: 
   const view = adventView({ nowMs: vnAt(at), checkInDays: days });
   return { label, view, clock: adventTileClock(view.msToNextUnlock) };
 });
+
+/** Thẻ Chi tiết sản phẩm với số liệu cấu trúc (`quickSpecs`): Thực phẩm Chợ Deli đủ ô, và bó hoa La Vie Est Belle (thông số hoa + ô giao). */
+export const GALLERY_QUICK_SPECS: { label: string; view: PdpQuickSpecsView }[] = [
+  {
+    label: 'Thực phẩm: đủ ô',
+    view: pdpQuickSpecs({
+      product: {
+        slug: 'ca-chua-bi-da-lat',
+        brand: 'Chodeli',
+        name: 'Cà chua bi Đà Lạt',
+        variations: [{ sku: 'CDL-ds-gallery' }],
+        quickSpecs: { v: 1, kind: 'food', origin: 'Đà Lạt', pack: 'Hộp 500 g', storage: 'cold', shelfLife: '5 ngày', dishes: ['Salad', 'Sốt mì Ý'] },
+      },
+      originView: null,
+      fulfillerKind: 'TUBU',
+    }),
+  },
+  {
+    label: 'Hoa: thông số và ô giao',
+    view: pdpQuickSpecs({
+      product: {
+        slug: 'lveb-ds-gallery',
+        brand: 'La Vie Est Belle',
+        name: 'Bó hồng pastel',
+        variations: [{ sku: 'LVEB-ds-gallery' }],
+        quickSpecs: {
+          v: 1,
+          kind: 'flower',
+          mainFlowers: ['Hồng Ecuador'],
+          accentFlowers: ['Baby trắng'],
+          tones: ['Hồng pastel'],
+          size: 'Cao 45 cm',
+          occasions: ['Sinh nhật'],
+          care: 'Cắt chéo gốc, thay nước mỗi ngày',
+        },
+      },
+      originView: null,
+      fulfillerKind: 'MERCHANT',
+    }),
+  },
+];

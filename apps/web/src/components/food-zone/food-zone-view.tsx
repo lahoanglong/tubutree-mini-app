@@ -16,9 +16,23 @@ type Product = StorefrontItem['product'];
 
 /** Sản phẩm của gian hàng → dữ liệu thẻ dùng chung (`ProductCard`): thiếu trường thì giá trị trung tính, không đoán. */
 const toCard = (p: Product): ProductCardData => ({
-  id: p.id, slug: p.slug, brand: p.brand ?? '', name: p.name, thumbnail: p.thumbnail ?? null, basePrice: p.basePrice, salePrice: p.salePrice ?? null,
-  isFeatured: false, inStock: p.inStock !== false, ...(p.repVariationId && { repVariationId: p.repVariationId }), ...(p.pinnedVariationId && { pinnedVariationId: p.pinnedVariationId }),
-  ...(p.ratingAvg != null && { ratingAvg: p.ratingAvg }), ...(p.reviewCount != null && { reviewCount: p.reviewCount }), ...(p.sold != null && { sold: p.sold }), ...(p.createdAt && { createdAt: p.createdAt }),
+  id: p.id,
+  slug: p.slug,
+  brand: p.brand ?? '',
+  name: p.name,
+  thumbnail: p.thumbnail ?? null,
+  basePrice: p.basePrice,
+  salePrice: p.salePrice ?? null,
+  isFeatured: false,
+  inStock: p.inStock !== false,
+  ...(p.repVariationId && { repVariationId: p.repVariationId }),
+  ...(p.pinnedVariationId && { pinnedVariationId: p.pinnedVariationId }),
+  ...(p.ratingAvg != null && { ratingAvg: p.ratingAvg }),
+  ...(p.reviewCount != null && { reviewCount: p.reviewCount }),
+  ...(p.sold != null && { sold: p.sold }),
+  ...(p.createdAt && { createdAt: p.createdAt }),
+  ...(p.preorder === true && { preorder: true }),
+  ...(p.illustrative === true && { illustrative: true }),
 });
 
 /**

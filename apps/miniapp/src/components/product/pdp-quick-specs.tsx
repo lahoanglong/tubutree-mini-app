@@ -3,13 +3,28 @@ import { pdpOriginCopy, type PdpOriginView } from '@tubutree/app-core/commerce/p
 import { pdpSpecsCopy, type PdpPromiseTone, type PdpQuickSpecsView, type PdpSpecKey } from '@tubutree/app-core/commerce/pdp-quick-specs';
 import '../../css/declutter.css';
 
-const SPEC_ICON: Record<PdpSpecKey, LucideIcon> = { origin: MapPin, pack: Package, storage: Thermometer, lot: CalendarClock, delivery: Truck };
+// Ô của số liệu Thực phẩm/Hoa dùng lại bộ icon sẵn có của khối: thêm icon mới là thêm byte vào gói Mini cho một hình trang trí.
+const SPEC_ICON: Record<PdpSpecKey, LucideIcon> = {
+  origin: MapPin,
+  pack: Package,
+  storage: Thermometer,
+  lot: CalendarClock,
+  dishes: Carrot,
+  mainFlowers: Flower2,
+  accentFlowers: Flower2,
+  tones: Flower2,
+  size: Package,
+  occasions: CalendarClock,
+  meaning: Leaf,
+  care: Thermometer,
+  delivery: Truck,
+};
 const PROMISE_ICON: Record<PdpPromiseTone, LucideIcon> = { green: Leaf, food: Carrot, flower: Flower2 };
 
 /**
- * Phần đầu của khối "Chi tiết sản phẩm" mở sẵn (`pdpQuickSpecs` của app-core): huy hiệu cam kết theo vùng, lưới thông số nhanh hai cột có icon,
- * rồi Cách dùng (nếu chủ hàng có viết). Ô Đến từ kèm lối bản đồ khi đầu trang chưa có chip xuất xứ (`map`). Cùng số đo với bản web
- * (`app/san-pham/[slug]/pdp-quick-specs.tsx`).
+ * Phần đầu của khối "Chi tiết sản phẩm" mở sẵn (`pdpQuickSpecs` của app-core): huy hiệu cam kết theo vùng, lưới thông số nhanh hai cột có icon
+ * (ô có giá trị dài chiếm cả hàng, `data-wide`), rồi Cách dùng (nếu chủ hàng có viết). Ô Đến từ kèm lối bản đồ khi đầu trang chưa có chip xuất xứ
+ * (`map`). Cùng số đo với bản web (`app/san-pham/[slug]/pdp-quick-specs.tsx`).
  */
 export function PdpQuickSpecs({
   view,
@@ -34,7 +49,7 @@ export function PdpQuickSpecs({
           {view.specs.map((s) => {
             const SpecIcon = SPEC_ICON[s.key];
             return (
-              <li key={s.key} className="tubu-pdp-spec" data-testid={`pdp-spec-${s.key}`}>
+              <li key={s.key} className="tubu-pdp-spec" data-testid={`pdp-spec-${s.key}`} data-wide={s.wide ? '' : undefined}>
                 <span className="tubu-pdp-spec-icon" aria-hidden="true">
                   <SpecIcon size={16} strokeWidth={2} />
                 </span>
