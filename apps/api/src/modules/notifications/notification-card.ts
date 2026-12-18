@@ -39,6 +39,7 @@ const SPECS: Record<string, Spec> = {
   ORDER_PACKED: order('packed', 'Đơn đã đóng gói'),
   ORDER_SHIPPING: order('shipping', 'Đơn đang được giao'),
   ORDER_DELIVERED: order('delivered', 'Đơn đã giao thành công'),
+  ORDER_DELIVERED_REVIEW: order('delivered', 'Đơn đã giao thành công'),
   ORDER_CANCELLED: order('cancelled', 'Đơn đã huỷ'),
   ORDER_RETURNED: order('returned', 'Đơn đã hoàn trả'),
   ORDER_AWAITING_PAYMENT: order('awaiting_payment', 'Đơn đang chờ thanh toán'),

@@ -24,6 +24,7 @@ const FLAG_KEYS = [
   'reviews.helpful_enabled',
   'reviews.image_shrink_enabled',
   'reviews.reminder_card_enabled',
+  'reviews.post_delivery_loop_enabled',
   'reviews.shop_reply_bulk_enabled',
   'reviews.shop_reply_enabled',
   'reviews.upload_signed_enabled',

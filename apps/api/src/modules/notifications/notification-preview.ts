@@ -58,6 +58,7 @@ export const SAMPLE_VALUES: Readonly<Record<string, string>> = {
   point: 'Điểm nhận Quận 1',
   points: '120',
   points_note: ' Bạn được cộng 120 Điểm Xanh.',
+  review_note: ' Chụp ảnh thật đánh giá, nhận +50 Điểm Xanh khi Tubu duyệt.',
   preview: 'Dạ shop gửi bạn thông tin…',
   price_note: ' từ 99.000đ xuống 89.000đ',
   product_ids: 'p1,p2',

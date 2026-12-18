@@ -616,6 +616,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Dải cam kết ẩn khỏi thanh toán.',
   },
   {
+    key: 'reviews.post_delivery_loop_enabled',
+    label: 'Tin "Đã giao" kèm mời đánh giá ảnh thật và "Mua lại đơn này"',
+    description:
+      'Đơn còn món chờ đánh giá nhận MỘT tin trong app lúc giao: "Đơn … đã giao", kèm lời mời chụp ảnh thật đánh giá (nêu số Điểm Xanh khi Góc Sống Xanh bật). Chi tiết tin có nút "Viết đánh giá" và "Mua lại đơn này" (một chạm thêm cả đơn vào giỏ). Tin này THAY tin "Đã giao" thường và thay luôn tin mời đánh giá 48 giờ sau, nên khách nhận ít tin hơn. KHÔNG gửi Zalo, email hay SMS. Cần chạy seed-reference trước để có mẫu tin ORDER_DELIVERED_REVIEW; chưa có mẫu thì gửi tin "Đã giao" thường.',
+    fallback: false,
+    onWarning: 'Đơn giao từ giờ (còn món chưa đánh giá) nhận tin "Đã giao" kèm lời mời đánh giá và nút Mua lại, không nhận tin mời 48 giờ sau nữa.',
+    offWarning: 'Đơn giao từ giờ nhận tin "Đã giao" thường và tin mời đánh giá 48 giờ sau như cũ.',
+  },
+  {
     key: 'reviews.reminder_card_enabled',
     label: 'Thẻ nhắc "Đánh giá món đã mua" trong hộp thông báo',
     description: 'Hộp thông báo (Mini App và web) hiện một thẻ ở đầu danh sách khi có đơn đã giao đủ 3 ngày (không quá 14 ngày) mà khách còn món chưa đánh giá: nêu tối đa 3 món, chạm một món là mở đúng form đánh giá của món đó. Chỉ tính tại chỗ khi khách mở hộp thông báo, KHÔNG gửi Zalo, email hay SMS.',
