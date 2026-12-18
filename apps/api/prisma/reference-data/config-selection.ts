@@ -89,7 +89,7 @@ export const EXCLUDED_CONFIG_KEYS: Readonly<Record<string, string>> = {
   'zones.food_enabled': 'cờ giao diện khu thực phẩm B2C (Giao bởi Chợ Deli) tắt mặc định trong mã (ZONE_FOOD_ENABLED_KEY ở catalog/zone-storefronts.ts), không có migration: công tắc ở trang cờ tính năng, nên nạp ở seed-reference là thừa',
   'zones.flower_enabled': 'cờ khu Hoa & Quà tặng (La Vie Est Belle) tắt mặc định trong mã (ZONE_FLOWER_ENABLED_KEY ở catalog/zone-storefronts.ts), không có migration: công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
   'zones.ai_concierge_enabled': 'cờ trợ lý chọn hoa, viết thiệp và giỏ bữa cơm tắt mặc định trong mã (AI_CONCIERGE_ENABLED_KEY ở ai-advisor/concierge-picker.ts), không có migration: công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
-  'zones.hcm_only_enabled':'luật giao hàng do chủ chốt (09/12); seed createOnly, không có migration nên không nạp giá trị',
+  'zones.hcm_only_enabled': 'luật giao hàng do chủ chốt (09/12); seed createOnly, không có migration nên không nạp giá trị',
   'zones.hcm_excluded_wards': 'ranh giới TP.HCM cũ do chủ/vận hành cung cấp danh sách phường; seed createOnly, không nạp giá trị',
   'zones.internal_preview_enabled': 'cờ thử nghiệm nội bộ khu Thực phẩm/Hoa tắt mặc định trong mã (ZONE_INTERNAL_PREVIEW_KEY ở catalog/zone-internal-preview.ts), chỉ chủ bật tay khi cần thử; không nạp giá trị',
   'zones.internal_preview_user_ids': 'danh sách mã tài khoản test do chủ điền tay, mặc định rỗng trong mã (ZONE_INTERNAL_PREVIEW_USERS_KEY); không nạp giá trị',

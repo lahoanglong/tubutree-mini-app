@@ -32,6 +32,20 @@ describe('CardPeek', () => {
     expect(h.querySelector('img')!.style.opacity).toBe('0');
   });
 
+  it('trong thẻ sản phẩm: nghe trên cả thẻ (liên kết phủ kín nằm trên khung ảnh), không cần chuột chạm đúng khung ảnh', () => {
+    const tile = document.createElement('div');
+    tile.setAttribute('data-ds', 'product-tile');
+    const frame = document.createElement('div');
+    tile.appendChild(frame);
+    document.body.appendChild(tile);
+    host = tile;
+    act(() => createRoot(frame).render(<CardPeek src="/public-image/product/p1/1" />));
+    fire(frame, 'pointerenter', 'mouse');
+    expect(tile.querySelector('img')).toBeNull();
+    fire(tile, 'pointerenter', 'mouse');
+    expect(tile.querySelector('img')!.style.opacity).toBe('1');
+  });
+
   it('chạm trên điện thoại không kích hoạt', () => {
     const h = mount();
     fire(h, 'pointerenter', 'touch');

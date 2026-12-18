@@ -151,7 +151,9 @@ export class ChodeliPartnerOrderSweeper {
     for (const o of orders) {
       const row = rows.get(o.code);
       // too_late/rejected: ERP đã từ chối lệnh huỷ và Admin đã được báo; chỉ nút thử lại tay mới gửi lại.
-      if (!row || row.ackedAt || row.pushState === 'REJECTED' || row.cancelConfirmedAt || row.cancelResult === 'too_late' || row.cancelResult === 'rejected') continue;
+      // Kiểm tay chỉ dừng lệnh huỷ khi Admin bấm SAU khi đã có ý định huỷ (tức là kiểm chính lệnh huỷ hỏng). Kiểm tay lệnh tạo rồi khách mới huỷ thì ERP vẫn phải được báo.
+      const cancelAcked = Boolean(row?.ackedAt && row.cancelRequestedAt && row.ackedAt >= row.cancelRequestedAt);
+      if (!row || cancelAcked || row.pushState === 'REJECTED' || row.cancelConfirmedAt || row.cancelResult === 'too_late' || row.cancelResult === 'rejected') continue;
       try {
         if (!row.cancelRequestedAt) await this.prisma.partnerOrderPush.updateMany({ where: { orderCode: o.code, cancelRequestedAt: null }, data: { cancelRequestedAt: now } });
         await ensureChodeliJob(this.queue, chodeliPartnerOrderCancelJobId(o.code), () => enqueueChodeliPartnerOrderCancel(this.queue, o.code, new Date(now.getTime() + CHODELI_PARTNER_ORDER_CANCEL_LOOKBACK_MS)));
