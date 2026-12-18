@@ -44,7 +44,7 @@ const NOTE_MAX = 60;
 
 export interface EcoSwapIngredient {
   name: string;
-  /** Ghi chú admin nhập cho thành phần; null khi trống hoặc có tuyên bố y tế. */
+  /** Ghi chú admin nhập cho thành phần; null khi trống hoặc có tuyên bố y tế / tuyên bố cần giấy tờ. */
   note: string | null;
 }
 
@@ -67,10 +67,27 @@ export interface EcoSwapInput {
   /** `ProductDetail.ecoFacts`: máy chủ chỉ gửi dòng APPROVED và chỉ khi cờ `eco.product_badges_enabled` bật. */
   ecoFacts: unknown;
   variationId: string | null | undefined;
-  ingredients?: readonly { name?: unknown; benefit?: unknown }[] | null;
+  ingredients?: readonly { name?: unknown; benefit?: unknown; fromFallback?: unknown }[] | null;
 }
 
-const BOTTLES = /(\d{1,4})\s*chai/i;
+/**
+ * Dòng Điểm cộng xanh còn lại cho Điểm nổi bật khi thẻ hiện: thẻ đã nói lượng nhựa bớt được nên dòng Giảm nhựa rời đi (một con số không hiện hai lần).
+ * Thẻ không hiện thì trả nguyên danh sách.
+ */
+export function ecoLinesBesideSwap<T extends { kind: string }>(lines: readonly T[], swap: EcoSwapView | null): T[] {
+  return swap ? lines.filter((l) => l.kind !== 'PLASTIC_AVOIDED') : [...lines];
+}
+
+/** Loại Điểm cộng xanh thẻ đã nói, để dải câu chuyện (`resolveStoryV2`, `shownEcoKinds`) không nhắc lại. */
+export function ecoKindsShownBySwap(swap: EcoSwapView | null): 'PLASTIC_AVOIDED'[] {
+  return swap ? ['PLASTIC_AVOIDED'] : [];
+}
+
+/**
+ * Số chai nguyên đứng ngay trước chữ "chai": "20 chai", "1.200 chai" (dấu chấm hàng nghìn). Số lẻ ("1,5 chai") và khoảng ("20-30 chai") không khớp:
+ * thà không có số chai còn hơn ghi sai một con số lên thẻ.
+ */
+const BOTTLES = /(?:^|[^\d.,\-–])(\d{1,3}(?:\.\d{3})+|\d{1,5})\s*chai(?![\p{L}])/iu;
 /** Ghi chú nói tới da, tay hay trẻ nhỏ đứng trước: đó là điều khách của nhóm hàng này hỏi nhiều nhất. Biên từ theo chữ cái Unicode. */
 const SKIN_KID = /(?:^|[^\p{L}])(?:da|tay|bé|trẻ|dịu)(?![\p{L}])/iu;
 
@@ -81,12 +98,15 @@ function swapIngredients(raw: EcoSwapInput['ingredients']): Pick<EcoSwapView, 'i
   const seen = new Set<string>();
   const all: EcoSwapIngredient[] = [];
   for (const i of Array.isArray(raw) ? raw : []) {
+    // Dòng dự phòng do mã suy từ tên món hay bao bì (`product-copy-fallback`): không phải chữ admin nhập, thẻ không nhắc lại.
+    if (i?.fromFallback === true) continue;
     const name = text(i?.name);
     const key = name.toLowerCase();
     if (name === '' || seen.has(key)) continue;
     seen.add(key);
     const note = text(i?.benefit);
-    all.push({ name, note: note !== '' && !claimsIn(note, 'claims').includes('medical') ? clip(note) : null });
+    // Ghi chú có tuyên bố y tế hay tuyên bố cần giấy tờ ("an toàn", "lành tính", "100%") chỉ còn tên: thẻ đứng cạnh con số có nguồn nên không nâng đỡ chữ chưa kiểm.
+    all.push({ name, note: note !== '' && claimsIn(note, 'claims').length === 0 ? clip(note) : null });
   }
   const rank = (i: EcoSwapIngredient): number => (i.note === null ? 2 : SKIN_KID.test(i.note) ? 0 : 1);
   // `sort` ổn định: cùng hạng giữ thứ tự admin nhập.
@@ -104,7 +124,7 @@ export function ecoSwapView(input: EcoSwapInput): EcoSwapView | null {
   const sourceHost = fact && typeof fact.sourceUrl === 'string' ? hostOf(fact.sourceUrl) : null;
   if (!fact || !g || !sourceHost) return null;
   const base = text(fact.baselineText);
-  const n = Number(BOTTLES.exec(base)?.[1] ?? 0);
+  const n = Number((BOTTLES.exec(base)?.[1] ?? '0').replace(/\./g, ''));
   return {
     saved: ecoSwapCopy('saved', { g }),
     bottles: n > 0 ? ecoSwapCopy('bottles', { n: n.toLocaleString('vi-VN') }) : null,

@@ -29,7 +29,8 @@ export function EcoSwapCard({ view }: EcoSwapCardProps) {
               {ecoSwapCopy('ingredients')}
               {view.moreIngredients > 0 && ` ${ecoSwapCopy('more', { n: view.moreIngredients })}`}
             </p>
-            <ul className="tubu-eco-swap-list">
+            {/* role="list": Safari VoiceOver bỏ ngữ nghĩa danh sách khi `list-style: none`. */}
+            <ul role="list" className="tubu-eco-swap-list">
               {view.ingredients.map((i) => (
                 <li key={i.name} className="tubu-eco-swap-item">
                   <span className="tubu-eco-swap-name">{i.name}</span>
