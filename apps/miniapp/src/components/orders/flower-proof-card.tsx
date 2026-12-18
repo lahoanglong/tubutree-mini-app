@@ -12,6 +12,7 @@ import {
   wantsFlowerProof,
   type FlowerProofDecision,
 } from '@tubutree/app-core/flower-proof';
+import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import { Box } from '../ui/box';
 import { Button } from '../ui/button';
 import { Text } from '../ui/text';
@@ -60,7 +61,7 @@ export function FlowerProofCard({ order }: FlowerProofCardProps) {
       <Text variant="body-sm" as="div" style={{ fontWeight: 600 }}>
         {FLOWER_PROOF_COPY.title}
       </Text>
-      <img className="tubu-flower-proof__img" src={latest!.url} alt={FLOWER_PROOF_COPY.title} loading="lazy" />
+      <img className="tubu-flower-proof__img" src={latest!.url} alt={FLOWER_PROOF_COPY.title} loading="lazy" onError={hideBrokenImage} />
       {latest!.note && (
         <div className="tubu-flower-proof__tight">
           <Text variant="caption" tone="secondary" as="div">
@@ -139,7 +140,7 @@ export function FlowerProofCard({ order }: FlowerProofCardProps) {
           </summary>
           <div className="tubu-flower-proof__thumbs">
             {earlier.map((p) => (
-              <img key={p.id} className="tubu-flower-proof__thumb" src={p.url} alt={FLOWER_PROOF_COPY.earlier} loading="lazy" />
+              <img key={p.id} className="tubu-flower-proof__thumb" src={p.url} alt={FLOWER_PROOF_COPY.earlier} loading="lazy" onError={hideBrokenImage} />
             ))}
           </div>
         </details>
