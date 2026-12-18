@@ -65,7 +65,7 @@ for (const size of [{ w: 375, h: 800 }, { w: 1280, h: 900 }]) {
     api.get('/cart', { items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 0, itemCount: 0 });
     api.get('/admin/config', []);
     api.get('/admin/customer-refunds', { data: [], meta: { page: 1, limit: 1, total: 0 } });
-    api.get('/admin/mss/order-events', { events: [], total: 0 });
+    api.allowUnmocked('GET /admin/mss/order-events');
     api.get('/admin/mss/catalog', { items: [] });
     api.get('/admin/ops/inbox', { generatedAt: '2026-12-17T03:00:00.000Z', items: [] });
     api.get('/admin/ops/health', HEALTH);
