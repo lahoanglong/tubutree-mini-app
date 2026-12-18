@@ -10,8 +10,8 @@ export const IMAGE_WIDTHS: readonly number[] = [160, 320, 480, 640, 960];
  */
 export const WIDE_IMAGE_WIDTHS: readonly number[] = [1280, 1920];
 
-/** Host ảnh nguồn mà API chịu đổi cỡ; phải khớp PANCAKE_IMAGE_HOSTS và UPLOAD_IMAGE_HOSTS của API. */
-const RESIZABLE_HOSTS: readonly string[] = ['content.pancake.vn', 'res.cloudinary.com'];
+/** Host ảnh nguồn mà API chịu đổi cỡ; phải khớp PANCAKE_IMAGE_HOSTS, UPLOAD_IMAGE_HOSTS và PARTNER_CATALOG_IMAGE_HOSTS của API. */
+export const RESIZABLE_HOSTS: readonly string[] = ['content.pancake.vn', 'res.cloudinary.com', 'mmpro.vn', 'erp.chodeli.com', 'cdn.lavieestbelle.vn'];
 
 const OWN_IMAGE_PATH = /\/public-image\/[a-z]+\/[A-Za-z0-9_-]{1,64}\/[A-Za-z0-9]{1,8}(?:\?v=[A-Za-z0-9]{1,32})?$/;
 

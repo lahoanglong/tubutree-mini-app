@@ -13,6 +13,13 @@ export const RESIZE_WIDTHS: readonly number[] = [160, 320, 480, 640, 960, 1280, 
 /** Host nguồn tin cậy: CDN ảnh Pancake và Cloudinary (cùng danh sách host upload). Thêm host qua IMAGE_RESIZE_EXTRA_HOSTS. */
 export const PANCAKE_IMAGE_HOSTS: readonly string[] = ['content.pancake.vn'];
 
+/**
+ * Host ảnh món của gian hàng đối tác (khu Thực phẩm Chợ Deli, Hoa La Vie Est Belle): ảnh gốc ~40 KB/400px tải thẳng từ host ngoài cho ô ~170px làm
+ * /thuc-pham chậm (LCP 7,5 giây ở 4G chậm). Đổi cỡ qua /img thì ra AVIF/WebP đúng bề rộng và đi chung kết nối với API. Không thành proxy tuỳ ý: chỉ
+ * URL nằm trong ảnh sản phẩm đã lưu (`isRegistered`) mới qua. Phải khớp `RESIZABLE_HOSTS` của packages/app-core/src/image-src.ts.
+ */
+export const PARTNER_CATALOG_IMAGE_HOSTS: readonly string[] = ['mmpro.vn', 'erp.chodeli.com', 'cdn.lavieestbelle.vn'];
+
 export const MAX_SOURCE_BYTES = 8 * 1024 * 1024;
 export const MAX_SOURCE_PIXELS = 16_000_000;
 export const FETCH_TIMEOUT_MS = 6_000;
@@ -31,7 +38,7 @@ export const isAllowedWidth = (w: number): boolean => RESIZE_WIDTHS.includes(w);
  */
 export function allowedHosts(extra: string | undefined = process.env.IMAGE_RESIZE_EXTRA_HOSTS, mss: readonly string[] = mssMediaHosts()): string[] {
   const more = (extra ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
-  return [...PANCAKE_IMAGE_HOSTS, ...UPLOAD_IMAGE_HOSTS, ...more, ...mss];
+  return [...PANCAKE_IMAGE_HOSTS, ...UPLOAD_IMAGE_HOSTS, ...PARTNER_CATALOG_IMAGE_HOSTS, ...more, ...mss];
 }
 
 /** Nguồn ảnh hợp lệ: https, đúng host trong danh sách, cổng mặc định, không user:pass, không phải địa chỉ IP. Trả URL đã chuẩn hoá hoặc null. */

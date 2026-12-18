@@ -7,7 +7,8 @@ import type { ProductCard as ProductCardData } from '@tubutree/app-core/api/cata
 import { getPublicConfig } from '@tubutree/app-core/api/config';
 import { FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH } from '@tubutree/app-core/flower-zone';
 import { classifyFlowerSub, classifyFoodSub, type FoodSubKey } from '@tubutree/app-core/zone-subcategories';
-import { PRIORITY_CARDS, ProductCard } from '@/components/mini/product-card';
+import { ProductCard } from '@/components/mini/product-card';
+import { PRIORITY_CARDS } from '@/components/mini/priority-cards';
 import { ApiUnavailableError, getFoodZonePage } from '@/lib/api';
 import { ApiNotFoundError, createServerHttp } from '@/lib/core-http-server';
 import { HOLIDAY_COPY, holidayMetaDescription, holidaySub } from '@/lib/holiday-landing-copy';

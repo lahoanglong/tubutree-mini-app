@@ -19,8 +19,7 @@ import { trackCardClick } from '@/components/analytics/funnel';
 import { ProductCardQuickAddContext, QuickAddButton } from './product-card-quick-add';
 import { ProductTile } from './product-tile';
 
-/** Số thẻ đầu trên màn hình đầu (hai hàng trên mobile, một hàng từ md): ảnh của chúng là ứng viên LCP nên tải ngay. */
-export const PRIORITY_CARDS = 4;
+export { PRIORITY_CARDS } from './priority-cards';
 
 export interface ProductCardProps {
   product: ProductCardType;

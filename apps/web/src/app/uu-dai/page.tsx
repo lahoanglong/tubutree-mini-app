@@ -25,6 +25,8 @@ import { isWebRouteReady } from '@/lib/route-map';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { useAuth } from '@/lib/auth-context';
 import { useAuthPhase } from '@/lib/auth-phase';
+import { useHydrated } from '@/lib/use-hydrated';
+import { GUEST_ONLY_WHILE_RESTORING, RESTORING_ONLY } from '@/lib/restoring-swap';
 import { coreHttp } from '@/lib/core-http';
 import { pushOrBack } from '@/lib/nav-depth';
 import { useMarkExpiringSeen } from '@/lib/use-offers-dot';
@@ -68,6 +70,10 @@ function OffersContent() {
   const params = useSearchParams();
   const phase = useAuthPhase();
   const authed = phase === 'authenticated';
+  // HTML máy chủ dựng sẵn giao diện khách (layout.tsx: PrebuiltGuest). Máy còn cờ phiên (`html[data-restoring]`) thì trước khi hydrate giấu khối chỉ dành
+  // cho khách và hiện khung chờ thay, để người đã đăng nhập không thấy thẻ "Đăng nhập" chớp qua.
+  const hydrated = useHydrated();
+  const prehydrateGuest = phase === 'guest' && !hydrated;
   const { user } = useAuth();
   const cfg = usePublicConfig();
   const { use: applyCoupon, notice: couponNotice, usingCode, toCart } = useCouponUse({ stayOnFailure: true });
@@ -116,21 +122,30 @@ function OffersContent() {
     panel = (
       <>
         {/* Khách chưa đăng nhập là khách mới; đã đăng nhập mà máy chưa nhớ loại (hoặc đang khôi phục phiên) thì chưa biết: chỉ thấy chiến dịch cho mọi người. */}
-        <CampaignBanner placement="OFFERS_TOP" kind={authed ? (readStoredHomeKind(user?.id) ?? 'unknown') : phase === 'guest' ? 'new' : 'unknown'} />
+        <CampaignBanner placement="OFFERS_TOP" kind={authed ? (readStoredHomeKind(user?.id) ?? 'unknown') : phase === 'guest' && hydrated ? 'new' : 'unknown'} />
         {/* Lối vào Vườn Xanh nổi ngay dưới banner cho mọi khách (W42: Vườn Xanh không còn là tab giữa thanh đáy). */}
         <OffersCheckInStrip authed={authed} showGuest onOpenGarden={() => go('/vuon-xanh')} />
         <OffersFlash />
         <OffersCollect wallet={couponsQ} openAll={offersCodesOpen(params?.get(OFFERS_CODES_PARAM))} />
         {phase === 'loading' && pageSkeleton}
         {phase === 'unavailable' && <SessionUnavailable />}
-        {phase === 'guest' && <GuestLinkCard title={fillCopy('offers.guestPointsTitle')} body={fillCopy('offers.guestPointsBody')} cta={fillCopy('login.cta')} />}
+        {phase === 'guest' && (
+          <div className={prehydrateGuest ? GUEST_ONLY_WHILE_RESTORING : undefined}>
+            <GuestLinkCard title={fillCopy('offers.guestPointsTitle')} body={fillCopy('offers.guestPointsBody')} cta={fillCopy('login.cta')} />
+          </div>
+        )}
+        {prehydrateGuest && (
+          <div className={RESTORING_ONLY} aria-hidden="true">
+            {pageSkeleton}
+          </div>
+        )}
         {authed && (
           <div data-testid="offers-points-row">
             <OffersPointsStrip loyalty={loyaltyQ} />
           </div>
         )}
         {(authed || phase === 'guest') && shownUtilities.length > 0 && (
-          <section aria-label="Tiện ích">
+          <section aria-label="Tiện ích" className={prehydrateGuest ? GUEST_ONLY_WHILE_RESTORING : undefined}>
             <Card variant="outline" padding={0} style={{ overflow: 'hidden' }}>
               {shownUtilities.map((s, i) => (
                 <ListRow
@@ -155,7 +170,16 @@ function OffersContent() {
       ) : phase === 'unavailable' ? (
         <SessionUnavailable />
       ) : !authed ? (
-        <GuestLinkCard title={fillCopy('coupon.tabMine')} body={fillCopy('offers.guestMineBody')} cta={fillCopy('login.cta')} />
+        <>
+          <div className={prehydrateGuest ? GUEST_ONLY_WHILE_RESTORING : undefined}>
+            <GuestLinkCard title={fillCopy('coupon.tabMine')} body={fillCopy('offers.guestMineBody')} cta={fillCopy('login.cta')} />
+          </div>
+          {prehydrateGuest && (
+            <div className={RESTORING_ONLY} aria-hidden="true">
+              {pageSkeleton}
+            </div>
+          )}
+        </>
       ) : (
         <section aria-labelledby="offers-mine-title" className="flex flex-col gap-3">
           <h2 id="offers-mine-title" className="sr-only">

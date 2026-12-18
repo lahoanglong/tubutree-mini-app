@@ -35,6 +35,13 @@ describe('imageVariants', () => {
     expect(decode(imageVariants(own, 170, API)!.src)).toBe(own);
   });
 
+  it('ảnh món gian hàng đối tác (Chợ Deli, La Vie Est Belle) đi qua /img như ảnh Pancake', () => {
+    for (const src of ['https://mmpro.vn/media/catalog/product/cache/a/4/4/442757.webp', 'https://erp.chodeli.com/u/1.jpg', 'https://cdn.lavieestbelle.vn/a.jpg']) {
+      expect(decode(imageVariants(src, 170, API)!.src)).toBe(src);
+    }
+    expect(imageVariants('https://mmpro.vn.evil.com/a.jpg', 170, API)).toBeNull();
+  });
+
   it('không đổi cỡ: host lạ, http thường, base64, ảnh API sai dạng, thiếu địa chỉ API, chiều rộng không hợp lệ', () => {
     expect(imageVariants('https://evil.example.com/a.jpg', 170, API)).toBeNull();
     expect(imageVariants('http://content.pancake.vn/a.jpg', 170, API)).toBeNull();
