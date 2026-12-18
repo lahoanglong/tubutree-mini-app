@@ -93,19 +93,21 @@ const RefillPairsTab = lazyTab(() => import('@/components/admin/refill-pairs/ref
 const ReportsTab = lazyTab(() => import('@/components/admin/reports-tab').then((m) => m.ReportsTab));
 const WasteTab = lazyTab(() => import('@/components/admin/waste-tab').then((m) => m.WasteTab));
 const CommunityModerationTab = lazyTab(() => import('@/components/admin/community-moderation-tab').then((m) => m.CommunityModerationTab));
-const DealersTab = lazyTab(() => import('./_tabs/dealers-tab').then((m) => m.DealersTab));
-const DashboardTab = lazyTab(() => import('./_tabs/dashboard-tab').then((m) => m.DashboardTab));
-const OrdersTab = lazyTab(() => import('./_tabs/orders-tab').then((m) => m.OrdersTab));
-const ReturnsTab = lazyTab(() => import('./_tabs/returns-tab').then((m) => m.ReturnsTab));
-const UsersTab = lazyTab(() => import('./_tabs/users-tab').then((m) => m.UsersTab));
-const ConfigTab = lazyTab(() => import('./_tabs/config-tab').then((m) => m.ConfigTab));
-const CouponsTab = lazyTab(() => import('./_tabs/coupons-tab').then((m) => m.CouponsTab));
-const BrandsTab = lazyTab(() => import('./_tabs/brands-tab').then((m) => m.BrandsTab));
-const FlashSalesTab = lazyTab(() => import('./_tabs/flash-sales-tab').then((m) => m.FlashSalesTab));
-const FaqTab = lazyTab(() => import('./_tabs/faq-tab').then((m) => m.FaqTab));
-const QuickReplyTab = lazyTab(() => import('./_tabs/quick-reply-tab').then((m) => m.QuickReplyTab));
-const ContentKitTab = lazyTab(() => import('./_tabs/content-kit-tab').then((m) => m.ContentKitTab));
-const AcademyTab = lazyTab(() => import('./_tabs/academy-tab').then((m) => m.AcademyTab));
+// 13 tab tách khỏi khung đi qua 4 khối `_tabs/group-*` (mỗi khối một chunk), không import thẳng từng tệp tab: mỗi chunk lười làm mọi trang nặng
+// thêm khoảng 18 B, và /vuon-xanh đang sát trần 314.300 B.
+const DealersTab = lazyTab(() => import('./_tabs/group-accounts').then((m) => m.DealersTab));
+const DashboardTab = lazyTab(() => import('./_tabs/group-ops').then((m) => m.DashboardTab));
+const OrdersTab = lazyTab(() => import('./_tabs/group-ops').then((m) => m.OrdersTab));
+const ReturnsTab = lazyTab(() => import('./_tabs/group-ops').then((m) => m.ReturnsTab));
+const UsersTab = lazyTab(() => import('./_tabs/group-accounts').then((m) => m.UsersTab));
+const ConfigTab = lazyTab(() => import('./_tabs/group-accounts').then((m) => m.ConfigTab));
+const CouponsTab = lazyTab(() => import('./_tabs/group-promo').then((m) => m.CouponsTab));
+const BrandsTab = lazyTab(() => import('./_tabs/group-promo').then((m) => m.BrandsTab));
+const FlashSalesTab = lazyTab(() => import('./_tabs/group-promo').then((m) => m.FlashSalesTab));
+const FaqTab = lazyTab(() => import('./_tabs/group-content').then((m) => m.FaqTab));
+const QuickReplyTab = lazyTab(() => import('./_tabs/group-content').then((m) => m.QuickReplyTab));
+const ContentKitTab = lazyTab(() => import('./_tabs/group-content').then((m) => m.ContentKitTab));
+const AcademyTab = lazyTab(() => import('./_tabs/group-content').then((m) => m.AcademyTab));
 
 /** Tab → thành phần tải lười của nó. Thiếu một tab thì TypeScript báo ngay: tab mới luôn có tệp riêng và được tải trước khi rê tới. */
 const TAB_VIEWS: Record<Exclude<Tab, 'inbox'>, { preload: () => Promise<unknown> }> = {

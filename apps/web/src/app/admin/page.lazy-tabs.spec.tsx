@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -241,6 +241,17 @@ describe('admin/page — tab tải lười (F5)', () => {
     expect(src.split('\n').length).toBeLessThan(600);
   });
 
+  it('tab trong _tabs đi qua đúng 4 khối group-*, mỗi tab nằm trong đúng một khối (mỗi chunk lười thêm byte vào mọi trang)', () => {
+    const src = readFileSync(resolve(__dirname, 'page.tsx'), 'utf8');
+    const groups = ['group-ops', 'group-accounts', 'group-promo', 'group-content'];
+    const imported = [...src.matchAll(/import\('\.\/_tabs\/([\w-]+)'\)/g)].map((m) => m[1]!);
+    expect(imported.length).toBe(13);
+    expect([...new Set(imported)].sort()).toEqual([...groups].sort());
+    const tabs = readdirSync(resolve(__dirname, '_tabs')).filter((f) => f.endsWith('-tab.tsx')).map((f) => f.replace(/\.tsx$/, ''));
+    const owners = tabs.map((t) => groups.filter((g) => readFileSync(resolve(__dirname, '_tabs', `${g}.ts`), 'utf8').includes(`from './${t}'`)));
+    expect(Object.fromEntries(tabs.map((t, i) => [t, owners[i]!.length]))).toEqual(Object.fromEntries(tabs.map((t) => [t, 1])));
+  });
+
   it('rê chuột hoặc focus vào một mục menu thì tải trước mã của đúng tab đó, chưa đổi tab', async () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -259,12 +270,13 @@ describe('admin/page — tab tải lười (F5)', () => {
       item('Mã giảm giá').dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
       await new Promise((r) => setTimeout(r, 50));
     });
-    expect(loaded).toEqual(['coupons-tab']);
+    // Tải trước theo khối: rê vào Mã giảm giá thì nạp cả khối Khuyến mãi, không nạp khối khác.
+    expect([...loaded].sort()).toEqual(['brands-tab', 'coupons-tab', 'flash-sales-tab']);
     await act(async () => {
       item('Đơn hàng').focus();
       await new Promise((r) => setTimeout(r, 50));
     });
-    expect(loaded).toEqual(['coupons-tab', 'orders-tab']);
+    expect([...loaded].sort()).toEqual(['brands-tab', 'coupons-tab', 'dashboard-tab', 'flash-sales-tab', 'orders-tab', 'returns-tab']);
     expect(host.querySelector('[data-tab]')).toBeNull();
     expect(window.location.search).toBe('');
     await act(async () => root.unmount());
