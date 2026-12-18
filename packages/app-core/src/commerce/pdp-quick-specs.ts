@@ -117,6 +117,8 @@ export function pdpQuickSpecs(input: PdpQuickSpecsInput): PdpQuickSpecsView {
   const { product, originView } = input;
   const zone = productZoneFlags({ slug: product.slug, brand: product.brand, skus: product.variations.map((v) => v.sku) });
   const merchant = input.fulfillerKind === 'MERCHANT' || input.fulfillerKind === 'UNAVAILABLE';
+  // Gian hàng tạm nghỉ/ngừng bán: trang đã báo "chưa nhận đơn", nên không hứa khung giao hay cam kết vùng nào, kể cả hàng Hoa/Thực phẩm.
+  const unavailable = input.fulfillerKind === 'UNAVAILABLE';
   const row = (key: 'origin' | 'usage' | 'storage') => originView?.rows.find((r) => r.key === key)?.lines ?? null;
   const specs: PdpSpecCell[] = [];
   const origin = row('origin')?.[0];
@@ -125,8 +127,12 @@ export function pdpQuickSpecs(input: PdpQuickSpecsInput): PdpQuickSpecsView {
   if (pack) specs.push({ key: 'pack', label: pdpSpecsCopy('pack'), value: pack });
   const storage = row('storage')?.[0];
   if (storage) specs.push({ key: 'storage', label: pdpSpecsCopy('storage'), value: clipStorage(storage) });
-  if (!zone.flowerLine) specs.push({ key: 'lot', label: pdpSpecsCopy('lot'), value: pdpSpecsCopy('lotValue') });
-  const delivery = zone.flowerLine
+  // "Hạn dùng: In trên bao bì" chỉ khi sản phẩm có khối nguồn gốc (xuất xứ/cách dùng/bảo quản viết trong mô tả), như dòng hạn dùng của
+  // `pdpOriginView` trước đây: bình giữ nhiệt, túi vải… không có hạn dùng.
+  if (originView && !zone.flowerLine) specs.push({ key: 'lot', label: pdpSpecsCopy('lot'), value: pdpSpecsCopy('lotValue') });
+  const delivery = unavailable
+    ? null
+    : zone.flowerLine
     ? pdpSpecsCopy('deliveryFlower', { open: FLOWER_EXPRESS_OPEN, close: FLOWER_EXPRESS_CLOSE })
     : zone.foodLine
       ? pdpSpecsCopy('deliveryFood', { cutoff: input.foodCutoff || FOOD_CUTOFF_DEFAULT })
@@ -134,7 +140,9 @@ export function pdpQuickSpecs(input: PdpQuickSpecsInput): PdpQuickSpecsView {
         ? null
         : pdpSpecsCopy('deliveryTubu');
   if (delivery) specs.push({ key: 'delivery', label: pdpSpecsCopy('delivery'), value: delivery });
-  const promise: PdpPromise | null = zone.flowerLine
+  const promise: PdpPromise | null = unavailable
+    ? null
+    : zone.flowerLine
     ? { tone: 'flower', text: pdpSpecsCopy('promiseFlower') }
     : zone.foodLine
       ? { tone: 'food', text: pdpSpecsCopy('promiseFood') }

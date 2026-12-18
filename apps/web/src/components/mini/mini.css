@@ -2472,6 +2472,17 @@ body:has([data-back-bar]):has([data-page-bleed]) {
 .tubu-pdp-more[aria-expanded='true'] .tubu-pdp-more-chevron {
   transform: rotate(180deg);
 }
+/* Từ md thẻ Chi tiết rộng (≥ 720px): mô tả quá ngưỡng ký tự vẫn chỉ vài dòng, gập thì nút Xem thêm không mở thêm gì; mở hết, không nút. */
+@media (min-width: 768px) {
+  .tubu-pdp-desc-fold[data-folded] {
+    max-height: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .tubu-pdp-more {
+    display: none;
+  }
+}
 .tubu-pdp-details-title {
   display: flex;
   align-items: center;

@@ -102,7 +102,8 @@ export function playHubDay7Line(input: { gift: { points: number; wheelSpins: num
 }
 
 /**
- * Năm game của khối, theo thứ tự hiện; hình và tông màu trùng thẻ Sảnh Game của Vườn Xanh (`buildHubCards`). `short`: tên dưới ô ở lưới 5 cột
+ * Năm game của khối, theo thứ tự hiện; hình trùng thẻ Sảnh Game của Vườn Xanh (`buildHubCards`), tông chọn để 5 ô liền nhau khác màu (Đúng
+ * Thùng dùng `earth` thay `leaf` vì Ghép Mầm đã là `leaf`). `short`: tên dưới ô ở lưới 5 cột
  * (ô ~60px ở 375px, tên đủ bị cắt thành "Đố Xanh Mỗi…"); tên đủ (`playHubGameTitle`) là tên đọc của nút.
  */
 export const PLAY_HUB_GAMES: readonly { game: PlayableMiniGame; art: HubArt; tone: HubTone; short: string }[] = [

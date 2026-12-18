@@ -36,9 +36,11 @@ describe('PDP_SPECS_COPY', () => {
 });
 
 describe('pdpQuickSpecs', () => {
-  it('hàng Tubu: Quy cách, Hạn dùng, Khung giao toàn quốc; huy hiệu Sống xanh', () => {
-    const v = pdpQuickSpecs({ product: product(), originView: null, fulfillerKind: 'TUBU' });
-    expect(v.specs.map((s) => s.key)).toEqual(['pack', 'lot', 'delivery']);
+  it('hàng Tubu có khối Nguồn gốc: Quy cách, Hạn dùng, Khung giao toàn quốc; huy hiệu Sống xanh', () => {
+    const p = product();
+    const originView = pdpOriginView({ brand: p.brand, name: p.name, description: 'Bảo quản: Nơi khô ráo.' }, { originChip: true });
+    const v = pdpQuickSpecs({ product: p, originView, fulfillerKind: 'TUBU' });
+    expect(v.specs.map((s) => s.key)).toEqual(['pack', 'storage', 'lot', 'delivery']);
     expect(v.specs.find((s) => s.key === 'pack')!.value).toBe('Chai 500ml');
     expect(v.specs.find((s) => s.key === 'delivery')!.value).toBe('Giao toàn quốc');
     expect(v.promise).toEqual({ tone: 'green', text: 'Sống xanh · Hàng chọn lọc, nguồn gốc rõ ràng' });
@@ -83,8 +85,21 @@ describe('pdpQuickSpecs', () => {
 
   it('hàng gian hàng tự giao: không ô Khung giao, không huy hiệu (không hứa thay gian hàng)', () => {
     const v = pdpQuickSpecs({ product: product(), originView: null, fulfillerKind: 'MERCHANT' });
-    expect(v.specs.map((s) => s.key)).toEqual(['pack', 'lot']);
+    expect(v.specs.map((s) => s.key)).toEqual(['pack']);
     expect(v.promise).toBeNull();
+  });
+
+  it('không có khối nguồn gốc (bình giữ nhiệt, túi vải…): không ô "Hạn dùng: In trên bao bì"', () => {
+    const v = pdpQuickSpecs({ product: product({ name: 'Bình giữ nhiệt', variations: [{ name: '500ml' }] }), originView: null, fulfillerKind: 'TUBU' });
+    expect(v.specs.map((s) => s.key)).not.toContain('lot');
+  });
+
+  it('gian hàng tạm nghỉ (UNAVAILABLE): hàng Hoa hay Thực phẩm cũng không hứa khung giao hay cam kết vùng', () => {
+    for (const slug of ['lveb-bo-hong', 'cdl-rau-muong']) {
+      const v = pdpQuickSpecs({ product: product({ slug }), originView: null, fulfillerKind: 'UNAVAILABLE' });
+      expect(v.promise, slug).toBeNull();
+      expect(v.specs.map((s) => s.key), slug).not.toContain('delivery');
+    }
   });
 });
 
