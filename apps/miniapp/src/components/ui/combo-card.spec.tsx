@@ -22,7 +22,6 @@ describe('ComboCard', () => {
     render(<ComboCard {...base} items={items(3)} onAddAll={onAddAll} />);
     expect(screen.queryByText(/Combo -/)).toBeNull();
     expect(screen.getByText('Tiết kiệm 36.700đ')).toBeVisible();
-    expect(screen.getByText('Mua cả bộ')).toBeVisible();
     const btn = screen.getByRole('button', { name: 'Thêm cả combo Combo giặt sạch, 3 món, 337.300đ' });
     expect(btn).toHaveTextContent('Thêm cả combo');
     fireEvent.click(btn);

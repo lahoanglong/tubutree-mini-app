@@ -90,6 +90,8 @@ export const FIELD_LABELS: Record<string, string> = {
   flower: 'Thông tin giao hoa',
   expect: 'Bản kế hoạch nhập hoa',
   budget: 'Ngân sách',
+  occasion: 'Dịp tặng',
+  tone: 'Giọng văn',
   phone: 'Số điện thoại',
   email: 'Email',
   street: 'Địa chỉ',

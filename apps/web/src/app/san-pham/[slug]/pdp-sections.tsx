@@ -2,7 +2,8 @@
 
 import { Fragment, useMemo, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Star } from 'lucide-react';
+import { ChevronDown, Star } from 'lucide-react';
+import { DESCRIPTION_SECTION_KEYS, DESCRIPTION_SECTION_TITLES, parseDescriptionSections, type DescriptionSections } from '@tubutree/shared-types';
 import type { PublicConfig } from '@tubutree/app-core/api/config';
 import { formatRating } from '@tubutree/app-core/commerce/card-meta';
 import { LEGAL_PAGES } from '@tubutree/app-core/legal';
@@ -154,12 +155,52 @@ function RichBlockView({ block }: { block: RichBlock }) {
 export function PdpDescription({ source, lead }: { source: string | null | undefined; lead?: string | null }) {
   // `lead`: mô tả ngắn nhiều ý (`pdpDescriptionLead`), đoạn đầu để phần Điểm nổi bật cắt bớt vẫn đọc được đủ.
   const blocks = useMemo<RichBlock[]>(() => [...(lead ? [{ kind: 'p' as const, inlines: [{ text: lead }] }] : []), ...parseRichText(source)], [lead, source]);
+  const sections = useMemo(() => parseDescriptionSections(source), [source]);
+  if (sections) return <PdpDescriptionSections sections={sections} />;
   if (blocks.length === 0) return null;
   return (
     <PdpDetailRow block="description" title={fillCopy('pdp.descriptionRow')}>
       <div data-testid="pdp-description-body" className="flex flex-col gap-2 whitespace-pre-line break-words">
         {blocks.map((b, i) => (
           <RichBlockView key={i} block={b} />
+        ))}
+      </div>
+    </PdpDetailRow>
+  );
+}
+
+/** Mô tả chuẩn 5 mục (`parseDescriptionSections`): mỗi mục là một khối gập, Điểm nổi bật mở sẵn; mục rỗng không vẽ. Chữ vẫn nằm trong HTML cho công cụ tìm kiếm. */
+function PdpDescriptionSections({ sections }: { sections: DescriptionSections }) {
+  const items = DESCRIPTION_SECTION_KEYS.filter((k) => (k === 'faq' ? sections.faq.length > 0 : sections[k].length > 0));
+  if (items.length === 0) return null;
+  return (
+    <PdpDetailRow block="description" title={fillCopy('pdp.descriptionRow')}>
+      <div data-testid="pdp-description-body" className="flex flex-col">
+        {items.map((k) => (
+          <details key={k} data-testid={`pdp-desc-${k}`} open={k === 'highlights'} className="tubu-pdp-desc-item">
+            <summary className="tubu-pdp-desc-summary tubu-press">
+              <span>{DESCRIPTION_SECTION_TITLES[k]}</span>
+              <ChevronDown size={16} aria-hidden="true" className="tubu-pdp-desc-chevron" />
+            </summary>
+            <div className="tubu-pdp-desc-body">
+              {k === 'faq' ? (
+                <dl className="flex flex-col gap-2">
+                  {sections.faq.map((f, i) => (
+                    <div key={i}>
+                      <dt className="font-medium text-[color:var(--color-text-primary)]">{f.q}</dt>
+                      <dd className="m-0">{f.a}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <div className="flex flex-col gap-2 whitespace-pre-line break-words">
+                  {parseRichText(sections[k]).map((b, i) => (
+                    <RichBlockView key={i} block={b} />
+                  ))}
+                </div>
+              )}
+            </div>
+          </details>
         ))}
       </div>
     </PdpDetailRow>

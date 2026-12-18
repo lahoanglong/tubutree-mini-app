@@ -1,0 +1,50 @@
+import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { FLOWER_OCCASIONS, type FlowerOccasionKey } from '@tubutree/shared-types';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Trim } from '../../common/decorators/trim.decorator';
+import { UserThrottlerGuard } from './ai-advisor.controller';
+import { CARD_TONES, FLOWER_MAX_BUDGET, FLOWER_MIN_BUDGET, MEALKIT_MAX_BUDGET, MEALKIT_MIN_BUDGET, type CardTone } from './concierge-picker';
+import { ConciergeService } from './concierge.service';
+
+const OCCASIONS = FLOWER_OCCASIONS.map((o) => o.key);
+
+class FlowerPickDto {
+  @IsIn(OCCASIONS) occasion!: FlowerOccasionKey;
+  @IsInt() @Min(FLOWER_MIN_BUDGET) @Max(FLOWER_MAX_BUDGET) budget!: number;
+}
+
+class MealKitDto {
+  @IsInt() @Min(MEALKIT_MIN_BUDGET) @Max(MEALKIT_MAX_BUDGET) budget!: number;
+}
+
+class FlowerCardDto {
+  @IsIn(OCCASIONS) occasion!: FlowerOccasionKey;
+  @IsOptional() @Trim() @IsString() @MaxLength(60) recipient?: string;
+  @IsIn(CARD_TONES) tone!: CardTone;
+  @IsOptional() @Trim() @IsString() @MaxLength(120) note?: string;
+}
+
+/** Trợ lý chọn hoa, giỏ bữa cơm và viết thiệp. 10 lượt/phút/user như chat; viết thiệp còn có trần giờ riêng trong service. */
+@Controller('ai-advisor')
+@UseGuards(UserThrottlerGuard)
+@Throttle({ default: { limit: 10, ttl: 60_000 } })
+export class ConciergeController {
+  constructor(private readonly concierge: ConciergeService) {}
+
+  @Post('flower-pick')
+  flowerPick(@Body() dto: FlowerPickDto) {
+    return this.concierge.pickFlowers(dto.occasion, dto.budget);
+  }
+
+  @Post('meal-kit')
+  mealKit(@Body() dto: MealKitDto) {
+    return this.concierge.mealKit(dto.budget);
+  }
+
+  @Post('flower-card')
+  flowerCard(@CurrentUser('sub') userId: string, @Body() dto: FlowerCardDto) {
+    return this.concierge.writeCard(userId, dto);
+  }
+}
