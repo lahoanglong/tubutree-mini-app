@@ -34,6 +34,7 @@ import { SoundToggle } from '@/components/game/sound-toggle';
 import { TierMedallion } from '@/components/loyalty/tier-medallion';
 import { WasteRulesSheet, WasteStepStrip } from '@/components/recycle/waste-steps';
 import { GreenPlayHub } from '@/components/home/green-play-hub';
+import { HomeQuizCard } from '@/components/game/home-quiz-card';
 import { pdpQuickSpecs } from '@tubutree/app-core/commerce/pdp-quick-specs';
 import { pdpOriginView } from '@tubutree/app-core/commerce/pdp-origin';
 import { PdpQuickSpecs } from '../san-pham/[slug]/pdp-quick-specs';
@@ -399,7 +400,7 @@ export function DsGallery() {
 
         <Group name="green-play-hub">
           <Variant label="khách chưa đăng nhập: 7 chấm trống, quà Ngày 7, Chẩn đoán tổ ấm, 5 game">
-            <GreenPlayHub />
+            <GreenPlayHub quiz={<HomeQuizCard variant="row" />} wheelOn={false} />
           </Variant>
         </Group>
 

@@ -2,29 +2,37 @@
 
 // Nguồn: apps/miniapp/src/components/home/green-play-hub.tsx
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, ChevronRight, Gift, Sprout } from 'lucide-react';
 import { CHECKIN_DAY7_GIFT } from '@tubutree/shared-types';
 import { PLAY_HUB_GAMES, playHubCopy, playHubDay7Line, playHubGameTitle, playHubStreak } from '@tubutree/app-core/game-hub/play-hub';
 import { miniPlayPath } from '@tubutree/app-core/game-mini/format';
 import { checkInQuery } from '@tubutree/app-core/queries/loyalty';
-import { HomeQuizCard } from '@/components/game/home-quiz-card';
 import { HubArtIcon } from '@/components/game/hub-art';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
-import { usePublicConfig } from '@/lib/use-public-config';
 
 const GARDEN = '/vuon-xanh';
+
+export interface GreenPlayHubProps {
+  /** Hàng Chẩn đoán tổ ấm (`<HomeQuizCard variant="row" />`), dựng ở trang gọi. */
+  quiz: ReactNode;
+  /** Vòng quay sự kiện đang bật (`eventWheelEnabled` của cấu hình chung): có thì dòng quà Ngày 7 hứa thêm lượt quay. */
+  wheelOn: boolean;
+}
 
 /**
  * Khối "Vườn Xanh" của Trang chủ (một khối thay cho thẻ Chẩn đoán tổ ấm và dải ô game trắng rời rạc): nền xanh thực vật như đầu Trang chủ,
  * chuỗi điểm danh 7 ngày có chấm tiến độ và quà Ngày 7, Chẩn đoán tổ ấm, rồi 5 game có hình. Chạm dải chuỗi là vào Vườn Xanh (khối không lặp
  * nút Điểm danh). Trạng thái điểm danh đọc khoá `['loyalty-checkin']` dùng chung với Vườn Xanh và Ưu đãi (staleTime 60 giây, không gọi lần hai);
  * khách chưa đăng nhập thấy chuỗi trống và lời mời, không có số giả. Cùng số đo với Mini App (green-play-hub.css).
+ *
+ * Khác Mini: thẻ đố và cờ vòng quay do Trang chủ truyền vào. Khối này tải lười; nếu chunk lười tự import thẻ đố và cấu hình chung, webpack
+ * chép trùng các mô-đun dùng chung đó vào JS tải lần đầu của nhiều trang (đo: +2,4 KB gzip ở / và /thanh-toan). Trang chủ đã có sẵn chúng.
  */
-export function GreenPlayHub() {
+export function GreenPlayHub({ quiz, wheelOn }: GreenPlayHubProps) {
   const authed = useAuthPhase() === 'authenticated';
-  const wheelOn = usePublicConfig().eventWheelEnabled === true;
   const status = useQuery({ ...checkInQuery(coreHttp), enabled: authed, staleTime: 60_000 });
   const data = authed ? status.data : undefined;
   const streak = playHubStreak(data);
@@ -68,7 +76,7 @@ export function GreenPlayHub() {
         )}
       </Link>
 
-      <HomeQuizCard variant="row" />
+      {quiz}
 
       <ul aria-label={playHubCopy('gamesLabel')} className="tubu-gph-games">
         {PLAY_HUB_GAMES.map((g) => (

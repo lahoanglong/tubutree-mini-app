@@ -57,6 +57,8 @@ import { useHomeSettling, useStartedAsNew } from './use-home-settling';
 import { useHomeCustomerKind } from './use-home-customer-kind';
 import { useHomeShelves } from './use-home-shelves';
 import { HomeBlockTracker } from '@/components/analytics/home-block-tracker';
+import { HomeQuizCard } from '@/components/game/home-quiz-card';
+import { usePublicConfig } from '@/lib/use-public-config';
 import { DeferUntilNear } from './defer-until-near';
 import type { HomeInitial } from './home-view';
 
@@ -253,10 +255,10 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
   // chưa có gì để chờ ở màn đầu). Khối ngắn (tối đa 8 món mỗi kệ, 4 bài), lưới Gợi ý phía dưới chỉ còn 10 món rồi "Xem thêm".
   const moreShelves = (
     <div key="more-shelves" data-testid="home-more-shelves">
-      <DeferUntilNear placeholderStyle={MORE_SHELVES_PLACEHOLDER} rootMargin="0px">
+      <DeferUntilNear placeholderStyle={MORE_SHELVES_PLACEHOLDER} placeholderClassName="tubu-gph-slot" rootMargin="0px">
         {/* Khối Vườn Xanh (như Mini App): chuỗi điểm danh 7 ngày và quà Ngày 7, Chẩn đoán tổ ấm, 5 game có hình, trong một khối nền xanh. */}
-        <div data-testid="home-game-block">
-          <GreenPlayHub />
+        <div data-testid="home-game-block" className="tubu-gph-slot">
+          <HomePlayHub />
         </div>
         <HomeVerticalShelves />
         <HomeGuides />
@@ -310,8 +312,17 @@ const BLOCK_GAP: CSSProperties = { marginTop: 'var(--space-block)' };
 const CONTEXT_BLOCK: CSSProperties = { ...BLOCK_GAP, minHeight: HOME_CONTEXT_HEIGHT };
 // Khung giữ chỗ của hai khối hoãn, cao như khối thật (đo trên bản dựng thật, khách vãng lai). Dải Story cao `HOME_SETTLING_HEIGHTS.stories` ở mọi bề
 // ngang, như khung chờ của Mini App.
-/** Cụm Game + kệ + Cẩm nang đứng DƯỚI lưới Gợi ý và chỉ dựng khi neo (cao 0) tới khung nhìn (rootMargin 0: lưới Gợi ý ngắn nên neo nằm sát, margin mặc định sẽ dựng cụm ngay ở màn đầu và làm DOM phình): không có trong HTML đầu, không làm Trang chủ dài thêm ở màn đầu, không đẩy lưới Gợi ý khi hiện (chỉ chân trang bên dưới nhảy xuống, mà lúc đó nó còn xa khung nhìn). */
-const MORE_SHELVES_PLACEHOLDER: CSSProperties = { height: 0 };
+/** Cụm Game + kệ + Cẩm nang đứng DƯỚI lưới Gợi ý và chỉ dựng khi neo tới khung nhìn (rootMargin 0: lưới Gợi ý ngắn nên neo nằm sát, margin mặc định sẽ dựng cụm ngay ở màn đầu và làm DOM phình): không có trong HTML đầu, không đẩy lưới Gợi ý khi hiện. Neo giữ sẵn chiều cao khối Vườn Xanh (`.tubu-gph-slot`, cả lúc chunk của khối đang tải): ở màn rộng chân trang đã nằm trong khung nhìn, khối cao ~300px hiện ra sẽ đẩy chân trang (CLS). Kệ và Cẩm nang có khi rỗng nên không giữ chỗ. */
+const MORE_SHELVES_PLACEHOLDER: CSSProperties = {};
+
+/**
+ * Thẻ đố và cờ vòng quay dựng ở chunk Trang chủ (đã có sẵn cả hai), chỉ phần vẽ khối Vườn Xanh tải lười: xem chú thích `GreenPlayHub`. Chỉ dựng khi
+ * cụm dưới lưới Gợi ý hiện ra, nên cấu hình chung chỉ được hỏi đúng lúc đó như trước.
+ */
+function HomePlayHub() {
+  const wheelOn = usePublicConfig().eventWheelEnabled === true;
+  return <GreenPlayHub quiz={<HomeQuizCard variant="row" />} wheelOn={wheelOn} />;
+}
 const STORIES_PLACEHOLDER: CSSProperties = { height: HOME_SETTLING_HEIGHTS.stories };
 // Lưới Gợi ý lần đầu (tiêu đề, 8 thẻ, thẻ chen, nút): ở điện thoại 2 cột nên cao theo bề ngang, 2 lần bề ngang cộng phần cố định
 // (360 → 1.469, 390 → 1.529); từ md và từ lg là số cố định.

@@ -14,6 +14,19 @@
   border-radius: var(--radius-card);
   background: linear-gradient(160deg, var(--color-action-secondary-bg) 0%, var(--color-bg-subtle) 100%);
 }
+/*
+ * Chỉ web: chỗ giữ của khối ở Trang chủ (neo hoãn và lúc chunk của khối đang tải), cao bằng khối khách chưa đăng nhập kèm lề trên, đo trên
+ * /ds-gallery: 390px từ 375px trở lên, 407px ở 360px (dòng phụ xuống dòng). `flow-root` giữ lề trên của khối bên trong chỗ giữ.
+ */
+.tubu-gph-slot {
+  display: flow-root;
+  min-height: calc(390px + var(--space-block));
+}
+@media (max-width: 374px) {
+  .tubu-gph-slot {
+    min-height: calc(407px + var(--space-block));
+  }
+}
 /* Một chiếc lá mờ góc phải làm nền có chiều sâu, không thành mảng màu phẳng. */
 .tubu-gph::before {
   content: '';

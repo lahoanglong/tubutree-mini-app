@@ -7,8 +7,6 @@ import { newTestClient } from '@/test-utils/render-hook';
 const mocks = vi.hoisted(() => ({ phase: 'guest' as string, get: vi.fn(), wheel: false }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => mocks.phase }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get, post: vi.fn() } }));
-vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => ({ eventWheelEnabled: mocks.wheel }) }));
-vi.mock('@/components/game/home-quiz-card', () => ({ HomeQuizCard: ({ variant }: { variant?: string }) => <div data-testid="home-quiz-card" data-variant={variant} /> }));
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
 import { PLAY_HUB_GAMES } from '@tubutree/app-core/game-hub/play-hub';
@@ -26,7 +24,7 @@ afterEach(() => {
 const mount = async () => {
   mounted = render(
     <QueryClientProvider client={newTestClient()}>
-      <GreenPlayHub />
+      <GreenPlayHub quiz={<div data-testid="home-quiz-card" data-variant="row" />} wheelOn={mocks.wheel} />
     </QueryClientProvider>,
   );
   await flush(10);
@@ -64,12 +62,12 @@ describe('GreenPlayHub (web)', () => {
     expect(c.querySelector('[data-testid="green-play-day7"]')!.textContent).toContain('1 lượt quay');
   });
 
-  it('một lối vào Vườn Xanh (dải chuỗi), Chẩn đoán tổ ấm dạng dòng, 5 game là liên kết thật tới màn chơi, tên đọc là tên đủ của game', async () => {
+  it('một lối vào Vườn Xanh (dải chuỗi), hàng Chẩn đoán tổ ấm trang gọi truyền vào, 5 game là liên kết thật tới màn chơi, tên đọc là tên đủ của game', async () => {
     const c = await mount();
     const streak = c.querySelector<HTMLAnchorElement>('[data-testid="green-play-streak"]')!;
     expect(streak.getAttribute('href')).toBe('/vuon-xanh');
     expect(c.querySelectorAll('a[href="/vuon-xanh"]')).toHaveLength(1);
-    expect(c.querySelector('[data-testid="home-quiz-card"]')!.getAttribute('data-variant')).toBe('row');
+    expect(c.querySelectorAll('[data-testid="home-quiz-card"]')).toHaveLength(1);
     const games = Array.from(c.querySelectorAll<HTMLAnchorElement>('[data-game-link]'));
     expect(games.map((a) => a.dataset.gameLink)).toEqual(PLAY_HUB_GAMES.map((g) => g.game));
     for (const a of games) {
