@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUICK_ADD_SOLD_OUT, quickAddPlan } from '@tubutree/app-core/quick-add';
 import { useAuthPhase } from '../../hooks/use-auth-phase';
 import { useFlashAllowance } from '../../hooks/use-flash-allowance';
@@ -40,10 +40,12 @@ interface PickVars {
 }
 
 /** Danh sách của Trang chủ đang hiện tồn kho của món: tải lại khi máy chủ từ chối để thẻ hết còn nút ＋ trên tồn cũ. */
-const HOME_LIST_KEYS: readonly QueryKey[] = [homeBestSellerQuery.queryKey, ['products', 'home-suggest'], ['for-you']];
-
-function refreshLists(queryClient: ReturnType<typeof useQueryClient>, keys: readonly QueryKey[]): Promise<unknown> {
-  return Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+function refreshHomeLists(queryClient: ReturnType<typeof useQueryClient>): Promise<unknown> {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: homeBestSellerQuery.queryKey }),
+    queryClient.invalidateQueries({ queryKey: ['products', 'home-suggest'] }),
+    queryClient.invalidateQueries({ queryKey: ['for-you'] }),
+  ]);
 }
 
 function QuickAddPicker({ picking, busy, onClose, onConfirm }: { picking: Picking; busy: boolean; onClose: () => void; onConfirm: (id: string, qty: number) => void }) {
@@ -80,16 +82,8 @@ function QuickAddPicker({ picking, busy, onClose, onConfirm }: { picking: Pickin
  * rồi thêm tiếp. Khoá theo sản phẩm là ref đồng bộ (`useLockedMutation`): hai cú chạm sát nhau vào cùng thẻ chỉ gửi một lệnh, và khi máy chủ từ chối khoá giữ tới khi
  * danh sách mới về.
  */
-export function HomeQuickAddProvider({
-  children,
-  staleKeys = HOME_LIST_KEYS,
-}: {
-  children: ReactNode;
-  /** Danh sách đang hiện tồn kho của các thẻ bên dưới, tải lại khi máy chủ từ chối (Danh mục truyền khoá lưới của nó). Mặc định: danh sách Trang chủ. */
-  staleKeys?: readonly QueryKey[];
-}) {
+export function HomeQuickAddProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
-  const refreshHomeLists = (qc: typeof queryClient) => refreshLists(qc, staleKeys);
   const { notify } = useNotify();
   const loginWithNotice = useLoginWithNotice();
   const [picking, setPicking] = useState<Picking | null>(null);

@@ -551,12 +551,6 @@ describe('BrowsePage (DS v2, spec 5b.2)', () => {
     expect(mocks.trackSearchResultClicked).not.toHaveBeenCalled();
   });
 
-  it('thẻ lưới Danh mục có nút ＋ thêm nhanh, như lưới /san-pham web', async () => {
-    mocks.fetchCatalog.mockResolvedValue(pageOf([card('p1', 'Nước rửa chén')]));
-    renderAt('/browse?inStock=1');
-    expect(await screen.findByRole('button', { name: 'Thêm Nước rửa chén vào giỏ' })).toBeInTheDocument();
-  });
-
   it('API cũ bỏ qua bộ lọc → câu báo nhẹ, vẫn có kết quả', async () => {
     mocks.fetchCatalog.mockResolvedValue(pageOf([card('p1', 'Nước rửa chén')], true));
     renderAt('/browse?inStock=1');

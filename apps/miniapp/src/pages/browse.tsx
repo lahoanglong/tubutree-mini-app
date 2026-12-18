@@ -19,7 +19,6 @@ import { PullToRefresh } from '../components/pull-to-refresh';
 import { ActiveFilters } from '../components/catalog/active-filters';
 import { BrowseHub } from '../components/catalog/browse-hub';
 import { CatalogGrid, CatalogGridSkeleton } from '../components/catalog/catalog-grid';
-import { HomeQuickAddProvider } from '../components/home/home-quick-add';
 import { CategoryChipRow } from '../components/catalog/category-chip-row';
 import { FilterSheet } from '../components/catalog/filter-sheet';
 import { ListHeading } from '../components/catalog/list-heading';
@@ -52,9 +51,6 @@ import {
   CLEAR_SEARCH_PATCH, EMPTY_SEARCH_STATE, MAX_QUERY_LENGTH, PAGE_LIMIT, activeFilterChips, activeFilterCount, changedFilterTypes, isBrowseHub, isBrowseRoot,
   serializeSearchState, toCatalogQuery, withListMode, type FilterDraft, type SearchState, type TitleScope,
 } from '../utils/search-state';
-
-/** Tiền tố khoá của lưới Danh mục (`['products', 'browse', urlKey]`): làm mới mọi trang lọc đang có trong cache. */
-const BROWSE_LIST_KEYS = [['products', 'browse']] as const;
 
 /** Hàng ô tìm đo được 58px (ô 46px gồm viền + đệm dọc 6px mỗi phía): thanh sắp xếp dính ngay dưới nó (`--sort-bar-top`). */
 const SEARCH_ROW_HEIGHT = 58;
@@ -460,10 +456,7 @@ export default function BrowsePage() {
               />
             ) : (
               <>
-                {/* Nút ＋ thêm nhanh trên thẻ lưới (như web /san-pham): bị từ chối vì tồn cũ thì tải lại đúng lưới Danh mục. */}
-                <HomeQuickAddProvider staleKeys={BROWSE_LIST_KEYS}>
-                  <CatalogGrid products={list} listSource={state.q ? 'search' : 'browse'} onOpen={openResult} />
-                </HomeQuickAddProvider>
+                <CatalogGrid products={list} listSource={state.q ? 'search' : 'browse'} onOpen={openResult} />
                 {/* Lỗi khi ĐÃ có dữ liệu ("Xem thêm" hoặc làm mới nền thất bại): giữ nguyên danh sách, báo và thử lại tại chỗ. */}
                 {products.isError && (
                   <div role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, flexWrap: 'wrap', paddingTop: 16 }}>

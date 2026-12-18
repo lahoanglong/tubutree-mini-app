@@ -22,13 +22,12 @@ interface AddVars {
  * dựng lại giữa hai cú chạm. Khách chưa đăng nhập: giỏ khách khi cờ bật (một phân loại thì thêm thẳng, nhiều thì mở bảng chọn), cờ tắt thì nhớ món rồi sang đăng nhập như Reel;
  * đang khôi phục phiên thì chưa biết là ai nên bỏ qua cú chạm.
  */
-export function HomeQuickAddProvider({ children, staleKey }: { children: ReactNode; staleKey?: readonly unknown[] }) {
+export function HomeQuickAddProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const phase = useAuthPhase();
   // Khách chưa đăng nhập đi cùng đường giỏ nhanh: cờ giỏ khách bật thì vào giỏ trình duyệt (nhiều phân loại mở bảng chọn), tắt thì nhớ món rồi sang đăng nhập.
   const guest = useMemo(() => ({ login: guestQuickAddLogin(router) }), [router]);
-  // staleKey: danh sách đang vẽ các thẻ, tải lại khi máy chủ từ chối vì tồn cũ (Danh mục truyền khoá lưới của nó); mặc định là Bán chạy của Trang chủ.
-  const { quickAdd, busyId: quickBusyId, feedback, notify } = useQuickAdd(undefined, staleKey ?? homeBestSellerQuery(coreHttp).queryKey, { guest });
+  const { quickAdd, busyId: quickBusyId, feedback, notify } = useQuickAdd(undefined, homeBestSellerQuery(coreHttp).queryKey, { guest });
 
   const mutation = useLockedMutation<void, Error, AddVars>(
     {
