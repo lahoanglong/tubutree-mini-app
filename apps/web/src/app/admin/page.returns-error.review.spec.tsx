@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { preloadAdminTabs } from '@/test-utils/admin-tabs';
 import { QueryClient } from '@tanstack/react-query';
 import AdminPage from './page';
 import { answerConfirm, byText, click, confirmDialog, flush, render, selectValue, typeInto, type Rendered } from '@/test-utils/dom';
@@ -82,6 +83,10 @@ vi.mock('@/lib/admin-client', async (importOriginal) => {
 });
 
 let mounted: Rendered | null = null;
+beforeAll(async () => {
+  await preloadAdminTabs();
+}, 60_000);
+
 const mount = async () => {
   window.history.replaceState(null, '', '/admin?tab=returns');
   mounted = render(<AdminPage />, new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } }));

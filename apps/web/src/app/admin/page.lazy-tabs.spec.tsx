@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -144,6 +146,59 @@ vi.mock('@/components/admin/launch-watch-tab', () => {
   return { LaunchWatchTab: () => <div data-tab="LaunchWatchTab" /> };
 });
 
+vi.mock('./_tabs/dealers-tab', () => {
+  loaded.push('dealers-tab');
+  return { DealersTab: () => <div data-tab="DealersTab" /> };
+});
+vi.mock('./_tabs/dashboard-tab', () => {
+  loaded.push('dashboard-tab');
+  return { DashboardTab: () => <div data-tab="DashboardTab" /> };
+});
+vi.mock('./_tabs/orders-tab', () => {
+  loaded.push('orders-tab');
+  return { OrdersTab: () => <div data-tab="OrdersTab" /> };
+});
+vi.mock('./_tabs/returns-tab', () => {
+  loaded.push('returns-tab');
+  return { ReturnsTab: () => <div data-tab="ReturnsTab" /> };
+});
+vi.mock('./_tabs/users-tab', () => {
+  loaded.push('users-tab');
+  return { UsersTab: () => <div data-tab="UsersTab" /> };
+});
+vi.mock('./_tabs/config-tab', () => {
+  loaded.push('config-tab');
+  return { ConfigTab: () => <div data-tab="ConfigTab" /> };
+});
+vi.mock('./_tabs/coupons-tab', () => {
+  loaded.push('coupons-tab');
+  return { CouponsTab: () => <div data-tab="CouponsTab" /> };
+});
+vi.mock('./_tabs/brands-tab', () => {
+  loaded.push('brands-tab');
+  return { BrandsTab: () => <div data-tab="BrandsTab" /> };
+});
+vi.mock('./_tabs/flash-sales-tab', () => {
+  loaded.push('flash-sales-tab');
+  return { FlashSalesTab: () => <div data-tab="FlashSalesTab" /> };
+});
+vi.mock('./_tabs/faq-tab', () => {
+  loaded.push('faq-tab');
+  return { FaqTab: () => <div data-tab="FaqTab" /> };
+});
+vi.mock('./_tabs/quick-reply-tab', () => {
+  loaded.push('quick-reply-tab');
+  return { QuickReplyTab: () => <div data-tab="QuickReplyTab" /> };
+});
+vi.mock('./_tabs/content-kit-tab', () => {
+  loaded.push('content-kit-tab');
+  return { ContentKitTab: () => <div data-tab="ContentKitTab" /> };
+});
+vi.mock('./_tabs/academy-tab', () => {
+  loaded.push('academy-tab');
+  return { AcademyTab: () => <div data-tab="AcademyTab" /> };
+});
+
 describe('admin/page — tab tải lười (F5)', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', async () => new Response('{}', { status: 500, headers: { 'Content-Type': 'application/json' } }));
@@ -169,6 +224,61 @@ describe('admin/page — tab tải lười (F5)', () => {
     });
     expect(host.querySelector('nav[aria-label="Mục quản trị"]')).not.toBeNull();
     expect(loaded).toEqual([]);
+    await act(async () => root.unmount());
+    host.remove();
+  });
+
+  it('page.tsx chỉ là khung: mọi tab dựng trong trang đều khai bằng next/dynamic, không còn tab viết thẳng trong tệp', () => {
+    const src = readFileSync(resolve(__dirname, 'page.tsx'), 'utf8');
+    const lazy = new Set([...src.matchAll(/^const (\w+) = (?:dynamic|lazyTab)\(/gm)].map((m) => m[1]!));
+    const rendered = [...src.matchAll(/\{active === '\w+'[^<]*?<(\w+)/g)].map((m) => m[1]!);
+    expect(rendered.length).toBeGreaterThan(50);
+    // Trang mặc định, dải báo MSS (không import, không gọi API) và hai khối tài khoản đứng quanh danh sách người dùng là phần của khung.
+    const shell = new Set(['OpsInboxTab', 'OrdersMssBanner', 'AccountDeletionPanel', 'AccountMergePanel']);
+    expect(rendered.filter((c) => !lazy.has(c) && !shell.has(c))).toEqual([]);
+    expect([...src.matchAll(/^(?:export default )?function (\w+)/gm)].map((m) => m[1])).toEqual(['AdminPage']);
+    expect(src).not.toMatch(/^const [A-Z]\w*Tab = (?!lazyTab\()/m);
+    expect(src.split('\n').length).toBeLessThan(600);
+  });
+
+  it('tab trong _tabs đi qua đúng 4 khối group-*, mỗi tab nằm trong đúng một khối (mỗi chunk lười thêm byte vào mọi trang)', () => {
+    const src = readFileSync(resolve(__dirname, 'page.tsx'), 'utf8');
+    const groups = ['group-ops', 'group-accounts', 'group-promo', 'group-content'];
+    const imported = [...src.matchAll(/import\('\.\/_tabs\/([\w-]+)'\)/g)].map((m) => m[1]!);
+    expect(imported.length).toBe(13);
+    expect([...new Set(imported)].sort()).toEqual([...groups].sort());
+    const tabs = readdirSync(resolve(__dirname, '_tabs')).filter((f) => f.endsWith('-tab.tsx')).map((f) => f.replace(/\.tsx$/, ''));
+    const owners = tabs.map((t) => groups.filter((g) => readFileSync(resolve(__dirname, '_tabs', `${g}.ts`), 'utf8').includes(`from './${t}'`)));
+    expect(Object.fromEntries(tabs.map((t, i) => [t, owners[i]!.length]))).toEqual(Object.fromEntries(tabs.map((t) => [t, 1])));
+  });
+
+  it('rê chuột hoặc focus vào một mục menu thì tải trước mã của đúng tab đó, chưa đổi tab', async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={createQueryClient()}>
+          <AdminPage />
+        </QueryClientProvider>,
+      );
+    });
+    const item = (label: string) => [...host.querySelectorAll<HTMLButtonElement>('nav[aria-label="Mục quản trị"] button')].find((b) => b.textContent?.trim() === label)!;
+    // Mỗi bản giả chỉ ghi tên một lần cho cả tệp: ca đứng trước không được mở hai tab này, nếu không ca này đỏ vì lý do khác.
+    loaded.length = 0;
+    await act(async () => {
+      item('Mã giảm giá').dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    // Tải trước theo khối: rê vào Mã giảm giá thì nạp cả khối Khuyến mãi, không nạp khối khác.
+    expect([...loaded].sort()).toEqual(['brands-tab', 'coupons-tab', 'flash-sales-tab']);
+    await act(async () => {
+      item('Đơn hàng').focus();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect([...loaded].sort()).toEqual(['brands-tab', 'coupons-tab', 'dashboard-tab', 'flash-sales-tab', 'orders-tab', 'returns-tab']);
+    expect(host.querySelector('[data-tab]')).toBeNull();
+    expect(window.location.search).toBe('');
     await act(async () => root.unmount());
     host.remove();
   });

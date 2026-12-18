@@ -26,7 +26,7 @@ const API = `http://127.0.0.1:${process.env.E2E_API_PORT}/api`;
 const navText = (raw: string) => raw.replace(/\s*,\s*(?:\d+\+?)\s*việc đang chờ\s*$/, '').trim();
 
 function navLabelsFromSource(): string[] {
-  const src = fs.readFileSync(path.resolve(__dirname, '../../web/src/app/admin/page.tsx'), 'utf8');
+  const src = fs.readFileSync(path.resolve(__dirname, '../../web/src/app/admin/admin-tabs.ts'), 'utf8');
   const start = src.indexOf('const NAV_GROUPS');
   const end = src.indexOf('const TABS = NAV_GROUPS', start);
   expect(start).toBeGreaterThan(-1);

@@ -13,6 +13,7 @@ import { headingProblems, scrollRegionProblems, unlabeledFields, unnamedControls
 import { ADMIN_CONFIG_ROWS } from '@/test-utils/fixtures/admin-config-rows';
 import { EXTERNAL_FUNNEL, EXTERNAL_FUNNEL_PATH } from '@/test-utils/fixtures/external-funnel';
 import { emptyNoelMetrics } from '@/test-utils/fixtures/noel-metrics';
+import { preloadAdminTabs } from '@/test-utils/admin-tabs';
 
 /** Tab tải lười (next/dynamic) hiện sau vài lượt chờ: đợi tới khi điều kiện đúng thay vì đoán số lượt flush. */
 async function waitFor(cond: () => boolean, timeoutMs = 5000) {
@@ -27,6 +28,7 @@ async function waitFor(cond: () => boolean, timeoutMs = 5000) {
 // Các tab tải lười (next/dynamic) nạp lần đầu mất cả giây vì phải biên dịch: nạp sẵn để mỗi ca test chỉ chờ vài lượt flush như trước.
 beforeAll(async () => {
   await Promise.all([
+    preloadAdminTabs(),
     import('@/components/admin/dealer-claims-tab'),
     import('@/components/admin/dealer-accounts-tab'),
     import('@/components/admin/dealer-price-history-tab'),

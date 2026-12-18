@@ -37,7 +37,6 @@ import { GameNoticeBar, useGameNotice } from '@/components/game/game-notice';
 import { GameLoginGate, GameSkeleton } from '@/components/game/game-states';
 import { GAME_TAB_KEYS, GAME_COL, GAME_TABS, GameCol, GameTabPanel, type GameTabKey } from '@/components/game/game-tabs';
 import { GardenHero } from '@/components/game/garden-hero';
-import { HarvestCelebration } from '@/components/game/harvest-celebration';
 import { LuckyWheelCard } from '@/components/game/lucky-wheel-card';
 import { MissionsCard } from '@/components/game/missions-card';
 import { WeeklyEcoMissions } from '@/components/game/weekly-eco-missions';
@@ -68,6 +67,11 @@ import { SoundToggle } from '@/components/game/sound-toggle';
 
 // Chỉ vẽ khi có "Chơi hôm nay": chunk riêng để trang không nặng thêm khi cờ game mini hay cờ sổ tắt.
 const AlbumLine = dynamic(() => import('@/components/game-album/album-line').then((m) => m.AlbumLine), { ssr: false });
+// Hộp mừng thu hoạch chỉ hiện sau một lượt tưới chín cây: chunk riêng, tải ngay sau khi thân trang dựng xong nên có sẵn trước khi máy chủ
+// trả kết quả thu hoạch. Hộp không vẽ gì khi đóng nên không cần khung chờ.
+const loadHarvestCelebration = () => import('@/components/game/harvest-celebration').then((m) => m.HarvestCelebration);
+type HarvestCelebrationView = Awaited<ReturnType<typeof loadHarvestCelebration>>;
+
 // Sảnh Game nằm ở tab không mở sẵn (và dưới cổng đăng nhập với khách): chunk riêng khoảng 15 KB gzip, để tab Chăm vườn không chờ tải và dịch mã các game.
 // Máy chủ không bao giờ vẽ sảnh (chỉ vẽ sau hydrate hoặc sau khi biết đã đăng nhập).
 const ArcadeHub = dynamic(() => import('@/components/game/arcade-hub').then((m) => m.ArcadeHub), {
@@ -164,6 +168,20 @@ function GameBody() {
 
   // `id` tăng mỗi lần thu hoạch: chia sẻ của lần trước xong muộn không được lật cờ `shared` của lần mới.
   const [harvest, setHarvest] = useState<{ open: boolean; reward: HarvestReward | undefined; meta: HarvestMeta | null; shared: boolean; id: number }>({ open: false, reward: undefined, meta: null, shared: false, id: 0 });
+  const [HarvestCelebration, setHarvestCelebration] = useState<HarvestCelebrationView | null>(null);
+  // Tải hỏng (mất mạng) thì thử lại mỗi lần hộp mở hay đóng, để lượt thu hoạch sau vẫn có hộp.
+  useEffect(() => {
+    if (HarvestCelebration) return;
+    let live = true;
+    void loadHarvestCelebration()
+      .then((view) => {
+        if (live) setHarvestCelebration(() => view);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [HarvestCelebration, harvest.open]);
   // Sheet ⓘ của Chăm vườn: luật chuỗi, vé giữ lửa, hứng sương và nước từ đơn hàng (w62-01 dời khỏi màn chính).
   const [rulesOpen, setRulesOpen] = useState(false);
   const { data: loyalty } = useQuery(loyaltyQuery(coreHttp));
@@ -502,31 +520,33 @@ function GameBody() {
         error={earnError}
       />
 
-      <HarvestCelebration
-        open={harvest.open}
-        coupons={harvest.meta?.coupons ?? []}
-        couponTerms={harvest.reward?.couponTerms}
-        guest={harvest.meta?.guest ?? false}
-        onLogin={() => {
-          closeHarvest();
-          router.push(loginHref('/vuon-xanh'));
-        }}
-        points={harvest.reward?.points ?? null}
-        sprout={harvest.meta?.sprout ?? false}
-        canShare={harvest.meta?.canShare ?? true}
-        couponCapped={harvest.meta?.couponCapped ?? null}
-        nextTarget={harvest.meta?.nextTarget ?? null}
-        certificate={harvest.reward?.certificate ?? null}
-        species={harvestSpecies}
-        onClose={closeHarvest}
-        shared={harvest.shared}
-        sharing={shareHarvestM.isPending}
-        onShare={shareToCommunity}
-        onCopyCoupon={(code) => void copyCoupon(code)}
-        couponNotice={couponUse.notice}
-        couponUsing={Boolean(couponUse.usingCode)}
-        onUseCoupon={(code) => void couponUse.use(code, closeHarvest)}
-      />
+      {HarvestCelebration && (
+        <HarvestCelebration
+          open={harvest.open}
+          coupons={harvest.meta?.coupons ?? []}
+          couponTerms={harvest.reward?.couponTerms}
+          guest={harvest.meta?.guest ?? false}
+          onLogin={() => {
+            closeHarvest();
+            router.push(loginHref('/vuon-xanh'));
+          }}
+          points={harvest.reward?.points ?? null}
+          sprout={harvest.meta?.sprout ?? false}
+          canShare={harvest.meta?.canShare ?? true}
+          couponCapped={harvest.meta?.couponCapped ?? null}
+          nextTarget={harvest.meta?.nextTarget ?? null}
+          certificate={harvest.reward?.certificate ?? null}
+          species={harvestSpecies}
+          onClose={closeHarvest}
+          shared={harvest.shared}
+          sharing={shareHarvestM.isPending}
+          onShare={shareToCommunity}
+          onCopyCoupon={(code) => void copyCoupon(code)}
+          couponNotice={couponUse.notice}
+          couponUsing={Boolean(couponUse.usingCode)}
+          onUseCoupon={(code) => void couponUse.use(code, closeHarvest)}
+        />
+      )}
       <GameNoticeBar notice={notice} />
     </>
   );
