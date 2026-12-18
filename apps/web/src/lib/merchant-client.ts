@@ -1,6 +1,7 @@
 'use client';
 
 import { apiFetch } from './client-api';
+import type { SignedReviewUpload } from '@tubutree/app-core/review-upload-sign';
 import type { AdminOrderItem, Page } from './admin-client';
 
 export interface MerchantStore {
@@ -320,6 +321,8 @@ export interface FulfilOrdersPage extends Page<FulfilOrder> {
   /** Số đơn đang chờ đối tác theo trạng thái (CONFIRMED/PACKED/SHIPPING). */
   counts: Partial<Record<FulfilStatus, number>>;
   slaConfig: SlaConfig;
+  /** Gian hàng Hoa: thẻ đơn có khối "Ảnh bó hoa" (modules/flower-proof). */
+  flowerProof?: boolean;
 }
 
 export const listFulfilOrders = (status?: FulfilStatus, page = 1, limit = MERCHANT_PAGE_SIZE) =>
@@ -539,3 +542,23 @@ export const markAdminMerchantPayoutPaid = (id: string, bankRef: string) =>
 /** `reason`: gửi nguyên văn cho gian hàng (bắt buộc); các khoản của phiếu quay lại bảng kê để lập phiếu mới. */
 export const cancelAdminMerchantPayout = (id: string, reason: string) =>
   apiFetch<MerchantPayout>(`/admin/merchant-fulfilment/payouts/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: { reason } });
+
+/** Ảnh bó hoa của một đơn tự giao (gian hàng Hoa); mới nhất trước, chỉ ảnh đầu mang quyết định của khách. */
+export interface FlowerProofPhoto {
+  id: string;
+  url: string;
+  note: string | null;
+  createdAt: string;
+  decision: 'APPROVED' | 'CHANGE_REQUEST' | null;
+  feedback: string | null;
+  decidedAt: string | null;
+}
+
+export const listFlowerProofs = (orderId: string) => apiFetch<FlowerProofPhoto[]>(`/merchant/fulfil-orders/${encodeURIComponent(orderId)}/flower-proof`);
+export const signFlowerProof = (orderId: string) =>
+  apiFetch<{ enabled: false } | ({ enabled: true } & SignedReviewUpload)>(
+    `/merchant/fulfil-orders/${encodeURIComponent(orderId)}/flower-proof/sign`,
+    { method: 'POST', body: {} },
+  );
+export const addFlowerProof = (orderId: string, url: string, note?: string) =>
+  apiFetch<FlowerProofPhoto[]>(`/merchant/fulfil-orders/${encodeURIComponent(orderId)}/flower-proof`, { method: 'POST', body: { url, ...(note?.trim() ? { note: note.trim() } : {}) } });

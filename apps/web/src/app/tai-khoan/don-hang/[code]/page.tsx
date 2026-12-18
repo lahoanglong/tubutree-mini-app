@@ -54,6 +54,7 @@ import { buildOrderJourney, buildOrderTimelineSteps, formatOrderShareSummary, or
 import { OrderShipping } from '@/components/orders/order-shipping';
 import { OrderRefillShortcut } from '@/components/orders/order-refill-shortcut';
 import { OrderCsatCard } from '@/components/orders/order-csat-card';
+import { FlowerProofCard } from '@/components/orders/flower-proof-card';
 import { refillFirstOn } from '@tubutree/app-core/refill/refill-api';
 import { refillLandingQuery } from '@tubutree/app-core/refill/refill-landing';
 import { OrderZaloDetail } from '@/components/checkout/order-zalo';
@@ -314,6 +315,7 @@ export default function OrderDetailPage() {
           <div className="order-1 md:overflow-hidden md:rounded-card">
             <OrderStatusHero headline={headline} statusLabel={buyerOrderStatusLabel(o)} stamp={stamp} tone={STATUS_COLOR[o.status] ?? STATUS_COLOR.CONFIRMED!} />
           </div>
+      <FlowerProofCard order={o} className={`order-2 mt-2 p-4 md:mt-4 ${ui.card} ${mini.band}`} />
       {showPayPanel && (
         <div id="order-pay-panel" tabIndex={-1} className="order-2 mt-2 outline-none max-md:px-4">
           {canPayNow(o) && panelState === 'ready' && (

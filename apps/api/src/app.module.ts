@@ -59,6 +59,7 @@ import { MerchantModule } from './modules/merchant/merchant.module';
 import { FlowerPartnerModule } from './modules/flower-partner/flower-partner.module';
 import { BrandModule } from './modules/brand/brand.module';
 import { StaffModule } from './modules/staff/staff.module';
+import { FlowerProofModule } from './modules/flower-proof/flower-proof.module';
 import { FlashSaleModule } from './modules/flash-sale/flash-sale.module';
 import { CampaignsModule } from './modules/campaigns/campaigns.module';
 import { BundlesModule } from './modules/bundles/bundles.module';
@@ -140,6 +141,7 @@ import { throttlerRootModule } from './common/throttle/throttle.config';
     FlowerPartnerModule,
     BrandModule,
     StaffModule,
+    FlowerProofModule,
     FlashSaleModule,
     CampaignsModule,
     BundlesModule,
