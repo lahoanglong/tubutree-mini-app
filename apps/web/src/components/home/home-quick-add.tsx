@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
 import { homeBestSellerQuery } from '@tubutree/app-core/queries/home';
@@ -23,26 +23,6 @@ interface AddVars {
  * đang khôi phục phiên thì chưa biết là ai nên bỏ qua cú chạm.
  */
 export function HomeQuickAddProvider({ children }: { children: ReactNode }) {
-  const { value, feedback } = useHomeQuickAdd();
-  return (
-    <ProductCardQuickAddContext.Provider value={value}>
-      {children}
-      {feedback}
-    </ProductCardQuickAddContext.Provider>
-  );
-}
-
-/**
- * Cùng đường giỏ nhanh nhưng không bọc cây con: trang nặng (Danh mục) tải mô-đun này sau cú chạm ＋ đầu tiên rồi nhận `add`/`busyId` qua `onChange`,
- * để JS lần đầu của trang không gánh bảng chọn phân loại và giỏ khách.
- */
-export function HomeQuickAddBridge({ onChange }: { onChange: (api: ProductCardQuickAdd) => void }) {
-  const { value, feedback } = useHomeQuickAdd();
-  useEffect(() => onChange(value), [onChange, value]);
-  return <>{feedback}</>;
-}
-
-function useHomeQuickAdd(): { value: ProductCardQuickAdd; feedback: ReactNode } {
   const router = useRouter();
   const phase = useAuthPhase();
   // Khách chưa đăng nhập đi cùng đường giỏ nhanh: cờ giỏ khách bật thì vào giỏ trình duyệt (nhiều phân loại mở bảng chọn), tắt thì nhớ món rồi sang đăng nhập.
@@ -77,5 +57,10 @@ function useHomeQuickAdd(): { value: ProductCardQuickAdd; feedback: ReactNode } 
   const guestBusyId = mutation.isPending ? (mutation.variables?.product.id ?? null) : null;
   const busyId = quickBusyId ?? guestBusyId;
   const value = useMemo<ProductCardQuickAdd>(() => ({ add, busyId }), [add, busyId]);
-  return { value, feedback };
+  return (
+    <ProductCardQuickAddContext.Provider value={value}>
+      {children}
+      {feedback}
+    </ProductCardQuickAddContext.Provider>
+  );
 }
