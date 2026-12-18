@@ -7,7 +7,7 @@ import { EventWheelService } from './event-wheel.service';
  * Cơ sở dữ liệu giả đủ cho vòng quay: khoá tư vấn giữ tới hết transaction, câu UPDATE có điều kiện và khoá duy nhất là nguyên tử,
  * mọi lời gọi nhường lượt để các transaction chen nhau.
  */
-function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: Record<string, number>; maxPhysical?: number; budget?: { total: number; perUser: number } | null; stock?: number; delivered?: number; unverified?: string[] }) {
+function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: Record<string, number>; maxPhysical?: number; budget?: { total: number; perUser: number } | null; stock?: number; delivered?: number; unverified?: string[]; partialReturns?: { orderId: string; subtotal: number; lines: { id: string; unitPrice: number; quantity: number }[] }[] }) {
   const now = Date.now();
   const event = {
     id: 'e1',
@@ -99,7 +99,15 @@ function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: R
     },
     contentEvent: { count: async () => 0 },
     loyaltyCheckIn: { count: async () => 0 },
-    order: { count: async ({ where }: any) => (where.status === 'DELIVERED' ? (opts.delivered ?? 0) : 99) },
+    order: {
+      count: async ({ where }: any) => (where.status === 'DELIVERED' ? (opts.delivered ?? 0) : 99),
+      findMany: async ({ where }: any) =>
+        (opts.partialReturns ?? []).filter((r) => where.id.in.includes(r.orderId)).map((r) => ({ id: r.orderId, subtotal: r.subtotal })),
+    },
+    returnRequest: {
+      findMany: async () => (opts.partialReturns ?? []).map((r) => ({ orderId: r.orderId, items: r.lines.map((l) => ({ orderItemId: l.id, quantity: l.quantity })) })),
+    },
+    orderItem: { findMany: async () => (opts.partialReturns ?? []).flatMap((r) => r.lines.map((l) => ({ id: l.id, unitPrice: l.unitPrice }))) },
     coupon: { findMany: async () => [] },
     variation: {
       findMany: async () => ((opts.stock ?? 100) > 0 ? [{ id: 'v1', stock: opts.stock ?? 100 }] : []),
@@ -547,6 +555,73 @@ describe('Nhiệm vụ đơn 199k', () => {
     w.ledger.push({ eventId: 'e1', userId: 'u1', delta: -1, reason: 'SPIN', idempotencyKey: 'spin-a', createdAt: new Date() });
     await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, delivered(w)));
     expect(w.tickets('u1')).toBe(0);
+  });
+
+  it('mua, quay hết, trả, mua đơn mới: KHÔNG cấp lại lượt (vòng mua rồi trả không cho lượt quay vô hạn)', async () => {
+    const opts = { prizes: [{ type: 'POINTS' }], users: U, delivered: 1 };
+    const w = world(opts);
+    for (let round = 0; round < 3; round += 1) {
+      opts.delivered = 1;
+      await w.svc.claimMission(slug, 'ORDER_199K', 'u1').catch(() => undefined);
+      const have = w.tickets('u1');
+      if (have > 0) w.ledger.push({ eventId: 'e1', userId: 'u1', delta: -have, reason: 'SPIN', idempotencyKey: `spin-${round}`, createdAt: new Date() });
+      opts.delivered = 0;
+      await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, { ...delivered(w), id: `o${round}` }));
+    }
+    expect(w.ledger.filter((l) => l.reason === 'M:ORDER_199K')).toHaveLength(1);
+    expect(w.ledger.filter((l) => l.reason === 'SPIN').reduce((n, l) => n - l.delta, 0)).toBe(2);
+    expect(w.tickets('u1')).toBe(0);
+  });
+
+  it('quay một nửa rồi trả, mua đơn mới: chỉ bù đúng lượt đã bị lấy lại, tổng lượt bằng khách không trả đơn nào', async () => {
+    const opts = { prizes: [{ type: 'POINTS' }], users: U, delivered: 0 };
+    const w = world(opts);
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:ORDER_199K', idempotencyKey: 'm:e1:u1:ORDER_199K:1', createdAt: new Date() });
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: -1, reason: 'SPIN', idempotencyKey: 'spin-a', createdAt: new Date() });
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, delivered(w)));
+    opts.delivered = 1;
+    await w.svc.claimMission(slug, 'ORDER_199K', 'u1');
+    expect(w.tickets('u1')).toBe(1);
+    await w.svc.claimMission(slug, 'ORDER_199K', 'u1').catch(() => undefined);
+    expect(w.tickets('u1')).toBe(1);
+  });
+
+  it('trả đơn khi CHƯA quay rồi mua đơn mới: lượt đã về trọn nên đơn mới nhận lại được', async () => {
+    const opts = { prizes: [{ type: 'POINTS' }], users: U, delivered: 0 };
+    const w = world(opts);
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:ORDER_199K', idempotencyKey: 'm:e1:u1:ORDER_199K:1', createdAt: new Date() });
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, delivered(w)));
+    expect(w.tickets('u1')).toBe(0);
+    opts.delivered = 1;
+    await w.svc.claimMission(slug, 'ORDER_199K', 'u1');
+    expect(w.tickets('u1')).toBe(2);
+  });
+
+  it('trả MỘT PHẦN làm tiền hàng còn lại tụt dưới ngưỡng: đơn vẫn DELIVERED nhưng lượt chưa quay phải về', async () => {
+    const partialReturns = [{ orderId: 'o1', subtotal: 250_000, lines: [{ id: 'oi1', unitPrice: 100_000, quantity: 1 }] }];
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U, delivered: 1, partialReturns });
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:ORDER_199K', idempotencyKey: 'm:e1:u1:ORDER_199K:1', createdAt: new Date() });
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, delivered(w)));
+    expect(w.tickets('u1')).toBe(0);
+    // Đơn đã tụt ngưỡng không còn là một lần hoàn thành: không nhận lại lượt bằng chính đơn đó.
+    await expect(w.svc.claimMission(slug, 'ORDER_199K', 'u1')).rejects.toThrow();
+    expect(w.tickets('u1')).toBe(0);
+  });
+
+  it('trả MỘT PHẦN mà tiền hàng còn lại vẫn đủ ngưỡng: giữ nguyên lượt', async () => {
+    const partialReturns = [{ orderId: 'o1', subtotal: 250_000, lines: [{ id: 'oi1', unitPrice: 25_000, quantity: 2 }] }];
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U, delivered: 1, partialReturns });
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:ORDER_199K', idempotencyKey: 'm:e1:u1:ORDER_199K:1', createdAt: new Date() });
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, delivered(w)));
+    expect(w.tickets('u1')).toBe(2);
+  });
+
+  it('hai đơn đủ ngưỡng, một đơn trả một phần tụt ngưỡng: chỉ lấy lại lượt của một đơn', async () => {
+    const partialReturns = [{ orderId: 'o1', subtotal: 250_000, lines: [{ id: 'oi1', unitPrice: 60_000, quantity: 1 }] }];
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U, delivered: 2, partialReturns });
+    for (const n of [1, 2]) w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:ORDER_199K', idempotencyKey: `m:e1:u1:ORDER_199K:${n}`, createdAt: new Date() });
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, delivered(w)));
+    expect(w.tickets('u1')).toBe(2);
   });
 
   it('trả đơn gọi lại hai lần chỉ trừ một lần', async () => {

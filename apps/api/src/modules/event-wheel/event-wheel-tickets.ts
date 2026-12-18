@@ -6,6 +6,16 @@ type Tx = Prisma.TransactionClient;
 /** Dòng sổ lượt ghi khi đơn đã giao bị trả hoặc hoàn: lấy lại lượt của nhiệm vụ đơn mà khách chưa quay. */
 export const MISSION_REVOKED = (code: string) => `REV:${code}`;
 
+/**
+ * Số LƯỢT của một nhiệm vụ khách còn giữ quyền (đã cấp trừ phần đã lấy lại). Đếm theo lượt chứ không theo dòng: đơn trả sau khi khách đã quay
+ * hết thì dòng lấy lại mang 0 lượt và không trả suất nhận nào, nên mua, quay, trả, mua lại không cho lượt quay vô hạn; khách quay một nửa rồi
+ * trả thì đơn mới chỉ bù đúng phần đã bị lấy lại. Cộng theo số trên sổ nên không lệch khi Admin đổi số lượt thưởng giữa mùa.
+ */
+export function netMissionTickets(rows: readonly { reason: string; delta: number }[], code: string): number {
+  const revoked = MISSION_REVOKED(code);
+  return Math.max(0, rows.reduce((sum, r) => (r.reason === `M:${code}` || r.reason === revoked ? sum + r.delta : sum), 0));
+}
+
 /** Cùng điều kiện đếm đơn của nhiệm vụ đơn 199k: chỉ đơn đã giao mới tính. */
 export function qualifiedOrderWhere(
   userId: string,
@@ -21,9 +31,44 @@ export function qualifiedOrderWhere(
   };
 }
 
+type OrderCountDb = Pick<Tx, 'order' | 'returnRequest' | 'orderItem'>;
+
 /**
- * Trong transaction trả/hoàn đơn đã giao (gọi SAU khi trạng thái đơn đã lật). Nhiệm vụ đơn chỉ cộng lượt cho đơn đã giao, nên
- * đơn sau đó bị trả thì lượt đã cộng phải về: trừ phần lượt CHƯA quay, lượt đã quay giữ nguyên (số dư không âm).
+ * Số đơn còn đủ điều kiện nhiệm vụ đơn. Đơn đã giao được duyệt trả MỘT PHẦN vẫn là DELIVERED và giữ nguyên `subtotal`, nên tiền hàng của các
+ * dòng đã duyệt trả phải trừ ra rồi mới so ngưỡng: không thì khách trả gần hết đơn (giữ một món rẻ) mà vẫn giữ trọn lượt quay.
+ */
+export async function countQualifiedOrders(
+  db: OrderCountDb,
+  userId: string,
+  event: { freeshipThresholdVnd: number; startsAt: Date; endsAt: Date },
+): Promise<number> {
+  const where = qualifiedOrderWhere(userId, event);
+  const total = await db.order.count({ where });
+  if (total === 0) return 0;
+  const returns = await db.returnRequest.findMany({
+    where: { userId, status: 'APPROVED', fullReturn: false },
+    select: { orderId: true, items: { select: { orderItemId: true, quantity: true } } },
+  });
+  if (returns.length === 0) return total;
+  const [orders, lines] = await Promise.all([
+    db.order.findMany({ where: { ...where, id: { in: [...new Set(returns.map((r) => r.orderId))] } }, select: { id: true, subtotal: true } }),
+    db.orderItem.findMany({
+      where: { id: { in: [...new Set(returns.flatMap((r) => r.items.map((i) => i.orderItemId)))] } },
+      select: { id: true, unitPrice: true },
+    }),
+  ]);
+  const unitPrice = new Map(lines.map((l) => [l.id, l.unitPrice]));
+  const returnedGoods = new Map<string, number>();
+  for (const r of returns) {
+    for (const it of r.items) returnedGoods.set(r.orderId, (returnedGoods.get(r.orderId) ?? 0) + it.quantity * (unitPrice.get(it.orderItemId) ?? 0));
+  }
+  const dropped = orders.filter((o) => o.subtotal - (returnedGoods.get(o.id) ?? 0) < event.freeshipThresholdVnd).length;
+  return total - dropped;
+}
+
+/**
+ * Trong transaction trả/hoàn đơn đã giao (gọi SAU khi trạng thái đơn đã lật, hoặc sau khi yêu cầu trả một phần đã APPROVED). Nhiệm vụ đơn
+ * chỉ cộng lượt cho đơn đã giao, nên đơn sau đó bị trả (cả đơn, hoặc một phần làm tiền hàng còn lại tụt dưới ngưỡng) thì lượt đã cộng phải về: trừ phần lượt CHƯA quay, lượt đã quay giữ nguyên (số dư không âm).
  * Khoá theo số thứ tự dòng trừ nên gọi lại không trừ hai lần.
  */
 export async function revokeOrderMissionTickets(
@@ -69,7 +114,7 @@ export async function revokeOrderMissionTickets(
         where: { eventId: event.id, userId: order.userId, reason: { in: reasons } },
         select: { reason: true },
       }),
-      tx.order.count({ where: qualifiedOrderWhere(order.userId, event) }),
+      countQualifiedOrders(tx, order.userId, event),
     ]);
     const granted = rows.filter((r) => r.reason === reasons[0]).length;
     const revoked = rows.length - granted;
