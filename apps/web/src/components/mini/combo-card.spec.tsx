@@ -28,7 +28,7 @@ describe('ComboCard (web)', () => {
     expect(text()).toContain('337.300đ');
     expect(text()).toContain('374.000đ');
     const b = btn('Thêm cả combo Combo giặt sạch, 3 món, 337.300đ')!;
-    expect(b.textContent).toBe('+ Chọn');
+    expect(b.textContent).toBe('+ Thêm');
     click(b);
     expect(onAddAll).toHaveBeenCalledTimes(1);
   });

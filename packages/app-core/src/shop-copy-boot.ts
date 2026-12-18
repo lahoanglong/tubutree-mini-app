@@ -109,7 +109,7 @@ export const BOOT_COPY = {
   // Thẻ combo gọn: nhãn phần trăm dán góc ảnh, dòng phụ tóm tắt món, nút ở hàng giá (tên đọc vẫn là 'combo.addSpoken').
   'combo.saveBadge': '-{pct}%',
   'combo.summary': '{n} món · {names}',
-  'combo.pick': '+ Chọn',
+  'combo.pick': '+ Thêm',
   // Trang shop (gian hàng CTV, thương hiệu)
   'shop.tabShop': 'Shop',
   'shop.tabProducts': 'Sản phẩm',

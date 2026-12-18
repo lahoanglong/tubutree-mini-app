@@ -46,7 +46,7 @@ const mount = async (initial: ProductBundles | undefined, name: string | null = 
 };
 const buttonText = (c: HTMLElement, text: RegExp | string) =>
   Array.from(c.querySelectorAll<HTMLButtonElement>('button')).find((b) => (typeof text === 'string' ? b.textContent === text : text.test(b.textContent ?? '')));
-// Chữ hiện ra trên nút combo là "+ Chọn"; nút thêm cả bộ tìm theo tên đọc "Thêm cả combo …".
+// Chữ hiện ra trên nút combo là "+ Thêm"; nút thêm cả bộ tìm theo tên đọc "Thêm cả combo …".
 const comboAddButtons = (c: HTMLElement) =>
   Array.from(c.querySelectorAll<HTMLButtonElement>('button')).filter((b) => /^Thêm cả combo/.test(b.getAttribute('aria-label') ?? ''));
 const comboAdd = (c: HTMLElement) => comboAddButtons(c)[0];

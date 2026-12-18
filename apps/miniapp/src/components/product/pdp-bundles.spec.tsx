@@ -325,7 +325,7 @@ describe('PdpBundles: khối đã hiện thì không gỡ giữa trang (giữ ch
     }
     expect(screen.getAllByTestId('addon-row')).toHaveLength(2);
     // jsdom không thi hành `inert`: ngay cả khi lần bấm lọt qua, giỏ vẫn không nhận gì (nút khoá, nút combo bị chặn).
-    // Thân khối aria-hidden nên tìm nút combo theo tên đọc với hidden:true (chữ hiện ra là "+ Chọn", tên đọc vẫn "Thêm cả combo …").
+    // Thân khối aria-hidden nên tìm nút combo theo tên đọc với hidden:true (chữ hiện ra là "+ Thêm", tên đọc vẫn "Thêm cả combo …").
     fireEvent.click(within(screen.getByTestId('pdp-combos')).getByRole('button', { name: /^Thêm cả combo/, hidden: true }));
     fireEvent.click(screen.getAllByTestId('addon-row')[0]!);
     const add = within(screen.getByTestId('pdp-addons')).getByText('Thêm 1 món vào giỏ').closest('button')!;

@@ -80,7 +80,7 @@ describe('pdpQuickSpecs', () => {
     const v = pdpQuickSpecs({ product: product({ slug: 'lveb-bo-hong', brand: 'La Vie Est Belle', variations: [{ name: 'Size M' }] }), originView: null, fulfillerKind: 'MERCHANT' });
     expect(v.specs.map((s) => s.key)).toEqual(['pack', 'delivery']);
     expect(v.specs.find((s) => s.key === 'delivery')!.value).toBe('Hoả tốc từ 2 giờ, 08:00–20:00 · TP.HCM');
-    expect(v.promise).toEqual({ tone: 'flower', text: 'Hoa tươi · Gửi ảnh bó hoa thật trước khi giao' });
+    expect(v.promise).toEqual({ tone: 'flower', text: 'Hoa tươi · Có thể xem ảnh bó hoa thật trước khi giao' });
   });
 
   it('hàng gian hàng tự giao: không ô Khung giao, không huy hiệu (không hứa thay gian hàng)', () => {
