@@ -101,7 +101,8 @@ for (const width of [360, 768] as const) {
       expect(food).toContain('Mai giao · chốt 21:00');
       expect(food).toContain('Chỉ TP.HCM');
       expect(food).not.toMatch(/Hoả tốc/);
-      expect(flower).toContain('Hoả tốc 2–4 giờ');
+      expect(flower).toMatch(/Hoả tốc từ 2 giờ|Chọn giờ giao/);
+      expect(flower).not.toMatch(/2[–-]4/);
       expect(flower).toContain('Chỉ TP.HCM');
       expect(flower).not.toMatch(/Mai giao|Giao ngày/);
       await expect(page.getByText('3 kiện giao riêng').locator('visible=true')).toBeVisible();

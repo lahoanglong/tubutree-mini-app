@@ -7,6 +7,7 @@ import {
   type ParcelFulfiller,
   type ParcelZoneLine,
 } from '@tubutree/app-core/commerce/parcel-badges';
+import { serverNow } from '@tubutree/app-core/server-clock';
 import { Badge } from '@/components/mini';
 import { usePublicConfig } from '@/lib/use-public-config';
 
@@ -31,8 +32,8 @@ export interface ParcelHeaderProps {
 function useMinuteNow(): Date | null {
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
-    setNow(new Date());
-    const t = setInterval(() => setNow(new Date()), 60_000);
+    setNow(new Date(serverNow()));
+    const t = setInterval(() => setNow(new Date(serverNow())), 60_000);
     return () => clearInterval(t);
   }, []);
   return now;

@@ -58,21 +58,16 @@ describe('parcelHeadView: đầu kiện một dòng badge', () => {
     ).toEqual(['Chỉ TP.HCM']);
   });
 
-  it('kiện Hoa trong giờ nhận hoả tốc 08:00–20:00: "Hoả tốc 2–4 giờ"; ngoài giờ: "Chọn giờ giao"', () => {
-    expect(
-      parcelHeadView(FLOWER, [{ flowerLine: true }], {
-        cartHasZone: true,
-        now: VN('08:00'),
-      }).badges.map((b) => b.text),
-    ).toEqual(['Hoả tốc 2–4 giờ', 'Chỉ TP.HCM']);
-    expect(
-      parcelHeadView(FLOWER, [{ flowerLine: true }], { cartHasZone: true, now: VN('20:00') })
-        .badges[0]?.text,
-    ).toBe('Chọn giờ giao');
-    expect(
-      parcelHeadView(FLOWER, [{ flowerLine: true }], { cartHasZone: true, now: VN('07:59') })
-        .badges[0]?.text,
-    ).toBe('Chọn giờ giao');
+  it('kiện Hoa: "Hoả tốc từ 2 giờ" chỉ khi hôm nay còn khung kịp 120 phút (tới 16:00); sau đó hoặc chưa biết giờ: "Chọn giờ giao"', () => {
+    const flower = (now: Date | null) =>
+      parcelHeadView(FLOWER, [{ flowerLine: true }], { cartHasZone: true, now }).badges.map(
+        (b) => b.text,
+      );
+    expect(flower(VN('08:00'))).toEqual(['Hoả tốc từ 2 giờ', 'Chỉ TP.HCM']);
+    expect(flower(VN('16:00'))[0]).toBe('Hoả tốc từ 2 giờ');
+    // 16:30: khung cuối 18:00 không còn kịp 120 phút, trước đây vẫn hứa "2–4 giờ".
+    for (const t of ['16:01', '16:30', '20:00']) expect(flower(VN(t))[0]).toBe('Chọn giờ giao');
+    expect(flower(null)[0]).toBe('Chọn giờ giao');
   });
 
   it('kiện Tubu Tree: "Giao toàn quốc" chỉ khi giỏ có kiện khu; giỏ thường không badge', () => {

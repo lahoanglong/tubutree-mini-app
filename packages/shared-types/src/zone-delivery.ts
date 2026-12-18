@@ -1,5 +1,6 @@
 import { isChodeliProduct } from './food-zone';
-import { isFlowerProductSlug } from './flower-zone';
+import { flowerExpressOpenAt, isFlowerProductSlug } from './flower-zone';
+import { flowerExpressPolicy, ZONE_PROMISE_COPY } from './zone-promise-copy';
 
 /**
  * Luật giao hàng của hai khu Thực phẩm (Chợ Deli) và Hoa tươi (La Vie Est Belle): phần thuần dùng chung cho API, Mini App và web.
@@ -9,7 +10,6 @@ import { isFlowerProductSlug } from './flower-zone';
 export const ZONE_HCM_ONLY_CODE = 'ZONE_HCM_ONLY';
 export const ZONE_HCM_ONLY_LABEL = 'Chỉ giao TP.HCM';
 export const FOOD_NEXT_DAY_LABEL = 'Nay đặt · Mai giao';
-export const FLOWER_SAME_DAY_LABEL = 'Giao hoả tốc trong ngày';
 /** Giờ nhận đơn giao hoả tốc trong ngày của Hoa (PO chốt 09/12, giờ Việt Nam): ngoài khung này không còn suất hôm nay. */
 export const FLOWER_EXPRESS_OPEN = '08:00';
 export const FLOWER_EXPRESS_CLOSE = '20:00';
@@ -123,13 +123,16 @@ export function zoneDeliveryNotes(zones: readonly DeliveryZone[], opts: { cutoff
     notes.push(past ? `Thực phẩm: đã quá giờ chốt ${cutoff}, giao ngày kia` : `Thực phẩm: ${FOOD_NEXT_DAY_LABEL} (trước ${cutoff})`);
   }
   if (zones.includes('flower')) {
-    const mins = (hhmm: string) => {
-      const [h, m] = hhmm.split(':').map(Number) as [number, number];
-      return h * 60 + m;
-    };
     const window = `${FLOWER_EXPRESS_OPEN}–${FLOWER_EXPRESS_CLOSE}`;
-    const outside = typeof opts.vnMinutes === 'number' && (opts.vnMinutes < mins(FLOWER_EXPRESS_OPEN) || opts.vnMinutes >= mins(FLOWER_EXPRESS_CLOSE));
-    notes.push(outside ? `Hoa tươi: ngoài giờ hoả tốc (${window}), chọn ngày, giờ tặng` : `Hoa tươi: giao hoả tốc trong ngày (2–4 giờ, nhận đơn ${window}) hoặc chọn ngày, giờ tặng`);
+    // Chỉ hứa hoả tốc khi biết giờ và hôm nay còn khung kịp; HTML máy chủ (chưa biết giờ) không đoán.
+    const express = typeof opts.vnMinutes === 'number' ? flowerExpressOpenAt(opts.vnMinutes) : null;
+    notes.push(
+      express === null
+        ? `Hoa tươi: ${ZONE_PROMISE_COPY.flowerPick} (${window})`
+        : express
+          ? `Hoa tươi: ${flowerExpressPolicy('short')} (${window}), hoặc chọn ngày, giờ tặng`
+          : `Hoa tươi: hôm nay đã hết khung hoả tốc, chọn ngày, giờ tặng`,
+    );
   }
   return notes;
 }

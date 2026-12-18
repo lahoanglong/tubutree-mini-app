@@ -1,6 +1,6 @@
 import { CHODELI_STOREFRONT_ID_KEY } from '../../integrations/chodeli/chodeli-flags';
 import { ZONES_ENABLED_KEY, ZONE_CUTOFF_KEY, ZONE_HCM_EXCLUDED_WARDS_KEY, ZONE_HCM_ONLY_ENABLED_KEY, hasValidExcludedWards, ZONE_FLOWER_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_JSON_RULES, ZONE_STOREFRONTS_KEY } from '../zone-storefronts';
-import { FLOWER_STOREFRONT_SLUG, type ZoneOwnerState } from '@tubutree/shared-types';
+import { FLOWER_LEAD_HOURS, FLOWER_STOREFRONT_SLUG, type ZoneOwnerState } from '@tubutree/shared-types';
 import { ZONE_STOREFRONT_REFS, zoneOwnerProblem } from '../zone-storefront-owner';
 
 /** Slug gian hàng của hai mảng (trùng với PILOT_ZONES của script tạo gian hàng thử nghiệm). */
@@ -119,7 +119,7 @@ function checklistOf(zones: readonly ('food' | 'flower')[]): string[] {
     out.push('Thực phẩm Chợ Deli: Chỉ giao TP.HCM, nay đặt mai giao (D+1), nêu rõ giờ chốt. Kiểm /thuc-pham: nhãn "Giao bởi Chợ Deli", giờ chốt, thẻ món có "Chỉ giao TP.HCM".');
   }
   if (zones.includes('flower')) {
-    out.push('Hoa La Vie Est Belle: Chỉ giao TP.HCM, hỗ trợ giao hoả tốc trong ngày (2-4 giờ), lời chúc và SĐT người nhận. Kiểm /hoa-tuoi và đặt thử một đơn hoa tới địa chỉ TP.HCM.');
+    out.push(`Hoa La Vie Est Belle: Chỉ giao TP.HCM, hoả tốc từ ${FLOWER_LEAD_HOURS} giờ khi hôm nay còn khung, lời chúc và SĐT người nhận. Kiểm /hoa-tuoi và đặt thử một đơn hoa tới địa chỉ TP.HCM.`);
   }
   out.push('Món của gian hàng thử nghiệm tạo ra ở trạng thái TẮT (isActive false): kích hoạt món bằng `storefront-pilot-seed --apply --activate` TRƯỚC lệnh này (kế hoạch chặn khi chưa có món đang bán). `--activate` đòi `zones.enabled` true và `catalog.zone_storefronts` có mã gian hàng (cờ công khai của khu còn tắt), để món không lộ ra danh sách chung.');
   out.push('Sau khi bật: mở Trang chủ (lưới 8 icon và kệ Thực phẩm/Hoa hiện), thêm một món vào giỏ, kiểm giỏ tách nhóm theo nơi giao, chặn địa chỉ ngoài TP.HCM nếu đã có hàng rào địa lý.');

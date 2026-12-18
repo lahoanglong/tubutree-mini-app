@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
-import { FLOWER_EXPRESS_CLOSE, FLOWER_EXPRESS_OPEN, FOOD_CUTOFF_DEFAULT, HCM_ALWAYS_EXCLUDED_WARD_NAMES, PRICE_ANOMALY_MAX_VND, isHcmWardCode } from '@tubutree/shared-types';
+import { FLOWER_EXPRESS_CLOSE, FLOWER_EXPRESS_OPEN, FOOD_CUTOFF_DEFAULT, flowerExpressPolicy, HCM_ALWAYS_EXCLUDED_WARD_NAMES, PRICE_ANOMALY_MAX_VND, isHcmWardCode } from '@tubutree/shared-types';
 import { safeErrorText } from '../../../common/prisma-log-safe';
 import { ZONE_INTERNAL_PREVIEW_KEY, ZONE_INTERNAL_PREVIEW_USERS_KEY } from '../zone-internal-preview';
 import {
@@ -30,7 +30,7 @@ export const PHASE2_SERVICE_AREA = {
 const AREA_SENTENCE = `Chỉ giao ${PHASE2_SERVICE_AREA.allowed.join(' và ')}; chưa giao ${PHASE2_SERVICE_AREA.excluded.join(', ')}.`;
 export const PHASE2_DELIVERY_NOTE: Record<PilotZone, string> = {
   food: `Giao D+1: đặt trước ${FOOD_CUTOFF_DEFAULT}, giao ngày hôm sau. ${AREA_SENTENCE}`,
-  flower: `Giao hoả tốc 2–4 giờ, nhận đơn ${FLOWER_EXPRESS_OPEN}–${FLOWER_EXPRESS_CLOSE}. ${AREA_SENTENCE}`,
+  flower: `${flowerExpressPolicy('short')}, nhận đơn ${FLOWER_EXPRESS_OPEN}–${FLOWER_EXPRESS_CLOSE}. ${AREA_SENTENCE}`,
 };
 
 /** Nhãn riêng của bộ món này: lọc, rà và gỡ đúng 20 món mà không đụng món thử nghiệm khác của cùng gian hàng. */

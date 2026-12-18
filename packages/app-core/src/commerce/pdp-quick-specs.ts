@@ -1,4 +1,4 @@
-import { FLOWER_EXPRESS_CLOSE, FLOWER_EXPRESS_OPEN, FOOD_CUTOFF_DEFAULT, productZoneFlags } from '@tubutree/shared-types';
+import { FLOWER_EXPRESS_CLOSE, FLOWER_EXPRESS_OPEN, FLOWER_LEAD_HOURS, FOOD_CUTOFF_DEFAULT, productZoneFlags, ZONE_PROMISE_COPY } from '@tubutree/shared-types';
 import { fillTemplate } from '../copy-template';
 import type { PdpOriginView } from './pdp-origin';
 
@@ -21,8 +21,8 @@ export const PDP_SPECS_COPY = {
   lot: 'Hạn dùng',
   lotValue: 'In trên bao bì',
   delivery: 'Khung giao',
-  deliveryFood: 'Nay đặt, mai giao (trước {cutoff}) · TP.HCM',
-  deliveryFlower: 'Trong ngày {open}–{close} · TP.HCM',
+  deliveryFood: ZONE_PROMISE_COPY.foodLong,
+  deliveryFlower: ZONE_PROMISE_COPY.flowerLong,
   deliveryTubu: 'Giao toàn quốc',
   promiseGreen: 'Sống xanh · Hàng chọn lọc, nguồn gốc rõ ràng',
   promiseFood: 'Thực phẩm tươi · Nay đặt, mai giao',
@@ -44,7 +44,7 @@ export const PDP_SPECS_COPY_MAX: Record<PdpSpecsCopyKey, number> = {
   lotValue: 16,
   delivery: 12,
   deliveryFood: 44,
-  deliveryFlower: 34,
+  deliveryFlower: 40,
   deliveryTubu: 16,
   promiseGreen: 48,
   promiseFood: 36,
@@ -133,7 +133,7 @@ export function pdpQuickSpecs(input: PdpQuickSpecsInput): PdpQuickSpecsView {
   const delivery = unavailable
     ? null
     : zone.flowerLine
-    ? pdpSpecsCopy('deliveryFlower', { open: FLOWER_EXPRESS_OPEN, close: FLOWER_EXPRESS_CLOSE })
+    ? pdpSpecsCopy('deliveryFlower', { lead: FLOWER_LEAD_HOURS, open: FLOWER_EXPRESS_OPEN, close: FLOWER_EXPRESS_CLOSE })
     : zone.foodLine
       ? pdpSpecsCopy('deliveryFood', { cutoff: input.foodCutoff || FOOD_CUTOFF_DEFAULT })
       : merchant

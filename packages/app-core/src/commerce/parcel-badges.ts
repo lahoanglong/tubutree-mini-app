@@ -1,9 +1,4 @@
-import {
-  FLOWER_EXPRESS_CLOSE,
-  FLOWER_EXPRESS_OPEN,
-  foodDeliveryFor,
-  zonesInCart,
-} from '@tubutree/shared-types';
+import { flowerPromise, foodDeliveryFor, ZONE_PROMISE_COPY, zonesInCart } from '@tubutree/shared-types';
 import { fillTemplate } from '../copy-template';
 
 /**
@@ -17,10 +12,9 @@ export const PARCEL_COPY = {
   tubu: 'Tubu Tree',
   nationwide: 'Giao toàn quốc',
   hcmOnly: 'Chỉ TP.HCM',
-  foodNextDay: 'Mai giao · chốt {cutoff}',
+  foodNextDay: ZONE_PROMISE_COPY.foodShort,
   foodLater: 'Giao ngày {date}',
-  flowerExpress: 'Hoả tốc 2–4 giờ',
-  flowerPick: 'Chọn giờ giao',
+  flowerPick: ZONE_PROMISE_COPY.flowerPick,
   summary: '{n} kiện giao riêng',
   paused: '{name} tạm nghỉ',
   closed: '{name} ngừng bán',
@@ -36,7 +30,6 @@ export const PARCEL_COPY_MAX: Record<ParcelCopyKey, number> = {
   hcmOnly: 12,
   foodNextDay: 24,
   foodLater: 18,
-  flowerExpress: 16,
   flowerPick: 14,
   summary: 20,
   paused: 40,
@@ -87,14 +80,6 @@ export interface ParcelContext {
 }
 
 const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-const minutes = (hhmm: string) => {
-  const [h, m] = hhmm.split(':').map(Number) as [number, number];
-  return h * 60 + m;
-};
-const vnMinutes = (now: Date) => {
-  const vn = new Date(now.getTime() + 7 * 3_600_000);
-  return vn.getUTCHours() * 60 + vn.getUTCMinutes();
-};
 
 function foodBadge(ctx: ParcelContext): ParcelBadge {
   const d = foodDeliveryFor(ctx.now ?? new Date(0), ctx.cutoff);
@@ -106,15 +91,9 @@ function foodBadge(ctx: ParcelContext): ParcelBadge {
   return { key: 'food', text, tone: 'success' };
 }
 
+// Chưa biết giờ (lượt dựng đầu ở máy chủ) hay hôm nay hết khung kịp: không hứa hoả tốc.
 function flowerBadge(now: Date | null | undefined): ParcelBadge {
-  const m = now ? vnMinutes(now) : null;
-  const outside =
-    m !== null && (m < minutes(FLOWER_EXPRESS_OPEN) || m >= minutes(FLOWER_EXPRESS_CLOSE));
-  return {
-    key: 'flower',
-    text: parcelCopy(outside ? 'flowerPick' : 'flowerExpress'),
-    tone: 'success',
-  };
+  return { key: 'flower', text: flowerPromise('short', now), tone: 'success' };
 }
 
 /** Đầu một kiện: tên + badge lịch giao theo khu của các dòng trong kiện. */

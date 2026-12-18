@@ -120,6 +120,19 @@ export function flowerSlotAvailable(date: string, slot: string, now: Date = new 
   return Number(m[1]) * 60 + Number(m[2]) >= vnMinutesOfDay(now) + FLOWER_LEAD_MINUTES;
 }
 
+/** Hôm nay còn ít nhất một khung giao kịp `FLOWER_LEAD_MINUTES` hay không, theo số phút trong ngày giờ Việt Nam. */
+export function flowerExpressOpenAt(vnMinutes: number): boolean {
+  return FLOWER_DELIVERY_SLOTS.some((slot) => {
+    const m = /^(\d{2}):(\d{2})-/.exec(slot);
+    return !!m && Number(m[1]) * 60 + Number(m[2]) >= vnMinutes + FLOWER_LEAD_MINUTES;
+  });
+}
+
+/** Chỉ được hứa "Hoả tốc" khi hàm này đúng; `now` nên là giờ máy chủ (`serverNow()`), không phải đồng hồ máy khách. */
+export function flowerExpressAvailable(now: Date): boolean {
+  return flowerExpressOpenAt(vnMinutesOfDay(now));
+}
+
 /**
  * Chuẩn hoá các ô của đơn hoa (tên, số, lời chúc, ngày, khung giờ) KHÔNG xét cửa sổ giao (hôm nay/khung đã qua/tối đa 30 ngày). Dùng để so lần gửi lại với
  * đơn đã đặt: khung giờ có thể đã qua lúc khách gửi lại cùng khoá, đơn vẫn là của họ. Sai khuôn thì null.

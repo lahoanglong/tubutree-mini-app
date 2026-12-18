@@ -1,4 +1,4 @@
-import { FLOWER_STOREFRONT_SLUG, PRICE_ANOMALY_MAX_VND } from '@tubutree/shared-types';
+import { FLOWER_LEAD_HOURS, FLOWER_STOREFRONT_SLUG, PRICE_ANOMALY_MAX_VND } from '@tubutree/shared-types';
 import { slugifyVi } from '../../brand/brand.service';
 
 export type PilotZone = 'food' | 'flower';
@@ -121,7 +121,7 @@ export function buildPilotPlan(zone: PilotZone, items: readonly PilotItemInput[]
 /** Danh sách việc cho người chạy và chủ duyệt, theo thứ tự an toàn. */
 export function pilotChecklist(zone: PilotZone): string {
   const z = PILOT_ZONES[zone];
-  const rule = zone === 'food' ? 'Thực phẩm Chợ Deli: Chỉ giao TP.HCM, nay đặt mai giao (D+1), nêu rõ giờ chốt đơn.' : 'Hoa La Vie Est Belle: Chỉ giao TP.HCM, hỗ trợ giao hoả tốc trong ngày (2-4 giờ), có lời chúc và SĐT người nhận.';
+  const rule = zone === 'food' ? 'Thực phẩm Chợ Deli: Chỉ giao TP.HCM, nay đặt mai giao (D+1), nêu rõ giờ chốt đơn.' : `Hoa La Vie Est Belle: Chỉ giao TP.HCM, hoả tốc từ ${FLOWER_LEAD_HOURS} giờ khi hôm nay còn khung, có lời chúc và SĐT người nhận.`;
   return [
     `# Checklist gian hàng thử nghiệm: ${z.title}`,
     '',

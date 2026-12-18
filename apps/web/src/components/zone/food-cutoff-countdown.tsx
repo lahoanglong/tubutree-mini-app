@@ -1,16 +1,17 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { serverNow as syncedNow } from '@tubutree/app-core/server-clock';
 import { foodCutoffCountdown } from '@tubutree/shared-types';
 
 const TICK_MS = 30_000;
 
-/** Giờ hiện tại, cập nhật mỗi 30 giây. Lượt vẽ đầu dùng `initial` (giờ máy chủ của HTML dựng sẵn) để không lệch hydrate, rồi mới theo giờ máy khách. */
+/** Giờ hiện tại, cập nhật mỗi 30 giây. Lượt vẽ đầu dùng `initial` (giờ máy chủ của HTML dựng sẵn) để không lệch hydrate, rồi theo giờ máy chủ đã đồng bộ (`serverNow()` của app-core; chưa đồng bộ thì là giờ máy khách). */
 export function useTickingNow(initial: Date): Date {
   const [now, setNow] = useState(initial);
   useEffect(() => {
-    setNow(new Date());
-    const t = setInterval(() => setNow(new Date()), TICK_MS);
+    setNow(new Date(syncedNow()));
+    const t = setInterval(() => setNow(new Date(syncedNow())), TICK_MS);
     return () => clearInterval(t);
   }, []);
   return now;

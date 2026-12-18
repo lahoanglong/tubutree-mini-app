@@ -2,7 +2,8 @@ import { ZoneDeliveryNotes } from '@/components/zone/zone-delivery-notes';
 import Link from 'next/link';
 import { FlowerThumb } from './flower-thumb';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
-import { FLOWER_BADGE_TEXT, FLOWER_DELIVERY_WINDOW, FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH, type FlowerOccasionKey } from '@tubutree/app-core/flower-zone';
+import { FLOWER_BADGE_TEXT, FLOWER_STOREFRONT_SLUG, FLOWER_ZONE_PATH, type FlowerOccasionKey } from '@tubutree/app-core/flower-zone';
+import { flowerExpressPolicy } from '@tubutree/shared-types';
 import { FlowerPartnerBadge } from '@/components/flower/flower-partner-badge';
 import { cardMetaLine } from '@tubutree/app-core/commerce/card-meta';
 import { formatVnd } from '@/lib/format-vnd';
@@ -64,7 +65,7 @@ export function FlowerZoneView({ products, zoneTabs = [], filter = NO_FILTER, to
           </li>
           <li>
             <strong>Hẹn khung giờ giao</strong>
-            Giao trong ngày, từ {FLOWER_DELIVERY_WINDOW.from} đến {FLOWER_DELIVERY_WINDOW.to}.
+            {flowerExpressPolicy('long')}.
           </li>
           <li>
             <strong>Ảnh hoa trước khi giao</strong>

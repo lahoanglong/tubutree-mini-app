@@ -29,7 +29,7 @@ describe('PDP_SPECS_COPY', () => {
   it('mỗi khoá có ngân sách và nằm trong ngân sách sau khi điền', () => {
     expect(Object.keys(PDP_SPECS_COPY_MAX).sort()).toEqual([...keys].sort());
     for (const key of keys) {
-      const text = pdpSpecsCopy(key, { cutoff: '21:00', open: '08:00', close: '20:00' });
+      const text = pdpSpecsCopy(key, { cutoff: '21:00', lead: 2, open: '08:00', close: '20:00' });
       expect(text.length, `${key}: "${text}"`).toBeLessThanOrEqual(PDP_SPECS_COPY_MAX[key]);
     }
   });
@@ -72,14 +72,14 @@ describe('pdpQuickSpecs', () => {
 
   it('Thực phẩm Chợ Deli: khung giao nay đặt mai giao theo giờ chốt cấu hình, huy hiệu Thực phẩm tươi', () => {
     const v = pdpQuickSpecs({ product: product({ slug: 'cdl-rau-muong', brand: 'Chợ Deli', variations: [{ sku: 'CDL-1', name: 'Bó 500g' }] }), originView: null, fulfillerKind: 'TUBU', foodCutoff: '20:00' });
-    expect(v.specs.find((s) => s.key === 'delivery')!.value).toBe('Nay đặt, mai giao (trước 20:00) · TP.HCM');
+    expect(v.specs.find((s) => s.key === 'delivery')!.value).toBe('Nay đặt trước 20:00, mai giao · TP.HCM');
     expect(v.promise?.tone).toBe('food');
   });
 
   it('Hoa tươi: không ô Hạn dùng, khung giao trong ngày, huy hiệu ảnh bó hoa thật', () => {
     const v = pdpQuickSpecs({ product: product({ slug: 'lveb-bo-hong', brand: 'La Vie Est Belle', variations: [{ name: 'Size M' }] }), originView: null, fulfillerKind: 'MERCHANT' });
     expect(v.specs.map((s) => s.key)).toEqual(['pack', 'delivery']);
-    expect(v.specs.find((s) => s.key === 'delivery')!.value).toBe('Trong ngày 08:00–20:00 · TP.HCM');
+    expect(v.specs.find((s) => s.key === 'delivery')!.value).toBe('Hoả tốc từ 2 giờ, 08:00–20:00 · TP.HCM');
     expect(v.promise).toEqual({ tone: 'flower', text: 'Hoa tươi · Gửi ảnh bó hoa thật trước khi giao' });
   });
 

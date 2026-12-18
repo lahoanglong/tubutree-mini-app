@@ -68,11 +68,12 @@ describe('bộ món Phase 2: kiểm payload', () => {
     expect(validatePhase2Payload(prefix).join()).toContain('LVEB-');
   });
 
-  it('luật khu giao: chỉ TP.HCM cũ + TP. Thủ Đức; mọi mô tả kết thúc bằng câu lịch giao của mảng (D+1 21:00 / hoả tốc 2–4 giờ 08:00–20:00)', () => {
+  it('luật khu giao: chỉ TP.HCM cũ + TP. Thủ Đức; mọi mô tả kết thúc bằng câu lịch giao của mảng (D+1 21:00 / hoả tốc từ 2 giờ 08:00–20:00)', () => {
     expect(PHASE2_SERVICE_AREA.allowed).toEqual(['TP.HCM cũ', 'TP. Thủ Đức']);
     expect(PHASE2_SERVICE_AREA.excluded).toEqual(['Bình Dương cũ', 'Bà Rịa - Vũng Tàu cũ', 'Côn Đảo']);
     expect(PHASE2_DELIVERY_NOTE.food).toMatch(/D\+1.*21:00.*ngày hôm sau/);
-    expect(PHASE2_DELIVERY_NOTE.flower).toMatch(/2–4 giờ.*08:00–20:00/);
+    expect(PHASE2_DELIVERY_NOTE.flower).toMatch(/Hoả tốc từ 2 giờ.*08:00–20:00/);
+    expect(PHASE2_DELIVERY_NOTE.flower).not.toMatch(/2[–-]4/);
     for (const note of Object.values(PHASE2_DELIVERY_NOTE)) for (const a of [...PHASE2_SERVICE_AREA.allowed, ...PHASE2_SERVICE_AREA.excluded]) expect(note).toContain(a);
     const p = payload();
     for (const it of p.food) expect(it.description.endsWith(PHASE2_DELIVERY_NOTE.food)).toBe(true);

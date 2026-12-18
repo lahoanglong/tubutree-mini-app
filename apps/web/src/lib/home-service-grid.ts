@@ -2,6 +2,7 @@ import type { PublicConfig } from '@tubutree/app-core/api/config';
 import { HOME_ECOSYSTEM_PILLARS } from '@tubutree/app-core/home-layout';
 import { liveRoute } from '@tubutree/app-core/merch/route-fallback';
 import { REFILL_LANDING_PATH } from '@tubutree/app-core/refill/refill-landing';
+import { FLOWER_LEAD_HOURS } from '@tubutree/shared-types';
 
 export const SERVICE_GRID_CELLS = 8;
 
@@ -33,7 +34,7 @@ export function serviceGridCells(cfg: Pick<PublicConfig, 'foodZone' | 'flowerZon
         ? { id: 'subscription', label: 'Định kỳ', ariaLabel: 'Định kỳ: giao định kỳ tiết kiệm', href: HOME_ECOSYSTEM_PILLARS.find((p) => p.id === 'subscription')!.webHref, tint: 'sage' }
         : { id: 'flash', label: 'Giờ vàng', ariaLabel: 'Giờ vàng giá tốt theo giờ', href: '/gio-vang', tint: 'amber' },
     flower
-      ? { id: 'flower', label: 'Hoa tươi', ariaLabel: 'Hoa tươi và quà tặng, chỉ giao TP.HCM, giao hoả tốc trong ngày', href: '/hoa-tuoi', tint: 'rose' }
+      ? { id: 'flower', label: 'Hoa tươi', ariaLabel: `Hoa tươi và quà tặng, chỉ giao TP.HCM, hoả tốc từ ${FLOWER_LEAD_HOURS} giờ`, href: '/hoa-tuoi', tint: 'rose' }
       : { id: 'groupBuy', label: 'Mua chung', ariaLabel: 'Mua chung rủ bạn giảm sâu', href: '/mua-chung', tint: 'sky' },
     { id: 'enzyme', label: 'Enzyme', ariaLabel: 'Enzyme: sản phẩm làm sạch từ enzyme', href: '/san-pham?q=enzyme', tint: 'forest' },
     { id: 'guides', label: 'Cẩm nang', ariaLabel: 'Cẩm nang sống xanh', href: '/cam-nang', tint: 'sage' },

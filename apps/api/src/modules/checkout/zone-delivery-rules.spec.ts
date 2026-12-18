@@ -124,7 +124,7 @@ describe('zoneDeliveryNotes', () => {
     expect(zoneDeliveryNotes(['food'], { vnMinutes: 20 * 60 })).toEqual(['Chỉ giao TP.HCM', 'Thực phẩm: Nay đặt · Mai giao (trước 21:00)']);
     expect(zoneDeliveryNotes(['food'], { vnMinutes: 21 * 60 })[1]).toContain('đã quá giờ chốt 21:00');
     expect(zoneDeliveryNotes(['food'], { cutoff: '10:30', vnMinutes: 600 })[1]).toContain('trước 10:30');
-    expect(zoneDeliveryNotes(['flower'])[1]).toContain('hoả tốc');
+    expect(zoneDeliveryNotes(['flower'], { vnMinutes: 10 * 60 })[1]).toContain('Hoả tốc từ 2 giờ');
   });
 });
 
@@ -230,18 +230,21 @@ describe('zoneDeliveryNotes: chữ PO chốt 09/12 (Nay đặt · Mai giao, ho�
     expect(zoneDeliveryNotes(['food'], { cutoff: '21:00', vnMinutes: 10 * 60 })).toContain('Thực phẩm: Nay đặt · Mai giao (trước 21:00)');
     expect(zoneDeliveryNotes(['food'], { cutoff: '21:00', vnMinutes: 21 * 60 }).join(' ')).toContain('giao ngày kia');
   });
-  it('Hoa: trong 08:00-20:00 (giờ VN) có hoả tốc; ngoài khung (07:59, 20:00) không còn suất hôm nay, chọn ngày giờ tặng', () => {
-    for (const m of [8 * 60, 12 * 60, 20 * 60 - 1]) expect(zoneDeliveryNotes(['flower'], { vnMinutes: m }).join(' ')).toContain('giao hoả tốc trong ngày');
-    for (const m of [0, 8 * 60 - 1, 20 * 60, 23 * 60 + 59]) {
+  it('Hoa: chỉ hứa "Hoả tốc từ 2 giờ" khi hôm nay còn khung kịp 120 phút (khung cuối 18:00 nên tới 16:00); sau đó hết khung, chọn ngày giờ tặng', () => {
+    for (const m of [0, 8 * 60, 12 * 60, 16 * 60]) expect(zoneDeliveryNotes(['flower'], { vnMinutes: m }).join(' ')).toContain('Hoả tốc từ 2 giờ (08:00–20:00)');
+    for (const m of [16 * 60 + 1, 17 * 60, 20 * 60, 23 * 60 + 59]) {
       const t = zoneDeliveryNotes(['flower'], { vnMinutes: m }).join(' ');
-      expect(t).toContain('ngoài giờ hoả tốc (08:00–20:00)');
-      expect(t).not.toContain('giao hoả tốc trong ngày');
+      expect(t).toContain('hôm nay đã hết khung hoả tốc');
+      expect(t).not.toContain('Hoả tốc từ');
     }
   });
-  it('chưa biết giờ (HTML máy chủ): câu trung tính có khung giờ hoả tốc, không đoán theo đồng hồ', () => {
+  it('chưa biết giờ (HTML máy chủ): không hứa hoả tốc, chỉ "Chọn giờ giao" kèm khung giờ', () => {
     const t = zoneDeliveryNotes(['flower']).join(' ');
-    expect(t).toContain('08:00–20:00');
-    expect(t).not.toContain('ngoài giờ');
+    expect(t).toContain('Chọn giờ giao (08:00–20:00)');
+    expect(t).not.toMatch(/hoả tốc/i);
+  });
+  it('không còn chữ "2–4 giờ" ở mọi trạng thái', () => {
+    for (const m of [undefined, 0, 10 * 60, 17 * 60]) expect(zoneDeliveryNotes(['flower'], m === undefined ? {} : { vnMinutes: m }).join(' ')).not.toMatch(/2[–-]4/);
   });
 });
 

@@ -20,11 +20,11 @@ describe('verticalShelves (kệ theo mảng ở Trang chủ)', () => {
     expect(verticalShelves({ flowerZoneEnabled: true }).find((x) => x.id === 'flower')).toMatchObject({ query: { storefront: 'la-vie-est-belle', limit: HOME_SHELF_MAX }, seeAll: '/hoa-tuoi' });
     for (const v of [undefined, false, null]) expect(verticalShelves({ flowerZoneEnabled: v as never }).some((x) => x.id === 'flower')).toBe(false);
   });
-  it('luật giao hàng của chủ (09/12): Thực phẩm và Hoa đều ghi "Chỉ giao TP.HCM"; Thực phẩm "Nay đặt · Mai giao (trước 21:00)", Hoa "giao hoả tốc trong ngày"; Enzyme (giao toàn quốc) không có nhãn', () => {
+  it('luật giao hàng của chủ (09/12): Thực phẩm và Hoa đều ghi "TP.HCM"; chữ duyệt 18/12: Thực phẩm "Nay đặt trước 21:00, mai giao", Hoa "Hoả tốc từ 2 giờ, 08:00–20:00"; Enzyme (giao toàn quốc) không có nhãn', () => {
     const s = verticalShelves({ zoneCards: [{ key: 'food', slug: 'a' }], foodZone: { partner: 'CHODELI', badge: 'Giao bởi Chợ Deli' }, flowerZoneEnabled: true });
     const by = (id: string) => s.find((x) => x.id === id)!;
-    expect(by('food').note).toBe('Chỉ giao TP.HCM · Nay đặt · Mai giao (trước 21:00)');
-    expect(by('flower').note).toBe('Chỉ giao TP.HCM · Giao hoả tốc trong ngày (08:00–20:00)');
+    expect(by('food').note).toBe('Nay đặt trước 21:00, mai giao · TP.HCM');
+    expect(by('flower').note).toBe('Hoả tốc từ 2 giờ, 08:00–20:00 · TP.HCM');
     expect(by('food').cardNote).toBe('Chỉ giao TP.HCM');
     expect(by('flower').cardNote).toBe('Chỉ giao TP.HCM');
     expect(by('enzyme').note).toBeUndefined();

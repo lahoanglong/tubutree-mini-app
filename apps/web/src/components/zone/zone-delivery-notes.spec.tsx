@@ -39,10 +39,10 @@ describe('ZoneDeliveryNotes', () => {
     }
   });
 
-  it('hoa: giao hoả tốc trong ngày; giỏ cả hai khu có đủ hai dòng', () => {
+  it('hoa ở HTML máy chủ (chưa biết giờ): không hứa hoả tốc, chỉ "Chọn giờ giao"; giỏ cả hai khu có đủ hai dòng', () => {
     const html = renderToStaticMarkup(<ZoneDeliveryNotes lines={[{ flowerLine: true }, { foodLine: true }]} />);
-    expect(html).toContain('hoả tốc');
-    expect(html).toContain('08:00–20:00');
+    expect(html).toContain('Chọn giờ giao (08:00–20:00)');
+    expect(html).not.toMatch(/hoả tốc/i);
     expect(html).toContain('Thực phẩm:');
   });
 
