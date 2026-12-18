@@ -1412,6 +1412,7 @@ model Order {
   @@index([placedForCustomer, createdAt])
   // Màn "Cẩm nang › Hiệu quả" cộng đơn và doanh thu theo nội dung.
   @@index([contentSourceType, contentSourceId])
+  @@index([guestPhone])
   @@map("orders")
 }
 
@@ -1444,6 +1445,27 @@ model MssOrderMirrorOutbox {
 
   @@index([status, nextAttemptAt])
   @@map("mss_order_mirror_outbox")
+}
+
+/// Trạng thái BỀN trong DB của việc đẩy đơn Chợ Deli sang ERP "Đối tác B2C" (hợp đồng v1.2). Redis/BullMQ chỉ là hàng đợi: không dùng job đã xong để biết đơn đã gửi.
+/// Dòng tạo ngay trước lần POST đầu (nên "chưa có dòng" = chưa từng gửi). Khoá theo mã đơn, không khoá ngoại tới orders (không đụng bảng orders).
+/// pushState: UNKNOWN (đã thử gửi, chưa có xác nhận: timeout/5xx/mạng có thể ERP đã tạo) | CONFIRMED (ERP trả 2xx) | REJECTED (ERP từ chối dứt khoát, chắc chắn chưa tạo).
+model PartnerOrderPush {
+  orderCode         String    @id
+  pushState         String    @default("UNKNOWN") @db.VarChar(12)
+  pushAttempts      Int       @default(0)
+  /// Lần POST tạo đang bay tới mốc này: lệnh huỷ chờ hết mốc để không tới ERP trước lệnh tạo.
+  pushInFlightUntil DateTime?
+  pushConfirmedAt   DateTime?
+  /// Ý định huỷ, ghi bền khi đơn bị huỷ sau khi đã thử gửi. Giữ tới khi ERP xác nhận.
+  cancelRequestedAt DateTime?
+  cancelConfirmedAt DateTime?
+  /// cancelled | already_cancelled | unknown_ref (ERP không có đơn: coi là xong)
+  cancelResult      String?   @db.VarChar(20)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@map("partner_order_pushes")
 }
 
 /// Outbox sự kiện đơn gửi MSS (hợp đồng tubu-mss-order-events v1.2). Dòng ghi trong cùng transaction đổi trạng thái đơn; worker

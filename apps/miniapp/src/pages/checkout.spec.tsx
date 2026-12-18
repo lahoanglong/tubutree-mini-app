@@ -2498,8 +2498,10 @@ describe('CheckoutPage: tự áp mã giảm nhiều nhất, gợi ý khi chưa �
   });
 
   it('giỏ chưa có mã, có mã dùng được → áp mã giảm nhiều nhất (hỏi kèm địa chỉ), hiện "Đã tự áp" và nút Gỡ', async () => {
+    mocks.checkoutQuote.mockResolvedValue({ ...QUOTE, discount: 30_000 });
     renderPage();
-    expect(await screen.findByTestId('coupon-auto-label')).toHaveTextContent('Tubu đã tự áp mã tốt nhất');
+    await screen.findByTestId('coupon-auto-label');
+    await waitFor(() => expect(screen.getByTestId('coupon-auto-label')).toHaveTextContent('Tốt nhất trong 2 mã, tiết kiệm 30.000đ'));
     expect(mocks.applyCoupon).toHaveBeenCalledTimes(1);
     expect(mocks.applyCoupon).toHaveBeenCalledWith('WELCOME30');
     expect(mocks.getCouponPreviews).toHaveBeenCalledWith({ addressId: 'a1', storefrontSlug: undefined, itemIds: undefined });
@@ -2592,9 +2594,116 @@ describe('CheckoutPage: tự áp mã giảm nhiều nhất, gợi ý khi chưa �
     first.unmount();
     mocks.applyCoupon.mockClear();
     mocks.getCart.mockResolvedValue(APPLIED);
+    mocks.checkoutQuote.mockResolvedValue({ ...QUOTE, discount: 30_000 });
     renderPage();
-    expect(await screen.findByTestId('coupon-auto-label')).toHaveTextContent('Tubu đã tự áp mã tốt nhất');
+    // Số mã bị vượt được nhớ theo phiên, số tiền thì lấy lại từ báo giá: tải lại không mất lời giải thích.
+    await screen.findByTestId('coupon-auto-label');
+    await waitFor(() => expect(screen.getByTestId('coupon-auto-label')).toHaveTextContent('Tốt nhất trong 2 mã, tiết kiệm 30.000đ'));
     expect(mocks.applyCoupon).not.toHaveBeenCalled();
+  });
+
+  describe('số tiết kiệm của dòng mã tự áp theo báo giá HIỆN TẠI', () => {
+    const NO_NUMBER = 'Tubu đã tự áp mã tốt nhất';
+    const label = () => screen.getByTestId('coupon-auto-label');
+    /** Giỏ đổi (món, địa chỉ): báo giá mới về, mã vẫn giữ trên giỏ. */
+    const cartChanges = async (quote: object, cart: object = APPLIED) => {
+      mocks.getCart.mockResolvedValue(cart);
+      mocks.checkoutQuote.mockResolvedValue(quote);
+      await act(async () => {
+        (mocks.voucherProps[mocks.voucherProps.length - 1]!.onCouponApplied as () => void)();
+      });
+    };
+
+    it('bớt món: báo giá giảm từ 50.000 xuống 20.000 → dòng ghi 20.000đ, không còn 50.000đ', async () => {
+      mocks.checkoutQuote.mockResolvedValue({ ...QUOTE, discount: 50_000 });
+      renderPage();
+      await screen.findByTestId('coupon-auto-label');
+      await waitFor(() => expect(label()).toHaveTextContent('Tốt nhất trong 2 mã, tiết kiệm 50.000đ'));
+      await cartChanges({ ...QUOTE, discount: 20_000 });
+      await waitFor(() => expect(label()).toHaveTextContent('Tốt nhất trong 2 mã, tiết kiệm 20.000đ'));
+      expect(label().textContent).not.toContain('50.000');
+      expect(mocks.applyCoupon).toHaveBeenCalledTimes(1);
+    });
+
+    it('thêm món: số tăng theo báo giá', async () => {
+      mocks.checkoutQuote.mockResolvedValue({ ...QUOTE, discount: 20_000 });
+      renderPage();
+      await screen.findByTestId('coupon-auto-label');
+      await waitFor(() => expect(label()).toHaveTextContent('tiết kiệm 20.000đ'));
+      await cartChanges({ ...QUOTE, discount: 65_000 });
+      await waitFor(() => expect(label()).toHaveTextContent('Tốt nhất trong 2 mã, tiết kiệm 65.000đ'));
+    });
+
+    it('báo giá đang tính lại → chỉ "mã tốt nhất", không số cũ; về xong ghi số mới', async () => {
+      mocks.checkoutQuote.mockResolvedValue({ ...QUOTE, discount: 50_000 });
+      renderPage();
+      await screen.findByTestId('coupon-auto-label');
+      await waitFor(() => expect(label()).toHaveTextContent('tiết kiệm 50.000đ'));
+      let release!: (v: unknown) => void;
+      mocks.getCart.mockResolvedValue(APPLIED);
+      mocks.checkoutQuote.mockReturnValue(new Promise((r) => (release = r)));
+      await act(async () => {
+        (mocks.voucherProps[mocks.voucherProps.length - 1]!.onCouponApplied as () => void)();
+      });
+      await waitFor(() => expect(label()).toHaveTextContent(NO_NUMBER));
+      expect(label().textContent).not.toMatch(/\d/);
+      await act(async () => {
+        release({ ...QUOTE, discount: 20_000 });
+      });
+      await waitFor(() => expect(label()).toHaveTextContent('Tốt nhất trong 2 mã, tiết kiệm 20.000đ'));
+    });
+
+    it('báo giá chưa về (đang tải) → chỉ "mã tốt nhất", không số', async () => {
+      mocks.checkoutQuote.mockReturnValue(new Promise(() => {}));
+      renderPage();
+      expect(await screen.findByTestId('coupon-auto-label')).toHaveTextContent(NO_NUMBER);
+      expect(label().textContent).not.toMatch(/\d/);
+    });
+
+    it('báo giá về mà mã giảm 0đ → chỉ "mã tốt nhất", không số', async () => {
+      mocks.checkoutQuote.mockResolvedValue({ ...QUOTE, discount: 0 });
+      renderPage();
+      await screen.findByTestId('coupon-auto-label');
+      await screen.findByText(viCheckout.shippingFee);
+      await waitFor(() => expect(mocks.checkoutQuote).toHaveBeenCalled());
+      expect(label()).toHaveTextContent(NO_NUMBER);
+    });
+
+    it('báo giá lỗi → chỉ "mã tốt nhất", không số', async () => {
+      mocks.checkoutQuote.mockRejectedValue(new Error('mạng'));
+      renderPage();
+      expect(await screen.findByTestId('coupon-auto-label')).toHaveTextContent(NO_NUMBER);
+      await waitFor(() => expect(mocks.checkoutQuote).toHaveBeenCalled());
+      expect(label().textContent).not.toMatch(/\d/);
+    });
+
+    it('mã freeship: báo giá không có số giảm riêng cho phí giao nên không ghi số, dù phí giao đổi hay về 0đ', async () => {
+      mocks.getCouponPreviews.mockResolvedValue([preview('WELCOME30', { discount: 10_000 }), preview('SHIP', { freeshipSaving: 20_000 })]);
+      mocks.applyCoupon.mockResolvedValue({ ...CART, couponCode: 'SHIP', discount: 0, freeship: true });
+      mocks.getCart.mockResolvedValue(CART);
+      mocks.checkoutQuote.mockResolvedValue({ ...QUOTE, discount: 0, shippingFee: 20_000 });
+      renderPage();
+      await screen.findByTestId('coupon-auto-label');
+      expect(mocks.applyCoupon).toHaveBeenCalledWith('SHIP');
+      const withShip = { ...CART, couponCode: 'SHIP', discount: 0, freeship: true };
+      await cartChanges({ ...QUOTE, discount: 0, shippingFee: 20_000 }, withShip);
+      await waitFor(() => expect(mocks.checkoutQuote.mock.calls.length).toBeGreaterThan(1));
+      expect(label()).toHaveTextContent(NO_NUMBER);
+      await cartChanges({ ...QUOTE, discount: 0, shippingFee: 10_000 }, withShip);
+      await waitFor(() => expect(label()).toHaveTextContent(NO_NUMBER));
+      await cartChanges({ ...QUOTE, discount: 0, shippingFee: 0 }, withShip);
+      await waitFor(() => expect(label()).toHaveTextContent(NO_NUMBER));
+      expect(label().textContent).not.toMatch(/\d/);
+    });
+
+    it('mã khách tự nhập (không do Tubu tự áp) không có dòng này, dù báo giá có số giảm', async () => {
+      mocks.getCart.mockResolvedValue(APPLIED);
+      mocks.checkoutQuote.mockResolvedValue({ ...QUOTE, discount: 30_000 });
+      renderPage();
+      expect(await screen.findByText('WELCOME30')).toBeInTheDocument();
+      await screen.findByText(viCheckout.shippingFee);
+      expect(screen.queryByTestId('coupon-auto-label')).toBeNull();
+    });
   });
 
   it('gỡ mã bằng tấm chọn mã rồi chọn lại đúng mã đó bằng tay → không còn nhãn "Đã tự áp"', async () => {

@@ -17,6 +17,7 @@ const FLOWER_OCCASION_SOURCE_TAGS: Record<FlowerOccasionKey, readonly string[]> 
   'khai-truong': ['ke-hoa-chuc-mung', 'hoa-su-kien'],
   tet: [],
   'chia-buon': ['ke-hoa-chia-buon'],
+  noel: [],
 };
 
 export interface PriceBand {

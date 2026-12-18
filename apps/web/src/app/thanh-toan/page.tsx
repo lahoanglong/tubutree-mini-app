@@ -1297,6 +1297,7 @@ export default function CheckoutPage() {
                 actionLabel="Chọn mã"
                 currentCode={cart.couponCode}
                 appliedDiscount={quote?.discount ?? 0}
+                quoteSettled={!!quote && !quoteStale}
                 subtotal={previewSubtotal}
                 // Mã giới hạn theo sản phẩm: danh sách chỉ coi là dùng được khi giỏ ĐANG MUA có sản phẩm đó (như `productIds` của VoucherSheet ở Mini), kể cả lúc báo giá chưa về.
                 productIds={couponProductIds(checkoutItems)}

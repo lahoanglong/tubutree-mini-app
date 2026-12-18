@@ -29,6 +29,7 @@ import { ZONE_FLAG_STOREFRONT, zoneMissingStorefrontProblem, zoneOwnerProblem, z
 import { ZONE_INTERNAL_PREVIEW_RULES } from '../catalog/zone-internal-preview';
 import { ZONES_ENABLED_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_HCM_EXCLUDED_WARDS_KEY, ZONE_HCM_ONLY_ENABLED_KEY, ZONE_JSON_RULES, hasValidExcludedWards } from '../catalog/zone-storefronts';
 import { CHODELI_CONFIG_RANGES, CHODELI_JSON_RULES } from '../integrations/chodeli/chodeli-flags';
+import { HOLIDAY_LANDING_RULES } from '../campaigns/holiday-landing';
 import { TET_LANDING_RULES } from '../campaigns/tet-landing';
 import { DATA_EXPORT_RULES } from '../data-export/data-export-config';
 import { COUPON_ABUSE_RULES } from '../coupons/coupon-abuse';
@@ -547,6 +548,7 @@ export class SystemConfigService {
     ...ZONE_INTERNAL_PREVIEW_RULES,
     ...CHODELI_JSON_RULES,
     ...TET_LANDING_RULES,
+    ...HOLIDAY_LANDING_RULES,
     ...COUPON_ABUSE_RULES,
     ...SALE_1212_RULES,
     ...DATA_EXPORT_RULES,

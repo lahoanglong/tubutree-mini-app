@@ -53,6 +53,7 @@ import { AdminModule } from './modules/admin/admin.module';
 import { PancakeModule } from './modules/integrations/pancake/pancake.module';
 import { GomdonModule } from './modules/integrations/gomdon/gomdon.module';
 import { MssModule } from './modules/integrations/mss/mss.module';
+import { ChodeliPartnerOrderModule } from './modules/integrations/chodeli/chodeli-partner-order.module';
 import { PaymentModule } from './modules/integrations/payment/payment.module';
 import { StorefrontModule } from './modules/storefront/storefront.module';
 import { MerchantModule } from './modules/merchant/merchant.module';
@@ -134,6 +135,7 @@ import { throttlerRootModule } from './common/throttle/throttle.config';
     PancakeModule,
     GomdonModule,
     MssModule,
+    ChodeliPartnerOrderModule,
     PaymentModule,
     StorefrontModule,
     MerchantModule,

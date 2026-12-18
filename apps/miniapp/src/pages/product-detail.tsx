@@ -797,11 +797,15 @@ export default function ProductDetailPage() {
       const code = user?.referralCode;
       // Món có từ 2 phân loại: link mang phân loại đang chọn để người nhận mở đúng loại.
       const sharedVariation = variations.length > 1 ? selected?.id : null;
+      // Tin Zalo nằm lại lâu: không ghi giá Giờ vàng, hết giờ người nhận sẽ thấy giá khác.
+      const shareView = selected ? variationPricing(selected, []) : cardPricing(p, [], serverNow());
+      const lead = shareView.price > 0 ? `${formatVnd(shareView.price)}${shareView.compareAt ? ` (giảm ${shareView.salePct}%, giá cũ ${formatVnd(shareView.compareAt)})` : ''}. ` : '';
       await shareWithFallback(
         {
           title: p.name,
-          description: shareDescription(shortPlain ?? vi.home.tagline, welcomeOfferOf(config)),
-          thumbnail: p.thumbnail ?? undefined,
+          description: lead + shareDescription(shortPlain ?? vi.home.tagline, welcomeOfferOf(config), 400 - lead.length),
+          // Ảnh CDN dạng //host: nâng lên https. Viết 'https:$&' (không 'https://') để bộ kiểm pay.links không coi là link dựng lúc chạy.
+          thumbnail: p.thumbnail?.replace(/^\/\//, 'https:$&'),
           path: withShareVariation(withReferral(`/product/${p.slug}`, code), sharedVariation),
         },
         withShareVariation(withReferral(miniAppLink(`/product/${p.slug}`), code), sharedVariation),

@@ -49,6 +49,7 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { shippingRowView } from '@tubutree/app-core/checkout-pickup-view';
 import { visibleGifts } from '@tubutree/app-core/checkout-pickup-state';
 import { couponAutoCopy, couponHintText } from '@tubutree/app-core/coupon-use';
+import { couponAutoLabel } from '@tubutree/app-core/coupon-auto';
 import { couponNoticeText } from '@tubutree/app-core/coupon-min-order';
 import { CouponRemovedNotice } from '../components/checkout/coupon-removed-notice';
 import { useRemovedCoupon } from '../hooks/use-removed-coupon';
@@ -424,6 +425,8 @@ export default function CheckoutPage() {
   });
   // Lệnh áp/gỡ mã của tấm chọn mã còn bay: khách đóng tấm được rồi chạm Đặt hàng ở chân trang, đơn sẽ đi với giỏ chưa có mã.
   const couponChanging = useIsMutating({ mutationKey: COUPON_CHANGE_KEY }) > 0;
+  // Dòng mã tự áp chỉ ghi số khi báo giá đã về cho đúng giỏ đang xem: số mã giảm thật là `discount` của báo giá (mã freeship không có số ở đó).
+  const settledQuoteDiscount = quote.isSuccess && !quote.isFetching && !recalculating ? quote.data.discount : null;
 
   // Giỏ có hàng của gian hàng đối tác: Điểm Xanh chỉ trả cho hàng Tubu (trần của đơn + câu giải thích; giỏ chỉ hàng đối tác thì tắt).
   const partnerPoints = pointsCapState(quote.data, points.usable);
@@ -1191,7 +1194,7 @@ export default function CheckoutPage() {
         {autoCoupon.autoCode && (
           <Box flex alignItems="center" justifyContent="space-between" style={{ marginTop: 4, paddingLeft: 46 }}>
             <Text variant="caption" tone="success" as="div" data-testid="coupon-auto-label" style={{ lineHeight: 18 / 13 }}>
-              {couponAutoCopy.applied}
+              {couponAutoLabel(settledQuoteDiscount, autoCoupon.autoBeaten)}
             </Text>
             <button
               type="button"

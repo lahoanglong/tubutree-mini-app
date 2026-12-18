@@ -10,7 +10,7 @@ import { NOINDEX_PUBLIC_PATHS, SITE_URL } from '@/lib/site';
 import { publicStaticRoutes } from '@/lib/route-map';
 import { CHANNELS_PATH } from '@tubutree/app-core/channels/official-channels';
 import { ApiUnavailableError, getBrands, getCategories, getLegalDoc, getProducts, getStorefrontList, type CategoryItem } from '@/lib/api';
-import { fetchTetLanding } from '@tubutree/app-core/api/campaign';
+import { fetchHolidayLanding, fetchTetLanding } from '@tubutree/app-core/api/campaign';
 import { ApiNotFoundError, createServerHttp, getListOrEmptyAtBuild } from '@/lib/core-http-server';
 import { browseCanonicalPath } from '@/lib/home-seo';
 import { LEGAL_SLUGS } from '@/lib/legal';
@@ -94,6 +94,15 @@ async function isTetLandingOpen(): Promise<boolean> {
     return (await fetchTetLanding(createServerHttp({ revalidate })))?.enabled === true;
   } catch (err) {
     // `next build` thường chạy khi API chưa lên: bỏ /tet thay vì làm hỏng build (cùng getListOrEmptyAtBuild).
+    if (err instanceof ApiNotFoundError || (err instanceof ApiUnavailableError && process.env.NEXT_PHASE === 'phase-production-build')) return false;
+    throw err;
+  }
+}
+
+async function isHolidayLandingOpen(): Promise<boolean> {
+  try {
+    return (await fetchHolidayLanding(createServerHttp({ revalidate })))?.enabled === true;
+  } catch (err) {
     if (err instanceof ApiNotFoundError || (err instanceof ApiUnavailableError && process.env.NEXT_PHASE === 'phase-production-build')) return false;
     throw err;
   }
@@ -314,5 +323,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
   }
   if (await isTetLandingOpen()) base.push({ url: `${SITE_URL}/tet`, changeFrequency: 'daily', priority: 0.8 });
+  if (await isHolidayLandingOpen()) base.push({ url: `${SITE_URL}/mua-le`, changeFrequency: 'daily', priority: 0.8 });
   return base;
 }

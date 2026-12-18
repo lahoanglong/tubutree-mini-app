@@ -424,3 +424,27 @@ describe('sitemap trang landing Tết (/tet, cờ mặc định tắt)', () => {
     expect(out[0]!.url).toBe('https://tubutree.com/');
   });
 });
+
+describe('sitemap trang landing mùa lễ (/mua-le, cờ mặc định tắt)', () => {
+  const entries = (out: Awaited<ReturnType<typeof sitemap>>) => out.filter((e) => e.url.endsWith('/mua-le'));
+  const answer = (body: unknown) => http.get.mockImplementation(async (p: string) => (p === '/campaigns/holiday-landing' ? body : []));
+
+  it('cờ bật: nộp đúng một URL /mua-le', async () => {
+    answer({ enabled: true, countdownTo: '2026-12-25T16:59:59.000Z', coupon: null });
+    expect(entries(await sitemap())).toEqual([{ url: 'https://tubutree.com/mua-le', changeFrequency: 'daily', priority: 0.8 }]);
+  });
+
+  it('cờ tắt, thân lạ hoặc API bản cũ (404): không có URL /mua-le, sitemap vẫn dựng', async () => {
+    for (const body of [{ enabled: false, countdownTo: null, coupon: null }, { enabled: 'true' }, [], null]) {
+      answer(body);
+      expect(entries(await sitemap())).toEqual([]);
+    }
+    http.get.mockImplementation(async (p: string) => {
+      if (p === '/campaigns/holiday-landing') throw new ApiNotFoundError(p);
+      return [];
+    });
+    const out = await sitemap();
+    expect(entries(out)).toEqual([]);
+    expect(out[0]!.url).toBe('https://tubutree.com/');
+  });
+});

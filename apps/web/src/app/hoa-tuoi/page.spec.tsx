@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
+import { flowerFilterQuery } from '@tubutree/app-core/zone-filters';
 import { render as renderInto, type Rendered } from '@/test-utils/dom';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), notFound: vi.fn(() => { throw new Error('NEXT_NOT_FOUND'); }) }));
@@ -9,6 +10,7 @@ vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
 
 import FlowerZonePage, { generateMetadata } from './page';
 import { FlowerZoneView } from './flower-zone-view';
+import { FLOWER_OCCASIONS } from '@tubutree/app-core/flower-zone';
 
 const propsOf = (el: unknown) => (el as { props: { children: { props: { products: unknown[] } }[] } }).props.children[1]!.props;
 const PRODUCT = { id: 'p1', slug: 'lveb-rose', brand: 'La Vie Est Belle', name: 'Ceryneian Stem', thumbnail: 'https://cdn.lavieestbelle.vn/media/images/products/102026/a.jpg', basePrice: 6000000, salePrice: null, isFeatured: false, inStock: true };
@@ -62,7 +64,7 @@ describe('/hoa-tuoi', () => {
     serve(522);
     const el = await FlowerZonePage({});
     expect(productCalls()[0]).toEqual({ storefront: 'la-vie-est-belle', limit: 100, page: 1 });
-    expect(productCalls()).toHaveLength(6);
+    expect(productCalls().filter((c) => (c as { limit?: number }).limit === 100)).toHaveLength(6);
     expect(propsOf(el).products).toHaveLength(24);
   });
 
@@ -84,6 +86,60 @@ describe('/hoa-tuoi', () => {
     const last = await FlowerZonePage({ searchParams: Promise.resolve({ trang: '999' }) });
     expect(propsOf(last)).toMatchObject({ page: 22, pages: 22 });
     expect(propsOf(last).products).toHaveLength(522 - 21 * 24);
+  });
+});
+
+describe('/hoa-tuoi: chip dịp chỉ hiện khi có món đang bán gắn thẻ', () => {
+  const chips = (container: HTMLElement) => [...container.querySelectorAll('[aria-label="Dịp tặng"] a')].map((a) => a.textContent);
+  const withTags = (tagged: Record<string, unknown[]>) =>
+    mocks.get.mockImplementation(async (path: string, o?: { query?: { tags?: string; inStock?: string } }) => {
+      if (path === '/config/public') return { flowerZoneEnabled: true };
+      const q = o?.query?.tags?.split(',')[0];
+      const rows = q ? (tagged[q] ?? []) : [PRODUCT];
+      // Máy chủ lọc còn hàng khi trang gửi inStock=true.
+      return { data: o?.query?.inStock === 'true' ? rows.filter((p) => (p as { inStock: boolean }).inStock) : rows };
+    });
+  const mounted: { unmount: () => void }[] = [];
+  afterEach(() => mounted.splice(0).forEach((r) => r.unmount()));
+  const view = async (sp: Record<string, string> = {}) => {
+    const r = render((await FlowerZonePage({ searchParams: Promise.resolve(sp) })) as never);
+    mounted.push(r);
+    return r.container;
+  };
+
+  it('chỉ dịp có ít nhất 1 món còn bán mới có chip; Noel ẩn khi chưa gắn thẻ', async () => {
+    withTags({ 'dip-sinh-nhat': [PRODUCT], 'dip-tet': [PRODUCT] });
+    expect(chips(await view())).toEqual(['Sinh nhật', 'Tết']);
+  });
+  it('món hết hàng không đếm; gắn thẻ dip-noel cho món còn bán thì chip Noel tự hiện', async () => {
+    withTags({ 'dip-noel': [{ ...PRODUCT, inStock: false }], 'dip-tet': [PRODUCT] });
+    expect(chips(await view())).toEqual(['Tết']);
+    withTags({ 'dip-noel': [PRODUCT], 'dip-tet': [PRODUCT] });
+    expect(chips(await view())).toEqual(['Tết', 'Noel']);
+  });
+  it('không dịp nào có hàng: ẩn cả nhóm Dịp tặng, nhóm Tầm giá còn', async () => {
+    withTags({});
+    const c = await view();
+    expect(c.querySelector('[aria-label="Dịp tặng"]')).toBeNull();
+    expect(c.querySelector('[aria-label="Tầm giá"]')).not.toBeNull();
+  });
+  it('mọi dịp trong FLOWER_OCCASIONS đều được đếm theo thẻ của nó', async () => {
+    withTags({});
+    await view();
+    for (const o of FLOWER_OCCASIONS) expect(mocks.get).toHaveBeenCalledWith('/products', { query: { storefront: 'la-vie-est-belle', limit: 1, inStock: 'true', ...flowerFilterQuery({ occasion: o.key, band: null, kind: null }) } });
+  });
+  it('dịp đang chọn trên địa chỉ vẫn hiện (để bấm bỏ) dù rỗng', async () => {
+    withTags({});
+    expect(chips(await view({ dip: 'noel' }))).toEqual(['Noel']);
+  });
+  it('lỗi khi đếm một dịp: ẩn chip đó, không làm sập trang', async () => {
+    mocks.get.mockImplementation(async (path: string, o?: { query?: { tags?: string } }) => {
+      if (path === '/config/public') return { flowerZoneEnabled: true };
+      const q = o?.query?.tags?.split(',')[0];
+      if (q === 'dip-tet') throw new Error('down');
+      return { data: q === 'dip-sinh-nhat' ? [PRODUCT] : [] };
+    });
+    expect(chips(await view())).toEqual(['Sinh nhật']);
   });
 });
 
@@ -130,10 +186,10 @@ describe('/hoa-tuoi: bộ lọc + SEO', () => {
     expect(f.robots).toEqual({ index: false, follow: true });
     expect(String(f.title)).toContain('Tết');
   });
-  it('thanh lọc: 5 loại hoa + 4 dịp + 3 giá là liên kết; chip đang chọn có aria-current, bấm lại để bỏ', () => {
+  it('thanh lọc: 5 loại hoa + 5 dịp + 3 giá là liên kết; chip đang chọn có aria-current, bấm lại để bỏ', () => {
     const { container } = render(<FlowerZoneView products={[]} filter={{ occasion: 'tet', band: null, kind: null }} />);
     const links = [...container.querySelectorAll('[data-testid="flower-filters"] a')];
-    expect(links.map((a) => a.textContent)).toEqual(['Lan hồ điệp', 'Thông Noel', 'Kệ chúc mừng', 'Giỏ hoa', 'Bó hoa', 'Sinh nhật', 'Khai trương', 'Tết', 'Chia buồn', 'Dưới 500k', '500k – 1tr', 'Trên 1tr', 'Bỏ lọc']);
+    expect(links.map((a) => a.textContent)).toEqual(['Lan hồ điệp', 'Thông Noel', 'Kệ chúc mừng', 'Giỏ hoa', 'Bó hoa', 'Sinh nhật', 'Khai trương', 'Tết', 'Chia buồn', 'Noel', 'Dưới 500k', '500k – 1tr', 'Trên 1tr', 'Bỏ lọc']);
     const tet = links.find((a) => a.textContent === 'Tết')!;
     expect(tet.getAttribute('aria-current')).toBe('true');
     expect(tet.getAttribute('href')).toBe('/hoa-tuoi');
