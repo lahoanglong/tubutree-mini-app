@@ -223,8 +223,11 @@ describe('PendingPaymentExpiryCron: hạn giữ hàng ngắn của đơn Giờ v
     });
     // Đã chuyển một phần: không tự huỷ sau 15 phút, để lượt 24 giờ và người vận hành xử lý.
     expect(and).toContainEqual({ OR: [{ pancakePaidReported: null }, { pancakePaidReported: 0 }] });
-    // Khách đang trả dở qua cổng: lệnh chưa xong mở trong 20 phút gần đây thì chờ callback.
-    expect(and).toContainEqual({ paymentAttempts: { none: { resolvedAt: null, createdAt: { gt: new Date(NOW.getTime() - 20 * 60_000) } } } });
+    // Khách đang trả dở qua cổng: lệnh chưa xong mở trong 20 phút gần đây thì chờ callback; lệnh đã báo hỏng không giữ suất thêm.
+    expect(and).toContainEqual({ paymentAttempts: { none: { resolvedAt: null, failedAt: null, createdAt: { gt: new Date(NOW.getTime() - 20 * 60_000) } } } });
+    // Cổng báo thành công mà chưa ghi nhận được tiền (BANK trong Zalo Checkout chờ đối soát) hoặc đơn đang "Cần xử lý": không huỷ sau 15 phút.
+    expect(and).toContainEqual({ paymentAttempts: { none: { resolvedAt: null, failedAt: null, gatewayMethod: { not: null } } } });
+    expect(and).toContainEqual({ pancakeAttention: null });
   });
 
   it('huỷ qua đường huỷ chuẩn: onlyIfUnpaid + expectedStatus, lý do ghi rõ Giờ vàng', async () => {

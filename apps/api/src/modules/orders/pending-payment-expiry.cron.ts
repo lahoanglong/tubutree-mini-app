@@ -133,7 +133,12 @@ export class PendingPaymentExpiryCron {
               // Đã chuyển một phần: để lượt 24 giờ và người vận hành xử lý (như MSS rescue bỏ qua 'partially_paid').
               { OR: [{ pancakePaidReported: null }, { pancakePaidReported: 0 }] },
               // Khách đang trả dở qua cổng (lệnh chưa xong mở gần đây): chờ callback, lệnh mới đã bị chặn sau hạn giữ hàng.
-              { paymentAttempts: { none: { resolvedAt: null, createdAt: { gt: new Date(now.getTime() - FLASH_HOLD_GATEWAY_GRACE_MS) } } } },
+              // Lệnh đã báo hỏng (failedAt) không bao giờ có resolvedAt: không tính là đang trả, để suất trả về ngay cho khách đặt lại.
+              { paymentAttempts: { none: { resolvedAt: null, failedAt: null, createdAt: { gt: new Date(now.getTime() - FLASH_HOLD_GATEWAY_GRACE_MS) } } } },
+              // Cổng đã báo thành công mà chưa tự ghi nhận được tiền (chuyển khoản trong Zalo Checkout chờ đối soát, lệch số tiền, kết quả
+              // không đọc đủ): khách có thể đã trả thật. Không huỷ theo hạn 15 phút; để lượt 24 giờ và người đối soát quyết.
+              { paymentAttempts: { none: { resolvedAt: null, failedAt: null, gatewayMethod: { not: null } } } },
+              { pancakeAttention: null },
             ],
           },
           select: { id: true, code: true, type: true, paymentMethod: true, _count: { select: { paymentAttempts: true } } },

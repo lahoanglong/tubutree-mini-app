@@ -57,7 +57,8 @@ export const FLASH_HOLD_GATEWAY_GRACE_MS = 20 * 60_000;
  * chừng này. Khách vẫn thấy hạn giữ hàng gốc (sớm hơn), nên khoảng ân hạn chỉ làm khách an toàn hơn.
  */
 export const FLASH_HOLD_BANK_TRANSFER_GRACE_MS = 30 * 60_000;
-export const FLASH_HOLD_OVER_MESSAGE = 'Đơn Giờ vàng đã quá hạn giữ hàng, không mở thanh toán mới được nữa. Bạn đặt lại giúp Tubu nhé.';
+// Không ghi "Giờ vàng": đơn anh em tách cùng lượt đặt (không có món Giờ vàng) cũng mang hạn giữ hàng này.
+export const FLASH_HOLD_OVER_MESSAGE = 'Đơn đã quá hạn giữ hàng, không mở thanh toán mới được nữa. Đơn sẽ tự huỷ trong ít phút, sau đó bạn đặt lại nhé.';
 
 /** Đơn đã quá hạn giữ hàng Giờ vàng: không mở lệnh thanh toán mới (khách mở lệnh liên tục sẽ giữ suất mãi). */
 export function isFlashHoldOver(order: { paymentHoldUntil?: Date | null }, now: Date = new Date()): boolean {
