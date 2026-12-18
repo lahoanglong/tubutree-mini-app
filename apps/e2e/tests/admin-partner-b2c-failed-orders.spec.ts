@@ -50,8 +50,8 @@ const HEALTH = {
 };
 
 const ORDERS = [
-  { externalRef: 'TB1234567', kind: 'tao', reason: '409_past_cutoff', attempts: 1, failedAt: '2026-12-17T14:00:00.000Z' },
-  { externalRef: 'TB2345678', kind: 'huy', reason: '409_too_late', attempts: 1, failedAt: '2026-12-17T14:30:00.000Z' },
+  { externalRef: 'TB1234567', kind: 'tao', reason: '409_item_unavailable', attempts: 1, failedAt: '2026-12-17T14:00:00.000Z' },
+  { externalRef: 'TB2345678', kind: 'huy', reason: 'cancel_manual', attempts: 1, failedAt: '2026-12-17T14:30:00.000Z' },
   { externalRef: 'TB3456789', kind: 'chua_ro', reason: 'chua_ro', attempts: 2, failedAt: '2026-12-17T15:00:00.000Z' },
 ];
 
@@ -85,8 +85,8 @@ for (const size of [{ w: 375, h: 800 }, { w: 1280, h: 900 }]) {
     const card = page.locator('section[aria-label="Đơn ERP bị từ chối"]');
     await expect(card).toBeVisible();
     await expect(card).toContainText('TB1234567');
-    await expect(card).toContainText('Quá giờ chốt đơn của ERP');
-    await expect(card).toContainText('ERP đã soạn xong hoặc đang giao, không huỷ được');
+    await expect(card).toContainText('Có món không còn trong bảng giá ERP');
+    await expect(card).toContainText('Khách đã huỷ: từ chối nháp đơn này trên ERP rồi bấm Đã kiểm tay');
     await expect(card).toContainText('ERP chưa xác nhận đã nhận đơn hay chưa');
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

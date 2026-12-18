@@ -1,7 +1,16 @@
 import { CHODELI_SKU_PREFIX, isChodeliSku } from '@tubutree/shared-types';
 
-/** Hợp đồng /Users/longla/coding/waves/queue/hop-dong-tich-hop-17-12.md mục A: phía ERP gọi là "Đối tác B2C", không giá trị nào mang tên thương hiệu bên này. */
-export const PARTNER_B2C_ORDER_SCHEMA = 'partner_b2c.order.v1';
+/**
+ * Thân lệnh tạo đơn gửi route có sẵn của ERP `POST /api/partner/orders/inbound` (hợp đồng /Users/longla/coding/waves/queue/hop-dong-tich-hop-17-12.md mục A, v2.0).
+ * Khuôn là `PartnerInboundOrderSchema` của ERP: ERP KHÔNG nhận giá, tên hay đơn vị từ bên gửi mà đọc lại từ bảng giá trong ngày, nên chỉ gửi mã món và số lượng.
+ * Không giá trị nào mang tên thương hiệu bên này.
+ */
+export const PARTNER_INBOUND_PATH = '/api/partner/orders/inbound';
+/** Chi nhánh ERP nhận đơn Thực phẩm giao TP.HCM. */
+export const PARTNER_INBOUND_BRANCH = 'HCM';
+/** Khách bên gửi chỉ chọn ngày giao, không chọn khung giờ; ERP bắt buộc có khung nên gửi một khung cố định trong danh sách ERP nhận, KAM chỉnh khi duyệt nháp. */
+export const PARTNER_INBOUND_DEFAULT_SLOT = '09:00-11:00';
+const NOTE_MAX = 500;
 
 export interface PartnerOrderSource {
   code: string;
@@ -18,79 +27,108 @@ export interface PartnerOrderSource {
   shippingAddress: unknown;
   guestPhone: string | null;
   user: { fullName: string | null; phone: string | null } | null;
-  /** `isBuyForMe`: cờ Mua hộ đã đồng bộ từ catalog ERP; chưa đồng bộ (thiếu/null) thì gửi `fresh`, không đoán từ mã. */
-  items: { sku: string; productName: string; variationName: string; unitPrice: number; quantity: number; total: number; isBuyForMe?: boolean | null }[];
+  items: {
+    sku: string;
+    productName: string;
+    variationName: string;
+    unitPrice: number;
+    quantity: number;
+    total: number;
+  }[];
 }
 
-export interface PartnerB2cOrderBody {
-  schema: typeof PARTNER_B2C_ORDER_SCHEMA;
-  order: {
-    external_ref: string;
-    created_at: string;
-    /** Đơn có cả hàng khác Chợ Deli: `lines` và `amounts` chỉ tính phần của gian này (không có phí ship, không giảm giá); ERP không thu phần còn lại. */
-    partial: boolean;
-    payment: { method: string; status: string };
-    amounts: { subtotal: number; discount: number; shipping_fee: number; total: number };
-    delivery: { date: string | null; cutoff: string | null; after_cutoff: boolean | null; note: string | null };
-    recipient: { name: string | null; phone: string | null; address: string | null };
-    lines: { item_id: string; name: string; variation: string; quantity: number; unit_price: number; line_total: number; kind: 'mua_ho' | 'fresh' }[];
-  };
+export interface PartnerInboundOrderBody {
+  externalOrderId: string;
+  branch: string;
+  /** YYYY-MM-DD do máy chủ bên gửi tính lúc đặt; thiếu thì gửi chuỗi rỗng để ERP trả 400 VALIDATION (Admin thấy ngay), không đoán ngày. */
+  deliveryDate: string;
+  deliverySlot: string;
+  recipient: { name: string; phone: string; address: string };
+  /** Cách thu tiền và ghi chú giao hàng của khách: ERP không nhận số tiền nên tài xế và KAM đọc ở đây. */
+  note: string;
+  items: { productId: string; qty: number }[];
 }
 
 function str(v: unknown, max: number): string | null {
   if (typeof v !== 'string') return null;
   const t = v.trim();
-  return t ? t.slice(0, max) : null;
+  return t ? t.slice(0, max).trim() : null;
 }
 
 function addressText(addr: Record<string, unknown>): string | null {
-  const parts = [addr.street ?? addr.address, addr.ward, addr.district, addr.province ?? addr.city].map((p) => str(p, 120)).filter((p): p is string => p !== null);
-  return parts.length > 0 ? parts.join(', ') : null;
+  const parts = [addr.street ?? addr.address, addr.ward, addr.district, addr.province ?? addr.city]
+    .map((p) => str(p, 120))
+    .filter((p): p is string => p !== null);
+  return parts.length > 0 ? parts.join(', ').slice(0, 300) : null;
 }
 
-/** Trạng thái thanh toán của Tubu (UNPAID|PAID|REFUNDED|FAILED) → giá trị hợp đồng (PENDING|PAID|REFUNDED|FAILED). */
-export const partnerPaymentStatus = (s: string): string => (s === 'UNPAID' ? 'PENDING' : s);
+/** 205000 → "205.000đ"; không phụ thuộc ICU của máy chạy để thân lệnh (và dấu vân tay ERP lưu) giữ nguyên qua các lần thử. */
+export const formatVnd = (n: number): string =>
+  `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}đ`;
+
+/** Câu thu tiền cho tài xế/KAM: đơn đã trả trước thì không thu; COD thì thu đúng số khách phải trả cho phần hàng gửi đi. */
+export function paymentNote(
+  order: Pick<PartnerOrderSource, 'paymentMethod' | 'paymentStatus'>,
+  amount: number,
+): string {
+  if (order.paymentStatus === 'PAID')
+    return `Đã thanh toán trước ${formatVnd(amount)}, không thu tiền`;
+  if (order.paymentMethod === 'COD') return `Thu COD ${formatVnd(amount)}`;
+  return `Chưa thanh toán (${order.paymentMethod}) ${formatVnd(amount)}`;
+}
 
 /** Mã đơn cũ có chữ thương hiệu (TUBU…) không được gửi: giá trị gửi sang ERP không được mang tên bên này. */
 export const isPushableOrderCode = (code: string): boolean => !/tubu/i.test(code);
 
-/** null khi không có gì để gửi (không có dòng Chợ Deli, hoặc mã đơn không gửi được). Thuần, không đọc đồng hồ hay DB. */
-export function buildPartnerB2cOrderBody(order: PartnerOrderSource): PartnerB2cOrderBody | null {
+/** null khi không có gì để gửi (không có dòng Chợ Deli, hoặc mã đơn không gửi được). Thuần, không đọc đồng hồ hay DB, nên gửi lại luôn ra đúng từng byte. */
+export function buildPartnerInboundOrderBody(
+  order: PartnerOrderSource,
+): PartnerInboundOrderBody | null {
   if (!isPushableOrderCode(order.code)) return null;
   const lines = order.items.filter((i) => isChodeliSku(i.sku));
   if (lines.length === 0) return null;
+  // Đơn cũ lẫn hàng khác: chỉ gửi dòng Chợ Deli và chỉ thu phần tiền của các dòng đó (không phí ship), nhưng không bao giờ quá tổng khách phải trả:
+  // giảm giá cấp đơn (mã, điểm) có thể làm tổng đơn nhỏ hơn tổng các dòng này.
   const partial = lines.length !== order.items.length;
-  const linesTotal = lines.reduce((n, i) => n + i.total, 0);
-  const addr = order.shippingAddress && typeof order.shippingAddress === 'object' && !Array.isArray(order.shippingAddress) ? (order.shippingAddress as Record<string, unknown>) : {};
-  const food = addr.food && typeof addr.food === 'object' && !Array.isArray(addr.food) ? (addr.food as Record<string, unknown>) : {};
+  const amount = partial
+    ? Math.min(
+        lines.reduce((n, i) => n + i.total, 0),
+        order.total,
+      )
+    : order.total;
+  const addr =
+    order.shippingAddress &&
+    typeof order.shippingAddress === 'object' &&
+    !Array.isArray(order.shippingAddress)
+      ? (order.shippingAddress as Record<string, unknown>)
+      : {};
+  const food =
+    addr.food && typeof addr.food === 'object' && !Array.isArray(addr.food)
+      ? (addr.food as Record<string, unknown>)
+      : {};
+  const date = str(food.date, 10);
+  const note = [
+    paymentNote(order, amount),
+    partial ? 'Đơn tách: chỉ gồm hàng Chợ Deli' : null,
+    str(order.note, NOTE_MAX) ?? str(addr.note, NOTE_MAX),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+    .slice(0, NOTE_MAX);
   return {
-    schema: PARTNER_B2C_ORDER_SCHEMA,
-    order: {
-      external_ref: order.code,
-      created_at: order.createdAt.toISOString(),
-      partial,
-      payment: { method: order.paymentMethod, status: partnerPaymentStatus(order.paymentStatus) },
-      amounts: partial ? { subtotal: linesTotal, discount: 0, shipping_fee: 0, total: linesTotal } : { subtotal: order.subtotal, discount: order.discount, shipping_fee: order.shippingFee, total: order.total },
-      delivery: {
-        date: str(food.date, 10),
-        cutoff: str(food.cutoff, 5),
-        after_cutoff: typeof food.afterCutoff === 'boolean' ? food.afterCutoff : null,
-        note: str(order.note, 500) ?? str(addr.note, 500),
-      },
-      recipient: {
-        name: str(addr.recipient, 100) ?? order.user?.fullName ?? null,
-        phone: str(addr.phone, 32) ?? order.guestPhone ?? order.user?.phone ?? null,
-        address: addressText(addr),
-      },
-      lines: lines.map((i) => ({
-        item_id: i.sku.slice(CHODELI_SKU_PREFIX.length),
-        name: i.productName,
-        variation: i.variationName,
-        quantity: i.quantity,
-        unit_price: i.unitPrice,
-        line_total: i.total,
-        kind: i.isBuyForMe === true ? 'mua_ho' : 'fresh',
-      })),
+    externalOrderId: order.code,
+    branch: PARTNER_INBOUND_BRANCH,
+    deliveryDate: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '',
+    deliverySlot: PARTNER_INBOUND_DEFAULT_SLOT,
+    recipient: {
+      name: str(addr.recipient, 80) ?? str(order.user?.fullName, 80) ?? '',
+      phone: str(addr.phone, 20) ?? str(order.guestPhone, 20) ?? str(order.user?.phone, 20) ?? '',
+      address: addressText(addr) ?? '',
     },
+    note,
+    items: lines.map((i) => ({
+      productId: i.sku.slice(CHODELI_SKU_PREFIX.length),
+      qty: i.quantity,
+    })),
   };
 }

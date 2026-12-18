@@ -1,66 +1,360 @@
-import { buildPartnerB2cOrderBody, isPushableOrderCode, PARTNER_B2C_ORDER_SCHEMA, type PartnerOrderSource } from './chodeli-partner-order.body';
+import {
+  buildPartnerInboundOrderBody,
+  formatVnd,
+  isPushableOrderCode,
+  paymentNote,
+  PARTNER_INBOUND_BRANCH,
+  PARTNER_INBOUND_DEFAULT_SLOT,
+  PARTNER_INBOUND_PATH,
+  type PartnerOrderSource,
+} from './chodeli-partner-order.body';
 
-const line = (sku: string, over: object = {}) => ({ sku, productName: `Món ${sku}`, variationName: '1kg', unitPrice: 50000, quantity: 2, total: 100000, ...over });
-const order = (items: PartnerOrderSource['items'], over: Partial<PartnerOrderSource> = {}): PartnerOrderSource => ({
+const line = (sku: string, over: object = {}) => ({
+  sku,
+  productName: `Món ${sku}`,
+  variationName: '1kg',
+  unitPrice: 50000,
+  quantity: 2,
+  total: 100000,
+  ...over,
+});
+const FOOD = { food: { date: '2026-12-18', cutoff: '21:00', afterCutoff: false } };
+const ADDRESS = {
+  recipient: 'Lan',
+  phone: '0901234567',
+  street: '1 Lê Lợi',
+  ward: 'Bến Nghé',
+  district: 'Quận 1',
+  province: 'TP.HCM',
+  ...FOOD,
+};
+const order = (
+  items: PartnerOrderSource['items'],
+  over: Partial<PartnerOrderSource> = {},
+): PartnerOrderSource => ({
   code: 'TB9',
   note: 'Gọi trước khi giao',
   paymentMethod: 'COD',
   paymentStatus: 'PENDING',
-  subtotal: 100000,
+  subtotal: 190000,
   discount: 0,
   shippingFee: 15000,
-  total: 115000,
+  total: 205000,
   createdAt: new Date('2026-12-17T01:00:00Z'),
-  shippingAddress: { recipient: 'Lan', phone: '0901234567', street: '1 Lê Lợi', ward: 'Bến Nghé', district: 'Quận 1', province: 'TP.HCM' },
+  shippingAddress: ADDRESS,
   guestPhone: null,
   user: { fullName: 'Tài khoản', phone: '0900000000' },
   items,
   ...over,
 });
+const FOOD_LINES = [
+  line('CDL-cm5rau01a1b2c3d4e5f6g7h8', { quantity: 2, total: 100000 }),
+  line('CDL-cm5gao02a1b2c3d4e5f6g7h8', { quantity: 3, unitPrice: 30000, total: 90000 }),
+];
 
-describe('buildPartnerB2cOrderBody', () => {
-  const FOOD = { food: { date: '2026-12-18', cutoff: '21:00', afterCutoff: false } };
-
-  it('đơn toàn hàng Chợ Deli: item_id = Product.id (bỏ CDL-), kind theo cờ isBuyForMe, ngày giao từ máy chủ', () => {
-    const src = order([line('CDL-cm5rau01a1b2c3d4e5f6g7h8'), line('CDL-cm5gao02a1b2c3d4e5f6g7h8', { isBuyForMe: true })]);
-    src.shippingAddress = { ...(src.shippingAddress as object), ...FOOD };
-    const body = buildPartnerB2cOrderBody(src)!;
-    expect(body.schema).toBe(PARTNER_B2C_ORDER_SCHEMA);
-    expect(body.order).toMatchObject({ external_ref: 'TB9', partial: false, created_at: '2026-12-17T01:00:00.000Z', payment: { method: 'COD', status: 'PENDING' }, amounts: { total: 115000, shipping_fee: 15000 } });
-    expect(body.order.delivery).toEqual({ date: '2026-12-18', cutoff: '21:00', after_cutoff: false, note: 'Gọi trước khi giao' });
-    expect(body.order.recipient).toEqual({ name: 'Lan', phone: '0901234567', address: '1 Lê Lợi, Bến Nghé, Quận 1, TP.HCM' });
-    expect(body.order.lines.map((l) => [l.item_id, l.kind, l.line_total])).toEqual([['cm5rau01a1b2c3d4e5f6g7h8', 'fresh', 100000], ['cm5gao02a1b2c3d4e5f6g7h8', 'mua_ho', 100000]]);
+describe('buildPartnerInboundOrderBody', () => {
+  it('hằng số khớp route có sẵn của ERP', () => {
+    expect(PARTNER_INBOUND_PATH).toBe('/api/partner/orders/inbound');
+    expect(PARTNER_INBOUND_BRANCH).toBe('HCM');
+    expect(PARTNER_INBOUND_DEFAULT_SLOT).toBe('09:00-11:00');
   });
 
-  it('kind không đoán từ mã: tiền tố MH không đủ; cờ chưa đồng bộ (thiếu/null/false) thì fresh', () => {
-    const kinds = buildPartnerB2cOrderBody(order([line('CDL-MH02'), line('CDL-A', { isBuyForMe: null }), line('CDL-B', { isBuyForMe: false }), line('CDL-C', { isBuyForMe: true })]))!.order.lines.map((l) => l.kind);
-    expect(kinds).toEqual(['fresh', 'fresh', 'fresh', 'mua_ho']);
+  it('đơn toàn hàng Chợ Deli, COD: đúng từng trường (productId = SKU bỏ CDL-, chi nhánh HCM, khung cố định, ngày giao từ máy chủ)', () => {
+    expect(buildPartnerInboundOrderBody(order(FOOD_LINES))).toEqual({
+      externalOrderId: 'TB9',
+      branch: 'HCM',
+      deliveryDate: '2026-12-18',
+      deliverySlot: '09:00-11:00',
+      recipient: {
+        name: 'Lan',
+        phone: '0901234567',
+        address: '1 Lê Lợi, Bến Nghé, Quận 1, TP.HCM',
+      },
+      note: 'Thu COD 205.000đ · Gọi trước khi giao',
+      items: [
+        { productId: 'cm5rau01a1b2c3d4e5f6g7h8', qty: 2 },
+        { productId: 'cm5gao02a1b2c3d4e5f6g7h8', qty: 3 },
+      ],
+    });
   });
 
-  it('không rò nhãn thương hiệu bên gửi và không gửi dữ liệu thừa', () => {
-    const json = JSON.stringify(buildPartnerB2cOrderBody(order([line('CDL-RAU01')])));
-    expect(json).not.toMatch(/tubu/i);
-    expect(json).not.toMatch(/email|user_?id|zalo|points/i);
+  it('không gửi giá, tên món, đơn vị hay dữ liệu thừa: ERP tự đọc bảng giá trong ngày', () => {
+    const body = buildPartnerInboundOrderBody(order(FOOD_LINES))!;
+    expect(Object.keys(body).sort()).toEqual([
+      'branch',
+      'deliveryDate',
+      'deliverySlot',
+      'externalOrderId',
+      'items',
+      'note',
+      'recipient',
+    ]);
+    expect(body.items.every((i) => Object.keys(i).sort().join() === 'productId,qty')).toBe(true);
+    expect(JSON.stringify(body)).not.toMatch(
+      /price|unit|total|subtotal|discount|shipping|email|user_?id|zalo|points|Món/i,
+    );
   });
 
-  it('đơn lẫn hàng khác: chỉ gửi dòng Chợ Deli, partial=true', () => {
-    const body = buildPartnerB2cOrderBody(order([line('CDL-RAU01'), line('TUBU-001')]))!;
-    expect(body.order.partial).toBe(true);
-    expect(body.order.lines.map((l) => l.item_id)).toEqual(['RAU01']);
+  describe('ghi chú thu tiền', () => {
+    it('đã thanh toán trước thì ghi không thu tiền, kèm ghi chú của khách', () => {
+      const body = buildPartnerInboundOrderBody(
+        order(FOOD_LINES, { paymentMethod: 'VIETQR', paymentStatus: 'PAID' }),
+      )!;
+      expect(body.note).toBe('Đã thanh toán trước 205.000đ, không thu tiền · Gọi trước khi giao');
+    });
+
+    it('COD đã PAID (thu hộ xong) vẫn là đã thanh toán, không còn thu', () => {
+      expect(
+        buildPartnerInboundOrderBody(order(FOOD_LINES, { paymentStatus: 'PAID' }))!.note,
+      ).toMatch(/^Đã thanh toán trước 205\.000đ, không thu tiền/);
+    });
+
+    it('chưa trả và không phải COD thì ghi rõ phương thức, không viết là thu COD', () => {
+      const body = buildPartnerInboundOrderBody(
+        order(FOOD_LINES, { paymentMethod: 'VIETQR', note: null }),
+      )!;
+      expect(body.note).toBe('Chưa thanh toán (VIETQR) 205.000đ');
+    });
+
+    it('paymentNote và formatVnd: dấu chấm hàng nghìn không phụ thuộc ICU, làm tròn về đồng', () => {
+      expect([0, 999, 1000, 12345, 205000, 1234567, 1500.4, 1500.5].map(formatVnd)).toEqual([
+        '0đ',
+        '999đ',
+        '1.000đ',
+        '12.345đ',
+        '205.000đ',
+        '1.234.567đ',
+        '1.500đ',
+        '1.501đ',
+      ]);
+      expect(paymentNote({ paymentMethod: 'COD', paymentStatus: 'PENDING' }, 50000)).toBe(
+        'Thu COD 50.000đ',
+      );
+      expect(paymentNote({ paymentMethod: 'WALLET', paymentStatus: 'PAID' }, 50000)).toBe(
+        'Đã thanh toán trước 50.000đ, không thu tiền',
+      );
+      expect(paymentNote({ paymentMethod: 'BANK', paymentStatus: 'PENDING' }, 50000)).toBe(
+        'Chưa thanh toán (BANK) 50.000đ',
+      );
+    });
+
+    it('ghi chú của khách: ưu tiên order.note, thiếu hoặc toàn khoảng trắng thì lùi về ghi chú trong địa chỉ, không có thì chỉ còn câu thu tiền', () => {
+      const withAddrNote = { ...ADDRESS, note: 'Để trước cổng' };
+      expect(
+        buildPartnerInboundOrderBody(
+          order(FOOD_LINES, { note: 'Gọi trước', shippingAddress: withAddrNote }),
+        )!.note,
+      ).toBe('Thu COD 205.000đ · Gọi trước');
+      expect(
+        buildPartnerInboundOrderBody(
+          order(FOOD_LINES, { note: '   ', shippingAddress: withAddrNote }),
+        )!.note,
+      ).toBe('Thu COD 205.000đ · Để trước cổng');
+      expect(
+        buildPartnerInboundOrderBody(
+          order(FOOD_LINES, { note: null, shippingAddress: withAddrNote }),
+        )!.note,
+      ).toBe('Thu COD 205.000đ · Để trước cổng');
+      expect(buildPartnerInboundOrderBody(order(FOOD_LINES, { note: null }))!.note).toBe(
+        'Thu COD 205.000đ',
+      );
+    });
   });
 
-  it('không có dòng Chợ Deli (hoặc SKU rỗng/thiếu hậu tố) thì null', () => {
-    expect(buildPartnerB2cOrderBody(order([line('TUBU-001'), line(''), line('CDL-')]))).toBeNull();
+  describe('đơn lẫn hàng khác', () => {
+    const mixed = () =>
+      order(
+        [
+          line('CDL-RAU01', { quantity: 2, total: 100000 }),
+          line('TUBU-001', { total: 777000 }),
+          line('CDL-GAO02', { quantity: 1, total: 55000 }),
+        ],
+        { total: 960000, shippingFee: 15000, discount: 20000 },
+      );
+
+    it('chỉ gửi dòng Chợ Deli, giữ thứ tự', () => {
+      expect(buildPartnerInboundOrderBody(mixed())!.items).toEqual([
+        { productId: 'RAU01', qty: 2 },
+        { productId: 'GAO02', qty: 1 },
+      ]);
+    });
+
+    it('số tiền thu = tổng các dòng Chợ Deli (không ship, không giảm giá, không hàng khác) và ghi rõ là đơn tách', () => {
+      expect(buildPartnerInboundOrderBody(mixed())!.note).toBe(
+        'Thu COD 155.000đ · Đơn tách: chỉ gồm hàng Chợ Deli · Gọi trước khi giao',
+      );
+    });
+
+    it('đơn tách đã thanh toán trước: số tiền ghi cũng chỉ là phần hàng Chợ Deli', () => {
+      const body = buildPartnerInboundOrderBody({ ...mixed(), paymentStatus: 'PAID' })!;
+      expect(body.note).toBe(
+        'Đã thanh toán trước 155.000đ, không thu tiền · Đơn tách: chỉ gồm hàng Chợ Deli · Gọi trước khi giao',
+      );
+    });
+
+    it('giảm giá cấp đơn làm tổng đơn nhỏ hơn phần hàng Chợ Deli: không bao giờ bảo tài xế thu quá số khách phải trả', () => {
+      const body = buildPartnerInboundOrderBody({ ...mixed(), total: 120000 })!;
+      expect(body.note.startsWith('Thu COD 120.000đ · Đơn tách')).toBe(true);
+    });
+
+    it('đơn toàn hàng Chợ Deli thì không ghi "Đơn tách" và dùng đúng tổng đơn (có phí ship)', () => {
+      const body = buildPartnerInboundOrderBody(order(FOOD_LINES))!;
+      expect(body.note).not.toContain('Đơn tách');
+      expect(body.note).toContain('205.000đ');
+    });
   });
 
-  it('mã đơn cũ có chữ TUBU không được gửi', () => {
-    expect(buildPartnerB2cOrderBody(order([line('CDL-A1')], { code: 'TUBU1234567' }))).toBeNull();
-    expect(isPushableOrderCode('TB1234567')).toBe(true);
+  describe('ngày giao', () => {
+    const dateOf = (shippingAddress: unknown) =>
+      buildPartnerInboundOrderBody(order(FOOD_LINES, { shippingAddress }))!.deliveryDate;
+
+    it('lấy từ shippingAddress.food.date, bỏ khoảng trắng hai đầu', () => {
+      expect(dateOf({ food: { date: '2027-01-05' } })).toBe('2027-01-05');
+      expect(dateOf({ food: { date: ' 2026-12-18 ' } })).toBe('2026-12-18');
+    });
+
+    it.each([
+      ['thiếu khối food', { recipient: 'Lan' }],
+      ['food rỗng', { food: {} }],
+      ['food là mảng', { food: ['2026-12-18'] }],
+      ['food null', { food: null }],
+      ['ngày không phải chuỗi', { food: { date: 20261218 } }],
+      ['sai khuôn d/m/Y', { food: { date: '18/12/2026' } }],
+      ['tháng một chữ số', { food: { date: '2026-1-8' } }],
+      ['chuỗi rỗng', { food: { date: '' } }],
+      ['chữ bất kỳ', { food: { date: 'ngày mai' } }],
+      ['shippingAddress null', null],
+      ['shippingAddress là chuỗi', 'Quận 1'],
+      ['shippingAddress là mảng', [{ food: { date: '2026-12-18' } }]],
+    ])(
+      '%s thì deliveryDate là chuỗi rỗng (ERP trả 400 VALIDATION, không đoán ngày)',
+      (_label, address) => {
+        expect(dateOf(address)).toBe('');
+      },
+    );
   });
 
-  it('người nhận lùi về tên/SĐT khách khi địa chỉ thiếu, ngày giao null khi không có', () => {
-    const body = buildPartnerB2cOrderBody(order([line('CDL-A1')], { shippingAddress: null, guestPhone: '0911111111' }))!;
-    expect(body.order.recipient).toEqual({ name: 'Tài khoản', phone: '0911111111', address: null });
-    expect(body.order.delivery.date).toBeNull();
+  describe('người nhận', () => {
+    it('lùi về tên tài khoản và SĐT khách vãng lai khi địa chỉ thiếu; địa chỉ rỗng', () => {
+      const body = buildPartnerInboundOrderBody(
+        order(FOOD_LINES, { shippingAddress: null, guestPhone: '0911111111' }),
+      )!;
+      expect(body.recipient).toEqual({ name: 'Tài khoản', phone: '0911111111', address: '' });
+    });
+
+    it('thứ tự SĐT: trong địa chỉ, rồi guestPhone, rồi SĐT tài khoản', () => {
+      const addr = (phone?: string) => ({ recipient: 'Lan', ...(phone ? { phone } : {}) });
+      expect(
+        buildPartnerInboundOrderBody(
+          order(FOOD_LINES, { shippingAddress: addr('0901'), guestPhone: '0902' }),
+        )!.recipient.phone,
+      ).toBe('0901');
+      expect(
+        buildPartnerInboundOrderBody(
+          order(FOOD_LINES, { shippingAddress: addr(), guestPhone: '0902' }),
+        )!.recipient.phone,
+      ).toBe('0902');
+      expect(
+        buildPartnerInboundOrderBody(
+          order(FOOD_LINES, { shippingAddress: addr(), guestPhone: null }),
+        )!.recipient.phone,
+      ).toBe('0900000000');
+    });
+
+    it('không có tên, SĐT nào ở đâu cả thì chuỗi rỗng, không ném lỗi', () => {
+      const body = buildPartnerInboundOrderBody(
+        order(FOOD_LINES, { shippingAddress: undefined, guestPhone: null, user: null }),
+      )!;
+      expect(body.recipient).toEqual({ name: '', phone: '', address: '' });
+    });
+
+    it('địa chỉ nhận cả khoá thay thế (address, city) và bỏ phần trống', () => {
+      const body = buildPartnerInboundOrderBody(
+        order(FOOD_LINES, {
+          shippingAddress: {
+            recipient: 'Lan',
+            address: '2 Nguyễn Huệ',
+            ward: '  ',
+            district: 'Quận 1',
+            city: 'TP.HCM',
+          },
+        }),
+      )!;
+      expect(body.recipient.address).toBe('2 Nguyễn Huệ, Quận 1, TP.HCM');
+    });
+
+    it('cắt theo giới hạn của ERP: tên 80, SĐT 20, địa chỉ 300, ghi chú 500', () => {
+      const long = (c: string, n: number) => c.repeat(n);
+      const body = buildPartnerInboundOrderBody(
+        order(FOOD_LINES, {
+          note: long('n', 600),
+          shippingAddress: {
+            recipient: long('N', 200),
+            phone: long('0', 50),
+            street: long('s', 150),
+            ward: long('w', 150),
+            district: long('d', 150),
+            province: long('p', 150),
+            ...FOOD,
+          },
+        }),
+      )!;
+      expect(body.recipient.name).toHaveLength(80);
+      expect(body.recipient.phone).toHaveLength(20);
+      expect(body.recipient.address).toHaveLength(300);
+      expect(body.note).toHaveLength(500);
+      expect(body.note.startsWith('Thu COD 205.000đ · n')).toBe(true);
+    });
+  });
+
+  describe('không gửi được', () => {
+    it('không có dòng Chợ Deli (hoặc SKU rỗng/thiếu hậu tố) thì null', () => {
+      expect(
+        buildPartnerInboundOrderBody(order([line('TUBU-001'), line(''), line('CDL-')])),
+      ).toBeNull();
+      expect(buildPartnerInboundOrderBody(order([]))).toBeNull();
+    });
+
+    it.each(['TUBU1234567', 'tubu-1', 'TB1TUBU', 'xTubuY'])(
+      'mã đơn %s có chữ thương hiệu thì null, kể cả khi có dòng Chợ Deli',
+      (code) => {
+        expect(buildPartnerInboundOrderBody(order(FOOD_LINES, { code }))).toBeNull();
+        expect(isPushableOrderCode(code)).toBe(false);
+      },
+    );
+
+    it('mã đơn thường gửi được', () => {
+      expect(isPushableOrderCode('TB1234567')).toBe(true);
+      expect(
+        buildPartnerInboundOrderBody(order(FOOD_LINES, { code: 'TB1234567' }))!.externalOrderId,
+      ).toBe('TB1234567');
+    });
+  });
+
+  it('không giá trị nào mang chữ thương hiệu bên gửi, dù tên món, tên biến thể hay ghi chú nhắc tới', () => {
+    const src = order(
+      [
+        line('CDL-RAU01', { productName: 'Tubu Rau', variationName: 'Tubu 1kg' }),
+        line('CDL-GAO02'),
+      ],
+      { user: { fullName: 'Khách', phone: '0900000000' } },
+    );
+    expect(JSON.stringify(buildPartnerInboundOrderBody(src))).not.toMatch(/tubu/i);
+  });
+
+  it('thuần: cùng đầu vào ra đúng từng byte dù đồng hồ đổi, và không sửa đơn gốc', () => {
+    jest.useFakeTimers();
+    try {
+      const src = order(FOOD_LINES);
+      const before = JSON.stringify(src);
+      jest.setSystemTime(new Date('2026-12-17T02:00:00Z'));
+      const a = JSON.stringify(buildPartnerInboundOrderBody(src));
+      jest.setSystemTime(new Date('2026-12-17T09:30:45Z'));
+      const b = JSON.stringify(buildPartnerInboundOrderBody(order(FOOD_LINES)));
+      expect(a).toBe(b);
+      expect(JSON.stringify(src)).toBe(before);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

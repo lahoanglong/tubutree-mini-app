@@ -1461,7 +1461,7 @@ model PartnerOrderPush {
   /// Ý định huỷ, ghi bền khi đơn bị huỷ sau khi đã thử gửi. Giữ tới khi ERP xác nhận.
   cancelRequestedAt DateTime?
   cancelConfirmedAt DateTime?
-  /// cancelled | already_cancelled | unknown_ref (ERP không có đơn: coi là xong)
+  /// manual (ERP không có lệnh huỷ qua API: Admin đã được báo từ chối nháp trên ERP) | rejected
   cancelResult      String?   @db.VarChar(20)
   /// Admin bấm "đã kiểm tay": bộ quét không nhặt lại hay báo đơn này nữa.
   ackedAt           DateTime?
