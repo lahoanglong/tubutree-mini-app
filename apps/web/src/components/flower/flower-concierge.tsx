@@ -64,9 +64,8 @@ export function FlowerConcierge() {
     }
   }
 
-  function useCard() {
-    if (!card) return;
-    window.dispatchEvent(new CustomEvent(FLOWER_CARD_EVENT, { detail: card.text }));
+  function useCard(text: string) {
+    window.dispatchEvent(new CustomEvent(FLOWER_CARD_EVENT, { detail: text }));
     setUsed(true);
   }
 
@@ -143,9 +142,15 @@ export function FlowerConcierge() {
       </button>
       {card && (
         <div data-testid="flower-concierge-card">
-          <blockquote>{card.text}</blockquote>
           {card.source === 'template' && <p role="note">{fillWebCopy('concierge.cardTemplate')}</p>}
-          <button type="button" className="fz-chip" onClick={useCard}>{fillWebCopy('concierge.cardUse')}</button>
+          <ul>
+            {card.cards.map((text) => (
+              <li key={text}>
+                <blockquote>{text}</blockquote>
+                <button type="button" className="fz-chip" onClick={() => useCard(text)}>{fillWebCopy('concierge.cardUse')}</button>
+              </li>
+            ))}
+          </ul>
           {used && <p role="status">{fillWebCopy('concierge.cardUsed')}</p>}
         </div>
       )}

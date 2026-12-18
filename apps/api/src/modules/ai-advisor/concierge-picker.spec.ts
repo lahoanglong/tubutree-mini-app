@@ -3,6 +3,8 @@ import {
   buildMealKits,
   cleanCard,
   fallbackCard,
+  fallbackCards,
+  parseCards,
   flowerOccasionDbTags,
   mealRole,
   pickFlowers,
@@ -107,6 +109,11 @@ describe('thiệp', () => {
   it('câu mẫu gắn tên người nhận, bỏ khoảng thừa khi không có tên', () => {
     expect(fallbackCard('sinh-nhat', ' Mai ')).toContain('sinh nhật Mai!');
     expect(fallbackCard('sinh-nhat', undefined)).toContain('sinh nhật!');
+  });
+
+  it('fallbackCards trả đúng 3 câu khác nhau cho mọi dịp; parseCards tách dòng, bỏ số thứ tự và trùng', () => {
+    for (const o of ['sinh-nhat', 'khai-truong', 'tet', 'chia-buon'] as const) expect(new Set(fallbackCards(o, 'An')).size).toBe(3);
+    expect(parseCards('1. A\n2) A\n- B\n\nC\nD', 200)).toEqual(['A', 'B', 'C']);
   });
 
   it('cleanCard bỏ ngoặc kép, gộp dòng, cắt gọn ở cuối câu trong giới hạn', () => {

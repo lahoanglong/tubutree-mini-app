@@ -60,7 +60,7 @@ describe('FlowerConcierge', () => {
   });
 
   it('viết thiệp: gửi giọng + tên, "Dùng lời chúc này" điền vào ô lời chúc của form đặt hoa', async () => {
-    post.mockResolvedValue({ text: 'Chúc Mai sinh nhật vui.', source: 'ai' });
+    post.mockResolvedValue({ cards: ['Chúc Mai sinh nhật vui.', 'Mai tuổi mới thật hạnh phúc.', 'Sinh nhật vui vẻ Mai!'], source: 'ai' });
     const { container } = render(
       <>
         <FlowerConcierge />
@@ -77,12 +77,14 @@ describe('FlowerConcierge', () => {
     await flush();
     expect(post).toHaveBeenCalledWith('/ai-advisor/flower-card', { occasion: 'sinh-nhat', tone: 'vui', recipient: 'Mai' });
     expect(container.querySelector('[data-testid="flower-concierge-card"]')?.textContent).toContain('Chúc Mai sinh nhật vui.');
-    await act(async () => { click(byText(container, 'Dùng lời chúc này')); });
-    expect((container.querySelector('textarea') as HTMLTextAreaElement).value).toBe('Chúc Mai sinh nhật vui.');
+    expect(container.querySelectorAll('[data-testid="flower-concierge-card"] blockquote')).toHaveLength(3);
+    const useBtns = [...container.querySelectorAll('[data-testid="flower-concierge-card"] button')];
+    await act(async () => { (useBtns[1] as HTMLButtonElement).click(); });
+    expect((container.querySelector('textarea') as HTMLTextAreaElement).value).toBe('Mai tuổi mới thật hạnh phúc.');
   });
 
   it('thiệp là câu mẫu (AI tắt) → báo bạn sửa lại', async () => {
-    post.mockResolvedValue({ text: 'Chúc mừng sinh nhật!', source: 'template' });
+    post.mockResolvedValue({ cards: ['Chúc mừng sinh nhật!', 'Sinh nhật vui vẻ!', 'Tuổi mới nhiều niềm vui!'], source: 'template' });
     const { container } = render(<FlowerConcierge />);
     await act(async () => { click(byText(container, 'Viết lời chúc')); });
     await flush();

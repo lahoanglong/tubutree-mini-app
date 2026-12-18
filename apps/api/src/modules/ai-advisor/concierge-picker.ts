@@ -141,17 +141,50 @@ export function buildMealKits(cands: readonly PickCandidate[], budget: number): 
 export type CardTone = 'am-ap' | 'vui' | 'trang-trong';
 export const CARD_TONES: readonly CardTone[] = ['am-ap', 'vui', 'trang-trong'];
 
-const CARD_OPENERS: Record<FlowerOccasionKey, string> = {
-  'sinh-nhat': 'Chúc mừng sinh nhật{to}! Chúc bạn luôn vui khoẻ, bình an và hạnh phúc.',
-  'khai-truong': 'Chúc mừng khai trương{to}! Chúc việc kinh doanh thuận lợi, đông khách và phát đạt.',
-  tet: 'Chúc mừng năm mới{to}! Chúc một năm an khang, nhiều niềm vui và may mắn.',
-  'chia-buon': 'Xin chia buồn cùng gia đình{to}. Mong mọi người sớm vững lòng và có thêm sức mạnh.',
+export const CARD_VARIANTS = 3;
+
+const CARD_OPENERS: Record<FlowerOccasionKey, readonly string[]> = {
+  'sinh-nhat': [
+    'Chúc mừng sinh nhật{to}! Chúc bạn luôn vui khoẻ, bình an và hạnh phúc.',
+    'Sinh nhật vui vẻ{to}! Mong mỗi ngày của bạn đều ngập tràn tiếng cười.',
+    'Gửi{to} bó hoa nhỏ cùng lời chúc sinh nhật: tuổi mới thật nhiều niềm vui và thành công.',
+  ],
+  'khai-truong': [
+    'Chúc mừng khai trương{to}! Chúc việc kinh doanh thuận lợi, đông khách và phát đạt.',
+    'Khai trương hồng phát{to}! Chúc cửa hàng ngày càng thịnh vượng.',
+    'Gửi{to} lời chúc mừng ngày khai trương: buôn may bán đắt, vạn sự hanh thông.',
+  ],
+  tet: [
+    'Chúc mừng năm mới{to}! Chúc một năm an khang, nhiều niềm vui và may mắn.',
+    'Xuân sang chúc{to} vạn sự như ý, gia đình sum vầy hạnh phúc.',
+    'Năm mới gửi{to} bó hoa xuân cùng lời chúc sức khoẻ và bình an.',
+  ],
+  'chia-buon': [
+    'Xin chia buồn cùng gia đình{to}. Mong mọi người sớm vững lòng và có thêm sức mạnh.',
+    'Xin gửi{to} lời chia buồn sâu sắc. Cầu mong người đã khuất được yên nghỉ.',
+    'Thành kính phân ưu cùng gia đình{to}. Mong gia quyến sớm nguôi ngoai nỗi đau.',
+  ],
 };
 
-/** Câu chúc dự phòng khi AI chưa bật hoặc lỗi: cùng giọng với thẻ mẫu hiện có, gắn tên người nhận nếu có. */
-export function fallbackCard(occasion: FlowerOccasionKey, recipient: string | undefined): string {
+/** Ba câu chúc dự phòng khi AI chưa bật hoặc lỗi: gắn tên người nhận nếu có. */
+export function fallbackCards(occasion: FlowerOccasionKey, recipient: string | undefined): string[] {
   const name = recipient?.trim();
-  return (CARD_OPENERS[occasion] ?? '').replace('{to}', name ? ` ${name}` : '');
+  return (CARD_OPENERS[occasion] ?? []).map((t) => t.replace('{to}', name ? ` ${name}` : ''));
+}
+
+export function fallbackCard(occasion: FlowerOccasionKey, recipient: string | undefined): string {
+  return fallbackCards(occasion, recipient)[0] ?? '';
+}
+
+/** Tách đầu ra AI thành tối đa 3 lời chúc: mỗi dòng một lời, bỏ số thứ tự/gạch đầu dòng, bỏ trùng và dòng rỗng. */
+export function parseCards(raw: string, max: number): string[] {
+  const out: string[] = [];
+  for (const line of raw.split('\n')) {
+    const text = cleanCard(line.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, ''), max);
+    if (text && !out.includes(text)) out.push(text);
+    if (out.length === CARD_VARIANTS) break;
+  }
+  return out;
 }
 
 /** Làm sạch lời AI trả về: bỏ ngoặc kép bao ngoài và dòng thừa, gộp khoảng trắng, cắt gọn ở cuối câu trong `max` ký tự. */
