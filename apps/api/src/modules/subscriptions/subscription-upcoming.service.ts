@@ -1,4 +1,5 @@
 import { safeErrorText } from '../../common/prisma-log-safe';
+import { deliveryOfRunAt, isSubscribeProgram } from './partner-programs';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -81,11 +82,11 @@ export class SubscriptionUpcomingService {
     const stats = { due: 0, sent: 0, notSellable: 0, failed: 0 };
     let afterId: string | null = null;
     for (let page = 0; page < SubscriptionUpcomingService.MAX_PAGES; page++) {
-      const subs: Array<{ id: string; userId: string; variationId: string; nextRunAt: Date }> = await this.prisma.subscription.findMany({
+      const subs: Array<{ id: string; userId: string; variationId: string; nextRunAt: Date; program: string | null }> = await this.prisma.subscription.findMany({
         where: { status: 'ACTIVE', retryCount: 0, boxId: null, nextRunAt: { gte: from, lt: to }, ...(afterId ? { id: { gt: afterId } } : {}) },
         orderBy: { id: 'asc' },
         take: SubscriptionUpcomingService.PAGE,
-        select: { id: true, userId: true, variationId: true, nextRunAt: true },
+        select: { id: true, userId: true, variationId: true, nextRunAt: true, program: true },
       });
       if (subs.length === 0) break;
       const variations = await this.prisma.variation.findMany({
@@ -96,14 +97,22 @@ export class SubscriptionUpcomingService {
       for (const s of subs) {
         stats.due++;
         const v = byId.get(s.variationId);
-        if (!v || !isSellableVariation(v) || isPartnerOwnedVariation(v)) {
+        // Gói Thực phẩm/Hoa là hàng đối tác có chủ đích (cron vẫn ra đơn), nên vẫn nhắc; hàng đối tác lọt vào gói Tubu thì cron sẽ dừng gói, không nhắc.
+        const program = isSubscribeProgram(s.program);
+        if (!v || !isSellableVariation(v) || (!program && isPartnerOwnedVariation(v))) {
           stats.notSellable++;
           continue;
         }
         const ok = await this.notifications.notifySafe(
           s.userId,
           'SUBSCRIPTION_UPCOMING',
-          { product: v.product.name, date: formatVnDate(s.nextRunAt) },
+          {
+            // Gói đối tác giao sau ngày lên đơn một ngày: ghi rõ ngày giao để khách không tưởng hàng tới ngày mai.
+            product: program
+              ? `${v.product.name} (giao ${formatVnDate(new Date(`${deliveryOfRunAt(s.nextRunAt)}T00:00:00+07:00`))})`
+              : v.product.name,
+            date: formatVnDate(s.nextRunAt),
+          },
           { dedupeKey: subscriptionUpcomingDedupeKey(s.id, s.nextRunAt) },
           `sub=${s.id}`,
         );

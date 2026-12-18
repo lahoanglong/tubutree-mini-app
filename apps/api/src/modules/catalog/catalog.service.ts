@@ -27,6 +27,7 @@ import { exactMatch, type TextMatch } from './search-fuzzy';
 import { CRON_TZ } from '../../common/cron-tz';
 import { PUBLIC_PRODUCT_WHERE, isPublicProduct } from './public-product';
 import { INTERNAL_PREVIEW_ZONES, canSeeInternalPreview, closedZoneOf, closedZones, closedZonesExclusionWhere, internalPreviewStorefrontIds, type InternalPreviewStatus, type InternalPreviewZone } from './zone-internal-preview';
+import { programOfStorefrontSlug } from '../subscriptions/partner-programs';
 import { ZONES_ENABLED_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_STOREFRONTS_KEY, zoneExclusionWhere, zoneStorefrontIds } from './zone-storefronts';
 import { PUBLIC_VARIATION_WHERE } from './price-hygiene';
 import {
@@ -1100,6 +1101,7 @@ export class CatalogService {
       _avg: { rating: true },
       _count: { _all: true },
     });
+    const subscribeProgram = product.fulfilment === 'MERCHANT' ? programOfStorefrontSlug(storefront?.slug) : null;
     const defaultQuantityTiers = product.quantityTiers == null ? await loadDefaultQuantityTiers(this.config) : [];
     const quantityTiers = effectiveQuantityTiers(product, defaultQuantityTiers);
     return {
@@ -1116,6 +1118,8 @@ export class CatalogService {
       fulfiller: await this.fulfillerOf(product.fulfilment, storefront),
       // Hàng của gian hàng đối tác chỉ bán giá lẻ: trang chi tiết ẩn đặt định kỳ và mua chung (partner-goods.ts).
       partnerOwned: isPartnerOwnedProduct(product),
+      // Gian hàng tự giao thuộc chương trình Đặt định kỳ (Thực phẩm/Hoa): client ghép với `subscribePrograms` của cấu hình công khai để mời.
+      ...(subscribeProgram ? { subscribeProgram } : {}),
       ...(ecoFacts ? { ecoFacts } : {}),
       ...(internalPreviewOnly ? { internalPreviewOnly: true as const } : {}),
     };

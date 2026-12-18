@@ -3863,6 +3863,15 @@ model Subscription {
   // W209: null = gói lẻ (hành vi cũ). Có giá trị = món này nằm trong một "hộp" (cùng lịch, cùng địa chỉ, cùng cách trả, một đơn kỳ).
   boxId         String?
   box           SubscriptionBox? @relation(fields: [boxId], references: [id], onDelete: SetNull)
+  /// Chương trình Đặt định kỳ của gian hàng đối tác (subscriptions/partner-programs.ts): 'food' (Chợ Deli) | 'flower' (La Vie Est Belle).
+  /// Null = hàng Tubu, giảm theo thang bậc `subscribe.discount_tiers` mỗi kỳ.
+  program       String?          @db.VarChar(16)
+  /// % giảm (0..0.15) chốt lúc đăng ký cho gói chương trình: khách giữ đúng mức đã thấy. Null với hàng Tubu.
+  discountPct   Decimal?         @db.Decimal(5, 4)
+  /// Khung giờ giao hoa (FLOWER_DELIVERY_SLOTS), chỉ gói 'flower'.
+  deliverySlot  String?          @db.VarChar(16)
+  /// Lời chúc in thiệp mỗi kỳ (tối đa 200 ký tự), chỉ gói 'flower'.
+  cardMessage   String?          @db.VarChar(800)
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 

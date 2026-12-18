@@ -242,6 +242,19 @@ describe('CatalogService.getBySlug — cờ hàng của gian hàng đối tác (
     const tubu = { review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue(row(null)) } } as unknown as PrismaService;
     expect((await new CatalogService(tubu).getBySlug('mat-ong')).partnerOwned).toBe(false);
   });
+
+  it('subscribeProgram chỉ có khi gian hàng của chương trình tự giao (Chợ Deli → food, La Vie Est Belle → flower)', async () => {
+    const row = (slug: string, fulfilment: string) => ({
+      id: 'p1', slug: 'rau', isActive: true, approvalStatus: 'APPROVED', soldExternal: 0, soldApp: 0, fulfilment, storefrontId: 'sf1', variations: [],
+      storefront: { id: 'sf1', slug, title: 'G', type: 'MERCHANT', shippingFee: null, freeShipFrom: null, ordersPausedAt: null, isPartner: true, owner: { role: 'DEALER', isBlocked: false } },
+    });
+    const get = (slug: string, fulfilment: string) =>
+      new CatalogService({ review: NO_APP_REVIEWS, product: { findUnique: jest.fn().mockResolvedValue(row(slug, fulfilment)) } } as unknown as PrismaService).getBySlug('rau');
+    expect((await get('cho-deli', 'MERCHANT')).subscribeProgram).toBe('food');
+    expect((await get('la-vie-est-belle', 'MERCHANT')).subscribeProgram).toBe('flower');
+    expect(await get('cho-deli', 'TUBU')).not.toHaveProperty('subscribeProgram');
+    expect(await get('shop-khac', 'MERCHANT')).not.toHaveProperty('subscribeProgram');
+  });
 });
 
 // R2-ENGAGE-3: ảnh đánh giá có thể là base64 tới ~700 nghìn ký tự/ảnh; PDP là trang vào nhiều nhất và app đọc đánh giá

@@ -33,15 +33,67 @@ import { overStockText } from '../cart/cart.stock-message';
 import { TrackCron } from '../../common/cron-run/track-cron';
 import { publicImage } from '../../common/public-image';
 import { intervalCandidates, SMART_INTERVAL_ENABLED_KEY, SMART_INTERVAL_LOOKBACK_DAYS, SMART_INTERVAL_MAX } from './smart-interval';
-import { SUBSCRIPTION_ORDER_NOTE } from './subscription-note';
+import { SUBSCRIPTION_ORDER_NOTE, composeSubscriptionNote } from './subscription-note';
 import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
+import {
+  composeFlowerNote,
+  FLOWER_ZONE_FLAG,
+  isHcmAddress,
+  storedFlowerOf,
+  validateFlowerOrder,
+  type FlowerOrderValue,
+} from '@tubutree/shared-types';
+import { fulfillerOf } from '../checkout/checkout-split';
+import {
+  assertZoneHcmOnly,
+  loadZoneHcmPolicy,
+  type ZoneHcmPolicy,
+} from '../checkout/zone-delivery-rules';
+import { zoneCutoffOf } from '../catalog/zone-storefronts';
+import {
+  DEFAULT_MERCHANT_COMMISSION_PCT,
+  DEFAULT_MERCHANT_SHIPPING_FEE,
+} from '../merchant/merchant-config';
+import { merchantOrderRecipient } from '../merchant/partner-store';
+import {
+  addDaysKey,
+  deliveryOfRunAt,
+  isFlowerSlot,
+  parsePrograms,
+  PARTNER_PROGRAMS_KEY,
+  PROGRAM_INTERVAL_WEEKS,
+  programDeliveryDate,
+  programFoodPayload,
+  isSubscribeProgram,
+  programOfStorefrontSlug,
+  runAtOfDelivery,
+  type ProgramSettings,
+  type SubscribeProgram,
+} from './partner-programs';
 
 /** Phương thức trả cho gói định kỳ (Q-13). Cổng ZaloPay/VNPAY cần khách thao tác mỗi kỳ nên không nhận. */
 export const SUBSCRIPTION_PAYMENT_METHODS = ['COD', 'WALLET', 'BANK_TRANSFER'] as const;
 export type SubscriptionPaymentMethod = (typeof SUBSCRIPTION_PAYMENT_METHODS)[number];
 
-/** Chu kỳ giao hợp lệ (tuần), dùng chung cho tạo gói, sửa gói và DTO. */
+/** Chu kỳ giao hợp lệ (tuần) của hàng Tubu (Refill Sống Xanh) và hộp định kỳ. Gói chương trình đối tác dùng `PROGRAM_INTERVAL_WEEKS`. */
 export const SUBSCRIPTION_INTERVAL_WEEKS = [4, 6, 8, 10] as const;
+
+/** Mọi chu kỳ DTO gói lẻ nhận (hàng Tubu + chương trình đối tác); dịch vụ kiểm lại theo loại gói. */
+export const ANY_SUBSCRIPTION_INTERVAL_WEEKS: readonly number[] = [
+  ...new Set<number>([...PROGRAM_INTERVAL_WEEKS, ...SUBSCRIPTION_INTERVAL_WEEKS]),
+].sort((a, b) => a - b);
+
+/** Đối tác tự giao chỉ nhận COD hoặc Ví Tubu (checkout-split `MERCHANT_METHODS`), nên gói chương trình đối tác cũng vậy. */
+const PROGRAM_PAYMENT_METHODS: readonly string[] = ['COD', 'WALLET'];
+const PROGRAM_PAYMENT_MESSAGE =
+  'Hàng do gian hàng đối tác tự giao chỉ thanh toán được khi nhận hàng (COD) hoặc bằng Ví Tubu.';
+const PROGRAM_STORE_PAUSED_MESSAGE = 'Gian hàng đang tạm nghỉ, bạn đặt định kỳ lại sau nhé.';
+const PROGRAM_FLOWER_CLOSED_MESSAGE = 'Khu hoa chưa mở, chưa đặt hoa định kỳ được.';
+const PROGRAM_CLOSED_MESSAGE = 'Đặt định kỳ của gian hàng này đang tạm ngưng, bạn thử lại sau nhé.';
+const PROGRAM_ZONE_UPDATING_MESSAGE = 'Khu giao đang cập nhật, bạn thử lại sau nhé.';
+
+const intervalText = (weeks: number): string =>
+  weeks === 1 ? 'mỗi tuần' : weeks === 4 ? 'mỗi tháng' : `${weeks} tuần một lần`;
 
 /** Khách chỉ được hẹn ngày bắt đầu trong khoảng này (tính theo ngày giờ Việt Nam). */
 export const MAX_START_DAYS_AHEAD = 60;
@@ -74,9 +126,16 @@ interface CreateSubInput {
   quantity: number;
   intervalWeeks: number;
   addressId: string;
-  /** YYYY-MM-DD giờ Việt Nam; bỏ trống hoặc hôm nay = tạo đơn đầu ngay. */
+  /**
+   * YYYY-MM-DD giờ Việt Nam; bỏ trống hoặc hôm nay = tạo đơn đầu ngay. Gói chương trình đối tác: là NGÀY GIAO kỳ đầu (đơn lên trước
+   * một ngày); bỏ trống hoặc ngày giao sớm nhất = ra đơn đầu ngay.
+   */
   startDate?: string;
   paymentMethod?: SubscriptionPaymentMethod;
+  /** Gói Hoa: khung giờ giao (FLOWER_DELIVERY_SLOTS), bắt buộc. */
+  deliverySlot?: string;
+  /** Gói Hoa: lời chúc in thiệp mỗi kỳ, tuỳ chọn. */
+  cardMessage?: string | null;
 }
 
 interface UpdateSubInput {
@@ -84,9 +143,15 @@ interface UpdateSubInput {
   intervalWeeks?: number;
   addressId?: string;
   paymentMethod?: SubscriptionPaymentMethod;
+  /** Chỉ gói Hoa. */
+  deliverySlot?: string;
+  /** Chỉ gói Hoa; chuỗi rỗng hoặc null = bỏ lời chúc. */
+  cardMessage?: string | null;
   /** YYYY-MM-DD giờ Việt Nam: ngày giao kỳ tới mới, thắng ngày do đổi chu kỳ tính ra. */
   nextRunDate?: string;
-  /** ISO của `nextRunAt` khách đang thấy; bắt buộc khi có `nextRunDate`. */
+  /** Gói chương trình đối tác: YYYY-MM-DD ngày GIAO kỳ tới, thay cho `nextRunDate` (máy chủ lùi một ngày ra ngày lên đơn). */
+  nextDeliveryDate?: string;
+  /** ISO của `nextRunAt` khách đang thấy; bắt buộc khi có `nextRunDate`/`nextDeliveryDate`. */
   expectedNextRunAt?: string;
 }
 
@@ -126,7 +191,12 @@ export const SUBSCRIPTION_DUPLICATE = 'SUBSCRIPTION_DUPLICATE';
 /** `pausedReason` khi khách tự bấm Tạm dừng; các mã hệ thống tự dừng là `SystemPauseCode`. Giao diện đọc cả hai qua app-core/subscription-pause-copy. */
 const CUSTOMER_PAUSE_REASON = 'customer';
 /** Khớp `SUBSCRIPTION_PAUSE_REASONS` (trừ 'customer') của app-core: subscription-pause-copy.spec.ts đọc dòng này để bắt lệch. */
-export type SystemPauseCode = 'inactive_product' | 'invalid_address' | 'partner_goods' | 'insufficient_wallet' | 'cod_limit';
+export type SystemPauseCode =
+  | 'inactive_product'
+  | 'invalid_address'
+  | 'partner_goods'
+  | 'insufficient_wallet'
+  | 'cod_limit';
 
 /** Trạng thái nằm trong partial unique index subscriptions_user_variation_address_open_key. */
 export const OPEN_STATUSES = ['ACTIVE', 'PAUSED'];
@@ -156,7 +226,12 @@ export function isUniqueViolation(err: unknown): boolean {
 
 /** P2002 trên khoá idempotency của đơn (một kỳ một đơn), không phải trùng mã đơn hay khoá khác. */
 export function isIdempotencyViolation(err: unknown): boolean {
-  return isUniqueViolation(err) && JSON.stringify((err as { meta?: { target?: unknown } }).meta?.target ?? '').includes('idempotencyKey');
+  return (
+    isUniqueViolation(err) &&
+    JSON.stringify((err as { meta?: { target?: unknown } }).meta?.target ?? '').includes(
+      'idempotencyKey',
+    )
+  );
 }
 
 type DiscountTier = { minActive: number; pct: number };
@@ -196,6 +271,39 @@ export interface LockedSubRow {
   lastOrderId: string | null;
   retryCount: number;
   boxId: string | null;
+  /** 'food' | 'flower' với gói chương trình đối tác; null = hàng Tubu. */
+  program: string | null;
+  /** % đã chốt của gói chương trình (đọc ::float8). */
+  discountPct: number | null;
+  deliverySlot: string | null;
+  cardMessage: string | null;
+}
+
+/** Cột gian hàng `fulfillerOf` cần, cùng lựa chọn với giỏ/checkout. */
+const PROGRAM_STOREFRONT_SELECT = { slug: true,
+  title: true,
+  ownerUserId: true,
+  type: true,
+  isPartner: true,
+  ordersPausedAt: true,
+  shippingFee: true,
+  freeShipFrom: true,
+  commissionPct: true,
+  owner: { select: { role: true, isBlocked: true } },
+} as const satisfies Prisma.StorefrontSelect;
+
+/**
+ * Kỳ của gói chương trình không ra đơn vì lý do tự hết (gian hàng tạm nghỉ, chủ tạm tắt chương trình hay khu hoa, danh sách khu giao đang
+ * cập nhật): giữ lịch, thử lại như hết hàng, không tạm dừng gói. `message` là câu 400 cho thao tác khách tự bấm, `reason` là câu báo khách.
+ */
+export class SubscriptionCycleHoldError extends Error {
+  constructor(
+    message: string,
+    readonly reason: string,
+    readonly reasonCode: 'store_paused' | 'program_closed' | 'zone_updating',
+  ) {
+    super(message);
+  }
 }
 
 /**
@@ -243,19 +351,32 @@ export class SubscriptionsService {
   ) {}
 
   async create(userId: string, dto: CreateSubInput) {
-    this.assertIntervalWeeks(dto.intervalWeeks);
     const paymentMethod = this.parsePaymentMethod(dto.paymentMethod);
     this.assertQuantity(dto.quantity);
-    const firstRunAt = this.parseStartDate(dto.startDate);
     const variation = await this.prisma.variation.findUnique({
       where: { id: dto.variationId },
-      include: { product: { select: { name: true, isActive: true, approvalStatus: true, fulfilment: true, storefrontId: true } } },
+      include: {
+        product: {
+          select: { name: true, isActive: true, approvalStatus: true, fulfilment: true, storefrontId: true,
+            storefront: { select: PROGRAM_STOREFRONT_SELECT },
+          },
+        },
+      },
     });
     if (!variation) throw new BadRequestException('Sản phẩm không khả dụng.');
     if (!isSellableVariation(variation)) throw productDiscontinuedError(variation.product.name);
-    if (isPartnerOwnedVariation(variation)) throw partnerGoodsError('SUBSCRIPTION', variation.product.name);
-    // Đơn định kỳ đẩy thẳng kho Tubu (Pancake); hàng đối tác tự giao không đăng ký định kỳ được (D4).
-    if (!isPancakeFulfilledLine({ pancakeId: variation.pancakeId, fulfilment: variation.product.fulfilment })) {
+    // Hàng gian hàng đối tác chỉ đặt định kỳ được khi gian hàng thuộc một chương trình đang bật (Chợ Deli, La Vie Est Belle).
+    const program = isPartnerOwnedVariation(variation)
+      ? await this.openProgramOf(variation.product.storefront?.slug)
+      : null;
+    if (isPartnerOwnedVariation(variation) && !program) throw partnerGoodsError('SUBSCRIPTION', variation.product.name);
+    this.assertIntervalWeeks(dto.intervalWeeks, program);
+    // Đơn định kỳ hàng Tubu đẩy thẳng kho Tubu (Pancake). Hàng chương trình đối tác do gian hàng tự giao như đơn đặt ở giỏ.
+    if (
+      !program &&
+      !isPancakeFulfilledLine({ pancakeId: variation.pancakeId, fulfilment: variation.product.fulfilment,
+      })
+    ) {
       throw new BadRequestException('Sản phẩm do gian hàng đối tác tự giao, chưa hỗ trợ giao định kỳ.');
     }
     // Bộ chọn số lượng không kẹp theo tồn trên 20 (không lộ tồn), nên chặn ở đây: gói đòi nhiều hơn tồn hiện có thì kỳ nào cũng hụt hàng.
@@ -264,9 +385,45 @@ export class SubscriptionsService {
     const address = await this.prisma.address.findUnique({ where: { id: dto.addressId } });
     if (!address || address.userId !== userId) throw new BadRequestException('Địa chỉ không hợp lệ.');
 
+    let firstRunAt: Date | null;
+    let programFields: {
+      program: SubscribeProgram;
+      discountPct: number;
+      deliverySlot: string | null;
+      cardMessage: string | null;
+    } | null = null;
+    if (program) {
+      if (!PROGRAM_PAYMENT_METHODS.includes(paymentMethod))
+        throw new BadRequestException(PROGRAM_PAYMENT_MESSAGE);
+      this.assertProgramFulfiller(variation);
+      await this.assertProgramAddress(program.key, address);
+      const cutoff = await zoneCutoffOf(this.config);
+        const now = new Date();
+      firstRunAt = this.parseProgramStart(program.key, dto.startDate, now, cutoff);
+      const extras = await this.programExtras(
+        program.key,
+        address,
+        dto.deliverySlot,
+        dto.cardMessage,
+        now,
+      );
+      programFields = {
+        program: program.key,
+        discountPct: program.settings.discountPct,
+        ...extras,
+      };
+    } else {
+      firstRunAt = this.parseStartDate(dto.startDate);
+    }
+
     const quantity = Math.max(1, dto.quantity);
     const key = { userId, variationId: dto.variationId, addressId: dto.addressId };
-    const asRequested = { quantity, intervalWeeks: dto.intervalWeeks, paymentMethod };
+    const asRequested = {
+      quantity, intervalWeeks: dto.intervalWeeks,
+      paymentMethod,
+      deliverySlot: programFields?.deliverySlot ?? null,
+      cardMessage: programFields?.cardMessage ?? null,
+    };
     // Giao ngay: gói + đơn đầu cùng một transaction — đơn đầu không đặt được (hết hàng, ví thiếu)
     // thì không để lại gói nào, khách thấy lỗi và chọn lại thay vì có gói "chạy" mà không có hàng.
     const startNow = firstRunAt === null;
@@ -278,7 +435,15 @@ export class SubscriptionsService {
         const open = await tx.subscription.findFirst({ where: { ...key, status: { in: OPEN_STATUSES } } });
         if (open) return { duplicate: this.resolveDuplicate(open, asRequested, variation.product.name) };
         const now = new Date();
-        const sub = await this.insertSubscription(tx, userId, dto, quantity, paymentMethod, firstRunAt ?? now);
+        const sub = await this.insertSubscription(
+          tx,
+          userId,
+          dto,
+          quantity,
+          paymentMethod,
+          firstRunAt ?? now,
+          programFields,
+        );
         if (!startNow || !code) return { sub, placed: null };
         const first = await this.placeFirstOrder(tx, sub.id, now, code);
         return { sub: { ...sub, ...first.subPatch }, placed: first.placed };
@@ -328,6 +493,7 @@ export class SubscriptionsService {
     }
     if (err instanceof SubscriptionAddressError) return new BadRequestException('Địa chỉ không hợp lệ.');
     if (err instanceof SubscriptionPartnerGoodsError) return partnerGoodsError('SUBSCRIPTION', err.productName);
+    if (err instanceof SubscriptionCycleHoldError) return new BadRequestException(err.message);
     if (err instanceof SubscriptionCodLimitError) {
       return new BadRequestException(
         `Đơn vượt hạn mức thanh toán khi nhận hàng (${COD_LIMIT_TEXT}), bạn giảm số lượng hoặc chọn Ví Tubu/chuyển khoản nhé.`,
@@ -342,15 +508,31 @@ export class SubscriptionsService {
    * khách sửa/bật lại gói cũ thay vì âm thầm có 2 lịch giao cùng chỗ hoặc mất cách trả vừa chọn.
    */
   private resolveDuplicate(
-    open: { id: string; status: string; quantity: number; intervalWeeks: number; paymentMethod?: string | null },
-    req: { quantity: number; intervalWeeks: number; paymentMethod: SubscriptionPaymentMethod },
+    open: {
+      id: string;
+      status: string;
+      quantity: number;
+      intervalWeeks: number;
+      paymentMethod?: string | null;
+      deliverySlot?: string | null;
+      cardMessage?: string | null;
+    },
+    req: {
+      quantity: number;
+      intervalWeeks: number;
+      paymentMethod: SubscriptionPaymentMethod;
+      deliverySlot: string | null;
+      cardMessage: string | null;
+    },
     productName: string,
   ) {
     if (
       open.status === 'ACTIVE' &&
       open.quantity === req.quantity &&
       open.intervalWeeks === req.intervalWeeks &&
-      (open.paymentMethod ?? 'COD') === req.paymentMethod
+      (open.paymentMethod ?? 'COD') === req.paymentMethod &&
+      (open.deliverySlot ?? null) === req.deliverySlot &&
+      (open.cardMessage ?? null) === req.cardMessage
     ) {
       return open;
     }
@@ -364,23 +546,26 @@ export class SubscriptionsService {
     quantity: number,
     paymentMethod: SubscriptionPaymentMethod,
     nextRunAt: Date,
+    programFields: {
+      program: SubscribeProgram;
+      discountPct: number;
+      deliverySlot: string | null;
+      cardMessage: string | null;
+    } | null = null,
   ) {
     const sub = await tx.subscription
       .create({
         data: {
-          userId,
-          variationId: dto.variationId,
-          quantity,
-          intervalWeeks: dto.intervalWeeks,
-          addressId: dto.addressId,
+          userId, variationId: dto.variationId,
+          quantity, intervalWeeks: dto.intervalWeeks, addressId: dto.addressId,
           paymentMethod,
           nextRunAt,
+          ...(programFields ?? {}),
         },
       })
       .catch((err: unknown) => {
         // Địa chỉ bị xoá giữa lúc kiểm ở trên và lúc ghi gói: FK RESTRICT (C-014) báo P2003.
-        if (isAddressFkViolation(err)) throw new BadRequestException('Địa chỉ không hợp lệ.');
-        throw err;
+        if (isAddressFkViolation(err)) throw new BadRequestException('Địa chỉ không hợp lệ.'); throw err;
       });
     await this.analytics.record(tx, {
       eventName: 'subscription_changed',
@@ -403,8 +588,19 @@ export class SubscriptionsService {
   async update(userId: string, id: string, dto: UpdateSubInput) {
     const paymentMethod = dto.paymentMethod === undefined ? undefined : this.parsePaymentMethod(dto.paymentMethod);
     if (dto.quantity !== undefined) this.assertQuantity(dto.quantity);
-    if (dto.intervalWeeks !== undefined) this.assertIntervalWeeks(dto.intervalWeeks);
-    const rescheduledAt = dto.nextRunDate === undefined ? undefined : this.parseRescheduleDate(dto.nextRunDate);
+    if (
+      dto.intervalWeeks !== undefined &&
+      !ANY_SUBSCRIPTION_INTERVAL_WEEKS.includes(dto.intervalWeeks)
+    )
+    this.assertIntervalWeeks(dto.intervalWeeks);
+    if (dto.nextRunDate !== undefined && dto.nextDeliveryDate !== undefined)
+      throw new BadRequestException('Chỉ gửi một ngày giao kỳ tới.');
+    const rescheduledAt =
+      dto.nextRunDate !== undefined
+        ? this.parseRescheduleDate(dto.nextRunDate)
+        : dto.nextDeliveryDate !== undefined
+          ? this.parseProgramRescheduleDate(dto.nextDeliveryDate)
+          : undefined;
     const expectedNextRunAt = this.parseExpectedNextRunAt(dto.expectedNextRunAt, rescheduledAt !== undefined);
     let productName = 'Sản phẩm';
     let variationId: string | null = null;
@@ -415,7 +611,14 @@ export class SubscriptionsService {
         if (!OPEN_STATUSES.includes(sub.status)) {
           throw new BadRequestException('Gói định kỳ đã huỷ, không sửa được nữa.');
         }
-        if (sub.boxId && (dto.addressId !== undefined || dto.intervalWeeks !== undefined || dto.paymentMethod !== undefined || dto.nextRunDate !== undefined)) {
+        if (
+          sub.boxId &&
+          (dto.addressId !== undefined ||
+            dto.intervalWeeks !== undefined ||
+            dto.paymentMethod !== undefined ||
+            dto.nextRunDate !== undefined ||
+            dto.nextDeliveryDate !== undefined)
+        ) {
           throw new BadRequestException(BOXED_MESSAGE);
         }
         // Ngày khách chọn tính từ "Lần kế" trên màn hình. Cron đã ra đơn kỳ đó (nextRunAt sang kỳ sau) mà vẫn ghi thì kỳ đó giao
@@ -430,9 +633,22 @@ export class SubscriptionsService {
         });
         productName = variation?.product.name ?? productName;
         if (!variation || !isSellableVariation(variation)) throw productDiscontinuedError(variation?.product.name);
+        const program = this.programOfRow(sub);
+        // Gói đối tác giao sau ngày lên đơn một ngày nên dời theo ngày giao; gói Tubu lên đơn là giao. Client gửi nhầm loại thì từ chối, không
+        // để hàng giao lệch một ngày mà không ai biết.
+        if (program ? dto.nextRunDate !== undefined : dto.nextDeliveryDate !== undefined)
+          throw new BadRequestException(
+            'Ngày giao kỳ tới không hợp lệ, bạn tải lại trang rồi chọn lại nhé.',
+          );
+        const newAddr =
+          dto.addressId !== undefined && dto.addressId !== sub.addressId
+            ? await tx.address.findUnique({ where: { id: dto.addressId } })
+            : null;
+        if (newAddr && newAddr.userId !== userId) throw new BadRequestException('Địa chỉ không hợp lệ.');
+        const programPatch = await this.programUpdatePatch(tx, sub, program, dto, paymentMethod);
         if (dto.addressId !== undefined && dto.addressId !== sub.addressId) {
-          const addr = await tx.address.findUnique({ where: { id: dto.addressId } });
-          if (!addr || addr.userId !== userId) throw new BadRequestException('Địa chỉ không hợp lệ.');
+          if (!newAddr) throw new BadRequestException('Địa chỉ không hợp lệ.');
+          if (program) await this.assertProgramAddress(program, newAddr);
           const open = await tx.subscription.findFirst({
             where: {
               userId,
@@ -450,6 +666,7 @@ export class SubscriptionsService {
             where: { id },
             data: {
               ...intervalPatch,
+              ...programPatch,
               // Ngày khách chọn thắng ngày do đổi chu kỳ tính ra; kỳ đang thử lại vì hết hàng thì đếm lại từ đầu như mọi lần dời lịch.
               ...(rescheduledAt ? { nextRunAt: rescheduledAt, retryCount: 0 } : {}),
               ...(dto.quantity !== undefined ? { quantity: dto.quantity } : {}),
@@ -523,7 +740,11 @@ export class SubscriptionsService {
       take: 500,
     });
     const candidates = intervalCandidates(
-      rows.flatMap((r) => (r.order.deliveredAt ? [{ variationId: r.variationId, deliveredAt: r.order.deliveredAt }] : [])),
+      rows.flatMap((r) =>
+        r.order.deliveredAt
+          ? [{ variationId: r.variationId, deliveredAt: r.order.deliveredAt }]
+          : [],
+      ),
       SUBSCRIPTION_INTERVAL_WEEKS,
     );
     if (candidates.length === 0) return { enabled: true, items: [] };
@@ -578,7 +799,8 @@ export class SubscriptionsService {
     });
     if (subs.length === 0) return [];
     const lastOrderIds = subs.flatMap((s) => (s.lastOrderId ? [s.lastOrderId] : []));
-    const hasActive = subs.some((s) => s.status === 'ACTIVE');
+    // Bậc giảm chỉ tính gói hàng Tubu; gói chương trình đối tác giữ % đã chốt lúc đăng ký.
+    const hasActive = subs.some((s) => s.status === 'ACTIVE' && !s.program);
     const [variations, tier, lastOrders] = await Promise.all([
       this.prisma.variation.findMany({
         where: { id: { in: subs.map((s) => s.variationId) } },
@@ -596,9 +818,17 @@ export class SubscriptionsService {
     const nextTier = hasActive ? nextDiscountTier(tier.tiers, tier.activeCount, tier.pct) : null;
     return subs.map((s) => {
       const v = vmap.get(s.variationId);
+      const program = s.program ?? null;
+      const pct = program ? Number(s.discountPct ?? 0) : effectiveDiscountPct;
       return {
         id: s.id,
         boxId: s.boxId ?? null,
+        /** 'food' | 'flower' = gói chương trình đối tác (giao hôm sau ngày lên đơn); null = hàng Tubu. */
+        program,
+        /** Ngày giao dự kiến của kỳ tới (YYYY-MM-DD giờ VN): gói đối tác lên đơn trước một ngày, hàng Tubu lên đơn là giao. */
+        nextDeliveryDate: program ? deliveryOfRunAt(s.nextRunAt) : vnDateKey(s.nextRunAt),
+        deliverySlot: s.deliverySlot ?? null,
+        cardMessage: s.cardMessage ?? null,
         quantity: s.quantity,
         intervalWeeks: s.intervalWeeks,
         status: s.status,
@@ -615,10 +845,10 @@ export class SubscriptionsService {
         thumbnail: v ? publicImage('product', v.productId, 'thumb', v.product.thumbnail) : null,
         slug: v?.product.slug ?? null,
         unitPrice: v ? (v.salePrice ?? v.retailPrice) : 0,
-        effectiveDiscountPct,
-        /** Bậc giảm kế tiếp (cùng một giá trị trên mọi gói của khách): còn thiếu bao nhiêu gói đang chạy và % của bậc đó. */
-        nextTier,
-        ...cycleAmountsView(v ? (v.salePrice ?? v.retailPrice) : 0, s.quantity, effectiveDiscountPct),
+        effectiveDiscountPct: pct,
+        /** Bậc giảm kế tiếp (cùng một giá trị trên mọi gói hàng Tubu của khách): còn thiếu bao nhiêu gói đang chạy và % của bậc đó. */
+        nextTier: program ? null : nextTier,
+        ...cycleAmountsView(v ? (v.salePrice ?? v.retailPrice) : 0, s.quantity, pct),
       };
     });
   }
@@ -660,6 +890,7 @@ export class SubscriptionsService {
       where: {
         userId,
         status: 'ACTIVE',
+        program: null,
         OR: [
           { createdAt: { gte: created } },
           ...(recentOrders.length ? [{ lastOrderId: { in: recentOrders.map((o) => o.id) } }] : []),
@@ -675,14 +906,38 @@ export class SubscriptionsService {
 
   async setStatus(userId: string, id: string, status: 'ACTIVE' | 'PAUSED' | 'CANCELLED') {
     const sub = await this.prisma.subscription.findUnique({ where: { id } });
-    if (!sub || sub.userId !== userId) throw new NotFoundException('Không tìm thấy lịch đặt định kỳ.');
+        if (!sub || sub.userId !== userId) throw new NotFoundException('Không tìm thấy lịch đặt định kỳ.');
     if (sub.boxId && status !== 'CANCELLED') throw new BadRequestException(BOXED_MESSAGE);
     if (status === 'ACTIVE') {
       const variation = await this.prisma.variation.findUnique({
         where: { id: sub.variationId },
-        select: { product: { select: { name: true, storefrontId: true } } },
+        select: {
+          pancakeId: true,
+          product: {
+            select: { name: true, fulfilment: true, storefrontId: true,
+              storefront: { select: PROGRAM_STOREFRONT_SELECT },
+            },
+          },
+        },
       });
-      if (isPartnerOwnedVariation(variation)) throw partnerGoodsError('SUBSCRIPTION', variation?.product.name);
+      // Bật lại gói chương trình: chương trình còn mở, đúng gian hàng của gói, gian hàng còn nhận đơn. Hàng đối tác ngoài chương trình thì như cũ.
+      const program = this.programOfRow(sub);
+      const open =
+        program && variation ? await this.openProgramOf(variation.product.storefront?.slug) : null;
+      if (program) {
+        if (!variation || open?.key !== program) throw partnerGoodsError('SUBSCRIPTION', variation?.product.name);
+        this.assertProgramFulfiller(variation);
+        // Bật lại mà khu hoa đóng hay địa chỉ ngoài khu giao thì cron 03:00 sẽ dừng gói lại ngay: báo luôn lúc bấm.
+        if (program === 'flower' && (await this.config.get<unknown>(FLOWER_ZONE_FLAG, false)) !== true)
+          throw new BadRequestException(PROGRAM_FLOWER_CLOSED_MESSAGE);
+        const addr = await this.prisma.address.findFirst({
+          where: { id: sub.addressId, userId },
+          select: { province: true, district: true, ward: true, provinceCode: true, districtCode: true, wardCode: true },
+        });
+        if (!addr) throw new BadRequestException('Địa chỉ không hợp lệ.');
+        await this.assertProgramAddress(program, addr);
+      } else if (isPartnerOwnedVariation(variation)) { throw partnerGoodsError('SUBSCRIPTION', variation?.product.name);
+      }
     }
     // Bật lại: cron 03:00 VN nhận mọi gói có nextRunAt trước 0h VN ngày mai, nên chỉ cần biết cron hôm nay còn chạy không.
     // - Ngày hẹn từ mai trở đi: giữ nguyên (giờ lẻ của ngày đó vẫn ra đúng ngày).
@@ -862,7 +1117,10 @@ export class SubscriptionsService {
   private async claimDue(
     scanned: { id: string; nextRunAt: Date },
     claimBase: Date,
-  ): Promise<{ sub: { id: string; userId: string; retryCount: number; intervalWeeks: number }; nextRunAt: Date } | null> {
+  ): Promise<{
+    sub: { id: string; userId: string; retryCount: number; intervalWeeks: number };
+    nextRunAt: Date;
+  } | null> {
     return this.prisma.$transaction(async (tx) => {
       const row = await this.lockSubscription(tx, scanned.id);
       if (!row || row.status !== 'ACTIVE') return null;
@@ -915,6 +1173,11 @@ export class SubscriptionsService {
           `Giá trị đơn kỳ vượt hạn mức thanh toán khi nhận hàng (${COD_LIMIT_TEXT}), hãy giảm số lượng hoặc đổi sang Ví Tubu/chuyển khoản${missed}`,
           'cod_limit',
         );
+        return false;
+      }
+      if (err instanceof SubscriptionCycleHoldError) {
+        // Đối tác bấm "Tạm nghỉ", chủ tạm tắt chương trình vài ngày: giữ lịch, thử lại từng đêm như hết hàng. Tạm dừng gói thì khách phải tự bật lại.
+        await this.retryOrSkipCycle(sub, nextRunAt, err.reason, err.reasonCode);
         return false;
       }
       if (err instanceof SubscriptionOutOfStockError) {
@@ -1002,15 +1265,23 @@ export class SubscriptionsService {
     if (orderedSince && (await tx.order.findFirst({ where: { subscriptionId: subId, createdAt: { gte: orderedSince } }, select: { id: true } }))) return null;
     const variation = await tx.variation.findUnique({
       where: { id: sub.variationId },
-      include: { product: { select: { name: true, slug: true, isActive: true, approvalStatus: true, storefrontId: true } } },
+      include: {
+        product: {
+          select: { name: true, slug: true, isActive: true, approvalStatus: true, fulfilment: true, storefrontId: true,
+            storefront: { select: PROGRAM_STOREFRONT_SELECT },
+          },
+        },
+      },
     });
-    if (!variation || !isSellableVariation(variation)) throw productDiscontinuedError(variation?.product.name);
-    if (isPartnerOwnedVariation(variation)) {
+        if (!variation || !isSellableVariation(variation)) throw productDiscontinuedError(variation?.product.name);
+    const program = this.programOfRow(sub);
+    // Hàng Tubu đã thành hàng đối tác (hoặc ngược lại, gói chương trình mà món không còn ở gian hàng đó): không giảm theo luật nào, tạm dừng.
+    if (isPartnerOwnedVariation(variation) !== (program !== null)) {
       throw new SubscriptionPartnerGoodsError(variation.product.name);
     }
     const addr = await tx.address.findUnique({ where: { id: sub.addressId } });
     if (!addr || addr.userId !== sub.userId) throw new SubscriptionAddressError('invalid address');
-    const address: Prisma.InputJsonValue = {
+    const address: Prisma.JsonObject = {
       recipient: addr.recipient,
       phone: addr.phone,
       province: addr.province,
@@ -1024,9 +1295,14 @@ export class SubscriptionsService {
     const user = await tx.user.findUniqueOrThrow({ where: { id: sub.userId } });
 
     const unitPrice = variation.salePrice ?? variation.retailPrice;
-    const discountPct = await this.effectiveDiscountPct(sub.userId, tx, { selfId: sub.id });
+    const partner = program ? await this.programCyclePlan(program, sub, variation, addr) : null;
+    const discountPct = partner
+      ? partner.discountPct
+      : await this.effectiveDiscountPct(sub.userId, tx, { selfId: sub.id });
     const { subtotal, discount, goods } = subscriptionCycleAmounts(unitPrice, sub.quantity, discountPct);
-    const shippingFee = await this.pricing.calcShippingFee({ subtotal, tierId: user.tierId });
+    const shippingFee = partner
+      ? partner.shippingFee(subtotal)
+      : await this.pricing.calcShippingFee({ subtotal, tierId: user.tierId });
     const multiplier = await this.loyalty.getTierMultiplier(user.tierId);
     const pointsEarned = await this.pricing.calcPointsEarned(goods, multiplier);
     const total = goods + shippingFee;
@@ -1037,9 +1313,13 @@ export class SubscriptionsService {
     // Trừ stock ATOMIC (mirror checkout.placeOrder/affiliate.processGroupOrder) TRONG cùng
     // transaction với tạo đơn — không đủ stock → throw, rollback; nextRunAt đã advance ở claim
     // nên không double-charge, chu kỳ sau sẽ thử lại.
-    await assertVariationsSellable(tx, [{ variationId: variation.id, productName: variation.product.name }], {
-      pancakeOnly: true,
-    });
+    await assertVariationsSellable(
+      tx,
+      [{ variationId: variation.id, productName: variation.product.name }],
+      {
+        pancakeOnly: !partner,
+      },
+    );
     const stockHit = await reserveVariationStock(tx, variation.id, sub.quantity);
     if (!stockHit) {
       throw new SubscriptionOutOfStockError(`Sản phẩm "${variation.product.name}" không đủ tồn kho cho đơn định kỳ.`);
@@ -1060,13 +1340,23 @@ export class SubscriptionsService {
         paymentMethod: method,
         paymentStatus: paid ? 'PAID' : 'UNPAID',
         paidAt: paid ? new Date() : null,
-        shippingAddress: address,
+        shippingAddress: partner ? { ...address, ...partner.zone } : address,
         // Kho/Pancake đọc chữ này, nên giữ nguyên giá trị lưu. App-core (SUBSCRIPTION_ORDER_NOTE) nhận ra đơn định kỳ bằng đúng chữ này
-        // để hiện nhãn "Đơn định kỳ" thay vì ghi chú tiếng Anh; đổi chữ ở đây thì phải đổi cả bên đó.
-        note: SUBSCRIPTION_ORDER_NOTE,
+        // để hiện nhãn "Đơn định kỳ" thay vì ghi chú tiếng Anh; đổi chữ ở đây thì phải đổi cả bên đó. Đơn hoa nối thiệp/người nhận sau dấu.
+        note: partner?.flower
+          ? composeSubscriptionNote(composeFlowerNote(partner.flower))
+          : SUBSCRIPTION_ORDER_NOTE,
         source: 'subscription',
         platform: 'system',
         subscriptionId: sub.id,
+        // Đơn chương trình đối tác do gian hàng tự giao như đơn ở giỏ: không lên Pancake, gian hàng thấy ở "Đơn cần giao", phí sàn theo gian hàng.
+        ...(partner
+          ? {
+              fulfiller: 'MERCHANT' as const,
+              fulfillerStorefrontId: partner.storefrontId,
+              merchantCommissionPct: partner.commissionPct,
+            }
+          : {}),
         items: {
           create: [
             {
@@ -1125,13 +1415,18 @@ export class SubscriptionsService {
     });
     // Đơn đầu giao ngay ghi trong tx tạo gói: kỳ kế tính từ hôm nay (cron thì đã dời ở bước claim).
     let nextRunAt = after.nextRunAt;
+    // Gói đối tác neo kỳ kế theo ngày GIAO của đơn vừa ghi: đơn đặt sau giờ chốt giao trễ một ngày, tính từ ngày lên đơn thì thứ giao trôi.
+    const nextFromPlaced = (from: Date) =>
+      partner
+        ? runAtOfDelivery(addDaysKey(partner.deliveryDate, 7 * after.intervalWeeks))
+        : this.addWeeks(startOfVnDay(from), after.intervalWeeks);
     if (nextRunAt.getTime() <= cycleAt.getTime()) {
-      nextRunAt = this.addWeeks(startOfVnDay(cycleAt), after.intervalWeeks);
+      nextRunAt = nextFromPlaced(cycleAt);
       await tx.subscription.update({ where: { id: sub.id }, data: { nextRunAt } });
     } else if (scannedIntervalWeeks !== undefined && after.intervalWeeks !== scannedIntervalWeeks) {
       // Khách đổi chu kỳ chen giữa bước claim và khoá dòng: PATCH tính từ đơn kỳ trước nên ngày kế có thể sát hôm nay.
       // Đơn vừa ghi mới là đơn kỳ gần nhất, tính lại từ nó để không ra hai đơn hai ngày liền.
-      nextRunAt = this.addWeeks(startOfVnDay(order.createdAt), after.intervalWeeks);
+      nextRunAt = nextFromPlaced(order.createdAt);
       await tx.subscription.update({ where: { id: sub.id }, data: { nextRunAt } });
     }
     return { order, userId: sub.userId, nextRunAt };
@@ -1144,11 +1439,25 @@ export class SubscriptionsService {
    */
   async afterOrderPlaced({ order, userId }: PlacedCycleOrder): Promise<void> {
     await touchOrderMirror(order.id);
+    if (order.fulfiller === 'MERCHANT' && order.fulfillerStorefrontId) {
+      // Đơn chương trình đối tác không đi Pancake: báo chủ gian hàng như đơn đặt ở giỏ (checkout). Cầu nối Chợ Deli tự quét đơn CONFIRMED có dòng CDL-.
+      const ownerId = await merchantOrderRecipient(this.prisma, order.fulfillerStorefrontId, null);
+      if (ownerId) {
+        await this.notifications.notifySafe(
+          ownerId,
+          'MERCHANT_ORDER_NEW',
+          { order_code: order.code, total: order.total.toLocaleString('vi-VN') },
+          undefined,
+          `order=${order.code}`,
+        );
+      }
+    } else {
     await this.pancakeOrder
       .enqueuePush(order.id)
       .catch((err) =>
         this.logger.error(`Xếp hàng đẩy Pancake lỗi cho đơn ${order.code}: ${safeErrorText(err)}`),
       );
+    }
     if (order.status === 'PENDING_PAYMENT') {
       const hours = await this.pendingPaymentTtlHours();
       await this.notifications
@@ -1175,18 +1484,274 @@ export class SubscriptionsService {
     });
   }
 
-  private async lockSubscription(tx: Prisma.TransactionClient, id: string): Promise<LockedSubRow | null> {
+  private async lockSubscription(
+    tx: Prisma.TransactionClient,
+    id: string,
+  ): Promise<LockedSubRow | null> {
     const rows = await tx.$queryRaw<LockedSubRow[]>`
       SELECT "id", "userId", "variationId", "quantity", "addressId", "status", "paymentMethod"::text AS "paymentMethod",
-             "intervalWeeks", "nextRunAt", "lastOrderId", "retryCount", "boxId"
+             "intervalWeeks", "nextRunAt", "lastOrderId", "retryCount", "boxId",
+             "program", "discountPct"::float8 AS "discountPct", "deliverySlot", "cardMessage"
       FROM "subscriptions" WHERE "id" = ${id} FOR UPDATE`;
     return rows[0] ?? null;
   }
 
-  assertIntervalWeeks(weeks: number): void {
+  /** Không truyền chương trình = hàng Tubu / hộp định kỳ (4/6/8/10 tuần). Gói chương trình: chỉ các nhịp chủ mở cho chương trình đó. */
+  assertIntervalWeeks(weeks: number, program: { settings: ProgramSettings } | null = null): void {
+    if (program) {
+      if (!program.settings.intervalWeeks.includes(weeks)) {
+        throw new BadRequestException(
+          `Gói này chỉ giao ${program.settings.intervalWeeks.map(intervalText).join(', ')}.`,
+        );
+      }
+      return;
+    }
     if (!(SUBSCRIPTION_INTERVAL_WEEKS as readonly number[]).includes(weeks)) {
       throw new BadRequestException('Chu kỳ chỉ nhận 4/6/8/10 tuần.');
     }
+  }
+
+  /** Cấu hình hai chương trình đối tác (đọc qua cache 60 giây của SystemConfigService). */
+  async programs(): Promise<Record<SubscribeProgram, ProgramSettings>> {
+    return parsePrograms(await this.config.get<unknown>(PARTNER_PROGRAMS_KEY, null));
+  }
+
+  /** Chương trình ĐANG MỞ của gian hàng có slug này; null khi gian hàng không thuộc chương trình nào hoặc chương trình đang tắt. */
+  private async openProgramOf(
+    slug: string | null | undefined,
+  ): Promise<{ key: SubscribeProgram; settings: ProgramSettings } | null> {
+    const key = programOfStorefrontSlug(slug);
+    if (!key) return null;
+    const settings = (await this.programs())[key];
+    return settings.enabled ? { key, settings } : null;
+  }
+
+  private programOfRow(sub: { program?: string | null }): SubscribeProgram | null {
+    return isSubscribeProgram(sub.program) ? sub.program : null;
+  }
+
+  /** Hàng chương trình phải do chính gian hàng tự giao; gian hàng chưa nhận đơn (tạm nghỉ, chủ bị khoá) thì nói vậy, còn lại (kho Tubu giao hộ...) như hàng đối tác. */
+  private assertProgramFulfiller(variation: Parameters<typeof fulfillerOf>[0] & { product: { name: string } }): void {
+    const f = fulfillerOf(variation);
+    if (f.kind === 'MERCHANT') return;
+    if (f.kind === 'UNAVAILABLE')
+      throw new BadRequestException(PROGRAM_STORE_PAUSED_MESSAGE); throw partnerGoodsError('SUBSCRIPTION', variation.product.name);
+  }
+
+  /** Thực phẩm và Hoa chỉ giao TP.HCM cũ: cùng hàng rào với checkout (`assertZoneHcmOnly`, 400 mang mã để client mời đổi địa chỉ). */
+  private async assertProgramAddress(
+    program: SubscribeProgram,
+    address: {
+      province: string;
+      district: string;
+      ward: string;
+      provinceCode?: string | null;
+      districtCode?: string | null;
+      wardCode?: string | null;
+    },
+    policy?: ZoneHcmPolicy,
+  ): Promise<void> {
+    assertZoneHcmOnly(
+      [program === 'food' ? { foodLine: true } : { flowerLine: true }],
+      address,
+      policy ?? (await loadZoneHcmPolicy(this.config)),
+    );
+  }
+
+  /** Địa chỉ trông như TP.HCM nhưng danh sách phường loại chưa hợp lệ: lỗi cấu hình của Tubu, không phải địa chỉ của khách sai. */
+  private zoneUpdating(policy: ZoneHcmPolicy, address: Parameters<typeof isHcmAddress>[0]): boolean {
+    return policy.enabled && !policy.wardsValid && isHcmAddress(address, policy.excludedWards);
+  }
+
+  /**
+   * Ngày giao kỳ đầu của gói chương trình (YYYY-MM-DD). Trả null = ra đơn đầu ngay (bỏ trống, hoặc đúng ngày giao sớm nhất của một đơn đặt
+   * bây giờ); còn lại là 0h VN ngày lên đơn (trước ngày giao một ngày) để cron 03:00 ra đơn.
+   */
+  parseProgramStart(
+    program: SubscribeProgram,
+    startDate: string | undefined,
+    now: Date,
+    cutoff: string | null,
+  ): Date | null {
+    if (startDate === undefined || startDate === '') return null;
+    const invalid = () => new BadRequestException('Ngày giao không hợp lệ.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) throw invalid();
+    const at = new Date(`${startDate}T00:00:00+07:00`);
+    if (Number.isNaN(at.getTime()) || vnDateKey(at) !== startDate) throw invalid();
+    const earliest = programDeliveryDate(program, now, cutoff);
+    if (startDate < earliest)
+      throw new BadRequestException(
+        `Ngày giao sớm nhất là ${formatVnDate(new Date(`${earliest}T00:00:00+07:00`))}, bạn chọn lại nhé.`,
+      );
+    if (startDate === earliest) return null;
+    if (startDate > addDaysKey(vnDateKey(now), MAX_START_DAYS_AHEAD)) {
+      throw new BadRequestException(
+        `Chỉ chọn ngày giao đầu tiên trong vòng ${MAX_START_DAYS_AHEAD} ngày tới.`,
+      );
+    }
+    return runAtOfDelivery(startDate);
+  }
+
+  /**
+   * Khung giờ và lời chúc của gói Hoa, kiểm bằng đúng bộ kiểm đơn hoa ở giỏ (người nhận = địa chỉ giao của gói). Ngày thử là ngày mai: khung giờ
+   * nào cũng kịp, nên chỉ lỗi thật của khung giờ, lời chúc, tên và SĐT người nhận lộ ra. Gói Thực phẩm không có hai trường này.
+   */
+  private async programExtras(
+    program: SubscribeProgram,
+    address: { recipient: string; phone: string },
+    deliverySlot: string | null | undefined,
+    cardMessage: string | null | undefined,
+    now: Date,
+  ): Promise<{ deliverySlot: string | null; cardMessage: string | null }> {
+    if (program !== 'flower') {
+      if ((deliverySlot ?? null) !== null || (cardMessage ?? '') !== '')
+        throw new BadRequestException('Chỉ gói hoa định kỳ có khung giờ giao và lời chúc.');
+      return { deliverySlot: null, cardMessage: null };
+    }
+    if ((await this.config.get<unknown>(FLOWER_ZONE_FLAG, false)) !== true)
+      throw new BadRequestException(PROGRAM_FLOWER_CLOSED_MESSAGE);
+    if (!isFlowerSlot(deliverySlot)) throw new BadRequestException('Chọn khung giờ giao hoa.');
+    const r = validateFlowerOrder(
+      {
+        recipientName: address.recipient,
+        recipientPhone: address.phone,
+        deliverySlot,
+        deliveryDate: addDaysKey(vnDateKey(now), 1),
+        cardMessage,
+      },
+      now,
+    );
+    if (!r.ok)
+      throw new BadRequestException(Object.values(r.errors)[0] ?? 'Thông tin giao hoa chưa đúng.');
+    return { deliverySlot: r.value.deliverySlot, cardMessage: r.value.cardMessage };
+  }
+
+  /** Phần PATCH riêng của gói chương trình (chu kỳ theo chương trình, cách trả, khung giờ/lời chúc hoa). Gói hàng Tubu: kiểm như cũ. */
+  private async programUpdatePatch(
+    tx: Prisma.TransactionClient,
+    sub: LockedSubRow,
+    program: SubscribeProgram | null,
+    dto: UpdateSubInput,
+    paymentMethod: SubscriptionPaymentMethod | undefined,
+  ): Promise<{ deliverySlot?: string | null; cardMessage?: string | null }> {
+    if (!program) {
+    if (dto.intervalWeeks !== undefined) this.assertIntervalWeeks(dto.intervalWeeks);
+      if (dto.deliverySlot !== undefined || dto.cardMessage !== undefined)
+        throw new BadRequestException('Chỉ gói hoa định kỳ có khung giờ giao và lời chúc.'); return {};
+    }
+    if (dto.intervalWeeks !== undefined)
+      this.assertIntervalWeeks(dto.intervalWeeks, { settings: (await this.programs())[program] });
+    if (paymentMethod !== undefined && !PROGRAM_PAYMENT_METHODS.includes(paymentMethod))
+      throw new BadRequestException(PROGRAM_PAYMENT_MESSAGE);
+    if (dto.deliverySlot === undefined && dto.cardMessage === undefined) return {};
+    const addr = await tx.address.findFirst({
+      where: { id: dto.addressId ?? sub.addressId, userId: sub.userId },
+      select: { recipient: true, phone: true },
+    });
+    if (!addr) throw new BadRequestException('Địa chỉ không hợp lệ.');
+    return this.programExtras(
+      program,
+      addr,
+      dto.deliverySlot === undefined ? sub.deliverySlot : dto.deliverySlot,
+      dto.cardMessage === undefined ? sub.cardMessage : dto.cardMessage,
+      new Date(),
+    );
+  }
+
+  /**
+   * Tiền và khuôn đơn kỳ của gói chương trình, dưới khoá dòng gói. Lỗi nào tự hết được (gian hàng tạm nghỉ) thì thử lại; lỗi không tự hết
+   * (chương trình tắt, gian hàng ngừng bán, địa chỉ ngoài khu giao) thì tạm dừng gói như hàng Tubu.
+   */
+  private async programCyclePlan(
+    program: SubscribeProgram,
+    sub: LockedSubRow,
+    variation: Parameters<typeof fulfillerOf>[0] & {
+      product: {
+        name: string;
+        storefrontId: string | null;
+        storefront?: {
+          slug: string;
+          shippingFee: number | null;
+          freeShipFrom: number | null;
+          commissionPct: Prisma.Decimal | null;
+        } | null;
+      };
+    },
+    addr: {
+      recipient: string;
+      phone: string;
+      province: string;
+      district: string;
+      ward: string;
+      provinceCode?: string | null;
+      districtCode?: string | null;
+      wardCode?: string | null;
+    },
+  ) {
+    const store = variation.product.storefront;
+    if (!store || programOfStorefrontSlug(store.slug) !== program)
+      throw new SubscriptionPartnerGoodsError(variation.product.name);
+    if (!(await this.openProgramOf(store.slug)))
+      throw new SubscriptionCycleHoldError(PROGRAM_CLOSED_MESSAGE, 'Đặt định kỳ đang tạm ngưng', 'program_closed');
+    const f = fulfillerOf(variation);
+    if (f.kind !== 'MERCHANT') {
+      if (f.kind === 'UNAVAILABLE' && f.reason === 'STORE_PAUSED')
+        throw new SubscriptionCycleHoldError(PROGRAM_STORE_PAUSED_MESSAGE, 'Gian hàng tạm nghỉ', 'store_paused');
+      throw new SubscriptionPartnerGoodsError(variation.product.name);
+    }
+    if (program === 'flower' && (await this.config.get<unknown>(FLOWER_ZONE_FLAG, false)) !== true)
+      throw new SubscriptionCycleHoldError(PROGRAM_FLOWER_CLOSED_MESSAGE, 'Khu hoa đang tạm đóng', 'program_closed');
+    const policy = await loadZoneHcmPolicy(this.config);
+    if (this.zoneUpdating(policy, addr))
+      throw new SubscriptionCycleHoldError(PROGRAM_ZONE_UPDATING_MESSAGE, 'Khu giao đang cập nhật', 'zone_updating');
+    try {
+      await this.assertProgramAddress(program, addr, policy);
+    } catch (err) {
+      if (err instanceof BadRequestException)
+        throw new SubscriptionAddressError('outside delivery zone'); throw err;
+    }
+    const now = new Date();
+    const cutoff = await zoneCutoffOf(this.config);
+    let zone: Prisma.JsonObject;
+    let flower: FlowerOrderValue | null = null;
+    let deliveryDate: string;
+    if (program === 'food') {
+      const food = programFoodPayload(now, cutoff);
+      deliveryDate = food.date;
+      zone = { food: food as unknown as Prisma.JsonObject };
+    } else {
+      deliveryDate = programDeliveryDate('flower', now, cutoff);
+      const r = validateFlowerOrder(
+        {
+          recipientName: addr.recipient,
+          recipientPhone: addr.phone,
+          deliverySlot: sub.deliverySlot,
+          deliveryDate,
+          cardMessage: sub.cardMessage,
+        },
+        now,
+      );
+      if (!r.ok) throw new SubscriptionAddressError('invalid flower delivery fields');
+      flower = r.value;
+      zone = { flower: storedFlowerOf(r.value) as unknown as Prisma.JsonObject };
+    }
+    const [defaultFee, defaultPct] = await Promise.all([
+      this.config.get<number>('merchant.default_shipping_fee', DEFAULT_MERCHANT_SHIPPING_FEE),
+      this.config.get<number>('merchant.commission_pct', DEFAULT_MERCHANT_COMMISSION_PCT),
+    ]);
+    return {
+      discountPct: Number(sub.discountPct ?? 0),
+      storefrontId: f.storefrontId,
+      commissionPct: store.commissionPct != null ? Number(store.commissionPct) : defaultPct,
+      // Như kiện đối tác ở checkout (shipmentTerms): phí gian hàng tự đặt, miễn khi tiền hàng (trước giảm) đạt ngưỡng của gian hàng.
+      shippingFee: (subtotal: number) =>
+        store.freeShipFrom != null && subtotal >= store.freeShipFrom
+          ? 0
+          : (store.shippingFee ?? defaultFee),
+      zone,
+      flower,
+      deliveryDate,
+    };
   }
 
   assertQuantity(quantity: number): void {
@@ -1242,6 +1807,28 @@ export class SubscriptionsService {
       throw new BadRequestException(`Chỉ dời ngày giao trong vòng ${RESCHEDULE_MAX_DAYS_AHEAD} ngày tới.`);
     }
     return at;
+  }
+
+  /**
+   * Ngày GIAO mới của gói chương trình (PATCH `nextDeliveryDate`) → 0h VN ngày lên đơn. Sớm nhất ngày kia: cron 03:00 hôm nay đã chạy,
+   * đơn ra sớm nhất sáng mai và giao ngày kia; muốn nhận sớm hơn thì "Đặt kỳ này ngay".
+   */
+  parseProgramRescheduleDate(date: string): Date {
+    const invalid = () => new BadRequestException('Ngày giao kỳ tới không hợp lệ.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw invalid();
+    const at = new Date(`${date}T00:00:00+07:00`);
+    if (Number.isNaN(at.getTime()) || vnDateKey(at) !== date) throw invalid();
+    const today = vnDateKey();
+    const earliest = addDaysKey(today, 2);
+    if (date < earliest) {
+      throw new BadRequestException(
+        `Ngày giao sớm nhất là ${formatVnDate(new Date(`${earliest}T00:00:00+07:00`))}, muốn nhận sớm hơn thì chọn "Đặt kỳ này ngay".`,
+      );
+    }
+    if (date > addDaysKey(today, RESCHEDULE_MAX_DAYS_AHEAD + 1)) {
+      throw new BadRequestException(`Chỉ dời ngày giao trong vòng ${RESCHEDULE_MAX_DAYS_AHEAD} ngày tới.`);
+    }
+    return runAtOfDelivery(date);
   }
 
   private async pendingPaymentTtlHours(): Promise<number> {

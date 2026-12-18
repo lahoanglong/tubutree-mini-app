@@ -431,6 +431,7 @@ const EXPECTED: Record<string, Access> = {
   'POST /admin/storefronts/:id/reinstate': ADMIN_ONLY,
   'POST /admin/storefronts/:id/take-down': ADMIN_ONLY,
   'GET /admin/subscriptions': ADMIN_ONLY,
+  'GET /admin/subscriptions/mrr': ADMIN_ONLY,
   'GET /admin/users': [CSKH],
   'POST /admin/users/:id/block': ADMIN_ONLY,
   'POST /admin/users/:id/forfeit-commissions': ADMIN_ONLY,

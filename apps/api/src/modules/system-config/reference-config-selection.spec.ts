@@ -254,6 +254,7 @@ const APPROVED_LOADED_KEYS = [
     'storefront.require_approval',
     'storefront.subdomain_enabled',
     'subscribe.discount_pct',
+    'subscribe.partner_programs',
     'subscribe.stock_retry_days',
     'support.email',
     'support.hotline',

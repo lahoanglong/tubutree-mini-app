@@ -23,6 +23,8 @@ export interface PublicConfig {
   shippingFlatFee?: number;
   /** Tỉ lệ giảm khi đặt định kỳ, dạng phân số (0.12 = 12%). */
   subscribeDiscountPct: number;
+  /** Đặt định kỳ gian hàng đối tác đang mở (Thực phẩm Chợ Deli, Hoa La Vie Est Belle). Thiếu = không chương trình nào mở. */
+  subscribePrograms?: import('./subscriptions').SubscribePrograms;
   /** Hệ số khi CTV nhận hoa hồng về Ví Tubu (×1.5). */
   affiliateWalletMultiplier: number;
   /** Thuế TNCN khấu trừ khi chuyển hoa hồng vào Ví: `pct` (phân số) áp cho tổng các lần chuyển trong tháng VN khi tổng từ `threshold`; thiếu khi API cũ. */
