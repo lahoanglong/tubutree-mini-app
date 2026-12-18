@@ -45,7 +45,7 @@ import {
   welcomeMessage,
   wheelResultLine,
 } from './event-wheel-view';
-import { MISSION_REVOKED, countQualifiedOrders, netMissionTickets } from './event-wheel-tickets';
+import { MISSION_REVOKED, countQualifiedOrders, missionGrantPlan } from './event-wheel-tickets';
 import { capPointsPool, pointsRoom } from './event-wheel-budget';
 import { expireLapsedGiftClaims } from './event-wheel-gift';
 
@@ -316,21 +316,21 @@ export class EventWheelService {
     ]);
     const now = Date.now();
     const missions = listed.map((m, i) => {
-      const done = m.ticketsReward > 0 ? Math.ceil(netMissionTickets(ledger, m.code) / m.ticketsReward) : ledger.filter((l) => l.reason === `M:${m.code}`).length;
       const started = isFollowCode(m.code)
         ? ledger.find((l) => l.reason === `START:${m.code}`)
         : undefined;
       const completions = isFollowCode(m.code) ? (started ? 1 : 0) : progress[i]!.completions;
+      const plan = missionGrantPlan(ledger, m, Math.min(completions, m.maxCompletions));
       return {
         code: m.code,
         title: shipText(m.title),
         url: m.url,
         reward: m.ticketsReward,
-        done,
+        done: plan.done,
         max: m.maxCompletions,
         progress: Math.min(progress[i]!.progress, m.targetCount * m.maxCompletions),
         target: m.targetCount,
-        claimable: Math.min(completions, m.maxCompletions) > done,
+        claimable: plan.deltas.length > 0,
         // Số mili giây còn phải chờ tính ở máy chủ, để đồng hồ máy khách lệch không làm sai nút.
         waitMs: started
           ? Math.max(0, started.createdAt.getTime() + FOLLOW_MIN_WAIT_MS - now)
@@ -412,17 +412,14 @@ export class EventWheelService {
       }
       const times = Math.min(completions, mission.maxCompletions);
       if (times < 1) throw new BadRequestException(M.notDone);
-      // Đếm theo LƯỢT còn giữ quyền (`netMissionTickets`): lượt bị lấy lại khi trả đơn được bù bằng đơn đủ điều kiện mới, lượt đã quay thì không.
-      // Số thứ tự dòng đi tiếp sau các dòng cũ.
+      // Nhiệm vụ đơn: lượt bị lấy lại khi trả đơn được bù bằng đơn đủ điều kiện mới, lượt đã quay thì không (missionGrantPlan). Số thứ tự dòng đi
+      // tiếp sau các dòng cũ.
       const past = await tx.seasonalEventTicketLedger.findMany({
         where: { eventId: event.id, userId, reason: { in: [`M:${code}`, MISSION_REVOKED(code)] } },
         select: { reason: true, delta: true },
       });
       const granted = past.filter((r) => r.reason === `M:${code}`).length;
-      const reward = mission.ticketsReward;
-      const missingTickets = Math.max(0, times * reward - netMissionTickets(past, code));
-      // Mỗi lần hoàn thành một dòng đủ số lượt thưởng; phần lẻ (bù cho lượt bị lấy lại một phần) là một dòng riêng.
-      const deltas = reward > 0 ? [...Array.from({ length: Math.floor(missingTickets / reward) }, () => reward), ...(missingTickets % reward ? [missingTickets % reward] : [])] : [];
+      const { deltas } = missionGrantPlan(past, mission, times);
       // Khoá theo số thứ tự dòng: bấm đúp hay hai yêu cầu chạy song song chỉ chèn được một dòng cho mỗi lần.
       await tx.seasonalEventTicketLedger.createMany({
         data: deltas.map((delta, i) => ({

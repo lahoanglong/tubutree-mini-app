@@ -1,13 +1,13 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { redeemEventGiftInTx, releaseEventGiftClaims } from './event-wheel-gift';
-import { revokeOrderMissionTickets } from './event-wheel-tickets';
+import { missionGrantPlan, revokeOrderMissionTickets } from './event-wheel-tickets';
 import { EventWheelService } from './event-wheel.service';
 
 /**
  * Cơ sở dữ liệu giả đủ cho vòng quay: khoá tư vấn giữ tới hết transaction, câu UPDATE có điều kiện và khoá duy nhất là nguyên tử,
  * mọi lời gọi nhường lượt để các transaction chen nhau.
  */
-function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: Record<string, number>; maxPhysical?: number; budget?: { total: number; perUser: number } | null; stock?: number; delivered?: number; unverified?: string[]; partialReturns?: { orderId: string; subtotal: number; lines: { id: string; unitPrice: number; quantity: number }[] }[] }) {
+function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: Record<string, number>; maxPhysical?: number; budget?: { total: number; perUser: number } | null; stock?: number; delivered?: number; unverified?: string[]; partialReturns?: { orderId: string; subtotal: number; status?: string; fullReturn?: boolean; lines: { id: string; unitPrice: number; quantity: number }[] }[] }) {
   const now = Date.now();
   const event = {
     id: 'e1',
@@ -105,7 +105,10 @@ function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: R
         (opts.partialReturns ?? []).filter((r) => where.id.in.includes(r.orderId)).map((r) => ({ id: r.orderId, subtotal: r.subtotal })),
     },
     returnRequest: {
-      findMany: async () => (opts.partialReturns ?? []).map((r) => ({ orderId: r.orderId, items: r.lines.map((l) => ({ orderItemId: l.id, quantity: l.quantity })) })),
+      findMany: async ({ where }: any) =>
+        (opts.partialReturns ?? [])
+          .filter((r) => (r.status ?? 'APPROVED') === where.status && (r.fullReturn ?? false) === where.fullReturn)
+          .map((r) => ({ orderId: r.orderId, items: r.lines.map((l) => ({ orderItemId: l.id, quantity: l.quantity })) })),
     },
     orderItem: { findMany: async () => (opts.partialReturns ?? []).flatMap((r) => r.lines.map((l) => ({ id: l.id, unitPrice: l.unitPrice }))) },
     coupon: { findMany: async () => [] },
@@ -457,6 +460,27 @@ describe('Suất quà vật lý khi quà không tới tay khách', () => {
   });
 });
 
+describe('missionGrantPlan: Admin đổi số lượt thưởng giữa mùa', () => {
+  const rows = (reason: string, deltas: number[]) => deltas.map((delta) => ({ reason, delta }));
+
+  it('nhiệm vụ thường đếm theo dòng: nâng thưởng không cho người đã nhận đủ số lần nhận bù', () => {
+    const plan = missionGrantPlan(rows('M:CHECK_IN', [1, 1, 1, 1, 1, 1, 1]), { code: 'CHECK_IN', ticketsReward: 2 }, 7);
+    expect(plan).toEqual({ done: 7, deltas: [] });
+  });
+
+  it('nhiệm vụ thường: hạ thưởng không làm mất các lần chưa nhận', () => {
+    const plan = missionGrantPlan(rows('M:CHECK_IN', [3, 3]), { code: 'CHECK_IN', ticketsReward: 1 }, 4);
+    expect(plan).toEqual({ done: 2, deltas: [1, 1] });
+  });
+
+  it('nhiệm vụ đơn đếm theo lượt: quay hết rồi trả không mở lại suất, trả khi còn lượt thì bù đúng phần đã lấy lại', () => {
+    const order = { code: 'ORDER_199K', ticketsReward: 2 };
+    expect(missionGrantPlan([...rows('M:ORDER_199K', [2]), ...rows('REV:ORDER_199K', [0])], order, 1)).toEqual({ done: 1, deltas: [] });
+    expect(missionGrantPlan([...rows('M:ORDER_199K', [2]), ...rows('REV:ORDER_199K', [-1])], order, 1)).toEqual({ done: 0, deltas: [1] });
+    expect(missionGrantPlan([...rows('M:ORDER_199K', [2]), ...rows('REV:ORDER_199K', [-2])], order, 2)).toEqual({ done: 0, deltas: [2, 2] });
+  });
+});
+
 describe('Nhiệm vụ đơn 199k', () => {
   const orderTickets = (userId: string, ledger: any[]) => ledger.filter((l) => l.userId === userId && l.reason === 'M:ORDER_199K').length;
 
@@ -471,6 +495,9 @@ describe('Nhiệm vụ đơn 199k', () => {
     await Promise.all([w.svc.claimMission(slug, 'ORDER_199K', 'u1'), w.svc.claimMission(slug, 'ORDER_199K', 'u1')]);
     expect(w.tickets('u1')).toBe(2);
   });
+
+  const orderMission = async (w: ReturnType<typeof world>) =>
+    ((await w.svc.view(slug, 'u1')) as any).me.groups.flatMap((g: any) => g.items).find((m: any) => m.code === 'ORDER_199K');
 
   const delivered = (w: ReturnType<typeof world>, userId = 'u1') => ({
     id: 'o1',
@@ -580,10 +607,45 @@ describe('Nhiệm vụ đơn 199k', () => {
     w.ledger.push({ eventId: 'e1', userId: 'u1', delta: -1, reason: 'SPIN', idempotencyKey: 'spin-a', createdAt: new Date() });
     await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, delivered(w)));
     opts.delivered = 1;
+    // Máy chủ còn bù 1 lượt thì màn hình phải hiện nút nhận: `done` làm tròn lên từng che mất nút này.
+    expect(await orderMission(w)).toMatchObject({ claimable: true, kind: 'claim', done: 0 });
     await w.svc.claimMission(slug, 'ORDER_199K', 'u1');
     expect(w.tickets('u1')).toBe(1);
+    expect(await orderMission(w)).toMatchObject({ claimable: false, done: 1 });
     await w.svc.claimMission(slug, 'ORDER_199K', 'u1').catch(() => undefined);
     expect(w.tickets('u1')).toBe(1);
+  });
+
+  it('đã quay hết rồi trả, hai đơn mới, trả một đơn khi chưa quay: lấy lại đúng lượt của đơn vừa trả', async () => {
+    const opts = { prizes: [{ type: 'POINTS' }], users: U, delivered: 0 };
+    const w = world(opts);
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:ORDER_199K', idempotencyKey: 'm:e1:u1:ORDER_199K:1', createdAt: new Date() });
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: -2, reason: 'SPIN', idempotencyKey: 'spin-a', createdAt: new Date() });
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, { ...delivered(w), id: 'oA' }));
+    opts.delivered = 2;
+    await w.svc.claimMission(slug, 'ORDER_199K', 'u1');
+    expect(w.tickets('u1')).toBe(2);
+    opts.delivered = 1;
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, { ...delivered(w), id: 'oC' }));
+    expect(w.tickets('u1')).toBe(0);
+  });
+
+  it('trả một đơn chỉ lấy lại tối đa một lần thưởng, kể cả khi khách còn lượt của nhiệm vụ khác', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U, delivered: 0, tickets: { u1: 5 } });
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:ORDER_199K', idempotencyKey: 'm:e1:u1:ORDER_199K:1', createdAt: new Date() });
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:ORDER_199K', idempotencyKey: 'm:e1:u1:ORDER_199K:2', createdAt: new Date() });
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, delivered(w)));
+    expect(w.tickets('u1')).toBe(7);
+  });
+
+  it('yêu cầu trả chưa duyệt hoặc là lần trả cả đơn thì không trừ vào tiền hàng của đơn', async () => {
+    for (const extra of [{ status: 'REQUESTED' }, { fullReturn: true }]) {
+      const partialReturns = [{ orderId: 'o1', subtotal: 250_000, lines: [{ id: 'oi1', unitPrice: 100_000, quantity: 1 }], ...extra }];
+      const w = world({ prizes: [{ type: 'POINTS' }], users: U, delivered: 1, partialReturns });
+      w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:ORDER_199K', idempotencyKey: 'm:e1:u1:ORDER_199K:1', createdAt: new Date() });
+      await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, delivered(w)));
+      expect(w.tickets('u1')).toBe(2);
+    }
   });
 
   it('trả đơn khi CHƯA quay rồi mua đơn mới: lượt đã về trọn nên đơn mới nhận lại được', async () => {

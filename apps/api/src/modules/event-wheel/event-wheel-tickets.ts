@@ -9,11 +9,36 @@ export const MISSION_REVOKED = (code: string) => `REV:${code}`;
 /**
  * Số LƯỢT của một nhiệm vụ khách còn giữ quyền (đã cấp trừ phần đã lấy lại). Đếm theo lượt chứ không theo dòng: đơn trả sau khi khách đã quay
  * hết thì dòng lấy lại mang 0 lượt và không trả suất nhận nào, nên mua, quay, trả, mua lại không cho lượt quay vô hạn; khách quay một nửa rồi
- * trả thì đơn mới chỉ bù đúng phần đã bị lấy lại. Cộng theo số trên sổ nên không lệch khi Admin đổi số lượt thưởng giữa mùa.
+ * trả thì đơn mới chỉ bù đúng phần đã bị lấy lại.
  */
 export function netMissionTickets(rows: readonly { reason: string; delta: number }[], code: string): number {
   const revoked = MISSION_REVOKED(code);
   return Math.max(0, rows.reduce((sum, r) => (r.reason === `M:${code}` || r.reason === revoked ? sum + r.delta : sum), 0));
+}
+
+/**
+ * Khách có quyền nhận `entitled` lần (đã kẹp theo số lần tối đa): `done` là số lần đã nhận để hiện, `deltas` là các dòng lượt còn phải chèn (rỗng
+ * là không còn gì để nhận). Màn hình và lệnh nhận dùng chung hàm này, nên nút "Nhận" hiện đúng khi máy chủ còn cấp.
+ *
+ * Nhiệm vụ thường đếm theo DÒNG đã nhận: Admin đổi số lượt thưởng giữa mùa thì người đã nhận đủ số lần không được nhận bù, người chưa đủ không bị
+ * thiếu lần. Chỉ nhiệm vụ đơn có dòng lấy lại lượt (đơn trả) nên đếm theo LƯỢT còn giữ quyền; phần lẻ bù cho lượt bị lấy lại một phần là một dòng riêng.
+ */
+export function missionGrantPlan(
+  rows: readonly { reason: string; delta: number }[],
+  mission: { code: string; ticketsReward: number },
+  entitled: number,
+): { done: number; deltas: number[] } {
+  const reward = mission.ticketsReward;
+  if (mission.code !== ORDER_199K || reward <= 0) {
+    const held = rows.filter((r) => r.reason === `M:${mission.code}`).length - rows.filter((r) => r.reason === MISSION_REVOKED(mission.code)).length;
+    return { done: Math.max(0, held), deltas: Array.from({ length: Math.max(0, entitled - held) }, () => reward) };
+  }
+  const net = netMissionTickets(rows, mission.code);
+  const missing = Math.max(0, entitled * reward - net);
+  return {
+    done: Math.floor(net / reward),
+    deltas: [...Array.from({ length: Math.floor(missing / reward) }, () => reward), ...(missing % reward ? [missing % reward] : [])],
+  };
 }
 
 /** Cùng điều kiện đếm đơn của nhiệm vụ đơn 199k: chỉ đơn đã giao mới tính. */
@@ -112,13 +137,13 @@ export async function revokeOrderMissionTickets(
     const [rows, qualified] = await Promise.all([
       tx.seasonalEventTicketLedger.findMany({
         where: { eventId: event.id, userId: order.userId, reason: { in: reasons } },
-        select: { reason: true },
+        select: { reason: true, delta: true },
       }),
       countQualifiedOrders(tx, order.userId, event),
     ]);
-    const granted = rows.filter((r) => r.reason === reasons[0]).length;
-    const revoked = rows.length - granted;
-    const excess = granted - revoked - Math.min(qualified, mission.maxCompletions);
+    // Cùng đơn vị với lệnh nhận (missionGrantPlan): số LƯỢT đang giữ vượt quyền của các đơn còn đủ điều kiện. Đếm theo dòng thì lệch với lệnh nhận:
+    // đơn mới không sinh dòng (lượt cũ đã quay rồi trả) vẫn bị tính là chưa có gì để lấy lại.
+    const excess = netMissionTickets(rows, ORDER_199K) - Math.min(qualified, mission.maxCompletions) * mission.ticketsReward;
     if (excess <= 0) continue;
     const balance =
       (
@@ -127,22 +152,21 @@ export async function revokeOrderMissionTickets(
           _sum: { delta: true },
         })
       )._sum.delta ?? 0;
-    let left = Math.max(0, balance);
-    for (let i = 0; i < excess; i++) {
-      const take = Math.min(mission.ticketsReward, left);
-      left -= take;
-      await tx.seasonalEventTicketLedger.createMany({
-        data: [
-          {
-            eventId: event.id,
-            userId: order.userId,
-            delta: -take,
-            reason: MISSION_REVOKED(ORDER_199K),
-            idempotencyKey: `rev:${event.id}:${order.userId}:${ORDER_199K}:${order.id}:${i + 1}`,
-          },
-        ],
-        skipDuplicates: true,
-      });
-    }
+    // Một đơn trả lấy lại tối đa một lần thưởng (lần lớn nhất khách từng nhận): Admin hạ số lượt thưởng hay nâng ngưỡng giữa mùa không biến một
+    // lần trả đơn thành thu hồi dồn nhiều lần. Lượt đã quay giữ nguyên (số dư không âm).
+    const largestGrant = rows.reduce((max, r) => (r.reason === reasons[0] && r.delta > max ? r.delta : max), 0);
+    const take = Math.min(excess, largestGrant, Math.max(0, balance));
+    await tx.seasonalEventTicketLedger.createMany({
+      data: [
+        {
+          eventId: event.id,
+          userId: order.userId,
+          delta: -take,
+          reason: MISSION_REVOKED(ORDER_199K),
+          idempotencyKey: `rev:${event.id}:${order.userId}:${ORDER_199K}:${order.id}:1`,
+        },
+      ],
+      skipDuplicates: true,
+    });
   }
 }
