@@ -57,7 +57,6 @@ import { useHomeSettling, useStartedAsNew } from './use-home-settling';
 import { useHomeCustomerKind } from './use-home-customer-kind';
 import { useHomeShelves } from './use-home-shelves';
 import { HomeBlockTracker } from '@/components/analytics/home-block-tracker';
-import { HomeQuizCard } from '@/components/game/home-quiz-card';
 import { DeferUntilNear } from './defer-until-near';
 import type { HomeInitial } from './home-view';
 
@@ -257,7 +256,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
       <DeferUntilNear placeholderStyle={MORE_SHELVES_PLACEHOLDER} placeholderClassName="tubu-gph-slot" rootMargin="0px">
         {/* Khối Vườn Xanh (như Mini App): chuỗi điểm danh 7 ngày và quà Ngày 7, Chẩn đoán tổ ấm, 5 game có hình, trong một khối nền xanh. */}
         <div data-testid="home-game-block" className="tubu-gph-slot">
-          <GreenPlayHub quiz={<HomeQuizCard variant="row" />} />
+          <GreenPlayHub />
         </div>
         <HomeVerticalShelves />
         <HomeGuides />
