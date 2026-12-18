@@ -36,6 +36,10 @@ export class MssPreviewService {
   async product(token: unknown) {
     const claims = readMssPreviewToken(token);
     if (!claims || !this.flags.configured()) throw new NotFoundException(MSS_PREVIEW_EXPIRED);
+    // Tra sản phẩm TRƯỚC khi gọi MSS: Tubu không kiểm được chữ ký token, nên token tự dựng đúng dạng với mã sản phẩm bịa không được đổi thành
+    // một lời gọi đã ký sang MSS (đốt hạn mức khoá của Tubu bên đó).
+    const product = await this.prisma.product.findUnique({ where: { pancakeId: claims.pid }, select: { slug: true } });
+    if (!product) throw new NotFoundException(MSS_PREVIEW_NOT_FOUND);
     let data: unknown;
     try {
       const res = await this.client.request('GET', `/catalog/preview?token=${encodeURIComponent(token as string)}`, { op: 'GET catalog/preview' });
@@ -48,8 +52,6 @@ export class MssPreviewService {
     const parsed = parseMssProductDoc(data, { mediaHosts: mssMediaHosts(), preview: true });
     // Bản MSS trả phải đúng sản phẩm của token: MSS lỗi trả nhầm sản phẩm thì không hiện nội dung của sản phẩm khác.
     if (!parsed.ok || parsed.doc.pancakeProductId !== claims.pid) throw new ServiceUnavailableException(MSS_PREVIEW_UNAVAILABLE);
-    const product = await this.prisma.product.findUnique({ where: { pancakeId: claims.pid }, select: { slug: true } });
-    if (!product) throw new NotFoundException(MSS_PREVIEW_NOT_FOUND);
     const payload = await this.withStoryVariations(await this.withCategories(parsed.doc.payload, parsed.doc.categorySlugs), claims.pid);
     const catalog = this.moduleRef?.get(CatalogService, { strict: false });
     if (!catalog) throw new ServiceUnavailableException(MSS_PREVIEW_UNAVAILABLE);

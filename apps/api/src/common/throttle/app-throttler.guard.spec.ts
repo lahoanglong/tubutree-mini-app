@@ -33,6 +33,12 @@ class ProbeController {
     return { ok: true };
   }
 
+  @Public()
+  @Post('public-write')
+  pubWrite() {
+    return { ok: true };
+  }
+
   @Get('private')
   priv() {
     return { ok: true };
@@ -205,6 +211,36 @@ describe('AppThrottlerGuard (Q-22)', () => {
         headers: { authorization: `Bearer ${a}` },
       }));
       expect(count429(codes)).toBe(5);
+    });
+
+    describe('tài khoản khách tự tạo (zaloId guest_…) trên route @Public', () => {
+      const guestToken = (sub: string) => jwt.sign({ sub, role: 'CUSTOMER', zaloId: `guest_dev-${sub}` }, { secret: SECRET, expiresIn: '15m' });
+      const zaloToken = (sub: string) => jwt.sign({ sub, role: 'CUSTOMER', zaloId: `zalo-${sub}` }, { secret: SECRET, expiresIn: '15m' });
+      const write = (token: string, ip: string): Call => ({ path: '/probe/public-write', method: 'POST', ip, headers: { authorization: `Bearer ${token}` } });
+
+      it('lệnh GHI: xoay nhiều token khách trên một IP vẫn chung một suất theo IP', async () => {
+        const tokens = Array.from({ length: 8 }, (_, i) => guestToken(`guest-${i}`));
+        const codes = await hitMany(base, DEFAULT_LIMIT + 4, (i) => write(tokens[i % tokens.length]!, '203.0.113.40'));
+        expect(count429(codes)).toBe(4);
+      });
+
+      it('lệnh GHI: một token khách đổi IP liên tục không gom suất về tài khoản (mỗi IP một suất riêng)', async () => {
+        const token = guestToken('guest-roam');
+        const codes = await hitMany(base, DEFAULT_LIMIT + 4, (i) => write(token, `198.51.100.${(i % 2) + 1}`));
+        expect(count429(codes)).toBe(0);
+      });
+
+      it('lệnh GHI: tài khoản Zalo thật vẫn đếm theo tài khoản, hai người chung IP không ăn chung suất', async () => {
+        const [a, b] = [zaloToken('real-a'), zaloToken('real-b')];
+        const codes = await hitMany(base, DEFAULT_LIMIT + 4, (i) => write(i % 2 ? a : b, '203.0.113.41'));
+        expect(count429(codes)).toBe(0);
+      });
+
+      it('lệnh ĐỌC: token khách vẫn đếm theo tài khoản (nhiều máy Mini App chung IP nhà mạng không ăn chung suất)', async () => {
+        const [a, b] = [guestToken('guest-a'), guestToken('guest-b')];
+        const codes = await hitMany(base, DEFAULT_LIMIT + 4, (i) => ({ path: '/probe/public', ip: '203.0.113.42', headers: { authorization: `Bearer ${i % 2 ? a : b}` } }));
+        expect(count429(codes)).toBe(0);
+      });
     });
 
     it('JWT sai chữ ký thì đếm theo IP như khách vô danh', async () => {
