@@ -14,6 +14,7 @@ import {
   wantsFlowerProof,
   type FlowerProofDecision,
 } from '@tubutree/app-core/flower-proof';
+import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import { Button, Text } from '@/components/mini';
 import { coreHttp } from '@/lib/core-http';
 
@@ -60,7 +61,7 @@ export function FlowerProofCard({ order, className }: FlowerProofCardProps) {
         {FLOWER_PROOF_COPY.title}
       </Text>
       {/* eslint-disable-next-line @next/next/no-img-element -- ảnh Cloudinary do gian hàng tải, kích thước chưa biết */}
-      <img src={latest!.url} alt={FLOWER_PROOF_COPY.title} loading="lazy" className="mt-2 max-h-96 w-full rounded-card object-cover" />
+      <img src={latest!.url} alt={FLOWER_PROOF_COPY.title} loading="lazy" onError={hideBrokenImage} className="mt-2 max-h-96 w-full rounded-card object-cover" />
       {latest!.note && (
         <div className="mt-1">
           <Text variant="caption" tone="secondary" as="div">
@@ -132,7 +133,7 @@ export function FlowerProofCard({ order, className }: FlowerProofCardProps) {
           <div className="mt-1 flex gap-2 overflow-x-auto">
             {earlier.map((p) => (
               // eslint-disable-next-line @next/next/no-img-element -- như trên
-              <img key={p.id} src={p.url} alt={FLOWER_PROOF_COPY.earlier} loading="lazy" className="h-20 w-20 flex-none rounded-card object-cover" />
+              <img key={p.id} src={p.url} alt={FLOWER_PROOF_COPY.earlier} loading="lazy" onError={hideBrokenImage} className="h-20 w-20 flex-none rounded-card object-cover" />
             ))}
           </div>
         </details>

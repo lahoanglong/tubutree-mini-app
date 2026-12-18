@@ -49,7 +49,7 @@ const openQueue = async (c: HTMLElement) => {
   click(byText(c, 'button', 'Chưa trả lời'));
   await flush(6);
 };
-const boxes = (c: HTMLElement) => Array.from(c.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+const boxes = (c: HTMLElement) => Array.from(c.querySelectorAll<HTMLInputElement>('input[type="checkbox"][aria-label]'));
 
 describe('ReviewsTab: trả lời hàng loạt (W225)', () => {
   it('cờ hàng loạt tắt: lọc "Chưa trả lời" không có ô chọn, không có thanh hàng loạt', async () => {

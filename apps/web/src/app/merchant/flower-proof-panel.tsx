@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Camera } from 'lucide-react';
+import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import { signedUploadEndpoint, signedUploadFields } from '@tubutree/app-core/review-upload-sign';
 import { addFlowerProof, listFlowerProofs, signFlowerProof } from '@/lib/merchant-client';
 import { readAndCompressImage } from '@/lib/image-compress';
@@ -72,7 +73,7 @@ export function FlowerProofPanel({ orderId, canUpload }: { orderId: string; canU
       {latest && (
         <div className="mt-2 flex items-start gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element -- ảnh Cloudinary do chính gian hàng tải */}
-          <img src={latest.url} alt="Ảnh bó hoa mới nhất" loading="lazy" className="h-20 w-20 flex-none rounded-control object-cover" />
+          <img src={latest.url} alt="Ảnh bó hoa mới nhất" loading="lazy" onError={hideBrokenImage} className="h-20 w-20 flex-none rounded-control object-cover" />
           <div className="min-w-0 text-xs text-stone-700">
             <p>Gửi lúc {formatDateTime(latest.createdAt)}</p>
             {latest.decision ? (
