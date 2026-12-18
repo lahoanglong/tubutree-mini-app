@@ -162,6 +162,8 @@ import { Button } from '../components/ui/button';
 import { StickyActionBar } from '../components/ui/sticky-action-bar';
 import { SectionTitle } from '../components/ui/section-title';
 import { PdpHighlights } from '../components/product/pdp-highlights';
+import { EcoSwapCard } from '../components/product/eco-swap-card';
+import { ecoSwapShown } from '@tubutree/app-core/commerce/eco-swap';
 import { PdpBuyModes } from '../components/product/pdp-buy-modes';
 import {
   pdpBuyModeOrRetail,
@@ -1037,11 +1039,10 @@ export default function ProductDetailPage() {
     subscribePct: subPct,
   });
   const activeMode = pdpBuyModeOrRetail(buyModes, buyMode);
-  const highlights = pdpHighlights({
-    benefit: benefitText,
-    certifications: p.certifications,
-    eco: ecoFactLines((p as { ecoFacts?: unknown }).ecoFacts, selected?.id),
-  });
+  const ecoSwap = ecoSwapShown(config.pdpEcoSwapEnabled, { ecoFacts: (p as { ecoFacts?: unknown }).ecoFacts, variationId: selected?.id, ingredients: p.ingredients });
+  // Thẻ Đổi xanh đã nói lượng nhựa bớt được: bỏ dòng Giảm nhựa khỏi Điểm nổi bật để một con số không hiện hai lần.
+  const ecoLines = ecoFactLines((p as { ecoFacts?: unknown }).ecoFacts, selected?.id).filter((l) => !(ecoSwap && l.kind === 'PLASTIC_AVOIDED'));
+  const highlights = pdpHighlights({ benefit: benefitText, certifications: p.certifications, eco: ecoLines });
   const descriptionLead = pdpDescriptionLead(benefitText);
   const quickSpecs = pdpQuickSpecs({
     product: p,
@@ -1730,6 +1731,7 @@ export default function ProductDetailPage() {
 
       {/* ── Điểm nổi bật: tối đa 3 dòng gộp mô tả ngắn, Điểm cộng xanh, chứng nhận ── */}
       <PdpHighlights rows={highlights} productSlug={p.slug} />
+      {ecoSwap && <EcoSwapCard view={ecoSwap} />}
 
       {/* ── Chi tiết sản phẩm: một thẻ bo góc mở sẵn: cam kết theo vùng, thông số nhanh, Cách dùng, Mô tả (Xem thêm/Thu gọn); Thành phần là dòng gập cuối ── */}
       {hasDetails && (

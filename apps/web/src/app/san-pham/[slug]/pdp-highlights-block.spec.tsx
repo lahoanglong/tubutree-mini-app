@@ -72,6 +72,41 @@ describe('PdpHighlightsBlock (web, w47-01): mô tả ngắn + Điểm cộng xan
     expect(a.textContent).toBe('Nguồn: pannature.org, mở trang mới');
   });
 
+  describe('thẻ Đổi xanh (cờ catalog.pdp_eco_swap_enabled)', () => {
+    const INGREDIENTS = [{ name: 'Chiết xuất bồ hòn', benefit: 'Tạo bọt tự nhiên' }, { name: 'Glycerin thực vật', benefit: 'Giữ ẩm cho da tay' }, { name: 'Nước' }];
+    const swap = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-testid="eco-swap"]');
+
+    it('cờ tắt hoặc thiếu (mặc định): không có thẻ, Điểm nổi bật giữ dòng Giảm nhựa như cũ', async () => {
+      vi.stubGlobal('IntersectionObserver', undefined);
+      state.selectedId = 'v10l';
+      const c = await mount({ ingredients: INGREDIENTS });
+      expect(swap(c)).toBeNull();
+      expect(rows(c)).toHaveLength(2);
+    });
+
+    it('cờ bật, phân loại có sự thật Giảm nhựa: thẻ hiện dưới Điểm nổi bật, dòng Giảm nhựa rời Điểm nổi bật (một con số không hiện hai lần)', async () => {
+      vi.stubGlobal('IntersectionObserver', undefined);
+      state.selectedId = 'v10l';
+      const c = await mount({ ecoSwapEnabled: true, ingredients: INGREDIENTS });
+      const card = swap(c)!;
+      expect(card.textContent).toContain('Bớt ~1,2 kg nhựa mỗi món');
+      expect(card.textContent).toContain('≈ 20 chai nhựa');
+      expect(rows(c).map((li) => li.textContent).join(' ')).not.toContain('1,2 kg');
+      expect(rows(c)).toHaveLength(1);
+      const a = card.querySelector('a')!;
+      expect([a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')]).toEqual([SRC, '_blank', 'noopener noreferrer nofollow']);
+      expect(Array.from(card.querySelectorAll('li')).map((li) => li.textContent)).toEqual(['Glycerin thực vật · Giữ ẩm cho da tay', 'Chiết xuất bồ hòn · Tạo bọt tự nhiên']);
+      expect(card.querySelectorAll('button')).toHaveLength(0);
+    });
+
+    it('cờ bật nhưng phân loại đang chọn không có sự thật Giảm nhựa: không có thẻ', async () => {
+      vi.stubGlobal('IntersectionObserver', undefined);
+      const c = await mount({ ecoSwapEnabled: true, ingredients: INGREDIENTS });
+      expect(swap(c)).toBeNull();
+      expect(rows(c)).toHaveLength(1);
+    });
+  });
+
   it('không có IntersectionObserver: gửi eco_badge_opened một lần với loại đầu', async () => {
     vi.stubGlobal('IntersectionObserver', undefined);
     await mount();

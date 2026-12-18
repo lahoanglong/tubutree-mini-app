@@ -69,6 +69,8 @@ export const WEB_NAV_UNIFIED_BACK_KEY = 'web.nav_unified_back_enabled';
 export const PDP_ETA_ENABLED_KEY = 'shipping.pdp_eta_enabled';
 /** Web, trang chi tiết: bảng Enzyme tự nhiên so với hoá chất tổng hợp; mặc định tắt, chữ chờ duyệt, không cần migration. */
 export const PDP_NATURE_COMPARE_KEY = 'catalog.pdp_nature_compare_enabled';
+/** Trang chi tiết (Mini App và web): thẻ "Đổi xanh" (nhựa bớt được theo sự thật đã duyệt, thành phần chính); mặc định tắt, chữ chờ PO duyệt, không cần migration. */
+export const PDP_ECO_SWAP_KEY = 'catalog.pdp_eco_swap_enabled';
 /** Web, trang Bộ quà tặng: bài hỏi 3 câu chọn combo; mặc định tắt, bảng từ khoá chờ PO duyệt, không cần migration. */
 export const GREEN_STARTER_QUIZ_KEY = 'catalog.green_starter_quiz_enabled';
 
@@ -186,6 +188,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     unitPrice,
     pdpEta,
     pdpNatureCompare,
+    pdpEcoSwap,
     greenStarterQuiz,
     warehouseSchedule,
     perfRumEnabled,
@@ -277,6 +280,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     config.get<unknown>(UNIT_PRICE_ENABLED_KEY, false),
     config.get<unknown>(PDP_ETA_ENABLED_KEY, false),
     config.get<unknown>(PDP_NATURE_COMPARE_KEY, false),
+    config.get<unknown>(PDP_ECO_SWAP_KEY, false),
     config.get<unknown>(GREEN_STARTER_QUIZ_KEY, false),
     config.get<unknown>(WAREHOUSE_SCHEDULE_KEY, null),
     config.get<unknown>(PERF_RUM_ENABLED_KEY, false),
@@ -436,6 +440,7 @@ export async function buildPublicConfig(config: SystemConfigService, loadTiers: 
     // Trang chi tiết: "Nhận dự kiến …" theo `shippingEta` và câu còn thiếu để miễn phí giao hàng theo giỏ. Chỉ boolean true mới bật.
     pdpEtaEnabled: pdpEta === true,
     pdpNatureCompareEnabled: pdpNatureCompare === true,
+    pdpEcoSwapEnabled: pdpEcoSwap === true,
     greenStarterQuizEnabled: greenStarterQuiz === true,
     // Lịch kho (cắt đơn, ngày làm, ngày lễ, số ngày giao TP.HCM / tỉnh khác): khi cờ trên bật, trang chi tiết và thanh toán tính ngày nhận theo lịch này
     // thay cho khoảng ngày lịch `shippingEta`. Luôn đủ trường (trường hỏng về lịch chuẩn), app cũ không đọc thì bỏ qua.

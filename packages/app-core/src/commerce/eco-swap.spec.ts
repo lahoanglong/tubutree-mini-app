@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+import type { PublicEcoFact } from '../eco/facts';
+import { FORBIDDEN_TERMS } from '../shop-copy';
+import { claimsIn } from './copy-claims-guard';
+import { ECO_SWAP_COPY, ECO_SWAP_COPY_MAX, ECO_SWAP_INGREDIENTS_MAX, ecoSwapCopy, ecoSwapShown, ecoSwapView, type EcoSwapCopyKey } from './eco-swap';
+
+const plastic = (over: Partial<PublicEcoFact> = {}): PublicEcoFact => ({
+  kind: 'PLASTIC_AVOIDED',
+  variationId: null,
+  valueGrams: 1240,
+  label: null,
+  baselineText: 'so với 20 chai 500ml cùng loại',
+  co2Grams: null,
+  sourceUrl: 'https://www.pannature.org/bao-cao',
+  ...over,
+});
+
+describe('ecoSwapView: số nhựa chỉ từ sự thật Giảm nhựa đã duyệt', () => {
+  it('đủ số gam, mốc và nguồn: lượng nhựa, số chai đọc từ mốc, mốc viết hoa chữ đầu, tên miền nguồn', () => {
+    expect(ecoSwapView({ ecoFacts: [plastic()], variationId: null })).toEqual({
+      saved: 'Bớt ~1,2 kg nhựa mỗi món',
+      bottles: '≈ 20 chai nhựa',
+      baseline: 'So với 20 chai 500ml cùng loại',
+      sourceUrl: 'https://www.pannature.org/bao-cao',
+      sourceHost: 'pannature.org',
+      ingredients: [],
+      moreIngredients: 0,
+    });
+  });
+
+  it('mốc không nêu số chai thì không bịa số chai; không có mốc thì chỉ còn lượng nhựa', () => {
+    expect(ecoSwapView({ ecoFacts: [plastic({ baselineText: 'so với túi cùng dung tích' })], variationId: null })).toMatchObject({ bottles: null, baseline: 'So với túi cùng dung tích' });
+    expect(ecoSwapView({ ecoFacts: [plastic({ baselineText: null })], variationId: null })).toMatchObject({ bottles: null, baseline: null, saved: 'Bớt ~1,2 kg nhựa mỗi món' });
+    expect(ecoSwapView({ ecoFacts: [plastic({ baselineText: 'so với 0 chai' })], variationId: null })?.bottles).toBeNull();
+  });
+
+  it('số chai lớn có dấu chấm hàng nghìn', () => {
+    expect(ecoSwapView({ ecoFacts: [plastic({ baselineText: 'so với 1200 chai 500ml' })], variationId: null })?.bottles).toBe('≈ 1.200 chai nhựa');
+  });
+
+  it('dòng của đúng phân loại thắng dòng cả sản phẩm; phân loại khác không lẫn sang', () => {
+    const facts = [plastic({ valueGrams: 120, baselineText: 'so với 2 chai 500ml' }), plastic({ variationId: 'v10', valueGrams: 1240 })];
+    expect(ecoSwapView({ ecoFacts: facts, variationId: 'v10' })).toMatchObject({ saved: 'Bớt ~1,2 kg nhựa mỗi món', bottles: '≈ 20 chai nhựa' });
+    expect(ecoSwapView({ ecoFacts: facts, variationId: 'v05' })).toMatchObject({ saved: 'Bớt ~120 g nhựa mỗi món', bottles: '≈ 2 chai nhựa' });
+    expect(ecoSwapView({ ecoFacts: [plastic({ variationId: 'v10' })], variationId: 'v05' })).toBeNull();
+  });
+
+  it('không vẽ khi thiếu căn cứ: không có sự thật Giảm nhựa, số gam không dương, nguồn không phải https, dữ liệu lạ', () => {
+    const none: unknown[] = [
+      undefined,
+      null,
+      'x',
+      [],
+      [{ kind: 'REFILL_PACK', variationId: null, sourceUrl: 'https://a.vn' }],
+      [plastic({ valueGrams: null })],
+      [plastic({ valueGrams: 0 })],
+      [plastic({ sourceUrl: 'http://pannature.org' })],
+      [plastic({ sourceUrl: 'không phải link' })],
+    ];
+    for (const ecoFacts of none) expect(ecoSwapView({ ecoFacts, variationId: null })).toBeNull();
+  });
+});
+
+describe('ecoSwapView: thành phần chính là chữ admin nhập, không thêm tuyên bố', () => {
+  const view = (ingredients: unknown) => ecoSwapView({ ecoFacts: [plastic()], variationId: null, ingredients: ingredients as never })!;
+
+  it(`tối đa ${ECO_SWAP_INGREDIENTS_MAX} thành phần; ghi chú nói tới da, tay, trẻ nhỏ đứng trước, cùng hạng giữ thứ tự admin nhập`, () => {
+    const v = view([
+      { name: 'Nước' },
+      { name: 'Enzyme vỏ dứa', benefit: 'Làm sạch dầu mỡ' },
+      { name: 'Bồ hòn', benefit: 'Dịu với da tay' },
+      { name: 'Tinh dầu sả', benefit: 'Mùi nhẹ' },
+    ]);
+    expect(v.ingredients).toEqual([
+      { name: 'Bồ hòn', note: 'Dịu với da tay' },
+      { name: 'Enzyme vỏ dứa', note: 'Làm sạch dầu mỡ' },
+    ]);
+    expect(v.moreIngredients).toBe(2);
+  });
+
+  it('chữ "da" nằm trong từ khác ("dầu", "đa") không được tính là nói tới da', () => {
+    const v = view([
+      { name: 'A', benefit: 'Đa dụng, sạch dầu' },
+      { name: 'B', benefit: 'Cho bé' },
+    ]);
+    expect(v.ingredients.map((i) => i.name)).toEqual(['B', 'A']);
+  });
+
+  it('ghi chú có tuyên bố y tế bị bỏ, tên thành phần vẫn giữ; thẻ không tự viết thêm chữ nào', () => {
+    const v = view([{ name: 'Tinh dầu tràm', benefit: 'Kháng khuẩn, trị hăm cho bé' }]);
+    expect(v.ingredients).toEqual([{ name: 'Tinh dầu tràm', note: null }]);
+  });
+
+  it('bỏ dòng không tên và tên trùng, gập khoảng trắng, cắt ghi chú dài bằng "…"', () => {
+    const long = 'Làm sạch '.repeat(12).trim();
+    const v = view([{ name: '  ' }, { benefit: 'không tên' }, null, { name: 'Bồ  hòn', benefit: long }, { name: 'bồ hòn', benefit: 'trùng' }]);
+    expect(v.ingredients).toHaveLength(1);
+    expect(v.ingredients[0]!.name).toBe('Bồ hòn');
+    expect(v.ingredients[0]!.note!.length).toBeLessThanOrEqual(60);
+    expect(v.ingredients[0]!.note!.endsWith('…')).toBe(true);
+    expect(v.moreIngredients).toBe(0);
+  });
+
+  it('không có thành phần (null, sai kiểu) thì thẻ vẫn có phần nhựa', () => {
+    for (const raw of [null, undefined, 'x', {}]) expect(view(raw)).toMatchObject({ ingredients: [], moreIngredients: 0, bottles: '≈ 20 chai nhựa' });
+  });
+});
+
+describe('ecoSwapShown: cờ catalog.pdp_eco_swap_enabled', () => {
+  it('chỉ boolean true mới bật', () => {
+    const input = { ecoFacts: [plastic()], variationId: null };
+    for (const flag of [false, undefined, null, 'true', 1]) expect(ecoSwapShown(flag, input)).toBeNull();
+    expect(ecoSwapShown(true, input)).not.toBeNull();
+    expect(ecoSwapShown(true, { ecoFacts: [], variationId: null })).toBeNull();
+  });
+});
+
+describe('ECO_SWAP_COPY: ngân sách độ dài, thuật ngữ cấm, bộ chặn tuyên bố', () => {
+  const WORST: Record<string, string | number> = { g: '12,3 kg', n: '1.200', host: 'pannature.org' };
+  const keys = Object.keys(ECO_SWAP_COPY) as EcoSwapCopyKey[];
+
+  it.each(keys)('%s', (key) => {
+    const filled = ecoSwapCopy(key, WORST);
+    const max = ECO_SWAP_COPY_MAX[key];
+    if (max !== null) expect(filled.length).toBeLessThanOrEqual(max);
+    for (const t of FORBIDDEN_TERMS) expect(t.pattern.test(filled), `"${filled}" dùng thuật ngữ cấm, đổi thành "${t.use}"`).toBe(false);
+    expect(claimsIn(filled, 'strict')).toEqual([]);
+  });
+
+  it('con số nhựa luôn kèm dấu "~" hay "≈", thẻ có chữ "Ước tính"', () => {
+    expect(ECO_SWAP_COPY.saved).toContain('~');
+    expect(ECO_SWAP_COPY.bottles).toContain('≈');
+    expect(ECO_SWAP_COPY.estimate).toBe('Ước tính');
+  });
+});

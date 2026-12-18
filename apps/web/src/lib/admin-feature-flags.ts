@@ -297,6 +297,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Bảng biến mất khỏi trang sản phẩm trong vòng khoảng 1 giờ. Không dữ liệu nào bị xoá.',
   },
   {
+    key: 'catalog.pdp_eco_swap_enabled',
+    label: 'Thẻ "Đổi xanh" trên trang sản phẩm (Mini App và web)',
+    description: 'Trang sản phẩm hiện một thẻ gọn ở món có sự thật Giảm nhựa đã duyệt: lượng nhựa bớt được, số chai tương đương, nguồn và tối đa hai thành phần chính kèm ghi chú đã nhập ở sản phẩm. Cần bật cả cờ nhãn xanh. Chữ thẻ cần PO duyệt trước khi bật.',
+    fallback: false,
+    onWarning: 'Khách thấy thẻ "Đổi xanh" ở các món có sự thật Giảm nhựa đã duyệt; dòng Giảm nhựa không còn lặp ở Điểm nổi bật. Web có hiệu lực khi trang dựng lại (tối đa khoảng 1 giờ).',
+    offWarning: 'Thẻ biến mất khỏi trang sản phẩm, dòng Giảm nhựa trở lại Điểm nổi bật. Không dữ liệu nào bị xoá.',
+  },
+  {
     key: 'catalog.green_starter_quiz_enabled',
     group: 'display',
     label: 'Bài hỏi "Bộ khởi đầu nhà xanh" ở trang Bộ quà tặng web',
