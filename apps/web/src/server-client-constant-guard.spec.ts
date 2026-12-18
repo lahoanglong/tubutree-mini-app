@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
  * phải giá trị thật: `i < PRIORITY_CARDS` luôn sai, `className={pdpBand}` ra chuỗi lạ. Không báo lỗi lúc build hay test đơn vị (vitest không có RSC),
  * chỉ lộ trên HTML thật: /thuc-pham và /mua-le từng tải lười cả 4 ảnh đầu (LCP 7,5 giây ở 4G chậm). Spec này đi đồ thị import phía server từ mọi
  * trang/layout của `app/`, dừng ở ranh giới `'use client'`, và đòi giá trị dùng chung nằm ở mô-đun thường (vd `components/mini/priority-cards.ts`).
+ * Giới hạn: phân loại theo tên (PascalCase coi là component), import mặc định coi là component, `export *` trong barrel không lần theo.
  */
 const SRC = fileURLToPath(new URL('.', import.meta.url));
 const ENTRY_FILE = /^(page|layout|template|not-found|loading|default)\.tsx$/;
