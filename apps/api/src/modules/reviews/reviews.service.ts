@@ -31,7 +31,7 @@ import {
 import { REVIEW_HELPFUL_ENABLED_KEY, REVIEW_SHOP_REPLY_ENABLED_KEY, SHOP_REPLY_AUTHOR } from './review-feedback';
 import { assessReviewProductMatch, reviewListingOptions } from './review-product-match';
 import { removedImageUrls } from './review-removed-images';
-import { hiddenReviewImages } from './review-image-hide';
+import { fullyHiddenPhotoReviews, hiddenReviewImages } from './review-image-hide';
 import {
   clipComment,
   photoRewardCapLockKey,
@@ -639,10 +639,13 @@ export class ReviewsService {
     if (!product) throw new NotFoundException('Không tìm thấy sản phẩm.');
     const where = { productId: product.id, isVisible: true };
     const hasVideo = { videoUrl: { not: null } };
+    // Đánh giá còn ảnh trong DB mà mọi ảnh đều bị ẩn thì khách không thấy ảnh nào: không tính "Có ảnh" ở chip, bộ lọc lẫn dải ảnh.
+    const allHidden = await fullyHiddenPhotoReviews(this.prisma, this.config, product.id);
+    const hasPhoto: Prisma.ReviewWhereInput = { imageVersions: { isEmpty: false }, ...(allHidden.length > 0 ? { id: { notIn: allHidden } } : {}) };
     const listWhere: Prisma.ReviewWhereInput = {
       ...where,
       ...(filter.rating ? { rating: filter.rating } : {}),
-      ...(filter.media === 'photo' ? { imageVersions: { isEmpty: false } } : {}),
+      ...(filter.media === 'photo' ? hasPhoto : {}),
       ...(filter.media === 'video' || filter.hasVideo ? hasVideo : {}),
       ...reviewSourceWhere(filter.source),
     };
@@ -658,11 +661,11 @@ export class ReviewsService {
       this.prisma.review.groupBy({ by: ['rating'], where, _count: { _all: true } }),
       this.prisma.review.count({ where: { ...where, ...hasVideo } }),
       // Số trên chip "Có ảnh", trên mọi đánh giá đang hiện như các chip khác (không đếm trên 100 dòng đã trả).
-      this.prisma.review.count({ where: { ...where, imageVersions: { isEmpty: false } } }),
+      this.prisma.review.count({ where: { ...where, ...hasPhoto } }),
       this.prisma.review.groupBy({ by: ['source'], where, _count: { _all: true } }),
       // Dải ảnh: mỗi đánh giá có ít nhất một ảnh, nên MEDIA_GALLERY_LIMIT đánh giá mới nhất luôn đủ MEDIA_GALLERY_LIMIT ảnh nếu có.
       this.prisma.review.findMany({
-        where: { ...where, imageVersions: { isEmpty: false } },
+        where: { ...where, ...hasPhoto },
         orderBy: KEYSET_ORDER,
         select: { ...PUBLIC_REVIEW_SELECT, isVerified: true },
         take: MEDIA_GALLERY_LIMIT,
