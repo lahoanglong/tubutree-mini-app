@@ -5,9 +5,11 @@ import {
   FlashAdmissionService,
   LEASE_MS,
   MemoryFlashAdmissionStore,
+  RedisFlashAdmissionStore,
   TOKEN_TTL_MS,
   type FlashAdmissionStore,
 } from './flash-admission';
+import { resetQueueBreaker, withQueueTimeout } from '../../jobs/queue-timeout';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 
@@ -169,5 +171,19 @@ describe('FlashAdmissionService', () => {
     expect((await bad.svc.admit([line('i1')])).kind).toBe('busy');
     const unlimited = setup({ quota: 100, config: { [FLASH_ADMISSION_CAP_KEY]: 0 } });
     for (let i = 0; i < 20; i++) expect((await unlimited.svc.admit([line('i1')])).kind).toBe('admitted');
+  });
+});
+
+describe('RedisFlashAdmissionStore', () => {
+  afterEach(() => resetQueueBreaker());
+
+  it('Redis chậm lúc Giờ vàng đông: quá hạn của cổng không mở breaker Redis chung của cả tiến trình', async () => {
+    resetQueueBreaker();
+    const hang = () => new Promise<never>(() => undefined);
+    const store = new RedisFlashAdmissionStore({ client: Promise.resolve({ eval: hang, del: hang }) } as never);
+    const input = { itemId: 'i1', qty: 1, ticket: 't', nowMs: 0, leaseMs: LEASE_MS, cap: 5, tokenTtlMs: TOKEN_TTL_MS } as Parameters<FlashAdmissionStore['acquire']>[0];
+    const results = await Promise.allSettled([store.acquire(input), store.acquire(input), store.acquire(input), store.acquire(input)]);
+    expect(results.every((r) => r.status === 'rejected')).toBe(true);
+    await expect(withQueueTimeout(Promise.resolve('enqueued'), 'pancake enqueue', 50)).resolves.toBe('enqueued');
   });
 });

@@ -106,7 +106,9 @@ export class RedisFlashAdmissionStore implements FlashAdmissionStore {
   constructor(private readonly queue: Pick<Queue, 'client'>) {}
 
   private run<T>(label: string, fn: (c: RedisEval) => Promise<T>): Promise<T> {
-    return withQueueTimeout(this.queue.client.then((c) => fn(c as unknown as RedisEval)), `flash-admission:${label}`, STORE_TIMEOUT_MS);
+    // Hạn 500 ms ngắn hơn hạn chung nên event loop khựng lúc Giờ vàng đông cũng đủ quá hạn; nếu đếm vào breaker chung thì mở breaker
+    // 30 giây cho cả tiến trình (enqueue Pancake, thông báo, MSS cùng lỗi) đúng lúc cổng cần chặn nhất. Quá hạn ở đây chỉ rơi về đường dự phòng của cổng.
+    return withQueueTimeout(this.queue.client.then((c) => fn(c as unknown as RedisEval)), `flash-admission:${label}`, STORE_TIMEOUT_MS, { breaker: false });
   }
 
   async acquire(i: AcquireInput): Promise<AcquireResult> {
