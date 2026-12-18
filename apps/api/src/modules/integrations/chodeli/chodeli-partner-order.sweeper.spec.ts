@@ -3,7 +3,7 @@ import { readChodeliPartnerOrderEnv } from './chodeli-partner-order.config';
 import { CHODELI_PARTNER_ORDER_JOB_OPTIONS, chodeliPartnerOrderCancelJobId, chodeliPartnerOrderJobId, retryUntilOf } from './chodeli-partner-order.queue';
 import { CHODELI_PARTNER_ORDER_LOOKBACK_MS, CHODELI_PARTNER_ORDER_STATUSES, ChodeliPartnerOrderSweeper } from './chodeli-partner-order.sweeper';
 
-const ON = { NODE_ENV: 'production', PARTNER_B2C_ORDER_WEBHOOK_ENABLED: 'true', PARTNER_B2C_ORDER_WEBHOOK_URL: 'https://erp.example.test/hook', PARTNER_B2C_ORDER_WEBHOOK_SECRET: 'partner-secret-not-for-prod-0123456789' };
+const ON = { NODE_ENV: 'production', PARTNER_B2C_ORDER_WEBHOOK_ENABLED: 'true', PARTNER_B2C_ORDER_WEBHOOK_URL: 'https://erp.example.test/api/partner/orders/inbound', PARTNER_B2C_ORDER_WEBHOOK_SECRET: 'partner-secret-not-for-prod-0123456789' };
 const NOW = new Date('2026-12-17T08:00:00Z');
 const FOOD = { food: { date: '2026-12-18', cutoff: '21:00', afterCutoff: false } };
 const order = (code: string) => ({ order: { code, createdAt: new Date('2026-12-17T01:00:00Z'), shippingAddress: FOOD } });

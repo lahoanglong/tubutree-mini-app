@@ -1,16 +1,16 @@
 {
-  "secret": "test-secret",
-  "timestamp": 1797483600,
-  "description": "Đơn có hàng tươi và Mua hộ, đặt trước giờ chốt, giao D+1",
+  "secret": "test-secret-partner-inbound-0123456789",
+  "description": "Đơn Thực phẩm COD, đặt trước giờ chốt, giao D+1",
   "method": "POST",
-  "path": "/api/integrations/partner-b2c/orders",
+  "path": "/api/partner/orders/inbound",
   "headers": {
     "Content-Type": "application/json",
-    "X-Partner-Key-Id": "b2c-1",
-    "X-Partner-Timestamp": "1797483600",
-    "Idempotency-Key": "TB1234567"
+    "x-partner-signature": "sha256=effe82fb22da84c76cdb822c78f3bfdd0adcf5487871b6ed74484d683c1cbcbc"
   },
-  "signed_string": "1797483600.{\"schema\":\"partner_b2c.order.v1\",\"order\":{\"external_ref\":\"TB1234567\",\"created_at\":\"2026-12-17T01:00:00.000Z\",\"partial\":false,\"payment\":{\"method\":\"COD\",\"status\":\"PENDING\"},\"amounts\":{\"subtotal\":190000,\"discount\":0,\"shipping_fee\":15000,\"total\":205000},\"delivery\":{\"date\":\"2026-12-18\",\"cutoff\":\"21:00\",\"after_cutoff\":false,\"note\":\"Gọi trước khi giao\"},\"recipient\":{\"name\":\"Lan\",\"phone\":\"0901234567\",\"address\":\"1 Lê Lợi, Bến Nghé, Quận 1, TP.HCM\"},\"lines\":[{\"item_id\":\"cm5rau01a1b2c3d4e5f6g7h8\",\"name\":\"Rau muống\",\"variation\":\"1kg\",\"quantity\":2,\"unit_price\":50000,\"line_total\":100000,\"kind\":\"fresh\"},{\"item_id\":\"cm5gao02a1b2c3d4e5f6g7h8\",\"name\":\"Mua hộ gạo\",\"variation\":\"5kg\",\"quantity\":1,\"unit_price\":90000,\"line_total\":90000,\"kind\":\"mua_ho\"}]}}",
-  "signature": "v1=ea573895720883000e46dfdae38449041b6f83a2fda9428ef1f93beaf5ee8f96",
-  "raw_body": "{\"schema\":\"partner_b2c.order.v1\",\"order\":{\"external_ref\":\"TB1234567\",\"created_at\":\"2026-12-17T01:00:00.000Z\",\"partial\":false,\"payment\":{\"method\":\"COD\",\"status\":\"PENDING\"},\"amounts\":{\"subtotal\":190000,\"discount\":0,\"shipping_fee\":15000,\"total\":205000},\"delivery\":{\"date\":\"2026-12-18\",\"cutoff\":\"21:00\",\"after_cutoff\":false,\"note\":\"Gọi trước khi giao\"},\"recipient\":{\"name\":\"Lan\",\"phone\":\"0901234567\",\"address\":\"1 Lê Lợi, Bến Nghé, Quận 1, TP.HCM\"},\"lines\":[{\"item_id\":\"cm5rau01a1b2c3d4e5f6g7h8\",\"name\":\"Rau muống\",\"variation\":\"1kg\",\"quantity\":2,\"unit_price\":50000,\"line_total\":100000,\"kind\":\"fresh\"},{\"item_id\":\"cm5gao02a1b2c3d4e5f6g7h8\",\"name\":\"Mua hộ gạo\",\"variation\":\"5kg\",\"quantity\":1,\"unit_price\":90000,\"line_total\":90000,\"kind\":\"mua_ho\"}]}}"
+  "raw_body": "{\"externalOrderId\":\"TB1234567\",\"branch\":\"HCM\",\"deliveryDate\":\"2026-12-18\",\"deliverySlot\":\"09:00-11:00\",\"recipient\":{\"name\":\"Lan\",\"phone\":\"0901234567\",\"address\":\"1 Lê Lợi, Bến Nghé, Quận 1, TP.HCM\"},\"note\":\"Thu COD 205.000đ · Gọi trước khi giao\",\"items\":[{\"productId\":\"cm5rau01a1b2c3d4e5f6g7h8\",\"qty\":2},{\"productId\":\"cm5cac02a1b2c3d4e5f6g7h8\",\"qty\":2}]}",
+  "expected": {
+    "first_send": 201,
+    "resend_same_body": "200 duplicate=true",
+    "resend_other_body": "409 PAYLOAD_MISMATCH"
+  }
 }

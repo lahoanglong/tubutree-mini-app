@@ -11,8 +11,8 @@ afterEach(() => {
 });
 
 const ORDERS = [
-  { externalRef: 'TB1', kind: 'tao', reason: '409_past_cutoff', attempts: 1, failedAt: '2026-12-17T14:00:00.000Z' },
-  { externalRef: 'TB2', kind: 'huy', reason: '409_too_late', attempts: 1, failedAt: null },
+  { externalRef: 'TB1', kind: 'tao', reason: '409_item_unavailable', attempts: 1, failedAt: '2026-12-17T14:00:00.000Z' },
+  { externalRef: 'TB2', kind: 'huy', reason: 'cancel_manual', attempts: 1, failedAt: null },
   { externalRef: 'TB3', kind: 'chua_ro', reason: 'chua_ro', attempts: 2, failedAt: '2026-12-17T15:00:00.000Z' },
 ];
 
@@ -35,8 +35,8 @@ describe('PartnerB2cFailedOrdersCard', () => {
     const { r } = await open();
     const text = r.container.textContent ?? '';
     expect(text).toContain('Đơn ERP bị từ chối');
-    expect(text).toContain('Quá giờ chốt đơn của ERP');
-    expect(text).toContain('ERP đã soạn xong hoặc đang giao, không huỷ được');
+    expect(text).toContain('Có món không còn trong bảng giá ERP');
+    expect(text).toContain('Khách đã huỷ: từ chối nháp đơn này trên ERP rồi bấm Đã kiểm tay');
     expect(text).toContain('ERP chưa xác nhận đã nhận đơn hay chưa');
     const rows = Array.from(r.container.querySelectorAll('li'));
     expect(rows).toHaveLength(3);

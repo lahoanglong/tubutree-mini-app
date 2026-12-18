@@ -2,7 +2,12 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ackPartnerB2cOrder, getPartnerB2cFailedOrders, retryPartnerB2cOrder, type PartnerB2cFailedOrder } from '@/lib/admin-client';
+import {
+  ackPartnerB2cOrder,
+  getPartnerB2cFailedOrders,
+  retryPartnerB2cOrder,
+  type PartnerB2cFailedOrder,
+} from '@/lib/admin-client';
 import { actionErrorText } from '@/lib/admin-error-text';
 import { formatDateTime } from '@/lib/format-date';
 import { useConfirm } from './confirm-dialog';
@@ -22,10 +27,13 @@ function reasonText(reason: string): string {
   if (reason === 'timeout') return 'ERP không trả lời kịp';
   if (reason === 'network') return 'Không nối được ERP';
   if (reason === 'db') return 'Lỗi ghi dữ liệu bên Tubu';
-  if (reason.startsWith('409_too_late')) return 'ERP đã soạn xong hoặc đang giao, không huỷ được';
-  if (reason.startsWith('409_past_cutoff')) return 'Quá giờ chốt đơn của ERP';
-  if (reason.startsWith('409_conflict_payload')) return 'ERP đã có đơn này nhưng nội dung khác';
-  if (reason.startsWith('409_already_cancelled')) return 'ERP báo đơn này đã huỷ';
+  if (reason === 'cancel_manual')
+    return 'Khách đã huỷ: từ chối nháp đơn này trên ERP rồi bấm Đã kiểm tay';
+  if (reason.startsWith('400_validation'))
+    return 'ERP báo thiếu hoặc sai ngày giao, người nhận, địa chỉ';
+  if (reason.startsWith('409_item_unavailable')) return 'Có món không còn trong bảng giá ERP';
+  if (reason.startsWith('409_payload_mismatch')) return 'ERP đã có đơn này nhưng nội dung khác';
+  if (reason.startsWith('404')) return 'ERP không có chi nhánh hoặc sai đường dẫn';
   if (/^5\d\d/.test(reason)) return `ERP lỗi tạm (${reason})`;
   return `ERP từ chối (${reason})`;
 }
@@ -38,29 +46,47 @@ export function PartnerB2cFailedOrdersCard() {
   const qc = useQueryClient();
   const { confirm, dialog } = useConfirm();
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
-  const q = useQuery({ queryKey: KEY, queryFn: getPartnerB2cFailedOrders, refetchInterval: 60_000 });
+  const q = useQuery({
+    queryKey: KEY,
+    queryFn: getPartnerB2cFailedOrders,
+    refetchInterval: 60_000,
+  });
   const done = (text: string) => {
     setMsg({ tone: 'success', text });
     void qc.invalidateQueries({ queryKey: KEY });
   };
   const fail = (err: unknown) => setMsg({ tone: 'danger', text: actionErrorText(err) });
-  const retry = useMutation({ mutationFn: retryPartnerB2cOrder, onSuccess: () => done('Đã xếp lại để gửi.'), onError: fail });
-  const ack = useMutation({ mutationFn: ackPartnerB2cOrder, onSuccess: () => done('Đã ghi nhận kiểm tay.'), onError: fail });
+  const retry = useMutation({
+    mutationFn: retryPartnerB2cOrder,
+    onSuccess: () => done('Đã xếp lại để gửi.'),
+    onError: fail,
+  });
+  const ack = useMutation({
+    mutationFn: ackPartnerB2cOrder,
+    onSuccess: () => done('Đã ghi nhận kiểm tay.'),
+    onError: fail,
+  });
   const busy = retry.isPending || ack.isPending;
   const askAck = async (o: PartnerB2cFailedOrder) => {
     const ok = await confirm({
       title: `Đã kiểm tay đơn ${o.externalRef}?`,
-      message: 'Chỉ bấm khi đã xem bên ERP và tự xử lý xong. Hệ thống sẽ thôi nhặt lại và báo đơn này, và không gửi gì sang ERP.',
+      message:
+        'Chỉ bấm khi đã xem bên ERP và tự xử lý xong. Hệ thống sẽ thôi nhặt lại và báo đơn này, và không gửi gì sang ERP.',
       confirmLabel: 'Đã kiểm tay',
     });
     if (ok) ack.mutate(o.externalRef);
   };
   const orders = q.data?.orders ?? [];
   return (
-    <section aria-label="Đơn ERP bị từ chối" className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card">
+    <section
+      aria-label="Đơn ERP bị từ chối"
+      className="rounded-card border border-stone-200 bg-stone-0 p-4 shadow-card"
+    >
       {dialog}
       <h3 className="font-display text-sm font-semibold text-stone-900">Đơn ERP bị từ chối</h3>
-      <p className="mt-1 text-xs text-stone-600">Đơn Thực phẩm và Mua hộ gửi sang ERP Chợ Deli bị lỗi hoặc chưa rõ kết quả.</p>
+      <p className="mt-1 text-xs text-stone-600">
+        Đơn Thực phẩm và Mua hộ gửi sang ERP Chợ Deli bị lỗi hoặc chưa rõ kết quả.
+      </p>
       {msg && (
         <div className="mt-2">
           <Notice tone={msg.tone} role="status">
@@ -70,7 +96,11 @@ export function PartnerB2cFailedOrdersCard() {
       )}
       {q.isError ? (
         <div className="mt-2">
-          <LoadError message="Không tải được danh sách." onRetry={() => q.refetch()} retrying={q.isFetching} />
+          <LoadError
+            message="Không tải được danh sách."
+            onRetry={() => q.refetch()}
+            retrying={q.isFetching}
+          />
         </div>
       ) : q.isLoading ? (
         <p className="mt-2 text-xs text-stone-500">Đang tải…</p>
@@ -79,11 +109,18 @@ export function PartnerB2cFailedOrdersCard() {
       ) : (
         <ul className="mt-2 divide-y divide-stone-100">
           {orders.map((o) => (
-            <li key={`${o.kind}-${o.externalRef}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2">
+            <li
+              key={`${o.kind}-${o.externalRef}`}
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2"
+            >
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-sm font-medium text-stone-900">{o.externalRef}</span>
-                  <ToneBadge tone={o.kind === 'chua_ro' ? 'warning' : 'danger'}>{KIND_LABEL[o.kind]}</ToneBadge>
+                  <span className="font-mono text-sm font-medium text-stone-900">
+                    {o.externalRef}
+                  </span>
+                  <ToneBadge tone={o.kind === 'chua_ro' ? 'warning' : 'danger'}>
+                    {KIND_LABEL[o.kind]}
+                  </ToneBadge>
                 </div>
                 <p className="mt-0.5 break-words text-xs text-stone-600">
                   {reasonText(o.reason)}
@@ -93,11 +130,21 @@ export function PartnerB2cFailedOrdersCard() {
               </div>
               <div className="flex gap-2">
                 {o.kind !== 'chua_ro' && (
-                  <button type="button" disabled={busy} onClick={() => retry.mutate(o.externalRef)} className={BTN_XS_SECONDARY}>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => retry.mutate(o.externalRef)}
+                    className={BTN_XS_SECONDARY}
+                  >
                     Thử lại
                   </button>
                 )}
-                <button type="button" disabled={busy} onClick={() => void askAck(o)} className={BTN_XS_SECONDARY}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void askAck(o)}
+                  className={BTN_XS_SECONDARY}
+                >
                   Đã kiểm tay
                 </button>
               </div>
