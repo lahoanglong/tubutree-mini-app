@@ -77,7 +77,8 @@ export class ChodeliPartnerOrderAdminController {
   @Post('failed-orders/:code/ack')
   async ack(@Param('code') code: string): Promise<{ ok: true }> {
     if (!CODE_RE.test(code)) throw new NotFoundException({ error: 'not_found', message: 'not_found' });
-    const updated = await this.prisma.partnerOrderPush.updateMany({ where: { orderCode: code, ackedAt: null }, data: { ackedAt: new Date() } });
+    // Luôn ghi lại mốc giờ: bộ quét so `ackedAt` với `cancelRequestedAt`, nên lần kiểm tay thứ hai (cho lệnh huỷ hỏng sau khi đã kiểm lệnh tạo) phải mới hơn ý định huỷ.
+    const updated = await this.prisma.partnerOrderPush.updateMany({ where: { orderCode: code }, data: { ackedAt: new Date() } });
     let removed = 0;
     for (const id of [code, `cancel-${code}`]) {
       const job = await this.queue.getJob(id);

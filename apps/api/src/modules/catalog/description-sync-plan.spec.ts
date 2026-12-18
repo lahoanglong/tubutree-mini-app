@@ -35,7 +35,7 @@ describe('planDescriptionSync', () => {
     expect(s.ingredients).toContain('bao bì');
   });
   it('isChilledName: chỉ hàng tươi; hàng gia dụng, mỹ phẩm, hàng khô có chữ thực phẩm trong tên thì không', () => {
-    for (const fresh of ['Thịt ba chỉ heo', 'Cá hồi phi lê', 'Rau muống', 'Bó hoa hồng', 'Sữa tươi thanh trùng', 'Củ cải trắng']) expect([fresh, isChilledName(fresh)]).toEqual([fresh, true]);
+    for (const fresh of ['Thịt ba chỉ heo', 'Cá hồi phi lê', 'Rau muống', 'Bó hoa hồng', 'Sữa tươi thanh trùng', 'Củ cải trắng', 'Trứng gà ta hộp 10 quả', 'Hộp hoa hồng tươi', 'Thịt heo giả cầy']) expect([fresh, isChilledName(fresh)]).toEqual([fresh, true]);
     for (const dry of ['Sữa tắm bồ kết', 'Nước rửa rau củ quả', 'Nến thơm hương hoa nhài', 'Nước giặt của mẹ', 'Viên rửa chén hiệu quả cao', 'Cá cơm sấy khô', 'Bột rau má', 'Cải thìa giống', 'Cá ngừ đóng hộp', 'Sữa đặc có đường', 'Hoa sáp thơm', 'Hoa lụa', 'Nước hoà tan'.normalize('NFD')])
       expect([dry, isChilledName(dry)]).toEqual([dry, false]);
   });

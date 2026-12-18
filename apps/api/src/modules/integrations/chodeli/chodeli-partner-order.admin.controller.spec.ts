@@ -54,7 +54,7 @@ describe('ChodeliPartnerOrderAdminController', () => {
     const stub = { partnerOrderPush: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) } };
     const ctl = new ChodeliPartnerOrderAdminController(queue as never, stub as never);
     await expect(ctl.ack('TB1')).resolves.toEqual({ ok: true });
-    expect(stub.partnerOrderPush.updateMany).toHaveBeenCalledWith({ where: { orderCode: 'TB1', ackedAt: null }, data: { ackedAt: expect.any(Date) } });
+    expect(stub.partnerOrderPush.updateMany).toHaveBeenCalledWith({ where: { orderCode: 'TB1' }, data: { ackedAt: expect.any(Date) } });
     expect(createJob.remove).toHaveBeenCalled();
     expect(live.remove).not.toHaveBeenCalled();
     stub.partnerOrderPush.updateMany.mockResolvedValue({ count: 0 });
