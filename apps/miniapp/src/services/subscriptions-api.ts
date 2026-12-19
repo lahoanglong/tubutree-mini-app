@@ -63,6 +63,10 @@ export type CreatedSubscription = SubscriptionDTO & { firstOrder?: SubscriptionF
 export const isStaleSubscriptionError = (error: unknown): boolean =>
   isHttpError(error) && [400, 404, 409].includes(error.response?.status ?? 0);
 
+/** Gói chương trình mới còn được tặng Điểm Xanh chào gói không, theo chương trình (phiếu Đặt định kỳ chỉ hứa điểm khi true). */
+export const getProgramWelcome = () =>
+  api.get<Record<SubscribeProgram, boolean>>('/me/subscriptions/program-welcome').then((r) => r.data);
+
 export const getSubscriptions = async () =>
   (await takeMeBlock('subscriptions')) ?? api.get<SubscriptionDTO[]>('/me/subscriptions').then((r) => r.data);
 

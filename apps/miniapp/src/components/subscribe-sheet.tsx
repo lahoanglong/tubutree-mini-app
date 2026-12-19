@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';
 import {
-  programCostText,
-  programCycleQuote,
+  programCtaText,
   programGroupNote,
-  selfServeCopy,
+  programSheetLines,
   type ProgramShipping,
 } from '@tubutree/app-core/subscription-self-serve';
 import type { SubscribeProgram, SubscribeProgramOffer } from '@tubutree/app-core/api/subscriptions';
@@ -14,6 +13,7 @@ import { getAddresses } from '../services/shop-api';
 import { getWallet } from '../services/account-api';
 import {
   createSubscription,
+  getProgramWelcome,
   isStaleSubscriptionError,
   MAX_START_DAYS_AHEAD,
   type SubscriptionPaymentMethod,
@@ -62,16 +62,12 @@ export function SubscribeSheet({
   initialWeeks?: number;
   /** Chương trình Đặt định kỳ của gian hàng đối tác (Thực phẩm, Hoa): nhịp, % và cách trả theo chương trình; không có = hàng Tubu. */
   offer?: (SubscribeProgramOffer & { program: SubscribeProgram }) | null;
-  /** Gói chương trình: giá một món (giá bán, không theo Giờ vàng, như đơn kỳ) và phí giao gian hàng để hiện tiền mỗi kỳ. */
+  /** Gói chương trình: giá một món (giá bán, không theo Giờ vàng, như đơn kỳ) và phí giao gian hàng để hiện tiền đơn đầu và từ đơn 2. */
   unitPrice?: number;
   shipping?: ProgramShipping | null;
 }) {
   const t = viSubscriptions;
   const L = offer ? t.partner : t;
-  const quote =
-    offer && unitPrice !== undefined
-      ? programCycleQuote({ unitPrice, quantity, pct: offer.pct, shipping })
-      : null;
   const { openSnackbar } = useSnackbar();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -87,6 +83,18 @@ export function SubscribeSheet({
   // Gói đối tác chọn sẵn nhịp ngắn nhất chủ mở; nhịp đã chọn mà chủ vừa đóng thì về nhịp đó.
   const chosenWeeks = weeks !== undefined && (!offer || offer.weeks.includes(weeks)) ? weeks : (offer?.weeks[0] ?? initialWeeks);
   const needSlot = offer?.program === 'flower';
+  const welcomeQ = useQuery({ queryKey: ['subscribe-program-welcome'], queryFn: getProgramWelcome, enabled: visible && !!offer });
+  const lines =
+    offer && unitPrice !== undefined
+      ? programSheetLines({
+          unitPrice,
+          quantity,
+          pct: offer.pct,
+          weeks: chosenWeeks,
+          shipping,
+          welcome: welcomeQ.data?.[offer.program] === true,
+        })
+      : null;
   const addrQ = useQuery({ queryKey: ['addresses'], queryFn: getAddresses, enabled: visible });
   const walletQ = useQuery({ queryKey: ['wallet'], queryFn: getWallet, enabled: visible });
   // Truy vấn lỗi mà chưa có dữ liệu bị react-query đặt về pending lúc tải lại và xoá lỗi; giữ vùng lỗi + nút Thử lại đứng yên
@@ -114,6 +122,7 @@ export function SubscribeSheet({
     onSuccess: (sub, input) => {
       haptic('medium');
       void qc.invalidateQueries({ queryKey: ['subscriptions'] });
+      void qc.invalidateQueries({ queryKey: ['subscribe-program-welcome'] });
       const first = sub.firstOrder;
       if (first) {
         void qc.invalidateQueries({ queryKey: ['orders'] });
@@ -157,7 +166,7 @@ export function SubscribeSheet({
         if (!busy) onClose();
       }}
       dismissible={!busy}
-      title={t.sheetTitle(discountPct)}
+      title={offer ? programCtaText(offer.pct) : t.sheetTitle(discountPct)}
       numericTitle
       description={t.sheetBody}
       size="full"
@@ -192,10 +201,13 @@ export function SubscribeSheet({
         disabled={busy}
         partnerWeeks={offer?.weeks}
       />
-      {offer && quote && (
-        <div style={{ marginTop: 'var(--space-stack-xs)' }}>
+      {offer && lines && (
+        <div data-testid="subscribe-program-lines" style={{ marginTop: 'var(--space-stack-xs)' }}>
           <Text variant="body-sm" as="p" numeric style={{ fontWeight: 600 }}>
-            {selfServeCopy('programPerCycle', { cost: programCostText(quote.goods, quote.fee) })}
+            {lines.first}
+          </Text>
+          <Text variant="caption" tone="secondary" as="p" numeric>
+            {lines.next}
           </Text>
           <Text variant="caption" tone="tertiary" as="p">
             {programGroupNote(offer.program)}

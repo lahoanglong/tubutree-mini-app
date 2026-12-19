@@ -2,9 +2,14 @@ import {
   FLOWER_DELIVERY_SLOTS,
   FLOWER_STOREFRONT_SLUG,
   foodDeliveryFor,
+  PROGRAM_PCT_MAX,
+  PROGRAM_PCT_MIN,
+  programWelcomePointsPct,
   type FoodDelivery,
 } from '@tubutree/shared-types';
 import { vnDateKey } from '../../common/vn-time';
+
+export { PROGRAM_PCT_MAX, PROGRAM_PCT_MIN };
 
 /**
  * Đặt định kỳ cho hàng của gian hàng đối tác trong hệ sinh thái: Giỏ Thực Phẩm Tươi (Chợ Deli) và Hoa Tươi Định Kỳ (La Vie Est Belle).
@@ -29,15 +34,13 @@ export const PROGRAM_STOREFRONT_SLUG: Record<SubscribeProgram, string> = {
 /** Nhịp giao của chương trình: mỗi tuần, 2 tuần, mỗi tháng (4 tuần). */
 export const PROGRAM_INTERVAL_WEEKS = [1, 2, 4] as const;
 
-/** Trần % giảm chủ đặt được cho một chương trình (giảm 5–8% là mức kinh doanh, trần chặn gõ nhầm). */
-export const PROGRAM_PCT_MAX = 0.15;
 
 /** Đơn kỳ lên trước ngày giao một ngày (cron 03:00), để kho đối tác soạn kịp và Chợ Deli nhận đơn trước giờ chốt. */
 export const PROGRAM_LEAD_DAYS = 1;
 
 export interface ProgramSettings {
   enabled: boolean;
-  /** 0..PROGRAM_PCT_MAX. */
+  /** % giảm từ đơn thứ hai, PROGRAM_PCT_MIN..PROGRAM_PCT_MAX (3–5%). Đơn đầu luôn nguyên giá. */
   discountPct: number;
   /** Tập con khác rỗng của PROGRAM_INTERVAL_WEEKS, tăng dần. */
   intervalWeeks: number[];
@@ -45,7 +48,7 @@ export interface ProgramSettings {
 
 const DEFAULTS: Record<SubscribeProgram, ProgramSettings> = {
   food: { enabled: false, discountPct: 0.05, intervalWeeks: [1, 2, 4] },
-  flower: { enabled: false, discountPct: 0.08, intervalWeeks: [1, 2, 4] },
+  flower: { enabled: false, discountPct: 0.05, intervalWeeks: [1, 2, 4] },
 };
 
 /** Lỗi của một giá trị cấu hình, null khi hợp lệ. Dùng cho cả kiểm lúc admin lưu và đọc lúc chạy. */
@@ -64,10 +67,10 @@ export function programSettingsError(raw: unknown): string | null {
       v.discountPct !== undefined &&
       (typeof v.discountPct !== 'number' ||
         !Number.isFinite(v.discountPct) ||
-        v.discountPct <= 0 ||
+        v.discountPct < PROGRAM_PCT_MIN ||
         v.discountPct > PROGRAM_PCT_MAX)
     ) {
-      return `${key}.discountPct: cần số lớn hơn 0, tối đa ${PROGRAM_PCT_MAX} (0.05 = 5%)`;
+      return `${key}.discountPct: cần số từ ${PROGRAM_PCT_MIN} đến ${PROGRAM_PCT_MAX} (0.05 = 5%)`;
     }
     if (v.intervalWeeks !== undefined) {
       const w = v.intervalWeeks;
@@ -201,4 +204,49 @@ export function monthlyRecurring(goodsPerCycle: number, intervalWeeks: number): 
   )
     return 0;
   return Math.round((goodsPerCycle * 52) / 12 / intervalWeeks);
+}
+
+/**
+ * Đơn định kỳ của khách ở gian hàng chương trình, chưa huỷ (đơn đã trả hàng vẫn có: nó đã được giao, đã nhận điểm chào gói).
+ * Một đơn có thể gom nhiều gói: gói chính ở `subscriptionId`, mọi gói (kể cả gói chính) ở `items[].subscriptionId`.
+ */
+export interface ProgramHistoryOrder {
+  status: string;
+  subscriptionId: string | null;
+  fulfillerStorefrontId: string | null;
+  items: { subscriptionId: string | null }[];
+}
+
+/**
+ * Chỉ đơn đã giao thành công mới mở giảm cho kỳ sau. Đơn còn huỷ được (CONFIRMED, PACKED do khách; SHIPPING do gian hàng bấm "Giao không
+ * thành công") thì chưa: đặt gói, nhận đơn 2 có giảm rồi huỷ / từ chối nhận đơn 1 thì không còn lối.
+ */
+export const PROGRAM_UNLOCK_STATUSES: readonly string[] = ['DELIVERED'];
+
+/**
+ * Kỳ này của gói tính thế nào (chủ chốt 18/12, U3): gói đã có đơn giao thành công thì giảm % đã chốt; chưa có thì nguyên giá,
+ * và tặng Điểm Xanh chào gói khi khách chưa từng có đơn định kỳ nào ở gian hàng này (mỗi khách một lần mỗi chương trình,
+ * huỷ gói đăng ký lại không nhận lần hai, đơn đầu đã trả hàng cũng tính là đã nhận). `history` đã lọc bỏ đơn huỷ.
+ * `ordered`: gói đã có đơn nào chưa (thẻ gói nói "đơn đầu nguyên giá" hay "chờ đơn trước giao xong").
+ */
+export function programLineStage(
+  history: readonly ProgramHistoryOrder[],
+  subId: string,
+  storefrontId: string,
+  intervalWeeks: number,
+): { discounted: boolean; welcomePct: number | null; ordered: boolean } {
+  const ofSub = history.filter((o) => o.subscriptionId === subId || o.items.some((i) => i.subscriptionId === subId));
+  const ordered = ofSub.length > 0;
+  const discounted = ofSub.some((o) => PROGRAM_UNLOCK_STATUSES.includes(o.status));
+  if (discounted) return { discounted, welcomePct: null, ordered };
+  return {
+    discounted,
+    welcomePct: programWelcomeTaken(history, storefrontId) ? null : programWelcomePointsPct(intervalWeeks),
+    ordered,
+  };
+}
+
+/** Khách đã có đơn định kỳ (chưa huỷ) ở gian hàng này: điểm chào gói đã tặng hoặc đang chờ đơn đó giao. */
+export function programWelcomeTaken(history: readonly ProgramHistoryOrder[], storefrontId: string): boolean {
+  return history.some((o) => o.fulfillerStorefrontId === storefrontId);
 }

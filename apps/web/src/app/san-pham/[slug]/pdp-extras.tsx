@@ -14,7 +14,7 @@ import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { productTrustStrip, type ProductTrustStripView } from '@tubutree/app-core/commerce/product-trust-strip';
 import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';
 import { programOfferFor, type SubscribeProgram } from '@tubutree/app-core/api/subscriptions';
-import type { ProgramShipping } from '@tubutree/app-core/subscription-self-serve';
+import { programCtaText, type ProgramShipping } from '@tubutree/app-core/subscription-self-serve';
 import { createGroupBuy } from '@tubutree/app-core/api/groupbuy';
 import { affiliateMeQuery } from '@tubutree/app-core/queries/affiliate';
 import { couponsQuery } from '@tubutree/app-core/queries/loyalty';
@@ -361,7 +361,7 @@ export function PdpSold({ text, product, slot }: { text: string; product: { vari
 interface PdpVariation {
   id: string;
   stock: number;
-  /** Giá để tấm Đặt định kỳ của gói chương trình tính tiền mỗi kỳ (như đơn kỳ: giá bán, không theo Giờ vàng); thiếu thì tấm không hiện dòng tiền. */
+  /** Giá để tấm Đặt định kỳ của gói chương trình tính tiền đơn đầu và từ đơn 2 (như đơn kỳ: giá bán, không theo Giờ vàng); thiếu thì tấm không hiện dòng tiền. */
   retailPrice?: number;
   salePrice?: number | null;
 }
@@ -466,7 +466,9 @@ export function PdpSubscribeRow({
     <div>
       <button type="button" data-testid="pdp-subscribe-open" onClick={onClick} className="tubu-buy-mode-action tubu-press">
         <Repeat size={18} aria-hidden="true" />
-        <span className="tubu-buy-mode-action-text">{pct === null ? fillCopy('pdp.subscribeSaveNoPct') : fillCopy('pdp.subscribeSave', { pct })}</span>
+        <span className="tubu-buy-mode-action-text">
+          {offer ? programCtaText(offer.pct) : pct === null ? fillCopy('pdp.subscribeSaveNoPct') : fillCopy('pdp.subscribeSave', { pct })}
+        </span>
         <ChevronRight size={18} aria-hidden="true" />
       </button>
       {notice && (

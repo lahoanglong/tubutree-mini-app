@@ -82,7 +82,7 @@ describe('PdpBuyModeStrip: hàng gian hàng đối tác', () => {
     expect(mode.textContent).toBe('Định kỳ Tiết kiệm 5%');
     click(mode);
     const open = container.querySelector<HTMLButtonElement>('[data-testid="pdp-subscribe-open"]')!;
-    expect(open.textContent).toBe('Đặt định kỳ — tiết kiệm 5%');
+    expect(open.textContent).toBe('Đặt định kỳ — giảm 5% từ đơn 2');
     click(open);
     await flush();
     expect(container.ownerDocument.querySelector('[data-testid="sub-sheet"]')).not.toBeNull();

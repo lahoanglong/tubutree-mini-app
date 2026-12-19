@@ -7,6 +7,7 @@ import {
   MAX_START_DAYS_AHEAD,
   SUBSCRIPTION_PAYMENT_METHODS,
   createSubscription,
+  getProgramWelcome,
   subscriptionIntervalLabel,
   type programOfferFor,
   type SubscriptionPaymentMethod,
@@ -28,10 +29,9 @@ import { usePublicConfig } from '@/lib/use-public-config';
 import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import {
-  programCostText,
-  programCycleQuote,
+  programCtaText,
   programGroupNote,
-  selfServeCopy,
+  programSheetLines,
   type ProgramShipping,
 } from '@tubutree/app-core/subscription-self-serve';
 import {
@@ -114,14 +114,10 @@ export function SubscribeSheet({
   initialWeeks?: number;
   /** Gói chương trình đối tác: nhịp, % và loại (hoa có thêm khung giờ, lời chúc) lấy từ đây; thiếu thì hàng Tubu như trước. */
   offer?: SubscribeProgramOffer | null;
-  /** Gói chương trình: giá một món (giá bán, không theo Giờ vàng, như đơn kỳ) và phí giao gian hàng để hiện tiền mỗi kỳ. */
+  /** Gói chương trình: giá một món (giá bán, không theo Giờ vàng, như đơn kỳ) và phí giao gian hàng để hiện tiền đơn đầu và từ đơn 2. */
   unitPrice?: number;
   shipping?: ProgramShipping | null;
 }) {
-  const quote =
-    offer && unitPrice !== undefined
-      ? programCycleQuote({ unitPrice, quantity, pct: offer.pct, shipping })
-      : null;
   const router = useRouter();
   const qc = useQueryClient();
   const payGroup = useRovingGroup();
@@ -139,6 +135,22 @@ export function SubscribeSheet({
   const payMethods = offer ? PROGRAM_PAY_METHODS : SUBSCRIPTION_PAYMENT_METHODS;
   // Chủ vừa tắt nhịp đang chọn (cấu hình tải lại khi sheet mở): về nhịp đầu còn mở thay vì gửi nhịp máy chủ sẽ từ chối.
   const sendWeeks = offer && !offer.weeks.includes(weeks) ? offer.weeks[0]! : weeks;
+  const welcomeQ = useQuery({
+    queryKey: ['subscribe-program-welcome'],
+    queryFn: () => getProgramWelcome(coreHttp),
+    enabled: visible && !!offer,
+  });
+  const lines =
+    offer && unitPrice !== undefined
+      ? programSheetLines({
+          unitPrice,
+          quantity,
+          pct: offer.pct,
+          weeks: sendWeeks,
+          shipping,
+          welcome: welcomeQ.data?.[offer.program] === true,
+        })
+      : null;
   const addrQ = useQuery({ queryKey: ['addresses'], queryFn: getAddresses, enabled: visible });
   const walletQ = useQuery({ queryKey: ['wallet'], queryFn: getWallet, enabled: visible });
   // Truy vấn lỗi mà chưa có dữ liệu bị react-query đặt về pending lúc tải lại và xoá lỗi; giữ vùng lỗi + nút Thử lại đứng yên
@@ -183,6 +195,7 @@ export function SubscribeSheet({
     onMutate: () => setCreateError(null),
     onSuccess: (sub) => {
       void qc.invalidateQueries({ queryKey: ['subscriptions'] });
+      void qc.invalidateQueries({ queryKey: ['subscribe-program-welcome'] });
       const first = sub.firstOrder;
       if (first) {
         void qc.invalidateQueries({ queryKey: ['orders'] });
@@ -241,7 +254,13 @@ export function SubscribeSheet({
         if (!busy) onClose();
       }}
       dismissible={!busy}
-      title={discountPct === null ? fillCopy('pdp.subscribeSaveNoPct') : fillCopy('pdp.subscribeSave', { pct: discountPct })}
+      title={
+        offer
+          ? programCtaText(offer.pct)
+          : discountPct === null
+            ? fillCopy('pdp.subscribeSaveNoPct')
+            : fillCopy('pdp.subscribeSave', { pct: discountPct })
+      }
       numericTitle
       description="Tự giao lại theo chu kỳ bạn chọn. Tạm dừng hoặc huỷ lúc nào cũng được."
       size="full"
@@ -279,15 +298,15 @@ export function SubscribeSheet({
           </Chip>
         ))}
       </div>
-      {offer && quote && (
-        <div className="mt-1">
-          <p
-            data-testid="subscribe-program-cost"
-            className="text-sm font-semibold tabular-nums text-[color:var(--color-text-primary)]"
-          >
-            {selfServeCopy('programPerCycle', { cost: programCostText(quote.goods, quote.fee) })}
+      {offer && lines && (
+        <div data-testid="subscribe-program-lines" className="mt-1">
+          <p className="text-sm font-semibold tabular-nums text-[color:var(--color-text-primary)]">
+            {lines.first}
           </p>
-          <p className="text-xs text-[color:var(--color-text-secondary)]">
+          <p className="text-xs tabular-nums text-[color:var(--color-text-secondary)]">
+            {lines.next}
+          </p>
+          <p className="text-xs text-[color:var(--color-text-tertiary)]">
             {programGroupNote(offer.program)}
           </p>
         </div>

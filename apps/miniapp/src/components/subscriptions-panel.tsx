@@ -16,6 +16,7 @@ import {
   canActOnCycle,
   nextTierText,
   programCostText,
+  programStageText,
   runNowConfirmBody,
   runNowDoneText,
   selfServeCopy,
@@ -336,6 +337,7 @@ function SubscriptionCard({
   onCancel: () => void;
 }) {
   const cycle = subscriptionCycleView(s);
+  const stage = programStageText(s);
   // Gói không chạy nói rõ vì sao và cách chạy lại; không biết lý do (gói dừng từ trước, API cũ) thì chỉ dòng chung.
   const pause = s.status === 'ACTIVE' ? null : subscriptionPauseView(s.pausedReason, s.program);
   // Gói chương trình: mỗi đơn kỳ tính phí giao của gian hàng, nên thẻ nói cả phí; API cũ chưa trả phí thì chỉ tiền hàng như trước.
@@ -359,6 +361,11 @@ function SubscriptionCard({
               ? `${subscriptionIntervalLabel(s.intervalWeeks)} · ${programCost}`
               : viSubscriptions.perCycle(s.intervalWeeks, formatVnd(cycle.goods))}
           </Text>
+          {stage && (
+            <Text variant="caption" tone="secondary" as="div" numeric data-testid="subscription-program-stage">
+              {stage}
+            </Text>
+          )}
           {cycle.discount > 0 && (
             <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
               <Text variant="caption" tone="tertiary" as="s" numeric>

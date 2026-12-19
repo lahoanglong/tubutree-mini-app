@@ -1590,6 +1590,9 @@ model OrderItem {
   flashSaleItemId     String?
   /// Dòng quà tặng dùng thử 0đ theo mốc giỏ (gift-tiers): không phải hàng khách mua, nên Mua lại, "đã bán", "Thường mua kèm" bỏ qua.
   isGift              Boolean              @default(false)
+  /// Gói định kỳ sinh ra dòng này. Đơn kỳ gom nhiều gói cùng gian hàng, cùng địa chỉ, cùng ngày (một phí giao) nên gói của từng dòng nằm ở đây;
+  /// `Order.subscriptionId` chỉ là gói chính. Null ở đơn không định kỳ và đơn định kỳ cũ. Không khoá ngoại, không chỉ mục: tra theo gói luôn đi qua `orders.userId`.
+  subscriptionId      String?
   /// Số đơn vị của dòng này CHƯA có hàng thật để giữ chỗ — chỉ > 0 cho đơn ĐẠI LÝ khi đặt vượt
   /// tồn (§ DealerService.placeOrder cho đặt trước thay vì từ chối). Với mọi đơn khác luôn 0.
   /// `quantity - backorderedQty` là số đã thực sự trừ kho (dùng khi hoàn kho lúc huỷ/trả).

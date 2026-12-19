@@ -222,10 +222,10 @@ export const EXTRA_CONFIGS: readonly ExtraConfig[] = [
   // Đặt định kỳ cho gian hàng đối tác: nạp bằng mặc định trong mã (cả hai TẮT) để chủ thấy khoá ở tab Cấu hình và bật khi sẵn sàng.
   {
     key: 'subscribe.partner_programs',
-    value: { food: { enabled: false, discountPct: 0.05, intervalWeeks: [1, 2, 4] }, flower: { enabled: false, discountPct: 0.08, intervalWeeks: [1, 2, 4] } },
+    value: { food: { enabled: false, discountPct: 0.05, intervalWeeks: [1, 2, 4] }, flower: { enabled: false, discountPct: 0.05, intervalWeeks: [1, 2, 4] } },
     category: 'subscribe',
-    description: 'Đặt định kỳ cho hàng gian hàng đối tác tự giao: food = Giỏ Thực Phẩm Tươi (Chợ Deli), flower = Hoa Tươi Định Kỳ (La Vie Est Belle). enabled bật/tắt từng chương trình; discountPct là phần giảm (0.05 = 5%, tối đa 0.15), chốt vào gói lúc khách đăng ký; intervalWeeks là nhịp giao chọn được trong 1 (mỗi tuần), 2, 4 (mỗi tháng). Hàng Tubu vẫn theo subscribe.discount_tiers.',
-    fallbackSource: { file: 'src/modules/subscriptions/partner-programs.ts', text: "food: { enabled: false, discountPct: 0.05, intervalWeeks: [1, 2, 4] },\n  flower: { enabled: false, discountPct: 0.08, intervalWeeks: [1, 2, 4] }," },
+    description: 'Đặt định kỳ cho hàng gian hàng đối tác tự giao: food = Giỏ Thực Phẩm Tươi (Chợ Deli), flower = Hoa Tươi Định Kỳ (La Vie Est Belle). enabled bật/tắt từng chương trình; discountPct là phần giảm từ đơn thứ hai (0.03 đến 0.05 = 3–5%), chốt vào gói lúc khách đăng ký; đơn đầu luôn nguyên giá và tặng Điểm Xanh 5% (giao mỗi tuần, 2 tuần) hoặc 8% (mỗi tháng), cộng khi đơn giao thành công; intervalWeeks là nhịp giao chọn được trong 1 (mỗi tuần), 2, 4 (mỗi tháng). Hàng Tubu vẫn theo subscribe.discount_tiers.',
+    fallbackSource: { file: 'src/modules/subscriptions/partner-programs.ts', text: "food: { enabled: false, discountPct: 0.05, intervalWeeks: [1, 2, 4] },\n  flower: { enabled: false, discountPct: 0.05, intervalWeeks: [1, 2, 4] }," },
   },
   // Giá thành viên: mặc định TẮT (khách nào cũng chỉ thấy giá bán lẻ); bật chỉ khi chủ chốt định nghĩa khách cũ và mức giá.
   { key: 'pricing.member_price_enabled', value: false, category: 'pricing', description: 'Bật "Giá thành viên": khách đã đăng nhập thấy giá sau voucher ở sản phẩm và giỏ. Tắt (mặc định) thì mọi khách chỉ thấy giá bán lẻ và route giá thành viên trả 404.', fallbackSource: { file: MEMBER_PRICING, text: 'config.get<boolean>(MEMBER_PRICE_FLAG, false)' } },

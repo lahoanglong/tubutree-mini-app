@@ -7,8 +7,11 @@ import {
   isRescheduleDateAllowed,
   nextTierText,
   programCostText,
+  programCtaText,
   programCycleQuote,
   programGroupNote,
+  programSheetLines,
+  programStageText,
   rescheduleOptions,
   rescheduleRange,
   runNowConfirmBody,
@@ -35,6 +38,8 @@ describe('chữ tự phục vụ gói định kỳ', () => {
       goods: '9.999.999đ',
       fee: '9.999.999đ',
       cost: programCostText(9_999_999, 9_999_999),
+      points: '999.999',
+      w: 8,
     };
     for (const key of Object.keys(SUBSCRIPTION_SELF_SERVE_COPY) as SubscriptionSelfServeCopyKey[]) {
       const max = SUBSCRIPTION_SELF_SERVE_MAX[key];
@@ -58,9 +63,6 @@ describe('tiền một kỳ gói chương trình đối tác (U1)', () => {
       programCycleQuote({ unitPrice: 35_000, quantity: 1, pct: 0.05, shipping: store }),
     ).toEqual({ goods: 33_250, fee: 30_000 });
     expect(programCostText(33_250, 30_000)).toBe('33.250đ + 30.000đ phí giao');
-    expect(selfServeCopy('programPerCycle', { cost: programCostText(33_250, 30_000) })).toBe(
-      'Mỗi kỳ: 33.250đ + 30.000đ phí giao',
-    );
   });
 
   it('tiền hàng TRƯỚC giảm đạt ngưỡng thì miễn phí giao; gian hàng không có ngưỡng thì luôn tính phí', () => {
@@ -95,6 +97,56 @@ describe('tiền một kỳ gói chương trình đối tác (U1)', () => {
   it('câu gộp đơn: hoa nói thêm khung giờ và lời chúc', () => {
     expect(programGroupNote('food')).toContain('chỉ tính phí giao một lần');
     expect(programGroupNote('flower')).toContain('khung giờ, lời chúc');
+  });
+});
+
+describe('gói chương trình: đơn 1 nguyên giá + Điểm Xanh, từ đơn 2 giảm (chủ chốt 18/12 20:53)', () => {
+  const store = { shippingFee: 20_000, freeShipFrom: 300_000 };
+
+  it('phiếu giao mỗi tuần: đơn đầu nguyên giá + phí giao, tặng 5% Điểm Xanh; từ đơn 2 giảm 5%', () => {
+    expect(
+      programSheetLines({ unitPrice: 100_000, quantity: 2, pct: 0.05, weeks: 1, shipping: store, welcome: true }),
+    ).toEqual({
+      first: 'Đơn đầu: 200.000đ + 20.000đ phí giao · tặng 10.000 Điểm Xanh',
+      next: 'Từ đơn 2: 190.000đ + 20.000đ phí giao, giảm 5%',
+    });
+  });
+
+  it('giao mỗi tháng tặng 8%; tiền hàng đạt ngưỡng thì miễn phí giao; thiếu phí giao thì không hiện số', () => {
+    const monthly = programSheetLines({ unitPrice: 100_000, quantity: 3, pct: 0.04, weeks: 4, shipping: store, welcome: true });
+    expect(monthly?.first).toBe('Đơn đầu: 300.000đ, miễn phí giao · tặng 24.000 Điểm Xanh');
+    expect(monthly?.next).toBe('Từ đơn 2: 288.000đ, miễn phí giao, giảm 4%');
+    expect(
+      programSheetLines({ unitPrice: 50_000, quantity: 1, pct: 0.05, weeks: 2, shipping: null, welcome: true }),
+    ).toBeNull();
+  });
+
+  it('khách đã có đơn định kỳ ở gian hàng (hay chưa biết): phiếu không hứa điểm chào gói', () => {
+    const lines = programSheetLines({ unitPrice: 100_000, quantity: 2, pct: 0.05, weeks: 1, shipping: store, welcome: false });
+    expect(lines?.first).toBe('Đơn đầu: 200.000đ + 20.000đ phí giao');
+  });
+
+  it('nút ở trang sản phẩm nói giảm từ đơn 2', () => {
+    expect(programCtaText(0.05)).toBe('Đặt định kỳ — giảm 5% từ đơn 2');
+  });
+
+  it('thẻ gói: đơn đầu nói điểm tặng; chờ đơn trước giao thì nói giảm từ kỳ sau; đã giảm, hàng Tubu, API cũ: không có dòng', () => {
+    const base = { program: 'food' as const, programDiscountPct: 0.05 };
+    expect(programStageText({ ...base, discountActive: false, welcomePointsPct: 0.08 })).toBe(
+      'Đơn đầu tặng 8% Điểm Xanh, từ đơn 2 giảm 5%',
+    );
+    expect(programStageText({ ...base, discountActive: false, welcomePointsPct: null })).toBe(
+      'Giảm 5% từ kỳ sau khi đơn trước giao xong',
+    );
+    // Gói chưa có đơn nào, khách đã nhận điểm ở gian hàng: chưa có "đơn trước" để chờ.
+    expect(
+      programStageText({ ...base, discountActive: false, welcomePointsPct: null, programOrdered: false }),
+    ).toBe('Đơn đầu nguyên giá, từ đơn 2 giảm 5%');
+    expect(programStageText({ ...base, discountActive: true, welcomePointsPct: null })).toBeNull();
+    expect(
+      programStageText({ program: null, discountActive: null, programDiscountPct: null, welcomePointsPct: null }),
+    ).toBeNull();
+    expect(programStageText({ program: 'food' })).toBeNull();
   });
 });
 

@@ -1,4 +1,4 @@
-import { floorMoneyByRate } from '@tubutree/shared-types';
+import { floorMoneyByRate, programWelcomePointsPct } from '@tubutree/shared-types';
 import { fillTemplate } from './copy-template';
 import { vnd } from './commerce/money';
 import {
@@ -29,7 +29,13 @@ export const SUBSCRIPTION_SELF_SERVE_COPY = {
   tierPill: 'Thêm {n} gói định kỳ để được giảm {pct}%',
   programCost: '{goods} + {fee} phí giao',
   programCostFreeShip: '{goods}, miễn phí giao',
-  programPerCycle: 'Mỗi kỳ: {cost}',
+  programCta: 'Đặt định kỳ — giảm {pct}% từ đơn 2',
+  programFirst: 'Đơn đầu: {cost}',
+  programFirstPoints: 'Đơn đầu: {cost} · tặng {points} Điểm Xanh',
+  programNext: 'Từ đơn 2: {cost}, giảm {pct}%',
+  programCardWelcome: 'Đơn đầu tặng {w}% Điểm Xanh, từ đơn 2 giảm {pct}%',
+  programCardPending: 'Giảm {pct}% từ kỳ sau khi đơn trước giao xong',
+  programCardFirst: 'Đơn đầu nguyên giá, từ đơn 2 giảm {pct}%',
   programGroupNote:
     'Gói cùng gian hàng, địa chỉ, ngày giao và cách trả được gộp một đơn, chỉ tính phí giao một lần.',
   programGroupNoteFlower:
@@ -57,7 +63,13 @@ export const SUBSCRIPTION_SELF_SERVE_MAX: Record<SubscriptionSelfServeCopyKey, n
   tierPill: 44,
   programCost: 36,
   programCostFreeShip: 28,
-  programPerCycle: 44,
+  programCta: 32,
+  programFirst: 46,
+  programFirstPoints: 70,
+  programNext: 56,
+  programCardWelcome: 48,
+  programCardPending: 48,
+  programCardFirst: 44,
   programGroupNote: 100,
   programGroupNoteFlower: 110,
 };
@@ -200,6 +212,62 @@ export function programCostText(goods: number, fee: number): string {
 /** Câu báo gộp đơn của gói chương trình: gói hoa gộp thêm điều kiện khung giờ và lời chúc (một đơn chỉ có một khung, một thiệp). */
 export const programGroupNote = (program: 'food' | 'flower'): string =>
   selfServeCopy(program === 'flower' ? 'programGroupNoteFlower' : 'programGroupNote');
+
+/** Nhãn nút Đặt định kỳ của gói chương trình (trang sản phẩm, tiêu đề phiếu): chủ chốt 18/12 đơn đầu nguyên giá, nên nói rõ giảm từ đơn 2. */
+export const programCtaText = (pct: number): string =>
+  selfServeCopy('programCta', { pct: Math.round(pct * 100) });
+
+/**
+ * Hai dòng tiền trên phiếu đăng ký gói chương trình (chủ chốt 18/12): đơn đầu nguyên giá kèm Điểm Xanh chào gói (5% giao mỗi tuần, 2 tuần;
+ * 8% mỗi tháng; 1 điểm = 1đ), từ đơn 2 giảm % gian hàng; mỗi dòng kèm phí giao như `programCycleQuote`. Chỉ hứa điểm khi `welcome` = true
+ * (GET /me/subscriptions/program-welcome): khách đã có đơn định kỳ ở gian hàng này thì máy chủ không tặng lại; chưa biết thì không hứa.
+ */
+export function programSheetLines(input: {
+  unitPrice: number;
+  quantity: number;
+  pct: number;
+  weeks: number;
+  shipping: ProgramShipping | null | undefined;
+  welcome: boolean;
+}): { first: string; next: string } | null {
+  const first = programCycleQuote({ ...input, pct: 0 });
+  const next = programCycleQuote(input);
+  if (!first || !next) return null;
+  const points = input.welcome
+    ? floorMoneyByRate(first.goods, programWelcomePointsPct(input.weeks))
+    : 0;
+  return {
+    first: selfServeCopy(points > 0 ? 'programFirstPoints' : 'programFirst', {
+      cost: programCostText(first.goods, first.fee),
+      points: points.toLocaleString('vi-VN'),
+    }),
+    next: selfServeCopy('programNext', {
+      cost: programCostText(next.goods, next.fee),
+      pct: Math.round(input.pct * 100),
+    }),
+  };
+}
+
+/**
+ * Dòng giai đoạn trên thẻ gói chương trình khi kỳ tới chưa được giảm: đơn đầu (có hay không điểm tặng) hay chờ đơn trước giao xong. null khi
+ * kỳ tới đã giảm, với hàng Tubu, và với API cũ chưa trả giai đoạn.
+ */
+export function programStageText(
+  sub: Pick<
+    SubscriptionDTO,
+    'program' | 'discountActive' | 'programDiscountPct' | 'welcomePointsPct' | 'programOrdered'
+  >,
+): string | null {
+  if (!sub.program || sub.discountActive !== false || sub.programDiscountPct == null) return null;
+  const pct = Math.round(sub.programDiscountPct * 100);
+  if (sub.welcomePointsPct != null && sub.welcomePointsPct > 0) {
+    return selfServeCopy('programCardWelcome', { w: Math.round(sub.welcomePointsPct * 100), pct });
+  }
+  // Gói chưa có đơn nào mà khách đã nhận điểm chào gói ở gian hàng (gói thứ hai, đăng ký lại): chưa có "đơn trước" để chờ.
+  return selfServeCopy(sub.programOrdered === false ? 'programCardFirst' : 'programCardPending', {
+    pct,
+  });
+}
 
 /** Bỏ qua kỳ và "Đặt kỳ này ngay" chỉ cho gói đang chạy (API trả 400 với gói khác). */
 export const canActOnCycle = (sub: Pick<SubscriptionDTO, 'status'>): boolean => sub.status === 'ACTIVE';

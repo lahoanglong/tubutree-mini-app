@@ -16,6 +16,7 @@ import {
   canActOnCycle,
   nextTierText,
   programCostText,
+  programStageText,
   runNowConfirmBody,
   runNowDoneText,
   selfServeCopy,
@@ -407,6 +408,7 @@ function SubscriptionCard({
   onCancel: () => void;
 }) {
   const cycle = subscriptionCycleView(s);
+  const stage = programStageText(s);
   // Gói không chạy nói rõ vì sao và cách chạy lại; không biết lý do (gói dừng từ trước, API cũ) thì chỉ dòng chung.
   const pause = s.status === 'ACTIVE' ? null : subscriptionPauseView(s.pausedReason, s.program);
   // Gói chương trình: mỗi đơn kỳ tính phí giao của gian hàng, nên thẻ nói cả phí; API cũ chưa trả phí thì chỉ tiền hàng như trước.
@@ -426,6 +428,11 @@ function SubscriptionCard({
             {joinDetailParts([variationLabel(s.variationName), `SL ${s.quantity}`])}
           </div>
           <div className="text-xs font-semibold text-forest-700 tabular-nums">{`${s.program ? subscriptionIntervalLabel(s.intervalWeeks) : `Mỗi ${s.intervalWeeks} tuần`} · ${cost}`}</div>
+          {stage && (
+            <div className="text-xs text-[var(--color-text-secondary)] tabular-nums" data-testid="subscription-program-stage">
+              {stage}
+            </div>
+          )}
           {cycle.discount > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
               <s className="text-xs text-stone-600 tabular-nums">{formatVnd(cycle.subtotal)}</s>

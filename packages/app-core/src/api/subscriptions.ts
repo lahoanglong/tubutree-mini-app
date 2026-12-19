@@ -54,12 +54,20 @@ export interface SubscriptionDTO {
   /** Gói Hoa: khung giờ giao và lời chúc in thiệp mỗi kỳ. */
   deliverySlot?: string | null;
   cardMessage?: string | null;
+  /** Gói chương trình: % giảm đã chốt, áp từ đơn thứ hai. Hàng Tubu, API cũ: null/thiếu. */
+  programDiscountPct?: number | null;
+  /** Gói chương trình: kỳ tới đã được giảm (gói có đơn đang giao / đã giao). Hàng Tubu, API cũ: null/thiếu. */
+  discountActive?: boolean | null;
+  /** % Điểm Xanh tặng ở kỳ tới (đơn đầu); null khi không tặng. */
+  welcomePointsPct?: number | null;
+  /** Gói chương trình: đã có đơn kỳ nào chưa (false = kỳ tới là đơn đầu nguyên giá). Hàng Tubu, API cũ: null/thiếu. */
+  programOrdered?: boolean | null;
 }
 
 /** Chương trình Đặt định kỳ của gian hàng đối tác (khớp `subscriptions/partner-programs.ts` của API). */
 export type SubscribeProgram = 'food' | 'flower';
 export interface SubscribeProgramOffer {
-  /** Phân số 0..0.15 (0.05 = 5%). */
+  /** % giảm từ đơn thứ hai, phân số 0.03..0.05 (0.05 = 5%). Đơn đầu nguyên giá, tặng Điểm Xanh (`programWelcomePointsPct`). */
   pct: number;
   /** Nhịp giao (tuần) chủ mở, tăng dần, lấy từ 1/2/4. */
   weeks: number[];
@@ -147,6 +155,9 @@ export const getSubscriptions = (http: HttpClient) => http.get<SubscriptionDTO[]
 
 /** `GET /me/subscriptions/suggestions` (cờ subscriptions.smart_interval_enabled): đọc kết quả qua `readSubscriptionSuggestions` (commerce/green-box). */
 export const getSubscriptionSuggestions = (http: HttpClient) => http.get<unknown>('/me/subscriptions/suggestions');
+
+/** Gói chương trình mới còn được tặng Điểm Xanh chào gói không (khách chưa có đơn định kỳ nào ở gian hàng đó). */
+export const getProgramWelcome = (http: HttpClient) => http.get<Record<SubscribeProgram, boolean>>('/me/subscriptions/program-welcome');
 
 export const createSubscription = (
   http: HttpClient,
