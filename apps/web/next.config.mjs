@@ -61,11 +61,16 @@ const nextConfig = {
   // shared-types phát hành CJS (dist/index.js gọi `__exportStar(require(...))` cho cả 33 tệp): webpack không lắc được CJS nên mọi trang tải nguyên
   // barrel (~60 KB thô, ~20 KB gzip) dù chỉ dùng vài hằng. Trỏ vào mã nguồn ESM như Mini App (vite.config.mts) và jest của API; cùng mã nguồn mà dist
   // dựng ra, chỉ khác định dạng mô-đun. Dấu `$` chỉ khớp đúng tên gói (không có đường dẫn con).
-  webpack(config) {
+  webpack(config, { isServer, nextRuntime, dev }) {
     config.resolve.alias = {
       ...config.resolve.alias,
       '@tubutree/shared-types$': path.join(dirname, '../../packages/shared-types/src/index.ts'),
     };
+    // Next đặt minSize 20.000 B cho chunk chung phía trình duyệt. Layout và mỗi trang là điểm vào riêng: nhóm mô-đun dùng chung (cấu hình công khai,
+    // chữ hỗ trợ, nav-depth, guest-ui...) nhỏ hơn mức đó thì không được tách mà bị chép vào từng điểm vào, và chỉ cần một trang đổi import là nhóm
+    // vỡ, mỗi route khách nặng thêm 2–4 KB gzip. Đo 19/12 trên cùng một cây: 10.000 B làm JS tải lần đầu nhẹ hơn 7–10 KB gzip ở cả sáu route của
+    // scripts/ci/web-budget.json, thêm 3–5 tệp mỗi route; 5.000 B nhiều tệp hơn mà nén kém hơn, 30.000 B nặng hơn mặc định.
+    if (!isServer && !nextRuntime && !dev && config.optimization?.splitChunks) config.optimization.splitChunks.minSize = 10_000;
     return config;
   },
   reactStrictMode: true,
