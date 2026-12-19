@@ -10,6 +10,13 @@ import {
   CART_ABANDON_MAX_HOURS_KEY,
   CART_ABANDON_MIN_HOURS_KEY,
 } from '../lifecycle/remarketing.service';
+import {
+  CART_RECOVERY_DEFAULT_SEND_END_HOUR,
+  CART_RECOVERY_DEFAULT_SEND_START_HOUR,
+  CART_RECOVERY_SAFE_ENABLED_KEY,
+  CART_RECOVERY_SEND_END_HOUR_KEY,
+  CART_RECOVERY_SEND_START_HOUR_KEY,
+} from '../lifecycle/cart-recovery-window';
 import { FLASH_MAX_DISCOUNT_DEFAULT, FLASH_MAX_DISCOUNT_KEY } from '../flash-sale/flash-sale.service';
 import {
   STAFF_COUPON_DAILY_BUDGET_KEY,
@@ -225,6 +232,15 @@ const RANGE_PAIRS: RangePair[] = [
     nullable: false,
     defaults: { min: CART_ABANDON_DEFAULT_MIN_HOURS, max: CART_ABANDON_DEFAULT_MAX_HOURS },
   },
+  // Khung giờ gửi nhắc giỏ an toàn: giờ mở phải nhỏ hơn hẳn giờ đóng (không qua nửa đêm), không thì hàng đợi dừng gửi.
+  {
+    min: CART_RECOVERY_SEND_START_HOUR_KEY,
+    max: CART_RECOVERY_SEND_END_HOUR_KEY,
+    unit: 'giờ',
+    strict: true,
+    nullable: false,
+    defaults: { min: CART_RECOVERY_DEFAULT_SEND_START_HOUR, max: CART_RECOVERY_DEFAULT_SEND_END_HOUR },
+  },
   // Giá flash phải giảm ít nhất min và không quá max so với giá đang bán: min > max thì không thêm được món nào.
   {
     min: 'flashsale.min_discount_pct',
@@ -324,6 +340,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'remarketing.cart_abandon_daily_cap_enabled': assertBoolean,
   'remarketing.cart_abandon_low_stock_wording_enabled': assertBoolean,
   'remarketing.cart_abandon_low_stock_threshold': (k, v) => assertIntInRange(k, v, 1, 1000, 'cái'),
+  [CART_RECOVERY_SAFE_ENABLED_KEY]: assertBoolean,
   'checkout.gift_wrap_enabled': assertBoolean,
   'reviews.reminder_card_enabled': assertBoolean,
   'reviews.helpful_enabled': assertBoolean,

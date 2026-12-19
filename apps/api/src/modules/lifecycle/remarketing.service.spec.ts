@@ -233,6 +233,13 @@ describe('RemarketingService.sendCartAbandonReminders: công tắc tắt khẩn 
   it('giá trị lạ (chuỗi "false") không được coi là bật: chỉ boolean true mới chạy', async () => {
     expect((await run({ 'remarketing.cart_abandon_enabled': 'false' })).notify).not.toHaveBeenCalled();
   });
+
+  it('cờ nhắc an toàn bật: đường mỗi giờ nhường hẳn (không đọc giỏ, không gửi); chuỗi "true" không tính là bật', async () => {
+    const on = await run({ 'remarketing.cart_recovery_safe_enabled': true });
+    expect(on.findMany).not.toHaveBeenCalled();
+    expect(on.notify).not.toHaveBeenCalled();
+    expect((await run({ 'remarketing.cart_recovery_safe_enabled': 'true' })).notify).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('RemarketingService.sendCartAbandonReminders + MSS (w36-01)', () => {

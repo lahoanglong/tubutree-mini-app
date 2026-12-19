@@ -20,6 +20,7 @@ const FLAG_KEYS = [
   'notify.flash_starting_group_enabled',
   'remarketing.cart_abandon_daily_cap_enabled',
   'remarketing.cart_abandon_low_stock_wording_enabled',
+  'remarketing.cart_recovery_safe_enabled',
   'catalog.viewed_price_notice_enabled',
   'reviews.helpful_enabled',
   'reviews.image_shrink_enabled',

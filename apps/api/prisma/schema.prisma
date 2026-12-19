@@ -1122,8 +1122,44 @@ model Cart {
   updatedAt         DateTime   @updatedAt
   // Remarketing (nhắc giỏ bỏ quên): null/cũ hơn updatedAt = chưa nhắc cho lần bỏ quên này.
   abandonRemindedAt DateTime?
+  recoveryReminders CartRecoveryReminder[]
 
+  @@index([updatedAt])
   @@map("carts")
+}
+
+enum CartRecoveryStatus {
+  PENDING
+  SENDING
+  SENT
+  CANCELLED
+  FAILED
+}
+
+/// Hàng đợi nhắc giỏ bỏ quên chế độ an toàn (cờ remarketing.cart_recovery_safe_enabled, lifecycle/cart-recovery.service.ts). Một dòng là
+/// một lần nhắc dự kiến, gửi nhiều nhất một lần (SENDING kẹt thì đóng FAILED, không gửi lại); mỗi giỏ một dòng trong CART_RECOVERY_COOLDOWN_DAYS.
+model CartRecoveryReminder {
+  id          String             @id @default(cuid())
+  cartId      String
+  cart        Cart               @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  // Không có cột userId: chủ giỏ đọc từ carts lúc gửi, nên gộp tài khoản (chuyển giỏ sang tài khoản đích) không phải chuyển dòng nào ở đây.
+  /// Cart.updatedAt lúc xếp hàng (hoặc lúc dời lịch khi khách sửa giỏ): mốc tính "bỏ quên" và mốc so với đơn mới.
+  abandonedAt DateTime
+  /// Giờ gửi đã ép vào khung giờ gửi (giờ VN).
+  dueAt       DateTime
+  status      CartRecoveryStatus @default(PENDING)
+  attempts    Int                @default(0)
+  /// Lý do đóng khi CANCELLED/FAILED: ORDERED, EMPTY, INELIGIBLE, EXPIRED, REMINDED, STALE, ERROR.
+  reason      String?
+  claimedAt   DateTime?
+  sentAt      DateTime?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  @@unique([cartId, abandonedAt])
+  @@index([status, dueAt])
+  @@index([cartId, createdAt])
+  @@map("cart_recovery_reminders")
 }
 
 model CartItem {
