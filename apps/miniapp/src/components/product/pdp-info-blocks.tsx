@@ -58,7 +58,8 @@ export function PdpIngredients({ items }: { items: readonly PdpIngredient[] }) {
 }
 
 // Mô tả 5 mục (`composeDescriptionSections` ở shared-types): đề mục `## …`, mỗi cặp Hỏi đáp là một đoạn "Hỏi: …" xuống dòng "Đáp: …".
-const SECTIONED = /^##\s/m;
+// Như `parseDescriptionSections` của web: dưới 2 đề mục thì không coi là mô tả 5 mục (vẫn hiện đoạn mở đầu).
+const SECTION_HEADING = /^##\s/gm;
 const FAQ_PAIR = /^Hỏi\s*:\s*([^\n]+)\nĐáp\s*:\s*([\s\S]+)$/i;
 
 function Inlines({ items }: { items: readonly RichInline[] }) {
@@ -128,7 +129,7 @@ export function PdpDescription({ text, lead }: { text: string | null | undefined
   const bodyId = useId();
   const [open, setOpen] = useState(false);
   // `lead`: mô tả ngắn nhiều ý (`pdpDescriptionLead`), đoạn đầu để phần Điểm nổi bật cắt bớt vẫn đọc được đủ. Mô tả 5 mục đã có Điểm nổi bật riêng.
-  const sectioned = SECTIONED.test(text ?? '');
+  const sectioned = ((text ?? '').match(SECTION_HEADING)?.length ?? 0) >= 2;
   const head = sectioned ? null : lead;
   const blocks = useMemo<RichBlock[]>(() => [...(head ? [{ kind: 'p' as const, inlines: [{ text: head }] }] : []), ...parseRichText(text)], [head, text]);
   if (blocks.length === 0) return null;

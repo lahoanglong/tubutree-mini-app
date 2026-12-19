@@ -27,4 +27,9 @@ describe('PdpDescription (Mini)', () => {
     expect(body.indexOf('Đoạn mở đầu')).toBe(0);
     expect(body).toContain('Hỏi: chữ thường của chủ hàng');
   });
+
+  it('chỉ một dòng "## …": chưa phải mô tả 5 mục (như web), đoạn mở đầu vẫn hiện', () => {
+    render(<PdpDescription text={'## Điểm nổi bật\nKhông mùi hắc.'} lead="Đoạn mở đầu" />);
+    expect((screen.getByTestId('pdp-description-body').textContent ?? '').indexOf('Đoạn mở đầu')).toBe(0);
+  });
 });
