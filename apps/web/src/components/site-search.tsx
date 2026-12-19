@@ -15,7 +15,7 @@ import { SEARCH_MAX_LENGTH, normalizeSearchQuery } from '@/lib/catalog-filter';
 import { coreHttp } from '@/lib/core-http';
 import { pushRecentSearch, readRecentSearches } from '@/lib/recent-searches';
 import { BROWSE_PATH, EMPTY_SEARCH_STATE, browseHref } from '@/lib/search-state';
-import { tenantSubdomainOf } from '@/lib/site';
+import { tenantSubdomain } from '@/lib/tenant-subdomain';
 import { usePopularSearches, useHeaderSuggest } from '@/lib/use-suggest';
 import { foldVietnamese } from '@/lib/vn-fold';
 
@@ -36,7 +36,7 @@ const FIELD_CLASS =
 export default function SiteSearch({ inputId = INPUT_ID }: { inputId?: string } = {}) {
   const [onTenantHost, setOnTenantHost] = useState(false);
   useEffect(() => {
-    setOnTenantHost(tenantSubdomainOf(window.location.host) !== null);
+    setOnTenantHost(tenantSubdomain(window.location.host) !== null);
   }, []);
   if (onTenantHost) return null;
 
