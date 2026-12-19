@@ -1,8 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
-import { configPartnerKey, hasAdminConfigRule, validateAdminConfigValue } from './admin-config-rules';
+import { configPartnerKeys, hasAdminConfigRule, validateAdminConfigValue } from './admin-config-rules';
 
 const ok = (key: string, value: unknown) => expect(() => validateAdminConfigValue(key, value)).not.toThrow();
 const bad = (key: string, value: unknown) => expect(() => validateAdminConfigValue(key, value)).toThrow(BadRequestException);
+/** Cặp min/max: `partner` là giá trị đang lưu của khoá đối ứng trong cặp; undefined = khoá đó chưa có dòng. */
+const pairCheck = (min: string, max: string) => (k: string, n: unknown, partner?: unknown) => () =>
+  validateAdminConfigValue(k, n, partner === undefined ? undefined : { [k === min ? max : min]: partner });
 
 /**
  * Các form cấu hình mới (Gomdon, tích điểm) ghi qua PUT /admin/config chung. SystemConfigService.set chỉ
@@ -197,7 +200,7 @@ describe('validateAdminConfigValue', () => {
 
   // toShippingEta âm thầm ẩn dòng giao dự kiến khi max < min nên admin thấy "đã lưu" mà app không hiện gì.
   it('ETA giao hàng: max không nhỏ hơn min hiện có; khoá đối ứng chưa đặt (null) thì bỏ qua', () => {
-    const v = (k: string, n: unknown, partner: unknown) => () => validateAdminConfigValue(k, n, partner);
+    const v = pairCheck('shipping.eta_min_days', 'shipping.eta_max_days');
     expect(v('shipping.eta_max_days', 4, 2)).not.toThrow();
     expect(v('shipping.eta_max_days', 2, 2)).not.toThrow();
     expect(v('shipping.eta_max_days', 1, 2)).toThrow(BadRequestException);
@@ -214,11 +217,11 @@ describe('validateAdminConfigValue', () => {
   // R4-ADMIN-8: cron nhắc giỏ bỏ quên lấy giỏ có updatedAt trong [now − max, now − min] mỗi giờ — min ≥ max là khoảng rỗng,
   // không giỏ nào được nhắc mà admin vẫn thấy "đã lưu". Khoá đối ứng chưa có dòng thì so với mặc định cron đang dùng (6/72).
   it('nhắc giỏ bỏ quên: max phải lớn hơn min hiện có (ít nhất 1 giờ); chưa có dòng thì so với mặc định 6/72', () => {
-    const v = (k: string, n: unknown, partner?: unknown) => () => validateAdminConfigValue(k, n, partner);
     const MIN = 'remarketing.cart_abandon_min_hours';
     const MAX = 'remarketing.cart_abandon_max_hours';
-    expect(configPartnerKey(MIN)).toBe(MAX);
-    expect(configPartnerKey(MAX)).toBe(MIN);
+    const v = pairCheck(MIN, MAX);
+    expect(configPartnerKeys(MIN)).toEqual([MAX]);
+    expect(configPartnerKeys(MAX)).toContain(MIN);
     expect(v(MAX, 72, 6)).not.toThrow();
     expect(v(MAX, 7, 6)).not.toThrow();
     expect(v(MAX, 6, 6)).toThrow(BadRequestException);
@@ -233,12 +236,32 @@ describe('validateAdminConfigValue', () => {
     expect(v(MIN, 1.5, 72)).toThrow(BadRequestException);
   });
 
+  // Hàng đợi nhắc giỏ an toàn chỉ gửi giỏ không đổi trong [min_hours, cart_abandon_max_hours]: min ≥ max là khoảng rỗng, hàng đợi im lặng.
+  it('nhắc giỏ an toàn: cart_recovery_min_hours phải nhỏ hơn cart_abandon_max_hours (hiện có hoặc mặc định 72), max kiểm cả hai khoá min', () => {
+    const REC_MIN = 'remarketing.cart_recovery_min_hours';
+    const OLD_MIN = 'remarketing.cart_abandon_min_hours';
+    const MAX = 'remarketing.cart_abandon_max_hours';
+    const v = (k: string, n: unknown, partners?: Record<string, unknown>) => () => validateAdminConfigValue(k, n, partners);
+    expect(configPartnerKeys(REC_MIN)).toEqual([MAX]);
+    expect(configPartnerKeys(MAX).sort()).toEqual([OLD_MIN, REC_MIN].sort());
+    expect(v(REC_MIN, 4, { [MAX]: 72 })).not.toThrow();
+    expect(v(REC_MIN, 24, { [MAX]: 24 })).toThrow(/remarketing\.cart_abandon_max_hours/);
+    expect(v(REC_MIN, 30, { [MAX]: 24 })).toThrow(BadRequestException);
+    expect(v(REC_MIN, 72, {})).toThrow(/72/);
+    expect(v(REC_MIN, 71)).not.toThrow();
+    expect(v(REC_MIN, 2.5, { [MAX]: 72 })).toThrow(BadRequestException);
+    expect(v(MAX, 12, { [OLD_MIN]: 6, [REC_MIN]: 4 })).not.toThrow();
+    expect(v(MAX, 4, { [OLD_MIN]: 2, [REC_MIN]: 4 })).toThrow(/remarketing\.cart_recovery_min_hours/);
+    expect(v(MAX, 3, { [OLD_MIN]: 2 })).toThrow(/remarketing\.cart_recovery_min_hours/);
+    expect(v(MAX, 5, { [OLD_MIN]: 6, [REC_MIN]: 1 })).toThrow(/remarketing\.cart_abandon_min_hours/);
+  });
+
   // R4-ADMIN-11: giá flash phải giảm ít nhất min% và không quá max% — min > max thì không thêm được món nào.
   it('flash sale: max_discount_pct không nhỏ hơn min_discount_pct (phân số); chưa có dòng thì so với mặc định 0/0,9', () => {
-    const v = (k: string, n: unknown, partner?: unknown) => () => validateAdminConfigValue(k, n, partner);
     const MIN = 'flashsale.min_discount_pct';
     const MAX = 'flashsale.max_discount_pct';
-    expect(configPartnerKey(MAX)).toBe(MIN);
+    const v = pairCheck(MIN, MAX);
+    expect(configPartnerKeys(MAX)).toEqual([MIN]);
     expect(v(MAX, 0.9, 0)).not.toThrow();
     expect(v(MAX, 0.5, 0.5)).not.toThrow();
     expect(v(MAX, 0.3, 0.5)).toThrow(/flashsale\.min_discount_pct/);

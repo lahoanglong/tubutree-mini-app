@@ -11,8 +11,10 @@ import {
   CART_ABANDON_MIN_HOURS_KEY,
 } from '../lifecycle/remarketing.service';
 import {
+  CART_RECOVERY_DEFAULT_MIN_HOURS,
   CART_RECOVERY_DEFAULT_SEND_END_HOUR,
   CART_RECOVERY_DEFAULT_SEND_START_HOUR,
+  CART_RECOVERY_MIN_HOURS_KEY,
   CART_RECOVERY_SAFE_ENABLED_KEY,
   CART_RECOVERY_SEND_END_HOUR_KEY,
   CART_RECOVERY_SEND_START_HOUR_KEY,
@@ -232,6 +234,15 @@ const RANGE_PAIRS: RangePair[] = [
     nullable: false,
     defaults: { min: CART_ABANDON_DEFAULT_MIN_HOURS, max: CART_ABANDON_DEFAULT_MAX_HOURS },
   },
+  // Hàng đợi nhắc giỏ an toàn chỉ nhận giỏ không đổi trong [min_hours, cart_abandon_max_hours]: min ≥ max thì hàng đợi rỗng.
+  {
+    min: CART_RECOVERY_MIN_HOURS_KEY,
+    max: CART_ABANDON_MAX_HOURS_KEY,
+    unit: 'số giờ',
+    strict: true,
+    nullable: false,
+    defaults: { min: CART_RECOVERY_DEFAULT_MIN_HOURS, max: CART_ABANDON_DEFAULT_MAX_HOURS },
+  },
   // Khung giờ gửi nhắc giỏ an toàn: giờ mở phải nhỏ hơn hẳn giờ đóng (không qua nửa đêm), không thì hàng đợi dừng gửi.
   {
     min: CART_RECOVERY_SEND_START_HOUR_KEY,
@@ -253,13 +264,13 @@ const RANGE_PAIRS: RangePair[] = [
   },
 ];
 
-const PAIR_OF: Record<string, RangePair> = Object.fromEntries(RANGE_PAIRS.flatMap((p) => [[p.min, p], [p.max, p]]));
+// Một khoá có thể nằm trong nhiều cặp (cart_abandon_max_hours là trần chung của đường nhắc cũ và hàng đợi an toàn).
+const PAIR_OF: Record<string, RangePair[]> = {};
+for (const p of RANGE_PAIRS) for (const k of [p.min, p.max]) (PAIR_OF[k] ??= []).push(p);
 
-/** Khoá mà luật ghi cần đọc thêm giá trị hiện có của một khoá khác (xem validateAdminConfigValue). */
-export function configPartnerKey(key: string): string | undefined {
-  const pair = PAIR_OF[key];
-  if (!pair) return undefined;
-  return key === pair.min ? pair.max : pair.min;
+/** Khoá mà luật ghi cần đọc thêm giá trị hiện có (xem validateAdminConfigValue). */
+export function configPartnerKeys(key: string): string[] {
+  return (PAIR_OF[key] ?? []).map((p) => (key === p.min ? p.max : p.min));
 }
 
 function assertAgainstPartner(pair: RangePair, key: string, v: unknown, stored: unknown) {
@@ -464,15 +475,15 @@ export function adminConfigRuleKeys(): string[] {
 }
 
 /**
- * Ném BadRequest nếu `value` sai luật của khoá; khoá không có luật riêng → bỏ qua. `partnerValue` là giá trị hiện lưu
- * của khoá đối ứng (configPartnerKey) cho luật so chéo; không truyền hoặc null/undefined = chưa có gì để so.
+ * Ném BadRequest nếu `value` sai luật của khoá; khoá không có luật riêng → bỏ qua. `partnerValues` là giá trị hiện lưu
+ * của các khoá đối ứng (configPartnerKeys) theo tên khoá, cho luật so chéo; khoá vắng hoặc null = so với mặc định của cặp.
  */
-export function validateAdminConfigValue(key: string, value: unknown, partnerValue?: unknown): void {
+export function validateAdminConfigValue(key: string, value: unknown, partnerValues?: Readonly<Record<string, unknown>>): void {
   const deadReason = deadConfigKeyReason(key);
   if (deadReason) {
     throw fail(key, `khoá này không còn được hệ thống đọc nên sửa sẽ không có tác dụng. ${deadReason}`);
   }
-  const pair = PAIR_OF[key];
-  if (pair) assertAgainstPartner(pair, key, value, partnerValue);
+  const pairs = PAIR_OF[key];
+  if (pairs) for (const p of pairs) assertAgainstPartner(p, key, value, partnerValues?.[key === p.min ? p.max : p.min]);
   else RULES[key]?.(key, value);
 }
