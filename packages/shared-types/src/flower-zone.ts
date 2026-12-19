@@ -1,4 +1,6 @@
 
+import { FLOWER_LEAD_MINUTES, flowerExpressPolicy, ZONE_PROMISE_COPY, type ZonePromiseForm } from './zone-promise-copy';
+
 /**
  * Khu Hoa & Quà tặng ("Giao bởi La Vie Est Belle - Flower & Gift"). Module thuần dùng chung web, Mini App và API:
  * hằng số, khung giờ giao, kiểm các ô riêng của đơn hoa và khuôn dữ liệu gửi MSS để nhân viên chuyển đơn sang POS của tiệm hoa.
@@ -43,8 +45,6 @@ export const RECIPIENT_NAME_MAX = 60;
 export const FLOWER_DELIVERY_SLOTS = ['08:00-10:00', '10:00-12:00', '12:00-14:00', '14:00-16:00', '16:00-18:00', '18:00-20:00'] as const;
 /** Khung giờ của bản trước (3 giờ) mà đơn đã đặt có thể còn mang: chỉ để ĐỌC đơn cũ và so lần gửi lại, không còn mời chọn cho đơn mới. */
 export const FLOWER_LEGACY_SLOTS = ['12:00-15:00', '15:00-18:00'] as const;
-/** Giờ giao sớm nhất và muộn nhất trong ngày (đầu và cuối của các khung trên). */
-export const FLOWER_DELIVERY_WINDOW = { from: '08:00', to: '20:00' } as const;
 export type FlowerDeliverySlot = (typeof FLOWER_DELIVERY_SLOTS)[number] | (typeof FLOWER_LEGACY_SLOTS)[number];
 const KNOWN_SLOTS: readonly string[] = [...FLOWER_DELIVERY_SLOTS, ...FLOWER_LEGACY_SLOTS];
 
@@ -55,8 +55,6 @@ export const FLOWER_CARD_TEMPLATES: readonly { key: string; label: string; text:
   { key: 'thanks', label: 'Cảm ơn', text: 'Cảm ơn bạn rất nhiều vì tất cả. Mong những điều tốt đẹp luôn đến với bạn.' },
   { key: 'health', label: 'Chúc sức khoẻ', text: 'Chúc bạn thật nhiều sức khoẻ, sớm bình phục và luôn tươi vui mỗi ngày.' },
 ];
-/** Thời gian chuẩn bị tối thiểu (phút) trước giờ BẮT ĐẦU khung giao khi giao ngay trong ngày hôm nay. Con số tạm: chốt với La Vie Est Belle trước khi bật cờ. */
-export const FLOWER_LEAD_MINUTES = 120;
 /** Đặt trước tối đa bao nhiêu ngày tính từ hôm nay (giờ Việt Nam). */
 export const FLOWER_MAX_DAYS_AHEAD = 30;
 
@@ -131,6 +129,11 @@ export function flowerExpressOpenAt(vnMinutes: number): boolean {
 /** Chỉ được hứa "Hoả tốc" khi hàm này đúng; `now` nên là giờ máy chủ (`serverNow()`), không phải đồng hồ máy khách. */
 export function flowerExpressAvailable(now: Date): boolean {
   return flowerExpressOpenAt(vnMinutesOfDay(now));
+}
+
+/** Lời hứa Hoa theo giờ: còn khung hôm nay thì "Hoả tốc…", hết khung hoặc chưa biết giờ (`now` null) thì "Chọn giờ giao". */
+export function flowerPromise(form: ZonePromiseForm, now: Date | null | undefined): string {
+  return now && flowerExpressAvailable(now) ? flowerExpressPolicy(form) : ZONE_PROMISE_COPY.flowerPick;
 }
 
 /**
