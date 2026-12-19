@@ -782,8 +782,8 @@ export const SHOP_COPY: Record<string, string> = {
   'aov.giftLine': 'Thêm {amount} nữa để nhận quà dùng thử 0đ',
   'aov.giftLineTubu': 'Thêm {amount} hàng Tubu Tree giao để nhận quà dùng thử 0đ',
   // Dòng đầu dải gợi ý ở Giỏ khi kiện Thực phẩm/Hoa (gian hàng tự giao, mốc riêng) còn thiếu ít (`aovUpsellGoal` mốc `zone`): không thanh nào khác nói số này nên có số.
-  'aov.zoneLineFood': 'Thêm {amount} Thực phẩm để được Miễn phí giao hàng',
-  'aov.zoneLineFlower': 'Thêm {amount} Hoa tươi để được Miễn phí giao hàng',
+  'aov.zoneLineFood': 'Mua thêm {amount} Thực phẩm để được miễn phí giao hàng',
+  'aov.zoneLineFlower': 'Mua thêm {amount} Hoa tươi để được miễn phí giao hàng',
   'freeship.add': '+ Thêm',
   'freeship.addAria': 'Thêm {name} vào giỏ, {price}',
   'freeship.shopMoreCta': 'Mua thêm',

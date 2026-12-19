@@ -236,7 +236,7 @@ describe('FreeshipBoosterRail (Mini, tubu-w3-02 + tubu-w7-02)', () => {
       mount(zoneGoal);
       expect(
         await screen.findByRole('heading', {
-          name: 'Thêm 30.000đ Thực phẩm để được Miễn phí giao hàng',
+          name: 'Mua thêm 30.000đ Thực phẩm để được miễn phí giao hàng',
         }),
       ).toBeInTheDocument();
       expect(mocks.get).toHaveBeenCalledWith('/upsell/freeship', {

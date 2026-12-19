@@ -811,8 +811,8 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   // Dòng đầu dải gợi ý mua thêm: tối đa hai dòng ở 360px (cỡ chữ tiêu đề mục).
   'aov.giftLine': 41,
   'aov.giftLineTubu': 57,
-  'aov.zoneLineFood': 52,
-  'aov.zoneLineFlower': 52,
+  'aov.zoneLineFood': 54,
+  'aov.zoneLineFlower': 54,
   'freeship.add': 8,
   'freeship.addAria': null,
   'freeship.shopMoreCta': 12,

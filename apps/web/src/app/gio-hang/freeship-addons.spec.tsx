@@ -1077,7 +1077,7 @@ describe('/gio-hang — dải mua thêm nhắm kiện Thực phẩm/Hoa gần m�
     expect(state.bestGets).toBe(0);
     expect(q(c, 'freeship-addons')!.getAttribute('data-stage')).toBe('zone');
     expect(q(c, 'freeship-addons-toggle')!.textContent).toBe(
-      'Thêm 30.000đ Thực phẩm để được Miễn phí giao hàng',
+      'Mua thêm 30.000đ Thực phẩm để được miễn phí giao hàng',
     );
     expect(slugs(c)).toEqual(['cu', 'hanh']);
   });

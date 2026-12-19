@@ -273,11 +273,11 @@ describe('aovUpsellGoal: kiện Thực phẩm/Hoa', () => {
       storefrontId: 'sf-food',
       shortfall: 30_000,
       target: 200_000,
-      headline: 'Thêm 30.000đ Thực phẩm để được Miễn phí giao hàng',
+      headline: 'Mua thêm 30.000đ Thực phẩm để được miễn phí giao hàng',
     });
     expect(
       aovUpsellGoal({ base: 0, freeship: null, zone: { ...zone, zone: 'flower' } })?.headline,
-    ).toBe('Thêm 30.000đ Hoa tươi để được Miễn phí giao hàng');
+    ).toBe('Mua thêm 30.000đ Hoa tươi để được miễn phí giao hàng');
   });
 
   it(`Tubu còn thiếu tới ${AOV_BOOSTER_MAX_GAP}đ thắng kiện khu; xa hơn thì nhường kiện khu, không có kiện khu thì vẫn nhắm Tubu như trước`, () => {
