@@ -308,6 +308,7 @@ export const FIELD_LABELS: Record<string, string> = {
   slugs: 'Danh sách sản phẩm',
   gap: 'Số tiền còn thiếu',
   exclude: 'Món đã có trong giỏ',
+  zone: 'Khu giao hàng',
   sortOrder: 'Thứ tự',
   startDate: 'Ngày bắt đầu',
   startMin: 'Giờ bắt đầu',
@@ -397,7 +398,8 @@ export const FIELD_LABELS_BY_DTO: Record<string, Record<string, string>> = {
   MergeAccountsDto: { confirm: 'Chữ xác nhận gộp' },
 };
 
-const trailingNumber = (original: string): string => original.match(/(-?\d+(?:\.\d+)?)(?: characters| elements)?$/)?.[1] ?? '';
+const trailingNumber = (original: string): string =>
+  original.match(/(-?\d+(?:\.\d+)?)(?: characters| elements)?$/)?.[1] ?? '';
 const allowedValues = (original: string): string => {
   const list = original.split(':').slice(1).join(':').trim();
   return list && list.length <= 120 ? list : '';
@@ -455,7 +457,9 @@ function translate(constraint: string, original: string, path: string[], dto?: s
   const index = path.find((seg) => /^\d+$/.test(seg));
   const own = named === property && dto ? FIELD_LABELS_BY_DTO[dto]?.[named] : undefined;
   const label = own ?? FIELD_LABELS[named] ?? `Trường «${named}»`;
-  const base = /^each value in /.test(original) ? `Mỗi mục của ${label.charAt(0).toLowerCase()}${label.slice(1)}` : label;
+  const base = /^each value in /.test(original)
+    ? `Mỗi mục của ${label.charAt(0).toLowerCase()}${label.slice(1)}`
+    : label;
   const subject = index === undefined ? base : `${base} (mục ${Number(index) + 1})`;
 
   const template = TEMPLATES[constraint];
@@ -467,13 +471,19 @@ function dtoName(e: ValidationError): string | undefined {
   return target && typeof target === 'object' ? target.constructor?.name : undefined;
 }
 
-export function translateValidationErrors(errors: ValidationError[], parent: string[] = []): string[] {
+export function translateValidationErrors(
+  errors: ValidationError[],
+  parent: string[] = [],
+): string[] {
   const out: string[] = [];
   for (const e of errors) {
     const path = [...parent, e.property];
     const constraints = e.constraints ?? {};
     // null cũng trượt @IsString/@IsInt…: chỉ nói câu "không được để null", không kèm câu về kiểu dữ liệu.
-    const entries = NOT_NULL_CONSTRAINT in constraints ? [[NOT_NULL_CONSTRAINT, constraints[NOT_NULL_CONSTRAINT]!] as const] : Object.entries(constraints);
+    const entries =
+      NOT_NULL_CONSTRAINT in constraints
+        ? [[NOT_NULL_CONSTRAINT, constraints[NOT_NULL_CONSTRAINT]!] as const]
+        : Object.entries(constraints);
     for (const [constraint, original] of entries) {
       out.push(translate(constraint, original, path, dtoName(e)));
     }

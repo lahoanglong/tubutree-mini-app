@@ -43,7 +43,8 @@ export const SHOP_COPY: Record<string, string> = {
   'flash.slotEmpty': 'Chưa có sản phẩm trong khung giờ này',
   'flash.endedTitle': 'Khung giờ này đã kết thúc',
   'flash.endedCta': 'Xem khung giờ tiếp theo',
-  'flash.overLimitError': 'Giá Giờ vàng chỉ áp cho {n} sản phẩm mỗi khách. Bạn giảm số lượng rồi đặt lại nhé.',
+  'flash.overLimitError':
+    'Giá Giờ vàng chỉ áp cho {n} sản phẩm mỗi khách. Bạn giảm số lượng rồi đặt lại nhé.',
   'rank.tabsLabel': 'Danh mục bán chạy',
   'rank.emptyTitle': 'Chưa đủ lượt bán để xếp hạng',
   'rank.emptyCta': 'Xem sản phẩm trong danh mục',
@@ -56,7 +57,6 @@ export const SHOP_COPY: Record<string, string> = {
   'stats.productsSpoken': '{n} sản phẩm',
   'stats.ratingSpoken': '{avg} sao',
   'stats.soldSpoken': 'Đã bán hơn {n}',
-
 
   // Chi tiết đơn (commerce/order-tracking.ts)
   'order.step.PENDING_PAYMENT': 'Chờ thanh toán',
@@ -274,13 +274,15 @@ export const SHOP_COPY: Record<string, string> = {
   'coupon.pickShortAria': 'Chưa đủ điều kiện dùng mã {code}',
   'coupon.pickBlockedAria': 'Không áp dụng mã {code}',
   'coupon.saveOrder': 'Giảm {amount} cho đơn này',
-  'coupon.saveOrderCapped': 'Giảm {amount}. Mã và Điểm Xanh chung một mức giảm tối đa (mã này giảm được {from})',
+  'coupon.saveOrderCapped':
+    'Giảm {amount}. Mã và Điểm Xanh chung một mức giảm tối đa (mã này giảm được {from})',
   'coupon.saveShip': 'Miễn phí giao hàng {amount} cho đơn này',
   'coupon.shipAlreadyFree': 'Đơn này đã miễn phí giao hàng',
   'coupon.minOrderBase': 'Đơn tối thiểu {min} không tính hàng Giờ vàng và phần giảm combo',
   'coupon.zeroDiscountPdp': 'Không giảm cho sản phẩm Giờ vàng này',
   'coupon.scopeOnly': 'Chỉ áp cho {names}',
-  'coupon.copiedToast': 'Đã sao chép mã {code}. Mã có sẵn trong ví, bạn chọn ở bước thanh toán nhé.',
+  'coupon.copiedToast':
+    'Đã sao chép mã {code}. Mã có sẵn trong ví, bạn chọn ở bước thanh toán nhé.',
   'coupon.copyShowToast': 'Mã của bạn: {code}. Bạn chọn mã ở bước thanh toán nhé.',
 
   // Ưu đãi khi chưa đăng nhập: mỗi khối cần tài khoản một thẻ mời, một nhãn nút chung ở hai app
@@ -323,7 +325,8 @@ export const SHOP_COPY: Record<string, string> = {
   'pdp.eta': 'Nhận dự kiến {range}',
   // Ngày nhận theo lịch kho (tubu-w6-02, cùng cờ shipping.pdp_eta_enabled): {range} kiểu "T6 20/11 – T3 24/11", {cutoff} là giờ cắt đơn "15:00".
   // Khoảng trắng không ngắt: khổ Mini xuống dòng ngay sau "·", giữ nguyên cụm giờ cắt thay vì cắt đôi "Đặt / trước".
-  'pdp.etaSchedule': 'Dự kiến nhận {range}\u00a0· Đặt\u00a0trước\u00a0{cutoff}\u00a0giao\u00a0sớm\u00a0hơn',
+  'pdp.etaSchedule':
+    'Dự kiến nhận {range}\u00a0· Đặt\u00a0trước\u00a0{cutoff}\u00a0giao\u00a0sớm\u00a0hơn',
   'pdp.freeshipGap': 'Món này + {amount} là miễn phí giao',
   'pdp.freeshipReach': 'Thêm món này là đủ miễn phí giao',
   'pdp.freeshipFree': 'Đơn này được miễn phí giao hàng',
@@ -441,7 +444,8 @@ export const SHOP_COPY: Record<string, string> = {
   // Chưa có địa chỉ mà đã ước tính được phí kiện Tubu (cùng hàm tính phí của báo giá).
   'checkout.shipEstimateValue': '{fee} (ước tính)',
   'checkout.calculating': 'Đang tính…',
-  'checkout.priceChangedBody': 'Vài món Giờ vàng hết suất hoặc hết giờ nên đổi giá. Cập nhật rồi đặt nhé.',
+  'checkout.priceChangedBody':
+    'Vài món Giờ vàng hết suất hoặc hết giờ nên đổi giá. Cập nhật rồi đặt nhé.',
   'checkout.priceAccept': 'Cập nhật giá mới',
   'checkout.priceViewCart': 'Xem lại giỏ hàng',
   'checkout.priceUpdated': 'Đã cập nhật giá. Tổng mới {price}.',
@@ -457,7 +461,8 @@ export const SHOP_COPY: Record<string, string> = {
   'checkout.selectionLostHeading': 'Món bạn chọn không còn trong giỏ',
   'checkout.selectionLostBody': 'Có thể bạn đã bỏ món đó ở nơi khác. Về giỏ để chọn lại nhé.',
   'checkout.retryWith': 'Thử lại · {price}',
-  'checkout.retryNote': 'Tubu chưa chắc đơn đã được ghi nhận. Bạn bấm Thử lại, Tubu sẽ không tạo đơn trùng.',
+  'checkout.retryNote':
+    'Tubu chưa chắc đơn đã được ghi nhận. Bạn bấm Thử lại, Tubu sẽ không tạo đơn trùng.',
   'checkout.fixLinesHint': 'Sửa sản phẩm đang báo lỗi để đặt tiếp.',
   'checkout.taxCodeInvalid': 'Mã số thuế gồm 10 số (chi nhánh thêm -3 số) hoặc 12 số.',
   'checkout.pointsNone': 'Tích điểm từ đơn đầu tiên nhé',
@@ -469,7 +474,8 @@ export const SHOP_COPY: Record<string, string> = {
   'checkout.pointsTitle': 'Điểm Xanh',
   'checkout.pointsInfo': 'Cách dùng Điểm Xanh',
   'checkout.pointsInfoDone': 'Đã hiểu',
-  'checkout.pointsInfoBody': 'Mỗi điểm trừ {rate} vào tiền hàng. Số điểm dùng được tuỳ giá trị đơn, Tubu tính lại khi bạn đổi giỏ hay địa chỉ.',
+  'checkout.pointsInfoBody':
+    'Mỗi điểm trừ {rate} vào tiền hàng. Số điểm dùng được tuỳ giá trị đơn, Tubu tính lại khi bạn đổi giỏ hay địa chỉ.',
   // Một dòng đồng ý điều khoản cạnh nút Đặt hàng; chạm mở tấm năm chính sách.
   'checkout.consentLine': 'Đặt đơn nghĩa là bạn đồng ý Điều khoản & Chính sách',
   'checkout.consentSheet': 'Điều khoản & Chính sách',
@@ -500,11 +506,13 @@ export const SHOP_COPY: Record<string, string> = {
   'checkout.pickup.existing': 'Phiếu {code} · {items} · {points} điểm',
   'checkout.pickup.change': 'Đổi món',
   'checkout.pickup.itemPoints': '{n} {unit} = {points} điểm',
-  'checkout.pickup.blockedBattery': 'Pin cũ cần xử lý an toàn riêng nên hiện chỉ nhận tại điểm thu gom hoặc lấy tận nơi ở khu vực TP.HCM',
+  'checkout.pickup.blockedBattery':
+    'Pin cũ cần xử lý an toàn riêng nên hiện chỉ nhận tại điểm thu gom hoặc lấy tận nơi ở khu vực TP.HCM',
   'checkout.pickup.progress': 'Dự kiến {points} / {min} điểm',
   'checkout.pickup.kgTitle': 'Số kg gửi lại',
   'checkout.pickup.kgChip': '{n} kg',
-  'checkout.pickup.kgNote': 'Bưu tá Best Express giao đơn mới và nhận gói đồ tái chế đã bọc (tối đa {max} kg theo kiện mua). Điểm Xanh cộng sau khi kho kiểm.',
+  'checkout.pickup.kgNote':
+    'Bưu tá Best Express giao đơn mới và nhận gói đồ tái chế đã bọc (tối đa {max} kg theo kiện mua). Điểm Xanh cộng sau khi kho kiểm.',
   'checkout.pickup.done': 'Xong',
   'checkout.pickup.needItems': 'Chọn ít nhất một món tái chế',
   'checkout.pickup.needPoints': 'Còn thiếu {points} điểm',
@@ -516,7 +524,8 @@ export const SHOP_COPY: Record<string, string> = {
   'checkout.pickup.nudgeOrder': 'Đơn trước bạn có {items}',
   'checkout.pickup.nudgeOrders': '{n} đơn trước bạn có {items}',
   'checkout.pickup.nudgeRequest': 'Phiếu {code} chờ gửi: {items}',
-  'checkout.pickup.nudgeOneTap': 'Bật để gửi kèm: miễn phí giao kiện Tubu Tree, +{points} Điểm Xanh',
+  'checkout.pickup.nudgeOneTap':
+    'Bật để gửi kèm: miễn phí giao kiện Tubu Tree, +{points} Điểm Xanh',
   'checkout.pickup.nudgeMore': 'Còn thiếu {points} điểm để gửi kèm, chạm để thêm món',
   'checkout.pickup.nudgeReview': 'Chạm để xem lại món gửi kèm, +{points} Điểm Xanh',
   'order.packagingInvite.enough': '{items}: miễn ship, +{points} Điểm Xanh',
@@ -528,8 +537,10 @@ export const SHOP_COPY: Record<string, string> = {
   'checkout.orderZalo.body': 'Sẽ có tin nhắn nhắc xác nhận hành trình đơn hàng qua Zalo này.',
   'checkout.orderZalo.phone': 'Số nhận: {phone}',
   // PO A1 (khoá chữ 24/11): số nhận hàng khác số tài khoản. Lời báo và công tắc chỉ hiện dưới ô đồng ý đang tick; công tắc mặc định tắt.
-  'checkout.orderZalo.recipientNote': 'Số nhận hàng khác số tài khoản. Tin xác nhận đơn gửi về Zalo số {phone}.',
-  'checkout.orderZalo.recipientToggle': 'Gửi thêm thông báo giao hàng (không kèm giá) cho số người nhận',
+  'checkout.orderZalo.recipientNote':
+    'Số nhận hàng khác số tài khoản. Tin xác nhận đơn gửi về Zalo số {phone}.',
+  'checkout.orderZalo.recipientToggle':
+    'Gửi thêm thông báo giao hàng (không kèm giá) cho số người nhận',
   'settings.orderZalo': 'Hành trình đơn hàng qua Zalo',
   // Lời mời kết bạn Zalo Tubu Tree ở màn đặt xong, chi tiết đơn và trang theo dõi đơn vãng lai /don (chỉ đơn có đồng ý, khách chưa là bạn Zalo).
   'order.zaloFriend.body': 'Nhận tin và theo dõi đơn {code} miễn phí qua Zalo Tubu Tree',
@@ -630,7 +641,8 @@ export const SHOP_COPY: Record<string, string> = {
   // Trang Bộ quà tặng & combo khởi đầu (web /bo-qua-tang, Mini App /gift-combos): số tiền đều do máy chủ trả.
   'giftCombos.title': 'Bộ quà tặng & combo khởi đầu',
   'giftCombos.intro': 'Combo xanh chọn sẵn, giá cả bộ đã giảm, thêm vào giỏ một chạm.',
-  'giftCombos.metaDescription': 'Bộ quà tặng và combo khởi đầu sống xanh của Tubu Tree: giá cả bộ đã giảm, thêm vào giỏ một chạm, kèm Miễn phí giao hàng và quà dùng thử theo mốc đơn.',
+  'giftCombos.metaDescription':
+    'Bộ quà tặng và combo khởi đầu sống xanh của Tubu Tree: giá cả bộ đã giảm, thêm vào giỏ một chạm, kèm Miễn phí giao hàng và quà dùng thử theo mốc đơn.',
   'giftCombos.freeship': 'Miễn phí giao hàng cho đơn từ {amount}',
   'giftCombos.gift': 'Tặng quà dùng thử 0đ cho đơn từ {amount}',
   'giftCombos.calloutsLabel': 'Ưu đãi kèm đơn',
@@ -696,7 +708,8 @@ export const SHOP_COPY: Record<string, string> = {
   'invite.friendGiftNoMin': 'Bạn mới nhận mã {amount} cho đơn đầu.',
   'invite.friendGiftPlain': 'Bạn mới nhận mã giảm giá cho đơn đầu.',
   'invite.reward': 'Bạn nhận {points} Điểm Xanh khi bạn ấy hoàn tất đơn thứ hai.',
-  'invite.rewardRules': 'Bạn nhận {points} Điểm Xanh khi bạn ấy hoàn tất đơn thứ hai từ {min} trong {days} ngày.',
+  'invite.rewardRules':
+    'Bạn nhận {points} Điểm Xanh khi bạn ấy hoàn tất đơn thứ hai từ {min} trong {days} ngày.',
   'invite.rewardPlain': 'Bạn nhận Điểm Xanh khi bạn ấy hoàn tất đơn thứ hai.',
   'invite.codeLabel': 'Mã của bạn',
   'invite.shareZalo': 'Chia sẻ qua Zalo',
@@ -706,7 +719,8 @@ export const SHOP_COPY: Record<string, string> = {
   'invite.shareTitle': 'Tubu Tree: trồng cây, nhận quà',
   'invite.shareText': 'Sống xanh cùng mình nhé, vào Tubu Tree bằng link này: {url}',
   // Trang đích của link mời và tiến độ mời (cờ referral.share_card_enabled). Không nêu tên, ảnh hay số của người mời.
-  'invite.progress': '{a} người nhận mã · {b} người mua đơn đầu · {c} người đủ điều kiện, bạn nhận {points} Điểm Xanh',
+  'invite.progress':
+    '{a} người nhận mã · {b} người mua đơn đầu · {c} người đủ điều kiện, bạn nhận {points} Điểm Xanh',
   'invite.progressNoPoints': '{a} người nhận mã · {b} người mua đơn đầu',
   // Hộp Xanh ở giỏ và thanh toán (chữ chỉ có ở web nằm ở GREEN_BOX_WEB_COPY của commerce/green-box.ts). Bậc và % đọc từ máy chủ, không gõ cứng.
   'greenBox.name': 'Hộp Xanh',
@@ -766,11 +780,15 @@ export const SHOP_COPY: Record<string, string> = {
   // Dòng đầu dải gợi ý mua thêm ở Giỏ khi đã Miễn phí giao hàng (tubu-w7-02, `aovUpsellGoal`): số còn thiếu tới quà dùng thử 0đ. Có hàng gian hàng tự giao thì nói rõ chỉ hàng Tubu Tree giao được tính.
   'aov.giftLine': 'Thêm {amount} nữa để nhận quà dùng thử 0đ',
   'aov.giftLineTubu': 'Thêm {amount} hàng Tubu Tree giao để nhận quà dùng thử 0đ',
+  // Dòng đầu dải gợi ý ở Giỏ khi kiện Thực phẩm/Hoa (gian hàng tự giao, mốc riêng) còn thiếu ít (`aovUpsellGoal` mốc `zone`): không thanh nào khác nói số này nên có số.
+  'aov.zoneLineFood': 'Mua thêm {amount} Thực phẩm để được miễn phí giao hàng',
+  'aov.zoneLineFlower': 'Mua thêm {amount} Hoa tươi để được miễn phí giao hàng',
   'freeship.add': '+ Thêm',
   'freeship.addAria': 'Thêm {name} vào giỏ, {price}',
   'freeship.shopMoreCta': 'Mua thêm',
   'freeship.shopMoreAria': 'Mua thêm: còn thiếu {price} để được Miễn phí giao hàng',
-  'freeship.shopMoreAriaTubu': 'Mua thêm: còn thiếu {price} để được Miễn phí giao hàng cho phần hàng Tubu Tree giao',
+  'freeship.shopMoreAriaTubu':
+    'Mua thêm: còn thiếu {price} để được Miễn phí giao hàng cho phần hàng Tubu Tree giao',
   'cart.voucherHint.apply': '🎟️ Bạn có mã giảm giá {amount} đủ điều kiện',
   'cart.voucherHint.applyCta': 'Áp dụng',
   'cart.voucherHint.rowSaving': 'Áp dụng giảm {x}',
@@ -782,7 +800,6 @@ export const SHOP_COPY: Record<string, string> = {
   'cart.voucherHint.unlockShip': 'Mua thêm {price} để mở mã Miễn phí giao hàng',
   'cart.voucherHint.barAria': 'Đã đạt {pct}% đơn tối thiểu của mã giảm giá',
   'cart.voucherHint.shopMoreCta': 'Mua thêm',
-
 
   // Khối Gợi ý mua kèm hợp vị ở trang chi tiết sản phẩm (W43A): tick chọn món xem + món bổ trợ, thêm cả bộ một chạm.
   'fbt.title': 'Thường được mua cùng',
@@ -929,7 +946,11 @@ export const SHOP_COPY: Record<string, string> = {
 /** Thuật ngữ không được xuất hiện trong chữ hiển thị cho khách; `use` là chữ thay thế. Bảng gốc: ux-copy mục D2 và thiết kế §4 Q5. */
 export const FORBIDDEN_TERMS: readonly { pattern: RegExp; use: string }[] = [
   // "nhãn" đứng một mình chỉ hợp lệ khi là nhãn dán/tem trên kiện hàng ("trên nhãn", "nhãn dán", "tem nhãn", "quét nhãn", "nhãn vận đơn", "hoa nhãn", "quả nhãn") hoặc "nhãn hiệu/nhãn mác" của văn bản pháp lý; còn lại nghĩa thương hiệu.
-  { pattern: /Nhãn hàng|theo dõi nhãn|nhãn này|Cùng nhà|(?<!(?<![\p{L}])(?:tem|trên|dán|long|quét|in|hoa|quả|trái|kỹ) )\bnhãn\b(?! (?:dán|hiệu|mác|lồng|sấy|vận|sản phẩm|giao hàng))/iu, use: 'Thương hiệu' },
+  {
+    pattern:
+      /Nhãn hàng|theo dõi nhãn|nhãn này|Cùng nhà|(?<!(?<![\p{L}])(?:tem|trên|dán|long|quét|in|hoa|quả|trái|kỹ) )\bnhãn\b(?! (?:dán|hiệu|mác|lồng|sấy|vận|sản phẩm|giao hàng))/iu,
+    use: 'Thương hiệu',
+  },
   { pattern: /\bTop\b/, use: 'Bán chạy nhất' },
   { pattern: /Freeship/i, use: 'Miễn phí giao hàng' },
   { pattern: /voucher/i, use: 'Mã giảm giá' },
@@ -948,6 +969,7 @@ export const FORBIDDEN_TERMS: readonly { pattern: RegExp; use: string }[] = [
 
 /** Điền mẫu `SHOP_COPY[key]`. Khoá lạ hoặc thiếu biến thì ném lỗi: lỗi của người viết mã, bắt ở test chứ không để "{t}" tới tay khách. */
 export function fillCopy(key: string, vars: Record<string, string | number> = {}): string {
-  if (!Object.prototype.hasOwnProperty.call(SHOP_COPY, key)) throw new Error(`shop-copy: không có khoá "${key}"`);
+  if (!Object.prototype.hasOwnProperty.call(SHOP_COPY, key))
+    throw new Error(`shop-copy: không có khoá "${key}"`);
   return fillTemplate(SHOP_COPY[key]!, vars, key);
 }

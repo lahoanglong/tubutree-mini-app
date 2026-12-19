@@ -1,8 +1,12 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
-import { fetchFreeshipUpsell, freeshipUpsellParams, freeshipUpsellQueryKey } from '@tubutree/app-core/api/upsell';
-import { pickAovAddons, type AovUpsellGoal } from '@tubutree/app-core/cart/aov-upsell';
+import {
+  fetchFreeshipUpsell,
+  freeshipUpsellParams,
+  freeshipUpsellQueryKey,
+} from '@tubutree/app-core/api/upsell';
+import { aovZoneKey, pickAovAddons, type AovUpsellGoal } from '@tubutree/app-core/cart/aov-upsell';
 import { FREESHIP_BOOSTER_WINDOW } from '@tubutree/app-core/commerce/freeship-progress';
 import { Box } from '../../ui/box';
 import { usePublicConfig } from '../../../hooks/use-public-config';
@@ -24,6 +28,8 @@ export interface FreeshipBoosterRailProps {
   onAdd: (item: FreeshipAddonItem) => void;
   /** Dải có hiện không: true đủ món, false không (nguồn đã về hay lỗi, hoặc dải rời màn), null còn chờ nguồn. Giỏ dùng cho `aovGiftLockedRowShown`. */
   onShownChange?: (shown: boolean | null) => void;
+  /** Mốc kiện khu mà nguồn đã về vẫn không đủ món (`aovZoneKey`): giỏ bỏ mốc đó để dải nhắm Tubu Tree hay quà. Không gọi khi dải rời màn. */
+  onZoneEmpty?: (key: string) => void;
 }
 
 /**
@@ -34,11 +40,28 @@ export interface FreeshipBoosterRailProps {
  * hiện món cũ rồi đổi. Cả hai nguồn đều được xét lại theo giá Giờ vàng và giỏ mới nhất. Đổi số còn thiếu (vừa thêm món) thì giữ món cũ tới khi danh sách mới
  * về, dải không nháy trống.
  */
-export function FreeshipBoosterRail({ goal, lines, exclude, busySlug = null, onAdd, onShownChange }: FreeshipBoosterRailProps) {
+export function FreeshipBoosterRail({
+  goal,
+  lines,
+  exclude,
+  busySlug = null,
+  onAdd,
+  onShownChange,
+  onZoneEmpty,
+}: FreeshipBoosterRailProps) {
   const cfg = usePublicConfig();
   const flagOn = cfg.isLoaded && cfg.freeshipBoosterEnabled === true;
+  // Kiện Thực phẩm/Hoa: chỉ hàng cùng gian hàng bù được mốc của kiện, nên không có nguồn dự phòng (kệ Bán chạy là hàng Tubu Tree giao).
+  const zone = goal.stage === 'zone' ? (goal.zone ?? null) : null;
   // Món quà cũng gửi vào `exclude`: máy chủ không tốn chỗ trong danh sách cho món app sẽ bỏ.
-  const params = flagOn ? freeshipUpsellParams(goal.shortfall, [...lines, ...[...(exclude?.slugs ?? [])].map((slug) => ({ slug }))]) : null;
+  const params = flagOn
+    ? freeshipUpsellParams(
+        goal.shortfall,
+        [...lines, ...[...(exclude?.slugs ?? [])].map((slug) => ({ slug }))],
+        zone,
+        goal.storefrontId,
+      )
+    : null;
   const upsellQ = useQuery({
     queryKey: params ? freeshipUpsellQueryKey(params) : ['upsell', 'freeship', 'off'],
     queryFn: () => fetchFreeshipUpsell(coreHttp, params!),
@@ -48,17 +71,39 @@ export function FreeshipBoosterRail({ goal, lines, exclude, busySlug = null, onA
     placeholderData: keepPreviousData,
   });
   const booster = flagOn && !upsellQ.isError;
-  const bestQ = useQuery({ ...homeBestSellerQuery, enabled: !cfg.isPending && !booster, staleTime: 60_000 });
-  const flashQ = useQuery({ queryKey: ['flash-sales', 'active'], queryFn: fetchActiveFlashSales, staleTime: 30_000 });
+  const bestQ = useQuery({
+    ...homeBestSellerQuery,
+    enabled: !cfg.isPending && !booster && !zone,
+    staleTime: 60_000,
+  });
+  const flashQ = useQuery({
+    queryKey: ['flash-sales', 'active'],
+    queryFn: fetchActiveFlashSales,
+    staleTime: 30_000,
+  });
 
-  const cards: readonly ProductCard[] = cfg.isPending ? [] : booster ? (upsellQ.data ?? []) : (bestQ.data?.data ?? []);
+  const cards: readonly ProductCard[] = cfg.isPending
+    ? []
+    : booster
+      ? (upsellQ.data ?? [])
+      : zone
+        ? []
+        : (bestQ.data?.data ?? []);
   const items: FreeshipAddonItem[] = pickAovAddons(
-    // Hàng gian hàng tự giao (hoặc gian hàng đang nghỉ) không tính vào mốc của Tubu: thêm vào cũng không bù được khoảng thiếu.
+    // Món phải cùng nơi giao với mốc đang nhắm: mốc Tubu chỉ hàng Tubu giao, mốc kiện khu chỉ hàng gian hàng tự giao (gian hàng đang nghỉ thì bỏ).
     cards
-      .filter((card) => (card.fulfiller?.kind ?? 'TUBU') === 'TUBU')
+      .filter((card) => (card.fulfiller?.kind ?? 'TUBU') === (zone ? 'MERCHANT' : 'TUBU'))
       .map((card) => {
         const target = cardAddTarget(card, flashQ.data ?? [], serverNow());
-        return { slug: card.slug, name: card.name, thumbnail: card.thumbnail, price: target.price, compareAt: target.compareAt, variationId: target.variationId, inStock: card.inStock !== false };
+        return {
+          slug: card.slug,
+          name: card.name,
+          thumbnail: card.thumbnail,
+          price: target.price,
+          compareAt: target.compareAt,
+          variationId: target.variationId,
+          inStock: card.inStock !== false,
+        };
       }),
     {
       shortfall: goal.shortfall,
@@ -68,20 +113,38 @@ export function FreeshipBoosterRail({ goal, lines, exclude, busySlug = null, onA
       excludeVariationIds: exclude?.variationIds,
       ...(booster ? { window: FREESHIP_BOOSTER_WINDOW, ranked: true } : {}),
     },
-  ).map((c) => ({ slug: c.slug, name: c.name, thumbnail: c.thumbnail, price: c.price, compareAt: c.compareAt, variationId: c.variationId! }));
+  ).map((c) => ({
+    slug: c.slug,
+    name: c.name,
+    thumbnail: c.thumbnail,
+    price: c.price,
+    compareAt: c.compareAt,
+    variationId: c.variationId!,
+  }));
 
-  const loading = cfg.isPending || (booster ? upsellQ.isPending : bestQ.isPending);
+  const loading = cfg.isPending || (booster ? upsellQ.isPending : !zone && bestQ.isPending);
   const shown = items.length > 0 ? true : loading ? null : false;
   useEffect(() => {
     if (!onShownChange) return undefined;
     onShownChange(shown);
     return () => onShownChange(false);
   }, [shown, onShownChange]);
+  const emptyZoneKey = zone && shown === false ? aovZoneKey(goal) : null;
+  useEffect(() => {
+    if (emptyZoneKey) onZoneEmpty?.(emptyZoneKey);
+  }, [emptyZoneKey, onZoneEmpty]);
 
   if (shown !== true) return null;
   return (
     <Box px={3} pt={2}>
-      <FreeshipAddonRail title={goal.headline} stage={goal.stage} items={items} busySlug={busySlug} onAdd={onAdd} collapsible />
+      <FreeshipAddonRail
+        title={goal.headline}
+        stage={goal.stage}
+        items={items}
+        busySlug={busySlug}
+        onAdd={onAdd}
+        collapsible
+      />
     </Box>
   );
 }

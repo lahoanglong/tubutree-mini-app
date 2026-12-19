@@ -3,7 +3,7 @@
 // Nguồn: apps/miniapp/src/components/ui/freeship-addon-rail.tsx (cùng props, cùng test-id).
 import { useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { AOV_ADDON_MAX } from '@tubutree/app-core/cart/aov-upsell';
+import { AOV_ADDON_MAX, type AovStage } from '@tubutree/app-core/cart/aov-upsell';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { formatVnd } from '@/lib/format-vnd';
 import { Button } from './button';
@@ -28,7 +28,7 @@ export interface FreeshipAddonRailProps {
   /** Tiêu đề dải; không truyền thì "Gợi ý mua thêm cho đủ Miễn phí giao hàng". Giỏ truyền `aovUpsellGoal().headline` (mốc quà có số còn thiếu, số đều `tabular-nums`). */
   title?: string;
   /** Mốc dải đang nhắm (`AovStage`): ghi ra `data-stage` để kiểm và đo, không đổi cách vẽ. */
-  stage?: 'freeship' | 'gift';
+  stage?: AovStage;
   /** Món đang được thêm: nút khoá và báo bận để bấm liên tiếp không tạo hai lệnh. Web cho nhiều món bay cùng lúc nên nhận cả danh sách. */
   busySlug?: string | readonly string[] | null;
   onAdd: (item: FreeshipAddonItem) => void;
@@ -44,15 +44,30 @@ export interface FreeshipAddonRailProps {
  * tên hai dòng và giá, nút "+ Thêm" 44px); từ md: hai thẻ cạnh nhau. Thêm một sản phẩm chỉ một chạm. Rỗng thì không vẽ gì (chọn món là việc
  * của `pickAovAddons`; dải chỉ cắt thêm ở `AOV_ADDON_MAX` cho chắc).
  */
-export function FreeshipAddonRail({ items, title: titleProp, stage, busySlug = null, onAdd, collapsible = false }: FreeshipAddonRailProps) {
+export function FreeshipAddonRail({
+  items,
+  title: titleProp,
+  stage,
+  busySlug = null,
+  onAdd,
+  collapsible = false,
+}: FreeshipAddonRailProps) {
   const [open, setOpen] = useState(!collapsible);
   const listId = useId();
   if (items.length === 0) return null;
   const title = titleProp ?? fillCopy('freeship.addonsTitle');
   const busySlugs = typeof busySlug === 'string' ? [busySlug] : (busySlug ?? []);
-  const toggleLabel = stage === 'gift' ? title : fillCopy('freeship.boosterToggle');
+  // Mốc giao hàng của Tubu: thanh tiến độ ngay trên đã nói số còn thiếu nên dòng gập không lặp số. Mốc quà, mốc kiện khu: chỉ dải này nói số đó.
+  const toggleLabel =
+    stage === 'gift' || stage === 'zone' ? title : fillCopy('freeship.boosterToggle');
   return (
-    <section data-testid="freeship-addons" data-stage={stage} aria-label={title} aria-busy={busySlugs.length > 0 || undefined} className="tubu-addon">
+    <section
+      data-testid="freeship-addons"
+      data-stage={stage}
+      aria-label={title}
+      aria-busy={busySlugs.length > 0 || undefined}
+      className="tubu-addon"
+    >
       {collapsible ? (
         // Mẫu accordion: tiêu đề bọc nút, trình đọc màn hình vẫn nhảy theo tiêu đề tới dải.
         <h3 className="tubu-addon-heading">
@@ -78,12 +93,22 @@ export function FreeshipAddonRail({ items, title: titleProp, stage, busySlug = n
           const busy = busySlugs.includes(it.slug);
           const deal = typeof it.compareAt === 'number' && it.compareAt > it.price;
           return (
-            <li key={it.slug} data-testid="freeship-addon" data-slug={it.slug} className="tubu-addon-card">
+            <li
+              key={it.slug}
+              data-testid="freeship-addon"
+              data-slug={it.slug}
+              className="tubu-addon-card"
+            >
               <ProductThumb src={it.thumbnail} alt="" size={48} />
               <div className="tubu-addon-body">
                 <span className="tubu-addon-name">{it.name}</span>
                 <span className="tubu-addon-price">
-                  <PriceTag value={it.price} compareAt={it.compareAt} tone={deal ? 'deal' : 'default'} size="sm" />
+                  <PriceTag
+                    value={it.price}
+                    compareAt={it.compareAt}
+                    tone={deal ? 'deal' : 'default'}
+                    size="sm"
+                  />
                 </span>
               </div>
               <Button
@@ -91,7 +116,10 @@ export function FreeshipAddonRail({ items, title: titleProp, stage, busySlug = n
                 className="tubu-addon-add"
                 data-testid="freeship-add"
                 loading={busy}
-                aria-label={fillCopy('freeship.addAria', { name: it.name, price: formatVnd(it.price) })}
+                aria-label={fillCopy('freeship.addAria', {
+                  name: it.name,
+                  price: formatVnd(it.price),
+                })}
                 onPress={() => onAdd(it)}
               >
                 {fillCopy('freeship.add')}

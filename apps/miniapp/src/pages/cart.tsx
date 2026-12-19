@@ -2,15 +2,44 @@ import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type React
 import { Page, useNavigate, useSnackbar } from 'zmp-ui';
 import { Box } from '../components/ui/box';
 import { useSmartNavigate } from '../lib/smart-nav';
-import { useQuery, useMutation, useQueryClient, type QueryClient, type UseMutationOptions } from '@tanstack/react-query';
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  type QueryClient,
+  type UseMutationOptions,
+} from '@tanstack/react-query';
 import { Trash2, Ticket, ChevronDown, ChevronRight, AlertTriangle, Zap } from 'lucide-react';
 import { cartSaving, lineCompareAt } from '@tubutree/app-core/commerce/pdp-view';
 import { cartTotalLabel } from '@tubutree/app-core/commerce/cart-total';
 import { cartShippingView } from '@tubutree/app-core/api/shipping-estimate';
-import { cartStockNote, isLowStock, overStockTarget, qtyPickMax } from '@tubutree/app-core/commerce/stock-text';
-import { cartComboBlocks, comboRemovalNotice, comboSavingPending, type ComboRemovalNotice } from '@tubutree/app-core/commerce/cart-combo';
-import { aovGiftExclusions, aovGiftLockedRowShown, aovUpsellGoal } from '@tubutree/app-core/cart/aov-upsell';
-import { cartPricingLines, cartRefetchOnReturn, soldOutRecovery, type SoldOutRecovery } from '@tubutree/app-core/cart/sold-out-recovery';
+import {
+  cartStockNote,
+  isLowStock,
+  overStockTarget,
+  qtyPickMax,
+} from '@tubutree/app-core/commerce/stock-text';
+import {
+  cartComboBlocks,
+  comboRemovalNotice,
+  comboSavingPending,
+  type ComboRemovalNotice,
+} from '@tubutree/app-core/commerce/cart-combo';
+import {
+  aovGiftExclusions,
+  aovGiftLockedRowShown,
+  aovUpsellGoal,
+  aovZoneInput,
+  zoneAddonLineFields,
+  zoneFreeshipTarget,
+  type AddonParcelFields,
+} from '@tubutree/app-core/cart/aov-upsell';
+import {
+  cartPricingLines,
+  cartRefetchOnReturn,
+  soldOutRecovery,
+  type SoldOutRecovery,
+} from '@tubutree/app-core/cart/sold-out-recovery';
 import { cartGiftThreshold } from '@tubutree/app-core/commerce/cart-progress';
 import { cartUnlockLevel, freeshipProgress } from '@tubutree/app-core/commerce/freeship-progress';
 import {
@@ -64,8 +93,16 @@ import { recompute } from '../utils/cart-rules';
 import { StorefrontContextBar } from '../components/storefront-context-bar';
 import { VoucherSheet } from '../components/checkout/voucher-sheet';
 import { couponHintShort } from '@tubutree/app-core/coupon-use';
-import { couponCapNoteText, couponNoticeText, heldCouponNotice } from '@tubutree/app-core/coupon-min-order';
-import { CART_SAVE_COPY, canSaveRemovedLine, saveRemovedLine } from '@tubutree/app-core/commerce/cart-save';
+import {
+  couponCapNoteText,
+  couponNoticeText,
+  heldCouponNotice,
+} from '@tubutree/app-core/coupon-min-order';
+import {
+  CART_SAVE_COPY,
+  canSaveRemovedLine,
+  saveRemovedLine,
+} from '@tubutree/app-core/commerce/cart-save';
 import { addWishlist } from '../services/wishlist-api';
 import { CouponRemovedNotice } from '../components/checkout/coupon-removed-notice';
 import { useRemovedCoupon } from '../hooks/use-removed-coupon';
@@ -86,7 +123,12 @@ import { useLockedMutation } from '../components/game/use-locked-mutation';
 import { rowKeyboardProps } from '../components/ui/row-keyboard';
 import { PriceTag } from '../components/ui/price-tag';
 import { Text } from '../components/ui/text';
-import { fulfillerLabel, groupByFulfiller, showFulfillerHeaders, tubuSubtotal } from '../utils/shipments';
+import {
+  fulfillerLabel,
+  groupByFulfiller,
+  showFulfillerHeaders,
+  tubuSubtotal,
+} from '../utils/shipments';
 import { cartKey, useCartKey } from '../services/cart-key';
 import { useNotify } from '../hooks/use-notify';
 import { ProductThumb } from '../components/ui/product-thumb';
@@ -94,7 +136,10 @@ import { Countdown } from '../components/ui/countdown';
 import { ConfirmSheet } from '../components/ui/confirm-sheet';
 import { CartComboBlock } from '../components/cart-combo-block';
 import { GiftNote, GiftTrialRow } from '../components/checkout/gift-rows';
-import { FreeShippingProgressBar, type FreeShippingProgressBarProps } from '../components/ui/free-shipping-progress-bar';
+import {
+  FreeShippingProgressBar,
+  type FreeShippingProgressBarProps,
+} from '../components/ui/free-shipping-progress-bar';
 import type { FreeshipAddonItem } from '../components/ui/freeship-addon-rail';
 import { FreeshipBoosterRail } from '../components/cart/freeship-booster/freeship-booster-rail';
 import { CartUnlockSlot } from '../components/cart/freeship-booster/cart-unlock-slot';
@@ -118,7 +163,9 @@ import { joinVariationLine, variationLabel } from '../utils/variation-label';
 import { SilentBoundary } from '../components/route-shell';
 import { usePublicConfig } from '../hooks/use-public-config';
 
-const EventGiftCard = lazy(() => import('./event-wheel').then((m) => ({ default: m.EventGiftCard })));
+const EventGiftCard = lazy(() =>
+  import('./event-wheel').then((m) => ({ default: m.EventGiftCard })),
+);
 const RepurchaseDueCard = lazy(() => import('../components/refill/repurchase-due-card'));
 
 const UNDO_WINDOW_MS = 3500;
@@ -128,14 +175,17 @@ const ADDON_PENDING_STOCK = 99;
 
 /** Tên phân loại của dòng giỏ có thể là đối tượng `{ name }` (mã cũ đọc cả dạng này); kiểu khai báo là chuỗi nên đọc qua `unknown`. */
 const legacyVariationName = (v: unknown): string | null | undefined =>
-  typeof v === 'object' && v !== null ? (v as { name?: string }).name : (v as string | null | undefined);
+  typeof v === 'object' && v !== null
+    ? (v as { name?: string }).name
+    : (v as string | null | undefined);
 
 /** Dòng tạm chưa có mã thật ở máy chủ: không cho đổi số lượng, xoá hay tính vào đơn cho tới khi giỏ đọc lại (mã `pending-…` gửi lên sẽ 404). */
 const isPendingAddonLine = (line: CartLine) => line.id.startsWith('pending-');
 
 /** Dòng giỏ tạm của món bù đơn vừa bấm "+ Thêm", để thanh Miễn phí giao hàng chạy ngay; số thật về khi giỏ được đọc lại. */
-function pendingAddonLine(item: FreeshipAddonItem): CartLine {
+function pendingAddonLine(item: FreeshipAddonItem, parcel: AddonParcelFields = {}): CartLine {
   return {
+    ...parcel,
     id: `pending-${item.variationId}`,
     variationId: item.variationId,
     productName: item.name,
@@ -213,7 +263,8 @@ function useOptimisticCartOptions<TVars>(
     },
     // Còn lệnh sửa giỏ khác đang bay thì chưa đọc lại: bản đọc về lúc đó chưa có lệnh kia, giỏ nháy về số cũ. Lệnh xong cuối cùng đọc lại.
     onSettled: () => {
-      if (countEdits(queryClient, -1) <= 0) void queryClient.invalidateQueries({ queryKey: ['cart'] });
+      if (countEdits(queryClient, -1) <= 0)
+        void queryClient.invalidateQueries({ queryKey: ['cart'] });
     },
   };
 }
@@ -255,12 +306,18 @@ export default function CartPage() {
     refetchOnWindowFocus: (q) =>
       q.state.status === 'error'
         ? isTransientError(q.state.error)
-        : cartRefetchOnReturn(q.state.dataUpdatedAt, countEdits(queryClient, 0) + queryClient.isMutating()),
+        : cartRefetchOnReturn(
+            q.state.dataUpdatedAt,
+            countEdits(queryClient, 0) + queryClient.isMutating(),
+          ),
   });
   // Dòng "Giao tới …" đầu giỏ (w75-03): địa chỉ Thanh toán chọn sẵn, cùng khoá sổ địa chỉ với Thanh toán nên đổi ở Sổ địa chỉ là giỏ thấy ngay;
   // khách vừa chọn địa chỉ khác ở Thanh toán rồi về giỏ sửa thì theo bản nháp mà Thanh toán sẽ mở lại.
   const userId = useAuthStore((s) => s.user?.id);
-  const draftAddressId = useMemo(() => peekCheckoutDraft(sessionOrNull(), userId, Date.now())?.addressId ?? null, [userId]);
+  const draftAddressId = useMemo(
+    () => peekCheckoutDraft(sessionOrNull(), userId, Date.now())?.addressId ?? null,
+    [userId],
+  );
   const addresses = useQuery({
     queryKey: ['addresses'],
     queryFn: getAddresses,
@@ -271,7 +328,10 @@ export default function CartPage() {
   const removedCoupon = useRemovedCoupon(cart.data, formatVnd);
   const [removed, setRemoved] = useState<CartLine | null>(null);
   // Hộp báo "bộ sẽ mất giảm" trước khi xoá món khoá của combo. Dữ liệu giữ lại sau khi đóng để chữ không trống trong lúc tấm trượt xuống.
-  const [pendingRemove, setPendingRemove] = useState<{ line: CartLine; notice: ComboRemovalNotice } | null>(null);
+  const [pendingRemove, setPendingRemove] = useState<{
+    line: CartLine;
+    notice: ComboRemovalNotice;
+  } | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   // Tấm chọn mã nằm ở cấp trang, không trong chân dính (position:fixed, z 20): zmp-ui Sheet không có portal nên lớp phủ và tấm
   // sẽ kẹt trong ngăn xếp z 20, nút Quay lại (z 200) và thanh Hoàn tác (z 30) vẽ đè lên và vẫn bấm được.
@@ -294,7 +354,8 @@ export default function CartPage() {
         return queryClient.cancelQueries({ queryKey: ['cart'] });
       },
       end: () => {
-        if (countEdits(queryClient, -1) <= 0) void queryClient.invalidateQueries({ queryKey: ['cart'] });
+        if (countEdits(queryClient, -1) <= 0)
+          void queryClient.invalidateQueries({ queryKey: ['cart'] });
       },
     },
   );
@@ -309,16 +370,22 @@ export default function CartPage() {
       return next;
     });
 
-  useEffect(() => () => {
-    if (undoTimer.current) clearTimeout(undoTimer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (undoTimer.current) clearTimeout(undoTimer.current);
+    },
+    [],
+  );
   // Một lần mỗi lần mở giỏ, khi dữ liệu giỏ có lần đầu (kể cả bản trong bộ nhớ đệm); giỏ tải lại sau đó không phát thêm.
   const cartViewed = useRef(false);
   useEffect(() => {
     const c = cart.data;
     if (!c || cartViewed.current) return;
     cartViewed.current = true;
-    trackEvent('cart_viewed', 'miniapp', { itemCount: c.items.length, subtotalBucket: subtotalBucket(c.subtotal) });
+    trackEvent('cart_viewed', 'miniapp', {
+      itemCount: c.items.length,
+      subtotalBucket: subtotalBucket(c.subtotal),
+    });
   }, [cart.data]);
   // Giỏ về trống (làm mới giỏ khi tấm đang mở): tấm gỡ theo, không để nó bật lại khi giỏ có hàng lần sau.
   const noItems = (cart.data?.items.length ?? 0) === 0;
@@ -326,7 +393,8 @@ export default function CartPage() {
     if (noItems) setVoucherOpen(false);
   }, [noItems]);
   // Hộp báo bỏ món gỡ khi dòng chờ xoá không còn trong giỏ (làm mới giỏ vì máy khác đã xoá, kể cả giỏ về trống): "Vẫn bỏ" không được xoá dòng đã mất.
-  const pendingGone = !!pendingRemove && !(cart.data?.items ?? []).some((l) => l.id === pendingRemove.line.id);
+  const pendingGone =
+    !!pendingRemove && !(cart.data?.items ?? []).some((l) => l.id === pendingRemove.line.id);
   useEffect(() => {
     if (pendingGone) setConfirmOpen(false);
   }, [pendingGone]);
@@ -334,29 +402,43 @@ export default function CartPage() {
   // Chọn một phần giỏ (còn ít nhất một dòng): hỏi máy chủ giá của đúng phần đó, cùng nhịp debounce với xem trước mã của VoucherSheet.
   // Chọn cả giỏ dùng thẳng giỏ trong bộ nhớ, không hỏi thêm. Khoá nằm dưới ['cart', gian hàng] nên làm mới giỏ cũng làm mới giá này.
   // Nút chính đang là "Bỏ món hết hàng và thanh toán": giá là của phần còn lại (`cartPricingLines`), kể cả khi đang chọn cả giỏ.
-  const pricingLines = cartPricingLines((cart.data?.items ?? []).filter((l) => !deselected.has(l.id)));
+  const pricingLines = cartPricingLines(
+    (cart.data?.items ?? []).filter((l) => !deselected.has(l.id)),
+  );
   // Mã đang áp nằm trong dấu vân tay: áp/bỏ mã đổi giá phần chọn dù id, số lượng, thành tiền không đổi.
   const subsetSig =
     cart.data && pricingLines.length > 0 && pricingLines.length < cart.data.items.length
-      ? JSON.stringify([pricingLines.map((l) => l.id), cartPreviewKey(pricingLines), cart.data.couponCode])
+      ? JSON.stringify([
+          pricingLines.map((l) => l.id),
+          cartPreviewKey(pricingLines),
+          cart.data.couponCode,
+        ])
       : null;
   const settledSubsetSig = useDebounced(subsetSig, PREVIEW_DEBOUNCE_MS);
   const selectionQ = useQuery({
     queryKey: [...cartKeyNow, 'selection', settledSubsetSig],
-    queryFn: () => getCartSelection((JSON.parse(settledSubsetSig!) as [string[], string, string | null])[0]),
+    queryFn: () =>
+      getCartSelection((JSON.parse(settledSubsetSig!) as [string[], string, string | null])[0]),
     enabled: phase === 'authenticated' && !!settledSubsetSig,
     retry: false,
   });
   // Số chỉ đúng cho đúng phần đã hỏi: vừa đổi chọn/số lượng (chưa hỏi lại), đang tải lại hoặc lỗi thì không hiện số cũ.
   const priced =
-    !!subsetSig && settledSubsetSig === subsetSig && selectionQ.isSuccess && !selectionQ.isFetching ? selectionQ.data : null;
+    !!subsetSig && settledSubsetSig === subsetSig && selectionQ.isSuccess && !selectionQ.isFetching
+      ? selectionQ.data
+      : null;
   // Lỗi của đúng phần đang chọn: không hiện số giảm của phần chọn mà trước đây cũng không nói vì sao, nên báo tại chỗ kèm Thử lại.
   const selectionPriceFailed = !!subsetSig && settledSubsetSig === subsetSig && selectionQ.isError;
 
   const update = useOptimisticCart(
-    ({ id, qty }: { id: string; qty: number }) => inLineOrder(queryClient, id, () => updateCartItem(id, qty)),
+    ({ id, qty }: { id: string; qty: number }) =>
+      inLineOrder(queryClient, id, () => updateCartItem(id, qty)),
     (prev, { id, qty }) =>
-      recompute(prev, prev.items.map((l) => (l.id === id ? { ...l, quantity: qty } : l)), id),
+      recompute(
+        prev,
+        prev.items.map((l) => (l.id === id ? { ...l, quantity: qty } : l)),
+        id,
+      ),
     (response) => {
       removedCoupon.remember(response);
       // Đã sửa giỏ sau khi đổi sang Refill: Hoàn tác không còn trả đúng trạng thái cũ nên đóng lại.
@@ -368,8 +450,13 @@ export default function CartPage() {
   // Chỉ mở sau khi máy chủ xoá xong — tránh Hoàn tác (thêm lại) vượt mặt lệnh xoá còn đang bay làm sai trạng thái cuối.
   const remove = useLockedMutation(
     useOptimisticCartOptions(
-      ({ id }: { id: string; line: CartLine }) => inLineOrder(queryClient, id, () => removeCartItem(id)),
-      (prev, { id }) => recompute(prev, prev.items.filter((l) => l.id !== id)),
+      ({ id }: { id: string; line: CartLine }) =>
+        inLineOrder(queryClient, id, () => removeCartItem(id)),
+      (prev, { id }) =>
+        recompute(
+          prev,
+          prev.items.filter((l) => l.id !== id),
+        ),
       (response, { line }) => {
         removedCoupon.remember(response);
         refill.dismiss();
@@ -384,7 +471,14 @@ export default function CartPage() {
   // Quà tặng dùng thử 0đ: lưu lựa chọn vào giỏ. Cả giỏ thì giỏ trả về thay cache. Phần có giá riêng (`sig`): máy chủ trả giá của đúng phần đã gửi,
   // đặt thẳng vào khoá giá phần đó rồi chỉ đọc lại giỏ; đọc lại cả giá phần đó thì ô quà biến mất lúc chờ và nút "Đổi" vừa nhận focus mất theo.
   const giftChoice = useMutation({
-    mutationFn: ({ variationId, itemIds }: { variationId: string | null; itemIds?: string[]; sig?: string | null }) => setCartGift(variationId, itemIds),
+    mutationFn: ({
+      variationId,
+      itemIds,
+    }: {
+      variationId: string | null;
+      itemIds?: string[];
+      sig?: string | null;
+    }) => setCartGift(variationId, itemIds),
     // Lượt đọc giỏ đang bay (vd đọc lại khi quay lại app) gửi trước lúc máy chủ lưu quà: về muộn thì đè giỏ có quà mới.
     onMutate: () => queryClient.cancelQueries({ queryKey: cartKey() }),
     onSuccess: (c, { itemIds, sig }) => {
@@ -393,7 +487,8 @@ export default function CartPage() {
         if (sig) queryClient.setQueryData([...key, 'selection', sig], c);
         void queryClient.invalidateQueries({
           queryKey: key,
-          predicate: (q) => !sig || q.queryKey[key.length] !== 'selection' || q.queryKey[key.length + 1] !== sig,
+          predicate: (q) =>
+            !sig || q.queryKey[key.length] !== 'selection' || q.queryKey[key.length + 1] !== sig,
         });
       } else queryClient.setQueryData(key, c);
       void queryClient.invalidateQueries({ queryKey: ['quote'] });
@@ -406,8 +501,9 @@ export default function CartPage() {
 
   // Gợi ý bù đơn (nguồn món và chọn món ở `FreeshipBoosterRail`); lệnh thêm nằm ở đây vì nó sửa giỏ kiểu optimistic như mọi lệnh giỏ khác.
   const addon = useOptimisticCart(
-    ({ item }: { item: FreeshipAddonItem }) => addToCart(item.variationId, 1),
-    (prev, { item }) => recompute(prev, [...prev.items, pendingAddonLine(item)]),
+    ({ item }: { item: FreeshipAddonItem; parcel?: AddonParcelFields }) =>
+      addToCart(item.variationId, 1),
+    (prev, { item, parcel }) => recompute(prev, [...prev.items, pendingAddonLine(item, parcel)]),
     removedCoupon.remember,
   );
   // Khoá đồng bộ theo món: hai cú chạm sát nhau vào CÙNG một món trước khi `isPending` kịp vẽ lại không được thêm món hai lần, còn món khác vẫn thêm được ngay.
@@ -418,7 +514,8 @@ export default function CartPage() {
     addonInFlight.current.add(item.slug);
     haptic('light');
     void addon
-      .mutateAsync({ item })
+      // Món của dải mốc kiện khu vào đúng kiện đó ngay trong giỏ tạm (không cộng nhầm vào phần Tubu Tree giao).
+      .mutateAsync({ item, parcel: zoneAddonLineFields(aovGoal) })
       .catch(() => undefined)
       .finally(() => addonInFlight.current.delete(item.slug));
   };
@@ -432,7 +529,8 @@ export default function CartPage() {
       .then((c) => queryClient.setQueryData(cartKey(), c))
       .catch((e: unknown) => {
         openSnackbar({ text: getErrorMessage(e), type: 'error' });
-        if (isStaleStateError(e)) return settleWithin(queryClient.invalidateQueries({ queryKey: ['cart'] }));
+        if (isStaleStateError(e))
+          return settleWithin(queryClient.invalidateQueries({ queryKey: ['cart'] }));
         return undefined;
       })
       .finally(() => discontinuedInFlight.current.delete(id));
@@ -457,7 +555,8 @@ export default function CartPage() {
       .catch((e: unknown) => {
         openSnackbar({ text: getErrorMessage(e), type: 'error' });
         // Máy chủ từ chối (hết hàng, món không còn...): đọc lại giỏ và giữ khoá tới khi giỏ về (tối đa `settleWithin`). Lỗi khác nhả ngay.
-        if (isStaleStateError(e)) return settleWithin(queryClient.invalidateQueries({ queryKey: ['cart'] }));
+        if (isStaleStateError(e))
+          return settleWithin(queryClient.invalidateQueries({ queryKey: ['cart'] }));
         return undefined;
       })
       .finally(() => {
@@ -476,7 +575,10 @@ export default function CartPage() {
     if (undoTimer.current) clearTimeout(undoTimer.current);
     void saveRemovedLine(addWishlist, line)
       .then((ok) => {
-        notify({ text: ok ? CART_SAVE_COPY.saved : CART_SAVE_COPY.failed, type: ok ? 'success' : 'error' });
+        notify({
+          text: ok ? CART_SAVE_COPY.saved : CART_SAVE_COPY.failed,
+          type: ok ? 'success' : 'error',
+        });
         if (ok) {
           void queryClient.invalidateQueries({ queryKey: ['wishlist'] });
           void queryClient.invalidateQueries({ queryKey: ['wishlist-ids'] });
@@ -489,6 +591,8 @@ export default function CartPage() {
 
   // Dải mua thêm ở đầu Giỏ có đang hiện không (`onShownChange`); gọi trước các `return` theo phiên đăng nhập.
   const [aovRailShown, setAovRailShown] = useState<boolean | null>(null);
+  // Mốc kiện khu mà dải vừa báo không đủ món (`aovZoneKey`): bỏ mốc đó, dải nhắm Tubu Tree hay quà như khi không có kiện khu.
+  const [aovZoneEmptyKey, setAovZoneEmptyKey] = useState<string | null>(null);
 
   // Chưa đăng nhập xong: đang khôi phục → khung chờ (không chớp màn đăng nhập); mất kết nối → Thử lại; khách → mời đăng nhập.
   if (phase !== 'authenticated') {
@@ -549,8 +653,13 @@ export default function CartPage() {
   // (checkout tính phí kho Tubu trên tiền hàng của kiện Tubu). `summary.freeship` do máy chủ tính trên cả giỏ kể cả dòng hết hàng, nên không tin khi còn dòng hết hàng đang chọn.
   const freeshipBase = hasMerchant ? tubuSubtotal(buyableSelected) : selectedSubtotal;
   const showFreeship = !hasMerchant || freeshipBase > 0;
-  const freeshipServerReached = !hasMerchant && allSelected && summary.freeship && outOfStockSelected.length === 0;
-  const freeship = freeshipProgress({ base: freeshipBase, threshold: summary.freeshipThreshold, serverReached: freeshipServerReached });
+  const freeshipServerReached =
+    !hasMerchant && allSelected && summary.freeship && outOfStockSelected.length === 0;
+  const freeship = freeshipProgress({
+    base: freeshipBase,
+    threshold: summary.freeshipThreshold,
+    serverReached: freeshipServerReached,
+  });
   // Hộp Xanh đọc cùng nguồn số với chân dính (cả giỏ, hoặc giá phần chọn của máy chủ): chưa có số đúng của phần chọn thì không nói gì.
   const greenBox = showFreeship ? readGreenBox(pricingAll ? summary : priced) : null;
   // Số giảm cạnh mã cùng nguồn với dòng "Giảm giá" của chân dính (như web): phần chọn chưa có giá thì không ghi số của cả giỏ.
@@ -561,21 +670,38 @@ export default function CartPage() {
   // Mức mở khoá của dải đầu giỏ: tăng khi vừa đạt Miễn phí giao hàng hay lên bậc Hộp Xanh thì dải nảy mừng một lần (`CartUnlockSlot`).
   const unlockLevel = cartUnlockLevel(freeship.reached, greenBox?.tier?.minItems);
   // Dải mua thêm món nhỏ: mốc kế tiếp là Miễn phí giao hàng, đạt rồi thì quà dùng thử 0đ của đúng phần đang chọn (giá phần chọn chưa về thì không có mốc quà).
+  // Kiện Thực phẩm/Hoa (gian hàng tự giao, mốc riêng) cũng là một mốc: Tubu Tree còn xa hay đã đạt thì dải nhắm kiện khu gần mốc nhất.
   const aovGoal = aovUpsellGoal({
     base: freeshipBase,
     freeship: showFreeship ? { ...freeship, threshold: summary.freeshipThreshold } : null,
     giftTrial: giftTrialShown,
     tubuOnly: hasMerchant,
+    zone: aovZoneInput(zoneFreeshipTarget(buyableSelected), {
+      boosterOn: cartPublicConfig.isLoaded && cartPublicConfig.freeshipBoosterEnabled === true,
+      emptyKey: aovZoneEmptyKey,
+    }),
   });
   // Ô quà khoá không nói lại số dải mốc quà đang nói, và không nói "Thêm …" khi giỏ tạm đã đủ mốc mà giỏ chưa đọc lại.
-  const giftLockedShown = aovGiftLockedRowShown({ goal: aovGoal, railShown: aovRailShown, base: freeshipBase, giftTrial: giftTrialShown });
+  const giftLockedShown = aovGiftLockedRowShown({
+    goal: aovGoal,
+    railShown: aovRailShown,
+    base: freeshipBase,
+    giftTrial: giftTrialShown,
+  });
   // Liên kết "Đã có chai? Đổi sang Refill …" theo đúng mốc màn đang hiện (phần đang chọn): đổi làm tụt mốc thì hỏi lại trước.
   const refillViews = refillSwapOffers({
     lines: summary.items,
     pairs: refill.pairs,
     comboGroups: summary.comboGroups,
     milestones: {
-      freeship: showFreeship ? { base: freeshipBase, threshold: summary.freeshipThreshold, reached: freeship.reached, tubuOnly: hasMerchant } : null,
+      freeship: showFreeship
+        ? {
+            base: freeshipBase,
+            threshold: summary.freeshipThreshold,
+            reached: freeship.reached,
+            tubuOnly: hasMerchant,
+          }
+        : null,
       giftTrial: giftTrialShown,
       greenBox,
     },
@@ -584,7 +710,15 @@ export default function CartPage() {
   });
   const refillConfirm = refill.confirm && refillConfirmText(refill.confirm);
   const swapSlugs = new Set(summary.items.filter((l) => refillViews.has(l.id)).map((l) => l.slug));
-  const undoBar = refill.receipt ? { text: fillCopy('refill.swapped'), onUndo: refill.undo } : removed ? { text: vi.cart.removed, onUndo: handleUndo, onSave: canSaveRemovedLine(removed, phase === 'authenticated') ? handleSaveRemoved : null } : null;
+  const undoBar = refill.receipt
+    ? { text: fillCopy('refill.swapped'), onUndo: refill.undo }
+    : removed
+      ? {
+          text: vi.cart.removed,
+          onUndo: handleUndo,
+          onSave: canSaveRemovedLine(removed, phase === 'authenticated') ? handleSaveRemoved : null,
+        }
+      : null;
   // Máy chủ từ chối đặt đơn khi số lượng vượt tồn: chặn ngay ở giỏ thay vì để khách điền xong mới báo lỗi.
   const overStockSelected = selectedItems.some((l) => l.quantity > l.stock);
   // Món đang chọn hết hàng trong lúc khách vắng mà phần còn lại mua được: nút chính bỏ chọn món hết rồi đi Thanh toán, không khoá cả giỏ.
@@ -595,8 +729,13 @@ export default function CartPage() {
   const previewSelection =
     pricingLines.length === 0
       ? null
-      : { itemIds: pricingAll ? undefined : pricingLines.map((l) => l.id), key: cartPreviewKey(pricingLines) };
-  const previewParams = previewSelection ? { storefrontSlug: ctvSlug, itemIds: previewSelection.itemIds } : undefined;
+      : {
+          itemIds: pricingAll ? undefined : pricingLines.map((l) => l.id),
+          key: cartPreviewKey(pricingLines),
+        };
+  const previewParams = previewSelection
+    ? { storefrontSlug: ctvSlug, itemIds: previewSelection.itemIds }
+    : undefined;
   const toggleAll = () => {
     haptic('light');
     setDeselected(allSelected ? new Set(summary.items.map((l) => l.id)) : new Set());
@@ -635,16 +774,28 @@ export default function CartPage() {
       onChoose={(variationId) => {
         if (giftChoice.isPending) return;
         // Cùng phần có giá với ô quà đang hiện: quà hiện theo phần chọn thì phải đọc lại phần chọn, không thì ô quà giữ lựa chọn cũ.
-        giftChoice.mutate({ variationId, itemIds: pricingAll ? undefined : pricingLines.map((l) => l.id), sig: settledSubsetSig });
+        giftChoice.mutate({
+          variationId,
+          itemIds: pricingAll ? undefined : pricingLines.map((l) => l.id),
+          sig: settledSubsetSig,
+        });
       }}
     />
   ) : null;
 
   return (
-    <Page style={{ background: 'var(--color-bg-canvas)', paddingBottom: 'calc(var(--sticky-bar-h, 150px) + 16px)' }}>
+    <Page
+      style={{
+        background: 'var(--color-bg-canvas)',
+        paddingBottom: 'calc(var(--sticky-bar-h, 150px) + 16px)',
+      }}
+    >
       <PageHeader title="Giỏ hàng" />
       <StorefrontContextBar />
-      <DiscontinuedNotice lines={summary.unavailableItems ?? []} onRemove={handleRemoveDiscontinued} />
+      <DiscontinuedNotice
+        lines={summary.unavailableItems ?? []}
+        onRemove={handleRemoveDiscontinued}
+      />
       {empty ? (
         <>
           {cartPublicConfig.eventWheelEnabled && (
@@ -671,7 +822,13 @@ export default function CartPage() {
       ) : (
         <>
           <Box px={3}>
-            <CartShipTo view={cartShipToView({ pending: addresses.isPending, area: defaultShipAddress(addresses.data, draftAddressId) })} href="/addresses" />
+            <CartShipTo
+              view={cartShipToView({
+                pending: addresses.isPending,
+                area: defaultShipAddress(addresses.data, draftAddressId),
+              })}
+              href="/addresses"
+            />
           </Box>
           {showFreeship && (
             <Box px={3}>
@@ -698,7 +855,10 @@ export default function CartPage() {
               </CartUnlockSlot>
             </Box>
           )}
-          <GreenBoxEvents state={greenBox} visible={greenBoxView !== null || greenBoxHint !== null} />
+          <GreenBoxEvents
+            state={greenBox}
+            visible={greenBoxView !== null || greenBoxHint !== null}
+          />
           {aovGoal && (
             <FreeshipBoosterRail
               goal={aovGoal}
@@ -707,6 +867,7 @@ export default function CartPage() {
               busySlug={addon.isPending ? addon.variables?.item.slug : null}
               onAdd={handleAddAddon}
               onShownChange={setAovRailShown}
+              onZoneEmpty={setAovZoneEmptyKey}
             />
           )}
           {/* Mã sắp mở khoá nằm trong thanh Miễn phí giao hàng; khi thanh đó nhường chỗ cho Hộp Xanh thì gợi ý mã đứng riêng. */}
@@ -720,7 +881,14 @@ export default function CartPage() {
             />
           )}
           {/* Chọn tất cả + số kiện trên cùng một dòng: thay câu giải thích tách đơn. */}
-          <Box px={3} pt={2} flex alignItems="center" justifyContent="space-between" style={{ gap: 8 }}>
+          <Box
+            px={3}
+            pt={2}
+            flex
+            alignItems="center"
+            justifyContent="space-between"
+            style={{ gap: 8 }}
+          >
             <Checkbox checked={allSelected} onChange={toggleAll} label="Chọn tất cả" />
             {withHeaders && parcelSummary(groups.length) && (
               <Text variant="caption" tone="secondary" as="span" data-testid="parcel-summary">
@@ -733,21 +901,42 @@ export default function CartPage() {
               key={selectionQ.errorUpdateCount}
               role="alert"
               data-testid="cart-selection-error"
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-inline-sm)', padding: 'var(--space-stack-xs) var(--space-gutter) 0' }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 'var(--space-inline-sm)',
+                padding: 'var(--space-stack-xs) var(--space-gutter) 0',
+              }}
             >
               <Text variant="body-sm" tone="danger">
                 {vi.cart.selectionPriceError}
               </Text>
               {/* Tên riêng: nhiều nút "Thử lại" trên cùng màn làm nhiều việc khác nhau. */}
-              <Button variant="ghost" loading={selectionQ.isFetching} aria-label={vi.home.retryLabel('báo giá phần đã chọn')} onPress={() => selectionQ.refetch()}>
+              <Button
+                variant="ghost"
+                loading={selectionQ.isFetching}
+                aria-label={vi.home.retryLabel('báo giá phần đã chọn')}
+                onPress={() => selectionQ.refetch()}
+              >
                 {vi.common.retry}
               </Button>
             </div>
           )}
           {groups.map((g) => {
             // Các món cùng bộ combo gom dưới một đầu nhóm; món lẻ vẽ như cũ phía dưới. API cũ không có nhóm thì mọi món là món lẻ.
-            const comboWaiting = comboSavingPending({ editing: summary.comboPending, partial: subsetSig !== null, priced: priced !== null });
-            const { blocks, loose } = cartComboBlocks(g.items, summary.comboGroups, deselected, priced?.comboGroups, comboWaiting);
+            const comboWaiting = comboSavingPending({
+              editing: summary.comboPending,
+              partial: subsetSig !== null,
+              priced: priced !== null,
+            });
+            const { blocks, loose } = cartComboBlocks(
+              g.items,
+              summary.comboGroups,
+              deselected,
+              priced?.comboGroups,
+              comboWaiting,
+            );
             const renderLine = (line: CartLine) => {
               const swap = refillViews.get(line.id);
               return (
@@ -761,16 +950,37 @@ export default function CartPage() {
                   onOpen={() => navigate(`/product/${line.slug}`)}
                   onFlashEnd={() => void queryClient.invalidateQueries({ queryKey: ['cart'] })}
                   pending={update.isPending && update.variables?.id === line.id}
-                  refill={swap && <RefillSwapLink view={swap} disabled={refill.busy} onPress={refill.press} />}
+                  refill={
+                    swap && (
+                      <RefillSwapLink view={swap} disabled={refill.busy} onPress={refill.press} />
+                    )
+                  }
                 />
               );
             };
             return (
-              <section key={g.key} aria-label={withHeaders ? fulfillerLabel(g.fulfiller) : 'Sản phẩm trong giỏ'}>
-                <Box p={3} pt={2} className="tubu-cart-group" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <ParcelHeader fulfiller={g.fulfiller} lines={g.items} groups={groups.length} cartHasZone={cartHasZone} />
+              <section
+                key={g.key}
+                aria-label={withHeaders ? fulfillerLabel(g.fulfiller) : 'Sản phẩm trong giỏ'}
+              >
+                <Box
+                  p={3}
+                  pt={2}
+                  className="tubu-cart-group"
+                  style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
+                >
+                  <ParcelHeader
+                    fulfiller={g.fulfiller}
+                    lines={g.items}
+                    groups={groups.length}
+                    cartHasZone={cartHasZone}
+                  />
                   {blocks.map((block) => (
-                    <CartComboBlock key={block.group.id} block={block} headingAs={withHeaders ? 'h3' : 'h2'}>
+                    <CartComboBlock
+                      key={block.group.id}
+                      block={block}
+                      headingAs={withHeaders ? 'h3' : 'h2'}
+                    >
                       {block.lines.map(renderLine)}
                     </CartComboBlock>
                   ))}
@@ -822,11 +1032,25 @@ export default function CartPage() {
           </Text>
           <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
             {[
-              ...('onSave' in undoBar && undoBar.onSave ? [{ key: 'save', label: CART_SAVE_COPY.action, onPress: undoBar.onSave }] : []),
+              ...('onSave' in undoBar && undoBar.onSave
+                ? [{ key: 'save', label: CART_SAVE_COPY.action, onPress: undoBar.onSave }]
+                : []),
               { key: 'undo', label: vi.common.undo, onPress: undoBar.onUndo },
             ].map((a) => (
-              <div key={a.key} role="button" data-testid={a.key === 'save' ? 'cart-save-wishlist' : undefined} {...rowKeyboardProps()} onClick={a.onPress} className="tubu-hit-44" style={{ padding: '8px 6px', display: 'inline-block' }}>
-                <Text as="div" variant="body-sm" style={{ lineHeight: 18 / 14, fontWeight: 500, color: 'var(--forest-200)' }}>
+              <div
+                key={a.key}
+                role="button"
+                data-testid={a.key === 'save' ? 'cart-save-wishlist' : undefined}
+                {...rowKeyboardProps()}
+                onClick={a.onPress}
+                className="tubu-hit-44"
+                style={{ padding: '8px 6px', display: 'inline-block' }}
+              >
+                <Text
+                  as="div"
+                  variant="body-sm"
+                  style={{ lineHeight: 18 / 14, fontWeight: 500, color: 'var(--forest-200)' }}
+                >
                   {a.label}
                 </Text>
               </div>
@@ -846,11 +1070,17 @@ export default function CartPage() {
           outOfStockNames={outOfStockSelected.map((l) => l.productName)}
           recovery={recovery}
           onCheckout={goCheckout}
-          shipBase={selectedItems.some((l) => l.fulfiller?.kind === 'MERCHANT') ? null : tubuSubtotal(buyableSelected)}
+          shipBase={
+            selectedItems.some((l) => l.fulfiller?.kind === 'MERCHANT')
+              ? null
+              : tubuSubtotal(buyableSelected)
+          }
           freeshipReached={freeship.reached}
           greenBoxHint={greenBoxHint}
           savingLines={buyableSelected}
-          removedNotice={<CouponRemovedNotice notice={removedCoupon.notice} onDismiss={removedCoupon.dismiss} />}
+          removedNotice={
+            <CouponRemovedNotice notice={removedCoupon.notice} onDismiss={removedCoupon.dismiss} />
+          }
           coupon={
             <CouponRow
               summary={summary}
@@ -919,7 +1149,10 @@ type VoucherHintOpts = {
  * MỘT thanh mốc ở đầu giỏ (w47-01): thanh Miễn phí giao hàng/Quà dùng thử và nhắc mã sắp mở khoá gộp làm một (`cartGoalPick` chọn mốc gần nhất), một nút
  * "Mua thêm". Tách component vì hook xem trước mã phải chạy sau các `return` sớm của trang; cùng khoá truy vấn với dòng mã ở chân dính nên không thêm lượt gọi.
  */
-function CartGoalBar({ voucherOpts, ...bar }: Omit<FreeShippingProgressBarProps, 'voucher'> & { voucherOpts: VoucherHintOpts }) {
+function CartGoalBar({
+  voucherOpts,
+  ...bar
+}: Omit<FreeShippingProgressBarProps, 'voucher'> & { voucherOpts: VoucherHintOpts }) {
   const v = useCartVoucherHint(voucherOpts);
   return <FreeShippingProgressBar {...bar} voucher={v.hint?.unlock ?? null} />;
 }
@@ -939,7 +1172,13 @@ function CartVoucherHintSection(props: VoucherHintOpts) {
   );
 }
 
-function DiscontinuedNotice({ lines, onRemove }: { lines: UnavailableCartLine[]; onRemove: (id: string) => void }) {
+function DiscontinuedNotice({
+  lines,
+  onRemove,
+}: {
+  lines: UnavailableCartLine[];
+  onRemove: (id: string) => void;
+}) {
   if (lines.length === 0) return null;
   return (
     <Box
@@ -955,16 +1194,36 @@ function DiscontinuedNotice({ lines, onRemove }: { lines: UnavailableCartLine[];
     >
       <Box flex alignItems="center" style={{ gap: 6 }}>
         <AlertTriangle size={16} color="var(--color-text-warning)" aria-hidden />
-        <Text variant="body-sm" tone="warning" as="div" style={{ lineHeight: 18 / 14, fontWeight: 500 }}>
+        <Text
+          variant="body-sm"
+          tone="warning"
+          as="div"
+          style={{ lineHeight: 18 / 14, fontWeight: 500 }}
+        >
           {vi.cart.discontinuedHeading(lines.length)}
         </Text>
       </Box>
-      <Text variant="caption" tone="secondary" as="div" style={{ lineHeight: 18 / 13, marginTop: 4 }}>
+      <Text
+        variant="caption"
+        tone="secondary"
+        as="div"
+        style={{ lineHeight: 18 / 13, marginTop: 4 }}
+      >
         {vi.cart.discontinuedBody}
       </Text>
       {lines.map((l) => (
-        <Box key={l.id} flex alignItems="center" justifyContent="space-between" style={{ gap: 8, marginTop: 8 }}>
-          <Text variant="body-sm" as="div" style={{ lineHeight: 18 / 14, flex: 1, minWidth: 0, textDecoration: 'line-through' }}>
+        <Box
+          key={l.id}
+          flex
+          alignItems="center"
+          justifyContent="space-between"
+          style={{ gap: 8, marginTop: 8 }}
+        >
+          <Text
+            variant="body-sm"
+            as="div"
+            style={{ lineHeight: 18 / 14, flex: 1, minWidth: 0, textDecoration: 'line-through' }}
+          >
             {joinVariationLine(l.productName, variationLabel(l.variationName))} × {l.quantity}
           </Text>
           <Button variant="ghost" onPress={() => onRemove(l.id)}>
@@ -1082,7 +1341,13 @@ function CartLineRow({
         {/* Chừa 36px bên phải cho thùng rác góc trên (vùng chạm 44 nhô ra khỏi lề thẻ). Tên 1-2 dòng chỉ cao 18-36px:
             tubu-hit-44 nới vùng chạm lên 44px mà không đổi bố cục dòng. */}
         <div style={{ paddingRight: 36 }}>
-          <div role="button" {...rowKeyboardProps()} onClick={onOpen} className="tubu-hit-44" style={{ cursor: 'pointer', display: 'block' }}>
+          <div
+            role="button"
+            {...rowKeyboardProps()}
+            onClick={onOpen}
+            className="tubu-hit-44"
+            style={{ cursor: 'pointer', display: 'block' }}
+          >
             <Text as="div" variant="body-sm" style={{ lineHeight: 18 / 14, fontWeight: 500 }}>
               {line.productName}
             </Text>
@@ -1103,7 +1368,9 @@ function CartLineRow({
                 <Countdown endAt={line.flashEndAt} mode="text" onEnd={onFlashEnd} />
               </Text>
             ) : (
-              line.soldPct != null && Number.isFinite(line.soldPct) && clampPercent(line.soldPct) > 0 && (
+              line.soldPct != null &&
+              Number.isFinite(line.soldPct) &&
+              clampPercent(line.soldPct) > 0 && (
                 <Text variant="caption" tone="tertiary" as="div" style={{ lineHeight: 18 / 13 }}>
                   {vi.flashSale.soldPct(clampPercent(line.soldPct))}
                 </Text>
@@ -1121,8 +1388,19 @@ function CartLineRow({
         )}
         {line.flashLimitNotice && (
           <Box flex alignItems="flex-start" style={{ gap: 4, marginTop: 2 }}>
-            <AlertTriangle size={13} color="var(--color-text-warning)" aria-hidden style={{ flex: '0 0 auto', marginTop: 2 }} />
-            <Text variant="caption" tone="warning" as="div" data-testid="flash-limit-notice" style={{ lineHeight: 18 / 13 }}>
+            <AlertTriangle
+              size={13}
+              color="var(--color-text-warning)"
+              aria-hidden
+              style={{ flex: '0 0 auto', marginTop: 2 }}
+            />
+            <Text
+              variant="caption"
+              tone="warning"
+              as="div"
+              data-testid="flash-limit-notice"
+              style={{ lineHeight: 18 / 13 }}
+            >
               {line.flashLimitNotice}
             </Text>
           </Box>
@@ -1130,24 +1408,54 @@ function CartLineRow({
         {/* Hàng đáy: giá bên trái, bộ đếm 36px bên phải. Giá niêm yết gạch xếp DƯỚI giá bán (layout stack, cao 36 bằng bộ đếm): xếp ngang
             thì ở 375px hai giá cộng bộ đếm không vừa một hàng, giá rớt xuống dòng và dòng đang giảm cao gần gấp rưỡi dòng thường. Máy hẹp (320px)
             vẫn cho cả khối giá xuống dòng thay vì tràn. */}
-        <Box flex alignItems="center" justifyContent="space-between" style={{ marginTop: 6, flexWrap: 'wrap', rowGap: 4, columnGap: 8 }}>
-          <PriceTag value={line.unitPrice} compareAt={compareAt} size="sm" layout={compareAt ? 'stack' : 'inline'} tone={compareAt || line.isFlash ? 'deal' : 'default'} />
+        <Box
+          flex
+          alignItems="center"
+          justifyContent="space-between"
+          style={{ marginTop: 6, flexWrap: 'wrap', rowGap: 4, columnGap: 8 }}
+        >
+          <PriceTag
+            value={line.unitPrice}
+            compareAt={compareAt}
+            size="sm"
+            layout={compareAt ? 'stack' : 'inline'}
+            tone={compareAt || line.isFlash ? 'deal' : 'default'}
+          />
           {/* Giỏ đang vượt tồn (tồn đổi sau khi thêm): nút − kéo thẳng về mức thanh toán được như web (`overStockTarget`), khách không phải bấm từng số xuống. */}
           <QuantitySelector
             size="sm"
             value={localQty}
             max={line.quantity > line.stock ? line.quantity : qtyPickMax(line.stock)}
             disabled={soldOut}
-            onChange={(q) => setLocalQty(q < localQty && line.quantity > line.stock ? Math.min(q, overStockTarget(line.stock)) : q)}
+            onChange={(q) =>
+              setLocalQty(
+                q < localQty && line.quantity > line.stock
+                  ? Math.min(q, overStockTarget(line.stock))
+                  : q,
+              )
+            }
           />
         </Box>
         {/* Thành tiền chỉ khi số máy chủ khác đơn giá × số lượng (Giờ vàng hết suất giữa chừng: vài món giá thường); còn lại khách tự thấy, bỏ dòng thừa.
             Ẩn khi SL chưa khớp máy chủ (chờ debounce) và khi PATCH còn bay (số lúc đó do client tự nhân). */}
-        {line.quantity > 1 && localQty === line.quantity && !pending && line.total !== line.unitPrice * line.quantity && (
-          <Text variant="caption" tone="secondary" as="div" style={{ lineHeight: 18 / 13, display: 'block', fontVariantNumeric: 'tabular-nums', marginTop: 2 }}>
-            Thành tiền {formatVnd(line.total)}
-          </Text>
-        )}
+        {line.quantity > 1 &&
+          localQty === line.quantity &&
+          !pending &&
+          line.total !== line.unitPrice * line.quantity && (
+            <Text
+              variant="caption"
+              tone="secondary"
+              as="div"
+              style={{
+                lineHeight: 18 / 13,
+                display: 'block',
+                fontVariantNumeric: 'tabular-nums',
+                marginTop: 2,
+              }}
+            >
+              Thành tiền {formatVnd(line.total)}
+            </Text>
+          )}
         {line.quantityTiers && line.quantityTiers.length > 0 && (
           <QuantityTierStrip
             tiers={line.quantityTiers}
@@ -1195,7 +1503,13 @@ function CouponRow({
   onOpen: () => void;
 }) {
   // Chỉ gợi ý khi giỏ chưa có mã: không tự áp lúc mở giỏ, khách chạm hàng mã để áp mã tốt nhất hoặc chọn ở tấm chọn mã.
-  const v = useCartVoucherHint({ currentCode: summary.couponCode, subtotal, productIds, previewParams, previewKey });
+  const v = useCartVoucherHint({
+    currentCode: summary.couponCode,
+    subtotal,
+    productIds,
+    previewParams,
+    previewKey,
+  });
   const hint = v.usable;
   // Có mã đủ điều kiện chưa áp: cuối hàng ghi "Áp dụng giảm {số tiền}" (mã giảm nhiều nhất) và chạm cả hàng là áp luôn mã đó (một chạm);
   // đã có mã hoặc chưa có mã dùng được thì chạm mở tấm chọn mã. Mỗi trạng thái một hành động, không nút phụ.
@@ -1244,10 +1558,31 @@ function CouponRow({
         >
           <Box flex alignItems="center" style={{ gap: 8, minWidth: 0, flex: 1 }}>
             {/* `.tubu-coupon-row-icon` ẩn dưới 360px (freeship.css): nhường chỗ cho dòng gợi ý dài nhất nằm trên một dòng cạnh nút "Áp dụng". */}
-            <Ticket className="tubu-coupon-row-icon" size={20} color="var(--clay-700)" aria-hidden style={{ flex: '0 0 auto' }} />
+            <Ticket
+              className="tubu-coupon-row-icon"
+              size={20}
+              color="var(--clay-700)"
+              aria-hidden
+              style={{ flex: '0 0 auto' }}
+            />
             {/* Nhãn và nội dung cùng một dòng khi đủ chỗ; máy hẹp (320px) thì nội dung xuống dòng dưới nhãn, thay vì bị cắt "…" hay vỡ ba dòng. Hai dòng vẫn gọn trong 44px. Mã dài bất thường thì xuống dòng ngay trong pill (khách phải đọc đủ mã), hàng cao thêm. */}
-            <Box style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 'var(--space-inline-sm)', rowGap: 'var(--space-inline-xs)', minWidth: 0, flex: 1 }}>
-              <Text variant="body-sm" as="div" data-testid="coupon-label" style={{ lineHeight: 18 / 14, fontWeight: 500, flex: '0 0 auto' }}>
+            <Box
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                columnGap: 'var(--space-inline-sm)',
+                rowGap: 'var(--space-inline-xs)',
+                minWidth: 0,
+                flex: 1,
+              }}
+            >
+              <Text
+                variant="body-sm"
+                as="div"
+                data-testid="coupon-label"
+                style={{ lineHeight: 18 / 14, fontWeight: 500, flex: '0 0 auto' }}
+              >
                 Mã giảm giá
               </Text>
               {summary.couponCode ? (
@@ -1270,32 +1605,67 @@ function CouponRow({
                     {summary.couponCode}
                   </span>
                   {discount > 0 && (
-                    <Text variant="caption" tone="success" as="div" data-testid="coupon-discount" style={{ lineHeight: 18 / 13, flexShrink: 0, whiteSpace: 'nowrap' }}>
+                    <Text
+                      variant="caption"
+                      tone="success"
+                      as="div"
+                      data-testid="coupon-discount"
+                      style={{ lineHeight: 18 / 13, flexShrink: 0, whiteSpace: 'nowrap' }}
+                    >
                       -{formatVnd(discount)}
                     </Text>
                   )}
                 </Box>
               ) : quick ? null : hint ? (
-                <Text variant="caption" tone="brand" as="div" data-testid="coupon-hint" style={{ minWidth: 0, lineHeight: 'var(--type-label-lh)' }}>
+                <Text
+                  variant="caption"
+                  tone="brand"
+                  as="div"
+                  data-testid="coupon-hint"
+                  style={{ minWidth: 0, lineHeight: 'var(--type-label-lh)' }}
+                >
                   {couponHintShort(hint)}
                 </Text>
               ) : (
-                <Text variant="caption" tone="tertiary" as="div" data-testid="coupon-placeholder" style={{ minWidth: 0, lineHeight: 'var(--type-label-lh)' }}>
+                <Text
+                  variant="caption"
+                  tone="tertiary"
+                  as="div"
+                  data-testid="coupon-placeholder"
+                  style={{ minWidth: 0, lineHeight: 'var(--type-label-lh)' }}
+                >
                   {fillCopy('coupon.rowInvite')}
                 </Text>
               )}
             </Box>
           </Box>
 
-          <Box flex alignItems="center" style={{ gap: 2, flexShrink: 0, whiteSpace: 'nowrap', color: 'var(--color-text-brand)' }}>
+          <Box
+            flex
+            alignItems="center"
+            style={{
+              gap: 2,
+              flexShrink: 0,
+              whiteSpace: 'nowrap',
+              color: 'var(--color-text-brand)',
+            }}
+          >
             <Text
               variant="caption"
               tone={quick ? undefined : 'brand'}
               as="div"
               data-testid={quick ? 'coupon-quick-saving' : 'coupon-cta'}
-              style={{ lineHeight: 18 / 13, fontWeight: 500, ...(quick ? { color: 'var(--color-text-price-deal)' } : null) }}
+              style={{
+                lineHeight: 18 / 13,
+                fontWeight: 500,
+                ...(quick ? { color: 'var(--color-text-price-deal)' } : null),
+              }}
             >
-              {quick ? fillCopy('cart.voucherHint.rowSaving', { x: formatVnd(quick.saving) }) : summary.couponCode ? 'Thay đổi' : 'Chọn mã'}
+              {quick
+                ? fillCopy('cart.voucherHint.rowSaving', { x: formatVnd(quick.saving) })
+                : summary.couponCode
+                  ? 'Thay đổi'
+                  : 'Chọn mã'}
             </Text>
             {!quick && <ChevronRight size={16} color="var(--color-text-brand)" aria-hidden />}
           </Box>
@@ -1334,18 +1704,36 @@ function GreenBoxStrip({ view, onMore }: { view: GreenBoxProgressView; onMore: (
     );
   }
   return (
-    <div data-testid="green-box-progress" data-reached="false" data-cta="true" className="tubu-freeship">
+    <div
+      data-testid="green-box-progress"
+      data-reached="false"
+      data-cta="true"
+      className="tubu-freeship"
+    >
       <span className="tubu-freeship-head">
         {label}
         <ChevronRight size={16} aria-hidden="true" className="tubu-freeship-chevron" />
       </span>
       <span className="tubu-freeship-rail">
-        <span role="progressbar" aria-label={view.marksText} aria-valuemin={0} aria-valuemax={100} aria-valuenow={view.pct} className="tubu-freeship-track">
+        <span
+          role="progressbar"
+          aria-label={view.marksText}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={view.pct}
+          className="tubu-freeship-track"
+        >
           <span className="tubu-freeship-fill" style={{ width: `${view.pct}%` }} />
         </span>
       </span>
       {/* Nút phủ cả dải, đứng cạnh chữ và thanh (cùng FreeShippingProgressBar): thanh giữ vai trò progressbar, chữ vẫn là vùng status. */}
-      <button type="button" className="tubu-freeship-hit" data-testid="green-box-more-cta" aria-label={greenBoxWebCopy('ctaAria')} onClick={onMore} />
+      <button
+        type="button"
+        className="tubu-freeship-hit"
+        data-testid="green-box-more-cta"
+        aria-label={greenBoxWebCopy('ctaAria')}
+        onClick={onMore}
+      />
     </div>
   );
 }
@@ -1434,7 +1822,9 @@ function StickySummary({
   // ở 320px); phần chọn nói cả câu của máy chủ về mã đã áp (vd Giờ vàng không giảm thêm) như trước.
   const couponSrc = shown?.couponCode ? shown : null;
   // Mã bị kẹp ở trần giảm gộp voucher + Điểm Xanh thì cả giỏ cũng nói, vì dòng mã ghi ít hơn mệnh giá.
-  const couponLine = pricingAll ? (heldCouponNotice(couponSrc, formatVnd) ?? couponCapNoteText(couponSrc)) : couponNoticeText(couponSrc, formatVnd);
+  const couponLine = pricingAll
+    ? (heldCouponNotice(couponSrc, formatVnd) ?? couponCapNoteText(couponSrc))
+    : couponNoticeText(couponSrc, formatVnd);
   const goodsNet = Math.max(0, shownSubtotal - comboDiscount - discount - tierDiscount);
   const { estimate, stale } = useShippingEstimate(selectedCount > 0 ? shipBase : null);
   // Nút Thanh toán của chân dính luôn trong khung nhìn: giỏ đặt được thì đọc sẵn sổ địa chỉ, thứ màn Thanh toán chờ mới hỏi được báo giá. Mã màn
@@ -1464,14 +1854,22 @@ function StickySummary({
       {/* Có phí giao ước tính: "Tổng tạm tính" = tiền hàng đã giảm + phí đó. Chưa có (đang hỏi, lỗi, có hàng gian hàng tự giao): số đã trừ giảm giá,
           CHƯA gồm ship, nên nhãn ghi "(đã giảm)" khi thật sự có giảm (P2-4). Nhãn và số cùng dòng khi đủ chỗ, máy hẹp thì số xuống dưới nhãn. */}
       <span className="tubu-cart-total-line">
-        <span className="tubu-cart-total-label">{ship?.totalLabel ?? cartTotalLabel(comboDiscount + discount + tierDiscount)}</span>
+        <span className="tubu-cart-total-label">
+          {ship?.totalLabel ?? cartTotalLabel(comboDiscount + discount + tierDiscount)}
+        </span>
         <span data-testid="cart-total-value" className="tubu-cart-total-value">
           {formatVnd(ship?.total ?? goodsNet)}
         </span>
       </span>
       {/* Cùng màu deal với dòng "Tiết kiệm" của PDP (một màu cho mọi khoản giảm giá, DESIGN.md); không có khoản tiết kiệm thì là lời mời xem chi tiết. */}
-      <span data-testid={saving > 0 ? 'cart-saving' : 'cart-breakdown-hint'} data-plain={saving > 0 ? undefined : 'true'} className="tubu-cart-total-saving">
-        {saving > 0 ? fillCopy('cart.saving', { x: savingLabel(saving) }) : fillCopy(breakdownOpen ? 'cart.breakdownHide' : 'cart.breakdownShow')}
+      <span
+        data-testid={saving > 0 ? 'cart-saving' : 'cart-breakdown-hint'}
+        data-plain={saving > 0 ? undefined : 'true'}
+        className="tubu-cart-total-saving"
+      >
+        {saving > 0
+          ? fillCopy('cart.saving', { x: savingLabel(saving) })
+          : fillCopy(breakdownOpen ? 'cart.breakdownHide' : 'cart.breakdownShow')}
         <ChevronDown size={14} aria-hidden="true" className="tubu-cart-total-chevron" />
       </span>
     </button>
@@ -1482,20 +1880,68 @@ function StickySummary({
       dense
       summary={
         <>
-          <div id={breakdownId} data-testid="cart-breakdown" hidden={!breakdownOpen} className="tubu-cart-breakdown">
-            <KeyValueRow label={vi.cart.subtotal} value={formatVnd(shownSubtotal)} style={COMPACT_ROW} />
+          <div
+            id={breakdownId}
+            data-testid="cart-breakdown"
+            hidden={!breakdownOpen}
+            className="tubu-cart-breakdown"
+          >
+            <KeyValueRow
+              label={vi.cart.subtotal}
+              value={formatVnd(shownSubtotal)}
+              style={COMPACT_ROW}
+            />
             {comboRowDiscount > 0 && (
-              <KeyValueRow label={vi.cart.comboDiscount} value={`-${formatVnd(comboRowDiscount)}`} tone="success" style={COMPACT_ROW} />
+              <KeyValueRow
+                label={vi.cart.comboDiscount}
+                value={`-${formatVnd(comboRowDiscount)}`}
+                tone="success"
+                style={COMPACT_ROW}
+              />
             )}
             {greenBoxDiscount > 0 && (
-              <KeyValueRow label={fillCopy('greenBox.name')} value={`-${formatVnd(greenBoxDiscount)}`} tone="success" style={COMPACT_ROW} dataDs="cart-green-box" />
+              <KeyValueRow
+                label={fillCopy('greenBox.name')}
+                value={`-${formatVnd(greenBoxDiscount)}`}
+                tone="success"
+                style={COMPACT_ROW}
+                dataDs="cart-green-box"
+              />
             )}
             {quantityTierDiscount > 0 && (
-              <KeyValueRow label={fillCopy('qtyTier.rowLabel')} value={`-${formatVnd(quantityTierDiscount)}`} tone="success" style={COMPACT_ROW} dataDs="cart-qty-tier" />
+              <KeyValueRow
+                label={fillCopy('qtyTier.rowLabel')}
+                value={`-${formatVnd(quantityTierDiscount)}`}
+                tone="success"
+                style={COMPACT_ROW}
+                dataDs="cart-qty-tier"
+              />
             )}
-            {discount > 0 && <KeyValueRow label={vi.cart.discount} value={`-${formatVnd(discount)}`} tone="success" style={COMPACT_ROW} />}
-            {tierDiscount > 0 && <KeyValueRow label={vi.cart.tierDiscount} value={`-${formatVnd(tierDiscount)}`} tone="success" style={COMPACT_ROW} />}
-            {ship && <KeyValueRow label={ship.feeLabel} value={ship.feeText} tone={ship.free ? 'success' : 'primary'} style={COMPACT_ROW} dataDs="cart-ship-estimate" />}
+            {discount > 0 && (
+              <KeyValueRow
+                label={vi.cart.discount}
+                value={`-${formatVnd(discount)}`}
+                tone="success"
+                style={COMPACT_ROW}
+              />
+            )}
+            {tierDiscount > 0 && (
+              <KeyValueRow
+                label={vi.cart.tierDiscount}
+                value={`-${formatVnd(tierDiscount)}`}
+                tone="success"
+                style={COMPACT_ROW}
+              />
+            )}
+            {ship && (
+              <KeyValueRow
+                label={ship.feeLabel}
+                value={ship.feeText}
+                tone={ship.free ? 'success' : 'primary'}
+                style={COMPACT_ROW}
+                dataDs="cart-ship-estimate"
+              />
+            )}
           </div>
           {coupon}
           {couponLine && (
@@ -1512,8 +1958,19 @@ function StickySummary({
           )}
           {removedNotice}
           {outOfStockNames.length > 0 && (
-            <Box flex alignItems="flex-start" role="status" data-testid="cart-sold-out-note" style={{ gap: 4 }}>
-              <AlertTriangle size={13} color="var(--color-text-warning)" aria-hidden style={{ flexShrink: 0, marginTop: 2 }} />
+            <Box
+              flex
+              alignItems="flex-start"
+              role="status"
+              data-testid="cart-sold-out-note"
+              style={{ gap: 4 }}
+            >
+              <AlertTriangle
+                size={13}
+                color="var(--color-text-warning)"
+                aria-hidden
+                style={{ flexShrink: 0, marginTop: 2 }}
+              />
               <Text variant="caption" tone="warning" as="div" style={{ lineHeight: 18 / 13 }}>
                 {recovery ? recovery.note : vi.cart.outOfStockBlocked(outOfStockNames)}
               </Text>
@@ -1533,7 +1990,11 @@ function StickySummary({
       }
       lead={recovery ? undefined : total}
       primary={
-        <Button fullWidth disabled={selectedCount === 0 || (overStock && !recovery)} onPress={onCheckout}>
+        <Button
+          fullWidth
+          disabled={selectedCount === 0 || (overStock && !recovery)}
+          onPress={onCheckout}
+        >
           {recovery ? recovery.cta : vi.cart.checkout(selectedCount)}
         </Button>
       }

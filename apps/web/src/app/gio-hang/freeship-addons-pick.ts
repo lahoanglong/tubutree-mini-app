@@ -20,12 +20,24 @@ export function pickFreeshipAddonItems(
   source: ReturnType<typeof useFreeshipBoosterCards>,
   pricing: ReturnType<typeof useCardPricing>,
 ): Candidate[] {
+  // Món phải cùng nơi giao với mốc đang nhắm: mốc Tubu chỉ hàng Tubu giao, mốc kiện khu chỉ hàng gian hàng tự giao (gian hàng đang nghỉ thì bỏ).
+  const kind = goal.stage === 'zone' ? 'MERCHANT' : 'TUBU';
   const candidates: Candidate[] = source.cards
-    .filter((c: ProductCard) => (c.fulfiller?.kind ?? 'TUBU') === 'TUBU')
+    .filter((c: ProductCard) => (c.fulfiller?.kind ?? 'TUBU') === kind)
     .flatMap((c: ProductCard) => {
       const p = pricing(c);
       if (!p.variationId) return [];
-      return [{ slug: c.slug, name: c.name, thumbnail: c.thumbnail, price: p.price, compareAt: p.compareAt, variationId: p.variationId, inStock: c.inStock }];
+      return [
+        {
+          slug: c.slug,
+          name: c.name,
+          thumbnail: c.thumbnail,
+          price: p.price,
+          compareAt: p.compareAt,
+          variationId: p.variationId,
+          inStock: c.inStock,
+        },
+      ];
     });
   return pickAovAddons(candidates, {
     shortfall: goal.shortfall,

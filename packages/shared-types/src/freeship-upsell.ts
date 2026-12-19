@@ -17,5 +17,12 @@ export const FREESHIP_UPSELL_MAX_PRICE = 120_000;
 /** Số thẻ tối đa máy chủ trả; app còn lọc lại theo giá Giờ vàng và giỏ mới nhất rồi hiện tối đa 4. */
 export const FREESHIP_UPSELL_LIMIT = 8;
 
+/**
+ * Khu có kiện riêng mà `GET /upsell/freeship?zone=` gợi ý được: Thực phẩm (Chợ Deli) và Hoa (La Vie Est Belle). Mỗi khu là một gian hàng tự giao với mốc miễn phí
+ * giao riêng (`Storefront.freeShipFrom`), nên món gợi ý phải cùng gian hàng mới bù được khoảng thiếu của kiện đó. Không truyền `zone` là hàng Tubu Tree giao như cũ.
+ */
+export const FREESHIP_UPSELL_ZONES = ['food', 'flower'] as const;
+export type FreeshipUpsellZone = (typeof FREESHIP_UPSELL_ZONES)[number];
+
 /** Số slug đã có trong giỏ gửi kèm để máy chủ bỏ qua; giỏ đông hơn thì app tự lọc phần còn lại. Cùng trần với `?slugs=` của `/products`. */
 export const FREESHIP_UPSELL_EXCLUDE_MAX = PRODUCT_SLUGS_LIST_MAX;

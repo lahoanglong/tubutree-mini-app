@@ -19,6 +19,8 @@ export interface FreeshipAddonsProps {
   exclude?: { slugs: ReadonlySet<string>; variationIds: ReadonlySet<string> };
   /** Dải có hiện không: true đủ món, false không (nguồn đã về hay lỗi, hoặc dải rời màn), null còn chờ nguồn. Giỏ dùng cho `aovGiftLockedRowShown`. */
   onShownChange?: (shown: boolean | null) => void;
+  /** Mốc kiện khu mà nguồn đã về vẫn không đủ món (`aovZoneKey`): giỏ bỏ mốc đó để dải nhắm Tubu Tree hay quà. Không gọi khi dải rời màn. */
+  onZoneEmpty?: (key: string) => void;
   /** Giỏ của khách chưa đăng nhập: "+ Thêm" ghi vào giỏ khách (`addGuestLine`) thay cho giỏ tài khoản. */
   guest?: boolean;
 }
@@ -33,7 +35,9 @@ function NoFreeshipAddonsView({ onShownChange }: FreeshipAddonsViewProps) {
 
 /** Dòng gập của dải (`FreeshipAddonRail` `collapsible`): mốc quà thì là tiêu đề có số còn thiếu, còn lại "Gợi ý thêm để được Miễn phí giao hàng". */
 export function freeshipAddonsToggleLabel(goal: Pick<AovUpsellGoal, 'stage' | 'headline'>): string {
-  return goal.stage === 'gift' ? goal.headline : fillCopy('freeship.boosterToggle');
+  return goal.stage === 'gift' || goal.stage === 'zone'
+    ? goal.headline
+    : fillCopy('freeship.boosterToggle');
 }
 
 /**
@@ -44,7 +48,11 @@ export function FreeshipAddonsPending({ title }: { title?: string | undefined })
   return (
     <section aria-hidden data-testid="freeship-addons-pending" className="tubu-addon">
       <div className="tubu-addon-toggle">
-        {title ? <span className="tubu-addon-toggle-text">{title}</span> : <Skeleton width="70%" height="var(--type-body-sm-lh)" />}
+        {title ? (
+          <span className="tubu-addon-toggle-text">{title}</span>
+        ) : (
+          <Skeleton width="70%" height="var(--type-body-sm-lh)" />
+        )}
         <ChevronDown size={16} aria-hidden="true" className="tubu-addon-chevron" />
       </div>
     </section>
@@ -61,12 +69,20 @@ function LoadingFreeshipAddons() {
 // tải song song với chunk, và tách chúng ra làm webpack chia lại các chunk dùng chung, nặng thêm JS tải đầu của Trang chủ. Lúc chunk còn tải, dải chưa báo
 // gì và Giỏ coi `null` là còn chờ.
 const FreeshipAddonsView = dynamic(
-  () => import('./freeship-addons-view').then((m) => m.FreeshipAddonsView, () => NoFreeshipAddonsView),
+  () =>
+    import('./freeship-addons-view').then(
+      (m) => m.FreeshipAddonsView,
+      () => NoFreeshipAddonsView,
+    ),
   { ssr: false, loading: LoadingFreeshipAddons },
 );
 // Giỏ khách: chunk riêng, không kéo khoá giỏ tài khoản (`useCartWrite`, lệnh giỏ máy chủ) vào máy khách chưa đăng nhập.
 const GuestFreeshipAddonsView = dynamic(
-  () => import('./guest-freeship-addons-view').then((m) => m.GuestFreeshipAddonsView, () => NoFreeshipAddonsView),
+  () =>
+    import('./guest-freeship-addons-view').then(
+      (m) => m.GuestFreeshipAddonsView,
+      () => NoFreeshipAddonsView,
+    ),
   { ssr: false, loading: LoadingFreeshipAddons },
 );
 
@@ -80,7 +96,12 @@ const GuestFreeshipAddonsView = dynamic(
 export function FreeshipAddons(props: FreeshipAddonsProps) {
   const { goal, lines, exclude } = props;
   // Món quà cũng gửi vào `exclude`: máy chủ không tốn chỗ trong danh sách cho món dải sẽ bỏ.
-  const source = useFreeshipBoosterCards(goal.shortfall, [...lines, ...[...(exclude?.slugs ?? [])].map((slug) => ({ slug }))]);
+  const source = useFreeshipBoosterCards(
+    goal.shortfall,
+    [...lines, ...[...(exclude?.slugs ?? [])].map((slug) => ({ slug }))],
+    goal.stage === 'zone' ? goal.zone : null,
+    goal.stage === 'zone' ? goal.storefrontId : null,
+  );
   const pricing = useCardPricing();
   const View = props.guest ? GuestFreeshipAddonsView : FreeshipAddonsView;
   return (
