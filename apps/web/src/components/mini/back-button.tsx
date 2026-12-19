@@ -81,6 +81,8 @@ export default function BackButton({ fallbackHref, className }: BackButtonProps)
       <div
         aria-hidden="true"
         data-back-bar=""
+        // Đệm đỉnh 48px bật theo `[data-back-bar]` ngay từ HTML máy chủ (globals.css); trang khám phá có thanh đáy chỉ biết có nút hay không sau khi gắn.
+        data-back-root-candidate={showsWebBottomNav(pathname) ? '' : undefined}
         data-scrolled={scrolled ? 'true' : 'false'}
         className={className}
         style={{

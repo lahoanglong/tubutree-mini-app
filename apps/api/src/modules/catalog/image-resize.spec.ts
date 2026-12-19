@@ -1,5 +1,5 @@
-import { IMAGE_WIDTHS, WIDE_IMAGE_WIDTHS } from '../../../../../packages/app-core/src/image-src';
-import { RESIZE_PIPELINE_VERSION, cacheKey, isAllowedWidth, isPrivateAddress, negotiateFormat, parseOwnImagePath, parseRemoteSource } from './image-resize';
+import { IMAGE_WIDTHS, RESIZABLE_HOSTS, WIDE_IMAGE_WIDTHS } from '../../../../../packages/app-core/src/image-src';
+import { RESIZE_PIPELINE_VERSION, allowedHosts, cacheKey, isAllowedWidth, isPrivateAddress, negotiateFormat, parseOwnImagePath, parseRemoteSource } from './image-resize';
 
 describe('parseRemoteSource (chống SSRF)', () => {
   it('nhận ảnh https trên Pancake CDN và Cloudinary', () => {
@@ -36,6 +36,18 @@ describe('parseRemoteSource (chống SSRF)', () => {
     expect(parseRemoteSource('https://res.cloudinary.com/demo/video/upload/x.mp4')).toBeNull();
     expect(parseRemoteSource('https://res.cloudinary.com/x.jpg')).toBeNull();
     expect(parseRemoteSource('https://res.cloudinary.com/demo/image/upload/v1/x.png?a=1&b=2#h')?.toString()).toBe('https://res.cloudinary.com/demo/image/upload/v1/x.png');
+  });
+
+  it('ảnh món của gian hàng đối tác (Chợ Deli, La Vie Est Belle) qua được; host nhái thì không', () => {
+    expect(parseRemoteSource('https://mmpro.vn/media/catalog/product/cache/74c1/4/4/442757.webp')?.hostname).toBe('mmpro.vn');
+    expect(parseRemoteSource('https://erp.chodeli.com/uploads/p/1.jpg')?.hostname).toBe('erp.chodeli.com');
+    expect(parseRemoteSource('https://cdn.lavieestbelle.vn/a/b.jpg')?.hostname).toBe('cdn.lavieestbelle.vn');
+    expect(parseRemoteSource('https://mmpro.vn.evil.com/a.jpg')).toBeNull();
+    expect(parseRemoteSource('http://mmpro.vn/a.jpg')).toBeNull();
+  });
+
+  it('web và Mini App chỉ gửi /img ảnh của host mà API nhận (RESIZABLE_HOSTS khớp danh sách gốc của API)', () => {
+    expect([...RESIZABLE_HOSTS].sort()).toEqual(allowedHosts('', []).sort());
   });
 
   it('host thêm qua danh sách cấu hình', () => {

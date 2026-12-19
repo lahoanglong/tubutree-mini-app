@@ -163,10 +163,14 @@ describe('HomeHeader (đầu Trang chủ ở điện thoại)', () => {
 describe('globals.css', () => {
   const css = readFileSync(join(__dirname, '../app/globals.css'), 'utf8');
   it('trang con có nút lùi nổi được đệm đỉnh 48px chỉ ở dưới md, như body.with-back-btn .page của Mini App', () => {
-    expect(css).toMatch(/@media \(max-width: 767\.98px\)[\s\S]*body\.with-back-btn\s*\{[^}]*padding-top:\s*calc\(var\(--safe-top\) \+ 48px\)/);
+    expect(css).toMatch(/@media \(max-width: 767\.98px\)[\s\S]*body\.with-back-btn,\s*body:has\(\[data-back-bar\]:not\(\[data-back-root-candidate\]\)\)\s*\{[^}]*padding-top:\s*calc\(var\(--safe-top\) \+ 48px\)/);
+  });
+  it('đệm bật ngay từ HTML máy chủ theo [data-back-bar] (không chờ lớp with-back-btn gắn sau hydrate), trừ trang khám phá có thanh đáy', () => {
+    expect(css).toMatch(/body:has\(\[data-back-bar\]:not\(\[data-back-root-candidate\]\)\) \.sticky-below-back\s*\{/);
+    expect(readFileSync(join(__dirname, 'mini/back-button.tsx'), 'utf8')).toMatch(/data-back-root-candidate=\{showsWebBottomNav\(pathname\)/);
   });
   it('trang hero (sản phẩm, thương hiệu, gian hàng) bỏ đệm 48px như .page-bleed của Mini App', () => {
-    expect(css).toMatch(/body\.with-back-btn:has\(\[data-page-bleed\]\)\s*\{[^}]*padding-top:\s*var\(--safe-top\)/);
+    expect(css).toMatch(/body\.with-back-btn:has\(\[data-page-bleed\]\),\s*body:has\(\[data-back-bar\]:not\(\[data-back-root-candidate\]\)\):has\(\[data-page-bleed\]\)\s*\{[^}]*padding-top:\s*var\(--safe-top\)/);
     for (const f of ['san-pham/[slug]', 'brand/[slug]', 's/[slug]']) {
       expect(readFileSync(join(__dirname, '../app', f, 'page.tsx'), 'utf8')).toContain('data-page-bleed');
     }

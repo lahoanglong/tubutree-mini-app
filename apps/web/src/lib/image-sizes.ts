@@ -45,5 +45,8 @@ export const SHOP_AVATAR_SIZES = `(min-width: ${px(MD + 1)}) ${px(72)}, ${px(56)
 /** Điện thoại (dưới md) và từ md: điều kiện `media` cho `<source>`/preload của ảnh tràn mép ở điện thoại. */
 export const PHONE_MEDIA = upTo(PHONE);
 export const FROM_MD_MEDIA = `(min-width: ${px(PHONE + 1)})`;
+/** Ô ảnh lưới Hoa (components/flower/flower-zone.css `.fz-grid`): điện thoại 2 cột (lề 16 hai bên + khe 14) trừ khung 8 hai bên, từ md 4 cột ~260. */
+export const FLOWER_GRID_IMAGE_WIDTH = 260;
+export const FLOWER_GRID_IMAGE_SIZES = `${upTo(PHONE)} calc((${vwSub(46)}) / 2 - ${px(16)}), ${px(FLOWER_GRID_IMAGE_WIDTH)}`;
 /** Ảnh chính trang sản phẩm: tràn mép ở điện thoại, md nửa khung (lề 24, khe 32), lg cột trái 440. */
 export const PDP_MAIN_IMAGE_SIZES = `${upTo(PHONE)} 100vw, ${upTo(MD)} calc((${vwSub(80)}) / 2), ${px(440)}`;
