@@ -23,6 +23,7 @@ const routeState = vi.hoisted(() => ({ pending: new Set<string>() }));
 vi.mock('@/lib/route-map', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/route-map')>()), isWebRouteReady: (p: string) => !routeState.pending.has(p) }));
 
 import HomeView from './home-view-client';
+import { homeClientInitial } from './home-view';
 import { homeBlockOrder } from './home-blocks';
 import { HOME_CONTEXT_HEIGHT, HOME_INTERLEAVE_AFTER, HOME_MAX_BLOCKS, HOME_MAX_BLOCKS_WEB, HOME_SETTLE_MAX_MS, homeKeptOrder, homeRenderOrder } from '@tubutree/app-core/home-layout';
 import { SUGGEST_HOME_CAP } from '@tubutree/app-core/home-suggest';
@@ -677,7 +678,7 @@ describe('HomeView — khung giữ chỗ của dải Story trong HTML server', (
     const host = document.createElement('div');
     host.innerHTML = renderToString(
       <QueryClientProvider client={newTestClient()}>
-        <HomeView initial={{ bestSellers, categories: CATEGORIES }} />
+        <HomeView initial={homeClientInitial({ bestSellers, categories: CATEGORIES })} />
       </QueryClientProvider>,
     );
     return block(host, 'stories');

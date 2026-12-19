@@ -4,12 +4,18 @@ import type { BrandCount, CategoryDTO, PageResponse, ProductCard } from '@tubutr
 import type { CampaignBanner } from '@tubutree/app-core/api/campaign';
 import type { PublicConfig } from '@tubutree/app-core/api/config';
 import type { FlashSaleActiveItem } from '@tubutree/app-core/api/flash-sale';
+import { reelItems } from '@tubutree/app-core/commerce/story-reel';
 import type { HomeRestoreHint } from '@/lib/home-restore-hint';
 import HomeViewClient from './home-view-client';
 
 /** Phần công khai server đã tải cho trang ISR: có trong HTML đầu, React Query tiếp quản sau hydrate. */
 export interface HomeInitial {
   bestSellers?: BestSellersPage;
+  /**
+   * Máy chủ tính (`homeClientInitial`): `bestSellers` không đủ món có truyện cho dải truyện. Client không tự gọi `reelItems`, vì hàm đó kéo cả bộ cấu hình
+   * truyện sản phẩm (mẫu, sprite) vào JS tải lần đầu của Trang chủ.
+   */
+  storiesEmpty?: boolean;
   /** Trang 1 của lưới gợi ý (chip "Tất cả"), xếp theo `suggestSeed`. Máy chủ không tải (`loadHomeInitial`) và không gửi xuống client (xem `homeClientInitial`): lưới tự tải khi gần khung nhìn. */
   suggest?: PageResponse<ProductCard>;
   /** Hạt giống ngày VN lúc dựng trang: client dùng lại đúng hạt giống này để lưới Gợi ý và thẻ chen không đổi thứ tự trong cả lần mở. */
@@ -38,6 +44,7 @@ export interface HomeInitial {
 export function homeClientInitial(initial: HomeInitial): HomeInitial {
   const slim = { ...initial };
   delete slim.suggest;
+  if (initial.bestSellers) slim.storiesEmpty = reelItems(initial.bestSellers.data).length === 0;
   return slim;
 }
 

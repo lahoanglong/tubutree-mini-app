@@ -10,7 +10,6 @@ import { meSummaryQuery } from '@tubutree/app-core/api/me-summary';
 import { categoriesQuery } from '@tubutree/app-core/queries/catalog';
 import { flashUpcomingQuery } from '@tubutree/app-core/queries/flash-sale';
 import { HOME_CONTEXT_HEIGHT, HOME_SETTLING_HEIGHTS, homeContextBlockName, homeKeptOrder, homeRenderOrder, writeFlashHint, type HomeRenderBlock } from '@tubutree/app-core/home-layout';
-import { reelItems } from '@tubutree/app-core/commerce/story-reel';
 import { categoryEntries } from '@/lib/browse-categories';
 import { useAuth } from '@/lib/auth-context';
 import { useAuthPhase, useAuthRestoring } from '@/lib/auth-phase';
@@ -43,11 +42,13 @@ import { HomeBlockErrorSuppressed } from './home-block-error';
 import { HomeHeader } from './home-header';
 import { HomePageError } from './home-page-error';
 import { HomeEditorialHero } from './home-editorial-hero';
-import { HomeStories } from './home-stories';
 import { ShortcutGrid } from './shortcut-grid';
 import { SuggestFeed } from './suggest-feed';
 // Ba khối dưới màn đầu (Game, kệ theo mảng, Cẩm nang) chỉ dựng khi khách cuộn gần tới, nên mã của chúng tải lười, không nằm trong JS lần đầu của Trang chủ.
 const HomeGuides = dynamic(() => import('./home-guides').then((m) => m.HomeGuides));
+// Dải truyện kéo cả bộ cấu hình truyện sản phẩm (mẫu, sprite) nên nạp riêng. Khi có giữ chỗ, khung chờ trong lúc tải cao bằng chỗ giữ để khối dưới không nhảy.
+const HomeStories = dynamic(() => import('./home-stories').then((m) => m.HomeStories), { loading: () => <div style={STORIES_PLACEHOLDER} /> });
+const HomeStoriesUnreserved = dynamic(() => import('./home-stories').then((m) => m.HomeStories));
 const GreenPlayHub = dynamic(() => import('./green-play-hub').then((m) => m.GreenPlayHub));
 const HomeVerticalShelves = dynamic(() => import('./home-vertical-shelves').then((m) => m.HomeVerticalShelves));
 import { useHomeTodoQueries } from './todo-strip';
@@ -186,9 +187,9 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
     ),
     shortcuts: <ShortcutGrid initialConfig={initial.publicConfig} flashLive={flashLive} />,
     stories:
-      initial.bestSellers && reelItems(initial.bestSellers.data).length === 0 ? (
+      initial.storiesEmpty === true ? (
         // Dữ liệu server không đủ món có ảnh cho dải: dải không hiện, nên không giữ chỗ (khung 144px rồi co về 0 là một lần nhảy trang).
-        <HomeStories initialBestSellers={initial.bestSellers} reserve={false} />
+        <HomeStoriesUnreserved initialBestSellers={initial.bestSellers} reserve={false} />
       ) : (
         <DeferUntilNear placeholderStyle={STORIES_PLACEHOLDER}>
           <HomeStories initialBestSellers={initial.bestSellers} />
