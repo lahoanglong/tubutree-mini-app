@@ -478,7 +478,7 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (route inbound có sẵn 
       },
     );
 
-    it('Admin bấm "Đã kiểm tay" sau ý định huỷ (ackedAt >= cancelRequestedAt): bộ quét không xếp huỷ và không báo, kể cả khi chưa có kết quả manual', async () => {
+    it('Admin bấm "Đã kiểm tay" lệnh huỷ sau ý định huỷ (cancelAckedAt >= cancelRequestedAt): bộ quét không xếp huỷ và không báo, kể cả khi chưa có kết quả manual', async () => {
       const requested = new Date(NOW.getTime() - 60 * 60_000);
       const w = world({
         status: 'CANCELLED',
@@ -488,6 +488,7 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (route inbound có sẵn 
             pushState: 'UNKNOWN',
             cancelRequestedAt: requested,
             ackedAt: new Date(requested.getTime() + 60_000),
+            cancelAckedAt: new Date(requested.getTime() + 60_000),
             updatedAt: OLD,
           },
         ],
@@ -503,6 +504,7 @@ describe('đẩy/huỷ đơn Chợ Deli bền trong DB (route inbound có sẵn 
             pushState: 'CONFIRMED',
             cancelRequestedAt: requested,
             ackedAt: requested,
+            cancelAckedAt: requested,
           },
         ],
       });

@@ -1471,8 +1471,10 @@ model PartnerOrderPush {
   cancelConfirmedAt DateTime?
   /// manual (ERP không có lệnh huỷ qua API: Admin đã được báo từ chối nháp trên ERP) | rejected
   cancelResult      String?   @db.VarChar(20)
-  /// Admin bấm "đã kiểm tay": bộ quét không nhặt lại hay báo đơn này nữa.
+  /// Admin bấm "đã kiểm tay" lệnh tạo (hoặc đơn chưa rõ): bộ quét không gửi lại lệnh tạo hay báo đơn này nữa. Không dừng lệnh huỷ.
   ackedAt           DateTime?
+  /// Admin bấm "đã kiểm tay" lệnh huỷ hỏng: bộ quét thôi xếp lại lệnh huỷ. Chỉ có hiệu lực khi mới hơn cancelRequestedAt.
+  cancelAckedAt     DateTime?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 

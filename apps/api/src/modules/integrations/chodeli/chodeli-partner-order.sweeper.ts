@@ -272,6 +272,7 @@ export class ChodeliPartnerOrderSweeper {
         cancelConfirmedAt: Date | null;
         cancelResult: string | null;
         ackedAt: Date | null;
+        cancelAckedAt: Date | null;
       }
     >
   > {
@@ -285,6 +286,7 @@ export class ChodeliPartnerOrderSweeper {
         cancelConfirmedAt: true,
         cancelResult: true,
         ackedAt: true,
+        cancelAckedAt: true,
       },
     });
     return new Map(rows.map((r) => [r.orderCode, r]));
@@ -341,9 +343,9 @@ export class ChodeliPartnerOrderSweeper {
       const row = rows.get(o.code);
       await this.alertMuaHoCancel(o);
       // manual/rejected: Admin đã được báo phải từ chối nháp trên ERP (ERP không có lệnh huỷ qua API); không báo lại mỗi phút.
-      // Kiểm tay chỉ dừng lệnh huỷ khi Admin bấm SAU khi đã có ý định huỷ (tức là kiểm chính lệnh huỷ hỏng). Kiểm tay lệnh tạo rồi khách mới huỷ thì ERP vẫn phải được báo.
+      // Chỉ "đã kiểm tay" của lệnh huỷ (cancelAckedAt) dừng lệnh huỷ, và chỉ khi bấm sau ý định huỷ. Kiểm tay lệnh tạo (ackedAt), trước hay sau khi khách huỷ, không chặn: ERP vẫn phải được báo huỷ.
       const cancelAcked = Boolean(
-        row?.ackedAt && row.cancelRequestedAt && row.ackedAt >= row.cancelRequestedAt,
+        row?.cancelAckedAt && row.cancelRequestedAt && row.cancelAckedAt >= row.cancelRequestedAt,
       );
       if (
         !row ||

@@ -1,5 +1,5 @@
 import { ReviewsService } from './reviews.service';
-import { hiddenReviewImages } from './review-image-hide';
+import { fullyHiddenPhotoReviews, hiddenReviewImages } from './review-image-hide';
 import { REVIEW_AI_IMAGE_SUGGEST_ENABLED_KEY } from './review-image-assessment.service';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { AnalyticsEventsService } from '../analytics/analytics-events.service';
@@ -28,6 +28,55 @@ describe('hiddenReviewImages', () => {
     });
     expect([...out.get('r1')!]).toEqual(['k1', 'k3']);
     expect(out.has('r2')).toBe(false);
+  });
+});
+
+describe('fullyHiddenPhotoReviews', () => {
+  it('cờ tắt: không truy vấn, rỗng', async () => {
+    const findMany = jest.fn();
+    expect(await fullyHiddenPhotoReviews({ reviewImageAssessment: { findMany }, review: { findMany } } as never, cfg(false), 'p1')).toEqual([]);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it('cờ bật: chỉ trả đánh giá mà mọi ảnh đều bị ẩn; không ảnh nào bị ẩn thì không hỏi bảng reviews', async () => {
+    const assess = jest.fn().mockResolvedValue([
+      { reviewId: 'all', imageKey: 'a1' },
+      { reviewId: 'all', imageKey: 'a2' },
+      { reviewId: 'some', imageKey: 's1' },
+    ]);
+    const reviews = jest.fn().mockResolvedValue([
+      { id: 'all', imageVersions: ['a1', 'a2'] },
+      { id: 'some', imageVersions: ['s1', 's2'] },
+    ]);
+    const out = await fullyHiddenPhotoReviews({ reviewImageAssessment: { findMany: assess }, review: { findMany: reviews } } as never, cfg(true), 'p1');
+    expect(out).toEqual(['all']);
+    expect(assess.mock.calls[0]![0].where).toEqual({ review: { productId: 'p1', isVisible: true }, OR: [{ decision: 'REJECTED' }, { decision: null, aiVerdict: 'UNSUITABLE' }] });
+    expect(reviews).toHaveBeenCalledWith({ where: { id: { in: ['all', 'some'] } }, select: { id: true, imageVersions: true } });
+
+    const none = jest.fn().mockResolvedValue([]);
+    const untouched = jest.fn();
+    expect(await fullyHiddenPhotoReviews({ reviewImageAssessment: { findMany: none }, review: { findMany: untouched } } as never, cfg(true), 'p1')).toEqual([]);
+    expect(untouched).not.toHaveBeenCalled();
+  });
+});
+
+describe('ReviewsService.listByProduct: chip "Có ảnh" bỏ đánh giá đã bị ẩn hết ảnh', () => {
+  const T = new Date('2026-12-01T00:00:00.000Z');
+  const row = { id: 'r1', rating: 5, comment: 'ok', videoUrl: null, createdAt: T, ecoTags: [], imageVersions: ['k1'], source: 'APP', sourceShopName: null, variantLabel: null, externalReviewedAt: null, externalAuthorName: null, user: null, isVerified: false };
+  it('số chip, bộ lọc "Có ảnh" và dải ảnh đều loại id đánh giá bị ẩn hết ảnh', async () => {
+    const count = jest.fn().mockResolvedValue(0);
+    const findMany = jest.fn(async (args: { where: { id?: unknown } }) => (args.where && 'id' in args.where ? [{ id: 'r1', imageVersions: ['k1'] }] : [row]));
+    const prisma = {
+      product: { findUnique: jest.fn().mockResolvedValue({ id: 'p1' }) },
+      review: { findMany, groupBy: jest.fn().mockResolvedValue([]), count },
+      reviewImageAssessment: { findMany: jest.fn().mockResolvedValue([{ reviewId: 'r1', imageKey: 'k1' }]) },
+    } as unknown as PrismaService;
+    const svc = new ReviewsService(prisma, { record: jest.fn(), recordBestEffort: jest.fn() } as unknown as AnalyticsEventsService, {} as LoyaltyService, cfg(true));
+    await svc.listByProduct('x', { media: 'photo' });
+    const photoWhere = { imageVersions: { isEmpty: false }, id: { notIn: ['r1'] } };
+    expect(count.mock.calls.map((c) => c[0].where)).toContainEqual({ productId: 'p1', isVisible: true, ...photoWhere });
+    const wheres = findMany.mock.calls.map((c) => c[0].where as Record<string, unknown>);
+    expect(wheres.filter((w) => (w.id as { notIn?: string[] } | undefined)?.notIn?.[0] === 'r1')).toHaveLength(2);
   });
 });
 

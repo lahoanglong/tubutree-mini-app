@@ -6,6 +6,7 @@ import { PUBLIC_PRODUCT_WHERE } from '../catalog/public-product';
 import { PUBLIC_VARIATION_WHERE } from '../catalog/price-hygiene';
 import { publicImage } from '../../common/public-image';
 import { ZONES_ENABLED_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_STOREFRONTS_KEY, zoneIdsOfZone } from '../catalog/zone-storefronts';
+import { freeShipThreshold } from '../pricing/pricing.service';
 import { LlmClient, type ChatMessage } from './llm.client';
 import {
   buildMealKits,
@@ -21,6 +22,9 @@ import {
 } from './concierge-picker';
 
 const CANDIDATES = 400;
+/** Khoá kiện như `fulfillerKey` ở checkout-split. */
+const TUBU_PARCEL = 'TUBU';
+const MERCHANT_PARCEL = 'MERCHANT:';
 /** Tối đa lượt viết thiệp bằng AI mỗi người mỗi giờ: mỗi lượt tốn một lần gọi LLM. */
 const CARD_PER_HOUR = 15;
 const HOUR_MS = 3_600_000;
@@ -87,7 +91,25 @@ export class ConciergeService {
   async mealKit(budget: number): Promise<MealKitResult> {
     const ids = await this.zoneStorefronts('food', ZONE_FOOD_ENABLED_KEY);
     const rows = await this.load(ids);
-    return { baskets: buildMealKits(rows, budget).map((b) => ({ ...b, items: b.items.map(toProduct) })) };
+    const freeshipFrom = await this.freeshipByParcel(rows);
+    return { baskets: buildMealKits(rows, budget, (parcel) => freeshipFrom.get(parcel) ?? null).map((b) => ({ ...b, items: b.items.map(toProduct) })) };
+  }
+
+  /**
+   * Mốc miễn phí giao của từng kiện, theo đúng luật phí ở checkout (`shipmentTerms`): kiện gian hàng đối tác miễn phí khi tiền hàng đạt `freeShipFrom`
+   * của gian hàng (trống = không miễn phí), gian hàng đặt phí giao 0 thì luôn miễn phí (mốc 0); kiện kho Tubu theo mốc chung `shipping.free_threshold`.
+   * Không tính ưu đãi riêng theo hạng hay đơn đầu.
+   */
+  private async freeshipByParcel(rows: readonly PickCandidate[]): Promise<Map<string, number | null>> {
+    const out = new Map<string, number | null>();
+    const merchantIds = [...new Set(rows.flatMap((r) => (r.parcel?.startsWith(MERCHANT_PARCEL) ? [r.parcel.slice(MERCHANT_PARCEL.length)] : [])))];
+    const [stores, tubuFrom] = await Promise.all([
+      merchantIds.length > 0 ? this.prisma.storefront.findMany({ where: { id: { in: merchantIds } }, select: { id: true, freeShipFrom: true, shippingFee: true } }) : [],
+      rows.some((r) => r.parcel === TUBU_PARCEL) ? freeShipThreshold(this.config, null) : null,
+    ]);
+    for (const s of stores) out.set(`${MERCHANT_PARCEL}${s.id}`, s.shippingFee === 0 ? 0 : (s.freeShipFrom ?? null));
+    out.set(TUBU_PARCEL, tubuFrom);
+    return out;
   }
 
   async writeCard(userId: string, input: { occasion: FlowerOccasionKey; recipient?: string; tone: CardTone; note?: string }): Promise<FlowerCardResult> {
@@ -163,6 +185,8 @@ export class ConciergeService {
         slug: true,
         thumbnail: true,
         tags: true,
+        fulfilment: true,
+        storefrontId: true,
         variations: { where: { ...PUBLIC_VARIATION_WHERE, stock: { gt: 0 } }, select: { id: true, retailPrice: true, salePrice: true } },
       },
     });
@@ -172,7 +196,8 @@ export class ConciergeService {
         .map((v) => ({ id: v.id, price: v.salePrice ?? v.retailPrice }))
         .sort((a, b) => a.price - b.price || a.id.localeCompare(b.id))[0];
       if (!priced) continue;
-      out.push({ id: r.id, name: r.name, slug: r.slug, thumbnail: publicImage('product', r.id, 'thumb', r.thumbnail), price: priced.price, variationId: priced.id, tags: r.tags });
+      const parcel = r.fulfilment === 'MERCHANT' && r.storefrontId ? `${MERCHANT_PARCEL}${r.storefrontId}` : TUBU_PARCEL;
+      out.push({ id: r.id, name: r.name, slug: r.slug, thumbnail: publicImage('product', r.id, 'thumb', r.thumbnail), price: priced.price, variationId: priced.id, tags: r.tags, parcel });
     }
     return out;
   }

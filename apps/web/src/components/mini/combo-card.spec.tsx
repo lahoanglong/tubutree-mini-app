@@ -40,12 +40,12 @@ describe('ComboCard (web)', () => {
     expect(q('combo-more')[0]!.style.fontVariantNumeric).toBe('tabular-nums');
   });
 
-  it('5 món: 3 ảnh, ô "+2", danh sách tên tối đa 3 dòng; 3 món: không ô "+n"', () => {
+  it('5 món: 3 ảnh, ô "+2", danh sách đọc "Gồm 5 món" đọc đủ 5 tên; 3 món: không ô "+n"', () => {
     const a = mount(<ComboCard {...base} items={items(5)} onAddAll={() => {}} />);
     expect(q('combo-thumb')).toHaveLength(3);
     expect(q('combo-more')[0]!.textContent).toBe('+2');
     const list = document.querySelector('ul[aria-label="Gồm 5 món"]')!;
-    expect(list.querySelectorAll('li')).toHaveLength(3);
+    expect(list.querySelectorAll('li')).toHaveLength(5);
     a.unmount();
     mount(<ComboCard {...base} items={items(3)} onAddAll={() => {}} />);
     expect(q('combo-more')).toHaveLength(0);

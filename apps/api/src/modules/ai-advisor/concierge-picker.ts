@@ -1,7 +1,5 @@
 import { FLOWER_OCCASIONS, type FlowerOccasionKey } from '@tubutree/shared-types';
 
-/** Ngưỡng miễn phí giao hàng của giỏ (khớp `freeshipThreshold` ở legal-core). */
-export const FREESHIP_THRESHOLD = 199_000;
 export const MEALKIT_MIN_BUDGET = 150_000;
 export const MEALKIT_MAX_BUDGET = 250_000;
 export const FLOWER_MIN_BUDGET = 100_000;
@@ -19,6 +17,8 @@ export interface PickCandidate {
   price: number;
   variationId: string;
   tags: readonly string[];
+  /** Kiện giao của món (`TUBU` hoặc `MERCHANT:<gian hàng>`, cùng khoá tách kiện ở checkout). Giỏ bữa cơm chỉ ghép món cùng kiện. */
+  parcel?: string;
 }
 
 /** Thẻ nguồn bộ sưu tập của tiệm hoa (cùng bảng với bộ lọc /hoa-tuoi), vì importer không gắn `dip-*` cho mọi mẫu. */
@@ -84,26 +84,25 @@ const BASKETS = 2;
 export interface MealKitBasket {
   items: PickCandidate[];
   total: number;
+  /** Mốc miễn phí giao của kiện chứa giỏ; null = kiện này không có mốc miễn phí giao (gian hàng chưa đặt). */
+  freeshipFrom: number | null;
   freeship: boolean;
-  /** Còn thiếu bao nhiêu tới miễn phí giao; 0 khi đã đủ. */
+  /** Còn thiếu bao nhiêu tới miễn phí giao; 0 khi đã đủ hoặc kiện không có mốc. */
   freeshipGap: number;
 }
 
-const toBasket = (items: PickCandidate[]): MealKitBasket => {
+/** Mốc miễn phí giao theo khoá kiện (`PickCandidate.parcel`); null = không miễn phí giao. */
+export type FreeshipFromOf = (parcel: string) => number | null;
+
+const toBasket = (items: PickCandidate[], freeshipFrom: number | null): MealKitBasket => {
   const total = items.reduce((s, i) => s + i.price, 0);
-  return { items, total, freeship: total >= FREESHIP_THRESHOLD, freeshipGap: Math.max(0, FREESHIP_THRESHOLD - total) };
+  return { items, total, freeshipFrom, freeship: freeshipFrom !== null && total >= freeshipFrom, freeshipGap: freeshipFrom === null ? 0 : Math.max(0, freeshipFrom - total) };
 };
 
-/**
- * Dựng tối đa 2 giỏ bữa cơm (1 đạm + 1-2 rau củ + tuỳ chọn 1 món phụ) có tổng không vượt ngân sách.
- * Ưu tiên giỏ đạt miễn phí giao (≥199k) mà rẻ nhất, rồi nhiều loại món hơn; ngân sách dưới 199k thì lấy giỏ gần ngân sách nhất.
- * Hai giỏ trả về khác món đạm nhau. Thuần và xác định: cùng đầu vào cho cùng kết quả.
- */
-export function buildMealKits(cands: readonly PickCandidate[], budget: number): MealKitBasket[] {
-  const cap = Math.min(Math.max(budget, MEALKIT_MIN_BUDGET), MEALKIT_MAX_BUDGET);
+/** Mọi giỏ (1 đạm + 1-2 rau củ + tuỳ chọn 1 món phụ) dựng được từ món của MỘT kiện, tổng không vượt `cap`. */
+function kitsOfParcel(cands: readonly PickCandidate[], cap: number, freeshipFrom: number | null): MealKitBasket[] {
   const pool: Record<MealRole, PickCandidate[]> = { protein: [], veg: [], extra: [] };
-  for (const c of [...cands].sort((a, b) => a.id.localeCompare(b.id))) {
-    if (c.price <= 0 || c.price > MEAL_ITEM_MAX) continue;
+  for (const c of cands) {
     const role = mealRole(c.name);
     if (role) pool[role].push(c);
   }
@@ -112,17 +111,33 @@ export function buildMealKits(cands: readonly PickCandidate[], budget: number): 
   const extras: (PickCandidate | null)[] = [null, ...pool.extra.slice(0, POOL.extra)];
   const vegSets: PickCandidate[][] = vegs.map((v) => [v]);
   for (const [i, a] of vegs.entries()) for (const b of vegs.slice(i + 1)) vegSets.push([a, b]);
-
-  const all: MealKitBasket[] = [];
+  const out: MealKitBasket[] = [];
   for (const p of proteins) {
     for (const vs of vegSets) {
       for (const ex of extras) {
         const items = [p, ...vs, ...(ex ? [ex] : [])];
-        const total = items.reduce((s, i) => s + i.price, 0);
-        if (total <= cap) all.push({ items, total, freeship: total >= FREESHIP_THRESHOLD, freeshipGap: Math.max(0, FREESHIP_THRESHOLD - total) });
+        if (items.reduce((s, i) => s + i.price, 0) <= cap) out.push(toBasket(items, freeshipFrom));
       }
     }
   }
+  return out;
+}
+
+/**
+ * Dựng tối đa 2 giỏ bữa cơm có tổng không vượt ngân sách. Mỗi giỏ chỉ gồm món của MỘT kiện giao, để "đủ miễn phí giao" đúng với phí thật ở
+ * checkout (mỗi kiện tính phí riêng theo mốc của nơi giao). Ưu tiên giỏ đạt miễn phí giao mà rẻ nhất, rồi nhiều loại món hơn; chưa đạt thì giỏ gần
+ * ngân sách nhất. Hai giỏ trả về khác món đạm nhau. Thuần và xác định: cùng đầu vào cho cùng kết quả.
+ */
+export function buildMealKits(cands: readonly PickCandidate[], budget: number, freeshipFromOf: FreeshipFromOf): MealKitBasket[] {
+  const cap = Math.min(Math.max(budget, MEALKIT_MIN_BUDGET), MEALKIT_MAX_BUDGET);
+  const byParcel = new Map<string, PickCandidate[]>();
+  for (const c of [...cands].sort((a, b) => a.id.localeCompare(b.id))) {
+    if (c.price <= 0 || c.price > MEAL_ITEM_MAX) continue;
+    const group = byParcel.get(c.parcel ?? '');
+    if (group) group.push(c);
+    else byParcel.set(c.parcel ?? '', [c]);
+  }
+  const all = [...byParcel].flatMap(([parcel, group]) => kitsOfParcel(group, cap, freeshipFromOf(parcel)));
   const key = (b: MealKitBasket) => b.items.map((i) => i.id).join('|');
   const rank = (a: MealKitBasket, b: MealKitBasket) => {
     if (a.freeship !== b.freeship) return a.freeship ? -1 : 1;
@@ -136,7 +151,7 @@ export function buildMealKits(cands: readonly PickCandidate[], budget: number): 
     const protein = b.items[0]?.id;
     if (!protein || usedProteins.has(protein)) continue;
     usedProteins.add(protein);
-    out.push(toBasket(b.items));
+    out.push(b);
     if (out.length >= BASKETS) break;
   }
   return out;

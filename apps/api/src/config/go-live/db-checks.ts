@@ -152,6 +152,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261218170000_product_quick_specs',
   // Một cột NULL trên order_items, không mặc định, không chỉ mục: chỉ đổi danh mục; image cũ không đọc, không ghi. lock_timeout 5s.
   '20261218210000_order_items_subscription_id',
+  // Thêm cột cancelAckedAt (nullable) vào partner_order_pushes: "đã kiểm tay" lệnh huỷ tách khỏi lệnh tạo; image cũ không đọc/ghi cột này.
+  '20261219040000_partner_order_pushes_cancel_acked_at',
 ];
 
 /**

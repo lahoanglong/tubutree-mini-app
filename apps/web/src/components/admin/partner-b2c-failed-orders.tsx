@@ -74,7 +74,7 @@ export function PartnerB2cFailedOrdersCard() {
         'Chỉ bấm khi đã xem bên ERP và tự xử lý xong. Hệ thống sẽ thôi nhặt lại và báo đơn này, và không gửi gì sang ERP.',
       confirmLabel: 'Đã kiểm tay',
     });
-    if (ok) ack.mutate(o.externalRef);
+    if (ok) ack.mutate({ code: o.externalRef, kind: o.kind });
   };
   const orders = q.data?.orders ?? [];
   return (

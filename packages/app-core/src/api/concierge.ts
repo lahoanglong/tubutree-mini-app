@@ -21,6 +21,8 @@ export interface FlowerPickResult {
 export interface MealKitBasket {
   items: ConciergeProduct[];
   total: number;
+  /** Mốc miễn phí giao của kiện chứa giỏ (gian hàng đặt); null = kiện không có mốc, không nói gì về miễn phí giao. Thiếu khi API cũ. */
+  freeshipFrom?: number | null;
   freeship: boolean;
   freeshipGap: number;
 }

@@ -14,13 +14,16 @@ const product = (id: string, name: string, price: number, stockVars = [{ id: `v-
   variations: stockVars,
 });
 
-function make(opts: { rows?: unknown[]; cfg?: Record<string, unknown>; llm?: Partial<LlmClient> | null }) {
+function make(opts: { rows?: unknown[]; cfg?: Record<string, unknown>; llm?: Partial<LlmClient> | null; stores?: { id: string; freeShipFrom: number | null; shippingFee?: number | null }[] }) {
   const findMany = jest.fn().mockResolvedValue(opts.rows ?? []);
+  const storeFind = jest.fn().mockResolvedValue(opts.stores ?? []);
   const cfg: Record<string, unknown> = { 'zones.ai_concierge_enabled': true, 'zones.enabled': true, 'zones.flower_enabled': true, 'zones.food_enabled': true, 'catalog.zone_storefronts': { flower: 'sf-f', food: 'sf-d' }, ...opts.cfg };
   const config = { get: jest.fn(async (k: string, fb?: unknown) => (k in cfg ? cfg[k] : fb)) } as unknown as SystemConfigService;
-  const svc = new ConciergeService({ product: { findMany } } as unknown as PrismaService, config, opts.llm === null ? undefined : (opts.llm as LlmClient));
-  return { svc, findMany };
+  const svc = new ConciergeService({ product: { findMany }, storefront: { findMany: storeFind } } as unknown as PrismaService, config, opts.llm === null ? undefined : (opts.llm as LlmClient));
+  return { svc, findMany, storeFind };
 }
+
+const shopItem = (id: string, name: string, price: number) => ({ ...product(id, name, price), fulfilment: 'MERCHANT', storefrontId: 'sf-d' });
 
 describe('ConciergeService.pickFlowers', () => {
   it('chỉ đọc hàng công khai của gian hàng hoa, lọc theo thẻ dịp, chỉ phân loại còn tồn', async () => {
@@ -65,6 +68,29 @@ describe('ConciergeService.mealKit', () => {
     expect(r.baskets).toHaveLength(1);
     expect(r.baskets[0]!.freeship).toBe(true);
     expect(r.baskets[0]!.items.map((i) => i.variationId)).toEqual(['v-p', 'v-v1', 'v-v2', 'v-x']);
+  });
+
+  it('hàng kho Tubu: mốc miễn phí giao theo cấu hình chung shipping.free_threshold, không hỏi bảng gian hàng', async () => {
+    const { svc, storeFind } = make({ rows: [product('p', 'Thịt ba chỉ heo', 90_000), product('v1', 'Rau muống', 30_000)], cfg: { 'shipping.free_threshold': 150_000 } });
+    const r = await svc.mealKit(200_000);
+    expect(r.baskets[0]).toMatchObject({ total: 120_000, freeshipFrom: 150_000, freeship: false, freeshipGap: 30_000 });
+    expect(storeFind).not.toHaveBeenCalled();
+  });
+
+  it('hàng gian hàng đối tác: theo freeShipFrom của gian hàng; gian hàng không đặt mốc thì không hứa miễn phí giao', async () => {
+    const rows = [shopItem('p', 'Thịt ba chỉ heo', 90_000), shopItem('v1', 'Rau muống', 30_000), shopItem('v2', 'Cà chua', 40_000)];
+    const withFrom = make({ rows, stores: [{ id: 'sf-d', freeShipFrom: 300_000 }] });
+    const a = await withFrom.svc.mealKit(200_000);
+    expect(withFrom.storeFind).toHaveBeenCalledWith({ where: { id: { in: ['sf-d'] } }, select: { id: true, freeShipFrom: true, shippingFee: true } });
+    expect(a.baskets[0]).toMatchObject({ freeshipFrom: 300_000, freeship: false, freeshipGap: 300_000 - a.baskets[0]!.total });
+    const noFrom = await make({ rows, stores: [{ id: 'sf-d', freeShipFrom: null }] }).svc.mealKit(200_000);
+    expect(noFrom.baskets[0]).toMatchObject({ freeshipFrom: null, freeship: false, freeshipGap: 0 });
+  });
+
+  it('gian hàng đặt phí giao 0 → giỏ luôn miễn phí giao, không báo "còn thiếu" theo freeShipFrom', async () => {
+    const rows = [shopItem('p', 'Thịt ba chỉ heo', 90_000), shopItem('v1', 'Rau muống', 30_000), shopItem('v2', 'Cà chua', 40_000)];
+    const r = await make({ rows, stores: [{ id: 'sf-d', freeShipFrom: 300_000, shippingFee: 0 }] }).svc.mealKit(200_000);
+    expect(r.baskets[0]).toMatchObject({ freeshipFrom: 0, freeship: true, freeshipGap: 0 });
   });
 
   it('khu thực phẩm tắt → 404', async () => {

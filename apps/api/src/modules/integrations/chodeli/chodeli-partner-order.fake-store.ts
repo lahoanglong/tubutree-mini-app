@@ -11,6 +11,7 @@ export type FakePushRow = {
   updatedAt: Date;
   createdAt: Date;
   ackedAt: Date | null;
+  cancelAckedAt: Date | null;
 };
 
 type Where = {
@@ -51,6 +52,7 @@ export function fakePushStore(seed: Partial<FakePushRow>[] = []) {
     updatedAt: new Date(),
     createdAt: new Date(),
     ackedAt: null,
+    cancelAckedAt: null,
   });
   // Dòng gieo sẵn là dòng đã nhận lượt POST ít nhất một lần (pushAttempts 0 chỉ có giữa upsert và lúc nhận lượt); muốn ca đó thì gieo rõ pushAttempts: 0.
   for (const s of seed) rows.set(s.orderCode!, { ...blank(s.orderCode!), pushAttempts: 1, ...s });

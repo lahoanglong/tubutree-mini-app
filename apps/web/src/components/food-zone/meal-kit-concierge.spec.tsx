@@ -63,7 +63,7 @@ describe('MealKitConcierge', () => {
     await flush();
     expect(post).toHaveBeenLastCalledWith(
       '/cart/items/batch',
-      { items: [{ variationId: 'v-a', quantity: 1 }, { variationId: 'v-b', quantity: 1 }, { variationId: 'v-c', quantity: 1 }], addSource: 'pdp' },
+      { items: [{ variationId: 'v-a', quantity: 1 }, { variationId: 'v-b', quantity: 1 }, { variationId: 'v-c', quantity: 1 }], addSource: 'meal_kit' },
       undefined,
     );
     expect(qc.getQueryData(['cart', null])).toEqual({ items: ['cart'] });
@@ -87,5 +87,33 @@ describe('MealKitConcierge', () => {
     await act(async () => { click(byText(container, 'Gợi ý thực đơn')); });
     await flush();
     expect(container.querySelector('[role="alert"] a')?.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fthuc-pham');
+  });
+
+  it('khối gập sẵn thành một dòng tiêu đề; câu dẫn không còn hứa một mốc miễn phí giao cố định', () => {
+    const { container } = mount();
+    const fold = container.querySelector('details[data-testid="meal-kit-concierge"]') as HTMLDetailsElement;
+    expect(fold.open).toBe(false);
+    expect(fold.querySelector('summary')?.textContent).toBe('Bữa cơm gia đình 1 chạm');
+    expect(fold.querySelector('summary + p')?.textContent).toBe('Chọn ngân sách, mình ghép sẵn đạm và rau củ còn hàng.');
+  });
+
+  it('gian hàng không đặt mốc miễn phí giao (freeshipFrom null) → không hiện dòng miễn phí giao', async () => {
+    post.mockResolvedValueOnce({ baskets: [{ ...basket(false), freeshipFrom: null, freeshipGap: 0 }] });
+    const { container } = mount();
+    await act(async () => { click(byText(container, 'Gợi ý thực đơn')); });
+    await flush();
+    expect(container.querySelector('[data-testid="meal-kit-basket"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="meal-kit-freeship"]')).toBeNull();
+  });
+
+  it('khách chưa đăng nhập bấm "Thêm cả bộ" → lời mời đăng nhập hiện ngay trong giỏ vừa bấm', async () => {
+    post.mockResolvedValueOnce({ baskets: [basket(true)] }).mockRejectedValueOnce(new ApiError('x', 401));
+    const { container } = mount();
+    await act(async () => { click(byText(container, 'Gợi ý thực đơn')); });
+    await flush();
+    await act(async () => { click(byText(container, 'Thêm cả bộ vào giỏ')); });
+    await flush();
+    const link = container.querySelector('[data-testid="meal-kit-basket"] [role="alert"] a');
+    expect(link?.getAttribute('href')).toBe('/dang-nhap?returnTo=%2Fthuc-pham');
   });
 });

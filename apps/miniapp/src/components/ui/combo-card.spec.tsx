@@ -46,13 +46,13 @@ describe('ComboCard', () => {
     expect(screen.getByTestId('combo-more').style.fontVariantNumeric).toBe('tabular-nums');
   });
 
-  it('5 món: đúng 3 ảnh, ô "+2" và danh sách tên tối đa 3 dòng (tên đọc vẫn nói Gồm 5 món)', () => {
+  it('5 món: đúng 3 ảnh, ô "+2"; danh sách đọc "Gồm 5 món" đọc đủ 5 tên', () => {
     render(<ComboCard {...base} items={items(5)} onAddAll={() => {}} />);
     expect(screen.getAllByTestId('combo-thumb')).toHaveLength(3);
     expect(screen.getByTestId('combo-more')).toHaveTextContent('+2');
     const list = screen.getByRole('list', { name: 'Gồm 5 món' });
-    expect(list.querySelectorAll('li')).toHaveLength(3);
-    expect(list).not.toHaveTextContent('Sản phẩm số 4');
+    expect(list.querySelectorAll('li')).toHaveLength(5);
+    expect(list).toHaveTextContent('Sản phẩm số 5');
   });
 
   it('3 món trở xuống: không ô "+n"', () => {
