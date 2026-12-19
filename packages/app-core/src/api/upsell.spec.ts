@@ -63,6 +63,8 @@ describe('fetchFreeshipUpsell — đúng route', () => {
     expect(freeshipUpsellQueryKey(a)).not.toEqual(freeshipUpsellQueryKey(b));
     expect(freeshipUpsellParams(20_000, [], null, 'sf-a')).toEqual({ gap: 20_000, exclude: [] });
     await fetchFreeshipUpsell(http, a);
-    expect(calls[0]!.opts).toEqual({ query: { gap: 20_000, exclude: 'rau', zone: 'food', storefront: 'sf-a' } });
+    expect(calls[0]!.opts).toEqual({
+      query: { gap: 20_000, exclude: 'rau', zone: 'food', storefront: 'sf-a' },
+    });
   });
 });

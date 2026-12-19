@@ -178,14 +178,20 @@ describe('aovZoneInput / aovZoneKey', () => {
   it('mốc kiện dải vừa báo không đủ món thì bỏ; số thiếu hay gian hàng đổi là mốc mới, nhắm lại', () => {
     expect(aovZoneKey(t)).toBe('sf-food:30000');
     expect(aovZoneInput(t, { boosterOn: true, emptyKey: 'sf-food:30000' })).toBeNull();
-    expect(aovZoneInput({ ...t, shortfall: 12_000 }, { boosterOn: true, emptyKey: 'sf-food:30000' })).toMatchObject({ shortfall: 12_000 });
+    expect(
+      aovZoneInput({ ...t, shortfall: 12_000 }, { boosterOn: true, emptyKey: 'sf-food:30000' }),
+    ).toMatchObject({ shortfall: 12_000 });
   });
 
   it('bỏ kiện khu thì mốc lùi về Tubu Tree như khi không có kiện khu', () => {
     const bar = freeshipProgress({ base: 100_000, threshold: 200_000 });
     const freeship = { ...bar, threshold: 200_000 };
-    expect(aovUpsellGoal({ base: 100_000, freeship, zone: aovZoneInput(t, { boosterOn: true }) })).toMatchObject({ stage: 'zone' });
-    expect(aovUpsellGoal({ base: 100_000, freeship, zone: aovZoneInput(t, { boosterOn: false }) })).toMatchObject({ stage: 'freeship', shortfall: 100_000 });
+    expect(
+      aovUpsellGoal({ base: 100_000, freeship, zone: aovZoneInput(t, { boosterOn: true }) }),
+    ).toMatchObject({ stage: 'zone' });
+    expect(
+      aovUpsellGoal({ base: 100_000, freeship, zone: aovZoneInput(t, { boosterOn: false }) }),
+    ).toMatchObject({ stage: 'freeship', shortfall: 100_000 });
   });
 });
 
@@ -200,11 +206,15 @@ describe('zoneFreeshipTarget', () => {
   });
 
   it('cộng cả dòng cùng gian hàng không mang cờ khu (hàng gian hàng tự đăng), như checkout; gian hàng không dòng nào có cờ khu: bỏ qua', () => {
-    expect(zoneFreeshipTarget([food(150_000), food(30_000, { foodLine: undefined })])).toMatchObject({
+    expect(
+      zoneFreeshipTarget([food(150_000), food(30_000, { foodLine: undefined })]),
+    ).toMatchObject({
       zone: 'food',
       shortfall: 20_000,
     });
-    expect(zoneFreeshipTarget([food(30_000, { foodLine: undefined }), food(150_000)])).toMatchObject({
+    expect(
+      zoneFreeshipTarget([food(30_000, { foodLine: undefined }), food(150_000)]),
+    ).toMatchObject({
       zone: 'food',
       shortfall: 20_000,
     });

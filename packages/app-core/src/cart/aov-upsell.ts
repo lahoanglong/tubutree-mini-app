@@ -92,14 +92,20 @@ export function zoneFreeshipTarget(
   let best: ZoneFreeshipTarget | null = null;
   for (const p of parcels.values()) {
     const shortfall = Math.ceil(p.target - p.base);
-    if (p.zone && shortfall > 0 && shortfall <= AOV_BOOSTER_MAX_GAP && (!best || shortfall < best.shortfall))
+    if (
+      p.zone &&
+      shortfall > 0 &&
+      shortfall <= AOV_BOOSTER_MAX_GAP &&
+      (!best || shortfall < best.shortfall)
+    )
       best = { zone: p.zone, storefrontId: p.storefrontId, shortfall, target: p.target };
   }
   return best;
 }
 
 /** Khoá của một mốc kiện khu (gian hàng + số còn thiếu): dải báo khoá này khi nguồn về mà không đủ món, giỏ nhớ để lùi về mốc Tubu Tree hay quà. */
-export const aovZoneKey = (t: { storefrontId?: string; shortfall: number }): string => `${t.storefrontId ?? ''}:${t.shortfall}`;
+export const aovZoneKey = (t: { storefrontId?: string; shortfall: number }): string =>
+  `${t.storefrontId ?? ''}:${t.shortfall}`;
 
 /**
  * Kiện khu đưa vào `aovUpsellGoal`, hoặc null. Chỉ khi cờ `commerce.freeship_booster_enabled` bật: kiện khu không có nguồn dự phòng (kệ Bán chạy là hàng Tubu

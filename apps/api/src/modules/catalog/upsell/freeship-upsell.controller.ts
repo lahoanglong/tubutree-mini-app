@@ -51,6 +51,11 @@ export class FreeshipUpsellController {
   @PublicCache('CATALOG')
   @Get('freeship')
   freeship(@Query() query: FreeshipUpsellQuery) {
-    return this.upsell.addons(query.gap, parseExcludeSlugs(query.exclude), query.zone, query.storefront);
+    return this.upsell.addons(
+      query.gap,
+      parseExcludeSlugs(query.exclude),
+      query.zone,
+      query.storefront,
+    );
   }
 }

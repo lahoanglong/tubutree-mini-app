@@ -27,7 +27,11 @@ export function freeshipUpsellParams(
   const exclude = [...new Set(lines.map((l) => l.slug).filter(Boolean))]
     .sort()
     .slice(0, FREESHIP_UPSELL_EXCLUDE_MAX);
-  return { gap: Math.ceil(remaining), exclude, ...(zone ? { zone, ...(storefront ? { storefront } : {}) } : {}) };
+  return {
+    gap: Math.ceil(remaining),
+    exclude,
+    ...(zone ? { zone, ...(storefront ? { storefront } : {}) } : {}),
+  };
 }
 
 export const freeshipUpsellQueryKey = (p: FreeshipUpsellParams) =>

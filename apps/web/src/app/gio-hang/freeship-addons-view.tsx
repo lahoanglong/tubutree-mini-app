@@ -4,7 +4,10 @@ import { useEffect, useState } from 'react';
 import { useMutationState, useQueryClient } from '@tanstack/react-query';
 import { aovZoneKey } from '@tubutree/app-core/cart/aov-upsell';
 import { FreeshipAddonRail, type FreeshipAddonItem } from '@/components/mini';
-import { FREESHIP_UPSELL_QUERY_PREFIX, type useFreeshipBoosterCards } from '@/components/cart/freeship-booster/use-freeship-booster-cards';
+import {
+  FREESHIP_UPSELL_QUERY_PREFIX,
+  type useFreeshipBoosterCards,
+} from '@/components/cart/freeship-booster/use-freeship-booster-cards';
 import { useLockedMutation } from '@/components/game/use-locked-mutation';
 import { actionErrorText } from '@/lib/error-text';
 import { serverRejectedState } from '@/lib/server-rejected-state';
@@ -12,7 +15,11 @@ import { settleWithin } from '@/lib/settle-within';
 import { addToCart } from '@/lib/shop-client';
 import type { useCardPricing } from '@/lib/use-card-pricing';
 import { useCartWrite } from '@/lib/use-cart-write';
-import { FreeshipAddonsPending, freeshipAddonsToggleLabel, type FreeshipAddonsProps } from './freeship-addons';
+import {
+  FreeshipAddonsPending,
+  freeshipAddonsToggleLabel,
+  type FreeshipAddonsProps,
+} from './freeship-addons';
 import { pickFreeshipAddonItems } from './freeship-addons-pick';
 
 const ADD_KEY = ['freeship-add'] as const;
@@ -25,7 +32,15 @@ export interface FreeshipAddonsViewProps extends FreeshipAddonsProps {
 }
 
 /** Phần vẽ và thêm món của `FreeshipAddons` (chunk tải sau): chọn món, thêm một chạm, lời lỗi, báo Giỏ dải có hiện không. */
-export function FreeshipAddonsView({ goal, lines, exclude, onShownChange, onZoneEmpty, source, pricing }: FreeshipAddonsViewProps) {
+export function FreeshipAddonsView({
+  goal,
+  lines,
+  exclude,
+  onShownChange,
+  onZoneEmpty,
+  source,
+  pricing,
+}: FreeshipAddonsViewProps) {
   const qc = useQueryClient();
   // Lỗi nhớ riêng (không đọc `mutation.error`): lỗi của món bay trước sẽ mất nếu lệnh sau cùng thuộc món khác và thành công.
   const [error, setError] = useState<{ value: unknown } | null>(null);
@@ -49,13 +64,18 @@ export function FreeshipAddonsView({ goal, lines, exclude, onShownChange, onZone
         const cartReloaded = cartWrite.fail(cmd, stale);
         if (!stale) return undefined;
         const sourceKey = source.booster ? FREESHIP_UPSELL_QUERY_PREFIX : source.bestKey;
-        return settleWithin(Promise.all([cartReloaded, qc.invalidateQueries({ queryKey: sourceKey })]));
+        return settleWithin(
+          Promise.all([cartReloaded, qc.invalidateQueries({ queryKey: sourceKey })]),
+        );
       },
     },
     (item) => item.slug,
   );
   // Mọi món đang bay (không chỉ lệnh sau cùng): nút của đúng các món đó báo bận, vì khoá theo món nuốt cú chạm vào chúng.
-  const busySlugs = useMutationState({ filters: { mutationKey: ADD_KEY, status: 'pending' }, select: (m) => (m.state.variables as FreeshipAddonItem).slug });
+  const busySlugs = useMutationState({
+    filters: { mutationKey: ADD_KEY, status: 'pending' },
+    select: (m) => (m.state.variables as FreeshipAddonItem).slug,
+  });
 
   const picked = pickFreeshipAddonItems({ goal, lines, exclude }, source, pricing);
 
@@ -76,7 +96,10 @@ export function FreeshipAddonsView({ goal, lines, exclude, onShownChange, onZone
     if (emptyZoneKey) onZoneEmpty?.(emptyZoneKey);
   }, [emptyZoneKey, onZoneEmpty]);
 
-  if (railGone && !error) return source.pending ? <FreeshipAddonsPending title={freeshipAddonsToggleLabel(goal)} /> : null;
+  if (railGone && !error)
+    return source.pending ? (
+      <FreeshipAddonsPending title={freeshipAddonsToggleLabel(goal)} />
+    ) : null;
   return (
     <>
       <FreeshipAddonRail

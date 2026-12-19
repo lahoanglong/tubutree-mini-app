@@ -1071,7 +1071,9 @@ describe('/gio-hang — dải mua thêm nhắm kiện Thực phẩm/Hoa gần m�
     state.upsell = [card('cu', 32000, shop), card('tubu', 35000), card('hanh', 15000, shop)];
     const c = await mount();
     expect(q(c, 'cart-freeship')).toBeNull();
-    expect(state.upsellCalls).toEqual([{ gap: 30000, exclude: 'rau', zone: 'food', storefront: 'sf-food' }]);
+    expect(state.upsellCalls).toEqual([
+      { gap: 30000, exclude: 'rau', zone: 'food', storefront: 'sf-food' },
+    ]);
     expect(state.bestGets).toBe(0);
     expect(q(c, 'freeship-addons')!.getAttribute('data-stage')).toBe('zone');
     expect(q(c, 'freeship-addons-toggle')!.textContent).toBe(
@@ -1086,7 +1088,12 @@ describe('/gio-hang — dải mua thêm nhắm kiện Thực phẩm/Hoa gần m�
     state.upsell = [card('cu', 32000, shop), card('kem', 90000)];
     const c = await mount();
     await flush(8);
-    expect(state.upsellCalls[0]).toEqual({ gap: 30000, exclude: 'rau,serum', zone: 'food', storefront: 'sf-food' });
+    expect(state.upsellCalls[0]).toEqual({
+      gap: 30000,
+      exclude: 'rau,serum',
+      zone: 'food',
+      storefront: 'sf-food',
+    });
     expect(state.upsellCalls.at(-1)).toEqual({ gap: 240000, exclude: 'rau,serum' });
     expect(q(c, 'freeship-addons')?.getAttribute('data-stage') ?? null).not.toBe('zone');
   });

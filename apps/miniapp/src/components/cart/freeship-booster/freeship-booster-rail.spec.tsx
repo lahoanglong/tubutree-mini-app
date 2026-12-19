@@ -254,7 +254,12 @@ describe('FreeshipBoosterRail (Mini, tubu-w3-02 + tubu-w7-02)', () => {
       const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
       const view = render(
         <QueryClientProvider client={qc}>
-          <FreeshipBoosterRail goal={zoneGoal} lines={LINES} onAdd={vi.fn()} onZoneEmpty={onZoneEmpty} />
+          <FreeshipBoosterRail
+            goal={zoneGoal}
+            lines={LINES}
+            onAdd={vi.fn()}
+            onZoneEmpty={onZoneEmpty}
+          />
         </QueryClientProvider>,
       );
       await waitFor(() => expect(onZoneEmpty).toHaveBeenCalledWith('sf-food:30000'));
@@ -267,8 +272,15 @@ describe('FreeshipBoosterRail (Mini, tubu-w3-02 + tubu-w7-02)', () => {
       mocks.get.mockResolvedValue([]);
       const onZoneEmpty = vi.fn();
       render(
-        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-          <FreeshipBoosterRail goal={goalAt(165_000)} lines={LINES} onAdd={vi.fn()} onZoneEmpty={onZoneEmpty} />
+        <QueryClientProvider
+          client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+        >
+          <FreeshipBoosterRail
+            goal={goalAt(165_000)}
+            lines={LINES}
+            onAdd={vi.fn()}
+            onZoneEmpty={onZoneEmpty}
+          />
         </QueryClientProvider>,
       );
       await waitFor(() => expect(mocks.get).toHaveBeenCalled());

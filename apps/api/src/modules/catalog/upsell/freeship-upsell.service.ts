@@ -44,7 +44,12 @@ export class FreeshipUpsellService {
    * `zone` có thì chỉ gợi ý hàng của gian hàng khu đó (kiện riêng, mốc miễn phí giao riêng), `storefront` có thì chỉ hàng của đúng gian hàng đó (món gian hàng
    * khác thành kiện và phí giao thứ hai); khu đang đóng công khai thì trả rỗng, không lộ hàng của khu.
    */
-  async addons(gap: number, exclude: ReadonlySet<string>, zone?: FreeshipUpsellZone, storefront?: string) {
+  async addons(
+    gap: number,
+    exclude: ReadonlySet<string>,
+    zone?: FreeshipUpsellZone,
+    storefront?: string,
+  ) {
     if (!(await this.enabled())) throw new NotFoundException('Chưa có gợi ý mua thêm lúc này.');
     if (zone && (await closedZones(this.config)).some((z) => z.zone === zone)) return [];
     const pool = await this.candidates(zone ?? 'tubu');

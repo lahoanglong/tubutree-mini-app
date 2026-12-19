@@ -318,7 +318,9 @@ describe('FreeshipUpsellService.addons', () => {
       { id: 'a1' },
       { id: 'a2' },
     ]);
-    await expect(s.service.addons(25_000, new Set(), 'food', 'sf-b')).resolves.toEqual([{ id: 'b1' }]);
+    await expect(s.service.addons(25_000, new Set(), 'food', 'sf-b')).resolves.toEqual([
+      { id: 'b1' },
+    ]);
     await expect(s.service.addons(25_000, new Set(), 'food', 'sf-la')).resolves.toEqual([]);
     expect(s.findMany).toHaveBeenCalledTimes(1);
   });
@@ -327,7 +329,11 @@ describe('FreeshipUpsellService.addons', () => {
     const zoneCfg = { food: ['sf-food'] };
     const s = setup({
       enabled: true,
-      cfg: { ...openZones, 'catalog.zone_storefronts': zoneCfg, 'food.chodeli_storefront_id': 'sf-chodeli' },
+      cfg: {
+        ...openZones,
+        'catalog.zone_storefronts': zoneCfg,
+        'food.chodeli_storefront_id': 'sf-chodeli',
+      },
     });
     await s.service.addons(25_000, new Set(), 'food');
     expect(zoneCfg.food).toEqual(['sf-food']);
@@ -361,7 +367,9 @@ describe('GET /upsell/freeship', () => {
   });
 
   it('storefront chỉ nhận mã chữ số, gạch ngang, gạch dưới (tối đa 64 ký tự)', async () => {
-    await expect(asQuery({ gap: '1000', zone: 'food', storefront: 'cm1_ab-C' })).resolves.toMatchObject({
+    await expect(
+      asQuery({ gap: '1000', zone: 'food', storefront: 'cm1_ab-C' }),
+    ).resolves.toMatchObject({
       storefront: 'cm1_ab-C',
     });
     for (const storefront of ['', 'a b', 'a'.repeat(65), "x' OR 1"]) {
