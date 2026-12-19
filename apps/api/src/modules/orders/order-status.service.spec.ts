@@ -10,6 +10,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import { PANCAKE_RETURNING_PREFIX } from '../integrations/pancake/pancake-status.map';
 import { ATTENTION_CUSTOMER_EDIT_MONEY_CHECK } from '../integrations/pancake/pancake-attention';
+import { DeliveredReviewInvite } from './delivered-review-invite';
 
 function makeOrder(overrides: Record<string, unknown> = {}) {
   return {
@@ -432,7 +433,12 @@ describe('OrderStatusService', () => {
       prisma.order.findFirst.mockResolvedValue({ ...order, status: 'DELIVERED', deliveredEffectsAt: null });
       await expect(service.resyncDeliveredEffects('o1')).resolves.toMatchObject({ outcome: 'DONE' });
       expect(prisma.notificationLog.findFirst).toHaveBeenCalledWith({
-        where: { userId: 'u1', channel: 'INAPP', templateCode: 'ORDER_DELIVERED', payload: { path: ['data', 'order_code'], equals: 'TUBU1' } },
+        where: {
+          userId: 'u1',
+          channel: 'INAPP',
+          templateCode: { in: ['ORDER_DELIVERED', 'ORDER_DELIVERED_REVIEW'] },
+          payload: { path: ['data', 'order_code'], equals: 'TUBU1' },
+        },
         select: { id: true },
       });
       expect(deliveredNotices()).toHaveLength(0);
@@ -1266,5 +1272,94 @@ describe('OrderStatusService — hook thu kèm rác sau commit (§12.2 bước 3
     const repeat = setup('DELIVERED');
     await repeat.svc.setStatus('o1', 'DELIVERED' as never);
     expect(repeat.hooks.onOrderDelivered).not.toHaveBeenCalled();
+  });
+});
+
+describe('OrderStatusService: tin "Đã giao" kèm lời mời đánh giá (reviews.post_delivery_loop_enabled)', () => {
+  async function build(plan: { data: Record<string, string>; release: jest.Mock; wasSent?: jest.Mock } | null, notifyOk = true) {
+    if (plan && !plan.wasSent) plan.wasSent = jest.fn().mockResolvedValue(true);
+    const order = makeOrder({ status: 'SHIPPING', pointsEarned: 12 });
+    const tx = {
+      order: { updateMany: jest.fn().mockResolvedValue({ count: 1 }), findUniqueOrThrow: jest.fn().mockResolvedValue({ userId: 'u1' }) },
+      orderStatusHistory: { create: jest.fn().mockResolvedValue({}) },
+    };
+    const prisma = {
+      order: {
+        findFirst: jest.fn().mockResolvedValue(order),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ ...order, status: 'DELIVERED' }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      notificationLog: { findFirst: jest.fn().mockResolvedValue(null) },
+      $transaction: jest.fn((fn: (t: unknown) => unknown) => fn(tx)),
+    };
+    const notify = jest.fn().mockResolvedValue(notifyOk);
+    const invite = { prepare: jest.fn().mockResolvedValue(plan) };
+    const module = await Test.createTestingModule({
+      providers: [
+        OrderStatusService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: LoyaltyService, useValue: { creditOrderPoints: jest.fn().mockResolvedValue(true), reverseOrderPoints: jest.fn() } },
+        {
+          provide: AffiliateService,
+          useValue: { lockCommissionsForOrder: jest.fn().mockResolvedValue(0), grantReferralReward: jest.fn().mockResolvedValue(undefined), reverseCommissionsForOrder: jest.fn() },
+        },
+        { provide: NotificationsService, useValue: { notify, notifySafe: notify } },
+        { provide: OrderReversalService, useValue: { reverseFinancials: jest.fn() } },
+        { provide: DeliveredReviewInvite, useValue: invite },
+      ],
+    }).compile();
+    return { svc: module.get(OrderStatusService), notify, invite, prisma };
+  }
+
+  const deliveredCalls = (notify: jest.Mock) => notify.mock.calls.filter((c) => String(c[1]).startsWith('ORDER_DELIVERED'));
+
+  it('đơn đủ điều kiện: MỘT tin ORDER_DELIVERED_REVIEW thay ORDER_DELIVERED, chung khoá chống gửi đôi, giữ câu cộng điểm', async () => {
+    const release = jest.fn();
+    const { svc, notify, invite } = await build({ data: { review_note: ' Đánh giá ngay nhé.', order_id: 'o1', product_slug: 'sua-tam' }, release });
+    await svc.setStatus('o1', 'DELIVERED' as never);
+    expect(invite.prepare).toHaveBeenCalledWith(expect.objectContaining({ id: 'o1', code: 'TUBU1', userId: 'u1' }));
+    expect(deliveredCalls(notify)).toEqual([
+      [
+        'u1',
+        'ORDER_DELIVERED_REVIEW',
+        { order_code: 'TUBU1', points_note: ' Bạn được cộng 12 Điểm Xanh.', review_note: ' Đánh giá ngay nhé.', order_id: 'o1', product_slug: 'sua-tam' },
+        { dedupeKey: 'order-delivered:TUBU1' },
+        'order=TUBU1',
+      ],
+    ]);
+    expect(release).not.toHaveBeenCalled();
+  });
+
+  it('gửi lỗi: trả chỗ mời để tin mời theo giờ vẫn mời được đơn này', async () => {
+    const release = jest.fn().mockResolvedValue(undefined);
+    const { svc } = await build({ data: { review_note: ' x' }, release }, false);
+    await svc.setStatus('o1', 'DELIVERED' as never);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('khoá chống gửi đôi nuốt tin (lượt giao lặp đã gửi tin thường trước): trả chỗ mời, không để đơn bị đánh dấu đã mời mà khách chưa nhận', async () => {
+    const release = jest.fn().mockResolvedValue(undefined);
+    const wasSent = jest.fn().mockResolvedValue(false);
+    const { svc } = await build({ data: { review_note: ' x' }, release, wasSent });
+    await svc.setStatus('o1', 'DELIVERED' as never);
+    expect(wasSent).toHaveBeenCalledTimes(1);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('không đủ điều kiện (cờ tắt, hết món chờ đánh giá...): tin ORDER_DELIVERED như cũ', async () => {
+    const { svc, notify } = await build(null);
+    await svc.setStatus('o1', 'DELIVERED' as never);
+    expect(deliveredCalls(notify)).toEqual([
+      ['u1', 'ORDER_DELIVERED', { order_code: 'TUBU1', points_note: ' Bạn được cộng 12 Điểm Xanh.' }, { dedupeKey: 'order-delivered:TUBU1' }, 'order=TUBU1'],
+    ]);
+  });
+
+  it('đã có tin "Đã giao" (thường hay kèm lời mời) của đơn: không gửi thêm, không giữ chỗ lần nữa', async () => {
+    const { svc, notify, invite, prisma } = await build({ data: { review_note: ' x' }, release: jest.fn() });
+    prisma.notificationLog.findFirst.mockResolvedValue({ id: 'n1' });
+    await svc.setStatus('o1', 'DELIVERED' as never);
+    expect(prisma.notificationLog.findFirst.mock.calls[0]![0].where.templateCode).toEqual({ in: ['ORDER_DELIVERED', 'ORDER_DELIVERED_REVIEW'] });
+    expect(invite.prepare).not.toHaveBeenCalled();
+    expect(deliveredCalls(notify)).toHaveLength(0);
   });
 });

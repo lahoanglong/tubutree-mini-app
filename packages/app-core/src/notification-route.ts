@@ -4,6 +4,8 @@
  * đổi qua route map), trừ hành động `direct`: đường dẫn web đi thẳng, chỉ có ở nền web.
  */
 
+import { withReviewFocus } from './order-review-cta';
+
 export type NotificationPlatform = 'miniapp' | 'web';
 
 export interface NotificationRouteOptions {
@@ -120,6 +122,33 @@ function reviewAction(d: Record<string, string>, orderCode: string | undefined):
   return { kind: 'link', label: 'Viết đánh giá', to: orderCode ? `/order/${enc(orderCode)}` : '/orders' };
 }
 
+/** Tin "Đã giao" kèm lời mời đánh giá (cờ reviews.post_delivery_loop_enabled), thay tin ORDER_DELIVERED cho đơn còn món chờ đánh giá. */
+const DELIVERED_REVIEW = 'ORDER_DELIVERED_REVIEW';
+
+/**
+ * Một món chờ đánh giá: máy chủ gửi kèm product_slug + order_id, nút mở thẳng form của lần mua đó. Nhiều món: về chi tiết đơn với `?review=1`,
+ * màn đó cuộn tới món đầu tiên còn chờ đánh giá.
+ */
+function deliveredReviewAction(d: Record<string, string>, orderCode: string | undefined): NotificationAction {
+  const slug = d.product_slug ?? d.productSlug;
+  const orderId = d.order_id ?? d.orderId;
+  if (slug && orderId) return { kind: 'review', label: 'Viết đánh giá', productSlug: slug, orderId };
+  return { kind: 'link', label: 'Viết đánh giá', to: orderCode ? withReviewFocus(`/order/${enc(orderCode)}`) : '/orders' };
+}
+
+/** Chữ nút phụ mua lại cả đơn trong chi tiết tin, cùng chữ với nút ở chi tiết đơn (`order.action.reorder`). */
+export const NOTIFICATION_REORDER_LABEL = 'Mua lại đơn này';
+
+/**
+ * Mã đơn cho nút phụ "Mua lại đơn này" (một chạm thêm cả đơn vào giỏ rồi mở giỏ), chỉ ở tin "Đã giao" kèm lời mời; null khi tin không có nút này.
+ * Nút chính của tin vẫn là "Viết đánh giá" (`notificationAction`).
+ */
+export function notificationReorderOrder(templateCode: string, data: Record<string, string> | undefined): string | null {
+  if (templateCode !== DELIVERED_REVIEW) return null;
+  const code = data?.order_code ?? data?.orderCode;
+  return typeof code === 'string' && code.length > 0 ? code : null;
+}
+
 /** Nút đi tiếp trong chi tiết thông báo; null khi tin không có đích phù hợp trên nền tảng này. */
 export function notificationAction(
   templateCode: string,
@@ -139,6 +168,7 @@ export function notificationAction(
   const route = internalRoute(d.route);
 
   if (templateCode === 'REVIEW_REQUEST') return reviewAction(d, orderCode);
+  if (templateCode === DELIVERED_REVIEW) return deliveredReviewAction(d, orderCode);
   // Phản hồi của shop nằm ngay dưới đánh giá ở trang sản phẩm: mở trang đó (không có slug thì về Trang chủ, không chọn thay khách).
   if (templateCode === 'REVIEW_SHOP_REPLY') return { kind: 'link', label: 'Xem phản hồi', to: (d.product_slug ?? d.productSlug) ? `/product/${enc((d.product_slug ?? d.productSlug)!)}` : '/' };
   if (templateCode.startsWith('REORDER_REMINDER')) {

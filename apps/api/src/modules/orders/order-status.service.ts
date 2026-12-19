@@ -73,6 +73,7 @@ import { markReversalEffectsDone } from './reversal-effects';
 import { MssOrderEventRecorder } from '../integrations/mss/mss-order-event.recorder';
 import { touchOrderMirror } from '../integrations/mss/mss-order-mirror.touch';
 import { usesExpiringPoints } from './points-used-split';
+import { DELIVERED_REVIEW_TEMPLATE, DeliveredReviewInvite } from './delivered-review-invite';
 
 /** Mã lỗi (body.code) khi người bấm huỷ mà kho Pancake chưa trả lời — client có thể gợi ý thử lại. */
 export const PANCAKE_UNREACHABLE = 'PANCAKE_UNREACHABLE';
@@ -195,6 +196,8 @@ export class OrderStatusService {
     // Optional như trên: không truyền thì bỏ qua nước thưởng đơn giao.
     @Optional() private readonly gameWater?: GameOrderWaterService,
     @Optional() private readonly mssOrderEvents?: MssOrderEventRecorder,
+    // Optional như trên: không truyền thì tin "Đã giao" như cũ, không kèm lời mời đánh giá.
+    @Optional() private readonly deliveredReviewInvite?: DeliveredReviewInvite,
   ) {}
 
   /** true nếu transition hợp lệ — dùng để webhook/cron bỏ qua êm thay vì throw. */
@@ -773,13 +776,18 @@ export class OrderStatusService {
    * Tin "Đã giao" gửi từ hai chỗ: lần giao (khi việc sau giao còn dở) và lúc việc sau giao xong (lần giao hoặc lượt chạy lại). Cùng
    * khoá nên đơn chỉ nhận một tin; lần giao mà cộng điểm ném thì chưa có tin nào, lượt chạy lại gửi khi xong thay vì mất hẳn.
    */
-  private async sendDeliveredNotice(order: Pick<Order, 'code' | 'userId' | 'pointsEarned'>): Promise<boolean> {
+  private async sendDeliveredNotice(order: Pick<Order, 'id' | 'code' | 'userId' | 'pointsEarned'>): Promise<boolean> {
     // Tin "Đã giao" của đơn giao trước khi có khoá chống gửi đôi không mang khoá nên khoá không chặn được: tìm theo mã đơn để đơn đang
     // chờ làm nốt việc sau giao lúc chuyển bản không bị báo "Đã giao" lần hai.
     let alreadySent = false;
     try {
       const row = await this.prisma.notificationLog.findFirst({
-        where: { userId: order.userId, channel: 'INAPP', templateCode: 'ORDER_DELIVERED', payload: { path: ['data', 'order_code'], equals: order.code } },
+        where: {
+          userId: order.userId,
+          channel: 'INAPP',
+          templateCode: { in: ['ORDER_DELIVERED', DELIVERED_REVIEW_TEMPLATE] },
+          payload: { path: ['data', 'order_code'], equals: order.code },
+        },
         select: { id: true },
       });
       alreadySent = row !== null;
@@ -791,7 +799,15 @@ export class OrderStatusService {
     // Điểm Xanh chỉ được cộng khi đơn có pointsEarned > 0 (đơn XU cũ, đơn CTV lên hộ thì không): lời tin chỉ nhắc điểm khi thật sự có, qua {{points_note}}.
     const data: Record<string, string> = { order_code: order.code };
     if (order.pointsEarned > 0) data.points_note = ` Bạn được cộng ${formatPoints(order.pointsEarned)} Điểm Xanh.`;
-    return this.notifications.notifySafe(order.userId, 'ORDER_DELIVERED', data, { dedupeKey: `order-delivered:${order.code}` }, `order=${order.code}`);
+    const dedupe = { dedupeKey: `order-delivered:${order.code}` };
+    // Vòng sau giao (cờ reviews.post_delivery_loop_enabled): cùng một tin, thêm lời mời đánh giá ảnh thật; chung khoá nên vẫn chỉ một tin mỗi đơn.
+    const invite = await this.deliveredReviewInvite?.prepare(order);
+    if (invite) {
+      const sent = await this.notifications.notifySafe(order.userId, DELIVERED_REVIEW_TEMPLATE, { ...data, ...invite.data }, dedupe, `order=${order.code}`);
+      if (!sent || !(await invite.wasSent())) await invite.release();
+      return sent;
+    }
+    return this.notifications.notifySafe(order.userId, 'ORDER_DELIVERED', data, dedupe, `order=${order.code}`);
   }
 
   /**

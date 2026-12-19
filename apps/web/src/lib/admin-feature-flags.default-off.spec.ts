@@ -20,6 +20,7 @@ export const RELEASE_5_TO_8_FLAGS: readonly string[] = [
   'catalog.viewed_price_notice_enabled',
   'reviews.helpful_enabled',
   'reviews.reminder_card_enabled',
+  'reviews.post_delivery_loop_enabled',
   'reviews.shop_reply_bulk_enabled',
   'reviews.shop_reply_enabled',
   'reviews.upload_signed_enabled',

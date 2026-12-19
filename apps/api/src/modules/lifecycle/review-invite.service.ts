@@ -7,6 +7,7 @@ import { CRON_TZ } from '../../common/cron-tz';
 import { SIGNED_IN_ACTIVE_USER_SQL } from '../../common/real-user';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
+import { invitableReviewItems } from '../reviews/review-invitable-items';
 
 export type ReviewInviteRunResult = { skipped: 'RUNNING' | 'LOCKED' | 'ERROR' } | { sent: number; claimed: number };
 
@@ -14,13 +15,6 @@ interface DueOrder {
   id: string;
   code: string;
   userId: string;
-}
-
-interface UnreviewedItem {
-  productName: string;
-  productSlug: string | null;
-  /** Sản phẩm đang bán và đã duyệt: tin mời mở trang sản phẩm, hàng ngừng bán thì trang đó 404. */
-  onSale: boolean;
 }
 
 /**
@@ -112,21 +106,7 @@ export class ReviewInviteService {
   }
 
   private async inviteOne(o: DueOrder): Promise<'SENT' | 'NOTHING_TO_REVIEW' | 'SKIPPED'> {
-    const unreviewed = await this.prisma.$queryRaw<UnreviewedItem[]>`
-      SELECT DISTINCT ON (v."productId") oi."productName", oi."productSlug",
-             (p."isActive" AND p."approvalStatus"::text = 'APPROVED') AS "onSale"
-      FROM order_items oi
-      JOIN variations v ON v.id = oi."variationId"
-      JOIN products p ON p.id = v."productId"
-      WHERE oi."orderId" = ${o.id}
-        AND oi."isGift" = false
-        -- Dòng có yêu cầu trả đã duyệt (mọi số lượng): cùng luật orderLineReviews của thẻ nhắc trong app, đánh giá viết sau đó không được thưởng điểm.
-        AND NOT EXISTS (
-          SELECT 1 FROM return_request_items rri
-          JOIN return_requests rr ON rr.id = rri."returnRequestId"
-          WHERE rri."orderItemId" = oi.id AND rri.quantity > 0 AND rr.status::text = 'APPROVED')
-        AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r."userId" = ${o.userId} AND r."productId" = v."productId")
-      ORDER BY v."productId", oi.id`;
+    const unreviewed = await invitableReviewItems(this.prisma, o.id, o.userId);
     const items = unreviewed.filter((i) => i.onSale);
     // Còn hàng chưa đánh giá nhưng đều đang ngừng bán: bỏ qua, KHÔNG đánh dấu, để hàng bật lại trong cửa sổ mời thì lượt sau
     // vẫn mời được.

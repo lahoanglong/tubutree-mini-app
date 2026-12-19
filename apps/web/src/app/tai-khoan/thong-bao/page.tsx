@@ -7,9 +7,11 @@ import { useRouter } from 'next/navigation';
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { clearReadNotifications, deleteNotification, markAllNotificationsRead, markNotificationRead, type NotificationCursor, type NotificationDTO } from '@tubutree/app-core/api/account';
-import { NOTIFICATION_GROUP_TABS, notificationGroup } from '@tubutree/app-core/notification-route';
+import { NOTIFICATION_GROUP_TABS, NOTIFICATION_REORDER_LABEL, notificationGroup, notificationReorderOrder } from '@tubutree/app-core/notification-route';
 import { ME_SUMMARY_KEY } from '@tubutree/app-core/api/me-summary';
-import { fetchPurchasedItems } from '@tubutree/app-core/api/orders';
+import { fetchPurchasedItems, type OrderItemView } from '@tubutree/app-core/api/orders';
+import { fetchOrder } from '@/lib/shop-client';
+import { useReorder } from '@/components/reorder/use-reorder';
 import { nextNotificationCursor, notificationsInfiniteQuery } from '@tubutree/app-core/queries/account';
 import { reviewReminderQuery } from '@tubutree/app-core/review-reminder';
 import { CART_WAITING_COPY, cartWaitingQuery } from '@tubutree/app-core/cart-waiting';
@@ -28,7 +30,7 @@ import { ReorderSheet } from '@/components/reorder/reorder-sheet';
 import { pickReminderItem, reorderReminderAction } from '@/components/reorder/reorder-reminder';
 import type { ReorderSummary } from '@/components/reorder/reorder-summary';
 import { reorderText } from '@/lib/home-text';
-import { itemReorderTarget, type ReorderTarget } from '@/components/reorder/reorder-types';
+import { itemReorderTarget, orderReorderTarget, targetLines, type ReorderTarget } from '@/components/reorder/reorder-types';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { usePressLock } from '@/lib/use-press-lock';
 import { coreHttp } from '@/lib/core-http';
@@ -229,6 +231,35 @@ export default function NotificationsPage() {
     }
   };
 
+  // Mua lại cả đơn một chạm từ tin "Đã giao": mọi dòng với số lượng cũ (máy chủ kẹp theo tồn), đủ thì sang giỏ; thiếu món hay giá đổi thì đóng tin
+  // và báo kết quả ở đầu trang như nhắc mua lại. Chạm lại khi lần trước chưa xong thì bỏ qua.
+  const orderReorder = useReorder({ navigateToCart: true, source: 'notification' });
+  const [orderReorderBusy, setOrderReorderBusy] = useState(false);
+  const orderReorderRef = useRef(false);
+  const [orderReorderError, setOrderReorderError] = useState<{ id: string; message: string } | null>(null);
+  const reorderWholeOrder = async (n: NotificationDTO, orderCode: string) => {
+    if (orderReorderRef.current) return;
+    orderReorderRef.current = true;
+    setOrderReorderBusy(true);
+    setOrderReorderError(null);
+    setAddedNotice(null);
+    try {
+      const o = await qc.fetchQuery({ queryKey: ['order', orderCode], queryFn: () => fetchOrder(orderCode), staleTime: 30_000 });
+      const target = orderReorderTarget({ code: o.code, items: o.items as OrderItemView[] });
+      const picks = targetLines(target).map((l) => ({ key: l.key, variationId: l.variationId, quantity: l.defaultQuantity }));
+      const summary = await orderReorder.submit(target, picks, () => mountedRef.current && selectedIdRef.current === n.id);
+      if (!mountedRef.current) return;
+      // Khách đã mở tin khác trong lúc chờ: không đóng tin đó, chỉ báo kết quả.
+      if (selectedIdRef.current === n.id) setSelected(null);
+      setAddedNotice(summary);
+    } catch (e) {
+      if (mountedRef.current) setOrderReorderError({ id: n.id, message: actionErrorText(e) });
+    } finally {
+      orderReorderRef.current = false;
+      if (mountedRef.current) setOrderReorderBusy(false);
+    }
+  };
+
   const shell = (body: ReactNode) => (
     <main className={`${PAGE_NARROW} py-6 max-md:px-0 max-md:py-0`}>
       <PageHeader
@@ -409,10 +440,12 @@ export default function NotificationsPage() {
             n={selected}
             busy={reminderBusy}
             deleting={deleteMut.isPending}
-            error={deleteError?.id === selected.id ? deleteError.message : null}
+            error={deleteError?.id === selected.id ? deleteError.message : orderReorderError?.id === selected.id ? orderReorderError.message : null}
             onDelete={() => deleteMut.mutate(selected.id)}
             onNavigate={() => setSelected(null)}
             onReorder={(to) => void openReorderReminder(selected, to)}
+            orderReorderBusy={orderReorderBusy}
+            onReorderOrder={(code) => void reorderWholeOrder(selected, code)}
           />
         )}
       </Sheet>
@@ -421,9 +454,22 @@ export default function NotificationsPage() {
   );
 }
 
-function Detail({ n, busy, deleting, error, onDelete, onNavigate, onReorder }: { n: NotificationDTO; busy: boolean; deleting: boolean; error: string | null; onDelete: () => void; onNavigate: () => void; onReorder: (fallbackTo: string) => void }) {
+function Detail({
+  n, busy, deleting, error, onDelete, onNavigate, onReorder, orderReorderBusy, onReorderOrder,
+}: {
+  n: NotificationDTO;
+  busy: boolean;
+  deleting: boolean;
+  error: string | null;
+  onDelete: () => void;
+  onNavigate: () => void;
+  onReorder: (fallbackTo: string) => void;
+  orderReorderBusy: boolean;
+  onReorderOrder: (orderCode: string) => void;
+}) {
   const m = notificationMeta(n.templateCode);
   const action = notificationAction(n.templateCode, n.payload.data);
+  const reorderCode = notificationReorderOrder(n.templateCode, n.payload.data);
   return (
     <div className="flex flex-col gap-4 tabular-nums">
       <div className="flex items-center gap-3">
@@ -449,6 +495,18 @@ function Detail({ n, busy, deleting, error, onDelete, onNavigate, onReorder }: {
         <Link href={action.to} onClick={onNavigate} className={`${ui.btnPrimary} w-full`}>
           {action.label}
         </Link>
+      )}
+      {reorderCode && (
+        <button
+          type="button"
+          aria-busy={orderReorderBusy || undefined}
+          aria-disabled={orderReorderBusy || undefined}
+          onClick={() => onReorderOrder(reorderCode)}
+          className={`${ui.btnSecondary} w-full`}
+        >
+          {orderReorderBusy && <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" />}
+          {NOTIFICATION_REORDER_LABEL}
+        </button>
       )}
       {error && (
         <p role="alert" className={`text-center ${ui.error}`}>

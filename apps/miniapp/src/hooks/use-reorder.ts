@@ -13,6 +13,8 @@ import { settleWithin } from '../utils/settle-within';
 export interface UseReorderOptions {
   /** Sang giỏ sau khi thêm (kệ Mua lại, thẻ đơn, chi tiết đơn). Không bật (nhắc mua lại ở thông báo) → ở lại, snackbar có nút "Xem giỏ". */
   navigateToCart?: boolean;
+  /** Cách mở giỏ khi `navigateToCart` bật. Chi tiết thông báo truyền hàm thay mục lịch sử của lớp phủ, để lùi từ giỏ về thẳng danh sách tin. */
+  goToCart?: () => void;
 }
 
 export interface UseReorder {
@@ -75,7 +77,8 @@ export function useReorder(source: ReorderSource, opts: UseReorderOptions = {}):
       if (opts.navigateToCart && (v.stillCurrent?.() ?? true)) {
         // Giỏ đã hiện món vừa thêm; chỉ báo khi có món bị bỏ, và ở đầu màn để không che nút Thanh toán.
         if (summary.hasProblems || summary.priceChanged) openSnackbar({ text: summary.message, type: summary.hasProblems ? type : 'warning', position: 'top' });
-        navigate('/cart');
+        if (opts.goToCart) opts.goToCart();
+        else navigate('/cart');
         return;
       }
       openSnackbar({

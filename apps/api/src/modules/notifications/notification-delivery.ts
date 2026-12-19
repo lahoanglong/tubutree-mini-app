@@ -26,6 +26,8 @@ export const NOTIFICATION_DELIVERY: Readonly<Record<string, NotificationDelivery
   ORDER_CONFIRMED: T,
   ORDER_SHIPPING: T,
   ORDER_DELIVERED: T,
+  // Thay chính tin ORDER_DELIVERED (chung khoá chống gửi đôi), không phải tin thêm: vẫn là tin giao dịch, chỉ trong app.
+  ORDER_DELIVERED_REVIEW: T,
   ORDER_CANCELLED: T,
   ORDER_PACKED: T,
   ORDER_RETURNED: T,

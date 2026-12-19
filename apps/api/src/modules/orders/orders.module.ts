@@ -21,6 +21,7 @@ import { OrderCodSwitchService } from './order-cod-switch.service';
 import { OrderCustomerEditService } from './order-customer-edit.service';
 import { PickListController } from './pick-list.controller';
 import { PickListService } from './pick-list.service';
+import { DeliveredReviewInvite } from './delivered-review-invite';
 import { CartModule } from '../cart/cart.module';
 import { FlashSaleModule } from '../flash-sale/flash-sale.module';
 import { PancakeSyncHooksModule } from '../integrations/pancake/pancake-sync-hooks.module';
@@ -46,6 +47,7 @@ import { WastePickupModule } from '../waste-exchange/pickup/waste-pickup.module'
     OrderCodSwitchService,
     OrderCustomerEditService,
     PickListService,
+    DeliveredReviewInvite,
   ],
   // Xuất cho AdminModule/MerchantModule/PancakeModule — nguồn ghi Order.status
   // dùng chung để không lặp lại khối restock/refund + guard chuyển trạng thái.

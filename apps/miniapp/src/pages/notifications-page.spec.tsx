@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, act, cleanup } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -15,6 +15,9 @@ const mocks = vi.hoisted(() => ({
   trackEvent: vi.fn(),
   getSubscriptions: vi.fn(),
   fetchPurchasedItems: vi.fn(),
+  fetchOrder: vi.fn(),
+  repurchaseOrder: vi.fn(),
+  openSnackbar: vi.fn(),
   authStatus: 'authenticated' as string,
   reminder: null as unknown,
   cartWaiting: null as unknown,
@@ -23,6 +26,7 @@ vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   Page: ({ children }: { children: ReactNode }) => <div data-testid="page">{children}</div>,
   useNavigate: () => mocks.navigate,
+  useSnackbar: () => ({ openSnackbar: mocks.openSnackbar, closeSnackbar: vi.fn() }),
   useLocation: () => ({ pathname: '/notifications', search: '', state: null }),
 }));
 // Trang đọc danh sách qua coreHttp của app-core (cùng hợp đồng với web): getNotifications nhận query của lời gọi.
@@ -53,8 +57,13 @@ vi.mock('../utils/features', async (importOriginal) => ({
   },
 }));
 vi.mock('../services/analytics', () => ({ trackEvent: mocks.trackEvent }));
-vi.mock('../services/shop-api', () => ({ fetchPurchasedItems: mocks.fetchPurchasedItems }));
-vi.mock('../services/buy-flow-events', () => ({ trackReorderReminderCta: vi.fn() }));
+vi.mock('../services/shop-api', () => ({
+  fetchPurchasedItems: mocks.fetchPurchasedItems,
+  fetchOrder: mocks.fetchOrder,
+  repurchaseOrder: mocks.repurchaseOrder,
+  addToCart: vi.fn(),
+}));
+vi.mock('../services/buy-flow-events', () => ({ trackReorderReminderCta: vi.fn(), trackReorderClicked: vi.fn(), trackReorderCompleted: vi.fn() }));
 vi.mock('../store/auth', () => ({
   useAuthStore: (sel: (s: { status: string }) => unknown) => sel({ status: mocks.authStatus }),
 }));
@@ -475,6 +484,100 @@ describe('E-32: tin mời đánh giá', () => {
     const dialog = await open();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Viết đánh giá' }));
     expect(mocks.navigate).toHaveBeenCalledWith('/order/TT001', expect.objectContaining({ replace: true }));
+  });
+});
+
+describe('Tin "Đã giao" kèm lời mời đánh giá (ORDER_DELIVERED_REVIEW)', () => {
+  const NOTIF = (templateCode: string, data: Record<string, string>) => ({
+    id: 'n20', templateCode, payload: { body: 'Đơn TT002 đã giao, bạn thấy hàng thế nào?', data }, status: 'READ' as const, sentAt: SENT_AT,
+  });
+  const CART = { items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 200000, itemCount: 3 };
+  const line = (id: string, over: Record<string, unknown> = {}) => ({
+    id, variationId: `v-${id}`, productName: `SP ${id}`, productSlug: `sp-${id}`, variationName: '', unitPrice: 60000, quantity: 1, total: 60000, backorderedQty: 0, flashActive: false, stock: 9, available: true, ...over,
+  });
+  const ORDER = { id: 'o-2', code: 'TT002', status: 'DELIVERED', items: [line('oi1', { quantity: 2, total: 120000 }), line('oi2')] };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.authStatus = 'authenticated';
+    mocks.markNotificationRead.mockResolvedValue({ ok: true });
+    mocks.fetchOrder.mockReset();
+    mocks.repurchaseOrder.mockReset();
+  });
+  const open = async (n: ReturnType<typeof NOTIF>) => {
+    mocks.getNotifications.mockResolvedValue([n]);
+    renderPage();
+    fireEvent.click((await screen.findByText('Đơn TT002 đã giao, bạn thấy hàng thế nào?')).closest('[role="button"]') as HTMLElement);
+    return screen.findByRole('dialog', { name: 'Chi tiết thông báo' });
+  };
+  const reorderButton = (dialog: HTMLElement) => within(dialog).queryByRole('button', { name: 'Mua lại đơn này' });
+
+  it('nhiều món chờ đánh giá: "Viết đánh giá" tới chi tiết đơn kèm ?review=1', async () => {
+    const dialog = await open(NOTIF('ORDER_DELIVERED_REVIEW', { order_code: 'TT002' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Viết đánh giá' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/order/TT002?review=1', { replace: true, state: undefined });
+  });
+
+  it('một món chờ đánh giá (có product_slug + order_id): "Viết đánh giá" mở trang sản phẩm kèm state reviewOrderId', async () => {
+    const dialog = await open(NOTIF('ORDER_DELIVERED_REVIEW', { order_code: 'TT002', order_id: 'o-2', product_slug: 'dau-goi' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Viết đánh giá' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/product/dau-goi', { replace: true, state: { reviewOrderId: 'o-2' } });
+    expect(mocks.fetchOrder).not.toHaveBeenCalled();
+  });
+
+  it('"Mua lại đơn này": tra đơn rồi gửi mọi dòng (orderItemId + số lượng cũ) một lần, xong thay mục lịch sử của chi tiết bằng giỏ', async () => {
+    mocks.fetchOrder.mockResolvedValue(ORDER);
+    mocks.repurchaseOrder.mockResolvedValue({
+      cart: CART,
+      legacy: false,
+      results: [{ orderItemId: 'oi1', status: 'added', addedQuantity: 2 }, { orderItemId: 'oi2', status: 'added', addedQuantity: 1 }],
+    });
+    const dialog = await open(NOTIF('ORDER_DELIVERED_REVIEW', { order_code: 'TT002' }));
+    expect(window.history.state).toMatchObject({ notifDetail: true });
+    fireEvent.click(reorderButton(dialog)!);
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/cart', { replace: true, state: undefined }));
+    expect(mocks.fetchOrder).toHaveBeenCalledTimes(1);
+    expect(mocks.fetchOrder).toHaveBeenCalledWith('TT002');
+    expect(mocks.repurchaseOrder).toHaveBeenCalledTimes(1);
+    expect(mocks.repurchaseOrder).toHaveBeenCalledWith('TT002', {
+      items: [{ orderItemId: 'oi1', quantity: 2 }, { orderItemId: 'oi2', quantity: 1 }],
+      addSource: 'repurchase',
+    });
+    expect(screen.queryByRole('dialog', { name: 'Chi tiết thông báo' })).toBeNull();
+  });
+
+  it('tra đơn lỗi: snackbar lỗi, không gửi mua lại, không sang giỏ, chi tiết còn mở và nút hết bận', async () => {
+    mocks.fetchOrder.mockRejectedValue(new Error('boom'));
+    const dialog = await open(NOTIF('ORDER_DELIVERED_REVIEW', { order_code: 'TT002' }));
+    fireEvent.click(reorderButton(dialog)!);
+    await waitFor(() => expect(mocks.openSnackbar).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' })));
+    expect(mocks.repurchaseOrder).not.toHaveBeenCalled();
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Chi tiết thông báo' })).toBeInTheDocument();
+    await waitFor(() => expect(reorderButton(dialog)).not.toHaveAttribute('aria-busy', 'true'));
+  });
+
+  it('chạm đúp "Mua lại đơn này" trong cùng một nhịp vẽ: chỉ một lần tra đơn', async () => {
+    let release: (v: unknown) => void = () => undefined;
+    mocks.fetchOrder.mockReturnValue(new Promise((r) => (release = r)));
+    mocks.repurchaseOrder.mockResolvedValue({ cart: CART, legacy: false, results: [] });
+    const dialog = await open(NOTIF('ORDER_DELIVERED_REVIEW', { order_code: 'TT002' }));
+    const btn = reorderButton(dialog)!;
+    act(() => {
+      btn.click();
+      btn.click();
+    });
+    await waitFor(() => expect(mocks.fetchOrder).toHaveBeenCalledTimes(1));
+    await act(async () => release(ORDER));
+    expect(mocks.fetchOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it('tin "Đã giao" thường (ORDER_DELIVERED) và tin nhắc đánh giá (REVIEW_REQUEST): không có nút "Mua lại đơn này"', async () => {
+    const dialog = await open(NOTIF('ORDER_DELIVERED', { order_code: 'TT002' }));
+    expect(reorderButton(dialog)).toBeNull();
+    expect(mocks.fetchOrder).not.toHaveBeenCalled();
+    cleanup();
+    const request = await open(NOTIF('REVIEW_REQUEST', { order_code: 'TT002', order_id: 'o-2', product_slug: 'dau-goi' }));
+    expect(reorderButton(request)).toBeNull();
   });
 });
 

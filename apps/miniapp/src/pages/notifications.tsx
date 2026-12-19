@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { loadMoreFailed } from '@tubutree/app-core/client-copy';
-import { Page, useNavigate } from 'zmp-ui';
+import { Page, useNavigate, useSnackbar } from 'zmp-ui';
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { ME_SUMMARY_KEY } from '@tubutree/app-core/api/me-summary';
 import {
@@ -20,7 +20,9 @@ import {
   notificationOrderLink,
   notificationTitle,
   notificationGroup,
+  notificationReorderOrder,
   NOTIFICATION_GROUP_TABS,
+  NOTIFICATION_REORDER_LABEL,
 } from '@tubutree/app-core/notification-route';
 import { nextNotificationCursor, notificationsInfiniteQuery } from '@tubutree/app-core/queries/account';
 import { reviewReminderQuery } from '@tubutree/app-core/review-reminder';
@@ -43,8 +45,9 @@ import { useMeSummary } from '../hooks/use-me-summary';
 import { AuthGate } from '../components/ui/auth-gate';
 import { useAuthPhase } from '../hooks/use-auth-phase';
 import { vi } from '../i18n/vi';
-import { fetchPurchasedItems } from '../services/shop-api';
-import { trackReorderReminderCta } from '../services/buy-flow-events';
+import { fetchOrder, fetchPurchasedItems } from '../services/shop-api';
+import { trackReorderClicked, trackReorderReminderCta } from '../services/buy-flow-events';
+import { useReorder } from '../hooks/use-reorder';
 import { formatDate, formatDateTime } from '../utils/format';
 import { Button as DsButton } from '../components/ui/button';
 import { Box } from '../components/ui/box';
@@ -57,7 +60,7 @@ import { rowKeyboardProps } from '../components/ui/row-keyboard';
 import { SectionTitle } from '../components/ui/section-title';
 import { Heading, Text } from '../components/ui/text';
 import { ReorderSheet } from '../components/reorder/reorder-sheet';
-import { itemReorderTarget, type ReorderTarget } from '../components/reorder/reorder-types';
+import { itemReorderTarget, orderReorderTarget, targetLines, type ReorderTarget } from '../components/reorder/reorder-types';
 import { pickReminderItem, reorderReminderAction } from '../components/reorder/reorder-reminder';
 
 /** Icon theo templateCode; tiêu đề và nút đi tiếp lấy chung với web ở app-core (`notification-route`). */
@@ -324,6 +327,32 @@ export default function NotificationsPage() {
     else navigate(to);
   };
 
+  // Mua lại cả đơn một chạm từ tin "Đã giao": thêm mọi dòng với số lượng cũ (máy chủ kẹp theo tồn, nêu món thiếu) rồi mở giỏ thay chỗ lớp phủ,
+  // như nút "Mua lại đơn này" ở chi tiết đơn. Chạm lại khi lần trước chưa xong thì bỏ qua.
+  const { openSnackbar } = useSnackbar();
+  const orderReorder = useReorder('notification', { navigateToCart: true, goToCart: () => goFromDetail('/cart') });
+  const [orderReorderBusy, setOrderReorderBusy] = useState(false);
+  const orderReorderTap = useRef(false);
+  const reorderWholeOrder = async (orderCode: string, notifId: string) => {
+    if (orderReorderTap.current) return;
+    orderReorderTap.current = true;
+    setOrderReorderBusy(true);
+    haptic('light');
+    trackReorderClicked({ source: 'notification', orderCode });
+    try {
+      const o = await qc.fetchQuery({ queryKey: ['order', orderCode], queryFn: () => fetchOrder(orderCode), staleTime: 30_000 });
+      const target = orderReorderTarget(o);
+      const picks = targetLines(target).map((l) => ({ key: l.key, variationId: l.variationId, quantity: l.defaultQuantity }));
+      // Lỗi khi thêm giỏ đã có snackbar của useReorder. Khách đã đóng tin trong lúc chờ: không nhảy sang giỏ, snackbar có nút "Xem giỏ".
+      await orderReorder.submit(target, picks, () => mountedRef.current && selectedIdRef.current === notifId).catch(() => undefined);
+    } catch (e) {
+      if (mountedRef.current) openSnackbar({ text: getErrorMessage(e), type: 'error' });
+    } finally {
+      orderReorderTap.current = false;
+      if (mountedRef.current) setOrderReorderBusy(false);
+    }
+  };
+
   const handleCloseDetail = () => {
     haptic('light');
     if (window.history.state?.notifDetail) {
@@ -584,6 +613,7 @@ export default function NotificationsPage() {
               const m = notificationMeta(selectedNotif.templateCode);
               const bodyText = selectedNotif.payload.body || '';
               const action = notificationAction(selectedNotif.templateCode, selectedNotif.payload.data, { hasSubscription });
+              const reorderCode = notificationReorderOrder(selectedNotif.templateCode, selectedNotif.payload.data);
               const note = notificationNote(selectedNotif.templateCode);
 
               return (
@@ -636,6 +666,17 @@ export default function NotificationsPage() {
                         style={{ marginTop: 8 }}
                       >
                         {action.label}
+                      </DsButton>
+                    )}
+                    {reorderCode && (
+                      <DsButton
+                        variant="secondary"
+                        fullWidth
+                        size="lg"
+                        loading={orderReorderBusy}
+                        onPress={() => void reorderWholeOrder(reorderCode, selectedNotif.id)}
+                      >
+                        {NOTIFICATION_REORDER_LABEL}
                       </DsButton>
                     )}
                     {deleteError?.id === selectedNotif.id && (

@@ -1,7 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { NOTIFICATION_GROUP_TABS, notificationAction, notificationGroup, notificationNote, notificationOrderLink, notificationTitle, type NotificationAction } from './notification-route';
+import {
+  NOTIFICATION_GROUP_TABS,
+  NOTIFICATION_REORDER_LABEL,
+  notificationAction,
+  notificationGroup,
+  notificationNote,
+  notificationOrderLink,
+  notificationReorderOrder,
+  notificationTitle,
+  type NotificationAction,
+} from './notification-route';
+import { SHOP_COPY } from './shop-copy';
 
 const mini = { platform: 'miniapp' as const };
 const web = { platform: 'web' as const };
@@ -162,6 +173,40 @@ describe('E-5: hoa hồng, hạng, điểm sàn, gian hàng', () => {
 
   it('tin hoa hồng lỡ mang order_code không dẫn sang chi tiết đơn', () => {
     expect(link(notificationAction('COMMISSION_NEW', { order_code: 'TB9' }, mini))).toBe('/affiliate?tab=commission');
+  });
+});
+
+describe('tin "Đã giao" kèm lời mời đánh giá (ORDER_DELIVERED_REVIEW)', () => {
+  const code = 'ORDER_DELIVERED_REVIEW';
+
+  it('tiêu đề như tin "Đã giao"', () => {
+    expect(notificationTitle(code)).toBe('Đã giao thành công');
+  });
+
+  it('một món chờ đánh giá (có product_slug + order_id): nút chính mở thẳng form của lần mua đó', () => {
+    for (const opts of [mini, web]) {
+      expect(notificationAction(code, { order_code: 'TB1', order_id: 'o1', product_slug: 'sua-tam' }, opts)).toEqual({
+        kind: 'review',
+        label: 'Viết đánh giá',
+        productSlug: 'sua-tam',
+        orderId: 'o1',
+      });
+    }
+  });
+
+  it('nhiều món: nút chính về chi tiết đơn với ?review=1 (cuộn tới món đầu còn chờ), không mã đơn thì về danh sách đơn', () => {
+    for (const opts of [mini, web]) {
+      expect(notificationAction(code, { order_code: 'TB 1' }, opts)).toEqual({ kind: 'link', label: 'Viết đánh giá', to: '/order/TB%201?review=1' });
+    }
+    expect(link(notificationAction(code, {}, mini))).toBe('/orders');
+  });
+
+  it('nút phụ "Mua lại đơn này" chỉ ở tin này, mang mã đơn; chữ trùng nút ở chi tiết đơn', () => {
+    expect(notificationReorderOrder(code, { order_code: 'TB1' })).toBe('TB1');
+    expect(notificationReorderOrder(code, {})).toBeNull();
+    expect(notificationReorderOrder(code, undefined)).toBeNull();
+    for (const other of ['ORDER_DELIVERED', 'REVIEW_REQUEST', 'REORDER_REMINDER']) expect(notificationReorderOrder(other, { order_code: 'TB1' })).toBeNull();
+    expect(NOTIFICATION_REORDER_LABEL).toBe(SHOP_COPY['order.action.reorder']);
   });
 });
 

@@ -332,6 +332,7 @@ const RULES: Record<string, (key: string, v: unknown) => void> = {
   'remarketing.cart_abandon_low_stock_threshold': (k, v) => assertIntInRange(k, v, 1, 1000, 'cái'),
   'checkout.gift_wrap_enabled': assertBoolean,
   'reviews.reminder_card_enabled': assertBoolean,
+  'reviews.post_delivery_loop_enabled': assertBoolean,
   'reviews.helpful_enabled': assertBoolean,
   'articles.comments_enabled': assertBoolean,
   'articles.comments_premoderate': assertBoolean,

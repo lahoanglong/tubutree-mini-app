@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   push: vi.fn(),
+  fetchOrder: vi.fn(),
 }));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => mocks.auth }));
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push: mocks.push }) }));
@@ -21,6 +22,7 @@ vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get, post: mocks.post
 // Sheet Mua lại khoá nút Thêm vào giỏ tới khi giỏ tải xong. `getCart` đi qua `apiFetch` (fetch thật, không qua `coreHttp`), nên không mock thì lúc nút mở khoá tuỳ máy nhanh hay chậm.
 vi.mock('@/lib/shop-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/shop-client')>()),
+  fetchOrder: (code: string) => mocks.fetchOrder(code),
   getCart: async () => ({ items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 199000, itemCount: 0 }),
 }));
 
@@ -75,6 +77,7 @@ beforeEach(() => {
   mocks.get.mockReset().mockResolvedValue([ORDER_UNREAD, POINTS_READ]);
   mocks.post.mockReset().mockResolvedValue({ ok: true, count: 1 });
   mocks.push.mockReset();
+  mocks.fetchOrder.mockReset();
 });
 afterEach(() => {
   mounted.forEach((m) => m.unmount());
@@ -413,6 +416,138 @@ describe('/tai-khoan/thong-bao: nhắc mua lại (REORDER_REMINDER)', () => {
     expect(status?.className).toContain('fixed');
     expect(status?.textContent).toContain('Đã thêm 1 món vào giỏ');
     expect(status?.querySelector('a')?.getAttribute('href')).toBe('/gio-hang');
+  });
+});
+
+describe('/tai-khoan/thong-bao: tin "Đã giao" kèm lời mời đánh giá (ORDER_DELIVERED_REVIEW)', () => {
+  const REVIEW_MULTI = {
+    id: 'n10',
+    templateCode: 'ORDER_DELIVERED_REVIEW',
+    payload: { body: 'Đơn TT002 đã giao, bạn thấy hàng thế nào?', data: { order_code: 'TT002' } },
+    status: 'SENT',
+    sentAt: SENT_AT,
+  };
+  const REVIEW_ONE = {
+    ...REVIEW_MULTI,
+    id: 'n11',
+    payload: { body: 'Đơn TT002 đã giao, bạn thấy Dầu gội thế nào?', data: { order_code: 'TT002', order_id: 'o-2', product_slug: 'dau-goi' } },
+  };
+  const DELIVERED = {
+    ...REVIEW_MULTI,
+    id: 'n12',
+    templateCode: 'ORDER_DELIVERED',
+    payload: { body: 'Đơn TT002 đã giao thành công', data: { order_code: 'TT002' } },
+  };
+  const CART = { items: [], couponCode: null, subtotal: 0, discount: 0, freeship: false, freeshipThreshold: 199000, itemCount: 3 };
+  const line = (id: string, over: Record<string, unknown> = {}) => ({
+    id,
+    variationId: `v-${id}`,
+    productName: `SP ${id}`,
+    productSlug: `sp-${id}`,
+    variationName: '',
+    unitPrice: 60000,
+    quantity: 1,
+    total: 60000,
+    backorderedQty: 0,
+    flashActive: false,
+    stock: 9,
+    available: true,
+    ...over,
+  });
+  const ORDER = { id: 'o-2', code: 'TT002', status: 'DELIVERED', items: [line('oi1', { quantity: 2, total: 120000 }), line('oi2')] };
+  const repurchaseCalls = () => mocks.post.mock.calls.filter(([p]) => typeof p === 'string' && p.endsWith('/repurchase'));
+  const open = async (n: Record<string, unknown>) => {
+    mocks.get.mockResolvedValue([n]);
+    const { container } = await mount();
+    const d = await openRow(container, String((n.payload as { body: string }).body));
+    return { container, d, cta: byText(d, 'button', 'Mua lại đơn này') as HTMLElement };
+  };
+
+  it('nhiều món chờ đánh giá: nút chính "Viết đánh giá" là link về chi tiết đơn kèm ?review=1', async () => {
+    const { d } = await open(REVIEW_MULTI);
+    const link = byText(d, 'a', 'Viết đánh giá')!;
+    expect(link.getAttribute('href')).toBe('/tai-khoan/don-hang/TT002?review=1');
+    click(link);
+    await flush(2);
+    expect(dialog()).toBeNull();
+  });
+
+  it('một món chờ đánh giá (có product_slug + order_id): "Viết đánh giá" mở thẳng form đánh giá của món đó', async () => {
+    const { d } = await open(REVIEW_ONE);
+    expect(byText(d, 'a', 'Viết đánh giá')!.getAttribute('href')).toBe('/san-pham/dau-goi?danh-gia=o-2#danh-gia');
+  });
+
+  it('"Mua lại đơn này": tra đơn rồi gửi mọi dòng (orderItemId + số lượng cũ) một lần, xong thì sang giỏ', async () => {
+    mocks.fetchOrder.mockResolvedValue(ORDER);
+    mocks.post.mockImplementation(async (path: string) =>
+      path.endsWith('/repurchase')
+        ? {
+            ...CART,
+            cart: CART,
+            results: [
+              { orderItemId: 'oi1', status: 'added', addedQuantity: 2 },
+              { orderItemId: 'oi2', status: 'added', addedQuantity: 1 },
+            ],
+          }
+        : { ok: true, count: 1 },
+    );
+    const { cta } = await open(REVIEW_MULTI);
+    click(cta);
+    await flush(8);
+    expect(mocks.fetchOrder).toHaveBeenCalledTimes(1);
+    expect(mocks.fetchOrder).toHaveBeenCalledWith('TT002');
+    expect(repurchaseCalls()).toHaveLength(1);
+    expect(repurchaseCalls()[0]).toEqual([
+      '/orders/TT002/repurchase',
+      {
+        items: [
+          { orderItemId: 'oi1', quantity: 2 },
+          { orderItemId: 'oi2', quantity: 1 },
+        ],
+        addSource: 'repurchase',
+      },
+    ]);
+    expect(mocks.push).toHaveBeenCalledWith('/gio-hang');
+  });
+
+  it('tra đơn lỗi: báo lỗi ngay trong chi tiết (role=alert), không gửi mua lại, không sang giỏ', async () => {
+    mocks.fetchOrder.mockRejectedValue(new Error('boom'));
+    const { d, cta } = await open(REVIEW_MULTI);
+    click(cta);
+    await flush(8);
+    expect(repurchaseCalls()).toHaveLength(0);
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect(dialog()).not.toBeNull();
+    expect(d.querySelector('[role="alert"]')?.textContent).toContain('Có chút trục trặc');
+    expect(cta.getAttribute('aria-busy')).toBeNull();
+  });
+
+  it('chạm đúp "Mua lại đơn này" ngay trong một nhịp render → chỉ một lần tra đơn', async () => {
+    mocks.fetchOrder.mockResolvedValue(ORDER);
+    mocks.post.mockResolvedValue({ ...CART, cart: CART, results: [] });
+    const { cta } = await open(REVIEW_MULTI);
+    act(() => {
+      cta.click();
+      cta.click();
+    });
+    await flush(8);
+    expect(mocks.fetchOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it('tin "Đã giao" thường (ORDER_DELIVERED) và tin nhắc đánh giá (REVIEW_REQUEST): không có nút "Mua lại đơn này"', async () => {
+    const plain = await open(DELIVERED);
+    expect(plain.cta).toBeNull();
+    expect(plain.d.textContent).not.toContain('Mua lại đơn này');
+    mounted.pop()!.unmount();
+
+    const request = await open({
+      ...DELIVERED,
+      id: 'n13',
+      templateCode: 'REVIEW_REQUEST',
+      payload: { body: 'Mời bạn đánh giá đơn TT002', data: { order_code: 'TT002' } },
+    });
+    expect(request.cta).toBeNull();
+    expect(mocks.fetchOrder).not.toHaveBeenCalled();
   });
 });
 
