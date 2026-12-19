@@ -1,5 +1,5 @@
 import { productOrigin } from '../brand-origins';
-import { fillTemplate } from '../copy-template';
+import { pdpOriginCopy } from './pdp-origin-copy';
 import { parseRichText, type RichBlock } from '../rich-text';
 
 /**
@@ -13,33 +13,7 @@ import { parseRichText, type RichBlock } from '../rich-text';
  * Không có nơi làm ra, cách dùng hay bảo quản thì `pdpOriginView` trả null; `pdpQuickSpecs` lấy đúng dấu hiệu đó để quyết định có ô Hạn dùng.
  */
 
-/** Chữ riêng của khối (như `GIFT_COMBOS_COPY`): chỉ trang sản phẩm nạp module này, nên chữ không vào gói khởi động. */
-export const PDP_ORIGIN_COPY = {
-  origin: 'Đến từ',
-  originValue: '{brand} · {province}',
-  originFactory: 'Nhà máy {brand} · {province}',
-  usage: 'Cách dùng',
-  storage: 'Bảo quản',
-  map: 'Xem trên bản đồ',
-  mapSpoken: 'Xem {brand} ở {province} trên bản đồ',
-} as const;
-
-export type PdpOriginCopyKey = keyof typeof PDP_ORIGIN_COPY;
-
-/** Số ký tự tối đa khi điền giá trị dài nhất của bảng nhãn ("Khánh Hòa (Nha Trang)", "Le Plateau"). */
-export const PDP_ORIGIN_COPY_MAX: Record<PdpOriginCopyKey, number> = {
-  origin: 12,
-  originValue: 40,
-  originFactory: 48,
-  usage: 12,
-  storage: 12,
-  map: 20,
-  mapSpoken: 56,
-};
-
-export function pdpOriginCopy(key: PdpOriginCopyKey, vars: Record<string, string | number> = {}): string {
-  return fillTemplate(PDP_ORIGIN_COPY[key], vars, key);
-}
+export * from './pdp-origin-copy';
 
 /** Mỗi dòng Cách dùng/Bảo quản tối đa bấy nhiêu câu (mục danh sách), mỗi câu tối đa bấy nhiêu ký tự: khối để đọc lướt, đủ chi tiết nằm ở Mô tả. */
 export const PDP_GUIDE_LINES_MAX = 3;

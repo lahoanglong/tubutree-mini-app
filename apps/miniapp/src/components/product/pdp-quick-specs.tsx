@@ -1,5 +1,6 @@
 import { CalendarClock, Flower2, Leaf, MapPin, Package, ShoppingBasket, Thermometer, Truck, type LucideIcon } from 'lucide-react';
-import { pdpOriginCopy, type PdpOriginView } from '@tubutree/app-core/commerce/pdp-origin';
+import type { PdpOriginView } from '@tubutree/app-core/commerce/pdp-origin';
+import { pdpOriginCopy } from '@tubutree/app-core/commerce/pdp-origin-copy';
 import { pdpSpecsCopy, type PdpPromiseTone, type PdpQuickSpecsView, type PdpSpecKey } from '@tubutree/app-core/commerce/pdp-quick-specs';
 import '../../css/declutter.css';
 
