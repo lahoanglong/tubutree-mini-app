@@ -219,24 +219,10 @@ export function ecoSwapEntries(ecoFacts: readonly EcoSwapFact[], variationIds: r
 }
 
 /**
- * Thẻ của phân loại đang chọn từ `ProductDetail.ecoSwap` (dòng riêng, không có thì dòng cả sản phẩm); API cũ, cờ tắt hay dòng thiếu chữ thì null
- * (không vẽ). Chỉ kiểm hai trường thẻ cần để không vỡ: chữ chính và danh sách thành phần.
+ * Thẻ của phân loại đang chọn từ `ProductDetail.ecoSwap` (dòng riêng, không có thì dòng cả sản phẩm); API cũ hay cờ tắt (không có khoá) thì null.
+ * Dòng do chính API dựng (`ecoSwapEntries`) nên không kiểm lại từng trường: Zalo cân từng byte của gói Mini.
  */
 export function pickEcoSwap(raw: unknown, variationId: string | null | undefined): EcoSwapView | null {
   const rows = (Array.isArray(raw) ? raw : []) as EcoSwapEntry[];
-  const row = rows.find((r) => r?.variationId != null && r.variationId === variationId) ?? rows.find((r) => r?.variationId == null);
-  return row && typeof row.saved === 'string' && Array.isArray(row.ingredients) ? row : null;
-}
-
-/**
- * Dòng Điểm cộng xanh còn lại cho Điểm nổi bật khi thẻ hiện: thẻ đã nói lượng nhựa bớt được nên dòng Giảm nhựa rời đi (một con số không hiện hai lần).
- * Thẻ không hiện thì trả nguyên danh sách.
- */
-export function ecoLinesBesideSwap<T extends { kind: string }>(lines: readonly T[], swap: EcoSwapView | null): T[] {
-  return swap ? lines.filter((l) => l.kind !== 'PLASTIC_AVOIDED') : [...lines];
-}
-
-/** Loại Điểm cộng xanh thẻ đã nói, để dải câu chuyện (`resolveStoryV2`, `shownEcoKinds`) không nhắc lại. */
-export function ecoKindsShownBySwap(swap: EcoSwapView | null): 'PLASTIC_AVOIDED'[] {
-  return swap ? ['PLASTIC_AVOIDED'] : [];
+  return rows.find((r) => r.variationId === variationId) ?? rows.find((r) => r.variationId == null) ?? null;
 }

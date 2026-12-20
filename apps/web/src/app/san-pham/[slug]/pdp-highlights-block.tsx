@@ -1,7 +1,7 @@
 'use client';
 
 import { ecoFactLines } from '@tubutree/app-core/eco/fact-lines';
-import { ecoLinesBesideSwap, pickEcoSwap } from '@tubutree/app-core/commerce/eco-swap';
+import { pickEcoSwap } from '@tubutree/app-core/commerce/eco-swap';
 import { pdpHighlights } from '@tubutree/app-core/commerce/pdp-highlights';
 import { EcoSwapCard } from '@/components/mini/eco-swap-card';
 import { PdpHighlights } from '@/components/mini/pdp-highlights';
@@ -27,7 +27,8 @@ export function PdpHighlightsBlock({
 }) {
   const variationId = usePdpSelection()?.selectedId ?? null;
   const ecoSwap = pickEcoSwap(ecoSwapRows, variationId);
-  const rows = pdpHighlights({ benefit, certifications, eco: ecoLinesBesideSwap(ecoFactLines(ecoFacts, variationId), ecoSwap) });
+  // Có `ecoSwap` thì API đã bỏ sự thật Giảm nhựa khỏi `ecoFacts`: thẻ là chỗ duy nhất nói con số đó.
+  const rows = pdpHighlights({ benefit, certifications, eco: ecoFactLines(ecoFacts, variationId) });
   return (
     <>
       <PdpHighlights rows={rows} productSlug={productSlug} />

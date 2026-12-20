@@ -1156,7 +1156,9 @@ export class CatalogService {
       partnerOwned: isPartnerOwnedProduct(product),
       // Gian hàng tự giao thuộc chương trình Đặt định kỳ (Thực phẩm/Hoa): client ghép với `subscribePrograms` của cấu hình công khai để mời.
       ...(subscribeProgram ? { subscribeProgram } : {}),
-      ...(ecoFacts ? { ecoFacts } : {}),
+      // Có thẻ thì sự thật Giảm nhựa chỉ nói qua thẻ: phân loại nào có sự thật Giảm nhựa cũng có dòng thẻ (riêng hoặc cả sản phẩm), nên Điểm nổi
+      // bật và dải câu chuyện của client không phải tự lọc để một con số không hiện hai lần.
+      ...(ecoFacts ? { ecoFacts: ecoSwap.length > 0 ? ecoFacts.filter((f) => f.kind !== 'PLASTIC_AVOIDED') : ecoFacts } : {}),
       ...(ecoSwap.length > 0 ? { ecoSwap } : {}),
       ...(internalPreviewOnly ? { internalPreviewOnly: true as const } : {}),
     };

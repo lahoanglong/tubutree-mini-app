@@ -6,8 +6,6 @@ export {
   ECO_SWAP_COPY,
   ECO_SWAP_COPY_MAX,
   ECO_SWAP_INGREDIENTS_MAX,
-  ecoKindsShownBySwap,
-  ecoLinesBesideSwap,
   ecoSwapCopy,
   pickEcoSwap,
 } from '@tubutree/shared-types';

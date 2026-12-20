@@ -10,6 +10,8 @@ import { mockPilotProduct, PILOT_PRODUCT, PILOT_SLUG } from './support/pilot-moc
  * bật. ECO_SHOTS=<thư mục> thì chụp ảnh.
  */
 const SHOTS = process.env.ECO_SHOTS;
+/** Bản build bỏ data-testid tĩnh: thẻ nhận bằng khối trang. */
+const CARD = '[data-pdp-block="eco-swap"]';
 const SRC = 'https://www.pannature.org/bao-cao-refill';
 const FACTS = [
   { kind: 'REFILL_PACK', variationId: null, valueGrams: null, baselineText: null, label: null, co2Grams: null, sourceUrl: SRC },
@@ -44,7 +46,9 @@ const ECO_SWAP = [
 
 function mockPdp(api: MockApi, swapOn: boolean): void {
   mockPilotProduct(api);
-  api.get('/products/:slug', { ...PILOT_PRODUCT, shortDesc: 'Sạch dầu mỡ, dịu tay', ecoFacts: FACTS, ingredients: INGREDIENTS, ...(swapOn ? { ecoSwap: ECO_SWAP } : {}) });
+  // Như API: có ecoSwap thì ecoFacts không còn sự thật Giảm nhựa (spec API `eco-swap-detail.spec.ts`).
+  const ecoFacts = swapOn ? FACTS.filter((f) => f.kind !== 'PLASTIC_AVOIDED') : FACTS;
+  api.get('/products/:slug', { ...PILOT_PRODUCT, shortDesc: 'Sạch dầu mỡ, dịu tay', ecoFacts, ingredients: INGREDIENTS, ...(swapOn ? { ecoSwap: ECO_SWAP } : {}) });
   api.get('/config/public', { freeshipThreshold: 200_000, returnWindowDays: 7, subscribeDiscountPct: 0.12 });
   api.allowUnmocked('POST /events', 'GET /products/:slug/compare', 'GET /products/:slug/bundles', 'GET /me/purchased-items');
 }
@@ -67,7 +71,7 @@ for (const vp of [
     test('API gửi ecoSwap: thẻ ngay sau Điểm nổi bật, số chai, nguồn bằng chữ, hai thành phần, không lặp dòng Giảm nhựa, không tràn', async ({ page, api }) => {
       mockPdp(api, true);
       await openPdp(page);
-      const card = page.getByTestId('eco-swap');
+      const card = page.locator(CARD);
       await card.scrollIntoViewIfNeeded();
       await expect(card).toBeVisible();
       await expect(card).toHaveAttribute('aria-label', 'Đổi xanh');
@@ -76,12 +80,13 @@ for (const vp of [
       await expect(card).toContainText('So với 20 chai 500ml cùng loại');
       await expect(card.getByText('Nguồn: pannature.org')).toBeVisible();
       await expect(card.locator('a, button')).toHaveCount(0);
-      await expect(card.getByRole('listitem')).toHaveCount(2);
+      // Dòng thành phần: đoạn chữ có tên in đậm (thẻ không dùng ul/li để gói Mini nhỏ).
+      await expect(card.locator('p > strong')).toHaveCount(2);
       await expect(card).not.toContainText('Nước');
 
       const order = await page.evaluate(() => {
         const hl = document.querySelector('[data-testid="pdp-highlights"]');
-        const sw = document.querySelector('[data-testid="eco-swap"]');
+        const sw = document.querySelector('[data-pdp-block="eco-swap"]');
         return hl && sw ? hl.compareDocumentPosition(sw) & Node.DOCUMENT_POSITION_FOLLOWING : -1;
       });
       expect(order, 'thẻ đứng sau Điểm nổi bật').toBeGreaterThan(0);
@@ -99,7 +104,7 @@ for (const vp of [
       mockPdp(api, false);
       await openPdp(page);
       await expect(page.getByTestId('pdp-highlights')).toBeVisible();
-      await expect(page.getByTestId('eco-swap')).toHaveCount(0);
+      await expect(page.locator(CARD)).toHaveCount(0);
       await expect(page.locator('[data-testid="pdp-highlights"] li[data-kind="eco"]').filter({ hasText: 'nhựa' })).toHaveCount(1);
     });
   });

@@ -72,7 +72,7 @@ for (const vp of [
   test(`Đổi xanh ${vp.name}: thẻ sau Điểm nổi bật, số chai, nguồn là link, hai thành phần, không lặp lượng nhựa, không tràn`, async ({ page, api }) => {
     test.skip(!seed, 'DB e2e không phải DB tạm hoặc chưa có sản phẩm còn hàng để gieo');
     await open(page, api, vp);
-    const card = page.getByTestId('eco-swap');
+    const card = page.locator('[data-pdp-block="eco-swap"]');
     await card.scrollIntoViewIfNeeded();
     await expect(card).toBeVisible();
     await expect(card).toHaveAttribute('aria-label', 'Đổi xanh');
@@ -82,12 +82,13 @@ for (const vp of [
     const src = card.getByRole('link', { name: /pannature\.org/ });
     await expect(src).toHaveAttribute('target', '_blank');
     await expect(src).toHaveAttribute('rel', /noopener/);
-    await expect(card.getByRole('listitem')).toHaveCount(2);
+    // Dòng thành phần: đoạn chữ có tên in đậm (cùng nút với thẻ Mini, không ul/li).
+    await expect(card.locator('p > strong')).toHaveCount(2);
     await expect(card).not.toContainText('Nước');
 
     const order = await page.evaluate(() => {
       const hl = document.querySelector('[data-testid="pdp-highlights"]');
-      const sw = document.querySelector('[data-testid="eco-swap"]');
+      const sw = document.querySelector('[data-pdp-block="eco-swap"]');
       return hl && sw ? hl.compareDocumentPosition(sw) & Node.DOCUMENT_POSITION_FOLLOWING : -1;
     });
     expect(order, 'thẻ đứng sau Điểm nổi bật').toBeGreaterThan(0);

@@ -186,16 +186,12 @@
   gap: var(--space-stack-sm);
 }
 
-/* ── Đổi xanh (EcoSwapCard): dải, chữ, chip và danh sách mượn lớp Điểm nổi bật ngay trên; thẻ chỉ thêm khung viền mảnh. ── */
+/* ── Đổi xanh (EcoSwapCard): cột dọc, chữ, chip mượn lớp Điểm nổi bật ngay trên; thẻ chỉ thêm khung viền mảnh (đứng sau `.tubu-highlights-list` để ghi đè padding 0). ── */
 .tubu-eco-swap {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-stack-xs);
   padding: var(--space-stack-sm) var(--space-inline-md);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-card);
 }
-.tubu-eco-swap strong { font-weight: var(--type-label-weight); }
 .tubu-pdp-details {
   box-sizing: border-box;
   margin: var(--space-stack-sm) var(--space-inset-page) 0;

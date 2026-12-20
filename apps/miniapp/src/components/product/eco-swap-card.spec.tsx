@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ecoSwapEntries } from '@tubutree/shared-types';
 import { pickEcoSwap } from '@tubutree/app-core/commerce/eco-swap';
@@ -17,34 +17,35 @@ const INGREDIENTS = [
 /** Như trang thật: API gửi `ProductDetail.ecoSwap` (qua JSON), Mini chỉ chọn dòng của phân loại đang chọn. */
 const view = (variationId: string | null, ingredients: typeof INGREDIENTS | null = INGREDIENTS) =>
   pickEcoSwap(JSON.parse(JSON.stringify(ecoSwapEntries(FACTS, ['v10l', 'v500'], ingredients))), variationId);
+const mount = (v: ReturnType<typeof view>) => render(<EcoSwapCard view={v!} />).container.querySelector<HTMLElement>('[data-pdp-block="eco-swap"]')!;
+/** Dòng thành phần: đoạn chữ có tên in đậm ngay đầu. */
+const ingredientLines = (card: HTMLElement) => Array.from(card.querySelectorAll('p')).filter((p) => p.firstElementChild?.tagName === 'STRONG').map((p) => p.textContent);
 
 describe('EcoSwapCard (Mini)', () => {
   it('một thẻ: lượng nhựa bớt được, số chai tương đương, mốc so sánh kèm nguồn là chữ tên miền (không link, không nút)', () => {
-    const { container } = render(<EcoSwapCard view={view('v10l')!} />);
-    const card = screen.getByTestId('eco-swap');
+    const card = mount(view('v10l'));
     expect(card.getAttribute('aria-label')).toBe('Đổi xanh');
     expect(card.textContent).toContain('Bớt ~1,2 kg nhựa mỗi món');
     expect(card.textContent).toContain('Thay ~20 chai 500ml');
     expect(card.textContent).toContain('So với 20 chai 500ml cùng loại · Ước tính · Nguồn: pannature.org');
-    expect(container.querySelectorAll('a, button')).toHaveLength(0);
+    expect(card.querySelectorAll('a, button')).toHaveLength(0);
   });
 
   it('tối đa hai thành phần, ghi chú nói tới da tay đứng trước, phần còn lại gom thành "+n"', () => {
-    render(<EcoSwapCard view={view('v10l')!} />);
-    const items = Array.from(screen.getByTestId('eco-swap').querySelectorAll('li')).map((li) => li.textContent);
-    expect(items).toEqual(['Glycerin thực vật · Giữ ẩm cho da tay', 'Chiết xuất bồ hòn · Tạo bọt mịn']);
-    expect(screen.getByTestId('eco-swap').textContent).toContain('Thành phần chính +1');
+    const card = mount(view('v10l'));
+    expect(ingredientLines(card)).toEqual(['Glycerin thực vật · Giữ ẩm cho da tay', 'Chiết xuất bồ hòn · Tạo bọt mịn']);
+    expect(card.textContent).toContain('Thành phần chính +1');
   });
 
-  it('món chưa nhập thành phần: thẻ chỉ còn phần nhựa, không có danh sách rỗng', () => {
-    const { container } = render(<EcoSwapCard view={view('v10l', null)!} />);
-    expect(container.querySelector('ul')).toBeNull();
-    expect(container.textContent).not.toContain('Thành phần chính');
+  it('món chưa nhập thành phần: thẻ chỉ còn phần nhựa, không có nhãn thành phần', () => {
+    const card = mount(view('v10l', null));
+    expect(ingredientLines(card)).toEqual([]);
+    expect(card.textContent).not.toContain('Thành phần chính');
   });
 
   it('mượn lớp Điểm nổi bật, chỉ thêm khung viền .tubu-eco-swap (Zalo cân tổng dung lượng thô của gói Mini)', () => {
-    const { container } = render(<EcoSwapCard view={view('v10l')!} />);
-    const classes = new Set(Array.from(container.querySelectorAll('[class]')).flatMap((el) => (el.getAttribute('class') ?? '').split(/\s+/)));
+    const card = mount(view('v10l'));
+    const classes = new Set(Array.from(card.querySelectorAll('[class]')).flatMap((el) => (el.getAttribute('class') ?? '').split(/\s+/)));
     expect([...classes].filter((c) => !c.startsWith('tubu-highlights') && !c.startsWith('lucide')).sort()).toEqual(['tubu-eco-swap']);
   });
 
