@@ -161,6 +161,10 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // Chỉ dữ liệu: hạ một dòng system_configs `reviews.photo_reward_points` từ 100 xuống 50 (khi còn đúng 100) và ghi một dòng system_config_history;
   // không đổi cấu trúc, image cũ vẫn đọc khoá này từ DB.
   '20261220100000_photo_reward_points_50',
+  // Chỉ thêm index seasonal_event_spins(eventId, prizeType) cho phép cộng điểm vòng quay; không đổi cột, image cũ không biết tới. lock_timeout 5s.
+  '20261220110000_seasonal_event_spins_event_prize_type_idx',
+  // Hai cột NULL mới trên seasonal_event_prizes (tierWeights JSONB, productId TEXT), không mặc định, không chỉ mục; image cũ không đọc, không ghi. lock_timeout 5s.
+  '20261220140000_seasonal_event_prizes_tier_weights_product',
 ];
 
 /**

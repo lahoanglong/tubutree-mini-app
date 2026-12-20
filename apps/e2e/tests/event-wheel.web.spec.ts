@@ -5,7 +5,7 @@ import { mockWorld } from './support/checkout-states';
 import { FLOW_PLAIN } from './support/checkout-flow-states';
 import { CHECKOUT_QUOTE } from './support/checkout-mocks';
 import { footerCart } from './support/cart-footer-mocks';
-import { EVENT_GIFT, mixedShipments, mockEventGift, mockWheel } from './support/event-wheel-mocks';
+import { EVENT_GIFT, mixedShipments, mockEventGift, mockWheel, wheelState } from './support/event-wheel-mocks';
 import { placeWithShortCodes } from './support/pre-submit';
 
 /** Vòng quay quà trên web: trang quay, dòng quà 0đ ở giỏ và thanh toán. API mock toàn bộ. */
@@ -36,6 +36,20 @@ test.describe('Vòng quay quà (web)', () => {
     await expect(dialog).toContainText('Điểm Xanh đã cộng vào tài khoản của bạn.', { timeout: 15_000 });
     await expect(dialog.getByRole('button', { name: 'Quay tiếp' })).toBeVisible();
   });
+
+  for (const width of [360, 375]) {
+    test(`/quay-qua khách chưa đăng nhập ở ${width}px: thấy vòng quay, giải và lời mời đăng nhập, không tràn ngang`, async ({ page, api }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 });
+      mockWheel(api);
+      api.get('/event-wheel/events/christmas-2026', { ...wheelState(0, 0), me: null });
+      await page.goto('/quay-qua?src=zalo&utm_source=zalo&utm_medium=oa');
+      await expect(page.getByText('Vòng quay Giáng Sinh 2026')).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText(/Đăng nhập để nhận (\d+ )?lượt quay miễn phí/)).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Giải thưởng' })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.screenshot({ path: testInfo.outputPath(`quay-qua-khach-${width}.png`), fullPage: true });
+    });
+  }
 
   test('giỏ: dòng quà 0đ, câu mua thêm để miễn phí giao, gợi ý, nút bỏ quà', async ({ page, api }) => {
     await seedSession(page);

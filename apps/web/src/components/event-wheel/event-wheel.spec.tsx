@@ -4,7 +4,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { click, flush, render as mount, type Rendered } from '@/test-utils/dom';
 
-const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), push: vi.fn(), add: vi.fn(), phase: 'authenticated' as string }));
+const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), push: vi.fn(), add: vi.fn(), zaloLink: vi.fn(async () => {}), phase: 'authenticated' as string, cfg: { isLoaded: true, phoneLinkEnabled: false } as Record<string, unknown> }));
+vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => m.cfg }));
+vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ startZaloLink: m.zaloLink }) }));
+vi.mock('@/components/account/phone-link-card', () => ({
+  PhoneLinkCard: ({ onLinked }: { onLinked?: (p: string) => void }) => (
+    <button type="button" onClick={() => onLinked?.('0901234567')}>ô gắn số điện thoại</button>
+  ),
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: m.push }) }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: m.get, post: m.post } }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => m.phase }));
@@ -14,7 +21,7 @@ vi.mock('@/components/ui/page-header', () => ({ PageHeader: ({ title }: { title:
 vi.mock('@/components/login-required', () => ({
   AuthLoading: () => null,
   SessionUnavailable: () => null,
-  LoginRequired: ({ returnTo }: { returnTo: string }) => <p>đăng nhập rồi về {returnTo}</p>,
+  LoginRequired: ({ message, returnTo }: { message: string; returnTo: string }) => <p>{message} đăng nhập rồi về {returnTo}</p>,
 }));
 
 import EventGiftCard from './gift-card';
@@ -30,7 +37,7 @@ const button = (root: ParentNode, text: string) => [...root.querySelectorAll('bu
 
 const mission = () => ({ code: 'FOLLOW_SHOPEE_PINEBOO', title: 'Follow Shopee Pineboo', url: 'https://shopee.vn/pineboo', sub: '+1 lượt', kind: 'open', label: 'Mở & Follow', waitMs: null });
 const state = (me: object = {}) => ({
-  event: { slug: 'christmas-2026', title: 'Vòng quay Giáng Sinh 2026', themeKey: 'christmas', color: null, hero: '#8c1c13', accent: '#1f4d35', bannerImage: null, endsAt: '2027-01-01T00:00:00Z', rules: [], open: true },
+  event: { slug: 'christmas-2026', title: 'Vòng quay Giáng Sinh 2026', themeKey: 'christmas', color: null, hero: '#8c1c13', accent: '#1f4d35', bannerImage: null, endsAt: '2099-01-01T00:00:00Z', rules: ['Thể lệ một'], open: true, welcomeTickets: 3, giftClaimExpireDays: 7 },
   prizes: [
     { id: 'p1', label: '50 Điểm Xanh', type: 'POINTS', d: 'M0 0Z', angle: 90, text: '50 Điểm Xanh', fill: '#8c1c13' },
     { id: 'p2', label: 'Ly tre', type: 'PHYSICAL_GIFT', d: 'M0 0Z', angle: 270, text: 'Ly tre', fill: '#1f4d35' },
@@ -61,11 +68,123 @@ async function openWheel(welcome = 0) {
 }
 
 describe('Trang quay quà (web)', () => {
-  it('khách chưa đăng nhập: mời đăng nhập và quay lại đúng trang, không gọi máy chủ', () => {
+  it('khách chưa đăng nhập: thấy vòng quay, danh sách giải, thể lệ, rồi mới mời đăng nhập và quay lại đúng trang; không gọi lệnh ghi', async () => {
     m.phase = 'guest';
+    m.get.mockResolvedValue({ ...state(), me: null });
     const root = render(<EventWheelView slug="christmas-2026" />);
-    expect(root.textContent).toContain('đăng nhập rồi về /su-kien/christmas-2026');
+    await flush();
+    await flush();
+    expect(m.get).toHaveBeenCalledWith('/event-wheel/events/christmas-2026');
+    expect(root.querySelector('[data-testid=wheel]')).not.toBeNull();
+    expect(root.textContent).toContain('Vòng quay Giáng Sinh 2026');
+    expect(root.textContent).toContain('Ly tre');
+    expect(root.textContent).toContain('Thể lệ một');
+    expect(root.textContent).toContain('Đăng nhập để nhận 3 lượt quay miễn phí. đăng nhập rồi về /su-kien/christmas-2026');
     expect(m.post).not.toHaveBeenCalled();
+  });
+
+  it('khách chưa đăng nhập, không chỉ đích danh sự kiện: tìm sự kiện đang mở rồi xem', async () => {
+    m.phase = 'guest';
+    m.get.mockImplementation(async (url: string) => (url === '/event-wheel/active' ? { slug: 'christmas-2026' } : { ...state(), me: null }));
+    const root = render(<EventWheelView />);
+    await flush();
+    await flush();
+    await flush();
+    expect(root.textContent).toContain('đăng nhập rồi về /quay-qua');
+    expect(root.querySelector('[data-testid=wheel]')).not.toBeNull();
+  });
+
+  it('trúng quà hiện vật đã tự vào giỏ: nút Xem giỏ hàng, không gọi lại lệnh đưa vào giỏ', async () => {
+    const root = await openWheel();
+    vi.useFakeTimers();
+    m.post.mockResolvedValue({ result: { id: 's1', prizeId: 'p2', label: 'Ly tre', type: 'PHYSICAL_GIFT', line: 'Chúc mừng bạn nhận được Ly tre! Quà đã nằm trong giỏ, giữ đến 29/12.' }, state: state({ tickets: 2, spins: 1, gifts: [{ id: 'c1', label: 'Ly tre', status: 'IN_CART', expiresAt: '2027-01-01T00:00:00Z', live: true, sub: 'Còn 7 ngày để nhận' }] }) });
+    await act(async () => click(button(root, 'Quay (còn 3 lượt)')));
+    await act(async () => void vi.advanceTimersByTime(4300));
+    m.post.mockClear();
+    const dialog = root.querySelector('[role=dialog]')!;
+    expect(dialog.textContent).toContain('Quà đã nằm trong giỏ');
+    await act(async () => click(button(dialog, 'Xem giỏ hàng')));
+    expect(m.post).not.toHaveBeenCalled();
+    expect(m.push).toHaveBeenCalledWith('/gio-hang');
+  });
+
+  it('vào từ link mời: lượt quay gửi kèm src/utm/ref (giữ qua bước đăng nhập)', async () => {
+    window.history.replaceState(null, '', '/quay-qua?src=zalo-ban-be&utm_campaign=xmas-wheel-2026&ref=ABC12');
+    const root = await openWheel();
+    window.history.replaceState(null, '', '/quay-qua');
+    m.post.mockReturnValue(new Promise(() => undefined));
+    await act(async () => click(button(root, 'Quay (còn 3 lượt)')));
+    expect(m.post.mock.calls.at(-1)![1]).toMatchObject({ source: 'zalo-ban-be', campaign: 'xmas-wheel-2026', ref: 'ABC12', platform: 'web' });
+    sessionStorage.clear();
+  });
+
+  it('tài khoản chưa có SĐT: chữ cần thêm số; cờ gắn số bật thì hiện ô gắn số ngay tại trang', async () => {
+    m.cfg = { isLoaded: true, phoneLinkEnabled: true };
+    m.post.mockResolvedValue({ ...state({ tickets: 0, needsPhone: true, groups: [] }), welcomeText: '' });
+    const root = render(<EventWheelView />);
+    await flush();
+    await flush();
+    expect(root.textContent).toContain('Để nhận 3 lượt quay, bạn cần thêm số điện thoại vào tài khoản.');
+    expect(root.textContent).toContain('ô gắn số điện thoại');
+    m.post.mockResolvedValue({ ...state(), welcomeText: 'Chào mừng! Bạn nhận ngay 3 lượt quay Giáng Sinh miễn phí' });
+    await act(async () => click(button(root, 'ô gắn số điện thoại')));
+    await flush();
+    expect(m.post.mock.calls.at(-1)![0]).toBe('/event-wheel/events/christmas-2026/enter');
+    expect(button(root, 'Quay (còn 3 lượt)')).toBeDefined();
+    m.cfg = { isLoaded: true, phoneLinkEnabled: false };
+  });
+
+  it('sự kiện chỉ cho Zalo, tài khoản đăng nhập email: không có nút quay; cờ Zalo web bật thì có nút gắn Zalo quay lại đúng trang', async () => {
+    m.post.mockResolvedValue({ ...state({ tickets: 3, needsZalo: true }), welcomeText: '' });
+    m.cfg = { isLoaded: true, zaloLinkPublic: false };
+    let root = render(<EventWheelView />);
+    await flush();
+    await flush();
+    expect(root.textContent).toContain('Vòng quay này dành cho tài khoản Zalo.');
+    expect(root.textContent).not.toContain('Quay (còn 3 lượt)');
+    expect(root.textContent).not.toContain('Đăng nhập bằng Zalo');
+    m.cfg = { isLoaded: true, zaloLinkPublic: true };
+    root = render(<EventWheelView />);
+    await flush();
+    await flush();
+    await act(async () => click(button(root, 'Đăng nhập bằng Zalo')));
+    expect(m.zaloLink).toHaveBeenCalledWith(expect.stringContaining('/quay-qua'));
+    m.cfg = { isLoaded: true, phoneLinkEnabled: false };
+  });
+
+  it('tài khoản chưa có SĐT mà cờ gắn số tắt: chỉ chữ, không có ô gắn số', async () => {
+    m.post.mockResolvedValue({ ...state({ tickets: 0, needsPhone: true, groups: [] }), welcomeText: '' });
+    const root = render(<EventWheelView />);
+    await flush();
+    await flush();
+    expect(root.textContent).toContain('bạn cần thêm số điện thoại');
+    expect(root.textContent).not.toContain('ô gắn số điện thoại');
+  });
+
+  it('hết lượt và không còn nhiệm vụ: nút Đã hết lượt quay và lời cảm ơn', async () => {
+    m.post.mockResolvedValue({ ...state({ tickets: 0, spins: 3, groups: [] }), welcomeText: '' });
+    const root = render(<EventWheelView />);
+    await flush();
+    await flush();
+    expect(button(root, 'Đã hết lượt quay').disabled).toBe(true);
+    expect(root.textContent).toContain('Bạn đã dùng hết 3 lượt quay. Cảm ơn bạn đã tham gia!');
+  });
+
+  it('đủ lượt mở rương: câu mời mở rương', async () => {
+    m.post.mockResolvedValue({ ...state({ tickets: 0, spins: 3, groups: [] }), welcomeText: '' });
+    const root = render(<EventWheelView />);
+    await flush();
+    await flush();
+    expect(root.textContent).toContain('Bạn đã quay đủ 3 lượt! Mở Rương Bạc để nhận thêm một món quà nhỏ.');
+  });
+
+  it('sự kiện đã kết thúc: báo kết thúc, quà vẫn giữ', async () => {
+    const s = state({ tickets: 0, groups: [] });
+    m.post.mockResolvedValue({ ...s, event: { ...s.event, open: false, endsAt: '2025-12-31T17:00:00.000Z' }, welcomeText: '' });
+    const root = render(<EventWheelView />);
+    await flush();
+    await flush();
+    expect(root.textContent).toContain('đã kết thúc ngày 31/12. Quà đã trúng vẫn giữ đủ 7 ngày');
   });
 
   it('lần đầu vào: báo 3 lượt chào mừng', async () => {
@@ -94,7 +213,7 @@ describe('Trang quay quà (web)', () => {
     m.post.mockResolvedValue({ ok: true });
     const dialog = root.querySelector('[role=dialog]')!;
     await act(async () => click(button(dialog, 'Nhận quà ngay')));
-    expect(m.post).toHaveBeenLastCalledWith('/event-wheel/gifts/c1/cart', { on: true });
+    expect(m.post).toHaveBeenLastCalledWith('/event-wheel/gifts/c1/cart', expect.objectContaining({ on: true, platform: 'web' }));
     expect(m.push).toHaveBeenCalledWith('/gio-hang');
   });
 

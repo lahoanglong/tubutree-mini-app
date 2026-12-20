@@ -10,6 +10,7 @@ import { EventWheelService } from './event-wheel.service';
   imports: [LoyaltyModule],
   controllers: [EventWheelController, EventWheelAdminController],
   providers: [EventWheelService, EventWheelAdminService, EventWheelGiftService],
-  exports: [EventWheelGiftService],
+  // EventWheelService.grantTickets là điểm nối cộng lượt cho nhánh nhiệm vụ (quiz, game, theo dõi kênh).
+  exports: [EventWheelGiftService, EventWheelService],
 })
 export class EventWheelModule {}
