@@ -19,6 +19,7 @@ import { AuthLoading, SessionUnavailable } from '@/components/login-required';
 import { StickyActionBar } from '@/components/sticky-action-bar';
 import { ErrorState } from '@/components/ui/error-state';
 import { wasteStepCopy, warehouseOnlyPointsNote } from '@tubutree/app-core/waste-copy';
+import { geoOptionKey } from '@tubutree/app-core/geo-option';
 import { PageHeader } from '@/components/ui/page-header';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -104,14 +105,18 @@ export function RecyclePoints() {
   const [geoHint, setGeoHint] = useState<string | null>(null);
   const locateBusy = useRef(false);
 
+  // Tab theo cặp mã + tên: nhiều tỉnh cũ chung một mã (xem geo-option.ts).
   const provinces = useMemo(() => {
-    const out: { code: string; name: string }[] = [];
-    for (const p of points ?? []) if (!out.some((x) => x.code === p.provinceCode)) out.push({ code: p.provinceCode, name: p.provinceName });
+    const out: { key: string; name: string }[] = [];
+    for (const p of points ?? []) {
+      const key = geoOptionKey({ code: p.provinceCode, name: p.provinceName });
+      if (!out.some((x) => x.key === key)) out.push({ key, name: p.provinceName });
+    }
     return out;
   }, [points]);
   const hasNear = !!nearby?.length;
-  const wantedTab = tabSel ?? provinces[0]?.code ?? '';
-  const tab = wantedTab === NEAR_TAB && !hasNear ? (provinces[0]?.code ?? '') : wantedTab;
+  const wantedTab = tabSel ?? provinces[0]?.key ?? '';
+  const tab = wantedTab === NEAR_TAB && !hasNear ? (provinces[0]?.key ?? '') : wantedTab;
 
   const findNearby = () => {
     if (locateBusy.current || !points) return;
@@ -182,9 +187,9 @@ export function RecyclePoints() {
 
   const tabItems = [
     ...(hasNear ? [{ key: NEAR_TAB, label: 'Gần tôi' }] : []),
-    ...provinces.map((x) => ({ key: x.code, label: x.name })),
+    ...provinces.map((x) => ({ key: x.key, label: x.name })),
   ];
-  const source = tab === NEAR_TAB ? (nearby ?? []) : points.filter((p) => p.provinceCode === tab);
+  const source = tab === NEAR_TAB ? (nearby ?? []) : points.filter((p) => geoOptionKey({ code: p.provinceCode, name: p.provinceName }) === tab);
   const list = filterPointsByText(source, q);
   const warehouseOnlyNames = me.items.filter((i) => nav.selectedItemIds.includes(i.id) && i.warehouseOnly).map((i) => i.name);
   const pickedPoint = list.find((p) => p.id === picked) ?? null;

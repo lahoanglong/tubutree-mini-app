@@ -111,6 +111,18 @@ describe('/recycle/points (§4.4)', () => {
     expect(screen.getAllByRole('radio')).toHaveLength(1);
     expect(screen.getByRole('radio', { name: /Đại lý Hồ Gươm/ })).toBeInTheDocument();
   });
+  it('tỉnh cũ chung mã: mỗi tỉnh một tab theo tên, tab chỉ chứa điểm của tỉnh đó', async () => {
+    mocks.getWastePoints.mockResolvedValue([
+      makeWastePoint({ id: 'pt-bd', name: 'Đại lý Thủ Dầu Một', provinceCode: '84_VN129', provinceName: 'Bình Dương' }),
+      makeWastePoint({ id: 'pt-q1', name: 'Đại lý Quận Một', provinceCode: '84_VN129', provinceName: 'Hồ Chí Minh' }),
+    ]);
+    renderPage();
+    const tabs = await screen.findAllByRole('tab');
+    expect(tabs.map((t) => t.textContent)).toEqual(['Bình Dương', 'Hồ Chí Minh']);
+    expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual([expect.stringContaining('Đại lý Thủ Dầu Một')]);
+    fireEvent.click(screen.getByRole('tab', { name: 'Hồ Chí Minh' }));
+    expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual([expect.stringContaining('Đại lý Quận Một')]);
+  });
   it('tìm theo tên, phường/xã hoặc tên đường, không phân biệt dấu', async () => {
     renderPage();
     await screen.findAllByRole('radio');

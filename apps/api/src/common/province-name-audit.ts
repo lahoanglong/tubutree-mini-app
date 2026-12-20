@@ -25,8 +25,13 @@ export type ProvinceNameAudit = {
   groups: ProvinceNameGroup[];
   /** Số dòng mang tên đầu nhóm trong mọi nhóm chung mã (có thể sai, cần tra thêm). */
   atRisk: number;
-  /** Số dòng gần chắc sai ở nhóm Hồ Chí Minh; null khi không có danh sách phường loại để chia. */
+  /** Số dòng gần chắc sai ở nhóm Hồ Chí Minh; null khi không nhóm nào được chia (không có danh sách phường loại cùng mã tỉnh). */
   likelyWrongHcm: number | null;
+  /**
+   * Số mã phường trong danh sách loại thuộc mã tỉnh của nhóm Hồ Chí Minh. Danh sách thiếu (vài mã) thì mọi phường còn lại bị tính là
+   * phường TP.HCM cũ và số gần chắc sai bị phóng to: người đọc so số này với số phường thật của Bình Dương + Bà Rịa-Vũng Tàu cũ.
+   */
+  excludedWardsInGroup: number;
   /** Số dòng có mã tỉnh không có trong danh mục (kể cả mã rỗng). */
   unknownCode: number;
 };
@@ -44,8 +49,10 @@ export function auditProvinceNames(
   const excluded = opts.excludedWards;
   let unknownCode = 0;
   let atRisk = 0;
-  let likelyWrongHcm: number | null = excluded ? 0 : null;
+  let likelyWrongHcm: number | null = null;
   const groups = new Map<string, ProvinceNameGroup>();
+  const hcmCodes = [...namesByCode].filter(([, names]) => names.length > 1 && names.some((n) => isHcmProvince(n))).map(([code]) => code);
+  const excludedWardsInGroup = excluded ? [...excluded].filter((w) => hcmCodes.some((c) => w.startsWith(c))).length : 0;
 
   for (const r of rows) {
     const listed = namesByCode.get(r.code);
@@ -60,6 +67,7 @@ export function auditProvinceNames(
       // Danh sách phường loại phải thuộc chính mã tỉnh này; khác mã thì mọi phường đều "ngoài danh sách" và số chắc-sai thành giả.
       const hcmGroup = listed.some((n) => isHcmProvince(n)) && !isHcmProvince(firstName) && !!excluded && [...excluded].some((w) => w.startsWith(r.code));
       g = { code: r.code, firstName, total: 0, names: [], hcmSplit: hcmGroup && excluded ? { oldHcmWard: 0, otherWard: 0, noWard: 0 } : null };
+      if (g.hcmSplit) likelyWrongHcm ??= 0;
       groups.set(r.code, g);
     }
     g.total += r.count;
@@ -88,5 +96,5 @@ export function auditProvinceNames(
     const rank = (n: string) => (listed.includes(n) ? listed.indexOf(n) : listed.length);
     g.names.sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name, 'vi'));
   }
-  return { groups: ordered, atRisk, likelyWrongHcm, unknownCode };
+  return { groups: ordered, atRisk, likelyWrongHcm, excludedWardsInGroup, unknownCode };
 }

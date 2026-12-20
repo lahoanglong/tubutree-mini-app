@@ -408,6 +408,12 @@ describe('applyAddressPaste', () => {
     expect(t.state.geo).toEqual({ province: 'Bà Rịa-Vũng Tàu', provinceCode: '84_VN129', ward: '', wardCode: '' });
   });
 
+  it('tỉnh mã riêng, tên lưu kiểu cũ ("TP. Hồ Chí Minh") và khách đã tự chọn tỉnh: dán vẫn khớp phường như trước', async () => {
+    const t = host(blank, { province: 'TP. Hồ Chí Minh', provinceCode: HCM.code, ward: '', wardCode: '' }, ['geo']);
+    await applyAddressPaste('Lê Hoa 0987654321, 12 Lê Lợi, P. Bến Thành, HCM', 'street', t.h);
+    expect(t.state.geo).toEqual({ province: 'TP. Hồ Chí Minh', provinceCode: HCM.code, ward: 'Phường Bến Thành', wardCode: 'w-bt' });
+  });
+
   it('khách đã chọn đúng tỉnh mà chưa chọn phường: khớp phường', async () => {
     const t = host(blank, { province: HCM.name, provinceCode: HCM.code, ward: '', wardCode: '' }, ['geo']);
     await applyAddressPaste('Lê Hoa 0987654321, 12 Lê Lợi, P. Bến Thành, HCM', 'street', t.h);

@@ -571,6 +571,15 @@ describe('bước 2: chọn cách giao (§4.3)', () => {
       expect(method(c, 'MAIL_IN').textContent).toContain('Phí ship ước tính từ Hồ Chí Minh:');
       expect(loadDraft()).toMatchObject({ provinceCode: '84_VN129', provinceName: 'Hồ Chí Minh' });
     });
+    it('nháp cũ chỉ có mã tỉnh chung (chưa có tên): dòng phí không ghi tên tỉnh đoán, ô chọn để khách chọn lại', async () => {
+      state.provinces = MERGED;
+      state.preview = (b) => preview((b as WastePreviewRequest).method === 'MAIL_IN' ? { feeEstimate: { ...FEE, provinceCode: '84_VN129', provinceName: 'Bà Rịa-Vũng Tàu' } } : {});
+      atStep2({ ...DRAFT, method: 'MAIL_IN', provinceCode: '84_VN129' });
+      const c = await mount();
+      expect(method(c, 'MAIL_IN').textContent).toContain('Phí ship ước tính: ');
+      expect(method(c, 'MAIL_IN').textContent).not.toContain('Bà Rịa-Vũng Tàu');
+      expect(c.querySelector<HTMLSelectElement>('select[aria-label="Chọn tỉnh để ước tính phí ship"]')!.value).toBe('');
+    });
     it('chưa chọn tỉnh, máy chủ lấy tỉnh từ địa chỉ mặc định Hồ Chí Minh: dòng phí ghi "từ Hồ Chí Minh", không phải dòng đầu cùng mã', async () => {
       state.provinces = MERGED;
       state.preview = (b) => preview((b as WastePreviewRequest).method === 'MAIL_IN' ? { feeEstimate: { ...FEE, provinceCode: '84_VN129', provinceName: 'Hồ Chí Minh' } } : {});

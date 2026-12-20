@@ -77,17 +77,21 @@ async function main() {
       ordersMiniapp: auditProvinceNames(byPlatform('miniapp'), opts),
       ordersWeb: auditProvinceNames(byPlatform('web'), opts),
       ordersNoPlatform: auditProvinceNames(byPlatform(null), opts),
+      ordersOtherPlatform: auditProvinceNames(toRows(orders.filter((o) => o.platform !== null && o.platform !== 'miniapp' && o.platform !== 'web')), opts),
       wastePoints: auditProvinceNames(toRows(points), opts),
     };
     if (has('json')) {
       console.log(JSON.stringify(report, null, 2));
       return;
     }
-    console.log(`DB: ${report.db} (chỉ đọc). Danh sách phường loại TP.HCM: ${wards.length} mã.`);
+    console.log(
+      `DB: ${report.db} (chỉ đọc). Danh sách phường loại TP.HCM: ${wards.length} mã, ${report.addresses.excludedWardsInGroup} mã cùng mã tỉnh nhóm Hồ Chí Minh` +
+        ' (danh sách thiếu thì số "gần chắc sai" bị phóng to).',
+    );
     for (const line of [
       ...summary('Địa chỉ đã lưu', report.addresses),
       ...summary('Đơn (mọi nơi đặt)', report.orders),
-      `   trong đó Mini App ${report.ordersMiniapp.atRisk}, web ${report.ordersWeb.atRisk}, đơn cũ chưa ghi nơi đặt ${report.ordersNoPlatform.atRisk}`,
+      `   trong đó Mini App ${report.ordersMiniapp.atRisk}, web ${report.ordersWeb.atRisk}, nơi đặt khác (system, admin…) ${report.ordersOtherPlatform.atRisk}, đơn cũ chưa ghi nơi đặt ${report.ordersNoPlatform.atRisk}`,
       ...summary('Điểm nhận rác', report.wastePoints),
     ])
       console.log(line);

@@ -429,6 +429,15 @@ describe('bước 2: chọn cách giao (§4.3)', () => {
       expect(await screen.findByText(/Phí ship ước tính từ Hồ Chí Minh:/)).toBeInTheDocument();
       expect((screen.getByRole('combobox', { name: 'Chọn tỉnh để ước tính phí ship' }) as HTMLSelectElement).selectedOptions[0]!.textContent).toBe('Hồ Chí Minh');
     });
+    it('nháp cũ chỉ có mã tỉnh chung (chưa có tên): dòng phí không ghi tên tỉnh đoán, ô chọn để khách chọn lại', async () => {
+      mocks.getProvinces.mockResolvedValue(MERGED);
+      mocks.previewWaste.mockImplementation(async (b: WastePreviewRequest) => preview(b.method === 'MAIL_IN' ? { feeEstimate: { ...FEE, provinceCode: '84_VN129', provinceName: 'Bà Rịa-Vũng Tàu' } } : {}));
+      atStep2({ ...DRAFT, method: 'MAIL_IN', provinceCode: '84_VN129' });
+      renderPage();
+      expect((await screen.findByText(/^Phí ship ước tính: /)).textContent).not.toContain('Bà Rịa-Vũng Tàu');
+      expect(screen.queryByText(/Phí ship ước tính từ/)).toBeNull();
+      expect((screen.getByRole('combobox', { name: 'Chọn tỉnh để ước tính phí ship' }) as HTMLSelectElement).value).toBe('');
+    });
     it('chưa chọn tỉnh, máy chủ lấy tỉnh từ địa chỉ mặc định Hồ Chí Minh: dòng phí ghi "từ Hồ Chí Minh", không phải dòng đầu cùng mã', async () => {
       mocks.getProvinces.mockResolvedValue(MERGED);
       mocks.previewWaste.mockImplementation(async (b: WastePreviewRequest) => preview(b.method === 'MAIL_IN' ? { feeEstimate: { ...FEE, provinceCode: '84_VN129', provinceName: 'Hồ Chí Minh' } } : {}));

@@ -726,7 +726,8 @@ export default function RecycleNewPage() {
     const fee = m === 'MAIL_IN' ? pv?.feeEstimate : null;
     // Tỉnh chưa có điểm nhận thì API trả chính mã tỉnh làm tên; khi danh sách tỉnh chưa về thì bỏ cụm tên tỉnh, không in mã số.
     // Nhiều tỉnh cũ chung một mã: lấy tên khách chọn (hoặc tên máy chủ trả) khớp trong danh sách, không lấy dòng đầu cùng mã.
-    const feeName = fee && draft.provinceCode === fee.provinceCode && draft.provinceName ? draft.provinceName : fee?.provinceName;
+    // Khách đã chọn tỉnh có mã này thì chỉ tin tên khách chọn: nháp cũ không có tên thì không ghi tỉnh nào (tỉnh mã riêng vẫn ra tên).
+    const feeName = fee && draft.provinceCode === fee.provinceCode ? (draft.provinceName ?? null) : fee?.provinceName;
     const feeProvince = fee
       ? (findGeoOption(provincesQ.data ?? [], fee.provinceCode, feeName ?? undefined)?.name ?? (feeName === fee.provinceCode ? null : feeName ?? null))
       : null;
