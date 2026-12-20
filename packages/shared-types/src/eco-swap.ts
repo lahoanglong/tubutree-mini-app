@@ -15,7 +15,7 @@ import { claimsIn } from './copy-claims-guard';
 export const ECO_SWAP_COPY = {
   label: 'Đổi xanh',
   saved: 'Bớt ~{g} nhựa mỗi món',
-  /** Thay việc mua chừng ấy chai (can Refill cũng là nhựa nên không ghi "bớt n chai"); `{size}` là dung tích chai trong mốc, có thì kèm dấu cách. Chữ tạm, chờ PO duyệt. */
+  /** Thay việc mua chừng ấy chai (can Refill cũng là nhựa nên không ghi "bớt n chai"); `{size}` là dung tích chai trong mốc, có thì kèm dấu cách. Chủ đã duyệt 20/12. */
   bottles: 'Thay ~{n} chai{size}',
   estimate: 'Ước tính',
   sourceOf: 'Nguồn: {host}',
