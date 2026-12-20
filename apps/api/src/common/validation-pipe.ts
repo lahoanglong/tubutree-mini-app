@@ -357,6 +357,7 @@ export const FIELD_LABELS: Record<string, string> = {
   score: 'Điểm của ván chơi',
   durationMs: 'Thời gian ván chơi',
   runId: 'Mã ván chơi',
+  confirmRunId: 'Mã lượt xem thử',
   family: 'Câu trả lời về gia đình',
   worry: 'Câu trả lời về nỗi lo',
   format: 'Câu trả lời về dạng sản phẩm',

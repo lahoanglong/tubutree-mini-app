@@ -161,6 +161,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // Chỉ dữ liệu: hạ một dòng system_configs `reviews.photo_reward_points` từ 100 xuống 50 (khi còn đúng 100) và ghi một dòng system_config_history;
   // không đổi cấu trúc, image cũ vẫn đọc khoá này từ DB.
   '20261220100000_photo_reward_points_50',
+  // Bảng mới partner_catalog_sync_runs (đồng bộ danh mục Chợ Deli B2C + Hoa LVEB, cờ catalog.partner_sync.enabled tắt): image cũ không đọc,
+  // không ghi bảng này; bảng rỗng nên tạo chỉ mục không khoá lâu, lock_timeout 5s.
+  '20261220120000_partner_catalog_sync_runs',
 ];
 
 /**

@@ -414,6 +414,7 @@ async function savepoint(tx: Prisma.TransactionClient, fn: () => Promise<boolean
 }
 
 function errorText(err: unknown): string {
-  if (err instanceof PartnerSyncError) return `${err.code}: ${err.message}`.slice(0, 300);
+  // Lỗi do chính bộ này ném: câu viết sẵn, không có dữ liệu Prisma hay bí mật.
+  if (err instanceof PartnerSyncError) return [err.code, err.message].join(': ').slice(0, 300);
   return safeErrorText(err).slice(0, 300);
 }
