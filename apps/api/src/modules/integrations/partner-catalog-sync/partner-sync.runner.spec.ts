@@ -10,7 +10,7 @@ const report = (over: Partial<PartnerSyncReport> = {}): PartnerSyncReport => ({
   source: 'chodeli',
   mode: 'apply',
   feed: { items: 10, complete: true },
-  planned: { create: 0, price: 0, stockUp: 0, stockOut: 0, hide: 0, unhide: 0, adopt: 0, reject: 0, keptOff: 0, newOutOfStock: 0, hideBlocked: 0, createBlocked: 0 },
+  planned: { create: 0, price: 0, stockUp: 0, stockOut: 0, hide: 0, unhide: 0, adopt: 0, reject: 0, keptOff: 0, newOutOfStock: 0, hideBlocked: 0, createBlocked: 0, priceBlocked: 0 },
   written: { create: 0, price: 0, stock: 0, hide: 0, unhide: 0, adopt: 0, conflict: 0 },
   halted: [],
   samples: { create: [], price: [], hide: [], reject: [] },
@@ -60,6 +60,13 @@ describe('PartnerSyncRunner.daily (lượt tự chạy)', () => {
     expect(alert).toHaveBeenCalledWith('chodeli', expect.stringContaining('đọc chưa trọn'));
   });
 
+  it('LVEB dừng vì đổi giá hàng loạt: báo số món', async () => {
+    const run = jest.fn().mockResolvedValue(report({ source: 'lveb', halted: ['TOO_MANY_PRICES'], planned: { ...report().planned, priceBlocked: 37 } }));
+    const { runner, alert } = runnerWith(true, run);
+    await runner.daily('lveb');
+    expect(alert).toHaveBeenCalledWith('lveb', expect.stringContaining('37 món đổi giá cùng lúc'));
+  });
+
   it('lượt êm: không báo', async () => {
     const { runner, alert } = runnerWith(true, jest.fn().mockResolvedValue(report()));
     await runner.daily('chodeli');
@@ -71,25 +78,35 @@ describe('PartnerSyncAdminController', () => {
   const user = { sub: 'admin-1' } as JwtPayload;
   const make = (start: jest.Mock) => new PartnerSyncAdminController({ start } as unknown as PartnerSyncRunner);
 
+  it('GET: chỉ chuyển runId đúng khuôn cuid', async () => {
+    const overview = jest.fn().mockResolvedValue({ enabled: false, sources: [], run: null });
+    const c = new PartnerSyncAdminController({ overview } as unknown as PartnerSyncRunner);
+    await c.overview('cmrun0000000000000000001');
+    expect(overview).toHaveBeenLastCalledWith('cmrun0000000000000000001');
+    await c.overview("x' OR 1=1");
+    expect(overview).toHaveBeenLastCalledWith(undefined);
+  });
+
   it('nguồn lạ: 400, không mở lượt', async () => {
     const start = jest.fn();
     await expect(make(start).run('shopee', {}, user)).rejects.toBeInstanceOf(BadRequestException);
     expect(start).not.toHaveBeenCalled();
   });
 
-  it('mặc định xem thử; số xác nhận chỉ đi kèm khi ghi', async () => {
+  it('mặc định xem thử; mã lượt xem thử chỉ đi kèm khi ghi', async () => {
     const start = jest.fn().mockResolvedValue({ runId: 'r1' });
     const c = make(start);
-    await c.run('lveb', { confirmHide: 9 }, user);
-    expect(start).toHaveBeenLastCalledWith('lveb', { apply: false, confirmed: undefined }, 'admin-1');
-    await c.run('chodeli', { apply: true, confirmHide: 412 }, user);
-    expect(start).toHaveBeenLastCalledWith('chodeli', { apply: true, confirmed: { hide: 412, create: 0 } }, 'admin-1');
+    await c.run('lveb', { confirmRunId: 'cmrun0000000000000000001' }, user);
+    expect(start).toHaveBeenLastCalledWith('lveb', { apply: false, confirmRunId: undefined }, 'admin-1');
+    await c.run('chodeli', { apply: true, confirmRunId: 'cmrun0000000000000000001' }, user);
+    expect(start).toHaveBeenLastCalledWith('chodeli', { apply: true, confirmRunId: 'cmrun0000000000000000001' }, 'admin-1');
     await expect(c.run('chodeli', { apply: true }, user)).resolves.toEqual({ runId: 'r1' });
-    expect(start).toHaveBeenLastCalledWith('chodeli', { apply: true, confirmed: undefined }, 'admin-1');
+    expect(start).toHaveBeenLastCalledWith('chodeli', { apply: true, confirmRunId: undefined }, 'admin-1');
   });
 
-  it('đang có lượt: 409; cờ tắt: 400', async () => {
+  it('đang có lượt: 409; cờ tắt hoặc lượt xem thử không hợp lệ: 400', async () => {
     await expect(make(jest.fn().mockRejectedValue(new PartnerSyncError('already_running', 'x'))).run('chodeli', {}, user)).rejects.toBeInstanceOf(ConflictException);
     await expect(make(jest.fn().mockRejectedValue(new PartnerSyncError('sync_disabled', 'x'))).run('chodeli', { apply: true }, user)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(make(jest.fn().mockRejectedValue(new PartnerSyncError('confirm_invalid', 'x'))).run('chodeli', { apply: true }, user)).rejects.toBeInstanceOf(BadRequestException);
   });
 });

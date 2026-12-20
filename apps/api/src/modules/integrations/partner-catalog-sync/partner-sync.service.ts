@@ -3,9 +3,22 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import { safeErrorText } from '../../../common/prisma-log-safe';
 import { LVEB_SKU_PREFIX, LVEB_STOREFRONT_SLUG } from '../../catalog/lveb/lveb-import';
 import { CHODELI_STOREFRONT_ID_KEY, FOOD_SYNC_SCHEDULE_KEY, isOn } from '../chodeli/chodeli-flags';
-import { CHODELI_SKU_PREFIX, isMuaHoSku } from '../chodeli/chodeli-plan';
+import { CHODELI_MUA_HO_SKU_PREFIX } from '@tubutree/shared-types';
+import { CHODELI_SKU_PREFIX } from '../chodeli/chodeli-plan';
 import { PARTNER_SYNC_ENABLED_KEY, PARTNER_SYNC_STOCK_KEY, partnerStockLevel, partnerSyncOn } from './partner-sync.flags';
-import { planPartnerSync, type ExistingItem, type HaltReason, type PartnerFeed, type PartnerPlan, type PartnerSource, type PlanCounts, type RowOp, type SyncMark } from './partner-sync.plan';
+import {
+  planPartnerSync,
+  type ConfirmSkus,
+  type ExistingItem,
+  type HaltReason,
+  type PartnerFeed,
+  type PartnerPlan,
+  type PartnerSource,
+  type PlanCounts,
+  type PlanOptions,
+  type RowOp,
+  type SyncMark,
+} from './partner-sync.plan';
 
 export interface PartnerConfigReader {
   get<T>(key: string, fallback?: T): Promise<T>;
@@ -13,7 +26,7 @@ export interface PartnerConfigReader {
 
 export type PartnerFeedFetcher = (source: PartnerSource) => Promise<PartnerFeed>;
 
-export type PartnerSyncErrorCode = 'storefront_not_set' | 'storefront_invalid' | 'sync_disabled' | 'already_running' | 'other_sync_on';
+export type PartnerSyncErrorCode = 'storefront_not_set' | 'storefront_invalid' | 'sync_disabled' | 'already_running' | 'other_sync_on' | 'confirm_invalid';
 
 export class PartnerSyncError extends Error {
   constructor(
@@ -27,11 +40,17 @@ export class PartnerSyncError extends Error {
 
 export interface PartnerSyncOptions {
   apply: boolean;
-  /** Số món ẩn/tạo người đã thấy ở lượt xem thử: cho ghi tới đúng số đó dù vượt ngưỡng chống hàng loạt. */
-  confirmed?: { hide: number; create: number };
+  /**
+   * Lượt xem thử người đã xem rồi bấm ghi: phần vượt ngưỡng (ẩn/tạo/đổi giá hàng loạt) chỉ được ghi khi mọi món của phần đó nằm trong
+   * danh sách SKU lượt đó đã lưu. Lượt phải cùng nguồn, đã xong, và mới (dưới PARTNER_SYNC_CONFIRM_TTL_MS).
+   */
+  confirmRunId?: string;
+  /** Người mở lượt (admin), ghi vào nhật ký quản trị; lịch tự chạy là null. */
+  actorId?: string | null;
 }
 
 const SAMPLE_CAP = 30;
+export const PARTNER_SYNC_CONFIRM_TTL_MS = 30 * 60_000;
 const AUDIT_PRICE_CAP = 200;
 /** Lượt RUNNING quá mốc này là tiến trình đã chết (khởi động lại giữa chừng): đóng FAILED để nguồn chạy lại được. Dài hơn hạn của lượt LVEB. */
 export const PARTNER_SYNC_STALE_MS = 40 * 60_000;
@@ -43,7 +62,7 @@ export interface PartnerSyncReport {
   source: PartnerSource;
   mode: 'dry-run' | 'apply';
   feed: { items: number; complete: boolean };
-  planned: PlanCounts & { keptOff: number; newOutOfStock: number; hideBlocked: number; createBlocked: number };
+  planned: PlanCounts & { keptOff: number; newOutOfStock: number; hideBlocked: number; createBlocked: number; priceBlocked: number };
   written: { create: number; price: number; stock: number; hide: number; unhide: number; adopt: number; conflict: number };
   halted: HaltReason[];
   samples: {
@@ -74,6 +93,18 @@ function markOf(attributes: unknown): SyncMark | null {
   };
 }
 
+/**
+ * Dấu vân tay những gì NGƯỜI sửa được trên món (tên, mô tả, ảnh, thẻ, giá, khuyến mãi, duyệt, bật/tắt sản phẩm và biến thể). Không dựa
+ * `updatedAt`: việc nền (đếm đã bán 30 ngày, điểm đánh giá) cũng đổi `updatedAt` mà không phải người đụng món. Không gồm tồn: đơn trừ kho.
+ */
+export function stateStamp(
+  p: { approvalStatus: string; isActive: boolean; name: string; description: string; images: string[]; thumbnail: string | null; tags: string[]; basePrice: number; salePrice: number | null },
+  v: { sku: string; name: string; retailPrice: number; salePrice: number | null; isActive: boolean },
+): string {
+  const state = [p.approvalStatus, p.isActive, p.name, p.description, p.images, p.thumbnail, p.tags, p.basePrice, p.salePrice, v.sku, v.name, v.retailPrice, v.salePrice, v.isActive];
+  return createHash('sha256').update(JSON.stringify(state)).digest('hex').slice(0, 32);
+}
+
 const emptyWritten = (): PartnerSyncReport['written'] => ({ create: 0, price: 0, stock: 0, hide: 0, unhide: 0, adopt: 0, conflict: 0 });
 
 export function toReport(source: PartnerSource, mode: 'dry-run' | 'apply', feed: PartnerFeed, plan: PartnerPlan): PartnerSyncReport {
@@ -81,7 +112,7 @@ export function toReport(source: PartnerSource, mode: 'dry-run' | 'apply', feed:
     source,
     mode,
     feed: { items: feed.items.length, complete: feed.complete },
-    planned: { ...plan.counts, keptOff: plan.keptOff, newOutOfStock: plan.newOutOfStock, hideBlocked: plan.hideBlocked, createBlocked: plan.createBlocked },
+    planned: { ...plan.counts, keptOff: plan.keptOff, newOutOfStock: plan.newOutOfStock, hideBlocked: plan.hideBlocked, createBlocked: plan.createBlocked, priceBlocked: plan.priceBlocked },
     written: emptyWritten(),
     halted: plan.halted,
     samples: {
@@ -134,7 +165,7 @@ export class PartnerSyncService {
 
   async run(source: PartnerSource, opts: PartnerSyncOptions, trigger: 'cron' | 'admin' = 'cron', actorId: string | null = null): Promise<PartnerSyncReport> {
     const id = await this.claim(source, opts.apply ? 'apply' : 'dry-run', trigger, actorId);
-    return this.execute(id, source, opts);
+    return this.execute(id, source, { ...opts, actorId });
   }
 
   private async assertCanApply(source: PartnerSource): Promise<void> {
@@ -158,17 +189,33 @@ export class PartnerSyncService {
 
   private async work(runId: string, source: PartnerSource, opts: PartnerSyncOptions): Promise<PartnerSyncReport> {
     if (opts.apply) await this.assertCanApply(source);
+    const confirmed = opts.apply && opts.confirmRunId ? await this.confirmedSkus(source, opts.confirmRunId) : undefined;
     const storefrontId = await this.storefrontId(source);
     const feed = await this.fetchFeed(source);
     const stockLevel = partnerStockLevel(await this.config.get<unknown>(PARTNER_SYNC_STOCK_KEY, undefined));
     const { existing, takenSkus } = await this.load(source, storefrontId, feed);
-    const plan = planPartnerSync(feed, existing, { source, stockLevel, takenSkus, confirmed: opts.apply ? opts.confirmed : undefined });
+    const plan = planPartnerSync(feed, existing, { source, stockLevel, takenSkus, confirmed });
     const report = toReport(source, opts.apply ? 'apply' : 'dry-run', feed, plan);
-    // Số kế hoạch lên dòng lượt trước khi ghi sản phẩm: lượt ghi chết giữa chừng vẫn để lại "định làm gì".
-    await this.prisma.partnerCatalogSyncRun.update({ where: { id: runId }, data: { report: report as unknown as Prisma.InputJsonValue } });
+    // Số kế hoạch lên dòng lượt trước khi ghi sản phẩm: lượt ghi chết giữa chừng vẫn để lại "định làm gì". Lượt xem thử lưu đủ SKU phần bị
+    // dừng, để lượt ghi người bấm sau đó chỉ làm đúng các món đã xem.
+    await this.prisma.partnerCatalogSyncRun.update({
+      where: { id: runId },
+      data: { report: report as unknown as Prisma.InputJsonValue, ...(opts.apply ? {} : { confirmSkus: plan.confirmable as unknown as Prisma.InputJsonValue }) },
+    });
     if (!opts.apply) return report;
-    report.written = await this.prisma.$transaction((tx) => this.write(tx, source, storefrontId, plan, runId), { timeout: 120_000, maxWait: 10_000 });
+    report.written = await this.prisma.$transaction((tx) => this.write(tx, source, storefrontId, plan, runId, opts.actorId ?? null), { timeout: 120_000, maxWait: 10_000 });
     return report;
+  }
+
+  /** Danh sách SKU lượt xem thử đã lưu; lượt sai nguồn, chưa xong, hay quá 30 phút thì `confirm_invalid`. */
+  async confirmedSkus(source: PartnerSource, runId: string): Promise<NonNullable<PlanOptions['confirmed']>> {
+    const run = await this.prisma.partnerCatalogSyncRun.findUnique({ where: { id: runId }, select: { source: true, mode: true, status: true, finishedAt: true, confirmSkus: true } });
+    const fresh = run?.finishedAt && this.now().getTime() - run.finishedAt.getTime() <= PARTNER_SYNC_CONFIRM_TTL_MS;
+    if (!run || run.source !== source || run.mode !== 'dry-run' || run.status !== 'DONE' || !fresh)
+      throw new PartnerSyncError('confirm_invalid', 'Lượt xem thử không hợp lệ hoặc đã quá 30 phút: bấm "Đồng bộ ngay" để xem thử lại');
+    const c = asRecord(run.confirmSkus) as Partial<ConfirmSkus>;
+    const set = (v: unknown) => new Set(Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : []);
+    return { hide: set(c.hide), create: set(c.create), price: set(c.price) };
   }
 
   private async load(source: PartnerSource, storefrontId: string, feed: PartnerFeed): Promise<{ existing: ExistingItem[]; takenSkus: Set<string> }> {
@@ -180,14 +227,20 @@ export class PartnerSyncService {
         approvalStatus: true,
         isActive: true,
         updatedAt: true,
+        name: true,
+        description: true,
+        images: true,
+        thumbnail: true,
+        tags: true,
+        basePrice: true,
         salePrice: true,
-        variations: { select: { id: true, sku: true, retailPrice: true, salePrice: true, stock: true, isActive: true, attributes: true } },
+        variations: { select: { id: true, sku: true, name: true, retailPrice: true, salePrice: true, stock: true, isActive: true, attributes: true } },
       },
     });
     const existing: ExistingItem[] = [];
     for (const p of rows) {
-      // Món Mua hộ (CDL-MH-…) thuộc bộ đồng bộ Mua hộ: không đụng.
-      const own = p.variations.filter((v) => v.sku.startsWith(prefix) && !(source === 'chodeli' && isMuaHoSku(v.sku)));
+      // Món Mua hộ (CDL-MH-…) thuộc bộ đồng bộ Mua hộ: không đụng. So cả tiền tố "CDL-MH-": SKU cũ CDL-<8 ký tự> có thể bắt đầu bằng MH.
+      const own = p.variations.filter((v) => v.sku.startsWith(prefix) && !(source === 'chodeli' && v.sku.startsWith(CHODELI_MUA_HO_SKU_PREFIX)));
       if (own.length === 0) continue;
       const v = own[0]!;
       existing.push({
@@ -198,6 +251,9 @@ export class PartnerSyncService {
         productActive: p.isActive,
         variationActive: v.isActive,
         productUpdatedAt: p.updatedAt.toISOString(),
+        productName: p.name,
+        stateStamp: stateStamp(p, v),
+        hiddenStamp: stateStamp({ ...p, isActive: false }, { ...v, isActive: false }),
         retailPrice: v.retailPrice,
         variationSalePrice: v.salePrice,
         productSalePrice: p.salePrice,
@@ -212,7 +268,7 @@ export class PartnerSyncService {
     return { existing, takenSkus: new Set(taken.map((t) => t.sku).filter((s) => !managed.has(s))) };
   }
 
-  private async write(tx: Prisma.TransactionClient, source: PartnerSource, storefrontId: string, plan: PartnerPlan, runId: string): Promise<PartnerSyncReport['written']> {
+  private async write(tx: Prisma.TransactionClient, source: PartnerSource, storefrontId: string, plan: PartnerPlan, runId: string, actorId: string | null): Promise<PartnerSyncReport['written']> {
     const written = emptyWritten();
     // Cờ có thể bị tắt trong lúc đọc nguồn (lượt LVEB đọc vài phút): xem lại trong giao dịch.
     const flag = await tx.systemConfig.findUnique({ where: { key: PARTNER_SYNC_ENABLED_KEY }, select: { value: true } });
@@ -225,20 +281,24 @@ export class PartnerSyncService {
     }
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`partner-sync:${storefrontId}`}))`;
 
-    const stampAt = this.now();
     const ids = plan.ops.map((o) => o.variationId);
     const fresh = new Map(
       (ids.length === 0 ? [] : await tx.variation.findMany({ where: { id: { in: ids } }, select: { id: true, attributes: true } })).map((v) => [v.id, asRecord(v.attributes)]),
     );
 
     for (const op of plan.ops) {
-      const ok = await savepoint(tx, () => this.writeOp(tx, op, source, storefrontId, fresh.get(op.variationId) ?? {}, stampAt));
+      let stockWritten = false;
+      const ok = await savepoint(tx, async () => {
+        const res = await this.writeOp(tx, op, source, storefrontId, fresh.get(op.variationId) ?? {});
+        stockWritten = res === 'stock';
+        return res !== 'conflict';
+      });
       if (!ok) {
         written.conflict += 1;
         continue;
       }
       if (op.price) written.price += 1;
-      if (op.stock) written.stock += 1;
+      if (stockWritten) written.stock += 1;
       if (op.hide) written.hide += 1;
       if (op.unhide) written.unhide += 1;
       if (op.newSku) written.adopt += 1;
@@ -287,32 +347,31 @@ export class PartnerSyncService {
 
     const prices = plan.ops.filter((o) => o.price).slice(0, AUDIT_PRICE_CAP).map((o) => ({ sku: o.newSku ?? o.sku, from: o.price!.from, to: o.price!.to }));
     await tx.adminAuditLog.create({
-      data: { actorId: PARTNER_SYNC_SYSTEM_ACTOR, action: PARTNER_SYNC_AUDIT_ACTION, targetType: 'STOREFRONT', targetIds: [storefrontId], payload: { runId, source, written, prices } },
+      data: { actorId: actorId ?? PARTNER_SYNC_SYSTEM_ACTOR, action: PARTNER_SYNC_AUDIT_ACTION, targetType: 'STOREFRONT', targetIds: [storefrontId], payload: { runId, source, written, prices } },
     });
     return written;
   }
 
-  /** Một dòng. false khi dòng đã đổi từ lúc đọc (người sửa món, đổi giá): giao dịch lùi về điểm lưu, dòng để lượt sau. */
-  private async writeOp(tx: Prisma.TransactionClient, op: RowOp, source: PartnerSource, storefrontId: string, attrs: Record<string, unknown>, stampAt: Date): Promise<boolean> {
+  /**
+   * Một dòng. 'conflict' khi dòng đã đổi từ lúc đọc (người sửa món, đổi giá): giao dịch lùi về điểm lưu, dòng để lượt sau.
+   * 'stock' khi câu UPDATE tồn có điều kiện thật sự ghi (đơn vừa trừ kho có thể làm điều kiện không còn khớp).
+   */
+  private async writeOp(tx: Prisma.TransactionClient, op: RowOp, source: PartnerSource, storefrontId: string, attrs: Record<string, unknown>): Promise<'conflict' | 'stock' | 'ok'> {
     const productData: Prisma.ProductUpdateManyMutationInput = {};
     if (op.price) productData.basePrice = op.price.to;
-    if (op.clearSale) productData.salePrice = null;
-    if (op.hide) {
-      productData.isActive = false;
-      // Mốc ẩn = updatedAt đặt tay: sửa món sau đó (kể cả người bật lại) làm mốc lệch, dấu ẩn hết hiệu lực.
-      productData.updatedAt = stampAt;
-    }
+    if (op.clearProductSale) productData.salePrice = null;
+    if (op.hide) productData.isActive = false;
     if (op.unhide) productData.isActive = true;
     if (Object.keys(productData).length > 0) {
       const res = await tx.product.updateMany({ where: { id: op.productId, storefrontId, updatedAt: new Date(op.productUpdatedAt) }, data: productData });
-      if (res.count !== 1) return false;
+      if (res.count !== 1) return 'conflict';
     }
 
     const mark: Record<string, unknown> = { ...asRecord(attrs[MARK_KEY]), source, ...(op.key ? { key: op.key } : {}) };
     if (op.unit) mark.unit = op.unit;
     if (op.hide) {
       mark.hold = 'MISSING';
-      mark.holdStamp = stampAt.toISOString();
+      if (op.holdStamp) mark.holdStamp = op.holdStamp;
     }
     if (op.unhide || op.clearHold) {
       delete mark.hold;
@@ -321,18 +380,19 @@ export class PartnerSyncService {
     const variationData: Prisma.VariationUpdateManyMutationInput = { attributes: { ...attrs, [MARK_KEY]: mark } as Prisma.InputJsonValue };
     if (op.newSku) variationData.sku = op.newSku;
     if (op.price) variationData.retailPrice = op.price.to;
-    if (op.clearSale) variationData.salePrice = null;
+    if (op.clearVariationSale) variationData.salePrice = null;
     if (op.hide) variationData.isActive = false;
     if (op.unhide) variationData.isActive = true;
     const vres = await tx.variation.updateMany({ where: { id: op.variationId, productId: op.productId, sku: op.sku, ...(op.price ? { retailPrice: op.price.from } : {}) }, data: variationData });
-    if (vres.count !== 1) return false;
+    if (vres.count !== 1) return 'conflict';
 
     // Tồn: điều kiện nằm trong chính câu UPDATE, nên đơn vừa trừ kho không bị ghi lùi (chỉ nâng lên mức, hoặc về 0).
     if (op.stock) {
       const to = op.stock.to;
-      await tx.variation.updateMany({ where: { id: op.variationId, stock: to === 0 ? { gt: 0 } : { lt: to } }, data: { stock: to } });
+      const sres = await tx.variation.updateMany({ where: { id: op.variationId, stock: to === 0 ? { gt: 0 } : { lt: to } }, data: { stock: to } });
+      if (sres.count > 0) return 'stock';
     }
-    return true;
+    return 'ok';
   }
 }
 

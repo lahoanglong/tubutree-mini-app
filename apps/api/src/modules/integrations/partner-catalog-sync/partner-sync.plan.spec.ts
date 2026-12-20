@@ -24,6 +24,9 @@ const row = (n: number, over: Partial<ExistingItem> = {}): ExistingItem => ({
   productActive: true,
   variationActive: true,
   productUpdatedAt: '2026-12-20T01:00:00.000Z',
+  productName: `Món ${n} (kg)`,
+  stateStamp: `state-${n}`,
+  hiddenStamp: `hidden-${n}`,
   retailPrice: 50_000,
   variationSalePrice: null,
   productSalePrice: null,
@@ -64,16 +67,28 @@ describe('planPartnerSync', () => {
     expect(p.reject[0]).toEqual(expect.objectContaining({ reason: 'UNIT_CHANGED' }));
   });
 
-  it('món cũ chưa ghi đơn vị: lượt đầu ghi nhận đơn vị', () => {
+  it('món cũ chưa ghi đơn vị: lượt đầu ghi nhận đơn vị khi tên món (script nạp ghi "Tên (đơn vị)") khớp', () => {
     const p = planPartnerSync(feed([item(1)]), [row(1, { mark: null })], opts());
     expect(p.ops).toEqual([expect.objectContaining({ unit: 'kg' })]);
+    const inName = planPartnerSync(feed([item(1, { unit: 'Bó' })]), [row(1, { mark: null, productName: 'Rau muống bó' })], opts());
+    expect(inName.ops).toEqual([expect.objectContaining({ unit: 'Bó' })]);
   });
 
-  it('giá khuyến mãi không còn thấp hơn giá mới thì bỏ (khách không trả cao hơn giá niêm yết)', () => {
-    const p = planPartnerSync(feed([item(1, { price: 40_000 })]), [row(1, { variationSalePrice: 45_000 })], opts());
-    expect(p.ops[0]).toEqual(expect.objectContaining({ price: { from: 50_000, to: 40_000 }, clearSale: true }));
+  it('món cũ chưa ghi đơn vị mà tên món ghi đơn vị khác nguồn: không đụng giá/tồn, báo UNIT_CHANGED', () => {
+    const p = planPartnerSync(feed([item(1, { unit: '100g', price: 35_000 })]), [row(1, { mark: null, productName: 'Cá basa (kg)', stock: 3 })], opts());
+    expect(p.ops).toEqual([]);
+    expect(p.reject).toEqual([expect.objectContaining({ reason: 'UNIT_CHANGED' })]);
+    const unknown = planPartnerSync(feed([item(1, { unit: '100g' })]), [row(1, { mark: null, productName: 'Cá basa' })], opts());
+    expect(unknown.ops).toEqual([]);
+    expect(unknown.reject).toEqual([expect.objectContaining({ reason: 'UNIT_CHANGED' })]);
+  });
+
+  it('giá khuyến mãi không còn thấp hơn giá mới thì bỏ, chỉ đúng chỗ (biến thể hoặc sản phẩm)', () => {
+    const p = planPartnerSync(feed([item(1, { price: 40_000 })]), [row(1, { variationSalePrice: 45_000, productSalePrice: 35_000 })], opts());
+    expect(p.ops[0]).toEqual(expect.objectContaining({ price: { from: 50_000, to: 40_000 }, clearVariationSale: true }));
+    expect(p.ops[0]!.clearProductSale).toBeUndefined();
     const keep = planPartnerSync(feed([item(1, { price: 55_000 })]), [row(1, { variationSalePrice: 45_000 })], opts());
-    expect(keep.ops[0]!.clearSale).toBeUndefined();
+    expect(keep.ops[0]!.clearVariationSale).toBeUndefined();
   });
 
   it('tồn: còn hàng thì nâng lên mức, hết hàng về 0, tồn cao hơn mức giữ nguyên', () => {
@@ -102,27 +117,32 @@ describe('planPartnerSync', () => {
     expect(p.reject[0]).toEqual(expect.objectContaining({ reason: 'SKU_TAKEN' }));
   });
 
-  it('món vắng ở nguồn: ẩn kèm dấu; dưới ngưỡng thì ẩn được', () => {
+  it('món vắng ở nguồn: ẩn kèm dấu vân tay trạng thái sau khi ẩn; dưới ngưỡng thì ẩn được', () => {
     const p = planPartnerSync(feed(range(9).map((n) => item(n))), range(10).map((n) => row(n)), opts());
-    expect(p.ops.filter((o) => o.hide).map((o) => o.sku)).toEqual([`CDL-${ID(10)}`]);
+    expect(p.ops.filter((o) => o.hide)).toEqual([expect.objectContaining({ sku: `CDL-${ID(10)}`, holdStamp: 'hidden-10' })]);
     expect(p.halted).toEqual([]);
   });
 
-  it('ẩn hàng loạt vượt ngưỡng (max 3, 30%): không ẩn món nào; người đã xem đúng số thì được ẩn', () => {
+  const confirm = (over: { hide?: string[]; create?: string[]; price?: string[] } = {}) => ({ hide: new Set(over.hide ?? []), create: new Set(over.create ?? []), price: new Set(over.price ?? []) });
+
+  it('ẩn hàng loạt vượt ngưỡng (max 3, 30%): không ẩn món nào; chỉ ẩn được khi mọi món nằm trong lượt xem thử đã xác nhận', () => {
     const rows = range(20).map((n) => row(n));
     const f = feed(range(13).map((n) => item(n)));
     const p = planPartnerSync(f, rows, opts());
     expect(p.halted).toEqual(['TOO_MANY_HIDES']);
     expect(p.hideBlocked).toBe(7);
     expect(p.ops.some((o) => o.hide)).toBe(false);
-    expect(planPartnerSync(f, rows, opts({ confirmed: { hide: 7, create: 0 } })).counts.hide).toBe(7);
-    // Xem thử thấy 6 mà lúc ghi thành 7: vẫn dừng.
-    expect(planPartnerSync(f, rows, opts({ confirmed: { hide: 6, create: 0 } })).halted).toEqual(['TOO_MANY_HIDES']);
+    expect(p.confirmable.hide).toEqual(range(7).map((i) => `CDL-${ID(13 + i)}`));
+    expect(planPartnerSync(f, rows, opts({ confirmed: confirm({ hide: p.confirmable.hide }) })).counts.hide).toBe(7);
+    // Lúc ghi tập món đổi (một món ngoài lượt đã xem): vẫn dừng, dù số món không tăng.
+    const other = feed([...range(12).map((n) => item(n)), item(14)]);
+    expect(planPartnerSync(other, rows, opts({ confirmed: confirm({ hide: p.confirmable.hide }) })).halted).toEqual(['TOO_MANY_HIDES']);
   });
 
   it('nguồn trống hoặc đọc không trọn: không ẩn món nào, kể cả khi người xác nhận', () => {
-    expect(planPartnerSync(feed([]), [row(1)], opts({ confirmed: { hide: 99, create: 0 } })).halted).toEqual(['EMPTY_FEED']);
-    expect(planPartnerSync(feed([item(1)], { complete: false }), [row(1), row(2)], opts({ confirmed: { hide: 99, create: 0 } })).halted).toEqual(['FEED_INCOMPLETE']);
+    const all = confirm({ hide: range(2).map((n) => `CDL-${ID(n)}`) });
+    expect(planPartnerSync(feed([]), [row(1)], opts({ confirmed: all })).halted).toEqual(['EMPTY_FEED']);
+    expect(planPartnerSync(feed([item(1)], { complete: false }), [row(1), row(2)], opts({ confirmed: all })).halted).toEqual(['FEED_INCOMPLETE']);
   });
 
   it('có ở nguồn nhưng dòng hỏng (unreadable): không ẩn, không đụng', () => {
@@ -130,21 +150,52 @@ describe('planPartnerSync', () => {
     expect(p.ops).toEqual([]);
   });
 
-  it('hiện lại món chính bộ này đã ẩn, khi chưa ai đụng từ lúc ẩn', () => {
-    const stamp = '2026-12-19T12:50:00.000Z';
-    const hidden = row(1, { productActive: false, variationActive: false, productUpdatedAt: stamp, mark: { source: 'chodeli', key: ID(1), unit: 'kg', hold: 'MISSING', holdStamp: stamp } });
-    expect(planPartnerSync(feed([item(1)]), [hidden], opts()).ops[0]).toEqual(expect.objectContaining({ unhide: true }));
+  const ownHidden = (n: number, over: Partial<ExistingItem> = {}) =>
+    row(n, { productActive: false, variationActive: false, stateStamp: `held-${n}`, mark: { source: 'chodeli', key: ID(n), unit: 'kg', hold: 'MISSING', holdStamp: `held-${n}` }, ...over });
+
+  it('hiện lại món chính bộ này đã ẩn khi trạng thái người sửa được chưa đổi, kể cả khi việc nền (đếm đã bán) đã đổi updatedAt', () => {
+    const p = planPartnerSync(feed([item(1)]), [ownHidden(1, { productUpdatedAt: '2026-12-21T03:00:00.000Z' })], opts());
+    expect(p.ops[0]).toEqual(expect.objectContaining({ unhide: true }));
   });
 
-  it('món người tắt tay (không dấu, hoặc dấu đã cũ vì sửa sau khi ẩn): giữ tắt, xoá dấu cũ', () => {
+  it('món người tắt tay (không dấu, hoặc dấu đã cũ vì người sửa sau khi ẩn): giữ tắt, xoá dấu cũ', () => {
     const manual = row(1, { productActive: false });
     const p1 = planPartnerSync(feed([item(1)]), [manual], opts());
     expect(p1.ops).toEqual([]);
     expect(p1.keptOff).toBe(1);
-    const touched = row(1, { productActive: false, productUpdatedAt: '2026-12-20T03:00:00.000Z', mark: { unit: 'kg', hold: 'MISSING', holdStamp: '2026-12-19T12:50:00.000Z' } });
-    const p2 = planPartnerSync(feed([item(1)]), [touched], opts());
+    const p2 = planPartnerSync(feed([item(1)]), [ownHidden(1, { stateStamp: 'người-sửa' })], opts());
     expect(p2.ops).toEqual([expect.objectContaining({ clearHold: true })]);
     expect(p2.ops[0]!.unhide).toBeUndefined();
+    expect(p2.keptOff).toBe(1);
+  });
+
+  it('món đã ẩn quay lại nguồn với đơn vị khác hoặc giá nhảy quá 5 lần: giữ ẩn, không đổi giá/tồn/khuyến mãi, báo', () => {
+    const unit = planPartnerSync(feed([item(1, { unit: '100g', price: 35_000 })]), [ownHidden(1, { retailPrice: 350_000, stock: 0 })], opts());
+    expect(unit.ops).toEqual([]);
+    expect(unit.reject).toEqual([expect.objectContaining({ reason: 'UNIT_CHANGED' })]);
+    const jump = planPartnerSync(feed([item(1, { price: 35_000 })]), [ownHidden(1, { retailPrice: 350_000, stock: 0, variationSalePrice: 300_000 })], opts());
+    expect(jump.ops).toEqual([]);
+    expect(jump.reject).toEqual([expect.objectContaining({ reason: 'PRICE_JUMP' })]);
+  });
+
+  it('món đang bán mà giá nhảy quá 5 lần: không nâng tồn (chỉ được về 0 khi hết hàng)', () => {
+    const up = planPartnerSync(feed([item(1, { price: 300_000 })]), [row(1, { stock: 2 })], opts());
+    expect(up.ops).toEqual([]);
+    const out = planPartnerSync(feed([item(1, { price: 300_000, inStock: false })]), [row(1, { stock: 2 })], opts());
+    expect(out.ops).toEqual([expect.objectContaining({ stock: { from: 2, to: 0 } })]);
+  });
+
+  it('LVEB: đổi giá hàng loạt (quá max 5 món, 20%) thì dừng phần giá; ghi được khi đúng các món đã xem thử', () => {
+    const rows = range(20).map((n) => row(n, { mark: null }));
+    const f = feed(range(20).map((n) => item(n, { unit: null, price: n <= 6 ? 60_000 : 50_000 })));
+    const p = planPartnerSync(f, rows, opts({ source: 'lveb' }));
+    expect(p.halted).toEqual(['TOO_MANY_PRICES']);
+    expect(p.counts.price).toBe(0);
+    expect(p.priceBlocked).toBe(6);
+    expect(p.confirmable.price).toHaveLength(6);
+    expect(planPartnerSync(f, rows, opts({ source: 'lveb', confirmed: confirm({ price: p.confirmable.price }) })).counts.price).toBe(6);
+    // Chợ Deli: giá STANDARD đã qua rào giá DAILY phía ERP, không dừng.
+    expect(planPartnerSync(feed(range(20).map((n) => item(n, { price: n <= 6 ? 60_000 : 50_000 }))), range(20).map((n) => row(n)), opts()).counts.price).toBe(6);
   });
 
   it('món bị từ chối duyệt trên Tubu: không đụng, không ẩn', () => {
@@ -203,7 +254,8 @@ describe('planPartnerSync', () => {
     expect(p.halted).toContain('TOO_MANY_CREATES');
     expect(p.create).toEqual([]);
     expect(p.createBlocked).toBe(30);
-    expect(planPartnerSync(f, rows, opts({ confirmed: { hide: 0, create: 30 } })).create).toHaveLength(30);
+    expect(p.confirmable.create).toHaveLength(30);
+    expect(planPartnerSync(f, rows, opts({ confirmed: confirm({ create: p.confirmable.create }) })).create).toHaveLength(30);
     // Gian hàng trống (lần nạp đầu): không có mốc so sánh, cho tạo.
     expect(planPartnerSync(f, [], opts()).create).toHaveLength(40);
   });

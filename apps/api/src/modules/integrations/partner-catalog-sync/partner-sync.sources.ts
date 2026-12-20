@@ -38,7 +38,8 @@ export async function fetchChodeliFeed(client: ChodeliMenuClient, branchCode: st
 
   const feed: PartnerFeed = { items: [], complete: true, rejected: [], unreadable: [] };
   const counts = new Map<string, number>();
-  const rows = env.data.items.map((row) => muaHoItemSchema.safeParse(row));
+  // Dòng Mua hộ đi bộ đồng bộ khác: bỏ trước khi đọc, để một dòng Mua hộ sai khuôn không làm nguồn hàng thường "không trọn".
+  const rows = env.data.items.filter((row) => (row as { catalogType?: unknown } | null)?.catalogType !== 'MUA_HO').map((row) => muaHoItemSchema.safeParse(row));
   for (const p of rows) if (p.success) counts.set(p.data.sku, (counts.get(p.data.sku) ?? 0) + 1);
   for (const parsed of rows) {
     if (!parsed.success) {
@@ -86,7 +87,8 @@ export async function fetchChodeliFeed(client: ChodeliMenuClient, branchCode: st
 export async function fetchLvebFeed(fetchText: FetchText): Promise<PartnerFeed> {
   const crawl = await crawlLveb(fetchText);
   const listed = new Set(crawl.collections.flatMap((c) => c.productSlugs));
-  const collectionFailed = crawl.failures.some((f) => f.url.includes('/collections/'));
+  // Trang danh mục trả 200 mà không có thẻ sản phẩm nào (trang chặn tạm, đổi giao diện) cũng là đọc không trọn: không ẩn oan món của danh mục đó.
+  const collectionFailed = crawl.failures.some((f) => f.url.includes('/collections/')) || crawl.collections.some((c) => c.productSlugs.length === 0);
   const feed: PartnerFeed = { items: [], complete: crawl.collections.length > 0 && !collectionFailed, rejected: [], unreadable: [] };
   const read = new Set<string>();
   for (const p of crawl.products) {

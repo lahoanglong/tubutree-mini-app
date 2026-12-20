@@ -10,6 +10,7 @@ CREATE TABLE "partner_catalog_sync_runs" (
     "actorId" TEXT,
     "status" TEXT NOT NULL DEFAULT 'RUNNING',
     "report" JSONB,
+    "confirmSkus" JSONB,
     "error" TEXT,
     "startedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "finishedAt" TIMESTAMP(3),

@@ -49,6 +49,12 @@ describe('fetchChodeliFeed (GET /api/public/b2c-catalog)', () => {
     expect(f.complete).toBe(false);
   });
 
+  it('dòng Mua hộ sai khuôn: bỏ qua, nguồn hàng thường vẫn trọn', async () => {
+    const f = await fetchChodeliFeed(client({ branch: 'HCM', items: [row(), { catalogType: 'MUA_HO', sku: 'MH1' }] }), 'HCM');
+    expect(f.complete).toBe(true);
+    expect(f.items).toHaveLength(1);
+  });
+
   it('vỏ sai khuôn hoặc sai chi nhánh: ném, không bao giờ đọc thành "hết món"', async () => {
     await expect(fetchChodeliFeed(client({ items: [] }), 'HCM')).rejects.toThrow('sai khuôn');
     await expect(fetchChodeliFeed(client({ branch: 'HN', items: [] }), 'HCM')).rejects.toThrow('chi nhánh');
@@ -86,6 +92,11 @@ describe('fetchLvebFeed (web lavieestbelle.vn)', () => {
   it('trang danh mục lỗi: nguồn không trọn', async () => {
     const broken = async (url: string) => (url.endsWith('/collections/bo-hoa') ? { status: 503, text: '' } : fetchText(url));
     expect((await fetchLvebFeed(broken)).complete).toBe(false);
+  });
+
+  it('trang danh mục trả 200 nhưng không có thẻ sản phẩm (trang chặn tạm, đổi giao diện): nguồn không trọn', async () => {
+    const empty = async (url: string) => (url.includes('/collections/bo-hoa') ? { status: 200, text: '<html><body>Vui lòng thử lại</body></html>' } : fetchText(url));
+    expect((await fetchLvebFeed(empty)).complete).toBe(false);
   });
 
   it('lvebFetchText: GET, không theo chuyển hướng; quá hạn cả lượt thì mọi trang sau lỗi ngay', async () => {

@@ -35,13 +35,25 @@ export function partnerSyncConfirmText(r: PartnerSyncReport): string {
   if (r.planned.create > 0) lines.push('Món mới vào danh sách chờ duyệt, khách chưa thấy.');
   if (r.halted.includes('TOO_MANY_HIDES')) lines.push(`Ẩn ${r.planned.hideBlocked} món ngừng bán: nhiều hơn mức an toàn. Bấm Ghi là đồng ý ẩn đúng số này.`);
   if (r.halted.includes('TOO_MANY_CREATES')) lines.push(`Thêm ${r.planned.createBlocked} món mới: nhiều hơn mức an toàn. Bấm Ghi là đồng ý thêm đúng số này.`);
+  if (r.halted.includes('TOO_MANY_PRICES')) lines.push(`Đổi giá ${r.planned.priceBlocked} món cùng lúc: nhiều hơn mức an toàn. Bấm Ghi là đồng ý đổi giá đúng số này.`);
   if (r.halted.includes('EMPTY_FEED') || r.halted.includes('FEED_INCOMPLETE')) lines.push('Nguồn đọc chưa trọn nên lượt này không ẩn món nào.');
   if (r.planned.reject > 0) lines.push(`${r.planned.reject} dòng bị bỏ qua (giá lệch quá 5 lần, đổi đơn vị, mã trùng…).`);
   return lines.join('\n');
 }
 
 const plannedTotal = (r: PartnerSyncReport) =>
-  r.planned.price + r.planned.stockUp + r.planned.stockOut + r.planned.create + r.planned.hide + r.planned.unhide + r.planned.adopt + r.planned.hideBlocked + r.planned.createBlocked;
+  r.planned.price +
+  r.planned.stockUp +
+  r.planned.stockOut +
+  r.planned.create +
+  r.planned.hide +
+  r.planned.unhide +
+  r.planned.adopt +
+  r.planned.hideBlocked +
+  r.planned.createBlocked +
+  r.planned.priceBlocked;
+
+const CONFIRMABLE_HALTS = ['TOO_MANY_HIDES', 'TOO_MANY_CREATES', 'TOO_MANY_PRICES'] as const;
 
 type Pending = { source: PartnerSyncSource; runId: string; apply: boolean };
 type Note = { tone: 'info' | 'warning' | 'danger' | 'success'; text: string };
@@ -55,31 +67,32 @@ export function PartnerSyncCard() {
   const { confirm, dialog } = useConfirm();
   const [pending, setPending] = useState<Pending | null>(null);
   const [note, setNote] = useState<Note | null>(null);
+  // Đang chờ một lượt thì hỏi đúng lượt đó theo mã: lượt khác (lịch tự chạy, admin khác) chen vào sau cũng không làm thẻ chờ mãi.
   const q = useQuery({
-    queryKey: PARTNER_SYNC_QUERY_KEY,
-    queryFn: getPartnerSync,
+    queryKey: [...PARTNER_SYNC_QUERY_KEY, pending?.runId ?? null],
+    queryFn: () => getPartnerSync(pending?.runId),
+    placeholderData: (prev) => prev,
     refetchInterval: (query) => (pending || query.state.data?.sources.some((s) => s.latest?.status === 'RUNNING') ? POLL_MS : false),
   });
   const start = useMutation({
-    mutationFn: (p: { source: PartnerSyncSource; apply: boolean; confirmHide?: number; confirmCreate?: number }) => {
+    mutationFn: (p: { source: PartnerSyncSource; apply: boolean; confirmRunId?: string }) => {
       const { source, ...body } = p;
       return runPartnerSync(source, body);
     },
     onSuccess: (res, p) => {
       setPending({ source: p.source, runId: res.runId, apply: p.apply });
-      void q.refetch();
     },
     onError: (err) => setNote({ tone: 'danger', text: actionErrorText(err) }),
   });
 
   const enabled = q.data?.enabled === true;
-  const run = pending ? (q.data?.sources.find((x) => x.source === pending.source)?.latest ?? null) : null;
+  const run = pending && q.data?.run?.id === pending.runId ? q.data.run : null;
 
   useEffect(() => {
     if (!pending || !run || run.id !== pending.runId || run.status === 'RUNNING') return;
     const { source, apply } = pending;
-    setPending(null);
     const name = LABEL[source];
+    setPending(null);
     const r = run.report;
     if (run.status === 'FAILED' || !r) {
       setNote({ tone: 'danger', text: `${name}: lượt đồng bộ lỗi${run.error ? ` (${run.error})` : ''}.` });
@@ -100,12 +113,9 @@ export function PartnerSyncCard() {
     }
     void (async () => {
       if (!(await confirm({ title: `Đồng bộ ${name}?`, message: partnerSyncConfirmText(r), confirmLabel: 'Ghi' }))) return;
-      start.mutate({
-        source,
-        apply: true,
-        ...(r.halted.includes('TOO_MANY_HIDES') ? { confirmHide: r.planned.hideBlocked } : {}),
-        ...(r.halted.includes('TOO_MANY_CREATES') ? { confirmCreate: r.planned.createBlocked } : {}),
-      });
+      // Phần vượt ngưỡng chỉ ghi đúng các món lượt xem thử này đã liệt kê (máy chủ đối chiếu theo mã lượt).
+      const needsConfirm = r.halted.some((h) => (CONFIRMABLE_HALTS as readonly string[]).includes(h));
+      start.mutate({ source, apply: true, ...(needsConfirm ? { confirmRunId: run.id } : {}) });
     })();
   }, [pending, run, enabled, confirm, start]);
 

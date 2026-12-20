@@ -398,7 +398,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/staff/packing/lookup', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/staff/packing/photos', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/admin/short-links', []);
-      api.fallback('GET', '/admin/partner-sync', { enabled: false, sources: [] });
+      api.fallback('GET', '/admin/partner-sync', { enabled: false, sources: [], run: null });
       // Vòng quay quà sự kiện: mặc định như PROD khi cờ event_wheel.enabled tắt.
       api.fallback('GET', '/event-wheel/active', { slug: null });
       api.fallback('GET', '/event-wheel/cart-gift', { gift: null, suggestions: [] });

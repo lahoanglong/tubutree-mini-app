@@ -8,7 +8,7 @@ const report = (over: Partial<PartnerSyncReport> = {}): PartnerSyncReport => ({
   source: 'chodeli',
   mode: 'dry-run',
   feed: { items: 120, complete: true },
-  planned: { create: 2, price: 5, stockUp: 1, stockOut: 0, hide: 0, unhide: 0, adopt: 0, reject: 0, keptOff: 0, newOutOfStock: 0, hideBlocked: 0, createBlocked: 0 },
+  planned: { create: 2, price: 5, stockUp: 1, stockOut: 0, hide: 0, unhide: 0, adopt: 0, reject: 0, keptOff: 0, newOutOfStock: 0, hideBlocked: 0, createBlocked: 0, priceBlocked: 0 },
   written: { create: 0, price: 0, stock: 0, hide: 0, unhide: 0, adopt: 0, conflict: 0 },
   halted: [],
   samples: { create: [], price: [], hide: [], reject: [] },
@@ -32,25 +32,32 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** Máy chủ giả: POST mở lượt `run-N`, GET trả lượt đó đã xong với báo cáo `reports[N-1]`. */
-function mount(opts: { enabled?: boolean; reports?: PartnerSyncReport[]; runStatus?: number; failed?: boolean }) {
+/**
+ * Máy chủ giả: POST mở lượt `run-N`, GET `?runId=` trả lượt đó đã xong với báo cáo `reports[N-1]`. `cutIn`: lượt mới nhất của nguồn
+ * là lượt khác (lịch tự chạy chen vào ngay sau).
+ */
+function mount(opts: { enabled?: boolean; reports?: PartnerSyncReport[]; runStatus?: number; failed?: boolean; cutIn?: boolean }) {
   let n = 0;
   const reports = opts.reports ?? [report()];
+  const mine = () => runOf(`run-${n}`, opts.failed ? null : reports[n - 1]!, opts.failed ? 'FAILED' : 'DONE');
+  const overview = (withRun: boolean) => ({
+    body: {
+      enabled: opts.enabled ?? true,
+      sources: [
+        { source: 'chodeli', latest: n === 0 ? null : opts.cutIn ? runOf('cron-run', null, 'RUNNING') : mine(), lastApply: null },
+        { source: 'lveb', latest: null, lastApply: null },
+      ],
+      run: withRun && n > 0 ? mine() : null,
+    },
+  });
   const m = mockFetch({
     '/admin/partner-sync/': () => {
       if (opts.runStatus) return { status: opts.runStatus, body: { message: 'Đang có lượt đồng bộ chạy' } };
       n += 1;
       return { status: 202, body: { runId: `run-${n}` } };
     },
-    '/admin/partner-sync': () => ({
-      body: {
-        enabled: opts.enabled ?? true,
-        sources: [
-          { source: 'chodeli', latest: n > 0 ? runOf(`run-${n}`, opts.failed ? null : reports[n - 1]!, opts.failed ? 'FAILED' : 'DONE') : null, lastApply: null },
-          { source: 'lveb', latest: null, lastApply: null },
-        ],
-      },
-    }),
+    '/admin/partner-sync?runId=': () => overview(true),
+    '/admin/partner-sync': () => overview(false),
   });
   vi.stubGlobal('fetch', vi.fn(m.fn));
   const r = render(<PartnerSyncCard />);
@@ -100,7 +107,17 @@ describe('PartnerSyncCard', () => {
     expect(posts(m)).toHaveLength(1);
   });
 
-  it('ẩn quá mức an toàn: hộp xác nhận nói rõ số, lượt ghi gửi kèm đúng số đã xem', async () => {
+  it('lượt khác chen vào ngay sau: vẫn đọc đúng kết quả lượt của mình, không chờ mãi', async () => {
+    const { r } = mount({ cutIn: true, enabled: false });
+    await flush();
+    click(runButton(r, 'chodeli'));
+    await flush();
+    await flush();
+    expect(note(r)).toContain('Chợ Deli: sẽ đổi giá 5 · tồn 1 · thêm 2.');
+    expect(runButton(r, 'chodeli').disabled).toBe(false);
+  });
+
+  it('ẩn quá mức an toàn: hộp xác nhận nói rõ số, lượt ghi gửi kèm mã lượt xem thử', async () => {
     const big = report({ planned: { ...report().planned, create: 0, price: 0, stockUp: 0, hideBlocked: 412 }, halted: ['TOO_MANY_HIDES'] });
     const { r, m } = mount({ reports: [big, report({ mode: 'apply' })] });
     await flush();
@@ -110,7 +127,7 @@ describe('PartnerSyncCard', () => {
     expect(confirmDialog()?.textContent).toContain('Ẩn 412 món ngừng bán: nhiều hơn mức an toàn.');
     answerConfirm(true);
     await flush();
-    expect(posts(m)[1]!.body).toEqual({ apply: true, confirmHide: 412 });
+    expect(posts(m)[1]!.body).toEqual({ apply: true, confirmRunId: 'run-1' });
   });
 
   it('cờ tắt: chỉ báo số xem thử, không hỏi, không ghi', async () => {

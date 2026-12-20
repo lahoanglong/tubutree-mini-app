@@ -1181,6 +1181,8 @@ model PartnerCatalogSyncRun {
   /// RUNNING | DONE | FAILED
   status     String    @default("RUNNING")
   report     Json?
+  /// Lượt xem thử: SKU của phần bị dừng vì vượt ngưỡng ({hide, create, price}); lượt ghi xác nhận chỉ làm đúng các món này.
+  confirmSkus Json?
   error      String?
   startedAt  DateTime  @default(now())
   finishedAt DateTime?

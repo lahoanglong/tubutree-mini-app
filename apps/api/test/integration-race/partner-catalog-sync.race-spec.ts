@@ -42,7 +42,7 @@ describe('Đồng bộ danh mục đối tác (real Postgres)', () => {
         fulfilment: 'MERCHANT',
         brand: 'IT',
         slug: `it-ps-${sku.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-        name: `IT ${sku}`,
+        name: `IT ${sku} (kg)`,
         description: 'IT',
         basePrice: data.price ?? 50_000,
         isActive: data.active ?? true,
@@ -127,7 +127,8 @@ describe('Đồng bộ danh mục đối tác (real Postgres)', () => {
     expect((await v(ids.p2)).stock).toBe(50);
   });
 
-  it('món vắng quay lại nguồn: tự hiện lại (dấu ẩn của chính bộ này); món tắt tay vẫn tắt', async () => {
+  it('món vắng quay lại nguồn: tự hiện lại (dấu ẩn của chính bộ này), kể cả khi việc nền đếm đã bán đổi updatedAt; món tắt tay vẫn tắt', async () => {
+    await prisma.product.updateMany({ where: { id: ids.p3 }, data: { soldApp30d: 7 } });
     feed = { ...feed, items: [...feed.items, item(3)] };
     const r = await service().run('chodeli', { apply: true });
     expect(r.written.unhide).toBe(1);
@@ -145,6 +146,31 @@ describe('Đồng bộ danh mục đối tác (real Postgres)', () => {
     const r = await service().run('chodeli', { apply: true });
     expect(r.written.unhide).toBe(0);
     expect((await p(ids.p3)).isActive).toBe(false);
+  });
+
+  it('SKU cũ có 8 ký tự cuối bắt đầu bằng MH (không phải hàng Mua hộ): vẫn nhận về, không tạo món trùng', async () => {
+    const mhId = `cmit${tag}0007mh${randCode(6).toLowerCase()}`;
+    const legacyMh = await product(`CDL-${mhId.slice(-8).toUpperCase()}`);
+    feed = { ...feed, items: [...feed.items, { ...item(1), key: mhId, sku: `CDL-${mhId}`, name: `IT món MH ${tag}`, slugBase: `cdl-${mhId}` }] };
+    const r = await service().run('chodeli', { apply: true });
+    expect(r.written.adopt).toBe(1);
+    expect(r.written.create).toBe(0);
+    expect((await v(legacyMh)).sku).toBe(`CDL-${mhId}`);
+    expect((await v(ids.p4)).sku).toBe(`CDL-MH-${tag.toUpperCase()}`);
+  });
+
+  it('ẩn hàng loạt: lượt xem thử dừng và lưu đúng các SKU; ghi kèm mã lượt đó thì ẩn đúng các món đó; mã lượt lạ thì từ chối', async () => {
+    const extra = [];
+    for (let i = 0; i < 6; i += 1) extra.push(await product(`CDL-cmit${tag}x${i}${randCode(10).toLowerCase()}`));
+    const dry = await service().run('chodeli', { apply: false });
+    expect(dry.halted).toContain('TOO_MANY_HIDES');
+    const dryRun = await prisma.partnerCatalogSyncRun.findFirstOrThrow({ where: { source: 'chodeli', mode: 'dry-run' }, orderBy: { startedAt: 'desc' } });
+    expect(((dryRun.confirmSkus as { hide: string[] }).hide ?? []).length).toBe(6);
+
+    await expect(service().run('chodeli', { apply: true, confirmRunId: 'cmnotarun00000000000000000' })).rejects.toMatchObject({ code: 'confirm_invalid' });
+    const r = await service().run('chodeli', { apply: true, confirmRunId: dryRun.id });
+    expect(r.written.hide).toBe(6);
+    for (const id of extra) expect((await p(id)).isActive).toBe(false);
   });
 
   it('mỗi nguồn một lượt chạy: hai lượt mở cùng lúc thì một bị từ chối', async () => {

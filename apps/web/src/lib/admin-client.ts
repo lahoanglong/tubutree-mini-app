@@ -3219,9 +3219,23 @@ export interface PartnerSyncReport {
   source: PartnerSyncSource;
   mode: 'dry-run' | 'apply';
   feed: { items: number; complete: boolean };
-  planned: { create: number; price: number; stockUp: number; stockOut: number; hide: number; unhide: number; adopt: number; reject: number; keptOff: number; newOutOfStock: number; hideBlocked: number; createBlocked: number };
+  planned: {
+    create: number;
+    price: number;
+    stockUp: number;
+    stockOut: number;
+    hide: number;
+    unhide: number;
+    adopt: number;
+    reject: number;
+    keptOff: number;
+    newOutOfStock: number;
+    hideBlocked: number;
+    createBlocked: number;
+    priceBlocked: number;
+  };
   written: { create: number; price: number; stock: number; hide: number; unhide: number; adopt: number; conflict: number };
-  halted: ('EMPTY_FEED' | 'FEED_INCOMPLETE' | 'TOO_MANY_HIDES' | 'TOO_MANY_CREATES')[];
+  halted: ('EMPTY_FEED' | 'FEED_INCOMPLETE' | 'TOO_MANY_HIDES' | 'TOO_MANY_CREATES' | 'TOO_MANY_PRICES')[];
   samples: { create: string[]; price: { sku: string; from: number; to: number }[]; hide: string[]; reject: { ref: string; reason: string }[] };
 }
 export interface PartnerSyncRun {
@@ -3237,9 +3251,11 @@ export interface PartnerSyncRun {
 export interface PartnerSyncOverview {
   enabled: boolean;
   sources: { source: PartnerSyncSource; latest: PartnerSyncRun | null; lastApply: PartnerSyncRun | null }[];
+  /** Lượt hỏi theo `runId` (lượt thẻ đang chờ); null khi không hỏi hoặc không có. */
+  run?: PartnerSyncRun | null;
 }
-export const getPartnerSync = () => apiFetch<PartnerSyncOverview>('/admin/partner-sync');
-export const runPartnerSync = (source: PartnerSyncSource, body: { apply: boolean; confirmHide?: number; confirmCreate?: number }) =>
+export const getPartnerSync = (runId?: string) => apiFetch<PartnerSyncOverview>(runId ? `/admin/partner-sync?runId=${encodeURIComponent(runId)}` : '/admin/partner-sync');
+export const runPartnerSync = (source: PartnerSyncSource, body: { apply: boolean; confirmRunId?: string }) =>
   apiFetch<{ runId: string }>(`/admin/partner-sync/${source}/run`, { method: 'POST', body });
 
 export interface WinbackPreview {

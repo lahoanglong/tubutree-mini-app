@@ -38,6 +38,7 @@ export interface PartnerSyncRunView {
 export interface PartnerSyncOverview {
   enabled: boolean;
   sources: { source: PartnerSource; latest: PartnerSyncRunView | null; lastApply: PartnerSyncRunView | null }[];
+  run: PartnerSyncRunView | null;
 }
 
 const RUN_SELECT = { id: true, mode: true, trigger: true, status: true, error: true, startedAt: true, finishedAt: true, report: true } as const;
@@ -71,16 +72,18 @@ export class PartnerSyncRunner {
   /** Mở lượt (lỗi cờ/đang chạy ném ngay cho admin thấy), chạy phần còn lại ở nền. */
   async start(source: PartnerSource, opts: PartnerSyncOptions, actorId: string): Promise<{ runId: string }> {
     const svc = this.service();
+    if (opts.apply && opts.confirmRunId) await svc.confirmedSkus(source, opts.confirmRunId);
     const runId = await svc.claim(source, opts.apply ? 'apply' : 'dry-run', 'admin', actorId);
     void svc
-      .execute(runId, source, opts)
+      .execute(runId, source, { ...opts, actorId })
       .then((r) => this.afterRun(r))
       .catch((err: unknown) => this.logger.warn(`partner sync ${source} (admin) lỗi: ${safeErrorText(err)}`));
     return { runId };
   }
 
-  async overview(): Promise<PartnerSyncOverview> {
+  async overview(runId?: string): Promise<PartnerSyncOverview> {
     const enabled = partnerSyncOn(await this.config.get<unknown>(PARTNER_SYNC_ENABLED_KEY, false));
+    const run = runId ? await this.prisma.partnerCatalogSyncRun.findUnique({ where: { id: runId }, select: RUN_SELECT }) : null;
     const sources = await Promise.all(
       PARTNER_SOURCES.map(async (source) => {
         const [latest, lastApply] = await Promise.all([
@@ -90,7 +93,7 @@ export class PartnerSyncRunner {
         return { source, latest: latest && view(latest), lastApply: lastApply && view(lastApply) };
       }),
     );
-    return { enabled, sources };
+    return { enabled, sources, run: run && view(run) };
   }
 
   @Cron(PARTNER_SYNC_CHODELI_CRON, { name: 'partner-sync.chodeli', timeZone: CRON_TZ })
@@ -120,6 +123,7 @@ export class PartnerSyncRunner {
     const parts: string[] = [];
     if (report.halted.includes('TOO_MANY_HIDES')) parts.push(`${report.planned.hideBlocked} món vắng ở nguồn, quá ngưỡng nên chưa ẩn món nào`);
     if (report.halted.includes('TOO_MANY_CREATES')) parts.push(`${report.planned.createBlocked} món mới, quá ngưỡng nên chưa tạo món nào`);
+    if (report.halted.includes('TOO_MANY_PRICES')) parts.push(`${report.planned.priceBlocked} món đổi giá cùng lúc, quá ngưỡng nên chưa đổi giá món nào`);
     if (report.halted.includes('EMPTY_FEED')) parts.push('nguồn trả danh mục trống nên chưa ẩn món nào');
     else if (report.halted.includes('FEED_INCOMPLETE')) parts.push('nguồn đọc chưa trọn (trang lỗi hoặc dòng sai khuôn) nên chưa ẩn món nào');
     if (report.planned.reject > 0) parts.push(`${report.planned.reject} dòng bị bỏ (giá lệch quá 5 lần, đổi đơn vị, mã trùng…)`);
