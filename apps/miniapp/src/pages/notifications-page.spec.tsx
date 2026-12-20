@@ -135,7 +135,7 @@ describe('Trang Thông báo: khung DS v2 (C-076, C-114)', () => {
     await screen.findByText('Chưa có thông báo nào');
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Mua sắm ngay' }));
-    expect(mocks.navigate).toHaveBeenCalledWith('/browse');
+    expect(mocks.navigate).toHaveBeenCalledWith('/browse', { replace: true });
     empty.unmount();
 
     mocks.getNotifications.mockRejectedValue(new Error('boom'));
