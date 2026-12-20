@@ -320,7 +320,7 @@ ${operator(support, vars)}
 Phí vận chuyển tính riêng cho từng kiện hàng và hiện trước khi bạn đặt hàng.
 
 ${shipping}
-- Phần hàng của gian hàng đối tác: phí do gian hàng đó đặt.
+- Phần hàng giao thẳng từ kho nhà cung cấp: phí theo mức của kho đó, hiện ở giỏ hàng.
 
 Xem thêm [Chính sách vận chuyển](/chinh-sach/van-chuyen).
 
@@ -346,8 +346,8 @@ Hotline ${support.hotline} hoặc email ${support.email}.`;
 function khieuNai(vars: LegalVars, support: LegalSupport): string {
   const returnReply =
     vars.returnWindowDays > 0
-      ? 'Yêu cầu đổi trả được phản hồi trong 24 giờ làm việc.'
-      : 'Phản ánh về hàng lỗi, thiếu hoặc sai khi nhận được phản hồi trong 24 giờ làm việc.';
+      ? 'Yêu cầu đổi trả được phản hồi trong 1 ngày làm việc.'
+      : 'Phản ánh về hàng lỗi, thiếu hoặc sai khi nhận được phản hồi trong 1 ngày làm việc.';
   return `## 1. Phạm vi
 
 Trang này nêu cách bạn gửi phản ánh, khiếu nại tới ${companyName(vars)} ("Tubu Tree") và cách Tubu Tree giải quyết.
@@ -369,7 +369,7 @@ Bạn nên gửi kèm:
 ## 3. Các bước xử lý
 
 1. Tiếp nhận: Tubu Tree nhận phản ánh của bạn qua một trong các kênh trên.
-2. Xác nhận: trong 24 giờ làm việc, Tubu Tree báo bạn đã nhận được.
+2. Xác nhận: trong 1 ngày làm việc, Tubu Tree báo bạn đã nhận được.
 3. Xác minh: Tubu Tree kiểm tra đơn hàng. Có thể nhờ bạn gửi thêm ảnh, video hoặc gửi lại hàng.
 4. Trả lời: Tubu Tree báo kết quả và cách xử lý, ví dụ đổi hàng, nhận lại hàng hoặc hoàn tiền.
 
@@ -377,7 +377,7 @@ Bạn nên gửi kèm:
 
 - ${returnReply}
 - Khiếu nại khác được giải quyết trong tối đa ${COMPLAINT_WORKING_DAYS} ngày làm việc kể từ khi Tubu Tree nhận đủ thông tin.
-- Với hàng do gian hàng đối tác giao, Tubu Tree vẫn là đầu mối tiếp nhận và làm việc với gian hàng thay bạn.
+- Với hàng giao thẳng từ kho nhà cung cấp, Tubu Tree vẫn là đầu mối tiếp nhận và chịu trách nhiệm giải quyết.
 
 Điều kiện và cách hoàn tiền xem tại [Chính sách đổi trả](/chinh-sach/doi-tra) và [Chính sách và hình thức thanh toán](/chinh-sach/thanh-toan).
 
@@ -414,7 +414,7 @@ Xem thêm [Chính sách vận chuyển](/chinh-sach/van-chuyen).
 ## 4. Hình thức thanh toán áp dụng
 
 - Thanh toán khi nhận hàng (COD) áp dụng tối đa ${formatVnd(COD_MAX_PER_PARCEL)} cho mỗi kiện hàng.
-- Hàng của gian hàng đối tác chỉ thanh toán khi nhận hàng (COD) hoặc bằng Ví Tubu.
+- Hàng giao thẳng từ kho nhà cung cấp chỉ thanh toán khi nhận hàng (COD) hoặc bằng Ví Tubu.
 
 Xem thêm [Chính sách và hình thức thanh toán](/chinh-sach/thanh-toan).
 

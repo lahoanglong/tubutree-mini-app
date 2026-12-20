@@ -566,7 +566,8 @@ describe('legal — ba trang bổ sung cho hồ sơ Bộ Công Thương (gia, kh
     expect(text).toContain('0900 111 222');
     expect(text).toContain('ho-tro@example.vn');
     for (const step of ['1. Tiếp nhận', '2. Xác nhận', '3. Xác minh', '4. Trả lời']) expect(text).toContain(step);
-    expect(text).toContain('24 giờ làm việc');
+    expect(text).toContain('1 ngày làm việc');
+    expect(text).not.toContain('gian hàng đối tác');
     expect(text).toContain(`tối đa ${LEGAL_COMPLAINT_WORKING_DAYS} ngày làm việc`);
     expect(text).toContain('Tubu Tree vẫn là đầu mối');
     expect(text).toContain('toà án');
