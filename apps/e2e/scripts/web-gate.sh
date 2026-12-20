@@ -114,6 +114,10 @@ export E2E_LOG_DIR="${E2E_LOG_DIR:-$E2E_DIR/server-logs}"
   # Q-T8: E2E_ZONES_ON=1 dựng khu Thực phẩm + Hoa với cờ khu BẬT (chỉ DB tạm) cho zones-real-api.web.spec.ts.
   if [[ "${E2E_ZONES_ON:-}" == "1" ]]; then
     npx tsx -e "require('../e2e/tests/support/zones-db').seedZonesOn().then((ok) => { if (!ok) { console.error('seedZonesOn không ghi được DB tạm'); process.exit(1); } })"
+    # E2E_MUAHO_ON=1: dịch vụ đồng bộ Mua hộ ghi feed ERP mẫu vào gian cho-deli (cần gian từ seedZonesOn) cho muaho-zone.web.spec.ts.
+    if [[ "${E2E_MUAHO_ON:-}" == "1" ]]; then
+      npx tsx -e "require('../e2e/tests/support/muaho-db').seedMuaHoOn().then((ok) => { if (!ok) { console.error('seedMuaHoOn không ghi được DB tạm'); process.exit(1); } })"
+    fi
   fi
   # Q-T67: E2E_WHEEL_ON=1 bật event_wheel.enabled (chỉ DB tạm) cho event-wheel-real-api.web.spec.ts.
   if [[ "${E2E_WHEEL_ON:-}" == "1" ]]; then
@@ -156,4 +160,7 @@ export E2E_API_PREBOOTED=1
 rm -rf "$ROOT/apps/web/.next/cache/fetch-cache"
 
 cd "$E2E_DIR"
-E2E_SCOPE=web npx playwright test "$@"
+# E2E_GATE_SCOPE=all: thêm project Zalo Mini App (Vite) chạy trên cùng API + DB tạm, cho spec Mini đọc dữ liệu thật (muaho-zone.miniapp.spec.ts).
+GATE_SCOPE="${E2E_GATE_SCOPE:-web}"
+[[ "$GATE_SCOPE" == "all" ]] && GATE_SCOPE=""
+E2E_SCOPE="$GATE_SCOPE" npx playwright test "$@"
