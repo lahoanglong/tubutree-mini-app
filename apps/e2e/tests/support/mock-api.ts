@@ -394,6 +394,10 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       // Cờ mới đều tắt như PROD: xuất dữ liệu, tra mã đóng gói và ảnh đóng gói trả 404; danh sách rỗng ở nơi API trả mảng.
       api.fallback('GET', '/me/data-export', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/me/subscriptions/boxes', []);
+      // Lượt quay thêm (nhiệm vụ, đố vui, Phân loại rác): mặc định như PROD khi cờ event_quests.enabled tắt.
+      api.fallback('GET', '/event-quests/:slug', { enabled: false });
+      api.fallback('GET', '/event-quests/:slug/quiz', reply(404, { statusCode: 404, message: 'Sự kiện chưa mở hoặc đã kết thúc.' }));
+      api.fallback('GET', '/admin/event-quests/events/:id', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/staff/packing/lookup', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/staff/packing/photos', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/admin/short-links', []);

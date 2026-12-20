@@ -58,6 +58,8 @@ export async function pointsRoom(
   event: { id: string; configJson: unknown },
   userId: string,
   fresh = false,
+  /** Màn hình khách truyền bản tổng đã lưu vài giây; lượt quay không truyền, luôn cộng số mới trong transaction. */
+  usedTotalOf?: () => Promise<number>,
 ): Promise<{ room: number; roomTotal: number } | null> {
   let configJson = event.configJson;
   if (fresh && db.seasonalEvent) {
@@ -67,7 +69,7 @@ export async function pointsRoom(
   const cfg = parseEventConfig(configJson);
   if (!hasPointsBudget(cfg)) return null;
   const [usedTotal, usedUser] = await Promise.all([
-    pointsGranted(db, event.id),
+    usedTotalOf ? usedTotalOf() : pointsGranted(db, event.id),
     pointsGranted(db, event.id, userId),
   ]);
   const roomTotal = Math.max(0, cfg.pointsTotalCap! - usedTotal);

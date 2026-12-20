@@ -7,7 +7,7 @@ import { EventWheelService } from './event-wheel.service';
  * Cơ sở dữ liệu giả đủ cho vòng quay: khoá tư vấn giữ tới hết transaction, câu UPDATE có điều kiện và khoá duy nhất là nguyên tử,
  * mọi lời gọi nhường lượt để các transaction chen nhau.
  */
-function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: Record<string, number>; maxPhysical?: number; budget?: { total: number; perUser: number } | null; stock?: number; delivered?: number; unverified?: string[] }) {
+function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: Record<string, number>; maxPhysical?: number; budget?: { total: number; perUser: number } | null; stock?: number; delivered?: number; unverified?: string[]; extraMissions?: any[] }) {
   const now = Date.now();
   const event = {
     id: 'e1',
@@ -43,6 +43,7 @@ function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: R
     { code: 'LOGIN_BONUS', title: '', url: null, targetCount: 1, ticketsReward: 3, maxCompletions: 1, sortOrder: 0, isActive: true },
     { code: 'ORDER_199K', title: '', url: null, targetCount: 1, ticketsReward: 2, maxCompletions: 3, sortOrder: 20, isActive: true },
     { code: 'FOLLOW_SHOPEE_TUBUTREE', title: 'Shopee', url: 'https://s.shopee.vn/x', targetCount: 1, ticketsReward: 1, maxCompletions: 1, sortOrder: 10, isActive: true },
+    ...(opts.extraMissions ?? []),
   ];
   const ledger: any[] = [];
   const spins: any[] = [];
@@ -150,6 +151,9 @@ function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: R
     },
   });
   const prisma: any = client([]);
+  const queryRaw = jest.fn(async () => [{ n: 0 }]);
+  prisma.$queryRaw = queryRaw;
+  const findEvent = jest.spyOn(prisma.seasonalEvent, 'findUnique');
   prisma.$transaction = async (fn: (tx: any) => Promise<unknown>) => {
     const held: Array<() => void> = [];
     try {
@@ -161,7 +165,8 @@ function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: R
   const config: any = { get: async () => true };
   const loyalty: any = { pointsExpiresAt: async () => new Date(now + 86_400_000) };
   const env: any = { get: () => 'secret' };
-  const svc = new EventWheelService(prisma, config, loyalty, env);
+  const analytics: any = { recordManyBestEffort: jest.fn(async () => undefined) };
+  const svc = new EventWheelService(prisma, config, loyalty, env, analytics);
   jest.spyOn(svc as any, 'grant').mockImplementation(async (...args: any[]) => {
     const [tx, ev, prize, ctx] = args;
     const spin = await tx.seasonalEventSpin.create({
@@ -173,7 +178,8 @@ function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: R
     return { id: spin.id, prizeId: prize.id, label: prize.label, type: prize.type };
   });
   const tickets = (userId: string) => ledger.filter((l) => l.userId === userId).reduce((s, l) => s + l.delta, 0);
-  return { svc, prisma, ledger, spins, claims, prizes, tickets, event, lockLog };
+  const recorded = () => analytics.recordManyBestEffort.mock.calls.flatMap((c: any[]) => c[0]);
+  return { svc, prisma, ledger, spins, claims, prizes, tickets, event, lockLog, analytics, recorded, queryRaw, findEvent };
 }
 
 const U = { u1: '0901234567', u2: '0907654321' };
@@ -367,6 +373,71 @@ describe('Kho quà lúc quay', () => {
     const out = await w.svc.spin(slug, 'u1', 'key-gift-4');
     expect(out.result.type).toBe('POINTS');
     expect(w.claims).toHaveLength(2);
+  });
+
+  it('lượt bốc ra Điểm Xanh không khoá kho quà nào (đông khách không xếp hàng sau quà hiện vật)', async () => {
+    const w = world({
+      prizes: [
+        { type: 'PHYSICAL_GIFT', weight: 1, totalQuota: 100 },
+        { type: 'POINTS', weight: 1_000_000 },
+      ],
+      users: { u1: '0901234567' },
+      tickets: { u1: 1 },
+    });
+    const out = await w.svc.spin(slug, 'u1', 'k-points');
+    expect(out.result.type).toBe('POINTS');
+    expect(w.lockLog.filter((k) => k.startsWith('event-wheel:gift-stock:'))).toEqual([]);
+  });
+
+  it('trúng quà hiện vật: chỉ khoá kho đúng món vừa bốc, không khoá các món khác', async () => {
+    const w = world({
+      prizes: [
+        { type: 'PHYSICAL_GIFT', weight: 1_000_000, totalQuota: 100 },
+        { type: 'PHYSICAL_GIFT', variationId: 'v2', weight: 1, totalQuota: 100 },
+      ],
+      users: { u1: '0901234567' },
+      tickets: { u1: 1 },
+    });
+    const out = await w.svc.spin(slug, 'u1', 'k-one');
+    expect(out.result.type).toBe('PHYSICAL_GIFT');
+    expect(w.lockLog.filter((k) => k.startsWith('event-wheel:gift-stock:'))).toEqual(['event-wheel:gift-stock:v1']);
+  });
+
+  it('60 lượt quay cùng lúc, kho 2: đúng 2 quà hiện vật, mọi lượt khác nhận Điểm Xanh, không lượt nào lỗi', async () => {
+    const users = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`m${i}`, `09${String(20_000_000 + i)}`]));
+    const w = world({
+      prizes: [
+        { type: 'PHYSICAL_GIFT', weight: 1, totalQuota: 100 },
+        { type: 'POINTS', weight: 1 },
+      ],
+      users,
+      tickets: Object.fromEntries(Object.keys(users).map((u) => [u, 1])),
+      stock: 2,
+    });
+    const out = await Promise.all(Object.keys(users).map((u) => w.svc.spin(slug, u, `k-${u}`)));
+    const gifts = out.filter((o) => o.result.type === 'PHYSICAL_GIFT').length;
+    expect(gifts).toBeLessThanOrEqual(2);
+    expect(w.claims).toHaveLength(gifts);
+    expect(out.filter((o) => o.result.type === 'POINTS')).toHaveLength(60 - gifts);
+    // Chỉ lượt bốc trúng quà mới khoá kho: số lần khoá kho bằng số lượt bốc ra quà, không phải 60.
+    expect(w.lockLog.filter((k) => k.startsWith('event-wheel:gift-stock:')).length).toBeLessThan(60);
+  });
+
+  it('quà thiếu kho, ô điểm vượt trần, chỉ còn "Thêm 1 lượt": hết quà, không quay mãi miễn phí', async () => {
+    const w = world({
+      prizes: [
+        { type: 'PHYSICAL_GIFT', weight: 1_000_000, totalQuota: 100 },
+        { type: 'EXTRA_SPIN', weight: 1 },
+        { type: 'POINTS', pointsAmount: 10, weight: 1 },
+      ],
+      users: { u1: '0901234567' },
+      tickets: { u1: 1 },
+      stock: 1,
+      budget: { total: 1_000_000, perUser: 5 },
+    });
+    w.claims.push({ id: 'h', userId: 'x1', variationId: 'v1', status: 'AVAILABLE', orderId: null, expiresAt: new Date(Date.now() + 60_000) });
+    await expect(w.svc.spin(slug, 'u1', 'k-loop')).rejects.toThrow(/phát hết/);
+    expect(w.tickets('u1')).toBe(1);
   });
 
   it('quà đã giao hoặc hết hạn không chiếm kho', async () => {
@@ -577,6 +648,24 @@ describe('Nhiệm vụ đơn 199k', () => {
 describe('Trần Điểm Xanh của sự kiện', () => {
   const pts = (n: number, extra: object = {}) => ({ type: 'POINTS', pointsAmount: n, ...extra });
   const pointsOf = (w: ReturnType<typeof world>) => w.spins.reduce((n: number, x: any) => n + (x.pointsAmount ?? 0), 0);
+  const totalSums = (spy: jest.SpyInstance) => spy.mock.calls.filter(([a]) => !('userId' in a.where)).length;
+
+  it('màn quay của nhiều khách: tổng điểm cả sự kiện cộng một lần rồi dùng lại vài giây; lượt quay vẫn cộng số mới', async () => {
+    const w = world({ prizes: [pts(10)], users: { u1: '0901234567', u2: '0907654321' }, tickets: { u1: 1, u2: 1 }, budget: { total: 1_000_000, perUser: 1_000 } });
+    const spy = jest.spyOn(w.prisma.seasonalEventSpin, 'aggregate');
+    await w.svc.view(slug, 'u1');
+    await w.svc.view(slug, 'u2');
+    await w.svc.view(slug, 'u1');
+    expect(totalSums(spy)).toBe(1);
+  });
+
+  it('màn hình còn giữ tổng cũ: lượt quay vẫn đọc tổng mới, không phát vượt trần', async () => {
+    const w = world({ prizes: [pts(10)], users: { u1: '0901234567', u2: '0907654321' }, tickets: { u1: 1, u2: 1 }, budget: { total: 10, perUser: 10 } });
+    await w.svc.view(slug, 'u1');
+    await w.svc.spin(slug, 'u2', 'k-u2');
+    await expect(w.svc.spin(slug, 'u1', 'k-u1')).rejects.toThrow(/phát hết/);
+    expect(pointsOf(w)).toBe(10);
+  });
 
   it('nhiều khách quay cùng lúc sát trần tổng: tổng điểm phát ra không vượt trần, lượt không phát được thì không bị trừ', async () => {
     const users: Record<string, string> = {};
@@ -695,5 +784,152 @@ describe('Trần Điểm Xanh của sự kiện', () => {
     const guest: any = await (w.svc as any).stateOf(await (w.svc as any).load(slug), null);
     expect(guest.prizes.map((x: any) => x.label)).toEqual(['nho', 'lon']);
     expect(guest.milestones.find((m: any) => m.at === 3).labels).toEqual(['ruong-bac']);
+  });
+});
+
+describe('Giáng Sinh 20/12: quà hiện vật tự vào giỏ khi trúng', () => {
+  const giftWorld = () =>
+    world({ prizes: [{ type: 'PHYSICAL_GIFT', weight: 1_000_000, totalQuota: 10 }], users: U, tickets: { u1: 2 }, maxPhysical: 2 });
+
+  it('trúng quà hiện vật: quà nằm trong giỏ ngay (IN_CART), không cần bấm "Nhận quà ngay"; câu kết quả nói đã vào giỏ', async () => {
+    const w = giftWorld();
+    const out = await w.svc.spin(slug, 'u1', 'key-gift-1');
+    expect(out.result.type).toBe('PHYSICAL_GIFT');
+    expect(w.claims).toHaveLength(1);
+    expect(w.claims[0]).toMatchObject({ status: 'IN_CART', userId: 'u1' });
+    expect(out.result.line).toMatch(/Quà đã nằm trong giỏ, giữ đến \d\d\/\d\d/);
+    expect(out.state.me!.gifts[0]).toMatchObject({ status: 'IN_CART' });
+  });
+
+  it('mỗi lúc chỉ một quà trong giỏ: quà mới vào giỏ, quà cũ đang trong giỏ về Túi quà', async () => {
+    const w = giftWorld();
+    w.claims.push({ id: 'old', eventId: 'e1', userId: 'u1', variationId: 'v1', status: 'IN_CART', orderId: null, expiresAt: new Date(Date.now() + 60_000) });
+    await w.svc.spin(slug, 'u1', 'key-gift-2');
+    expect(w.claims.find((c) => c.id === 'old')!.status).toBe('AVAILABLE');
+    expect(w.claims.filter((c) => c.status === 'IN_CART')).toHaveLength(1);
+  });
+
+  it('vẫn giữ chống gian lận: SĐT chưa xác minh không trúng quà hiện vật nên không có gì vào giỏ', async () => {
+    const w = world({ prizes: [{ type: 'PHYSICAL_GIFT', weight: 1_000_000, totalQuota: 10 }, { type: 'POINTS', weight: 1 }], users: U, tickets: { u1: 1 }, unverified: ['u1'] });
+    const out = await w.svc.spin(slug, 'u1', 'key-gift-3');
+    expect(out.result.type).toBe('POINTS');
+    expect(w.claims).toHaveLength(0);
+  });
+
+  it('gửi lại cùng khoá quay không tạo thêm quà, không đổi trạng thái', async () => {
+    const w = giftWorld();
+    await w.svc.spin(slug, 'u1', 'key-gift-4');
+    const again = await w.svc.spin(slug, 'u1', 'key-gift-4');
+    expect(w.claims).toHaveLength(1);
+    expect(w.claims[0].status).toBe('IN_CART');
+    expect(again.result.line).toMatch(/Quà đã nằm trong giỏ/);
+  });
+});
+
+describe('Giáng Sinh 20/12: theo dõi quay / trúng / nhận quà kèm nguồn mời', () => {
+  const src = { source: 'zalo', campaign: 'xmas2026', medium: 'invite', ref: 'ABC123' };
+
+  it('một lượt quay ghi event_wheel_spin và event_wheel_win kèm src/utm/ref; quà vào giỏ ghi thêm event_wheel_claim', async () => {
+    const w = world({ prizes: [{ type: 'PHYSICAL_GIFT', weight: 1_000_000, totalQuota: 10 }], users: U, tickets: { u1: 1 } });
+    await w.svc.spin(slug, 'u1', 'key-track-1', src);
+    const ev = w.recorded();
+    expect(ev.map((e: any) => e.eventName)).toEqual(['event_wheel_spin', 'event_wheel_win', 'event_wheel_claim']);
+    for (const e of ev) {
+      expect(e).toMatchObject({ userId: 'u1', entrySource: 'zalo', campaign: 'xmas2026', refCode: 'ABC123' });
+      expect(e.props).toMatchObject({ eventSlug: slug, medium: 'invite' });
+    }
+    expect(ev[1].props).toMatchObject({ prizeType: 'PHYSICAL_GIFT' });
+    expect(ev[2].props.claimId).toBe(w.claims[0].id);
+  });
+
+  it('trúng Điểm Xanh: không có event_wheel_claim; thiếu nguồn thì để trống, không đoán', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U, tickets: { u1: 1 } });
+    await w.svc.spin(slug, 'u1', 'key-track-2');
+    const ev = w.recorded();
+    expect(ev.map((e: any) => e.eventName)).toEqual(['event_wheel_spin', 'event_wheel_win']);
+    expect(ev[0]).toMatchObject({ entrySource: null, campaign: null, refCode: null });
+  });
+
+  it('gửi lại cùng khoá (mạng chập) không ghi trùng sự kiện', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U, tickets: { u1: 2 } });
+    await w.svc.spin(slug, 'u1', 'key-track-3', src);
+    await w.svc.spin(slug, 'u1', 'key-track-3', src);
+    expect(w.recorded().filter((e: any) => e.eventName === 'event_wheel_spin')).toHaveLength(1);
+  });
+
+  it('khách tự bấm "Nhận quà ngay" cho quà trong túi: ghi event_wheel_claim kèm nguồn', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U });
+    w.claims.push({ id: 'c1', eventId: 'e1', userId: 'u1', variationId: 'v1', status: 'AVAILABLE', orderId: null, expiresAt: new Date(Date.now() + 60_000) });
+    await w.svc.setInCart('u1', 'c1', true, src);
+    expect(w.recorded()).toEqual([expect.objectContaining({ eventName: 'event_wheel_claim', entrySource: 'zalo', props: expect.objectContaining({ claimId: 'c1', auto: false }) })]);
+  });
+
+  it('ghi analytics hỏng không làm hỏng lượt quay', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U, tickets: { u1: 1 } });
+    w.analytics.recordManyBestEffort.mockRejectedValueOnce(new Error('db down'));
+    await expect(w.svc.spin(slug, 'u1', 'key-track-4')).resolves.toBeDefined();
+    expect(w.tickets('u1')).toBe(0);
+  });
+});
+
+describe('Giáng Sinh 20/12: màn cho khách chưa đăng nhập và khách thiếu SĐT', () => {
+  it('khách chưa đăng nhập thấy số lượt chào mừng để mời đăng nhập; khách có SĐT không bị báo thiếu', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U });
+    const guest: any = await w.svc.view(slug, null);
+    expect(guest.event.welcomeTickets).toBe(3);
+    expect(guest.me).toBeNull();
+    const mine: any = await w.svc.view(slug, 'u1');
+    expect(mine.me.needsPhone).toBe(false);
+  });
+
+  it('tài khoản chưa có SĐT: màn báo cần thêm SĐT', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: { u9: '' } });
+    const mine: any = await w.svc.view(slug, 'u9');
+    expect(mine.me.needsPhone).toBe(true);
+  });
+});
+
+describe('Giáng Sinh 20/12: chịu tải', () => {
+  it('khách chưa đăng nhập: 50 lần xem trong 30 giây chỉ đọc DB một lần; khách đã đăng nhập không dùng chung bản lưu', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U });
+    const out = await Promise.all(Array.from({ length: 50 }, () => w.svc.view(slug, null)));
+    expect(out.every((o) => o.me === null)).toBe(true);
+    expect(w.findEvent).toHaveBeenCalledTimes(1);
+    const mine = await w.svc.view(slug, 'u1');
+    expect(mine.me).not.toBeNull();
+    expect(w.findEvent).toHaveBeenCalledTimes(2);
+  });
+
+  it('bản lưu cho khách hết hạn sau 30 giây', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    try {
+      const w = world({ prizes: [{ type: 'POINTS' }], users: U });
+      await w.svc.view(slug, null);
+      jest.advanceTimersByTime(31_000);
+      await w.svc.view(slug, null);
+      expect(w.findEvent).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('active(): lưu 30 giây', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U });
+    const findFirst = jest.fn(async () => ({ slug }));
+    w.prisma.seasonalEvent.findFirst = findFirst;
+    await Promise.all(Array.from({ length: 20 }, () => w.svc.active()));
+    expect(findFirst).toHaveBeenCalledTimes(1);
+  });
+
+  it('nhiệm vụ "Xem 3 sản phẩm": đếm trên analytics_events không chạy lại ở mỗi lượt quay (lưu theo khách 60 giây)', async () => {
+    const w = world({
+      prizes: [{ type: 'POINTS' }],
+      users: U,
+      tickets: { u1: 5 },
+      extraMissions: [{ code: 'VIEW_PRODUCTS_3', title: 'Xem', url: null, targetCount: 3, ticketsReward: 1, maxCompletions: 1, sortOrder: 30, isActive: true }],
+    });
+    await w.svc.view(slug, 'u1');
+    for (let i = 0; i < 4; i++) await w.svc.spin(slug, 'u1', `key-load-${i}x`);
+    expect(w.queryRaw).toHaveBeenCalledTimes(1);
   });
 });

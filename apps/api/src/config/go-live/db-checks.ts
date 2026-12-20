@@ -154,6 +154,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261218210000_order_items_subscription_id',
   // Thêm cột cancelAckedAt (nullable) vào partner_order_pushes: "đã kiểm tay" lệnh huỷ tách khỏi lệnh tạo; image cũ không đọc/ghi cột này.
   '20261219040000_partner_order_pushes_cancel_acked_at',
+  // Chỉ thêm index seasonal_event_spins(eventId, prizeType) cho phép cộng điểm vòng quay; không đổi cột, image cũ không biết tới. lock_timeout 5s.
+  '20261220110000_seasonal_event_spins_event_prize_type_idx',
 ];
 
 /**

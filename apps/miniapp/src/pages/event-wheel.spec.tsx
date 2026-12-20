@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), navigate: vi.fn(), notify: vi.fn(), open: vi.fn(), copy: vi.fn() }));
+const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), navigate: vi.fn(), notify: vi.fn(), open: vi.fn(), copy: vi.fn(), attr: vi.fn() }));
+vi.mock('../utils/entry-source', () => ({ getSessionAttribution: m.attr }));
 vi.mock('zmp-ui', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   Page: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -37,7 +38,7 @@ const groups = (shopee: object[], rest: object[] = []) => [
   ...(rest.length ? [{ title: 'Xem thêm kênh khác', collapsed: true, items: rest }] : []),
 ];
 const state = (me: object = {}) => ({
-  event: { slug: 'christmas-2026', title: 'Vòng quay Giáng Sinh 2026', themeKey: 'christmas', color: null, hero: '#8c1c13', accent: '#1f4d35', bannerImage: null, endsAt: '2027-01-01T00:00:00Z', rules: ['Một quà hiện vật mỗi số điện thoại.'], open: true },
+  event: { slug: 'christmas-2026', title: 'Vòng quay Giáng Sinh 2026', themeKey: 'christmas', color: null, hero: '#8c1c13', accent: '#1f4d35', bannerImage: null, endsAt: '2027-01-01T00:00:00Z', rules: ['Một quà hiện vật mỗi số điện thoại.'], open: true, welcomeTickets: 3, giftClaimExpireDays: 7 },
   prizes: [
     { id: 'p1', label: '50 Điểm Xanh', type: 'POINTS', d: 'M0 0Z', angle: 90, text: '50 Điểm Xanh', fill: '#8c1c13' },
     { id: 'p2', label: 'Ly tre', type: 'PHYSICAL_GIFT', d: 'M0 0Z', angle: 270, text: 'Ly tre', fill: '#1f4d35' },
@@ -48,6 +49,7 @@ const state = (me: object = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  m.attr.mockReturnValue(null);
   m.get.mockResolvedValue({ slug: 'christmas-2026' });
   m.open.mockResolvedValue(undefined);
   m.copy.mockResolvedValue(true);
@@ -67,7 +69,7 @@ describe('Trang quay quà (Mini App)', () => {
     m.post.mockResolvedValue({ ...state(), welcome: 0 });
     render(<EventWheelPage path="/su-kien/christmas-2026" />);
     await screen.findByText('Vòng quay Giáng Sinh 2026');
-    expect(m.get).not.toHaveBeenCalled();
+    expect(m.get).not.toHaveBeenCalledWith('/event-wheel/active');
   });
 
   it('hết lượt: nút quay bị khoá', async () => {
@@ -140,7 +142,7 @@ describe('Trang quay quà (Mini App)', () => {
     expect(await screen.findByText('Còn 7 ngày để nhận')).toBeInTheDocument();
     m.post.mockResolvedValue({ ok: true });
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Nhận quà ngay' })));
-    expect(m.post).toHaveBeenLastCalledWith('/event-wheel/gifts/c1/cart', { on: true });
+    expect(m.post).toHaveBeenLastCalledWith('/event-wheel/gifts/c1/cart', expect.objectContaining({ on: true, platform: 'miniapp' }));
     expect(m.navigate).toHaveBeenCalledWith('/cart');
   });
 
@@ -149,5 +151,107 @@ describe('Trang quay quà (Mini App)', () => {
     render(<EventWheelPage path="/quay-qua" />);
     expect(await screen.findByRole('button', { name: 'Mở Rương Bạc' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Mở Rương Vàng' })).toBeNull();
+  });
+
+  const openWheel = async (s: object) => {
+    m.post.mockResolvedValue({ ...s, welcome: 0 });
+    render(<EventWheelPage path="/quay-qua" />);
+    await screen.findByText('Vòng quay Giáng Sinh 2026');
+  };
+  const physicalWin = { id: 's1', prizeId: 'p2', label: 'Ly tre', type: 'PHYSICAL_GIFT', line: 'Chúc mừng bạn nhận được Ly tre! Quà đã nằm trong giỏ, giữ đến 29/12.' };
+  const gift = (status: string) => ({ id: 'c1', label: 'Ly tre', status, expiresAt: '2027-01-01T00:00:00Z', live: true, sub: 'Còn 7 ngày để nhận' });
+
+  it('quay: gửi kèm nguồn mở app (src, utm, ref) và nền tảng miniapp', async () => {
+    m.attr.mockReturnValue({ source: 'zalo-ban-be', campaign: 'xmas-wheel-2026', medium: 'share', refCode: 'ABC12' });
+    await openWheel(state());
+    m.post.mockReturnValue(new Promise(() => undefined));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Quay (còn 3 lượt)' })));
+    expect(m.post.mock.calls.at(-1)![0]).toBe('/event-wheel/events/christmas-2026/spin');
+    expect(m.post.mock.calls.at(-1)![1]).toMatchObject({ source: 'zalo-ban-be', campaign: 'xmas-wheel-2026', medium: 'share', ref: 'ABC12', platform: 'miniapp', key: expect.any(String) });
+  });
+
+  it('quay: nguồn thiếu thì bỏ khỏi thân gửi, không gửi trường rỗng', async () => {
+    m.attr.mockReturnValue({ source: 'oa' });
+    await openWheel(state());
+    m.post.mockReturnValue(new Promise(() => undefined));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Quay (còn 3 lượt)' })));
+    expect(m.post.mock.calls.at(-1)![1]).toEqual({ source: 'oa', platform: 'miniapp', key: expect.any(String) });
+  });
+
+  it('quay: mở app không kèm nguồn thì chỉ gửi nền tảng và khoá', async () => {
+    await openWheel(state());
+    m.post.mockReturnValue(new Promise(() => undefined));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Quay (còn 3 lượt)' })));
+    expect(m.post.mock.calls.at(-1)![1]).toEqual({ platform: 'miniapp', key: expect.any(String) });
+  });
+
+  it('Nhận quà ngay: gửi kèm nguồn mở app', async () => {
+    m.attr.mockReturnValue({ source: 'oa', refCode: 'ABC12' });
+    await openWheel(state({ gifts: [gift('AVAILABLE')] }));
+    m.post.mockResolvedValue({ ok: true });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Nhận quà ngay' })));
+    expect(m.post).toHaveBeenLastCalledWith('/event-wheel/gifts/c1/cart', { source: 'oa', ref: 'ABC12', platform: 'miniapp', on: true });
+  });
+
+  it('trúng quà hiện vật đã tự vào giỏ: nút Xem giỏ hàng, chỉ mở giỏ, không gọi lại lệnh đưa vào giỏ', async () => {
+    await openWheel(state());
+    vi.useFakeTimers();
+    m.post.mockResolvedValue({ result: physicalWin, state: state({ tickets: 2, spins: 1, gifts: [gift('IN_CART')] }) });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Quay (còn 3 lượt)' })));
+    await act(async () => vi.advanceTimersByTime(4300));
+    m.post.mockClear();
+    const dialog = screen.getByRole('dialog', { name: 'Ly tre' });
+    expect(dialog).toHaveTextContent('Quà đã nằm trong giỏ');
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Xem giỏ hàng' })));
+    expect(m.post).not.toHaveBeenCalled();
+    expect(m.navigate).toHaveBeenCalledWith('/cart');
+  });
+
+  it('túi quà: quà đã trong giỏ có nút Xem giỏ, chỉ mở giỏ, không gọi lệnh đưa vào giỏ', async () => {
+    await openWheel(state({ gifts: [gift('IN_CART')] }));
+    m.post.mockClear();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Xem giỏ' })));
+    expect(m.post).not.toHaveBeenCalled();
+    expect(m.navigate).toHaveBeenCalledWith('/cart');
+  });
+
+  it('đủ lượt mở rương: có câu mời mở rương phía trên nút mở rương', async () => {
+    await openWheel(state({ spins: 3 }));
+    const line = screen.getByText('Bạn đã quay đủ 3 lượt! Mở Rương Bạc để nhận thêm một món quà nhỏ.');
+    const button = screen.getByRole('button', { name: 'Mở Rương Bạc' });
+    expect(line.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('hết lượt và không còn nhiệm vụ: nút Đã hết lượt quay bị khoá và có lời cảm ơn', async () => {
+    await openWheel(state({ tickets: 0, spins: 3, groups: [] }));
+    expect(screen.getByRole('button', { name: 'Đã hết lượt quay' })).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent('Bạn đã dùng hết 3 lượt quay. Cảm ơn bạn đã tham gia!');
+  });
+
+  it('hết lượt nhưng còn nhiệm vụ chưa xong: giữ chữ làm nhiệm vụ, không có lời cảm ơn', async () => {
+    await openWheel(state({ tickets: 0 }));
+    expect(screen.getByRole('button', { name: 'Hết lượt, làm nhiệm vụ để quay tiếp' })).toBeDisabled();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('sự kiện đã kết thúc: nút Sự kiện đã kết thúc bị khoá và có chữ báo kết thúc', async () => {
+    const s = state({ tickets: 0, groups: [] });
+    await openWheel({ ...s, event: { ...s.event, open: false, endsAt: '2025-12-31T17:00:00.000Z' } });
+    expect(screen.getByRole('button', { name: 'Sự kiện đã kết thúc' })).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent('đã kết thúc ngày 31/12. Quà đã trúng vẫn giữ đủ 7 ngày');
+  });
+
+  it('sự kiện chưa mở: giữ nút Sự kiện chưa mở, không báo kết thúc', async () => {
+    const s = state();
+    await openWheel({ ...s, event: { ...s.event, open: false, endsAt: '2099-01-01T00:00:00Z' } });
+    expect(screen.getByRole('button', { name: 'Sự kiện chưa mở' })).toBeDisabled();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('tài khoản chưa có SĐT: hiện chữ cần thêm số, không có nút quay', async () => {
+    await openWheel(state({ tickets: 0, needsPhone: true, groups: [] }));
+    expect(screen.getByText(/Để nhận 3 lượt quay, bạn cần thêm số điện thoại vào tài khoản\./)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Quay \(còn|Hết lượt|Đã hết lượt quay/ })).toBeNull();
+    expect(screen.queryByText(/Bạn đã dùng hết/)).toBeNull();
   });
 });

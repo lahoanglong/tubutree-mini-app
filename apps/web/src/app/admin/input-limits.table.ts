@@ -3,6 +3,8 @@ import { CAMPAIGN_ENTITY_SLUG_MAX } from '@tubutree/shared-types';
 /** Bảng ô gõ chữ ở màn quản trị → trường DTO và trần độ dài. Spec `input-limits.spec.ts` đối chiếu với mã nguồn API. */
 /** `dto` dạng `đường/dẫn.ts:Lớp.trường`, đọc từ mã nguồn API (`@MaxLength`, `@Length` hoặc `@Matches`). `stricter`: ô chặn thấp hơn DTO có chủ đích. */
 export const INPUT_LIMITS: Record<string, { dto: string; max: number; stricter?: string }> = {
+  "app/admin/su-kien-quay-qua/nhiem-vu/quests-desk.tsx::v.title": { dto: "apps/api/src/modules/event-quests/event-quests.dto.ts:SaveQuestDto.title", max: 80 },
+  "app/admin/su-kien-quay-qua/nhiem-vu/quests-desk.tsx::v.url ?? ''": { dto: "apps/api/src/modules/event-quests/event-quests.dto.ts:SaveQuestDto.url", max: 300 },
   "app/admin/su-kien-quay-qua/event-wheel-desk.tsx::?": { dto: "apps/api/src/modules/event-wheel/dto/event-wheel.dto.ts:CreateSeasonalEventDto.title", max: 160 },
   "app/admin/su-kien-quay-qua/event-wheel-desk.tsx::?#2": { dto: "apps/api/src/modules/event-wheel/dto/event-wheel.dto.ts:CreateSeasonalEventDto.slug", max: 120 },
   "app/admin/su-kien-quay-qua/event-wheel-desk.tsx::?#5": { dto: "apps/api/src/modules/event-wheel/dto/event-wheel.dto.ts:UpdateSeasonalEventDto.title", max: 160 },

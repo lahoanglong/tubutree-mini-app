@@ -49,7 +49,7 @@ export class EventWheelController {
   @HttpCode(200)
   @Post('events/:slug/spin')
   spin(@Param('slug') slug: string, @CurrentUser('sub') userId: string, @Body() dto: SpinDto) {
-    return this.wheel.spin(slug, userId, dto.key);
+    return this.wheel.spin(slug, userId, dto.key, dto);
   }
 
   @Throttle({ default: { ttl: 60_000, limit: 20 } })
@@ -102,6 +102,6 @@ export class EventWheelController {
     @CurrentUser('sub') userId: string,
     @Body() dto: EventGiftCartDto,
   ) {
-    return this.wheel.setInCart(userId, id, dto.on);
+    return this.wheel.setInCart(userId, id, dto.on, dto);
   }
 }

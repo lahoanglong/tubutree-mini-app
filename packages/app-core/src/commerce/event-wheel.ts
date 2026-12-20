@@ -1,4 +1,53 @@
-import type { EventGift, WheelMission } from '../api/event-wheel';
+import type { EventGift, WheelAttribution, WheelMission, WheelState } from '../api/event-wheel';
+
+type WheelEventFacts = Pick<WheelState['event'], 'title' | 'endsAt' | 'welcomeTickets' | 'giftClaimExpireDays'>;
+
+const turns = (ev: Pick<WheelEventFacts, 'welcomeTickets'>) => (ev.welcomeTickets ? `${ev.welcomeTickets} lượt` : 'lượt');
+
+/** Chữ trang quay dùng chung cho web và Mini App. */
+export const wheelCopy = {
+  guest: (ev: Pick<WheelEventFacts, 'welcomeTickets'>) => `Đăng nhập để nhận ${turns(ev)} quay miễn phí.`,
+  needPhone: (ev: Pick<WheelEventFacts, 'welcomeTickets'>) =>
+    `Để nhận ${turns(ev)} quay, bạn cần thêm số điện thoại vào tài khoản. Mỗi số điện thoại được quay ${turns(ev)} và nhận tối đa 1 quà hiện vật.`,
+  addPhone: 'Thêm số điện thoại',
+  outOfTickets: (ev: Pick<WheelEventFacts, 'welcomeTickets'>) =>
+    `Bạn đã dùng hết ${turns(ev)} quay. Cảm ơn bạn đã tham gia! Quà và mã của bạn nằm trong Túi quà.`,
+  chestReady: (at: number, name: string) => `Bạn đã quay đủ ${at} lượt! Mở ${name} để nhận thêm một món quà nhỏ.`,
+  ended: (ev: WheelEventFacts) => {
+    // endsAt là 00:00 ngày sau; ngày cuối là ngày liền trước theo giờ VN.
+    const last = new Date(Date.parse(ev.endsAt) - 1 + 7 * 3_600_000);
+    const day = `${String(last.getUTCDate()).padStart(2, '0')}/${String(last.getUTCMonth() + 1).padStart(2, '0')}`;
+    const keep = ev.giftClaimExpireDays ? `Quà đã trúng vẫn giữ đủ ${ev.giftClaimExpireDays} ngày` : 'Quà đã trúng vẫn giữ tới hạn';
+    return `${ev.title} đã kết thúc ngày ${day}. ${keep}, mã giảm giá vẫn dùng được tới hạn ghi trên mã.`;
+  },
+  viewCart: 'Xem giỏ hàng',
+  outButton: 'Đã hết lượt quay',
+};
+
+export function wheelEnded(ev: Pick<WheelEventFacts, 'endsAt'>, nowMs: number): boolean {
+  return nowMs >= Date.parse(ev.endsAt);
+}
+
+const TOKEN = /^[a-z0-9][a-z0-9_-]{0,39}$/;
+const REF = /^[A-Za-z0-9_-]{1,64}$/;
+const token = (raw: string | null) => {
+  const v = raw?.trim().toLowerCase();
+  return v && TOKEN.test(v) ? v : undefined;
+};
+
+/** Nguồn mời đọc từ link trang quay (`?src`, `utm_source`, `utm_campaign`, `utm_medium`, `ref`). Không có nguồn dùng được → null. */
+export function wheelAttributionFrom(params: URLSearchParams): WheelAttribution | null {
+  const out: WheelAttribution = {};
+  const source = token(params.get('src')) ?? token(params.get('utm_source'));
+  const campaign = token(params.get('utm_campaign'));
+  const medium = token(params.get('utm_medium'));
+  const ref = params.get('ref')?.trim();
+  if (source) out.source = source;
+  if (campaign) out.campaign = campaign;
+  if (medium) out.medium = medium;
+  if (ref && REF.test(ref)) out.ref = ref;
+  return Object.keys(out).length > 0 ? out : null;
+}
 
 /** Góc quay mới để giữa múi `index` dừng dưới kim ở 12 giờ, luôn quay tới ít nhất 5 vòng từ góc hiện tại. */
 export function wheelStopAngle(current: number, index: number, n: number): number {
