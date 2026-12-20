@@ -41,7 +41,6 @@ export const BOOT_COPY = {
   'zone.main': 'Tubu Tree',
   'zone.cardsLabel': 'Khu mua sắm',
   'zone.cardSpoken': 'Vào khu {name}',
-  'zone.freeshipNote': 'Tubu Tree giao: miễn phí giao hàng từ {amount}',
   // Bán chạy nhất
   'rank.title': 'Bán chạy nhất',
   // Kệ Bán chạy nhất khi chưa đủ số bán thật: chỉ món admin ghim ở tab Xếp kệ, không xếp hạng, không dòng thước đo.

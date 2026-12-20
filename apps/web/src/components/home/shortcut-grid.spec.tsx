@@ -111,15 +111,10 @@ describe('ShortcutGrid web: hàng "Đổi rác lấy quà" + lưới 8 icon dị
     }
   });
 
-  it('có khu Thực phẩm/Hoa và ngưỡng thật: hiện dòng miễn phí giao 199.000đ; không có khu thì không hứa', () => {
+  it('không lặp dòng miễn phí giao dưới lưới (khối quà khách mới và thanh giỏ đã nói ngưỡng; Mini cũng không có)', () => {
     mocks.cfg = { isLoaded: true, waste: { enabled: true }, freeshipThreshold: 199_000, foodZone: { partner: 'CHODELI' }, flowerZoneEnabled: true };
     const c = mount();
-    expect(c.querySelector('[data-testid="zone-freeship-note"]')?.textContent).toBe('Tubu Tree giao: miễn phí giao hàng từ 199.000đ');
-    mounted?.unmount();
-    mocks.cfg = { isLoaded: true, waste: { enabled: true }, freeshipThreshold: 199_000 };
-    expect(mount().querySelector('[data-testid="zone-freeship-note"]')).toBeNull();
-    mounted?.unmount();
-    mocks.cfg = { isLoaded: false, waste: { enabled: true }, freeshipThreshold: 199_000, flowerZoneEnabled: true };
-    expect(mount().querySelector('[data-testid="zone-freeship-note"]')).toBeNull();
+    expect(c.querySelector('[data-testid="zone-freeship-note"]')).toBeNull();
+    expect(c.textContent).not.toContain('miễn phí giao hàng từ');
   });
 });
