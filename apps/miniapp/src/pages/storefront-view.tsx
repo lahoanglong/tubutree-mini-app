@@ -33,7 +33,7 @@ import { ShopCategoriesTab } from '../components/shop-page/shop-categories-tab';
 import { ShopProductsTab } from '../components/shop-page/shop-products-tab';
 import { StorefrontTrustChips } from '../components/shop-page/storefront-trust-chips';
 import { FreshMarketHero } from '../components/shop-page/fresh-market-hero';
-import { ZoneCutoffStrip, ZoneMarketGrid } from '../components/shop-page/zone-market-grid';
+import { ZoneCatalog, ZoneCutoffStrip, useZoneCatalog } from '../components/shop-page/zone-market-grid';
 import { ZoneSwitcher } from '../components/shop-page/zone-switcher';
 import { zoneOfSlug } from '@tubutree/app-core/zone-switcher';
 import { usePublicConfig } from '../hooks/use-public-config';
@@ -114,7 +114,11 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
     [sf.collections],
   );
   const plan = useMemo(() => planShopSections(collections), [collections]);
-  const stats = useMemo(() => storefrontStatsInput(collections), [collections]);
+  const zoneCatalog = useZoneCatalog(isZone ? sf.slug : null);
+  const zoneTotal = zoneCatalog.data?.pages[0]?.meta?.total;
+  const collectionStats = useMemo(() => storefrontStatsInput(collections), [collections]);
+  // Gian khu: số món là tổng của API theo gian (như web), không phải số món trong bộ sưu tập; sao/đã bán không tính được trên một trang nên bỏ.
+  const stats = isZone && zoneTotal !== undefined ? { productCount: zoneTotal, ratingAvg: null, sold: null } : collectionStats;
   const allProducts = useMemo(() => uniqueShopProducts(collections), [collections]);
   const scope = scopeId ? collections.find((c) => c.id === scopeId) : undefined;
   const scopedProducts = useMemo(
@@ -169,16 +173,9 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
           chỉ khi máy chủ báo 0 ngày thì chip mới rời đi. Luật ở storefrontTrustChips (app-core). */}
       <StorefrontTrustChips returnWindowDays={returnWindowDays} />
 
-      {collections.length === 0 ? (
-        <EmptyState
-          art="basket"
-          heading={viStorefront.emptyHeading}
-          body={isOwner ? viStorefront.emptyOwnerBody : viStorefront.emptyBody}
-          ctaLabel={isOwner ? viStorefront.addProduct : viStorefront.viewProducts}
-          onCta={() => goSmart(isOwner ? '/storefront' : '/browse')}
-        />
-      ) : !configSettled && !waitedOut ? (
-        // Chưa biết gian hàng có thuộc khu không: giữ khung chờ, đừng vẽ giao diện thường rồi đổi sang lưới chợ trước mắt khách. Cấu hình lỗi thì hết chờ, về giao diện thường.
+      {!configSettled && !waitedOut ? (
+        // Chưa biết gian hàng có thuộc khu không: giữ khung chờ, đừng vẽ giao diện thường (hay trạng thái rỗng: gian khu không cần bộ sưu tập) rồi
+        // đổi sang lưới chợ trước mắt khách. Cấu hình lỗi thì hết chờ, về giao diện thường.
         <Box mt={3} px={4} data-zone-pending="">
           <Skeleton style={{ aspectRatio: '3 / 2', minHeight: '12rem', borderRadius: 'var(--radius-control)' }} />
         </Box>
@@ -187,8 +184,16 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
           {foodBadge && <FreshMarketHero badge={foodBadge} />}
           <ZoneSwitcher config={{ zoneCards }} current={zoneKey} />
           <ZoneCutoffStrip cutoff={foodBadge ? zoneCutoff : null} />
-          <ZoneMarketGrid products={scopedProducts} badge={foodBadge} />
+          <ZoneCatalog q={zoneCatalog} badge={foodBadge} />
         </div>
+      ) : collections.length === 0 ? (
+        <EmptyState
+          art="basket"
+          heading={viStorefront.emptyHeading}
+          body={isOwner ? viStorefront.emptyOwnerBody : viStorefront.emptyBody}
+          ctaLabel={isOwner ? viStorefront.addProduct : viStorefront.viewProducts}
+          onCta={() => goSmart(isOwner ? '/storefront' : '/browse')}
+        />
       ) : (
         <>
           <div ref={tabsRef} style={{ position: 'sticky', top: STICKY_TOP, zIndex: 3, background: 'var(--color-bg-canvas)', padding: `12px 16px ${TABS_PAD_BOTTOM}px`, minHeight: TABS_HEIGHT }}>

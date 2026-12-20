@@ -1,5 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ProductCard } from '@tubutree/app-core/api/catalog';
+import { SHOP_PAGE_SIZE } from '@tubutree/app-core/commerce/shop-page';
+import { fetchProducts } from '../../services/shop-api';
+import { getLoadErrorMessage } from '../../services/api';
+import { viStorefront } from '../../i18n/vi-storefront';
+import { Button } from '../ui/button';
+import { EmptyState, ErrorState } from '../ui/empty-state';
+import { Skeleton } from '../ui/skeleton';
 import { isChodeliProduct } from '@tubutree/app-core/food-zone';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { cutoffState } from '@tubutree/app-core/zone-market';
@@ -33,5 +41,45 @@ export function ZoneMarketGrid({ products, badge }: { products: readonly Product
         <ZoneMarketCard key={p.id} product={p} badge={isChodeliProduct(p) ? badge : null} />
       ))}
     </ul>
+  );
+}
+
+/**
+ * Món của gian hàng khu, cùng nguồn với web `/thuc-pham` (`/products?storefront=<slug>&inStock=true`): mọi món bộ đồng bộ đã gắn vào gian
+ * (Thực phẩm Chợ Deli, Mua hộ), không chỉ món người xếp tay vào bộ sưu tập. Mỗi lần một trang, "Xem thêm" tải trang sau. `slug` null = không tải.
+ */
+export function useZoneCatalog(slug: string | null) {
+  return useInfiniteQuery({
+    queryKey: ['zone-catalog', slug],
+    enabled: slug !== null,
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => fetchProducts({ storefront: slug ?? '', inStock: 'true', page: pageParam, limit: SHOP_PAGE_SIZE }),
+    getNextPageParam: (last, all) => (all.length * SHOP_PAGE_SIZE < (last.meta?.total ?? 0) ? all.length + 1 : undefined),
+    staleTime: 60_000,
+  });
+}
+
+export function ZoneCatalog({ q, badge }: { q: ReturnType<typeof useZoneCatalog>; badge?: string | null }) {
+  const items = useMemo(() => q.data?.pages.flatMap((p) => p.data) ?? [], [q.data]);
+  if (q.isPending)
+    return (
+      <div data-zone-loading="" style={{ padding: '0 var(--space-inset-page)' }}>
+        <Skeleton style={{ aspectRatio: '3 / 2', minHeight: '12rem', borderRadius: 'var(--radius-control)' }} />
+      </div>
+    );
+  if (q.isError && items.length === 0) return <ErrorState variant="inline" message={getLoadErrorMessage(q.error)} onRetry={() => q.refetch()} retrying={q.isFetching} />;
+  if (items.length === 0) return <EmptyState variant="inline" art="basket" heading={viStorefront.emptyHeading} body={viStorefront.emptyBody} />;
+  return (
+    <>
+      <ZoneMarketGrid products={items} badge={badge} />
+      <div style={{ padding: 'var(--space-inset-card) var(--space-inset-page) 0' }}>
+        {q.isFetchNextPageError && <ErrorState variant="inline" message={getLoadErrorMessage(q.error)} onRetry={() => q.fetchNextPage()} retrying={q.isFetchingNextPage} />}
+        {q.hasNextPage && !q.isFetchNextPageError && (
+          <Button variant="secondary" fullWidth loading={q.isFetchingNextPage} onPress={() => q.fetchNextPage()}>
+            {fillCopy('shop.loadMore')}
+          </Button>
+        )}
+      </div>
+    </>
   );
 }
