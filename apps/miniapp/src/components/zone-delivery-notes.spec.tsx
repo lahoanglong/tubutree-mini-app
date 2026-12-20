@@ -53,6 +53,19 @@ describe('ZoneDeliveryNotes (Mini)', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('hàng Hoa, khu Hoa bật: một dòng đếm ngược tới khung hoả tốc sớm nhất hôm nay', () => {
+    cfg.current = { flowerZoneEnabled: true };
+    vi.setSystemTime(new Date('2026-12-10T02:15:00Z')); // 09:15 giờ VN
+    render(<ZoneDeliveryNotes lines={[{ flowerLine: true }]} />);
+    expect(screen.getByTestId('zone-delivery-notes')).toHaveTextContent('Hoa tươi: Đặt trong 46 phút nữa để giao hoả tốc khung 12:00 hôm nay');
+  });
+
+  it('hàng Hoa nhưng cờ khu Hoa TẮT: không vẽ gì', () => {
+    cfg.current = { foodZone: { partner: 'CHODELI', badge: 'x' } };
+    const { container } = render(<ZoneDeliveryNotes lines={[{ flowerLine: true }]} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it('không có hàng khu nào (giỏ Gia dụng thường): không vẽ gì', () => {
     const { container } = render(<ZoneDeliveryNotes lines={[{}, {}]} />);
     expect(container).toBeEmptyDOMElement();

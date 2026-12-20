@@ -126,6 +126,16 @@ export function flowerExpressOpenAt(vnMinutes: number): boolean {
   });
 }
 
+/**
+ * Khung nên chọn sẵn khi khách đổi sang ngày `date`: khung đang chọn còn giao được thì giữ; ngày là hôm nay thì lấy khung sớm nhất còn kịp (hết khung
+ * thì bỏ chọn); ngày khác mà chưa chọn thì để trống, vì quà hẹn ngày thường có giờ tặng riêng.
+ */
+export function pickFlowerSlotForDate(date: string, current: string, now: Date = new Date()): string {
+  if (current && flowerSlotAvailable(date, current, now)) return current;
+  if (date !== vnToday(now)) return current;
+  return FLOWER_DELIVERY_SLOTS.find((s) => flowerSlotAvailable(date, s, now)) ?? '';
+}
+
 /** Chỉ được hứa "Hoả tốc" khi hàm này đúng; `now` nên là giờ máy chủ (`serverNow()`), không phải đồng hồ máy khách. */
 export function flowerExpressAvailable(now: Date): boolean {
   return flowerExpressOpenAt(vnMinutesOfDay(now));

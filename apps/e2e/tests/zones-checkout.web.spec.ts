@@ -165,12 +165,13 @@ for (const width of [360, 768] as const) {
       await expect(page.getByLabel('08:00 – 10:00')).toBeEnabled();
     });
 
-    test('sớm hơn 08:00 (07:30 giờ VN): hôm nay chỉ còn khung bắt đầu sau ít nhất 2 giờ, khung 08:00 đóng', async ({ page, api }) => {
+    test('sớm hơn 08:00 (07:30 giờ VN): đếm ngược tới khung hoả tốc 10:00, chọn hôm nay thì tự chọn khung đó, khung 08:00 đóng', async ({ page, api }) => {
       await open(page, api, width, { now: VN('07', '30') });
       await page.getByLabel('Ngày giao').fill('2026-12-12');
-      await expect(page.getByTestId('flower-express-hint')).toContainText('sau ít nhất 2 giờ');
+      await expect(page.getByTestId('flower-express-hint')).toHaveText(/^Đặt trong \d+ phút nữa để giao hoả tốc khung 10:00 hôm nay$/);
       await expect(page.getByLabel('08:00 – 10:00')).toBeDisabled();
       await expect(page.getByLabel('10:00 – 12:00')).toBeEnabled();
+      await expect(page.getByLabel('10:00 – 12:00')).toBeChecked();
     });
 
     test('địa chỉ ngoài TP.HCM: hiện nguyên lời máy chủ, một chạm đặt riêng hàng Gia dụng, hàng khu vẫn nằm trong giỏ', async ({ page, api }) => {

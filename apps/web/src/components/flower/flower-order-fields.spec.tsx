@@ -118,9 +118,12 @@ describe('FlowerOrderFields — chế độ thanh toán', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-07T04:00:00Z')); // 11:00 giờ VN
     const { container } = render(<FlowerOrderFields />);
+    expect(container.querySelector('[data-testid="flower-express-hint"]')!.textContent).toBe('Đặt trong 1h01p nữa để giao hoả tốc khung 14:00 hôm nay');
     await act(async () => { setValue(container.querySelector('input[type="date"]')!, '2026-12-07'); });
-    expect(container.querySelector('[data-testid="flower-express-hint"]')!.textContent).toContain('ít nhất 2 giờ');
+    expect(container.querySelector('[data-testid="flower-express-hint"]')!.textContent).toBe('Đặt trong 1h01p nữa để giao hoả tốc khung 14:00 hôm nay');
+    expect(container.querySelector<HTMLInputElement>('input[type="radio"][value="14:00-16:00"]')!.checked).toBe(true);
     await act(async () => { setValue(container.querySelector('input[type="date"]')!, '2026-12-08'); });
+    expect(container.querySelector<HTMLInputElement>('input[type="radio"][value="14:00-16:00"]')!.checked).toBe(true);
     expect(container.querySelector('[data-testid="flower-express-hint"]')).toBeNull();
     vi.setSystemTime(new Date('2026-12-07T13:30:00Z')); // 20:30 giờ VN: hết khung
     const late = render(<FlowerOrderFields />);

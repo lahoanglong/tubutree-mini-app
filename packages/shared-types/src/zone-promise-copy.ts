@@ -14,6 +14,7 @@ export const ZONE_PROMISE_COPY = {
   flowerShort: 'Hoả tốc từ {lead} giờ',
   flowerLong: 'Hoả tốc từ {lead} giờ, {open}–{close} · TP.HCM',
   flowerPick: 'Chọn giờ giao',
+  flowerCountdown: 'Đặt trong {left} nữa để giao hoả tốc khung {start} hôm nay',
 } as const;
 
 export type ZonePromiseForm = 'short' | 'long';
@@ -31,6 +32,10 @@ const fill = (template: string, vars: Record<string, string | number>) =>
 
 export function foodPromise(form: ZonePromiseForm, cutoff: string): string {
   return fill(form === 'short' ? ZONE_PROMISE_COPY.foodShort : ZONE_PROMISE_COPY.foodLong, { cutoff });
+}
+
+export function flowerCountdownText(left: string, start: string): string {
+  return fill(ZONE_PROMISE_COPY.flowerCountdown, { left, start });
 }
 
 /** Câu chính sách Hoa (không theo giờ hiện tại): dùng ở mô tả mẫu và nơi không có đồng hồ. */

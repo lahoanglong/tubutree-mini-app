@@ -58,4 +58,16 @@ describe('ZoneDeliveryNotes', () => {
       hyd.on = false;
     }
   });
+
+  it('hoa sau hydrate, còn khung: một dòng đếm ngược tới khung hoả tốc sớm nhất hôm nay', () => {
+    hyd.on = true;
+    vi.useFakeTimers({ now: new Date('2026-12-10T02:15:00Z') }); // 09:15 giờ VN
+    try {
+      const html = renderToStaticMarkup(<ZoneDeliveryNotes lines={[{ flowerLine: true }]} />);
+      expect(html).toContain('Hoa tươi: Đặt trong 46 phút nữa để giao hoả tốc khung 12:00 hôm nay');
+    } finally {
+      vi.useRealTimers();
+      hyd.on = false;
+    }
+  });
 });

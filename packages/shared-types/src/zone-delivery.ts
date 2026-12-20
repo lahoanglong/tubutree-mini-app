@@ -1,6 +1,6 @@
 import { isChodeliProduct } from './food-zone';
-import { flowerExpressOpenAt, isFlowerProductSlug } from './flower-zone';
-import { flowerExpressPolicy, ZONE_PROMISE_COPY } from './zone-promise-copy';
+import { FLOWER_DELIVERY_SLOTS, flowerExpressOpenAt, isFlowerProductSlug, type FlowerDeliverySlot } from './flower-zone';
+import { FLOWER_LEAD_MINUTES, flowerCountdownText, flowerExpressPolicy, ZONE_PROMISE_COPY } from './zone-promise-copy';
 
 /**
  * Luật giao hàng của hai khu Thực phẩm (Chợ Deli) và Hoa tươi (La Vie Est Belle): phần thuần dùng chung cho API, Mini App và web.
@@ -122,7 +122,10 @@ export function zoneDeliveryNotes(zones: readonly DeliveryZone[], opts: { cutoff
     const past = typeof opts.vnMinutes === 'number' && opts.vnMinutes >= h * 60 + m;
     notes.push(past ? `Thực phẩm: đã quá giờ chốt ${cutoff}, giao ngày kia` : `Thực phẩm: ${FOOD_NEXT_DAY_LABEL} (trước ${cutoff})`);
   }
-  if (zones.includes('flower')) {
+  if (zones.includes('flower') && opts.now) {
+    const c = flowerExpressCountdown(opts.now);
+    notes.push(c.open ? `Hoa tươi: ${c.text}` : 'Hoa tươi: hôm nay đã hết khung hoả tốc, chọn ngày, giờ tặng');
+  } else if (zones.includes('flower')) {
     const window = `${FLOWER_EXPRESS_OPEN}–${FLOWER_EXPRESS_CLOSE}`;
     // Chỉ hứa hoả tốc khi biết giờ và hôm nay còn khung kịp; HTML máy chủ (chưa biết giờ) không đoán.
     const express = typeof opts.vnMinutes === 'number' ? flowerExpressOpenAt(opts.vnMinutes) : null;
@@ -203,4 +206,36 @@ export function foodCutoffCountdown(now: Date, cutoff?: string | null): FoodCoun
     ? `Đặt trong ${formatMinutesLeft(minutesLeft)} nữa để giao ngày mai (${ddmm(d.date)}) · chốt ${d.cutoff}`
     : `Đã quá giờ chốt ${d.cutoff} · đơn đặt bây giờ giao ngày kia (${ddmm(d.date)})`;
   return { open, minutesLeft, cutoff: d.cutoff, date: d.date, text };
+}
+
+export interface FlowerExpressCountdown {
+  /** Hôm nay còn khung hoả tốc nhận đơn đặt ngay bây giờ (giờ Việt Nam). */
+  open: boolean;
+  /** Phút còn lại để đặt kịp khung `slot`, làm tròn lên (0 khi hết khung). */
+  minutesLeft: number;
+  slot: FlowerDeliverySlot | null;
+  /** Giờ bắt đầu khung, HH:MM. */
+  slotStart: string | null;
+  text: string | null;
+}
+
+const FLOWER_CLOSED: FlowerExpressCountdown = { open: false, minutesLeft: 0, slot: null, slotStart: null, text: null };
+
+/**
+ * Đếm ngược giao Hoa hoả tốc trong ngày: khung sớm nhất máy chủ còn nhận và số phút còn lại để đặt kịp. Dùng đúng luật của `flowerSlotAvailable`
+ * (máy chủ nhận khung khi phút hiện tại ≤ giờ bắt đầu − FLOWER_LEAD_MINUTES), nên hạn đặt là hết phút đó. `now` nên là giờ máy chủ đã đồng bộ.
+ */
+export function flowerExpressCountdown(now: Date): FlowerExpressCountdown {
+  const vn = new Date(now.getTime() + 7 * 3_600_000);
+  const secondsIntoDay = vn.getUTCHours() * 3600 + vn.getUTCMinutes() * 60 + vn.getUTCSeconds();
+  const minuteOfDay = Math.floor(secondsIntoDay / 60);
+  for (const slot of FLOWER_DELIVERY_SLOTS) {
+    const start = slot.slice(0, 5);
+    const [h, m] = start.split(':').map(Number) as [number, number];
+    const lastOrderMinute = h * 60 + m - FLOWER_LEAD_MINUTES;
+    if (minuteOfDay > lastOrderMinute) continue;
+    const minutesLeft = Math.max(1, Math.ceil(((lastOrderMinute + 1) * 60 - secondsIntoDay) / 60));
+    return { open: true, minutesLeft, slot, slotStart: start, text: flowerCountdownText(formatMinutesLeft(minutesLeft), start) };
+  }
+  return FLOWER_CLOSED;
 }

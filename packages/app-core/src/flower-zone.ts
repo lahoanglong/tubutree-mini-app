@@ -22,6 +22,7 @@ export {
   FLOWER_LEAD_MINUTES,
   FLOWER_MAX_DAYS_AHEAD,
   flowerSlotAvailable,
+  pickFlowerSlotForDate,
   validateFlowerOrder,
   normalizeFlowerInput,
   buildFlowerFulfillmentPayload,
