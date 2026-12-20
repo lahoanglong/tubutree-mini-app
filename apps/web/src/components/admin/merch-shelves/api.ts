@@ -105,6 +105,7 @@ export interface MerchOrderView {
   items: MerchOrderItem[];
 }
 
+// wave-preflight-ignore mock-api-fallback: chỉ gọi khi admin bấm "Banner Trang chủ"/"Combo Trang chủ" trong tab Xếp kệ; spec của panel tự mock
 export const getMerchOrder = (kind: MerchOrderKind) => apiFetch<MerchOrderView>(`${BASE}/order?kind=${kind}`, { cache: 'no-store' });
 
 /** Lưu thứ tự `ids` (đủ mọi mục đang có); danh sách đã đổi sau lần đọc `version` thì máy chủ trả 409 (`ORDER_CHANGED`). */
