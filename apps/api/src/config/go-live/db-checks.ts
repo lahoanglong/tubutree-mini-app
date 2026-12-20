@@ -144,6 +144,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261218000000_partner_order_pushes_acked_at',
   // Bảng order_flower_proofs mới (ảnh bó hoa thật trước giao), khoá ngoại tới orders có cascade; image cũ không đọc, không ghi bảng này.
   '20261218090000_order_flower_proofs',
+  // Chỉ UPDATE system_configs reviews.photo_reward_points 100→50 (khi còn mặc định cũ) và ghi lịch sử; image cũ đọc cùng khoá, không đổi cột.
+  '20261220100000_photo_reward_points_50',
 ];
 
 /**
