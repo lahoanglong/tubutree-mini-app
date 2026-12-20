@@ -18,3 +18,11 @@ export class SuggestQuery {
   @IsIn(['1'])
   meta?: '1';
 }
+
+/** `GET /search/discover`: cùng luật cắt từ khoá với ô gợi ý (cắt, không 400), không nhận tham số nào khác. */
+export class DiscoverQuery {
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? truncateCodePoints(trimInvisible(value), SEARCH_Q_MAX_LENGTH) : value))
+  @IsString()
+  q?: string;
+}

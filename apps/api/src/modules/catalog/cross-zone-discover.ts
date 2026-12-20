@@ -1,0 +1,145 @@
+import type { DiscoverIntentKey, DiscoverZone } from '@tubutree/shared-types';
+import { foldVietnamese } from './search-text';
+
+/** Khu đối tác có cờ công khai riêng (Hoa La Vie Est Belle, Thực phẩm Chợ Deli). "gift" là hàng Tubu nên không cần cờ khu. */
+export type DiscoverOpenZone = Exclude<DiscoverZone, 'gift'>;
+
+export type DiscoverGroupPlan = { zone: DiscoverZone; terms: string[] };
+export type DiscoverRule = { key: DiscoverIntentKey; match: readonly string[]; groups: readonly DiscoverGroupPlan[] };
+
+/** Số thẻ tối đa của một kệ: đủ một lượt vuốt ở 375px, kệ thứ hai vẫn lọt màn đầu. */
+export const DISCOVER_RAIL_LIMIT = 6;
+const MIN_CHARS = 2;
+
+const GIFT_TERMS = ['hộp quà', 'quà tặng', 'set quà'];
+
+/**
+ * Bảng nhu cầu → khu và từ khoá tìm trong khu. Nhu cầu cụ thể đứng trước nhu cầu chung (dòng đầu khớp thắng): "quà tặng sinh nhật" là sinh nhật.
+ * `match` là cụm đã gấp dấu, khớp theo từ nguyên vẹn: "lau" một mình bị bỏ vì trùng "nước lau sàn", "qua" một mình trùng "quả".
+ * Từ khoá của nhóm đi qua đúng đường tìm của `/products` (không dấu, đồng nghĩa, chịu gõ sai), nên đổi tên hàng không phải sửa bảng.
+ */
+export const DISCOVER_INTENTS: readonly DiscoverRule[] = [
+  {
+    key: 'birthday',
+    match: ['sinh nhat', 'mung tuoi', 'tuoi moi', 'qua sn'],
+    groups: [
+      { zone: 'flower', terms: ['hoa sinh nhật', 'bó hoa', 'hộp hoa'] },
+      { zone: 'gift', terms: GIFT_TERMS },
+    ],
+  },
+  {
+    key: 'love',
+    match: ['ky niem', 'valentine', 'nguoi yeu', 'tinh nhan', 'cau hon', 'vo yeu', 'ban gai'],
+    groups: [
+      { zone: 'flower', terms: ['hoa hồng', 'bó hoa', 'hộp hoa'] },
+      { zone: 'gift', terms: GIFT_TERMS },
+    ],
+  },
+  {
+    key: 'celebrate',
+    match: ['khai truong', 'tan gia', 'thang chuc', 'chuc mung', '20/10', '8/3', '20/11', 'phu nu', 'tang me', 'co giao', 'thay co'],
+    groups: [
+      { zone: 'flower', terms: ['lẵng hoa', 'bó hoa', 'chậu hoa'] },
+      { zone: 'gift', terms: GIFT_TERMS },
+    ],
+  },
+  {
+    key: 'sympathy',
+    match: ['chia buon', 'vieng', 'dam tang', 'tang le'],
+    groups: [{ zone: 'flower', terms: ['chia buồn', 'hoa trắng', 'vòng hoa'] }],
+  },
+  {
+    key: 'gift',
+    match: ['qua tang', 'tang qua', 'qua bieu', 'mon qua', 'hop qua', 'set qua', 'gio qua', 'do tang'],
+    groups: [
+      { zone: 'gift', terms: GIFT_TERMS },
+      { zone: 'flower', terms: ['bó hoa', 'hộp hoa', 'giỏ hoa'] },
+    ],
+  },
+  {
+    key: 'quick_dinner',
+    match: ['bua toi', 'an toi', 'com toi', 'nau nhanh', 'mon nhanh', 'bua com', 'com nha', 'nau com', 'bua trua', 'an trua'],
+    groups: [{ zone: 'food', terms: ['thịt', 'cá', 'rau', 'trứng', 'đậu hũ'] }],
+  },
+  {
+    key: 'breakfast',
+    match: ['bua sang', 'an sang', 'dien sang'],
+    groups: [{ zone: 'food', terms: ['bánh mì', 'trứng', 'sữa', 'ngũ cốc'] }],
+  },
+  {
+    key: 'party',
+    match: ['an lau', 'nau lau', 'mon lau', 'tiec', 'nuong', 'bbq', 'lien hoan', 'do nhau'],
+    groups: [{ zone: 'food', terms: ['lẩu', 'thịt bò', 'nấm', 'hải sản', 'rau'] }],
+  },
+  {
+    key: 'healthy',
+    match: ['eat clean', 'an kieng', 'giam can', 'healthy', 'an chay', 'an lanh'],
+    groups: [{ zone: 'food', terms: ['rau', 'ức gà', 'hạt', 'đậu hũ', 'trái cây'] }],
+  },
+];
+
+const padded = (folded: string) => ` ${folded.replace(/[^\p{L}\p{N}/]+/gu, ' ').trim()} `;
+
+/** Nhu cầu của từ khoá đã gấp dấu (`foldVietnamese`), null khi không khớp nhu cầu nào. */
+export function detectIntent(folded: string): DiscoverRule | null {
+  const hay = padded(folded);
+  return DISCOVER_INTENTS.find((r) => r.match.some((p) => hay.includes(` ${p} `))) ?? null;
+}
+
+/**
+ * Các kệ cần tìm cho một từ khoá. Có nhu cầu: theo bảng. Không có: chữ khách gõ trong từng khu đối tác đang mở (hàng khu bị ẩn khỏi tìm kiếm
+ * chung, nên đây là lối duy nhất để "hoa hồng" gõ ở ô tìm chung thấy hoa La Vie). Hàng Tubu không lặp ở đây vì lưới kết quả bên dưới đã có.
+ */
+export function discoverPlan(raw: string, open: ReadonlySet<DiscoverOpenZone>): { intent: DiscoverIntentKey | null; groups: DiscoverGroupPlan[] } {
+  const q = raw.trim();
+  const folded = foldVietnamese(q);
+  if (folded.length < MIN_CHARS) return { intent: null, groups: [] };
+  const usable = (z: DiscoverZone) => z === 'gift' || open.has(z);
+  const rule = detectIntent(folded);
+  if (rule) return { intent: rule.key, groups: rule.groups.filter((g) => usable(g.zone)).map((g) => ({ zone: g.zone, terms: [...g.terms] })) };
+  return { intent: null, groups: (['flower', 'food'] as const).filter(usable).map((zone) => ({ zone, terms: [q] })) };
+}
+
+/**
+ * Chọn id thẻ cho từng kệ từ danh sách khớp (đã xếp theo độ liên quan) của từng từ khoá. Lấy xen kẽ từng từ khoá để kệ "bữa tối" có cả thịt, cá, rau
+ * thay vì sáu món thịt. `storefrontOf` chỉ chứa hàng còn công khai trong kênh đang gọi: id vắng mặt là hàng đã ẩn, bị bỏ.
+ * `zoneOf` là gian hàng của khu Hoa/Thực phẩm (cả khi đang đóng); `hiddenStorefronts` là mọi gian hàng khu đang ẩn khỏi danh mục chung:
+ * kệ Hộp quà xanh chỉ nhận hàng không thuộc hai tập đó.
+ */
+export function pickRails(
+  plan: readonly DiscoverGroupPlan[],
+  idsByTerm: ReadonlyMap<string, readonly string[]>,
+  storefrontOf: ReadonlyMap<string, string | null>,
+  zoneOf: ReadonlyMap<string, DiscoverOpenZone>,
+  hiddenStorefronts: ReadonlySet<string> = new Set(),
+  limit = DISCOVER_RAIL_LIMIT,
+): { zone: DiscoverZone; ids: string[] }[] {
+  const member = (zone: DiscoverZone, id: string): boolean => {
+    if (!storefrontOf.has(id)) return false;
+    const sf = storefrontOf.get(id) ?? null;
+    if (zone === 'gift') return sf === null || (!zoneOf.has(sf) && !hiddenStorefronts.has(sf));
+    return sf !== null && zoneOf.get(sf) === zone;
+  };
+  const out: { zone: DiscoverZone; ids: string[] }[] = [];
+  for (const g of plan) {
+    const lists = g.terms.map((t) => (idsByTerm.get(t) ?? []).filter((id) => member(g.zone, id)));
+    const picked: string[] = [];
+    const seen = new Set<string>();
+    const cursor = lists.map(() => 0);
+    let progressed = true;
+    while (picked.length < limit && progressed) {
+      progressed = false;
+      for (let i = 0; i < lists.length && picked.length < limit; i++) {
+        const list = lists[i]!;
+        while (cursor[i]! < list.length && seen.has(list[cursor[i]!]!)) cursor[i]!++;
+        if (cursor[i]! >= list.length) continue;
+        const id = list[cursor[i]!++]!;
+        seen.add(id);
+        picked.push(id);
+        progressed = true;
+      }
+    }
+    if (picked.length > 0) out.push({ zone: g.zone, ids: picked });
+  }
+  return out;
+}

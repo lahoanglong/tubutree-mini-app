@@ -7,7 +7,10 @@ import {
   inferCatalogBrandFromTitle,
   isGenericCatalogBrand,
   isPreorderVariations,
-  type JwtPayload, PRODUCT_SLUGS_LIST_MAX, FLOWER_STOREFRONT_SLUG, PRODUCT_FACETS, parseFacetList, productFacetKeys, type ProductFacetKeys, type ProductFacetKind } from '@tubutree/shared-types';
+  type JwtPayload, PRODUCT_SLUGS_LIST_MAX, FLOWER_STOREFRONT_SLUG, PRODUCT_FACETS, parseFacetList, productFacetKeys, type ProductFacetKeys, type ProductFacetKind,
+  DISCOVER_SEARCH_FLAG, type DiscoverRail, type DiscoverResult } from '@tubutree/shared-types';
+import { discoverPlan, pickRails, type DiscoverGroupPlan, type DiscoverOpenZone } from './cross-zone-discover';
+import { LAUNCH_STOREFRONT_SLUG } from './pilot/verticals-launch-plan';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Prisma, type Category } from '@prisma/client';
@@ -27,9 +30,9 @@ import { SearchMatchService } from './search-match.service';
 import { exactMatch, type TextMatch } from './search-fuzzy';
 import { CRON_TZ } from '../../common/cron-tz';
 import { PUBLIC_PRODUCT_WHERE, isPublicProduct } from './public-product';
-import { INTERNAL_PREVIEW_ZONES, canSeeInternalPreview, closedZoneOf, closedZones, closedZonesExclusionWhere, internalPreviewStorefrontIds, type InternalPreviewStatus, type InternalPreviewZone } from './zone-internal-preview';
+import { INTERNAL_PREVIEW_ZONES, canSeeInternalPreview, closedZoneOf, closedZones, closedZonesExclusionWhere, internalPreviewStorefrontIds, ZONE_PUBLIC_FLAG_KEY, type InternalPreviewStatus, type InternalPreviewZone } from './zone-internal-preview';
 import { programOfStorefrontSlug } from '../subscriptions/partner-programs';
-import { ZONES_ENABLED_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_STOREFRONTS_KEY, zoneExclusionWhere, zoneStorefrontIds } from './zone-storefronts';
+import { ZONES_ENABLED_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_STOREFRONTS_KEY, zoneExclusionWhere, zoneIdsOfZone, zoneStorefrontIds } from './zone-storefronts';
 import { PUBLIC_VARIATION_WHERE } from './price-hygiene';
 import {
   RESTRICTION_FACTS_SELECT,
@@ -215,6 +218,10 @@ class SoldExternalLostError extends Error {
     super('sold-external-lost');
   }
 }
+
+/** Thẻ của kệ liên khu: cùng khuôn thẻ của `/products` (client vẽ bằng ProductCard có sẵn). */
+type DiscoverCard = Awaited<ReturnType<CatalogService['toCards']>>[number];
+type DiscoverZones = { open: Set<DiscoverOpenZone>; zoneOf: Map<string, DiscoverOpenZone>; slugOf: Map<DiscoverOpenZone, string>; hidden: Set<string> };
 
 @Injectable()
 export class CatalogService {
@@ -1584,6 +1591,106 @@ export class CatalogService {
       }),
     };
   }
+
+  /**
+   * Kệ liên khu cho ô tìm chung (`GET /search/discover`): nhu cầu ("quà sinh nhật") hay tên món ra kệ Hoa, Thực phẩm, Hộp quà xanh. Hàng khu bị ẩn khỏi
+   * `/products` chung, nên đây là lối để ô tìm chung thấy chúng mà không đổi kết quả của lưới. Cờ `catalog.discover_search_enabled` tắt thì rỗng, không đọc DB.
+   *
+   * Chi phí mỗi lượt (bộ đệm 30 giây theo kênh + từ khoá đã gấp dấu): một câu khớp chữ cho mỗi từ khoá (≤ 5, chạy song song, dùng lại `rememberMatch`
+   * nên có không dấu, đồng nghĩa, chịu gõ sai), một câu đọc gian hàng của các id khớp (cắt DISCOVER_IDS_PER_TERM mỗi từ), một câu dựng ≤ 18 thẻ.
+   */
+  async discover(q: string): Promise<DiscoverResult<DiscoverCard>> {
+    const raw = (q ?? '').trim();
+    const folded = foldVietnamese(raw);
+    if (!this.config || folded.length < 2 || (await this.config.get<unknown>(DISCOVER_SEARCH_FLAG, false)) !== true) return { intent: null, rails: [] };
+    const key = `${channelCacheKey()}:${folded}`;
+    const hit = this.discoverCache.get(key);
+    if (hit && hit.expiresAt > Date.now()) return hit.value;
+    const zones = await this.discoverZones();
+    const plan = discoverPlan(raw, zones.open);
+    const value: DiscoverResult<DiscoverCard> = { intent: plan.intent, rails: plan.groups.length === 0 ? [] : await this.discoverRails(plan.groups, zones) };
+    this.discoverCache.delete(key);
+    if (this.discoverCache.size >= this.DISCOVER_MAX_KEYS) this.discoverCache.delete(this.discoverCache.keys().next().value as string);
+    this.discoverCache.set(key, { value, expiresAt: Date.now() + this.DISCOVER_TTL_MS });
+    return value;
+  }
+
+  private readonly discoverCache = new Map<string, { value: DiscoverResult<DiscoverCard>; expiresAt: number }>();
+  private readonly DISCOVER_TTL_MS = 30_000;
+  private readonly DISCOVER_MAX_KEYS = 200;
+  private readonly DISCOVER_IDS_PER_TERM = 500;
+
+  private async discoverRails(groups: DiscoverGroupPlan[], zones: DiscoverZones): Promise<DiscoverRail<DiscoverCard>[]> {
+    const terms = [...new Set(groups.flatMap((g) => g.terms))];
+    const idsByTerm = new Map(
+      await Promise.all(
+        terms.map(async (t): Promise<[string, string[]]> => {
+          try {
+            return [t, (await this.rememberMatch(t, false)).ids.slice(0, this.DISCOVER_IDS_PER_TERM)];
+          } catch (err) {
+            // Một từ khoá lỗi (DB chưa có cột nameSearch, mạng chập) chỉ làm kệ đó thiếu món, không làm hỏng cả trang kết quả.
+            this.logger.warn(`Tìm liên khu lỗi ở một từ khoá: ${safeErrorText(err)}`);
+            return [t, []];
+          }
+        }),
+      ),
+    );
+    const union = [...new Set([...idsByTerm.values()].flat())];
+    if (union.length === 0) return [];
+    const owners = await this.prisma.product.findMany({ where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, id: { in: union } }), select: { id: true, storefrontId: true } });
+    const picked = pickRails(groups, idsByTerm, new Map(owners.map((r) => [r.id, r.storefrontId])), zones.zoneOf, zones.hidden);
+    const ids = picked.flatMap((r) => r.ids);
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.product.findMany({ where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, id: { in: ids } }), select: CARD_PRODUCT_SELECT });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const cards = await this.toCards(ids.map((id) => byId.get(id)).filter((r): r is NonNullable<typeof r> => Boolean(r)));
+    const cardOf = new Map(cards.map((c) => [c.id, c]));
+    return picked
+      .map((r) => {
+        const items = r.ids.map((id) => cardOf.get(id)).filter((c): c is DiscoverCard => Boolean(c));
+        // Còn hàng trước, giữ thứ tự liên quan trong từng nhóm (sort ổn định).
+        const storefrontSlug = r.zone === 'gift' ? null : (zones.slugOf.get(r.zone) ?? null);
+        return { zone: r.zone, storefrontSlug, items: [...items].sort((a, b) => Number(b.inStock) - Number(a.inStock)) };
+      })
+      .filter((r) => r.items.length > 0);
+  }
+
+  /**
+   * Gian hàng của khu Hoa/Thực phẩm: mã khai trong `catalog.zone_storefronts` CỘNG gian hàng theo slug cố định (`cho-deli`, slug hoa), giống cách
+   * `closedZones` nhận diện, để kệ vẫn đúng khi người vận hành chưa khai mã. Khu mở khi cờ công khai của khu là boolean true. `hidden` là mọi gian hàng
+   * khu khai trong cấu hình hoặc đang ẩn khỏi danh mục chung (kể cả khu quà "gifts"): kệ Hộp quà xanh không nhận hàng của chúng.
+   */
+  private async discoverZones(): Promise<DiscoverZones> {
+    const config = this.config!;
+    const configured = await config.get<unknown>(ZONE_STOREFRONTS_KEY, {});
+    const configuredIds = INTERNAL_PREVIEW_ZONES.flatMap((zone) => zoneIdsOfZone(configured, zone));
+    const memoKey = configuredIds.join(',');
+    const now = Date.now();
+    if (!this.zoneStorefrontMemo || this.zoneStorefrontMemo.key !== memoKey || now - this.zoneStorefrontMemo.at >= 60_000) {
+      const rows = await this.prisma.storefront.findMany({
+        where: { OR: [{ slug: { in: Object.values(LAUNCH_STOREFRONT_SLUG) } }, ...(configuredIds.length > 0 ? [{ id: { in: configuredIds } }] : [])] },
+        select: { id: true, slug: true, isPublished: true, takenDownAt: true },
+      });
+      this.zoneStorefrontMemo = { key: memoKey, rows, at: now };
+    }
+    const rows = this.zoneStorefrontMemo.rows;
+    const open = new Set<DiscoverOpenZone>();
+    const zoneOf = new Map<string, DiscoverOpenZone>();
+    const slugOf = new Map<DiscoverOpenZone, string>();
+    for (const zone of INTERNAL_PREVIEW_ZONES) {
+      if ((await config.get<unknown>(ZONE_PUBLIC_FLAG_KEY[zone], false)) === true) open.add(zone);
+      const ids = new Set(zoneIdsOfZone(configured, zone));
+      for (const r of rows) if (r.slug === LAUNCH_STOREFRONT_SLUG[zone]) ids.add(r.id);
+      for (const id of ids) zoneOf.set(id, zone);
+      // "Xem tất cả" của Mini: ưu tiên gian hàng slug cố định, chỉ gian hàng đang mở (đã đăng, chưa gỡ) để không dẫn khách vào trang 404.
+      const openRows = rows.filter((r) => ids.has(r.id) && r.isPublished && r.takenDownAt === null);
+      const slug = (openRows.find((r) => r.slug === LAUNCH_STOREFRONT_SLUG[zone]) ?? openRows[0])?.slug;
+      if (slug) slugOf.set(zone, slug);
+    }
+    return { open, zoneOf, slugOf, hidden: new Set([...(await this.zoneExcluded()), ...zoneStorefrontIds(configured)]) };
+  }
+
+  private zoneStorefrontMemo: { key: string; rows: { id: string; slug: string; isPublished: boolean; takenDownAt: Date | null }[]; at: number } | null = null;
 
   private orderBy(sort?: string): Prisma.ProductOrderByWithRelationInput {
     switch (sort) {

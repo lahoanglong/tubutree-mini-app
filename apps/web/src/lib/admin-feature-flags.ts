@@ -520,6 +520,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Hàng chip biến mất khỏi ô tìm trong vòng khoảng 1 giờ (bộ đệm). Không dữ liệu nào bị xoá.',
   },
   {
+    key: 'catalog.discover_search_enabled',
+    label: 'Kệ liên khu ở trang kết quả tìm',
+    description: 'Ô tìm chung (Mini App và web) hiện tối đa 3 kệ ngang trên lưới kết quả: Hoa tươi, Thực phẩm Chợ Deli, Hộp quà xanh. Gõ nhu cầu ("quà sinh nhật", "bữa tối nhanh") ra đúng khu; gõ tên món ("hoa hồng") thấy cả hàng của khu Hoa và Thực phẩm. Chỉ khu đang mở công khai mới có kệ.',
+    fallback: false,
+    onWarning: 'Trang kết quả tìm có thêm kệ của khu Hoa, Thực phẩm và Hộp quà xanh khi có món khớp. Kết quả đệm tối đa 30 giây.',
+    offWarning: 'Kệ liên khu biến mất trong vòng 30 giây (bộ đệm). Lưới kết quả tìm không đổi, không dữ liệu nào bị xoá.',
+  },
+  {
     key: 'remarketing.cart_abandon_enabled',
     label: 'Nhắc giỏ hàng bỏ dở',
     description:
