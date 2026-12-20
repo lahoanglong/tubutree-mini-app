@@ -198,6 +198,8 @@ const APPROVED_LOADED_KEYS = [
     'loyalty.tier_drop_notice_days',
     'loyalty.tier_drop_zns_template_id',
     'loyalty.tier_grace_days',
+    'loyalty.tier_upgrade_gifts',
+    'loyalty.vip_perks_enabled',
     'loyalty.vnd_per_point_redeem',
     'me.data_export_enabled',
     'merchant.commission_pct',

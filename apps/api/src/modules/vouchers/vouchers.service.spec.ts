@@ -952,10 +952,10 @@ describe('VouchersService — lịch giờ VN, độc lập TZ host (C-026)', ()
     } finally {
       jest.useRealTimers();
     }
-    const args = ((prisma as unknown as { $queryRaw: jest.Mock }).$queryRaw).mock.calls[0].slice(1);
-    expect(args).toContain(3);
-    expect(args).toContain(10);
-    expect(args).not.toContain(9);
+    // Vế lọc ngày sinh là Prisma.sql lồng: hôm nay (10/3) đứng đầu, 9/3 chỉ xuất hiện như ngày quét bù sau đó.
+    const call = ((prisma as unknown as { $queryRaw: jest.Mock }).$queryRaw).mock.calls[0] as unknown[];
+    const values = (call.slice(1).find((a) => typeof a === 'object' && a !== null && 'values' in a) as { values: unknown[] }).values;
+    expect(values.slice(0, 3)).toEqual([3, 10, 'BIRTHDAY-2026-3-']);
   });
 
   it('birthdayVouchers lúc 01:00 ngày 1/1 giờ VN (UTC còn 31/12 năm trước) → khoá chu kỳ theo năm/tháng VN', async () => {

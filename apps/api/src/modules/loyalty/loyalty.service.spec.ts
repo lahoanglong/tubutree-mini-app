@@ -1072,6 +1072,27 @@ describe('LoyaltyService.recalcTier (chọn hạng cao nhất đạt được)',
       expect(notifySafe.mock.calls[0]![3]).toMatchObject({ dedupeKey: expect.stringMatching(/^tier-up:loc:/) });
     });
 
+    it('lên hạng có quà (cờ quà hạng bật) → tin quà thay tin TIER_UPGRADED, chỉ một tin', async () => {
+      const r = prismaFor({ pointsBalance: 0, tierId: 'mam' } as never, 6_000_000);
+      (r.prisma.membershipTier.findMany as jest.Mock).mockResolvedValue(NAMED);
+      const notifySafe = jest.fn().mockResolvedValue(true);
+      const grantTierUpgradeGift = jest.fn().mockResolvedValue(true);
+      const svc = new LoyaltyService(r.prisma, makeConfig(), undefined, { notifySafe } as never, { grantTierUpgradeGift } as never);
+      await svc.recalcTier('u1');
+      expect(grantTierUpgradeGift).toHaveBeenCalledWith('u1', { id: 'loc', name: 'Lộc' });
+      expect(notifySafe).not.toHaveBeenCalled();
+    });
+
+    it('cấp quà lỗi → vẫn gửi tin TIER_UPGRADED, recalc không ném', async () => {
+      const r = prismaFor({ pointsBalance: 0, tierId: 'mam' } as never, 6_000_000);
+      (r.prisma.membershipTier.findMany as jest.Mock).mockResolvedValue(NAMED);
+      const notifySafe = jest.fn().mockResolvedValue(true);
+      const svc = new LoyaltyService(r.prisma, makeConfig(), undefined, { notifySafe } as never, { grantTierUpgradeGift: jest.fn().mockRejectedValue(new Error('db')) } as never);
+      jest.spyOn((svc as unknown as { logger: { error: () => void } }).logger, 'error').mockImplementation(() => undefined);
+      await svc.recalcTier('u1');
+      expect(notifySafe.mock.calls[0]!.slice(0, 2)).toEqual(['u1', 'TIER_UPGRADED']);
+    });
+
     it('giữ nguyên hạng → không tin', async () => {
       const { prisma, notifySafe, svc } = withNotify({ pointsBalance: 0, tierId: 'loc' }, 6_000_000);
       (prisma.membershipTier.findMany as jest.Mock).mockResolvedValue(NAMED);

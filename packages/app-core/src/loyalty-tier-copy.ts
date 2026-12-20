@@ -14,6 +14,22 @@ export function tierRank(tiers: readonly { id: string; name?: string }[], ref: {
   return i < 0 ? 0 : i;
 }
 
+/**
+ * Một dòng quà sinh nhật trong thẻ hạng (tối đa ~44 ký tự): `href` là đích khi bấm (`profile` = Hồ sơ để thêm ngày sinh, `offers` = ví mã),
+ * null khi chỉ để đọc. Trả null khi không có dữ liệu (cờ tắt).
+ */
+export function birthdayGiftLine(
+  gift: LoyaltyOverview['birthdayGift'],
+  fmt: { money: (n: number) => string; date: (iso: string) => string },
+): { text: string; href: 'profile' | 'offers' | null } | null {
+  if (!gift) return null;
+  if (gift.status === 'NEED_DOB') return { text: 'Thêm ngày sinh để nhận quà sinh nhật', href: 'profile' };
+  if (gift.status === 'READY') return { text: `Quà sinh nhật đã vào ví, dùng trước ${fmt.date(gift.expiresAt)}`, href: 'offers' };
+  const dd = String(gift.day).padStart(2, '0');
+  const mm = String(gift.month).padStart(2, '0');
+  return { text: `Quà sinh nhật ${dd}/${mm}: mã ${fmt.money(gift.amount)}${gift.freeship ? ' + freeship' : ''}`, href: null };
+}
+
 /** Dòng báo hạn giữ hạng ("Giữ hạng Lộc Biếc: đơn giao thành công thêm 400.000đ trước 07/11/2026"); null khi hạng đang ổn. */
 export function tierGraceLine(
   grace: LoyaltyOverview['tierGrace'],

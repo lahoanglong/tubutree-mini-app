@@ -9,9 +9,11 @@ import { GoodwillCreditService } from './goodwill-credit.service';
 import { GoodwillNoticeService } from './goodwill-notice.service';
 import { RefillSwapRewardService } from './refill-swap-reward.service';
 import { ZaloOaMessageClient } from '../integrations/zalo-oa/zalo-oa-message.client';
+import { VouchersModule } from '../vouchers/vouchers.module';
 
 @Global()
 @Module({
+  imports: [VouchersModule],
   controllers: [LoyaltyController, GoodwillCreditController],
   providers: [LoyaltyService, LoyaltyCron, LoyaltyExpiryService, TierDropNoticeService, GoodwillCreditService, GoodwillNoticeService, RefillSwapRewardService, ZaloOaMessageClient],
   exports: [LoyaltyService],

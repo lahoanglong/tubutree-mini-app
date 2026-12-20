@@ -17,6 +17,13 @@ const notifier = () => {
   return { notify: fn, notifySafe: fn } as unknown as NotificationsService & { notify: jest.Mock };
 };
 
+/** Tham số của vế lọc ngày sinh (Prisma.sql lồng): [tháng, ngày, tiền tố mã, tháng, ngày, ...], hôm nay đứng đầu, sau là ngày quét bù. */
+function birthdayDayArgs(queryRaw: jest.Mock): unknown[] {
+  // Bỏ phần tử 0 (mảng chuỗi khuôn: mảng cũng có thuộc tính `values`).
+  const sql = queryRaw.mock.calls[0]!.slice(1).find((a: unknown) => typeof a === 'object' && a !== null && 'values' in a) as { values: unknown[] };
+  return sql.values;
+}
+
 function setup() {
   const queryRaw = jest.fn().mockResolvedValue([]);
   const create = jest.fn().mockResolvedValue({});
@@ -42,7 +49,7 @@ describe('W264 VouchersService: lọc theo lịch VN quanh 12/12', () => {
     queryRaw.mockResolvedValueOnce([{ id: 'u1', tierId: null }]);
     at('2026-12-11T18:00:00.000Z');
     await svc.birthdayVouchers();
-    expect(queryRaw.mock.calls[0]!.slice(1, 3)).toEqual([12, 12]);
+    expect(birthdayDayArgs(queryRaw).slice(0, 2)).toEqual([12, 12]);
     expect(create.mock.calls[0]![0].data.scopeMeta.reason).toBe('BIRTHDAY-2026-12');
   });
 
@@ -51,7 +58,7 @@ describe('W264 VouchersService: lọc theo lịch VN quanh 12/12', () => {
       const { svc, queryRaw } = setup();
       at(iso);
       await svc.birthdayVouchers();
-      return queryRaw.mock.calls[0]!.slice(1, 3);
+      return birthdayDayArgs(queryRaw).slice(0, 2);
     };
     expect(await day('2026-12-11T17:00:00.000Z')).toEqual([12, 12]);
     expect(await day('2026-12-11T16:59:59.999Z')).toEqual([12, 11]);

@@ -3,7 +3,7 @@ import type { NotificationCard } from '@tubutree/app-core/notification-card';
 import { api } from './api';
 import { takeMeBlock } from './home-feed';
 import type { AddressDTO } from './shop-api';
-import type { CheckInResult, CheckInStatusResponse } from '@tubutree/app-core/api/loyalty';
+import type { BirthdayGift, CheckInResult, CheckInStatusResponse } from '@tubutree/app-core/api/loyalty';
 import type { LoyaltyRates } from '../utils/loyalty-copy';
 import { wastePickupFeeReasonLabel } from '@tubutree/app-core/waste-points-reason';
 
@@ -50,6 +50,8 @@ export interface LoyaltyOverview {
   tier: { id: string; name: string; multiplier: number; perks: unknown } | null;
   /** Hạn giữ hạng: đã tụt dưới mốc hạng hiện tại nhưng chưa bị hạ; null/thiếu = hạng đang ổn. Optional: API cũ chưa trả. */
   tierGrace?: { until: string; spendingToKeep: number | null; pointsToKeep: number } | null;
+  /** Quà sinh nhật (cờ loyalty.vip_perks_enabled); null/thiếu = không hiện dòng. */
+  birthdayGift?: BirthdayGift | null;
   nextTier: {
     id: string;
     name: string;

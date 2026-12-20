@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { Page, useSnackbar } from 'zmp-ui';
 import { useSmartNavigate } from '../lib/smart-nav';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Check, Gift, Copy, Lightbulb, QrCode as QrCodeIcon, ScanLine } from 'lucide-react';
+import { Cake, Check, Gift, Copy, Lightbulb, QrCode as QrCodeIcon, ScanLine } from 'lucide-react';
 import {
   getDailyCheckInStatus,
   getLoyalty,
@@ -26,7 +26,7 @@ import { useAuthPhase } from '../hooks/use-auth-phase';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { formatNumber, formatDate, formatMultiplier } from '../utils/format';
 import { haptic } from '../utils/haptic';
-import { tierGraceLine, tierRank } from '@tubutree/app-core/loyalty-tier-copy';
+import { birthdayGiftLine, tierGraceLine, tierRank } from '@tubutree/app-core/loyalty-tier-copy';
 import { earnRuleLine, moneyShort, pointsToSpend, redeemRuleLine, tierThresholdLabel } from '../utils/loyalty-copy';
 import { copyText } from '../utils/clipboard';
 import { PageHeader } from '../components/ui/page-header';
@@ -121,6 +121,7 @@ export default function LoyaltyPage() {
   const offersRow = loyaltyOffersRow('/offers', couponsQ.data?.length, expiringRedeemCta(expiringNote, { redeemable: data?.redeemablePoints, total: lots?.total ?? 0 }));
   const expiryPolicy = pointExpiryPolicyNote(data?.pointExpireMonths);
   const graceLine = tierGraceLine(data?.tierGrace, tierName, { money: moneyShort, points: formatNumber, date: formatDate });
+  const birthdayLine = birthdayGiftLine(data?.birthdayGift, { money: moneyShort, date: formatDate });
 
   // Phát hiện LÊN HẠNG (§6.6 #78): so minPoints hạng hiện tại với lần xem trước (localStorage).
   const [celebrate, setCelebrate] = useState<string | null>(null);
@@ -247,6 +248,22 @@ export default function LoyaltyPage() {
                   {graceLine}
                 </Text>
               )}
+
+              {birthdayLine &&
+                (birthdayLine.href ? (
+                  <div data-testid="loyalty-birthday-gift" style={{ marginTop: 'var(--space-stack-sm)' }}>
+                    <Button variant="ghost" icon={Cake} onPress={() => goSmart(birthdayLine.href === 'profile' ? '/edit-profile' : '/offers')}>
+                      {birthdayLine.text}
+                    </Button>
+                  </div>
+                ) : (
+                  <div data-testid="loyalty-birthday-gift" style={{ marginTop: 'var(--space-stack-sm)', display: 'flex', alignItems: 'center', gap: 'var(--space-inline-sm)', color: tierStyle.ink }}>
+                    <Icon icon={Cake} size="sm" />
+                    <Text variant="caption" as="span">
+                      {birthdayLine.text}
+                    </Text>
+                  </div>
+                ))}
 
               {/* Nút mở thẻ thành viên số (mã QR) */}
               <div style={{ marginTop: 16, display: 'flex', justifyContent: 'center' }}>

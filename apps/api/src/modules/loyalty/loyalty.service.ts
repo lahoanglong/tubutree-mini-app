@@ -37,6 +37,7 @@ import { freeShipThreshold } from '../pricing/pricing.service';
 import { DEFAULT_EARN_PCT, EARN_PCT_KEY } from './earn-rates';
 import { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { VouchersService } from '../vouchers/vouchers.service';
 import { maskPhoneOrNull } from '../../common/mask-pii';
 import { formatPoints } from '../../common/format-points';
 import { assertActiveStaff } from '../../common/staff-access';
@@ -99,6 +100,8 @@ export class LoyaltyService {
     // không phải sửa hàng loạt test đó (ngoài phạm vi Task 9).
     @Optional() private readonly analytics?: AnalyticsEventsService,
     @Optional() private readonly notifications?: NotificationsService,
+    // Quà lên hạng và trạng thái quà sinh nhật (cờ loyalty.vip_perks_enabled). Optional như hai dịch vụ trên.
+    @Optional() private readonly vouchers?: VouchersService,
   ) {}
 
   /**
@@ -424,6 +427,13 @@ export class LoyaltyService {
     const from = fromId ? tiers.find((t) => t.id === fromId) : tiers.reduce<MembershipTier | undefined>((m, t) => (!m || t.sortOrder < m.sortOrder ? t : m), undefined);
     const to = tiers.find((t) => t.id === toId);
     if (!from || !to || to.sortOrder <= from.sortOrder) return;
+    // Có quà lên hạng thì tin quà đã chúc mừng kèm mã: không gửi thêm tin TIER_UPGRADED (một tin cho một lần lên hạng).
+    // Lỗi cấp quà không chặn tin chúc mừng: mã tất định nên lần lên hạng này mất quà nhưng không cấp trùng về sau.
+    const gifted = await this.vouchers?.grantTierUpgradeGift(userId, { id: to.id, name: to.name }).catch((e: unknown) => {
+      this.logger.error(`grantTierUpgradeGift lỗi user=${userId}: ${safeErrorText(e)}`);
+      return false;
+    });
+    if (gifted) return;
     const { year, month, day } = vnDateParts(new Date());
     await this.notifications.notifySafe(
       userId,
@@ -764,9 +774,16 @@ export class LoyaltyService {
           standard,
           marketplace: (u.pointsMarketplaceBalance ?? 0) > 0 ? await loadPointExpiryTxns(this.prisma, userId, 'MARKETPLACE') : [],
         })),
+        // Quà sinh nhật (cờ tắt thì null, không đọc DB). Lỗi đọc chỉ ẩn dòng quà, không làm hỏng cả trang Điểm Xanh.
+        this.vouchers
+          ? this.vouchers.birthdayGiftStatus(u, u.tier?.birthdayVoucherAmount ?? null).catch((e: unknown) => {
+              this.logger.error(`birthdayGiftStatus lỗi user=${userId}: ${safeErrorText(e)}`);
+              return null;
+            })
+          : Promise.resolve(null),
       ]),
     );
-    const [[user, tiers], tierPoints, { spent12m }, [lock, earnPct, vndPerPointRedeem, maxRedeemPct, pointExpireMonths, expiryLots]] = await Promise.all([
+    const [[user, tiers], tierPoints, { spent12m }, [lock, earnPct, vndPerPointRedeem, maxRedeemPct, pointExpireMonths, expiryLots, birthdayGift]] = await Promise.all([
       head,
       this.tierPoints(userId, since),
       this.spending12m(userId, since),
@@ -804,6 +821,8 @@ export class LoyaltyService {
       pointsConvertedBalance: user.pointsConvertedBalance,
       /** Hạn giữ hạng (loyalty.tier_grace_days): có khi khách sắp bị hạ hạng; null khi hạng đang ổn. */
       tierGrace,
+      /** Quà sinh nhật (VouchersService.birthdayGiftStatus); null khi cờ loyalty.vip_perks_enabled tắt. */
+      birthdayGift,
       /** W42: lô điểm tích từ đơn sàn (có hạn, chỉ dùng khi mua hàng, chung trần % với lô STANDARD). */
       pointsMarketplaceBalance: user.pointsMarketplaceBalance,
       /** Số Điểm Xanh khách nhìn thấy = tổng ba lô. */

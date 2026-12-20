@@ -1,7 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import type { LoyaltyOverview } from './api/loyalty';
 import { checkInView, earnPctOf, earnRuleLine, memberCardHint, percentLabel, pointsToSpend, tierProgressPercent } from './loyalty-copy';
-import { tierGraceLine, tierRank } from './loyalty-tier-copy';
+import { birthdayGiftLine, tierGraceLine, tierRank } from './loyalty-tier-copy';
+
+describe('birthdayGiftLine', () => {
+  const f = { money: (n: number) => `${n / 1000}k`, date: () => '10/01/2027' };
+  it('cờ tắt hay API cũ: không dòng', () => {
+    expect(birthdayGiftLine(null, f)).toBeNull();
+    expect(birthdayGiftLine(undefined, f)).toBeNull();
+  });
+  it('ba trạng thái, câu gọn, đích bấm đúng', () => {
+    const need = birthdayGiftLine({ status: 'NEED_DOB' }, f)!;
+    const ready = birthdayGiftLine({ status: 'READY', code: 'X', expiresAt: '2027-01-10T16:59:59Z', shipCode: null }, f)!;
+    const soon = birthdayGiftLine({ status: 'UPCOMING', month: 3, day: 5, amount: 150000, freeship: true }, f)!;
+    expect(need).toEqual({ text: 'Thêm ngày sinh để nhận quà sinh nhật', href: 'profile' });
+    expect(ready).toEqual({ text: 'Quà sinh nhật đã vào ví, dùng trước 10/01/2027', href: 'offers' });
+    expect(soon).toEqual({ text: 'Quà sinh nhật 05/03: mã 150k + freeship', href: null });
+    expect(birthdayGiftLine({ status: 'UPCOMING', month: 12, day: 30, amount: 300000, freeship: false }, f)!.text).toBe('Quà sinh nhật 30/12: mã 300k');
+    for (const l of [need, ready, soon]) expect(l.text.length).toBeLessThanOrEqual(48);
+  });
+});
 
 const RATES = { earnPct: 2, vndPerPoint: 50, vndPerPointRedeem: 1000, maxRedeemPct: 0.5 };
 
