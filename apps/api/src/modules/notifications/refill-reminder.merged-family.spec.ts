@@ -24,7 +24,7 @@ function setup(recentRows: { id: string }[]) {
     refillReminder: { deleteMany: jest.fn() },
   } as unknown as PrismaService;
   const notify = jest.fn().mockResolvedValue(undefined);
-  const svc = new RefillReminderService(prisma, { notify } as unknown as NotificationsService);
+  const svc = new RefillReminderService(prisma, { notify, notifyWithOutcome: notify } as unknown as NotificationsService);
   const run = () => (svc as unknown as { remindOne: (o: unknown, p: Map<string, string>, n: Date, z: boolean) => Promise<string> }).remindOne(ORDER, new Map([['bottle', 'refill']]), NOW, false);
   return { run, notify, findFirst };
 }

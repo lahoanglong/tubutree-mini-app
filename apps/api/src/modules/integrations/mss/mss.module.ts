@@ -32,6 +32,8 @@ import { MssOrderEventReconcileService } from './mss-order-events.reconcile';
 import { MSS_ZNS_HOLD, MssZnsHoldService } from './mss-zns-hold';
 import { MSS_POINTS_EVENT_BRIDGE } from './mss-points-event-types';
 import { MssPointsEventSender } from './mss-points-event.sender';
+import { MSS_REFILL_EVENT_BRIDGE } from './mss-refill-event-types';
+import { MssRefillEventSender } from './mss-refill-event.sender';
 
 /**
  * Kết nối MSS (quyết định PO số 5, kiểu strangler): cấu hình, cờ, ký/kiểm HMAC, client có cầu dao, dò sức khoẻ, bộ chọn đường đơn, và
@@ -75,7 +77,9 @@ import { MssPointsEventSender } from './mss-points-event.sender';
     MssOrderMirrorReconciler,
     MssPointsEventSender,
     { provide: MSS_POINTS_EVENT_BRIDGE, useExisting: MssPointsEventSender },
+    MssRefillEventSender,
+    { provide: MSS_REFILL_EVENT_BRIDGE, useExisting: MssRefillEventSender },
   ],
-  exports: [MssFlagsService, MssClient, MssHealthService, MssInboundGuard, CommerceBackendResolver, MssOrderEventRecorder, MSS_ZNS_HOLD, MssCartEventRecorder, MssOrderMirrorRecorder, MSS_POINTS_EVENT_BRIDGE, MssReadGate],
+  exports: [MssFlagsService, MssClient, MssHealthService, MssInboundGuard, CommerceBackendResolver, MssOrderEventRecorder, MSS_ZNS_HOLD, MssCartEventRecorder, MssOrderMirrorRecorder, MSS_POINTS_EVENT_BRIDGE, MssReadGate, MSS_REFILL_EVENT_BRIDGE],
 })
 export class MssModule {}

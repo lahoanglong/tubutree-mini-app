@@ -353,6 +353,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Tubu ngừng báo MSS; khách vẫn nhận tin tích điểm trong app.',
   },
   {
+    key: 'mss.refill_zalo_enabled',
+    label: 'Nhắn Zalo tin nhắc châm Refill qua MSS',
+    description: 'Khi tới hạn châm Refill (21 ngày, hoặc theo chu kỳ chai), Tubu báo MSS để MSS nhắn Zalo cho khách, kèm tin trong app như cũ. Chỉ gửi SĐT tài khoản đã xác minh, tên chai, tên gói Refill và link mua.',
+    fallback: false,
+    onWarning: 'SĐT của khách tới hạn châm Refill bắt đầu được gửi sang MSS. Chỉ bật khi MSS đã mở nhận tin Refill (refill-events) và chủ đã duyệt chữ tin; MSS lỗi thì chỉ mất tin Zalo.',
+    offWarning: 'Tubu ngừng báo MSS; khách vẫn nhận tin nhắc Refill trong app.',
+  },
+  {
     key: 'mss.order_mirror_enabled',
     label: 'Phản chiếu đơn Tubu sang MSS',
     description: 'Mỗi đơn đặt, đổi trạng thái hoặc nhận tiền được gửi một bản sao chỉ-xem sang MSS (mã đơn, trạng thái, số tiền, món, SĐT và tên người mua, địa chỉ giao; không gửi ghi chú của khách) để nhân viên xem cạnh các đơn khác. Cần MSS đã bật phản chiếu.',
