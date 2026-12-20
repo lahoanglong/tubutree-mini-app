@@ -566,7 +566,7 @@ export default function NotificationsPage() {
               heading="Chưa có thông báo nào"
               body="Cập nhật đơn hàng và ưu đãi sẽ hiện ở đây."
               ctaLabel={EMPTY_SHOP_CTA}
-              onCta={() => navigate('/browse')}
+              onCta={() => navigate('/browse', { replace: true })}
             />
           </>
         )}

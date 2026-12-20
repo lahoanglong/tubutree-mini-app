@@ -38,7 +38,8 @@ export function ZoneEntryCards({ withMain = false }: ZoneEntryCardsProps) {
             aria-label={fillBootCopy('zone.cardSpoken', { name: e.label })}
             onClick={() => {
               haptic('light');
-              navigate(e.slug ? `/s/${encodeURIComponent(e.slug)}` : '/browse');
+              if (e.slug) navigate(`/s/${encodeURIComponent(e.slug)}`);
+              else navigate('/browse', { replace: true });
             }}
             style={{ minHeight: TAB_MIN_HEIGHT, minWidth: 0, padding: 'var(--space-stack-sm) var(--space-stack-xs)', boxSizing: 'border-box', fontFamily: 'inherit', cursor: 'pointer', border: '1px solid var(--color-border-subtle)', borderRadius: 'var(--radius-control)', background: 'var(--color-bg-media)' }}
           >

@@ -33,7 +33,7 @@ describe('ZoneEntryCards (TB-83)', () => {
     fireEvent.click(screen.getByLabelText('Vào khu Thực phẩm'));
     expect(cfg.navigate).toHaveBeenLastCalledWith('/s/an%20ngon');
     fireEvent.click(screen.getByLabelText('Vào khu Tubu Tree'));
-    expect(cfg.navigate).toHaveBeenLastCalledWith('/browse');
+    expect(cfg.navigate).toHaveBeenLastCalledWith('/browse', { replace: true });
   });
 
   it('không withMain: không có thẻ Tubu', () => {
