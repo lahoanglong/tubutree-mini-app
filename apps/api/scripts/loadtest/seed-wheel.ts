@@ -1,17 +1,19 @@
 /**
  * Đo tải vòng quay CỤC BỘ: thêm một sự kiện đang mở vào DB tạm đã chạy seed.ts.
- * Chạy: DATABASE_URL=... LT_OUT=/tmp/w212-fixture.json pnpm tsx scripts/loadtest/seed-wheel.ts
+ * Chạy: DATABASE_URL=... LT_OUT=/tmp/w212-fixture.json pnpm tsx scripts/loadtest/seed-wheel.ts --confirm-db=<nhãn DB>
  * Mỗi khách trong fixture được 500 lượt quay để kịch bản spin không cạn lượt.
+ * DB đích đi qua cổng chung `db-target-guard`: chỉ DB máy này, và script GHI nên đòi --confirm-db đúng nhãn DB.
  */
 import { PrismaClient } from '@prisma/client';
 import { readFileSync } from 'node:fs';
+import { guardDbTarget, guardedPrismaOptions } from '../../src/common/db-target-guard';
 import { DEFAULT_MISSIONS, EVENT_WHEEL_ENABLED_KEY } from '../../src/modules/event-wheel/event-wheel.rules';
 
-const url = process.env.DATABASE_URL ?? '';
-if (!/@(localhost|127\.0\.0\.1)[:/]/.test(url)) throw new Error('Chỉ seed DB localhost.');
+const confirmDb = process.argv.find((a) => a.startsWith('--confirm-db='))?.slice('--confirm-db='.length);
+const target = guardDbTarget(process.env.DATABASE_URL, { apply: true, confirmDb });
 
 const SLUG = 'lt-wheel';
-const prisma = new PrismaClient();
+const prisma = new PrismaClient(guardedPrismaOptions(target));
 const fx = JSON.parse(readFileSync(process.env.LT_OUT ?? '/tmp/w212-fixture.json', 'utf8')) as {
   users: { userId: string }[];
   variationIds: string[];

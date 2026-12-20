@@ -110,7 +110,12 @@ export class ZaloOaWebhookController {
     }
 
     // Quan tâm / bỏ quan tâm OA: chỉ ghi trạng thái cho nhiệm vụ vòng quay (event-quests), không phải tin CSKH.
-    if (await recordOaFollow(this.prisma, body)) return { received: true };
+    try {
+      if (await recordOaFollow(this.prisma, body)) return { received: true };
+    } catch (err) {
+      this.logger.error(`Không ghi được trạng thái quan tâm OA: ${err instanceof Error ? err.message : String(err)}`);
+      return { received: true };
+    }
 
     // Chỉ tin khách gửi vào OA (user_send_text/image/...): sự kiện OA tự gửi (oa_send_*) mang sender là chính OA nên nếu lưu
     // sẽ bị worker khớp từ khoá và "trả lời" lại OA. Trả 200 để Zalo không gửi lại.

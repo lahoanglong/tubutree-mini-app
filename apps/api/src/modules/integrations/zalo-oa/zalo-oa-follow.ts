@@ -18,7 +18,7 @@ export async function recordOaFollow(
   prisma: Pick<PrismaService, 'zaloOaFollower'>,
   body: { event_name?: unknown; user_id_by_app?: unknown; follower?: { id?: unknown } | unknown },
 ): Promise<boolean> {
-  if (typeof body.event_name !== 'string' || !(body.event_name in FOLLOW_EVENTS)) return false;
+  if (typeof body.event_name !== 'string' || !Object.hasOwn(FOLLOW_EVENTS, body.event_name)) return false;
   const followed = FOLLOW_EVENTS[body.event_name]!;
   const appUserId = idOf(body.user_id_by_app);
   const follower = body.follower && typeof body.follower === 'object' ? (body.follower as { id?: unknown }) : {};

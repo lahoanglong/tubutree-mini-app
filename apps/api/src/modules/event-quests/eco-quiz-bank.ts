@@ -129,16 +129,16 @@ export const ECO_QUIZ_BANK: readonly EcoQuizQuestion[] = [
   {
     id: 'eq13',
     question: 'Hộp giấy dính nhiều dầu mỡ thức ăn nên bỏ vào đâu?',
-    options: ['Thùng giấy tái chế', 'Thùng thủy tinh', 'Thùng rác sinh hoạt khác', 'Thùng kim loại'],
+    options: ['Thùng giấy tái chế', 'Thùng thuỷ tinh', 'Thùng rác sinh hoạt khác', 'Thùng kim loại'],
     correct: 2,
     explanation: 'Giấy dính dầu mỡ làm hỏng mẻ giấy tái chế. Phần còn sạch thì xé riêng ra để tái chế.',
   },
   {
     id: 'eq14',
     question: 'Bóng đèn huỳnh quang (đèn tuýp) hỏng là loại rác gì?',
-    options: ['Rác tái chế thông thường', 'Chất thải nguy hại', 'Chất thải thực phẩm', 'Rác thủy tinh thường'],
+    options: ['Rác tái chế thông thường', 'Chất thải nguy hại', 'Chất thải thực phẩm', 'Rác thuỷ tinh thường'],
     correct: 1,
-    explanation: 'Đèn huỳnh quang chứa thủy ngân. Không đập vỡ, gom riêng như chất thải nguy hại.',
+    explanation: 'Đèn huỳnh quang chứa thuỷ ngân. Không đập vỡ, gom riêng như chất thải nguy hại.',
   },
   {
     id: 'eq15',
@@ -244,7 +244,7 @@ export const ECO_QUIZ_BANK: readonly EcoQuizQuestion[] = [
   },
   {
     id: 'eq26',
-    question: 'Chai thủy tinh đựng nước mắm, tương ớt khi bỏ đi nên làm gì?',
+    question: 'Chai thuỷ tinh đựng nước mắm, tương ớt khi bỏ đi nên làm gì?',
     options: [
       'Đập vỡ cho nhỏ',
       'Tráng sạch, bỏ vào nhóm rác tái chế',
@@ -252,19 +252,19 @@ export const ECO_QUIZ_BANK: readonly EcoQuizQuestion[] = [
       'Chôn xuống đất',
     ],
     correct: 1,
-    explanation: 'Thủy tinh sạch tái chế được nhiều lần. Để nguyên chai cũng an toàn hơn cho người thu gom.',
+    explanation: 'Thuỷ tinh sạch tái chế được nhiều lần. Để nguyên chai cũng an toàn hơn cho người thu gom.',
   },
   {
     id: 'eq27',
-    question: 'Cốc, đĩa sành sứ vỡ có bỏ chung với chai lọ thủy tinh để tái chế được không?',
+    question: 'Cốc, đĩa sành sứ vỡ có bỏ chung với chai lọ thuỷ tinh để tái chế được không?',
     options: [
       'Được, vì giống nhau',
       'Được, nếu rửa sạch',
-      'Không, vì sành sứ khác thành phần, làm hỏng mẻ thủy tinh tái chế',
+      'Không, vì sành sứ khác thành phần, làm hỏng mẻ thuỷ tinh tái chế',
       'Chỉ khi vỡ nhỏ',
     ],
     correct: 2,
-    explanation: 'Sành sứ, gương, kính chịu nhiệt nóng chảy khác thủy tinh chai lọ. Gói kỹ và bỏ vào rác sinh hoạt khác.',
+    explanation: 'Sành sứ, gương, kính chịu nhiệt nóng chảy khác thuỷ tinh chai lọ. Gói kỹ và bỏ vào rác sinh hoạt khác.',
   },
   {
     id: 'eq28',
@@ -379,9 +379,9 @@ export const ECO_QUIZ_BANK: readonly EcoQuizQuestion[] = [
   {
     id: 'eq38',
     question: 'Ống hút nào sau đây dùng lại được nhiều lần?',
-    options: ['Ống hút nhựa', 'Ống hút giấy', 'Ống hút inox hoặc thủy tinh', 'Ống hút xốp'],
+    options: ['Ống hút nhựa', 'Ống hút giấy', 'Ống hút inox hoặc thuỷ tinh', 'Ống hút xốp'],
     correct: 2,
-    explanation: 'Ống hút inox, thủy tinh rửa sạch là dùng lại được, thay cho hàng trăm ống hút dùng một lần.',
+    explanation: 'Ống hút inox, thuỷ tinh rửa sạch là dùng lại được, thay cho hàng trăm ống hút dùng một lần.',
   },
   {
     id: 'eq39',

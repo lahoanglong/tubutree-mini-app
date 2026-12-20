@@ -107,6 +107,26 @@ describe('ZaloOaWebhookController.handle (verify token tĩnh)', () => {
     expect(add).not.toHaveBeenCalled();
   });
 
+  it('ghi trạng thái quan tâm lỗi DB → vẫn trả 200 { received: true }, ghi log, không lưu tin, không enqueue', async () => {
+    const upsert = jest.fn().mockRejectedValue(new Error('DB down'));
+    const create = jest.fn();
+    const add = jest.fn();
+    const prisma = { oaInboundMessage: { create }, zaloOaFollower: { upsert } } as unknown as PrismaService;
+    const config = { get: (k: string) => (k === 'ZALO_OA_WEBHOOK_SECRET' ? SECRET : '') } as never;
+    const ctrl = new ZaloOaWebhookController(prisma, config, { add } as unknown as Queue);
+    const error = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    try {
+      const r = await ctrl.handle({ event_name: 'follow', user_id_by_app: 'app1', follower: { id: 'oa1' } }, SECRET);
+      expect(r).toEqual({ received: true });
+      expect(error).toHaveBeenCalledTimes(1);
+    } finally {
+      error.mockRestore();
+    }
+    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(create).not.toHaveBeenCalled();
+    expect(add).not.toHaveBeenCalled();
+  });
+
   it('mọi loại tin khách gửi (user_send_image, user_send_sticker...) vẫn được lưu', async () => {
     const { ctrl, create } = makeController(SECRET);
     for (const ev of ['user_send_text', 'user_send_image', 'user_send_sticker']) await ctrl.handle({ ...body, event_name: ev, message: { msg_id: ev } }, SECRET);

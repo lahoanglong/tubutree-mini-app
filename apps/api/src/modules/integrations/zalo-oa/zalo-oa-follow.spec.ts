@@ -28,6 +28,14 @@ describe('recordOaFollow', () => {
     expect(d.zaloOaFollower.upsert).not.toHaveBeenCalled();
   });
 
+  it('tên sự kiện trùng thuộc tính của Object (constructor, toString, __proto__) không bị coi là follow', async () => {
+    const d = db();
+    for (const event_name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      expect(await recordOaFollow(d as any, { event_name, user_id_by_app: 'app1', follower: { id: 'oa1' } })).toBe(false);
+    }
+    expect(d.zaloOaFollower.upsert).not.toHaveBeenCalled();
+  });
+
   it('thiếu id hoặc id sai kiểu (số vượt 2^53, object) thì bỏ qua êm', async () => {
     const d = db();
     expect(await recordOaFollow(d as any, { event_name: 'follow', follower: { id: 'oa1' } })).toBe(true);
