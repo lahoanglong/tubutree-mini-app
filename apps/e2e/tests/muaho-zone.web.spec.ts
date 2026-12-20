@@ -51,7 +51,7 @@ test.describe('Mua hộ trong khu Thực phẩm', () => {
     test(`trang món ${width}px: nhãn Mua hộ đặt trước + Hình minh hoạ trên ảnh đầu`, async ({ page }) => {
       await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
       expect((await page.goto(`/san-pham/${MUAHO_E2E_SLUG(PHO.sku)}`))?.status()).toBe(200);
-      await expect(page.getByText('Mua hộ đặt trước · giao từ ngày mai')).toBeVisible();
+      await expect(page.getByText('Mua hộ đặt trước · giao TP.HCM từ ngày mai')).toBeVisible();
       await expect(page.getByText('Hình minh hoạ').first()).toBeVisible();
       await shot(page, `muaho-pdp-${width}`);
     });
