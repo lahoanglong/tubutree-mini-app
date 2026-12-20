@@ -34,7 +34,7 @@ import {
 } from '../services/zmp-bridge';
 import { vi } from '../i18n/vi';
 import { viCheckout } from '../i18n/vi-checkout';
-import { viOrderStatus, viOrders, viPaymentMethod, viPaymentMethodUnknown } from '../i18n/vi-orders';
+import { viOrders, viPaymentMethod, viPaymentMethodUnknown } from '../i18n/vi-orders';
 import { haptic } from '../utils/haptic';
 import { copyText } from '../utils/clipboard';
 import { useLockedMutation } from '../components/game/use-locked-mutation';
