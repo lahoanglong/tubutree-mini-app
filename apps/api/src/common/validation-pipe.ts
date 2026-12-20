@@ -28,6 +28,8 @@ export const FIELD_LABELS: Record<string, string> = {
   ticketsReward: 'Số lượt thưởng',
   totalQuota: 'Số suất',
   weight: 'Trọng số',
+  ratePct: 'Tỉ lệ trúng (%)',
+  rates: 'Tỉ lệ trúng các giải',
   targetUrl: 'Đường dẫn đích',
   ttlDays: 'Số ngày hiệu lực',
   purpose: 'Mục đích',
