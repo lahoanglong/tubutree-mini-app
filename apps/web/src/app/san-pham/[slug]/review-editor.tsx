@@ -1,5 +1,6 @@
 'use client';
 
+import { RowListSkeleton } from '@/components/ui/skeleton';
 import { useEffect, useId, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -76,9 +77,7 @@ export function ReviewEditor({
   const retryMy = usePressLock(() => myQ.refetch());
   if (editingId && myQ.isPending) {
     return (
-      <p role="status" className="mt-3 text-sm text-stone-600">
-        Đang tải đánh giá của bạn…
-      </p>
+      <RowListSkeleton label="Đang tải đánh giá của bạn…" count={1} rowHeight={120} />
     );
   }
   if (editingId && myQ.isError) {

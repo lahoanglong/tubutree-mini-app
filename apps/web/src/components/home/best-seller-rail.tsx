@@ -15,12 +15,12 @@ import { useBlockQuery } from './use-block-query';
 
 /** Số khung chờ dưới lg: vừa đủ lấp một màn ở 375px (thẻ hạng rộng `--tile-w-sm`), phần dư cuộn ngang. */
 const SKELETON_COUNT = 5;
-/** Khung chờ từ lg: hai hàng 5 cột như kệ đầy (trần `home.bestSellers` là 10 món). */
-const GRID_SKELETON_COUNT = 10;
+/** Khung chờ từ lg: kệ đầy (trần `home.bestSellers` là 8 món). */
+const GRID_SKELETON_COUNT = 8;
 
 /**
  * Một danh sách cho mọi khổ (HTML chỉ có một bản thẻ): dưới lg là kệ vuốt ngang của Mini App (cùng số đo `RailShell`/`RailCell`: đệm
- * `--rail-pad-block`, lùi lề `tubu-bleed-rail`, khe 12, ô `--tile-w-sm`); từ lg lưới đúng 5 cột (10 món = hai hàng đầy, không thanh cuộn
+ * `--rail-pad-block`, lùi lề `tubu-bleed-rail`, khe 12, ô `--tile-w-sm`); từ lg lưới đúng 5 cột (tối đa 8 món: hàng đủ 5 và hàng 3, không thanh cuộn
  * ngang), thẻ cùng bề rộng thẻ lưới Sản phẩm như `/ban-chay`: bỏ lề âm, đệm và vùng cuộn để bóng thẻ không bị cắt.
  */
 const SHELF_SCROLL = 'tubu-bleed-rail p-[var(--rail-pad-block)] lg:mx-0 lg:overflow-visible lg:p-0';

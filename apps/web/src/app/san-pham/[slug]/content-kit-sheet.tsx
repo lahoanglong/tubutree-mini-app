@@ -111,7 +111,7 @@ export function ContentKitSheet({ visible, onClose, productSlug }: { visible: bo
             <div className="mb-3 flex gap-2 overflow-x-auto">
               {data.images.map((src, i) => (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img key={i} src={src} alt={data.productName} className="h-[72px] w-[72px] shrink-0 rounded-control object-cover" onError={hideBrokenImage} />
+                <img key={i} src={src} alt={data.productName} loading="lazy" decoding="async" className="h-[72px] w-[72px] shrink-0 rounded-control object-cover" onError={hideBrokenImage} />
               ))}
             </div>
           )}

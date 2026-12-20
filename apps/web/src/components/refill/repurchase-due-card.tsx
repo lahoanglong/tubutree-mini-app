@@ -148,7 +148,7 @@ export default function RepurchaseDueCard({ surface }: RepurchaseDueCardProps) {
             data-surface="inverse"
             data-testid="repurchase-due-notice"
             {...noticeHold}
-            className="fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-card bg-[color:var(--color-bg-inverse)] px-4 py-2 text-sm text-[color:var(--color-text-inverse)] shadow-raised"
+            className="toast-dock fixed inset-x-4 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-card bg-[color:var(--color-bg-inverse)] px-4 py-2 text-sm text-[color:var(--color-text-inverse)] shadow-raised"
           >
             <span>{notice.text}</span>
             {notice.ok && surface !== 'cart_empty' && (

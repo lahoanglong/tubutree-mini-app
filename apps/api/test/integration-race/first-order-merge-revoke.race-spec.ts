@@ -9,7 +9,7 @@ import { PrismaModule } from '../../src/prisma/prisma.module';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { SystemConfigService } from '../../src/modules/system-config/system-config.service';
 import { RewardPointsService } from '../../src/modules/wallet/reward-points.service';
-import { REFERRAL_MONTHLY_CAP_KEY, REFERRAL_VIRAL_ENABLED_KEY } from '../../src/modules/referral/viral-config';
+import { REFERRAL_MONTHLY_CAP_KEY, REFERRAL_SPINS_KEY, REFERRAL_VIRAL_ENABLED_KEY } from '../../src/modules/referral/viral-config';
 import { referrerFirstOrderCount } from '../../src/modules/referral/first-order-reward';
 import { createOrder, createUser, randCode, setConfig, warmPool } from './helpers';
 
@@ -67,7 +67,7 @@ describe('Gộp phiên khách tự mời thu hồi thưởng đơn đầu (real 
   async function rewardedGuest(referrerId: string) {
     const guest = await createUser(prisma, { zaloId: `guest_dev_${randCode(10)}`, phone: phone(), referredById: referrerId });
     const order = await createOrder(prisma, { userId: guest.id, status: 'DELIVERED', subtotal: 250_000, total: 250_000, deliveredAt: new Date() });
-    expect(await rewards.grantReferralFirstOrderReward(order.id)).toEqual({ status: 'GRANTED', referrerId, refereeId: guest.id, points: POINTS });
+    expect(await rewards.grantReferralFirstOrderReward(order.id)).toEqual({ status: 'GRANTED', referrerId, refereeId: guest.id, points: POINTS, spins: expect.any(Number) });
     return { guest, order };
   }
 
@@ -104,6 +104,24 @@ describe('Gộp phiên khách tự mời thu hồi thưởng đơn đầu (real 
     expect((await rewards.grantReferralFirstOrderReward(order.id)).status).toBe('SKIPPED');
     expect(await balanceOf(target.id)).toBe(0);
     expect(await prisma.pointsTransaction.count({ where: { refType: 'REFERRAL', reason: { contains: guest.id }, delta: { gt: 0 } } })).toBe(2);
+  });
+
+  it('tự mời có lượt quay tặng (growth.referral_spins=1): mỗi bên +1 lượt khi thưởng, gộp thu lại cả 2 lượt; gộp không cộng lượt mới', async () => {
+    // set() xoá cache của chính service mà RewardPointsService đọc (cùng cách ca trần tháng bên dưới).
+    await moduleRef.get(SystemConfigService).set(REFERRAL_SPINS_KEY, 1, 'dot2-it');
+    try {
+      const target = await createUser(prisma, { zaloId: `zalo_it_${randCode(10)}` });
+      const { guest } = await rewardedGuest(target.id);
+      const spinsOf = async (userId: string) => (await prisma.gameProfile.findUnique({ where: { userId } }))?.bonusSpins ?? 0;
+      expect([await spinsOf(target.id), await spinsOf(guest.id)]).toEqual([1, 1]);
+      await merge(guest.id, target);
+      expect(await spinsOf(target.id)).toBe(0);
+      expect(await spinsOf(guest.id)).toBe(0);
+    } finally {
+      await moduleRef.get(SystemConfigService).set(REFERRAL_SPINS_KEY, 0, 'dot2-it');
+      await prisma.systemConfig.deleteMany({ where: { key: REFERRAL_SPINS_KEY } });
+      await prisma.systemConfigHistory.deleteMany({ where: { key: REFERRAL_SPINS_KEY, changedBy: 'dot2-it' } });
+    }
   });
 
   it('phiên khách đã tiêu bớt điểm trước khi gộp: trừ phần còn, phần thiếu ghi nợ REFERRAL_DEBT, số dư không âm', async () => {
@@ -181,7 +199,7 @@ describe('Gộp phiên khách tự mời thu hồi thưởng đơn đầu (real 
         return { friend, order };
       };
       const first = await friendOrder();
-      expect(await rewards.grantReferralFirstOrderReward(first.order.id)).toEqual({ status: 'GRANTED', referrerId: target.id, refereeId: first.friend.id, points: POINTS });
+      expect(await rewards.grantReferralFirstOrderReward(first.order.id)).toEqual({ status: 'GRANTED', referrerId: target.id, refereeId: first.friend.id, points: POINTS, spins: 0 });
       expect(await referrerFirstOrderCount(prisma, target.id, new Date())).toBe(1);
 
       const second = await friendOrder();

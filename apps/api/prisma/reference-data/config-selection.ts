@@ -140,6 +140,7 @@ export const EXCLUDED_CONFIG_KEYS: Readonly<Record<string, string>> = {
   'growth.referral_first_order_points': 'như growth.referral_viral_enabled (mặc định 100 Điểm Xanh mỗi bên)',
   'growth.referral_first_order_min': 'như growth.referral_viral_enabled (mặc định 199.000đ)',
   'growth.referral_monthly_cap': 'như growth.referral_viral_enabled (mặc định 10 lần mỗi người mời mỗi tháng)',
+  'growth.referral_spins': 'lượt quay tặng mỗi bên khi thưởng đơn đầu: mặc định 0 (tắt) trong mã, không có dòng sẵn; PO đặt số ở trang Tăng trưởng (cột game_profiles.bonusSpins ở migration 20261220200000_referral_bonus_spins)',
   'growth.referral_voucher_code': 'mã voucher CLAIM bỏ vào ví cả người mời và bạn được mời cùng lúc thưởng đơn đầu; tắt mặc định trong mã (rỗng), không có migration: đặt ở trang cấu hình sau khi tạo mã CLAIM không tổng lượt',
   'catalog.search_fuzzy_enabled': 'cờ ô tìm chịu gõ sai: migration 20261118041423_search_fuzzy_popular đã tạo dòng bằng mặc định trong mã (false, ON CONFLICT DO NOTHING), nên nạp lại ở seed-reference là thừa; bật tắt ở thẻ Bật/tắt tính năng',
   'catalog.search_popular_enabled': 'cờ hàng "Tìm phổ biến": như catalog.search_fuzzy_enabled',

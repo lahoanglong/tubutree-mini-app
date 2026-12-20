@@ -126,7 +126,7 @@ function CourseCard({ course, onOpen }: { course: AcademyCourseSummary; onOpen: 
             }}
           >
             {course.coverUrl && course.coverUrl !== failedCover ? (
-              <img src={course.coverUrl} alt="" onError={() => setFailedCover(course.coverUrl)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              <img src={course.coverUrl} alt="" loading="lazy" decoding="async" onError={() => setFailedCover(course.coverUrl)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             ) : (
               <Icon icon={BookOpen} size="lg" tone="brand" />
             )}

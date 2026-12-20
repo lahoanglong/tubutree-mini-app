@@ -181,9 +181,9 @@ export const TABS = NAV_GROUPS.flatMap((g) => g.items);
 export const DEFAULT_TAB: Tab = 'inbox';
 
 /** Mục menu dẫn sang trang riêng, không phải tab: nên không nằm trong `Tab`, `NAV_GROUPS` hay `STAFF_TABS` mà chỉ gắn vào menu của ADMIN (xem `adminNavGroups`). */
-type AdminPageKey = 'catalogWpImages' | 'ecoFacts' | 'searchTerms' | 'guide' | 'goLive' | 'stockReconcile' | 'restockPlan' | 'packingDesk' | 'shortLinks' | 'eventWheel' | 'campaignWatch';
+type AdminPageKey = 'catalogWpImages' | 'ecoFacts' | 'searchTerms' | 'guide' | 'goLive' | 'stockReconcile' | 'restockPlan' | 'packingDesk' | 'shortLinks' | 'eventWheel' | 'wheelCampaign' | 'campaignWatch';
 type NavKey = Tab | AdminPageKey;
-const ADMIN_PAGE_KEYS: ReadonlySet<NavKey> = new Set<AdminPageKey>(['catalogWpImages', 'ecoFacts', 'searchTerms', 'guide', 'goLive', 'stockReconcile', 'restockPlan', 'packingDesk', 'shortLinks', 'eventWheel', 'campaignWatch']);
+const ADMIN_PAGE_KEYS: ReadonlySet<NavKey> = new Set<AdminPageKey>(['catalogWpImages', 'ecoFacts', 'searchTerms', 'guide', 'goLive', 'stockReconcile', 'restockPlan', 'packingDesk', 'shortLinks', 'eventWheel', 'wheelCampaign', 'campaignWatch']);
 /** Trang riêng có API mở thêm cho một nhóm nhân viên (`@AllowStaff`): nhân viên có nhóm đó cũng thấy lối vào, miễn mục neo nằm trong menu của họ. */
 type AdminPageLink = NavItem<NavKey> & { staff?: StaffPermission };
 export const isTabKey = (k: NavKey): k is Tab => !ADMIN_PAGE_KEYS.has(k);
@@ -227,6 +227,12 @@ const ADMIN_PAGE_LINKS: Partial<Record<Tab, AdminPageLink[]>> = {
       label: 'Sự kiện quay quà',
       href: '/admin/su-kien-quay-qua',
       keywords: 'sự kiện quay quà vòng quay giáng sinh noel tết 8/3 20/10 túi quà nhiệm vụ follow',
+    },
+    {
+      k: 'wheelCampaign',
+      label: 'Chiến dịch vòng quay',
+      href: '/admin/chien-dich-vong-quay',
+      keywords: 'chiến dịch vòng quay tỉ lệ trúng nhiệm vụ follow thống kê lượt quay nâng đơn 199k giáng sinh tết 8/3',
     },
     {
       k: 'shortLinks',

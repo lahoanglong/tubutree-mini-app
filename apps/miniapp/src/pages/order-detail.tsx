@@ -34,7 +34,7 @@ import {
 } from '../services/zmp-bridge';
 import { vi } from '../i18n/vi';
 import { viCheckout } from '../i18n/vi-checkout';
-import { viOrderStatus, viOrders, viPaymentMethod, viPaymentMethodUnknown } from '../i18n/vi-orders';
+import { viOrders, viPaymentMethod, viPaymentMethodUnknown } from '../i18n/vi-orders';
 import { haptic } from '../utils/haptic';
 import { copyText } from '../utils/clipboard';
 import { useLockedMutation } from '../components/game/use-locked-mutation';
@@ -55,6 +55,7 @@ import { OrderTrack } from '../components/orders/order-track';
 import { OrderTimelineTracker } from '../components/orders/order-timeline-tracker';
 import { buildOrderJourney, buildOrderTimelineSteps, formatOrderShareSummary, orderTimelineStamps } from '@tubutree/app-core/commerce/order-timeline';
 import { OrderShipping } from '../components/orders/order-shipping';
+import { OrderParcels } from '../components/orders/order-parcels';
 import { CodSwitchAction } from '../components/orders/cod-switch-action';
 import { OrderRefillShortcut } from '../components/orders/order-refill-shortcut';
 import { OrderCsatCard } from '../components/orders/order-csat-card';
@@ -636,8 +637,8 @@ export default function OrderDetailPage() {
         )}
       </Box>
 
-      {/* Đơn do gian hàng đối tác tự giao (D4): khách cần biết ai giao và liên hệ ai; đơn tách cùng lần đặt dẫn qua lại. */}
-      {(o.fulfilment?.kind === 'MERCHANT' || (o.siblings?.length ?? 0) > 0) && (
+      {/* Đơn do gian hàng đối tác tự giao (D4): khách cần biết ai giao và liên hệ ai; các kiện tách cùng lần đặt nằm ở OrderParcels ngay dưới. */}
+      {o.fulfilment?.kind === 'MERCHANT' && (
         <Box p={4} mt={2} style={{ background: 'var(--color-bg-surface)' }}>
           {o.fulfilment && (
             <>
@@ -652,41 +653,9 @@ export default function OrderDetailPage() {
               )}
             </>
           )}
-          {o.siblings && o.siblings.length > 0 && (
-            <section aria-label="Đơn cùng lần đặt" style={{ marginTop: o.fulfilment ? 12 : 0 }}>
-              <Text variant="body-sm" as="div" style={{ fontWeight: 600, marginBottom: 6 }}>
-                Đơn cùng lần đặt
-              </Text>
-              {o.siblings.map((sb) => (
-                <Box
-                  key={sb.code}
-                  role="link"
-                  {...rowKeyboardProps()}
-                  aria-label={`Xem đơn ${sb.code}, ${sb.fulfillerName} giao`}
-                  className="tubu-press"
-                  onClick={() => navigate(`/order/${sb.code}`)}
-                  flex
-                  alignItems="center"
-                  justifyContent="space-between"
-                  style={{ gap: 8, minHeight: 44, cursor: 'pointer', borderTop: '1px solid var(--color-border-subtle)' }}
-                >
-                  <Box style={{ minWidth: 0 }}>
-                    <Text variant="body-sm" as="div" numeric style={{ fontWeight: 600 }}>
-                      {sb.code}
-                    </Text>
-                    <Text variant="caption" tone="secondary" as="div">
-                      {sb.fulfillerName} giao · {viOrderStatus[sb.status] ?? sb.status}
-                    </Text>
-                  </Box>
-                  <Text variant="body-sm" as="div" numeric style={{ whiteSpace: 'nowrap' }}>
-                    {formatVnd(sb.total)}
-                  </Text>
-                </Box>
-              ))}
-            </section>
-          )}
         </Box>
       )}
+      <OrderParcels order={o} now={ctx.now} currentTubuEta={etaLabel} />
 
       {showsRefundPanel(o) && <OrderRefunds orderId={o.id} />}
 

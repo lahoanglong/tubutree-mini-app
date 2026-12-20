@@ -35,9 +35,9 @@ export const BOOT_COPY = {
   'flash.remind': 'Nhắc tôi',
   'flash.nextSlot': '{time} · {n} món sắp mở',
   // Thẻ vào khu bán riêng (ZoneEntryCards ở Trang chủ nên nằm ở gói đầu)
-  'zone.food': 'Đồ ăn',
+  'zone.food': 'Thực phẩm',
   'zone.gifts': 'Quà tặng',
-  'zone.main': 'Tubu',
+  'zone.main': 'Tubu Tree',
   'zone.cardsLabel': 'Khu mua sắm',
   'zone.cardSpoken': 'Vào khu {name}',
   // Bán chạy nhất
