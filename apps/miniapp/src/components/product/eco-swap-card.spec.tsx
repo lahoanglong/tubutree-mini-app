@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { ecoSwapEntries } from '@tubutree/shared-types';
+import { ecoSwapByVariation } from '@tubutree/shared-types';
 import { pickEcoSwap } from '@tubutree/app-core/commerce/eco-swap';
 import { EcoSwapCard } from './eco-swap-card';
 
@@ -16,7 +16,7 @@ const INGREDIENTS = [
 ];
 /** Như trang thật: API gửi `ProductDetail.ecoSwap` (qua JSON), Mini chỉ chọn dòng của phân loại đang chọn. */
 const view = (variationId: string | null, ingredients: typeof INGREDIENTS | null = INGREDIENTS) =>
-  pickEcoSwap(JSON.parse(JSON.stringify(ecoSwapEntries(FACTS, ['v10l', 'v500'], ingredients))), variationId);
+  pickEcoSwap(JSON.parse(JSON.stringify(ecoSwapByVariation(FACTS, ['v10l', 'v500'], ingredients))), variationId);
 const mount = (v: ReturnType<typeof view>) => render(<EcoSwapCard view={v!} />).container.querySelector<HTMLElement>('[data-pdp-block="eco-swap"]')!;
 /** Dòng thành phần: đoạn chữ có tên in đậm ngay đầu. */
 const ingredientLines = (card: HTMLElement) => Array.from(card.querySelectorAll('p')).filter((p) => p.firstElementChild?.tagName === 'STRONG').map((p) => p.textContent);

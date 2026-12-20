@@ -57,11 +57,10 @@ const detail = (flags: Record<string, unknown>, facts: unknown[] | null = FACTS)
   new CatalogService(prisma(), cfg(flags), undefined, eco(facts)).getBySlug('mon') as Promise<Record<string, unknown>>;
 
 describe('GET /products/:slug — ecoSwap: máy chủ tính sẵn thẻ "Đổi xanh"', () => {
-  it('cờ catalog.pdp_eco_swap_enabled bật: dòng cả sản phẩm và dòng riêng của can 10L, số và chữ đã điền, thành phần đã xếp', async () => {
+  it('cờ catalog.pdp_eco_swap_enabled bật: thẻ cả sản phẩm (khoá "") và thẻ riêng của can 10L, số và chữ đã điền, thành phần đã xếp', async () => {
     const p = await detail({ [PDP_ECO_SWAP_KEY]: true });
-    expect(p.ecoSwap).toEqual([
-      {
-        variationId: null,
+    expect(p.ecoSwap).toEqual({
+      '': {
         label: 'Đổi xanh',
         saved: 'Bớt ~120 g nhựa mỗi món',
         bottles: 'Thay ~2 chai 500ml',
@@ -76,9 +75,15 @@ describe('GET /products/:slug — ecoSwap: máy chủ tính sẵn thẻ "Đổi 
           { name: 'Chiết xuất bồ hòn', note: 'Tạo bọt mịn' },
         ],
         moreIngredients: 1,
+        lines: [
+          { text: 'So với 2 chai 500ml · Ước tính · Nguồn: pannature.org', muted: true },
+          { text: 'Thành phần chính +1', muted: true },
+          { name: 'Glycerin thực vật', text: ' · Giữ ẩm cho da tay' },
+          { name: 'Chiết xuất bồ hòn', text: ' · Tạo bọt mịn' },
+        ],
       },
-      expect.objectContaining({ variationId: 'v10', saved: 'Bớt ~1,2 kg nhựa mỗi món', bottles: 'Thay ~20 chai 500ml', baseline: 'So với 20 chai 500ml cùng loại' }),
-    ]);
+      v10: expect.objectContaining({ saved: 'Bớt ~1,2 kg nhựa mỗi món', bottles: 'Thay ~20 chai 500ml', baseline: 'So với 20 chai 500ml cùng loại' }),
+    });
   });
 
   it('cờ tắt, thiếu hay không phải boolean true: không có khoá ecoSwap, ecoFacts vẫn như cũ', async () => {
@@ -102,7 +107,7 @@ describe('GET /products/:slug — ecoSwap: máy chủ tính sẵn thẻ "Đổi 
   });
 
   it('ecoSwap nằm trong whitelist trang chi tiết công khai', async () => {
-    const entries = [{ variationId: null, saved: 'x', bottles: null, baseline: null, sourceUrl: SRC, sourceHost: 'pannature.org', ingredients: [], moreIngredients: 0 }];
+    const entries = { '': { saved: 'x', bottles: null, baseline: null, sourceUrl: SRC, sourceHost: 'pannature.org', ingredients: [], moreIngredients: 0, lines: [] } };
     const out = (await new CatalogController({ getBySlug: jest.fn().mockResolvedValue({ id: 'p1', slug: 'mon', variations: [], reviews: [], ecoSwap: entries }) } as unknown as CatalogService).detail('mon')) as Record<string, unknown>;
     expect(out.ecoSwap).toEqual(entries);
   });

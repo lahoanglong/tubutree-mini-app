@@ -1,4 +1,3 @@
-import { Leaf } from 'lucide-react';
 import type { EcoSwapView } from '@tubutree/app-core/commerce/eco-swap';
 import { fillEcoWebCopy } from '@tubutree/app-core/eco/web-copy';
 
@@ -17,7 +16,6 @@ export function EcoSwapCard({ view }: EcoSwapCardProps) {
     <section data-pdp-block="eco-swap" aria-label={view.label} className="tubu-highlights">
       <div className="tubu-highlights-list tubu-eco-swap">
         <div className="tubu-highlights-certs">
-          <Leaf size={16} aria-hidden="true" className="tubu-highlights-icon" />
           <strong className="tubu-highlights-text">{view.saved}</strong>
           {view.bottles && <span className="tubu-highlights-cert">{view.bottles}</span>}
         </div>
