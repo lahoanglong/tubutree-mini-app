@@ -15,7 +15,7 @@ const CHANNELS = [
 ] as const;
 
 /** Mã QR in ấn: `src=qr-<nơi>`; nơi chỉ giữ [a-z0-9-] (bỏ dấu), tối đa 40 ký tự để vừa khuôn `src` của máy chủ. */
-export function qrInviteLink(place: string, base: { web: string; mini: string; useMini: boolean }): { place: string; src: string; url: string } | null {
+export function qrInviteLink(place: string, base: { web: string }): { place: string; src: string; url: string } | null {
   const slug = place
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -27,7 +27,7 @@ export function qrInviteLink(place: string, base: { web: string; mini: string; u
     .slice(0, 37)
     .replace(/-+$/, '');
   if (!slug) return null;
-  const root = (base.useMini ? base.mini : base.web).replace(/\/$/, '');
+  const root = base.web.replace(/\/$/, '');
   const src = `qr-${slug}`;
   const q = new URLSearchParams({ src, utm_source: 'qr', utm_medium: 'print', utm_campaign: CAMPAIGN });
   return { place: slug, src, url: `${root}/quay-qua?${q.toString()}` };

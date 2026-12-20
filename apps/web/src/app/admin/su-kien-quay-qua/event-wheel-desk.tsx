@@ -4,7 +4,7 @@ import QRCode from 'qrcode';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { coreHttp } from '@/lib/core-http';
 import { actionErrorText } from '@/lib/error-text';
-import { miniAppLink } from '@/lib/zalo-mini-app';
+import { PUBLIC_WEB_ORIGIN } from '@tubutree/app-core/commerce/share-poster-link';
 import { qrInviteLink, wheelInviteLinks } from './invite-links';
 
 const BASE = '/admin/event-wheel';
@@ -198,8 +198,8 @@ function QrInvite() {
   const make = async (e: FormEvent) => {
     e.preventDefault();
     setErr('');
-    // Mini App chưa phát hành (Zalo chưa duyệt): mã in ra mở web. Phát hành rồi thì đổi useMini.
-    const link = qrInviteLink(place, { web: typeof window === 'undefined' ? '' : window.location.origin, mini: miniAppLink(), useMini: false });
+    // Mã in ra không thu hồi được: luôn mở trang quay web tubutree.com (Mini App chưa phát hành), dù bàn quản trị mở ở tên miền nào.
+    const link = qrInviteLink(place, { web: PUBLIC_WEB_ORIGIN });
     if (!link) {
       setErr('Nhập tên nơi đặt mã, chỉ dùng chữ và số.');
       return;
@@ -435,7 +435,7 @@ export function EventWheelDesk() {
           <details className={card}>
             <summary className="flex min-h-[44px] items-center text-sm font-semibold">Link mời theo kênh</summary>
             <ul className="space-y-2 pt-2 text-sm">
-              {wheelInviteLinks({ web: typeof window === 'undefined' ? '' : window.location.origin }).map((l) => (
+              {wheelInviteLinks({ web: PUBLIC_WEB_ORIGIN }).map((l) => (
                 <li key={l.src}>
                   <span className="block text-xs text-stone-600">{l.label}</span>
                   <code className="block break-all">{l.url}</code>

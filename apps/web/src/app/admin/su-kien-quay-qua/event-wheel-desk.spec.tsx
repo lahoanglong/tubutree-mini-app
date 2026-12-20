@@ -72,15 +72,14 @@ describe('link mời theo kênh', () => {
 });
 
 describe('quét để quay: link mã QR', () => {
-  it('đặt tên nơi thành src=qr-<nơi>, utm in ấn, mở trong Mini App', () => {
-    const r = qrInviteLink('Cửa hàng Q1!', { web: 'https://tubutree.com', mini: 'https://zalo.me/s/123', useMini: true })!;
+  it('đặt tên nơi thành src=qr-<nơi>, utm in ấn, mở trang quay web', () => {
+    const r = qrInviteLink('Cửa hàng Q1!', { web: 'https://tubutree.com/' })!;
     expect(r.place).toBe('cua-hang-q1');
-    expect(r.url).toBe('https://zalo.me/s/123/quay-qua?src=qr-cua-hang-q1&utm_source=qr&utm_medium=print&utm_campaign=xmas-wheel-2026');
-    expect(qrInviteLink('cafe', { web: 'https://tubutree.com/', mini: 'x', useMini: false })!.url).toBe('https://tubutree.com/quay-qua?src=qr-cafe&utm_source=qr&utm_medium=print&utm_campaign=xmas-wheel-2026');
+    expect(r.url).toBe('https://tubutree.com/quay-qua?src=qr-cua-hang-q1&utm_source=qr&utm_medium=print&utm_campaign=xmas-wheel-2026');
   });
   it('rỗng sau khi làm sạch thì không có link; nguồn qr-<nơi> không quá 40 ký tự (khuôn nguồn của trang quay)', () => {
-    expect(qrInviteLink('!!!', { web: 'w', mini: 'm', useMini: false })).toBeNull();
-    expect(qrInviteLink('a'.repeat(60), { web: 'w', mini: 'm', useMini: false })!.src).toHaveLength(40);
+    expect(qrInviteLink('!!!', { web: 'w' })).toBeNull();
+    expect(qrInviteLink('a'.repeat(60), { web: 'w' })!.src).toHaveLength(40);
   });
 });
 
@@ -195,7 +194,10 @@ describe('bàn quản trị: giải quà, hạng, nhịp ngày, QR', () => {
     typeInto(field(root, 'qrPlace'), 'Cửa hàng Q1');
     click(button(root, 'Tạo mã QR'));
     await flush();
-    expect(m.toDataURL.mock.calls[0]![0]).toContain('src=qr-cua-hang-q1');
+    // Mã in ra không thu hồi được: luôn là trang quay web tubutree.com, dù bàn quản trị mở ở tên miền nào.
+    expect(m.toDataURL.mock.calls[0]![0]).toBe('https://tubutree.com/quay-qua?src=qr-cua-hang-q1&utm_source=qr&utm_medium=print&utm_campaign=xmas-wheel-2026');
+    expect(root.textContent).toContain('https://tubutree.com/quay-qua?src=zalo-ban-be&');
+    expect(root.textContent).not.toContain('zalo.me/s/');
     const img = root.querySelector<HTMLImageElement>('img[alt*="cua-hang-q1"]')!;
     expect(img.src).toBe('data:image/png;base64,QQ');
     const dl = [...root.querySelectorAll('a')].find((a) => a.textContent === 'Tải ảnh QR')!;
