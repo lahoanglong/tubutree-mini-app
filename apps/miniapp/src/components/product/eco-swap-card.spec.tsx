@@ -24,7 +24,7 @@ describe('EcoSwapCard (Mini)', () => {
     const card = screen.getByTestId('eco-swap');
     expect(card.getAttribute('aria-label')).toBe('Đổi xanh');
     expect(card.textContent).toContain('Bớt ~1,2 kg nhựa mỗi món');
-    expect(card.textContent).toContain('≈ 20 chai nhựa');
+    expect(card.textContent).toContain('Thay ~20 chai 500ml');
     expect(card.textContent).toContain('So với 20 chai 500ml cùng loại · Ước tính · Nguồn: pannature.org');
     expect(container.querySelectorAll('a, button')).toHaveLength(0);
   });

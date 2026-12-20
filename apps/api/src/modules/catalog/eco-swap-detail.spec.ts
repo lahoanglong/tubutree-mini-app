@@ -64,7 +64,7 @@ describe('GET /products/:slug — ecoSwap: máy chủ tính sẵn thẻ "Đổi 
         variationId: null,
         label: 'Đổi xanh',
         saved: 'Bớt ~120 g nhựa mỗi món',
-        bottles: '≈ 2 chai nhựa',
+        bottles: 'Thay ~2 chai 500ml',
         baseline: 'So với 2 chai 500ml',
         lead: 'So với 2 chai 500ml · Ước tính',
         sourceUrl: SRC,
@@ -77,7 +77,7 @@ describe('GET /products/:slug — ecoSwap: máy chủ tính sẵn thẻ "Đổi 
         ],
         moreIngredients: 1,
       },
-      expect.objectContaining({ variationId: 'v10', saved: 'Bớt ~1,2 kg nhựa mỗi món', bottles: '≈ 20 chai nhựa', baseline: 'So với 20 chai 500ml cùng loại' }),
+      expect.objectContaining({ variationId: 'v10', saved: 'Bớt ~1,2 kg nhựa mỗi món', bottles: 'Thay ~20 chai 500ml', baseline: 'So với 20 chai 500ml cùng loại' }),
     ]);
   });
 

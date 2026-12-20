@@ -27,7 +27,7 @@ const ECO_SWAP = [
     variationId: null,
     label: 'Đổi xanh',
     saved: 'Bớt ~1,2 kg nhựa mỗi món',
-    bottles: '≈ 20 chai nhựa',
+    bottles: 'Thay ~20 chai 500ml',
     baseline: 'So với 20 chai 500ml cùng loại',
     lead: 'So với 20 chai 500ml cùng loại · Ước tính',
     sourceUrl: SRC,
@@ -72,7 +72,7 @@ for (const vp of [
       await expect(card).toBeVisible();
       await expect(card).toHaveAttribute('aria-label', 'Đổi xanh');
       await expect(card).toContainText('Bớt ~1,2 kg nhựa mỗi món');
-      await expect(card).toContainText('≈ 20 chai nhựa');
+      await expect(card).toContainText('Thay ~20 chai 500ml');
       await expect(card).toContainText('So với 20 chai 500ml cùng loại');
       await expect(card.getByText('Nguồn: pannature.org')).toBeVisible();
       await expect(card.locator('a, button')).toHaveCount(0);
