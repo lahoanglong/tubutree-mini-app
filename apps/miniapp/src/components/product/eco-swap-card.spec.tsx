@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { ecoSwapShown } from '@tubutree/app-core/commerce/eco-swap';
+import { ecoSwapEntries } from '@tubutree/shared-types';
+import { pickEcoSwap } from '@tubutree/app-core/commerce/eco-swap';
 import { EcoSwapCard } from './eco-swap-card';
 
 const SRC = 'https://www.pannature.org/bao-cao';
@@ -13,7 +14,9 @@ const INGREDIENTS = [
   { name: 'Chiết xuất bồ hòn', benefit: 'Tạo bọt tự nhiên' },
   { name: 'Glycerin thực vật', benefit: 'Giữ ẩm cho da tay' },
 ];
-const view = (variationId: string | null, ingredients: typeof INGREDIENTS | null = INGREDIENTS) => ecoSwapShown(true, { ecoFacts: FACTS, variationId, ingredients });
+/** Như trang thật: API gửi `ProductDetail.ecoSwap` (qua JSON), Mini chỉ chọn dòng của phân loại đang chọn. */
+const view = (variationId: string | null, ingredients: typeof INGREDIENTS | null = INGREDIENTS) =>
+  pickEcoSwap(JSON.parse(JSON.stringify(ecoSwapEntries(FACTS, ['v10l', 'v500'], ingredients))), variationId);
 
 describe('EcoSwapCard (Mini)', () => {
   it('một thẻ: lượng nhựa bớt được, số chai tương đương, mốc so sánh kèm nguồn là chữ tên miền (không link, không nút)', () => {
@@ -39,9 +42,14 @@ describe('EcoSwapCard (Mini)', () => {
     expect(container.textContent).not.toContain('Thành phần chính');
   });
 
-  it('phân loại không có sự thật Giảm nhựa đã duyệt, hoặc cờ tắt: không có thẻ', () => {
+  it('mượn lớp Điểm nổi bật, chỉ thêm khung viền .tubu-eco-swap (Zalo cân tổng dung lượng thô của gói Mini)', () => {
+    const { container } = render(<EcoSwapCard view={view('v10l')!} />);
+    const classes = new Set(Array.from(container.querySelectorAll('[class]')).flatMap((el) => (el.getAttribute('class') ?? '').split(/\s+/)));
+    expect([...classes].filter((c) => !c.startsWith('tubu-highlights') && !c.startsWith('lucide')).sort()).toEqual(['tubu-eco-swap']);
+  });
+
+  it('phân loại không có sự thật Giảm nhựa đã duyệt, hoặc cờ tắt (API không gửi ecoSwap): không có thẻ', () => {
     expect(view('v500')).toBeNull();
-    expect(ecoSwapShown(undefined, { ecoFacts: FACTS, variationId: 'v10l' })).toBeNull();
-    expect(ecoSwapShown('true', { ecoFacts: FACTS, variationId: 'v10l' })).toBeNull();
+    expect(pickEcoSwap(undefined, 'v10l')).toBeNull();
   });
 });

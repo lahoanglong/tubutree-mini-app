@@ -4,9 +4,10 @@ import { mockPilotProduct, PILOT_PRODUCT, PILOT_SLUG } from './support/pilot-moc
 
 /**
  * Thẻ "Đổi xanh" (EcoSwapCard) ở trang sản phẩm Mini App, 320px và 375px, API mock toàn bộ.
- * Cờ `pdpEcoSwapEnabled` bật và có sự thật Giảm nhựa đã duyệt: thẻ nằm ngay sau Điểm nổi bật, ghi lượng nhựa + số chai, mốc so sánh, nguồn bằng chữ
- * (webview Zalo chặn link ngoài), tối đa hai thành phần; dòng Giảm nhựa rời Điểm nổi bật để một con số không hiện hai lần; không tràn ngang.
- * Cờ tắt thì không có thẻ và dòng Giảm nhựa ở lại Điểm nổi bật. ECO_SHOTS=<thư mục> thì chụp ảnh.
+ * API tính sẵn thẻ (`ProductDetail.ecoSwap`, chỉ gửi khi cờ `catalog.pdp_eco_swap_enabled` bật); Mini chỉ chọn dòng của phân loại rồi vẽ: thẻ nằm
+ * ngay sau Điểm nổi bật, ghi lượng nhựa + số chai, mốc so sánh, nguồn bằng chữ (webview Zalo chặn link ngoài), tối đa hai thành phần; dòng Giảm nhựa
+ * rời Điểm nổi bật để một con số không hiện hai lần; không tràn ngang. API không gửi `ecoSwap` thì không có thẻ và dòng Giảm nhựa ở lại Điểm nổi
+ * bật. ECO_SHOTS=<thư mục> thì chụp ảnh.
  */
 const SHOTS = process.env.ECO_SHOTS;
 const SRC = 'https://www.pannature.org/bao-cao-refill';
@@ -20,10 +21,31 @@ const INGREDIENTS = [
   { name: 'Nước' },
 ];
 
+/** Đúng dạng `GET /products/:slug` trả khi cờ bật (spec API `eco-swap-detail.spec.ts` khoá dạng này). */
+const ECO_SWAP = [
+  {
+    variationId: null,
+    label: 'Đổi xanh',
+    saved: 'Bớt ~1,2 kg nhựa mỗi món',
+    bottles: '≈ 20 chai nhựa',
+    baseline: 'So với 20 chai 500ml cùng loại',
+    lead: 'So với 20 chai 500ml cùng loại · Ước tính',
+    sourceUrl: SRC,
+    sourceHost: 'pannature.org',
+    sourceLabel: 'Nguồn: pannature.org',
+    ingredientsLabel: 'Thành phần chính +1',
+    ingredients: [
+      { name: 'Glycerin thực vật', note: 'Giữ ẩm cho da tay' },
+      { name: 'Chiết xuất bồ hòn', note: 'Tạo bọt tự nhiên' },
+    ],
+    moreIngredients: 1,
+  },
+];
+
 function mockPdp(api: MockApi, swapOn: boolean): void {
   mockPilotProduct(api);
-  api.get('/products/:slug', { ...PILOT_PRODUCT, shortDesc: 'Sạch dầu mỡ, dịu tay', ecoFacts: FACTS, ingredients: INGREDIENTS });
-  api.get('/config/public', { freeshipThreshold: 200_000, returnWindowDays: 7, subscribeDiscountPct: 0.12, pdpEcoSwapEnabled: swapOn });
+  api.get('/products/:slug', { ...PILOT_PRODUCT, shortDesc: 'Sạch dầu mỡ, dịu tay', ecoFacts: FACTS, ingredients: INGREDIENTS, ...(swapOn ? { ecoSwap: ECO_SWAP } : {}) });
+  api.get('/config/public', { freeshipThreshold: 200_000, returnWindowDays: 7, subscribeDiscountPct: 0.12 });
   api.allowUnmocked('POST /events', 'GET /products/:slug/compare', 'GET /products/:slug/bundles', 'GET /me/purchased-items');
 }
 
@@ -42,7 +64,7 @@ for (const vp of [
   test.describe(`Thẻ Đổi xanh Mini ${vp.width}px`, () => {
     test.use({ viewport: vp });
 
-    test('cờ bật: thẻ ngay sau Điểm nổi bật, số chai, nguồn bằng chữ, hai thành phần, không lặp dòng Giảm nhựa, không tràn', async ({ page, api }) => {
+    test('API gửi ecoSwap: thẻ ngay sau Điểm nổi bật, số chai, nguồn bằng chữ, hai thành phần, không lặp dòng Giảm nhựa, không tràn', async ({ page, api }) => {
       mockPdp(api, true);
       await openPdp(page);
       const card = page.getByTestId('eco-swap');
@@ -73,7 +95,7 @@ for (const vp of [
       }
     });
 
-    test('cờ tắt: không có thẻ, dòng Giảm nhựa ở lại Điểm nổi bật', async ({ page, api }) => {
+    test('API không gửi ecoSwap (cờ tắt): không có thẻ, dòng Giảm nhựa ở lại Điểm nổi bật', async ({ page, api }) => {
       mockPdp(api, false);
       await openPdp(page);
       await expect(page.getByTestId('pdp-highlights')).toBeVisible();

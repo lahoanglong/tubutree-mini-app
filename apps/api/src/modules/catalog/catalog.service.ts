@@ -8,7 +8,7 @@ import {
   isGenericCatalogBrand,
   isPreorderVariations,
   type JwtPayload, PRODUCT_SLUGS_LIST_MAX, FLOWER_STOREFRONT_SLUG, PRODUCT_FACETS, parseFacetList, productFacetKeys, type ProductFacetKeys, type ProductFacetKind,
-  VIEWED_PICKS_SLUGS_MAX, VIEWED_PICKS_TAKE, type DiscoverRail, type DiscoverResult } from '@tubutree/shared-types';
+  VIEWED_PICKS_SLUGS_MAX, VIEWED_PICKS_TAKE, type DiscoverRail, type DiscoverResult, ecoSwapEntries } from '@tubutree/shared-types';
 import { zoneOfProduct } from '../analytics/zone-checkout-funnel';
 import { CHODELI_STOREFRONT_ID_KEY } from '../integrations/chodeli/chodeli-flags';
 import { HOME_PERSONAL_FEED_ENABLED_KEY, VIEWED_PICKS_POOL, normalizeViewedSlugs, rankViewedPicks } from './viewed-picks';
@@ -112,6 +112,12 @@ type FulfillerStore = {
 };
 
 /** Trần số id trả về từ SQL tìm không dấu — catalog hiện vài trăm SP; chặn trường hợp từ khoá quá chung. */
+/**
+ * Trang chi tiết (Mini App và web): thẻ "Đổi xanh" (nhựa bớt được theo sự thật đã duyệt, thành phần chính); mặc định tắt, chữ chờ PO duyệt, không
+ * cần migration. Bật thì `getBySlug` gửi `ecoSwap` đã tính sẵn; client không đọc cờ này.
+ */
+export const PDP_ECO_SWAP_KEY = 'catalog.pdp_eco_swap_enabled';
+
 const TEXT_MATCH_LIMIT = 2000;
 /** Số slug tối đa một lần lấy theo `slugs` (khớp số mục của dải "Đã xem gần đây" trên Mini App). */
 const MAX_LIST_SLUGS = PRODUCT_SLUGS_LIST_MAX;
@@ -1119,6 +1125,11 @@ export class CatalogService {
     const brandSlug = brandRef?.isPublished ? brandRef.slug : null;
     // Cờ `eco.product_badges_enabled` tắt: null, trang sản phẩm không có khoá `ecoFacts` (như trước cờ).
     const ecoFacts = this.eco ? await this.eco.productFacts(product.id) : null;
+    // Thẻ "Đổi xanh" tính ở máy chủ cho từng phân loại (Zalo cân tổng dung lượng thô của gói Mini); chỉ khi có sự thật đã duyệt và cờ là boolean true.
+    const ecoSwap =
+      ecoFacts && (await this.config?.get<unknown>(PDP_ECO_SWAP_KEY, false)) === true
+        ? ecoSwapEntries(ecoFacts, (publicProduct.variations ?? []).map((v) => v.id), publicProduct.ingredients)
+        : [];
     // Điểm cho Google (JSON-LD AggregateRating): chỉ đánh giá khách viết trong app. Đánh giá nhập từ sàn vẫn hiện trên trang (nhãn "Từ sàn") nhưng
     // hướng dẫn dữ liệu có cấu trúc của Google không cho khai đánh giá lấy từ trang khác làm sao của trang này.
     const appAgg = await this.prisma.review.aggregate({
@@ -1146,6 +1157,7 @@ export class CatalogService {
       // Gian hàng tự giao thuộc chương trình Đặt định kỳ (Thực phẩm/Hoa): client ghép với `subscribePrograms` của cấu hình công khai để mời.
       ...(subscribeProgram ? { subscribeProgram } : {}),
       ...(ecoFacts ? { ecoFacts } : {}),
+      ...(ecoSwap.length > 0 ? { ecoSwap } : {}),
       ...(internalPreviewOnly ? { internalPreviewOnly: true as const } : {}),
     };
   }

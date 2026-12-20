@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { ecoSwapEntries } from '@tubutree/shared-types';
 import { flush, render, type Rendered } from '@/test-utils/dom';
 
 const state = vi.hoisted(() => ({
@@ -72,22 +73,24 @@ describe('PdpHighlightsBlock (web, w47-01): mô tả ngắn + Điểm cộng xan
     expect(a.textContent).toBe('Nguồn: pannature.org, mở trang mới');
   });
 
-  describe('thẻ Đổi xanh (cờ catalog.pdp_eco_swap_enabled)', () => {
+  describe('thẻ Đổi xanh (ProductDetail.ecoSwap, API chỉ gửi khi cờ catalog.pdp_eco_swap_enabled bật)', () => {
     const INGREDIENTS = [{ name: 'Chiết xuất bồ hòn', benefit: 'Tạo bọt tự nhiên' }, { name: 'Glycerin thực vật', benefit: 'Giữ ẩm cho da tay' }, { name: 'Nước' }];
+    /** Như API gửi qua JSON. */
+    const ROWS = JSON.parse(JSON.stringify(ecoSwapEntries(FACTS, ['v10l', 'v05'], INGREDIENTS))) as unknown;
     const swap = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-testid="eco-swap"]');
 
-    it('cờ tắt hoặc thiếu (mặc định): không có thẻ, Điểm nổi bật giữ dòng Giảm nhựa như cũ', async () => {
+    it('API không gửi ecoSwap (cờ tắt, API cũ): không có thẻ, Điểm nổi bật giữ dòng Giảm nhựa như cũ', async () => {
       vi.stubGlobal('IntersectionObserver', undefined);
       state.selectedId = 'v10l';
-      const c = await mount({ ingredients: INGREDIENTS });
+      const c = await mount();
       expect(swap(c)).toBeNull();
       expect(rows(c)).toHaveLength(2);
     });
 
-    it('cờ bật, phân loại có sự thật Giảm nhựa: thẻ hiện dưới Điểm nổi bật, dòng Giảm nhựa rời Điểm nổi bật (một con số không hiện hai lần)', async () => {
+    it('có ecoSwap, phân loại có sự thật Giảm nhựa: thẻ hiện dưới Điểm nổi bật, dòng Giảm nhựa rời Điểm nổi bật (một con số không hiện hai lần)', async () => {
       vi.stubGlobal('IntersectionObserver', undefined);
       state.selectedId = 'v10l';
-      const c = await mount({ ecoSwapEnabled: true, ingredients: INGREDIENTS });
+      const c = await mount({ ecoSwap: ROWS });
       const card = swap(c)!;
       expect(card.textContent).toContain('Bớt ~1,2 kg nhựa mỗi món');
       expect(card.textContent).toContain('≈ 20 chai nhựa');
@@ -99,9 +102,9 @@ describe('PdpHighlightsBlock (web, w47-01): mô tả ngắn + Điểm cộng xan
       expect(card.querySelectorAll('button')).toHaveLength(0);
     });
 
-    it('cờ bật nhưng phân loại đang chọn không có sự thật Giảm nhựa: không có thẻ', async () => {
+    it('có ecoSwap nhưng phân loại đang chọn không có sự thật Giảm nhựa: không có thẻ', async () => {
       vi.stubGlobal('IntersectionObserver', undefined);
-      const c = await mount({ ecoSwapEnabled: true, ingredients: INGREDIENTS });
+      const c = await mount({ ecoSwap: ROWS });
       expect(swap(c)).toBeNull();
       expect(rows(c)).toHaveLength(1);
     });

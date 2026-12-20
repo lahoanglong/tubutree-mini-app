@@ -8,7 +8,7 @@ import { hasOwnStory, resolveStoryConfig } from '@tubutree/app-core/commerce/pro
 import { ecoFactLines } from '@tubutree/app-core/eco/fact-lines';
 import { pdpShownEcoKinds } from '@tubutree/app-core/commerce/pdp-highlights';
 import { resolveStoryV2 } from '@tubutree/app-core/commerce/story-v2';
-import { ecoKindsShownBySwap, ecoLinesBesideSwap, ecoSwapShown } from '@tubutree/app-core/commerce/eco-swap';
+import { ecoKindsShownBySwap, ecoLinesBesideSwap, pickEcoSwap } from '@tubutree/app-core/commerce/eco-swap';
 import { usePdpSelection } from '@/components/pdp-selection';
 import type { ProductDetail } from '@/lib/api';
 import { pdpBand } from './pdp-sections';
@@ -23,7 +23,7 @@ const StoryScenesV2 = dynamic(() => import('@/components/mini/story-scenes-v2').
  * ngay phía trên (`storyProductWithoutLead`). Phân loại dùng chung với giá và nút mua qua `PdpSelectionProvider`.
  * Khung toàn màn không mở từ đây: dải đã kể đủ các chương ngay trên trang, nút mua nằm ở khối mua; khung toàn màn chỉ còn cho Reel ở Trang chủ.
  */
-export function PdpStory({ product, storyV2 = false, highlightBenefit = null, ecoSwapEnabled = false }: { product: ProductDetail; /** Cờ `catalog.pdp_eco_swap_enabled`, cùng giá trị truyền cho `PdpHighlightsBlock`. */ ecoSwapEnabled?: boolean; /** Mô tả ngắn đang đưa vào Điểm nổi bật (cùng đầu vào với `PdpHighlightsBlock`). */ highlightBenefit?: string | null; /** Cờ `product_story.v2_enabled` (cấu hình công khai). Tắt: trang y như cũ. */ storyV2?: boolean }) {
+export function PdpStory({ product, storyV2 = false, highlightBenefit = null }: { product: ProductDetail; /** Mô tả ngắn đang đưa vào Điểm nổi bật (cùng đầu vào với `PdpHighlightsBlock`). */ highlightBenefit?: string | null; /** Cờ `product_story.v2_enabled` (cấu hình công khai). Tắt: trang y như cũ. */ storyV2?: boolean }) {
   const selection = usePdpSelection();
   const pick = useCallback(
     (id: string) => {
@@ -46,9 +46,9 @@ export function PdpStory({ product, storyV2 = false, highlightBenefit = null, ec
     if (!storyV2) return [];
     const ecoFacts = (full as { ecoFacts?: unknown }).ecoFacts;
     const variationId = selection?.selectedId ?? null;
-    const swap = ecoSwapShown(ecoSwapEnabled, { ecoFacts, variationId, ingredients: full.ingredients });
+    const swap = pickEcoSwap((full as { ecoSwap?: unknown }).ecoSwap, variationId);
     return [...pdpShownEcoKinds({ benefit: highlightBenefit, certifications: full.certifications, eco: ecoLinesBesideSwap(ecoFactLines(ecoFacts, variationId), swap) }), ...ecoKindsShownBySwap(swap)];
-  }, [storyV2, highlightBenefit, full, selection?.selectedId, ecoSwapEnabled]);
+  }, [storyV2, highlightBenefit, full, selection?.selectedId]);
   const v2 = useMemo(
     () => (storyV2 ? resolveStoryV2({ config: full.storyConfig, ecoFacts: (full as { ecoFacts?: unknown }).ecoFacts, brand: null, variationId: selection?.selectedId, flagOn: true, shownEcoKinds }) : null),
     [storyV2, full, selection?.selectedId, shownEcoKinds],
