@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsDateString, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsDateString, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateNested } from 'class-validator';
 import { Trim } from '../../../common/decorators/trim.decorator';
+import { MERCH_ORDER_KINDS, MERCH_ORDER_MAX, type MerchOrderKind } from '../merch-order';
 import { MERCH_PIN_NOTE_MAX, MERCH_SHELF_MAX_PINS } from '../merch-shelf';
 
 const SHELF_KEY_MAX = 140;
@@ -24,6 +25,17 @@ export class MerchPinDto {
   @IsOptional() @IsDateString() startsAt?: string | null;
   @IsOptional() @IsDateString() endsAt?: string | null;
   @IsOptional() @Trim() @IsString() @MaxLength(MERCH_PIN_NOTE_MAX) note?: string | null;
+}
+
+export class MerchOrderQuery {
+  @IsIn(MERCH_ORDER_KINDS) kind!: MerchOrderKind;
+}
+
+/** Thứ tự mới của banner/combo Trang chủ: đúng tập id đang có, mục đầu đứng đầu. `version` lấy từ lần đọc gần nhất; danh sách đã đổi thì nhận 409. */
+export class SaveMerchOrderDto {
+  @IsIn(MERCH_ORDER_KINDS) kind!: MerchOrderKind;
+  @IsString() @IsNotEmpty() @MaxLength(64) version!: string;
+  @IsArray() @ArrayMaxSize(MERCH_ORDER_MAX) @IsString({ each: true }) @IsNotEmpty({ each: true }) @MaxLength(64, { each: true }) ids!: string[];
 }
 
 /** Lưu cả kệ một lần: thứ tự trong `pins` là thứ tự trên kệ. `version` lấy từ lần đọc kệ gần nhất; kệ đã bị người khác lưu thì nhận 409. */

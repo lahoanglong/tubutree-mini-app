@@ -8,8 +8,10 @@ import { ApiError } from '@/lib/client-api';
 import type { MerchPinView, MerchProductView, MerchShelfView } from './api';
 import { MerchShelvesTab } from './merch-shelves-tab';
 
-const api = vi.hoisted(() => ({ overview: vi.fn(), shelf: vi.fn(), save: vi.fn(), suggest: vi.fn(), product: vi.fn(), empty: vi.fn() }));
+const api = vi.hoisted(() => ({ overview: vi.fn(), shelf: vi.fn(), save: vi.fn(), suggest: vi.fn(), product: vi.fn(), empty: vi.fn(), order: vi.fn(), saveOrder: vi.fn() }));
 vi.mock('./api', () => ({
+  getMerchOrder: api.order,
+  saveMerchOrder: api.saveOrder,
   getMerchOverview: api.overview,
   getMerchShelf: api.shelf,
   saveMerchShelf: api.save,
@@ -79,6 +81,7 @@ beforeEach(() => {
     ],
   });
   api.shelf.mockImplementation(async (key: string) => (key === 'best_sellers' ? shelfView('best_sellers', [pinView('r1', 0)]) : shelfView('home_featured', homePins())));
+  api.order.mockImplementation(async (kind: string) => ({ kind, version: 'o1', homeLimit: 5, truncated: false, items: [] }));
   api.empty.mockResolvedValue({
     checkedAt: '2026-11-18T03:00:00.000Z',
     entrances: [
@@ -239,6 +242,24 @@ describe('MerchShelvesTab', () => {
     expect(rows(c)).toEqual(['r1']);
     const cards = Array.from(c.querySelectorAll('[data-testid="merch-preview-phone"] [data-testid="card"]'));
     expect(cards.map((e) => [e.getAttribute('data-variant'), e.getAttribute('data-rank')])).toEqual([['rank', '']]);
+  });
+
+  it('đổi sang Banner/Combo Trang chủ: chỉ tải khi mở, bản nháp Món ghim còn nguyên khi quay lại', async () => {
+    const c = await mount();
+    expect(api.order).not.toHaveBeenCalled();
+    click(c.querySelector('[aria-label="Đưa \\"Món a\\" xuống"]'));
+    click(btn(c, 'Banner Trang chủ'));
+    await flush();
+    expect(api.order).toHaveBeenCalledWith('home_banners');
+    expect(btn(c, 'Banner Trang chủ')!.getAttribute('aria-pressed')).toBe('true');
+    expect(c.querySelector('[data-testid="merch-order"]')?.closest('[hidden]')).toBeNull();
+    click(btn(c, 'Combo Trang chủ'));
+    await flush();
+    expect(api.order).toHaveBeenLastCalledWith('home_combos');
+    click(btn(c, 'Món ghim'));
+    await flush();
+    expect(rows(c)).toEqual(['b', 'a', 'c']);
+    expect(api.order).toHaveBeenCalledTimes(2);
   });
 
   it('kệ trống: nói rõ khách thấy như hôm nay', async () => {
