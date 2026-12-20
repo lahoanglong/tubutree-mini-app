@@ -27,6 +27,8 @@ const POLICIES = [
   { slug: 'dieu-kien-cung-cap', title: 'Điều kiện và hạn chế cung cấp hàng hoá', label: 'Điều kiện cung cấp' },
 ] as const;
 const HREFS = POLICIES.map((p) => `/chinh-sach/${p.slug}`);
+/** Tấm đồng ý ở thanh toán giữ năm chính sách gốc (order-consent.tsx `POLICIES`); ba trang bổ sung chỉ ở chân trang. */
+const CONSENT_HREFS = POLICIES.slice(0, 5).map((p) => `/chinh-sach/${p.slug}`);
 /** Chân trang: các lối Bộ Công Thương yêu cầu và điều khoản sử dụng; hướng dẫn mua hàng, kiểm hàng là neo trong trang điều khoản / đổi trả. */
 const FOOTER_LINKS = [
   ['Hướng dẫn mua hàng', '/chinh-sach/dieu-khoan#dat-hang'],
@@ -161,7 +163,7 @@ mocked('thanh toán: dòng đồng ý mở tấm năm chính sách (Điều kho�
   const sheet = page.getByTestId('order-consent-policies');
   await expect(sheet).toBeVisible();
   const links = sheet.getByRole('link');
-  expect(await links.evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(HREFS);
+  expect(await links.evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(CONSENT_HREFS);
   await expect(sheet.getByRole('link', { name: 'Điều khoản sử dụng', exact: true })).toBeVisible();
   for (const h of await links.evaluateAll((as) => as.map((a) => a.getBoundingClientRect().height))) {
     expect(h, 'mỗi chính sách chạm được 44px').toBeGreaterThanOrEqual(44);
