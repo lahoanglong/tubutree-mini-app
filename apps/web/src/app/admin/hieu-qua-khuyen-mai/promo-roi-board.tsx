@@ -106,7 +106,7 @@ function WheelView({ w, marginSet }: { w: PromoRoiWheel; marginSet: boolean }) {
       <Section title="Chi phí">
         <ul className="divide-y divide-stone-100">
           <Row label={`Quà hiện vật · ${c.giftCount} món`} value={formatVnd(c.gifts)} bar={share(c.gifts, c.total)} />
-          <Row label={`Mã giảm vòng quay · ${c.voucherOrders} đơn`} value={formatVnd(c.vouchers)} bar={share(c.vouchers, c.total)} />
+          <Row label={`Mã giảm vòng quay · ${c.voucherOrders} lần dùng`} value={formatVnd(c.vouchers)} bar={share(c.vouchers, c.total)} />
           <Row label="Điểm Xanh" value={formatVnd(c.points)} bar={share(c.points, c.total)} />
           <Row label={`Miễn phí giao · ${c.freeshipOrders} kiện`} value={formatVnd(c.freeship)} bar={share(c.freeship, c.total)} />
         </ul>
@@ -212,7 +212,8 @@ function Assumptions({ data }: { data: PromoRoiDTO }) {
         </li>
         <li>
           Quà tính theo giá bán, kể cả quà mất do đơn huỷ sau khi gửi. Miễn phí giao: {formatVnd(a.shipFeeVnd)} mỗi kiện được miễn nhờ quà hay mã
-          vòng quay, dưới mức shop vốn miễn ({formatVnd(a.shopFreeThresholdVnd)}). 1 Điểm Xanh = {formatVnd(a.vndPerPoint)}.
+          vòng quay, dưới mức shop vốn miễn ({formatVnd(a.shopFreeThresholdVnd)}); kiện được miễn vì lý do khác cùng lúc (đơn đầu, hạng) vẫn có
+          thể bị tính. 1 Điểm Xanh = {formatVnd(a.vndPerPoint)}.
         </li>
       </ul>
     </details>

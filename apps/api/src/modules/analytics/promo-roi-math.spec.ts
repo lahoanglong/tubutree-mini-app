@@ -74,6 +74,10 @@ const row = (over: Partial<OrderGroupRow>): OrderGroupRow => ({
   buyers: 0,
   revenue: 0,
   tubu_revenue: 0,
+  tubu_orders: 0,
+  tubu_buyers: 0,
+  tubu_orders_over: 0,
+  tubu_buyers_over: 0,
   orders_over: 0,
   buyers_over: 0,
   free_orders: 0,
@@ -91,10 +95,15 @@ describe('buildWheel / shopPeriod', () => {
     players: 10,
     groups: [
       // bigint và chuỗi numeric như Prisma trả về cho count/sum
-      row({ orders: BigInt(4), buyers: BigInt(3), revenue: '900000', tubu_revenue: '800000', orders_over: BigInt(2), buyers_over: BigInt(2), free_orders: BigInt(2), freeship: '38000', coupon: '20000' }),
+      // 5 đơn, một là kiện gian hàng (từ ngưỡng): số đếm của vòng quay chỉ lấy kiện Tubu.
+      row({
+        orders: BigInt(5), buyers: BigInt(3), revenue: '900000', tubu_revenue: '800000', orders_over: BigInt(3), buyers_over: BigInt(3),
+        tubu_orders: BigInt(4), tubu_buyers: BigInt(3), tubu_orders_over: BigInt(2), tubu_buyers_over: BigInt(2),
+        free_orders: BigInt(2), freeship: '38000', coupon: '20000',
+      }),
       // Đơn trước lượt quay đầu: không ghi công cho vòng quay, không phải khách không quay; cả shop vẫn đếm.
       row({ pre_spin: true, orders: 1, buyers: 1, revenue: 300_000, tubu_revenue: 300_000, orders_over: 1, buyers_over: 1 }),
-      row({ is_now: false, orders: 2, buyers: 2, revenue: 200_000, tubu_revenue: 200_000, orders_over: 0, buyers_over: 0 }),
+      row({ is_now: false, orders: 2, buyers: 2, revenue: 200_000, tubu_revenue: 200_000, orders_over: 0, buyers_over: 0, tubu_orders: 2, tubu_buyers: 2 }),
       row({ part: false, orders: 5, buyers: 5, revenue: 500_000, tubu_revenue: 500_000, orders_over: 1 }),
       row({ part: false, is_now: false, orders: 5, buyers: 5, revenue: 400_000, tubu_revenue: 400_000, orders_over: 1, combo: 7_000 }),
     ],
@@ -151,7 +160,7 @@ describe('buildWheel / shopPeriod', () => {
   });
 
   it('cả shop: cộng mọi nhóm (kể cả đơn trước lượt quay), tỉ lệ đơn từ ngưỡng theo đơn', () => {
-    expect(shopPeriod(raw.groups, true)).toMatchObject({ orders: 10, revenue: 1_700_000, ordersOver: 4, overRatePct: 40, freeship: 38_000 });
+    expect(shopPeriod(raw.groups, true)).toMatchObject({ orders: 11, revenue: 1_700_000, ordersOver: 5, overRatePct: 45.5, freeship: 38_000 });
     expect(shopPeriod(raw.groups, false).discounts).toEqual({ coupon: 0, combo: 7_000, tier: 0, points: 0 });
   });
 });

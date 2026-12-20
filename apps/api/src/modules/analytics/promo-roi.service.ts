@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { PromoRoiAssumptions, PromoRoiDTO, PromoRoiEventOption } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
-import { GMV_ORDER_SQL } from '../admin/admin-revenue';
+import { GMV_ORDER_SQL, NOT_PILOT_CLEANED_SQL } from '../admin/admin-revenue';
 import { FREE_SHIP_THRESHOLD_DEFAULT } from '../pricing/pricing.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import {
@@ -93,6 +93,10 @@ export function queryGroups(db: Db, eventId: string, span: PromoRoiSpan, thr: nu
            coalesce(sum(o.goods) FILTER (WHERE o.tubu), 0) AS tubu_revenue,
            count(*) FILTER (WHERE o.subtotal >= ${thr}::int) AS orders_over,
            count(DISTINCT o.uid) FILTER (WHERE o.subtotal >= ${thr}::int) AS buyers_over,
+           count(*) FILTER (WHERE o.tubu) AS tubu_orders,
+           count(DISTINCT o.uid) FILTER (WHERE o.tubu) AS tubu_buyers,
+           count(*) FILTER (WHERE o.tubu AND o.subtotal >= ${thr}::int) AS tubu_orders_over,
+           count(DISTINCT o.uid) FILTER (WHERE o.tubu AND o.subtotal >= ${thr}::int) AS tubu_buyers_over,
            count(*) FILTER (WHERE o.tubu AND o.fee < ${ship}::int) AS free_orders,
            coalesce(sum(GREATEST(${ship}::int - o.fee, 0)) FILTER (WHERE o.tubu), 0) AS freeship,
            coalesce(sum(o.coupon), 0) AS coupon,
@@ -118,10 +122,11 @@ export function queryPartDays(db: Db, eventId: string, span: PromoRoiSpan) {
 }
 
 /**
- * Phí giao miễn NHỜ vòng quay, theo ngày VN. Chỉ kiện Tubu dưới ngưỡng miễn phí giao thường của shop (từ ngưỡng đó shop vốn miễn, vòng
- * quay không tốn thêm), và thuộc một trong hai loại: kiện mang quà vòng quay đạt ngưỡng sự kiện; kiện của lần đặt dùng mã FREESHIP vòng quay
- * (mã ghi trên đơn đầu của lần đặt, các kiện khác cùng `checkoutGroup`). Mỗi kiện tính một lần. Ngưỡng theo hạng có thể thấp hơn ngưỡng
- * chung: khi đó số này nghiêng cao.
+ * Phí giao miễn NHỜ vòng quay, theo ngày VN, mỗi kiện Tubu tính một lần, thuộc một trong hai loại:
+ * - kiện mang quà vòng quay, đạt ngưỡng sự kiện nhưng dưới ngưỡng miễn phí giao thường của shop (từ ngưỡng đó shop vốn miễn). Phí 0 vì lý
+ *   do khác cùng lúc (đơn đầu, ngưỡng theo hạng, thu rác kèm đơn) không tách được: phần này có thể nghiêng cao;
+ * - kiện của lần đặt dùng mã FREESHIP vòng quay (mã ghi trên đơn đầu, các kiện khác cùng `checkoutGroup`). Mã chỉ áp được khi thật sự miễn
+ *   thêm phí, nên không cần so ngưỡng shop (ngưỡng đó có thể đã đổi sau sự kiện).
  */
 export function queryFreeshipDays(db: Db, eventId: string, span: PromoRoiSpan, thr: number, ship: number, shopFree: number) {
   return db.$queryRaw<FreeshipDayRow[]>`
@@ -137,9 +142,9 @@ export function queryFreeshipDays(db: Db, eventId: string, span: PromoRoiSpan, t
            coalesce(sum(GREATEST(${ship}::int - o."shippingFee", 0)), 0) AS freeship
       FROM "orders" o
      WHERE o."createdAt" >= ${span.from}::timestamp AND o."createdAt" < ${span.to}::timestamp AND ${ORDER_OK}
-       AND o."fulfiller" = 'TUBU' AND o."shippingFee" < ${ship}::int AND o."subtotal" < ${shopFree}::int
+       AND o."fulfiller" = 'TUBU' AND o."shippingFee" < ${ship}::int
        AND (
-         (o."subtotal" >= ${thr}::int AND EXISTS (
+         (o."subtotal" >= ${thr}::int AND o."subtotal" < ${shopFree}::int AND EXISTS (
            SELECT 1 FROM "seasonal_event_gift_claims" g WHERE g."orderId" = o."id" AND g."eventId" = ${eventId} AND g."status" = 'REDEEMED'
          ))
          OR coalesce(o."checkoutGroup", o."code") IN (SELECT grp FROM fs)
@@ -163,6 +168,7 @@ export function queryGiftDays(db: Db, eventId: string, span: PromoRoiSpan, thr: 
       JOIN "variations" v ON v."id" = c."variationId"
      WHERE c."eventId" = ${eventId}
        AND o."createdAt" >= ${span.from}::timestamp AND o."createdAt" < ${span.to}::timestamp
+       AND o."type" = 'RETAIL' AND ${NOT_PILOT_CLEANED_SQL}
        AND (
          (c."status" = 'REDEEMED' AND o."status" IN ('CONFIRMED', 'PACKED', 'SHIPPING', 'DELIVERED', 'RETURNED'))
          OR c."status" = 'CANCELLED'
@@ -171,8 +177,9 @@ export function queryGiftDays(db: Db, eventId: string, span: PromoRoiSpan, thr: 
 }
 
 /**
- * Mã vòng quay (mỗi lần trúng một mã riêng) đã dùng trong kỳ: phần giảm của mã trên CẢ lần đặt. Mã chỉ ghi trên đơn đầu nhưng phần giảm
- * chia cho từng kiện của lần đặt tách, nên gộp theo `checkoutGroup`; kiện nào còn chạy hoặc đã giao thì tính, kể cả khi đơn đầu đã huỷ.
+ * Mã giảm tiền vòng quay (mỗi lần trúng một mã riêng) đã dùng trong kỳ: phần giảm của mã trên CẢ lần đặt. Mã chỉ ghi trên đơn đầu nhưng
+ * phần giảm chia cho từng kiện của lần đặt tách, nên gộp theo `checkoutGroup`; kiện nào còn chạy hoặc đã giao thì tính, kể cả khi đơn đầu đã
+ * huỷ. Mã FREESHIP không giảm tiền hàng: phần đó nằm ở dòng miễn phí giao, không đếm hai chỗ.
  */
 export function queryVoucherDays(db: Db, eventId: string, span: PromoRoiSpan) {
   return db.$queryRaw<VoucherDayRow[]>`
@@ -180,6 +187,7 @@ export function queryVoucherDays(db: Db, eventId: string, span: PromoRoiSpan) {
       SELECT DISTINCT coalesce(o."checkoutGroup", o."code") AS grp
         FROM "orders" o
         JOIN "seasonal_event_spins" s ON s."eventId" = ${eventId} AND upper(s."couponCode") = upper(o."couponCode")
+        JOIN "coupons" c ON c."code" = s."couponCode" AND c."type" <> 'FREESHIP'
        WHERE o."createdAt" >= ${span.from}::timestamp AND o."createdAt" < ${span.to}::timestamp AND o."couponCode" IS NOT NULL
     )
     SELECT to_char(min(o."createdAt") + interval '7 hours', 'YYYY-MM-DD') AS day_key,

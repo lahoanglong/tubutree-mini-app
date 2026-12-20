@@ -61,6 +61,10 @@ export interface OrderGroupRow {
   buyers: Count;
   revenue: Count;
   tubu_revenue: Count;
+  tubu_orders: Count;
+  tubu_buyers: Count;
+  tubu_orders_over: Count;
+  tubu_buyers_over: Count;
   orders_over: Count;
   buyers_over: Count;
   free_orders: Count;
@@ -103,6 +107,13 @@ function group(rows: readonly OrderGroupRow[], part: boolean | null, isNow: bool
     buyers: sumBy(pick, (r) => r.buyers),
     revenue: sumBy(pick, (r) => r.revenue),
     tubuRevenue: sumBy(pick, (r) => r.tubu_revenue),
+    // Vòng quay đếm theo kiện Tubu (cùng phạm vi với giá trị hàng); kiện gian hàng là hàng của đối tác.
+    tubu: {
+      orders: sumBy(pick, (r) => r.tubu_orders),
+      buyers: sumBy(pick, (r) => r.tubu_buyers),
+      ordersOver: sumBy(pick, (r) => r.tubu_orders_over),
+      buyersOver: sumBy(pick, (r) => r.tubu_buyers_over),
+    },
     ordersOver: sumBy(pick, (r) => r.orders_over),
     buyersOver: sumBy(pick, (r) => r.buyers_over),
     freeOrders: sumBy(pick, (r) => r.free_orders),
@@ -183,12 +194,12 @@ export function buildWheel(
     title: event.title,
     freeshipThresholdVnd: event.freeshipThresholdVnd,
     players: raw.players,
-    buyers: now.buyers,
-    buyersOver: now.buyersOver,
-    overRatePct: pct(now.buyersOver, now.buyers),
-    overRatePrevPct: pct(prev.buyersOver, prev.buyers),
-    orders: now.orders,
-    ordersOver: now.ordersOver,
+    buyers: now.tubu.buyers,
+    buyersOver: now.tubu.buyersOver,
+    overRatePct: pct(now.tubu.buyersOver, now.tubu.buyers),
+    overRatePrevPct: pct(prev.tubu.buyersOver, prev.tubu.buyers),
+    orders: now.tubu.orders,
+    ordersOver: now.tubu.ordersOver,
     giftOrders: sumBy(raw.giftDays, (r) => r.orders),
     giftOrdersOver: sumBy(raw.giftDays, (r) => r.orders_over),
     revenue: now.tubuRevenue,

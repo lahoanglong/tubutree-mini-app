@@ -139,12 +139,12 @@ describe('PromoRoiService (real Postgres)', () => {
     const w = out.wheel!;
     expect(w).toMatchObject({
       players: 3,
-      // A, B, N (đơn sau khi quay); đơn 300k của N có trước lượt quay nên không tính.
+      // A, B, N (kiện Tubu sau khi quay); đơn 300k của N có trước lượt quay, kiện gian hàng 100k của A: không tính.
       buyers: 3,
       buyersOver: 2,
       overRatePct: 66.7,
       overRatePrevPct: 0,
-      orders: 5,
+      orders: 4,
       ordersOver: 2,
       giftOrders: 1,
       giftOrdersOver: 1,
@@ -155,8 +155,9 @@ describe('PromoRoiService (real Postgres)', () => {
       incrementalRevenue: 580_000,
       reliable: true,
     });
-    // Quà 2 × 50k (một quà mất) + mã 20k + 10k cả nhóm đơn tách + 500 điểm × 2đ + miễn phí giao: đơn quà dưới ngưỡng shop 19k, mã FREESHIP 19k.
-    expect(w.cost).toEqual({ gifts: 100_000, giftCount: 2, vouchers: 30_000, voucherOrders: 2, points: 1_000, freeship: 38_000, freeshipOrders: 2, total: 169_000 });
+    // Quà 2 × 50k (một quà mất) + mã 20k + 10k cả nhóm đơn tách (một lần dùng mã; mã FREESHIP chỉ ở dòng miễn phí giao) + 500 điểm × 2đ
+    // + miễn phí giao: đơn quà dưới ngưỡng shop 19k, mã FREESHIP 19k.
+    expect(w.cost).toEqual({ gifts: 100_000, giftCount: 2, vouchers: 30_000, voucherOrders: 1, points: 1_000, freeship: 38_000, freeshipOrders: 2, total: 169_000 });
     expect(w.revenuePerCost).toBe(3.4);
     expect(w.profit).toBe(Math.round(580_000 * 0.3 - 169_000));
     const day = (k: number) => new Date(MIDNIGHT + 7 * H + k * D).toISOString().slice(0, 10);
