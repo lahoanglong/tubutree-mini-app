@@ -145,7 +145,7 @@ export function footerCompanyLine(company?: CompanyRegistrationInput | null): st
 
 /**
  * Lối vào chính sách ở chân trang theo danh mục Bộ Công Thương yêu cầu (hướng dẫn mua hàng, thanh toán, vận chuyển, đổi trả, kiểm hàng, bảo
- * mật thông tin), thêm điều khoản sử dụng. Hướng dẫn mua hàng và kiểm hàng là một mục trong trang điều khoản / đổi trả, trỏ thẳng bằng neo
+ * mật thông tin, giải quyết khiếu nại), thêm điều khoản sử dụng. Hướng dẫn mua hàng, kiểm hàng và khiếu nại là một mục trong trang điều khoản / đổi trả, trỏ thẳng bằng neo
  * (`legalHeadingIds`).
  */
 export const FOOTER_POLICY_LINKS: readonly { label: string; slug: LegalSlug; anchor?: string }[] = [
@@ -156,14 +156,16 @@ export const FOOTER_POLICY_LINKS: readonly { label: string; slug: LegalSlug; anc
   { label: 'Kiểm hàng', slug: 'doi-tra', anchor: 'kiem-hang' },
   { label: 'Bảo mật thông tin', slug: 'bao-mat' },
   { label: 'Điều khoản sử dụng', slug: 'dieu-khoan' },
+  { label: 'Khiếu nại', slug: 'dieu-khoan', anchor: 'khieu-nai' },
 ];
 
 const SECTION_HEADINGS = [
   { id: 'dat-hang', match: /đặt hàng/iu },
   { id: 'kiem-hang', match: /kiểm hàng/iu },
+  { id: 'khieu-nai', match: /khiếu nại/iu },
 ] as const;
 
-/** id cho các tiêu đề của một trang chính sách: tiêu đề ĐẦU TIÊN nhắc "đặt hàng" / "kiểm hàng" nhận id để chân trang trỏ thẳng tới, còn lại không có. */
+/** id cho các tiêu đề của một trang chính sách: tiêu đề ĐẦU TIÊN nhắc "đặt hàng" / "kiểm hàng" / "khiếu nại" nhận id để chân trang trỏ thẳng tới, còn lại không có. */
 export function legalHeadingIds(headings: readonly string[]): (string | undefined)[] {
   const used = new Set<string>();
   return headings.map((h) => {

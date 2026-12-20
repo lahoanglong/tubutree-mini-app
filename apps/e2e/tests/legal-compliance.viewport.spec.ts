@@ -33,6 +33,7 @@ const FOOTER_LINKS = [
   ['Kiểm hàng', '/chinh-sach/doi-tra#kiem-hang'],
   ['Bảo mật thông tin', '/chinh-sach/bao-mat'],
   ['Điều khoản sử dụng', '/chinh-sach/dieu-khoan'],
+  ['Khiếu nại', '/chinh-sach/dieu-khoan#khieu-nai'],
 ] as const;
 const HOME_HTML_MAX = 235_000;
 

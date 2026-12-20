@@ -194,7 +194,7 @@ export default async function SiteFooter() {
       )}
 
       <div className={`${PAGE_WIDE} border-t border-stone-200 pb-3`}>
-        <PolicyNav label="Chính sách" cols="grid-cols-4 lg:grid-cols-7" />
+        <PolicyNav label="Chính sách" cols="grid-cols-4 lg:grid-cols-8" />
         <LegalBlock company={company} contact={`Hotline ${formatPhoneDisplay(hotline)} · ${email}`} />
       </div>
     </footer>

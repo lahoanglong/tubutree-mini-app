@@ -531,7 +531,7 @@ describe('footerCompanyLine — khối pháp lý gọn ở chân trang (tubu-w62
 
 describe('FOOTER_POLICY_LINKS và neo tiêu đề chính sách (Bộ Công Thương, tubu-w62-01)', () => {
   it('đủ sáu mục Bộ Công Thương yêu cầu cùng điều khoản sử dụng, mỗi lối trỏ tới trang chính sách có thật', () => {
-    expect(FOOTER_POLICY_LINKS.map((l) => l.label)).toEqual(['Hướng dẫn mua hàng', 'Thanh toán', 'Vận chuyển', 'Đổi trả', 'Kiểm hàng', 'Bảo mật thông tin', 'Điều khoản sử dụng']);
+    expect(FOOTER_POLICY_LINKS.map((l) => l.label)).toEqual(['Hướng dẫn mua hàng', 'Thanh toán', 'Vận chuyển', 'Đổi trả', 'Kiểm hàng', 'Bảo mật thông tin', 'Điều khoản sử dụng', 'Khiếu nại']);
     for (const l of FOOTER_POLICY_LINKS) expect(LEGAL_SLUGS).toContain(l.slug);
   });
   it('neo của chân trang có thật trong bản chính sách mặc định: tiêu đề đầu tiên nhắc "đặt hàng" / "kiểm hàng" mang id đó', () => {
@@ -544,7 +544,7 @@ describe('FOOTER_POLICY_LINKS và neo tiêu đề chính sách (Bộ Công Thư�
     }
   });
   it('mỗi id chỉ gắn cho một tiêu đề; tiêu đề khác không có id', () => {
-    expect(legalHeadingIds(['1. Giới thiệu', '3. Đặt hàng và thanh toán', 'Kiểm hàng khi nhận', 'Lại đặt hàng', 'Chính sách KIỂM HÀNG'])).toEqual([undefined, 'dat-hang', 'kiem-hang', undefined, undefined]);
+    expect(legalHeadingIds(['1. Giới thiệu', '3. Đặt hàng và thanh toán', 'Kiểm hàng khi nhận', 'Lại đặt hàng', 'Chính sách KIỂM HÀNG', '15. Khiếu nại và giải quyết tranh chấp', 'Gửi khiếu nại'])).toEqual([undefined, 'dat-hang', 'kiem-hang', undefined, undefined, 'khieu-nai', undefined]);
   });
 });
 
