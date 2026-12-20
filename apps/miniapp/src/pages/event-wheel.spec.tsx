@@ -136,6 +136,26 @@ describe('Trang quay quà (Mini App)', () => {
     expect(m.copy).not.toHaveBeenCalled();
   });
 
+  it('nhiệm vụ Mời bạn: share sheet Zalo gửi link vòng quay WEB có mã của khách, không sang trang Tài khoản (link Mini App)', async () => {
+    const invite = mission('REFER_FRIEND', 'Mời bạn quay', { kind: 'go', label: 'Mời bạn', to: 'invite', url: null });
+    m.post.mockResolvedValue({ ...state({ groups: groups([invite]) }), welcome: 0 });
+    render(<EventWheelPage path="/quay-qua" />);
+    const btn = await screen.findByRole('button', { name: 'Mời bạn' });
+    await act(async () => void fireEvent.click(btn));
+    expect(m.shareWeb).toHaveBeenCalledWith('https://tubutree.com/su-kien/christmas-2026?src=share&ref=KHACH01');
+    expect(m.navigate).not.toHaveBeenCalled();
+  });
+
+  it('nhiệm vụ đi tới màn khác (mua hàng): vẫn chuyển màn', async () => {
+    const shop = mission('ORDER_199K', 'Đơn từ 199k', { kind: 'go', label: 'Mua sắm', to: 'products', url: null });
+    m.post.mockResolvedValue({ ...state({ groups: groups([shop]) }), welcome: 0 });
+    render(<EventWheelPage path="/quay-qua" />);
+    const btn = await screen.findByRole('button', { name: 'Mua sắm' });
+    await act(async () => void fireEvent.click(btn));
+    expect(m.navigate).toHaveBeenCalledWith('/browse');
+    expect(m.shareWeb).not.toHaveBeenCalled();
+  });
+
   it('kênh còn lại nằm trong khối thu gọn', async () => {
     m.post.mockResolvedValue({ ...state(), welcome: 0 });
     render(<EventWheelPage path="/quay-qua" />);

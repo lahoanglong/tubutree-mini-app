@@ -38,7 +38,7 @@ function wheelSource(): WheelAttribution {
   return out;
 }
 
-const GO = { products: '/browse', checkin: '/loyalty', invite: '/profile' };
+const GO = { products: '/browse', checkin: '/loyalty' } as const;
 // Style viết tay thay cho lớp Tailwind chỉ riêng trang này dùng: lớp mới nào cũng thêm luật vào CSS của gói đầu.
 const card = { margin: '.75rem 1rem 0', borderRadius: '1rem', background: 'var(--color-bg-surface)', padding: '1rem' };
 const row = 'flex items-center gap-3';
@@ -194,7 +194,11 @@ export default function EventWheelPage({ path }: { path: string }) {
   };
   const act = async (m: WheelMission, a: { kind: string }) => {
     try {
-      if (a.kind === 'go') return navigate(GO[m.to!]);
+      if (a.kind === 'go') {
+        // Mời bạn gửi link vòng quay trên web: trang Tài khoản của Mini App chia sẻ link Mini App, mà Mini App chưa phát hành.
+        if (m.to === 'invite') return void (await shareWebLink(FX.wheelInviteUrl(slug, referralCode)));
+        return navigate(GO[m.to!]);
+      }
       if (a.kind === 'claim') return apply(await mission(slug, m.code, 'claim'));
       if (a.kind !== 'open' || !m.url) return;
       // Chính sách Zalo cấm Mini App điều hướng ra trang ngoài: kênh ngoài Zalo chỉ chép link. Chép trước khi chờ máy chủ để còn nằm trong lần chạm.

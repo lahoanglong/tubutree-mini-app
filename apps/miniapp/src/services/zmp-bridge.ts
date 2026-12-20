@@ -381,10 +381,18 @@ function shareThumbnail(url: string | undefined): string {
 }
 
 /**
- * Share sheet Zalo gửi một link web (người nhận mở trên trình duyệt, không vào Mini App). Chỉ nhận https: link khác ném lỗi, không mở sheet.
+ * Share sheet Zalo gửi một link web Tubu (người nhận mở trên trình duyệt, không vào Mini App). Chỉ nhận https trên tubutree.com
+ * (kể cả tên miền con): link Mini App (zalo.me/s/...) hay trang khác ném lỗi, không mở sheet.
  */
 export async function shareWebLink(link: string) {
-  if (!/^https:\/\/[^/\s]+/i.test(link)) throw new Error('shareWebLink: link phải là https');
+  let host = '';
+  try {
+    const u = new URL(link);
+    if (u.protocol === 'https:') host = u.hostname.toLowerCase();
+  } catch {
+    /* host rỗng: từ chối bên dưới */
+  }
+  if (host !== 'tubutree.com' && !host.endsWith('.tubutree.com')) throw new Error('shareWebLink: chỉ chia sẻ link https của tubutree.com');
   await openShareSheet({ type: 'link', data: { link } });
 }
 
