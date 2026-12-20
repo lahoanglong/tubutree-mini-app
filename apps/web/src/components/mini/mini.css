@@ -2293,79 +2293,16 @@ body:has([data-back-bar]):has([data-page-bleed]) {
   line-height: var(--type-caption-lh);
   font-weight: var(--type-label-weight);
 }
-/* ── Đổi xanh (EcoSwapCard): một thẻ viền mảnh trong dải trắng. Lượng nhựa và số chai một dòng, mốc so sánh và nguồn một dòng chú thích, tối đa hai thành phần. ── */
+/* ── Đổi xanh (EcoSwapCard): dải, chữ, chip và danh sách mượn lớp Điểm nổi bật ngay trên; thẻ chỉ thêm khung viền mảnh. Nguồn: apps/miniapp/src/css/declutter.css. ── */
 .tubu-eco-swap {
-  box-sizing: border-box;
-  margin-top: var(--space-stack-sm);
-  padding: var(--space-inset-card) var(--space-inset-page);
-  background: var(--color-bg-surface);
-}
-.tubu-eco-swap-card {
-  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: var(--space-stack-xs);
-  min-width: 0;
   padding: var(--space-stack-sm) var(--space-inline-md);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-card);
-  background: var(--color-bg-surface);
 }
-.tubu-eco-swap-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-inline-xs) var(--space-inline-sm);
-  min-width: 0;
-}
-.tubu-eco-swap-icon {
-  flex: none;
-  color: var(--color-text-brand);
-}
-.tubu-eco-swap-saved {
-  margin: 0;
-  color: var(--color-text-primary);
-  font-size: var(--type-body-sm-size);
-  line-height: var(--type-body-sm-lh);
-  font-weight: var(--type-label-weight);
-  font-variant-numeric: tabular-nums;
-}
-.tubu-eco-swap-bottles {
-  padding: 2px var(--space-inline-sm);
-  border-radius: var(--radius-pill);
-  background: var(--color-bg-subtle);
-  color: var(--color-text-brand);
-  font-size: var(--type-caption-size);
-  line-height: var(--type-caption-lh);
-  font-weight: var(--type-label-weight);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.tubu-eco-swap-meta {
-  margin: 0;
-  color: var(--color-text-tertiary);
-  font-size: var(--type-caption-size);
-  line-height: var(--type-caption-lh);
-  overflow-wrap: anywhere;
-}
-.tubu-eco-swap-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-stack-xs);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.tubu-eco-swap-item {
-  color: var(--color-text-secondary);
-  font-size: var(--type-body-sm-size);
-  line-height: var(--type-body-sm-lh);
-  overflow-wrap: anywhere;
-}
-.tubu-eco-swap-name {
-  color: var(--color-text-primary);
-  font-weight: var(--type-label-weight);
-}
+.tubu-eco-swap strong { font-weight: var(--type-label-weight); }
 
 
 /* ── Chi tiết sản phẩm: một thẻ trắng bo góc (16px) mở sẵn, mép thẻ thẳng lề nội dung phía trên (16px); bên trong: cam kết theo vùng, lưới thông số

@@ -1,7 +1,7 @@
 'use client';
 
 import { ecoFactLines } from '@tubutree/app-core/eco/fact-lines';
-import { ecoLinesBesideSwap, ecoSwapShown, type EcoSwapInput } from '@tubutree/app-core/commerce/eco-swap';
+import { ecoLinesBesideSwap, pickEcoSwap } from '@tubutree/app-core/commerce/eco-swap';
 import { pdpHighlights } from '@tubutree/app-core/commerce/pdp-highlights';
 import { EcoSwapCard } from '@/components/mini/eco-swap-card';
 import { PdpHighlights } from '@/components/mini/pdp-highlights';
@@ -16,19 +16,17 @@ export function PdpHighlightsBlock({
   certifications,
   ecoFacts,
   productSlug,
-  ecoSwapEnabled,
-  ingredients,
+  ecoSwap: ecoSwapRows,
 }: {
   benefit: string | null;
   certifications: readonly string[];
   ecoFacts: unknown;
   productSlug: string;
-  /** `PublicConfig.pdpEcoSwapEnabled`; thiếu = tắt. */
-  ecoSwapEnabled?: boolean;
-  ingredients?: EcoSwapInput['ingredients'];
+  /** `ProductDetail.ecoSwap`: API tính sẵn và chỉ gửi khi cờ `catalog.pdp_eco_swap_enabled` bật; thiếu = không có thẻ. */
+  ecoSwap?: unknown;
 }) {
   const variationId = usePdpSelection()?.selectedId ?? null;
-  const ecoSwap = ecoSwapShown(ecoSwapEnabled, { ecoFacts, variationId, ingredients });
+  const ecoSwap = pickEcoSwap(ecoSwapRows, variationId);
   const rows = pdpHighlights({ benefit, certifications, eco: ecoLinesBesideSwap(ecoFactLines(ecoFacts, variationId), ecoSwap) });
   return (
     <>

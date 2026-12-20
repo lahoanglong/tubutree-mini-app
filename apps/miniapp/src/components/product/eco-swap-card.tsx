@@ -1,39 +1,40 @@
 import { Leaf } from 'lucide-react';
-import { ecoSwapCopy, type EcoSwapView } from '@tubutree/app-core/commerce/eco-swap';
+import type { EcoSwapView } from '@tubutree/app-core/commerce/eco-swap';
 import '../../css/declutter.css';
 
 export interface EcoSwapCardProps {
-  /** Thẻ do `ecoSwapShown` (app-core) dựng từ sự thật Giảm nhựa đã duyệt và thành phần admin nhập. */
+  /** Dòng của phân loại đang chọn (`pickEcoSwap`) trong `ProductDetail.ecoSwap` API tính sẵn: mọi chữ đã điền. */
   view: EcoSwapView;
 }
 
 /**
  * Thẻ "Đổi xanh" ở trang sản phẩm Sống xanh / Refill: lượng nhựa bớt được, số chai tương đương, mốc so sánh kèm nguồn, rồi tối đa hai thành phần chính.
  * Thẻ chỉ đọc, không có nút: mua vẫn ở thanh dưới, danh sách thành phần đủ ở dòng gập Thành phần. Nguồn ghi bằng chữ tên miền vì webview Zalo
- * không mở link ngoài.
+ * không mở link ngoài. Dải, chữ, chip và danh sách mượn lớp `.tubu-highlights*` của Điểm nổi bật ngay trên: Zalo cân tổng dung lượng thô của gói
+ * Mini, thẻ chỉ thêm khung viền `.tubu-eco-swap`.
  */
 export function EcoSwapCard({ view }: EcoSwapCardProps) {
-  const meta = [view.baseline, ecoSwapCopy('estimate'), ecoSwapCopy('sourceOf', { host: view.sourceHost })].filter(Boolean).join(' · ');
   return (
-    <section data-pdp-block="eco-swap" data-testid="eco-swap" aria-label={ecoSwapCopy('label')} className="tubu-eco-swap">
-      <div className="tubu-eco-swap-card">
-        <div className="tubu-eco-swap-head">
-          <Leaf size={16} aria-hidden="true" className="tubu-eco-swap-icon" />
-          <p className="tubu-eco-swap-saved">{view.saved}</p>
-          {view.bottles && <span className="tubu-eco-swap-bottles">{view.bottles}</span>}
+    <section data-pdp-block="eco-swap" data-testid="eco-swap" aria-label={view.label} className="tubu-highlights">
+      <div className="tubu-eco-swap">
+        <div className="tubu-highlights-certs">
+          <Leaf size={16} aria-hidden="true" className="tubu-highlights-icon" />
+          <p className="tubu-highlights-text">
+            <strong>{view.saved}</strong>
+          </p>
+          {view.bottles && <span className="tubu-highlights-cert">{view.bottles}</span>}
         </div>
-        <p className="tubu-eco-swap-meta">{meta}</p>
-        {view.ingredients.length > 0 && (
+        <p className="tubu-highlights-source">
+          {view.lead} · {view.sourceLabel}
+        </p>
+        {view.ingredientsLabel && (
           <>
-            <p className="tubu-eco-swap-meta">
-              {ecoSwapCopy('ingredients')}
-              {view.moreIngredients > 0 && ` ${ecoSwapCopy('more', { n: view.moreIngredients })}`}
-            </p>
+            <p className="tubu-highlights-source">{view.ingredientsLabel}</p>
             {/* role="list": Safari VoiceOver bỏ ngữ nghĩa danh sách khi `list-style: none`. */}
-            <ul role="list" className="tubu-eco-swap-list">
+            <ul role="list" className="tubu-highlights-list">
               {view.ingredients.map((i) => (
-                <li key={i.name} className="tubu-eco-swap-item">
-                  <span className="tubu-eco-swap-name">{i.name}</span>
+                <li key={i.name} className="tubu-highlights-text">
+                  <strong>{i.name}</strong>
                   {i.note && ` · ${i.note}`}
                 </li>
               ))}

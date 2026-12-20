@@ -121,8 +121,6 @@ export interface PublicConfig {
   pdpEtaEnabled?: boolean;
   /** Cờ `catalog.pdp_nature_compare_enabled`: web hiện bảng "Enzyme tự nhiên so với hoá chất tổng hợp" ở trang chi tiết (chữ chờ duyệt). Thiếu khi API cũ → tắt. */
   pdpNatureCompareEnabled?: boolean;
-  /** Cờ `catalog.pdp_eco_swap_enabled`: trang chi tiết (Mini App và web) hiện thẻ "Đổi xanh" ở món có sự thật Giảm nhựa đã duyệt (chữ chờ duyệt). Thiếu khi API cũ → tắt. */
-  pdpEcoSwapEnabled?: boolean;
   /** Cờ `catalog.green_starter_quiz_enabled`: web trang Bộ quà tặng hiện bài hỏi 3 câu chọn combo (bảng từ khoá chờ PO duyệt). Thiếu khi API cũ → tắt. */
   greenStarterQuizEnabled?: boolean;
   /** Lịch kho của ngày nhận dự kiến; thiếu khi API cũ → trang chi tiết và thanh toán dùng `shippingEta` như trước. */

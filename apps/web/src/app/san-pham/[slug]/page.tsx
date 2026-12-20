@@ -398,14 +398,13 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               </div>
 
               {/* Điểm nổi bật: tối đa 3 dòng gộp mô tả ngắn, Điểm cộng xanh, chứng nhận (`pdpHighlights`). */}
-              <div className="empty:hidden md:[&>.tubu-highlights]:px-0 md:[&>.tubu-eco-swap]:px-0">
+              <div className="empty:hidden md:[&>.tubu-highlights]:px-0">
                 <PdpHighlightsBlock
                   benefit={showShortDesc ? shortDesc : null}
                   certifications={product.certifications}
                   ecoFacts={(product as { ecoFacts?: unknown }).ecoFacts}
                   productSlug={product.slug}
-                  ecoSwapEnabled={publicConfig?.pdpEcoSwapEnabled === true}
-                  ingredients={product.ingredients}
+                  ecoSwap={(product as { ecoSwap?: unknown }).ecoSwap}
                 />
               </div>
             </div>
@@ -430,7 +429,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 <RelatedArticles items={guides} />
               </div>
               <div className="min-w-0 empty:hidden lg:col-span-2">
-                <PdpStory product={product} ecoSwapEnabled={publicConfig?.pdpEcoSwapEnabled === true} storyV2={publicConfig?.storyV2Enabled === true}
+                <PdpStory product={product} storyV2={publicConfig?.storyV2Enabled === true}
             highlightBenefit={showShortDesc ? shortDesc : null} />
               </div>
               <div className="min-w-0 empty:hidden lg:col-span-2">

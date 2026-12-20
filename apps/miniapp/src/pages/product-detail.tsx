@@ -162,7 +162,7 @@ import { StickyActionBar } from '../components/ui/sticky-action-bar';
 import { SectionTitle } from '../components/ui/section-title';
 import { PdpHighlights } from '../components/product/pdp-highlights';
 import { EcoSwapCard } from '../components/product/eco-swap-card';
-import { ecoKindsShownBySwap, ecoLinesBesideSwap, ecoSwapShown } from '@tubutree/app-core/commerce/eco-swap';
+import { ecoKindsShownBySwap, ecoLinesBesideSwap, pickEcoSwap } from '@tubutree/app-core/commerce/eco-swap';
 import { PdpBuyModes } from '../components/product/pdp-buy-modes';
 import {
   pdpBuyModeOrRetail,
@@ -1037,7 +1037,8 @@ export default function ProductDetailPage() {
     subscribePct: subPct,
   });
   const activeMode = pdpBuyModeOrRetail(buyModes, buyMode);
-  const ecoSwap = ecoSwapShown(config.pdpEcoSwapEnabled, { ecoFacts: (p as { ecoFacts?: unknown }).ecoFacts, variationId: selected?.id, ingredients: p.ingredients });
+  // API tính sẵn thẻ cho từng phân loại và chỉ gửi khi cờ `catalog.pdp_eco_swap_enabled` bật; ở đây chỉ chọn dòng của phân loại đang chọn.
+  const ecoSwap = pickEcoSwap((p as { ecoSwap?: unknown }).ecoSwap, selected?.id);
   // Thẻ Đổi xanh đã nói lượng nhựa bớt được: bỏ dòng Giảm nhựa khỏi Điểm nổi bật để một con số không hiện hai lần.
   const ecoLines = ecoLinesBesideSwap(ecoFactLines((p as { ecoFacts?: unknown }).ecoFacts, selected?.id), ecoSwap);
   const highlights = pdpHighlights({ benefit: benefitText, certifications: p.certifications, eco: ecoLines });

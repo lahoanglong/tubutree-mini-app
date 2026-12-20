@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { PublicEcoFact } from '../eco/facts';
+import { ecoSourceHost, ecoSwapEntries, ecoSwapGrams, ecoSwapView } from '@tubutree/shared-types';
+import { hostOf } from '../eco/fact-lines';
+import { ecoGrams, type PublicEcoFact } from '../eco/facts';
 import { FORBIDDEN_TERMS } from '../shop-copy';
 import { claimsIn } from './copy-claims-guard';
-import { ECO_SWAP_COPY, ECO_SWAP_COPY_MAX, ECO_SWAP_INGREDIENTS_MAX, ecoKindsShownBySwap, ecoLinesBesideSwap, ecoSwapCopy, ecoSwapShown, ecoSwapView, type EcoSwapCopyKey } from './eco-swap';
+import { ECO_SWAP_COPY, ECO_SWAP_COPY_MAX, ECO_SWAP_INGREDIENTS_MAX, ecoKindsShownBySwap, ecoLinesBesideSwap, ecoSwapCopy, pickEcoSwap, type EcoSwapCopyKey } from './eco-swap';
 
 const plastic = (over: Partial<PublicEcoFact> = {}): PublicEcoFact => ({
   kind: 'PLASTIC_AVOIDED',
@@ -18,14 +20,25 @@ const plastic = (over: Partial<PublicEcoFact> = {}): PublicEcoFact => ({
 describe('ecoSwapView: số nhựa chỉ từ sự thật Giảm nhựa đã duyệt', () => {
   it('đủ số gam, mốc và nguồn: lượng nhựa, số chai đọc từ mốc, mốc viết hoa chữ đầu, tên miền nguồn', () => {
     expect(ecoSwapView({ ecoFacts: [plastic()], variationId: null })).toEqual({
+      label: 'Đổi xanh',
       saved: 'Bớt ~1,2 kg nhựa mỗi món',
       bottles: '≈ 20 chai nhựa',
       baseline: 'So với 20 chai 500ml cùng loại',
+      lead: 'So với 20 chai 500ml cùng loại · Ước tính',
       sourceUrl: 'https://www.pannature.org/bao-cao',
       sourceHost: 'pannature.org',
+      sourceLabel: 'Nguồn: pannature.org',
+      ingredientsLabel: null,
       ingredients: [],
       moreIngredients: 0,
     });
+  });
+
+  it('máy chủ điền sẵn mọi chữ của thẻ: không mốc thì chú thích chỉ "Ước tính"; nhãn thành phần kèm "+n" khi còn thành phần không vẽ', () => {
+    expect(ecoSwapView({ ecoFacts: [plastic({ baselineText: null })], variationId: null })?.lead).toBe('Ước tính');
+    const two = [{ name: 'A', benefit: 'Dịu da tay' }, { name: 'B' }];
+    expect(ecoSwapView({ ecoFacts: [plastic()], variationId: null, ingredients: two })?.ingredientsLabel).toBe('Thành phần chính');
+    expect(ecoSwapView({ ecoFacts: [plastic()], variationId: null, ingredients: [...two, { name: 'C' }] })?.ingredientsLabel).toBe('Thành phần chính +1');
   });
 
   it('mốc không nêu số chai thì không bịa số chai; không có mốc thì chỉ còn lượng nhựa', () => {
@@ -74,7 +87,7 @@ describe('ecoSwapView: số nhựa chỉ từ sự thật Giảm nhựa đã duy
       [plastic({ sourceUrl: 'http://pannature.org' })],
       [plastic({ sourceUrl: 'không phải link' })],
     ];
-    for (const ecoFacts of none) expect(ecoSwapView({ ecoFacts, variationId: null })).toBeNull();
+    for (const ecoFacts of none) expect(ecoSwapView({ ecoFacts: ecoFacts as never, variationId: null })).toBeNull();
   });
 });
 
@@ -157,12 +170,57 @@ describe('ecoSwapView: thành phần chính là chữ admin nhập, không thêm
   });
 });
 
-describe('ecoSwapShown: cờ catalog.pdp_eco_swap_enabled', () => {
-  it('chỉ boolean true mới bật', () => {
-    const input = { ecoFacts: [plastic()], variationId: null };
-    for (const flag of [false, undefined, null, 'true', 1]) expect(ecoSwapShown(flag, input)).toBeNull();
-    expect(ecoSwapShown(true, input)).not.toBeNull();
-    expect(ecoSwapShown(true, { ecoFacts: [], variationId: null })).toBeNull();
+describe('ecoSwapEntries (API) và pickEcoSwap (Mini App, web): máy chủ tính, client chỉ chọn dòng', () => {
+  const facts = [plastic({ valueGrams: 120, baselineText: 'so với 2 chai 500ml' }), plastic({ variationId: 'v10', valueGrams: 1240 })];
+
+  it('một dòng cả sản phẩm, thêm dòng riêng chỉ cho phân loại có số khác; phân loại trùng thẻ cả sản phẩm không lặp lại', () => {
+    const rows = ecoSwapEntries(facts, ['v05', 'v10', 'v10'], null);
+    expect(rows.map((r) => [r.variationId, r.saved])).toEqual([
+      [null, 'Bớt ~120 g nhựa mỗi món'],
+      ['v10', 'Bớt ~1,2 kg nhựa mỗi món'],
+    ]);
+  });
+
+  it('chỉ phân loại có sự thật: không có dòng cả sản phẩm, phân loại khác không có thẻ', () => {
+    const rows = ecoSwapEntries([plastic({ variationId: 'v10' })], ['v05', 'v10'], null);
+    expect(rows.map((r) => r.variationId)).toEqual(['v10']);
+    expect(pickEcoSwap(rows, 'v05')).toBeNull();
+    expect(pickEcoSwap(rows, 'v10')?.saved).toBe('Bớt ~1,2 kg nhựa mỗi món');
+  });
+
+  it('client chọn đúng dòng phân loại, không có thì dòng cả sản phẩm; mỗi phân loại ra đúng thẻ ecoSwapView tính cho nó', () => {
+    const rows = JSON.parse(JSON.stringify(ecoSwapEntries(facts, ['v05', 'v10'], [{ name: 'Bồ hòn', benefit: 'Dịu với da tay' }]))) as unknown;
+    for (const id of ['v05', 'v10', null]) {
+      expect(pickEcoSwap(rows, id)).toMatchObject(ecoSwapView({ ecoFacts: facts, variationId: id, ingredients: [{ name: 'Bồ hòn', benefit: 'Dịu với da tay' }] })!);
+    }
+  });
+
+  it('không có sự thật Giảm nhựa: mảng rỗng (API không gửi khoá)', () => {
+    expect(ecoSwapEntries([], ['v1'], null)).toEqual([]);
+    expect(ecoSwapEntries([plastic({ sourceUrl: 'http://a.vn' })], ['v1'], null)).toEqual([]);
+  });
+
+  it('API cũ, cờ tắt hay dữ liệu lạ: client không vẽ', () => {
+    for (const raw of [undefined, null, 'x', {}, [], [{ saved: 1 }], [{ variationId: null, saved: 'a', sourceUrl: 'https://a.vn' }]]) {
+      expect(pickEcoSwap(raw, 'v1')).toBeNull();
+    }
+  });
+});
+
+describe('máy chủ viết số và tên miền giống hệt client (Điểm nổi bật ở client dùng ecoGrams, hostOf)', () => {
+  it.each([1, 9, 10, 14, 15, 123, 994, 995, 999, 1000, 1049, 1050, 1180, 1240, 12_345, 12.6])('ecoSwapGrams(%s) === ecoGrams', (g) => {
+    expect(ecoSwapGrams(g)).toBe(ecoGrams(g));
+  });
+
+  it('số không dương hay sai kiểu: cả hai null', () => {
+    for (const g of [0, -5, null, undefined, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(ecoSwapGrams(g)).toBeNull();
+      expect(ecoGrams(g)).toBeNull();
+    }
+  });
+
+  it.each(['https://www.pannature.org/a', 'https://pannature.org', 'http://pannature.org', 'không phải link', 'ftp://x.vn'])('ecoSourceHost(%s) === hostOf', (u) => {
+    expect(ecoSourceHost(u)).toBe(hostOf(u));
   });
 });
 
