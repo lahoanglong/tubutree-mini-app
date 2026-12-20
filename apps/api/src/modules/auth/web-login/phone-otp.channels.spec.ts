@@ -140,6 +140,15 @@ describe('MssBridgeSender (TB-71)', () => {
     expect(err).not.toBeInstanceOf(PhoneOtpSenderUnavailableError);
   });
 
+  it.each([
+    ['failed', json(200, { status: 'processed', delivery: 'failed' }), 'not_delivered'],
+    ['delivery lạ', json(200, { status: 'processed', delivery: 'x' }), 'not_delivered'],
+    ['retry_later', json(200, { status: 'retry_later', retryAfterSeconds: 5 }), 'zone_busy'],
+  ])('phản hồi #%# gắn đúng lý do cho PhoneOtpUndeliverableError', async (_n, res, reason) => {
+    const err = await new MssBridgeSender(mssClient(async () => res)).send(E164, CODE).catch((e: unknown) => e);
+    expect((err as PhoneOtpUndeliverableError).reason).toBe(reason);
+  });
+
   it('lỗi mạng và quá hạn: KHÔNG rõ đã gửi chưa (giữ mã, không cancel)', async () => {
     await expect(new MssBridgeSender(mssClient(async () => Promise.reject(new TypeError('fetch failed')))).send(E164, CODE)).rejects.toBeInstanceOf(PhoneOtpDeliveryUncertainError);
     const abort = Object.assign(new Error('aborted'), { name: 'AbortError' });

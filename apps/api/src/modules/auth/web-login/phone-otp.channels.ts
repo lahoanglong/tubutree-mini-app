@@ -107,7 +107,7 @@ export class MssBridgeSender implements PhoneOtpSender {
     if (data?.status === 'retry_later') {
       // Trần riêng của MSS (30 số/ngày, 5 lần/số/ngày) hoặc khoá gửi: lượt giữ chỗ được trả lại; với khách là cùng kết cục "dùng Email" như `failed`.
       const wait = typeof data.retryAfterSeconds === 'number' ? ` ${data.retryAfterSeconds}s` : '';
-      throw new PhoneOtpUndeliverableError(`MSS báo thử lại sau${wait}`);
+      throw new PhoneOtpUndeliverableError(`MSS báo thử lại sau${wait}`, 'zone_busy');
     }
     throw new PhoneOtpSenderUnavailableError('MSS trả phản hồi không nhận ra');
   }

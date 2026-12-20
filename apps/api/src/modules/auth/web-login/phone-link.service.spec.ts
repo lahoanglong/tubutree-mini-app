@@ -63,7 +63,7 @@ describe('PhoneOtpService.requestLink: không phụ thuộc cờ PHONE_OTP_ENABL
 describe('PhoneOtpService.requestLink: đầu vào và lỗi hạ tầng', () => {
   it('số sai định dạng: 400 PHONE_INVALID, không đụng kho, không gửi', async () => {
     const start = jest.fn();
-    const { svc, sender } = makeService({ store: { start, cancel: jest.fn(), cancelCodeOnly: jest.fn(), verify: jest.fn() } });
+    const { svc, sender } = makeService({ store: { start, cancel: jest.fn(), cancelCodeOnly: jest.fn(), cancelCodeAndNumber: jest.fn(), verify: jest.fn() } });
     await expect(svc.requestLink(ACCOUNT, '091234', '1.2.3.4', OWNER)).rejects.toMatchObject({ response: { code: 'PHONE_INVALID' } });
     expect(start).not.toHaveBeenCalled();
     expect(sender.sent).toHaveLength(0);
@@ -71,7 +71,7 @@ describe('PhoneOtpService.requestLink: đầu vào và lỗi hạ tầng', () =>
 
   it('không phải web (cookie gắn trình duyệt sai dạng): 400 PHONE_LINK_WEB_ONLY với câu riêng của gắn số, không đụng kho, không gửi', async () => {
     const start = jest.fn();
-    const { svc, sender } = makeService({ store: { start, cancel: jest.fn(), cancelCodeOnly: jest.fn(), verify: jest.fn() } });
+    const { svc, sender } = makeService({ store: { start, cancel: jest.fn(), cancelCodeOnly: jest.fn(), cancelCodeAndNumber: jest.fn(), verify: jest.fn() } });
     const err = await svc.requestLink(ACCOUNT, PHONE, '1.2.3.4', 'bad-binding').catch((e) => e);
     expect(err).toBeInstanceOf(BadRequestException);
     expect(err.getResponse()).toMatchObject({ code: 'PHONE_LINK_WEB_ONLY', message: PHONE_LINK_WEB_ONLY_MESSAGE });
@@ -105,7 +105,7 @@ describe('PhoneOtpService.requestLink: đầu vào và lỗi hạ tầng', () =>
   });
 
   it('kho lỗi khi cấp mã: 503 PHONE_LINK_UNAVAILABLE, không gửi gì', async () => {
-    const store: EmailOtpStore = { start: jest.fn().mockRejectedValue(new Error('redis down')), cancel: jest.fn(), cancelCodeOnly: jest.fn(), verify: jest.fn() };
+    const store: EmailOtpStore = { start: jest.fn().mockRejectedValue(new Error('redis down')), cancel: jest.fn(), cancelCodeOnly: jest.fn(), cancelCodeAndNumber: jest.fn(), verify: jest.fn() };
     const { svc, sender } = makeService({ store });
     await expect(svc.requestLink(ACCOUNT, PHONE, '1.2.3.4', OWNER)).rejects.toMatchObject({ response: { code: 'PHONE_LINK_UNAVAILABLE' } });
     expect(sender.sent).toHaveLength(0);
@@ -168,7 +168,7 @@ describe('PhoneOtpService.requestLink: Turnstile', () => {
   it('kênh mss-bridge không kiểm tra chống spam được: 503 PHONE_CAPTCHA_UNAVAILABLE với câu riêng của gắn số, không cấp mã, không gửi', async () => {
     const send = jest.fn(async () => ({ delivered: true }));
     const start = jest.fn();
-    const { svc } = makeService({ sender: { name: 'mss-bridge', send }, store: { start, cancel: jest.fn(), cancelCodeOnly: jest.fn(), verify: jest.fn() }, turnstile: verifierOf({ kind: 'unreachable', detail: 'HTTP 503' }) });
+    const { svc } = makeService({ sender: { name: 'mss-bridge', send }, store: { start, cancel: jest.fn(), cancelCodeOnly: jest.fn(), cancelCodeAndNumber: jest.fn(), verify: jest.fn() }, turnstile: verifierOf({ kind: 'unreachable', detail: 'HTTP 503' }) });
     const err = await svc.requestLink(ACCOUNT, PHONE, '1.2.3.4', OWNER, new Date(), { token: 'tok' }).catch((e) => e);
     expect(err).toBeInstanceOf(ServiceUnavailableException);
     expect(err.getResponse()).toMatchObject({ code: 'PHONE_CAPTCHA_UNAVAILABLE', message: PHONE_LINK_CAPTCHA_UNAVAILABLE_MESSAGE });
@@ -229,7 +229,7 @@ describe('PhoneOtpService: cùng kho với đăng nhập SĐT (chung giãn cách
 
   it('khoá kho của gắn số cũng mang tiền tố p: (tách khỏi kho email), cùng danh tính SĐT và cookie trình duyệt như đăng nhập', async () => {
     const start = jest.fn().mockResolvedValue({ ok: true, cooldownMs: 60_000 });
-    const { svc } = makeService({ store: { start, cancel: jest.fn(), cancelCodeOnly: jest.fn(), verify: jest.fn() } });
+    const { svc } = makeService({ store: { start, cancel: jest.fn(), cancelCodeOnly: jest.fn(), cancelCodeAndNumber: jest.fn(), verify: jest.fn() } });
     await svc.requestLink(ACCOUNT, PHONE, '1.2.3.4', OWNER);
     const arg = start.mock.calls[0]![0];
     expect(arg.ip).toBe('p:1.2.3.4');
@@ -242,7 +242,7 @@ describe('PhoneOtpService: cùng kho với đăng nhập SĐT (chung giãn cách
 describe('PhoneOtpService: mã đăng nhập và mã gắn số không dùng lẫn', () => {
   it('khoá băm tách theo mục đích: codeHash của requestLink dùng nhãn phone-link-code kèm id tài khoản, của request dùng nhãn phone-otp-code', async () => {
     const start = jest.fn().mockResolvedValue({ ok: true, cooldownMs: 60_000 });
-    const { svc, sender } = makeService({ enabled: 'true', store: { start, cancel: jest.fn(), cancelCodeOnly: jest.fn(), verify: jest.fn() } });
+    const { svc, sender } = makeService({ enabled: 'true', store: { start, cancel: jest.fn(), cancelCodeOnly: jest.fn(), cancelCodeAndNumber: jest.fn(), verify: jest.fn() } });
     await svc.request(PHONE, '1.2.3.4', OWNER);
     await svc.requestLink(ACCOUNT, PHONE, '1.2.3.5', OWNER);
     const [loginHash, linkHash] = start.mock.calls.map((c) => c[0].codeHash as string);
@@ -332,7 +332,7 @@ describe('PhoneOtpService.verifyLink', () => {
     const noStore = await makeService({ store: null }).svc.verifyLink(ACCOUNT, PHONE, '123456', OWNER).catch((e) => e);
     expect(noStore).toBeInstanceOf(ServiceUnavailableException);
     expect(noStore.getResponse()).toMatchObject({ code: 'PHONE_LINK_UNAVAILABLE' });
-    const store: EmailOtpStore = { start: jest.fn(), cancel: jest.fn(), cancelCodeOnly: jest.fn(), verify: jest.fn().mockRejectedValue(new Error('redis down')) };
+    const store: EmailOtpStore = { start: jest.fn(), cancel: jest.fn(), cancelCodeOnly: jest.fn(), cancelCodeAndNumber: jest.fn(), verify: jest.fn().mockRejectedValue(new Error('redis down')) };
     await expect(makeService({ store }).svc.verifyLink(ACCOUNT, PHONE, '123456', OWNER)).rejects.toMatchObject({ response: { code: 'PHONE_LINK_UNAVAILABLE' } });
   });
 
@@ -376,7 +376,7 @@ describe('PhoneOtpService: log không lộ số điện thoại đầy đủ hay
     const uncertain: PhoneOtpSender = { name: 'uncertain', send: async (_to, code) => { record(code); throw new PhoneOtpDeliveryUncertainError(`hết hạn chờ khi gửi ${E164}`); } };
     await makeService({ sender: uncertain }).svc.requestLink(ACCOUNT, PHONE, '1.2.3.4', OWNER);
     // Kho lỗi khi cấp mã và khi xác minh (error).
-    const brokenStore: EmailOtpStore = { start: jest.fn().mockRejectedValue(new Error('redis down')), cancel: jest.fn(), cancelCodeOnly: jest.fn(), verify: jest.fn().mockRejectedValue(new Error('redis down')) };
+    const brokenStore: EmailOtpStore = { start: jest.fn().mockRejectedValue(new Error('redis down')), cancel: jest.fn(), cancelCodeOnly: jest.fn(), cancelCodeAndNumber: jest.fn(), verify: jest.fn().mockRejectedValue(new Error('redis down')) };
     await makeService({ store: brokenStore }).svc.requestLink(ACCOUNT, PHONE, '1.2.3.4', OWNER).catch(() => undefined);
     await makeService({ store: brokenStore }).svc.verifyLink(ACCOUNT, PHONE, '123456', OWNER).catch(() => undefined);
     // Sai quá số lần nên mã bị huỷ (warn).
@@ -436,7 +436,7 @@ describe('PhoneOtpService: mã gắn số buộc vào tài khoản đã xin (R63
 
   it('khoá băm của mã gắn số gồm id tài khoản: hai tài khoản có hai codeHash khác nhau cho cùng số và cùng mã; khác khoá không kèm id', async () => {
     const start = jest.fn().mockResolvedValue({ ok: true, cooldownMs: 60_000 });
-    const { svc, sender } = makeService({ store: { start, cancel: jest.fn(), cancelCodeOnly: jest.fn(), verify: jest.fn() } });
+    const { svc, sender } = makeService({ store: { start, cancel: jest.fn(), cancelCodeOnly: jest.fn(), cancelCodeAndNumber: jest.fn(), verify: jest.fn() } });
     await svc.requestLink(ACCOUNT, PHONE, '1.2.3.4', OWNER);
     await svc.requestLink(OTHER_ACCOUNT, PHONE, '1.2.3.5', OWNER);
     const [hashA, hashB] = start.mock.calls.map((c) => c[0].codeHash as string);
@@ -451,14 +451,14 @@ describe('PhoneOtpService: mã gắn số buộc vào tài khoản đã xin (R63
 
   it('kho gọi verify với codeHash tính theo đúng tài khoản người xác minh', async () => {
     const verify = jest.fn().mockResolvedValue({ kind: 'wrong', attemptsLeft: 4 });
-    const { svc } = makeService({ store: { start: jest.fn(), cancel: jest.fn(), cancelCodeOnly: jest.fn(), verify } });
+    const { svc } = makeService({ store: { start: jest.fn(), cancel: jest.fn(), cancelCodeOnly: jest.fn(), cancelCodeAndNumber: jest.fn(), verify } });
     await svc.verifyLink(OTHER_ACCOUNT, PHONE, '123456', OWNER).catch(() => undefined);
     expect(verify).toHaveBeenCalledWith(phoneIdentityHash(PHONE), hashPhoneOtp(deriveKeyHex(SECRET, `phone-link-code:v1:${OTHER_ACCOUNT}`), PHONE, '123456'), emailOtpBindingHash(OWNER));
   });
 
   it('mã đăng nhập không buộc tài khoản: nhãn khoá của đăng nhập giữ nguyên phone-otp-code:v1 (không kèm id)', async () => {
     const start = jest.fn().mockResolvedValue({ ok: true, cooldownMs: 60_000 });
-    const { svc, sender } = makeService({ enabled: 'true', store: { start, cancel: jest.fn(), cancelCodeOnly: jest.fn(), verify: jest.fn() } });
+    const { svc, sender } = makeService({ enabled: 'true', store: { start, cancel: jest.fn(), cancelCodeOnly: jest.fn(), cancelCodeAndNumber: jest.fn(), verify: jest.fn() } });
     await svc.request(PHONE, '1.2.3.4', OWNER);
     expect(start.mock.calls[0]![0].codeHash).toBe(hashPhoneOtp(deriveKeyHex(SECRET, 'phone-otp-code:v1'), PHONE, sender.sent[0]!.code));
   });

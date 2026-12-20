@@ -261,7 +261,9 @@ export class PhoneOtpService {
       else this.logger.error(`Gửi mã đăng nhập tới ${maskPhone(phone)} thất bại (${sender.name}): ${detail}`);
       if (undeliverable) {
         // MSS đã tra số và báo không tới: chỉ xoá mã, GIỮ mọi bộ đếm trần và giãn cách. Hoàn lượt ở đây sẽ cho dò số miễn phí và để một IP đốt hết trần tra số của MSS.
-        await store.cancelCodeOnly(slot).catch(() => undefined);
+        // `zone_busy` (MSS khoá gửi / hết trần tra số) không nói gì về số này: hoàn riêng trần theo số và giãn cách, vẫn giữ trần IP và tổng ngày.
+        if (err.reason === 'zone_busy') await store.cancelCodeAndNumber(slot).catch(() => undefined);
+        else await store.cancelCodeOnly(slot).catch(() => undefined);
         // Mã gắn số có câu riêng (không có Email thay thế cho một số đang muốn gắn), nên chỉ đăng nhập mới chỉ sang Email.
         if (purpose === 'login') {
           throw new ServiceUnavailableException({ statusCode: 503, error: 'Service Unavailable', code: 'PHONE_OTP_USE_EMAIL', message: PHONE_OTP_USE_EMAIL_MESSAGE });

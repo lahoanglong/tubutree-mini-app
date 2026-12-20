@@ -50,7 +50,7 @@ describe('normalizePhoneVn', () => {
 
 describe('PhoneOtpService — cờ PHONE_OTP_ENABLED', () => {
   it.each([undefined, '', 'false', '0', 'no'])('cờ %p: request và verify trả 404, không đụng kho, không gửi gì', async (flag) => {
-    const store = { start: jest.fn(), cancel: jest.fn(), cancelCodeOnly: jest.fn(), verify: jest.fn() } as unknown as EmailOtpStore;
+    const store = { start: jest.fn(), cancel: jest.fn(), cancelCodeOnly: jest.fn(), cancelCodeAndNumber: jest.fn(), verify: jest.fn() } as unknown as EmailOtpStore;
     const sender = new FakePhoneOtpSender();
     const sendSpy = jest.spyOn(sender, 'send');
     const { svc } = makeService({ enabled: flag as string, store, sender });
@@ -173,7 +173,7 @@ describe('PhoneOtpService.request', () => {
 
   it('khoá kho tách khỏi email: khoá ngày/IP của SĐT mang tiền tố p:', async () => {
     const start = jest.fn().mockResolvedValue({ ok: true, cooldownMs: 60_000 });
-    const { svc } = makeService({ store: { start, cancel: jest.fn(), cancelCodeOnly: jest.fn(), verify: jest.fn() } });
+    const { svc } = makeService({ store: { start, cancel: jest.fn(), cancelCodeOnly: jest.fn(), cancelCodeAndNumber: jest.fn(), verify: jest.fn() } });
     await svc.request(PHONE, '1.2.3.4', OWNER);
     const arg = start.mock.calls[0]![0];
     expect(arg.ip).toBe('p:1.2.3.4');
@@ -238,6 +238,27 @@ describe('PhoneOtpService.request', () => {
       const err = await svc.request(PHONE, `10.0.0.${i}`, OWNER).catch((e) => e);
       codes.push(err.getResponse().code);
       clock.advance(10 * 60_000);
+    }
+    expect(codes.slice(0, -1).every((c) => c === 'PHONE_OTP_USE_EMAIL')).toBe(true);
+    expect(codes.at(-1)).toBe('PHONE_OTP_RATE_LIMITED');
+  });
+
+  it('MSS retry_later (zone_busy): vẫn báo dùng Email, hoàn trần theo số và giãn cách nên xin lại số đó ngay được, không chạm trần số', async () => {
+    const sender: PhoneOtpSender = { name: 'test-mss', send: jest.fn(async () => { throw new PhoneOtpUndeliverableError('busy', 'zone_busy'); }) };
+    const { svc } = makeService({ sender });
+    for (let i = 0; i < PHONE_OTP_LIMITS.hourlyPerId + 2; i++) {
+      const err = await svc.request(PHONE, `10.0.0.${i}`, OWNER).catch((e) => e);
+      expect(err.getResponse()).toMatchObject({ code: 'PHONE_OTP_USE_EMAIL' });
+    }
+  });
+
+  it('MSS retry_later từ một IP: vẫn giữ trần IP theo giờ, nên số thứ 11 bị 429', async () => {
+    const sender: PhoneOtpSender = { name: 'test-mss', send: jest.fn(async () => { throw new PhoneOtpUndeliverableError('busy', 'zone_busy'); }) };
+    const { svc } = makeService({ sender });
+    const codes: string[] = [];
+    for (let i = 0; i <= PHONE_OTP_LIMITS.hourlyPerIp; i++) {
+      const err = await svc.request(`09123456${String(i).padStart(2, '0')}`, '1.2.3.4', OWNER).catch((e) => e);
+      codes.push(err.getResponse().code);
     }
     expect(codes.slice(0, -1).every((c) => c === 'PHONE_OTP_USE_EMAIL')).toBe(true);
     expect(codes.at(-1)).toBe('PHONE_OTP_RATE_LIMITED');

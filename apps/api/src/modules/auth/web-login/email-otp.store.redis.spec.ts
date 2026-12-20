@@ -102,6 +102,19 @@ suite('RedisEmailOtpStore (Redis thật)', () => {
     expect(await queue.client.then((c) => c.get(`tubu:auth:eotp:he:${s.id}`))).toBe('1');
   });
 
+  it('cancelCodeAndNumber: xoá mã, giãn cách và trần theo số; GIỮ trần IP theo giờ, IP theo ngày và tổng ngày', async () => {
+    const s = slot();
+    const c = (await queue.client) as unknown as { get(k: string): Promise<string | null> };
+    await store.start({ ...s, codeHash: 'h1' });
+    await store.cancelCodeAndNumber(s);
+    expect(await store.verify(s.id, 'h1', s.binding)).toEqual({ kind: 'missing' });
+    expect(await c.get(`tubu:auth:eotp:he:${s.id}`)).toBe('0');
+    expect(await c.get(`tubu:auth:eotp:hi:${s.ip}`)).toBe('1');
+    expect(await c.get(`tubu:auth:eotp:d:${s.day}`)).toBe('1');
+    expect(await c.get(`tubu:auth:eotp:di:${s.day}:${s.ip}`)).toBe('1');
+    expect(await store.start({ ...s, codeHash: 'h2' })).toMatchObject({ ok: true });
+  });
+
   it('gửi thư hỏng (cancel) không tính vào bậc chờ: lần sau vẫn chờ 60 giây', async () => {
     const s = slot();
     await store.start({ ...s, codeHash: 'h1' });

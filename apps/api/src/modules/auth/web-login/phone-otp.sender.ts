@@ -56,7 +56,18 @@ export class PhoneOtpDeliveryUncertainError extends Error {}
  * Nhà gửi chạy bình thường nhưng chắc chắn chưa có gì tới tay khách (MSS báo `failed`, hoặc `retry_later` vì chạm trần riêng của MSS). Service huỷ mã,
  * trả lại lượt và chỉ khách sang đăng nhập bằng Email; khác Unavailable ở chỗ khách được báo rõ lối đi thay vì "tạm ngưng".
  */
-export class PhoneOtpUndeliverableError extends Error {}
+export class PhoneOtpUndeliverableError extends Error {
+  /**
+   * `not_delivered`: MSS đã tra số này và báo không tới (hoặc trả giá trị lạ). `zone_busy`: khoá gửi / trần tra số của CẢ vùng MSS, không nói gì về số của khách,
+   * nên service hoàn trần theo số và giãn cách, chỉ giữ trần IP và tổng ngày.
+   */
+  constructor(
+    message: string,
+    readonly reason: 'not_delivered' | 'zone_busy' = 'not_delivered',
+  ) {
+    super(message);
+  }
+}
 
 export interface FakeSentMessage {
   to: string;
