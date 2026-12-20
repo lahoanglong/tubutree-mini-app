@@ -136,6 +136,10 @@ export const KEPT_TABLES: readonly KeptTable[] = [
   // (schema-deprecated.spec), dòng cũ của nguồn nằm yên. Spec của sổ này liệt kê chúng riêng.
   kept('account_deletion_requests', 'Yêu cầu xoá tài khoản'),
   kept('xu_points_conversions', 'Lần quy xu sang điểm'),
+  // Lịch sử nhiệm vụ, đố vui, trò chơi của vòng quay: chỉ là nhật ký, lượt đã cấp nằm ở seasonal_event_ticket_ledger (chuyển).
+  kept('seasonal_event_quest_opens', 'Lần mở nhiệm vụ vòng quay'),
+  kept('seasonal_event_quiz_attempts', 'Bài đố vui vòng quay'),
+  kept('seasonal_event_game_runs', 'Ván Phân loại rác'),
   kept('referral_touches', 'Lượt chạm mã giới thiệu'),
   kept('support_conversations', 'Hội thoại CSKH'),
   kept('community_profiles', 'Hồ sơ cộng đồng'),

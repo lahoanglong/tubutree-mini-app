@@ -156,6 +156,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261219040000_partner_order_pushes_cancel_acked_at',
   // Chỉ thêm index seasonal_event_spins(eventId, prizeType) cho phép cộng điểm vòng quay; không đổi cột, image cũ không biết tới. lock_timeout 5s.
   '20261220110000_seasonal_event_spins_event_prize_type_idx',
+  // Chỉ tạo 6 bảng mới (nhiệm vụ, đố vui, trò chơi theo sự kiện, zalo_oa_followers); không đụng bảng cũ, image cũ không biết tới.
+  '20261220150000_seasonal_event_quests',
 ];
 
 /**
