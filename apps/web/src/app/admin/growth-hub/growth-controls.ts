@@ -334,8 +334,8 @@ export const GROWTH_GROUPS: GrowthGroup[] = [
         unit: 'Điểm Xanh',
         min: 0,
         max: 20_000,
-        fallback: 100,
-        standard: 100,
+        fallback: 50,
+        standard: 50,
         needsRow: true,
       },
       {

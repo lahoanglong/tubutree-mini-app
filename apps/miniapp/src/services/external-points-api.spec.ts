@@ -14,6 +14,12 @@ describe('submitExternalClaim', () => {
     await expect(submitExternalClaim('SPXVN123456789')).resolves.toEqual(body);
     expect(post).toHaveBeenCalledWith('/me/external-points/claims', { code: 'SPXVN123456789' });
   });
+
+  it('C7: đủ 10 số SĐT người nhận gửi `recipientPhone` (máy chủ đối chiếu đủ số), không gửi `recipientPhoneLast4`', async () => {
+    post.mockResolvedValue({ data: {} });
+    await submitExternalClaim('SPXVN123456789', 'typed', '0912348326');
+    expect(post).toHaveBeenCalledWith('/me/external-points/claims', { code: 'SPXVN123456789', via: 'typed', recipientPhone: '0912348326' });
+  });
 });
 
 describe('externalClaimRejectCode', () => {

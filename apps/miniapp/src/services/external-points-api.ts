@@ -17,19 +17,25 @@ export type {
   SubmitExternalClaimResponse,
 } from '@tubutree/shared-types';
 
-/** `recipientPhoneLast4` (W46): 4 số cuối SĐT người nhận, chỉ gửi lại sau khi API trả PHONE_CONFIRM_REQUIRED cho đúng mã đó. */
-export const submitExternalClaim = (code: string, via?: 'scan' | 'typed', recipientPhoneLast4?: string) =>
+/**
+ * `recipientPhone` (C7, như web R52): đủ 10 số SĐT người nhận, chỉ gửi lại sau khi API trả PHONE_CONFIRM_REQUIRED cho đúng mã đó. Nhập 4 số cuối
+ * thì máy chủ đưa đơn vào hàng chờ CSKH thay vì cộng ngay, nên Mini không còn gửi `recipientPhoneLast4`.
+ */
+export const submitExternalClaim = (code: string, via?: 'scan' | 'typed', recipientPhone?: string) =>
   api
     .post<SubmitExternalClaimResponse>('/me/external-points/claims', {
       code,
       ...(via ? { via } : {}),
-      ...(recipientPhoneLast4 ? { recipientPhoneLast4 } : {}),
+      ...(recipientPhone ? { recipientPhone } : {}),
     })
     .then((r) => r.data);
 
-/** W59: nhập 4 số cuối SĐT người nhận từ dòng lịch sử (claim REVIEW chỉ vì SĐT, hoặc lượt quét dừng ở hộp xác nhận), không quét lại. */
-export const retryExternalClaimPhone = (target: PhoneRetryTarget, recipientPhoneLast4: string) =>
-  api.post<SubmitExternalClaimResponse>('/me/external-points/claims/phone-retry', { ...target, recipientPhoneLast4 }).then((r) => r.data);
+/**
+ * W59: nhập SĐT người nhận từ dòng lịch sử (claim REVIEW chỉ vì SĐT, hoặc lượt quét dừng ở hộp xác nhận), không quét lại. Trường của máy chủ
+ * vẫn tên `recipientPhoneLast4` nhưng nhận cả đủ 10 số (RetryExternalClaimPhoneDto).
+ */
+export const retryExternalClaimPhone = (target: PhoneRetryTarget, recipientPhone: string) =>
+  api.post<SubmitExternalClaimResponse>('/me/external-points/claims/phone-retry', { ...target, recipientPhoneLast4: recipientPhone }).then((r) => r.data);
 
 export const getMyExternalClaims = (page = 1, limit = 10) =>
   api.get<MyExternalClaimsResponse>('/me/external-points/claims', { params: { page, limit } }).then((r) => r.data);

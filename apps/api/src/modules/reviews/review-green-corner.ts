@@ -5,8 +5,8 @@ export const GREEN_CORNER_ENABLED_KEY = 'reviews.green_corner_enabled';
 export const PHOTO_REWARD_POINTS_KEY = 'reviews.photo_reward_points';
 export const PHOTO_REWARD_DAILY_CAP_KEY = 'reviews.photo_reward_daily_cap';
 
-/** +100 Điểm Xanh mỗi đánh giá ảnh thật được duyệt (quyết định A6 của chủ, 18/11). 1 điểm = 1đ. */
-export const PHOTO_REWARD_POINTS_DEFAULT = 100;
+/** +50 Điểm Xanh mỗi đánh giá ảnh thật được duyệt (chủ chốt C5 ngày 20/12, thay mức 100 của A6 18/11). 1 điểm = 1đ. */
+export const PHOTO_REWARD_POINTS_DEFAULT = 50;
 export const PHOTO_REWARD_DAILY_CAP_DEFAULT = 3;
 /** Trần nhập ở Admin (cùng biên ở SystemConfigService.RANGES): số lỗi hay quá trần thì dùng mặc định, không thưởng số lạ. */
 export const PHOTO_REWARD_POINTS_MAX = 20_000;
