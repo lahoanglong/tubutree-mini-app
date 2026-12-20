@@ -5,9 +5,10 @@ import { ReviewInviteService } from './review-invite.service';
 import { CouponClaimExpiryService } from './coupon-claim-expiry.service';
 import { BrandFollowDigestService } from './brand-follow-digest.service';
 import { ViewedPriceNoticeService } from './viewed-price-notice.service';
+import { CartRecoveryService } from './cart-recovery.service';
 
 @Module({
-  providers: [LifecycleService, RemarketingService, ReviewInviteService, CouponClaimExpiryService, BrandFollowDigestService, ViewedPriceNoticeService],
+  providers: [LifecycleService, RemarketingService, CartRecoveryService, ReviewInviteService, CouponClaimExpiryService, BrandFollowDigestService, ViewedPriceNoticeService],
   exports: [LifecycleService, RemarketingService],
 })
 export class LifecycleModule {}

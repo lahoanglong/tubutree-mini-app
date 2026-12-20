@@ -547,6 +547,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Mỗi lần khách sửa giỏ rồi bỏ dở lại có thể nhận một tin mới (sau remarketing.cart_abandon_min_hours giờ), như trước.',
   },
   {
+    key: 'remarketing.cart_recovery_safe_enabled',
+    label: 'Giỏ bỏ dở: nhắc an toàn theo khung giờ',
+    description:
+      'Thay cách nhắc mỗi giờ bằng hàng đợi: giỏ có lần cập nhật cuối cách đây từ remarketing.cart_recovery_min_hours giờ (mặc định 4) được xếp một lần nhắc, chỉ gửi trong khung remarketing.cart_recovery_send_start_hour đến remarketing.cart_recovery_send_end_hour (mặc định 09:00–20:00). Mỗi giỏ tối đa 1 tin trong 7 ngày, kể cả khi khách sửa giỏ. Ngay trước khi gửi, hệ thống kiểm lại: khách đã đặt đơn, giỏ hết món bán được hoặc giỏ quá remarketing.cart_abandon_max_hours giờ thì huỷ. Công tắc "Nhắc giỏ hàng bỏ dở" vẫn tắt được cả hai cách.',
+    fallback: false,
+    onWarning: 'Từ lượt chạy kế tiếp (mỗi 15 phút), cách nhắc mỗi giờ dừng; giỏ đủ điều kiện được xếp hàng và chỉ nhận tin trong khung giờ gửi. Giỏ đã được nhắc theo cách cũ không bị nhắc lại.',
+    offWarning: 'Quay về cách nhắc mỗi giờ như trước. Lần nhắc đang chờ trong hàng đợi không được gửi; giỏ đã được nhắc theo hàng đợi không bị nhắc lại cho lần bỏ dở đó.',
+  },
+  {
     key: 'remarketing.cart_abandon_low_stock_wording_enabled',
     label: 'Giỏ bỏ dở: chỉ nói "hết hàng" khi sắp hết',
     description:

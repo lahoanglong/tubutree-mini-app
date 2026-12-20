@@ -118,7 +118,8 @@ export const EXCLUDED_CONFIG_KEYS: Readonly<Record<string, string>> = {
   'notify.flash_starting_group_enabled': 'cờ tắt mặc định trong mã (FLASH_STARTING_GROUP_ENABLED_KEY ở flash-starting-group.ts): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu',
   'remarketing.cart_abandon_daily_cap_enabled': 'cờ tắt mặc định trong mã (CART_ABANDON_DAILY_CAP_ENABLED_KEY ở remarketing.service.ts): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu',
   'remarketing.cart_abandon_low_stock_wording_enabled': 'cờ tắt mặc định trong mã (CART_ABANDON_LOW_STOCK_WORDING_ENABLED_KEY ở remarketing.service.ts): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu',
-  'remarketing.cart_abandon_low_stock_threshold': 'mặc định 10 trong mã (CART_ABANDON_DEFAULT_LOW_STOCK_THRESHOLD ở remarketing.service.ts), chỉ đọc khi cờ câu "hết hàng" bật: chưa có dòng seed, admin đặt khi cần',
+  'remarketing.cart_recovery_safe_enabled': 'cờ tắt mặc định trong mã (CART_RECOVERY_SAFE_ENABLED_KEY ở cart-recovery-window.ts): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu',
+  'remarketing.cart_abandon_low_stock_threshold':'mặc định 10 trong mã (CART_ABANDON_DEFAULT_LOW_STOCK_THRESHOLD ở remarketing.service.ts), chỉ đọc khi cờ câu "hết hàng" bật: chưa có dòng seed, admin đặt khi cần',
   'seo.hide_genuine_claim': 'cờ tắt mặc định trong mã (SEO_HIDE_GENUINE_CLAIM_KEY ở public-config.ts): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
   'catalog.viewed_price_notice_enabled': 'cờ tắt mặc định trong mã (VIEWED_PRICE_NOTICE_ENABLED_KEY ở viewed-price-notice.service.ts): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
   'articles.comments_enabled': 'cờ bình luận bài Cẩm nang, tắt mặc định trong mã (ARTICLE_COMMENTS_ENABLED_KEY ở article-comments.constants.ts): chưa có dòng seed, công tắc ở trang cờ tính năng tạo dòng ở lần lưu đầu, nên nạp ở seed-reference là thừa',
@@ -196,6 +197,7 @@ export interface ExtraConfig extends ConfigSeed {
 const TET_LANDING = 'src/modules/campaigns/tet-landing.ts';
 const HOLIDAY_LANDING = 'src/modules/campaigns/holiday-landing.ts';
 const REMARKETING = 'src/modules/lifecycle/remarketing.service.ts';
+const CART_RECOVERY = 'src/modules/lifecycle/cart-recovery-window.ts';
 const COUPON_ABUSE = 'src/modules/coupons/coupon-abuse.ts';
 const SALE_1212 = 'src/modules/campaigns/sale-1212.ts';
 const DATA_EXPORT = 'src/modules/data-export/data-export.service.ts';
@@ -237,6 +239,10 @@ export const EXTRA_CONFIGS: readonly ExtraConfig[] = [
   { key: 'packing.photos_enabled', value: false, category: 'packing', description: 'Bật cho nhân viên kho quét mã ở bàn đóng gói để tra đơn (chỉ đọc: loại đơn, mã, kênh, trạng thái, số dòng hàng; không SĐT, địa chỉ). Tắt thì route trả 404.', fallbackSource: { file: PACKING_LOOKUP, text: 'config.get<unknown>(PACKING_PHOTOS_ENABLED_KEY, false)' } },
   // Công tắc tắt khẩn cấp nhắc giỏ bỏ dở (tubu-w109-01): mặc định BẬT, đúng hành vi cũ; chủ tắt ở tab Cấu hình khi cần.
   { key: 'remarketing.cart_abandon_enabled', value: true, category: 'remarketing', description: 'Bật nhắc giỏ hàng bỏ dở (công tắc tắt khẩn cấp). Tắt thì cron nhắc giỏ không gửi gì; báo cáo bỏ giỏ vẫn đọc được.', fallbackSource: { file: REMARKETING, text: 'config.get<unknown>(CART_ABANDON_ENABLED_KEY, true)' } },
+  // Nhắc giỏ an toàn (cờ remarketing.cart_recovery_safe_enabled tắt mặc định): ba số bằng mặc định trong mã, nạp để admin thấy và chỉnh ở tab Cấu hình.
+  { key: 'remarketing.cart_recovery_min_hours', value: 4, category: 'remarketing', description: 'Nhắc giỏ an toàn: giỏ không đổi ít nhất N giờ mới xếp hàng nhắc (1–72). Trần giờ dùng chung remarketing.cart_abandon_max_hours.', fallbackSource: { file: CART_RECOVERY, text: 'export const CART_RECOVERY_DEFAULT_MIN_HOURS = 4;' } },
+  { key: 'remarketing.cart_recovery_send_start_hour', value: 9, category: 'remarketing', description: 'Nhắc giỏ an toàn: giờ VN mở khung gửi (0–23). Tin tới hạn ngoài khung được dời tới giờ mở khung hôm sau.', fallbackSource: { file: CART_RECOVERY, text: 'export const CART_RECOVERY_DEFAULT_SEND_START_HOUR = 9;' } },
+  { key: 'remarketing.cart_recovery_send_end_hour', value: 20, category: 'remarketing', description: 'Nhắc giỏ an toàn: giờ VN đóng khung gửi, không gửi từ giờ này (phải lớn hơn giờ mở; 20 = gửi tới 19:59).', fallbackSource: { file: CART_RECOVERY, text: 'export const CART_RECOVERY_DEFAULT_SEND_END_HOUR = 20;' } },
   { key: 'coupon.abuse_guard_mode', value: 'report', category: 'coupon', description: 'Chống một người dùng mã "mỗi khách N lần" bằng nhiều tài khoản cùng số điện thoại hoặc địa chỉ giao. "off": tắt. "report" (mặc định): ghi nhận và hiện ở thẻ báo cáo của tab Mã giảm giá, KHÔNG chặn. "block": từ chối đặt đơn kèm lời nhắn bỏ mã (khách vẫn đặt được khi bỏ mã). Bật "block" sau khi xem báo cáo vài ngày để chắc không chặn nhầm người cùng nhà.', fallbackSource: { file: COUPON_ABUSE, text: "export const COUPON_ABUSE_DEFAULT_MODE: CouponAbuseMode = 'report';" } },
   // Xuất dữ liệu cá nhân của khách (tubu-w357, TB-91): mặc định TẮT; tắt thì GET /me/data-export trả 404.
   { key: 'me.data_export_enabled', value: false, category: 'me', description: 'Bật xuất dữ liệu cá nhân của khách (GET /me/data-export): hồ sơ, địa chỉ, đơn hàng, đánh giá, lịch sử điểm và ví của CHÍNH khách, mỗi khách một lần mỗi 24 giờ. Tắt thì API trả 404.', fallbackSource: { file: DATA_EXPORT, text: 'config.get<boolean>(DATA_EXPORT_ENABLED_KEY, false)' } },

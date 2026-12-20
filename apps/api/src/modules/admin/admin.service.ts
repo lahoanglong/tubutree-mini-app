@@ -73,7 +73,7 @@ import { NEW_CUSTOMER_SQL } from './admin-source-report';
 import { redactConfigRows, redactValueForKey, restoreRedactedSecrets } from './config-redaction';
 import { isDeadConfigKey } from '../system-config/dead-config-keys';
 import { ZALO_LINK_TESTER_IDS_KEY } from '../system-config/zalo-link-public';
-import { configPartnerKey, hasAdminConfigRule, validateAdminConfigValue } from './admin-config-rules';
+import { configPartnerKeys, hasAdminConfigRule, validateAdminConfigValue } from './admin-config-rules';
 import {
   DEALER_PRICE_CSV_MAX_ROWS,
   classifyDealerPrices,
@@ -2070,9 +2070,12 @@ export class AdminService {
       throw new BadRequestException(`Không có khoá cấu hình "${key}". Kiểm tra lại tên khoá.`);
     }
     const restored = restoreRedactedSecrets(key, value, existing?.value) as object | string | number | boolean;
-    const partnerKey = configPartnerKey(key);
-    const partner = partnerKey ? await this.prisma.systemConfig.findUnique({ where: { key: partnerKey }, select: { value: true } }) : null;
-    validateAdminConfigValue(key, restored, partner?.value);
+    const partners: Record<string, unknown> = {};
+    for (const partnerKey of configPartnerKeys(key)) {
+      const row = await this.prisma.systemConfig.findUnique({ where: { key: partnerKey }, select: { value: true } });
+      partners[partnerKey] = row?.value;
+    }
+    validateAdminConfigValue(key, restored, partners);
     if (key === ZALO_LINK_TESTER_IDS_KEY) await this.assertZaloTestersExist(restored as string[]);
     await this.config.set(key, restored, adminId);
     this.logger.warn(`Admin ${adminId} cập nhật cấu hình ${key}.`);

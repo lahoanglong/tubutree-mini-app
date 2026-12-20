@@ -12,6 +12,7 @@ import { TrackCron } from '../../common/cron-run/track-cron';
 import { SIGNED_IN_ACTIVE_USER_WHERE } from '../../common/real-user';
 import { safeErrorText } from '../../common/prisma-log-safe';
 import { MssCartEventRecorder } from '../integrations/mss/mss-cart-event.recorder';
+import { CART_RECOVERY_SAFE_ENABLED_KEY } from './cart-recovery-window';
 
 /** Khung giờ nhắc giỏ bỏ quên — admin-config-rules so chéo hai khoá này (và mặc định) lúc ghi. */
 export const CART_ABANDON_MIN_HOURS_KEY = 'remarketing.cart_abandon_min_hours';
@@ -31,6 +32,41 @@ export const CART_ABANDON_DEFAULT_MIN_HOURS = 6;
 export const CART_ABANDON_DEFAULT_MAX_HOURS = 72;
 /** Bộ ghi sự kiện giỏ MSS treo (DB chậm, dò /health MSS) quá chừng này thì lô nhắc đi tiếp, không chờ. */
 export const MSS_CART_RECORD_TIMEOUT_MS = 10_000;
+
+/** Đọc hai khoá câu thúc giục một lần cho cả lô; trả hàm chọn biến `urgency` theo tồn các món trong giỏ. */
+export async function loadCartAbandonUrgency(config: SystemConfigService): Promise<(stocks: number[]) => string> {
+  const lowStockWording = (await config.get<unknown>(CART_ABANDON_LOW_STOCK_WORDING_ENABLED_KEY, false)) === true;
+  if (!lowStockWording) return () => CART_ABANDON_URGENCY_TEXT;
+  const raw = await config.get<unknown>(CART_ABANDON_LOW_STOCK_THRESHOLD_KEY, CART_ABANDON_DEFAULT_LOW_STOCK_THRESHOLD);
+  const threshold = typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 ? raw : CART_ABANDON_DEFAULT_LOW_STOCK_THRESHOLD;
+  return (stocks) => (stocks.some((s) => s <= threshold) ? CART_ABANDON_URGENCY_TEXT : '');
+}
+
+/**
+ * Tin trong app đã đi: ghi thêm sự kiện để MSS nhắc qua Zalo (cờ mss.cart_abandoned_zalo_enabled). Bộ ghi không ném; try/catch và hạn
+ * MSS_CART_RECORD_TIMEOUT_MS chỉ để chắc lô nhắc không dừng hay treo vì MSS.
+ */
+export async function recordCartAbandonToMss(
+  mssCart: MssCartEventRecorder | undefined,
+  logger: Logger,
+  input: Parameters<MssCartEventRecorder['onCartAbandonReminded']>[0],
+): Promise<void> {
+  if (!mssCart) return;
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    await Promise.race([
+      mssCart.onCartAbandonReminded(input),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, MSS_CART_RECORD_TIMEOUT_MS);
+        timer.unref?.();
+      }),
+    ]);
+  } catch (err) {
+    logger.warn(`Ghi sự kiện giỏ MSS lỗi (cart=${input.cartId}): ${safeErrorText(err)}`);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
  * Remarketing reminders: nhắc user quay lại app.
@@ -79,6 +115,8 @@ export class RemarketingService {
     try {
       // Chỉ boolean true mới chạy: chuỗi "false" (nhập tay) là truthy ở chỗ đọc lỏng nên không được coi là bật.
       if ((await this.config.get<unknown>(CART_ABANDON_ENABLED_KEY, true)) !== true) return;
+      // Hàng đợi an toàn (CartRecoveryService) đang giữ việc nhắc giỏ: đường này dừng để khách không nhận hai tin.
+      if ((await this.config.get<unknown>(CART_RECOVERY_SAFE_ENABLED_KEY, false)) === true) return;
       const minH = await this.config.get<number>(CART_ABANDON_MIN_HOURS_KEY, CART_ABANDON_DEFAULT_MIN_HOURS);
       const maxH = await this.config.get<number>(CART_ABANDON_MAX_HOURS_KEY, CART_ABANDON_DEFAULT_MAX_HOURS);
       if (!(maxH > minH)) {
@@ -89,9 +127,7 @@ export class RemarketingService {
         return;
       }
       const dailyCap = (await this.config.get<unknown>(CART_ABANDON_DAILY_CAP_ENABLED_KEY, false)) === true;
-      const lowStockWording = (await this.config.get<unknown>(CART_ABANDON_LOW_STOCK_WORDING_ENABLED_KEY, false)) === true;
-      const thresholdRaw = lowStockWording ? await this.config.get<unknown>(CART_ABANDON_LOW_STOCK_THRESHOLD_KEY, CART_ABANDON_DEFAULT_LOW_STOCK_THRESHOLD) : null;
-      const lowStockThreshold = typeof thresholdRaw === 'number' && Number.isInteger(thresholdRaw) && thresholdRaw >= 1 ? thresholdRaw : CART_ABANDON_DEFAULT_LOW_STOCK_THRESHOLD;
+      const urgencyFor = await loadCartAbandonUrgency(this.config);
       const now = Date.now();
       // Trần 24 giờ lọc NGAY TRONG truy vấn giỏ (không claim, giỏ vẫn đủ điều kiện ở lượt sau khi tin trước quá 24 giờ): lọc sau `take` thì
       // 200 giỏ bị trần giữ lại chiếm hết lô và giỏ mới không bao giờ được nhắc.
@@ -137,12 +173,10 @@ export class RemarketingService {
         const itemCount = cart.items.reduce((s, i) => s + i.quantity, 0);
         const product = cart.items[0]?.variation.product.name ?? '';
         try {
-          const lowStock = cart.items.some((i) => i.variation.stock <= lowStockThreshold);
-          const urgency = !lowStockWording || lowStock ? CART_ABANDON_URGENCY_TEXT : '';
           await this.notifications.notify(cart.userId, 'CART_ABANDONED', {
             item_count: String(itemCount),
             product,
-            urgency,
+            urgency: urgencyFor(cart.items.map((i) => i.variation.stock)),
           });
           sent++;
         } catch (err) {
@@ -162,29 +196,14 @@ export class RemarketingService {
             });
           continue;
         }
-        // Tin trong app đã đi: ghi thêm sự kiện để MSS nhắc qua Zalo (cờ mss.cart_abandoned_zalo_enabled). abandonedAt là updatedAt
-        // đọc trước lần nhận việc (nhận việc đã đặt updatedAt = claimedAt). Bộ ghi không ném; try/catch chỉ để chắc lô không dừng.
-        if (!this.mssCart) continue;
-        let timer: NodeJS.Timeout | undefined;
-        try {
-          await Promise.race([
-            this.mssCart.onCartAbandonReminded({
-              userId: cart.userId,
-              cartId: cart.id,
-              abandonedAt: cart.updatedAt,
-              remindedAt: claimedAt,
-              lines: cart.items.map((i) => ({ name: i.variation.product.name, quantity: i.quantity })),
-            }),
-            new Promise<void>((resolve) => {
-              timer = setTimeout(resolve, MSS_CART_RECORD_TIMEOUT_MS);
-              timer.unref?.();
-            }),
-          ]);
-        } catch (err) {
-          this.logger.warn(`Ghi sự kiện giỏ MSS lỗi (cart=${cart.id}): ${safeErrorText(err)}`);
-        } finally {
-          clearTimeout(timer);
-        }
+        // abandonedAt là updatedAt đọc trước lần nhận việc (nhận việc đã đặt updatedAt = claimedAt).
+        await recordCartAbandonToMss(this.mssCart, this.logger, {
+          userId: cart.userId,
+          cartId: cart.id,
+          abandonedAt: cart.updatedAt,
+          remindedAt: claimedAt,
+          lines: cart.items.map((i) => ({ name: i.variation.product.name, quantity: i.quantity })),
+        });
       }
       if (sent) this.logger.log(`Cart abandon reminders sent: ${sent}`);
     } catch (err) {

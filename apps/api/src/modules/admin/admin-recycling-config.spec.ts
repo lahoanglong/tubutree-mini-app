@@ -426,6 +426,22 @@ describe('AdminService.getConfig / setConfig — che bí mật khi đọc, khôn
     expect(set).toHaveBeenCalledWith('shipping.eta_max_days', 5, 'admin-1');
   });
 
+  it('PUT cart_abandon_max_hours không lớn hơn cart_recovery_min_hours đang lưu → 400 nêu khoá đó, KHÔNG ghi', async () => {
+    const set = jest.fn().mockResolvedValue(undefined);
+    const stored: Record<string, number> = { 'remarketing.cart_abandon_min_hours': 2, 'remarketing.cart_recovery_min_hours': 10 };
+    const findUnique = jest.fn(async ({ where }: { where: { key: string } }) => (where.key in stored ? { value: stored[where.key] } : null));
+    const prisma = { systemConfig: { findUnique } };
+    await expect(mkAdmin(prisma, { config: { set } }).setConfig('admin-1', 'remarketing.cart_abandon_max_hours', 8)).rejects.toThrow(
+      /remarketing\.cart_recovery_min_hours/,
+    );
+    await expect(mkAdmin(prisma, { config: { set } }).setConfig('admin-1', 'remarketing.cart_recovery_min_hours', 80)).rejects.toThrow(
+      /remarketing\.cart_abandon_max_hours/,
+    );
+    expect(set).not.toHaveBeenCalled();
+    await mkAdmin(prisma, { config: { set } }).setConfig('admin-1', 'remarketing.cart_abandon_max_hours', 11);
+    expect(set).toHaveBeenCalledWith('remarketing.cart_abandon_max_hours', 11, 'admin-1');
+  });
+
   it('ADMINOPS-3: PUT khoá chưa có trong DB và không có luật ghi (gõ sai tên) → 400, KHÔNG tạo khoá mới', async () => {
     const set = jest.fn();
     const prisma = { systemConfig: { findUnique: jest.fn().mockResolvedValue(null) } };

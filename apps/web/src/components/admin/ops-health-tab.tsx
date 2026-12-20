@@ -274,6 +274,7 @@ export const CRON_JOB_LABELS: Record<string, string> = {
   'RefillReminderService.sendDue': 'Nhắc khách đổi sang gói Refill 21 ngày sau khi nhận chai (cờ retention.refill_21d_reminder_enabled)',
   'RefillSwapRewardService.rewardDue': 'Thưởng Điểm Xanh cho khách châm lại bằng gói Refill (cờ loyalty.refill_swap_points_enabled)',
   'RemarketingService.sendCartAbandonReminders': 'Nhắc khách có giỏ hàng bỏ quên',
+  'CartRecoveryService.runCartRecovery': 'Hàng đợi nhắc giỏ bỏ quên (chế độ an toàn)',
   'RemarketingService.sendVoucherExpiryReminders': 'Nhắc khách mã giảm giá sắp hết hạn',
   'CouponClaimExpiryService.sendClaimExpiryNotices': 'Nhắc mã đã lưu sắp hết hạn (chỉ trong app)',
   'ViewedPriceNoticeService.sendNotices': 'Báo giá món khách chỉ xem, đang giảm giá (chỉ trong app)',
