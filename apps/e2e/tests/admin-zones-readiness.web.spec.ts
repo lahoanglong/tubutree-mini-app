@@ -49,7 +49,7 @@ function mockAdmin(api: MockApi, readiness: ZonesReadinessDto) {
     totalUsers: 0, totalAffiliates: 0, totalProducts: 0, plantedTreesCount: 0, recentOrders: [],
   });
   // Các khối khác của khung quản trị (Hôm nay, hoàn tiền, thưởng đại lý, chi trả) không thuộc spec này: để chúng 404 thay vì mock giả.
-  api.allowUnmocked('GET /admin/ops/inbox', 'GET /admin/customer-refunds', 'GET /admin/orders', 'GET /admin/dealer-reward-claims', 'GET /admin/payouts', 'GET /me/loyalty/member-card');
+  api.allowUnmocked('GET /admin/ops/inbox', 'GET /admin/customer-refunds', 'GET /admin/orders', 'GET /admin/dealer-reward-claims', 'GET /admin/payouts', 'GET /me/loyalty/member-card', 'GET /admin/analytics/zone-funnel');
 }
 
 for (const width of [360, 768] as const) {
