@@ -61,6 +61,7 @@ function str(v: unknown, max: number): string | null {
   return t ? t.slice(0, max).trim() : null;
 }
 
+// eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u001F\u007F-\u009F\u2028\u2029]/g;
 const BIDI_AND_INVISIBLE = /[\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
 const SEPARATOR_LOOKALIKES = /[\u00B7\u0387\u1427\u2022\u2027\u2219\u22C5\u2E31\u30FB\uA78F\uFF65]/g;
