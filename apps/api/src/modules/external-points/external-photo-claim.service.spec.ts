@@ -350,12 +350,37 @@ describe('ExternalPhotoClaimService.approve / reject', () => {
 });
 
 describe('R52 review: trùng đơn qua mã khác, gộp tài khoản, hàng chờ, quét SĐT', () => {
-  it.each(['CANCELLED', 'RETURNED', 'RETURNING', 'DELETED'])('đơn đã về hệ thống ở trạng thái %s: chặn duyệt (ORDER_CLOSED), không cộng điểm', async (status) => {
+  it.each([
+    ['CANCELLED', 'ORDER_CLOSED'],
+    ['RETURNED', 'ORDER_CLOSED'],
+    ['DELETED', 'ORDER_CLOSED'],
+    ['RETURNING', 'ORDER_RETURNING'],
+  ])('đơn đã về hệ thống ở trạng thái %s: chặn duyệt (%s), không cộng điểm', async (status, code) => {
     const t = build();
     const { id } = await t.svc.submitForUser('u1', input());
     t.prisma.externalOrder.findFirst.mockResolvedValue({ id: 'o9', trackingCodes: [CODE], marketplaceOrderSn: null, status });
-    await expect(t.svc.approve('staff1', id, { points: 1_000 })).rejects.toMatchObject({ response: { code: 'ORDER_CLOSED' } });
+    await expect(t.svc.approve('staff1', id, { points: 1_000 })).rejects.toMatchObject({ response: { code } });
     expect(t.ledger).toHaveLength(0);
+    expect(t.claims[0]!.state).toBe('REVIEW');
+  });
+
+  it('HELD rồi đơn huỷ/hoàn trước khi chủ SĐT đăng nhập: không cộng, chuyển VOIDED; đơn đang hoàn thì vẫn giữ HELD', async () => {
+    const t = build({ users: [{ id: 'staff1', phone: PHONE_STAFF, role: 'STAFF', zaloId: 'z9', isBlocked: false, mergedIntoId: null, phoneVerifiedAt: new Date(), fullName: 'NV', pointsMarketplaceBalance: 0 }] });
+    const { id } = await t.svc.submitGuest({ ...input(), phone: PHONE_A });
+    await expect(t.svc.approve('staff1', id, { points: 5_000 })).resolves.toMatchObject({ state: 'HELD' });
+    const member: UserRow = { id: 'u7', phone: PHONE_A, role: 'CUSTOMER', zaloId: 'z7', isBlocked: false, mergedIntoId: null, phoneVerifiedAt: new Date(), fullName: 'Mới', pointsMarketplaceBalance: 0 };
+    t.users.push(member);
+
+    t.prisma.externalOrder.findFirst.mockResolvedValue({ id: 'o9', trackingCodes: [CODE], marketplaceOrderSn: null, status: 'RETURNING' });
+    await expect(t.svc.linkByPhone(member)).resolves.toEqual({ credited: 0 });
+    expect(t.claims[0]).toMatchObject({ state: 'HELD', userId: null });
+
+    t.prisma.externalOrder.findFirst.mockResolvedValue({ id: 'o9', trackingCodes: [CODE], marketplaceOrderSn: null, status: 'RETURNED' });
+    await expect(t.svc.linkByPhone(member)).resolves.toEqual({ credited: 0 });
+    expect(t.claims[0]).toMatchObject({ state: 'VOIDED', voidCode: 'NOT_DELIVERED' });
+    expect(t.ledger).toHaveLength(0);
+    expect(member.pointsMarketplaceBalance).toBe(0);
+    expect(t.notifications.notify).toHaveBeenCalledWith('u7', 'EXTERNAL_POINTS_VOIDED', expect.any(Object), { dedupeKey: `ext-photo-void:${id}` });
   });
 
   it('đơn về Pancake với mã đơn sàn + mã vận đơn: ảnh theo mã đơn sàn không duyệt được khi ảnh theo mã vận đơn đã cộng', async () => {

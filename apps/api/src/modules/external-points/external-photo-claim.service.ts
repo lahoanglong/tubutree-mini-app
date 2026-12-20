@@ -332,9 +332,12 @@ export class ExternalPhotoClaimService {
         if (c.state !== 'REVIEW') throw new ConflictException('Yêu cầu đã xử lý xong.');
         await this.forbidSelf(tx, actorId, c);
         const order = await findExternalOrderByCode(tx, c.code);
-        // Ảnh claim cộng ngay, không qua hạn giữ và không bị đảo khi đơn hoàn sau đó: đơn đã về hệ thống mà đã đóng thì không cộng.
-        if (order && (['CANCELLED', 'RETURNED', 'RETURNING', 'DELETED'] as string[]).includes(order.status)) {
+        const gate = photoOrderGate(order?.status);
+        if (gate === 'CLOSED') {
           throw new ConflictException({ code: 'ORDER_CLOSED', message: 'Đơn này đã huỷ, hoàn hoặc xoá trên sàn: hãy từ chối yêu cầu, không cộng điểm.' });
+        }
+        if (gate === 'WAIT') {
+          throw new ConflictException({ code: 'ORDER_RETURNING', message: 'Đơn này đang hoàn trên sàn: để yêu cầu chờ, duyệt lại khi đơn giao xong hoặc từ chối khi đã hoàn.' });
         }
         if (await autoClaimOfOrder(tx, photoCodesOf(c.code, order), order?.id ?? null)) {
           throw new ConflictException({ code: 'AUTO_CLAIMED', message: 'Đơn này đã về Pancake và đã có yêu cầu tích tự động. Hãy từ chối với lý do “Đã tích trước đó” để không cộng hai lần.' });
@@ -412,9 +415,22 @@ export class ExternalPhotoClaimService {
           if (ownerId !== user.id) return [];
           await tx.externalPhotoClaim.updateMany({ where: { phone, userId: null, state: 'REVIEW' }, data: { userId: ownerId } });
           const held = await tx.externalPhotoClaim.findMany({ where: { phone, userId: null, state: 'HELD' }, orderBy: { createdAt: 'asc' }, take: 50 });
-          const done: { id: string; points: number; code: string }[] = [];
+          const done: { id: string; points: number; code: string; voided?: boolean }[] = [];
           for (const c of held) {
             if (!c.points) continue;
+            // Duyệt xong mới giữ (HELD) thì đơn có thể đã huỷ/hoàn trong lúc chờ chủ SĐT đăng nhập.
+            const gate = photoOrderGate((await findExternalOrderByCode(tx, c.code))?.status);
+            if (gate === 'WAIT') continue;
+            if (gate === 'CLOSED') {
+              const voided = await tx.externalPhotoClaim.updateMany({
+                where: { id: c.id, state: 'HELD', userId: null },
+                data: { state: 'VOIDED', voidCode: 'NOT_DELIVERED', voidReason: PHOTO_VOID_DETAIL.NOT_DELIVERED, userId: ownerId },
+              });
+              if (voided.count !== 1) throw new Error(`linkByPhone ảnh đơn ${c.id}: trạng thái đổi giữa chừng`);
+              await recordClaimEvent(tx, { claimId: c.id, action: 'PHOTO_VOID', fromState: 'HELD', toState: 'VOIDED', userIdBefore: null, userIdAfter: ownerId, note: 'Đơn đã huỷ, hoàn hoặc xoá trên sàn trước khi cộng' });
+              done.push({ id: c.id, points: c.points, code: c.code, voided: true });
+              continue;
+            }
             const txId = await creditPhotoPoints(tx, { id: c.id, userId: ownerId, points: c.points, now, expiryMonths });
             const moved = await tx.externalPhotoClaim.updateMany({ where: { id: c.id, state: 'HELD', userId: null }, data: { state: 'CREDITED', userId: ownerId, pointsTxId: txId, creditedAt: now } });
             if (moved.count !== 1) throw new Error(`linkByPhone ảnh đơn ${c.id}: trạng thái đổi giữa chừng`);
@@ -426,11 +442,12 @@ export class ExternalPhotoClaimService {
         { timeout: 30_000, maxWait: 10_000 },
       );
       for (const c of credited) {
-        await this.notifications
-          .notify(user.id, 'EXTERNAL_POINTS_CREDITED', { points: formatPoints(c.points), code: maskClaimCode(c.code) }, { dedupeKey: `ext-photo-credit:${c.id}` })
-          .catch((e: unknown) => this.logger.warn(`Gửi tin cộng điểm ảnh đơn lỗi id=${c.id}: ${safeErrorText(e)}`));
+        const send = c.voided
+          ? this.notifications.notify(user.id, 'EXTERNAL_POINTS_VOIDED', { code: maskClaimCode(c.code), detail: PHOTO_VOID_DETAIL.NOT_DELIVERED }, { dedupeKey: `ext-photo-void:${c.id}` })
+          : this.notifications.notify(user.id, 'EXTERNAL_POINTS_CREDITED', { points: formatPoints(c.points), code: maskClaimCode(c.code) }, { dedupeKey: `ext-photo-credit:${c.id}` });
+        await send.catch((e: unknown) => this.logger.warn(`Gửi tin ảnh đơn lỗi id=${c.id}: ${safeErrorText(e)}`));
       }
-      return { credited: credited.length };
+      return { credited: credited.filter((c) => !c.voided).length };
     } catch (err) {
       this.logger.error(`linkByPhone ảnh đơn user=${user.id} lỗi: ${safeErrorText(err)}`);
       return { credited: 0 };
@@ -465,6 +482,16 @@ export class ExternalPhotoClaimService {
 export const PHOTO_AUTO_TAKEN_NOTE = ', đơn đã được tích tự động cho số khác';
 
 /** Mã yêu cầu giả cùng dạng id thật (cuid 25 ký tự), trả khi không lưu gì: phản hồi không khác lượt có lưu. */
+/**
+ * Điểm ảnh cộng ngay, không qua hạn giữ và không bị đảo khi đơn hoàn sau đó, nên chỉ cộng khi đơn (nếu đã về hệ thống) chưa đóng.
+ * Đơn đang hoàn (Pancake 4) có thể quay lại đã giao: chờ, không từ chối.
+ */
+function photoOrderGate(status: string | null | undefined): 'OK' | 'WAIT' | 'CLOSED' {
+  if (status === 'RETURNING') return 'WAIT';
+  if (status === 'CANCELLED' || status === 'RETURNED' || status === 'DELETED') return 'CLOSED';
+  return 'OK';
+}
+
 function decoyId(): string {
   return `c${randomBytes(12).toString('hex')}`;
 }
