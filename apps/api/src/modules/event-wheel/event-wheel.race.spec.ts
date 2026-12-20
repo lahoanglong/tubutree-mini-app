@@ -423,6 +423,23 @@ describe('Kho quà lúc quay', () => {
     expect(w.lockLog.filter((k) => k.startsWith('event-wheel:gift-stock:')).length).toBeLessThan(60);
   });
 
+  it('quà thiếu kho, ô điểm vượt trần, chỉ còn "Thêm 1 lượt": hết quà, không quay mãi miễn phí', async () => {
+    const w = world({
+      prizes: [
+        { type: 'PHYSICAL_GIFT', weight: 1_000_000, totalQuota: 100 },
+        { type: 'EXTRA_SPIN', weight: 1 },
+        { type: 'POINTS', pointsAmount: 10, weight: 1 },
+      ],
+      users: { u1: '0901234567' },
+      tickets: { u1: 1 },
+      stock: 1,
+      budget: { total: 1_000_000, perUser: 5 },
+    });
+    w.claims.push({ id: 'h', userId: 'x1', variationId: 'v1', status: 'AVAILABLE', orderId: null, expiresAt: new Date(Date.now() + 60_000) });
+    await expect(w.svc.spin(slug, 'u1', 'k-loop')).rejects.toThrow(/phát hết/);
+    expect(w.tickets('u1')).toBe(1);
+  });
+
   it('quà đã giao hoặc hết hạn không chiếm kho', async () => {
     const w = gift(1);
     w.claims.push(

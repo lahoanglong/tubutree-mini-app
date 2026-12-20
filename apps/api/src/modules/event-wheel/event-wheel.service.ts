@@ -231,7 +231,6 @@ export class EventWheelService {
     );
   }
 
-  /** Đếm "Xem 3 sản phẩm" cho màn của khách: lưu 60 giây theo khách. Nhận lượt không dùng hàm này (đếm lại trong transaction). */
   /** Tổng Điểm Xanh cả sự kiện cho màn hình khách: cộng toàn bảng lượt quay nên giữ 10 giây; lượt quay tự cộng lại trong transaction. */
   private async pointsTotalCached(eventId: string): Promise<number> {
     const hit = this.pointsTotals.get(eventId);
@@ -242,6 +241,7 @@ export class EventWheelService {
     return value;
   }
 
+  /** Đếm "Xem 3 sản phẩm" cho màn của khách: lưu 60 giây theo khách. Nhận lượt không dùng hàm này (đếm lại trong transaction). */
   private async viewProgressCached(event: EventRow, mission: SeasonalEventMission, userId: string) {
     const key = `${event.id}:${userId}:${mission.targetCount}`;
     const hit = this.viewCounts.get(key);
@@ -738,6 +738,8 @@ export class EventWheelService {
     const ok = prize.variationId != null && (await this.giftInStock(tx, prize.variationId));
     if (ok) return { pool: pool.filter((p) => p.type !== 'PHYSICAL_GIFT' || p.id === prize.id), prize };
     const rest = pool.filter((p) => p.type !== 'PHYSICAL_GIFT');
+    // Chỉ còn "Thêm 1 lượt": quay mãi không tốn lượt nào, coi như hết quà (cùng luật capPointsPool và reservePrize).
+    if (rest.every((p) => p.type === 'EXTRA_SPIN')) return { pool: [], prize: null };
     return { pool: rest, prize: pickWeighted(rest, random01) };
   }
 
