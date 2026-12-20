@@ -25,6 +25,7 @@ const row = (n: number, over: Partial<ExistingItem> = {}): ExistingItem => ({
   variationActive: true,
   productUpdatedAt: '2026-12-20T01:00:00.000Z',
   productName: `Món ${n} (kg)`,
+  variationName: 'Mặc định',
   stateStamp: `state-${n}`,
   hiddenStamp: `hidden-${n}`,
   retailPrice: 50_000,
@@ -72,6 +73,9 @@ describe('planPartnerSync', () => {
     expect(p.ops).toEqual([expect.objectContaining({ unit: 'kg' })]);
     const inName = planPartnerSync(feed([item(1, { unit: 'Bó' })]), [row(1, { mark: null, productName: 'Rau muống bó' })], opts());
     expect(inName.ops).toEqual([expect.objectContaining({ unit: 'Bó' })]);
+    // Món do bộ đồng bộ thực đơn DAILY tạo: tên sản phẩm không có đơn vị, biến thể tên "1 kg".
+    const daily = planPartnerSync(feed([item(1, { price: 52_000 })]), [row(1, { mark: null, productName: 'Cải ngọt', variationName: '1 kg' })], opts());
+    expect(daily.ops).toEqual([expect.objectContaining({ unit: 'kg', price: { from: 50_000, to: 52_000 } })]);
   });
 
   it('món cũ chưa ghi đơn vị mà tên món ghi đơn vị khác nguồn: không đụng giá/tồn, báo UNIT_CHANGED', () => {
@@ -194,6 +198,11 @@ describe('planPartnerSync', () => {
     expect(p.priceBlocked).toBe(6);
     expect(p.confirmable.price).toHaveLength(6);
     expect(planPartnerSync(f, rows, opts({ source: 'lveb', confirmed: confirm({ price: p.confirmable.price }) })).counts.price).toBe(6);
+    // Món đã ẩn có giá bị dừng: giữ ẩn, không bán lại với giá cũ.
+    const withHidden = [...rows.slice(1), ownHidden(1, { mark: { source: 'lveb', key: ID(1), hold: 'MISSING', holdStamp: 'held-1' } })];
+    const ph = planPartnerSync(f, withHidden, opts({ source: 'lveb' }));
+    expect(ph.halted).toEqual(['TOO_MANY_PRICES']);
+    expect(ph.ops.find((o) => o.variationId === 'v1')?.unhide).toBeUndefined();
     // Chợ Deli: giá STANDARD đã qua rào giá DAILY phía ERP, không dừng.
     expect(planPartnerSync(feed(range(20).map((n) => item(n, { price: n <= 6 ? 60_000 : 50_000 }))), range(20).map((n) => row(n)), opts()).counts.price).toBe(6);
   });

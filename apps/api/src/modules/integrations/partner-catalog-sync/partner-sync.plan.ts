@@ -73,6 +73,8 @@ export interface ExistingItem {
   /** Khoá lạc quan khi ghi (đổi vì bất kỳ ai, kể cả việc nền): lệch thì dòng để lượt sau. */
   productUpdatedAt: string;
   productName: string;
+  /** Bộ đồng bộ thực đơn DAILY ghi đơn vị ở tên biến thể ("1 kg"), script nạp 16/12 ghi ở tên sản phẩm. */
+  variationName: string;
   /** Dấu vân tay trạng thái người sửa được (tên, mô tả, ảnh, giá, khuyến mãi, bật/tắt…), không gồm số đếm việc nền. */
   stateStamp: string;
   /** Dấu vân tay của chính món này nếu bị ẩn (sản phẩm và biến thể tắt), để ghi vào dấu ẩn. */
@@ -221,6 +223,8 @@ interface MatchedRow {
   /** Đơn vị lệch hoặc giá nhảy: không đổi giá/khuyến mãi, không nâng tồn, không hiện lại. */
   suspect: boolean;
   price?: { from: number; to: number };
+  /** Giá nguồn đã đổi nhưng phần giá bị dừng: món đang ẩn thì giữ ẩn, không bán lại với giá cũ. */
+  priceHeld?: true;
 }
 
 export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingItem[], opts: PlanOptions): PartnerPlan {
@@ -249,8 +253,8 @@ export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingIt
       reject.push({ key: it.key, sku: e.sku, reason: 'REJECTED_ON_TUBU' });
       continue;
     }
-    // Món cũ chưa có dấu đơn vị: đối chiếu với tên món, để giá của 100g không đè lên món đang bán theo kg.
-    const unitOk = it.unit === null || (e.mark?.unit !== undefined ? e.mark.unit === it.unit : unitInName(e.productName, it.unit));
+    // Món cũ chưa có dấu đơn vị: đối chiếu với tên món hoặc tên biến thể, để giá của 100g không đè lên món đang bán theo kg.
+    const unitOk = it.unit === null || (e.mark?.unit !== undefined ? e.mark.unit === it.unit : unitInName(e.productName, it.unit) || unitInName(e.variationName, it.unit));
     if (!unitOk) {
       reject.push({ key: it.key, sku: e.sku, reason: 'UNIT_CHANGED' });
       rows.push({ e, it, suspect: true });
@@ -277,12 +281,16 @@ export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingIt
     halted.push('TOO_MANY_PRICES');
     priceBlocked = priced.length;
     confirmable.price = priced;
-    for (const r of rows) delete r.price;
+    for (const r of rows) {
+      if (!r.price) continue;
+      delete r.price;
+      r.priceHeld = true;
+    }
   }
 
   const ops: RowOp[] = [];
   let keptOff = 0;
-  for (const { e, it, suspect, price } of rows) {
+  for (const { e, it, suspect, price, priceHeld } of rows) {
     const op: RowOp = { productId: e.productId, variationId: e.variationId, sku: e.sku, key: it.key, productUpdatedAt: e.productUpdatedAt };
     if (adopt.has(e.sku)) op.newSku = it.sku;
     if (!suspect) {
@@ -301,7 +309,7 @@ export function planPartnerSync(feed: PartnerFeed, existing: readonly ExistingIt
       if (!ownHold) {
         keptOff += 1;
         if (e.mark?.hold) op.clearHold = true;
-      } else if (!suspect) op.unhide = true;
+      } else if (!suspect && !priceHeld) op.unhide = true;
     } else if (e.mark?.hold) op.clearHold = true;
 
     if (op.newSku || op.price || op.clearVariationSale || op.clearProductSale || op.stock || op.unit || op.unhide || op.clearHold) ops.push(op);

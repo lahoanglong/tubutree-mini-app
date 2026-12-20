@@ -252,6 +252,7 @@ export class PartnerSyncService {
         variationActive: v.isActive,
         productUpdatedAt: p.updatedAt.toISOString(),
         productName: p.name,
+        variationName: v.name,
         stateStamp: stateStamp(p, v),
         hiddenStamp: stateStamp({ ...p, isActive: false }, { ...v, isActive: false }),
         retailPrice: v.retailPrice,
