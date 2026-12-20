@@ -13,7 +13,8 @@ interface EventRow {
 }
 export interface Overview {
   event: { id: string; title: string; isActive: boolean; freeshipThresholdVnd: number };
-  rates: { id: string; label: string; ratePct: number; inPool: boolean; spins: number }[];
+  /** `editable`: giải đang bật, không phải quà rương (máy chủ đòi % cho đủ tập này). `soldOut`: đã phát hết suất, không trúng được nữa. */
+  rates: { id: string; label: string; ratePct: number; inPool: boolean; editable: boolean; soldOut: boolean; spins: number }[];
   missions: { code: string; title: string; ticketsReward: number; isActive: boolean; kind: 'follow' | 'app'; users: number; times: number }[];
   stats: { spins: number; players: number; daily: { day: string; spins: number }[]; giftOrders: number; giftOrdersOverThreshold: number; upsellRate: number | null };
 }
@@ -39,7 +40,7 @@ export function CampaignManager() {
 
   const apply = useCallback((o: Overview) => {
     setData(o);
-    setRateDraft(Object.fromEntries(o.rates.filter((r) => r.inPool || r.ratePct > 0).map((r) => [r.id, String(r.ratePct)])));
+    setRateDraft(Object.fromEntries(o.rates.filter((r) => r.editable).map((r) => [r.id, String(r.ratePct)])));
     setActiveDraft(Object.fromEntries(o.missions.map((m) => [m.code, m.isActive])));
   }, []);
 
@@ -79,7 +80,7 @@ export function CampaignManager() {
     }
   };
 
-  const editable = useMemo(() => (data ? data.rates.filter((r) => r.inPool || rateDraft[r.id] !== undefined) : []), [data, rateDraft]);
+  const editable = useMemo(() => (data ? data.rates.filter((r) => r.editable) : []), [data]);
   const total = sumBasis(rateDraft);
   const totalOk = total === 10_000;
   const changed = data ? data.missions.filter((m) => activeDraft[m.code] !== m.isActive) : [];
@@ -137,7 +138,9 @@ export function CampaignManager() {
                 <li key={r.id} className="flex items-center gap-2">
                   <label htmlFor={`rate-${r.id}`} className="min-w-0 flex-1 break-words text-sm">
                     {r.label}
-                    <span className="block text-xs text-stone-600">{r.spins} lượt trúng</span>
+                    <span className="block text-xs text-stone-600">
+                      {r.spins} lượt trúng{r.soldOut ? ' · Hết suất' : ''}
+                    </span>
                   </label>
                   <input
                     id={`rate-${r.id}`}
