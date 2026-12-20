@@ -93,6 +93,15 @@ suite('RedisEmailOtpStore (Redis thật)', () => {
     expect(got).toEqual([1, 2, 3, 4, 5, 6].map(recipientCooldownMs));
   });
 
+  it('cancelCodeOnly: xoá mã nhưng giữ giãn cách gửi lại và mọi bộ đếm trần', async () => {
+    const s = slot();
+    await store.start({ ...s, codeHash: 'h1' });
+    await store.cancelCodeOnly(s);
+    expect(await store.verify(s.id, 'h1', s.binding)).toEqual({ kind: 'missing' });
+    expect(await store.start({ ...s, codeHash: 'h2' })).toMatchObject({ ok: false, reason: 'cooldown' });
+    expect(await queue.client.then((c) => c.get(`tubu:auth:eotp:he:${s.id}`))).toBe('1');
+  });
+
   it('gửi thư hỏng (cancel) không tính vào bậc chờ: lần sau vẫn chờ 60 giây', async () => {
     const s = slot();
     await store.start({ ...s, codeHash: 'h1' });

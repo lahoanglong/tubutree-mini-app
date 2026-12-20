@@ -305,6 +305,7 @@ describe('EmailOtpService.request', () => {
     const broken: EmailOtpStore = {
       start: jest.fn().mockRejectedValue(new Error('Redis không phản hồi')),
       cancel: jest.fn(),
+      cancelCodeOnly: jest.fn(),
       verify: jest.fn().mockRejectedValue(new Error('Redis không phản hồi')),
     };
     const { svc, mailer } = makeService({ store: broken });
@@ -459,7 +460,7 @@ describe('EmailOtpService.verify', () => {
   });
 
   it('kho lưu đúng định danh băm của hộp thư, không lưu email thô; ngày theo giờ Việt Nam', async () => {
-    const store: EmailOtpStore = { start: jest.fn().mockResolvedValue({ ok: true, cooldownMs: 60_000 }), cancel: jest.fn(), verify: jest.fn().mockResolvedValue({ kind: 'ok' }) };
+    const store: EmailOtpStore = { start: jest.fn().mockResolvedValue({ ok: true, cooldownMs: 60_000 }), cancel: jest.fn(), cancelCodeOnly: jest.fn(), verify: jest.fn().mockResolvedValue({ kind: 'ok' }) };
     const { svc } = makeService({ store });
     await svc.request('a@x.com', 'ip1', new Date('2026-11-28T18:30:00Z'));
     const arg = (store.start as jest.Mock).mock.calls[0][0];

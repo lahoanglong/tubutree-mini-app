@@ -114,6 +114,7 @@ describe('chữ đăng nhập SĐT (chờ chủ duyệt): chốt nguyên văn', 
         "ttlHint": "Mã có hạn 10 phút. Chưa thấy mã? Đồng ý lời mời kết bạn của Tubu Tree trên Zalo rồi bấm "Gửi lại mã".",
         "ttlShort": [Function],
         "useEmail": "Chưa gửi được mã qua Zalo tới số này. Bạn đăng nhập bằng Email nhé.",
+        "useOther": "Chưa gửi được mã qua Zalo tới số này. Bạn chọn cách đăng nhập khác nhé.",
         "verifyButton": "Đăng nhập",
         "verifying": "Đang đăng nhập…",
       }
@@ -389,6 +390,17 @@ describe('/dang-nhap — form SĐT sau cờ (TB-29)', () => {
     expect(email).not.toBeNull();
     expect(document.activeElement).toBe(email);
     expect(byText(container, 'button', 'Dùng email')).toBeNull();
+  });
+
+  it('PHONE_OTP_USE_EMAIL khi Email đang tắt: không hứa Email, chỉ bảo chọn cách khác, không có form Email', async () => {
+    mocks.config.mockResolvedValue({ ...ON, emailLoginConfigured: false });
+    mocks.apiFetch.mockRejectedValue(new ApiError('x', 503, 'PHONE_OTP_USE_EMAIL'));
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await openCodeStep(container);
+    expect(alertText(container)).toBe('Chưa gửi được mã qua Zalo tới số này. Bạn chọn cách đăng nhập khác nhé.');
+    expect(container.querySelector('[data-testid="email-login"]')).toBeNull();
+    expect(codeInput(container)).toBeNull();
   });
 
   it('PHONE_OTP_USE_EMAIL khi form Email đã mở sẵn: con trỏ vẫn về ô email', async () => {

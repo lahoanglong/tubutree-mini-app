@@ -61,7 +61,7 @@ interface MssAnswer {
 
 /**
  * Gửi mã qua route `POST /api/ext/tubu/v1/login-otp/send` của MSS (hợp đồng TB-04, nhánh MSS feat/mss-w176-otp-mask), bằng MssClient (ký HMAC, cầu dao, hạn chờ 5 giây,
- * không tự thử lại). MSS luôn trả cùng một dạng `processed` cho bạn, người lạ, số không có Zalo hay chặn riêng tư nên `processed` = coi như đã gửi; MSS không cho biết gì hơn.
+ * không tự thử lại). MSS trả `processed` kèm `delivery` (tin thường, lời mời, cả hai, hoặc `failed` khi không tới được số); MSS cũ chỉ trả `processed` trơn thì coi như đã gửi.
  */
 export class MssBridgeSender implements PhoneOtpSender {
   readonly name = 'mss-bridge';

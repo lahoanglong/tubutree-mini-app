@@ -98,7 +98,7 @@ export function PhoneLoginForm({
         // Mã không tới được số này: máy chủ đã huỷ mã, nên chỉ khách sang Email, không cho nhập mã.
         if (e instanceof ApiError && e.code === 'PHONE_OTP_USE_EMAIL') {
           setStep('phone');
-          setError(T.useEmail);
+          setError(onUseEmail ? T.useEmail : T.useOther);
           onUseEmail?.();
           return false;
         }

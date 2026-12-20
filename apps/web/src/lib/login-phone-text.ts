@@ -30,6 +30,7 @@ export const loginPhoneText = {
   inviteOnly: 'Mở Zalo, đồng ý lời mời kết bạn của Tubu Tree để nhận mã.',
   inviteAlso: 'Chưa thấy tin? Mở Zalo, đồng ý lời mời kết bạn của Tubu Tree để nhận mã.',
   useEmail: 'Chưa gửi được mã qua Zalo tới số này. Bạn đăng nhập bằng Email nhé.',
+  useOther: 'Chưa gửi được mã qua Zalo tới số này. Bạn chọn cách đăng nhập khác nhé.',
   ttlShort: (min: number) => `Mã có hạn ${min} phút.`,
   ttlHint: (min: number) => `Mã có hạn ${min} phút. Chưa thấy mã? Đồng ý lời mời kết bạn của Tubu Tree trên Zalo rồi bấm "Gửi lại mã".`,
   /** Chữ phía máy chủ/MSS (không hiện trên web): ghi để chủ duyệt cùng bộ. */
