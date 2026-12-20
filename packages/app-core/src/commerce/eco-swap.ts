@@ -88,6 +88,8 @@ export function ecoKindsShownBySwap(swap: EcoSwapView | null): 'PLASTIC_AVOIDED'
  * thà không có số chai còn hơn ghi sai một con số lên thẻ.
  */
 const BOTTLES = /(?:^|[^\d.,\-–])(\d{1,3}(?:\.\d{3})+|\d{1,5})\s*chai(?![\p{L}])/iu;
+/** Mốc ghi khoảng số có dấu cách ("20 – 30 chai", "20 đến 30 chai") thì cũng không có số chai: BOTTLES chỉ thấy số sau. */
+const RANGE = /\d\s*(?:[-–—]|đến|tới)\s*\d/iu;
 /** Ghi chú nói tới da, tay hay trẻ nhỏ đứng trước: đó là điều khách của nhóm hàng này hỏi nhiều nhất. Biên từ theo chữ cái Unicode. */
 const SKIN_KID = /(?:^|[^\p{L}])(?:da|tay|bé|trẻ|dịu)(?![\p{L}])/iu;
 
@@ -124,7 +126,7 @@ export function ecoSwapView(input: EcoSwapInput): EcoSwapView | null {
   const sourceHost = fact && typeof fact.sourceUrl === 'string' ? hostOf(fact.sourceUrl) : null;
   if (!fact || !g || !sourceHost) return null;
   const base = text(fact.baselineText);
-  const n = Number((BOTTLES.exec(base)?.[1] ?? '0').replace(/\./g, ''));
+  const n = RANGE.test(base) ? 0 : Number((BOTTLES.exec(base)?.[1] ?? '0').replace(/\./g, ''));
   return {
     saved: ecoSwapCopy('saved', { g }),
     bottles: n > 0 ? ecoSwapCopy('bottles', { n: n.toLocaleString('vi-VN') }) : null,

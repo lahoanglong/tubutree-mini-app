@@ -34,11 +34,15 @@ type Prisma = {
     create: (a: unknown) => Promise<{ id: string }>;
     delete: (a: unknown) => Promise<unknown>;
   };
+  $transaction: <T>(fn: (tx: Omit<Prisma, '$transaction' | '$disconnect'>) => Promise<T>) => Promise<T>;
   $disconnect: () => Promise<void>;
 };
 
 const prismaModule = () =>
-  require(path.resolve(__dirname, '../../../api/node_modules/@prisma/client')) as { PrismaClient: new (o: unknown) => any; Prisma: { DbNull: unknown } };
+  require(path.resolve(__dirname, '../../../api/node_modules/@prisma/client')) as {
+    PrismaClient: new (o: unknown) => any;
+    Prisma: { DbNull: unknown; JsonNull: unknown };
+  };
 
 function client(url: string): Prisma {
   return new (prismaModule().PrismaClient)({ datasources: { db: { url } } }) as Prisma;
@@ -75,24 +79,26 @@ export async function seedEcoSwapPdp(request: APIRequestContext): Promise<EcoSwa
     const row = await prisma.product.findUnique({ where: { id: pick.id }, select: { ingredients: true } });
     if (!row) return null;
     const fact = await prisma.productEcoFact.findFirst({ where: { productId: pick.id, variationId: null, kind: 'PLASTIC_AVOIDED' } });
-    if (fact) await prisma.productEcoFact.delete({ where: { id: fact.id } });
-
-    for (const key of FLAG_KEYS) {
-      await prisma.systemConfig.upsert({ where: { key }, update: { value: true }, create: { key, value: true, category: key.split('.')[0] } });
-    }
-    await prisma.product.update({ where: { id: pick.id }, data: { ingredients: ECO_SWAP_INGREDIENTS } });
-    const created = await prisma.productEcoFact.create({
-      data: {
-        productId: pick.id,
-        variationId: null,
-        kind: 'PLASTIC_AVOIDED',
-        valueGrams: 1180,
-        baselineText: 'so với 20 chai 500ml cùng loại',
-        sourceUrl: ECO_SWAP_SRC,
-        sourceNote: 'e2e eco-swap-pdp-db',
-        status: 'APPROVED',
-        approvedAt: new Date(),
-      },
+    // Một giao dịch: lỗi giữa chừng thì DB tạm giữ nguyên, không mất sự thật cũ hay kẹt cờ bật mà afterAll không biết để trả lại.
+    const created = await prisma.$transaction(async (tx) => {
+      if (fact) await tx.productEcoFact.delete({ where: { id: fact.id } });
+      for (const key of FLAG_KEYS) {
+        await tx.systemConfig.upsert({ where: { key }, update: { value: true }, create: { key, value: true, category: key.split('.')[0] } });
+      }
+      await tx.product.update({ where: { id: pick.id }, data: { ingredients: ECO_SWAP_INGREDIENTS } });
+      return tx.productEcoFact.create({
+        data: {
+          productId: pick.id,
+          variationId: null,
+          kind: 'PLASTIC_AVOIDED',
+          valueGrams: 1180,
+          baselineText: 'so với 20 chai 500ml cùng loại',
+          sourceUrl: ECO_SWAP_SRC,
+          sourceNote: 'e2e eco-swap-pdp-db',
+          status: 'APPROVED',
+          approvedAt: new Date(),
+        },
+      });
     });
     return { slug: pick.slug, name: pick.name, productId: pick.id, factId: created.id, prior: { flags, ingredients: row.ingredients, fact } };
   } finally {
@@ -113,7 +119,7 @@ export async function restoreEcoSwapPdp(seed: EcoSwapPdp): Promise<void> {
     for (const key of FLAG_KEYS) {
       const value = seed.prior.flags[key];
       if (value === undefined) await prisma.systemConfig.delete({ where: { key } }).catch(() => undefined);
-      else await prisma.systemConfig.update({ where: { key }, data: { value } });
+      else await prisma.systemConfig.update({ where: { key }, data: { value: value === null ? prismaModule().Prisma.JsonNull : value } });
     }
   } finally {
     await prisma.$disconnect();
