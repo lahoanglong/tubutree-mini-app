@@ -332,6 +332,10 @@ export class ExternalPhotoClaimService {
         if (c.state !== 'REVIEW') throw new ConflictException('Yêu cầu đã xử lý xong.');
         await this.forbidSelf(tx, actorId, c);
         const order = await findExternalOrderByCode(tx, c.code);
+        // Ảnh claim cộng ngay, không qua hạn giữ và không bị đảo khi đơn hoàn sau đó: đơn đã về hệ thống mà đã đóng thì không cộng.
+        if (order && (['CANCELLED', 'RETURNED', 'RETURNING', 'DELETED'] as string[]).includes(order.status)) {
+          throw new ConflictException({ code: 'ORDER_CLOSED', message: 'Đơn này đã huỷ, hoàn hoặc xoá trên sàn: hãy từ chối yêu cầu, không cộng điểm.' });
+        }
         if (await autoClaimOfOrder(tx, photoCodesOf(c.code, order), order?.id ?? null)) {
           throw new ConflictException({ code: 'AUTO_CLAIMED', message: 'Đơn này đã về Pancake và đã có yêu cầu tích tự động. Hãy từ chối với lý do “Đã tích trước đó” để không cộng hai lần.' });
         }

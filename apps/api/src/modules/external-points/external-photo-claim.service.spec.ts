@@ -350,6 +350,14 @@ describe('ExternalPhotoClaimService.approve / reject', () => {
 });
 
 describe('R52 review: trùng đơn qua mã khác, gộp tài khoản, hàng chờ, quét SĐT', () => {
+  it.each(['CANCELLED', 'RETURNED', 'RETURNING', 'DELETED'])('đơn đã về hệ thống ở trạng thái %s: chặn duyệt (ORDER_CLOSED), không cộng điểm', async (status) => {
+    const t = build();
+    const { id } = await t.svc.submitForUser('u1', input());
+    t.prisma.externalOrder.findFirst.mockResolvedValue({ id: 'o9', trackingCodes: [CODE], marketplaceOrderSn: null, status });
+    await expect(t.svc.approve('staff1', id, { points: 1_000 })).rejects.toMatchObject({ response: { code: 'ORDER_CLOSED' } });
+    expect(t.ledger).toHaveLength(0);
+  });
+
   it('đơn về Pancake với mã đơn sàn + mã vận đơn: ảnh theo mã đơn sàn không duyệt được khi ảnh theo mã vận đơn đã cộng', async () => {
     const t = build();
     const a = await t.svc.submitForUser('u1', input());
