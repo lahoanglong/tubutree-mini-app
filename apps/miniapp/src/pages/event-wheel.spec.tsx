@@ -319,6 +319,37 @@ describe('Trang quay quà (Mini App): hiệu ứng, mở quà, chia sẻ Zalo', 
     expect(JSON.stringify(m.share.mock.calls)).not.toMatch(/0901234567|Nguyễn Văn An/);
   });
 
+  it('chạm đúp nút quay: chỉ một lệnh quay, một lần báo trúng', async () => {
+    m.post.mockResolvedValue({ ...state(), welcome: 0 });
+    render(<EventWheelPage path="/quay-qua" />);
+    const btn = await screen.findByRole('button', { name: 'Quay (còn 3 lượt)' });
+    vi.useFakeTimers();
+    m.post.mockClear();
+    m.post.mockResolvedValue(winGift());
+    await act(async () => {
+      fireEvent.click(btn);
+      fireEvent.click(btn);
+    });
+    await act(async () => vi.advanceTimersByTime(4300));
+    vi.useRealTimers();
+    expect(m.post.mock.calls.filter(([url]) => String(url).endsWith('/spin'))).toHaveLength(1);
+    expect(m.haptic.mock.calls.filter(([level]) => level === 'success')).toHaveLength(1);
+  });
+
+  it('rời trang giữa lúc quay: không rung báo trúng ở trang khác', async () => {
+    m.post.mockResolvedValue({ ...state(), welcome: 0 });
+    const view = render(<EventWheelPage path="/quay-qua" />);
+    const btn = await screen.findByRole('button', { name: 'Quay (còn 3 lượt)' });
+    vi.useFakeTimers();
+    m.post.mockResolvedValue(winGift());
+    await act(async () => fireEvent.click(btn));
+    await act(async () => vi.advanceTimersByTime(1000));
+    view.unmount();
+    await act(async () => vi.advanceTimersByTime(4000));
+    vi.useRealTimers();
+    expect(m.haptic).not.toHaveBeenCalledWith('success');
+  });
+
   it('chưa có ảnh sản phẩm thì vẽ hộp quà; trúng lượt quay thêm thì không mời chia sẻ', async () => {
     await spinTo(winGift({ prizeId: 'p1', label: 'Thêm 1 lượt', type: 'EXTRA_SPIN', imageUrl: null }));
     const dialog = screen.getByRole('dialog', { name: 'Thêm 1 lượt' });

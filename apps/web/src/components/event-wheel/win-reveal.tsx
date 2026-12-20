@@ -147,7 +147,7 @@ export function WinArt({ win, theme }: { win: WheelResult; theme: WheelTheme }) 
 
 /**
  * Chia sẻ thẻ trúng: máy chia sẻ được tệp ảnh thì mở hộp chia sẻ của máy (ảnh + lời mời + link có mã giới thiệu); không được thì hiện
- * "Tải ảnh" và "Sao chép link". Ảnh vẽ tại máy lúc bấm (bộ vẽ nạp lười).
+ * "Tải ảnh" và "Sao chép link". Ảnh vẽ tại máy ngay khi hộp trúng mở (bộ vẽ nạp lười).
  */
 export function WinShare({
   win,
@@ -163,7 +163,18 @@ export function WinShare({
   const [busy, setBusy] = useState(false);
   const [card, setCard] = useState<RenderedWheelCard | null | undefined>(undefined);
   const [note, setNote] = useState('');
-  if (!wheelShareable(win.type)) return null;
+  const ready = useRef<Promise<RenderedWheelCard | null> | null>(null);
+  const shareable = wheelShareable(win.type);
+  // Vẽ sẵn ảnh ngay khi hộp trúng mở: trình duyệt (nhất là Safari iOS) chỉ cho mở hộp chia sẻ sát ngay cú chạm, không kịp chờ tải ảnh và vẽ.
+  useEffect(() => {
+    if (!shareable) return;
+    ready.current = import('@/lib/wheel-card-png')
+      .then((m) =>
+        m.renderWheelCard({ theme, eventTitle, prize: win.label, link, imageUrl: win.imageUrl }),
+      )
+      .catch(() => null);
+  }, [shareable, theme, eventTitle, win.label, link, win.imageUrl]);
+  if (!shareable) return null;
   const title = C.shareTitle(win.label, eventTitle);
 
   const share = async () => {
@@ -171,11 +182,7 @@ export function WinShare({
     setBusy(true);
     setNote('');
     try {
-      const r = await import('@/lib/wheel-card-png')
-        .then((m) =>
-          m.renderWheelCard({ theme, eventTitle, prize: win.label, link, imageUrl: win.imageUrl }),
-        )
-        .catch(() => null);
+      const r = await (ready.current ?? Promise.resolve(null));
       if (
         r &&
         typeof navigator.canShare === 'function' &&
@@ -189,8 +196,12 @@ export function WinShare({
           });
           return;
         } catch (e) {
-          // Khách đóng hộp chia sẻ: không phải lỗi, không đổi sang nút tải.
-          if (e instanceof DOMException && e.name === 'AbortError') return;
+          // Khách đóng hộp chia sẻ: không phải lỗi, không đổi sang nút tải. Hết quyền cú chạm (ảnh chưa vẽ xong lúc bấm): giữ nút, bấm lại là mở được.
+          if (
+            e instanceof DOMException &&
+            (e.name === 'AbortError' || e.name === 'NotAllowedError')
+          )
+            return;
         }
       }
       setCard(r);

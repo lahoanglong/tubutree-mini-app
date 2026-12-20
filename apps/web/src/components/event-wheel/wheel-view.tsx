@@ -83,7 +83,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
       );
     }, 45),
   );
-  const buzz = useRef(FX.throttle(() => navigator.vibrate?.(6), 90));
+  const buzz = useRef(FX.throttle(() => navigator.vibrate?.(12), 90));
   onTick.current = (t) => {
     tickFx.current();
     if (t > 0.55) buzz.current();
@@ -176,22 +176,33 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
       const i = prizes.findIndex((p) => p.id === out.result.prizeId);
       const to = i >= 0 ? W.wheelStopAngle(angle, i, prizes.length) : angle;
       // Vòng quay vẽ thẳng lên phần tử từng khung hình; state góc chỉ cập nhật lúc dừng để React không ghi đè giữa chừng.
-      if (FX.prefersReducedMotion()) setAngle(to);
-      else
-        stopSpin.current = FX.animateSpin({
-          from: angle,
-          to,
-          n: prizes.length,
-          ms: W.WHEEL_SPIN_MS,
-          frame: (d) => {
-            if (wheelEl.current) wheelEl.current.style.transform = `rotate(${d}deg)`;
-          },
-          tick: (t) => onTick.current(t),
-        });
-      setTimeout(() => {
-        setAngle(to);
-        done(out);
-      }, W.WHEEL_SPIN_MS);
+      stopSpin.current();
+      const still = FX.prefersReducedMotion();
+      const stopAnim = still
+        ? (setAngle(to), () => undefined)
+        : FX.animateSpin({
+            from: angle,
+            to,
+            n: prizes.length,
+            ms: W.WHEEL_SPIN_MS,
+            start: performance.now(),
+            frame: (d) => {
+              if (wheelEl.current) wheelEl.current.style.transform = `rotate(${d}deg)`;
+            },
+            tick: (t) => onTick.current(t),
+          });
+      const timer = setTimeout(
+        () => {
+          setAngle(to);
+          done(out);
+        },
+        still ? FX.WHEEL_STILL_MS : W.WHEEL_SPIN_MS,
+      );
+      // Rời trang giữa lúc quay: dừng cả hoạt ảnh lẫn hẹn giờ, để trang khác không kêu tiếng trúng hay rung.
+      stopSpin.current = () => {
+        stopAnim();
+        clearTimeout(timer);
+      };
     } catch (e) {
       // Mất mạng giữ nguyên khoá: bấm lại trả đúng kết quả lần trước thay vì trừ thêm lượt.
       if ((e as { status?: number }).status) key.current = null;

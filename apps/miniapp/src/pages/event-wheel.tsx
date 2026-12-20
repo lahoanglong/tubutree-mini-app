@@ -70,6 +70,7 @@ export default function EventWheelPage({ path }: { path: string }) {
   const wheelEl = useRef<SVGSVGElement>(null);
   const pointer = useRef<SVGSVGElement>(null);
   const stopSpin = useRef<() => void>(() => undefined);
+  const spinning = useRef(false);
   // Kim gõ: tiếng tách và kim bật nhẹ; nửa sau (vòng đã chậm) rung nhẹ qua zmp. Lúc quay nhanh đi qua vài múi mỗi khung hình nên chặn dày.
   const tickFx = useRef(
     FX.throttle(() => {
@@ -130,6 +131,9 @@ export default function EventWheelPage({ path }: { path: string }) {
     haptic('success');
   };
   const spin = async () => {
+    // Hai lần chạm trong cùng một khung hình đều thấy `busy` cũ: chặn bằng ref, không thì hai hoạt ảnh và hai tiếng trúng.
+    if (spinning.current) return;
+    spinning.current = true;
     setBusy(true);
     key.current ??= W.newSpinKey();
     try {
@@ -138,26 +142,39 @@ export default function EventWheelPage({ path }: { path: string }) {
       const i = prizes.findIndex((p) => p.id === out.result.prizeId);
       const to = i >= 0 ? W.wheelStopAngle(angle, i, prizes.length) : angle;
       // Vẽ thẳng lên phần tử từng khung hình; state góc chỉ cập nhật lúc dừng để React không ghi đè giữa chừng.
-      if (FX.prefersReducedMotion()) setAngle(to);
-      else
-        stopSpin.current = FX.animateSpin({
-          from: angle,
-          to,
-          n: prizes.length,
-          ms: W.WHEEL_SPIN_MS,
-          frame: (d) => {
-            if (wheelEl.current) wheelEl.current.style.transform = `rotate(${d}deg)`;
-          },
-          tick: (t) => {
-            tickFx.current();
-            if (t > 0.55) buzz.current();
-          },
-        });
-      setTimeout(() => {
-        setAngle(to);
-        done(out);
-      }, W.WHEEL_SPIN_MS);
+      stopSpin.current();
+      const still = FX.prefersReducedMotion();
+      const stopAnim = still
+        ? (setAngle(to), () => undefined)
+        : FX.animateSpin({
+            from: angle,
+            to,
+            n: prizes.length,
+            ms: W.WHEEL_SPIN_MS,
+            start: performance.now(),
+            frame: (d) => {
+              if (wheelEl.current) wheelEl.current.style.transform = `rotate(${d}deg)`;
+            },
+            tick: (t) => {
+              tickFx.current();
+              if (t > 0.55) buzz.current();
+            },
+          });
+      const timer = setTimeout(
+        () => {
+          spinning.current = false;
+          setAngle(to);
+          done(out);
+        },
+        still ? FX.WHEEL_STILL_MS : W.WHEEL_SPIN_MS,
+      );
+      // Rời trang giữa lúc quay: dừng cả hoạt ảnh lẫn hẹn giờ, để trang khác không kêu tiếng trúng hay rung.
+      stopSpin.current = () => {
+        stopAnim();
+        clearTimeout(timer);
+      };
     } catch (e) {
+      spinning.current = false;
       // Mất mạng giữ nguyên khoá: bấm lại trả đúng kết quả lần trước thay vì trừ thêm lượt.
       if ((e as { response?: unknown }).response) key.current = null;
       fail(e);

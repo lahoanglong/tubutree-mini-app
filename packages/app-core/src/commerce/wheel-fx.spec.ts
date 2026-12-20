@@ -78,6 +78,25 @@ describe('animateSpin', () => {
     expect(tick).toHaveBeenCalledTimes(wheelSlot(to, 8) - wheelSlot(10, 8));
   });
 
+  it('có mốc bắt đầu: khung hình đầu tới muộn (tab bị ẩn) thì vẽ thẳng góc cuối, không quay lại từ đầu', () => {
+    const queue: ((t: number) => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: (t: number) => void) => queue.push(cb));
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+    const frames: number[] = [];
+    animateSpin({
+      from: 0,
+      to: 1890,
+      n: 8,
+      ms: 4200,
+      start: 1000,
+      frame: (d) => frames.push(d),
+      tick: () => undefined,
+    });
+    queue.shift()!(9000);
+    expect(frames).toEqual([1890]);
+    expect(queue).toHaveLength(0);
+  });
+
   it('hàm dừng chặn khung hình sau đó', () => {
     const queue: ((t: number) => void)[] = [];
     vi.stubGlobal('requestAnimationFrame', (cb: (t: number) => void) => queue.push(cb));

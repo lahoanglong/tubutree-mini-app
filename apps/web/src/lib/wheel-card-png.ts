@@ -43,27 +43,36 @@ function pngFile(dataUrl: string, name: string): File {
 }
 
 /**
- * Vẽ ảnh thẻ trúng thưởng (`commerce/wheel-card.ts`) tại máy, nạp lười khi khách bấm Chia sẻ. Canvas bị khoá vì ảnh khác gốc (máy chủ ảnh không
+ * Vẽ ảnh thẻ trúng thưởng (`commerce/wheel-card.ts`) tại máy, nạp lười khi hộp trúng có nút Chia sẻ mở ra. Canvas bị khoá vì ảnh khác gốc (máy chủ ảnh không
  * trả CORS) thì vẽ lại không ảnh sản phẩm. Trình duyệt không có canvas 2D thì trả null (chỉ còn Sao chép link).
  */
 export async function renderWheelCard(
   c: Omit<WheelCardContent, 'photo'> & { imageUrl?: string | null },
 ): Promise<RenderedWheelCard | null> {
-  await document.fonts?.load('800 56px Inter').catch(() => undefined);
+  const fonts = document.fonts;
+  await Promise.all(
+    ['500 30px Inter', '600 36px Inter', '700 56px Inter'].map((f) =>
+      fonts?.load(f).catch(() => undefined),
+    ),
+  );
+  const photo = await loadPhoto(c.imageUrl);
+  // Canvas đã khoá thì khoá luôn: vẽ lại không ảnh phải trên canvas mới.
+  const png = draw(c, photo) ?? (photo ? draw(c, null) : null);
+  if (!png?.startsWith('data:image/png')) return null;
+  const fileName = 'tubu-tree-trung-thuong.png';
+  return { png, file: pngFile(png, fileName), fileName };
+}
+
+function draw(c: Omit<WheelCardContent, 'photo'>, photo: WheelCardContent['photo']): string | null {
   const canvas = document.createElement('canvas');
   canvas.width = WHEEL_CARD_W;
   canvas.height = WHEEL_CARD_H;
   const ctx = canvas.getContext('2d') as unknown as WheelCardCtx | null;
   if (!ctx) return null;
-  const fileName = 'tubu-tree-trung-thuong.png';
-  drawWheelCard(ctx, { ...c, photo: await loadPhoto(c.imageUrl) });
-  let png: string;
+  drawWheelCard(ctx, { ...c, photo });
   try {
-    png = canvas.toDataURL('image/png');
+    return canvas.toDataURL('image/png');
   } catch {
-    drawWheelCard(ctx, { ...c, photo: null });
-    png = canvas.toDataURL('image/png');
+    return null;
   }
-  if (!png.startsWith('data:image/png')) return null;
-  return { png, file: pngFile(png, fileName), fileName };
 }

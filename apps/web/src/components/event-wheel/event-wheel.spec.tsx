@@ -370,6 +370,47 @@ describe('Trang quay quà (web): hiệu ứng, mở quà, chia sẻ', () => {
     expect(dialog.textContent).toContain('Đã sao chép link');
   });
 
+  it('rời trang giữa lúc quay: trang khác không kêu tiếng trúng, không rung, không hiện hộp trúng', async () => {
+    const vibrate = vi.fn();
+    Object.assign(navigator, { vibrate });
+    try {
+      const root = await openWheel();
+      vi.useFakeTimers();
+      m.post.mockResolvedValue(winGift());
+      await act(async () => click(button(root, 'Quay (còn 3 lượt)')));
+      await act(async () => void vi.advanceTimersByTime(1000));
+      mounted.forEach((r) => r.unmount());
+      mounted = [];
+      await act(async () => void vi.advanceTimersByTime(4000));
+      expect(vibrate).not.toHaveBeenCalledWith([20, 60, 30]);
+      expect(document.querySelector('[role=dialog]')).toBeNull();
+    } finally {
+      Object.assign(navigator, { vibrate: undefined });
+    }
+  });
+
+  it('hộp chia sẻ bị trình duyệt chặn (hết quyền cú chạm): giữ nút Chia sẻ để bấm lại, không đổi sang Tải ảnh; ảnh vẽ sẵn lúc hộp trúng mở', async () => {
+    fx.card = { png: 'data:image/png;base64,AA', file: new File(['x'], 'a.png'), fileName: 'tubu-tree-trung-thuong.png' };
+    const share = vi.fn().mockRejectedValueOnce(new DOMException('no gesture', 'NotAllowedError')).mockResolvedValueOnce(undefined);
+    Object.assign(navigator, { canShare: () => true, share });
+    try {
+      const root = await openWheel();
+      const dialog = await spinTo(root, winGift());
+      await flush();
+      expect(fx.render).toHaveBeenCalledTimes(1);
+      await act(async () => click(button(dialog, 'Chia sẻ')));
+      await flush();
+      expect(button(dialog, 'Chia sẻ')).toBeDefined();
+      expect([...dialog.querySelectorAll('a')].some((a) => a.textContent?.includes('Tải ảnh'))).toBe(false);
+      await act(async () => click(button(dialog, 'Chia sẻ')));
+      await flush();
+      expect(share).toHaveBeenCalledTimes(2);
+      expect(fx.render).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.assign(navigator, { canShare: undefined, share: undefined });
+    }
+  });
+
   it('trình duyệt không vẽ được ảnh: chỉ còn Sao chép link', async () => {
     const root = await openWheel();
     const dialog = await spinTo(root, winGift());

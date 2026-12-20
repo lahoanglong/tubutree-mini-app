@@ -60,6 +60,9 @@ export function spinEase(t: number): number {
   return ACCEL_SHARE + (1 - ACCEL_SHARE) * (1 - (1 - u) ** DECEL_POW);
 }
 
+/** Máy bật giảm chuyển động: vòng nhảy thẳng tới múi trúng, chỉ chờ chừng này rồi hiện quà. */
+export const WHEEL_STILL_MS = 600;
+
 /** Số múi đã đi qua kim tại góc `deg`; đổi giá trị là kim gõ một cái. */
 export const wheelSlot = (deg: number, n: number) => Math.floor(deg / (360 / n));
 
@@ -80,20 +83,25 @@ export function animateSpin(o: {
   ms: number;
   frame: (deg: number) => void;
   tick: (t: number) => void;
+  /**
+   * Mốc bắt đầu theo đồng hồ của requestAnimationFrame (`performance.now()` lúc bấm). Truyền vào để tab bị ẩn trước khung đầu (rAF dừng) thì
+   * lúc quay lại vòng đã ở đúng góc cuối, không quay lại từ đầu sau lưng hộp trúng. Bỏ trống thì tính từ khung đầu.
+   */
+  start?: number;
 }): () => void {
   const { requestAnimationFrame: rq, cancelAnimationFrame: cancel } = raf();
   if (!rq) {
     o.frame(o.to);
     return () => undefined;
   }
-  let start = -1;
+  let start = o.start ?? -1;
   let slot = wheelSlot(o.from, o.n);
   let id = 0;
   let live = true;
   const step = (now: number) => {
     if (!live) return;
     if (start < 0) start = now;
-    const t = Math.min(1, (now - start) / o.ms);
+    const t = Math.min(1, Math.max(0, (now - start) / o.ms));
     const deg = o.from + (o.to - o.from) * spinEase(t);
     o.frame(deg);
     const s = wheelSlot(deg, o.n);
