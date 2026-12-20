@@ -161,7 +161,7 @@ export function OrderInviteNudge() {
               </Text>
             </p>
           )}
-          <Text variant="caption" tone="muted" as="p" style={{ margin: 0 }}>
+          <Text variant="caption" tone="tertiary" as="p" style={{ margin: 0 }}>
             {view.rule}
           </Text>
           {msg && (

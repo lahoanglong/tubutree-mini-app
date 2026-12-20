@@ -97,7 +97,7 @@ describe('reconcileFriendFirstOrderTickets', () => {
   const M = (delta: number) => ({ reason: 'M:FRIEND_FIRST_ORDER', delta });
   const REV = (delta: number) => ({ reason: 'REV:FRIEND_FIRST_ORDER', delta });
   const firstRow = (tx: ReturnType<typeof makeTx>) =>
-    (tx.seasonalEventTicketLedger.createMany.mock.calls[0] as unknown as [{ data: Record<string, unknown>[] }])[0].data[0];
+    (tx.seasonalEventTicketLedger.createMany.mock.calls[0] as unknown as [{ data: Record<string, unknown>[] }])[0].data[0]!;
 
   it('chưa từng nhận: một truy vấn, không đếm bạn, không ghi', async () => {
     const tx = makeTx({});
