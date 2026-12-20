@@ -43,7 +43,7 @@ export class EventQuestsController {
   @HttpCode(200)
   @Post(':slug/quiz')
   submitQuiz(@Param('slug') slug: string, @CurrentUser('sub') userId: string, @Body() dto: QuizSubmitDto) {
-    return this.quests.submitQuiz(slug, userId, dto.answers);
+    return this.quests.submitQuiz(slug, userId, dto.answers, dto.questionIds);
   }
 
   @Throttle({ default: { ttl: 60_000, limit: 10 } })

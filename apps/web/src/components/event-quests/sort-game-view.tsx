@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { finishSortGame, startSortGame, type GameResult, type GameRun, type SortBin } from '@tubutree/app-core/api/event-quests';
-import { SORT_BIN_LABELS, SORT_BIN_ORDER, gameSecondsLeft, questsCopy } from '@tubutree/app-core/commerce/event-quests';
+import { SORT_BIN_LABELS, SORT_BIN_ORDER, canTapSort, gameSecondsLeft, questsCopy } from '@tubutree/app-core/commerce/event-quests';
 import { coreHttp } from '@/lib/core-http';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { actionErrorText } from '@/lib/error-text';
@@ -88,7 +88,7 @@ export function SortGameView({ slug }: { slug: string }) {
   const item = run && phase === 'playing' ? run.items[answers.length] : undefined;
   const score = run ? answers.reduce((s, a, i) => s + (a === run.items[i]!.bin ? 1 : -1), 0) : 0;
   const pick = (bin: SortBin) => {
-    if (!item || left <= 0) return;
+    if (!item || left <= 0 || !canTapSort(answers.length, startedAt.current, Date.now())) return;
     setFlash(bin === item.bin ? 'right' : 'wrong');
     setAnswers((a) => [...a, bin]);
   };

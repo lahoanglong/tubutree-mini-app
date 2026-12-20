@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma, SeasonalEvent, SeasonalEventQuest } from '@prisma/client';
 import { isRealUser, isZaloAccountId } from '../../common/real-user';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -42,6 +42,7 @@ export const QM = {
   needSpin: 'Quay ít nhất một lần rồi chia sẻ thẻ trúng thưởng để nhận lượt.',
   noFriend: 'Chưa có bạn nào được tính: bạn mới cần đăng ký và quay ít nhất một lần.',
   quizOff: 'Đố vui chưa mở.',
+  quizStale: 'Bộ câu hỏi hôm nay đã đổi. Bạn tải lại trang để làm bộ mới.',
   gameOff: 'Trò chơi chưa mở.',
   tooManyRuns: 'Hôm nay bạn đã chơi đủ số ván. Mai chơi tiếp nhé.',
   runDone: 'Ván này đã nộp rồi.',
@@ -290,7 +291,10 @@ export class EventQuestsService {
         if (now.getTime() - opened.createdAt.getTime() < OPEN_MIN_WAIT_MS) throw new BadRequestException(QM.tooFast);
       }
       const prefix = `xq:${event.id}:${userId}:${questId}:${pk}:`;
-      const done = await tx.seasonalEventTicketLedger.count({ where: { idempotencyKey: { startsWith: prefix } } });
+      // eventId + userId đi index (eventId, userId); LIKE tiền tố trên idempotencyKey một mình không dùng được index unique.
+      const done = await tx.seasonalEventTicketLedger.count({
+        where: { eventId: event.id, userId, idempotencyKey: { startsWith: prefix } },
+      });
       if (done >= allowed) throw new BadRequestException(QM.done);
       const reason = questReason(questId, verified);
       let granted = 0;
@@ -366,13 +370,15 @@ export class EventQuestsService {
     };
   }
 
-  async submitQuiz(slug: string, userId: string, answers: (number | null)[]) {
+  async submitQuiz(slug: string, userId: string, answers: (number | null)[], questionIds?: string[]) {
     const event = await this.openEvent(slug);
     const cfg = await this.settings(event.id);
     if (!cfg.quizEnabled) throw new BadRequestException(QM.quizOff);
     await this.participant(userId);
     const day = vnDayKey(this.now());
     const ids = await this.quizQuestionIds(event, userId, day, cfg.quizPerDay);
+    // Bộ câu đổi giữa lúc tải và lúc nộp (qua nửa đêm, admin đổi số câu): không chấm theo câu khách chưa thấy.
+    if (questionIds && questionIds.join('|') !== ids.join('|')) throw new ConflictException(QM.quizStale);
     const { score } = scoreQuiz(ids, answers);
     const passed = score >= cfg.quizPassScore;
     const saved = await this.prisma.$transaction(async (tx) => {
@@ -436,6 +442,8 @@ export class EventQuestsService {
   async finishGame(slug: string, userId: string, runId: string, answers: string[]) {
     const event = await this.openEvent(slug);
     const cfg = await this.settings(event.id);
+    if (!cfg.gameEnabled) throw new BadRequestException(QM.gameOff);
+    await this.participant(userId);
     const run = await this.prisma.seasonalEventGameRun.findFirst({ where: { id: runId, eventId: event.id, userId } });
     if (!run) throw new NotFoundException(QM.notFound);
     if (run.finishedAt) throw new BadRequestException(QM.runDone);

@@ -57,7 +57,7 @@ export function EcoQuizView({ slug }: { slug: string }) {
     setBusy(true);
     setError('');
     try {
-      setSt(await submitEcoQuiz(coreHttp, slug, picked));
+      setSt(await submitEcoQuiz(coreHttp, slug, picked, st.questions.map((q) => q.id)));
     } catch (e) {
       setError(actionErrorText(e));
     } finally {

@@ -45,9 +45,9 @@ export class EventQuestsAdminService {
       this.prisma.seasonalEventQuizAttempt.count({ where: { eventId, passed: true } }),
       this.prisma.seasonalEventGameRun.count({ where: { eventId, finishedAt: { not: null } } }),
       this.prisma.seasonalEventGameRun.count({ where: { eventId, passed: true } }),
-      // Nhiệm vụ kênh cũ của vòng quay (FOLLOW_*) còn bật thì khách nhận hai lần cho cùng một kênh.
+      // Nhiệm vụ cũ của vòng quay (FOLLOW_*, REFER_FRIEND) còn bật thì khách nhận hai lần cho cùng một kênh, cùng một bạn.
       this.prisma.seasonalEventMission.findMany({
-        where: { eventId, isActive: true, code: { startsWith: 'FOLLOW_' } },
+        where: { eventId, isActive: true, OR: [{ code: { startsWith: 'FOLLOW_' } }, { code: 'REFER_FRIEND' }] },
         select: { code: true, title: true },
       }),
     ]);

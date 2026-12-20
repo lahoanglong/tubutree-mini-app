@@ -17,12 +17,21 @@ import { QUEST_KINDS, QUEST_PERIODS, QUEST_PLATFORMS } from './event-quests.rule
 import { RUN_ITEMS, SORT_BINS } from './sort-game';
 
 export class QuizSubmitDto {
-  /** Chỉ số đáp án theo thứ tự câu hỏi đã phát; null = bỏ trống. */
+  /** Chỉ số đáp án theo thứ tự câu hỏi đã phát; -1 = bỏ trống (tính sai). */
   @IsArray()
   @ArrayMaxSize(20)
-  @ValidateIf((_o, v) => v !== null, { each: true })
   @IsInt({ each: true })
-  answers!: (number | null)[];
+  @Min(-1, { each: true })
+  @Max(9, { each: true })
+  answers!: number[];
+
+  /** Id câu khách đã thấy; khác bộ câu máy chủ tính lúc nộp thì trả 409, không chấm. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @MaxLength(16, { each: true })
+  questionIds?: string[];
 }
 
 export class GameFinishDto {

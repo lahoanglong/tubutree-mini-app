@@ -26,6 +26,8 @@ export function EventQuestsPanel({ slug, sharePath, onTickets }: { slug: string;
   const { notify } = useNotify();
   const [st, setSt] = useState<EventQuestsState | null>(null);
   const [, tick] = useState(0);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const busy = useRef(false);
   const loadedAt = useRef(0);
   const apply = useCallback((next: EventQuestsState) => {
     loadedAt.current = Date.now();
@@ -61,6 +63,10 @@ export function EventQuestsPanel({ slug, sharePath, onTickets }: { slug: string;
 
   const act = async (q: EventQuest) => {
     const a = questAction(q, Date.now() - loadedAt.current);
+    // Khoá theo ref: hai cú chạm trong cùng một khung hình đều thấy state cũ, ref thì không.
+    if (busy.current) return;
+    busy.current = true;
+    setBusyId(q.id);
     try {
       if (a.kind === 'claim') return await claim(q);
       if (a.kind === 'share') {
@@ -84,6 +90,9 @@ export function EventQuestsPanel({ slug, sharePath, onTickets }: { slug: string;
       );
     } catch (e) {
       notify({ text: getErrorMessage(e), type: 'error' });
+    } finally {
+      busy.current = false;
+      setBusyId(null);
     }
   };
 
@@ -101,7 +110,7 @@ export function EventQuestsPanel({ slug, sharePath, onTickets }: { slug: string;
             </span>
             <Button
               variant={a.kind === 'claim' ? 'primary' : 'secondary'}
-              disabled={a.kind === 'done' || a.kind === 'wait' || !live.open}
+              disabled={a.kind === 'done' || a.kind === 'wait' || !live.open || busyId !== null}
               onPress={() => act(q)}
             >
               {a.kind === 'open' && q.url && q.kind !== 'ZALO_OA' && !isAllowedExternalUrl(q.url) ? 'Chép link & Follow' : a.label}

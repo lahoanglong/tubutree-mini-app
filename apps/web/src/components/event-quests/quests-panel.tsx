@@ -26,6 +26,8 @@ const h3 = 'font-semibold text-[color:var(--color-text-primary)]';
 export function EventQuestsPanel({ slug, onTickets }: { slug: string; onTickets?: () => void }) {
   const [st, setSt] = useState<EventQuestsState | null>(null);
   const [notice, setNotice] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const busy = useRef(false);
   const [, tick] = useState(0);
   const loadedAt = useRef(0);
   const apply = useCallback((next: EventQuestsState) => {
@@ -56,6 +58,10 @@ export function EventQuestsPanel({ slug, onTickets }: { slug: string; onTickets?
 
   const act = async (q: EventQuest) => {
     const a = questAction(q, Date.now() - loadedAt.current);
+    // Khoá theo ref: hai cú bấm trong cùng một khung hình đều thấy state cũ, ref thì không.
+    if (busy.current) return;
+    busy.current = true;
+    setBusyId(q.id);
     setNotice('');
     try {
       if (a.kind === 'open') {
@@ -78,6 +84,9 @@ export function EventQuestsPanel({ slug, onTickets }: { slug: string; onTickets?
       // Khách đóng bảng chia sẻ: không báo lỗi.
       if (e instanceof DOMException && e.name === 'AbortError') return;
       setNotice(actionErrorText(e));
+    } finally {
+      busy.current = false;
+      setBusyId(null);
     }
   };
 
@@ -131,7 +140,7 @@ export function EventQuestsPanel({ slug, onTickets }: { slug: string; onTickets?
             <button
               type="button"
               className={a.kind === 'claim' ? ui.btnPrimary : ui.btnSecondary}
-              disabled={a.kind === 'done' || a.kind === 'wait' || !live.open}
+              disabled={a.kind === 'done' || a.kind === 'wait' || !live.open || busyId !== null}
               onClick={() => void act(q)}
             >
               {a.label}

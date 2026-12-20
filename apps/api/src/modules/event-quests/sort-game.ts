@@ -20,7 +20,7 @@ export const SORT_ITEMS: readonly SortItem[] = [
   { id: 'rice', name: 'Cơm thừa', emoji: '🍚', bin: 'food' },
   { id: 'veg', name: 'Lá rau héo', emoji: '🥬', bin: 'food' },
   { id: 'orange', name: 'Vỏ cam', emoji: '🍊', bin: 'food' },
-  { id: 'flower', name: 'Hoa héo', emoji: '🥀', bin: 'food' },
+  { id: 'tea', name: 'Bã trà', emoji: '🍵', bin: 'food' },
   { id: 'pet', name: 'Chai nhựa đã tráng', emoji: '🧴', bin: 'recycle' },
   { id: 'can', name: 'Lon nhôm', emoji: '🥫', bin: 'recycle' },
   { id: 'carton', name: 'Thùng carton', emoji: '📦', bin: 'recycle' },

@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { ECO_QUIZ_BANK } from './eco-quiz-bank';
 import { EventQuestsService } from './event-quests.service';
 import { runItems } from './sort-game';
@@ -298,6 +298,26 @@ describe('EventQuestsService', () => {
       const r = await w.svc.submitQuiz('noel-2026', 'u1', answers);
       expect(r).toMatchObject({ score: 3, passed: false, ticketsGranted: 0 });
       expect(w.tickets()).toBe(0);
+    });
+
+    it('tải câu 23:59, nộp sau nửa đêm: báo tải lại, không chấm theo bộ câu ngày mới, không ghi bài', async () => {
+      const w = world();
+      w.advance(13 * 3_600_000 + 59 * 60_000); // 23:59 giờ VN
+      const ids = (await w.svc.quiz('noel-2026', 'u1')).questions!.map((q) => q.id);
+      w.advance(2 * 60_000);
+      await expect(w.svc.submitQuiz('noel-2026', 'u1', rightAnswers(ids), ids)).rejects.toBeInstanceOf(ConflictException);
+      expect(w.db.seasonalEventQuizAttempt.rows).toHaveLength(0);
+      const fresh = (await w.svc.quiz('noel-2026', 'u1')).questions!.map((q) => q.id);
+      const r = await w.svc.submitQuiz('noel-2026', 'u1', rightAnswers(fresh), fresh);
+      expect(r).toMatchObject({ passed: true, ticketsGranted: 1 });
+    });
+
+    it('câu bỏ trống gửi -1, tính là sai', async () => {
+      const w = world();
+      const ids = (await w.svc.quiz('noel-2026', 'u1')).questions!.map((q) => q.id);
+      const answers = rightAnswers(ids);
+      answers[4] = -1;
+      await expect(w.svc.submitQuiz('noel-2026', 'u1', answers, ids)).resolves.toMatchObject({ score: 4 });
     });
 
     it('ngày sau ra câu khác câu hôm trước', async () => {

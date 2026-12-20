@@ -67,6 +67,14 @@ export function todayLine(me: { usedToday: number; roomToday: number }, cap: num
   return me.roomToday > 0 ? `Hôm nay còn nhận thêm được ${me.roomToday}/${cap} lượt.` : questsCopy.capReached;
 }
 
+/** Khớp MIN_MS_PER_ITEM ở apps/api sort-game.ts: máy chủ huỷ ván có quá 1 món mỗi 400 ms tính từ lúc bắt đầu. */
+export const SORT_MIN_MS_PER_ITEM = 400;
+
+/** Chạm thứ `done + 1` có lọt nhịp máy chủ chấp nhận không; chạm quá nhanh thì bỏ qua thay vì làm hỏng cả ván. */
+export function canTapSort(done: number, startedAtMs: number, nowMs: number): boolean {
+  return (done + 1) * SORT_MIN_MS_PER_ITEM <= nowMs - startedAtMs;
+}
+
 export function gameSecondsLeft(seconds: number, startedAtMs: number, nowMs: number): number {
   return Math.max(0, Math.ceil(seconds - (nowMs - startedAtMs) / 1000));
 }

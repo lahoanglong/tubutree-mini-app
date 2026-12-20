@@ -90,8 +90,9 @@ export const openEventQuest = (http: HttpClient, slug: string, id: string) =>
 export const claimEventQuest = (http: HttpClient, slug: string, id: string) =>
   http.post<EventQuestsState>(`${at(slug)}/quests/${encodeURIComponent(id)}/claim`);
 export const fetchEcoQuiz = (http: HttpClient, slug: string) => http.get<QuizState>(`${at(slug)}/quiz`);
-export const submitEcoQuiz = (http: HttpClient, slug: string, answers: (number | null)[]) =>
-  http.post<QuizState>(`${at(slug)}/quiz`, { answers });
+/** Câu bỏ trống gửi -1; `questionIds` để máy chủ từ chối khi bộ câu đã đổi (qua nửa đêm). */
+export const submitEcoQuiz = (http: HttpClient, slug: string, answers: (number | null)[], questionIds: string[]) =>
+  http.post<QuizState>(`${at(slug)}/quiz`, { answers: answers.map((a) => a ?? -1), questionIds });
 export const startSortGame = (http: HttpClient, slug: string) => http.post<GameRun>(`${at(slug)}/game`);
 export const finishSortGame = (http: HttpClient, slug: string, runId: string, answers: SortBin[]) =>
   http.post<GameResult>(`${at(slug)}/game/${encodeURIComponent(runId)}`, { answers });

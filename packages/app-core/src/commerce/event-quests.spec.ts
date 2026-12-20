@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EventQuest } from '../api/event-quests';
-import { SORT_BIN_LABELS, gameSecondsLeft, questAction, questSub, questsCopy, todayLine } from './event-quests';
+import { SORT_BIN_LABELS, canTapSort, gameSecondsLeft, questAction, questSub, questsCopy, todayLine } from './event-quests';
 
 const quest = (over: Partial<EventQuest>): EventQuest => ({
   id: 'q1',
@@ -61,5 +61,12 @@ describe('Phân loại rác', () => {
   it('đếm giờ không âm', () => {
     expect(gameSecondsLeft(40, 0, 12_400)).toBe(28);
     expect(gameSecondsLeft(40, 0, 99_000)).toBe(0);
+  });
+
+  it('nhịp chạm không nhanh hơn máy chủ chấp nhận (400 ms/món tính từ lúc bắt đầu)', () => {
+    expect(canTapSort(0, 0, 399)).toBe(false);
+    expect(canTapSort(0, 0, 400)).toBe(true);
+    expect(canTapSort(74, 0, 30_000)).toBe(true);
+    expect(canTapSort(75, 0, 30_399)).toBe(false);
   });
 });

@@ -364,6 +364,7 @@ export const FIELD_LABELS: Record<string, string> = {
   roundId: 'Mã ván chơi',
   token: 'Mã ván chơi',
   answers: 'Bài làm',
+  questionIds: 'Bộ câu hỏi',
   maxPerPeriod: 'Số lần nhận mỗi kỳ',
   dailyBonusCap: 'Trần lượt thêm mỗi ngày',
   unverifiedDailyCap: 'Trần lượt chưa xác minh mỗi ngày',
