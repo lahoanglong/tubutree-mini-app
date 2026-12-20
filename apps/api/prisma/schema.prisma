@@ -1167,6 +1167,28 @@ model CartRecoveryReminder {
   @@map("cart_recovery_reminders")
 }
 
+/// Một lượt đồng bộ danh mục đối tác (xem thử hoặc ghi). Chỉ mục một phần "partner_catalog_sync_runs_one_running" (migration) giữ tối đa
+/// một lượt RUNNING mỗi nguồn. report chỉ có số đếm, mã SKU và lý do, không có dữ liệu khách.
+model PartnerCatalogSyncRun {
+  id         String    @id @default(cuid())
+  /// chodeli | lveb
+  source     String
+  /// dry-run | apply
+  mode       String
+  /// cron | admin
+  trigger    String
+  actorId    String?
+  /// RUNNING | DONE | FAILED
+  status     String    @default("RUNNING")
+  report     Json?
+  error      String?
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+
+  @@index([source, startedAt])
+  @@map("partner_catalog_sync_runs")
+}
+
 model CartItem {
   id          String    @id @default(cuid())
   cartId      String

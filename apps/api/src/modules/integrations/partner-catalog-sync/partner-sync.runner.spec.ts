@@ -1,0 +1,95 @@
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import type { JwtPayload } from '@tubutree/shared-types';
+import type { PrismaService } from '../../../prisma/prisma.service';
+import type { SystemConfigService } from '../../system-config/system-config.service';
+import { PartnerSyncAdminController } from './partner-sync.admin.controller';
+import { PartnerSyncRunner } from './partner-sync.runner';
+import { PartnerSyncError, type PartnerSyncReport } from './partner-sync.service';
+
+const report = (over: Partial<PartnerSyncReport> = {}): PartnerSyncReport => ({
+  source: 'chodeli',
+  mode: 'apply',
+  feed: { items: 10, complete: true },
+  planned: { create: 0, price: 0, stockUp: 0, stockOut: 0, hide: 0, unhide: 0, adopt: 0, reject: 0, keptOff: 0, newOutOfStock: 0, hideBlocked: 0, createBlocked: 0 },
+  written: { create: 0, price: 0, stock: 0, hide: 0, unhide: 0, adopt: 0, conflict: 0 },
+  halted: [],
+  samples: { create: [], price: [], hide: [], reject: [] },
+  ...over,
+});
+
+function runnerWith(flag: unknown, run: jest.Mock) {
+  const config = { get: jest.fn(async (k: string, fb: unknown) => (k === 'catalog.partner_sync.enabled' ? flag : fb)) } as unknown as SystemConfigService;
+  const runner = new PartnerSyncRunner({} as PrismaService, config);
+  jest.spyOn(runner, 'service').mockReturnValue({ run } as never);
+  const alert = jest.spyOn(runner as unknown as { alert: (s: string, d: string) => Promise<void> }, 'alert').mockResolvedValue(undefined);
+  return { runner, alert };
+}
+
+describe('PartnerSyncRunner.daily (lượt tự chạy)', () => {
+  it('cờ tắt hoặc không phải đúng true: không chạy', async () => {
+    for (const flag of [false, 'true', 1, null]) {
+      const run = jest.fn();
+      const { runner } = runnerWith(flag, run);
+      await runner.daily('chodeli');
+      expect(run).not.toHaveBeenCalled();
+    }
+  });
+
+  it('lượt khác đang chạy / lịch DAILY bật: bỏ lượt, không báo lỗi', async () => {
+    for (const code of ['already_running', 'other_sync_on'] as const) {
+      const run = jest.fn().mockRejectedValue(new PartnerSyncError(code, code));
+      const { runner, alert } = runnerWith(true, run);
+      await expect(runner.daily('chodeli')).resolves.toBeUndefined();
+      expect(alert).not.toHaveBeenCalled();
+    }
+  });
+
+  it('nguồn lỗi: báo admin rồi ném để bảng cron ghi lỗi', async () => {
+    const run = jest.fn().mockRejectedValue(new Error('ERP 503'));
+    const { runner, alert } = runnerWith(true, run);
+    await expect(runner.daily('lveb')).rejects.toThrow('ERP 503');
+    expect(alert).toHaveBeenCalledWith('lveb', expect.stringContaining('ERP 503'));
+  });
+
+  it('dừng vì quá ngưỡng ẩn hoặc nguồn chưa trọn: báo admin số món và lý do', async () => {
+    const run = jest.fn().mockResolvedValue(report({ halted: ['TOO_MANY_HIDES', 'FEED_INCOMPLETE'], planned: { ...report().planned, hideBlocked: 412 } }));
+    const { runner, alert } = runnerWith(true, run);
+    await runner.daily('chodeli');
+    expect(run).toHaveBeenCalledWith('chodeli', { apply: true }, 'cron');
+    expect(alert).toHaveBeenCalledWith('chodeli', expect.stringContaining('412 món vắng ở nguồn'));
+    expect(alert).toHaveBeenCalledWith('chodeli', expect.stringContaining('đọc chưa trọn'));
+  });
+
+  it('lượt êm: không báo', async () => {
+    const { runner, alert } = runnerWith(true, jest.fn().mockResolvedValue(report()));
+    await runner.daily('chodeli');
+    expect(alert).not.toHaveBeenCalled();
+  });
+});
+
+describe('PartnerSyncAdminController', () => {
+  const user = { sub: 'admin-1' } as JwtPayload;
+  const make = (start: jest.Mock) => new PartnerSyncAdminController({ start } as unknown as PartnerSyncRunner);
+
+  it('nguồn lạ: 400, không mở lượt', async () => {
+    const start = jest.fn();
+    await expect(make(start).run('shopee', {}, user)).rejects.toBeInstanceOf(BadRequestException);
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it('mặc định xem thử; số xác nhận chỉ đi kèm khi ghi', async () => {
+    const start = jest.fn().mockResolvedValue({ runId: 'r1' });
+    const c = make(start);
+    await c.run('lveb', { confirmHide: 9 }, user);
+    expect(start).toHaveBeenLastCalledWith('lveb', { apply: false, confirmed: undefined }, 'admin-1');
+    await c.run('chodeli', { apply: true, confirmHide: 412 }, user);
+    expect(start).toHaveBeenLastCalledWith('chodeli', { apply: true, confirmed: { hide: 412, create: 0 } }, 'admin-1');
+    await expect(c.run('chodeli', { apply: true }, user)).resolves.toEqual({ runId: 'r1' });
+    expect(start).toHaveBeenLastCalledWith('chodeli', { apply: true, confirmed: undefined }, 'admin-1');
+  });
+
+  it('đang có lượt: 409; cờ tắt: 400', async () => {
+    await expect(make(jest.fn().mockRejectedValue(new PartnerSyncError('already_running', 'x'))).run('chodeli', {}, user)).rejects.toBeInstanceOf(ConflictException);
+    await expect(make(jest.fn().mockRejectedValue(new PartnerSyncError('sync_disabled', 'x'))).run('chodeli', { apply: true }, user)).rejects.toBeInstanceOf(BadRequestException);
+  });
+});

@@ -1,0 +1,188 @@
+'use client';
+
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { getPartnerSync, runPartnerSync, type PartnerSyncReport, type PartnerSyncRun, type PartnerSyncSource } from '@/lib/admin-client';
+import { actionErrorText } from '@/lib/admin-error-text';
+import { formatDateTime } from '@/lib/format-date';
+import { useConfirm } from './confirm-dialog';
+import { BTN_XS_PRIMARY, Notice } from './ui';
+
+export const PARTNER_SYNC_QUERY_KEY = ['admin', 'partner-sync'] as const;
+const POLL_MS = 2000;
+const SOURCES: readonly PartnerSyncSource[] = ['chodeli', 'lveb'];
+const LABEL: Record<PartnerSyncSource, string> = { chodeli: 'Chợ Deli', lveb: 'Hoa La Vie Est Belle' };
+
+/** "đổi giá 3 · tồn 5 · thêm 1 · ẩn 2"; bỏ mục bằng 0. */
+export function partnerSyncChanges(r: PartnerSyncReport, which: 'planned' | 'written'): string {
+  const n =
+    which === 'planned'
+      ? { price: r.planned.price, stock: r.planned.stockUp + r.planned.stockOut, create: r.planned.create, hide: r.planned.hide, unhide: r.planned.unhide }
+      : { price: r.written.price, stock: r.written.stock, create: r.written.create, hide: r.written.hide, unhide: r.written.unhide };
+  const parts = [
+    n.price ? `đổi giá ${n.price}` : '',
+    n.stock ? `tồn ${n.stock}` : '',
+    n.create ? `thêm ${n.create}` : '',
+    n.hide ? `ẩn ${n.hide}` : '',
+    n.unhide ? `hiện lại ${n.unhide}` : '',
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(' · ') : 'không đổi gì';
+}
+
+/** Chữ trong hộp xác nhận: số sẽ ghi, phần vượt mức an toàn cần đồng ý, dòng bị bỏ qua. */
+export function partnerSyncConfirmText(r: PartnerSyncReport): string {
+  const lines = [`Sẽ ${partnerSyncChanges(r, 'planned')}.`];
+  if (r.planned.create > 0) lines.push('Món mới vào danh sách chờ duyệt, khách chưa thấy.');
+  if (r.halted.includes('TOO_MANY_HIDES')) lines.push(`Ẩn ${r.planned.hideBlocked} món ngừng bán: nhiều hơn mức an toàn. Bấm Ghi là đồng ý ẩn đúng số này.`);
+  if (r.halted.includes('TOO_MANY_CREATES')) lines.push(`Thêm ${r.planned.createBlocked} món mới: nhiều hơn mức an toàn. Bấm Ghi là đồng ý thêm đúng số này.`);
+  if (r.halted.includes('EMPTY_FEED') || r.halted.includes('FEED_INCOMPLETE')) lines.push('Nguồn đọc chưa trọn nên lượt này không ẩn món nào.');
+  if (r.planned.reject > 0) lines.push(`${r.planned.reject} dòng bị bỏ qua (giá lệch quá 5 lần, đổi đơn vị, mã trùng…).`);
+  return lines.join('\n');
+}
+
+const plannedTotal = (r: PartnerSyncReport) =>
+  r.planned.price + r.planned.stockUp + r.planned.stockOut + r.planned.create + r.planned.hide + r.planned.unhide + r.planned.adopt + r.planned.hideBlocked + r.planned.createBlocked;
+
+type Pending = { source: PartnerSyncSource; runId: string; apply: boolean };
+type Note = { tone: 'info' | 'warning' | 'danger' | 'success'; text: string };
+
+/**
+ * Giá, tồn, món mới, món ngừng bán từ Chợ Deli (danh mục B2C của ERP) và Hoa La Vie Est Belle. "Đồng bộ ngay" luôn xem thử trước,
+ * hiện số thay đổi trong hộp xác nhận rồi mới ghi; số món ẩn/thêm vượt mức an toàn được gửi kèm để máy chủ chỉ ghi đúng số đã xem.
+ * Lượt chạy ở nền nên thẻ hỏi lại mỗi 2 giây tới khi lượt xong.
+ */
+export function PartnerSyncCard() {
+  const { confirm, dialog } = useConfirm();
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [note, setNote] = useState<Note | null>(null);
+  const q = useQuery({
+    queryKey: PARTNER_SYNC_QUERY_KEY,
+    queryFn: getPartnerSync,
+    refetchInterval: (query) => (pending || query.state.data?.sources.some((s) => s.latest?.status === 'RUNNING') ? POLL_MS : false),
+  });
+  const start = useMutation({
+    mutationFn: (p: { source: PartnerSyncSource; apply: boolean; confirmHide?: number; confirmCreate?: number }) => {
+      const { source, ...body } = p;
+      return runPartnerSync(source, body);
+    },
+    onSuccess: (res, p) => {
+      setPending({ source: p.source, runId: res.runId, apply: p.apply });
+      void q.refetch();
+    },
+    onError: (err) => setNote({ tone: 'danger', text: actionErrorText(err) }),
+  });
+
+  const enabled = q.data?.enabled === true;
+  const run = pending ? (q.data?.sources.find((x) => x.source === pending.source)?.latest ?? null) : null;
+
+  useEffect(() => {
+    if (!pending || !run || run.id !== pending.runId || run.status === 'RUNNING') return;
+    const { source, apply } = pending;
+    setPending(null);
+    const name = LABEL[source];
+    const r = run.report;
+    if (run.status === 'FAILED' || !r) {
+      setNote({ tone: 'danger', text: `${name}: lượt đồng bộ lỗi${run.error ? ` (${run.error})` : ''}.` });
+      return;
+    }
+    if (apply) {
+      const conflict = r.written.conflict > 0 ? ` ${r.written.conflict} món đang được sửa nên để lượt sau.` : '';
+      setNote({ tone: 'success', text: `${name}: đã ${partnerSyncChanges(r, 'written')}.${conflict}` });
+      return;
+    }
+    if (plannedTotal(r) === 0) {
+      setNote({ tone: 'info', text: `${name}: đã khớp với nguồn, không có gì để đổi.` });
+      return;
+    }
+    if (!enabled) {
+      setNote({ tone: 'warning', text: `${name}: sẽ ${partnerSyncChanges(r, 'planned')}. Cờ "Đồng bộ đối tác" đang tắt nên chỉ xem thử.` });
+      return;
+    }
+    void (async () => {
+      if (!(await confirm({ title: `Đồng bộ ${name}?`, message: partnerSyncConfirmText(r), confirmLabel: 'Ghi' }))) return;
+      start.mutate({
+        source,
+        apply: true,
+        ...(r.halted.includes('TOO_MANY_HIDES') ? { confirmHide: r.planned.hideBlocked } : {}),
+        ...(r.halted.includes('TOO_MANY_CREATES') ? { confirmCreate: r.planned.createBlocked } : {}),
+      });
+    })();
+  }, [pending, run, enabled, confirm, start]);
+
+  const busy = pending !== null || start.isPending;
+  return (
+    <section aria-labelledby="partner-sync-title" data-partner-sync className="rounded-card border border-stone-200 bg-stone-0 p-4">
+      <h2 id="partner-sync-title" className="font-display text-sm font-semibold text-stone-900">
+        Đồng bộ đối tác
+      </h2>
+      <p className="mt-0.5 text-xs text-stone-600">Giá, tồn, món mới và món ngừng bán. Tự chạy mỗi ngày khi bật cờ &quot;Đồng bộ đối tác&quot;.</p>
+      <ul className="mt-3 divide-y divide-stone-100">
+        {SOURCES.map((s) => (
+          <SourceRow
+            key={s}
+            source={s}
+            entry={q.data?.sources.find((x) => x.source === s)}
+            busy={busy}
+            running={pending?.source === s}
+            onRun={() => {
+              setNote(null);
+              start.mutate({ source: s, apply: false });
+            }}
+          />
+        ))}
+      </ul>
+      {q.isError && (
+        <div className="mt-3">
+          <Notice tone="danger" role="alert">
+            {actionErrorText(q.error)}
+          </Notice>
+        </div>
+      )}
+      {note && (
+        <div className="mt-3" data-partner-sync-note>
+          <Notice tone={note.tone} role={note.tone === 'danger' ? 'alert' : 'status'}>
+            {note.text}
+          </Notice>
+        </div>
+      )}
+      {dialog}
+    </section>
+  );
+}
+
+function SourceRow({
+  source,
+  entry,
+  busy,
+  running,
+  onRun,
+}: {
+  source: PartnerSyncSource;
+  entry?: { latest: PartnerSyncRun | null; lastApply: PartnerSyncRun | null };
+  busy: boolean;
+  running: boolean;
+  onRun: () => void;
+}) {
+  const last = entry?.lastApply;
+  const failed = entry?.latest?.status === 'FAILED' ? entry.latest : null;
+  const line =
+    running || entry?.latest?.status === 'RUNNING'
+      ? 'Đang chạy…'
+      : last?.report
+        ? `Ghi lúc ${formatDateTime(last.finishedAt ?? last.startedAt)}: ${partnerSyncChanges(last.report, 'written')}`
+        : 'Chưa ghi lần nào';
+  return (
+    <li className="flex items-center justify-between gap-3 py-2" data-partner-sync-source={source}>
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-stone-900">{LABEL[source]}</p>
+        <p className="truncate text-xs text-stone-600" data-partner-sync-line>
+          {line}
+        </p>
+        {failed && !running && <p className="truncate text-xs text-danger-fg">Lượt gần nhất lỗi{failed.error ? `: ${failed.error}` : ''}</p>}
+      </div>
+      <button type="button" disabled={busy} aria-busy={running} onClick={onRun} className={`${BTN_XS_PRIMARY} shrink-0`}>
+        Đồng bộ ngay
+      </button>
+    </li>
+  );
+}

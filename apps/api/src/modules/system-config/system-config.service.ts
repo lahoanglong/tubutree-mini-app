@@ -29,6 +29,7 @@ import { ZONE_FLAG_STOREFRONT, zoneMissingStorefrontProblem, zoneOwnerProblem, z
 import { ZONE_INTERNAL_PREVIEW_RULES } from '../catalog/zone-internal-preview';
 import { ZONES_ENABLED_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_HCM_EXCLUDED_WARDS_KEY, ZONE_HCM_ONLY_ENABLED_KEY, ZONE_JSON_RULES, hasValidExcludedWards } from '../catalog/zone-storefronts';
 import { CHODELI_CONFIG_RANGES, CHODELI_JSON_RULES } from '../integrations/chodeli/chodeli-flags';
+import { PARTNER_SYNC_CONFIG_RANGES, PARTNER_SYNC_JSON_RULES } from '../integrations/partner-catalog-sync/partner-sync.flags';
 import { HOLIDAY_LANDING_RULES } from '../campaigns/holiday-landing';
 import { TET_LANDING_RULES } from '../campaigns/tet-landing';
 import { DATA_EXPORT_RULES } from '../data-export/data-export-config';
@@ -335,6 +336,7 @@ export class SystemConfigService {
     ...WASTE_RANGES,
     ...MSS_CONFIG_RANGES,
     ...CHODELI_CONFIG_RANGES,
+    ...PARTNER_SYNC_CONFIG_RANGES,
   };
 
   /** Khoá mà null có nghĩa ("chưa đặt" — ETA giao hàng null = ẩn dòng "Giao dự kiến"): admin được đặt lại null. */
@@ -553,6 +555,7 @@ export class SystemConfigService {
     ...ZONE_JSON_RULES,
     ...ZONE_INTERNAL_PREVIEW_RULES,
     ...CHODELI_JSON_RULES,
+    ...PARTNER_SYNC_JSON_RULES,
     ...TET_LANDING_RULES,
     ...HOLIDAY_LANDING_RULES,
     ...COUPON_ABUSE_RULES,

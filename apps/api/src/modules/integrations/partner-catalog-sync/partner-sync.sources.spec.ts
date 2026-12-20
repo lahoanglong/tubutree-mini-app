@@ -1,0 +1,101 @@
+import type { ChodeliMenuClient } from '../chodeli/chodeli-client';
+import { fetchChodeliFeed, fetchLvebFeed, lvebFetchText } from './partner-sync.sources';
+
+const ERP_ID = 'cm5rau01a1b2c3d4e5f6g7h8';
+const row = (over: Record<string, unknown> = {}) => ({
+  sku: ERP_ID,
+  name: 'Rau muống',
+  category: 'Rau củ',
+  unit: 'kg',
+  price: 25_000,
+  shortDescription: 'Rau tươi',
+  description: 'Rau muống tươi mỗi ngày',
+  imageUrl: 'https://erp.example.vn/api/products/image/a.webp',
+  images: ['https://erp.example.vn/api/products/image/a.webp', 'http://erp.example.vn/b.webp', 'javascript:alert(1)'],
+  isIllustrativeImage: false,
+  isBuyForMe: false,
+  catalogType: 'STANDARD',
+  updatedAt: '2026-12-20T00:00:00.000Z',
+  ...over,
+});
+const client = (body: unknown) => ({ fetchB2cCatalog: jest.fn(async () => body) }) as unknown as ChodeliMenuClient;
+
+describe('fetchChodeliFeed (GET /api/public/b2c-catalog)', () => {
+  it('chỉ dòng STANDARD; SKU = CDL-<Product.id>; ảnh chỉ https', async () => {
+    const f = await fetchChodeliFeed(client({ branch: 'HCM', items: [row(), row({ sku: 'MHX1', catalogType: 'MUA_HO' }), row({ sku: 'cmother1', catalogType: 'LẠ' })] }), 'HCM');
+    expect(f.items).toHaveLength(1);
+    expect(f.items[0]).toEqual(
+      expect.objectContaining({ key: ERP_ID, sku: `CDL-${ERP_ID}`, unit: 'kg', price: 25_000, inStock: true, images: ['https://erp.example.vn/api/products/image/a.webp'], slugBase: `cdl-${ERP_ID}` }),
+    );
+    expect(f.complete).toBe(true);
+  });
+
+  it('không mang theo phí Mua hộ, giá vốn, NCC dù ERP có lỡ gửi', async () => {
+    const f = await fetchChodeliFeed(client({ branch: 'HCM', items: [row({ buyForMeFeePct: 0.12, mhEstCost: 9000, mhSupplierId: 'ncc1', costPrice: 8000 })] }), 'HCM');
+    const text = JSON.stringify(f);
+    for (const leak of ['buyForMeFeePct', 'mhEstCost', 'mhSupplierId', 'costPrice', '0.12', '9000', 'ncc1', '8000']) expect(text).not.toContain(leak);
+  });
+
+  it('giá hỏng: bỏ dòng nhưng coi là có mặt (không ẩn); mã trùng: bỏ cả hai, coi là có mặt', async () => {
+    const f = await fetchChodeliFeed(client({ branch: 'HCM', items: [row({ price: 12_499.5 }), row({ sku: 'cmdup0001' }), row({ sku: 'cmdup0001' })] }), 'HCM');
+    expect(f.items).toEqual([]);
+    expect(f.unreadable.sort()).toEqual([`CDL-${ERP_ID}`, 'CDL-cmdup0001']);
+    expect(f.rejected.map((r) => r.reason).sort()).toEqual(['DUPLICATE_KEY', 'DUPLICATE_KEY', 'PRICE_INVALID']);
+    expect(f.complete).toBe(true);
+  });
+
+  it('dòng không nhận ra mã: nguồn không trọn (lượt này không ẩn món nào)', async () => {
+    const f = await fetchChodeliFeed(client({ branch: 'HCM', items: [row(), { name: 'thiếu mã' }] }), 'HCM');
+    expect(f.complete).toBe(false);
+  });
+
+  it('vỏ sai khuôn hoặc sai chi nhánh: ném, không bao giờ đọc thành "hết món"', async () => {
+    await expect(fetchChodeliFeed(client({ items: [] }), 'HCM')).rejects.toThrow('sai khuôn');
+    await expect(fetchChodeliFeed(client({ branch: 'HN', items: [] }), 'HCM')).rejects.toThrow('chi nhánh');
+  });
+});
+
+const CARD = (slug: string) =>
+  `<div class="product-item-wrapper"><a href=/products/${slug} title="${slug}"><img src=//cdn.lavieestbelle.vn/media/images/products/1/${slug}.jpg></a><h3 class="product-title"><a href=/products/${slug}>${slug}</a></h3><ins class=new-price>1.000.000 &#x20AB;</ins></div>`;
+const PAGE = (name: string, price: string, availability = 'InStock') =>
+  `<script type="application/ld+json">{"@type":"Product","name":"${name}","image":"/media/images/products/1/${name}.jpg","description":"Bó ${name}","category":"Hoa tươi > Bó hoa > ${name}","offers":{"price":"${price}","availability":"https://schema.org/${availability}"}}</script>`;
+
+describe('fetchLvebFeed (web lavieestbelle.vn)', () => {
+  const pages: Record<string, string> = {
+    'https://lavieestbelle.vn/': '<a href=/collections/bo-hoa title="Bó hoa">',
+    'https://lavieestbelle.vn/collections/bo-hoa': CARD('rose') + CARD('lily') + CARD('tulip') + CARD('contact'),
+    'https://lavieestbelle.vn/collections/bo-hoa?page=2': CARD('rose') + CARD('lily') + CARD('tulip') + CARD('contact'),
+    'https://lavieestbelle.vn/products/rose': PAGE('rose', '1000000'),
+    'https://lavieestbelle.vn/products/lily': PAGE('lily', '800000', 'OutOfStock'),
+    'https://lavieestbelle.vn/products/contact': PAGE('contact', ''),
+  };
+  const fetchText = async (url: string) => (url in pages ? { status: 200, text: pages[url]! } : { status: 500, text: '' });
+
+  it('giá + còn/hết từ JSON-LD; trang lỗi và giá "Liên hệ" thành "có mặt nhưng không đọc được"', async () => {
+    const f = await fetchLvebFeed(fetchText);
+    expect(f.items.map((i) => [i.sku, i.price, i.inStock])).toEqual([
+      ['LVEB-rose', 1_000_000, true],
+      ['LVEB-lily', 800_000, false],
+    ]);
+    expect(f.items[0]).toEqual(expect.objectContaining({ unit: null, slugBase: 'lveb-rose', images: ['https://cdn.lavieestbelle.vn/media/images/products/1/rose.jpg'] }));
+    expect(f.items[0]!.tags).toContain('hoa-tuoi-hcm');
+    expect(f.unreadable.sort()).toEqual(['LVEB-contact', 'LVEB-tulip']);
+    expect(f.complete).toBe(true);
+  });
+
+  it('trang danh mục lỗi: nguồn không trọn', async () => {
+    const broken = async (url: string) => (url.endsWith('/collections/bo-hoa') ? { status: 503, text: '' } : fetchText(url));
+    expect((await fetchLvebFeed(broken)).complete).toBe(false);
+  });
+
+  it('lvebFetchText: GET, không theo chuyển hướng; quá hạn cả lượt thì mọi trang sau lỗi ngay', async () => {
+    let t = 0;
+    const fetchImpl = jest.fn(async () => new Response('<html></html>', { status: 200 }));
+    const get = lvebFetchText({ pauseMs: 0, totalMs: 1000, fetchImpl: fetchImpl as unknown as typeof fetch, now: () => t });
+    expect(await get('https://lavieestbelle.vn/')).toEqual({ status: 200, text: '<html></html>' });
+    expect(fetchImpl).toHaveBeenCalledWith('https://lavieestbelle.vn/', expect.objectContaining({ method: 'GET', redirect: 'error' }));
+    t = 1001;
+    await expect(get('https://lavieestbelle.vn/products/x')).rejects.toThrow('quá hạn');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});

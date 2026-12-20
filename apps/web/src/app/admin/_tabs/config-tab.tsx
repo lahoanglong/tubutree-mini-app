@@ -8,6 +8,7 @@ import { ConfigItem } from '@/components/admin/config-item';
 import { FeatureFlagsCard } from '@/components/admin/feature-flags-card';
 import { PendingFeaturesCard } from '@/components/admin/pending-features-card';
 import { FoodSyncCard } from '@/components/admin/food-sync-card';
+import { PartnerSyncCard } from '@/components/admin/partner-sync-card';
 import { PartnerRulesCard } from '@/components/admin/partner-rules-card';
 import { ShopInfoCard } from '@/components/admin/shop-info-card';
 import { LoyaltyConfigCard } from '@/components/admin/loyalty-config-card';
@@ -58,6 +59,7 @@ export function ConfigTab({ onOpenSupportChat }: { onOpenSupportChat?: () => voi
       <div className="mt-3 space-y-4">
       <GomdonConfigCard rows={q.data} />
       <FoodSyncCard />
+      <PartnerSyncCard />
       <div>
         <h2 className="font-display text-sm font-semibold text-stone-900">Tất cả tham số (JSON)</h2>
         <p className="mt-0.5 text-xs text-stone-500">
