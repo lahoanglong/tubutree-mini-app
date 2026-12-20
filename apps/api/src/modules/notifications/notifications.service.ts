@@ -117,11 +117,17 @@ export const INAPP_RETRY_JOB_OPTIONS = {
 
 const QUIET_START_KEY = 'notifications.zns_quiet_start_hour';
 const QUIET_END_KEY = 'notifications.zns_quiet_end_hour';
+const QUIET_START_MINUTE_KEY = 'notifications.zns_quiet_start_minute';
+const QUIET_END_MINUTE_KEY = 'notifications.zns_quiet_end_minute';
 const PROMO_CAP_KEY = 'notifications.zns_promo_monthly_cap';
+/** Giờ nghỉ Zalo mặc định 21:30–07:30 giờ VN (chủ chốt 21/12): không tin Zalo nào tới khách trong khung này. */
 const DEFAULT_QUIET_START_HOUR = 21;
-const DEFAULT_QUIET_END_HOUR = 8;
+const DEFAULT_QUIET_START_MINUTE = 30;
+const DEFAULT_QUIET_END_HOUR = 7;
+const DEFAULT_QUIET_END_MINUTE = 30;
 const DEFAULT_PROMO_MONTHLY_CAP = 2;
-const HOUR_MS = 3_600_000;
+const MINUTE_MS = 60_000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
 
 export { ZNS_REVIEW_PREFIX };
 
@@ -149,18 +155,20 @@ function isReleasedZnsLog(payload: unknown, logId: string): boolean {
 }
 
 /**
- * Số mili giây phải chờ để ZNS rời khỏi giờ yên tĩnh (giờ VN, từ `startHour` tới trước `endHour`, qua nửa đêm được);
- * 0 khi đang trong giờ gửi hoặc khi hai mốc bằng nhau (tắt giờ yên tĩnh).
+ * Số mili giây phải chờ để tin Zalo rời khỏi giờ nghỉ (giờ VN, từ `startHour:startMinute` tới trước `endHour:endMinute`, qua nửa đêm
+ * được); 0 khi đang trong giờ gửi hoặc khi hai mốc bằng nhau (tắt giờ nghỉ). Không truyền phút thì tính theo giờ chẵn.
  */
-export function znsQuietDelayMs(now: Date, startHour: number, endHour: number): number {
-  if (startHour === endHour) return 0;
+export function znsQuietDelayMs(now: Date, startHour: number, endHour: number, startMinute = 0, endMinute = 0): number {
+  const start = startHour * 60 + startMinute;
+  const end = endHour * 60 + endMinute;
+  if (start === end) return 0;
   const vnNow = now.getTime() + VN_OFFSET_MS;
-  const hour = new Date(vnNow).getUTCHours();
-  const quiet = startHour < endHour ? hour >= startHour && hour < endHour : hour >= startHour || hour < endHour;
-  if (!quiet) return 0;
   const day = new Date(vnNow);
-  const endToday = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), endHour);
-  return (endToday > vnNow ? endToday : endToday + 24 * HOUR_MS) - vnNow;
+  const minuteOfDay = day.getUTCHours() * 60 + day.getUTCMinutes();
+  const quiet = start < end ? minuteOfDay >= start && minuteOfDay < end : minuteOfDay >= start || minuteOfDay < end;
+  if (!quiet) return 0;
+  const endToday = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()) + end * MINUTE_MS;
+  return (endToday > vnNow ? endToday : endToday + DAY_MS) - vnNow;
 }
 
 interface PromoCap {
@@ -608,12 +616,11 @@ export class NotificationsService {
     }
   }
 
-  private async configHour(key: string, fallback: number): Promise<number> {
+  private async configInt(key: string, fallback: number, max: number): Promise<number> {
     const raw = this.config ? await this.config.get<unknown>(key, fallback) : fallback;
-    return typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 && raw <= 23 ? raw : fallback;
+    return typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 && raw <= max ? raw : fallback;
   }
 
-  /** Số ms còn lại của giờ yên tĩnh ZNS (0 khi đang trong giờ gửi); processor dùng lại để dời cả lượt thử lại. */
   /**
    * Tin tích điểm đơn sàn gửi theo SĐT cho khách chưa có tài khoản (tích điểm không đăng nhập): không có dòng tin trong app, chỉ chuyển sang MSS.
    * SĐT khách tự gõ nên mang nguồn `checkout_contact`. Cờ `mss.external_points_zalo_enabled` tắt thì không gửi (cầu tự trả `flag_off`).
@@ -634,12 +641,19 @@ export class NotificationsService {
     }
   }
 
+  /**
+   * Số ms còn lại của giờ nghỉ Zalo (0 khi đang trong giờ gửi). Dùng ở: ZNS (lượt đầu và lượt thử lại ở processor), cầu điểm MSS (`quiet`),
+   * tin Zalo OA báo tặng thiện chí. KHÔNG áp: tin đơn gửi qua MSS (`/order-events`, hạn sống theo hợp đồng MSS mục 5.2), mã OTP, trả lời
+   * tự động khi khách vừa nhắn OA (khách tự mở lời).
+   */
   async quietDelayMs(): Promise<number> {
-    const [start, end] = await Promise.all([
-      this.configHour(QUIET_START_KEY, DEFAULT_QUIET_START_HOUR),
-      this.configHour(QUIET_END_KEY, DEFAULT_QUIET_END_HOUR),
+    const [start, end, startMinute, endMinute] = await Promise.all([
+      this.configInt(QUIET_START_KEY, DEFAULT_QUIET_START_HOUR, 23),
+      this.configInt(QUIET_END_KEY, DEFAULT_QUIET_END_HOUR, 23),
+      this.configInt(QUIET_START_MINUTE_KEY, DEFAULT_QUIET_START_MINUTE, 59),
+      this.configInt(QUIET_END_MINUTE_KEY, DEFAULT_QUIET_END_MINUTE, 59),
     ]);
-    return znsQuietDelayMs(new Date(), start, end);
+    return znsQuietDelayMs(new Date(), start, end, startMinute, endMinute);
   }
 
   /** null khi trần tắt (0) hoặc giá trị không hợp lệ thì dùng mặc định. */
@@ -835,7 +849,7 @@ export class NotificationsService {
       where: { id: log.userId },
       select: { phone: true, mergedIntoId: true, isBlocked: true, notifyPromo: true, notifyGarden: true, notifySocial: true },
     });
-    // Khách có thể tắt nhóm tin sau lúc xếp job (job hẹn 08:00 hay lượt retry): tin tiếp thị không được gửi khi không còn đồng ý. Tin giao dịch không bị chặn.
+    // Khách có thể tắt nhóm tin sau lúc xếp job (job hẹn tới hết giờ nghỉ hay lượt retry): tin tiếp thị không được gửi khi không còn đồng ý. Tin giao dịch không bị chặn.
     if (user && !isAllowedByPrefs(log.templateCode, user)) {
       // Tài khoản khoá/xoá ẩn danh không phải là khách "tắt nhóm tin": không ghi lý do rút đồng ý không có thật vào log.
       const reason = user.isBlocked ? 'Tài khoản đã bị khoá: tin tiếp thị không gửi' : 'Khách đã tắt nhóm tin này sau khi tin được xếp hàng';

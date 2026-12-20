@@ -161,6 +161,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // Chỉ dữ liệu: hạ một dòng system_configs `reviews.photo_reward_points` từ 100 xuống 50 (khi còn đúng 100) và ghi một dòng system_config_history;
   // không đổi cấu trúc, image cũ vẫn đọc khoá này từ DB.
   '20261220100000_photo_reward_points_50',
+  // Chỉ dữ liệu: đổi dòng system_configs khi còn mặc định cũ (giờ nghỉ Zalo kết thúc 8 → 7, trần tin chủ động 1 → 2 tin/ngày, bật cờ trần),
+  // thêm hai khoá phút của giờ nghỉ; không đổi cấu trúc. Image cũ không đọc khoá phút nên giờ nghỉ của nó là 21:00–07:00.
+  '20261221090000_notify_fatigue_guard',
 ];
 
 /**
