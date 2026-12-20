@@ -6,6 +6,16 @@ type Tx = Prisma.TransactionClient;
 /** Dòng sổ lượt ghi khi đơn đã giao bị trả hoặc hoàn: lấy lại lượt của nhiệm vụ đơn mà khách chưa quay. */
 export const MISSION_REVOKED = (code: string) => `REV:${code}`;
 
+/**
+ * Số LƯỢT của một nhiệm vụ khách còn giữ quyền (đã cấp trừ phần đã lấy lại). Đếm theo lượt chứ không theo dòng: đơn trả sau khi khách đã quay
+ * hết thì dòng lấy lại mang 0 lượt và không trả suất nhận nào, nên mua, quay, trả, mua lại không cho lượt quay vô hạn; khách quay một nửa rồi
+ * trả thì đơn mới chỉ bù đúng phần đã bị lấy lại. Cộng theo số trên sổ nên không lệch khi Admin đổi số lượt thưởng giữa mùa.
+ */
+export function netMissionTickets(rows: readonly { reason: string; delta: number }[], code: string): number {
+  const revoked = MISSION_REVOKED(code);
+  return Math.max(0, rows.reduce((sum, r) => (r.reason === `M:${code}` || r.reason === revoked ? sum + r.delta : sum), 0));
+}
+
 /** Cùng điều kiện đếm đơn của nhiệm vụ đơn 199k: chỉ đơn đã giao mới tính. */
 export function qualifiedOrderWhere(
   userId: string,

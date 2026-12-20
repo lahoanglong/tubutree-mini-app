@@ -111,14 +111,17 @@ describe('ChodeliPartnerOrderSender', () => {
         },
       ],
       ['khoá có khoảng trắng thừa', { ...ON, PARTNER_B2C_ORDER_WEBHOOK_SECRET: ` ${SECRET}` }],
-    ])('%s: ném lỗi tạm để thử lại sau, không đụng bảng đẩy đơn, không gọi ra ngoài', async (_label, env) => {
-      const { prisma, doFetch, sender } = setup(env);
-      await expect(sender.deliver('TT9')).rejects.toThrow('chodeli_disabled');
-      await expect(sender.deliverCancel('TT9')).rejects.toThrow('chodeli_disabled');
-      expect(prisma.partnerOrderPush.findUnique).not.toHaveBeenCalled();
-      expect(prisma.partnerOrderPush.upsert).not.toHaveBeenCalled();
-      expect(doFetch).not.toHaveBeenCalled();
-    });
+    ])(
+      '%s: ném lỗi tạm để thử lại sau, không đụng bảng đẩy đơn, không gọi ra ngoài',
+      async (_label, env) => {
+        const { prisma, doFetch, sender } = setup(env);
+        await expect(sender.deliver('TT9')).rejects.toThrow('chodeli_disabled');
+        await expect(sender.deliverCancel('TT9')).rejects.toThrow('chodeli_disabled');
+        expect(prisma.partnerOrderPush.findUnique).not.toHaveBeenCalled();
+        expect(prisma.partnerOrderPush.upsert).not.toHaveBeenCalled();
+        expect(doFetch).not.toHaveBeenCalled();
+      },
+    );
 
     it('khoá có khoảng trắng thừa: log nói rõ lý do, không in khoá', async () => {
       const logs = captureLogs();
@@ -598,6 +601,46 @@ describe('ChodeliPartnerOrderSender', () => {
       await expect(sender.deliver('TT9')).rejects.toThrow(/^chodeli_db$/);
       expect(doFetch).not.toHaveBeenCalled();
     });
+  });
+
+  it('thân trả lời quá 64 KiB bị bỏ, không đọc hết vào bộ nhớ: mã lỗi coi như không có, phân loại theo mã HTTP vẫn đúng', async () => {
+    const chunk = new Uint8Array(16 * 1024).fill(0x61);
+    let reads = 0;
+    const cancel = jest.fn().mockResolvedValue(undefined);
+    const endless = {
+      getReader: () => ({
+        read: async () => ({ done: false, value: (reads += 1) && chunk }),
+        cancel,
+      }),
+    };
+    const text = async () => {
+      throw new Error('không được gọi text() khi có luồng');
+    };
+    const big = setup(ON, ORDER, jest.fn().mockResolvedValue({ status: 404, body: endless, text }));
+    await expect(big.sender.deliver('TT9')).rejects.toThrow(/^chodeli_http_404$/);
+    expect(reads).toBe(5);
+    expect(cancel).toHaveBeenCalledTimes(1);
+
+    const once = (s: string) => ({
+      getReader: () => {
+        let sent = false;
+        return {
+          read: async () =>
+            sent
+              ? { done: true }
+              : ((sent = true), { done: false, value: new TextEncoder().encode(s) }),
+          cancel,
+        };
+      },
+    });
+    const small = setup(
+      ON,
+      ORDER,
+      jest.fn().mockResolvedValue({ status: 404, body: once('{"code":"BRANCH_NOT_FOUND"}') }),
+    );
+    await expect(small.sender.deliver('TT9')).rejects.toThrow(
+      /^chodeli_http_404_branch_not_found$/,
+    );
   });
 
   it('isRetryableStatus', () => {

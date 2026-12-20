@@ -2,12 +2,12 @@
 //   node --test scripts/release/pre-submit-lib.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { footerClsVerdict } from './pre-submit-lib.mjs';
+import { footerClsVerdict, MINI_TOTAL_TARGET_BYTES, miniTotalVerdict } from './pre-submit-lib.mjs';
 
 const LIB = fileURLToPath(new URL('./pre-submit-lib.mjs', import.meta.url));
 
@@ -79,4 +79,57 @@ test('footer CLS: lệnh CLI in từng dòng số, thoát 1 khi chưa có log pw
   const missing = spawnSync(process.execPath, [LIB, 'footer-cls', join(dir, 'khong-co.txt'), '3'], { encoding: 'utf8' });
   assert.equal(missing.status, 1);
   assert.match(missing.stdout, /bước pw-web chưa chạy/);
+});
+
+test('tổng Mini: mốc là 2.420.000 B; baseline còn trên mốc thì chỉ được giữ hoặc giảm', () => {
+  assert.equal(MINI_TOTAL_TARGET_BYTES, 2_420_000);
+  assert.equal(miniTotalVerdict(2_433_358, 2_433_358).ok, true);
+  assert.equal(miniTotalVerdict(2_433_359, 2_433_358).ok, false);
+  assert.equal(miniTotalVerdict(2_395_552, 2_433_358).ok, true);
+  assert.match(miniTotalVerdict(2_433_358, 2_433_358).line, /đang nợ 13358 B so với mốc 2420000 B/);
+});
+
+test('tổng Mini: baseline đã dưới mốc thì khoá ở mốc, được nhích trong mốc, không được vượt lại', () => {
+  assert.equal(miniTotalVerdict(2_400_000, 2_395_552).ok, true);
+  assert.equal(miniTotalVerdict(2_420_000, 2_395_552).ok, true);
+  assert.equal(miniTotalVerdict(2_420_001, 2_395_552).ok, false);
+  assert.match(miniTotalVerdict(2_395_552, 2_395_552).line, /còn 24448 B tới mốc/);
+});
+
+function miniWww(entryBytes, extraBytes) {
+  const dir = mkdtempSync(join(tmpdir(), 'mini-www-'));
+  mkdirSync(join(dir, 'assets'));
+  writeFileSync(join(dir, 'assets', 'entry.js'), 'x'.repeat(entryBytes));
+  writeFileSync(join(dir, 'assets', 'rest.bin'), 'y'.repeat(extraBytes));
+  const html = '<script type="module" src="./assets/entry.js"></script>';
+  writeFileSync(join(dir, 'index.html'), html);
+  return { dir, total: entryBytes + extraBytes + html.length };
+}
+
+test('tổng Mini: lệnh entry thoát 1 khi tổng tăng dù entry khớp, và từ chối ghi baseline cao hơn', () => {
+  const { dir, total } = miniWww(100, 900);
+  const baseline = join(mkdtempSync(join(tmpdir(), 'mini-base-')), 'baseline.json');
+  const write = (totalBytes) => writeFileSync(baseline, JSON.stringify({ entryBytes: 100, totalBytes }));
+  const run = (env = {}) => spawnSync(process.execPath, [LIB, 'entry', dir, baseline], { encoding: 'utf8', env: { ...process.env, UPDATE_MINI_ENTRY_BASELINE: '', ...env } });
+
+  write(MINI_TOTAL_TARGET_BYTES + 5_000);
+  assert.equal(run().status, 0, 'tổng nhỏ hơn baseline đang nợ: đạt');
+
+  write(total - 1);
+  assert.equal(run().status, 0, 'baseline dưới mốc, tổng mới vẫn dưới mốc: đạt');
+
+  const big = miniWww(100, MINI_TOTAL_TARGET_BYTES + 10_000);
+  const runBig = (env = {}) => spawnSync(process.execPath, [LIB, 'entry', big.dir, baseline], { encoding: 'utf8', env: { ...process.env, UPDATE_MINI_ENTRY_BASELINE: '', ...env } });
+  write(MINI_TOTAL_TARGET_BYTES - 1);
+  assert.equal(runBig().status, 1, 'baseline dưới mốc mà tổng vượt mốc: không đạt');
+  write(big.total - 1);
+  assert.equal(runBig().status, 1, 'đang nợ mà tổng còn tăng: không đạt');
+  const refused = runBig({ UPDATE_MINI_ENTRY_BASELINE: '1' });
+  assert.equal(refused.status, 1);
+  assert.match(refused.stdout, /KHÔNG ghi baseline/);
+  assert.equal(JSON.parse(readFileSync(baseline, 'utf8')).totalBytes, big.total - 1, 'baseline giữ nguyên');
+
+  write(big.total + 10);
+  assert.equal(runBig({ UPDATE_MINI_ENTRY_BASELINE: '1' }).status, 0, 'tổng giảm thì ghi được baseline mới');
+  assert.equal(JSON.parse(readFileSync(baseline, 'utf8')).totalBytes, big.total);
 });

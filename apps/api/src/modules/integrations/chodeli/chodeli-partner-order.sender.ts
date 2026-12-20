@@ -62,7 +62,43 @@ type FetchLike = (
     redirect: 'manual';
     signal: AbortSignal;
   },
-) => Promise<{ status: number; text?: () => Promise<string> }>;
+) => Promise<ResponseLike>;
+type ResponseLike = {
+  status: number;
+  text?: () => Promise<string>;
+  body?: {
+    getReader?: () => {
+      read(): Promise<{ done: boolean; value?: Uint8Array }>;
+      cancel(): Promise<unknown>;
+    };
+  } | null;
+};
+/** Thân trả lời hợp đồng mục A chỉ vài trăm byte. Quá trần này thì bỏ không đọc tiếp: ERP hỏng không được bơm dữ liệu vào bộ nhớ API trong 10 giây chờ. */
+export const CHODELI_PARTNER_ORDER_MAX_RESPONSE_BYTES = 64 * 1024;
+
+/** Thân trả lời, tối đa `CHODELI_PARTNER_ORDER_MAX_RESPONSE_BYTES`; quá trần hoặc không đọc được thì chuỗi rỗng (mã lỗi coi như không có). */
+async function cappedText(res: ResponseLike): Promise<string> {
+  try {
+    const reader = res.body?.getReader?.();
+    if (!reader)
+      return ((await res.text?.()) ?? '').slice(0, CHODELI_PARTNER_ORDER_MAX_RESPONSE_BYTES);
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done || !value) break;
+      size += value.byteLength;
+      if (size > CHODELI_PARTNER_ORDER_MAX_RESPONSE_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        return '';
+      }
+      chunks.push(value);
+    }
+    return Buffer.concat(chunks).toString('utf8');
+  } catch {
+    return '';
+  }
+}
 
 /** Mã HTTP đáng thử lại: lỗi máy chủ, hết hạn, quá tần suất (ERP giới hạn 120 lần/phút/IP), 401 (khoá hai đầu đang đặt lệch). Các 4xx còn lại là ERP từ chối dứt khoát. */
 export const isRetryableStatus = (status: number): boolean =>
@@ -89,8 +125,8 @@ function parse(text: string): Record<string, unknown> | null {
 }
 
 /** Mã lỗi ERP trả ở trường `code` (`ITEM_UNAVAILABLE`...), đổi về chữ thường; chỉ nhận chuỗi dạng mã, không nhận văn bản tự do (không để lọt SĐT/địa chỉ vào log). */
-async function reasonOf(res: { text?: () => Promise<string> }): Promise<string | null> {
-  const code = parse((await res.text?.().catch(() => '')) ?? '')?.code;
+async function reasonOf(res: ResponseLike): Promise<string | null> {
+  const code = parse(await cappedText(res))?.code;
   return typeof code === 'string' && /^[A-Z][A-Z0-9_]{0,39}$/.test(code)
     ? code.toLowerCase()
     : null;
@@ -280,7 +316,7 @@ export class ChodeliPartnerOrderSender {
       });
       const ms = Date.now() - started;
       if (res.status >= 200 && res.status < 300) {
-        const ok = parse((await res.text?.().catch(() => '')) ?? '');
+        const ok = parse(await cappedText(res));
         const erpSubtotal = typeof ok?.subtotal === 'number' ? ok.subtotal : null;
         const priceGap = erpSubtotal !== null && erpSubtotal !== soldTotal;
         this.logger.log(
@@ -325,7 +361,9 @@ export class ChodeliPartnerOrderSender {
     try {
       storefrontId = await readChodeliStorefrontId(this.prisma);
     } catch (err) {
-      this.logger.error(`Chợ Deli ${order.code}: đọc gian hàng Chợ Deli lỗi (${safeErrorText(err)}).`);
+      this.logger.error(
+        `Chợ Deli ${order.code}: đọc gian hàng Chợ Deli lỗi (${safeErrorText(err)}).`,
+      );
       throw new Error('chodeli_db');
     }
     return (

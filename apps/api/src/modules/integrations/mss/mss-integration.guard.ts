@@ -17,12 +17,24 @@ export function readMssIntegrationOrgIds(env: NodeJS.ProcessEnv = process.env): 
 }
 export type MssIntegrationOrgReader = () => string[];
 export const MSS_INTEGRATION_ORG_READER = Symbol('MSS_INTEGRATION_ORG_READER');
+/** Khoá trước khi xoay: vẫn được nhận tới khi MSS chuyển xong sang khoá mới, rồi chủ xoá biến này. Trống = chỉ nhận khoá hiện tại. */
+export const MSS_INTEGRATION_SECRET_PREVIOUS_ENV = 'MSS_INTEGRATION_SECRET_PREVIOUS';
 export type MssIntegrationSecretReader = () => string | null;
 export const MSS_INTEGRATION_SECRET_READER = Symbol('MSS_INTEGRATION_SECRET_READER');
+export const MSS_INTEGRATION_PREVIOUS_SECRET_READER = Symbol('MSS_INTEGRATION_PREVIOUS_SECRET_READER');
+
+const secretOf = (env: NodeJS.ProcessEnv, name: string): string | null => {
+  const v = env[name]?.trim() ?? '';
+  return v.length >= MSS_SECRET_MIN_LENGTH ? v : null;
+};
 
 export function readMssIntegrationSecret(env: NodeJS.ProcessEnv = process.env): string | null {
-  const v = env[MSS_INTEGRATION_SECRET_ENV]?.trim() ?? '';
-  return v.length >= MSS_SECRET_MIN_LENGTH ? v : null;
+  return secretOf(env, MSS_INTEGRATION_SECRET_ENV);
+}
+
+/** Khoá cũ chỉ có nghĩa khi khoá hiện tại đã đặt: một mình nó không mở được cổng. */
+export function readMssIntegrationPreviousSecret(env: NodeJS.ProcessEnv = process.env): string | null {
+  return readMssIntegrationSecret(env) ? secretOf(env, MSS_INTEGRATION_SECRET_PREVIOUS_ENV) : null;
 }
 
 interface IntegrationRequest {
@@ -47,19 +59,23 @@ function safeEqual(a: string, b: string): boolean {
  * HMAC v2: `X-Mss-Timestamp` + `X-Mss-Signature: v2=<hex>` trên `v2.<ts>.GET.<X-Mss-Org-Id>.<đường dẫn>.<SĐT trong header>` (công thức
  *    `computeMssSignatureV2`: khoá idempotency = mã tổ chức, "thân" = giá trị khách), lệch giờ tối đa 300 giây. Chữ ký buộc tổ chức và khách.
  * Không có đường API key tĩnh (lộ một lần là truy vấn được mọi khách mãi mãi). Bắt buộc `X-Mss-Org-Id` nằm trong `MSS_INTEGRATION_ORG_IDS`. SĐT đi trong header, không nằm trên URL (tránh vào log).
+ * Chữ ký đúng khuôn hợp đồng: `v2=` + 64 ký tự hex chữ thường, không khoảng trắng. Xoay khoá: `MSS_INTEGRATION_SECRET_PREVIOUS` được nhận song song.
  * Thiếu bí mật thì từ chối mọi yêu cầu. Thân lỗi chung, không nói sai ở đâu.
  */
 @Injectable()
 export class MssIntegrationGuard implements CanActivate {
   private readonly logger = new Logger(MssIntegrationGuard.name);
   private readonly readSecret: MssIntegrationSecretReader;
+  private readonly readPreviousSecret: MssIntegrationSecretReader;
 
   private readonly readOrgs: MssIntegrationOrgReader;
 
   constructor(
     @Optional() @Inject(MSS_INTEGRATION_SECRET_READER) readSecret?: MssIntegrationSecretReader,
     @Optional() @Inject(MSS_INTEGRATION_ORG_READER) readOrgs?: MssIntegrationOrgReader,
+    @Optional() @Inject(MSS_INTEGRATION_PREVIOUS_SECRET_READER) readPreviousSecret?: MssIntegrationSecretReader,
   ) {
+    this.readPreviousSecret = readPreviousSecret ?? (readSecret ? () => null : () => readMssIntegrationPreviousSecret());
     this.readSecret = readSecret ?? (() => readMssIntegrationSecret());
     this.readOrgs = readOrgs ?? (() => readMssIntegrationOrgIds());
   }
@@ -67,7 +83,7 @@ export class MssIntegrationGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const req = context.switchToHttp().getRequest<IntegrationRequest>();
     const secret = this.readSecret();
-    const reason = secret ? this.check(req, secret) : 'not_configured';
+    const reason = secret ? this.check(req, [secret, this.readPreviousSecret()]) : 'not_configured';
     if (reason) {
       this.logger.warn(`Từ chối yêu cầu tích hợp MSS ${req.method ?? ''}: ${reason}.`);
       throw new UnauthorizedException(MSS_UNAUTHORIZED_BODY);
@@ -75,17 +91,21 @@ export class MssIntegrationGuard implements CanActivate {
     return true;
   }
 
-  private check(req: IntegrationRequest, secret: string): string | null {
+  private check(req: IntegrationRequest, secrets: (string | null)[]): string | null {
     const org = header(req, MSS_ORG_HEADER);
     if (!org || !this.readOrgs().includes(org)) return 'org_not_allowed';
     const ts = header(req, MSS_TIMESTAMP_HEADER);
     const sig = header(req, MSS_SIGNATURE_HEADER);
     if (!ts || !sig) return 'missing_header';
-    if (!/^\d{1,12}$/.test(ts) || !/^v2=[0-9a-f]{64}$/i.test(sig.trim())) return 'malformed';
+    if (!/^\d{1,12}$/.test(ts) || !/^v2=[0-9a-f]{64}$/.test(sig)) return 'malformed';
     const path = (req.originalUrl ?? req.url ?? '').split('?')[0]!;
     const customer = header(req, MSS_CUSTOMER_PHONE_HEADER) ?? '';
-    const expected = computeMssSignatureV2(secret, ts, { method: req.method ?? 'GET', path, idempotencyKey: org }, customer);
-    if (!safeEqual(sig.trim().toLowerCase(), expected)) return 'bad_signature';
+    // So với mọi khoá đang nhận, không dừng ở khoá đầu khớp: thời gian trả lời không cho biết khoá nào đúng.
+    let matched = false;
+    for (const secret of secrets) {
+      if (secret && safeEqual(sig, computeMssSignatureV2(secret, ts, { method: req.method ?? 'GET', path, idempotencyKey: org }, customer))) matched = true;
+    }
+    if (!matched) return 'bad_signature';
     if (Math.abs(Math.floor(Date.now() / 1000) - Number(ts)) > MSS_TIMESTAMP_TOLERANCE_SEC) return 'stale_timestamp';
     return null;
   }

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { computeMssSignatureV2 } from '../mss/mss-signer';
 import { MssCustomerOrdersController } from '../mss/mss-customer-orders.controller';
 import { MssCustomerOrdersService } from '../mss/mss-customer-orders.service';
+import { MssReadGate } from '../mss/mss-read-gate';
 import {
   buildPartnerInboundOrderBody,
   PARTNER_INBOUND_PATH,
@@ -94,16 +95,21 @@ async function mssResponse() {
     shippingStatus: 'in_transit',
     trackingLink: 'https://tracking.example.com/BE123',
   };
-  const prisma = {
+  const tx = {
+    $executeRawUnsafe: async () => 0,
     user: { findFirst: async () => ({ id: 'u1' }) },
-    order: { findMany: async () => [row] },
+    order: {
+      findMany: async (args: { where: { userId?: string } }) => (args.where.userId ? [row] : []),
+    },
   };
+  const prisma = { $transaction: (fn: (t: typeof tx) => Promise<unknown>) => fn(tx) };
   const prev = process.env.ADMIN_BASE_URL;
   process.env.ADMIN_BASE_URL = 'https://admin.example.com';
   try {
     return await new MssCustomerOrdersController(
       new MssCustomerOrdersService(prisma as never),
-    ).customerOrders('0901234567');
+      new MssReadGate(),
+    ).customerOrders('0901234567', 'org-1', { setHeader: () => undefined });
   } finally {
     if (prev === undefined) delete process.env.ADMIN_BASE_URL;
     else process.env.ADMIN_BASE_URL = prev;

@@ -26,6 +26,7 @@ import { MssOrderEventsCallbackController } from './mss-order-events.controller'
 import { MssCustomerOrdersController } from './mss-customer-orders.controller';
 import { MssCustomerOrdersService } from './mss-customer-orders.service';
 import { MssIntegrationGuard } from './mss-integration.guard';
+import { MssReadGate } from './mss-read-gate';
 import { MssOrderEventsProcessor } from './mss-order-events.processor';
 import { MssOrderEventReconcileService } from './mss-order-events.reconcile';
 import { MSS_ZNS_HOLD, MssZnsHoldService } from './mss-zns-hold';
@@ -51,6 +52,7 @@ import { MssPointsEventSender } from './mss-points-event.sender';
   providers: [
     MssCustomerOrdersService,
     MssIntegrationGuard,
+    MssReadGate,
     { provide: MSS_SHARED_STORE, inject: [getQueueToken(QUEUE_PANCAKE_PUSH)], useFactory: (q: Queue) => new BullRedisSharedStore(q) },
     MssFlagsService,
     MssClient,
@@ -74,6 +76,6 @@ import { MssPointsEventSender } from './mss-points-event.sender';
     MssPointsEventSender,
     { provide: MSS_POINTS_EVENT_BRIDGE, useExisting: MssPointsEventSender },
   ],
-  exports: [MssFlagsService, MssClient, MssHealthService, MssInboundGuard, CommerceBackendResolver, MssOrderEventRecorder, MSS_ZNS_HOLD, MssCartEventRecorder, MssOrderMirrorRecorder, MSS_POINTS_EVENT_BRIDGE],
+  exports: [MssFlagsService, MssClient, MssHealthService, MssInboundGuard, CommerceBackendResolver, MssOrderEventRecorder, MSS_ZNS_HOLD, MssCartEventRecorder, MssOrderMirrorRecorder, MSS_POINTS_EVENT_BRIDGE, MssReadGate],
 })
 export class MssModule {}

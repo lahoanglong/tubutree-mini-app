@@ -55,6 +55,7 @@ describe('readChodeliPartnerOrderEnv', () => {
       'https://erp.example.test/api/integrations/partner-b2c/orders',
       'https://erp.example.test/api/partner/orders/inbound/',
       'https://erp.example.test/api/partner/orders/inbound?x=1',
+      'https://erp.example.test/api/partner/orders/inbound?',
       'https://erp.example.test/',
     ])
       expect(
@@ -76,9 +77,9 @@ describe('readChodeliPartnerOrderEnv', () => {
       );
       expect(chodeliPartnerOrderEnvProblem(env)).not.toContain(SECRET);
     }
-    expect(readChodeliPartnerOrderEnv({ ...on, PARTNER_B2C_ORDER_WEBHOOK_SECRET: '   ' })).toMatchObject(
-      { active: false, status: { SECRET: 'missing' } },
-    );
+    expect(
+      readChodeliPartnerOrderEnv({ ...on, PARTNER_B2C_ORDER_WEBHOOK_SECRET: '   ' }),
+    ).toMatchObject({ active: false, status: { SECRET: 'missing' } });
     expect(chodeliPartnerOrderEnvProblem(readChodeliPartnerOrderEnv(on))).toBeNull();
     expect(
       chodeliPartnerOrderEnvProblem(
