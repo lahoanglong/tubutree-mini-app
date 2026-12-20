@@ -30,14 +30,21 @@ describe('Kệ liên khu ở trang kết quả tìm (app-core)', () => {
     }
   });
 
-  it('discoverSeeAll: Mini dẫn về gian hàng khu (/s/<slug>) và combo quà; web về trang khu cố định', () => {
+  it('discoverSeeAll: Mini dẫn về gian hàng khu (/s/<slug>) và combo quà; web về trang khu khi trang đó đang mở', () => {
     expect(discoverSeeAll({ zone: 'flower', storefrontSlug: 'la-vie' }, 'miniapp')).toBe('/s/la-vie');
     expect(discoverSeeAll({ zone: 'food', storefrontSlug: 'cho deli' }, 'miniapp')).toBe('/s/cho%20deli');
     expect(discoverSeeAll({ zone: 'food', storefrontSlug: null }, 'miniapp')).toBeNull();
     expect(discoverSeeAll({ zone: 'gift', storefrontSlug: null }, 'miniapp')).toBe('/gift-combos');
-    expect(discoverSeeAll({ zone: 'flower', storefrontSlug: null }, 'web')).toBe('/hoa-tuoi');
-    expect(discoverSeeAll({ zone: 'food', storefrontSlug: 'x' }, 'web')).toBe('/thuc-pham');
+    const open = { food: true, flower: true };
+    expect(discoverSeeAll({ zone: 'flower', storefrontSlug: null }, 'web', open)).toBe('/hoa-tuoi');
+    expect(discoverSeeAll({ zone: 'food', storefrontSlug: 'x' }, 'web', open)).toBe('/thuc-pham');
     expect(discoverSeeAll({ zone: 'gift', storefrontSlug: null }, 'web')).toBe('/bo-qua-tang');
+  });
+
+  it('discoverSeeAll web: trang /thuc-pham hay /hoa-tuoi đang 404 (thiếu foodZone, cờ hoa tắt) thì không có nút, kệ vẫn hiện', () => {
+    expect(discoverSeeAll({ zone: 'food', storefrontSlug: 'cho-deli' }, 'web')).toBeNull();
+    expect(discoverSeeAll({ zone: 'food', storefrontSlug: 'cho-deli' }, 'web', { food: false, flower: true })).toBeNull();
+    expect(discoverSeeAll({ zone: 'flower', storefrontSlug: 'la-vie' }, 'web', { food: true, flower: false })).toBeNull();
   });
 
   it('tiêu đề kệ lấy từ shop-copy, mỗi khu một khoá có chữ', () => {

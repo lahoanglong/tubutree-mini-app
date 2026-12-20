@@ -2,6 +2,7 @@ import { DISCOVER_SEARCH_FLAG, FLOWER_STOREFRONT_SLUG } from '@tubutree/shared-t
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
+import { runInClientChannel } from '../../common/client-channel';
 import { CatalogService } from './catalog.service';
 import { foldVietnamese } from './search-text';
 import { ZONES_ENABLED_KEY, ZONE_FLOWER_ENABLED_KEY, ZONE_FOOD_ENABLED_KEY, ZONE_STOREFRONTS_KEY } from './zone-storefronts';
@@ -17,6 +18,10 @@ const ROWS: Row[] = [
   { id: 'd2', storefrontId: 'sf_food', name: 'Cá basa phi lê', stock: 5 },
   { id: 'd3', storefrontId: 'sf_food', name: 'Rau muống', stock: 5 },
   { id: 'd4', storefrontId: 'sf_food', name: 'Hoa hồng ăn được', stock: 5 },
+  // "cá" gấp dấu là "ca": khớp chuỗi con "Cà rốt", nhưng không phải nguyên từ "cá".
+  { id: 'd5', storefrontId: 'sf_food', name: 'Cà rốt Đà Lạt', stock: 5 },
+  { id: 'd6', storefrontId: 'sf_food', name: 'Sườn nướng mật ong', stock: 5 },
+  { id: 'd7', storefrontId: 'sf_food', name: 'Hộp quà Tết Chợ Deli', stock: 5 },
   { id: 't1', storefrontId: null, name: 'Hộp quà xanh Tubu', stock: 4 },
   { id: 'g1', storefrontId: 'sf_gifts', name: 'Hộp quà khu quà', stock: 4 },
 ];
@@ -29,16 +34,30 @@ const BASE_CFG = {
   [ZONE_STOREFRONTS_KEY]: { food: 'sf_food', gifts: 'sf_gifts' },
 };
 
+const listIn = (json: string, field: string) => json.match(new RegExp(`"${field}":\\{"in":\\[([^\\]]*)\\]`))?.[1]?.replace(/"/g, '').split(',');
+
 function build(cfg: Record<string, unknown>, opts: { failTerm?: string } = {}) {
+  const active = { now: 0, max: 0 };
   const queryRaw = jest.fn(async (sql: Prisma.Sql) => {
+    active.now++;
+    active.max = Math.max(active.max, active.now);
+    await new Promise((r) => setTimeout(r, 1));
+    active.now--;
     // textMatchSql: mỗi từ đã gấp dấu là một mẫu LIKE `%từ%` (nối AND); mẫu xếp hạng cả cụm nối từ bằng `_` nên bỏ qua.
     const words = [...new Set(sql.values.filter((v): v is string => typeof v === 'string' && /^%[^%_]+%$/.test(v)).map((v) => v.replace(/%/g, '')))];
     if (opts.failTerm && words.join(' ') === foldVietnamese(opts.failTerm)) throw new Error('db down');
     return ROWS.filter((r) => words.every((w) => foldVietnamese(r.name).includes(w))).map((r) => ({ id: r.id }));
   });
+  // Giả `findMany` đọc điều kiện thật: lọc theo `id in`, `storefrontId in`, và giữ điều kiện để test soi (công khai, kênh Mini).
   const findMany = jest.fn(async (args: { where: unknown }) => {
-    const ids = JSON.stringify(args.where).match(/"in":\[([^\]]*)\]/)?.[1]?.replace(/"/g, '').split(',') ?? [];
-    return ROWS.filter((r) => ids.includes(r.id)).map((r) => ({ id: r.id, storefrontId: r.storefrontId }));
+    const json = JSON.stringify(args.where);
+    const ids = listIn(json, 'id');
+    const sfs = listIn(json, 'storefrontId');
+    return ROWS.filter((r) => (!ids || ids.includes(r.id)) && (!sfs || (r.storefrontId !== null && sfs.includes(r.storefrontId)))).map((r) => ({
+      id: r.id,
+      storefrontId: r.storefrontId,
+      name: r.name,
+    }));
   });
   const prisma = {
     product: { findMany },
@@ -58,7 +77,7 @@ function build(cfg: Record<string, unknown>, opts: { failTerm?: string } = {}) {
   const toCards = jest
     .spyOn(svc as unknown as { toCards: (rows: { id: string }[]) => Promise<unknown[]> }, 'toCards')
     .mockImplementation(async (rows) => rows.map((r) => ({ id: r.id, inStock: (ROWS.find((x) => x.id === r.id)?.stock ?? 0) > 0 })));
-  return { svc, queryRaw, findMany, toCards };
+  return { svc, queryRaw, findMany, toCards, active, cfg };
 }
 
 const railIds = (out: { rails: { zone: string; items: unknown[] }[] }) => out.rails.map((r) => [r.zone, (r.items as { id: string }[]).map((c) => c.id)]);
@@ -85,11 +104,24 @@ describe('CatalogService.discover: tìm theo nhu cầu liên khu', () => {
     expect(out.rails.map((r) => r.storefrontSlug)).toEqual([FLOWER_STOREFRONT_SLUG, null]);
   });
 
-  it('"bữa tối nhanh": một kệ Thực phẩm xen kẽ thịt, cá, rau', async () => {
+  it('"bữa tối nhanh": một kệ Thực phẩm xen kẽ thịt, cá, rau; "cá" không kéo "Cà rốt" vào (khớp nguyên từ giữ dấu)', async () => {
     const out = await build(BASE_CFG).svc.discover('bữa tối nhanh');
     expect(out.intent).toBe('quick_dinner');
     expect(railIds(out)).toEqual([['food', ['d1', 'd2', 'd3']]]);
     expect(out.rails[0]!.storefrontSlug).toBeNull();
+  });
+
+  it('nhu cầu không nuốt tên món: "sườn nướng" (nhu cầu tiệc) vẫn ra đúng món sườn nướng của khu Thực phẩm, đứng đầu', async () => {
+    const out = await build(BASE_CFG).svc.discover('sườn nướng');
+    expect(out.intent).toBe('party');
+    expect(railIds(out)).toEqual([['food', ['d6', 'd3']]]);
+  });
+
+  it('khu Thực phẩm đang đóng: "Hộp quà Tết Chợ Deli" khớp từ khoá quà nhưng không lọt vào kệ Hộp quà xanh', async () => {
+    const out = await build({ ...BASE_CFG, [ZONE_FOOD_ENABLED_KEY]: false }).svc.discover('hộp quà');
+    expect(out.intent).toBe('gift');
+    expect(railIds(out)[0]).toEqual(['gift', ['t1']]);
+    expect(railIds(out).flatMap(([, ids]) => ids)).not.toContain('d7');
   });
 
   it('khu Hoa nhận ra theo slug cố định khi chưa khai trong catalog.zone_storefronts; tên món không có nhu cầu ra kệ từng khu', async () => {
@@ -113,13 +145,54 @@ describe('CatalogService.discover: tìm theo nhu cầu liên khu', () => {
     expect(railIds(out)).toEqual([['food', ['d2', 'd3']]]);
   });
 
-  it('đệm 30 giây theo từ khoá đã gấp dấu: gõ có dấu và không dấu dùng chung, không truy vấn lại', async () => {
+  it('đệm 30 giây theo từ khoá (không phân biệt hoa thường): gõ lại không truy vấn lại', async () => {
     const t = build(BASE_CFG);
     const a = await t.svc.discover('bữa tối nhanh');
     const calls = t.queryRaw.mock.calls.length;
-    const b = await t.svc.discover('BUA TOI NHANH');
+    const b = await t.svc.discover('Bữa Tối Nhanh');
     expect(b).toBe(a);
     expect(t.queryRaw.mock.calls.length).toBe(calls);
+  });
+
+  it('thêm đuôi ngẫu nhiên không né được đệm: từ khoá của bảng nhu cầu đệm riêng, lượt sau chỉ tìm thêm đúng chữ khách gõ', async () => {
+    const t = build(BASE_CFG);
+    await t.svc.discover('bữa tối nhanh');
+    const calls = t.queryRaw.mock.calls.length;
+    await t.svc.discover('bữa tối nhanh a1');
+    expect(t.queryRaw.mock.calls.length).toBe(calls + 1);
+  });
+
+  it('một lượt tìm chạy tối đa 2 câu khớp chữ cùng lúc; hai lượt trùng đang chạy dùng chung một lần tính', async () => {
+    const t = build(BASE_CFG);
+    const [a, b] = await Promise.all([t.svc.discover('bữa tối nhanh'), t.svc.discover('bữa tối nhanh')]);
+    expect(a).toBe(b);
+    expect(t.active.max).toBeLessThanOrEqual(2);
+    // 6 từ khoá Thực phẩm (chữ khách gõ + 5 từ của bảng); Hoa chỉ tìm lại chữ khách gõ, đã có.
+    expect(t.queryRaw).toHaveBeenCalledTimes(6);
+  });
+
+  it('đóng khu là lượt sau hết kệ khu ngay, không chờ hết hạn đệm (khu đang mở nằm trong khoá đệm)', async () => {
+    const t = build({ ...BASE_CFG });
+    expect(railIds(await t.svc.discover('hoa hồng')).map(([z]) => z)).toEqual(['flower', 'food']);
+    t.cfg[ZONE_FLOWER_ENABLED_KEY] = false;
+    expect(railIds(await t.svc.discover('hoa hồng')).map(([z]) => z)).toEqual(['food']);
+  });
+
+  it('kênh Mini: mọi câu đọc hàng có điều kiện công khai và loại nhóm hạn chế; đệm tách theo kênh', async () => {
+    const t = build(BASE_CFG);
+    await runInClientChannel({ miniapp: true, hideRestricted: true }, () => t.svc.discover('hoa hồng'));
+    expect(t.findMany.mock.calls.length).toBeGreaterThan(0);
+    for (const [args] of t.findMany.mock.calls) {
+      const where = JSON.stringify((args as { where: unknown }).where);
+      expect(where).toContain('"isActive":true');
+      expect(where).toContain('"approvalStatus":"APPROVED"');
+      expect(where).toContain('"NOT"');
+    }
+    const miniCalls = t.queryRaw.mock.calls.length;
+    t.findMany.mockClear();
+    await t.svc.discover('hoa hồng');
+    expect(t.queryRaw.mock.calls.length).toBeGreaterThan(miniCalls);
+    for (const [args] of t.findMany.mock.calls) expect(JSON.stringify((args as { where: unknown }).where)).not.toContain('"NOT"');
   });
 
   it('không có món nào khớp: rails rỗng, không dựng thẻ', async () => {

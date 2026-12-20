@@ -1,21 +1,22 @@
-import { DISCOVER_INTENTS, DISCOVER_RAIL_LIMIT, detectIntent, discoverPlan, pickRails } from './cross-zone-discover';
+import { DISCOVER_INTENTS, DISCOVER_RAIL_LIMIT, detectIntent, discoverPlan, nameHasTerm, pickRails } from './cross-zone-discover';
 import { foldVietnamese } from './search-text';
 
 const both = new Set(['flower', 'food'] as const);
 
 describe('Tìm theo nhu cầu liên khu: nhận nhu cầu', () => {
-  it('"quà sinh nhật" là sinh nhật: Hoa trước, rồi Hộp quà xanh; không có Thực phẩm', () => {
+  it('"quà sinh nhật" là sinh nhật: Hoa trước, rồi Hộp quà xanh; Thực phẩm chỉ tìm đúng chữ khách gõ (không ra món thì không có kệ)', () => {
     const plan = discoverPlan('quà sinh nhật', both);
     expect(plan.intent).toBe('birthday');
-    expect(plan.groups.map((g) => g.zone)).toEqual(['flower', 'gift']);
+    expect(plan.groups.map((g) => g.zone)).toEqual(['flower', 'gift', 'food']);
+    expect(plan.groups[2]!.terms).toEqual(['quà sinh nhật']);
   });
 
-  it('"bữa tối nhanh" chỉ ra Thực phẩm, nhiều từ khoá món để kệ đa dạng', () => {
+  it('"bữa tối nhanh" ra Thực phẩm với nhiều từ khoá món để kệ đa dạng; Hoa chỉ tìm đúng chữ khách gõ', () => {
     const plan = discoverPlan('Bữa tối nhanh', both);
     expect(plan.intent).toBe('quick_dinner');
-    expect(plan.groups).toHaveLength(1);
-    expect(plan.groups[0]!.zone).toBe('food');
-    expect(plan.groups[0]!.terms.length).toBeGreaterThan(2);
+    expect(plan.groups.map((g) => g.zone)).toEqual(['food', 'flower']);
+    expect(plan.groups[0]!.terms.length).toBeGreaterThan(3);
+    expect(plan.groups[1]!.terms).toEqual(['Bữa tối nhanh']);
   });
 
   it('gõ không dấu và hoa thường vẫn nhận: "QUA SINH NHAT", "bua toi"', () => {
@@ -42,9 +43,29 @@ describe('Tìm theo nhu cầu liên khu: nhận nhu cầu', () => {
     ]);
   });
 
+  it('có nhu cầu vẫn tìm đúng chữ khách gõ trước tiên, ở mọi khu đang mở: "bánh kem sinh nhật" có kệ Thực phẩm, "sườn nướng" ra sườn', () => {
+    const cake = discoverPlan('bánh kem sinh nhật', both);
+    expect(cake.intent).toBe('birthday');
+    expect(cake.raw).toBe('bánh kem sinh nhật');
+    expect(cake.groups.map((g) => g.zone)).toEqual(['flower', 'gift', 'food']);
+    for (const g of cake.groups) expect(g.terms[0]).toBe('bánh kem sinh nhật');
+    expect(cake.groups[2]!.terms).toEqual(['bánh kem sinh nhật']);
+    const ribs = discoverPlan('sườn nướng', both);
+    expect(ribs.intent).toBe('party');
+    expect(ribs.groups[0]!.terms[0]).toBe('sườn nướng');
+    expect(discoverPlan('hoa hồng', both).raw).toBe('hoa hồng');
+  });
+
+  it('"ăn chay" không phải nhu cầu ăn lành (từ khoá có ức gà); "đồ tang" không phải quà tặng', () => {
+    expect(detectIntent(foldVietnamese('ăn chay'))).toBeNull();
+    expect(detectIntent(foldVietnamese('đồ tang'))?.key).not.toBe('gift');
+  });
+
   it('khu đang đóng công khai không có nhóm; Hộp quà xanh (hàng Tubu) không phụ thuộc cờ khu', () => {
-    expect(discoverPlan('quà sinh nhật', new Set(['food'] as const)).groups.map((g) => g.zone)).toEqual(['gift']);
-    expect(discoverPlan('bữa tối nhanh', new Set(['flower'] as const)).groups).toEqual([]);
+    expect(discoverPlan('quà sinh nhật', new Set(['food'] as const)).groups.map((g) => g.zone)).toEqual(['gift', 'food']);
+    expect(discoverPlan('quà sinh nhật', new Set()).groups.map((g) => g.zone)).toEqual(['gift']);
+    expect(discoverPlan('bữa tối nhanh', new Set(['flower'] as const)).groups).toEqual([{ zone: 'flower', terms: ['bữa tối nhanh'] }]);
+    expect(discoverPlan('bữa tối nhanh', new Set()).groups).toEqual([]);
     expect(discoverPlan('hoa hồng', new Set()).groups).toEqual([]);
   });
 
@@ -123,5 +144,22 @@ describe('Tìm theo nhu cầu liên khu: chọn thẻ cho từng kệ', () => {
       zoneOf,
     );
     expect(rails).toEqual([{ zone: 'food', ids: ['d1'] }]);
+  });
+});
+
+describe('Tìm theo nhu cầu liên khu: từ khoá trong bảng khớp nguyên từ trong tên', () => {
+  it('giữ dấu khi so: "cá" không khớp "Cà rốt", "ức gà" không khớp "Thực phẩm gạo", "hộp quà" không khớp "phù hợp ... quả"', () => {
+    expect(nameHasTerm('Cà rốt Đà Lạt', 'cá')).toBe(false);
+    expect(nameHasTerm('Cải ngọt', 'cá')).toBe(false);
+    expect(nameHasTerm('Phi lê cá basa', 'cá')).toBe(true);
+    expect(nameHasTerm('Thực phẩm gạo lứt', 'ức gà')).toBe(false);
+    expect(nameHasTerm('Ức gà phi lê 500g', 'ức gà')).toBe(true);
+    expect(nameHasTerm('Bình nước phù hợp hoa quả', 'hộp quà')).toBe(false);
+    expect(nameHasTerm('Hộp quà Tubu Xanh', 'hộp quà')).toBe(true);
+  });
+
+  it('tên không dấu (hàng đối tác nhập thiếu dấu) thì so không dấu', () => {
+    expect(nameHasTerm('Uc ga phi le', 'ức gà')).toBe(true);
+    expect(nameHasTerm('Ca rot', 'cá')).toBe(true);
   });
 });

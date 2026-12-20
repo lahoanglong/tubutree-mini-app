@@ -50,7 +50,8 @@ export const DISCOVER_INTENTS: readonly DiscoverRule[] = [
   },
   {
     key: 'gift',
-    match: ['qua tang', 'tang qua', 'qua bieu', 'mon qua', 'hop qua', 'set qua', 'gio qua', 'do tang'],
+    // Không có "do tang": gấp dấu thì "đồ tang" (viếng) trùng "đồ tặng".
+    match: ['qua tang', 'tang qua', 'qua bieu', 'mon qua', 'hop qua', 'set qua', 'gio qua'],
     groups: [
       { zone: 'gift', terms: GIFT_TERMS },
       { zone: 'flower', terms: ['bó hoa', 'hộp hoa', 'giỏ hoa'] },
@@ -73,7 +74,8 @@ export const DISCOVER_INTENTS: readonly DiscoverRule[] = [
   },
   {
     key: 'healthy',
-    match: ['eat clean', 'an kieng', 'giam can', 'healthy', 'an chay', 'an lanh'],
+    // Không có "ăn chay": từ khoá nhóm có ức gà. "ăn chay" đi đường tên món (chữ khách gõ trong từng khu).
+    match: ['eat clean', 'an kieng', 'giam can', 'healthy', 'an lanh'],
     groups: [{ zone: 'food', terms: ['rau', 'ức gà', 'hạt', 'đậu hũ', 'trái cây'] }],
   },
 ];
@@ -86,18 +88,48 @@ export function detectIntent(folded: string): DiscoverRule | null {
   return DISCOVER_INTENTS.find((r) => r.match.some((p) => hay.includes(` ${p} `))) ?? null;
 }
 
+export type DiscoverPlan = { intent: DiscoverIntentKey | null; raw: string; groups: DiscoverGroupPlan[] };
+
 /**
- * Các kệ cần tìm cho một từ khoá. Có nhu cầu: theo bảng. Không có: chữ khách gõ trong từng khu đối tác đang mở (hàng khu bị ẩn khỏi tìm kiếm
- * chung, nên đây là lối duy nhất để "hoa hồng" gõ ở ô tìm chung thấy hoa La Vie). Hàng Tubu không lặp ở đây vì lưới kết quả bên dưới đã có.
+ * Các kệ cần tìm cho một từ khoá. Chữ khách gõ (`raw`) luôn là từ khoá đầu ở mọi khu đối tác đang mở: hàng khu bị ẩn khỏi tìm kiếm chung, nên đây là
+ * lối duy nhất để "hoa hồng" hay "sườn nướng" gõ ở ô tìm chung thấy hàng khu. Có nhu cầu thì thêm từ khoá của bảng sau chữ khách gõ ("bánh kem sinh
+ * nhật" vẫn có kệ Thực phẩm). Hàng Tubu chỉ có kệ khi nhu cầu cần (Hộp quà xanh), vì lưới kết quả bên dưới đã có hàng Tubu theo chữ khách gõ.
  */
-export function discoverPlan(raw: string, open: ReadonlySet<DiscoverOpenZone>): { intent: DiscoverIntentKey | null; groups: DiscoverGroupPlan[] } {
+export function discoverPlan(raw: string, open: ReadonlySet<DiscoverOpenZone>): DiscoverPlan {
   const q = raw.trim();
   const folded = foldVietnamese(q);
-  if (folded.length < MIN_CHARS) return { intent: null, groups: [] };
+  if (folded.length < MIN_CHARS) return { intent: null, raw: q, groups: [] };
   const usable = (z: DiscoverZone) => z === 'gift' || open.has(z);
   const rule = detectIntent(folded);
-  if (rule) return { intent: rule.key, groups: rule.groups.filter((g) => usable(g.zone)).map((g) => ({ zone: g.zone, terms: [...g.terms] })) };
-  return { intent: null, groups: (['flower', 'food'] as const).filter(usable).map((zone) => ({ zone, terms: [q] })) };
+  const groups: DiscoverGroupPlan[] = (rule?.groups ?? []).filter((g) => usable(g.zone)).map((g) => ({ zone: g.zone, terms: [q, ...g.terms.filter((t) => t !== q)] }));
+  for (const zone of ['flower', 'food'] as const) if (usable(zone) && !groups.some((g) => g.zone === zone)) groups.push({ zone, terms: [q] });
+  return { intent: rule?.key ?? null, raw: q, groups };
+}
+
+/** `fn` cho từng phần tử, tối đa `limit` lời gọi cùng lúc, giữ thứ tự đầu vào: một lượt tìm không chiếm quá `limit` kết nối DB. */
+export async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(Math.max(1, limit), items.length) }, worker));
+  return out;
+}
+
+const wordsOf =(s: string) => s.toLowerCase().normalize('NFC').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/**
+ * Tên có đủ các từ của từ khoá bảng (nguyên từ, giữ dấu) không. Đường khớp chữ chung so chuỗi con không dấu, nên "cá" khớp "cà rốt", "cải"; từ khoá
+ * của bảng nhu cầu đi qua lọc này, chữ khách gõ thì không (khách có thể gõ thiếu dấu, sai chính tả). Tên không dấu nào thì so không dấu.
+ */
+export function nameHasTerm(name: string, term: string): boolean {
+  const plain = foldVietnamese(name) === name.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+  const words = new Set(wordsOf(plain ? foldVietnamese(name) : name));
+  return wordsOf(plain ? foldVietnamese(term) : term).every((w) => words.has(w));
 }
 
 /**

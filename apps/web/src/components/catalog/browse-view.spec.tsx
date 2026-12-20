@@ -119,6 +119,7 @@ beforeEach(() => {
     '/search/suggest': () => [{ slug: 'nrc', name: 'Nước rửa chén', thumbnail: null, basePrice: 65000 }],
     '/flash-sales/active': () => [],
     '/search/discover': () => ({ intent: null, rails: [] }),
+    '/config/public': () => ({}),
   };
 });
 afterEach(() => {
@@ -1566,6 +1567,7 @@ describe('BrowseView — kệ liên khu (GET /search/discover)', () => {
     nav.search = 'q=qu%C3%A0+sinh+nh%E1%BA%ADt';
     routes['/products'] = () => pageOf([], 0);
     routes['/search/discover'] = () => BIRTHDAY;
+    routes['/config/public'] = () => ({ flowerZoneEnabled: true });
     const { container } = mount();
     await flush();
     expect(headings(container)).toEqual(expect.arrayContaining(['Hoa tươi', 'Hộp quà xanh']));
@@ -1575,6 +1577,36 @@ describe('BrowseView — kệ liên khu (GET /search/discover)', () => {
     expect(container.querySelector('a[href="/hoa-tuoi"]')).not.toBeNull();
     expect(container.querySelector('a[href="/bo-qua-tang"]')).not.toBeNull();
     expect(http.get.mock.calls.find(([p]) => p === '/search/discover')?.[1]).toEqual({ query: { q: 'quà sinh nhật' }, anonymous: true });
+  });
+
+  it('trang /hoa-tuoi đang 404 (cấu hình chưa bật khu Hoa): kệ Hoa vẫn hiện nhưng không có nút dẫn vào trang lỗi', async () => {
+    nav.search = 'q=hoa';
+    routes['/products'] = () => pageOf([], 0);
+    routes['/search/discover'] = () => BIRTHDAY;
+    const { container } = mount();
+    await flush();
+    expect(headings(container)).toContain('Hoa tươi');
+    expect(container.querySelector('a[href="/hoa-tuoi"]')).toBeNull();
+    expect(container.querySelector('a[href="/bo-qua-tang"]')).not.toBeNull();
+  });
+
+  it('đang lọc (còn hàng): không gọi kệ, màn trống giữ lối xoá bộ lọc', async () => {
+    nav.search = 'q=qu%C3%A0+sinh+nh%E1%BA%ADt&inStock=1';
+    routes['/products'] = () => pageOf([], 0);
+    routes['/search/discover'] = () => BIRTHDAY;
+    const { container } = mount();
+    await flush();
+    expect(http.get.mock.calls.some(([p]) => p === '/search/discover')).toBe(false);
+    expect(container.textContent).toContain('Không tìm thấy');
+    expect(headings(container)).not.toContain('Hoa tươi');
+  });
+
+  it('lưới có hàng thì hiện ngay, không chờ kệ còn đang tải', async () => {
+    nav.search = 'q=hoa';
+    routes['/search/discover'] = () => new Promise(() => {});
+    const { container } = mount();
+    await flush();
+    expect(container.querySelector('a[href="/san-pham/sp-1"]')).not.toBeNull();
   });
 
   it('kệ dựng sẵn từ máy chủ: có ngay ở lần vẽ đầu, trình duyệt không gọi lại', async () => {

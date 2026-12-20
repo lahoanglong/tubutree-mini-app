@@ -33,7 +33,7 @@ import { subscribePct } from '@tubutree/app-core/commerce/pdp-info';
 import { clearRecentSearches, pushRecentSearch, readRecentSearches, RECENT_SEARCHES_CHANGED_EVENT } from '@/lib/recent-searches';
 import {
   BROWSE_PATH, CLEAR_SEARCH_PATCH, EMPTY_SEARCH_STATE, PAGE_LIMIT, activeFilterChips, activeFilterCount, browseHref, isBrowseHub, isBrowseRoot,
-  toCatalogQuery, withListMode, type FilterDraft, type SearchState, type TitleScope,
+  isKeywordOnly, toCatalogQuery, withListMode, type FilterDraft, type SearchState, type TitleScope,
 } from '@/lib/search-state';
 import { useBrowseState } from '@/lib/use-browse-state';
 import { usePressLock } from '@/lib/use-press-lock';
@@ -233,8 +233,10 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
   const firstPage = products.data?.pages[0] as (CatalogPage & SearchCorrection) | undefined;
   // Kệ liên khu (Hoa, Thực phẩm, Hộp quà xanh) trên lưới khi có từ khoá; cờ tắt thì API trả rỗng và không vẽ gì.
   const discoverOpts = discoverQuery(coreHttp, state.q);
-  const discover = useQuery({ ...discoverOpts, enabled: discoverOpts.enabled && !hubState, ...(seeded?.discover ? { initialData: seeded.discover } : {}) });
-  const rails = discover.data && discover.data.rails.length > 0 ? discover.data : null;
+  // Kệ chỉ theo từ khoá: đang lọc (danh mục, giá, còn hàng...) thì không có kệ, để màn trống vẫn giữ lối "Xoá tìm kiếm & bộ lọc".
+  const plainQuery = isKeywordOnly(state);
+  const discover = useQuery({ ...discoverOpts, enabled: discoverOpts.enabled && !hubState && plainQuery, ...(seeded?.discover ? { initialData: seeded.discover } : {}) });
+  const rails = plainQuery && discover.data && discover.data.rails.length > 0 ? discover.data : null;
   // Bước chịu gõ sai đã thay kết quả: "Đang hiện kết quả cho …" trên lưới, hay "Ý bạn là …?" khi bộ lọc khác loại hết.
   const didYouMean = firstPage?.corrected ? (firstPage.didYouMean ?? null) : null;
   // Link phân trang cũ (?page=9 khi danh sách chỉ còn 3 trang) mà máy chủ không dựng sẵn: về trang cuối thay vì báo "không có sản phẩm"
@@ -341,8 +343,8 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
   const root = isBrowseRoot(state);
   const categoryName = state.category ? findCategory(categoriesQ.data, state.category)?.name : undefined;
   const segmentName = state.segment ? segmentLabel(state.segment) : undefined;
-  // Chờ cả kệ để lưới không bị đẩy xuống khi kệ về sau; kệ lỗi thì bỏ qua (isLoading tắt), lưới vẫn hiện.
-  const resultsLoading = products.isLoading || pastLastPage || discover.isLoading;
+  // Lưới có hàng (kể cả lưới dựng sẵn ở máy chủ) thì hiện ngay; lưới rỗng thì chờ kệ để không loé màn "Không tìm thấy". Kệ lỗi thì isLoading tắt.
+  const resultsLoading = products.isLoading || pastLastPage || (discover.isLoading && list.length === 0);
   // Lưới rỗng mà đã có kệ khu ("quà sinh nhật", "bữa tối nhanh"): kệ là kết quả, không vẽ màn "Không tìm thấy".
   const railsOnly = rails !== null && !products.isLoading && !products.isError && list.length === 0;
   const noResults = !discover.isLoading && !products.isLoading && !products.isError && list.length === 0 && !rails;

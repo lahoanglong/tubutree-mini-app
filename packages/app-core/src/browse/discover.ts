@@ -12,7 +12,8 @@ export type DiscoverPlatform = 'miniapp' | 'web';
 
 const MAX_RAILS = DISCOVER_ZONES.length;
 const MIN_CHARS = 2;
-const EMPTY: DiscoverRails = { intent: null, rails: [] };
+export const EMPTY_DISCOVER: DiscoverRails = { intent: null, rails: [] };
+const EMPTY = EMPTY_DISCOVER;
 
 /** Khoá chữ tiêu đề của từng kệ trong `shop-copy.ts`; Thực phẩm dùng lại tên khu đã có. */
 export const DISCOVER_TITLE_KEY: Record<DiscoverZone, string> = {
@@ -41,9 +42,20 @@ export function normalizeDiscover(body: unknown): DiscoverRails {
   return { intent: typeof b.intent === 'string' ? (b.intent as DiscoverIntentKey) : null, rails };
 }
 
-/** Đích "Xem tất cả": Mini mở gian hàng khu (`/s/<slug>`, không có slug thì không có nút) hay trang combo quà; web về trang khu cố định. */
-export function discoverSeeAll(rail: Pick<DiscoverRail<unknown>, 'zone' | 'storefrontSlug'>, platform: DiscoverPlatform): string | null {
-  if (platform === 'web') return rail.zone === 'flower' ? '/hoa-tuoi' : rail.zone === 'food' ? '/thuc-pham' : '/bo-qua-tang';
+/** Trang khu của web đang mở không: `/thuc-pham` cần `foodZone` (foodZonePageOf), `/hoa-tuoi` cần `flowerZoneEnabled`; không thì hai trang trả 404. */
+export type DiscoverZonePages = { food: boolean; flower: boolean };
+const NO_ZONE_PAGES: DiscoverZonePages = { food: false, flower: false };
+
+/**
+ * Đích "Xem tất cả": Mini mở gian hàng khu (`/s/<slug>`, không có slug thì không có nút) hay trang combo quà; web về trang khu khi trang đó đang mở
+ * (kệ có hàng khu chỉ cần cờ công khai của khu, còn trang khu web cần thêm cấu hình), không thì kệ không có nút.
+ */
+export function discoverSeeAll(rail: Pick<DiscoverRail<unknown>, 'zone' | 'storefrontSlug'>, platform: DiscoverPlatform, zonePages: DiscoverZonePages = NO_ZONE_PAGES): string | null {
+  if (platform === 'web') {
+    if (rail.zone === 'gift') return '/bo-qua-tang';
+    if (rail.zone === 'flower') return zonePages.flower ? '/hoa-tuoi' : null;
+    return zonePages.food ? '/thuc-pham' : null;
+  }
   if (rail.zone === 'gift') return '/gift-combos';
   return rail.storefrontSlug ? `/s/${encodeURIComponent(rail.storefrontSlug)}` : null;
 }

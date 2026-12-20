@@ -181,10 +181,12 @@ export default function BrowsePage() {
   const list = uniqueById(products.data?.pages.flatMap((pg) => pg.data) ?? []);
   // Kệ liên khu (Hoa, Thực phẩm, Hộp quà xanh) trên lưới khi có từ khoá; cờ tắt thì API trả rỗng và không vẽ gì.
   const discoverOpts = discoverQuery(coreHttp, state.q);
-  const discover = useQuery({ ...discoverOpts, enabled: discoverOpts.enabled && !hubState });
-  const rails = discover.data && discover.data.rails.length > 0 ? discover.data : null;
-  // Chờ cả kệ để lưới không bị đẩy xuống khi kệ về sau; kệ lỗi thì bỏ qua (isLoading tắt), lưới vẫn hiện.
-  const resultsLoading = products.isLoading || discover.isLoading;
+  // Kệ chỉ theo từ khoá: đang lọc (danh mục, giá, còn hàng...) thì không có kệ, để màn trống vẫn giữ lối "Xoá tìm kiếm & bộ lọc".
+  const plainQuery = !state.category && !state.segment && activeFilterCount(state) === 0;
+  const discover = useQuery({ ...discoverOpts, enabled: discoverOpts.enabled && !hubState && plainQuery });
+  const rails = plainQuery && discover.data && discover.data.rails.length > 0 ? discover.data : null;
+  // Lưới có hàng thì hiện ngay, kệ về sau chen lên trên; lưới rỗng thì chờ kệ để không loé màn "Không tìm thấy". Kệ lỗi thì isLoading tắt.
+  const resultsLoading = products.isLoading || (discover.isLoading && list.length === 0);
   // Lưới rỗng mà đã có kệ khu ("quà sinh nhật", "bữa tối nhanh"): kệ là kết quả, không vẽ màn "Không tìm thấy".
   const railsOnly = rails !== null && !products.isLoading && !products.isError && list.length === 0;
 

@@ -610,6 +610,22 @@ describe('BrowsePage (DS v2, spec 5b.2)', () => {
       expect(await screen.findByText('Không tìm thấy "yyy"')).toBeInTheDocument();
       expect(screen.queryByRole('heading', { name: 'Hoa tươi' })).toBeNull();
     });
+
+    it('đang lọc (còn hàng): không gọi kệ, màn trống giữ nút "Xoá tìm kiếm & bộ lọc"', async () => {
+      mocks.fetchCatalog.mockResolvedValue(pageOf([]));
+      routeDiscover(discoverBody);
+      renderAt('/browse?q=qu%C3%A0%20sinh%20nh%E1%BA%ADt&inStock=1');
+      expect(await screen.findByRole('button', { name: 'Xoá tìm kiếm & bộ lọc' })).toBeInTheDocument();
+      expect(mocks.coreGet).not.toHaveBeenCalledWith('/search/discover', expect.anything());
+      expect(screen.queryByRole('heading', { name: 'Hoa tươi' })).toBeNull();
+    });
+
+    it('lưới có hàng thì hiện ngay, không chờ kệ còn đang tải', async () => {
+      mocks.coreGet.mockImplementation(async (path: string) => (path === '/search/discover' ? new Promise(() => {}) : { data: [], meta: { page: 1, limit: 10, total: 0 } }));
+      renderAt('/browse?q=rau');
+      await listPainted();
+      expect(screen.getByTestId('catalog-grid')).toBeInTheDocument();
+    });
   });
 
   it('không có kết quả → EmptyState + "Xoá tìm kiếm & bộ lọc" (giữ sort)', async () => {

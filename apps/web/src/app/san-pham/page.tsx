@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { fetchBrands, fetchCatalog, fetchCategories } from '@tubutree/app-core/api/catalog';
 import { fetchBestSellers } from '@tubutree/app-core/api/browse';
-import { fetchDiscover } from '@tubutree/app-core/browse/discover';
+import { EMPTY_DISCOVER, fetchDiscover } from '@tubutree/app-core/browse/discover';
 import { canonicalBrandName } from '@tubutree/app-core/brand-origins';
 import { categoryTrail } from '@tubutree/app-core/browse/category-tree';
 import { shelf } from '@tubutree/app-core/merch/shelves';
@@ -16,7 +16,7 @@ import { BROWSE_INDEX_MAX_PAGE, browseBreadcrumb, browseMetadata, browseNoindex 
 import { browseText } from '@/lib/browse-text';
 import { jsonLdScript, type SeoClaimOptions } from '@/lib/product-seo';
 import { browseCollectionJsonLd, withBrowseSocial } from '@/lib/seo/browse-structured-data';
-import { BROWSE_PATH, PAGE_LIMIT, appendForeignParams, isBrowseHub, isBrowseRoot, parseSearchState, serializeSearchState, toCatalogQuery, type SearchState } from '@/lib/search-state';
+import { BROWSE_PATH, PAGE_LIMIT, appendForeignParams, isBrowseHub, isBrowseRoot, isKeywordOnly, parseSearchState, serializeSearchState, toCatalogQuery, type SearchState } from '@/lib/search-state';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import { fillWebCopy } from '@tubutree/app-core/commerce/web-only-copy';
 
@@ -165,8 +165,9 @@ export default async function BrowsePage({ searchParams }: { searchParams: Brows
     orUndefined(fetchCategories(http)),
     plainList ? loadList() : undefined,
     isBrowseRoot(state) ? orUndefined(fetchRefillLanding(http)) : undefined,
-    // Kệ liên khu cùng HTML đầu (lưới cũng dựng sẵn): kệ về sau ở trình duyệt sẽ đẩy lưới xuống. Lỗi thì trình duyệt tự tải lại.
-    !hub && state.q.trim() !== '' ? orUndefined(fetchDiscover(http, state.q)) : undefined,
+    // Kệ liên khu cùng HTML đầu (lưới cũng dựng sẵn): kệ về sau ở trình duyệt sẽ đẩy lưới xuống. Đệm 30 giây như đệm của API, để tắt cờ hay
+    // đóng khu không còn kệ cũ tới 5 phút. Lỗi thì coi như không có kệ: lưới dựng sẵn vẫn ra ngay, trình duyệt không chờ hay gọi lại.
+    !hub && isKeywordOnly(state) ? fetchDiscover(createServerHttp({ revalidate: 30 }), state.q).catch(() => EMPTY_DISCOVER) : undefined,
   ]);
   const listed = plainList ? early : !hub && isServerListState(state, startPage, brands, categories) ? await loadList() : undefined;
   const catalog = startPage <= SSR_MAX_PAGE ? listed : undefined;

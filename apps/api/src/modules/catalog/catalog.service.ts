@@ -9,7 +9,7 @@ import {
   isPreorderVariations,
   type JwtPayload, PRODUCT_SLUGS_LIST_MAX, FLOWER_STOREFRONT_SLUG, PRODUCT_FACETS, parseFacetList, productFacetKeys, type ProductFacetKeys, type ProductFacetKind,
   DISCOVER_SEARCH_FLAG, type DiscoverRail, type DiscoverResult } from '@tubutree/shared-types';
-import { discoverPlan, pickRails, type DiscoverGroupPlan, type DiscoverOpenZone } from './cross-zone-discover';
+import { discoverPlan, mapLimit, nameHasTerm, pickRails, type DiscoverOpenZone, type DiscoverPlan } from './cross-zone-discover';
 import { LAUNCH_STOREFRONT_SLUG } from './pilot/verticals-launch-plan';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
@@ -1596,49 +1596,111 @@ export class CatalogService {
    * Kệ liên khu cho ô tìm chung (`GET /search/discover`): nhu cầu ("quà sinh nhật") hay tên món ra kệ Hoa, Thực phẩm, Hộp quà xanh. Hàng khu bị ẩn khỏi
    * `/products` chung, nên đây là lối để ô tìm chung thấy chúng mà không đổi kết quả của lưới. Cờ `catalog.discover_search_enabled` tắt thì rỗng, không đọc DB.
    *
-   * Chi phí mỗi lượt (bộ đệm 30 giây theo kênh + từ khoá đã gấp dấu): một câu khớp chữ cho mỗi từ khoá (≤ 5, chạy song song, dùng lại `rememberMatch`
-   * nên có không dấu, đồng nghĩa, chịu gõ sai), một câu đọc gian hàng của các id khớp (cắt DISCOVER_IDS_PER_TERM mỗi từ), một câu dựng ≤ 18 thẻ.
+   * Chi phí mỗi lượt (bộ đệm 30 giây theo kênh + khu đang mở + từ khoá; lượt trùng đang chạy dùng chung một lời hứa):
+   * - một câu khớp chữ cho mỗi từ khoá, tối đa 2 câu cùng lúc, đệm 60 giây theo kênh + từ khoá. Từ khoá của bảng nhu cầu là cố định nên thêm đuôi
+   *   ngẫu nhiên vào câu tìm không né được đệm. Chỉ chữ khách gõ không có nhu cầu mới đi `rememberMatch` (chịu gõ sai); còn lại khớp chính xác.
+   * - hàng của gian hàng khu (id, gian hàng, tên) đọc một lần, đệm 60 giây theo kênh: lọc khu trên toàn bộ danh sách khớp, không cắt trước.
+   * - một câu đọc ứng viên Hộp quà xanh (chỉ khi nhu cầu có kệ quà), một câu dựng ≤ 18 thẻ.
    */
   async discover(q: string): Promise<DiscoverResult<DiscoverCard>> {
     const raw = (q ?? '').trim();
     const folded = foldVietnamese(raw);
     if (!this.config || folded.length < 2 || (await this.config.get<unknown>(DISCOVER_SEARCH_FLAG, false)) !== true) return { intent: null, rails: [] };
-    const key = `${channelCacheKey()}:${folded}`;
+    const zones = await this.discoverZones();
+    // Khu đang mở nằm trong khoá: đóng khu thì lượt sau tính lại ngay, không giữ hàng khu tới hết hạn đệm.
+    const key = `${channelCacheKey()}:${[...zones.open].sort().join('+')}:${raw.toLowerCase()}`;
     const hit = this.discoverCache.get(key);
     if (hit && hit.expiresAt > Date.now()) return hit.value;
-    const zones = await this.discoverZones();
-    const plan = discoverPlan(raw, zones.open);
-    const value: DiscoverResult<DiscoverCard> = { intent: plan.intent, rails: plan.groups.length === 0 ? [] : await this.discoverRails(plan.groups, zones) };
-    this.discoverCache.delete(key);
-    if (this.discoverCache.size >= this.DISCOVER_MAX_KEYS) this.discoverCache.delete(this.discoverCache.keys().next().value as string);
-    this.discoverCache.set(key, { value, expiresAt: Date.now() + this.DISCOVER_TTL_MS });
-    return value;
+    const pending = this.discoverInflight.get(key);
+    if (pending) return pending;
+    const run = (async () => {
+      const plan = discoverPlan(raw, zones.open);
+      const value: DiscoverResult<DiscoverCard> = { intent: plan.intent, rails: plan.groups.length === 0 ? [] : await this.discoverRails(plan, zones) };
+      this.discoverCache.delete(key);
+      if (this.discoverCache.size >= this.DISCOVER_MAX_KEYS) this.discoverCache.delete(this.discoverCache.keys().next().value as string);
+      this.discoverCache.set(key, { value, expiresAt: Date.now() + this.DISCOVER_TTL_MS });
+      return value;
+    })().finally(() => this.discoverInflight.delete(key));
+    this.discoverInflight.set(key, run);
+    return run;
   }
 
   private readonly discoverCache = new Map<string, { value: DiscoverResult<DiscoverCard>; expiresAt: number }>();
+  private readonly discoverInflight = new Map<string, Promise<DiscoverResult<DiscoverCard>>>();
+  private readonly discoverTermCache = new Map<string, { ids: string[]; expiresAt: number }>();
+  private discoverZoneProductMemo: { key: string; rows: Map<string, { storefrontId: string; name: string }>; at: number } | null = null;
   private readonly DISCOVER_TTL_MS = 30_000;
   private readonly DISCOVER_MAX_KEYS = 200;
-  private readonly DISCOVER_IDS_PER_TERM = 500;
+  private readonly DISCOVER_TERM_TTL_MS = 60_000;
+  private readonly DISCOVER_TERM_MAX_KEYS = 500;
+  private readonly DISCOVER_TERM_CONCURRENCY = 2;
+  private readonly DISCOVER_GIFT_CANDIDATES = 60;
 
-  private async discoverRails(groups: DiscoverGroupPlan[], zones: DiscoverZones): Promise<DiscoverRail<DiscoverCard>[]> {
+  /** Id khớp một từ khoá (đã xếp theo độ liên quan). Lỗi thì rỗng và không đệm: một từ khoá lỗi chỉ làm kệ thiếu món, không hỏng trang kết quả. */
+  private async discoverTermIds(term: string, tolerant: boolean): Promise<string[]> {
+    const key = `${channelCacheKey()}:${tolerant ? 'fuzzy' : 'exact'}:${term.toLowerCase()}`;
+    const hit = this.discoverTermCache.get(key);
+    if (hit && hit.expiresAt > Date.now()) return hit.ids;
+    let ids: string[];
+    try {
+      ids = tolerant ? (await this.rememberMatch(term, false)).ids : await this.exactIds(term);
+    } catch (err) {
+      this.logger.warn(`Tìm liên khu lỗi ở một từ khoá: ${safeErrorText(err)}`);
+      return [];
+    }
+    this.discoverTermCache.delete(key);
+    if (this.discoverTermCache.size >= this.DISCOVER_TERM_MAX_KEYS) this.discoverTermCache.delete(this.discoverTermCache.keys().next().value as string);
+    this.discoverTermCache.set(key, { ids, expiresAt: Date.now() + this.DISCOVER_TERM_TTL_MS });
+    return ids;
+  }
+
+  /** Hàng công khai (theo kênh) của mọi gian hàng khu, kể cả khu đang đóng hay đang ẩn: vài trăm tới vài nghìn dòng, chỉ id, gian hàng, tên. */
+  private async discoverZoneProducts(zones: DiscoverZones): Promise<Map<string, { storefrontId: string; name: string }>> {
+    const storefrontIds = [...new Set([...zones.zoneOf.keys(), ...zones.hidden])].sort();
+    if (storefrontIds.length === 0) return new Map();
+    const key = `${channelCacheKey()}:${storefrontIds.join(',')}`;
+    const memo = this.discoverZoneProductMemo;
+    if (memo && memo.key === key && Date.now() - memo.at < this.DISCOVER_TERM_TTL_MS) return memo.rows;
+    const found = await this.prisma.product.findMany({
+      where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, storefrontId: { in: storefrontIds } }),
+      select: { id: true, storefrontId: true, name: true },
+    });
+    const rows = new Map(found.filter((r) => r.storefrontId !== null).map((r) => [r.id, { storefrontId: r.storefrontId as string, name: r.name }]));
+    this.discoverZoneProductMemo = { key, rows, at: Date.now() };
+    return rows;
+  }
+
+  private async discoverRails(plan: DiscoverPlan, zones: DiscoverZones): Promise<DiscoverRail<DiscoverCard>[]> {
+    const { groups } = plan;
     const terms = [...new Set(groups.flatMap((g) => g.terms))];
-    const idsByTerm = new Map(
-      await Promise.all(
-        terms.map(async (t): Promise<[string, string[]]> => {
-          try {
-            return [t, (await this.rememberMatch(t, false)).ids.slice(0, this.DISCOVER_IDS_PER_TERM)];
-          } catch (err) {
-            // Một từ khoá lỗi (DB chưa có cột nameSearch, mạng chập) chỉ làm kệ đó thiếu món, không làm hỏng cả trang kết quả.
-            this.logger.warn(`Tìm liên khu lỗi ở một từ khoá: ${safeErrorText(err)}`);
-            return [t, []];
-          }
-        }),
-      ),
-    );
-    const union = [...new Set([...idsByTerm.values()].flat())];
-    if (union.length === 0) return [];
-    const owners = await this.prisma.product.findMany({ where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, id: { in: union } }), select: { id: true, storefrontId: true } });
-    const picked = pickRails(groups, idsByTerm, new Map(owners.map((r) => [r.id, r.storefrontId])), zones.zoneOf, zones.hidden);
+    // Chữ khách gõ không có nhu cầu là tên món: chịu gõ sai. Có nhu cầu thì chữ khách gõ chỉ khớp chính xác (tìm gần đúng "quà sinh nhật" trong khu
+    // Thực phẩm chỉ ra món lạc đề).
+    const idsByTerm = new Map(await mapLimit(terms, this.DISCOVER_TERM_CONCURRENCY, async (t): Promise<[string, string[]]> => [t, await this.discoverTermIds(t, t === plan.raw && plan.intent === null)]));
+    if ([...idsByTerm.values()].every((ids) => ids.length === 0)) return [];
+    const zoneRows = await this.discoverZoneProducts(zones);
+    const giftTerms = groups.find((g) => g.zone === 'gift')?.terms ?? [];
+    const giftIds = [...new Set(giftTerms.flatMap((t) => (idsByTerm.get(t) ?? []).filter((id) => !zoneRows.has(id)).slice(0, this.DISCOVER_GIFT_CANDIDATES)))];
+    const giftRows =
+      giftIds.length === 0
+        ? []
+        : await this.prisma.product.findMany({ where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, id: { in: giftIds } }), select: { id: true, storefrontId: true, name: true } });
+    const storefrontOf = new Map<string, string | null>();
+    const nameOf = new Map<string, string>();
+    for (const ids of idsByTerm.values())
+      for (const id of ids) {
+        const z = zoneRows.get(id);
+        if (z) {
+          storefrontOf.set(id, z.storefrontId);
+          nameOf.set(id, z.name);
+        }
+      }
+    for (const r of giftRows) {
+      storefrontOf.set(r.id, r.storefrontId);
+      nameOf.set(r.id, r.name);
+    }
+    // Từ khoá của bảng phải có nguyên từ trong tên ("cá" không ra "cà rốt"); chữ khách gõ giữ nguyên kết quả khớp.
+    const accepted = new Map([...idsByTerm].map(([t, ids]) => [t, t === plan.raw ? ids : ids.filter((id) => nameHasTerm(nameOf.get(id) ?? '', t))]));
+    const picked = pickRails(groups, accepted, storefrontOf, zones.zoneOf, zones.hidden);
     const ids = picked.flatMap((r) => r.ids);
     if (ids.length === 0) return [];
     const rows = await this.prisma.product.findMany({ where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, id: { in: ids } }), select: CARD_PRODUCT_SELECT });
