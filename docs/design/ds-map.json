@@ -462,7 +462,8 @@
       "web": "apps/web/src/components/mini/frequently-bought-together.tsx",
       "props": "FrequentlyBoughtTogetherProps",
       "screens": [
-        "/product/:slug"
+        "/product/:slug",
+        "/eco-quiz"
       ]
     },
     {

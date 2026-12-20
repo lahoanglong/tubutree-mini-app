@@ -27,6 +27,8 @@ export interface FrequentlyBoughtTogetherProps {
   onSelectAll?: () => void;
   /** Câu miễn phí giao của các món đang tick (`frequentlyBoughtFreeship`); trống thì không vẽ dòng. */
   note?: string | null;
+  /** Tiêu đề khối khi không phải trang chi tiết (vd kết quả bài hỏi "Chọn đồ sạch cho nhà bạn"); bỏ trống là "Thường được mua cùng". */
+  title?: string;
 }
 
 function FbtRow({ line, on, onToggle }: { line: FbtLine; on: boolean; onToggle: () => void }) {
@@ -65,7 +67,7 @@ function FbtRow({ line, on, onToggle }: { line: FbtLine; on: boolean; onToggle: 
  * Chỉ vẽ: chọn món, giá và tổng là việc của `buildFrequentlyBoughtBundle` / `frequentlyBoughtSummary` ở app-core (dùng chung với Mini App). Không có
  * khuyến mãi riêng của bộ nên dòng "Tiết kiệm" chỉ là phần Giờ vàng và giá bán đã giảm của từng món, và để trống khi không có (vẫn giữ chỗ một dòng).
  */
-export function FrequentlyBoughtTogether({ lines, picked, onToggle, summary, busy = false, onAdd, onSelectAll, note }: FrequentlyBoughtTogetherProps) {
+export function FrequentlyBoughtTogether({ lines, picked, onToggle, summary, busy = false, onAdd, onSelectAll, note, title: titleProp }: FrequentlyBoughtTogetherProps) {
   const root = useRef<HTMLElement>(null);
   const refocus = useRef(false);
   const showSelectAll = onSelectAll !== undefined && picked.size < lines.length;
@@ -76,7 +78,7 @@ export function FrequentlyBoughtTogether({ lines, picked, onToggle, summary, bus
     if (!showSelectAll) root.current?.querySelector<HTMLElement>('[data-testid="fbt-add"]')?.focus();
   });
   if (lines.length === 0) return null;
-  const title = fillCopy('fbt.title');
+  const title = titleProp ?? fillCopy('fbt.title');
   return (
     <section ref={root} aria-label={title} data-testid="fbt" className="tubu-fbt">
       {showSelectAll ? (
