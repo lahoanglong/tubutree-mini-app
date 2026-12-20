@@ -104,14 +104,14 @@ describe('W46: xác nhận 4 số cuối SĐT người nhận (real Postgres)', 
     expect(attempts[0]!.resolvedAt).not.toBeNull();
   });
 
-  it('2b. W66 TikTok ******526 (so được 3 số cuối), SĐT khách đuôi 12: nhập 4526 → vẫn PENDING', async () => {
+  it('2b. W66 TikTok ******526 (so được 3 số cuối, gợi ý đã lộ 26 nên nhập 4526 chỉ tự chứng minh 1 số), SĐT khách đuôi 12: nhập 4526 → REVIEW (xác nhận yếu)', async () => {
     const user = await mkUser('12');
     const o = await mkOrder({ phoneMask: '******526' });
-    expect((await outcome(svc().submit(user.id, o.code, 'scan', '4526'))).code).toBe('CLAIMED');
-    expect(await prisma.externalPointsClaim.findFirstOrThrow({ where: { userId: user.id } })).toMatchObject({ state: 'PENDING', reviewReason: null });
+    expect((await outcome(svc().submit(user.id, o.code, 'scan', '4526'))).code).toBe('REVIEW');
+    expect(await prisma.externalPointsClaim.findFirstOrThrow({ where: { userId: user.id } })).toMatchObject({ state: 'REVIEW', reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON });
   });
 
-  it('4. Lazada số đầy đủ 0987654321: 9921 → WRONG còn 2 lượt; 4321 → PENDING', async () => {
+  it('4. Lazada số đầy đủ 0987654321: 9921 → WRONG còn 2 lượt; nhập đủ 10 số đúng → PENDING', async () => {
     const user = await mkUser('33');
     const o = await mkOrder({ channel: 'lazada', sourceKey: '-4|it|-4', phone: '0987654321' });
     expect(await outcome(svc().submit(user.id, o.code, 'typed', '9921'))).toMatchObject({
@@ -119,8 +119,15 @@ describe('W46: xác nhận 4 số cuối SĐT người nhận (real Postgres)', 
       status: 403,
       body: { channel: 'lazada', requiredDigits: 10, remainingAttempts: 2 },
     });
-    expect((await outcome(svc().submit(user.id, o.code, 'typed', '4321'))).code).toBe('CLAIMED');
+    expect((await outcome(svc().submit(user.id, o.code, 'typed', null, '0987654321'))).code).toBe('CLAIMED');
     expect(await prisma.externalPointsClaim.findFirstOrThrow({ where: { userId: user.id } })).toMatchObject({ state: 'PENDING', reviewReason: null });
+  });
+
+  it('4b. Lazada số đầy đủ 0987654321, SĐT tài khoản lệch: nhập đúng 4 số 4321 → REVIEW (gợi ý đã lộ 2 số cuối nên chỉ chứng minh 2 số)', async () => {
+    const user = await mkUser('34');
+    const o = await mkOrder({ channel: 'lazada', sourceKey: '-4|it|-4', phone: '0987654321' });
+    expect((await outcome(svc().submit(user.id, o.code, 'typed', '4321'))).code).toBe('REVIEW');
+    expect(await prisma.externalPointsClaim.findFirstOrThrow({ where: { userId: user.id } })).toMatchObject({ state: 'REVIEW', reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON });
   });
 
   it('5. 5 lần nhập sai song song cho một đơn: đúng 3 lần ghi sai (còn 2, còn 1, LOCKED), 2 lần LOCKED không ghi sai; lần thứ 6 nhập đúng vẫn LOCKED', async () => {
@@ -155,14 +162,14 @@ describe('W46: xác nhận 4 số cuối SĐT người nhận (real Postgres)', 
     expect((await outcome(svc().submit(user.id, locked.code, 'typed', '4321'))).code).toBe('PHONE_CONFIRM_LOCKED');
     const free = await mkOrder({ phoneMask: '0*26' });
     expect((await outcome(svc().submit(user.id, free.code, 'scan', '0026'))).code).toBe('REVIEW');
-    expect((await outcome(svc().submit(other.id, locked.code, 'typed', '4321'))).code).toBe('CLAIMED');
+    expect((await outcome(svc().submit(other.id, locked.code, 'typed', null, '0987654321'))).code).toBe('CLAIMED');
   });
 
-  it('claim xác nhận bằng 4 số tới hạn thì được cộng vào lô MARKETPLACE, không bị đưa về REVIEW vì SĐT lệch', async () => {
+  it('claim xác nhận đủ 10 số trên đơn lộ đủ số tới hạn thì được cộng vào lô MARKETPLACE, không bị đưa về REVIEW vì SĐT lệch', async () => {
     const user = await mkUser('77');
-    const o = await mkOrder({ phoneMask: '******226', status: 'DELIVERED', pancakeStatus: 3, deliveredAt: new Date(Date.now() - 20 * DAY) });
+    const o = await mkOrder({ channel: 'lazada', sourceKey: '-4|it|-4', phone: '0987654321', status: 'DELIVERED', pancakeStatus: 3, deliveredAt: new Date(Date.now() - 20 * DAY) });
     await outcome(svc().submit(user.id, o.code, 'scan'));
-    expect((await outcome(svc().submit(user.id, o.code, 'scan', '1226'))).code).toBe('CLAIMED');
+    expect((await outcome(svc().submit(user.id, o.code, 'scan', null, '0987654321'))).code).toBe('CLAIMED');
     const claim = await prisma.externalPointsClaim.findFirstOrThrow({ where: { userId: user.id } });
     const runs = await Promise.allSettled(Array.from({ length: 2 }, () => releaseClaim(prisma, claim.id, { pendingDays: 14, expiryMonths: 12 })));
     expect(runs.map((r) => (r as PromiseFulfilledResult<{ outcome: string }>).value.outcome).filter((x) => x === 'CREDITED')).toHaveLength(1);

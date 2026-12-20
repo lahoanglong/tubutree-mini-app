@@ -68,11 +68,19 @@ describe('Điểm đơn ngoài app: claim, cộng, đảo (real Postgres)', () =
   });
 
   // W42: đơn sàn che SĐT; mọi khách của bộ này có đuôi 678 để khớp mẫu `*******678` của đơn dựng sẵn. Đuôi 3 số: đơn chỉ đối chiếu ≤ 2 số thì R52 cho người thứ hai vào hàng tranh chấp thay vì ALREADY_CLAIMED.
-  const phone = () => `09${String(Math.floor(Math.random() * 1e5)).padStart(5, '0')}678`;
+  // Đuôi cố định chỉ còn 10^5 số: đếm tăng từ một điểm ngẫu nhiên để khách trong bộ không trùng nhau, và thử số kế khi đụng SĐT của bộ khác cùng DB.
+  let phoneSeq = Math.floor(Math.random() * 1e5);
+  const phone = () => `09${String(phoneSeq++ % 1e5).padStart(5, '0')}678`;
   async function mkUser() {
-    const u = await createUser(prisma, { phone: phone(), zaloId: `zalo_${randCode(10)}` });
-    userIds.push(u.id);
-    return u;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const u = await createUser(prisma, { phone: phone(), zaloId: `zalo_${randCode(10)}` });
+        userIds.push(u.id);
+        return u;
+      } catch (e) {
+        if (attempt >= 20 || (e as { code?: string }).code !== 'P2002') throw e;
+      }
+    }
   }
   async function mkOrder(over: Record<string, unknown> = {}) {
     const code = `IT${randCode(10)}`;
