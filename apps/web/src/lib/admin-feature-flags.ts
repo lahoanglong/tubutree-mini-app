@@ -406,7 +406,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'mss.external_points_zalo_enabled',
-    group: 'notify',
+    group: 'points',
     label: 'Nhắn Zalo tin tích điểm đơn sàn qua MSS',
     description: 'Khi khách gửi mã đơn sàn, khi điểm được cộng, khi yêu cầu phải chờ duyệt hoặc bị huỷ, Tubu báo MSS để MSS nhắn Zalo cho khách (kèm tin trong app như cũ). Chỉ gửi SĐT tài khoản, số điểm và mã vận đơn đã che.',
     fallback: false,
@@ -855,7 +855,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'cart.waiting_card_enabled',
-    group: 'notify',
+    group: 'retention',
     label: 'Thẻ "Giỏ hàng đang chờ bạn" trong hộp thông báo',
     description: 'Hộp thông báo (Mini App và web) hiện một thẻ ở đầu danh sách khi giỏ của khách còn món, không đổi từ 2 giờ và chưa quá 14 ngày: nêu số món, tên vài món và nút "Xem giỏ". Giỏ lưu theo tài khoản nên món thêm ở web hay Mini App đều hiện. Chỉ tính tại chỗ khi khách mở hộp thông báo, KHÔNG gửi Zalo, email hay SMS (tin nhắc ngoài app là việc của cờ remarketing).',
     fallback: false,

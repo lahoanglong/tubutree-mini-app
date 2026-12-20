@@ -48,7 +48,7 @@ export function FeatureFlagsCard({
   const [initialOpen, setInitialOpen] = useState<ReadonlySet<FlagGroupId> | null>(null);
   if (rows && initialOpen === null)
     setInitialOpen(new Set(FEATURE_FLAGS.filter(isOn).map((f) => f.group)));
-  // Admin tự mở/gập; gõ lọc thì xoá hết để mọi nhóm có cờ khớp đều mở.
+  // Admin tự mở/gập; bắt đầu hoặc thôi lọc thì xoá hết để mọi nhóm có cờ khớp đều mở (gõ thêm chữ giữ nguyên lựa chọn).
   const [openState, setOpenState] = useState<Partial<Record<FlagGroupId, boolean>>>({});
   const isOpen = (id: FlagGroupId) =>
     openState[id] ?? (needle ? true : (initialOpen?.has(id) ?? false));
@@ -104,8 +104,8 @@ export function FeatureFlagsCard({
           placeholder="Lọc theo tên, mô tả hoặc khoá, vd win-back"
           value={filter}
           onChange={(e) => {
+            if (!fold(e.target.value.trim()) !== !needle) setOpenState({});
             setFilter(e.target.value);
-            setOpenState({});
           }}
           className={`${INPUT_CLASS} ${TOUCH_H} min-w-0 max-w-md flex-1`}
         />

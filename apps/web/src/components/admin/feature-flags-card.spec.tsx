@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { act } from 'react';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { FeatureFlagsCard } from './feature-flags-card';
 import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, render, typeInto, type Rendered } from '@/test-utils/dom';
 import type { ConfigRow } from '@/lib/admin-client';
@@ -309,14 +311,42 @@ describe('FeatureFlagsCard: nhóm cờ (21-12)', () => {
     expect(list(container, 'waste').hidden).toBe(true);
   });
 
-  it('tắt cờ bật cuối cùng của nhóm: nhóm không tự gập dưới tay admin', async () => {
-    const { container } = setup(rows({ 'waste.enabled': true }));
-    expect(list(container, 'waste').hidden).toBe(false);
-    click(sw(container, 'Đổi rác lấy quà'));
+  // Vẽ lại trên cùng gốc React với `rows` mới, như khi bảng cấu hình tải lại: state mở/gập của thẻ phải còn.
+  const rerender = (r: Rendered, client: QueryClient, configRows: ConfigRow[] | undefined) =>
+    act(() => r.root.render(<QueryClientProvider client={client}><FeatureFlagsCard rows={configRows} /></QueryClientProvider>));
+
+  it('tắt cờ bật cuối cùng của nhóm rồi cấu hình tải lại: nhóm không tự gập dưới tay admin', async () => {
+    vi.stubGlobal('fetch', vi.fn(mockFetch({ '/admin/config': { body: { ok: true } } }).fn));
+    const client = createQueryClient();
+    const r = mount(<FeatureFlagsCard rows={rows({ 'waste.enabled': true })} />, client);
+    expect(list(r.container, 'waste').hidden).toBe(false);
+    click(sw(r.container, 'Đổi rác lấy quà'));
     await flush();
     answerConfirm(true);
     await flush();
-    expect(list(container, 'waste').hidden).toBe(false);
+    rerender(r, client, rows({ 'waste.enabled': false }));
+    expect(head(r.container, 'waste').textContent).toContain('Đang bật 0/4');
+    expect(list(r.container, 'waste').hidden).toBe(false);
+  });
+
+  it('đang tải cấu hình: mọi nhóm gập; cấu hình về thì mở đúng nhóm có cờ bật theo DB, không theo giá trị mặc định', () => {
+    vi.stubGlobal('fetch', vi.fn(mockFetch({}).fn));
+    const client = createQueryClient();
+    const r = mount(<FeatureFlagsCard rows={undefined} />, client);
+    for (const g of FLAG_GROUPS) expect(list(r.container, g.id).hidden).toBe(true);
+    const loaded = rows({ 'waste.enabled': true });
+    rerender(r, client, loaded);
+    for (const g of FLAG_GROUPS) expect(list(r.container, g.id).hidden).toBe(onIn(loaded, g.id) === 0);
+    expect(list(r.container, 'waste').hidden).toBe(false);
+  });
+
+  it('đang lọc mà gập một nhóm: gõ thêm chữ không mở lại nhóm đó', () => {
+    const { container } = setup(rows({}));
+    typeInto(input(container), 'doi rac');
+    click(head(container, 'waste'));
+    expect(list(container, 'waste').hidden).toBe(true);
+    typeInto(input(container), 'doi rac l');
+    expect(list(container, 'waste').hidden).toBe(true);
   });
 
   it('lọc xuyên nhóm: chỉ còn nhóm có cờ khớp, mở sẵn; nhóm rỗng ẩn; xoá ô lọc thì về như cũ', () => {
