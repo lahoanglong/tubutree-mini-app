@@ -6,7 +6,6 @@ import { click, flush, render as mount, type Rendered } from '@/test-utils/dom';
 
 const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), push: vi.fn(), add: vi.fn(), zaloLink: vi.fn(async () => {}), phase: 'authenticated' as string, cfg: { isLoaded: true, phoneLinkEnabled: false } as Record<string, unknown> }));
 vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => m.cfg }));
-vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ startZaloLink: m.zaloLink }) }));
 vi.mock('@/components/account/phone-link-card', () => ({
   PhoneLinkCard: ({ onLinked }: { onLinked?: (p: string) => void }) => (
     <button type="button" onClick={() => onLinked?.('0901234567')}>ô gắn số điện thoại</button>
@@ -19,7 +18,10 @@ vi.mock('@/lib/error-text', () => ({ actionErrorText: (e: Error) => e.message, l
 vi.mock('@/lib/shop-client', () => ({ addToCart: m.add, formatVnd: (n: number) => `${n.toLocaleString('vi-VN')}đ` }));
 vi.mock('@/components/ui/page-header', () => ({ PageHeader: ({ title }: { title: string }) => <h1>{title}</h1> }));
 const fx = vi.hoisted(() => ({ copy: vi.fn(), card: null as null | { png: string; file: File; fileName: string }, render: vi.fn() }));
-vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => ({ user: { referralCode: 'KHACH01', phone: '0901234567', fullName: 'Nguyễn Văn An' } }) }));
+vi.mock('@/lib/auth-context', () => ({
+  useAuth: () => ({ startZaloLink: m.zaloLink }),
+  useOptionalAuth: () => ({ user: { referralCode: 'KHACH01', phone: '0901234567', fullName: 'Nguyễn Văn An' } }),
+}));
 vi.mock('@/lib/copy-text', () => ({ copyText: fx.copy }));
 vi.mock('@/lib/wheel-card-png', () => ({ renderWheelCard: (c: unknown) => (fx.render(c), Promise.resolve(fx.card)) }));
 vi.mock('@/components/login-required', () => ({

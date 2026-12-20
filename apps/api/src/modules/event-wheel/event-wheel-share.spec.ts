@@ -33,6 +33,14 @@ describe('EventWheelShareService.card — thẻ chia sẻ lượt trúng (công 
     expect(JSON.stringify(card)).not.toMatch(/u1|userId|phone/);
   });
 
+  it('slug dài đúng trần DTO 120 ký tự vẫn ra thẻ khi khớp sự kiện; mã lượt vẫn bị chặn khuôn', async () => {
+    const slug = `${'a'.repeat(119)}b`;
+    expect(slug).toHaveLength(120);
+    const { svc } = setup({ event: { id: 'e1', slug, title: 'T', themeKey: 'christmas', bannerImage: null } });
+    expect(await svc.card(slug, SPIN)).not.toBeNull();
+    expect(await svc.card(slug, 'x'.repeat(41))).toBeNull();
+  });
+
   it('biến thể không có ảnh: lấy ảnh đầu của sản phẩm; ảnh không phải https thì dùng ảnh sự kiện', async () => {
     expect((await setup({ variation: { imageUrl: null, product: { images: ['https://cdn.example.vn/sp.jpg'] } } }).svc.card('christmas-2026', SPIN))!.image).toBe('https://cdn.example.vn/sp.jpg');
     expect((await setup({ variation: { imageUrl: '/uploads/a.jpg', product: { images: [] } } }).svc.card('christmas-2026', SPIN))!.image).toBe('https://cdn.example.vn/banner.jpg');

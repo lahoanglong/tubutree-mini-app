@@ -14,6 +14,8 @@ export interface WheelShareCard {
 
 /** Mã lượt quay là cuid: khuôn chặt để chuỗi lạ trong link chia sẻ không chạm DB. */
 const SPIN_ID = /^[a-z0-9]{20,40}$/;
+/** Tách hàm riêng: khuôn 40 ký tự là của mã lượt, không phải của slug (slug theo trần DTO 120, chỉ so khớp với slug của sự kiện). */
+const isSpinId = (spinId: string) => SPIN_ID.test(spinId);
 
 const https = (url: string | null | undefined) => (url && /^https:\/\//.test(url) ? url : null);
 
@@ -26,7 +28,7 @@ export class EventWheelShareService {
 
   /** null khi cờ tắt, mã sai khuôn, không có lượt, lượt thuộc sự kiện khác, hay là lượt quay thêm (không phải quà để khoe). */
   async card(slug: string, spinId: string): Promise<WheelShareCard | null> {
-    if (!SPIN_ID.test(spinId)) return null;
+    if (!isSpinId(spinId)) return null;
     if ((await this.config.get<unknown>(EVENT_WHEEL_ENABLED_KEY, false)) !== true) return null;
     const spin = await this.prisma.seasonalEventSpin.findUnique({
       where: { id: spinId },

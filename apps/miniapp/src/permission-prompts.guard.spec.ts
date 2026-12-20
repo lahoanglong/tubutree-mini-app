@@ -13,7 +13,7 @@ const PROMPTS: Record<string, { allowed: string[]; why: string }> = {
   'requestZaloPhoneToken': { allowed: ['services/zmp-bridge.ts', 'store/auth.ts'], why: 'chỉ ensurePhoneOrThrow gọi, do nút khách bấm (Nhận quà, đặt hàng, liên kết...)' },
   'requestZaloLocation': { allowed: ['services/zmp-bridge.ts', 'pages/recycle-new.tsx', 'pages/recycle-points.tsx'], why: 'tìm điểm thu gom gần bạn: nút khách bấm' },
   'requestZaloLocationStrict': { allowed: ['services/zmp-bridge.ts', 'services/attendance-api.ts'], why: 'điểm danh tại điểm làm việc: nút nhân viên bấm' },
-  'followOA(': { allowed: ['services/zmp-bridge.ts', 'services/platform-bridge.ts', 'pages/settings.tsx', 'pages/external-points.tsx', 'pages/order-detail.tsx'], why: 'Cài đặt, trang điểm sàn, thẻ sau đơn đầu tiên; mỗi nơi chỉ hỏi một lần (cờ promptSeen)' },
+  'followOA(': { allowed: ['services/zmp-bridge.ts', 'services/platform-bridge.ts', 'pages/settings.tsx', 'pages/external-points.tsx', 'pages/order-detail.tsx', 'components/event-quests/quests-panel.tsx'], why: 'Cài đặt, trang điểm sàn, thẻ sau đơn đầu tiên; mỗi nơi chỉ hỏi một lần (cờ promptSeen); nhiệm vụ "theo dõi kênh OA" chỉ gọi trong hàm act khi khách bấm nút nhiệm vụ, một lần hỏi cho mỗi lần bấm' },
   'requestNotifyPermission(': { allowed: ['services/zmp-bridge.ts', 'pages/settings.tsx', 'pages/external-points.tsx', 'pages/order-detail.tsx'], why: 'chỉ ngay sau khi khách vừa bấm theo dõi OA' },
 };
 

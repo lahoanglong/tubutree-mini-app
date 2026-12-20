@@ -1,5 +1,6 @@
 import { useEffect, useRef, type Ref } from 'react';
 import { prefersReducedMotion, type WheelTheme } from '@tubutree/app-core/commerce/wheel-fx';
+import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import { sizedImage } from '../../utils/image-src';
 
 type Anim = { animate?: (k: Keyframe[], o: KeyframeAnimationOptions) => unknown } | null;
@@ -111,6 +112,7 @@ export function WinArt({ imageUrl, theme }: { imageUrl?: string | null; theme: W
               <img
                 src={sizedImage(imageUrl, 120).src}
                 alt=""
+                onError={hideBrokenImage}
                 style={{ width: '100%', height: '100%', objectFit: 'contain' }}
               />
             </div>
