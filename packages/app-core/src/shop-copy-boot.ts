@@ -18,6 +18,7 @@ export const BOOT_COPY = {
   'flash.justOpened': 'Vừa mở bán',
   'flash.soldPct': 'Đã bán {n}%',
   'flash.almostGone': 'Sắp hết',
+  'flash.leftN': 'Còn {n} sản phẩm',
   'flash.soldOut': 'Đã bán hết',
   // Dòng ghi chú ở bảng chọn phân loại và dưới ô Số lượng khi số mua vượt giới hạn: máy chủ tính CẢ dòng giá thường (flash-line-price.ts).
   'flash.sheetOverLimit': 'Giờ vàng tối đa {n} sản phẩm mỗi khách. Mua {qty} thì cả dòng tính giá thường.',

@@ -37,7 +37,7 @@ describe('FlashSlotItem: khung đang diễn ra', () => {
     expect(container.textContent).toContain('79.000đ');
     expect(container.textContent).toContain('129.000đ');
     expect(screen.getByText('Tối đa 5/khách')).toBeInTheDocument();
-    expect(screen.getByText('Đã bán 60%')).toBeInTheDocument();
+    expect(screen.getByText('Còn 4 sản phẩm')).toBeInTheDocument();
   });
 
   it('nút Mua ngay mang tên sản phẩm, bấm gọi onBuy và không mở trang sản phẩm', () => {

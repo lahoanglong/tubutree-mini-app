@@ -93,7 +93,7 @@ export function FlashSlotItem({ item, slotStatus, reminded, remindPending, buyPe
       footerHeight={SOLD_FOOTER_HEIGHT}
       footer={
         <div style={{ height: SOLD_FOOTER_HEIGHT, paddingTop: 4, boxSizing: 'border-box' }}>
-          {!upcoming && <FlashSoldBar soldPct={soldPercent(item.soldCount, item.quota)} soldOut={item.soldOut} />}
+          {!upcoming && <FlashSoldBar soldPct={soldPercent(item.soldCount, item.quota)} soldOut={item.soldOut} left={item.quota - item.soldCount} />}
           {upcoming && item.soldOut && (
             <span id={outOfStockId} style={OUT_OF_STOCK_STYLE}>
               {fillCopy('flash.outOfStock')}

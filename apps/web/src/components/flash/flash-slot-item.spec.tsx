@@ -36,7 +36,7 @@ describe('FlashSlotItem (web): khung đang diễn ra', () => {
     expect(c.textContent).toContain('79.000đ');
     expect(c.textContent).toContain('129.000đ');
     expect(c.textContent).toContain('Tối đa 5/khách');
-    expect(c.textContent).toContain('Đã bán 60%');
+    expect(c.textContent).toContain('Còn 4 sản phẩm');
   });
 
   it('trình đọc nghe "Tối đa 5 sản phẩm mỗi khách, 500g", không nghe "gạch chéo" (F10a)', () => {
