@@ -657,7 +657,6 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'zone.main': 12,
   'zone.cardsLabel': 16,
   'zone.cardSpoken': null,
-  'zone.freeshipNote': 48,
   'zone.cutoffOpen': null,
   'zone.cutoffClosed': null,
   'zone.priceSpoken': null,

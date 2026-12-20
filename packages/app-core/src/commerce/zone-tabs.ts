@@ -1,5 +1,4 @@
 import { fillBootCopy } from '../shop-copy-boot';
-import { vnd } from './money';
 
 export type ZoneTabId = 'main' | 'food' | 'gifts';
 
@@ -24,9 +23,4 @@ export function zoneTabs(cards: readonly { key: string; slug: string }[] | undef
   });
   if (zones.length === 0) return [];
   return [...(opts.withMain ? [{ id: 'main' as const, label: fillBootCopy('zone.main'), slug: null }] : []), ...zones];
-}
-
-/** Dòng nhắc ưu đãi miễn phí giao dưới thanh khu. Ngưỡng chỉ áp cho phần hàng Tubu Tree giao nên nói rõ phạm vi; chưa có ngưỡng thật thì không hứa số. */
-export function zoneFreeshipNote(threshold: number | undefined): string | null {
-  return threshold != null && threshold > 0 ? fillBootCopy('zone.freeshipNote', { amount: vnd(threshold) }) : null;
 }

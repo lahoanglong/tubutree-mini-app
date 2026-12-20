@@ -1,15 +1,14 @@
 import { useNavigate } from 'zmp-ui';
-import { zoneFreeshipNote, zoneTabs } from '@tubutree/app-core/commerce/zone-tabs';
+import { zoneTabs } from '@tubutree/app-core/commerce/zone-tabs';
 import { fillBootCopy } from '@tubutree/app-core/shop-copy-boot';
 import { usePublicConfig } from '../../hooks/use-public-config';
 import { haptic } from '../../utils/haptic';
 import { Text } from '../ui/text';
 
 const TAB_MIN_HEIGHT = 'calc(var(--space-inset-page) * 3.5)';
-const NOTE_MIN_HEIGHT = 'calc(var(--space-inset-page) * 1.5)';
 
 export interface ZoneEntryCardsProps {
-  /** Thêm thẻ "Tubu Tree" về `/browse` và dòng ưu đãi miễn phí giao: trang chủ cần, hub Danh mục (đang ở `/browse`) thì không. */
+  /** Thêm thẻ "Tubu Tree" về `/browse`: trang chủ cần, hub Danh mục (đang ở `/browse`) thì không. */
   withMain?: boolean;
 }
 
@@ -22,10 +21,9 @@ export function ZoneEntryCards({ withMain = false }: ZoneEntryCardsProps) {
   const cfg = usePublicConfig();
   const navigate = useNavigate();
   const entries = zoneTabs(cfg.zoneCards, { withMain });
-  const note = withMain ? zoneFreeshipNote(cfg.freeshipThreshold) : null;
   if (entries.length === 0) {
     if (withMain && !cfg.isSettled) {
-      return <div aria-hidden="true" data-zone-cards-pending="" style={{ minHeight: `calc(${TAB_MIN_HEIGHT} + ${NOTE_MIN_HEIGHT} + var(--space-inset-card))` }} />;
+      return <div aria-hidden="true" data-zone-cards-pending="" style={{ minHeight: `calc(${TAB_MIN_HEIGHT} + var(--space-inset-card))` }} />;
     }
     return null;
   }
@@ -48,11 +46,6 @@ export function ZoneEntryCards({ withMain = false }: ZoneEntryCardsProps) {
           </button>
         ))}
       </nav>
-      {note && (
-        <div data-zone-freeship="" style={{ minHeight: NOTE_MIN_HEIGHT, display: 'flex', alignItems: 'center', paddingTop: 'var(--space-stack-xs)' }}>
-          <Text variant="caption" tone="success">{note}</Text>
-        </div>
-      )}
     </div>
   );
 }

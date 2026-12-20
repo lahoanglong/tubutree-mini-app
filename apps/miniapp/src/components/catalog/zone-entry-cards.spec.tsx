@@ -42,13 +42,11 @@ describe('ZoneEntryCards (TB-83)', () => {
     expect(screen.queryByText('Tubu Tree')).toBeNull();
   });
 
-  it('Trang chủ: dòng miễn phí giao 199.000đ nằm dưới thanh; hub không có dòng này', () => {
+  it('thanh khu chỉ có các tab, không lặp dòng miễn phí giao (khối quà khách mới và thanh giỏ đã nói ngưỡng)', () => {
     cfg.zoneCards = [{ key: 'food', slug: 'an' }];
-    const { container, unmount } = view(true);
-    expect(container.querySelector('[data-zone-freeship]')?.textContent).toBe('Tubu Tree giao: miễn phí giao hàng từ 199.000đ');
-    unmount();
-    const hub = view();
-    expect(hub.container.querySelector('[data-zone-freeship]')).toBeNull();
+    const { container } = view(true);
+    expect(container.querySelector('[data-zone-freeship]')).toBeNull();
+    expect(container.textContent).not.toContain('miễn phí giao');
   });
 
   it('cấu hình chưa về: Trang chủ giữ chỗ (không nhảy trang), hub thì không vẽ gì', () => {
