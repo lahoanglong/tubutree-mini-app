@@ -68,6 +68,16 @@ describe('ecoQuizCandidates + ecoQuizSettle', () => {
     expect(picked).toEqual(['wash', 'f', 'w2']);
   });
 
+  it('tên chứa chữ của chỗ khác không bị xếp nhầm: tẩy lồng máy giặt không là nước giặt, rửa chén "đa năng" và đồ rửa bình sữa không là lau sàn', () => {
+    const tricky = [
+      row('drum', 'Viên tẩy lồng máy giặt Fuwa3e', 'home_clean'),
+      row('dishAll', 'Nước rửa chén đa năng', 'home_clean'),
+      row('bottleClean', 'Nước rửa bình sữa vệ sinh', 'home_clean'),
+      ...POOL,
+    ];
+    expect(pick(tricky)).toEqual(['wash', 'floor', 'dishAll']);
+  });
+
   it('pool rỗng trả rỗng', () => {
     expect(pick([])).toEqual([]);
   });

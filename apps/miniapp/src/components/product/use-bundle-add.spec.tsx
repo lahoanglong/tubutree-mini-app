@@ -15,7 +15,7 @@ import { useBundleAdd, type BundleAdd } from './use-bundle-add';
 
 const LINES = [{ variationId: 'v1', quantity: 1 }, { variationId: 'v2', quantity: 1 }];
 const BUNDLE: BundleAdd = { id: 'combo-1', lines: LINES, errorKey: 'shop.comboError', successText: 'Đã thêm cả combo' };
-const KEYS = [['bundles'], ['product'], ['bought-together'], ['purchased-items']];
+const KEYS = [['bundles'], ['product'], ['bought-together'], ['purchased-items'], ['eco-home-quiz']];
 
 const deferred = () => {
   let resolve!: (v?: unknown) => void;

@@ -6,7 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Bài hỏi "Chọn đồ sạch cho nhà bạn" (Mini App): cùng luật, cùng chữ với web /chon-do-sach.
 
-const mocks = vi.hoisted(() => ({ coreGet: vi.fn(), addAll: vi.fn(), notify: vi.fn(), navigate: vi.fn(), flag: true as unknown }));
+const mocks = vi.hoisted(() => ({ coreGet: vi.fn(), addAll: vi.fn(), notify: vi.fn(), navigate: vi.fn(), flash: vi.fn(), flag: true as unknown }));
+vi.mock('../services/shop-api', () => ({ fetchActiveFlashSales: mocks.flash }));
 vi.mock('zmp-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   Page: ({ children }: { children: ReactNode }) => <div className="zaui-page">{children}</div>,
@@ -46,6 +47,7 @@ beforeEach(() => {
     throw new Error(`đường dẫn lạ ${path}`);
   });
   mocks.addAll.mockResolvedValue({});
+  mocks.flash.mockResolvedValue([]);
 });
 
 describe('EcoQuizPage (Mini App)', () => {
@@ -91,6 +93,34 @@ describe('EcoQuizPage (Mini App)', () => {
       { variationId: 'v-a', quantity: 1 },
       { variationId: 'v-c', quantity: 1 },
     ]);
+  });
+
+  it('món đang Giờ vàng: thêm đúng phân loại có Giờ vàng, như khối mua kèm trang sản phẩm (giỏ tính đúng giá đó)', async () => {
+    mocks.flash.mockResolvedValue([
+      { productSlug: 'sp-a', variationId: 'v-a-flash', flashPrice: 90_000, retailPrice: 120_000, salePrice: null, endAt: new Date(Date.now() + 3_600_000).toISOString() },
+    ]);
+    renderPage();
+    answer('kids', 'Không');
+    answer('skin', 'Không');
+    answer('cook', 'Không');
+    await waitFor(() => expect(screen.getAllByTestId('fbt-row')[0]!.getAttribute('data-variation-id')).toBe('v-a-flash'));
+    fireEvent.click(screen.getByTestId('fbt-add'));
+    await waitFor(() => expect(mocks.addAll).toHaveBeenCalledTimes(1));
+    expect(mocks.addAll.mock.calls[0]![0][0]).toEqual({ variationId: 'v-a-flash', quantity: 1 });
+  });
+
+  it('vùng kết quả báo đang tải cho trình đọc màn hình', async () => {
+    let release: (v: unknown) => void = () => {};
+    mocks.coreGet.mockImplementation(() => new Promise((r) => (release = r)));
+    renderPage();
+    answer('kids', 'Có');
+    answer('skin', 'Có');
+    answer('cook', 'Có');
+    const area = screen.getByTestId('eco-quiz-result');
+    expect(area.getAttribute('aria-live')).toBe('polite');
+    await waitFor(() => expect(area.getAttribute('aria-busy')).toBe('true'));
+    release(quiz);
+    await waitFor(() => expect(area.getAttribute('aria-busy')).toBe('false'));
   });
 
   it('đổi câu trả lời thì tải bộ mới và chọn hết lại', async () => {

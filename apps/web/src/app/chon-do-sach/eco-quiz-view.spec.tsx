@@ -6,7 +6,11 @@ import { smallTouchTargets, unnamedControls } from '@/test-utils/a11y';
 
 // Bài hỏi "Chọn đồ sạch cho nhà bạn" (web): cùng luật, cùng chữ với Mini App /eco-quiz.
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), addAll: vi.fn(), push: vi.fn(), flag: true as unknown }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), addAll: vi.fn(), push: vi.fn(), flag: true as unknown, flash: [] as unknown[] }));
+vi.mock('@/lib/use-flash-sales', async (orig) => ({
+  ...(await orig<typeof import('@/lib/use-flash-sales')>()),
+  useRunningFlash: () => ({ flash: mocks.flash, now: Date.now() }),
+}));
 vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'u1' }, status: 'authenticated', initialized: true }) }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: mocks.get } }));
 vi.mock('@/lib/shop-combo', () => ({ addAllToCart: mocks.addAll }));
@@ -34,6 +38,7 @@ const answer = (c: HTMLElement, q: 'kids' | 'skin' | 'cook', label: 'Có' | 'Kh�
 
 beforeEach(() => {
   mocks.flag = true;
+  mocks.flash = [];
   mocks.get.mockReset().mockImplementation(async (path: string) => {
     if (path === '/eco-home-quiz') return [card('a', 120_000), card('b', 85_000), card('c', 60_000)];
     throw new Error(`đường dẫn lạ ${path}`);
@@ -77,6 +82,48 @@ describe('EcoQuizView (web)', () => {
       { variationId: 'v-c', quantity: 1 },
     ]);
     expect(c.querySelector('[data-testid="eco-quiz-status"]')!.textContent).toContain('Đã thêm 3 món vào giỏ');
+  });
+
+  it('món đang Giờ vàng: thêm đúng phân loại có Giờ vàng như khối mua kèm trang sản phẩm', async () => {
+    mocks.flash = [{ productSlug: 'sp-a', variationId: 'v-a-flash', flashPrice: 90_000, retailPrice: 120_000, salePrice: null, endAt: new Date(Date.now() + 3_600_000).toISOString() }];
+    const c = await mount();
+    answer(c, 'kids', 'Không');
+    answer(c, 'skin', 'Không');
+    answer(c, 'cook', 'Không');
+    await flush(8);
+    click(c.querySelector<HTMLButtonElement>('[data-testid="fbt-add"]')!);
+    await flush(8);
+    expect(mocks.addAll.mock.calls[0]![0][0]).toEqual({ variationId: 'v-a-flash', quantity: 1 });
+  });
+
+  it('đổi câu trả lời sau khi đã thêm: câu "Đã thêm" của bộ cũ không hiện dưới bộ mới', async () => {
+    const c = await mount();
+    answer(c, 'kids', 'Không');
+    answer(c, 'skin', 'Không');
+    answer(c, 'cook', 'Không');
+    await flush(8);
+    click(c.querySelector<HTMLButtonElement>('[data-testid="fbt-add"]')!);
+    await flush(8);
+    expect(c.querySelector('[data-testid="eco-quiz-status"]')!.textContent).toContain('Đã thêm 3 món vào giỏ');
+    answer(c, 'skin', 'Có');
+    await flush(8);
+    expect(c.querySelector('[data-testid="eco-quiz-status"]')!.textContent).not.toContain('Đã thêm');
+  });
+
+  it('vùng kết quả báo đang tải cho trình đọc màn hình', async () => {
+    let release: (v: unknown) => void = () => {};
+    mocks.get.mockImplementation(() => new Promise((r) => (release = r)));
+    const c = await mount();
+    answer(c, 'kids', 'Có');
+    answer(c, 'skin', 'Có');
+    answer(c, 'cook', 'Có');
+    await flush(4);
+    const area = c.querySelector('[data-testid="eco-quiz-result"]')!;
+    expect(area.getAttribute('aria-live')).toBe('polite');
+    expect(area.getAttribute('aria-busy')).toBe('true');
+    release([card('a', 1), card('b', 2), card('c', 3)]);
+    await flush(8);
+    expect(area.getAttribute('aria-busy')).toBe('false');
   });
 
   it('mọi nút có tên và đủ vùng chạm', async () => {

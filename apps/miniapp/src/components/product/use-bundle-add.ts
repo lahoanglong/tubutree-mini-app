@@ -9,11 +9,11 @@ import { haptic } from '../../utils/haptic';
 import { settleWithin } from '../../utils/settle-within';
 
 /**
- * Nơi các món của bộ đọc tồn kho: Combo trang sản phẩm (`bundles`), Mua kèm (`product`, `bought-together`), Combo Trang chủ (`bundles`), dải Mua lại (`purchased-items`).
- * Hook dùng chung cho cả bốn nên tải lại theo tiền tố; khoá nào không đang mở chỉ bị đánh dấu cũ, không gọi mạng.
+ * Nơi các món của bộ đọc tồn kho: Combo trang sản phẩm (`bundles`), Mua kèm (`product`, `bought-together`), Combo Trang chủ (`bundles`), dải Mua lại (`purchased-items`),
+ * bài hỏi Chọn đồ sạch (`eco-home-quiz`). Hook dùng chung nên tải lại theo tiền tố; khoá nào không đang mở chỉ bị đánh dấu cũ, không gọi mạng.
  * Không có giỏ: máy chủ thêm hết hoặc không món nào nên lệnh bị từ chối không đổi giỏ.
  */
-const BUNDLE_STOCK_KEYS = [['bundles'], ['product'], ['bought-together'], ['purchased-items']] as const;
+const BUNDLE_STOCK_KEYS = [['bundles'], ['product'], ['bought-together'], ['purchased-items'], ['eco-home-quiz']] as const;
 
 export interface BundleAdd {
   /** Khoá riêng của lần thêm (id combo hay 'addons'): `busyId` trả lại để chỉ nút đó quay. */

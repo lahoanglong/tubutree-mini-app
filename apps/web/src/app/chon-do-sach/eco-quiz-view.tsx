@@ -12,6 +12,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { playCartFeedback } from '@/lib/cart-feedback';
 import { coreHttp } from '@/lib/core-http';
 import { useBundleAdd, withSlugs } from '@/lib/use-bundle-add';
+import { useRunningFlash } from '@/lib/use-flash-sales';
 import { usePublicConfig } from '@/lib/use-public-config';
 
 const QUIZ_ID = 'eco-quiz';
@@ -48,7 +49,9 @@ export default function EcoQuizView() {
   const done = ecoQuizDone(answers);
   const query = ecoHomeQuizQuery(coreHttp, answers);
   const q = useQuery({ ...query, enabled: on && done, staleTime: 60_000 });
-  const lines = ecoQuizLines(q.data);
+  // Giá và phân loại theo Giờ vàng đang chạy như khối mua kèm trang sản phẩm, để tổng trên nút đúng số giỏ sẽ tính.
+  const { flash, now } = useRunningFlash();
+  const lines = ecoQuizLines(q.data, flash, now);
   // Món khách bỏ tick, gắn với đúng bộ câu trả lời: đổi câu là bộ mới, chọn hết lại.
   const quizKey = ecoQuizKey(answers);
   const [off, setOff] = useState<{ key: string; keys: ReadonlySet<string> }>({ key: '', keys: new Set() });
@@ -57,7 +60,9 @@ export default function EcoQuizView() {
   const summary = frequentlyBoughtSummary(lines, picked);
   const { add, busyId, result } = useBundleAdd([query.queryKey]);
   const root = useRef<HTMLDivElement>(null);
-  const status = result?.id === QUIZ_ID ? result : null;
+  // Câu báo thuộc đúng bộ câu trả lời lúc bấm thêm: đổi câu là bộ mới, không hiện "Đã thêm" của bộ cũ.
+  const [addedFor, setAddedFor] = useState('');
+  const status = result?.id === QUIZ_ID && addedFor === quizKey ? result : null;
 
   const toggle = (key: string) => {
     const next = new Set(offKeys);
@@ -81,15 +86,16 @@ export default function EcoQuizView() {
             onSelectAll={() => setOff({ key: quizKey, keys: new Set() })}
             summary={summary}
             busy={busyId === QUIZ_ID}
-            onAdd={() =>
+            onAdd={() => {
+              setAddedFor(quizKey);
               add({
                 id: QUIZ_ID,
                 lines: withSlugs(frequentlyBoughtLines(lines, picked), lines),
                 errorKey: 'fbt.error',
                 successText: fillCopy('fbt.added', { n: summary.count }),
                 onDone: () => playCartFeedback(root.current?.querySelector('[data-testid="fbt-add"]') ?? null),
-              })
-            }
+              });
+            }}
           />
           {/* Vùng báo luôn có mặt: vùng live vừa gắn cùng chữ thường không được đọc ra. */}
           <div role="status" data-testid="eco-quiz-status" className={status ? 'tubu-fbt-status' : 'sr-only'}>
@@ -114,7 +120,9 @@ export default function EcoQuizView() {
             {ECO_QUIZ_QUESTIONS.map((k) => (
               <QuizQuestion key={k} q={k} value={answers[k]} onPick={(yes) => setAnswers((a) => ecoQuizAnswer(a, k, yes))} />
             ))}
-            {body}
+            <div aria-live="polite" aria-busy={done && q.isFetching} data-testid="eco-quiz-result" className="flex flex-col gap-4">
+              {body}
+            </div>
           </>
         )}
       </div>

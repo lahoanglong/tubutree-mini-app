@@ -14,7 +14,9 @@ import { Text } from '../components/ui/text';
 import { usePublicConfig } from '../hooks/use-public-config';
 import { useSmartNavigate } from '../lib/smart-nav';
 import { coreHttp } from '../services/core-http';
+import { fetchActiveFlashSales } from '../services/shop-api';
 import { playCartFeedback } from '../utils/cart-feedback';
+import { serverNow } from '../utils/server-clock';
 
 const QUIZ_ID = 'eco-quiz';
 const PAGE_STYLE: CSSProperties = { background: 'var(--color-bg-canvas)', paddingBottom: 'var(--space-stack-xl)' };
@@ -53,7 +55,9 @@ export default function EcoQuizPage() {
   const [answers, setAnswers] = useState<EcoQuizAnswers>({});
   const done = ecoQuizDone(answers);
   const q = useQuery({ ...ecoHomeQuizQuery(coreHttp, answers), enabled: on && done, staleTime: 60_000 });
-  const lines = ecoQuizLines(q.data);
+  // Giá và phân loại theo Giờ vàng đang chạy như khối mua kèm trang sản phẩm, để tổng trên nút đúng số giỏ sẽ tính.
+  const flashQ = useQuery({ queryKey: ['flash-sales', 'active'], queryFn: fetchActiveFlashSales, enabled: on && done });
+  const lines = ecoQuizLines(q.data, flashQ.data, serverNow());
   // Món khách bỏ tick, gắn với đúng bộ câu trả lời: đổi câu là bộ mới, chọn hết lại.
   const quizKey = ecoQuizKey(answers);
   const [off, setOff] = useState<{ key: string; keys: ReadonlySet<string> }>({ key: '', keys: new Set() });
@@ -107,7 +111,9 @@ export default function EcoQuizPage() {
             {ECO_QUIZ_QUESTIONS.map((k) => (
               <QuizQuestion key={k} q={k} value={answers[k]} onPick={(yes) => setAnswers((a) => ecoQuizAnswer(a, k, yes))} />
             ))}
-            {result}
+            <div aria-live="polite" aria-busy={done && q.isFetching} data-testid="eco-quiz-result">
+              {result}
+            </div>
           </>
         )}
       </div>

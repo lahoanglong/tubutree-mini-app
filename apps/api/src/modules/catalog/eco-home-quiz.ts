@@ -24,15 +24,17 @@ interface SlotRule {
   segment: string;
   /** Tên (đã bỏ dấu) phải khớp; `prefer` thì món khớp đứng trước, món không khớp vẫn được lấy sau. */
   hint?: RegExp;
+  /** Tên khớp thì không thuộc chỗ này dù khớp `hint`: chữ chung như "giặt", "đa năng", "vệ sinh" cũng có trong tên món của chỗ khác. */
+  not?: RegExp;
   prefer?: boolean;
 }
 
 const SLOT_RULES: Record<EcoQuizSlot, SlotRule> = {
   baby: { segment: 'mom_baby' },
   skin: { segment: 'skincare', hint: /diu nhe|nhay cam|cho be|tre em|huu co|organic|sensitive/, prefer: true },
-  kitchen: { segment: 'home_clean', hint: /rua chen|rua bat|bat dia|tay dau|rua rau/ },
-  laundry: { segment: 'home_clean', hint: /giat|xa vai/ },
-  floor: { segment: 'home_clean', hint: /lau san|lau kinh|lau nha|da nang|tay rua|ve sinh/ },
+  kitchen: { segment: 'home_clean', hint: /rua chen|rua bat|bat dia|tay dau|rua rau/, not: /binh sua/ },
+  laundry: { segment: 'home_clean', hint: /giat|xa vai/, not: /long may|tay long|ve sinh may/ },
+  floor: { segment: 'home_clean', hint: /lau san|lau kinh|lau nha|da nang|tay rua|ve sinh/, not: /rua chen|rua bat|bat dia|binh sua|giat|long may|rua rau/ },
   home: { segment: 'home_clean' },
 };
 
@@ -72,8 +74,8 @@ export interface EcoQuizRow {
 export function ecoQuizCandidates(pool: readonly EcoQuizRow[], a: EcoQuizAnswers): string[][] {
   const folded = pool.map((r) => ({ id: r.id, name: foldVietnamese(r.name), segs: r.forSegment }));
   return slotOrder(a).map((slot) => {
-    const { segment, hint, prefer } = SLOT_RULES[slot];
-    const inSeg = folded.filter((r) => r.segs.includes(segment));
+    const { segment, hint, not, prefer } = SLOT_RULES[slot];
+    const inSeg = folded.filter((r) => r.segs.includes(segment) && !not?.test(r.name));
     if (!hint) return inSeg.slice(0, PER_SLOT).map((r) => r.id);
     const hit = inSeg.filter((r) => hint.test(r.name));
     const rest = prefer ? inSeg.filter((r) => !hint.test(r.name)) : [];
