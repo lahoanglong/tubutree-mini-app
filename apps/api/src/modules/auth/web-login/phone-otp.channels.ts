@@ -4,7 +4,15 @@ import { MssRequestError, type MssClient } from '../../integrations/mss/mss.clie
 import type { ZnsClient } from '../../integrations/zns/zns.client';
 import { znsRejectedHttpStatus } from '../../integrations/zns/zns-result';
 import { EMAIL_OTP_TTL_MS } from './email-otp.rules';
-import { PhoneOtpDeliveryUncertainError, PhoneOtpSenderUnavailableError, type PhoneOtpPurpose, type PhoneOtpSendResult, type PhoneOtpSender } from './phone-otp.sender';
+import {
+  PhoneOtpDeliveryUncertainError,
+  PhoneOtpSenderUnavailableError,
+  PhoneOtpUndeliverableError,
+  type PhoneOtpPurpose,
+  type PhoneOtpSendResult,
+  type PhoneOtpSender,
+  type PhoneOtpZaloDelivery,
+} from './phone-otp.sender';
 
 /**
  * Hai kênh gửi mã đăng nhập bằng SĐT (TB-71). Quy tắc chung: mã OTP chỉ nằm trong thân gửi đi (tin nhắn / template_data), KHÔNG vào log, thông báo lỗi
@@ -39,14 +47,21 @@ export function mssOtpInviteText(code: string, purpose: PhoneOtpPurpose = 'login
 
 export const MSS_LOGIN_OTP_PATH = '/login-otp/send';
 
+const MSS_DELIVERY_KIND: Record<string, PhoneOtpZaloDelivery | undefined> = {
+  sent_message: 'message',
+  sent_invite: 'invite',
+  sent_invite_and_message: 'invite_and_message',
+};
+
 interface MssAnswer {
   status?: unknown;
+  delivery?: unknown;
   retryAfterSeconds?: unknown;
 }
 
 /**
  * Gửi mã qua route `POST /api/ext/tubu/v1/login-otp/send` của MSS (hợp đồng TB-04, nhánh MSS feat/mss-w176-otp-mask), bằng MssClient (ký HMAC, cầu dao, hạn chờ 5 giây,
- * không tự thử lại). MSS luôn trả cùng một dạng `processed` cho bạn, người lạ, số không có Zalo hay chặn riêng tư nên `processed` = coi như đã gửi; MSS không cho biết gì hơn.
+ * không tự thử lại). MSS trả `processed` kèm `delivery` (tin thường, lời mời, cả hai, hoặc `failed` khi không tới được số); MSS cũ chỉ trả `processed` trơn thì coi như đã gửi.
  */
 export class MssBridgeSender implements PhoneOtpSender {
   readonly name = 'mss-bridge';
@@ -82,11 +97,17 @@ export class MssBridgeSender implements PhoneOtpSender {
       }
       throw new PhoneOtpSenderUnavailableError('MSS lỗi không rõ');
     }
-    if (data?.status === 'processed') return { delivered: true };
+    if (data?.status === 'processed') {
+      if (data.delivery === undefined) return { delivered: true };
+      const zaloDelivery = MSS_DELIVERY_KIND[String(data.delivery)];
+      if (zaloDelivery) return { delivered: true, zaloDelivery };
+      // `failed` và mọi giá trị lạ: không chắc tin đã tới thì coi như chưa, để khách đi lối Email thay vì chờ một mã không tới.
+      throw new PhoneOtpUndeliverableError(`MSS báo chưa gửi được (${String(data.delivery).slice(0, 40)})`);
+    }
     if (data?.status === 'retry_later') {
-      // Trần riêng của MSS (30 số/ngày, 5 lần/số/ngày) hoặc khoá gửi: khách thấy "tạm ngưng", lượt giữ chỗ được trả lại.
+      // Trần riêng của MSS (30 số/ngày, 5 lần/số/ngày) hoặc khoá gửi: lượt giữ chỗ được trả lại; với khách là cùng kết cục "dùng Email" như `failed`.
       const wait = typeof data.retryAfterSeconds === 'number' ? ` ${data.retryAfterSeconds}s` : '';
-      throw new PhoneOtpSenderUnavailableError(`MSS báo thử lại sau${wait}`);
+      throw new PhoneOtpUndeliverableError(`MSS báo thử lại sau${wait}`, 'zone_busy');
     }
     throw new PhoneOtpSenderUnavailableError('MSS trả phản hồi không nhận ra');
   }
