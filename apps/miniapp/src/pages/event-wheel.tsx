@@ -5,11 +5,10 @@ import * as W from '@tubutree/app-core/commerce/event-wheel';
 import * as FX from '@tubutree/app-core/commerce/wheel-fx';
 import { Volume2, VolumeX } from 'lucide-react';
 import { coreHttp } from '../services/core-http';
-import { isAllowedExternalUrl, openExternal, shareLink } from '../services/zmp-bridge';
+import { isAllowedExternalUrl, openExternal, shareWebLink } from '../services/zmp-bridge';
 import { useAuthStore } from '../store/auth';
 import { haptic } from '../utils/haptic';
 import { sfx, useSfxMuted } from '../utils/sfx';
-import { withReferral } from '../utils/share-link';
 import { WinArt } from '../components/event-wheel/win-art';
 import { copyText } from '../utils/clipboard';
 import { getSessionAttribution } from '../utils/entry-source';
@@ -348,13 +347,9 @@ export default function EventWheelPage({ path }: { path: string }) {
                 variant="secondary"
                 style={top2}
                 onPress={() =>
-                  // Share sheet của Zalo: link mở lại trang sự kiện kèm mã giới thiệu của khách, ảnh xem trước là ảnh sản phẩm thật.
-                  shareLink({
-                    title: FX.wheelFxCopy.shareTitle(win.label, event.title),
-                    description: FX.wheelFxCopy.shareText,
-                    thumbnail: win.imageUrl ?? undefined,
-                    path: withReferral(`/su-kien/${encodeURIComponent(slug)}?src=share`, referralCode),
-                  }).catch(() => undefined)
+                  // Share sheet của Zalo gửi link trang sự kiện trên web (tubutree.com) kèm mã giới thiệu: Mini App chưa phát hành,
+                  // bạn được mời bấm link Mini App sẽ không quay được.
+                  shareWebLink(FX.wheelInviteUrl(slug, referralCode)).catch(() => undefined)
                 }
               >
                 {FX.wheelFxCopy.share}

@@ -380,6 +380,14 @@ function shareThumbnail(url: string | undefined): string {
   }
 }
 
+/**
+ * Share sheet Zalo gửi một link web (người nhận mở trên trình duyệt, không vào Mini App). Chỉ nhận https: link khác ném lỗi, không mở sheet.
+ */
+export async function shareWebLink(link: string) {
+  if (!/^https:\/\/[^/\s]+/i.test(link)) throw new Error('shareWebLink: link phải là https');
+  await openShareSheet({ type: 'link', data: { link } });
+}
+
 /** Mở share sheet chia sẻ link sản phẩm (dùng cho Affiliate Phase 3). */
 export async function shareLink(params: { title: string; description: string; thumbnail?: string; path: string }) {
   await openShareSheet({

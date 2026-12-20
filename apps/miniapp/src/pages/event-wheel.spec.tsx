@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), navigate: vi.fn(), notify: vi.fn(), open: vi.fn(), copy: vi.fn(), attr: vi.fn(), share: vi.fn(), haptic: vi.fn() }));
+const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), navigate: vi.fn(), notify: vi.fn(), open: vi.fn(), copy: vi.fn(), attr: vi.fn(), share: vi.fn(), shareWeb: vi.fn(), haptic: vi.fn() }));
 vi.mock('../utils/entry-source', () => ({ getSessionAttribution: m.attr }));
 vi.mock('../store/auth', () => ({
   useAuthStore: (pick: (s: object) => unknown) => pick({ user: { referralCode: 'KHACH01', phone: '0901234567', name: 'Nguyễn Văn An' } }),
@@ -17,6 +17,7 @@ vi.mock('../services/zmp-bridge', () => ({
   isAllowedExternalUrl: (url: string) => new URL(url).hostname === 'zalo.me',
   openExternal: m.open,
   shareLink: m.share,
+  shareWebLink: m.shareWeb,
 }));
 vi.mock('../utils/clipboard', () => ({ copyText: m.copy }));
 vi.mock('../services/core-http', () => ({ coreHttp: { get: m.get, post: m.post } }));
@@ -59,6 +60,7 @@ beforeEach(() => {
   m.open.mockResolvedValue(undefined);
   m.copy.mockResolvedValue(true);
   m.share.mockResolvedValue(undefined);
+  m.shareWeb.mockResolvedValue(undefined);
 });
 afterEach(() => vi.useRealTimers());
 
@@ -303,20 +305,16 @@ describe('Trang quay quà (Mini App): hiệu ứng, mở quà, chia sẻ Zalo', 
     expect(m.haptic).toHaveBeenCalledWith('success');
   });
 
-  it('trúng quà hiện vật: bảng có ảnh sản phẩm thật, nút chính Xem giỏ hàng, nút Chia sẻ mở share sheet Zalo với link mời có mã của khách', async () => {
+  it('trúng quà hiện vật: bảng có ảnh sản phẩm thật, nút chính Xem giỏ hàng, nút Chia sẻ mở share sheet Zalo với link mời WEB có mã của khách (không link Mini App)', async () => {
     await spinTo(winGift());
     const dialog = screen.getByRole('dialog', { name: 'Ly tre' });
     expect(dialog.querySelector('img')!.getAttribute('src')).toContain('ly-tre.jpg');
     const buttons = within(dialog).getAllByRole('button').map((b) => b.textContent);
     expect(buttons).toEqual(['Xem giỏ hàng', 'Chia sẻ']);
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Chia sẻ' })));
-    expect(m.share).toHaveBeenCalledWith({
-      title: 'Mình vừa trúng Ly tre ở Vòng quay Giáng Sinh 2026',
-      description: 'Vào quay thử vận may cùng mình nhé!',
-      thumbnail: 'https://cdn.example.vn/ly-tre.jpg',
-      path: '/su-kien/christmas-2026?src=share&ref=KHACH01',
-    });
-    expect(JSON.stringify(m.share.mock.calls)).not.toMatch(/0901234567|Nguyễn Văn An/);
+    expect(m.shareWeb).toHaveBeenCalledWith('https://tubutree.com/su-kien/christmas-2026?src=share&ref=KHACH01');
+    expect(m.share).not.toHaveBeenCalled();
+    expect(JSON.stringify(m.shareWeb.mock.calls)).not.toMatch(/0901234567|Nguyễn Văn An|zalo\.me/);
   });
 
   it('chạm đúp nút quay: chỉ một lệnh quay, một lần báo trúng', async () => {

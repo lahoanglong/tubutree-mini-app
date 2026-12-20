@@ -39,6 +39,7 @@ import {
   shouldShowFollowOaPrompt,
   hasOA,
   shareLink,
+  shareWebLink,
   scanCode,
   isCancelMessage,
   openExternal,
@@ -193,6 +194,18 @@ describe('callPhone — mọi loại SĐT điểm nhận bấm gọi được', 
 
 // zmp-sdk 2.51 kiểm payload zmp_deep_link bằng zod: title <= 100, description <= 400, thumbnail phải là URL.
 // Vi phạm một điều là cả lần chia sẻ bị từ chối, dù người dùng không làm gì sai.
+describe('shareWebLink — share sheet Zalo gửi link web (không mở Mini App)', () => {
+  it('gửi đúng link https dạng type link', async () => {
+    await shareWebLink('https://tubutree.com/su-kien/noel?src=share&ref=AB12');
+    expect(vi.mocked(openShareSheet)).toHaveBeenCalledWith({ type: 'link', data: { link: 'https://tubutree.com/su-kien/noel?src=share&ref=AB12' } });
+  });
+
+  it.each([['zalo.me/s/1/su-kien/noel'], ['javascript:alert(1)'], ['http://tubutree.com/x'], ['']])('link %p không phải https: không mở share sheet', async (link) => {
+    await expect(shareWebLink(link)).rejects.toThrow();
+    expect(vi.mocked(openShareSheet)).not.toHaveBeenCalled();
+  });
+});
+
 describe('shareLink — payload luôn hợp lệ với schema openShareSheet của zmp-sdk', () => {
   const mockedOpenShareSheet = vi.mocked(openShareSheet);
   const sent = () => {
