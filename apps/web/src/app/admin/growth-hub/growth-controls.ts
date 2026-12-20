@@ -291,7 +291,7 @@ export const GROWTH_GROUPS: GrowthGroup[] = [
   {
     id: 'economy',
     title: 'Kinh tế đơn hàng',
-    description: 'Mức chuẩn chốt ngày 18/11: miễn phí giao từ 199.000đ, quà dùng thử 0đ từ 299.000đ, +100 Điểm Xanh cho đánh giá có ảnh thật, trần dùng Điểm Xanh 20% tạm tính.',
+    description: 'Mức chuẩn chốt ngày 18/11: miễn phí giao từ 199.000đ, quà dùng thử 0đ từ 299.000đ, trần dùng Điểm Xanh 20% tạm tính; thưởng đánh giá có ảnh thật +50 Điểm Xanh (chốt lại 20/12).',
     items: [
       {
         kind: 'number',
