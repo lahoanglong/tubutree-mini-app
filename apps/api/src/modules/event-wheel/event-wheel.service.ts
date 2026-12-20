@@ -464,8 +464,9 @@ export class EventWheelService {
     const who = await this.participant(userId);
     const pointsExpiresAt = await this.loyalty.pointsExpiresAt(new Date());
     // Bạn mời trả đơn đầu hay bị thu hồi thưởng (gộp phiên khách tự mời): lượt chưa quay của lần nhận đó về trước khi đọc số dư. Transaction
-    // riêng để phần lấy lại vẫn ghi khi lần quay báo hết lượt (rollback), kẻo màn vòng quay mãi hiện số lượt không quay được.
-    if (event.missions.some((m) => m.code === FRIEND_FIRST_ORDER)) {
+    // riêng để phần lấy lại vẫn ghi khi lần quay báo hết lượt (rollback), kẻo màn vòng quay mãi hiện số lượt không quay được. Chạy cả khi
+    // Admin đã tắt nhiệm vụ: lượt đã nhận vẫn phải trả về khi bạn trả đơn (chưa nhận lần nào thì chỉ một truy vấn).
+    {
       const { minOrder } = await readViralRules(this.config);
       await this.prisma.$transaction(async (tx) => {
         await lockKey(tx, `event-wheel:user:${userId}`);

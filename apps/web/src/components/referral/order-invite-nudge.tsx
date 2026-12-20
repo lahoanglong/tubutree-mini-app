@@ -165,7 +165,7 @@ export function OrderInviteNudge() {
             {view.rule}
           </Text>
           {msg && (
-            <p aria-live="polite" className="text-caption" style={{ margin: 0, color: 'var(--color-text-secondary)' }}>
+            <p className="text-caption" style={{ margin: 0, color: 'var(--color-text-secondary)' }}>
               {msg}
             </p>
           )}

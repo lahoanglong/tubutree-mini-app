@@ -81,6 +81,11 @@ describe('friendFirstOrderCompletions', () => {
     expect(await friendFirstOrderCompletions(above as never, 'u1', EVENT, MIN)).toBe(1);
   });
 
+  it('Admin nâng mốc đơn đầu giữa mùa, bạn không trả gì: vẫn tính (chỉ xét lại đơn có trả hàng)', async () => {
+    const tx = makeTx({ grants: ['f1'], orders: { 'o-f1': { status: 'DELIVERED', subtotal: 210_000 } } });
+    expect(await friendFirstOrderCompletions(tx as never, 'u1', EVENT, 250_000)).toBe(1);
+  });
+
   it('chưa có dòng thưởng nào: một truy vấn', async () => {
     const tx = makeTx({});
     expect(await friendFirstOrderCompletions(tx as never, 'u1', EVENT, MIN)).toBe(0);

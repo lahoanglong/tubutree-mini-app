@@ -45,7 +45,10 @@ export async function friendFirstOrderCompletions(db: CountDb, userId: string, e
   for (const r of returns) {
     for (const it of r.items) returned.set(r.orderId, (returned.get(r.orderId) ?? 0) + it.quantity * (prices.get(it.orderItemId) ?? 0));
   }
-  const live = new Set(orders.filter((o) => o.subtotal - (returned.get(o.id) ?? 0) >= minOrder).map((o) => o.id));
+  // Đơn không trả gì giữ nguyên lần đạt mốc lúc cấp thưởng (Admin nâng mốc giữa mùa không lấy lại lượt); chỉ đơn có trả mới xét lại.
+  const live = new Set(
+    orders.filter((o) => !returned.has(o.id) || o.subtotal - (returned.get(o.id) ?? 0) >= minOrder).map((o) => o.id),
+  );
   return grants.filter((g) => g.refId && live.has(g.refId)).length;
 }
 
