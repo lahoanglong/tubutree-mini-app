@@ -34,6 +34,7 @@ function makeOrder(overrides: Record<string, unknown> = {}) {
 
 function build(order: Record<string, unknown>, over: { loyalty?: Record<string, jest.Mock>; affiliate?: Record<string, jest.Mock>; hooks?: Record<string, jest.Mock>; attention?: string | null } = {}) {
   const tx = {
+    $executeRaw: jest.fn().mockResolvedValue(1),
     order: {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       findUniqueOrThrow: jest.fn().mockResolvedValue({ userId: order.userId }),

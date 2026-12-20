@@ -2,6 +2,7 @@
 // Các phép kiểm có số của scripts/release/pre-submit-check.sh (trước khi gửi duyệt Zalo, tubu-w36-02). Mỗi lệnh in một dòng kết quả, thoát 0 khi đạt, 1 khi không.
 //   node scripts/release/pre-submit-lib.mjs entry <apps/miniapp/www> <scripts/release/mini-entry-baseline.json>
 //       entry (script module trong index.html) đúng bằng entryBytes của baseline; UPDATE_MINI_ENTRY_BASELINE=1 thì ghi số mới vào baseline.
+//       Tổng www theo bánh cóc mốc 2.420.000 B (miniTotalVerdict): trên mốc chỉ được giảm, đã dưới mốc thì không vượt lại; ghi baseline cũng bị chặn.
 //   node scripts/release/pre-submit-lib.mjs zalo <kết quả check-submission --json> <số mục chờ>
 //       số mục ĐẠT = tổng số mục = số chờ (EXPECTED_ZALO_CHECKS): thêm hay bớt mục kiểm phải sửa số chờ có chủ đích.
 //   node scripts/release/pre-submit-lib.mjs go-live <bản in của go-live:check --phase=pre-deploy>
@@ -35,16 +36,35 @@ export function totalBytes(dir) {
   return sum;
 }
 
+/** Mốc tổng gói Mini (byte). Trần cứng của repo (MINIAPP_TOTAL_WARN_KB ở pre-submit-check.sh) vẫn giữ; mốc này là bánh cóc bên dưới trần đó. */
+export const MINI_TOTAL_TARGET_BYTES = 2_420_000;
+
+/**
+ * Bánh cóc tổng gói Mini: baseline đã ở dưới mốc thì không bao giờ được vượt mốc nữa; baseline còn trên mốc (đang nợ) thì tổng chỉ được
+ * giữ nguyên hoặc giảm. Áp cho cả lúc ghi baseline mới, nên không thể "làm mới baseline" để hợp thức hoá byte tăng.
+ */
+export function miniTotalVerdict(total, baselineTotal, target = MINI_TOTAL_TARGET_BYTES) {
+  const locked = baselineTotal <= target;
+  const allowed = locked ? target : baselineTotal;
+  const ok = total <= allowed;
+  const room = target - total;
+  const where = room >= 0 ? `còn ${room} B tới mốc ${target} B` : `đang nợ ${-room} B so với mốc ${target} B`;
+  const rule = locked ? 'đã dưới mốc: không được vượt lại' : `còn trên mốc: chỉ được giữ hoặc giảm so với baseline ${baselineTotal} B`;
+  return { ok, allowed, line: `tổng www ${total} B, ${where} (${rule})` };
+}
+
 function checkEntry(www, baselineFile) {
   const base = JSON.parse(fs.readFileSync(baselineFile, 'utf8'));
   const { file, bytes } = entryOf(www);
   const total = totalBytes(www);
+  const totalCheck = miniTotalVerdict(total, base.totalBytes);
   if (process.env.UPDATE_MINI_ENTRY_BASELINE === '1') {
+    if (!totalCheck.ok) return out(false, `KHÔNG ghi baseline: ${totalCheck.line}. Cắt byte Mini trước rồi đo lại.`);
     fs.writeFileSync(baselineFile, `${JSON.stringify({ ...base, entryBytes: bytes, totalBytes: total }, null, 2)}\n`);
-    return out(true, `ghi baseline mới: entry ${file} ${bytes} B (cũ ${base.entryBytes} B), tổng ${total} B`);
+    return out(true, `ghi baseline mới: entry ${file} ${bytes} B (cũ ${base.entryBytes} B), ${totalCheck.line}`);
   }
   const diff = bytes - base.entryBytes;
-  return out(diff === 0, `entry ${file} ${bytes} B, baseline ${base.entryBytes} B (${diff >= 0 ? '+' : ''}${diff} B); tổng www ${total} B`);
+  return out(diff === 0 && totalCheck.ok, `entry ${file} ${bytes} B, baseline ${base.entryBytes} B (${diff >= 0 ? '+' : ''}${diff} B); ${totalCheck.line}`);
 }
 
 export function zaloVerdict(report, expected) {

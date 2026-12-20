@@ -458,6 +458,10 @@ export class OrderReversalService {
     };
     const linkDebits: { affiliateUserId: string; baseCut: number }[] = [];
 
+    // Đơn vẫn DELIVERED sau lần trả một phần: nếu tiền hàng còn lại tụt dưới ngưỡng nhiệm vụ đơn thì lượt quay chưa dùng phải về, như lần trả cả
+    // đơn. Đặt đầu hàm, cùng thứ tự khoá với reverseFinancials (khoá vòng quay trước mọi ghi lên dòng users).
+    await revokeOrderMissionTickets(tx, order);
+
     // Thưởng đánh giá của các sản phẩm bị trả: khoá trước mọi ghi lên dòng users (xem reverseFinancials).
     const reviewable = canHaveReviewReward(order);
     const returnedProductIds = reviewable ? await this.productIdsOfLines(tx, order, shares.lines) : [];

@@ -126,7 +126,6 @@ describe('RefillSwapRewardService', () => {
     it('cả truy vấn chọn đơn lẫn truy vấn "chai đã nhận" loại dòng chai có yêu cầu trả không ở trạng thái REJECTED', async () => {
       const t = setup();
       await t.svc.rewardDue(NOW);
-      const calls = t.prisma.$queryRaw.mock.calls as unknown[][];
       const candidate = sqlOf(queryCall(t.prisma.$queryRaw, CANDIDATE_RE));
       const ownedCall = queryCall(t.prisma.$queryRaw, OWNED_RE);
       const owned = sqlOf(ownedCall);

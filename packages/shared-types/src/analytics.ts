@@ -245,7 +245,7 @@ export interface PurchaseEventProps {
   product_viewed: { productSlug: string; hasVideo: boolean; imageCount: number; inStock: boolean };
   pdp_action: { action: PdpAction; productSlug: string };
   cart_viewed: { itemCount: number; subtotalBucket: SubtotalBucket };
-  checkout_started: { entry: CheckoutEntry; itemCount: number };
+  checkout_started: { entry: CheckoutEntry; itemCount: number; zones?: string };
   checkout_step: { step: CheckoutStep; paymentMethod?: string };
   checkout_abandoned: { lastStep: CheckoutLastStep };
   login_wall_shown: { from: string };

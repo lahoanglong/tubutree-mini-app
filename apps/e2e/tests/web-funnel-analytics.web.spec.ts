@@ -157,7 +157,8 @@ test.describe('Web 390: phễu mua gửi đủ sự kiện', () => {
     expect(new Set(all.map((e) => e.sessionId)).size, 'Cả hành trình là một phiên').toBe(1);
     expect(new Set(all.map((e) => e.anonymousId)).size, 'Một mã khách ẩn danh cho cả trước và sau đăng nhập').toBe(1);
     expect(all.every((e) => e.platform === 'web')).toBe(true);
-    expect(all.find((e) => e.eventName === 'checkout_started')?.props).toEqual({ entry: 'cart', itemCount: world.cart.items.length });
+    // `zones`: khu có hàng trong lần thanh toán (phễu theo khu của Admin); giỏ của hành trình này chỉ có hàng Tubu Tree.
+    expect(all.find((e) => e.eventName === 'checkout_started')?.props).toEqual({ entry: 'cart', itemCount: world.cart.items.length, zones: 'household' });
     expect(all.find((e) => e.eventName === 'cart_viewed')?.props).toMatchObject({ itemCount: world.cart.items.length });
     expect(all.find((e) => label(e) === 'pdp_action:add_to_cart')?.props).toEqual({ action: 'add_to_cart', productSlug: p!.slug });
     const routes = all.filter((e) => e.eventName === 'screen_viewed').map((e) => e.props.route);

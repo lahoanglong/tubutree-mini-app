@@ -22,7 +22,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { Trim } from '../../common/decorators/trim.decorator';
 import { PaginationQuery } from '../../common/pagination';
 import { AllowStaff } from '../../common/staff-permissions';
-import { clientIp } from '../../common/throttle/throttle.config';
+import { anonymousIpTracker, clientIp } from '../../common/throttle/throttle.config';
 import { IsUploadedImage } from '../../common/uploaded-image';
 import { TURNSTILE_ACTION_PHOTO_CLAIM, TURNSTILE_TOKEN_MAX, TurnstileVerifier } from '../auth/web-login/turnstile';
 import { ExternalPhotoClaimService } from './external-photo-claim.service';
@@ -77,7 +77,7 @@ export class ExternalGuestPhotoClaimsController {
 
   @Public()
   @Post('guest-photo-claims')
-  @Throttle({ default: { ttl: 60_000, limit: 5 } })
+  @Throttle({ default: { ttl: 60_000, limit: 5, getTracker: anonymousIpTracker } })
   async submit(@Body() dto: SubmitGuestExternalPhotoClaimDto, @Req() req: Request): Promise<SubmitExternalPhotoClaimResponse> {
     const out = await this.turnstile.verify(dto.captchaToken, clientIp(req), TURNSTILE_ACTION_PHOTO_CLAIM);
     if (out.kind === 'missing') throw new BadRequestException({ statusCode: 400, error: 'Bad Request', code: 'CAPTCHA_REQUIRED', message: PHOTO_CAPTCHA_REQUIRED_MESSAGE });

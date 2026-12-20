@@ -575,7 +575,7 @@ for (const frame of FRAMES) {
       // Đơn mới nhất: sáu đơn gần nhất trong DB (có thể gồm đơn của spec khác), mỗi dòng có mã, tiền đúng dạng, giờ-ngày VN.
       const newest: { code: string; total: unknown; createdAt: Date }[] = await withDb((prisma) => prisma.order.findMany({ orderBy: { createdAt: 'desc' }, take: 12, select: { code: true, total: true, createdAt: true } }));
       expect(newest.length).toBeGreaterThanOrEqual(6);
-      const rows = page.locator('table tbody tr');
+      const rows = page.getByRole('region', { name: 'Đơn hàng gần đây' }).locator('table tbody tr');
       await expect(rows).toHaveCount(6);
       // W550: spec khác chạy chung 2 worker có thể thêm đơn giữa lúc bảng dựng và lúc đọc DB, nên lấy 12 đơn mới nhất: mỗi dòng của bảng phải thuộc 12 đơn đó (đúng 6 dòng khớp),
       // và mỗi dòng khớp phải đúng tiền, giờ-ngày và mốc seed.

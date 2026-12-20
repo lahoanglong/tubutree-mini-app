@@ -1422,6 +1422,8 @@ model Order {
   // Màn "Cẩm nang › Hiệu quả" cộng đơn và doanh thu theo nội dung.
   @@index([contentSourceType, contentSourceId])
   @@index([guestPhone])
+  /// Cầu MSS đọc đơn: đơn CTV lên hộ tra theo SĐT khách cuối.
+  @@index([endCustomerKey])
   @@map("orders")
 }
 

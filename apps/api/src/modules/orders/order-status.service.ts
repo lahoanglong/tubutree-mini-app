@@ -350,6 +350,11 @@ export class OrderStatusService {
     const heldReasons: string[] = [];
     // Pancake đã nhận lệnh huỷ trước lần lật này: lỗi/thua ở đây để đơn Tubu còn sống mà kho không còn đơn.
     const won = await this.prisma.$transaction(async (tx) => {
+      // Đơn đã giao bị trả/huỷ sẽ thu lượt vòng quay (khoá event-wheel:user). Lấy khoá đó TRƯỚC khoá dòng orders, cùng chiều với gộp tài khoản,
+      // nếu không hai bên chờ nhau thành 40P01.
+      if (from === 'DELIVERED' && (targetStatus === 'CANCELLED' || targetStatus === 'RETURNED') && order.userId) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`event-wheel:user:${order.userId}`}, 0))`;
+      }
       const flip = await tx.order.updateMany({
         // Đã PAID lúc đọc mà bị hoàn/huỷ thanh toán chen giữa thì không được giao tiếp trên ảnh chụp cũ.
         where: {

@@ -30,7 +30,8 @@ function parseUrl(raw: string, nodeEnv: string | undefined): string | null {
   } catch {
     return null;
   }
-  if (url.username || url.password || url.hash || url.search) return null;
+  // `url.search` rỗng với dấu `?` trần ở cuối, nên kiểm cả chuỗi gốc.
+  if (url.username || url.password || url.hash || url.search || raw.includes('?')) return null;
   // So đúng từng ký tự: dấu `/` cuối làm Next.js của ERP trả 308, đầu gửi coi 3xx là từ chối dứt khoát và mọi đơn bị REJECTED.
   if (url.pathname !== PARTNER_INBOUND_PATH) return null;
   const localHttp =

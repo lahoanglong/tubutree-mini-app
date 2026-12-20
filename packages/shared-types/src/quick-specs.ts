@@ -67,7 +67,7 @@ export type PublicQuickSpecs = Omit<FoodQuickSpecs, 'source'> | Omit<FlowerQuick
 
 // Ký tự điều khiển và ký tự vô hình không bao giờ có nghĩa trong một ô thông số.
 // eslint-disable-next-line no-control-regex
-const INVISIBLE = /[\u0000-\u001F\u007F​-‍⁠﻿]/g;
+const INVISIBLE = /[\u0000-\u001F\u007F\u200B-\u200D\u2060\uFEFF]/g;
 
 function text(v: unknown, max: number): string | undefined {
   if (typeof v !== 'string') return undefined;

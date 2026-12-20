@@ -15,6 +15,7 @@ import { statusChipText, OrderStatusBadge } from './order-status';
 const CampaignReadinessCard = dynamic(() => import('../campaign-readiness-card').then((m) => m.CampaignReadinessCard));
 const CustomerRetentionCard = dynamic(() => import('../customer-retention-card').then((m) => m.CustomerRetentionCard));
 const ZonesReadinessCard = dynamic(() => import('../zones-readiness-card').then((m) => m.ZonesReadinessCard));
+const ZoneCheckoutFunnelCard = dynamic(() => import('../zone-checkout-funnel-card').then((m) => m.ZoneCheckoutFunnelCard));
 
 export function DashboardTab({
   onSelectTab,
@@ -177,6 +178,7 @@ export function DashboardTab({
 
       <CampaignReadinessCard onOpen={onSelectTab} />
       <ZonesReadinessCard />
+      <ZoneCheckoutFunnelCard />
       <CustomerRetentionCard onOpen={onSelectTab} />
 
       {/* Recent Orders Section */}

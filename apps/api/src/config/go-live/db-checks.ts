@@ -146,6 +146,8 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261218090000_order_flower_proofs',
   // Một cột NULL mới `orders.paymentHoldUntil`: image cũ không đọc, không ghi; đơn Giờ vàng khi đó chờ theo hạn thường.
   '20261218100000_tubu_order_payment_hold_until',
+  // Một câu CREATE INDEX CONCURRENTLY IF NOT EXISTS trên orders(endCustomerKey) cho cầu MSS đọc đơn CTV lên hộ; không khoá ghi, image cũ không dùng chỉ mục.
+  '20261218120000_orders_end_customer_key_index',
   // Bốn cột NULL mới trên subscriptions (program, discountPct, deliverySlot, cardMessage) và hai CHECK thêm NOT VALID rồi VALIDATE; gói cũ giữ NULL, image cũ không đọc, không ghi.
   '20261218130000_subscribe_save_partner_programs',
   // Thêm 2 cột vào products: quickSpecs JSONB (rỗng được) và imageIllustrative BOOLEAN DEFAULT false (hằng, không viết lại bảng); image cũ không đọc, không ghi; lock_timeout 5s.

@@ -1,4 +1,4 @@
-import { CLIENT_EVENT_NAMES } from '@tubutree/shared-types';
+import { CLIENT_EVENT_NAMES, checkoutZonesProp, isCheckoutZonesProp } from '@tubutree/shared-types';
 import { CLIENT_EVENT_RULES, checkEventProps, looksLikePii } from './event-props';
 
 describe('looksLikePii', () => {
@@ -64,6 +64,26 @@ describe('checkEventProps', () => {
     expect(checkEventProps('client_error', { kind: 'render', route: '/order/TT1', messageHash: '-1x2abc' })).toBe('ok');
     expect(checkEventProps('app_opened', {})).toBe('ok');
     expect(checkEventProps('reorder_clicked', { source: 'order_card', orderCode: 'TT-2511-AB', variationId: 'v1' })).toBe('ok');
+  });
+
+  it('checkout_started.zones: chỉ tên khu cố định, đúng thứ tự, không lặp; thiếu khoá vẫn nhận (bản app cũ)', () => {
+    for (const zones of ['household', 'food', 'flower', 'household+food', 'food+flower', 'household+food+flower']) {
+      expect([zones, checkEventProps('checkout_started', { entry: 'cart', itemCount: 2, zones })]).toEqual([zones, 'ok']);
+    }
+    for (const zones of ['', 'food+household', 'food+food', 'food,flower', ' food', 'food+', 'gao-st25', 'household+food+flower+food', 3, null]) {
+      expect([zones, checkEventProps('checkout_started', { entry: 'cart', itemCount: 2, zones })]).toEqual([zones, 'bad_value']);
+    }
+    expect(checkEventProps('checkout_started', { entry: 'cart', itemCount: 2 })).toBe('ok');
+  });
+
+  it('checkoutZonesProp: khu theo cờ dòng máy chủ gắn, thứ tự cố định, dòng không cờ là Gia dụng; luôn qua isCheckoutZonesProp', () => {
+    expect(checkoutZonesProp([])).toBeUndefined();
+    expect(checkoutZonesProp([{}, { foodLine: true }])).toBe('household+food');
+    expect(checkoutZonesProp([{ flowerLine: true }, { foodLine: true }, { foodLine: true }])).toBe('food+flower');
+    expect(checkoutZonesProp([{ flowerLine: true, foodLine: true }])).toBe('flower');
+    for (const lines of [[{}], [{ foodLine: true }], [{ flowerLine: true }, {}], [{}, { foodLine: true }, { flowerLine: true }]]) {
+      expect(isCheckoutZonesProp(checkoutZonesProp(lines))).toBe(true);
+    }
   });
 
   it('scan_funnel chỉ nhận một bước trong danh sách, không nhận khoá thừa (mã đơn, SĐT) hay bước tự do', () => {

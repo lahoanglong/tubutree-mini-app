@@ -45,7 +45,7 @@ import {
   welcomeMessage,
   wheelResultLine,
 } from './event-wheel-view';
-import { MISSION_REVOKED, qualifiedOrderWhere } from './event-wheel-tickets';
+import { MISSION_REVOKED, countQualifiedOrders, missionGrantPlan } from './event-wheel-tickets';
 import { capPointsPool, pointsRoom } from './event-wheel-budget';
 import { expireLapsedGiftClaims } from './event-wheel-gift';
 
@@ -193,7 +193,7 @@ export class EventWheelService {
     event: EventRow,
     mission: SeasonalEventMission,
     userId: string,
-    db: Pick<Tx, '$queryRaw' | 'contentEvent' | 'loyaltyCheckIn' | 'user' | 'order'> = this.prisma,
+    db: Pick<Tx, '$queryRaw' | 'contentEvent' | 'loyaltyCheckIn' | 'user' | 'order' | 'returnRequest' | 'orderItem'> = this.prisma,
   ): Promise<{ completions: number; progress: number }> {
     const since = event.startsAt;
     switch (mission.code) {
@@ -232,7 +232,7 @@ export class EventWheelService {
       }
       case ORDER_199K: {
         // Chỉ đơn đã giao: đơn mới xác nhận còn huỷ được, huỷ rồi thì lượt đã cộng không lấy lại được.
-        const n = await db.order.count({ where: qualifiedOrderWhere(userId, event) });
+        const n = await countQualifiedOrders(db, userId, event);
         return { completions: n, progress: n };
       }
       default:
@@ -297,6 +297,8 @@ export class EventWheelService {
       this.prisma.seasonalEventTicketLedger.findMany({
         where: { eventId: event.id, userId },
         select: { delta: true, reason: true, createdAt: true },
+        // missionGrantPlan đọc sổ theo thứ tự ghi.
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       }),
       this.prisma.seasonalEventSpin.findMany({
         where: { eventId: event.id, userId },
@@ -316,25 +318,21 @@ export class EventWheelService {
     ]);
     const now = Date.now();
     const missions = listed.map((m, i) => {
-      const done = Math.max(
-        0,
-        ledger.filter((l) => l.reason === `M:${m.code}`).length -
-          ledger.filter((l) => l.reason === MISSION_REVOKED(m.code)).length,
-      );
       const started = isFollowCode(m.code)
         ? ledger.find((l) => l.reason === `START:${m.code}`)
         : undefined;
       const completions = isFollowCode(m.code) ? (started ? 1 : 0) : progress[i]!.completions;
+      const plan = missionGrantPlan(ledger, m, Math.min(completions, m.maxCompletions));
       return {
         code: m.code,
         title: shipText(m.title),
         url: m.url,
         reward: m.ticketsReward,
-        done,
+        done: Math.min(plan.done, m.maxCompletions),
         max: m.maxCompletions,
         progress: Math.min(progress[i]!.progress, m.targetCount * m.maxCompletions),
         target: m.targetCount,
-        claimable: Math.min(completions, m.maxCompletions) > done,
+        claimable: plan.claimable,
         // Số mili giây còn phải chờ tính ở máy chủ, để đồng hồ máy khách lệch không làm sai nút.
         waitMs: started
           ? Math.max(0, started.createdAt.getTime() + FOLLOW_MIN_WAIT_MS - now)
@@ -416,19 +414,22 @@ export class EventWheelService {
       }
       const times = Math.min(completions, mission.maxCompletions);
       if (times < 1) throw new BadRequestException(M.notDone);
-      // Lượt đã bị lấy lại (đơn trả) không tính là đã nhận: đơn đủ điều kiện mới thì nhận được, số thứ tự dòng đi tiếp sau các dòng cũ.
+      // Đếm theo dòng đã nhận (missionGrantPlan): lần bị lấy lại khi trả đơn được bù bằng đơn đủ điều kiện mới, chỉ trả phần lượt đã lấy về.
+      // Số thứ tự dòng đi tiếp sau các dòng cũ.
       const past = await tx.seasonalEventTicketLedger.findMany({
         where: { eventId: event.id, userId, reason: { in: [`M:${code}`, MISSION_REVOKED(code)] } },
-        select: { reason: true },
+        select: { reason: true, delta: true },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       });
       const granted = past.filter((r) => r.reason === `M:${code}`).length;
-      const missing = times - (granted - (past.length - granted));
-      // Khoá theo số thứ tự lần hoàn thành: bấm đúp hay hai yêu cầu chạy song song chỉ chèn được một dòng cho mỗi lần.
+      const plan = missionGrantPlan(past, mission, times);
+      const deltas = plan.claimable ? plan.deltas : [];
+      // Khoá theo số thứ tự dòng: bấm đúp hay hai yêu cầu chạy song song chỉ chèn được một dòng cho mỗi lần.
       await tx.seasonalEventTicketLedger.createMany({
-        data: Array.from({ length: Math.max(0, missing) }, (_, i) => ({
+        data: deltas.map((delta, i) => ({
           eventId: event.id,
           userId,
-          delta: mission.ticketsReward,
+          delta,
           reason: `M:${code}`,
           idempotencyKey: `m:${event.id}:${userId}:${code}:${granted + i + 1}`,
         })),

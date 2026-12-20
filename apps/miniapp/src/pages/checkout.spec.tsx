@@ -4192,19 +4192,52 @@ describe('CheckoutPage — phễu mua (checkout_started, checkout_step, checkout
     setCheckoutEntry(entry);
     mocks.locState = state;
     renderPage();
-    expect(await started()).toEqual({ entry, itemCount });
+    expect(await started()).toEqual({ entry, itemCount, zones: 'household' });
     expect(takeCheckoutEntry()).toBe('unknown');
   });
 
   it('không có dấu nơi bấm (tải lại trang): có lựa chọn món → cart_subset, không có → cart', async () => {
     mocks.locState = { itemIds: ['ci1'] };
     const a = renderPage();
-    expect(await started()).toEqual({ entry: 'cart_subset', itemCount: 1 });
+    expect(await started()).toEqual({ entry: 'cart_subset', itemCount: 1, zones: 'household' });
     a.unmount();
     vi.mocked(trackEvent).mockClear();
     mocks.locState = { itemIds: null };
     renderPage();
-    expect(await started()).toEqual({ entry: 'cart', itemCount: 2 });
+    expect(await started()).toEqual({ entry: 'cart', itemCount: 2, zones: 'household' });
+  });
+
+  it('zones theo các dòng đang thanh toán (cờ máy chủ gắn): cả giỏ Gia dụng + Thực phẩm, chọn riêng món Thực phẩm thì chỉ food', async () => {
+    mocks.getCart.mockResolvedValue({ ...TWO_LINES, items: [TWO_LINES.items[0]!, { ...TWO_LINES.items[1]!, foodLine: true }] });
+    mocks.locState = { itemIds: null };
+    const a = renderPage();
+    expect(await started()).toMatchObject({ zones: 'household+food' });
+    a.unmount();
+    vi.mocked(trackEvent).mockClear();
+    mocks.locState = { itemIds: ['ci2'] };
+    renderPage();
+    expect(await started()).toMatchObject({ zones: 'food' });
+  });
+
+  it('báo giá cũ trong bộ đệm không tính là đã qua bước địa chỉ: chờ máy chủ báo lại, bị chặn ZONE_HCM_ONLY thì không phát checkout_started', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const mount = () => render(<QueryClientProvider client={qc}><CheckoutPage /></QueryClientProvider>);
+    const first = mount();
+    await started();
+    first.unmount();
+    vi.mocked(trackEvent).mockClear();
+    // Quay lại giỏ thêm món Thực phẩm, địa chỉ ngoài TP.HCM: báo giá cũ (chỉ Gia dụng) còn trong bộ đệm, lần hỏi lại bị chặn.
+    mocks.getCart.mockResolvedValue({ ...TWO_LINES, items: [TWO_LINES.items[0]!, { ...TWO_LINES.items[1]!, foodLine: true }] });
+    let reject!: (e: unknown) => void;
+    mocks.checkoutQuote.mockImplementation(() => new Promise((_, r) => { reject = r; }));
+    const before = mocks.checkoutQuote.mock.calls.length;
+    mount();
+    await waitFor(() => expect(mocks.checkoutQuote.mock.calls.length).toBeGreaterThan(before));
+    expect(events('checkout_started')).toHaveLength(0);
+    const response = { status: 400, data: { statusCode: 400, code: 'ZONE_HCM_ONLY', zones: ['food'], message: 'Thực phẩm chỉ giao trong TP.HCM.' } };
+    reject(new HttpError('Bad Request', 'ERR_BAD_REQUEST', response));
+    expect(await screen.findByText('Sửa địa chỉ giao hàng rồi đặt hàng.')).toBeInTheDocument();
+    expect(events('checkout_started')).toHaveLength(0);
   });
 
   it('các bước: địa chỉ có sẵn và báo giá đầu phát ngay sau checkout_started; đổi cách thanh toán và bấm Đặt hàng phát theo thao tác', async () => {
@@ -4214,7 +4247,7 @@ describe('CheckoutPage — phễu mua (checkout_started, checkout_step, checkout
     await placeOrderClick();
     const funnel = vi.mocked(trackEvent).mock.calls.filter((c) => c[0] === 'checkout_started' || c[0] === 'checkout_step').map((c) => [c[0], c[2]]);
     expect(funnel).toEqual([
-      ['checkout_started', { entry: 'cart', itemCount: 2 }],
+      ['checkout_started', { entry: 'cart', itemCount: 2, zones: 'household' }],
       ['checkout_step', { step: 'address_saved' }],
       ['checkout_step', { step: 'shipping_quote_shown' }],
       ['checkout_step', { step: 'payment_method_selected', paymentMethod: 'BANK_TRANSFER' }],

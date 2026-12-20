@@ -153,6 +153,12 @@ describe('MssPreviewService.product', () => {
     await expect(f.svc.product(token())).rejects.toMatchObject({ response: { error: 'not_found' } });
   });
 
+  it('token tự dựng đúng dạng với mã sản phẩm bịa: 404 mà KHÔNG gửi lời gọi đã ký nào sang MSS', async () => {
+    const f = setup({ product: null });
+    await expect(f.svc.product(token({}, 'khoa-gia-mao'.repeat(4)))).rejects.toMatchObject({ response: { error: 'not_found' } });
+    expect(f.request).not.toHaveBeenCalled();
+  });
+
   it('slug danh mục không có ở Tubu: giữ danh mục Tubu', async () => {
     const f = setup({ categories: [] });
     await f.svc.product(token());

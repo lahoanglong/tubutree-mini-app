@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest';
  * 2. Giờ trong ngày viết "9 giờ 30", "3 giờ sáng", không "9h30", "3h sáng" (W253 đã sửa lẫn kiểu ở cờ admin).
  */
 const OLD_STYLE_TONE = /(?:[òóỏõọ][ae]|[ùúủũụ]y)(?![\p{L}])/u;
-const PLACE_NAMES = /Thanh Hóa|Khánh Hòa/g;
+// Tên tỉnh/phường/xã chính thức giữ đúng cách viết của danh mục hành chính ("Phường Bình Hòa", "Xã Hòa Hiệp"): "Hòa" viết hoa đứng cạnh một tiếng viết hoa khác.
+const PLACE_NAMES = /Thanh Hóa|(?<=\p{Lu}\p{Ll}* )Hòa(?![\p{L}])|Hòa(?= \p{Lu})/gu;
 const SHORT_CLOCK = /\b\d{1,2}h\d{2}\b|\b\d{1,2}h (?:sáng|chiều|tối|trưa|đêm)\b|(?:đến|lúc) \d{1,2}h\b/u;
 const NOT_CLOCK_LINE = /<path\b|\bd: '|strokeLinecap/;
 
@@ -96,6 +97,8 @@ describe('kiểu chữ hiện ra ở web, Mini App, gói dùng chung', () => {
   it('mẫu quét bắt kiểu cũ/giờ viết tắt và bỏ qua kiểu mới (đối chứng)', () => {
     for (const bad of ['Hủy', 'xóa', 'tích lũy', 'Tùy sàn', 'thủy tinh', 'hóa đơn']) expect(OLD_STYLE_TONE.test(bad)).toBe(true);
     for (const ok of ['Huỷ', 'xoá', 'tích luỹ', 'Tuỳ sàn', 'thuỷ tinh', 'hoá đơn', 'hoạt', 'khoản', 'Hủ tiếu']) expect(OLD_STYLE_TONE.test(ok)).toBe(false);
+    for (const place of ['Khánh Hòa', 'Phường Bình Hòa', 'Xã Hòa Hiệp', 'Phường Chánh Phú Hòa']) expect(OLD_STYLE_TONE.test(place.replace(PLACE_NAMES, ''))).toBe(false);
+    for (const bad of ['hòa tiền', 'Hòa tiền ngay', 'tỉ số hòa']) expect(OLD_STYLE_TONE.test(bad.replace(PLACE_NAMES, ''))).toBe(true);
     for (const bad of ['chạy lúc 9h30', 'mở 3h sáng', 'đến 11h00', 'đến 16h']) expect(SHORT_CLOCK.test(bad)).toBe(true);
     for (const ok of ['trong 24h', 'phạt 1h công', 'sau 72h', '9 giờ 30', '3 giờ sáng']) expect(SHORT_CLOCK.test(ok)).toBe(false);
   });
