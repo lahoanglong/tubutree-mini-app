@@ -10,6 +10,7 @@ import { ProductCard } from '@/components/mini/product-card';
 import { PRIORITY_CARDS } from '@/components/mini/priority-cards';
 import { HomeQuickAddProvider } from '@/components/home/home-quick-add';
 import { ZoneSearch } from '@/components/zone/zone-search';
+import { MealKitSection } from './meal-kit-section';
 import { PAGE_WIDE } from '@/lib/page-frame';
 import type { StorefrontItem } from '@/lib/api';
 
@@ -61,6 +62,7 @@ export function FoodZoneView({ zone, products, now, filterBar, concierge, emptyT
         <FoodCutoffCountdown cutoff={zone.cutoff} serverNow={now.toISOString()} />
         {concierge}
         <ZoneSearch storefront={zone.slug} zone="food" />
+        <MealKitSection />
         {filterBar}
         {products.length === 0 ? (
           <p className="py-10 text-center text-sm text-[var(--fm-leaf)]">{emptyText ?? fillWebCopy('foodZone.empty')}</p>

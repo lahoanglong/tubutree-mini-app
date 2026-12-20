@@ -628,6 +628,17 @@ export const SHOP_COPY: Record<string, string> = {
   'zone.freshSub': 'Rau củ, thịt cá cho bữa cơm nhà',
   'zone.freshChip1': 'Hàng từ Chợ Deli',
   'zone.freshChip2': 'Giá theo từng món',
+  // Thực đơn bữa cơm 1 chạm ở khu Thực phẩm (`GET /meal-kits`, cờ commerce.meal_kit_enabled).
+  'mealKit.title': 'Thực đơn bữa cơm 1 chạm',
+  'mealKit.sub': 'Chọn số người, thêm đủ nguyên liệu tươi vào giỏ',
+  'mealKit.peopleLabel': 'Số người ăn',
+  'mealKit.people': '{n} người',
+  'mealKit.add': 'Thêm cả thực đơn',
+  'mealKit.addSpoken': 'Thêm cả thực đơn {title} vào giỏ',
+  'mealKit.added': 'Đã thêm {n} món vào giỏ',
+  'mealKit.error': 'Chưa thêm được. Bạn thử lại nhé.',
+  'mealKit.freeship': 'Đủ Miễn phí giao hàng',
+  'mealKit.gap': 'Thêm {amount} để Miễn phí giao hàng',
   'browse.brandSpoken': '{name}, xem thương hiệu',
   'browse.chipsLabel': 'Danh mục con',
   // Tìm kiếm (wave tubu-w2-05): kết quả gần đúng, kết quả rỗng có lối đi tiếp, cụm tìm phổ biến, gỡ mọi bộ lọc.

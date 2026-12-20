@@ -16,6 +16,8 @@ vi.mock('@/components/mini/product-card', () => ({
 
 // Nút ＋ cần router và giỏ; spec này chỉ kiểm dữ liệu trang đưa cho thẻ.
 vi.mock('@/components/home/home-quick-add', () => ({ HomeQuickAddProvider: ({ children }: { children: unknown }) => <>{children as never}</> }));
+// Khối thực đơn là client (react-query) và có spec riêng.
+vi.mock('./meal-kit-section', () => ({ MealKitSection: () => null }));
 
 import { FoodZoneView } from './food-zone-view';
 

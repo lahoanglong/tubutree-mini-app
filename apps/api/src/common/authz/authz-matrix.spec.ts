@@ -95,6 +95,7 @@ const PUBLIC_ROUTES = [
   'GET /storefront/image/:id/:kind',
   'GET /storefront/public-list',
   'GET /storefront/public/:slug',
+  'GET /meal-kits',
   'GET /upsell/freeship',
   'GET /waste/catalogue',
   'GET /waste/rules',
