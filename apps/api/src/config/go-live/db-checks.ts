@@ -161,6 +161,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // Chỉ dữ liệu: hạ một dòng system_configs `reviews.photo_reward_points` từ 100 xuống 50 (khi còn đúng 100) và ghi một dòng system_config_history;
   // không đổi cấu trúc, image cũ vẫn đọc khoá này từ DB.
   '20261220100000_photo_reward_points_50',
+  // Chỉ thêm: 2 bảng mới catalog_hygiene_scans/catalog_hygiene_issues (khoá ngoại tới products, xoá dây chuyền) và dòng cờ
+  // `catalog.hygiene_scan_enabled` = false; image cũ không đọc hai bảng này. Tạo index trên bảng mới rỗng, không khoá products lâu.
+  '20261221000000_catalog_hygiene',
 ];
 
 /**
