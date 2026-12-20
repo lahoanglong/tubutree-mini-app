@@ -7,7 +7,8 @@
  * - Dung lượng: tổng byte bản build V44 không vượt trần (mặc định 2.442.240 B = 2385 KiB, đúng trần của scripts/ci/bundle-budget.cjs) và
  *   entry không vượt 312 KiB. Trần 2,42 MB của đợt V44 nhỏ hơn trần dự án 22.240 B: in kèm số byte còn/vượt so với mốc đó (chỉ báo, không chặn).
  * - Checkout SDK: máy chủ ký createOrder bằng HMAC-SHA256 và khoá riêng chỉ nằm phía máy chủ, callback kiểm đủ `mac` + `overallMac` bằng so sánh
- *   thời gian không đổi, đủ các route session/sync/bind/config/webhook, Mini App gọi đủ createOrder/checkTransaction/PaymentDone rồi hỏi máy chủ.
+ *   thời gian không đổi, đủ các route session/sync/bind/config/webhook. Mini App tạm KHÔNG tích hợp SDK (lệnh chủ 20/12): kiểm mã Mini không dùng
+ *   CheckoutSDK, không gọi /payments/zalo-checkout/ và zalo-permissions.json không khai CheckoutSDK.
  * - Hồ sơ: check-submission.mjs xanh và có runbook một trang.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -25,8 +26,7 @@ export const FILES = {
   service: 'apps/api/src/modules/integrations/payment/zalo-checkout.service.ts',
   controller: 'apps/api/src/modules/integrations/payment/payment.controller.ts',
   env: 'apps/api/src/config/env.validation.ts',
-  miniCheckout: 'apps/miniapp/src/services/zalo-checkout.ts',
-  miniApi: 'apps/miniapp/src/services/payment-api.ts',
+  miniPermissions: 'apps/miniapp/zalo-permissions.json',
 };
 const MINI_SRC = 'apps/miniapp/src';
 const KEY_NAME = 'ZALO_CHECKOUT_PRIVATE_KEY';
@@ -80,18 +80,15 @@ export function checkCheckoutSdk(files) {
   const read = (k) => files.read(FILES[k]);
   const svcRaw = read('service');
   const ctlRaw = read('controller');
-  const miniRaw = read('miniCheckout');
-  const apiRaw = read('miniApi');
+  const permsRaw = read('miniPermissions');
   const envRaw = read('env');
-  if (!svcRaw || !ctlRaw || !miniRaw || !apiRaw || !envRaw) {
+  if (!svcRaw || !ctlRaw || !permsRaw || !envRaw) {
     const missing = Object.keys(FILES).filter((k) => !read(k)).map((k) => FILES[k]);
     add('sdk.files', false, `thiếu tệp: ${missing.join(', ')}`);
     return out;
   }
   const svc = strip(svcRaw);
   const ctl = strip(ctlRaw);
-  const mini = strip(miniRaw);
-  const api = strip(apiRaw);
 
   add('hmac.sign', has(svc, /createHmac\(\s*['"]sha256['"]\s*,\s*this\.privateKey\s*\)/) && has(svc, /static\s+createOrderMacData[\s\S]*?\.sort\(\)/), 'createOrder ký HMAC-SHA256 bằng khoá riêng, tham số sắp khoá tăng dần');
   add('hmac.session', has(svc, /createSession[\s\S]*?this\.hmac\(\s*ZaloCheckoutService\.createOrderMacData/), 'createSession ký mac phía máy chủ, số tiền lấy từ đơn');
@@ -120,10 +117,15 @@ export function checkCheckoutSdk(files) {
   add('route.all', lost.length === 0, lost.length === 0 ? 'đủ 5 route: config, session, sync, bind, webhook' : `thiếu route: ${lost.join(', ')}`);
   add('route.webhook-public', has(ctl, /@Public\(\)[\s\S]{0,80}?@HttpCode\(\s*200\s*\)[\s\S]{0,40}?@Post\(\s*['"]webhooks\/zalo-checkout['"]/), 'webhook công khai (Zalo gọi server-to-server) trả 200, chữ ký là lớp chặn');
 
-  add('mini.create', has(mini, /CheckoutSDK\.createOrder\(/) && has(mini, /mac:\s*session\.mac/), 'Mini App gọi CheckoutSDK.createOrder với mac do máy chủ ký');
-  add('mini.events', has(mini, /events\.on\(\s*EventName\.PaymentDone/) && has(mini, /events\.off\(\s*EventName\.PaymentDone/), 'nghe và gỡ sự kiện PaymentDone');
-  add('mini.verify', has(mini, /CheckoutSDK\.checkTransaction\(/) && has(mini, /syncUntilSettled\(/), 'sau khi SDK đóng, Mini App tra giao dịch rồi hỏi máy chủ, không tự kết luận đã trả');
-  add('mini.endpoints', ['session', 'sync', 'bind'].every((r) => api.includes(`/payments/zalo-checkout/${r}`)), 'payment-api gọi đủ session, sync, bind');
+  // Checkout tạm gỡ khỏi Mini App theo lệnh chủ 20/12 (Zalo từ chối bản có SDK mà chưa ghi nhận thanh toán qua SDK); bật lại khi có merchant ZaloPay.
+  // Máy chủ giữ nguyên nên các mục hmac/route/key ở trên vẫn kiểm; phía Mini App kiểm ngược: mã chạy được (bỏ chú thích, bỏ spec) không còn SDK.
+  const miniCode = miniFiles.map((p) => [p, strip(files.read(p) ?? '')]);
+  const sdkUse = miniCode.filter(([, s]) => /\bCheckoutSDK\b/.test(s)).map(([p]) => p);
+  add('mini.no-sdk', sdkUse.length === 0, sdkUse.length === 0 ? `không tệp nào trong ${MINI_SRC} dùng CheckoutSDK` : `Mini App còn dùng CheckoutSDK: ${sdkUse.join(', ')}`);
+  const endpointUse = miniCode.filter(([, s]) => s.includes('/payments/zalo-checkout/')).map(([p]) => p);
+  add('mini.no-endpoints', endpointUse.length === 0, endpointUse.length === 0 ? 'Mini App không gọi /payments/zalo-checkout/*' : `Mini App còn gọi /payments/zalo-checkout/: ${endpointUse.join(', ')}`);
+  const permsHasSdk = /"CheckoutSDK"\s*:/.test(permsRaw);
+  add('mini.permissions', !permsHasSdk, permsHasSdk ? `${FILES.miniPermissions} còn khai CheckoutSDK` : `${FILES.miniPermissions} không khai CheckoutSDK`);
   return out;
 }
 
