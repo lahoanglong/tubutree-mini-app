@@ -22,7 +22,8 @@ export function qrInviteLink(place: string, base: { web: string; mini: string; u
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 40)
+    // 37 + "qr-" = 40: khuôn nguồn của trang quay (TOKEN ở app-core) nhận tối đa 40 ký tự, dài hơn thì mất tên nơi.
+    .slice(0, 37)
     .replace(/-+$/, '');
   if (!slug) return null;
   const root = (base.useMini ? base.mini : base.web).replace(/\/$/, '');

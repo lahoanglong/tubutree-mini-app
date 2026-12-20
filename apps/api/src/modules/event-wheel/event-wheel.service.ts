@@ -178,7 +178,9 @@ export class EventWheelService {
   }): Promise<{ granted: boolean; tickets: number }> {
     if (!Number.isInteger(input.count) || input.count < 1 || input.count > 10)
       throw new BadRequestException('Số lượt cộng phải từ 1 đến 10.');
-    if (!/^[A-Z0-9_]{1,40}$/.test(input.reason)) throw new BadRequestException('Lý do cộng lượt không hợp lệ.');
+    // Tên lý do của vòng quay không được dùng lại: dòng LOGIN_BONUS giả sẽ làm enter() tưởng khách đã nhận lượt chào mừng.
+    if (!/^[A-Z0-9_]{1,40}$/.test(input.reason) || [LOGIN_BONUS, 'SPIN', 'EXTRA_SPIN'].includes(input.reason))
+      throw new BadRequestException('Lý do cộng lượt không hợp lệ.');
     const event = await this.load(input.slug);
     if (!this.isOpen(event)) throw new BadRequestException(M.closed);
     const idempotencyKey = `grant:${event.id}:${input.userId}:${input.key}`;
@@ -347,7 +349,7 @@ export class EventWheelService {
     let welcome = 0;
     const bonus = event.missions.find((m) => m.code === LOGIN_BONUS);
     if (bonus && bonus.ticketsReward > 0 && this.isOpen(event)) {
-      const who = await this.participant(userId).catch((e: unknown) => {
+      const who = await this.participant(userId, parseEventConfig(event.configJson).requireZalo).catch((e: unknown) => {
         if (e instanceof BadRequestException) return null;
         throw e;
       });

@@ -40,6 +40,7 @@ interface EventRow {
     pointsTotalCap?: number | null;
     pointsPerUserCap?: number | null;
     dailyPacing?: boolean;
+    requireZalo?: boolean;
     tiers?: { loyalOrders: number; loyalWindowDays: number; loyalSpendVnd: number };
   };
 }
@@ -147,7 +148,7 @@ function GiftPicker({ defaultSku }: { defaultSku: string }) {
     setStatus('');
     try {
       const before = (await coreHttp.get<GiftProducts>(`${BASE}/gift-products?q=`)).sellableCount;
-      const out = await coreHttp.post<{ synced: number }>('/pancake/sync');
+      const out = await coreHttp.post<{ synced: number }>('/admin/pancake/sync');
       const after = (await coreHttp.get<GiftProducts>(`${BASE}/gift-products?q=`)).sellableCount;
       setStatus(`Đã đồng bộ ${out.synced} món từ Pancake, thêm ${after - before} món đang bán.`);
     } catch (e) {
@@ -463,6 +464,7 @@ export function EventWheelDesk() {
                   milestones: str(f, 'milestones').split(/[^0-9]+/).filter(Boolean).map(Number),
                   rules: str(f, 'rules').split('\n').map((r) => r.trim()).filter(Boolean),
                   dailyPacing: f.get('dailyPacing') === 'on',
+                  requireZalo: f.get('requireZalo') === 'on',
                   tiers: {
                     loyalOrders: num(f, 'loyalOrders') ?? 3,
                     loyalWindowDays: num(f, 'loyalWindowDays') ?? 180,
@@ -510,6 +512,9 @@ export function EventWheelDesk() {
             <Field label="Thể lệ (mỗi dòng một ý)"><textarea name="rules" rows={5} defaultValue={(detail.configJson.rules ?? []).join('\n')} className={`${input} py-2`} /></Field>
             <label className="flex min-h-[44px] items-center gap-2 text-sm font-semibold">
               <input name="dailyPacing" type="checkbox" defaultChecked={detail.configJson.dailyPacing ?? false} className="h-5 w-5" /> Chia quà theo ngày, mở dần theo giờ
+            </label>
+            <label className="flex min-h-[44px] items-center gap-2 text-sm font-semibold">
+              <input name="requireZalo" type="checkbox" defaultChecked={detail.configJson.requireZalo ?? false} className="h-5 w-5" /> Chỉ tài khoản Zalo được quay
             </label>
             <fieldset className="space-y-1">
               <legend className="text-xs font-semibold text-stone-600">Khách thân thiết: từ … đơn đã giao trong … ngày, hoặc tổng từ … đ</legend>

@@ -433,6 +433,13 @@ describe('v2: bắt buộc đăng nhập Zalo (chủ 20/12 13:55)', () => {
     expect((await w.svc.view(slug, 'u1')).me).toMatchObject({ needsZalo: true });
   });
 
+  it('sự kiện đòi Zalo: mở trang bằng tài khoản không Zalo thì không tặng lượt chào mừng, không hứa lượt', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: { u1: '0901234567' }, tickets: { u1: 0 }, noZalo: ['u1'], config: { requireZalo: true } });
+    const out = await w.svc.enter(slug, 'u1');
+    expect(w.tickets('u1')).toBe(0);
+    expect(out.welcomeText ?? '').toBe('');
+  });
+
   it('sự kiện không đòi Zalo: như cũ', async () => {
     const w = mk({});
     expect((await w.svc.spin(slug, 'u1', 'k')).result.type).toBe('POINTS');
@@ -459,6 +466,8 @@ describe('v2: điểm nối cho nhánh nhiệm vụ và nguồn hạng ngoài', 
   it('grantTickets: sự kiện chưa mở hoặc số lượt sai thì báo lỗi, không cộng', async () => {
     const w = world({ prizes: [{ type: 'POINTS' }], users: { u1: '0901234567' }, tickets: { u1: 0 } });
     await expect(w.svc.grantTickets({ slug, userId: 'u1', count: 0, reason: 'QUEST_QUIZ', key: 'x' })).rejects.toThrow();
+    for (const reserved of ['LOGIN_BONUS', 'SPIN', 'EXTRA_SPIN'])
+      await expect(w.svc.grantTickets({ slug, userId: 'u1', count: 1, reason: reserved, key: `r:${reserved}` })).rejects.toThrow();
     w.event.endsAt = new Date(Date.now() - 1);
     await expect(w.svc.grantTickets({ slug, userId: 'u1', count: 1, reason: 'QUEST_QUIZ', key: 'y' })).rejects.toThrow();
     expect(w.tickets('u1')).toBe(0);

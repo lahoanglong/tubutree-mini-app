@@ -76,9 +76,9 @@ describe('quét để quay: link mã QR', () => {
     expect(r.url).toBe('https://zalo.me/s/123/quay-qua?src=qr-cua-hang-q1&utm_source=qr&utm_medium=print&utm_campaign=xmas-wheel-2026');
     expect(qrInviteLink('cafe', { web: 'https://tubutree.com/', mini: 'x', useMini: false })!.url).toBe('https://tubutree.com/quay-qua?src=qr-cafe&utm_source=qr&utm_medium=print&utm_campaign=xmas-wheel-2026');
   });
-  it('rỗng sau khi làm sạch thì không có link; cắt tối đa 40 ký tự', () => {
+  it('rỗng sau khi làm sạch thì không có link; nguồn qr-<nơi> không quá 40 ký tự (khuôn nguồn của trang quay)', () => {
     expect(qrInviteLink('!!!', { web: 'w', mini: 'm', useMini: false })).toBeNull();
-    expect(qrInviteLink('a'.repeat(60), { web: 'w', mini: 'm', useMini: false })!.place).toHaveLength(40);
+    expect(qrInviteLink('a'.repeat(60), { web: 'w', mini: 'm', useMini: false })!.src).toHaveLength(40);
   });
 });
 
@@ -88,7 +88,7 @@ describe('bàn quản trị: giải quà, hạng, nhịp ngày, QR', () => {
     m.get.mockImplementation(async (url: string) =>
       url.includes('gift-products') ? GIFT : url.endsWith('/events') ? [EVENT] : url.endsWith('/stats') ? STATS : DETAIL,
     );
-    m.post.mockImplementation(async (url: string) => (url === '/pancake/sync' ? { synced: 12 } : { event: { id: 'e1' }, created: false, warnings: [] }));
+    m.post.mockImplementation(async (url: string) => (url === '/admin/pancake/sync' ? { synced: 12 } : { event: { id: 'e1' }, created: false, warnings: [] }));
     m.put.mockResolvedValue({});
     m.patch.mockResolvedValue({});
     const root = render(<EventWheelDesk />);
@@ -139,7 +139,7 @@ describe('bàn quản trị: giải quà, hạng, nhịp ngày, QR', () => {
     m.get.mockImplementation(async (url: string) => (url.includes('gift-products') ? { sellableCount: n++ === 0 ? 5 : 9, items: [] } : DETAIL));
     click(button(f, 'Đồng bộ từ Pancake'));
     await flush();
-    expect(m.post).toHaveBeenCalledWith('/pancake/sync');
+    expect(m.post).toHaveBeenCalledWith('/admin/pancake/sync');
     expect(f.textContent).toContain('Đã đồng bộ 12 món từ Pancake, thêm 4 món đang bán.');
   });
 
@@ -177,11 +177,13 @@ describe('bàn quản trị: giải quà, hạng, nhịp ngày, QR', () => {
     expect(field(form, 'loyalWindowDays')!.value).toBe('180');
     expect(field(form, 'loyalSpendVnd')!.value).toBe('1000000');
     click(field(form, 'dailyPacing'));
+    click(field(form, 'requireZalo'));
     typeInto(field(form, 'loyalOrders'), '4');
     click(button(form, 'Lưu sự kiện'));
     await flush();
     const body = m.patch.mock.calls[0]![1];
     expect(body.config.dailyPacing).toBe(true);
+    expect(body.config.requireZalo).toBe(true);
     expect(body.config.tiers).toEqual({ loyalOrders: 4, loyalWindowDays: 180, loyalSpendVnd: 1_000_000 });
   });
 
