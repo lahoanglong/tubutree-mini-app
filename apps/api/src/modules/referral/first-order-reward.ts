@@ -15,7 +15,8 @@ import type { ReferralNotice } from '../wallet/referral-notify';
 import { firstOrderBlockReason, vnMonthStart, type FirstOrderBlockReason } from './first-order-guard';
 import { FIRST_ORDER_DEBT_PREFIX, FIRST_ORDER_REFEREE_PREFIX, FIRST_ORDER_REFERRER_PREFIX, FIRST_ORDER_REVOKE_PREFIX } from './first-order-reasons';
 import { grantReferralVoucher, type ReferralVoucherOutcome } from './referral-voucher';
-import { readViralRules, type ConfigReader, type ViralRules } from './viral-config';
+import { initialEcoImpact } from '../game/game-profile';
+import { readViralRules, referralSpinsOf, REFERRAL_SPINS_KEY, type ConfigReader, type ViralRules } from './viral-config';
 
 /**
  * Thưởng ĐƠN ĐẦU của chương trình giới thiệu (cờ growth.referral_viral_enabled, mặc định TẮT). Nối tiếp chương trình duy nhất ở
@@ -199,6 +200,8 @@ async function evaluate(deps: FirstOrderDeps, rules: ViralRules, orderId: string
   const referrerReason = `${FIRST_ORDER_REFERRER_PREFIX}${refereeId}`;
   const refereeReason = `${FIRST_ORDER_REFEREE_PREFIX}${refereeId}`;
 
+  // Đọc cấu hình ngoài giao dịch (initialEcoImpact đọc thang cây), chỉ khi có lượt quay để tặng.
+  const newProfileEco = rules.spins > 0 ? await initialEcoImpact(deps.config) : null;
   return deps.prisma.$transaction(async (tx): Promise<FirstOrderOutcome | typeof STALE> => {
     // Cùng thứ tự khoá với thưởng đơn thứ 2 và mọi đường thu hồi: người được mời rồi người mời.
     await lockReferee(tx, refereeId);
@@ -260,12 +263,13 @@ async function evaluate(deps: FirstOrderDeps, rules: ViralRules, orderId: string
     if (paidReferrer !== paidReferee) throw new Error(`Thưởng đơn đầu cho đơn ${order.id}: chỉ một trong hai dòng ghi được`);
     if (!paidReferrer) return { status: 'SKIPPED', reason: 'ALREADY' };
     if (rules.spins > 0) {
-      // Cùng tx với điểm: có thưởng thì có lượt quay. Hồ sơ game chưa có (khách chưa mở game) thì tạo rỗng, như spin() khi trúng hạt.
+      // Cùng tx với điểm: có thưởng thì có lượt quay. Hồ sơ game chưa có (khách chưa mở game) thì tạo với ecoImpact chuẩn như ensureProfile;
+      // hồ sơ này chưa điểm danh/tưới nên gộp tài khoản coi là "chưa chơi" và dồn lượt sang hồ sơ thay thế (account-merge-core bước 7).
       for (const userId of [referrerId, refereeId]) {
         await tx.gameProfile.upsert({
           where: { userId },
           update: { bonusSpins: { increment: rules.spins } },
-          create: { userId, bonusSpins: rules.spins, ecoImpact: {} },
+          create: { userId, bonusSpins: rules.spins, ecoImpact: newProfileEco ?? {} },
         });
       }
     }
@@ -306,6 +310,7 @@ export async function revokeFirstOrderRewardOnMerge(
   let revoked = 0;
   let shortfall = 0;
   let key: string | null = null;
+  let spinsPerSide: number | null = null;
   for (const { side, grantReason } of sides) {
     const row = held.find((h) => h.reason === grantReason);
     if (!row) continue;
@@ -318,6 +323,13 @@ export async function revokeFirstOrderRewardOnMerge(
     revoked += res.revoked;
     shortfall += res.shortfall;
     key ??= reason;
+    // Lượt quay tặng đi cùng dòng thưởng này (bước gộp game đã dồn lượt của phiên khách về `targetId`). Chỉ trừ khi dòng đối ứng điểm vừa ghi
+    // mới (res khác null) nên chạy lại không trừ lần hai. Số lượt theo cấu hình hiện tại: sổ không lưu số đã tặng, admin đổi số giữa chừng thì
+    // lệch tối đa phần chênh; không để âm, lượt đã quay thì thôi.
+    spinsPerSide ??= referralSpinsOf((await tx.systemConfig.findUnique({ where: { key: REFERRAL_SPINS_KEY }, select: { value: true } }))?.value);
+    if (spinsPerSide > 0) {
+      await tx.$executeRaw`UPDATE "game_profiles" SET "bonusSpins" = GREATEST(0, "bonusSpins" - ${spinsPerSide}) WHERE "userId" = ${targetId}`;
+    }
   }
   if (key === null) return null;
   const notices: ReferralNotice[] =

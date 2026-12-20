@@ -7,11 +7,14 @@ export const REFERRAL_FIRST_ORDER_POINTS_KEY = 'growth.referral_first_order_poin
 export const REFERRAL_FIRST_ORDER_MIN_KEY = 'growth.referral_first_order_min';
 export const REFERRAL_MONTHLY_CAP_KEY = 'growth.referral_monthly_cap';
 /**
+ * Số lượt quay tặng cho MỖI bên cùng lúc thưởng đơn đầu (game_profiles.bonusSpins). Mặc định 0 = tắt: một lượt đáng `game.spin_buy_cost_points`
+ * Điểm (gấp nhiều lần 100 điểm thưởng), không thu khi trả đơn, nên PO phải tự đặt số ở trang Tăng trưởng.
+ */
+export const REFERRAL_SPINS_KEY = 'growth.referral_spins';
+/**
  * Mã voucher (mã CLAIM do admin tạo) bỏ thêm vào ví của CẢ HAI bên cùng lúc thưởng đơn đầu: voucher trong ví là thứ làm "Giá sau voucher" hiện cho
  * khách đã đăng nhập (giá thành viên); khách chưa đăng nhập không có ví nên không thấy giảm giá. Rỗng/thiếu = tắt, không đổi hành vi cũ.
  */
-/** Số lượt quay tặng cho MỖI bên cùng lúc thưởng đơn đầu (game_profiles.bonusSpins). 0 = tắt. */
-export const REFERRAL_SPINS_KEY = 'growth.referral_spins';
 export const REFERRAL_VOUCHER_CODE_KEY = 'growth.referral_voucher_code';
 /** Cùng khuôn mã của `brands.follow_voucher_codes` (admin-config-rules). */
 export const REFERRAL_VOUCHER_CODE_RE = /^[A-Za-z0-9_-]{3,40}$/;
@@ -23,7 +26,7 @@ export const REFERRAL_MONTHLY_CAP_DEFAULT = 10;
 export const REFERRAL_FIRST_ORDER_POINTS_MAX = 10_000;
 export const REFERRAL_FIRST_ORDER_MIN_MAX = 100_000_000;
 export const REFERRAL_MONTHLY_CAP_MAX = 1_000;
-export const REFERRAL_SPINS_DEFAULT = 1;
+export const REFERRAL_SPINS_DEFAULT = 0;
 export const REFERRAL_SPINS_MAX = 10;
 
 export interface ConfigReader {
@@ -44,6 +47,9 @@ export interface ViralRules {
 const intOr = (v: unknown, fallback: number, min: number, max: number): number =>
   typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : fallback;
 
+/** Số lượt quay tặng mỗi bên từ giá trị cấu hình thô; hỏng hoặc thiếu thì 0 (cùng biên với admin-config-rules). */
+export const referralSpinsOf = (v: unknown): number => intOr(v, REFERRAL_SPINS_DEFAULT, 0, REFERRAL_SPINS_MAX);
+
 /** Đọc cờ và số. Chỉ boolean true thật mới bật; số hỏng rơi về mặc định (cùng biên với admin-config-rules). */
 export async function readViralRules(config: ConfigReader): Promise<ViralRules> {
   const [enabled, points, minOrder, cap, voucher, spins] = await Promise.all([
@@ -59,7 +65,7 @@ export async function readViralRules(config: ConfigReader): Promise<ViralRules> 
     points: intOr(points, REFERRAL_FIRST_ORDER_POINTS_DEFAULT, 0, REFERRAL_FIRST_ORDER_POINTS_MAX),
     minOrder: intOr(minOrder, REFERRAL_FIRST_ORDER_MIN_DEFAULT, 0, REFERRAL_FIRST_ORDER_MIN_MAX),
     monthlyCap: intOr(cap, REFERRAL_MONTHLY_CAP_DEFAULT, 0, REFERRAL_MONTHLY_CAP_MAX),
-    spins: intOr(spins, REFERRAL_SPINS_DEFAULT, 0, REFERRAL_SPINS_MAX),
+    spins: referralSpinsOf(spins),
     voucherCode: typeof voucher === 'string' && REFERRAL_VOUCHER_CODE_RE.test(voucher.trim()) ? voucher.trim().toUpperCase() : null,
   };
 }
