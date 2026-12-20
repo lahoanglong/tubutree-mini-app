@@ -2295,13 +2295,11 @@ body:has([data-back-bar]):has([data-page-bleed]) {
 }
 /* ── Đổi xanh (EcoSwapCard): dải, chữ, chip và danh sách mượn lớp Điểm nổi bật ngay trên; thẻ chỉ thêm khung viền mảnh. Nguồn: apps/miniapp/src/css/declutter.css. ── */
 .tubu-eco-swap {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-stack-xs);
   padding: var(--space-stack-sm) var(--space-inline-md);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-card);
 }
+/* Mini dùng chung một tệp font cho 600–700 nên `strong` ra đúng nét 600; web có nét 700 thật, ghim về cùng nét. */
 .tubu-eco-swap strong { font-weight: var(--type-label-weight); }
 
 

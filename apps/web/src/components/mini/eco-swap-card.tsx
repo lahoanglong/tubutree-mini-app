@@ -8,19 +8,17 @@ export interface EcoSwapCardProps {
 }
 
 /**
- * Thẻ "Đổi xanh", bản web của `apps/miniapp/src/components/product/eco-swap-card.tsx` (cùng lớp: `.tubu-highlights*` của Điểm nổi bật cộng khung
- * `.tubu-eco-swap`): lượng nhựa bớt được, số chai tương đương, mốc so sánh kèm nguồn, rồi tối đa hai thành phần chính. Thẻ chỉ đọc; web mở được
- * trang ngoài nên nguồn là link mở tab mới.
+ * Thẻ "Đổi xanh", bản web của `apps/miniapp/src/components/product/eco-swap-card.tsx` (cùng nút và lớp: `.tubu-highlights*` của Điểm nổi bật cộng
+ * khung `.tubu-eco-swap`): lượng nhựa bớt được, số chai tương đương, mốc so sánh kèm nguồn, rồi tối đa hai thành phần chính. Thẻ chỉ đọc; web mở
+ * được trang ngoài nên nguồn là link mở tab mới.
  */
 export function EcoSwapCard({ view }: EcoSwapCardProps) {
   return (
-    <section data-pdp-block="eco-swap" data-testid="eco-swap" aria-label={view.label} className="tubu-highlights">
-      <div className="tubu-eco-swap">
+    <section data-pdp-block="eco-swap" aria-label={view.label} className="tubu-highlights">
+      <div className="tubu-highlights-list tubu-eco-swap">
         <div className="tubu-highlights-certs">
           <Leaf size={16} aria-hidden="true" className="tubu-highlights-icon" />
-          <p className="tubu-highlights-text">
-            <strong>{view.saved}</strong>
-          </p>
+          <strong className="tubu-highlights-text">{view.saved}</strong>
           {view.bottles && <span className="tubu-highlights-cert">{view.bottles}</span>}
         </div>
         <p className="tubu-highlights-source">
@@ -31,20 +29,13 @@ export function EcoSwapCard({ view }: EcoSwapCardProps) {
             <span className="sr-only">, {fillEcoWebCopy('newTab')}</span>
           </a>
         </p>
-        {view.ingredientsLabel && (
-          <>
-            <p className="tubu-highlights-source">{view.ingredientsLabel}</p>
-            {/* role="list": Safari VoiceOver bỏ ngữ nghĩa danh sách khi `list-style: none`. */}
-            <ul role="list" className="tubu-highlights-list">
-              {view.ingredients.map((i) => (
-                <li key={i.name} className="tubu-highlights-text">
-                  <strong>{i.name}</strong>
-                  {i.note && ` · ${i.note}`}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+        {view.ingredientsLabel && <p className="tubu-highlights-source">{view.ingredientsLabel}</p>}
+        {view.ingredients.map((i) => (
+          <p key={i.name} className="tubu-highlights-text">
+            <strong>{i.name}</strong>
+            {i.note && ` · ${i.note}`}
+          </p>
+        ))}
       </div>
     </section>
   );

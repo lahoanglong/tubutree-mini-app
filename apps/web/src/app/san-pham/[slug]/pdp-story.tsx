@@ -8,7 +8,6 @@ import { hasOwnStory, resolveStoryConfig } from '@tubutree/app-core/commerce/pro
 import { ecoFactLines } from '@tubutree/app-core/eco/fact-lines';
 import { pdpShownEcoKinds } from '@tubutree/app-core/commerce/pdp-highlights';
 import { resolveStoryV2 } from '@tubutree/app-core/commerce/story-v2';
-import { ecoKindsShownBySwap, ecoLinesBesideSwap, pickEcoSwap } from '@tubutree/app-core/commerce/eco-swap';
 import { usePdpSelection } from '@/components/pdp-selection';
 import type { ProductDetail } from '@/lib/api';
 import { pdpBand } from './pdp-sections';
@@ -41,14 +40,10 @@ export function PdpStory({ product, storyV2 = false, highlightBenefit = null }: 
   }, [full]);
 
   // Cờ tắt: `resolveStoryV2` trả null và không đọc gì thêm, nên cây dựng ra y như trước khi có v2.
-  // Cùng đầu vào với `PdpHighlightsBlock`: thẻ Đổi xanh hiện thì dòng Giảm nhựa rời Điểm nổi bật và thẻ tính là đã nói loại đó, dải câu chuyện không nhắc lại.
-  const shownEcoKinds = useMemo(() => {
-    if (!storyV2) return [];
-    const ecoFacts = (full as { ecoFacts?: unknown }).ecoFacts;
-    const variationId = selection?.selectedId ?? null;
-    const swap = pickEcoSwap((full as { ecoSwap?: unknown }).ecoSwap, variationId);
-    return [...pdpShownEcoKinds({ benefit: highlightBenefit, certifications: full.certifications, eco: ecoLinesBesideSwap(ecoFactLines(ecoFacts, variationId), swap) }), ...ecoKindsShownBySwap(swap)];
-  }, [storyV2, highlightBenefit, full, selection?.selectedId]);
+  const shownEcoKinds = useMemo(
+    () => (storyV2 ? pdpShownEcoKinds({ benefit: highlightBenefit, certifications: full.certifications, eco: ecoFactLines((full as { ecoFacts?: unknown }).ecoFacts, selection?.selectedId ?? null) }) : []),
+    [storyV2, highlightBenefit, full, selection?.selectedId],
+  );
   const v2 = useMemo(
     () => (storyV2 ? resolveStoryV2({ config: full.storyConfig, ecoFacts: (full as { ecoFacts?: unknown }).ecoFacts, brand: null, variationId: selection?.selectedId, flagOn: true, shownEcoKinds }) : null),
     [storyV2, full, selection?.selectedId, shownEcoKinds],

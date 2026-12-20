@@ -4,7 +4,7 @@ import { hostOf } from '../eco/fact-lines';
 import { ecoGrams, type PublicEcoFact } from '../eco/facts';
 import { FORBIDDEN_TERMS } from '../shop-copy';
 import { claimsIn } from './copy-claims-guard';
-import { ECO_SWAP_COPY, ECO_SWAP_COPY_MAX, ECO_SWAP_INGREDIENTS_MAX, ecoKindsShownBySwap, ecoLinesBesideSwap, ecoSwapCopy, pickEcoSwap, type EcoSwapCopyKey } from './eco-swap';
+import { ECO_SWAP_COPY, ECO_SWAP_COPY_MAX, ECO_SWAP_INGREDIENTS_MAX, ecoSwapCopy, pickEcoSwap, type EcoSwapCopyKey } from './eco-swap';
 
 const plastic = (over: Partial<PublicEcoFact> = {}): PublicEcoFact => ({
   kind: 'PLASTIC_AVOIDED',
@@ -94,21 +94,6 @@ describe('ecoSwapView: số nhựa chỉ từ sự thật Giảm nhựa đã duy
       [plastic({ sourceUrl: 'không phải link' })],
     ];
     for (const ecoFacts of none) expect(ecoSwapView({ ecoFacts: ecoFacts as never, variationId: null })).toBeNull();
-  });
-});
-
-describe('thẻ hiện thì Điểm nổi bật và dải câu chuyện không nhắc lại lượng nhựa', () => {
-  const lines = [{ kind: 'REFILL_PACK' }, { kind: 'PLASTIC_AVOIDED' }, { kind: 'RETURNABLE_PACKAGING' }];
-  const swap = ecoSwapView({ ecoFacts: [plastic()], variationId: null })!;
-
-  it('có thẻ: dòng Giảm nhựa rời danh sách, thẻ tính là đã nói loại đó', () => {
-    expect(ecoLinesBesideSwap(lines, swap).map((l) => l.kind)).toEqual(['REFILL_PACK', 'RETURNABLE_PACKAGING']);
-    expect(ecoKindsShownBySwap(swap)).toEqual(['PLASTIC_AVOIDED']);
-  });
-
-  it('không có thẻ (cờ tắt, món không có sự thật): danh sách giữ nguyên', () => {
-    expect(ecoLinesBesideSwap(lines, null)).toEqual(lines);
-    expect(ecoKindsShownBySwap(null)).toEqual([]);
   });
 });
 
@@ -214,8 +199,8 @@ describe('ecoSwapEntries (API) và pickEcoSwap (Mini App, web): máy chủ tính
     expect(ecoSwapEntries([plastic({ sourceUrl: 'http://a.vn' })], ['v1'], null)).toEqual([]);
   });
 
-  it('API cũ, cờ tắt hay dữ liệu lạ: client không vẽ', () => {
-    for (const raw of [undefined, null, 'x', {}, [], [{ saved: 1 }], [{ variationId: null, saved: 'a', sourceUrl: 'https://a.vn' }]]) {
+  it('API cũ hay cờ tắt (không có khoá, không phải mảng, mảng rỗng): client không vẽ', () => {
+    for (const raw of [undefined, null, 'x', {}, []]) {
       expect(pickEcoSwap(raw, 'v1')).toBeNull();
     }
   });

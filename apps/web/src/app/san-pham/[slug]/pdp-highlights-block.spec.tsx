@@ -77,7 +77,9 @@ describe('PdpHighlightsBlock (web, w47-01): mô tả ngắn + Điểm cộng xan
     const INGREDIENTS = [{ name: 'Chiết xuất bồ hòn', benefit: 'Tạo bọt mịn' }, { name: 'Glycerin thực vật', benefit: 'Giữ ẩm cho da tay' }, { name: 'Nước' }];
     /** Như API gửi qua JSON. */
     const ROWS = JSON.parse(JSON.stringify(ecoSwapEntries(FACTS, ['v10l', 'v05'], INGREDIENTS))) as unknown;
-    const swap = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-testid="eco-swap"]');
+    /** API gửi ecoSwap thì ecoFacts không còn sự thật Giảm nhựa (spec API `eco-swap-detail.spec.ts`). */
+    const FACTS_WITH_SWAP = FACTS.filter((f) => f.kind !== 'PLASTIC_AVOIDED');
+    const swap = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-pdp-block="eco-swap"]');
 
     it('API không gửi ecoSwap (cờ tắt, API cũ): không có thẻ, Điểm nổi bật giữ dòng Giảm nhựa như cũ', async () => {
       vi.stubGlobal('IntersectionObserver', undefined);
@@ -90,7 +92,7 @@ describe('PdpHighlightsBlock (web, w47-01): mô tả ngắn + Điểm cộng xan
     it('có ecoSwap, phân loại có sự thật Giảm nhựa: thẻ hiện dưới Điểm nổi bật, dòng Giảm nhựa rời Điểm nổi bật (một con số không hiện hai lần)', async () => {
       vi.stubGlobal('IntersectionObserver', undefined);
       state.selectedId = 'v10l';
-      const c = await mount({ ecoSwap: ROWS });
+      const c = await mount({ ecoSwap: ROWS, ecoFacts: FACTS_WITH_SWAP });
       const card = swap(c)!;
       expect(card.textContent).toContain('Bớt ~1,2 kg nhựa mỗi món');
       expect(card.textContent).toContain('Thay ~20 chai 500ml');
@@ -98,13 +100,13 @@ describe('PdpHighlightsBlock (web, w47-01): mô tả ngắn + Điểm cộng xan
       expect(rows(c)).toHaveLength(1);
       const a = card.querySelector('a')!;
       expect([a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')]).toEqual([SRC, '_blank', 'noopener noreferrer nofollow']);
-      expect(Array.from(card.querySelectorAll('li')).map((li) => li.textContent)).toEqual(['Glycerin thực vật · Giữ ẩm cho da tay', 'Chiết xuất bồ hòn · Tạo bọt mịn']);
+      expect(Array.from(card.querySelectorAll('p')).filter((p) => p.firstElementChild?.tagName === 'STRONG').map((p) => p.textContent)).toEqual(['Glycerin thực vật · Giữ ẩm cho da tay', 'Chiết xuất bồ hòn · Tạo bọt mịn']);
       expect(card.querySelectorAll('button')).toHaveLength(0);
     });
 
     it('có ecoSwap nhưng phân loại đang chọn không có sự thật Giảm nhựa: không có thẻ', async () => {
       vi.stubGlobal('IntersectionObserver', undefined);
-      const c = await mount({ ecoSwap: ROWS });
+      const c = await mount({ ecoSwap: ROWS, ecoFacts: FACTS_WITH_SWAP });
       expect(swap(c)).toBeNull();
       expect(rows(c)).toHaveLength(1);
     });

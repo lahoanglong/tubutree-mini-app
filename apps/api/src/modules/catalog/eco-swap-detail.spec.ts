@@ -89,6 +89,13 @@ describe('GET /products/:slug — ecoSwap: máy chủ tính sẵn thẻ "Đổi 
     }
   });
 
+  it('có ecoSwap: ecoFacts bỏ sự thật Giảm nhựa (thẻ đã nói con số, Điểm nổi bật và dải câu chuyện không nhắc lại), giữ các loại khác', async () => {
+    const refill = fact({ kind: 'REFILL_PACK', valueGrams: null, baselineText: null });
+    const p = await detail({ [PDP_ECO_SWAP_KEY]: true }, [...FACTS, refill]);
+    expect(p).toHaveProperty('ecoSwap');
+    expect(p.ecoFacts).toEqual([refill]);
+  });
+
   it('cờ nhãn xanh tắt (không có sự thật) hoặc không có dòng Giảm nhựa dùng được: không có khoá', async () => {
     expect(await detail({ [PDP_ECO_SWAP_KEY]: true }, null)).not.toHaveProperty('ecoSwap');
     expect(await detail({ [PDP_ECO_SWAP_KEY]: true }, [fact({ kind: 'REFILL_PACK' }), fact({ sourceUrl: 'http://pannature.org' })])).not.toHaveProperty('ecoSwap');
