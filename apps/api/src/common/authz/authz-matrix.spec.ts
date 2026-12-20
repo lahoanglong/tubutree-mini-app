@@ -84,6 +84,7 @@ const PUBLIC_ROUTES = [
   'GET /products/:slug/related',
   'GET /products/:slug/reviews',
   'GET /products/facets',
+  'GET /products/viewed-picks',
   'GET /public-image/:kind/:id/:slot',
   'GET /restock-alerts',
   'GET /returns/:id/images/:index',
