@@ -1,4 +1,4 @@
-import { FLOWER_SAME_DAY_LABEL, type ParcelKind } from '@tubutree/shared-types';
+import type { ParcelKind } from '@tubutree/shared-types';
 import { fillCopy } from '../shop-copy';
 import { buildOrderTimelineSteps, type OrderTimelineStep } from './order-timeline';
 
@@ -44,7 +44,7 @@ export function parcelEta(kind: ParcelKind, status: string, p: { deliveryDate: s
   if (status === 'CANCELLED' || status === 'RETURNED') return null;
   if (kind === 'food') return p.deliveryDate ? fillCopy('parcel.eta.date', { date: ddmm(p.deliveryDate) }) : null;
   if (kind === 'flower') {
-    if (!p.deliveryDate || p.deliveryDate === vnToday(now)) return p.slot ? `${FLOWER_SAME_DAY_LABEL} (${slotText(p.slot)})` : fillCopy('parcel.eta.flowerToday');
+    if (!p.deliveryDate || p.deliveryDate === vnToday(now)) return p.slot ? `${fillCopy('parcel.eta.flowerToday')} (${slotText(p.slot)})` : fillCopy('parcel.eta.flowerToday');
     return p.slot ? fillCopy('parcel.eta.flowerSlot', { date: ddmm(p.deliveryDate), slot: slotText(p.slot) }) : fillCopy('parcel.eta.date', { date: ddmm(p.deliveryDate) });
   }
   return tubuEta;
