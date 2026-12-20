@@ -48,7 +48,7 @@ import { TierMedallion } from '@/components/loyalty/tier-medallion';
 import { WasteRulesSheet, WasteStepStrip } from '@/components/recycle/waste-steps';
 import { GreenPlayHub } from '@/components/home/green-play-hub';
 import { pdpQuickSpecs } from '@tubutree/app-core/commerce/pdp-quick-specs';
-import { pdpOriginView } from '@tubutree/app-core/commerce/pdp-origin';
+import { pdpOriginCopy } from '@tubutree/app-core/commerce/pdp-origin-copy';
 import { PdpQuickSpecs } from '../san-pham/[slug]/pdp-quick-specs';
 import { PdpDescription } from '../san-pham/[slug]/pdp-sections';
 
@@ -72,7 +72,15 @@ const GALLERY_SPEC_PRODUCT = {
   description: GALLERY_DESCRIPTION,
   variations: [{ name: 'Chai 500ml' }, { name: 'Túi Refill 1L' }],
 };
-const GALLERY_SPECS = pdpQuickSpecs({ product: GALLERY_SPEC_PRODUCT, originView: pdpOriginView(GALLERY_SPEC_PRODUCT, { originChip: true }), fulfillerKind: 'TUBU' });
+// Dựng sẵn thay vì gọi `pdpOriginView` ở client: nó kéo `brand-origins` vào JS trình duyệt và làm webpack chép khối cấu hình chung vào mọi route.
+const GALLERY_ORIGIN = {
+  rows: [
+    { key: 'usage' as const, label: pdpOriginCopy('usage'), lines: ['Pha 1 nắp với 5 lít nước.', 'Dùng cho chén bát, bình sữa, rau củ quả.', 'Rửa lại bằng nước sạch.'] },
+    { key: 'storage' as const, label: pdpOriginCopy('storage'), lines: ['Bảo quản nơi khô ráo, thoáng mát, tránh ánh nắng trực tiếp.'] },
+  ],
+  map: null,
+};
+const GALLERY_SPECS = pdpQuickSpecs({ product: GALLERY_SPEC_PRODUCT, originView: GALLERY_ORIGIN, fulfillerKind: 'TUBU' });
 import { BannerCarousel, CartVoucherHintStrip, ComboCard, Countdown, FlashSoldBar, Heading, FreeShippingProgressBar, FreeshipAddonRail, FrequentlyBoughtTogether, ProductStoryShowcase, ProductTrustStrip, QuantityTierStrip, QuickReorderStrip, Section, SectionHeader, SortBar, StoryReelStrip, Text, VoucherPicker, VoucherTicket } from '@/components/mini';
 
 const GALLERY_REEL_ITEMS = [

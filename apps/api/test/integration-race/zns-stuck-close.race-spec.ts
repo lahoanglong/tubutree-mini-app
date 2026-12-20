@@ -161,17 +161,31 @@ describe('đóng log ZNS kẹt (real Postgres)', () => {
   });
 
   describe('worker chậm ghi kết cục lỗi sau khi worker khác đã ghi SENT cho cùng log', () => {
+    /**
+     * Zalo treo tới khi gọi `settle`. `entered` xong khi worker đã thật sự gọi sendTemplate: chờ bằng giờ ngủ cố định thì máy bận (gate chạy song
+     * song) có lúc worker chưa tới Zalo, `settle` chưa có và lời gọi treo còn nằm lại làm hỏng ca sau.
+     */
+    const hangZalo = () => {
+      let settle: ((v: unknown) => void) | undefined;
+      const entered = new Promise<void>((done) => {
+        sendTemplate.mockImplementationOnce(() => {
+          done();
+          return new Promise((resolve) => (settle = resolve));
+        });
+      });
+      return { entered, settle: (v: unknown) => settle!(v) };
+    };
+
     /** W1 đang chờ Zalo (sendTemplate treo), W2 ghi SENT xong, rồi Zalo trả lỗi cho W1. */
     const w1FailsAfterW2Sent = async (finalAttempt: boolean) => {
       const u = await newUser();
       const key = `it-late-fail:${finalAttempt}:${Date.now()}`;
       const a = await mkLog(u.id, key, 'RETRYING');
-      let settle!: (v: unknown) => void;
-      sendTemplate.mockImplementationOnce(() => new Promise((resolve) => (settle = resolve)));
+      const zalo = hangZalo();
       const w1 = svc.deliverZns(jobOf(a.id), finalAttempt);
-      await new Promise((r) => setTimeout(r, 50));
+      await zalo.entered;
       await (svc as unknown as { markZnsSent(id: string): Promise<void> }).markZnsSent(a.id);
-      settle({ ok: false, retryable: true, code: -1, reason: 'timeout' });
+      zalo.settle({ ok: false, retryable: true, code: -1, reason: 'timeout' });
       return { u, key, a, outcome: await w1 };
     };
 
@@ -192,12 +206,11 @@ describe('đóng log ZNS kẹt (real Postgres)', () => {
       const u = await newUser();
       const key = `it-late-retry-closed:${Date.now()}`;
       const a = await mkLog(u.id, key, 'RETRYING');
-      let settle!: (v: unknown) => void;
-      sendTemplate.mockImplementationOnce(() => new Promise((resolve) => (settle = resolve)));
+      const zalo = hangZalo();
       const w1 = svc.deliverZns(jobOf(a.id), false);
-      await new Promise((r) => setTimeout(r, 50));
+      await zalo.entered;
       expect(await svc.closeStuckZnsLog(a.id, 'job hỏng')).toBe(true);
-      settle({ ok: false, retryable: true, code: -1, reason: 'timeout' });
+      zalo.settle({ ok: false, retryable: true, code: -1, reason: 'timeout' });
       expect(await w1).toBe('SKIPPED');
       const after = await row(a.id);
       expect(after.status).toBe('FAILED');

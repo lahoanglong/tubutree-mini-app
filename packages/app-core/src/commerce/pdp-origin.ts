@@ -1,78 +1,32 @@
 import { productOrigin } from '../brand-origins';
-import { fillTemplate } from '../copy-template';
+import { pdpOriginCopy } from './pdp-origin-copy';
 import { parseRichText, type RichBlock } from '../rich-text';
 
 /**
- * Khối "Nguồn gốc & cách dùng" của trang sản phẩm (web `/san-pham/[slug]`, Mini App `/product/:slug`): gập sẵn một dòng, mở ra là các dòng
- * Đến từ, Cách dùng, Bảo quản, Hạn dùng/số lô. Chỉ đọc dữ liệu đã có, không bịa:
+ * Dòng Đến từ, Cách dùng, Bảo quản của trang sản phẩm (web `/san-pham/[slug]`, Mini App `/product/:slug`) và lối bản đồ ở ô Đến từ; `pdpQuickSpecs`
+ * và hai trang sản phẩm đọc `rows` và `map`. Chỉ đọc dữ liệu đã có, không bịa:
  * - Đến từ: nhãn hàng (hay nhà máy làm ra nhãn mượn vùng) và tỉnh của nó trên bản đồ hành trình (`productOrigin`), cùng nguồn với chip xuất xứ
  *   và `/cau-chuyen`. Đây là nơi của NHÃN, không phải nguồn nguyên liệu của từng mẻ hàng, nên chữ không nói "vùng nguyên liệu" hay "xuất xứ"
  *   (bộ chặn tuyên bố coi "xuất xứ" là điều cần giấy tờ).
  * - Cách dùng, Bảo quản: câu chủ hàng đã viết trong mô tả ("Hướng dẫn sử dụng: …", "Bảo quản nơi khô ráo…"). Mô tả không có thì không có dòng.
  *   Chữ dự phòng của catalog (`product-copy-fallback`) cố ý không viết cách dùng hay bảo quản, nên ở đây cũng không tự viết.
- * - Hạn dùng, số lô: không có cột nào trong DB; dòng chỉ nói chỗ khách đọc được (bao bì), không nêu số.
- * Không có nơi làm ra, cách dùng hay bảo quản thì không có khối (một dòng chỉ nói "xem bao bì" không đáng một khối).
+ * Không có nơi làm ra, cách dùng hay bảo quản thì `pdpOriginView` trả null; `pdpQuickSpecs` lấy đúng dấu hiệu đó để quyết định có ô Hạn dùng.
  */
 
-/** Chữ riêng của khối (như `GIFT_COMBOS_COPY`): chỉ trang sản phẩm nạp module này, nên chữ không vào gói khởi động. */
-export const PDP_ORIGIN_COPY = {
-  titleOriginUsage: 'Nguồn gốc & cách dùng',
-  titleOriginStorage: 'Nguồn gốc & bảo quản',
-  titleOriginLot: 'Nguồn gốc & hạn dùng',
-  titleUsageStorage: 'Cách dùng & bảo quản',
-  titleUsageLot: 'Cách dùng & hạn dùng',
-  titleStorageLot: 'Bảo quản & hạn dùng',
-  origin: 'Đến từ',
-  originValue: '{brand} · {province}',
-  originFactory: 'Nhà máy {brand} · {province}',
-  usage: 'Cách dùng',
-  storage: 'Bảo quản',
-  lot: 'Hạn dùng, số lô',
-  lotValue: 'In trên bao bì sản phẩm',
-  map: 'Xem trên bản đồ',
-  mapSpoken: 'Xem {brand} ở {province} trên bản đồ',
-} as const;
-
-export type PdpOriginCopyKey = keyof typeof PDP_ORIGIN_COPY;
-
-/** Số ký tự tối đa khi điền giá trị dài nhất của bảng nhãn ("Khánh Hòa (Nha Trang)", "Le Plateau"): tiêu đề và gợi ý tỉnh cùng nằm một dòng ở 360px. */
-export const PDP_ORIGIN_COPY_MAX: Record<PdpOriginCopyKey, number> = {
-  titleOriginUsage: 24,
-  titleOriginStorage: 24,
-  titleOriginLot: 24,
-  titleUsageStorage: 24,
-  titleUsageLot: 24,
-  titleStorageLot: 24,
-  origin: 12,
-  originValue: 40,
-  originFactory: 48,
-  usage: 12,
-  storage: 12,
-  lot: 24,
-  lotValue: 28,
-  map: 20,
-  mapSpoken: 56,
-};
-
-export function pdpOriginCopy(key: PdpOriginCopyKey, vars: Record<string, string | number> = {}): string {
-  return fillTemplate(PDP_ORIGIN_COPY[key], vars, key);
-}
+export * from './pdp-origin-copy';
 
 /** Mỗi dòng Cách dùng/Bảo quản tối đa bấy nhiêu câu (mục danh sách), mỗi câu tối đa bấy nhiêu ký tự: khối để đọc lướt, đủ chi tiết nằm ở Mô tả. */
 export const PDP_GUIDE_LINES_MAX = 3;
 export const PDP_GUIDE_LINE_CHARS = 160;
 
 export interface PdpOriginRow {
-  key: 'origin' | 'usage' | 'storage' | 'lot';
+  key: 'origin' | 'usage' | 'storage';
   label: string;
   /** Một hay vài câu; nhiều câu thì vẽ thành danh sách. */
   lines: string[];
 }
 
 export interface PdpOriginView {
-  title: string;
-  /** Tỉnh của nhãn ở dòng tiêu đề khi khối đang gập, để đọc lướt; null khi không biết nhãn đến từ đâu. */
-  hint: string | null;
   rows: PdpOriginRow[];
   /** Lối mở bản đồ câu chuyện ở dòng Đến từ. null khi không biết nhãn đến từ đâu, hoặc chip xuất xứ đầu trang đã trỏ tới đúng điểm đó (một hành động một lối). */
   map: { id: string; spoken: string } | null;
@@ -194,16 +148,6 @@ export function descriptionGuide(description: string | null | undefined): Record
   return found;
 }
 
-// Tiêu đề nói hai dòng đầu của khối (dòng Hạn dùng luôn có ở cuối nên khối luôn có ít nhất hai dòng): không hứa phần khối không có.
-const TITLE: Record<string, PdpOriginCopyKey> = {
-  'origin-usage': 'titleOriginUsage',
-  'origin-storage': 'titleOriginStorage',
-  'origin-lot': 'titleOriginLot',
-  'usage-storage': 'titleUsageStorage',
-  'usage-lot': 'titleUsageLot',
-  'storage-lot': 'titleStorageLot',
-};
-
 /**
  * Dạng hiển thị của khối (THUẦN). `originChip`: trang đang có chip xuất xứ ở đầu trang (`pdpOriginLink(product.brand)` khác null); khi đó dòng
  * Đến từ không thêm lối bản đồ thứ hai. Không biết nhãn đến từ đâu, không cách dùng, không bảo quản thì null.
@@ -219,10 +163,7 @@ export function pdpOriginView(product: { brand: string; name: string; descriptio
   }
   if (guide.usage) rows.push({ key: 'usage', label: pdpOriginCopy('usage'), lines: guide.usage });
   if (guide.storage) rows.push({ key: 'storage', label: pdpOriginCopy('storage'), lines: guide.storage });
-  rows.push({ key: 'lot', label: pdpOriginCopy('lot'), lines: [pdpOriginCopy('lotValue')] });
   return {
-    title: pdpOriginCopy(TITLE[`${rows[0]!.key}-${rows[1]!.key}`]!),
-    hint: origin ? origin.province : null,
     rows,
     map: origin && !opts.originChip ? { id: origin.id, spoken: pdpOriginCopy('mapSpoken', { brand: origin.brand, province: origin.province }) } : null,
   };

@@ -1,14 +1,5 @@
-/* Chẩn đoán tổ ấm (W164): thẻ mời ở Trang chủ và Vườn Xanh, sheet ba câu và bộ gợi ý. Số đo đặt ở đây và đi qua token. */
+/* Chẩn đoán tổ ấm (W164): sheet ba câu và bộ gợi ý (hàng mời nằm ở green-play-hub.css). Số đo đặt ở đây và đi qua token. */
 
-.tubu-hqz-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-stack-xs);
-}
-.tubu-hqz-card > .tubu-btn {
-  margin-top: var(--space-stack-xs);
-}
 .tubu-hqz-body {
   display: flex;
   flex-direction: column;

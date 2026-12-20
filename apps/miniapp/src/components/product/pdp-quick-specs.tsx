@@ -1,5 +1,6 @@
-import { CalendarClock, Carrot, Flower2, Leaf, MapPin, Package, Thermometer, Truck, type LucideIcon } from 'lucide-react';
-import { pdpOriginCopy, type PdpOriginView } from '@tubutree/app-core/commerce/pdp-origin';
+import { CalendarClock, Flower2, Leaf, MapPin, Package, ShoppingBasket, Thermometer, Truck, type LucideIcon } from 'lucide-react';
+import type { PdpOriginView } from '@tubutree/app-core/commerce/pdp-origin';
+import { pdpOriginCopy } from '@tubutree/app-core/commerce/pdp-origin-copy';
 import { pdpSpecsCopy, type PdpPromiseTone, type PdpQuickSpecsView, type PdpSpecKey } from '@tubutree/app-core/commerce/pdp-quick-specs';
 import '../../css/declutter.css';
 
@@ -9,7 +10,7 @@ const SPEC_ICON: Record<PdpSpecKey, LucideIcon> = {
   pack: Package,
   storage: Thermometer,
   lot: CalendarClock,
-  dishes: Carrot,
+  dishes: ShoppingBasket,
   mainFlowers: Flower2,
   accentFlowers: Flower2,
   tones: Flower2,
@@ -19,7 +20,7 @@ const SPEC_ICON: Record<PdpSpecKey, LucideIcon> = {
   care: Thermometer,
   delivery: Truck,
 };
-const PROMISE_ICON: Record<PdpPromiseTone, LucideIcon> = { green: Leaf, food: Carrot, flower: Flower2 };
+const PROMISE_ICON: Record<PdpPromiseTone, LucideIcon> = { green: Leaf, food: ShoppingBasket, flower: Flower2 };
 
 /**
  * Phần đầu của khối "Chi tiết sản phẩm" mở sẵn (`pdpQuickSpecs` của app-core): huy hiệu cam kết theo vùng, lưới thông số nhanh hai cột có icon

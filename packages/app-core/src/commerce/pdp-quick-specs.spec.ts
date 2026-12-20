@@ -69,7 +69,7 @@ describe('pdpQuickSpecs: đoán từ dữ liệu sẵn có (hàng Tubu, hay Th�
   });
 
   it('ô Đến từ lấy đúng dòng Đến từ của khối Nguồn gốc, nhãn "Đến từ"; giá trị ngắn đứng một ô', () => {
-    const originView = { title: 't', hint: 'Bến Tre', map: null, rows: [{ key: 'origin' as const, label: 'Đến từ', lines: ['Cỏ Mềm · Bến Tre'] }] };
+    const originView = { map: null, rows: [{ key: 'origin' as const, label: 'Đến từ', lines: ['Cỏ Mềm · Bến Tre'] }] };
     const v = pdpQuickSpecs({ product: product(), originView, fulfillerKind: 'TUBU' });
     expect(v.specs[0]).toEqual({ key: 'origin', label: 'Đến từ', value: 'Cỏ Mềm · Bến Tre', wide: false });
   });

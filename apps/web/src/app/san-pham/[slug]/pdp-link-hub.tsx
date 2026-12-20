@@ -22,7 +22,7 @@ export interface PdpLinkHubProps {
  * Khối cuối trang sản phẩm web: "Hỏi nhanh về sản phẩm" (mỗi câu một `<details>` gập sẵn) và liên kết nội bộ "Cùng danh mục" / "Bản Refill
  * tiết kiệm". Thành phần máy chủ: trình duyệt tự gập/mở nên trang không thêm byte JS, chữ và liên kết nằm sẵn trong HTML đầu cho công cụ tìm kiếm.
  * CHỈ hiện từ md (như `RefillLandingLink`): Mini App không có khối này, nên web khổ điện thoại giữ đúng giao diện Mini; dưới md khối vẫn trong
- * HTML (ẩn bằng CSS), các câu trả lời vẫn là chữ đang hiện ở khối Thành phần, Nguồn gốc & cách dùng và thẻ gói Refill phía trên.
+ * HTML (ẩn bằng CSS), các câu trả lời vẫn là chữ đang hiện ở khối Thành phần, dòng Cách dùng của Chi tiết sản phẩm và thẻ gói Refill phía trên.
  */
 export function PdpLinkHub({ faq, category, refill }: PdpLinkHubProps) {
   const hasLinks = category !== null || refill !== null;

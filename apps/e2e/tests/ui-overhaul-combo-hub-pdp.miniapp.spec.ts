@@ -124,14 +124,16 @@ test.describe('Combo, Vườn Xanh, Chi tiết sản phẩm (Mini 375px)', () =>
     const tops = await specs.evaluateAll((els) => els.filter((e) => !e.hasAttribute('data-wide')).map((e) => Math.round(e.getBoundingClientRect().top)));
     expect(tops.length).toBeGreaterThanOrEqual(2);
     expect(tops[0]).toBe(tops[1]);
-    for (const k of ['highlights', 'ingredients', 'usage', 'storage', 'faq']) await expect(card.getByTestId(`pdp-desc-${k}`)).toBeAttached();
+    for (const t of ['Điểm nổi bật', 'Thành phần & Chứng nhận an toàn', 'Hướng dẫn sử dụng', 'Bảo quản & Giao hàng', 'Câu hỏi thường gặp']) {
+      await expect(card.getByRole('heading', { name: t, includeHidden: true })).toBeAttached();
+    }
     const toggle = card.getByTestId('pdp-description-toggle');
     await expect(toggle).toHaveText('Xem thêm');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await shot(card, 'pdp-details');
     await toggle.click();
     await expect(toggle).toHaveText('Thu gọn');
-    await expect(card.getByTestId('pdp-desc-faq')).toBeVisible();
+    await expect(card.getByRole('heading', { name: 'Câu hỏi thường gặp' })).toBeVisible();
     await shot(card, 'pdp-details-open');
   });
 });

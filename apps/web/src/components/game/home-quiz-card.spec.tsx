@@ -141,16 +141,16 @@ afterEach(() => {
 });
 
 describe('HomeQuizCard: thẻ mời', () => {
-  it('khách: thẻ tĩnh (h2, mô tả, dòng hứa quà, nút Bắt đầu có tên đầy đủ), chưa bấm thì không gọi mạng và không có hộp thoại', async () => {
+  it('khách: hàng tĩnh (h3, dòng hứa quà, nút Bắt đầu có tên đầy đủ), chưa bấm thì không gọi mạng và không có hộp thoại', async () => {
     net.phase = 'guest';
     mounted = render(<HomeQuizCard />, qc);
     await flush(3);
     const c = q('home-quiz-card')!;
-    expect(c.querySelector('h2')!.textContent).toBe('Chẩn đoán tổ ấm');
-    expect(c.textContent).toContain('30 giây, gợi ý bộ sản phẩm hợp nhà bạn');
+    expect(c.classList.contains('tubu-hqz-row')).toBe(true);
+    expect(c.querySelector('h3')!.textContent).toBe('Chẩn đoán tổ ấm');
     expect(c.textContent).toContain('Lần đầu hoàn thành có quà Giọt nước');
     expect(c.querySelector('button')!.getAttribute('aria-label')).toBe('Bắt đầu Chẩn đoán tổ ấm');
-    expect(c.getAttribute('aria-labelledby')).toBe(c.querySelector('h2')!.id);
+    expect(c.getAttribute('aria-labelledby')).toBe(c.querySelector('h3')!.id);
     expect(dialog()).toBeNull();
     expect(net.apiFetch).not.toHaveBeenCalled();
   });
@@ -673,10 +673,10 @@ describe('HomeQuizCard: bàn phím và trợ năng', () => {
     expect(document.activeElement).toBe(last);
   });
 
-  it('thẻ tĩnh: nút có tên, heading đúng cấp', async () => {
+  it('hàng tĩnh: nút có tên, heading đúng cấp', async () => {
     mounted = render(<HomeQuizCard />, qc);
     expect(unnamedControls(mounted.container)).toEqual([]);
-    expect(headingLevels(mounted.container)).toEqual([2]);
+    expect(headingLevels(mounted.container)).toEqual([3]);
   });
 
   it('sheet ở câu hỏi và ở kết quả: mọi điều khiển có tên, heading h2 rồi h3, đáp án đủ 44px', async () => {
