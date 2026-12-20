@@ -28,6 +28,7 @@ import { AuthLoading, LoginRequired, SessionUnavailable } from '@/components/log
 import { PhoneLinkCard } from '@/components/account/phone-link-card';
 import { PageHeader } from '@/components/ui/page-header';
 import { PAGE_WIDE } from '@/lib/page-frame';
+import { EventQuestsPanel } from '@/components/event-quests/quests-panel';
 
 const GO = { products: '/san-pham', checkin: '/tai-khoan/diem-xanh', invite: '/tai-khoan' };
 const SRC_KEY = 'tubu_wheel_src';
@@ -357,6 +358,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
             </div>
           );
         })}
+        {me && <EventQuestsPanel slug={slug} onTickets={() => void fetchWheel(coreHttp, slug).then(apply).catch(() => undefined)} />}
         {event.rules.length > 0 && (
           <details className={card}>
             <summary className={`${h3} flex min-h-11 items-center`}>Thể lệ</summary>

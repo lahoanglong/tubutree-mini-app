@@ -601,6 +601,14 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Trang vòng quay đóng, quà trong Túi quà tạm không gắn được vào đơn mới. Lượt quay, quà đã trúng và đơn đã đặt không bị xoá.',
   },
   {
+    key: 'event_quests.enabled',
+    label: 'Lượt quay thêm từ nhiệm vụ và trò chơi',
+    description: 'Dưới vòng quay (web và Mini App): khối "Thêm lượt quay" với nhiệm vụ theo dõi kênh, chia sẻ thẻ trúng, mời bạn; trên web thêm Đố vui môi trường và trò Phân loại rác. Chỉ chạy khi cờ vòng quay cũng bật. Cấu hình ở Sự kiện quay quà → Lượt quay thêm.',
+    fallback: false,
+    onWarning: 'Khách nhận thêm lượt quay ngay, tối đa theo trần mỗi ngày của từng sự kiện. Tắt trước các nhiệm vụ cũ của sự kiện (FOLLOW_..., REFER_FRIEND), nếu không khách nhận hai lần cho cùng một kênh, cùng một bạn.',
+    offWarning: 'Khối "Thêm lượt quay", Đố vui và Phân loại rác ẩn. Lượt đã cấp vẫn còn và vẫn quay được.',
+  },
+  {
     key: 'checkout.gift_wrap_enabled',
     label: 'Gói quà + thiệp lời chúc ở thanh toán',
     description: 'Thanh toán (Mini App và web) có một ô "Gói quà + thiệp lời chúc": khách tick, gõ tối đa 200 ký tự lời chúc (hoặc để trống để gói quà không thiệp). Miễn phí, không đổi tổng tiền. Lựa chọn nằm ở dòng đầu ghi chú đơn và in kèm phiếu soạn hàng.',

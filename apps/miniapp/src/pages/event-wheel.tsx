@@ -13,6 +13,7 @@ import { AuthPhaseView } from '../components/ui/auth-gate';
 import { Button } from '../components/ui/button';
 import { BottomSheet } from '../components/ui/bottom-sheet';
 import { PageHeader } from '../components/ui/page-header';
+import { EventQuestsPanel } from '../components/event-quests/quests-panel';
 
 // Cùng một chunk lười với trang quay: tách riêng thì chunk dưới 2 KB và Rollup nhét nó vào gói đầu.
 export { default as EventGiftCard } from '../components/event-wheel/gift-card';
@@ -252,6 +253,7 @@ export default function EventWheelPage({ path }: { path: string }) {
           </div>
         );
       })}
+      <EventQuestsPanel slug={slug} sharePath={`/su-kien/${encodeURIComponent(slug)}`} onTickets={() => void coreHttp.get<WheelState>(`/event-wheel/${at(slug)}`).then(apply).catch(() => undefined)} />
       {event.rules.length > 0 && (
         <details style={card}>
           <summary className={summary}>Thể lệ</summary>

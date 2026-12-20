@@ -69,7 +69,7 @@ describe('Trang quay quà (Mini App)', () => {
     m.post.mockResolvedValue({ ...state(), welcome: 0 });
     render(<EventWheelPage path="/su-kien/christmas-2026" />);
     await screen.findByText('Vòng quay Giáng Sinh 2026');
-    expect(m.get).not.toHaveBeenCalled();
+    expect(m.get).not.toHaveBeenCalledWith('/event-wheel/active');
   });
 
   it('hết lượt: nút quay bị khoá', async () => {

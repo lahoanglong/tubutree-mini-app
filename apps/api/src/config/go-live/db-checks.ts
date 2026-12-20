@@ -165,6 +165,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261220110000_seasonal_event_spins_event_prize_type_idx',
   // Hai cột NULL mới trên seasonal_event_prizes (tierWeights JSONB, productId TEXT), không mặc định, không chỉ mục; image cũ không đọc, không ghi. lock_timeout 5s.
   '20261220140000_seasonal_event_prizes_tier_weights_product',
+  // Sáu bảng mới, rỗng, cho nhiệm vụ thêm lượt quay (cờ event_quests.enabled tắt) và người theo dõi OA; chỉ mục trên chính bảng mới, không FK,
+  // không đụng bảng cũ nên image cũ không đọc, không ghi, không chờ khoá.
+  '20261220150000_seasonal_event_quests',
 ];
 
 /**
