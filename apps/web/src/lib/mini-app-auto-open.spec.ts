@@ -110,6 +110,9 @@ describe('decideMiniAppAutoOpen — bảng quyết định', () => {
     '/ctv/gian-hang',
     '/dai-ly',
     '/doi-rac/quay',
+    // Vòng quay: link mời, mã QR in và thẻ trúng chia sẻ đều phải mở trang quay web (Mini App chưa có màn này, tự mở sẽ về Trang chủ).
+    '/quay-qua',
+    '/su-kien/christmas-2026',
     '/GIO-HANG',
     '//thanh-toan',
   ])('trang bị loại %s: không tự mở, không dải', (pathname) => {

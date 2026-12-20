@@ -18,6 +18,10 @@ vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => m.phase }));
 vi.mock('@/lib/error-text', () => ({ actionErrorText: (e: Error) => e.message, loadErrorText: (e: Error) => e.message }));
 vi.mock('@/lib/shop-client', () => ({ addToCart: m.add, formatVnd: (n: number) => `${n.toLocaleString('vi-VN')}đ` }));
 vi.mock('@/components/ui/page-header', () => ({ PageHeader: ({ title }: { title: string }) => <h1>{title}</h1> }));
+const fx = vi.hoisted(() => ({ copy: vi.fn(), card: null as null | { png: string; file: File; fileName: string }, render: vi.fn() }));
+vi.mock('@/lib/auth-context', () => ({ useOptionalAuth: () => ({ user: { referralCode: 'KHACH01', phone: '0901234567', fullName: 'Nguyễn Văn An' } }) }));
+vi.mock('@/lib/copy-text', () => ({ copyText: fx.copy }));
+vi.mock('@/lib/wheel-card-png', () => ({ renderWheelCard: (c: unknown) => (fx.render(c), Promise.resolve(fx.card)) }));
 vi.mock('@/components/login-required', () => ({
   AuthLoading: () => null,
   SessionUnavailable: () => null,
@@ -276,5 +280,163 @@ describe('Quà 0đ ở giỏ và thanh toán (web)', () => {
     const root = await show({ subtotal: 0 });
     expect(root.textContent).toContain('Ly tre Pineboo');
     expect(root.querySelectorAll('button')).toHaveLength(0);
+  });
+});
+
+describe('Trang quay quà (web): hiệu ứng, mở quà, chia sẻ', () => {
+  const winGift = (over: object = {}) => ({
+    result: { id: 's1', prizeId: 'p2', label: 'Ly tre', type: 'PHYSICAL_GIFT', line: 'Quà đã nằm trong giỏ.', imageUrl: 'https://cdn.example.vn/ly-tre.jpg', ...over },
+    state: state({ tickets: 2, spins: 1, gifts: [{ id: 'c1', label: 'Ly tre', status: 'IN_CART', expiresAt: '2027-01-01T00:00:00Z', live: true, sub: '' }] }),
+  });
+  async function spinTo(root: HTMLElement, out: object) {
+    vi.useFakeTimers();
+    m.post.mockResolvedValue(out);
+    await act(async () => click(button(root, 'Quay (còn 3 lượt)')));
+    await act(async () => void vi.advanceTimersByTime(4300));
+    vi.useRealTimers();
+    return root.querySelector<HTMLElement>('[role=dialog]')!;
+  }
+  const remount = async () => {
+    mounted.forEach((r) => r.unmount());
+    mounted = [];
+    return openWheel();
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    fx.card = null;
+    fx.copy.mockResolvedValue(true);
+  });
+
+  it('nút âm thanh dùng công tắc tắt tiếng chung của app: bấm thì tắt, nhớ trên máy, mở lại vẫn tắt; bấm lại thì bật', async () => {
+    const root = await openWheel();
+    const sound = root.querySelector<HTMLButtonElement>('button[aria-label="Âm thanh"]')!;
+    expect(sound.getAttribute('aria-pressed')).toBe('true');
+    await act(async () => click(sound));
+    expect(sound.getAttribute('aria-pressed')).toBe('false');
+    expect(localStorage.getItem('tubu.sfx.muted')).toBe('1');
+    const again = await remount();
+    const next = again.querySelector<HTMLButtonElement>('button[aria-label="Âm thanh"]')!;
+    expect(next.getAttribute('aria-pressed')).toBe('false');
+    await act(async () => click(next));
+    expect(next.getAttribute('aria-pressed')).toBe('true');
+    expect(localStorage.getItem('tubu.sfx.muted')).toBe('0');
+  });
+
+  it('vòng quay không dùng chuyển động CSS (vẽ từng khung hình) và dừng đúng múi trúng sau ít nhất 5 vòng', async () => {
+    const root = await openWheel();
+    const wheel = root.querySelector<SVGElement>('[data-testid=wheel]')!;
+    expect(wheel.style.transition).toBe('');
+    await spinTo(root, winGift());
+    const deg = Number(/rotate\((-?[\d.]+)deg\)/.exec(wheel.style.transform)![1]);
+    expect(deg).toBeGreaterThanOrEqual(1800);
+    // Múi p2 (thứ 2 trên 2) dừng dưới kim ở 12 giờ: 360 - 1,5 × 180 = 90.
+    expect(((deg % 360) + 360) % 360).toBeCloseTo(90);
+  });
+
+  it('trúng quà hiện vật: thẻ có ảnh sản phẩm thật, nút chính Xem giỏ hàng và nút Chia sẻ', async () => {
+    const root = await openWheel();
+    const dialog = await spinTo(root, winGift());
+    const img = dialog.querySelector('img')!;
+    expect(img.getAttribute('src')).toContain('ly-tre.jpg');
+    expect(img.getAttribute('alt')).toBe('');
+    expect([...dialog.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['Xem giỏ hàng', 'Chia sẻ']);
+  });
+
+  it('chưa có ảnh sản phẩm: vẽ hộp quà thay ảnh; trúng lượt quay thêm thì không mời chia sẻ', async () => {
+    const root = await openWheel();
+    const dialog = await spinTo(root, winGift({ imageUrl: undefined }));
+    expect(dialog.querySelector('img')).toBeNull();
+    expect(dialog.querySelector('svg')).not.toBeNull();
+    const again = await remount();
+    const extra = await spinTo(again, winGift({ prizeId: 'p1', label: 'Thêm 1 lượt', type: 'EXTRA_SPIN', imageUrl: null }));
+    expect(button(extra, 'Quay tiếp')).toBeDefined();
+    expect(button(extra, 'Chia sẻ')).toBeUndefined();
+  });
+
+  it('máy gửi được tệp: mở hộp chia sẻ với ảnh thẻ trúng và link mời có mã của khách; dữ liệu vẽ không có SĐT hay tên', async () => {
+    fx.card = { png: 'data:image/png;base64,AA', file: new File(['x'], 'tubu-tree-trung-thuong.png', { type: 'image/png' }), fileName: 'tubu-tree-trung-thuong.png' };
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { canShare: () => true, share });
+    try {
+      const root = await openWheel();
+      const dialog = await spinTo(root, winGift({ id: 'ckspin0000000000000001' }));
+      await act(async () => click(button(dialog, 'Chia sẻ')));
+      await flush();
+      const input = fx.render.mock.calls.at(-1)![0] as Record<string, unknown>;
+      expect(input).toMatchObject({ prize: 'Ly tre', eventTitle: 'Vòng quay Giáng Sinh 2026', imageUrl: 'https://cdn.example.vn/ly-tre.jpg' });
+      // Luôn tubutree.com (không theo tên miền đang mở) và kèm mã lượt trúng cho thẻ chia sẻ.
+      expect(input.link).toBe('https://tubutree.com/su-kien/christmas-2026?src=share&ref=KHACH01&w=ckspin0000000000000001');
+      expect(JSON.stringify(input)).not.toMatch(/0901234567|Nguyễn Văn An/);
+      expect(share).toHaveBeenCalledWith(expect.objectContaining({ files: [fx.card.file], title: 'Mình vừa trúng Ly tre ở Vòng quay Giáng Sinh 2026' }));
+      expect(button(dialog, 'Sao chép link')).toBeUndefined();
+    } finally {
+      Object.assign(navigator, { canShare: undefined, share: undefined });
+    }
+  });
+
+  it('máy không chia sẻ được tệp: hiện Tải ảnh (tệp PNG) và Sao chép link; chép xong báo đã chép', async () => {
+    fx.card = { png: 'data:image/png;base64,AA', file: new File(['x'], 'a.png'), fileName: 'tubu-tree-trung-thuong.png' };
+    const root = await openWheel();
+    const dialog = await spinTo(root, winGift());
+    await act(async () => click(button(dialog, 'Chia sẻ')));
+    await flush();
+    const save = [...dialog.querySelectorAll('a')].find((a) => a.textContent?.trim() === 'Tải ảnh')!;
+    expect(save.getAttribute('download')).toBe('tubu-tree-trung-thuong.png');
+    expect(save.getAttribute('href')).toBe('data:image/png;base64,AA');
+    await act(async () => click(button(dialog, 'Sao chép link')));
+    await flush();
+    expect(fx.copy).toHaveBeenCalledWith(expect.stringMatching(/\/su-kien\/christmas-2026\?src=share&ref=KHACH01$/));
+    expect(dialog.textContent).toContain('Đã sao chép link');
+  });
+
+  it('rời trang giữa lúc quay: trang khác không kêu tiếng trúng, không rung, không hiện hộp trúng', async () => {
+    const vibrate = vi.fn();
+    Object.assign(navigator, { vibrate });
+    try {
+      const root = await openWheel();
+      vi.useFakeTimers();
+      m.post.mockResolvedValue(winGift());
+      await act(async () => click(button(root, 'Quay (còn 3 lượt)')));
+      await act(async () => void vi.advanceTimersByTime(1000));
+      mounted.forEach((r) => r.unmount());
+      mounted = [];
+      await act(async () => void vi.advanceTimersByTime(4000));
+      expect(vibrate).not.toHaveBeenCalledWith([20, 60, 30]);
+      expect(document.querySelector('[role=dialog]')).toBeNull();
+    } finally {
+      Object.assign(navigator, { vibrate: undefined });
+    }
+  });
+
+  it('hộp chia sẻ bị trình duyệt chặn (hết quyền cú chạm): giữ nút Chia sẻ để bấm lại, không đổi sang Tải ảnh; ảnh vẽ sẵn lúc hộp trúng mở', async () => {
+    fx.card = { png: 'data:image/png;base64,AA', file: new File(['x'], 'a.png'), fileName: 'tubu-tree-trung-thuong.png' };
+    const share = vi.fn().mockRejectedValueOnce(new DOMException('no gesture', 'NotAllowedError')).mockResolvedValueOnce(undefined);
+    Object.assign(navigator, { canShare: () => true, share });
+    try {
+      const root = await openWheel();
+      const dialog = await spinTo(root, winGift());
+      await flush();
+      expect(fx.render).toHaveBeenCalledTimes(1);
+      await act(async () => click(button(dialog, 'Chia sẻ')));
+      await flush();
+      expect(button(dialog, 'Chia sẻ')).toBeDefined();
+      expect([...dialog.querySelectorAll('a')].some((a) => a.textContent?.includes('Tải ảnh'))).toBe(false);
+      await act(async () => click(button(dialog, 'Chia sẻ')));
+      await flush();
+      expect(share).toHaveBeenCalledTimes(2);
+      expect(fx.render).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.assign(navigator, { canShare: undefined, share: undefined });
+    }
+  });
+
+  it('trình duyệt không vẽ được ảnh: chỉ còn Sao chép link', async () => {
+    const root = await openWheel();
+    const dialog = await spinTo(root, winGift());
+    await act(async () => click(button(dialog, 'Chia sẻ')));
+    await flush();
+    expect([...dialog.querySelectorAll('a')].some((a) => a.textContent?.includes('Tải ảnh'))).toBe(false);
+    expect(button(dialog, 'Sao chép link')).toBeDefined();
   });
 });

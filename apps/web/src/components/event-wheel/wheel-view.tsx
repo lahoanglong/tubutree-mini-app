@@ -18,7 +18,12 @@ import {
   type WheelState,
 } from '@tubutree/app-core/api/event-wheel';
 import * as W from '@tubutree/app-core/commerce/event-wheel';
+import * as FX from '@tubutree/app-core/commerce/wheel-fx';
+import { Volume2, VolumeX } from 'lucide-react';
 import { coreHttp } from '@/lib/core-http';
+import { useOptionalAuth } from '@/lib/auth-context';
+import { sfx, useSfxMuted } from '@/lib/sfx';
+import { WinArt, WinShare } from './win-reveal';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { useAuth } from '@/lib/auth-context';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
@@ -65,6 +70,29 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
   const loadedAt = useRef(0);
   const key = useRef<string | null>(null);
   const slug = st?.event.slug ?? '';
+  const referralCode = useOptionalAuth()?.user?.referralCode;
+  const wheelEl = useRef<SVGSVGElement>(null);
+  const pointer = useRef<SVGSVGElement>(null);
+  const stopSpin = useRef<() => void>(() => undefined);
+  const muted = useSfxMuted();
+  // Kim gõ: tiếng tách, kim bật nhẹ; lúc vòng đã chậm (nửa sau) thì rung nhẹ trên máy có rung. Lúc quay nhanh đi qua vài múi mỗi khung hình nên chặn dày.
+  const onTick = useRef<(t: number) => void>(() => undefined);
+  const tickFx = useRef(
+    FX.throttle(() => {
+      sfx.play('tick');
+      (pointer.current as { animate?: (k: Keyframe[], o: number) => unknown } | null)?.animate?.(
+        [{ transform: 'translateX(-50%) rotate(0)' }, { transform: 'translateX(-50%) rotate(-18deg)' }, { transform: 'translateX(-50%) rotate(0)' }],
+        120,
+      );
+    }, 45),
+  );
+  const buzz = useRef(FX.throttle(() => navigator.vibrate?.(12), 90));
+  onTick.current = (t) => {
+    tickFx.current();
+    if (t > 0.55) buzz.current();
+  };
+
+  useEffect(() => () => stopSpin.current(), []);
 
   const apply = (next: WheelState) => {
     loadedAt.current = Date.now();
@@ -128,6 +156,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
   }
 
   const { prizes, event } = st;
+  const theme = FX.wheelTheme(event.themeKey);
   const me = guest ? null : st.me;
   const ended = !event.open && W.wheelEnded(event, Date.now());
   const moreMissions = !!me?.groups.some((g) => g.items.some((m) => m.kind !== 'done'));
@@ -136,6 +165,8 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
     apply(out.state);
     setWin(out.result);
     setBusy(false);
+    sfx.play('win');
+    navigator.vibrate?.([20, 60, 30]);
   };
   const spin = async () => {
     if (busy) return;
@@ -146,8 +177,35 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
       const out = await spinWheel(coreHttp, slug, key.current, from.current);
       key.current = null;
       const i = prizes.findIndex((p) => p.id === out.result.prizeId);
-      if (i >= 0) setAngle((a) => W.wheelStopAngle(a, i, prizes.length));
-      setTimeout(() => done(out), W.WHEEL_SPIN_MS);
+      const to = i >= 0 ? W.wheelStopAngle(angle, i, prizes.length) : angle;
+      // Vòng quay vẽ thẳng lên phần tử từng khung hình; state góc chỉ cập nhật lúc dừng để React không ghi đè giữa chừng.
+      stopSpin.current();
+      const still = FX.prefersReducedMotion();
+      const stopAnim = still
+        ? (setAngle(to), () => undefined)
+        : FX.animateSpin({
+            from: angle,
+            to,
+            n: prizes.length,
+            ms: W.WHEEL_SPIN_MS,
+            start: performance.now(),
+            frame: (d) => {
+              if (wheelEl.current) wheelEl.current.style.transform = `rotate(${d}deg)`;
+            },
+            tick: (t) => onTick.current(t),
+          });
+      const timer = setTimeout(
+        () => {
+          setAngle(to);
+          done(out);
+        },
+        still ? FX.WHEEL_STILL_MS : W.WHEEL_SPIN_MS,
+      );
+      // Rời trang giữa lúc quay: dừng cả hoạt ảnh lẫn hẹn giờ, để trang khác không kêu tiếng trúng hay rung.
+      stopSpin.current = () => {
+        stopAnim();
+        clearTimeout(timer);
+      };
     } catch (e) {
       // Mất mạng giữ nguyên khoá: bấm lại trả đúng kết quả lần trước thay vì trừ thêm lượt.
       if ((e as { status?: number }).status) key.current = null;
@@ -202,15 +260,25 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
             {notice}
           </p>
         )}
-        <div className="mt-3 rounded-2xl p-4 text-center text-white" style={{ background: event.hero }}>
-          <h2 className="font-display text-lg font-semibold">{event.title}</h2>
+        <div className="relative mt-3 rounded-2xl p-4 text-center text-white" style={{ background: event.hero }}>
+          <button
+            type="button"
+            aria-label={FX.wheelFxCopy.sound}
+            aria-pressed={!muted}
+            className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full text-white/90 hover:bg-white/15"
+            onClick={() => sfx.setMuted(!muted)}
+          >
+            {muted ? <VolumeX className="h-5 w-5" aria-hidden="true" /> : <Volume2 className="h-5 w-5" aria-hidden="true" />}
+          </button>
+          <h2 className="px-10 font-display text-lg font-semibold">{event.title}</h2>
           <div className="relative mx-auto mb-4 mt-5 w-full max-w-72">
             <svg
+              ref={wheelEl}
               viewBox="-100 -100 200 200"
               aria-hidden="true"
               data-testid="wheel"
-              className="block w-full will-change-transform motion-reduce:!transition-none"
-              style={{ transform: `rotate(${angle}deg)`, transition: `transform ${W.WHEEL_SPIN_MS}ms ${W.WHEEL_EASING}` }}
+              className="block w-full will-change-transform"
+              style={{ transform: `rotate(${angle}deg)` }}
             >
               {prizes.map((p) => (
                 <g key={p.id}>
@@ -222,7 +290,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
               ))}
               <circle r="15" fill="white" />
             </svg>
-            <svg viewBox="0 0 20 24" aria-hidden="true" className="absolute -top-2.5 left-1/2 w-6 -translate-x-1/2">
+            <svg ref={pointer} viewBox="0 0 20 24" aria-hidden="true" className="absolute -top-2.5 left-1/2 w-6 -translate-x-1/2" style={{ transformOrigin: '50% 0' }}>
               <path d="M10 24 0 0h20Z" fill="white" stroke={event.hero} />
             </svg>
           </div>
@@ -283,12 +351,14 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
         )}
         {win && (
           <div role="dialog" aria-modal="true" aria-labelledby="wheel-win" className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center" onClick={() => setWin(null)}>
-            <div className="w-full max-w-md rounded-t-2xl bg-[var(--color-bg-surface)] p-5 text-center md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="w-full max-w-md overflow-hidden rounded-t-2xl bg-[var(--color-bg-surface)] p-5 text-center md:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+              <WinArt key={win.id} win={win} theme={theme} />
               <h3 id="wheel-win" className="font-display text-lg font-semibold text-[color:var(--color-text-primary)]">{win.label}</h3>
               <p className="mt-1 text-sm text-[color:var(--color-text-secondary)]">{win.line}</p>
               <button type="button" autoFocus className={`${ui.btnPrimary} mt-4 w-full`} onClick={() => (win.type === 'PHYSICAL_GIFT' ? void take(win.label) : setWin(null))}>
                 {win.type !== 'PHYSICAL_GIFT' ? 'Quay tiếp' : winInCart ? W.wheelCopy.viewCart : 'Nhận quà ngay'}
               </button>
+              <WinShare key={`s-${win.id}`} win={win} theme={theme} eventTitle={event.title} link={FX.wheelInviteUrl(slug, referralCode, undefined, win.id)} />
             </div>
           </div>
         )}

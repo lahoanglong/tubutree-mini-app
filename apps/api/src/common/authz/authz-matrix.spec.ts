@@ -49,6 +49,7 @@ const PUBLIC_ROUTES = [
   'GET /coupons/collectable',
   'GET /event-wheel/active',
   'GET /event-wheel/events/:slug',
+  'GET /event-wheel/events/:slug/share/:spinId',
   'GET /faqs',
   'GET /feed/posts/:id/images/:index',
   'GET /feed/public-preview',
