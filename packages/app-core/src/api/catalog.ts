@@ -263,6 +263,12 @@ export async function fetchForYou(http: HttpClient, query: { seed?: string } = {
     return http.get<ProductCard[]>('/products/for-you');
   }
 }
+/**
+ * Gợi ý theo món vừa xem (`GET /products/viewed-picks`, cờ `home.personal_feed_enabled`): `slugs` mới nhất trước (`viewedPickSlugs`). Không slug thì không
+ * gọi. API cũ chưa có route (404) hay cờ tắt (mảng rỗng): người gọi coi như không có gợi ý.
+ */
+export const fetchViewedPicks = async (http: HttpClient, slugs: readonly string[]): Promise<ProductCard[]> =>
+  slugs.length === 0 ? [] : http.get<ProductCard[]>('/products/viewed-picks', { query: { slugs: slugs.join(',') } });
 export const fetchBoughtTogether = (http: HttpClient, slug: string) =>
   http.get<ProductCard[]>(`/products/${slug}/bought-together?fill=1`);
 export const suggestProducts = (http: HttpClient, q: string) =>

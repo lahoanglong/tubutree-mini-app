@@ -231,6 +231,7 @@ function HomeViewBody({ initial }: { initial: HomeInitial }) {
           initial={initial.suggest}
           seed={initial.suggestSeed}
           exclude={shelves.seen}
+          kind={kind}
           // Dải "Khách hàng sống xanh" là dải bằng chứng xã hội duy nhất của Trang chủ (W47): Góc Sống Xanh bật và đủ đánh giá ảnh đã duyệt thì đứng chỗ thẻ
           // chen mỗi ngày, không thì thẻ của ngày (Chẩn đoán tổ ấm hoặc Cộng đồng).
           interleave={<GreenCornerStrip fallback={<CommunityPreview />} />}

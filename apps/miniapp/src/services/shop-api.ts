@@ -387,6 +387,8 @@ export interface PublicConfig {
   reviewUploadSigned?: boolean;
   /** Cờ `commerce.freeship_booster_enabled`: dải bù đơn ở đầu giỏ lấy món từ `GET /upsell/freeship`. Thiếu khi API cũ → dải cũ từ kệ Bán chạy nhất. */
   freeshipBoosterEnabled?: boolean;
+  /** Cờ `home.personal_feed_enabled`: cùng nghĩa với `PublicConfig.homePersonalFeedEnabled` ở app-core. Chỉ có khoá khi bật. */
+  homePersonalFeedEnabled?: true;
   eventWheelEnabled?: boolean;
   /** Cờ `checkout.gift_wrap_enabled`: ô "Gói quà + thiệp" ở thanh toán. Thiếu khi API cũ → không có ô. */
   giftWrapEnabled?: boolean;
@@ -511,6 +513,9 @@ export const fetchForYou = async (query: { seed?: string } = {}): Promise<Produc
     return api.get<ProductCard[]>('/products/for-you').then((r) => r.data);
   }
 };
+/** Cùng nghĩa với `fetchViewedPicks` ở app-core: `slugs` từ `viewedPickSlugs`, không slug thì không gọi. */
+export const fetchViewedPicks = async (slugs: readonly string[]): Promise<ProductCard[]> =>
+  slugs.length === 0 ? [] : (await api.get<ProductCard[]>('/products/viewed-picks', { params: { slugs: slugs.join(',') } })).data;
 export const fetchBoughtTogether = (slug: string) =>
   api.get<ProductCard[]>(`/products/${slug}/bought-together?fill=1`).then((r) => r.data);
 

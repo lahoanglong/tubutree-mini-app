@@ -7,6 +7,7 @@ import {
   fetchCatalog,
   fetchCategories,
   fetchForYou,
+  fetchViewedPicks,
   fetchProduct,
   fetchProductFacets,
   fetchProducts,
@@ -194,6 +195,15 @@ describe('catalog — hợp đồng gọi API', () => {
     const r = await fetchCatalog(http, { page: 1, limit: 20, seed: '20261101' });
     expect(r.data.map((p) => p.id)).toEqual(['a']);
     expect(calls[1]!.opts!.query).toEqual({ page: 1, limit: 20 });
+  });
+
+  it('fetchViewedPicks: slug nối bằng dấu phẩy giữ thứ tự; không slug thì không gọi', async () => {
+    const h = fakeHttp(() => [{ id: 'p' }]);
+    expect(await fetchViewedPicks(h.http, ['b', 'a'])).toEqual([{ id: 'p' }]);
+    expect(h.calls[0]).toMatchObject({ path: '/products/viewed-picks', opts: { query: { slugs: 'b,a' } } });
+    const none = fakeHttp();
+    expect(await fetchViewedPicks(none.http, [])).toEqual([]);
+    expect(none.calls).toHaveLength(0);
   });
 
   it('fetchForYou: gửi seed trong query; 400 (API cũ) → gọi lại không seed; không seed thì không có opts', async () => {

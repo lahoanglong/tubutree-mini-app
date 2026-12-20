@@ -223,7 +223,7 @@ export default function HomePage() {
         onRetry={bestSellerQuery.refetch}
       />
     ),
-    suggest: <HomeSuggestFeed exclude={shelves.seen} interleave={interleave} />,
+    suggest: <HomeSuggestFeed exclude={shelves.seen} interleave={interleave} kind={kind} />,
     }), [
     kind, sessionFailed, restoring, restore, unreadCount, navigate, contextVariant, todoData, flashLive, interleave,
     categories.entries, categories.isLoading, categories.placeholderCount,

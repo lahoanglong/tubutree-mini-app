@@ -7,6 +7,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 const mocks = vi.hoisted(() => ({
   fetchCatalog: vi.fn(),
   fetchForYou: vi.fn(),
+  fetchViewedPicks: vi.fn(),
+  personalOn: false,
   navigate: vi.fn(),
   authStatus: 'guest' as string,
   navType: 'POP' as string,
@@ -17,6 +19,7 @@ vi.mock('zmp-ui', async (importOriginal) => ({ ...(await importOriginal<typeof Z
 vi.mock('../../services/shop-api', () => ({
   fetchCatalog: mocks.fetchCatalog,
   fetchForYou: mocks.fetchForYou,
+  fetchViewedPicks: mocks.fetchViewedPicks,
   fetchActiveFlashSales: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('../../store/auth', () => ({
@@ -27,9 +30,13 @@ vi.mock('../../utils/server-clock', () => ({ serverNow: () => mocks.now }));
 vi.mock('./home-guides', () => ({ HomeGuides: () => <div data-testid="home-guides-stub" /> }));
 vi.mock('../wishlist-heart', () => ({ WishlistHeart: () => null }));
 vi.mock('../../utils/haptic', () => ({ haptic: vi.fn() }));
+vi.mock('../../hooks/use-public-config', () => ({ usePublicConfig: () => (mocks.personalOn ? { homePersonalFeedEnabled: true } : {}) }));
+vi.mock('../catalog/recently-viewed-rail', () => ({ RecentlyViewedRail: () => <div data-testid="recent-rail-stub" /> }));
 
 import { homeCopy } from '@tubutree/app-core/home-copy';
 import { SUGGEST_HOME_CAP } from '@tubutree/app-core/home-suggest';
+import type { HomeKindState } from '@tubutree/app-core/home-layout';
+import { recordRecentlyViewed } from '../../utils/recently-viewed';
 import { SuggestFeed, suggestPagesKey } from './suggest-feed';
 
 const TITLE = 'Gợi ý cho bạn';
@@ -40,10 +47,10 @@ const cards = (from: number, n: number) => Array.from({ length: n }, (_, i) => c
 const page = (data: unknown[], extra: Record<string, number> = {}) => ({ data, meta: { page: 1, limit: 20, total: data.length, ...extra }, filtersIgnored: false });
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
-const mount = (exclude: ReadonlySet<string> = new Set(), client = newClient(), interleave?: ReactNode) =>
+const mount = (exclude: ReadonlySet<string> = new Set(), client = newClient(), interleave?: ReactNode, kind: HomeKindState = 'new') =>
   render(
     <QueryClientProvider client={client}>
-      <SuggestFeed exclude={exclude} interleave={interleave} />
+      <SuggestFeed exclude={exclude} interleave={interleave} kind={kind} />
     </QueryClientProvider>,
   );
 
@@ -53,6 +60,9 @@ describe('SuggestFeed: "Gợi ý cho bạn", một lưới 2 cột cuối Trang 
     mocks.navType = 'POP';
     mocks.authStatus = 'guest';
     mocks.fetchForYou.mockResolvedValue([]);
+    mocks.fetchViewedPicks.mockResolvedValue([]);
+    mocks.personalOn = false;
+    localStorage.clear();
     mocks.fetchCatalog.mockResolvedValue(page(cards(1, 4)));
   });
   afterEach(() => {
@@ -112,7 +122,7 @@ describe('SuggestFeed: "Gợi ý cho bạn", một lưới 2 cột cuối Trang 
     render(
       <QueryClientProvider client={newClient()}>
         <div className="zaui-page" data-testid="scroller">
-          <SuggestFeed exclude={new Set()} />
+          <SuggestFeed exclude={new Set()} kind="new" />
         </div>
       </QueryClientProvider>,
     );
@@ -195,6 +205,72 @@ describe('SuggestFeed: "Gợi ý cho bạn", một lưới 2 cột cuối Trang 
     expect(mocks.fetchForYou).toHaveBeenCalledWith({ seed: '20261101' });
     const names = screen.getAllByRole('button', { name: /^Sản phẩm \d+$/ }).map((b) => b.getAttribute('aria-label') ?? b.textContent);
     expect(names[0]).toMatch(/Sản phẩm 99/);
+  });
+
+  describe('cờ home.personal_feed_enabled: gợi ý theo món vừa xem', () => {
+    const viewTwo = () => {
+      recordRecentlyViewed({ slug: 'cu', name: 'Cũ', thumbnail: null }, 1);
+      recordRecentlyViewed({ slug: 'moi', name: 'Mới', thumbnail: null }, 2);
+    };
+    const gridNames = () => screen.getAllByRole('button', { name: /^Sản phẩm \d+$/ }).map((b) => b.getAttribute('aria-label') ?? b.textContent);
+
+    it('cờ tắt: không gọi API gợi ý theo món xem, không có dải Đã xem gần đây', async () => {
+      viewTwo();
+      mount();
+      await screen.findByRole('button', { name: 'Sản phẩm 1' });
+      expect(mocks.fetchViewedPicks).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('recent-rail-stub')).toBeNull();
+    });
+
+    it('cờ bật, khách mới có lịch sử xem: hỏi API với slug mới nhất trước, món gợi ý đứng đầu lưới, dải Đã xem gần đây đứng trên lưới', async () => {
+      mocks.personalOn = true;
+      mocks.fetchViewedPicks.mockResolvedValue([card(77)]);
+      viewTwo();
+      mount();
+      await screen.findByRole('button', { name: 'Sản phẩm 77' });
+      expect(mocks.fetchViewedPicks).toHaveBeenCalledWith(['moi', 'cu']);
+      expect(gridNames()[0]).toMatch(/Sản phẩm 77/);
+      const rail = screen.getByTestId('recent-rail-stub');
+      expect(rail.compareDocumentPosition(screen.getByTestId('home-suggest')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('cờ bật, khách cũ: vẫn ưu tiên món theo lịch sử xem nhưng không vẽ dải lần hai (đã có ở khối Mua lại)', async () => {
+      mocks.personalOn = true;
+      mocks.fetchViewedPicks.mockResolvedValue([card(77)]);
+      viewTwo();
+      mount(new Set(), newClient(), undefined, 'returning');
+      await screen.findByRole('button', { name: 'Sản phẩm 77' });
+      expect(screen.queryByTestId('recent-rail-stub')).toBeNull();
+    });
+
+    // Dải thật tự ẩn khi máy chưa có món đã xem (recently-viewed-rail.spec); ở đây chỉ kiểm không có lời gọi gợi ý.
+    it('cờ bật mà máy chưa xem món nào: không gọi API gợi ý theo món xem', async () => {
+      mocks.personalOn = true;
+      mount();
+      await screen.findByRole('button', { name: 'Sản phẩm 1' });
+      expect(mocks.fetchViewedPicks).not.toHaveBeenCalled();
+    });
+
+    it('API gợi ý lỗi (API cũ 404): lưới vẫn hiện như thường', async () => {
+      mocks.personalOn = true;
+      mocks.fetchViewedPicks.mockRejectedValue(Object.assign(new Error('x'), { status: 404 }));
+      viewTwo();
+      mount();
+      expect(await screen.findByRole('button', { name: 'Sản phẩm 1' })).toBeInTheDocument();
+      expect(gridNames()[0]).toMatch(/Sản phẩm 1/);
+    });
+
+    it('khách đăng nhập: món theo lịch sử xem đứng trước món theo đơn đã mua', async () => {
+      mocks.personalOn = true;
+      mocks.authStatus = 'authenticated';
+      mocks.fetchForYou.mockResolvedValue([card(99)]);
+      mocks.fetchViewedPicks.mockResolvedValue([card(77)]);
+      viewTwo();
+      mount();
+      await screen.findByRole('button', { name: 'Sản phẩm 77' });
+      await screen.findByRole('button', { name: 'Sản phẩm 99' });
+      expect(gridNames().slice(0, 2)).toEqual([expect.stringMatching(/Sản phẩm 77/), expect.stringMatching(/Sản phẩm 99/)]);
+    });
   });
 
   it('khách vãng lai: không gọi gợi ý cá nhân', async () => {

@@ -5,9 +5,13 @@ import { useRouter } from 'next/navigation';
 import { smartPush } from '@/lib/root-link-guard';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { homeCopy } from '@tubutree/app-core/home-copy';
-import { HOME_INTERLEAVE_AFTER, mergeSuggestions, SUGGEST_PAGE_SIZE } from '@tubutree/app-core/home-layout';
+import { HOME_INTERLEAVE_AFTER, mergeSuggestions, SUGGEST_PAGE_SIZE, type HomeKindState } from '@tubutree/app-core/home-layout';
+import { personalSuggestions, recentInSuggest, viewedPickSlugs } from '@tubutree/app-core/home-personal';
 import { suggestHomeSlice, vnDateSeed } from '@tubutree/app-core/home-suggest';
-import { fetchCatalog, fetchForYou, type PageResponse, type ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
+import { fetchCatalog, fetchForYou, fetchViewedPicks, type PageResponse, type ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
+import { RecentlyViewedRail } from '@/components/catalog/recently-viewed-rail';
+import { usePublicConfig } from '@/lib/use-public-config';
+import { useRecentlyViewed } from '@/lib/use-recently-viewed';
 import { serverNow } from '@tubutree/app-core/server-clock';
 import { useAuthPhase } from '@/lib/auth-phase';
 import { coreHttp } from '@/lib/core-http';
@@ -25,6 +29,8 @@ export interface SuggestFeedProps {
   exclude: ReadonlySet<string>;
   /** Thẻ chen (dải "Khách hàng sống xanh", không đủ thì thẻ của ngày) trải hết bề ngang lưới, đứng sau `HOME_INTERLEAVE_AFTER` thẻ đầu. Lưới ít thẻ hơn thì không chen. */
   interleave?: ReactNode;
+  /** Loại khách của bố cục đang vẽ: khách cũ đã có dải Đã xem gần đây ở khối Mua lại (`recentInSuggest`). */
+  kind: HomeKindState;
 }
 
 /**
@@ -57,12 +63,20 @@ function SuggestGrid({ items, interleave }: { items: readonly ProductCardData[];
  * cuối lưới nút "Khám phá tất cả (N sản phẩm)" vào trang sản phẩm, N là tổng thật API trả. Thứ tự xoay theo ngày Việt Nam (`seed`): quay lại, mở lại trong ngày
  * không xáo lưới. Khách đã đăng nhập thấy gợi ý cá nhân lên đầu.
  */
-export function SuggestFeed({ initial, seed: serverSeed, exclude, interleave }: SuggestFeedProps) {
+export function SuggestFeed({ initial, seed: serverSeed, exclude, interleave, kind }: SuggestFeedProps) {
   const router = useRouter();
   const authed = useAuthPhase() === 'authenticated';
   // Chốt một lần mỗi lần mở: qua nửa đêm giữa chừng không đổi thứ tự dưới chân khách.
   const [seed] = useState(() => serverSeed ?? vnDateSeed(serverNow()));
   const forYou = useQuery({ queryKey: ['for-you', seed], queryFn: () => fetchForYou(coreHttp, { seed }), enabled: authed });
+  // Cờ `home.personal_feed_enabled`: món cùng loại với món vừa xem lên đầu lưới (lịch sử xem chỉ nằm trên máy, API không nhận mã khách). Lỗi hay API cũ: bỏ qua.
+  const personalOn = usePublicConfig().homePersonalFeedEnabled === true;
+  const viewed = useRecentlyViewed();
+  const pickSlugs = personalOn ? viewedPickSlugs(viewed) : [];
+  const wantPicks = pickSlugs.length > 0;
+  const picks = useQuery({ queryKey: ['viewed-picks', pickSlugs.join(',')], queryFn: () => fetchViewedPicks(coreHttp, pickSlugs), enabled: wantPicks, staleTime: 30_000, retry: false });
+  // Khách cũ đã có dải này ở khối Mua lại; khối Gợi ý chỉ dựng khi đã gần màn (`DeferUntilNear`) nên dải không bắn request lúc mở Trang chủ.
+  const recent = recentInSuggest(kind, personalOn) ? <RecentlyViewedRail /> : null;
   const pages = useInfiniteQuery({
     queryKey: ['products', 'home-suggest', seed, 'all'],
     queryFn: ({ pageParam }) => fetchCatalog(coreHttp, { page: pageParam, limit: SUGGEST_PAGE_SIZE, seed }),
@@ -71,12 +85,12 @@ export function SuggestFeed({ initial, seed: serverSeed, exclude, interleave }: 
     ...(initial && serverSeed ? { initialData: { pages: [{ ...initial, filtersIgnored: false }], pageParams: [1] }, staleTime: 60_000 } : {}),
     getNextPageParam: (last) => (last.meta.page * last.meta.limit < last.meta.total ? last.meta.page + 1 : undefined),
   });
-  const personal = authed ? (forYou.data ?? []) : [];
+  const personal = personalSuggestions(wantPicks ? picks.data : undefined, authed ? forYou.data : undefined);
   const fresh = mergeSuggestions(personal, (pages.data?.pages ?? []).map((p) => p.data)).filter((p) => !exclude.has(p.slug));
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = pages;
   // Món của kệ trên có thể chiếm gần hết trang đầu: thiếu trần mà còn trang sau thì tải tiếp ngầm, đủ trần thì thôi.
   const { items, fill } = suggestHomeSlice(fresh, !!hasNextPage && !pages.isError);
-  const loadingFirst = pages.isLoading || (authed && forYou.isPending && !pages.data);
+  const loadingFirst = pages.isLoading || (authed && forYou.isPending && !pages.data) || (wantPicks && picks.isPending && !pages.data);
   useEffect(() => {
     if (fill && !isFetchingNextPage) void fetchNextPage();
   }, [fill, isFetchingNextPage, fetchNextPage]);
@@ -84,14 +98,21 @@ export function SuggestFeed({ initial, seed: serverSeed, exclude, interleave }: 
   const total = pages.data?.pages[0]?.meta.total;
 
   // Tải xong mà rỗng (không lỗi, hết trang): không để lại tiêu đề trên khoảng trống.
-  if (!loadingFirst && !draining && !pages.isError && items.length === 0) return null;
+  if (!loadingFirst && !draining && !pages.isError && items.length === 0) return recent;
 
   const toBrowse = () => smartPush(router, browseHref(EMPTY_SEARCH_STATE));
   // HomeBlockError tự có <section aria-label> + <h2> cùng tiêu đề: bọc thêm khối này thì hai vùng trùng nhãn (axe landmark-unique) và hai tiêu đề trùng.
   if (!loadingFirst && !draining && items.length === 0) {
-    return <HomeBlockError title={homeCopy.suggest.title} error={pages.error} onRetry={pages.refetch} retrying={pages.isFetching} />;
+    return (
+      <>
+        {recent}
+        <HomeBlockError title={homeCopy.suggest.title} error={pages.error} onRetry={pages.refetch} retrying={pages.isFetching} />
+      </>
+    );
   }
   return (
+    <>
+    {recent}
     <section aria-label={homeCopy.suggest.title} data-testid="home-suggest">
       <SectionHeader title={homeCopy.suggest.title} />
       {loadingFirst || draining ? (
@@ -108,5 +129,6 @@ export function SuggestFeed({ initial, seed: serverSeed, exclude, interleave }: 
         </>
       )}
     </section>
+    </>
   );
 }

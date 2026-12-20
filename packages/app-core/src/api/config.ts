@@ -159,6 +159,8 @@ export interface PublicConfig {
   phoneLoginConfigured?: boolean;
   /** Cờ `auth.phone_link_enabled` VÀ kênh gửi mã SĐT dùng được: ô "Gắn số điện thoại" ở Hồ sơ và Kho quà trên web. API cũ chưa trả → ẩn. */
   phoneLinkEnabled?: boolean;
+  /** Cờ `home.personal_feed_enabled`: Trang chủ có dải Đã xem gần đây cho cả khách chưa mua và lưới Gợi ý ưu tiên món theo lịch sử xem. Chỉ có khoá khi bật. */
+  homePersonalFeedEnabled?: true;
   /** Khoá công khai Cloudflare Turnstile: web hiện ô kiểm tra chống spam trước khi gửi mã email. null/thiếu (API cũ) → không kiểm tra. */
   turnstileSiteKey?: string | null;
   /**
