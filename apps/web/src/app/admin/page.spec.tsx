@@ -5040,19 +5040,20 @@ describe('admin/page: Hôm nay, đơn chuyển khoản, người dùng thật (R
     expect(container.querySelector('nav[aria-label="Mục quản trị"]')!.textContent).not.toContain('Bổ sung ảnh hàng loạt');
   });
 
-  it('quản trị viên có lối vào năm trang riêng "Sự thật xanh", "Từ khoá tìm kiếm", "Cẩm nang", "Sự kiện quay quà" và "Link rút gọn" cuối nhóm Nội dung: liên kết đúng trang, đủ 44px, bấm không đổi tab', async () => {
+  it('quản trị viên có lối vào sáu trang riêng "Sự thật xanh", "Từ khoá tìm kiếm", "Cẩm nang", "Sự kiện quay quà", "Hiệu quả khuyến mãi" và "Link rút gọn" cuối nhóm Nội dung: liên kết đúng trang, đủ 44px, bấm không đổi tab', async () => {
     window.history.replaceState(null, '', '/admin?tab=orders');
     const api = mockFetch({});
     vi.stubGlobal('fetch', vi.fn(api.fn));
     const { container } = await mount();
     const group = container.querySelector('nav[aria-label="Mục quản trị"] [role="group"][aria-label="Nội dung"]')!;
     const rows = [...group.querySelectorAll('li')].map((li) => navLabel(li));
-    expect(rows.slice(-5)).toEqual(['Sự thật xanh', 'Từ khoá tìm kiếm', 'Cẩm nang', 'Sự kiện quay quà', 'Link rút gọn']);
+    expect(rows.slice(-6)).toEqual(['Sự thật xanh', 'Từ khoá tìm kiếm', 'Cẩm nang', 'Sự kiện quay quà', 'Hiệu quả khuyến mãi', 'Link rút gọn']);
     for (const [key, href] of [
       ['ecoFacts', '/admin/su-that-xanh'],
       ['searchTerms', '/admin/tu-khoa-tim'],
       ['guide', '/admin/cam-nang'],
       ['eventWheel', '/admin/su-kien-quay-qua'],
+      ['promoRoi', '/admin/hieu-qua-khuyen-mai'],
       ['shortLinks', '/admin/link-ngan'],
     ] as const) {
       const a = group.querySelector<HTMLAnchorElement>(`a[data-nav-item="${key}"]`)!;

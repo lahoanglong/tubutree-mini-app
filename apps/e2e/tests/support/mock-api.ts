@@ -535,6 +535,15 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/admin/analytics/coupon-abuse', { days: 14, total: 0, truncated: false, blocked: 0, accounts: 0, byCoupon: [], byMatch: { phone: 0, address: 0, both: 0 }, recent: [] });
       api.fallback('GET', '/admin/pancake-reconcile/catalog-diff', { generatedAt: '2026-12-04T00:00:00.000Z', minDrift: 2, pancakeVariations: 0, webLinked: 0, counts: { withIssues: 0, REMOVED_ON_PANCAKE: 0, MISSING_ON_PANCAKE: 0, PRICE_DIFF: 0, OFF_ON_WEB: 0, MISSING_ON_WEB: 0, STOCK_DIFF: 0, HIDDEN_ON_PANCAKE: 0 }, rows: [], truncated: false });
       api.fallback('GET', '/admin/analytics/funnel-daily', []);
+      // Trang Hiệu quả khuyến mãi (admin): mặc định chưa có sự kiện quay quà nào.
+      api.fallback('GET', '/admin/analytics/promo-roi', {
+        generatedAt: '2026-10-28T03:00:00.000Z',
+        events: [],
+        window: null,
+        assumptions: { shipFeeVnd: 19000, vndPerPoint: 1, marginPct: null },
+        wheel: null,
+        shop: null,
+      });
       // Tab Noel (admin) chỉ mở khi `theme.seasonal` = christmas; mặc định mùa tắt nên số liệu rỗng, đủ khối để vẽ không lỗi.
       api.fallback('GET', '/admin/analytics/noel', {
         generatedAt: '2026-10-28T03:00:00.000Z',
