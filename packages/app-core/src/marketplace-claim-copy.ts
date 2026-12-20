@@ -69,20 +69,15 @@ export const MARKETPLACE_CLAIM_COPY = {
 } as const;
 
 /**
- * Màn "Xác nhận SĐT nhận hàng" (W46, PO A1 27/11): SĐT tài khoản khác SĐT trên đơn sàn thì khách nhập 4 số cuối SĐT người nhận. Mini `/points/scan`
- * và web `/quet-ma` cùng đọc ở đây. Tên sàn theo `channel` của API (`marketplaceChannelName`).
+ * Màn "Xác nhận SĐT nhận hàng" (W46, PO A1 27/11): SĐT tài khoản khác SĐT trên đơn sàn thì khách nhập SĐT người nhận. Mini `/points/scan`
+ * và web `/quet-ma` cùng đọc ở đây. Tên sàn theo `channel` của API (`marketplaceChannelName`). Từ R52 (web) và C7 (Mini) hai bên đều nhập đủ 10 số:
+ * nhãn, ô nhập và câu sai nằm ở `PHONE_FULL_COPY` (marketplace-photo-claim-copy). Bảng này nằm trong gói Mini nên không giữ chữ "4 số cuối" đã chết.
  */
 export const PHONE_CONFIRM_COPY = {
   title: 'Xác nhận SĐT nhận hàng',
-  label: (channelName: string) => `Nhập 4 số cuối SĐT nhận hàng trên đơn ${channelName}`,
   note: (channelName: string) => `Đây là số người nhận ghi trên đơn ${channelName}, có thể khác số tài khoản của bạn.`,
-  placeholder: '4 số cuối',
   submit: 'Xác nhận & Tích điểm',
   other: 'Quét đơn khác',
-  empty: 'Bạn nhập đủ 4 chữ số nhé.',
-  // W59: lời PO 28/11. Sai 4 số không tạo claim nào, mã vẫn chờ khách nhập đúng.
-  wrong: (remaining: number) => `Số điện thoại nhận hàng chưa khớp — kiểm tra lại 4 số cuối trên phiếu giao hàng rồi thử lại (còn ${remaining} lượt).`,
-  wrongNoCount: 'Số điện thoại nhận hàng chưa khớp — kiểm tra lại 4 số cuối trên phiếu giao hàng rồi thử lại.',
   locked: 'Bạn đã nhập sai 3 lần. Thử lại đơn này sau 24 giờ hoặc nhắn Tubu Tree.',
   support: 'Nhắn Tubu Tree',
   /** W59: khách đóng hộp mà chưa xác nhận: mã chưa tích, nằm ở lịch sử chờ nhập lại. */
@@ -97,13 +92,6 @@ const CHANNEL_NAMES: Record<string, string> = { shopee: 'Shopee', tiktok: 'TikTo
 /** Tên sàn khách đọc được từ `channel` của API (`shopee`, `tiktok`, `lazada`); sàn khác hay không rõ thì "sàn TMĐT". */
 export function marketplaceChannelName(channel: string | null | undefined): string {
   return (channel && CHANNEL_NAMES[channel]) || 'sàn thương mại điện tử';
-}
-
-/** Câu báo lỗi trong màn xác nhận theo mã API; null khi không có lỗi để báo (lần hỏi đầu). */
-export function phoneConfirmErrorText(code: 'PHONE_CONFIRM_REQUIRED' | 'PHONE_CONFIRM_WRONG' | 'PHONE_CONFIRM_LOCKED', remaining: number | null): string | null {
-  if (code === 'PHONE_CONFIRM_LOCKED') return PHONE_CONFIRM_COPY.locked;
-  if (code === 'PHONE_CONFIRM_WRONG') return remaining != null && remaining > 0 ? PHONE_CONFIRM_COPY.wrong(remaining) : PHONE_CONFIRM_COPY.wrongNoCount;
-  return null;
 }
 
 /**

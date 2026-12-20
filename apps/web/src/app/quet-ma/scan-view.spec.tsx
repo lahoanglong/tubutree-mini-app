@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MARKETPLACE_CLAIM_COPY as COPY, MARKETPLACE_CLAIM_WEB_COPY as WEB, PHONE_CONFIRM_COPY } from '@tubutree/app-core/marketplace-claim-copy';
-import { PHONE_FULL_COPY, PHOTO_CLAIM_COPY } from '@tubutree/app-core/marketplace-photo-claim-copy';
+import { PHONE_FULL_COPY, PHONE_FULL_GUEST_WRONG, PHOTO_CLAIM_COPY } from '@tubutree/app-core/marketplace-photo-claim-copy';
 import { MARKETPLACE_SCAN_COPY } from '@tubutree/app-core/marketplace-scan-guide';
 import { ApiError } from '@/lib/client-api';
 import { click, flush, render, typeInto, type Rendered } from '@/test-utils/dom';
@@ -237,7 +237,7 @@ describe('/quet-ma — khách chưa đăng nhập (W44 U5)', () => {
     act(() => void buttonByText(sheet()!, PHONE_CONFIRM_COPY.submit)!.click());
     await flush(6);
     const text = sheet()!.querySelector('[role="alert"]')?.textContent;
-    expect(text).toBe(PHONE_FULL_COPY.guestWrong);
+    expect(text).toBe(PHONE_FULL_GUEST_WRONG);
     expect(text).not.toMatch(/chưa khớp|4 số cuối/);
   });
 

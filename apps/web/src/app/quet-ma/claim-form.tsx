@@ -16,7 +16,6 @@ import {
   PHONE_CONFIRM_COPY,
   claimResultDetail,
   isPastMilestone,
-  phoneConfirmErrorText,
 } from '@tubutree/app-core/marketplace-claim-copy';
 import { MARKETPLACE_SCAN_COPY, scanSuccessCtaLabel } from '@tubutree/app-core/marketplace-scan-guide';
 import { formatVnNumber } from '@tubutree/app-core/number-format';
@@ -29,7 +28,7 @@ import { Icon } from '@/components/mini/icon';
 import { Text } from '@/components/mini/text';
 import { ClaimScanner } from '@/components/points/claim-scan-button';
 import { PhoneConfirmSheet } from '@/components/points/phone-confirm-sheet';
-import { PHOTO_CLAIM_COPY, phoneFullErrorText } from '@tubutree/app-core/marketplace-photo-claim-copy';
+import { PHOTO_CLAIM_COPY, phoneFullErrorText, phoneFullGuestErrorText } from '@tubutree/app-core/marketplace-photo-claim-copy';
 import { PostScanOffer } from '@/components/points/post-scan-offer-lazy';
 import { Field } from '@/components/ui/field';
 import { coreHttp } from '@/lib/core-http';
@@ -254,7 +253,7 @@ export function ClaimForm({
           code: v.code,
           via: v.via,
           channel: prompt.channel ?? c?.channel ?? null,
-          error: phoneFullErrorText(prompt.code, prompt.remainingAttempts, PHONE_CONFIRM_COPY.locked, !!guest) ?? phoneConfirmErrorText(prompt.code, prompt.remainingAttempts),
+          error: (guest ? phoneFullGuestErrorText : phoneFullErrorText)(prompt.code, prompt.remainingAttempts, PHONE_CONFIRM_COPY.locked),
           locked: prompt.code === 'PHONE_CONFIRM_LOCKED',
           attempt: (c?.attempt ?? 0) + 1,
           hint: prompt.phoneHint ?? c?.hint ?? null,

@@ -92,6 +92,16 @@ export const WEB_ONLY_COPY: Record<string, string> = {
   'concierge.mealAdded': 'Đã thêm vào giỏ.',
   'concierge.mealAddFail': 'Có món vừa hết hàng, giỏ chưa đổi. Bạn bấm gợi ý lại nhé.',
   'concierge.mealTotal': 'Tổng {total}',
+  // Thực đơn bữa cơm 1 chạm ở khu Thực phẩm (`GET /meal-kits`, cờ commerce.meal_kit_enabled). Câu lỗi `mealKit.error` ở SHOP_COPY.
+  'mealKit.title': 'Thực đơn bữa cơm 1 chạm',
+  'mealKit.sub': 'Chọn số người, thêm đủ nguyên liệu tươi vào giỏ',
+  'mealKit.peopleLabel': 'Số người ăn',
+  'mealKit.people': '{n} người',
+  'mealKit.add': 'Thêm cả thực đơn',
+  'mealKit.addSpoken': 'Thêm cả thực đơn {title} vào giỏ',
+  'mealKit.added': 'Đã thêm {n} món vào giỏ',
+  'mealKit.freeship': 'Đủ Miễn phí giao hàng',
+  'mealKit.gap': 'Thêm {amount} để Miễn phí giao hàng',
 };
 
 export function fillWebCopy(key: string, vars: Record<string, string | number> = {}): string {
@@ -188,4 +198,13 @@ export const WEB_ONLY_COPY_MAX: Record<string, number | null> = {
   'concierge.mealAdded': null,
   'concierge.mealAddFail': null,
   'concierge.mealTotal': null,
+  'mealKit.title': 28,
+  'mealKit.sub': 55,
+  'mealKit.peopleLabel': 16,
+  'mealKit.people': 10,
+  'mealKit.add': 20,
+  'mealKit.addSpoken': 70,
+  'mealKit.added': 30,
+  'mealKit.freeship': 24,
+  'mealKit.gap': 45,
 };

@@ -8,9 +8,9 @@ import {
   claimStateView,
   isPastMilestone,
   marketplaceChannelName,
-  phoneConfirmErrorText,
   retryDoneView,
 } from './marketplace-claim-copy';
+import { PHONE_FULL_COPY, PHONE_FULL_GUEST_WRONG, phoneFullErrorText, phoneFullGuestErrorText } from './marketplace-photo-claim-copy';
 import { EXTERNAL_CLAIM_REJECT_CODES } from './api/external-points';
 
 describe('MARKETPLACE_CLAIM_COPY', () => {
@@ -52,13 +52,13 @@ describe('MARKETPLACE_CLAIM_WEB_COPY', () => {
   });
 });
 
-describe('PHONE_CONFIRM_COPY (W46): xác nhận 4 số cuối SĐT người nhận', () => {
+describe('PHONE_CONFIRM_COPY (W46): xác nhận SĐT người nhận', () => {
   it('chữ đúng đề bài, tên sàn theo channel', () => {
     expect(PHONE_CONFIRM_COPY.title).toBe('Xác nhận SĐT nhận hàng');
-    expect(PHONE_CONFIRM_COPY.label(marketplaceChannelName('shopee'))).toBe('Nhập 4 số cuối SĐT nhận hàng trên đơn Shopee');
-    expect(PHONE_CONFIRM_COPY.label(marketplaceChannelName('tiktok'))).toBe('Nhập 4 số cuối SĐT nhận hàng trên đơn TikTok Shop');
-    expect(PHONE_CONFIRM_COPY.label(marketplaceChannelName('lazada'))).toBe('Nhập 4 số cuối SĐT nhận hàng trên đơn Lazada');
-    expect(PHONE_CONFIRM_COPY.label(marketplaceChannelName(null))).toBe('Nhập 4 số cuối SĐT nhận hàng trên đơn sàn thương mại điện tử');
+    expect(PHONE_FULL_COPY.label(marketplaceChannelName('shopee'))).toBe('Nhập số điện thoại người nhận trên đơn Shopee (đủ 10 số)');
+    expect(PHONE_FULL_COPY.label(marketplaceChannelName(null))).toBe('Nhập số điện thoại người nhận trên đơn sàn thương mại điện tử (đủ 10 số)');
+    // R52 web + C7 Mini đều nhập đủ 10 số: bảng dùng chung (nằm trong gói Mini) không còn chữ "4 số cuối".
+    expect(JSON.stringify(PHONE_CONFIRM_COPY)).not.toContain('4 số');
     expect(PHONE_CONFIRM_COPY.note('Shopee')).toBe(
       'Đây là số người nhận ghi trên đơn Shopee, có thể khác số tài khoản của bạn.',
     );
@@ -72,14 +72,19 @@ describe('PHONE_CONFIRM_COPY (W46): xác nhận 4 số cuối SĐT người nh�
   });
 
   it('câu lỗi theo mã: sai kèm lượt còn lại, khoá, lần hỏi đầu không báo lỗi', () => {
-    expect(phoneConfirmErrorText('PHONE_CONFIRM_REQUIRED', null)).toBeNull();
-    // W59: đúng lời PO 28/11, kèm lượt còn lại khi máy chủ gửi.
-    expect(phoneConfirmErrorText('PHONE_CONFIRM_WRONG', 2)).toBe(
-      'Số điện thoại nhận hàng chưa khớp — kiểm tra lại 4 số cuối trên phiếu giao hàng rồi thử lại (còn 2 lượt).',
-    );
-    expect(phoneConfirmErrorText('PHONE_CONFIRM_WRONG', null)).toBe('Số điện thoại nhận hàng chưa khớp — kiểm tra lại 4 số cuối trên phiếu giao hàng rồi thử lại.');
-    expect(phoneConfirmErrorText('PHONE_CONFIRM_WRONG', 0)).toBe(PHONE_CONFIRM_COPY.wrongNoCount);
-    expect(phoneConfirmErrorText('PHONE_CONFIRM_LOCKED', 0)).toBe(PHONE_CONFIRM_COPY.locked);
+    const locked = PHONE_CONFIRM_COPY.locked;
+    expect(phoneFullErrorText('PHONE_CONFIRM_REQUIRED', null, locked)).toBeNull();
+    expect(phoneFullErrorText('PHONE_CONFIRM_WRONG', 2, locked)).toBe('Số điện thoại chưa khớp đơn. Bạn xem lại số người nhận trên phiếu giao hàng (còn 2 lượt).');
+    expect(phoneFullErrorText('PHONE_CONFIRM_WRONG', null, locked)).toBe(PHONE_FULL_COPY.wrongNoCount);
+    expect(phoneFullErrorText('PHONE_CONFIRM_WRONG', 0, locked)).toBe(PHONE_FULL_COPY.wrongNoCount);
+    expect(phoneFullErrorText('PHONE_CONFIRM_LOCKED', 0, locked)).toBe(locked);
+  });
+
+  it('khách web chưa đăng nhập: sai SĐT báo câu không lộ mã có thật hay không; khoá và lần hỏi đầu như khách đã đăng nhập', () => {
+    const locked = PHONE_CONFIRM_COPY.locked;
+    expect(phoneFullGuestErrorText('PHONE_CONFIRM_WRONG', 2, locked)).toBe(PHONE_FULL_GUEST_WRONG);
+    expect(phoneFullGuestErrorText('PHONE_CONFIRM_LOCKED', 0, locked)).toBe(locked);
+    expect(phoneFullGuestErrorText('PHONE_CONFIRM_REQUIRED', null, locked)).toBeNull();
   });
 });
 

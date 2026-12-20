@@ -14,7 +14,6 @@ import {
   claimDetail,
   claimStateView,
   marketplaceChannelName,
-  phoneConfirmErrorText,
   retryDoneView,
 } from '@tubutree/app-core/marketplace-claim-copy';
 import { formatVnNumber } from '@tubutree/app-core/number-format';
@@ -87,7 +86,7 @@ export function ClaimHistory() {
             ? {
                 ...c,
                 channel: prompt.channel ?? c.channel,
-                error: phoneFullErrorText(prompt.code, prompt.remainingAttempts, PHONE_CONFIRM_COPY.locked) ?? phoneConfirmErrorText(prompt.code, prompt.remainingAttempts),
+                error: phoneFullErrorText(prompt.code, prompt.remainingAttempts, PHONE_CONFIRM_COPY.locked),
                 locked: prompt.code === 'PHONE_CONFIRM_LOCKED',
                 attempt: c.attempt + 1,
                 hint: prompt.phoneHint ?? c.hint,
