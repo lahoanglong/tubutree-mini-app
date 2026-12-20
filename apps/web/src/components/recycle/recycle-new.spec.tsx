@@ -521,7 +521,7 @@ describe('bước 2: chọn cách giao (§4.3)', () => {
     await flush(4);
     const select = c.querySelector<HTMLSelectElement>('select[aria-label="Chọn tỉnh để ước tính phí ship"]')!;
     expect(select).not.toBeNull();
-    selectValue(select, '01');
+    selectValue(select, '01|Hà Nội');
     await flush(10);
     expect(previewCalls()).toContainEqual(expect.objectContaining({ method: 'MAIL_IN', provinceCode: '01' }));
     expect(loadDraft()?.provinceCode).toBe('01');
@@ -540,11 +540,47 @@ describe('bước 2: chọn cách giao (§4.3)', () => {
     expect(methods(c)).toEqual(['PICKUP', 'MAIL_IN', 'DROP_OFF', 'HOME_PICKUP']);
     click(method(c, 'MAIL_IN'));
     await flush(4);
-    selectValue(c.querySelector<HTMLSelectElement>('select[aria-label="Chọn tỉnh để ước tính phí ship"]')!, '01');
+    selectValue(c.querySelector<HTMLSelectElement>('select[aria-label="Chọn tỉnh để ước tính phí ship"]')!, '01|Hà Nội');
     await flush(10);
     expect(previewCalls()).toContainEqual(expect.objectContaining({ method: 'MAIL_IN', provinceCode: '01' }));
     expect(methods(c)).toEqual(['PICKUP', 'MAIL_IN', 'DROP_OFF', 'HOME_PICKUP']);
   });
+  describe('tỉnh cũ chung mã sau sáp nhập (dữ liệu Pancake thật)', () => {
+    const MERGED = [
+      { code: '84_VN129', name: 'Bà Rịa-Vũng Tàu' },
+      { code: '84_VN129', name: 'Bình Dương' },
+      { code: '84_VN129', name: 'Hồ Chí Minh' },
+    ];
+    it('chọn Hồ Chí Minh: ô chọn giữ Hồ Chí Minh, dòng phí ghi "từ Hồ Chí Minh" dù máy chủ trả tên khác cùng mã, nháp lưu cả tên', async () => {
+      state.provinces = MERGED;
+      state.preview = (b) => {
+        const req = b as WastePreviewRequest;
+        if (req.method !== 'MAIL_IN') return preview();
+        return preview(req.provinceCode ? { feeEstimate: { ...FEE, provinceCode: '84_VN129', provinceName: 'Bà Rịa-Vũng Tàu' } } : { blocks: [{ code: 'NEED_PROVINCE' }] });
+      };
+      atStep2();
+      const c = await mount();
+      click(method(c, 'MAIL_IN'));
+      await flush(4);
+      const select = c.querySelector<HTMLSelectElement>('select[aria-label="Chọn tỉnh để ước tính phí ship"]')!;
+      expect(new Set(Array.from(select.options).map((o) => o.value)).size).toBe(select.options.length);
+      selectValue(select, '84_VN129|Hồ Chí Minh');
+      await flush(10);
+      expect(previewCalls()).toContainEqual(expect.objectContaining({ method: 'MAIL_IN', provinceCode: '84_VN129' }));
+      expect(c.querySelector<HTMLSelectElement>('select[aria-label="Chọn tỉnh để ước tính phí ship"]')!.selectedOptions[0]!.textContent).toBe('Hồ Chí Minh');
+      expect(method(c, 'MAIL_IN').textContent).toContain('Phí ship ước tính từ Hồ Chí Minh:');
+      expect(loadDraft()).toMatchObject({ provinceCode: '84_VN129', provinceName: 'Hồ Chí Minh' });
+    });
+    it('chưa chọn tỉnh, máy chủ lấy tỉnh từ địa chỉ mặc định Hồ Chí Minh: dòng phí ghi "từ Hồ Chí Minh", không phải dòng đầu cùng mã', async () => {
+      state.provinces = MERGED;
+      state.preview = (b) => preview((b as WastePreviewRequest).method === 'MAIL_IN' ? { feeEstimate: { ...FEE, provinceCode: '84_VN129', provinceName: 'Hồ Chí Minh' } } : {});
+      atStep2();
+      const c = await mount();
+      expect(method(c, 'MAIL_IN').textContent).toContain('Phí ship ước tính từ Hồ Chí Minh:');
+      expect(method(c, 'MAIL_IN').textContent).not.toContain('Bà Rịa-Vũng Tàu');
+    });
+  });
+
   it('phí ship ước tính ghi tên tỉnh từ danh sách, không ghi mã tỉnh', async () => {
     state.provinces = [{ code: '48', name: 'Đà Nẵng' }];
     state.preview = (b) => preview((b as WastePreviewRequest).method === 'MAIL_IN' ? { feeEstimate: { ...FEE, provinceCode: '48', provinceName: '48' } } : {});

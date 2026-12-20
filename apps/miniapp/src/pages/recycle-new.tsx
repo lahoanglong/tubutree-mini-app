@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { dropOffDayLimitText, itemQtyMax } from '@tubutree/app-core/waste-copy';
 import { consentStillValid, WASTE_RULES_UPDATED_NOTE } from '@tubutree/app-core/waste-consent';
 import { sameProvince } from '@tubutree/app-core/waste-province';
+import { findGeoOption, geoOptionKey } from '@tubutree/app-core/geo-option';
 import { packagingWizardLines, preferredWasteMethodFromSearch, returnPackagingOrderFromSearch } from '@tubutree/app-core/second-order-invite';
 import { isMethodLocked, orderWasteMethods, WASTE_METHODS_BASE } from '@tubutree/app-core/waste-method-order';
 import {
@@ -109,6 +110,8 @@ export type WasteWizardDraft = {
   pointId: string | null;
   pickedPoint: WastePointDTO | null;
   provinceCode: string | null;
+  /** Tên tỉnh khách chọn ở ô ước tính phí: nhiều tỉnh cũ chung một mã nên mã thôi không biết khách chọn tỉnh nào. */
+  provinceName?: string | null;
   nearby: WastePointDTO[] | null;
   sid?: string;
   /** Lựa chọn ở khối "Shipper lấy tận nhà" (giữ khi khách mở Thể lệ rồi quay lại). */
@@ -722,7 +725,11 @@ export default function RecycleNewPage() {
     const checked = selected === m;
     const fee = m === 'MAIL_IN' ? pv?.feeEstimate : null;
     // Tỉnh chưa có điểm nhận thì API trả chính mã tỉnh làm tên; khi danh sách tỉnh chưa về thì bỏ cụm tên tỉnh, không in mã số.
-    const feeProvince = fee ? (provincesQ.data?.find((pr) => pr.code === fee.provinceCode)?.name ?? (fee.provinceName === fee.provinceCode ? null : fee.provinceName)) : null;
+    // Nhiều tỉnh cũ chung một mã: lấy tên khách chọn (hoặc tên máy chủ trả) khớp trong danh sách, không lấy dòng đầu cùng mã.
+    const feeName = fee && draft.provinceCode === fee.provinceCode && draft.provinceName ? draft.provinceName : fee?.provinceName;
+    const feeProvince = fee
+      ? (findGeoOption(provincesQ.data ?? [], fee.provinceCode, feeName ?? undefined)?.name ?? (feeName === fee.provinceCode ? null : feeName ?? null))
+      : null;
     const showProvince = m === 'MAIL_IN' && checked && provincesQ.data && (draft.provinceCode !== null || pv?.blocks.some((b) => b.code === 'NEED_PROVINCE'));
     return (
       <Card
@@ -796,16 +803,19 @@ export default function RecycleNewPage() {
           {showProvince && (
             <select
               aria-label="Chọn tỉnh để ước tính phí ship"
-              value={draft.provinceCode ?? ''}
+              value={(() => {
+                const o = draft.provinceCode ? findGeoOption(provincesQ.data ?? [], draft.provinceCode, draft.provinceName ?? undefined) : undefined;
+                return o ? geoOptionKey(o) : '';
+              })()}
               onChange={(e) => {
-                const code = e.target.value || null;
-                setDraft((d) => ({ ...d, provinceCode: code }));
+                const picked = provincesQ.data?.find((pr) => geoOptionKey(pr) === e.target.value);
+                setDraft((d) => ({ ...d, provinceCode: picked?.code ?? null, provinceName: picked?.name ?? null }));
               }}
               style={SELECT_STYLE}
             >
               <option value="">Chọn tỉnh</option>
               {provincesQ.data?.map((pr) => (
-                <option key={pr.code} value={pr.code}>
+                <option key={geoOptionKey(pr)} value={geoOptionKey(pr)}>
                   {pr.name}
                 </option>
               ))}

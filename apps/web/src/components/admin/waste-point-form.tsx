@@ -12,6 +12,7 @@ import type {
   WasteWeekday,
 } from '@tubutree/shared-types';
 import { createWastePoint, updateWastePoint } from '@/lib/admin-client';
+import { findGeoOption, geoOptionKey } from '@tubutree/app-core/geo-option';
 import { EMPTY_GEO, type GeoValue } from '@/components/geo-picker';
 import { getCommunes, getProvinces } from '@/lib/geo-client';
 import { WASTE_ITEM_STATUS_LABELS, WASTE_POINT_KIND_LABELS, WASTE_POINT_STATUS_LABELS } from '@/lib/waste-labels';
@@ -143,7 +144,9 @@ function GeoFields({ value, onChange }: { value: GeoValue; onChange: (v: GeoValu
   });
   const provinces = provincesQ.data ?? [];
   const communes = communesQ.data ?? [];
-  const savedProvince = value.provinceCode && !provinces.some((p) => p.code === value.provinceCode);
+  // Nhiều tỉnh cũ chung một mã (xem geo-option.ts): giá trị của ô chọn là cặp mã + tên, tên đã lưu không khớp dòng nào thì giữ một dòng riêng.
+  const provinceOpt = findGeoOption(provinces, value.provinceCode, value.province);
+  const savedProvince = value.provinceCode && !provinceOpt ? { code: value.provinceCode, name: value.province } : null;
   const savedWard = value.wardCode && !communes.some((c) => c.code === value.wardCode);
   return (
     <>
@@ -151,15 +154,16 @@ function GeoFields({ value, onChange }: { value: GeoValue; onChange: (v: GeoValu
         <select
           aria-label="Tỉnh/thành"
           className={INPUT_CLASS}
-          value={value.provinceCode}
+          value={provinceOpt ? geoOptionKey(provinceOpt) : savedProvince ? geoOptionKey(savedProvince) : ''}
           onChange={(e) => {
-            const code = e.target.value;
-            onChange({ province: provinces.find((p) => p.code === code)?.name ?? '', provinceCode: code, ward: '', wardCode: '' });
+            const picked = provinces.find((p) => geoOptionKey(p) === e.target.value);
+            if (picked && picked.code === value.provinceCode && picked.name === value.province) return;
+            onChange({ province: picked?.name ?? '', provinceCode: picked?.code ?? '', ward: '', wardCode: '' });
           }}
         >
           <option value="">{provincesQ.isLoading ? 'Đang tải…' : 'Chọn tỉnh/thành'}</option>
-          {savedProvince && <option value={value.provinceCode}>{value.province}</option>}
-          {provinces.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
+          {savedProvince && <option value={geoOptionKey(savedProvince)}>{savedProvince.name}</option>}
+          {provinces.map((p) => <option key={geoOptionKey(p)} value={geoOptionKey(p)}>{p.name}</option>)}
         </select>
         {provincesQ.isError && <GeoLoadFailed what="tỉnh/thành" onRetry={() => void provincesQ.refetch()} />}
       </Field>

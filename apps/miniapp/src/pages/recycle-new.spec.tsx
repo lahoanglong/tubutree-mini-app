@@ -407,6 +407,39 @@ describe('bước 2: chọn cách giao (§4.3)', () => {
     expect(within(mail).getByText('Tháng này bạn không còn đủ trần cho một gói gửi kho')).toBeInTheDocument();
     expect(within(pickup).queryByText(/gói gửi kho/)).toBeNull();
   });
+  describe('tỉnh cũ chung mã sau sáp nhập (dữ liệu Pancake thật)', () => {
+    const MERGED = [
+      { code: '84_VN129', name: 'Bà Rịa-Vũng Tàu' },
+      { code: '84_VN129', name: 'Bình Dương' },
+      { code: '84_VN129', name: 'Hồ Chí Minh' },
+    ];
+    it('chọn Hồ Chí Minh: ô chọn giữ Hồ Chí Minh, dòng phí ghi "từ Hồ Chí Minh" dù máy chủ trả tên khác cùng mã', async () => {
+      mocks.getProvinces.mockResolvedValue(MERGED);
+      mocks.previewWaste.mockImplementation(async (b: WastePreviewRequest) => {
+        if (b.method !== 'MAIL_IN') return preview();
+        return preview(b.provinceCode ? { feeEstimate: { ...FEE, provinceCode: '84_VN129', provinceName: 'Bà Rịa-Vũng Tàu' } } : { blocks: [{ code: 'NEED_PROVINCE' }] });
+      });
+      atStep2();
+      renderPage();
+      fireEvent.click(await screen.findByRole('radio', { name: /Gửi về kho/ }));
+      const select = (await screen.findByRole('combobox', { name: 'Chọn tỉnh để ước tính phí ship' })) as HTMLSelectElement;
+      expect(new Set(Array.from(select.options).map((o) => o.value)).size).toBe(select.options.length);
+      fireEvent.change(select, { target: { value: '84_VN129|Hồ Chí Minh' } });
+      await waitFor(() => expect(mocks.previewWaste).toHaveBeenCalledWith(expect.objectContaining({ method: 'MAIL_IN', provinceCode: '84_VN129' })));
+      expect(await screen.findByText(/Phí ship ước tính từ Hồ Chí Minh:/)).toBeInTheDocument();
+      expect((screen.getByRole('combobox', { name: 'Chọn tỉnh để ước tính phí ship' }) as HTMLSelectElement).selectedOptions[0]!.textContent).toBe('Hồ Chí Minh');
+    });
+    it('chưa chọn tỉnh, máy chủ lấy tỉnh từ địa chỉ mặc định Hồ Chí Minh: dòng phí ghi "từ Hồ Chí Minh", không phải dòng đầu cùng mã', async () => {
+      mocks.getProvinces.mockResolvedValue(MERGED);
+      mocks.previewWaste.mockImplementation(async (b: WastePreviewRequest) => preview(b.method === 'MAIL_IN' ? { feeEstimate: { ...FEE, provinceCode: '84_VN129', provinceName: 'Hồ Chí Minh' } } : {}));
+      atStep2();
+      renderPage();
+      fireEvent.click(await screen.findByRole('radio', { name: /Gửi về kho/ }));
+      expect(await screen.findByText(/Phí ship ước tính từ Hồ Chí Minh:/)).toBeInTheDocument();
+      expect(screen.queryByText(/Bà Rịa-Vũng Tàu/)).toBeNull();
+    });
+  });
+
   it('phí ship ước tính ghi tên tỉnh từ danh sách, không ghi mã tỉnh', async () => {
     mocks.getProvinces.mockResolvedValue([{ code: '48', name: 'Đà Nẵng' }]);
     mocks.previewWaste.mockImplementation(async (b: WastePreviewRequest) => preview(b.method === 'MAIL_IN' ? { feeEstimate: { ...FEE, provinceCode: '48', provinceName: '48' } } : {}));
@@ -431,7 +464,7 @@ describe('bước 2: chọn cách giao (§4.3)', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('radio', { name: /Gửi về kho/ }));
     const select = await screen.findByRole('combobox', { name: 'Chọn tỉnh để ước tính phí ship' });
-    fireEvent.change(select, { target: { value: '01' } });
+    fireEvent.change(select, { target: { value: '01|Hà Nội' } });
     await waitFor(() => expect(mocks.previewWaste).toHaveBeenCalledWith(expect.objectContaining({ method: 'MAIL_IN', provinceCode: '01' })));
   });
   it('đổi tỉnh ở thẻ Gửi về kho: thẻ khoá giữ chỗ trong lúc xem trước mới chưa về', async () => {
@@ -447,7 +480,7 @@ describe('bước 2: chọn cách giao (§4.3)', () => {
     const order = async () => (await screen.findAllByRole('radio')).map((c) => c.getAttribute('data-method'));
     await waitFor(async () => expect(await order()).toEqual(['PICKUP', 'MAIL_IN', 'DROP_OFF', 'HOME_PICKUP']));
     fireEvent.click(await screen.findByRole('radio', { name: /Gửi về kho/ }));
-    fireEvent.change(await screen.findByRole('combobox', { name: 'Chọn tỉnh để ước tính phí ship' }), { target: { value: '01' } });
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Chọn tỉnh để ước tính phí ship' }), { target: { value: '01|Hà Nội' } });
     await waitFor(() => expect(mocks.previewWaste).toHaveBeenCalledWith(expect.objectContaining({ method: 'MAIL_IN', provinceCode: '01' })));
     expect(await order()).toEqual(['PICKUP', 'MAIL_IN', 'DROP_OFF', 'HOME_PICKUP']);
   });

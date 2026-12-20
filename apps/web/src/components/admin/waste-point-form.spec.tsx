@@ -16,10 +16,10 @@ const ITEMS = [wasteItem(), wasteItem({ id: 'i2', name: 'Vỏ hộp sữa', unit
 
 type Route = { status?: number; body: unknown };
 type Props = Partial<Parameters<typeof WastePointForm>[0]>;
-async function mount(props: Props = {}, patch?: Route) {
+async function mount(props: Props = {}, patch?: Route, provinces: { code: string; name: string }[] = [{ code: '84_VN79', name: 'TP. Hồ Chí Minh' }]) {
   const api = mockFetch({
     '/geo/communes': { body: [{ code: '84_VN79_26734', name: 'Phường Bến Thành' }] },
-    '/geo/provinces': { body: [{ code: '84_VN79', name: 'TP. Hồ Chí Minh' }] },
+    '/geo/provinces': { body: provinces },
     '/admin/waste/points/': patch ?? { body: wastePoint() },
     '/admin/waste/points': { body: wastePoint() },
   });
@@ -39,10 +39,18 @@ const callsTo = (api: { calls: { url: string; init?: RequestInit }[] }, part: st
   api.calls.filter((x) => x.url.includes(part) && (x.init?.method ?? 'GET') === method);
 const body = (call: { init?: RequestInit }) => JSON.parse(String(call.init!.body));
 
-async function fillNew(c: HTMLElement) {
+/** Chọn tỉnh theo chữ hiện cho admin: nhiều tỉnh cũ chung mã nên giá trị của ô chọn không phải mã. */
+function pickProvince(c: HTMLElement, name: string) {
+  const select = q(c, 'select[aria-label="Tỉnh/thành"]') as unknown as HTMLSelectElement;
+  const option = Array.from(select.options).find((o) => o.textContent === name);
+  if (!option) throw new Error(`không có tỉnh ${name}`);
+  selectValue(select, option.value);
+}
+
+async function fillNew(c: HTMLElement, province = 'TP. Hồ Chí Minh') {
   typeInto(q(c, 'input[name="name"]'), 'Tạp hoá Cô Ba');
   typeInto(q(c, 'input[name="addressLine"]'), '12 Lê Lợi');
-  selectValue(q(c, 'select[aria-label="Tỉnh/thành"]'), '84_VN79');
+  pickProvince(c, province);
   await flush();
   selectValue(q(c, 'select[aria-label="Phường/xã"]'), '84_VN79_26734');
   typeInto(q(c, 'input[name="lat"]'), '10.7769');
@@ -198,6 +206,34 @@ describe('WastePointForm', () => {
     expect(provinceCalls).toBe(2);
     expect(c.textContent).not.toContain('Không tải được danh sách tỉnh/thành.');
     expect(q(c, 'select[aria-label="Tỉnh/thành"]')!.textContent).toContain('TP. Hồ Chí Minh');
+  });
+
+  describe('tỉnh cũ chung mã sau sáp nhập (dữ liệu Pancake thật)', () => {
+    const MERGED = [
+      { code: '84_VN129', name: 'Bà Rịa-Vũng Tàu' },
+      { code: '84_VN129', name: 'Bình Dương' },
+      { code: '84_VN129', name: 'Hồ Chí Minh' },
+    ];
+
+    it('chọn Hồ Chí Minh thì lưu tên Hồ Chí Minh, không phải dòng đầu cùng mã; ô chọn hiện đúng dòng đã chọn', async () => {
+      const { api, c } = await mount({}, undefined, MERGED);
+      await fillNew(c, 'Hồ Chí Minh');
+      const select = q(c, 'select[aria-label="Tỉnh/thành"]') as unknown as HTMLSelectElement;
+      expect(select.selectedOptions[0]!.textContent).toBe('Hồ Chí Minh');
+      openMonday(c);
+      click(btn(c, 'Đăng ký điểm'));
+      await flush();
+      const posts = callsTo(api, '/admin/waste/points', 'POST');
+      expect(posts).toHaveLength(1);
+      expect(body(posts[0]!)).toMatchObject({ provinceCode: '84_VN129', provinceName: 'Hồ Chí Minh' });
+    });
+
+    it('sửa điểm đã lưu Hồ Chí Minh: ô chọn hiện Hồ Chí Minh, không phải Bà Rịa-Vũng Tàu; tên lưu lạ thì hiện nguyên tên đã lưu', async () => {
+      const a = await mount({ point: wastePoint({ provinceCode: '84_VN129', provinceName: 'Hồ Chí Minh' }) }, undefined, MERGED);
+      expect((q(a.c, 'select[aria-label="Tỉnh/thành"]') as unknown as HTMLSelectElement).selectedOptions[0]!.textContent).toBe('Hồ Chí Minh');
+      const b = await mount({ point: wastePoint({ provinceCode: '84_VN129', provinceName: 'Thành phố Hồ Chí Minh' }) }, undefined, MERGED);
+      expect((q(b.c, 'select[aria-label="Tỉnh/thành"]') as unknown as HTMLSelectElement).selectedOptions[0]!.textContent).toBe('Thành phố Hồ Chí Minh');
+    });
   });
 
   it('sửa điểm: phường/xã đã lưu vẫn hiện khi danh sách chưa có hoặc chưa tải xong', async () => {

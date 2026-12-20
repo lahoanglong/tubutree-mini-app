@@ -424,7 +424,8 @@ export async function applyAddressPaste<G extends PasteGeo>(text: string, target
   // So cả tên: Pancake gắn nhiều tỉnh cũ chung một mã (xem geo-option.ts).
   const takeProvince = !!p && geoFree && (geo.provinceCode !== p.code || geo.province !== p.name);
   const clearWard = !takeProvince && !!(p || paste.ward) && !!geo.wardCode && free('geo') && (!p || p.code === geo.provinceCode);
-  const wardInto = p && paste.ward && (takeProvince || (geo.provinceCode === p.code && (!geo.wardCode || clearWard))) ? p.code : '';
+  const sameProvince = (g: PasteGeo) => !!p && g.provinceCode === p.code && g.province === p.name;
+  const wardInto = p && paste.ward && (takeProvince || (sameProvince(geo) && (!geo.wardCode || clearWard))) ? p.code : '';
 
   let next = fillPastedText(form, paste, free);
   const filled = next !== form || takeProvince || clearWard;
@@ -438,6 +439,6 @@ export async function applyAddressPaste<G extends PasteGeo>(text: string, target
 
   const w = matchPastedWard(await host.communes(wardInto).catch((): GeoOption[] => []), paste.ward);
   if (!w) return;
-  host.setGeo((g) => (g.provinceCode === wardInto && (!g.wardCode || free('geo')) ? { ...g, ward: w.name, wardCode: w.code } : g));
+  host.setGeo((g) => (sameProvince(g) && (!g.wardCode || free('geo')) ? { ...g, ward: w.name, wardCode: w.code } : g));
   if (!filled) host.announce();
 }

@@ -257,6 +257,25 @@ describe('GeoPicker — sheet chọn địa giới (W42B)', () => {
     expect(selectByLabel(c, 'Tỉnh/Thành phố')?.textContent).toContain('Bình Dương');
   });
 
+  it('tên tỉnh đã lưu không có trong danh sách mà mã chung nhiều tỉnh: hiện đúng tên đã lưu, không đoán dòng đầu cùng mã, không dòng nào có dấu chọn', async () => {
+    const MERGED = [
+      { code: '84_VN129', name: 'Bà Rịa-Vũng Tàu' },
+      { code: '84_VN129', name: 'Bình Dương' },
+      { code: '84_VN129', name: 'Hồ Chí Minh' },
+    ];
+    const api = mockFetch({ '/geo/provinces': { body: MERGED }, '/geo/communes': { body: COMMUNES } });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const spy = vi.fn();
+    const c = mount(<Host initial={{ province: 'Thành phố Hồ Chí Minh', provinceCode: '84_VN129', ward: '', wardCode: '' }} spy={spy} />).container;
+    await flush();
+    const trigger = selectByLabel(c, 'Tỉnh/Thành phố')!;
+    expect(trigger.textContent).toContain('Thành phố Hồ Chí Minh');
+    expect(trigger.textContent).not.toContain('Bà Rịa-Vũng Tàu');
+    click(trigger);
+    expect(sheet('Tỉnh/Thành phố')!.querySelectorAll('[role="option"][aria-selected="true"]')).toHaveLength(0);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
   it('Enter khi chỉ còn một kết quả chọn luôn dòng đó', async () => {
     const spy = vi.fn();
     const c = await setup(HCM, spy);
