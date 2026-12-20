@@ -22,7 +22,7 @@ describe('ecoSwapView: số nhựa chỉ từ sự thật Giảm nhựa đã duy
     expect(ecoSwapView({ ecoFacts: [plastic()], variationId: null })).toEqual({
       label: 'Đổi xanh',
       saved: 'Bớt ~1,2 kg nhựa mỗi món',
-      bottles: '≈ 20 chai nhựa',
+      bottles: 'Thay ~20 chai 500ml',
       baseline: 'So với 20 chai 500ml cùng loại',
       lead: 'So với 20 chai 500ml cùng loại · Ước tính',
       sourceUrl: 'https://www.pannature.org/bao-cao',
@@ -48,13 +48,15 @@ describe('ecoSwapView: số nhựa chỉ từ sự thật Giảm nhựa đã duy
   });
 
   it('số chai lớn có dấu chấm hàng nghìn', () => {
-    expect(ecoSwapView({ ecoFacts: [plastic({ baselineText: 'so với 1200 chai 500ml' })], variationId: null })?.bottles).toBe('≈ 1.200 chai nhựa');
+    expect(ecoSwapView({ ecoFacts: [plastic({ baselineText: 'so với 1200 chai 500ml' })], variationId: null })?.bottles).toBe('Thay ~1.200 chai 500ml');
   });
 
   it.each([
-    ['so với 1.200 chai 500ml', '≈ 1.200 chai nhựa'],
-    ['so với 12000 chai', '≈ 12.000 chai nhựa'],
-    ['20 chai 500ml cùng loại', '≈ 20 chai nhựa'],
+    ['so với 1.200 chai 500ml', 'Thay ~1.200 chai 500ml'],
+    ['so với 12000 chai', 'Thay ~12.000 chai'],
+    ['so với 4 chai 1,5 lít', 'Thay ~4 chai 1,5 lít'],
+    ['so với 6 chai 1L cùng loại', 'Thay ~6 chai 1L'],
+    ['20 chai 500ml cùng loại', 'Thay ~20 chai 500ml'],
     ['so với 1,5 chai 1 lít', null],
     ['so với 1.5 chai', null],
     ['so với 20-30 chai', null],
@@ -74,8 +76,8 @@ describe('ecoSwapView: số nhựa chỉ từ sự thật Giảm nhựa đã duy
 
   it('dòng của đúng phân loại thắng dòng cả sản phẩm; phân loại khác không lẫn sang', () => {
     const facts = [plastic({ valueGrams: 120, baselineText: 'so với 2 chai 500ml' }), plastic({ variationId: 'v10', valueGrams: 1240 })];
-    expect(ecoSwapView({ ecoFacts: facts, variationId: 'v10' })).toMatchObject({ saved: 'Bớt ~1,2 kg nhựa mỗi món', bottles: '≈ 20 chai nhựa' });
-    expect(ecoSwapView({ ecoFacts: facts, variationId: 'v05' })).toMatchObject({ saved: 'Bớt ~120 g nhựa mỗi món', bottles: '≈ 2 chai nhựa' });
+    expect(ecoSwapView({ ecoFacts: facts, variationId: 'v10' })).toMatchObject({ saved: 'Bớt ~1,2 kg nhựa mỗi món', bottles: 'Thay ~20 chai 500ml' });
+    expect(ecoSwapView({ ecoFacts: facts, variationId: 'v05' })).toMatchObject({ saved: 'Bớt ~120 g nhựa mỗi món', bottles: 'Thay ~2 chai 500ml' });
     expect(ecoSwapView({ ecoFacts: [plastic({ variationId: 'v10' })], variationId: 'v05' })).toBeNull();
   });
 
@@ -178,7 +180,7 @@ describe('ecoSwapView: thành phần chính là chữ admin nhập, không thêm
   });
 
   it('không có thành phần (null, sai kiểu) thì thẻ vẫn có phần nhựa', () => {
-    for (const raw of [null, undefined, 'x', {}]) expect(view(raw)).toMatchObject({ ingredients: [], moreIngredients: 0, bottles: '≈ 20 chai nhựa' });
+    for (const raw of [null, undefined, 'x', {}]) expect(view(raw)).toMatchObject({ ingredients: [], moreIngredients: 0, bottles: 'Thay ~20 chai 500ml' });
   });
 });
 
@@ -237,7 +239,7 @@ describe('máy chủ viết số và tên miền giống hệt client (Điểm n
 });
 
 describe('ECO_SWAP_COPY: ngân sách độ dài, thuật ngữ cấm, bộ chặn tuyên bố', () => {
-  const WORST: Record<string, string | number> = { g: '12,3 kg', n: '1.200', host: 'pannature.org' };
+  const WORST: Record<string, string | number> = { g: '12,3 kg', n: '1.200', size: ' 1,5 lít', host: 'pannature.org' };
   const keys = Object.keys(ECO_SWAP_COPY) as EcoSwapCopyKey[];
 
   it.each(keys)('%s', (key) => {
@@ -250,7 +252,8 @@ describe('ECO_SWAP_COPY: ngân sách độ dài, thuật ngữ cấm, bộ chặ
 
   it('con số nhựa luôn kèm dấu "~" hay "≈", thẻ có chữ "Ước tính"', () => {
     expect(ECO_SWAP_COPY.saved).toContain('~');
-    expect(ECO_SWAP_COPY.bottles).toContain('≈');
+    // "Thay ~20 chai 500ml": thay thế việc mua chừng ấy chai, không hứa bớt chừng ấy chai nhựa (can Refill cũng là nhựa). Chữ tạm, chờ PO duyệt.
+    expect(ECO_SWAP_COPY.bottles).toMatch(/^Thay ~/);
     expect(ECO_SWAP_COPY.estimate).toBe('Ước tính');
   });
 });

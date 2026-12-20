@@ -15,7 +15,8 @@ import { claimsIn } from './copy-claims-guard';
 export const ECO_SWAP_COPY = {
   label: 'Đổi xanh',
   saved: 'Bớt ~{g} nhựa mỗi món',
-  bottles: '≈ {n} chai nhựa',
+  /** Thay việc mua chừng ấy chai (can Refill cũng là nhựa nên không ghi "bớt n chai"); `{size}` là dung tích chai trong mốc, có thì kèm dấu cách. Chữ tạm, chờ PO duyệt. */
+  bottles: 'Thay ~{n} chai{size}',
   estimate: 'Ước tính',
   sourceOf: 'Nguồn: {host}',
   ingredients: 'Thành phần chính',
@@ -28,7 +29,7 @@ export type EcoSwapCopyKey = keyof typeof ECO_SWAP_COPY;
 export const ECO_SWAP_COPY_MAX: Record<EcoSwapCopyKey, number | null> = {
   label: 10,
   saved: 28,
-  bottles: 18,
+  bottles: 24,
   estimate: 10,
   sourceOf: null,
   ingredients: 18,
@@ -59,7 +60,7 @@ export interface EcoSwapView {
   label: string;
   /** "Bớt ~1,2 kg nhựa mỗi món". */
   saved: string;
-  /** "≈ 20 chai nhựa": số chai nêu trong mốc so sánh đã duyệt; mốc không nêu số chai thì null. */
+  /** "Thay ~20 chai 500ml": số chai nêu trong mốc so sánh đã duyệt; mốc không nêu đúng một số đếm thì null. */
   bottles: string | null;
   /** Mốc so sánh đã duyệt, viết hoa chữ đầu ("So với 20 chai 500ml cùng loại"); null khi sự thật không có mốc. */
   baseline: string | null;
@@ -130,7 +131,9 @@ const RANGE = /\d\s*(?:[-–—]|đến|tới)\s*\d/iu;
  * Số đếm bao bì ("3 lốc", "6 chai"). Mốc có hơn một số đếm ("3 lốc 6 chai", "1 chai 5 lít và 20 chai") thì số chai cần phép nhân hay phép chọn
  * mà mã không đoán được: không ghi số chai.
  */
-const COUNTS = /\d\s*(?:chai|lốc|thùng|can|túi|hộp|gói|bình|két)(?![\p{L}])/giu;
+/** Dung tích chai ngay sau "chai" trong mốc: "500ml", "1,5 lít", "1L". */
+const SIZE = /chai\s+(\d+(?:[.,]\d+)?\s*(?:ml|l|lít))(?![\p{L}])/iu;
+const COUNTS =/\d\s*(?:chai|lốc|thùng|can|túi|hộp|gói|bình|két)(?![\p{L}])/giu;
 /** Ghi chú nói tới da, tay hay trẻ nhỏ đứng trước: đó là điều khách của nhóm hàng này hỏi nhiều nhất. Biên từ theo chữ cái Unicode. */
 const SKIN_KID = /(?:^|[^\p{L}])(?:da|tay|bé|trẻ|dịu)(?![\p{L}])/iu;
 
@@ -179,12 +182,13 @@ export function ecoSwapView(input: EcoSwapInput, picked?: Pick<EcoSwapView, 'ing
   if (!fact || !g || !sourceHost) return null;
   const base = text(fact.baselineText);
   const n = RANGE.test(base) || (base.match(COUNTS)?.length ?? 0) !== 1 ? 0 : Number((BOTTLES.exec(base)?.[1] ?? '0').replace(/\./g, ''));
+  const size = SIZE.exec(base)?.[1];
   const baseline = base !== '' ? base.charAt(0).toUpperCase() + base.slice(1) : null;
   const { ingredients, moreIngredients } = picked ?? swapIngredients(input.ingredients);
   return {
     label: ecoSwapCopy('label'),
     saved: ecoSwapCopy('saved', { g }),
-    bottles: n > 0 ? ecoSwapCopy('bottles', { n: n.toLocaleString('vi-VN') }) : null,
+    bottles: n > 0 ? ecoSwapCopy('bottles', { n: n.toLocaleString('vi-VN'), size: size ? ` ${size}` : '' }) : null,
     baseline,
     lead: [baseline, ecoSwapCopy('estimate')].filter(Boolean).join(' · '),
     sourceUrl: fact.sourceUrl,

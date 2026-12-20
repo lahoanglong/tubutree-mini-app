@@ -93,7 +93,7 @@ describe('PdpHighlightsBlock (web, w47-01): mô tả ngắn + Điểm cộng xan
       const c = await mount({ ecoSwap: ROWS });
       const card = swap(c)!;
       expect(card.textContent).toContain('Bớt ~1,2 kg nhựa mỗi món');
-      expect(card.textContent).toContain('≈ 20 chai nhựa');
+      expect(card.textContent).toContain('Thay ~20 chai 500ml');
       expect(rows(c).map((li) => li.textContent).join(' ')).not.toContain('1,2 kg');
       expect(rows(c)).toHaveLength(1);
       const a = card.querySelector('a')!;
