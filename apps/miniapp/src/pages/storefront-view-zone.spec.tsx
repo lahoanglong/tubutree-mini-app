@@ -84,6 +84,27 @@ describe('StorefrontViewPage — gian hàng khu kiểu chợ (TB-84)', () => {
     expect(screen.queryByRole('button', { name: 'Xem thêm' })).toBeNull();
   });
 
+  it('gian khu: chưa có tổng thì không hiện số món (không "0"); trang sau lặp món của trang trước (danh mục đổi giữa chừng) thì không vẽ trùng', async () => {
+    mocks.getPublicConfig.mockResolvedValue({ zoneCards: [{ key: 'food', slug: 'an-ngon' }] });
+    mocks.getPublicStorefront.mockImplementation(async (slug: string) => ({ ...storefront(slug), collections: [] }));
+    const synced = Array.from({ length: 21 }, (_, i) => P(`m${i}`, `Món ${i}`, 10000 + i));
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    mocks.fetchProducts.mockImplementation(async (params: Record<string, string | number>) => {
+      const page = Number(params.page);
+      if (page === 1) await gate;
+      const data = page === 1 ? synced.slice(0, 20) : [synced[19]!, synced[20]!];
+      return { data, meta: { total: 21, page, limit: 20, totalPages: 2 } };
+    });
+    const { container } = renderPage('an-ngon');
+    await waitFor(() => expect(container.querySelector('[data-zone-body]')).not.toBeNull());
+    expect(screen.queryByText('0')).toBeNull();
+    release();
+    await waitFor(() => expect(container.querySelectorAll('[data-zone-market] li').length).toBe(20));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem thêm' }));
+    await waitFor(() => expect(container.querySelectorAll('[data-zone-market] li').length).toBe(21));
+  });
+
   it('gian khu chưa có món nào: trạng thái rỗng, không lưới trống', async () => {
     mocks.getPublicConfig.mockResolvedValue({ zoneCards: [{ key: 'food', slug: 'an-ngon' }] });
     mocks.getPublicStorefront.mockImplementation(async (slug: string) => ({ ...storefront(slug), collections: [] }));

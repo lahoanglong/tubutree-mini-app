@@ -118,7 +118,7 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
   const zoneTotal = zoneCatalog.data?.pages[0]?.meta?.total;
   const collectionStats = useMemo(() => storefrontStatsInput(collections), [collections]);
   // Gian khu: số món là tổng của API theo gian (như web), không phải số món trong bộ sưu tập; sao/đã bán không tính được trên một trang nên bỏ.
-  const stats = isZone && zoneTotal !== undefined ? { productCount: zoneTotal, ratingAvg: null, sold: null } : collectionStats;
+  const stats = isZone ? (zoneTotal === undefined ? null : { productCount: zoneTotal, ratingAvg: null, sold: null }) : collectionStats;
   const allProducts = useMemo(() => uniqueShopProducts(collections), [collections]);
   const scope = scopeId ? collections.find((c) => c.id === scopeId) : undefined;
   const scopedProducts = useMemo(
@@ -127,7 +127,7 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
   );
   const badgeLabel = trustBadgeLabel(sf);
   const tier = publicTier(sf.ownerTier);
-  const tabs = shopTabs({ productCount: stats.productCount, hasCategories: collections.length > 1 }).map((t) => ({
+  const tabs = shopTabs({ productCount: collectionStats.productCount, hasCategories: collections.length > 1 }).map((t) => ({
     key: t.key,
     label: t.count === undefined ? t.label : `${t.label} (${t.count})`,
   }));
@@ -163,7 +163,7 @@ function StorefrontShop({ sf }: { sf: Storefront }) {
           </>
         }
       />
-      <ShopStatsRow stats={shopStats(stats)} />
+      {stats && <ShopStatsRow stats={shopStats(stats)} />}
       {sf.isSample && (
         <Box px={4} mt={2}>
           <Text variant="caption" tone="tertiary" as="div" data-testid="sample-note">{SAMPLE_STOREFRONT_NOTE}</Text>

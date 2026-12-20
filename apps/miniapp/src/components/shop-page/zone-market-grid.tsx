@@ -60,7 +60,11 @@ export function useZoneCatalog(slug: string | null) {
 }
 
 export function ZoneCatalog({ q, badge }: { q: ReturnType<typeof useZoneCatalog>; badge?: string | null }) {
-  const items = useMemo(() => q.data?.pages.flatMap((p) => p.data) ?? [], [q.data]);
+  // Danh mục có thể đổi giữa hai lần "Xem thêm" (lượt đồng bộ 19:40, món hết hàng): bỏ món trùng khi gộp trang.
+  const items = useMemo(() => {
+    const seen = new Set<string>();
+    return (q.data?.pages.flatMap((p) => p.data) ?? []).filter((p) => !seen.has(p.id) && Boolean(seen.add(p.id)));
+  }, [q.data]);
   if (q.isPending)
     return (
       <div data-zone-loading="" style={{ padding: '0 var(--space-inset-page)' }}>
