@@ -27,15 +27,32 @@ const PLACEHOLDER = /\{\{(\w+)\}\}/g;
 const placeholdersOf = (body: string) => [...body.matchAll(PLACEHOLDER)].map((m) => m[1]!);
 const GARBAGE = /\{\{|\}\}|undefined|null|NaN|\[object Object\]/;
 
-type Log = { id: string; userId: string; templateCode: string; channel: string; status: string; payload: { body?: string; data?: Record<string, string>; dedupeKey?: string } };
+type Log = {
+  id: string;
+  userId: string;
+  templateCode: string;
+  channel: string;
+  status: string;
+  payload: { body?: string; data?: Record<string, string>; dedupeKey?: string };
+};
 
 /** Prisma giả đủ cho notify(): mẫu lấy từ seed, log lưu thật, truy vấn chống trùng đọc đúng dedupeKey + kênh + trạng thái. */
 function harness(templates: SeedTemplate[], opts: { withTemplates?: boolean } = {}) {
   const logs: Log[] = [];
   let seq = 0;
   const byCode = new Map(templates.map((t) => [t.code, t]));
-  const matches = (l: Log, where: { userId: string | { in: string[] }; channel: string; payload?: { equals: string }; status?: { in: string[] } }) =>
-    (typeof where.userId === 'string' ? l.userId === where.userId : where.userId.in.includes(l.userId)) &&
+  const matches = (
+    l: Log,
+    where: {
+      userId: string | { in: string[] };
+      channel: string;
+      payload?: { equals: string };
+      status?: { in: string[] };
+    },
+  ) =>
+    (typeof where.userId === 'string'
+      ? l.userId === where.userId
+      : where.userId.in.includes(l.userId)) &&
     l.channel === where.channel &&
     (!where.payload || l.payload.dedupeKey === where.payload.equals) &&
     (!where.status || where.status.in.includes(l.status));
@@ -45,7 +62,10 @@ function harness(templates: SeedTemplate[], opts: { withTemplates?: boolean } = 
       logs.push(row);
       return row;
     }),
-    findFirst: jest.fn(async ({ where }: { where: Parameters<typeof matches>[1] }) => logs.find((l) => matches(l, where)) ?? null),
+    findFirst: jest.fn(
+      async ({ where }: { where: Parameters<typeof matches>[1] }) =>
+        logs.find((l) => matches(l, where)) ?? null,
+    ),
     findMany: jest.fn().mockResolvedValue([]),
     count: jest.fn().mockResolvedValue(0),
     update: jest.fn().mockResolvedValue({}),
@@ -55,11 +75,30 @@ function harness(templates: SeedTemplate[], opts: { withTemplates?: boolean } = 
     notificationTemplate: {
       findUnique: jest.fn(async ({ where }: { where: { code: string } }) => {
         const t = opts.withTemplates === false ? undefined : byCode.get(where.code);
-        return t ? { id: `nt-${t.code}`, code: t.code, channel: t.channel, bodyTemplate: t.bodyTemplate, zaloTemplateId: t.channel === 'ZNS' ? `zt-${t.code}` : null } : null;
+        return t
+          ? {
+              id: `nt-${t.code}`,
+              code: t.code,
+              channel: t.channel,
+              bodyTemplate: t.bodyTemplate,
+              zaloTemplateId: t.channel === 'ZNS' ? `zt-${t.code}` : null,
+            }
+          : null;
       }),
     },
     user: {
-      findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0900000000', phoneVerifiedAt: new Date(), isBlocked: false, notifyPromo: true, notifyPromoAt: new Date(), notifyGarden: true, notifySocial: true }),
+      findUnique: jest
+        .fn()
+        .mockResolvedValue({
+          id: 'u1',
+          phone: '0900000000',
+          phoneVerifiedAt: new Date(),
+          isBlocked: false,
+          notifyPromo: true,
+          notifyPromoAt: new Date(),
+          notifyGarden: true,
+          notifySocial: true,
+        }),
       findMany: jest.fn().mockResolvedValue([]),
     },
     accountDeletionRequest: { findFirst: jest.fn().mockResolvedValue(null) },
@@ -67,14 +106,24 @@ function harness(templates: SeedTemplate[], opts: { withTemplates?: boolean } = 
     $executeRaw: jest.fn().mockResolvedValue(1),
     $transaction: jest.fn(),
   };
-  (prisma.$transaction as jest.Mock).mockImplementation(async (fn: (tx: unknown) => unknown) => fn(prisma));
+  (prisma.$transaction as jest.Mock).mockImplementation(async (fn: (tx: unknown) => unknown) =>
+    fn(prisma),
+  );
   const add = jest.fn().mockResolvedValue({});
-  const analytics = { recordBestEffort: jest.fn().mockResolvedValue(undefined) } as unknown as AnalyticsEventsService;
-  const svc = new NotificationsService(prisma as unknown as PrismaService, { sendTemplate: jest.fn() } as unknown as ZnsClient, analytics, { add } as never);
+  const analytics = {
+    recordBestEffort: jest.fn().mockResolvedValue(undefined),
+  } as unknown as AnalyticsEventsService;
+  const svc = new NotificationsService(
+    prisma as unknown as PrismaService,
+    { sendTemplate: jest.fn() } as unknown as ZnsClient,
+    analytics,
+    { add } as never,
+  );
   return { svc, logs, add };
 }
 
-const sampleData = (code: string) => Object.fromEntries((TEMPLATE_VARIABLES[code] ?? []).map((k) => [k, `GT_${k}`]));
+const sampleData = (code: string) =>
+  Object.fromEntries((TEMPLATE_VARIABLES[code] ?? []).map((k) => [k, `GT_${k}`]));
 
 describe('hồi quy mẫu tin Zalo / thông báo: quét toàn bộ seed', () => {
   const templates = seededTemplates();
@@ -161,7 +210,10 @@ describe('hồi quy mẫu tin Zalo / thông báo: quét toàn bộ seed', () => 
   it('inAppOnly: không mẫu nào xếp job ZNS', async () => {
     for (const t of templates) {
       const { svc, add } = harness(templates);
-      await svc.notify('u1', t.code, sampleData(t.code), { dedupeKey: `o:${t.code}`, inAppOnly: true });
+      await svc.notify('u1', t.code, sampleData(t.code), {
+        dedupeKey: `o:${t.code}`,
+        inAppOnly: true,
+      });
       expect(add).not.toHaveBeenCalled();
     }
   });
@@ -177,8 +229,23 @@ describe('hồi quy mẫu tin Zalo / thông báo: quét toàn bộ seed', () => 
 
   it('hai khách khác nhau cùng khoá chống trùng vẫn nhận tin riêng (khoá tính theo khách)', async () => {
     const { svc, logs } = harness(templates);
-    await svc.notify('u1', 'ORDER_SHIPPING', { order_code: 'T1' }, { dedupeKey: 'k', inAppOnly: true });
-    await svc.notify('u2', 'ORDER_SHIPPING', { order_code: 'T1' }, { dedupeKey: 'k', inAppOnly: true });
-    expect(logs.filter((l) => l.channel === 'INAPP').map((l) => l.userId).sort()).toEqual(['u1', 'u2']);
+    await svc.notify(
+      'u1',
+      'ORDER_SHIPPING',
+      { order_code: 'T1' },
+      { dedupeKey: 'k', inAppOnly: true },
+    );
+    await svc.notify(
+      'u2',
+      'ORDER_SHIPPING',
+      { order_code: 'T1' },
+      { dedupeKey: 'k', inAppOnly: true },
+    );
+    expect(
+      logs
+        .filter((l) => l.channel === 'INAPP')
+        .map((l) => l.userId)
+        .sort(),
+    ).toEqual(['u1', 'u2']);
   });
 });
