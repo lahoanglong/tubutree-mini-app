@@ -65,6 +65,7 @@ export function buildRefillEventBody(input: MssRefillEventInput, now: Date): Mss
     sender: MSS_SENDER,
     occurred_at: vnIso(now),
     customer: { phone, phone_source: 'account_verified' },
+    consent: { promo: true, at: input.promoConsentAt ? vnIso(input.promoConsentAt) : null },
     refill: {
       product_name: productName,
       bottle_name: bottleName,
@@ -111,11 +112,18 @@ export class MssRefillEventSender implements MssRefillEventPort {
           eventId: body.eventId,
           op: 'POST refill-events',
           timeoutMs: MSS_REFILL_TIMEOUT_MS,
+          // Route ghi của MSS chỉ nhận chữ ký v2 (gắn method, path, Idempotency-Key).
+          bound: true,
           // Luồng phụ: MSS chưa mở endpoint (404/503) không được ngắt cầu dao của tin đơn và giỏ.
           noCircuit: true,
         });
       } catch (err) {
-        if (++this.failures >= MSS_REFILL_FAILURES_TO_PAUSE) {
+        // Chỉ lỗi tạm thời (mạng, timeout, 5xx) mới tính: 4xx là lỗi của riêng tin đó, ngưng vì nó thì cả lượt mất tin Zalo.
+        if (
+          err instanceof MssRequestError &&
+          err.transient &&
+          ++this.failures >= MSS_REFILL_FAILURES_TO_PAUSE
+        ) {
           this.failures = 0;
           this.pausedUntil = this.clock() + MSS_REFILL_PAUSE_MS;
           this.logger.warn(

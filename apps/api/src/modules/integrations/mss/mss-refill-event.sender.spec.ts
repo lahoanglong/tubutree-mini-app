@@ -12,7 +12,7 @@ import {
   MssRefillEventSender,
   refillIdempotencyKey,
 } from './mss-refill-event.sender';
-import { verifyMssSignature } from './mss-signer';
+import { signMssRequestV2, verifyMssSignature } from './mss-signer';
 import { MssClient, type MssFetch } from './mss.client';
 
 const OUT_SECRET = 'outbound-secret-not-for-prod-0123456789';
@@ -49,6 +49,7 @@ const due = {
   bottleName: 'Nước rửa chén Fuwa3e 500ml',
   refillSlug: 'refill-nuoc-rua-chen-fuwa3e-10l-69f244',
   cycleDays: 21,
+  promoConsentAt: new Date('2026-10-01T01:00:00Z'),
 };
 
 beforeEach(() => {
@@ -93,6 +94,7 @@ describe('buildRefillEventBody', () => {
       sender: 'tubutree',
       occurred_at: '2026-12-21T09:30:00+07:00',
       customer: { phone: '0901234567', phone_source: 'account_verified' },
+      consent: { promo: true, at: '2026-10-01T08:00:00+07:00' },
       refill: {
         product_name: 'Refill nước rửa chén Fuwa3e 10L',
         bottle_name: 'Nước rửa chén Fuwa3e 500ml',
@@ -102,6 +104,11 @@ describe('buildRefillEventBody', () => {
     });
     expect(b.json).not.toContain('order-1');
     expect(b.idempotencyKey).toBe(refillIdempotencyKey('refill21d:order-1'));
+  });
+  it('khách đồng ý từ trước khi có mốc ghi nhận (cổng đồng ý tắt): consent.at = null', () => {
+    expect(
+      JSON.parse(buildRefillEventBody({ ...due, promoConsentAt: null }, now)!.json).consent,
+    ).toEqual({ promo: true, at: null });
   });
   it('Idempotency-Key ổn định theo khoá chống trùng và không lộ id đơn', () => {
     expect(refillIdempotencyKey('refill21d:order-1')).toBe(
@@ -196,6 +203,28 @@ describe('MssRefillEventSender.forward', () => {
     const h = init.headers as Record<string, string>;
     expect(h['Idempotency-Key']).toBe(refillIdempotencyKey(due.dedupeKey));
     const raw = init.body as string;
+    expect(h['X-Tubu-Signature']).toMatch(/\S/);
+    expect(JSON.parse(raw)).toMatchObject({
+      type: 'refill.due',
+      customer: { phone: '0901234567' },
+    });
+  });
+  it('ký v2 (bound: method + path + Idempotency-Key) như mọi route ghi của MSS; chữ ký v1 không khớp', async () => {
+    const fetch = okFetch();
+    await new MssRefillEventSender(configWith(true), new MssClient(env, fetch)).forward(due);
+    const [, init] = fetch.mock.calls[0]!;
+    const h = init.headers as Record<string, string>;
+    const raw = init.body as string;
+    const v2 = signMssRequestV2({
+      keyId: 'tubu-test',
+      secret: OUT_SECRET,
+      rawBody: raw,
+      method: 'POST',
+      path: '/api/ext/tubu/v1/refill-events',
+      idempotencyKey: refillIdempotencyKey(due.dedupeKey),
+      timestamp: Number(h['X-Tubu-Timestamp']),
+    });
+    expect(h['X-Tubu-Signature']).toBe(v2['X-Tubu-Signature']);
     expect(
       verifyMssSignature({
         timestamp: h['X-Tubu-Timestamp'],
@@ -203,11 +232,32 @@ describe('MssRefillEventSender.forward', () => {
         rawBody: raw,
         secrets: [OUT_SECRET],
       }).ok,
-    ).toBe(true);
-    expect(JSON.parse(raw)).toMatchObject({
-      type: 'refill.due',
-      customer: { phone: '0901234567' },
-    });
+    ).toBe(false);
+  });
+  it('lỗi riêng từng khách (4xx) không tính vào lần ngưng: khách sau vẫn được gửi', async () => {
+    let status = 422;
+    const fetch = jest.fn<ReturnType<MssFetch>, Parameters<MssFetch>>(
+      async () => new Response('{}', { status }),
+    );
+    const s = new MssRefillEventSender(configWith(true), new MssClient(env, fetch));
+    for (let i = 0; i < MSS_REFILL_FAILURES_TO_PAUSE + 2; i++)
+      await expect(s.forward(due)).resolves.toBe('failed');
+    status = 202;
+    await expect(s.forward(due)).resolves.toBe('sent');
+  });
+  it('MSS 503 hay lỗi mạng nhiều lần: không ngắt cầu dao dùng chung của tin đơn', async () => {
+    const f503 = jest.fn<ReturnType<MssFetch>, Parameters<MssFetch>>(
+      async () => new Response('{}', { status: 503 }),
+    );
+    const client = new MssClient(env, f503);
+    let t = 0;
+    const s = new MssRefillEventSender(configWith(true), client, () => t);
+    for (let i = 0; i < 15; i++) {
+      await s.forward(due);
+      t += MSS_REFILL_PAUSE_MS;
+    }
+    expect(f503.mock.calls.length).toBeGreaterThanOrEqual(12);
+    expect(client.circuit.isTripped()).toBe(false);
   });
   it('MSS chưa mở route (404), 503 hay đọc cờ lỗi: failed, không ném, không ngắt cầu dao dùng chung của tin đơn', async () => {
     const f404 = jest.fn<ReturnType<MssFetch>, Parameters<MssFetch>>(

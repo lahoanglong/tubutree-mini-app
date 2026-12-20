@@ -27,7 +27,8 @@ function setup(o: { notifyFails?: boolean; deleteFails?: boolean } = {}) {
     refillReminder: { deleteMany: o.deleteFails ? jest.fn().mockRejectedValue(new Error('delete down')) : jest.fn().mockResolvedValue({ count: 1 }) },
     $transaction: jest.fn(async (cb: (t: typeof tx) => unknown) => cb(tx)),
   };
-  const notifications = { notify: o.notifyFails ? jest.fn().mockRejectedValue(new Error('zns down')) : jest.fn().mockResolvedValue(undefined) };
+  const notify = o.notifyFails ? jest.fn().mockRejectedValue(new Error('zns down')) : jest.fn().mockResolvedValue('STORED');
+  const notifications = { notify, notifyWithOutcome: notify };
   const svc = new RefillReminderService(prisma as unknown as PrismaService, notifications as unknown as NotificationsService);
   const run = () =>
     (svc as unknown as { remindOne(o: object, p: ReadonlyMap<string, string>, now: Date, zns: boolean): Promise<string> }).remindOne(
@@ -80,8 +81,9 @@ describe('RefillReminderService.remindOne → cầu MSS nhắn Zalo (cờ mss.re
   });
   afterEach(() => jest.restoreAllMocks());
 
-  const withBridge = (o: { notifyFails?: boolean; forward?: jest.Mock } = {}) => {
+  const withBridge = (o: { notifyFails?: boolean; forward?: jest.Mock; notifyOutcome?: string; zns?: boolean } = {}) => {
     const t = setup({ notifyFails: o.notifyFails });
+    if (!o.notifyFails) t.notifications.notify.mockResolvedValue(o.notifyOutcome ?? 'STORED');
     t.prisma.user.findUnique.mockResolvedValue({
       notifyPromo: true,
       notifyOrderZalo: true,
@@ -92,15 +94,43 @@ describe('RefillReminderService.remindOne → cầu MSS nhắn Zalo (cờ mss.re
     });
     const bridge = { forward: o.forward ?? jest.fn().mockResolvedValue('sent') };
     const svc = new RefillReminderService(t.prisma as unknown as PrismaService, t.notifications as unknown as NotificationsService, undefined, bridge);
+    const mss = { mssSent: 0, mssMissed: 0 };
     const run = () =>
-      (svc as unknown as { remindOne(o: object, p: ReadonlyMap<string, string>, now: Date, zns: boolean): Promise<string> }).remindOne(
-        { id: 'o1', userId: 'u1', createdAt: new Date('2026-11-01T00:00:00Z') },
-        new Map([['b1', 'r1']]),
-        new Date('2026-11-22T02:00:00Z'),
-        false,
-      );
-    return { ...t, bridge, run };
+      (
+        svc as unknown as {
+          remindOne(o: object, p: ReadonlyMap<string, string>, now: Date, zns: boolean, smart: boolean, m: typeof mss): Promise<string>;
+        }
+      ).remindOne({ id: 'o1', userId: 'u1', createdAt: new Date('2026-11-01T00:00:00Z') }, new Map([['b1', 'r1']]), new Date('2026-11-22T02:00:00Z'), o.zns ?? false, false, mss);
+    return { ...t, bridge, run, mss };
   };
+
+  it('tin trong app không được lưu (đã gửi rồi, khách chờ xoá tài khoản, tắt nhóm tin): không chuyển MSS', async () => {
+    const t = withBridge({ notifyOutcome: 'SKIPPED' });
+    await expect(t.run()).resolves.toBe('SENT');
+    expect(t.bridge.forward).not.toHaveBeenCalled();
+  });
+
+  it('cờ ZNS Refill cũng bật: chỉ một tin Zalo (ZNS), không chuyển MSS', async () => {
+    const t = withBridge({ zns: true });
+    await expect(t.run()).resolves.toBe('SENT');
+    expect(t.bridge.forward).not.toHaveBeenCalled();
+  });
+
+  it('số liệu lượt: đếm tin MSS đã nhận và tin MSS bị lỡ (lỗi, tạm ngưng, dữ liệu hỏng); cờ tắt hay không SĐT không tính là lỡ', async () => {
+    const ok = withBridge();
+    await ok.run();
+    expect(ok.mss).toEqual({ mssSent: 1, mssMissed: 0 });
+    for (const r of ['failed', 'paused', 'invalid']) {
+      const t = withBridge({ forward: jest.fn().mockResolvedValue(r) });
+      await t.run();
+      expect(t.mss).toEqual({ mssSent: 0, mssMissed: 1 });
+    }
+    for (const r of ['flag_off', 'not_configured', 'no_phone', 'unverified_phone']) {
+      const t = withBridge({ forward: jest.fn().mockResolvedValue(r) });
+      await t.run();
+      expect(t.mss).toEqual({ mssSent: 0, mssMissed: 0 });
+    }
+  });
 
   it('tin trong app gửi xong: chuyển MSS đúng SĐT đã xác minh, tên chai, gói Refill, slug, số ngày và khoá chống trùng của tin', async () => {
     const t = withBridge();
@@ -114,6 +144,7 @@ describe('RefillReminderService.remindOne → cầu MSS nhắn Zalo (cờ mss.re
       bottleName: 'Chai',
       refillSlug: 'refill',
       cycleDays: 21,
+      promoConsentAt: null,
     });
   });
 

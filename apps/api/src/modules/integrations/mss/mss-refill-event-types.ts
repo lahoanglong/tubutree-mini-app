@@ -16,6 +16,8 @@ export interface MssRefillEventInput {
   refillSlug: string;
   /** Số ngày của chu kỳ chai (21 khi cờ chu kỳ tắt). */
   cycleDays: number;
+  /** Mốc khách đồng ý nhận tin khuyến mãi (`notifyPromoAt`); null khi khách đồng ý từ trước khi có mốc ghi nhận. Cổng đồng ý đã xét ở lượt nhắc. */
+  promoConsentAt: Date | null;
 }
 
 export type MssRefillForwardResult =
