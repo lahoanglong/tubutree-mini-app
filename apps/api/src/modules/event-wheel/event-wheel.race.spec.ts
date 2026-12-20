@@ -422,6 +422,53 @@ describe('v2: hạng khách và chia suất theo giờ', () => {
   });
 });
 
+describe('v2: điểm nối cho nhánh nhiệm vụ và nguồn hạng ngoài', () => {
+  it('grantTickets: cộng lượt theo khoá idempotency; gửi lại cùng khoá không cộng thêm', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: { u1: '0901234567' }, tickets: { u1: 0 } });
+    const a = await w.svc.grantTickets({ slug, userId: 'u1', count: 2, reason: 'QUEST_QUIZ', key: 'quiz:1' });
+    const b = await w.svc.grantTickets({ slug, userId: 'u1', count: 2, reason: 'QUEST_QUIZ', key: 'quiz:1' });
+    expect(a).toEqual({ granted: true, tickets: 2 });
+    expect(b).toEqual({ granted: false, tickets: 2 });
+    expect(w.tickets('u1')).toBe(2);
+  });
+
+  it('grantTickets: trần mỗi ngày theo lý do; hết trần thì không cộng', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: { u1: '0901234567' }, tickets: { u1: 0 } });
+    for (const k of ['a', 'b', 'c', 'd']) await w.svc.grantTickets({ slug, userId: 'u1', count: 1, reason: 'QUEST_GAME', key: `game:${k}`, dailyCap: 3 });
+    expect(w.tickets('u1')).toBe(3);
+  });
+
+  it('grantTickets: sự kiện chưa mở hoặc số lượt sai thì báo lỗi, không cộng', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: { u1: '0901234567' }, tickets: { u1: 0 } });
+    await expect(w.svc.grantTickets({ slug, userId: 'u1', count: 0, reason: 'QUEST_QUIZ', key: 'x' })).rejects.toThrow();
+    w.event.endsAt = new Date(Date.now() - 1);
+    await expect(w.svc.grantTickets({ slug, userId: 'u1', count: 1, reason: 'QUEST_QUIZ', key: 'y' })).rejects.toThrow();
+    expect(w.tickets('u1')).toBe(0);
+  });
+
+  it('nguồn lịch sử mua ngoài (Pancake theo SĐT, khi có): khách chưa có đơn Tubu vẫn được xếp hạng theo đơn ngoài', async () => {
+    const w = world({
+      prizes: [
+        { type: 'POINTS', label: 'moi', pointsAmount: 10, weight: 1, tierWeights: { new: 1_000_000, buyer: 0, loyal: 0 } },
+        { type: 'POINTS', label: 'than', pointsAmount: 10, weight: 1, tierWeights: { new: 0, buyer: 0, loyal: 1_000_000 } },
+      ],
+      users: { u1: '0901234567' },
+      tickets: { u1: 1 },
+      delivered: 0,
+    });
+    const seen: string[] = [];
+    (w.svc as any).purchases = { statsByPhone: async (phone: string) => (seen.push(phone), { deliveredAll: 4, deliveredInWindow: 4, spendInWindow: 900_000 }) };
+    expect((await w.svc.spin(slug, 'u1', 'k')).result.label).toBe('than');
+    expect(seen).toEqual(['0901234567']);
+  });
+
+  it('nguồn lịch sử mua ngoài lỗi: vẫn quay được, xếp theo đơn Tubu', async () => {
+    const w = world({ prizes: [{ type: 'POINTS', label: 'x', pointsAmount: 10, weight: 1 }], users: { u1: '0901234567' }, tickets: { u1: 1 } });
+    (w.svc as any).purchases = { statsByPhone: async () => { throw new Error('pancake down'); } };
+    expect((await w.svc.spin(slug, 'u1', 'k')).result.label).toBe('x');
+  });
+});
+
 describe('Kho quà lúc quay', () => {
   const gift = (stock: number) =>
     world({

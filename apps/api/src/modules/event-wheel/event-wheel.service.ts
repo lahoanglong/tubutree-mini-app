@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ConflictException,
+  Inject,
+  Optional,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -37,7 +39,17 @@ import {
   phoneHashOf,
   pickWeighted,
 } from './event-wheel.rules';
-import { anyTierWeight, pacedAllowance, tierOf, weightFor, type TierRules, type WheelTier } from './event-wheel-tiers';
+import {
+  WHEEL_PURCHASE_HISTORY,
+  anyTierWeight,
+  pacedAllowance,
+  tierOf,
+  weightFor,
+  type DeliveredStats,
+  type TierRules,
+  type WheelPurchaseHistory,
+  type WheelTier,
+} from './event-wheel-tiers';
 import {
   chestName,
   giftView,
@@ -147,7 +159,48 @@ export class EventWheelService {
     private readonly loyalty: LoyaltyService,
     private readonly env: ConfigService<Env, true>,
     private readonly analytics: AnalyticsEventsService,
+    /** Lịch sử mua ngoài Tubu theo SĐT (Pancake, TUBU-6 cắm vào khi có cách tra chỉ đọc). Không có thì chỉ xếp hạng theo đơn Tubu. */
+    @Optional() @Inject(WHEEL_PURCHASE_HISTORY) private readonly purchases?: WheelPurchaseHistory,
   ) {}
+
+  /**
+   * Điểm nối cho nhánh nhiệm vụ (quiz, game, theo dõi kênh): cộng lượt quay một lần cho mỗi `key`. Gửi lại cùng key trả granted:false.
+   * `dailyCap`: tổng lượt cộng theo `reason` trong một ngày (giờ VN) không vượt mức này; vượt thì không cộng.
+   */
+  async grantTickets(input: {
+    slug: string;
+    userId: string;
+    count: number;
+    reason: string;
+    key: string;
+    dailyCap?: number;
+  }): Promise<{ granted: boolean; tickets: number }> {
+    if (!Number.isInteger(input.count) || input.count < 1 || input.count > 10)
+      throw new BadRequestException('Số lượt cộng phải từ 1 đến 10.');
+    if (!/^[A-Z0-9_]{1,40}$/.test(input.reason)) throw new BadRequestException('Lý do cộng lượt không hợp lệ.');
+    const event = await this.load(input.slug);
+    if (!this.isOpen(event)) throw new BadRequestException(M.closed);
+    const idempotencyKey = `grant:${event.id}:${input.userId}:${input.key}`;
+    const where = { eventId: event.id, userId: input.userId };
+    return this.prisma.$transaction(async (tx) => {
+      await lockKey(tx, `event-wheel:user:${input.userId}`);
+      const balance = async () =>
+        (await tx.seasonalEventTicketLedger.aggregate({ where, _sum: { delta: true } }))._sum.delta ?? 0;
+      if (await tx.seasonalEventTicketLedger.findFirst({ where: { idempotencyKey } }))
+        return { granted: false, tickets: await balance() };
+      if (input.dailyCap != null) {
+        const vnDayStart = Math.floor((Date.now() + 7 * 3_600_000) / 86_400_000) * 86_400_000 - 7 * 3_600_000;
+        const today = (await tx.seasonalEventTicketLedger.findMany({ where: { ...where, reason: input.reason } }))
+          .filter((l) => l.createdAt.getTime() >= vnDayStart)
+          .reduce((s, l) => s + Math.max(0, l.delta), 0);
+        if (today + input.count > input.dailyCap) return { granted: false, tickets: await balance() };
+      }
+      await tx.seasonalEventTicketLedger.create({
+        data: { ...where, delta: input.count, reason: input.reason, idempotencyKey },
+      });
+      return { granted: true, tickets: await balance() };
+    });
+  }
 
   /** Ghi sau khi transaction đã xong; lỗi ghi không làm hỏng lượt quay của khách. */
   private track(
@@ -196,6 +249,7 @@ export class EventWheelService {
     if (!user || user.isBlocked || !user.phone || !isRealUser(user))
       throw new BadRequestException(M.needPhone);
     return {
+      phone: user.phone,
       phoneHash: phoneHashOf(user.phone, this.env.get('JWT_ACCESS_SECRET', { infer: true })),
       phoneVerified: user.phoneVerifiedAt != null,
     };
@@ -233,7 +287,24 @@ export class EventWheelService {
   }
 
   /** Hạng của khách lúc quay, từ đơn đã giao (tính ở máy chủ, không trả về máy khách). */
-  private async tierOfUser(userId: string, rules: TierRules): Promise<WheelTier> {
+  private async tierOfUser(userId: string, rules: TierRules, verifiedPhone: string | null): Promise<WheelTier> {
+    const external = verifiedPhone && this.purchases
+      ? await this.purchases.statsByPhone(verifiedPhone).catch(() => null)
+      : null;
+    const own = await this.tubuDeliveredStats(userId, rules);
+    if (!external) return tierOf(own, rules);
+    // Đơn Tubu và đơn ngoài là hai sổ khác nhau: lấy số lớn hơn từng mục, không cộng (tránh đếm trùng đơn đồng bộ hai chiều).
+    return tierOf(
+      {
+        deliveredAll: Math.max(own.deliveredAll, external.deliveredAll),
+        deliveredInWindow: Math.max(own.deliveredInWindow, external.deliveredInWindow),
+        spendInWindow: Math.max(own.spendInWindow, external.spendInWindow),
+      },
+      rules,
+    );
+  }
+
+  private async tubuDeliveredStats(userId: string, rules: TierRules): Promise<DeliveredStats> {
     const since = new Date(Date.now() - rules.loyalWindowDays * 86_400_000);
     const [deliveredAll, windowAgg] = await Promise.all([
       this.prisma.order.count({ where: { userId, status: 'DELIVERED' } }),
@@ -243,10 +314,7 @@ export class EventWheelService {
         _sum: { total: true },
       }),
     ]);
-    return tierOf(
-      { deliveredAll, deliveredInWindow: windowAgg._count._all, spendInWindow: windowAgg._sum.total ?? 0 },
-      rules,
-    );
+    return { deliveredAll, deliveredInWindow: windowAgg._count._all, spendInWindow: windowAgg._sum.total ?? 0 };
   }
 
   /** Tổng Điểm Xanh cả sự kiện cho màn hình khách: cộng toàn bảng lượt quay nên giữ 10 giây; lượt quay tự cộng lại trong transaction. */
@@ -581,7 +649,7 @@ export class EventWheelService {
     const who = await this.participant(userId);
     const pointsExpiresAt = await this.loyalty.pointsExpiresAt(new Date());
     const cfg = parseEventConfig(event.configJson);
-    const tier = await this.tierOfUser(userId, cfg.tiers);
+    const tier = await this.tierOfUser(userId, cfg.tiers, who.phoneVerified ? who.phone : null);
     const limit = (p: SeasonalEventPrize) =>
       cfg.dailyPacing && p.totalQuota != null ? pacedAllowance(p.totalQuota, event.startsAt, event.endsAt, new Date()) : null;
     const result = await this.prisma.$transaction(async (tx) => {

@@ -34,6 +34,14 @@ export interface DeliveredStats {
   spendInWindow: number;
 }
 
+/** Token Nest cho nguồn lịch sử mua ngoài Tubu (Pancake theo SĐT). Chưa có provider thì vòng quay chỉ dùng đơn Tubu. */
+export const WHEEL_PURCHASE_HISTORY = Symbol('WHEEL_PURCHASE_HISTORY');
+
+export interface WheelPurchaseHistory {
+  /** Đơn đã giao của SĐT (chỉ đọc). null = không tìm thấy. Lỗi thì vòng quay bỏ qua nguồn này. */
+  statsByPhone(phone: string): Promise<DeliveredStats | null>;
+}
+
 export function tierOf(s: DeliveredStats, r: TierRules): WheelTier {
   if (s.deliveredInWindow >= r.loyalOrders || s.spendInWindow >= r.loyalSpendVnd) return 'loyal';
   return s.deliveredAll > 0 ? 'buyer' : 'new';
