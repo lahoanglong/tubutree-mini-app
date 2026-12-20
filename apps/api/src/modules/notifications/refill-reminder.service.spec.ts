@@ -72,6 +72,69 @@ describe('RefillReminderService.remindOne: gửi nhắc lỗi (P-T2-423)', () =>
 });
 
 
+describe('RefillReminderService.remindOne → cầu MSS nhắn Zalo (cờ mss.refill_zalo_enabled)', () => {
+  beforeEach(() => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const withBridge = (o: { notifyFails?: boolean; forward?: jest.Mock } = {}) => {
+    const t = setup({ notifyFails: o.notifyFails });
+    t.prisma.user.findUnique.mockResolvedValue({
+      notifyPromo: true,
+      notifyOrderZalo: true,
+      notifyOrderZaloSource: null,
+      isBlocked: false,
+      phone: '0901234567',
+      phoneVerifiedAt: new Date('2026-10-01T00:00:00Z'),
+    });
+    const bridge = { forward: o.forward ?? jest.fn().mockResolvedValue('sent') };
+    const svc = new RefillReminderService(t.prisma as unknown as PrismaService, t.notifications as unknown as NotificationsService, undefined, bridge);
+    const run = () =>
+      (svc as unknown as { remindOne(o: object, p: ReadonlyMap<string, string>, now: Date, zns: boolean): Promise<string> }).remindOne(
+        { id: 'o1', userId: 'u1', createdAt: new Date('2026-11-01T00:00:00Z') },
+        new Map([['b1', 'r1']]),
+        new Date('2026-11-22T02:00:00Z'),
+        false,
+      );
+    return { ...t, bridge, run };
+  };
+
+  it('tin trong app gửi xong: chuyển MSS đúng SĐT đã xác minh, tên chai, gói Refill, slug, số ngày và khoá chống trùng của tin', async () => {
+    const t = withBridge();
+    await expect(t.run()).resolves.toBe('SENT');
+    expect(t.bridge.forward).toHaveBeenCalledTimes(1);
+    expect(t.bridge.forward).toHaveBeenCalledWith({
+      phone: '0901234567',
+      phoneVerified: true,
+      dedupeKey: 'refill21d:o1',
+      refillName: 'Refill',
+      bottleName: 'Chai',
+      refillSlug: 'refill',
+      cycleDays: 21,
+    });
+  });
+
+  it('tin trong app gửi lỗi: không chuyển MSS (lượt sau thử lại cả hai)', async () => {
+    const t = withBridge({ notifyFails: true });
+    await expect(t.run()).resolves.toBe('FAILED');
+    expect(t.bridge.forward).not.toHaveBeenCalled();
+  });
+
+  it('MSS lỗi (kể cả cổng ném ngoài ý muốn): đơn vẫn SENT, dòng nhắc không bị xoá', async () => {
+    const t = withBridge({ forward: jest.fn().mockRejectedValue(new Error('boom')) });
+    await expect(t.run()).resolves.toBe('SENT');
+    expect(t.prisma.refillReminder.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('không có cổng MSS (module chưa nạp): như cũ', async () => {
+    const t = setup();
+    await expect(t.run()).resolves.toBe('SENT');
+  });
+});
+
 describe('RefillReminderService.remindOne: chu kỳ theo dung tích (cờ smart)', () => {
   beforeEach(() => {
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);

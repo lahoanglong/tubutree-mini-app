@@ -1,6 +1,6 @@
 import { mergedFamilies } from '../../common/merged-family';
 import { randomUUID } from 'node:crypto';
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -10,6 +10,7 @@ import { SIGNED_IN_ACTIVE_USER_SQL } from '../../common/real-user';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
 import { loadRefillPairTable } from '../catalog/refill/refill-pair-table';
+import { MSS_REFILL_EVENT_BRIDGE, type MssRefillEventPort } from '../integrations/mss/mss-refill-event-types';
 import { NotificationsService } from './notifications.service';
 import { SMART_REORDER_CYCLE_ENABLED_KEY, cycleQueryWindow, cycleState, earliestCycleDays, volumeMlOf } from './refill-cycle';
 import {
@@ -71,6 +72,7 @@ export class RefillReminderService {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     @Optional() private readonly config?: SystemConfigService,
+    @Optional() @Inject(MSS_REFILL_EVENT_BRIDGE) private readonly mssRefill?: MssRefillEventPort,
   ) {}
 
   /** 09:30 giờ VN: ngoài giờ yên tĩnh, sau khi kho chốt đơn giao hôm trước. */
@@ -211,7 +213,7 @@ export class RefillReminderService {
 
     const user = await this.prisma.user.findUnique({
       where: { id: o.userId },
-      select: { notifyPromo: true, notifyPromoAt: true, notifyOrderZalo: true, notifyOrderZaloSource: true, isBlocked: true },
+      select: { notifyPromo: true, notifyPromoAt: true, notifyOrderZalo: true, notifyOrderZaloSource: true, isBlocked: true, phone: true, phoneVerifiedAt: true },
     });
     // Cổng đồng ý (TB-07, cờ tắt mặc định): chưa có mốc đồng ý thì bỏ qua, không ghi gì (khác OPTED_OUT, xem refillReminderConsentMissing).
     if (user && !refillReminderOptedOut(user) && refillReminderConsentMissing(user, await loadPromoRequireConfirmed(this.config))) return 'NO_CONSENT';
@@ -289,6 +291,20 @@ export class RefillReminderService {
       return 'FAILED';
     }
     await this.markGenericReminded(o, kept.filter((i) => i.productId === bottle.id), now);
+    // Sau tin trong app, không thay nó: MSS lỗi thì chỉ mất tin Zalo, dòng SENT giữ nguyên. Lượt cron chạy 09:30 nên không cần xét giờ yên tĩnh.
+    if (this.mssRefill) {
+      await this.mssRefill
+        .forward({
+          phone: user?.phone,
+          phoneVerified: !!user?.phoneVerifiedAt,
+          dedupeKey: refillReminderDedupeKey(o.id),
+          refillName: refill.name,
+          bottleName: bottle.name,
+          refillSlug: refill.slug,
+          cycleDays,
+        })
+        .catch((err: unknown) => this.logger.warn(`Chuyển tin nhắc Refill sang MSS lỗi (order=${o.id}): ${err instanceof Error ? err.message : String(err)}`));
+    }
     return 'SENT';
   }
 
