@@ -270,12 +270,12 @@ describe('GrowthHubTab', () => {
   });
 
   it('khoá đã có dòng thì mở: quà 0đ đang 299.000đ không báo lệch chuẩn', async () => {
-    const { container } = setup(cfg({ 'commerce.gift_trial_min_order': 299_000, 'reviews.photo_reward_points': 50 }));
+    const { container } = setup(cfg({ 'commerce.gift_trial_min_order': 299_000, 'reviews.photo_reward_points': 100 }));
     await flush(8);
     expect(input(container, 'Mốc mở quà tặng dùng thử 0đ').disabled).toBe(false);
     expect(input(container, 'Mốc mở quà tặng dùng thử 0đ').value).toBe('299000');
     expect(row(container, 'commerce.gift_trial_min_order').textContent).not.toContain('Khác mức chuẩn');
-    expect(row(container, 'reviews.photo_reward_points').textContent).toContain('Khác mức chuẩn 100 Điểm Xanh');
+    expect(row(container, 'reviews.photo_reward_points').textContent).toContain('Khác mức chuẩn 50 Điểm Xanh');
   });
 
   it('mốc miễn phí giao lệch chuẩn: báo, điền mức chuẩn, xác nhận cũ → mới rồi PUT số nguyên', async () => {

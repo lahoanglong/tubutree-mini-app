@@ -51,16 +51,16 @@ const svc = (prisma: MockPrisma, config: SystemConfigService | undefined = ON) =
   new ReviewsService(prisma as unknown as PrismaService, analytics, loyalty, config);
 
 describe('readGreenCornerConfig', () => {
-  it('mặc định: tắt, +100 điểm, 3 đánh giá/ngày', async () => {
-    await expect(readGreenCornerConfig(configOf({}))).resolves.toEqual({ enabled: false, rewardPoints: 100, dailyCap: 3 });
+  it('mặc định: tắt, +50 điểm (chủ chốt 20/12), 3 đánh giá/ngày', async () => {
+    await expect(readGreenCornerConfig(configOf({}))).resolves.toEqual({ enabled: false, rewardPoints: 50, dailyCap: 3 });
   });
 
   it('chỉ boolean true mới bật; số lẻ, âm, quá trần rơi về mặc định; 0 hợp lệ', async () => {
     await expect(readGreenCornerConfig(configOf({ 'reviews.green_corner_enabled': 'true' }))).resolves.toMatchObject({ enabled: false });
     await expect(
       readGreenCornerConfig(configOf({ 'reviews.photo_reward_points': 1.5, 'reviews.photo_reward_daily_cap': -1 })),
-    ).resolves.toMatchObject({ rewardPoints: 100, dailyCap: 3 });
-    await expect(readGreenCornerConfig(configOf({ 'reviews.photo_reward_points': 50_000 }))).resolves.toMatchObject({ rewardPoints: 100 });
+    ).resolves.toMatchObject({ rewardPoints: 50, dailyCap: 3 });
+    await expect(readGreenCornerConfig(configOf({ 'reviews.photo_reward_points': 50_000 }))).resolves.toMatchObject({ rewardPoints: 50 });
     await expect(
       readGreenCornerConfig(configOf({ 'reviews.photo_reward_points': 0, 'reviews.photo_reward_daily_cap': 0 })),
     ).resolves.toMatchObject({ rewardPoints: 0, dailyCap: 0 });
@@ -286,7 +286,7 @@ describe('ReviewsService.approve', () => {
 
   it('đánh giá chờ duyệt vẫn được thưởng khi cờ đã tắt (lời hứa lúc gửi giữ nguyên)', async () => {
     const prisma = approvable();
-    await expect(svc(prisma, OFF).approve('r1', KEY)).resolves.toMatchObject({ rewardPoints: 100, rewardSkipped: null });
+    await expect(svc(prisma, OFF).approve('r1', KEY)).resolves.toMatchObject({ rewardPoints: 50, rewardSkipped: null });
   });
 
   it('khoá theo thứ tự: dòng đơn (FOR SHARE), khoá cặp, dòng đánh giá (FOR UPDATE), khoá trần', async () => {

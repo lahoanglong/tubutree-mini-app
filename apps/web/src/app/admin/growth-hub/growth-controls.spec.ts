@@ -51,10 +51,11 @@ describe('danh sách điều khiển', () => {
     for (const id of MINI_GAME_IDS) expect(sw(`game.mini.${id}.enabled`).requires).toBe('game.mini.enabled');
   });
 
-  it('mức chuẩn chốt 18/11: freeship 199.000đ, quà 0đ 299.000đ, +100 Điểm Xanh đánh giá ảnh, trần Điểm Xanh 20%', () => {
+  it('mức chuẩn chốt 18/11: freeship 199.000đ, quà 0đ 299.000đ, +50 Điểm Xanh đánh giá ảnh (chủ chốt 20/12), trần Điểm Xanh 20%', () => {
     expect(num('shipping.free_threshold').standard).toBe(199_000);
     expect(num(GIFT_TRIAL_MIN_ORDER_KEY).standard).toBe(299_000);
-    expect(num('reviews.photo_reward_points').standard).toBe(100);
+    expect(num('reviews.photo_reward_points').standard).toBe(50);
+    expect(num('reviews.photo_reward_points').fallback).toBe(50);
     const redeem = num('loyalty.max_redeem_pct');
     expect(redeem.standard).toBe(0.2);
     expect(redeem.max).toBe(20);
