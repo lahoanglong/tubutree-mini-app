@@ -78,7 +78,7 @@ describe('MealKitSection', () => {
     expect(add).toHaveBeenCalledTimes(1);
     expect(add.mock.calls[0]![0]).toMatchObject({
       id: 'thit-kho',
-      errorKey: 'mealKit.error',
+      errorKey: 'fbt.error',
       successText: 'Đã thêm 2 món vào giỏ',
       lines: [{ variationId: 'v1', quantity: 2, slug: 'ba-chi' }, { variationId: 'v2', quantity: 1, slug: 'trung' }],
     });

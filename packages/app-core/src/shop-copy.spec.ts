@@ -76,9 +76,6 @@ const WORST_BY_KEY: Record<string, Record<string, string>> = {
   'checkout.pointsOrderOnly': { n: '999.999' },
   'checkout.pointsToggle': { n: '999.999' },
   'checkout.pointsToggleNoAmount': { n: '999.999' },
-  // Tên thực đơn dài nhất trong công thức; số tiền còn thiếu tối đa 44.000đ ở dạng đã định dạng.
-  'mealKit.addSpoken': { title: 'Thịt kho trứng và canh rau' },
-  'mealKit.gap': { amount: '250.000đ' },
 };
 
 /** `arcade.*` nằm ở `ARCADE_COPY` (tách khỏi gói đầu) nhưng cùng luật chữ và ngân sách với `SHOP_COPY`. */

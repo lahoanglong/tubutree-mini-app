@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { MEAL_KIT_PEOPLE, type MealKit, type MealKitPeople } from '@tubutree/shared-types';
 import { fetchMealKits, mealKitQueryKey } from '@tubutree/app-core/api/meal-kit';
-import { fillCopy } from '@tubutree/app-core/shop-copy';
+import { mealKitCopy } from '@tubutree/app-core/meal-kit-copy';
 import { Button, Chip } from '@/components/mini';
 import { coreHttp } from '@/lib/core-http';
 import { formatVnd } from '@/lib/format-vnd';
@@ -25,10 +25,10 @@ function KitCard({ kit, busy, onAdd, status }: { kit: MealKit; busy: boolean; on
       </ul>
       <p className="mt-2 flex items-baseline justify-between gap-2 font-bold">
         <span data-meal-kit-total="">{formatVnd(kit.total)}</span>
-        <span className="text-xs font-semibold text-[var(--fm-leaf)]">{kit.freeship ? fillCopy('mealKit.freeship') : fillCopy('mealKit.gap', { amount: formatVnd(kit.gap) })}</span>
+        <span className="text-xs font-semibold text-[var(--fm-leaf)]">{kit.freeship ? mealKitCopy('freeship') : mealKitCopy('gap', { amount: formatVnd(kit.gap) })}</span>
       </p>
-      <Button fullWidth loading={busy} className="mt-2" aria-label={fillCopy('mealKit.addSpoken', { title: kit.title })} onPress={onAdd}>
-        {fillCopy('mealKit.add')}
+      <Button fullWidth loading={busy} className="mt-2" aria-label={mealKitCopy('addSpoken', { title: kit.title })} onPress={onAdd}>
+        {mealKitCopy('add')}
       </Button>
       <div role="status" className={status ? 'pt-2 text-sm' : 'sr-only'}>{status?.text}</div>
     </li>
@@ -50,12 +50,12 @@ export function MealKitSection() {
   if (kits.length > 0 && !seen) setSeen(true);
   if (kits.length === 0 && !seen) return null;
   return (
-    <section aria-label={fillCopy('mealKit.title')} data-meal-kit-section="" className="mb-4">
-      <h2 className="text-lg font-extrabold text-[var(--fm-leaf)]">{fillCopy('mealKit.title')}</h2>
-      <p className="text-sm">{fillCopy('mealKit.sub')}</p>
-      <div role="group" aria-label={fillCopy('mealKit.peopleLabel')} className="my-2 flex gap-2">
+    <section aria-label={mealKitCopy('title')} data-meal-kit-section="" className="mb-4">
+      <h2 className="text-lg font-extrabold text-[var(--fm-leaf)]">{mealKitCopy('title')}</h2>
+      <p className="text-sm">{mealKitCopy('sub')}</p>
+      <div role="group" aria-label={mealKitCopy('peopleLabel')} className="my-2 flex gap-2">
         {MEAL_KIT_PEOPLE.map((n) => (
-          <Chip key={n} variant="choice" selected={n === people} onPress={() => setPeople(n)}>{fillCopy('mealKit.people', { n })}</Chip>
+          <Chip key={n} variant="choice" selected={n === people} onPress={() => setPeople(n)}>{mealKitCopy('people', { n })}</Chip>
         ))}
       </div>
       <ul role="list" className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -67,7 +67,7 @@ export function MealKitSection() {
               kit={k}
               busy={busyId === k.id}
               status={mine}
-              onAdd={() => add({ id: k.id, lines: k.lines.map((l) => ({ variationId: l.variationId, quantity: l.quantity, slug: l.slug })), errorKey: 'mealKit.error', successText: fillCopy('mealKit.added', { n: k.lines.length }) })}
+              onAdd={() => add({ id: k.id, lines: k.lines.map((l) => ({ variationId: l.variationId, quantity: l.quantity, slug: l.slug })), errorKey: 'fbt.error', successText: mealKitCopy('added', { n: k.lines.length }) })}
             />
           );
         })}
