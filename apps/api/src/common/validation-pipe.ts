@@ -398,6 +398,16 @@ export const FIELD_LABELS: Record<string, string> = {
   orderValue: 'Giá trị đơn',
   staffNote: 'Ghi chú nhân viên',
   voidCode: 'Lý do từ chối',
+  dailyPacing: 'Mở dần suất theo giờ',
+  requireZalo: 'Bắt buộc liên kết Zalo',
+  tiers: 'Luật hạng khách',
+  tierWeights: 'Trọng số theo hạng khách',
+  loyalOrders: 'Số đơn để thành khách thân thiết',
+  loyalWindowDays: 'Số ngày tính khách thân thiết',
+  loyalSpendVnd: 'Mức chi để thành khách thân thiết',
+  new: 'Trọng số khách mới',
+  buyer: 'Trọng số khách đã mua',
+  loyal: 'Trọng số khách thân thiết',
 };
 
 /** Nhãn riêng của một trường trong một DTO, khi chữ trên màn hình khác nhãn toàn cục (cùng tên `category` mà là "Nhóm", "Chủ đề" hay "Danh mục"). */

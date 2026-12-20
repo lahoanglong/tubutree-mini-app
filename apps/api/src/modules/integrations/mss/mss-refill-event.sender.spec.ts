@@ -78,7 +78,7 @@ describe('cờ mss.refill_zalo_enabled', () => {
       'utf8',
     );
     expect(flags).toMatch(
-      /key: 'mss\.refill_zalo_enabled',\s*\n\s*label: '[^']+',[\s\S]{0,800}?fallback: false/,
+      /key: 'mss\.refill_zalo_enabled',\s*\n(?:\s*group: '[^']+',\s*\n)?\s*label: '[^']+',[\s\S]{0,800}?fallback: false/,
     );
   });
 });

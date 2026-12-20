@@ -47,6 +47,7 @@ const PUBLIC_ROUTES = [
   'GET /config/legal/:loai',
   'GET /config/public',
   'GET /coupons/collectable',
+  'GET /event-quests/:slug',
   'GET /event-wheel/active',
   'GET /event-wheel/events/:slug',
   'GET /event-wheel/events/:slug/share/:spinId',
