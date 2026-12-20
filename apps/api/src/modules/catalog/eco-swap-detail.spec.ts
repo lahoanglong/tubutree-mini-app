@@ -21,7 +21,7 @@ const fact = (over: Record<string, unknown> = {}) => ({
 const FACTS = [fact(), fact({ variationId: 'v10', valueGrams: 1180, baselineText: 'so với 20 chai 500ml cùng loại' })];
 const INGREDIENTS = [
   { name: 'Nước' },
-  { name: 'Chiết xuất bồ hòn', benefit: 'Tạo bọt tự nhiên' },
+  { name: 'Chiết xuất bồ hòn', benefit: 'Tạo bọt mịn' },
   { name: 'Glycerin thực vật', benefit: 'Giữ ẩm cho da tay' },
 ];
 
@@ -73,7 +73,7 @@ describe('GET /products/:slug — ecoSwap: máy chủ tính sẵn thẻ "Đổi 
         ingredientsLabel: 'Thành phần chính +1',
         ingredients: [
           { name: 'Glycerin thực vật', note: 'Giữ ẩm cho da tay' },
-          { name: 'Chiết xuất bồ hòn', note: 'Tạo bọt tự nhiên' },
+          { name: 'Chiết xuất bồ hòn', note: 'Tạo bọt mịn' },
         ],
         moreIngredients: 1,
       },

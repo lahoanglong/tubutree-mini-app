@@ -11,7 +11,7 @@ const FACTS = [
 ];
 const INGREDIENTS = [
   { name: 'Nước', benefit: '' },
-  { name: 'Chiết xuất bồ hòn', benefit: 'Tạo bọt tự nhiên' },
+  { name: 'Chiết xuất bồ hòn', benefit: 'Tạo bọt mịn' },
   { name: 'Glycerin thực vật', benefit: 'Giữ ẩm cho da tay' },
 ];
 /** Như trang thật: API gửi `ProductDetail.ecoSwap` (qua JSON), Mini chỉ chọn dòng của phân loại đang chọn. */
@@ -32,7 +32,7 @@ describe('EcoSwapCard (Mini)', () => {
   it('tối đa hai thành phần, ghi chú nói tới da tay đứng trước, phần còn lại gom thành "+n"', () => {
     render(<EcoSwapCard view={view('v10l')!} />);
     const items = Array.from(screen.getByTestId('eco-swap').querySelectorAll('li')).map((li) => li.textContent);
-    expect(items).toEqual(['Glycerin thực vật · Giữ ẩm cho da tay', 'Chiết xuất bồ hòn · Tạo bọt tự nhiên']);
+    expect(items).toEqual(['Glycerin thực vật · Giữ ẩm cho da tay', 'Chiết xuất bồ hòn · Tạo bọt mịn']);
     expect(screen.getByTestId('eco-swap').textContent).toContain('Thành phần chính +1');
   });
 

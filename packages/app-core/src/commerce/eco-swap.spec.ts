@@ -63,6 +63,10 @@ describe('ecoSwapView: số nhựa chỉ từ sự thật Giảm nhựa đã duy
     ['so với 20 đến 30 chai', null],
     ['so với từ 20 tới 30 chai', null],
     ['so với chai 500ml', null],
+    ['so với 3 lốc 6 chai 500ml', null],
+    ['so với 2 thùng 24 chai', null],
+    ['so với 1 chai 5 lít và 20 chai 500ml', null],
+    ['so với 10 túi 1L hoặc 20 chai', null],
     ['so với 3 chải cọ', null],
   ])('số chai chỉ đọc số nguyên đứng ngay trước "chai": %s → %s', (baselineText, bottles) => {
     expect(ecoSwapView({ ecoFacts: [plastic({ baselineText })], variationId: null })?.bottles ?? null).toBe(bottles);
@@ -129,6 +133,14 @@ describe('ecoSwapView: thành phần chính là chữ admin nhập, không thêm
       { name: 'B', benefit: 'Cho bé' },
     ]);
     expect(v.ingredients.map((i) => i.name)).toEqual(['B', 'A']);
+  });
+
+  it('ghi chú lọc cùng mức "strict" như mốc so sánh đã duyệt: "tự nhiên" không đứng cạnh con số có nguồn', () => {
+    const v = view([{ name: 'Chiết xuất bồ hòn', benefit: 'Tạo bọt tự nhiên' }, { name: 'Glycerin', benefit: 'Giữ ẩm' }]);
+    expect(v.ingredients).toEqual([
+      { name: 'Glycerin', note: 'Giữ ẩm' },
+      { name: 'Chiết xuất bồ hòn', note: null },
+    ]);
   });
 
   it('ghi chú có tuyên bố y tế bị bỏ, tên thành phần vẫn giữ; thẻ không tự viết thêm chữ nào', () => {
