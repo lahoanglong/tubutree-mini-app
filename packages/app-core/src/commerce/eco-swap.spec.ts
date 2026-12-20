@@ -252,8 +252,8 @@ describe('ECO_SWAP_COPY: ngân sách độ dài, thuật ngữ cấm, bộ chặ
 
   it('con số nhựa luôn kèm dấu "~" hay "≈", thẻ có chữ "Ước tính"', () => {
     expect(ECO_SWAP_COPY.saved).toContain('~');
-    // "Thay ~20 chai 500ml": thay thế việc mua chừng ấy chai, không hứa bớt chừng ấy chai nhựa (can Refill cũng là nhựa). Chữ tạm, chờ PO duyệt.
-    expect(ECO_SWAP_COPY.bottles).toMatch(/^Thay ~/);
+    // "Thay ~20 chai 500ml": thay thế việc mua chừng ấy chai, không hứa bớt chừng ấy chai nhựa (can Refill cũng là nhựa). Chủ đã duyệt 20/12: đổi chữ phải hỏi lại.
+    expect(ECO_SWAP_COPY.bottles).toBe('Thay ~{n} chai{size}');
     expect(ECO_SWAP_COPY.estimate).toBe('Ước tính');
   });
 });
