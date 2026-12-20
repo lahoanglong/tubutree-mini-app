@@ -620,6 +620,15 @@ describe('buildPublicConfig — flowerZoneEnabled (zones.flower_enabled)', () =>
   });
 });
 
+describe('buildPublicConfig — homePersonalFeedEnabled (home.personal_feed_enabled)', () => {
+  it('tắt hay thiếu: không có khoá nào (payload y như cũ)', async () => {
+    for (const v of [undefined, false, 'true', 1, null]) expect('homePersonalFeedEnabled' in (await build(v === undefined ? {} : { 'home.personal_feed_enabled': v }))).toBe(false);
+  });
+  it('chỉ boolean true thật mới thêm khoá', async () => {
+    expect((await build({ 'home.personal_feed_enabled': true })).homePersonalFeedEnabled).toBe(true);
+  });
+});
+
 describe('buildPublicConfig — aiConciergeEnabled (zones.ai_concierge_enabled)', () => {
   it('tắt hay thiếu (mặc định): không có khoá, web không vẽ khối trợ lý', async () => {
     for (const v of [undefined, false, 'true', 1, null]) expect('aiConciergeEnabled' in (await build(v === undefined ? {} : { 'zones.ai_concierge_enabled': v }))).toBe(false);

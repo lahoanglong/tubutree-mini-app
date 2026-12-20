@@ -34,6 +34,7 @@ export * from './game-arcade';
 export * from './engagement';
 export * from './review-green-corner';
 export * from './freeship-upsell';
+export * from './viewed-picks';
 export * from './admin-growth';
 export * from './gift-trial';
 export * from './cart-waiting';

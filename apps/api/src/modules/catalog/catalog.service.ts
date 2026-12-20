@@ -7,7 +7,11 @@ import {
   inferCatalogBrandFromTitle,
   isGenericCatalogBrand,
   isPreorderVariations,
-  type JwtPayload, PRODUCT_SLUGS_LIST_MAX, FLOWER_STOREFRONT_SLUG, PRODUCT_FACETS, parseFacetList, productFacetKeys, type ProductFacetKeys, type ProductFacetKind } from '@tubutree/shared-types';
+  type JwtPayload, PRODUCT_SLUGS_LIST_MAX, FLOWER_STOREFRONT_SLUG, PRODUCT_FACETS, parseFacetList, productFacetKeys, type ProductFacetKeys, type ProductFacetKind,
+  VIEWED_PICKS_SLUGS_MAX, VIEWED_PICKS_TAKE } from '@tubutree/shared-types';
+import { zoneOfProduct } from '../analytics/zone-checkout-funnel';
+import { CHODELI_STOREFRONT_ID_KEY } from '../integrations/chodeli/chodeli-flags';
+import { HOME_PERSONAL_FEED_ENABLED_KEY, VIEWED_PICKS_POOL, normalizeViewedSlugs, rankViewedPicks } from './viewed-picks';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Prisma, type Category } from '@prisma/client';
@@ -1360,6 +1364,59 @@ export class CatalogService {
     });
     const byId = new Map(rows.map((r) => [r.id, r]));
     return this.toCards(picked.map((p) => byId.get(p.id)).filter((p): p is NonNullable<typeof p> => Boolean(p)));
+  }
+
+  /**
+   * "Gợi ý theo món vừa xem" (`GET /products/viewed-picks`): `slugs` là lịch sử xem trên máy khách, mới nhất trước. Chỉ dữ liệu công khai, không mã
+   * khách, nên controller cache chung theo kênh + slug. Ba câu có chỉ mục: món đã xem theo slug (unique), ứng viên cùng danh mục (GIN `categoryIds`,
+   * chỉ cột xếp hạng, tối đa `VIEWED_PICKS_POOL`), rồi thẻ của đúng các món được chọn. Cờ `home.personal_feed_enabled` tắt hoặc không món nào còn
+   * công khai: mảng rỗng.
+   */
+  async viewedPicks(rawSlugs: string | undefined): Promise<Awaited<ReturnType<CatalogService['toCards']>>> {
+    const slugs = normalizeViewedSlugs(rawSlugs, VIEWED_PICKS_SLUGS_MAX);
+    if (slugs.length === 0 || !this.config) return [];
+    if ((await this.config.get<unknown>(HOME_PERSONAL_FEED_ENABLED_KEY, false)) !== true) return [];
+    const [zone, chodeliRaw] = await Promise.all([this.zoneHide(), this.config.get<unknown>(CHODELI_STOREFRONT_ID_KEY, '')]);
+    const chodeli = typeof chodeliRaw === 'string' ? chodeliRaw : '';
+    const visible = (extra: Prisma.ProductWhereInput) => channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, ...extra, ...(zone.where ? { AND: [zone.where] } : {}) });
+    const ZONE_SELECT = {
+      id: true,
+      slug: true,
+      brand: true,
+      categoryIds: true,
+      storefrontId: true,
+      storefront: { select: { slug: true } },
+      variations: { where: PUBLIC_VARIATION_WHERE, select: { id: true, sku: true, stock: true } },
+    } satisfies Prisma.ProductSelect;
+
+    const viewedRows = await this.prisma.product.findMany({ where: visible({ slug: { in: slugs } }), select: ZONE_SELECT });
+    const bySlug = new Map(viewedRows.map((r) => [r.slug, r]));
+    const viewed = slugs.flatMap((s) => {
+      const r = bySlug.get(s);
+      return r ? [{ zone: zoneOfProduct(r, chodeli), categoryIds: r.categoryIds }] : [];
+    });
+    const categoryIds = [...new Set(viewed.flatMap((v) => v.categoryIds))];
+    if (categoryIds.length === 0) return [];
+
+    const pool = await this.prisma.product.findMany({
+      where: visible({
+        categoryIds: { hasSome: categoryIds },
+        id: { notIn: viewedRows.map((r) => r.id) },
+        variations: { some: PUBLIC_VARIATION_WHERE },
+      }),
+      orderBy: [{ soldApp30d: 'desc' }, { id: 'asc' }],
+      take: VIEWED_PICKS_POOL,
+      select: { ...ZONE_SELECT, soldExternal: true, soldApp: true },
+    });
+    const picked = rankViewedPicks(
+      viewed,
+      pool.map((p) => ({ id: p.id, zone: zoneOfProduct(p, chodeli), categoryIds: p.categoryIds, sold: p.soldExternal + p.soldApp, inStock: cardInStock(p.variations) })),
+      VIEWED_PICKS_TAKE,
+    );
+    if (picked.length === 0) return [];
+    const rows = await this.prisma.product.findMany({ where: visible({ id: { in: picked } }), select: CARD_PRODUCT_SELECT });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return this.toCards(picked.map((id) => byId.get(id)).filter((p): p is NonNullable<typeof p> => Boolean(p)));
   }
 
   async brands() {
