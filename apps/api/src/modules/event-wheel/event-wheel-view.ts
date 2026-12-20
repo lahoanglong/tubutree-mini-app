@@ -3,6 +3,7 @@ import { formatVndText } from '../../common/format-vnd';
 import type { SeasonalPrizeType } from '@prisma/client';
 import {
   DAILY_CHECKIN,
+  FRIEND_FIRST_ORDER,
   ORDER_199K,
   REFER_FRIEND,
   VIEW_PRODUCTS_3,
@@ -62,6 +63,7 @@ const GO: Record<string, { label: string; to: MissionTarget }> = {
   [VIEW_PRODUCTS_3]: { label: 'Xem sản phẩm', to: 'products' },
   [DAILY_CHECKIN]: { label: 'Điểm danh', to: 'checkin' },
   [REFER_FRIEND]: { label: 'Mời bạn', to: 'invite' },
+  [FRIEND_FIRST_ORDER]: { label: 'Mời bạn', to: 'invite' },
   [ORDER_199K]: { label: 'Mua sắm', to: 'products' },
 };
 

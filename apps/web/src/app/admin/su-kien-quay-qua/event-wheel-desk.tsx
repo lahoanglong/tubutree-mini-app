@@ -5,6 +5,20 @@ import { coreHttp } from '@/lib/core-http';
 import { actionErrorText } from '@/lib/error-text';
 
 const BASE = '/admin/event-wheel';
+/**
+ * Nhiệm vụ mời bạn tính theo đơn đầu (máy chủ đếm theo thưởng Điểm Xanh đơn đầu, đã chặn tự mời và có trần tháng). Không nằm trong bộ mặc định của
+ * mùa mới (chủ chốt 16/12) nên Admin thêm bằng một chạm; sửa số lượt, trần hay tắt ở dòng nhiệm vụ như mọi nhiệm vụ khác.
+ */
+const FRIEND_FIRST_ORDER = {
+  code: 'FRIEND_FIRST_ORDER',
+  title: 'Bạn bè đặt đơn đầu',
+  url: null,
+  targetCount: 1,
+  ticketsReward: 2,
+  maxCompletions: 5,
+  sortOrder: 185,
+  isActive: true,
+} as const;
 const THEMES = [
   ['christmas', 'Giáng Sinh'],
   ['tet', 'Tết'],
@@ -318,6 +332,17 @@ export function EventWheelDesk() {
 
           <section className={`${card} space-y-2`}>
             <h2 className="text-sm font-semibold">Nhiệm vụ</h2>
+            {!detail.missions.some((m) => m.code === FRIEND_FIRST_ORDER.code) && (
+              <form
+                onSubmit={submit(async () => {
+                  await coreHttp.put(`${BASE}/events/${detail.id}/missions`, FRIEND_FIRST_ORDER);
+                })}
+              >
+                <button className={btn2} disabled={busy}>
+                  + Thêm nhiệm vụ “{FRIEND_FIRST_ORDER.title}” (+{FRIEND_FIRST_ORDER.ticketsReward} lượt mỗi bạn)
+                </button>
+              </form>
+            )}
             {[...detail.missions, null].map((m) => (
               <details key={m?.code ?? 'new'} className="rounded-lg border border-stone-200 px-3">
                 <summary className="flex min-h-[44px] items-center text-sm">{m ? `${m.sortOrder}. ${m.title} · +${m.ticketsReward}${m.isActive ? '' : ' · tắt'}` : '+ Thêm nhiệm vụ kênh'}</summary>

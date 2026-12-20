@@ -8,6 +8,12 @@ export const VIEW_PRODUCTS_3 = 'VIEW_PRODUCTS_3';
 export const DAILY_CHECKIN = 'DAILY_CHECKIN';
 export const REFER_FRIEND = 'REFER_FRIEND';
 export const ORDER_199K = 'ORDER_199K';
+/**
+ * Mỗi bạn được mời có đơn đầu đem về thưởng Điểm Xanh đơn đầu (referral/first-order-reward, cờ growth.referral_viral_enabled) trong thời gian
+ * sự kiện thì người mời được nhận lượt. Đếm theo dòng thưởng phía người mời nên kế thừa đủ luật chặn tự mời và trần tháng của thưởng đơn đầu;
+ * REFER_FRIEND chỉ cần bạn đăng ký.
+ */
+export const FRIEND_FIRST_ORDER = 'FRIEND_FIRST_ORDER';
 export const FOLLOW_PREFIX = 'FOLLOW_';
 
 /** Sàn/mạng xã hội không có API kiểm tra follow: máy chủ chỉ đòi khách mở link trước, chờ đủ chừng này rồi mới cho nhận lượt. */
@@ -202,6 +208,15 @@ export const DEFAULT_MISSIONS: readonly MissionSeed[] = [
     ticketsReward: 2,
     maxCompletions: 3,
     sortOrder: 180,
+  },
+  {
+    code: FRIEND_FIRST_ORDER,
+    title: 'Bạn bè đặt đơn đầu',
+    url: null,
+    targetCount: 1,
+    ticketsReward: 2,
+    maxCompletions: 5,
+    sortOrder: 185,
   },
   {
     code: ORDER_199K,

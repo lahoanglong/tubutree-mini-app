@@ -14,6 +14,8 @@ export interface GreenCard {
   wasteItems: number;
   firstOrderReward: { points: number; minOrderAmount: number };
   earnsPoints: boolean;
+  /** Lượt quay vòng quay sự kiện người mời nhận thêm cho mỗi bạn đặt đơn đầu; null khi máy chủ không hứa (hoặc máy chủ cũ chưa có trường). */
+  wheelSpins: number | null;
 }
 
 export const GREEN_CARD_KEY = ['green-card'] as const;
@@ -45,6 +47,8 @@ export function parseGreenCard(body: unknown): GreenCard {
     wasteItems: b.wasteItems,
     firstOrderReward: { points: r.points, minOrderAmount: r.minOrderAmount },
     earnsPoints: b.earnsPoints,
+    // Phần thêm: số lạ thì không hứa lượt, thẻ vẫn hiện.
+    wheelSpins: count(b.wheelSpins) && b.wheelSpins > 0 ? b.wheelSpins : null,
   };
 }
 

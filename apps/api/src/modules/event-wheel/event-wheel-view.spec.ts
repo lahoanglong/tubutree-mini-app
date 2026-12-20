@@ -90,6 +90,11 @@ describe('phần hiển thị của vòng quay sự kiện', () => {
       label: 'Mời bạn',
       to: 'invite',
     });
+    expect(missionButton(mission('FRIEND_FIRST_ORDER', { reward: 2, max: 5 }))).toEqual({
+      kind: 'go',
+      label: 'Mời bạn',
+      to: 'invite',
+    });
     expect(missionButton(mission('ORDER_199K', { reward: 2, claimable: true }))).toEqual({
       kind: 'claim',
       label: 'Nhận +2 lượt',

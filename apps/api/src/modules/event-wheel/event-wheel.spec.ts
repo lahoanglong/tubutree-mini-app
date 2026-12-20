@@ -295,3 +295,58 @@ describe('Admin: số suất quà hiện vật không vượt tồn kho', () => 
     await expect(edit.svc.savePrize('e1', { ...dto(100), id: 'p1' })).resolves.not.toThrow();
   });
 });
+
+describe('nhiệm vụ "Bạn bè đặt đơn đầu" (FRIEND_FIRST_ORDER)', () => {
+  const now = Date.now();
+  const event = {
+    id: 'e1',
+    slug: 'christmas-2026',
+    startsAt: new Date(now - 1000),
+    endsAt: new Date(now + 100_000),
+    isActive: true,
+    configJson: {},
+    prizes: [],
+    missions: [{ code: 'FRIEND_FIRST_ORDER', title: 'Bạn bè đặt đơn đầu', url: null, targetCount: 1, ticketsReward: 2, maxCompletions: 5 }],
+  };
+  const make = (grants: string[], cfg: Record<string, unknown> = {}) => {
+    const values: Record<string, unknown> = { 'event_wheel.enabled': true, 'growth.referral_viral_enabled': true, ...cfg };
+    const prisma: any = {
+      seasonalEvent: { findUnique: jest.fn().mockResolvedValue(event) },
+      user: { findUnique: jest.fn().mockResolvedValue({ phone: '0901234567', phoneVerifiedAt: new Date(), zaloId: 'z', isBlocked: false }) },
+      seasonalEventTicketLedger: { findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]), createMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      seasonalEventSpin: { findMany: jest.fn().mockResolvedValue([]) },
+      seasonalEventGiftClaim: { findMany: jest.fn().mockResolvedValue([]) },
+      pointsTransaction: {
+        findMany: jest.fn().mockResolvedValue(grants.map((f) => ({ reason: `REFERRAL_FIRST_ORDER_REFERRER:${f}` }))),
+        count: jest.fn().mockResolvedValue(0),
+      },
+      $executeRaw: jest.fn().mockResolvedValue(1),
+    };
+    prisma.$transaction = async (fn: (tx: any) => Promise<unknown>) => fn(prisma);
+    const config = { get: async (k: string, fb?: unknown) => (k in values ? values[k] : fb) };
+    return { prisma, svc: new EventWheelService(prisma, config as any, {} as any, { get: () => 's' } as any) };
+  };
+
+  it('mỗi bạn đã đem về thưởng đơn đầu trong mùa là một lần nhận, đọc sổ thưởng của chính người mời trong thời gian sự kiện', async () => {
+    const { svc, prisma } = make(['f1', 'f2']);
+    await svc.claimMission(event.slug, 'FRIEND_FIRST_ORDER', 'u1');
+    expect(prisma.pointsTransaction.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ userId: 'u1', refType: 'REFERRAL', createdAt: { gte: event.startsAt, lt: event.endsAt } }),
+      }),
+    );
+    expect(prisma.seasonalEventTicketLedger.createMany).toHaveBeenCalledWith({
+      data: [
+        { eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:FRIEND_FIRST_ORDER', idempotencyKey: 'm:e1:u1:FRIEND_FIRST_ORDER:1' },
+        { eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:FRIEND_FIRST_ORDER', idempotencyKey: 'm:e1:u1:FRIEND_FIRST_ORDER:2' },
+      ],
+      skipDuplicates: true,
+    });
+  });
+
+  it('bạn chỉ đăng ký, hay cặp bị luật tự mời chặn (không có dòng thưởng đơn đầu): không nhận được lượt', async () => {
+    const { svc, prisma } = make([]);
+    await expect(svc.claimMission(event.slug, 'FRIEND_FIRST_ORDER', 'u1')).rejects.toThrow();
+    expect(prisma.seasonalEventTicketLedger.createMany).not.toHaveBeenCalled();
+  });
+});

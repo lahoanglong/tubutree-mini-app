@@ -698,6 +698,8 @@ test.describe('tubu-w19-01 Mini: màn Đặt hàng thành công gọn ở 375×8
       referralViralEnabled: true,
     });
     api.get('/me/green-card', CARD);
+    // Spec đo bố cục màn đầu: tấm mời tự mở lần đầu (order-invite-nudge) coi như đã thấy, kẻo tấm che phần đo.
+    await page.addInitScript((code) => window.localStorage.setItem('tubu.invite.sheet.v1', code), CARD.referralCode);
     api.post('/events', { accepted: 1 });
     api.get('/config/order-zalo', ORDER_ZALO_STATUS);
     api.allowUnmocked('GET /checkout/shipping-estimate');

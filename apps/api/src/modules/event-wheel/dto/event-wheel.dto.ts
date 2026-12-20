@@ -123,7 +123,7 @@ export class SavePrizeDto {
 export class SaveMissionDto {
   @IsString()
   @Matches(
-    /^(?:FOLLOW_[A-Z0-9_]{1,60}|LOGIN_BONUS|VIEW_PRODUCTS_3|DAILY_CHECKIN|REFER_FRIEND|ORDER_199K)$/,
+    /^(?:FOLLOW_[A-Z0-9_]{1,60}|LOGIN_BONUS|VIEW_PRODUCTS_3|DAILY_CHECKIN|REFER_FRIEND|FRIEND_FIRST_ORDER|ORDER_199K)$/,
     { message: 'Mã nhiệm vụ không hợp lệ. Nhiệm vụ kênh ngoài bắt đầu bằng FOLLOW_.' },
   )
   code!: string;

@@ -142,3 +142,48 @@ describe('OrderSuccess: lời mời bạn sau khi đặt (cờ growth.referral_v
     expect(screen.queryByTestId('order-invite-nudge')).toBeNull();
   });
 });
+
+describe('OrderSuccess: tấm mời tự mở một lần (Post-purchase referral)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.removeItem('tubu.invite.sheet.v1');
+    mocks.getPublicConfig.mockResolvedValue({ ...CONFIG, referralViralEnabled: true });
+    mocks.httpGet.mockImplementation(async (path: string) => (path === '/me/green-card' ? CARD({ wheelSpins: 2 }) : undefined));
+    mocks.share.mockResolvedValue(undefined);
+  });
+
+  it('lần đầu: tấm gọn mở sau một nhịp, nói Điểm Xanh mỗi bên, lượt quay thêm và luật chống tự mời; lần sau chỉ còn dòng mời', async () => {
+    const { unmount } = renderSuccess();
+    const sheet = await screen.findByTestId('order-invite-sheet', {}, { timeout: 3000 });
+    expect(sheet).toHaveTextContent('Bạn bè mua đơn đầu từ 199k, cả hai nhận +100 Điểm Xanh');
+    expect(sheet).toHaveTextContent('Bạn thêm +2 lượt quay cho mỗi bạn');
+    expect(sheet).toHaveTextContent('Chỉ tính bạn mới, không tính tự mời');
+    expect(screen.getByText('Mời bạn, cả hai cùng có quà')).toBeInTheDocument();
+    expect(screen.getByTestId('order-invite-nudge')).toHaveTextContent('Chia sẻ qua Zalo · +2 lượt quay');
+    expect(localStorage.getItem('tubu.invite.sheet.v1')).toBe('LAN2026');
+    unmount();
+
+    renderSuccess();
+    await screen.findByTestId('order-invite-nudge');
+    await act(async () => new Promise((r) => setTimeout(r, 1000)));
+    expect(screen.queryByTestId('order-invite-sheet')).toBeNull();
+  });
+
+  it('nút duy nhất của tấm mở hộp chia sẻ Zalo, ghi green_card_shared surface order_sheet', async () => {
+    renderSuccess();
+    await screen.findByTestId('order-invite-sheet', {}, { timeout: 3000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Chia sẻ qua Zalo' }));
+    await waitFor(() => expect(mocks.share).toHaveBeenCalledTimes(1));
+    expect(mocks.share.mock.calls[0]![0]).toMatchObject({ path: '/?ref=LAN2026' });
+    expect(mocks.trackEvent).toHaveBeenCalledWith('green_card_shared', 'miniapp', { method: 'share', surface: 'order_sheet' });
+  });
+
+  it('không nhận thưởng đơn đầu: không tự mở tấm, không hứa lượt quay', async () => {
+    mocks.httpGet.mockImplementation(async (path: string) => (path === '/me/green-card' ? CARD({ earnsPoints: false, wheelSpins: 2 }) : undefined));
+    renderSuccess();
+    await waitFor(() => expect(greenCardCalls()).toHaveLength(1));
+    await act(async () => new Promise((r) => setTimeout(r, 1000)));
+    expect(screen.queryByTestId('order-invite-sheet')).toBeNull();
+    expect(localStorage.getItem('tubu.invite.sheet.v1')).toBeNull();
+  });
+});
