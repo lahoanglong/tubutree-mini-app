@@ -20,6 +20,16 @@ describe('tỉ lệ trúng', () => {
     ]);
   });
 
+  it('đánh dấu giải sửa được (bật, không phải rương) và hết suất; đúng tập giải mà ratesToWeights đòi, kể cả giải 0% và hết suất', () => {
+    const prizes = [prize('a', 6000), prize('b', 4000), prize('off', 500, { isActive: false }), prize('full', 500, { totalQuota: 2, claimedCount: 2 }), prize('zero', 0)];
+    const r = winRates(prizes);
+    expect(r.map((x) => [x.id, x.editable, x.soldOut])).toEqual([
+      ['a', true, false], ['b', true, false], ['off', false, false], ['full', true, true], ['zero', true, false],
+    ]);
+    const sent = r.filter((x) => x.editable).map((x) => ({ id: x.id, ratePct: x.ratePct }));
+    expect(ratesToWeights(prizes, sent)).toEqual({ weights: new Map([['a', 6000], ['b', 4000], ['full', 0], ['zero', 0]]) });
+  });
+
   it('không có giải nào trong vòng quay thì mọi tỉ lệ là 0, không chia cho 0', () => {
     expect(winRates([prize('a', 0)]).map((x) => x.ratePct)).toEqual([0]);
   });

@@ -16,15 +16,28 @@ export function isInSpinPool(p: RatePrize): boolean {
   return p.isActive && !p.isMilestoneReward && p.weight > 0 && (p.totalQuota === null || p.claimedCount < p.totalQuota);
 }
 
+/** Giải quản trị đặt % được: đang bật và không phải quà rương, kể cả giải 0% hay hết suất. `ratesToWeights` đòi đúng tập này. */
+export const isRateEditable = (p: Pick<RatePrize, 'isActive' | 'isMilestoneReward'>): boolean => p.isActive && !p.isMilestoneReward;
+
 /** Tỉ lệ trúng thực tế (%) của từng giải thường; giải ngoài vòng quay trả 0. Làm tròn 2 số lẻ. */
-export function winRates(prizes: readonly RatePrize[]): { id: string; label: string; weight: number; ratePct: number; inPool: boolean }[] {
+export function winRates(
+  prizes: readonly RatePrize[],
+): { id: string; label: string; weight: number; ratePct: number; inPool: boolean; editable: boolean; soldOut: boolean }[] {
   const pool = prizes.filter(isInSpinPool);
   const total = pool.reduce((s, p) => s + p.weight, 0);
   return prizes
     .filter((p) => !p.isMilestoneReward)
     .map((p) => {
       const inPool = isInSpinPool(p);
-      return { id: p.id, label: p.label, weight: p.weight, inPool, ratePct: inPool && total > 0 ? Math.round((p.weight / total) * 10_000) / 100 : 0 };
+      return {
+        id: p.id,
+        label: p.label,
+        weight: p.weight,
+        inPool,
+        editable: isRateEditable(p),
+        soldOut: p.totalQuota !== null && p.claimedCount >= p.totalQuota,
+        ratePct: inPool && total > 0 ? Math.round((p.weight / total) * 10_000) / 100 : 0,
+      };
     });
 }
 
@@ -36,7 +49,7 @@ export function ratesToWeights(
   prizes: readonly Pick<RatePrize, 'id' | 'isActive' | 'isMilestoneReward'>[],
   rates: readonly { id: string; ratePct: number }[],
 ): { error: string } | { weights: Map<string, number> } {
-  const editable = prizes.filter((p) => p.isActive && !p.isMilestoneReward).map((p) => p.id);
+  const editable = prizes.filter(isRateEditable).map((p) => p.id);
   const seen = new Set<string>();
   for (const r of rates) {
     if (seen.has(r.id)) return { error: 'Một giải bị gửi hai lần.' };
