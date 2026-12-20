@@ -79,7 +79,7 @@ test.describe('w16-01 Mini: lời mời bạn sau khi đặt hàng', () => {
     await expect(sheet).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText('Mời bạn, cả hai cùng có quà')).toBeVisible();
     await expect(sheet).toContainText('Bạn bè mua đơn đầu từ 199k, cả hai nhận +100 Điểm Xanh');
-    await expect(sheet).toContainText('Bạn thêm +2 lượt quay cho mỗi bạn');
+    await expect(sheet).toContainText('Nhận thêm 2 lượt Vòng quay cho mỗi bạn mua');
     await expect(sheet).toContainText('Chỉ tính bạn mới, không tính tự mời');
     const share = page.getByRole('button', { name: 'Chia sẻ qua Zalo', exact: true });
     await expect(share).toHaveCount(1);

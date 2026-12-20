@@ -156,7 +156,7 @@ describe('OrderSuccess: tấm mời tự mở một lần (Post-purchase referra
     const { unmount } = renderSuccess();
     const sheet = await screen.findByTestId('order-invite-sheet', {}, { timeout: 3000 });
     expect(sheet).toHaveTextContent('Bạn bè mua đơn đầu từ 199k, cả hai nhận +100 Điểm Xanh');
-    expect(sheet).toHaveTextContent('Bạn thêm +2 lượt quay cho mỗi bạn');
+    expect(sheet).toHaveTextContent('Nhận thêm 2 lượt Vòng quay cho mỗi bạn mua');
     expect(sheet).toHaveTextContent('Chỉ tính bạn mới, không tính tự mời');
     expect(screen.getByText('Mời bạn, cả hai cùng có quà')).toBeInTheDocument();
     expect(screen.getByTestId('order-invite-nudge')).toHaveTextContent('Chia sẻ qua Zalo · +2 lượt quay');

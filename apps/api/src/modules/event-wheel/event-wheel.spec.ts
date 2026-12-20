@@ -308,7 +308,7 @@ describe('nhiệm vụ "Bạn bè đặt đơn đầu" (FRIEND_FIRST_ORDER)', ()
     prizes: [],
     missions: [{ code: 'FRIEND_FIRST_ORDER', title: 'Bạn bè đặt đơn đầu', url: null, targetCount: 1, ticketsReward: 2, maxCompletions: 5 }],
   };
-  const make = (grants: string[], cfg: Record<string, unknown> = {}) => {
+  const make = (grants: string[], cfg: Record<string, unknown> = {}, returnedOrders: string[] = []) => {
     const values: Record<string, unknown> = { 'event_wheel.enabled': true, 'growth.referral_viral_enabled': true, ...cfg };
     const prisma: any = {
       seasonalEvent: { findUnique: jest.fn().mockResolvedValue(event) },
@@ -317,9 +317,18 @@ describe('nhiệm vụ "Bạn bè đặt đơn đầu" (FRIEND_FIRST_ORDER)', ()
       seasonalEventSpin: { findMany: jest.fn().mockResolvedValue([]) },
       seasonalEventGiftClaim: { findMany: jest.fn().mockResolvedValue([]) },
       pointsTransaction: {
-        findMany: jest.fn().mockResolvedValue(grants.map((f) => ({ reason: `REFERRAL_FIRST_ORDER_REFERRER:${f}` }))),
+        findMany: jest.fn(async (a: { where: { reason: { startsWith?: string } } }) =>
+          a.where.reason.startsWith ? grants.map((f) => ({ reason: `REFERRAL_FIRST_ORDER_REFERRER:${f}`, refId: `o-${f}` })) : [],
+        ),
         count: jest.fn().mockResolvedValue(0),
       },
+      order: {
+        findMany: jest.fn(async (a: { where: { id: { in: string[] } } }) =>
+          a.where.id.in.filter((id) => !returnedOrders.includes(id)).map((id) => ({ id, subtotal: 250_000 })),
+        ),
+      },
+      returnRequest: { findMany: jest.fn().mockResolvedValue([]) },
+      orderItem: { findMany: jest.fn().mockResolvedValue([]) },
       $executeRaw: jest.fn().mockResolvedValue(1),
     };
     prisma.$transaction = async (fn: (tx: any) => Promise<unknown>) => fn(prisma);
@@ -340,6 +349,15 @@ describe('nhiệm vụ "Bạn bè đặt đơn đầu" (FRIEND_FIRST_ORDER)', ()
         { eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:FRIEND_FIRST_ORDER', idempotencyKey: 'm:e1:u1:FRIEND_FIRST_ORDER:1' },
         { eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:FRIEND_FIRST_ORDER', idempotencyKey: 'm:e1:u1:FRIEND_FIRST_ORDER:2' },
       ],
+      skipDuplicates: true,
+    });
+  });
+
+  it('đơn đầu của bạn đã bị trả: lần đó không còn nhận được lượt', async () => {
+    const { svc, prisma } = make(['f1', 'f2'], {}, ['o-f2']);
+    await svc.claimMission(event.slug, 'FRIEND_FIRST_ORDER', 'u1');
+    expect(prisma.seasonalEventTicketLedger.createMany).toHaveBeenCalledWith({
+      data: [{ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:FRIEND_FIRST_ORDER', idempotencyKey: 'm:e1:u1:FRIEND_FIRST_ORDER:1' }],
       skipDuplicates: true,
     });
   });

@@ -117,7 +117,7 @@ describe('OrderSuccess (web): tấm mời tự mở một lần (Post-purchase r
     const sheets = document.querySelectorAll('[data-testid="order-invite-sheet"]');
     expect(sheets).toHaveLength(1);
     expect(sheets[0]!.textContent).toContain('Bạn bè mua đơn đầu từ 199k, cả hai nhận +100 Điểm Xanh');
-    expect(sheets[0]!.textContent).toContain('Bạn thêm +2 lượt quay cho mỗi bạn');
+    expect(sheets[0]!.textContent).toContain('Nhận thêm 2 lượt Vòng quay cho mỗi bạn mua');
     expect(sheets[0]!.textContent).toContain('Chỉ tính bạn mới, không tính tự mời');
     expect(c.querySelector('[data-testid="order-invite-nudge"]')!.textContent).toContain('Chia sẻ qua Zalo · +2 lượt quay');
     expect(window.localStorage.getItem('tubu.invite.sheet.v1')).toBe('LAN2026');
@@ -142,5 +142,18 @@ describe('OrderSuccess (web): tấm mời tự mở một lần (Post-purchase r
     await flush(6);
     expect(share).toHaveBeenCalledTimes(1);
     expect(mocks.track).toHaveBeenCalledWith('green_card_shared', { method: 'share', surface: 'order_sheet' });
+  });
+
+  it('máy tính không có hộp chia sẻ: chép link, tấm vẫn mở và báo đã chép ngay trong tấm (dòng mời của khổ điện thoại đang ẩn)', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, share: undefined, clipboard: { writeText } });
+    await mount();
+    await waitOpen();
+    const sheet = document.querySelector('[data-testid="order-invite-sheet"]')!;
+    const btn = [...sheet.closest('[role="dialog"]')!.querySelectorAll('button')].find((b) => b.textContent === 'Chia sẻ qua Zalo')!;
+    click(btn);
+    await flush(6);
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[data-testid="order-invite-sheet"]')!.textContent).toContain('Đã sao chép link mời bạn');
   });
 });

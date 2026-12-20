@@ -105,8 +105,7 @@ export function OrderInviteNudge() {
       } catch {
         setMsg(fillCopy('invite.copyFailed', { code }));
       }
-      // Lời báo chép nằm dưới dòng mời: đóng tấm để khách đọc được.
-      setSheetOpen(false);
+      // Đường chép giữ tấm mở: lời báo hiện ngay trong tấm (dòng mời có thể nằm ở bố cục đang ẩn của khổ màn kia).
     });
   return (
     <div>
@@ -165,6 +164,11 @@ export function OrderInviteNudge() {
           <Text variant="caption" tone="muted" as="p" style={{ margin: 0 }}>
             {view.rule}
           </Text>
+          {msg && (
+            <p aria-live="polite" className="text-caption" style={{ margin: 0, color: 'var(--color-text-secondary)' }}>
+              {msg}
+            </p>
+          )}
         </div>
       </BottomSheet>
     </div>

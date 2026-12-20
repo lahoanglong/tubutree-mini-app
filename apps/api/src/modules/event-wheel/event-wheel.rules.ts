@@ -210,15 +210,6 @@ export const DEFAULT_MISSIONS: readonly MissionSeed[] = [
     sortOrder: 180,
   },
   {
-    code: FRIEND_FIRST_ORDER,
-    title: 'Bạn bè đặt đơn đầu',
-    url: null,
-    targetCount: 1,
-    ticketsReward: 2,
-    maxCompletions: 5,
-    sortOrder: 185,
-  },
-  {
     code: ORDER_199K,
     title: 'Đặt đơn từ {nguong}',
     url: null,

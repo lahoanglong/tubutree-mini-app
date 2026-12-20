@@ -23,7 +23,7 @@ describe('tấm mời ở màn Đặt hàng thành công', () => {
   });
 
   it('có thêm câu lượt quay khi máy chủ hứa lượt', () => {
-    expect(inviteSheetView(card({ wheelSpins: 2 }))?.spinsLine).toBe('Bạn thêm +2 lượt quay cho mỗi bạn');
+    expect(inviteSheetView(card({ wheelSpins: 2 }))?.spinsLine).toBe('Nhận thêm 2 lượt Vòng quay cho mỗi bạn mua');
   });
 
   it('không hiện khi tài khoản không nhận thưởng hay thưởng 0 (không hứa suông)', () => {

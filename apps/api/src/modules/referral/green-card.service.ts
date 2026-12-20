@@ -59,8 +59,8 @@ export class GreenCardService {
       wasteItems: Math.max(0, waste._sum.receivedQty ?? 0),
       firstOrderReward: { points: rules.points, minOrderAmount: rules.minOrder },
       earnsPoints,
-      // Lượt chỉ đến khi thưởng đơn đầu được ghi: không nhận thưởng thì cũng không hứa lượt.
-      wheelSpins: earnsPoints ? wheelSpins : null,
+      // Lượt chỉ đến khi thưởng đơn đầu được ghi: không nhận thưởng thì cũng không hứa lượt. Vòng quay chỉ cho tài khoản có SĐT nhận lượt.
+      wheelSpins: earnsPoints && user.phone ? wheelSpins : null,
     };
   }
 }

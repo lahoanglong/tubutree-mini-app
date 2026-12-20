@@ -23,7 +23,7 @@ export const GREEN_CARD_COPY = {
   statPoints: 'Điểm Xanh đã nhận',
   // Tấm mời ở màn Đặt hàng thành công (`invite-sheet.ts`): tiêu đề, câu lượt quay, câu luật chống tự mời, đuôi lượt quay ở dòng mời.
   sheetTitle: 'Mời bạn, cả hai cùng có quà',
-  sheetSpins: 'Bạn thêm +{n} lượt quay cho mỗi bạn',
+  sheetSpins: 'Nhận thêm {n} lượt Vòng quay cho mỗi bạn mua',
   sheetRule: 'Chỉ tính bạn mới, không tính tự mời',
   rowSpins: '+{n} lượt quay',
 } as const;
@@ -48,7 +48,7 @@ export const GREEN_CARD_COPY_MAX: Record<GreenCardCopyKey, number> = {
   statSucceeded: 20,
   statPoints: 20,
   sheetTitle: 28,
-  sheetSpins: 40,
+  sheetSpins: 46,
   sheetRule: 36,
   rowSpins: 16,
 };

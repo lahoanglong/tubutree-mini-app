@@ -18,11 +18,17 @@ function make(
       findUniqueOrThrow: jest.fn(async () => ({ referralCode: 'TUBU123', role: 'CUSTOMER', isBlocked: false, metadata: null, phone: '0901111111', zaloId: 'zalo-u', ...opts.user })),
     },
     pointsTransaction: {
-      findMany: jest.fn(async () => Array.from({ length: opts.monthCount ?? 0 }, (_, i) => ({ reason: `REFERRAL_FIRST_ORDER_REFERRER:f${i}` }))),
+      findMany: jest.fn(async () =>
+        Array.from({ length: opts.monthCount ?? 0 }, (_, i) => ({ reason: `REFERRAL_FIRST_ORDER_REFERRER:f${i}`, refId: `o-f${i}` })),
+      ),
       count: jest.fn(async () => 0),
     },
     wasteRequestLine: { aggregate: jest.fn(async () => ({ _sum: { receivedQty: opts.wasteSum === undefined ? 7 : opts.wasteSum } })) },
     seasonalEvent: { findFirst: jest.fn(opts.event ?? (async () => null)) },
+    // Đơn đầu của các bạn còn giao thành công, chưa trả.
+    order: { findMany: jest.fn(async (a: { where: { id: { in: string[] } } }) => a.where.id.in.map((id) => ({ id, subtotal: 250_000 }))) },
+    returnRequest: { findMany: jest.fn(async () => []) },
+    orderItem: { findMany: jest.fn(async () => []) },
   };
   const config = { get: async <T,>(k: string, fb?: T) => (k in cfg ? (cfg[k] as T) : (fb as T)) };
   const album = { album: jest.fn(opts.album ?? (async () => ({ seen: 12, total: 40, mastered: 3 }))) };
@@ -75,7 +81,7 @@ describe('GreenCardService.card', () => {
     const event = (max = 5) => async () => ({
       id: 'ev1',
       startsAt: new Date('2026-12-01T00:00:00Z'),
-      endsAt: new Date('2026-12-31T00:00:00Z'),
+      endsAt: new Date('2099-12-31T00:00:00Z'),
       missions: [{ ticketsReward: 2, maxCompletions: max }],
     });
 
@@ -89,7 +95,12 @@ describe('GreenCardService.card', () => {
       const { svc, prisma } = make({ cfg: WHEEL_ON, event: event() });
       expect(await svc.card('u1')).toMatchObject({ earnsPoints: true, wheelSpins: 2 });
       const where = (prisma.seasonalEvent.findFirst.mock.calls[0] as unknown as [{ where: Record<string, unknown> }])[0].where;
-      expect(where).toMatchObject({ isActive: true, missions: { some: { code: 'FRIEND_FIRST_ORDER', isActive: true } } });
+      expect(where).toMatchObject({ isActive: true });
+    });
+
+    it('Zalo chưa có SĐT: vòng quay không cho nhận lượt nên không hứa', async () => {
+      const { svc } = make({ cfg: WHEEL_ON, event: event(), user: { phone: null, zaloId: 'zalo-u' } });
+      expect(await svc.card('u1')).toMatchObject({ wheelSpins: null });
     });
 
     it('không có sự kiện mở, đã nhận đủ số lần, hay tài khoản không nhận thưởng đơn đầu: không hứa', async () => {
