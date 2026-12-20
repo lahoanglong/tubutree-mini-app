@@ -376,6 +376,16 @@ describe('applyAddressPaste', () => {
     expect(t.state.geo.wardCode).toBe('');
   });
 
+  it('tỉnh cũ chung mã (dữ liệu Pancake thật): form điền sẵn Bà Rịa-Vũng Tàu, dán địa chỉ Hồ Chí Minh thì đổi tên tỉnh, không ghép phường HCM với tên BR-VT', async () => {
+    const VT = { code: '84_VN129', name: 'Bà Rịa-Vũng Tàu' };
+    const HCM_OLD = { code: '84_VN129', name: 'Hồ Chí Minh' };
+    const t = host(blank, { province: VT.name, provinceCode: VT.code, ward: '', wardCode: '' });
+    t.h.provinces = async () => [VT, { code: '84_VN129', name: 'Bình Dương' }, HCM_OLD];
+    t.h.communes = async () => [{ code: 'w-bt', name: 'Phường Bến Thành' }];
+    await applyAddressPaste('Lê Hoa 0987654321, 12 Lê Lợi, P. Bến Thành, Hồ Chí Minh', 'street', t.h);
+    expect(t.state.geo).toEqual({ province: 'Hồ Chí Minh', provinceCode: '84_VN129', ward: 'Phường Bến Thành', wardCode: 'w-bt' });
+  });
+
   it('khách đã chọn đúng tỉnh mà chưa chọn phường: khớp phường', async () => {
     const t = host(blank, { province: HCM.name, provinceCode: HCM.code, ward: '', wardCode: '' }, ['geo']);
     await applyAddressPaste('Lê Hoa 0987654321, 12 Lê Lợi, P. Bến Thành, HCM', 'street', t.h);

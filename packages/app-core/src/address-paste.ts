@@ -421,7 +421,8 @@ export async function applyAddressPaste<G extends PasteGeo>(text: string, target
   const { form, geo } = host.read();
   const p = paste.province;
   const geoFree = !geo.provinceCode || free('geo');
-  const takeProvince = !!p && geoFree && geo.provinceCode !== p.code;
+  // So cả tên: Pancake gắn nhiều tỉnh cũ chung một mã (xem geo-option.ts).
+  const takeProvince = !!p && geoFree && (geo.provinceCode !== p.code || geo.province !== p.name);
   const clearWard = !takeProvince && !!(p || paste.ward) && !!geo.wardCode && free('geo') && (!p || p.code === geo.provinceCode);
   const wardInto = p && paste.ward && (takeProvince || (geo.provinceCode === p.code && (!geo.wardCode || clearWard))) ? p.code : '';
 
