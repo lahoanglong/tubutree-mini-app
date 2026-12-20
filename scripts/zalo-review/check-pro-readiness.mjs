@@ -14,7 +14,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkSubmission, diskFiles } from './check-submission.mjs';
+import { checkSubmission, diskFiles, sdkImports } from './check-submission.mjs';
 
 export const TOTAL_CAP_BYTES = 2385 * 1024;
 export const ENTRY_CAP_BYTES = 312 * 1024;
@@ -29,6 +29,8 @@ export const FILES = {
   miniPermissions: 'apps/miniapp/zalo-permissions.json',
 };
 const MINI_SRC = 'apps/miniapp/src';
+/** API thanh toán zmp-sdk/apis (2.51.x export cả ở ngoài cùng lẫn trong CheckoutSDK): Mini App không được import hay khai quyền cái nào. */
+export const PAYMENT_APIS = new Set(['CheckoutSDK', 'CheckoutKit', 'Payment', 'createOrder', 'checkTransaction', 'selectPaymentMethod', 'createOrderIAP', 'purchase']);
 const KEY_NAME = 'ZALO_CHECKOUT_PRIVATE_KEY';
 
 const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -119,13 +121,28 @@ export function checkCheckoutSdk(files) {
 
   // Checkout tạm gỡ khỏi Mini App theo lệnh chủ 20/12 (Zalo từ chối bản có SDK mà chưa ghi nhận thanh toán qua SDK); bật lại khi có merchant ZaloPay.
   // Máy chủ giữ nguyên nên các mục hmac/route/key ở trên vẫn kiểm; phía Mini App kiểm ngược: mã chạy được (bỏ chú thích, bỏ spec) không còn SDK.
-  const miniCode = miniFiles.map((p) => [p, strip(files.read(p) ?? '')]);
-  const sdkUse = miniCode.filter(([, s]) => /\bCheckoutSDK\b/.test(s)).map(([p]) => p);
-  add('mini.no-sdk', sdkUse.length === 0, sdkUse.length === 0 ? `không tệp nào trong ${MINI_SRC} dùng CheckoutSDK` : `Mini App còn dùng CheckoutSDK: ${sdkUse.join(', ')}`);
-  const endpointUse = miniCode.filter(([, s]) => s.includes('/payments/zalo-checkout/')).map(([p]) => p);
+  const miniCode = miniFiles.map((p) => [p, files.read(p) ?? '']);
+  const sdkUse = miniCode.flatMap(([p, raw]) => {
+    const apis = sdkImports(p, raw).named.map((n) => n.api).filter((a) => PAYMENT_APIS.has(a));
+    if (/\bCheckoutSDK\b/.test(strip(raw)) && !apis.includes('CheckoutSDK')) apis.push('CheckoutSDK');
+    return apis.length ? [`${p} (${[...new Set(apis)].join(', ')})`] : [];
+  });
+  add('mini.no-sdk', sdkUse.length === 0, sdkUse.length === 0 ? `không tệp nào trong ${MINI_SRC} dùng API thanh toán của zmp-sdk` : `Mini App còn dùng API thanh toán: ${sdkUse.join('; ')}`);
+  const endpointUse = miniCode.filter(([, raw]) => strip(raw).includes('/payments/zalo-checkout/')).map(([p]) => p);
   add('mini.no-endpoints', endpointUse.length === 0, endpointUse.length === 0 ? 'Mini App không gọi /payments/zalo-checkout/*' : `Mini App còn gọi /payments/zalo-checkout/: ${endpointUse.join(', ')}`);
-  const permsHasSdk = /"CheckoutSDK"\s*:/.test(permsRaw);
-  add('mini.permissions', !permsHasSdk, permsHasSdk ? `${FILES.miniPermissions} còn khai CheckoutSDK` : `${FILES.miniPermissions} không khai CheckoutSDK`);
+  let declared;
+  try {
+    const perms = JSON.parse(permsRaw);
+    declared = [...Object.keys(perms.noScopeApis ?? {}), ...Object.values(perms.scopes ?? {}).flatMap((s) => s?.apis ?? [])];
+  } catch {
+    declared = null;
+  }
+  const permPay = (declared ?? []).filter((a) => PAYMENT_APIS.has(a));
+  add(
+    'mini.permissions',
+    declared !== null && permPay.length === 0,
+    declared === null ? `${FILES.miniPermissions} không phải JSON hợp lệ` : permPay.length === 0 ? `${FILES.miniPermissions} không khai API thanh toán` : `${FILES.miniPermissions} còn khai: ${permPay.join(', ')}`,
+  );
   return out;
 }
 

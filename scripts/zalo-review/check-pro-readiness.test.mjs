@@ -129,9 +129,22 @@ test('chữ CheckoutSDK chỉ trong chú thích hoặc spec thì không tính', 
   assert.deepEqual(failedIds(checkCheckoutSdk(withMiniFile('apps/miniapp/src/a.spec.ts', "vi.mock('zmp-sdk/apis', () => ({ CheckoutSDK: {} }));"))), []);
 });
 
+test('Mini App import API thanh toán ở ngoài cùng của zmp-sdk (createOrder, đổi tên) thì đỏ mini.no-sdk', () => {
+  const bad = checkCheckoutSdk(withMiniFile('apps/miniapp/src/services/pay.ts', "import { createOrder as mk, checkTransaction } from 'zmp-sdk/apis';\nmk({}); checkTransaction({});"));
+  assert.deepEqual(failedIds(bad), ['mini.no-sdk']);
+  assert.match(bad.find((c) => c.id === 'mini.no-sdk').detail, /createOrder/);
+});
+
 test('zalo-permissions.json khai lại CheckoutSDK thì đỏ mini.permissions', () => {
   const f = patched(FILES.miniPermissions, (s) => s.replace('"openChat":', '"CheckoutSDK": "x",\n    "openChat":'));
   assert.deepEqual(failedIds(checkCheckoutSdk(f)), ['mini.permissions']);
+});
+
+test('API thanh toán khai trong mảng apis của một scope cũng đỏ mini.permissions', () => {
+  const f = patched(FILES.miniPermissions, (s) => s.replace('"apis": ["getPhoneNumber"]', '"apis": ["getPhoneNumber", "createOrder"]'));
+  const bad = checkCheckoutSdk(f).find((c) => c.id === 'mini.permissions');
+  assert.equal(bad.ok, false);
+  assert.match(bad.detail, /createOrder/);
 });
 
 test('thiếu tệp nguồn thì báo rõ tệp nào', () => {
