@@ -360,7 +360,6 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'offers.codesCollapse': 12,
 
   // Combo và mua kèm
-  'combo.total': null,
   'combo.tileTag': 9,
   // Chữ của P15, không có trong ux-copy mục C: tiêu đề theo 01-thiet-ke §3 (PDP), nút theo review/a11y.md B7 ("Thêm {n} món vào giỏ", dài hơn "Thêm"
   // vì có số món). Số ký tự là số đo thực của chữ ở trường hợp xấu nhất (n = 3), không phải con số của ux-copy.
@@ -825,7 +824,6 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'freeship.shopMoreAria': null,
   'freeship.shopMoreAriaTubu': null,
   'cart.voucherHint.apply': 50,
-  'cart.voucherHint.applyCta': 10,
   'cart.voucherHint.rowSaving': null,
   'cart.voucherHint.applyAria': null,
   'cart.voucherHint.rowAria': null,

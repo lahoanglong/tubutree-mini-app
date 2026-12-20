@@ -499,7 +499,7 @@ export function CouponBox({
       loading={quick.applying}
       onPress={quick.onApply}
     >
-      {fillCopy('cart.voucherHint.applyCta')}
+      {fillWebCopy('cart.voucherHint.applyCta')}
     </Button>
   );
 

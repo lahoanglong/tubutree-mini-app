@@ -102,6 +102,7 @@ export const WEB_ONLY_COPY: Record<string, string> = {
   'mealKit.added': 'Đã thêm {n} món vào giỏ',
   'mealKit.freeship': 'Đủ Miễn phí giao hàng',
   'mealKit.gap': 'Thêm {amount} để Miễn phí giao hàng',
+  'cart.voucherHint.applyCta': 'Áp dụng',
 };
 
 export function fillWebCopy(key: string, vars: Record<string, string | number> = {}): string {
@@ -207,4 +208,5 @@ export const WEB_ONLY_COPY_MAX: Record<string, number | null> = {
   'mealKit.added': 30,
   'mealKit.freeship': 24,
   'mealKit.gap': 45,
+  'cart.voucherHint.applyCta': 10,
 };

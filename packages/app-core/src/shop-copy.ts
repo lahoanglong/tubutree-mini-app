@@ -305,7 +305,6 @@ export const SHOP_COPY: Record<string, string> = {
   'offers.codesCollapse': 'Thu gọn',
 
   // Combo và mua kèm
-  'combo.total': 'Tổng {price} · Tiết kiệm {save}',
   'addon.condition': 'Chỉ khi mua cùng {name}',
   'addon.add': 'Thêm {n} món vào giỏ',
   'addon.added': 'Đã thêm vào giỏ',
@@ -793,7 +792,6 @@ export const SHOP_COPY: Record<string, string> = {
   'freeship.shopMoreAriaTubu':
     'Mua thêm: còn thiếu {price} để được Miễn phí giao hàng cho phần hàng Tubu Tree giao',
   'cart.voucherHint.apply': '🎟️ Bạn có mã giảm giá {amount} đủ điều kiện',
-  'cart.voucherHint.applyCta': 'Áp dụng',
   'cart.voucherHint.rowSaving': 'Áp dụng giảm {x}',
   'cart.voucherHint.applyAria': 'Áp dụng ngay mã {code}',
   'cart.voucherHint.rowAria': 'Mã giảm giá, áp dụng giảm {x} với mã {code}',

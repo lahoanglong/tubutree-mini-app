@@ -68,9 +68,11 @@ const mount = async (subtotal = 300000, shippingFee: number | null = null) => {
 };
 const card = (box: HTMLElement, code: string) => box.querySelector<HTMLButtonElement>(`button[aria-label$="mã ${code}"]`)!.closest('li')!;
 
-// Lời ví trống là chunk dynamic(): nạp sẵn một lần (như trình duyệt đã có chunk), để ca ví trống không phụ thuộc thời gian dịch module khi máy bận.
+// Lời ví trống và tấm trượt là chunk dynamic(): nạp sẵn một lần (như trình duyệt đã có chunk), để các ca không phụ thuộc
+// thời gian dịch module khi máy bận (runner CI chạy cả bộ web từng làm waitDialog() hết lượt chờ).
 beforeAll(async () => {
   await import('@/components/mini/empty-state');
+  await import('@/components/mini/bottom-sheet');
 });
 
 beforeEach(() => {

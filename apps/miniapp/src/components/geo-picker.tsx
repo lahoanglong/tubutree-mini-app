@@ -1,7 +1,7 @@
 import { useId, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, TriangleAlert } from 'lucide-react';
-import { findGeoOption, geoOptionKey } from '@tubutree/app-core/geo-option';
+import { findGeoOption } from '@tubutree/app-core/geo-option';
 import { getProvinces, getCommunes, type GeoOption } from '../services/geo-api';
 import { includesFolded } from '../utils/vn-fold';
 import { vi } from '../i18n/vi';
@@ -144,7 +144,7 @@ function GeoSelect({
   label: string;
   placeholder: string;
   options: readonly GeoOption[];
-  /** Dòng đang chọn; so bằng `geoOptionKey` vì nhiều tỉnh cũ chung mã. */
+  /** Dòng đang chọn, là phần tử của `options` nên so tham chiếu; nhiều tỉnh cũ chung mã nên không so bằng mã. */
   selected: GeoOption | undefined;
   invalid: boolean;
   errorId?: string;
@@ -153,7 +153,6 @@ function GeoSelect({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const selectedKey = selected ? geoOptionKey(selected) : '';
   const shown = filterGeoOptions(options, query);
 
   const close = () => {
@@ -224,10 +223,10 @@ function GeoSelect({
           )}
           {shown.map((o) => (
             <button
-              key={geoOptionKey(o)}
+              key={`${o.code}|${o.name}`}
               type="button"
               role="option"
-              aria-selected={geoOptionKey(o) === selectedKey}
+              aria-selected={o === selected}
               onClick={() => pick(o)}
               style={{
                 display: 'block',
@@ -242,7 +241,7 @@ function GeoSelect({
                 cursor: 'pointer',
               }}
             >
-              <Text variant="body-md" style={geoOptionKey(o) === selectedKey ? { fontWeight: 600 } : undefined}>
+              <Text variant="body-md" style={o === selected ?{ fontWeight: 600 } : undefined}>
                 {o.name}
               </Text>
             </button>
