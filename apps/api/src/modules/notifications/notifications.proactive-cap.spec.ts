@@ -42,7 +42,8 @@ function setup(opts: { mergedSources?: string[]; templateCode: string; capOn?: b
   const add = jest.fn().mockResolvedValue({});
   const remove = jest.fn().mockResolvedValue(1);
   const record = jest.fn().mockResolvedValue(undefined);
-  const values: Record<string, unknown> = { 'notify.proactive_cap_enabled': opts.capOn ?? false };
+  // Trần 1 tin/ngày để mỗi ca thử cơ chế hết lượt bằng một tin có sẵn; mặc định 2 tin/ngày thử ở notifications.fatigue-guard.spec.
+  const values: Record<string, unknown> = { 'notify.proactive_cap_enabled': opts.capOn ?? false, 'notify.proactive_per_day': 1 };
   const config = { get: async <T>(k: string, fb?: T): Promise<T> => (k in values ? (values[k] as T) : (fb as T)) } as unknown as SystemConfigService;
   const send = jest.fn().mockResolvedValue({ ok: true });
   const svc = new NotificationsService(
