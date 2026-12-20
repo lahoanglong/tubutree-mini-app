@@ -36,8 +36,8 @@ describe('Review: hiện lại đánh giá ảnh chưa duyệt đi qua approve, 
     jest.restoreAllMocks();
   });
 
-  // Mặc định cấu hình thưởng (không ghi system_config): 100 Điểm Xanh/đánh giá ảnh, trần 3 đánh giá/ngày.
-  const REWARD = 100;
+  // Mặc định cấu hình thưởng (không ghi system_config): 50 Điểm Xanh/đánh giá ảnh (chủ chốt C5 20/12), trần 3 đánh giá/ngày.
+  const REWARD = 50;
 
   async function hiddenInQueue(over: { approvedAt?: Date | null } = {}) {
     const tag = randCode(8);

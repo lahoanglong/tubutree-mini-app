@@ -947,7 +947,8 @@ describe('Đặt hàng không đăng nhập trên web (real Postgres)', () => {
       expect(o.items.filter((i) => i.isGift).map((i) => [i.variationId, i.unitPrice])).toEqual([[giftVariationId, 0]]);
       // Trần gộp mã + Điểm Xanh: khách vãng lai không có đường giảm nào ngoài giá Giờ vàng, nên giảm từ mã/điểm = 0 ≤ 20%.
       expect(o.discount + o.pointsDiscount).toBeLessThanOrEqual(Math.floor(o.subtotal * 0.2));
-      expect(PHOTO_REWARD_POINTS_DEFAULT).toBe(100);
+      // Chủ chốt C5 (20/12): thưởng đánh giá có ảnh 50 Điểm Xanh.
+      expect(PHOTO_REWARD_POINTS_DEFAULT).toBe(50);
     });
   });
 
