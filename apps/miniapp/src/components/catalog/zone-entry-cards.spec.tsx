@@ -24,7 +24,7 @@ describe('ZoneEntryCards (TB-83)', () => {
     cfg.zoneCards = [{ key: 'food', slug: '' }, { key: 'gifts', slug: 'qua-tang' }];
     view();
     expect(screen.queryByText('Thực phẩm')).toBeNull();
-    expect(screen.getByText('Hoa tươi')).toBeTruthy();
+    expect(screen.getByText('Quà tặng')).toBeTruthy();
   });
 
   it('bấm thẻ dẫn tới /s/<slug>; thẻ Tubu dẫn tới /browse; hub không có thẻ Tubu', () => {
