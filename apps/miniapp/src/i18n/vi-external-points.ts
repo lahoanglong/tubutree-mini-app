@@ -2,17 +2,8 @@
 import { MARKETPLACE_CLAIM_COPY } from '@tubutree/app-core/marketplace-claim-copy';
 
 export const viExternalPoints = {
-  // Chữ gửi mã, kết quả, lịch sử và câu từ chối dùng chung với web `/quet-ma` (W44).
+  // Chữ gửi mã, kết quả, lịch sử và câu từ chối dùng chung với web `/quet-ma` (W44). Từ C7 Mini cũng nhập đủ 10 số nên không còn chữ riêng "4 số cuối".
   ...MARKETPLACE_CLAIM_COPY,
-  // Hộp nhập của Mini chỉ nhận 4 số cuối (web nhập đủ số), nên mọi chữ dẫn tới hộp đó trên Mini nói "4 số cuối".
-  state: { ...MARKETPLACE_CLAIM_COPY.state, needPhone: 'Nhập 4 số cuối' },
-  reject: {
-    ...MARKETPLACE_CLAIM_COPY.reject,
-    PHONE_CONFIRM_REQUIRED: 'Bạn xác nhận 4 số cuối SĐT nhận hàng để tích điểm đơn này.',
-    PHONE_CONFIRM_WRONG: '4 số cuối SĐT nhận hàng chưa khớp.',
-  },
-  phone4Later: 'Đơn này chưa tích điểm. Có phiếu giao thì chạm đơn ở lịch sử để nhập 4 số cuối.',
-  phone4RetryTitle: 'Chờ bạn nhập 4 số cuối',
   title: 'Tích điểm đơn sàn',
   closedTitle: 'Chưa mở',
   closedBody: 'Tính năng tích điểm đơn sàn chưa mở. Bạn quay lại sau nhé.',

@@ -35,8 +35,8 @@ import {
   claimStateView,
   isPastMilestone,
   marketplaceChannelName,
-  phoneConfirmErrorText,
 } from '@tubutree/app-core/marketplace-claim-copy';
+import { phoneFullErrorText } from '@tubutree/app-core/marketplace-photo-claim-copy';
 import { useLockedMutation } from '../components/game/use-locked-mutation';
 import { AuthPhaseView } from '../components/ui/auth-gate';
 import { useAuthPhase } from '../hooks/use-auth-phase';
@@ -243,7 +243,7 @@ function SupportButton({ maskedCode }: { maskedCode: string }) {
   );
 }
 
-/** Dòng lịch sử đang mở hộp nhập 4 số cuối (W59): dòng nào, sàn, mã che, câu lỗi máy chủ, đơn đã khoá chưa, lần trả lời thứ mấy. */
+/** Dòng lịch sử đang mở hộp nhập SĐT người nhận (W59): dòng nào, sàn, mã che, câu lỗi máy chủ, đơn đã khoá chưa, lần trả lời thứ mấy, gợi ý đã che. */
 interface HistoryRetry {
   target: PhoneRetryTarget;
   channel: string | null;
@@ -251,11 +251,15 @@ interface HistoryRetry {
   error: string | null;
   locked: boolean;
   attempt: number;
+  hint: string | null;
 }
 
+/** Câu lỗi trong hộp nhập đủ 10 số theo mã PHONE_CONFIRM_* (C7: cùng câu với web R52); null ở lần hỏi đầu. */
+const confirmErrorText = (p: { code: string; remainingAttempts: number | null }) => phoneFullErrorText(p.code, p.remainingAttempts, PHONE_CONFIRM_COPY.locked);
+
 /**
- * "Đơn sàn của bạn". W59 (PO 28/11): mã dừng ở bước 4 số cuối (`needsPhone`) và claim chờ chỉ vì SĐT (`phoneRetry`) là dòng chạm được: khách nhập
- * 4 số cuối SĐT người nhận ngay tại đây, không quét lại; cùng luồng với web `/quet-ma`.
+ * "Đơn sàn của bạn". W59 (PO 28/11): mã dừng ở bước nhập SĐT (`needsPhone`) và claim chờ chỉ vì SĐT (`phoneRetry`) là dòng chạm được: khách nhập
+ * đủ 10 số SĐT người nhận ngay tại đây, không quét lại; cùng luồng với web `/quet-ma`.
  */
 export function ClaimList() {
   const qc = useQueryClient();
@@ -265,7 +269,7 @@ export function ClaimList() {
   const [notice, setNotice] = useState<string | null>(null);
   const q = useQuery({ queryKey: ['external-claims', page], queryFn: () => getMyExternalClaims(page, PAGE_SIZE) });
   const send = useLockedMutation({
-    mutationFn: (v: { target: PhoneRetryTarget; last4: string; channel: string | null }) => retryExternalClaimPhone(v.target, v.last4),
+    mutationFn: (v: { target: PhoneRetryTarget; phone: string; channel: string | null }) => retryExternalClaimPhone(v.target, v.phone),
     onSuccess: (result, v) => {
       haptic('medium');
       setDone({ result, channel: result.channel ?? v.channel });
@@ -279,7 +283,14 @@ export function ClaimList() {
         haptic('light');
         setRetry((c) =>
           c
-            ? { ...c, channel: prompt.channel ?? c.channel, error: phoneConfirmErrorText(prompt.code, prompt.remainingAttempts), locked: prompt.code === 'PHONE_CONFIRM_LOCKED', attempt: c.attempt + 1 }
+            ? {
+                ...c,
+                channel: prompt.channel ?? c.channel,
+                error: confirmErrorText(prompt),
+                locked: prompt.code === 'PHONE_CONFIRM_LOCKED',
+                attempt: c.attempt + 1,
+                hint: prompt.phoneHint ?? c.hint,
+              }
             : c,
         );
         return undefined;
@@ -298,7 +309,7 @@ export function ClaimList() {
   const open = (target: PhoneRetryTarget, channel: string | null, maskedCode: string) => {
     setDone(null);
     setNotice(null);
-    setRetry({ target, channel, maskedCode, error: null, locked: false, attempt: 0 });
+    setRetry({ target, channel, maskedCode, error: null, locked: false, attempt: 0, hint: null });
   };
   const sheet = (
     <PhoneConfirmSheet
@@ -308,8 +319,9 @@ export function ClaimList() {
       locked={retry?.locked ?? false}
       pending={send.isPending}
       attempt={retry?.attempt ?? 0}
-      onSubmit={(last4) => {
-        if (retry) send.mutate({ target: retry.target, last4, channel: retry.channel });
+      hint={retry?.hint ?? null}
+      onSubmit={(phone) => {
+        if (retry) send.mutate({ target: retry.target, phone, channel: retry.channel });
       }}
       onClose={() => setRetry(null)}
       onSupport={hasOA && retry ? () => openOAChat(t.chatSupportMessage(retry.maskedCode)) : undefined}
@@ -342,7 +354,7 @@ export function ClaimList() {
       {needsPhone.length > 0 && (
         <div data-testid="claim-needs-phone" style={{ marginBottom: 'var(--space-inline-md)' }}>
           <Text variant="label" tone="secondary" as="div" style={{ marginBottom: 'var(--space-stack-xs)' }}>
-            {t.phone4RetryTitle}
+            {PHONE_CONFIRM_COPY.retryTitle}
           </Text>
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 'var(--space-stack-sm)' }}>
             {needsPhone.map((n) => (
@@ -452,7 +464,7 @@ function OaInvite({ onDone }: { onDone: (note: string | null) => void }) {
   );
 }
 
-/** Đang hỏi 4 số cuối SĐT người nhận (W46): mã và cách nhập để gửi lại, sàn của đơn, câu lỗi máy chủ trả và đơn đã bị khoá chưa. */
+/** Đang hỏi SĐT người nhận (W46, C7 đủ 10 số): mã và cách nhập để gửi lại, sàn của đơn, câu lỗi máy chủ trả, đơn đã bị khoá chưa, gợi ý đã che. */
 interface PhoneConfirm {
   code: string;
   via: 'scan' | 'typed';
@@ -460,6 +472,7 @@ interface PhoneConfirm {
   error: string | null;
   locked: boolean;
   attempt: number;
+  hint: string | null;
 }
 
 function ClaimForm({ fromCard, channel, initialCode, codeParamRejected }: { fromCard: boolean; channel: string | null; initialCode: string; codeParamRejected: boolean }) {
@@ -517,8 +530,8 @@ function ClaimForm({ fromCard, channel, initialCode, codeParamRejected }: { from
   // Khoá của Button chỉ giữ tới khi Promise của `send` xong (ngay sau mutate khi đã có SĐT) và không phủ nút `sharePhone`;
   // khoá này giữ tới khi API trả lời, chung cho cả gõ tay, quét QR và chia sẻ SĐT.
   const submit = useLockedMutation({
-    mutationFn: (v: { code: string; via: 'scan' | 'typed'; last4?: string }) =>
-      v.last4 ? submitExternalClaim(v.code, v.via, v.last4) : submitExternalClaim(v.code, v.via),
+    mutationFn: (v: { code: string; via: 'scan' | 'typed'; phone?: string }) =>
+      v.phone ? submitExternalClaim(v.code, v.via, v.phone) : submitExternalClaim(v.code, v.via),
     onSuccess: (r) => {
       haptic('medium');
       setResult(r);
@@ -537,7 +550,7 @@ function ClaimForm({ fromCard, channel, initialCode, codeParamRejected }: { from
       setNotice(null);
       const prompt = externalClaimPhoneConfirm(e);
       if (prompt) {
-        // SĐT người nhận trên đơn khác SĐT tài khoản (W46): hỏi 4 số cuối rồi gửi lại đúng mã đó; sai, khoá thì báo trong hộp.
+        // SĐT người nhận trên đơn khác SĐT tài khoản (W46): hỏi đủ 10 số rồi gửi lại đúng mã đó; sai, khoá thì báo trong hộp.
         if (prompt.code !== 'PHONE_CONFIRM_REQUIRED') haptic('light');
         setError(null);
         setRejectedCode(null);
@@ -545,14 +558,15 @@ function ClaimForm({ fromCard, channel, initialCode, codeParamRejected }: { from
           code: v.code,
           via: v.via,
           channel: prompt.channel ?? c?.channel ?? null,
-          error: phoneConfirmErrorText(prompt.code, prompt.remainingAttempts),
+          error: confirmErrorText(prompt),
           locked: prompt.code === 'PHONE_CONFIRM_LOCKED',
           attempt: (c?.attempt ?? 0) + 1,
+          hint: prompt.phoneHint ?? c?.hint ?? null,
         }));
         return undefined;
       }
-      // Mất mạng hay máy chủ lỗi khi đang ở hộp 4 số: báo ngay trong hộp, khách gửi lại được mà không mất mã.
-      if (v.last4 && !externalClaimRejectCode(e) && !isStaleStateError(e)) {
+      // Mất mạng hay máy chủ lỗi khi đang ở hộp nhập SĐT: báo ngay trong hộp, khách gửi lại được mà không mất mã.
+      if (v.phone && !externalClaimRejectCode(e) && !isStaleStateError(e)) {
         setConfirm((c) => (c ? { ...c, error: getErrorMessage(e), attempt: c.attempt + 1 } : c));
         return undefined;
       }
@@ -769,13 +783,14 @@ function ClaimForm({ fromCard, channel, initialCode, codeParamRejected }: { from
         locked={confirm?.locked ?? false}
         pending={submit.isPending}
         attempt={confirm?.attempt ?? 0}
-        onSubmit={(last4) => {
-          if (confirm) submit.mutate({ code: confirm.code, via: confirm.via, last4 });
+        hint={confirm?.hint ?? null}
+        onSubmit={(phone) => {
+          if (confirm) submit.mutate({ code: confirm.code, via: confirm.via, phone });
         }}
         onOther={scanAnother}
         onClose={() => {
-          // Đóng hộp mà chưa khớp (W59): không có claim nào, mã nằm ở lịch sử "Chờ bạn nhập 4 số cuối"; làm mới để dòng đó hiện ra.
-          setNotice(confirm?.locked ? PHONE_CONFIRM_COPY.locked : t.phone4Later);
+          // Đóng hộp mà chưa khớp (W59): không có claim nào, mã nằm ở lịch sử "Chờ bạn nhập số điện thoại người nhận"; làm mới để dòng đó hiện ra.
+          setNotice(confirm?.locked ? PHONE_CONFIRM_COPY.locked : PHONE_CONFIRM_COPY.later);
           setConfirm(null);
           void qc.invalidateQueries({ queryKey: ['external-claims'] });
         }}

@@ -76,6 +76,7 @@ import { __resetEntrySourceForTest } from '../utils/entry-source';
 import { setCardGiftNote } from '../services/card-gift-note';
 import { formatDate } from '../utils/format';
 import { MARKETPLACE_CLAIM_COPY, PHONE_CONFIRM_COPY } from '@tubutree/app-core/marketplace-claim-copy';
+import { PHONE_FULL_COPY } from '@tubutree/app-core/marketplace-photo-claim-copy';
 
 // Mốc tương lai tính từ giờ chạy test, để ca "mốc chưa qua" không tự hỏng khi đồng hồ đi qua một ngày cố định.
 const futureIso = () => new Date(Date.now() + 7 * 864e5).toISOString();
@@ -1186,9 +1187,9 @@ describe('W113A: Tích điểm đơn sàn giữ khoá tới khi danh sách yêu 
   });
 });
 
-describe('Trang Tích điểm đơn sàn — W46: xác nhận 4 số cuối SĐT người nhận, gập hướng dẫn', () => {
+describe('Trang Tích điểm đơn sàn — W46 + C7: xác nhận đủ 10 số SĐT người nhận, gập hướng dẫn', () => {
   const confirmRejection = (code: string, status: number, extra: Record<string, unknown> = {}) =>
-    Object.assign(new Error('x'), { isHttpError: true, response: { status, data: { code, message: 'máy chủ', requiredDigits: 4, ...extra } } });
+    Object.assign(new Error('x'), { isHttpError: true, response: { status, data: { code, message: 'máy chủ', requiredDigits: 10, ...extra } } });
   const CLAIMED = { status: 'CLAIMED', claimId: 'c1', channel: 'Shopee', maskedCode: 'SPX***789', points: 1250, expectedCreditAt: futureIso(), message: 'ok' };
   const typeAndSend = async () => {
     fireEvent.change(await screen.findByLabelText('Hoặc nhập mã vận đơn'), { target: { value: 'SPXVN123456789' } });
@@ -1217,32 +1218,42 @@ describe('Trang Tích điểm đơn sàn — W46: xác nhận 4 số cuối SĐT
     mocks.getLoyalty.mockResolvedValue({ pointsBalance: 0, pointsConvertedBalance: 0, pointsMarketplaceBalance: 0, lockedPoints: 0 });
   });
 
-  it('SĐT lệch: hộp đúng chữ đề bài theo sàn, ô 4 số kiểu số; không câu lỗi đỏ ở thẻ gửi mã', async () => {
-    mocks.submitExternalClaim.mockRejectedValueOnce(confirmRejection('PHONE_CONFIRM_REQUIRED', 403, { channel: 'shopee' }));
+  it('SĐT lệch: hộp đúng chữ đề bài theo sàn, ô 10 số kiểu số, gợi ý đã che của máy chủ; không câu lỗi đỏ ở thẻ gửi mã', async () => {
+    mocks.submitExternalClaim.mockRejectedValueOnce(confirmRejection('PHONE_CONFIRM_REQUIRED', 403, { channel: 'shopee', phoneHint: '09•• ••• •26' }));
     renderPage();
     await typeAndSend();
     const box = await screen.findByTestId('phone-confirm-sheet');
     expect(screen.getByText('Xác nhận SĐT nhận hàng')).toBeTruthy();
-    expect(box).toHaveTextContent('Nhập 4 số cuối SĐT nhận hàng trên đơn Shopee');
+    expect(box).toHaveTextContent('Nhập số điện thoại người nhận trên đơn Shopee (đủ 10 số)');
+    expect(box).not.toHaveTextContent('4 số cuối');
+    expect(screen.getByTestId('phone-confirm-hint')).toHaveTextContent('Gợi ý: số trên đơn có dạng 09•• ••• •26');
     expect(box).toHaveTextContent('Đây là số người nhận ghi trên đơn Shopee, có thể khác số tài khoản của bạn.');
     expect(last4().getAttribute('inputmode')).toBe('numeric');
     expect(last4().getAttribute('pattern')).toBe('[0-9]*');
-    expect(last4().maxLength).toBe(4);
+    expect(last4().maxLength).toBe(10);
     expect(screen.getByRole('button', { name: 'Quét đơn khác' })).toBeTruthy();
     expect(screen.queryByTestId('phone-confirm-error')).toBeNull();
     expect(screen.queryByText('máy chủ')).toBeNull();
   });
 
-  it('đúng 4 số: gửi lại đúng mã kèm 4 số, đóng hộp, thẻ kết quả', async () => {
+  it('máy chủ không gửi gợi ý: không có dòng gợi ý', async () => {
+    mocks.submitExternalClaim.mockRejectedValueOnce(confirmRejection('PHONE_CONFIRM_REQUIRED', 403, { channel: 'shopee' }));
+    renderPage();
+    await typeAndSend();
+    await screen.findByTestId('phone-confirm-sheet');
+    expect(screen.queryByTestId('phone-confirm-hint')).toBeNull();
+  });
+
+  it('đủ 10 số: gửi lại đúng mã kèm cả số, đóng hộp, thẻ kết quả', async () => {
     mocks.submitExternalClaim
       .mockRejectedValueOnce(confirmRejection('PHONE_CONFIRM_REQUIRED', 403, { channel: 'shopee' }))
       .mockResolvedValueOnce(CLAIMED);
     renderPage();
     await typeAndSend();
     await screen.findByTestId('phone-confirm-sheet');
-    await confirmWith('8326');
+    await confirmWith('0912 348 326');
     await screen.findByTestId('claim-result');
-    expect(mocks.submitExternalClaim).toHaveBeenLastCalledWith('SPXVN123456789', 'typed', '8326');
+    expect(mocks.submitExternalClaim).toHaveBeenLastCalledWith('SPXVN123456789', 'typed', '0912348326');
     await waitFor(() => expect(screen.queryByTestId('phone-confirm-sheet')).toBeNull());
   });
 
@@ -1254,24 +1265,26 @@ describe('Trang Tích điểm đơn sàn — W46: xác nhận 4 số cuối SĐT
     renderPage();
     await typeAndSend();
     expect(await screen.findByTestId('phone-confirm-sheet')).toHaveTextContent('trên đơn Lazada');
-    await confirmWith('9921');
-    expect(await screen.findByText('Số điện thoại nhận hàng chưa khớp — kiểm tra lại 4 số cuối trên phiếu giao hàng rồi thử lại (còn 2 lượt).')).toBeTruthy();
+    await confirmWith('0912349921');
+    expect(await screen.findByText('Số điện thoại chưa khớp đơn. Bạn xem lại số người nhận trên phiếu giao hàng (còn 2 lượt).')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Nhắn Tubu Tree' }));
     expect(mocks.openOAChat).toHaveBeenCalledWith(expect.stringContaining('SPX***789'));
     await waitFor(() => expect(last4().value).toBe(''));
-    await confirmWith('1111');
+    await confirmWith('0912341111');
     expect(await screen.findByText('Bạn đã nhập sai 3 lần. Thử lại đơn này sau 24 giờ hoặc nhắn Tubu Tree.')).toBeTruthy();
     expect(last4().disabled).toBe(true);
     expect(mocks.submitExternalClaim).toHaveBeenCalledTimes(3);
   });
 
-  it('chưa đủ 4 số: nhắc, không gọi API', async () => {
+  it('chỉ 4 số cuối, hay 10 số không bắt đầu bằng 0: nhắc nhập đủ 10 số, không gọi API', async () => {
     mocks.submitExternalClaim.mockRejectedValueOnce(confirmRejection('PHONE_CONFIRM_REQUIRED', 403, { channel: null }));
     renderPage();
     await typeAndSend();
     expect(await screen.findByTestId('phone-confirm-sheet')).toHaveTextContent('trên đơn sàn thương mại điện tử');
-    await confirmWith('83');
-    expect(await screen.findByText('Bạn nhập đủ 4 chữ số nhé.')).toBeTruthy();
+    await confirmWith('8326');
+    expect(await screen.findByText('Bạn nhập đủ 10 số điện thoại nhé.')).toBeTruthy();
+    await confirmWith('9123483260');
+    expect(await screen.findByText('Bạn nhập đủ 10 số điện thoại nhé.')).toBeTruthy();
     expect(mocks.submitExternalClaim).toHaveBeenCalledTimes(1);
   });
 
@@ -1304,9 +1317,9 @@ describe('Trang Tích điểm đơn sàn — W46: xác nhận 4 số cuối SĐT
   });
 });
 
-describe('Trang Tích điểm đơn sàn — W59: không claim REVIEW rác, nhập lại 4 số cuối từ lịch sử', () => {
+describe('Trang Tích điểm đơn sàn — W59 + C7: không claim REVIEW rác, nhập lại đủ 10 số SĐT người nhận từ lịch sử', () => {
   const confirmRejection = (code: string, status: number, extra: Record<string, unknown> = {}) =>
-    Object.assign(new Error('x'), { isHttpError: true, response: { status, data: { code, message: 'máy chủ', requiredDigits: 4, ...extra } } });
+    Object.assign(new Error('x'), { isHttpError: true, response: { status, data: { code, message: 'máy chủ', requiredDigits: 10, ...extra } } });
   const row = (over: Record<string, unknown> = {}) => ({
     id: 'c7',
     kind: 'SCAN',
@@ -1344,7 +1357,7 @@ describe('Trang Tích điểm đơn sàn — W59: không claim REVIEW rác, nh�
     mocks.getLoyalty.mockResolvedValue({ pointsBalance: 0, pointsConvertedBalance: 0, pointsMarketplaceBalance: 0, lockedPoints: 0 });
   });
 
-  it('đóng hộp 4 số mà chưa khớp: báo mã chưa tích và nằm ở lịch sử, làm mới lịch sử', async () => {
+  it('đóng hộp nhập SĐT mà chưa khớp: báo mã chưa tích và nằm ở lịch sử, làm mới lịch sử', async () => {
     mocks.submitExternalClaim.mockRejectedValueOnce(confirmRejection('PHONE_CONFIRM_REQUIRED', 403, { channel: 'shopee' }));
     renderPage();
     fireEvent.change(await screen.findByLabelText('Hoặc nhập mã vận đơn'), { target: { value: 'SPXVN123456789' } });
@@ -1352,7 +1365,7 @@ describe('Trang Tích điểm đơn sàn — W59: không claim REVIEW rác, nh�
     await screen.findByTestId('phone-confirm-sheet');
     const before = mocks.getMyExternalClaims.mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
-    expect(await screen.findByText(viExternalPoints.phone4Later)).toBeTruthy();
+    expect(await screen.findByText(PHONE_CONFIRM_COPY.later)).toBeTruthy();
     await waitFor(() => expect(mocks.getMyExternalClaims.mock.calls.length).toBeGreaterThan(before));
     expect(mocks.submitExternalClaim).toHaveBeenCalledTimes(1);
   });
@@ -1365,58 +1378,62 @@ describe('Trang Tích điểm đơn sàn — W59: không claim REVIEW rác, nh�
     fireEvent.change(await screen.findByLabelText('Hoặc nhập mã vận đơn'), { target: { value: 'SPXVN123456789' } });
     fireEvent.click(screen.getByRole('button', { name: 'Tích điểm' }));
     await screen.findByTestId('phone-confirm-sheet');
-    confirmWith('1111');
+    confirmWith('0912341111');
     expect(await screen.findByText(PHONE_CONFIRM_COPY.locked, { selector: '[role="alert"]' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
     expect(await screen.findByText(PHONE_CONFIRM_COPY.locked, { selector: '[role="status"]' })).toBeTruthy();
-    expect(screen.queryByText(viExternalPoints.phone4Later)).toBeNull();
+    expect(screen.queryByText(PHONE_CONFIRM_COPY.later)).toBeNull();
   });
 
-  it('đúng 4 số từ lịch sử nhưng máy chủ đưa đơn vào kiểm tra (REVIEW): báo đang kiểm tra, không hiện điểm chờ cộng', async () => {
+  it('đúng SĐT từ lịch sử nhưng máy chủ đưa đơn vào kiểm tra (REVIEW): báo đang kiểm tra, không hiện điểm chờ cộng', async () => {
     mocks.getMyExternalClaims.mockResolvedValue({ ...EMPTY_LIST, needsPhone: [{ attemptId: 'a1', channel: 'shopee', maskedCode: 'SPX***001', createdAt: '2026-11-28T01:00:00Z' }] });
     mocks.retryExternalClaimPhone.mockResolvedValueOnce({ status: 'REVIEW', claimId: 'c9', channel: 'shopee', maskedCode: 'SPX***001', points: 9000, expectedCreditAt: null, message: 'ok' });
     renderPage();
     await screen.findByTestId('claim-needs-phone');
     fireEvent.click(screen.getByTestId('claim-needs-phone-row').querySelector('[role="button"]')!);
     await screen.findByTestId('phone-confirm-sheet');
-    confirmWith('5511');
+    confirmWith('0912345511');
     const done = await screen.findByTestId('claim-retry-done');
     expect(done).toHaveTextContent('Đã ghi nhận đơn Shopee SPX***001');
     expect(done).toHaveTextContent(MARKETPLACE_CLAIM_COPY.resultReview);
     expect(done).not.toHaveTextContent('Điểm Xanh đang chờ cộng');
   });
 
-  it('dòng "Chờ bạn nhập 4 số cuối": chạm mở hộp (không có "Quét đơn khác"), đúng 4 số gửi attemptId và báo đã ghi nhận', async () => {
+  it('dòng "Chờ bạn nhập số điện thoại người nhận": chạm mở hộp (không có "Quét đơn khác"), đủ 10 số gửi attemptId và báo đã ghi nhận', async () => {
     mocks.getMyExternalClaims.mockResolvedValue({ ...EMPTY_LIST, needsPhone: [{ attemptId: 'a1', channel: 'shopee', maskedCode: 'SPX***001', createdAt: '2026-11-28T01:00:00Z' }] });
     mocks.retryExternalClaimPhone.mockResolvedValueOnce({ status: 'CLAIMED', claimId: 'c9', channel: 'shopee', maskedCode: 'SPX***001', points: 700, expectedCreditAt: null, message: 'ok' });
     renderPage();
     const group = await screen.findByTestId('claim-needs-phone');
-    expect(group).toHaveTextContent(viExternalPoints.phone4RetryTitle);
-    expect(group).toHaveTextContent('Nhập 4 số cuối');
+    expect(group).toHaveTextContent(PHONE_CONFIRM_COPY.retryTitle);
+    expect(group).toHaveTextContent('Nhập số điện thoại');
+    expect(group).not.toHaveTextContent('4 số cuối');
     fireEvent.click(screen.getByTestId('claim-needs-phone-row').querySelector('[role="button"]')!);
     expect(await screen.findByTestId('phone-confirm-sheet')).toHaveTextContent('trên đơn Shopee');
     expect(screen.queryByRole('button', { name: 'Quét đơn khác' })).toBeNull();
-    confirmWith('5511');
-    await waitFor(() => expect(mocks.retryExternalClaimPhone).toHaveBeenCalledWith({ attemptId: 'a1' }, '5511'));
+    confirmWith('0912345511');
+    await waitFor(() => expect(mocks.retryExternalClaimPhone).toHaveBeenCalledWith({ attemptId: 'a1' }, '0912345511'));
     const done = await screen.findByTestId('claim-retry-done');
     expect(done).toHaveTextContent('Đã ghi nhận đơn Shopee SPX***001');
     expect(done).toHaveTextContent('700 Điểm Xanh đang chờ cộng');
     await waitFor(() => expect(screen.queryByTestId('phone-confirm-sheet')).toBeNull());
   });
 
-  it('claim chờ chỉ vì SĐT: nhãn "Nhập 4 số cuối" thay "Đang kiểm tra", chạm gửi claimId; sai báo lời PO trong hộp', async () => {
+  it('claim chờ chỉ vì SĐT: nhãn "Nhập số điện thoại" thay "Đang kiểm tra", chạm gửi claimId; sai báo câu của hộp 10 số', async () => {
     mocks.getMyExternalClaims.mockResolvedValue({ ...EMPTY_LIST, data: [row({ phoneRetry: true }), row({ id: 'c8', maskedCode: 'SPX***888' })], meta: { page: 1, limit: 10, total: 2 } });
-    mocks.retryExternalClaimPhone.mockRejectedValueOnce(confirmRejection('PHONE_CONFIRM_WRONG', 403, { channel: 'shopee', remainingAttempts: 2 }));
+    mocks.retryExternalClaimPhone.mockRejectedValueOnce(
+      confirmRejection('PHONE_CONFIRM_WRONG', 403, { channel: 'shopee', remainingAttempts: 2, phoneHint: '09•• ••• •26' }),
+    );
     renderPage();
     const retryRow = await screen.findByTestId('claim-row-retry');
-    expect(retryRow).toHaveTextContent('Nhập 4 số cuối');
+    expect(retryRow).toHaveTextContent('Nhập số điện thoại');
     expect(retryRow).not.toHaveTextContent('Đang kiểm tra');
     expect(screen.getAllByTestId('claim-row-retry')).toHaveLength(1);
     fireEvent.click(retryRow.querySelector('[role="button"]')!);
     await screen.findByTestId('phone-confirm-sheet');
-    confirmWith('0000');
-    await waitFor(() => expect(mocks.retryExternalClaimPhone).toHaveBeenCalledWith({ claimId: 'c7' }, '0000'));
-    expect(await screen.findByText(PHONE_CONFIRM_COPY.wrong(2))).toBeTruthy();
+    confirmWith('0900000000');
+    await waitFor(() => expect(mocks.retryExternalClaimPhone).toHaveBeenCalledWith({ claimId: 'c7' }, '0900000000'));
+    expect(await screen.findByText(PHONE_FULL_COPY.wrong(2))).toBeTruthy();
+    expect(screen.getByTestId('phone-confirm-hint')).toHaveTextContent('09•• ••• •26');
   });
 
   it('dòng không còn để nhập lại (409): đóng hộp, báo câu máy chủ', async () => {
@@ -1430,7 +1447,7 @@ describe('Trang Tích điểm đơn sàn — W59: không claim REVIEW rác, nh�
     renderPage();
     fireEvent.click((await screen.findByTestId('claim-row-retry')).querySelector('[role="button"]')!);
     await screen.findByTestId('phone-confirm-sheet');
-    confirmWith('5511');
+    confirmWith('0912345511');
     expect(await screen.findByTestId('claim-retry-notice')).toHaveTextContent('không còn cần nhập 4 số cuối');
     await waitFor(() => expect(screen.queryByTestId('phone-confirm-sheet')).toBeNull());
   });
