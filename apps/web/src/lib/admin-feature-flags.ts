@@ -874,7 +874,8 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
       'Mỗi sáng 10:00 nhắc khách mua lại đúng lúc sắp dùng hết: thực phẩm 7 ngày, nước rửa chén 30 ngày, nước giặt 45 ngày, món khác 30 ngày (nhắc ở 80% chu kỳ; số ngày chỉnh ở tab Cấu hình). Mỗi khách một tin, cách nhau ít nhất 3 ngày; nút "Mua lại" mở đúng món.',
     fallback: false,
     onWarning: 'Thay tin nhắc mua lại 04:00 cũ. Khách có món tới hạn nhận tin ở lượt 10:00 kế tiếp; đơn giao quá lâu (hết hạn bù) không bị nhắc lại.',
-    offWarning: 'Quay về tin nhắc mua lại 04:00 cũ, một chu kỳ chung cho mọi món.',
+    offWarning:
+      'Quay về tin nhắc mua lại 04:00 cũ, một chu kỳ chung cho mọi món. Tin cũ không có hạn tuổi đơn: món đã quá hạn nhắc lúc cờ bật (chưa được nhắc) sẽ được nhắc dần, tối đa 500 món mỗi ngày.',
   },
   {
     key: 'retention.reorder_cycle_zns_enabled',

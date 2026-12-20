@@ -37,6 +37,10 @@ describe('classifyReorderItem', () => {
     expect(classifyReorderItem({ productName: 'Muối rửa chén cho máy Fuwa3e 2kg', storefrontId: null }, food)).toBe('DEFAULT');
     expect(classifyReorderItem({ productName: 'Gel rửa chén cho máy 100ml', storefrontId: null }, food)).toBe('DEFAULT');
   });
+  it('tên nhắc cả hai nhóm: nhóm nêu trước trong tên thắng (món chính đứng đầu, quà kèm đứng sau)', () => {
+    expect(classifyReorderItem({ productName: 'Nước rửa chén 500ml tặng kèm nước giặt 100ml', storefrontId: null }, food)).toBe('DISH');
+    expect(classifyReorderItem({ productName: 'Nước giặt 3,8L tặng nước rửa chén 100ml', storefrontId: null }, food)).toBe('LAUNDRY');
+  });
   it('tên phân loại cũng được xét', () => {
     expect(classifyReorderItem({ productName: 'Combo nhà sạch', variationName: 'Nước giặt 500ml', storefrontId: null }, food)).toBe('LAUNDRY');
   });
@@ -92,6 +96,14 @@ describe('reorderCycleQueryWindow', () => {
     expect((now.getTime() - w.dueBefore.getTime()) / DAY).toBeCloseTo(7 * 0.8, 5);
     expect((now.getTime() - w.oldest.getTime()) / DAY).toBeCloseTo(90 * 0.8 + 7, 5);
     expect(w.createdFloor.getTime()).toBeLessThan(w.oldest.getTime());
+  });
+  it('thực phẩm có cửa sổ riêng hẹp: chỉ đọc đơn giao từ mốc nhắc tới hết hạn bù của chu kỳ thực phẩm dài nhất (14 ngày)', () => {
+    const w = reorderCycleQueryWindow(now, cfg);
+    expect((now.getTime() - w.food.dueBefore.getTime()) / DAY).toBeCloseTo(7 * 0.8, 5);
+    expect((now.getTime() - w.food.oldest.getTime()) / DAY).toBeCloseTo(14 * 0.8 + 5, 5);
+    // Món khác: mốc nhắc sớm nhất là chu kỳ nhỏ nhất trong ba nhóm không phải thực phẩm (30 × 0,8), không phải 7 ngày của thực phẩm.
+    expect((now.getTime() - w.other.dueBefore.getTime()) / DAY).toBeCloseTo(30 * 0.8, 5);
+    expect(w.other.oldest.getTime()).toBe(w.oldest.getTime());
   });
   it('mốc thực phẩm lớn hơn mặc định thì cửa sổ mở theo mốc nhỏ nhất', () => {
     const w = reorderCycleQueryWindow(now, { ...cfg, foodDays: 40, dishDays: 20 });

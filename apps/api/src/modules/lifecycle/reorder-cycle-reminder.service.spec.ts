@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { ReorderCycleReminderService } from './reorder-cycle-reminder.service';
 import { LifecycleService } from './lifecycle.service';
 import type { PrismaService } from '../../prisma/prisma.service';
@@ -67,7 +68,7 @@ describe('ReorderCycleReminderService', () => {
       'u1',
       'REORDER_REMINDER',
       { product: 'Rau muống 500g', variation_id: 'v1', product_slug: 'rau-muong' },
-      { dedupeKey: 'reorder-cycle:2026-12-21', inAppOnly: true },
+      { dedupeKey: `reorder-cycle:v1:${ago(7).getTime()}`, inAppOnly: true, retryZns: false },
     );
     expect(inserts()).toHaveLength(1);
   });
@@ -90,10 +91,36 @@ describe('ReorderCycleReminderService', () => {
     expect(inserts()).toHaveLength(2);
   });
 
-  it('cờ ZNS bật: tin đi cả Zalo (inAppOnly false)', async () => {
+  it('cờ ZNS bật: tin đi cả Zalo (inAppOnly false); khoá chống trùng theo chu kỳ của món dẫn, lượt sau chỉ gửi nốt ZNS', async () => {
     const { runOnce, notify } = setup({ pages: [[row()]], values: { 'retention.reorder_cycle_zns_enabled': true } });
     await runOnce();
-    expect(notify.mock.calls[0][3]).toEqual({ dedupeKey: 'reorder-cycle:2026-12-21', inAppOnly: false });
+    expect(notify.mock.calls[0][3]).toEqual({ dedupeKey: `reorder-cycle:v1:${ago(7).getTime()}`, inAppOnly: false, retryZns: true });
+  });
+
+  it('câu đọc loại sẵn khách MSS báo từ chối tin Zalo và khách vừa được nhắc trong 3 ngày (không chiếm chỗ đọc của khách khác)', async () => {
+    const { runOnce, queryRaw } = setup({ pages: [[]] });
+    await runOnce();
+    const [strings, ...params] = queryRaw.mock.calls[0] as [TemplateStringsArray, ...unknown[]];
+    const sql = strings.join('?');
+    expect(sql).toContain(`"notifyOrderZaloSource" IS DISTINCT FROM 'mss_opt_out'`);
+    expect(sql).toMatch(/NOT EXISTS \(\s*SELECT 1 FROM reorder_reminders g\s+WHERE g\."userId" = o\."userId" AND g\."remindedAt" >= \?/);
+    // Trần cách ngày lùi 1 giờ: lượt 10:00 ba ngày sau bắt đầu sớm vài mili giây vẫn không bị chặn.
+    expect(params).toContainEqual(new Date(NOW.getTime() - 3 * DAY + 3600e3));
+  });
+
+  it('câu đọc chia cửa sổ: hàng gian Chợ Deli chỉ đọc trong cửa sổ thực phẩm', async () => {
+    const { runOnce, queryRaw } = setup({ pages: [[]] });
+    await runOnce();
+    const [strings, ...params] = queryRaw.mock.calls[0] as [TemplateStringsArray, ...unknown[]];
+    // Đoạn SQL lồng (Prisma.sql) tới mock dưới dạng tham số: làm phẳng như Prisma làm trước khi gửi.
+    const q = Prisma.sql(strings, ...params);
+    expect(q.sql).toMatch(/p\."storefrontId" = \? AND o\."deliveredAt" > \? AND o\."deliveredAt" <= \?/);
+    expect(q.values).toContain(FOOD_SF);
+    expect(q.values).toContainEqual(new Date(NOW.getTime() - (14 * 0.8 + 5) * DAY));
+  });
+
+  it('đọc đủ sâu: trần trang đủ cho hàng chục nghìn dòng mỗi lượt', () => {
+    expect(ReorderCycleReminderService.PAGE * ReorderCycleReminderService.MAX_PAGES).toBeGreaterThanOrEqual(50_000);
   });
 
   it('khách đã nhận tin nhắc mua lại trong 3 ngày: không nhận việc, không gửi', async () => {

@@ -30,13 +30,15 @@ describe('Nhắc mua lại theo chu kỳ (real Postgres)', () => {
     userIds.push(u.id);
     return u;
   };
+  // Tên dòng đơn là tên thật của sản phẩm: luật phân nhóm đọc tên ở dòng đơn (ảnh chụp lúc mua), không đọc bảng sản phẩm.
+  const names = new Map<string, string>();
   const order = async (userId: string, variationId: string, deliveredDaysAgo: number, over: Record<string, unknown> = {}) => {
     const o = await createOrderRow(prisma, {
       userId,
       status: 'DELIVERED',
       createdAt: new Date(now.getTime() - (deliveredDaysAgo + 1) * DAY),
       deliveredAt: new Date(now.getTime() - deliveredDaysAgo * DAY),
-      items: { create: { variationId, productName: 'Món IT', variationName: '500ml', productSlug: `it-${tag}`, unitPrice: 50_000, quantity: 1, total: 50_000 } },
+      items: { create: { variationId, productName: names.get(variationId)!, variationName: '500ml', productSlug: `it-${tag}`, unitPrice: 50_000, quantity: 1, total: 50_000 } },
       ...over,
     });
     orderIds.push(o.id);
@@ -62,6 +64,8 @@ describe('Nhắc mua lại theo chu kỳ (real Postgres)', () => {
     productIds.push(food.id, dish.id);
     foodVariation = (await prisma.variation.create({ data: { productId: food.id, sku: `IT-RC-${tag}-F`, name: '500g', attributes: {}, retailPrice: 20_000, stock: 10 } })).id;
     dishVariation = (await prisma.variation.create({ data: { productId: dish.id, sku: `IT-RC-${tag}-D`, name: '500ml', attributes: {}, retailPrice: 50_000, stock: 10 } })).id;
+    names.set(foodVariation, food.name);
+    names.set(dishVariation, dish.name);
   });
 
   afterAll(async () => {
@@ -105,6 +109,26 @@ describe('Nhắc mua lại theo chu kỳ (real Postgres)', () => {
     expect(callsFor(due.id)).toHaveLength(1);
   });
 
+  it('mốc nước rửa chén là 30 ngày, không phải mặc định: đổi mặc định thành 60 thì vẫn nhắc ở ngày 25', async () => {
+    values['reorder.default_cycle_days'] = 60;
+    try {
+      const u = await createRealUser();
+      await order(u.id, dishVariation, 25);
+      await runOnce(service());
+      expect(callsFor(u.id)).toHaveLength(1);
+    } finally {
+      delete values['reorder.default_cycle_days'];
+    }
+  });
+
+  it('khách MSS báo từ chối tin Zalo: không nhắc', async () => {
+    const u = await createRealUser();
+    await prisma.user.update({ where: { id: u.id }, data: { notifyOrderZaloSource: 'mss_opt_out' } });
+    await order(u.id, foodVariation, 6);
+    await runOnce(service());
+    expect(callsFor(u.id)).toHaveLength(0);
+  });
+
   it('đã đặt lại món (đơn mới đang giao) hoặc đã gửi yêu cầu trả: không nhắc', async () => {
     const rebought = await createRealUser();
     await order(rebought.id, foodVariation, 6);
@@ -130,15 +154,23 @@ describe('Nhắc mua lại theo chu kỳ (real Postgres)', () => {
     expect(String((calls[0]![2] as Record<string, string>).product)).toContain('và 1 món khác');
   });
 
-  it('đọc theo trang nhỏ (con trỏ userId, variationId) vẫn chạy đúng câu SQL', async () => {
+  it('đọc mỗi trang một dòng (con trỏ userId, variationId): hai món của khách nằm ở hai trang vẫn gộp thành một tin', async () => {
     const u = await createRealUser();
     await order(u.id, foodVariation, 6);
+    await order(u.id, dishVariation, 25);
     const page = ReorderCycleReminderService.PAGE;
+    const pages = ReorderCycleReminderService.MAX_PAGES;
     Object.defineProperty(ReorderCycleReminderService, 'PAGE', { value: 1, configurable: true });
+    // Đủ trang để đi hết ứng viên của DB dùng chung (dòng còn sót của spec khác cũng là ứng viên).
+    Object.defineProperty(ReorderCycleReminderService, 'MAX_PAGES', { value: 100_000, configurable: true });
     try {
       await expect(runOnce(service())).resolves.toMatchObject({ failed: 0 });
     } finally {
       Object.defineProperty(ReorderCycleReminderService, 'PAGE', { value: page, configurable: true });
+      Object.defineProperty(ReorderCycleReminderService, 'MAX_PAGES', { value: pages, configurable: true });
     }
+    const calls = callsFor(u.id);
+    expect(calls).toHaveLength(1);
+    expect(String((calls[0]![2] as Record<string, string>).product)).toContain('và 1 món khác');
   });
 });

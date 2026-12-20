@@ -84,9 +84,13 @@ export function classifyReorderItem(
 ): ReorderCycleKind {
   if (foodStorefrontId && item.storefrontId === foodStorefrontId) return 'FOOD';
   const text = foldVietnamese(`${item.productName ?? ''} ${item.variationName ?? ''}`);
-  if (LAUNDRY_RE.test(text)) return 'LAUNDRY';
-  if (DISH_RE.test(text)) return 'DISH';
-  return 'DEFAULT';
+  // Tên nhắc cả hai nhóm ("… tặng kèm nước giặt"): món chính đứng trước quà kèm, nên nhóm nêu trước thắng.
+  const laundry = text.search(LAUNDRY_RE);
+  const dish = text.search(DISH_RE);
+  if (laundry < 0 && dish < 0) return 'DEFAULT';
+  if (dish < 0) return 'LAUNDRY';
+  if (laundry < 0) return 'DISH';
+  return dish < laundry ? 'DISH' : 'LAUNDRY';
 }
 
 /**
@@ -123,17 +127,33 @@ export function reorderCycleState(deliveredAt: Date, cycleDays: number, ratio: n
 /**
  * Cửa sổ thô của truy vấn (mỗi dòng lọc lại bằng reorderCycleState): giao trước `dueBefore` (mốc nhắc sớm nhất có thể) và sau `oldest`
  * (hết hạn bù của chu kỳ dài nhất). `createdFloor` chặn dưới ngày đặt để truy vấn đi qua chỉ mục (status, createdAt): đơn không giao trễ
- * hơn 60 ngày sau khi đặt. Nhờ vậy mỗi lượt chỉ đọc vài tháng đơn gần nhất, không quét cả lịch sử.
+ * hơn 60 ngày sau khi đặt (chặn theo chỉ mục orders(createdAt)). Nhờ vậy mỗi lượt chỉ đọc vài tháng đơn gần nhất, không quét cả lịch sử.
+ *
+ * Hàng thực phẩm (nhiều món mỗi đơn, chu kỳ ngắn) có cửa sổ riêng `food`: chỉ đọc dòng có thể đang tới hạn, không để dòng chưa tới hay đã
+ * quá hạn bù chiếm chỗ đọc của khách khác. Món khác dùng cửa sổ `other`, mở từ mốc nhắc sớm nhất của ba nhóm không phải thực phẩm.
  */
-export function reorderCycleQueryWindow(now: Date, cfg: ReorderCycleConfig): { dueBefore: Date; oldest: Date; createdFloor: Date } {
+export interface ReorderCycleQueryWindow {
+  dueBefore: Date;
+  oldest: Date;
+  createdFloor: Date;
+  food: { dueBefore: Date; oldest: Date };
+  other: { dueBefore: Date; oldest: Date };
+}
+
+export function reorderCycleQueryWindow(now: Date, cfg: ReorderCycleConfig): ReorderCycleQueryWindow {
   const t = now.getTime();
+  const ago = (days: number) => new Date(t - days * DAY_MS);
   const minDays = Math.min(cfg.foodDays, cfg.dishDays, cfg.laundryDays, cfg.defaultDays);
   const maxDays = Math.max(REORDER_CYCLE_CAP_DAYS, cfg.foodDays, cfg.dishDays, cfg.laundryDays, cfg.defaultDays);
-  const oldest = new Date(t - (maxDays * cfg.ratio + REORDER_GRACE_MAX_DAYS) * DAY_MS);
+  const oldest = ago(maxDays * cfg.ratio + REORDER_GRACE_MAX_DAYS);
+  // Chu kỳ thực phẩm dài nhất có thể (reorderCycleDays: mua nhiều đơn vị chạm trần max(14, mốc thực phẩm)).
+  const foodMax = Math.max(REORDER_FOOD_CAP_DAYS, cfg.foodDays);
   return {
-    dueBefore: new Date(t - minDays * cfg.ratio * DAY_MS),
+    dueBefore: ago(minDays * cfg.ratio),
     oldest,
     createdFloor: new Date(oldest.getTime() - 60 * DAY_MS),
+    food: { dueBefore: ago(cfg.foodDays * cfg.ratio), oldest: ago(foodMax * cfg.ratio + reorderGraceDays(foodMax)) },
+    other: { dueBefore: ago(Math.min(cfg.dishDays, cfg.laundryDays, cfg.defaultDays) * cfg.ratio), oldest },
   };
 }
 

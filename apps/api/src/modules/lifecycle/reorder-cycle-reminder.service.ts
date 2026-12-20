@@ -9,7 +9,6 @@ import { CRON_TZ } from '../../common/cron-tz';
 import { SIGNED_IN_ACTIVE_USER_SQL } from '../../common/real-user';
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
-import { vnDateKey } from '../../common/vn-time';
 import { safeErrorText } from '../../common/prisma-log-safe';
 import { CHODELI_STOREFRONT_ID_KEY } from '../integrations/chodeli/chodeli-flags';
 import { volumeMlOf } from '../notifications/refill-cycle';
@@ -29,6 +28,7 @@ import {
   reorderCycleState,
   reorderCycleTiming,
   type ReorderCycleConfig,
+  type ReorderCycleQueryWindow,
 } from './reorder-cycle.rules';
 
 export const REORDER_CYCLE_TEMPLATE = 'REORDER_REMINDER';
@@ -79,7 +79,8 @@ export type ReorderCycleRun =
 export class ReorderCycleReminderService {
   private static readonly LOCK_KEY = 'cron:notify.reorder_cycle';
   static readonly PAGE = 500;
-  static readonly MAX_PAGES = 20;
+  /** Trần đọc mỗi lượt (PAGE × MAX_PAGES dòng); khoá lượt chạy tự gia hạn nên lượt dài vẫn chỉ chạy một nơi. */
+  static readonly MAX_PAGES = 100;
   /** Trần khách xử lý mỗi lượt; khách còn lại vẫn trong hạn bù nên lượt ngày mai nhặt tiếp. */
   static readonly MAX_USERS = 2_000;
   static readonly USER_GAP_DAYS = 3;
@@ -137,14 +138,15 @@ export class ReorderCycleReminderService {
     const foodStorefront = await this.config.get<unknown>(CHODELI_STOREFRONT_ID_KEY, '');
     const foodId = typeof foodStorefront === 'string' && foodStorefront ? foodStorefront : null;
     const w = reorderCycleQueryWindow(now, cfg);
-    const gapSince = new Date(now.getTime() - ReorderCycleReminderService.USER_GAP_DAYS * 864e5);
+    // Lùi một giờ: lượt 10:00 ba ngày sau có thể bắt đầu sớm hơn lượt trước vài mili giây, vẫn phải được nhắc (thực phẩm chỉ có 3 ngày hạn bù).
+    const gapSince = new Date(now.getTime() - ReorderCycleReminderService.USER_GAP_DAYS * 864e5 + 3600e3);
 
     let cursor: { userId: string; variationId: string } | null = null;
     // Dòng của khách cuối trang có thể tràn sang trang sau: giữ lại, xử lý khi đã đọc đủ dòng của khách đó.
     let pending: CandidateRow[] = [];
     let capped = false;
     for (let page = 0; page < ReorderCycleReminderService.MAX_PAGES; page++) {
-      const rows = await this.fetchPage(w, cursor);
+      const rows = await this.fetchPage(w, foodId, gapSince, cursor);
       const last = rows[rows.length - 1];
       const done = rows.length < ReorderCycleReminderService.PAGE;
       pending.push(...rows);
@@ -197,10 +199,17 @@ export class ReorderCycleReminderService {
    * còn bán, khách đã đăng nhập và còn nhận tin khuyến mãi (tin nhắc mua lại thuộc nhóm đó: không nhận việc của khách sẽ không nhận tin).
    */
   private fetchPage(
-    w: { dueBefore: Date; oldest: Date; createdFloor: Date },
+    w: ReorderCycleQueryWindow,
+    foodId: string | null,
+    gapSince: Date,
     cursor: { userId: string; variationId: string } | null,
   ): Promise<CandidateRow[]> {
     const after = cursor ? Prisma.sql`AND (o."userId", oi."variationId") > (${cursor.userId}, ${cursor.variationId})` : Prisma.empty;
+    // Hàng thực phẩm chỉ đọc trong cửa sổ thực phẩm (chu kỳ ngắn, nhiều món): dòng chưa tới hạn hay đã quá hạn bù không chiếm chỗ đọc.
+    const window = foodId
+      ? Prisma.sql`AND ((p."storefrontId" = ${foodId} AND o."deliveredAt" > ${w.food.oldest} AND o."deliveredAt" <= ${w.food.dueBefore})
+                     OR (p."storefrontId" IS DISTINCT FROM ${foodId} AND o."deliveredAt" > ${w.other.oldest} AND o."deliveredAt" <= ${w.other.dueBefore}))`
+      : Prisma.sql`AND o."deliveredAt" <= ${w.other.dueBefore}`;
     return this.prisma.$queryRaw<CandidateRow[]>`
       SELECT DISTINCT ON (o."userId", oi."variationId")
              o."userId", oi."variationId", oi."productName", oi."variationName", oi."productSlug", oi.quantity,
@@ -215,10 +224,19 @@ export class ReorderCycleReminderService {
          AND o."placedForCustomer" = false
          AND o."createdAt" >= ${w.createdFloor}
          AND o."deliveredAt" IS NOT NULL AND o."deliveredAt" > ${w.oldest} AND o."deliveredAt" <= ${w.dueBefore}
+         ${window}
          ${after}
          AND oi."isGift" = false
          AND v."isActive" = true AND p."isActive" = true AND p."approvalStatus"::text = 'APPROVED'
-         AND EXISTS (SELECT 1 FROM users u WHERE u.id = o."userId" AND ${SIGNED_IN_ACTIVE_USER_SQL} AND u."notifyPromo" = true)
+         -- Khách MSS báo đã từ chối tin Zalo không nhận tin nhắc (như nhắc Refill, refillReminderOptedOut).
+         AND EXISTS (
+           SELECT 1 FROM users u
+            WHERE u.id = o."userId" AND ${SIGNED_IN_ACTIVE_USER_SQL} AND u."notifyPromo" = true
+              AND u."notifyOrderZaloSource" IS DISTINCT FROM 'mss_opt_out')
+         -- Khách vừa được nhắc mua lại (kể cả tin Refill) trong USER_GAP_DAYS: bỏ ngay trong câu đọc, không chiếm chỗ đọc và trần khách mỗi lượt.
+         AND NOT EXISTS (
+           SELECT 1 FROM reorder_reminders g
+            WHERE g."userId" = o."userId" AND g."remindedAt" >= ${gapSince})
          -- Đã đặt lại món này (đơn mới hơn chưa huỷ): chu kỳ tính từ đơn mới, đơn này không nhắc nữa.
          AND NOT EXISTS (
            SELECT 1 FROM order_items oi2 JOIN orders o2 ON o2.id = oi2."orderId"
@@ -268,7 +286,13 @@ export class ReorderCycleReminderService {
     const data: Record<string, string> = { product: label, variation_id: lead.variationId };
     if (lead.productSlug) data.product_slug = lead.productSlug;
     try {
-      await this.notifications.notify(userId, REORDER_CYCLE_TEMPLATE, data, { dedupeKey: `reorder-cycle:${vnDateKey(now)}`, inAppOnly: !zns });
+      // Khoá theo chu kỳ của món dẫn (đơn cuối của nó): tin trong app đã lưu mà bước ZNS lỗi thì lượt sau chỉ gửi nốt ZNS, không lưu tin
+      // thứ hai. retryZns hợp lệ vì các lượt đã tuần tự (khoá lượt chạy + khoá advisory theo khách).
+      await this.notifications.notify(userId, REORDER_CYCLE_TEMPLATE, data, {
+        dedupeKey: `reorder-cycle:${lead.variationId}:${lead.orderedAt.getTime()}`,
+        inAppOnly: !zns,
+        retryZns: zns,
+      });
       return 'SENT';
     } catch (err) {
       this.logger.error(`Gửi tin nhắc mua lại theo chu kỳ lỗi (user=${userId}): ${safeErrorText(err)}`);
