@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { normalizeZaloPhone } from '../../common/phone';
+import { parseTierRules, type TierRules } from './event-wheel-tiers';
 
 export const EVENT_WHEEL_ENABLED_KEY = 'event_wheel.enabled';
 
@@ -23,6 +24,10 @@ export interface EventWheelConfig {
   pointsTotalCap: number | null;
   /** Trần Điểm Xanh một khách nhận được trong sự kiện. null = chưa đặt. */
   pointsPerUserCap: number | null;
+  /** Suất từng giải và trần tổng Điểm Xanh mở dần theo giờ của cả sự kiện; phần chưa phát cộng dồn sang sau. */
+  dailyPacing: boolean;
+  /** Ngưỡng hạng khách (Thân thiết) để bốc theo trọng số từng hạng. */
+  tiers: TierRules;
 }
 
 export const BUDGET_REQUIRED =
@@ -58,6 +63,8 @@ export function parseEventConfig(raw: unknown): EventWheelConfig {
     milestones,
     pointsTotalCap: capOf(o.pointsTotalCap),
     pointsPerUserCap: capOf(o.pointsPerUserCap),
+    dailyPacing: o.dailyPacing === true,
+    tiers: parseTierRules(o.tiers),
   };
 }
 

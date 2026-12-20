@@ -42,6 +42,19 @@ export class EventGiftCartDto extends WheelAttributionDto {
   @IsBoolean() on!: boolean;
 }
 
+export class TierRulesDto {
+  @IsInt() @Min(1) @Max(1000) loyalOrders!: number;
+  @IsInt() @Min(1) @Max(3650) loyalWindowDays!: number;
+  @IsInt() @Min(1) @Max(1_000_000_000) loyalSpendVnd!: number;
+}
+
+/** Trọng số của một giải cho từng hạng khách: Mới, Đã mua, Thân thiết. */
+export class TierWeightsDto {
+  @IsInt() @Min(0) @Max(1_000_000) new!: number;
+  @IsInt() @Min(0) @Max(1_000_000) buyer!: number;
+  @IsInt() @Min(0) @Max(1_000_000) loyal!: number;
+}
+
 export class EventConfigDto {
   @IsOptional()
   @ValidateIf((_o, v) => v !== null)
@@ -62,6 +75,9 @@ export class EventConfigDto {
   milestones?: number[];
   @OptionalNotNull() @IsInt() @Min(1) @Max(1_000_000_000) pointsTotalCap?: number;
   @OptionalNotNull() @IsInt() @Min(1) @Max(1_000_000_000) pointsPerUserCap?: number;
+  /** Suất từng giải và trần tổng điểm mở dần theo giờ, dư cộng dồn sang sau. */
+  @OptionalNotNull() @IsBoolean() dailyPacing?: boolean;
+  @OptionalNotNull() @ValidateNested() @Type(() => TierRulesDto) tiers?: TierRulesDto;
 }
 
 class SeasonalEventFieldsDto {
@@ -118,6 +134,10 @@ export class SavePrizeDto {
   @OptionalNotNull() @IsString() @MaxLength(120) couponCode?: string;
   @OptionalNotNull() @IsInt() @Min(1) @Max(10_000_000) pointsAmount?: number;
   @IsInt() @Min(0) @Max(1_000_000) weight!: number;
+  /** null = mọi hạng dùng `weight`. */
+  @IsOptional() @ValidateIf((_o, v) => v !== null) @ValidateNested() @Type(() => TierWeightsDto) tierWeights?:
+    | TierWeightsDto
+    | null;
   @IsOptional() @ValidateIf((_o, v) => v !== null) @IsInt() @Min(0) @Max(10_000_000) totalQuota?:
     | number
     | null;

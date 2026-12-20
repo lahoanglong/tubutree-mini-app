@@ -24,6 +24,7 @@ import {
   hasPointsBudget,
 } from './event-wheel.rules';
 import { pointsBudgetView } from './event-wheel-budget';
+import { anyTierWeight, parseTierWeights } from './event-wheel-tiers';
 import {
   XMAS_2026_COUPONS,
   XMAS_2026_EVENT,
@@ -95,6 +96,8 @@ export class EventWheelAdminService {
       milestones: parseEventConfig(merged).milestones,
       pointsTotalCap: parseEventConfig(merged).pointsTotalCap,
       pointsPerUserCap: parseEventConfig(merged).pointsPerUserCap,
+      dailyPacing: parseEventConfig(merged).dailyPacing,
+      tiers: { ...parseEventConfig(merged).tiers },
     };
   }
 
@@ -166,7 +169,10 @@ export class EventWheelAdminService {
           maxPhysicalGiftsPerUser: src.maxPhysicalGiftsPerUser,
           configJson: (src.configJson ?? {}) as Prisma.InputJsonValue,
           prizes: {
-            create: src.prizes.map(({ id: _id, eventId: _e, claimedCount: _c, ...p }) => p),
+            create: src.prizes.map(({ id: _id, eventId: _e, claimedCount: _c, tierWeights, ...p }) => ({
+              ...p,
+              tierWeights: tierWeights === null ? Prisma.DbNull : (tierWeights as Prisma.InputJsonValue),
+            })),
           },
           missions: { create: src.missions.map(({ id: _id, eventId: _e, ...m }) => m) },
         },
@@ -248,9 +254,9 @@ export class EventWheelAdminService {
         product: { ...SELLABLE_PANCAKE_VARIATION_WHERE.product, slug: { in: slugs } },
       },
       orderBy: [{ id: 'asc' }],
-      select: { id: true, stock: true, product: { select: { slug: true } } },
+      select: { id: true, productId: true, stock: true, product: { select: { slug: true } } },
     });
-    const bySlug = new Map<string, { id: string; stock: number }>();
+    const bySlug = new Map<string, { id: string; productId: string; stock: number }>();
     for (const v of variations) if (!bySlug.has(v.product.slug)) bySlug.set(v.product.slug, v);
     const missing = XMAS_2026_GIFTS.filter((g) => !bySlug.has(g.productSlug));
     if (missing.length > 0)
@@ -268,7 +274,7 @@ export class EventWheelAdminService {
           warnings.push(
             `${g.label}: kho còn ${v.stock}, cần ${g.totalQuota} suất${held ? ` (+${held} quà trúng chưa giao)` : ''}. Giải đang TẮT, nhập thêm hàng hoặc giảm suất rồi bật.`,
           );
-        return { ...g, variationId: v.id, isActive: fits };
+        return { ...g, variationId: v.id, productId: v.productId, isActive: fits };
       }),
     );
     const found = await this.prisma.coupon.findMany({
@@ -310,7 +316,7 @@ export class EventWheelAdminService {
         data: {
           ...fields,
           isActive: false,
-          configJson: { ...config, milestones: [...config.milestones], rules: [...config.rules] },
+          configJson: { ...config, milestones: [...config.milestones], rules: [...config.rules], tiers: { ...config.tiers } },
           missions: { create: xmas2026Missions() },
           prizes: {
             create: [
@@ -318,7 +324,9 @@ export class EventWheelAdminService {
                 label: g.label,
                 type: 'PHYSICAL_GIFT' as const,
                 variationId: g.variationId,
+                productId: g.productId,
                 weight: g.weight,
+                tierWeights: { ...g.tierWeights },
                 totalQuota: g.totalQuota,
                 sortOrder: g.sortOrder,
                 isActive: g.isActive,
@@ -328,11 +336,12 @@ export class EventWheelAdminService {
                 type: 'VOUCHER' as const,
                 couponId: couponIds.get(c.code)!,
                 weight: c.weight,
+                ...(c.tierWeights ? { tierWeights: { ...c.tierWeights } } : {}),
                 sortOrder: c.sortOrder,
                 isMilestoneReward: c.milestoneAt !== null,
                 milestoneAt: c.milestoneAt,
               })),
-              ...XMAS_2026_POINTS.map((p) => ({ ...p, type: 'POINTS' as const })),
+              ...XMAS_2026_POINTS.map((p) => ({ ...p, tierWeights: { ...p.tierWeights }, type: 'POINTS' as const })),
             ],
           },
         },
@@ -350,13 +359,17 @@ export class EventWheelAdminService {
 
   async savePrize(eventId: string, dto: SavePrizeDto) {
     let variationId: string | null = null;
+    let productId: string | null = null;
     let couponId: string | null = null;
+    const tierWeights = dto.tierWeights == null ? null : parseTierWeights(dto.tierWeights);
+    if (dto.tierWeights != null && !tierWeights)
+      throw new BadRequestException('Trọng số theo hạng phải điền đủ từng hạng (Mới, Đã mua, Thân thiết), số nguyên từ 0.');
     if (dto.type === 'PHYSICAL_GIFT') {
       if (dto.totalQuota == null) throw new BadRequestException('Quà hiện vật phải có số suất.');
       const v = dto.sku
         ? await this.prisma.variation.findFirst({
             where: { sku: dto.sku, ...SELLABLE_PANCAKE_VARIATION_WHERE },
-            select: { id: true, stock: true },
+            select: { id: true, productId: true, stock: true },
           })
         : null;
       if (!v)
@@ -364,6 +377,7 @@ export class EventWheelAdminService {
           'Không tìm thấy phân loại đang bán (kho Tubu giao) với SKU này.',
         );
       variationId = v.id;
+      productId = v.productId;
       // Suất còn có thể trúng cộng quà đã trúng mà chưa giao phải nằm trong tồn kho: kho chỉ trừ lúc khách đặt đơn.
       const [existing, held] = await Promise.all([
         dto.id
@@ -382,7 +396,7 @@ export class EventWheelAdminService {
       ]);
       const open = dto.totalQuota - (existing?.claimedCount ?? 0);
       // Tắt giải hoặc trọng số 0 luôn được: thiếu hàng thì admin phải tắt được giải đang phát.
-      const keepsHanding = (dto.isActive ?? true) && dto.weight > 0;
+      const keepsHanding = (dto.isActive ?? true) && anyTierWeight({ weight: dto.weight, tierWeights }) > 0;
       if (keepsHanding && open + held > v.stock)
         throw new BadRequestException(
           `Số suất (${dto.totalQuota}) vượt tồn kho: kho còn ${v.stock}, đã có ${held} quà trúng chưa giao. Giảm số suất hoặc nhập thêm hàng trước.`,
@@ -409,9 +423,11 @@ export class EventWheelAdminService {
       label: dto.label,
       type: dto.type,
       variationId,
+      productId,
       couponId,
       pointsAmount: dto.type === 'POINTS' ? dto.pointsAmount! : null,
       weight: dto.weight,
+      tierWeights: tierWeights ?? Prisma.DbNull,
       totalQuota: dto.totalQuota ?? null,
       isMilestoneReward: dto.isMilestoneReward ?? false,
       milestoneAt: dto.isMilestoneReward ? dto.milestoneAt! : null,

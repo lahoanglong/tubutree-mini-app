@@ -37,6 +37,7 @@ import {
   phoneHashOf,
   pickWeighted,
 } from './event-wheel.rules';
+import { anyTierWeight, pacedAllowance, tierOf, weightFor, type TierRules, type WheelTier } from './event-wheel-tiers';
 import {
   chestName,
   giftView,
@@ -231,6 +232,23 @@ export class EventWheelService {
     );
   }
 
+  /** Hạng của khách lúc quay, từ đơn đã giao (tính ở máy chủ, không trả về máy khách). */
+  private async tierOfUser(userId: string, rules: TierRules): Promise<WheelTier> {
+    const since = new Date(Date.now() - rules.loyalWindowDays * 86_400_000);
+    const [deliveredAll, windowAgg] = await Promise.all([
+      this.prisma.order.count({ where: { userId, status: 'DELIVERED' } }),
+      this.prisma.order.aggregate({
+        where: { userId, status: 'DELIVERED', deliveredAt: { gte: since } },
+        _count: { _all: true },
+        _sum: { total: true },
+      }),
+    ]);
+    return tierOf(
+      { deliveredAll, deliveredInWindow: windowAgg._count._all, spendInWindow: windowAgg._sum.total ?? 0 },
+      rules,
+    );
+  }
+
   /** Tổng Điểm Xanh cả sự kiện cho màn hình khách: cộng toàn bảng lượt quay nên giữ 10 giây; lượt quay tự cộng lại trong transaction. */
   private async pointsTotalCached(eventId: string): Promise<number> {
     const hit = this.pointsTotals.get(eventId);
@@ -386,7 +404,8 @@ export class EventWheelService {
       },
       prizes: presentPrizes(
         (() => {
-          const wheel = event.prizes.filter((p) => !p.isMilestoneReward && p.weight > 0);
+          // Mọi giải có thể ra cho bất kỳ hạng nào: vòng vẽ giống nhau cho mọi khách nên không lộ hạng.
+          const wheel = event.prizes.filter((p) => !p.isMilestoneReward && anyTierWeight(p) > 0);
           // Hết sạch ô thì vẫn vẽ vòng đủ ô, để màn không trống; lượt quay sẽ báo hết quà.
           const shown = wheel.filter(fits);
           return (shown.length > 0 ? shown : wheel).map((p) => ({ id: p.id, label: p.label, type: p.type }));
@@ -561,6 +580,10 @@ export class EventWheelService {
     if (!this.isOpen(event)) throw new BadRequestException(M.closed);
     const who = await this.participant(userId);
     const pointsExpiresAt = await this.loyalty.pointsExpiresAt(new Date());
+    const cfg = parseEventConfig(event.configJson);
+    const tier = await this.tierOfUser(userId, cfg.tiers);
+    const limit = (p: SeasonalEventPrize) =>
+      cfg.dailyPacing && p.totalQuota != null ? pacedAllowance(p.totalQuota, event.startsAt, event.endsAt, new Date()) : null;
     const result = await this.prisma.$transaction(async (tx) => {
       await lockKey(tx, `event-wheel:user:${userId}`);
       await lockKey(tx, `event-wheel:phone:${who.phoneHash}`);
@@ -573,7 +596,10 @@ export class EventWheelService {
       if ((balance._sum.delta ?? 0) < 1) throw new BadRequestException(M.noTicket);
       let pool = await this.usablePrizes(
         tx,
-        event.prizes.filter((p) => !p.isMilestoneReward && p.weight > 0),
+        event.prizes
+          .filter((p) => !p.isMilestoneReward)
+          .map((p) => ({ ...p, weight: weightFor(p, tier) }))
+          .filter((p) => p.weight > 0),
       );
       if (!who.phoneVerified || (await this.physicalCapReached(tx, event, userId, who.phoneHash))) {
         pool = pool.filter((p) => p.type !== 'PHYSICAL_GIFT');
@@ -583,7 +609,7 @@ export class EventWheelService {
       const first = await this.drawWithGiftStock(tx, pool);
       pool = first.pool;
       await expireLapsedGiftClaims(tx, event.id);
-      const prize = await this.reservePrize(tx, pool, first.prize);
+      const prize = await this.reservePrize(tx, pool, first.prize, limit);
       if (!prize) throw new ConflictException(M.soldOut);
       await tx.seasonalEventTicketLedger.create({
         data: { eventId: event.id, userId, delta: -1, reason: 'SPIN', idempotencyKey: requestKey },
@@ -774,6 +800,8 @@ export class EventWheelService {
     tx: Tx,
     initial: SeasonalEventPrize[],
     drawn?: SeasonalEventPrize | null,
+    /** Mốc suất đã mở theo giờ (chia theo ngày); null = chỉ chặn ở tổng số suất. */
+    limit: (p: SeasonalEventPrize) => number | null = () => null,
   ): Promise<SeasonalEventPrize | null> {
     let pool = initial;
     let preset = drawn;
@@ -783,7 +811,7 @@ export class EventWheelService {
       if (!prize) return null;
       const won = await tx.$executeRaw`
         UPDATE "seasonal_event_prizes" SET "claimedCount" = "claimedCount" + 1
-        WHERE "id" = ${prize.id} AND "isActive" = true AND ("totalQuota" IS NULL OR "claimedCount" < "totalQuota")`;
+        WHERE "id" = ${prize.id} AND "isActive" = true AND ("totalQuota" IS NULL OR "claimedCount" < LEAST("totalQuota", ${limit(prize)}::int))`;
       if (won === 1) return prize;
       pool = pool.filter((p) => p.id !== prize.id);
       // Còn lại toàn "Thêm 1 lượt" (ô điểm/quà vừa hết suất): quay mãi không tốn lượt nào, coi như hết quà.

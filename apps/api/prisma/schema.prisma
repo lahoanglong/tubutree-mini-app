@@ -5544,6 +5544,10 @@ model SeasonalEventPrize {
   milestoneAt       Int?
   sortOrder         Int               @default(0)
   isActive          Boolean           @default(true)
+  /// Trọng số theo hạng khách {new, buyer, loyal}; NULL = mọi hạng dùng `weight`.
+  tierWeights       Json?
+  /// Sản phẩm của quà hiện vật (để admin tìm/đồng bộ theo sản phẩm); biến thể giao vẫn là variationId.
+  productId         String?
 
   @@index([eventId, sortOrder])
   @@map("seasonal_event_prizes")

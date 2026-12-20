@@ -285,7 +285,7 @@ describe('Admin: số suất quà hiện vật không vượt tồn kho', () => 
     const update = jest.fn(async () => ({ count: 1 }));
     const create = jest.fn(async () => ({}));
     const prisma: any = {
-      variation: { findFirst: async () => ({ id: 'v1', stock }) },
+      variation: { findFirst: async () => ({ id: 'v1', productId: 'pr1', stock }) },
       seasonalEventPrize: { findFirst: async () => ({ claimedCount }), updateMany: update, create, count: async () => 0 },
       seasonalEventGiftClaim: { count: async () => held },
       seasonalEvent: { findUnique: async () => ({ id: 'e1' }) },
@@ -294,6 +294,18 @@ describe('Admin: số suất quà hiện vật không vượt tồn kho', () => 
     jest.spyOn(svc as any, 'detail').mockResolvedValue({});
     return { svc, create, update };
   };
+
+  it('v2: lưu trọng số theo hạng và gắn quà với sản phẩm của SKU; bộ trọng số thiếu hạng thì bị chặn', async () => {
+    const { svc, create } = make(10, 0);
+    await svc.savePrize('e1', { ...dto(5), tierWeights: { new: 1, buyer: 2, loyal: 3 } });
+    expect((create.mock.calls[0] as any)[0].data).toMatchObject({ tierWeights: { new: 1, buyer: 2, loyal: 3 }, productId: 'pr1' });
+    await expect(make(10, 0).svc.savePrize('e1', { ...dto(5), tierWeights: { new: 1 } })).rejects.toThrow(/từng hạng/);
+    const { validate } = await import('class-validator');
+    const { plainToInstance } = await import('class-transformer');
+    const { SavePrizeDto } = await import('./dto/event-wheel.dto');
+    const errs = await validate(plainToInstance(SavePrizeDto, { label: 'x', type: 'POINTS', pointsAmount: 1, weight: 1, tierWeights: { new: -1, buyer: 1, loyal: 1 } }));
+    expect(errs.map((e) => e.property)).toContain('tierWeights');
+  });
 
   it('suất lớn hơn tồn kho: báo rõ kho còn bao nhiêu và không lưu', async () => {
     const { svc, create } = make(10, 0);

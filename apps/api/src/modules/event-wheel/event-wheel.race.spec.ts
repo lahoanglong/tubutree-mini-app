@@ -7,7 +7,7 @@ import { EventWheelService } from './event-wheel.service';
  * Cơ sở dữ liệu giả đủ cho vòng quay: khoá tư vấn giữ tới hết transaction, câu UPDATE có điều kiện và khoá duy nhất là nguyên tử,
  * mọi lời gọi nhường lượt để các transaction chen nhau.
  */
-function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: Record<string, number>; maxPhysical?: number; budget?: { total: number; perUser: number } | null; stock?: number; delivered?: number; unverified?: string[]; extraMissions?: any[] }) {
+function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: Record<string, number>; maxPhysical?: number; budget?: { total: number; perUser: number } | null; stock?: number; delivered?: number; deliveredInWindow?: number; spendInWindow?: number; unverified?: string[]; extraMissions?: any[]; config?: object }) {
   const now = Date.now();
   const event = {
     id: 'e1',
@@ -21,7 +21,10 @@ function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: R
     freeshipThresholdVnd: 199_000,
     giftClaimExpireDays: 7,
     maxPhysicalGiftsPerUser: opts.maxPhysical ?? 1,
-    configJson: opts.budget === null ? { milestones: [3, 5] } : { milestones: [3, 5], pointsTotalCap: opts.budget?.total ?? 1_000_000_000, pointsPerUserCap: opts.budget?.perUser ?? 1_000_000_000 },
+    configJson: {
+      ...(opts.budget === null ? { milestones: [3, 5] } : { milestones: [3, 5], pointsTotalCap: opts.budget?.total ?? 1_000_000_000, pointsPerUserCap: opts.budget?.perUser ?? 1_000_000_000 }),
+      ...(opts.config ?? {}),
+    },
   };
   const prizes = opts.prizes.map((p, i) => ({
     id: `p${i}`,
@@ -89,7 +92,9 @@ function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: R
         if (p) p.claimedCount = Math.max(0, p.claimedCount - 1);
         return p ? 1 : 0;
       }
-      if (!p || !p.isActive || (p.totalQuota !== null && p.claimedCount >= p.totalQuota)) return 0;
+      // Tham số thứ hai (nếu có) là mốc suất đã mở theo giờ: chặn như LEAST("totalQuota", mốc).
+      const cap = p && p.totalQuota !== null && values[1] != null ? Math.min(p.totalQuota, values[1]) : p?.totalQuota ?? null;
+      if (!p || !p.isActive || (cap !== null && p.claimedCount >= cap)) return 0;
       p.claimedCount += 1;
       return 1;
     },
@@ -100,7 +105,10 @@ function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: R
     },
     contentEvent: { count: async () => 0 },
     loyaltyCheckIn: { count: async () => 0 },
-    order: { count: async ({ where }: any) => (where.status === 'DELIVERED' ? (opts.delivered ?? 0) : 99) },
+    order: {
+      count: async ({ where }: any) => (where.status === 'DELIVERED' ? (opts.delivered ?? 0) : 99),
+      aggregate: async () => ({ _count: { _all: opts.deliveredInWindow ?? opts.delivered ?? 0 }, _sum: { total: opts.spendInWindow ?? 0 } }),
+    },
     coupon: { findMany: async () => [] },
     variation: {
       findMany: async () => ((opts.stock ?? 100) > 0 ? [{ id: 'v1', stock: opts.stock ?? 100 }] : []),
@@ -340,6 +348,77 @@ describe('Quà sự kiện — gắn và nhả', () => {
     await redeemEventGiftInTx(w.prisma, 'u1', 'c1', 'o1');
     await releaseEventGiftClaims(w.prisma, { id: 'o1', status: 'DELIVERED' });
     expect(w.claims[0].status).toBe('REDEEMED');
+  });
+});
+
+describe('v2: hạng khách và chia suất theo giờ', () => {
+  const tiered = (label: string, tw: object) => ({ type: 'POINTS', label, pointsAmount: 10, weight: 1, tierWeights: tw });
+  const tierWorld = (o: { delivered: number; deliveredInWindow?: number; spendInWindow?: number }) =>
+    world({
+      prizes: [
+        tiered('moi', { new: 1_000_000, buyer: 0, loyal: 0 }),
+        tiered('mua', { new: 0, buyer: 1_000_000, loyal: 0 }),
+        tiered('than', { new: 0, buyer: 0, loyal: 1_000_000 }),
+      ],
+      users: { u1: '0901234567' },
+      tickets: { u1: 1 },
+      ...o,
+    });
+
+  it('mỗi hạng bốc theo trọng số của hạng mình: Mới / Đã mua / Thân thiết (3 đơn trong cửa sổ hoặc chi ≥ 1 triệu)', async () => {
+    expect((await tierWorld({ delivered: 0 }).svc.spin(slug, 'u1', 'k')).result.label).toBe('moi');
+    expect((await tierWorld({ delivered: 2, deliveredInWindow: 2 }).svc.spin(slug, 'u1', 'k')).result.label).toBe('mua');
+    expect((await tierWorld({ delivered: 3, deliveredInWindow: 3 }).svc.spin(slug, 'u1', 'k')).result.label).toBe('than');
+    expect((await tierWorld({ delivered: 1, deliveredInWindow: 1, spendInWindow: 1_000_000 }).svc.spin(slug, 'u1', 'k')).result.label).toBe('than');
+  });
+
+  it('màn khách vẽ mọi giải có thể ra cho bất kỳ hạng nào và không trả hạng về máy khách', async () => {
+    const w = tierWorld({ delivered: 0 });
+    const st = await w.svc.view(slug, 'u1');
+    expect(st.prizes.map((p: any) => p.label)).toEqual(['moi', 'mua', 'than']);
+    expect(JSON.stringify(st)).not.toMatch(/tierWeights|"tier"|loyal/);
+  });
+
+  it('chia theo giờ: suất quà đã mở tới giờ này hết thì không ra quà đó; tắt chia theo giờ thì ra', async () => {
+    // Sự kiện của world kéo dài 48 giờ, đang ở giờ thứ 25: suất 48 mở 25.
+    const mk = (config: object) =>
+      world({
+        prizes: [
+          { type: 'PHYSICAL_GIFT', weight: 1_000_000, totalQuota: 48, claimedCount: 25 },
+          { type: 'POINTS', weight: 1 },
+        ],
+        users: { u1: '0901234567' },
+        tickets: { u1: 1 },
+        config,
+      });
+    expect((await mk({ dailyPacing: true }).svc.spin(slug, 'u1', 'k')).result.type).toBe('POINTS');
+    expect((await mk({}).svc.spin(slug, 'u1', 'k')).result.type).toBe('PHYSICAL_GIFT');
+  });
+
+  it('chia theo giờ: trần tổng Điểm Xanh cũng mở dần, phần đã mở phát hết thì không phát thêm', async () => {
+    const w = world({
+      prizes: [{ type: 'POINTS', pointsAmount: 10, weight: 1 }],
+      users: { u1: '0901234567' },
+      tickets: { u1: 1 },
+      budget: { total: 480, perUser: 1_000 },
+      config: { dailyPacing: true },
+    });
+    w.spins.push({ id: 'seed', eventId: 'e1', userId: 'x', prizeType: 'POINTS', pointsAmount: 250, requestKey: 'seed', milestoneAt: null });
+    await expect(w.svc.spin(slug, 'u1', 'k')).rejects.toThrow(/phát hết/);
+  });
+
+  it('chia theo giờ: phần mở trong giờ nhỏ nhưng trần cứng còn rộng thì không xếp hàng trên khoá ngân sách', async () => {
+    const w = world({
+      prizes: [{ type: 'POINTS', pointsAmount: 10, weight: 1 }],
+      users: { u1: '0901234567' },
+      tickets: { u1: 1 },
+      budget: { total: 1_000_000, perUser: 1_000 },
+      config: { dailyPacing: true },
+    });
+    // Giờ 25/48: mở 520.834; đã phát 520.000 nên phần mở còn 834 (dưới ngưỡng khoá 200 × 10), trần cứng còn 480.000.
+    w.spins.push({ id: 'seed', eventId: 'e1', userId: 'x', prizeType: 'POINTS', pointsAmount: 520_000, requestKey: 'seed', milestoneAt: null });
+    expect((await w.svc.spin(slug, 'u1', 'k')).result.type).toBe('POINTS');
+    expect(w.lockLog.some((k) => k.startsWith('event-wheel:points-budget:'))).toBe(false);
   });
 });
 

@@ -10,7 +10,7 @@ const GIFT_SLUGS = [
 
 function harness(opts: { existing?: object | null; stock?: Record<string, number>; missing?: string[]; coupons?: { id: string; code: string; type: string; value: number; minOrder: number | null }[]; held?: number } = {}) {
   const stock = opts.stock ?? { [GIFT_SLUGS[0]!]: 500, [GIFT_SLUGS[1]!]: 500, [GIFT_SLUGS[2]!]: 500 };
-  const variations = GIFT_SLUGS.filter((s) => !opts.missing?.includes(s)).map((slug, i) => ({ id: `v${i}`, stock: stock[slug] ?? 0, product: { slug } }));
+  const variations = GIFT_SLUGS.filter((s) => !opts.missing?.includes(s)).map((slug, i) => ({ id: `v${i}`, productId: `pr${i}`, stock: stock[slug] ?? 0, product: { slug } }));
   const createdCoupons: any[] = [];
   const createEvent = jest.fn(async ({ data }: any) => ({ id: 'e1', ...data }));
   const tx: any = {
@@ -42,8 +42,29 @@ describe('preset xmas-2026 (chủ chốt 20/12 ~11:00)', () => {
     expect(data).toMatchObject({ slug: XMAS_2026_SLUG, themeKey: 'christmas', isActive: false, freeshipThresholdVnd: 199_000, giftClaimExpireDays: 7, maxPhysicalGiftsPerUser: 1 });
     expect(XMAS_2026_SLUG).not.toBe('christmas-2026');
     expect(data.startsAt.toISOString()).toBe('2026-12-21T17:00:00.000Z');
-    expect(data.endsAt.toISOString()).toBe('2026-12-31T17:00:00.000Z');
+    // v2 (chủ 20/12 ~13:45): quay tới hết 27/12 giờ VN.
+    expect(data.endsAt.toISOString()).toBe('2026-12-27T16:59:59.000Z');
     expect(data.configJson).toMatchObject({ milestones: [3], pointsTotalCap: 5_000_000, pointsPerUserCap: 20_000 });
+  });
+
+  it('v2: chia quà theo ngày mở dần theo giờ; ngưỡng hạng mặc định 3 đơn/180 ngày hoặc 1.000.000đ', async () => {
+    const h = harness();
+    await h.svc.presetXmas2026();
+    const cfg = h.createEvent.mock.calls[0]![0].data.configJson;
+    expect(cfg.dailyPacing).toBe(true);
+    expect(cfg.tiers).toEqual({ loyalOrders: 3, loyalWindowDays: 180, loyalSpendVnd: 1_000_000 });
+    expect(cfg.rules[0]).toMatch(/22\/12 đến hết 27\/12\/2026/);
+  });
+
+  it('v2: mỗi giải có trọng số theo hạng, mỗi hạng tổng 100 (cùng tỉ lệ trúng); khách mới ít quà hiện vật hơn, thân thiết nhiều hơn; quà gắn sản phẩm', async () => {
+    const h = harness();
+    await h.svc.presetXmas2026();
+    const wheel = (h.createEvent.mock.calls[0]![0].data.prizes.create as any[]).filter((p) => !p.isMilestoneReward);
+    for (const t of ['new', 'buyer', 'loyal']) expect(wheel.reduce((s, p) => s + p.tierWeights[t], 0)).toBe(100);
+    const physical = (t: string) => wheel.filter((p) => p.type === 'PHYSICAL_GIFT').reduce((s, p) => s + p.tierWeights[t], 0);
+    expect(physical('new')).toBeLessThan(physical('buyer'));
+    expect(physical('buyer')).toBeLessThan(physical('loyal'));
+    expect(wheel.filter((p) => p.type === 'PHYSICAL_GIFT').map((p) => p.productId)).toEqual(['pr0', 'pr1', 'pr2']);
   });
 
   it('bộ giải phần 1: 8 ô tổng trọng số 100, không có "Thêm 1 lượt"; 3 quà hiện vật 100/60/20 suất; Rương Bạc = mã 15.000đ cho đơn từ 199.000đ', async () => {
@@ -114,7 +135,7 @@ describe('preset xmas-2026 (chủ chốt 20/12 ~11:00)', () => {
     const data = h.createEvent.mock.calls[0]![0].data;
     expect(data.title).toBe('Vòng quay Giáng sinh Xanh 2026');
     expect(data.configJson.rules).toEqual([
-      'Đăng nhập tài khoản có số điện thoại để nhận 3 lượt quay. Chương trình từ 22/12 đến hết 31/12/2026.',
+      'Đăng nhập tài khoản có số điện thoại để nhận 3 lượt quay. Chương trình từ 22/12 đến hết 27/12/2026.',
       'Quà hiện vật chỉ dành cho số điện thoại đã xác minh, mỗi số tối đa 1 quà. Các lượt khác là mã giảm giá hoặc Điểm Xanh.',
       'Quà hiện vật được thêm vào giỏ và giữ 7 ngày, giao cùng đơn với giá 0đ. Quá 7 ngày quà tự huỷ.',
       'Đơn từ {nguong} được miễn phí giao (quà tặng không tính vào mức này). Đơn chỉ có quà: phí giao {phi}.',
