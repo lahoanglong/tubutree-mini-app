@@ -12,11 +12,11 @@ describe('birthdayGiftLine', () => {
   it('ba trạng thái, câu gọn, đích bấm đúng', () => {
     const need = birthdayGiftLine({ status: 'NEED_DOB' }, f)!;
     const ready = birthdayGiftLine({ status: 'READY', code: 'X', expiresAt: '2027-01-10T16:59:59Z', shipCode: null }, f)!;
-    const soon = birthdayGiftLine({ status: 'UPCOMING', month: 3, day: 5, amount: 150000, freeship: true }, f)!;
+    const soon = birthdayGiftLine({ status: 'UPCOMING', year: 2027, month: 3, day: 5, amount: 150000, freeship: true }, f)!;
     expect(need).toEqual({ text: 'Thêm ngày sinh để nhận quà sinh nhật', href: 'profile' });
     expect(ready).toEqual({ text: 'Quà sinh nhật đã vào ví, dùng trước 10/01/2027', href: 'offers' });
-    expect(soon).toEqual({ text: 'Quà sinh nhật 05/03: mã 150k + freeship', href: null });
-    expect(birthdayGiftLine({ status: 'UPCOMING', month: 12, day: 30, amount: 300000, freeship: false }, f)!.text).toBe('Quà sinh nhật 30/12: mã 300k');
+    expect(soon).toEqual({ text: 'Quà sinh nhật 05/03/2027: mã 150k + freeship', href: null });
+    expect(birthdayGiftLine({ status: 'UPCOMING', year: 2026, month: 12, day: 30, amount: 300000, freeship: false }, f)!.text).toBe('Quà sinh nhật 30/12/2026: mã 300k');
     for (const l of [need, ready, soon]) expect(l.text.length).toBeLessThanOrEqual(48);
   });
 });

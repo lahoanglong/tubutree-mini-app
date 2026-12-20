@@ -19,7 +19,7 @@ export interface LoyaltyRates {
 export type BirthdayGift =
   | { status: 'NEED_DOB' }
   | { status: 'READY'; code: string; expiresAt: string; shipCode: string | null }
-  | { status: 'UPCOMING'; month: number; day: number; amount: number; freeship: boolean };
+  | { status: 'UPCOMING'; year: number; month: number; day: number; amount: number; freeship: boolean };
 
 export interface LoyaltyOverview {
   /** Điểm Xanh lô thường (có hạn, trần % khi dùng ở thanh toán). Tổng khách thấy: xem `pointsSummary` (utils/points-lots). */

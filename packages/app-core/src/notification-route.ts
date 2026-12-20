@@ -66,7 +66,7 @@ export function notificationTitle(code: string): string {
   if (code === EXTERNAL_POINTS_CREDITED) return 'Điểm Xanh đã cộng, dùng ngay';
   if (code.startsWith('GOODWILL_')) return 'Quà tặng từ Tubu Tree';
   if (code.startsWith('POINTS') || code === 'XU_CONVERTED' || code.startsWith('EXTERNAL_POINTS_') || code.startsWith('CHAT_ORDER_POINTS_')) return 'Điểm Xanh';
-  if (code === 'TIER_DROP_NOTICE' || code === 'TIER_UPGRADED') return 'Hạng thành viên';
+  if (code === 'TIER_DROP_NOTICE' || code === 'TIER_UPGRADED' || code === 'TIER_UPGRADE_GIFT') return 'Hạng thành viên';
   if (code.startsWith('STOREFRONT')) return 'Gian hàng của bạn';
   if (code.startsWith('REORDER_REMINDER')) return 'Nhắc mua lại';
   if (code === 'REVIEW_REQUEST') return 'Mời đánh giá';
@@ -235,6 +235,8 @@ export function notificationAction(
   if (templateCode === 'CART_ABANDONED') return { kind: 'link', label: 'Xem giỏ hàng', to: '/cart' };
   // Mã ẩn khách đã lưu nằm ở tab "Mã của tôi" của Ưu đãi, không ở trang Điểm Xanh: bấm "Xem mã giảm giá" phải tới đúng nơi thấy mã sắp hết hạn.
   if (templateCode === 'VOUCHER_EXPIRING') return { kind: 'link', label: 'Xem mã giảm giá', to: '/offers?tab=wallet' };
+  // Quà hạng thành viên: tin mang mã cá nhân, mở thẳng tab mã của khách.
+  if (templateCode === 'TIER_UPGRADE_GIFT' || templateCode === 'BIRTHDAY_VOUCHER_FREESHIP') return { kind: 'link', label: 'Xem mã giảm giá', to: '/offers?tab=wallet' };
   if (templateCode.endsWith('_VOUCHER') || templateCode.startsWith('VOUCHER')) {
     return { kind: 'link', label: 'Xem mã giảm giá', to: '/loyalty' };
   }
@@ -291,7 +293,7 @@ export function notificationGroup(code: string): NotificationGroup {
   }
   if (
     code.startsWith('POINTS') || code === 'XU_CONVERTED' || code.startsWith('EXTERNAL_POINTS_') || code.startsWith('CHAT_ORDER_POINTS_') ||
-    code === 'TIER_DROP_NOTICE' || code === 'TIER_UPGRADED' || code.startsWith('REFERRAL_') || code.startsWith('COMMISSION') || code.startsWith('CASHBACK') ||
+    code === 'TIER_DROP_NOTICE' || code === 'TIER_UPGRADED' || code === 'TIER_UPGRADE_GIFT' || code.startsWith('REFERRAL_') || code.startsWith('COMMISSION') || code.startsWith('CASHBACK') ||
     code.startsWith('GOODWILL_')
   ) {
     return 'points';

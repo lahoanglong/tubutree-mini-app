@@ -92,6 +92,13 @@ describe('grantTierUpgradeGift', () => {
     expect(store.size).toBe(1);
   });
 
+  it('tin quà gửi lỗi: mã vẫn cấp nhưng trả false để nơi gọi gửi tin chúc mừng thay thế', async () => {
+    const { svc, store, notifySafe } = setup({ config: ON });
+    notifySafe.mockResolvedValueOnce(false);
+    expect(await svc.grantTierUpgradeGift('u1', { id: 'LOC_BIEC', name: 'Lộc Biếc' })).toBe(false);
+    expect(store.has('TIERUP-LOC_BIEC-U1')).toBe(true);
+  });
+
   it('hạng không có quà trong cấu hình hay cấu hình hỏng: không cấp', async () => {
     const { svc } = setup({ config: { ...ON, 'loyalty.tier_upgrade_gifts': { DAI_THU: { type: 'PERCENT', value: 10, validDays: 30 } } } });
     expect(await svc.grantTierUpgradeGift('u1', { id: 'DAI_THU', name: 'Đại Thụ' })).toBe(false);
@@ -112,28 +119,52 @@ describe('grantTierUpgradeGift', () => {
 
 describe('birthdayGiftStatus', () => {
   const now = new Date('2026-12-21T03:00:00Z');
+  const REAL = { role: 'CUSTOMER', isBlocked: false, mergedIntoId: null, phone: '0901234567', zaloId: 'z1', phoneVerifiedAt: null };
+
+  it('sinh nhật vừa qua trong cửa sổ quét bù, chưa có mã: vẫn là quà năm nay (lượt 01:00 kế tiếp cấp)', async () => {
+    const { svc } = setup({ config: ON });
+    expect(await svc.birthdayGiftStatus({ ...REAL, id: 'u1', dob: new Date('1990-12-19'), tierId: null }, null, now)).toMatchObject({ status: 'UPCOMING', year: 2026, month: 12, day: 19 });
+  });
+
+  it('mã năm nay đã dùng ngay trong ngày sinh nhật: sang năm sau, không hứa lại quà đã nhận', async () => {
+    const { svc, store } = setup({ config: ON });
+    store.set('BIRTHDAY-2026-12-U1', { code: 'BIRTHDAY-2026-12-U1', type: 'AMOUNT', value: 1, minOrder: null, endAt: new Date('2027-01-20'), usedCount: 1, isActive: true, scopeMeta: { userId: 'u1', reason: 'x' } });
+    expect(await svc.birthdayGiftStatus({ ...REAL, id: 'u1', dob: new Date('1990-12-21'), tierId: null }, null, now)).toMatchObject({ status: 'UPCOMING', year: 2027, month: 12, day: 21 });
+  });
 
   it('cờ tắt: null', async () => {
     const { svc } = setup();
-    expect(await svc.birthdayGiftStatus({ id: 'u1', dob: null, tierId: null }, null, now)).toBeNull();
+    expect(await svc.birthdayGiftStatus({ ...REAL, id: 'u1', dob: null, tierId: null }, null, now)).toBeNull();
+  });
+
+  it.each([
+    ['Email chưa xác minh SĐT', { zaloId: 'email_x', phone: null, phoneVerifiedAt: null }],
+    ['khách vãng lai', { zaloId: 'guest_dev', phone: null, phoneVerifiedAt: null }],
+    ['nhân viên', { role: 'STAFF' }],
+    ['tài khoản bị khoá', { isBlocked: true }],
+    ['tài khoản đã gộp', { mergedIntoId: 'u9' }],
+  ])('%s: không hiện dòng (lượt quét không bao giờ cấp cho tài khoản này)', async (_label, over) => {
+    const { svc } = setup({ config: ON });
+    const user = { id: 'u1', dob: null, tierId: null, role: 'CUSTOMER', isBlocked: false, mergedIntoId: null, phone: '0901234567', zaloId: 'z1', phoneVerifiedAt: null, ...over };
+    expect(await svc.birthdayGiftStatus(user, null, now)).toBeNull();
   });
 
   it('chưa có ngày sinh: NEED_DOB', async () => {
     const { svc } = setup({ config: ON });
-    expect(await svc.birthdayGiftStatus({ id: 'u1', dob: null, tierId: null }, null, now)).toEqual({ status: 'NEED_DOB' });
+    expect(await svc.birthdayGiftStatus({ ...REAL, id: 'u1', dob: null, tierId: null }, null, now)).toEqual({ status: 'NEED_DOB' });
   });
 
   it('sinh nhật đã qua năm nay: UPCOMING năm sau, kèm mức quà và freeship theo hạng', async () => {
     const { svc } = setup({ config: ON });
-    expect(await svc.birthdayGiftStatus({ id: 'u1', dob: new Date('1990-03-05'), tierId: 'CO_THU' }, 300000, now)).toEqual({
-      status: 'UPCOMING', month: 3, day: 5, amount: 300000, freeship: false,
+    expect(await svc.birthdayGiftStatus({ ...REAL, id: 'u1', dob: new Date('1990-03-05'), tierId: 'CO_THU' }, 300000, now)).toEqual({
+      status: 'UPCOMING', year: 2027, month: 3, day: 5, amount: 300000, freeship: false,
     });
   });
 
   it('sinh nhật sắp tới trong năm, chưa hạng: mức mặc định, có freeship', async () => {
     const { svc } = setup({ config: ON });
-    expect(await svc.birthdayGiftStatus({ id: 'u1', dob: new Date('1990-12-30'), tierId: null }, null, now)).toEqual({
-      status: 'UPCOMING', month: 12, day: 30, amount: 50000, freeship: true,
+    expect(await svc.birthdayGiftStatus({ ...REAL, id: 'u1', dob: new Date('1990-12-30'), tierId: null }, null, now)).toEqual({
+      status: 'UPCOMING', year: 2026, month: 12, day: 30, amount: 50000, freeship: true,
     });
   });
 
@@ -142,7 +173,7 @@ describe('birthdayGiftStatus', () => {
     const base = { type: 'AMOUNT', value: 50000, minOrder: null, endAt: new Date('2027-01-10T16:59:59Z'), usedCount: 0, isActive: true, scopeMeta: { userId: 'u1', reason: 'x' } };
     store.set('BIRTHDAY-2026-12-U1', { ...base, code: 'BIRTHDAY-2026-12-U1' });
     store.set('BDAYSHIP-2026-12-U1', { ...base, code: 'BDAYSHIP-2026-12-U1', type: 'FREESHIP' });
-    expect(await svc.birthdayGiftStatus({ id: 'u1', dob: new Date('1990-12-12'), tierId: null }, null, now)).toEqual({
+    expect(await svc.birthdayGiftStatus({ ...REAL, id: 'u1', dob: new Date('1990-12-12'), tierId: null }, null, now)).toEqual({
       status: 'READY', code: 'BIRTHDAY-2026-12-U1', expiresAt: '2027-01-10T16:59:59.000Z', shipCode: 'BDAYSHIP-2026-12-U1',
     });
   });
@@ -150,6 +181,6 @@ describe('birthdayGiftStatus', () => {
   it('mã năm nay đã dùng: quay về UPCOMING năm sau', async () => {
     const { svc, store } = setup({ config: ON });
     store.set('BIRTHDAY-2026-12-U1', { code: 'BIRTHDAY-2026-12-U1', type: 'AMOUNT', value: 1, minOrder: null, endAt: new Date('2027-01-10'), usedCount: 1, isActive: true, scopeMeta: { userId: 'u1', reason: 'x' } });
-    expect(await svc.birthdayGiftStatus({ id: 'u1', dob: new Date('1990-12-12'), tierId: null }, null, now)).toMatchObject({ status: 'UPCOMING', month: 12, day: 12 });
+    expect(await svc.birthdayGiftStatus({ ...REAL, id: 'u1', dob: new Date('1990-12-12'), tierId: null }, null, now)).toMatchObject({ status: 'UPCOMING', year: 2027, month: 12, day: 12 });
   });
 });

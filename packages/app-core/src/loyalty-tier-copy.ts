@@ -27,7 +27,8 @@ export function birthdayGiftLine(
   if (gift.status === 'READY') return { text: `Quà sinh nhật đã vào ví, dùng trước ${fmt.date(gift.expiresAt)}`, href: 'offers' };
   const dd = String(gift.day).padStart(2, '0');
   const mm = String(gift.month).padStart(2, '0');
-  return { text: `Quà sinh nhật ${dd}/${mm}: mã ${fmt.money(gift.amount)}${gift.freeship ? ' + freeship' : ''}`, href: null };
+  // Có năm để khách vừa dùng quà năm nay không đọc nhầm là quà sắp tới trong năm nay.
+  return { text: `Quà sinh nhật ${dd}/${mm}/${gift.year}: mã ${fmt.money(gift.amount)}${gift.freeship ? ' + freeship' : ''}`, href: null };
 }
 
 /** Dòng báo hạn giữ hạng ("Giữ hạng Lộc Biếc: đơn giao thành công thêm 400.000đ trước 07/11/2026"); null khi hạng đang ổn. */

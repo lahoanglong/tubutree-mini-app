@@ -12,12 +12,15 @@ import { CRON_TZ } from '../../common/cron-tz';
 import { endOfVnDay, endOfVnDayAfterDays, formatVnDate, startOfNextVnMonth, startOfVnMonth, vnDateKey, vnDateParts, vnMonthKey } from '../../common/vn-time';
 import { notifyAdmins } from '../../common/notify-admins';
 import { OPS_NOTICE_MAX, opsAlertLine } from '../ops/ops-alert-line';
-import { ACTIVE_ACCOUNT_SQL, isRealUser, REAL_USER_SQL, REAL_USER_WHERE } from '../../common/real-user';
+import { ACTIVE_ACCOUNT_SQL, REAL_USER_SQL, REAL_USER_WHERE } from '../../common/real-user';
 import { OWN_RETAIL_SPEND_SQL } from '../orders/own-retail-spend';
 import { COUNTED_ORDER_WHERE } from '../../common/first-order';
 import { voucherCode } from './voucher-code';
 import { freeShipThreshold } from '../pricing/pricing.service';
 import {
+  autoGiftEligible,
+  type AutoGiftFacts,
+  BIRTHDAY_CATCHUP_DAYS,
   BIRTHDAY_FREESHIP_TEMPLATE,
   type BirthdayGiftStatus,
   birthdayDaysToGrant,
@@ -134,6 +137,8 @@ export class VouchersService {
     companion?: { reason: string; type: 'AMOUNT' | 'FREESHIP'; value: number; minOrder?: number; validDays: number };
     /** Biến thêm cho mẫu tin (vd `tier`, `gift`). */
     vars?: Record<string, string>;
+    /** Ghi lại tin của mã vừa tạo có gửi được không (notifySafe nuốt lỗi), cho nơi gọi cần gửi tin thay thế khi lỗi. */
+    notifyResult?: { sent: boolean };
   }): Promise<boolean> {
     // Dùng full userId (không slice 6) để tránh false-skip khi 2 cuid trùng tiền tố.
     const code = voucherCode(opts.reason, opts.userId);
@@ -151,7 +156,7 @@ export class VouchersService {
     }
     // Race multi-instance: instance khác vừa tạo cùng code (P2002) → coi như đã cấp.
     if (!(await this.createPersonalCoupon(code, opts.userId, opts.reason, opts, now, endAt))) return false;
-    await this.notifications
+    const sent = await this.notifications
       .notifySafe(opts.userId, opts.templateCode, {
         code,
         // Chỉ mã giảm tiền mới đọc như số tiền; giá trị % để nguyên.
@@ -162,6 +167,7 @@ export class VouchersService {
         ...(companionCode ? { companion_code: companionCode } : {}),
         ...opts.vars,
       });
+    if (opts.notifyResult) opts.notifyResult.sent = sent !== false;
     return true;
   }
 
@@ -459,8 +465,9 @@ export class VouchersService {
       where: { id: userId },
       select: { role: true, isBlocked: true, mergedIntoId: true, phone: true, zaloId: true, phoneVerifiedAt: true },
     });
-    if (!user || user.role === 'STAFF' || user.role === 'ADMIN' || user.isBlocked || user.mergedIntoId || !isRealUser(user)) return false;
-    return this.grant({
+    if (!autoGiftEligible(user)) return false;
+    const notifyResult = { sent: false };
+    const granted = await this.grant({
       userId,
       reason: tierUpgradeReason(tier.id),
       type: gift.type,
@@ -469,7 +476,10 @@ export class VouchersService {
       validDays: gift.validDays,
       templateCode: TIER_UPGRADE_GIFT_TEMPLATE,
       vars: { tier: tier.name, gift: tierGiftPhrase(gift) },
+      notifyResult,
     });
+    // true chỉ khi tin quà gửi được: tin lỗi thì nơi gọi vẫn gửi tin chúc mừng, khách không lên hạng trong im lặng.
+    return granted && notifyResult.sent;
   }
 
   /**
@@ -477,14 +487,16 @@ export class VouchersService {
    * - NEED_DOB: chưa có ngày sinh (đặt được một lần ở Hồ sơ).
    * - READY: đã có mã sinh nhật năm nay, còn hạn và chưa dùng (kèm mã freeship nếu có).
    * - UPCOMING: ngày nhận quà kế tiếp, kèm mức quà theo hạng hiện tại.
-   * Đọc 1–2 dòng theo khoá chính (mã tất định), không quét bảng.
+   * Đọc 1–2 dòng theo khoá chính (mã tất định), không quét bảng. Tài khoản lượt quét sinh nhật không cấp (cùng điều kiện REAL_USER_SQL +
+   * ACTIVE_ACCOUNT_SQL + không nhân viên) thì null: không hứa quà sẽ không đến.
    */
   async birthdayGiftStatus(
-    user: { id: string; dob: Date | null; tierId: string | null },
+    user: AutoGiftFacts & { id: string; dob: Date | null; tierId: string | null },
     birthdayAmount: number | null,
     now = new Date(),
   ): Promise<BirthdayGiftStatus | null> {
     if ((await this.config.get<boolean>(VIP_PERKS_ENABLED_KEY, false)) !== true) return null;
+    if (!autoGiftEligible(user)) return null;
     if (!user.dob) return { status: 'NEED_DOB' };
     const dobMonth = user.dob.getUTCMonth() + 1;
     const dobDay = user.dob.getUTCDate();
@@ -492,12 +504,14 @@ export class VouchersService {
     const amount = birthdayAmount ?? (await this.config.get<number>('voucher.birthday_amount', 50000));
     const freeship = (await freeShipThreshold(this.config, user.tierId)) > 0;
     // Mã của sinh nhật gần nhất đã qua (năm nay, hoặc năm trước khi sinh nhật cuối tháng 12 còn hạn sang tháng 1).
+    let receivedThisYear = false;
     for (const year of [today.year, today.year - 1]) {
       const b = birthdayInYear(year, dobMonth, dobDay);
       const coupon = await this.prisma.coupon.findUnique({
         where: { code: voucherCode(`BIRTHDAY-${year}-${b.month}`, user.id) },
         select: { code: true, endAt: true, usedCount: true, isActive: true },
       });
+      if (coupon && year === today.year) receivedThisYear = true;
       if (coupon && coupon.isActive && coupon.usedCount === 0 && coupon.endAt > now) {
         const ship = await this.prisma.coupon.findUnique({
           where: { code: voucherCode(birthdayShipReason(year, b.month), user.id) },
@@ -511,11 +525,13 @@ export class VouchersService {
         };
       }
     }
+    // Ngày nhận kế tiếp: mã năm nay đã có (đã dùng hay hết hạn) thì sang năm sau; sinh nhật vừa qua trong cửa sổ quét bù mà chưa có mã
+    // thì vẫn là quà năm nay (lượt 01:00 kế tiếp cấp), không nhảy sớm sang năm sau.
     const thisYear = birthdayInYear(today.year, dobMonth, dobDay);
-    const passed = thisYear.month < today.month || (thisYear.month === today.month && thisYear.day < today.day);
-    const nextYear = passed ? today.year + 1 : today.year;
+    const daysSince = Math.round((Date.UTC(today.year, today.month - 1, today.day) - Date.UTC(today.year, thisYear.month - 1, thisYear.day)) / 86_400_000);
+    const nextYear = receivedThisYear || daysSince > BIRTHDAY_CATCHUP_DAYS ? today.year + 1 : today.year;
     const next = birthdayInYear(nextYear, dobMonth, dobDay);
-    return { status: 'UPCOMING', month: next.month, day: next.day, amount, freeship };
+    return { status: 'UPCOMING', year: nextYear, month: next.month, day: next.day, amount, freeship };
   }
 
   /**

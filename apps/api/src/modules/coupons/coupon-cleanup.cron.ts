@@ -29,6 +29,9 @@ export type CouponCleanupResult = { skipped: 'RUNNING' | 'LOCKED' } | { deleted:
  * tại, mà mã hết hạn sau 30 ngày cộng ngưỡng giữ (sàn 30) còn ngắn hơn cửa sổ đó, nên xoá mã là cấp lại mã cho cùng một lần chi
  * tiêu. Phần bù chênh lệch bậc cũng cộng giá trị các mã đã cấp trong tháng. Chọn loại khỏi dọn thay vì thêm bảng khoá riêng: tối
  * đa một dòng mỗi (bậc, tháng, khách), không cần migration.
+ *
+ * Quà lên hạng (TIERUP-<hạng>-<userId>) cũng KHÔNG bị dọn: luật "mỗi hạng một lần trong đời tài khoản" dựa vào chính dòng mã đó còn
+ * tồn tại; xoá đi thì rớt hạng rồi lên lại được cấp mã mới. Tối đa một dòng mỗi (hạng, khách).
  */
 @Injectable()
 export class CouponCleanupCron {
@@ -98,6 +101,7 @@ export class CouponCleanupCron {
             AND c."endAt" < ${cutoff}
             AND c."usedCount" = 0
             AND c."code" NOT LIKE 'MILESTONE%'
+            AND c."code" NOT LIKE 'TIERUP-%'
             AND NOT EXISTS (SELECT 1 FROM "coupon_redemptions" r WHERE r."couponId" = c."id")
           ORDER BY c."endAt"
           LIMIT ${batchSize}

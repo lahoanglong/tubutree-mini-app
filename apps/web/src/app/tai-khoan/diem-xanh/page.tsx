@@ -227,7 +227,7 @@ export default function LoyaltyPage() {
             {birthdayLine &&
               (birthdayLine.href ? (
                 <Link
-                  href={birthdayLine.href === 'profile' ? '/tai-khoan/ho-so' : '/uu-dai'}
+                  href={birthdayLine.href === 'profile' ? '/tai-khoan/ho-so' : '/uu-dai?tab=wallet'}
                   data-testid="loyalty-birthday-gift"
                   className="mt-2 flex min-h-11 items-center gap-1.5 text-caption font-semibold underline"
                   style={{ color: tierStyle.ink }}

@@ -252,7 +252,7 @@ export default function LoyaltyPage() {
               {birthdayLine &&
                 (birthdayLine.href ? (
                   <div data-testid="loyalty-birthday-gift" style={{ marginTop: 'var(--space-stack-sm)' }}>
-                    <Button variant="ghost" icon={Cake} onPress={() => goSmart(birthdayLine.href === 'profile' ? '/edit-profile' : '/offers')}>
+                    <Button variant="ghost" icon={Cake} onPress={() => goSmart(birthdayLine.href === 'profile' ? '/edit-profile' : '/offers?tab=wallet')}>
                       {birthdayLine.text}
                     </Button>
                   </div>

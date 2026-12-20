@@ -3,7 +3,19 @@
  * Luật thuần (không đọc DB) để test không cần dựng service.
  */
 
+import { isRealUser, type RealUserFacts } from '../../common/real-user';
+
 export const VIP_PERKS_ENABLED_KEY = 'loyalty.vip_perks_enabled';
+
+export type AutoGiftFacts = RealUserFacts & { role: string; isBlocked: boolean; mergedIntoId: string | null };
+
+/**
+ * Tài khoản nhận quà tự động (lên hạng, sinh nhật): bản JS của điều kiện lượt quét sinh nhật (REAL_USER_SQL + ACTIVE_ACCOUNT_SQL +
+ * không STAFF/ADMIN). Màn Điểm Xanh dùng cùng hàm nên không hứa quà với tài khoản lượt quét bỏ qua.
+ */
+export function autoGiftEligible(u: AutoGiftFacts | null | undefined): boolean {
+  return !!u && u.role !== 'STAFF' && u.role !== 'ADMIN' && !u.isBlocked && !u.mergedIntoId && isRealUser(u);
+}
 export const TIER_UPGRADE_GIFTS_KEY = 'loyalty.tier_upgrade_gifts';
 
 /** Mẫu tin quà lên hạng: thay tin TIER_UPGRADED khi có quà, để khách nhận một tin. Biến: tier, gift, code, expires. */
@@ -25,7 +37,7 @@ export function birthdayShipReason(year: number, month: number): string {
 export type BirthdayGiftStatus =
   | { status: 'NEED_DOB' }
   | { status: 'READY'; code: string; expiresAt: string; shipCode: string | null }
-  | { status: 'UPCOMING'; month: number; day: number; amount: number; freeship: boolean };
+  | { status: 'UPCOMING'; year: number; month: number; day: number; amount: number; freeship: boolean };
 
 export interface TierGift {
   type: 'AMOUNT' | 'FREESHIP';
