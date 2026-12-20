@@ -642,8 +642,9 @@ export class NotificationsService {
   }
 
   /**
-   * Số ms còn lại của giờ nghỉ Zalo (0 khi đang trong giờ gửi). Mọi kênh Zalo tới khách dùng chung: ZNS (lượt đầu và lượt thử lại ở
-   * processor), cầu điểm MSS (`quiet`), tin Zalo OA báo tặng thiện chí.
+   * Số ms còn lại của giờ nghỉ Zalo (0 khi đang trong giờ gửi). Dùng ở: ZNS (lượt đầu và lượt thử lại ở processor), cầu điểm MSS (`quiet`),
+   * tin Zalo OA báo tặng thiện chí. KHÔNG áp: tin đơn gửi qua MSS (`/order-events`, hạn sống theo hợp đồng MSS mục 5.2), mã OTP, trả lời
+   * tự động khi khách vừa nhắn OA (khách tự mở lời).
    */
   async quietDelayMs(): Promise<number> {
     const [start, end, startMinute, endMinute] = await Promise.all([

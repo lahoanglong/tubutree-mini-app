@@ -40,6 +40,12 @@ describe('giờ nghỉ Zalo theo phút (znsQuietDelayMs)', () => {
     expect(znsQuietDelayMs(vn('02:00'), 8, 8)).toBe(0);
   });
 
+  it('lẻ giây: tin lúc 21:30:45.250 tới đúng 07:30:00.000, tin lúc 07:29:59.500 chờ 0,5 giây', () => {
+    const at = new Date('2026-12-20T21:30:45.250+07:00');
+    expect(at.getTime() + znsQuietDelayMs(at, 21, 7, 30, 30)).toBe(vn('07:30', 21).getTime());
+    expect(znsQuietDelayMs(new Date('2026-12-21T07:29:59.500+07:00'), 21, 7, 30, 30)).toBe(500);
+  });
+
   it('không truyền phút: giữ cách tính theo giờ chẵn như cũ', () => {
     expect(znsQuietDelayMs(vn('02:00'), 21, 8)).toBe(6 * HOUR);
   });

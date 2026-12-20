@@ -11,7 +11,8 @@ const AT_2059_VN = new Date('2026-11-17T13:59:00.000Z');
 const AT_2130_VN = new Date('2026-11-17T14:30:00.000Z');
 const AT_0759_VN = new Date('2026-11-17T00:59:00.000Z');
 
-function setup(opts: { mergedSources?: string[]; templateCode: string; capOn?: boolean; usedToday?: number; usedWeek?: number; pending?: unknown[]; noQueue?: boolean }) {
+/** `perDay`: số đặt ở Cấu hình; `'default'` = chưa có dòng, dùng mặc định trong mã. */
+function setup(opts: { mergedSources?: string[]; templateCode: string; capOn?: boolean; usedToday?: number; usedWeek?: number; pending?: unknown[]; noQueue?: boolean; perDay?: number | 'default' }) {
   let seq = 0;
   const create = jest.fn().mockImplementation(async () => ({ id: `log-${++seq}` }));
   const queryRaw = jest.fn().mockImplementation(async (strings: TemplateStringsArray) => {
@@ -43,7 +44,8 @@ function setup(opts: { mergedSources?: string[]; templateCode: string; capOn?: b
   const remove = jest.fn().mockResolvedValue(1);
   const record = jest.fn().mockResolvedValue(undefined);
   // Trần 1 tin/ngày để mỗi ca thử cơ chế hết lượt bằng một tin có sẵn; mặc định 2 tin/ngày thử ở notifications.fatigue-guard.spec.
-  const values: Record<string, unknown> = { 'notify.proactive_cap_enabled': opts.capOn ?? false, 'notify.proactive_per_day': 1 };
+  const values: Record<string, unknown> = { 'notify.proactive_cap_enabled': opts.capOn ?? false };
+  if (opts.perDay !== 'default') values['notify.proactive_per_day'] = opts.perDay ?? 1;
   const config = { get: async <T>(k: string, fb?: T): Promise<T> => (k in values ? (values[k] as T) : (fb as T)) } as unknown as SystemConfigService;
   const send = jest.fn().mockResolvedValue({ ok: true });
   const svc = new NotificationsService(
@@ -125,6 +127,20 @@ describe('trần tin chủ động: cờ bật', () => {
     expect(t.suppressed()).toEqual([
       expect.objectContaining({ userId: 'u1', props: { templateCode: 'CART_ABANDONED', category: 'cart', reason: 'day_cap', channel: 'ZNS' } }),
     ]);
+  });
+
+  it('mặc định 2 tin/ngày: tin chủ động thứ 2 trong ngày vẫn đi Zalo, tin thứ 3 chỉ còn trong app (day_cap)', async () => {
+    const second = setup({ templateCode: 'CART_ABANDONED', capOn: true, perDay: 'default', usedToday: 1 });
+    await second.svc.notify('u1', 'CART_ABANDONED', { product: 'X' });
+    expect(second.logs('ZNS')).toHaveLength(1);
+    expect(second.add).toHaveBeenCalledTimes(1);
+
+    const third = setup({ templateCode: 'CART_ABANDONED', capOn: true, perDay: 'default', usedToday: 2 });
+    await third.svc.notify('u1', 'CART_ABANDONED', { product: 'X' });
+    expect(third.logs('ZNS')).toEqual([]);
+    expect(third.logs('INAPP')).toHaveLength(1);
+    expect(third.add).not.toHaveBeenCalled();
+    expect(third.suppressed()[0]!.props.reason).toBe('day_cap');
   });
 
   it('còn lượt ngày nhưng hết lượt tuần: lý do week_cap', async () => {
