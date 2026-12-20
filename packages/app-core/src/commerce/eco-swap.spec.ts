@@ -45,6 +45,10 @@ describe('ecoSwapView: số nhựa chỉ từ sự thật Giảm nhựa đã duy
     ['so với 1,5 chai 1 lít', null],
     ['so với 1.5 chai', null],
     ['so với 20-30 chai', null],
+    ['so với 20 – 30 chai', null],
+    ['so với 20 - 30 chai', null],
+    ['so với 20 đến 30 chai', null],
+    ['so với từ 20 tới 30 chai', null],
     ['so với chai 500ml', null],
     ['so với 3 chải cọ', null],
   ])('số chai chỉ đọc số nguyên đứng ngay trước "chai": %s → %s', (baselineText, bottles) => {

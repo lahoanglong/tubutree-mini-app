@@ -15,13 +15,13 @@ let seed: EcoSwapPdp | null = null;
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async ({ request }, testInfo) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   if (testInfo.project.name !== 'Web Customer Eco Swap DB') return;
   seed = await seedEcoSwapPdp(request);
   assertSeededOnCi(seed !== null);
   if (!seed) return;
-  // Cờ cache 60 giây ở API, trang dựng sẵn giữ bản cũ tới 60 giây (revalidate): hỏi chính trang tới khi HTML có thẻ.
-  const deadline = Date.now() + 240_000;
+  // Web giữ /products/:slug và /config/public tới 300 giây (revalidate), API giữ cờ thêm 60 giây: hỏi chính trang tới khi HTML có thẻ.
+  const deadline = Date.now() + 420_000;
   let last = 'chưa hỏi lần nào';
   while (Date.now() < deadline) {
     try {
@@ -33,7 +33,7 @@ test.beforeAll(async ({ request }, testInfo) => {
     }
     await new Promise((r) => setTimeout(r, 5_000));
   }
-  throw new Error(`HTML của /san-pham/${seed.slug} không có thẻ Đổi xanh sau 240 giây (lần cuối: ${last})`);
+  throw new Error(`HTML của /san-pham/${seed.slug} không có thẻ Đổi xanh sau 420 giây (lần cuối: ${last})`);
 });
 
 test.afterAll(async () => {
