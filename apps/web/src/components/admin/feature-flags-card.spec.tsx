@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { FeatureFlagsCard } from './feature-flags-card';
 import { answerConfirm, byText, click, confirmDialog, flush, mockFetch, render, typeInto, type Rendered } from '@/test-utils/dom';
 import type { ConfigRow } from '@/lib/admin-client';
-import { FEATURE_FLAGS } from '@/lib/admin-feature-flags';
+import { FEATURE_FLAGS, FLAG_GROUPS } from '@/lib/admin-feature-flags';
 import { createQueryClient } from '@/lib/query-client';
 
 let mounted: Rendered[] = [];
@@ -221,7 +221,7 @@ describe('FeatureFlagsCard: lọc và đếm (R70)', () => {
     expect(input(container)!.className).toContain('min-h-[44px]');
     typeInto(input(container), 'dap nhan');
     const expected = FEATURE_FLAGS.filter((f) => `${f.label} ${f.description} ${f.key}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().includes('dap nhan')).map((f) => f.key);
-    expect(flagKeys(container)).toEqual(expected);
+    expect([...flagKeys(container)].sort()).toEqual([...expected].sort());
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
@@ -259,5 +259,91 @@ describe('FeatureFlagsCard: lọc và đếm (R70)', () => {
     expect(container.textContent).toContain('Không có tính năng nào khớp "zzzkhongco"');
     typeInto(input(container), '');
     expect(flagKeys(container)).toHaveLength(FEATURE_FLAGS.length);
+  });
+});
+
+describe('FeatureFlagsCard: nhóm cờ (21-12)', () => {
+  const group = (root: ParentNode, id: string) => root.querySelector<HTMLElement>(`[data-flag-group="${id}"]`);
+  const head = (root: ParentNode, id: string) => group(root, id)!.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+  const list = (root: ParentNode, id: string) => group(root, id)!.querySelector<HTMLElement>('ul')!;
+  const input = (root: ParentNode) => root.querySelector<HTMLInputElement>('input[aria-label="Lọc tính năng"]');
+  const onIn = (configRows: ConfigRow[], id: string) =>
+    FEATURE_FLAGS.filter((f) => f.group === id && (configRows.find((r) => r.key === f.key)?.value ?? f.fallback) === true).length;
+
+  it('mỗi cờ thuộc đúng một nhóm đã khai; nhóm nào cũng có cờ; mã và tiêu đề nhóm không trùng', () => {
+    const ids: string[] = FLAG_GROUPS.map((g) => g.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(new Set(FLAG_GROUPS.map((g) => g.title)).size).toBe(ids.length);
+    expect(FEATURE_FLAGS.filter((f) => !ids.includes(f.group)).map((f) => f.key)).toEqual([]);
+    for (const id of ids) expect(FEATURE_FLAGS.some((f) => f.group === id)).toBe(true);
+  });
+
+  it('vẽ các nhóm theo thứ tự khai, mỗi nhóm có tiêu đề và "Đang bật x/y"; mọi cờ nằm trong nhóm của nó', () => {
+    const r = rows({ 'waste.enabled': true });
+    const { container } = setup(r);
+    const shown = [...container.querySelectorAll('[data-flag-group]')].map((e) => e.getAttribute('data-flag-group'));
+    expect(shown).toEqual(FLAG_GROUPS.map((g) => g.id));
+    for (const g of FLAG_GROUPS) {
+      const total = FEATURE_FLAGS.filter((f) => f.group === g.id).length;
+      expect(head(container, g.id).textContent).toContain(g.title);
+      expect(head(container, g.id).textContent).toContain(`Đang bật ${onIn(r, g.id)}/${total}`);
+      const keys = [...group(container, g.id)!.querySelectorAll('[data-flag]')].map((e) => e.getAttribute('data-flag'));
+      expect(keys).toEqual(FEATURE_FLAGS.filter((f) => f.group === g.id).map((f) => f.key));
+    }
+  });
+
+  it('mặc định chỉ mở nhóm có cờ đang bật; bấm tiêu đề thì thu gọn / mở ra', () => {
+    const r = rows({ 'waste.enabled': true });
+    const { container } = setup(r);
+    for (const g of FLAG_GROUPS) {
+      const open = onIn(r, g.id) > 0;
+      expect(head(container, g.id).getAttribute('aria-expanded')).toBe(String(open));
+      expect(list(container, g.id).hidden).toBe(!open);
+      expect(head(container, g.id).getAttribute('aria-controls')).toBe(list(container, g.id).id);
+    }
+    const closed = FLAG_GROUPS.find((g) => onIn(r, g.id) === 0)!;
+    click(head(container, closed.id));
+    expect(head(container, closed.id).getAttribute('aria-expanded')).toBe('true');
+    expect(list(container, closed.id).hidden).toBe(false);
+    click(head(container, 'waste'));
+    expect(list(container, 'waste').hidden).toBe(true);
+  });
+
+  it('tắt cờ bật cuối cùng của nhóm: nhóm không tự gập dưới tay admin', async () => {
+    const { container } = setup(rows({ 'waste.enabled': true }));
+    expect(list(container, 'waste').hidden).toBe(false);
+    click(sw(container, 'Đổi rác lấy quà'));
+    await flush();
+    answerConfirm(true);
+    await flush();
+    expect(list(container, 'waste').hidden).toBe(false);
+  });
+
+  it('lọc xuyên nhóm: chỉ còn nhóm có cờ khớp, mở sẵn; nhóm rỗng ẩn; xoá ô lọc thì về như cũ', () => {
+    const r = rows({});
+    const { container } = setup(r);
+    const target = FEATURE_FLAGS.find((f) => f.key === 'vouchers.winback_enabled')!;
+    typeInto(input(container), 'win-back');
+    const groups = [...container.querySelectorAll('[data-flag-group]')].map((e) => e.getAttribute('data-flag-group')!);
+    expect(groups).toContain(target.group);
+    expect(groups.length).toBeLessThan(FLAG_GROUPS.length);
+    for (const id of groups) {
+      expect(list(container, id).hidden).toBe(false);
+      expect(group(container, id)!.querySelectorAll('[data-flag]').length).toBeGreaterThan(0);
+    }
+    typeInto(input(container), '');
+    expect(container.querySelectorAll('[data-flag-group]')).toHaveLength(FLAG_GROUPS.length);
+    for (const g of FLAG_GROUPS) expect(list(container, g.id).hidden).toBe(onIn(r, g.id) === 0);
+  });
+
+  it('lưu lỗi rồi gập nhóm của cờ đó: lỗi vẫn hiện ở đầu thẻ, kèm tên cờ', async () => {
+    const { container } = setup(rows({ 'waste.enabled': true }), { status: 500, body: { message: 'Máy chủ lỗi' } });
+    click(sw(container, 'Đổi rác lấy quà'));
+    await answerConfirm(true);
+    await flush();
+    click(head(container, 'waste'));
+    const visible = [...container.querySelectorAll('[role="alert"]')].filter((a) => !a.closest('[hidden]'));
+    expect(visible).toHaveLength(1);
+    expect(visible[0]!.textContent).toContain('Đổi rác lấy quà');
   });
 });

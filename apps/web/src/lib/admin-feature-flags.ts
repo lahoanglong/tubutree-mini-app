@@ -1,9 +1,28 @@
+/** Nhóm hiện trên thẻ "Bật/tắt tính năng", theo đúng thứ tự này. Cờ mới phải khai `group` là một trong các mã dưới đây. */
+export const FLAG_GROUPS = [
+  { id: 'points', title: 'Tích điểm & đơn sàn' },
+  { id: 'pancake', title: 'Pancake, MSS & kho' },
+  { id: 'notify', title: 'Zalo, chat & thông báo' },
+  { id: 'account', title: 'Đăng nhập & tài khoản' },
+  { id: 'checkout', title: 'Giỏ, thanh toán & đơn' },
+  { id: 'events', title: 'Sự kiện, vòng quay & mời bạn' },
+  { id: 'retention', title: 'Nhắc mua lại & giỏ bỏ dở' },
+  { id: 'zones', title: 'Mua hộ, thực phẩm & khu hàng' },
+  { id: 'waste', title: 'Tái chế (Đổi rác)' },
+  { id: 'reviews', title: 'Đánh giá & cộng đồng' },
+  { id: 'display', title: 'Trang chủ, sản phẩm & hiển thị' },
+  { id: 'ops', title: 'Vận hành & khác' },
+] as const;
+
+export type FlagGroupId = (typeof FLAG_GROUPS)[number]['id'];
+
 /**
  * Cờ bật/tắt tính năng hiện ở thẻ "Bật/tắt tính năng" của tab Cấu hình. `fallback` trùng giá trị mặc định ở API
  * khi khoá chưa có dòng trong DB (API chỉ coi đúng boolean `true` là bật).
  */
 export interface FeatureFlag {
   key: string;
+  group: FlagGroupId;
   label: string;
   description: string;
   fallback: boolean;
@@ -20,6 +39,7 @@ export const DEFAULT_OFF_WARNING = 'Tính năng ngừng với khách ngay. Dữ 
 export const FEATURE_FLAGS: FeatureFlag[] = [
   {
     key: 'loyalty.marketplace_claim_enabled',
+    group: 'points',
     label: 'Khách nhập mã đơn sàn để nhận điểm',
     description: 'Khách gửi mã vận đơn của đơn mua trên Shopee, TikTok Shop... để nhận Điểm Xanh. Nên bật thêm "Tra đơn trên Pancake" để hệ thống tự tìm đơn. Duyệt ở mục Tích điểm đơn sàn.',
     fallback: false,
@@ -28,6 +48,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'loyalty.marketplace_claim_guest_enabled',
+    group: 'points',
     label: 'Quét mã đơn sàn không cần đăng nhập',
     description: 'Khách chưa đăng nhập gõ số điện thoại rồi quét hoặc gửi mã đơn, kể cả gửi ảnh đơn. Chỉ có tác dụng khi "Khách nhập mã đơn sàn để nhận điểm" đang bật. Tắt thì khách phải đăng nhập mới tích được.',
     fallback: true,
@@ -36,6 +57,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'loyalty.marketplace_claim_guest_masked_photo_enabled',
+    group: 'points',
     label: 'Khách chưa đăng nhập gửi ảnh đơn khi đơn sàn che hết số điện thoại',
     description: 'Đơn đã về hệ thống nhưng sàn che hết số điện thoại thì không còn số nào để so. Bật thì khách chưa đăng nhập được gửi ảnh đơn để nhân viên duyệt. Luôn chờ nhân viên duyệt, không tự cộng điểm. Chỉ có tác dụng khi "Quét mã đơn sàn không cần đăng nhập" đang bật.',
     fallback: false,
@@ -44,6 +66,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'pancake.external_lookup_enabled',
+    group: 'pancake',
     label: 'Tra đơn trên Pancake khi khách nhập mã',
     description: 'Khi mã khách nhập chưa có trong sổ, hệ thống hỏi Pancake để tìm đơn. Chỉ chạy khi đã cài khoá kết nối Pancake.',
     fallback: false,
@@ -51,6 +74,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'pancake.external_poll_enabled',
+    group: 'pancake',
     label: 'Tự kéo đơn sàn từ Pancake định kỳ',
     description: 'Kéo bù các đơn sàn và đơn chat bị lỡ khi Pancake gửi báo. Chỉ chạy khi đã cài khoá kết nối Pancake.',
     fallback: false,
@@ -58,6 +82,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'pancake.staff_note_enabled',
+    group: 'pancake',
     label: 'Gửi ghi chú kho sang Pancake',
     description: 'Ghi chú nội bộ CSKH ghi ở chi tiết đơn được thêm vào ô ghi chú của đơn Pancake, dạng "Ghi chú kho: …", số điện thoại đã che. Chỉ chạy khi đã cài khoá kết nối Pancake.',
     fallback: false,
@@ -66,6 +91,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'packing.photos_enabled',
+    group: 'pancake',
     label: 'Quét đóng gói: tra mã đơn',
     description: 'Kho quét mã ở bàn đóng gói để tra đơn (đơn web hoặc đơn sàn/chat từ Pancake): loại đơn, mã, kênh, trạng thái, số dòng hàng. Chỉ đọc, không hiện SĐT hay địa chỉ.',
     fallback: false,
@@ -74,6 +100,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'loyalty.goodwill_oa_enabled',
+    group: 'points',
     label: 'Báo khách qua Zalo OA khi tặng thiện chí',
     description: 'Khi bạn tặng Điểm Xanh hoặc tiền Ví thiện chí, khách nhận thêm tin Zalo OA nếu đã nhắn OA trong 48 giờ qua. Tin trong app luôn gửi.',
     fallback: true,
@@ -81,6 +108,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'loyalty.chat_order_points_enabled',
+    group: 'points',
     label: 'Tích điểm cho đơn chốt qua chat hoặc điện thoại',
     description: 'Đơn nhân viên chốt trên Pancake được cộng Điểm Xanh cho khách sau khi giao thành công. Cần có SĐT khách và mã vận đơn.',
     fallback: false,
@@ -88,6 +116,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'loyalty.pos_credit_enabled',
+    group: 'points',
     label: 'Tích điểm tại quầy',
     description: 'Nhân viên thu ngân cộng Điểm Xanh cho thành viên ở màn thu ngân. Hạn mức ngày chỉnh ở thẻ Tích điểm bên dưới.',
     fallback: false,
@@ -95,6 +124,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'subscriptions.box_enabled',
+    group: 'checkout',
     label: 'Hộp định kỳ nhiều món',
     description: 'Khách gom nhiều món vào một hộp giao định kỳ: cùng lịch, cùng địa chỉ, cùng cách trả, một đơn mỗi kỳ và một phí giao. Tối đa 8 món, không giảm thêm ngoài bậc giảm hiện có. Chỉ hàng Tubu giao, hàng đối tác không vào hộp.',
     fallback: false,
@@ -103,6 +133,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'waste.enabled',
+    group: 'waste',
     label: 'Đổi rác lấy quà',
     description: 'Khách tạo yêu cầu đổi rác, điểm nhận rác của đại lý hoạt động. Từng cách giao (mang tới điểm, gửi kho, thu kèm đơn) bật riêng ở Đổi rác và game, Đổi rác, Cấu hình chung.',
     fallback: false,
@@ -110,6 +141,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'waste.received_credit_enabled',
+    group: 'waste',
     label: 'Đổi rác: mang tới điểm thì cộng theo số thực nhận',
     description:
       'Khách tự mang rác tới: quầy được nhập nhiều hơn số khai và thêm món khách không khai, điểm cộng đủ theo số đếm, KHÔNG áp trần điểm tháng của khách; vẫn giữ trần xác nhận của nhân viên và hạn mức điểm đại lý. Rác gửi kèm đơn mua: khối lượng khai không được nặng hơn kiện hàng mua.',
@@ -119,6 +151,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'waste.simple_pick_enabled',
+    group: 'waste',
     label: 'Đổi rác: chọn nhanh một nhóm rác',
     description: 'Mỗi món có ô "chọn nhanh" để khai sẵn một nhóm đổi điểm; cách giao chỉ được chọn sẵn khi chỉ còn một cách và cách đó miễn phí. Khách vẫn sửa được số khai.',
     fallback: false,
@@ -127,6 +160,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'waste.collect_guide_enabled',
+    group: 'waste',
     label: 'Đổi rác: hướng dẫn "Tubu thu gom những loại này"',
     description: 'Hiện hướng dẫn các loại rác Tubu thu và giới hạn cân theo đơn mua ở màn Đổi rác. Chưa có danh sách món thì không hiện gì.',
     fallback: false,
@@ -135,6 +169,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'chat.enabled',
+    group: 'notify',
     label: 'Cho khách chat với cửa hàng',
     description: 'Tin khách gửi được chuyển vào nhóm Zalo qua cầu nối. Chỉ bật được khi cầu nối đang kết nối và đã chọn nhóm nhận tin, nên công tắc nằm ở mục Chat CSKH.',
     fallback: false,
@@ -142,6 +177,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'storefront.require_approval',
+    group: 'ops',
     label: 'Bắt duyệt gian hàng CTV trước khi hiện',
     description: 'Bật: gian hàng CTV mới chỉ hiện với khách sau khi bạn duyệt ở mục Gian hàng. Tắt: hiện ngay khi CTV đăng, chỉ gian hàng đã duyệt mới có dấu tick xanh.',
     fallback: true,
@@ -150,6 +186,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'community.public_preview',
+    group: 'reviews',
     label: 'Cho khách chưa đăng nhập xem thử Cộng đồng',
     description: 'Khách chưa đăng nhập thấy vài bài mới nhất do người dùng viết (tối đa 5 bài). Tắt: phải đăng nhập mới xem được.',
     fallback: true,
@@ -157,6 +194,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'web.guest_cart_enabled',
+    group: 'checkout',
     label: 'Giỏ hàng cho khách chưa đăng nhập trên web',
     description: 'Khách chưa đăng nhập trên website thêm được món vào giỏ và xem giỏ (giá, tạm tính, Miễn phí giao hàng). Đặt hàng vẫn phải đăng nhập; đăng nhập xong các món tự chuyển vào giỏ tài khoản. Mini App không đổi.',
     fallback: false,
@@ -165,6 +203,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'web.guest_checkout_enabled',
+    group: 'checkout',
     label: 'Cho khách chưa đăng nhập đặt hàng bằng số điện thoại trên web',
     description: 'Khách chưa đăng nhập trên website đặt hàng bằng họ tên, số điện thoại và địa chỉ (không cần Zalo) và theo dõi đơn bằng đường dẫn riêng; "Mua ngay" đi thẳng tới thanh toán. Không dùng mã giảm giá, Điểm Xanh hay giá Giờ vàng, không tích điểm. Cần bật cùng "Giỏ hàng cho khách chưa đăng nhập trên web". Mini App không đổi.',
     fallback: false,
@@ -173,6 +212,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'web.nav_unified_back_enabled',
+    group: 'display',
     label: 'Một nút lùi ở màn con trên web điện thoại',
     description: 'Ở Sự kiện cộng đồng, khi mở một sự kiện thì điện thoại chỉ còn một nút lùi (về danh sách sự kiện); link mở thẳng một sự kiện vẫn lùi về danh sách. Mini App không đổi.',
     fallback: false,
@@ -181,6 +221,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'app.mobile_miniapp_redirect_enabled',
+    group: 'display',
     label: 'Tự mở Mini App trên web điện thoại',
     description:
       'Khách mở tubutree.com bằng trình duyệt điện thoại được đưa sang đúng màn tương ứng trong Mini App trên Zalo. Không áp cho máy tính, máy dò của Google, trang đăng nhập, giỏ hàng, thanh toán, theo dõi đơn và link mời. Khách bấm "Ở lại web" (hoặc × trên dải mời) thì không bị chuyển trong 24 giờ. Trang sản phẩm vẫn tự mở nhưng không hiện dải mời.',
@@ -190,6 +231,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'miniapp.live_enabled',
+    group: 'display',
     label: 'Mini App đã Live trên Zalo (hiện link mở Mini App trên web)',
     description:
       'Khi tắt, web ẩn mọi lối mở Tubu Tree trên Zalo: nút "Mở trên Zalo" ở trang đăng nhập, link quét mã ở trang Tích điểm đơn sàn, dải mời và tự mở Mini App trên điện thoại. Chỉ bật sau khi Zalo duyệt phát hành Mini App và chủ đồng ý.',
@@ -199,6 +241,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'auth.zalo_link_public',
+    group: 'account',
     label: 'Mời mọi khách Email xác minh bằng Zalo',
     description:
       'Khối Nhiệm vụ tuần và trang hồ sơ trên web mời khách đăng nhập bằng Email bấm "Xác minh bằng Zalo" để nhận quà và Điểm Xanh từ game. Khi tắt, Nhiệm vụ tuần ẩn ô "Chơi game xanh" với các khách đó, và trang hồ sơ chỉ hiện nút Zalo cho tài khoản thử nghiệm (auth.zalo_link_tester_ids). Chỉ bật khi Zalo đã duyệt đăng nhập Zalo trên web.',
@@ -208,6 +251,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'auth.phone_link_enabled',
+    group: 'account',
     label: 'Khách web tự gắn số điện thoại bằng mã',
     description:
       'Trang hồ sơ và Kho quà trên web hiện ô "Gắn số điện thoại" cho khách đăng nhập bằng Email, Google hoặc Zalo mà chưa có số đã xác minh. Khách nhập số, nhận mã 6 số qua kênh gửi mã SĐT (PHONE_OTP_CHANNEL), nhập đúng thì số gắn vào tài khoản và khách nhận được ưu đãi như khách có số. Số đã thuộc tài khoản khác thì không gộp: khách được mời nhắn Tubu Tree, sổ admin của cả hai tài khoản ghi lượt bị từ chối. Dù bật, nếu kênh gửi mã chưa sẵn sàng thì ô vẫn ẩn. Không phụ thuộc đăng nhập bằng số điện thoại.',
@@ -217,6 +261,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'auth.login_zalo_first',
+    group: 'account',
     label: 'Trang đăng nhập web: Zalo lên đầu',
     description:
       'Trang /dang-nhap xếp nút Zalo (nút chính) lên đầu, rồi Google, còn Email thu gọn thành liên kết "Dùng email". Khi tắt, Email vẫn là nút chính như cũ. Dù bật, nếu Zalo chưa sẵn sàng (Zalo chưa duyệt, đang báo -14029) thì trang vẫn giữ thứ tự cũ với Email đứng đầu. Chỉ bật khi Zalo đã duyệt đăng nhập Zalo trên web.',
@@ -226,6 +271,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'perf.rum_enabled',
+    group: 'ops',
     label: 'Đo tốc độ trên máy khách',
     description: 'Mini App và web gửi số đo tốc độ của từng lượt xem trang (thời gian hiện nội dung chính, độ nhảy bố cục, độ trễ khi bấm; Mini App thêm thời gian tới màn đầu bấm được), mỗi lượt một gói, theo tỉ lệ ở "perf.rum_sample_pct". Chỉ ghi mẫu trang và cỡ màn hình, không ghi đường dẫn thật hay mã khách. Kết quả ở thẻ Tốc độ trên máy khách (tab Vận hành).',
     fallback: false,
@@ -234,6 +280,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'catalog.pdp_compare_enabled',
+    group: 'display',
     label: 'Bảng "So với món tương tự" trên trang sản phẩm',
     description: 'Trang sản phẩm (Mini App và web) hiện bảng so tối đa 2 món cùng phân khúc và cùng loại hàng theo tên, còn hàng: giá, dung tích, giá trên 100ml hoặc 100g và thành phần chính. Không có món nào để so thì bảng tự ẩn.',
     fallback: false,
@@ -242,6 +289,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'catalog.pdp_nature_compare_enabled',
+    group: 'display',
     label: 'Bảng "Enzyme tự nhiên so với hoá chất tổng hợp" trên trang sản phẩm web',
     description: 'Trang sản phẩm web (không có trên Mini App) hiện thêm một bảng so hai nhóm sản phẩm: nguồn hoạt chất, mùi hương, cách dùng, sau khi dùng. Chỉ hiện ở món có chữ enzyme, bồ hòn hoặc vỏ dứa ở tên hay thành phần. Chữ bảng cần PO và pháp lý duyệt trước khi bật.',
     fallback: false,
@@ -250,6 +298,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'catalog.green_starter_quiz_enabled',
+    group: 'display',
     label: 'Bài hỏi "Bộ khởi đầu nhà xanh" ở trang Bộ quà tặng web',
     description: 'Trang Bộ quà tặng web hiện thêm bài hỏi 3 câu: nhà cần gì trước (bếp, giặt giũ, vệ sinh) và nhà có mấy người. Khách chọn xong, trang đưa combo đang bán hợp nhất lên đầu; số Tiết kiệm vẫn là số thật của combo, giỏ tính lại khi thêm. Không có trên Mini App.',
     fallback: false,
@@ -258,6 +307,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'miniapp.hide_restricted_products',
+    group: 'display',
     label: 'Ẩn mỹ phẩm và thực phẩm bảo vệ sức khoẻ trên Mini App',
     description: 'Mini App không hiện sản phẩm thuộc nhóm Zalo đòi hồ sơ riêng: danh mục Mỹ phẩm thiên nhiên, Chăm sóc cá nhân, các thương hiệu Hector, Pơ Lang, Visante, Anbinest, dầu gội Fuselab, nước rửa tay và đồ tắm, xịt tràm cho bé. Web vẫn bán đủ. Tắt khi Zalo đã duyệt hồ sơ các sản phẩm này.',
     fallback: true,
@@ -266,6 +316,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'catalog.unit_price_enabled',
+    group: 'display',
     label: 'Giá theo đơn vị và cỡ lợi hơn trên trang sản phẩm',
     description: 'Trang sản phẩm (Mini App và web) ghi giá theo 100ml, 100g hay theo món dưới giá và trong chip từng cỡ; cỡ còn hàng rẻ nhất (rẻ hơn cỡ đang chọn từ 5%) có nhãn "Lợi hơn X% mỗi 100ml". Lượng đọc từ tên phân loại; sản phẩm có một phân loại không đọc chắc thì không hiện gì.',
     fallback: false,
@@ -274,6 +325,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'shipping.pdp_eta_enabled',
+    group: 'display',
     label: 'Ngày nhận dự kiến và phần còn thiếu để Miễn phí giao hàng trên trang sản phẩm',
     description: 'Dòng Vận chuyển ở trang sản phẩm (Mini App và web) ghi "Dự kiến nhận T6 20/11 – T3 24/11 · Đặt trước 15:00 giao sớm hơn" theo lịch kho (chỉ hàng kho Tubu còn hàng), thanh toán tính ngày theo cùng lịch và tỉnh của địa chỉ (TP.HCM hay tỉnh khác), và câu "Món này + … là miễn phí giao" theo giỏ của khách cộng món đang xem.',
     fallback: false,
@@ -282,6 +334,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'notify.short_order_links',
+    group: 'notify',
     label: 'Link xem đơn rút gọn trong tin Zalo và email',
     description: 'Đơn của khách có tài khoản: tin Zalo và email gửi link ngắn tubutree.com/d/<mã đơn> thay cho link dài; bấm vào vẫn tới đúng trang đơn (cần đăng nhập đúng chủ đơn). Khách vãng lai không đổi.',
     fallback: false,
@@ -290,6 +343,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'loyalty.scan_funnel_events_enabled',
+    group: 'points',
     label: 'Đếm các bước khách đi ở trang Quét mã',
     description: 'Web ghi một sự kiện thống kê mỗi khi khách đi qua một bước ở /quet-ma trước lúc gửi mã: mở trang, thấy biểu mẫu, bật được camera, mở ô gõ tay, đọc được mã. Chỉ gửi tên bước, không gửi mã vận đơn, SĐT hay chữ khách gõ. Mỗi bước một lần mỗi phiên trình duyệt. Số hiện ở thẻ "Phễu theo ngày" của tab Tích điểm đơn sàn, để biết khách rơi ở đâu trước khi gửi mã.',
     fallback: false,
@@ -298,6 +352,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'web.client_error_report_enabled',
+    group: 'ops',
     label: 'Web báo lỗi màn lỗi về thống kê',
     description: 'Khi khách gặp màn lỗi chung của web hay màn "Chưa tải được trang này", web gửi một sự kiện thống kê (loại lỗi, mã băm của câu lỗi, trang đã bỏ mã đơn/đường dẫn riêng) để đếm lỗi theo trang. Sự kiện gắn với phiên trình duyệt và, nếu khách đã đăng nhập, với tài khoản đó (như mọi sự kiện web khác). Không gửi câu lỗi gốc, SĐT, email hay phần sau dấu ?. Tối đa 3 lần mỗi phiên. Loại lỗi tải trang (chunk) thường đếm thiếu vì chính việc báo lỗi cũng cần tải trang.',
     fallback: false,
@@ -306,6 +361,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'admin.orders_moved_banner_enabled',
+    group: 'ops',
     label: 'Biển báo "Đơn hàng chuyển dần sang MSS" ở tab Đơn',
     description: 'Hiện một dòng đầu tab Đơn của quản trị kèm nút "Mở MSS" (mở tab mới). Chỉ hiện khi đã nhập đường dẫn https ở khoá admin.mss_orders_url (tab Cấu hình). Không ẩn tab Đơn, không chuyển hướng.',
     fallback: false,
@@ -314,6 +370,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'web.nav_labels_v2_enabled',
+    group: 'display',
     label: 'Nhãn menu đơn giản ở thanh đầu máy tính',
     description: 'Bỏ dấu "&" ở hai mục ghép của thanh đầu web máy tính: "Đổi rác & Kho quà" thành "Đổi rác lấy quà", "Mua chung & Xoay vòng" thành "Mua chung và ưu đãi". Chỉ đổi chữ, đường dẫn và thứ tự giữ nguyên.',
     fallback: false,
@@ -322,6 +379,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'notify.shortlinks_enabled',
+    group: 'notify',
     label: 'Link rút gọn chung tubutree.com/t/<mã>',
     description: 'Bật thì link rút gọn do admin tạo (có hạn, thu hồi được) mở được và chuyển về đúng trang trên tubutree.com. Tắt thì mọi link /t/<mã> báo không tìm thấy.',
     fallback: false,
@@ -330,6 +388,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'mss.payment_rescue_cancel_enabled',
+    group: 'pancake',
     label: 'Huỷ đơn chuyển khoản khi MSS báo quá hạn',
     description: 'MSS nhắc khách chuyển khoản và báo Tubu khi đơn quá hạn. Bật thì Tubu huỷ ngay đơn chuyển khoản còn chờ tiền, chưa có khoản nào về và đã qua hạn thanh toán ghi cho khách (mặc định 24 giờ): hoàn kho, mã giảm giá, Điểm Xanh và báo khách một lần như cron tự huỷ.',
     fallback: false,
@@ -338,6 +397,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'zones.enabled',
+    group: 'zones',
     label: 'Khu hàng riêng (ẩn khỏi danh sách chung)',
     description: 'Gian hàng khai báo ở "catalog.zone_storefronts" (thực phẩm, quà tặng) không hiện trong danh sách sản phẩm chung, tìm kiếm, bán chạy và kệ trang chủ; khách chỉ thấy hàng đó khi vào đúng gian hàng. Để trống danh sách gian hàng thì cờ không làm gì.',
     fallback: false,
@@ -346,6 +406,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'mss.external_points_zalo_enabled',
+    group: 'notify',
     label: 'Nhắn Zalo tin tích điểm đơn sàn qua MSS',
     description: 'Khi khách gửi mã đơn sàn, khi điểm được cộng, khi yêu cầu phải chờ duyệt hoặc bị huỷ, Tubu báo MSS để MSS nhắn Zalo cho khách (kèm tin trong app như cũ). Chỉ gửi SĐT tài khoản, số điểm và mã vận đơn đã che.',
     fallback: false,
@@ -354,6 +415,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'mss.order_mirror_enabled',
+    group: 'pancake',
     label: 'Phản chiếu đơn Tubu sang MSS',
     description: 'Mỗi đơn đặt, đổi trạng thái hoặc nhận tiền được gửi một bản sao chỉ-xem sang MSS (mã đơn, trạng thái, số tiền, món, SĐT và tên người mua, địa chỉ giao; không gửi ghi chú của khách) để nhân viên xem cạnh các đơn khác. Cần MSS đã bật phản chiếu.',
     fallback: false,
@@ -362,6 +424,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'mss.admin_commands_enabled',
+    group: 'pancake',
     label: 'MSS gửi lệnh quản trị sang Tubu',
     description: 'MSS đổi trạng thái đơn (Đã xác nhận, Đã đóng gói, Đang giao, Đã giao) và lưu ghi chú nội bộ trên Tubu, bằng tài khoản Tubu trong danh sách mss.admin_command_actors, qua đúng quyền và luật chuyển trạng thái của admin Tubu. Huỷ/trả hàng không đi đường này.',
     fallback: false,
@@ -370,6 +433,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'mss.admin_commands_payment_enabled',
+    group: 'pancake',
     label: 'MSS gửi lệnh "Đã nhận tiền" sang Tubu',
     description: 'MSS ghi nhận đã nhận tiền đơn chuyển khoản lẻ trên Tubu. Số tiền phải bằng tổng đơn; chỉ tài khoản KE_TOAN hoặc ADMIN trong danh sách mss.admin_command_actors. Cần bật cả "MSS gửi lệnh quản trị sang Tubu".',
     fallback: false,
@@ -378,6 +442,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'zones.food_enabled',
+    group: 'zones',
     label: 'Khu thực phẩm: giao diện chợ tươi + "Giao bởi Chợ Deli"',
     description: 'Khu thực phẩm có giao diện chợ tươi riêng, nhãn "Giao bởi Chợ Deli" trên thẻ món và dải khung giờ giao. Chỉ có tác dụng khi "Khu hàng riêng" cũng bật và khu thực phẩm có gian hàng mở được.',
     fallback: false,
@@ -386,6 +451,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'food.sync.enabled',
+    group: 'zones',
     label: 'Đồng bộ thực đơn Chodeli',
     description: 'Cho phép lệnh chodeli:sync --apply ghi thực đơn Chodeli vào gian hàng đối tác: sản phẩm mới ở trạng thái chờ duyệt (khách chưa thấy), cập nhật giá và tên, tắt món rời thực đơn. Lệnh chạy thử không ghi gì và không cần cờ này.',
     fallback: false,
@@ -394,6 +460,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'food.sync.schedule_enabled',
+    group: 'zones',
     label: 'Đồng bộ thực đơn Chodeli: tự chạy 19:40 hằng ngày',
     description: 'Cho lịch 19:40 tự chạy đồng bộ thực đơn Chodeli. Cần cả "Đồng bộ thực đơn Chodeli" bật; bật một mình cờ kia chỉ cho kỹ thuật chạy tay. Món tăng giá quá 30% bị giữ và tắt (báo hộp thư admin); nếu quá nhiều món cùng lúc thì dừng cả lượt, không tắt món nào, và cũng báo.',
     fallback: false,
@@ -402,6 +469,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'food.muaho.enabled',
+    group: 'zones',
     label: 'Đồng bộ hàng Mua hộ Chợ Deli (đặt trước)',
     description: 'Cho đồng bộ hàng Mua hộ từ danh mục B2C của Chợ Deli vào khu Thực phẩm, có nhãn "Đặt trước". Cần cả "Đồng bộ thực đơn Chodeli" bật. Đơn có món Mua hộ chưa gửi được sang ERP: hộp thư admin báo để KAM đặt tay.',
     fallback: false,
@@ -410,6 +478,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'zones.flower_enabled',
+    group: 'zones',
     label: 'Khu Hoa & Quà tặng (Giao bởi La Vie Est Belle)',
     description: 'Mở trang /hoa-tuoi (web) với giao diện riêng và nhãn "Giao bởi La Vie Est Belle - Flower & Gift". Khách điền lời chúc in thiệp, người nhận, khung giờ giao khi mua hoa. Tắt (mặc định) thì trang trả 404 và cấu hình công khai không đổi.',
     fallback: false,
@@ -418,6 +487,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'zones.ai_concierge_enabled',
+    group: 'zones',
     label: 'Trợ lý chọn hoa, viết thiệp và giỏ bữa cơm (web)',
     description: 'Trang /hoa-tuoi hiện khối "Trợ lý chọn hoa" (gợi ý 3 mẫu theo dịp và ngân sách, viết 3 lời chúc để khách chọn); trang /thuc-pham hiện khối "Bữa cơm gia đình 1 chạm". Khách phải đăng nhập mới dùng được. Tắt (mặc định) thì hai trang như cũ và ba endpoint trợ lý trả 404.',
     fallback: false,
@@ -426,6 +496,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'orders.timeline_v2_enabled',
+    group: 'checkout',
     label: 'Một dòng thời gian ở chi tiết đơn',
     description: 'Chi tiết đơn (Mini App và web) gộp thanh tiến trình và khối hành trình thành một: 4 bước kèm giờ, ngày giao dự kiến, mốc hãng vận chuyển gập dưới "Đang giao hàng", dòng "Đã báo qua Zalo" khi tin hành trình đã tới khách.',
     fallback: false,
@@ -434,6 +505,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'referral.share_card_enabled',
+    group: 'events',
     label: 'Trang đích link "Mời bạn sống xanh"',
     description: 'Link mời trong khối "Mời bạn sống xanh" trỏ tubutree.com/moi/<mã>: lời chào chung, quà cho bạn mới, ảnh xem trước riêng, nút "Bắt đầu mua sắm". Khối mời hiện thêm tiến độ: số bạn đã nhận mã, đã mua đơn đầu, đã đủ điều kiện. Không đổi thưởng.',
     fallback: false,
@@ -442,6 +514,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'catalog.restock_alert_enabled',
+    group: 'display',
     label: 'Nút "Báo tôi khi có hàng" trên trang sản phẩm',
     description: 'Biến thể hết hàng: nút chính đổi từ "Tạm hết hàng" thành "Báo tôi khi có hàng". Hàng về thì mỗi khách đã bấm nhận đúng một tin, tối đa 100 tin mỗi phút.',
     fallback: false,
@@ -450,6 +523,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'config.cross_process_invalidate_enabled',
+    group: 'ops',
     label: 'Đổi cấu hình có hiệu lực ngay ở mọi máy chủ API',
     description: 'Khi chạy nhiều máy chủ API, mỗi máy giữ bản cấu hình tối đa 60 giây. Bật thì mỗi lần lưu cấu hình (kể cả tắt khẩn một tính năng) báo qua Redis để mọi máy cập nhật ngay, thay vì chờ tới 60 giây. Chạy một máy thì không có khác biệt.',
     fallback: false,
@@ -458,6 +532,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'ops.external_claims_daily_reminder_enabled',
+    group: 'points',
     label: 'Nhắc duyệt tích điểm đơn sàn mỗi sáng',
     description: '9:00 mỗi ngày, admin và nhân viên CSKH nhận một thông báo trong app: số mã đơn sàn, ảnh đơn và lượt tranh chấp đang chờ duyệt, ngày của việc chờ lâu nhất, nút mở thẳng tab Tích điểm đơn sàn. Không có việc chờ thì không gửi. Không gửi khách.',
     fallback: true,
@@ -465,6 +540,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'admin.campaign_alert_enabled',
+    group: 'events',
     label: 'Cảnh báo tự động 12.12 cho admin',
     description: 'Mỗi 5 phút hệ thống đo đơn thanh toán cổng lỗi (15 phút), lỗi máy chủ (5 phút) và đơn 15 phút so với cùng giờ hôm qua. Vượt ngưỡng thì admin nhận một thông báo trong app, mỗi loại tối đa 30 phút một tin. Không gửi khách. Ngưỡng chỉnh ở tab Cấu hình (admin.campaign_alert_*).',
     fallback: false,
@@ -473,6 +549,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'catalog.qa_enabled',
+    group: 'display',
     label: 'Khối "Hỏi đáp" trên trang sản phẩm',
     description: 'Trang sản phẩm hiện tối đa 3 câu hỏi cộng đồng đã gắn món và đã có người trả lời, kèm nút "Đặt câu hỏi" mở khung soạn bài đã chọn sẵn món. Câu hỏi chờ duyệt hay chưa có trả lời không hiện.',
     fallback: false,
@@ -481,6 +558,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'catalog.qa_customer_answers_enabled',
+    group: 'display',
     label: 'Hỏi đáp: cho câu trả lời "hay nhất" của khách lên trang sản phẩm',
     description: 'Mặc định khối Hỏi đáp chỉ hiện câu trả lời của Admin và nhân viên nhóm CSKH, Marketing (nhãn Chuyên gia Tubu). Bật thì câu "hay nhất" của khách trong Cộng đồng cũng lên, không nhãn. Chỉ có tác dụng khi khối Hỏi đáp đang bật.',
     fallback: false,
@@ -489,6 +567,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'catalog.refill_variant_ui_enabled',
+    group: 'display',
     label: 'Chip "Túi/Can Refill" cùng hàng chọn Loại ở trang sản phẩm',
     description: 'Trang chai có cặp Refill: thêm lựa chọn "Túi Refill 1L" cạnh các phân loại của chai; chọn thì giá, tồn và nút mua đổi sang gói đã ghép. Giỏ, đơn và Pancake không đổi (gói vẫn là sản phẩm riêng). Cần bật thêm "Gợi ý gói Refill" (catalog.refill_first_enabled) làm nguồn cặp.',
     fallback: false,
@@ -497,6 +576,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'catalog.pancake_ignore_zero_stock',
+    group: 'pancake',
     label: 'Giữ tồn Tubu khi Pancake báo 0',
     description: 'Pancake báo tồn 0 cho một phân loại mà Tubu còn hàng thì Tubu giữ nguyên số tồn đang có, chỉ ghi số 0 của Pancake để màn đối chiếu tồn thấy chỗ lệch. Áp cho đồng bộ 15 phút, nút đồng bộ ghi đè tồn kho, webhook tồn kho của Pancake và tồn MSS đẩy sang. Pancake báo số lớn hơn 0 thì Tubu lấy số đó trừ phần đơn app đang giữ như thường; đơn app vẫn trừ tồn Tubu.',
     fallback: false,
@@ -505,6 +585,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'catalog.search_fuzzy_enabled',
+    group: 'display',
     label: 'Ô tìm chịu gõ sai',
     description: 'Khách gõ sai chính tả hay gõ dính ("nuoc gait", "nuocgiat") vẫn ra hàng, kèm dòng "Đang hiện kết quả cho …". Từ đồng nghĩa ("nước rửa bát" ra "nước rửa chén") sửa ở /admin/tu-khoa-tim. Chỉ chạy khi tìm chính xác ra dưới 3 món.',
     fallback: false,
@@ -513,6 +594,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'catalog.search_popular_enabled',
+    group: 'display',
     label: 'Hàng "Tìm phổ biến" ở ô tìm',
     description: 'Ô tìm trống (Mini App và web) hiện tối đa 8 cụm khách hay tìm trong 14 ngày (mỗi cụm từ 3 người trở lên, bỏ cụm có số điện thoại hay email). Chưa đủ 4 cụm thì bù bằng danh sách dự phòng ở /admin/tu-khoa-tim.',
     fallback: false,
@@ -521,6 +603,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'remarketing.cart_abandon_enabled',
+    group: 'retention',
     label: 'Nhắc giỏ hàng bỏ dở',
     description:
       'Mỗi giờ hệ thống nhắc khách đã đăng nhập còn món trong giỏ sau remarketing.cart_abandon_min_hours giờ (mặc định 6) và không quá remarketing.cart_abandon_max_hours giờ (mặc định 72), mỗi lần bỏ dở một lần. Chỉ gửi cho khách còn bật "Khuyến mãi & mã giảm giá"; nhắc qua Zalo còn cần khách đã đồng ý nhận tin Zalo và cờ mss.cart_abandoned_zalo_enabled.',
@@ -530,6 +613,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'notify.flash_starting_group_enabled',
+    group: 'notify',
     label: 'Gộp tin Giờ vàng đã bắt đầu theo khách',
     description:
       'Khách bấm "Nhắc tôi" trên nhiều món của cùng một khung Giờ vàng nhận MỘT tin "<món đầu> và N món khác" lúc khung mở, thay vì một tin cho mỗi món. Khách nhắc một món vẫn nhận tin y như cũ. Nội dung mẫu tin và mẫu Zalo không đổi.',
@@ -539,6 +623,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'remarketing.cart_abandon_daily_cap_enabled',
+    group: 'retention',
     label: 'Giỏ bỏ dở: tối đa 1 tin mỗi 24 giờ',
     description:
       'Khách đã nhận tin nhắc giỏ trong 24 giờ qua thì chưa nhận thêm, kể cả khi vừa sửa giỏ. Giỏ chưa được nhắc vẫn đủ điều kiện và được nhắc ở lượt sau khi qua 24 giờ (nếu còn trong khung remarketing.cart_abandon_max_hours).',
@@ -548,6 +633,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'remarketing.cart_recovery_safe_enabled',
+    group: 'retention',
     label: 'Giỏ bỏ dở: nhắc an toàn theo khung giờ',
     description:
       'Thay cách nhắc mỗi giờ bằng hàng đợi: giỏ có lần cập nhật cuối cách đây từ remarketing.cart_recovery_min_hours giờ (mặc định 4) được xếp một lần nhắc, chỉ gửi trong khung remarketing.cart_recovery_send_start_hour đến remarketing.cart_recovery_send_end_hour (mặc định 09:00–20:00). Mỗi giỏ tối đa 1 tin trong 7 ngày, kể cả khi khách sửa giỏ. Ngay trước khi gửi, hệ thống kiểm lại: khách đã đặt đơn, giỏ hết món bán được hoặc giỏ quá remarketing.cart_abandon_max_hours giờ thì huỷ. Công tắc "Nhắc giỏ hàng bỏ dở" vẫn tắt được cả hai cách.',
@@ -557,6 +643,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'remarketing.cart_abandon_low_stock_wording_enabled',
+    group: 'retention',
     label: 'Giỏ bỏ dở: chỉ nói "hết hàng" khi sắp hết',
     description:
       'Câu "Hoàn tất đơn ngay trước khi hết hàng nhé" chỉ có trong tin khi có món trong giỏ còn tồn từ remarketing.cart_abandon_low_stock_threshold trở xuống (mặc định 10). Chỉ có tác dụng khi mẫu tin CART_ABANDONED ở trang mẫu tin có biến {{urgency}}: mẫu hiện tại KHÔNG có sẵn, phải sửa mẫu, XOÁ câu cố định "Hoàn tất đơn ngay trước khi hết hàng nhé." và đặt {{urgency}} vào chỗ đó (để cả câu cố định lẫn biến thì giỏ sắp hết hàng nhận câu hai lần).',
@@ -566,6 +653,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'reviews.green_corner_enabled',
+    group: 'reviews',
     label: 'Góc Sống Xanh: đánh giá ảnh có duyệt',
     description:
       'Đánh giá có ảnh của khách chờ duyệt ở tab Đánh giá (chip "Chờ duyệt") rồi mới hiện. Duyệt xong khách được cộng reviews.photo_reward_points Điểm Xanh (mặc định 50), mỗi khách tối đa reviews.photo_reward_daily_cap đánh giá được cộng cho các đánh giá viết cùng ngày. Trang chủ hiện dải "Khách hàng sống xanh cùng Tubu Tree" khi có từ 3 đánh giá ảnh đã duyệt.',
@@ -577,6 +665,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'checkout.return_packaging_nudge_enabled',
+    group: 'checkout',
     label: 'Gợi ý gửi lại bao bì từ đơn đã giao',
     description:
       'Thẻ "Đổi rác kèm đơn" ở thanh toán (Mini App và web) điền sẵn thùng carton và vỏ chai/hộp Tubu Tree của các đơn đã giao tới cùng địa chỉ trong 60 ngày. Đủ ngưỡng điểm thì một chạm là gửi kèm đơn, miễn phí giao kiện Tubu. Chi tiết đơn đã giao nêu đúng bao bì của đơn.',
@@ -586,6 +675,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'commerce.freeship_booster_enabled',
+    group: 'checkout',
     label: 'Dải "Thêm 1 món nhỏ để đủ Miễn phí giao hàng" ở giỏ',
     description: 'Giỏ hàng (Mini App và web) chưa đủ mức Miễn phí giao hàng: dải gợi ý chọn món Tubu giao còn hàng, chưa có trong giỏ, giá từ số còn thiếu tới số còn thiếu + 45.000đ, bán chạy 30 ngày trước. Mỗi món một chạm "+ Thêm", không rời giỏ.',
     fallback: false,
@@ -594,6 +684,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'event_wheel.enabled',
+    group: 'events',
     label: 'Vòng quay quà sự kiện theo mùa',
     description: 'Trang /quay-qua và /su-kien/<đường-dẫn> (Mini App và web): khách quay nhận Điểm Xanh, mã giảm giá hoặc quà hiện vật 0đ giao kèm đơn. Sự kiện, giải và nhiệm vụ cấu hình ở trang Sự kiện quay quà.',
     fallback: false,
@@ -602,6 +693,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'checkout.gift_wrap_enabled',
+    group: 'checkout',
     label: 'Gói quà + thiệp lời chúc ở thanh toán',
     description: 'Thanh toán (Mini App và web) có một ô "Gói quà + thiệp lời chúc": khách tick, gõ tối đa 200 ký tự lời chúc (hoặc để trống để gói quà không thiệp). Miễn phí, không đổi tổng tiền. Lựa chọn nằm ở dòng đầu ghi chú đơn và in kèm phiếu soạn hàng.',
     fallback: false,
@@ -610,6 +702,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'reviews.image_shrink_enabled',
+    group: 'reviews',
     label: 'Mini App nén ảnh đánh giá tới dưới trần của máy chủ',
     description: 'Khi Mini App phải lưu ảnh đánh giá dạng nhúng (xin chữ ký lỗi hay chưa cấu hình Cloudinary), ảnh nhiều chi tiết được nén thêm vài bậc tới dưới 690.000 ký tự thay vì bị máy chủ từ chối lúc gửi ("Ảnh đánh giá phải là ảnh đã tải lên từ ứng dụng"). Ảnh đã tải lên Cloudinary không đổi. Chỉ có tác dụng khi bản Mini có mã này (cần dựng ZMP mới).',
     fallback: false,
@@ -618,6 +711,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'seo.hide_genuine_claim',
+    group: 'display',
     label: 'Ẩn chữ "chính hãng" khỏi tiêu đề và mô tả trên Google (web)',
     description: 'Bật thì tiêu đề trang và mô tả meta (Google, thẻ chia sẻ) của trang sản phẩm, trang thương hiệu và trang danh sách (danh mục, nhãn ở Sản phẩm) không còn chữ "chính hãng", kể cả chữ có sẵn trong tiêu đề hay mô tả đã duyệt. Tên và mô tả sản phẩm gốc không bị sửa; dữ liệu có cấu trúc (JSON-LD) của sản phẩm cũng giữ chữ gốc, còn tên/mô tả của trang thương hiệu và trang danh sách trong JSON-LD đi theo thẻ meta. Tắt (mặc định) giữ như hiện nay: hàng Tubu Tree tự bán và thương hiệu đã xác minh vẫn có chữ đó. Chỉ đổi thẻ meta, không đổi nội dung trang. Web giữ cấu hình công khai tới khoảng 1 giờ nên thẻ meta đổi chậm; Google cập nhật sau đó theo lịch của họ.',
     fallback: false,
@@ -626,6 +720,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'checkout.trust_strip_enabled',
+    group: 'checkout',
     label: 'Dải cam kết ở thanh toán',
     description: 'Thanh toán (Mini App và web) có một dòng nhỏ gần phần tổng tiền: đổi trả trong N ngày (lấy từ số ngày đổi trả đang cấu hình), đồng kiểm khi nhận hàng (chỉ ngoại quan và số lượng), hotline. Không đổi tổng tiền hay cách tính.',
     fallback: false,
@@ -634,6 +729,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'reviews.post_delivery_loop_enabled',
+    group: 'reviews',
     label: 'Tin "Đã giao" kèm mời đánh giá ảnh thật và "Mua lại đơn này"',
     description:
       'Đơn còn món chờ đánh giá nhận MỘT tin trong app lúc giao: "Đơn … đã giao", kèm lời mời chụp ảnh thật đánh giá (nêu số Điểm Xanh khi Góc Sống Xanh bật). Chi tiết tin có nút "Viết đánh giá" và "Mua lại đơn này" (một chạm thêm cả đơn vào giỏ). Tin này THAY tin "Đã giao" thường và thay luôn tin mời đánh giá 48 giờ sau, nên khách nhận ít tin hơn. KHÔNG gửi Zalo, email hay SMS. Cần chạy seed-reference trước để có mẫu tin ORDER_DELIVERED_REVIEW; chưa có mẫu thì gửi tin "Đã giao" thường.',
@@ -643,6 +739,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'reviews.reminder_card_enabled',
+    group: 'reviews',
     label: 'Thẻ nhắc "Đánh giá món đã mua" trong hộp thông báo',
     description: 'Hộp thông báo (Mini App và web) hiện một thẻ ở đầu danh sách khi có đơn đã giao đủ 3 ngày (không quá 14 ngày) mà khách còn món chưa đánh giá: nêu tối đa 3 món, chạm một món là mở đúng form đánh giá của món đó. Chỉ tính tại chỗ khi khách mở hộp thông báo, KHÔNG gửi Zalo, email hay SMS.',
     fallback: false,
@@ -651,6 +748,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'wishlist.saved_price_enabled',
+    group: 'display',
     label: 'Nhãn "Giảm … từ khi bạn lưu" ở tab Yêu thích',
     description: 'Tab Yêu thích (Mini App và web) hiện dòng "Giảm X% từ khi bạn lưu" dưới giá món khi giá đang bán thấp hơn giá lúc khách bấm lưu từ 3% trở lên. Chỉ tính cho món lưu SAU khi tính năng này lên (món lưu trước đó không có giá lúc lưu nên không có nhãn). Không gửi tin nào ra ngoài app.',
     fallback: false,
@@ -659,6 +757,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'reviews.helpful_enabled',
+    group: 'reviews',
     label: 'Nút "Hữu ích" ở từng đánh giá',
     description:
       'Khách đã đăng nhập bấm "Hữu ích" ở đánh giá của người khác (mỗi người một lượt, bấm lại là bỏ; không tự bấm đánh giá của mình). Hiện số lượt và thêm mục "Hữu ích nhất" vào ô Sắp xếp. Không thưởng điểm, không đổi số sao hay điểm trung bình.',
@@ -668,6 +767,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'legal.bct_badge_image_enabled',
+    group: 'display',
     label: 'Ảnh huy hiệu Bộ Công Thương',
     description:
       'Hiện ảnh huy hiệu cạnh chữ "Đã thông báo" ở chân trang, trang Về Tubu Tree và Mini App. Chỉ hiện khi "company.bct_notice_url" là link xác nhận (trang chi tiết website trên online.gov.vn) và đã điền địa chỉ ảnh ở "company.bct_badge_image_url".',
@@ -677,6 +777,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'me.data_export_enabled',
+    group: 'account',
     label: 'Khách xuất dữ liệu cá nhân',
     description:
       'Cho khách tải về dữ liệu của chính mình (hồ sơ, địa chỉ, đơn hàng, đánh giá, lịch sử điểm và ví), mỗi khách một lần mỗi 24 giờ. Nút "Tải dữ liệu của tôi" nằm ở Cài đặt tài khoản (web và Mini App).',
@@ -686,6 +787,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'reviews.shop_reply_enabled',
+    group: 'reviews',
     label: 'Trả lời của shop dưới đánh giá',
     description:
       'Quản trị viên trả lời công khai đánh giá khách viết trong app (tab Đánh giá, nút "Trả lời"), hiện dưới đánh giá với tên "Tubu Tree". Mỗi đánh giá một câu trả lời, tối đa 1.000 ký tự, không đường dẫn. Khách nhận MỘT tin trong app ở lần trả lời đầu, không Zalo/email. Cần chạy seed-reference (dep2) để có mẫu tin REVIEW_SHOP_REPLY.',
@@ -695,6 +797,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'reviews.upload_signed_enabled',
+    group: 'reviews',
     label: 'Tải ảnh/video đánh giá có chữ ký theo khách',
     description:
       'Máy chủ cấp chữ ký riêng cho từng khách khi tải ảnh/video đánh giá lên Cloudinary; tên tệp mang dấu chủ sở hữu của khách. Cần đặt đủ khoá Cloudinary + REVIEW_UPLOAD_SECRET ở API, thiếu thì cờ không có tác dụng và app tải như cũ. Bản app cũ vẫn tải như cũ, không lỗi.',
@@ -704,6 +807,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'reviews.upload_signed_required',
+    group: 'reviews',
     label: 'Chỉ nhận ảnh/video đánh giá do chính khách tải lên',
     description:
       'Máy chủ từ chối ảnh/video Cloudinary đính vào đánh giá nếu không do chính khách đó tải bằng chữ ký của họ (chặn dán ảnh của người khác). Ảnh/video đã có sẵn trong đánh giá đang sửa được giữ. Chỉ có tác dụng khi đủ khoá ở API.',
@@ -714,6 +818,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'admin.review_funnel_enabled',
+    group: 'reviews',
     label: 'Phễu đánh giá cho admin (tab Đánh giá)',
     description: 'Hiện ở đầu tab Đánh giá của quản trị một thẻ chỉ đọc: theo tuần giao, bao nhiêu đơn đã giao → đã nhận tin mời đánh giá → đã có đánh giá trong app → có ảnh hoặc video, và danh sách món bán nhiều mà ít đơn được đánh giá để ưu tiên nhắc. Chỉ đếm, không có tên hay số điện thoại khách. Khách không thấy gì.',
     fallback: false,
@@ -722,6 +827,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'reviews.shop_reply_bulk_enabled',
+    group: 'reviews',
     label: 'Trả lời đánh giá hàng loạt',
     description:
       'Ở tab Đánh giá, khi lọc "Chưa trả lời", quản trị viên tích chọn tối đa 20 đánh giá rồi đăng MỘT câu trả lời chung cho tất cả. Chỉ điền chỗ còn trống: đánh giá đã có câu trả lời, đã ẩn hoặc của sàn thì bỏ qua, không ghi đè. Khách có tài khoản nhận thông báo trong app (mỗi đánh giá một tin, như trả lời lẻ). Cần bật cả cờ "Trả lời của shop dưới đánh giá".',
@@ -731,6 +837,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'admin.campaign_watch_enabled',
+    group: 'events',
     label: 'Trang "Theo dõi 12.12" cho admin',
     description: 'Mở trang quản trị /admin/theo-doi-1212 (chỉ đọc, chỉ ADMIN): đơn theo giờ hôm nay, tỉ lệ thanh toán cổng lỗi, món bán nhiều, hàng sắp hết, lỗi báo từ khách 5 phút gần nhất. Tự làm mới mỗi 60 giây. Không ghi gì vào dữ liệu.',
     fallback: false,
@@ -739,6 +846,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'admin.orders_flash_filter_enabled',
+    group: 'events',
     label: 'Bộ lọc "Chỉ đơn Giờ vàng" ở tab Đơn hàng',
     description: 'Tab Đơn hàng có thêm ô lọc "Chỉ đơn Giờ vàng (số đơn)": hiện các đơn có ít nhất một món mua theo suất Giờ vàng, dùng chung với lọc ngày/giờ, trạng thái và "Cũ nhất trước". Chỉ đọc, không đổi đơn nào, cũng áp cho file Xuất CSV khi đang lọc.',
     fallback: false,
@@ -747,6 +855,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'cart.waiting_card_enabled',
+    group: 'notify',
     label: 'Thẻ "Giỏ hàng đang chờ bạn" trong hộp thông báo',
     description: 'Hộp thông báo (Mini App và web) hiện một thẻ ở đầu danh sách khi giỏ của khách còn món, không đổi từ 2 giờ và chưa quá 14 ngày: nêu số món, tên vài món và nút "Xem giỏ". Giỏ lưu theo tài khoản nên món thêm ở web hay Mini App đều hiện. Chỉ tính tại chỗ khi khách mở hộp thông báo, KHÔNG gửi Zalo, email hay SMS (tin nhắc ngoài app là việc của cờ remarketing).',
     fallback: false,
@@ -755,6 +864,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'coupons.claim_expiry_notice_enabled',
+    group: 'notify',
     label: 'Nhắc mã đã lưu sắp hết hạn (trong app)',
     description: 'Mỗi ngày lúc 9 giờ 30, khách đã đăng nhập có mã ẩn đã nhận vào ví (thẻ in, link, gõ mã) hết hạn trong 48 giờ tới mà chưa dùng sẽ thấy một tin "Voucher … sắp hết hạn" trong hộp thông báo, đúng một tin cho mỗi mã. Mã đã tắt, hết lượt dùng chung hoặc khách đã dùng thì không nhắc. KHÔNG gửi Zalo, email hay SMS; khách tắt nhóm tin khuyến mãi thì không nhận.',
     fallback: false,
@@ -763,6 +873,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'brands.follow_digest_enabled',
+    group: 'notify',
     label: 'Bản tin nhãn khách theo dõi (trong app)',
     description: 'Mỗi ngày lúc 10 giờ 15, khách đã đăng nhập đang theo dõi nhãn nhận tối đa MỘT tin trong hộp thông báo gom món mới (tạo trong 3 ngày) và món đang giảm giá (từ 10%) của các nhãn đó, ví dụ "Visante có 2 món mới và 1 món đang giảm giá". Chỉ món đang bán, còn hàng, giá thật, của nhãn đã xuất bản; món đã nêu trong 7 ngày không nêu lại. KHÔNG gửi Zalo, email hay SMS; khách tắt nhóm tin khuyến mãi thì không nhận. Lưu ý: "đang giảm giá" là tình trạng hiện tại, hệ thống không lưu lịch sử giá nên không nói "vừa giảm".',
     fallback: false,
@@ -771,6 +882,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'catalog.viewed_price_notice_enabled',
+    group: 'notify',
     label: 'Báo giá món khách chỉ xem (trong app)',
     description:
       'Mỗi ngày lúc 11 giờ, khách đã đăng nhập đã mở trang một món trong 3 ngày qua, KHÔNG để vào yêu thích và chưa mua món đó trong 90 ngày, mà món đang giảm từ 10% (giá đang bán so với giá niêm yết ở phân loại hiển thị trên thẻ) nhận tối đa MỘT tin trong hộp thông báo nêu món giảm sâu nhất. Chỉ trong app, không Zalo/email/SMS. "Đang giảm" là hiện trạng, không phải "vừa giảm" (hệ thống không lưu lịch sử giá); mỗi món chỉ báo một lần trong 14 ngày. Cần chạy seed-reference (dep2) để có mẫu VIEWED_PRICE_NOTICE.',
@@ -780,6 +892,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'articles.comments_enabled',
+    group: 'reviews',
     label: 'Bình luận bài Cẩm nang',
     description:
       'Khách đã đăng nhập bình luận dưới bài Cẩm nang: trả lời một cấp, thích, báo vi phạm, xếp Mới nhất/Nổi bật. Số điện thoại và email trong bình luận tự bị che; từ cấm và link đưa vào hàng chờ duyệt. Quản trị ẩn/xoá/ghim ở trang quản trị. Tắt thì API bình luận trả 404 và bài không hiện khối bình luận.',
@@ -789,6 +902,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'articles.comments_premoderate',
+    group: 'reviews',
     label: 'Duyệt trước bình luận bài Cẩm nang',
     description: 'Bật thì mọi bình luận mới ở trạng thái chờ duyệt, chỉ hiện sau khi quản trị bấm hiện. Tắt thì hiện ngay (trừ bình luận dính từ cấm hoặc link vẫn chờ duyệt). Chỉ có tác dụng khi cờ bình luận bài Cẩm nang bật.',
     fallback: false,
@@ -797,6 +911,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'notify.proactive_cap_enabled',
+    group: 'notify',
     label: 'Trần tin nhắc chủ động mỗi khách',
     description: 'Tin nhắc qua Zalo (ZNS) như nhắc giỏ, mua lại, điểm sắp hết hạn, nhắc chuỗi, hàng về, khuyến mãi: tối đa 1 tin mỗi ngày và 4 tin mỗi tuần cho mỗi khách. Tin đơn hàng, thanh toán, đổi trả, đổi rác không bao giờ bị chặn. Tin trong app vẫn đủ.',
     fallback: false,
@@ -805,6 +920,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'vouchers.winback_enabled',
+    group: 'retention',
     label: 'Mã win-back cho khách lâu không mua',
     description: 'Mỗi ngày lúc 2 giờ sáng, khách đã mua nhưng hơn 60 ngày chưa đặt đơn nhận một mã giảm giá cá nhân (mặc định 50.000đ, 21 ngày, mỗi tháng một lần). Không ảnh hưởng mã chào mừng cho khách mới.',
     fallback: false,
@@ -813,6 +929,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'notify.order_email_fallback_enabled',
+    group: 'notify',
     label: 'Email xác nhận đơn khi Zalo không tới',
     description:
       'Khi tin Zalo đặt đơn / đã nhận tiền không tới khách (chưa kết bạn, chặn người lạ, hết lượt, MSS lỗi) và không có tin ZNS nào đi, gửi một email xác nhận đơn tới email tài khoản hoặc email xuất hoá đơn VAT. Tối đa một email mỗi đơn, dùng SMTP của email cảnh báo.',
@@ -822,6 +939,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'orders.customer_self_edit_enabled',
+    group: 'checkout',
     label: 'Khách tự sửa địa chỉ và ghi chú trước khi đóng gói',
     description:
       'Chi tiết đơn (Mini App và web) có nút "Sửa" ở khối Địa chỉ nhận hàng: khách đăng nhập đổi người nhận, SĐT, phường/xã, số nhà trong cùng tỉnh và ghi chú, không đổi tiền hàng hay phí giao. Đơn vãng lai, đơn CTV đặt hộ, đại lý, gian hàng tự giao và đơn kèm thu gom không có nút.',
@@ -832,6 +950,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'eco.product_badges_enabled',
+    group: 'display',
     label: 'Nhãn xanh có nguồn trên thẻ và trang sản phẩm',
     description:
       'Thẻ sản phẩm (Mini App và web) mang tối đa 1 nhãn xanh (Can refill, Giảm ~g nhựa, Trả vỏ đổi điểm) và trang sản phẩm có khối "Điểm cộng xanh" kèm link Nguồn. Chỉ sự thật đã duyệt ở /admin/su-that-xanh mới hiện. Mặc định TẮT: giữ tắt tới khi khối lượng bao bì đã được cân trên hàng thật.',
@@ -842,6 +961,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'retention.refill_21d_reminder_enabled',
+    group: 'retention',
     label: 'Nhắc châm lại bằng gói Refill sau 21 ngày',
     description:
       'Mỗi sáng 9:30: khách nhận một chai có gói Refill ghép cặp từ 21 tới 28 ngày trước được một tin trong app mở thẳng trang gói Refill. Mỗi đơn nhắc tối đa một lần, mỗi khách tối đa một tin mỗi 7 ngày. Bỏ qua khách đã đặt lại gói Refill đó, đã trả chai, đã tắt tin khuyến mãi hay MSS báo từ chối tin.',
@@ -851,6 +971,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'retention.refill_21d_zns_enabled',
+    group: 'retention',
     label: 'Gửi tin nhắc Refill 21 ngày qua Zalo (ZNS)',
     description:
       'Khi bật, tin nhắc Refill 21 ngày gửi thêm qua Zalo nếu mẫu REORDER_REMINDER_REFILL đã gắn mã mẫu ZNS được Zalo duyệt. Tắt thì tin chỉ nằm trong app.',
@@ -860,6 +981,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'retention.smart_reorder_cycle_enabled',
+    group: 'retention',
     label: 'Nhắc Refill theo chu kỳ dùng hết của từng chai',
     description:
       'Thay mốc cố định 21 ngày: chai 500ml được nhắc sau khoảng 21 ngày, can 3,8L sau khoảng 45 ngày (lượng ở giữa nội suy, tối đa 60 ngày; mua nhiều thì kéo dài hơn). Tin ghi đúng số ngày và nút "Đặt lại 1 chạm" mở sheet mua lại chai khách đã mua. Chỉ có tác dụng khi cờ "Nhắc châm lại bằng gói Refill sau 21 ngày" bật.',
@@ -869,6 +991,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'loyalty.refill_swap_points_enabled',
+    group: 'retention',
     label: 'Thưởng Điểm Xanh khi châm lại bằng gói Refill',
     description:
       'Mỗi sáng 10:15: đơn đã giao từ 3 tới 14 ngày trước có gói Refill mà khách đã nhận chai ghép cặp ở đơn trước, chưa trả hàng, được cộng Điểm Xanh một lần (số điểm ở cấu hình loyalty.refill_swap_points, mặc định 1.000). Mỗi khách tối đa 3 lần trong 30 ngày. Không tính vào xét hạng, không gửi tin.',
@@ -878,6 +1001,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'retention.repurchase_due_card_enabled',
+    group: 'retention',
     label: 'Thẻ Mua lại hàng tiêu hao (Tài khoản, giỏ trống)',
     description:
       'Khách đã nhận nước rửa chén hay nước rửa rau từ 25 tới 40 ngày trước (chai có gói Refill ghép cặp: từ 21 tới 30 ngày) thấy một thẻ gọn ở đầu Tài khoản và ở giỏ trống (Mini App và web): gói Refill ghép cặp (không có thì đúng món đã mua), thêm vào giỏ một chạm. Khách chỉ quét đơn Shopee/Lazada/TikTok (không có tên món) thấy lời nhắc chung dẫn tới trang Tiết kiệm với Refill. Thẻ cũng hiện khi cờ nhắc Refill 21 ngày bật. Không gửi tin nào và không đọc cờ ZNS. Bỏ qua món đã đặt lại, đã trả hết, đang có gói định kỳ hay đã nằm trong giỏ.',
@@ -887,6 +1011,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'retention.repurchase_due_repeat_only',
+    group: 'retention',
     label: 'Thẻ Mua lại chỉ cho khách mua lặp (từ 2 đơn)',
     description:
       'Thẻ Mua lại chỉ mời món khách đã nhận ở từ 2 đơn khác nhau trở lên (chai và gói Refill ghép cặp tính chung) và đổi lời thành "Sắp hết rồi, đặt lại nhé". Cờ này không tự mở thẻ: thẻ vẫn cần cờ thẻ Mua lại hoặc cờ nhắc Refill 21 ngày. Khách mới mua một lần không thấy thẻ.',
