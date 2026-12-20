@@ -185,6 +185,13 @@
   flex-direction: column;
   gap: var(--space-stack-sm);
 }
+
+/* ── Đổi xanh (EcoSwapCard): cột dọc, chữ, chip mượn lớp Điểm nổi bật ngay trên; thẻ chỉ thêm khung viền mảnh (đứng sau `.tubu-highlights-list` để ghi đè padding 0). ── */
+.tubu-eco-swap {
+  padding: var(--space-stack-sm) var(--space-inline-md);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+}
 .tubu-pdp-details {
   box-sizing: border-box;
   margin: var(--space-stack-sm) var(--space-inset-page) 0;

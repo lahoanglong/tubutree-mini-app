@@ -199,6 +199,12 @@ describe('buildPublicConfig — greenStarterQuizEnabled', () => {
   });
 });
 
+describe('buildPublicConfig — thẻ "Đổi xanh"', () => {
+  it('cờ catalog.pdp_eco_swap_enabled không ra cấu hình công khai: API tự gửi ProductDetail.ecoSwap khi cờ bật', async () => {
+    expect(await build({ 'catalog.pdp_eco_swap_enabled': true })).not.toHaveProperty('pdpEcoSwapEnabled');
+  });
+});
+
 describe('buildPublicConfig — pdpNatureCompareEnabled', () => {
   it('mặc định tắt; chỉ boolean true thật mới bật', async () => {
     expect((await build({})).pdpNatureCompareEnabled).toBe(false);

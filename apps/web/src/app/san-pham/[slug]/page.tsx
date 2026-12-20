@@ -404,6 +404,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   certifications={product.certifications}
                   ecoFacts={(product as { ecoFacts?: unknown }).ecoFacts}
                   productSlug={product.slug}
+                  ecoSwap={(product as { ecoSwap?: unknown }).ecoSwap}
                 />
               </div>
             </div>

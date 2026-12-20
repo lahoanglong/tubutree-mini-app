@@ -1237,6 +1237,15 @@
       ]
     },
     {
+      "name": "EcoSwapCard",
+      "miniapp": "apps/miniapp/src/components/product/eco-swap-card.tsx",
+      "web": "apps/web/src/components/mini/eco-swap-card.tsx",
+      "props": "EcoSwapCardProps",
+      "screens": [
+        "/product/:slug"
+      ]
+    },
+    {
       "name": "PdpDetailRow",
       "miniapp": "apps/miniapp/src/components/product/pdp-detail-row.tsx",
       "web": "apps/web/src/components/mini/pdp-detail-row.tsx",
