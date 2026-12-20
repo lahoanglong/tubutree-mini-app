@@ -29,6 +29,11 @@ export class EventWheelAdminController {
     return this.admin.seedChristmas();
   }
 
+  @Post('presets/xmas-2026')
+  presetXmas2026() {
+    return this.admin.presetXmas2026();
+  }
+
   @Get('events/:id')
   detail(@Param('id') id: string) {
     return this.admin.detail(id);

@@ -21,7 +21,16 @@ import { THEME_KEYS } from '../event-wheel.rules';
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SLUG_MESSAGE = 'Đường dẫn chỉ gồm chữ thường không dấu, số và dấu gạch ngang.';
 
-export class SpinDto {
+/** Nguồn khách vào trang quay, máy khách đọc từ link (?src, utm_*, ref). Dạng bẩn bị bỏ ở service, ở đây chỉ chặn chuỗi quá dài. */
+class WheelAttributionDto {
+  @OptionalNotNull() @IsString() @MaxLength(40) source?: string;
+  @OptionalNotNull() @IsString() @MaxLength(40) campaign?: string;
+  @OptionalNotNull() @IsString() @MaxLength(40) medium?: string;
+  @OptionalNotNull() @IsString() @MaxLength(64) ref?: string;
+  @OptionalNotNull() @IsIn(['web', 'miniapp']) platform?: 'web' | 'miniapp';
+}
+
+export class SpinDto extends WheelAttributionDto {
   @IsString() @Matches(/^[A-Za-z0-9_-]{8,64}$/) key!: string;
 }
 
@@ -29,7 +38,7 @@ export class EventSlugDto {
   @IsString() @MaxLength(120) slug!: string;
 }
 
-export class EventGiftCartDto {
+export class EventGiftCartDto extends WheelAttributionDto {
   @IsBoolean() on!: boolean;
 }
 

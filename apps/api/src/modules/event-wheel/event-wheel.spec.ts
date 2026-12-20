@@ -88,7 +88,7 @@ describe('cờ và nhiệm vụ', () => {
       ...over,
     };
     prisma.$transaction = async (fn: (tx: any) => Promise<unknown>) => fn(prisma);
-    return { prisma, svc: new EventWheelService(prisma, { get: async () => flag } as any, {} as any, { get: () => 's' } as any) };
+    return { prisma, svc: new EventWheelService(prisma, { get: async () => flag } as any, {} as any, { get: () => 's' } as any, { recordManyBestEffort: async () => undefined } as any) };
   };
 
   it.each([false, null, 'true'])('cờ %p: /active trả null và trang sự kiện 404', async (flag) => {

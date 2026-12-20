@@ -24,6 +24,13 @@ import {
   hasPointsBudget,
 } from './event-wheel.rules';
 import { pointsBudgetView } from './event-wheel-budget';
+import {
+  XMAS_2026_COUPONS,
+  XMAS_2026_EVENT,
+  XMAS_2026_GIFTS,
+  XMAS_2026_POINTS,
+  xmas2026Missions,
+} from './event-wheel-preset-xmas-2026';
 
 const CHRISTMAS_SLUG = 'christmas-2026';
 
@@ -223,6 +230,113 @@ export class EventWheelAdminService {
         },
       })
       .catch((e: unknown) => this.slugTaken(e));
+  }
+
+  /**
+   * Bộ Giáng sinh Xanh 2026 chủ chốt 20/12 (tệp event-wheel-preset-xmas-2026.ts). Sự kiện tạo ở trạng thái TẮT. Thiếu sản phẩm quà thì
+   * báo 400 và không tạo gì; kho không đủ số suất thì giải đó tạo ở trạng thái tắt kèm cảnh báo. Mã mẫu thiếu thì tạo (TẮT), có rồi thì dùng lại.
+   * Bấm lại trả sự kiện đã có.
+   */
+  async presetXmas2026(): Promise<{ event: { id: string }; created: boolean; warnings: string[] }> {
+    const existing = await this.prisma.seasonalEvent.findUnique({ where: { slug: XMAS_2026_EVENT.slug } });
+    if (existing) return { event: existing, created: false, warnings: [] };
+    const warnings: string[] = [];
+    const slugs = XMAS_2026_GIFTS.map((g) => g.productSlug);
+    const variations = await this.prisma.variation.findMany({
+      where: {
+        ...SELLABLE_PANCAKE_VARIATION_WHERE,
+        product: { ...SELLABLE_PANCAKE_VARIATION_WHERE.product, slug: { in: slugs } },
+      },
+      orderBy: [{ id: 'asc' }],
+      select: { id: true, stock: true, product: { select: { slug: true } } },
+    });
+    const bySlug = new Map<string, { id: string; stock: number }>();
+    for (const v of variations) if (!bySlug.has(v.product.slug)) bySlug.set(v.product.slug, v);
+    const missing = XMAS_2026_GIFTS.filter((g) => !bySlug.has(g.productSlug));
+    if (missing.length > 0)
+      throw new BadRequestException(
+        `Không tìm thấy sản phẩm quà đang bán (kho Tubu giao): ${missing.map((g) => `${g.label} (${g.productSlug})`).join(', ')}. Chưa tạo gì.`,
+      );
+    const gifts = await Promise.all(
+      XMAS_2026_GIFTS.map(async (g) => {
+        const v = bySlug.get(g.productSlug)!;
+        const held = await this.prisma.seasonalEventGiftClaim.count({
+          where: { variationId: v.id, status: { in: ['AVAILABLE', 'IN_CART'] }, expiresAt: { gt: new Date() } },
+        });
+        const fits = g.totalQuota + held <= v.stock;
+        if (!fits)
+          warnings.push(
+            `${g.label}: kho còn ${v.stock}, cần ${g.totalQuota} suất${held ? ` (+${held} quà trúng chưa giao)` : ''}. Giải đang TẮT, nhập thêm hàng hoặc giảm suất rồi bật.`,
+          );
+        return { ...g, variationId: v.id, isActive: fits };
+      }),
+    );
+    const found = await this.prisma.coupon.findMany({
+      where: { code: { in: XMAS_2026_COUPONS.map((c) => c.code) } },
+      select: { id: true, code: true, type: true, value: true, minOrder: true },
+    });
+    for (const f of found) {
+      const want = XMAS_2026_COUPONS.find((c) => c.code === f.code)!;
+      if (f.type !== want.type || f.value !== want.value || f.minOrder !== want.minOrder)
+        warnings.push(`Mã mẫu ${f.code} đã có sẵn nhưng khác điều kiện chuẩn (${want.type} ${want.value}, đơn từ ${want.minOrder}). Đang dùng bản có sẵn.`);
+    }
+    const now = new Date();
+    const event = await this.prisma.$transaction(async (tx) => {
+      const couponIds = new Map(found.map((f) => [f.code, f.id]));
+      for (const c of XMAS_2026_COUPONS) {
+        if (couponIds.has(c.code)) continue;
+        const row = await tx.coupon.create({
+          data: {
+            code: c.code,
+            type: c.type,
+            value: c.value,
+            minOrder: c.minOrder,
+            startAt: now,
+            endAt: XMAS_2026_EVENT.endsAt,
+            usageLimit: 0,
+            perUserLimit: 1,
+            isActive: false,
+            scope: 'USER_GROUP',
+            scopeMeta: { template: XMAS_2026_EVENT.slug },
+            title: `Mã mẫu vòng quay: ${c.label}`,
+          },
+        });
+        couponIds.set(c.code, row.id);
+      }
+      const { config, ...fields } = XMAS_2026_EVENT;
+      return tx.seasonalEvent.create({
+        data: {
+          ...fields,
+          isActive: false,
+          configJson: { ...config, milestones: [...config.milestones], rules: [...config.rules] },
+          missions: { create: xmas2026Missions() },
+          prizes: {
+            create: [
+              ...gifts.map((g) => ({
+                label: g.label,
+                type: 'PHYSICAL_GIFT' as const,
+                variationId: g.variationId,
+                weight: g.weight,
+                totalQuota: g.totalQuota,
+                sortOrder: g.sortOrder,
+                isActive: g.isActive,
+              })),
+              ...XMAS_2026_COUPONS.map((c) => ({
+                label: c.label,
+                type: 'VOUCHER' as const,
+                couponId: couponIds.get(c.code)!,
+                weight: c.weight,
+                sortOrder: c.sortOrder,
+                isMilestoneReward: c.milestoneAt !== null,
+                milestoneAt: c.milestoneAt,
+              })),
+              ...XMAS_2026_POINTS.map((p) => ({ ...p, type: 'POINTS' as const })),
+            ],
+          },
+        },
+      });
+    });
+    return { event, created: true, warnings };
   }
 
   async savePrize(eventId: string, dto: SavePrizeDto) {
