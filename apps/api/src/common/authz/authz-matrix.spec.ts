@@ -88,6 +88,7 @@ const PUBLIC_ROUTES = [
   'GET /restock-alerts',
   'GET /returns/:id/images/:index',
   'GET /reviews/:id/images/:index',
+  'GET /search/discover',
   'GET /search/popular',
   'GET /search/suggest',
   'GET /short-links/resolve/:code',

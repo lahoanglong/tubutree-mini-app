@@ -7,6 +7,9 @@ export type DiscoverOpenZone = Exclude<DiscoverZone, 'gift'>;
 export type DiscoverGroupPlan = { zone: DiscoverZone; terms: string[] };
 export type DiscoverRule = { key: DiscoverIntentKey; match: readonly string[]; groups: readonly DiscoverGroupPlan[] };
 
+/** Cờ bật kệ liên khu ở trang kết quả tìm (seed tắt). Chỉ API đọc: hai app chỉ gọi `/search/discover`, cờ tắt thì nhận rỗng. */
+export const DISCOVER_SEARCH_FLAG = 'catalog.discover_search_enabled';
+
 /** Số thẻ tối đa của một kệ: đủ một lượt vuốt ở 375px, kệ thứ hai vẫn lọt màn đầu. */
 export const DISCOVER_RAIL_LIMIT = 6;
 const MIN_CHARS = 2;

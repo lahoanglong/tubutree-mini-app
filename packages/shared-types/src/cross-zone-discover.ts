@@ -2,7 +2,6 @@
  * Tìm theo nhu cầu liên khu (`GET /search/discover?q=`): khách gõ nhu cầu ("quà sinh nhật", "bữa tối nhanh") hay tên món ở ô tìm chung thì thấy
  * kệ ngang của từng khu (Hoa La Vie Est Belle, Thực phẩm Chợ Deli, Hộp quà xanh của Tubu) trên lưới kết quả. Cờ tắt thì `rails` rỗng.
  */
-export const DISCOVER_SEARCH_FLAG = 'catalog.discover_search_enabled';
 
 /** Thứ tự cố định để client vẽ chữ; "gift" là hàng quà của Tubu (không phải gian hàng khu). */
 export const DISCOVER_ZONES = ['flower', 'food', 'gift'] as const;

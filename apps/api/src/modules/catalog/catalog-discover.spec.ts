@@ -1,4 +1,5 @@
-import { DISCOVER_SEARCH_FLAG, FLOWER_STOREFRONT_SLUG } from '@tubutree/shared-types';
+import { FLOWER_STOREFRONT_SLUG } from '@tubutree/shared-types';
+import { DISCOVER_SEARCH_FLAG } from './cross-zone-discover';
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
