@@ -146,7 +146,7 @@ describe('RestockAlertsDispatcher.dispatchRun (gửi, trả về chờ, đặt t
       $executeRaw: jest.fn().mockResolvedValue(1),
       restockAlertRound: {
         findFirst: jest.fn().mockResolvedValue(o.round === undefined ? { id: 'r1', startedAt: NOW } : o.round),
-        create: jest.fn().mockResolvedValue({ id: 'rNew', startedAt: NOW }),
+        create: jest.fn(async (args: { data: { startedAt: Date } }) => ({ id: 'rNew', startedAt: args.data.startedAt })),
       },
       restockAlert: {
         aggregate: jest.fn().mockResolvedValue({ _max: { createdAt: o.newestPending === undefined ? new Date(NOW.getTime() - 60_000) : o.newestPending } }),
@@ -260,15 +260,16 @@ describe('RestockAlertsDispatcher.dispatchRun (gửi, trả về chờ, đặt t
     expect(expired.tx.restockAlertRound.create).toHaveBeenCalledWith({ data: { variationId: 'v1', startedAt: NOW, stockAtStart: 7 }, select: { id: true, startedAt: true } });
   });
 
-  it('mở đợt: mốc là createdAt mới nhất của đăng ký đang chờ nếu nhỉnh hơn now (hai đồng hồ), tìm trong now + 60 giây, bỏ tài khoản đã gộp', async () => {
+  it('mở đợt: mốc là createdAt mới nhất của đăng ký đang chờ nếu nhỉnh hơn now, tìm trong now + 1 giây, bỏ tài khoản đã gộp; claim nhận theo mốc đó', async () => {
     const ahead = new Date(NOW.getTime() + 1);
     const { d, tx } = setup({ round: null, newestPending: ahead });
     await d.dispatchRun(NOW, 100);
     expect(tx.restockAlert.aggregate).toHaveBeenCalledWith({
-      where: { variationId: 'v1', notifiedAt: null, createdAt: { lte: new Date(NOW.getTime() + 60_000) }, user: { mergedIntoId: null } },
+      where: { variationId: 'v1', notifiedAt: null, createdAt: { lte: new Date(NOW.getTime() + 1_000) }, user: { mergedIntoId: null } },
       _max: { createdAt: true },
     });
     expect(tx.restockAlertRound.create).toHaveBeenCalledWith({ data: { variationId: 'v1', startedAt: ahead, stockAtStart: 5 }, select: { id: true, startedAt: true } });
+    expect(tx.$queryRaw.mock.calls[0]![2]).toEqual(ahead);
   });
 
   it('không đăng ký nào trong mốc lúc mở đợt: không mở đợt rỗng (không khoá biến thể 24 giờ), không nhận', async () => {

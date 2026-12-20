@@ -5,10 +5,9 @@ import type { NotificationsService } from '../../src/modules/notifications/notif
 import { createUser, deleteItData, randCode, warmPool } from './helpers';
 
 /**
- * Ranh giới đợt báo hàng về (Postgres thật). `createdAt` của đăng ký do engine Prisma tự điền theo đồng hồ của nó, còn `now` của lượt
- * là `Date` của tiến trình: đo được 16.587/167.322 lần INSERT (~10%) `createdAt` lớn hơn `Date.now()` đọc ngay sau khi INSERT trả về,
- * lệch 1 ms. Bản cũ mở đợt với `startedAt = now` rồi chỉ nhận `createdAt <= startedAt`: đăng ký có trước lượt bị loại mà đợt vẫn được
- * tạo, khoá biến thể 24 giờ, khách không được báo (ca chập chờn account-merge-restock-alerts.race-spec.ts:292).
+ * Ranh giới đợt báo hàng về (Postgres thật). `createdAt` (`@default(now())`) có thể lớn hơn `Date.now()` đọc ngay sau khi INSERT trả
+ * về (đo được 16.587/167.322 lần, lệch 1 ms): đăng ký ghi trước lượt vẫn phải vào đợt mở trong lượt đó, và không được có đợt rỗng
+ * khoá biến thể 24 giờ.
  */
 describe('Báo hàng về: ranh giới đợt và thứ tự chọn biến thể (real Postgres)', () => {
   let prisma: PrismaService;
@@ -57,7 +56,7 @@ describe('Báo hàng về: ranh giới đợt và thứ tự chọn biến thể
   };
   const callsFor = (notifySafe: jest.Mock, userId: string) => notifySafe.mock.calls.filter((c) => c[0] === userId);
 
-  it('đăng ký ghi nhỉnh sau `now` của lượt (đồng hồ engine Prisma đi trước 1 ms): vào ngay đợt mở trong lượt, không khoá biến thể 24 giờ', async () => {
+  it('đăng ký có createdAt nhỉnh sau `now` của lượt (1 ms): vào ngay đợt mở trong lượt, không khoá biến thể 24 giờ', async () => {
     const [v] = await inStock(1);
     const u = await user();
     const now = new Date();
@@ -102,9 +101,13 @@ describe('Báo hàng về: ranh giới đợt và thứ tự chọn biến thể
     expect(callsFor(notifySafe, late.id)).toEqual([]);
     expect(await prisma.restockAlert.count({ where: { userId: late.id, notifiedAt: null } })).toBe(200);
     expect(await prisma.restockAlertRound.count({ where: { variationId: { in: blocked } } })).toBe(200);
-    // Hết 24 giờ: đợt mới mở và các đăng ký chờ được báo.
+    // Hết 24 giờ: đợt mới mở và các đăng ký chờ được báo. Lặp vài lượt: dòng chờ cũ hơn còn sót trong DB dùng chung có thể chiếm suất.
     const next = makeDispatcher();
-    await next.dispatcher.dispatchRun(new Date(roundAt.getTime() + RESTOCK_ROUND_COOLDOWN_MS + 60_000), 10_000);
+    const after = new Date(roundAt.getTime() + RESTOCK_ROUND_COOLDOWN_MS + 60_000);
+    for (let i = 0; i < 5 && (await prisma.restockAlert.count({ where: { userId: late.id, notifiedAt: null } })) > 0; i++) {
+      await next.dispatcher.dispatchRun(after, 10_000);
+    }
     expect(callsFor(next.notifySafe, late.id)).toHaveLength(200);
+    expect(await prisma.restockAlert.count({ where: { userId: late.id, notifiedAt: null } })).toBe(0);
   });
 });
