@@ -105,10 +105,8 @@ describe('buildRefillEventBody', () => {
     expect(b.json).not.toContain('order-1');
     expect(b.idempotencyKey).toBe(refillIdempotencyKey('refill21d:order-1'));
   });
-  it('khách đồng ý từ trước khi có mốc ghi nhận (cổng đồng ý tắt): consent.at = null', () => {
-    expect(
-      JSON.parse(buildRefillEventBody({ ...due, promoConsentAt: null }, now)!.json).consent,
-    ).toEqual({ promo: true, at: null });
+  it('khách chưa có mốc đồng ý ghi nhận (cổng đồng ý tắt): không gửi khối consent, không khẳng định thay khách', () => {
+    expect(JSON.parse(buildRefillEventBody({ ...due, promoConsentAt: null }, now)!.json)).not.toHaveProperty('consent');
   });
   it('Idempotency-Key ổn định theo khoá chống trùng và không lộ id đơn', () => {
     expect(refillIdempotencyKey('refill21d:order-1')).toBe(

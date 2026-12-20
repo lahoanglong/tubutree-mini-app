@@ -26,8 +26,8 @@ describe('Nhắc Refill 21 ngày (real Postgres)', () => {
   let prisma: PrismaService;
   const values: Record<string, unknown> = { 'retention.refill_21d_reminder_enabled': true, 'retention.refill_21d_zns_enabled': false };
   const config = { get: async <T>(k: string, fb?: T): Promise<T> => (k in values ? (values[k] as T) : (fb as T)) } as unknown as SystemConfigService;
-  const notify = jest.fn().mockResolvedValue(undefined);
-  const notifications = { notify } as unknown as NotificationsService;
+  const notify = jest.fn().mockResolvedValue('STORED');
+  const notifications = { notify, notifyWithOutcome: notify } as unknown as NotificationsService;
   const now = new Date();
   const tag = letterTag(8);
   let bottleVariation: string;
@@ -89,7 +89,7 @@ describe('Nhắc Refill 21 ngày (real Postgres)', () => {
 
   beforeEach(() => {
     // mockReset: một ca giả lập gửi lỗi mà đỏ giữa chừng không để lại hàm ném lỗi cho ca sau.
-    notify.mockReset().mockResolvedValue(undefined);
+    notify.mockReset().mockResolvedValue('STORED');
     values['retention.refill_21d_reminder_enabled'] = true;
     values['retention.refill_21d_zns_enabled'] = false;
   });
@@ -322,7 +322,7 @@ describe('Nhắc Refill 21 ngày (real Postgres)', () => {
     await runOnce(service());
     expect(await rowsFor(u.id)).toHaveLength(0);
 
-    notify.mockReset().mockResolvedValue(undefined);
+    notify.mockReset().mockResolvedValue('STORED');
     await runOnce(service());
     expect(callsFor(u.id)).toHaveLength(1);
     expect((await rowsFor(u.id)).map((r) => r.outcome)).toEqual(['SENT']);

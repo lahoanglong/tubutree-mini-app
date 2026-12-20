@@ -1,4 +1,5 @@
 import { mergedFamilies } from '../../common/merged-family';
+import { safeErrorText } from '../../common/prisma-log-safe';
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
@@ -322,7 +323,7 @@ export class RefillReminderService {
           promoConsentAt: user?.notifyPromoAt ?? null,
         })
         .catch((err: unknown): MssRefillForwardResult => {
-          this.logger.warn(`Chuyển tin nhắc Refill sang MSS lỗi (order=${o.id}): ${err instanceof Error ? err.message : String(err)}`);
+          this.logger.warn(`Chuyển tin nhắc Refill sang MSS lỗi (order=${o.id}): ${safeErrorText(err)}`);
           return 'failed';
         });
       if (r === 'sent') mssStats.mssSent++;

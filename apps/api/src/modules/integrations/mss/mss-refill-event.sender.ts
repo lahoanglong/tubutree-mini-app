@@ -65,7 +65,8 @@ export function buildRefillEventBody(input: MssRefillEventInput, now: Date): Mss
     sender: MSS_SENDER,
     occurred_at: vnIso(now),
     customer: { phone, phone_source: 'account_verified' },
-    consent: { promo: true, at: input.promoConsentAt ? vnIso(input.promoConsentAt) : null },
+    // Không có mốc thì không gửi khối: MSS áp luật của mình cho khách không kèm mốc, Tubu không khẳng định thay khách.
+    ...(input.promoConsentAt ? { consent: { promo: true, at: vnIso(input.promoConsentAt) } } : {}),
     refill: {
       product_name: productName,
       bottle_name: bottleName,
