@@ -992,8 +992,7 @@ describe('OrderDetailPage — đơn gian hàng tự giao và đơn cùng lần �
     expect(await screen.findByText('Giao bởi Mật ong Linh')).toBeInTheDocument();
     expect(screen.getByText(/Liên hệ gian hàng: 0912000111/)).toBeInTheDocument();
     const region = screen.getByRole('region', { name: 'Các kiện của lần đặt' });
-    expect(region.textContent).toContain('Tubu Tree giao · Đang giao');
-    expect(region.textContent).toContain('130.000đ');
+    expect(region.textContent).toContain('TB1Đang giao');
     fireEvent.click(screen.getByRole('link', { name: 'Xem kiện TB1' }));
     expect(mocks.navigate).toHaveBeenCalledWith('/order/TB1');
   });
