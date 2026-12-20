@@ -1,9 +1,17 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsNotEmpty, IsObject, IsString, MaxLength, ValidateNested } from 'class-validator';
-import { COPY_DRAFT_MAX_BATCH, type CopyApproveItem } from '@tubutree/shared-types';
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import {
+  CATALOG_HYGIENE_KINDS,
+  CATALOG_HYGIENE_PAGE_MAX,
+  CATALOG_HYGIENE_ZONES,
+  COPY_DRAFT_MAX_BATCH,
+  type CatalogHygieneKind,
+  type CatalogHygieneZone,
+  type CopyApproveItem,
+} from '@tubutree/shared-types';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { Trim, TrimEach } from '../../common/decorators/trim.decorator';
@@ -12,6 +20,7 @@ import { OCR_IMAGE_MAX_BYTES } from '../ai-advisor/ingredient-ocr';
 import { CatalogAuditService } from './catalog-audit.service';
 import { CopyApproveService } from './copy-approve.service';
 import { CopyDraftService } from './copy-draft.service';
+import { CatalogHygieneService } from './hygiene/catalog-hygiene.service';
 import { IngredientEnrichService } from './ingredient-enrich.service';
 import { PriceSheetPreviewService } from './price-sheet-preview.service';
 import { SEO_APPLY_MAX_BATCH, SeoEnrichService, type SeoApplyItem } from './seo-enrich.service';
@@ -63,6 +72,13 @@ export class SeoApplyDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(SEO_APPLY_MAX_BATCH) @IsObject({ each: true }) @ArrayUnique((i: SeoApplyItemDto | null) => i?.productId) @ValidateNested({ each: true }) @Type(() => SeoApplyItemDto) items!: SeoApplyItemDto[];
 }
 
+export class CatalogHygieneQueryDto {
+  @IsOptional() @IsIn(CATALOG_HYGIENE_ZONES) zone?: CatalogHygieneZone;
+  @IsOptional() @IsIn(CATALOG_HYGIENE_KINDS) kind?: CatalogHygieneKind;
+  @IsOptional() @IsString() @MaxLength(200) cursor?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(CATALOG_HYGIENE_PAGE_MAX) limit?: number;
+}
+
 /**
  * Bàn làm việc chất lượng catalog (admin): xem sản phẩm thiếu mô tả/thành phần, nhờ AI soạn bản nháp, rồi duyệt ghi vào DB.
  * Prefix riêng `admin/catalog-quality`, không nằm dưới `admin/catalog-products/:id` để không đụng route theo id.
@@ -78,11 +94,26 @@ export class CatalogQualityController {
     private readonly ingredients: IngredientEnrichService,
     private readonly seo: SeoEnrichService,
     private readonly priceSheet: PriceSheetPreviewService,
+    private readonly hygiene: CatalogHygieneService,
   ) {}
 
   @Get('audit')
   getAudit() {
     return this.audit.audit();
+  }
+
+  /** Lỗi dữ liệu còn mở của lượt quét gần nhất (ảnh vỡ, giá 0đ, thiếu phân loại, mô tả ngắn) trên mọi khu. Chỉ đọc bảng kết quả, không quét lại. */
+  @Get('hygiene')
+  getHygiene(@Query() q: CatalogHygieneQueryDto) {
+    return this.hygiene.list(q);
+  }
+
+  /** Mở một lượt quét chạy nền (vài phút); đang có lượt chạy thì trả `started: false`. Lượt quét tải thử ảnh từ máy chủ ngoài nên giới hạn tốc độ chặt. */
+  @Post('hygiene/scan')
+  @HttpCode(202)
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  startHygieneScan(@CurrentUser('sub') adminId: string) {
+    return this.hygiene.startManual(adminId);
   }
 
   @Get('pancake-zero-price')

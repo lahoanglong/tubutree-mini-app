@@ -574,6 +574,7 @@ model Product {
   bundleItems      BundleItem[]
   bundleAnchors    Bundle[]              @relation("BundleAnchor")
   merchShelfPins   MerchShelfPin[]
+  hygieneIssues    CatalogHygieneIssue[]
   createdAt        DateTime              @default(now())
   updatedAt        DateTime              @updatedAt
 
@@ -4424,6 +4425,67 @@ model CronRun {
   lastErrorCount      Int       @default(0)
 
   @@map("cron_runs")
+}
+
+enum CatalogHygieneZone {
+  TUBU
+  FOOD
+  FLOWER
+  PARTNER
+}
+
+/// Thứ tự khai báo = thứ tự sắp xếp (Postgres xếp enum theo khai báo): lỗi làm khách không mua được đứng trước.
+enum CatalogHygieneKind {
+  ZERO_PRICE
+  NO_VARIATION
+  BROKEN_IMAGE
+  SHORT_DESCRIPTION
+}
+
+enum CatalogHygieneScanStatus {
+  RUNNING
+  OK
+  FAILED
+}
+
+/// Một lượt quét vệ sinh dữ liệu catalog (cron đêm hoặc admin bấm). Chỉ giữ số đếm, không giữ danh sách sản phẩm.
+model CatalogHygieneScan {
+  id              String                   @id @default(cuid())
+  status          CatalogHygieneScanStatus @default(RUNNING)
+  /// cron | manual
+  trigger         String
+  actorId         String?
+  startedAt       DateTime                 @default(now())
+  finishedAt      DateTime?
+  productsScanned Int                      @default(0)
+  imagesChecked   Int                      @default(0)
+  imagesSkipped   Int                      @default(0)
+  issuesFound     Int                      @default(0)
+  /// Tên lớp lỗi + dòng đầu thông điệp, cắt 300 ký tự; không stack.
+  error           String?
+
+  @@index([startedAt])
+  @@map("catalog_hygiene_scans")
+}
+
+/// Lỗi dữ liệu còn mở của một sản phẩm, mỗi loại một dòng. Lượt quét xong trọn vẹn thì dòng nó không còn thấy bị xoá; lượt hỏng giữa chừng không xoá gì.
+model CatalogHygieneIssue {
+  id          String             @id @default(cuid())
+  productId   String
+  product     Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
+  zone        CatalogHygieneZone
+  kind        CatalogHygieneKind
+  detail      String
+  /// Lượt quét gần nhất còn thấy lỗi này.
+  scanId      String
+  firstSeenAt DateTime           @default(now())
+  lastSeenAt  DateTime           @default(now())
+
+  @@unique([productId, kind])
+  @@index([zone, kind, firstSeenAt])
+  @@index([kind, firstSeenAt])
+  @@index([scanId])
+  @@map("catalog_hygiene_issues")
 }
 
 /// Nguồn đơn Pancake không phải đơn đặt trong app: sàn (Shopee/Lazada/TikTok), chat/điện thoại, hoặc chưa biết.

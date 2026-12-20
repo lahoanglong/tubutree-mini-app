@@ -24,6 +24,7 @@ import { CatalogBulkEdit } from './catalog-bulk-edit';
 import { CatalogCopyReview, type CurrentCopy } from './catalog-copy-review';
 import { Count, FilterChip } from './catalog-filter-chip';
 import { CatalogContentGaps } from './catalog-content-gaps';
+import { CatalogHygieneCard } from './catalog-hygiene-card';
 import { CatalogIngredientsFill } from './catalog-ingredients-fill';
 import { CatalogIssueList } from './catalog-issue-list';
 import { CatalogSeoBulk } from './catalog-seo-bulk';
@@ -152,6 +153,7 @@ export function CatalogQualityTab() {
 
   return (
     <div className="space-y-4">
+      <CatalogHygieneCard />
       <section aria-labelledby="catalog-quality-title" className="rounded-card border border-stone-200 bg-stone-0">
         <h2 id="catalog-quality-title" className="m-0">
           <button

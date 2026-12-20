@@ -311,6 +311,8 @@ const EXPECTED: Record<string, Access> = {
   'GET /admin/customer-retention': ADMIN_ONLY,
   'GET /admin/catalog-quality/audit': ADMIN_ONLY,
   'GET /admin/catalog-quality/pancake-zero-price': ADMIN_ONLY,
+  'GET /admin/catalog-quality/hygiene': ADMIN_ONLY,
+  'POST /admin/catalog-quality/hygiene/scan': ADMIN_ONLY,
   'POST /admin/catalog-quality/price-sheet-preview': ADMIN_ONLY,
   'POST /admin/catalog-quality/copy-drafts': ADMIN_ONLY,
   'POST /admin/catalog-quality/copy-approve': ADMIN_ONLY,

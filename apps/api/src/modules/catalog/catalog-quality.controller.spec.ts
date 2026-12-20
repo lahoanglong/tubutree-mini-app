@@ -6,7 +6,8 @@ import { COPY_DRAFT_MAX_BATCH } from '@tubutree/shared-types';
 import { ROLES_KEY } from '../../common/decorators/roles.decorator';
 import type { CatalogAuditService } from './catalog-audit.service';
 import { PriceSheetPreviewService } from './price-sheet-preview.service';
-import { CatalogQualityController, CopyApproveDto, CopyDraftsDto, ExtractIngredientsDto, INGREDIENT_IMAGE_DTO_MAX, SaveIngredientsDto, SeoApplyDto } from './catalog-quality.controller';
+import type { CatalogHygieneService } from './hygiene/catalog-hygiene.service';
+import { CatalogHygieneQueryDto, CatalogQualityController, CopyApproveDto, CopyDraftsDto, ExtractIngredientsDto, INGREDIENT_IMAGE_DTO_MAX, SaveIngredientsDto, SeoApplyDto } from './catalog-quality.controller';
 import type { CopyApproveService } from './copy-approve.service';
 import type { CopyDraftService } from './copy-draft.service';
 import type { IngredientEnrichService } from './ingredient-enrich.service';
@@ -90,6 +91,7 @@ describe('CatalogQualityController', () => {
     apply: jest.fn().mockResolvedValue({ updated: 1, skippedIds: [] }),
   };
   const priceSheet = { preview: jest.fn().mockResolvedValue({ compared: 1, matched: 1, mismatched: [], mismatchedTotal: 0, truncated: false, missingInDb: [], notInSheet: 0, conflictingSkus: [], rejectedLines: [] }) };
+  const hygiene = { list: jest.fn().mockResolvedValue({ issues: [] }), startManual: jest.fn().mockResolvedValue({ started: true }) };
   const ctrl = new CatalogQualityController(
     audit as unknown as CatalogAuditService,
     drafts as unknown as CopyDraftService,
@@ -97,7 +99,20 @@ describe('CatalogQualityController', () => {
     enrich as unknown as IngredientEnrichService,
     seo as unknown as SeoEnrichService,
     priceSheet as unknown as PriceSheetPreviewService,
+    hygiene as unknown as CatalogHygieneService,
   );
+
+  it('quét vệ sinh: đọc danh sách theo bộ lọc, mở lượt quét bằng id admin, giới hạn 3 lượt mỗi phút, trả 202', async () => {
+    await ctrl.getHygiene({ zone: 'food', kind: 'broken_image', limit: 20 });
+    await ctrl.startHygieneScan('admin1');
+    expect(hygiene.list).toHaveBeenCalledWith({ zone: 'food', kind: 'broken_image', limit: 20 });
+    expect(hygiene.startManual).toHaveBeenCalledWith('admin1');
+    const proto = CatalogQualityController.prototype;
+    expect(Reflect.getMetadata('path', proto.getHygiene)).toBe('hygiene');
+    expect(Reflect.getMetadata('path', proto.startHygieneScan)).toBe('hygiene/scan');
+    expect(Reflect.getMetadata('THROTTLER:LIMITdefault', proto.startHygieneScan)).toBe(3);
+    expect(Reflect.getMetadata('__httpCode__', proto.startHygieneScan)).toBe(202);
+  });
 
   it('xem trước bảng giá: chuyển nguyên chuỗi CSV cho service (chỉ đọc), có giới hạn tốc độ riêng', async () => {
     await ctrl.previewPriceSheet({ csv: 'SKU,Giá bán lẻ\nRC500,68000' });
@@ -159,6 +174,19 @@ describe('CatalogQualityController', () => {
     await ctrl.saveIngredients('admin1', 'p1', { ingredients: ['Đường'] });
     expect(enrich.extract).toHaveBeenCalledWith('p1', 'data:image/jpeg;base64,AAAA');
     expect(enrich.save).toHaveBeenCalledWith('admin1', 'p1', ['Đường']);
+  });
+});
+
+describe('DTO hygiene (query)', () => {
+  it('chỉ nhận khu/loại có thật, limit 1..100 (chuỗi query đổi sang số), con trỏ tối đa 200 ký tự', async () => {
+    expect(await errs(CatalogHygieneQueryDto, {})).toHaveLength(0);
+    expect(await errs(CatalogHygieneQueryDto, { zone: 'flower', kind: 'zero_price', limit: '50', cursor: 'abc' })).toHaveLength(0);
+    expect(await errs(CatalogHygieneQueryDto, { zone: 'FOOD' })).not.toHaveLength(0);
+    expect(await errs(CatalogHygieneQueryDto, { kind: 'drop table' })).not.toHaveLength(0);
+    expect(await errs(CatalogHygieneQueryDto, { limit: '0' })).not.toHaveLength(0);
+    expect(await errs(CatalogHygieneQueryDto, { limit: '101' })).not.toHaveLength(0);
+    expect(await errs(CatalogHygieneQueryDto, { limit: '1.5' })).not.toHaveLength(0);
+    expect(await errs(CatalogHygieneQueryDto, { cursor: 'x'.repeat(201) })).not.toHaveLength(0);
   });
 });
 

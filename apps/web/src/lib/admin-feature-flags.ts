@@ -585,6 +585,15 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Thẻ đổi rác về lại như cũ: khách tự mở ngăn và chọn món. Phiếu đã gửi kèm đơn không bị ảnh hưởng.',
   },
   {
+    key: 'catalog.hygiene_scan_enabled',
+    label: 'Quét dữ liệu sản phẩm mỗi đêm',
+    description:
+      'Mỗi đêm lúc 4:20 máy chủ quét mọi sản phẩm đang bán (Tubu Tree, Thực phẩm, Hoa, đối tác) tìm ảnh vỡ, giá 0đ, thiếu phân loại và mô tả ngắn. Kết quả ở tab Kiểm tra catalog. Nút "Quét ngay" ở đó chạy được cả khi cờ tắt.',
+    fallback: false,
+    onWarning: 'Mỗi đêm máy chủ tải thử vài nghìn link ảnh của đối tác trong vài phút. Không sửa dữ liệu sản phẩm nào.',
+    offWarning: 'Ngừng quét đêm. Kết quả lượt quét gần nhất vẫn giữ, admin vẫn bấm "Quét ngay" được.',
+  },
+  {
     key: 'commerce.freeship_booster_enabled',
     label: 'Dải "Thêm 1 món nhỏ để đủ Miễn phí giao hàng" ở giỏ',
     description: 'Giỏ hàng (Mini App và web) chưa đủ mức Miễn phí giao hàng: dải gợi ý chọn món Tubu giao còn hàng, chưa có trong giỏ, giá từ số còn thiếu tới số còn thiếu + 45.000đ, bán chạy 30 ngày trước. Mỗi món một chạm "+ Thêm", không rời giỏ.',
