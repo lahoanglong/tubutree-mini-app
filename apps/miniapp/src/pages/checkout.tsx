@@ -159,7 +159,6 @@ export default function CheckoutPage() {
   const [giftWrap, setGiftWrap] = useState(false);
   const [giftMessage, setGiftMessage] = useState('');
   const publicConfig = usePublicConfig();
-  // "Thanh toán qua Zalo" chỉ hiện khi máy chủ đã có khoá Checkout SDK; lỗi hay chưa biết thì ẩn (không mời khách chọn cách có thể kẹt).
   // Cờ `checkout.gift_wrap_enabled`: tắt hoặc API cũ thì không có ô và không gửi giftWrap (máy chủ từ chối giftWrap khi cờ tắt).
   const giftWrapOpen = publicConfig.isLoaded && publicConfig.giftWrapEnabled === true;
   const trustStrip = checkoutTrustStrip({ enabled: publicConfig.isLoaded ? publicConfig.checkoutTrustStrip : undefined, returnWindowDays: publicConfig.isLoaded ? publicConfig.returnWindowDays : undefined, hotline: publicConfig.isLoaded ? publicConfig.support?.hotline : undefined });
