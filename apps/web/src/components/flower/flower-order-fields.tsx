@@ -14,6 +14,7 @@ import {
   type FlowerOrderInput,
 } from '@tubutree/app-core/flower-zone';
 import { flowerExpressCountdown } from '@tubutree/shared-types';
+import { serverNow } from '@tubutree/app-core/server-clock';
 import { useTickingNow } from '@/components/zone/food-cutoff-countdown';
 import { useHydrated } from '@/lib/use-hydrated';
 import './flower-zone.css';
@@ -70,14 +71,15 @@ export function FlowerOrderFields({ mode = 'draft', initial, onInput, showErrors
   }, [checkout]);
 
   const length = [...card].length;
-  // Hoả tốc trong ngày: chưa chọn ngày hoặc chọn hôm nay thì một dòng đếm ngược tới khung sớm nhất còn kịp; hết khung thì mời chọn ngày mai.
+  // Hoả tốc trong ngày: chọn hôm nay thì một dòng đếm ngược tới khung sớm nhất còn kịp; hết khung thì mời chọn ngày mai.
+  // Chưa chọn ngày thì không vẽ: lịch giao phía trên (trang khu, trang sản phẩm) đã nói câu này.
   const today = vnIso(now);
   const express = hydrated ? flowerExpressCountdown(now) : null;
-  const expressHint = express && (date === '' || date === today) ? (express.open ? express.text : date === today ? 'Hôm nay đã hết khung hoả tốc. Bạn chọn ngày mai nhé.' : null) : null;
+  const expressHint = express && date === today ? (express.open ? express.text : 'Hôm nay đã hết khung hoả tốc. Bạn chọn ngày mai nhé.') : null;
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const r = validateFlowerOrder({ cardMessage: card, recipientName: name, recipientPhone: phone, deliverySlot: slot, deliveryDate: date, photoBeforeDelivery: photo, hideSender }, now);
+    const r = validateFlowerOrder({ cardMessage: card, recipientName: name, recipientPhone: phone, deliverySlot: slot, deliveryDate: date, photoBeforeDelivery: photo, hideSender }, new Date(serverNow()));
     if (!r.ok) {
       setErrors(r.errors);
       setSaved(false);
@@ -133,7 +135,7 @@ export function FlowerOrderFields({ mode = 'draft', initial, onInput, showErrors
 
       <div className="fz-field">
         <label htmlFor={`${id}-date`}>Ngày giao</label>
-        <input id={`${id}-date`} type="date" min={today} max={vnIso(now, FLOWER_MAX_DAYS_AHEAD)} value={date} onChange={(e) => { const next = pickFlowerSlotForDate(e.target.value, slot, now); setDate(e.target.value); setSlot(next); setSaved(false); report({ deliveryDate: e.target.value, deliverySlot: next }); }} {...bad('deliveryDate')} />
+        <input id={`${id}-date`} type="date" min={today} max={vnIso(now, FLOWER_MAX_DAYS_AHEAD)} value={date} onChange={(e) => { const next = pickFlowerSlotForDate(e.target.value, slot, new Date(serverNow())); setDate(e.target.value); setSlot(next); setSaved(false); report({ deliveryDate: e.target.value, deliverySlot: next }); }} {...bad('deliveryDate')} />
         {err('deliveryDate')}
       </div>
 

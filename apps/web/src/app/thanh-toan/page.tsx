@@ -108,6 +108,7 @@ import { pushOrBack } from '@/lib/nav-depth';
 import { CheckMark, miniCheckbox, miniCheckboxGutter, miniCheckboxWrap, miniRadio, miniRadioGutter, mini } from '@/components/order-mobile/mobile-ui';
 import { GIFT_WRAP_COPY, giftWrapBody } from '@tubutree/app-core/gift-wrap-copy';
 import { validateFlowerOrder, type FlowerOrderInput } from '@tubutree/app-core/flower-zone';
+import { serverNow } from '@tubutree/app-core/server-clock';
 import { FLOWER_DRAFT_KEY, readFlowerDraft } from '@/components/flower/flower-draft';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/mini/empty-state';
@@ -627,7 +628,8 @@ export default function CheckoutPage() {
 
   const startPlace = () => {
     if (placingRef.current) return;
-    if (hasFlowerLines && !validateFlowerOrder(flowerInput).ok) {
+    // Cùng mốc giờ máy chủ với ô Hoa, kẻo máy lệch giờ thì nút Đặt hàng không làm gì mà ô không báo lỗi.
+    if (hasFlowerLines && !validateFlowerOrder(flowerInput, new Date(serverNow())).ok) {
       setFlowerTried(true);
       document.querySelector('[data-flower-fields]')?.scrollIntoView?.({ block: 'center' });
       return;

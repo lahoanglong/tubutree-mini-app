@@ -11,6 +11,7 @@ import {
 } from '@tubutree/app-core/flower-zone';
 import { flowerExpressCountdown } from '@tubutree/shared-types';
 import { useServerNow } from '../hooks/use-server-now';
+import { serverNow } from '../utils/server-clock';
 import { Box } from './ui/box';
 import { Chip } from './ui/chip';
 import { Input } from './ui/input';
@@ -46,7 +47,7 @@ export function FlowerOrderFields({ value, onChange, showErrors = false, disable
   const card = value.cardMessage ?? '';
   const today = vnIso(now);
   const express = flowerExpressCountdown(now);
-  const hint = date === '' || date === today ? (express.open ? express.text : date === today ? 'Hôm nay đã hết khung hoả tốc. Bạn chọn ngày mai nhé.' : null) : null;
+  const hint = date === today ? (express.open ? express.text : 'Hôm nay đã hết khung hoả tốc. Bạn chọn ngày mai nhé.') : null;
   const length = [...card].length;
 
   return (
@@ -80,7 +81,7 @@ export function FlowerOrderFields({ value, onChange, showErrors = false, disable
       {errors.recipientName && <Err>{errors.recipientName}</Err>}
       <Input label="Số điện thoại người nhận" type="tel" inputMode="tel" autoComplete="off" inputClassName="tubu-nums" value={value.recipientPhone ?? ''} disabled={disabled} status={errors.recipientPhone ? 'error' : undefined} onChange={(e) => set({ recipientPhone: e.target.value })} />
       {errors.recipientPhone && <Err>{errors.recipientPhone}</Err>}
-      <Input label="Ngày giao" type="date" min={today} max={vnIso(now, FLOWER_MAX_DAYS_AHEAD)} value={date} disabled={disabled} status={errors.deliveryDate ? 'error' : undefined} onChange={(e) => set({ deliveryDate: e.target.value, deliverySlot: pickFlowerSlotForDate(e.target.value, slot, now) })} />
+      <Input label="Ngày giao" type="date" min={today} max={vnIso(now, FLOWER_MAX_DAYS_AHEAD)} value={date} disabled={disabled} status={errors.deliveryDate ? 'error' : undefined} onChange={(e) => set({ deliveryDate: e.target.value, deliverySlot: pickFlowerSlotForDate(e.target.value, slot, new Date(serverNow())) })} />
       {errors.deliveryDate && <Err>{errors.deliveryDate}</Err>}
 
       <div id={`${id}-slots`} style={{ marginTop: 'var(--space-stack-sm)' }}>

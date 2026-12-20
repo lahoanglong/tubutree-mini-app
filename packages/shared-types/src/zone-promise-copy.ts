@@ -34,6 +34,9 @@ export function foodPromise(form: ZonePromiseForm, cutoff: string): string {
   return fill(form === 'short' ? ZONE_PROMISE_COPY.foodShort : ZONE_PROMISE_COPY.foodLong, { cutoff });
 }
 
+/** 135 → "2h15p", 45 → "45 phút". */
+export const formatMinutesLeft = (m: number): string => (m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}p` : `${m} phút`);
+
 export function flowerCountdownText(left: string, start: string): string {
   return fill(ZONE_PROMISE_COPY.flowerCountdown, { left, start });
 }

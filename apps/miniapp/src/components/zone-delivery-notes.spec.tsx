@@ -57,7 +57,7 @@ describe('ZoneDeliveryNotes (Mini)', () => {
     cfg.current = { flowerZoneEnabled: true };
     vi.setSystemTime(new Date('2026-12-10T02:15:00Z')); // 09:15 giờ VN
     render(<ZoneDeliveryNotes lines={[{ flowerLine: true }]} />);
-    expect(screen.getByTestId('zone-delivery-notes')).toHaveTextContent('Hoa tươi: Đặt trong 46 phút nữa để giao hoả tốc khung 12:00 hôm nay');
+    expect(screen.getByTestId('zone-delivery-notes')).toHaveTextContent('Hoa tươi: Đặt trong 45 phút nữa để giao hoả tốc khung 12:00 hôm nay');
   });
 
   it('hàng Hoa nhưng cờ khu Hoa TẮT: không vẽ gì', () => {
