@@ -222,6 +222,8 @@ class SoldExternalLostError extends Error {
 /** Thẻ của kệ liên khu: cùng khuôn thẻ của `/products` (client vẽ bằng ProductCard có sẵn). */
 type DiscoverCard = Awaited<ReturnType<CatalogService['toCards']>>[number];
 type DiscoverZones = { open: Set<DiscoverOpenZone>; zoneOf: Map<string, DiscoverOpenZone>; slugOf: Map<DiscoverOpenZone, string>; hidden: Set<string> };
+/** Hàng của mọi gian hàng khu; `key` là danh sách gian hàng (đổi cấu hình khu thì đệm theo từ khoá cũng đổi khoá). */
+type DiscoverZoneRows = { key: string; rows: Map<string, { storefrontId: string; name: string }> };
 
 @Injectable()
 export class CatalogService {
@@ -1628,22 +1630,28 @@ export class CatalogService {
   private readonly discoverCache = new Map<string, { value: DiscoverResult<DiscoverCard>; expiresAt: number }>();
   private readonly discoverInflight = new Map<string, Promise<DiscoverResult<DiscoverCard>>>();
   private readonly discoverTermCache = new Map<string, { ids: string[]; expiresAt: number }>();
-  private discoverZoneProductMemo: { key: string; rows: Map<string, { storefrontId: string; name: string }>; at: number } | null = null;
+  /** Theo kênh (web, Mini): mỗi kênh một bản và một lượt đọc đang chạy, để lượt web và Mini xen kẽ không đọc lại cả bảng hàng khu. */
+  private readonly discoverZoneProductMemo = new Map<string, { key: string; rows: Promise<DiscoverZoneRows>; at: number }>();
   private readonly DISCOVER_TTL_MS = 30_000;
   private readonly DISCOVER_MAX_KEYS = 200;
   private readonly DISCOVER_TERM_TTL_MS = 60_000;
-  private readonly DISCOVER_TERM_MAX_KEYS = 500;
+  private readonly DISCOVER_TERM_MAX_KEYS = 200;
   private readonly DISCOVER_TERM_CONCURRENCY = 2;
   private readonly DISCOVER_GIFT_CANDIDATES = 60;
 
-  /** Id khớp một từ khoá (đã xếp theo độ liên quan). Lỗi thì rỗng và không đệm: một từ khoá lỗi chỉ làm kệ thiếu món, không hỏng trang kết quả. */
-  private async discoverTermIds(term: string, tolerant: boolean): Promise<string[]> {
-    const key = `${channelCacheKey()}:${tolerant ? 'fuzzy' : 'exact'}:${term.toLowerCase()}`;
+  /**
+   * Id khớp một từ khoá (đã xếp theo độ liên quan), chỉ giữ phần kệ dùng tới: hàng của gian hàng khu cộng DISCOVER_GIFT_CANDIDATES id đầu ngoài khu.
+   * Danh sách khớp đầy đủ tới 2000 id, đệm nguyên thì 200 khoá ngắn khác nhau đã giữ hàng chục MB. Lỗi thì rỗng và không đệm.
+   */
+  private async discoverTermIds(term: string, tolerant: boolean, zone: DiscoverZoneRows): Promise<string[]> {
+    const key = `${channelCacheKey()}:${zone.key}:${tolerant ? 'fuzzy' : 'exact'}:${term.toLowerCase()}`;
     const hit = this.discoverTermCache.get(key);
     if (hit && hit.expiresAt > Date.now()) return hit.ids;
     let ids: string[];
     try {
-      ids = tolerant ? (await this.rememberMatch(term, false)).ids : await this.exactIds(term);
+      const all = tolerant ? (await this.rememberMatch(term, false)).ids : await this.exactIds(term);
+      let outside = 0;
+      ids = all.filter((id) => zone.rows.has(id) || outside++ < this.DISCOVER_GIFT_CANDIDATES);
     } catch (err) {
       this.logger.warn(`Tìm liên khu lỗi ở một từ khoá: ${safeErrorText(err)}`);
       return [];
@@ -1655,18 +1663,24 @@ export class CatalogService {
   }
 
   /** Hàng công khai (theo kênh) của mọi gian hàng khu, kể cả khu đang đóng hay đang ẩn: vài trăm tới vài nghìn dòng, chỉ id, gian hàng, tên. */
-  private async discoverZoneProducts(zones: DiscoverZones): Promise<Map<string, { storefrontId: string; name: string }>> {
+  private discoverZoneProducts(zones: DiscoverZones): Promise<DiscoverZoneRows> {
     const storefrontIds = [...new Set([...zones.zoneOf.keys(), ...zones.hidden])].sort();
-    if (storefrontIds.length === 0) return new Map();
-    const key = `${channelCacheKey()}:${storefrontIds.join(',')}`;
-    const memo = this.discoverZoneProductMemo;
+    const key = storefrontIds.join(',');
+    if (storefrontIds.length === 0) return Promise.resolve({ key, rows: new Map() });
+    const channel = channelCacheKey();
+    const memo = this.discoverZoneProductMemo.get(channel);
     if (memo && memo.key === key && Date.now() - memo.at < this.DISCOVER_TERM_TTL_MS) return memo.rows;
-    const found = await this.prisma.product.findMany({
-      where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, storefrontId: { in: storefrontIds } }),
-      select: { id: true, storefrontId: true, name: true },
+    const rows = this.prisma.product
+      .findMany({
+        where: channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, storefrontId: { in: storefrontIds } }),
+        select: { id: true, storefrontId: true, name: true },
+      })
+      .then((found) => ({ key, rows: new Map(found.filter((r) => r.storefrontId !== null).map((r) => [r.id, { storefrontId: r.storefrontId as string, name: r.name }])) }));
+    this.discoverZoneProductMemo.set(channel, { key, rows, at: Date.now() });
+    // Lỗi đọc thì bỏ bản đệm, lượt sau đọc lại thay vì giữ lời hứa hỏng tới hết hạn.
+    rows.catch(() => {
+      if (this.discoverZoneProductMemo.get(channel)?.rows === rows) this.discoverZoneProductMemo.delete(channel);
     });
-    const rows = new Map(found.filter((r) => r.storefrontId !== null).map((r) => [r.id, { storefrontId: r.storefrontId as string, name: r.name }]));
-    this.discoverZoneProductMemo = { key, rows, at: Date.now() };
     return rows;
   }
 
@@ -1675,9 +1689,12 @@ export class CatalogService {
     const terms = [...new Set(groups.flatMap((g) => g.terms))];
     // Chữ khách gõ không có nhu cầu là tên món: chịu gõ sai. Có nhu cầu thì chữ khách gõ chỉ khớp chính xác (tìm gần đúng "quà sinh nhật" trong khu
     // Thực phẩm chỉ ra món lạc đề).
-    const idsByTerm = new Map(await mapLimit(terms, this.DISCOVER_TERM_CONCURRENCY, async (t): Promise<[string, string[]]> => [t, await this.discoverTermIds(t, t === plan.raw && plan.intent === null)]));
+    const zone = await this.discoverZoneProducts(zones);
+    const zoneRows = zone.rows;
+    const idsByTerm = new Map(
+      await mapLimit(terms, this.DISCOVER_TERM_CONCURRENCY, async (t): Promise<[string, string[]]> => [t, await this.discoverTermIds(t, t === plan.raw && plan.intent === null, zone)]),
+    );
     if ([...idsByTerm.values()].every((ids) => ids.length === 0)) return [];
-    const zoneRows = await this.discoverZoneProducts(zones);
     const giftTerms = groups.find((g) => g.zone === 'gift')?.terms ?? [];
     const giftIds = [...new Set(giftTerms.flatMap((t) => (idsByTerm.get(t) ?? []).filter((id) => !zoneRows.has(id)).slice(0, this.DISCOVER_GIFT_CANDIDATES)))];
     const giftRows =

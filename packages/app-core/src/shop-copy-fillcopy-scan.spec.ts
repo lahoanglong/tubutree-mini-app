@@ -57,6 +57,9 @@ const DYNAMIC_ALLOWED: ReadonlySet<string> = new Set([
   'apps/miniapp/src/components/catalog/zone-entry-cards.tsx: COPY_KEY[c.key]',
   'apps/miniapp/src/components/game/arcade-result.tsx: reason',
   'apps/miniapp/src/components/game/missions-card.tsx: dailyClaimErrorCopy(kind',
+  // Bảng khoá kệ liên khu: discover.spec kiểm mọi giá trị DISCOVER_TITLE_KEY có trong SHOP_COPY.
+  'apps/miniapp/src/components/catalog/discover-rails.tsx: DISCOVER_TITLE_KEY[rail.zone]',
+  'apps/web/src/components/catalog/discover-rails.tsx: DISCOVER_TITLE_KEY[rail.zone]',
   'apps/miniapp/src/components/offers/offers-check-in-strip.tsx: checkInView(status',
   'apps/miniapp/src/components/orders/order-timeline-tracker.tsx: spoken',
   'apps/miniapp/src/components/review-feedback.tsx: helpfulErrorKey(statusOf(err',

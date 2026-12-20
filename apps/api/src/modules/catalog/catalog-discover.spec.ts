@@ -178,6 +178,17 @@ describe('CatalogService.discover: tìm theo nhu cầu liên khu', () => {
     expect(railIds(await t.svc.discover('hoa hồng')).map(([z]) => z)).toEqual(['food']);
   });
 
+  it('bảng hàng khu đệm riêng mỗi kênh: lượt web, Mini, web xen kẽ chỉ đọc bảng một lần mỗi kênh', async () => {
+    const t = build(BASE_CFG);
+    const zoneReads = () => t.findMany.mock.calls.filter(([a]) => JSON.stringify((a as { where: unknown }).where).includes('"storefrontId":{"in"')).length;
+    const mini = { miniapp: true, hideRestricted: true };
+    await t.svc.discover('hoa hồng');
+    await runInClientChannel(mini, () => t.svc.discover('bữa tối nhanh'));
+    await t.svc.discover('sườn nướng');
+    await runInClientChannel(mini, () => t.svc.discover('quà sinh nhật'));
+    expect(zoneReads()).toBe(2);
+  });
+
   it('kênh Mini: mọi câu đọc hàng có điều kiện công khai và loại nhóm hạn chế; đệm tách theo kênh', async () => {
     const t = build(BASE_CFG);
     await runInClientChannel({ miniapp: true, hideRestricted: true }, () => t.svc.discover('hoa hồng'));
