@@ -73,7 +73,8 @@ export function MerchOrderPanel({ kind }: { kind: MerchOrderKind }) {
 
   const move = (from: number, to: number, focus: boolean) => {
     const item = draft[from];
-    if (!item || to < 0 || to >= draft.length || from === to) return;
+    // Đang lưu: bản máy chủ trả về sẽ thay bản nháp, thao tác lúc này sẽ mất mà không báo.
+    if (busy || !item || to < 0 || to >= draft.length || from === to) return;
     if (focus) pendingFocus.current = item.id;
     setDraft(movePin(draft, from, to));
     setMessage(null);
@@ -116,7 +117,7 @@ export function MerchOrderPanel({ kind }: { kind: MerchOrderKind }) {
       <p aria-live="polite" className="sr-only">
         {announce}
       </p>
-      {view!.truncated && <Notice tone="warning">Có hơn 40 {copy.noun}: chỉ xếp được 40 mục đầu. Tắt bớt mục cũ ở tab của nó.</Notice>}
+      {view!.truncated && <Notice tone="warning">Có hơn 40 {copy.noun}: chỉ xếp được 40 mục đầu, lưu xong các mục còn lại đứng sau. Tắt bớt mục cũ ở tab của nó.</Notice>}
       {conflict && (
         <div role="alert" className="flex flex-wrap items-center gap-2 rounded-control border border-warning-fg bg-warning-bg px-3 py-2 text-sm text-warning-fg">
           <span className="min-w-0 flex-1 break-words">Danh sách vừa đổi (có người xếp lại hoặc sửa một mục). Tải lại để xem bản mới; thứ tự chưa lưu sẽ mất.</span>
@@ -157,7 +158,7 @@ export function MerchOrderPanel({ kind }: { kind: MerchOrderKind }) {
                   if (el) handles.current.set(it.id, el);
                   else handles.current.delete(it.id);
                 }}
-                draggable
+                draggable={!busy}
                 onDragStart={(e) => {
                   dragFrom.current = i;
                   e.dataTransfer.effectAllowed = 'move';
@@ -191,9 +192,9 @@ export function MerchOrderPanel({ kind }: { kind: MerchOrderKind }) {
                 </p>
                 <div className="mt-1 flex flex-wrap gap-1">
                   {slots[i] ? (
-                    <ToneBadge tone="success">Trên Trang chủ</ToneBadge>
+                    <ToneBadge tone="success">{`Trong ${view!.homeLimit} mục đầu`}</ToneBadge>
                   ) : it.live ? (
-                    <ToneBadge tone="neutral">Ngoài số mục hiện</ToneBadge>
+                    <ToneBadge tone="neutral">{`Sau ${view!.homeLimit} mục đầu`}</ToneBadge>
                   ) : (
                     <ToneBadge tone="info">Sắp chạy</ToneBadge>
                   )}
@@ -201,10 +202,10 @@ export function MerchOrderPanel({ kind }: { kind: MerchOrderKind }) {
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                <button type="button" className={BTN_SMALL} disabled={i === 0} onClick={() => move(i, i - 1, false)} aria-label={`Đưa "${it.title}" lên`}>
+                <button type="button" className={BTN_SMALL} disabled={busy || i === 0} onClick={() => move(i, i - 1, false)} aria-label={`Đưa "${it.title}" lên`}>
                   ↑
                 </button>
-                <button type="button" className={BTN_SMALL} disabled={i === draft.length - 1} onClick={() => move(i, i + 1, false)} aria-label={`Đưa "${it.title}" xuống`}>
+                <button type="button" className={BTN_SMALL} disabled={busy || i === draft.length - 1} onClick={() => move(i, i + 1, false)} aria-label={`Đưa "${it.title}" xuống`}>
                   ↓
                 </button>
               </div>

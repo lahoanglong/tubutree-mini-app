@@ -108,4 +108,25 @@ describe('Xếp thứ tự banner và combo Trang chủ (real Postgres)', () => 
     const rows = await prisma.bundle.findMany({ where: { id: { in: bundleIds } }, orderBy: { sortOrder: 'asc' }, select: { id: true } });
     expect(rows.map((r) => r.id)).toEqual([bundleIds[1], bundleIds[2], bundleIds[0]]);
   });
+
+  // Chạy cuối: thêm 41 combo làm danh sách bị cắt ở 40.
+  it('hơn 40 combo: sau khi lưu, mục ngoài danh sách đứng sau mọi mục đã xếp (không chen lên đầu)', async () => {
+    const now = Date.now();
+    for (let i = 0; i < 41; i++) {
+      const b = await prisma.bundle.create({
+        data: { kind: 'BUNDLE_PCT', title: `Combo dư ${t} ${i}`, pct: 5, startAt: new Date(now - day), endAt: new Date(now + 30 * day), sortOrder: 0 },
+      });
+      bundleIds.push(b.id);
+    }
+    const before = await svc.get('home_combos');
+    expect(before.truncated).toBe(true);
+    const listed = before.items.map((i) => i.id);
+    const wanted = [...listed.slice(1), listed[0]!];
+    const after = await svc.save({ kind: 'home_combos', version: before.version, ids: wanted }, ADMIN_A);
+    expect(after.items.map((i) => i.id)).toEqual(wanted);
+    const outside = await prisma.bundle.findMany({ where: { kind: 'BUNDLE_PCT', isActive: true, endAt: { gt: new Date() }, id: { notIn: wanted } }, select: { sortOrder: true } });
+    expect(outside.length).toBeGreaterThan(0);
+    expect(outside.every((r) => r.sortOrder >= 40)).toBe(true);
+  });
+
 });

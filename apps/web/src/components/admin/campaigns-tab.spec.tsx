@@ -473,7 +473,17 @@ describe('CampaignsTab: sửa chiến dịch', () => {
     await flush(8);
     expect(mocks.update).toHaveBeenCalledWith('a', expect.objectContaining({ title: 'Tên mới', startAt: '2026-10-31T17:00:00.000Z', endAt: '2026-11-10T16:59:00.000Z' }));
     expect(mocks.update.mock.calls[0]![1]).not.toHaveProperty('slug');
+    expect(mocks.update.mock.calls[0]![1]).not.toHaveProperty('sortOrder');
     expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it('đổi ô Thứ tự hiển thị thì gửi sortOrder mới', async () => {
+    const c = await mount();
+    await openEdit(c);
+    typeInto(field(c, 'Thứ tự hiển thị'), '7');
+    click(byText(c, 'button', 'Lưu chiến dịch'));
+    await flush(8);
+    expect(mocks.update.mock.calls[0]![1]).toMatchObject({ sortOrder: 7 });
   });
 
   it('bỏ hết sản phẩm và đổi mã: MỘT lệnh sửa mang danh sách rỗng và mã mới', async () => {

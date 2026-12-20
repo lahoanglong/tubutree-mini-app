@@ -56,11 +56,11 @@ describe('MerchOrderPanel', () => {
     const c = await mount();
     expect(api.get).toHaveBeenCalledWith('home_banners');
     expect(ids(c)).toEqual(['a', 'b', 'c', 'd']);
-    expect(badge(c, 'a')).toContain('Trên Trang chủ');
+    expect(badge(c, 'a')).toContain('Trong 2 mục đầu');
     expect(badge(c, 'b')).toContain('Sắp chạy');
-    expect(badge(c, 'c')).toContain('Trên Trang chủ');
+    expect(badge(c, 'c')).toContain('Trong 2 mục đầu');
     expect(badge(c, 'c')).toContain('Khách mới');
-    expect(badge(c, 'd')).toContain('Ngoài số mục hiện');
+    expect(badge(c, 'd')).toContain('Sau 2 mục đầu');
     expect(btn(c, 'Lưu thứ tự')!.disabled).toBe(true);
     expect(unnamedControls(c)).toEqual([]);
     expect(unlabeledFields(c)).toEqual([]);
@@ -70,8 +70,8 @@ describe('MerchOrderPanel', () => {
     const c = await mount();
     click(up(c, 'd'));
     expect(ids(c)).toEqual(['a', 'b', 'd', 'c']);
-    expect(badge(c, 'd')).toContain('Trên Trang chủ');
-    expect(badge(c, 'c')).toContain('Ngoài số mục hiện');
+    expect(badge(c, 'd')).toContain('Trong 2 mục đầu');
+    expect(badge(c, 'c')).toContain('Sau 2 mục đầu');
     act(() => {
       handle(c, 'a')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     });
@@ -105,6 +105,24 @@ describe('MerchOrderPanel', () => {
     expect(api.save).toHaveBeenCalledWith('home_banners', 'v1', ['b', 'a', 'c', 'd']);
     expect(c.textContent).toContain('Đã lưu thứ tự');
     expect(btn(c, 'Lưu thứ tự')!.disabled).toBe(true);
+  });
+
+  it('đang lưu: khoá ↑/↓, kéo và phím mũi tên để thao tác không bị mất khi bản máy chủ về', async () => {
+    let finish: (v: MerchOrderView) => void = () => {};
+    api.save.mockReturnValue(new Promise<MerchOrderView>((r) => (finish = r)));
+    const c = await mount();
+    click(up(c, 'b'));
+    click(btn(c, 'Lưu thứ tự'));
+    await flush();
+    expect((up(c, 'c') as HTMLButtonElement).disabled).toBe(true);
+    expect(handle(c, 'c')!.draggable).toBe(false);
+    act(() => {
+      handle(c, 'c')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    });
+    expect(ids(c)).toEqual(['b', 'a', 'c', 'd']);
+    finish(view([item('b', { live: false }), item('a'), item('c'), item('d')], { version: 'v2' }));
+    await flush();
+    expect((up(c, 'c') as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('409: báo danh sách vừa đổi, khoá Lưu, Tải lại lấy bản mới', async () => {

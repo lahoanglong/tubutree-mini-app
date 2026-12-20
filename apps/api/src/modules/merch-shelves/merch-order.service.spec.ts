@@ -96,6 +96,25 @@ describe('MerchOrderService.save', () => {
     expect(catalog.invalidateMerchShelves).toHaveBeenCalledTimes(1);
   });
 
+  it('mục ngoài 40 mục đầu bị đẩy xuống sau (sortOrder ≥ 40) cùng giao dịch, kể cả khi 40 mục đầu không đổi chỗ', async () => {
+    const forty = Array.from({ length: 40 }, (_, i) => row(`m${i}`, i));
+    for (const kind of ['home_banners', 'home_combos'] as const) {
+      const { svc, tx } = setup(forty);
+      await svc.save({ kind, version: orderVersion(forty), ids: forty.map((r) => r.id) }, 'admin-1');
+      const push = tx.$executeRaw.mock.calls.filter((c) => sqlOf(c).includes('GREATEST'));
+      expect(push).toHaveLength(1);
+      expect(sqlOf(push[0]!)).toContain(kind === 'home_banners' ? 'UPDATE "campaigns"' : 'UPDATE "bundles"');
+      expect(sqlOf(push[0]!)).toContain('<> ALL');
+      expect(push[0]!.at(-1)).toEqual(forty.map((r) => r.id));
+    }
+  });
+
+  it('dưới 40 mục: không cần đẩy mục nào xuống', async () => {
+    const { svc, tx } = setup(rows);
+    await svc.save({ kind: 'home_banners', version, ids: ['c', 'a', 'b'] }, 'admin-1');
+    expect(tx.$executeRaw.mock.calls.map(sqlOf).some((s) => s.includes('GREATEST'))).toBe(false);
+  });
+
   it('combo ghi vào bảng bundles, không đụng campaigns', async () => {
     const { svc, tx } = setup(rows);
     await svc.save({ kind: 'home_combos', version, ids: ['b', 'a', 'c'] }, 'admin-1');

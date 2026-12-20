@@ -104,6 +104,15 @@ export class MerchOrderService {
               await tx.$executeRaw`UPDATE "bundles" AS b SET "sortOrder" = v.ord, "updatedAt" = ${now} FROM unnest(${ids}::text[], ${orders}::int[]) AS v(id, ord) WHERE b."id" = v.id`;
             }
           }
+          if (rows.length >= MERCH_ORDER_MAX) {
+            // Danh sách bị cắt ở 40: mục ngoài danh sách có thể giữ số nhỏ (mặc định 0) và chen lên trên mục admin vừa xếp. Đẩy chúng xuống sau.
+            const listed = rows.map((r) => r.id);
+            if (kind === 'home_banners') {
+              await tx.$executeRaw`UPDATE "campaigns" SET "sortOrder" = GREATEST("sortOrder", ${MERCH_ORDER_MAX}), "updatedAt" = ${now} WHERE "placement" = 'HOME_TOP' AND "isActive" AND "endAt" > ${now} AND "sortOrder" < ${MERCH_ORDER_MAX} AND "id" <> ALL(${listed}::text[])`;
+            } else {
+              await tx.$executeRaw`UPDATE "bundles" SET "sortOrder" = GREATEST("sortOrder", ${MERCH_ORDER_MAX}), "updatedAt" = ${now} WHERE "kind" = 'BUNDLE_PCT' AND "isActive" AND "endAt" > ${now} AND "sortOrder" < ${MERCH_ORDER_MAX} AND "id" <> ALL(${listed}::text[])`;
+            }
+          }
           await tx.userAdminEvent.create({
             data: {
               userId: adminId,

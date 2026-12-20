@@ -369,7 +369,8 @@ describe('BundlesTab: sửa bộ', () => {
     expect(mocks.update).toHaveBeenCalledTimes(1);
     expect(mocks.update.mock.calls[0]![0]).toBe('a');
     expect(mocks.update.mock.calls[0]![1]).toEqual({
-      title: 'Bộ a', pct: 15, startAt: '2026-10-31T17:00:00.000Z', endAt: '2026-11-10T16:59:00.000Z', isActive: true, sortOrder: 0,
+      // Không có sortOrder: ô Thứ tự không đổi, gửi số cũ sẽ đè thứ tự vừa xếp ở tab Xếp kệ.
+      title: 'Bộ a', pct: 15, startAt: '2026-10-31T17:00:00.000Z', endAt: '2026-11-10T16:59:00.000Z', isActive: true,
       items: [{ productId: 'p1', maxQty: 1 }, { productId: 'p2', variationId: 'v2', maxQty: 2 }],
     });
     expect(mocks.list.mock.calls.length).toBeGreaterThan(before);
