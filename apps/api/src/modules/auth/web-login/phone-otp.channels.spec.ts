@@ -7,7 +7,7 @@ import { readMssEnv } from '../../integrations/mss/mss-config';
 import { ZnsClient } from '../../integrations/zns/zns.client';
 import type { ZnsSendResult } from '../../integrations/zns/zns-result';
 import { MssBridgeSender, mssOtpInviteText, ZnsOtpSender, localPhoneOf, mssOtpText } from './phone-otp.channels';
-import { FakePhoneOtpSender, PhoneOtpDeliveryUncertainError, PhoneOtpSenderUnavailableError, ZnsPhoneOtpSender, phoneOtpChannelOf, phoneOtpSenderFor } from './phone-otp.sender';
+import { FakePhoneOtpSender, PhoneOtpDeliveryUncertainError, PhoneOtpSenderUnavailableError, PhoneOtpUndeliverableError, ZnsPhoneOtpSender, phoneOtpChannelOf, phoneOtpSenderFor } from './phone-otp.sender';
 import { phoneLinkChannelReady, phoneLinkConfigured, phoneLinkNoticeReady, phoneLoginConfigured, phoneOtpChannelReady } from './web-login-config';
 
 jest.mock('axios', () => {
@@ -104,7 +104,6 @@ describe('MssBridgeSender (TB-71)', () => {
   });
 
   it.each([
-    ['retry_later', json(200, { status: 'retry_later', retryLater: true, retryAfterSeconds: 120 })],
     ['phản hồi lạ', json(200, { hello: 'x' })],
     ['404 (MSS tắt tính năng)', json(404, { error: 'not_found' })],
     ['401', json(401, { error: 'bad_signature' })],
@@ -114,6 +113,31 @@ describe('MssBridgeSender (TB-71)', () => {
   ])('%s: nhà gửi hỏng (Unavailable), không phải lỗi của số', async (_n, res) => {
     const sender = new MssBridgeSender(mssClient(async () => res));
     await expect(sender.send(E164, CODE)).rejects.toBeInstanceOf(PhoneOtpSenderUnavailableError);
+  });
+
+  it.each([
+    ['sent_message', { delivered: true, zaloDelivery: 'message' }],
+    ['sent_invite', { delivered: true, zaloDelivery: 'invite' }],
+    ['sent_invite_and_message', { delivered: true, zaloDelivery: 'invite_and_message' }],
+  ])('processed + delivery %s: đã gửi, mang loại tin ra ngoài', async (delivery, expected) => {
+    const sender = new MssBridgeSender(mssClient(async () => json(200, { status: 'processed', delivery })));
+    await expect(sender.send(E164, CODE)).resolves.toEqual(expected);
+  });
+
+  it('processed không có delivery (MSS cũ): như trước, không có loại tin', async () => {
+    const sender = new MssBridgeSender(mssClient(async () => json(200, { status: 'processed' })));
+    await expect(sender.send(E164, CODE)).resolves.toEqual({ delivered: true });
+  });
+
+  it.each([
+    ['failed', json(200, { status: 'processed', delivery: 'failed' })],
+    ['delivery lạ', json(200, { status: 'processed', delivery: 'carrier_pigeon' })],
+    ['retry_later', json(200, { status: 'retry_later', retryLater: true, retryAfterSeconds: 120 })],
+  ])('%s: PhoneOtpUndeliverableError (chưa tới tay khách, dùng email)', async (_n, res) => {
+    const sender = new MssBridgeSender(mssClient(async () => res));
+    const err = await sender.send(E164, CODE).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(PhoneOtpUndeliverableError);
+    expect(err).not.toBeInstanceOf(PhoneOtpSenderUnavailableError);
   });
 
   it('lỗi mạng và quá hạn: KHÔNG rõ đã gửi chưa (giữ mã, không cancel)', async () => {

@@ -94,6 +94,8 @@ describe('chữ đăng nhập SĐT (chờ chủ duyệt): chốt nguyên văn', 
         "consentBefore": "Khi bấm gửi mã, bạn đồng ý để Tubu Tree dùng số điện thoại này để tìm tài khoản Zalo, gửi lời mời kết bạn và mã xác thực đăng nhập, theo ",
         "consentLink": "Chính sách bảo mật",
         "description": "Tubu Tree gửi mã đăng nhập qua Zalo tới số này. Nếu thấy lời mời kết bạn từ Tubu Tree, hãy đồng ý rồi bấm "Gửi lại mã" để nhận mã, sau đó nhập mã vào đây.",
+        "inviteAlso": "Chưa thấy tin? Mở Zalo, đồng ý lời mời kết bạn của Tubu Tree để nhận mã.",
+        "inviteOnly": "Mở Zalo, đồng ý lời mời kết bạn của Tubu Tree để nhận mã.",
         "phoneEmpty": "Bạn nhập số điện thoại để nhận mã đăng nhập nhé.",
         "phoneInvalid": "Số điện thoại chưa đúng. Bạn nhập 10 số, bắt đầu bằng 0 (hoặc +84) nhé.",
         "phoneLabel": "Số điện thoại",
@@ -103,12 +105,15 @@ describe('chữ đăng nhập SĐT (chờ chủ duyệt): chốt nguyên văn', 
         "sendFailed": "Chưa gửi được mã qua Zalo tới số này. Bạn thử lại sau ít phút, hoặc đăng nhập bằng Google hoặc Email nhé.",
         "sending": "Đang gửi mã…",
         "sentTo": "Mã 6 số đã gửi qua Zalo tới",
+        "sentToShort": "Mã đã gửi qua Zalo tới",
         "serverTexts": {
           "codeMessage": "Mã đăng nhập Tubu Tree của bạn là {code}, dùng trong 10 phút. Không chia sẻ mã này với ai, kể cả nhân viên Tubu Tree.",
           "friendRequest": "Tubu Tree gửi lời mời để chuyển mã đăng nhập bạn vừa yêu cầu trên tubutree.com.",
         },
         "title": "Đăng nhập bằng số điện thoại có Zalo",
         "ttlHint": "Mã có hạn 10 phút. Chưa thấy mã? Đồng ý lời mời kết bạn của Tubu Tree trên Zalo rồi bấm "Gửi lại mã".",
+        "ttlShort": [Function],
+        "useEmail": "Chưa gửi được mã qua Zalo tới số này. Bạn đăng nhập bằng Email nhé.",
         "verifyButton": "Đăng nhập",
         "verifying": "Đang đăng nhập…",
       }
@@ -333,6 +338,70 @@ describe('/dang-nhap — form SĐT sau cờ (TB-29)', () => {
     expect(codeInput(container)).not.toBeNull();
     expect(alertText(container)).toBeNull();
     expect(resendButton(container).textContent).toBe('Gửi lại mã (42 giây)');
+  });
+
+  it.each([
+    ['message', { ...SENT, zaloDelivery: 'message' }],
+    ['không có loại tin (MSS cũ)', SENT],
+  ])('loại tin %s: giữ chữ "đã gửi" cũ, không nhắc lời mời', async (_kind, reply) => {
+    const line = 'Mã 6 số đã gửi qua Zalo tới 0912345678';
+    mocks.config.mockResolvedValue(ON);
+    mocks.apiFetch.mockResolvedValue(reply);
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await openCodeStep(container);
+    expect(container.textContent).toContain(line);
+    expect(container.textContent).toContain(loginPhoneText.ttlHint(10));
+    expect(container.textContent).not.toContain('đồng ý lời mời kết bạn của Tubu Tree để nhận mã');
+  });
+
+  it('chỉ có lời mời kết bạn (invite): một dòng bảo mở Zalo đồng ý lời mời, vẫn ở bước nhập mã', async () => {
+    mocks.config.mockResolvedValue(ON);
+    mocks.apiFetch.mockResolvedValue({ ...SENT, zaloDelivery: 'invite' });
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await openCodeStep(container);
+    expect(container.textContent).toContain('Mở Zalo, đồng ý lời mời kết bạn của Tubu Tree để nhận mã.');
+    expect(container.textContent).not.toContain('Mã 6 số đã gửi qua Zalo');
+    expect(codeInput(container)).not.toBeNull();
+  });
+
+  it('vừa mời vừa nhắn (invite_and_message): "Mã đã gửi qua Zalo tới {số}. Chưa thấy tin? ..." một dòng', async () => {
+    mocks.config.mockResolvedValue(ON);
+    mocks.apiFetch.mockResolvedValue({ ...SENT, zaloDelivery: 'invite_and_message' });
+    const { container } = mount(<LoginPage />);
+    await flush();
+    await openCodeStep(container);
+    expect(container.textContent).toContain('Mã đã gửi qua Zalo tới 0912345678. Chưa thấy tin? Mở Zalo, đồng ý lời mời kết bạn của Tubu Tree để nhận mã.');
+    expect(codeInput(container)).not.toBeNull();
+  });
+
+  it('PHONE_OTP_USE_EMAIL: không sang bước mã, báo một dòng, mở form Email và đưa con trỏ vào ô email', async () => {
+    mocks.config.mockResolvedValue(ON);
+    mocks.apiFetch.mockRejectedValue(new ApiError('x', 503, 'PHONE_OTP_USE_EMAIL'));
+    const { container } = mount(<LoginPage />);
+    await flush();
+    expect(container.querySelector('[data-testid="email-login"]')).toBeNull();
+    await openCodeStep(container);
+    expect(alertText(container)).toBe('Chưa gửi được mã qua Zalo tới số này. Bạn đăng nhập bằng Email nhé.');
+    expect(codeInput(container)).toBeNull();
+    const email = container.querySelector<HTMLInputElement>('[data-testid="email-login"] input[type="email"]');
+    expect(email).not.toBeNull();
+    expect(document.activeElement).toBe(email);
+    expect(byText(container, 'button', 'Dùng email')).toBeNull();
+  });
+
+  it('PHONE_OTP_USE_EMAIL khi form Email đã mở sẵn: con trỏ vẫn về ô email', async () => {
+    mocks.config.mockResolvedValue(ON);
+    mocks.apiFetch.mockRejectedValue(new ApiError('x', 503, 'PHONE_OTP_USE_EMAIL'));
+    const { container } = mount(<LoginPage />);
+    await flush();
+    click(byText(container, 'button', 'Dùng email'));
+    await flush();
+    const email = container.querySelector<HTMLInputElement>('[data-testid="email-login"] input[type="email"]')!;
+    expect(document.activeElement).not.toBe(email);
+    await openCodeStep(container);
+    expect(document.activeElement).toBe(email);
   });
 
   it('máy chủ lỗi (503): một câu hướng dẫn chung kèm lối Google/Email, ở lại bước số', async () => {

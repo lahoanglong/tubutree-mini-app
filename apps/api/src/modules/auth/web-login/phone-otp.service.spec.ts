@@ -2,7 +2,7 @@ import { BadRequestException, HttpException, NotFoundException, ServiceUnavailab
 import type { ConfigService } from '@nestjs/config';
 import { EMAIL_OTP_MAX_WRONG, emailOtpBindingHash, newEmailOtpBinding, recipientCooldownMs, EMAIL_OTP_RESEND_COOLDOWN_MS, EMAIL_OTP_COOLDOWN_LONG_MS, EMAIL_OTP_COOLDOWN_MID_MS } from './email-otp.rules';
 import { MemoryEmailOtpStore, type EmailOtpStore } from './email-otp.store';
-import { FakePhoneOtpSender, PhoneOtpDeliveryUncertainError, PhoneOtpSenderUnavailableError, ZnsPhoneOtpSender, buildZnsOtpPayload, phoneOtpSenderFor, type PhoneOtpSender } from './phone-otp.sender';
+import { FakePhoneOtpSender, PhoneOtpDeliveryUncertainError, PhoneOtpSenderUnavailableError, PhoneOtpUndeliverableError, ZnsPhoneOtpSender, buildZnsOtpPayload, phoneOtpSenderFor, type PhoneOtpSender } from './phone-otp.sender';
 import { createHash } from 'node:crypto';
 import { hmacPhone } from '../../../common/crypto/phone-hmac';
 import { hashPhoneOtp, maskPhone, normalizePhoneVn, phoneE164, phoneIdentityHash, PHONE_OTP_LIMITS } from './phone-otp.rules';
@@ -188,6 +188,35 @@ describe('PhoneOtpService.request', () => {
     expect(err).toBeInstanceOf(ServiceUnavailableException);
     expect(err.getResponse()).toMatchObject({ code: 'PHONE_LOGIN_UNAVAILABLE' });
     await expect(svc.request(PHONE, '1.2.3.4', OWNER)).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it('nhà gửi báo loại tin Zalo: trả zaloDelivery ra web; kênh không báo thì không có trường này', async () => {
+    const sender: PhoneOtpSender = { name: 'test-mss', send: jest.fn(async () => ({ delivered: true, zaloDelivery: 'invite' as const })) };
+    const r = await makeService({ sender }).svc.request(PHONE, '1.2.3.4', OWNER);
+    expect(r.zaloDelivery).toBe('invite');
+    const plain = await makeService().svc.request(PHONE, '1.2.3.4', OWNER);
+    expect('zaloDelivery' in plain).toBe(false);
+  });
+
+  it('chưa tới tay khách (Undeliverable): 503 PHONE_OTP_USE_EMAIL, huỷ mã và trả lại lượt, xin lại ngay được', async () => {
+    const send = jest.fn<Promise<{ delivered: boolean }>, [string, string]>()
+      .mockRejectedValueOnce(new PhoneOtpUndeliverableError('mss failed'))
+      .mockResolvedValueOnce({ delivered: true });
+    const sender: PhoneOtpSender = { name: 'test-mss', send };
+    const { svc, store } = makeService({ sender });
+    const cancel = jest.spyOn(store!, 'cancel');
+    const err = await svc.request(PHONE, '1.2.3.4', OWNER).catch((e) => e);
+    expect(err).toBeInstanceOf(ServiceUnavailableException);
+    expect(err.getResponse()).toMatchObject({ code: 'PHONE_OTP_USE_EMAIL' });
+    expect(JSON.stringify(err.getResponse())).not.toMatch(/mss/i);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    await expect(svc.request(PHONE, '1.2.3.4', OWNER)).resolves.toMatchObject({ phone: PHONE });
+  });
+
+  it('mã gắn số (link) gặp Undeliverable: giữ câu "tạm ngưng" của luồng gắn số, không đưa sang email', async () => {
+    const sender: PhoneOtpSender = { name: 'test-mss', send: jest.fn(async () => { throw new PhoneOtpUndeliverableError('x'); }) };
+    const err = await makeService({ sender }).svc.requestLink('acc-1', PHONE, '1.2.3.4', OWNER).catch((e) => e);
+    expect(err.getResponse()).toMatchObject({ code: 'PHONE_LINK_UNAVAILABLE' });
   });
 
   it('thiếu kho hoặc thiếu nhà gửi: 503, không ném lỗi khác', async () => {

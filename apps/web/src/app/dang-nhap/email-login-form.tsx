@@ -53,7 +53,18 @@ export function resendLabel(secondsLeft: number): string {
  * số giây máy chủ yêu cầu. Thành công thì phiên đăng nhập y như Zalo; trang cha lo chuyển hướng. Máy chủ bật Turnstile
  * (`captchaSiteKey`) thì mỗi lần gửi mã kèm một token Cloudflare; ô kiểm tra chỉ hiện khi Cloudflare cần khách bấm.
  */
-export function EmailLoginForm({ onStart, onLoggedIn, captchaSiteKey }: { onStart: () => void; onLoggedIn: () => void; captchaSiteKey?: string | null }) {
+export function EmailLoginForm({
+  onStart,
+  onLoggedIn,
+  captchaSiteKey,
+  focusSignal = 0,
+}: {
+  onStart: () => void;
+  onLoggedIn: () => void;
+  captchaSiteKey?: string | null;
+  /** Mỗi lần tăng (khác 0), đưa con trỏ vào ô email: trang cha dùng khi chuyển khách từ form SĐT sang Email. */
+  focusSignal?: number;
+}) {
   const { loginWithEmailOtp } = useAuth();
   const captcha = useTurnstile(captchaSiteKey);
   const [step, setStep] = useState<'email' | 'code'>('email');
@@ -67,12 +78,19 @@ export function EmailLoginForm({ onStart, onLoggedIn, captchaSiteKey }: { onStar
   const [resendAt, setResendAt] = useState(0);
   const secondsLeft = useSecondsLeft(resendAt);
   const codeRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
   // Chặn bấm đúp và lượt tự gửi trùng trước khi `busy` kịp vẽ lại.
   const lock = useRef(false);
 
   useEffect(() => {
     if (step === 'code') codeRef.current?.focus();
   }, [step]);
+
+  useEffect(() => {
+    if (focusSignal > 0 && step === 'email') emailRef.current?.focus();
+    // Chỉ chạy khi tín hiệu đổi: gõ chữ hay đổi bước không được giật con trỏ về ô email.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusSignal]);
 
   /** Chạy một lượt gọi API; `task` trả true thì giữ khoá (đăng nhập xong, đang chuyển trang). */
   const run = async (task: () => Promise<boolean>) => {
@@ -184,6 +202,7 @@ export function EmailLoginForm({ onStart, onLoggedIn, captchaSiteKey }: { onStar
         <form onSubmit={onSubmitEmail} noValidate className="w-full text-left" data-testid="email-login">
           <Field label="Email">
             <input
+              ref={emailRef}
               type="email"
               inputMode="email"
               autoComplete="email"

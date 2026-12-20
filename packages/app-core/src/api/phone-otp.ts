@@ -16,7 +16,11 @@ export interface PhoneOtpRequestResponse {
   phone: string;
   resendAfterSec: number;
   expiresInSec: number;
+  /** Chỉ kênh MSS mới có (tin thường / lời mời kết bạn / cả hai); thiếu thì coi như tin thường đã gửi. */
+  zaloDelivery?: PhoneOtpZaloDelivery;
 }
+
+export type PhoneOtpZaloDelivery = 'message' | 'invite' | 'invite_and_message';
 
 /** POST /auth/phone-otp/verify (cùng dạng phiên trả về như /auth/email-otp/verify) */
 export interface PhoneOtpVerifyBody {
@@ -36,6 +40,7 @@ export type PhoneOtpErrorCode =
   | 'PHONE_OTP_EXPIRED'
   | 'PHONE_OTP_OTHER_BROWSER'
   | 'PHONE_LOGIN_UNAVAILABLE'
+  | 'PHONE_OTP_USE_EMAIL'
   | 'PHONE_LOGIN_NOT_ALLOWED'
   | 'PHONE_IN_USE_UNVERIFIED';
 

@@ -13,7 +13,11 @@ export interface PhoneOtpSendResult {
    * (cùng một phản hồi, cùng một lượt tính trần) để không ai dò được số nào có Zalo.
    */
   delivered: boolean;
+  /** Chỉ kênh MSS mới biết: tin thường, lời mời kết bạn hay cả hai. MSS cũ không báo thì bỏ trống (web giữ chữ cũ). */
+  zaloDelivery?: PhoneOtpZaloDelivery;
 }
+
+export type PhoneOtpZaloDelivery = 'message' | 'invite' | 'invite_and_message';
 
 /**
  * Mục đích của mã: đăng nhập (W300) hay gắn số vào tài khoản đang đăng nhập (tubu-r60). Tin gửi đi phải nói đúng mục đích: mã gắn số mang chữ "Mã đăng nhập"
@@ -47,6 +51,12 @@ export class PhoneOtpSenderUnavailableError extends Error {}
  * cancel sẽ xoá mã trong khi khách đã nhận tin, rồi nhập mã thì gặp "hết hạn".
  */
 export class PhoneOtpDeliveryUncertainError extends Error {}
+
+/**
+ * Nhà gửi chạy bình thường nhưng chắc chắn chưa có gì tới tay khách (MSS báo `failed`, hoặc `retry_later` vì chạm trần riêng của MSS). Service huỷ mã,
+ * trả lại lượt và chỉ khách sang đăng nhập bằng Email; khác Unavailable ở chỗ khách được báo rõ lối đi thay vì "tạm ngưng".
+ */
+export class PhoneOtpUndeliverableError extends Error {}
 
 export interface FakeSentMessage {
   to: string;
