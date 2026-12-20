@@ -814,6 +814,20 @@ export const SHOP_COPY: Record<string, string> = {
   'fbt.selectAll': 'Chọn tất cả',
   'fbt.selectAllSpoken': 'Chọn tất cả {title}',
 
+  // Bài hỏi "Chọn đồ sạch cho nhà bạn" (cờ catalog.eco_home_quiz_enabled): 3 câu có/không, kết quả vẽ bằng khối mua kèm ở trên.
+  'ecoQuiz.title': 'Chọn đồ sạch cho nhà bạn',
+  'ecoQuiz.lead': '3 câu, chạm là xong',
+  'ecoQuiz.q.kids': 'Nhà có trẻ nhỏ?',
+  'ecoQuiz.q.skin': 'Có ai da nhạy cảm?',
+  'ecoQuiz.q.cook': 'Hay nấu ăn ở nhà?',
+  'ecoQuiz.yes': 'Có',
+  'ecoQuiz.no': 'Không',
+  'ecoQuiz.result': 'Bộ 3 món hợp nhà bạn',
+  'ecoQuiz.empty': 'Chưa có đủ món hợp lúc này',
+  'ecoQuiz.browse': 'Xem sản phẩm',
+  'ecoQuiz.error': 'Chưa tải được gợi ý',
+  'ecoQuiz.off': 'Bài hỏi này chưa mở',
+
   // Dải cam kết ở trang chi tiết (W45A, ProductTrustStrip): ba trụ cột ngắn và một lối xem chính sách. Chỉ nói điều Tubu làm được cho mọi sản phẩm
   // Tubu giao; không hứa chứng nhận hữu cơ hay giờ giao (chưa có dữ liệu trong hệ thống).
   'trust.groupAria': 'Cam kết của Tubu Tree khi mua sản phẩm này',

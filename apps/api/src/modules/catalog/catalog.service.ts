@@ -70,6 +70,7 @@ import {
 import { MerchShelfReader } from '../merch-shelves/merch-shelf-reader';
 import { freeShipThreshold } from '../pricing/pricing.service';
 import { COMBO_FILL_POOL, COMBO_SUGGESTION_MAX, rankComboFillers } from './combo-suggestions';
+import { ECO_HOME_QUIZ_KEY, ECO_QUIZ_POOL, ecoQuizCandidates, ecoQuizSegments, ecoQuizSettle, type EcoQuizAnswers } from './eco-home-quiz';
 import { prefetch } from '../../common/prefetch';
 import { BEST_SELLERS_SHELF, HOME_FEATURED_SHELF, categoryShelfKey, leadPins, pinFirst } from '../merch-shelves/merch-shelf';
 
@@ -1271,6 +1272,41 @@ export class CatalogService {
     });
     const byId = new Map(products.map((p) => [p.id, p]));
     return this.toCards(ids.map((id) => byId.get(id)).filter((p): p is NonNullable<typeof p> => Boolean(p)));
+  }
+
+  /**
+   * Bộ 3 món của bài hỏi "Chọn đồ sạch cho nhà bạn" (luật chọn ở `eco-home-quiz.ts`). Hai truy vấn cố định, không phụ thuộc người xem (controller cache
+   * chung theo kênh và câu trả lời). Chỉ món Tubu giao, còn hàng, không phải hàng đặt trước, có phân loại để thêm: "Thêm cả bộ" là một lệnh lô
+   * tất cả-hoặc-không và cả bộ đi chung một kiện. Cờ tắt thì trả rỗng.
+   */
+  async ecoHomeQuiz(answers: EcoQuizAnswers) {
+    if ((await this.config?.get<unknown>(ECO_HOME_QUIZ_KEY, false)) !== true) return [];
+    const zone = zoneExclusionWhere(await this.zoneExcluded());
+    const base = await this.withoutClosedZones(
+      channelProductWhere({
+        ...PUBLIC_PRODUCT_WHERE,
+        fulfilment: 'TUBU',
+        forSegment: { hasSome: ecoQuizSegments(answers) },
+        variations: { some: { ...PUBLIC_VARIATION_WHERE, stock: { gt: 0 } } },
+      }),
+    );
+    const where: Prisma.ProductWhereInput = zone ? { AND: [base, zone] } : base;
+    const pool = await this.prisma.product.findMany({
+      where,
+      select: { id: true, name: true, forSegment: true },
+      orderBy: [{ soldApp30d: 'desc' }, { soldApp: 'desc' }, { soldExternal: 'desc' }, { id: 'asc' }],
+      take: ECO_QUIZ_POOL,
+    });
+    const candidates = ecoQuizCandidates(pool, answers);
+    const ids = [...new Set(candidates.flat())];
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.product.findMany({ where: { AND: [where, { id: { in: ids } }] }, select: CARD_PRODUCT_SELECT });
+    const cards = new Map((await this.toCards(rows)).map((c) => [c.id, c]));
+    const sellable = (id: string) => {
+      const c = cards.get(id);
+      return !!c && c.inStock && c.fulfiller.kind === 'TUBU' && !c.preorder && !!c.repVariationId;
+    };
+    return ecoQuizSettle(candidates, sellable).map((id) => cards.get(id)!);
   }
 
   /**
