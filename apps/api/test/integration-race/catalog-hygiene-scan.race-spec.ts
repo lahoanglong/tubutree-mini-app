@@ -72,6 +72,7 @@ describe('Quét vệ sinh dữ liệu catalog (real Postgres)', () => {
     await prisma.product.update({ where: { id: flowerId }, data: { thumbnail: `/public-image/product/${flowerId}/0?v=abc` } });
     await product('svg', { storefrontId: other.id, images: ['data:image/svg+xml;base64,PHN2Zz48L3N2Zz4='] });
     await product('hidden', { isActive: false, prices: [0], images: [] });
+    await product('spaces', { description: '<div>\n  Ngắn   \n\n\t quá  </div>' });
   });
 
   afterAll(async () => {
@@ -98,6 +99,8 @@ describe('Quét vệ sinh dữ liệu catalog (real Postgres)', () => {
     expect(zoneOf('svg')).toBe('PARTNER');
     expect(all.find((i) => i.productId === productIds['broken'])!.detail).toContain('HTTP 404');
     expect(all.find((i) => i.productId === productIds['zero'] && i.kind === 'SHORT_DESCRIPTION')!.detail).toBe('Mô tả chỉ có 8 ký tự, cần từ 80 ký tự.');
+    // Xuống dòng, tab, chuỗi dấu cách gộp thành một dấu cách: "Ngắn quá" = 8 ký tự.
+    expect(all.find((i) => i.productId === productIds['spaces'] && i.kind === 'SHORT_DESCRIPTION')!.detail).toBe('Mô tả chỉ có 8 ký tự, cần từ 80 ký tự.');
 
     // Link trùng giữa các sản phẩm chỉ tải thử một lần trong một lượt.
     expect(probeCalls.filter((u) => u === 'https://cdn.example.com/ok.jpg')).toHaveLength(1);
@@ -168,6 +171,34 @@ describe('Quét vệ sinh dữ liệu catalog (real Postgres)', () => {
     for (const i of await mine()) expect(seen).toContain(i.id);
 
     await expect(svc.list({ cursor: 'rác' })).rejects.toThrow('Con trỏ trang không hợp lệ');
+  });
+
+  it('vượt trần tải thử: lỗi ảnh vỡ đã biết của link chưa tải lại được giữ, không bị gỡ', async () => {
+    expect(await kindsOf('broken')).toEqual(['BROKEN_IMAGE']);
+    const svc = makeService();
+    svc.maxProbes = 0;
+    await expect(svc.runScan('cron', null)).resolves.toBe('done');
+    expect(await kindsOf('broken')).toEqual(['BROKEN_IMAGE']);
+    const scan = await prisma.catalogHygieneScan.findFirstOrThrow({ orderBy: { startedAt: 'desc' } });
+    expect(scan.imagesSkipped).toBeGreaterThan(0);
+    // Lượt sau tải được thì kết luận lại theo kết quả mới.
+    probeImpl = async () => ({ ok: true });
+    await expect(makeService().runScan('cron', null)).resolves.toBe('done');
+    expect(await kindsOf('broken')).toEqual([]);
+    probeImpl = goodProbe;
+    await expect(makeService().runScan('cron', null)).resolves.toBe('done');
+    expect(await kindsOf('broken')).toEqual(['BROKEN_IMAGE']);
+  });
+
+  it('lượt RUNNING bỏ dở (máy chủ khởi động lại, khoá đã hết hạn) không khoá nút Quét ngay; vừa bấm là danh sách báo đang quét', async () => {
+    await prisma.catalogHygieneScan.create({ data: { trigger: 'manual', actorId: 'admin-it', startedAt: new Date(Date.now() - 5 * 60_000) } });
+    const svc = makeService();
+    expect((await svc.list({})).running).toBe(false);
+    await expect(svc.startManual('admin-it')).resolves.toEqual({ started: true });
+    expect((await svc.list({})).running).toBe(true);
+    for (let i = 0; i < 100 && (await svc.list({})).running; i++) await new Promise((r) => setTimeout(r, 50));
+    expect((await svc.list({})).running).toBe(false);
+    expect(await prisma.catalogHygieneScan.count({ where: { status: 'RUNNING' } })).toBe(0);
   });
 
   it('xoá sản phẩm: lỗi của nó đi theo (khoá ngoại xoá dây chuyền)', async () => {

@@ -46,7 +46,7 @@ describe('probeImage', () => {
     await expect(probeImage('https://cdn.example.com/a.jpg', opts(ok.fetch))).resolves.toEqual({ ok: true });
     expect(ok.calls[1]!.url).toBe('https://cdn.example.com/moi/a.jpg');
 
-    for (const loc of ['http://cdn.example.com/a.jpg', 'https://127.0.0.1/a.jpg', 'https://169.254.169.254/latest/meta-data']) {
+    for (const loc of ['http://cdn.example.com/a.jpg', 'https://127.0.0.1/a.jpg', 'https://169.254.169.254/latest/meta-data', 'https://[::ffff:127.0.0.1]/a.jpg']) {
       const bad = scripted([res(302, '', loc)]);
       await expect(probeImage('https://cdn.example.com/a.jpg', opts(bad.fetch))).resolves.toEqual({ ok: false, reason: 'ảnh chuyển hướng sang link không an toàn' });
       expect(bad.calls).toHaveLength(1);

@@ -135,7 +135,7 @@ export function CatalogHygieneCard() {
             {issues.length === 0 ? (
               first.lastScan && <p className="text-sm text-stone-500">{first.counts.total === 0 ? 'Không có lỗi nào.' : 'Không có lỗi nào thuộc bộ lọc này.'}</p>
             ) : (
-              <ul aria-label="Sản phẩm có lỗi dữ liệu"className="divide-y divide-stone-200 rounded-control border border-stone-200">
+              <ul aria-label="Sản phẩm có lỗi dữ liệu" className="divide-y divide-stone-200 rounded-control border border-stone-200">
                 {issues.map((i) => (
                   <li key={i.id} className="px-3 py-2 text-sm">
                     <div className="flex items-start justify-between gap-2">

@@ -34,8 +34,6 @@ export const HYGIENE_BATCH = 200;
 export const HYGIENE_MAX_PROBES = 15_000;
 /** Số link tải thử cùng lúc: đủ nhanh (vài phút cho cả catalog) mà không dội CDN của đối tác. */
 export const HYGIENE_PROBE_CONCURRENCY = 6;
-/** Lượt đang chạy quá mốc này là lượt của tiến trình đã chết (khoá lượt chạy chỉ sống 2 phút nếu không được gia hạn). */
-export const HYGIENE_RUNNING_STALE_MS = 2 * 60 * 60 * 1000;
 const LEASE_KEY = 'catalog-hygiene.scan';
 const HEAD_CHARS = 1_100;
 
@@ -95,6 +93,8 @@ export class CatalogHygieneService {
   private inflight: Promise<HygieneScanResult> | null = null;
   /** Thay được trong test. */
   probe: (url: string) => Promise<ProbeOutcome> = (url) => probeImage(url);
+  /** Thay được trong test. */
+  maxProbes = HYGIENE_MAX_PROBES;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -136,12 +136,15 @@ export class CatalogHygieneService {
     return p;
   }
 
-  private async isRunning(now = new Date()): Promise<boolean> {
-    const row = await this.prisma.catalogHygieneScan.findFirst({
-      where: { status: 'RUNNING', startedAt: { gt: new Date(now.getTime() - HYGIENE_RUNNING_STALE_MS) } },
-      select: { id: true },
-    });
-    return row !== null;
+  /**
+   * Đang quét = lượt của tiến trình này (kể cả lúc vừa bấm, chưa kịp giành khoá) hoặc khoá lượt chạy còn hạn. Không dựa vào dòng
+   * RUNNING: tiến trình chết giữa lượt để lại dòng đó, còn khoá tự hết hạn sau 2 phút nên nút Quét ngay không bị kẹt.
+   */
+  private async isRunning(): Promise<boolean> {
+    if (this.inflight) return true;
+    const rows = await this.prisma.$queryRaw<{ n: number }[]>`
+      SELECT 1 AS n FROM cron_leases WHERE name = ${`run:${LEASE_KEY}`} AND "expiresAt" >= (now() AT TIME ZONE 'UTC') LIMIT 1`;
+    return rows.length > 0;
   }
 
   private async scanOnce(trigger: 'cron' | 'manual', actorId: string | null): Promise<HygieneScanResult> {
@@ -175,7 +178,7 @@ export class CatalogHygieneService {
         const inputs = rows.map((r) => toProductInput(r, zoneOf(r.storefrontId, zones), byProduct.get(r.id) ?? []));
 
         const fresh = [...new Set(inputs.flatMap(remoteImageUrls))].filter((u) => !probed.has(u) && !skipped.has(u));
-        const room = Math.max(0, HYGIENE_MAX_PROBES - imagesChecked);
+        const room = Math.max(0, this.maxProbes - imagesChecked);
         const take = fresh.slice(0, room);
         for (const u of fresh.slice(room)) skipped.add(u);
         const outcomes = await mapWithLimit(take, HYGIENE_PROBE_CONCURRENCY, (u) => this.probe(u));
@@ -184,6 +187,12 @@ export class CatalogHygieneService {
 
         const findings = inputs.flatMap((p) => productFindings(p, (u) => probed.get(u)).map((f) => ({ productId: p.id, zone: p.zone, ...f })));
         await this.upsertFindings(scan.id, findings);
+        // Link vượt trần tải thử chưa được kết luận: giữ lỗi ảnh vỡ đã biết (gắn vào lượt này) thay vì để bước dọn cuối lượt gỡ nhầm.
+        const brokenNow = new Set(findings.filter((f) => f.kind === 'broken_image').map((f) => f.productId));
+        const unsure = inputs.filter((p) => !brokenNow.has(p.id) && remoteImageUrls(p).some((u) => skipped.has(u))).map((p) => p.id);
+        if (unsure.length > 0) {
+          await this.prisma.catalogHygieneIssue.updateMany({ where: { productId: { in: unsure }, kind: 'BROKEN_IMAGE' }, data: { scanId: scan.id } });
+        }
         productsScanned += rows.length;
         if (rows.length < HYGIENE_BATCH) break;
       }

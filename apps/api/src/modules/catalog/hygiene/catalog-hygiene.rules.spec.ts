@@ -40,7 +40,7 @@ describe('checkImageValue', () => {
   });
 
   it('IP nội bộ viết thẳng trong link bị chặn, không đem đi tải (chống SSRF)', () => {
-    for (const u of ['https://127.0.0.1/a.jpg', 'https://10.0.0.5/a.jpg', 'https://192.168.1.1/a.jpg', 'https://169.254.169.254/latest', 'https://[::1]/a.jpg']) {
+    for (const u of ['https://127.0.0.1/a.jpg', 'https://10.0.0.5/a.jpg', 'https://192.168.1.1/a.jpg', 'https://169.254.169.254/latest', 'https://[::1]/a.jpg', 'https://[::ffff:127.0.0.1]/a.jpg', 'https://[::ffff:10.0.0.5]/a.jpg']) {
       expect(checkImageValue(img(u), ctx())).toMatchObject({ kind: 'bad', reason: 'link ảnh trỏ vào địa chỉ nội bộ' });
     }
     expect(checkImageValue(img('https://8.8.8.8/a.jpg'), ctx()).kind).toBe('remote');
