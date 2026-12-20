@@ -559,6 +559,59 @@ describe('BrowsePage (DS v2, spec 5b.2)', () => {
     expect(screen.queryByRole('button', { name: 'Thử lại' })).toBeNull();
   });
 
+  describe('kệ liên khu (GET /search/discover)', () => {
+    const discoverBody = {
+      intent: 'birthday',
+      rails: [
+        { zone: 'flower', storefrontSlug: 'la-vie-est-belle', items: [card('f1', 'Bó hoa sinh nhật')] },
+        { zone: 'gift', storefrontSlug: null, items: [card('t1', 'Hộp quà Tubu')] },
+      ],
+    };
+    const routeDiscover = (body: unknown) =>
+      mocks.coreGet.mockImplementation(async (path: string) => (path === '/search/discover' ? body : { data: [], meta: { page: 1, limit: 10, total: 0 } }));
+
+    it('"quà sinh nhật", lưới rỗng: kệ Hoa tươi + Hộp quà xanh thay màn "Không tìm thấy", không có dòng "0 sản phẩm"; "Xem tất cả" mở gian hàng Hoa', async () => {
+      mocks.fetchCatalog.mockResolvedValue(pageOf([]));
+      routeDiscover(discoverBody);
+      renderAt('/browse?q=qu%C3%A0%20sinh%20nh%E1%BA%ADt');
+      expect(await screen.findByRole('heading', { name: 'Hoa tươi' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Hộp quà xanh' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Bó hoa sinh nhật/ })).toBeInTheDocument();
+      expect(screen.queryByText(/Không tìm thấy/)).toBeNull();
+      expect(screen.queryByText('0 sản phẩm')).toBeNull();
+      expect(mocks.coreGet).toHaveBeenCalledWith('/search/discover', { query: { q: 'quà sinh nhật' }, anonymous: true });
+      fireEvent.click(screen.getByRole('button', { name: /Xem tất cả Hoa tươi/ }));
+      expect(mocks.navigate).toHaveBeenCalledWith('/s/la-vie-est-belle');
+      fireEvent.click(screen.getByRole('button', { name: /Xem tất cả Hộp quà xanh/ }));
+      expect(mocks.navigate).toHaveBeenCalledWith('/gift-combos');
+    });
+
+    it('lưới có hàng: kệ khu đứng trên lưới, số kết quả của lưới giữ nguyên', async () => {
+      routeDiscover({ intent: null, rails: [{ zone: 'food', storefrontSlug: null, items: [card('d1', 'Rau muống')] }] });
+      renderAt('/browse?q=rau');
+      await listPainted();
+      const heading = screen.getByRole('heading', { name: 'Thực phẩm Chợ Deli' });
+      expect(heading.compareDocumentPosition(screen.getByTestId('catalog-grid')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // Gian hàng khu không có slug công khai: không có nút "Xem tất cả" dẫn vào trang 404.
+      expect(screen.queryByRole('button', { name: /Xem tất cả Thực phẩm/ })).toBeNull();
+    });
+
+    it('cờ tắt hay API lỗi: không có kệ, màn "Không tìm thấy" như cũ', async () => {
+      mocks.fetchCatalog.mockResolvedValue(pageOf([]));
+      routeDiscover({ intent: null, rails: [] });
+      const first = renderAt('/browse?q=zzz');
+      expect(await screen.findByText('Không tìm thấy "zzz"')).toBeInTheDocument();
+      first.unmount();
+      mocks.coreGet.mockImplementation(async (path: string) => {
+        if (path === '/search/discover') throw new Error('500');
+        return { data: [], meta: { page: 1, limit: 10, total: 0 } };
+      });
+      renderAt('/browse?q=yyy');
+      expect(await screen.findByText('Không tìm thấy "yyy"')).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Hoa tươi' })).toBeNull();
+    });
+  });
+
   it('không có kết quả → EmptyState + "Xoá tìm kiếm & bộ lọc" (giữ sort)', async () => {
     mocks.fetchCatalog.mockResolvedValue(pageOf([]));
     renderAt('/browse?q=zzz&inStock=1&sort=newest');

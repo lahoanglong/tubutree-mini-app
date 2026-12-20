@@ -7,6 +7,9 @@ import { softBreakLongWords } from '@tubutree/app-core/browse/soft-break';
 import { scrollDeltaToListTop } from '@tubutree/app-core/browse/scroll';
 import { browseSortOptions, sortForTab, sortTab, type SortTab } from '@tubutree/app-core/browse/sort';
 import { nearCategories, type SearchCorrection } from '@tubutree/app-core/browse/search-ux';
+import { discoverQuery } from '@tubutree/app-core/browse/discover';
+import { coreHttp } from '../services/core-http';
+import { DiscoverRails } from '../components/catalog/discover-rails';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { fetchActiveFlashSales, fetchBrands, fetchCatalog, fetchProductFacets, type CatalogPage, type ProductCard, type ProductSuggestion } from '../services/shop-api';
 import { getLoadErrorMessage } from '../services/api';
@@ -176,6 +179,14 @@ export default function BrowsePage() {
   // Bước chịu gõ sai đã thay kết quả: "Đang hiện kết quả cho …" trên lưới.
   const didYouMean = firstPage?.corrected ? (firstPage.didYouMean ?? null) : null;
   const list = uniqueById(products.data?.pages.flatMap((pg) => pg.data) ?? []);
+  // Kệ liên khu (Hoa, Thực phẩm, Hộp quà xanh) trên lưới khi có từ khoá; cờ tắt thì API trả rỗng và không vẽ gì.
+  const discoverOpts = discoverQuery(coreHttp, state.q);
+  const discover = useQuery({ ...discoverOpts, enabled: discoverOpts.enabled && !hubState });
+  const rails = discover.data && discover.data.rails.length > 0 ? discover.data : null;
+  // Chờ cả kệ để lưới không bị đẩy xuống khi kệ về sau; kệ lỗi thì bỏ qua (isLoading tắt), lưới vẫn hiện.
+  const resultsLoading = products.isLoading || discover.isLoading;
+  // Lưới rỗng mà đã có kệ khu ("quà sinh nhật", "bữa tối nhanh"): kệ là kết quả, không vẽ màn "Không tìm thấy".
+  const railsOnly = rails !== null && !products.isLoading && !products.isError && list.length === 0;
 
   // `search_performed` (quy tắc ở utils/search-tracking): mỗi khoá tìm ghi một lần. Trang Browse bị gỡ khi mở
   // PDP và mount lại khi Back với trang 1 còn trong cache — đó KHÔNG phải lượt tìm mới. Mở mới bằng PUSH
@@ -279,7 +290,7 @@ export default function BrowsePage() {
   const categoryName = category?.name;
   const segmentName = state.segment ? segmentLabel(state.segment) : undefined;
   const scope = state.category ? chipScope(categories.categories, state.category) : null;
-  const noResults = !products.isLoading && !products.isError && list.length === 0;
+  const noResults = !resultsLoading && !products.isError && list.length === 0 && !rails;
   // Kết quả rỗng có lối đi tiếp (thứ tự `zeroResultBlocks`): "Ý bạn là", danh mục gần, kệ bán chạy còn hàng, nhắn Tubu.
   const hint = noResults ? firstPage?.didYouMean : null;
   const near = noResults && state.q ? nearCategories(categories.entries, state.q, foldVietnamese) : [];
@@ -388,11 +399,13 @@ export default function BrowsePage() {
             filterCount={activeFilterCount(state)}
             onFilter={() => setFiltersOpen(true)}
           />
-          <ListHeading
-            title={listTitle}
-            count={products.isError && list.length === 0 ? undefined : firstPage?.meta.total ?? 0}
-            isLoading={products.isLoading}
-          />
+          {!railsOnly && (
+            <ListHeading
+              title={listTitle}
+              count={products.isError && list.length === 0 ? undefined : firstPage?.meta.total ?? 0}
+              isLoading={resultsLoading}
+            />
+          )}
           {brandSlug && !state.q && (
             <div style={{ padding: '0 16px' }}>
               <button
@@ -432,6 +445,7 @@ export default function BrowsePage() {
               updateList({ ...CLEAR_SEARCH_PATCH, q: state.q, ...(titleScope === 'category' ? { category: state.category } : titleScope === 'segment' ? { segment: state.segment } : titleScope === 'brand' ? { brands: state.brands } : null) });
             }}
           />
+          {rails && !resultsLoading && <DiscoverRails data={rails} />}
           <div style={{ padding: '8px 16px 24px' }}>
             {/* Đích nhận focus của ActiveFilters khi chip cuối bị gỡ bằng bàn phím (cùng id với bản web). */}
             <h2 id="danh-sach-san-pham" tabIndex={-1} style={SR_ONLY}>
@@ -442,9 +456,9 @@ export default function BrowsePage() {
                 {fillCopy('search.showingFor', { q: didYouMean })}
               </Text>
             )}
-            {products.isLoading ? (
+            {resultsLoading ? (
               <CatalogGridSkeleton count={6} />
-            ) : products.isError && list.length === 0 ? (
+            ) : railsOnly ? null : products.isError && list.length === 0 ? (
               <ErrorState message={getLoadErrorMessage(products.error)} onRetry={() => products.refetch()} />
             ) : list.length === 0 ? (
               <EmptyState

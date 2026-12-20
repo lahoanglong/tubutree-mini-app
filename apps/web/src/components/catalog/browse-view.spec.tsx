@@ -118,6 +118,7 @@ beforeEach(() => {
     '/categories': () => CATEGORIES,
     '/search/suggest': () => [{ slug: 'nrc', name: 'Nước rửa chén', thumbnail: null, basePrice: 65000 }],
     '/flash-sales/active': () => [],
+    '/search/discover': () => ({ intent: null, rails: [] }),
   };
 });
 afterEach(() => {
@@ -1548,5 +1549,52 @@ describe('BrowseView — tìm không ra có lối đi tiếp (wave tubu-w2-05 D)
     expect(container.textContent).toContain('Đang hiện kết quả cho “nước giặt”');
     expect(track.mock.calls.some(([n]) => n === 'search_zero_result')).toBe(false);
     expect(track.mock.calls.filter(([n]) => n === 'search_performed')).toHaveLength(1);
+  });
+});
+
+describe('BrowseView — kệ liên khu (GET /search/discover)', () => {
+  const BIRTHDAY = {
+    intent: 'birthday',
+    rails: [
+      { zone: 'flower', storefrontSlug: 'la-vie-est-belle', items: [{ ...product(41), name: 'Bó hoa sinh nhật' }] },
+      { zone: 'gift', storefrontSlug: null, items: [{ ...product(42), name: 'Hộp quà Tubu' }] },
+    ],
+  };
+  const headings = (root: ParentNode) => [...root.querySelectorAll('h2, h3')].map((h) => h.textContent);
+
+  it('"quà sinh nhật", lưới rỗng: kệ Hoa tươi + Hộp quà xanh thay màn "Không tìm thấy"; "Xem tất cả" về trang khu web', async () => {
+    nav.search = 'q=qu%C3%A0+sinh+nh%E1%BA%ADt';
+    routes['/products'] = () => pageOf([], 0);
+    routes['/search/discover'] = () => BIRTHDAY;
+    const { container } = mount();
+    await flush();
+    expect(headings(container)).toEqual(expect.arrayContaining(['Hoa tươi', 'Hộp quà xanh']));
+    expect(container.querySelector('a[href="/san-pham/sp-41"]')).not.toBeNull();
+    expect(container.textContent).not.toContain('Không tìm thấy');
+    expect(container.querySelector('[data-testid="result-count"]')).toBeNull();
+    expect(container.querySelector('a[href="/hoa-tuoi"]')).not.toBeNull();
+    expect(container.querySelector('a[href="/bo-qua-tang"]')).not.toBeNull();
+    expect(http.get.mock.calls.find(([p]) => p === '/search/discover')?.[1]).toEqual({ query: { q: 'quà sinh nhật' }, anonymous: true });
+  });
+
+  it('kệ dựng sẵn từ máy chủ: có ngay ở lần vẽ đầu, trình duyệt không gọi lại', async () => {
+    nav.search = 'q=hoa';
+    const { container } = mount({ initial: { urlKey: 'q=hoa', startPage: 1, page: { ...pageOf([product(1)], 1), filtersIgnored: false }, discover: BIRTHDAY as never } });
+    expect(headings(container)).toContain('Hoa tươi');
+    expect(container.querySelector('a[href="/san-pham/sp-1"]')).not.toBeNull();
+    await flush();
+    expect(http.get.mock.calls.some(([p]) => p === '/search/discover')).toBe(false);
+  });
+
+  it('cờ tắt hay API lỗi: không có kệ, màn "Không tìm thấy" như cũ', async () => {
+    nav.search = 'q=xyz';
+    routes['/products'] = () => pageOf([], 0);
+    routes['/search/discover'] = () => {
+      throw new Error('500');
+    };
+    const { container } = mount();
+    await flush();
+    expect(container.textContent).toContain('Không tìm thấy "xyz"');
+    expect(headings(container)).not.toContain('Hoa tươi');
   });
 });

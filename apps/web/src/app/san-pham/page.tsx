@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { fetchBrands, fetchCatalog, fetchCategories } from '@tubutree/app-core/api/catalog';
 import { fetchBestSellers } from '@tubutree/app-core/api/browse';
+import { fetchDiscover } from '@tubutree/app-core/browse/discover';
 import { canonicalBrandName } from '@tubutree/app-core/brand-origins';
 import { categoryTrail } from '@tubutree/app-core/browse/category-tree';
 import { shelf } from '@tubutree/app-core/merch/shelves';
@@ -158,12 +159,14 @@ export default async function BrowsePage({ searchParams }: { searchParams: Brows
   const loadList = () =>
     orUndefined(fetchCatalog(http, startPage <= SSR_MAX_PAGE ? toCatalogQuery(state, startPage, PAGE_LIMIT) : toCatalogQuery(state, 1, 1)));
   const plainList = !hub && isPlainListState(state);
-  const [bestSellers, brands, categories, early, refillLanding] = await Promise.all([
+  const [bestSellers, brands, categories, early, refillLanding, discover] = await Promise.all([
     hub ? orUndefined(fetchBestSellers(http, shelf('browse.bestSellers').maxItems)) : undefined,
     orUndefined(fetchBrands(http)),
     orUndefined(fetchCategories(http)),
     plainList ? loadList() : undefined,
     isBrowseRoot(state) ? orUndefined(fetchRefillLanding(http)) : undefined,
+    // Kệ liên khu cùng HTML đầu (lưới cũng dựng sẵn): kệ về sau ở trình duyệt sẽ đẩy lưới xuống. Lỗi thì trình duyệt tự tải lại.
+    !hub && state.q.trim() !== '' ? orUndefined(fetchDiscover(http, state.q)) : undefined,
   ]);
   const listed = plainList ? early : !hub && isServerListState(state, startPage, brands, categories) ? await loadList() : undefined;
   const catalog = startPage <= SSR_MAX_PAGE ? listed : undefined;
@@ -173,7 +176,7 @@ export default async function BrowsePage({ searchParams }: { searchParams: Brows
   if (probe && probe.meta.total > 0 && startPage > Math.ceil(probe.meta.total / PAGE_LIMIT)) redirectToLastPage(state, probe.meta.total, params);
 
   const initial: BrowseInitial | null = catalog
-    ? { urlKey: serializeSearchState(state).toString(), page: catalog, startPage }
+    ? { urlKey: serializeSearchState(state).toString(), page: catalog, startPage, ...(discover ? { discover } : {}) }
     : null;
   const meta = browseMetaFor(params, brands, categories, await seoClaimOptions());
   const crumbs = breadcrumbOf(meta, params, state.brands, categories);

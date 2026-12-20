@@ -13,6 +13,8 @@ import { softBreakLongWords } from '@tubutree/app-core/browse/soft-break';
 import { scrollDeltaToListTop } from '@tubutree/app-core/browse/scroll';
 import { browseSortOptions, sortForTab, sortTab, type SortTab } from '@tubutree/app-core/browse/sort';
 import { nearCategories, zeroResultBlocks, type SearchCorrection, type ZeroResultBlock } from '@tubutree/app-core/browse/search-ux';
+import { discoverQuery, type DiscoverRails as DiscoverRailsData } from '@tubutree/app-core/browse/discover';
+import { DiscoverRails } from './discover-rails';
 import { brandsQuery, browseQuery, categoriesQuery, productFacetsQuery } from '@tubutree/app-core/queries/catalog';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { browseText } from '@/lib/browse-text';
@@ -78,6 +80,8 @@ export interface BrowseInitial {
   urlKey: string;
   page: CatalogPage;
   startPage: number;
+  /** Kệ liên khu dựng ở máy chủ cùng trang danh sách (chỉ khi có từ khoá): vắng thì trình duyệt tự tải. */
+  discover?: DiscoverRailsData;
 }
 
 export interface BrowseViewProps {
@@ -227,6 +231,10 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
     enabled: !hubState,
   });
   const firstPage = products.data?.pages[0] as (CatalogPage & SearchCorrection) | undefined;
+  // Kệ liên khu (Hoa, Thực phẩm, Hộp quà xanh) trên lưới khi có từ khoá; cờ tắt thì API trả rỗng và không vẽ gì.
+  const discoverOpts = discoverQuery(coreHttp, state.q);
+  const discover = useQuery({ ...discoverOpts, enabled: discoverOpts.enabled && !hubState, ...(seeded?.discover ? { initialData: seeded.discover } : {}) });
+  const rails = discover.data && discover.data.rails.length > 0 ? discover.data : null;
   // Bước chịu gõ sai đã thay kết quả: "Đang hiện kết quả cho …" trên lưới, hay "Ý bạn là …?" khi bộ lọc khác loại hết.
   const didYouMean = firstPage?.corrected ? (firstPage.didYouMean ?? null) : null;
   // Link phân trang cũ (?page=9 khi danh sách chỉ còn 3 trang) mà máy chủ không dựng sẵn: về trang cuối thay vì báo "không có sản phẩm"
@@ -333,7 +341,11 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
   const root = isBrowseRoot(state);
   const categoryName = state.category ? findCategory(categoriesQ.data, state.category)?.name : undefined;
   const segmentName = state.segment ? segmentLabel(state.segment) : undefined;
-  const noResults = !products.isLoading && !products.isError && list.length === 0;
+  // Chờ cả kệ để lưới không bị đẩy xuống khi kệ về sau; kệ lỗi thì bỏ qua (isLoading tắt), lưới vẫn hiện.
+  const resultsLoading = products.isLoading || pastLastPage || discover.isLoading;
+  // Lưới rỗng mà đã có kệ khu ("quà sinh nhật", "bữa tối nhanh"): kệ là kết quả, không vẽ màn "Không tìm thấy".
+  const railsOnly = rails !== null && !products.isLoading && !products.isError && list.length === 0;
+  const noResults = !discover.isLoading && !products.isLoading && !products.isError && list.length === 0 && !rails;
   const near = noResults && state.q ? nearCategories(entries, state.q, foldVietnamese) : [];
   const zeroBlocks = zeroResultBlocks({ didYouMean, nearCategories: near.length, canChat: chatOn || platformBridge.oa.available });
   const singleBrand = state.brands.length === 1 ? state.brands[0]! : null;
@@ -549,12 +561,14 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
                 onFilter={() => setFiltersOpen(true)}
               />
             </div>
-            <ListHeading
-              // Mua xoay vòng: dải ở trên đã nói tên chế độ, hàng này chỉ còn số kết quả (không lặp "Mua xoay vòng (Đặt định kỳ)").
-              title={titleScope === 'subscription' ? null : listTitle}
-              count={products.isError && list.length === 0 ? undefined : Math.max(0, (firstPage?.meta.total ?? 0) - filteredOutCount)}
-              isLoading={products.isLoading || pastLastPage}
-            />
+            {!railsOnly && (
+              <ListHeading
+                // Mua xoay vòng: dải ở trên đã nói tên chế độ, hàng này chỉ còn số kết quả (không lặp "Mua xoay vòng (Đặt định kỳ)").
+                title={titleScope === 'subscription' ? null : listTitle}
+                count={products.isError && list.length === 0 ? undefined : Math.max(0, (firstPage?.meta.total ?? 0) - filteredOutCount)}
+                isLoading={resultsLoading}
+              />
+            )}
             {brandSlug && !state.q && (
               <p className="mb-2 text-sm">
                 <Link href={`/brand/${encodeURIComponent(brandSlug)}`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-forest-700 underline">
@@ -599,14 +613,15 @@ export default function BrowseView({ initial = null, brands: initialBrands, cate
                 });
               }}
             />
+            {rails && !resultsLoading && <DiscoverRails data={rails} />}
             <section aria-labelledby="danh-sach-san-pham" className="pb-6 pt-2">
               <h2 id="danh-sach-san-pham" tabIndex={-1} className="sr-only">
                 Danh sách sản phẩm
               </h2>
               {didYouMean && list.length > 0 && <p className="pb-2 text-sm text-[color:var(--color-text-secondary)]">{fillCopy('search.showingFor', { q: didYouMean })}</p>}
-              {products.isLoading || pastLastPage ? (
+              {resultsLoading ? (
                 <ProductGridSkeleton count={8} className={GRID_PRODUCTS_WITH_FILTER} />
-              ) : products.isError && list.length === 0 ? (
+              ) : railsOnly ? null : products.isError && list.length === 0 ? (
                 <ErrorState message={errorMessage(products.error)} onRetry={() => products.refetch()} retryLabel={browseText.retry} />
               ) : list.length === 0 ? (
                 <EmptyResults q={state.q} root={root} filtered={chips.length > 0} onClear={() => updateList(CLEAR_SEARCH_PATCH)} />

@@ -663,6 +663,8 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'search.bestInStock': 18,
   'search.askTubu': 34,
   'search.clearFilters': 10,
+  'discover.flower': 20,
+  'discover.gift': 20,
   'combo.setLabel': 10,
   'combo.save': 18,
   'combo.addSpoken': null,
