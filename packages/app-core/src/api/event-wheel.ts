@@ -73,6 +73,8 @@ export interface WheelResult {
   label: string;
   type: WheelPrizeType;
   line: string;
+  /** Ảnh sản phẩm thật của quà hiện vật (quà gắn productId). API chưa trả hay quà không phải hiện vật → thẻ trúng vẽ hộp quà. */
+  imageUrl?: string | null;
 }
 
 export interface WheelOutcome {
