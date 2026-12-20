@@ -868,6 +868,24 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
     offWarning: 'Quay về đúng mốc 21–28 ngày sau khi giao cho mọi chai.',
   },
   {
+    key: 'retention.reorder_cycle_enabled',
+    label: 'Nhắc mua lại theo chu kỳ từng nhóm hàng',
+    description:
+      'Mỗi sáng 10:00 nhắc khách mua lại đúng lúc sắp dùng hết: thực phẩm 7 ngày, nước rửa chén 30 ngày, nước giặt 45 ngày, món khác 30 ngày (nhắc ở 80% chu kỳ; số ngày chỉnh ở tab Cấu hình). Mỗi khách một tin, cách nhau ít nhất 3 ngày; nút "Mua lại" mở đúng món.',
+    fallback: false,
+    onWarning: 'Thay tin nhắc mua lại 04:00 cũ. Khách có món tới hạn nhận tin ở lượt 10:00 kế tiếp; đơn giao quá lâu (hết hạn bù) không bị nhắc lại.',
+    offWarning: 'Quay về tin nhắc mua lại 04:00 cũ, một chu kỳ chung cho mọi món.',
+  },
+  {
+    key: 'retention.reorder_cycle_zns_enabled',
+    label: 'Gửi nhắc mua lại theo chu kỳ qua Zalo (ZNS)',
+    description:
+      'Gửi thêm qua Zalo khi mẫu REORDER_REMINDER đã gắn mã ZNS được duyệt. Chỉ có tác dụng khi cờ "Nhắc mua lại theo chu kỳ từng nhóm hàng" bật.',
+    fallback: false,
+    onWarning: 'Mỗi tin qua Zalo tốn phí ZNS và tính vào trần tin khuyến mãi tháng cùng trần tin chủ động ngày/tuần. Chỉ bật khi mẫu đã có mã ZNS được duyệt.',
+    offWarning: 'Tin nhắc mua lại chỉ còn trong app.',
+  },
+  {
     key: 'loyalty.refill_swap_points_enabled',
     label: 'Thưởng Điểm Xanh khi châm lại bằng gói Refill',
     description:
