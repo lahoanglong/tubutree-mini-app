@@ -33,7 +33,7 @@ describe('SiteFooter', () => {
     const compact = (await html()).match(/<footer[^>]*data-compact-footer[^>]*>[\s\S]*?<\/footer>/)?.[0] ?? '';
     expect(compact).toContain('href="tel:0984606774"');
     expect(compact).toContain('href="mailto:tubutree@gmail.com"');
-    expect(compact.match(/<nav[^>]*aria-label="Chính sách \(điện thoại\)"[^>]*>[\s\S]*?<\/nav>/)?.[0].match(/href="\/chinh-sach\//g)).toHaveLength(8);
+    expect(compact.match(/<nav[^>]*aria-label="Chính sách \(điện thoại\)"[^>]*>[\s\S]*?<\/nav>/)?.[0].match(/href="\/chinh-sach\//g)).toHaveLength(10);
   });
 
   it('gọn (W59, w62-01): chữ "Hotline:" ở chân trang điện thoại chỉ cho trình đọc màn hình; chính sách, liên hệ và kênh cộng đồng chữ nhỏ, không khối cao', async () => {
@@ -49,7 +49,7 @@ describe('SiteFooter', () => {
     for (const label of ['Chính sách', 'Chính sách \\(điện thoại\\)']) {
       const nav = out.match(new RegExp(`<nav[^>]*aria-label="${label}"[^>]*>[\\s\\S]*?</nav>`))?.[0] ?? '';
       for (const a of nav.match(/<a [^>]*>/g) ?? []) expect(a).toContain('min-h-11');
-      expect(nav.match(/<a [^>]*class="[^"]*text-xs/g)).toHaveLength(8);
+      expect(nav.match(/<a [^>]*class="[^"]*text-xs/g)).toHaveLength(10);
     }
     const channels = out.match(/<nav aria-label="Kênh cộng đồng"[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? '';
     expect(channels).toMatch(/<a [^>]*class="[^"]*min-h-11[^"]*text-xs/);
@@ -86,30 +86,32 @@ describe('SiteFooter', () => {
       const links = [...nav.matchAll(/<a [^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => [m[2], m[1]]);
       expect(links, label).toEqual([
         ['Hướng dẫn mua hàng', '/chinh-sach/dieu-khoan#dat-hang'],
+        ['Chính sách giá', '/chinh-sach/gia'],
         ['Thanh toán', '/chinh-sach/thanh-toan'],
         ['Vận chuyển', '/chinh-sach/van-chuyen'],
+        ['Điều kiện cung cấp', '/chinh-sach/dieu-kien-cung-cap'],
         ['Đổi trả', '/chinh-sach/doi-tra'],
         ['Kiểm hàng', '/chinh-sach/doi-tra#kiem-hang'],
         ['Bảo mật thông tin', '/chinh-sach/bao-mat'],
         ['Điều khoản sử dụng', '/chinh-sach/dieu-khoan'],
-        ['Khiếu nại', '/chinh-sach/dieu-khoan#khieu-nai'],
+        ['Khiếu nại', '/chinh-sach/khieu-nai'],
       ]);
       for (const a of nav.match(/<a [^>]*>/g) ?? []) expect(a).toContain('min-h-11');
     }
   });
 
-  it('không có link lẻ rớt dòng: chính sách và liên hệ là hàng/lưới đều cột (điện thoại: liên hệ 2 cột, lối phụ một hàng 3 mục, chính sách 3 cột; máy tính 4 cột, 8 cột từ lg), không phải hàng tự xuống dòng', async () => {
+  it('không có link lẻ rớt dòng: chính sách và liên hệ là hàng/lưới đều cột (điện thoại: liên hệ 2 cột, lối phụ một hàng 3 mục, chính sách 2 cột; máy tính 5 cột), không phải hàng tự xuống dòng', async () => {
     mocks.getPublicSupport.mockResolvedValue({ hotline: '0984 606 774', email: 'tubutree@gmail.com', guestOrderLookup: true });
     const out = await html();
-    expect(out).toMatch(/<nav aria-label="Chính sách"><ul class="grid gap-x-4 grid-cols-4 lg:grid-cols-8">/);
-    expect(out).toMatch(/<nav aria-label="Chính sách \(điện thoại\)"><ul class="grid gap-x-4 grid-cols-\[repeat\(3,auto\)\] justify-between">/);
+    expect(out).toMatch(/<nav aria-label="Chính sách"><ul class="grid gap-x-4 grid-cols-5">/);
+    expect(out).toMatch(/<nav aria-label="Chính sách \(điện thoại\)"><ul class="grid gap-x-4 grid-cols-2">/);
     const compact = out.match(/<footer[^>]*data-compact-footer[^>]*>[\s\S]*?<\/footer>/)?.[0] ?? '';
     expect(compact).toMatch(/<ul aria-label="Hỗ trợ" class="grid grid-cols-1 gap-x-4 min-\[360px\]:grid-cols-2">/);
     expect(compact).toMatch(/<ul aria-label="Liên kết khác" class="flex justify-between gap-x-4[^"]*">/);
     expect(compact).not.toContain('flex-wrap');
   });
 
-  it('chân trang gọn (điện thoại) cao năm hàng 44px: hotline+email một hàng, tra cứu đơn / kênh chính thức / Cẩm nang một hàng riêng (Blog chỉ ở chân trang đầy đủ), chính sách ba hàng; không link nào mất', async () => {
+  it('chân trang gọn (điện thoại) cao bảy hàng 44px: hotline+email một hàng, tra cứu đơn / kênh chính thức / Cẩm nang một hàng riêng (Blog chỉ ở chân trang đầy đủ), chính sách năm hàng; không link nào mất', async () => {
     mocks.getPublicSupport.mockResolvedValue({ hotline: '0984 606 774', email: 'tubutree@gmail.com', guestOrderLookup: true });
     const compact = (await html()).match(/<footer[^>]*data-compact-footer[^>]*>[\s\S]*?<\/footer>/)?.[0] ?? '';
     const list = (label: string) => compact.match(new RegExp(`<ul aria-label="${label}"[^>]*>[\\s\\S]*?</ul>`))?.[0] ?? '';

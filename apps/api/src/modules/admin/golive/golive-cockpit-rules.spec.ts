@@ -130,7 +130,7 @@ describe('golive-extras: dòng riêng của bảng kiểm', () => {
       { label: 'Bản backup mới nhất', value: '7 giờ trước' },
     ]);
     expect(m.catalog).toContainEqual({ label: 'Cặp Refill', value: '16/16' });
-    expect(m.legal![0]!.value).toBe('5/5');
+    expect(m.legal![0]!.value).toBe('8/8');
   });
 });
 

@@ -2,6 +2,8 @@ import {
   DEFAULT_LEGAL_DELIVERY,
   LEGAL_DEFAULT_SHIPPING_FLAT_FEE as DEFAULT_SHIPPING_FLAT_FEE,
   LEGAL_REFUND_WORKING_DAYS as REFUND_WORKING_DAYS,
+  LEGAL_COMPLAINT_WORKING_DAYS as COMPLAINT_WORKING_DAYS,
+  LEGAL_COD_MAX_PER_PARCEL as COD_MAX_PER_PARCEL,
   legalCompanyName as companyName,
   legalDeliveryTimes as deliveryTimes,
   legalInspectionDeadline as inspectionDeadlineText,
@@ -293,6 +295,153 @@ Cách thanh toán khả dụng có thể khác nhau theo từng đơn. Số ti�
 Nếu bạn bị trừ tiền mà đơn chưa được ghi nhận, bị trừ sai số tiền hoặc chưa nhận được tiền hoàn, hãy liên hệ hotline ${support.hotline} hoặc email ${support.email}, kèm mã đơn và ảnh chụp giao dịch. Tubu Tree tiếp nhận, kiểm tra và phản hồi bạn. Tranh chấp chưa thương lượng được giải quyết theo [Điều khoản sử dụng](/chinh-sach/dieu-khoan).`;
 }
 
+function gia(vars: LegalVars, support: LegalSupport): string {
+  const fee = vars.shippingFlatFee ?? DEFAULT_SHIPPING_FLAT_FEE;
+  const shipping =
+    vars.freeshipThreshold <= 0
+      ? '- Phần hàng do Tubu Tree giao được miễn phí vận chuyển.'
+      : fee > 0
+        ? `- Phần hàng do Tubu Tree giao: phí vận chuyển cố định ${formatVnd(fee)} khi tiền hàng của phần đó dưới ${formatVnd(vars.freeshipThreshold)}; từ ${formatVnd(vars.freeshipThreshold)} được miễn phí.`
+        : `- Phần hàng do Tubu Tree giao: miễn phí vận chuyển từ ${formatVnd(vars.freeshipThreshold)}; dưới mức này cũng không mất phí.`;
+  return `## 1. Phạm vi
+
+Chính sách này nêu cách ${companyName(vars)} ("Tubu Tree") niêm yết giá và tính tiền khi bạn mua trên website và mini app Zalo của Tubu Tree.
+
+${operator(support, vars)}
+
+## 2. Giá niêm yết
+
+- Giá bằng đồng Việt Nam (VNĐ), hiện ở trang sản phẩm theo từng phân loại.
+- Giá niêm yết đã bao gồm thuế giá trị gia tăng (nếu có).
+- Hoá đơn điện tử được xuất theo yêu cầu của bạn.
+
+## 3. Phí vận chuyển
+
+Phí vận chuyển tính riêng cho từng kiện hàng và hiện trước khi bạn đặt hàng.
+
+${shipping}
+- Phần hàng của gian hàng đối tác: phí do gian hàng đó đặt.
+
+Xem thêm [Chính sách vận chuyển](/chinh-sach/van-chuyen).
+
+## 4. Khuyến mãi
+
+- Giá khuyến mãi, giá Giờ vàng và combo luôn ghi rõ thời gian áp dụng ngay trên trang.
+- Mã giảm giá và Điểm Xanh được trừ ở bước thanh toán, theo điều kiện của từng chương trình.
+
+## 5. Giá chốt khi đặt hàng
+
+- Giá bạn thấy lúc đặt là giá của đơn đó. Nếu giá đổi sau khi bạn đã đặt, đơn đã đặt không bị ảnh hưởng.
+- Tổng số tiền bạn phải trả hiện ở bước thanh toán, trước khi bạn bấm đặt hàng.
+
+## 6. Khi giá hiển thị sai
+
+Nếu giá sai rõ ràng (ví dụ lỗi nhập làm giá thấp bất thường), Tubu Tree sẽ báo cho bạn và huỷ đơn đó. Bạn được hoàn lại đủ số tiền đã trả, xem [Chính sách và hình thức thanh toán](/chinh-sach/thanh-toan).
+
+## 7. Liên hệ
+
+Hotline ${support.hotline} hoặc email ${support.email}.`;
+}
+
+function khieuNai(vars: LegalVars, support: LegalSupport): string {
+  const returnReply =
+    vars.returnWindowDays > 0
+      ? 'Yêu cầu đổi trả được phản hồi trong 24 giờ làm việc.'
+      : 'Phản ánh về hàng lỗi, thiếu hoặc sai khi nhận được phản hồi trong 24 giờ làm việc.';
+  return `## 1. Phạm vi
+
+Trang này nêu cách bạn gửi phản ánh, khiếu nại tới ${companyName(vars)} ("Tubu Tree") và cách Tubu Tree giải quyết.
+
+${operator(support, vars)}
+
+## 2. Cách gửi phản ánh, khiếu nại
+
+- Gọi hotline ${support.hotline}.
+- Gửi email tới ${support.email}.
+- Nhắn Zalo Tubu Tree, hoặc bấm liên hệ hỗ trợ trong chi tiết đơn hàng.
+
+Bạn nên gửi kèm:
+
+- Mã đơn hàng.
+- Mô tả ngắn vấn đề bạn gặp.
+- Ảnh hoặc video (nếu có).
+
+## 3. Các bước xử lý
+
+1. Tiếp nhận: Tubu Tree nhận phản ánh của bạn qua một trong các kênh trên.
+2. Xác nhận: trong 24 giờ làm việc, Tubu Tree báo bạn đã nhận được.
+3. Xác minh: Tubu Tree kiểm tra đơn hàng. Có thể nhờ bạn gửi thêm ảnh, video hoặc gửi lại hàng.
+4. Trả lời: Tubu Tree báo kết quả và cách xử lý, ví dụ đổi hàng, nhận lại hàng hoặc hoàn tiền.
+
+## 4. Thời hạn giải quyết
+
+- ${returnReply}
+- Khiếu nại khác được giải quyết trong tối đa ${COMPLAINT_WORKING_DAYS} ngày làm việc kể từ khi Tubu Tree nhận đủ thông tin.
+- Với hàng do gian hàng đối tác giao, Tubu Tree vẫn là đầu mối tiếp nhận và làm việc với gian hàng thay bạn.
+
+Điều kiện và cách hoàn tiền xem tại [Chính sách đổi trả](/chinh-sach/doi-tra) và [Chính sách và hình thức thanh toán](/chinh-sach/thanh-toan).
+
+## 5. Khi bạn chưa đồng ý với kết quả
+
+- Bạn có thể gửi lại cho Tubu Tree để được xem xét thêm.
+- Bạn có thể nhờ tổ chức bảo vệ quyền lợi người tiêu dùng hoặc cơ quan quản lý nhà nước hỗ trợ.
+- Nếu vẫn chưa thống nhất, bạn có thể đưa việc ra toà án có thẩm quyền.
+
+## 6. Bảo mật thông tin khiếu nại
+
+Thông tin trong khiếu nại chỉ dùng để xử lý khiếu nại và không chia sẻ cho người không liên quan. Xem [Chính sách bảo mật](/chinh-sach/bao-mat).`;
+}
+
+function dieuKienCungCap(vars: LegalVars, support: LegalSupport): string {
+  return `## 1. Phạm vi
+
+Trang này nêu điều kiện và hạn chế khi ${companyName(vars)} ("Tubu Tree") cung cấp hàng hoá trên website và mini app Zalo của Tubu Tree.
+
+${operator(support, vars)}
+
+## 2. Khu vực giao hàng
+
+- Tubu Tree giao hàng trong lãnh thổ Việt Nam, tới các khu vực đơn vị vận chuyển phục vụ. Địa chỉ ngoài vùng giao được báo ở bước thanh toán.
+- Một số nhóm hàng, như thực phẩm tươi và hoa, chỉ giao ở những khu vực ghi trên trang sản phẩm.
+
+Xem thêm [Chính sách vận chuyển](/chinh-sach/van-chuyen).
+
+## 3. Số lượng có hạn
+
+- Hàng khuyến mãi, giá Giờ vàng và quà tặng có thể giới hạn số lượng, hoặc số lượng mỗi khách. Hết số lượng thì chương trình dừng.
+- Số lượng mua mỗi đơn có thể bị giới hạn theo từng sản phẩm. Giới hạn (nếu có) hiện ở trang sản phẩm và giỏ hàng.
+
+## 4. Hình thức thanh toán áp dụng
+
+- Thanh toán khi nhận hàng (COD) áp dụng tối đa ${formatVnd(COD_MAX_PER_PARCEL)} cho mỗi kiện hàng.
+- Hàng của gian hàng đối tác chỉ thanh toán khi nhận hàng (COD) hoặc bằng Ví Tubu.
+
+Xem thêm [Chính sách và hình thức thanh toán](/chinh-sach/thanh-toan).
+
+## 5. Khi Tubu Tree từ chối hoặc huỷ đơn
+
+Tubu Tree có thể từ chối hoặc huỷ đơn khi:
+
+- Hết hàng.
+- Giá hiển thị sai rõ ràng.
+- Không liên lạc được qua thông tin giao hàng bạn cung cấp.
+- Có dấu hiệu gian lận.
+
+Tubu Tree sẽ báo cho bạn và hoàn lại số tiền đã trả.
+
+## 6. Hàng không bán
+
+Tubu Tree không bán hàng hoá pháp luật cấm kinh doanh.
+
+## 7. Thông tin sản phẩm
+
+Thành phần, hạn dùng và xuất xứ được ghi trên trang sản phẩm. Hãy đọc kỹ trước khi đặt hàng.
+
+## 8. Liên hệ
+
+Hotline ${support.hotline} hoặc email ${support.email}.`;
+}
+
 /** Bản nháp dùng khi admin chưa nhập nội dung đã duyệt (SystemConfig legal.<loai>). */
 export function defaultLegalContent(slug: LegalSlug, vars: LegalVars, support: LegalSupport): string {
   switch (slug) {
@@ -306,5 +455,11 @@ export function defaultLegalContent(slug: LegalSlug, vars: LegalVars, support: L
       return vanChuyen(vars, support);
     case 'thanh-toan':
       return thanhToan(vars, support);
+    case 'gia':
+      return gia(vars, support);
+    case 'khieu-nai':
+      return khieuNai(vars, support);
+    case 'dieu-kien-cung-cap':
+      return dieuKienCungCap(vars, support);
   }
 }

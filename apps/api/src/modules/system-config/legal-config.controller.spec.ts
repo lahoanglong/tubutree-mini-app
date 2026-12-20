@@ -9,8 +9,17 @@ function makeConfig(values: Record<string, unknown> = {}) {
 }
 
 describe('LegalConfigController.get — nội dung điều khoản/chính sách cho web (D5-01)', () => {
-  it('chỉ nhận năm loại: điều khoản, bảo mật, đổi trả, vận chuyển, thanh toán', () => {
-    expect(Object.keys(LEGAL_CONFIG_KEYS).sort()).toEqual(['bao-mat', 'dieu-khoan', 'doi-tra', 'thanh-toan', 'van-chuyen']);
+  it('chỉ nhận tám loại: điều khoản, bảo mật, đổi trả, vận chuyển, thanh toán, giá, khiếu nại, điều kiện cung cấp', () => {
+    expect(Object.keys(LEGAL_CONFIG_KEYS).sort()).toEqual(['bao-mat', 'dieu-khoan', 'dieu-kien-cung-cap', 'doi-tra', 'gia', 'khieu-nai', 'thanh-toan', 'van-chuyen']);
+  });
+
+  it('ba chính sách bổ sung đọc đúng khoá legal.<loại>', async () => {
+    for (const loai of ['gia', 'khieu-nai', 'dieu-kien-cung-cap']) {
+      const config = makeConfig({ [`legal.${loai}`]: '## 1. Nội dung đã duyệt' });
+      const out = await new LegalConfigController(config).get(loai);
+      expect(out.content).toBe('## 1. Nội dung đã duyệt');
+      expect((config as unknown as { get: jest.Mock }).get).toHaveBeenCalledWith(`legal.${loai}`, '');
+    }
   });
 
   it('loại lạ → 404, không đọc khoá nào (không cho dò khoá cấu hình qua đường dẫn)', async () => {

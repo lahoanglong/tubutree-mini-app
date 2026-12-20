@@ -229,7 +229,10 @@ export default function AboutPage() {
         <LinkRow label="Chính sách bảo mật" onClick={() => setPolicy('bao-mat')} />
         <LinkRow label="Chính sách đổi trả" onClick={() => setPolicy('doi-tra')} />
         <LinkRow label="Chính sách vận chuyển" onClick={() => setPolicy('van-chuyen')} />
-        <LinkRow label="Chính sách và hình thức thanh toán" onClick={() => setPolicy('thanh-toan')} last={!operator && !legalLine && !bctUrl} />
+        <LinkRow label="Chính sách và hình thức thanh toán" onClick={() => setPolicy('thanh-toan')} />
+        <LinkRow label="Chính sách giá" onClick={() => setPolicy('gia')} />
+        <LinkRow label="Phương thức tiếp nhận và giải quyết phản ánh, khiếu nại" onClick={() => setPolicy('khieu-nai')} />
+        <LinkRow label="Điều kiện và hạn chế cung cấp hàng hoá" onClick={() => setPolicy('dieu-kien-cung-cap')} last={!operator && !legalLine && !bctUrl} />
         {bctUrl && (
           <>
             {bctBadge.imageUrl && <img src={bctBadge.imageUrl} onError={hideBrokenImage} alt="" width={96} height={36} style={{ display: 'block', height: '2.25rem', width: 'auto', marginTop: 'var(--space-stack-sm)' }} data-testid="about-bct-badge-image" />}

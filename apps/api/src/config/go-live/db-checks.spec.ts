@@ -686,7 +686,7 @@ describe('evaluateDb', () => {
   });
 
   describe('chính sách (legal.*)', () => {
-    it('đủ 5 bản đã lưu thì PASS', () => expect(status(GOOD_DB, 'db.legal_policies')).toBe('PASS'));
+    it('đủ 8 bản đã lưu thì PASS', () => expect(status(GOOD_DB, 'db.legal_policies')).toBe('PASS'));
     it('còn bản nháp (chưa lưu hoặc trống) thì FAIL, nêu tên bản', () => {
       const r = byId(run(dbWith({ configs: { 'legal.doi-tra': '  ' }, dropConfigs: ['legal.bao-mat'] })), 'db.legal_policies');
       expect(r.status).toBe('FAIL');

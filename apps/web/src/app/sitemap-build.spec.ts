@@ -28,7 +28,7 @@ describe('sitemap lúc build với API không chạm tới được', () => {
     expect(out.map((e) => e.url)).toEqual(['https://tubutree.com/', 'https://tubutree.com/channels']);
   });
 
-  it('NEXT_PHASE=phase-production-build, API trả lời: nộp ngay cả 5 trang /chinh-sach/* đã có nội dung, không đợi revalidate', async () => {
+  it('NEXT_PHASE=phase-production-build, API trả lời: nộp ngay cả 8 trang /chinh-sach/* đã có nội dung, không đợi revalidate', async () => {
     vi.stubEnv('NEXT_PHASE', 'phase-production-build');
     vi.stubGlobal(
       'fetch',
@@ -40,11 +40,11 @@ describe('sitemap lúc build với API không chạm tới được', () => {
     );
     const legal = (await sitemap()).map((e) => e.url).filter((u) => u.includes('/chinh-sach/'));
     expect(legal.sort()).toEqual(
-      ['bao-mat', 'dieu-khoan', 'doi-tra', 'thanh-toan', 'van-chuyen'].map((slug) => `https://tubutree.com/chinh-sach/${slug}`),
+      ['bao-mat', 'dieu-khoan', 'dieu-kien-cung-cap', 'doi-tra', 'gia', 'khieu-nai', 'thanh-toan', 'van-chuyen'].map((slug) => `https://tubutree.com/chinh-sach/${slug}`),
     );
   });
 
-  it('NEXT_PHASE=phase-production-build, một trang chính sách lỗi 503: bỏ riêng trang đó, bốn trang kia vẫn nộp, build không hỏng', async () => {
+  it('NEXT_PHASE=phase-production-build, một trang chính sách lỗi 503: bỏ riêng trang đó, bảy trang kia vẫn nộp, build không hỏng', async () => {
     vi.stubEnv('NEXT_PHASE', 'phase-production-build');
     vi.stubGlobal(
       'fetch',
@@ -56,7 +56,7 @@ describe('sitemap lúc build với API không chạm tới được', () => {
       }),
     );
     const legal = (await sitemap()).map((e) => e.url).filter((u) => u.includes('/chinh-sach/'));
-    expect(legal).toHaveLength(4);
+    expect(legal).toHaveLength(7);
     expect(legal).not.toContain('https://tubutree.com/chinh-sach/doi-tra');
   });
 
