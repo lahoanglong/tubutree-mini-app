@@ -8,6 +8,7 @@ import {
   spinEase,
   throttle,
   wheelInviteUrl,
+  wheelShareCardTitle,
   wheelShareable,
   wheelSlot,
   wheelTheme,
@@ -176,6 +177,26 @@ describe('wheelInviteUrl', () => {
     expect(wheelInviteUrl('a b', 'R1', 'https://x.vn/')).toBe(
       'https://x.vn/su-kien/a%20b?src=share&ref=R1',
     );
+  });
+
+  it('kèm mã lượt trúng (w=) để thẻ chia sẻ hiện quà; mã sai khuôn thì bỏ', () => {
+    expect(wheelInviteUrl('xmas-2026', 'KHACH01', undefined, 'ckspin0000000000000001')).toBe(
+      'https://tubutree.com/su-kien/xmas-2026?src=share&ref=KHACH01&w=ckspin0000000000000001',
+    );
+    expect(wheelInviteUrl('xmas-2026', null, undefined, 'ckspin0000000000000001')).toBe(
+      'https://tubutree.com/su-kien/xmas-2026?src=share&w=ckspin0000000000000001',
+    );
+    expect(wheelInviteUrl('xmas-2026', 'KHACH01', undefined, '0912345678')).toBe(
+      'https://tubutree.com/su-kien/xmas-2026?src=share&ref=KHACH01',
+    );
+  });
+});
+
+describe('wheelShareCardTitle — tiêu đề thẻ chia sẻ lượt trúng', () => {
+  it('theo theme của sự kiện, tên quà nguyên văn', () => {
+    expect(wheelShareCardTitle('Ly tre', 'christmas')).toBe('Mình vừa trúng Ly tre ở Vòng quay Giáng sinh Tubu Tree');
+    expect(wheelShareCardTitle('Voucher 20k', 'tet-duong')).toBe('Mình vừa trúng Voucher 20k ở Vòng quay Tết Dương lịch Tubu Tree');
+    expect(wheelShareCardTitle('Voucher 20k', 'tet-am')).toBe('Mình vừa trúng Voucher 20k ở Vòng quay Tết Nguyên đán Tubu Tree');
   });
 });
 

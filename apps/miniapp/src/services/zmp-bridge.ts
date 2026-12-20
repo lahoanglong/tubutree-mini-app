@@ -380,20 +380,23 @@ function shareThumbnail(url: string | undefined): string {
   }
 }
 
+const SHARE_WEB_HOSTS = new Set(['tubutree.com', 'www.tubutree.com']);
+
 /**
- * Share sheet Zalo gửi một link web Tubu (người nhận mở trên trình duyệt, không vào Mini App). Chỉ nhận https trên tubutree.com
- * (kể cả tên miền con): link Mini App (zalo.me/s/...) hay trang khác ném lỗi, không mở sheet.
+ * Share sheet Zalo gửi một link web Tubu (người nhận mở trên trình duyệt, không vào Mini App). Chỉ nhận https trên tubutree.com hoặc
+ * www, không cổng lạ: link Mini App (zalo.me/s/...) hay trang khác ném lỗi, không mở sheet. Gửi bản URL đã chuẩn hoá, đúng cái đã kiểm.
  */
 export async function shareWebLink(link: string) {
-  let host = '';
+  let u: URL | null = null;
   try {
-    const u = new URL(link);
-    if (u.protocol === 'https:') host = u.hostname.toLowerCase();
+    u = new URL(link);
   } catch {
-    /* host rỗng: từ chối bên dưới */
+    /* u null: từ chối bên dưới */
   }
-  if (host !== 'tubutree.com' && !host.endsWith('.tubutree.com')) throw new Error('shareWebLink: chỉ chia sẻ link https của tubutree.com');
-  await openShareSheet({ type: 'link', data: { link } });
+  if (!u || u.protocol !== 'https:' || u.port !== '' || !SHARE_WEB_HOSTS.has(u.hostname)) {
+    throw new Error('shareWebLink: chỉ chia sẻ link https của tubutree.com');
+  }
+  await openShareSheet({ type: 'link', data: { link: u.href } });
 }
 
 /** Mở share sheet chia sẻ link sản phẩm (dùng cho Affiliate Phase 3). */

@@ -4,6 +4,7 @@ import { foodZonePageOf, type FoodZonePage } from '@tubutree/app-core/food-zone'
 import type { PublicQuickSpecs } from '@tubutree/shared-types';
 import { formatVnd } from './format-vnd';
 import { DEFAULT_LEGAL_VARS, isBctNoticeUrl, legalDeliveryOf, type LegalVars } from './legal';
+import type { WheelShareCard } from './wheel-share-meta';
 // API_BASE_URL (server-runtime, ưu tiên) cho phép đổi endpoint khi deploy mà không rebuild;
 // NEXT_PUBLIC_* bị inline lúc build nên chỉ dùng làm fallback.
 const BASE =
@@ -200,6 +201,11 @@ export async function getProductsPage(params: Record<string, string> = {}): Prom
   const qs = new URLSearchParams({ limit: String(HOME_PAGE_SIZE), ...params }).toString();
   const [page] = await fetchList<ProductPage>(`/products?${qs}`, 300, (json) => [json as ProductPage]);
   return page ?? { data: [], meta: { page: 1, limit: HOME_PAGE_SIZE, total: 0 } };
+}
+
+/** Thẻ chia sẻ một lượt trúng vòng quay (Open Graph trang sự kiện); 404 = null. Lưu 5 phút: lượt trúng không đổi. */
+export async function getWheelShareCard(slug: string, spinId: string): Promise<WheelShareCard | null> {
+  return fetchDetail<WheelShareCard>(`/event-wheel/events/${encodeURIComponent(slug)}/share/${encodeURIComponent(spinId)}`, 300);
 }
 
 /** Chi tiết sản phẩm; mô tả và thành phần PROD để trống thì bù chữ dự phòng theo bao bì/tên (trang, meta, JSON-LD cùng đọc một nguồn). */

@@ -344,7 +344,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
               <button type="button" autoFocus className={`${ui.btnPrimary} mt-4 w-full`} onClick={() => (win.type === 'PHYSICAL_GIFT' ? void take(win.label) : setWin(null))}>
                 {win.type !== 'PHYSICAL_GIFT' ? 'Quay tiếp' : winInCart ? W.wheelCopy.viewCart : 'Nhận quà ngay'}
               </button>
-              <WinShare key={`s-${win.id}`} win={win} theme={theme} eventTitle={event.title} link={FX.wheelInviteUrl(slug, referralCode, window.location.origin)} />
+              <WinShare key={`s-${win.id}`} win={win} theme={theme} eventTitle={event.title} link={FX.wheelInviteUrl(slug, referralCode, undefined, win.id)} />
             </div>
           </div>
         )}

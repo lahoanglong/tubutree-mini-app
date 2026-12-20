@@ -240,14 +240,32 @@ export function runConfetti(
   };
 }
 
-/** Link mời trên ảnh và khi chia sẻ: trang sự kiện kèm mã giới thiệu của khách (không có SĐT hay tên). Mã sai khuôn thì bỏ. */
+/** Mã lượt quay (cuid), cùng khuôn máy chủ nhận ở thẻ chia sẻ. */
+const SPIN_ID = /^[a-z0-9]{20,40}$/;
+
+/**
+ * Link mời trên ảnh và khi chia sẻ: trang sự kiện kèm mã giới thiệu của khách (không có SĐT hay tên). Có `spinId` (lượt trúng đang khoe)
+ * thì thêm `w=` để thẻ chia sẻ của trang hiện tên và ảnh quà. Mã sai khuôn thì bỏ.
+ */
 export function wheelInviteUrl(
   slug: string,
   referralCode: string | null | undefined,
   origin: string = PUBLIC_WEB_ORIGIN,
+  spinId?: string | null,
 ): string {
-  return posterUrl(`/su-kien/${encodeURIComponent(slug)}?src=share`, referralCode, origin);
+  const url = posterUrl(`/su-kien/${encodeURIComponent(slug)}?src=share`, referralCode, origin);
+  return spinId && SPIN_ID.test(spinId) ? `${url}&w=${spinId}` : url;
 }
+
+const SHARE_CARD_EVENT: Record<WheelThemeKey, string> = {
+  noel: 'Vòng quay Giáng sinh Tubu Tree',
+  'tet-duong': 'Vòng quay Tết Dương lịch Tubu Tree',
+  'tet-am': 'Vòng quay Tết Nguyên đán Tubu Tree',
+};
+
+/** Tiêu đề thẻ chia sẻ (Open Graph) của một lượt trúng; chỉ tên quà, không có gì của khách. */
+export const wheelShareCardTitle = (prize: string, themeKey: string | null | undefined): string =>
+  `Mình vừa trúng ${prize} ở ${SHARE_CARD_EVENT[wheelTheme(themeKey).key]}`;
 
 /** Quà nào mời chia sẻ: lượt quay thêm không phải quà để khoe. */
 export const wheelShareable = (type: string) => type !== 'EXTRA_SPIN';

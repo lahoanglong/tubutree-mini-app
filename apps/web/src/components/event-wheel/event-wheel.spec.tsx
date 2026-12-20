@@ -341,12 +341,13 @@ describe('Trang quay quà (web): hiệu ứng, mở quà, chia sẻ', () => {
     Object.assign(navigator, { canShare: () => true, share });
     try {
       const root = await openWheel();
-      const dialog = await spinTo(root, winGift());
+      const dialog = await spinTo(root, winGift({ id: 'ckspin0000000000000001' }));
       await act(async () => click(button(dialog, 'Chia sẻ')));
       await flush();
       const input = fx.render.mock.calls.at(-1)![0] as Record<string, unknown>;
       expect(input).toMatchObject({ prize: 'Ly tre', eventTitle: 'Vòng quay Giáng Sinh 2026', imageUrl: 'https://cdn.example.vn/ly-tre.jpg' });
-      expect(input.link).toMatch(/\/su-kien\/christmas-2026\?src=share&ref=KHACH01$/);
+      // Luôn tubutree.com (không theo tên miền đang mở) và kèm mã lượt trúng cho thẻ chia sẻ.
+      expect(input.link).toBe('https://tubutree.com/su-kien/christmas-2026?src=share&ref=KHACH01&w=ckspin0000000000000001');
       expect(JSON.stringify(input)).not.toMatch(/0901234567|Nguyễn Văn An/);
       expect(share).toHaveBeenCalledWith(expect.objectContaining({ files: [fx.card.file], title: 'Mình vừa trúng Ly tre ở Vòng quay Giáng Sinh 2026' }));
       expect(button(dialog, 'Sao chép link')).toBeUndefined();

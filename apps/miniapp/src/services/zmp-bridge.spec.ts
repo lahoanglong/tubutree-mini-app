@@ -193,15 +193,21 @@ describe('callPhone — mọi loại SĐT điểm nhận bấm gọi được', 
 });
 
 describe('shareWebLink — share sheet Zalo gửi link web (không mở Mini App)', () => {
-  it('gửi đúng link https dạng type link', async () => {
+  it('gửi đúng link https dạng type link; www cũng nhận; gửi bản đã chuẩn hoá (đúng cái đã kiểm)', async () => {
     await shareWebLink('https://tubutree.com/su-kien/noel?src=share&ref=AB12');
     expect(vi.mocked(openShareSheet)).toHaveBeenCalledWith({ type: 'link', data: { link: 'https://tubutree.com/su-kien/noel?src=share&ref=AB12' } });
+    await shareWebLink('https://WWW.tubutree.com/quay-qua');
+    expect(vi.mocked(openShareSheet)).toHaveBeenLastCalledWith({ type: 'link', data: { link: 'https://www.tubutree.com/quay-qua' } });
+    await shareWebLink('https://tubutree.com\\@evil.com');
+    expect(vi.mocked(openShareSheet)).toHaveBeenLastCalledWith({ type: 'link', data: { link: 'https://tubutree.com/@evil.com' } });
   });
 
   it.each([
     ['https://zalo.me/s/123/su-kien/noel'],
     ['zalo.me/s/1/su-kien/noel'],
     ['https://tubutree.com.evil.vn/x'],
+    ['https://admin.tubutree.com/x'],
+    ['https://tubutree.com:8443/x'],
     ['javascript:alert(1)'],
     ['http://tubutree.com/x'],
     [''],

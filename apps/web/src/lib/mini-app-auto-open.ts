@@ -68,6 +68,9 @@ export const EXCLUDED_PREFIXES: readonly string[] = [
   '/ctv/gian-hang',
   '/dai-ly',
   '/doi-rac/quay',
+  // Vòng quay: link mời, mã QR in và thẻ trúng chia sẻ mở trang quay web; Mini App chưa phát hành, tự mở sẽ đưa khách về Trang chủ.
+  '/quay-qua',
+  '/su-kien',
   '/dang-nhap',
   '/thanh-toan',
   '/gio-hang',

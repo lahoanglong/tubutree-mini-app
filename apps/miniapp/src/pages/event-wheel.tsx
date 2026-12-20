@@ -39,6 +39,7 @@ function wheelSource(): WheelAttribution {
 }
 
 const GO = { products: '/browse', checkin: '/loyalty' } as const;
+const ZMP_USER_CANCEL = -2003;
 // Style viết tay thay cho lớp Tailwind chỉ riêng trang này dùng: lớp mới nào cũng thêm luật vào CSS của gói đầu.
 const card = { margin: '.75rem 1rem 0', borderRadius: '1rem', background: 'var(--color-bg-surface)', padding: '1rem' };
 const row = 'flex items-center gap-3';
@@ -196,7 +197,12 @@ export default function EventWheelPage({ path }: { path: string }) {
     try {
       if (a.kind === 'go') {
         // Mời bạn gửi link vòng quay trên web: trang Tài khoản của Mini App chia sẻ link Mini App, mà Mini App chưa phát hành.
-        if (m.to === 'invite') return void (await shareWebLink(FX.wheelInviteUrl(slug, referralCode)));
+        if (m.to === 'invite') {
+          // Khách đóng share sheet (mã -2003) không phải lỗi: im lặng.
+          return void (await shareWebLink(FX.wheelInviteUrl(slug, referralCode)).catch((e: unknown) => {
+            if ((e as { code?: number } | null)?.code !== ZMP_USER_CANCEL) throw e;
+          }));
+        }
         return navigate(GO[m.to!]);
       }
       if (a.kind === 'claim') return apply(await mission(slug, m.code, 'claim'));
@@ -353,7 +359,7 @@ export default function EventWheelPage({ path }: { path: string }) {
                 onPress={() =>
                   // Share sheet của Zalo gửi link trang sự kiện trên web (tubutree.com) kèm mã giới thiệu: Mini App chưa phát hành,
                   // bạn được mời bấm link Mini App sẽ không quay được.
-                  shareWebLink(FX.wheelInviteUrl(slug, referralCode)).catch(() => undefined)
+                  shareWebLink(FX.wheelInviteUrl(slug, referralCode, undefined, win.id)).catch(() => undefined)
                 }
               >
                 {FX.wheelFxCopy.share}

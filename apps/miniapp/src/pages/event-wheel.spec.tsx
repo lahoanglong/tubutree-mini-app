@@ -146,6 +146,19 @@ describe('Trang quay quà (Mini App)', () => {
     expect(m.navigate).not.toHaveBeenCalled();
   });
 
+  it('nhiệm vụ Mời bạn: khách đóng share sheet (huỷ -2003) thì im lặng; lỗi khác thì báo', async () => {
+    const invite = mission('REFER_FRIEND', 'Mời bạn quay', { kind: 'go', label: 'Mời bạn', to: 'invite', url: null });
+    m.post.mockResolvedValue({ ...state({ groups: groups([invite]) }), welcome: 0 });
+    render(<EventWheelPage path="/quay-qua" />);
+    const btn = await screen.findByRole('button', { name: 'Mời bạn' });
+    m.shareWeb.mockRejectedValueOnce({ code: -2003 });
+    await act(async () => void fireEvent.click(btn));
+    expect(m.notify).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }));
+    m.shareWeb.mockRejectedValueOnce(new Error('Không mở được'));
+    await act(async () => void fireEvent.click(btn));
+    expect(m.notify).toHaveBeenCalledWith(expect.objectContaining({ text: 'Không mở được', type: 'error' }));
+  });
+
   it('nhiệm vụ đi tới màn khác (mua hàng): vẫn chuyển màn', async () => {
     const shop = mission('ORDER_199K', 'Đơn từ 199k', { kind: 'go', label: 'Mua sắm', to: 'products', url: null });
     m.post.mockResolvedValue({ ...state({ groups: groups([shop]) }), welcome: 0 });
@@ -326,13 +339,14 @@ describe('Trang quay quà (Mini App): hiệu ứng, mở quà, chia sẻ Zalo', 
   });
 
   it('trúng quà hiện vật: bảng có ảnh sản phẩm thật, nút chính Xem giỏ hàng, nút Chia sẻ mở share sheet Zalo với link mời WEB có mã của khách (không link Mini App)', async () => {
-    await spinTo(winGift());
+    await spinTo(winGift({ id: 'ckspin0000000000000001' }));
     const dialog = screen.getByRole('dialog', { name: 'Ly tre' });
     expect(dialog.querySelector('img')!.getAttribute('src')).toContain('ly-tre.jpg');
     const buttons = within(dialog).getAllByRole('button').map((b) => b.textContent);
     expect(buttons).toEqual(['Xem giỏ hàng', 'Chia sẻ']);
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Chia sẻ' })));
-    expect(m.shareWeb).toHaveBeenCalledWith('https://tubutree.com/su-kien/christmas-2026?src=share&ref=KHACH01');
+    // w = mã lượt trúng: thẻ chia sẻ của trang web hiện tên + ảnh quà.
+    expect(m.shareWeb).toHaveBeenCalledWith('https://tubutree.com/su-kien/christmas-2026?src=share&ref=KHACH01&w=ckspin0000000000000001');
     expect(m.share).not.toHaveBeenCalled();
     expect(JSON.stringify(m.shareWeb.mock.calls)).not.toMatch(/0901234567|Nguyễn Văn An|zalo\.me/);
   });
