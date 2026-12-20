@@ -21,6 +21,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import type { Env } from '../../../config/env.validation';
 import { QUEUE_ZALO_OA_EVENTS } from '../../../jobs/queues';
 import { withQueueTimeout } from '../../../jobs/queue-timeout';
+import { recordOaFollow } from './zalo-oa-follow';
 
 const USER_SEND_PREFIX = 'user_send_';
 /** Chữ ký đúng mà timestamp lệch quá mức này (cũ hoặc tương lai) là tin gửi lại: Zalo thử lại trong vài phút, không hàng giờ. */
@@ -107,6 +108,9 @@ export class ZaloOaWebhookController {
     } else if (this.signingReady ? !this.verifySignature(body, signature, req) : !this.verifyToken(token)) {
       throw new UnauthorizedException('Chữ ký hoặc token webhook không hợp lệ.');
     }
+
+    // Quan tâm / bỏ quan tâm OA: chỉ ghi trạng thái cho nhiệm vụ vòng quay (event-quests), không phải tin CSKH.
+    if (await recordOaFollow(this.prisma, body)) return { received: true };
 
     // Chỉ tin khách gửi vào OA (user_send_text/image/...): sự kiện OA tự gửi (oa_send_*) mang sender là chính OA nên nếu lưu
     // sẽ bị worker khớp từ khoá và "trả lời" lại OA. Trả 200 để Zalo không gửi lại.
