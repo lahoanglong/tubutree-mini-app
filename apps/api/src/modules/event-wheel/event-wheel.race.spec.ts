@@ -650,6 +650,33 @@ describe('Nhiệm vụ đơn 199k', () => {
     expect(w.tickets('u1')).toBe(7);
   });
 
+  it('trả hai đơn khi sổ có dòng bù 0 lượt: lần trả sau lấy theo lần nhận còn hiệu lực, không đụng lượt của nhiệm vụ khác', async () => {
+    const opts = { prizes: [{ type: 'POINTS' }], users: U, delivered: 0 };
+    const w = world(opts);
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:ORDER_199K', idempotencyKey: 'm:e1:u1:ORDER_199K:1', createdAt: new Date() });
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: -2, reason: 'SPIN', idempotencyKey: 'spin-a', createdAt: new Date() });
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, { ...delivered(w), id: 'oA' }));
+    expect(w.tickets('u1')).toBe(0);
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 5, reason: 'M:CHECKIN', idempotencyKey: 'm:e1:u1:CHECKIN:1', createdAt: new Date() });
+    opts.delivered = 2;
+    await w.svc.claimMission(slug, 'ORDER_199K', 'u1');
+    expect(w.tickets('u1')).toBe(7);
+    opts.delivered = 1;
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, { ...delivered(w), id: 'oC' }));
+    opts.delivered = 0;
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, { ...delivered(w), id: 'oB' }));
+    expect(w.tickets('u1')).toBe(5);
+  });
+
+  it('Admin hạ số lượt thưởng giữa mùa rồi khách trả cả hai đơn chưa quay: lấy lại đủ, không còn lượt dư', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U, delivered: 0 });
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 2, reason: 'M:ORDER_199K', idempotencyKey: 'm:e1:u1:ORDER_199K:1', createdAt: new Date() });
+    w.ledger.push({ eventId: 'e1', userId: 'u1', delta: 1, reason: 'M:ORDER_199K', idempotencyKey: 'm:e1:u1:ORDER_199K:2', createdAt: new Date() });
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, { ...delivered(w), id: 'oA' }));
+    await w.prisma.$transaction((tx: any) => revokeOrderMissionTickets(tx, { ...delivered(w), id: 'oB' }));
+    expect(w.tickets('u1')).toBe(0);
+  });
+
   it('yêu cầu trả chưa duyệt hoặc là lần trả cả đơn thì không trừ vào tiền hàng của đơn', async () => {
     for (const extra of [{ status: 'REQUESTED' }, { fullReturn: true }]) {
       const partialReturns = [{ orderId: 'o1', subtotal: 250_000, lines: [{ id: 'oi1', unitPrice: 100_000, quantity: 1 }], ...extra }];

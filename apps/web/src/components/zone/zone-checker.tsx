@@ -7,6 +7,7 @@ import {
   FOOD_NEXT_DAY_LABEL,
   flowerExpressPolicy,
   ZONE_HCM_ONLY_LABEL,
+  ZONE_PROMISE_COPY,
   checkZoneDelivery,
   refillPointsFor,
   searchWards,
@@ -84,7 +85,7 @@ export function ZoneCheckerView({ wards, warehouses, query, picked, now, cutoff,
                   ? `Đã quá giờ chốt ${result.food.cutoff}, đơn đặt bây giờ giao ngày kia (${ddmm(result.food.date)}).`
                   : `Đặt trước ${result.food.cutoff} hôm nay, giao ngày mai (${ddmm(result.food.date)}).`}
               </ResultRow>
-              <ResultRow ok title={`Hoa tươi: ${flowerExpressPolicy('short').toLowerCase()}`}>
+              <ResultRow ok title={`Hoa tươi: ${(result.flower.expressOpen ? flowerExpressPolicy('short') : ZONE_PROMISE_COPY.flowerPick).toLowerCase()}`}>
                 {result.flower.expressOpen
                   ? `Còn nhận đơn hoả tốc hôm nay (giao ${result.flower.window}).`
                   : `Ngoài giờ hoả tốc (${result.flower.window}). Bạn chọn ngày, giờ tặng khi đặt.`}

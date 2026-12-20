@@ -54,6 +54,8 @@ describe('ZoneCheckerView', () => {
     const html = view({ picked: WARDS[0]!, now: new Date('2026-12-18T21:30:00+07:00') });
     expect(html).toContain('giao ngày kia (20/12)');
     expect(html).toContain('Ngoài giờ hoả tốc');
+    expect(html).toContain('Hoa tươi: chọn giờ giao');
+    expect(html).not.toContain('hoả tốc từ 2 giờ');
   });
 
   it('không có điểm Refill cùng thành phố: nói thật, không chỉ điểm xa', () => {

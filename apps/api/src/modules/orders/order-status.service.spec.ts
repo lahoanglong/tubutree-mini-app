@@ -82,6 +82,7 @@ describe('OrderStatusService', () => {
 
   function mockTx(flipCount = 1) {
     const tx = {
+      $executeRaw: jest.fn().mockResolvedValue(1),
       order: { updateMany: jest.fn().mockResolvedValue({ count: flipCount }), findUniqueOrThrow: jest.fn().mockResolvedValue({ userId: 'u1' }) },
       // Sổ ghi vết đổi trạng thái — ghi trong CÙNG transaction với lần lật status.
       orderStatusHistory: { create: jest.fn().mockResolvedValue({}) },
@@ -611,6 +612,10 @@ describe('OrderStatusService', () => {
       expect(reversal.reverseFinancials).toHaveBeenCalledWith(tx, order);
       expect(tx.orderCustomerRefund.createMany).not.toHaveBeenCalled();
       expect(attentionWrites(tx)).toHaveLength(0);
+      // Khoá vòng quay của khách lấy trước khoá dòng orders, cùng chiều với gộp tài khoản (tránh 40P01).
+      expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+      expect((tx.$executeRaw.mock.calls[0] as unknown[]).slice(1)).toEqual([`event-wheel:user:${order.userId}`]);
+      expect(tx.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(tx.order.updateMany.mock.invocationCallOrder[0]);
     });
   });
 
@@ -693,6 +698,7 @@ describe('OrderStatusService', () => {
 describe('OrderStatusService — huỷ đơn thu gom tái chế → huỷ vận đơn Gomdon', () => {
   function make(order: Record<string, unknown>, queueAdd = jest.fn().mockResolvedValue({})) {
     const tx = {
+      $executeRaw: jest.fn().mockResolvedValue(1),
       order: { updateMany: jest.fn().mockResolvedValue({ count: 1 }), findUniqueOrThrow: jest.fn().mockResolvedValue({ userId: order.userId }) },
       orderStatusHistory: { create: jest.fn().mockResolvedValue({}) },
     };
@@ -741,6 +747,7 @@ describe('OrderStatusService — huỷ đơn thu gom tái chế → huỷ vận 
 describe('OrderStatusService — ghi deliveredAt khi lật DELIVERED (mốc hạn đổi/trả)', () => {
   it('DELIVERED → data có deliveredAt; trạng thái khác → không', async () => {
     const tx = {
+      $executeRaw: jest.fn().mockResolvedValue(1),
       order: { updateMany: jest.fn().mockResolvedValue({ count: 1 }), findUniqueOrThrow: jest.fn().mockResolvedValue({ userId: 'u1' }) },
       orderStatusHistory: { create: jest.fn().mockResolvedValue({}) },
     };
@@ -1125,6 +1132,7 @@ describe('OrderStatusService.markPaid', () => {
 describe('OrderStatusService.setStatus — onlyIfUnpaid (cron huỷ đơn quá hạn thanh toán, C-024)', () => {
   function make(order: Record<string, unknown>, flipCount = 1) {
     const tx = {
+      $executeRaw: jest.fn().mockResolvedValue(1),
       order: { updateMany: jest.fn().mockResolvedValue({ count: flipCount }), findUniqueOrThrow: jest.fn().mockResolvedValue({ userId: order.userId }) },
       orderStatusHistory: { create: jest.fn().mockResolvedValue({}) },
     };
@@ -1280,6 +1288,7 @@ describe('OrderStatusService: tin "Đã giao" kèm lời mời đánh giá (revi
     if (plan && !plan.wasSent) plan.wasSent = jest.fn().mockResolvedValue(true);
     const order = makeOrder({ status: 'SHIPPING', pointsEarned: 12 });
     const tx = {
+      $executeRaw: jest.fn().mockResolvedValue(1),
       order: { updateMany: jest.fn().mockResolvedValue({ count: 1 }), findUniqueOrThrow: jest.fn().mockResolvedValue({ userId: 'u1' }) },
       orderStatusHistory: { create: jest.fn().mockResolvedValue({}) },
     };

@@ -19,23 +19,27 @@ export function netMissionTickets(rows: readonly { reason: string; delta: number
 /**
  * Đọc sổ của một nhiệm vụ theo THỨ TỰ GHI (`rows` phải xếp theo createdAt, id tăng dần). Mỗi dòng nhận là một lần nhận, mỗi dòng lấy lại huỷ một lần
  * nhận và để lại một "suất bù" bằng đúng số lượt đã lấy về (0 khi khách đã quay hết). Dòng nhận ghi sau một dòng lấy lại là dòng bù cho suất đó.
- * Đếm theo dòng nên Admin đổi số lượt thưởng giữa mùa không làm lệch số lần đã nhận.
+ * Đếm theo dòng nên Admin đổi số lượt thưởng giữa mùa không làm lệch số lần đã nhận. `heldGrants`: số lượt của từng lần nhận còn hiệu lực theo thứ
+ * tự ghi (dòng lấy lại bỏ lần nhận ghi sau cùng), để lần trả đơn kế tiếp lấy lại đúng số lượt của lần đó, không phải của một dòng đã bị lấy về.
  */
-export function missionBook(rows: readonly { reason: string; delta: number }[], code: string): { held: number; refills: number[] } {
+export function missionBook(
+  rows: readonly { reason: string; delta: number }[],
+  code: string,
+): { held: number; refills: number[]; heldGrants: number[] } {
   const granted = `M:${code}`;
   const revoked = MISSION_REVOKED(code);
-  let held = 0;
+  const heldGrants: number[] = [];
   const refills: number[] = [];
   for (const r of rows) {
     if (r.reason === revoked) {
-      held -= 1;
+      heldGrants.pop();
       refills.push(Math.max(0, -r.delta));
     } else if (r.reason === granted) {
-      held += 1;
+      heldGrants.push(Math.max(0, r.delta));
       refills.shift();
     }
   }
-  return { held: Math.max(0, held), refills };
+  return { held: heldGrants.length, refills, heldGrants };
 }
 
 /**
@@ -160,7 +164,8 @@ export async function revokeOrderMissionTickets(
       countQualifiedOrders(tx, order.userId, event),
     ]);
     // Cùng cách đếm với lệnh nhận (missionGrantPlan): số LẦN đang giữ vượt quyền của các đơn còn đủ điều kiện thì lấy lại một lần.
-    if (missionBook(rows, ORDER_199K).held <= Math.min(qualified, mission.maxCompletions)) continue;
+    const book = missionBook(rows, ORDER_199K);
+    if (book.held <= Math.min(qualified, mission.maxCompletions)) continue;
     const balance =
       (
         await tx.seasonalEventTicketLedger.aggregate({
@@ -168,10 +173,9 @@ export async function revokeOrderMissionTickets(
           _sum: { delta: true },
         })
       )._sum.delta ?? 0;
-    // Một đơn trả lấy lại đúng một lần nhận, tối đa số lượt của dòng nhận gần nhất (lần nhận bù chỉ mang phần đã lấy về, Admin đổi số lượt thưởng giữa
-    // mùa không biến một lần trả thành thu hồi dồn). Lượt đã quay giữ nguyên (số dư không âm).
-    const lastGrant = rows.reduce((last, r) => (r.reason === reasons[0] ? r.delta : last), 0);
-    const take = Math.min(Math.max(0, lastGrant), Math.max(0, balance));
+    // Một đơn trả lấy lại đúng một lần nhận: tối đa số lượt của lần nhận còn hiệu lực ghi sau cùng (lần bù chỉ mang phần đã lấy về; dòng đã bị lấy lại
+    // không tính; Admin đổi số lượt thưởng giữa mùa không biến một lần trả thành thu hồi dồn). Lượt đã quay giữ nguyên (số dư không âm).
+    const take = Math.min(book.heldGrants.at(-1) ?? 0, Math.max(0, balance));
     await tx.seasonalEventTicketLedger.createMany({
       data: [
         {
