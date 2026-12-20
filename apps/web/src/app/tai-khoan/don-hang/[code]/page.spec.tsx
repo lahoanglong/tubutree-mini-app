@@ -590,7 +590,7 @@ describe('/tai-khoan/don-hang/[code] — đơn tách theo nơi giao (D4)', () =>
     expect(container.textContent).toContain('Giao bởi Mật ong Linh (gian hàng đối tác tự đóng gói và giao)');
     expect(container.textContent).toContain('Liên hệ gian hàng: 0900000009');
     const siblings = container.querySelector('[data-testid="order-parcels"]')!;
-    expect(siblings.textContent).toContain('Tubu Tree giao · Đang giao');
+    expect(siblings.textContent).toContain('TB-8Đang giao');
     expect(siblings.querySelector('a[href*="TB-8"]')).not.toBeNull();
     expect(smallTouchTargets(container)).toEqual([]);
   });
