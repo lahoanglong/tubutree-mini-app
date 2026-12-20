@@ -52,6 +52,7 @@ describe('preset xmas-2026 (chủ chốt 20/12 ~11:00)', () => {
     await h.svc.presetXmas2026();
     const cfg = h.createEvent.mock.calls[0]![0].data.configJson;
     expect(cfg.dailyPacing).toBe(true);
+    expect(cfg.requireZalo).toBe(true);
     expect(cfg.tiers).toEqual({ loyalOrders: 3, loyalWindowDays: 180, loyalSpendVnd: 1_000_000 });
     expect(cfg.rules[0]).toMatch(/22\/12 đến hết 27\/12\/2026/);
   });

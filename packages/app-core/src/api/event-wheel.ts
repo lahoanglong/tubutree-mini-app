@@ -55,6 +55,8 @@ export interface WheelState {
     gifts: WheelGift[];
     /** Tài khoản chưa có số điện thoại: chưa quay được. */
     needsPhone?: boolean;
+    /** Sự kiện chỉ cho tài khoản Zalo quay mà tài khoản này đăng nhập kiểu khác (email, Google). */
+    needsZalo?: boolean;
   };
 }
 

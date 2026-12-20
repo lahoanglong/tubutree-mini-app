@@ -77,6 +77,7 @@ export class EventConfigDto {
   @OptionalNotNull() @IsInt() @Min(1) @Max(1_000_000_000) pointsPerUserCap?: number;
   /** Suất từng giải và trần tổng điểm mở dần theo giờ, dư cộng dồn sang sau. */
   @OptionalNotNull() @IsBoolean() dailyPacing?: boolean;
+  @OptionalNotNull() @IsBoolean() requireZalo?: boolean;
   @OptionalNotNull() @ValidateNested() @Type(() => TierRulesDto) tiers?: TierRulesDto;
 }
 

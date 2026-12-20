@@ -98,6 +98,7 @@ export class EventWheelAdminService {
       pointsTotalCap: parseEventConfig(merged).pointsTotalCap,
       pointsPerUserCap: parseEventConfig(merged).pointsPerUserCap,
       dailyPacing: parseEventConfig(merged).dailyPacing,
+      requireZalo: parseEventConfig(merged).requireZalo,
       tiers: { ...parseEventConfig(merged).tiers },
     };
   }

@@ -7,7 +7,7 @@ import { EventWheelService } from './event-wheel.service';
  * Cơ sở dữ liệu giả đủ cho vòng quay: khoá tư vấn giữ tới hết transaction, câu UPDATE có điều kiện và khoá duy nhất là nguyên tử,
  * mọi lời gọi nhường lượt để các transaction chen nhau.
  */
-function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: Record<string, number>; maxPhysical?: number; budget?: { total: number; perUser: number } | null; stock?: number; delivered?: number; deliveredInWindow?: number; spendInWindow?: number; unverified?: string[]; extraMissions?: any[]; config?: object }) {
+function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: Record<string, number>; maxPhysical?: number; budget?: { total: number; perUser: number } | null; stock?: number; delivered?: number; deliveredInWindow?: number; spendInWindow?: number; unverified?: string[]; noZalo?: string[]; extraMissions?: any[]; config?: object }) {
   const now = Date.now();
   const event = {
     id: 'e1',
@@ -100,7 +100,7 @@ function world(opts: { prizes: any[]; users: Record<string, string>; tickets?: R
     },
     $queryRaw: async () => [{ n: 0 }],
     user: {
-      findUnique: async ({ where }: any) => ({ phone: opts.users[where.id], phoneVerifiedAt: opts.unverified?.includes(where.id) ? null : new Date(), zaloId: 'z', isBlocked: false }),
+      findUnique: async ({ where }: any) => ({ phone: opts.users[where.id], phoneVerifiedAt: opts.unverified?.includes(where.id) ? null : new Date(), zaloId: opts.noZalo?.includes(where.id) ? null : 'z', googleId: opts.noZalo?.includes(where.id) ? 'g' : null, isBlocked: false }),
       count: async () => 0,
     },
     contentEvent: { count: async () => 0 },
@@ -419,6 +419,24 @@ describe('v2: hạng khách và chia suất theo giờ', () => {
     w.spins.push({ id: 'seed', eventId: 'e1', userId: 'x', prizeType: 'POINTS', pointsAmount: 520_000, requestKey: 'seed', milestoneAt: null });
     expect((await w.svc.spin(slug, 'u1', 'k')).result.type).toBe('POINTS');
     expect(w.lockLog.some((k) => k.startsWith('event-wheel:points-budget:'))).toBe(false);
+  });
+});
+
+describe('v2: bắt buộc đăng nhập Zalo (chủ 20/12 13:55)', () => {
+  const mk = (config: object) =>
+    world({ prizes: [{ type: 'POINTS' }], users: { u1: '0901234567' }, tickets: { u1: 1 }, noZalo: ['u1'], config });
+
+  it('sự kiện đòi Zalo: tài khoản không đăng nhập Zalo không quay được, màn báo cần Zalo', async () => {
+    const w = mk({ requireZalo: true });
+    await expect(w.svc.spin(slug, 'u1', 'k')).rejects.toThrow(/Zalo/);
+    expect(w.tickets('u1')).toBe(1);
+    expect((await w.svc.view(slug, 'u1')).me).toMatchObject({ needsZalo: true });
+  });
+
+  it('sự kiện không đòi Zalo: như cũ', async () => {
+    const w = mk({});
+    expect((await w.svc.spin(slug, 'u1', 'k')).result.type).toBe('POINTS');
+    expect((await w.svc.view(slug, 'u1')).me).toMatchObject({ needsZalo: false });
   });
 });
 

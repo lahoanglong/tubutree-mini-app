@@ -25,6 +25,8 @@ export const XMAS_2026_EVENT = {
     pointsPerUserCap: 20_000,
     // Chia quà theo ngày 22–27/12, mở dần theo giờ, dư cộng sang sau (đề xuất A câu 4, CHO-CHU 13:50).
     dailyPacing: true,
+    // Chủ 20/12 13:55: bắt buộc đăng nhập Zalo mới quay.
+    requireZalo: true,
     tiers: { loyalOrders: 3, loyalWindowDays: 180, loyalSpendVnd: 1_000_000 },
     rules: [
       'Đăng nhập tài khoản có số điện thoại để nhận 3 lượt quay. Chương trình từ 22/12 đến hết 27/12/2026.',

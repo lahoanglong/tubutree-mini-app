@@ -10,6 +10,8 @@ export const wheelCopy = {
   needPhone: (ev: Pick<WheelEventFacts, 'welcomeTickets'>) =>
     `Để nhận ${turns(ev)} quay, bạn cần thêm số điện thoại vào tài khoản. Mỗi số điện thoại được quay ${turns(ev)} và nhận tối đa 1 quà hiện vật.`,
   addPhone: 'Thêm số điện thoại',
+  needZalo: 'Vòng quay này dành cho tài khoản Zalo. Bạn đăng nhập bằng Zalo để quay nhé.',
+  loginZalo: 'Đăng nhập bằng Zalo',
   outOfTickets: (ev: Pick<WheelEventFacts, 'welcomeTickets'>) =>
     `Bạn đã dùng hết ${turns(ev)} quay. Cảm ơn bạn đã tham gia! Quà và mã của bạn nằm trong Túi quà.`,
   chestReady: (at: number, name: string) => `Bạn đã quay đủ ${at} lượt! Mở ${name} để nhận thêm một món quà nhỏ.`,

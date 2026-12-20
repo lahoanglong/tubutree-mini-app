@@ -4,8 +4,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { click, flush, render as mount, type Rendered } from '@/test-utils/dom';
 
-const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), push: vi.fn(), add: vi.fn(), phase: 'authenticated' as string, cfg: { isLoaded: true, phoneLinkEnabled: false } as Record<string, unknown> }));
+const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), push: vi.fn(), add: vi.fn(), zaloLink: vi.fn(async () => {}), phase: 'authenticated' as string, cfg: { isLoaded: true, phoneLinkEnabled: false } as Record<string, unknown> }));
 vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => m.cfg }));
+vi.mock('@/lib/auth-context', () => ({ useAuth: () => ({ startZaloLink: m.zaloLink }) }));
 vi.mock('@/components/account/phone-link-card', () => ({
   PhoneLinkCard: ({ onLinked }: { onLinked?: (p: string) => void }) => (
     <button type="button" onClick={() => onLinked?.('0901234567')}>ô gắn số điện thoại</button>
@@ -130,6 +131,24 @@ describe('Trang quay quà (web)', () => {
     await flush();
     expect(m.post.mock.calls.at(-1)![0]).toBe('/event-wheel/events/christmas-2026/enter');
     expect(button(root, 'Quay (còn 3 lượt)')).toBeDefined();
+    m.cfg = { isLoaded: true, phoneLinkEnabled: false };
+  });
+
+  it('sự kiện chỉ cho Zalo, tài khoản đăng nhập email: không có nút quay; cờ Zalo web bật thì có nút gắn Zalo quay lại đúng trang', async () => {
+    m.post.mockResolvedValue({ ...state({ tickets: 3, needsZalo: true }), welcomeText: '' });
+    m.cfg = { isLoaded: true, zaloLinkPublic: false };
+    let root = render(<EventWheelView />);
+    await flush();
+    await flush();
+    expect(root.textContent).toContain('Vòng quay này dành cho tài khoản Zalo.');
+    expect(root.textContent).not.toContain('Quay (còn 3 lượt)');
+    expect(root.textContent).not.toContain('Đăng nhập bằng Zalo');
+    m.cfg = { isLoaded: true, zaloLinkPublic: true };
+    root = render(<EventWheelView />);
+    await flush();
+    await flush();
+    await act(async () => click(button(root, 'Đăng nhập bằng Zalo')));
+    expect(m.zaloLink).toHaveBeenCalledWith(expect.stringContaining('/quay-qua'));
     m.cfg = { isLoaded: true, phoneLinkEnabled: false };
   });
 

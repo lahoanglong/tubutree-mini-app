@@ -181,7 +181,7 @@ export default function EventWheelPage({ path }: { path: string }) {
             <path d="M10 24 0 0h20Z" fill="white" stroke={event.hero} />
           </svg>
         </div>
-        {!me.needsPhone && (
+        {!me.needsPhone && !me.needsZalo && (
           <Button variant="secondary" size="lg" fullWidth loading={busy} disabled={!event.open || me.tickets < 1} onPress={spin}>
             {ended ? 'Sự kiện đã kết thúc' : !event.open ? 'Sự kiện chưa mở' : me.tickets > 0 ? `Quay (còn ${me.tickets} lượt)` : moreMissions ? 'Hết lượt, làm nhiệm vụ để quay tiếp' : W.wheelCopy.outButton}
           </Button>

@@ -16,7 +16,7 @@ import {
   type SeasonalPrizeType,
 } from '@prisma/client';
 import { normalizeEntryToken } from '../../common/attribution';
-import { isRealUser, REAL_USER_WHERE } from '../../common/real-user';
+import { isRealUser, isZaloAccountId, REAL_USER_WHERE } from '../../common/real-user';
 import { AnalyticsEventsService, type AnalyticsEventInput } from '../analytics/analytics-events.service';
 import { endOfVnDayAfterDays } from '../../common/vn-time';
 import type { Env } from '../../config/env.validation';
@@ -80,6 +80,7 @@ export interface WheelPrizeResult {
 export const EVENT_WHEEL_MESSAGES = {
   closed: 'Sự kiện chưa mở hoặc đã kết thúc.',
   needPhone: 'Bạn đăng nhập bằng tài khoản có số điện thoại để tham gia vòng quay nhé.',
+  needZalo: 'Bạn đăng nhập bằng Zalo để quay nhé.',
   noTicket: 'Bạn đã hết lượt quay. Làm thêm nhiệm vụ để nhận lượt nhé.',
   soldOut: 'Quà của vòng quay vừa phát hết. Lượt của bạn chưa bị trừ.',
   notReached: 'Bạn chưa quay đủ lượt để mở rương này.',
@@ -241,13 +242,14 @@ export class EventWheelService {
     return event.isActive && event.startsAt <= now && now < event.endsAt;
   }
 
-  private async participant(userId: string) {
+  private async participant(userId: string, requireZalo = false) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { phone: true, phoneVerifiedAt: true, zaloId: true, isBlocked: true },
     });
     if (!user || user.isBlocked || !user.phone || !isRealUser(user))
       throw new BadRequestException(M.needPhone);
+    if (requireZalo && !isZaloAccountId(user.zaloId)) throw new BadRequestException(M.needZalo);
     return {
       phone: user.phone,
       phoneHash: phoneHashOf(user.phone, this.env.get('JWT_ACCESS_SECRET', { infer: true })),
@@ -492,7 +494,7 @@ export class EventWheelService {
       (m) => m.code !== LOGIN_BONUS && (isFollowCode(m.code) ? !!m.url : true),
     );
     const [user, ledger, spins, claims, progress] = await Promise.all([
-      this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true } }),
+      this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } }),
       this.prisma.seasonalEventTicketLedger.findMany({
         where: { eventId: event.id, userId },
         select: { delta: true, reason: true, createdAt: true },
@@ -548,6 +550,7 @@ export class EventWheelService {
       milestones: cfg.milestones.map((at, i) => ({ ...chest(at, i), opened: opened.has(at) })),
       me: {
         needsPhone: !user?.phone,
+        needsZalo: cfg.requireZalo && !isZaloAccountId(user?.zaloId),
         tickets: Math.max(
           0,
           ledger.reduce((s, l) => s + l.delta, 0),
@@ -646,9 +649,9 @@ export class EventWheelService {
     const prior = await this.prisma.seasonalEventSpin.findUnique({ where: { requestKey } });
     if (prior) return { result: await this.priorResult(prior, userId), state: await this.stateOf(event, userId) };
     if (!this.isOpen(event)) throw new BadRequestException(M.closed);
-    const who = await this.participant(userId);
-    const pointsExpiresAt = await this.loyalty.pointsExpiresAt(new Date());
     const cfg = parseEventConfig(event.configJson);
+    const who = await this.participant(userId, cfg.requireZalo);
+    const pointsExpiresAt = await this.loyalty.pointsExpiresAt(new Date());
     const tier = await this.tierOfUser(userId, cfg.tiers, who.phoneVerified ? who.phone : null);
     const limit = (p: SeasonalEventPrize) =>
       cfg.dailyPacing && p.totalQuota != null ? pacedAllowance(p.totalQuota, event.startsAt, event.endsAt, new Date()) : null;
@@ -744,9 +747,9 @@ export class EventWheelService {
 
   async openChest(slug: string, at: number, userId: string) {
     const event = await this.load(slug);
-    if (!parseEventConfig(event.configJson).milestones.includes(at))
-      throw new NotFoundException(M.notReached);
-    const who = await this.participant(userId);
+    const chestCfg = parseEventConfig(event.configJson);
+    if (!chestCfg.milestones.includes(at)) throw new NotFoundException(M.notReached);
+    const who = await this.participant(userId, chestCfg.requireZalo);
     const pointsExpiresAt = await this.loyalty.pointsExpiresAt(new Date());
     const result = await this.prisma.$transaction(async (tx) => {
       await lockKey(tx, `event-wheel:user:${userId}`);

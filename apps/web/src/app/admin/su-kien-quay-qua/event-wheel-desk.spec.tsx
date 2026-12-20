@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { click, flush, render as mount, type Rendered } from '@/test-utils/dom';
+import { click, flush, render as mount, typeInto, type Rendered } from '@/test-utils/dom';
 
-const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
-vi.mock('@/lib/core-http', () => ({ coreHttp: { get: m.get, post: m.post, put: vi.fn(), patch: vi.fn() } }));
+const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), toDataURL: vi.fn() }));
+vi.mock('@/lib/core-http', () => ({ coreHttp: { get: m.get, post: m.post, put: m.put, patch: m.patch } }));
+vi.mock('qrcode', () => ({ default: { toDataURL: m.toDataURL } }));
 vi.mock('@/lib/error-text', () => ({ actionErrorText: (e: Error) => e.message }));
 
 import { EventWheelDesk } from './event-wheel-desk';
-import { wheelInviteLinks } from './invite-links';
+import { qrInviteLink, wheelInviteLinks } from './invite-links';
 
 const EVENT = { id: 'e1', slug: 'xmas-2026', title: 'Vòng quay Giáng sinh Xanh 2026', themeKey: 'christmas', bannerImage: null, startsAt: '2026-12-21T17:00:00.000Z', endsAt: '2026-12-31T17:00:00.000Z', isActive: false, freeshipThresholdVnd: 199_000, giftClaimExpireDays: 7, maxPhysicalGiftsPerUser: 1, configJson: {} };
 const DETAIL = { ...EVENT, config: { color: null, rules: [], milestones: [3], pointsTotalCap: 5_000_000, pointsPerUserCap: 20_000 }, prizes: [], missions: [] };
@@ -65,5 +66,136 @@ describe('link mời theo kênh', () => {
     const fb = links.find((l) => l.src === 'fb-page')!;
     expect(fb.url).toBe('https://tubutree.com/quay-qua?src=fb-page&utm_source=facebook&utm_medium=social&utm_campaign=xmas-wheel-2026');
     expect(links.map((l) => l.src)).toEqual(['zalo-ban-be', 'zalo-nhat-ky', 'email', 'fb-ca-nhan', 'fb-page', 'fb-ads']);
+  });
+});
+
+describe('quét để quay: link mã QR', () => {
+  it('đặt tên nơi thành src=qr-<nơi>, utm in ấn, mở trong Mini App', () => {
+    const r = qrInviteLink('Cửa hàng Q1!', { web: 'https://tubutree.com', mini: 'https://zalo.me/s/123', useMini: true })!;
+    expect(r.place).toBe('cua-hang-q1');
+    expect(r.url).toBe('https://zalo.me/s/123/quay-qua?src=qr-cua-hang-q1&utm_source=qr&utm_medium=print&utm_campaign=xmas-wheel-2026');
+    expect(qrInviteLink('cafe', { web: 'https://tubutree.com/', mini: 'x', useMini: false })!.url).toBe('https://tubutree.com/quay-qua?src=qr-cafe&utm_source=qr&utm_medium=print&utm_campaign=xmas-wheel-2026');
+  });
+  it('rỗng sau khi làm sạch thì không có link; cắt tối đa 40 ký tự', () => {
+    expect(qrInviteLink('!!!', { web: 'w', mini: 'm', useMini: false })).toBeNull();
+    expect(qrInviteLink('a'.repeat(60), { web: 'w', mini: 'm', useMini: false })!.place).toHaveLength(40);
+  });
+});
+
+describe('bàn quản trị: giải quà, hạng, nhịp ngày, QR', () => {
+  const GIFT = { sellableCount: 5, items: [{ variationId: 'v1', productId: 'p1', sku: 'NRC-100', name: 'Nước rửa chén 100ml', stock: 40, thumbnail: null }] };
+  async function openDesk() {
+    m.get.mockImplementation(async (url: string) =>
+      url.includes('gift-products') ? GIFT : url.endsWith('/events') ? [EVENT] : url.endsWith('/stats') ? STATS : DETAIL,
+    );
+    m.post.mockImplementation(async (url: string) => (url === '/pancake/sync' ? { synced: 12 } : { event: { id: 'e1' }, created: false, warnings: [] }));
+    m.put.mockResolvedValue({});
+    m.patch.mockResolvedValue({});
+    const root = render(<EventWheelDesk />);
+    await flush();
+    await act(async () => click(button(root, 'Tạo bộ Giáng sinh Xanh 2026 (chủ duyệt 20/12)')));
+    await flush();
+    return root;
+  }
+  const prizeForm = (root: ParentNode) => [...root.querySelectorAll('form')].find((f) => button(f, 'Lưu giải'))!;
+  const field = (root: ParentNode, name: string) => root.querySelector<HTMLInputElement>(`[name=${name}]`);
+  const putBody = () => m.put.mock.calls.find((c) => String(c[0]).endsWith('/prizes'))![1];
+  async function fillGift(root: ParentNode) {
+    const f = prizeForm(root);
+    typeInto(f.querySelector('[name=label]'), 'Nước rửa chén');
+    typeInto(f.querySelector('[name=type]'), 'PHYSICAL_GIFT');
+    await flush();
+    return f;
+  }
+
+  it('chọn quà hiện vật bằng ô tìm: gõ >= 2 ký tự, bấm dòng kết quả, lưu gửi sku', async () => {
+    const root = await openDesk();
+    const f = await fillGift(root);
+    typeInto(f.querySelector('input[aria-label="Tìm quà theo tên hoặc SKU"]'), 'nư');
+    await act(async () => new Promise((r) => setTimeout(r, 400)));
+    await flush();
+    expect(m.get).toHaveBeenCalledWith('/admin/event-wheel/gift-products?q=n%C6%B0');
+    expect(f.textContent).toContain('NRC-100');
+    expect(f.textContent).toContain('còn 40');
+    click(button(f, 'Nước rửa chén 100ml · NRC-100 · còn 40'));
+    click(button(f, 'Lưu giải'));
+    await flush();
+    expect(putBody().sku).toBe('NRC-100');
+  });
+
+  it('không gọi tìm khi gõ dưới 2 ký tự', async () => {
+    const root = await openDesk();
+    const f = await fillGift(root);
+    m.get.mockClear();
+    typeInto(f.querySelector('input[aria-label="Tìm quà theo tên hoặc SKU"]'), 'n');
+    await act(async () => new Promise((r) => setTimeout(r, 400)));
+    expect(m.get).not.toHaveBeenCalledWith(expect.stringContaining('gift-products'));
+  });
+
+  it('Đồng bộ từ Pancake báo số món mới đang bán', async () => {
+    const root = await openDesk();
+    const f = await fillGift(root);
+    let n = 0;
+    m.get.mockImplementation(async (url: string) => (url.includes('gift-products') ? { sellableCount: n++ === 0 ? 5 : 9, items: [] } : DETAIL));
+    click(button(f, 'Đồng bộ từ Pancake'));
+    await flush();
+    expect(m.post).toHaveBeenCalledWith('/pancake/sync');
+    expect(f.textContent).toContain('Đã đồng bộ 12 món từ Pancake, thêm 4 món đang bán.');
+  });
+
+  it('trọng số theo hạng: điền thiếu thì chặn lưu', async () => {
+    const root = await openDesk();
+    const f = await fillGift(root);
+    typeInto(field(f, 'tierNew'), '5');
+    click(button(f, 'Lưu giải'));
+    await flush();
+    expect(m.put).not.toHaveBeenCalled();
+    expect(f.textContent).toContain('Điền đủ 3 hạng hoặc để trống cả 3.');
+  });
+
+  it('trọng số theo hạng: trống cả 3 gửi null, đủ 3 gửi số nguyên', async () => {
+    const root = await openDesk();
+    const f = await fillGift(root);
+    click(button(f, 'Lưu giải'));
+    await flush();
+    expect(putBody().tierWeights).toBeNull();
+    m.put.mockClear();
+    const again = prizeForm(root);
+    typeInto(field(again, 'tierNew'), '5');
+    typeInto(field(again, 'tierBuyer'), '3');
+    typeInto(field(again, 'tierLoyal'), '0');
+    typeInto(again.querySelector('[name=label]'), 'Nước rửa chén');
+    click(button(again, 'Lưu giải'));
+    await flush();
+    expect(putBody().tierWeights).toEqual({ new: 5, buyer: 3, loyal: 0 });
+  });
+
+  it('cấu hình sự kiện gửi dailyPacing và ngưỡng hạng thân thiết', async () => {
+    const root = await openDesk();
+    const form = [...root.querySelectorAll('form')].find((f) => button(f, 'Lưu sự kiện'))!;
+    expect(field(form, 'loyalOrders')!.value).toBe('3');
+    expect(field(form, 'loyalWindowDays')!.value).toBe('180');
+    expect(field(form, 'loyalSpendVnd')!.value).toBe('1000000');
+    click(field(form, 'dailyPacing'));
+    typeInto(field(form, 'loyalOrders'), '4');
+    click(button(form, 'Lưu sự kiện'));
+    await flush();
+    const body = m.patch.mock.calls[0]![1];
+    expect(body.config.dailyPacing).toBe(true);
+    expect(body.config.tiers).toEqual({ loyalOrders: 4, loyalWindowDays: 180, loyalSpendVnd: 1_000_000 });
+  });
+
+  it('Quét để quay: nhập nơi đặt mã, dựng link src=qr-... và hiện ảnh QR', async () => {
+    m.toDataURL.mockResolvedValue('data:image/png;base64,QQ');
+    const root = await openDesk();
+    typeInto(field(root, 'qrPlace'), 'Cửa hàng Q1');
+    click(button(root, 'Tạo mã QR'));
+    await flush();
+    expect(m.toDataURL.mock.calls[0]![0]).toContain('src=qr-cua-hang-q1');
+    const img = root.querySelector<HTMLImageElement>('img[alt*="cua-hang-q1"]')!;
+    expect(img.src).toBe('data:image/png;base64,QQ');
+    const dl = [...root.querySelectorAll('a')].find((a) => a.textContent === 'Tải ảnh QR')!;
+    expect(dl.getAttribute('download')).toBe('quay-qua-qr-cua-hang-q1.png');
+    expect(root.textContent).toContain('src=qr-cua-hang-q1');
   });
 });

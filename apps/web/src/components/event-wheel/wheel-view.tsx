@@ -20,6 +20,7 @@ import {
 import * as W from '@tubutree/app-core/commerce/event-wheel';
 import { coreHttp } from '@/lib/core-http';
 import { useAuthPhase } from '@/lib/auth-phase';
+import { useAuth } from '@/lib/auth-context';
 import { actionErrorText, loadErrorText } from '@/lib/error-text';
 import { ui } from '@/lib/guest-ui';
 import { usePublicConfig } from '@/lib/use-public-config';
@@ -51,6 +52,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
   const phase = useAuthPhase();
   const router = useRouter();
   const cfg = usePublicConfig();
+  const { startZaloLink } = useAuth();
   const from = useRef<WheelAttribution>({ platform: 'web' });
   const [st, setSt] = useState<WheelState | null>(null);
   const [error, setError] = useState('');
@@ -128,7 +130,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
   const me = guest ? null : st.me;
   const ended = !event.open && W.wheelEnded(event, Date.now());
   const moreMissions = !!me?.groups.some((g) => g.items.some((m) => m.kind !== 'done'));
-  const outOfTurns = !!me && event.open && !me.needsPhone && me.tickets < 1 && !moreMissions;
+  const outOfTurns = !!me && event.open && !me.needsPhone && !me.needsZalo && me.tickets < 1 && !moreMissions;
   const done = (out: WheelOutcome) => {
     apply(out.state);
     setWin(out.result);
@@ -223,7 +225,7 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
               <path d="M10 24 0 0h20Z" fill="white" stroke={event.hero} />
             </svg>
           </div>
-          {me && !me.needsPhone && (
+          {me && !me.needsPhone && !me.needsZalo && (
             <button type="button" className={`${ui.btnSecondary} w-full`} disabled={!event.open || me.tickets < 1 || busy} aria-busy={busy || undefined} onClick={spin}>
               {spinLabel}
             </button>
@@ -234,6 +236,17 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
         {!me && (
           <div className={card}>
             <LoginRequired message={W.wheelCopy.guest(event)} returnTo={returnTo} />
+          </div>
+        )}
+        {me?.needsZalo && !me.needsPhone && (
+          <div className={card}>
+            <p className="text-sm text-[color:var(--color-text-primary)]">{W.wheelCopy.needZalo}</p>
+            {/* Đăng nhập Zalo trên web chờ Zalo duyệt ứng dụng (cờ auth.zalo_link_public): cờ tắt thì chỉ báo chữ. */}
+            {cfg.zaloLinkPublic === true && (
+              <button type="button" className={`${ui.btnPrimary} mt-3 w-full`} onClick={() => void startZaloLink(returnTo).catch(fail)}>
+                {W.wheelCopy.loginZalo}
+              </button>
+            )}
           </div>
         )}
         {me?.needsPhone && (

@@ -26,6 +26,8 @@ export interface EventWheelConfig {
   pointsPerUserCap: number | null;
   /** Suất từng giải và trần tổng Điểm Xanh mở dần theo giờ của cả sự kiện; phần chưa phát cộng dồn sang sau. */
   dailyPacing: boolean;
+  /** Chỉ tài khoản đăng nhập Zalo mới quay (chủ 20/12 13:55): Mini App lấy SĐT sẵn, web đăng nhập Zalo rồi gắn SĐT bằng mã. */
+  requireZalo: boolean;
   /** Ngưỡng hạng khách (Thân thiết) để bốc theo trọng số từng hạng. */
   tiers: TierRules;
 }
@@ -64,6 +66,7 @@ export function parseEventConfig(raw: unknown): EventWheelConfig {
     pointsTotalCap: capOf(o.pointsTotalCap),
     pointsPerUserCap: capOf(o.pointsPerUserCap),
     dailyPacing: o.dailyPacing === true,
+    requireZalo: o.requireZalo === true,
     tiers: parseTierRules(o.tiers),
   };
 }
