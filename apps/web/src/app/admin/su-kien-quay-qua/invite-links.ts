@@ -1,16 +1,17 @@
 /**
- * Link mời vào trang quay theo kênh (bản nháp nội dung 20/12, phần 2): kênh Zalo mở thẳng trang quay trong Mini App, kênh khác mở web.
+ * Link mời vào trang quay theo kênh: mọi kênh, kể cả Zalo, mở trang quay trên web. Mini App chưa được Zalo duyệt phát hành, link
+ * zalo.me/s/... khách bấm vào không quay được.
  * `src` theo khuôn [a-z0-9_-] mà web và Mini App đọc để bàn quản trị đếm theo nguồn.
  */
 const CAMPAIGN = 'xmas-wheel-2026';
 
 const CHANNELS = [
-  { label: 'Tin Zalo bạn bè', src: 'zalo-ban-be', utmSource: 'zalo', medium: 'tin-nhan', mini: true },
-  { label: 'Nhật ký / Story Zalo', src: 'zalo-nhat-ky', utmSource: 'zalo', medium: 'nhat-ky', mini: true },
-  { label: 'Email', src: 'email', utmSource: 'email', medium: 'email', mini: false },
-  { label: 'Facebook cá nhân', src: 'fb-ca-nhan', utmSource: 'facebook', medium: 'social', mini: false },
-  { label: 'Facebook Page', src: 'fb-page', utmSource: 'facebook', medium: 'social', mini: false },
-  { label: 'Quảng cáo Page', src: 'fb-ads', utmSource: 'facebook', medium: 'paid', mini: false },
+  { label: 'Tin Zalo bạn bè', src: 'zalo-ban-be', utmSource: 'zalo', medium: 'tin-nhan' },
+  { label: 'Nhật ký / Story Zalo', src: 'zalo-nhat-ky', utmSource: 'zalo', medium: 'nhat-ky' },
+  { label: 'Email', src: 'email', utmSource: 'email', medium: 'email' },
+  { label: 'Facebook cá nhân', src: 'fb-ca-nhan', utmSource: 'facebook', medium: 'social' },
+  { label: 'Facebook Page', src: 'fb-page', utmSource: 'facebook', medium: 'social' },
+  { label: 'Quảng cáo Page', src: 'fb-ads', utmSource: 'facebook', medium: 'paid' },
 ] as const;
 
 /** Mã QR in ấn: `src=qr-<nơi>`; nơi chỉ giữ [a-z0-9-] (bỏ dấu), tối đa 40 ký tự để vừa khuôn `src` của máy chủ. */
@@ -32,9 +33,9 @@ export function qrInviteLink(place: string, base: { web: string; mini: string; u
   return { place: slug, src, url: `${root}/quay-qua?${q.toString()}` };
 }
 
-export function wheelInviteLinks(base: { web: string; mini: string }): { label: string; src: string; url: string }[] {
+export function wheelInviteLinks(base: { web: string }): { label: string; src: string; url: string }[] {
+  const root = base.web.replace(/\/$/, '');
   return CHANNELS.map((c) => {
-    const root = (c.mini ? base.mini : base.web).replace(/\/$/, '');
     const q = new URLSearchParams({ src: c.src, utm_source: c.utmSource, utm_medium: c.medium, utm_campaign: CAMPAIGN });
     return { label: c.label, src: c.src, url: `${root}/quay-qua?${q.toString()}` };
   });

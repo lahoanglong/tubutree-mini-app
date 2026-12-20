@@ -59,10 +59,12 @@ describe('bàn quản trị vòng quay', () => {
 });
 
 describe('link mời theo kênh', () => {
-  it('Zalo mở thẳng trang quay trong Mini App, kênh khác mở web; đều có src và utm', () => {
-    const links = wheelInviteLinks({ web: 'https://tubutree.com', mini: 'https://zalo.me/s/123' });
+  it('mọi kênh, kể cả Zalo, mở trang quay trên web (Mini App chưa phát hành); đều có src và utm', () => {
+    const links = wheelInviteLinks({ web: 'https://tubutree.com/' });
     const zalo = links.find((l) => l.src === 'zalo-ban-be')!;
-    expect(zalo.url).toBe('https://zalo.me/s/123/quay-qua?src=zalo-ban-be&utm_source=zalo&utm_medium=tin-nhan&utm_campaign=xmas-wheel-2026');
+    expect(zalo.url).toBe('https://tubutree.com/quay-qua?src=zalo-ban-be&utm_source=zalo&utm_medium=tin-nhan&utm_campaign=xmas-wheel-2026');
+    expect(links.find((l) => l.src === 'zalo-nhat-ky')!.url).toBe('https://tubutree.com/quay-qua?src=zalo-nhat-ky&utm_source=zalo&utm_medium=nhat-ky&utm_campaign=xmas-wheel-2026');
+    expect(links.every((l) => l.url.startsWith('https://tubutree.com/quay-qua?'))).toBe(true);
     const fb = links.find((l) => l.src === 'fb-page')!;
     expect(fb.url).toBe('https://tubutree.com/quay-qua?src=fb-page&utm_source=facebook&utm_medium=social&utm_campaign=xmas-wheel-2026');
     expect(links.map((l) => l.src)).toEqual(['zalo-ban-be', 'zalo-nhat-ky', 'email', 'fb-ca-nhan', 'fb-page', 'fb-ads']);

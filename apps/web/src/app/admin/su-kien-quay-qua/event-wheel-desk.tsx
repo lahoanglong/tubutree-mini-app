@@ -435,7 +435,7 @@ export function EventWheelDesk() {
           <details className={card}>
             <summary className="flex min-h-[44px] items-center text-sm font-semibold">Link mời theo kênh</summary>
             <ul className="space-y-2 pt-2 text-sm">
-              {wheelInviteLinks({ web: typeof window === 'undefined' ? '' : window.location.origin, mini: miniAppLink() }).map((l) => (
+              {wheelInviteLinks({ web: typeof window === 'undefined' ? '' : window.location.origin }).map((l) => (
                 <li key={l.src}>
                   <span className="block text-xs text-stone-600">{l.label}</span>
                   <code className="block break-all">{l.url}</code>
