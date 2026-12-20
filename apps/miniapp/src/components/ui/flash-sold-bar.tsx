@@ -5,7 +5,7 @@ export interface FlashSoldBarProps {
   /** Phần trăm suất đã bán, 0–100; số rác coi như chưa bán. */
   soldPct: number;
   soldOut?: boolean;
-  /** Suất còn (`quota - soldCount` công khai, máy chủ đã kẹp theo tồn kho): còn 1–5 thì chữ in đúng số. */
+  /** Tồn thật còn (`stockLeft` của danh sách Giờ vàng): còn 1–5 thì chữ in đúng số. */
   left?: number;
   /** Màu rãnh. 'flash' (mặc định) là cam nhạt cho thẻ trên nền trắng; 'neutral' cho thanh đặt trên nền cam nhạt (PDP), nơi rãnh cam sẽ chìm mất. */
   track?: 'flash' | 'neutral';

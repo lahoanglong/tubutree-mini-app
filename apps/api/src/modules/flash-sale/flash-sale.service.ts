@@ -25,7 +25,7 @@ import { assertStaffDailyBudget, loadStaffCouponCaps, type CouponActor } from '.
 import { markCronSkipped, TrackCron } from '../../common/cron-run/track-cron';
 import { runExclusive } from '../../common/cron-leader/run-exclusive';
 import { publicImage } from '../../common/public-image';
-import { ACTIVE_FLASH_ORDER_BY, activeFlashWhere, publicFlashQuota } from './flash-active';
+import { ACTIVE_FLASH_ORDER_BY, activeFlashWhere, flashStockLeft, publicFlashQuota } from './flash-active';
 import { notifyAdmins } from '../../common/notify-admins';
 import { FLASH_MAX_DISCOUNT_DEFAULT, FLASH_MAX_DISCOUNT_KEY, flashHiddenReason, readFlashBounds, type FlashBounds } from './flash-hidden';
 import { markCardPricesChanged } from '../catalog/card-price-signal';
@@ -81,6 +81,8 @@ export interface FlashSlotItemDTO {
   salePrice: number | null;
   soldCount: number;
   quota: number;
+  /** Tồn thật 1..LOW_STOCK_NOTICE khi chính tồn là giới hạn (`flashStockLeft`); còn lại không gửi. */
+  stockLeft?: number;
   soldOut: boolean;
   perUserLimit: number;
 }
@@ -335,6 +337,7 @@ export class FlashSaleService {
         salePrice: it.variation.salePrice,
         soldCount: it.soldCount,
         quota: publicFlashQuota(it),
+        stockLeft: flashStockLeft(it),
         perUserLimit: it.perUserLimit,
         endAt: it.flashSale.endAt,
         // App đếm ngược theo giờ máy chủ chứ không theo đồng hồ điện thoại (điện thoại khách hay lệch vài phút).
@@ -457,6 +460,7 @@ export class FlashSaleService {
         salePrice: it.variation.salePrice,
         soldCount: it.soldCount,
         quota: publicFlashQuota(it),
+        stockLeft: flashStockLeft(it),
         soldOut: it.soldCount >= publicFlashQuota(it),
         perUserLimit: it.perUserLimit,
       }));

@@ -37,7 +37,14 @@ describe('FlashSlotItem: khung đang diễn ra', () => {
     expect(container.textContent).toContain('79.000đ');
     expect(container.textContent).toContain('129.000đ');
     expect(screen.getByText('Tối đa 5/khách')).toBeInTheDocument();
-    expect(screen.getByText('Còn 4 sản phẩm')).toBeInTheDocument();
+    expect(screen.getByText('Đã bán 60%')).toBeInTheDocument();
+  });
+
+  it('máy chủ báo tồn thật là giới hạn (stockLeft) thì thanh in đúng số còn; suất còn ít mà kho dư thì vẫn là phần trăm', () => {
+    const { rerender } = render(<FlashSlotItem item={{ ...ITEM, stockLeft: 3 }} {...base} />);
+    expect(screen.getByText('Còn 3 sản phẩm')).toBeInTheDocument();
+    rerender(<FlashSlotItem item={{ ...ITEM, soldCount: 9 }} {...base} />);
+    expect(screen.getByText('Sắp hết')).toBeInTheDocument();
   });
 
   it('nút Mua ngay mang tên sản phẩm, bấm gọi onBuy và không mở trang sản phẩm', () => {

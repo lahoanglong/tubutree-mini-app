@@ -8,8 +8,8 @@ const LOW_LEFT_MAX = 5;
 
 /**
  * Chữ của thanh % đã bán (thanh chỉ để trang trí, chữ mang thông tin): hết suất > còn 1–5 "Còn n sản phẩm" > từ 90% "Sắp hết" >
- * có bán "Đã bán n%" > chưa bán "Vừa mở bán". `left` là `quota - soldCount` của danh sách công khai, máy chủ đã kẹp theo tồn kho
- * thật nên số in ra là hàng có thật; không biết hoặc không phải số nguyên dương thì bỏ qua. Phần trăm làm tròn trước khi chia khoảng.
+ * có bán "Đã bán n%" > chưa bán "Vừa mở bán". `left` là `stockLeft` của danh sách công khai: tồn kho thật, máy chủ chỉ gửi
+ * khi chính tồn là giới hạn (suất còn dư không phải khan hiếm); không có hoặc không phải số nguyên dương thì bỏ qua. Phần trăm làm tròn trước khi chia khoảng.
  */
 export function flashSoldText(pct: number, soldOut: boolean, left?: number): string {
   if (soldOut) return fillBootCopy('flash.soldOut');

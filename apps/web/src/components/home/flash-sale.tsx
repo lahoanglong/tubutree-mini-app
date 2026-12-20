@@ -263,7 +263,7 @@ export function ActiveFlashCard({
       footerHeight={SOLD_FOOTER_HEIGHT}
       footer={
         <div style={{ height: SOLD_FOOTER_HEIGHT, paddingTop: 4, boxSizing: 'border-box' }}>
-          <FlashSoldBar soldPct={soldPct} soldOut={item.quota > 0 && item.soldCount >= item.quota} left={item.quota - item.soldCount} tone={greenHour ? 'green' : 'flash'} />
+          <FlashSoldBar soldPct={soldPct} soldOut={item.quota > 0 && item.soldCount >= item.quota} left={item.stockLeft} tone={greenHour ? 'green' : 'flash'} />
         </div>
       }
     />
