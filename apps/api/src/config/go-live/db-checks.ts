@@ -158,6 +158,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   '20261219040000_partner_order_pushes_cancel_acked_at',
   // Bảng cart_recovery_reminders mới (cờ nhắc giỏ an toàn tắt) và chỉ mục carts(updatedAt); image cũ không đọc, không ghi bảng này, lock_timeout 5s.
   '20261220000000_cart_recovery_reminders',
+  // Chỉ dữ liệu: hạ một dòng system_configs `reviews.photo_reward_points` từ 100 xuống 50 (khi còn đúng 100) và ghi một dòng system_config_history;
+  // không đổi cấu trúc, image cũ vẫn đọc khoá này từ DB.
+  '20261220100000_photo_reward_points_50',
 ];
 
 /**
