@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { AlertTriangle, ChevronDown } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import { findGeoOption, geoOptionKey } from '@tubutree/app-core/geo-option';
 import { getProvinces, getCommunes } from '@/lib/geo-client';
 import { ui } from '@/lib/guest-ui';
 import { AddressLocationSheet } from '@/components/address-location-sheet';
@@ -55,8 +56,10 @@ export function GeoPicker({
     enabled: !!value.provinceCode,
     staleTime: Infinity,
   });
-  const provinceName = provincesQ.data?.find((p) => p.code === value.provinceCode)?.name ?? value.province;
-  const wardName = communesQ.data?.find((c) => c.code === value.wardCode)?.name ?? value.ward;
+  const provinceOpt = findGeoOption(provincesQ.data ?? [], value.provinceCode, value.province);
+  const wardOpt = findGeoOption(communesQ.data ?? [], value.wardCode, value.ward);
+  const provinceName = provinceOpt?.name ?? value.province;
+  const wardName = wardOpt?.name ?? value.ward;
   const status = (q: { isLoading: boolean; isError: boolean }) => (q.isError ? 'error' : q.isLoading ? 'loading' : 'ready');
 
   return (
@@ -140,11 +143,11 @@ export function GeoPicker({
           listId={`${provinceId}-list`}
           title="Tỉnh/Thành phố"
           options={provincesQ.data ?? []}
-          value={value.provinceCode}
+          value={provinceOpt ? geoOptionKey(provinceOpt) : ''}
           status={status(provincesQ)}
           onRetry={() => void provincesQ.refetch()}
           onSelect={(o) => {
-            if (o.code === value.provinceCode) return;
+            if (o.code === value.provinceCode && o.name === provinceName) return;
             onChange({ province: o.name, provinceCode: o.code, ward: '', wardCode: '' });
             // Sheet tỉnh gọi onClose ngay sau onSelect; onClose chỉ đóng khi vẫn đang ở bước tỉnh nên bước Phường/Xã giữ nguyên.
             setOpen('ward');
@@ -157,7 +160,7 @@ export function GeoPicker({
         listId={`${wardId}-list`}
         title="Phường/Xã"
         options={communesQ.data ?? []}
-        value={value.wardCode}
+        value={wardOpt ? geoOptionKey(wardOpt) : ''}
         status={status(communesQ)}
         onRetry={() => void communesQ.refetch()}
         onSelect={(o) => onChange({ ...value, ward: o.name, wardCode: o.code })}

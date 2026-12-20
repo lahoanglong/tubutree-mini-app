@@ -234,6 +234,29 @@ describe('GeoPicker — sheet chọn địa giới (W42B)', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
+  it('tỉnh cũ chung mã sau sáp nhập (dữ liệu Pancake thật): ô hiện đúng tỉnh khách chọn, chỉ một dòng có dấu chọn, đổi sang tỉnh chung mã được (xoá phường như mọi lần đổi tỉnh)', async () => {
+    const MERGED = [
+      { code: '84_VN129', name: 'Bà Rịa-Vũng Tàu' },
+      { code: '84_VN129', name: 'Bình Dương' },
+      { code: '84_VN129', name: 'Hồ Chí Minh' },
+    ];
+    const api = mockFetch({ '/geo/provinces': { body: MERGED }, '/geo/communes': { body: COMMUNES } });
+    vi.stubGlobal('fetch', vi.fn(api.fn));
+    const spy = vi.fn();
+    const c = mount(
+      <Host initial={{ province: 'Hồ Chí Minh', provinceCode: '84_VN129', ward: 'Phường Bến Nghé', wardCode: 'c3' }} spy={spy} />,
+    ).container;
+    await flush();
+    expect(selectByLabel(c, 'Tỉnh/Thành phố')?.textContent).toContain('Hồ Chí Minh');
+    click(selectByLabel(c, 'Tỉnh/Thành phố'));
+    const picked = Array.from(sheet('Tỉnh/Thành phố')!.querySelectorAll('[role="option"][aria-selected="true"]'));
+    expect(picked.map((o) => o.textContent?.trim())).toEqual(['Hồ Chí Minh']);
+    chooseGeo(c, 'Tỉnh/Thành phố', 'Bình Dương');
+    await flush();
+    expect(spy).toHaveBeenLastCalledWith({ province: 'Bình Dương', provinceCode: '84_VN129', ward: '', wardCode: '' });
+    expect(selectByLabel(c, 'Tỉnh/Thành phố')?.textContent).toContain('Bình Dương');
+  });
+
   it('Enter khi chỉ còn một kết quả chọn luôn dòng đó', async () => {
     const spy = vi.fn();
     const c = await setup(HCM, spy);

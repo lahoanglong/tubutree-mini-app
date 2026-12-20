@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { AlertTriangle, Check } from 'lucide-react';
+import { geoOptionKey } from '@tubutree/app-core/geo-option';
 import type { GeoOption } from '@/lib/geo-client';
 import { includesFolded } from '@/lib/vn-fold';
 import { ui } from '@/lib/guest-ui';
@@ -19,7 +20,7 @@ export interface AddressLocationSheetProps {
   /** Tên bước ("Tỉnh/Thành phố", "Phường/Xã"): tiêu đề sheet và nhãn danh sách. */
   title: string;
   options: readonly GeoOption[];
-  /** Mã đang chọn; dòng đó có dấu tích và aria-selected. */
+  /** `geoOptionKey` của dòng đang chọn (mã thôi không đủ: nhiều tỉnh cũ chung mã); dòng đó có dấu tích và aria-selected. */
   value: string;
   status: 'loading' | 'error' | 'ready';
   onRetry?: () => void;
@@ -97,10 +98,11 @@ export function AddressLocationSheet({
           )}
           {status === 'ready' &&
             shown.map((o) => {
-              const selected = o.code === value;
+              const key = geoOptionKey(o);
+              const selected = key === value;
               return (
                 <button
-                  key={o.code}
+                  key={key}
                   type="button"
                   role="option"
                   data-code={o.code}
