@@ -223,8 +223,8 @@ export default function EventWheelPage({ path }: { path: string }) {
           type="button"
           aria-label={FX.wheelFxCopy.sound}
           aria-pressed={!muted}
-          className="absolute flex items-center justify-center"
-          style={{ top: '.25rem', right: '.25rem', width: '2.75rem', height: '2.75rem', color: 'white', background: 'none', border: 0 }}
+          className="absolute flex min-h-11 min-w-11 items-center justify-center"
+          style={{ top: 4, right: 4 }}
           onClick={() => sfx.setMuted(!muted)}
         >
           {muted ? <VolumeX size={20} aria-hidden /> : <Volume2 size={20} aria-hidden />}
