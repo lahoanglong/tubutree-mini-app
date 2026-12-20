@@ -16,7 +16,7 @@ export function DiscoverRails({ data }: { data: DiscoverRailsData }) {
         const to = discoverSeeAll(rail, 'miniapp');
         return (
           <Section key={rail.zone} id={`browse-discover-${rail.zone}`}>
-            <div style={{ padding: '0 16px' }}>
+            <div style={{ padding: '0 var(--space-inset-page)' }}>
               <SectionHeader title={title} action={to ? { to } : undefined} />
             </div>
             <ProductRail items={rail.items} variant="rail-sm" label={title} listSource={`search_discover_${rail.zone}`} />

@@ -623,6 +623,8 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/flash-sales/active', []);
       // Cờ catalog.search_popular_enabled tắt (mặc định) thì API trả `terms: []`: ô tìm trống không có hàng chip.
       api.fallback('GET', '/search/popular', { terms: [] });
+      // Cờ catalog.discover_search_enabled tắt (mặc định) thì API trả kệ rỗng: trang kết quả tìm không có kệ liên khu.
+      api.fallback('GET', '/search/discover', { intent: null, rails: [] });
       // Combo ưu đãi / Mua kèm (PDP) và kệ Combo tiết kiệm (Trang chủ) là công khai và tự ẩn khi rỗng: mặc định không có bộ nào.
       api.fallback('GET', '/bundles/combos', []);
       api.fallback('GET', '/products/facets', { facets: [] });
