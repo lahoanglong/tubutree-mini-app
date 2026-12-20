@@ -7,6 +7,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { SELLABLE_PANCAKE_VARIATION_WHERE } from '../cart/sellable';
+import { escapePrismaLike, foldVietnamese } from '../catalog/search-text';
 import type {
   CloneSeasonalEventDto,
   CreateSeasonalEventDto,
@@ -355,6 +356,43 @@ export class EventWheelAdminService {
     });
     if ('raced' in event) return { event: event.raced, created: false, warnings: [] };
     return { event, created: true, warnings };
+  }
+
+  /**
+   * Ô chọn quà hiện vật: phân loại đang bán (kho Tubu giao, đang hiện, còn hàng) tìm theo tên sản phẩm hoặc SKU. `sellableCount` là tổng
+   * phân loại đang bán, để bàn admin so trước/sau khi bấm "Đồng bộ từ Pancake" và báo số món thêm.
+   */
+  async giftProducts(raw: string) {
+    const sellable = { ...SELLABLE_PANCAKE_VARIATION_WHERE, stock: { gt: 0 } };
+    const q = raw.trim();
+    const [rows, sellableCount] = await Promise.all([
+      q.length < 2
+        ? Promise.resolve([])
+        : this.prisma.variation.findMany({
+            where: {
+              ...sellable,
+              OR: [
+                { product: { ...sellable.product, nameSearch: { contains: escapePrismaLike(foldVietnamese(q)) } } },
+                { sku: { contains: escapePrismaLike(q), mode: 'insensitive' } },
+              ],
+            },
+            orderBy: [{ stock: 'desc' }, { id: 'asc' }],
+            take: 20,
+            select: { id: true, sku: true, name: true, stock: true, productId: true, product: { select: { name: true, thumbnail: true } } },
+          }),
+      this.prisma.variation.count({ where: sellable }),
+    ]);
+    return {
+      sellableCount,
+      items: rows.map((v) => ({
+        variationId: v.id,
+        productId: v.productId,
+        sku: v.sku,
+        name: v.name ? `${v.product.name} · ${v.name}` : v.product.name,
+        stock: v.stock,
+        thumbnail: v.product.thumbnail ?? null,
+      })),
+    };
   }
 
   async savePrize(eventId: string, dto: SavePrizeDto) {

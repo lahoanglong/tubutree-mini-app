@@ -36,6 +36,7 @@ const EXPECTED: Record<string, Access> = {
   'POST /admin/event-wheel/events': ADMIN_ONLY,
   'POST /admin/event-wheel/seed-christmas': ADMIN_ONLY,
   'POST /admin/event-wheel/presets/xmas-2026': ADMIN_ONLY,
+  'GET /admin/event-wheel/gift-products': ADMIN_ONLY,
   'GET /admin/event-wheel/events/:id': ADMIN_ONLY,
   'PATCH /admin/event-wheel/events/:id': ADMIN_ONLY,
   'POST /admin/event-wheel/events/:id/clone': ADMIN_ONLY,

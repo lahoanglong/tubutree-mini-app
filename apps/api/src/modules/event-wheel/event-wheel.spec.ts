@@ -295,6 +295,24 @@ describe('Admin: số suất quà hiện vật không vượt tồn kho', () => 
     return { svc, create, update };
   };
 
+  it('v2: ô chọn quà chỉ tìm phân loại đang bán (kho Tubu giao, còn hàng), theo tên; kèm tổng số món đang bán để báo số món thêm sau khi đồng bộ', async () => {
+    const findMany = jest.fn(async () => [
+      { id: 'v1', sku: 'S1', name: 'Chai 100ml', stock: 7, productId: 'pr1', product: { name: 'Nước rửa chén', thumbnail: 'https://x/1.jpg' } },
+    ]);
+    const count = jest.fn(async () => 42);
+    const svc = new EventWheelAdminService({ variation: { findMany, count } } as any);
+    const out = await svc.giftProducts('rửa chén');
+    expect(out).toEqual({
+      sellableCount: 42,
+      items: [{ variationId: 'v1', productId: 'pr1', sku: 'S1', name: 'Nước rửa chén · Chai 100ml', stock: 7, thumbnail: 'https://x/1.jpg' }],
+    });
+    const where = (findMany.mock.calls[0] as any)[0].where;
+    expect(where).toMatchObject({ isActive: true, stock: { gt: 0 }, product: { isActive: true, approvalStatus: 'APPROVED', fulfilment: 'TUBU' } });
+    expect(JSON.stringify(where)).toContain('rua chen');
+    expect((count.mock.calls[0] as any)[0].where).toMatchObject({ isActive: true, stock: { gt: 0 } });
+    expect((await svc.giftProducts(' ')).items).toEqual([]);
+  });
+
   it('v2: lưu trọng số theo hạng và gắn quà với sản phẩm của SKU; bộ trọng số thiếu hạng thì bị chặn', async () => {
     const { svc, create } = make(10, 0);
     await svc.savePrize('e1', { ...dto(5), tierWeights: { new: 1, buyer: 2, loyal: 3 } });
