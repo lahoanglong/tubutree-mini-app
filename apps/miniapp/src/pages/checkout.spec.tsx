@@ -32,7 +32,6 @@ const mocks = vi.hoisted(() => ({
   getCheckoutPickupOptions: vi.fn(),
   coreGet: vi.fn(),
   getBankQr: vi.fn(),
-  getZaloCheckoutConfig: vi.fn(),
   publicConfig: { isLoaded: true, waste: { enabled: true, dropoff: true, mailin: true, pickup: false }, orderZaloEnabled: false as boolean, giftWrapEnabled: false as boolean },
   user: { id: 'u1', fullName: 'Long', phone: '0900000000' as string | null, walletBalance: 0, pointsBalance: 0, pointsConvertedBalance: 0 },
   sfCtx: { slug: null as string | null, referralCode: null as string | null, kind: 'ctv' as 'ctv' | 'brand', referralEligible: null as boolean | null, linkCode: null as string | null },
@@ -109,7 +108,6 @@ vi.mock('../components/checkout/voucher-sheet', () => ({
 vi.mock('../services/payment-api', () => ({
   getBankQr: (...a: unknown[]) => mocks.getBankQr(...a),
   // Không đặt giá trị thì coi như máy chủ chưa bật thanh toán Zalo.
-  getZaloCheckoutConfig: (...a: unknown[]) => mocks.getZaloCheckoutConfig(...a) ?? Promise.resolve({ enabled: false }),
 }));
 vi.mock('../components/checkout/order-success', () => ({ OrderSuccess: () => <div data-testid="order-success" /> }));
 vi.mock('../services/zmp-bridge', async (orig) => ({ ...(await orig<Record<string, unknown>>()), callPhone: mocks.callPhone }));
@@ -4611,22 +4609,11 @@ describe('CheckoutPage — địa chỉ gọn, đổi trong 2 chạm, xem trư�
     expect(mocks.getBankQr).toHaveBeenCalledWith('TT009');
   });
 
-  it('máy chủ bật thanh toán Zalo: có lựa chọn, đặt đơn xong sang màn thanh toán Zalo của đúng đơn', async () => {
-    mocks.checkoutQuote.mockResolvedValue(QUOTE);
-    mocks.getZaloCheckoutConfig.mockResolvedValueOnce({ enabled: true });
-    mocks.placeOrder.mockResolvedValue({ id: 'o9', code: 'TT009', paymentMethod: 'ZALOPAY' });
-    renderPage();
-    await placeBtn();
-    fireEvent.click(await within(paymentBox()).findByRole('radio', { name: /Thanh toán qua Zalo/ }));
-    await placeOrderClick();
-    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/zalo-payment/TT009', { replace: true }));
-  });
-
-  it('máy chủ chưa bật thanh toán Zalo: không có lựa chọn này', async () => {
+  it('Mini không có Thanh toán qua Zalo (không tích hợp Checkout SDK): chỉ COD, chuyển khoản, Ví', async () => {
     mocks.checkoutQuote.mockResolvedValue(QUOTE);
     renderPage();
     await placeBtn();
-    await waitFor(() => expect(mocks.getZaloCheckoutConfig).toHaveBeenCalled());
+    expect(within(paymentBox()).getByRole('radio', { name: /Chuyển khoản ngân hàng/ })).toBeInTheDocument();
     expect(within(paymentBox()).queryByRole('radio', { name: /Thanh toán qua Zalo/ })).toBeNull();
   });
 });
