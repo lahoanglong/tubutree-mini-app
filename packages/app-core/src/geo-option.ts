@@ -17,9 +17,5 @@ export function findGeoOption<T extends GeoOptionLike>(
   code: string,
   name?: string,
 ): T | undefined {
-  if (!code) return undefined;
-  return (
-    (name ? options.find((o) => o.code === code && o.name === name) : undefined) ??
-    options.find((o) => o.code === code)
-  );
+  return options.find((o) => o.code === code && o.name === name) ?? options.find((o) => o.code === code);
 }

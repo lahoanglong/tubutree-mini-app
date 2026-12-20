@@ -223,7 +223,7 @@ function GeoSelect({
           )}
           {shown.map((o) => (
             <button
-              key={`${o.code}|${o.name}`}
+              key={o.code + o.name}
               type="button"
               role="option"
               aria-selected={o === selected}
