@@ -1,7 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SFX_CUES } from '../game-hub/sfx';
 import { wheelStopAngle } from './event-wheel';
-import { SPIN_ACCEL, animateSpin, confettiBits, spinEase, throttle, wheelInviteUrl, wheelShareable, wheelSlot, wheelTheme, WHEEL_THEMES } from './wheel-fx';
+import {
+  SPIN_ACCEL,
+  animateSpin,
+  confettiBits,
+  spinEase,
+  throttle,
+  wheelInviteUrl,
+  wheelShareable,
+  wheelSlot,
+  wheelTheme,
+  WHEEL_THEMES,
+} from './wheel-fx';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -98,7 +109,8 @@ describe('tiếng kim gõ', () => {
   it('là một nốt ngắn, nhỏ hơn mọi cue khác (gõ vài chục lần mỗi lượt quay)', () => {
     expect(SFX_CUES.tick).toHaveLength(1);
     expect(SFX_CUES.tick[0]!.dur).toBeLessThanOrEqual(0.04);
-    for (const n of Object.values(SFX_CUES).flat()) expect(SFX_CUES.tick[0]!.gain).toBeLessThanOrEqual(n.gain);
+    for (const n of Object.values(SFX_CUES).flat())
+      expect(SFX_CUES.tick[0]!.gain).toBeLessThanOrEqual(n.gain);
   });
 });
 
@@ -127,16 +139,24 @@ describe('wheelTheme', () => {
 
 describe('wheelInviteUrl', () => {
   it('link trang sự kiện kèm nguồn chia sẻ và mã giới thiệu, không có gì khác của khách', () => {
-    expect(wheelInviteUrl('xmas-2026', 'KHACH01')).toBe('https://tubutree.com/su-kien/xmas-2026?src=share&ref=KHACH01');
+    expect(wheelInviteUrl('xmas-2026', 'KHACH01')).toBe(
+      'https://tubutree.com/su-kien/xmas-2026?src=share&ref=KHACH01',
+    );
   });
 
   it('mã sai khuôn hay thiếu thì bỏ', () => {
-    expect(wheelInviteUrl('xmas-2026', '0912 345 678')).toBe('https://tubutree.com/su-kien/xmas-2026?src=share');
-    expect(wheelInviteUrl('xmas-2026', null)).toBe('https://tubutree.com/su-kien/xmas-2026?src=share');
+    expect(wheelInviteUrl('xmas-2026', '0912 345 678')).toBe(
+      'https://tubutree.com/su-kien/xmas-2026?src=share',
+    );
+    expect(wheelInviteUrl('xmas-2026', null)).toBe(
+      'https://tubutree.com/su-kien/xmas-2026?src=share',
+    );
   });
 
   it('slug lạ được mã hoá', () => {
-    expect(wheelInviteUrl('a b', 'R1', 'https://x.vn/')).toBe('https://x.vn/su-kien/a%20b?src=share&ref=R1');
+    expect(wheelInviteUrl('a b', 'R1', 'https://x.vn/')).toBe(
+      'https://x.vn/su-kien/a%20b?src=share&ref=R1',
+    );
   });
 });
 

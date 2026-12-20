@@ -14,7 +14,12 @@ const FONT = 'Inter, system-ui, sans-serif';
 
 export interface WheelCardCtx extends PosterCtx, ConfettiCtx {
   fillStyle: unknown;
-  createLinearGradient(x0: number, y0: number, x1: number, y1: number): { addColorStop(o: number, c: string): void };
+  createLinearGradient(
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+  ): { addColorStop(o: number, c: string): void };
   drawImage(img: unknown, dx: number, dy: number, dw: number, dh: number): void;
 }
 
@@ -44,12 +49,20 @@ function sprinkle(ctx: WheelCardCtx, theme: WheelTheme): void {
   for (let i = 0; i < 36; i++) {
     const x = (i * 337) % WHEEL_CARD_W;
     const y = ((i * 211) % 300) + (i % 2 ? 1010 : 0);
-    drawConfettiBit(ctx, { x, y, r: i, size: 14 + (i % 4) * 5, color: theme.confetti[i % theme.confetti.length]! }, theme.shape);
+    drawConfettiBit(
+      ctx,
+      { x, y, r: i, size: 14 + (i % 4) * 5, color: theme.confetti[i % theme.confetti.length]! },
+      theme.shape,
+    );
   }
 }
 
 /** Ảnh vừa khung vuông `box`, giữ tỉ lệ, căn giữa. */
-export function containRect(w: number, h: number, box: number): { x: number; y: number; w: number; h: number } {
+export function containRect(
+  w: number,
+  h: number,
+  box: number,
+): { x: number; y: number; w: number; h: number } {
   const s = Math.min(box / w, box / h);
   return { x: (box - w * s) / 2, y: (box - h * s) / 2, w: w * s, h: h * s };
 }
@@ -104,7 +117,11 @@ export function drawWheelCard(ctx: WheelCardCtx, c: WheelCardContent): void {
   font(500, 30);
   ctx.fillText(wheelFxCopy.invite, mid, WHEEL_CARD_H - 104);
   font(700, 30);
-  ctx.fillText(wrapLines(measure, wheelCardLinkLabel(c.link), width, 1)[0] ?? '', mid, WHEEL_CARD_H - 56);
+  ctx.fillText(
+    wrapLines(measure, wheelCardLinkLabel(c.link), width, 1)[0] ?? '',
+    mid,
+    WHEEL_CARD_H - 56,
+  );
 }
 
 /** Link in trên ảnh để gõ lại: bỏ https:// và nguồn `src=share` (chỉ để đếm lượt bấm link), giữ mã giới thiệu. */

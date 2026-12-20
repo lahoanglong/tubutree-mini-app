@@ -2,8 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { Page, useNavigate } from 'zmp-ui';
 import type { WheelAttribution, WheelMission, WheelOutcome, WheelResult, WheelState } from '@tubutree/app-core/api/event-wheel';
 import * as W from '@tubutree/app-core/commerce/event-wheel';
+import * as FX from '@tubutree/app-core/commerce/wheel-fx';
+import { Volume2, VolumeX } from 'lucide-react';
 import { coreHttp } from '../services/core-http';
-import { isAllowedExternalUrl, openExternal } from '../services/zmp-bridge';
+import { isAllowedExternalUrl, openExternal, shareLink } from '../services/zmp-bridge';
+import { useAuthStore } from '../store/auth';
+import { haptic } from '../utils/haptic';
+import { sfx, useSfxMuted } from '../utils/sfx';
+import { withReferral } from '../utils/share-link';
+import { WinArt } from '../components/event-wheel/win-art';
 import { copyText } from '../utils/clipboard';
 import { getSessionAttribution } from '../utils/entry-source';
 import { getErrorMessage } from '../services/api';
@@ -58,6 +65,20 @@ export default function EventWheelPage({ path }: { path: string }) {
   const loadedAt = useRef(0);
   const key = useRef<string | null>(null);
   const slug = st?.event.slug ?? '';
+  const referralCode = useAuthStore((s) => s.user?.referralCode);
+  const muted = useSfxMuted();
+  const wheelEl = useRef<SVGSVGElement>(null);
+  const pointer = useRef<SVGSVGElement>(null);
+  const stopSpin = useRef<() => void>(() => undefined);
+  // Kim gõ: tiếng tách và kim bật nhẹ; nửa sau (vòng đã chậm) rung nhẹ qua zmp. Lúc quay nhanh đi qua vài múi mỗi khung hình nên chặn dày.
+  const tickFx = useRef(
+    FX.throttle(() => {
+      sfx.play('tick');
+      (pointer.current as { animate?: (k: Keyframe[], o: number) => unknown } | null)?.animate?.([{ transform: 'rotate(0)' }, { transform: 'rotate(-18deg)' }, { transform: 'rotate(0)' }], 120);
+    }, 45),
+  );
+  const buzz = useRef(FX.throttle(() => haptic('light'), 120));
+  useEffect(() => () => stopSpin.current(), []);
 
   const apply = (next: WheelState) => {
     loadedAt.current = Date.now();
@@ -97,6 +118,7 @@ export default function EventWheelPage({ path }: { path: string }) {
   }
 
   const { me, prizes, event } = st;
+  const theme = FX.wheelTheme(event.themeKey);
   const ended = !event.open && W.wheelEnded(event, Date.now());
   const moreMissions = me.groups.some((g) => g.items.some((m) => m.kind !== 'done'));
   const outOfTurns = event.open && !me.needsPhone && me.tickets < 1 && !moreMissions;
@@ -104,6 +126,8 @@ export default function EventWheelPage({ path }: { path: string }) {
     apply(out.state);
     setWin(out.result);
     setBusy(false);
+    sfx.play('win');
+    haptic('success');
   };
   const spin = async () => {
     setBusy(true);
@@ -112,8 +136,27 @@ export default function EventWheelPage({ path }: { path: string }) {
       const out = await post<WheelOutcome>(`${at(slug)}/spin`, { ...wheelSource(), key: key.current });
       key.current = null;
       const i = prizes.findIndex((p) => p.id === out.result.prizeId);
-      if (i >= 0) setAngle((a) => W.wheelStopAngle(a, i, prizes.length));
-      setTimeout(() => done(out), W.WHEEL_SPIN_MS);
+      const to = i >= 0 ? W.wheelStopAngle(angle, i, prizes.length) : angle;
+      // Vẽ thẳng lên phần tử từng khung hình; state góc chỉ cập nhật lúc dừng để React không ghi đè giữa chừng.
+      if (FX.prefersReducedMotion()) setAngle(to);
+      else
+        stopSpin.current = FX.animateSpin({
+          from: angle,
+          to,
+          n: prizes.length,
+          ms: W.WHEEL_SPIN_MS,
+          frame: (d) => {
+            if (wheelEl.current) wheelEl.current.style.transform = `rotate(${d}deg)`;
+          },
+          tick: (t) => {
+            tickFx.current();
+            if (t > 0.55) buzz.current();
+          },
+        });
+      setTimeout(() => {
+        setAngle(to);
+        done(out);
+      }, W.WHEEL_SPIN_MS);
     } catch (e) {
       // Mất mạng giữ nguyên khoá: bấm lại trả đúng kết quả lần trước thay vì trừ thêm lượt.
       if ((e as { response?: unknown }).response) key.current = null;
@@ -158,14 +201,26 @@ export default function EventWheelPage({ path }: { path: string }) {
   return (
     <Page style={{ ...canvas, paddingBottom: '2rem' }}>
       <PageHeader title="Quay quà" />
-      <div className="text-center" style={{ ...card, color: 'white', background: event.hero }}>
-        <h2 style={h2}>{event.title}</h2>
+      <div className="relative text-center" style={{ ...card, color: 'white', background: event.hero }}>
+        <button
+          type="button"
+          aria-label={FX.wheelFxCopy.sound}
+          aria-pressed={!muted}
+          className="absolute flex items-center justify-center"
+          style={{ top: '.25rem', right: '.25rem', width: '2.75rem', height: '2.75rem', color: 'white', background: 'none', border: 0 }}
+          onClick={() => sfx.setMuted(!muted)}
+        >
+          {muted ? <VolumeX size={20} aria-hidden /> : <Volume2 size={20} aria-hidden />}
+        </button>
+        <h2 style={{ ...h2, padding: '0 2.5rem' }}>{event.title}</h2>
         <div className="relative" style={{ margin: '1.25rem auto 1rem', maxWidth: '18rem' }}>
           <svg
+            ref={wheelEl}
             viewBox="-100 -100 200 200"
             aria-hidden="true"
-            className="block motion-reduce:!transition-none"
-            style={{ width: '100%', willChange: 'transform', transform: `rotate(${angle}deg)`, transition: `transform ${W.WHEEL_SPIN_MS}ms ${W.WHEEL_EASING}` }}
+            data-testid="wheel"
+            className="block"
+            style={{ width: '100%', willChange: 'transform', transform: `rotate(${angle}deg)` }}
           >
             {prizes.map((p) => (
               <g key={p.id}>
@@ -177,7 +232,7 @@ export default function EventWheelPage({ path }: { path: string }) {
             ))}
             <circle r="15" fill="white" />
           </svg>
-          <svg viewBox="0 0 20 24" aria-hidden="true" className="absolute" style={{ top: '-.625rem', left: 'calc(50% - .75rem)', width: '1.5rem' }}>
+          <svg ref={pointer} viewBox="0 0 20 24" aria-hidden="true" className="absolute" style={{ top: '-.625rem', left: 'calc(50% - .75rem)', width: '1.5rem', transformOrigin: '50% 0' }}>
             <path d="M10 24 0 0h20Z" fill="white" stroke={event.hero} />
           </svg>
         </div>
@@ -266,12 +321,32 @@ export default function EventWheelPage({ path }: { path: string }) {
         title={win?.label ?? ''}
         description={win?.line ?? ''}
         footer={
-          <Button fullWidth size="lg" onPress={() => (win?.type === 'PHYSICAL_GIFT' ? take(win.label) : setWin(null))}>
-            {win?.type !== 'PHYSICAL_GIFT' ? 'Quay tiếp' : liveGift(win.label)?.status === 'IN_CART' ? W.wheelCopy.viewCart : 'Nhận quà ngay'}
-          </Button>
+          <>
+            <Button fullWidth size="lg" onPress={() => (win?.type === 'PHYSICAL_GIFT' ? take(win.label) : setWin(null))}>
+              {win?.type !== 'PHYSICAL_GIFT' ? 'Quay tiếp' : liveGift(win.label)?.status === 'IN_CART' ? W.wheelCopy.viewCart : 'Nhận quà ngay'}
+            </Button>
+            {win && FX.wheelShareable(win.type) && (
+              <Button
+                fullWidth
+                variant="secondary"
+                style={top2}
+                onPress={() =>
+                  // Share sheet của Zalo: link mở lại trang sự kiện kèm mã giới thiệu của khách, ảnh xem trước là ảnh sản phẩm thật.
+                  shareLink({
+                    title: FX.wheelFxCopy.shareTitle(win.label, event.title),
+                    description: FX.wheelFxCopy.shareText,
+                    thumbnail: win.imageUrl ?? undefined,
+                    path: withReferral(`/su-kien/${encodeURIComponent(slug)}?src=share`, referralCode),
+                  }).catch(() => undefined)
+                }
+              >
+                {FX.wheelFxCopy.share}
+              </Button>
+            )}
+          </>
         }
       >
-        {null}
+        {win && <WinArt key={win.id} imageUrl={win.imageUrl} theme={theme} />}
       </BottomSheet>
     </Page>
   );

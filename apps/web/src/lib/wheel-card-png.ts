@@ -1,4 +1,10 @@
-import { WHEEL_CARD_H, WHEEL_CARD_W, drawWheelCard, type WheelCardContent, type WheelCardCtx } from '@tubutree/app-core/commerce/wheel-card';
+import {
+  WHEEL_CARD_H,
+  WHEEL_CARD_W,
+  drawWheelCard,
+  type WheelCardContent,
+  type WheelCardCtx,
+} from '@tubutree/app-core/commerce/wheel-card';
 import { sizedImage } from '@/lib/image-src';
 
 export interface RenderedWheelCard {
@@ -40,7 +46,9 @@ function pngFile(dataUrl: string, name: string): File {
  * Vẽ ảnh thẻ trúng thưởng (`commerce/wheel-card.ts`) tại máy, nạp lười khi khách bấm Chia sẻ. Canvas bị khoá vì ảnh khác gốc (máy chủ ảnh không
  * trả CORS) thì vẽ lại không ảnh sản phẩm. Trình duyệt không có canvas 2D thì trả null (chỉ còn Sao chép link).
  */
-export async function renderWheelCard(c: Omit<WheelCardContent, 'photo'> & { imageUrl?: string | null }): Promise<RenderedWheelCard | null> {
+export async function renderWheelCard(
+  c: Omit<WheelCardContent, 'photo'> & { imageUrl?: string | null },
+): Promise<RenderedWheelCard | null> {
   await document.fonts?.load('800 56px Inter').catch(() => undefined);
   const canvas = document.createElement('canvas');
   canvas.width = WHEEL_CARD_W;

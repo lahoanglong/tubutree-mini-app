@@ -17,9 +17,24 @@ export interface WheelTheme {
 }
 
 export const WHEEL_THEMES: Record<WheelThemeKey, WheelTheme> = {
-  noel: { key: 'noel', confetti: ['#E53935', '#2E7D32', '#FBC02D', '#FFFFFF', '#81D4FA'], shape: 'snow', bg: ['#0B3D2E', '#B71C1C'] },
-  'tet-duong': { key: 'tet-duong', confetti: ['#FFD166', '#EF476F', '#06D6A0', '#4CC9F0', '#FFFFFF'], shape: 'paper', bg: ['#1D1B4B', '#6A2C91'] },
-  'tet-am': { key: 'tet-am', confetti: ['#FFC300', '#FFD60A', '#E63946', '#FFFFFF', '#F77F00'], shape: 'petal', bg: ['#8D0801', '#D62828'] },
+  noel: {
+    key: 'noel',
+    confetti: ['#E53935', '#2E7D32', '#FBC02D', '#FFFFFF', '#81D4FA'],
+    shape: 'snow',
+    bg: ['#0B3D2E', '#B71C1C'],
+  },
+  'tet-duong': {
+    key: 'tet-duong',
+    confetti: ['#FFD166', '#EF476F', '#06D6A0', '#4CC9F0', '#FFFFFF'],
+    shape: 'paper',
+    bg: ['#1D1B4B', '#6A2C91'],
+  },
+  'tet-am': {
+    key: 'tet-am',
+    confetti: ['#FFC300', '#FFD60A', '#E63946', '#FFFFFF', '#F77F00'],
+    shape: 'petal',
+    bg: ['#8D0801', '#D62828'],
+  },
 };
 
 /** `themeKey` của sự kiện (máy chủ lưu chuỗi tự do: `christmas`, `noel`, `tet-duong`, `tet-am`...) ra theme vẽ; chuỗi lạ dùng Noel. */
@@ -48,14 +63,24 @@ export function spinEase(t: number): number {
 /** Số múi đã đi qua kim tại góc `deg`; đổi giá trị là kim gõ một cái. */
 export const wheelSlot = (deg: number, n: number) => Math.floor(deg / (360 / n));
 
-type Raf = { requestAnimationFrame?: (cb: (now: number) => void) => number; cancelAnimationFrame?: (id: number) => void };
+type Raf = {
+  requestAnimationFrame?: (cb: (now: number) => void) => number;
+  cancelAnimationFrame?: (id: number) => void;
+};
 const raf = () => globalThis as unknown as Raf;
 
 /**
  * Quay từ `from` tới `to` trong `ms` theo `spinEase`, gọi `frame` mỗi khung hình và `tick` mỗi lần qua một múi (kèm tỉ lệ thời gian).
  * Không có requestAnimationFrame thì nhảy thẳng tới góc cuối. Trả hàm dừng.
  */
-export function animateSpin(o: { from: number; to: number; n: number; ms: number; frame: (deg: number) => void; tick: (t: number) => void }): () => void {
+export function animateSpin(o: {
+  from: number;
+  to: number;
+  n: number;
+  ms: number;
+  frame: (deg: number) => void;
+  tick: (t: number) => void;
+}): () => void {
   const { requestAnimationFrame: rq, cancelAnimationFrame: cancel } = raf();
   if (!rq) {
     o.frame(o.to);
@@ -129,7 +154,13 @@ export interface ConfettiBit {
 }
 
 /** Hạt pháo giấy bắn từ giữa phía trên khung `w`×`h`; `rnd` thay được trong spec. */
-export function confettiBits(theme: WheelTheme, w: number, h: number, count = 70, rnd: () => number = Math.random): ConfettiBit[] {
+export function confettiBits(
+  theme: WheelTheme,
+  w: number,
+  h: number,
+  count = 70,
+  rnd: () => number = Math.random,
+): ConfettiBit[] {
   const unit = w / 360;
   return Array.from({ length: count }, (_, i) => ({
     x: w / 2,
@@ -143,7 +174,11 @@ export function confettiBits(theme: WheelTheme, w: number, h: number, count = 70
   }));
 }
 
-export function drawConfettiBit(ctx: ConfettiCtx, b: Pick<ConfettiBit, 'x' | 'y' | 'r' | 'size' | 'color'>, shape: WheelTheme['shape']): void {
+export function drawConfettiBit(
+  ctx: ConfettiCtx,
+  b: Pick<ConfettiBit, 'x' | 'y' | 'r' | 'size' | 'color'>,
+  shape: WheelTheme['shape'],
+): void {
   ctx.save();
   ctx.translate(b.x, b.y);
   ctx.rotate(b.r);
@@ -158,7 +193,13 @@ export function drawConfettiBit(ctx: ConfettiCtx, b: Pick<ConfettiBit, 'x' | 'y'
 }
 
 /** Bắn pháo giấy lên canvas `w`×`h` (đã nhân mật độ điểm ảnh) trong `ms`, mờ dần ở 30% cuối. Trả hàm dừng. */
-export function runConfetti(ctx: ConfettiCtx, w: number, h: number, theme: WheelTheme, ms = 2400): () => void {
+export function runConfetti(
+  ctx: ConfettiCtx,
+  w: number,
+  h: number,
+  theme: WheelTheme,
+  ms = 2400,
+): () => void {
   const { requestAnimationFrame: rq, cancelAnimationFrame: cancel } = raf();
   if (!rq) return () => undefined;
   const bits = confettiBits(theme, w, h);
@@ -192,7 +233,11 @@ export function runConfetti(ctx: ConfettiCtx, w: number, h: number, theme: Wheel
 }
 
 /** Link mời trên ảnh và khi chia sẻ: trang sự kiện kèm mã giới thiệu của khách (không có SĐT hay tên). Mã sai khuôn thì bỏ. */
-export function wheelInviteUrl(slug: string, referralCode: string | null | undefined, origin: string = PUBLIC_WEB_ORIGIN): string {
+export function wheelInviteUrl(
+  slug: string,
+  referralCode: string | null | undefined,
+  origin: string = PUBLIC_WEB_ORIGIN,
+): string {
   return posterUrl(`/su-kien/${encodeURIComponent(slug)}?src=share`, referralCode, origin);
 }
 

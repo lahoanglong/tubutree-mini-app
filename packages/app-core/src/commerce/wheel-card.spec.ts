@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { WHEEL_CARD_W, containRect, drawWheelCard, wheelCardLinkLabel, type WheelCardCtx } from './wheel-card';
+import {
+  WHEEL_CARD_W,
+  containRect,
+  drawWheelCard,
+  wheelCardLinkLabel,
+  type WheelCardCtx,
+} from './wheel-card';
 import { WHEEL_THEMES, wheelInviteUrl } from './wheel-fx';
 
 function fakeCtx() {
@@ -44,7 +50,13 @@ describe('drawWheelCard', () => {
   it('có tên sự kiện, lời trúng, tên quà, link mời có mã; nền theo theme', () => {
     const f = fakeCtx();
     drawWheelCard(f.ctx, { ...base, photo: null });
-    expect(f.texts).toEqual(['Vòng quay Giáng sinh', 'Mình vừa trúng', 'Ly tre Tubu Tree', 'Quay cùng mình tại', 'tubutree.com/su-kien/xmas-2026?ref=KHACH01']);
+    expect(f.texts).toEqual([
+      'Vòng quay Giáng sinh',
+      'Mình vừa trúng',
+      'Ly tre Tubu Tree',
+      'Quay cùng mình tại',
+      'tubutree.com/su-kien/xmas-2026?ref=KHACH01',
+    ]);
     expect(f.stops).toEqual([...WHEEL_THEMES.noel.bg]);
     expect(f.images).toHaveLength(0);
   });
@@ -52,7 +64,11 @@ describe('drawWheelCard', () => {
   it('có ảnh sản phẩm thì vẽ ảnh vừa khung, căn giữa ảnh', () => {
     const f = fakeCtx();
     const img = { tag: 'photo' };
-    drawWheelCard(f.ctx, { ...base, theme: WHEEL_THEMES['tet-am'], photo: { img, w: 800, h: 400 } });
+    drawWheelCard(f.ctx, {
+      ...base,
+      theme: WHEEL_THEMES['tet-am'],
+      photo: { img, w: 800, h: 400 },
+    });
     expect(f.images).toHaveLength(1);
     const d = f.images[0]!;
     expect(d.img).toBe(img);
@@ -73,8 +89,12 @@ describe('drawWheelCard', () => {
 
 describe('wheelCardLinkLabel', () => {
   it('in link gõ lại được: bỏ giao thức, www và nguồn chia sẻ, giữ mã giới thiệu', () => {
-    expect(wheelCardLinkLabel('https://www.tubutree.com/su-kien/xmas-2026?src=share&ref=KHACH01')).toBe('tubutree.com/su-kien/xmas-2026?ref=KHACH01');
-    expect(wheelCardLinkLabel('https://tubutree.com/su-kien/xmas-2026?src=share')).toBe('tubutree.com/su-kien/xmas-2026');
+    expect(
+      wheelCardLinkLabel('https://www.tubutree.com/su-kien/xmas-2026?src=share&ref=KHACH01'),
+    ).toBe('tubutree.com/su-kien/xmas-2026?ref=KHACH01');
+    expect(wheelCardLinkLabel('https://tubutree.com/su-kien/xmas-2026?src=share')).toBe(
+      'tubutree.com/su-kien/xmas-2026',
+    );
   });
 });
 
