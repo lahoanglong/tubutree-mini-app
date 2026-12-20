@@ -4418,6 +4418,24 @@ describe('CheckoutService.placeOrder — quà vòng quay (cờ tắt/bật, đơ
     expect(executeRaw).toHaveBeenCalled();
   });
 
+  it('đơn có quà vòng quay: ghi event_wheel_order trong cùng transaction, nối về claimId để bàn admin tính theo nguồn mời', async () => {
+    const eventGifts = { pending: jest.fn().mockResolvedValue(GIFT) };
+    const { svc, prisma, analytics } = build({ eventGifts, cartData: { ...CART, items: [], subtotal: 0 } });
+    (prisma as unknown as { seasonalEventGiftClaim: unknown }).seasonalEventGiftClaim = { updateMany: jest.fn().mockResolvedValue({ count: 1 }) };
+    await svc.placeOrder('u1', body({ eventGiftClaimId: 'c1' }));
+    const events = (analytics.record as jest.Mock).mock.calls.map((c) => c[1]);
+    const ev = events.find((e) => e.eventName === 'event_wheel_order');
+    expect(ev).toMatchObject({ userId: 'u1', props: expect.objectContaining({ claimId: 'c1', subtotal: 0 }) });
+    expect(typeof ev.props.orderId).toBe('string');
+  });
+
+  it('đơn không có quà vòng quay: không ghi event_wheel_order', async () => {
+    const eventGifts = { pending: jest.fn().mockResolvedValue(null) };
+    const { svc, analytics } = build({ eventGifts });
+    await svc.placeOrder('u1', body());
+    expect((analytics.record as jest.Mock).mock.calls.some((c) => c[1].eventName === 'event_wheel_order')).toBe(false);
+  });
+
   it('giỏ rỗng và không đặt đích danh quà: 400, không sinh đơn quà', async () => {
     const eventGifts = { pending: jest.fn().mockResolvedValue(GIFT) };
     const { svc, orderCreate } = build({ eventGifts, cartData: { ...CART, items: [], subtotal: 0 } });

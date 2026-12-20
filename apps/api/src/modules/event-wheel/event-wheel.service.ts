@@ -367,6 +367,7 @@ export class EventWheelService {
         freeshipThresholdVnd: event.freeshipThresholdVnd,
         giftClaimExpireDays: event.giftClaimExpireDays,
         maxPhysicalGiftsPerUser: event.maxPhysicalGiftsPerUser,
+        welcomeTickets: event.missions.find((m) => m.code === LOGIN_BONUS)?.ticketsReward ?? 0,
         open: this.isOpen(event),
       },
       prizes: presentPrizes(
@@ -389,7 +390,8 @@ export class EventWheelService {
     const listed = event.missions.filter(
       (m) => m.code !== LOGIN_BONUS && (isFollowCode(m.code) ? !!m.url : true),
     );
-    const [ledger, spins, claims, progress] = await Promise.all([
+    const [user, ledger, spins, claims, progress] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true } }),
       this.prisma.seasonalEventTicketLedger.findMany({
         where: { eventId: event.id, userId },
         select: { delta: true, reason: true, createdAt: true },
@@ -444,6 +446,7 @@ export class EventWheelService {
       ...base,
       milestones: cfg.milestones.map((at, i) => ({ ...chest(at, i), opened: opened.has(at) })),
       me: {
+        needsPhone: !user?.phone,
         tickets: Math.max(
           0,
           ledger.reduce((s, l) => s + l.delta, 0),

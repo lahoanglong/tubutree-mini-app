@@ -788,6 +788,23 @@ describe('Giáng Sinh 20/12: theo dõi quay / trúng / nhận quà kèm nguồn 
   });
 });
 
+describe('Giáng Sinh 20/12: màn cho khách chưa đăng nhập và khách thiếu SĐT', () => {
+  it('khách chưa đăng nhập thấy số lượt chào mừng để mời đăng nhập; khách có SĐT không bị báo thiếu', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: U });
+    const guest: any = await w.svc.view(slug, null);
+    expect(guest.event.welcomeTickets).toBe(3);
+    expect(guest.me).toBeNull();
+    const mine: any = await w.svc.view(slug, 'u1');
+    expect(mine.me.needsPhone).toBe(false);
+  });
+
+  it('tài khoản chưa có SĐT: màn báo cần thêm SĐT', async () => {
+    const w = world({ prizes: [{ type: 'POINTS' }], users: { u9: '' } });
+    const mine: any = await w.svc.view(slug, 'u9');
+    expect(mine.me.needsPhone).toBe(true);
+  });
+});
+
 describe('Giáng Sinh 20/12: chịu tải', () => {
   it('khách chưa đăng nhập: 50 lần xem trong 30 giây chỉ đọc DB một lần; khách đã đăng nhập không dùng chung bản lưu', async () => {
     const w = world({ prizes: [{ type: 'POINTS' }], users: U });

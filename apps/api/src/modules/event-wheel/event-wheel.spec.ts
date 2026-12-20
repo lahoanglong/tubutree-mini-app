@@ -232,6 +232,31 @@ describe('admin', () => {
     await svc.seedChristmas();
     expect(create).toHaveBeenCalledTimes(1);
   });
+
+  it('thống kê theo nguồn mời: lượt quay, người chơi, quà vào giỏ, đơn có quà theo src + chiến dịch, nhiều lượt quay xếp trước', async () => {
+    const queryRaw = jest.fn(async (strings: TemplateStringsArray) => {
+      const sql = strings.join('?');
+      if (sql.includes("'event_wheel_spin'"))
+        return [
+          { src: 'zalo-ban-be', campaign: 'xmas-wheel-2026', spins: 30, players: 10 },
+          { src: '', campaign: '', spins: 50, players: 20 },
+        ];
+      if (sql.includes("'event_wheel_claim'")) return [{ src: 'zalo-ban-be', campaign: 'xmas-wheel-2026', claims: 3, orders: 2 }];
+      if (sql.includes('count(DISTINCT "userId")')) return [{ n: 30 }];
+      return [{ total: 0, reached: 0 }];
+    });
+    const prisma: any = {
+      seasonalEvent: { findUnique: jest.fn().mockResolvedValue({ id: 'e1', slug: 'xmas-2026', startsAt: new Date('2026-12-22'), freeshipThresholdVnd: 199_000 }) },
+      seasonalEventSpin: { count: jest.fn().mockResolvedValue(80) },
+      seasonalEventGiftClaim: { groupBy: jest.fn().mockResolvedValue([]) },
+      $queryRaw: queryRaw,
+    };
+    const out = await new EventWheelAdminService(prisma).stats('e1');
+    expect(out.bySource).toEqual([
+      { source: '(không rõ)', campaign: '', spins: 50, players: 20, claims: 0, orders: 0 },
+      { source: 'zalo-ban-be', campaign: 'xmas-wheel-2026', spins: 30, players: 10, claims: 3, orders: 2 },
+    ]);
+  });
 });
 
 describe('DTO tạo và sửa sự kiện', () => {

@@ -475,7 +475,9 @@ export class EventWheelAdminService {
     ]);
     const total = Number(orders[0]?.total ?? 0);
     const reached = Number(orders[0]?.reached ?? 0);
+    const bySource = await this.statsBySource(event);
     return {
+      bySource,
       spins,
       players: Number(players[0]?.n ?? 0),
       gifts: Object.fromEntries(claims.map((c) => [c.status, c._count._all])) as Record<
@@ -486,5 +488,42 @@ export class EventWheelAdminService {
       giftOrdersOverThreshold: reached,
       attachRate: total > 0 ? reached / total : null,
     };
+  }
+
+  /**
+   * Theo nguồn mời (src + chiến dịch máy khách gửi kèm lượt quay): lượt quay, người chơi, quà vào giỏ, đơn có quà. Đơn nối về nguồn
+   * qua claimId của event_wheel_claim. Chỉ đọc analytics_events từ ngày mở sự kiện (chỉ mục eventName + occurredAt).
+   */
+  private async statsBySource(event: { id: string; slug: string; startsAt: Date }) {
+    const [spins, claims] = await Promise.all([
+      this.prisma.$queryRaw<{ src: string; campaign: string; spins: number; players: number }[]>`
+        SELECT coalesce("entrySource", '') AS src, coalesce("campaign", '') AS campaign,
+          count(*)::int AS spins, count(DISTINCT "userId")::int AS players
+        FROM "analytics_events"
+        WHERE "eventName" = 'event_wheel_spin' AND "occurredAt" >= ${event.startsAt} AND "props"->>'eventSlug' = ${event.slug}
+        GROUP BY 1, 2`,
+      this.prisma.$queryRaw<{ src: string; campaign: string; claims: number; orders: number }[]>`
+        SELECT coalesce(cl."entrySource", '') AS src, coalesce(cl."campaign", '') AS campaign,
+          count(DISTINCT cl."props"->>'claimId')::int AS claims, count(DISTINCT o."props"->>'orderId')::int AS orders
+        FROM "analytics_events" cl
+        JOIN "seasonal_event_gift_claims" c ON c."id" = cl."props"->>'claimId' AND c."eventId" = ${event.id}
+        LEFT JOIN "analytics_events" o ON o."eventName" = 'event_wheel_order' AND o."occurredAt" >= ${event.startsAt}
+          AND o."props"->>'claimId' = cl."props"->>'claimId'
+        WHERE cl."eventName" = 'event_wheel_claim' AND cl."occurredAt" >= ${event.startsAt}
+        GROUP BY 1, 2`,
+    ]);
+    const rows = new Map<string, { source: string; campaign: string; spins: number; players: number; claims: number; orders: number }>();
+    const row = (src: string, campaign: string) => {
+      const key = `${src}|${campaign}`;
+      let r = rows.get(key);
+      if (!r) {
+        r = { source: src || '(không rõ)', campaign, spins: 0, players: 0, claims: 0, orders: 0 };
+        rows.set(key, r);
+      }
+      return r;
+    };
+    for (const s of spins) Object.assign(row(s.src, s.campaign), { spins: Number(s.spins), players: Number(s.players) });
+    for (const c of claims) Object.assign(row(c.src, c.campaign), { claims: Number(c.claims), orders: Number(c.orders) });
+    return [...rows.values()].sort((a, b) => b.spins - a.spins || b.orders - a.orders).slice(0, 50);
   }
 }

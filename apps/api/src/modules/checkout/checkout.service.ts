@@ -907,7 +907,17 @@ export class CheckoutService {
           );
         }
 
-        if (eventGiftLine) await redeemEventGiftInTx(tx, userId, eventGift!.claimId, created[computed.shipments.indexOf(tubuShipment!)]!.id);
+        if (eventGiftLine) {
+          const giftOrder = created[computed.shipments.indexOf(tubuShipment!)]!;
+          await redeemEventGiftInTx(tx, userId, eventGift!.claimId, giftOrder.id);
+          // Nguồn mời nằm ở event_wheel_claim cùng claimId: bàn admin nối hai dòng để đếm đơn theo nguồn.
+          await this.analytics.record(tx, {
+            eventName: 'event_wheel_order',
+            userId,
+            platform,
+            props: { claimId: eventGift!.claimId, orderId: giftOrder.id, subtotal: giftOrder.subtotal },
+          });
+        }
 
         if (pickup) await attachPickupRequest(tx, userId, pickup.id, created[computed.shipments.indexOf(tubuShipment!)]!.id);
 
