@@ -83,7 +83,6 @@ export const SHOP_COPY: Record<string, string> = {
   'parcel.eta.flowerSlot': 'Giao {date}, khung {slot}', // tối đa 36
   'parcel.eta.flowerDay': 'Giao {date}', // tối đa 16
   'parcel.today': 'hôm nay', // tối đa 8
-  'parcel.eta.done': 'Đã giao xong', // tối đa 16
   'parcel.here': 'Đang xem', // tối đa 12
   'parcel.open': 'Xem kiện {code}', // tối đa 24
   // Nút chép thông tin đơn và đoạn tóm tắt khách dán vào Zalo

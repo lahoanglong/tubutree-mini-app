@@ -38,8 +38,7 @@ const slotText = (slot: string) => slot.replace('-', '–');
  * khung có thể đã qua; luật hứa hoả tốc ở flowerExpressPolicy); hàng thường dùng `tubuEta` (chỉ kiện đang xem). Không có ngày thì không đoán.
  */
 export function parcelEta(kind: ParcelKind, status: string, p: { deliveryDate: string | null; slot: string | null }, now: Date, tubuEta: string | null = null): string | null {
-  if (status === 'DELIVERED') return fillCopy('parcel.eta.done');
-  if (status === 'CANCELLED' || status === 'RETURNED') return null;
+  if (status === 'DELIVERED' || status === 'CANCELLED' || status === 'RETURNED') return null;
   if (kind === 'tubu') return tubuEta;
   if (!p.deliveryDate) return null;
   if (kind === 'food') return fillCopy('parcel.eta.date', { date: ddmm(p.deliveryDate) });
