@@ -31,7 +31,22 @@ const rank = (s: CheckoutLastStep) => (s === 'started' ? -1 : CHECKOUT_STEPS.ind
  * Phễu của màn thanh toán web: `checkout_started` một lần cho báo giá thành công đầu tiên (như Mini App), `checkout_step` cho từng bước,
  * `checkout_abandoned` tối đa một lần khi rời màn (đổi trang hoặc đóng tab) mà chưa đặt được đơn. Chưa có `checkout_started` thì không có gì để bỏ dở.
  */
-export function useCheckoutFunnel({ quoteReady, itemCount, addressId, lines = [], value }: { quoteReady: boolean; itemCount: number; addressId: string | null; lines?: readonly MetaLine[]; value?: number }): CheckoutFunnel {
+export function useCheckoutFunnel({
+  quoteReady,
+  itemCount,
+  addressId,
+  lines = [],
+  value,
+  zones,
+}: {
+  quoteReady: boolean;
+  itemCount: number;
+  addressId: string | null;
+  lines?: readonly MetaLine[];
+  value?: number;
+  /** Khu có hàng trong lần thanh toán (`checkoutZonesProp`), gửi kèm `checkout_started` cho phễu theo khu của Admin. */
+  zones?: string;
+}): CheckoutFunnel {
   // Dòng hàng và số tiền đang thanh toán, cho Meta Pixel (InitiateCheckout, Purchase): chỉ SKU, giá, số lượng.
   const meta = useRef({ lines, value });
   meta.current = { lines, value };
@@ -57,7 +72,7 @@ export function useCheckoutFunnel({ quoteReady, itemCount, addressId, lines = []
     const st = f.current;
     if (!quoteReady || st.started) return;
     st.started = true;
-    trackPurchase('checkout_started', { entry: takeCheckoutEntry(), itemCount: Math.min(500, Math.max(0, itemCount)) });
+    trackPurchase('checkout_started', { entry: takeCheckoutEntry(), itemCount: Math.min(500, Math.max(0, itemCount)), ...(zones ? { zones } : {}) });
     trackMeta('InitiateCheckout', meta.current.lines, meta.current.value);
     // Địa chỉ mặc định được chọn sẵn trước khi có báo giá: đó là lần "có địa chỉ cho đơn" đầu tiên, trừ khi khách đã tự lưu địa chỉ mới (nằm trong `pending`).
     if (addressId && !st.pending.some((p) => p.step === 'address_saved')) emit('address_saved');

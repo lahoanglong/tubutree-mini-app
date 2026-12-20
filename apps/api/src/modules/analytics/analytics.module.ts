@@ -11,6 +11,7 @@ import { WebhookRejectCounterService } from './webhook-reject-counter.service';
 import { VitalsAdminController } from './vitals/vitals-admin.controller';
 import { VitalsIngestGate } from './vitals/vitals-ingest.gate';
 import { VitalsSummaryService } from './vitals/vitals-summary.service';
+import { ZoneCheckoutFunnelService } from './zone-checkout-funnel';
 
 @Global()
 @Module({
@@ -24,6 +25,7 @@ import { VitalsSummaryService } from './vitals/vitals-summary.service';
     WebhookRejectCounterService,
     VitalsIngestGate,
     VitalsSummaryService,
+    ZoneCheckoutFunnelService,
   ],
   exports: [AnalyticsEventsService, WebhookRejectCounterService, PurchaseFunnelService],
 })

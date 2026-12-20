@@ -21,7 +21,7 @@ vi.mock('@/lib/analytics', () => ({
 
 import { useCheckoutFunnel, type CheckoutFunnel } from './use-checkout-funnel';
 
-type Props = { quoteReady: boolean; itemCount: number; addressId: string | null };
+type Props = { quoteReady: boolean; itemCount: number; addressId: string | null; zones?: string };
 let root: Root;
 let funnel: CheckoutFunnel;
 function Probe(props: Props) {
@@ -66,6 +66,13 @@ describe('useCheckoutFunnel', () => {
     expect(named('checkout_started')).toEqual([['checkout_started', { entry: 'buy_now', itemCount: 2 }]]);
     expect(m.takeCheckoutEntry).toHaveBeenCalledTimes(1);
     expect(named('checkout_step').map((c) => c[1])).toEqual([{ step: 'address_saved' }, { step: 'shipping_quote_shown' }]);
+  });
+
+  it('zones đi kèm checkout_started theo các dòng lúc báo giá thành công đầu; đổi sau đó không phát thêm', () => {
+    show({ quoteReady: false, itemCount: 2, addressId: 'a1', zones: 'household' });
+    show({ quoteReady: true, itemCount: 2, addressId: 'a1', zones: 'household+food' });
+    show({ quoteReady: true, itemCount: 1, addressId: 'a1', zones: 'food' });
+    expect(named('checkout_started')).toEqual([['checkout_started', { entry: 'buy_now', itemCount: 2, zones: 'household+food' }]]);
   });
 
   it('bước làm trước báo giá đầu (khách mới tạo địa chỉ) phát ngay sau checkout_started, không trùng địa chỉ', () => {
