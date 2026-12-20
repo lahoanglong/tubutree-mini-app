@@ -1,6 +1,7 @@
 import { useId, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, TriangleAlert } from 'lucide-react';
+import { findGeoOption, geoOptionKey } from '@tubutree/app-core/geo-option';
 import { getProvinces, getCommunes, type GeoOption } from '../services/geo-api';
 import { includesFolded } from '../utils/vn-fold';
 import { vi } from '../i18n/vi';
@@ -75,12 +76,12 @@ export function GeoPicker({
               provincesQ.isLoading ? 'Đang tải…' : provincesQ.isError ? vi.errors.loadFailed : 'Chọn tỉnh/thành'
             }
             options={provincesQ.data ?? []}
-            value={value.provinceCode}
+            selected={findGeoOption(provincesQ.data ?? [], value.provinceCode, value.province)}
             invalid={!!errorProvince}
             errorId={`${errId}-province`}
-            onSelect={(code) => {
-              const name = provincesQ.data?.find((p) => p.code === code)?.name ?? '';
-              onChange({ province: name, provinceCode: code, ward: '', wardCode: '' });
+            onSelect={(o) => {
+              if (o.code === value.provinceCode && o.name === value.province) return;
+              onChange({ province: o.name, provinceCode: o.code, ward: '', wardCode: '' });
             }}
           />
           {errorProvince && <ErrText id={`${errId}-province`}>{errorProvince}</ErrText>}
@@ -109,14 +110,11 @@ export function GeoPicker({
                   : 'Chọn phường/xã'
           }
           options={communesQ.data ?? []}
-          value={value.wardCode}
+          selected={findGeoOption(communesQ.data ?? [], value.wardCode, value.ward)}
           invalid={!!errorWard}
           errorId={`${errId}-ward`}
           disabled={!value.provinceCode}
-          onSelect={(code) => {
-            const name = communesQ.data?.find((c) => c.code === code)?.name ?? '';
-            onChange({ ...value, ward: name, wardCode: code });
-          }}
+          onSelect={(o) => onChange({ ...value, ward: o.name, wardCode: o.code })}
         />
         {errorWard && <ErrText id={`${errId}-ward`}>{errorWard}</ErrText>}
         {communesQ.isError && !errorWard && (
@@ -137,7 +135,7 @@ function GeoSelect({
   label,
   placeholder,
   options,
-  value,
+  selected,
   invalid,
   errorId,
   disabled,
@@ -146,23 +144,24 @@ function GeoSelect({
   label: string;
   placeholder: string;
   options: readonly GeoOption[];
-  value: string;
+  /** Dòng đang chọn; so bằng `geoOptionKey` vì nhiều tỉnh cũ chung mã. */
+  selected: GeoOption | undefined;
   invalid: boolean;
   errorId?: string;
   disabled?: boolean;
-  onSelect: (code: string) => void;
+  onSelect: (option: GeoOption) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const selected = options.find((o) => o.code === value);
+  const selectedKey = selected ? geoOptionKey(selected) : '';
   const shown = filterGeoOptions(options, query);
 
   const close = () => {
     setOpen(false);
     setQuery('');
   };
-  const pick = (code: string) => {
-    onSelect(code);
+  const pick = (o: GeoOption) => {
+    onSelect(o);
     close();
   };
 
@@ -207,7 +206,7 @@ function GeoSelect({
           value={query}
           onChange={setQuery}
           onSubmit={() => {
-            if (shown.length === 1) pick(shown[0]!.code);
+            if (shown.length === 1) pick(shown[0]!);
           }}
           label={`Tìm ${label.toLowerCase()}`}
           clearLabel="Xoá từ khoá"
@@ -225,11 +224,11 @@ function GeoSelect({
           )}
           {shown.map((o) => (
             <button
-              key={o.code}
+              key={geoOptionKey(o)}
               type="button"
               role="option"
-              aria-selected={o.code === value}
-              onClick={() => pick(o.code)}
+              aria-selected={geoOptionKey(o) === selectedKey}
+              onClick={() => pick(o)}
               style={{
                 display: 'block',
                 width: '100%',
@@ -243,7 +242,7 @@ function GeoSelect({
                 cursor: 'pointer',
               }}
             >
-              <Text variant="body-md" style={o.code === value ? { fontWeight: 600 } : undefined}>
+              <Text variant="body-md" style={geoOptionKey(o) === selectedKey ? { fontWeight: 600 } : undefined}>
                 {o.name}
               </Text>
             </button>

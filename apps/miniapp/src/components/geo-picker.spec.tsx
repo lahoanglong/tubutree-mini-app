@@ -86,6 +86,34 @@ describe('GeoPicker: tìm phường/xã', () => {
     }
   });
 
+  it('tỉnh cũ chung mã sau sáp nhập (dữ liệu Pancake thật): chọn Hồ Chí Minh thì lưu và hiện Hồ Chí Minh, một dòng có dấu chọn', async () => {
+    mocks.getProvinces.mockResolvedValue([
+      { code: '84_VN129', name: 'Bà Rịa-Vũng Tàu' },
+      { code: '84_VN129', name: 'Bình Dương' },
+      { code: '84_VN129', name: 'Hồ Chí Minh' },
+    ]);
+    mocks.getCommunes.mockResolvedValue(WARDS);
+    const onValue = vi.fn();
+    function Host() {
+      const [v, setV] = useState<GeoValue>(EMPTY_GEO);
+      return <GeoPicker value={v} onChange={(n) => (setV(n), onValue(n))} />;
+    }
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <Host />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(mocks.getProvinces).toHaveBeenCalled());
+    fireEvent.click(await screen.findByRole('button', { name: /^Tỉnh\/Thành phố/ }));
+    const list = await screen.findByRole('listbox', { name: 'Tỉnh/Thành phố' });
+    fireEvent.click(within(list).getByRole('option', { name: 'Hồ Chí Minh' }));
+    expect(onValue).toHaveBeenLastCalledWith({ province: 'Hồ Chí Minh', provinceCode: '84_VN129', ward: '', wardCode: '' });
+    expect(screen.getByRole('button', { name: /^Tỉnh\/Thành phố/ })).toHaveAccessibleName('Tỉnh/Thành phố: Hồ Chí Minh');
+    fireEvent.click(screen.getByRole('button', { name: /^Tỉnh\/Thành phố/ }));
+    const again = await screen.findByRole('listbox', { name: 'Tỉnh/Thành phố' });
+    expect(within(again).getAllByRole('option', { selected: true }).map((o) => o.textContent)).toEqual(['Hồ Chí Minh']);
+  });
+
   it('chưa chọn tỉnh: ô Phường/Xã bị khoá', () => {
     mocks.getProvinces.mockResolvedValue([]);
     const qc = new QueryClient();
