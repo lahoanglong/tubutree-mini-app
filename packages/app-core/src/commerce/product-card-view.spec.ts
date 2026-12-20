@@ -127,14 +127,14 @@ describe('nhãn đứng đầu tên', () => {
     expect(labelOf({})).toBeNull();
   });
 
-  it('Đặt trước (Mua hộ) đứng sau combo, trước mọi nhãn bán hàng; "Hình minh hoạ" chỉ trên thẻ lưới và kệ vừa', () => {
+  it('"Mua hộ đặt trước" đứng sau combo, trước mọi nhãn bán hàng; "Hình minh hoạ" chỉ trên thẻ lưới và kệ vừa', () => {
     expect(labelOf({ preorder: true, isFeatured: true, ...NEW }, { inCombo: true })?.kind).toBe(
       'combo',
     );
     expect(labelOf({ preorder: true, isFeatured: true, ...NEW })).toEqual({
       kind: 'preorder',
-      text: 'Đặt trước',
-      spoken: 'Đặt trước',
+      text: 'Mua hộ đặt trước',
+      spoken: 'Mua hộ đặt trước',
     });
     const caption = (variant: ProductCardInput['variant'], illustrative?: boolean) =>
       view({ product: product({ illustrative }), variant }).imageCaption;

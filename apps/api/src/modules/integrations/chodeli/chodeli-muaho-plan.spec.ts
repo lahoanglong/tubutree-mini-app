@@ -94,6 +94,31 @@ describe('planMuaHoSync', () => {
     expect(plan.deactivate).toEqual([]);
   });
 
+  it('bia, rượu không lên Tubu (AGE_RESTRICTED); món đã có thì tắt; chữ "Nam Vang" không bị nhầm là rượu vang', () => {
+    const plan = planMuaHoSync(
+      feed([
+        item('B1', { name: 'Bia Tiger Bạc 330ml, 24 lon/thùng' }),
+        item('B2', { name: 'BIA Heineken 0.0 250ml' }),
+        item('R1', { name: 'Rượu Mai Quế Lộ 500ml, 30 chai/thùng' }),
+        item('W1', { name: 'Red wine Chile 750ml' }),
+        item('H1', { name: 'Hủ Tiếu Nhịp Sống (Nam Vang, Sườn Heo) 65g' }),
+      ]),
+      [existing('CDL-MH-B1')],
+      opts,
+    );
+    expect(plan.reject.map((r) => [r.externalId, r.reason])).toEqual([
+      ['B1', 'AGE_RESTRICTED'],
+      ['B2', 'AGE_RESTRICTED'],
+      ['R1', 'AGE_RESTRICTED'],
+      ['W1', 'AGE_RESTRICTED'],
+    ]);
+    expect(plan.create.map((c) => c.sku)).toEqual(['CDL-MH-H1']);
+    expect(plan.update).toEqual([]);
+    expect(plan.deactivate).toEqual([
+      { productId: 'p-CDL-MH-B1', sku: 'CDL-MH-B1', reason: 'AGE_RESTRICTED' },
+    ]);
+  });
+
   it('mã đã thuộc gian hàng khác thì từ chối, không tạo trùng', () => {
     const plan = planMuaHoSync(feed([item('X1')]), [], {
       ...opts,

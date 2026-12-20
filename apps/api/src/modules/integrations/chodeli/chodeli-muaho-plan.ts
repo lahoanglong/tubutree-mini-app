@@ -124,13 +124,40 @@ export type MuaHoRejectReason =
   | 'SKU_OWNED_BY_OTHER'
   | 'PRICE_INVALID'
   | 'PRICE_JUMP'
-  | 'PRICE_JUMP_HELD';
+  | 'PRICE_JUMP_HELD'
+  | 'AGE_RESTRICTED';
 
 export interface MuaHoDeactivate {
   productId: string;
   sku: string;
-  reason: 'MISSING_FROM_FEED' | 'PRICE_JUMP_HELD';
+  reason: 'MISSING_FROM_FEED' | 'PRICE_JUMP_HELD' | 'AGE_RESTRICTED';
 }
+
+/**
+ * Bia, rượu: luật cấm bán cho người dưới 18 tuổi mà Tubu chưa có bước kiểm tuổi, và Zalo Mini App hạn chế hàng có cồn. So theo từng chữ của tên
+ * (không theo chuỗi con) để "Hủ tiếu Nam Vang" không thành "rượu vang".
+ */
+const AGE_RESTRICTED_WORDS = new Set([
+  'bia',
+  'rượu',
+  'beer',
+  'wine',
+  'soju',
+  'sake',
+  'vodka',
+  'whisky',
+  'whiskey',
+  'brandy',
+  'cognac',
+  'champagne',
+  'cider',
+]);
+export const isAgeRestrictedName = (name: string): boolean =>
+  name
+    .normalize('NFC')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .some((w) => AGE_RESTRICTED_WORDS.has(w));
 
 export interface MuaHoPlan {
   create: MuaHoCreate[];
@@ -332,6 +359,12 @@ export function planMuaHoSync(
     }
     const sku = muaHoSkuOf(item.sku);
     const mine = owned.get(sku);
+    if (isAgeRestrictedName(item.name)) {
+      plan.reject.push({ externalId: item.sku, reason: 'AGE_RESTRICTED', detail: sku });
+      if (mine?.isActive && mine.variationActive)
+        priceHeld.push({ productId: mine.productId, sku, reason: 'AGE_RESTRICTED' });
+      continue;
+    }
     if (mine) {
       planExisting(item, mine, price.vnd, opts, plan, priceHeld);
       continue;
