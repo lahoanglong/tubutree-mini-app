@@ -60,3 +60,4 @@ export * from './product-description';
 export * from './quick-specs';
 export * from './subscribe-save';
 export * from './meal-kit';
+export * from './zone-checker';
