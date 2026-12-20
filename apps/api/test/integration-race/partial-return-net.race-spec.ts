@@ -179,6 +179,21 @@ describe('trả một phần: voucher mốc và điểm khoá (real Postgres)', 
       expect(r).toEqual(none);
     });
 
+    it('điểm ghi muộn (sau khi đã duyệt trả một phần) chỉ trừ phần trả một lần', async () => {
+      // creditOrderPoints ghi pointsEarned − pointsReversed khi trả một phần được duyệt trước lúc cộng điểm:
+      // dòng ORDER_DELIVERED đã ròng, nếu trừ thêm lần nữa thì 12 điểm còn trong hạn trả bị mở khoá sớm.
+      const u = await createUser(prisma);
+      const deliveredAt = new Date(Date.now() - DAY);
+      const o = await createOrder(prisma, { userId: u.id, status: 'DELIVERED', pointsEarned: 20, deliveredAt });
+      await ret(o.id, u.id, 8);
+      await prisma.pointsTransaction.create({
+        data: { userId: u.id, delta: 12, lot: 'STANDARD', reason: `ORDER_DELIVERED:${o.code}`, refType: 'ORDER', refId: o.id },
+      });
+      const r = await loyalty.lockedOrderPoints(u.id, new Date());
+      expect(r.locked).toBe(12);
+      expect(r.lockedUntil?.getTime()).toBe(deliveredAt.getTime() + 7 * DAY);
+    });
+
     it('thu hồi vượt delta → kẹp 0', async () => {
       const u = await createUser(prisma);
       const o = await deliveredWithPoints(u.id, 20);
