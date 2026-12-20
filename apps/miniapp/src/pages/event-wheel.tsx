@@ -234,7 +234,7 @@ export default function EventWheelPage({ path }: { path: string }) {
           aria-label={FX.wheelFxCopy.sound}
           aria-pressed={!muted}
           className="absolute flex min-h-11 min-w-11 items-center justify-center"
-          style={{ top: 4, right: 4 }}
+          style={{ top: '.25rem', right: '.25rem' }}
           onClick={() => sfx.setMuted(!muted)}
         >
           {muted ? <VolumeX size={20} aria-hidden /> : <Volume2 size={20} aria-hidden />}
@@ -334,7 +334,7 @@ export default function EventWheelPage({ path }: { path: string }) {
           </div>
         );
       })}
-      <EventQuestsPanel slug={slug} sharePath={`/su-kien/${encodeURIComponent(slug)}`} onTickets={() => void coreHttp.get<WheelState>(`/event-wheel/${at(slug)}`).then(apply).catch(() => undefined)} />
+      <EventQuestsPanel slug={slug} onTickets={() => void coreHttp.get<WheelState>(`/event-wheel/${at(slug)}`).then(apply).catch(() => undefined)} />
       {event.rules.length > 0 && (
         <details style={card}>
           <summary className={summary}>Thể lệ</summary>

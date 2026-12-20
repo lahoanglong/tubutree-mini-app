@@ -10,6 +10,8 @@ import {
   type EventQuestsState,
 } from '@tubutree/app-core/api/event-quests';
 import { questAction, questSub, questsCopy, todayLine } from '@tubutree/app-core/commerce/event-quests';
+import * as FX from '@tubutree/app-core/commerce/wheel-fx';
+import { useOptionalAuth } from '@/lib/auth-context';
 import { coreHttp } from '@/lib/core-http';
 import { actionErrorText } from '@/lib/error-text';
 import { ui } from '@/lib/guest-ui';
@@ -24,6 +26,7 @@ const h3 = 'font-semibold text-[color:var(--color-text-primary)]';
  * Cờ tắt hay khách chưa đăng nhập thì không vẽ gì. `onTickets` báo vòng quay tải lại số lượt sau khi nhận.
  */
 export function EventQuestsPanel({ slug, onTickets }: { slug: string; onTickets?: () => void }) {
+  const referralCode = useOptionalAuth()?.user?.referralCode;
   const [st, setSt] = useState<EventQuestsState | null>(null);
   const [notice, setNotice] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -72,7 +75,7 @@ export function EventQuestsPanel({ slug, onTickets }: { slug: string; onTickets?
         return;
       }
       if (a.kind === 'share') {
-        const url = `${window.location.origin}/su-kien/${encodeURIComponent(slug)}`;
+        const url = FX.wheelInviteUrl(slug, referralCode);
         if (navigator.share) await navigator.share({ url, text: questsCopy.title });
         else await navigator.clipboard?.writeText(url);
       }

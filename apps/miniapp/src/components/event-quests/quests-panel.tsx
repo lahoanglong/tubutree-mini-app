@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { EventQuest, EventQuestsState } from '@tubutree/app-core/api/event-quests';
 import { questAction, questSub, questsCopy, todayLine } from '@tubutree/app-core/commerce/event-quests';
+import * as FX from '@tubutree/app-core/commerce/wheel-fx';
 import { coreHttp } from '../../services/core-http';
-import { followOA, isAllowedExternalUrl, openExternal, shareLink } from '../../services/zmp-bridge';
+import { useAuthStore } from '../../store/auth';
+import { followOA, isAllowedExternalUrl, openExternal, shareWebLink } from '../../services/zmp-bridge';
 import { getErrorMessage } from '../../services/api';
 import { copyText } from '../../utils/clipboard';
 import { useNotify } from '../../hooks/use-notify';
@@ -16,14 +18,17 @@ const grow = { flex: 1 };
 const sub = { display: 'block', color: 'var(--color-text-secondary)' };
 const h2 = { margin: 0 };
 
+const ZMP_USER_CANCEL = -2003;
+
 const at = (slug: string) => `/event-quests/${encodeURIComponent(slug)}`;
 
 /**
  * Khối "Thêm lượt quay" dưới vòng quay Mini App (cờ event_quests.enabled): nhiệm vụ kênh, chia sẻ, mời bạn. Đố vui và Phân loại rác chỉ có trên web.
  * Cờ tắt thì không vẽ gì. `onTickets` báo trang quay tải lại số lượt.
  */
-export function EventQuestsPanel({ slug, sharePath, onTickets }: { slug: string; sharePath: string; onTickets: () => void }) {
+export function EventQuestsPanel({ slug, onTickets }: { slug: string; onTickets: () => void }) {
   const { notify } = useNotify();
+  const referralCode = useAuthStore((s) => s.user?.referralCode);
   const [st, setSt] = useState<EventQuestsState | null>(null);
   const [, tick] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -70,7 +75,13 @@ export function EventQuestsPanel({ slug, sharePath, onTickets }: { slug: string;
     try {
       if (a.kind === 'claim') return await claim(q);
       if (a.kind === 'share') {
-        await shareLink({ title: questsCopy.title, description: q.title, path: sharePath });
+        // Mini App chưa phát hành: chỉ chia sẻ link web. Khách đóng bảng chia sẻ (-2003) không phải lỗi và không nhận lượt.
+        try {
+          await shareWebLink(FX.wheelInviteUrl(slug, referralCode));
+        } catch (e) {
+          if ((e as { code?: number } | null)?.code === ZMP_USER_CANCEL) return;
+          throw e;
+        }
         return await claim(q);
       }
       if (a.kind !== 'open' || !q.url) return;
