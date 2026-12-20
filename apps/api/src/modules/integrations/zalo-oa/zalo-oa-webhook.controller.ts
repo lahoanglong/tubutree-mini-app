@@ -21,6 +21,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import type { Env } from '../../../config/env.validation';
 import { QUEUE_ZALO_OA_EVENTS } from '../../../jobs/queues';
 import { withQueueTimeout } from '../../../jobs/queue-timeout';
+import { safeErrorText } from '../../../common/prisma-log-safe';
 import { recordOaFollow } from './zalo-oa-follow';
 
 const USER_SEND_PREFIX = 'user_send_';
@@ -113,7 +114,7 @@ export class ZaloOaWebhookController {
     try {
       if (await recordOaFollow(this.prisma, body)) return { received: true };
     } catch (err) {
-      this.logger.error(`Không ghi được trạng thái quan tâm OA: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.error(`Không ghi được trạng thái quan tâm OA: ${safeErrorText(err)}`);
       return { received: true };
     }
 
