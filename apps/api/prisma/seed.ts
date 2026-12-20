@@ -380,6 +380,9 @@ export const SYSTEM_CONFIGS: ConfigSeed[] = [
   { key: 'legal.doi-tra', value: '', category: 'legal', description: 'Nội dung trang Chính sách đổi trả (markdown). Để trống = bản nháp mặc định', createOnly: true },
   { key: 'legal.van-chuyen', value: '', category: 'legal', description: 'Nội dung trang Chính sách vận chuyển (markdown). Để trống = bản nháp mặc định', createOnly: true },
   { key: 'legal.thanh-toan', value: '', category: 'legal', description: 'Nội dung trang Chính sách và hình thức thanh toán (markdown). Để trống = bản nháp mặc định', createOnly: true },
+  { key: 'legal.gia', value: '', category: 'legal', description: 'Nội dung trang Chính sách giá (markdown). Để trống = bản nháp mặc định', createOnly: true },
+  { key: 'legal.khieu-nai', value: '', category: 'legal', description: 'Nội dung trang Phương thức tiếp nhận và giải quyết phản ánh, khiếu nại (markdown). Để trống = bản nháp mặc định', createOnly: true },
+  { key: 'legal.dieu-kien-cung-cap', value: '', category: 'legal', description: 'Nội dung trang Điều kiện và hạn chế cung cấp hàng hoá (markdown). Để trống = bản nháp mặc định', createOnly: true },
 
   // Remarketing — nhắc giỏ bỏ quên + voucher sắp hết hạn (cron RemarketingService).
   { key: 'remarketing.cart_abandon_min_hours', value: 6, category: 'remarketing', description: 'Giỏ bỏ quên ít nhất N giờ mới nhắc' },

@@ -11,7 +11,7 @@
 //   - <link rel="canonical"> trỏ đúng URL đó (cùng host, đường dẫn và query),
 //   - không noindex (thẻ meta robots/googlebot hay header X-Robots-Tag),
 //   - robots.txt không chặn (luật khớp dài nhất, như Google).
-// Sitemap phải có trang chủ, đủ 5 trang /chinh-sach/* (thiếu trang nào là trang đó chưa có nội dung đã duyệt nên tự noindex),
+// Sitemap phải có trang chủ, đủ các trang /chinh-sach/* của LEGAL_SLUGS (thiếu trang nào là trang đó chưa có nội dung đã duyệt nên tự noindex),
 // không URL trùng, mọi URL thuộc host canonical.
 // Kiểm tĩnh không cần máy chủ (chạy trong CI cùng Vitest): apps/web/src/app/sitemap-integrity.spec.ts.
 // Mã thoát: 0 không có FAIL (WARN vẫn 0, trừ --strict), 1 có FAIL, 2 sai tham số.
@@ -19,7 +19,7 @@ import { pathToFileURL } from 'node:url';
 import { checkSitemapXml, evenSample, hostProblem } from '../../cutover/verify-apex-cutover.mjs';
 
 /** Phải trùng `LEGAL_SLUGS` của packages/app-core/src/legal-core.ts (spec của script giữ hai danh sách khớp nhau). */
-export const LEGAL_SLUGS = ['dieu-khoan', 'bao-mat', 'doi-tra', 'van-chuyen', 'thanh-toan'];
+export const LEGAL_SLUGS = ['dieu-khoan', 'bao-mat', 'doi-tra', 'van-chuyen', 'thanh-toan', 'gia', 'khieu-nai', 'dieu-kien-cung-cap'];
 
 /**
  * Có chữ "Googlebot" để khớp `htmlLimitedBots` của next.config.mjs: Next chỉ in canonical/robots trong <head> cho các UA đó, UA khác nhận metadata
@@ -213,7 +213,7 @@ export function analyzeLocs(locs, canonicalOrigin, { legalSlugs = LEGAL_SLUGS } 
         'legal',
         'FAIL',
         `thiếu ${missing.length}/${legalSlugs.length} trang chính sách: ${missing.map((s) => `/chinh-sach/${s}`).join(', ')} ` +
-          '(chưa có nội dung đã duyệt ở admin nên trang tự noindex và sitemap bỏ; hồ sơ Bộ Công Thương cần đủ 5 trang)',
+          '(chưa có nội dung đã duyệt ở admin nên trang tự noindex và sitemap bỏ; hồ sơ Bộ Công Thương cần đủ các trang)',
       ),
     );
   } else findings.push(finding('legal', 'PASS', `đủ ${legalSlugs.length} trang chính sách /chinh-sach/*`));

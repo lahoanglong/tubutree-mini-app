@@ -17,6 +17,9 @@ export const LEGAL_CONFIG_KEYS: Readonly<Record<string, string>> = {
   'doi-tra': 'legal.doi-tra',
   'van-chuyen': 'legal.van-chuyen',
   'thanh-toan': 'legal.thanh-toan',
+  gia: 'legal.gia',
+  'khieu-nai': 'legal.khieu-nai',
+  'dieu-kien-cung-cap': 'legal.dieu-kien-cung-cap',
 };
 
 const DEFAULT_RETURN_WINDOW_DAYS = 7;

@@ -194,7 +194,7 @@ export default async function SiteFooter() {
       )}
 
       <div className={`${PAGE_WIDE} border-t border-stone-200 pb-3`}>
-        <PolicyNav label="Chính sách" cols="grid-cols-4 lg:grid-cols-7" />
+        <PolicyNav label="Chính sách" cols="grid-cols-5" />
         <LegalBlock company={company} contact={`Hotline ${formatPhoneDisplay(hotline)} · ${email}`} />
       </div>
     </footer>
@@ -243,7 +243,7 @@ export default async function SiteFooter() {
       </ul>
       <div className="border-t border-stone-100">
         {/* Cột co theo nhãn dài nhất (vẫn 3 cột thẳng hàng): chia đều 3 cột thì "Hướng dẫn mua hàng", "Điều khoản sử dụng" gãy hai dòng ở 360–375px. */}
-        <PolicyNav label="Chính sách (điện thoại)" cols="grid-cols-[repeat(3,auto)] justify-between" />
+        <PolicyNav label="Chính sách (điện thoại)" cols="grid-cols-2" />
       </div>
       <LegalBlock company={company} className="border-t border-stone-100 pt-2" dense />
     </footer>

@@ -463,7 +463,9 @@ test.describe('Web /quet-ma: sai 4 số cuối không tạo dòng "Đang kiểm 
       // Chân trang gọn: máy tính không thành bức tường chữ. Điện thoại theo chân trang Bộ Công Thương của W62 (7 link chính sách 2 cột + dòng pháp lý,
       // đo ~346px ở 360/375), không còn ngân sách 300px của bản 5 link W59. Máy tính 460px + 45px cho đúng một hàng "Thương hiệu" (W83-01: link 44px
       // + viền 1px; web-gate seed thương hiệu nên hàng có mặt): đo 502,5px ở project Pixel 7 khổ 1280, tức 457,5px không kể hàng đó.
-      expect(box!.height).toBeLessThanOrEqual(width >= 768 ? 505 : 360);
+      // Từ 20/12 chân trang có 10 lối chính sách (thêm Giá, Khiếu nại, Điều kiện cung cấp theo hồ sơ Bộ Công Thương): điện thoại 2 cột đo 381,5px,
+      // máy tính thêm một hàng 44px đo 547,5px.
+      expect(box!.height).toBeLessThanOrEqual(width >= 768 ? 550 : 400);
       if (SHOTS) await footer.screenshot({ path: `${SHOTS}/web${width}-w59-footer.png` });
     });
   }

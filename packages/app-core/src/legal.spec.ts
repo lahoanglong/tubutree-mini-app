@@ -6,6 +6,8 @@ import {
   DEFAULT_LEGAL_SUPPORT,
   DEFAULT_LEGAL_VARS,
   FOOTER_POLICY_LINKS,
+  LEGAL_COD_MAX_PER_PARCEL,
+  LEGAL_COMPLAINT_WORKING_DAYS,
   LEGAL_DRAFT_NOTICE,
   LEGAL_PAGES,
   LEGAL_SLUGS,
@@ -33,14 +35,14 @@ describe('DEFAULT_LEGAL_VARS (Q12)', () => {
 });
 
 describe('legal — khung trang điều khoản/chính sách (D5-01)', () => {
-  it('đúng năm trang, theo thứ tự hiển thị ở chân trang', () => {
-    expect([...LEGAL_SLUGS]).toEqual(['dieu-khoan', 'bao-mat', 'doi-tra', 'van-chuyen', 'thanh-toan']);
+  it('đúng tám trang, theo thứ tự hiển thị ở chân trang', () => {
+    expect([...LEGAL_SLUGS]).toEqual(['dieu-khoan', 'bao-mat', 'doi-tra', 'van-chuyen', 'thanh-toan', 'gia', 'khieu-nai', 'dieu-kien-cung-cap']);
     for (const slug of LEGAL_SLUGS) expect(LEGAL_PAGES[slug].title.length).toBeGreaterThan(5);
     expect(LEGAL_PAGES['thanh-toan'].title).toBe('Chính sách và hình thức thanh toán');
     expect(LEGAL_PAGES['thanh-toan'].footerLabel).toBe('Thanh toán');
   });
 
-  it('isLegalSlug chỉ nhận năm mã, kể cả khi đường dẫn là tên thuộc tính của Object', () => {
+  it('isLegalSlug chỉ nhận tám mã, kể cả khi đường dẫn là tên thuộc tính của Object', () => {
     for (const ok of LEGAL_SLUGS) expect(isLegalSlug(ok)).toBe(true);
     for (const bad of ['', 'constructor', '__proto__', 'toString', 'hasOwnProperty', 'Dieu-Khoan', 'dieu-khoan/', 'thanh-toan/', 'admin']) {
       expect(isLegalSlug(bad)).toBe(false);
@@ -529,9 +531,70 @@ describe('footerCompanyLine — khối pháp lý gọn ở chân trang (tubu-w62
   });
 });
 
+describe('legal — ba trang bổ sung cho hồ sơ Bộ Công Thương (gia, khieu-nai, dieu-kien-cung-cap)', () => {
+  const FULL = { ...VARS, shippingFlatFee: 19000, ...TUBU_TREE_MERCHANT };
+  const NEW_SLUGS = ['gia', 'khieu-nai', 'dieu-kien-cung-cap'] as const;
+
+  it('mỗi bản nháp dựng được, mở đầu bằng khối đơn vị vận hành và không còn chỗ giữ [ ]', () => {
+    for (const slug of NEW_SLUGS) {
+      const text = defaultLegalContent(slug, FULL, SUPPORT);
+      expect(text.length, slug).toBeGreaterThan(800);
+      expect(text, slug).toContain('- Đơn vị vận hành: CÔNG TY TNHH TUBU TREE');
+      expect(text, slug).toContain('- Mã số thuế: 0319585995');
+      expect(text, slug).toContain('- Hotline: 0984 606 774');
+      expect(text, slug).toContain('- Email: tubutree@gmail.com');
+      expect(text, slug).not.toMatch(/\[[^\]\n]*\](?!\()/);
+      expect(text, slug).not.toMatch(/52\/2013|85\/2021|13\/2023/);
+    }
+  });
+
+  it('chính sách giá: số lấy từ vars, nêu thuế, giá chốt, giá sai và hoá đơn', () => {
+    const text = defaultLegalContent('gia', { ...FULL, freeshipThreshold: 250000, shippingFlatFee: 25000 }, SUPPORT);
+    expect(text).toContain('250.000đ');
+    expect(text).toContain('25.000đ');
+    expect(text).not.toContain('199.000đ');
+    expect(text).not.toContain('19.000đ');
+    expect(text).toContain('Giá niêm yết đã bao gồm thuế giá trị gia tăng (nếu có)');
+    expect(text).toContain('Hoá đơn điện tử được xuất theo yêu cầu');
+    expect(text).toContain('hoàn lại đủ số tiền');
+    expect(text).toContain('Giờ vàng');
+    expect(defaultLegalContent('gia', { ...FULL, freeshipThreshold: 0 }, SUPPORT)).toContain('được miễn phí vận chuyển');
+  });
+
+  it('khiếu nại: kênh, bốn bước, thời hạn lấy từ một hằng số, đầu mối là Tubu Tree', () => {
+    const text = defaultLegalContent('khieu-nai', FULL, { hotline: '0900 111 222', email: 'ho-tro@example.vn' });
+    expect(text).toContain('0900 111 222');
+    expect(text).toContain('ho-tro@example.vn');
+    for (const step of ['1. Tiếp nhận', '2. Xác nhận', '3. Xác minh', '4. Trả lời']) expect(text).toContain(step);
+    expect(text).toContain('1 ngày làm việc');
+    expect(text).not.toContain('gian hàng đối tác');
+    expect(text).toContain(`tối đa ${LEGAL_COMPLAINT_WORKING_DAYS} ngày làm việc`);
+    expect(text).toContain('Tubu Tree vẫn là đầu mối');
+    expect(text).toContain('toà án');
+  });
+
+  it('điều kiện cung cấp: mức COD lấy từ hằng số, không bịa tên khu vực, nêu quyền từ chối đơn', () => {
+    const text = defaultLegalContent('dieu-kien-cung-cap', FULL, SUPPORT);
+    expect(text).toContain(`${LEGAL_COD_MAX_PER_PARCEL.toLocaleString('vi-VN')}đ`);
+    expect(text).toContain('Ví Tubu');
+    for (const reason of ['Hết hàng', 'Giá hiển thị sai rõ ràng', 'Không liên lạc được', 'dấu hiệu gian lận']) expect(text).toContain(reason);
+    expect(text).toContain('hoàn lại số tiền đã trả');
+  });
+
+  it('bản tóm tắt Mini có đủ ba trang, kèm liên hệ và địa chỉ bản đầy đủ', () => {
+    for (const slug of NEW_SLUGS) {
+      const text = legalSummary(slug, FULL, SUPPORT, 'https://app.tubutree.com');
+      expect(text, slug).toContain(`tubutree.com/chinh-sach/${slug}`);
+      expect(text, slug).toContain('0984 606 774');
+    }
+  });
+});
+
 describe('FOOTER_POLICY_LINKS và neo tiêu đề chính sách (Bộ Công Thương, tubu-w62-01)', () => {
-  it('đủ sáu mục Bộ Công Thương yêu cầu cùng điều khoản sử dụng, mỗi lối trỏ tới trang chính sách có thật', () => {
-    expect(FOOTER_POLICY_LINKS.map((l) => l.label)).toEqual(['Hướng dẫn mua hàng', 'Thanh toán', 'Vận chuyển', 'Đổi trả', 'Kiểm hàng', 'Bảo mật thông tin', 'Điều khoản sử dụng']);
+  it('đủ các mục Bộ Công Thương yêu cầu (giá, điều kiện cung cấp, khiếu nại) cùng điều khoản sử dụng, mỗi lối trỏ tới trang chính sách có thật', () => {
+    expect(FOOTER_POLICY_LINKS.map((l) => l.label)).toEqual(['Hướng dẫn mua hàng', 'Chính sách giá', 'Thanh toán', 'Vận chuyển', 'Điều kiện cung cấp', 'Đổi trả', 'Kiểm hàng', 'Bảo mật thông tin', 'Điều khoản sử dụng', 'Khiếu nại']);
+    expect(FOOTER_POLICY_LINKS.find((l) => l.label === 'Khiếu nại')).toEqual({ label: 'Khiếu nại', slug: 'khieu-nai' });
+    expect(FOOTER_POLICY_LINKS).toHaveLength(10);
     for (const l of FOOTER_POLICY_LINKS) expect(LEGAL_SLUGS).toContain(l.slug);
   });
   it('neo của chân trang có thật trong bản chính sách mặc định: tiêu đề đầu tiên nhắc "đặt hàng" / "kiểm hàng" mang id đó', () => {
@@ -544,7 +607,7 @@ describe('FOOTER_POLICY_LINKS và neo tiêu đề chính sách (Bộ Công Thư�
     }
   });
   it('mỗi id chỉ gắn cho một tiêu đề; tiêu đề khác không có id', () => {
-    expect(legalHeadingIds(['1. Giới thiệu', '3. Đặt hàng và thanh toán', 'Kiểm hàng khi nhận', 'Lại đặt hàng', 'Chính sách KIỂM HÀNG'])).toEqual([undefined, 'dat-hang', 'kiem-hang', undefined, undefined]);
+    expect(legalHeadingIds(['1. Giới thiệu', '3. Đặt hàng và thanh toán', 'Kiểm hàng khi nhận', 'Lại đặt hàng', 'Chính sách KIỂM HÀNG', '15. Khiếu nại và giải quyết tranh chấp', 'Gửi khiếu nại'])).toEqual([undefined, 'dat-hang', 'kiem-hang', undefined, undefined, 'khieu-nai', undefined]);
   });
 });
 

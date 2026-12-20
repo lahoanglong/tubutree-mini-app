@@ -309,6 +309,9 @@ export const CONFIG_KEYS_OF_INTEREST = [
   'legal.doi-tra',
   'legal.van-chuyen',
   'legal.thanh-toan',
+  'legal.gia',
+  'legal.khieu-nai',
+  'legal.dieu-kien-cung-cap',
   'app.miniapp_base_url',
   'web.guest_checkout_enabled',
   ...Object.values(OPS_THRESHOLD_KEYS).map((t) => t.key),
@@ -641,7 +644,7 @@ function bankCheck(s: DbSnapshot): CheckResult {
   return pass(G_DB, 'db.bank_account', title, `BIN ${(bin as string).trim()}, số tài khoản đuôi ${last4}`);
 }
 
-export const LEGAL_DOCS = { 'legal.dieu-khoan': 'điều khoản', 'legal.bao-mat': 'bảo mật', 'legal.doi-tra': 'đổi trả', 'legal.van-chuyen': 'vận chuyển', 'legal.thanh-toan': 'thanh toán' } as const;
+export const LEGAL_DOCS = { 'legal.dieu-khoan': 'điều khoản', 'legal.bao-mat': 'bảo mật', 'legal.doi-tra': 'đổi trả', 'legal.van-chuyen': 'vận chuyển', 'legal.thanh-toan': 'thanh toán', 'legal.gia': 'giá', 'legal.khieu-nai': 'khiếu nại', 'legal.dieu-kien-cung-cap': 'điều kiện cung cấp' } as const;
 
 function legalPoliciesCheck(s: DbSnapshot, phase: GoLivePhase): CheckResult {
   const title = 'Chính sách hiển thị cho khách';

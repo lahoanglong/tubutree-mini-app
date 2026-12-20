@@ -548,9 +548,9 @@ describe('SystemConfigService.set — mốc bắt đầu đối soát giao hộ 
 });
 
 describe('SystemConfigService.set — nội dung điều khoản/chính sách (D5-01)', () => {
-  const keys = ['legal.dieu-khoan', 'legal.bao-mat', 'legal.doi-tra', 'legal.van-chuyen', 'legal.thanh-toan'];
+  const keys = ['legal.dieu-khoan', 'legal.bao-mat', 'legal.doi-tra', 'legal.van-chuyen', 'legal.thanh-toan', 'legal.gia', 'legal.khieu-nai', 'legal.dieu-kien-cung-cap'];
 
-  it('hệ thống biết năm khoá này dù DB chưa có dòng (admin ghi được lần đầu)', () => {
+  it('hệ thống biết tám khoá này dù DB chưa có dòng (admin ghi được lần đầu)', () => {
     for (const key of keys) expect(SystemConfigService.hasWriteRule(key)).toBe(true);
   });
 

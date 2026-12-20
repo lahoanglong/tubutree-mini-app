@@ -329,9 +329,9 @@ describe('sitemap ↔ canonical ↔ robots (bản dựng NEXT_PUBLIC_SITE_URL=ht
     expect(problems).toEqual([]);
   }, 120_000);
 
-  it('đủ 5 trang /chinh-sach/* khi nội dung đã duyệt; danh sách của script sitemap-guard khớp LEGAL_SLUGS', () => {
+  it('đủ 8 trang /chinh-sach/* khi nội dung đã duyệt; danh sách của script sitemap-guard khớp LEGAL_SLUGS', () => {
     expect([...LEGAL_SLUGS]).toEqual([...GUARD_LEGAL_SLUGS]);
-    expect(LEGAL_SLUGS).toHaveLength(5);
+    expect(LEGAL_SLUGS).toHaveLength(8);
     for (const slug of LEGAL_SLUGS) expect(urls, slug).toContain(`${SITE}/chinh-sach/${slug}`);
   });
 

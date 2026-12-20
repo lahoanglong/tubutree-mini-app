@@ -25,6 +25,9 @@ const ROWS: ConfigRow[] = [
   { key: 'legal.doi-tra', value: '# Đổi trả\n\n- 7 ngày', description: null, category: 'legal' },
   { key: 'legal.van-chuyen', value: '', description: null, category: 'legal' },
   { key: 'legal.thanh-toan', value: '', description: null, category: 'legal' },
+  { key: 'legal.gia', value: '', description: null, category: 'legal' },
+  { key: 'legal.khieu-nai', value: '', description: null, category: 'legal' },
+  { key: 'legal.dieu-kien-cung-cap', value: '', description: null, category: 'legal' },
 ];
 
 function setup() {
@@ -110,7 +113,7 @@ describe('ShopInfoCard', () => {
     click(byText(doc, 'button', 'Lưu'));
     await flush();
     expect(puts).toEqual([{ key: 'legal.doi-tra', value: '# Đổi trả\n\n- 14 ngày' }]);
-    expect(['dieu-khoan', 'bao-mat', 'doi-tra', 'van-chuyen', 'thanh-toan'].every((s) => container.querySelector(`[data-legal="${s}"]`))).toBe(true);
+    expect(['dieu-khoan', 'bao-mat', 'doi-tra', 'van-chuyen', 'thanh-toan', 'gia', 'khieu-nai', 'dieu-kien-cung-cap'].every((s) => container.querySelector(`[data-legal="${s}"]`))).toBe(true);
   });
 
   it('người đại diện + ĐKDN: lưu đúng các ô đã sửa; ngày hợp lệ nhiều dạng đều được lưu nguyên văn người gõ', async () => {
