@@ -923,7 +923,7 @@ describe('Đặt hàng không đăng nhập trên web (real Postgres)', () => {
       expect((await prisma.flashSaleItem.findUniqueOrThrow({ where: { id: item.id } })).soldCount).toBe(3);
     });
 
-    it('4 mốc kinh tế với hàng Giờ vàng: giá Giờ vàng chạm 199.000đ thì miễn phí giao, 299.000đ thì mở quà 0đ; khách vãng lai không tích, không dùng điểm hay mã; thưởng ảnh vẫn +100', async () => {
+    it('4 mốc kinh tế với hàng Giờ vàng: giá Giờ vàng chạm 199.000đ thì miễn phí giao, 299.000đ thì mở quà 0đ; khách vãng lai không tích, không dùng điểm hay mã; thưởng ảnh vẫn +50', async () => {
       const at = async (regular: number, flashPrice: number) => {
         const v = (await product(regular)).variationId;
         await flashOn(v, flashPrice);
@@ -947,7 +947,7 @@ describe('Đặt hàng không đăng nhập trên web (real Postgres)', () => {
       expect(o.items.filter((i) => i.isGift).map((i) => [i.variationId, i.unitPrice])).toEqual([[giftVariationId, 0]]);
       // Trần gộp mã + Điểm Xanh: khách vãng lai không có đường giảm nào ngoài giá Giờ vàng, nên giảm từ mã/điểm = 0 ≤ 20%.
       expect(o.discount + o.pointsDiscount).toBeLessThanOrEqual(Math.floor(o.subtotal * 0.2));
-      expect(PHOTO_REWARD_POINTS_DEFAULT).toBe(100);
+      expect(PHOTO_REWARD_POINTS_DEFAULT).toBe(50);
     });
   });
 
