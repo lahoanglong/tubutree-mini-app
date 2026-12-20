@@ -407,6 +407,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
       api.fallback('GET', '/event-wheel/cart-gift', { gift: null, suggestions: [] });
       api.fallback('GET', '/event-wheel/events/:slug', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/admin/event-wheel/events', []);
+      api.fallback('GET', '/admin/event-wheel/gift-products', { sellableCount: 0, items: [] });
       api.fallback('GET', '/admin/event-wheel/events/:id', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/admin/event-wheel/events/:id/stats', reply(404, { statusCode: 404, message: 'Not Found' }));
       api.fallback('GET', '/admin/winback-preview', { enabled: false, cap: null, eligible: 0, blockedByCap: false, days: 60, amount: 50000 });

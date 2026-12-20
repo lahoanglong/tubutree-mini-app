@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Download, Link2, Share2 } from 'lucide-react';
+import { hideBrokenImage } from '@tubutree/app-core/image-fallback';
 import type { WheelResult } from '@tubutree/app-core/api/event-wheel';
 import {
   prefersReducedMotion,
@@ -45,7 +46,7 @@ export function WinArt({ win, theme }: { win: WheelResult; theme: WheelTheme }) 
       lid.current,
       [
         { transform: 'none', opacity: 1 },
-        { transform: 'translate(-14px,-70px) rotate(-28deg)', opacity: 0 },
+        { transform: 'translate(-11.667%,-58.333%) rotate(-28deg)', opacity: 0 },
       ],
       { duration: 650, delay: 250, easing: ease },
     );
@@ -53,7 +54,7 @@ export function WinArt({ win, theme }: { win: WheelResult; theme: WheelTheme }) 
       body.current,
       [
         { transform: 'none', opacity: 1 },
-        { transform: 'translateY(24px) scale(.85)', opacity: 0 },
+        { transform: 'translateY(20%) scale(.85)', opacity: 0 },
       ],
       { duration: 380, delay: 520 },
     );
@@ -102,6 +103,7 @@ export function WinArt({ win, theme }: { win: WheelResult; theme: WheelTheme }) 
               srcSet={img.srcSet}
               sizes={img.sizes}
               alt=""
+              onError={hideBrokenImage}
               className="h-full w-full object-contain"
             />
           ) : (
@@ -120,11 +122,11 @@ export function WinArt({ win, theme }: { win: WheelResult; theme: WheelTheme }) 
             data-testid="win-box"
             className="absolute inset-0 h-full w-full overflow-visible"
           >
-            <g ref={body} style={{ transformOrigin: '60px 90px' }}>
+            <g ref={body} style={{ transformOrigin: '50% 75%' }}>
               <rect x="14" y="44" width="92" height="70" rx="6" fill={theme.bg[1]} />
               <rect x="52" y="44" width="16" height="70" fill={theme.confetti[2]} />
             </g>
-            <g ref={lid} style={{ transformOrigin: '60px 40px' }}>
+            <g ref={lid} style={{ transformOrigin: '50% 33.333%' }}>
               <rect
                 x="6"
                 y="28"

@@ -1,5 +1,6 @@
 import {
   WHEEL_CARD_H,
+  WHEEL_CARD_PRELOAD_FONTS,
   WHEEL_CARD_W,
   drawWheelCard,
   type WheelCardContent,
@@ -51,9 +52,7 @@ export async function renderWheelCard(
 ): Promise<RenderedWheelCard | null> {
   const fonts = document.fonts;
   await Promise.all(
-    ['500 30px Inter', '600 36px Inter', '700 56px Inter'].map((f) =>
-      fonts?.load(f).catch(() => undefined),
-    ),
+    WHEEL_CARD_PRELOAD_FONTS.map((f) => fonts?.load(f).catch(() => undefined)),
   );
   const photo = await loadPhoto(c.imageUrl);
   // Canvas đã khoá thì khoá luôn: vẽ lại không ảnh phải trên canvas mới.

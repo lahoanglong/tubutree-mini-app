@@ -16,7 +16,7 @@ function Gift({ theme, lid }: { theme: WheelTheme; lid?: Ref<SVGGElement> }) {
     <svg viewBox="0 0 120 120" style={{ ...FILL, overflow: 'visible' }}>
       <rect x="14" y="44" width="92" height="70" rx="6" fill={b} />
       <rect x="52" y="44" width="16" height="70" fill={r} />
-      <g ref={lid} style={{ transformOrigin: '60px 40px' }}>
+      <g ref={lid} style={{ transformOrigin: '50% 33.333%' }}>
         <rect x="6" y="28" width="108" height="20" rx="5" fill={a} />
         <rect x="52" y="28" width="16" height="20" fill={r} />
         <path
@@ -44,7 +44,7 @@ export function WinArt({ imageUrl, theme }: { imageUrl?: string | null; theme: W
     if (!opens) return;
     go(
       lid.current,
-      [{ transform: 'none' }, { transform: 'translate(-14px,-70px) rotate(-28deg)', opacity: 0 }],
+      [{ transform: 'none' }, { transform: 'translate(-11.667%,-58.333%) rotate(-28deg)', opacity: 0 }],
       {
         duration: 650,
         delay: 250,

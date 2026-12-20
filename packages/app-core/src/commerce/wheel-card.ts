@@ -11,6 +11,8 @@ const PAD = 96;
 const PHOTO = 640;
 const PHOTO_Y = 330;
 const FONT = 'Inter, system-ui, sans-serif';
+/** Chữ canvas bắt buộc ghi bằng px; trình duyệt nạp trước các kiểu này để vẽ thẻ lần đầu không rơi về chữ hệ thống. */
+export const WHEEL_CARD_PRELOAD_FONTS = ['500 30px Inter', '600 36px Inter', '700 56px Inter'] as const;
 
 export interface WheelCardCtx extends PosterCtx, ConfettiCtx {
   fillStyle: unknown;

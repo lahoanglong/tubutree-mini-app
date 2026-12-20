@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  WHEEL_CARD_PRELOAD_FONTS,
   WHEEL_CARD_W,
   containRect,
   drawWheelCard,
@@ -95,6 +96,12 @@ describe('wheelCardLinkLabel', () => {
     expect(wheelCardLinkLabel('https://tubutree.com/su-kien/xmas-2026?src=share')).toBe(
       'tubutree.com/su-kien/xmas-2026',
     );
+  });
+});
+
+describe('WHEEL_CARD_PRELOAD_FONTS', () => {
+  it('nạp đúng các cỡ chữ canvas hay dùng, theo họ chữ Inter', () => {
+    expect(WHEEL_CARD_PRELOAD_FONTS).toEqual(['500 30px Inter', '600 36px Inter', '700 56px Inter']);
   });
 });
 
