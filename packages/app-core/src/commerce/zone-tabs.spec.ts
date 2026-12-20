@@ -3,8 +3,8 @@ import { zoneFreeshipNote, zoneTabs } from './zone-tabs';
 
 describe('zoneTabs', () => {
   const cards = [{ key: 'gifts', slug: 'hoa' }, { key: 'food', slug: 'an' }];
-  it('luôn xếp Tubu Tree, Thực phẩm, Hoa tươi dù API trả thứ tự nào', () => {
-    expect(zoneTabs(cards, { withMain: true }).map((t) => t.label)).toEqual(['Tubu Tree', 'Thực phẩm', 'Hoa tươi']);
+  it('luôn xếp Tubu Tree, Thực phẩm, Quà tặng dù API trả thứ tự nào', () => {
+    expect(zoneTabs(cards, { withMain: true }).map((t) => t.label)).toEqual(['Tubu Tree', 'Thực phẩm', 'Quà tặng']);
   });
   it('không withMain thì không có tab Tubu Tree', () => {
     expect(zoneTabs(cards).map((t) => t.id)).toEqual(['food', 'gifts']);
