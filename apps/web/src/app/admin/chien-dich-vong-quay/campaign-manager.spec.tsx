@@ -13,12 +13,13 @@ afterEach(() => {
 const DATA: Overview = {
   event: { id: 'e1', title: 'Giáng Sinh', isActive: true, freeshipThresholdVnd: 199000 },
   rates: [
-    { id: 'a', label: '50 Điểm Xanh', ratePct: 60, inPool: true, editable: true, soldOut: false, spins: 12 },
-    { id: 'b', label: '100 Điểm Xanh', ratePct: 40, inPool: true, editable: true, soldOut: false, spins: 8 },
+    { id: 'a', label: '50 Điểm Xanh', ratePct: 60, setPct: 54, inPool: true, editable: true, soldOut: false, spins: 12 },
+    { id: 'b', label: '100 Điểm Xanh', ratePct: 40, setPct: 36, inPool: true, editable: true, soldOut: false, spins: 8 },
     // Đã đặt 0% lần trước: vẫn phải hiện và gửi lại, máy chủ đòi đủ mọi giải đang bật.
-    { id: 'c', label: 'Túi vải', ratePct: 0, inPool: false, editable: true, soldOut: false, spins: 0 },
-    { id: 'd', label: 'Bình nước', ratePct: 0, inPool: false, editable: true, soldOut: true, spins: 3 },
-    { id: 'off', label: 'Giải đã tắt', ratePct: 0, inPool: false, editable: false, soldOut: false, spins: 0 },
+    { id: 'c', label: 'Túi vải', ratePct: 0, setPct: 0, inPool: false, editable: true, soldOut: false, spins: 0 },
+    // Hết suất: không trúng được nữa (ratePct 0) nhưng giữ phần đã đặt, Lưu lại không xoá về 0.
+    { id: 'd', label: 'Bình nước', ratePct: 0, setPct: 10, inPool: false, editable: true, soldOut: true, spins: 3 },
+    { id: 'off', label: 'Giải đã tắt', ratePct: 0, setPct: 0, inPool: false, editable: false, soldOut: false, spins: 0 },
   ],
   missions: [
     { code: 'FOLLOW_X', title: 'Follow Shopee', ticketsReward: 1, isActive: true, kind: 'follow', users: 5, times: 5 },
@@ -68,14 +69,14 @@ describe('CampaignManager', () => {
     typeInto(r.container.querySelector('#rate-a'), '50');
     await flush();
     expect(btn(r, 'Lưu tỉ lệ').disabled).toBe(true);
-    expect(r.container.textContent).toContain('Tổng: 90% (cần 100%)');
+    expect(r.container.textContent).toContain('Tổng: 96% (cần 100%)');
     typeInto(r.container.querySelector('#rate-a'), '55.5');
-    typeInto(r.container.querySelector('#rate-b'), '44.5');
+    typeInto(r.container.querySelector('#rate-b'), '34.5');
     await flush();
     click(btn(r, 'Lưu tỉ lệ'));
     await flush();
     expect(JSON.parse(String(put(m, '/rates')?.init?.body))).toEqual({
-      rates: [{ id: 'a', ratePct: 55.5 }, { id: 'b', ratePct: 44.5 }, { id: 'c', ratePct: 0 }, { id: 'd', ratePct: 0 }],
+      rates: [{ id: 'a', ratePct: 55.5 }, { id: 'b', ratePct: 34.5 }, { id: 'c', ratePct: 0 }, { id: 'd', ratePct: 10 }],
     });
     expect(r.container.textContent).toContain('Đã lưu tỉ lệ trúng.');
   });

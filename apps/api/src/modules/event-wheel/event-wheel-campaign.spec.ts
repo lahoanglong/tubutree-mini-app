@@ -30,6 +30,18 @@ describe('tỉ lệ trúng', () => {
     expect(ratesToWeights(prizes, sent)).toEqual({ weights: new Map([['a', 6000], ['b', 4000], ['full', 0], ['zero', 0]]) });
   });
 
+  it('% đã đặt giữ phần của giải hết suất để Lưu lại không xoá mức cũ; tổng luôn đúng 100 dù chia lẻ', () => {
+    const prizes = [prize('a', 6000), prize('b', 4000), prize('full', 500, { totalQuota: 2, claimedCount: 2 }), prize('zero', 0)];
+    const r = winRates(prizes);
+    expect(r.map((x) => [x.id, x.setPct])).toEqual([['a', 57.14], ['b', 38.1], ['full', 4.76], ['zero', 0]]);
+    const out = ratesToWeights(prizes, r.filter((x) => x.editable).map((x) => ({ id: x.id, ratePct: x.setPct })));
+    expect('weights' in out && out.weights.get('full')).toBe(476);
+    const thirds = [prize('a', 1), prize('b', 1), prize('c', 1)];
+    const t = winRates(thirds);
+    expect(t.reduce((s, x) => s + Math.round(x.setPct * 100), 0)).toBe(10_000);
+    expect('weights' in ratesToWeights(thirds, t.map((x) => ({ id: x.id, ratePct: x.setPct })))).toBe(true);
+  });
+
   it('không có giải nào trong vòng quay thì mọi tỉ lệ là 0, không chia cho 0', () => {
     expect(winRates([prize('a', 0)]).map((x) => x.ratePct)).toEqual([0]);
   });

@@ -13,8 +13,11 @@ interface EventRow {
 }
 export interface Overview {
   event: { id: string; title: string; isActive: boolean; freeshipThresholdVnd: number };
-  /** `editable`: giải đang bật, không phải quà rương (máy chủ đòi % cho đủ tập này). `soldOut`: đã phát hết suất, không trúng được nữa. */
-  rates: { id: string; label: string; ratePct: number; inPool: boolean; editable: boolean; soldOut: boolean; spins: number }[];
+  /**
+   * `ratePct`: tỉ lệ trúng thực lúc này. `setPct`: phần đã đặt trên mọi giải sửa được, kể cả giải hết suất (ô nhập dùng số này để Lưu không xoá mức cũ).
+   * `editable`: giải đang bật, không phải quà rương (máy chủ đòi % cho đủ tập này). `soldOut`: đã phát hết suất, không trúng được nữa.
+   */
+  rates: { id: string; label: string; ratePct: number; setPct: number; inPool: boolean; editable: boolean; soldOut: boolean; spins: number }[];
   missions: { code: string; title: string; ticketsReward: number; isActive: boolean; kind: 'follow' | 'app'; users: number; times: number }[];
   stats: { spins: number; players: number; daily: { day: string; spins: number }[]; giftOrders: number; giftOrdersOverThreshold: number; upsellRate: number | null };
 }
@@ -40,7 +43,7 @@ export function CampaignManager() {
 
   const apply = useCallback((o: Overview) => {
     setData(o);
-    setRateDraft(Object.fromEntries(o.rates.filter((r) => r.editable).map((r) => [r.id, String(r.ratePct)])));
+    setRateDraft(Object.fromEntries(o.rates.filter((r) => r.editable).map((r) => [r.id, String(r.setPct)])));
     setActiveDraft(Object.fromEntries(o.missions.map((m) => [m.code, m.isActive])));
   }, []);
 

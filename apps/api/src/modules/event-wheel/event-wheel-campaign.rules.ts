@@ -22,9 +22,10 @@ export const isRateEditable = (p: Pick<RatePrize, 'isActive' | 'isMilestoneRewar
 /** Tỉ lệ trúng thực tế (%) của từng giải thường; giải ngoài vòng quay trả 0. Làm tròn 2 số lẻ. */
 export function winRates(
   prizes: readonly RatePrize[],
-): { id: string; label: string; weight: number; ratePct: number; inPool: boolean; editable: boolean; soldOut: boolean }[] {
+): { id: string; label: string; weight: number; ratePct: number; setPct: number; inPool: boolean; editable: boolean; soldOut: boolean }[] {
   const pool = prizes.filter(isInSpinPool);
   const total = pool.reduce((s, p) => s + p.weight, 0);
+  const setBp = basisShares(prizes.filter(isRateEditable));
   return prizes
     .filter((p) => !p.isMilestoneReward)
     .map((p) => {
@@ -37,8 +38,28 @@ export function winRates(
         editable: isRateEditable(p),
         soldOut: p.totalQuota !== null && p.claimedCount >= p.totalQuota,
         ratePct: inPool && total > 0 ? Math.round((p.weight / total) * 10_000) / 100 : 0,
+        setPct: (setBp.get(p.id) ?? 0) / 100,
       };
     });
+}
+
+/**
+ * Phần % đã đặt của mỗi giải sửa được, tính trên cả giải hết suất (khác tỉ lệ trúng thực), theo điểm cơ bản; chia dư lớn nhất để tổng đúng
+ * RATE_BASIS. Quản trị bấm Lưu không sửa gì thì ghi lại đúng phần cũ, giải hết suất không bị đặt về 0, ba giải bằng nhau không thành 99,99%.
+ */
+function basisShares(prizes: readonly Pick<RatePrize, 'id' | 'weight'>[]): Map<string, number> {
+  const total = prizes.reduce((s, p) => s + Math.max(0, p.weight), 0);
+  const out = new Map<string, number>();
+  if (total <= 0) return out;
+  const parts = prizes.map((p) => {
+    const exact = (Math.max(0, p.weight) * RATE_BASIS) / total;
+    return { id: p.id, floor: Math.floor(exact), rest: exact - Math.floor(exact) };
+  });
+  let left = RATE_BASIS - parts.reduce((s, x) => s + x.floor, 0);
+  for (const x of [...parts].sort((a, b) => b.rest - a.rest)) {
+    out.set(x.id, x.floor + (left-- > 0 ? 1 : 0));
+  }
+  return out;
 }
 
 /**

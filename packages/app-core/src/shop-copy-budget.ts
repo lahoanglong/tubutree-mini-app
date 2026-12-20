@@ -137,7 +137,6 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'parcel.eta.flowerSlot': 36,
   'parcel.eta.flowerDay': 16,
   'parcel.today': 8,
-  'parcel.eta.done': 16,
   'parcel.here': 12,
   'parcel.open': 24,
   'order.copy.button': 24,

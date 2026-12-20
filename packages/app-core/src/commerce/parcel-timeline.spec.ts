@@ -65,8 +65,8 @@ describe('parcelEta', () => {
     const lateUtc = new Date('2026-12-16T18:30:00Z'); // 01:30 ngày 17 giờ VN
     expect(parcelEta('flower', 'CONFIRMED', { deliveryDate: '2026-12-17', slot: '08:00-10:00' }, lateUtc)).toBe('Giao hôm nay, khung 08:00–10:00');
   });
-  it('đã giao thì báo xong, đã huỷ hoặc hoàn thì không có lịch', () => {
-    expect(parcelEta('food', 'DELIVERED', food, NOW)).toBe('Đã giao xong');
+  it('đã giao, đã huỷ hoặc hoàn thì không có lịch (trạng thái đã nói đủ, không lặp "Giao thành công · Đã giao xong")', () => {
+    expect(parcelEta('food', 'DELIVERED', food, NOW)).toBeNull();
     expect(parcelEta('food', 'CANCELLED', food, NOW)).toBeNull();
     expect(parcelEta('flower', 'RETURNED', flowerToday, NOW)).toBeNull();
   });
