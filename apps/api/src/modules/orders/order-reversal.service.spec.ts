@@ -1675,6 +1675,22 @@ describe('OrderReversalService — kho và suất giờ vàng trước mọi ghi
     expectStockAndFlashFirst(tx);
   });
 
+  it('reversePartialReturn xét thu lại lượt nhiệm vụ đơn của vòng quay: đơn vẫn DELIVERED nên lần đảo cả đơn không bao giờ chạy cho nó', async () => {
+    const order = makeOrder({ status: 'DELIVERED', type: 'RETAIL', placedForCustomer: false, subtotal: 250_000, createdAt: new Date(), paymentMethod: 'WALLET', paymentStatus: 'PAID', shippingFee: 0 });
+    const tx = Object.assign(withUserMocks(makeTx(order)), {
+      commission: { findMany: jest.fn().mockResolvedValue([]) },
+      variation: { findMany: jest.fn().mockResolvedValue([]) },
+    }) as unknown as MockTx;
+    await service.reversePartialReturn(tx as never, order, {
+      requestId: 'r1',
+      shares: { isFull: false, goods: 50_000, shipping: 0, pointsUsedBack: 0, convertedBack: 0, marketplaceBack: 0, pointsEarnedBack: 0, ratioBefore: 0, ratioAfter: 0, lines: [{ orderItemId: 'i2', quantity: 1, refundAmount: 50_000 }] },
+      destination: WALLET_DESTINATION,
+      prior: NO_PARTIAL_RETURNS,
+      standardPointsExpiresAt: null,
+    });
+    expect(tx.seasonalEvent.findMany).toHaveBeenCalledTimes(1);
+  });
+
   /** Dòng đơn [fsB, fsA, fsB]: hoàn suất theo id suất (như đặt đơn khoá flash_sale_items), mỗi dòng vẫn hoàn đúng số của nó. */
   const SHUFFLED = [
     { id: 'i1', variationId: 'v1', quantity: 2, flashSaleItemId: 'fsB', backorderedQty: 0 },

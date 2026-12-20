@@ -4,7 +4,7 @@ import type { Request } from 'express';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { Public } from '../../../common/decorators/public.decorator';
 import { GUEST_LOOKUP_LIMIT } from '@tubutree/shared-types';
-import { clientIp, LookupThrottle, throttleIpKey, ThrottleRefusalMessage } from '../../../common/throttle/throttle.config';
+import { anonymousIpTracker, clientIp, LookupThrottle, throttleIpKey, ThrottleRefusalMessage } from '../../../common/throttle/throttle.config';
 import { GuestCheckoutService } from './guest-checkout.service';
 import {
   GUEST_DEVICE_RE,
@@ -59,7 +59,7 @@ export class GuestCheckoutController {
   constructor(private readonly guest: GuestCheckoutService) {}
 
   @Public()
-  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  @Throttle({ default: { ttl: 60_000, limit: 30, getTracker: anonymousIpTracker } })
   @Post('quote')
   @HttpCode(HttpStatus.OK)
   quote(@Body() dto: GuestQuoteDto, @Headers('x-guest-device') device: string | undefined, @Req() req: Request) {
@@ -67,7 +67,7 @@ export class GuestCheckoutController {
   }
 
   @Public()
-  @Throttle({ default: { ttl: 60_000, limit: 6 } })
+  @Throttle({ default: { ttl: 60_000, limit: 6, getTracker: anonymousIpTracker } })
   @Post('orders')
   @HttpCode(HttpStatus.OK)
   placeOrder(
@@ -97,7 +97,7 @@ export class GuestCheckoutController {
 
   /** Đổi đơn chuyển khoản chưa trả sang trả tiền khi nhận (COD). Không đổi được: 409 COD_SWITCH_REFUSED kèm `reason`. */
   @Public()
-  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @Throttle({ default: { ttl: 60_000, limit: 10, getTracker: anonymousIpTracker } })
   @Header('Cache-Control', 'no-store')
   @Post('orders/:code/switch-to-cod')
   @HttpCode(HttpStatus.OK)

@@ -408,6 +408,18 @@ export class CheckoutService {
   }
 
   /**
+   * Đơn đăng nhập giao về SĐT của chính người giới thiệu (hoặc tài khoản mua mang SĐT đó) là tự mua qua mã của mình bằng tài khoản thứ hai để lấy
+   * hoa hồng làm tiền giảm: không ghi công, cùng quy tắc với đơn khách vãng lai (guestReferrer) và đơn lên hộ. Người giới thiệu chưa có SĐT thì
+   * không so được: giữ ghi công, vì người mua ở đây đã qua đăng nhập.
+   */
+  private async withoutSelfDealReferrer(referrerUserId: string | null, phones: (string | null | undefined)[]): Promise<string | null> {
+    if (!referrerUserId) return null;
+    const referrer = await this.prisma.user.findUnique({ where: { id: referrerUserId }, select: { phone: true } });
+    const referrerPhone = normalizeZaloPhone(referrer?.phone);
+    return referrerPhone && phones.some((p) => normalizeZaloPhone(p) === referrerPhone) ? null : referrerUserId;
+  }
+
+  /**
    * Mã link CTV (`?l=`) lưu lên đơn: đúng khuôn, link có thật và thuộc ĐÚNG người giới thiệu đã ghi công của đơn. Mã link của CTV khác (ghép
    * `?l=` của người này với `?ref=` của người kia) bị bỏ im lặng: đơn vẫn đặt, chỉ không cộng vào link nào. Không có người giới thiệu thì không lưu.
    */
@@ -608,9 +620,12 @@ export class CheckoutService {
 
     // Attribution: ưu tiên referralCode/slug của phiên hiện tại; nếu phiên mất nhưng còn "chạm" giới thiệu trong hạn (3 ngày) →
     // fallback. Resolve TRƯỚC compute() để combo + storefrontSlug dùng đúng slug hiệu lực.
-    const { referrerUserId, storefront } = guest
+    const attribution = guest
       ? { referrerUserId: await this.guestReferrer(userId, dto.referralCode, guest.phone), storefront: null }
       : await this.resolveAttribution(userId, dto);
+    const storefront = attribution.storefront;
+    // Gán lại sau compute() khi đã biết SĐT nhận hàng (withoutSelfDealReferrer); `referrerFor` đọc biến này lúc tạo đơn.
+    let referrerUserId = attribution.referrerUserId;
     const storefrontSlug = storefront?.slug ?? null;
     const affiliateLinkCode = await this.linkCodeFor(dto.affiliateLinkCode, referrerUserId);
     // Dấu nguồn Cẩm nang: tra trước giao dịch; hỏng/quá hạn/nội dung đã gỡ/DB trục trặc thì đơn vẫn đặt, chỉ không mang dấu.
@@ -633,6 +648,7 @@ export class CheckoutService {
       !!guest,
       guest ? guest.ipHash : buyerIpHash,
     );
+    if (!guest) referrerUserId = await this.withoutSelfDealReferrer(referrerUserId, [address.phone, user.phone]);
     // Đơn chỉ có quà phải do khách đặt đích danh: giỏ vừa thành đơn ở lần bấm trước không được sinh thêm một đơn quà.
     if (cart.items.length === 0 && !(eventGift && dto.eventGiftClaimId === eventGift.claimId)) {
       const recent = await this.recentlyPlacedOrder(userId, dto);

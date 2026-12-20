@@ -928,6 +928,41 @@ describe('CheckoutService.placeOrder — storefrontSlug attribution (Lớp 2)', 
     expect(orderCreate.mock.calls[0][0].data.referrerUserId).toBeNull();
   });
 
+  describe('CTV tự mua qua mã của mình bằng tài khoản thứ hai (đơn đăng nhập)', () => {
+    const place = async (addressPhone: string, referrerPhone: string | null) => {
+      const createCommissionForOrder = jest.fn().mockResolvedValue(undefined);
+      const { svc, orderCreate, prisma } = build({ stockCount: 1, findEligibleReferrer: jest.fn().mockResolvedValue('ctv-lan'), createCommissionForOrder });
+      (prisma.address.findUnique as jest.Mock).mockResolvedValue({ ...ADDRESS, phone: addressPhone });
+      const base = (prisma.user.findUnique as jest.Mock).getMockImplementation()!;
+      (prisma.user.findUnique as jest.Mock).mockImplementation(async (args: { where?: { id?: string }; select?: Record<string, boolean> }) =>
+        args?.where?.id === 'ctv-lan' && args.select?.phone ? { phone: referrerPhone } : base(args),
+      );
+      await svc.placeOrder('u1', { addressId: 'addr1', paymentMethod: 'COD', referralCode: 'LAN' } as never);
+      return { data: orderCreate.mock.calls[0][0].data, createCommissionForOrder };
+    };
+
+    it('giao về SĐT của chính người giới thiệu → không ghi công, không tạo hoa hồng', async () => {
+      const { data, createCommissionForOrder } = await place('0912345678', '0912345678');
+      expect(data.referrerUserId).toBeNull();
+      expect(data.affiliateLinkCode).toBeNull();
+      expect(createCommissionForOrder).not.toHaveBeenCalled();
+    });
+
+    it('SĐT nhận viết dạng 84… hay có dấu cách vẫn nhận ra là cùng số', async () => {
+      expect((await place('+84 912 345 678', '0912345678')).data.referrerUserId).toBeNull();
+    });
+
+    it('giao về SĐT khác → vẫn ghi công', async () => {
+      const { data, createCommissionForOrder } = await place('0987654321', '0912345678');
+      expect(data.referrerUserId).toBe('ctv-lan');
+      expect(createCommissionForOrder).toHaveBeenCalled();
+    });
+
+    it('người giới thiệu chưa có SĐT → không so được, giữ ghi công', async () => {
+      expect((await place('0912345678', null)).data.referrerUserId).toBe('ctv-lan');
+    });
+  });
+
   it('chủ gian hàng CTV không đủ vai trò (vd ADMIN) → bỏ qua, xét chạm còn hạn; người của chạm cũng không đủ → không ai', async () => {
     const getActiveTouch = jest.fn().mockResolvedValue({ referrerUserId: 'ctv9', storefrontSlug: null, kind: 'ctv' });
     const isCommissionEligible = jest.fn(async (id: string) => id === 'ctv9');

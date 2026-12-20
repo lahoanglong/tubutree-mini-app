@@ -152,18 +152,19 @@ describe('recipientLast4MatchesOrder: 4 số cuối SĐT người nhận (W46)',
   });
 });
 
-describe('recipientLast4VerifiedDigits: bao nhiêu số trong 4 số cuối thật sự được so với đơn (W66)', () => {
+describe('recipientLast4VerifiedDigits: bao nhiêu số trong 4 số cuối khách TỰ chứng minh (số được so trừ 2 số cuối gợi ý đã lộ, W66)', () => {
   const mask = (phoneMask: string | null, phone: string | null = null) => ({ phone, phoneMask });
   it.each([
-    ['số đầy đủ (Lazada, TikTok có số)', mask(null, '0987654321'), 4],
-    ['mẫu che chỉ có đuôi 2 số (Shopee 0*26)', mask('0*26'), 2],
-    ['mẫu che chỉ có đuôi 2 số, nhiều dấu * (******26)', mask('******26'), 2],
-    ['mẫu che chỉ có đuôi 3 số (TikTok ******526)', mask('******526'), 3],
-    ['mẫu che chỉ có đuôi 4 số', mask('******4526'), 4],
-    ['mẫu vị trí 098*****11: chỉ 2 số nằm trong 4 vị trí cuối', mask('098*****11'), 2],
-    ['mẫu vị trí 0981234*26: 3 số nằm trong 4 vị trí cuối', mask('0981234*26'), 3],
+    ['số đầy đủ (Lazada, TikTok có số): so 4, gợi ý đã lộ 2', mask(null, '0987654321'), 2],
+    ['mẫu che chỉ có đuôi 2 số (Shopee 0*26): gợi ý lộ cả 2', mask('0*26'), 0],
+    ['mẫu che chỉ có đuôi 2 số, nhiều dấu * (******26): gợi ý lộ cả 2', mask('******26'), 0],
+    ['mẫu che chỉ có đuôi 3 số (TikTok ******526): gợi ý lộ 26, còn 1', mask('******526'), 1],
+    ['mẫu che chỉ có đuôi 4 số (******4526): gợi ý lộ 26, còn 2', mask('******4526'), 2],
+    ['mẫu vị trí 098*****11: chỉ 2 số nằm trong 4 vị trí cuối, gợi ý lộ cả 2', mask('098*****11'), 0],
+    ['mẫu vị trí 0981234*26: 3 số nằm trong 4 vị trí cuối, gợi ý lộ 26, còn 1', mask('0981234*26'), 1],
+    ['mẫu vị trí 09*****526: gợi ý lộ 26 nên nhập x526 chỉ chứng minh 1 số', mask('09*****526'), 1],
     ['mẫu vị trí lộ đủ 4 số cuối (098123**** không có đuôi → không so được)', mask('098123****'), 0],
-    ['mẫu vị trí lộ đủ 4 số cuối (09812*4526)', mask('09812*4526'), 4],
+    ['mẫu vị trí lộ đủ 4 số cuối (09812*4526): gợi ý lộ 26, còn 2', mask('09812*4526'), 2],
     ['không có SĐT nào', mask(null), 0],
     ['che hết', mask('**********'), 0],
     ['đuôi 1 số: dưới ngưỡng so', mask('*********6'), 0],
@@ -171,7 +172,7 @@ describe('recipientLast4VerifiedDigits: bao nhiêu số trong 4 số cuối th�
     expect(recipientLast4VerifiedDigits(order)).toBe(expected);
   });
   it('số đầy đủ (phone) thắng mẫu che (phoneMask) như recipientLast4MatchesOrder', () => {
-    expect(recipientLast4VerifiedDigits({ phone: '0987654321', phoneMask: '0*26' })).toBe(4);
+    expect(recipientLast4VerifiedDigits({ phone: '0987654321', phoneMask: '0*26' })).toBe(2);
   });
   it('chỉ khi so được ít nhất 1 số thì mới có thể khớp: 0 số → recipientLast4MatchesOrder luôn false', () => {
     expect(recipientLast4VerifiedDigits(mask(null))).toBe(0);

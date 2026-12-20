@@ -97,6 +97,13 @@ export function throttleIpTracker(req: Request): string {
   return throttleIpKey(clientIp(req));
 }
 
+/**
+ * Tracker cho route công khai dành cho người CHƯA đăng nhập mà trần là lớp chống dò (tích điểm đơn sàn, đặt đơn vãng lai): luôn đếm theo IP, bỏ
+ * qua Bearer. Tracker mặc định đếm theo tài khoản khi có JWT hợp lệ, mà tài khoản khách (/auth/guest nhận mọi deviceId) tạo được hàng loạt: xoay N
+ * token là nhân N lần trần của route. Gắn qua `@Throttle({ default: { ttl, limit, getTracker: anonymousIpTracker } })`.
+ */
+export const anonymousIpTracker = (req: Record<string, unknown>): string => `ip:${throttleIpTracker(req as unknown as Request)}`;
+
 export const throttlerOptions: ThrottlerModuleOptions = {
   throttlers: [
     { name: 'default', ttl: THROTTLE_TTL_MS, limit: THROTTLE_DEFAULT_LIMIT, skipIf: isBypassForRoute },

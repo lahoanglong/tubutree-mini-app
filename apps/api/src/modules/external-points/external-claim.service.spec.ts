@@ -447,11 +447,11 @@ describe('ExternalClaimService.submit: SĐT liên hệ tự gõ trên Web, chưa
     expect(await codeOf(svc.submit('u1', 'SPXVN0123456789'))).toBe('PHONE_CONFIRM_REQUIRED');
     expect(attemptCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ result: 'REJECTED_PHONE_CONFIRM_REQUIRED' }) });
   });
-  it('W59: SĐT lệch + nhập đúng 4 số trên đơn lộ đủ số: claim PENDING, sổ claim ghi đã xác nhận 4 số (lúc cộng đọc lại)', async () => {
+  it('W59: SĐT lệch + nhập đủ 10 số đúng trên đơn lộ đủ số: claim PENDING, sổ claim ghi đã xác nhận 10 số (lúc cộng đọc lại)', async () => {
     const { svc, tx } = build({ config: flagOn, order: order({ phone: '0985550011', phoneMask: null, phoneLast3: '011' }), user: webUser });
-    expect(await svc.submit('u1', 'SPXVN0123456789', 'scan', '0011')).toMatchObject({ status: 'CLAIMED' });
+    expect(await svc.submit('u1', 'SPXVN0123456789', 'scan', null, '0985550011')).toMatchObject({ status: 'CLAIMED' });
     expect(created(tx)).toMatchObject({ state: 'PENDING', reviewReason: null });
-    expect(tx.externalClaimEvent.create).toHaveBeenCalledWith({ data: expect.objectContaining({ action: 'CLAIM_CREATED', note: PHONE_CONFIRMED_NOTE }) });
+    expect(tx.externalClaimEvent.create).toHaveBeenCalledWith({ data: expect.objectContaining({ action: 'CLAIM_CREATED', note: `${PHONE_CONFIRMED_NOTE} (nhập đủ 10 số)` }) });
   });
   it('W66: SĐT lệch + nhập đúng 4 số mà đơn chỉ lộ 2 số cuối (098*****11): claim REVIEW, sổ claim ghi đã xác nhận kèm lý do bằng chứng yếu', async () => {
     const { svc, tx, notifications } = build({ config: flagOn, order: order({ phoneMask: '098*****11', phoneLast3: '011' }), user: webUser });
@@ -534,10 +534,10 @@ describe('ExternalClaimService.submit: xác nhận 4 số cuối SĐT người n
     expect(b.tx.analyticsEvent.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ props: expect.objectContaining({ result: 'REVIEW', phoneConfirmed: true }) }) }));
   });
 
-  it('3b. W66 ranh giới số chữ số được so: đuôi 3 số (******511) và số đầy đủ vẫn PENDING; đuôi 2 số hoặc mẫu vị trí **26 vào REVIEW', async () => {
+  it('3b. W66 ranh giới số chữ số khách tự chứng minh khi nhập 4 số (gợi ý đã lộ 2 số cuối): đuôi 3 số (******511) còn 1, số đầy đủ còn 2, đuôi 2 số và mẫu vị trí **26 còn 0: đều vào REVIEW', async () => {
     const cases: [string, Record<string, unknown>, string, 'PENDING' | 'REVIEW'][] = [
-      ['đuôi 3 số', { phoneMask: '******511' }, '4511', 'PENDING'],
-      ['số đầy đủ', { channel: 'lazada', phone: '0985550011', phoneMask: null }, '0011', 'PENDING'],
+      ['đuôi 3 số', { phoneMask: '******511' }, '4511', 'REVIEW'],
+      ['số đầy đủ', { channel: 'lazada', phone: '0985550011', phoneMask: null }, '0011', 'REVIEW'],
       ['đuôi 2 số', { phoneMask: '******26' }, '8326', 'REVIEW'],
       ['mẫu vị trí 0981****26 (chỉ 2 số nằm trong 4 số cuối)', { phoneMask: '0981****26' }, '1026', 'REVIEW'],
     ];
@@ -548,14 +548,26 @@ describe('ExternalClaimService.submit: xác nhận 4 số cuối SĐT người n
     }
   });
 
-  it('4. Lazada số đầy đủ 0987654321: 4321 → PENDING; 9921 → 403 PHONE_CONFIRM_WRONG còn 2 lượt', async () => {
+  it('3c. W66 đơn số đầy đủ, SĐT tài khoản lệch: nhập đúng 4 số cuối → REVIEW (gợi ý đã lộ 2 số cuối, chỉ chứng minh 2 số); nhập đủ 10 số đúng → PENDING', async () => {
+    const lazada = () => order({ channel: 'lazada', phone: '0985550011', phoneMask: null, phoneLast3: '011' });
+    const last4 = build({ config: flagOn, order: lazada() });
+    expect(await last4.svc.submit('u1', 'SPXVN0123456789', 'typed', '0011')).toMatchObject({ status: 'REVIEW', points: null });
+    expect(created(last4.tx)).toMatchObject({ state: 'REVIEW', reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON });
+    expect(last4.notifications.notify).not.toHaveBeenCalled();
+
+    const full = build({ config: flagOn, order: lazada() });
+    expect(await full.svc.submit('u1', 'SPXVN0123456789', 'typed', null, '0985550011')).toMatchObject({ status: 'CLAIMED' });
+    expect(created(full.tx)).toMatchObject({ state: 'PENDING', reviewReason: null });
+  });
+
+  it('4. Lazada số đầy đủ 0987654321: nhập đủ 10 số đúng → PENDING; 10 số sai → 403 PHONE_CONFIRM_WRONG còn 2 lượt', async () => {
     const lazada = () => order({ channel: 'lazada', phone: '0987654321', phoneMask: null, phoneLast3: '321' });
     const ok = build({ config: flagOn, order: lazada() });
-    expect(await ok.svc.submit('u1', 'SPXVN0123456789', 'typed', '4321')).toMatchObject({ status: 'CLAIMED' });
+    expect(await ok.svc.submit('u1', 'SPXVN0123456789', 'typed', null, '0987654321')).toMatchObject({ status: 'CLAIMED' });
     expect(created(ok.tx)).toMatchObject({ state: 'PENDING', reviewReason: null });
 
     const bad = build({ config: flagOn, order: lazada() });
-    const r = await bodyOf(bad.svc.submit('u1', 'SPXVN0123456789', 'typed', '9921'));
+    const r = await bodyOf(bad.svc.submit('u1', 'SPXVN0123456789', 'typed', null, '0912349921'));
     expect(r).toEqual({ status: 403, body: expect.objectContaining({ code: 'PHONE_CONFIRM_WRONG', channel: 'lazada', requiredDigits: 10, remainingAttempts: 2 }) });
     expect(JSON.stringify(r.body)).not.toMatch(/0987|4321|321/);
     expect(bad.attemptCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ result: PHONE_CONFIRM_RESULTS.wrong, externalOrderId: 'x1' }) });
@@ -686,10 +698,10 @@ describe('W59: quét đơn không tạo claim REVIEW rác khi SĐT nhận hàng 
     expect(msg).toBe('Số điện thoại nhận hàng chưa khớp — kiểm tra lại số trên phiếu giao hàng rồi thử lại.');
     expect(msg).not.toMatch(/11|098/);
   });
-  it('(a) mã vẫn để trống sau lần sai: quay lại nhập đúng 4 số thì tích được ngay (PENDING khi đơn lộ đủ số; REVIEW khi chỉ so được 2 số cuối, W66)', async () => {
+  it('(a) mã vẫn để trống sau lần sai: quay lại nhập đúng thì tích được ngay (PENDING khi đơn lộ đủ số và khách nhập đủ 10 số; REVIEW khi chỉ so được 2 số cuối, W66)', async () => {
     const full = build({ config: flagOn, order: order({ phone: '0985550011', phoneMask: null, phoneLast3: '011' }), user: webUser });
-    expect(await codeOf(full.svc.submit('u1', 'SPXVN0123456789', 'scan', '0000'))).toBe('PHONE_CONFIRM_WRONG');
-    expect(await full.svc.submit('u1', 'SPXVN0123456789', 'scan', '0011')).toMatchObject({ status: 'CLAIMED', claimId: 'c1' });
+    expect(await codeOf(full.svc.submit('u1', 'SPXVN0123456789', 'scan', null, '0985550000'))).toBe('PHONE_CONFIRM_WRONG');
+    expect(await full.svc.submit('u1', 'SPXVN0123456789', 'scan', null, '0985550011')).toMatchObject({ status: 'CLAIMED', claimId: 'c1' });
     expect(full.tx.externalPointsClaim.createManyAndReturn).toHaveBeenCalledTimes(1);
 
     const { svc, tx } = build({ config: flagOn, order: relativeOrder(), user: webUser });
@@ -756,16 +768,16 @@ describe('W59: nhập lại 4 số cuối từ dòng lịch sử (retryPhone)', 
   };
   const ago = (hours: number) => new Date(Date.now() - hours * 36e5);
 
-  it('(c) claim REVIEW chỉ vì SĐT + đúng 4 số trên đơn lộ đủ số: sang PENDING, ghi sổ PHONE_CONFIRMED (lúc cộng đọc lại), báo chờ cộng', async () => {
+  it('(c) claim REVIEW chỉ vì SĐT + đúng 10 số trên đơn lộ đủ số: sang PENDING, ghi sổ PHONE_CONFIRMED (lúc cộng đọc lại), báo chờ cộng', async () => {
     const { svc, tx, notifications } = setup(reviewClaim(), { order: fullPhoneOrder() });
-    const res = await svc.retryPhone('u1', { claimId: 'c9' }, '0011');
+    const res = await svc.retryPhone('u1', { claimId: 'c9' }, '0985550011');
     expect(res).toMatchObject({ status: 'CLAIMED', claimId: 'c9', points: 3_000 });
     expect(tx.externalPointsClaim.updateMany).toHaveBeenCalledWith({
       where: { id: 'c9', userId: 'u1', state: 'REVIEW', decidedById: null },
       data: { state: 'PENDING', reviewReason: null },
     });
     expect(tx.externalClaimEvent.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ claimId: 'c9', action: 'PHONE_CONFIRMED', fromState: 'REVIEW', toState: 'PENDING', userIdAfter: 'u1', note: PHONE_CONFIRMED_NOTE }),
+      data: expect.objectContaining({ claimId: 'c9', action: 'PHONE_CONFIRMED', fromState: 'REVIEW', toState: 'PENDING', userIdAfter: 'u1', note: `${PHONE_CONFIRMED_NOTE} (nhập đủ 10 số)` }),
     });
     expect(notifications.notify).toHaveBeenCalledWith('u1', 'EXTERNAL_POINTS_PENDING', expect.anything(), { dedupeKey: `ext-pending:c9:${CLAIM_CREATED_AT.getTime()}`, card: { expectedDate: null } });
   });
@@ -832,9 +844,9 @@ describe('W59: nhập lại 4 số cuối từ dòng lịch sử (retryPhone)', 
     });
     expect(notifications.notify).not.toHaveBeenCalled();
   });
-  it('(c) W66 claim tạo lúc SĐT lệch, đơn lộ đủ số: tài khoản đã đổi SĐT thì nhập đúng 4 số vẫn sang PENDING (bằng chứng đủ 4 số)', async () => {
+  it('(c) W66 claim tạo lúc SĐT lệch, đơn lộ đủ số: tài khoản đã đổi SĐT thì nhập đủ 10 số đúng vẫn sang PENDING (bằng chứng 6 số tự chứng minh)', async () => {
     const { svc } = setup(reviewClaim({ reviewReason: PHONE_MISMATCH_REVIEW_REASON }), { order: fullPhoneOrder() });
-    expect(await svc.retryPhone('u1', { claimId: 'c9' }, '0011')).toMatchObject({ status: 'CLAIMED', claimId: 'c9' });
+    expect(await svc.retryPhone('u1', { claimId: 'c9' }, '0985550011')).toMatchObject({ status: 'CLAIMED', claimId: 'c9' });
   });
   it('(c) W66 sau lần xác nhận yếu dòng lịch sử không còn mời nhập lại: lý do mới không phải "chỉ vì SĐT" nên nhập lại là 409 PHONE_RETRY_GONE', async () => {
     const { svc, tx } = setup(reviewClaim({ reviewReason: PHONE_CONFIRM_WEAK_REVIEW_REASON }));
@@ -874,10 +886,10 @@ describe('W59: nhập lại 4 số cuối từ dòng lịch sử (retryPhone)', 
     expect(tx.externalPointsClaim.updateMany).not.toHaveBeenCalled();
     expect(attemptCreate).not.toHaveBeenCalled();
   });
-  it('(c) lượt dừng ở bước 4 số (attemptId): chạy lại luồng gửi mã với mã đã lưu và 4 số khách nhập', async () => {
+  it('(c) lượt dừng ở bước nhập SĐT (attemptId): chạy lại luồng gửi mã với mã đã lưu và 10 số khách nhập', async () => {
     const { svc, tx } = build({ config: flagOn, order: fullPhoneOrder() });
     tx.externalClaimAttempt.findFirst.mockResolvedValue({ code: 'SPXVN0123456789' });
-    expect(await svc.retryPhone('u1', { attemptId: 'a1' }, '0011')).toMatchObject({ status: 'CLAIMED' });
+    expect(await svc.retryPhone('u1', { attemptId: 'a1' }, '0985550011')).toMatchObject({ status: 'CLAIMED' });
     expect(tx.externalClaimAttempt.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ id: 'a1', userId: 'u1', result: { in: [PHONE_CONFIRM_RESULTS.required, PHONE_CONFIRM_RESULTS.wrong, PHONE_CONFIRM_RESULTS.locked] } }) }),
     );

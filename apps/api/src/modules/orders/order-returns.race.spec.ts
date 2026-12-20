@@ -167,6 +167,7 @@ function setup(opts: { merchant?: boolean } = {}) {
   db.handlers.push(
     { match: /UPDATE "orders" SET "pancakeAttention" = /, run: () => 0 },
     { match: /unnest\(rr\."images"\)/, run: () => [] },
+    { match: /pg_advisory_xact_lock/, run: async (c) => (await c.lockKey(String(c.params[0])), []) },
     {
       match: /FROM "orders" WHERE "id" = \?/,
       run: async (c) => {

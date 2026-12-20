@@ -108,13 +108,20 @@ const LAST4 = /^\d{4}$/;
  * W66: trong 4 số cuối khách nhập, bao nhiêu chữ số thật sự được đem so với đơn (`recipientLast4MatchesOrder` bỏ qua chỗ bị che). Số đầy
  * đủ: 4. Mẫu che biết vị trí: số nhìn thấy nằm trong 4 vị trí cuối. Mẫu che chỉ có đuôi: độ dài đuôi, tối đa 4. Không có số để so: 0.
  * Mẫu che chỉ lộ 2 số cuối thì "nhập đúng 4 số" chỉ chứng minh 2 số, trùng ngẫu nhiên 1/100.
+ * Như `recipientPhoneVerifiedDigits`, các số cuối mà gợi ý (`recipientPhoneHint`) đã lộ cho người nhập không tính là tự chứng minh: đơn
+ * `09*****526` gợi ý `…26`, nhập `x526` chỉ chứng minh 1 số.
  */
 export function recipientLast4VerifiedDigits(order: { phone: string | null; phoneMask?: string | null }): number {
   const p = parseOrderPhoneForMatch(order.phone !== null ? order.phone : (order.phoneMask ?? null));
   if (p.kind === 'NONE') return 0;
-  if (p.kind === 'FULL') return RECIPIENT_LAST_DIGITS;
-  if (p.positional) return [...p.positional.slice(-RECIPIENT_LAST_DIGITS)].filter((c) => c !== '*').length;
-  return Math.min(p.tail.length, RECIPIENT_LAST_DIGITS);
+  const compared =
+    p.kind === 'FULL'
+      ? RECIPIENT_LAST_DIGITS
+      : p.positional
+        ? [...p.positional.slice(-RECIPIENT_LAST_DIGITS)].filter((c) => c !== '*').length
+        : Math.min(p.tail.length, RECIPIENT_LAST_DIGITS);
+  const hintedTail = [...(recipientPhoneHint(order) ?? '').replace(/\s/g, '').slice(-RECIPIENT_LAST_DIGITS)].filter((c) => /\d/.test(c)).length;
+  return Math.max(0, compared - hintedTail);
 }
 
 /**

@@ -6,6 +6,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { Trim } from '../../common/decorators/trim.decorator';
 import { PaginationQuery } from '../../common/pagination';
+import { anonymousIpTracker } from '../../common/throttle/throttle.config';
 import { ExternalClaimService } from './external-claim.service';
 
 export class SubmitExternalClaimDto {
@@ -77,7 +78,7 @@ export class ExternalGuestClaimsController {
 
   @Public()
   @Post('guest-claims')
-  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @Throttle({ default: { ttl: 60_000, limit: 10, getTracker: anonymousIpTracker } })
   submit(@Body() dto: SubmitGuestExternalClaimDto): Promise<SubmitExternalClaimResponse> {
     return this.claims.submitGuest({ code: dto.code, phone: dto.phone, via: dto.via, recipientPhoneLast4: dto.recipientPhoneLast4, recipientPhone: dto.recipientPhone });
   }
