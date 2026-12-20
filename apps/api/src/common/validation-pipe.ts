@@ -102,6 +102,7 @@ export const FIELD_LABELS: Record<string, string> = {
   district: 'Quận/huyện',
   province: 'Tỉnh/thành',
   quantity: 'Số lượng',
+  people: 'Số người ăn',
   intervalWeeks: 'Chu kỳ giao',
   amount: 'Số tiền',
   code: 'Mã',
