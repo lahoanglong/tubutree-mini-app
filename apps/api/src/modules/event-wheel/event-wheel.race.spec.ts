@@ -736,9 +736,10 @@ describe('Giáng Sinh 20/12: quà hiện vật tự vào giỏ khi trúng', () =
   it('gửi lại cùng khoá quay không tạo thêm quà, không đổi trạng thái', async () => {
     const w = giftWorld();
     await w.svc.spin(slug, 'u1', 'key-gift-4');
-    await w.svc.spin(slug, 'u1', 'key-gift-4');
+    const again = await w.svc.spin(slug, 'u1', 'key-gift-4');
     expect(w.claims).toHaveLength(1);
     expect(w.claims[0].status).toBe('IN_CART');
+    expect(again.result.line).toMatch(/Quà đã nằm trong giỏ/);
   });
 });
 

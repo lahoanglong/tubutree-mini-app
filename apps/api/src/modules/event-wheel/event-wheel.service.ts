@@ -543,7 +543,7 @@ export class EventWheelService {
     const event = await this.load(slug);
     const requestKey = `spin:${event.id}:${userId}:${key}`;
     const prior = await this.prisma.seasonalEventSpin.findUnique({ where: { requestKey } });
-    if (prior) return { result: resultOf(prior), state: await this.stateOf(event, userId) };
+    if (prior) return { result: await this.priorResult(prior, userId), state: await this.stateOf(event, userId) };
     if (!this.isOpen(event)) throw new BadRequestException(M.closed);
     const who = await this.participant(userId);
     const pointsExpiresAt = await this.loyalty.pointsExpiresAt(new Date());
@@ -594,6 +594,20 @@ export class EventWheelService {
     ]);
     const line = wheelResultLine({ type: won.type, label: won.label, inCartUntil: auto?.expiresAt });
     return { result: { ...won, line }, state: await this.stateOf(event, userId) };
+  }
+
+  /** Gửi lại cùng khoá quay (mạng chập): câu kết quả theo trạng thái quà hiện tại, quà đang trong giỏ thì nói đã trong giỏ. */
+  private async priorResult(
+    prior: { id: string; prizeId: string; prizeLabel: string; prizeType: SeasonalPrizeType },
+    userId: string,
+  ): Promise<WheelPrizeResult> {
+    const base = resultOf(prior);
+    if (prior.prizeType !== 'PHYSICAL_GIFT') return base;
+    const claim = await this.prisma.seasonalEventGiftClaim.findFirst({
+      where: { spinId: prior.id, userId, status: 'IN_CART' },
+      select: { expiresAt: true },
+    });
+    return claim ? { ...base, line: wheelResultLine({ type: prior.prizeType, label: prior.prizeLabel, inCartUntil: claim.expiresAt }) } : base;
   }
 
   /** Quà hiện vật vừa trúng vào giỏ ngay; quà khác đang trong giỏ về Túi quà (mỗi lúc một món). Kho đã kiểm ở withinGiftStock cùng transaction. */

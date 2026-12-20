@@ -137,6 +137,21 @@ describe('preset xmas-2026 (chủ chốt 20/12 ~11:00)', () => {
     expect(h.createdCoupons).toHaveLength(0);
   });
 
+  it('mã mẫu có sẵn mà đang BẬT: cảnh báo (khách nhập thẳng được), vẫn dùng', async () => {
+    const tpl = XMAS_2026_COUPONS[1]!;
+    const h = harness({ coupons: [{ id: 'live', code: tpl.code, type: tpl.type, value: tpl.value, minOrder: tpl.minOrder, isActive: true } as any] });
+    const out = await h.svc.presetXmas2026();
+    expect(out.warnings.join(' ')).toMatch(new RegExp(`${tpl.code}.*đang bật`));
+  });
+
+  it('hai lần bấm cùng lúc: lần sau dính trùng slug thì trả bản đã có, không báo lỗi 500', async () => {
+    const h = harness();
+    h.createEvent.mockRejectedValueOnce(Object.assign(new Error('unique'), { code: 'P2002' }));
+    h.prisma.seasonalEvent.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'e0', slug: XMAS_2026_SLUG });
+    const out = await h.svc.presetXmas2026();
+    expect(out).toMatchObject({ created: false, event: { id: 'e0' } });
+  });
+
   it('bấm lại khi đã có: trả sự kiện đã có, không tạo thêm', async () => {
     const h = harness({ existing: { id: 'e0', slug: XMAS_2026_SLUG } });
     const out = await h.svc.presetXmas2026();

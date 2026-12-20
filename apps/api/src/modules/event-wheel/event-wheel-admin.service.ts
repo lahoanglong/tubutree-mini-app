@@ -273,12 +273,14 @@ export class EventWheelAdminService {
     );
     const found = await this.prisma.coupon.findMany({
       where: { code: { in: XMAS_2026_COUPONS.map((c) => c.code) } },
-      select: { id: true, code: true, type: true, value: true, minOrder: true },
+      select: { id: true, code: true, type: true, value: true, minOrder: true, isActive: true },
     });
     for (const f of found) {
       const want = XMAS_2026_COUPONS.find((c) => c.code === f.code)!;
       if (f.type !== want.type || f.value !== want.value || f.minOrder !== want.minOrder)
         warnings.push(`Mã mẫu ${f.code} đã có sẵn nhưng khác điều kiện chuẩn (${want.type} ${want.value}, đơn từ ${want.minOrder}). Đang dùng bản có sẵn.`);
+      if (f.isActive !== false)
+        warnings.push(`Mã mẫu ${f.code} đang bật: khách nhập thẳng mã này được. Tắt mã ở trang mã giảm giá (vòng quay vẫn chép điều kiện được).`);
     }
     const now = new Date();
     const event = await this.prisma.$transaction(async (tx) => {
@@ -335,7 +337,14 @@ export class EventWheelAdminService {
           },
         },
       });
+    }).catch(async (e: unknown) => {
+      // Hai lần bấm cùng lúc: lần sau dính trùng slug (hoặc mã mẫu), trả bản lần trước vừa tạo.
+      if ((e as { code?: string }).code !== 'P2002') throw e;
+      const made = await this.prisma.seasonalEvent.findUnique({ where: { slug: XMAS_2026_EVENT.slug } });
+      if (!made) throw e;
+      return { raced: made };
     });
+    if ('raced' in event) return { event: event.raced, created: false, warnings: [] };
     return { event, created: true, warnings };
   }
 

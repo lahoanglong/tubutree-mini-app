@@ -6,7 +6,11 @@ import { click, flush, render as mount, type Rendered } from '@/test-utils/dom';
 
 const m = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), push: vi.fn(), add: vi.fn(), phase: 'authenticated' as string, cfg: { isLoaded: true, phoneLinkEnabled: false } as Record<string, unknown> }));
 vi.mock('@/lib/use-public-config', () => ({ usePublicConfig: () => m.cfg }));
-vi.mock('@/components/account/phone-link-card', () => ({ PhoneLinkCard: () => <p>ô gắn số điện thoại</p> }));
+vi.mock('@/components/account/phone-link-card', () => ({
+  PhoneLinkCard: ({ onLinked }: { onLinked?: (p: string) => void }) => (
+    <button type="button" onClick={() => onLinked?.('0901234567')}>ô gắn số điện thoại</button>
+  ),
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: m.push }) }));
 vi.mock('@/lib/core-http', () => ({ coreHttp: { get: m.get, post: m.post } }));
 vi.mock('@/lib/auth-phase', () => ({ useAuthPhase: () => m.phase }));
@@ -121,6 +125,11 @@ describe('Trang quay quà (web)', () => {
     await flush();
     expect(root.textContent).toContain('Để nhận 3 lượt quay, bạn cần thêm số điện thoại vào tài khoản.');
     expect(root.textContent).toContain('ô gắn số điện thoại');
+    m.post.mockResolvedValue({ ...state(), welcomeText: 'Chào mừng! Bạn nhận ngay 3 lượt quay Giáng Sinh miễn phí' });
+    await act(async () => click(button(root, 'ô gắn số điện thoại')));
+    await flush();
+    expect(m.post.mock.calls.at(-1)![0]).toBe('/event-wheel/events/christmas-2026/enter');
+    expect(button(root, 'Quay (còn 3 lượt)')).toBeDefined();
     m.cfg = { isLoaded: true, phoneLinkEnabled: false };
   });
 

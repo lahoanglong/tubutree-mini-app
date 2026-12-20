@@ -239,7 +239,21 @@ export function EventWheelView({ slug: named }: { slug?: string }) {
         {me?.needsPhone && (
           <div className={card}>
             <p className="text-sm text-[color:var(--color-text-primary)]">{W.wheelCopy.needPhone(event)}</p>
-            {cfg.phoneLinkEnabled === true && <PhoneLinkCard embedded captchaSiteKey={cfg.turnstileSiteKey} />}
+            {cfg.phoneLinkEnabled === true && (
+              <PhoneLinkCard
+                embedded
+                captchaSiteKey={cfg.turnstileSiteKey}
+                onLinked={() =>
+                  // Gắn số xong: vào lại sự kiện để nhận lượt chào mừng của SĐT vừa gắn.
+                  void enterWheel(coreHttp, slug)
+                    .then((s) => {
+                      apply(s);
+                      if (s.welcomeText) setNotice(s.welcomeText);
+                    })
+                    .catch(fail)
+                }
+              />
+            )}
           </div>
         )}
         {!me && (
