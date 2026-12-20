@@ -1,6 +1,7 @@
 import { CatalogService } from './catalog.service';
 import { CARD_PRODUCT_SELECT } from './card-select';
 import { HOME_PERSONAL_FEED_ENABLED_KEY, VIEWED_PICKS_POOL } from './viewed-picks';
+import { ZONE_PUBLIC_FLAG_KEY, closedZones, closedZonesExclusionWhere } from './zone-internal-preview';
 import type { PrismaService } from '../../prisma/prisma.service';
 import type { SystemConfigService } from '../system-config/system-config.service';
 
@@ -26,15 +27,15 @@ const product = (id: string, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-function setup(flag: unknown, rows: { viewed: ReturnType<typeof product>[]; pool: ReturnType<typeof product>[] }) {
+function setup(flag: unknown, rows: { viewed: ReturnType<typeof product>[]; pool: ReturnType<typeof product>[] }, opts: { foodOpen?: boolean } = {}) {
   const calls: Record<string, unknown>[] = [];
   const findMany = jest.fn(async (args: Record<string, unknown>) => {
     calls.push(args);
     const json = JSON.stringify(args.where);
     if (json.includes('"slug":{"in"')) return rows.viewed;
     if (json.includes('"hasSome"')) return rows.pool;
-    const ids = (JSON.parse(json).id?.in ?? []) as string[];
-    return rows.pool.filter((p) => ids.includes(p.id));
+    const ids = (/"id":\{"in":(\[[^\]]*\])/.exec(json)?.[1] ?? '[]') as string;
+    return rows.pool.filter((p) => (JSON.parse(ids) as string[]).includes(p.id));
   });
   const prisma = {
     product: { findMany },
@@ -42,9 +43,15 @@ function setup(flag: unknown, rows: { viewed: ReturnType<typeof product>[]; pool
     storefront: { findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]) },
     $queryRaw: jest.fn().mockResolvedValue([]),
   } as unknown as PrismaService;
-  const config = { get: jest.fn(async (key: string, fb?: unknown) => (key === HOME_PERSONAL_FEED_ENABLED_KEY ? flag : fb)) } as unknown as SystemConfigService;
-  return { svc: new CatalogService(prisma, config), calls, findMany };
+  const values: Record<string, unknown> = {
+    [HOME_PERSONAL_FEED_ENABLED_KEY]: flag,
+    [ZONE_PUBLIC_FLAG_KEY.flower]: true,
+    [ZONE_PUBLIC_FLAG_KEY.food]: opts.foodOpen ?? true,
+  };
+  const config = { get: jest.fn(async (key: string, fb?: unknown) => (key in values ? values[key] : fb)) } as unknown as SystemConfigService;
+  return { svc: new CatalogService(prisma, config), calls, findMany, config };
 }
+const whereJson = (q: Record<string, unknown>) => JSON.stringify(q.where);
 
 describe('CatalogService.viewedPicks (GET /products/viewed-picks)', () => {
   it('cờ tắt, cờ không phải boolean true, hay không slug: rỗng và không chạm DB', async () => {
@@ -80,6 +87,30 @@ describe('CatalogService.viewedPicks (GET /products/viewed-picks)', () => {
     for (const q of [viewedQ!, poolQ!]) for (const col of ['description', 'ingredients', 'images', 'dealerPrices']) expect(q.select).not.toHaveProperty(col);
     expect(cardsQ!.select).toBe(CARD_PRODUCT_SELECT);
     expect(JSON.stringify(out)).not.toContain('"stock"');
+  });
+
+  it('ứng viên chỉ lấy món còn hàng, mỗi món đã xem một câu riêng theo danh mục của nó (danh mục nhỏ của món mới nhất không bị danh mục lớn chiếm hết)', async () => {
+    const { svc, calls } = setup(true, {
+      viewed: [product('hoa-1', { categoryIds: ['hoa'] }), product('giat-1', { categoryIds: ['giat', 'nha'] })],
+      pool: [product('x')],
+    });
+    await svc.viewedPicks('hoa-1,giat-1');
+    const poolQs = calls.filter((q) => whereJson(q).includes('"hasSome"')) as { where: Record<string, unknown>; take?: number }[];
+    expect(poolQs.map((q) => /"hasSome":(\[[^\]]*\])/.exec(whereJson(q))![1])).toEqual(['["hoa"]', '["giat","nha"]']);
+    for (const q of poolQs) {
+      expect(q.take).toBe(VIEWED_PICKS_POOL / 2);
+      expect(whereJson(q)).toContain('"stock":{"gt":0}');
+      expect(whereJson(q)).toContain('"notIn":["hoa-1","giat-1"]');
+    }
+  });
+
+  it('khu Thực phẩm đóng (zones.food_enabled tắt): cả ba câu đều loại hàng khu đóng, như các khối gợi ý khác', async () => {
+    const { svc, calls, config } = setup(true, { viewed: [product('a')], pool: [product('b')] }, { foodOpen: false });
+    await svc.viewedPicks('a');
+    const hide = JSON.stringify(closedZonesExclusionWhere(await closedZones(config)));
+    expect(hide).toContain('storefront');
+    expect(calls).toHaveLength(3);
+    for (const q of calls) expect(whereJson(q)).toContain(hide);
   });
 
   it('chỉ hỏi tối đa 8 slug đầu (mới nhất), bỏ lặp', async () => {

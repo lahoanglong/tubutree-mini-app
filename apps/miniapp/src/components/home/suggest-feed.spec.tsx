@@ -36,6 +36,7 @@ vi.mock('../catalog/recently-viewed-rail', () => ({ RecentlyViewedRail: () => <d
 import { homeCopy } from '@tubutree/app-core/home-copy';
 import { SUGGEST_HOME_CAP } from '@tubutree/app-core/home-suggest';
 import type { HomeKindState } from '@tubutree/app-core/home-layout';
+import { resetPickSlugsLock } from '@tubutree/app-core/home-personal';
 import { recordRecentlyViewed } from '../../utils/recently-viewed';
 import { SuggestFeed, suggestPagesKey } from './suggest-feed';
 
@@ -62,6 +63,7 @@ describe('SuggestFeed: "Gợi ý cho bạn", một lưới 2 cột cuối Trang 
     mocks.fetchForYou.mockResolvedValue([]);
     mocks.fetchViewedPicks.mockResolvedValue([]);
     mocks.personalOn = false;
+    resetPickSlugsLock();
     localStorage.clear();
     mocks.fetchCatalog.mockResolvedValue(page(cards(1, 4)));
   });
@@ -258,6 +260,38 @@ describe('SuggestFeed: "Gợi ý cho bạn", một lưới 2 cột cuối Trang 
       mount();
       expect(await screen.findByRole('button', { name: 'Sản phẩm 1' })).toBeInTheDocument();
       expect(gridNames()[0]).toMatch(/Sản phẩm 1/);
+    });
+
+    it('chưa biết loại khách: chưa vẽ dải (khách cũ chốt sau sẽ làm dải biến mất)', async () => {
+      mocks.personalOn = true;
+      viewTwo();
+      mount(new Set(), newClient(), undefined, 'unknown');
+      await screen.findByRole('button', { name: 'Sản phẩm 1' });
+      expect(screen.queryByTestId('recent-rail-stub')).toBeNull();
+    });
+
+    it('có dải Đã xem: món đã xem không lặp lại trong lưới ngay dưới', async () => {
+      mocks.personalOn = true;
+      recordRecentlyViewed({ slug: 'sp-2', name: 'Sản phẩm 2', thumbnail: null }, 1);
+      mount();
+      await screen.findByRole('button', { name: 'Sản phẩm 1' });
+      expect(screen.queryByRole('button', { name: 'Sản phẩm 2' })).toBeNull();
+    });
+
+    it('lưới đã hiện thì Back từ trang sản phẩm (xem thêm món) không xáo: vẫn hỏi đúng danh sách cũ, thứ tự giữ nguyên', async () => {
+      mocks.personalOn = true;
+      mocks.fetchViewedPicks.mockResolvedValue([card(77)]);
+      viewTwo();
+      const client = newClient();
+      const first = mount(new Set(), client);
+      await screen.findByRole('button', { name: 'Sản phẩm 77' });
+      const before = gridNames();
+      first.unmount();
+      recordRecentlyViewed({ slug: 'vua-xem', name: 'Vừa xem', thumbnail: null }, 3);
+      mount(new Set(), client);
+      await screen.findByRole('button', { name: 'Sản phẩm 77' });
+      expect(gridNames()).toEqual(before);
+      expect(mocks.fetchViewedPicks.mock.calls.map((c) => c[0])).toEqual([['moi', 'cu']]);
     });
 
     it('khách đăng nhập: món theo lịch sử xem đứng trước món theo đơn đã mua', async () => {

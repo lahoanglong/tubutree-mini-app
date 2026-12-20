@@ -13,6 +13,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
 
 import { homeCopy } from '@tubutree/app-core/home-copy';
 import { SUGGEST_HOME_CAP } from '@tubutree/app-core/home-suggest';
+import { resetPickSlugsLock } from '@tubutree/app-core/home-personal';
 import { SuggestFeed } from './suggest-feed';
 
 const TITLE = 'Gợi ý cho bạn';
@@ -36,6 +37,7 @@ const productCalls = () => mocks.get.mock.calls.filter(([path]) => path === '/pr
 const tiles = (c: HTMLElement) => Array.from(c.querySelectorAll('a.tubu-tile-link'));
 const button = (c: HTMLElement, text: string) => Array.from(c.querySelectorAll('button')).find((b) => b.textContent === text) ?? null;
 beforeEach(() => {
+  resetPickSlugsLock();
   mocks.phase = 'guest';
   mocks.desktop = false;
   mocks.wide = false;
@@ -249,6 +251,47 @@ describe('SuggestFeed (web): "Gợi ý cho bạn", một lưới cuối Trang ch
       const rail = c.querySelector('[aria-label="Đã xem gần đây"]');
       expect(rail).not.toBeNull();
       expect(rail!.compareDocumentPosition(c.querySelector('[data-testid="home-suggest"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('chưa biết loại khách: chưa vẽ dải', async () => {
+      answer(true);
+      viewTwo();
+      const c = await mount({ kind: 'unknown' });
+      expect(c.querySelector('[aria-label="Đã xem gần đây"]')).toBeNull();
+    });
+
+    it('có dải Đã xem: món đã xem không lặp lại trong lưới ngay dưới', async () => {
+      answer(true);
+      localStorage.setItem('tubu_recently_viewed', JSON.stringify([{ slug: 'sp-2', name: 'Sản phẩm 2', thumbnail: null, viewedAt: 1 }]));
+      const c = await mount();
+      const grid = c.querySelector('[data-testid="home-suggest"]')!;
+      expect(grid.textContent).toContain('Sản phẩm 1');
+      expect(grid.textContent).not.toContain('Sản phẩm 2');
+    });
+
+    it('API gợi ý theo món xem lỗi: lưới vẫn hiện như thường', async () => {
+      answer(true);
+      const base = mocks.get.getMockImplementation()!;
+      mocks.get.mockImplementation(async (path: string, opts?: unknown) => {
+        if (path === '/products/viewed-picks') throw Object.assign(new Error('x'), { status: 404 });
+        return base(path, opts);
+      });
+      viewTwo();
+      const c = await mount();
+      expect(tiles(c.querySelector('[data-testid="home-suggest"]')!)[0]!.textContent).toContain('Sản phẩm 1');
+    });
+
+    it('lưới đã hiện thì Back từ trang sản phẩm (xem thêm món) không xáo: vẫn hỏi đúng danh sách cũ', async () => {
+      answer(true);
+      viewTwo();
+      await mount();
+      mounted?.unmount();
+      localStorage.setItem(
+        'tubu_recently_viewed',
+        JSON.stringify([{ slug: 'vua-xem', name: 'Vừa xem', thumbnail: null, viewedAt: 3 }, ...JSON.parse(localStorage.getItem('tubu_recently_viewed')!)]),
+      );
+      await mount();
+      expect(picksCalls().map((c) => (c[1] as { query: { slugs: string } }).query.slugs)).toEqual(['moi,cu', 'moi,cu']);
     });
 
     it('cờ bật, khách cũ: vẫn ưu tiên món theo lịch sử xem nhưng không vẽ dải lần hai', async () => {

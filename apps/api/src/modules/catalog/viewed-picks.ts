@@ -3,7 +3,7 @@ import { VIEWED_PICKS_TAKE, type ShopZone } from '@tubutree/shared-types';
 /** Cờ của "Gợi ý theo món vừa xem" (API `GET /products/viewed-picks` và dải Đã xem gần đây cho khách mới ở Trang chủ). Tắt: API trả mảng rỗng. */
 export const HOME_PERSONAL_FEED_ENABLED_KEY = 'home.personal_feed_enabled';
 
-/** Số ứng viên tối đa nạp từ DB (chỉ cột xếp hạng); đủ dư để chia 10 chỗ cho ba khu. */
+/** Tổng số ứng viên tối đa nạp từ DB (chỉ cột xếp hạng), chia đều cho từng nhóm danh mục của món đã xem; đủ dư để chia 10 chỗ cho ba khu. */
 export const VIEWED_PICKS_POOL = 120;
 
 /** Một món khách đã xem, theo thứ tự mới nhất trước. */
@@ -34,7 +34,7 @@ export function normalizeViewedSlugs(raw: string | undefined, max: number): stri
 }
 
 /**
- * Xếp gợi ý từ các món vừa xem. Món xem thứ i (0 = mới nhất) nặng 1/(i+1) cho danh mục và khu của nó. Trong mỗi khu: còn hàng trước, rồi tổng độ nặng
+ * Xếp gợi ý từ các món vừa xem. Món xem thứ i (0 = mới nhất) nặng 1/(i+1) cho danh mục và khu của nó. Món hết hàng bị bỏ. Trong mỗi khu: tổng độ nặng
  * các danh mục trùng với món đã xem, rồi bán chạy, hoà thì id (kết quả không phụ thuộc thứ tự đầu vào). Chỗ được chia giữa các khu theo phương pháp
  * Sainte-Laguë (chia 1, 3, 5…) trên độ nặng khu: xem 2 hoa + 1 thực phẩm thì hoa được nhiều chỗ hơn nhưng thực phẩm có mặt ngay hàng đầu (D'Hondt dồn
  * gần hết chỗ cho khu lớn: 5 hoa : 1 thực phẩm trên 6 ô). Khu khách chưa xem có độ nặng 0,
@@ -53,18 +53,19 @@ export function rankViewedPicks(viewed: readonly ViewedPickSeen[], candidates: r
   });
 
   const affinity = (c: ViewedPickCandidate) => [...new Set(c.categoryIds)].reduce((sum, id) => sum + (catWeight.get(id) ?? 0), 0);
-  const queues = new Map<ShopZone, { id: string; stock: number; aff: number; sold: number }[]>();
+  const queues = new Map<ShopZone, { id: string; aff: number; sold: number }[]>();
   const seenIds = new Set<string>();
   for (const c of candidates) {
-    if (seenIds.has(c.id)) continue;
+    // Hết hàng không vào: lưới Gợi ý chỉ 6 ô, một ô hết hàng ở đầu đẩy món mua được ra ngoài.
+    if (!c.inStock || seenIds.has(c.id)) continue;
     seenIds.add(c.id);
     if (!queues.has(c.zone)) {
       queues.set(c.zone, []);
       if (!zoneWeight.has(c.zone)) zoneOrder.push(c.zone);
     }
-    queues.get(c.zone)!.push({ id: c.id, stock: c.inStock ? 1 : 0, aff: affinity(c), sold: c.sold });
+    queues.get(c.zone)!.push({ id: c.id, aff: affinity(c), sold: c.sold });
   }
-  for (const q of queues.values()) q.sort((a, b) => b.stock - a.stock || b.aff - a.aff || b.sold - a.sold || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  for (const q of queues.values()) q.sort((a, b) => b.aff - a.aff || b.sold - a.sold || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   // Khu chưa xem xếp sau mọi khu đã xem, theo tên để kết quả xác định.
   const unseen = zoneOrder.filter((z) => !zoneWeight.has(z)).sort();
   const order = [...zoneOrder.filter((z) => zoneWeight.has(z)), ...unseen];

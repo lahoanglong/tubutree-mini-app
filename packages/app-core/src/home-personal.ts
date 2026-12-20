@@ -17,11 +17,38 @@ export function viewedPickSlugs(items: readonly { slug: string }[]): string[] {
 }
 
 /**
- * Dải "Đã xem gần đây" đứng đầu khối Gợi ý (cuối Trang chủ, không thêm khối, không đẩy màn đầu): chỉ khi cờ bật và trang đang không phải bố cục khách cũ,
- * vì khách cũ đã thấy dải này trong khối Mua lại phía trên (hai dải cùng món trên một trang là thừa).
+ * Dải "Đã xem gần đây" đứng đầu khối Gợi ý (cuối Trang chủ, không thêm khối, không đẩy màn đầu): chỉ khi cờ bật và bố cục là khách mới. Khách cũ đã thấy
+ * dải này trong khối Mua lại phía trên; lúc chưa biết loại khách cũng chưa vẽ, vì nếu sau đó chốt là khách cũ thì dải biến mất và khối Mua lại chen lên.
  */
 export function recentInSuggest(kind: HomeKindState, flagOn: boolean): boolean {
-  return flagOn && kind !== 'returning';
+  return flagOn && kind === 'new';
+}
+
+// Slug đã chốt cho phiên (một lần tải Mini App / trang web). Biến của module: sống qua lần dựng lại khối khi Back từ trang sản phẩm.
+let lockedPickSlugs: readonly string[] | null = null;
+
+/**
+ * Slug hỏi gợi ý theo món xem. Chưa chốt thì theo lịch sử mới nhất; lưới Gợi ý đã hiện (`lockPickSlugs`) thì giữ danh sách lúc đó tới lần mở sau, để Back từ
+ * trang sản phẩm không xáo lưới khách vừa thấy (món mới xem vẫn hiện ngay ở dải Đã xem gần đây).
+ */
+export function sessionPickSlugs(live: readonly string[]): readonly string[] {
+  return lockedPickSlugs ?? live;
+}
+
+/** Gọi khi lưới Gợi ý đã hiện món; chỉ lần đầu trong phiên có tác dụng. */
+export function lockPickSlugs(slugs: readonly string[]): void {
+  if (lockedPickSlugs === null) lockedPickSlugs = slugs;
+}
+
+/** Chỉ cho test: bỏ chốt giữa các ca. */
+export function resetPickSlugsLock(): void {
+  lockedPickSlugs = null;
+}
+
+/** Slug lưới Gợi ý không vẽ: món của kệ trên, và khi dải Đã xem đứng ngay trên lưới thì cả món đã xem (một món không hiện hai lần sát nhau). */
+export function suggestHidden(exclude: ReadonlySet<string>, viewed: readonly { slug: string }[], withRecent: boolean): ReadonlySet<string> {
+  if (!withRecent || viewed.length === 0) return exclude;
+  return new Set([...exclude, ...viewed.map((v) => v.slug)]);
 }
 
 /** Gợi ý cá nhân đứng đầu lưới: món theo lịch sử xem trước (ý định gần nhất), rồi món theo đơn đã mua và nhãn theo dõi. Trùng thì `mergeSuggestions` bỏ. */

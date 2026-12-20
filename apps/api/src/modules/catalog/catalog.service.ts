@@ -1376,9 +1376,11 @@ export class CatalogService {
     const slugs = normalizeViewedSlugs(rawSlugs, VIEWED_PICKS_SLUGS_MAX);
     if (slugs.length === 0 || !this.config) return [];
     if ((await this.config.get<unknown>(HOME_PERSONAL_FEED_ENABLED_KEY, false)) !== true) return [];
-    const [zone, chodeliRaw] = await Promise.all([this.zoneHide(), this.config.get<unknown>(CHODELI_STOREFRONT_ID_KEY, '')]);
+    const [zone, closed, chodeliRaw] = await Promise.all([this.zoneHide(), closedZones(this.config), this.config.get<unknown>(CHODELI_STOREFRONT_ID_KEY, '')]);
     const chodeli = typeof chodeliRaw === 'string' ? chodeliRaw : '';
-    const visible = (extra: Prisma.ProductWhereInput) => channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, ...extra, ...(zone.where ? { AND: [zone.where] } : {}) });
+    // Như các khối gợi ý khác: bỏ cả gian bị ẩn (`zoneHide`) lẫn hàng của khu đang đóng công khai (trang chi tiết của chúng trả 404).
+    const hide = [zone.where, closedZonesExclusionWhere(closed)].filter((w): w is Prisma.ProductWhereInput => w !== null);
+    const visible = (extra: Prisma.ProductWhereInput) => channelProductWhere({ ...PUBLIC_PRODUCT_WHERE, ...extra, ...(hide.length > 0 ? { AND: hide } : {}) });
     const ZONE_SELECT = {
       id: true,
       slug: true,
@@ -1395,19 +1397,28 @@ export class CatalogService {
       const r = bySlug.get(s);
       return r ? [{ zone: zoneOfProduct(r, chodeli), categoryIds: r.categoryIds }] : [];
     });
-    const categoryIds = [...new Set(viewed.flatMap((v) => v.categoryIds))];
-    if (categoryIds.length === 0) return [];
-
-    const pool = await this.prisma.product.findMany({
-      where: visible({
-        categoryIds: { hasSome: categoryIds },
-        id: { notIn: viewedRows.map((r) => r.id) },
-        variations: { some: PUBLIC_VARIATION_WHERE },
-      }),
-      orderBy: [{ soldApp30d: 'desc' }, { id: 'asc' }],
-      take: VIEWED_PICKS_POOL,
-      select: { ...ZONE_SELECT, soldExternal: true, soldApp: true },
-    });
+    // Mỗi món đã xem (bỏ nhóm danh mục trùng) một câu riêng, tối đa 8 câu song song: một câu gộp mọi danh mục cắt theo bán chạy nên danh mục nhỏ của
+    // món mới nhất có thể bị danh mục lớn của món cũ chiếm hết chỗ.
+    const groups = [...new Map(viewed.filter((v) => v.categoryIds.length > 0).map((v) => [[...v.categoryIds].sort().join('\u0000'), v.categoryIds])).values()];
+    if (groups.length === 0) return [];
+    const viewedIds = viewedRows.map((r) => r.id);
+    const perGroup = Math.max(1, Math.floor(VIEWED_PICKS_POOL / groups.length));
+    const pool = (
+      await Promise.all(
+        groups.map((categoryIds) =>
+          this.prisma.product.findMany({
+            where: visible({
+              categoryIds: { hasSome: [...categoryIds] },
+              id: { notIn: viewedIds },
+              variations: { some: { ...PUBLIC_VARIATION_WHERE, stock: { gt: 0 } } },
+            }),
+            orderBy: [{ soldApp30d: 'desc' }, { id: 'asc' }],
+            take: perGroup,
+            select: { ...ZONE_SELECT, soldExternal: true, soldApp: true },
+          }),
+        ),
+      )
+    ).flat();
     const picked = rankViewedPicks(
       viewed,
       pool.map((p) => ({ id: p.id, zone: zoneOfProduct(p, chodeli), categoryIds: p.categoryIds, sold: p.soldExternal + p.soldApp, inStock: cardInStock(p.variations) })),

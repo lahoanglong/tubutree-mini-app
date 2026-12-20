@@ -6,7 +6,7 @@ import { smartPush } from '@/lib/root-link-guard';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { homeCopy } from '@tubutree/app-core/home-copy';
 import { HOME_INTERLEAVE_AFTER, mergeSuggestions, SUGGEST_PAGE_SIZE, type HomeKindState } from '@tubutree/app-core/home-layout';
-import { personalSuggestions, recentInSuggest, viewedPickSlugs } from '@tubutree/app-core/home-personal';
+import { lockPickSlugs, personalSuggestions, recentInSuggest, sessionPickSlugs, suggestHidden, viewedPickSlugs } from '@tubutree/app-core/home-personal';
 import { suggestHomeSlice, vnDateSeed } from '@tubutree/app-core/home-suggest';
 import { fetchCatalog, fetchForYou, fetchViewedPicks, type PageResponse, type ProductCard as ProductCardData } from '@tubutree/app-core/api/catalog';
 import { RecentlyViewedRail } from '@/components/catalog/recently-viewed-rail';
@@ -72,11 +72,21 @@ export function SuggestFeed({ initial, seed: serverSeed, exclude, interleave, ki
   // Cờ `home.personal_feed_enabled`: món cùng loại với món vừa xem lên đầu lưới (lịch sử xem chỉ nằm trên máy, API không nhận mã khách). Lỗi hay API cũ: bỏ qua.
   const personalOn = usePublicConfig().homePersonalFeedEnabled === true;
   const viewed = useRecentlyViewed();
-  const pickSlugs = personalOn ? viewedPickSlugs(viewed) : [];
+  const pickSlugs = personalOn ? sessionPickSlugs(viewedPickSlugs(viewed)) : [];
   const wantPicks = pickSlugs.length > 0;
-  const picks = useQuery({ queryKey: ['viewed-picks', pickSlugs.join(',')], queryFn: () => fetchViewedPicks(coreHttp, pickSlugs), enabled: wantPicks, staleTime: 30_000, retry: false });
-  // Khách cũ đã có dải này ở khối Mua lại; khối Gợi ý chỉ dựng khi đã gần màn (`DeferUntilNear`) nên dải không bắn request lúc mở Trang chủ.
-  const recent = recentInSuggest(kind, personalOn) ? <RecentlyViewedRail /> : null;
+  // Không tự làm mới trong phiên (staleTime vô hạn): Back về thì lưới giống hệt lúc rời đi.
+  const picks = useQuery({
+    queryKey: ['viewed-picks', pickSlugs.join(',')],
+    queryFn: () => fetchViewedPicks(coreHttp, [...pickSlugs]),
+    enabled: wantPicks,
+    staleTime: Infinity,
+    gcTime: 30 * 60_000,
+    retry: false,
+  });
+  // Chỉ khách mới (`recentInSuggest`); khối Gợi ý chỉ dựng khi đã gần màn (`DeferUntilNear`) nên dải không bắn request lúc mở Trang chủ.
+  const showRecent = recentInSuggest(kind, personalOn);
+  const hidden = suggestHidden(exclude, viewed, showRecent);
+  const recent = showRecent ? <RecentlyViewedRail /> : null;
   const pages = useInfiniteQuery({
     queryKey: ['products', 'home-suggest', seed, 'all'],
     queryFn: ({ pageParam }) => fetchCatalog(coreHttp, { page: pageParam, limit: SUGGEST_PAGE_SIZE, seed }),
@@ -86,16 +96,23 @@ export function SuggestFeed({ initial, seed: serverSeed, exclude, interleave, ki
     getNextPageParam: (last) => (last.meta.page * last.meta.limit < last.meta.total ? last.meta.page + 1 : undefined),
   });
   const personal = personalSuggestions(wantPicks ? picks.data : undefined, authed ? forYou.data : undefined);
-  const fresh = mergeSuggestions(personal, (pages.data?.pages ?? []).map((p) => p.data)).filter((p) => !exclude.has(p.slug));
+  const fresh = mergeSuggestions(personal, (pages.data?.pages ?? []).map((p) => p.data)).filter((p) => !hidden.has(p.slug));
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = pages;
   // Món của kệ trên có thể chiếm gần hết trang đầu: thiếu trần mà còn trang sau thì tải tiếp ngầm, đủ trần thì thôi.
   const { items, fill } = suggestHomeSlice(fresh, !!hasNextPage && !pages.isError);
-  const loadingFirst = pages.isLoading || (authed && forYou.isPending && !pages.data) || (wantPicks && picks.isPending && !pages.data);
+  // Chờ cả gợi ý theo món xem (kể cả khi trang 1 có sẵn từ server): vẽ lưới thường rồi đổi thứ tự khi gợi ý về là xáo dưới tay khách.
+  const loadingFirst = pages.isLoading || (authed && forYou.isPending && !pages.data) || (wantPicks && picks.isPending);
   useEffect(() => {
     if (fill && !isFetchingNextPage) void fetchNextPage();
   }, [fill, isFetchingNextPage, fetchNextPage]);
   const draining = items.length === 0 && fill;
   const total = pages.data?.pages[0]?.meta.total;
+  const gridShown = !loadingFirst && !draining && items.length > 0;
+  useEffect(() => {
+    if (gridShown && personalOn) lockPickSlugs(pickSlugs);
+    // Chốt đúng lần lưới hiện đầu tiên; pickSlugs đổi sau đó không cần chạy lại (lockPickSlugs chỉ nhận lần đầu).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gridShown, personalOn]);
 
   // Tải xong mà rỗng (không lỗi, hết trang): không để lại tiêu đề trên khoảng trống.
   if (!loadingFirst && !draining && !pages.isError && items.length === 0) return recent;

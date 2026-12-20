@@ -53,9 +53,9 @@ describe('rankViewedPicks: gợi ý theo món vừa xem, chia chỗ theo khu', (
     expect(new Set(out)).toEqual(new Set(['r1', 'g1', 'g2', 'g3']));
   });
 
-  it('món hết hàng xếp sau món còn hàng của cùng khu, không bị bỏ', () => {
+  it('món hết hàng bị bỏ: không chiếm ô đầu Gợi ý của món còn hàng', () => {
     const out = rankViewedPicks([seen('household', 'a')], [cand('het', 'household', ['a'], 999, false), cand('con', 'household', ['a'], 1)]);
-    expect(out).toEqual(['con', 'het']);
+    expect(out).toEqual(['con']);
   });
 
   it('ứng viên khu khách chưa xem chỉ lấp chỗ cuối', () => {

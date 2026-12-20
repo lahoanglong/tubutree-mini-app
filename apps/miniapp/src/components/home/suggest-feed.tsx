@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useSmartNavigate } from '../../lib/smart-nav';
 import { homeCopy } from '@tubutree/app-core/home-copy';
 import { mergeSuggestions, SUGGEST_PAGE_SIZE, type HomeKindState } from '@tubutree/app-core/home-layout';
-import { personalSuggestions, recentInSuggest, viewedPickSlugs } from '@tubutree/app-core/home-personal';
+import { lockPickSlugs, personalSuggestions, recentInSuggest, sessionPickSlugs, suggestHidden, viewedPickSlugs } from '@tubutree/app-core/home-personal';
 import { suggestHomeSlice, vnDateSeed } from '@tubutree/app-core/home-suggest';
 import { useNavigationType } from '../../hooks/use-navigation-type';
 import { usePublicConfig } from '../../hooks/use-public-config';
@@ -67,9 +67,19 @@ export function SuggestFeed({ exclude, interleave, kind }: SuggestFeedProps) {
   // Cờ `home.personal_feed_enabled`: món cùng loại với món vừa xem lên đầu lưới (lịch sử xem chỉ nằm trên máy, API không nhận mã khách). Lỗi hay API cũ: bỏ qua.
   const personalOn = usePublicConfig().homePersonalFeedEnabled === true;
   const viewed = useRecentlyViewed();
-  const pickSlugs = personalOn ? viewedPickSlugs(viewed) : [];
+  const pickSlugs = personalOn ? sessionPickSlugs(viewedPickSlugs(viewed)) : [];
   const wantPicks = pickSlugs.length > 0;
-  const picks = useQuery({ queryKey: ['viewed-picks', pickSlugs.join(',')], queryFn: () => fetchViewedPicks(pickSlugs), enabled: near && wantPicks, staleTime: 30_000, retry: false });
+  // Không tự làm mới trong phiên (staleTime vô hạn): Back về thì lưới giống hệt lúc rời đi.
+  const picks = useQuery({
+    queryKey: ['viewed-picks', pickSlugs.join(',')],
+    queryFn: () => fetchViewedPicks([...pickSlugs]),
+    enabled: near && wantPicks,
+    staleTime: Infinity,
+    gcTime: 30 * 60_000,
+    retry: false,
+  });
+  const showRecent = recentInSuggest(kind, personalOn);
+  const hidden = suggestHidden(exclude, viewed, showRecent);
   const pages = useInfiniteQuery({
     queryKey: suggestPagesKey(seed),
     queryFn: ({ pageParam }) => fetchCatalog({ page: pageParam, limit: SUGGEST_PAGE_SIZE, seed }),
@@ -78,19 +88,25 @@ export function SuggestFeed({ exclude, interleave, kind }: SuggestFeedProps) {
     enabled: near,
   });
   const personal = personalSuggestions(wantPicks ? picks.data : undefined, authed ? forYou.data : undefined);
-  const fresh = mergeSuggestions(personal, (pages.data?.pages ?? []).map((p) => p.data)).filter((p) => !exclude.has(p.slug));
+  const fresh = mergeSuggestions(personal, (pages.data?.pages ?? []).map((p) => p.data)).filter((p) => !hidden.has(p.slug));
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = pages;
   // Món của kệ trên có thể chiếm gần hết trang đầu: thiếu trần mà còn trang sau thì tải tiếp ngầm, đủ trần thì thôi (không có sentinel cuộn).
   const { items, fill } = suggestHomeSlice(fresh, !!hasNextPage && !pages.isError);
-  const loadingFirst = !near || pages.isLoading || (authed && forYou.isPending && !pages.data) || (wantPicks && picks.isPending && !pages.data);
+  // Chờ cả gợi ý theo món xem (kể cả khi trang 1 đã có trong cache): vẽ lưới thường rồi đổi thứ tự khi gợi ý về là xáo dưới tay khách.
+  const loadingFirst = !near || pages.isLoading || (authed && forYou.isPending && !pages.data) || (wantPicks && picks.isPending);
   useEffect(() => {
     if (fill && !isFetchingNextPage) void fetchNextPage();
   }, [fill, isFetchingNextPage, fetchNextPage]);
   const draining = items.length === 0 && fill;
   const total = pages.data?.pages[0]?.meta.total;
+  const gridShown = !loadingFirst && !draining && items.length > 0;
+  useEffect(() => {
+    if (gridShown && personalOn) lockPickSlugs(pickSlugs);
+    // Chốt đúng lần lưới hiện đầu tiên; pickSlugs đổi sau đó không cần chạy lại (lockPickSlugs chỉ nhận lần đầu).
+  }, [gridShown, personalOn]);
 
-  // "Đã xem gần đây" cho khách chưa có khối Mua lại (`recentInSuggest`): đầu khối Gợi ý, chỉ dựng khi khối đã gần màn (không bắn request lúc mở Trang chủ). Không có món thì tự ẩn.
-  const recent = near && recentInSuggest(kind, personalOn) ? <RecentlyViewedRail /> : null;
+  // "Đã xem gần đây" cho khách mới (`recentInSuggest`): đầu khối Gợi ý, chỉ dựng khi khối đã gần màn (không bắn request lúc mở Trang chủ). Không có món thì tự ẩn.
+  const recent = near && showRecent ? <RecentlyViewedRail /> : null;
   // Tải xong mà rỗng (không lỗi, hết trang): không để lại tiêu đề trên khoảng trống.
   if (near && !loadingFirst && !draining && !pages.isError && items.length === 0) return recent;
 
