@@ -22,10 +22,15 @@ describe('promoRoiSpan', () => {
     expect(s.days).toBe(3);
   });
 
-  it('đã xong: kỳ đo kéo thêm số ngày giữ quà rồi dừng, không chạy tới bây giờ', () => {
-    const s = promoRoiSpan(event({ giftClaimExpireDays: 2 }), new Date('2027-02-01T00:00:00Z'));
-    expect(s.to).toBe(new Date(START.getTime() + 8 * D).toISOString());
-    expect(s.days).toBe(8);
+  it('đã xong: kỳ đo kéo thêm hạn mã vòng quay (30 ngày, cộng một ngày vì hết hạn cuối ngày VN) rồi dừng, không chạy tới bây giờ', () => {
+    const s = promoRoiSpan(event({ giftClaimExpireDays: 2 }), new Date('2027-06-01T00:00:00Z'));
+    expect(s.to).toBe(new Date(START.getTime() + (6 + 31) * D).toISOString());
+    expect(s.days).toBe(37);
+  });
+
+  it('quà giữ lâu hơn hạn mã: kỳ đo theo hạn quà', () => {
+    const s = promoRoiSpan(event({ giftClaimExpireDays: 45 }), new Date('2027-06-01T00:00:00Z'));
+    expect(s.to).toBe(new Date(START.getTime() + (6 + 46) * D).toISOString());
   });
 
   it('chưa bắt đầu: kỳ rỗng, không có ngày', () => {
@@ -33,9 +38,9 @@ describe('promoRoiSpan', () => {
     expect(s).toMatchObject({ from: START.toISOString(), to: START.toISOString(), days: 0, dayKeys: [] });
   });
 
-  it('số ngày giữ quà âm do dữ liệu lỗi được coi là 0', () => {
-    const s = promoRoiSpan(event({ giftClaimExpireDays: -5 }), new Date('2027-02-01T00:00:00Z'));
-    expect(s.to).toBe(new Date(START.getTime() + 6 * D).toISOString());
+  it('số ngày giữ quà âm do dữ liệu lỗi không rút ngắn kỳ đo', () => {
+    const s = promoRoiSpan(event({ giftClaimExpireDays: -5 }), new Date('2027-06-01T00:00:00Z'));
+    expect(s.to).toBe(new Date(START.getTime() + (6 + 31) * D).toISOString());
   });
 });
 
@@ -64,9 +69,11 @@ describe('incremental', () => {
 const row = (over: Partial<OrderGroupRow>): OrderGroupRow => ({
   part: true,
   is_now: true,
+  pre_spin: false,
   orders: 0,
   buyers: 0,
   revenue: 0,
+  tubu_revenue: 0,
   orders_over: 0,
   buyers_over: 0,
   free_orders: 0,
@@ -84,24 +91,34 @@ describe('buildWheel / shopPeriod', () => {
     players: 10,
     groups: [
       // bigint và chuỗi numeric như Prisma trả về cho count/sum
-      row({ orders: BigInt(4), buyers: BigInt(3), revenue: '800000', orders_over: BigInt(2), buyers_over: BigInt(2), free_orders: BigInt(2), freeship: '38000', coupon: '20000' }),
-      row({ is_now: false, orders: 2, buyers: 2, revenue: 200_000, orders_over: 0, buyers_over: 0 }),
-      row({ part: false, orders: 5, buyers: 5, revenue: 500_000, orders_over: 1 }),
-      row({ part: false, is_now: false, orders: 5, buyers: 5, revenue: 400_000, orders_over: 1, combo: 7_000 }),
+      row({ orders: BigInt(4), buyers: BigInt(3), revenue: '900000', tubu_revenue: '800000', orders_over: BigInt(2), buyers_over: BigInt(2), free_orders: BigInt(2), freeship: '38000', coupon: '20000' }),
+      // Đơn trước lượt quay đầu: không ghi công cho vòng quay, không phải khách không quay; cả shop vẫn đếm.
+      row({ pre_spin: true, orders: 1, buyers: 1, revenue: 300_000, tubu_revenue: 300_000, orders_over: 1, buyers_over: 1 }),
+      row({ is_now: false, orders: 2, buyers: 2, revenue: 200_000, tubu_revenue: 200_000, orders_over: 0, buyers_over: 0 }),
+      row({ part: false, orders: 5, buyers: 5, revenue: 500_000, tubu_revenue: 500_000, orders_over: 1 }),
+      row({ part: false, is_now: false, orders: 5, buyers: 5, revenue: 400_000, tubu_revenue: 400_000, orders_over: 1, combo: 7_000 }),
     ],
     partDays: [
-      { day_key: '2026-12-22', revenue: 500_000, freeship: 19_000, free_orders: 1 },
-      { day_key: '2026-12-23', revenue: 300_000, freeship: 19_000, free_orders: 1 },
-      { day_key: '2027-01-15', revenue: 999, freeship: 999, free_orders: 1 },
+      { day_key: '2026-12-22', revenue: 500_000 },
+      { day_key: '2026-12-23', revenue: 300_000 },
+      { day_key: '2027-01-15', revenue: 999 },
+    ],
+    freeshipDays: [
+      { day_key: '2026-12-22', orders: 1, freeship: 19_000 },
+      { day_key: '2026-12-23', orders: BigInt(1), freeship: '19000' },
     ],
     giftDays: [{ day_key: '2026-12-23', gifts: 2, gift_value: 90_000, orders: 2, orders_over: 1 }],
-    voucherDays: [{ day_key: '2026-12-22', orders: 1, discount: 20_000 }],
+    voucherDays: [{ day_key: '2026-12-22', discount: 20_000 }],
     pointsDays: [{ day_key: '2026-12-22', points: 1_500 }],
   };
-  const a = { shipFeeVnd: 19_000, vndPerPoint: 1, marginPct: 40 };
+  const a = { shipFeeVnd: 19_000, vndPerPoint: 1, shopFreeThresholdVnd: 299_000, marginPct: 40 };
+  const ev = { id: 'e1', title: 'Noel', freeshipThresholdVnd: 199_000 };
 
   it('cộng đủ bốn phần chi phí, chia ngày theo giờ VN, bỏ ngày ngoài kỳ', () => {
-    const w = buildWheel({ id: 'e1', title: 'Noel', freeshipThresholdVnd: 199_000 }, span, raw, a);
+    const w = buildWheel(ev, span, raw, a);
+    expect(w.reliable).toBe(true);
+    expect(w.orders).toBe(4);
+    expect(w.revenue).toBe(800_000);
     expect(w.cost).toEqual({ gifts: 90_000, giftCount: 2, vouchers: 20_000, voucherOrders: 1, points: 1_500, freeship: 38_000, freeshipOrders: 2, total: 149_500 });
     // 800k − 200k × (500k / 400k)
     expect(w.incrementalRevenue).toBe(550_000);
@@ -117,13 +134,24 @@ describe('buildWheel / shopPeriod', () => {
   });
 
   it('chi phí 0: không chia cho 0', () => {
-    const w = buildWheel({ id: 'e1', title: 'Noel', freeshipThresholdVnd: 199_000 }, span, { ...raw, groups: [], partDays: [], giftDays: [], voucherDays: [], pointsDays: [] }, a);
+    const empty = { ...raw, groups: [], partDays: [], freeshipDays: [], giftDays: [], voucherDays: [], pointsDays: [] };
+    const w = buildWheel(ev, span, empty, a);
     expect(w.revenuePerCost).toBeNull();
     expect(w.overRatePct).toBeNull();
   });
 
-  it('cả shop: cộng hai nhóm khách, tỉ lệ đơn từ ngưỡng theo đơn', () => {
-    expect(shopPeriod(raw.groups, true)).toMatchObject({ orders: 9, revenue: 1_300_000, ordersOver: 3, overRatePct: 33.3, freeship: 38_000 });
+  it('kỳ đo dưới 2 ngày: số tăng thêm chưa đáng tin, không tính lãi/lỗ và mỗi 1đ chi', () => {
+    const short = promoRoiSpan(event(), new Date(START.getTime() + 2 * D - 1));
+    expect(buildWheel(ev, short, raw, a)).toMatchObject({ reliable: false, profit: null, revenuePerCost: null, incrementalRevenue: 550_000 });
+  });
+
+  it('kỳ trước chưa có khách không quay: chưa đáng tin', () => {
+    const groups = raw.groups.filter((r) => r.part || r.is_now);
+    expect(buildWheel(ev, span, { ...raw, groups }, a).reliable).toBe(false);
+  });
+
+  it('cả shop: cộng mọi nhóm (kể cả đơn trước lượt quay), tỉ lệ đơn từ ngưỡng theo đơn', () => {
+    expect(shopPeriod(raw.groups, true)).toMatchObject({ orders: 10, revenue: 1_700_000, ordersOver: 4, overRatePct: 40, freeship: 38_000 });
     expect(shopPeriod(raw.groups, false).discounts).toEqual({ coupon: 0, combo: 7_000, tier: 0, points: 0 });
   });
 });

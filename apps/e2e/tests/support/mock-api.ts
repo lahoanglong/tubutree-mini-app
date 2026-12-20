@@ -540,7 +540,7 @@ export const test = base.extend<{ api: MockApi; visualCapture: void }>({
         generatedAt: '2026-10-28T03:00:00.000Z',
         events: [],
         window: null,
-        assumptions: { shipFeeVnd: 19000, vndPerPoint: 1, marginPct: null },
+        assumptions: { shipFeeVnd: 19000, vndPerPoint: 1, shopFreeThresholdVnd: 199000, marginPct: null },
         wheel: null,
         shop: null,
       });

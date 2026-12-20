@@ -30,7 +30,7 @@ const DATA: PromoRoiDTO = {
     { id: 'evtet0000001', title: 'Tết 2027', startsAt: '2027-01-30T17:00:00.000Z', endsAt: '2027-02-10T17:00:00.000Z', isActive: false },
   ],
   window: { from: '2026-12-21T17:00:00.000Z', to: '2026-12-24T03:05:00.000Z', prevFrom: '2026-12-19T06:55:00.000Z', prevTo: '2026-12-21T17:00:00.000Z', days: 3 },
-  assumptions: { shipFeeVnd: 19_000, vndPerPoint: 1, marginPct: null },
+  assumptions: { shipFeeVnd: 19_000, vndPerPoint: 1, shopFreeThresholdVnd: 299_000, marginPct: null },
   wheel: {
     eventId: 'evnoel000001',
     title: 'Noel 2026',
@@ -48,6 +48,7 @@ const DATA: PromoRoiDTO = {
     revenuePrev: 3_000_000,
     baselineGrowth: 1.2,
     incrementalRevenue: 2_900_000,
+    reliable: true,
     cost: { gifts: 600_000, giftCount: 12, vouchers: 150_000, voucherOrders: 6, points: 50_000, freeship: 400_000, freeshipOrders: 21, total: 1_200_000 },
     revenuePerCost: 2.4,
     profit: null,
@@ -113,6 +114,16 @@ describe('PromoRoiBoard', () => {
     selectValue(container.querySelector('select'), 'evtet0000001');
     await flush();
     expect(calls.at(-1)!.url).toContain('eventId=evtet0000001');
+    // Số cũ còn hiện trong lúc tải (hoặc khi tải lỗi), ô chọn vẫn giữ sự kiện vừa chọn, không nhảy về sự kiện cũ.
+    expect(container.querySelector('select')!.value).toBe('evtet0000001');
+  });
+
+  it('chưa đủ dữ liệu so sánh: không hiện số tăng thêm, không mời nhập biên lãi', async () => {
+    const { container } = await mount({ ...DATA, wheel: { ...DATA.wheel!, reliable: false, revenuePerCost: null } });
+    const text = container.textContent ?? '';
+    expect(text).toContain('Chưa đủ dữ liệu so sánh');
+    expect(text).not.toContain('+2.900.000đ');
+    expect(text).not.toContain('Nhập biên lãi để xem lãi/lỗ');
   });
 
   it('biên lãi có: hiện lãi/lỗ thay cho "mỗi 1đ chi"', async () => {

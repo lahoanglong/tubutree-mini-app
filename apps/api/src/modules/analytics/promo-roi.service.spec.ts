@@ -20,6 +20,8 @@ function fake(events = [ev('tet', 30, 10), ev('noel', -2, 6), ev('old', -60, 5)]
     $queryRaw: jest.fn(async (strings: TemplateStringsArray) => {
       const sql = strings.join('?');
       if (sql.includes('count(DISTINCT s."userId") AS n')) return [{ n: BigInt(3) }];
+      // Khách không quay có đơn kỳ trước: số tăng thêm đáng tin, lãi/lỗ được tính.
+      if (sql.includes('AS pre_spin')) return [{ part: false, is_now: false, pre_spin: false, orders: 1, buyers: 1, revenue: 100_000, tubu_revenue: 100_000 }];
       return [];
     }),
   };
@@ -41,7 +43,7 @@ describe('PromoRoiService', () => {
     const out = await svc.getSnapshot(undefined, null, NOW);
     expect(out.wheel?.eventId).toBe('noel');
     expect(out.events.map((e) => e.id)).toEqual(['tet', 'noel', 'old']);
-    expect(out.assumptions).toEqual({ shipFeeVnd: 19_000, vndPerPoint: 1, marginPct: null });
+    expect(out.assumptions).toEqual({ shipFeeVnd: 19_000, vndPerPoint: 1, shopFreeThresholdVnd: 199_000, marginPct: null });
   });
 
   it('mọi giá trị đi qua tham số ràng buộc; câu đầu của transaction đặt statement_timeout; số câu cố định', async () => {
@@ -50,7 +52,7 @@ describe('PromoRoiService', () => {
     const sqls = tx.$queryRaw.mock.calls.map((c) => (c[0] as TemplateStringsArray).join('?'));
     expect(sqls[0]).toContain('set_config');
     expect(sqls.join('\n')).not.toContain('noel');
-    expect(tx.$queryRaw).toHaveBeenCalledTimes(7);
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(8);
   });
 
   it('giữ kết quả 60 giây theo sự kiện; đổi biên lãi không chạm DB; quá 60 giây thì tính lại', async () => {

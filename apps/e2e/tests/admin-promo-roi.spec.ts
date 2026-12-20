@@ -25,7 +25,7 @@ const DATA = (profit: number | null) => ({
   generatedAt: '2026-12-24T03:05:00.000Z',
   events: [{ id: 'evnoel000001', title: 'Vòng quay Giáng Sinh 2026', startsAt: '2026-12-21T17:00:00.000Z', endsAt: '2026-12-27T17:00:00.000Z', isActive: true }],
   window: { from: '2026-12-21T17:00:00.000Z', to: '2026-12-24T03:05:00.000Z', prevFrom: '2026-12-19T06:55:00.000Z', prevTo: '2026-12-21T17:00:00.000Z', days: 3 },
-  assumptions: { shipFeeVnd: 19_000, vndPerPoint: 1, marginPct: profit === null ? null : 30 },
+  assumptions: { shipFeeVnd: 19_000, vndPerPoint: 1, shopFreeThresholdVnd: 299_000, marginPct: profit === null ? null : 30 },
   wheel: {
     eventId: 'evnoel000001',
     title: 'Vòng quay Giáng Sinh 2026',
@@ -43,6 +43,7 @@ const DATA = (profit: number | null) => ({
     revenuePrev: 41_000_000,
     baselineGrowth: 1.18,
     incrementalRevenue: 48_120_000,
+    reliable: true,
     cost: { gifts: 8_400_000, giftCount: 140, vouchers: 2_150_000, voucherOrders: 86, points: 1_350_000, freeship: 3_610_000, freeshipOrders: 190, total: 15_510_000 },
     revenuePerCost: 3.1,
     profit,

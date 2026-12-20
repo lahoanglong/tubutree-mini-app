@@ -86,11 +86,19 @@ function WheelView({ w, marginSet }: { w: PromoRoiWheel; marginSet: boolean }) {
     <>
       <div className="grid grid-cols-2 gap-2">
         <Kpi label="Chi phí" value={formatVnd(c.total)} />
-        <Kpi label="Doanh thu tăng thêm" value={signedVnd(w.incrementalRevenue)} tone={w.incrementalRevenue < 0 ? 'bad' : undefined} />
+        {w.reliable ? (
+          <Kpi label="Doanh thu tăng thêm" value={signedVnd(w.incrementalRevenue)} tone={w.incrementalRevenue < 0 ? 'bad' : undefined} />
+        ) : (
+          <Kpi label="Doanh thu tăng thêm" value="—" hint="Chưa đủ dữ liệu so sánh" />
+        )}
         {marginSet && w.profit !== null ? (
           <Kpi label="Lãi/lỗ ước tính" value={signedVnd(w.profit)} tone={w.profit >= 0 ? 'good' : 'bad'} />
         ) : (
-          <Kpi label="Mỗi 1đ chi mang về" value={w.revenuePerCost === null ? '—' : `${w.revenuePerCost.toLocaleString('vi-VN')}đ`} hint="Nhập biên lãi để xem lãi/lỗ" />
+          <Kpi
+            label="Mỗi 1đ chi mang về"
+            value={w.revenuePerCost === null ? '—' : `${w.revenuePerCost.toLocaleString('vi-VN')}đ`}
+            hint={w.reliable ? 'Nhập biên lãi để xem lãi/lỗ' : undefined}
+          />
         )}
         <Kpi label={`Khách quay có đơn từ ${thr}`} value={pctText(w.overRatePct)} hint={`Trước sự kiện: ${pctText(w.overRatePrevPct)}`} />
       </div>
@@ -110,7 +118,7 @@ function WheelView({ w, marginSet }: { w: PromoRoiWheel; marginSet: boolean }) {
           <Row label="Có đặt đơn" value={`${w.buyers.toLocaleString('vi-VN')} · ${pctText(w.players > 0 ? Math.round((w.buyers / w.players) * 1000) / 10 : null)}`} />
           <Row label={`Có đơn từ ${thr}`} value={`${w.buyersOver.toLocaleString('vi-VN')} · ${pctText(w.overRatePct)}`} />
           <Row label="Đơn có quà đạt ngưỡng" value={`${w.giftOrdersOver}/${w.giftOrders}`} />
-          <Row label="Doanh thu khách quay" value={formatVnd(w.revenue)} />
+          <Row label="Giá trị hàng sau khi quay" value={formatVnd(w.revenue)} />
         </ul>
       </Section>
 
@@ -119,7 +127,7 @@ function WheelView({ w, marginSet }: { w: PromoRoiWheel; marginSet: boolean }) {
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-600">
             <span className="inline-flex items-center gap-1">
               <span className="h-2 w-3 rounded-sm bg-forest-600" aria-hidden="true" />
-              Doanh thu khách quay
+              Giá trị hàng khách quay
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="h-2 w-3 rounded-sm bg-orange-500" aria-hidden="true" />
@@ -131,7 +139,7 @@ function WheelView({ w, marginSet }: { w: PromoRoiWheel; marginSet: boolean }) {
               <li
                 key={d.dayKey}
                 className="grid grid-cols-[3rem_1fr] items-center gap-2 text-xs"
-                aria-label={`${dayText(d.dayKey)}: doanh thu ${formatVnd(d.revenue)}, chi phí ${formatVnd(d.cost)}`}
+                aria-label={`${dayText(d.dayKey)}: giá trị hàng ${formatVnd(d.revenue)}, chi phí ${formatVnd(d.cost)}`}
               >
                 <span className="tabular-nums text-stone-600">{dayText(d.dayKey)}</span>
                 <div className="min-w-0 space-y-0.5">
@@ -166,7 +174,7 @@ function ShopView({ now, prev, thr }: { now: PromoRoiShopPeriod; prev: PromoRoiS
   const disc = (p: PromoRoiShopPeriod) => p.discounts.coupon + p.discounts.combo + p.discounts.tier + p.discounts.points;
   const rows: Array<[string, string, string]> = [
     ['Đơn', now.orders.toLocaleString('vi-VN'), deltaText(now.orders, prev.orders, 'n')],
-    ['Doanh thu hàng', formatVnd(now.revenue), deltaText(now.revenue, prev.revenue, 'vnd')],
+    ['Giá trị hàng', formatVnd(now.revenue), deltaText(now.revenue, prev.revenue, 'vnd')],
     [`Đơn từ ${formatVnd(thr)}`, pctText(now.overRatePct), deltaText(now.overRatePct, prev.overRatePct, 'pct')],
     ['Giảm giá (mã, combo, hạng, điểm)', formatVnd(disc(now)), deltaText(disc(now), disc(prev), 'vnd')],
     [`Miễn phí giao · ${now.freeshipOrders} kiện`, formatVnd(now.freeship), deltaText(now.freeship, prev.freeship, 'vnd')],
@@ -194,13 +202,17 @@ function Assumptions({ data }: { data: PromoRoiDTO }) {
     <details className="text-xs text-stone-600">
       <summary className="inline-flex min-h-[44px] cursor-pointer items-center font-medium">Cách tính</summary>
       <ul className="list-disc space-y-1 pl-4">
-        <li>Kỳ đo: từ ngày bắt đầu tới hết hạn nhận quà. Kỳ trước dài bằng, ngay trước đó. Không tính đơn huỷ, trả, chờ thanh toán.</li>
+        <li>Kỳ đo: từ ngày bắt đầu tới hết hạn quà và mã trúng. Kỳ trước dài bằng, ngay trước đó. Chỉ tính đơn đang chạy hoặc đã giao.</li>
         <li>
-          Tăng thêm = doanh thu khách quay − doanh thu chính họ kỳ trước × mức tăng của khách không quay
-          {data.wheel ? ` (×${data.wheel.baselineGrowth.toLocaleString('vi-VN')})` : ''}.
+          Giá trị hàng: tiền hàng Tubu trước mã và điểm, không phí giao. Chỉ tính đơn đặt sau lần quay đầu của khách.
         </li>
         <li>
-          Quà tính theo giá bán. Miễn phí giao: {formatVnd(a.shipFeeVnd)} mỗi kiện Tubu không thu phí. 1 Điểm Xanh = {formatVnd(a.vndPerPoint)}.
+          Tăng thêm = giá trị hàng khách quay − của chính họ kỳ trước × mức tăng của khách không quay
+          {data.wheel ? ` (×${data.wheel.baselineGrowth.toLocaleString('vi-VN')})` : ''}. Cần ít nhất 2 ngày.
+        </li>
+        <li>
+          Quà tính theo giá bán, kể cả quà mất do đơn huỷ sau khi gửi. Miễn phí giao: {formatVnd(a.shipFeeVnd)} mỗi kiện được miễn nhờ quà hay mã
+          vòng quay, dưới mức shop vốn miễn ({formatVnd(a.shopFreeThresholdVnd)}). 1 Điểm Xanh = {formatVnd(a.vndPerPoint)}.
         </li>
       </ul>
     </details>
@@ -252,7 +264,7 @@ export function PromoRoiBoard() {
       <div className="grid grid-cols-[1fr_6.5rem] gap-2">
         <label className="block min-w-0 text-xs font-semibold text-stone-600">
           Sự kiện
-          <select className={`${INPUT_CLASS} mt-1 min-h-[44px]`} value={data.wheel?.eventId ?? ''} onChange={(e) => setEventId(e.target.value)}>
+          <select className={`${INPUT_CLASS} mt-1 min-h-[44px]`} value={eventId ?? data.wheel?.eventId ?? ''} onChange={(e) => setEventId(e.target.value)}>
             {data.events.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.title}

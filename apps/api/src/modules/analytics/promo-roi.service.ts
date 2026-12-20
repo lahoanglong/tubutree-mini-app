@@ -1,13 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type { PromoRoiAssumptions, PromoRoiDTO, PromoRoiEventOption } from '@tubutree/shared-types';
 import { PrismaService } from '../../prisma/prisma.service';
+import { GMV_ORDER_SQL } from '../admin/admin-revenue';
+import { FREE_SHIP_THRESHOLD_DEFAULT } from '../pricing/pricing.service';
 import { SystemConfigService } from '../system-config/system-config.service';
 import {
   buildWheel,
   num,
   promoRoiSpan,
   shopPeriod,
+  type FreeshipDayRow,
   type GiftDayRow,
   type OrderGroupRow,
   type PartDayRow,
@@ -39,43 +42,55 @@ interface EventRow {
   giftClaimExpireDays: number;
 }
 
-interface Snapshot {
+interface Rates {
+  shipFeeVnd: number;
+  vndPerPoint: number;
+  shopFreeThresholdVnd: number;
+}
+
+interface Snapshot extends Rates {
   event: EventRow;
   span: PromoRoiSpan;
   raw: PromoRoiRaw;
-  shipFeeVnd: number;
-  vndPerPoint: number;
   generatedAt: string;
 }
 
 /*
- * Mọi câu đọc đơn dùng chung một bộ lọc: hàng bán lẻ đã chốt (không chờ thanh toán, không huỷ, không trả). Doanh thu hàng = tổng đơn trừ phí giao.
- * Phí giao Tubu chịu = phần phí chuẩn mà kiện Tubu không thu (kiện gian hàng tự giao là tiền của đối tác, không tính).
- * Cột thời gian là `timestamp` không múi giờ lưu giờ UTC, nên mốc truyền vào là chuỗi ISO ép `::timestamp` (cùng cách tab Noel).
+ * Đơn được tính: hàng bán lẻ đang chạy hoặc đã giao, trừ đơn thử Giờ G đã dọn (GMV_ORDER_SQL, cùng định nghĩa trang tổng quan admin).
+ * Giá trị hàng = tiền hàng sau giảm combo và hạng, TRƯỚC mã và Điểm Xanh: mã và điểm của vòng quay đã là chi phí riêng, trừ thêm ở doanh
+ * thu là trừ hai lần. Cột thời gian là `timestamp` không múi giờ lưu giờ UTC, nên mốc truyền vào là chuỗi ISO ép `::timestamp`.
  */
+const GOODS = Prisma.sql`(o."subtotal" - o."comboDiscount" - o."tierDiscount")`;
+const ORDER_OK = Prisma.sql`o."type" = 'RETAIL' AND ${GMV_ORDER_SQL}`;
 
-/** Đơn theo (khách đã quay hay không) × (kỳ đo hay kỳ trước). Một câu, quét bảng đơn theo `createdAt` một lần cho cả hai kỳ. */
+/**
+ * Đơn theo (khách đã quay hay không) × (kỳ đo hay kỳ trước) × (đặt trước lượt quay đầu của chính khách đó hay không). Đơn có trước lượt
+ * quay đầu (vd đơn cho lượt quay qua nhiệm vụ đơn từ ngưỡng) không ghi công cho vòng quay và không thuộc nhóm khách không quay; cả shop
+ * vẫn đếm. Một câu, quét bảng đơn theo `createdAt` một lần cho cả hai kỳ.
+ */
 export function queryGroups(db: Db, eventId: string, span: PromoRoiSpan, thr: number, ship: number) {
   return db.$queryRaw<OrderGroupRow[]>`
     WITH p AS (
-      SELECT DISTINCT s."userId" AS uid FROM "seasonal_event_spins" s WHERE s."eventId" = ${eventId}
+      SELECT s."userId" AS uid, min(s."createdAt") AS first_at FROM "seasonal_event_spins" s WHERE s."eventId" = ${eventId} GROUP BY 1
     ),
     o AS (
       SELECT o."userId" AS uid,
              (o."createdAt" >= ${span.from}::timestamp) AS is_now,
-             (o."total" - o."shippingFee") AS rev,
+             ${GOODS} AS goods,
              o."subtotal" AS subtotal,
              o."shippingFee" AS fee,
              (o."fulfiller" = 'TUBU') AS tubu,
+             o."createdAt" AS at,
              o."couponDiscount" AS coupon, o."comboDiscount" AS combo, o."tierDiscount" AS tier, o."pointsDiscount" AS points
         FROM "orders" o
-       WHERE o."createdAt" >= ${span.prevFrom}::timestamp AND o."createdAt" < ${span.to}::timestamp
-         AND o."type" = 'RETAIL' AND o."status" NOT IN ('PENDING_PAYMENT', 'CANCELLED', 'RETURNED')
+       WHERE o."createdAt" >= ${span.prevFrom}::timestamp AND o."createdAt" < ${span.to}::timestamp AND ${ORDER_OK}
     )
     SELECT (p.uid IS NOT NULL) AS part, o.is_now,
+           (o.is_now AND p.first_at IS NOT NULL AND o.at < p.first_at) AS pre_spin,
            count(*) AS orders,
            count(DISTINCT o.uid) AS buyers,
-           coalesce(sum(o.rev), 0) AS revenue,
+           coalesce(sum(o.goods), 0) AS revenue,
+           coalesce(sum(o.goods) FILTER (WHERE o.tubu), 0) AS tubu_revenue,
            count(*) FILTER (WHERE o.subtotal >= ${thr}::int) AS orders_over,
            count(DISTINCT o.uid) FILTER (WHERE o.subtotal >= ${thr}::int) AS buyers_over,
            count(*) FILTER (WHERE o.tubu AND o.fee < ${ship}::int) AS free_orders,
@@ -85,56 +100,94 @@ export function queryGroups(db: Db, eventId: string, span: PromoRoiSpan, thr: nu
            coalesce(sum(o.tier), 0) AS tier,
            coalesce(sum(o.points), 0) AS points
       FROM o LEFT JOIN p ON p.uid = o.uid
-     GROUP BY 1, 2`;
+     GROUP BY 1, 2, 3`;
 }
 
-/** Doanh thu và phí giao Tubu chịu theo ngày VN, chỉ đơn của khách đã quay trong kỳ đo. */
-export function queryPartDays(db: Db, eventId: string, span: PromoRoiSpan, ship: number) {
+/** Giá trị hàng Tubu theo ngày VN: đơn của khách đã quay, đặt sau lượt quay đầu, trong kỳ đo. */
+export function queryPartDays(db: Db, eventId: string, span: PromoRoiSpan) {
   return db.$queryRaw<PartDayRow[]>`
     WITH p AS (
-      SELECT DISTINCT s."userId" AS uid FROM "seasonal_event_spins" s WHERE s."eventId" = ${eventId}
+      SELECT s."userId" AS uid, min(s."createdAt") AS first_at FROM "seasonal_event_spins" s WHERE s."eventId" = ${eventId} GROUP BY 1
     )
     SELECT to_char(o."createdAt" + interval '7 hours', 'YYYY-MM-DD') AS day_key,
-           coalesce(sum(o."total" - o."shippingFee"), 0) AS revenue,
-           coalesce(sum(GREATEST(${ship}::int - o."shippingFee", 0)) FILTER (WHERE o."fulfiller" = 'TUBU'), 0) AS freeship,
-           count(*) FILTER (WHERE o."fulfiller" = 'TUBU' AND o."shippingFee" < ${ship}::int) AS free_orders
+           coalesce(sum(${GOODS}), 0) AS revenue
       FROM "orders" o JOIN p ON p.uid = o."userId"
      WHERE o."createdAt" >= ${span.from}::timestamp AND o."createdAt" < ${span.to}::timestamp
-       AND o."type" = 'RETAIL' AND o."status" NOT IN ('PENDING_PAYMENT', 'CANCELLED', 'RETURNED')
+       AND o."createdAt" >= p.first_at AND o."fulfiller" = 'TUBU' AND ${ORDER_OK}
      GROUP BY 1`;
 }
 
-/** Quà hiện vật đã đi kèm đơn còn hiệu lực, theo ngày đặt đơn. Giá trị quà = giá bán lẻ hiện tại của biến thể. */
+/**
+ * Phí giao miễn NHỜ vòng quay, theo ngày VN. Chỉ kiện Tubu dưới ngưỡng miễn phí giao thường của shop (từ ngưỡng đó shop vốn miễn, vòng
+ * quay không tốn thêm), và thuộc một trong hai loại: kiện mang quà vòng quay đạt ngưỡng sự kiện; kiện của lần đặt dùng mã FREESHIP vòng quay
+ * (mã ghi trên đơn đầu của lần đặt, các kiện khác cùng `checkoutGroup`). Mỗi kiện tính một lần. Ngưỡng theo hạng có thể thấp hơn ngưỡng
+ * chung: khi đó số này nghiêng cao.
+ */
+export function queryFreeshipDays(db: Db, eventId: string, span: PromoRoiSpan, thr: number, ship: number, shopFree: number) {
+  return db.$queryRaw<FreeshipDayRow[]>`
+    WITH fs AS (
+      SELECT DISTINCT coalesce(o."checkoutGroup", o."code") AS grp
+        FROM "orders" o
+        JOIN "seasonal_event_spins" s ON s."eventId" = ${eventId} AND upper(s."couponCode") = upper(o."couponCode")
+        JOIN "coupons" c ON c."code" = s."couponCode" AND c."type" = 'FREESHIP'
+       WHERE o."createdAt" >= ${span.from}::timestamp AND o."createdAt" < ${span.to}::timestamp AND o."couponCode" IS NOT NULL
+    )
+    SELECT to_char(o."createdAt" + interval '7 hours', 'YYYY-MM-DD') AS day_key,
+           count(*) AS orders,
+           coalesce(sum(GREATEST(${ship}::int - o."shippingFee", 0)), 0) AS freeship
+      FROM "orders" o
+     WHERE o."createdAt" >= ${span.from}::timestamp AND o."createdAt" < ${span.to}::timestamp AND ${ORDER_OK}
+       AND o."fulfiller" = 'TUBU' AND o."shippingFee" < ${ship}::int AND o."subtotal" < ${shopFree}::int
+       AND (
+         (o."subtotal" >= ${thr}::int AND EXISTS (
+           SELECT 1 FROM "seasonal_event_gift_claims" g WHERE g."orderId" = o."id" AND g."eventId" = ${eventId} AND g."status" = 'REDEEMED'
+         ))
+         OR coalesce(o."checkoutGroup", o."code") IN (SELECT grp FROM fs)
+       )
+     GROUP BY 1`;
+}
+
+/**
+ * Quà hiện vật đã gửi, theo ngày đặt đơn, giá trị = giá bán lẻ hiện tại của biến thể. Quà REDEEMED trên đơn đã đi hoặc đã trả (trả hàng sau
+ * giao vẫn giữ quà); quà CANCELLED còn gắn đơn là quà mất vì đơn huỷ sau khi gửi hay bom hàng (huỷ trước khi rời kho thì quà về túi, bỏ gắn đơn).
+ */
 export function queryGiftDays(db: Db, eventId: string, span: PromoRoiSpan, thr: number) {
   return db.$queryRaw<GiftDayRow[]>`
     SELECT to_char(o."createdAt" + interval '7 hours', 'YYYY-MM-DD') AS day_key,
            count(*) AS gifts,
            coalesce(sum(v."retailPrice"), 0) AS gift_value,
-           count(DISTINCT o."id") AS orders,
-           count(DISTINCT o."id") FILTER (WHERE o."subtotal" >= ${thr}::int) AS orders_over
+           count(DISTINCT o."id") FILTER (WHERE c."status" = 'REDEEMED' AND ${GMV_ORDER_SQL}) AS orders,
+           count(DISTINCT o."id") FILTER (WHERE c."status" = 'REDEEMED' AND ${GMV_ORDER_SQL} AND o."subtotal" >= ${thr}::int) AS orders_over
       FROM "seasonal_event_gift_claims" c
       JOIN "orders" o ON o."id" = c."orderId"
       JOIN "variations" v ON v."id" = c."variationId"
-     WHERE c."eventId" = ${eventId} AND c."status" = 'REDEEMED'
+     WHERE c."eventId" = ${eventId}
        AND o."createdAt" >= ${span.from}::timestamp AND o."createdAt" < ${span.to}::timestamp
-       AND o."type" = 'RETAIL' AND o."status" NOT IN ('PENDING_PAYMENT', 'CANCELLED', 'RETURNED')
+       AND (
+         (c."status" = 'REDEEMED' AND o."status" IN ('CONFIRMED', 'PACKED', 'SHIPPING', 'DELIVERED', 'RETURNED'))
+         OR c."status" = 'CANCELLED'
+       )
      GROUP BY 1`;
 }
 
-/** Mã vòng quay (mỗi lần trúng một mã riêng) đã dùng trên đơn còn hiệu lực trong kỳ: phần giảm của mã. So mã không phân biệt hoa thường. */
+/**
+ * Mã vòng quay (mỗi lần trúng một mã riêng) đã dùng trong kỳ: phần giảm của mã trên CẢ lần đặt. Mã chỉ ghi trên đơn đầu nhưng phần giảm
+ * chia cho từng kiện của lần đặt tách, nên gộp theo `checkoutGroup`; kiện nào còn chạy hoặc đã giao thì tính, kể cả khi đơn đầu đã huỷ.
+ */
 export function queryVoucherDays(db: Db, eventId: string, span: PromoRoiSpan) {
   return db.$queryRaw<VoucherDayRow[]>`
-    SELECT to_char(o."createdAt" + interval '7 hours', 'YYYY-MM-DD') AS day_key,
-           count(*) AS orders,
+    WITH used AS (
+      SELECT DISTINCT coalesce(o."checkoutGroup", o."code") AS grp
+        FROM "orders" o
+        JOIN "seasonal_event_spins" s ON s."eventId" = ${eventId} AND upper(s."couponCode") = upper(o."couponCode")
+       WHERE o."createdAt" >= ${span.from}::timestamp AND o."createdAt" < ${span.to}::timestamp AND o."couponCode" IS NOT NULL
+    )
+    SELECT to_char(min(o."createdAt") + interval '7 hours', 'YYYY-MM-DD') AS day_key,
            coalesce(sum(o."couponDiscount"), 0) AS discount
       FROM "orders" o
-     WHERE o."createdAt" >= ${span.from}::timestamp AND o."createdAt" < ${span.to}::timestamp
-       AND o."type" = 'RETAIL' AND o."status" NOT IN ('PENDING_PAYMENT', 'CANCELLED', 'RETURNED')
-       AND o."couponCode" IS NOT NULL
-       AND upper(o."couponCode") IN (
-         SELECT upper(s."couponCode") FROM "seasonal_event_spins" s WHERE s."eventId" = ${eventId} AND s."couponCode" IS NOT NULL
-       )
-     GROUP BY 1`;
+     WHERE o."createdAt" >= ${span.from}::timestamp AND o."createdAt" < ${span.to}::timestamp AND ${ORDER_OK}
+       AND coalesce(o."checkoutGroup", o."code") IN (SELECT grp FROM used)
+     GROUP BY coalesce(o."checkoutGroup", o."code")`;
 }
 
 /** Điểm Xanh vòng quay và rương đã phát trong kỳ, theo ngày quay. */
@@ -167,7 +220,7 @@ export function pickDefaultEvent<T extends { startsAt: Date; endsAt: Date }>(eve
 
 /**
  * Hiệu quả khuyến mãi và vòng quay cho ADMIN. Chỉ đọc, suy ra từ bảng có sẵn (đơn, lượt quay, quà, mã), không migration.
- * Số câu truy vấn cố định (6), mỗi câu gộp theo nhóm hoặc theo ngày, chạy tuần tự trong một transaction ngắn có `statement_timeout`.
+ * Số câu truy vấn cố định (7), mỗi câu gộp theo nhóm hoặc theo ngày, chạy tuần tự trong một transaction ngắn có `statement_timeout`.
  * Kết quả giữ 60 giây theo sự kiện; biên lãi chỉ là phép nhân sau cache nên đổi biên lãi không chạm DB.
  */
 @Injectable()
@@ -193,12 +246,17 @@ export class PromoRoiService {
     }));
 
     if (!event) {
-      const [shipFeeVnd, vndPerPoint] = await this.readAssumptions();
-      return { generatedAt: now.toISOString(), events, window: null, assumptions: { shipFeeVnd, vndPerPoint, marginPct }, wheel: null, shop: null };
+      const rates = await this.readRates();
+      return { generatedAt: now.toISOString(), events, window: null, assumptions: { ...rates, marginPct }, wheel: null, shop: null };
     }
 
     const snap = await this.snapshot(event, now);
-    const assumptions: PromoRoiAssumptions = { shipFeeVnd: snap.shipFeeVnd, vndPerPoint: snap.vndPerPoint, marginPct };
+    const assumptions: PromoRoiAssumptions = {
+      shipFeeVnd: snap.shipFeeVnd,
+      vndPerPoint: snap.vndPerPoint,
+      shopFreeThresholdVnd: snap.shopFreeThresholdVnd,
+      marginPct,
+    };
     const { from, to, prevFrom, prevTo, days } = snap.span;
     return {
       generatedAt: snap.generatedAt,
@@ -231,26 +289,31 @@ export class PromoRoiService {
     return value;
   }
 
-  private async readAssumptions(): Promise<[number, number]> {
-    const [ship, vpp] = await Promise.all([
+  private async readRates(): Promise<Rates> {
+    const [ship, vpp, free] = await Promise.all([
       this.config.get<number>('shipping.flat_fee_below_threshold', DEFAULT_SHIP_FEE),
       this.config.get<number>('loyalty.vnd_per_point_redeem', DEFAULT_VND_PER_POINT),
+      this.config.get<number>('shipping.free_threshold', FREE_SHIP_THRESHOLD_DEFAULT),
     ]);
-    const shipFee = Number.isFinite(Number(ship)) && Number(ship) >= 0 ? Math.round(Number(ship)) : DEFAULT_SHIP_FEE;
-    const perPoint = Number.isFinite(Number(vpp)) && Number(vpp) > 0 ? Number(vpp) : DEFAULT_VND_PER_POINT;
-    return [shipFee, perPoint];
+    const money = (v: unknown, fallback: number) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.round(Number(v)) : fallback);
+    return {
+      shipFeeVnd: money(ship, DEFAULT_SHIP_FEE),
+      vndPerPoint: Number.isFinite(Number(vpp)) && Number(vpp) > 0 ? Number(vpp) : DEFAULT_VND_PER_POINT,
+      shopFreeThresholdVnd: money(free, FREE_SHIP_THRESHOLD_DEFAULT),
+    };
   }
 
   private async compute(event: EventRow, now: Date): Promise<Snapshot> {
     const span = promoRoiSpan(event, now);
     // Đọc cấu hình NGOÀI transaction: cache nguội trong transaction xin kết nối thứ hai và có thể cạn pool.
-    const [shipFeeVnd, vndPerPoint] = await this.readAssumptions();
+    const rates = await this.readRates();
     const generatedAt = now.toISOString();
     const thr = event.freeshipThresholdVnd;
 
     if (span.days === 0) {
       const players = await queryPlayers(this.prisma, event.id);
-      return { event, span, shipFeeVnd, vndPerPoint, generatedAt, raw: { players, groups: [], partDays: [], giftDays: [], voucherDays: [], pointsDays: [] } };
+      const raw = { players, groups: [], partDays: [], freeshipDays: [], giftDays: [], voucherDays: [], pointsDays: [] };
+      return { event, span, ...rates, generatedAt, raw };
     }
 
     const raw = await this.prisma.$transaction(
@@ -258,15 +321,16 @@ export class PromoRoiService {
         // `SET LOCAL` không nhận tham số ràng buộc; set_config(..., true) có cùng phạm vi giao dịch.
         await tx.$queryRaw`SELECT set_config('statement_timeout', ${String(STATEMENT_TIMEOUT_MS)}, true)`;
         const players = await queryPlayers(tx, event.id);
-        const groups = await queryGroups(tx, event.id, span, thr, shipFeeVnd);
-        const partDays = await queryPartDays(tx, event.id, span, shipFeeVnd);
+        const groups = await queryGroups(tx, event.id, span, thr, rates.shipFeeVnd);
+        const partDays = await queryPartDays(tx, event.id, span);
+        const freeshipDays = await queryFreeshipDays(tx, event.id, span, thr, rates.shipFeeVnd, rates.shopFreeThresholdVnd);
         const giftDays = await queryGiftDays(tx, event.id, span, thr);
         const voucherDays = await queryVoucherDays(tx, event.id, span);
         const pointsDays = await queryPointsDays(tx, event.id, span);
-        return { players, groups, partDays, giftDays, voucherDays, pointsDays };
+        return { players, groups, partDays, freeshipDays, giftDays, voucherDays, pointsDays };
       },
       { timeout: TX_TIMEOUT_MS, maxWait: 5_000 },
     );
-    return { event, span, raw, shipFeeVnd, vndPerPoint, generatedAt };
+    return { event, span, raw, ...rates, generatedAt };
   }
 }

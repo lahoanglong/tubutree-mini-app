@@ -7,9 +7,12 @@ import type {
   PromoRoiWindow,
 } from '@tubutree/shared-types';
 import { vnDateKey } from '../../common/vn-time';
+import { VOUCHER_VALID_DAYS } from '../event-wheel/event-wheel.rules';
 import { dayKeysBetween, pct, round1 } from './noel-metrics-window';
 
 const DAY_MS = 86_400_000;
+/** Dưới mức này kỳ trước chỉ là vài giờ (thường là ban đêm): hệ số tăng tự nhiên nhiễu, số tăng thêm chưa đáng tin. */
+export const PROMO_ROI_MIN_RELIABLE_MS = 2 * DAY_MS;
 /** Biên lãi nhập tay: trên mức này gần như chắc là gõ nhầm (vd 300 thay cho 30). */
 export const PROMO_ROI_MAX_MARGIN_PCT = 90;
 
@@ -22,12 +25,13 @@ export interface PromoRoiSpan extends PromoRoiWindow {
 }
 
 /**
- * Kỳ đo của một sự kiện: từ lúc bắt đầu tới lúc kết thúc cộng số ngày giữ quà (quà vòng quay còn được nhận tới khi hết hạn), cắt ở `now`.
+ * Kỳ đo của một sự kiện: từ lúc bắt đầu tới lúc kết thúc cộng hạn dài nhất của thứ đã trúng (quà giữ `giftClaimExpireDays` ngày, mã
+ * `VOUCHER_VALID_DAYS` ngày, hết hạn cuối ngày VN nên cộng thêm một ngày), cắt ở `now`: đơn dùng quà, mã tới muộn vẫn thuộc sự kiện.
  * Kỳ trước dài bằng kỳ đo, nằm ngay trước. Sự kiện chưa bắt đầu: kỳ rỗng (`to = from`), mọi số về 0 thay vì quét bảng đơn.
  */
 export function promoRoiSpan(event: { startsAt: Date; endsAt: Date; giftClaimExpireDays: number }, now: Date): PromoRoiSpan {
   const from = event.startsAt.getTime();
-  const tail = Math.max(0, event.giftClaimExpireDays) * DAY_MS;
+  const tail = (Math.max(0, event.giftClaimExpireDays, VOUCHER_VALID_DAYS) + 1) * DAY_MS;
   const to = Math.max(from, Math.min(event.endsAt.getTime() + tail, now.getTime()));
   const len = to - from;
   const dayKeys = len > 0 ? dayKeysBetween(vnDateKey(new Date(from)), vnDateKey(new Date(to - 1))) : [];
@@ -48,13 +52,15 @@ export function parseMarginPct(raw: unknown): number | null {
   return n <= PROMO_ROI_MAX_MARGIN_PCT ? n : null;
 }
 
-/** Một nhóm đơn: (khách đã quay hay không) × (kỳ đo hay kỳ trước). */
+/** Một nhóm đơn: (khách đã quay hay không) × (kỳ đo hay kỳ trước) × (đặt trước lượt quay đầu của khách đó). */
 export interface OrderGroupRow {
   part: boolean;
   is_now: boolean;
+  pre_spin: boolean;
   orders: Count;
   buyers: Count;
   revenue: Count;
+  tubu_revenue: Count;
   orders_over: Count;
   buyers_over: Count;
   free_orders: Count;
@@ -65,15 +71,18 @@ export interface OrderGroupRow {
   points: Count;
 }
 
-export interface PartDayRow { day_key: string; revenue: Count; freeship: Count; free_orders: Count }
+export interface PartDayRow { day_key: string; revenue: Count }
+export interface FreeshipDayRow { day_key: string; orders: Count; freeship: Count }
 export interface GiftDayRow { day_key: string; gifts: Count; gift_value: Count; orders: Count; orders_over: Count }
-export interface VoucherDayRow { day_key: string; orders: Count; discount: Count }
+/** Một lần đặt dùng mã vòng quay (mọi kiện gộp), ngày theo kiện đặt sớm nhất. */
+export interface VoucherDayRow { day_key: string; discount: Count }
 export interface PointsDayRow { day_key: string; points: Count }
 
 export interface PromoRoiRaw {
   players: number;
   groups: readonly OrderGroupRow[];
   partDays: readonly PartDayRow[];
+  freeshipDays: readonly FreeshipDayRow[];
   giftDays: readonly GiftDayRow[];
   voucherDays: readonly VoucherDayRow[];
   pointsDays: readonly PointsDayRow[];
@@ -81,13 +90,19 @@ export interface PromoRoiRaw {
 
 const sumBy = <T>(rows: readonly T[], f: (r: T) => Count): number => rows.reduce((s, r) => s + num(f(r)), 0);
 
+/**
+ * `part` null = cả shop (mọi đơn, kể cả đơn trước lượt quay). Với `part` true/false, đơn đặt trước lượt quay đầu của khách bị bỏ: không
+ * ghi công cho vòng quay, cũng không phải khách không quay.
+ */
 function group(rows: readonly OrderGroupRow[], part: boolean | null, isNow: boolean) {
-  const pick = rows.filter((r) => r.is_now === isNow && (part === null || r.part === part));
+  const pick = rows.filter((r) => r.is_now === isNow && (part === null || (r.part === part && !r.pre_spin)));
   return {
     orders: sumBy(pick, (r) => r.orders),
-    // Khách đã quay và khách không quay là hai tập rời nhau, nên cộng số khách của hai nhóm không đếm trùng.
+    // Các nhóm (đã quay / không quay) rời nhau theo khách, nên cộng số khách không đếm trùng. Cả shop: khách có cả đơn trước và sau lượt
+    // quay đầu nằm ở hai dòng, nên số khách cả shop không dùng (chỉ dùng số đơn).
     buyers: sumBy(pick, (r) => r.buyers),
     revenue: sumBy(pick, (r) => r.revenue),
+    tubuRevenue: sumBy(pick, (r) => r.tubu_revenue),
     ordersOver: sumBy(pick, (r) => r.orders_over),
     buyersOver: sumBy(pick, (r) => r.buyers_over),
     freeOrders: sumBy(pick, (r) => r.free_orders),
@@ -115,8 +130,9 @@ export function shopPeriod(rows: readonly OrderGroupRow[], isNow: boolean): Prom
 }
 
 /**
- * Doanh thu tăng thêm kiểu "chênh lệch kép": doanh thu khách đã quay kỳ này trừ doanh thu của chính họ kỳ trước nhân mức tăng tự nhiên
- * (doanh thu khách không quay kỳ này / kỳ trước). Mùa lễ cả shop đều tăng; phần tăng chung không được tính công cho vòng quay.
+ * Doanh thu tăng thêm kiểu "chênh lệch kép": giá trị hàng Tubu của khách đã quay kỳ này (sau lượt quay đầu) trừ của chính họ kỳ trước nhân
+ * mức tăng tự nhiên (khách không quay kỳ này / kỳ trước). Mùa lễ cả shop đều tăng; phần tăng chung không được tính công cho vòng quay.
+ * Khách quay muộn chỉ được đếm phần sau lượt quay nhưng kỳ trước đếm đủ: số này nghiêng thấp, không nghiêng cao.
  */
 export function incremental(partNow: number, partPrev: number, otherNow: number, otherPrev: number): { growth: number; value: number } {
   const growth = otherPrev > 0 ? otherNow / otherPrev : 1;
@@ -133,16 +149,18 @@ export function buildWheel(
   const prev = group(raw.groups, true, false);
   const otherNow = group(raw.groups, false, true);
   const otherPrev = group(raw.groups, false, false);
-  const inc = incremental(now.revenue, prev.revenue, otherNow.revenue, otherPrev.revenue);
+  const inc = incremental(now.tubuRevenue, prev.tubuRevenue, otherNow.tubuRevenue, otherPrev.tubuRevenue);
+  const spanMs = Date.parse(span.to) - Date.parse(span.from);
+  const reliable = spanMs >= PROMO_ROI_MIN_RELIABLE_MS && otherPrev.tubuRevenue > 0;
 
   const cost: PromoRoiCost = {
     gifts: sumBy(raw.giftDays, (r) => r.gift_value),
     giftCount: sumBy(raw.giftDays, (r) => r.gifts),
     vouchers: sumBy(raw.voucherDays, (r) => r.discount),
-    voucherOrders: sumBy(raw.voucherDays, (r) => r.orders),
+    voucherOrders: raw.voucherDays.length,
     points: Math.round(sumBy(raw.pointsDays, (r) => r.points) * a.vndPerPoint),
-    freeship: now.freeship,
-    freeshipOrders: now.freeOrders,
+    freeship: sumBy(raw.freeshipDays, (r) => r.freeship),
+    freeshipOrders: sumBy(raw.freeshipDays, (r) => r.orders),
     total: 0,
   };
   cost.total = cost.gifts + cost.vouchers + cost.points + cost.freeship;
@@ -154,7 +172,8 @@ export function buildWheel(
     d.cost += c;
     d.revenue += r;
   };
-  for (const r of raw.partDays) add(r.day_key, num(r.freeship), num(r.revenue));
+  for (const r of raw.partDays) add(r.day_key, 0, num(r.revenue));
+  for (const r of raw.freeshipDays) add(r.day_key, num(r.freeship));
   for (const r of raw.giftDays) add(r.day_key, num(r.gift_value));
   for (const r of raw.voucherDays) add(r.day_key, num(r.discount));
   for (const r of raw.pointsDays) add(r.day_key, Math.round(num(r.points) * a.vndPerPoint));
@@ -172,13 +191,14 @@ export function buildWheel(
     ordersOver: now.ordersOver,
     giftOrders: sumBy(raw.giftDays, (r) => r.orders),
     giftOrdersOver: sumBy(raw.giftDays, (r) => r.orders_over),
-    revenue: now.revenue,
-    revenuePrev: prev.revenue,
+    revenue: now.tubuRevenue,
+    revenuePrev: prev.tubuRevenue,
     baselineGrowth: inc.growth,
     incrementalRevenue: inc.value,
+    reliable,
     cost,
-    revenuePerCost: cost.total > 0 ? round1(inc.value / cost.total) : null,
-    profit: a.marginPct === null ? null : Math.round((inc.value * a.marginPct) / 100 - cost.total),
+    revenuePerCost: reliable && cost.total > 0 ? round1(inc.value / cost.total) : null,
+    profit: !reliable || a.marginPct === null ? null : Math.round((inc.value * a.marginPct) / 100 - cost.total),
     perDay: [...byDay.values()],
   };
 }
