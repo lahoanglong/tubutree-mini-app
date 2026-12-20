@@ -112,7 +112,7 @@ const GALLERY_HIGHLIGHTS_SHORT = pdpHighlights({ benefit: 'Sạch dịu nhẹ', 
 const GALLERY_ECO_SWAP = ecoSwapView({
   ecoFacts: [{ kind: 'PLASTIC_AVOIDED', variationId: null, valueGrams: 1180, baselineText: 'so với 20 chai 500ml cùng loại', sourceUrl: 'https://tubutree.com/tiet-kiem-refill' }],
   variationId: null,
-  ingredients: [{ name: 'Chiết xuất bồ hòn', benefit: 'Tạo bọt tự nhiên' }, { name: 'Glycerin thực vật', benefit: 'Giữ ẩm cho da tay' }, { name: 'Nước' }],
+  ingredients: [{ name: 'Chiết xuất bồ hòn', benefit: 'Tạo bọt mịn' }, { name: 'Glycerin thực vật', benefit: 'Giữ ẩm cho da tay' }, { name: 'Nước' }],
 })!;
 const GALLERY_ADDON_ITEMS = [
   { slug: 'rau-muong', name: 'Rau muống', thumbnail: null, price: 29_000, variationId: 'v1' },

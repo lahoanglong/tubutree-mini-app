@@ -103,13 +103,13 @@ type FulfillerStore = {
   owner: { role: string; isBlocked: boolean } | null;
 };
 
-/** Trần số id trả về từ SQL tìm không dấu — catalog hiện vài trăm SP; chặn trường hợp từ khoá quá chung. */
 /**
  * Trang chi tiết (Mini App và web): thẻ "Đổi xanh" (nhựa bớt được theo sự thật đã duyệt, thành phần chính); mặc định tắt, chữ chờ PO duyệt, không
  * cần migration. Bật thì `getBySlug` gửi `ecoSwap` đã tính sẵn; client không đọc cờ này.
  */
 export const PDP_ECO_SWAP_KEY = 'catalog.pdp_eco_swap_enabled';
 
+/** Trần số id trả về từ SQL tìm không dấu — catalog hiện vài trăm SP; chặn trường hợp từ khoá quá chung. */
 const TEXT_MATCH_LIMIT = 2000;
 /** Số slug tối đa một lần lấy theo `slugs` (khớp số mục của dải "Đã xem gần đây" trên Mini App). */
 const MAX_LIST_SLUGS = PRODUCT_SLUGS_LIST_MAX;

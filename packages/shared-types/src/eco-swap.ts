@@ -126,6 +126,11 @@ export function ecoSourceHost(url: string): string | null {
 const BOTTLES = /(?:^|[^\d.,\-–])(\d{1,3}(?:\.\d{3})+|\d{1,5})\s*chai(?![\p{L}])/iu;
 /** Mốc ghi khoảng số có dấu cách ("20 – 30 chai", "20 đến 30 chai") thì cũng không có số chai: BOTTLES chỉ thấy số sau. */
 const RANGE = /\d\s*(?:[-–—]|đến|tới)\s*\d/iu;
+/**
+ * Số đếm bao bì ("3 lốc", "6 chai"). Mốc có hơn một số đếm ("3 lốc 6 chai", "1 chai 5 lít và 20 chai") thì số chai cần phép nhân hay phép chọn
+ * mà mã không đoán được: không ghi số chai.
+ */
+const COUNTS = /\d\s*(?:chai|lốc|thùng|can|túi|hộp|gói|bình|két)(?![\p{L}])/giu;
 /** Ghi chú nói tới da, tay hay trẻ nhỏ đứng trước: đó là điều khách của nhóm hàng này hỏi nhiều nhất. Biên từ theo chữ cái Unicode. */
 const SKIN_KID = /(?:^|[^\p{L}])(?:da|tay|bé|trẻ|dịu)(?![\p{L}])/iu;
 
@@ -143,8 +148,9 @@ function swapIngredients(raw: unknown): Pick<EcoSwapView, 'ingredients' | 'moreI
     if (name === '' || seen.has(key)) continue;
     seen.add(key);
     const note = text(i?.benefit);
-    // Ghi chú có tuyên bố y tế hay tuyên bố cần giấy tờ ("an toàn", "lành tính", "100%") chỉ còn tên: thẻ đứng cạnh con số có nguồn nên không nâng đỡ chữ chưa kiểm.
-    all.push({ name, note: note !== '' && claimsIn(note, 'claims').length === 0 ? clip(note) : null });
+    // Ghi chú có tuyên bố y tế, tuyên bố cần giấy tờ ("an toàn", "100%") hay "tự nhiên" chỉ còn tên: cùng mức `strict` mốc so sánh phải qua khi
+    // duyệt (`eco-facts.rules.ts`), vì thẻ đứng cạnh con số có nguồn nên không nâng đỡ chữ chưa kiểm.
+    all.push({ name, note: note !== '' && claimsIn(note, 'strict').length === 0 ? clip(note) : null });
   }
   const rank = (i: EcoSwapIngredient): number => (i.note === null ? 2 : SKIN_KID.test(i.note) ? 0 : 1);
   // `sort` ổn định: cùng hạng giữ thứ tự admin nhập.
@@ -166,15 +172,15 @@ function plasticFact(facts: readonly EcoSwapFact[], variationId: string | null):
  * Thẻ của một phân loại; null (không vẽ gì) khi không có sự thật Giảm nhựa đã duyệt với số gam dương và nguồn https. Can 10L và chai 500ml ra hai
  * con số khác nhau.
  */
-export function ecoSwapView(input: EcoSwapInput): EcoSwapView | null {
+export function ecoSwapView(input: EcoSwapInput, picked?: Pick<EcoSwapView, 'ingredients' | 'moreIngredients'>): EcoSwapView | null {
   const fact = plasticFact(Array.isArray(input.ecoFacts) ? input.ecoFacts : [], input.variationId);
   const g = fact ? ecoSwapGrams(fact.valueGrams) : null;
   const sourceHost = fact && typeof fact.sourceUrl === 'string' ? ecoSourceHost(fact.sourceUrl) : null;
   if (!fact || !g || !sourceHost) return null;
   const base = text(fact.baselineText);
-  const n = RANGE.test(base) ? 0 : Number((BOTTLES.exec(base)?.[1] ?? '0').replace(/\./g, ''));
+  const n = RANGE.test(base) || (base.match(COUNTS)?.length ?? 0) !== 1 ? 0 : Number((BOTTLES.exec(base)?.[1] ?? '0').replace(/\./g, ''));
   const baseline = base !== '' ? base.charAt(0).toUpperCase() + base.slice(1) : null;
-  const { ingredients, moreIngredients } = swapIngredients(input.ingredients);
+  const { ingredients, moreIngredients } = picked ?? swapIngredients(input.ingredients);
   return {
     label: ecoSwapCopy('label'),
     saved: ecoSwapCopy('saved', { g }),
@@ -196,11 +202,13 @@ export function ecoSwapView(input: EcoSwapInput): EcoSwapView | null {
  * dùng dòng `variationId: null`; không có dòng nào thì mảng rỗng (API không gửi khoá).
  */
 export function ecoSwapEntries(ecoFacts: readonly EcoSwapFact[], variationIds: readonly string[], ingredients: unknown): EcoSwapEntry[] {
-  const base = ecoSwapView({ ecoFacts, variationId: null, ingredients });
+  // Thành phần không theo phân loại: tính một lần cho mọi dòng.
+  const picked = swapIngredients(ingredients);
+  const base = ecoSwapView({ ecoFacts, variationId: null }, picked);
   const out: EcoSwapEntry[] = base ? [{ variationId: null, ...base }] : [];
   const same = base ? JSON.stringify(base) : null;
   for (const id of new Set(variationIds)) {
-    const v = ecoSwapView({ ecoFacts, variationId: id, ingredients });
+    const v = ecoSwapView({ ecoFacts, variationId: id }, picked);
     if (v && JSON.stringify(v) !== same) out.push({ variationId: id, ...v });
   }
   return out;

@@ -16,7 +16,7 @@ const FACTS = [
   { kind: 'PLASTIC_AVOIDED', variationId: null, valueGrams: 1180, baselineText: 'so với 20 chai 500ml cùng loại', label: null, co2Grams: null, sourceUrl: SRC },
 ];
 const INGREDIENTS = [
-  { name: 'Chiết xuất bồ hòn', benefit: 'Tạo bọt tự nhiên' },
+  { name: 'Chiết xuất bồ hòn', benefit: 'Tạo bọt mịn' },
   { name: 'Glycerin thực vật', benefit: 'Giữ ẩm cho da tay' },
   { name: 'Nước' },
 ];
@@ -36,7 +36,7 @@ const ECO_SWAP = [
     ingredientsLabel: 'Thành phần chính +1',
     ingredients: [
       { name: 'Glycerin thực vật', note: 'Giữ ẩm cho da tay' },
-      { name: 'Chiết xuất bồ hòn', note: 'Tạo bọt tự nhiên' },
+      { name: 'Chiết xuất bồ hòn', note: 'Tạo bọt mịn' },
     ],
     moreIngredients: 1,
   },

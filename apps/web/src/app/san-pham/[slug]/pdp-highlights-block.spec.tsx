@@ -74,7 +74,7 @@ describe('PdpHighlightsBlock (web, w47-01): mô tả ngắn + Điểm cộng xan
   });
 
   describe('thẻ Đổi xanh (ProductDetail.ecoSwap, API chỉ gửi khi cờ catalog.pdp_eco_swap_enabled bật)', () => {
-    const INGREDIENTS = [{ name: 'Chiết xuất bồ hòn', benefit: 'Tạo bọt tự nhiên' }, { name: 'Glycerin thực vật', benefit: 'Giữ ẩm cho da tay' }, { name: 'Nước' }];
+    const INGREDIENTS = [{ name: 'Chiết xuất bồ hòn', benefit: 'Tạo bọt mịn' }, { name: 'Glycerin thực vật', benefit: 'Giữ ẩm cho da tay' }, { name: 'Nước' }];
     /** Như API gửi qua JSON. */
     const ROWS = JSON.parse(JSON.stringify(ecoSwapEntries(FACTS, ['v10l', 'v05'], INGREDIENTS))) as unknown;
     const swap = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-testid="eco-swap"]');
@@ -98,7 +98,7 @@ describe('PdpHighlightsBlock (web, w47-01): mô tả ngắn + Điểm cộng xan
       expect(rows(c)).toHaveLength(1);
       const a = card.querySelector('a')!;
       expect([a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')]).toEqual([SRC, '_blank', 'noopener noreferrer nofollow']);
-      expect(Array.from(card.querySelectorAll('li')).map((li) => li.textContent)).toEqual(['Glycerin thực vật · Giữ ẩm cho da tay', 'Chiết xuất bồ hòn · Tạo bọt tự nhiên']);
+      expect(Array.from(card.querySelectorAll('li')).map((li) => li.textContent)).toEqual(['Glycerin thực vật · Giữ ẩm cho da tay', 'Chiết xuất bồ hòn · Tạo bọt mịn']);
       expect(card.querySelectorAll('button')).toHaveLength(0);
     });
 
