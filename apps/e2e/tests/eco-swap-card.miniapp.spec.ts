@@ -24,9 +24,8 @@ const INGREDIENTS = [
 ];
 
 /** Đúng dạng `GET /products/:slug` trả khi cờ bật (spec API `eco-swap-detail.spec.ts` khoá dạng này). */
-const ECO_SWAP = [
-  {
-    variationId: null,
+const ECO_SWAP = {
+  '': {
     label: 'Đổi xanh',
     saved: 'Bớt ~1,2 kg nhựa mỗi món',
     bottles: 'Thay ~20 chai 500ml',
@@ -41,8 +40,14 @@ const ECO_SWAP = [
       { name: 'Chiết xuất bồ hòn', note: 'Tạo bọt mịn' },
     ],
     moreIngredients: 1,
+    lines: [
+      { text: 'So với 20 chai 500ml cùng loại · Ước tính · Nguồn: pannature.org', muted: true },
+      { text: 'Thành phần chính +1', muted: true },
+      { name: 'Glycerin thực vật', text: ' · Giữ ẩm cho da tay' },
+      { name: 'Chiết xuất bồ hòn', text: ' · Tạo bọt mịn' },
+    ],
   },
-];
+};
 
 function mockPdp(api: MockApi, swapOn: boolean): void {
   mockPilotProduct(api);

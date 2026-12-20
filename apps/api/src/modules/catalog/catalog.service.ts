@@ -8,7 +8,7 @@ import {
   isGenericCatalogBrand,
   isPreorderVariations,
   type JwtPayload, PRODUCT_SLUGS_LIST_MAX, FLOWER_STOREFRONT_SLUG, PRODUCT_FACETS, parseFacetList, productFacetKeys, type ProductFacetKeys, type ProductFacetKind,
-  VIEWED_PICKS_SLUGS_MAX, VIEWED_PICKS_TAKE, type DiscoverRail, type DiscoverResult, ecoSwapEntries } from '@tubutree/shared-types';
+  VIEWED_PICKS_SLUGS_MAX, VIEWED_PICKS_TAKE, type DiscoverRail, type DiscoverResult, ecoSwapByVariation } from '@tubutree/shared-types';
 import { zoneOfProduct } from '../analytics/zone-checkout-funnel';
 import { CHODELI_STOREFRONT_ID_KEY } from '../integrations/chodeli/chodeli-flags';
 import { HOME_PERSONAL_FEED_ENABLED_KEY, VIEWED_PICKS_POOL, normalizeViewedSlugs, rankViewedPicks } from './viewed-picks';
@@ -1126,10 +1126,11 @@ export class CatalogService {
     // Cờ `eco.product_badges_enabled` tắt: null, trang sản phẩm không có khoá `ecoFacts` (như trước cờ).
     const ecoFacts = this.eco ? await this.eco.productFacts(product.id) : null;
     // Thẻ "Đổi xanh" tính ở máy chủ cho từng phân loại (Zalo cân tổng dung lượng thô của gói Mini); chỉ khi có sự thật đã duyệt và cờ là boolean true.
-    const ecoSwap =
+    const ecoSwapMap =
       ecoFacts && (await this.config?.get<unknown>(PDP_ECO_SWAP_KEY, false)) === true
-        ? ecoSwapEntries(ecoFacts, (publicProduct.variations ?? []).map((v) => v.id), publicProduct.ingredients)
-        : [];
+        ? ecoSwapByVariation(ecoFacts, (publicProduct.variations ?? []).map((v) => v.id), publicProduct.ingredients)
+        : {};
+    const ecoSwap = Object.keys(ecoSwapMap).length > 0 ? ecoSwapMap : null;
     // Điểm cho Google (JSON-LD AggregateRating): chỉ đánh giá khách viết trong app. Đánh giá nhập từ sàn vẫn hiện trên trang (nhãn "Từ sàn") nhưng
     // hướng dẫn dữ liệu có cấu trúc của Google không cho khai đánh giá lấy từ trang khác làm sao của trang này.
     const appAgg = await this.prisma.review.aggregate({
@@ -1158,8 +1159,8 @@ export class CatalogService {
       ...(subscribeProgram ? { subscribeProgram } : {}),
       // Có thẻ thì sự thật Giảm nhựa chỉ nói qua thẻ: phân loại nào có sự thật Giảm nhựa cũng có dòng thẻ (riêng hoặc cả sản phẩm), nên Điểm nổi
       // bật và dải câu chuyện của client không phải tự lọc để một con số không hiện hai lần.
-      ...(ecoFacts ? { ecoFacts: ecoSwap.length > 0 ? ecoFacts.filter((f) => f.kind !== 'PLASTIC_AVOIDED') : ecoFacts } : {}),
-      ...(ecoSwap.length > 0 ? { ecoSwap } : {}),
+      ...(ecoFacts ? { ecoFacts: ecoSwap ? ecoFacts.filter((f) => f.kind !== 'PLASTIC_AVOIDED') : ecoFacts } : {}),
+      ...(ecoSwap ? { ecoSwap } : {}),
       ...(internalPreviewOnly ? { internalPreviewOnly: true as const } : {}),
     };
   }

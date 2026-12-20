@@ -4,7 +4,7 @@ import { claimsIn } from './copy-claims-guard';
  * Thẻ "Đổi xanh" ở trang sản phẩm Sống xanh / Refill (cờ `catalog.pdp_eco_swap_enabled`, mặc định TẮT, chữ chờ PO duyệt).
  * Một thẻ gọn: lượng nhựa bớt được và số chai tương đương, rồi tối đa hai thành phần chính kèm ghi chú admin đã nhập.
  *
- * API tính sẵn thẻ cho từng phân loại (`ecoSwapEntries`) và gửi ở `ProductDetail.ecoSwap` chỉ khi cờ bật; Mini App và web chỉ chọn dòng của
+ * API tính sẵn thẻ cho từng phân loại (`ecoSwapByVariation`) và gửi ở `ProductDetail.ecoSwap` chỉ khi cờ bật; Mini App và web chỉ chọn dòng của
  * phân loại đang chọn (`pickEcoSwap`) rồi vẽ. Phần tính (đọc số chai từ mốc, lọc tuyên bố, xếp thành phần) ở máy chủ vì Zalo cân tổng dung
  * lượng thô của gói Mini; chữ thẻ vẫn một nơi là bảng dưới đây.
  *
@@ -76,12 +76,26 @@ export interface EcoSwapView {
   ingredients: EcoSwapIngredient[];
   /** Số thành phần còn lại không vẽ trên thẻ (khách xem đủ ở dòng gập Thành phần). */
   moreIngredients: number;
+  /**
+   * Các dòng dưới tiêu đề, dựng sẵn cho Mini App vẽ bằng một vòng lặp: chú thích mờ (mốc · Ước tính · nguồn, rồi nhãn thành phần) và từng thành
+   * phần (tên in đậm, phần sau là " · ghi chú"). Web đặt nguồn là link nên vẽ từ các trường bên trên.
+   */
+  lines: EcoSwapLine[];
 }
 
-/** Một dòng của `ProductDetail.ecoSwap`: `variationId` null là thẻ của cả sản phẩm, dùng cho mọi phân loại không có dòng riêng. */
-export interface EcoSwapEntry extends EcoSwapView {
-  variationId: string | null;
+export interface EcoSwapLine {
+  /** Tên thành phần, in đậm đầu dòng; không có ở dòng chú thích. */
+  name?: string;
+  text: string;
+  /** Dòng chú thích (chữ mờ, nhỏ). */
+  muted?: true;
 }
+
+/**
+ * `ProductDetail.ecoSwap`: thẻ theo mã phân loại; khoá `""` là thẻ của cả sản phẩm, dùng cho mọi phân loại không có khoá riêng. Dạng object để
+ * client chọn bằng một phép tra (Zalo cân từng byte của gói Mini).
+ */
+export type EcoSwapByVariation = Record<string, EcoSwapView>;
 
 /** Sự thật đã duyệt API đọc được (`PublicEcoFact` của eco-facts.rules), chỉ phần thẻ cần. */
 export interface EcoSwapFact {
@@ -185,44 +199,51 @@ export function ecoSwapView(input: EcoSwapInput, picked?: Pick<EcoSwapView, 'ing
   const size = SIZE.exec(base)?.[1];
   const baseline = base !== '' ? base.charAt(0).toUpperCase() + base.slice(1) : null;
   const { ingredients, moreIngredients } = picked ?? swapIngredients(input.ingredients);
+  const lead = [baseline, ecoSwapCopy('estimate')].filter(Boolean).join(' · ');
+  const sourceLabel = ecoSwapCopy('sourceOf', { host: sourceHost });
+  const ingredientsLabel =
+    ingredients.length === 0 ? null : moreIngredients > 0 ? `${ecoSwapCopy('ingredients')} ${ecoSwapCopy('more', { n: moreIngredients })}` : ecoSwapCopy('ingredients');
+  const lines: EcoSwapLine[] = [{ text: `${lead} · ${sourceLabel}`, muted: true }];
+  if (ingredientsLabel) lines.push({ text: ingredientsLabel, muted: true });
+  for (const i of ingredients) lines.push({ name: i.name, text: i.note ? ` · ${i.note}` : '' });
   return {
     label: ecoSwapCopy('label'),
     saved: ecoSwapCopy('saved', { g }),
     bottles: n > 0 ? ecoSwapCopy('bottles', { n: n.toLocaleString('vi-VN'), size: size ? ` ${size}` : '' }) : null,
     baseline,
-    lead: [baseline, ecoSwapCopy('estimate')].filter(Boolean).join(' · '),
+    lead,
     sourceUrl: fact.sourceUrl,
     sourceHost,
-    sourceLabel: ecoSwapCopy('sourceOf', { host: sourceHost }),
-    ingredientsLabel:
-      ingredients.length === 0 ? null : moreIngredients > 0 ? `${ecoSwapCopy('ingredients')} ${ecoSwapCopy('more', { n: moreIngredients })}` : ecoSwapCopy('ingredients'),
+    sourceLabel,
+    ingredientsLabel,
     ingredients,
     moreIngredients,
+    lines,
   };
 }
 
 /**
- * Các dòng `ProductDetail.ecoSwap`: thẻ cả sản phẩm (nếu có) rồi thẻ của từng phân loại KHÁC thẻ cả sản phẩm. Phân loại không có dòng riêng
- * dùng dòng `variationId: null`; không có dòng nào thì mảng rỗng (API không gửi khoá).
+ * `ProductDetail.ecoSwap`: thẻ cả sản phẩm ở khoá `""` (nếu có) rồi thẻ của từng phân loại KHÁC thẻ cả sản phẩm. Phân loại không có khoá riêng
+ * dùng khoá `""`; không có thẻ nào thì object rỗng (API không gửi khoá).
  */
-export function ecoSwapEntries(ecoFacts: readonly EcoSwapFact[], variationIds: readonly string[], ingredients: unknown): EcoSwapEntry[] {
+export function ecoSwapByVariation(ecoFacts: readonly EcoSwapFact[], variationIds: readonly string[], ingredients: unknown): EcoSwapByVariation {
   // Thành phần không theo phân loại: tính một lần cho mọi dòng.
   const picked = swapIngredients(ingredients);
   const base = ecoSwapView({ ecoFacts, variationId: null }, picked);
-  const out: EcoSwapEntry[] = base ? [{ variationId: null, ...base }] : [];
+  const out: EcoSwapByVariation = base ? { '': base } : {};
   const same = base ? JSON.stringify(base) : null;
   for (const id of new Set(variationIds)) {
     const v = ecoSwapView({ ecoFacts, variationId: id }, picked);
-    if (v && JSON.stringify(v) !== same) out.push({ variationId: id, ...v });
+    if (v && JSON.stringify(v) !== same) out[id] = v;
   }
   return out;
 }
 
 /**
- * Thẻ của phân loại đang chọn từ `ProductDetail.ecoSwap` (dòng riêng, không có thì dòng cả sản phẩm); API cũ hay cờ tắt (không có khoá) thì null.
- * Dòng do chính API dựng (`ecoSwapEntries`) nên không kiểm lại từng trường: Zalo cân từng byte của gói Mini.
+ * Thẻ của phân loại đang chọn từ `ProductDetail.ecoSwap` (khoá riêng, không có thì khoá `""` của cả sản phẩm); API cũ hay cờ tắt (không có khoá)
+ * thì null. Object do chính API dựng (`ecoSwapByVariation`) nên không kiểm lại từng trường: Zalo cân từng byte của gói Mini.
  */
 export function pickEcoSwap(raw: unknown, variationId: string | null | undefined): EcoSwapView | null {
-  const rows = (Array.isArray(raw) ? raw : []) as EcoSwapEntry[];
-  return rows.find((r) => r.variationId === variationId) ?? rows.find((r) => r.variationId == null) ?? null;
+  const byId = raw as EcoSwapByVariation | null | undefined;
+  return byId?.[variationId ?? ''] ?? byId?.[''] ?? null;
 }

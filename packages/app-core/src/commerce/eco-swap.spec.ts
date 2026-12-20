@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ecoSourceHost, ecoSwapEntries, ecoSwapGrams, ecoSwapView } from '@tubutree/shared-types';
+import { ecoSourceHost, ecoSwapByVariation, ecoSwapGrams, ecoSwapView } from '@tubutree/shared-types';
 import { hostOf } from '../eco/fact-lines';
 import { ecoGrams, type PublicEcoFact } from '../eco/facts';
 import { FORBIDDEN_TERMS } from '../shop-copy';
@@ -31,7 +31,18 @@ describe('ecoSwapView: số nhựa chỉ từ sự thật Giảm nhựa đã duy
       ingredientsLabel: null,
       ingredients: [],
       moreIngredients: 0,
+      lines: [{ text: 'So với 20 chai 500ml cùng loại · Ước tính · Nguồn: pannature.org', muted: true }],
     });
+  });
+
+  it('lines dựng sẵn cho Mini: chú thích mờ, nhãn thành phần, rồi từng thành phần (tên đậm, phần sau " · ghi chú"; không ghi chú thì chỉ tên)', () => {
+    const v = ecoSwapView({ ecoFacts: [plastic()], variationId: null, ingredients: [{ name: 'Glycerin', benefit: 'Giữ ẩm da tay' }, { name: 'Bồ hòn' }, { name: 'Nước' }] })!;
+    expect(v.lines).toEqual([
+      { text: 'So với 20 chai 500ml cùng loại · Ước tính · Nguồn: pannature.org', muted: true },
+      { text: 'Thành phần chính +1', muted: true },
+      { name: 'Glycerin', text: ' · Giữ ẩm da tay' },
+      { name: 'Bồ hòn', text: '' },
+    ]);
   });
 
   it('máy chủ điền sẵn mọi chữ của thẻ: không mốc thì chú thích chỉ "Ước tính"; nhãn thành phần kèm "+n" khi còn thành phần không vẽ', () => {
@@ -169,38 +180,38 @@ describe('ecoSwapView: thành phần chính là chữ admin nhập, không thêm
   });
 });
 
-describe('ecoSwapEntries (API) và pickEcoSwap (Mini App, web): máy chủ tính, client chỉ chọn dòng', () => {
+describe('ecoSwapByVariation (API) và pickEcoSwap (Mini App, web): máy chủ tính, client chỉ tra khoá', () => {
   const facts = [plastic({ valueGrams: 120, baselineText: 'so với 2 chai 500ml' }), plastic({ variationId: 'v10', valueGrams: 1240 })];
 
-  it('một dòng cả sản phẩm, thêm dòng riêng chỉ cho phân loại có số khác; phân loại trùng thẻ cả sản phẩm không lặp lại', () => {
-    const rows = ecoSwapEntries(facts, ['v05', 'v10', 'v10'], null);
-    expect(rows.map((r) => [r.variationId, r.saved])).toEqual([
-      [null, 'Bớt ~120 g nhựa mỗi món'],
+  it('thẻ cả sản phẩm ở khoá "", thêm khoá riêng chỉ cho phân loại có số khác; phân loại trùng thẻ cả sản phẩm không lặp lại', () => {
+    const byId = ecoSwapByVariation(facts, ['v05', 'v10', 'v10'], null);
+    expect(Object.entries(byId).map(([k, v]) => [k, v.saved])).toEqual([
+      ['', 'Bớt ~120 g nhựa mỗi món'],
       ['v10', 'Bớt ~1,2 kg nhựa mỗi món'],
     ]);
   });
 
-  it('chỉ phân loại có sự thật: không có dòng cả sản phẩm, phân loại khác không có thẻ', () => {
-    const rows = ecoSwapEntries([plastic({ variationId: 'v10' })], ['v05', 'v10'], null);
-    expect(rows.map((r) => r.variationId)).toEqual(['v10']);
-    expect(pickEcoSwap(rows, 'v05')).toBeNull();
-    expect(pickEcoSwap(rows, 'v10')?.saved).toBe('Bớt ~1,2 kg nhựa mỗi món');
+  it('chỉ phân loại có sự thật: không có khoá "", phân loại khác không có thẻ', () => {
+    const byId = ecoSwapByVariation([plastic({ variationId: 'v10' })], ['v05', 'v10'], null);
+    expect(Object.keys(byId)).toEqual(['v10']);
+    expect(pickEcoSwap(byId, 'v05')).toBeNull();
+    expect(pickEcoSwap(byId, 'v10')?.saved).toBe('Bớt ~1,2 kg nhựa mỗi món');
   });
 
-  it('client chọn đúng dòng phân loại, không có thì dòng cả sản phẩm; mỗi phân loại ra đúng thẻ ecoSwapView tính cho nó', () => {
-    const rows = JSON.parse(JSON.stringify(ecoSwapEntries(facts, ['v05', 'v10'], [{ name: 'Bồ hòn', benefit: 'Dịu với da tay' }]))) as unknown;
-    for (const id of ['v05', 'v10', null]) {
-      expect(pickEcoSwap(rows, id)).toMatchObject(ecoSwapView({ ecoFacts: facts, variationId: id, ingredients: [{ name: 'Bồ hòn', benefit: 'Dịu với da tay' }] })!);
+  it('client tra đúng khoá phân loại, không có thì khoá ""; mỗi phân loại ra đúng thẻ ecoSwapView tính cho nó', () => {
+    const raw = JSON.parse(JSON.stringify(ecoSwapByVariation(facts, ['v05', 'v10'], [{ name: 'Bồ hòn', benefit: 'Dịu với da tay' }]))) as unknown;
+    for (const id of ['v05', 'v10', null, undefined]) {
+      expect(pickEcoSwap(raw, id)).toEqual(ecoSwapView({ ecoFacts: facts, variationId: id ?? null, ingredients: [{ name: 'Bồ hòn', benefit: 'Dịu với da tay' }] })!);
     }
   });
 
-  it('không có sự thật Giảm nhựa: mảng rỗng (API không gửi khoá)', () => {
-    expect(ecoSwapEntries([], ['v1'], null)).toEqual([]);
-    expect(ecoSwapEntries([plastic({ sourceUrl: 'http://a.vn' })], ['v1'], null)).toEqual([]);
+  it('không có sự thật Giảm nhựa: object rỗng (API không gửi khoá)', () => {
+    expect(ecoSwapByVariation([], ['v1'], null)).toEqual({});
+    expect(ecoSwapByVariation([plastic({ sourceUrl: 'http://a.vn' })], ['v1'], null)).toEqual({});
   });
 
-  it('API cũ hay cờ tắt (không có khoá, không phải mảng, mảng rỗng): client không vẽ', () => {
-    for (const raw of [undefined, null, 'x', {}, []]) {
+  it('API cũ hay cờ tắt (không có khoá, kiểu lạ, rỗng): client không vẽ', () => {
+    for (const raw of [undefined, null, 'x', 7, {}, []]) {
       expect(pickEcoSwap(raw, 'v1')).toBeNull();
     }
   });

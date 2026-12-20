@@ -9,4 +9,4 @@ export {
   ecoSwapCopy,
   pickEcoSwap,
 } from '@tubutree/shared-types';
-export type { EcoSwapCopyKey, EcoSwapEntry, EcoSwapIngredient, EcoSwapView } from '@tubutree/shared-types';
+export type { EcoSwapByVariation, EcoSwapCopyKey, EcoSwapIngredient, EcoSwapLine, EcoSwapView } from '@tubutree/shared-types';

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ecoSwapEntries } from '@tubutree/shared-types';
+import { ecoSwapByVariation } from '@tubutree/shared-types';
 import { flush, render, type Rendered } from '@/test-utils/dom';
 
 const state = vi.hoisted(() => ({
@@ -76,7 +76,7 @@ describe('PdpHighlightsBlock (web, w47-01): mô tả ngắn + Điểm cộng xan
   describe('thẻ Đổi xanh (ProductDetail.ecoSwap, API chỉ gửi khi cờ catalog.pdp_eco_swap_enabled bật)', () => {
     const INGREDIENTS = [{ name: 'Chiết xuất bồ hòn', benefit: 'Tạo bọt mịn' }, { name: 'Glycerin thực vật', benefit: 'Giữ ẩm cho da tay' }, { name: 'Nước' }];
     /** Như API gửi qua JSON. */
-    const ROWS = JSON.parse(JSON.stringify(ecoSwapEntries(FACTS, ['v10l', 'v05'], INGREDIENTS))) as unknown;
+    const ROWS = JSON.parse(JSON.stringify(ecoSwapByVariation(FACTS, ['v10l', 'v05'], INGREDIENTS))) as unknown;
     /** API gửi ecoSwap thì ecoFacts không còn sự thật Giảm nhựa (spec API `eco-swap-detail.spec.ts`). */
     const FACTS_WITH_SWAP = FACTS.filter((f) => f.kind !== 'PLASTIC_AVOIDED');
     const swap = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-pdp-block="eco-swap"]');
