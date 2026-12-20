@@ -3,14 +3,14 @@ import { LoyaltyModule } from '../loyalty/loyalty.module';
 import { EventWheelAdminController } from './event-wheel-admin.controller';
 import { EventWheelAdminService } from './event-wheel-admin.service';
 import { EventWheelGiftService } from './event-wheel-gift';
-import { EventWheelShareService } from './event-wheel-share';
+import { EventWheelShareModule } from './event-wheel-share.module';
 import { EventWheelController } from './event-wheel.controller';
 import { EventWheelService } from './event-wheel.service';
 
 @Module({
-  imports: [LoyaltyModule],
+  imports: [LoyaltyModule, EventWheelShareModule],
   controllers: [EventWheelController, EventWheelAdminController],
-  providers: [EventWheelService, EventWheelAdminService, EventWheelGiftService, EventWheelShareService],
+  providers: [EventWheelService, EventWheelAdminService, EventWheelGiftService],
   exports: [EventWheelGiftService],
 })
 export class EventWheelModule {}

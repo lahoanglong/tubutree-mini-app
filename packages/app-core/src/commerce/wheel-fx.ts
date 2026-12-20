@@ -240,8 +240,8 @@ export function runConfetti(
   };
 }
 
-/** Mã lượt quay (cuid), cùng khuôn máy chủ nhận ở thẻ chia sẻ. */
-const SPIN_ID = /^[a-z0-9]{20,40}$/;
+/** Mã lượt quay (cuid), cùng khuôn máy chủ nhận ở thẻ chia sẻ (`apps/api/.../event-wheel-share.ts`). */
+export const WHEEL_SPIN_ID = /^[a-z0-9]{20,40}$/;
 
 /**
  * Link mời trên ảnh và khi chia sẻ: trang sự kiện kèm mã giới thiệu của khách (không có SĐT hay tên). Có `spinId` (lượt trúng đang khoe)
@@ -254,7 +254,7 @@ export function wheelInviteUrl(
   spinId?: string | null,
 ): string {
   const url = posterUrl(`/su-kien/${encodeURIComponent(slug)}?src=share`, referralCode, origin);
-  return spinId && SPIN_ID.test(spinId) ? `${url}&w=${spinId}` : url;
+  return spinId && WHEEL_SPIN_ID.test(spinId) ? `${url}&w=${spinId}` : url;
 }
 
 const SHARE_CARD_EVENT: Record<WheelThemeKey, string> = {

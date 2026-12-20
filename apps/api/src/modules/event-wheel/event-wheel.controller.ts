@@ -4,7 +4,6 @@ import {
   Get,
   Header,
   HttpCode,
-  NotFoundException,
   Param,
   ParseIntPipe,
   Post,
@@ -16,7 +15,6 @@ import { Public } from '../../common/decorators/public.decorator';
 import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
 import { EventGiftCartDto, EventSlugDto, SpinDto } from './dto/event-wheel.dto';
 import { EventWheelGiftService, publicEventGift } from './event-wheel-gift';
-import { EventWheelShareService } from './event-wheel-share';
 import { EventWheelService } from './event-wheel.service';
 
 @Controller('event-wheel')
@@ -24,7 +22,6 @@ export class EventWheelController {
   constructor(
     private readonly wheel: EventWheelService,
     private readonly gifts: EventWheelGiftService,
-    private readonly share: EventWheelShareService,
   ) {}
 
   @Public()
@@ -86,17 +83,6 @@ export class EventWheelController {
     @Body() dto: EventSlugDto,
   ) {
     return this.wheel.claimMission(dto.slug, code, userId);
-  }
-
-  /** Thẻ chia sẻ một lượt trúng (Open Graph của trang sự kiện trên web): tên quà + ảnh, không có gì của khách. 404 = thẻ chung. */
-  @Public()
-  @Throttle({ default: { ttl: 60_000, limit: 60 } })
-  @Header('Cache-Control', 'public, max-age=300')
-  @Get('events/:slug/share/:spinId')
-  async shareCard(@Param('slug') slug: string, @Param('spinId') spinId: string) {
-    const card = await this.share.card(slug, spinId);
-    if (!card) throw new NotFoundException();
-    return card;
   }
 
   /** Quà 0đ đang trong giỏ và ba món gợi ý mua thêm; `gift: null` khi không có hoặc cờ tắt. */
