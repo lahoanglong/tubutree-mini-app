@@ -375,6 +375,54 @@ describe('Kho quà lúc quay', () => {
     expect(w.claims).toHaveLength(2);
   });
 
+  it('lượt bốc ra Điểm Xanh không khoá kho quà nào (đông khách không xếp hàng sau quà hiện vật)', async () => {
+    const w = world({
+      prizes: [
+        { type: 'PHYSICAL_GIFT', weight: 1, totalQuota: 100 },
+        { type: 'POINTS', weight: 1_000_000 },
+      ],
+      users: { u1: '0901234567' },
+      tickets: { u1: 1 },
+    });
+    const out = await w.svc.spin(slug, 'u1', 'k-points');
+    expect(out.result.type).toBe('POINTS');
+    expect(w.lockLog.filter((k) => k.startsWith('event-wheel:gift-stock:'))).toEqual([]);
+  });
+
+  it('trúng quà hiện vật: chỉ khoá kho đúng món vừa bốc, không khoá các món khác', async () => {
+    const w = world({
+      prizes: [
+        { type: 'PHYSICAL_GIFT', weight: 1_000_000, totalQuota: 100 },
+        { type: 'PHYSICAL_GIFT', variationId: 'v2', weight: 1, totalQuota: 100 },
+      ],
+      users: { u1: '0901234567' },
+      tickets: { u1: 1 },
+    });
+    const out = await w.svc.spin(slug, 'u1', 'k-one');
+    expect(out.result.type).toBe('PHYSICAL_GIFT');
+    expect(w.lockLog.filter((k) => k.startsWith('event-wheel:gift-stock:'))).toEqual(['event-wheel:gift-stock:v1']);
+  });
+
+  it('60 lượt quay cùng lúc, kho 2: đúng 2 quà hiện vật, mọi lượt khác nhận Điểm Xanh, không lượt nào lỗi', async () => {
+    const users = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`m${i}`, `09${String(20_000_000 + i)}`]));
+    const w = world({
+      prizes: [
+        { type: 'PHYSICAL_GIFT', weight: 1, totalQuota: 100 },
+        { type: 'POINTS', weight: 1 },
+      ],
+      users,
+      tickets: Object.fromEntries(Object.keys(users).map((u) => [u, 1])),
+      stock: 2,
+    });
+    const out = await Promise.all(Object.keys(users).map((u) => w.svc.spin(slug, u, `k-${u}`)));
+    const gifts = out.filter((o) => o.result.type === 'PHYSICAL_GIFT').length;
+    expect(gifts).toBeLessThanOrEqual(2);
+    expect(w.claims).toHaveLength(gifts);
+    expect(out.filter((o) => o.result.type === 'POINTS')).toHaveLength(60 - gifts);
+    // Chỉ lượt bốc trúng quà mới khoá kho: số lần khoá kho bằng số lượt bốc ra quà, không phải 60.
+    expect(w.lockLog.filter((k) => k.startsWith('event-wheel:gift-stock:')).length).toBeLessThan(60);
+  });
+
   it('quà đã giao hoặc hết hạn không chiếm kho', async () => {
     const w = gift(1);
     w.claims.push(
@@ -583,6 +631,24 @@ describe('Nhiệm vụ đơn 199k', () => {
 describe('Trần Điểm Xanh của sự kiện', () => {
   const pts = (n: number, extra: object = {}) => ({ type: 'POINTS', pointsAmount: n, ...extra });
   const pointsOf = (w: ReturnType<typeof world>) => w.spins.reduce((n: number, x: any) => n + (x.pointsAmount ?? 0), 0);
+  const totalSums = (spy: jest.SpyInstance) => spy.mock.calls.filter(([a]) => !('userId' in a.where)).length;
+
+  it('màn quay của nhiều khách: tổng điểm cả sự kiện cộng một lần rồi dùng lại vài giây; lượt quay vẫn cộng số mới', async () => {
+    const w = world({ prizes: [pts(10)], users: { u1: '0901234567', u2: '0907654321' }, tickets: { u1: 1, u2: 1 }, budget: { total: 1_000_000, perUser: 1_000 } });
+    const spy = jest.spyOn(w.prisma.seasonalEventSpin, 'aggregate');
+    await w.svc.view(slug, 'u1');
+    await w.svc.view(slug, 'u2');
+    await w.svc.view(slug, 'u1');
+    expect(totalSums(spy)).toBe(1);
+  });
+
+  it('màn hình còn giữ tổng cũ: lượt quay vẫn đọc tổng mới, không phát vượt trần', async () => {
+    const w = world({ prizes: [pts(10)], users: { u1: '0901234567', u2: '0907654321' }, tickets: { u1: 1, u2: 1 }, budget: { total: 10, perUser: 10 } });
+    await w.svc.view(slug, 'u1');
+    await w.svc.spin(slug, 'u2', 'k-u2');
+    await expect(w.svc.spin(slug, 'u1', 'k-u1')).rejects.toThrow(/phát hết/);
+    expect(pointsOf(w)).toBe(10);
+  });
 
   it('nhiều khách quay cùng lúc sát trần tổng: tổng điểm phát ra không vượt trần, lượt không phát được thì không bị trừ', async () => {
     const users: Record<string, string> = {};

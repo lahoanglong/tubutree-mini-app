@@ -49,7 +49,7 @@ import {
   VOUCHER_VALID_DAYS,
 } from './event-wheel-view';
 import { MISSION_REVOKED, qualifiedOrderWhere } from './event-wheel-tickets';
-import { capPointsPool, pointsRoom } from './event-wheel-budget';
+import { capPointsPool, pointsGranted, pointsRoom } from './event-wheel-budget';
 import { expireLapsedGiftClaims } from './event-wheel-gift';
 
 type Tx = Prisma.TransactionClient;
@@ -107,6 +107,7 @@ function attributionColumns(a: WheelAttribution | undefined) {
 const GUEST_CACHE_MS = 30_000;
 /** Đếm "Xem 3 sản phẩm" trên analytics_events: màn sau mỗi lượt quay dùng lại số đếm này; nhận lượt luôn đếm lại trong transaction. */
 const VIEW_COUNT_CACHE_MS = 60_000;
+const POINTS_TOTAL_CACHE_MS = 10_000;
 const VIEW_COUNT_CACHE_MAX = 20_000;
 
 interface Cached<T> {
@@ -137,6 +138,7 @@ export class EventWheelService {
   private readonly guestViews = new Map<string, Cached<unknown>>();
   private activeCache: Cached<{ slug: string | null }> | undefined;
   private readonly viewCounts = new Map<string, { at: number; completions: number; progress: number }>();
+  private readonly pointsTotals = new Map<string, { at: number; value: number }>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -230,6 +232,16 @@ export class EventWheelService {
   }
 
   /** Đếm "Xem 3 sản phẩm" cho màn của khách: lưu 60 giây theo khách. Nhận lượt không dùng hàm này (đếm lại trong transaction). */
+  /** Tổng Điểm Xanh cả sự kiện cho màn hình khách: cộng toàn bảng lượt quay nên giữ 10 giây; lượt quay tự cộng lại trong transaction. */
+  private async pointsTotalCached(eventId: string): Promise<number> {
+    const hit = this.pointsTotals.get(eventId);
+    if (hit && Date.now() - hit.at < POINTS_TOTAL_CACHE_MS) return hit.value;
+    const value = await pointsGranted(this.prisma, eventId);
+    if (this.pointsTotals.size > 50) this.pointsTotals.clear();
+    this.pointsTotals.set(eventId, { at: Date.now(), value });
+    return value;
+  }
+
   private async viewProgressCached(event: EventRow, mission: SeasonalEventMission, userId: string) {
     const key = `${event.id}:${userId}:${mission.targetCount}`;
     const hit = this.viewCounts.get(key);
@@ -339,7 +351,9 @@ export class EventWheelService {
   private async stateOf(event: EventRow, userId: string | null) {
     const cfg = parseEventConfig(event.configJson);
     // Ô điểm vượt phần trần còn lại của khách này không còn trúng được: không vẽ trên vòng và không liệt kê trong rương (khách chưa đăng nhập thấy đủ).
-    const room = userId ? (await pointsRoom(this.prisma, event, userId))?.room : undefined;
+    const room = userId
+      ? (await pointsRoom(this.prisma, event, userId, false, () => this.pointsTotalCached(event.id)))?.room
+      : undefined;
     const fits = (p: SeasonalEventPrize) =>
       p.type !== 'POINTS' || room === undefined || (p.pointsAmount ?? 0) <= room;
     const chestLabels = (at: number) =>
@@ -564,11 +578,12 @@ export class EventWheelService {
       if (!who.phoneVerified || (await this.physicalCapReached(tx, event, userId, who.phoneHash))) {
         pool = pool.filter((p) => p.type !== 'PHYSICAL_GIFT');
       }
-      pool = await this.withinGiftStock(tx, pool);
       // Khoá ngân sách trước mọi khoá dòng giải (kể cả dòng giải mà expireLapsedGiftClaims trả suất): cùng thứ tự với đường quay còn lại.
       pool = await capPointsPool(tx, (k) => lockKey(tx, k), event, userId, pool);
+      const first = await this.drawWithGiftStock(tx, pool);
+      pool = first.pool;
       await expireLapsedGiftClaims(tx, event.id);
-      const prize = await this.reservePrize(tx, pool);
+      const prize = await this.reservePrize(tx, pool, first.prize);
       if (!prize) throw new ConflictException(M.soldOut);
       await tx.seasonalEventTicketLedger.create({
         data: { eventId: event.id, userId, delta: -1, reason: 'SPIN', idempotencyKey: requestKey },
@@ -610,7 +625,7 @@ export class EventWheelService {
     return claim ? { ...base, line: wheelResultLine({ type: prior.prizeType, label: prior.prizeLabel, inCartUntil: claim.expiresAt }) } : base;
   }
 
-  /** Quà hiện vật vừa trúng vào giỏ ngay; quà khác đang trong giỏ về Túi quà (mỗi lúc một món). Kho đã kiểm ở withinGiftStock cùng transaction. */
+  /** Quà hiện vật vừa trúng vào giỏ ngay; quà khác đang trong giỏ về Túi quà (mỗi lúc một món). Kho đã kiểm ở giftInStock cùng transaction. */
   private async autoCart(
     tx: Tx,
     eventId: string,
@@ -708,36 +723,33 @@ export class EventWheelService {
 
   /**
    * Quà hiện vật chỉ ra múi khi số quà trúng chưa giao (trong túi hoặc trong giỏ, còn hạn) cộng lượt này không vượt tồn kho.
-   * Kho chỉ trừ lúc đặt đơn, nên đếm ở đây; khoá theo từng món (thứ tự cố định) để hai khách cùng giành suất cuối thì một người thua.
+   * Kho chỉ trừ lúc đặt đơn, nên đếm ở đây; khoá kho của món vừa bốc để hai khách cùng giành suất cuối thì một người thua.
    */
-  private async withinGiftStock(tx: Tx, pool: SeasonalEventPrize[]): Promise<SeasonalEventPrize[]> {
-    const ids = [
-      ...new Set(
-        pool.flatMap((p) => (p.type === 'PHYSICAL_GIFT' && p.variationId ? [p.variationId] : [])),
-      ),
-    ].sort();
-    if (ids.length === 0) return pool;
-    for (const id of ids) await lockKey(tx, `event-wheel:gift-stock:${id}`);
-    const [variations, held] = await Promise.all([
-      tx.variation.findMany({ where: { id: { in: ids } }, select: { id: true, stock: true } }),
-      tx.seasonalEventGiftClaim.findMany({
-        where: {
-          variationId: { in: ids },
-          status: { in: ['AVAILABLE', 'IN_CART'] },
-          expiresAt: { gt: new Date() },
-        },
-        select: { variationId: true },
+  private async drawWithGiftStock(
+    tx: Tx,
+    pool: SeasonalEventPrize[],
+  ): Promise<{ pool: SeasonalEventPrize[]; prize: SeasonalEventPrize | null }> {
+    // Bốc trước, chỉ lượt bốc ra quà hiện vật mới khoá kho của đúng món đó: lượt ra điểm/voucher không xếp hàng sau ai.
+    // Món vừa bốc thiếu kho thì bỏ mọi quà hiện vật rồi bốc lại, nên mỗi lượt giữ tối đa một khoá kho (không thể khoá chéo).
+    const prize = pickWeighted(pool, random01);
+    if (!prize || prize.type !== 'PHYSICAL_GIFT') {
+      return { pool: pool.filter((p) => p.type !== 'PHYSICAL_GIFT'), prize };
+    }
+    const ok = prize.variationId != null && (await this.giftInStock(tx, prize.variationId));
+    if (ok) return { pool: pool.filter((p) => p.type !== 'PHYSICAL_GIFT' || p.id === prize.id), prize };
+    const rest = pool.filter((p) => p.type !== 'PHYSICAL_GIFT');
+    return { pool: rest, prize: pickWeighted(rest, random01) };
+  }
+
+  private async giftInStock(tx: Tx, variationId: string): Promise<boolean> {
+    await lockKey(tx, `event-wheel:gift-stock:${variationId}`);
+    const [variation, held] = await Promise.all([
+      tx.variation.findFirst({ where: { id: variationId }, select: { stock: true } }),
+      tx.seasonalEventGiftClaim.count({
+        where: { variationId, status: { in: ['AVAILABLE', 'IN_CART'] }, expiresAt: { gt: new Date() } },
       }),
     ]);
-    const stock = new Map(variations.map((v) => [v.id, v.stock]));
-    const pending = new Map<string, number>();
-    for (const c of held) pending.set(c.variationId, (pending.get(c.variationId) ?? 0) + 1);
-    return pool.filter(
-      (p) =>
-        p.type !== 'PHYSICAL_GIFT' ||
-        (p.variationId != null &&
-          (pending.get(p.variationId) ?? 0) + 1 <= (stock.get(p.variationId) ?? 0)),
-    );
+    return held + 1 <= (variation?.stock ?? 0);
   }
 
   private async physicalCapReached(
@@ -759,10 +771,13 @@ export class EventWheelService {
   private async reservePrize(
     tx: Tx,
     initial: SeasonalEventPrize[],
+    drawn?: SeasonalEventPrize | null,
   ): Promise<SeasonalEventPrize | null> {
     let pool = initial;
+    let preset = drawn;
     for (;;) {
-      const prize = pickWeighted(pool, random01);
+      const prize = preset !== undefined ? preset : pickWeighted(pool, random01);
+      preset = undefined;
       if (!prize) return null;
       const won = await tx.$executeRaw`
         UPDATE "seasonal_event_prizes" SET "claimedCount" = "claimedCount" + 1
