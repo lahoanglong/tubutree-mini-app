@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Page, useNavigate } from 'zmp-ui';
-import type { WheelMission, WheelOutcome, WheelResult, WheelState } from '@tubutree/app-core/api/event-wheel';
+import type { WheelAttribution, WheelMission, WheelOutcome, WheelResult, WheelState } from '@tubutree/app-core/api/event-wheel';
 import * as W from '@tubutree/app-core/commerce/event-wheel';
 import { coreHttp } from '../services/core-http';
 import { isAllowedExternalUrl, openExternal } from '../services/zmp-bridge';
 import { copyText } from '../utils/clipboard';
+import { getSessionAttribution } from '../utils/entry-source';
 import { getErrorMessage } from '../services/api';
 import { useNotify } from '../hooks/use-notify';
 import { useAuthPhase } from '../hooks/use-auth-phase';
@@ -20,6 +21,17 @@ const at = (slug: string) => `events/${encodeURIComponent(slug)}`;
 const post = <T,>(path: string, body?: unknown) => coreHttp.post<T>(`/event-wheel/${path}`, body);
 const mission = (slug: string, code: string, verb: string) => post<WheelState>(`missions/${encodeURIComponent(code)}/${verb}`, { slug });
 
+/** Nguồn mở app của phiên (src, utm, mã giới thiệu) gửi kèm lượt quay và lệnh nhận quà; trường trống bỏ đi. */
+function wheelSource(): WheelAttribution {
+  const a = getSessionAttribution();
+  const out: WheelAttribution = { platform: 'miniapp' };
+  if (a?.source) out.source = a.source;
+  if (a?.campaign) out.campaign = a.campaign;
+  if (a?.medium) out.medium = a.medium;
+  if (a?.refCode) out.ref = a.refCode;
+  return out;
+}
+
 const GO = { products: '/browse', checkin: '/loyalty', invite: '/profile' };
 // Style viết tay thay cho lớp Tailwind chỉ riêng trang này dùng: lớp mới nào cũng thêm luật vào CSS của gói đầu.
 const card = { margin: '.75rem 1rem 0', borderRadius: '1rem', background: 'var(--color-bg-surface)', padding: '1rem' };
@@ -30,6 +42,7 @@ const sub = { display: 'block', color: 'var(--color-text-secondary)' };
 const h2 = { margin: 0 };
 const summary = 'flex min-h-11 items-center';
 const top3 = { marginTop: '.75rem' };
+const top2 = { marginTop: '.5rem' };
 const canvas = { background: 'var(--color-bg-canvas)' };
 
 export default function EventWheelPage({ path }: { path: string }) {
@@ -84,6 +97,9 @@ export default function EventWheelPage({ path }: { path: string }) {
   }
 
   const { me, prizes, event } = st;
+  const ended = !event.open && W.wheelEnded(event, Date.now());
+  const moreMissions = me.groups.some((g) => g.items.some((m) => m.kind !== 'done'));
+  const outOfTurns = event.open && !me.needsPhone && me.tickets < 1 && !moreMissions;
   const done = (out: WheelOutcome) => {
     apply(out.state);
     setWin(out.result);
@@ -93,7 +109,7 @@ export default function EventWheelPage({ path }: { path: string }) {
     setBusy(true);
     key.current ??= W.newSpinKey();
     try {
-      const out = await post<WheelOutcome>(`${at(slug)}/spin`, { key: key.current });
+      const out = await post<WheelOutcome>(`${at(slug)}/spin`, { ...wheelSource(), key: key.current });
       key.current = null;
       const i = prizes.findIndex((p) => p.id === out.result.prizeId);
       if (i >= 0) setAngle((a) => W.wheelStopAngle(a, i, prizes.length));
@@ -105,11 +121,13 @@ export default function EventWheelPage({ path }: { path: string }) {
       setBusy(false);
     }
   };
+  const liveGift = (label?: string) => me.gifts.find((g) => (g.status === 'AVAILABLE' || g.status === 'IN_CART') && (!label || g.label === label));
   const take = async (label?: string) => {
-    const gift = me.gifts.find((g) => (g.status === 'AVAILABLE' || g.status === 'IN_CART') && (!label || g.label === label));
+    const gift = liveGift(label);
     if (!gift) return;
     try {
-      await post(`gifts/${gift.id}/cart`, { on: true });
+      // Quà trúng đã tự vào giỏ: chỉ mở giỏ.
+      if (gift.status !== 'IN_CART') await post(`gifts/${gift.id}/cart`, { ...wheelSource(), on: true });
       navigate('/cart');
     } catch (e) {
       fail(e);
@@ -163,10 +181,15 @@ export default function EventWheelPage({ path }: { path: string }) {
             <path d="M10 24 0 0h20Z" fill="white" stroke={event.hero} />
           </svg>
         </div>
-        <Button variant="secondary" size="lg" fullWidth loading={busy} disabled={!event.open || me.tickets < 1} onPress={spin}>
-          {!event.open ? 'Sự kiện chưa mở' : me.tickets > 0 ? `Quay (còn ${me.tickets} lượt)` : 'Hết lượt, làm nhiệm vụ để quay tiếp'}
-        </Button>
+        {!me.needsPhone && (
+          <Button variant="secondary" size="lg" fullWidth loading={busy} disabled={!event.open || me.tickets < 1} onPress={spin}>
+            {ended ? 'Sự kiện đã kết thúc' : !event.open ? 'Sự kiện chưa mở' : me.tickets > 0 ? `Quay (còn ${me.tickets} lượt)` : moreMissions ? 'Hết lượt, làm nhiệm vụ để quay tiếp' : W.wheelCopy.outButton}
+          </Button>
+        )}
       </div>
+      {ended && <p role="status" style={card}>{W.wheelCopy.ended(event)}</p>}
+      {outOfTurns && <p role="status" style={card}>{W.wheelCopy.outOfTickets(event)}</p>}
+      {me.needsPhone && <p style={card}>{W.wheelCopy.needPhone(event)}</p>}
       {top > 0 && (
         <div style={card}>
           <strong>Đã quay {me.spins} lượt</strong>
@@ -179,9 +202,12 @@ export default function EventWheelPage({ path }: { path: string }) {
             </small>
           ))}
           {chest >= 0 && (
-            <Button fullWidth style={top3} disabled={busy} onPress={() => post<WheelOutcome>(`${at(slug)}/chests/${st.milestones[chest]!.at}`).then(done, fail)}>
-              Mở {st.milestones[chest]!.name}
-            </Button>
+            <>
+              <p style={top3}>{W.wheelCopy.chestReady(st.milestones[chest]!.at, st.milestones[chest]!.name)}</p>
+              <Button fullWidth style={top2} disabled={busy} onPress={() => post<WheelOutcome>(`${at(slug)}/chests/${st.milestones[chest]!.at}`).then(done, fail)}>
+                Mở {st.milestones[chest]!.name}
+              </Button>
+            </>
           )}
         </div>
       )}
@@ -241,7 +267,7 @@ export default function EventWheelPage({ path }: { path: string }) {
         description={win?.line ?? ''}
         footer={
           <Button fullWidth size="lg" onPress={() => (win?.type === 'PHYSICAL_GIFT' ? take(win.label) : setWin(null))}>
-            {win?.type === 'PHYSICAL_GIFT' ? 'Nhận quà ngay' : 'Quay tiếp'}
+            {win?.type !== 'PHYSICAL_GIFT' ? 'Quay tiếp' : liveGift(win.label)?.status === 'IN_CART' ? W.wheelCopy.viewCart : 'Nhận quà ngay'}
           </Button>
         }
       >

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { coreHttp } from '@/lib/core-http';
 import { actionErrorText } from '@/lib/error-text';
+import { miniAppLink } from '@/lib/zalo-mini-app';
+import { wheelInviteLinks } from './invite-links';
 
 const BASE = '/admin/event-wheel';
 const THEMES = [
@@ -77,6 +79,7 @@ interface Stats {
   giftOrders: number;
   giftOrdersOverThreshold: number;
   attachRate: number | null;
+  bySource?: { source: string; campaign: string; spins: number; players: number; claims: number; orders: number }[];
 }
 
 const nf = (n: number) => new Intl.NumberFormat('vi-VN').format(n);
@@ -168,6 +171,21 @@ export function EventWheelDesk() {
         <button type="button" className={btn} disabled={busy} onClick={() => void run(async () => (await coreHttp.post<EventRow>(`${BASE}/seed-christmas`)).id, 'Đã có mẫu Giáng Sinh 2026. Sự kiện đang tắt, bạn xem lại rồi bật.')}>
           Tạo nhanh mẫu Giáng Sinh 2026
         </button>
+        <button
+          type="button"
+          className={btn}
+          disabled={busy}
+          onClick={() => {
+            let note = '';
+            void run(async () => {
+              const out = await coreHttp.post<{ event: { id: string }; created: boolean; warnings: string[] }>(`${BASE}/presets/xmas-2026`);
+              note = [out.created ? 'Đã tạo bộ Giáng sinh Xanh 2026. Sự kiện đang tắt, bạn xem lại rồi bật.' : 'Bộ Giáng sinh Xanh 2026 đã có, mở bản đã có.', ...out.warnings].join(' ');
+              return out.event.id;
+            }, '').then(() => note && setMessage(note));
+          }}
+        >
+          Tạo bộ Giáng sinh Xanh 2026 (chủ duyệt 20/12)
+        </button>
       </div>
 
       <details className={card}>
@@ -199,6 +217,46 @@ export function EventWheelDesk() {
               ))}
             </dl>
           )}
+          {stats?.bySource && stats.bySource.length > 0 && (
+            <div className={`${card} overflow-x-auto`}>
+              <h2 className="text-sm font-semibold">Theo nguồn mời</h2>
+              <table data-testid="wheel-by-source" className="mt-2 w-full text-left text-sm">
+                <thead className="text-xs text-stone-600">
+                  <tr>
+                    <th className="py-1 pr-2">Nguồn</th>
+                    <th className="py-1 pr-2">Chiến dịch</th>
+                    <th className="py-1 pr-2">Lượt quay</th>
+                    <th className="py-1 pr-2">Người chơi</th>
+                    <th className="py-1 pr-2">Quà vào giỏ</th>
+                    <th className="py-1">Đơn có quà</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stats.bySource.map((r) => (
+                    <tr key={`${r.source}|${r.campaign}`} className="border-t border-stone-200">
+                      <td className="py-1 pr-2">{r.source}</td>
+                      <td className="py-1 pr-2">{r.campaign || '—'}</td>
+                      <td className="py-1 pr-2 tabular-nums">{nf(r.spins)}</td>
+                      <td className="py-1 pr-2 tabular-nums">{nf(r.players)}</td>
+                      <td className="py-1 pr-2 tabular-nums">{nf(r.claims)}</td>
+                      <td className="py-1 tabular-nums">{nf(r.orders)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <details className={card}>
+            <summary className="flex min-h-[44px] items-center text-sm font-semibold">Link mời theo kênh</summary>
+            <ul className="space-y-2 pt-2 text-sm">
+              {wheelInviteLinks({ web: typeof window === 'undefined' ? '' : window.location.origin, mini: miniAppLink() }).map((l) => (
+                <li key={l.src}>
+                  <span className="block text-xs text-stone-600">{l.label}</span>
+                  <code className="block break-all">{l.url}</code>
+                </li>
+              ))}
+            </ul>
+          </details>
 
           <form
             className={`${card} space-y-3`}
