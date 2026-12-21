@@ -137,9 +137,12 @@ function onFieldEvent(e: Event) {
  */
 const DISCRETE_EVENTS = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchend', 'keydown', 'keyup', 'beforeinput', 'input', 'change', 'submit'];
 const EFFECT_TIMEOUT_MS = 35;
+/** Effect đặt state mỗi lần chạy sẽ nối microtask không dứt và trình duyệt không vẽ được; quá số lượt này trong một tác vụ thì về nhịp khung hình. 50 như giới hạn lượt cập nhật lồng nhau của React. */
+const DISCRETE_FLUSH_LIMIT = 50;
 let pendingEffects: (() => void) | null = null;
 let effectsTicket = 0;
 let inDiscreteTask = false;
+let discreteFlushes = 0;
 
 function runPendingEffects() {
   const flush = pendingEffects;
@@ -153,6 +156,7 @@ function onDiscreteEvent() {
   inDiscreteTask = true;
   setTimeout(() => {
     inDiscreteTask = false;
+    discreteFlushes = 0;
   });
 }
 
@@ -162,7 +166,8 @@ function scheduleEffects(flush: () => void) {
   const runIfCurrent = () => {
     if (ticket === effectsTicket) runPendingEffects();
   };
-  if (inDiscreteTask) {
+  if (inDiscreteTask && discreteFlushes < DISCRETE_FLUSH_LIMIT) {
+    discreteFlushes += 1;
     queueMicrotask(runIfCurrent);
     return;
   }

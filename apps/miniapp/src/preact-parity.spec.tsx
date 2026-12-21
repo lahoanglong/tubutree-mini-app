@@ -299,6 +299,26 @@ describe('useEffect của lượt render trước chạy xong trước sự ki�
     expect(measured).toBe(1);
   });
 
+  it('effect cứ đặt state mỗi lần chạy (vòng lặp) sau cú chạm: không chiếm hết microtask, tác vụ kế vẫn tới lượt', async () => {
+    let runs = 0;
+    function Loop() {
+      const [on, setOn] = useState(false);
+      const [n, setN] = useState(0);
+      useEffect(() => {
+        if (!on) return;
+        runs += 1;
+        if (runs < 10_000) setN(n + 1);
+      }, [on, n]);
+      return h('button', { type: 'button', onClick: () => setOn(true) });
+    }
+    mount(h(Loop, null));
+    await new Promise((r) => setTimeout(r, 60));
+    host.querySelector('button')!.click();
+    await flush();
+    expect(runs).toBeGreaterThan(0);
+    expect(runs).toBeLessThanOrEqual(60);
+  });
+
   it('không có sự kiện nào thì effect vẫn chạy sau khung hình như thường', async () => {
     let ran = 0;
     function Probe() {

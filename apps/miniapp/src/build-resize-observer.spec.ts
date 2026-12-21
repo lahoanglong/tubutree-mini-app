@@ -35,7 +35,7 @@ describe('build-resize-observer: thay resize-observer-polyfill bằng API có s�
 
   it('vite.config.mts trỏ resize-observer-polyfill về file này và target build không thấp hơn safari13.1 (nơi ResizeObserver có sẵn)', () => {
     const cfg = fs.readFileSync(path.resolve(here, '../vite.config.mts'), 'utf8');
-    expect(cfg).toMatch(/'resize-observer-polyfill':\s*fileURLToPath\(new URL\('\.\/src\/build-resize-observer\.ts'/);
+    expect(cfg).toMatch(/\{\s*find:\s*'resize-observer-polyfill',\s*replacement:\s*fileURLToPath\(new URL\('\.\/src\/build-resize-observer\.ts'/);
     expect(cfg).toContain("target: ['es2020', 'safari13.1']");
   });
 });
