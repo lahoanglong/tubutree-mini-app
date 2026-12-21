@@ -88,9 +88,12 @@ const webServer: WebServer = {
   cwd: '../..',
   // Web admin gọi đúng API vừa start (mặc định next.config.mjs là :3001). NEXT_PUBLIC_* được nhúng lúc build nên phải có sẵn ở đây.
   // NODE_ENV=production: web-gate.sh export NODE_ENV=test cho API, `next build` không chạy đúng với giá trị đó.
+  // NEXT_PUBLIC_ZALO_APP_ID: id giả không bí mật (như web-gate.sh, docker-build.yml) để bản build E2E có nút Zalo như PROD; CI trước đây build thiếu nên
+  // spec "Zalo là nút chính" đỏ ở CI mà xanh ở gate máy. Không trang Zalo thật nào nhận id này; phía API ZALO_APP_ID vẫn rỗng.
   env: {
     NEXT_PUBLIC_API_BASE_URL: `${API_URL}/api`,
     API_BASE_URL: `${API_URL}/api`,
+    NEXT_PUBLIC_ZALO_APP_ID: process.env.NEXT_PUBLIC_ZALO_APP_ID || '1111111111',
     ...(WEB_PROD ? { NODE_ENV: 'production' } : {}),
   },
   timeout: WEB_PROD ? 600_000 : 180_000,

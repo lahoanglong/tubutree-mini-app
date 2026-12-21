@@ -1564,6 +1564,15 @@
   font-weight: 600;
   color: var(--color-text-brand);
 }
+/* Nút "Thêm combo vào giỏ · tổng" rộng hết khối nên đệm ngang 24 của nút chỉ ăn chỗ chữ: ở 320px nhãn ~237px còn 240px, phông Linux đã vượt
+   và tổng bị cắt thành "…". Đệm 16 giữ một dòng cho tổng dưới 1.000.000đ; tổng dài hơn có thể xuống dòng thay vì giấu số tiền.
+   Cao theo chữ (14 + dòng 20 + 14 = 48 như `.zaui-btn` khi một dòng) để dòng thứ hai nằm trong nút. */
+.tubu-fbt .tubu-btn.zaui-btn-full-width {
+  height: auto;
+  padding: 14px var(--p-space-5);
+  white-space: normal;
+  text-wrap: balance;
+}
 /* Kết quả thêm cả bộ (web không có thông báo nổi): nằm trong dải trắng ngay dưới nút. */
 .tubu-fbt-status {
   box-sizing: border-box;
