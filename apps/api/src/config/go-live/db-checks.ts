@@ -161,6 +161,7 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // Chỉ dữ liệu: hạ một dòng system_configs `reviews.photo_reward_points` từ 100 xuống 50 (khi còn đúng 100) và ghi một dòng system_config_history;
   // không đổi cấu trúc, image cũ vẫn đọc khoá này từ DB.
   '20261220100000_photo_reward_points_50',
+<<<<<<< HEAD
   // Chỉ thêm index seasonal_event_spins(eventId, prizeType) cho phép cộng điểm vòng quay; không đổi cột, image cũ không biết tới. lock_timeout 5s.
   '20261220110000_seasonal_event_spins_event_prize_type_idx',
   // Hai cột NULL mới trên seasonal_event_prizes (tierWeights JSONB, productId TEXT), không mặc định, không chỉ mục; image cũ không đọc, không ghi. lock_timeout 5s.
@@ -171,6 +172,9 @@ export const IMAGE_COMPATIBLE_MIGRATIONS: readonly string[] = [
   // ADD VALUE IF NOT EXISTS 'NONE' vào enum SeasonalPrizeType: không khoá bảng, không đổi dòng nào. Image cũ đọc dòng giải NONE sẽ lỗi enum,
   // nên chỉ quay lại image cũ an toàn khi sự kiện có ô "Chúc may mắn" còn tắt (chưa ai quay).
   '20261221160000_seasonal_prize_type_none',
+  // Chỉ thêm hai dòng system_configs khoá phút giờ nghỉ Zalo (INSERT ... ON CONFLICT DO NOTHING); không sửa dòng có sẵn, không đổi cấu trúc.
+  // Image cũ không đọc khoá phút.
+  '20261221220000_notify_quiet_minutes',
 ];
 
 /**
