@@ -124,7 +124,7 @@ const DB_SPECS = [FLASH_DB_SPEC, THUMBS_DB_SPEC, MEDIA_DB_SPEC, WHEEL_DB_SPEC];
 // Soát khu Thực phẩm/Hoa với danh mục cỡ thật (793 món + 637 hoa): chỉ chạy khi web-gate dựng DB tạm cỡ thật (E2E_ZONES_ON=1 E2E_ZONES_BULK=1), không nằm trong lượt web thường.
 const ZONES_BULK_AUDIT = process.env.E2E_ZONES_BULK === '1' ? [] : [/zones-live-audit\.web\.spec\.ts/];
 // Cờ "Gợi ý theo món vừa xem" BẬT trên API thật: chỉ chạy ở lượt riêng của web-env-gate.sh (E2E_ZONES_ON=1 E2E_PERSONAL_FEED_ON=1), vì cờ bật đổi lưới Gợi ý của mọi spec Trang chủ.
-const PERSONAL_FEED_ON = process.env.E2E_PERSONAL_FEED_ON === '1' ? [] : [/personal-feed-real-api\.web\.spec\.ts/];
+const PERSONAL_FEED_ON = process.env.E2E_PERSONAL_FEED_ON === '1' ? [] : [/personal-feed-real-api\.(web|miniapp)\.spec\.ts/];
 // Luồng lõi của khách ở đúng hai khổ chuẩn 390×844 và 1440×900: "Web Customer Mobile" là Pixel 7 (412px), "Web Customer" là 1280px.
 // Tên tệp không đuôi .web.spec.ts nên chỉ chạy ở hai project dưới.
 const CORE_VIEWPORT_SPEC = /(core-flows|legal-compliance)\.viewport\.spec\.ts/;
@@ -204,6 +204,7 @@ const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
     name: 'Zalo Mini App',
     use: { ...devices['iPhone 12'], baseURL: MINIAPP_URL },
     testMatch: [/.*miniapp\.spec\.ts/, /.*ds-parity\.shop\.spec\.ts/],
+    testIgnore: [...VISUAL_TOUR, ...PERSONAL_FEED_ON],
   },
 ];
 

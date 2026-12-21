@@ -53,7 +53,7 @@ function setup(
     [ZONE_PUBLIC_FLAG_KEY.flower]: opts.flowerOpen ?? true,
     [ZONE_PUBLIC_FLAG_KEY.food]: opts.foodOpen ?? true,
     // Như PROD sau khi mở khu: kệ chung (Bán chạy, danh sách...) ẩn mọi gian khu vì khu có trang riêng.
-    ...(opts.zonesLive ? { [ZONES_ENABLED_KEY]: true, [ZONE_STOREFRONTS_KEY]: { food: 'sf-food', flower: 'sf-flower' } } : {}),
+    ...(opts.zonesLive ? { [ZONES_ENABLED_KEY]: true, [ZONE_STOREFRONTS_KEY]: { food: 'sf-food', flower: 'sf-flower', gifts: 'sf-gifts' } } : {}),
   };
   const config = { get: jest.fn(async (key: string, fb?: unknown) => (key in values ? values[key] : fb)) } as unknown as SystemConfigService;
   return { svc: new CatalogService(prisma, config), calls, findMany, config };
@@ -128,6 +128,17 @@ describe('CatalogService.viewedPicks (GET /products/viewed-picks)', () => {
       expect(whereJson(q)).not.toContain('sf-food');
       expect(whereJson(q)).not.toContain('sf-flower');
     }
+  });
+
+  it('khu đã mở: gian khu Quà (không có cờ mở công khai, không thuộc ba khu chia chỗ) vẫn bị ẩn như trước', async () => {
+    const { svc, calls } = setup(true, { viewed: [product('a')], pool: [product('b')] }, { zonesLive: true });
+    await svc.viewedPicks('a');
+    expect(calls).toHaveLength(3);
+    for (const q of calls) expect(whereJson(q)).toContain('sf-gifts');
+    // zones.enabled tắt: bộ lọc catalog chung không ẩn gian nào, gợi ý cũng vậy.
+    const off = setup(true, { viewed: [product('a')], pool: [product('b')] });
+    await off.svc.viewedPicks('a');
+    for (const q of off.calls) expect(whereJson(q)).not.toContain('sf-gifts');
   });
 
   it('khu đã mở nhưng Hoa đóng: chỉ loại hàng khu Hoa, hàng khu Thực phẩm vẫn gợi ý được', async () => {

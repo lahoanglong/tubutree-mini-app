@@ -5,7 +5,8 @@ import { PF_EXPECTED_PICKS, PF_NAME, PF_NEVER, PF_SLUG } from './support/persona
 
 /**
  * Bản Mini App của personal-feed-real-api.web.spec.ts (cờ `home.personal_feed_enabled` BẬT, API thật + DB tạm), để so ảnh 360px với web.
- * Chạy trong lượt web-gate.sh với E2E_GATE_SCOPE=all E2E_ZONES_ON=1 E2E_PERSONAL_FEED_ON=1; Mini gọi API cổng mặc định nên mọi `/api/` được chuyển sang
+ * Chạy ở lượt riêng của web-env-gate.sh (web-gate.sh với E2E_GATE_SCOPE=all E2E_ZONES_ON=1 E2E_PERSONAL_FEED_ON=1 và CHỈ hai tệp personal-feed-real-api.*:
+ * cờ bật + khu Hoa đóng đổi Trang chủ của mọi spec khác, nên không chạy cả bộ với các biến này). Mini gọi API cổng mặc định nên mọi `/api/` được chuyển sang
  * API tạm bằng `route.fetch` (như muaho-zone.miniapp.spec.ts).
  */
 const API = `http://localhost:${process.env.E2E_API_PORT}/api`;

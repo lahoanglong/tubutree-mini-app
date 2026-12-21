@@ -50,7 +50,7 @@ export NODE_ENV=test PORT="$API_PORT" CORS_ORIGINS=http://localhost:1
   npx tsx prisma/seed.ts >/dev/null
   E2E_ZONES_BULK=1 npx tsx -e "require('../e2e/tests/support/zones-db').seedZonesOn().then((ok) => { if (!ok) process.exit(1); })"
   npx tsx -e "require('../e2e/tests/support/personal-feed-db').seedPersonalFeedOn().then((ok) => { if (!ok) process.exit(1); })"
-  PF_SLUGS_OUT="$OUT/slugs.json" npx tsx "$ROOT/scripts/perf/viewed-picks-seed.ts"
+  PF_PERF_PG_PORT="$PG_PORT" PF_SLUGS_OUT="$OUT/slugs.json" npx tsx "$ROOT/scripts/perf/viewed-picks-seed.ts"
   npx nest build >/dev/null
 )
 (cd "$ROOT/apps/api" && exec node dist/main.js) > "$OUT/api.log" 2>&1 &

@@ -11,7 +11,10 @@ import path from 'node:path';
 import fs from 'node:fs';
 
 const url = process.env.DATABASE_URL ?? '';
-if (!/^postgresql:\/\/tubu:tubu@127\.0\.0\.1:\d+\/tubutree$/.test(url)) {
+// Hai điều kiện: chuỗi kết nối dạng DB tạm VÀ cổng đúng cổng container tạm mà viewed-picks-p95.sh vừa dựng (PF_PERF_PG_PORT): chạy tay với
+// DATABASE_URL của DB dev cùng dạng 127.0.0.1 sẽ bị từ chối.
+const port = /^postgresql:\/\/tubu:tubu@127\.0\.0\.1:(\d+)\/tubutree$/.exec(url)?.[1];
+if (!port || port !== process.env.PF_PERF_PG_PORT) {
   console.error(
     'TỪ CHỐI: DATABASE_URL phải là Postgres tạm postgresql://tubu:tubu@127.0.0.1:<cổng>/tubutree.',
   );
