@@ -64,7 +64,7 @@ describe('nhãn ngắn trên ô vòng quay', () => {
   });
 
   it('aria-label của ô luôn là tên đầy đủ', () => {
-    expect(wheelPrizeLabel({ label: 'Nước giặt cho bé Pineboo 2,1L', type: 'PHYSICAL_GIFT' })).toBe('Nước giặt cho bé Pineboo 2,1L');
+    expect(wheelPrizeLabel({ label: 'Nước giặt cho bé Pineboo 2,1L' })).toBe('Nước giặt cho bé Pineboo 2,1L');
   });
 });
 
