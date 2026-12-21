@@ -236,7 +236,7 @@ function QrInvite() {
       {err && <p role="status" className="text-sm text-red-700">{err}</p>}
       {made && (
         <div className="space-y-2">
-          <img src={made.png} alt={`Mã QR quay quà tại ${made.place}`} width={256} height={256} className="h-64 w-64" />
+          <img src={made.png} alt={`Mã QR quay quà tại ${made.place}`} width={256} height={256} loading="eager" className="h-64 w-64" />
           <a href={made.png} download={`quay-qua-qr-${made.place}.png`} className="block text-sm font-semibold text-forest-700 underline">Tải ảnh QR</a>
           <code className="block break-all text-sm">{made.url}</code>
         </div>
