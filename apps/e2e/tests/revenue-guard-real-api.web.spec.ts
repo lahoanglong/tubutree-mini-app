@@ -264,13 +264,13 @@ test.describe('Chốt chặn đường doanh thu (API thật, DB tạm)', () => 
     const replay = await me('POST', `${event}/spin`, { key: spinKey });
     expect(replay.body.result.id, 'cùng khoá trả kết quả cũ').toBe(spin.body.result.id);
     expect(replay.body.state.me.tickets, 'cùng khoá không trừ thêm lượt').toBe(0);
-    const claimId = spin.body.state.me.gifts.find((g: any) => g.status === 'AVAILABLE')?.id as string;
-    expect(claimId, 'quà vào túi').toBeTruthy();
+    // Quà hiện vật vừa trúng tự vào giỏ (autoCart), nên quà phải đang IN_CART ngay sau lượt quay.
+    const won = spin.body.state.me.gifts.find((g: any) => g.status === 'IN_CART');
+    expect(won, `quà vừa trúng nằm trong giỏ: ${JSON.stringify(spin.body.state.me.gifts)}`).toBeTruthy();
+    const claimId = won.id as string;
 
     const before = await rgStock([V.tubuA, V.gift]);
     await fillCart(me, [[V.tubuA, 1]]);
-    const inCart = await me('POST', `/event-wheel/gifts/${claimId}/cart`, { on: true });
-    expect(ok(inCart), show(inCart)).toBe(true);
     const { quote, placed, orders } = await placeAndReplay(me, u.id, w, { addressId: u.addressId, paymentMethod: 'COD', eventGiftClaimId: claimId }, { addressId: u.addressId });
     expect(quote.eventGift?.claimId).toBe(claimId);
     expect(quote).toMatchObject({ subtotal: RG_PRICE.tubuA, shippingFee: RG_SHIP.flatFee, total: RG_PRICE.tubuA + RG_SHIP.flatFee });
