@@ -11,12 +11,16 @@ import {
   type ThrottlerStorage,
   type ThrottlerGenerateKeyFunction,
   type ThrottlerGetTrackerFunction,
+  type ThrottlerOptions,
 } from '@nestjs/throttler';
 import { THROTTLER_KEY_GENERATOR, THROTTLER_SKIP, THROTTLER_TRACKER } from '@nestjs/throttler/dist/throttler.constants';
 import type { Request } from 'express';
 import type { Env } from '../../config/env.validation';
 import { PerKeyThrottlerStorage } from './per-key-throttler.storage';
-import { throttleIpTracker, throttleRefusalOf } from './throttle.config';
+import { isLookupThrottled, throttleIpTracker, throttleRefusalOf } from './throttle.config';
+
+/** Trần theo IP của route tra đơn (cùng tên trần IP của route đăng nhập, khoá riêng theo handler). */
+const LOOKUP_IP_THROTTLER = 'authIp';
 
 export { THROTTLE_BYPASS_HEADER } from './throttle.config';
 
@@ -79,26 +83,58 @@ export class AppThrottlerGuard extends ThrottlerGuard {
   private async longestActiveBlockSeconds(context: ExecutionContext, trigger: ThrottlerLimitDetail): Promise<number> {
     const storage = this.storageService;
     if (!(storage instanceof PerKeyThrottlerStorage)) return 0;
-    const targets = [context.getHandler(), context.getClass()];
-    const { req } = this.getRequestResponse(context);
     let longest = 0;
     for (const throttler of this.throttlers) {
-      const name = throttler.name ?? 'default';
-      if (this.reflector.getAllAndOverride<boolean>(THROTTLER_SKIP + name, targets)) continue;
-      if ((throttler.skipIf ?? this.commonOptions.skipIf)?.(context)) continue;
-      const getTracker =
-        this.reflector.getAllAndOverride<ThrottlerGetTrackerFunction>(THROTTLER_TRACKER + name, targets) ??
-        throttler.getTracker ??
-        this.commonOptions.getTracker!;
-      const generateKey =
-        this.reflector.getAllAndOverride<ThrottlerGenerateKeyFunction>(THROTTLER_KEY_GENERATOR + name, targets) ??
-        throttler.generateKey ??
-        this.commonOptions.generateKey!;
-      const key = generateKey(context, await getTracker(req, context), name);
-      if (PHONE_KEYED_THROTTLERS.has(name) && key !== trigger.key) continue;
-      longest = Math.max(longest, storage.blockedSeconds(key, name));
+      const active = await this.activeKey(context, throttler);
+      if (!active) continue;
+      if (PHONE_KEYED_THROTTLERS.has(active.name) && active.key !== trigger.key) continue;
+      longest = Math.max(longest, await storage.blockedSecondsAcross(active.key, active.name));
     }
     return longest;
+  }
+
+  /**
+   * Route tra đơn: IP đang bị chặn (ở bộ nhớ hay kho chung) thì từ chối ngay, không đếm trần nào. Thư viện xét trần mã đơn trước trần IP (để lượt
+   * bị chặn theo mã không ăn vào trần chung của IP sau CGNAT), nên nếu không chặn ở đây, kẻ đã bị chặn IP vẫn đẻ một khoá mã + SĐT mới trong Redis
+   * (chung với hàng đợi, noeviction) ở mỗi lượt đổi mã ngẫu nhiên. Chỉ đọc: không đếm, không ghi.
+   */
+  override async canActivate(context: ExecutionContext): Promise<boolean> {
+    const storage = this.storageService;
+    if (storage instanceof PerKeyThrottlerStorage && isLookupThrottled(context.getHandler())) {
+      const ipThrottler = this.throttlers.find((t) => t.name === LOOKUP_IP_THROTTLER);
+      const active = ipThrottler ? await this.activeKey(context, ipThrottler) : undefined;
+      const seconds = active ? await storage.blockedSecondsAcross(active.key, active.name) : 0;
+      if (active && seconds > 0) {
+        this.getRequestResponse(context).res.header('Retry-After', seconds);
+        await this.throwThrottlingException(context, {
+          limit: Number(ipThrottler!.limit),
+          ttl: Number(ipThrottler!.ttl),
+          key: active.key,
+          tracker: active.tracker,
+          totalHits: Number(ipThrottler!.limit) + 1,
+          timeToExpire: seconds,
+          isBlocked: true,
+          timeToBlockExpire: seconds,
+        });
+      }
+    }
+    return super.canActivate(context);
+  }
+
+  /** Khoá đếm của một trần cho request này, dựng giống `ThrottlerGuard.canActivate` của 6.5.0; undefined khi trần đó bỏ qua request. */
+  private async activeKey(context: ExecutionContext, throttler: ThrottlerOptions): Promise<{ name: string; key: string; tracker: string } | undefined> {
+    const targets = [context.getHandler(), context.getClass()];
+    const name = throttler.name ?? 'default';
+    if (this.reflector.getAllAndOverride<boolean>(THROTTLER_SKIP + name, targets)) return undefined;
+    if ((throttler.skipIf ?? this.commonOptions.skipIf)?.(context)) return undefined;
+    const getTracker =
+      this.reflector.getAllAndOverride<ThrottlerGetTrackerFunction>(THROTTLER_TRACKER + name, targets) ?? throttler.getTracker ?? this.commonOptions.getTracker!;
+    const generateKey =
+      this.reflector.getAllAndOverride<ThrottlerGenerateKeyFunction>(THROTTLER_KEY_GENERATOR + name, targets) ??
+      throttler.generateKey ??
+      this.commonOptions.generateKey!;
+    const tracker = await getTracker(this.getRequestResponse(context).req, context);
+    return { name, key: generateKey(context, tracker, name), tracker };
   }
 
   /** Route @Public không qua JwtAuthGuard, nên tự xác minh Bearer (nếu có) để đếm theo user. */

@@ -249,6 +249,13 @@ describe('AppThrottlerGuard (Q-22)', () => {
       expect(count429(codes)).toBe(3);
     });
 
+    it('CGNAT: một máy gọi dồn bị chặn theo thiết bị thì các lượt bị chặn đó không ăn vào trần 30/phút của cả IP', async () => {
+      const stuck = await hitMany(base, 20, () => ({ path: '/auth/guest', method: 'POST', ip: '203.0.113.23', body: { deviceId: 'd_stuck_device_0123456789abcdef' } }));
+      expect(count429(stuck)).toBe(10);
+      const others = await hitMany(base, 20, (i) => ({ path: '/auth/guest', method: 'POST', ip: '203.0.113.23', body: { deviceId: `d_neighbour_${i}_0123456789abcdef` } }));
+      expect(count429(others)).toBe(0);
+    });
+
     it('refresh: nhiều máy chung IP (token khác nhau) không bị 429 ở lần thứ 6', async () => {
       const codes = await hitMany(base, 12, (i) => ({
         path: '/auth/refresh',
@@ -349,15 +356,15 @@ describe('AppThrottlerGuard (Q-22)', () => {
       expect(count429(codes)).toBe(0);
     });
 
-    it('tra đơn khách (@LookupThrottle) không bị ảnh hưởng: bypass vẫn miễn trần mã/IP như cũ', async () => {
+    it('D4: tra đơn khách (@LookupThrottle) cũng không được miễn: token lộ không gỡ được trần chống dò mã đơn', async () => {
       const codes = await hitMany(base, 8, (i) => ({
         path: '/probe/lookup-tight',
         method: 'POST',
-        ip: '203.0.113.64',
+        ip: `203.0.113.${64 + i}`,
         headers: { 'x-throttle-bypass': BYPASS },
         body: { code: 'MA-1', phone: `09000000${i}` },
       }));
-      expect(count429(codes)).toBe(0);
+      expect(count429(codes)).toBe(6);
     });
   });
 
