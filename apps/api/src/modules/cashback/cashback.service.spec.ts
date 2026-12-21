@@ -784,15 +784,26 @@ describe('CashbackService.listTransactions — khách chỉ nhận trường mà
 });
 
 describe('CashbackService.adminReview', () => {
-  function mk(existing: Record<string, unknown> | null) {
+  type UserRow = { id: string; phone?: string | null; mergedIntoId?: string | null };
+  function mk(existing: Record<string, unknown> | null, users: UserRow[] = []) {
     const userUpdate = jest.fn().mockResolvedValue({});
     const txUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const auditCreate = jest.fn().mockResolvedValue({ id: 'log1' });
+    const byId = new Map(users.map((u) => [u.id, u]));
+    const pick = (u: UserRow | undefined) => (u ? { id: u.id, phone: u.phone ?? null, mergedIntoId: u.mergedIntoId ?? null } : null);
     const prisma = {
       cashbackTransaction: {
         findUnique: jest.fn().mockResolvedValue(existing),
         updateMany: txUpdateMany,
       },
-      user: { update: userUpdate },
+      user: {
+        update: userUpdate,
+        findUnique: jest.fn().mockImplementation(async ({ where }: { where: { id: string } }) => pick(byId.get(where.id))),
+        findMany: jest.fn().mockImplementation(async ({ where }: { where: { id: { in: string[] } } }) =>
+          where.id.in.map((id) => pick(byId.get(id))).filter(Boolean),
+        ),
+      },
+      adminAuditLog: { create: auditCreate },
       $transaction: jest.fn().mockImplementation((cb: (t: unknown) => unknown) =>
         cb({ cashbackTransaction: { updateMany: txUpdateMany }, user: { update: userUpdate } }),
       ),
@@ -801,6 +812,7 @@ describe('CashbackService.adminReview', () => {
       svc: new CashbackService(prisma, config, notifications, registry),
       userUpdate,
       txUpdateMany,
+      auditCreate,
     };
   }
 
@@ -839,6 +851,77 @@ describe('CashbackService.adminReview', () => {
     expect(own.txUpdateMany).not.toHaveBeenCalled();
     const admin = mk({ ...pending, userId: 'admin1' });
     await expect(admin.svc.adminReview('admin1', 'c1', 'CONFIRMED')).resolves.toBeDefined();
+  });
+
+  describe('Kế toán (byStaff) không tự duyệt qua tài khoản đã gộp hay cùng SĐT', () => {
+    const SELF_MSG = 'Không duyệt hoàn tiền của chính mình (kể cả tài khoản đã gộp hoặc cùng SĐT) — nhờ quản trị viên.';
+
+    async function expectBlocked(env: ReturnType<typeof mk>, reason: string, ownerUserId = 'u1') {
+      const err = await env.svc.adminReview('kt1', 'c1', 'CONFIRMED', undefined, { byStaff: true }).catch((e) => e);
+      expect(err).toBeInstanceOf(ForbiddenException);
+      expect((err as ForbiddenException).getResponse()).toEqual(expect.objectContaining({ code: 'SELF_ACTION', message: SELF_MSG }));
+      expect(env.txUpdateMany).not.toHaveBeenCalled();
+      expect(env.userUpdate).not.toHaveBeenCalled();
+      expect(env.auditCreate).toHaveBeenCalledWith({
+        data: {
+          actorId: 'kt1',
+          action: 'CASHBACK_SELF_REVIEW_BLOCKED',
+          targetType: 'CASHBACK_TRANSACTION',
+          targetIds: ['c1'],
+          payload: { reason, ownerUserId, requestedStatus: 'CONFIRMED', fromStatus: 'PENDING', merchantOrderId: 'SPX1', provider: 'accesstrade' },
+        },
+      });
+    }
+
+    it('khoản của tài khoản phụ đã gộp vào tài khoản Kế toán: chặn + ghi nhật ký', async () => {
+      await expectBlocked(mk(pending, [{ id: 'u1', mergedIntoId: 'kt1' }, { id: 'kt1', phone: '0911111111' }]), 'MERGED_ACCOUNT');
+    });
+
+    it('tài khoản Kế toán đã gộp vào tài khoản nhận hoàn tiền: chặn', async () => {
+      await expectBlocked(mk(pending, [{ id: 'u1', phone: '0922222222' }, { id: 'kt1', mergedIntoId: 'u1' }]), 'MERGED_ACCOUNT');
+    });
+
+    it('tài khoản khác cùng SĐT (viết +84, có dấu cách): chặn', async () => {
+      await expectBlocked(mk(pending, [{ id: 'u1', phone: '+84 912 345 678' }, { id: 'kt1', phone: '0912345678' }]), 'SAME_PHONE');
+    });
+
+    it('khoản của tài khoản đã gộp vào một tài khoản mang SĐT Kế toán: chặn', async () => {
+      await expectBlocked(
+        mk(pending, [{ id: 'u1', mergedIntoId: 'u2' }, { id: 'u2', phone: '84912345678' }, { id: 'kt1', phone: '0912345678' }]),
+        'SAME_PHONE',
+      );
+    });
+
+    it('chính tài khoản mình: chặn, nhật ký ghi SAME_USER', async () => {
+      await expectBlocked(mk({ ...pending, userId: 'kt1' }, [{ id: 'kt1', phone: '0912345678' }]), 'SAME_USER', 'kt1');
+    });
+
+    it('Kế toán khác (khác tài khoản, khác SĐT, không gộp) duyệt bình thường, không ghi nhật ký chặn', async () => {
+      const env = mk(pending, [{ id: 'u1', phone: '0922222222' }, { id: 'kt1', phone: '0912345678' }]);
+      await expect(env.svc.adminReview('kt1', 'c1', 'CONFIRMED', undefined, { byStaff: true })).resolves.toBeDefined();
+      expect(env.txUpdateMany).toHaveBeenCalled();
+      expect(env.auditCreate).not.toHaveBeenCalled();
+    });
+
+    it('cả hai không có SĐT, hoặc SĐT rác: không coi là cùng SĐT', async () => {
+      for (const phone of [null, '', '---']) {
+        const env = mk(pending, [{ id: 'u1', phone }, { id: 'kt1', phone }]);
+        await expect(env.svc.adminReview('kt1', 'c1', 'CONFIRMED', undefined, { byStaff: true })).resolves.toBeDefined();
+      }
+    });
+
+    it('ghi nhật ký lỗi thì vẫn chặn 403, không ghi gì vào giao dịch', async () => {
+      const env = mk(pending, [{ id: 'u1', mergedIntoId: 'kt1' }, { id: 'kt1' }]);
+      env.auditCreate.mockRejectedValueOnce(new Error('db down'));
+      await expect(env.svc.adminReview('kt1', 'c1', 'CONFIRMED', undefined, { byStaff: true })).rejects.toBeInstanceOf(ForbiddenException);
+      expect(env.txUpdateMany).not.toHaveBeenCalled();
+    });
+
+    it('ADMIN không qua kiểm này (giữ như cũ): duyệt được cả khoản cùng SĐT', async () => {
+      const env = mk(pending, [{ id: 'u1', phone: '0912345678' }, { id: 'admin1', phone: '0912345678' }]);
+      await expect(env.svc.adminReview('admin1', 'c1', 'CONFIRMED')).resolves.toBeDefined();
+      expect(env.auditCreate).not.toHaveBeenCalled();
+    });
   });
 
   describe('Kế toán (byStaff) không được lật khoản sàn đã từ chối sang CONFIRMED', () => {
