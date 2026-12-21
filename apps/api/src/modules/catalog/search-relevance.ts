@@ -1,0 +1,174 @@
+import { Prisma } from '@prisma/client';
+import { FLOWER_OCCASIONS, PRICE_ANOMALY_MAX_VND } from '@tubutree/shared-types';
+import { andChannelProductSql } from './miniapp-restricted';
+import { foldVietnamese, likeContainsPattern, likePrefixPattern, likeTermPatterns } from './search-text';
+
+/**
+ * Xếp hạng và mở rộng từ khoá khi cờ `catalog.search_fuzzy_enabled` bật. Cờ tắt thì CatalogService dùng `textMatchSql` cũ, không đổi gì.
+ * Mọi thứ ở đây là bảng trong mã, không đọc DB: bảng do admin gõ (`search_synonyms`) vẫn chạy sau, ở `SearchMatchService.refine`.
+ */
+
+/**
+ * Cách gọi theo vùng miền, hai chiều: khách gõ cụm nào trong nhóm thì tìm thêm các cụm còn lại. Chỉ cụm từ hai từ trở lên: một từ như
+ * "lon" (lon nước), "bong" (bông tẩy trang) hay "lac" quá rộng. Cụm phải đứng trọn từ cả trong từ khoá lẫn trong tên hàng (`wordRegex`).
+ */
+export const DIALECT_GROUPS: ReadonlyArray<readonly string[]> = [
+  ['ba chi', 'ba roi'],
+  ['thit heo', 'thit lon'],
+  ['suon heo', 'suon lon'],
+  ['mo heo', 'mo lon'],
+  ['gio heo', 'gio lon'],
+  ['trai cay', 'hoa qua'],
+  ['dua leo', 'dua chuot'],
+  ['khoai mi', 'khoai san'],
+  ['ngo ri', 'rau mui'],
+  ['bap my', 'ngo my'],
+  ['ca loc', 'ca qua'],
+  ['bong hong', 'hoa hong'],
+  ['bong cuc', 'hoa cuc'],
+  ['bong lan', 'hoa lan'],
+  ['bong ly', 'hoa ly'],
+  ['bong sen', 'hoa sen'],
+  ['bong huong duong', 'hoa huong duong'],
+  ['bong cam chuong', 'hoa cam chuong'],
+  ['bong tulip', 'hoa tulip'],
+];
+
+export interface DialectVariant {
+  /** Từ khoá đã thay cụm (gấp dấu). */
+  query: string;
+  /** Cụm thay vào: tên hàng phải chứa cụm này trọn từ. */
+  phrase: string;
+}
+
+export interface SearchExpansion {
+  variants: DialectVariant[];
+  /** Thẻ sản phẩm khớp thêm (thẻ dịp của khu Hoa). */
+  tags: string[];
+}
+
+export const NO_EXPANSION: SearchExpansion = { variants: [], tags: [] };
+
+/** Trần số biến thể mỗi từ khoá: mỗi biến thể thêm một nhánh OR trong cùng câu SQL. */
+const MAX_VARIANTS = 4;
+
+export function dialectVariants(folded: string): DialectVariant[] {
+  const padded = ` ${folded} `;
+  const out: DialectVariant[] = [];
+  for (const group of DIALECT_GROUPS) {
+    const hit = group.find((p) => padded.includes(` ${p} `));
+    if (!hit) continue;
+    for (const phrase of group) {
+      if (phrase === hit) continue;
+      out.push({ query: padded.replace(` ${hit} `, ` ${phrase} `).trim(), phrase });
+    }
+  }
+  return out.slice(0, MAX_VARIANTS);
+}
+
+/** Dịp tặng (đã gấp dấu) → thẻ của khu Hoa (`FLOWER_OCCASIONS`, importer gắn). "giang sinh" là cách gọi khác của Noel. */
+const OCCASION_PHRASES: ReadonlyArray<readonly [phrase: string, tag: string]> = [
+  ...FLOWER_OCCASIONS.map((o) => [foldVietnamese(o.label), o.tag] as const),
+  ['giang sinh', 'dip-noel'],
+];
+
+/**
+ * Chữ đi kèm dịp mà vẫn là ý "tìm quà/hoa": "quà sinh nhật", "bó hoa tặng sinh nhật mẹ". Có chữ khác ("bánh sinh nhật", "nến sinh nhật") thì
+ * không đoán là hoa: tên hàng tự khớp như thường.
+ */
+const GIFT_WORDS = new Set([
+  'qua', 'tang', 'hoa', 'bo', 'gio', 'hop', 'set', 'ke', 'lang', 'binh', 'chuc', 'mung', 'dip', 'ngay', 'le', 'cho', 'me', 'ba', 'vo',
+  'chong', 'ban', 'nguoi', 'yeu', 'em', 'anh', 'chi', 'sep', 'dep', 'tuoi', 'y', 'nghia',
+]);
+
+export function occasionTags(folded: string): string[] {
+  const padded = ` ${folded} `;
+  const tags = new Set<string>();
+  for (const [phrase, tag] of OCCASION_PHRASES) {
+    if (!padded.includes(` ${phrase} `)) continue;
+    const rest = padded.replace(` ${phrase} `, ' ').trim().split(' ').filter(Boolean);
+    if (rest.every((w) => GIFT_WORDS.has(w))) tags.add(tag);
+  }
+  return [...tags];
+}
+
+export function expandQuery(raw: string): SearchExpansion {
+  const folded = foldVietnamese(raw);
+  return { variants: dialectVariants(folded), tags: occasionTags(folded) };
+}
+
+/**
+ * Chữ gõ khi bộ gõ tiếng Việt tắt: Telex ("nhaatj", "hongf", "ruwar", "ddaauf") và VNI ("ho62ng"). Chỉ dùng làm ứng viên sửa: người gọi chỉ
+ * nhận kết quả khi nó có trong từ vựng tên hàng và chữ gốc thì không (`correctPhrase`), nên "fuwa3e" hay "socks" không bị đổi.
+ */
+export function telexFold(word: string): string {
+  return word
+    .replace(/(?<=[a-z])[1-9]+(?=[a-z]|$)/g, '')
+    .replace(/dd/g, 'd')
+    .replace(/uow/g, 'uo')
+    .replace(/aa|aw/g, 'a')
+    .replace(/ee/g, 'e')
+    .replace(/oo|ow/g, 'o')
+    .replace(/uw/g, 'u')
+    .replace(/(?<=[aeiouy])[sfrxj](?=[bcdghklmnpqtv])/g, '')
+    .replace(/(?<=..)[sfrxj]$/, '');
+}
+
+const REGEX_SPECIAL = /[\\^$.|?*+()[\]{}]/g;
+const NOT_WORD = '[^a-z0-9]';
+
+/** Regex (cú pháp chung của JS và Postgres ARE) khớp cụm đã gấp dấu đứng trọn từ; giữa hai từ là một hay nhiều ký tự không chữ/số. */
+export function wordRegex(phrase: string): string {
+  const words = phrase.split(' ').filter(Boolean).map((w) => w.replace(REGEX_SPECIAL, (c) => `\\${c}`));
+  return `(^|${NOT_WORD})${words.join(`${NOT_WORD}+`)}($|${NOT_WORD})`;
+}
+
+function allTermsSql(q: string): Prisma.Sql {
+  const terms = likeTermPatterns(q).map((t) => Prisma.sql`p."nameSearch" LIKE ${t} ESCAPE '!'`);
+  return Prisma.sql`(${Prisma.join(terms, ' AND ')})`;
+}
+
+/** 2 = cả cụm đứng trọn từ, 1 = mọi từ đứng trọn từ (thứ tự nào cũng được), 0 = chỉ khớp chuỗi con ("hong" trong "khong"). */
+function tierSql(q: string): Prisma.Sql {
+  const folded = foldVietnamese(q);
+  const words = [...new Set(folded.split(' ').filter(Boolean))];
+  const each = words.map((w) => Prisma.sql`p."nameSearch" ~ ${wordRegex(w)}`);
+  return Prisma.sql`CASE WHEN p."nameSearch" ~ ${wordRegex(folded)} THEN 2 WHEN ${Prisma.join(each, ' AND ')} THEN 1 ELSE 0 END`;
+}
+
+/** Trần số id của bước khớp (bằng `TEXT_MATCH_LIMIT` của CatalogService). */
+export const RELEVANCE_MATCH_LIMIT = 2000;
+
+/**
+ * Bước khớp chính xác khi cờ bật: cùng điều kiện lọc với `textMatchSql` (mọi từ có trong tên, hoặc thẻ khớp nguyên văn), cộng biến thể vùng
+ * miền và thẻ dịp trong CÙNG một câu SQL. Xếp:
+ *  1. mức khớp (`tierSql`, lấy mức cao nhất giữa từ khoá gốc, các biến thể và thẻ);
+ *  2. còn hàng (cùng luật thẻ: có phân loại đang bán, giá thật, tồn > 0);
+ *  3. bán trong 30 ngày (`soldApp30d`, tín hiệu chuyển đổi gần nhất), rồi tổng đã bán, rồi nổi bật;
+ *  4. tên mở đầu bằng từ khoá, khớp cả cụm chuỗi con, id: chỉ để thứ tự ổn định.
+ * Mọi giá trị khách gõ là tham số ràng buộc; `ESCAPE '!'` là chữ trong câu. `isActive`/`approvalStatus` viết literal như `textMatchSql`.
+ */
+export function relevanceMatchSql(raw: string, exp: SearchExpansion, limit = RELEVANCE_MATCH_LIMIT): Prisma.Sql {
+  const tags = [...new Set([raw.toLowerCase(), ...exp.tags])];
+  const alts = exp.variants.map((v) => Prisma.sql`(${allTermsSql(v.query)} AND p."nameSearch" ~ ${wordRegex(v.phrase)})`);
+  const tagHit = Prisma.sql`p.tags && ARRAY[${Prisma.join(tags)}]::text[]`;
+  const match = Prisma.join([allTermsSql(raw), ...alts, tagHit], ' OR ');
+  // Khớp thẻ (dịp, hay thẻ khách gõ nguyên văn) cùng mức với khớp nguyên cụm: ý định đã rõ, bán chạy quyết thứ tự.
+  const tiers = Prisma.join([tierSql(raw), ...exp.variants.map((v) => tierSql(v.query)), Prisma.sql`CASE WHEN ${tagHit} THEN 2 ELSE 0 END`], ', ');
+  return Prisma.sql`
+    SELECT p.id FROM products p
+    WHERE p."isActive" = true
+      AND p."approvalStatus" = 'APPROVED'
+      ${andChannelProductSql('p')}
+      AND (${match})
+    ORDER BY GREATEST(${tiers}) DESC,
+      EXISTS (SELECT 1 FROM variations v WHERE v."productId" = p.id AND v."isActive" = true AND v.stock > 0
+        AND v."retailPrice" > ${PRICE_ANOMALY_MAX_VND} AND (v."salePrice" IS NULL OR v."salePrice" > ${PRICE_ANOMALY_MAX_VND})) DESC,
+      p."soldApp30d" DESC,
+      (p."soldExternal" + p."soldApp") DESC,
+      p."isFeatured" DESC,
+      (p."nameSearch" LIKE ${likePrefixPattern(raw)} ESCAPE '!') DESC,
+      (p."nameSearch" LIKE ${likeContainsPattern(raw)} ESCAPE '!') DESC,
+      p.id ASC
+    LIMIT ${limit}`;
+}

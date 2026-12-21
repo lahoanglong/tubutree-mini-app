@@ -23,6 +23,7 @@ import { safeErrorText } from '../../common/prisma-log-safe';
 import { ProductQuery } from './dto/product-query.dto';
 import type { BrandProductsQuery } from './dto/brand-products-query.dto';
 import { foldVietnamese, likeContainsPattern, likePrefixPattern, likeTermPatterns } from './search-text';
+import { NO_EXPANSION, relevanceMatchSql, type SearchExpansion } from './search-relevance';
 import { SearchMatchService } from './search-match.service';
 import { exactMatch, type TextMatch } from './search-fuzzy';
 import { CRON_TZ } from '../../common/cron-tz';
@@ -994,14 +995,18 @@ export class CatalogService {
     return hit && hit.expiresAt > Date.now() ? hit.match : undefined;
   }
 
-  private async exactIds(raw: string): Promise<string[]> {
-    const rows = await this.prisma.$queryRaw<{ id: string }[]>(textMatchSql(raw));
+  /** `exp` null (cờ gõ sai tắt): SQL cũ. Có `exp`: xếp hạng mới, kèm biến thể vùng miền và thẻ dịp của nó. */
+  private async exactIds(raw: string, exp: SearchExpansion | null): Promise<string[]> {
+    const sql = exp ? relevanceMatchSql(raw, exp, TEXT_MATCH_LIMIT) : textMatchSql(raw);
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>(sql);
     return rows.map((r) => r.id);
   }
 
   private async rememberMatch(raw: string, remember: boolean): Promise<TextMatch> {
-    const exact = await this.exactIds(raw);
-    const match = this.searchMatch ? await this.searchMatch.refine(raw, exact, (q) => this.exactIds(q)) : exactMatch(exact);
+    const exp = this.searchMatch ? await this.searchMatch.expansion(raw) : null;
+    const exact = await this.exactIds(raw, exp);
+    // Cụm đồng nghĩa/đã sửa chính tả của refine xếp như từ khoá gốc nhưng không mở rộng lại: biến thể đã tính cho từ khoá khách gõ.
+    const match = this.searchMatch ? await this.searchMatch.refine(raw, exact, (q) => this.exactIds(q, exp && NO_EXPANSION)) : exactMatch(exact);
     if (remember) {
       const key = this.matchKey(raw);
       // Xoá trước khi ghi: Map giữ vị trí cũ của khoá có sẵn, nên khoá vừa làm mới sẽ bị coi là cũ nhất và bỏ đầu tiên.

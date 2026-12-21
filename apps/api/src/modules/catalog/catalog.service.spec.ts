@@ -2729,14 +2729,14 @@ describe('CatalogService.list — tầng trưng bày (hàng chưa ảnh sau, h�
 });
 
 describe('CatalogService — bước chịu gõ sai (SearchMatchService)', () => {
-  function setup(refine: jest.Mock) {
+  function setup(refine: jest.Mock, expansion: () => Promise<unknown> = async () => null) {
     const findMany = jest.fn(async (args: { select?: unknown }) => (isRank(args) ? [{ id: 'p1' }, { id: 'p2' }] : [card('p1'), card('p2')]));
     const prisma = {
       product: { findMany: imgAware(findMany), count: jest.fn() },
       $transaction: jest.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
       $queryRaw: jest.fn().mockResolvedValue([]),
     } as unknown as PrismaService;
-    const searchMatch = { refine } as unknown as ConstructorParameters<typeof CatalogService>[4];
+    const searchMatch = { refine, expansion } as unknown as ConstructorParameters<typeof CatalogService>[4];
     return { svc: new CatalogService(prisma, undefined, undefined, undefined, searchMatch), prisma };
   }
 
@@ -2768,6 +2768,31 @@ describe('CatalogService — bước chịu gõ sai (SearchMatchService)', () =>
     expect(out).toMatchObject({ data: [], corrected: true, didYouMean: 'nước giặt' });
     const where = (prisma.product.findMany as jest.Mock).mock.calls.map((c) => JSON.stringify(c[0]?.where ?? {})).join(' ');
     expect(where).toContain('"in":["p2","p1"]');
+  });
+
+  it('cờ tắt (expansion null): bước khớp dùng SQL cũ, không có xếp hạng mới', async () => {
+    const refine = jest.fn(async (_q: string, ids: string[]) => ({ ids, corrected: false, didYouMean: null }));
+    const { svc, prisma } = setup(refine, async () => null);
+    await svc.list({ page: 1, limit: 20, q: 'rua chen' });
+    const sql = ((prisma.$queryRaw as jest.Mock).mock.calls[0] as unknown[])[0] as { sql: string };
+    expect(sql.sql).not.toContain('GREATEST');
+  });
+
+  it('cờ bật: bước khớp gốc mang biến thể + thẻ dịp; từ khoá phụ của refine xếp hạng mới nhưng không mở rộng lại', async () => {
+    const refine = jest.fn(async (_q: string, ids: string[], exact: (q: string) => Promise<string[]>) => {
+      await exact('thit ba chi heo');
+      return { ids, corrected: false, didYouMean: null };
+    });
+    const expansion = jest.fn(async () => ({ variants: [{ query: 'thit ba roi', phrase: 'ba roi' }], tags: ['dip-x'] }));
+    const { svc, prisma } = setup(refine, expansion);
+    await svc.list({ page: 1, limit: 20, q: 'thit ba chi' });
+    expect(expansion).toHaveBeenCalledWith('thit ba chi');
+    const calls = (prisma.$queryRaw as jest.Mock).mock.calls.map((c) => c[0] as { sql: string; values: unknown[] });
+    expect(calls[0]!.sql).toContain('GREATEST');
+    expect(calls[0]!.values).toEqual(expect.arrayContaining(['%roi%', 'dip-x']));
+    expect(calls[1]!.sql).toContain('GREATEST');
+    expect(calls[1]!.values).not.toContain('dip-x');
+    expect(calls[1]!.values).not.toContain('%roi%');
   });
 
   it('suggest giữ mảng; suggestWithMeta trả { items, corrected, didYouMean }', async () => {

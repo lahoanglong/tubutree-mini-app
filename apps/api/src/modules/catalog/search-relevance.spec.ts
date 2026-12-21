@@ -1,0 +1,153 @@
+import { Prisma } from '@prisma/client';
+import {
+  DIALECT_GROUPS,
+  dialectVariants,
+  expandQuery,
+  occasionTags,
+  relevanceMatchSql,
+  telexFold,
+  wordRegex,
+} from './search-relevance';
+import { foldVietnamese } from './search-text';
+
+const sqlText = (s: Prisma.Sql) => s.sql;
+
+describe('dialectVariants: từ vùng miền hai chiều, khớp nguyên từ', () => {
+  it('"thit ba chi" thêm biến thể "thit ba roi" (và ngược lại)', () => {
+    expect(dialectVariants('thit ba chi')).toEqual([{ query: 'thit ba roi', phrase: 'ba roi' }]);
+    expect(dialectVariants('ba roi rut suon')).toEqual([{ query: 'ba chi rut suon', phrase: 'ba chi' }]);
+  });
+
+  it('"bong hong" thêm "hoa hong"', () => {
+    expect(dialectVariants('bong hong do')).toEqual([{ query: 'hoa hong do', phrase: 'hoa hong' }]);
+  });
+
+  it('chỉ thay khi cụm đứng trọn từ: "bong hongkong" hay "thit bachi" không đổi', () => {
+    expect(dialectVariants('bong hongkong')).toEqual([]);
+    expect(dialectVariants('thit bachi')).toEqual([]);
+  });
+
+  it('không có cụm nào thì rỗng; nhiều cụm thì mỗi cụm một biến thể', () => {
+    expect(dialectVariants('nuoc giat')).toEqual([]);
+    const v = dialectVariants('thit heo ba chi');
+    expect(v).toEqual(expect.arrayContaining([
+      { query: 'thit lon ba chi', phrase: 'thit lon' },
+      { query: 'thit heo ba roi', phrase: 'ba roi' },
+    ]));
+  });
+
+  it('mỗi nhóm đã gấp dấu, không trùng cụm giữa các nhóm, không có cụm một từ (một từ như "lon", "bong" quá rộng)', () => {
+    const all = DIALECT_GROUPS.flat();
+    for (const p of all) {
+      expect(foldVietnamese(p)).toBe(p);
+      expect(p.split(' ').length).toBeGreaterThanOrEqual(2);
+    }
+    expect(new Set(all).size).toBe(all.length);
+  });
+});
+
+describe('occasionTags: ý định dịp tặng sang thẻ khu Hoa', () => {
+  it('"qua sinh nhat", "hoa sinh nhat", "sinh nhat" ra dip-sinh-nhat', () => {
+    expect(occasionTags('qua sinh nhat')).toEqual(['dip-sinh-nhat']);
+    expect(occasionTags('hoa sinh nhat')).toEqual(['dip-sinh-nhat']);
+    expect(occasionTags('sinh nhat')).toEqual(['dip-sinh-nhat']);
+    expect(occasionTags('bo hoa tang sinh nhat me')).toEqual(['dip-sinh-nhat']);
+  });
+
+  it('"giang sinh" và "noel" ra dip-noel; "khai truong", "chia buon", "tet"', () => {
+    expect(occasionTags('qua giang sinh')).toEqual(['dip-noel']);
+    expect(occasionTags('hoa noel')).toEqual(['dip-noel']);
+    expect(occasionTags('ke hoa khai truong')).toEqual(['dip-khai-truong']);
+    expect(occasionTags('hoa chia buon')).toEqual(['dip-chia-buon']);
+    expect(occasionTags('qua tet')).toEqual(['dip-tet']);
+  });
+
+  it('chữ còn lại không phải chữ quà/hoa thì không đoán ("banh sinh nhat", "banh tet", "nen sinh nhat")', () => {
+    expect(occasionTags('banh sinh nhat')).toEqual([]);
+    expect(occasionTags('banh tet')).toEqual([]);
+    expect(occasionTags('nen sinh nhat')).toEqual([]);
+  });
+
+  it('dịp phải đứng trọn từ ("tetra" không phải Tết)', () => {
+    expect(occasionTags('tetra')).toEqual([]);
+    expect(occasionTags('nuoc giat')).toEqual([]);
+  });
+});
+
+describe('telexFold: chữ gõ Telex/VNI khi bộ gõ tắt', () => {
+  it.each([
+    ['hongf', 'hong'],
+    ['nhaatj', 'nhat'],
+    ['chenf', 'chen'],
+    ['ruwar', 'rua'],
+    ['ddaauf', 'dau'],
+    ['thitj', 'thit'],
+    ['hoong', 'hong'],
+    ['ho62ng', 'hong'],
+    ['nha65t', 'nhat'],
+  ])('%s → %s', (raw, out) => {
+    expect(telexFold(raw)).toBe(out);
+  });
+
+  it('chữ thường không đổi', () => {
+    expect(telexFold('hong')).toBe('hong');
+    expect(telexFold('rua')).toBe('rua');
+  });
+});
+
+describe('wordRegex', () => {
+  it('ranh giới từ ở hai đầu, khoảng cách giữa các từ là ký tự không chữ/số', () => {
+    const re = new RegExp(wordRegex('ba roi'));
+    expect(re.test('thit ba roi rut suon 500g')).toBe(true);
+    expect(re.test('thit ba-roi')).toBe(true);
+    expect(re.test('thit baroi')).toBe(false);
+    expect(re.test('bao roi')).toBe(false);
+  });
+
+  it('escape ký tự đặc biệt của regex', () => {
+    const re = new RegExp(wordRegex('c++ 1.5l'));
+    expect(re.test('dau c++ 1.5l')).toBe(true);
+    expect(re.test('dau c 1x5l')).toBe(false);
+  });
+});
+
+describe('expandQuery', () => {
+  it('gộp biến thể vùng miền và thẻ dịp từ từ khoá thô có dấu', () => {
+    expect(expandQuery('Thịt ba chỉ')).toEqual({ variants: [{ query: 'thit ba roi', phrase: 'ba roi' }], tags: [] });
+    expect(expandQuery('Quà sinh nhật')).toEqual({ variants: [], tags: ['dip-sinh-nhat'] });
+  });
+});
+
+describe('relevanceMatchSql', () => {
+  it('mọi giá trị khách gõ là tham số ràng buộc, ESCAPE là chữ trong câu', () => {
+    const sql = relevanceMatchSql("x'; DROP TABLE products; --", { variants: [], tags: [] });
+    expect(sqlText(sql)).not.toContain('DROP');
+    expect(sqlText(sql)).toContain("ESCAPE '!'");
+    expect(sql.values).toEqual(expect.arrayContaining(["x'; drop table products; --"]));
+  });
+
+  it('xếp: khớp nguyên cụm/nguyên từ → còn hàng → bán 30 ngày → tổng bán → nổi bật', () => {
+    const s = sqlText(relevanceMatchSql('rua chen', { variants: [], tags: [] }));
+    const i = (needle: string) => s.indexOf(needle);
+    expect(i('GREATEST')).toBeGreaterThan(-1);
+    expect(i('EXISTS')).toBeGreaterThan(i('GREATEST'));
+    expect(i('"soldApp30d"')).toBeGreaterThan(i('EXISTS'));
+    expect(i('"soldExternal"')).toBeGreaterThan(i('"soldApp30d"'));
+    expect(i('"isFeatured"')).toBeGreaterThan(i('"soldExternal"'));
+  });
+
+  it('điều kiện isActive/approvalStatus viết literal (chỉ mục một phần dùng được)', () => {
+    const s = sqlText(relevanceMatchSql('rua chen', { variants: [], tags: [] }));
+    expect(s).toContain(`p."isActive" = true`);
+    expect(s).toContain(`p."approvalStatus" = 'APPROVED'`);
+  });
+
+  it('biến thể và thẻ dịp thêm vào cùng một câu (một lượt DB), thẻ đi qua &&', () => {
+    const sql = relevanceMatchSql('qua sinh nhat', { variants: [{ query: 'a b', phrase: 'a b' }], tags: ['dip-sinh-nhat'] });
+    expect(sqlText(sql)).toContain('p.tags &&');
+    // Món khớp thẻ (dịp, hay thẻ khách gõ nguyên văn) cùng mức với khớp nguyên cụm: ý định đã rõ, bán chạy quyết thứ tự.
+    const order = sqlText(sql).slice(sqlText(sql).indexOf('ORDER BY'));
+    expect(order.slice(0, order.indexOf('EXISTS'))).toMatch(/CASE WHEN p\.tags && ARRAY\[[^\]]+\]::text\[\] THEN 2 ELSE 0 END/);
+    expect(sql.values).toEqual(expect.arrayContaining(['dip-sinh-nhat', wordRegex('a b')]));
+  });
+});
