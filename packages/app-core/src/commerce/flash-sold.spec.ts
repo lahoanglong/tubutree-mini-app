@@ -28,4 +28,18 @@ describe('flashSoldText', () => {
     expect(flashSoldText(0.6, false)).toBe('Đã bán 1%');
     expect(flashSoldText(89.6, false)).toBe('Sắp hết');
   });
+  it('còn 1–5 suất thật thì in đúng số "Còn n sản phẩm", thắng "Sắp hết" và phần trăm', () => {
+    expect(flashSoldText(40, false, 5)).toBe('Còn 5 sản phẩm');
+    expect(flashSoldText(95, false, 1)).toBe('Còn 1 sản phẩm');
+    expect(flashSoldText(0, false, 3)).toBe('Còn 3 sản phẩm');
+  });
+  it('còn nhiều, không biết, hoặc số rác thì giữ chữ cũ; hết suất thắng số còn', () => {
+    expect(flashSoldText(40, false, 6)).toBe('Đã bán 40%');
+    expect(flashSoldText(92, false, 20)).toBe('Sắp hết');
+    expect(flashSoldText(40, false)).toBe('Đã bán 40%');
+    expect(flashSoldText(40, false, 0)).toBe('Đã bán 40%');
+    expect(flashSoldText(40, false, Number.NaN)).toBe('Đã bán 40%');
+    expect(flashSoldText(40, false, 2.5)).toBe('Đã bán 40%');
+    expect(flashSoldText(100, true, 2)).toBe('Đã bán hết');
+  });
 });

@@ -63,4 +63,11 @@ describe('FlashSoldBar', () => {
     expect(fill()!.style.transform).toBe(scale);
     expect(screen.getByText(text)).toBeVisible();
   });
+
+  it('còn ít suất thật thì in đúng số còn; còn nhiều thì giữ phần trăm', () => {
+    const { rerender } = render(<FlashSoldBar soldPct={60} left={2} />);
+    expect(screen.getByText('Còn 2 sản phẩm')).toBeVisible();
+    rerender(<FlashSoldBar soldPct={60} left={40} />);
+    expect(screen.getByText('Đã bán 60%')).toBeVisible();
+  });
 });

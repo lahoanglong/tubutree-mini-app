@@ -43,6 +43,7 @@ import {
 } from '../pricing/redeem-cap';
 import { FlashSaleService } from '../flash-sale/flash-sale.service';
 import { priceFlashLine } from '../flash-sale/flash-line-price';
+import { publicSoldPct } from '../flash-sale/flash-active';
 import { AnalyticsEventsService } from '../analytics/analytics-events.service';
 import { ComboService, goodsAfterComboOf, type ComboGroup } from '../storefront/combo.service';
 import {
@@ -417,11 +418,7 @@ export class CartService {
         isFlash: !!flash,
         flashSaleItemId: flash?.itemId ?? null,
         flashEndAt: flash?.endAt ?? null,
-        soldPct: flash
-          ? flash.quota > 0
-            ? Math.round((flash.soldCount / flash.quota) * 100)
-            : 0
-          : null,
+        soldPct: flash ? publicSoldPct({ quota: flash.quota, soldCount: flash.soldCount, variation: it.variation }) : null,
         flashLimitNotice,
         // Nơi giao (docs/2026-10-14-merchant-fulfilment-design.md mục 3): giỏ chia nhóm theo đây, checkout tách đơn theo đây.
         fulfiller,

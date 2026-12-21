@@ -55,4 +55,14 @@ describe('FlashSoldBar (web)', () => {
     expect(q('flash-sold-fill')!.style.transform).toBe(scale);
     expect(textOf()).toBe(text);
   });
+
+  it('còn ít suất thật thì in đúng số còn', () => {
+    mount(<FlashSoldBar soldPct={60} left={2} />);
+    expect(textOf()).toBe('Còn 2 sản phẩm');
+  });
+
+  it('hết suất thắng số còn', () => {
+    mount(<FlashSoldBar soldPct={100} soldOut left={2} />);
+    expect(textOf()).toBe('Đã bán hết');
+  });
 });

@@ -632,6 +632,8 @@ export interface FlashSaleActiveItem {
   salePrice?: number | null;
   soldCount: number;
   quota: number;
+  /** Như `FlashSaleActiveItem.stockLeft` của app-core. */
+  stockLeft?: number;
   endAt: string;
   /** Giờ máy chủ lúc dựng danh sách; thiếu thì app dùng đồng hồ điện thoại. */
   serverNow?: string;

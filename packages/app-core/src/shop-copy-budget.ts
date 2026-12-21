@@ -35,6 +35,7 @@ export const SHOP_COPY_MAX: Record<string, number | null> = {
   'flash.justOpened': 16,
   'flash.soldPct': 16,
   'flash.almostGone': 16,
+  'flash.leftN': 16,
   'flash.soldOut': 16,
   'flash.outOfStock': 16,
   'flash.limit': 20,

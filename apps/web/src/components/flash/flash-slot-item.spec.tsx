@@ -39,6 +39,14 @@ describe('FlashSlotItem (web): khung đang diễn ra', () => {
     expect(c.textContent).toContain('Đã bán 60%');
   });
 
+  it('máy chủ báo tồn thật là giới hạn (stockLeft) thì thanh in đúng số còn', () => {
+    expect(show({ ...ITEM, stockLeft: 3 }).textContent).toContain('Còn 3 sản phẩm');
+  });
+
+  it('suất còn ít mà kho dư (không stockLeft) thì không in số còn', () => {
+    expect(show({ ...ITEM, soldCount: 9 }).textContent).not.toContain('Còn ');
+  });
+
   it('trình đọc nghe "Tối đa 5 sản phẩm mỗi khách, 500g", không nghe "gạch chéo" (F10a)', () => {
     const c = show({ ...ITEM, variationName: '500g' });
     expect(c.querySelector('[data-ds-part="note"]')!.getAttribute('aria-hidden')).toBe('true');

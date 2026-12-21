@@ -112,6 +112,19 @@ describe('FlashSaleService.listSlotItems', () => {
     expect(res.slot).toMatchObject({ id: 's1', status: 'LIVE', itemCount: 3 });
   });
 
+  it('suất công khai kẹp theo tồn kho thật, không vượt suất gốc; hết kho thì quota bằng số đã bán', async () => {
+    const withStock = (id: string, stock: number, soldCount = 3) => slotItem({ id, soldCount, variation: { ...slotItem().variation, stock } });
+    const { call } = run(sale({ items: [withStock('low', 4), withStock('plenty', 500), withStock('empty', 0), withStock('over', 9, 12), withStock('mid', 5, 9)] }));
+    const res = await call();
+    expect(res.items.map((i) => [i.itemId, i.soldCount, i.quota, i.soldOut, i.stockLeft])).toEqual([
+      ['low', 3, 7, false, 4],
+      ['plenty', 3, 10, false, undefined],
+      ['empty', 3, 3, true, undefined],
+      ['over', 12, 10, true, undefined],
+      ['mid', 9, 10, false, undefined],
+    ]);
+  });
+
   it('thẻ món có đủ trường: tên phân loại chỉ khi sản phẩm nhiều phân loại, categoryIds, perUserLimit, giá', async () => {
     const { call, groupBy } = run(sale(), NOW, [{ productId: 'p1', _count: { _all: 3 } }]);
     const res = await call();
@@ -173,6 +186,15 @@ describe('FlashSaleService.listActive mở rộng', () => {
     const prisma = { flashSaleItem: { findMany: jest.fn().mockResolvedValue(rows) }, variation: { groupBy: jest.fn().mockResolvedValue([]) } };
     expect((await svcWith(prisma).listActive(NOW, 2)).map((i) => i.itemId)).toEqual(['a', 'c']);
     expect((await svcWith(prisma).listActive(NOW)).map((i) => i.itemId)).toEqual(['a', 'c', 'd']);
+  });
+
+  it('suất công khai kẹp theo tồn kho thật: suất 10 đã bán 3 mà kho còn 2 thì quota 5 (còn đúng 2), kho dư thì giữ quota', async () => {
+    const stockOf = (stock: number) => ({ ...row().variation, stock });
+    const rows = [row({ id: 'low', variation: stockOf(2) }), row({ id: 'plenty', variation: stockOf(50) }), row({ id: 'big', quota: 500, soldCount: 10, variation: stockOf(137) })];
+    const prisma = { flashSaleItem: { findMany: jest.fn().mockResolvedValue(rows) }, variation: { groupBy: jest.fn().mockResolvedValue([]) } };
+    const res = await svcWith(prisma).listActive(NOW);
+    // Tồn 137 (> 20) không lộ qua quota - soldCount: giữ suất gốc 500.
+    expect(res.map((i) => [i.itemId, i.soldCount, i.quota, i.stockLeft])).toEqual([['low', 3, 5, 2], ['plenty', 3, 10, undefined], ['big', 10, 500, undefined]]);
   });
 });
 

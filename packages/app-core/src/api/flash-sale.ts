@@ -13,7 +13,10 @@ export interface FlashSaleActiveItem {
   retailPrice: number;
   salePrice?: number | null;
   soldCount: number;
+  /** Suất công khai: tồn thật ≤ 20 và thấp hơn suất còn thì máy chủ kẹp phần còn lại theo tồn, nên "Đã bán %" không hứa hàng kho không có. */
   quota: number;
+  /** Tồn thật 1–20 khi chính tồn là giới hạn; thẻ in "Còn n sản phẩm". API cũ hoặc tồn dư thì không có. */
+  stockLeft?: number;
   endAt: string;
   /** Giờ máy chủ lúc dựng danh sách; thiếu thì app dùng đồng hồ máy khách. */
   serverNow?: string;
@@ -72,7 +75,10 @@ export interface FlashSlotItem {
   retailPrice: number;
   salePrice: number | null;
   soldCount: number;
+  /** Như `FlashSaleActiveItem.quota`: đã kẹp theo tồn kho thật. */
   quota: number;
+  /** Như `FlashSaleActiveItem.stockLeft`. */
+  stockLeft?: number;
   /** Hết suất hoặc hết hàng thật: vẫn hiện, mờ và nút khoá. */
   soldOut: boolean;
   perUserLimit: number;
