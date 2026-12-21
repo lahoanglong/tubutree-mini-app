@@ -1,6 +1,12 @@
-import type { OnModuleDestroy } from '@nestjs/common';
+import { Logger, type OnModuleDestroy } from '@nestjs/common';
 import type { ThrottlerStorage } from '@nestjs/throttler';
 import type { ThrottlerStorageRecord } from '@nestjs/throttler/dist/throttler-storage-record.interface';
+import type { SharedThrottleCounter, SharedThrottleHit } from './shared-throttle-counter';
+
+/** Khoá đếm bắt đầu bằng tiền tố này (do `sharedThrottleKey` của throttle.config dựng) thì đếm thêm ở kho chung mọi tiến trình. */
+export const SHARED_THROTTLE_KEY_PREFIX = 'shared:';
+/** Kho chung lỗi liên tục thì mỗi tiến trình chỉ ghi một dòng cảnh báo mỗi khoảng này. */
+const SHARED_WARN_EVERY_MS = 60_000;
 
 interface Entry {
   hits: number;
@@ -21,11 +27,57 @@ const secondsUntil = (at: number, now: number) => Math.ceil((at - now) / 1000);
  * Ngữ nghĩa đếm giữ như bản gốc: mỗi lượt sống `ttl` ms rồi tự trừ, lượt vượt `limit` thì chặn `blockDuration` ms, lượt bị chặn không đếm,
  * lượt đầu sau khi hết chặn đếm lại từ 1. Khác bản gốc: khoá hết lượt, hết chặn và hết cửa sổ thì bị xoá, để bộ nhớ không phình theo số IP/SĐT
  * từng gọi.
+ *
+ * Khoá có tiền tố `shared:` (trần tra đơn khách, D4) còn đếm ở kho chung (Redis) để nhiều tiến trình API chia một trần: lớp bộ nhớ vẫn luôn được
+ * ghi, kết quả là bên chặt hơn của hai lớp. Kho chung lỗi hay quá hạn thì lượt đó chỉ theo bộ nhớ: không chặn nhầm khách, cũng không bỏ trần.
  */
 export class PerKeyThrottlerStorage implements ThrottlerStorage, OnModuleDestroy {
+  private readonly logger = new Logger('ThrottlerStorage');
   private readonly entries = new Map<string, Entry>();
+  private sharedWarnedAt = 0;
+
+  constructor(private readonly shared?: SharedThrottleCounter) {}
 
   async increment(key: string, ttl: number, limit: number, blockDuration: number, throttlerName: string): Promise<ThrottlerStorageRecord> {
+    const local = this.incrementLocal(key, ttl, limit, blockDuration, throttlerName);
+    const sharedKey = this.sharedKeyOf(key, throttlerName);
+    if (!sharedKey) return local;
+    let remote: SharedThrottleHit;
+    try {
+      remote = await this.shared!.hit(sharedKey, ttl, limit, blockDuration);
+    } catch (err) {
+      this.warnShared(err);
+      return local;
+    }
+    return stricter(local, remote);
+  }
+
+  /** Như `blockedSeconds` nhưng tính cả khoá chặn ở kho chung (khoá `shared:`). Kho chung lỗi thì chỉ theo bộ nhớ. */
+  async blockedSecondsAcross(key: string, throttlerName: string): Promise<number> {
+    const local = this.blockedSeconds(key, throttlerName);
+    const sharedKey = this.sharedKeyOf(key, throttlerName);
+    if (!sharedKey) return local;
+    try {
+      return Math.max(local, Math.ceil((await this.shared!.blockedMs(sharedKey)) / 1000));
+    } catch (err) {
+      this.warnShared(err);
+      return local;
+    }
+  }
+
+  private sharedKeyOf(key: string, throttlerName: string): string | undefined {
+    if (!this.shared || !key.startsWith(SHARED_THROTTLE_KEY_PREFIX)) return undefined;
+    return `${throttlerName}:${key.slice(SHARED_THROTTLE_KEY_PREFIX.length)}`;
+  }
+
+  private warnShared(err: unknown): void {
+    const now = Date.now();
+    if (now - this.sharedWarnedAt < SHARED_WARN_EVERY_MS) return;
+    this.sharedWarnedAt = now;
+    this.logger.warn(`Kho đếm trần chung lỗi (${err instanceof Error ? err.name : 'lỗi'}): trần tra đơn tạm chỉ đếm trong bộ nhớ tiến trình này.`);
+  }
+
+  private incrementLocal(key: string, ttl: number, limit: number, blockDuration: number, throttlerName: string): ThrottlerStorageRecord {
     const id = entryId(throttlerName, key);
     const now = Date.now();
     let entry = this.entries.get(id);
@@ -104,4 +156,15 @@ export class PerKeyThrottlerStorage implements ThrottlerStorage, OnModuleDestroy
     for (const timer of entry.timers) clearTimeout(timer);
     entry.timers.clear();
   }
+}
+
+/** Bên chặt hơn của hai lớp: chặn nếu một trong hai chặn, đếm và thời gian lấy số lớn hơn. */
+function stricter(local: ThrottlerStorageRecord, remote: SharedThrottleHit): ThrottlerStorageRecord {
+  const remoteSeconds = Math.ceil(remote.ms / 1000);
+  return {
+    totalHits: Math.max(local.totalHits, remote.hits),
+    timeToExpire: Math.max(local.timeToExpire, remote.blocked ? 0 : remoteSeconds),
+    isBlocked: local.isBlocked || remote.blocked,
+    timeToBlockExpire: Math.max(local.isBlocked ? local.timeToBlockExpire : 0, remote.blocked ? remoteSeconds : 0),
+  };
 }

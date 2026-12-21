@@ -96,7 +96,7 @@ export class AppThrottlerGuard extends ThrottlerGuard {
         this.commonOptions.generateKey!;
       const key = generateKey(context, await getTracker(req, context), name);
       if (PHONE_KEYED_THROTTLERS.has(name) && key !== trigger.key) continue;
-      longest = Math.max(longest, storage.blockedSeconds(key, name));
+      longest = Math.max(longest, await storage.blockedSecondsAcross(key, name));
     }
     return longest;
   }

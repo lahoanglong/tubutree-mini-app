@@ -1,8 +1,12 @@
-import { applyDecorators, type DynamicModule, type ExecutionContext, SetMetadata } from '@nestjs/common';
-import { Throttle, ThrottlerModule, type ThrottlerModuleOptions } from '@nestjs/throttler';
+import { getQueueToken } from '@nestjs/bullmq';
+import { applyDecorators, type DynamicModule, type ExecutionContext, Logger, SetMetadata } from '@nestjs/common';
+import { Throttle, type ThrottlerGenerateKeyFunction, ThrottlerModule, type ThrottlerModuleOptions } from '@nestjs/throttler';
+import type { Queue } from 'bullmq';
 import { createHash } from 'node:crypto';
+import { QUEUE_NOTIFICATIONS } from '../../jobs/queues';
 import { safeEqualStrings } from '../safe-equal';
-import { PerKeyThrottlerStorage } from './per-key-throttler.storage';
+import { PerKeyThrottlerStorage, SHARED_THROTTLE_KEY_PREFIX } from './per-key-throttler.storage';
+import { RedisThrottleCounter, type SharedThrottleCounter, THROTTLE_SHARED_COUNTER } from './shared-throttle-counter';
 import type { Request } from 'express';
 
 /**
@@ -47,12 +51,12 @@ export function hasValidBypass(req: Request): boolean {
 const isBypass = (ctx: ExecutionContext): boolean => hasValidBypass(ctx.switchToHttp().getRequest<Request>());
 
 /**
- * Route đăng nhập/refresh/OTP (gắn @AuthThrottle) không bao giờ được miễn trần bằng `x-throttle-bypass`: mọi lượt gọi các route này đến từ
- * trình duyệt/Mini App của khách chứ không phải SSR của web, nên token SSR lộ ra cũng không gỡ được trần chống dò mã và dò phiên.
- * Route tra đơn khách (@LookupThrottle) không thuộc nhóm này và giữ cách bỏ qua như trước.
+ * Route đăng nhập/refresh/OTP (@AuthThrottle) và tra đơn khách (@LookupThrottle) không bao giờ được miễn trần bằng `x-throttle-bypass`: mọi lượt
+ * gọi các route này đến từ trình duyệt/Mini App của khách chứ không phải SSR của web, nên token SSR lộ ra cũng không gỡ được trần chống dò mã,
+ * dò phiên và dò mã đơn. Lượt mang token ở các route này chịu trần như khách thường và không ăn vào trần `ssr`.
  */
-const AUTH_NO_BYPASS = 'tubu:auth-no-bypass';
-const isBypassForRoute = (ctx: ExecutionContext): boolean => isBypass(ctx) && Reflect.getMetadata(AUTH_NO_BYPASS, ctx.getHandler()) !== true;
+const NO_BYPASS = 'tubu:auth-no-bypass';
+const isBypassForRoute = (ctx: ExecutionContext): boolean => isBypass(ctx) && Reflect.getMetadata(NO_BYPASS, ctx.getHandler()) !== true;
 
 const AUTH_IP_THROTTLE = 'tubu:auth-ip-throttle';
 const LOOKUP_PHONE_THROTTLE = 'tubu:lookup-phone-throttle';
@@ -137,7 +141,7 @@ export const throttlerOptions: ThrottlerModuleOptions = {
       ttl: THROTTLE_TTL_MS,
       limit: AUTH_IDENTITY_LIMIT,
       setHeaders: false,
-      skipIf: (ctx: ExecutionContext) => isBypass(ctx) || Reflect.getMetadata(LOOKUP_PHONE_THROTTLE, ctx.getHandler()) !== true,
+      skipIf: (ctx: ExecutionContext) => isBypassForRoute(ctx) || Reflect.getMetadata(LOOKUP_PHONE_THROTTLE, ctx.getHandler()) !== true,
     },
     {
       // Chỉ route gắn @AccountSendThrottle (cần đăng nhập): trần gửi tin theo tài khoản, đổi IP hay số cũng không né được. ttl/limit thật ở decorator.
@@ -150,15 +154,40 @@ export const throttlerOptions: ThrottlerModuleOptions = {
   ],
 };
 
-/** Cấu hình throttle kèm bộ nhớ đếm riêng theo từng khoá (xem PerKeyThrottlerStorage), tạo mới cho mỗi app Nest. */
-export function createThrottlerOptions(): ThrottlerModuleOptions {
-  return { ...throttlerOptions, storage: new PerKeyThrottlerStorage() };
+/**
+ * Cấu hình throttle kèm bộ nhớ đếm riêng theo từng khoá (xem PerKeyThrottlerStorage), tạo mới cho mỗi app Nest. `shared`: kho chung giữa các
+ * tiến trình cho các trần dựng khoá bằng `sharedThrottleKey`; không có thì mọi trần chỉ đếm trong bộ nhớ.
+ */
+export function createThrottlerOptions(shared?: SharedThrottleCounter): ThrottlerModuleOptions {
+  return { ...throttlerOptions, storage: new PerKeyThrottlerStorage(shared) };
 }
 
-/** ThrottlerModule của app: factory nên mỗi app (kể cả app dựng trong test) có bộ nhớ riêng, đóng app thì huỷ hẹn giờ. */
+/**
+ * ThrottlerModule của app: factory nên mỗi app (kể cả app dựng trong test) có bộ nhớ riêng, đóng app thì huỷ hẹn giờ. Kho chung là Redis trên
+ * kết nối sẵn có của hàng đợi thông báo (QueueModule @Global, không mở kết nối mới); app dựng thiếu QueueModule (test) thì chỉ có bộ nhớ.
+ */
 export function throttlerRootModule(): DynamicModule {
-  return ThrottlerModule.forRootAsync({ useFactory: createThrottlerOptions });
+  return ThrottlerModule.forRootAsync({
+    inject: [
+      { token: THROTTLE_SHARED_COUNTER, optional: true },
+      { token: getQueueToken(QUEUE_NOTIFICATIONS), optional: true },
+    ],
+    useFactory: (counter?: SharedThrottleCounter, queue?: Queue) => {
+      const shared = counter ?? (queue ? new RedisThrottleCounter(queue) : undefined);
+      if (!shared && process.env.NODE_ENV === 'production') {
+        new Logger('Throttle').warn('Không có Redis cho trần dùng chung: trần tra đơn khách chỉ đếm trong bộ nhớ từng tiến trình.');
+      }
+      return createThrottlerOptions(shared);
+    },
+  });
 }
+
+/**
+ * Khoá đếm của trần cần chia giữa các tiến trình: như khoá mặc định của throttler 6.5 (băm lớp + handler + tên trần + tracker, nên kho chung không
+ * giữ IP, mã đơn hay SĐT thô) cộng tiền tố để PerKeyThrottlerStorage đếm thêm ở kho chung.
+ */
+export const sharedThrottleKey: ThrottlerGenerateKeyFunction = (context, tracker, name) =>
+  `${SHARED_THROTTLE_KEY_PREFIX}${createHash('sha256').update(`${context.getClass().name}-${context.getHandler().name}-${name}-${tracker}`).digest('hex')}`;
 
 /**
  * Route tra cứu khách mà nhân viên CSKH không được quét hàng loạt: trần `limit` lượt mỗi phút cho mỗi tài khoản nhân viên (STAFF),
@@ -174,7 +203,7 @@ export function StaffLookupThrottle(limit: number = STAFF_LOOKUP_LIMIT) {
  * Request không có định danh (sai định dạng, sẽ bị ValidationPipe trả 400) rơi về đếm theo IP.
  */
 export function AuthThrottle(identify: AuthIdentity) {
-  return applyDecorators(SetMetadata(AUTH_NO_BYPASS, true), identityThrottle('auth', identify, AUTH_IDENTITY_LIMIT, AUTH_IP_LIMIT));
+  return applyDecorators(SetMetadata(NO_BYPASS, true), identityThrottle('auth', identify, AUTH_IDENTITY_LIMIT, AUTH_IP_LIMIT));
 }
 
 /**
@@ -198,12 +227,16 @@ export interface LookupSecondaryThrottle {
 /**
  * Route công khai tra theo hai thứ khách gõ (mã đơn + SĐT): trần theo mã để nhiều IP không chia nhau dò một mã, trần theo SĐT để người biết SĐT
  * không dò cạn mã (mã đơn chỉ có 10^5 giá trị mỗi ngày) dù đổi IP, cộng trần theo IP để một máy không quét nhiều mã.
+ * Cả ba trần đếm chung mọi tiến trình API (`sharedThrottleKey`) và không được miễn bằng `x-throttle-bypass` (D4).
  */
 export function LookupThrottle(identify: AuthIdentity, identityLimit: number, ipLimit: number, secondary: LookupSecondaryThrottle) {
   return applyDecorators(
-    identityThrottle('lookup', identify, identityLimit, ipLimit),
+    SetMetadata(NO_BYPASS, true),
+    identityThrottle('lookup', identify, identityLimit, ipLimit, sharedThrottleKey),
     SetMetadata(LOOKUP_PHONE_THROTTLE, true),
-    Throttle({ lookupPhone: { ttl: secondary.ttlMs, limit: secondary.limit, getTracker: hashedTracker('lookup-phone', secondary.identify) } }),
+    Throttle({
+      lookupPhone: { ttl: secondary.ttlMs, limit: secondary.limit, getTracker: hashedTracker('lookup-phone', secondary.identify), generateKey: sharedThrottleKey },
+    }),
   );
 }
 
@@ -234,12 +267,12 @@ export function throttleRefusalOf(handler: object): ThrottleRefusal | undefined 
   return Reflect.getMetadata(THROTTLE_REFUSAL, handler) as ThrottleRefusal | undefined;
 }
 
-function identityThrottle(prefix: string, identify: AuthIdentity, identityLimit: number, ipLimit: number) {
+function identityThrottle(prefix: string, identify: AuthIdentity, identityLimit: number, ipLimit: number, generateKey?: ThrottlerGenerateKeyFunction) {
   return applyDecorators(
     SetMetadata(AUTH_IP_THROTTLE, true),
     Throttle({
-      default: { ttl: THROTTLE_TTL_MS, limit: identityLimit, getTracker: hashedTracker(prefix, identify) },
-      authIp: { ttl: THROTTLE_TTL_MS, limit: ipLimit },
+      default: { ttl: THROTTLE_TTL_MS, limit: identityLimit, getTracker: hashedTracker(prefix, identify), generateKey },
+      authIp: { ttl: THROTTLE_TTL_MS, limit: ipLimit, generateKey },
     }),
   );
 }

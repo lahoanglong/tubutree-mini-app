@@ -349,15 +349,15 @@ describe('AppThrottlerGuard (Q-22)', () => {
       expect(count429(codes)).toBe(0);
     });
 
-    it('tra đơn khách (@LookupThrottle) không bị ảnh hưởng: bypass vẫn miễn trần mã/IP như cũ', async () => {
+    it('D4: tra đơn khách (@LookupThrottle) cũng không được miễn: token lộ không gỡ được trần chống dò mã đơn', async () => {
       const codes = await hitMany(base, 8, (i) => ({
         path: '/probe/lookup-tight',
         method: 'POST',
-        ip: '203.0.113.64',
+        ip: `203.0.113.${64 + i}`,
         headers: { 'x-throttle-bypass': BYPASS },
         body: { code: 'MA-1', phone: `09000000${i}` },
       }));
-      expect(count429(codes)).toBe(0);
+      expect(count429(codes)).toBe(6);
     });
   });
 
