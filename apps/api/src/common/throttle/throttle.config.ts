@@ -2,7 +2,7 @@ import { getQueueToken } from '@nestjs/bullmq';
 import { applyDecorators, type DynamicModule, type ExecutionContext, Logger, SetMetadata } from '@nestjs/common';
 import { Throttle, type ThrottlerGenerateKeyFunction, ThrottlerModule, type ThrottlerModuleOptions } from '@nestjs/throttler';
 import type { Queue } from 'bullmq';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { QUEUE_NOTIFICATIONS } from '../../jobs/queues';
 import { safeEqualStrings } from '../safe-equal';
 import { PerKeyThrottlerStorage, SHARED_THROTTLE_KEY_PREFIX } from './per-key-throttler.storage';
@@ -110,6 +110,15 @@ export const anonymousIpTracker = (req: Record<string, unknown>): string => `ip:
 
 export const throttlerOptions: ThrottlerModuleOptions = {
   throttlers: [
+    {
+      // Đứng đầu: throttler 6.5 xét trần theo thứ tự mảng (cùng ttl) và dừng ở trần đầu tiên chặn. IP đã bị chặn thì lượt đó không đếm (không ghi
+      // Redis) cho mã đơn/SĐT/thiết bị nó gõ: kẻ đổi mã ngẫu nhiên mỗi lượt không đẻ được khoá mới trong Redis chung với hàng đợi (noeviction).
+      name: 'authIp',
+      ttl: THROTTLE_TTL_MS,
+      limit: AUTH_IP_LIMIT,
+      getTracker: (req) => `ip:${throttleIpTracker(req as unknown as Request)}`,
+      skipIf: (ctx: ExecutionContext) => isBypassForRoute(ctx) || Reflect.getMetadata(AUTH_IP_THROTTLE, ctx.getHandler()) !== true,
+    },
     { name: 'default', ttl: THROTTLE_TTL_MS, limit: THROTTLE_DEFAULT_LIMIT, skipIf: isBypassForRoute },
     {
       name: 'ssr',
@@ -126,13 +135,6 @@ export const throttlerOptions: ThrottlerModuleOptions = {
       skipIf: (ctx: ExecutionContext) =>
         Reflect.getMetadata(STAFF_LOOKUP_THROTTLE, ctx.getHandler()) !== true ||
         ctx.switchToHttp().getRequest<{ user?: { role?: string } }>().user?.role !== 'STAFF',
-    },
-    {
-      name: 'authIp',
-      ttl: THROTTLE_TTL_MS,
-      limit: AUTH_IP_LIMIT,
-      getTracker: (req) => `ip:${throttleIpTracker(req as unknown as Request)}`,
-      skipIf: (ctx: ExecutionContext) => isBypassForRoute(ctx) || Reflect.getMetadata(AUTH_IP_THROTTLE, ctx.getHandler()) !== true,
     },
     {
       // ttl/limit thật nằm ở decorator LookupThrottle của từng route. Không gửi header `X-RateLimit-*-lookupPhone`: số lượt còn lại đếm theo SĐT khách gõ,
@@ -183,11 +185,14 @@ export function throttlerRootModule(): DynamicModule {
 }
 
 /**
- * Khoá đếm của trần cần chia giữa các tiến trình: như khoá mặc định của throttler 6.5 (băm lớp + handler + tên trần + tracker, nên kho chung không
- * giữ IP, mã đơn hay SĐT thô) cộng tiền tố để PerKeyThrottlerStorage đếm thêm ở kho chung.
+ * Khoá đếm của trần cần chia giữa các tiến trình: lớp + handler + tên trần + tracker, cộng tiền tố để PerKeyThrottlerStorage đếm thêm ở kho chung.
+ * HMAC theo bí mật máy chủ (không phải SHA-256 trần): mã đơn và SĐT có ít giá trị, người chỉ đọc được Redis thử hết là biết ai vừa được tra.
+ * Đổi JWT_ACCESS_SECRET thì bộ đếm chung về 0 một lần, chấp nhận được.
  */
 export const sharedThrottleKey: ThrottlerGenerateKeyFunction = (context, tracker, name) =>
-  `${SHARED_THROTTLE_KEY_PREFIX}${createHash('sha256').update(`${context.getClass().name}-${context.getHandler().name}-${name}-${tracker}`).digest('hex')}`;
+  `${SHARED_THROTTLE_KEY_PREFIX}${createHmac('sha256', `tubu-throttle:${process.env.JWT_ACCESS_SECRET ?? ''}`)
+    .update(`${context.getClass().name}-${context.getHandler().name}-${name}-${tracker}`)
+    .digest('hex')}`;
 
 /**
  * Route tra cứu khách mà nhân viên CSKH không được quét hàng loạt: trần `limit` lượt mỗi phút cho mỗi tài khoản nhân viên (STAFF),

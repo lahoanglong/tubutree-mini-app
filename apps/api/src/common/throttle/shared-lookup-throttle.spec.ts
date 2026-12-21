@@ -1,5 +1,6 @@
 import { getQueueToken } from '@nestjs/bullmq';
-import { Controller, Get, Global, type INestApplication, Module, Post } from '@nestjs/common';
+import { Controller, type ExecutionContext, Get, Global, type INestApplication, Module, Post } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -8,7 +9,7 @@ import { QUEUE_NOTIFICATIONS } from '../../jobs/queues';
 import { Public } from '../decorators/public.decorator';
 import { AppThrottlerGuard } from './app-throttler.guard';
 import { type SharedThrottleCounter, type SharedThrottleHit, THROTTLE_SHARED_COUNTER } from './shared-throttle-counter';
-import { LookupThrottle, ThrottleRefusalMessage, throttlerRootModule } from './throttle.config';
+import { LookupThrottle, sharedThrottleKey, ThrottleRefusalMessage, throttlerRootModule } from './throttle.config';
 
 /**
  * D4 (security-pentest-audit-18-12): trần tra đơn khách phải đếm chung mọi tiến trình API. Hai app Nest dựng riêng (mỗi app một bộ nhớ throttle,
@@ -202,6 +203,29 @@ describe('D4: trần tra đơn khách đếm chung giữa các tiến trình', (
       expect(evalFn).toHaveBeenCalledTimes(3);
     } finally {
       await app.close();
+    }
+  });
+
+  it('IP đã bị chặn: lượt đổi mã/SĐT ngẫu nhiên không ghi thêm khoá mã hay SĐT vào Redis (Redis chung với hàng đợi, noeviction)', async () => {
+    for (let i = 0; i < 5; i++) expect(await status(lookup(a.base, '10.10.0.1', `FLOOD-${i}`, `09101000${i}0`))).toBe(201);
+    counter.calls.length = 0;
+    for (let i = 5; i < 15; i++) expect(await status(lookup(i % 2 ? b.base : a.base, '10.10.0.1', `FLOOD-${i}`, `0910100${String(i).padStart(2, '0')}0`))).toBe(429);
+    expect(counter.calls.filter((k) => !k.startsWith('authIp:'))).toEqual([]);
+  });
+
+  it('khoá Redis là HMAC theo bí mật máy chủ: không băm ngược được mã/SĐT bằng cách thử mọi giá trị khi chỉ đọc được Redis', () => {
+    const ctx = { getClass: () => ({ name: 'C' }), getHandler: () => ({ name: 'h' }) } as unknown as ExecutionContext;
+    const before = process.env.JWT_ACCESS_SECRET;
+    try {
+      process.env.JWT_ACCESS_SECRET = 'secret-one-0123456789abcdef0123456789';
+      const k1 = sharedThrottleKey(ctx, 'lookup:abc', 'default');
+      process.env.JWT_ACCESS_SECRET = 'secret-two-0123456789abcdef0123456789';
+      const k2 = sharedThrottleKey(ctx, 'lookup:abc', 'default');
+      expect(k1).not.toBe(k2);
+      expect(k1).not.toContain(createHash('sha256').update('C-h-default-lookup:abc').digest('hex'));
+    } finally {
+      if (before === undefined) delete process.env.JWT_ACCESS_SECRET;
+      else process.env.JWT_ACCESS_SECRET = before;
     }
   });
 

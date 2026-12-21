@@ -24,6 +24,8 @@ export const THROTTLE_SHARED_COUNTER = Symbol('THROTTLE_SHARED_COUNTER');
 export const THROTTLE_REDIS_PREFIX = 'tubu:throttle:';
 /** Trần nằm trên đường request: Redis chậm hơn mức này thì lượt đó chỉ đếm trong bộ nhớ tiến trình. */
 const THROTTLE_REDIS_TIMEOUT_MS = 500;
+const THROTTLE_REDIS_BREAKER_THRESHOLD = 3;
+const THROTTLE_REDIS_BREAKER_OPEN_MS = 30_000;
 
 // KEYS[1] bộ đếm, KEYS[2] khoá chặn; ARGV ttl ms, limit, block ms. Đọc chặn, đếm, đặt hạn và chuyển sang chặn trong một lệnh: các tiến trình
 // gọi cùng lúc không đếm hụt hay cùng lọt qua lượt cuối.
@@ -56,6 +58,9 @@ interface RedisLike {
  * offline của ioredis (lệnh dồn chạy sau sẽ đếm lệch); quá hạn đi qua breaker chung của withQueueTimeout. Người gọi rơi về bộ nhớ.
  */
 export class RedisThrottleCounter implements SharedThrottleCounter {
+  private failures = 0;
+  private openUntil = 0;
+
   constructor(private readonly queue: Pick<Queue, 'client'>) {}
 
   async hit(key: string, ttlMs: number, limit: number, blockMs: number): Promise<SharedThrottleHit> {
@@ -69,14 +74,27 @@ export class RedisThrottleCounter implements SharedThrottleCounter {
     return Math.max(0, await this.run('blocked', (c) => c.pttl(`${THROTTLE_REDIS_PREFIX}${key}:b`)));
   }
 
-  /** Hạn chờ phủ cả lúc chờ `queue.client`: kết nối chưa từng lên thì promise đó không resolve. */
-  private run<T>(label: string, fn: (c: RedisLike) => Promise<T>): Promise<T> {
+  /**
+   * Hạn chờ phủ cả lúc chờ `queue.client`: kết nối chưa từng lên thì promise đó không resolve. Không dùng breaker chung của hàng đợi
+   * (`breaker: false`): hạn 500 ms ngắn hơn hạn 2 s của enqueue, và lỗi "chưa sẵn sàng" không phải quá hạn, nên đếm chung sẽ mở breaker
+   * sai lúc Redis chỉ chậm hoặc xoá số lần quá hạn của enqueue lúc Redis sập. Breaker riêng: lỗi liên tiếp thì lỗi ngay một lúc.
+   */
+  private async run<T>(label: string, fn: (c: RedisLike) => Promise<T>): Promise<T> {
+    if (this.failures >= THROTTLE_REDIS_BREAKER_THRESHOLD && Date.now() < this.openUntil) throw new Error(`Kho đếm trần Redis tạm ngắt (${label})`);
     const command = this.queue.client.then((raw) => {
       const client = raw as unknown as RedisLike;
       if (client.status !== undefined && client.status !== 'ready') throw new Error(`Redis chưa sẵn sàng (${client.status})`);
       return fn(client);
     });
-    return withQueueTimeout(command, `throttle:${label}`, THROTTLE_REDIS_TIMEOUT_MS);
+    try {
+      const out = await withQueueTimeout(command, `throttle:${label}`, THROTTLE_REDIS_TIMEOUT_MS, { breaker: false });
+      this.failures = 0;
+      return out;
+    } catch (err) {
+      this.failures += 1;
+      if (this.failures >= THROTTLE_REDIS_BREAKER_THRESHOLD) this.openUntil = Date.now() + THROTTLE_REDIS_BREAKER_OPEN_MS;
+      throw err;
+    }
   }
 }
 

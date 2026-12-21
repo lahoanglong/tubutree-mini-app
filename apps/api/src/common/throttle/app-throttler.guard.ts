@@ -54,7 +54,7 @@ export class AppThrottlerGuard extends ThrottlerGuard {
 
   /**
    * Route gắn @ThrottleRefusalMessage trả 429 có `code` và câu tiếng Việt kèm số phút còn bị chặn; route khác giữ câu mặc định.
-   * Số phút lấy theo trần đang chặn LÂU NHẤT của route, không theo trần chạm trước (thư viện xét `default` → `authIp` → `lookupPhone` và ném ở
+   * Số phút lấy theo trần đang chặn LÂU NHẤT của route, không theo trần chạm trước (thư viện xét `authIp` → `default` → `lookupPhone` và ném ở
    * trần đầu tiên bị chặn), trừ trần SĐT: xem `longestActiveBlockSeconds`.
    */
   protected override async throwThrottlingException(context: ExecutionContext, detail: ThrottlerLimitDetail): Promise<void> {

@@ -1,4 +1,5 @@
 import type { Queue } from 'bullmq';
+import { QUEUE_BREAKER_THRESHOLD, QueueBreakerOpenError, QueueTimeoutError, resetQueueBreaker, withQueueTimeout } from '../../jobs/queue-timeout';
 import { RedisThrottleCounter, THROTTLE_REDIS_PREFIX } from './shared-throttle-counter';
 
 /** Lối lỗi của bộ đếm Redis (Lua chạy trên Redis thật ở test/integration-race/throttle-shared-counter-redis.race-spec.ts). */
@@ -25,9 +26,33 @@ describe('RedisThrottleCounter', () => {
   });
 
   it('Redis treo: hết hạn chờ ngắn thì lỗi', async () => {
+    resetQueueBreaker();
     const started = Date.now();
     await expect(counterWith({ status: 'ready', eval: () => new Promise(() => undefined) }).hit('k', 1000, 1, 1000)).rejects.toThrow();
     expect(Date.now() - started).toBeLessThan(2000);
+  });
+
+  describe('không đụng breaker chung của hàng đợi (enqueue checkout/thông báo)', () => {
+    const hang = () => new Promise<never>(() => undefined);
+    beforeEach(() => resetQueueBreaker());
+    afterAll(() => resetQueueBreaker());
+
+    it('Redis đang reconnecting: lượt tra đơn không xoá số lần quá hạn của enqueue, breaker vẫn mở đúng hẹn', async () => {
+      for (let i = 0; i < QUEUE_BREAKER_THRESHOLD - 1; i++) await expect(withQueueTimeout(hang(), 'enqueue', 5)).rejects.toThrow(QueueTimeoutError);
+      await expect(counterWith({ status: 'reconnecting', eval: jest.fn() }).hit('k', 1000, 1, 1000)).rejects.toThrow();
+      await expect(withQueueTimeout(hang(), 'enqueue', 5)).rejects.toThrow(QueueTimeoutError);
+      await expect(withQueueTimeout(Promise.resolve(1), 'enqueue', 5)).rejects.toThrow(QueueBreakerOpenError);
+    });
+
+    it('Redis chậm: quá hạn 500 ms của bộ đếm không mở breaker chung; bộ đếm tự ngắt riêng, lỗi ngay không gửi lệnh', async () => {
+      const evalFn = jest.fn(() => hang());
+      const counter = counterWith({ status: 'ready', eval: evalFn });
+      for (let i = 0; i < 3; i++) await expect(counter.hit('k', 1000, 1, 1000)).rejects.toThrow();
+      await expect(withQueueTimeout(Promise.resolve(7), 'enqueue', 5)).resolves.toBe(7);
+      evalFn.mockClear();
+      await expect(counter.hit('k', 1000, 1, 1000)).rejects.toThrow('tạm ngắt');
+      expect(evalFn).not.toHaveBeenCalled();
+    });
   });
 
   it('blockedMs: PTTL âm (không có khoá) là 0', async () => {
