@@ -66,7 +66,7 @@ export function ZoneSearch({ storefront, zone }: { storefront: string; zone: key
           e.preventDefault();
           if (active) remember(term);
         }}
-        className="flex min-h-11 items-center gap-2 rounded-control border border-[color:var(--color-border-default)] bg-white px-3"
+        className="flex min-h-11 items-center gap-2 rounded-control border border-[color:var(--color-border-default)] bg-[color:var(--color-bg-surface)] px-3"
       >
         <Search className="h-4 w-4 shrink-0 text-[color:var(--color-text-tertiary)]" aria-hidden="true" />
         <input
@@ -126,7 +126,7 @@ export function ZoneSearch({ storefront, zone }: { storefront: string; zone: key
           {failed && <p role="alert" className="text-sm text-danger-fg">Chưa tìm được, bạn thử lại nhé.</p>}
           {!failed && items && items.length === 0 && <p data-testid="zone-search-empty" className="text-sm text-[color:var(--color-text-secondary)]">Không thấy món nào khớp &ldquo;{term}&rdquo; trong khu này.</p>}
           {items && items.length > 0 && (
-            <ul data-testid="zone-search-results" className="divide-y divide-[color:var(--color-border-subtle)] rounded-control border border-[color:var(--color-border-subtle)] bg-white">
+            <ul data-testid="zone-search-results" className="divide-y divide-[color:var(--color-border-subtle)] rounded-control border border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-surface)]">
               {items.map((p) => (
                 <li key={p.id}>
                   <Link href={`/san-pham/${p.slug}`} onClick={() => remember(term)} className="flex min-h-11 items-center justify-between gap-3 px-3 py-2 text-sm">

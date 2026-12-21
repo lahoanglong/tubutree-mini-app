@@ -221,7 +221,7 @@ export default function ProductGallery({
             </button>
             <p
               aria-live="polite"
-              className="absolute bottom-2 right-2 rounded-full bg-[var(--color-bg-scrim)] px-2.5 py-0.5 text-xs font-medium text-[color:var(--color-text-inverse)] max-md:sr-only"
+              className="absolute bottom-2 right-2 rounded-full bg-[var(--color-bg-sheet-scrim)] px-2.5 py-0.5 text-xs font-medium text-[color:var(--color-text-inverse)] max-md:sr-only"
             >
               {active + 1}/{count}
             </p>

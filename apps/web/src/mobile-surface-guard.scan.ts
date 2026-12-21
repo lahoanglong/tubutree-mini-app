@@ -32,10 +32,13 @@ export function oversizedWidths(src: string): Hit[] {
 
 /** Nền tối ĐẶC (không độ trong suốt): bg-black, bg-stone-900/950, bg-slate/gray/zinc/neutral-900, nền hex rất tối. */
 export function darkSolidSurfaces(src: string): Hit[] {
-  return collect(src, /(?:^|[\s"'`])(?:bg-black|bg-(?:stone|slate|gray|zinc|neutral)-(?:900|950)|bg-\[#(?:0|1)[0-9a-fA-F]{5}\])(?![\w/-])/g);
+  return collect(src, /(?:^|[\s"'`])(?:bg-black|bg-(?:stone|slate|gray|zinc|neutral)-(?:900|950)|bg-\[#(?:0|1)[0-9a-fA-F]{5}\]|bg-\[(?:color:)?var\(--color-bg-inverse\)\])(?![\w/-])/g);
 }
 
-/** Lớp phủ tối nặng: nền đen/xám đậm với độ đục từ 60% trở lên. */
+/** Lớp phủ tối nặng: nền đen/xám đậm với độ đục từ 60% trở lên, kể cả token phủ tối của tokens.css (scrim 60%, sheet-scrim 70%, lightbox 90%). */
 export function heavyDarkOverlays(src: string): Hit[] {
-  return collect(src, /(?:^|[\s"'`])bg-(?:black|stone-900|stone-950)\/(\d{2,3})\b/g, (m) => Number(m[1]) >= 60);
+  return [
+    ...collect(src, /(?:^|[\s"'`])bg-(?:black|stone-900|stone-950)\/(\d{2,3})\b/g, (m) => Number(m[1]) >= 60),
+    ...collect(src, /(?:^|[\s"'`])bg-\[(?:color:)?var\(--color-bg-(?:scrim|sheet-scrim|lightbox)\)\]/g),
+  ].sort((a, b) => a.line - b.line);
 }
