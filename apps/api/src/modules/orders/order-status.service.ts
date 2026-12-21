@@ -15,6 +15,7 @@ import { LoyaltyService } from '../loyalty/loyalty.service';
 import { AffiliateService } from '../affiliate/affiliate.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { orderConfirmedData } from '../notifications/order-confirmed-data';
+import { lockWheelUserOfOwner } from '../event-wheel/event-wheel-tickets';
 import { OrderReversalService, type ReversalResult } from './order-reversal.service';
 import { partialReturnTotals } from './return-ledger';
 import { COD_HAND_REFUND_NOTE, HELD_RETURN_UNVERIFIED_REF, recordCodReturnUnverified } from './refund-queue';
@@ -351,9 +352,9 @@ export class OrderStatusService {
     // Pancake đã nhận lệnh huỷ trước lần lật này: lỗi/thua ở đây để đơn Tubu còn sống mà kho không còn đơn.
     const won = await this.prisma.$transaction(async (tx) => {
       // Đơn đã giao bị trả/huỷ sẽ thu lượt vòng quay (khoá event-wheel:user). Lấy khoá đó TRƯỚC khoá dòng orders, cùng chiều với gộp tài khoản,
-      // nếu không hai bên chờ nhau thành 40P01.
-      if (from === 'DELIVERED' && (targetStatus === 'CANCELLED' || targetStatus === 'RETURNED') && order.userId) {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`event-wheel:user:${order.userId}`}, 0))`;
+      // nếu không hai bên chờ nhau thành 40P01. Chủ đọc lại trong tx: order.userId đọc ngoài tx có thể là khách vừa gộp vào tài khoản khác.
+      if (from === 'DELIVERED' && (targetStatus === 'CANCELLED' || targetStatus === 'RETURNED')) {
+        await lockWheelUserOfOwner(tx, async () => (await tx.order.findUniqueOrThrow({ where: { id: order.id }, select: { userId: true } })).userId);
       }
       const flip = await tx.order.updateMany({
         // Đã PAID lúc đọc mà bị hoàn/huỷ thanh toán chen giữa thì không được giao tiếp trên ảnh chụp cũ.

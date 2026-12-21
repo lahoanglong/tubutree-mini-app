@@ -14,6 +14,7 @@ import { LoyaltyService } from '../loyalty/loyalty.service';
 import { AffiliateService } from '../affiliate/affiliate.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { GameOrderWaterService } from '../game/game-order-water.service';
+import { lockWheelUserOfOwner } from '../event-wheel/event-wheel-tickets';
 import { isMoneyBackable, OrderReversalService, type PartialReversalResult, type RefundOutcome } from './order-reversal.service';
 import { sendReferralNotices, type ReferralNotice } from '../wallet/referral-notify';
 import { computeReturnShares, type AllocOrder, type ReturnShares } from './refund-allocation';
@@ -457,8 +458,9 @@ export class OrderReturnsService {
     const standardPointsExpiresAt = await this.loyalty.pointsExpiresAt(new Date());
     const approve = () => this.prisma.$transaction(async (tx) => {
       // Khoá vòng quay của khách trước yêu cầu trả và đơn: phần đảo tiền lấy lại lượt quay (revokeOrderMissionTickets) cần khoá này, mà gộp tài
-      // khoản lấy nó trước return_requests rồi orders. Lấy sau là chờ ngược chiều (40P01).
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`event-wheel:user:${req.userId}`}, 0))`;
+      // khoản lấy nó trước return_requests rồi orders. Lấy sau là chờ ngược chiều (40P01). Chủ đọc lại trong tx: req.userId đọc ở trên có thể
+      // là khách vừa gộp vào tài khoản khác.
+      await lockWheelUserOfOwner(tx, async () => (await tx.returnRequest.findUnique({ where: { id }, select: { userId: true } }))?.userId);
       const approved = await tx.returnRequest.updateMany({
         where: { id, status: 'REQUESTED' },
         data: { status: 'APPROVED', adminNote: note, reviewedBy: adminId, reviewedAt: new Date() },
