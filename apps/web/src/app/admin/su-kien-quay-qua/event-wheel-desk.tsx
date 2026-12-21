@@ -19,6 +19,7 @@ const TYPES = [
   ['VOUCHER', 'Mã giảm giá'],
   ['POINTS', 'Điểm Xanh'],
   ['EXTRA_SPIN', 'Thêm lượt quay'],
+  ['NONE', 'Chúc may mắn'],
 ] as const;
 
 interface EventRow {

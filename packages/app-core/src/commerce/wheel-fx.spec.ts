@@ -10,6 +10,7 @@ import {
   wheelInviteUrl,
   wheelShareCardTitle,
   wheelShareable,
+  wheelCelebrates,
   wheelSlot,
   wheelTheme,
   WHEEL_THEMES,
@@ -203,6 +204,9 @@ describe('wheelShareCardTitle — tiêu đề thẻ chia sẻ lượt trúng', (
 describe('wheelShareable', () => {
   it('lượt quay thêm không mời chia sẻ, các quà khác có', () => {
     expect(wheelShareable('EXTRA_SPIN')).toBe(false);
+    expect(wheelShareable('NONE')).toBe(false);
+    expect(wheelCelebrates('NONE')).toBe(false);
+    for (const t of ['PHYSICAL_GIFT', 'VOUCHER', 'POINTS', 'EXTRA_SPIN']) expect(wheelCelebrates(t)).toBe(true);
     for (const t of ['PHYSICAL_GIFT', 'VOUCHER', 'POINTS']) expect(wheelShareable(t)).toBe(true);
   });
 });

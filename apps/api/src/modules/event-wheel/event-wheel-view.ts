@@ -154,6 +154,7 @@ export function wheelResultLine(r: {
   if (r.type === 'VOUCHER')
     return `${won} Mã đã lưu trong tài khoản, dùng được trong ${VOUCHER_VALID_DAYS} ngày khi thanh toán.`;
   if (r.type === 'EXTRA_SPIN') return 'Bạn được cộng thêm 1 lượt quay.';
+  if (r.type === 'NONE') return 'Lượt này chưa trúng quà. Chúc bạn may mắn ở lượt sau nhé!';
   return `${won} Điểm đã cộng vào tài khoản, dùng trừ tiền ở lần mua tới.`;
 }
 

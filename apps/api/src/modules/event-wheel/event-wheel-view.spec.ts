@@ -161,4 +161,8 @@ describe('chữ sau mỗi lượt quay (bản nháp 20/12 phần 2f)', () => {
     );
     expect(wheelResultLine({ type: 'EXTRA_SPIN', label: 'Thêm 1 lượt' })).toBe('Bạn được cộng thêm 1 lượt quay.');
   });
+
+  it('ô Chúc may mắn: không chúc mừng, không hứa quà', () => {
+    expect(wheelResultLine({ type: 'NONE', label: 'Chúc may mắn lần sau' })).toBe('Lượt này chưa trúng quà. Chúc bạn may mắn ở lượt sau nhé!');
+  });
 });

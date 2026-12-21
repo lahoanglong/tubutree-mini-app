@@ -1,6 +1,6 @@
 import type { HttpClient } from '../http';
 
-export type WheelPrizeType = 'PHYSICAL_GIFT' | 'VOUCHER' | 'POINTS' | 'EXTRA_SPIN';
+export type WheelPrizeType = 'PHYSICAL_GIFT' | 'VOUCHER' | 'POINTS' | 'EXTRA_SPIN' | 'NONE';
 
 export interface WheelMission {
   code: string;

@@ -5560,6 +5560,8 @@ enum SeasonalPrizeType {
   VOUCHER
   POINTS
   EXTRA_SPIN
+  /// "Chúc may mắn lần sau": không có quà; giải có suất mà hết suất thì rơi về ô này.
+  NONE
 }
 
 model SeasonalEventPrize {

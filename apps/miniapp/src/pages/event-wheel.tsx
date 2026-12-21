@@ -370,7 +370,7 @@ export default function EventWheelPage({ path }: { path: string }) {
           </>
         }
       >
-        {win && <WinArt key={win.id} imageUrl={win.imageUrl} theme={theme} />}
+        {win && FX.wheelCelebrates(win.type) && <WinArt key={win.id} imageUrl={win.imageUrl} theme={theme} />}
       </BottomSheet>
     </Page>
   );

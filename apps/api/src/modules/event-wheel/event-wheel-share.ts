@@ -34,7 +34,7 @@ export class EventWheelShareService {
       where: { id: spinId },
       select: { eventId: true, prizeId: true, prizeLabel: true, prizeType: true },
     });
-    if (!spin || spin.prizeType === 'EXTRA_SPIN') return null;
+    if (!spin || spin.prizeType === 'EXTRA_SPIN' || spin.prizeType === 'NONE') return null;
     const event = await this.prisma.seasonalEvent.findUnique({
       where: { id: spin.eventId },
       select: { slug: true, title: true, themeKey: true, bannerImage: true },

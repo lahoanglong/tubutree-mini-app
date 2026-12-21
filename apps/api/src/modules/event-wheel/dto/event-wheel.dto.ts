@@ -123,7 +123,7 @@ export class CloneSeasonalEventDto {
   @Type(() => Date) @IsDate() endsAt!: Date;
 }
 
-export const PRIZE_TYPES = ['PHYSICAL_GIFT', 'VOUCHER', 'POINTS', 'EXTRA_SPIN'] as const;
+export const PRIZE_TYPES = ['PHYSICAL_GIFT', 'VOUCHER', 'POINTS', 'EXTRA_SPIN', 'NONE'] as const;
 
 export class SavePrizeDto {
   @OptionalNotNull() @IsString() @MaxLength(64) id?: string;

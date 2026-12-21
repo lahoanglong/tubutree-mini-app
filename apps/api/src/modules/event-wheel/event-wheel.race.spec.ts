@@ -1260,3 +1260,35 @@ describe('Giáng Sinh 20/12: chịu tải', () => {
     expect(w.queryRaw).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('Ô "Chúc may mắn" (NONE): quà hết thì rơi về ô này, không chia sang điểm', () => {
+  const prizes = (gift: object) => [
+    { type: 'PHYSICAL_GIFT', weight: 1_000_000, totalQuota: 10, ...gift },
+    { type: 'POINTS', weight: 1_000 },
+    { type: 'NONE', weight: 1, label: 'Chúc may mắn lần sau' },
+  ];
+
+  it('quà đã hết suất: lượt bốc trúng quà rơi về Chúc may mắn, trừ 1 lượt, không cộng điểm', async () => {
+    for (let round = 0; round < 20; round++) {
+      const w = world({ prizes: prizes({ totalQuota: 1, claimedCount: 1 }), users: U, tickets: { u1: 1 } });
+      const out = await w.svc.spin(slug, 'u1', 'key-none-1');
+      expect(out.result.type).toBe('NONE');
+      expect(w.tickets('u1')).toBe(0);
+      expect(w.prizes[0].claimedCount).toBe(1);
+      expect(w.claims).toHaveLength(0);
+    }
+  });
+
+  it('quà hết kho (quà trúng chưa giao bằng tồn): khách sau rơi về Chúc may mắn', async () => {
+    for (let round = 0; round < 20; round++) {
+      const w = world({ prizes: prizes({}), users: U, tickets: { u1: 1, u2: 1 }, stock: 1 });
+      expect((await w.svc.spin(slug, 'u1', 'key-none-a')).result.type).toBe('PHYSICAL_GIFT');
+      expect((await w.svc.spin(slug, 'u2', 'key-none-b')).result.type).toBe('NONE');
+    }
+  });
+
+  it('còn quà: Chúc may mắn chỉ ra theo trọng số của nó', async () => {
+    const w = world({ prizes: prizes({}), users: U, tickets: { u1: 1 } });
+    expect((await w.svc.spin(slug, 'u1', 'key-none-c')).result.type).toBe('PHYSICAL_GIFT');
+  });
+});

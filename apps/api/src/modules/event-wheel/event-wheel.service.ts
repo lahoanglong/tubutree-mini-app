@@ -838,6 +838,8 @@ export class EventWheelService {
     const ok = prize.variationId != null && (await this.giftInStock(tx, prize.variationId));
     if (ok) return { pool: pool.filter((p) => p.type !== 'PHYSICAL_GIFT' || p.id === prize.id), prize };
     const rest = pool.filter((p) => p.type !== 'PHYSICAL_GIFT');
+    const luck = rest.find((p) => p.type === 'NONE');
+    if (luck) return { pool: rest, prize: luck };
     // Chỉ còn "Thêm 1 lượt": quay mãi không tốn lượt nào, coi như hết quà (cùng luật capPointsPool và reservePrize).
     if (rest.every((p) => p.type === 'EXTRA_SPIN')) return { pool: [], prize: null };
     return { pool: rest, prize: pickWeighted(rest, random01) };
@@ -888,6 +890,12 @@ export class EventWheelService {
         WHERE "id" = ${prize.id} AND "isActive" = true AND ("totalQuota" IS NULL OR "claimedCount" < LEAST("totalQuota", ${limit(prize)}::int))`;
       if (won === 1) return prize;
       pool = pool.filter((p) => p.id !== prize.id);
+      // Có ô "Chúc may mắn": giải vừa hết suất rơi về ô đó, không dồn tỉ lệ sang điểm hay quà khác.
+      const luck = pool.find((p) => p.type === 'NONE');
+      if (luck) {
+        preset = luck;
+        continue;
+      }
       // Còn lại toàn "Thêm 1 lượt" (ô điểm/quà vừa hết suất): quay mãi không tốn lượt nào, coi như hết quà.
       if (pool.length > 0 && pool.every((p) => p.type === 'EXTRA_SPIN')) return null;
       if (prize.type === 'PHYSICAL_GIFT') {

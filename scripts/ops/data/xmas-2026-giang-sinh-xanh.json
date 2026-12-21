@@ -1,0 +1,47 @@
+{
+  "note": "Bảng quà chủ duyệt 21/12 (waves/tubu/xmas-event-prizes-21-12.md). Trọng số = tỉ lệ % (tổng 100). Trần điểm: mỗi khách 26.000 = 13 lượt × 2.000 (không bao giờ cắt tỉ lệ); cả sự kiện 10.000.000 ≈ 12.578 lượt ở kỳ vọng 795 điểm/lượt.",
+  "event": {
+    "slug": "giang-sinh-xanh-2026",
+    "title": "Giáng sinh xanh",
+    "themeKey": "christmas",
+    "startsAt": "2026-12-22T00:00:00+07:00",
+    "endsAt": "2026-12-31T23:59:59+07:00",
+    "freeshipThresholdVnd": 199000,
+    "giftClaimExpireDays": 7,
+    "maxPhysicalGiftsPerUser": 1,
+    "config": {
+      "color": null,
+      "milestones": [],
+      "pointsTotalCap": 10000000,
+      "pointsPerUserCap": 26000,
+      "dailyPacing": true,
+      "requireZalo": true,
+      "tiers": { "loyalOrders": 3, "loyalWindowDays": 180, "loyalSpendVnd": 1000000 },
+      "rules": [
+        "Đăng nhập bằng Zalo, tài khoản có số điện thoại, để nhận 3 lượt quay. Điểm danh mỗi ngày được thêm 1 lượt. Chương trình từ 22/12 đến hết 31/12/2026.",
+        "Quà hiện vật chỉ dành cho số điện thoại đã xác minh, mỗi số tối đa 1 quà. Quà mỗi ngày có hạn, hết quà thì lượt quay ra Chúc may mắn lần sau.",
+        "Quà hiện vật được thêm vào giỏ và giữ 7 ngày, giao cùng đơn với giá 0đ. Quá 7 ngày quà tự huỷ.",
+        "Đơn từ {nguong} được miễn phí giao (quà tặng không tính vào mức này). Đơn chỉ có quà: phí giao {phi}.",
+        "Điểm Xanh cộng ngay vào tài khoản, dùng trừ tiền ở lần mua tới."
+      ]
+    }
+  },
+  "prizes": [
+    { "label": "Nước giặt cho bé Pineboo 2,1L", "type": "PHYSICAL_GIFT", "productId": "cmvn81nu1000c65jf47rltd22", "totalQuota": 10, "weight": 1, "sortOrder": 10 },
+    { "label": "Nước giặt cho bé Pineboo 500ml", "type": "PHYSICAL_GIFT", "productId": "cmvn81nu8000f65jf1nqt0son", "totalQuota": 30, "weight": 3, "sortOrder": 20 },
+    { "label": "Xịt thơm hương Xuân Fuwa3e 300ml", "type": "PHYSICAL_GIFT", "productId": "cmvn81nv5000u65jfwfcw3i7s", "totalQuota": 20, "weight": 2, "sortOrder": 30 },
+    { "label": "Dầu gội Fuselab 500g, Hoa cam", "type": "PHYSICAL_GIFT", "productId": "cmx330rm1018eb4t3bncqa03o", "variationId": "cmx330rm8018ib4t3fzktg0ar", "totalQuota": 10, "weight": 1, "sortOrder": 40 },
+    { "label": "Dầu xả Fuselab 500g, Hoa cam", "type": "PHYSICAL_GIFT", "productId": "cmx330rlm0189b4t33ejx6ull", "variationId": "cmx330rlv018db4t3g7sx9ex1", "totalQuota": 10, "weight": 1, "sortOrder": 50 },
+    { "label": "Dầu gội thảo dược PƠ LANG 300g", "type": "PHYSICAL_GIFT", "productId": "cmvn81ogm006s65jfyibu07rv", "totalQuota": 10, "weight": 1, "sortOrder": 60 },
+    { "label": "Sữa rửa mặt tạo bọt PƠ LANG 150ml", "type": "PHYSICAL_GIFT", "productId": "cmvn81oh4007265jfjzu76diy", "totalQuota": 10, "weight": 1, "sortOrder": 70 },
+    { "label": "Nước tẩy trang PƠ LANG 300ml", "type": "PHYSICAL_GIFT", "productId": "cmvn81ogf006p65jfkfofmdyh", "totalQuota": 10, "weight": 1, "sortOrder": 80 },
+    { "label": "2.000 Điểm Xanh", "type": "POINTS", "pointsAmount": 2000, "weight": 30, "sortOrder": 90 },
+    { "label": "500 Điểm Xanh", "type": "POINTS", "pointsAmount": 500, "weight": 39, "sortOrder": 100 },
+    { "label": "Chúc may mắn lần sau", "type": "NONE", "weight": 20, "sortOrder": 110 }
+  ],
+  "missions": [
+    { "code": "LOGIN_BONUS", "title": "Lượt quay chào mừng", "ticketsReward": 3, "maxCompletions": 1, "sortOrder": 0, "isActive": true },
+    { "code": "DAILY_CHECKIN", "title": "Điểm danh mỗi ngày", "ticketsReward": 1, "maxCompletions": 10, "sortOrder": 170, "isActive": true }
+  ],
+  "deactivateOtherMissions": true
+}

@@ -268,7 +268,10 @@ export const wheelShareCardTitle = (prize: string, themeKey: string | null | und
   `Mình vừa trúng ${prize} ở ${SHARE_CARD_EVENT[wheelTheme(themeKey).key]}`;
 
 /** Quà nào mời chia sẻ: lượt quay thêm không phải quà để khoe. */
-export const wheelShareable = (type: string) => type !== 'EXTRA_SPIN';
+export const wheelShareable = (type: string) => type !== 'EXTRA_SPIN' && type !== 'NONE';
+
+/** Hộp quà bật nắp và pháo giấy: không bày ra khi lượt rơi vào ô "Chúc may mắn". */
+export const wheelCelebrates = (type: string) => type !== 'NONE';
 
 export const wheelFxCopy = {
   share: 'Chia sẻ',
