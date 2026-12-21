@@ -60,6 +60,7 @@ interface RedisLike {
 export class RedisThrottleCounter implements SharedThrottleCounter {
   private failures = 0;
   private openUntil = 0;
+  private probing = false;
 
   constructor(private readonly queue: Pick<Queue, 'client'>) {}
 
@@ -80,7 +81,21 @@ export class RedisThrottleCounter implements SharedThrottleCounter {
    * sai lúc Redis chỉ chậm hoặc xoá số lần quá hạn của enqueue lúc Redis sập. Breaker riêng: lỗi liên tiếp thì lỗi ngay một lúc.
    */
   private async run<T>(label: string, fn: (c: RedisLike) => Promise<T>): Promise<T> {
-    if (this.failures >= THROTTLE_REDIS_BREAKER_THRESHOLD && Date.now() < this.openUntil) throw new Error(`Kho đếm trần Redis tạm ngắt (${label})`);
+    let probe = false;
+    if (this.failures >= THROTTLE_REDIS_BREAKER_THRESHOLD) {
+      // Hết hạn ngắt chỉ cho đúng một lượt dò: lượt khác cùng lúc lỗi ngay, không dồn mỗi request 3 lệnh chờ 500 ms vào Redis còn treo.
+      if (Date.now() < this.openUntil || this.probing) throw new Error(`Kho đếm trần Redis tạm ngắt (${label})`);
+      this.probing = true;
+      probe = true;
+    }
+    try {
+      return await this.send(label, fn);
+    } finally {
+      if (probe) this.probing = false;
+    }
+  }
+
+  private async send<T>(label: string, fn: (c: RedisLike) => Promise<T>): Promise<T> {
     const command = this.queue.client.then((raw) => {
       const client = raw as unknown as RedisLike;
       if (client.status !== undefined && client.status !== 'ready') throw new Error(`Redis chưa sẵn sàng (${client.status})`);

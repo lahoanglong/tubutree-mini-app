@@ -53,6 +53,30 @@ describe('RedisThrottleCounter', () => {
       await expect(counter.hit('k', 1000, 1, 1000)).rejects.toThrow('tạm ngắt');
       expect(evalFn).not.toHaveBeenCalled();
     });
+
+    it('hết hạn ngắt: chỉ đúng một lượt dò tới Redis, lượt khác cùng lúc lỗi ngay; dò được thì đóng', async () => {
+      let release: (v: unknown) => void = () => undefined;
+      const evalFn = jest.fn<Promise<unknown>, unknown[]>(() => new Promise(() => undefined));
+      const counter = counterWith({ status: 'ready', eval: evalFn });
+      for (let i = 0; i < 3; i++) await expect(counter.hit('k', 1000, 1, 1000)).rejects.toThrow();
+      const now = Date.now();
+      const spy = jest.spyOn(Date, 'now').mockReturnValue(now + 31_000);
+      try {
+        evalFn.mockReset();
+        evalFn.mockImplementation(() => new Promise((r) => (release = r)));
+        const probe = counter.hit('k', 1000, 1, 1000);
+        await Promise.resolve();
+        await expect(counter.hit('k', 1000, 1, 1000)).rejects.toThrow('tạm ngắt');
+        await expect(counter.hit('k', 1000, 1, 1000)).rejects.toThrow('tạm ngắt');
+        release([1, 0, 1000]);
+        await expect(probe).resolves.toEqual({ hits: 1, blocked: false, ms: 1000 });
+        evalFn.mockResolvedValue([2, 0, 900]);
+        await expect(counter.hit('k', 1000, 5, 1000)).resolves.toMatchObject({ hits: 2 });
+        expect(evalFn).toHaveBeenCalledTimes(2);
+      } finally {
+        spy.mockRestore();
+      }
+    });
   });
 
   it('blockedMs: PTTL âm (không có khoá) là 0', async () => {

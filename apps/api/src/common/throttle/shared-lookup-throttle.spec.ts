@@ -208,9 +208,18 @@ describe('D4: trần tra đơn khách đếm chung giữa các tiến trình', (
 
   it('IP đã bị chặn: lượt đổi mã/SĐT ngẫu nhiên không ghi thêm khoá mã hay SĐT vào Redis (Redis chung với hàng đợi, noeviction)', async () => {
     for (let i = 0; i < 5; i++) expect(await status(lookup(a.base, '10.10.0.1', `FLOOD-${i}`, `09101000${i}0`))).toBe(201);
+    // Lượt thứ 6 là lượt chạm trần IP: lúc vào IP chưa bị chặn nên trần mã đơn của nó vẫn được đếm.
+    expect(await status(lookup(a.base, '10.10.0.1', 'FLOOD-5', '0910100050'))).toBe(429);
     counter.calls.length = 0;
-    for (let i = 5; i < 15; i++) expect(await status(lookup(i % 2 ? b.base : a.base, '10.10.0.1', `FLOOD-${i}`, `0910100${String(i).padStart(2, '0')}0`))).toBe(429);
+    for (let i = 6; i < 16; i++) expect(await status(lookup(i % 2 ? b.base : a.base, '10.10.0.1', `FLOOD-${i}`, `0910100${String(i).padStart(2, '0')}0`))).toBe(429);
     expect(counter.calls.filter((k) => !k.startsWith('authIp:'))).toEqual([]);
+  });
+
+  it('CGNAT: khách gõ lại một mã đã bị chặn không ăn vào trần IP của người chung mạng', async () => {
+    for (let i = 0; i < 6; i++) await status(lookup(i % 2 ? b.base : a.base, '10.11.0.1', 'MA-KET', `09110000${i}0`));
+    const codes: number[] = [];
+    for (let i = 0; i < 2; i++) codes.push(await status(lookup(i % 2 ? b.base : a.base, '10.11.0.1', `MA-KHAC-${i}`, `09110001${i}0`)));
+    expect(codes).toEqual([201, 201]);
   });
 
   it('khoá Redis là HMAC theo bí mật máy chủ: không băm ngược được mã/SĐT bằng cách thử mọi giá trị khi chỉ đọc được Redis', () => {

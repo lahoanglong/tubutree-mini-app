@@ -110,15 +110,6 @@ export const anonymousIpTracker = (req: Record<string, unknown>): string => `ip:
 
 export const throttlerOptions: ThrottlerModuleOptions = {
   throttlers: [
-    {
-      // Đứng đầu: throttler 6.5 xét trần theo thứ tự mảng (cùng ttl) và dừng ở trần đầu tiên chặn. IP đã bị chặn thì lượt đó không đếm (không ghi
-      // Redis) cho mã đơn/SĐT/thiết bị nó gõ: kẻ đổi mã ngẫu nhiên mỗi lượt không đẻ được khoá mới trong Redis chung với hàng đợi (noeviction).
-      name: 'authIp',
-      ttl: THROTTLE_TTL_MS,
-      limit: AUTH_IP_LIMIT,
-      getTracker: (req) => `ip:${throttleIpTracker(req as unknown as Request)}`,
-      skipIf: (ctx: ExecutionContext) => isBypassForRoute(ctx) || Reflect.getMetadata(AUTH_IP_THROTTLE, ctx.getHandler()) !== true,
-    },
     { name: 'default', ttl: THROTTLE_TTL_MS, limit: THROTTLE_DEFAULT_LIMIT, skipIf: isBypassForRoute },
     {
       name: 'ssr',
@@ -135,6 +126,15 @@ export const throttlerOptions: ThrottlerModuleOptions = {
       skipIf: (ctx: ExecutionContext) =>
         Reflect.getMetadata(STAFF_LOOKUP_THROTTLE, ctx.getHandler()) !== true ||
         ctx.switchToHttp().getRequest<{ user?: { role?: string } }>().user?.role !== 'STAFF',
+    },
+    {
+      // Sau `default` (thư viện xét theo thứ tự mảng khi cùng ttl, dừng ở trần đầu tiên chặn): lượt đã bị chặn theo thiết bị/token/mã đơn không
+      // ăn vào trần chung của IP, một máy kẹt vòng lặp sau CGNAT không khoá cả nhà mạng. Route tra đơn xét trước khoá IP đang chặn ở AppThrottlerGuard.
+      name: 'authIp',
+      ttl: THROTTLE_TTL_MS,
+      limit: AUTH_IP_LIMIT,
+      getTracker: (req) => `ip:${throttleIpTracker(req as unknown as Request)}`,
+      skipIf: (ctx: ExecutionContext) => isBypassForRoute(ctx) || Reflect.getMetadata(AUTH_IP_THROTTLE, ctx.getHandler()) !== true,
     },
     {
       // ttl/limit thật nằm ở decorator LookupThrottle của từng route. Không gửi header `X-RateLimit-*-lookupPhone`: số lượt còn lại đếm theo SĐT khách gõ,
@@ -266,6 +266,11 @@ export interface ThrottleRefusal {
 
 export function ThrottleRefusalMessage(refusal: ThrottleRefusal) {
   return SetMetadata(THROTTLE_REFUSAL, refusal);
+}
+
+/** Route gắn @LookupThrottle (trần chống dò mã đơn, đếm chung mọi tiến trình). */
+export function isLookupThrottled(handler: object): boolean {
+  return Reflect.getMetadata(LOOKUP_PHONE_THROTTLE, handler) === true;
 }
 
 export function throttleRefusalOf(handler: object): ThrottleRefusal | undefined {
