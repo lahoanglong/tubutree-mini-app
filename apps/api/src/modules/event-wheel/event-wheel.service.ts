@@ -30,6 +30,7 @@ import {
   DAILY_CHECKIN,
   EVENT_WHEEL_ENABLED_KEY,
   FOLLOW_MIN_WAIT_MS,
+  FRIEND_FIRST_ORDER,
   LOGIN_BONUS,
   ORDER_199K,
   REFER_FRIEND,
@@ -66,6 +67,8 @@ import {
 import { MISSION_REVOKED, countQualifiedOrders, missionGrantPlan } from './event-wheel-tickets';
 import { capPointsPool, pointsGranted, pointsRoom } from './event-wheel-budget';
 import { expireLapsedGiftClaims } from './event-wheel-gift';
+import { friendFirstOrderCompletions, reconcileFriendFirstOrderTickets } from './friend-first-order';
+import { readViralRules } from '../referral/viral-config';
 
 type Tx = Prisma.TransactionClient;
 type EventRow = SeasonalEvent & { prizes: SeasonalEventPrize[]; missions: SeasonalEventMission[] };
@@ -393,7 +396,10 @@ export class EventWheelService {
     event: EventRow,
     mission: SeasonalEventMission,
     userId: string,
-    db: Pick<Tx, '$queryRaw' | 'contentEvent' | 'loyaltyCheckIn' | 'user' | 'order' | 'returnRequest' | 'orderItem'> = this.prisma,
+    db: Pick<
+      Tx,
+      '$queryRaw' | 'contentEvent' | 'loyaltyCheckIn' | 'user' | 'order' | 'returnRequest' | 'orderItem' | 'pointsTransaction'
+    > = this.prisma,
   ): Promise<{ completions: number; progress: number }> {
     const since = event.startsAt;
     switch (mission.code) {
@@ -428,6 +434,10 @@ export class EventWheelService {
             ],
           },
         });
+        return { completions: n, progress: n };
+      }
+      case FRIEND_FIRST_ORDER: {
+        const n = await friendFirstOrderCompletions(db, userId, event, (await readViralRules(this.config)).minOrder);
         return { completions: n, progress: n };
       }
       case ORDER_199K: {
@@ -494,8 +504,14 @@ export class EventWheelService {
         milestones: cfg.milestones.map((at, i) => ({ ...chest(at, i), opened: false })),
       };
     }
+    // Nhiệm vụ "Bạn bè đặt đơn đầu" chỉ hoàn thành được khi thưởng đơn đầu đang chạy: vòng giới thiệu tắt thì không hiện nhiệm vụ không làm được.
+    const friendMission =
+      event.missions.some((m) => m.code === FRIEND_FIRST_ORDER) && (await readViralRules(this.config)).enabled;
     const listed = event.missions.filter(
-      (m) => m.code !== LOGIN_BONUS && (isFollowCode(m.code) ? !!m.url : true),
+      (m) =>
+        m.code !== LOGIN_BONUS &&
+        (m.code !== FRIEND_FIRST_ORDER || friendMission) &&
+        (isFollowCode(m.code) ? !!m.url : true),
     );
     const [user, ledger, spins, claims, progress] = await Promise.all([
       this.prisma.user.findUnique({ where: { id: userId }, select: { phone: true, zaloId: true } }),
@@ -660,6 +676,16 @@ export class EventWheelService {
     const tier = await this.tierOfUser(userId, cfg.tiers, who.phoneVerified ? who.phone : null);
     const limit = (p: SeasonalEventPrize) =>
       cfg.dailyPacing && p.totalQuota != null ? pacedAllowance(p.totalQuota, event.startsAt, event.endsAt, new Date()) : null;
+    // Bạn mời trả đơn đầu hay bị thu hồi thưởng (gộp phiên khách tự mời): lượt chưa quay của lần nhận đó về trước khi đọc số dư. Transaction
+    // riêng để phần lấy lại vẫn ghi khi lần quay báo hết lượt (rollback), kẻo màn vòng quay mãi hiện số lượt không quay được. Chạy cả khi
+    // Admin đã tắt nhiệm vụ: lượt đã nhận vẫn phải trả về khi bạn trả đơn (chưa nhận lần nào thì chỉ một truy vấn).
+    {
+      const { minOrder } = await readViralRules(this.config);
+      await this.prisma.$transaction(async (tx) => {
+        await lockKey(tx, `event-wheel:user:${userId}`);
+        await reconcileFriendFirstOrderTickets(tx, event, userId, minOrder);
+      });
+    }
     const result = await this.prisma.$transaction(async (tx) => {
       await lockKey(tx, `event-wheel:user:${userId}`);
       await lockKey(tx, `event-wheel:phone:${who.phoneHash}`);

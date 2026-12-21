@@ -15,6 +15,7 @@ import type { ReferralNotice } from '../wallet/referral-notify';
 import { firstOrderBlockReason, vnMonthStart, type FirstOrderBlockReason } from './first-order-guard';
 import { FIRST_ORDER_DEBT_PREFIX, FIRST_ORDER_REFEREE_PREFIX, FIRST_ORDER_REFERRER_PREFIX, FIRST_ORDER_REVOKE_PREFIX } from './first-order-reasons';
 import { grantReferralVoucher, type ReferralVoucherOutcome } from './referral-voucher';
+import { referrerGrantCount, revokedReferrerGrantCount } from './referrer-grants';
 import { readViralRules, type ConfigReader, type ViralRules } from './viral-config';
 
 /**
@@ -36,7 +37,7 @@ import { readViralRules, type ConfigReader, type ViralRules } from './viral-conf
  * Không thu hồi khi đơn bị trả sau lúc thưởng: mỗi bên 100 điểm = 100đ, có trần tháng; chỉ cần đơn còn DELIVERED và chưa trả hết
  * lúc xét. Ngoại lệ: gộp phiên khách cắt liên kết tự mời hay tạo vòng thì thu hồi (revokeFirstOrderRewardOnMerge).
  */
-export { FIRST_ORDER_DEBT_PREFIX, FIRST_ORDER_REFEREE_PREFIX, FIRST_ORDER_REFERRER_PREFIX, FIRST_ORDER_REVOKE_PREFIX };
+export { FIRST_ORDER_DEBT_PREFIX, FIRST_ORDER_REFEREE_PREFIX, FIRST_ORDER_REFERRER_PREFIX, FIRST_ORDER_REVOKE_PREFIX, revokedReferrerGrantCount };
 
 /** Số đơn gần nhất của người mời đem so địa chỉ giao và IP. */
 const REFERRER_ORDER_SAMPLE = 50;
@@ -109,30 +110,11 @@ export function canEarnAsReferrer(u: {
 }
 
 /**
- * Trong các dòng thưởng phía người mời `grantReasons` (`REFERRAL_FIRST_ORDER_REFERRER:<id bạn>`), số dòng đã bị thu hồi khi gộp phiên khách
- * tự mời (`REFERRAL_FIRST_ORDER_REVOKE:REFERRER:<id bạn>`), dòng thu hồi ghi ở kỳ nào cũng tính. Một nguồn cho trần tháng và số "đã thưởng"
- * của Trung tâm tăng trưởng (firstOrderGuardStats), để hai số luôn khớp.
- */
-export async function revokedReferrerGrantCount(db: Pick<Db, 'pointsTransaction'>, grantReasons: readonly string[]): Promise<number> {
-  if (grantReasons.length === 0) return 0;
-  return db.pointsTransaction.count({
-    where: {
-      refType: 'REFERRAL',
-      reason: { in: grantReasons.map((r) => `${FIRST_ORDER_REVOKE_PREFIX}REFERRER:${r.slice(FIRST_ORDER_REFERRER_PREFIX.length)}`) },
-    },
-  });
-}
-
-/**
  * Số bạn đã thưởng đơn đầu cho `referrerId` trong tháng (giờ Việt Nam) chứa `now`, trừ cặp đã bị thu hồi khi gộp phiên khách tự mời: cặp
  * đó không còn là một lần thưởng nên không chiếm chỗ trong trần tháng.
  */
 export async function referrerFirstOrderCount(db: Pick<Db, 'pointsTransaction'>, referrerId: string, now: Date): Promise<number> {
-  const grants = await db.pointsTransaction.findMany({
-    where: { userId: referrerId, refType: 'REFERRAL', reason: { startsWith: FIRST_ORDER_REFERRER_PREFIX }, createdAt: { gte: vnMonthStart(now) } },
-    select: { reason: true },
-  });
-  return grants.length - (await revokedReferrerGrantCount(db, grants.map((g) => g.reason)));
+  return referrerGrantCount(db, referrerId, vnMonthStart(now));
 }
 
 /**

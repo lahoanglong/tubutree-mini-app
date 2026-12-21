@@ -21,6 +21,11 @@ export const GREEN_CARD_COPY = {
   statInvited: 'Bạn bè đã mời',
   statSucceeded: 'Bạn mời thành công',
   statPoints: 'Điểm Xanh đã nhận',
+  // Tấm mời ở màn Đặt hàng thành công (`invite-sheet.ts`): tiêu đề, câu lượt quay, câu luật chống tự mời, đuôi lượt quay ở dòng mời.
+  sheetTitle: 'Mời bạn, cả hai cùng có quà',
+  sheetSpins: 'Nhận thêm {n} lượt Vòng quay cho mỗi bạn mua',
+  sheetRule: 'Chỉ tính bạn mới, không tính tự mời',
+  rowSpins: '+{n} lượt quay',
 } as const;
 
 export type GreenCardCopyKey = keyof typeof GREEN_CARD_COPY;
@@ -42,6 +47,10 @@ export const GREEN_CARD_COPY_MAX: Record<GreenCardCopyKey, number> = {
   statInvited: 16,
   statSucceeded: 20,
   statPoints: 20,
+  sheetTitle: 28,
+  sheetSpins: 46,
+  sheetRule: 36,
+  rowSpins: 16,
 };
 
 export function greenCardCopy(key: GreenCardCopyKey, vars: Record<string, string | number> = {}): string {

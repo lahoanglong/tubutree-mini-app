@@ -10,6 +10,7 @@ const card = (over: Partial<GreenCard> = {}): GreenCard => ({
   wasteItems: 7,
   firstOrderReward: { points: 100, minOrderAmount: 199_000 },
   earnsPoints: true,
+  wheelSpins: null,
   ...over,
 });
 

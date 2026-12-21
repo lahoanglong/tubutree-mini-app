@@ -38,6 +38,8 @@ test.describe('w16-01 Mini: lời mời bạn sau khi đặt hàng', () => {
       api.get('/config/public', publicConfig({ referralViralEnabled: true }));
       api.get('/me/green-card', CARD);
       api.post('/events', { accepted: 1 });
+      // Ca này đo dòng mời; tấm tự mở lần đầu có ca riêng bên dưới.
+      await page.addInitScript((code) => window.localStorage.setItem('tubu.invite.sheet.v1', code), CARD.referralCode);
       await placeOrder(page);
 
       const nudge = page.getByTestId('order-invite-nudge');
@@ -61,6 +63,33 @@ test.describe('w16-01 Mini: lời mời bạn sau khi đặt hàng', () => {
       await expect(page.getByText(/Chưa chia sẻ (qua Zalo được|hay sao chép được)/)).toHaveCount(0);
     });
   }
+
+  test('375px, lần đầu: tấm mời gọn tự mở (Điểm Xanh, lượt quay, luật chống tự mời, MỘT nút), chia sẻ từ tấm ghi surface order_sheet, không tràn ngang', async ({
+    page,
+    api,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    mockCheckout(api);
+    api.get('/config/public', publicConfig({ referralViralEnabled: true }));
+    api.get('/me/green-card', { ...CARD, wheelSpins: 2 });
+    api.post('/events', { accepted: 1 });
+    await placeOrder(page);
+
+    const sheet = page.getByTestId('order-invite-sheet');
+    await expect(sheet).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText('Mời bạn, cả hai cùng có quà')).toBeVisible();
+    await expect(sheet).toContainText('Bạn bè mua đơn đầu từ 199k, cả hai nhận +100 Điểm Xanh');
+    await expect(sheet).toContainText('Nhận thêm 2 lượt Vòng quay cho mỗi bạn mua');
+    await expect(sheet).toContainText('Chỉ tính bạn mới, không tính tự mời');
+    const share = page.getByRole('button', { name: 'Chia sẻ qua Zalo', exact: true });
+    await expect(share).toHaveCount(1);
+    expect((await share.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expectNoHorizontalOverflow(page);
+
+    await share.click();
+    await flushEvents(page);
+    await expect.poll(() => eventsNamed(api, 'green_card_shared').map((e) => e.props), { timeout: 5_000 }).toEqual([{ method: 'share', surface: 'order_sheet' }]);
+  });
 
   test('cờ tắt: không gọi /me/green-card, không có dòng mời', async ({ page, api }) => {
     mockCheckout(api);

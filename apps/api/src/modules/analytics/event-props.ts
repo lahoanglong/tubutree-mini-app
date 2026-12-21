@@ -28,8 +28,9 @@ import { isVitalRoute } from './vitals/vitals-rules';
 
 // Cách khách gửi link mời từ thẻ thành tích Sổ tay Xanh. Không đặt ở shared-types: gói đó (CJS) nằm trọn trong chunk khởi động của web.
 const GREEN_CARD_SHARE_METHODS = ['share', 'copy'] as const;
-// Nơi khách bấm gửi: không có trường là Sổ tay Xanh; `order` là thẻ nhựa đã giảm ở Chi tiết đơn; `account` là thẻ chia sẻ ở khối Mời bạn của Tài khoản.
-const GREEN_CARD_SHARE_SURFACES = ['order', 'account'] as const;
+// Nơi khách bấm gửi: không có trường là Sổ tay Xanh; `order` là thẻ nhựa đã giảm ở Chi tiết đơn hoặc dòng mời ở Đặt hàng thành công; `order_sheet` là
+// tấm mời tự mở ở Đặt hàng thành công; `account` là thẻ chia sẻ ở khối Mời bạn của Tài khoản.
+const GREEN_CARD_SHARE_SURFACES = ['order', 'order_sheet', 'account'] as const;
 // Nơi hiện thẻ "Mua lại" hàng tiêu hao (w36-01): khối đầu trang Tài khoản, giỏ trống, hoặc đầu trang Tiết kiệm với Refill (w55-01). Không đặt ở shared-types, cùng lý do trên.
 const REPURCHASE_DUE_SURFACES = ['account', 'cart_empty', 'refill_landing'] as const;
 // Thao tác Noel Xanh ở máy khách (tab Noel của Admin): mở khoá/treo/gỡ món trên cây thông, bấm chia sẻ thiệp, bật/tắt tuyết. Không có hằng này ở shared-types vì lý do trên.
