@@ -2,11 +2,12 @@
 
 import { useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { ProductCard as CoreProductCard } from '@tubutree/app-core/api/catalog';
+import type { ProductCard as CoreProductCard, ProductFulfiller } from '@tubutree/app-core/api/catalog';
 import { addOneVariationPricing } from '@tubutree/app-core/commerce/add-one-pricing';
 import { inCartQuantity } from '@tubutree/app-core/commerce/flash-line';
 import {
   buildFrequentlyBoughtBundle,
+  fbtAnchorPrice,
   pickFbtPartners,
   type FbtBundle,
 } from '@tubutree/app-core/commerce/frequently-bought';
@@ -67,6 +68,8 @@ export interface FbtHostArgs {
   initialBoughtTogether?: CoreProductCard[];
   /** Món đang xem do kho Tubu giao; bỏ trống = Tubu. */
   tubu?: boolean;
+  /** Nơi giao của món đang xem: món kèm chỉ lấy hàng cùng kiện. Bỏ trống = Tubu Tree giao. */
+  fulfiller?: ProductFulfiller | null;
 }
 
 /**
@@ -83,11 +86,14 @@ export function useFbt({
   blockedReason = null,
   initialBoughtTogether,
   tubu = true,
+  fulfiller = null,
 }: FbtHostArgs): {
   bundle: FbtBundle | null;
   claimed: ReadonlySet<string>;
   /** Đã biết giỏ (khách vãng lai, hoặc giỏ của khách đăng nhập đã về): trước đó bộ chưa trừ được món đã có trong giỏ. */
   cartSettled: boolean;
+  /** Nơi giao của món đang xem (cho câu miễn phí giao đúng kiện). */
+  fulfiller: ProductFulfiller | null;
   /** Nguyên liệu của câu miễn phí giao. Giỏ khách vãng lai có hàng thì `cartLines` null: khối này không tính lại giỏ đó. */
   ship: {
     cartLines: readonly GapCartLine[] | null | undefined;
@@ -143,14 +149,15 @@ export function useFbt({
         inCartQuantity(cart.data?.items, selected.id),
       )
     : null;
-  // Món cùng kiện với món đang xem đứng trước: Thực phẩm/Hoa gợi ý hàng cùng gian hàng để cộng vào đúng mốc miễn phí giao của kiện đó.
+  // Món kèm chỉ lấy hàng cùng kiện (Sống xanh với hàng Tubu, Thực phẩm/Hoa với đúng gian hàng đó) và món nhỏ (trần theo giá món đang xem).
   const partners = pickFbtPartners({
     currentProductId: productId,
     candidates: together.data,
     flash,
     now,
     cartProductIds,
-    currentTubu: tubu,
+    currentFulfiller: fulfiller,
+    anchorPrice: fbtAnchorPrice(variations),
   });
   const bundle = buildFrequentlyBoughtBundle({
     current: {
@@ -175,6 +182,7 @@ export function useFbt({
     bundle,
     claimed: new Set(bundle ? partners.map((p) => p.productId) : []),
     cartSettled,
+    fulfiller,
     ship,
   };
 }

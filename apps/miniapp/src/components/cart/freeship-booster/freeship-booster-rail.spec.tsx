@@ -120,7 +120,7 @@ describe('FreeshipBoosterRail (Mini, tubu-w3-02 + tubu-w7-02)', () => {
     });
     expect(mocks.fetchProducts).not.toHaveBeenCalled();
     expect(screen.getByTestId('freeship-addons').getAttribute('data-stage')).toBe('freeship');
-    expect(slugs()).toEqual(['hot', 'close']);
+    expect(slugs()).toEqual(['hot', 'close', 'cheap']);
   });
 
   it('đã Miễn phí giao hàng, chưa đủ mốc quà: hỏi /upsell/freeship với số thiếu tới mốc quà, dòng đầu nói quà dùng thử 0đ', async () => {
@@ -134,7 +134,7 @@ describe('FreeshipBoosterRail (Mini, tubu-w3-02 + tubu-w7-02)', () => {
     });
     expect(screen.getByTestId('freeship-addons').getAttribute('data-stage')).toBe('gift');
     // Cửa sổ 45.000đ trên 42.000đ: "over" (80.001đ) bù đủ mốc quà; món rẻ hơn khoảng thiếu xếp gần đủ trước.
-    expect(slugs()).toEqual(['hot', 'over']);
+    expect(slugs()).toEqual(['hot', 'over', 'close']);
   });
 
   it('cờ tắt: món từ kệ Bán chạy (cửa sổ 25.000đ, bù đủ rẻ trước rồi món gần đủ), không hỏi /upsell/freeship', async () => {
@@ -144,7 +144,7 @@ describe('FreeshipBoosterRail (Mini, tubu-w3-02 + tubu-w7-02)', () => {
       await screen.findByRole('heading', { name: 'Gợi ý thêm để được Miễn phí giao hàng' }),
     ).toBeInTheDocument();
     expect(mocks.get).not.toHaveBeenCalled();
-    expect(slugs()).toEqual(['a', 'b']);
+    expect(slugs()).toEqual(['a', 'b', 'c']);
   });
 
   it('cấu hình lỗi: vẫn có dải từ kệ Bán chạy như trước khi có cờ', async () => {
@@ -185,10 +185,10 @@ describe('FreeshipBoosterRail (Mini, tubu-w3-02 + tubu-w7-02)', () => {
       await screen.findByRole('heading', { name: 'Gợi ý thêm để được Miễn phí giao hàng' }),
     ).toBeInTheDocument();
     expect(mocks.get).toHaveBeenCalled();
-    expect(slugs()).toEqual(['a', 'b']);
+    expect(slugs()).toEqual(['a', 'b', 'c']);
   });
 
-  it('tối đa 2 món, giá không quá 120.000đ kể cả khi khoảng thiếu lớn', async () => {
+  it('tối đa 3 món, giá không quá 120.000đ kể cả khi khoảng thiếu lớn', async () => {
     mocks.getPublicConfig.mockResolvedValue(CFG(true));
     mocks.get.mockResolvedValue([
       card('m1', 119_000),
@@ -200,7 +200,7 @@ describe('FreeshipBoosterRail (Mini, tubu-w3-02 + tubu-w7-02)', () => {
     ]);
     mount(goalAt(60_000));
     await screen.findByTestId('freeship-addons');
-    expect(slugs()).toEqual(['m1', 'm3']);
+    expect(slugs()).toEqual(['m1', 'm3', 'm4']);
   });
 
   it('dưới 2 món hợp lệ: không vẽ gì', async () => {

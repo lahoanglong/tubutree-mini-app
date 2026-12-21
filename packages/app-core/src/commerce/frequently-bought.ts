@@ -1,17 +1,30 @@
-import type { ProductCard } from '../api/catalog';
+import { SMART_ADDON_CAP_FLOOR, SMART_ADDON_CAP_RATIO, fbtAnchorPrice, smartAddonPriceCap } from '@tubutree/shared-types';
+import type { ProductCard, ProductFulfiller } from '../api/catalog';
 import type { FlashPriceItem } from '../flash-price';
 import { serverNow } from '../server-clock';
 import { fillCopy } from '../shop-copy';
 import { addOneCardPricing } from './add-one-pricing';
-import { vnd } from './money';
 import type { GapCartLine } from './pdp-view';
 
 /**
- * Khối "Thường được mua cùng" ở trang chi tiết sản phẩm: món đang xem cùng `FBT_PARTNER_MAX` món bổ trợ, tick chọn rồi thêm cả bộ một chạm.
- * Mini App và web cùng gọi các hàm này: món được gợi ý, giá và tổng tiền không được lệch giữa hai nền tảng.
+ * Khối "Mua kèm" một hàng ở trang chi tiết sản phẩm: tối đa `FBT_PARTNER_MAX` món nhỏ đi cùng kiện với món đang xem, mỗi món một nút "+" thêm ngay.
+ * Mini App và web cùng gọi các hàm này: món được gợi ý, giá, tiêu đề và câu miễn phí giao không được lệch giữa hai nền tảng.
  */
 
 export const FBT_PARTNER_MAX = 3;
+
+// Trần giá món kèm nằm ở shared-types để API bù món cùng luật; xuất lại cho nơi gọi cũ.
+export { SMART_ADDON_CAP_FLOOR, SMART_ADDON_CAP_RATIO, fbtAnchorPrice, smartAddonPriceCap };
+
+/**
+ * Khoá kiện của một món: `TUBU` cho hàng Tubu Tree giao (Sống xanh), `M:<tên gian hàng>` cho gian hàng tự giao (Thực phẩm, Hoa). null khi gian hàng
+ * đang nghỉ. Hai món cùng khoá đi chung một kiện và cộng chung một mốc miễn phí giao; khác khoá là thêm một kiện và một phí giao.
+ */
+export function addonKien(f: { kind?: string; name?: string } | null | undefined): string | null {
+  const kind = f?.kind ?? 'TUBU';
+  if (kind === 'TUBU') return 'TUBU';
+  return kind === 'MERCHANT' && f?.name ? `M:${f.name}` : null;
+}
 
 export interface FbtLine {
   /** Khoá dòng: phân loại sẽ vào giỏ. */
@@ -55,14 +68,14 @@ export interface FbtSummary {
 }
 
 export interface FbtBundle extends FbtSummary {
-  /** Món đang xem đứng đầu, rồi các món bổ trợ. Tổng ở đây tính khi chọn hết. */
+  /** Món đang xem đứng đầu, rồi các món kèm. Tổng ở đây tính khi chọn hết. */
   lines: FbtLine[];
 }
 
 export interface FbtPartnerParams {
   /** Sản phẩm đang xem: không tự gợi ý chính nó. */
   currentProductId: string;
-  /** Ứng viên theo thứ tự ưu tiên (dải "Khách thường mua cùng" của API: cùng danh mục hoặc hay mua cùng). */
+  /** Ứng viên theo thứ tự ưu tiên (dải "Khách thường mua cùng" của API: hay mua cùng trước, rồi món bù cùng danh mục). */
   candidates: readonly ProductCard[] | null | undefined;
   flash?: readonly FlashPriceItem[];
   /** Sản phẩm đã có trong giỏ: không gợi ý lại. */
@@ -70,10 +83,13 @@ export interface FbtPartnerParams {
   now?: number;
   limit?: number;
   /**
-   * Món đang xem do Tubu Tree giao (true) hay gian hàng tự giao như Thực phẩm/Hoa (false). Có thì món cùng nơi giao đứng trước (giữ thứ tự gợi ý trong từng nhóm):
-   * chỉ món cùng kiện mới cộng vào mốc miễn phí giao của kiện đó, món kiện khác thành một kiện và một phí giao riêng. Bỏ trống: giữ nguyên thứ tự.
+   * Nơi giao của món đang xem. Có khoá này thì chỉ giữ món cùng kiện (`addonKien`): món kèm của bó hoa là thiệp, bình của chính tiệm hoa đó; món kèm
+   * của Thực phẩm là hàng cùng gian hàng; món Sống xanh đi với hàng Tubu Tree giao. Thêm món kèm không thêm kiện, không thêm phí giao.
+   * Gian hàng đang nghỉ (`UNAVAILABLE`) thì không có món kèm. Bỏ trống: không lọc theo kiện.
    */
-  currentTubu?: boolean;
+  currentFulfiller?: Pick<ProductFulfiller, 'kind' | 'name'> | null;
+  /** Giá món đang xem: có (> 0) thì bỏ món đắt hơn `smartAddonPriceCap(anchorPrice)`. */
+  anchorPrice?: number;
 }
 
 export interface FbtParams extends Omit<FbtPartnerParams, 'currentProductId'> {
@@ -102,27 +118,35 @@ export function frequentlyBoughtSummary(
   };
 }
 
+const cardRegularPrice = (c: ProductCard) =>
+  c.salePrice != null && c.salePrice > 0 ? c.salePrice : c.basePrice;
+
 /**
- * Các món bổ trợ: tối đa `limit` (mặc định 3, không quá `FBT_PARTNER_MAX`) món lấy theo thứ tự ứng viên. Loại món đang xem, món hết hàng, món không có phân loại để
- * thêm, món đã có trong giỏ và món lặp. Phân loại thêm theo cùng luật nút thêm nhanh của thẻ (ghim > suất Giờ vàng thắng > đại diện). Không phụ thuộc phân loại
- * khách đang chọn ở trang, nên nơi gọi dùng danh sách này để các dải bên dưới bỏ đúng những món đã nằm trong khối (`pdpShelves`).
+ * Các món kèm: tối đa `limit` (mặc định 3, không quá `FBT_PARTNER_MAX`) món lấy theo thứ tự ứng viên. Loại món đang xem, món hết hàng, món không có phân loại để
+ * thêm, món đã có trong giỏ, món lặp, món khác kiện (khi có `currentFulfiller`) và món quá trần giá (khi có `anchorPrice`). Phân loại thêm theo cùng luật nút
+ * thêm nhanh của thẻ (ghim > suất Giờ vàng thắng > đại diện). Không phụ thuộc phân loại khách đang chọn ở trang, nên nơi gọi dùng danh sách này để các dải
+ * bên dưới bỏ đúng những món đã nằm trong khối (`pdpShelves`).
  */
 export function pickFbtPartners(params: FbtPartnerParams): FbtLine[] {
   const now = params.now ?? serverNow();
   const flash = params.flash ?? [];
   const limit = Math.max(0, Math.min(params.limit ?? FBT_PARTNER_MAX, FBT_PARTNER_MAX));
+  const list = Array.isArray(params.candidates) ? params.candidates : [];
+  const strict = params.currentFulfiller !== undefined;
+  const kien = strict ? addonKien(params.currentFulfiller) : null;
+  if (strict && kien === null) return [];
+  const cap =
+    typeof params.anchorPrice === 'number' && params.anchorPrice > 0
+      ? smartAddonPriceCap(params.anchorPrice)
+      : Infinity;
   const seen = new Set<string>([params.currentProductId]);
   const partners: FbtLine[] = [];
-  const list = Array.isArray(params.candidates) ? params.candidates : [];
-  const isTubu = (c: ProductCard) => (c.fulfiller?.kind ?? 'TUBU') === 'TUBU';
-  const want = params.currentTubu;
-  const ordered =
-    want === undefined
-      ? list
-      : [...list.filter((c) => isTubu(c) === want), ...list.filter((c) => isTubu(c) !== want)];
-  for (const c of ordered) {
+  for (const c of list) {
     if (partners.length >= limit) break;
     if (!c.inStock || seen.has(c.id) || params.cartProductIds?.has(c.id)) continue;
+    if (strict && addonKien(c.fulfiller) !== kien) continue;
+    // Trần xét theo giá thường của thẻ, không theo giá Giờ vàng: Giờ vàng hết giữa chừng thì ô không biến mất dưới mắt khách.
+    if (cardRegularPrice(c) > cap) continue;
     const pricing = addOneCardPricing(c, flash, now);
     const variationId = pricing.variationId;
     if (!variationId || !(pricing.price > 0)) continue;
@@ -137,15 +161,15 @@ export function pickFbtPartners(params: FbtPartnerParams): FbtLine[] {
       price: pricing.price,
       compareAt: pricing.compareAt,
       isCurrent: false,
-      tubu: isTubu(c),
+      tubu: (c.fulfiller?.kind ?? 'TUBU') === 'TUBU',
     });
   }
   return partners;
 }
 
 /**
- * Bộ gợi ý: món đang xem + các món bổ trợ của `pickFbtPartners`. Trả null khi món đang xem hết hàng hoặc chưa có phân loại, hay không còn món bổ trợ nào
- * (khối ẩn hẳn). Tổng tính khi chọn hết. `partners` có thì dùng thay vì chọn lại (nơi gọi đã chọn để chống trùng các dải khác).
+ * Bộ gợi ý: món đang xem + các món kèm của `pickFbtPartners`. Trả null khi món đang xem hết hàng hoặc chưa có phân loại, hay không còn món kèm nào
+ * (khối ẩn hẳn). `partners` có thì dùng thay vì chọn lại (nơi gọi đã chọn để chống trùng các dải khác).
  */
 export function buildFrequentlyBoughtBundle(
   params: FbtParams & { partners?: readonly FbtLine[] },
@@ -173,37 +197,48 @@ export function buildFrequentlyBoughtBundle(
   return { lines, ...frequentlyBoughtSummary(lines, new Set(lines.map((l) => l.key))) };
 }
 
-/** Dòng giỏ của các món đã chọn: mỗi món một đơn vị (số lượng ở ô Số lượng của trang không đổi theo bộ). */
-export function frequentlyBoughtLines(
-  lines: readonly FbtLine[],
-  picked: ReadonlySet<string>,
-): { variationId: string; quantity: number }[] {
-  return lines
-    .filter((l) => picked.has(l.key))
-    .map((l) => ({ variationId: l.variationId, quantity: 1 }));
+/** Các món kèm của bộ (bỏ món đang xem): đúng các ô của hàng "Mua kèm". */
+export function smartAddonItems(bundle: FbtBundle | null | undefined): FbtLine[] {
+  return bundle ? bundle.lines.filter((l) => !l.isCurrent) : [];
+}
+
+/** Tiêu đề hàng: "Mua kèm tiết kiệm" chỉ khi có món kèm đang giảm giá thật (giá gạch cao hơn giá khách trả); không thì "Thường mua kèm". */
+export function smartAddonTitle(items: readonly FbtLine[]): string {
+  const saving = items.some((l) => !l.isCurrent && l.compareAt !== null && l.compareAt > l.price);
+  return fillCopy(saving ? 'fbt.title' : 'fbt.titlePlain');
 }
 
 /**
- * Câu miễn phí giao của khối: giỏ hiện có (phần Tubu giao, còn hàng) cộng các món Tubu đang tick, so với ngưỡng máy chủ tính cho khách.
- * null khi chưa biết giỏ hay ngưỡng, hoặc không tick món Tubu nào.
+ * Câu miễn phí giao của hàng "Mua kèm": chỉ nói khi bất kỳ ô nào (một món, cộng món đang xem nếu nó chưa nằm trong giỏ) cũng chạm mốc miễn phí giao
+ * của kiện đó. Kiện Tubu Tree dùng ngưỡng máy chủ tính cho khách (`threshold`); kiện gian hàng dùng `freeShipFrom` của gian hàng món đang xem.
+ * null khi chưa biết giỏ hay ngưỡng, kiện đã miễn phí, món đang xem tự đủ mốc, hoặc có ô không đủ bù: hàng không nói thừa, không hứa sai.
  */
-export function frequentlyBoughtFreeship(p: {
+export function smartAddonFreeship(p: {
   lines: readonly FbtLine[];
-  picked: ReadonlySet<string>;
   cartLines: readonly GapCartLine[] | null | undefined;
+  /** Ngưỡng miễn phí giao của phần Tubu Tree giao, máy chủ tính cho khách. */
   threshold: number | null | undefined;
+  /** Máy chủ báo giỏ hiện đã miễn phí giao. */
   serverFree?: boolean;
+  /** Nơi giao của món đang xem; bỏ trống = Tubu Tree giao. */
+  currentFulfiller?: Pick<ProductFulfiller, 'kind' | 'name' | 'freeShipFrom'> | null;
 }): string | null {
-  const { cartLines, threshold } = p;
-  if (!cartLines || typeof threshold !== 'number' || !(threshold > 0)) return null;
-  const adding = p.lines.filter((l) => l.tubu !== false && p.picked.has(l.key));
-  if (adding.length === 0) return null;
-  const group = cartLines.filter((l) => l.stock > 0 && (l.fulfiller?.kind ?? 'TUBU') === 'TUBU');
+  const { cartLines } = p;
+  const current = p.lines.find((l) => l.isCurrent);
+  if (!cartLines || !current) return null;
+  const kien = addonKien(p.currentFulfiller);
+  if (kien === null) return null;
+  const tubu = kien === 'TUBU';
+  const threshold = tubu ? p.threshold : p.currentFulfiller?.freeShipFrom;
+  if (typeof threshold !== 'number' || !(threshold > 0)) return null;
+  const group = cartLines.filter((l) => l.stock > 0 && addonKien(l.fulfiller) === kien);
+  if (tubu && p.serverFree && group.length === cartLines.length) return null;
   const before = group.reduce((s, l) => s + l.total, 0);
-  if ((p.serverFree && group.length === cartLines.length) || before >= threshold)
-    return fillCopy('pdp.freeshipFree');
-  const left = threshold - before - adding.reduce((s, l) => s + l.price, 0);
-  return left > 0
-    ? fillCopy('fbt.freeshipGap', { amount: vnd(left) })
-    : fillCopy('fbt.freeshipReach');
+  if (before >= threshold) return null;
+  const inCart = cartLines.some((l) => l.variationId === current.variationId);
+  const left = threshold - before - (inCart ? 0 : current.price);
+  if (left <= 0) return null;
+  // Chỉ hứa khi ô nào khách chạm cũng đủ bù: một ô rẻ hơn số còn thiếu thì câu thành sai với chính ô đó.
+  const addons = p.lines.filter((l) => !l.isCurrent);
+  return addons.length > 0 && addons.every((l) => l.price >= left) ? fillCopy('fbt.freeshipOne') : null;
 }

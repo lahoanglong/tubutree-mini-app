@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { frequentlyBoughtFreeship, frequentlyBoughtLines, frequentlyBoughtSummary } from '@tubutree/app-core/commerce/frequently-bought';
+import { smartAddonFreeship, smartAddonItems, type FbtLine } from '@tubutree/app-core/commerce/frequently-bought';
 import { boughtTogetherQuery } from '@tubutree/app-core/queries/catalog';
 import { fillCopy } from '@tubutree/app-core/shop-copy';
 import { FrequentlyBoughtTogether } from '@/components/mini/frequently-bought-together';
@@ -11,56 +11,48 @@ import { coreHttp } from '@/lib/core-http';
 import { useBundleAdd, withSlugs } from '@/lib/use-bundle-add';
 import { useFbt, type FbtHostArgs } from './use-fbt';
 
-const FBT_ID = 'fbt';
-/** Dòng của món đang xem bỏ tick bằng khoá riêng: đổi phân loại thì khoá dòng (`variationId`) đổi theo, nhưng khách đã bỏ tick món đang xem thì giữ bỏ tick. */
-const CURRENT = 'current';
-
 /**
- * Host web của `FrequentlyBoughtTogether` (cùng việc với `PdpFbt` ở Mini App): giữ phần khách bỏ tick (mặc định chọn hết, nên món mới vào bộ khi đổi phân loại tự được tick),
- * thêm các món đã chọn bằng một lệnh lô tất cả-hoặc-không (`useBundleAdd`; khách chưa đăng nhập được chuyển sang đăng nhập), mỗi món một đơn vị, ô Số lượng của trang không đổi theo bộ.
- * Ẩn hẳn khi không có bộ (món đang xem hết hàng hay chưa chọn được phân loại, gian hàng tạm nghỉ, không còn món bổ trợ). Web không có thông báo nổi nên kết quả đọc ở
+ * Host web của hàng "Mua kèm" (cùng việc với `PdpFbt` ở Mini App): mỗi nút "+" thêm một đơn vị của đúng món đó bằng một lệnh một dòng (`useBundleAdd`; khách chưa đăng nhập
+ * theo luật của hook), xong thì ô đó thành dấu ✓ cho tới khi đổi sản phẩm. Ô Số lượng của trang không đổi theo hàng.
+ * Ẩn hẳn khi không có bộ (món đang xem hết hàng hay chưa chọn được phân loại, gian hàng tạm nghỉ, không còn món kèm cùng kiện). Web không có thông báo nổi nên kết quả đọc ở
  * vùng `role="status"` dưới khối (lời lỗi nghiệp vụ của máy chủ cũng ở đây).
  */
 export function PdpFbt(props: FbtHostArgs) {
-  const { bundle, ship } = useFbt(props);
+  const { bundle, ship, fulfiller } = useFbt(props);
   const { add, busyId, result } = useBundleAdd([boughtTogetherQuery(coreHttp, props.slug).queryKey, productStockKey(props.slug)]);
-  const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const root = useRef<HTMLDivElement>(null);
+  const [added, setAdded] = useState<{ productId: string; slugs: ReadonlySet<string> }>({ productId: props.productId, slugs: new Set() });
 
   if (!bundle) return null;
   const { lines } = bundle;
-  const offKey = (l: { isCurrent: boolean; key: string }) => (l.isCurrent ? CURRENT : l.key);
-  const picked = new Set(lines.filter((l) => !off.has(offKey(l))).map((l) => l.key));
-  const summary = frequentlyBoughtSummary(lines, picked);
-  const toggle = (key: string) => {
-    const line = lines.find((l) => l.key === key);
-    if (!line) return;
-    setOff((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(offKey(line))) next.add(offKey(line));
-      return next;
+  const items = smartAddonItems(bundle);
+  const addedSlugs = added.productId === props.productId ? added.slugs : undefined;
+  const status = result && items.some((i) => i.slug === result.id) ? result : null;
+
+  const onAdd = (item: FbtLine) =>
+    add({
+      id: item.slug,
+      lines: withSlugs([{ variationId: item.variationId, quantity: 1 }], lines),
+      errorKey: 'fbt.error',
+      successText: fillCopy('fbt.added'),
+      onDone: () => {
+        setAdded((prev) => ({
+          productId: props.productId,
+          slugs: new Set([...(prev.productId === props.productId ? prev.slugs : []), item.slug]),
+        }));
+        const tile = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-testid="fbt-row"]') ?? []).find((el) => el.dataset.slug === item.slug);
+        playCartFeedback(tile?.querySelector<HTMLElement>('[data-testid="fbt-add"]') ?? null);
+      },
     });
-  };
-  const status = result?.id === FBT_ID ? result : null;
+
   return (
     <div ref={root} data-section="pdp-fbt">
       <FrequentlyBoughtTogether
-        lines={lines}
-        picked={picked}
-        onToggle={toggle}
-        onSelectAll={() => setOff(new Set())}
-        summary={summary}
-        note={frequentlyBoughtFreeship({ lines, picked, ...ship })}
-        busy={busyId === FBT_ID}
-        onAdd={() =>
-          add({
-            id: FBT_ID,
-            lines: withSlugs(frequentlyBoughtLines(lines, picked), lines),
-            errorKey: 'fbt.error',
-            successText: fillCopy('fbt.added', { n: summary.count }),
-            onDone: () => playCartFeedback(root.current?.querySelector('[data-testid="fbt-add"]') ?? null),
-          })
-        }
+        items={items}
+        busySlug={busyId ?? null}
+        addedSlugs={addedSlugs}
+        onAdd={onAdd}
+        note={smartAddonFreeship({ lines, currentFulfiller: fulfiller, ...ship })}
       />
       {/* Vùng báo luôn có mặt trong trang: vùng live vừa gắn cùng chữ thường không được đọc ra. */}
       <div role="status" data-testid="fbt-status" className={status ? 'tubu-fbt-status' : 'sr-only'}>

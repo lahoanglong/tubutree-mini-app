@@ -191,7 +191,7 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
     await act(async () => open());
     await flush(6);
     expect(q(c, 'freeship-addons-pending')).toBeNull();
-    expect(slugs(c)).toEqual(['c', 'a']);
+    expect(slugs(c)).toEqual(['c', 'a', 'b']);
   });
 
   it('tubu-w8-01: nguồn về mà dưới 2 món hợp lệ thì khung chờ thu lại, không để khối rỗng', async () => {
@@ -208,7 +208,7 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
 
   it('thứ tự gợi ý: món đóng được khoảng thiếu trước, rồi các món rẻ hơn; món vượt cửa sổ giá bị loại', async () => {
     const c = await mount();
-    expect(slugs(c)).toEqual(['c', 'a']);
+    expect(slugs(c)).toEqual(['c', 'a', 'b']);
   });
 
   it('món đã có trong giỏ (theo slug hoặc phân loại) không được gợi ý lại', async () => {
@@ -224,7 +224,7 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
       card('f', 5000),
     ]);
     const c = await mount();
-    expect(slugs(c)).toEqual(['c', 'b']);
+    expect(slugs(c)).toEqual(['c', 'b', 'f']);
   });
 
   it('dưới 2 món hợp lệ thì dải ẩn hẳn, thanh vẫn hiện', async () => {
@@ -249,7 +249,7 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
     const a = qa(c, 'freeship-addon').find((e) => e.dataset.slug === 'a')!;
     expect(a.textContent).toContain('24.000đ');
     expect(a.querySelector('[data-testid="freeship-add"]')!.getAttribute('aria-label')).toBe(
-      'Thêm Món a vào giỏ, 24.000đ',
+      'Thêm Món a, 24.000đ vào giỏ',
     );
   });
 
@@ -475,7 +475,7 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
       await flush(2);
       expect(addBtn(c, 'c').getAttribute('aria-busy')).toBe('true');
       expect(addBtn(c, 'a').getAttribute('aria-busy')).toBe('true');
-      expect(qa(c, 'freeship-addon')).toHaveLength(2);
+      expect(qa(c, 'freeship-addon')).toHaveLength(3);
       expect(q(c, 'freeship-addons')!.getAttribute('aria-busy')).toBe('true');
     });
   });
@@ -544,9 +544,8 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
     expect(c.querySelector('[data-testid="cart-freeship"] [role="alert"]')).not.toBeNull();
     expect(qa(c, 'cart-line')).toHaveLength(1);
     expect(q(c, 'freeship-fill')!.style.width).toBe('85%');
-    expect((qa(c, 'freeship-add')[0] as HTMLButtonElement).disabled).toBe(false);
+    expect(qa(c, 'freeship-add')[0]!.getAttribute('aria-disabled')).toBeNull();
     expect(qa(c, 'freeship-add')[0]!.hasAttribute('aria-busy')).toBe(false);
-    expect(qa(c, 'freeship-add')[0]!.hasAttribute('aria-disabled')).toBe(false);
   });
 
   it('đã đủ ngưỡng từ đầu: chỉ có dòng chúc mừng, không gợi ý, không gọi thêm giỏ', async () => {
@@ -646,7 +645,7 @@ describe('/gio-hang — thanh Miễn phí giao hàng + dải món bù đơn (W42
       card('f', 5000),
     ]);
     const c = await mount();
-    expect(slugs(c)).toEqual(['c', 'b']);
+    expect(slugs(c)).toEqual(['c', 'b', 'f']);
   });
 });
 
@@ -681,7 +680,7 @@ describe('/gio-hang — thêm món bù đơn bị từ chối: tải lại rồi
       expect(state.cartGets).toBe(carts + 1);
       expect(state.bestGets).toBe(bests + 1);
       expect(addOf(c, 'c').getAttribute('aria-busy')).toBe('true');
-      expect((addOf(c, 'c') as HTMLButtonElement).disabled).toBe(false);
+      expect(addOf(c, 'c')!.getAttribute('aria-disabled')).toBe('true');
       await act(async () => {
         addOf(c, 'c').click();
         addOf(c, 'c').click();
@@ -832,7 +831,7 @@ describe('/gio-hang — món bù freeship bị từ chối rồi rời dải: l�
       throw new ApiError('Món c vừa hết hàng.', 409);
     };
     const { c } = await mountWithClient();
-    expect(slugs(c)).toEqual(['c', 'a']);
+    expect(slugs(c)).toEqual(['c', 'a', 'b']);
     state.best = soldOutC;
     click(addOf(c, 'c'));
     await flush(10);
@@ -855,7 +854,7 @@ describe('/gio-hang — món bù freeship bị từ chối rồi rời dải: l�
       await client.invalidateQueries({ queryKey: ['products', 'home-best-seller'] });
     });
     await flush(8);
-    expect(slugs(c)).toEqual(['c', 'a']);
+    expect(slugs(c)).toEqual(['c', 'a', 'b']);
     expect(alerts()).not.toContain('Món c vừa hết hàng.');
   });
 
@@ -866,7 +865,7 @@ describe('/gio-hang — món bù freeship bị từ chối rồi rời dải: l�
     const { c } = await mountWithClient();
     click(addOf(c, 'c'));
     await flush(8);
-    expect(slugs(c)).toEqual(['c', 'a']);
+    expect(slugs(c)).toEqual(['c', 'a', 'b']);
     expect(alerts().join(' ')).toContain('Máy chủ đang bận');
   });
 });
@@ -989,7 +988,7 @@ describe('/gio-hang — dải "Thêm 1 món nhỏ để đủ Miễn phí giao h
       'Gợi ý mua thêm cho đủ Miễn phí giao hàng',
     );
     // "hot" (90.000) đứng trước "close" (55.000) vì máy chủ xếp bán chạy trước; 96.001 vượt cửa sổ; "serum" đã trong giỏ.
-    expect(slugs(c)).toEqual(['hot', 'close']);
+    expect(slugs(c)).toEqual(['hot', 'close', 'cheap']);
   });
 
   it('cờ tắt (cấu hình đọc được): món từ kệ Bán chạy, cùng dòng số còn thiếu, không hỏi /upsell/freeship', async () => {
@@ -999,7 +998,7 @@ describe('/gio-hang — dải "Thêm 1 món nhỏ để đủ Miễn phí giao h
     expect(q(c, 'freeship-addons')!.getAttribute('aria-label')).toBe(
       'Gợi ý mua thêm cho đủ Miễn phí giao hàng',
     );
-    expect(slugs(c)).toEqual(['c', 'a']);
+    expect(slugs(c)).toEqual(['c', 'a', 'b']);
   });
 
   it('/upsell/freeship lỗi (cờ vừa tắt, cấu hình còn trong bộ nhớ đệm nên máy chủ trả 404): lùi về dải cũ từ kệ Bán chạy, giỏ vẫn dùng được', async () => {
@@ -1010,7 +1009,7 @@ describe('/gio-hang — dải "Thêm 1 món nhỏ để đủ Miễn phí giao h
     expect(q(c, 'freeship-addons')!.getAttribute('aria-label')).toBe(
       'Gợi ý mua thêm cho đủ Miễn phí giao hàng',
     );
-    expect(slugs(c)).toEqual(['c', 'a']);
+    expect(slugs(c)).toEqual(['c', 'a', 'b']);
     expect(q(c, 'freeship-progress')!.textContent).toContain('Mua thêm 51.000đ');
     expect(q(c, 'sticky-bar')!.querySelector('a[href="/thanh-toan"]')).not.toBeNull();
   });
@@ -1160,7 +1159,7 @@ describe('/gio-hang — dải mua thêm nhắm quà dùng thử 0đ sau khi đã
     const rail = q(c, 'freeship-addons')!;
     expect(rail.getAttribute('data-stage')).toBe('gift');
     expect(rail.getAttribute('aria-label')).toBe('Thêm 51.000đ nữa để nhận quà dùng thử 0đ');
-    expect(slugs(c)).toEqual(['hot', 'close']);
+    expect(slugs(c)).toEqual(['hot', 'close', 'cheap']);
     expect(q(c, 'gift-trial-row')).toBeNull();
   });
 

@@ -144,7 +144,7 @@
   }
 }
 
-/* Dải gợi ý bù đơn (tubu-w13-01): tối đa 2 thẻ gọn xếp dọc, không cuộn ngang. Mỗi thẻ một hàng: ảnh 48, tên hai dòng + giá, nút "+ Thêm" 44×44. */
+/* Dải gợi ý bù đơn: một hàng tối đa 3 ô (add-on-row.css). */
 .tubu-addon {
   min-width: 0;
 }
@@ -152,54 +152,6 @@
 .tubu-addon-title {
   padding-block: var(--space-stack-xs);
   font-variant-numeric: tabular-nums;
-}
-.tubu-addon-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-stack-sm);
-  margin: 0;
-  padding: var(--space-stack-xs) 0;
-  list-style: none;
-}
-.tubu-addon-card {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: var(--space-inline-md);
-  min-width: 0;
-  padding: var(--space-stack-sm) var(--space-inline-md);
-  background: var(--color-bg-surface);
-  border-radius: var(--radius-card);
-  box-shadow: var(--elevation-1);
-  font-variant-numeric: tabular-nums;
-}
-.tubu-addon-body {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-stack-xs);
-}
-.tubu-addon-name {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  color: var(--color-text-primary);
-  font-size: var(--type-label-size);
-  line-height: 16px;
-  font-weight: var(--type-label-weight);
-  overflow-wrap: anywhere;
-}
-.tubu-addon-price {
-  display: flex;
-  min-width: 0;
-}
-.tubu-addon-add.zaui-btn {
-  flex: 0 0 auto;
-  min-width: 44px;
-  height: 44px;
-  padding: 0 var(--space-inline-md);
 }
 
 /* Nhắc mã sắp mở khoá dưới thanh Miễn phí giao hàng (W44B, CartVoucherHintStrip): chữ + thanh (+ nút "Mua thêm" 44px). Nút `.tubu-vhint-cta` cũng dùng cho "Áp dụng" ở hàng mã chân dính. */

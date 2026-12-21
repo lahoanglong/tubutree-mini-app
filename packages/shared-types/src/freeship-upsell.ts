@@ -14,6 +14,35 @@ export const FREESHIP_UPSELL_WINDOW = 45_000;
  */
 export const FREESHIP_UPSELL_MAX_PRICE = 120_000;
 
+/** Sàn trần giá món kèm ở trang chi tiết (đồng): món đang xem rẻ thì món kèm vẫn được tới mức này. */
+export const SMART_ADDON_CAP_FLOOR = 60_000;
+/** Món kèm không đắt hơn tỉ lệ này của món đang xem: món nhỏ đi kèm, không phải món chính thứ hai. */
+export const SMART_ADDON_CAP_RATIO = 0.6;
+
+/**
+ * Trần giá một món kèm ở hàng "Mua kèm" của trang chi tiết: 60% giá món đang xem, không dưới `SMART_ADDON_CAP_FLOOR`, không quá trần món nhỏ của Giỏ.
+ * API (`GET /products/:slug/bought-together?fill=1`) và app-core (`pickFbtPartners`) cùng dùng để máy chủ không bù bằng món mà app sẽ bỏ.
+ */
+export function smartAddonPriceCap(anchorPrice: number): number {
+  const byAnchor = Number.isFinite(anchorPrice) ? Math.round(anchorPrice * SMART_ADDON_CAP_RATIO) : 0;
+  return Math.min(FREESHIP_UPSELL_MAX_PRICE, Math.max(SMART_ADDON_CAP_FLOOR, byAnchor));
+}
+
+/**
+ * Giá neo của món đang xem cho trần món kèm: giá bán cao nhất trong các phân loại (giá sale nếu có). Lấy theo cả sản phẩm, không theo phân loại khách
+ * đang chọn hay phân loại đại diện của thẻ, để bộ món kèm không đổi khi khách đổi phân loại hay khi phân loại rẻ hết hàng. 0 khi không có phân loại.
+ */
+export function fbtAnchorPrice(
+  variations: readonly { retailPrice: number; salePrice: number | null }[] | null | undefined,
+): number {
+  let max = 0;
+  for (const v of variations ?? []) {
+    const p = v.salePrice != null && v.salePrice > 0 ? v.salePrice : v.retailPrice;
+    if (Number.isFinite(p) && p > max) max = p;
+  }
+  return max;
+}
+
 /** Số thẻ tối đa máy chủ trả; app còn lọc lại theo giá Giờ vàng và giỏ mới nhất rồi hiện tối đa 4. */
 export const FREESHIP_UPSELL_LIMIT = 8;
 

@@ -19,7 +19,7 @@ const USER = {
   id: 'u-w42a-cart', fullName: 'Nguyễn Văn An', referralCode: 'AN123', phone: '0912345678', role: 'CUSTOMER',
   pointsBalance: 0, pointsConvertedBalance: 0, walletBalance: 0,
 };
-// Còn thiếu 200.000, trần giá món 120.000 (tubu-w7-02) nên "Khoai", "Mận", "Sầu riêng" rời dải; dải tối đa 2 món (tubu-w13-01), đắt trước: "Dâu", "Bơ".
+// Còn thiếu 200.000, trần giá món 120.000 (tubu-w7-02) nên "Khoai", "Mận", "Sầu riêng" rời dải; dải một hàng tối đa 3 món, đắt trước: "Dâu", "Bơ", "Ổi".
 // Thêm "Bơ" thì còn "Dâu", "Ổi"; thêm "Dâu" thì còn thiếu 20.000, trần giá 45.000: "Chanh" và "Ổi" đều bù đủ (rẻ trước); dải cần đủ 2 món mới hiện.
 const BEST = [
   { slug: 'bo', name: 'Bơ', price: 60_000 },
@@ -75,7 +75,7 @@ function mockCart(api: MockApi): { lines: () => Line[] } {
 
 const noHorizontalScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const progress = (page: Page) => page.getByTestId('freeship-progress');
-const addButton = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^Thêm ${name} vào giỏ`) });
+const addButton = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^Thêm ${name}, `) });
 
 async function openCart(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -97,10 +97,11 @@ async function expandRail(page: Page): Promise<void> {
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 }
 
-async function expectTouchTarget44(t: Locator): Promise<void> {
+/** Nút "+" ở góc ảnh nhìn 32×32; vùng chạm 44 do lớp `tubu-hit-44-square` (::after) lo. */
+async function expectAddButtonSize(t: Locator): Promise<void> {
   const b = (await t.boundingBox())!;
-  expect(b.width, 'chiều rộng vùng chạm').toBeGreaterThanOrEqual(44);
-  expect(b.height, 'chiều cao vùng chạm').toBeGreaterThanOrEqual(44);
+  expect(b.width, 'chiều rộng nút').toBeGreaterThanOrEqual(32);
+  expect(b.height, 'chiều cao nút').toBeGreaterThanOrEqual(32);
 }
 
 for (const vp of VIEWPORTS) {
@@ -137,13 +138,13 @@ for (const vp of VIEWPORTS) {
       await expect(page.getByTestId('freeship-add').first()).toBeHidden();
       await expandRail(page);
       const cards = page.getByTestId('freeship-addon');
-      await expect(cards).toHaveCount(2);
+      await expect(cards).toHaveCount(3);
       await expect(cards.first()).toHaveAttribute('data-slug', 'dau');
       await expect(page.getByTestId('freeship-addon').filter({ hasText: 'Sầu riêng' })).toHaveCount(0);
       const buttons = page.getByTestId('freeship-add');
       for (let i = 0; i < (await buttons.count()); i += 1) {
         await buttons.nth(i).scrollIntoViewIfNeeded();
-        await expectTouchTarget44(buttons.nth(i));
+        await expectAddButtonSize(buttons.nth(i));
       }
 
       await expect(page.getByTestId('sticky-bar')).not.toContainText('Miễn phí giao hàng');

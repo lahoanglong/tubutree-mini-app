@@ -88,13 +88,42 @@ describe('ProductDetailPage: Thường được mua cùng (W43A)', () => {
     mocks.getCart.mockResolvedValue({ items: [], itemCount: 0 });
   });
 
-  it('món đang xem + 2 món đầu của "Khách thường mua cùng", chọn hết, tổng đúng giá trang ghi', async () => {
+  it('hàng "Mua kèm": 2 món đầu của "Khách thường mua cùng", mỗi ô một nút "+"; món đang xem không phải ô, không có nút thêm cả bộ', async () => {
     renderPdp();
     const fbt = await screen.findByTestId('fbt');
     const rows = within(fbt).getAllByTestId('fbt-row');
-    expect(rows.map((r) => r.getAttribute('data-variation-id'))).toEqual(['v0', 'v1', 'v2']);
-    expect(within(rows[0]!).getByText('Món đang xem')).toBeInTheDocument();
-    expect(within(fbt).getByTestId('fbt-add')).toHaveTextContent('Thêm combo vào giỏ · 175.000đ');
+    expect(rows.map((r) => r.getAttribute('data-variation-id'))).toEqual(['v1', 'v2']);
+    expect(within(fbt).getAllByTestId('fbt-add')).toHaveLength(2);
+    expect(within(fbt).queryByText('Món đang xem')).toBeNull();
+    expect(within(fbt).queryByText(/Thêm combo/)).toBeNull();
+  });
+
+  it('món kèm vượt trần giá (60% giá phân loại cao nhất của món đang xem, tối thiểu 60.000đ) bị bỏ qua, món sau thế chỗ', async () => {
+    mocks.fetchBoughtTogether.mockResolvedValue([card(1, { basePrice: 90_000 }), card(2), card(3), card(4)]);
+    renderPdp();
+    const fbt = await screen.findByTestId('fbt');
+    expect(within(fbt).getAllByTestId('fbt-row').map((r) => r.getAttribute('data-variation-id'))).toEqual(['v2', 'v3', 'v4']);
+  });
+
+  it('món đang xem của gian hàng tự giao: chỉ nhận món kèm cùng gian hàng (khác gian và hàng Tubu giao bị bỏ)', async () => {
+    mocks.fetchProduct.mockResolvedValue(product({ fulfiller: { kind: 'MERCHANT', name: 'Tiệm A', freeShipFrom: 300_000 } }));
+    mocks.fetchBoughtTogether.mockResolvedValue([
+      card(1),
+      card(2, { fulfiller: { kind: 'MERCHANT', name: 'Tiệm A', freeShipFrom: 300_000 } }),
+      card(3, { fulfiller: { kind: 'MERCHANT', name: 'Tiệm B', freeShipFrom: 300_000 } }),
+      card(4, { fulfiller: { kind: 'MERCHANT', name: 'Tiệm A', freeShipFrom: 300_000 } }),
+    ]);
+    renderPdp();
+    const fbt = await screen.findByTestId('fbt');
+    expect(within(fbt).getAllByTestId('fbt-row').map((r) => r.getAttribute('data-variation-id'))).toEqual(['v2', 'v4']);
+  });
+
+  it('món đang xem của gian hàng đang nghỉ (UNAVAILABLE): không có hàng "Mua kèm"', async () => {
+    mocks.fetchProduct.mockResolvedValue(product({ fulfiller: { kind: 'UNAVAILABLE', name: 'Tiệm A', freeShipFrom: null } }));
+    renderPdp();
+    await screen.findByText('Xà phòng sả chanh');
+    await waitFor(() => expect(mocks.fetchBoughtTogether).toHaveBeenCalled());
+    expect(screen.queryByTestId('fbt')).toBeNull();
   });
 
   it('một nguồn mua kèm duy nhất: có khối hợp vị thì không vẽ thêm dải "Khách thường mua cùng" (dù còn đủ 3 món)', async () => {
@@ -154,7 +183,7 @@ describe('ProductDetailPage: Thường được mua cùng (W43A)', () => {
     mocks.fetchBoughtTogether.mockResolvedValue([card(1), card(2, { inStock: false }), card(3), card(4)]);
     renderPdp();
     const fbt = await screen.findByTestId('fbt');
-    expect(within(fbt).getAllByTestId('fbt-row').map((r) => r.getAttribute('data-variation-id'))).toEqual(['v0', 'v3', 'v4']);
+    expect(within(fbt).getAllByTestId('fbt-row').map((r) => r.getAttribute('data-variation-id'))).toEqual(['v3', 'v4']);
   });
 
   it('khách đã đăng nhập, giỏ chưa về: chưa hiện khối và chưa lấy món nào khỏi dải; giỏ về thì hiện một lần', async () => {
@@ -177,37 +206,17 @@ describe('ProductDetailPage: Thường được mua cùng (W43A)', () => {
     expect(await screen.findByTestId('fbt')).toBeInTheDocument();
   });
 
-  it('Giờ vàng đang chạy của món bổ trợ: dòng ghi giá Giờ vàng và thêm phân loại của suất', async () => {
+  it('Giờ vàng đang chạy của món bổ trợ: ô ghi giá Giờ vàng (giá thường gạch) và nút "+" thêm phân loại của suất', async () => {
     mocks.fetchFlash.mockResolvedValue([
       { itemId: 'f1', variationId: 'v1-flash', productSlug: 'sp-1', productName: 'Món 1', thumbnail: null, flashPrice: 30_000, retailPrice: 50_000, salePrice: null, soldCount: 0, quota: 10, endAt: '2099-01-01T00:00:00.000Z' },
     ]);
     renderPdp();
     const fbt = await screen.findByTestId('fbt');
-    await waitFor(() => expect(within(fbt).getByTestId('fbt-add')).toHaveTextContent('Thêm combo vào giỏ · 155.000đ'));
-    expect(within(fbt).getAllByTestId('fbt-row').map((r) => r.getAttribute('data-variation-id'))).toEqual(['v0', 'v1-flash', 'v2']);
-  });
-
-  describe('giá của món đang xem theo suất Giờ vàng còn lại của khách', () => {
-    const flashOnCurrent = {
-      itemId: 'f0', variationId: 'v0', productSlug: 'xa-phong', productName: 'Xà phòng sả chanh', thumbnail: null, flashPrice: 60_000, retailPrice: 75_000, salePrice: null,
-      soldCount: 0, quota: 10, perUserLimit: 1, endAt: '2099-01-01T00:00:00.000Z',
-    };
-
-    it('còn suất (giỏ chưa có món): dòng món đang xem ghi giá Giờ vàng', async () => {
-      mocks.fetchFlash.mockResolvedValue([flashOnCurrent]);
-      renderPdp();
-      const fbt = await screen.findByTestId('fbt');
-      await waitFor(() => expect(within(fbt).getByTestId('fbt-add')).toHaveTextContent('Thêm combo vào giỏ · 160.000đ'));
-    });
-
-    it('giỏ đã đủ suất (giới hạn 1, giỏ có 1): thêm nữa vượt suất nên giỏ tính giá thường, dòng ghi giá thường', async () => {
-      mocks.auth.status = 'authenticated';
-      mocks.fetchFlash.mockResolvedValue([flashOnCurrent]);
-      mocks.getCart.mockResolvedValue({ items: [{ id: 'l0', variationId: 'v0', productId: 'p0', quantity: 1 }], itemCount: 1 });
-      renderPdp();
-      const fbt = await screen.findByTestId('fbt');
-      await waitFor(() => expect(within(fbt).getByTestId('fbt-add')).toHaveTextContent('Thêm combo vào giỏ · 175.000đ'));
-    });
+    await waitFor(() => expect(within(fbt).getByRole('button', { name: 'Thêm Món 1, 30.000đ vào giỏ' })).toBeInTheDocument());
+    const rows = within(fbt).getAllByTestId('fbt-row');
+    expect(rows.map((r) => r.getAttribute('data-variation-id'))).toEqual(['v1-flash', 'v2']);
+    expect(within(rows[0]!).getByText('50.000đ').style.textDecoration).toBe('line-through');
+    expect(fbt).toHaveAttribute('aria-label', 'Mua kèm tiết kiệm');
   });
 
   it('khối nằm dưới thông tin chính', async () => {
@@ -229,31 +238,32 @@ describe('ProductDetailPage: phân loại không có tên (86/154 phân loại t
     mocks.getCart.mockResolvedValue({ items: [], itemCount: 0 });
   });
   const variation = (id: string, name: string, retailPrice: number) => ({ id, sku: id, name, attributes: {}, retailPrice, salePrice: null, stock: 5 });
-  const currentRow = async () => (await screen.findAllByTestId('fbt-row'))[0]!.textContent ?? '';
   const chipNames = async () => Array.from((await screen.findByRole('group', { name: 'Phân loại nhanh' })).querySelectorAll('[role="button"]')).map((b) => b.firstElementChild!.textContent);
 
-  it('nhiều phân loại, phân loại đang chọn tên trống hoặc toàn khoảng trắng: khối mua kèm ghi "Tên · Mặc định", chip ghi "Mặc định"', async () => {
+  it('nhiều phân loại, phân loại đang chọn tên trống hoặc toàn khoảng trắng: chip ghi "Mặc định"; hàng mua kèm chỉ có món kèm', async () => {
     for (const blank of ['', '   ']) {
       mocks.fetchProduct.mockResolvedValue(product({ variations: [variation('v0', blank, 75_000), variation('v1', '1 lít', 90_000)] }));
       const { unmount } = renderPdp();
-      expect(await currentRow()).toContain('Xà phòng sả chanh · Mặc định');
       expect(await chipNames()).toEqual(['Mặc định', '1 lít']);
+      const rows = await screen.findAllByTestId('fbt-row');
+      expect(rows.map((r) => r.getAttribute('data-slug'))).toEqual(['sp-1', 'sp-2']);
       unmount();
     }
   });
 
-  it('chỉ một phân loại tên trống: khối mua kèm chỉ ghi tên sản phẩm, không có chip nào', async () => {
+  it('chỉ một phân loại tên trống: không có chip nào, hàng mua kèm vẫn hiện', async () => {
     mocks.fetchProduct.mockResolvedValue(product({ variations: [variation('v0', '', 75_000)] }));
     renderPdp();
-    const row = await currentRow();
-    expect(row).toContain('Xà phòng sả chanh');
-    expect(row).not.toContain('Xà phòng sả chanh ·');
+    expect(await screen.findAllByTestId('fbt-row')).toHaveLength(2);
     expect(screen.queryByRole('group', { name: 'Phân loại nhanh' })).toBeNull();
   });
 
-  it('nhiều phân loại có tên: khối mua kèm ghi "Tên · phân loại đang chọn" như trước', async () => {
+  it('nhiều phân loại có tên: chip ghi tên từng phân loại; ô mua kèm không mang tên phân loại của món đang xem', async () => {
     mocks.fetchProduct.mockResolvedValue(product({ variations: [variation('v0', '500ml', 75_000), variation('v1', '1 lít', 90_000)] }));
     renderPdp();
-    expect(await currentRow()).toContain('Xà phòng sả chanh · 500ml');
+    expect(await chipNames()).toEqual(['500ml', '1 lít']);
+    const text = (await screen.findAllByTestId('fbt-row')).map((r) => r.textContent).join('|');
+    expect(text).not.toContain('500ml');
+    expect(text).not.toContain('Xà phòng sả chanh');
   });
 });

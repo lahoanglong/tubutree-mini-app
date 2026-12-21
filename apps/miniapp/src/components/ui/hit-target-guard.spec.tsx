@@ -189,12 +189,9 @@ describe('vùng chạm DS v2 >= 44x44', () => {
     ['CartVoucherHintStrip (có mã dùng được + sắp mở khoá: chỉ nút Mua thêm)', () => <CartVoucherHintStrip hint={{ apply: { code: 'A', label: 'A', saving: 1000, text: 'B', ariaLabel: 'C', rowAria: 'D' }, unlock: { code: 'A', missing: 1000, pct: 90, text: 'B', barAria: 'C' } }} onShopMore={() => {}} />],
     ['CartVoucherHintStrip (nút Mua thêm)', () => <CartVoucherHintStrip hint={{ apply: null, unlock: { code: 'A', missing: 1000, pct: 90, text: 'B', barAria: 'C' } }} onShopMore={() => {}} />],
     ['ProductTrustStrip (lối xem chính sách)', () => <ProductTrustStrip view={productTrustStrip({ fulfillerKind: 'TUBU', returnWindowDays: 7 })} onOpenPolicy={() => {}} />],
-    ['FrequentlyBoughtTogether (dòng tick, nút Thêm)', () => (
+    ['FrequentlyBoughtTogether (nút + của từng ô Mua kèm)', () => (
       <FrequentlyBoughtTogether
-        lines={[{ key: 'a', productId: 'p', slug: 'a', variationId: 'a', name: 'A', thumbnail: null, price: 49000, compareAt: null, isCurrent: true }]}
-        picked={new Set(['a'])}
-        summary={{ count: 1, bundleTotal: 49000, bundleOriginalTotal: 49000, bundleSavings: 0 }}
-        onToggle={() => {}}
+        items={[{ key: 'a', productId: 'p', slug: 'a', variationId: 'a', name: 'A', thumbnail: null, price: 49000, compareAt: null, isCurrent: false }]}
         onAdd={() => {}}
       />
     )],

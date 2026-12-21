@@ -15,12 +15,13 @@ const addon = (slug: string, price: number, over: Partial<FreeshipAddonItem> = {
 const ITEMS = [addon('a', 49_000), addon('b', 59_000, { compareAt: 79_000 }), addon('c', 39_000)];
 
 describe('FreeshipAddonRail (Mini)', () => {
-  it('có tiêu đề "Gợi ý mua thêm…", tối đa 2 thẻ gọn trong một danh sách, không có hàng cuộn ngang (tubu-w13-01)', () => {
-    render(<FreeshipAddonRail items={ITEMS} onAdd={vi.fn()} />);
+  it('có tiêu đề "Gợi ý mua thêm…", tối đa 3 ô trong một hàng (một danh sách), không có hàng cuộn ngang (tubu-w13-01)', () => {
+    render(<FreeshipAddonRail items={[...ITEMS, addon('d', 29_000)]} onAdd={vi.fn()} />);
     expect(screen.getByRole('heading', { name: 'Gợi ý mua thêm cho đủ Miễn phí giao hàng' })).toBeInTheDocument();
-    expect(screen.getAllByTestId('freeship-addon')).toHaveLength(2);
-    expect(screen.getByRole('list').children).toHaveLength(2);
-    expect(document.querySelector('.scroll-x, .tubu-addon-row')).toBeNull();
+    expect(screen.getAllByTestId('freeship-addon')).toHaveLength(3);
+    expect(screen.getByRole('list').children).toHaveLength(3);
+    expect(document.querySelectorAll('.tubu-addon-row')).toHaveLength(1);
+    expect(document.querySelector('.scroll-x')).toBeNull();
   });
 
   it('thẻ gốc là <section> có tên "Gợi ý mua thêm…"; báo bận (aria-busy) khi có món đang thêm, không báo khi rảnh', () => {
@@ -33,19 +34,24 @@ describe('FreeshipAddonRail (Mini)', () => {
     expect(screen.getByTestId('freeship-addons')).toHaveAttribute('aria-busy', 'true');
   });
 
-  it('mỗi thẻ: tên, giá qua PriceTag (giá gạch có chữ đọc "giá gốc"), nút "+ Thêm" có tên truy cập {tên}, {giá}', () => {
+  it('mỗi ô: tên, giá qua PriceTag (giá gạch gạch ngang), nút "+" chỉ có biểu tượng, tên truy cập "Thêm {tên}, {giá} vào giỏ"', () => {
     render(<FreeshipAddonRail items={ITEMS} onAdd={vi.fn()} />);
     const [a, b] = screen.getAllByTestId('freeship-addon');
     expect(within(a!).getByText('Món a')).toBeInTheDocument();
     expect(within(a!).getByText('49.000đ')).toBeInTheDocument();
     expect(within(b!).getByText('59.000đ')).toBeInTheDocument();
     expect(within(b!).getByText('79.000đ').style.textDecoration).toBe('line-through');
-    expect(within(a!).getByRole('button', { name: 'Thêm Món a vào giỏ, 49.000đ' })).toHaveTextContent('+ Thêm');
+    const add = within(a!).getByRole('button', { name: 'Thêm Món a, 49.000đ vào giỏ' });
+    expect(add).toHaveAttribute('data-testid', 'freeship-add');
+    expect(add).toHaveTextContent('');
+    expect(screen.queryByText('+ Thêm')).toBeNull();
   });
 
-  it('mỗi thẻ mang data-slug của món', () => {
+  it('mỗi ô mang data-slug và data-variation-id của món', () => {
     render(<FreeshipAddonRail items={ITEMS} onAdd={vi.fn()} />);
-    expect(screen.getAllByTestId('freeship-addon').map((c) => c.getAttribute('data-slug'))).toEqual(['a', 'b']);
+    const tiles = screen.getAllByTestId('freeship-addon');
+    expect(tiles.map((c) => c.getAttribute('data-slug'))).toEqual(['a', 'b', 'c']);
+    expect(tiles.map((c) => c.getAttribute('data-variation-id'))).toEqual(['v-a', 'v-b', 'v-c']);
   });
 
   it('giá dùng số đều (tabular-nums)', () => {
@@ -53,28 +59,26 @@ describe('FreeshipAddonRail (Mini)', () => {
     expect(screen.getByText('49.000đ').style.fontVariantNumeric).toBe('tabular-nums');
   });
 
-  it('một chạm "+ Thêm" gọi onAdd đúng món (kèm variationId)', () => {
+  it('một chạm "+" gọi onAdd đúng món (kèm variationId)', () => {
     const onAdd = vi.fn();
     render(<FreeshipAddonRail items={[ITEMS[2]!, ITEMS[0]!]} onAdd={onAdd} />);
-    fireEvent.click(screen.getByRole('button', { name: /Thêm Món c vào giỏ/ }));
+    const tile = screen.getAllByTestId('freeship-addon').find((t) => t.dataset.slug === 'c')!;
+    fireEvent.click(within(tile).getByTestId('freeship-add'));
     expect(onAdd).toHaveBeenCalledTimes(1);
     expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ slug: 'c', variationId: 'v-c', price: 39_000 }));
   });
 
-  it('busySlug: nút của thẻ đó báo bận (aria-busy, aria-disabled, vòng xoay) và không gọi onAdd; thẻ khác không báo bận và vẫn bấm được', () => {
+  it('busySlug: nút của ô đó báo bận (aria-busy, khoá) và không gọi onAdd; ô khác không báo bận và vẫn bấm được', () => {
     const onAdd = vi.fn();
     render(<FreeshipAddonRail items={ITEMS} busySlug="a" onAdd={onAdd} />);
-    const busyBtn = screen.getByRole('button', { name: /Thêm Món a vào giỏ/ });
+    const busyBtn = screen.getByRole('button', { name: /Thêm Món a, .* vào giỏ/ });
     expect(busyBtn).toHaveAttribute('aria-busy', 'true');
     expect(busyBtn).toHaveAttribute('aria-disabled', 'true');
-    expect(busyBtn.className).toContain('zaui-btn-loading');
     fireEvent.click(busyBtn);
     expect(onAdd).not.toHaveBeenCalled();
-    const other = screen.getByRole('button', { name: /Thêm Món b vào giỏ/ });
-    expect(other).toBeEnabled();
+    const other = screen.getByRole('button', { name: /Thêm Món b, .* vào giỏ/ });
+    expect(other).not.toHaveAttribute('aria-disabled', 'true');
     expect(other).not.toHaveAttribute('aria-busy');
-    expect(other).not.toHaveAttribute('aria-disabled');
-    expect(other.className).not.toContain('zaui-btn-loading');
     fireEvent.click(other);
     expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ slug: 'b' }));
   });
@@ -84,10 +88,10 @@ describe('FreeshipAddonRail (Mini)', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('các phần tử do dải tự vẽ không mang thuộc tính style và không có màu thô (số đo ở css/freeship.css)', () => {
+  it('các phần tử do dải tự vẽ không mang thuộc tính style và không có màu thô (số đo ở css/add-on-row.css)', () => {
     const { container } = render(<FreeshipAddonRail items={ITEMS} onAdd={vi.fn()} />);
-    const own = container.querySelectorAll('.tubu-addon-card, .tubu-addon-body, .tubu-addon-name, .tubu-addon-price');
-    expect(own.length).toBe(8);
+    const own = container.querySelectorAll('.tubu-addon-row, .tubu-addon-tile, .tubu-addon-media, .tubu-addon-plus, .tubu-addon-tile-name');
+    expect(own.length).toBe(1 + 3 * 4);
     own.forEach((el) => expect(el.hasAttribute('style')).toBe(false));
     expect(container.innerHTML).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
@@ -99,28 +103,35 @@ describe('FreeshipAddonRail (Mini)', () => {
   });
 });
 
-describe('css/freeship.css: thẻ gợi ý bù đơn', () => {
+describe('css/add-on-row.css: hàng ô gợi ý bù đơn', () => {
   function loadRules() {
     const style = document.createElement('style');
-    style.textContent = readFileSync(resolve(__dirname, '../../css/freeship.css'), 'utf8');
+    style.textContent = readFileSync(resolve(__dirname, '../../css/add-on-row.css'), 'utf8');
     document.head.appendChild(style);
     return Array.from(style.sheet!.cssRules).filter((r): r is CSSStyleRule => 'selectorText' in r);
   }
   afterEach(() => document.head.querySelectorAll('style').forEach((s) => s.remove()));
   const rule = (sel: string) => loadRules().find((r) => r.selectorText === sel)!;
 
-  it('thẻ gọn co theo khung (không rộng cố định, không tràn ngang), số đều', () => {
-    const card = rule('.tubu-addon-card').style;
-    expect(card.getPropertyValue('width')).toBe('');
-    expect(card.getPropertyValue('min-width')).toMatch(/^0(px)?$/);
-    expect(card.getPropertyValue('font-variant-numeric')).toBe('tabular-nums');
+  it('hàng là lưới 3 cột minmax(0,1fr) (không tràn ngang), số đều', () => {
+    const row = rule('.tubu-addon-row').style;
+    expect(row.getPropertyValue('display')).toBe('grid');
+    expect(row.getPropertyValue('grid-template-columns').replace(/\s+/g, '')).toBe('repeat(3,minmax(0,1fr))');
+    expect(row.getPropertyValue('font-variant-numeric')).toBe('tabular-nums');
   });
 
-  it('nút "+ Thêm" cạnh phải thẻ, vùng chạm 44×44, không co', () => {
-    const add = rule('.tubu-addon-add.zaui-btn').style;
-    expect(add.getPropertyValue('height')).toBe('44px');
-    expect(add.getPropertyValue('min-width')).toBe('44px');
-    expect(add.getPropertyValue('flex')).toContain('0 0');
+  it('ô co theo cột: min-width 0, không rộng cố định', () => {
+    const tile = rule('.tubu-addon-tile').style;
+    expect(tile.getPropertyValue('min-width')).toMatch(/^0(px)?$/);
+    expect(tile.getPropertyValue('width')).toBe('');
+  });
+
+  it('nút "+" dùng tubu-hit-44-square cho vùng chạm 44 (nút nhìn 32px)', () => {
+    render(<FreeshipAddonRail items={ITEMS} onAdd={vi.fn()} />);
+    screen.getAllByTestId('freeship-add').forEach((b) => expect(b.className).toContain('tubu-hit-44-square'));
+    const plus = rule('.tubu-addon-plus').style;
+    expect(plus.getPropertyValue('width')).toBe('32px');
+    expect(plus.getPropertyValue('height')).toBe('32px');
   });
 });
 

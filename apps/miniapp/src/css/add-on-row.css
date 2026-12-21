@@ -1,0 +1,73 @@
+/* Hàng món kèm (AddOnRow): tối đa 3 ô cùng một hàng, không cuộn ngang. Trang chi tiết và Giỏ dùng chung.
+   Cùng số đo với khối `.tubu-addon-row` trong apps/web/src/components/mini/mini.css. */
+
+.tubu-addon-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-inline-md);
+  margin: 0;
+  padding: var(--space-stack-xs) 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+/* Dải gập ở Giỏ ẩn hàng bằng `hidden`; `display: grid` ở trên thắng luật [hidden] của trình duyệt nên phải ẩn tường minh. */
+.tubu-addon-row[hidden] {
+  display: none;
+}
+
+.tubu-addon-tile {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack-xs);
+}
+
+/* Ảnh 64 và nút "+" ở góc dưới phải ảnh: nút nhìn 32, vùng chạm 44 (`tubu-hit-44-square`). */
+.tubu-addon-media {
+  position: relative;
+  width: 64px;
+  height: 64px;
+}
+
+.tubu-addon-plus {
+  position: absolute;
+  right: -8px;
+  bottom: -4px;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-surface);
+  color: var(--color-text-brand);
+  box-shadow: var(--elevation-1);
+  cursor: pointer;
+}
+.tubu-addon-plus[aria-disabled='true']:not([data-added]) {
+  opacity: 0.5;
+  cursor: default;
+}
+/* aria-disabled không chặn :active như `disabled`: nút đã khoá không được nảy như vừa bấm ăn. */
+.tubu-addon-plus[aria-disabled='true']:active {
+  transform: none;
+}
+.tubu-addon-plus[data-added='true'] {
+  border-color: transparent;
+  background: var(--color-action-primary-bg);
+  color: var(--color-action-primary-fg);
+}
+
+.tubu-addon-tile-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  min-height: 32px;
+  color: var(--color-text-primary);
+  font-size: var(--type-caption-size);
+  line-height: 16px;
+}
