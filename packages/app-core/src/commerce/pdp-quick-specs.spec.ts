@@ -100,6 +100,17 @@ describe('pdpQuickSpecs: đoán từ dữ liệu sẵn có (hàng Tubu, hay Th�
     expect(v.promise).toEqual({ tone: 'flower', text: 'Hoa tươi · Có thể xem ảnh bó hoa thật trước khi giao' });
   });
 
+  it('trang đã có lịch giao nói "Chỉ giao TP.HCM": ô Khung giao của Thực phẩm và Hoa chỉ nói giờ, không lặp TP.HCM; hàng Tubu không đổi', () => {
+    const cell = (input: PdpQuickSpecsInput) => pdpQuickSpecs(input).specs.find((s) => s.key === 'delivery')?.value;
+    expect(cell({ product: food(), originView: null, fulfillerKind: 'TUBU', foodCutoff: '20:00', hcmNoteShown: true })).toBe('Nay đặt trước 20:00, mai giao');
+    expect(cell({ product: flower(), originView: null, fulfillerKind: 'MERCHANT', hcmNoteShown: true })).toBe('Hoả tốc từ 2 giờ, 08:00–20:00');
+    expect(cell({ product: product(), originView: null, fulfillerKind: 'TUBU', hcmNoteShown: true })).toBe('Giao toàn quốc');
+    expect(cell({ product: food(), originView: null, fulfillerKind: 'TUBU', foodCutoff: '20:00', hcmNoteShown: false })).toBe('Nay đặt trước 20:00, mai giao · TP.HCM');
+    // Bản ngắn phải đúng là bản dài bỏ đuôi phạm vi: sửa chữ một bản mà quên bản kia thì đỏ ở đây.
+    expect(`${PDP_SPECS_COPY.deliveryFoodWhen} · TP.HCM`).toBe(PDP_SPECS_COPY.deliveryFood);
+    expect(`${PDP_SPECS_COPY.deliveryFlowerWhen} · TP.HCM`).toBe(PDP_SPECS_COPY.deliveryFlower);
+  });
+
   it('hàng gian hàng tự giao: không ô Khung giao, không huy hiệu (không hứa thay gian hàng)', () => {
     const v = pdpQuickSpecs({ product: product(), originView: null, fulfillerKind: 'MERCHANT' });
     expect(v.specs.map((s) => s.key)).toEqual(['pack']);

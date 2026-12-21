@@ -271,6 +271,30 @@ describe('/san-pham/[slug] — thông số nhanh & cách dùng trong thẻ Chi t
   });
 });
 
+describe('/san-pham/[slug] — "TP.HCM" chỉ nói một lần, ở lịch giao', () => {
+  const hcmCount = (c: HTMLElement) => (c.textContent ?? '').match(/TP\.HCM/g)?.length ?? 0;
+  const deliveryCell = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-testid="pdp-spec-delivery"]');
+  const variation = (sku: string, name: string) => ({ id: `v-${sku}`, sku, name, retailPrice: 90000, salePrice: null, stock: 5 });
+
+  it('Thực phẩm Chợ Deli: lịch giao nói "Chỉ giao TP.HCM", ô Khung giao chỉ nói giờ', async () => {
+    api.product = { ...PRODUCT, slug: 'ca-chua-bi', brand: 'Chodeli', name: 'Cà chua bi', fulfiller: { kind: 'TUBU', storefrontId: null, name: 'Tubu Tree' }, variations: [variation('CDL-cm1', 'Hộp 500 g')] };
+    const c = await mount();
+    expect(c.querySelector('[data-testid="zone-delivery-notes"]')?.textContent).toContain('Chỉ giao TP.HCM');
+    expect(deliveryCell(c)?.textContent).toContain('Nay đặt trước 21:00, mai giao');
+    expect(deliveryCell(c)?.textContent).not.toContain('TP.HCM');
+    expect(hcmCount(c)).toBe(1);
+  });
+
+  it('Hoa La Vie Est Belle: lịch giao nói "Chỉ giao TP.HCM", ô Khung giao chỉ nói khung hoả tốc', async () => {
+    api.product = { ...PRODUCT, slug: 'lveb-bo-hong-pastel', brand: 'La Vie Est Belle', name: 'Bó hồng pastel', fulfiller: { kind: 'MERCHANT', storefrontId: 'sf-hoa', name: 'La Vie Est Belle' }, variations: [variation('LVEB-1', 'Size M')] };
+    const c = await mount();
+    expect(c.querySelector('[data-testid="zone-delivery-notes"]')?.textContent).toContain('Chỉ giao TP.HCM');
+    expect(deliveryCell(c)?.textContent).toContain('Hoả tốc từ 2 giờ, 08:00–20:00');
+    expect(deliveryCell(c)?.textContent).not.toContain('TP.HCM');
+    expect(hcmCount(c)).toBe(1);
+  });
+});
+
 describe('/san-pham/[slug] — chip xuất xứ cạnh tên nhãn (PO B3)', () => {
   const originOf = (c: HTMLElement) => c.querySelector<HTMLAnchorElement>('[data-testid="pdp-origin-link"]');
 
