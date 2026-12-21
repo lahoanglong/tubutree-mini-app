@@ -37,7 +37,7 @@ function LinkedZaloRow({ zalo }: { zalo: LinkedZalo }) {
         href={SUPPORT_PATH}
         data-testid="zalo-linked-not-me"
         aria-label={linkedCopy.notMeAria}
-        className="inline-flex min-h-11 flex-none items-center text-sm font-semibold text-forest-700 underline-offset-2 hover:underline"
+        className="inline-flex min-h-11 flex-none items-center text-sm font-semibold text-[color:var(--color-text-link)] underline-offset-2 hover:underline"
       >
         {linkedCopy.notMe}
       </Link>
@@ -72,7 +72,7 @@ export function ZaloVerifyCard({ me, hideVerify = false }: { me: AccountIds | un
   if (result?.kind === 'linked') {
     return (
       <div className="space-y-2.5">
-        <p role="status" data-testid="zalo-verify-done" className="flex items-start gap-2 rounded-card bg-forest-50 p-3.5 text-sm font-medium text-success-fg">
+        <p role="status" data-testid="zalo-verify-done" className="flex items-start gap-2 rounded-card bg-[var(--color-action-secondary-bg)] p-3.5 text-sm font-medium text-success-fg">
           <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
           {zaloVerifyCopy.linked}
         </p>
@@ -118,7 +118,7 @@ export function ZaloVerifyCard({ me, hideVerify = false }: { me: AccountIds | un
       id={ZALO_VERIFY_ANCHOR}
       aria-labelledby="zalo-verify-title"
       data-testid="zalo-verify-card"
-      className="space-y-2.5 rounded-card border border-forest-200 bg-forest-50 p-3.5"
+      className="space-y-2.5 rounded-card border border-[color:var(--color-action-secondary-border)] bg-[var(--color-action-secondary-bg)] p-3.5"
     >
       <div>
         <h2 id="zalo-verify-title" className="m-0 text-sm font-semibold text-[color:var(--color-text-primary)]">

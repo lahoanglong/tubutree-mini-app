@@ -162,7 +162,7 @@ export default function AddressBookPage() {
 
   return (
     <Shell>
-      {addrQ.isLoading && <p className="py-10 text-center text-stone-600">Đang tải địa chỉ…</p>}
+      {addrQ.isLoading && <p className="py-10 text-center text-[color:var(--color-text-secondary)]">Đang tải địa chỉ…</p>}
       {addrQ.isError && <ErrorState message="Không tải được sổ địa chỉ." onRetry={retryLoad} />}
       {removedNotice && (
         <p role="status" className="mb-3 text-sm font-medium text-success-fg">
@@ -215,14 +215,14 @@ export default function AddressBookPage() {
               ) : (
                 <>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="min-w-0 break-words font-semibold text-stone-900 max-md:text-sm">
+                    <span className="min-w-0 break-words font-semibold text-[color:var(--color-text-primary)] max-md:text-sm">
                       {a.recipient} · {a.phone}
                     </span>
                     {a.isDefault && (
-                      <span className="rounded-full bg-forest-50 px-2 py-0.5 text-xs font-medium text-forest-800">Mặc định</span>
+                      <span className="rounded-full bg-[var(--color-action-secondary-bg)] px-2 py-0.5 text-xs font-medium text-[color:var(--color-action-secondary-fg)]">Mặc định</span>
                     )}
                   </div>
-                  <p className="mt-1 break-words text-sm text-stone-700 max-md:mt-0.5 max-md:text-[length:var(--type-caption-size)] max-md:text-[color:var(--color-text-secondary)]">{line(a)}</p>
+                  <p className="mt-1 break-words text-sm text-[color:var(--color-text-primary)] max-md:mt-0.5 max-md:text-[length:var(--type-caption-size)] max-md:text-[color:var(--color-text-secondary)]">{line(a)}</p>
                   {opErrors.has(a.id) && (
                     <p role="alert" className={`mt-1 ${ui.error}`}>
                       {actionErrorText(opErrors.get(a.id))}
@@ -241,10 +241,10 @@ export default function AddressBookPage() {
                       aria-describedby={`del-note-${a.id}`}
                       className="mt-3 rounded-control border border-danger-fg bg-danger-bg p-3"
                     >
-                      <p id={`del-${a.id}`} className="font-semibold text-stone-900">
+                      <p id={`del-${a.id}`} className="font-semibold text-[color:var(--color-text-primary)]">
                         Xoá địa chỉ này?
                       </p>
-                      <p id={`del-note-${a.id}`} className="mt-1 text-sm text-stone-700">
+                      <p id={`del-note-${a.id}`} className="mt-1 text-sm text-[color:var(--color-text-primary)]">
                         Các đơn đã đặt trước đây vẫn giữ nguyên địa chỉ giao.
                       </p>
                       <div className="mt-3 flex flex-wrap gap-2">

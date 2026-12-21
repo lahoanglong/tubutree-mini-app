@@ -286,7 +286,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 <Link
                   href={`/san-pham?brand=${encodeURIComponent(product.brand)}`}
                   aria-label={`Xem sản phẩm thương hiệu ${product.brand}`}
-                  className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-forest-700 underline max-md:text-xs max-md:text-[var(--color-text-secondary)] max-md:no-underline"
+                  className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[color:var(--color-text-link)] underline max-md:text-xs max-md:text-[var(--color-text-secondary)] max-md:no-underline"
                 >
                   <span
                     data-testid="brand-dot"
@@ -314,7 +314,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   <ShareButton title={product.name} path={`/san-pham/${encodeURIComponent(product.slug)}`} description={shortDesc} pdpSlug={product.slug} multiVariation={product.variations.length > 1} />
                 </div>
               </div>
-              <h1 className="font-display text-2xl font-semibold text-stone-900 max-md:font-[family-name:var(--font-ui)] max-md:text-lg max-md:leading-[1.44] sm:text-3xl max-md:sm:text-lg">{product.name}</h1>
+              <h1 className="font-display text-2xl font-semibold text-[color:var(--color-text-primary)] max-md:font-[family-name:var(--font-ui)] max-md:text-lg max-md:leading-[1.44] sm:text-3xl max-md:sm:text-lg">{product.name}</h1>
               {/* Giờ vàng: dòng giá trống nên "Đã bán" ở dòng đánh giá (PdpSold chọn chỗ); rỗng cả hai thì dòng không chiếm chỗ. */}
               <div className="mt-1.5 flex items-center justify-between gap-2 empty:hidden">
                 <PdpRating average={product.ratingAvg} count={product.reviewCount} />
@@ -366,7 +366,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                       {fulfillerText && (
                         <p
                           data-testid="pdp-fulfiller"
-                          className={`text-sm text-stone-700 ${fulfillerIsTubu ? phoneBrandLabel : ''}`}
+                          className={`text-sm text-[color:var(--color-text-primary)] ${fulfillerIsTubu ? phoneBrandLabel : ''}`}
                         >
                           {fulfillerText}
                         </p>
@@ -389,7 +389,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                       </p>
                     )}
                     {partnerNote && (
-                      <p data-testid="pdp-partner-note" className="text-xs text-stone-600">
+                      <p data-testid="pdp-partner-note" className="text-xs text-[color:var(--color-text-secondary)]">
                         {partnerNote}
                       </p>
                     )}

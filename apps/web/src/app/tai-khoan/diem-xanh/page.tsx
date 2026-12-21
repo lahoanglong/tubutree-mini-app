@@ -184,18 +184,18 @@ export default function LoyaltyPage() {
             <h2 className="mt-1 font-display text-xl font-semibold max-md:text-[length:var(--type-title-lg-size)]" style={{ color: tierStyle.ink }}>
               {tierName}
             </h2>
-            <p className="mt-0.5 text-sm text-stone-700">
+            <p className="mt-0.5 text-sm text-[color:var(--color-text-primary)]">
               Tích điểm ×{formatMultiplier(data.tier?.multiplier ?? 1)} · {formatCount(lots.total)} Điểm Xanh
             </p>
-            {lots.convertedNote && <p className="mt-0.5 text-caption text-stone-600">{lots.convertedNote}</p>}
+            {lots.convertedNote && <p className="mt-0.5 text-caption text-[color:var(--color-text-secondary)]">{lots.convertedNote}</p>}
             {lots.marketplaceNote && (
-              <p data-testid="marketplace-points-note" className="mt-0.5 text-caption text-stone-600">
+              <p data-testid="marketplace-points-note" className="mt-0.5 text-caption text-[color:var(--color-text-secondary)]">
                 {lots.marketplaceNote}
               </p>
             )}
-            {pendingWasteLine && <p className="mt-0.5 text-caption tabular-nums text-stone-600">{pendingWasteLine}</p>}
-            {expiring && <p className={`mt-1.5 text-caption ${expiring.urgent ? 'font-semibold text-warning-fg' : 'text-stone-600'}`}>{expiring.text}</p>}
-            {expiryPolicy && <p className="mt-0.5 text-caption text-stone-600">{expiryPolicy}</p>}
+            {pendingWasteLine && <p className="mt-0.5 text-caption tabular-nums text-[color:var(--color-text-secondary)]">{pendingWasteLine}</p>}
+            {expiring && <p className={`mt-1.5 text-caption ${expiring.urgent ? 'font-semibold text-warning-fg' : 'text-[color:var(--color-text-secondary)]'}`}>{expiring.text}</p>}
+            {expiryPolicy && <p className="mt-0.5 text-caption text-[color:var(--color-text-secondary)]">{expiryPolicy}</p>}
 
             {nextLine ? (
               <div className="mt-4 text-left">
@@ -205,11 +205,11 @@ export default function LoyaltyPage() {
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={progress}
-                  className="h-2.5 overflow-hidden rounded-full bg-stone-0"
+                  className="h-2.5 overflow-hidden rounded-full bg-[var(--color-bg-surface)]"
                 >
                   <div className="h-full rounded-full" style={{ width: `${progress}%`, background: tierStyle.ink }} />
                 </div>
-                <p className="tubu-tier-progress-line text-center text-caption text-stone-700" data-testid="tier-next-line">
+                <p className="tubu-tier-progress-line text-center text-caption text-[color:var(--color-text-primary)]" data-testid="tier-next-line">
                   {nextLine.before}
                   <b>{nextLine.amount}</b>
                   {nextLine.after}
@@ -236,31 +236,31 @@ export default function LoyaltyPage() {
 
           {/* Đổi quà và ví mã nằm ở hub Ưu đãi: một dòng dẫn sang, không lặp danh sách ở đây. */}
           {isWebRouteReady('/uu-dai') && (
-            <Link href={offersRow.href} className={`flex min-h-11 items-center gap-3 p-3 hover:bg-stone-50 lg:col-start-1 ${miniCard}`}>
+            <Link href={offersRow.href} className={`flex min-h-11 items-center gap-3 p-3 hover:bg-[var(--color-bg-canvas)] lg:col-start-1 ${miniCard}`}>
               <OffersIconTile icon={Gift} />
               <span className="min-w-0 flex-1">
                 <span
                   data-testid={offersRow.urgent ? 'loyalty-expiring-cta' : undefined}
-                  className={`block text-sm font-semibold ${offersRow.urgent ? 'text-[color:var(--color-text-brand)]' : 'text-stone-900'}`}
+                  className={`block text-sm font-semibold ${offersRow.urgent ? 'text-[color:var(--color-text-brand)]' : 'text-[color:var(--color-text-primary)]'}`}
                 >
                   {offersRow.title}
                 </span>
-                <span className="block text-caption text-stone-600">{offersRow.sub}</span>
+                <span className="block text-caption text-[color:var(--color-text-secondary)]">{offersRow.sub}</span>
               </span>
-              {!offersRow.urgent && <ChevronRight className="h-4 w-4 shrink-0 text-stone-500" aria-hidden="true" />}
+              {!offersRow.urgent && <ChevronRight className="h-4 w-4 shrink-0 text-[color:var(--color-text-tertiary)]" aria-hidden="true" />}
             </Link>
           )}
 
           {showScan && <MarketplaceScanEntry className="lg:col-start-1" />}
 
           {showPassport && (
-            <Link href="/tai-khoan/ho-chieu-xanh" data-testid="eco-passport-entry" className={`flex min-h-11 items-center gap-3 p-3 hover:bg-stone-50 lg:col-start-1 ${miniCard}`}>
+            <Link href="/tai-khoan/ho-chieu-xanh" data-testid="eco-passport-entry" className={`flex min-h-11 items-center gap-3 p-3 hover:bg-[var(--color-bg-canvas)] lg:col-start-1 ${miniCard}`}>
               <OffersIconTile icon={Leaf} />
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-stone-900">{passportCopy('title')}</span>
-                <span className="block text-caption text-stone-600">{passportCopy('entrySub')}</span>
+                <span className="block text-sm font-semibold text-[color:var(--color-text-primary)]">{passportCopy('title')}</span>
+                <span className="block text-caption text-[color:var(--color-text-secondary)]">{passportCopy('entrySub')}</span>
               </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-stone-500" aria-hidden="true" />
+              <ChevronRight className="h-4 w-4 shrink-0 text-[color:var(--color-text-tertiary)]" aria-hidden="true" />
             </Link>
           )}
 
@@ -272,8 +272,8 @@ export default function LoyaltyPage() {
             <Section title="Quyền lợi của bạn">
               <ul className="space-y-2">
                 {perks.map((p) => (
-                  <li key={p} className="flex items-center gap-2 text-sm text-stone-800">
-                    <Check className="h-4 w-4 shrink-0 text-forest-600" aria-hidden="true" />
+                  <li key={p} className="flex items-center gap-2 text-sm text-[color:var(--color-text-primary)]">
+                    <Check className="h-4 w-4 shrink-0 text-[color:var(--color-text-brand)]" aria-hidden="true" />
                     {tierPerkLabel(p)}
                   </li>
                 ))}
@@ -285,8 +285,8 @@ export default function LoyaltyPage() {
             <Section title={`Lên hạng ${next.name} bạn được`}>
               <ul className="space-y-2" data-testid="next-tier-perks">
                 {nextPerks.map((p) => (
-                  <li key={p} className="flex items-center gap-2 text-sm text-stone-800">
-                    <Check className="h-4 w-4 shrink-0 text-forest-600" aria-hidden="true" />
+                  <li key={p} className="flex items-center gap-2 text-sm text-[color:var(--color-text-primary)]">
+                    <Check className="h-4 w-4 shrink-0 text-[color:var(--color-text-brand)]" aria-hidden="true" />
                     {tierPerkLabel(p)}
                   </li>
                 ))}
@@ -304,14 +304,14 @@ export default function LoyaltyPage() {
                   <li
                     key={t.id}
                     aria-current={active ? 'true' : undefined}
-                    className={`flex items-center justify-between gap-2 rounded-control border p-3 ${active ? 'border-forest-600' : 'border-stone-200'}`}
+                    className={`flex items-center justify-between gap-2 rounded-control border p-3 ${active ? 'border-[color:var(--color-border-selected)]' : 'border-[color:var(--color-border-subtle)]'}`}
                     style={active ? { background: ts.bg } : undefined}
                   >
                     <div className="flex flex-none items-center gap-2">
                       <TierMedallion rank={rank} size="md" />
                       <span className={`whitespace-nowrap text-sm ${active ? 'font-bold' : ''}`}>{t.name}</span>
                     </div>
-                    <span className="min-w-0 text-right text-caption text-stone-700">
+                    <span className="min-w-0 text-right text-caption text-[color:var(--color-text-primary)]">
                       {tierThresholdLabel(t, rates)} · ×{formatMultiplier(t.multiplier)}
                     </span>
                   </li>
@@ -329,20 +329,20 @@ export default function LoyaltyPage() {
               <InlineError message="Không tải được lịch sử Điểm Xanh." onRetry={() => txnQ.refetch()} />
             ) : history.length === 0 ? (
               <div data-testid="points-empty-guide" className="py-3 text-center">
-                <p className="text-sm font-medium text-stone-900">{emptyGuide.title}</p>
-                <ul className="mt-1.5 space-y-1 text-caption text-stone-600">
+                <p className="text-sm font-medium text-[color:var(--color-text-primary)]">{emptyGuide.title}</p>
+                <ul className="mt-1.5 space-y-1 text-caption text-[color:var(--color-text-secondary)]">
                   {emptyGuide.lines.map((l) => (
                     <li key={l}>{l}</li>
                   ))}
                 </ul>
               </div>
             ) : (
-              <ul className="divide-y divide-stone-200">
+              <ul className="divide-y divide-[color:var(--color-border-subtle)]">
                 {history.map((t) => (
                   <li key={t.id} className="flex items-start justify-between gap-3 py-2.5">
                     <div className="min-w-0">
-                      <div className="break-words text-sm font-medium text-stone-900">{pointsReasonLabel(t.reason)}</div>
-                      <div className="text-caption text-stone-600">
+                      <div className="break-words text-sm font-medium text-[color:var(--color-text-primary)]">{pointsReasonLabel(t.reason)}</div>
+                      <div className="text-caption text-[color:var(--color-text-secondary)]">
                         {formatDate(t.createdAt)}
                         {t.lot === 'CONVERTED' ? ' · Điểm không hết hạn' : ''}
                       </div>
@@ -391,14 +391,14 @@ export default function LoyaltyPage() {
           <div className="tubu-tier-celebrate">
             <TierMedallion rank={celebrateRank} size="xl" />
           </div>
-          <p className="mt-2 text-sm text-stone-700">
+          <p className="mt-2 text-sm text-[color:var(--color-text-primary)]">
             Bạn vừa mở khoá quyền lợi mới của hạng {celebrate}. Cảm ơn bạn đã đồng hành sống xanh cùng Tubu 🌿
           </p>
           {perks.length > 0 && (
             <ul className="mt-3 space-y-1.5 text-left">
               {perks.slice(0, 4).map((p) => (
-                <li key={p} className="flex items-center gap-2 text-sm text-stone-800">
-                  <Check className="h-4 w-4 shrink-0 text-forest-600" aria-hidden="true" />
+                <li key={p} className="flex items-center gap-2 text-sm text-[color:var(--color-text-primary)]">
+                  <Check className="h-4 w-4 shrink-0 text-[color:var(--color-text-brand)]" aria-hidden="true" />
                   {tierPerkLabel(p)}
                 </li>
               ))}
@@ -467,7 +467,7 @@ function MemberCardSheet({
           </span>
         </Badge>
       </div>
-      <div className="mt-4 rounded-card border border-stone-200 bg-stone-50 p-3 text-center">
+      <div className="mt-4 rounded-card border border-[color:var(--color-border-subtle)] bg-[var(--color-bg-canvas)] p-3 text-center">
         {loading ? (
           <div className="flex justify-center">
             <Skeleton width={180} height={180} />
@@ -478,13 +478,13 @@ function MemberCardSheet({
           <>
             {/* Khung quét ở quầy: nền trắng cố định và lề trắng rộng quanh mã (vùng yên tĩnh), máy quét POS bắt mã nhanh hơn trên nền xám. */}
             <div className="flex justify-center">
-              <div data-testid="member-card-scan" className="rounded-card bg-stone-0 p-4 leading-none">
+              <div data-testid="member-card-scan" className="rounded-card bg-[var(--color-bg-surface)] p-4 leading-none">
                 <QrCode value={card.memberCode} size={180} />
               </div>
             </div>
             <div className="mt-3 flex items-center justify-center gap-2">
-              <span className="font-mono text-lg font-bold tracking-widest text-stone-900">{card.memberCode}</span>
-              <button type="button" onClick={() => void copy()} className={`${ui.btnText} tubu-press gap-1 text-forest-700 no-underline`}>
+              <span className="font-mono text-lg font-bold tracking-widest text-[color:var(--color-text-primary)]">{card.memberCode}</span>
+              <button type="button" onClick={() => void copy()} className={`${ui.btnText} tubu-press gap-1 text-[color:var(--color-text-link)] no-underline`}>
                 <Copy className="h-4 w-4" aria-hidden="true" />
                 {copied ? 'Đã sao chép' : 'Sao chép'}
               </button>
@@ -497,12 +497,12 @@ function MemberCardSheet({
         )}
       </div>
       {card && (
-        <div className="mt-3 flex items-start gap-2 rounded-control bg-stone-100 p-2">
-          <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-forest-600" aria-hidden="true" />
+        <div className="mt-3 flex items-start gap-2 rounded-control bg-chip p-2">
+          <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--color-text-brand)]" aria-hidden="true" />
           <div className="space-y-1">
-            <p className="text-caption text-stone-700">{memberCardHint(card)}</p>
+            <p className="text-caption text-[color:var(--color-text-primary)]">{memberCardHint(card)}</p>
             {memberCardOfflineHint(card) && (
-              <p data-testid="member-card-offline-hint" className="text-caption text-stone-700">
+              <p data-testid="member-card-offline-hint" className="text-caption text-[color:var(--color-text-primary)]">
                 {memberCardOfflineHint(card)}
               </p>
             )}
@@ -518,7 +518,7 @@ function Section({ title, action, children, className = '' }: { title: string; a
     <section aria-label={title} className={`p-4 ${miniCard} ${className}`}>
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className={`${ui.sectionTitle} ${miniSectionTitle}`}>{title}</h2>
-        {action && <span className="text-caption text-stone-600">{action}</span>}
+        {action && <span className="text-caption text-[color:var(--color-text-secondary)]">{action}</span>}
       </div>
       {children}
     </section>
@@ -532,7 +532,7 @@ function InlineError({ message, onRetry }: { message: string; onRetry: () => voi
       <p role="alert" className={ui.error}>
         {message}
       </p>
-      <button type="button" aria-busy={retry.busy || undefined} aria-disabled={retry.busy || undefined} onClick={retry.press} className={`${ui.btnText} text-forest-700`}>
+      <button type="button" aria-busy={retry.busy || undefined} aria-disabled={retry.busy || undefined} onClick={retry.press} className={`${ui.btnText} text-[color:var(--color-action-secondary-fg)]`}>
         Thử lại
       </button>
     </div>

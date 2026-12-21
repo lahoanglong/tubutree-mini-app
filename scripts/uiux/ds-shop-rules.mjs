@@ -7,15 +7,15 @@ import ts from 'typescript';
 
 // Phạm vi "trang mua sắm" (đường dẫn tính từ src/): các màn khách mua hàng và thư mục thành phần riêng của chúng.
 const MINI_SHOP = [
-  /^pages\/(home|browse|product-detail|cart|checkout|offers|vouchers|flash-sale|best-sellers|campaign|brand-view|storefront-view|storefront-builder|wishlist|group-buy)\.tsx$/,
-  /^components\/(home|catalog|flash|campaign|offers|shop-page|reorder|checkout|storefront-builder|product)\//,
-  /^components\/(flash-sale|storefront-[^/]+|store-page-shell|variation-sheet|catalog-grid|cart-combo-block)\.tsx$/,
+  /^pages\/(home|browse|product-detail|cart|checkout|offers|vouchers|flash-sale|best-sellers|campaign|brand-view|storefront-view|storefront-builder|wishlist|group-buy|event-wheel|profile)\.tsx$/,
+  /^components\/(home|catalog|flash|campaign|offers|shop-page|reorder|checkout|storefront-builder|product|event-wheel|zone|account)\//,
+  /^components\/(flash-sale|storefront-[^/]+|store-page-shell|variation-sheet|catalog-grid|cart-combo-block|wheel)\.tsx$/,
 ];
 const WEB_SHOP = [
   /^app\/page\.tsx$/,
   /^app\/(san-pham|ban-chay|gio-vang|gio-hang|thanh-toan|uu-dai|ma-giam-gia|chien-dich|brand|s|mua-chung)\//,
-  /^app\/tai-khoan\/yeu-thich\//,
-  /^components\/(home|catalog|flash|campaign|offers|shop-page|reorder|checkout|product)\//,
+  /^app\/(thuc-pham|hoa-tuoi|tai-khoan)\//,
+  /^components\/(home|catalog|flash|campaign|offers|shop-page|reorder|checkout|product|zone)\//,
   /^components\/(flash-price|add-to-cart|variation-sheet|variation-chip|cart-combo-block|coupon-box|pdp-selection|pdp-stock|sticky-action-bar)\.tsx?$/,
 ];
 const inAny = (res) => (rel) => res.some((re) => re.test(rel));

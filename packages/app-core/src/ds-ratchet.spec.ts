@@ -264,7 +264,7 @@ describe('ds-shop-rules: mỗi luật có ca vi phạm cố ý và ca đối ch�
     ['miniapp', 'components/home/y.tsx', "export const A = { background: 'var(--color-bg-media)' };"],
     ['miniapp', 'components/ui/x.tsx', "export const A = { background: 'var(--stone-100)' }; export const B = () => <ProductImage src='a' />;"],
     ['miniapp', 'css/tokens.css.ts', "export const A = 'var(--stone-100)';"],
-    ['miniapp', 'pages/profile.tsx', "import { Text } from 'zmp-ui'; const { openSnackbar } = useSnackbar(); const c = 'var(--stone-100)';"],
+    ['miniapp', 'pages/settings.tsx', "import { Text } from 'zmp-ui'; const { openSnackbar } = useSnackbar(); const c = 'var(--stone-100)';"],
     ['miniapp', 'pages/cart.tsx', "import { Button, Page } from 'zmp-ui'; const { notify } = useNotify();"],
     ['miniapp', 'hooks/use-notify.ts', 'const { openSnackbar } = useSnackbar();'],
     ['miniapp', 'components/ui/price-tag.tsx', 'export const A = () => <del>10.000đ</del>;'],
@@ -276,7 +276,7 @@ describe('ds-shop-rules: mỗi luật có ca vi phạm cố ý và ca đối ch�
     ['web', 'components/mini/y.tsx', 'export const A = () => <div className="[box-shadow:var(--elevation-1)] max-md:[box-shadow:var(--elevation-3)] shadow-card" />;'],
     ['web', 'components/mini/price-tag.tsx', 'export const A = () => <del>10.000đ</del>;'],
     ['web', 'app/ban-chay/z.tsx', 'export const A = () => <div className="bg-[var(--color-bg-media)] text-fg-secondary" />;'],
-    ['web', 'app/tai-khoan/page.tsx', 'export const A = () => <div className="bg-stone-100" />;'],
+    ['web', 'app/lien-he/page.tsx', 'export const A = () => <div className="bg-stone-100" />;'],
     ['web', 'components/home/z.tsx', '/* bg-stone-100 */ export const A = 1;'],
   ];
 

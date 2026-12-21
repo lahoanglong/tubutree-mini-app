@@ -50,8 +50,8 @@ export function AccountDeletionSection() {
   return (
     <div className="grid gap-3">
       {del.isSuccess ? (
-        <div role="status" className="rounded-card bg-stone-100 p-4">
-          <p className="text-sm text-stone-900">{del.data?.message}</p>
+        <div role="status" className="rounded-card bg-chip p-4">
+          <p className="text-sm text-[color:var(--color-text-primary)]">{del.data?.message}</p>
           {oa && (
             <button type="button" onClick={() => void platformBridge.oa.openChat(DELETE_OA_MESSAGE)} className={`${ui.btnSecondary} mt-3`}>
               Nhắn Zalo OA về việc xoá tài khoản
@@ -61,7 +61,7 @@ export function AccountDeletionSection() {
       ) : confirming ? (
         <div className="rounded-card bg-danger-bg p-4">
           <p className="text-sm font-bold text-danger-fg">Xoá tài khoản vĩnh viễn?</p>
-          <p className="mt-1 text-xs text-stone-700">
+          <p className="mt-1 text-xs text-[color:var(--color-text-primary)]">
             Gửi yêu cầu để CSKH liên hệ xác minh và xử lý xoá tài khoản theo quy định — tài khoản CHƯA bị xoá ngay khi bạn bấm nút này.
           </p>
           {del.isError && (
@@ -69,7 +69,7 @@ export function AccountDeletionSection() {
               {actionErrorText(del.error)}
             </p>
           )}
-          {walletQ.isLoading && !walletWaiting && <p className="mt-2 text-xs text-stone-600">{WALLET_FORFEIT_LOADING}</p>}
+          {walletQ.isLoading && !walletWaiting && <p className="mt-2 text-xs text-[color:var(--color-text-secondary)]">{WALLET_FORFEIT_LOADING}</p>}
           {walletQ.isError || walletWaiting ? (
             <div role="alert" className="mt-2 flex flex-wrap items-center gap-2">
               <p className={`min-w-0 flex-1 ${ui.error}`}>{WALLET_FORFEIT_UNKNOWN}</p>
@@ -98,8 +98,8 @@ export function AccountDeletionSection() {
           ) : null}
           {balance !== undefined && balance > 0 && (
             <div className="mt-3">
-              <p className="text-sm font-bold tabular-nums text-stone-900">{walletForfeitNotice(formatVnd(balance))}</p>
-              <label className="mt-2 flex min-h-11 items-start gap-2 text-xs text-stone-700">
+              <p className="text-sm font-bold tabular-nums text-[color:var(--color-text-primary)]">{walletForfeitNotice(formatVnd(balance))}</p>
+              <label className="mt-2 flex min-h-11 items-start gap-2 text-xs text-[color:var(--color-text-primary)]">
                 <input type="checkbox" checked={agreed} disabled={del.isPending} onChange={(e) => setAgreedBalance(e.target.checked ? (balance ?? null) : null)} className="mt-0.5 size-5 shrink-0" style={{ accentColor: 'var(--color-action-primary-bg)' }} />
                 <span>{WALLET_FORFEIT_AGREE}</span>
               </label>
@@ -130,7 +130,7 @@ export function AccountDeletionSection() {
                 if (del.isPending || !canSubmitDeletion(balance, agreed)) return;
                 del.mutate(walletForfeitConsent(balance, agreed));
               }}
-              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-control bg-danger-fg px-5 text-sm font-semibold text-stone-0 transition active:scale-95 disabled:opacity-60 aria-disabled:opacity-60"
+              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-control bg-danger-fg px-5 text-sm font-semibold text-[color:var(--color-text-inverse)] transition active:scale-95 disabled:opacity-60 aria-disabled:opacity-60"
             >
               {del.isPending ? 'Đang gửi…' : 'Gửi yêu cầu xoá'}
             </button>

@@ -270,10 +270,10 @@ describe('ProductReviews (web) — danh sách công khai', () => {
     expect(star(c, 3)!.className).toContain('tubu-press');
   });
 
-  it('ngôi sao chưa tô dùng --stone-450 (đủ tương phản 3:1 với nền), không còn stone-200', async () => {
+  it('ngôi sao chưa tô dùng --color-border-strong (đủ tương phản 3:1 với nền), không còn stone-200', async () => {
     const c = await mount();
     const cls = Array.from(c.querySelectorAll('svg')).map((s) => s.getAttribute('class') ?? '');
-    expect(cls.some((k) => k.includes('--stone-450'))).toBe(true);
+    expect(cls.some((k) => k.includes('--color-border-strong'))).toBe(true);
     expect(cls.some((k) => k.includes('stone-200'))).toBe(false);
   });
 

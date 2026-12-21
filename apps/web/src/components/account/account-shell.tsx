@@ -129,7 +129,7 @@ export function AccountShell({ children }: { children: ReactNode }) {
             if (items.length === 0) return null;
             return (
               <div key={g.group} className="mb-4">
-                <h2 className="mb-1 px-3 text-caption font-semibold uppercase tracking-wide text-stone-600">
+                <h2 className="mb-1 px-3 text-caption font-semibold uppercase tracking-wide text-[color:var(--color-text-secondary)]">
                   {g.group}
                 </h2>
                 <ul>
@@ -140,12 +140,12 @@ export function AccountShell({ children }: { children: ReactNode }) {
                         <Link
                           href={i.to}
                           aria-current={active ? 'page' : undefined}
-                          className={`flex min-h-11 items-center gap-2.5 rounded-control px-3 text-sm transition hover:bg-forest-50 ${
-                            active ? 'bg-forest-50 font-semibold text-forest-800' : 'text-stone-800'
+                          className={`flex min-h-11 items-center gap-2.5 rounded-control px-3 text-sm transition hover:bg-[var(--color-action-secondary-bg)] ${
+                            active ? 'bg-[var(--color-action-secondary-bg)] font-semibold text-[color:var(--color-action-secondary-fg)]' : 'text-[color:var(--color-text-primary)]'
                           }`}
                         >
                           <i.icon
-                            className="h-4 w-4 flex-none text-forest-600"
+                            className="h-4 w-4 flex-none text-[color:var(--color-text-brand)]"
                             aria-hidden="true"
                           />
                           {i.label}

@@ -92,7 +92,7 @@ export function WheelOfFortune({
               : 'none',
             background: `conic-gradient(${SLOTS.map(
               (_, i) =>
-                `${i % 2 === 0 ? 'var(--sage-100)' : 'var(--forest-50)'} ${i * SEG}deg ${
+                `${i % 2 === 0 ? 'var(--color-wheel-seg-a)' : 'var(--color-wheel-seg-b)'} ${i * SEG}deg ${
                   (i + 1) * SEG
                 }deg`,
             ).join(', ')})`,

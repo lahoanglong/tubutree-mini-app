@@ -189,7 +189,7 @@ export function useQuickAdd(
             role={notice.ok ? undefined : 'alert'}
             data-surface="inverse"
             {...noticeHold}
-            className="fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-card bg-stone-900 px-4 py-2 text-sm text-stone-0 shadow-raised"
+            className="fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-card bg-[var(--color-bg-inverse)] px-4 py-2 text-sm text-[color:var(--color-text-inverse)] shadow-raised"
           >
             <span>{notice.text}</span>
             {notice.ok && (
@@ -246,9 +246,9 @@ export function useWishlistQuickAdd(): { buttonFor: (p: ProductCard) => ReactNod
         aria-busy={busyId === p.id}
         aria-disabled={busyId !== null || undefined}
         onClick={(e) => void quickAdd(p, { origin: e.currentTarget })}
-        className="inline-flex h-11 w-11 items-center justify-center text-stone-700"
+        className="inline-flex h-11 w-11 items-center justify-center text-[color:var(--color-text-primary)]"
       >
-        <span className={`flex h-8 w-8 items-center justify-center rounded-full bg-stone-0 shadow-e1 ${busyId === p.id ? 'opacity-60' : ''}`}>
+        <span className={`flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-bg-surface)] shadow-e1 ${busyId === p.id ? 'opacity-60' : ''}`}>
           <ShoppingCart className="h-[18px] w-[18px]" strokeWidth={1.9} aria-hidden="true" />
         </span>
       </button>

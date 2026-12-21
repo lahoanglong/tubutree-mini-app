@@ -58,7 +58,7 @@ function AddonRowView({ row, on, onToggle }: { row: AddonRow; on: boolean; onTog
       </span>
       <ProductThumb src={row.thumbnail} alt="" size={48} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="line-clamp-2 text-sm text-stone-900">{row.name}</span>
+        <span className="line-clamp-2 text-sm text-[color:var(--color-text-primary)]">{row.name}</span>
         <PriceTag value={row.addonPrice} compareAt={row.listPrice} size="md" tone="deal" />
       </span>
       {row.savingPct > 0 && (
@@ -223,7 +223,7 @@ export function PdpBundles({
               )}
             </div>
             <EndedBody ended={addonsHeld !== null}>
-              {productName && <p className="mt-0.5 text-xs text-stone-500">{fillCopy('addon.condition', { name: productName })}</p>}
+              {productName && <p className="mt-0.5 text-xs text-[color:var(--color-text-tertiary)]">{fillCopy('addon.condition', { name: productName })}</p>}
               <div role="group" aria-label={fillCopy('addon.title')} className="mt-1 flex flex-col">
                 {rows.map((r) => (
                   <AddonRowView key={r.key} row={r} on={picked.has(r.key)} onToggle={() => toggle(r.key)} />

@@ -19,7 +19,7 @@ export function CancelReasonPicker({ code, onCode, text, onText, showError }: Pr
   const name = useId();
   return (
     <fieldset className="mt-3">
-      <legend className="text-sm font-semibold text-stone-900">Lý do huỷ đơn</legend>
+      <legend className="text-sm font-semibold text-[color:var(--color-text-primary)]">Lý do huỷ đơn</legend>
       <div className="mt-1 grid gap-1">
         {CANCEL_REASONS.map((r) => (
           <label key={r.code} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-control px-1">
@@ -29,9 +29,9 @@ export function CancelReasonPicker({ code, onCode, text, onText, showError }: Pr
               value={r.code}
               checked={code === r.code}
               onChange={() => onCode(r.code)}
-              className="h-4 w-4 flex-none accent-forest-600"
+              className="h-4 w-4 flex-none accent-[var(--color-action-primary-bg)]"
             />
-            <span className="text-sm text-stone-900">{r.label}</span>
+            <span className="text-sm text-[color:var(--color-text-primary)]">{r.label}</span>
           </label>
         ))}
       </div>

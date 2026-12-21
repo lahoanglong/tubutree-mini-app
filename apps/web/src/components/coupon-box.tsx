@@ -528,7 +528,7 @@ export function CouponBox({
               <span className="flex min-w-0 items-center gap-2">
                 <span
                   data-testid="coupon-code"
-                  className="min-w-0 max-w-full rounded-control border border-dashed border-promo-solid bg-promo-bg px-1.5 py-0.5 text-label font-bold text-promo-fg [overflow-wrap:anywhere]"
+                  className="min-w-0 max-w-full rounded-control border border-dashed border-voucher-edge bg-voucher-bg px-1.5 py-0.5 text-label font-bold text-voucher-fg [overflow-wrap:anywhere]"
                 >
                   {currentCode}
                 </span>
@@ -575,7 +575,7 @@ export function CouponBox({
         sheetRow
       ) : currentCode ? (
         <>
-          <div className="flex items-center justify-between rounded-control border border-dashed border-promo-solid bg-promo-bg pl-3 max-md:hidden">
+          <div className="flex items-center justify-between rounded-control border border-dashed border-voucher-edge bg-voucher-bg pl-3 max-md:hidden">
             <span className="flex items-center gap-2 text-sm font-semibold text-promo-fg">
               <Ticket className="h-4 w-4" aria-hidden="true" /> {currentCode}
             </span>
@@ -616,7 +616,7 @@ export function CouponBox({
               <span className="flex min-w-0 flex-col text-sm font-semibold text-[color:var(--color-text-primary)]">
                 <span data-testid="coupon-label">Mã giảm giá</span>
                 <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span data-testid="coupon-code" className="min-w-0 max-w-full rounded-control border border-dashed border-promo-solid bg-promo-bg px-1 py-0.5 text-label font-bold text-promo-fg [overflow-wrap:anywhere]">
+                  <span data-testid="coupon-code" className="min-w-0 max-w-full rounded-control border border-dashed border-voucher-edge bg-voucher-bg px-1 py-0.5 text-label font-bold text-voucher-fg [overflow-wrap:anywhere]">
                     {currentCode}
                   </span>
                   {appliedDiscount > 0 && (

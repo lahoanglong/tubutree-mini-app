@@ -7,7 +7,7 @@ import type { NotificationCardLines } from '@tubutree/app-core/notification-card
 export function NotificationCardView({ card }: { card: NotificationCardLines }) {
   return (
     <span data-testid="notification-card" data-card-kind={card.kind} data-card-state={card.state} className="mt-1 block rounded-card bg-[var(--color-bg-subtle)] p-2 tabular-nums">
-      <span className="block text-base font-semibold text-stone-900">{card.figure}</span>
+      <span className="block text-base font-semibold text-[color:var(--color-text-primary)]">{card.figure}</span>
       {card.detail && <span className="mt-0.5 block text-xs text-[color:var(--color-text-secondary)]">{card.detail}</span>}
     </span>
   );

@@ -13,7 +13,7 @@ export function ZoneScopeNote({ className = '' }: { className?: string }) {
   const note = zoneScopeNote(zones);
   if (!note) return null;
   return (
-    <p data-testid="zone-scope-note" className={`break-words rounded-lg bg-stone-100 px-3 py-2 text-caption text-stone-700 ${className}`}>
+    <p data-testid="zone-scope-note" className={`break-words rounded-lg bg-chip px-3 py-2 text-caption text-[color:var(--color-text-primary)] ${className}`}>
       {note}
     </p>
   );

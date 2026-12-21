@@ -65,7 +65,7 @@ export default function PdpVideoSlide({ src, poster, name, active, pdpSlug }: { 
           type="button"
           onClick={play}
           aria-label={fillCopy('pdp.videoPlayAria', { name })}
-          className="absolute left-1/2 top-1/2 flex h-14 w-14 min-h-11 min-w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-stone-0/90 text-stone-900 shadow-card transition hover:bg-stone-0"
+          className="absolute left-1/2 top-1/2 flex h-14 w-14 min-h-11 min-w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--color-bg-overlay-light)] text-[color:var(--color-text-primary)] shadow-card transition hover:bg-[var(--color-bg-surface)]"
         >
           <Play className="h-6 w-6" fill="currentColor" aria-hidden="true" />
         </button>

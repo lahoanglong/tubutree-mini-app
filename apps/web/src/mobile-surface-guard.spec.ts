@@ -45,14 +45,9 @@ const WIDTH_OK: Record<string, string> = {
   'components/settlement-table.tsx': 'bảng đối soát nằm trong ScrollRegion cuộn ngang, không làm trang tràn',
 };
 const DARK_OK: Record<string, string> = {
-  'app/gio-hang/cart-page.tsx': 'thanh toast "Hoàn tác" nổi 1 dòng, không phải mảng nền của trang',
-  'app/tai-khoan/yeu-thich/quick-add.tsx': 'thanh toast "Đã thêm vào giỏ" nổi 1 dòng, không phải mảng nền của trang',
-  'app/san-pham/[slug]/product-reviews.tsx': 'ô thumbnail video đánh giá 64px: nền tối là khung video, không phải mảng nền của trang',
-  'app/san-pham/[slug]/review-video-upload.tsx': 'khung xem trước video: nền tối là khung phát, không phải mảng nền của trang',
   'components/recycle/recycle-scan.tsx': 'khung camera quét mã: nền tối là khung hình camera, không phải mảng nền của trang',
 };
 const OVERLAY_OK: Record<string, string> = {
-  'components/product-gallery.tsx': 'chip đếm ảnh nhỏ góc dưới ảnh, chữ trắng trên nền 70% để đọc được',
   'components/evidence-upload.tsx': 'nút xoá tròn 20px trên ảnh xem trước',
   'components/community/image-upload.tsx': 'nút xoá tròn 20px trên ảnh xem trước',
 };

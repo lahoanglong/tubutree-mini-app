@@ -52,7 +52,7 @@ export function ReviewVideoUpload({
 
   const config = reviewVideoConfig();
   if (!config) {
-    return value ? <p className="mt-2 text-sm text-stone-600">Video đã gửi kèm đánh giá này được giữ nguyên.</p> : null;
+    return value ? <p className="mt-2 text-sm text-[color:var(--color-text-secondary)]">Video đã gửi kèm đánh giá này được giữ nguyên.</p> : null;
   }
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -83,9 +83,9 @@ export function ReviewVideoUpload({
       <input ref={inputRef} type="file" accept="video/*" hidden aria-label="Chọn video đánh giá" className="min-h-11" onChange={(e) => void onFile(e)} />
       {value ? (
         <div>
-          <video src={value} controls preload="metadata" playsInline className="max-h-56 w-full rounded-control bg-stone-900" />
+          <video src={value} controls preload="metadata" playsInline className="max-h-56 w-full rounded-control bg-[var(--color-bg-inverse)]" />
           <div className="mt-1 flex gap-3">
-            <button type="button" onClick={() => inputRef.current?.click()} disabled={disabled || busy} className={`${ui.btnText} text-forest-600`}>
+            <button type="button" onClick={() => inputRef.current?.click()} disabled={disabled || busy} className={`${ui.btnText} text-[color:var(--color-text-brand)]`}>
               {busy ? videoUploadCopy.uploading : 'Đổi video'}
             </button>
             <button type="button" onClick={() => onChange(null)} disabled={disabled || busy} className={`${ui.btnText} text-danger-fg`}>
@@ -98,7 +98,7 @@ export function ReviewVideoUpload({
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={disabled || busy}
-          className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-control border-[1.5px] border-dashed border-stone-450 p-3.5 text-sm font-semibold text-forest-600 disabled:opacity-50"
+          className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-control border-[1.5px] border-dashed border-[color:var(--color-border-strong)] p-3.5 text-sm font-semibold text-[color:var(--color-text-brand)] disabled:opacity-50"
         >
           <Video className="h-4 w-4" aria-hidden="true" />
           {busy ? videoUploadCopy.uploading : videoUploadCopy.pick(REVIEW_VIDEO_MAX_SECONDS)}

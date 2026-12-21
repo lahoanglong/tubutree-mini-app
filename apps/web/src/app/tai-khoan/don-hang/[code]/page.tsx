@@ -378,7 +378,7 @@ export default function OrderDetailPage() {
           )}
       <section className={`order-4 mt-4 p-4 max-md:mt-2 ${ui.card} ${mini.band}`}>
         <h2 className={`${ui.sectionTitle} ${mini.sectionLabel}`}>Sản phẩm</h2>
-        <ul className="mt-2 divide-y divide-stone-200">
+        <ul className="mt-2 divide-y divide-[color:var(--color-border-subtle)]">
           {o.items.map((it, i) => {
             // Sản phẩm đã gỡ thì trang sản phẩm trả 404: dòng vẫn hiện, chỉ không dẫn đi đâu.
             const slug = openProductSlug(it);
@@ -395,13 +395,13 @@ export default function OrderDetailPage() {
                 </span>
                 <div className="min-w-0 flex-1">
                   {/* Điện thoại: một dòng gọn "tên · phân loại ×SL" như Mini App. */}
-                  <div data-testid="mini-line" className="text-sm text-stone-900 md:hidden">
+                  <div data-testid="mini-line" className="text-sm text-[color:var(--color-text-primary)] md:hidden">
                     {joinVariationLine(it.productName, lineVariation)}{' '}
                     <span className="text-xs tabular-nums text-[color:var(--color-text-tertiary)]">×{it.quantity}</span>
                   </div>
-                  <div className="text-sm font-medium text-stone-900 max-md:hidden">{it.productName}</div>
-                  {lineVariation && <div className="text-xs text-stone-600 max-md:hidden">{lineVariation}</div>}
-                  <div className="mt-0.5 text-xs tabular-nums text-stone-600 max-md:hidden">
+                  <div className="text-sm font-medium text-[color:var(--color-text-primary)] max-md:hidden">{it.productName}</div>
+                  {lineVariation && <div className="text-xs text-[color:var(--color-text-secondary)] max-md:hidden">{lineVariation}</div>}
+                  <div className="mt-0.5 text-xs tabular-nums text-[color:var(--color-text-secondary)] max-md:hidden">
                     {formatVnd(it.unitPrice)} × {it.quantity}
                   </div>
                 </div>
@@ -418,7 +418,7 @@ export default function OrderDetailPage() {
                   ) : (
                     <div className="flex min-h-12 min-w-0 flex-1 items-center gap-3">{rowBody}</div>
                   )}
-                  <div className="flex-none text-sm font-semibold tabular-nums text-stone-900 max-md:font-normal">{formatVnd(it.total)}</div>
+                  <div className="flex-none text-sm font-semibold tabular-nums text-[color:var(--color-text-primary)] max-md:font-normal">{formatVnd(it.total)}</div>
                 </div>
                 <div className="md:ml-[68px]">
                   {(it.backorderedQty ?? 0) > 0 && (
@@ -445,7 +445,7 @@ export default function OrderDetailPage() {
                         href={reviewHref(reviewSlot.slug, o.id)}
                         aria-label={`${orderLineReviewLabel(reviewSlot.kind, rewardOn)} ${it.productName}`}
                         data-review-focus={focusTarget ? 'cta' : undefined}
-                        className="tubu-hit-44 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-forest-700 underline max-md:min-h-0 max-md:py-1 max-md:text-xs max-md:text-[color:var(--color-text-brand)] max-md:no-underline"
+                        className="tubu-hit-44 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[color:var(--color-text-link)] underline max-md:min-h-0 max-md:py-1 max-md:text-xs max-md:text-[color:var(--color-text-brand)] max-md:no-underline"
                       >
                         <Star className="h-4 w-4" aria-hidden="true" />
                         {orderLineReviewLabel(reviewSlot.kind, rewardOn)}
@@ -473,7 +473,7 @@ export default function OrderDetailPage() {
             <Row label="Điểm Xanh đã dùng" value={`${formatCount(o.pointsUsed ?? 0)} điểm`} />
           )}
           <Row label="Phí vận chuyển" value={o.shippingFee === 0 ? 'Miễn phí' : formatVnd(o.shippingFee)} valueTone={o.shippingFee === 0 ? 'success' : undefined} />
-          <div className="flex justify-between border-t border-stone-200 pt-2 font-bold text-stone-900 max-md:border-t-0 max-md:pt-0 max-md:text-base">
+          <div className="flex justify-between border-t border-[color:var(--color-border-subtle)] pt-2 font-bold text-[color:var(--color-text-primary)] max-md:border-t-0 max-md:pt-0 max-md:text-base">
             <span>Tổng cộng</span>
             <span className="tabular-nums">{formatVnd(o.total)}</span>
           </div>
@@ -492,7 +492,7 @@ export default function OrderDetailPage() {
             </div>
           )}
           {pointsNote && (
-            <p className={`mt-1 flex items-center gap-1 text-xs ${pointsNote.tone === 'success' ? 'text-success-fg' : 'text-stone-700'}`}>
+            <p className={`mt-1 flex items-center gap-1 text-xs ${pointsNote.tone === 'success' ? 'text-success-fg' : 'text-[color:var(--color-text-primary)]'}`}>
               <Leaf className="h-3.5 w-3.5 flex-none" aria-hidden="true" />
               {pointsNote.text}
             </p>
@@ -513,28 +513,28 @@ export default function OrderDetailPage() {
       </section>
 
       {o.fulfilment?.kind === 'MERCHANT' && (
-        <p className="mt-2 text-sm text-stone-700 order-6 max-md:px-4">
-          Giao bởi <span className="font-semibold text-stone-900">{o.fulfilment.name}</span> (gian hàng đối tác tự đóng gói và giao)
+        <p className="mt-2 text-sm text-[color:var(--color-text-primary)] order-6 max-md:px-4">
+          Giao bởi <span className="font-semibold text-[color:var(--color-text-primary)]">{o.fulfilment.name}</span> (gian hàng đối tác tự đóng gói và giao)
           {o.fulfilment.phone && (
             <>
-              {' '}· Liên hệ gian hàng: <span className="font-semibold text-stone-900">{o.fulfilment.phone}</span>
+              {' '}· Liên hệ gian hàng: <span className="font-semibold text-[color:var(--color-text-primary)]">{o.fulfilment.phone}</span>
             </>
           )}
         </p>
       )}
       {(o.siblings?.length ?? 0) > 0 && (
         <section aria-label="Đơn cùng lần đặt" className={`mt-3 p-3 text-sm order-6 max-md:mx-4 ${ui.card}`}>
-          <p className="text-stone-700">Lần đặt này được tách theo nơi giao, các đơn còn lại:</p>
+          <p className="text-[color:var(--color-text-primary)]">Lần đặt này được tách theo nơi giao, các đơn còn lại:</p>
           <ul className="mt-1 space-y-1">
             {o.siblings!.map((sb) => (
               <li key={sb.code} className="flex flex-wrap items-center justify-between gap-2">
                 <span>
-                  <Link href={orderDetailHref(sb.code)} className="inline-flex min-h-11 items-center font-semibold tabular-nums text-forest-700 underline">
+                  <Link href={orderDetailHref(sb.code)} className="inline-flex min-h-11 items-center font-semibold tabular-nums text-[color:var(--color-text-link)] underline">
                     {sb.code}
                   </Link>{' '}
                   · {sb.fulfillerName} giao · {orderStatusLabel(sb.status)}
                 </span>
-                <span className="font-semibold tabular-nums text-stone-900">{formatVnd(sb.total)}</span>
+                <span className="font-semibold tabular-nums text-[color:var(--color-text-primary)]">{formatVnd(sb.total)}</span>
               </li>
             ))}
           </ul>
@@ -552,18 +552,18 @@ export default function OrderDetailPage() {
         <section className={`mt-4 p-4 order-9 max-md:mt-2 ${ui.card} ${mini.band}`}>
           <h2 className={`${ui.sectionTitle} ${mini.sectionLabel}`}>Ghi chú</h2>
           {giftWrap && (
-            <p data-testid="order-gift-wrap" className="mt-2 break-words text-sm text-stone-700">
+            <p data-testid="order-gift-wrap" className="mt-2 break-words text-sm text-[color:var(--color-text-primary)]">
               {giftWrap.message ? fillCopy('order.giftWrapCard', { message: giftWrap.message }) : fillCopy('order.giftWrapNoCard')}
             </p>
           )}
-          {customerOrderNote(o) && <p className="mt-2 whitespace-pre-line text-sm text-stone-700">{customerOrderNote(o)}</p>}
+          {customerOrderNote(o) && <p className="mt-2 whitespace-pre-line text-sm text-[color:var(--color-text-primary)]">{customerOrderNote(o)}</p>}
         </section>
       ) : (
         // Ghi chú cố định của hệ thống không phải lời khách viết: thay bằng nhãn.
         isSubscriptionOrder(o) && (
           <section className={`mt-4 p-4 order-9 max-md:mt-2 ${ui.card} ${mini.band}`}>
             <h2 className={`${ui.sectionTitle} ${mini.sectionLabel}`}>Đơn định kỳ</h2>
-            <p className="mt-2 text-sm text-stone-700">Đơn này tự đặt theo lịch bạn đã chọn.</p>
+            <p className="mt-2 text-sm text-[color:var(--color-text-primary)]">Đơn này tự đặt theo lịch bạn đã chọn.</p>
           </section>
         )
       )}
@@ -649,9 +649,9 @@ function AddressBlock({ order: o, onEdit, notice }: { order: OrderDetailDTO; onE
         )}
       </div>
       <div className="mt-2 space-y-1 text-sm">
-        {contact && <p className="font-medium text-stone-900">{contact}</p>}
-        {line && <p className="text-stone-700">{line}</p>}
-        {!contact && !line && addr?.note && <p className="text-stone-700">{addr.note}</p>}
+        {contact && <p className="font-medium text-[color:var(--color-text-primary)]">{contact}</p>}
+        {line && <p className="text-[color:var(--color-text-primary)]">{line}</p>}
+        {!contact && !line && addr?.note && <p className="text-[color:var(--color-text-primary)]">{addr.note}</p>}
       </div>
       {notice && (
         <p
@@ -679,8 +679,8 @@ function PaymentStatusRow({ order: o }: { order: OrderDetailDTO }) {
 
 function Row({ label, value, positive, valueTone }: { label: string; value: string; positive?: boolean; valueTone?: 'success' }) {
   return (
-    <div className={`flex justify-between gap-3 ${positive ? 'text-success-fg' : 'text-stone-900'}`}>
-      <span className={positive ? '' : 'text-stone-600 max-md:text-[color:var(--color-text-tertiary)]'}>{label}</span>
+    <div className={`flex justify-between gap-3 ${positive ? 'text-success-fg' : 'text-[color:var(--color-text-primary)]'}`}>
+      <span className={positive ? '' : 'text-[color:var(--color-text-secondary)] max-md:text-[color:var(--color-text-tertiary)]'}>{label}</span>
       <span className={`text-right tabular-nums max-md:font-semibold ${valueTone === 'success' ? 'text-success-fg' : ''}`}>{value}</span>
     </div>
   );

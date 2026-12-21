@@ -96,6 +96,7 @@ describe('cặp màu commerce của gói tokens-a11y đạt 4,5:1 (chữ) — WC
     ['--color-text-inverse', '--color-status-danger-fg'],
     // Hộp thông báo (build-snackbar-shim.ts, w19-02): chữ và nút hành động trên nền tối.
     ['--color-text-inverse', '--color-bg-inverse'],
+    ['--color-text-inverse-action', '--color-bg-inverse'],
     // Icon đặc của hộp thông báo theo loại: nét trắng trên hình tô màu trạng thái.
     ['--color-text-inverse', '--color-status-success-fg'],
     ['--color-text-inverse', '--color-status-warning-fg'],

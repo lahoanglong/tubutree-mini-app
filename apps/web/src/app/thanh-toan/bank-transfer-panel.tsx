@@ -172,7 +172,7 @@ export function BankTransferPanel({
     if (loadingFallback) return <>{loadingFallback}</>;
     return (
       <section className={`mt-4 p-6 text-center ${ui.card}`}>
-        <p className="text-sm text-stone-600">Đang tải thông tin chuyển khoản…</p>
+        <p className="text-sm text-[color:var(--color-text-secondary)]">Đang tải thông tin chuyển khoản…</p>
       </section>
     );
   }
@@ -181,10 +181,10 @@ export function BankTransferPanel({
   // API từ chối QR) không được thay nó bằng báo lỗi. React Query giữ `data` cũ khi refetch lỗi.
   if (data?.paymentStatus === 'PAID') {
     return (
-      <section role="status" className="mt-4 rounded-card border border-forest-200 bg-forest-50 p-6 text-center">
+      <section role="status" className="mt-4 rounded-card border border-[color:var(--color-action-secondary-border)] bg-[var(--color-action-secondary-bg)] p-6 text-center">
         <CheckCircle2 className="mx-auto h-9 w-9 text-success-fg" aria-hidden="true" />
-        <p className="mt-2 font-semibold text-forest-800">Đã nhận thanh toán!</p>
-        <p className="text-sm text-forest-700">Đơn {data.orderCode} đã được xác nhận. Cảm ơn bạn.</p>
+        <p className="mt-2 font-semibold text-[color:var(--color-action-secondary-fg)]">Đã nhận thanh toán!</p>
+        <p className="text-sm text-[color:var(--color-action-secondary-fg)]">Đơn {data.orderCode} đã được xác nhận. Cảm ơn bạn.</p>
         {paidFooter}
       </section>
     );
@@ -194,8 +194,8 @@ export function BankTransferPanel({
     return (
       <section role="status" className="mt-4 px-6 py-10 text-center">
         <TriangleAlert className="mx-auto h-9 w-9 text-danger-fg" aria-hidden="true" />
-        <p className="mt-3 text-base font-semibold text-stone-900">Đơn không còn chờ chuyển khoản</p>
-        <p className="mt-1 text-sm text-stone-600">{closedMessage}</p>
+        <p className="mt-3 text-base font-semibold text-[color:var(--color-text-primary)]">Đơn không còn chờ chuyển khoản</p>
+        <p className="mt-1 text-sm text-[color:var(--color-text-secondary)]">{closedMessage}</p>
         {orderHref && (
           <Link href={orderHref} className={`${ui.btnPrimary} mt-6 w-full`}>
             Xem đơn hàng
@@ -213,8 +213,8 @@ export function BankTransferPanel({
         <span aria-hidden="true" className="grid h-14 w-14 place-items-center rounded-full bg-warning-bg">
           <TriangleAlert className="h-7 w-7 text-warning-fg" />
         </span>
-        <p className="text-base font-semibold text-stone-900">Chưa tải được thông tin thanh toán</p>
-        <p className="max-w-xs text-sm text-stone-600">{errorMessage(error)}</p>
+        <p className="text-base font-semibold text-[color:var(--color-text-primary)]">Chưa tải được thông tin thanh toán</p>
+        <p className="max-w-xs text-sm text-[color:var(--color-text-secondary)]">{errorMessage(error)}</p>
         {/* Nút đang giữ focus: bận thì aria-busy/aria-disabled, không `disabled` (Chromium thả focus về body). Khoá chạm đúp là ref trong usePressLock. */}
         <button
           type="button"
@@ -242,7 +242,7 @@ export function BankTransferPanel({
       {showHeading && (
         <>
           <h2 className={`text-center ${ui.sectionTitle}`}>Quét QR để chuyển khoản</h2>
-          <p className="mt-1 text-center text-xs text-stone-600 md:hidden">{BANK_QR_HINT}</p>
+          <p className="mt-1 text-center text-xs text-[color:var(--color-text-secondary)] md:hidden">{BANK_QR_HINT}</p>
         </>
       )}
 
@@ -268,11 +268,11 @@ export function BankTransferPanel({
                 const msSinceOrder = takeTransferQrDelay(data.orderCode, Date.now());
                 if (msSinceOrder !== null) trackWebEvent('transfer_qr_shown', { msSinceOrder });
               }}
-              className="h-56 w-56 rounded-card border border-stone-200 bg-stone-0 object-contain max-md:h-60 max-md:w-60 max-md:max-w-[70%] max-md:rounded-none max-md:border-0"
+              className="h-56 w-56 rounded-card border border-[color:var(--color-border-subtle)] bg-[var(--color-bg-surface)] object-contain max-md:h-60 max-md:w-60 max-md:max-w-[70%] max-md:rounded-none max-md:border-0"
             />
           )}
           <div className="flex items-center justify-center gap-1.5 max-md:mt-2 max-md:py-1.5">
-            <p className="text-xl font-bold text-stone-900 max-md:text-lg max-md:font-semibold max-md:text-success-fg">{formatVnd(data.amount)}</p>
+            <p className="text-xl font-bold text-[color:var(--color-text-primary)] max-md:text-lg max-md:font-semibold max-md:text-success-fg">{formatVnd(data.amount)}</p>
             <span className="md:hidden">
               <CopyControls text={String(data.amount)} name="số tiền" iconOnly onCopied={copyToast.show} />
             </span>
@@ -295,7 +295,7 @@ export function BankTransferPanel({
             </button>
           )}
           {qrSaved && (
-            <p role="status" data-testid="bank-qr-saved" className="text-xs text-stone-700">
+            <p role="status" data-testid="bank-qr-saved" className="text-xs text-[color:var(--color-text-primary)]">
               {qrSaved === 'saved'
                 ? BANK_QR_SAVED
                 : BANK_QR_SAVE_FAILED}
@@ -307,7 +307,7 @@ export function BankTransferPanel({
           <PanelRow label="Ngân hàng" value={data.bank.name} stacked />
           <div data-bank-row className={ROW}>
             <span className={LABEL}>Số tài khoản</span>
-            <span className="flex flex-wrap items-center justify-end gap-2 font-mono font-semibold text-stone-900 max-md:gap-1.5 max-md:font-ui">
+            <span className="flex flex-wrap items-center justify-end gap-2 font-mono font-semibold text-[color:var(--color-text-primary)] max-md:gap-1.5 max-md:font-ui">
               {data.bank.accountNo}
               <CopyControls text={data.bank.accountNo} name="số tài khoản" onCopied={copyToast.show} />
             </span>
@@ -316,14 +316,14 @@ export function BankTransferPanel({
           {/* Điện thoại: số tiền đã ở giữa thẻ kèm nút chép (như Mini App) nên bỏ dòng lặp. */}
           <div data-bank-row className={`${ROW} max-md:hidden`}>
             <span className={LABEL}>Số tiền</span>
-            <span className="flex flex-wrap items-center justify-end gap-2 font-semibold text-stone-900 max-md:gap-1.5">
+            <span className="flex flex-wrap items-center justify-end gap-2 font-semibold text-[color:var(--color-text-primary)] max-md:gap-1.5">
               {formatVnd(data.amount)}
               <CopyControls text={String(data.amount)} name="số tiền" onCopied={copyToast.show} />
             </span>
           </div>
           <div data-bank-row className={ROW}>
             <span className={LABEL}>Nội dung CK</span>
-            <span className="flex flex-wrap items-center justify-end gap-2 font-semibold text-forest-700 max-md:gap-1.5 max-md:text-success-fg">
+            <span className="flex flex-wrap items-center justify-end gap-2 font-semibold text-[color:var(--color-action-secondary-fg)] max-md:gap-1.5 max-md:text-success-fg">
               {data.memo}
               <CopyControls text={data.memo} name="nội dung chuyển khoản" onCopied={copyToast.show} />
             </span>
@@ -354,7 +354,7 @@ export function BankTransferPanel({
       )}
 
       {/* Dòng trạng thái dò nền: không phải vùng đọc-to (role=status) vì đổi chữ mỗi 4 giây. */}
-      <div data-testid="bank-poll-status" className="mt-3 flex items-center justify-center gap-1.5 text-xs text-stone-600 max-md:mx-2 max-md:mt-3.5 max-md:text-sm max-md:text-[color:var(--color-text-tertiary)]">
+      <div data-testid="bank-poll-status" className="mt-3 flex items-center justify-center gap-1.5 text-xs text-[color:var(--color-text-secondary)] max-md:mx-2 max-md:mt-3.5 max-md:text-sm max-md:text-[color:var(--color-text-tertiary)]">
         {isFetching ? (
           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
         ) : (
@@ -437,11 +437,11 @@ function useCopyToast(): { text: string | null; seq: number; show: (name: string
   return { text: toast?.text ?? null, seq: toast?.seq ?? 0, show };
 }
 
-const checkResultClass = (r: 'unpaid' | 'failed' | 'error') => (r === 'error' || r === 'failed' ? 'text-danger-fg' : 'text-stone-700');
+const checkResultClass = (r: 'unpaid' | 'failed' | 'error') => (r === 'error' || r === 'failed' ? 'text-danger-fg' : 'text-[color:var(--color-text-primary)]');
 
 // Dòng thông tin ngân hàng: từ md khoảng đệm trơn; ở điện thoại có đường kẻ phía trên như Row của bank-payment.tsx.
 const ROW = 'flex items-center justify-between py-1 max-md:border-t max-md:border-[var(--color-border-subtle)] max-md:py-1.5';
-const LABEL = 'text-stone-600 max-md:text-[color:var(--color-text-tertiary)]';
+const LABEL = 'text-[color:var(--color-text-secondary)] max-md:text-[color:var(--color-text-tertiary)]';
 // Mini App: hạn chuyển khoản là hộp nền cảnh báo ngoài thẻ QR.
 const DEADLINE_BOX = 'max-md:mx-2 max-md:mt-2 max-md:rounded-control max-md:bg-[var(--color-status-warning-bg)] max-md:p-3';
 
@@ -509,7 +509,7 @@ function PanelRow({ label, value, stacked = false }: { label: string; value: str
   return (
     <div data-bank-row className={`${ROW}${stacked ? ' max-md:flex-col max-md:items-start' : ''}`}>
       <span className={LABEL}>{label}</span>
-      <span className="font-medium text-stone-900 max-md:font-semibold">{value}</span>
+      <span className="font-medium text-[color:var(--color-text-primary)] max-md:font-semibold">{value}</span>
     </div>
   );
 }

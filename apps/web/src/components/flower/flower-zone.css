@@ -45,9 +45,10 @@
 .fz-frame { position: relative; aspect-ratio: 3 / 4; background: var(--fz-cream); padding: 0.5rem; }
 .fz-frame::after { content: ''; position: absolute; inset: 0.5rem; border: 1px solid var(--fz-hair); pointer-events: none; }
 .fz-frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.fz-name { margin: 0.75rem 0 0.125rem; font-family: var(--fz-serif); font-size: 1rem; line-height: 1.25; }
-.fz-meta { font-size: 0.75rem; color: var(--color-text-secondary); }
-.fz-price { font-size: 0.8125rem; color: var(--fz-rose); letter-spacing: 0.02em; }
+/* Tên kẹp 2 dòng và luôn chiếm đủ 2 dòng: giá, dòng phụ và huy hiệu của các thẻ cùng hàng nằm thẳng nhau. */
+.fz-name { margin: 0.75rem 0 0.125rem; font-family: var(--fz-serif); font-size: 1rem; line-height: 1.25; min-height: 2.5em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fz-meta { display: block; font-size: 0.75rem; color: var(--color-text-secondary); }
+.fz-price { display: block; font-size: 0.8125rem; color: var(--fz-rose); letter-spacing: 0.02em; }
 .fz-card:focus-visible { outline: 2px solid var(--fz-botanical); outline-offset: 4px; }
 .fz-card:hover .fz-name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .fz-empty { padding: 3rem 0 5rem; color: var(--fz-mute); font-size: 0.9375rem; }

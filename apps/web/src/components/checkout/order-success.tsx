@@ -403,14 +403,14 @@ function DesktopSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarne
   const { copyNote, copyCode } = useCopyCodes(codesText);
   return (
     <div data-testid="order-success-desktop" className="py-10 text-center max-md:hidden">
-      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-card bg-forest-50 text-forest-600 shadow-card">
+      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-card bg-[var(--color-action-secondary-bg)] text-[color:var(--color-text-brand)] shadow-card">
         <CheckCircle2 className="h-9 w-9" aria-hidden="true" />
       </div>
-      <h2 className="mt-5 font-display text-2xl font-semibold text-stone-900">{t.heading}</h2>
-      <p className="mt-1 text-sm text-stone-600">{t.subheading}</p>
-      <div className="mt-2 flex items-center justify-center gap-1 text-stone-700">
+      <h2 className="mt-5 font-display text-2xl font-semibold text-[color:var(--color-text-primary)]">{t.heading}</h2>
+      <p className="mt-1 text-sm text-[color:var(--color-text-secondary)]">{t.subheading}</p>
+      <div className="mt-2 flex items-center justify-center gap-1 text-[color:var(--color-text-primary)]">
         <p className="break-words">
-          {t.orderCode} <span className="font-semibold text-forest-700">{codesText}</span>
+          {t.orderCode} <span className="font-semibold text-[color:var(--color-action-secondary-fg)]">{codesText}</span>
         </p>
         <IconButton icon={Copy} label={t.copyCodeLabel(codesText)} onPress={copyCode} />
       </div>
@@ -421,18 +421,18 @@ function DesktopSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarne
       )}
       {split && (
         <div className="mx-auto mt-3 max-w-md text-left">
-          <p className="text-center font-semibold text-stone-900">{t.splitTitle(split.length)}</p>
-          <p className="text-center text-sm text-stone-600">{t.splitBody}</p>
+          <p className="text-center font-semibold text-[color:var(--color-text-primary)]">{t.splitTitle(split.length)}</p>
+          <p className="text-center text-sm text-[color:var(--color-text-secondary)]">{t.splitBody}</p>
           <ul className="mt-2 space-y-2">
             {split.map((o) => (
               <li key={o.code} className={`flex flex-wrap items-center justify-between gap-2 p-3 text-sm ${ui.card}`}>
                 <span>
-                  <Link href={orderDetailHref(o.code)} replace className="font-semibold text-forest-700 underline">
+                  <Link href={orderDetailHref(o.code)} replace className="font-semibold text-[color:var(--color-text-link)] underline">
                     {o.code}
                   </Link>{' '}
                   · {o.fulfillerName} giao
                 </span>
-                <span className="font-semibold text-stone-900" style={NUMS}>
+                <span className="font-semibold text-[color:var(--color-text-primary)]" style={NUMS}>
                   {formatVnd(o.total)}
                 </span>
               </li>
@@ -440,10 +440,10 @@ function DesktopSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarne
           </ul>
         </div>
       )}
-      <div className="mx-auto mt-3 max-w-md space-y-1 text-sm text-stone-700">
+      <div className="mx-auto mt-3 max-w-md space-y-1 text-sm text-[color:var(--color-text-primary)]">
         <p>
           {split ? `Tổng ${split.length} đơn` : t.total}:{' '}
-          <span className="font-semibold text-stone-900" style={NUMS}>
+          <span className="font-semibold text-[color:var(--color-text-primary)]" style={NUMS}>
             {formatVnd(grandTotal)}
           </span>
         </p>
@@ -458,7 +458,7 @@ function DesktopSuccess({ order, etaLabel, split, codes, grandTotal, pointsEarne
             {tierLine}
           </p>
         )}
-        {etaLabel && <p>{t.etaLabel}: <span className="font-semibold text-stone-900">{etaLabel}</span></p>}
+        {etaLabel && <p>{t.etaLabel}: <span className="font-semibold text-[color:var(--color-text-primary)]">{etaLabel}</span></p>}
       </div>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
         <Link href={orderDetailHref(order.code)} replace className={ui.btnPrimary}>

@@ -25,9 +25,9 @@ const MAIN_IMAGE_SIZES = PDP_MAIN_IMAGE_SIZES;
 
 // Điện thoại: ảnh tràn mép, vuông, không viền như Gallery của Mini App; từ md là khung bo góc.
 const FRAME =
-  'relative aspect-square overflow-hidden rounded-sheet border border-stone-200 bg-forest-50 shadow-card max-md:rounded-none max-md:border-0 max-md:bg-[var(--color-bg-subtle)] max-md:shadow-none';
+  'relative aspect-square overflow-hidden rounded-sheet border border-[color:var(--color-border-subtle)] bg-[var(--color-action-secondary-bg)] shadow-card max-md:rounded-none max-md:border-0 max-md:bg-[var(--color-bg-subtle)] max-md:shadow-none';
 const ARROW =
-  'absolute top-1/2 z-10 flex h-11 w-11 min-h-11 -translate-y-1/2 items-center justify-center rounded-full bg-stone-0/90 text-stone-900 shadow-card transition hover:bg-stone-0 disabled:hidden max-md:hidden';
+  'absolute top-1/2 z-10 flex h-11 w-11 min-h-11 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--color-bg-overlay-light)] text-[color:var(--color-text-primary)] shadow-card transition hover:bg-[var(--color-bg-surface)] disabled:hidden max-md:hidden';
 
 /** Điện thoại (dưới md) ảnh tràn mép 100vw: chỉ tải tới bản 640 (xem `cappedSrcSet`). */
 const PHONE_MAX_WIDTH = 640;
@@ -151,7 +151,7 @@ export default function ProductGallery({
 
   if (count === 0) {
     return (
-      <div className={`${FRAME} flex items-center justify-center text-forest-600`}>
+      <div className={`${FRAME} flex items-center justify-center text-[color:var(--color-text-brand)]`}>
         <LeafGlyph size={80} />
       </div>
     );
@@ -221,7 +221,7 @@ export default function ProductGallery({
             </button>
             <p
               aria-live="polite"
-              className="absolute bottom-2 right-2 rounded-full bg-stone-900/70 px-2.5 py-0.5 text-xs font-medium text-stone-0 max-md:sr-only"
+              className="absolute bottom-2 right-2 rounded-full bg-[var(--color-bg-scrim)] px-2.5 py-0.5 text-xs font-medium text-[color:var(--color-text-inverse)] max-md:sr-only"
             >
               {active + 1}/{count}
             </p>
@@ -248,13 +248,13 @@ export default function ProductGallery({
                 aria-label={m.kind === 'image' ? `Xem ảnh ${i + 1}` : fillWebCopy('pdp.videoThumb')}
                 aria-pressed={i === active}
                 className={`relative flex h-14 min-h-11 w-14 min-w-11 items-center justify-center overflow-hidden rounded-control border-2 bg-stone-0 ${
-                  i === active ? 'border-forest-600' : 'border-stone-200'
+                  i === active ? 'border-[color:var(--color-border-selected)]' : 'border-[color:var(--color-border-subtle)]'
                 }`}
               >
                 {m.kind !== 'image' ? (
                   <>
                     {m.poster && !broken.has(i) ? <ThumbImage src={m.poster} onBroken={() => markBroken(i)} /> : <LeafGlyph size={24} />}
-                    <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-stone-900/30 text-stone-0">
+                    <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-[var(--color-bg-lightbox-control)] text-[color:var(--color-text-inverse)]">
                       <Play className="h-5 w-5" fill="currentColor" />
                     </span>
                   </>

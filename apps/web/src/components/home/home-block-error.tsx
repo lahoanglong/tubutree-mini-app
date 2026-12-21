@@ -42,9 +42,9 @@ export function HomeBlockError({ title, error, onRetry, retrying = false }: Home
   const waiting = retrying || busy;
   return (
     <section aria-label={title} data-testid="home-block-error" className="py-2">
-      <h2 className="mb-2 font-display text-lg font-semibold text-stone-900">{title}</h2>
-      <div className="flex items-center justify-between gap-3 rounded-card border border-stone-200 bg-stone-0 p-3">
-        <p className="min-w-0 text-sm text-stone-700">{homeErrorMessage(error)}</p>
+      <h2 className="mb-2 font-display text-lg font-semibold text-[color:var(--color-text-primary)]">{title}</h2>
+      <div className="flex items-center justify-between gap-3 rounded-card border border-[color:var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-3">
+        <p className="min-w-0 text-sm text-[color:var(--color-text-primary)]">{homeErrorMessage(error)}</p>
         <button
           type="button"
           aria-busy={waiting || undefined}

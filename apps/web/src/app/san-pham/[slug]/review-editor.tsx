@@ -76,7 +76,7 @@ export function ReviewEditor({
   const retryMy = usePressLock(() => myQ.refetch());
   if (editingId && myQ.isPending) {
     return (
-      <p role="status" className="mt-3 text-sm text-stone-600">
+      <p role="status" className="mt-3 text-sm text-[color:var(--color-text-secondary)]">
         Đang tải đánh giá của bạn…
       </p>
     );
@@ -87,14 +87,14 @@ export function ReviewEditor({
         <p className={ui.error}>Không tải được đánh giá để sửa.</p>
         <button
           type="button"
-          className={`${ui.btnText} text-forest-700`}
+          className={`${ui.btnText} text-[color:var(--color-action-secondary-fg)]`}
           onClick={retryMy.press}
           aria-busy={retryMy.busy || undefined}
           aria-disabled={retryMy.busy || undefined}
         >
           Thử lại
         </button>
-        <button type="button" className={`${ui.btnText} text-stone-700`} onClick={rest.onCancel}>
+        <button type="button" className={`${ui.btnText} text-[color:var(--color-text-primary)]`} onClick={rest.onCancel}>
           Đóng
         </button>
       </div>
@@ -256,8 +256,8 @@ function ReviewForm({
         if (isImeEnter(e.nativeEvent) && !(e.target instanceof HTMLTextAreaElement)) e.preventDefault();
       }}
     >
-      <h3 className="text-base font-semibold text-stone-900">{isEdit ? 'Sửa đánh giá' : 'Đánh giá sản phẩm'}</h3>
-      {note && <p className="mt-1 text-sm text-stone-600">{note}</p>}
+      <h3 className="text-base font-semibold text-[color:var(--color-text-primary)]">{isEdit ? 'Sửa đánh giá' : 'Đánh giá sản phẩm'}</h3>
+      {note && <p className="mt-1 text-sm text-[color:var(--color-text-secondary)]">{note}</p>}
       {isEdit && wasHidden && <p className="mt-1 text-sm text-warning-fg">{EDIT_HIDDEN_NOTE}</p>}
       <div
         ref={starsGroup.ref}
@@ -278,7 +278,7 @@ function ReviewForm({
             onClick={() => pickRating(i)}
             className="tubu-press inline-flex h-11 w-11 items-center justify-center rounded-control"
           >
-            <Star aria-hidden="true" className={`h-7 w-7 ${i <= rating ? 'fill-honey-500 text-honey-500' : 'fill-[color:var(--stone-450)] text-[color:var(--stone-450)]'}`} />
+            <Star aria-hidden="true" className={`h-7 w-7 ${i <= rating ? 'fill-[var(--color-rating)] text-[color:var(--color-rating)]' : 'fill-[var(--color-border-strong)] text-[color:var(--color-border-strong)]'}`} />
           </button>
         ))}
       </div>
@@ -287,8 +287,8 @@ function ReviewForm({
           {issue.message}
         </p>
       )}
-      <label htmlFor={commentId} className="mt-3 block text-sm font-semibold text-stone-900">
-        Nhận xét <span className="font-normal text-stone-600">(không bắt buộc)</span>
+      <label htmlFor={commentId} className="mt-3 block text-sm font-semibold text-[color:var(--color-text-primary)]">
+        Nhận xét <span className="font-normal text-[color:var(--color-text-secondary)]">(không bắt buộc)</span>
       </label>
       <textarea
         id={commentId}
@@ -349,7 +349,7 @@ function ReviewForm({
         />
       </div>
       <ReviewVideoUpload slug={slug} orderId={orderId} value={videoUrl} onChange={setVideoUrl} onBusyChange={setVideoBusy} disabled={save.isPending} />
-      <p className={`mt-3 text-sm ${!isEdit && rewardOn && hasMedia ? 'font-semibold text-success-fg' : 'text-stone-600'}`}>{hint}</p>
+      <p className={`mt-3 text-sm ${!isEdit && rewardOn && hasMedia ? 'font-semibold text-success-fg' : 'text-[color:var(--color-text-secondary)]'}`}>{hint}</p>
       {saveError && (
         <p ref={saveAlert} tabIndex={-1} role="alert" className={`mt-2 ${ui.error}`}>
           {saveError.message}

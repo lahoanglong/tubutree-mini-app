@@ -75,7 +75,7 @@ const EmptyState = dynamic(() => import('@/components/mini/empty-state').then((m
 /** Chờ và lỗi của danh sách đánh giá: dùng chung cho danh sách đầy đủ và kết quả chip lọc. */
 function ListLoading() {
   return (
-    <p aria-busy="true" className="mt-3 text-sm text-stone-600">
+    <p aria-busy="true" className="mt-3 text-sm text-[color:var(--color-text-secondary)]">
       Đang tải đánh giá…
     </p>
   );
@@ -89,7 +89,7 @@ function ListFailed({ onRetry }: { onRetry: () => void | PromiseLike<unknown> })
       <p className={ui.error}>Không tải được đánh giá.</p>
       <button
         type="button"
-        className={`${ui.btnText} text-forest-700`}
+        className={`${ui.btnText} text-[color:var(--color-action-secondary-fg)]`}
         onClick={press}
         aria-busy={busy || undefined}
         aria-disabled={busy || undefined}
@@ -113,7 +113,7 @@ export function Stars({ value, small = false, spoken = 'avg' }: { value: number;
         <Star
           key={i}
           aria-hidden="true"
-          className={`${small ? 'h-3.5 w-3.5' : 'h-4 w-4'} ${i <= Math.round(value) ? 'fill-honey-500 text-honey-500' : 'fill-[color:var(--stone-450)] text-[color:var(--stone-450)]'}`}
+          className={`${small ? 'h-3.5 w-3.5' : 'h-4 w-4'} ${i <= Math.round(value) ? 'fill-[var(--color-rating)] text-[color:var(--color-rating)]' : 'fill-[var(--color-border-strong)] text-[color:var(--color-border-strong)]'}`}
         />
       ))}
     </span>
@@ -291,17 +291,17 @@ export function ProductReviews({ slug }: { slug: string }) {
     const mine = mineById.get(r.id);
     const sourceBadge = reviewSourceBadge(r);
     return (
-      <li key={r.id} className="border-t border-stone-200 py-3">
+      <li key={r.id} className="border-t border-[color:var(--color-border-subtle)] py-3">
         <div className="flex items-center gap-2">
           <span
             aria-hidden="true"
-            className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-forest-50 text-sm font-semibold text-forest-800"
+            className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-[var(--color-action-secondary-bg)] text-sm font-semibold text-[color:var(--color-action-secondary-fg)]"
           >
             {r.author.trim().charAt(0).toUpperCase() || '?'}
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-sm font-semibold text-stone-900">{r.author}</span>
+              <span className="text-sm font-semibold text-[color:var(--color-text-primary)]">{r.author}</span>
               {r.verifiedPurchase && (
                 <span className="inline-flex items-center gap-0.5 rounded-full bg-success-bg px-2 py-0.5 text-xs font-medium text-success-fg">
                   <Check className="h-3 w-3" aria-hidden="true" />
@@ -314,12 +314,12 @@ export function ProductReviews({ slug }: { slug: string }) {
                 </span>
               )}
               {mine && (
-                <span className="rounded-full bg-forest-50 px-2 py-0.5 text-xs font-medium text-forest-800">Của bạn</span>
+                <span className="rounded-full bg-[var(--color-action-secondary-bg)] px-2 py-0.5 text-xs font-medium text-[color:var(--color-action-secondary-fg)]">Của bạn</span>
               )}
             </div>
             <Stars value={r.rating} small spoken="score" />
           </div>
-          <span className="flex-none text-xs text-stone-600">{formatDate(r.externalReviewedAt ?? r.createdAt)}</span>
+          <span className="flex-none text-xs text-[color:var(--color-text-secondary)]">{formatDate(r.externalReviewedAt ?? r.createdAt)}</span>
         </div>
         {r.variantLabel && (
           <p data-testid="review-variant-label" className="tubu-review-variant">
@@ -328,10 +328,10 @@ export function ProductReviews({ slug }: { slug: string }) {
         )}
         {mine && (
           <div className="mt-1 flex items-center justify-between gap-2">
-            {mine.orderCode && <span className="text-xs text-stone-600">Đơn {mine.orderCode}</span>}
+            {mine.orderCode && <span className="text-xs text-[color:var(--color-text-secondary)]">Đơn {mine.orderCode}</span>}
             <button
               type="button"
-              className={`${ui.btnText} ml-auto text-forest-700`}
+              className={`${ui.btnText} ml-auto text-[color:var(--color-action-secondary-fg)]`}
               aria-label={mine.orderCode ? `Sửa đánh giá đơn ${mine.orderCode}` : 'Sửa đánh giá này'}
               // Form đang mở thì đổi `target` sẽ dựng lại form (đổi key) và bỏ mất ảnh đang xử lý; nút đầu trang cũng chỉ hiện khi chưa có form. Không `disabled` để nút giữ focus.
               aria-disabled={target ? true : undefined}
@@ -341,7 +341,7 @@ export function ProductReviews({ slug }: { slug: string }) {
             </button>
           </div>
         )}
-        {r.comment && <p className="mt-2 whitespace-pre-line break-words text-sm text-stone-700">{r.comment}</p>}
+        {r.comment && <p className="mt-2 whitespace-pre-line break-words text-sm text-[color:var(--color-text-primary)]">{r.comment}</p>}
         {ecoTagLine(r.ecoTags) && <p className="mt-1 text-xs font-medium text-[var(--color-text-brand)]">{ecoTagLine(r.ecoTags)}</p>}
         {(r.images.length > 0 || r.videoUrl) && (
           <div className="mt-2 flex gap-2 overflow-x-auto">
@@ -365,7 +365,7 @@ export function ProductReviews({ slug }: { slug: string }) {
                   aria-label={fillCopy('review.mediaOpenVideo')}
                   aria-haspopup="dialog"
                   onClick={() => setLightbox({ kind: 'review', id: r.id, index: i })}
-                  className="tubu-press flex h-16 min-h-11 w-16 min-w-11 flex-none items-center justify-center rounded-control bg-stone-900 text-[var(--color-text-inverse)]"
+                  className="tubu-press flex h-16 min-h-11 w-16 min-w-11 flex-none items-center justify-center rounded-control bg-[var(--color-bg-inverse)] text-[var(--color-text-inverse)]"
                 >
                   <Play className="h-6 w-6" aria-hidden="true" />
                 </button>
@@ -396,7 +396,7 @@ export function ProductReviews({ slug }: { slug: string }) {
                 Sửa đánh giá của bạn
               </button>
             ) : elig.reason === 'NOT_PURCHASED' && empty === false ? (
-              <span className="text-sm text-stone-600">{REVIEW_NEEDS_PURCHASE}</span>
+              <span className="text-sm text-[color:var(--color-text-secondary)]">{REVIEW_NEEDS_PURCHASE}</span>
             ) : null}
           </>
         )}
@@ -407,7 +407,7 @@ export function ProductReviews({ slug }: { slug: string }) {
           <p className={ui.error}>{ELIGIBILITY_FAILED}</p>
           <button
             type="button"
-            className={`${ui.btnText} text-forest-700`}
+            className={`${ui.btnText} text-[color:var(--color-action-secondary-fg)]`}
             onClick={retryElig.press}
             aria-busy={retryElig.busy || undefined}
             aria-disabled={retryElig.busy || undefined}
@@ -470,20 +470,20 @@ export function ProductReviews({ slug }: { slug: string }) {
         <>
           <div className="mt-3 flex flex-wrap items-center gap-6">
             <div className="text-center">
-              <div className="font-display text-4xl font-semibold text-stone-900">{formatRating(data.average)}</div>
+              <div className="font-display text-4xl font-semibold text-[color:var(--color-text-primary)]">{formatRating(data.average)}</div>
               <Stars value={data.average} />
-              <div className="text-xs text-stone-600">{data.count} đánh giá</div>
+              <div className="text-xs text-[color:var(--color-text-secondary)]">{data.count} đánh giá</div>
             </div>
             <ul aria-label="Phân bổ số sao" className="min-w-[12rem] flex-1 space-y-1">
               {[5, 4, 3, 2, 1].map((star) => {
                 const n = dist[String(star)] ?? 0;
                 const pct = data.count > 0 ? Math.round((n / data.count) * 100) : 0;
                 return (
-                  <li key={star} className="flex items-center gap-2 text-xs text-stone-600">
+                  <li key={star} className="flex items-center gap-2 text-xs text-[color:var(--color-text-secondary)]">
                     <span className="w-3 text-right">{star}</span>
-                    <Star aria-hidden="true" className="h-3 w-3 flex-none fill-honey-500 text-honey-500" />
-                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-stone-100">
-                      <span className="block h-full bg-honey-500" style={{ width: `${pct}%` }} />
+                    <Star aria-hidden="true" className="h-3 w-3 flex-none fill-[var(--color-rating)] text-[color:var(--color-rating)]" />
+                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-track">
+                      <span className="block h-full bg-[var(--color-rating)]" style={{ width: `${pct}%` }} />
                     </span>
                     <span className="w-6 text-right">{n}</span>
                   </li>

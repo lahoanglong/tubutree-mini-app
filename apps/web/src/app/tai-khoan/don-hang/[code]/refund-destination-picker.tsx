@@ -76,7 +76,7 @@ export function RefundDestinationPicker({
     const invalid = Boolean(bankError) && bankDetailsError({ ...VALID_BANK, [key]: bank[key] }) !== null;
     return (
       <label className="block">
-        <span className="text-field-label text-stone-700">{label}</span>
+        <span className="text-field-label text-[color:var(--color-text-primary)]">{label}</span>
         <input
           value={bank[key]}
           onChange={(e) => onBank({ ...bank, [key]: e.target.value })}
@@ -91,7 +91,7 @@ export function RefundDestinationPicker({
 
   return (
     <div role="radiogroup" aria-label="Nơi nhận tiền hoàn" className="space-y-2">
-      <p className="text-sm font-semibold text-stone-900">
+      <p className="text-sm font-semibold text-[color:var(--color-text-primary)]">
         {amountLabel ? `Nhận lại ${amountLabel} về` : 'Nhận tiền hoàn về'}
       </p>
       {OPTIONS.map((opt) => {
@@ -100,7 +100,7 @@ export function RefundDestinationPicker({
           <label
             key={opt.value}
             className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-control border px-3 py-2 ${
-              checked ? 'border-forest-600 bg-forest-50' : 'border-stone-200 bg-stone-0'
+              checked ? 'border-[color:var(--color-border-selected)] bg-[var(--color-action-secondary-bg)]' : 'border-[color:var(--color-border-subtle)] bg-[var(--color-bg-surface)]'
             }`}
           >
             <input
@@ -109,14 +109,14 @@ export function RefundDestinationPicker({
               value={opt.value}
               checked={checked}
               onChange={() => onMethod(opt.value)}
-              className="h-4 w-4 flex-none accent-forest-600"
+              className="h-4 w-4 flex-none accent-[var(--color-action-primary-bg)]"
             />
-            <opt.Icon className="h-4 w-4 flex-none text-forest-600" aria-hidden="true" />
+            <opt.Icon className="h-4 w-4 flex-none text-[color:var(--color-text-brand)]" aria-hidden="true" />
             <span className="min-w-0">
-              <span className={`block text-sm text-stone-900 ${checked ? 'font-semibold' : ''}`}>
+              <span className={`block text-sm text-[color:var(--color-text-primary)] ${checked ? 'font-semibold' : ''}`}>
                 {opt.title}
               </span>
-              <span className="block text-xs text-stone-600">{opt.hint}</span>
+              <span className="block text-xs text-[color:var(--color-text-secondary)]">{opt.hint}</span>
             </span>
           </label>
         );

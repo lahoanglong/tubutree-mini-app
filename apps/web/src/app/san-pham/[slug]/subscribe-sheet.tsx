@@ -63,7 +63,7 @@ const PAY_HINT: Record<SubscriptionPaymentMethod, string> = {
 };
 
 function SectionLabel({ children }: { children: ReactNode }) {
-  return <div className="mb-1 mt-4 text-sm font-semibold text-stone-900">{children}</div>;
+  return <div className="mb-1 mt-4 text-sm font-semibold text-[color:var(--color-text-primary)]">{children}</div>;
 }
 
 function RadioRow({ checked, onSelect, title, hint, disabled = false }: { checked: boolean; onSelect: () => void; title: ReactNode; hint?: ReactNode; disabled?: boolean }) {
@@ -80,11 +80,11 @@ function RadioRow({ checked, onSelect, title, hint, disabled = false }: { checke
     >
       <span
         aria-hidden="true"
-        className={`h-5 w-5 shrink-0 rounded-full border-2 ${checked ? 'border-forest-600 bg-forest-600 ring-2 ring-inset ring-stone-0' : 'border-stone-450 bg-stone-0'}`}
+        className={`h-5 w-5 shrink-0 rounded-full border-2 ${checked ? 'border-[color:var(--color-border-selected)] bg-[var(--color-action-primary-bg)] ring-2 ring-inset ring-[color:var(--color-bg-surface)]' : 'border-[color:var(--color-border-strong)] bg-[var(--color-bg-surface)]'}`}
       />
       <span className="min-w-0 flex-1 tabular-nums">
-        <span className={`block text-sm ${disabled ? 'text-stone-500' : 'text-stone-900'} ${checked ? 'font-semibold' : ''}`}>{title}</span>
-        {hint && <span className="block text-xs text-stone-600">{hint}</span>}
+        <span className={`block text-sm ${disabled ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-primary)]'} ${checked ? 'font-semibold' : ''}`}>{title}</span>
+        {hint && <span className="block text-xs text-[color:var(--color-text-secondary)]">{hint}</span>}
       </span>
     </button>
   );
@@ -346,7 +346,7 @@ export function SubscribeSheet({
             </Chip>
           </div>
           {startMode === 'now' ? (
-            <p className="mt-1 text-xs text-stone-600">Tubu tạo đơn đầu ngay khi bạn xác nhận.</p>
+            <p className="mt-1 text-xs text-[color:var(--color-text-secondary)]">Tubu tạo đơn đầu ngay khi bạn xác nhận.</p>
           ) : (
             <div className="mt-2">
               <Field label="Ngày bắt đầu giao" error={dateError}>
@@ -360,7 +360,7 @@ export function SubscribeSheet({
                   className={dateError ? ui.fieldError : ui.field}
                 />
               </Field>
-              {!dateError && <p className="mt-1 text-xs tabular-nums text-stone-600">Chọn một ngày trong vòng {MAX_START_DAYS_AHEAD} ngày tới.</p>}
+              {!dateError && <p className="mt-1 text-xs tabular-nums text-[color:var(--color-text-secondary)]">Chọn một ngày trong vòng {MAX_START_DAYS_AHEAD} ngày tới.</p>}
             </div>
           )}
         </>

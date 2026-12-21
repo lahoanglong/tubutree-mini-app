@@ -166,7 +166,7 @@ export function PdpFreeship({ initialConfig }: { initialConfig?: PublicConfig } 
   const restoreMask = from == null ? 'always' : phase === 'loading' ? 'restoring' : undefined;
   const hideClass = restoreMask ? FREESHIP_MASK_CLASS[restoreMask] : '';
   return (
-    <p data-testid="pdp-freeship" data-restore-mask={restoreMask} aria-hidden={from == null ? true : undefined} className={`text-sm font-medium text-forest-700 ${phoneBrandLabel} ${hideClass}`}>
+    <p data-testid="pdp-freeship" data-restore-mask={restoreMask} aria-hidden={from == null ? true : undefined} className={`text-sm font-medium text-[color:var(--color-action-secondary-fg)] ${phoneBrandLabel} ${hideClass}`}>
       {freeshipLine(from ?? cfg.freeshipThreshold)}
     </p>
   );
@@ -355,7 +355,7 @@ export function PdpSold({ text, product, slot }: { text: string; product: { vari
   const selected = product.variations.find((v) => v.id === selectedId);
   const isFlash = selected ? variationPricing(selected, flash).isFlash : false;
   if ((slot === 'rating') !== isFlash) return null;
-  return <span className={slot === 'price' ? 'mt-2 whitespace-nowrap text-sm text-stone-500 max-md:ml-auto max-md:text-xs' : 'whitespace-nowrap text-sm text-stone-500 max-md:text-xs'}>{text}</span>;
+  return <span className={slot === 'price' ? 'mt-2 whitespace-nowrap text-sm text-[color:var(--color-text-tertiary)] max-md:ml-auto max-md:text-xs' : 'whitespace-nowrap text-sm text-[color:var(--color-text-tertiary)] max-md:text-xs'}>{text}</span>;
 }
 
 interface PdpVariation {
@@ -507,7 +507,7 @@ export function PdpSubscribeRow({
  */
 const bandRow = `mt-3 ${phoneBand}`;
 const rowButton =
-  'flex min-h-11 w-full items-center gap-3 rounded-control border border-stone-200 bg-stone-0 px-3 py-2.5 text-left max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:p-0';
+  'flex min-h-11 w-full items-center gap-3 rounded-control border border-[color:var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-2.5 text-left max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:p-0';
 
 /** "Mở nhóm mua chung": tạo nhóm rồi sang trang nhóm để rủ bạn. Chưa đăng nhập thì sang đăng nhập và quay lại trang này. */
 export function PdpGroupBuyRow({ productId, slug }: { productId: string; slug: string }) {
@@ -554,16 +554,16 @@ export function PdpGroupBuyRow({ productId, slug }: { productId: string; slug: s
         aria-disabled={waiting || undefined}
         className={`${rowButton} aria-disabled:opacity-60`}
       >
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-forest-50">
-          <Users className="h-5 w-5 text-forest-700" aria-hidden="true" />
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--color-action-secondary-bg)]">
+          <Users className="h-5 w-5 text-[color:var(--color-action-secondary-fg)]" aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold text-forest-700">
+          <span className="block text-sm font-semibold text-[color:var(--color-action-secondary-fg)]">
             {fillCopy(waiting ? 'groupBuy.opening' : 'groupBuy.openRow')}
           </span>
-          <span className="block text-xs text-stone-600">{groupBuyPitch(cfg.groupBuy)}</span>
+          <span className="block text-xs text-[color:var(--color-text-secondary)]">{groupBuyPitch(cfg.groupBuy)}</span>
         </span>
-        <ChevronRight className="h-[18px] w-[18px] shrink-0 text-forest-700" aria-hidden="true" />
+        <ChevronRight className="h-[18px] w-[18px] shrink-0 text-[color:var(--color-action-secondary-fg)]" aria-hidden="true" />
       </button>
       {error && (
         <p role="alert" className={`mt-1 ${ui.error}`}>
@@ -584,14 +584,14 @@ export function PdpContentKitRow({ slug }: { slug: string }) {
   return (
     <div className={bandRow}>
       <button type="button" onClick={() => setOpen(true)} className={rowButton}>
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-forest-50">
-          <Megaphone className="h-5 w-5 text-forest-700" aria-hidden="true" />
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--color-action-secondary-bg)]">
+          <Megaphone className="h-5 w-5 text-[color:var(--color-action-secondary-fg)]" aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold text-forest-700">Nội dung bán hàng</span>
-          <span className="block text-xs text-stone-600">Bài mẫu đã gắn sẵn link giới thiệu của bạn — chép là đăng được</span>
+          <span className="block text-sm font-semibold text-[color:var(--color-action-secondary-fg)]">Nội dung bán hàng</span>
+          <span className="block text-xs text-[color:var(--color-text-secondary)]">Bài mẫu đã gắn sẵn link giới thiệu của bạn — chép là đăng được</span>
         </span>
-        <ChevronRight className="h-[18px] w-[18px] shrink-0 text-forest-700" aria-hidden="true" />
+        <ChevronRight className="h-[18px] w-[18px] shrink-0 text-[color:var(--color-action-secondary-fg)]" aria-hidden="true" />
       </button>
       {everOpen && <ContentKitSheet visible={open} onClose={() => setOpen(false)} productSlug={slug} />}
     </div>

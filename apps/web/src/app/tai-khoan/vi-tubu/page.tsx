@@ -114,11 +114,11 @@ export default function WalletPage() {
       {/* Dưới md hai cột "contents" để mọi khối xếp một cột theo thứ tự của Mini App (max-md:order-*); từ md giữ hai cột của máy tính. */}
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
         <div className="max-md:contents md:flex md:flex-col md:gap-4">
-          <section aria-label="Số dư Ví Tubu" className="rounded-card bg-gradient-to-br from-forest-600 to-forest-700 p-5 text-stone-0 shadow-raised max-md:order-1">
+          <section aria-label="Số dư Ví Tubu" className="rounded-card bg-gradient-to-br from-[var(--color-action-primary-bg)] to-[var(--color-action-primary-bg-pressed)] p-5 text-[color:var(--color-text-inverse)] shadow-raised max-md:order-1">
             <div className="text-sm">Ví Tubu (số dư khả dụng)</div>
             <div className="mt-1 text-3xl font-bold tabular-nums">{formatVnd(w.walletBalance)}</div>
           </section>
-          <p className="-mt-2 px-1 text-xs text-stone-600 max-md:order-2">
+          <p className="-mt-2 px-1 text-xs text-[color:var(--color-text-secondary)] max-md:order-2">
             {walletNegativeNote(w.walletBalance) ??
               (walletEmpty
               ? walletCopy.empty
@@ -128,31 +128,31 @@ export default function WalletPage() {
           </p>
 
           <div className="max-md:order-3">
-            <Link href="/tai-khoan/diem-xanh" className={`flex min-h-11 items-center gap-3 p-4 hover:bg-stone-50 ${miniCard}`}>
-              <span className="grid h-11 w-11 flex-none place-items-center rounded-full bg-stone-100">
-                <Leaf className="h-5 w-5 text-forest-600" aria-hidden="true" />
+            <Link href="/tai-khoan/diem-xanh" className={`flex min-h-11 items-center gap-3 p-4 hover:bg-[var(--color-bg-canvas)] ${miniCard}`}>
+              <span className="grid h-11 w-11 flex-none place-items-center rounded-full bg-chip">
+                <Leaf className="h-5 w-5 text-[color:var(--color-text-brand)]" aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-sm text-stone-600">Điểm Xanh (đổi giảm giá)</span>
+                <span className="block text-sm text-[color:var(--color-text-secondary)]">Điểm Xanh (đổi giảm giá)</span>
                 {/* Hạng nằm dưới số, không cùng hàng: ở 390px cột số chỉ còn ~120px nên số bị gãy "130.000 / điểm". */}
-                <span className="block whitespace-nowrap text-xl font-bold tabular-nums text-stone-900">{points ? `${formatCount(points.total)} điểm` : '—'}</span>
+                <span className="block whitespace-nowrap text-xl font-bold tabular-nums text-[color:var(--color-text-primary)]">{points ? `${formatCount(points.total)} điểm` : '—'}</span>
                 {tierName && (
                   <span className="mt-1 block min-w-0">
                     <Badge tone="brand" className="max-w-full !inline-block truncate align-top">{tierName}</Badge>
                   </span>
                 )}
-                {points?.convertedNote && <span className="mt-1 block text-xs text-stone-700">{points.convertedNote}</span>}
+                {points?.convertedNote && <span className="mt-1 block text-xs text-[color:var(--color-text-primary)]">{points.convertedNote}</span>}
                 {points?.marketplaceNote && (
-                  <span data-testid="marketplace-points-note" className="mt-0.5 block text-xs text-stone-700">
+                  <span data-testid="marketplace-points-note" className="mt-0.5 block text-xs text-[color:var(--color-text-primary)]">
                     {points.marketplaceNote}
                   </span>
                 )}
               </span>
-              <ChevronRight className="h-4 w-4 flex-none text-stone-500" aria-hidden="true" />
+              <ChevronRight className="h-4 w-4 flex-none text-[color:var(--color-text-tertiary)]" aria-hidden="true" />
             </Link>
-            <p className="mt-1.5 px-1 text-xs text-stone-600">Tích từ mỗi đơn đã giao — đổi giảm giá cho đơn sau &amp; lên hạng thành viên.</p>
+            <p className="mt-1.5 px-1 text-xs text-[color:var(--color-text-secondary)]">Tích từ mỗi đơn đã giao — đổi giảm giá cho đơn sau &amp; lên hạng thành viên.</p>
             {points?.convertedNote && (
-              <p className="mt-0.5 px-1 text-xs text-stone-600">
+              <p className="mt-0.5 px-1 text-xs text-[color:var(--color-text-secondary)]">
                 Điểm không hết hạn dùng trả đơn hàng tới 100% giá trị hàng và góp quỹ trồng cây. Không rút ra tiền.
               </p>
             )}
@@ -210,18 +210,18 @@ export default function WalletPage() {
 function SourceCard({ label, value, icon: SourceIcon, wide, hint, href, note }: { label: string; value: number; icon: LucideIcon; wide?: boolean; hint?: string; href?: string; note?: string }) {
   const body = (
     <>
-      <span className="grid h-8 w-8 place-items-center rounded-full bg-stone-100">
-        <SourceIcon className="h-4 w-4 text-forest-600" aria-hidden="true" />
+      <span className="grid h-8 w-8 place-items-center rounded-full bg-chip">
+        <SourceIcon className="h-4 w-4 text-[color:var(--color-text-brand)]" aria-hidden="true" />
       </span>
-      <span className={`mt-1 block font-bold tabular-nums text-stone-900 ${wide ? 'text-lg' : 'text-base'}`}>{formatVnd(value)}</span>
-      <span className="block text-xs text-stone-600">{label}</span>
-      {note && <span className="block text-xs text-stone-600">{note}</span>}
-      {hint && <span className="mt-1 block text-xs font-semibold text-forest-700">{hint}</span>}
+      <span className={`mt-1 block font-bold tabular-nums text-[color:var(--color-text-primary)] ${wide ? 'text-lg' : 'text-base'}`}>{formatVnd(value)}</span>
+      <span className="block text-xs text-[color:var(--color-text-secondary)]">{label}</span>
+      {note && <span className="block text-xs text-[color:var(--color-text-secondary)]">{note}</span>}
+      {hint && <span className="mt-1 block text-xs font-semibold text-[color:var(--color-action-secondary-fg)]">{hint}</span>}
     </>
   );
   const cls = `block min-w-0 flex-1 p-3 ${miniCard}`;
   return href ? (
-    <Link href={href} className={`${cls} min-h-11 hover:bg-stone-50`}>
+    <Link href={href} className={`${cls} min-h-11 hover:bg-[var(--color-bg-canvas)]`}>
       {body}
     </Link>
   ) : (
@@ -249,8 +249,8 @@ function WalletHistory({ q }: { q: UseInfiniteQueryResult<InfiniteData<WalletTxn
   return (
     <section aria-label="Lịch sử Ví" className={`p-4 max-md:order-8 ${miniCard}`}>
       <div className="mb-1 flex items-center gap-2">
-        <History className="h-5 w-5 text-forest-600" aria-hidden="true" />
-        <h2 className="text-base font-semibold text-stone-900">Lịch sử Ví</h2>
+        <History className="h-5 w-5 text-[color:var(--color-text-brand)]" aria-hidden="true" />
+        <h2 className="text-base font-semibold text-[color:var(--color-text-primary)]">Lịch sử Ví</h2>
       </div>
       {q.isLoading ? (
         <div className="mt-2 space-y-2">
@@ -260,15 +260,15 @@ function WalletHistory({ q }: { q: UseInfiniteQueryResult<InfiniteData<WalletTxn
       ) : q.isError && rows.length === 0 ? (
         <ErrorState message={errText(q.error)} onRetry={() => q.refetch()} />
       ) : rows.length === 0 ? (
-        <p className="mt-1 text-sm text-stone-600">Chưa có biến động nào trong Ví.</p>
+        <p className="mt-1 text-sm text-[color:var(--color-text-secondary)]">Chưa có biến động nào trong Ví.</p>
       ) : (
         <>
-          <ul className="divide-y divide-stone-200">
+          <ul className="divide-y divide-[color:var(--color-border-subtle)]">
             {rows.map((t) => (
               <li key={t.id} className="flex items-start justify-between gap-3 py-2.5">
                 <div className="min-w-0">
-                  <div className="break-words text-sm font-medium text-stone-900">{walletTxLabel(t.type, t.reason)}</div>
-                  <div className="break-words text-xs text-stone-600">
+                  <div className="break-words text-sm font-medium text-[color:var(--color-text-primary)]">{walletTxLabel(t.type, t.reason)}</div>
+                  <div className="break-words text-xs text-[color:var(--color-text-secondary)]">
                     {formatWalletTxTime(t.createdAt)}
                     {t.reason ? ` · ${t.reason}` : ''}
                   </div>
@@ -277,7 +277,7 @@ function WalletHistory({ q }: { q: UseInfiniteQueryResult<InfiniteData<WalletTxn
                   <div className="text-sm">
                     <SignedAmount delta={t.delta} text={formatVnd(Math.abs(t.delta))} />
                   </div>
-                  <div className="text-xs text-stone-600">Số dư {formatVnd(t.balanceAfter)}</div>
+                  <div className="text-xs text-[color:var(--color-text-secondary)]">Số dư {formatVnd(t.balanceAfter)}</div>
                 </div>
               </li>
             ))}

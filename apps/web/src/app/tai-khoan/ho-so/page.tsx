@@ -286,7 +286,7 @@ export default function EditProfilePage() {
       size={88}
       name={fullName}
       src={shownAvatar}
-      className="border-[3px] border-stone-0 shadow-raised"
+      className="border-[3px] border-[color:var(--color-bg-surface)] shadow-raised"
     />
   );
   const phoneText = formatPhoneDisplay(me?.phone);
@@ -319,11 +319,11 @@ export default function EditProfilePage() {
             >
               <span className="relative inline-block">
                 {avatarFigure}
-                <span aria-hidden="true" className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full border-2 border-stone-0 bg-forest-600 text-stone-0 shadow-card">
+                <span aria-hidden="true" className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[color:var(--color-bg-surface)] bg-[var(--color-action-primary-bg)] text-[color:var(--color-text-inverse)] shadow-card">
                   <Camera className="h-3.5 w-3.5" />
                 </span>
               </span>
-              <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-forest-700">
+              <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[color:var(--color-action-secondary-fg)]">
                 {uploadingAvatar ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Camera className="h-3.5 w-3.5" aria-hidden="true" />}
                 {uploadingAvatar ? 'Đang xử lý ảnh…' : 'Chạm để chọn & cắt ảnh đại diện'}
               </span>
@@ -386,8 +386,8 @@ export default function EditProfilePage() {
             className={`${dobError ? ui.fieldError : ui.field} ${FIELD_MINI} tabular-nums`}
           />
         </Field>
-        {dobDisplay && dobNew && <p className="mt-1 text-xs tabular-nums text-stone-700">{profileCopy.dobPicked(dobDisplay)}</p>}
-        <p id="profile-dob-hint" className="mt-1 flex items-center gap-1.5 text-xs text-stone-600">
+        {dobDisplay && dobNew && <p className="mt-1 text-xs tabular-nums text-[color:var(--color-text-primary)]">{profileCopy.dobPicked(dobDisplay)}</p>}
+        <p id="profile-dob-hint" className="mt-1 flex items-center gap-1.5 text-xs text-[color:var(--color-text-secondary)]">
           <Gift className="h-3.5 w-3.5" aria-hidden="true" />
           <span>
             Nhận mã giảm giá quà tặng vào tháng sinh nhật.{me?.dob ? ' Ngày sinh chỉ đặt được một lần, cần chỉnh lại thì liên hệ CSKH.' : ''}
@@ -404,9 +404,9 @@ export default function EditProfilePage() {
       )}
 
       {phoneLinkOpen ? null : phoneText ? (
-        <dl className="rounded-control bg-stone-50 px-3 py-2 text-sm max-md:hidden">
-          <dt className="text-xs text-stone-600">Số điện thoại</dt>
-          <dd className="font-medium tabular-nums text-stone-900">{phoneText}</dd>
+        <dl className="rounded-control bg-[var(--color-bg-canvas)] px-3 py-2 text-sm max-md:hidden">
+          <dt className="text-xs text-[color:var(--color-text-secondary)]">Số điện thoại</dt>
+          <dd className="font-medium tabular-nums text-[color:var(--color-text-primary)]">{phoneText}</dd>
         </dl>
       ) : (
         <div className="space-y-2.5 rounded-card border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] p-3.5">
@@ -464,8 +464,8 @@ export default function EditProfilePage() {
       </p>
 
       {confirmingDob && dobNew ? (
-        <div ref={focusOnMount} tabIndex={-1} role="alertdialog" aria-label={profileCopy.dobConfirm(dobDisplay)} className="flex outline-none flex-col gap-2 rounded-card bg-stone-50 p-3 max-md:bg-[var(--color-bg-subtle)]">
-          <p className="text-sm tabular-nums text-stone-900">{profileCopy.dobConfirm(dobDisplay)}</p>
+        <div ref={focusOnMount} tabIndex={-1} role="alertdialog" aria-label={profileCopy.dobConfirm(dobDisplay)} className="flex outline-none flex-col gap-2 rounded-card bg-[var(--color-bg-canvas)] p-3 max-md:bg-[var(--color-bg-subtle)]">
+          <p className="text-sm tabular-nums text-[color:var(--color-text-primary)]">{profileCopy.dobConfirm(dobDisplay)}</p>
           <button type="submit" aria-busy={save.isPending ? 'true' : undefined} aria-disabled={save.isPending || undefined} className={`${ui.btnPrimary} w-full max-md:min-h-12`}>
             {profileCopy.dobConfirmYes}
           </button>
