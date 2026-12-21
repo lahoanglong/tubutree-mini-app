@@ -236,7 +236,7 @@ export default defineConfig({
   projects: miniappOnly
     ? allProjects.filter((p) => p.name === 'Zalo Mini App')
     : webOnly
-      ? allProjects.filter((p) => p.name?.startsWith('Web '))
+      ? splitProjects.filter((p) => p.name?.startsWith('Web '))
       : webAdminOnly
         ? allProjects.filter((p) => p.name === 'Web Admin')
         : splitProjects,
