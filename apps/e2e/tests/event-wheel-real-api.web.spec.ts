@@ -89,8 +89,8 @@ test.describe('API E2E - Vòng quay Giáng Sinh, quà 0đ, freeship 199k', () =>
     expect(first.status, JSON.stringify(first.body)).toBe(200);
     expect(first.body.result.type).toBe('PHYSICAL_GIFT');
     expect(first.body.state.me.tickets).toBe(3);
-    const gift = first.body.state.me.gifts.find((g: any) => g.status === 'AVAILABLE');
-    expect(gift, 'quà vào túi').toBeTruthy();
+    const gift = first.body.state.me.gifts.find((g: any) => g.status === 'IN_CART');
+    expect(gift, 'quà trúng tự vào giỏ').toBeTruthy();
 
     const retried = await me('POST', `${EVENT}/spin`, { key });
     expect(retried.body.result.id, 'cùng key trả kết quả cũ').toBe(first.body.result.id);
@@ -126,7 +126,7 @@ test.describe('API E2E - Vòng quay Giáng Sinh, quà 0đ, freeship 199k', () =>
     const me = asUser(request, WHEEL_USERS.verified);
     const addressId = `addr-${WHEEL_USERS.verified}`;
     const state = await me('GET', EVENT);
-    const gift = state.body.me.gifts.find((g: any) => g.status === 'AVAILABLE');
+    const gift = state.body.me.gifts.find((g: any) => g.status === 'IN_CART');
     const claimId = gift.id as string;
     const quote = () => me('POST', '/checkout/quote', { addressId });
 
