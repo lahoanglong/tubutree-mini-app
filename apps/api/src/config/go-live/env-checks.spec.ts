@@ -245,6 +245,15 @@ describe('evaluateEnv', () => {
       expect(status({ GOMDON_WEBHOOK_SECRET: 'a'.repeat(31) }, 'env.gomdon.webhook_secret')).toBe('FAIL');
       expect(status({}, 'env.gomdon.webhook_secret')).toBe('PASS');
     });
+    it('khoá ký GOMDON_WEBHOOK_HMAC_SECRET: không có dòng khi trống, dưới 32 ký tự thì FAIL không in khoá, đủ thì PASS', () => {
+      expect(evaluateEnv(envWith({ GOMDON_WEBHOOK_HMAC_SECRET: '' })).some((r) => r.id === 'env.gomdon.webhook_hmac_secret')).toBe(false);
+      const short = 'hmac-ngan-' + 'x'.repeat(20);
+      const row = byId(evaluateEnv(envWith({ GOMDON_WEBHOOK_HMAC_SECRET: short })), 'env.gomdon.webhook_hmac_secret');
+      expect(row.status).toBe('FAIL');
+      expect(JSON.stringify(row)).not.toContain(short);
+      expect(row.detail).toContain('32');
+      expect(status({ GOMDON_WEBHOOK_HMAC_SECRET: 'h'.repeat(32) }, 'env.gomdon.webhook_hmac_secret')).toBe('PASS');
+    });
     it('GOMDON_BASE_URL: không có dòng khi trống, http thì FAIL, https thì PASS', () => {
       expect(evaluateEnv(envWith({ GOMDON_BASE_URL: '' })).some((r) => r.id === 'env.gomdon.base_url')).toBe(false);
       expect(status({ GOMDON_BASE_URL: 'http://admin.gomdon.com.vn' }, 'env.gomdon.base_url')).toBe('FAIL');

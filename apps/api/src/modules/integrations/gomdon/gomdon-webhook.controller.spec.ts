@@ -1,4 +1,4 @@
-import { type INestApplication, UnauthorizedException } from '@nestjs/common';
+import { type INestApplication, Logger, UnauthorizedException } from '@nestjs/common';
 import { createHmac } from 'node:crypto';
 import { HTTP_CODE_METADATA } from '@nestjs/common/constants';
 import { ConfigService } from '@nestjs/config';
@@ -498,5 +498,95 @@ describe('W556b: request sai token không được miễn throttle', () => {
     const { controller } = make(SECRET);
     for (let i = 0; i < 21; i++) await controller.handle(body, 'sai', undefined, undefined, ipReq('9.9.9.9')).catch(() => undefined);
     await expect(controller.handle(body, 'sai', undefined, undefined, ipReq('8.8.8.8'))).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+});
+
+describe('D3: khoá Gomdon qua header song song với URL, cờ GOMDON_WEBHOOK_HEADER_ONLY (mặc định TẮT)', () => {
+  const LONG = 'k'.repeat(40);
+  function makeWith(env: Record<string, string | boolean | undefined>) {
+    const webhook = { receive: jest.fn().mockResolvedValue({ result: true }) };
+    const config = { get: jest.fn().mockImplementation((key: string) => env[key]) } as unknown as ConfigService<Env, true>;
+    const record = jest.fn();
+    const controller = new GomdonWebhookController(webhook as unknown as GomdonWebhookService, config, { record } as unknown as WebhookRejectCounterService);
+    const logger = (controller as unknown as { logger: Logger }).logger;
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const error = jest.spyOn(logger, 'error').mockImplementation(() => undefined);
+    return { controller, webhook, record, warn, error };
+  }
+  const bearer = (value: string) => ({ headers: { authorization: value } as Record<string, string> });
+
+  it('Authorization: Bearer <khoá> được nhận ở cả hai route', async () => {
+    const { controller, webhook } = makeWith({ GOMDON_WEBHOOK_SECRET: SECRET });
+    await controller.handle(body, undefined, undefined, undefined, bearer(`Bearer ${SECRET}`));
+    await controller.handleWithPathToken('sai', body, undefined, undefined, bearer(`bearer ${SECRET}`));
+    expect(webhook.receive).toHaveBeenCalledTimes(2);
+  });
+
+  it('Bearer sai hoặc thiếu chữ Bearer → 401', async () => {
+    const { controller, webhook } = makeWith({ GOMDON_WEBHOOK_SECRET: SECRET });
+    await expect(controller.handle(body, undefined, undefined, undefined, bearer('Bearer khoa-sai'))).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(controller.handle(body, undefined, undefined, undefined, bearer(SECRET))).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(webhook.receive).not.toHaveBeenCalled();
+  });
+
+  it('cờ TẮT (mặc định): khoá trên đường dẫn và ?token= vẫn nhận để Gomdon đổi dần', async () => {
+    const { controller, webhook } = makeWith({ GOMDON_WEBHOOK_SECRET: SECRET });
+    await controller.handleWithPathToken(SECRET, body, undefined);
+    await controller.handle(body, undefined, SECRET);
+    expect(webhook.receive).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['true', '1', 'on'])('cờ BẬT (%p): khoá trên URL bị 401; header, Bearer, chữ ký vẫn nhận', async (flag) => {
+    const { controller, webhook, record } = makeWith({ GOMDON_WEBHOOK_SECRET: SECRET, GOMDON_WEBHOOK_HEADER_ONLY: flag });
+    await expect(controller.handleWithPathToken(SECRET, body, undefined)).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(controller.handle(body, undefined, SECRET)).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(record).toHaveBeenCalledTimes(2);
+    await controller.handle(body, SECRET, undefined);
+    await controller.handleWithPathToken('gomdon-cu', body, SECRET);
+    await controller.handle(body, undefined, undefined, undefined, bearer(`Bearer ${SECRET}`));
+    const ts = nowSec();
+    const signed = { rawBody: Buffer.from(RAW), headers: { 'x-gomdon-timestamp': String(ts), 'x-gomdon-signature': sign(ts, RAW, SECRET) } };
+    await controller.handleWithPathToken('bat-ky', body, undefined, undefined, signed);
+    expect(webhook.receive).toHaveBeenCalledTimes(4);
+  });
+
+  it('khoá đi trên URL: cảnh báo tối đa 1 lần mỗi giờ, không in khoá', async () => {
+    const { controller, warn } = makeWith({ GOMDON_WEBHOOK_SECRET: SECRET });
+    await controller.handleWithPathToken(SECRET, body, undefined);
+    await controller.handle(body, undefined, SECRET);
+    await controller.handleWithPathToken(SECRET, body, undefined);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(SECRET);
+  });
+
+  it('khoá chỉ qua header: không cảnh báo', async () => {
+    const { controller, warn } = makeWith({ GOMDON_WEBHOOK_SECRET: SECRET });
+    await controller.handle(body, SECRET, undefined);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  describe('khởi động: khoá HMAC phải từ 32 ký tự', () => {
+    it.each([
+      ['GOMDON_WEBHOOK_HMAC_SECRET ngắn', { GOMDON_WEBHOOK_SECRET: LONG, GOMDON_WEBHOOK_HMAC_SECRET: 'h'.repeat(31) }, 'GOMDON_WEBHOOK_HMAC_SECRET'],
+      ['không có khoá riêng, khoá chung ngắn', { GOMDON_WEBHOOK_SECRET: 's'.repeat(20) }, 'GOMDON_WEBHOOK_SECRET'],
+    ])('%s → báo lỗi rõ tên biến, không in khoá, không chặn khởi động', (_name, env, key) => {
+      const { controller, error } = makeWith(env);
+      expect(() => controller.onModuleInit()).not.toThrow();
+      expect(error).toHaveBeenCalledTimes(1);
+      const msg = String(error.mock.calls[0]![0]);
+      expect(msg).toContain(key);
+      expect(msg).toContain('32');
+      for (const v of Object.values(env)) expect(msg).not.toContain(v);
+    });
+
+    it.each([
+      ['khoá riêng đủ dài', { GOMDON_WEBHOOK_SECRET: 's'.repeat(10), GOMDON_WEBHOOK_HMAC_SECRET: 'h'.repeat(32) }],
+      ['khoá chung đủ dài', { GOMDON_WEBHOOK_SECRET: LONG }],
+      ['chưa đặt khoá nào', {}],
+    ])('%s → không báo lỗi', (_name, env) => {
+      const { controller, error } = makeWith(env);
+      controller.onModuleInit();
+      expect(error).not.toHaveBeenCalled();
+    });
   });
 });

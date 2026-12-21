@@ -6,6 +6,7 @@ import {
   HttpException,
   HttpStatus,
   Logger,
+  type OnModuleInit,
   Param,
   Post,
   Query,
@@ -23,6 +24,7 @@ import type { Env } from '../../../config/env.validation';
 import type { GomdonWebhookPayload } from './gomdon.types';
 import { GomdonWebhookService } from './gomdon-webhook.service';
 import { WebhookRejectCounterService } from '../../analytics/webhook-reject-counter.service';
+import { bearerToken, envFlagOn, gomdonHmacKeyProblem } from './gomdon-webhook-keys';
 
 /** Payload webhook Gomdon chỉ vài chục trường ngắn — chặn form khổng lồ trước khi kiểm token. */
 const WEBHOOK_FORM_LIMITS = { limits: { fields: 60, fieldSize: 4 * 1024, parts: 60 } };
@@ -42,6 +44,9 @@ const FAIL_LIMIT = 20;
 const FAIL_WINDOW_MS = 60_000;
 const FAIL_TABLE_MAX = 5_000;
 
+/** Nhắc "khoá còn đi trên URL" tối đa một lần mỗi giờ mỗi tiến trình: đủ để biết Gomdon đã đổi chưa mà không ngập log. */
+const URL_TOKEN_WARN_EVERY_MS = 3_600_000;
+
 const headerValue = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
 
 /**
@@ -52,8 +57,9 @@ const headerValue = (v: string | string[] | undefined): string | undefined => (A
  *      (webhook_secret Gomdon cấp), không đặt thì dùng GOMDON_WEBHOOK_SECRET. Cần thân thô JSON (`req.rawBody`) —
  *      multipart không có thân thô nên chỉ xác thực được bằng token.
  *  (b) token chia sẻ GOMDON_WEBHOOK_SECRET (docs/integrations/gomdon.md):
- *      https://<api>/api/webhooks/gomdon            + header x-webhook-token: <secret>
- *      https://<api>/api/webhooks/gomdon/<secret>   (hoặc ?token=<secret>)
+ *      https://<api>/api/webhooks/gomdon            + header x-webhook-token: <secret> (hoặc Authorization: Bearer <secret>)
+ *      https://<api>/api/webhooks/gomdon/<secret>   (hoặc ?token=<secret>): khoá trên URL lọt log truy cập máy chủ,
+ *      tắt hẳn bằng GOMDON_WEBHOOK_HEADER_ONLY=true khi Gomdon đã gửi bằng header hoặc chữ ký.
  * Header chữ ký có mặt nhưng sai/lệch giờ mà không có token hợp lệ → 401.
  *
  * Quy trình (như PancakeWebhookController): xác thực TRƯỚC mọi truy vấn DB → lưu event (dedupe) → enqueue → trả
@@ -70,11 +76,15 @@ const headerValue = (v: string | string[] | undefined): string | undefined => (A
  */
 @SkipThrottle()
 @Controller('webhooks/gomdon')
-export class GomdonWebhookController {
+export class GomdonWebhookController implements OnModuleInit {
   private readonly logger = new Logger(GomdonWebhookController.name);
   private readonly secret: string;
   private readonly hmacSecret: string;
   private readonly allowQueryToken: boolean;
+  /** GOMDON_WEBHOOK_HEADER_ONLY: bật sau khi Gomdon gửi khoá bằng header/chữ ký, để khoá trên URL (lọt log truy cập) hết hiệu lực. */
+  private readonly headerOnly: boolean;
+  private readonly hmacKeyProblem: string | null;
+  private urlTokenWarnedAt = 0;
   private readonly failures = new Map<string, { count: number; resetAt: number }>();
 
   constructor(
@@ -82,6 +92,11 @@ export class GomdonWebhookController {
     config: ConfigService<Env, true>,
     private readonly rejects: WebhookRejectCounterService,
   ) {
+    this.headerOnly = envFlagOn(config.get('GOMDON_WEBHOOK_HEADER_ONLY', { infer: true }));
+    this.hmacKeyProblem = gomdonHmacKeyProblem(
+      config.get('GOMDON_WEBHOOK_HMAC_SECRET', { infer: true }) || '',
+      config.get('GOMDON_WEBHOOK_SECRET', { infer: true }) || '',
+    );
     this.secret = config.get('GOMDON_WEBHOOK_SECRET', { infer: true }) ?? '';
     const explicit = config.get('GOMDON_WEBHOOK_HMAC_SECRET', { infer: true }) || '';
     this.hmacSecret = explicit || this.secret;
@@ -105,10 +120,9 @@ export class GomdonWebhookController {
     @Headers('content-type') contentType?: string,
     @Req() req?: GomdonWebhookRequest,
   ) {
-    if (queryToken && this.allowQueryToken) {
-      this.logger.warn('Webhook Gomdon dùng ?token= trên URL (lộ qua log/Referer): đổi sang header x-webhook-token.');
-    }
-    this.assertAuthorized([headerToken, this.allowQueryToken ? queryToken : undefined], req);
+    const urlToken = this.allowQueryToken && !this.headerOnly ? queryToken : undefined;
+    this.assertAuthorized([headerToken, bearerToken(req?.headers?.authorization), urlToken], req);
+    this.noteUrlToken(urlToken);
     return this.webhook.receive(body ?? {}, { contentType });
   }
 
@@ -123,8 +137,29 @@ export class GomdonWebhookController {
     @Headers('content-type') contentType?: string,
     @Req() req?: GomdonWebhookRequest,
   ) {
-    this.assertAuthorized([headerToken, pathToken], req);
+    const urlToken = this.headerOnly ? undefined : pathToken;
+    this.assertAuthorized([headerToken, bearerToken(req?.headers?.authorization), urlToken], req);
+    this.noteUrlToken(urlToken);
     return this.webhook.receive(body ?? {}, { contentType });
+  }
+
+  onModuleInit(): void {
+    if (this.hmacKeyProblem) {
+      this.logger.error(
+        `Webhook Gomdon: ${this.hmacKeyProblem} Khoá ngắn dễ bị dò; xin Gomdon cấp webhook_secret mới từ 32 ký tự (hoặc sinh bằng openssl rand -hex 32) rồi đặt giống nhau ở hai phía.`,
+      );
+    }
+  }
+
+  /** Request đã qua xác thực mà khoá đúng nằm trên URL (đường dẫn hoặc ?token=): nhắc đổi sang header, không in khoá. */
+  private noteUrlToken(urlToken: string | undefined): void {
+    if (!urlToken || !this.verifyToken([urlToken])) return;
+    const now = Date.now();
+    if (now - this.urlTokenWarnedAt < URL_TOKEN_WARN_EVERY_MS) return;
+    this.urlTokenWarnedAt = now;
+    this.logger.warn(
+      'Webhook Gomdon còn gửi khoá trên URL (đường dẫn hoặc ?token=) nên khoá nằm trong log truy cập máy chủ. Khi Gomdon đã gửi bằng header x-webhook-token, Authorization: Bearer hoặc chữ ký X-Gomdon-Signature thì đặt GOMDON_WEBHOOK_HEADER_ONLY=true.',
+    );
   }
 
   private assertAuthorized(tokens: Array<string | undefined>, req?: GomdonWebhookRequest): void {
