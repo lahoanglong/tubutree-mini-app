@@ -28,23 +28,34 @@ async function proxyToTempApi(page: Page) {
   );
 }
 
-const slugOf = (href: string | null) => (href ? decodeURIComponent(href.replace(/^.*\/product\//, '').replace(/[?#].*$/, '')) : '');
-const gridLinks = (page: Page) => page.locator('[data-testid="home-suggest"] a[href*="/product/"]');
+// Thẻ Mini là nút (ProductTile điều hướng bằng router), không có <a href>: nhận món theo tên. Tên món e2e là duy nhất trong DB tạm.
+const SLUG_BY_NAME = new Map(Object.entries(PF_NAME).map(([k, name]) => [name, PF_SLUG[k as keyof typeof PF_SLUG]]));
+const gridItems = (page: Page) => page.locator('[data-testid="home-suggest"] li');
 
+/** Slug món e2e trong lưới Gợi ý theo thứ tự ô; ô của món khác ghi '*'. */
 async function gridSlugs(page: Page): Promise<string[]> {
-  return [...new Set((await gridLinks(page).evaluateAll((as) => as.map((a) => a.getAttribute('href')))).map(slugOf))];
+  const texts = await gridItems(page).allInnerTexts();
+  return texts.map((t) => [...SLUG_BY_NAME].find(([name]) => t.includes(name))?.[1] ?? '*');
 }
 
+/** Món e2e đang hiện ở các kệ phía trên lưới (ngoài khối Gợi ý và dải Đã xem). */
 async function slugsAboveGrid(page: Page): Promise<Set<string>> {
-  const hrefs = await page
-    .locator('a[href*="/product/"]')
-    .evaluateAll((as) => as.filter((a) => !a.closest('[data-testid="home-suggest"]') && !a.closest('#browse-recent')).map((a) => a.getAttribute('href')));
-  return new Set(hrefs.map(slugOf));
+  const rest = await page.evaluate(() => {
+    const body = document.body.cloneNode(true) as HTMLElement;
+    body.querySelectorAll('[data-testid="home-suggest"], #browse-recent').forEach((n) => n.remove());
+    return body.textContent ?? '';
+  });
+  return new Set([...SLUG_BY_NAME].filter(([name]) => rest.includes(name)).map(([, slug]) => slug));
+}
+
+async function firstRecentSlug(page: Page): Promise<string | undefined> {
+  const t = await page.locator('#browse-recent').innerText();
+  return [...SLUG_BY_NAME].map(([name, slug]) => ({ slug, at: t.indexOf(name) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at)[0]?.slug;
 }
 
 async function openSuggest(page: Page): Promise<void> {
   // WebKit di động (project Zalo Mini App) không có mouse.wheel; Mini cuộn trong khung trang chứ không phải window, nên kéo chính khối Gợi ý vào màn.
-  for (let i = 0; i < 40 && (await gridLinks(page).count()) === 0; i++) {
+  for (let i = 0; i < 40 && (await gridItems(page).count()) === 0; i++) {
     await page.evaluate(() => {
       const el = document.querySelector('[data-testid="home-suggest"]');
       if (el) el.scrollIntoView({ block: 'center' });
@@ -52,8 +63,8 @@ async function openSuggest(page: Page): Promise<void> {
     });
     await page.waitForTimeout(250);
   }
-  await gridLinks(page).first().scrollIntoViewIfNeeded().catch(() => undefined);
-  await expect(gridLinks(page).first()).toBeVisible({ timeout: 20_000 });
+  await gridItems(page).first().scrollIntoViewIfNeeded().catch(() => undefined);
+  await expect(gridItems(page).first()).toBeVisible({ timeout: 20_000 });
 }
 
 test.describe('Mini App: gợi ý theo món vừa xem, cờ BẬT, API thật', () => {
@@ -77,6 +88,7 @@ test.describe('Mini App: gợi ý theo món vừa xem, cờ BẬT, API thật', 
 
     await expect(page.locator('#browse-recent')).toHaveCount(1);
     await expect(page.locator('section#browse-recent + section[data-testid="home-suggest"]')).toHaveCount(1);
+    expect(await firstRecentSlug(page)).toBe(PF_SLUG.viewed);
     const above = await slugsAboveGrid(page);
     const expected = PF_EXPECTED_PICKS.filter((s) => !above.has(s));
     expect(expected.length).toBeGreaterThan(0);
@@ -89,12 +101,13 @@ test.describe('Mini App: gợi ý theo món vừa xem, cờ BẬT, API thật', 
     await page.screenshot({ path: path.join(SHOTS, 'mini-khach-moi-360.png') });
 
     const clicked = expected[0]!;
-    await page.locator(`[data-testid="home-suggest"] a[href*="/product/${clicked}"]`).first().click();
+    const clickedName = [...SLUG_BY_NAME].find(([, s]) => s === clicked)![0];
+    await page.locator('[data-testid="home-suggest"]').getByRole('button', { name: clickedName, exact: true }).first().click();
     await page.waitForURL(new RegExp(`/product/${clicked}`));
-    await expect(page.getByText(/gợi ý e2e/).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(clickedName).first()).toBeVisible({ timeout: 20_000 });
     await page.goBack();
     await openSuggest(page);
-    await expect(page.locator('#browse-recent a[href*="/product/"]').first()).toHaveAttribute('href', new RegExp(`/product/${clicked}`));
+    await expect.poll(() => firstRecentSlug(page), { timeout: 10_000 }).toBe(clicked);
     const after = await gridSlugs(page);
     const kept = before.filter((s) => s !== clicked);
     expect(after).not.toContain(clicked);
