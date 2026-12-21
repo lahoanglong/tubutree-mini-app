@@ -1,3 +1,5 @@
+import { parseTierWeights } from './event-wheel-tiers';
+
 /** 1 điểm cơ bản = 0,01%: tỉ lệ nhập theo % được lưu thành `weight` nguyên, tổng các giải đang quay luôn là 10.000. */
 export const RATE_BASIS = 10_000;
 
@@ -18,6 +20,13 @@ export function isInSpinPool(p: RatePrize): boolean {
 
 /** Giải quản trị đặt % được: đang bật và không phải quà rương, kể cả giải 0% hay hết suất. `ratesToWeights` đòi đúng tập này. */
 export const isRateEditable = (p: Pick<RatePrize, 'isActive' | 'isMilestoneReward'>): boolean => p.isActive && !p.isMilestoneReward;
+
+/**
+ * Vòng quay đang chia trọng số theo hạng khách (`tierWeights`, xem weightFor): khi đó `weight` không phải tỉ lệ thật và % một hàng không
+ * diễn tả được ba hạng, nên Campaign Manager chỉ cho xem, sửa tỉ lệ ở trang Sự kiện quay quà.
+ */
+export const ratesByTier = (prizes: readonly (Pick<RatePrize, 'isActive' | 'isMilestoneReward'> & { tierWeights?: unknown })[]): boolean =>
+  prizes.some((p) => isRateEditable(p) && parseTierWeights(p.tierWeights) !== null);
 
 /** Tỉ lệ trúng thực tế (%) của từng giải thường; giải ngoài vòng quay trả 0. Làm tròn 2 số lẻ. */
 export function winRates(

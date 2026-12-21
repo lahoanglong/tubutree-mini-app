@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { SetMissionsActiveDto, SetPrizeRatesDto } from './dto/event-wheel-campaign.dto';
+import { SaveMissionDto } from './dto/event-wheel.dto';
 import { dailySeries, ratesToWeights, upsellRate, winRates, type RatePrize } from './event-wheel-campaign.rules';
 import { EventWheelCampaignService } from './event-wheel-campaign.service';
 
@@ -141,6 +142,20 @@ describe('EventWheelCampaignService', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
+  it('giải chia trọng số theo hạng (tierWeights): overview báo ratesByTier, setRates 400 và không ghi gì (vòng quay đọc tierWeights, không đọc weight)', async () => {
+    const tiered = [
+      { ...prize('a', 3000), sortOrder: 0, tierWeights: { new: 0, buyer: 3, loyal: 3 } },
+      { ...prize('none', 10), sortOrder: 1 },
+    ];
+    const { svc, prisma } = mk();
+    prisma.seasonalEventPrize.findMany.mockResolvedValue(tiered);
+    expect((await svc.overview('e1')).ratesByTier).toBe(true);
+    await expect(svc.setRates('e1', { rates: [{ id: 'a', ratePct: 50 }, { id: 'none', ratePct: 50 }] })).rejects.toThrow('theo hạng');
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    const plain = mk();
+    expect((await plain.svc.overview('e1')).ratesByTier).toBe(false);
+  });
+
   it('setMissionsActive: mã lạ hoặc trùng thì cả lô bị từ chối', async () => {
     const { svc, prisma } = mk();
     prisma.seasonalEventMission.findMany.mockResolvedValueOnce([{ code: 'FOLLOW_X' }]);
@@ -169,5 +184,11 @@ describe('DTO campaign', () => {
     expect(await errs(SetMissionsActiveDto, { items: [{ code: 'bad', isActive: true }] })).toBe(1);
     expect(await errs(SetMissionsActiveDto, { items: [{ code: 'FOLLOW_X', isActive: 'no' }] })).toBe(1);
     expect(await errs(SetMissionsActiveDto, { items: [{ code: 'FOLLOW_X', isActive: false }] })).toBe(0);
+  });
+  it('missions-active nhận đủ mọi mã SaveMissionDto nhận, gồm FRIEND_FIRST_ORDER (bạn được mời mua đơn đầu)', async () => {
+    for (const code of ['FRIEND_FIRST_ORDER', 'REFER_FRIEND', 'ORDER_199K', 'LOGIN_BONUS', 'VIEW_PRODUCTS_3', 'DAILY_CHECKIN', 'FOLLOW_ZALO_OA']) {
+      expect(await errs(SetMissionsActiveDto, { items: [{ code, isActive: true }] })).toBe(0);
+      expect(await errs(SaveMissionDto, { code, title: 'x', ticketsReward: 1 })).toBe(0);
+    }
   });
 });

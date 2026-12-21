@@ -27,11 +27,12 @@ const DATA: Overview = {
     { code: 'ORDER_199K', title: 'Đơn từ 199k', ticketsReward: 2, isActive: false, kind: 'app', users: 0, times: 0 },
   ],
   stats: { spins: 20, players: 9, daily: [{ day: '2026-12-17', spins: 20 }], giftOrders: 4, giftOrdersOverThreshold: 3, upsellRate: 0.75 },
+  ratesByTier: false,
 };
 
 const mount = (extra: Record<string, { status?: number; body: unknown } | ((i?: RequestInit) => { body: unknown })> = {}) => {
   const m = mockFetch({
-    '/events/e1/campaign': { body: DATA },
+    '/events/e1/campaign': extra['/campaign'] ?? { body: DATA },
     '/events/e1/rates': extra['/rates'] ?? { body: DATA },
     '/events/e1/missions-active': extra['/missions-active'] ?? { body: DATA },
     '/admin/event-wheel/events': { body: [{ id: 'e1', title: 'Giáng Sinh', isActive: true }] },
@@ -79,6 +80,16 @@ describe('CampaignManager', () => {
       rates: [{ id: 'a', ratePct: 55.5 }, { id: 'b', ratePct: 34.5 }, { id: 'c', ratePct: 0 }, { id: 'd', ratePct: 10 }],
     });
     expect(r.container.textContent).toContain('Đã lưu tỉ lệ trúng.');
+  });
+
+  it('sự kiện chia tỉ lệ theo hạng khách: không có ô nhập % hay nút Lưu tỉ lệ, chỉ dẫn sang trang Sự kiện quay quà', async () => {
+    const { r } = mount({ '/campaign': { body: { ...DATA, ratesByTier: true } } });
+    await flush();
+    expect(r.container.querySelector('[id^="rate-"]')).toBeNull();
+    expect(btn(r, 'Lưu tỉ lệ')).toBeUndefined();
+    const sec = r.container.querySelector('[aria-labelledby="cm-rates"]')!;
+    expect(sec.textContent).toContain('theo hạng khách');
+    expect(sec.querySelector<HTMLAnchorElement>('a[href="/admin/su-kien-quay-qua"]')).not.toBeNull();
   });
 
   it('giải 0% và giải hết suất vẫn có ô nhập (lưu lại không bị 400); giải đã tắt thì không; hết suất có nhãn', async () => {

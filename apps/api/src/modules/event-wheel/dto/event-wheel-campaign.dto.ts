@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsNumber, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { MISSION_CODE_PATTERN } from './event-wheel.dto';
 
 export class PrizeRateDto {
   @IsString() @MaxLength(64) id!: string;
@@ -11,7 +12,7 @@ export class SetPrizeRatesDto {
 }
 
 export class MissionActiveDto {
-  @IsString() @Matches(/^(?:FOLLOW_[A-Z0-9_]{1,60}|LOGIN_BONUS|VIEW_PRODUCTS_3|DAILY_CHECKIN|REFER_FRIEND|ORDER_199K)$/, { message: 'Mã nhiệm vụ không hợp lệ.' }) code!: string;
+  @IsString() @Matches(MISSION_CODE_PATTERN, { message: 'Mã nhiệm vụ không hợp lệ.' }) code!: string;
   @IsBoolean() isActive!: boolean;
 }
 

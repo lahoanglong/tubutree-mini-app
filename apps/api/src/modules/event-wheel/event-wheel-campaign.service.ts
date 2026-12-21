@@ -1,9 +1,10 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { SetMissionsActiveDto, SetPrizeRatesDto } from './dto/event-wheel-campaign.dto';
-import { dailySeries, ratesToWeights, upsellRate, winRates } from './event-wheel-campaign.rules';
+import { dailySeries, ratesByTier, ratesToWeights, upsellRate, winRates } from './event-wheel-campaign.rules';
 
 const SERIES_DAYS = 14;
+const RATES_BY_TIER_MESSAGE = 'Sự kiện này chia tỉ lệ trúng theo hạng khách: sửa ở trang Sự kiện quay quà.';
 
 @Injectable()
 export class EventWheelCampaignService {
@@ -44,6 +45,7 @@ export class EventWheelCampaignService {
     return {
       event: { id: event.id, slug: event.slug, title: event.title, isActive: event.isActive, startsAt: event.startsAt, endsAt: event.endsAt, freeshipThresholdVnd: event.freeshipThresholdVnd },
       rates: winRates(prizes).map((r) => ({ ...r, spins: spinCount.get(r.id) ?? 0 })),
+      ratesByTier: ratesByTier(prizes),
       missions: missions.map((m) => ({
         code: m.code,
         title: m.title,
@@ -68,7 +70,8 @@ export class EventWheelCampaignService {
   /** Đặt tỉ lệ trúng theo %: ghi `weight` của mọi giải thường đang bật trong một giao dịch. Quản trị phải nhập đủ và tổng 100%. */
   async setRates(id: string, dto: SetPrizeRatesDto) {
     await this.eventOrThrow(id);
-    const prizes = await this.prisma.seasonalEventPrize.findMany({ where: { eventId: id }, select: { id: true, isActive: true, isMilestoneReward: true } });
+    const prizes = await this.prisma.seasonalEventPrize.findMany({ where: { eventId: id }, select: { id: true, isActive: true, isMilestoneReward: true, tierWeights: true } });
+    if (ratesByTier(prizes)) throw new BadRequestException(RATES_BY_TIER_MESSAGE);
     const out = ratesToWeights(prizes, dto.rates);
     if ('error' in out) throw new BadRequestException(out.error);
     await this.prisma.$transaction([...out.weights].map(([prizeId, weight]) => this.prisma.seasonalEventPrize.update({ where: { id: prizeId }, data: { weight } })));

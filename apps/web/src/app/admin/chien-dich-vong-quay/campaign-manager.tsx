@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { coreHttp } from '@/lib/core-http';
 import { actionErrorText } from '@/lib/error-text';
@@ -20,6 +21,8 @@ export interface Overview {
   rates: { id: string; label: string; ratePct: number; setPct: number; inPool: boolean; editable: boolean; soldOut: boolean; spins: number }[];
   missions: { code: string; title: string; ticketsReward: number; isActive: boolean; kind: 'follow' | 'app'; users: number; times: number }[];
   stats: { spins: number; players: number; daily: { day: string; spins: number }[]; giftOrders: number; giftOrdersOverThreshold: number; upsellRate: number | null };
+  /** Vòng quay chia trọng số theo hạng khách: % một hàng không đúng với tỉ lệ thật, máy chủ từ chối Lưu tỉ lệ. */
+  ratesByTier: boolean;
 }
 
 const card = 'rounded-xl border border-stone-200 bg-white p-3';
@@ -135,6 +138,15 @@ export function CampaignManager() {
 
           <section className={card} aria-labelledby="cm-rates">
             <h2 id="cm-rates" className="text-base font-semibold">Tỉ lệ trúng</h2>
+            {data.ratesByTier ? (
+              <p className="mt-1 text-sm text-stone-700">
+                Sự kiện này chia tỉ lệ theo hạng khách.{' '}
+                <Link href="/admin/su-kien-quay-qua" className="inline-flex min-h-[44px] items-center font-semibold text-forest-700 underline">
+                  Sửa ở Sự kiện quay quà
+                </Link>
+              </p>
+            ) : (
+              <>
             <p className="mt-1 text-xs text-stone-600">Giải trong rương không nằm ở đây. Tổng phải đúng 100%. Đặt 0% để giải ngừng trúng mà không xoá.</p>
             <ul className="mt-2 space-y-2">
               {editable.map((r) => (
@@ -169,6 +181,8 @@ export function CampaignManager() {
             >
               Lưu tỉ lệ
             </button>
+              </>
+            )}
           </section>
 
           <section className={card} aria-labelledby="cm-missions">
