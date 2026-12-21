@@ -342,7 +342,10 @@ export class CouponsService {
     orderId: string,
   ): Promise<void> {
     const coupon = await db.coupon.findUnique({ where: { code: normalizeCouponCode(code) } });
-    if (!coupon) return;
+    // Báo giá đã kiểm các điều kiện này TRƯỚC transaction đặt đơn. Kiểm lại ở đây vì mã có thể vừa bị tắt, hết hạn hoặc bị xoá
+    // trong lúc đơn chờ cổng Giờ vàng, khoá giỏ, khoá tồn; ném lỗi để huỷ cả đơn thay vì giữ mức giảm của mã đã dừng.
+    assertCouponLive(coupon);
+    assertCouponWindow(coupon, new Date());
     await this.assertScopeOwnership(coupon, userId, db);
 
     if (coupon.newCustomerOnly) {
