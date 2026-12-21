@@ -117,7 +117,10 @@ const THUMBS_DB_SPEC = /lcp-priority-db\.web\.spec\.ts/;
 const MEDIA_DB_SPEC = /w181-pdp-media-db\.web\.spec\.ts/;
 // Q-T67: vòng quay Giáng Sinh trên API thật; cần E2E_WHEEL_ON=1 (web-gate.sh bật cờ event_wheel.enabled trong DB tạm), ghi người dùng, đơn, quà vào DB tạm.
 const WHEEL_DB_SPEC = /event-wheel-real-api\.web\.spec\.ts/;
-const DB_SPECS = [FLASH_DB_SPEC, THUMBS_DB_SPEC, MEDIA_DB_SPEC, WHEEL_DB_SPEC];
+// Chốt chặn đường doanh thu (khách vãng lai, đăng nhập, ba kiện Tubu/Chợ Deli/Hoa, mã giảm, quà vòng quay, huỷ đơn) trên API thật: tự gieo thế giới mẫu
+// và tự bật cờ qua PUT /admin/config nên chạy được ở job `db` của CI mà không cần cờ lúc khởi động; đổi cờ khu dùng chung nên đứng cuối chuỗi.
+const REVENUE_DB_SPEC = /revenue-guard-real-api\.web\.spec\.ts/;
+const DB_SPECS = [FLASH_DB_SPEC, THUMBS_DB_SPEC, MEDIA_DB_SPEC, WHEEL_DB_SPEC, REVENUE_DB_SPEC];
 // Soát khu Thực phẩm/Hoa với danh mục cỡ thật (793 món + 637 hoa): chỉ chạy khi web-gate dựng DB tạm cỡ thật (E2E_ZONES_ON=1 E2E_ZONES_BULK=1), không nằm trong lượt web thường.
 const ZONES_BULK_AUDIT = process.env.E2E_ZONES_BULK === '1' ? [] : [/zones-live-audit\.web\.spec\.ts/];
 // Luồng lõi của khách ở đúng hai khổ chuẩn 390×844 và 1440×900: "Web Customer Mobile" là Pixel 7 (412px), "Web Customer" là 1280px.
@@ -182,6 +185,12 @@ const allProjects: NonNullable<PlaywrightTestConfig['projects']> = [
     use: { ...devices['Desktop Chrome'], baseURL: WEB_URL },
     testMatch: WHEEL_DB_SPEC,
     dependencies: ['Web Customer Media DB'],
+  },
+  {
+    name: 'Web Customer Revenue DB',
+    use: { ...devices['Desktop Chrome'], baseURL: WEB_URL },
+    testMatch: REVENUE_DB_SPEC,
+    dependencies: ['Web Customer Wheel DB'],
   },
   {
     name: 'Web Core 390',
