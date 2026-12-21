@@ -478,6 +478,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'catalog.partner_sync.enabled',
+    group: 'zones',
     label: 'Đồng bộ đối tác (Chợ Deli + Hoa La Vie Est Belle)',
     description: 'Cho đồng bộ giá, tồn, món mới và món ngừng bán từ danh mục B2C Chợ Deli (19:50) và web Hoa La Vie Est Belle (5:30) mỗi ngày, và cho nút "Đồng bộ ngay" ghi. Tắt thì nút chỉ xem thử. Không đổi tên, mô tả, ảnh; món mới chờ duyệt. Không chạy cùng lịch 19:40 "Đồng bộ thực đơn Chodeli".',
     fallback: false,
@@ -620,6 +621,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'catalog.discover_search_enabled',
+    group: 'display',
     label: 'Kệ liên khu ở trang kết quả tìm',
     description: 'Ô tìm chung (Mini App và web) hiện tối đa 3 kệ ngang trên lưới kết quả: Hoa tươi, Thực phẩm Chợ Deli, Hộp quà xanh. Gõ nhu cầu ("quà sinh nhật", "bữa tối nhanh") ra đúng khu; gõ tên món ("hoa hồng") thấy cả hàng của khu Hoa và Thực phẩm. Chỉ khu đang mở công khai mới có kệ.',
     fallback: false,
@@ -700,6 +702,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'home.personal_feed_enabled',
+    group: 'display',
     label: 'Trang chủ theo món khách vừa xem',
     description:
       'Trang chủ (Mini App và web): khách chưa từng mua cũng thấy dải "Đã xem gần đây" ngay trên lưới Gợi ý; lưới Gợi ý (vẫn 6 món) đưa lên đầu các món cùng loại với món khách vừa xem, chia chỗ theo khu Homecare, Thực phẩm, Hoa đúng tỉ lệ khách đã xem. Lịch sử xem chỉ lưu trên máy khách, không gửi mã khách.',
@@ -709,6 +712,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'catalog.hygiene_scan_enabled',
+    group: 'ops',
     label: 'Quét dữ liệu sản phẩm mỗi đêm',
     description:
       'Mỗi đêm lúc 4:20 máy chủ quét mọi sản phẩm đang bán (Tubu Tree, Thực phẩm, Hoa, đối tác) tìm ảnh vỡ, giá 0đ, thiếu phân loại và mô tả ngắn. Kết quả ở tab Kiểm tra catalog. Nút "Quét ngay" ở đó chạy được cả khi cờ tắt.',
@@ -1043,6 +1047,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'retention.reorder_cycle_enabled',
+    group: 'retention',
     label: 'Nhắc mua lại theo chu kỳ từng nhóm hàng',
     description:
       'Mỗi sáng 10:00 nhắc khách mua lại đúng lúc sắp dùng hết: thực phẩm 7 ngày, nước rửa chén 30 ngày, nước giặt 45 ngày, món khác 30 ngày (nhắc ở 80% chu kỳ; số ngày chỉnh ở tab Cấu hình). Mỗi khách một tin, cách nhau ít nhất 3 ngày; nút "Mua lại" mở đúng món.',
@@ -1053,6 +1058,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'retention.reorder_cycle_zns_enabled',
+    group: 'retention',
     label: 'Gửi nhắc mua lại theo chu kỳ qua Zalo (ZNS)',
     description:
       'Gửi thêm qua Zalo khi mẫu REORDER_REMINDER đã gắn mã ZNS được duyệt. Chỉ có tác dụng khi cờ "Nhắc mua lại theo chu kỳ từng nhóm hàng" bật.',
@@ -1072,6 +1078,7 @@ export const FEATURE_FLAGS: FeatureFlag[] = [
   },
   {
     key: 'loyalty.vip_perks_enabled',
+    group: 'points',
     label: 'Quà hạng thành viên (lên hạng, sinh nhật kèm freeship)',
     description:
       'Lên hạng: tặng một mã theo cấu hình loyalty.tier_upgrade_gifts (mặc định Lộc Biếc mã freeship, Đại Thụ 50k cho đơn từ 300k, Cổ Thụ 100k cho đơn từ 500k), mỗi hạng một lần trong đời tài khoản, một tin thay tin chúc mừng. Sinh nhật: kèm mã miễn phí giao hàng cho khách mà hạng chưa freeship mọi đơn, chung một tin với mã sinh nhật. Trang Điểm Xanh (Mini App và web) hiện một dòng Quà sinh nhật.',
