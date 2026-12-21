@@ -204,6 +204,7 @@ export const INPUT_LIMITS: Record<string, { dto: string; max: number; stricter?:
 
 /** Ô gõ chữ không đặt `maxLength`, kèm lý do. */
 export const EXEMPT_INPUTS: Record<string, string> = {
+  "app/admin/hieu-qua-khuyen-mai/promo-roi-board.tsx::marginRaw": "biên lãi % (0–90) gửi qua ?margin= của GET /admin/analytics/promo-roi, không có DTO trần chữ; parseMargin chỉ nhận 1–2 chữ số nên 2 là trần do chính màn đặt",
   "app/admin/su-kien-quay-qua/event-wheel-desk.tsx::q": "ô lọc gợi ý quà ngay trên màn hình, không gửi lên DTO nào (chỉ để tìm theo tên hoặc SKU)",
   "app/admin/su-kien-quay-qua/event-wheel-desk.tsx::?#2": "nhãn ngắn trên ô quay: tối đa 2 dòng ngăn bằng /, mỗi dòng ≤12 ký tự; kiểm bằng pattern ở ô và @Matches ở DTO, không có một trần độ dài",
   "app/admin/su-kien-quay-qua/event-wheel-desk.tsx::?#6": "ô ngày giờ do trình duyệt dựng, không gõ chữ tự do",

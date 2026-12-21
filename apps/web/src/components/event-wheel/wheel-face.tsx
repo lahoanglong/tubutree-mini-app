@@ -130,7 +130,7 @@ export function PrizeThumb({ url, ring }: { url?: string | null; ring: string })
 }
 
 /**
- * Mặt vòng quay "Đèn lễ hội": vành vàng kim có đèn chớp xen kẽ, ô hai tông theo mùa, mỗi ô một hình (ảnh sản phẩm, đồng xu, cỏ bốn lá...) và nhãn ngắn 2 dòng,
+ * Mặt vòng quay "Đèn lễ hội": vành vàng kim có đèn chớp xen kẽ, ô hai tông theo mùa, mỗi ô một hình (ảnh sản phẩm, đồng tiền, cỏ bốn lá...) và nhãn ngắn 2 dòng,
  * tâm tròn "QUAY" và kim ở trên. Chỉ phần ô (`wheelRef`) và kim (`pointerRef`) chuyển động theo lượt quay; vành, đèn và tâm đứng yên.
  */
 export function WheelFace({
@@ -246,7 +246,7 @@ export function WheelFace({
   );
 }
 
-/** Hình lớn trên thẻ trúng cho giải không phải quà hiện vật: đồng xu, cỏ bốn lá, vé hoặc +1 trong vòng tròn viền màu. */
+/** Hình lớn trên thẻ trúng cho giải không phải quà hiện vật: đồng tiền, cỏ bốn lá, vé hoặc +1 trong vòng tròn viền màu. */
 export function PrizeMedallion({ type }: { type: WheelPrizeType }) {
   return (
     <svg viewBox="-26 -26 52 52" aria-hidden="true" className="mx-auto mb-3 block h-24 w-24">

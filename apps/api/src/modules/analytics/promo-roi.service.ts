@@ -24,7 +24,8 @@ import {
 const CACHE_TTL_MS = 60_000;
 /** Cache theo sự kiện; mã sự kiện đã kiểm có thật nên số khoá nhỏ, vẫn chặn trần cho chắc. */
 const CACHE_MAX = 20;
-const STATEMENT_TIMEOUT_MS = 10_000;
+/** Mili giây, dạng chuỗi vì set_config nhận tham số text. */
+const STATEMENT_TIMEOUT_MS_TEXT = '10000';
 const TX_TIMEOUT_MS = 60_000;
 const EVENT_OPTIONS = 12;
 const DEFAULT_SHIP_FEE = 19_000;
@@ -327,7 +328,7 @@ export class PromoRoiService {
     const raw = await this.prisma.$transaction(
       async (tx) => {
         // `SET LOCAL` không nhận tham số ràng buộc; set_config(..., true) có cùng phạm vi giao dịch.
-        await tx.$queryRaw`SELECT set_config('statement_timeout', ${String(STATEMENT_TIMEOUT_MS)}, true)`;
+        await tx.$queryRaw`SELECT set_config('statement_timeout', ${STATEMENT_TIMEOUT_MS_TEXT}, true)`;
         const players = await queryPlayers(tx, event.id);
         const groups = await queryGroups(tx, event.id, span, thr, rates.shipFeeVnd);
         const partDays = await queryPartDays(tx, event.id, span);

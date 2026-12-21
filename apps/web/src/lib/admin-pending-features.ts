@@ -29,7 +29,7 @@ const ZONE_RULES: readonly (readonly [RegExp, PendingZone])[] = [
   [/^waste\./, 'Đổi rác'],
   [/^auth\./, 'Đăng nhập'],
   [/^(web\.guest_|checkout\.|cart\.|commerce\.|orders\.|shipping\.|subscriptions\.)/, 'Giỏ hàng & thanh toán'],
-  [/^(catalog\.|seo\.|eco\.|wishlist\.)/, 'Trang sản phẩm & tìm kiếm'],
+  [/^(catalog\.|seo\.|eco\.|wishlist\.|home\.)/, 'Trang sản phẩm & tìm kiếm'],
   [/^(notify\.|remarketing\.|coupons\.|vouchers\.|brands\.|referral\.|event_wheel\.|event_quests\.)/, 'Thông báo & ưu đãi'],
   [/^(admin\.|mss\.|config\.|ops\.|perf\.|web\.|chat\.|storefront\.|community\.|legal\.|me\.|articles\.)/, 'Vận hành & MSS'],
 ];
