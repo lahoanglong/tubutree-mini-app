@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import type { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { AuthService } from '../../src/modules/auth/auth.service';
+import { lockMergeRows } from '../../src/modules/auth/account-merge-core';
 import type { ZaloService } from '../../src/modules/auth/zalo.service';
 import type { RbacService } from '../../src/modules/staff/rbac/rbac.service';
 import type { Env } from '../../src/config/env.validation';
@@ -267,6 +268,69 @@ describe('Gộp tài khoản ‖ đảo tiền đơn đã giao khi chủ đơn �
       expect((await prisma.returnRequest.findUniqueOrThrow({ where: { id: req.id } })).status).toBe('APPROVED');
       expect((await prisma.order.findUniqueOrThrow({ where: { id: s.order.id } })).status).toBe('DELIVERED');
       await expectMergedIntoTarget(s);
+    }
+  });
+
+  /**
+   * Vòng đuổi chủ trên Postgres thật: lần gộp G → T (M1) đang giữ khoá chung và khoá vòng quay của G, T; lần duyệt trả đơn của G đọc chủ G
+   * trong tx và chờ khoá của G; khách bấm đúp nên lần gộp trùng M2 xếp hàng ở khoá chung. M1 commit: lần duyệt nhận khoá G, đọc lại ra T
+   * rồi khoá T; M2 thấy G đã gộp nên không lấy khoá G. T có id nhỏ hơn G: M2 lấy khoá G theo thứ tự id thì chờ ngược chiều với lần duyệt.
+   */
+  it(`(d) gộp commit lúc lần duyệt trả đang chờ khoá của chủ cũ, kèm lần gộp trùng → đuổi theo chủ mới, không 40P01 (${ROUNDS} vòng)`, async () => {
+    for (let round = 0; round < ROUNDS; round++) {
+      const target = await createUser(prisma, { role: 'CUSTOMER', zaloId: `zalo_${randCode(10)}` });
+      let guest = await createUser(prisma, { zaloId: `guest_dev_${randCode(8)}` });
+      created.userIds.push(target.id, guest.id);
+      for (let i = 0; target.id > guest.id && i < 5; i++) {
+        guest = await createUser(prisma, { zaloId: `guest_dev_${randCode(8)}` });
+        created.userIds.push(guest.id);
+      }
+      expect(target.id < guest.id).toBe(true);
+      const s = await scenario();
+      await prisma.order.update({ where: { id: s.order.id }, data: { userId: guest.id } });
+      const item = await prisma.orderItem.findFirstOrThrow({ where: { orderId: s.order.id } });
+      const req = await returns.request(guest.id, s.order.code, {
+        reasonCode: 'OTHER',
+        reason: 'Không còn nhu cầu dùng nữa',
+        items: [{ orderItemId: item.id, quantity: 2 }],
+      });
+
+      const deadlockRetries = jest.spyOn(Logger.prototype, 'warn');
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      let locked!: () => void;
+      const held = new Promise<void>((resolve) => (locked = resolve));
+      let pid = 0;
+      const firstMerge = prisma.$transaction(
+        async (tx) => {
+          await lockMergeRows(tx, guest.id, target.id);
+          [{ pid }] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS "pid"`;
+          locked();
+          await gate;
+          await tx.order.updateMany({ where: { userId: guest.id }, data: { userId: target.id } });
+          await tx.returnRequest.updateMany({ where: { userId: guest.id }, data: { userId: target.id } });
+          await tx.user.update({ where: { id: guest.id }, data: { mergedIntoId: target.id, zaloId: `${guest.zaloId}_merged_${randCode(4)}` } });
+        },
+        { timeout: 30_000 },
+      );
+      await held;
+      let reviewSettled = false;
+      const reviewing = returns.review(admin.id, req.id, { approve: true }).finally(() => (reviewSettled = true));
+      await waitUntil(async () => reviewSettled || (await lockWaiters(pid)) >= 1, 'lần duyệt');
+      let dupSettled = false;
+      zaloIdForNextCall = target.zaloId!;
+      const duplicate = auth.ensurePhoneForCurrentUser(guest.id, 'code', 'access').finally(() => (dupSettled = true));
+      await waitUntil(async () => dupSettled || (await lockWaiters(pid)) >= (reviewSettled ? 1 : 2), 'lần gộp trùng');
+      release();
+      await firstMerge;
+      const r = summarize(await Promise.allSettled([reviewing, duplicate]));
+      const retried = deadlockRetries.mock.calls.map((c) => String(c[0])).filter((m) => /deadlock/i.test(m));
+      expectNoLockCycle({ ...r, retried });
+      deadlockRetries.mockRestore();
+
+      expect((await prisma.returnRequest.findUniqueOrThrow({ where: { id: req.id } })).status).toBe('APPROVED');
+      const order = await prisma.order.findUniqueOrThrow({ where: { id: s.order.id } });
+      expect([order.status, order.userId]).toEqual(['RETURNED', target.id]);
     }
   });
 

@@ -13,8 +13,8 @@ const OWNER_LOCK_HOPS = 4;
  * quay của nguồn và đích trước khi khoá return_requests/orders của nguồn, nên đường đảo phải khoá cùng chiều. Chủ đọc ngoài tx có thể đã cũ
  * (một lần gộp vừa chuyển dòng sang tài khoản đích): khoá theo chủ cũ là vô dụng, lần đảo sẽ giữ dòng rồi mới chờ khoá của chủ mới trong
  * revokeOrderMissionTickets ⇒ 40P01 với lần gộp tiếp theo của chủ mới. Nên đọc lại chủ sau mỗi lần khoá: đã giữ khoá của chủ X thì không
- * lần gộp nào chuyển được dòng khỏi X tới hết tx, nên đọc lại vẫn ra X là đứng. Khoá của chủ cũ giữ tới hết tx là vô hại: tài khoản đã gộp
- * không quay, không gộp lần nữa.
+ * lần gộp nào chuyển được dòng khỏi X tới hết tx, nên đọc lại vẫn ra X là đứng. Khoá của chủ cũ giữ tới hết tx: tài khoản đã gộp không
+ * quay nữa, và lockMergeRows không lấy khoá vòng quay của tài khoản đã gộp (lần gộp trùng), nên không ai chờ khoá đó theo chiều ngược.
  */
 export async function lockWheelUserOfOwner(tx: Tx, readOwner: () => Promise<string | null | undefined>): Promise<string | null> {
   let locked: string | null = null;

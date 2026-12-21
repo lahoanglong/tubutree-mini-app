@@ -458,9 +458,9 @@ export class OrderReturnsService {
     const standardPointsExpiresAt = await this.loyalty.pointsExpiresAt(new Date());
     const approve = () => this.prisma.$transaction(async (tx) => {
       // Khoá vòng quay của khách trước yêu cầu trả và đơn: phần đảo tiền lấy lại lượt quay (revokeOrderMissionTickets) cần khoá này, mà gộp tài
-      // khoản lấy nó trước return_requests rồi orders. Lấy sau là chờ ngược chiều (40P01). Chủ đọc lại trong tx: req.userId đọc ở trên có thể
-      // là khách vừa gộp vào tài khoản khác.
-      await lockWheelUserOfOwner(tx, async () => (await tx.returnRequest.findUnique({ where: { id }, select: { userId: true } }))?.userId);
+      // khoản lấy nó trước return_requests rồi orders. Lấy sau là chờ ngược chiều (40P01). Khoá theo chủ ĐƠN (đúng khoá revokeOrderMissionTickets
+      // lấy), đọc lại trong tx: chủ đọc ngoài tx có thể là khách vừa gộp vào tài khoản khác.
+      await lockWheelUserOfOwner(tx, async () => (await tx.order.findUnique({ where: { id: req.orderId }, select: { userId: true } }))?.userId);
       const approved = await tx.returnRequest.updateMany({
         where: { id, status: 'REQUESTED' },
         data: { status: 'APPROVED', adminNote: note, reviewedBy: adminId, reviewedAt: new Date() },

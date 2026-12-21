@@ -83,7 +83,15 @@ export async function lockMergeRows(tx: Tx, gid: string, tid: string): Promise<v
   for (const id of [gid, tid].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`restock-sub:${id}`}))`;
   // Khoá người dùng của vòng quay (cùng khoá với quay, nhận lượt, trả đơn), theo thứ tự id: một lượt quay đang chạy trên tài khoản nguồn
   // không được chen giữa lúc gộp tính phần lượt chào mừng chưa dùng và lúc chuyển sổ. Lấy trước khoá dòng users, cùng chiều với đường quay (khoá vòng quay rồi mới chạm users).
-  for (const id of [gid, tid].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`event-wheel:user:${id}`}, 0))`;
+  // Bỏ qua tài khoản đã gộp xong (đọc sau khoá chung nên thấy mọi lần gộp trước đã commit): lần gộp trùng không làm gì (người gọi dừng khi
+  // thấy nguồn đã gộp), mà lần duyệt trả đuổi theo chủ (lockWheelUserOfOwner) có thể đang giữ khoá của chủ cũ và chờ khoá của đích. Lấy cả
+  // hai theo thứ tự id là chờ ngược chiều khi đích có id nhỏ hơn (40P01).
+  const retired = await tx.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "users" WHERE "id" IN (${gid}, ${tid}) AND "mergedIntoId" IS NOT NULL`;
+  for (const id of [gid, tid].sort()) {
+    if (retired.some((r) => r.id === id)) continue;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`event-wheel:user:${id}`}, 0))`;
+  }
   // Thứ tự khoá như đường đảo tiền (yêu cầu trả → đơn → suất giờ vàng → users): khoá dòng khách trước rồi mới chuyển
   // đơn/yêu cầu trả thì đảo chiều với lần duyệt đang giữ yêu cầu + đơn và chờ ví/điểm của khách ⇒ 40P01 (UAT R6-SYNC-2).
   await tx.$queryRaw`SELECT "id" FROM "return_requests" WHERE "userId" = ${gid} ORDER BY "id" FOR NO KEY UPDATE`;
