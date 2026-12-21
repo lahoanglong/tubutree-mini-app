@@ -44,7 +44,7 @@ const SCREENS: Screen[] = [
     path: async (request) => { const slug = await firstProductSlug(request); return slug ? `/san-pham/${slug}` : null; },
   },
   { name: 'Giỏ', path: fixed('/gio-hang'), ready: '[data-testid="cart-line"]', setup: async (api, page) => { await seedSession(page); mockBuyer(api, { lines: 3 }); } },
-  { name: 'Thanh toán', path: fixed('/thanh-toan'), ready: 'button:has-text("Đặt hàng")', setup: async (api, page) => { await mockWorld(api, page, 'web', FLOW_PLAIN, Promise.resolve()); } },
+  { name: 'Thanh toán', path: fixed('/thanh-toan'), ready: 'button:visible:has-text("Đặt hàng")', setup: async (api, page) => { await mockWorld(api, page, 'web', FLOW_PLAIN, Promise.resolve()); } },
   { name: 'Vòng quay', path: fixed('/quay-qua'), ready: 'text=Vòng quay Giáng Sinh 2026', setup: async (api, page) => { await seedSession(page); mockBuyer(api); mockWheel(api); api.allowUnmocked(); } },
 ];
 
