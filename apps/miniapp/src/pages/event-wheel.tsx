@@ -170,7 +170,7 @@ export default function EventWheelPage({ path }: { path: string }) {
       {top > 0 && (
         <div style={card}>
           <strong>Đã quay {me.spins} lượt</strong>
-          <div role="progressbar" aria-valuemin={0} aria-valuemax={top} aria-valuenow={Math.min(me.spins, top)} style={{ ...canvas, margin: '.625rem 0 .375rem', height: '.5rem', borderRadius: '.5rem', overflow: 'hidden' }}>
+          <div role="progressbar" aria-label="Tiến độ mở rương" aria-valuemin={0} aria-valuemax={top} aria-valuenow={Math.min(me.spins, top)} style={{ ...canvas, margin: '.625rem 0 .375rem', height: '.5rem', borderRadius: '.5rem', overflow: 'hidden' }}>
             <div style={{ height: '100%', width: `${Math.min(100, (me.spins / top) * 100)}%`, background: event.accent }} />
           </div>
           {st.milestones.map((m) => (
