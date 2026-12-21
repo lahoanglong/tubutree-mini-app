@@ -24,7 +24,8 @@ export function syncServerClock(serverIso: unknown, rtt?: { sentAt: number; rece
   const next = serverMs - deviceMs;
   const changed = Math.abs(next - offsetMs) >= NOTIFY_MIN_CHANGE_MS;
   offsetMs = next;
-  syncedAtMs = Date.now();
+  // Chỉ mốc đo kèm lượt đi về (endpoint không cache) mới tính là đã đo: mốc kèm API có cache (Giờ vàng, max-age 5 s, CDN 10 s) có thể cũ vài giây.
+  if (rtt) syncedAtMs = Date.now();
   if (changed) for (const fn of listeners) fn();
 }
 
@@ -42,7 +43,7 @@ export function onServerClockSync(fn: () => void): () => void {
 }
 
 /**
- * Đo giờ máy chủ nếu chưa có mốc mới (10 phút gần đây, từ bất kỳ API nào). Nhiều màn gọi cùng lúc dùng chung một request.
+ * Đo giờ máy chủ nếu 10 phút gần đây chưa đo (mốc kèm API có cache không tính). Nhiều màn gọi cùng lúc dùng chung một request.
  * Lỗi mạng hay API cũ không trả mốc: im lặng giữ độ lệch đang có (chữ đếm ngược chỉ để báo, máy chủ vẫn chặn đúng).
  * `fetchServerNow` phải gọi endpoint không cache (`GET /config/time`): mốc lấy từ bản cache cũ lệch đúng bằng tuổi bản cache.
  */

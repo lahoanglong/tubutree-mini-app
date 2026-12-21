@@ -75,11 +75,12 @@ describe('ensureServerClock: đo giờ máy chủ khi màn cần đếm ngược
     expect(fetchTime).toHaveBeenCalledTimes(2);
   });
 
-  it('API khác đã trả mốc máy chủ (Giờ vàng, QR) thì không gọi thêm', async () => {
-    syncServerClock(new Date(Date.now() + HOUR).toISOString());
+  it('mốc kèm theo API có cache (Giờ vàng cache 5–10 giây) không thay cho lượt đo /config/time', async () => {
+    syncServerClock(new Date(Date.now() + HOUR - 15_000).toISOString());
     const fetchTime = fakeServer(HOUR);
     await ensureServerClock(fetchTime);
-    expect(fetchTime).not.toHaveBeenCalled();
+    expect(fetchTime).toHaveBeenCalledTimes(1);
+    expect(serverNow()).toBe(Date.now() + HOUR);
   });
 
   it('lỗi mạng, API cũ hay trả quá chậm: giữ độ lệch cũ, không ném lỗi, lần sau đo lại', async () => {

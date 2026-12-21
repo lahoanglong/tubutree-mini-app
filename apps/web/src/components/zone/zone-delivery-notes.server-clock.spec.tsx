@@ -56,13 +56,21 @@ describe('Lịch giao Thực phẩm (web) theo giờ máy chủ, không theo đ�
     expect(text).toContain('Đặt trong 20h50p nữa để giao ngày mai (11/12) · chốt 21:00');
   });
 
-  it('một request đo giờ cho cả trang dù có hai khối đếm ngược', async () => {
-    await mountAt('2026-12-09T13:30:00Z', 2 * HOUR);
-    mounted.push(render(<ZoneDeliveryNotes lines={[{ foodLine: true }]} />));
+  it('một request đo giờ cho cả trang dù có hai khối đếm ngược mount cùng lúc (lượt đo đầu chưa xong)', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-09T15:30:00Z') });
+    mocks.get.mockImplementation(async () => {
+      await new Promise((r) => setTimeout(r, 200));
+      return { serverNow: new Date(Date.now() - 2 * HOUR).toISOString() };
+    });
+    const a = render(<ZoneDeliveryNotes lines={[{ foodLine: true }]} />);
+    const b = render(<ZoneDeliveryNotes lines={[{ foodLine: true }]} />);
+    mounted.push(a, b);
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(300);
     });
     expect(mocks.get).toHaveBeenCalledTimes(1);
+    expect(a.container.textContent).toContain('Đặt trong 30 phút nữa');
+    expect(b.container.textContent).toContain('Đặt trong 30 phút nữa');
   });
 
   it('máy chủ không trả lời: giữ giờ máy như trước, không vỡ trang', async () => {
