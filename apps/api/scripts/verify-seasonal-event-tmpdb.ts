@@ -95,7 +95,7 @@ async function main() {
   const active = ev.missions.filter((m) => m.isActive).map((m) => m.code).sort();
   expect(JSON.stringify(active) === JSON.stringify(['DAILY_CHECKIN', 'LOGIN_BONUS']), `nhiệm vụ bật: ${active.join(', ')}`);
   const flags = await prisma.systemConfig.findMany({ where: { key: { in: ['event_wheel.enabled', 'event_quests.enabled'] } } });
-  expect(flags.length === 0, 'không ghi cờ event_wheel.enabled / event_quests.enabled');
+  expect(flags.every((f) => f.value === false), 'cờ event_wheel.enabled / event_quests.enabled không bị bật (không dòng, hoặc dòng của migration giá trị false)');
 
   // Từ đây chỉ là dựng cảnh trên DB tạm: bật sự kiện, dời giờ mở về trước, để quay thật.
   const admin = new EventWheelAdminService(prisma as unknown as PrismaService);

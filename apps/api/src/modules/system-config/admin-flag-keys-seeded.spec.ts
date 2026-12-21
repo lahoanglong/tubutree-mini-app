@@ -18,6 +18,7 @@ const flagKeys = [...readFileSync(WEB_FLAGS, 'utf8').matchAll(/^ {4}key: '([^']+
 const migrationSql = readdirSync(MIGRATIONS, { withFileTypes: true })
   .filter((d) => d.isDirectory())
   .map((d) => readFileSync(join(MIGRATIONS, d.name, 'migration.sql'), 'utf8'))
+  .flatMap((sql) => sql.match(/INSERT\s+INTO\s+"?system_configs"?[\s\S]*?(?:ON\s+CONFLICT[^;]*;|\)\s*;[ \t]*(?:\r?\n|$))/gi) ?? [])
   .join('\n');
 
 const referenceKeys = new Set(
