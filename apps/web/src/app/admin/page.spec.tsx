@@ -639,7 +639,8 @@ describe('admin/page — khung, đăng nhập, thanh tab', () => {
       unmount();
       mounted = mounted.filter((m) => m.container !== container);
     }
-  });
+    // Bốn lần dựng cả trang admin: CI đo 4–5,4 s, sát trần mặc định 5 s; quá hạn thì trang chưa gỡ làm đỏ dây chuyền cả tệp.
+  }, 20_000);
 
   it('R70: ADMIN có "Cấu hình" ngay trong nhóm "Hay dùng"; mở nó vào đúng tab config và chỉ một mục sáng', async () => {
     const { container } = await mount();
